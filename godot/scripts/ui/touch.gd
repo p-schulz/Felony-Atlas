@@ -3,7 +3,7 @@ extends Control
 ## Touch controls (port of web/src/play/touch.js). A floating stick on the left points where to
 ## go; buttons on the right. The camera is north-up, so a screen direction is a map direction.
 
-signal action(name: String)        # use, jump, map, tilt, zoom_in, zoom_out
+signal action(name: String)        # use, jump, map, tilt, zoom_in, zoom_out, menu
 
 const TRAVEL := 56.0
 const DEAD := 0.2
@@ -33,10 +33,10 @@ var _ready_hint := false
 func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	mouse_filter = MOUSE_FILTER_IGNORE
-	for q: Array in [["use", "Enter"], ["jump", "Jump"], ["fire", "Fire"], ["turret_l", "<"], ["turret_r", ">"], ["map", "Map"], ["tilt", "3D"], ["zoom_out", "–"], ["zoom_in", "+"], ["horn", "Horn"], ["radio", "Radio"], ["weapon_next", "Arms"]]:
+	for q: Array in [["use", "Enter"], ["jump", "Jump"], ["fire", "Fire"], ["turret_l", "<"], ["turret_r", ">"], ["map", "Map"], ["tilt", "3D"], ["zoom_out", "–"], ["zoom_in", "+"], ["horn", "Horn"], ["radio", "Radio"], ["weapon_next", "Arms"], ["menu", "Menu"]]:
 		var k := Knob.new()
 		k.name = q[0]; k.text = q[1]
-		k.round_shape = q[0] not in ["map", "tilt", "zoom_out", "zoom_in", "horn", "radio", "weapon_next"]
+		k.round_shape = q[0] not in ["map", "tilt", "zoom_out", "zoom_in", "horn", "radio", "weapon_next", "menu"]
 		_knobs[q[0]] = k
 	_knobs.fire.border = Color(1, 0.42, 0.35, 0.7)
 	resized.connect(_layout)
@@ -56,7 +56,8 @@ func _layout() -> void:
 	_knobs.weapon_next.rect = Rect2(br - Vector2(96 * k + 48, 104 * k + 40), Vector2(48, 40))
 	for i in util.size():
 		if portrait(): _knobs[util[i]].rect = Rect2(Vector2(s.x - 58 - safe.z, maxf(150 + safe.y, s.y / 2 - 190) + i * 48), Vector2(48, 40))
-		else: _knobs[util[i]].rect = Rect2(Vector2(s.x / 2 - 164 + i * 56, 8 + safe.y), Vector2(48, 40))
+		else: _knobs[util[i]].rect = Rect2(Vector2(s.x / 2 - 136 + i * 56, 8 + safe.y), Vector2(48, 40))
+	_knobs.menu.rect = Rect2(Vector2(10 + safe.x, maxf(150 + safe.y, s.y / 2 - 190)) if portrait() else Vector2(s.x / 2 - 192, 8 + safe.y), Vector2(50, 40))
 	queue_redraw()
 
 func release() -> void:
