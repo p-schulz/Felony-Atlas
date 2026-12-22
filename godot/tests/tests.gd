@@ -21,7 +21,7 @@ func _ready() -> void:
 	main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	main.set_process(false)
-	for t: String in ["packages", "daylight", "weather", "drive", "small", "start", "enter", "jobs", "combat", "police", "tank", "poles", "bail", "traffic", "input", "ui", "maker"]:
+	for t: String in ["live"] if only == "live" else ["packages", "daylight", "weather", "drive", "small", "start", "enter", "jobs", "combat", "police", "tank", "poles", "bail", "traffic", "input", "ui", "maker"]:
 		if only and t != only and t != "start": continue
 		var t0 := Time.get_ticks_msec()
 		var f := failed
@@ -412,3 +412,19 @@ func t_maker() -> void:
 	get_tree().create_timer(0.4).timeout.connect(m.cancel)
 	ok(await m.make_file("res://tests/overpass-test-town.json") == "" and m.error == "Cancelled." and not m.busy, "cancel", m.error)
 	net.queue_free()
+## Only on request (only=live): the real services. Be sparing, they are free.
+func t_live() -> void:
+	var m: MapMaker = main.menu.maker
+	m.progress.connect(func(t: String) -> void: print("      ", t))
+	var place := await m.search("Marktplatz, Tübingen")
+	ok(place.get("country") == "de" and absf(place.get("lat", 0.0) - 48.52) < 0.02, "Nominatim", [place, m.error])
+	if place.is_empty(): place = { "lat": 48.5203, "lon": 9.0536, "title": "Tübingen", "country": "de" }
+	var path := await m.make_online(place, 200, true)
+	ok(path != "", "Overpass", m.error)
+	if path == "": return
+	ok(await main.world.load_map(path), "it loads")
+	ok(main.world.package.manifest.terrain, "elevation tiles")
+	main.start({ "seed": 5 }); main.menu.visible = false
+	run(5.0)
+	ok(Game.traffic != null and Game.traffic.vehicle_count() > 3, "traffic")
+	print("      ", path)

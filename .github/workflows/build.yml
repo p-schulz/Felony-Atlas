@@ -57,6 +57,7 @@ jobs:
 
   test:
     needs: core
+    if: ${{ !cancelled() }}            # a missing macOS runner must not hold up the rest
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -89,6 +90,7 @@ jobs:
 
   export:
     needs: [core, test]
+    if: ${{ !cancelled() && needs.test.result == 'success' }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -113,6 +115,7 @@ jobs:
         run: |
           mkdir -p build/{web,linux,windows,macos,android}
           for p in Web:web/index.html Linux:linux/felony-atlas.x86_64 Windows:windows/felony-atlas.exe macOS:macos/felony-atlas.zip; do
+            if [ "${p%%:*}" = macOS ] && ! ls godot/bin/libosmcore.macos.* > /dev/null 2>&1; then echo "::warning::No macOS library, no macOS build"; continue; fi
             ./godot-bin --headless --path godot --export-release "${p%%:*}" "../build/${p#*:}"; test -s "build/${p#*:}"
           done
           # Signed with a throwaway debug key: good for installing by hand, not for a store.
@@ -129,7 +132,7 @@ jobs:
         with: { name: screenshots, path: '*.png', if-no-files-found: ignore }
       - run: |
           mkdir out && for d in web linux windows; do (cd build/$d && zip -qr ../../out/felony-atlas-$d.zip .); done
-          cp build/macos/felony-atlas.zip out/felony-atlas-macos.zip; cp build/android/felony-atlas.apk out/
+          [ ! -f build/macos/felony-atlas.zip ] || cp build/macos/felony-atlas.zip out/felony-atlas-macos.zip; cp build/android/felony-atlas.apk out/
       - uses: actions/upload-artifact@v4
         with: { name: game, path: out }
       - if: startsWith(github.ref, 'refs/tags/v')

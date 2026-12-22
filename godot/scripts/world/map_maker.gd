@@ -241,6 +241,8 @@ func _fetch(url: String, body: String, timeout: float, headers: Array = []) -> D
 	var r := HTTPRequest.new()
 	r.timeout = timeout; r.use_threads = not OS.has_feature("web")
 	r.accept_gzip = true
+	var proxy := RegEx.create_from_string("^(?:http://)?([^:/@]+):(\\d+)/?$").search(OS.get_environment("HTTPS_PROXY"))
+	if proxy: r.set_https_proxy(proxy.get_string(1), int(proxy.get_string(2)))
 	add_child(r); _requests.append(r)
 	var h := PackedStringArray(headers)
 	if not OS.has_feature("web"): h.append(AGENT)
