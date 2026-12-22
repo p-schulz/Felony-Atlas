@@ -1,0 +1,172 @@
+class_name Crash
+## What happens when vehicles hit each other: both get their share of the blow by mass, spin when
+## hit off centre, and slide until the tyres stop them. A vehicle of the traffic that is struck
+## hard leaves the simulation and stays where it ends up; out of sight it is cleared away later.
+
+const MASS := { "car": 1400.0, "van": 2200.0, "bus": 11000.0, "truck": 9000.0, "tank": 45000.0 }
+const TAP := 3.0                   # m/s: slower knocks do not take a car out of the traffic
+const BOUNCE := 0.22
+const RUB := 0.35                  # friction between bodywork
+
+class Moving:
+	var car: CarBody
+	var v := Vector2.ZERO
+	var spin := 0.0                # rad/s
+	var fall := 0.0
+	var hurt := -9.0
+
+var bodies: Array[Moving] = []
+var drivers := {}                  # CarBody -> the PlayerBody that moves it
+var _of := {}                      # CarBody -> Moving
+var _shunted: Array[Dictionary] = []
+
+static func mass(c: CarBody) -> float: return MASS.get(c.type, 1400.0)
+static func inertia(c: CarBody) -> float: return mass(c) * (c.L * c.L + c.W * c.W) / 12.0
+## x, y: velocity, z: spin.
+func motion(c: CarBody) -> Vector3:
+	if drivers.has(c): var d: PlayerBody = drivers[c]; return Vector3(d.vx, d.vy, d.spin)
+	if _of.has(c): var m: Moving = _of[c]; return Vector3(m.v.x, m.v.y, m.spin)
+	return Vector3(cos(c.yaw) * c.v, sin(c.yaw) * c.v, 0.0)
+static func movable(c: CarBody, speed: float) -> bool: return not c.rail and not c.solid_only and (speed > TAP or not c.is_simulated())
+
+func kick(c: CarBody, dv: Vector2, dspin: float) -> void:
+	if drivers.has(c):
+		var d: PlayerBody = drivers[c]
+		d.vx += dv.x; d.vy += dv.y; d.spin = clampf(d.spin + dspin, -5.0, 5.0); d.bump = 0.0
+		return
+	var m: Moving = _of.get(c)
+	if m == null:
+		if dv.length() < 0.05 and absf(dspin) < 0.05: return
+		if c.is_simulated():
+			Game.traffic.remove_vehicle(c)
+			c.settle(); c.out = 0.0; c.brake = 1
+			Game.parked.add(c)
+			_shunted.append({ "car": c, "at": Game.now })
+		m = Moving.new()
+		m.car = c
+		var was := motion(c)
+		m.v = Vector2(was.x, was.y)
+		c.curb = false; c.loose = true
+		bodies.append(m); _of[c] = m
+	m.v += dv
+	m.spin = clampf(m.spin + dspin, -6.0, 6.0)
+
+## a hits b; p: CarBody.push_apart's answer for a against b. Returns what a gets (x, y: change of
+## velocity, z: of spin); b is kicked. w: how much of the overlap b gives way.
+func strike(a: CarBody, va: Vector3, b: CarBody, p: PackedFloat64Array) -> Vector4:
+	var n := Vector2(p[2], p[3])
+	var at := Vector2(p[4], p[5])
+	var ra := at - Vector2(a.x, a.y)
+	var rb := at - Vector2(b.x, b.y)
+	var vb := motion(b)
+	var rel := Vector2(va.x - va.z * ra.y, va.y + va.z * ra.x) - Vector2(vb.x - vb.z * rb.y, vb.y + vb.z * rb.x)
+	var into := -rel.dot(n)
+	var ma := mass(a)
+	var mb := mass(b)
+	var give := movable(b, into)
+	var share := ma / (ma + mb) if give else 0.0
+	if give and not Game.map.car_blocked(b.x - p[0] * share, b.y - p[1] * share, b.yaw, b.L, b.W, b.h, b.H, false) and not b.is_simulated():
+		b.place(b.x - p[0] * share, b.y - p[1] * share, b.h, b.yaw, b.pitch)
+		if drivers.has(b): var d: PlayerBody = drivers[b]; d.x = b.x; d.y = b.y
+	else: share = 0.0
+	if into <= 0.0: return Vector4(0, 0, 0, share)
+	var ia := 1.0 / ma
+	var ib := 1.0 / mb if give else 0.0
+	var ja := 1.0 / inertia(a)
+	var jb := 1.0 / inertia(b) if give else 0.0
+	var ca := ra.cross(n)
+	var cb := rb.cross(n)
+	var j := (1.0 + (BOUNCE if into > 1.5 else 0.0)) * into / (ia + ib + ca * ca * ja + cb * cb * jb)
+	var t := n.orthogonal()
+	var ta := ra.cross(t)
+	var tb := rb.cross(t)
+	var f := clampf(-rel.dot(t) / (ia + ib + ta * ta * ja + tb * tb * jb), -RUB * j, RUB * j)
+	var push := n * j + t * f
+	if give: kick(b, -push * ib, -rb.cross(push) * jb)
+	return Vector4(push.x * ia, push.y * ia, ra.cross(push) * ja, share)
+
+## Who sits at a wheel this frame.
+func seats(list: Dictionary) -> void:
+	drivers = list
+	for m in bodies.duplicate(): if drivers.has(m.car) or not Game.parked.has(m.car): _drop(m)
+func _drop(m: Moving) -> void: bodies.erase(m); _of.erase(m.car); m.car.roll = 0.0
+
+func update(dt: float) -> void:
+	for m: Moving in bodies.duplicate():
+		var near := Game.boxes_near(m.car.x, m.car.y, 22.0, m.car)
+		var n := ceili(dt / 0.02)
+		for i in n: _slide(m, dt / n, near)
+		var sp := m.v.length()
+		m.car.v = sp
+		if Game.traffic and sp > 3.0:
+			for q: PedBody in Game.traffic.peds_near(m.car.x, m.car.y, 8.0):
+				if m.car.distance_to_point(q.x + q.ox, q.y + q.oy) < 0.25: Game.classic.knockdown(q, q.x - m.v.x, q.y - m.v.y, false, sp / 7.0)
+		if sp < 0.12 and absf(m.spin) < 0.06 and m.fall == 0.0: m.car.v = 0.0; _drop(m)
+	for q: Dictionary in _shunted.duplicate():
+		var c: CarBody = q.car
+		if c.used or c.wreck or not Game.parked.has(c): _shunted.erase(q); continue
+		if Game.now - q.at > 20.0 and Vector2(c.x - Game.player.x, c.y - Game.player.y).length() > 110.0: Game.parked.erase(c); _shunted.erase(q)
+
+func _slide(m: Moving, dt: float, near: Array[CarBody]) -> void:
+	var c := m.car
+	var grip := (1.0 - 0.45 * Game.world.weather.wet) * (1.0 - 0.4 * Game.world.weather.cover)
+	var u := Vector2.from_angle(c.yaw)
+	var fwd := m.v.dot(u)
+	var lat := m.v.dot(u.orthogonal() * -1.0)           # to the left
+	if m.fall == 0.0:
+		fwd = move_toward(fwd, 0.0, (2.2 if not c.wreck else 6.0) * grip * dt)
+		lat = move_toward(lat, 0.0, 7.5 * grip * dt)
+		m.spin = move_toward(m.spin * exp(-0.8 * dt), 0.0, 2.4 * grip * dt)
+	c.roll = lerpf(c.roll, clampf(-lat * 0.02, -0.09, 0.09), minf(1.0, dt * 8.0))
+	m.v = u * fwd - u.orthogonal() * lat
+	var x := c.x + m.v.x * dt
+	var y := c.y + m.v.y * dt
+	var yaw := c.yaw + m.spin * dt
+	var sp := m.v.length()
+	var smash := sp > PlayerBody.KNOCK_V
+	var map := Game.map
+	if map.car_blocked(x, y, yaw, c.L, c.W, c.h, c.H, smash) and not map.car_blocked(c.x, c.y, c.yaw, c.L, c.W, c.h, c.H, smash):
+		if not map.car_blocked(x, y, c.yaw, c.L, c.W, c.h, c.H, smash): yaw = c.yaw; m.spin *= -0.3
+		else:
+			yaw = c.yaw
+			if not map.car_blocked(x, c.y, yaw, c.L, c.W, c.h, c.H, smash): y = c.y; m.v = Vector2(m.v.x * 0.8, m.v.y * -0.25)
+			elif not map.car_blocked(c.x, y, yaw, c.L, c.W, c.h, c.H, smash): x = c.x; m.v = Vector2(m.v.x * -0.25, m.v.y * 0.8)
+			else: x = c.x; y = c.y; m.v *= -0.25
+			m.spin += randf_range(-0.6, 0.6) * minf(1.0, sp / 8.0)
+			_bang(m, sp - m.v.length())
+	if smash:
+		map.car_blocked(x, y, yaw, c.L, c.W, c.h, c.H, true)
+		for s in map.smashed(): if map.knock_down(s, m.v.x, m.v.y, sp): m.v *= 0.8
+	c.place(x, y, c.h, yaw, c.pitch)
+	for o in near:
+		if absf(o.h - c.h) > 2.5 or absf(o.x - x) > 14.0 or absf(o.y - y) > 14.0: continue
+		var p := CarBody.push_apart(c.x, c.y, c.yaw, c.L, c.W, o)
+		if p.is_empty(): continue
+		var before := m.v
+		var got := strike(c, Vector3(m.v.x, m.v.y, m.spin), o, p)
+		m.v += Vector2(got.x, got.y); m.spin = clampf(m.spin + got.z, -6.0, 6.0)
+		var qx := c.x + p[0] * (1.0 - got.w)
+		var qy := c.y + p[1] * (1.0 - got.w)
+		if not map.car_blocked(qx, qy, c.yaw, c.L, c.W, c.h, c.H, false): c.place(qx, qy, c.h, c.yaw, c.pitch)
+		var hit := (m.v - before).length() * (1.0 + mass(c) / mass(o) if not o.rail else 1.0)
+		if hit > 3.0:
+			_bang(m, hit)
+			if not o.rail and not o.solid_only: Game.classic.damage(o, maxf(0.0, hit - 4.0) * 5.0, "impact")
+	# The ground under the axles; over an edge it falls.
+	var a := Vector2.from_angle(c.yaw) * c.L * 0.3
+	var hf := map.height(c.x + a.x, c.y + a.y, c.h, 1.2)
+	var hr := map.height(c.x - a.x, c.y - a.y, c.h, 1.2)
+	if is_nan(hf): hf = c.h
+	if is_nan(hr): hr = c.h
+	var g := (hf + hr) / 2.0
+	if g < c.h - 0.3:
+		m.fall += 9.8 * dt
+		c.h = maxf(g, c.h - m.fall * dt)
+		if c.h == g: _bang(m, m.fall); m.fall = 0.0
+	else: c.h = g; m.fall = 0.0
+	c.place(c.x, c.y, c.h, c.yaw, atan2(hf - hr, c.L * 0.6))
+func _bang(m: Moving, speed: float) -> void:
+	if speed < 2.5 or Game.now - m.hurt < 0.25: return
+	m.hurt = Game.now
+	Game.sound.play("crash_1" if speed < 7.0 else "crash_2", m.car.x, m.car.y, m.car.h, clampf(speed - 12.0, -9.0, 0.0))
+	Game.classic.damage(m.car, maxf(0.0, speed - 4.0) * 5.0, "impact")

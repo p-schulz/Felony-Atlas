@@ -1,0 +1,452 @@
+# Felony Atlas: the script
+
+Written by `tools/story-doc.mjs` from `godot/story/story.json`, which the game plays. Edit the JSON, then run the tool again.
+
+Someone is redrawing the city. Every map office, every land register, every street sign: a line moved here, a courtyard gone there, and the house on it changes hands. The syndicate behind it calls itself the Cartographers. Its master copy, the Atlas, shows who really owns what and who was paid to look away. Mika Falk, a courier who asked no questions for eleven years, delivers the wrong parcel.
+
+Places are not fixed: `{at}` becomes a street or a distance from the booth in whatever city is loaded, `{car}` the colour and kind of the vehicle.
+
+## Factions
+
+- **The Couriers.** Rosa Lindt's dispatch office: bikes, vans and people who do not ask what is in the box. Small, loyal, always short of money. They know every address, which makes them dangerous to people who move addresses.
+- **Kessler & Daughters.** A respectable garage with a second set of books. Steals to order, never from doctors. There are no daughters; Kessler thinks it sounds honest.
+- **The Ring.** Street racers who treat the ring road as a stadium. Young, fast, bored. Dex runs it as long as nobody is faster.
+- **The Cartographers.** Surveyors, notaries and people with guns, all in beige. They forge the map and let the law do the stealing. Led by Viktor Aurel.
+- **The Night Shift.** A police squad that works from ten to six and is paid twice. Sells patrol plans, loses evidence, answers to Inspector Ilse Brandt.
+
+## Characters
+
+- **Mika Falk** (the player). Courier. Knows every short cut, owes three people money, answers the phone. Good at driving, worse at leaving things alone.
+- **Rosa Lindt** (The Couriers). Runs the dispatch office from a chair she has not left since 1998. Dry, fair, remembers everything. Taught Mika to drive.
+- **Otto Kessler** (Kessler & Daughters). Car thief with standards. Talks about vehicles as if they were relatives and about relatives not at all.
+- **Dexter 'Dex' Okoro** (The Ring). Fastest driver in the city by their own count. Wants a rival more than a friend. Gets one, then both.
+- **Mira Aurel**. The voice that knows where the army parks its tank. Viktor's child and best draughtsperson. Drew the forged maps, stopped sleeping, started calling.
+- **Ilse Brandt** (The Night Shift). Head of the Night Shift. Polite, tired, for sale. Believes the city is a contract and she is the small print.
+- **Viktor Aurel, 'the Surveyor'** (The Cartographers). Former head of the land registry. Never raises his voice; moves a line on paper and a street loses its houses. Convinced that he is tidying up.
+
+## Act 1: Small Print
+
+### First Fare
+
+Rosa has a parcel for a notary. Mika delivers it. It is the last normal job.
+
+From Rosa Lindt. Pays $200. The Couriers +1.
+
+> **Rosa Lindt:** Falk. You are alive. Good, I have work.  
+> **Rosa Lindt:** A tube, cardboard, about a metre. It is waiting {at}. Do not bend it.  
+
+1. **Go:** Pick up the tube
+
+   > **Mika Falk:** Light. Paper. Someone wrote 'Sheet 14' on it.  
+
+2. **Go:** Take the tube to the notary (against the clock)
+
+   > **Rosa Lindt:** Notary's office, {at}. They close early. They always close early.  
+
+
+Done:
+
+> **Rosa Lindt:** Signed for. The notary asked for your name. I gave them a different one.  
+
+Failed:
+
+> **Rosa Lindt:** A tube, Falk. It does not even have moving parts.  
+
+### Inventory
+
+Kessler tests Mika with a theft to order. The papers in the glove box carry the name Aurel.
+
+From Otto Kessler. After: "First Fare". Pays $350. Kessler & Daughters +1. Also: bat.
+
+> **Otto Kessler:** Rosa says you can drive. Rosa says a lot of things. Show me.  
+> **Otto Kessler:** There is a {car} {at}. The owner has insurance and no feelings.  
+
+1. **Steal:** Get the {car}
+
+   > **Mika Falk:** Papers in the glove box. 'Aurel Surveying'. Beige folder. Even the folder is beige.  
+
+2. **Deliver:** Bring the car to Kessler
+
+   > **Otto Kessler:** My people wait {at}. Brake before the door, not with it.  
+
+
+Done:
+
+> **Otto Kessler:** Clean. Take the bat from the wall. The last owner has no more use for it.  
+
+Failed:
+
+> **Otto Kessler:** That was a car. Now it is a story about a car.  
+
+### Three Lights
+
+Dex wants to see whether the courier everybody talks about is quick. Four markers, one clock each.
+
+From Dexter 'Dex' Okoro. After: "First Fare". Pays $400. The Ring +1.
+
+> **Dexter 'Dex' Okoro:** So you are the one Rosa brags about. You drive like you deliver soup?  
+> **Dexter 'Dex' Okoro:** Four lights. Find something with wheels. First one is {at}. Clock runs.  
+
+1. **Go:** Light 1 of 4 (against the clock)
+2. **Go:** Light 2 of 4 (against the clock)
+
+   > **Dexter 'Dex' Okoro:** One. My grandmother says hello.  
+
+3. **Go:** Light 3 of 4 (against the clock)
+4. **Go:** Light 4 of 4 (against the clock)
+
+   > **Dexter 'Dex' Okoro:** All right. All right. Last one.  
+
+
+Done:
+
+> **Dexter 'Dex' Okoro:** Huh. I was going to be rude. Call me when you need someone nearly as fast as me.  
+
+Failed:
+
+> **Dexter 'Dex' Okoro:** I had time to park, eat and learn a language.  
+
+### Return to Sender
+
+The tube comes back. Whoever returns it brings friends. Inside is a map of the quarter on which Rosa's street does not exist.
+
+From Rosa Lindt. After: "First Fare", "Inventory". Pays $600. The Couriers +2, The Cartographers -2. Also: smg.
+
+> **Rosa Lindt:** Remember the tube? The notary wants to give it back. In person. To you.  
+> **Rosa Lindt:** I do not like it. The place is {at}. Take something heavier than manners.  
+
+1. **Go:** Meet the notary
+
+   > **Mika Falk:** Three people in beige coats. That is not a notary. That is a choir.  
+
+2. **Fight:** Deal with the surveyors (3 opponents)
+3. **Go:** Pick up the tube
+
+   > **Mika Falk:** Sheet 14. A map of our quarter. Rosa's street is missing. Not renamed. Missing.  
+
+4. **Go:** Bring the map to Rosa (heat 1)
+
+   > **Rosa Lindt:** Bring it here. {at}. And Falk: use the back streets.  
+
+
+Done:
+
+> **Rosa Lindt:** According to this I have been sitting in a park since March.  
+> **Rosa Lindt:** They forge the map first. Then the register follows. Then the bulldozers. Find out who.  
+
+Failed:
+
+> **Rosa Lindt:** Come home. We try again. Nobody shoots at my people for free.  
+
+## Act 2: The Cartographers
+
+### Total Loss
+
+The Cartographers' measuring vehicle goes round every quarter that later disappears. Kessler wants it to stop.
+
+From Otto Kessler. After: "Return to Sender". Pays $700. Kessler & Daughters +1, The Cartographers -1. Also: molotov.
+
+> **Otto Kessler:** The beige people have a {car} full of instruments. Where it parks, houses vanish. It is parked {at}.  
+> **Otto Kessler:** Normally I would steal it. This one I want burned. I am surprised too.  
+
+1. **Destroy:** Destroy the survey vehicle (2 guards)
+2. **Escape:** Lose the police (heat 2)
+
+   > **Police scanner:** All units, vehicle fire. Suspect leaving the scene. The vehicle belonged to someone important.  
+
+
+Done:
+
+> **Otto Kessler:** Forty thousand in instruments. I lit a candle. Smaller one.  
+
+Failed:
+
+> **Otto Kessler:** How does one fail to break a car? People do it every day by accident.  
+
+### Ringleader
+
+One of the Ring drives for the Cartographers. Dex wants the car off the road, with their own rules about fairness suspended.
+
+From Dexter 'Dex' Okoro. After: "Three Lights", "Return to Sender". Pays $800. The Ring +2.
+
+> **Dexter 'Dex' Okoro:** Somebody in my crew drives maps around for the beige people. Behind my back. In my colours.  
+> **Dexter 'Dex' Okoro:** They just set off {at}. Run them down. The car, I mean. Mostly the car.  
+
+1. **Chase:** Stop the traitor's car
+
+Done:
+
+> **Dexter 'Dex' Okoro:** That was the second-best driver in the city. So I moved up to... no, still first.  
+> **Dexter 'Dex' Okoro:** They had a delivery list. Every address on it is a house that is not on the map any more.  
+
+Failed:
+
+> **Dexter 'Dex' Okoro:** They got away. In a car I tuned. I am proud and furious.  
+
+### Legend
+
+The voice on the line gets a name: Mira Aurel, who drew the forgeries. They tell Mika about the Atlas. They were followed.
+
+From Mira Aurel. After: "Total Loss". Pays $500. The Couriers +1.
+
+> **Mira Aurel:** You burned the van. Good. I drew what was in it.  
+> **Mira Aurel:** Come alone, {at}. I will explain the symbols. A map without a legend is only decoration.  
+
+1. **Go:** Meet the voice
+
+   > **Mira Aurel:** My name is Mira. Aurel, yes. Viktor is my father. I forged forty sheets for him.  
+   > **Mira Aurel:** There is one true copy. The Atlas. Every theft, every bribe, every name. He keeps it close.  
+   > **Mira Aurel:** And I was followed. I am so sorry.  
+
+2. **Hold out:** Hold out until Mira is away (5 opponents, 45 s)
+
+Done:
+
+> **Mira Aurel:** I am out. The Atlas is in three parts, in three houses that do not exist. I will find them.  
+
+Failed:
+
+> **Mira Aurel:** I got away. You nearly did. Again, when you can stand.  
+
+### Night Shift
+
+Inspector Brandt offers Mika protection for one small theft. Taking the deal or refusing it decides who stands where later.
+
+From Ilse Brandt. After: "Legend". Pays $600. Standing depends on the decision.
+
+> **Ilse Brandt:** Good evening, Mika Falk. Inspector Brandt. Do not hang up, I pay for this line.  
+> **Ilse Brandt:** I know what you did to the van. I can forget it. I am good at forgetting; it is a second income.  
+
+1. **Decide:** Brandt offers a deal
+
+   **"Take the deal"** (The Night Shift +2, The Couriers -1)
+
+   > **Ilse Brandt:** Sensible. A {car} stands {at}. In the boot is evidence I would rather not have. Bring me the car.  
+
+   1. **Steal:** Get the evidence car
+   2. **Deliver:** Bring the car to Brandt
+
+   > **Ilse Brandt:** Thank you. You were never here. Neither was the car.  
+   > **Rosa Lindt:** I heard. I am not angry. I am writing it down.  
+
+   **"Hang up"** (The Night Shift -2, The Couriers +1)
+
+   > **Ilse Brandt:** A pity. Then I remember everything. All units: courier, orange jacket.  
+
+   1. **Escape:** Shake off the Night Shift (heat 3)
+
+   > **Rosa Lindt:** You told a corrupt inspector to go away. On a recorded line. I had it framed.  
+
+Failed:
+
+> **Ilse Brandt:** Take your time. I have your file and all night.  
+
+### House Call
+
+The Cartographers come to clear Rosa's street, which on paper is already a park.
+
+From Rosa Lindt. After: "Night Shift". Pays $900. The Couriers +2, The Cartographers -2. Also: shotgun, vest.
+
+> **Rosa Lindt:** Falk. Five gentlemen with a plan are measuring my office. {at}. They brought paint.  
+> **Rosa Lindt:** I am not leaving this chair. So hurry.  
+
+1. **Go:** Get to Rosa's office (against the clock)
+
+   > **Mika Falk:** They marked the door with an X. That is not even the right symbol.  
+
+2. **Fight:** Clear Rosa's street (5 opponents)
+
+Done:
+
+> **Rosa Lindt:** They left their paint. I am doing the kitchen.  
+> **Rosa Lindt:** Under the counter is my shotgun. I called it Gerhard. You keep it now.  
+
+Failed:
+
+> **Rosa Lindt:** I am fine. The office is not. Come back with a better plan than theirs.  
+
+### Heavy Goods
+
+To open houses that do not exist, one needs weight. Kessler wants a lorry, and the police want it back.
+
+From Otto Kessler. After: "House Call". Pays $1000. Kessler & Daughters +2. Also: rifle.
+
+> **Otto Kessler:** The houses with the Atlas have good doors. I know a key. It weighs nine tonnes.  
+> **Otto Kessler:** A {car}, {at}. It will be missed at once. Drive accordingly.  
+
+1. **Steal:** Get the {car}
+2. **Deliver:** Get it to Kessler (heat 2)
+
+   > **Police scanner:** All units, heavy vehicle stolen. It should not be hard to spot.  
+   > **Otto Kessler:** To me, {at}. With the police behind you or, better, without.  
+
+
+Done:
+
+> **Otto Kessler:** Beautiful. A brute. I will reinforce the front.  
+> **Otto Kessler:** In the cab was a rifle. Kids leave their toys everywhere.  
+
+Failed:
+
+> **Otto Kessler:** Nine tonnes, Falk. You lost nine tonnes.  
+
+## Act 3: True North
+
+### Contour Lines
+
+Two of the three parts of the Atlas, two guarded houses that are missing from every map. The third part is with Viktor.
+
+From Mira Aurel. After: "Heavy Goods", "Ringleader". Pays $1200. The Cartographers -2. Also: grenade, medkit.
+
+> **Mira Aurel:** I found them. My father hides things where he has erased them. It is almost funny.  
+> **Mira Aurel:** First house: {at}. On every map it is a pond.  
+
+1. **Fight:** Take the first house (4 opponents)
+2. **Go:** Pick up part one of the Atlas
+
+   > **Mika Falk:** Names, sums, dates. Brandt has her own page. Two, in fact.  
+
+3. **Fight:** Take the second house (5 opponents)
+
+   > **Mira Aurel:** Second house: {at}. Officially a tram stop.  
+
+4. **Go:** Pick up part two of the Atlas
+
+   > **Mira Aurel:** The third part is with him. It has always been with him.  
+
+
+Done:
+
+> **Mira Aurel:** Two thirds of the truth. That is more than this city usually gets.  
+
+Failed:
+
+> **Mira Aurel:** They will move it if we wait. Please. Once more.  
+
+### Paid in Full
+
+Only after taking Brandt's deal. She has read that she is in the Atlas and cancels the friendship. Mika catches her car.
+
+From Ilse Brandt. After: "Contour Lines", took the deal with Brandt. Pays $1300. The Night Shift -4, The Couriers +2.
+
+> **Ilse Brandt:** You have two parts of a book with my name in it. We had an understanding.  
+> **Ilse Brandt:** Wait there. My people bring you a receipt.  
+
+1. **Hold out:** Survive Brandt's receipt (6 opponents, 50 s)
+2. **Chase:** Stop Brandt's car
+
+   > **Ilse Brandt:** Incompetence. All right. I am leaving, {at}. You will not find me on any map.  
+
+
+Done:
+
+> **Rosa Lindt:** The Night Shift is under investigation. By the day shift. They look so happy.  
+
+Failed:
+
+> **Ilse Brandt:** Consider the account still open.  
+
+### Internal Affairs
+
+Only after refusing Brandt. Her pages of the Atlas go to the one honest prosecutor, across a city full of her colleagues.
+
+From Rosa Lindt. After: "Contour Lines", hung up on Brandt. Pays $1300. The Night Shift -4, The Couriers +2.
+
+> **Rosa Lindt:** Brandt's pages. There is one prosecutor who does not take money. I checked. Twice.  
+> **Rosa Lindt:** The meeting is {at}. Every patrol on the night roster will try to prevent it.  
+
+1. **Go:** Bring Brandt's pages to the prosecutor (heat 3)
+
+   > **Ilse Brandt:** All units. Orange jacket. I want the bag, the courier is optional.  
+
+2. **Escape:** Disappear (heat 2)
+
+   > **Rosa Lindt:** Delivered. Now vanish until someone reads it.  
+
+
+Done:
+
+> **Ilse Brandt:** They are at my door. Polite people. I trained some of them. Well played, Falk.  
+
+Failed:
+
+> **Rosa Lindt:** I have copies. Of course I have copies. Again.  
+
+### The Long Lap (optional)
+
+Optional. Dex's race through the whole city, with police. Whoever wins gets the Ring's good will and what lies in Dex's boot.
+
+From Dexter 'Dex' Okoro. After: "Ringleader", "Legend". Pays $1500. The Ring +3. Also: rocket.
+
+> **Dexter 'Dex' Okoro:** The Long Lap. Once a year. Six lights, whole city, and I called the police myself so it gets interesting.  
+> **Dexter 'Dex' Okoro:** First light {at}. Try to make me work.  
+
+1. **Go:** Light 1 of 6 (against the clock)
+2. **Go:** Light 2 of 6 (against the clock, heat 2)
+3. **Go:** Light 3 of 6 (against the clock)
+4. **Go:** Light 4 of 6 (against the clock)
+
+   > **Dexter 'Dex' Okoro:** I can see your lights. That is not a compliment, you are behind me. Probably.  
+
+5. **Go:** Light 5 of 6 (against the clock)
+6. **Go:** Light 6 of 6 (against the clock)
+
+Done:
+
+> **Dexter 'Dex' Okoro:** You won. I am going to say that once.  
+> **Dexter 'Dex' Okoro:** In my boot is a rocket launcher. Do not ask. It came with the boot.  
+
+Failed:
+
+> **Dexter 'Dex' Okoro:** Next year. Or in ten minutes, I have nothing on.  
+
+### True North
+
+Viktor Aurel leaves the city with the last part. Everyone Mika has helped owes a favour. At the end somebody has to decide what happens to the Atlas.
+
+From Mira Aurel. After: "Paid in Full" or "Internal Affairs". Pays $3000. The Cartographers -5.
+
+> **Mira Aurel:** He is packing. He is at the registry's old archive, {at}. With everyone he has left.  
+> **Rosa Lindt:** Whatever you take from there, Falk, bring yourself.  
+
+1. **Fight:** Storm the archive (7 opponents)
+
+   > **Viktor Aurel:** Mika Falk. You are not on my list. How untidy.  
+
+2. **Chase:** Stop Viktor's car
+
+   > **Viktor Aurel:** I only corrected errors. The city was full of them. People, mostly.  
+   > **Dexter 'Dex' Okoro:** He passed me {at}. Beige car. The Ring blocks the bridges. He is yours.  
+
+3. **Go:** Pick up the last part of the Atlas
+
+   > **Mika Falk:** Complete. Every house, every name. Mine too, on page 212. Somebody spelled it right.  
+
+4. **Decide:** The Atlas is complete
+
+   **"Publish it"** (The Couriers +3, Kessler & Daughters -1)
+
+   > **Mira Aurel:** Then everyone gets their street back. And everyone reads my name. Good.  
+
+   1. **Go:** Bring the Atlas to Rosa's printer (heat 2)
+
+   > **Rosa Lindt:** Forty thousand copies. Our couriers put one in every letter box. Even the ones that are not on the map.  
+   > **Rosa Lindt:** My street is back. They spelled it wrong. I am leaving it.  
+
+   **"Keep it"** (The Couriers -3, Kessler & Daughters +2, The Ring +1)
+
+   > **Mira Aurel:** I see. Then there is a new Surveyor.  
+
+   1. **Go:** Hide the Atlas (heat 2)
+
+   > **Otto Kessler:** Whoever owns the map owns the city. I say 'you' to you from now on. Formally.  
+   > **Mika Falk:** Page one. The booth is not marked. Better draw it in.  
+
+Failed:
+
+> **Mira Aurel:** He has not left yet. He is still correcting the inventory. There is time.  
+
+## Endings
+
+- **Published.** The city gets its streets back; Mira's name is in print; Rosa's street is misspelled for good.
+- **Kept.** More money, colder voices on the phone. Mika is the new Surveyor.

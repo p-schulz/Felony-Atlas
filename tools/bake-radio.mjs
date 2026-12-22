@@ -213,6 +213,7 @@ const DISPATCH = {
   level_4: [D, 'All units. Shots fired. Roadblocks authorised.'], level_5: [D, 'All units. Use every means available.'],
   crime_shot: [D, 'Caller reports gunfire.'], crime_knockdown: [D, 'We have a pedestrian down.'], crime_carjack: [D, 'Vehicle taken by force.'], crime_wreck: [D, 'Vehicle explosion reported.'],
   crime_police: [D, 'Officers under attack.'], crime_cannon: [D, 'Someone is firing a tank. Yes. A tank.'], crime_ram: [D, 'Reckless driver, several collisions.'],
+  crime_explosive: [D, 'Explosions reported. Several.'], crime_arson: [D, 'Someone is setting fires.'], crime_brawl: [D, 'Fight in progress.'],
   on_foot: [D, 'Suspect is on foot.'], in_car: [D, 'Suspect is in a car.'], in_van: [D, 'Suspect is in a van.'], in_bus: [D, 'Suspect is driving a bus.'], in_truck: [D, 'Suspect is in a truck.'], in_tank: [D, 'Suspect is in a tank.'], in_police: [D, 'Suspect has one of our cars.'],
   ...Object.fromEntries(DIRS.map((d, i) => ['dir_' + i, [D, `Heading ${d}.`]])),
   copy_1: [U[0], 'Unit twelve, copy. On my way.'], copy_2: [U[1], 'Unit seven, responding.'], copy_3: [U[0], 'Unit three, copy that.'], copy_4: [U[1], 'Unit nine, en route.'],

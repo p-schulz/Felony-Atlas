@@ -33,10 +33,10 @@ var _ready_hint := false
 func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	mouse_filter = MOUSE_FILTER_IGNORE
-	for q: Array in [["use", "Enter"], ["jump", "Jump"], ["fire", "Fire"], ["turret_l", "<"], ["turret_r", ">"], ["map", "Map"], ["tilt", "3D"], ["zoom_out", "–"], ["zoom_in", "+"], ["horn", "Horn"], ["radio", "Radio"]]:
+	for q: Array in [["use", "Enter"], ["jump", "Jump"], ["fire", "Fire"], ["turret_l", "<"], ["turret_r", ">"], ["map", "Map"], ["tilt", "3D"], ["zoom_out", "–"], ["zoom_in", "+"], ["horn", "Horn"], ["radio", "Radio"], ["weapon_next", "Arms"]]:
 		var k := Knob.new()
 		k.name = q[0]; k.text = q[1]
-		k.round_shape = q[0] not in ["map", "tilt", "zoom_out", "zoom_in", "horn", "radio"]
+		k.round_shape = q[0] not in ["map", "tilt", "zoom_out", "zoom_in", "horn", "radio", "weapon_next"]
 		_knobs[q[0]] = k
 	_knobs.fire.border = Color(1, 0.42, 0.35, 0.7)
 	resized.connect(_layout)
@@ -53,6 +53,7 @@ func _layout() -> void:
 		var d: float = q[3] * k
 		_knobs[q[0]].rect = Rect2(br - Vector2(q[1] * k + d, q[2] * k + d), Vector2(d, d))
 	var util := ["map", "tilt", "zoom_out", "zoom_in", "horn", "radio"]
+	_knobs.weapon_next.rect = Rect2(br - Vector2(96 * k + 48, 104 * k + 40), Vector2(48, 40))
 	for i in util.size():
 		if portrait(): _knobs[util[i]].rect = Rect2(Vector2(s.x - 58 - safe.z, maxf(150 + safe.y, s.y / 2 - 190) + i * 48), Vector2(48, 40))
 		else: _knobs[util[i]].rect = Rect2(Vector2(s.x / 2 - 164 + i * 56, 8 + safe.y), Vector2(48, 40))
@@ -125,7 +126,7 @@ func sync(driving: bool, use_text: String, use_ready: bool, classic: bool, tank:
 	_knobs.use.text = use_text
 	_knobs.jump.text = "Brake" if driving else "Jump"
 	_ready_hint = use_ready
-	_knobs.fire.visible = classic
+	_knobs.fire.visible = classic; _knobs.weapon_next.visible = classic and not tank
 	_knobs.horn.visible = driving; _knobs.radio.visible = driving
 	_knobs.turret_l.visible = tank; _knobs.turret_r.visible = tank
 	if before != [_knobs.use.text, _knobs.jump.text, _ready_hint, _knobs.horn.visible, _knobs.fire.visible, _knobs.turret_l.visible]: queue_redraw()

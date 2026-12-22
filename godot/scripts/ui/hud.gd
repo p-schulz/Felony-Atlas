@@ -97,6 +97,7 @@ func _ready() -> void:
 	_overlay.mouse_filter = MOUSE_FILTER_IGNORE
 	_overlay.draw.connect(_draw_overlay)
 	add_child(_overlay)
+	add_child(ChoiceBox.new())
 	_place.modulate.a = 0.0; _banner.visible = false; _objective.visible = false; _note.visible = false
 	Bus.banner.connect(func(title: String, sub: String, kind: String) -> void:
 		_banner_title.text = title; _banner_sub.text = sub; _banner_sub.visible = sub != ""
@@ -190,7 +191,14 @@ func _draw_overlay() -> void:
 		_overlay.draw_string(f, Vector2(r - 103 - f.get_string_size("HEAT", HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x, y + 13), "HEAT", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, MUTED)
 		_bar(y + 25, "HEALTH", k.health / 100.0, Color("ff5a4a") if k.health < 30.0 else Color("6fd36f"))
 		var c := Game.player.car
-		if c: _bar(y + 41, "VEHICLE", Classic.hp_of(c) / Classic.max_hp(c), Color("e2b04a"))
+		y += 41
+		if k.armour > 0.0: _bar(y, "ARMOUR", k.armour / 100.0, Color("7fb2e8")); y += 16
+		if c: _bar(y, "VEHICLE", Classic.hp_of(c) / Classic.max_hp(c), Color("e2b04a")); y += 16
+		if c == null or c.type != "tank":
+			var arms := Game.weapons.label()
+			var at := Vector2(r - f.get_string_size(arms, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x, y + 13)
+			_overlay.draw_string_outline(f, at, arms, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, 4, Color(0, 0, 0, 0.6))
+			_overlay.draw_string(f, at, arms, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, ACCENT)
 	if arrow:
 		var d := Vector2.from_angle(arrow.angle)
 		var n := d.orthogonal()

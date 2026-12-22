@@ -18,6 +18,9 @@ var fx: Effects
 var blood: Blood
 var sound: Sound
 var radio: Radio
+var crash: Crash
+var weapons: Weapons
+var story: Story
 var money := 0
 var left_hand := false
 var running := false
@@ -48,7 +51,7 @@ func boxes_near(x: float, y: float, r: float, exclude: CarBody) -> Array[CarBody
 	if traffic: out.append_array(traffic.vehicles_near(x, y, r)); out.append_array(traffic.rail_near(x, y, r))
 	out.append_array(parked.near(x, y, r))
 	if classic:
-		for u in classic.police: if absf(u.car.x - x) < r and absf(u.car.y - y) < r: out.append(u.car)
+		for u in classic.police + classic.others: if u.car and absf(u.car.x - x) < r and absf(u.car.y - y) < r: out.append(u.car)
 	if exclude != player.car or exclude == null and player.car: out.append(player.body())
 	if jobs and absf(jobs.booth_at.x - x) < r and absf(jobs.booth_at.y - y) < r: out.append(jobs.booth_box)
 	return out.filter(func(c: CarBody) -> bool: return c != exclude and c.out < 1.2)

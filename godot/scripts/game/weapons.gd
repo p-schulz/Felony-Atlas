@@ -1,0 +1,382 @@
+class_name Weapons
+extends Node3D
+## What the player can carry: fists, bat, guns, things to throw, a rocket launcher and a flame
+## thrower. Weapons lie around the city; the police and gangs drop theirs.
+
+## kind: melee, gun, throw, rocket, flame. spread in rad, power: how hard people are thrown,
+## load: rounds in a find, hands: how it is held (PedBody.aim).
+const LIST := {
+	"fist": { "name": "Fists", "kind": "melee", "cool": 0.42, "dmg": 5.0, "range": 1.5, "power": 0.45, "hands": 0, "load": -1, "sound": "swing" },
+	"bat": { "name": "Baseball bat", "kind": "melee", "cool": 0.6, "dmg": 26.0, "range": 2.0, "power": 1.1, "hands": 1, "load": -1, "sound": "swing" },
+	"pistol": { "name": "Pistol", "kind": "gun", "cool": 0.32, "dmg": 22.0, "range": 30.0, "spread": 0.0, "power": 0.5, "hands": 1, "load": -1, "sound": "shot" },
+	"smg": { "name": "Submachine gun", "kind": "gun", "cool": 0.085, "dmg": 10.0, "range": 28.0, "spread": 0.055, "power": 0.4, "hands": 1, "load": 90, "sound": "smg" },
+	"shotgun": { "name": "Shotgun", "kind": "gun", "cool": 0.85, "dmg": 13.0, "range": 17.0, "spread": 0.15, "pellets": 7, "power": 1.3, "hands": 2, "load": 16, "sound": "shotgun" },
+	"rifle": { "name": "Assault rifle", "kind": "gun", "cool": 0.11, "dmg": 18.0, "range": 45.0, "spread": 0.028, "power": 0.7, "hands": 2, "load": 90, "sound": "rifle" },
+	"molotov": { "name": "Molotov cocktail", "kind": "throw", "cool": 0.9, "range": 22.0, "hands": 0, "load": 4, "sound": "swing" },
+	"grenade": { "name": "Grenade", "kind": "throw", "cool": 0.9, "range": 26.0, "hands": 0, "load": 4, "sound": "swing" },
+	"rocket": { "name": "Rocket launcher", "kind": "rocket", "cool": 1.6, "range": 95.0, "hands": 2, "load": 4, "sound": "launch" },
+	"flame": { "name": "Flamethrower", "kind": "flame", "cool": 0.06, "dmg": 5.0, "range": 7.5, "power": 0.3, "hands": 2, "load": 260, "sound": "flame" },
+}
+const FROM_CAR: Array[String] = ["pistol", "smg"]
+const FINDS := { "bat": 3, "smg": 4, "shotgun": 3, "rifle": 2, "molotov": 3, "grenade": 3, "rocket": 1, "flame": 1, "medkit": 4, "vest": 2 }
+const EXTRAS := { "medkit": "First aid", "vest": "Body armour" }
+## Boxes: position and size (forward, up, right), colour.
+const MODELS := {
+	"bat": [[0.32, 0, 0, 0.78, 0.055, 0.055, 0xb98a4e], [-0.1, 0, 0, 0.14, 0.04, 0.04, 0x2a1d14]],
+	"pistol": [[0.08, 0.03, 0, 0.2, 0.045, 0.035, 0x23262b], [0, -0.04, 0, 0.05, 0.12, 0.032, 0x15171a]],
+	"smg": [[0.1, 0.03, 0, 0.32, 0.07, 0.045, 0x2b2f35], [0.05, -0.1, 0, 0.04, 0.2, 0.03, 0x15171a], [0.3, 0.03, 0, 0.1, 0.03, 0.03, 0x15171a]],
+	"shotgun": [[0.36, 0.03, 0, 0.62, 0.035, 0.04, 0x23262b], [0.3, -0.015, 0, 0.2, 0.05, 0.05, 0x7a4e2a], [-0.12, -0.02, 0, 0.3, 0.09, 0.04, 0x7a4e2a]],
+	"rifle": [[0.3, 0.03, 0, 0.36, 0.055, 0.045, 0x2f342c], [0.56, 0.03, 0, 0.22, 0.025, 0.025, 0x15171a], [0.14, -0.08, 0, 0.06, 0.18, 0.035, 0x15171a], [-0.12, 0, 0, 0.28, 0.09, 0.04, 0x2f342c]],
+	"molotov": [[0, 0, 0, 0.09, 0.2, 0.09, 0x3f6b3a], [0, 0.14, 0, 0.04, 0.1, 0.04, 0xe0d6c0]],
+	"grenade": [[0, 0, 0, 0.09, 0.12, 0.09, 0x4a5a34], [0, 0.08, 0, 0.04, 0.05, 0.04, 0x8d8f90]],
+	"rocket": [[0.15, 0.1, 0, 1.0, 0.11, 0.11, 0x4b5239], [0.7, 0.1, 0, 0.2, 0.15, 0.15, 0x6b2f22], [0.1, -0.02, 0, 0.05, 0.14, 0.04, 0x15171a]],
+	"flame": [[0.35, 0.03, 0, 0.7, 0.05, 0.05, 0x5a5d63], [0.72, 0.03, 0, 0.08, 0.09, 0.09, 0xa8441c], [0, -0.06, 0, 0.3, 0.12, 0.12, 0xb03020]],
+	"medkit": [[0, 0, 0, 0.34, 0.24, 0.16, 0xf0f0ea], [0, 0, 0, 0.2, 0.06, 0.17, 0xd02a2a], [0, 0, 0, 0.06, 0.2, 0.17, 0xd02a2a]],
+	"vest": [[0, 0, 0, 0.36, 0.4, 0.14, 0x26364f], [0, 0.1, 0, 0.3, 0.05, 0.15, 0xc9ced6]],
+}
+
+var ammo := {}                     # weapon -> rounds left, -1 for no end
+var current := "pistol"
+var finds: Array[Dictionary] = []  # { id, n, x, y, h, node, gone, once }
+var fires: Array[Dictionary] = []  # burning ground: { x, y, h, t, r }
+var _thrown: Array[Dictionary] = []
+var _held: Node3D
+var _held_id := ""
+var _swing := 0.0
+var _flick := 0.0
+var _burn := 0.0
+var _mats := {}
+
+func reset() -> void:
+	for f in finds: f.node.queue_free()
+	for t in _thrown: t.node.queue_free()
+	finds.clear(); fires.clear(); _thrown.clear()
+	ammo = { "fist": -1, "pistol": -1 }
+	current = "pistol"
+	_swing = 0.0
+## Lays weapons out over the sidewalks: the first few not far from the start.
+func scatter() -> void:
+	var w: Array[Dictionary] = Game.jobs._walks
+	if w.is_empty(): return
+	var bag: Array[String] = []
+	for id: String in FINDS: for i in FINDS[id]: bag.append(id)
+	for i in clampi(w.size() / 40, 8, 26):
+		var q := Game.jobs._pick(w, Game.jobs.booth_at.x, Game.jobs.booth_at.y, 15.0, 90.0) if i < 4 else w[Game.rng.randi() % w.size()]
+		if q.is_empty() or finds.any(func(f: Dictionary) -> bool: return Vector2(f.x - q.x, f.y - q.y).length() < 12.0): continue
+		drop(["bat", "smg", "shotgun", "medkit"][i] if i < 4 else bag[Game.rng.randi() % bag.size()], q.x, q.y, q.h, -1, false)
+func drop(id: String, x: float, y: float, h: float, n := -1, once := true) -> void:
+	var node := Node3D.new()
+	var m := model(id)
+	m.position.y = 0.75; m.scale = Vector3.ONE * 1.9
+	node.add_child(m)
+	var glow := MeshInstance3D.new()
+	glow.mesh = World.flat_quad(); glow.scale = Vector3(2.4, 1, 2.4); glow.position.y = 0.06
+	glow.material_override = Materials.shader("glow", { "map": Materials.texture("glow_spot"), "tint": Vector3(0.2, 0.9, 0.35) if EXTRAS.has(id) else Vector3(1.0, 0.62, 0.15), "strength": 0.8 })
+	glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	node.add_child(glow)
+	node.position = World.to_godot(x, y, h)
+	add_child(node)
+	finds.append({ "id": id, "n": n if n > 0 else (LIST[id].load if LIST.has(id) else 1), "x": x, "y": y, "h": h, "node": node, "gone": 0.0, "once": once, "t": 0.0 })
+func model(id: String) -> Node3D:
+	var o := Node3D.new()
+	for q: Array in MODELS.get(id, []):
+		var b := BoxMesh.new()
+		b.size = Vector3(q[3], q[4], q[5])
+		var part := MeshInstance3D.new()
+		part.mesh = b; part.position = Vector3(q[0], q[1], q[2])
+		if not _mats.has(q[6]):
+			var l := Game.hex(q[6]).srgb_to_linear()
+			_mats[q[6]] = Materials.shader("part", { "tint": Vector3(l.r, l.g, l.b), "rough": 0.5 })
+		part.material_override = _mats[q[6]]
+		o.add_child(part)
+	return o
+
+# ---------- carrying ----------
+func give(id: String, n: int) -> void:
+	ammo[id] = -1 if LIST[id].load < 0 else mini(999, maxi(0, ammo.get(id, 0)) + n)
+func owned() -> Array[String]:
+	var out: Array[String] = []
+	for id: String in LIST: if ammo.has(id): out.append(id)
+	return out
+func select(id: String) -> void:
+	if not ammo.has(id) or id == current: return
+	current = id
+	Game.sound.ui("click", -10.0)
+	Bus.note.emit(LIST[id].name)
+func next(step := 1) -> void:
+	var l := owned()
+	select(l[posmod(l.find(current) + step, l.size())])
+func label() -> String:
+	var n: int = ammo.get(current, 0)
+	return LIST[current].name + ("" if n < 0 else "  %d" % n)
+func _spend() -> void:
+	if ammo[current] < 0: return
+	ammo[current] -= 1
+	if ammo[current] > 0: return
+	ammo.erase(current)
+	current = "pistol" if LIST[current].kind != "melee" else "fist"
+	Bus.note.emit("Empty.")
+
+# ---------- firing ----------
+## Everyone and everything that can be hit around a point: { o, unit, kind, at, r }; kind:
+## ped, officer (unit: police or gang), vehicle.
+func targets(x: float, y: float, r: float) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var k := Game.classic
+	var own := Game.player.car
+	var add := func(o: RefCounted, unit: RefCounted, kind: String, ax: float, ay: float, size: float) -> void:
+		if absf(ax - x) < r and absf(ay - y) < r: out.append({ "o": o, "unit": unit, "kind": kind, "at": Vector2(ax, ay), "r": size })
+	if Game.traffic:
+		for q: PedBody in Game.traffic.peds_near(x, y, r): add.call(q, null, "ped", q.x + q.ox, q.y + q.oy, 0.4)
+		for c: CarBody in Game.traffic.vehicles_near(x, y, r): add.call(c, null, "vehicle", c.x, c.y, c.W / 2 + 0.3)
+	for u in k.police + k.others:
+		if u.officer: add.call(u.officer, u, "officer", u.officer.x, u.officer.y, 0.4)
+		if u.car: add.call(u.car, u, "vehicle", u.car.x, u.car.y, 1.2)
+	for c: CarBody in Game.parked.near(x, y, r): if not c.wreck and c != own: add.call(c, null, "vehicle", c.x, c.y, c.W / 2 + 0.3)
+	return out
+func strike(t: Dictionary, dmg: float, power: float, burning := false) -> void:
+	var p := Game.player
+	var k := Game.classic
+	match t.kind:
+		"ped":
+			if not k.knockdown(t.o, p.x, p.y, false, power, 1.2, burning): return
+			k.crime("knockdown", t.at.x, t.at.y)
+		"officer": k.shot(t.unit, p.x, p.y, power, burning)
+		"vehicle": k.damage(t.o, dmg, "shot")
+## How far a shot goes along `dir`, and what it hits: { d, t } (t null: a wall or nothing).
+func _ray(from: Vector2, h: float, dir: Vector2, most: float, list: Array[Dictionary]) -> Dictionary:
+	var best := { "d": most, "t": null }
+	for t in list:
+		var q: Vector2 = t.at - from
+		if t.kind == "vehicle":
+			var c: CarBody = t.o
+			var o := (-q).rotated(-c.yaw)
+			var d := dir.rotated(-c.yaw)
+			var a := 0.0
+			var b: float = best.d
+			for e: Array in [[o.x, d.x, c.L / 2], [o.y, d.y, c.W / 2]]:
+				if absf(e[1]) < 1e-6:
+					if absf(e[0]) > e[2]: b = -1.0
+				else:
+					var s0: float = (-e[2] - e[0]) / e[1]
+					var s1: float = (e[2] - e[0]) / e[1]
+					a = maxf(a, minf(s0, s1)); b = minf(b, maxf(s0, s1))
+			if a > 0.0 and a <= b and a < best.d: best = { "d": a, "t": t }
+		else:
+			var along := q.dot(dir)
+			if along > 0.0 and along < best.d and absf(q.cross(dir)) < 0.45: best = { "d": along, "t": t }
+	var s := 0.5
+	while s < best.d:
+		if Game.map.blocked(from.x + dir.x * s, from.y + dir.y * s, h + 0.8): return { "d": s, "t": null }
+		s += 0.5
+	return best
+## The target nearest the line of fire within 12 degrees; with the mouse, what is under the
+## crosshair comes first. From a vehicle without mouse, whatever is nearest.
+func _aim_at(list: Array[Dictionary], most: float) -> Dictionary:
+	var p := Game.player
+	var k := Game.classic
+	var me := Vector2(p.x, p.y)
+	var free := p.mode == PlayerBody.CAR and k.aim == Vector2.INF
+	var yaw := (k.aim - me).angle() if p.mode == PlayerBody.CAR and not free else p.yaw
+	var best := {}
+	var score := INF
+	for t in list:
+		var d := me.distance_to(t.at)
+		if d > most or d < 0.3: continue
+		var a := absf(angle_difference(yaw, (t.at - me).angle()))
+		var s := a * 30.0 + d * 0.05
+		if free:
+			if t.kind == "ped" or t.kind == "vehicle" and not (t.o as CarBody).police: continue
+			s = d
+		elif a > maxf(0.21, atan2(t.r, d)): continue
+		if k.aim != Vector2.INF and t.at.distance_to(k.aim) < t.r + 1.2: s = -10.0 + t.at.distance_to(k.aim)
+		if s < score: score = s; best = t
+	return best
+func fire() -> void:
+	var p := Game.player
+	var k := Game.classic
+	var w: Dictionary = LIST[current]
+	var driving := p.mode == PlayerBody.CAR
+	if driving and current not in FROM_CAR: Bus.note.emit("Only the pistol or the submachine gun from the wheel."); k.cool = 1.0; return
+	k.cool = w.cool
+	k.fired = 0.0
+	if w.kind != "flame" or _flick <= 0.0: Game.sound.play(w.sound, p.x, p.y, p.h + 1.3, -3.0); _flick = 0.22
+	match w.kind:
+		"melee": _hit(w)
+		"gun": _shoot(w, driving)
+		"throw": _throw()
+		"rocket":
+			var dir := _dir()
+			var at := Vector2(p.x, p.y) + dir * 1.2
+			Game.fx.flash(at.x, at.y, p.h + 1.4, 0.7); Game.fx.smoke(p.x - dir.x, p.y - dir.y, p.h + 1.3, 0.7, 1.4)
+			k.shells.append({ "x": at.x, "y": at.y, "h": p.h + 1.4, "a": dir.angle(), "d": 0.0, "mesh": Game.fx.shell(), "v": 42.0, "r": 6.0, "dmg": 430.0, "trail": true })
+			k.crime("explosive", p.x, p.y)
+			_scare(60.0)
+		"flame": _spray(w)
+	if w.kind == "gun": k.stats.shots += 1
+	_spend()
+func _dir() -> Vector2:
+	var p := Game.player
+	var a := Game.classic.aim
+	return (a - Vector2(p.x, p.y)).normalized() if a != Vector2.INF and a.distance_to(Vector2(p.x, p.y)) > 0.5 else Vector2.from_angle(p.yaw)
+func _scare(r: float) -> void: if Game.traffic: Game.traffic.scare(Game.player.x, Game.player.y, r, 9.0)
+func _shoot(w: Dictionary, driving: bool) -> void:
+	var p := Game.player
+	var k := Game.classic
+	var me := Vector2(p.x, p.y)
+	_scare(40.0)
+	var list := targets(p.x, p.y, w.range + 6.0)
+	var best := _aim_at(list, w.range)
+	var dir: Vector2 = (best.at - me).normalized() if best else _dir()
+	var h := p.h + (1.0 if driving else 1.4)
+	var muzzle := me + dir * (maxf(0.6, p.car.W * 0.6) if driving else 0.85)
+	Game.fx.flash(muzzle.x, muzzle.y, h)
+	k.crime("shot", p.x, p.y)
+	var hits := {}
+	for i in w.get("pellets", 1):
+		var spread: float = w.spread
+		var d := dir.rotated(randfn(0.0, spread * 0.5)) if spread > 0.0 else dir
+		var hit := _ray(me, p.h, d, w.range, list)
+		var end: Vector2 = me + d * float(hit.d)
+		Game.fx.tracer(Vector3(muzzle.x, muzzle.y, h), Vector3(end.x, end.y, p.h + 1.0))
+		if hit.t == null: continue
+		if hit.t.kind == "vehicle": Game.fx.flash(end.x, end.y, p.h + 0.9, 0.14)
+		hits[hit.t] = hits.get(hit.t, 0) + 1
+	for t: Dictionary in hits:
+		if t.kind == "vehicle": Game.sound.play("hit_metal", t.at.x, t.at.y, p.h + 1.0, -6.0)
+		strike(t, w.dmg * hits[t], w.power * (0.6 + 0.4 * minf(3.0, hits[t])))
+func _hit(w: Dictionary) -> void:
+	var p := Game.player
+	_swing = 0.25
+	var me := Vector2(p.x, p.y)
+	for t in targets(p.x, p.y, 8.0):
+		var d: float = (t.o as CarBody).distance_to_point(p.x, p.y) if t.kind == "vehicle" else me.distance_to(t.at)
+		if d > w.range or absf(t.o.h - p.h) > 1.5: continue
+		if t.kind != "vehicle" and absf(angle_difference(p.yaw, (t.at - me).angle())) > 0.9: continue
+		if t.kind == "vehicle" and (t.o as CarBody).distance_to_point(p.x + cos(p.yaw) * w.range, p.y + sin(p.yaw) * w.range) > 0.3: continue
+		Game.sound.play("hit_metal" if t.kind == "vehicle" else "punch", t.at.x, t.at.y, p.h + 1.0, -3.0)
+		strike(t, w.dmg, w.power)
+		Game.classic.crime("brawl", p.x, p.y)
+		return
+func _throw() -> void:
+	var p := Game.player
+	var a := Game.classic.aim
+	var far := clampf(Vector2(p.x, p.y).distance_to(a), 3.0, LIST[current].range) if a != Vector2.INF else 14.0
+	var dir := _dir()
+	var t := 0.35 + far / 18.0
+	var node := model(current)
+	node.scale = Vector3.ONE * 1.6
+	add_child(node)
+	_swing = 0.25
+	_thrown.append({ "id": current, "x": p.x + dir.x * 0.6, "y": p.y + dir.y * 0.6, "h": p.h + 1.6, "vx": dir.x * far / t, "vy": dir.y * far / t, "vz": 4.9 * t - 1.5 / t, "t": 0.0, "node": node })
+func _fly(dt: float) -> void:
+	for q: Dictionary in _thrown.duplicate():
+		q.t += dt
+		q.vz -= 9.8 * dt
+		var x: float = q.x + q.vx * dt
+		var y: float = q.y + q.vy * dt
+		if Game.map.blocked(x, y, q.h - 0.5): q.vx *= -0.35; q.vy *= -0.35
+		else: q.x = x; q.y = y
+		var g := Game.map.height(q.x, q.y, q.h, 0.6)
+		if is_nan(g): g = q.h - 1.0
+		q.h += q.vz * dt
+		var landed: bool = q.h <= g + 0.08
+		if landed: q.h = g + 0.08; q.vz = absf(q.vz) * 0.3; q.vx *= 0.5; q.vy *= 0.5
+		q.node.position = World.to_godot(q.x, q.y, q.h)
+		q.node.rotation = Vector3(q.t * 5.0, q.t * 3.0, 0.0) if not landed else q.node.rotation
+		var done := false
+		if q.id == "molotov" and (landed or q.t > 4.0):
+			done = true
+			Game.sound.play("glass", q.x, q.y, q.h, 0.0)
+			ignite(q.x, q.y, g, 2.6, 7.0)
+			Game.classic.crime("arson", q.x, q.y)
+		if q.id == "grenade" and q.t > 1.9:
+			done = true
+			Game.fx.explosion(q.x, q.y, g, 1.0)
+			Game.classic.blast(q.x, q.y, g, 6.5, 330.0, null)
+			Game.classic.crime("explosive", q.x, q.y)
+		if done: q.node.queue_free(); _thrown.erase(q)
+func ignite(x: float, y: float, h: float, r: float, secs: float) -> void:
+	fires.append({ "x": x, "y": y, "h": h, "r": r, "t": secs })
+	while fires.size() > 12: fires.pop_front()
+func _spray(w: Dictionary) -> void:
+	var p := Game.player
+	var dir := _dir()
+	var me := Vector2(p.x, p.y)
+	Game.fx.flame(p.x + dir.x * 1.1, p.y + dir.y * 1.1, p.h + 1.2, 0.2, Vector3(dir.x * 13.0, dir.y * 13.0, -0.8), 0.5)
+	for t in targets(p.x, p.y, w.range + 3.0):
+		var d := me.distance_to(t.at)
+		if d > w.range + t.r or absf(angle_difference(dir.angle(), (t.at - me).angle())) > maxf(0.22, atan2(t.r + 0.4, maxf(d, 0.1))): continue
+		if Game.map.blocked(p.x + dir.x * d * 0.5, p.y + dir.y * d * 0.5, p.h + 0.8): continue
+		strike(t, w.dmg, w.power, true)
+	if randf() < 0.05: Game.classic.crime("arson", p.x, p.y)
+func _blaze(dt: float) -> void:
+	_burn -= dt
+	var tick := _burn <= 0.0
+	if tick: _burn = 0.25
+	for f: Dictionary in fires.duplicate():
+		f.t -= dt
+		if f.t <= 0.0: fires.erase(f); continue
+		for i in 2 if randf() < dt * 25.0 else 0:
+			var a := randf() * TAU
+			var d: float = f.r * sqrt(randf())
+			Game.fx.flame(f.x + cos(a) * d, f.y + sin(a) * d, f.h + 0.2, randf_range(0.14, 0.32), Vector3(0, 0, 2.2), 0.6)
+		if not tick: continue
+		if randf() < 0.4: Game.fx.smoke(f.x, f.y, f.h + 1.0, 0.8, 2.0)
+		for t in targets(f.x, f.y, f.r + 3.0):
+			if (t.o as CarBody).distance_to_point(f.x, f.y) < f.r if t.kind == "vehicle" else t.at.distance_to(Vector2(f.x, f.y)) < f.r: strike(t, 16.0, 0.25, true)
+		var p := Game.player
+		if p.mode == PlayerBody.FOOT and Vector2(p.x - f.x, p.y - f.y).length() < f.r and absf(p.h - f.h) < 1.5: Game.classic.hurt_player(5.0)
+		elif p.car and p.car.distance_to_point(f.x, f.y) < f.r: Game.classic.damage(p.car, 10.0, "self")
+
+# ---------- frame ----------
+func update(dt: float) -> void:
+	_flick -= dt; _swing = maxf(0.0, _swing - dt)
+	_fly(dt); _blaze(dt)
+	var p := Game.player
+	var k := Game.classic
+	for f: Dictionary in finds.duplicate():
+		f.t += dt
+		if f.gone > 0.0: f.gone -= dt
+		f.node.visible = k.on and f.gone <= 0.0
+		f.node.get_child(0).rotation.y = f.t * 1.8
+		if not f.node.visible: continue
+		if f.once and f.t > 60.0: f.node.queue_free(); finds.erase(f); continue
+		if p.mode != PlayerBody.FOOT or k.frozen() or absf(p.h - f.h) > 1.5 or Vector2(p.x - f.x, p.y - f.y).length() > 1.2: continue
+		if f.id == "medkit":
+			if k.health >= 100.0: continue
+			k.health = 100.0
+		elif f.id == "vest":
+			if k.armour >= 100.0: continue
+			k.armour = 100.0
+		else:
+			var new := not ammo.has(f.id)
+			give(f.id, f.n)
+			if new and LIST[f.id].kind != "melee": current = f.id
+		Game.sound.ui("pickup", -8.0)
+		Bus.note.emit(EXTRAS.get(f.id, LIST[f.id].name if LIST.has(f.id) else ""))
+		if f.once: f.node.queue_free(); finds.erase(f)
+		else: f.gone = 75.0
+	_hold()
+## The weapon in the player's hand.
+func _hold() -> void:
+	var p := Game.player
+	var k := Game.classic
+	var shown := k.on and p.mode == PlayerBody.FOOT and not k.frozen()
+	var hands: int = LIST[current].hands if shown else 0
+	p.ped.aim = 1 if shown and _swing > 0.0 else hands
+	if _held_id != current:
+		if _held: _held.queue_free()
+		_held = model(current); _held_id = current
+		add_child(_held)
+	_held.visible = shown and not Game.world.semantic
+	if not _held.visible: return
+	# Where PedBody's pose has the right hand (core/src/world/ragdoll.cpp).
+	var s := p.ped.size
+	var f := (0.24 if hands == 2 else 0.57) * s
+	var r := (0.13 if hands == 2 else 0.1) * s
+	var up := (1.36 if hands == 2 else 1.42) * s
+	if p.ped.aim == 0: f = 0.08; r = 0.25; up = 0.86
+	var fwd := Vector2.from_angle(p.yaw)
+	_held.position = World.to_godot(p.x + fwd.x * f + fwd.y * r, p.y + fwd.y * f - fwd.x * r, p.h + up)
+	_held.rotation = Vector3(0, p.yaw + (_swing / 0.25 * 2.4 - 1.2 if _swing > 0.0 else 0.0), (0.9 if current == "bat" and _swing <= 0.0 else 0.0))

@@ -76,6 +76,25 @@ These were open. They are defaults, not verdicts; change them if you disagree.
   while driving. Volume and both switches are in the start menu.
 - The web build has one thread, so there are no bus effects and no generated streams; all sounds are plain files.
 
+## Beyond the original: people, ragdolls, weapons, crashes, story
+
+- People (`core/src/view/agent_view.cpp`, meshes in `scripts/traffic/traffic_view.gd`): rounded bodies with knees, elbows,
+  feet, neck, nose and hair; builds from slim to broad, short sleeves, skirts, coats, bags, rucksacks, phones; umbrellas in the
+  rain. `pose_of()` in `core/src/world/ragdoll.cpp` is the one skeleton for walking, running, sitting, aiming and falling.
+- Ragdolls (`core/src/world/ragdoll.cpp`): 13 joints, Verlet, against ground, walls and vehicles. People run over, shot or
+  blown up fall from the pose they were in, lie for 24 s and can be thrown again. So does the player when knocked out.
+- Crashes (`scripts/game/crash.gd`): impulses with mass, spin and friction. Struck cars slide, turn, hit the next one, knock
+  down poles and people. Above 3 m/s a car of the traffic leaves the simulation and stays where it ends up; it is cleared away
+  out of sight. Bodies lean in curves and dip when braking.
+- Weapons (`scripts/game/weapons.gd`, table `LIST`): fists, bat, pistol, submachine gun, shotgun, assault rifle, Molotov, grenade,
+  rocket launcher, flamethrower; first aid and body armour. They lie around the city (orange and green dots on the minimap).
+  Pistol and submachine gun work from the wheel. From heat 3 officers shoot.
+- Keys: 1 to 9 and 0 choose a weapon, the middle mouse button or ` (left of 1) takes the next one. Gamepad on foot: LB and RB. Touch: Arms.
+- Story: `godot/story/story.json` holds characters, factions and 15 missions in three acts with two decisions and two endings;
+  `scripts/game/story.gd` plays it, [story.md](story.md) is the readable script (`node tools/story-doc.mjs`). The phone asks who
+  is calling; "Odd jobs" are the jobs of the original. Needs classic mode. Progress is kept; the start menu can forget it.
+- `tests/people.tscn` draws a line-up of people, `-- limp=60` as ragdolls, `-- armed=rifle` the player with a weapon.
+
 ## Not verified: needs a real machine
 
 Everything so far ran in a container without a graphics card. In this order:
@@ -83,13 +102,16 @@ Everything so far ran in a container without a graphics card. In this order:
 1. **Frame rate and look on a real GPU**, Forward+ on `stuttgart`, day, night, rain and snow. Compare side by side with
    `web/play.html` (serve `web/` with any static server). The colour grade of the Compatibility renderer was
    matched by eye in software rendering.
-2. **Feel:** mouse aim, turning circle, camera. The numbers equal the original; only a person can say more.
+2. **Feel of the new things:** crash strength and spin, how far bodies fly, weapon damage, mission difficulty and time limits. All
+   numbers are first guesses (`crash.gd`, `weapons.gd` `LIST`, `story.json`). Then mouse aim, turning circle, camera. The numbers equal the original; only a person can say more.
 3. **Gamepad:** `godot/scripts/player/gamepad.gd` was only checked for its logic.
 4. **A phone:** install the APK, look at frame rate, memory, touch layout, the back button, the time to build a 600 m map.
 5. **Windows and macOS builds** were exported, never started. macOS builds are not notarised, so the first start needs a right click and Open.
 
 ## Known gaps
 
+- Faction standing is counted and shown, but so far only the decisions change which missions come.
+- Limbs of ragdolls do not collide with each other or with other bodies.
 - No selection of a rectangle on a map; places are squares around a point.
 - Engines, voices and music are synthesised; no one with ears has judged the mix yet. Real recordings can replace any file (`docs/building.md`).
 - `godot/bin/` has no macOS library; take `core-macos` from CI.
@@ -102,4 +124,4 @@ Everything is on the branch `claude/blissful-mendel-yly3xq`. Start with:
 godot --headless --path godot res://tests/tests.tscn
 ```
 
-It should end with `105 checks, 0 failed`. Then open the editor, press F5 and go through the list above.
+It should end with `253 checks, 0 failed`. Then open the editor, press F5 and go through the list above.

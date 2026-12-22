@@ -56,7 +56,7 @@ func _ready() -> void:
 	title.text = "Felony Atlas"
 	title.add_theme_font_size_override("font_size", 28)
 	col.add_child(title)
-	_text(col, "Walk around a real city, take over a vehicle from the traffic and drive it, seen from above. A phone booth at the start hands out jobs.", 14)
+	_text(col, "Walk around a real city, take over a vehicle from the traffic and drive it, seen from above. A phone booth at the start hands out jobs and a story.", 14)
 	var top := HFlowContainer.new()
 	top.add_theme_constant_override("h_separation", 12)
 	col.add_child(top)
@@ -84,7 +84,7 @@ func _ready() -> void:
 	var checks := HFlowContainer.new()
 	checks.add_theme_constant_override("h_separation", 14)
 	col.add_child(checks)
-	_check(checks, "Classic mode", "classic", "Heat, police, a pistol and a parked tank (K in the game)")
+	_check(checks, "Classic mode", "classic", "Story, heat, police, weapons and a parked tank (K in the game)")
 	_check(checks, "Shadows", "shadows", "Sun shadows from buildings, trees and vehicles (O in the game)")
 	_check(checks, "Glow and colour grade", "glow", "Bloom around lights, strongest at night (B in the game)")
 	_check(checks, "Retro pixel style", "retro", "R in the game")
@@ -92,6 +92,10 @@ func _ready() -> void:
 	_check(checks, "Sound", "sound", "J in the game")
 	_check(checks, "Car radio", "radio", "I in a vehicle changes the station")
 	_xmas = _check(checks, "Christmas mode", "xmas", "24 December, snow that stays and lights in the street trees at night")
+	var again := Button.new()
+	again.text = "Story from the start"; again.tooltip_text = "Forgets the missions done so far"; again.focus_mode = FOCUS_NONE
+	again.pressed.connect(func() -> void: Story.forget(); again.text = "Story starts anew"; again.disabled = true)
+	checks.add_child(again)
 	_xmas.toggled.connect(func(on: bool) -> void: _weather.disabled = on)
 	_weather.disabled = _xmas.button_pressed
 	_status.add_theme_color_override("font_color", Hud.MUTED)

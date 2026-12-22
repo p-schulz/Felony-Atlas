@@ -1,5 +1,5 @@
 extends Node
-## Headless tests of the game: godot --headless --path . res://tests/tests.tscn [-- only=drive]
+## Headless tests of the game: godot --headless --path . res://tests/tests.tscn [-- only=drive,start]
 ## Exits with the number of failures.
 
 var main: Node
@@ -21,8 +21,8 @@ func _ready() -> void:
 	main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	main.set_process(false)
-	for t: String in ["live"] if only == "live" else ["packages", "daylight", "weather", "drive", "small", "start", "enter", "jobs", "combat", "police", "tank", "poles", "bail", "traffic", "input", "ui", "sound", "maker"]:
-		if only and t != only and t != "start": continue
+	for t: String in ["live"] if only == "live" else ["packages", "daylight", "weather", "drive", "small", "start", "enter", "jobs", "combat", "police", "tank", "poles", "bail", "weapons", "crash", "ram", "rampage", "story", "traffic", "input", "ui", "sound", "maker"]:
+		if only and t not in only.split(",") and t != "start": continue
 		var t0 := Time.get_ticks_msec()
 		var f := failed
 		await call("t_" + t)
@@ -236,9 +236,13 @@ func t_combat() -> void:
 	var n := Game.traffic.ped_count()
 	k.knockdown(q, q.x - 1, q.y)
 	ok(k.downed.size() >= 1 and Game.traffic.ped_count() == n - 1, "someone goes down")
-	ok(Game.blood.pools.items.size() >= 1 and Game.blood.splats.items.size() >= 2, "stains")
-	run(8.0)
-	ok(k.downed.is_empty(), "and fades")
+	run(3.0)
+	ok(k.downed.any(func(d: Dictionary) -> bool: return d.pool), "comes to rest")
+	ok(Game.blood.pools.items.size() >= 1 and Game.blood.splats.items.size() >= 2, "stains", [Game.blood.pools.items.size(), Game.blood.splats.items.size()])
+	k.downed[0].t = Classic.BODY_LIFE
+	var lying := k.downed.size()
+	run(1.5)
+	ok(k.downed.size() < lying, "and fades")
 	k.hurt_player(500.0)
 	ok(k.frozen() and k.stats.knockouts == 1, "knocked out")
 	run(3.0)
@@ -321,6 +325,129 @@ func t_bail() -> void:
 		ok(main.coasting.is_empty() and Vector2(c.x - q.x, c.y - q.y).length() > 2.0, "the car rolls on and stops")
 		break
 	ok(done, "jumped out at speed")
+func t_weapons() -> void:
+	await fresh()
+	var k := Game.classic
+	var w := Game.weapons
+	var p := Game.player
+	ok(w.finds.size() >= 6, "weapons lie around", w.finds.size())
+	p.stand(w.finds[0].x, w.finds[0].y, w.finds[0].h, 0.0)
+	run(0.2)
+	ok(w.ammo.has(w.finds[0].id), "picked up")
+	for id: String in Weapons.LIST:
+		w.give(id, 20); w.current = id; k.cool = 0.0; k.health = 100.0; k.heat = 0.0; k.police.clear()
+		k.aim = Vector2(p.x + 12.0, p.y)
+		k.fire()
+		run(0.4)
+		ok(k.cool > 0.0 or Weapons.LIST[id].cool < 0.45, "fires: " + id)
+	ok(w.fires.size() >= 1 or run(2.0, none, func() -> bool: return w.fires.size() > 0), "a fire burns")
+	await fresh()
+	p = Game.player; k = Game.classic
+	var u := k.add_gang("ring", p.x + 6.0, p.y, p.h, 0xffffff)
+	k.shot(u, p.x, p.y, 1.0)
+	ok(k.others.is_empty() and k.downed.size() == 1, "a gang member goes down")
+func t_crash() -> void:
+	# A struck car gives way, a lorry gives more; momentum is shared.
+	for type: String in ["car", "truck"]:
+		await fresh()
+		Game.classic.set_enabled(false)
+		var p := Game.player
+		var done := false
+		for q in Game.jobs.lanes():
+			if not Game.map.car_blocked(q.x + cos(q.yaw) * 7.0, q.y + sin(q.yaw) * 7.0, q.yaw, 20.0, 2.6, q.h, 1.5, false) and Game.boxes_near(q.x + cos(q.yaw) * 6.0, q.y + sin(q.yaw) * 6.0, 11.0, null).is_empty():
+				var a := Game.new_car(type, q.x, q.y, q.h, q.yaw, 0xffffff, -78)
+				var b := Game.new_car("car", q.x + cos(q.yaw) * 9.0, q.y + sin(q.yaw) * 9.0, q.h, q.yaw, 0xffffff, -79)
+				a.v = 12.0
+				Game.parked.add(b)
+				p.enter(a)
+				run(1.0)
+				var moved := Vector2(b.x - q.x, b.y - q.y).length() - 9.0
+				ok(moved > (1.0 if type == "car" else 3.0) and p.forward_speed() < 12.0, "a %s shoves a parked car" % type, [moved, p.forward_speed()])
+				done = true
+				break
+		if not done: ok(false, "room for a crash")
+## A driver of the traffic is rammed from behind: their car leaves the simulation and slides.
+func t_ram() -> void:
+	await fresh()
+	Game.classic.set_enabled(false)
+	var p := Game.player
+	var struck := 0
+	for c: CarBody in Game.traffic.vehicles_near(p.x, p.y, 200.0):
+		var u := Vector2.from_angle(c.yaw)
+		var at := Vector2(c.x, c.y) - u * (c.L / 2 + 4.0)
+		if struck or Game.map.car_blocked(at.x, at.y, c.yaw, 4.6, 1.9, c.h, 1.5, false) or Game.boxes_near(at.x, at.y, 20.0, c).any(func(o: CarBody) -> bool: return not CarBody.push_apart(at.x, at.y, c.yaw, 5.2, 1.9, o).is_empty()): continue
+		var a := Game.new_car("van", at.x, at.y, c.h, c.yaw, 0xffffff, -90)
+		a.v = c.v + 12.0
+		p.enter(a)
+		var n := Game.traffic.vehicle_count()
+		var from := Vector2(c.x, c.y)
+		run(1.2)
+		if c.is_simulated(): continue
+		struck += 1
+		ok(Game.parked.has(c) and Vector2(c.x, c.y).distance_to(from) > 2.0, "a rammed car slides", [n, Game.traffic.vehicle_count(), Vector2(c.x, c.y).distance_to(from)])
+	ok(struck > 0, "a car is rammed out of the traffic")
+## A lorry at full throttle through the traffic with the police behind it.
+func t_rampage() -> void:
+	await fresh()
+	var p := Game.player
+	var k := Game.classic
+	var q := Game.jobs.lanes()[0]
+	var worst := 0.0
+	var t0 := Time.get_ticks_usec()
+	for i in 24:
+		if p.mode == PlayerBody.FOOT: k.down = ""; p.enter(Game.new_car("truck", q.x, q.y, q.h, q.yaw, 0xffffff, -80 - i))
+		var g := Intent.new()
+		g.up = i % 6 != 5; g.down = i % 6 == 5; g.left = i % 4 == 1; g.right = i % 4 == 3
+		k.heat = 3.5; k.health = 100.0; p.car.hp = 9999.0
+		run(2.5, g)
+		for m in Game.crash.bodies: worst = maxf(worst, m.v.length())
+	ok(p.x == p.x and absf(p.h) < 100.0 and worst < 45.0, "the city survives a rampage", [p.x, p.y, p.h, worst])
+	print("  rampage: %.2f ms per frame, %d cars out of the traffic, hit at up to %.0f m/s, %d down, %d wrecks" % [(Time.get_ticks_usec() - t0) / 1000.0 / 1800, Game.crash._shunted.size(), worst, k.downed.size(), k.stats.wrecks])
+func t_story() -> void:
+	await fresh()
+	var s := Game.story
+	var j := Game.jobs
+	var k := Game.classic
+	var p := Game.player
+	var names: Dictionary = Story.data.characters
+	for m: Dictionary in Story.data.missions:
+		for l: Array in m.intro + m.outro if m.has("outro") else m.intro: ok(names.has(l[0]), "a known speaker", l)
+		for f: String in m.rep: ok(Story.data.factions.has(f), "a known faction", f)
+	var played := 0
+	for branch in 2:
+		s.done.clear()
+		while s.available():
+			var m: Dictionary = s.available()[0]
+			j.state = "ringing"
+			ok(s.start(m), "starts: " + m.id)
+			if j.state != "active": return
+			for i in 60:
+				if j.state != "active": break
+				var q: Dictionary = j.job.steps[j.job.i]
+				k.health = 100.0; k.down = ""
+				match q.type:
+					"go": if p.mode == PlayerBody.CAR: p.exit(false)
+					"steal": _goto_car(q.target); main.use()
+				if q.type == "go": p.stand(q.x, q.y, q.h, 0.0)
+				if q.type == "deliver": p.x = q.x; p.y = q.y; p.h = q.h; p.vx = 0.0; p.vy = 0.0
+				if q.type in ["wreck", "chase"]: k.damage(q.target, 9999.0); q.target.burn = 0.01
+				if q.type == "take_out": for u in s._foes.duplicate(): k.shot(u, u.officer.x - 1.0, u.officer.y, 2.0)
+				if q.type == "survive": q.t = 99.0
+				if q.type == "lose_heat": k.heat = 0.5
+				if s.asking: s.choose(branch)
+				run(0.1)
+			ok(s.done.has(m.id), "can be finished: " + m.id, j.job.get("i", -1))
+			if not s.done.has(m.id): return
+			played += 1
+		ok(s.done.has("true_north"), "the story ends")
+	ok(played >= 26 and k.others.is_empty(), "all missions", played)
+	j.state = "ringing"
+	s.done.clear()
+	p.stand(j.booth_front.x, j.booth_front.y, j.booth_h, 0.0)
+	main.use()
+	ok(s.asking.size() > 0, "the phone asks")
+	main.use()
+	ok(j.job.get("kind", "") == "story", "and the story begins")
 func t_traffic() -> void:
 	await fresh()
 	var worst := 0.0

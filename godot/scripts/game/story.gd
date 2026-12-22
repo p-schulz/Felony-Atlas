@@ -1,0 +1,283 @@
+class_name Story
+## Plays story/story.json: characters call at the booth, their missions run as jobs with steps of
+## the types go, steal, deliver, wreck, chase, take_out, survive, lose_heat and choice. Places are
+## picked in whatever city is loaded. Progress is kept in user://story.cfg.
+
+const FILE := "res://story/story.json"
+const SAVE := "user://story.cfg"
+const COLORS := { "pickup": Jobs.PICKUP, "drop": Jobs.DROP, "check": Jobs.CHECK, "car": Jobs.CAR, "foe": 0xff5ad0 }
+
+static var data := {}
+var done := {}                     # missions and flags
+var rep := {}
+var asking := {}                   # { text, options: [String], pick: Callable, phone, at }
+var _foes: Array[Classic.Unit] = []
+var _drop := Vector3.ZERO          # where something was left to pick up
+var _tail := 0.0
+
+func _init() -> void:
+	if data.is_empty(): data = JSON.parse_string(FileAccess.get_file_as_string(FILE))
+	for f: String in data.factions: rep[f] = 0
+	if Settings.volatile: return
+	var cfg := ConfigFile.new()
+	if cfg.load(SAVE) != OK: return
+	for k: String in cfg.get_value("story", "done", []): done[k] = true
+	var r: Dictionary = cfg.get_value("story", "rep", {})
+	for k: String in r: if rep.has(k): rep[k] = int(r[k])
+func _save() -> void:
+	if Settings.volatile: return
+	var cfg := ConfigFile.new()
+	cfg.set_value("story", "done", done.keys()); cfg.set_value("story", "rep", rep)
+	cfg.save(SAVE)
+static func forget() -> void:
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE))
+	if Game.story and Game.running: Game.story.done.clear(); for f: String in Game.story.rep: Game.story.rep[f] = 0
+static func character(who: String) -> Array:
+	if data.is_empty(): data = JSON.parse_string(FileAccess.get_file_as_string(FILE))
+	var c: Dictionary = data.characters.get(who, {})
+	return [c.get("name", who), c.get("color", "666666")]
+
+func available() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for m: Dictionary in data.missions:
+		if not done.has(m.id) and m.needs.all(func(n: String) -> bool: return done.has(n)): out.append(m)
+	return out
+
+# ---------- the phone ----------
+## Someone picks up: who wants something, or an odd job.
+func pick_up() -> void:
+	var list := available() if Game.classic.on else [] as Array[Dictionary]
+	if list.is_empty(): Game.jobs.answer(); return
+	list = list.slice(0, 3)
+	var names: Array = list.map(func(m: Dictionary) -> String: return "%s: %s" % [character(m.giver)[0], m.title])
+	names.append("Odd jobs")
+	ask("Who is calling?", names, func(i: int) -> void:
+		if i < list.size(): start(list[i])
+		else: Game.jobs.answer(), true)
+func ask(text: String, options: Array, pick: Callable, phone := false) -> void:
+	asking = { "text": text, "options": options, "pick": pick, "phone": phone, "at": 0 }
+func choose(i: int) -> void:
+	if asking.is_empty() or i < 0 or i >= asking.options.size(): return
+	var f: Callable = asking.pick
+	asking = {}
+	Game.sound.ui("click", -8.0)
+	f.call(i)
+func move(by: int) -> void: asking.at = posmod(asking.at + by, asking.options.size())
+
+# ---------- missions ----------
+func start(m: Dictionary) -> bool:
+	var j := Game.jobs
+	if j.state != "ringing": return false
+	j.job = { "kind": "story", "mission": m, "title": m.title, "who": m.giver, "steps": m.steps.duplicate(true), "i": 0, "time": 0.0, "limit": INF, "reward": int(m.reward), "outro": m.get("outro", []), "sets": m.get("sets", []).duplicate(), "rep": m.rep.duplicate() }
+	_drop = Vector3.ZERO
+	var first: Dictionary = j.job.steps[0]
+	if not _begin(first): j.job = {}; Bus.note.emit("The line went dead. Try again."); return false
+	j.count += 1; j.state = "active"
+	Bus.banner.emit(m.title, "Act %d · %s" % [m.act, data.acts[int(m.act) - 1]], "")
+	_say(m.intro, first, true)
+	return true
+func _fill(t: String, s: Dictionary) -> String:
+	var out := t
+	if "{at}" in t: out = out.replace("{at}", Game.jobs.on(s.x, s.y))
+	if s.get("target"): out = out.replace("{car}", "%s %s" % [Jobs.color_name(s.target.color), s.target.type])
+	return out
+func _say(lines: Array, s: Dictionary, replace := false) -> void:
+	if lines: Bus.said.emit(lines.map(func(l: Array) -> Dictionary: return { "who": l[0], "text": _fill(l[1], s) }), replace)
+
+## Works out where a step takes place. False: this city has no such place.
+func _begin(s: Dictionary) -> bool:
+	var p := Game.player
+	var j := Game.jobs
+	s.x = p.x; s.y = p.y; s.h = p.h; s.t = 0.0
+	var near: Array = s.get("near", [120, 280])
+	match s.type:
+		"go", "deliver":
+			var road: bool = s.type == "deliver" or s.get("road", false)
+			if near[0] == 0 and _drop != Vector3.ZERO: s.x = _drop.x; s.y = _drop.y; s.h = _drop.z
+			else:
+				var q := j._pick(j._lanes if road else j._walks, p.x, p.y, near[0], near[1])
+				if q.is_empty(): return false
+				s.x = q.x; s.y = q.y; s.h = q.h
+			if s.has("pace"): s.time = roundi(Vector2(s.x - p.x, s.y - p.y).length() / s.pace + s.get("extra", 60))
+			if s.type == "deliver": s.target = j.job.car
+		"steal", "wreck":
+			var c := _find_car(s.get("car", ["car", "van"]))
+			if c == null: return false
+			c.job = true
+			if j.job.has("car"): j.job.car.job = false
+			j.job.car = c; s.target = c; s.x = c.x; s.y = c.y; s.h = c.h
+			if s.has("guards"): _gang(s, int(s.guards), c.x, c.y, c.h, 9.0)
+		"take_out":
+			if not s.get("here", false):
+				var q := j._pick(j._walks, p.x, p.y, near[0], near[1])
+				if q.is_empty(): return false
+				s.x = q.x; s.y = q.y; s.h = q.h
+			_gang(s, int(s.n), s.x, s.y, s.h, 14.0)
+		"survive": s.time = 0.0; s.left = int(s.n)
+		"chase":
+			var q := j._pick(j._lanes, p.x, p.y, near[0], near[1])
+			if q.is_empty(): return false
+			var u := Classic.Unit.new()
+			u.car = Game.new_car("car", q.x, q.y, q.h, q.yaw, ("0x" + str(s.get("color_car", "303030"))).hex_to_int(), -6000 - j.count)
+			u.car.hp = s.hp; u.car.used = true
+			u.driver = PlayerBody.new(Game.map, q.x, q.y, q.yaw)
+			u.driver.enter(u.car); u.driver.crash = Game.crash
+			u.side_of = "target"; u.to = _flee(u.car)
+			Game.classic.others.append(u)
+			s.target = u.car; s.x = q.x; s.y = q.y; s.h = q.h; s.unit = u
+			_tail = 0.0
+	if s.has("heat"): Game.classic.heat = maxf(Game.classic.heat, s.heat); Game.classic.seen = 0.0
+	if s.type == "lose_heat": Game.classic.heat = maxf(Game.classic.heat, s.min); Game.classic.seen = 0.0
+	s.time = s.get("time", 0.0)
+	j.job.time = 0.0
+	j.job.limit = s.time if s.time > 0.0 else INF
+	return true
+func _find_car(types: Array) -> CarBody:
+	var p := Game.player
+	for list: Array in [types, ["car", "van", "truck", "bus"]]:
+		for r: float in [260.0, 500.0, 1500.0]:
+			var ok: Array[CarBody] = []
+			for c: CarBody in Game.parked.near(p.x, p.y, r):
+				if c.curb and not c.wreck and c.type in list and Vector2(c.x - p.x, c.y - p.y).length() > 45.0: ok.append(c)
+			if ok: return ok[Game.rng.randi() % ok.size()]
+	return null
+func _gang(s: Dictionary, n: int, x: float, y: float, h: float, r: float) -> void:
+	var guns: Array = s.get("guns", ["pistol"])
+	var color: int = ("0x" + str(data.factions[s.faction].color)).hex_to_int()
+	var spots: Array[Dictionary] = []
+	for q in Game.jobs._walks:
+		var d := Vector2(q.x - x, q.y - y).length()
+		if d < r * 2.0 and Vector2(q.x - Game.player.x, q.y - Game.player.y).length() > 6.0: spots.append(q)
+	for i in n:
+		var q := spots[Game.rng.randi() % spots.size()] if spots else { "x": x, "y": y, "h": h }
+		var at := Vector2(q.x, q.y) + Vector2.from_angle(Game.rng.randf() * TAU) * 0.8
+		if Game.map.blocked(at.x, at.y, q.h): at = Vector2(q.x, q.y)
+		_foes.append(Game.classic.add_gang(s.faction, at.x, at.y, q.h, color, guns[i % guns.size()]))
+## The next place a fleeing driver heads for: far from the player.
+func _flee(c: CarBody) -> Vector2:
+	var p := Game.player
+	var best := Vector2(c.x, c.y)
+	var score := -INF
+	var l := Game.jobs._lanes
+	for i in 14:
+		var q := l[Game.rng.randi() % l.size()]
+		var d := Vector2(q.x - c.x, q.y - c.y).length()
+		if d < 60.0 or d > 420.0 or not Game.map.nav_free(q.x, q.y): continue
+		var s := Vector2(q.x - p.x, q.y - p.y).length() - d * 0.3
+		if s > score: score = s; best = Vector2(q.x, q.y)
+	return best
+
+func target() -> Dictionary:
+	var s: Dictionary = Game.jobs.job.steps[Game.jobs.job.i]
+	var label: String = _fill(s.get("label", s.get("text", "")), s)
+	var out := { "x": s.x, "y": s.y, "h": s.h, "color": COLORS.get(s.get("color", ""), Jobs.PICKUP), "label": label, "booth": false }
+	match s.type:
+		"steal", "wreck", "chase": out.x = s.target.x; out.y = s.target.y; out.h = s.target.h; out.color = COLORS.car if s.type == "steal" else COLORS.foe
+		"deliver": out.color = COLORS.drop
+		"take_out", "survive":
+			out.color = COLORS.foe
+			var n := _alive()
+			if n: out.label += " · %d left" % n
+			var best := INF
+			for u in _foes:
+				var d := Vector2(u.officer.x - Game.player.x, u.officer.y - Game.player.y).length() if u.officer else INF
+				if d < best: best = d; out.x = u.officer.x; out.y = u.officer.y; out.h = u.officer.h
+			if s.type == "survive": out.label = "%s · %d s" % [label, maxi(0, ceili(s.secs - s.t))]; if best == INF: out.x = Game.player.x; out.y = Game.player.y; out.h = Game.player.h
+		"lose_heat", "choice": out.x = Game.player.x; out.y = Game.player.y; out.h = Game.player.h; out.hidden = true
+	if s.type in ["go", "deliver", "steal"]: out.label += " · " + Game.jobs.place_name(out.x, out.y)
+	return out
+func _alive() -> int:
+	_foes = _foes.filter(func(u: Classic.Unit) -> bool: return u in Game.classic.others)
+	return _foes.size()
+
+func update(dt: float) -> void:
+	if asking and asking.phone and (not Game.jobs.near_booth(3.5) or Game.jobs.state != "ringing"): asking = {}
+	var j := Game.jobs
+	if j.state != "active" or j.job.kind != "story": return
+	var p := Game.player
+	var k := Game.classic
+	var s: Dictionary = j.job.steps[j.job.i]
+	if not k.on: j.fail("The city went quiet. So did your client."); return
+	s.t += dt; j.job.time += dt
+	if j.job.time > j.job.limit: j.fail("Out of time."); return
+	var here := Vector2(p.x, p.y).distance_to(Vector2(s.x, s.y))
+	var ok := false
+	match s.type:
+		"go": ok = here < s.get("r", 3.5)
+		"steal":
+			if s.target.wreck: j.fail("The car is scrap."); return
+			ok = p.mode == PlayerBody.CAR and p.car == s.target
+			if ok and s.get("clean", false): k.heat = 0.0
+		"deliver":
+			if s.target.wreck: j.fail("The car is scrap."); return
+			ok = here < s.get("r", 6.0) and p.mode == PlayerBody.CAR and p.car == s.target and p.speed() < 2.5
+			if ok: j.car_delivered.emit(s.target)
+		"wreck": ok = s.target.wreck
+		"take_out": ok = _alive() == 0
+		"survive":
+			if s.left > 0 and _alive() < 3 and s.t > 1.5 + (int(s.n) - s.left) * 5.0:
+				var q := j._pick(j._walks, p.x, p.y, 18.0, 42.0)
+				if q:
+					_gang(s, 1, q.x, q.y, q.h, 3.0)
+					_foes[-1].awake = true
+				s.left -= 1
+			ok = s.t > s.secs or s.left == 0 and _alive() == 0
+		"chase":
+			var u: Classic.Unit = s.unit
+			var c: CarBody = s.target
+			if Vector2(c.x, c.y).distance_to(u.to) < 14.0: u.to = _flee(c)
+			_tail = _tail + dt if Vector2(c.x - p.x, c.y - p.y).length() > 300.0 else 0.0
+			if _tail > 15.0: j.fail("They got away."); return
+			if c.wreck: ok = true
+		"lose_heat": ok = k.heat < 1.0
+		"choice":
+			if asking.is_empty():
+				ask(s.text, s.options.map(func(o: Dictionary) -> String: return o.text), func(i: int) -> void: _chosen(s.options[i]))
+			return
+	if ok: _next(s)
+func _chosen(o: Dictionary) -> void:
+	var job := Game.jobs.job
+	job.sets.append_array(o.get("sets", []))
+	for f: String in o.get("rep", {}): job.rep[f] = job.rep.get(f, 0) + o.rep[f]
+	job.reward += int(o.get("bonus", 0))
+	if o.has("outro"): job.outro = o.outro
+	for i in o.steps.size(): job.steps.insert(job.i + 1 + i, o.steps[i].duplicate(true))
+	# The answer comes with the first thing to do.
+	job.steps[job.i + 1].say = o.get("say", []) + job.steps[job.i + 1].get("say", [])
+	_next(job.steps[job.i])
+func _next(s: Dictionary) -> void:
+	var j := Game.jobs
+	if s.type in ["take_out", "chase", "wreck"]: _drop = Vector3(s.x, s.y, s.h) if s.type != "chase" else Vector3(s.target.x + 4.0, s.target.y, s.target.h)
+	if _drop != Vector3.ZERO and Game.map.blocked(_drop.x, _drop.y, _drop.z): _drop = Vector3.ZERO
+	_say(s.get("done", []), s)
+	if j.job.i >= j.job.steps.size() - 1: _complete(); return
+	j.job.i += 1
+	var n: Dictionary = j.job.steps[j.job.i]
+	if not _begin(n): j.fail("The trail ends here."); return
+	Game.sound.ui("title", -12.0)
+	_say(n.get("say", []), n)
+func _complete() -> void:
+	var j := Game.jobs
+	var job := j.job
+	var m: Dictionary = job.mission
+	done[m.id] = true
+	for f: String in job.sets: done[f] = true
+	var words: Array[String] = []
+	for f: String in job.rep:
+		var n := int(job.rep[f])
+		if n: rep[f] += n; words.append("%s %+d" % [data.factions[f].name, n])
+	for id: String in m.get("give", {}):
+		if id == "vest": Game.classic.armour = 100.0
+		elif id == "medkit": Game.classic.health = 100.0
+		else: Game.weapons.give(id, int(m.give[id])); words.append(Weapons.LIST[id].name)
+	Game.money += job.reward; j.done += 1
+	Bus.banner.emit("Mission complete", "+%s   %s" % [Game.money_text(job.reward), " · ".join(words)], "good")
+	_say(job.outro, job.steps[job.i], true)
+	_save()
+	clear(); j._end()
+## Called when a mission fails; what it brought into the city leaves again.
+func clear() -> void:
+	for u in _foes: Game.classic.others.erase(u)
+	_foes.clear(); asking = {}
+	var job := Game.jobs.job
+	for s: Dictionary in job.get("steps", []): if s.get("unit"): Game.classic.others.erase(s.unit)

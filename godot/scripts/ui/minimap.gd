@@ -44,11 +44,16 @@ func _draw() -> void:
 	for u in k.police:
 		dot.call(u.car.x, u.car.y, Color("8d939a") if u.leaving else (Color("ff3b3b") if blink else Color("3b6bff")), 3.4)
 		if u.officer: dot.call(u.officer.x, u.officer.y, Color("9fb3ff"), 2.0)
+	for u in k.others:
+		var o: RefCounted = u.car if u.car else u.officer
+		dot.call(o.x, o.y, Color("ff5ad0"), 3.0)
+	if k.on:
+		for f in Game.weapons.finds: if f.gone <= 0.0: dot.call(f.x, f.y, Color("6fe08a") if Weapons.EXTRAS.has(f.id) else Color("ffb040"), 2.0)
 	if k.on and k.tank and p.car != k.tank and not (k.tank_hint > 0.0 and not blink): _pin(Vector2(k.tank.x - p.x, p.y - k.tank.y) * s, Color("9bb06a"), 6.5 if k.tank_hint > 0.0 else 5.0, true)
 	var j := Game.jobs
 	_pin(Vector2(j.booth_at.x - p.x, p.y - j.booth_at.y) * s, Color("ffd040") if j.state == "ringing" and blink else Color("2f7d6d"), 4.5, true)
 	var t := j.target()
-	if t and not t.booth: _pin(Vector2(t.x - p.x, p.y - t.y) * s, Game.hex(t.color), 6.0, false)
+	if t and not t.booth and not t.has("hidden"): _pin(Vector2(t.x - p.x, p.y - t.y) * s, Game.hex(t.color), 6.0, false)
 	var arrow := PackedVector2Array()
 	for q: Vector2 in [Vector2(10, 0), Vector2(-6, 6), Vector2(-3, 0), Vector2(-6, -6)]: arrow.append(c + q.rotated(-p.yaw))
 	draw_colored_polygon(arrow, Color("ff7a1a"))

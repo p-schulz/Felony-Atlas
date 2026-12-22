@@ -162,7 +162,7 @@ void OsmAgentView::update(const Ref<OsmTraffic> &t, double alpha, const Ref<CarS
 	}
 	if (standing.is_valid()) for (const auto &c : standing->list) v.vehicle(*c->b, 1);
 	for (int64_t i = 0; i < extra.size(); i++) { const Ref<CarBody> c = extra[i]; if (c.is_valid()) v.vehicle(*c->b, 1); }
-	for (int64_t i = 0; i < peds.size(); i++) { const Ref<PedBody> p = peds[i]; if (p.is_valid()) v.person(*p->p, 1, p->get_ox(), p->get_oy()); }
+	for (int64_t i = 0; i < peds.size(); i++) { const Ref<PedBody> p = peds[i]; if (p.is_valid() && p->rag) v.limp(*p->p, *p->rag); else if (p.is_valid()) v.person(*p->p, 1, p->get_ox(), p->get_oy()); }
 	for (int p = 0; p < AgentView::P_SIG_POLE; p++) upload(p);
 }
 void OsmAgentView::_bind_methods() {
@@ -170,6 +170,7 @@ void OsmAgentView::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("attach", "pool", "multimesh"), &OsmAgentView::attach);
 	ClassDB::bind_method(D_METHOD("set_cull", "x", "y", "r"), &OsmAgentView::set_cull);
 	ClassDB::bind_method(D_METHOD("set_look", "night", "time", "semantic"), &OsmAgentView::set_look);
+	ClassDB::bind_method(D_METHOD("set_rain", "rain"), &OsmAgentView::set_rain);
 	ClassDB::bind_method(D_METHOD("build_signals", "map"), &OsmAgentView::build_signals);
 	ClassDB::bind_method(D_METHOD("update", "traffic", "alpha", "standing", "extra_cars", "extra_peds"), &OsmAgentView::update);
 	ClassDB::bind_method(D_METHOD("count", "pool"), &OsmAgentView::count);

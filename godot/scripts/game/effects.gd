@@ -52,6 +52,15 @@ func smoke(x: float, y: float, h: float, size := 1.0, life := 2.5) -> void:
 		o.position += v * dt
 		o.scale = Vector3.ONE * size * (0.6 + 1.8 * k)
 		m.set_shader_parameter("opacity", 0.55 * (1.0 - k))).scale = Vector3.ONE * size * 0.6
+## A tongue of fire that rises or flies along v (x, y, h per second).
+func flame(x: float, y: float, h: float, size: float, v: Vector3, life: float) -> void:
+	if _items.size() > 260: return
+	var g := Vector3(v.x, v.z, -v.y)
+	_add(_ball, additive(Color("ff9a30"), 0.8), World.to_godot(x, y, h), life, func(o: Node3D, m: ShaderMaterial, k: float, dt: float) -> void:
+		o.position += g * dt
+		o.scale = Vector3.ONE * size * (0.7 + 1.3 * k)
+		_tint(m, Color("ffc050").lerp(Color("d02a08"), k))
+		m.set_shader_parameter("strength", 0.85 * (1.0 - k))).scale = Vector3.ONE * size * 0.7
 ## From and to as (x, y, h).
 func tracer(from: Vector3, to: Vector3) -> void:
 	var a := World.to_godot(from.x, from.y, from.z)

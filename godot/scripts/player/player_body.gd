@@ -35,6 +35,9 @@ var car: CarBody
 var vx := 0.0                      # velocity while driving
 var vy := 0.0
 var steer := 0.0
+var spin := 0.0                    # rad/s from a blow, on top of the steering
+var crash: Crash                   # shares collisions between both; null: only this one moves
+var _dive := 0.0
 var bump := 0.0                    # seconds since the last collision
 var wet := 0.0                     # road wetness: less grip, longer braking
 var impacts: Array[Dictionary] = []# collisions since the last read: { ref, speed, foot }
@@ -120,6 +123,7 @@ func _walk(dt: float, keys: Intent, others: Array[CarBody]) -> void:
 		if is_nan(g): g = fall_top - 60.0
 		if vz <= 0.0 and h <= g: landed = maxf(0.0, fall_top - g); h = g; air = false; vz = 0.0
 	ped.place(x, y, h, yaw)
+	ped.pace = clampf((absf(v) - 2.0) / 2.5, 0.0, 1.0)
 	ped.state = 1 if air or absf(v) <= 0.05 else 0
 	if not air: ped.gait += absf(v) * dt * 3.6
 
@@ -128,10 +132,15 @@ func _hit(px: float, py: float, a: float, smash: bool) -> bool: return map.car_b
 func _drive(dt: float, keys: Intent, others: Array[CarBody]) -> void:
 	var c := car
 	var s: Dictionary = SPECS.get(c.type, SPECS.car)
+	if spin != 0.0:
+		if not _hit(x, y, yaw + spin * dt, true): yaw += spin * dt
+		else: spin *= -0.3
+		spin = move_toward(spin * exp(-2.0 * dt), 0.0, 1.5 * dt)
 	var hx := cos(yaw)
 	var hy := sin(yaw)
 	var fwd := vx * hx + vy * hy
 	var lat := -vx * hy + vy * hx
+	var fwd0 := fwd
 	var brake: float = s.brake
 	# Throttle, brake and reverse.
 	var acc := 0.0
@@ -204,6 +213,15 @@ func _drive(dt: float, keys: Intent, others: Array[CarBody]) -> void:
 		var ov := o.v
 		var rel := (vx - ov * cos(o.yaw)) * p[2] + (vy - ov * sin(o.yaw)) * p[3]
 		if rel < -3.0: impacts.append({ "ref": null if o.solid_only else o, "speed": -rel, "foot": false, "pole": false })
+		if crash:
+			var got := crash.strike(c, Vector3(vx, vy, spin), o, p)
+			vx += got.x; vy += got.y; spin = clampf(spin + got.z, -4.0, 4.0)
+			var free := 1.0 - got.w
+			if not _hit(nx + p[0] * free, ny + p[1] * free, yaw, smash): nx += p[0] * free; ny += p[1] * free
+			if got.x != 0.0 or got.y != 0.0: bump = 0.0
+			# Rammed: the player's vehicle takes its share.
+			if crash.drivers.get(o) == Game.player and rel < -3.0: Game.classic.damage(o, maxf(0.0, -rel - 4.0) * 5.6, "self")
+			continue
 		# A heavy vehicle shoves loose ones (parked, wrecks) out of its way.
 		if s.heavy and o.loose and not map.blocked(o.x - p[0], o.y - p[1], h):
 			o.place(o.x - p[0], o.y - p[1], o.h, o.yaw, o.pitch)
@@ -238,6 +256,13 @@ func _drive(dt: float, keys: Intent, others: Array[CarBody]) -> void:
 	var hr := surface(x - ax, y - ay, ref, 1.5)
 	h = (hf + hr) / 2.0
 	c.place(x, y, h, yaw, atan2(hf - hr, s.wheelbase))
+	if crash:
+		# The body leans out of the curve and dips when braking.
+		var soft := 1.5 if c.type in ["van", "bus", "truck"] else (0.3 if s.heavy else 1.0)
+		var f1 := vx * cos(yaw) + vy * sin(yaw)
+		_dive = lerpf(_dive, clampf((f1 - fwd0) / maxf(dt, 1e-3) * 0.0045 * soft, -0.045, 0.035), minf(1.0, dt * 7.0))
+		c.roll = lerpf(c.roll, clampf(yaw_rate * f1 * 0.0075 * soft, -0.08, 0.08), minf(1.0, dt * 6.0))
+		c.pitch += _dive
 	c.v = speed()
 	c.brake = 1 if keys.brake or (keys.down and fwd > 0.5) or (not keys.up and absf(fwd) < 0.2) else 0
 	c.out = 0.0
@@ -246,7 +271,7 @@ func enter(c: CarBody) -> void:
 	mode = CAR; car = c
 	x = c.x; y = c.y; h = c.h; yaw = c.yaw
 	vx = cos(yaw) * c.v; vy = sin(yaw) * c.v
-	steer = 0.0
+	steer = 0.0; spin = 0.0; _dive = 0.0
 
 ## Steps out on the driver's side or the other one; null when there is no room.
 func exit(left_hand: bool) -> CarBody:
@@ -257,7 +282,7 @@ func exit(left_hand: bool) -> CarBody:
 		var ox := x - sin(yaw) * d
 		var oy := y + cos(yaw) * d
 		if map.blocked(ox, oy, h): continue
-		c.v = 0.0; c.brake = 0
+		c.v = 0.0; c.brake = 0; c.roll = 0.0
 		stand(ox, oy, surface(ox, oy, h, 1.0), yaw)
 		return c
 	return null

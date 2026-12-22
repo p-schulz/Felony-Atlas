@@ -53,7 +53,8 @@ void wear_of(const Body &v, double &dirt, double &rust) {
 
 } // namespace
 
-const char *const AgentView::POOL_NAMES[POOLS] = { "paint", "cabin", "glass", "dark", "wheel", "tail", "head", "torso", "leg", "arm", "skin", "hand", "lamp",
+const char *const AgentView::POOL_NAMES[POOLS] = { "paint", "cabin", "glass", "dark", "wheel", "tail", "head", "torso", "thigh", "shin", "foot", "upper", "fore", "skin", "ball",
+	"hair", "hair_long", "hat", "bag", "skirt", "umbrella", "lamp",
 	"beam", "glare", "glow", "shadow", "sig_pole", "sig_head" };
 
 void AgentView::begin() { for (int p = 0; p < P_SIG_POLE; p++) pools[p].data.clear(); }
@@ -71,7 +72,8 @@ void AgentView::push(Pool p, const Mat34 &m, const float *c, float a, const floa
 void AgentView::vehicle(const Body &v, double alpha) {
 	if (!near(v.x, v.y, v.L)) return;
 	const double pitch = v.ppitch + (v.pitch - v.ppitch) * alpha, scale = 1 - std::min(1.0, v.out / 1.2);
-	const Mat34 base = basis(v.px, v.x, v.py, v.y, v.ph, v.h, v.pyaw, v.yaw, alpha, pitch, scale);
+	Mat34 base = basis(v.px, v.x, v.py, v.y, v.ph, v.h, v.pyaw, v.yaw, alpha, pitch, scale);
+	if (v.roll != 0) { const float c = float(std::cos(v.roll)), s = float(std::sin(v.roll)); base = mul(base, Mat34{ { 1, 0, 0, 0, 0, c, -s, 0, 0, s, c, 0 } }); }
 	double dirt, rust;
 	wear_of(v, dirt, rust);
 	// Both in one number: twentieths of dirt before the point, rust after it.
@@ -125,38 +127,105 @@ void AgentView::vehicle(const Body &v, double alpha) {
 	}
 }
 
+namespace {
+uint32_t looks_of(const Person &p) { return uint32_t(p.id + 7) * 2654435761u; }
+bool has_umbrella(const Person &p, double rain) { return rain > 0.15 && p.id >= 0 && p.state != P_SIT && !p.aim && (looks_of(p) >> 5) % 100 < 45; }
+} // namespace
+
 void AgentView::person(const Person &p, double alpha, double ox, double oy) {
 	if (!near(p.x, p.y, 0)) return;
-	Mat34 base = basis(p.px, p.x, p.py, p.y, p.ph, p.h, p.pyaw, p.yaw, alpha, p.fall > 0 ? -p.fall * PI / 2 : 0, p.scale * p.size);
-	base.m[3] += float(ox); base.m[11] -= float(oy);
-	const bool walking = p.fall <= 0 && (p.state == P_WALK || p.state == P_CROSS || p.state == P_TO_SEAT || p.state == P_FROM_SEAT);
-	const float sw = walking ? float(std::sin(p.gait) * 0.5) : 0;
-	const Rgb person = hex(0xdc143c);
-	const Rgb shirt = semantic ? person : hex(p.shirt_hex >= 0 ? uint32_t(p.shirt_hex) : pick(SHIRTS, p.shirt)), trousers = semantic ? person : hex(pick(TROUSERS, p.id)), skin = semantic ? person : hex(pick(SKIN, p.id));
-	const uint32_t hsh = uint32_t(p.id + 7) * 2654435761u;
-	const float top[4] = { float(hsh % 8), 0, 0, 0 }, leg[4] = { float((hsh >> 8) % 8), 0, 0, 0 }, head[4] = { float((hsh >> 16) % 8), 0, 0, 0 };
-	auto part = [&](Pool pool, const Rgb &c, const Mat34 &m, const float *var) { push(pool, mul(base, m), c.c, 1, var); };
-	if (p.state == P_SIT) {
-		// Hips on the seat (0.47 m), thighs forward, shins down, hands in the lap.
-		part(P_TORSO, shirt, rot_z(-0.1f, 0.77f, 0, 0.06f, 0.24f, 0.6f, 0.42f), top);
-		part(P_SKIN, skin, box_at(-0.07f, 1.21f, 0, 0.21f, 0.24f, 0.2f), head);
-		for (int s : { -1, 1 }) {
-			part(P_LEG, trousers, box_at(0.13f, 0.47f, s * 0.1f, 0.46f, 0.16f, 0.15f), leg);
-			part(P_LEG, trousers, box_at(0.35f, 0.24f, s * 0.1f, 0.15f, 0.46f, 0.14f), leg);
-			part(P_ARM, shirt, rot_z(0.02f, 0.86f, s * 0.24f, 0.55f, 0.09f, 0.46f, 0.09f), top);
-			part(P_HAND, skin, box_at(0.2f, 0.66f, s * 0.18f, 0.085f, 0.085f, 0.085f), nullptr);
-		}
-		return;
+	double dy = p.yaw - p.pyaw;
+	if (dy > PI) dy -= 2 * PI; else if (dy < -PI) dy += 2 * PI;
+	const double yaw = p.pyaw + dy * alpha, c = std::cos(yaw), s = std::sin(yaw), k = p.size;
+	const V3 o{ p.px + (p.x - p.px) * alpha + ox, p.py + (p.y - p.py) * alpha + oy, p.ph + (p.h - p.ph) * alpha };
+	// The simulation steps ten times a second: how far tells who runs.
+	const double pace = std::max(p.pace, std::min(1.0, std::max(0.0, jhypot(p.x - p.px, p.y - p.py) * 10 - 2) / 2.5));
+	const bool umbrella = has_umbrella(p, rain);
+	const Skeleton q = pose_of(p, pace, time, umbrella);
+	auto turn = [&](const V3 &v) { return V3{ v.x * c - v.y * s, v.x * s + v.y * c, v.z }; };
+	V3 at[JOINTS], sole[2] = { turn(q.sole[0]), turn(q.sole[1]) };
+	for (int i = 0; i < JOINTS; i++) at[i] = o + turn(q.at[i]) * k;
+	dress(p, at, sole, o, umbrella);
+}
+void AgentView::limp(const Person &p, const Ragdoll &r) {
+	const V3 mid = r.centre();
+	if (!near(mid.x, mid.y, 1)) return;
+	const V3 sole[2] = { (r.at[KNEE_L] - r.at[FOOT_L]).unit(), (r.at[KNEE_R] - r.at[FOOT_R]).unit() };
+	dress(p, r.at, sole, mid - V3{ 0, 0, 0.12 }, false);
+}
+
+// Draws a person around the given joints. `foot`: the point they shrink to when they fade.
+void AgentView::dress(const Person &p, const V3 *at, const V3 *sole, const V3 &foot, bool umbrella) {
+	const Rgb one = hex(0xdc143c);
+	const uint32_t h = looks_of(p);
+	// The player always wears the orange jacket, officers uniform and cap.
+	const bool you = p.id < 0 && p.shirt_hex == 0xff7a1a, uniform = p.id < 0 && p.shirt_hex == 0x22345e;
+	const int top = you || uniform ? 5 : h % 8, legs = you ? 0 : (h >> 8) % 8, face = you ? 1 : (uniform ? 6 : (h >> 16) % 8);
+	static const uint32_t HAIR[] = { 0x2a1d14, 0x6b4426, 0xc9a15a, 0x9c9a96, 0, 0x121212, 0x2e4f86, 0x7a3a1c }, BAGS[] = { 0x3b2a1e, 0x1d1f24, 0x8a2f2f, 0xc9b48a }, BROLLY[] = { 0x16181c, 0x20304e, 0x7a1f24, 0x3c5a48, 0xc8b23a, 0x5a5d63 };
+	auto col = [&](uint32_t c) { return semantic ? one : hex(c); };
+	Rgb hair = col(HAIR[face]), trousers = col(pick(TROUSERS, p.id));
+	if (uniform) { hair = col(0x22345e); trousers = col(0x1b2233); }
+	const Rgb shirt = col(p.shirt_hex >= 0 ? uint32_t(p.shirt_hex) : pick(SHIRTS, p.shirt)), skin = col(pick(SKIN, p.id));
+	const float vt[4] = { float(top), 0, 0, 0 }, vl[4] = { float(legs), 0, 0, 0 }, vf[4] = { float(face), 0, 0, 0 };
+	// Build: slim to broad; what is short-sleeved, who wears a skirt.
+	const double k = p.size * p.scale, wide = 0.9 + 0.22 * ((h >> 20) % 16) / 15.0, deep = 0.88 + 0.3 * ((h >> 24) % 16) / 15.0;
+	const bool bare = p.id >= 0 && (top == 0 || top == 4) && (h >> 13) % 3, skirt = p.id >= 0 && (face == 2 || face == 5 || face == 7) && (h >> 11) % 3 == 0;
+	auto put = [&](Pool pool, const Rgb &c, const V3 &o, const V3 &f, const V3 &u, const V3 &r, double sx, double sy, double sz, const float *var) {
+		const V3 q = foot + (o - foot) * p.scale;
+		sx *= k; sy *= k; sz *= k;
+		push(pool, { { float(f.x * sx), float(u.x * sy), float(r.x * sz), float(q.x), float(f.z * sx), float(u.z * sy), float(r.z * sz), float(q.z), float(-f.y * sx), float(-u.y * sy), float(-r.y * sz), float(-q.y) } }, c.c, 1, var);
+	};
+	const V3 sh = (at[SHOULDER_L] + at[SHOULDER_R]) * 0.5, hp = (at[HIP_L] + at[HIP_R]) * 0.5, up = (sh - hp).unit();
+	V3 right = at[SHOULDER_R] - at[SHOULDER_L];
+	right = (right - up * right.dot(up)).unit();
+	const V3 fwd = up.cross(right);
+	// A limb from a down to b, a little longer than the bone so that the joints close.
+	auto limb = [&](Pool pool, const Rgb &c, const V3 &a, const V3 &b, double sx, double over, double sz, const float *var) {
+		const V3 d = a - b, u = d.unit();
+		V3 r = right - u * right.dot(u);
+		r = r.len() > 0.05 ? r.unit() : (fwd - u * fwd.dot(u)).unit();
+		put(pool, c, (a + b) * 0.5, u.cross(r), u, r, sx, d.len() / p.size + over, sz, var);
+	};
+	put(P_TORSO, shirt, hp + (sh - hp) * 0.5, fwd, up, right, 0.24 * deep, 0.67, 0.42 * wide, vt);
+	put(P_BALL, trousers, hp - up * 0.03, fwd, up, right, 0.19 * deep, 0.2, 0.33 * wide, nullptr);
+	const V3 head = at[HEAD], nod = (up + (head - sh).unit()).unit(), hf = nod.cross(right).unit();
+	put(P_BALL, skin, sh + (head - sh) * 0.38, hf, nod, right, 0.115, 0.2, 0.11, nullptr);
+	put(P_SKIN, skin, head, hf, nod, right, 0.205, 0.255, 0.172, vf);
+	if (face == 6) put(P_HAT, hair, head, hf, nod, right, 0.215, 0.255, 0.185, nullptr);
+	else if (face != 4) {
+		const bool lng = face == 2 || face == 5;
+		put(lng ? P_HAIR_LONG : P_HAIR, hair, head, hf, nod, right, 0.215, 0.26, 0.188, nullptr);
+		if (face == 7) put(P_BALL, hair, head + (nod * 0.09 - hf * 0.105) * p.size, hf, nod, right, 0.1, 0.1, 0.1, nullptr);
 	}
-	part(P_TORSO, shirt, box_at(0, 1.18f, 0, 0.24f, 0.6f, 0.42f), top);
-	part(P_SKIN, skin, box_at(0.02f, 1.62f, 0, 0.21f, 0.24f, 0.2f), head);
-	// Legs and arms swing about the lateral axis at hip and shoulder.
-	for (int s : { -1, 1 }) {
-		const float a = sw * -s;
-		part(P_LEG, trousers, mul(rot_z(0, 0.88f, s * 0.1f, a, 1, 1, 1), box_at(0, -0.44f, 0, 0.16f, 0.88f, 0.15f)), leg);
-		const Mat34 sh = rot_z(0, 1.45f, s * 0.27f, -a * 0.8f, 1, 1, 1);
-		part(P_ARM, shirt, mul(sh, box_at(0, -0.29f, 0, 0.09f, 0.58f, 0.09f)), top);
-		part(P_HAND, skin, mul(sh, box_at(0, -0.62f, 0, 0.085f, 0.085f, 0.085f)), nullptr);
+	for (int s = 0; s < 2; s++) {
+		limb(P_THIGH, skirt ? skin : trousers, at[HIP_L + s], at[KNEE_L + s], 0.168 * deep, 0.07, 0.158 * wide, vl);
+		limb(P_SHIN, skirt ? skin : trousers, at[KNEE_L + s], at[FOOT_L + s], 0.125, 0.05, 0.12, vl);
+		const V3 u = sole[s];
+		V3 r = right - u * right.dot(u);
+		r = r.unit();
+		const V3 f = u.cross(r);
+		put(P_FOOT, shirt, at[FOOT_L + s] + (f * 0.045 - u * 0.022) * p.size, f, u, r, 0.265, 0.1, 0.1, vl);
+		limb(P_UPPER, shirt, at[SHOULDER_L + s] + right * ((s ? -0.012 : 0.012) * p.size), at[ELBOW_L + s], 0.122 * deep, 0.085, 0.115 * wide, vt);
+		limb(P_FORE, bare ? skin : shirt, at[ELBOW_L + s], at[HAND_L + s], 0.088, 0.035, 0.085, vt);
+		limb(P_BALL, skin, at[HAND_L + s] + (at[HAND_L + s] - at[ELBOW_L + s]).unit() * (0.01 * p.size), at[HAND_L + s] + (at[HAND_L + s] - at[ELBOW_L + s]).unit() * (0.1 * p.size), 0.05, 0.04, 0.085, nullptr);
+	}
+	// A coat reaches the knees, a skirt too.
+	if (top == 6 || skirt) {
+		const V3 kn = (at[KNEE_L] + at[KNEE_R]) * 0.5, d = hp + up * (0.1 * p.size) - kn, u = d.unit();
+		const double spread = 1 + 1.1 * (at[KNEE_L] - at[KNEE_R]).len() / p.size;
+		V3 r = (right - u * right.dot(u)).unit();
+		put(P_SKIRT, top == 6 ? shirt : trousers, (hp + up * (0.1 * p.size) + kn) * 0.5, u.cross(r), u, r, 0.25 * deep * spread, d.len() / p.size + 0.04, 0.37 * wide, nullptr);
+	}
+	if (top == 7) put(P_BAG, col(0x3b4035), sh - up * (0.22 * p.size) - fwd * (0.17 * p.size), fwd, up, right, 0.15, 0.42, 0.29, nullptr);
+	else if (p.id >= 0 && (h >> 26) % 5 == 0 && p.state != P_SIT) {
+		// A bag in the left hand hangs straight down.
+		const V3 z{ 0, 0, 1 }, f = V3{ fwd.x, fwd.y, 0 }.unit();
+		put(P_BAG, col(BAGS[(h >> 9) % 4]), at[HAND_L] - z * (0.24 * p.size), f, z, f.cross(z), 0.3, 0.27, 0.1, nullptr);
+	}
+	if (umbrella) {
+		const V3 z{ 0, 0, 1 }, f = V3{ fwd.x, fwd.y, 0 }.unit(), tip = at[HAND_R] + z * (0.78 * p.size) - f * (0.1 * p.size);
+		put(P_UMBRELLA, col(pick(BROLLY, int(h >> 7))), tip, f, z, f.cross(z), 1.12, 0.26, 1.12, nullptr);
+		limb(P_BALL, col(0x202225), tip, at[HAND_R], 0.022, 0.02, 0.022, nullptr);
 	}
 }
 

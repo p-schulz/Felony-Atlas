@@ -68,7 +68,7 @@ func _ground(x: float, y: float, h: float) -> float:
 	var g := Game.map.height(x, y, h, 1.5)
 	return h if is_nan(g) else g
 ## A hit at (x, y, h) pushed along (dx, dy); power 0.5 (a shot) .. 2 (a fast car).
-func hit(x: float, y: float, h: float, dx: float, dy: float, power := 1.0) -> void:
+func hit(x: float, y: float, h: float, dx: float, dy: float, power := 1.0, pool := true) -> void:
 	power = minf(2.0, power)
 	var u := Vector2(dx, dy).normalized()
 	var g := _ground(x, y, h)
@@ -83,7 +83,9 @@ func hit(x: float, y: float, h: float, dx: float, dy: float, power := 1.0) -> vo
 		var sx := x + cos(a) * d
 		var sy := y + sin(a) * d
 		splats.add({ "x": sx, "y": sy, "h": _ground(sx, sy, h) + 0.03, "yaw": a, "sx": 1.6 + randf() * 1.6 * power, "sz": 0.9 + randf() * 0.8, "grow": 0.15, "life": randf_range(110, 130), "a": 1.0 })
-	pools.add({ "x": x + u.x * 0.5, "y": y + u.y * 0.5, "h": g + 0.035, "yaw": randf() * TAU, "sx": 1.7 + 0.6 * power, "sz": 1.5 + 0.6 * power, "grow": 3.0, "life": 120.0, "a": 1.0 })
+	if pool: puddle(x + u.x * 0.5, y + u.y * 0.5, g, power)
+func puddle(x: float, y: float, g: float, power: float) -> void:
+	pools.add({ "x": x, "y": y, "h": g + 0.035, "yaw": randf() * TAU, "sx": 1.7 + 0.6 * power, "sz": 1.5 + 0.6 * power, "grow": 3.0, "life": 120.0, "a": 1.0 })
 func _near_pool(x: float, y: float, r: float) -> bool:
 	for it in pools.items: if Game.now - it.at < 90.0 and Vector2(it.x - x, it.y - y).length() < r: return true
 	return false

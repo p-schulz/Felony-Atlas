@@ -1,4 +1,5 @@
 #include "agents_gd.h"
+#include "map_gd.h"
 #include <godot_cpp/core/class_db.hpp>
 
 using namespace godot;
@@ -28,7 +29,19 @@ PackedFloat64Array CarBody::push_apart(double x, double y, double yaw, double L,
 		if (over <= 0) return out;
 		if (over < best) { best = over; const double k = dist >= 0 ? 1 : -1; nx = n[0] * k; ny = n[1] * k; }
 	}
-	out.resize(4);
+	// Where they touch: the middle of all corners of one inside the other.
+	double cx = 0, cy = 0;
+	int n = 0;
+	auto corners = [&](double qx, double qy, const double *u, const double *w, double l, double b, double rx, double ry, const double *ru, const double *rw, double rl, double rb) {
+		for (int i = -1; i <= 1; i += 2) for (int j = -1; j <= 1; j += 2) {
+			const double px = qx + u[0] * i * l / 2 + w[0] * j * b / 2, py = qy + u[1] * i * l / 2 + w[1] * j * b / 2, ex = px - rx, ey = py - ry;
+			if (std::fabs(ex * ru[0] + ey * ru[1]) <= rl / 2 + 0.02 && std::fabs(ex * rw[0] + ey * rw[1]) <= rb / 2 + 0.02) { cx += px; cy += py; n++; }
+		}
+	};
+	corners(x, y, ax, ay, L, W, o.x, o.y, bx, by, o.L, o.W);
+	corners(o.x, o.y, bx, by, o.L, o.W, x, y, ax, ay, L, W);
+	out.resize(6);
+	out[4] = n ? cx / n : (x + o.x) / 2; out[5] = n ? cy / n : (y + o.y) / 2;
 	out[0] = nx * best; out[1] = ny * best; out[2] = nx; out[3] = ny;
 	return out;
 }
@@ -36,7 +49,7 @@ PackedFloat64Array CarBody::push_apart(double x, double y, double yaw, double L,
 void CarBody::_bind_methods() {
 	OC_BIND(CarBody, INT, id) OC_BIND(CarBody, STRING, type)
 	OC_BIND(CarBody, FLOAT, x) OC_BIND(CarBody, FLOAT, y) OC_BIND(CarBody, FLOAT, h) OC_BIND(CarBody, FLOAT, yaw) OC_BIND(CarBody, FLOAT, pitch)
-	OC_BIND(CarBody, FLOAT, L) OC_BIND(CarBody, FLOAT, W) OC_BIND(CarBody, FLOAT, H) OC_BIND(CarBody, FLOAT, v) OC_BIND(CarBody, FLOAT, out) OC_BIND(CarBody, FLOAT, turret_yaw)
+	OC_BIND(CarBody, FLOAT, L) OC_BIND(CarBody, FLOAT, W) OC_BIND(CarBody, FLOAT, H) OC_BIND(CarBody, FLOAT, v) OC_BIND(CarBody, FLOAT, out) OC_BIND(CarBody, FLOAT, turret_yaw) OC_BIND(CarBody, FLOAT, roll)
 	OC_BIND(CarBody, INT, brake) OC_BIND(CarBody, INT, color)
 	OC_BIND(CarBody, BOOL, lights_off) OC_BIND(CarBody, BOOL, police) OC_BIND(CarBody, BOOL, siren) OC_BIND(CarBody, BOOL, wreck) OC_BIND(CarBody, BOOL, rail)
 	OC_BIND(CarBody, FLOAT, hp) OC_BIND(CarBody, FLOAT, burn) OC_BIND(CarBody, FLOAT, smoke) OC_BIND(CarBody, FLOAT, hit_at) OC_BIND(CarBody, FLOAT, crime_at)
@@ -50,7 +63,24 @@ void CarBody::_bind_methods() {
 	ClassDB::bind_static_method("CarBody", D_METHOD("push_apart", "x", "y", "yaw", "length", "width", "other"), &CarBody::push_apart);
 }
 
+void PedBody::go_limp(const Vector3 &v, const Vector3 &push, double hit_h) {
+	rag = std::make_unique<Ragdoll>(*p, get_ox(), get_oy(), V3{ v.x, v.y, v.z }, V3{ push.x, push.y, push.z }, hit_h);
+}
+bool PedBody::step_limp(double dt, const Ref<OsmMap> &map, const TypedArray<CarBody> &cars) {
+	if (!rag || map.is_null()) return false;
+	std::vector<const Body *> list;
+	for (int64_t i = 0; i < cars.size(); i++) { const Ref<CarBody> c = cars[i]; if (c.is_valid()) list.push_back(c->b); }
+	const bool moving = rag->step(dt, map->d.grid, list);
+	const V3 c = rag->centre();
+	p->x = p->px = c.x; p->y = p->py = c.y; p->h = p->ph = c.z - 0.1;
+	return moving;
+}
 void PedBody::_bind_methods() {
+	ClassDB::bind_method(D_METHOD("go_limp", "velocity", "push", "height"), &PedBody::go_limp);
+	ClassDB::bind_method(D_METHOD("step_limp", "dt", "map", "cars"), &PedBody::step_limp);
+	ClassDB::bind_method(D_METHOD("shove", "velocity", "x", "y", "h", "r"), &PedBody::shove);
+	ClassDB::bind_method(D_METHOD("is_limp"), &PedBody::is_limp);
+	OC_BIND(PedBody, INT, aim) OC_BIND(PedBody, FLOAT, pace)
 	OC_BIND(PedBody, INT, id) OC_BIND(PedBody, INT, state) OC_BIND(PedBody, INT, shirt) OC_BIND(PedBody, INT, shirt_hex)
 	OC_BIND(PedBody, FLOAT, x) OC_BIND(PedBody, FLOAT, y) OC_BIND(PedBody, FLOAT, h) OC_BIND(PedBody, FLOAT, yaw)
 	OC_BIND(PedBody, FLOAT, size) OC_BIND(PedBody, FLOAT, gait) OC_BIND(PedBody, FLOAT, scale) OC_BIND(PedBody, FLOAT, fall)

@@ -4,10 +4,6 @@ extends PanelContainer
 ## (port of web/src/play/dialog.js). Lines queue up and move on once read; a click, tap, Tab or
 ## the controller's B skips ahead. Portraits: put assets/faces/<key>.png next to the project.
 
-const CONTACTS := {
-	"dispatch": ["Rosa · dispatch", "b4553c"], "garage": ["Kessler · the garage", "3c6fb4"], "runner": ["Dex", "4f9a52"],
-	"tipster": ["A voice on the line", "6c6f76"], "scanner": ["Police scanner", "3b5bd6"], "self": ["You", "ff7a1a"],
-}
 const CPS := 42.0                  # characters per second
 
 var _queue: Array = []
@@ -23,7 +19,7 @@ class Face extends Control:
 	var who := ""
 	func _draw() -> void:
 		var r := Rect2(Vector2.ZERO, size)
-		var c: Array = DialogBox.CONTACTS.get(who, ["?", "666666"])
+		var c: Array = Story.character(who)
 		draw_rect(r, Color(c[1]))
 		var file := "res://assets/faces/%s.png" % who
 		if ResourceLoader.exists(file): draw_texture_rect(load(file), r, false)
@@ -80,7 +76,7 @@ func _next() -> void:
 	visible = not _cur.is_empty()
 	if not visible: return
 	_shown = 0.0; _hold = 0.0
-	var c: Array = CONTACTS.get(_cur.who, [_cur.who, "666666"])
+	var c: Array = Story.character(_cur.who)
 	_face.who = _cur.who; _face.queue_redraw()
 	_name.text = c[0]
 	_name.add_theme_color_override("font_color", Color(c[1]).lightened(0.25))

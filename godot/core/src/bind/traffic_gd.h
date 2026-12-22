@@ -55,6 +55,7 @@ public:
 	static godot::PackedStringArray pool_names();
 	void attach(const godot::String &pool, const godot::Ref<godot::MultiMesh> &mm);
 	void set_cull(double x, double y, double r) { v.cull_x = x; v.cull_y = y; v.cull_r = r; }
+	void set_rain(double k) { v.rain = k; }
 	void set_look(double night, double time, bool semantic) { v.night = night; v.time = time; v.semantic = semantic; }
 	void build_signals(const godot::Ref<OsmMap> &map);
 	void update(const godot::Ref<OsmTraffic> &traffic, double alpha, const godot::Ref<CarSet> &standing, const godot::TypedArray<CarBody> &extra_cars, const godot::TypedArray<PedBody> &extra_peds);

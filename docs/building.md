@@ -42,6 +42,8 @@ Needs Node 22 and Playwright with Chromium (for the pictures).
 node tools/bake-textures.mjs
 ```
 
+Story: edit `godot/story/story.json`, then `node tools/story-doc.mjs` writes `docs/story.md`.
+
 Sound (needs `ffmpeg`, and `flite` for the voices; the results are in the repository):
 
 ```bash

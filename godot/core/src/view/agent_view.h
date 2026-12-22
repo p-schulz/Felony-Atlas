@@ -3,6 +3,7 @@
 // data (12 + 4 + 4 floats per instance). World frame x east, y north, h up -> (x, h, -y).
 #pragma once
 #include "../traffic/traffic_sim.h"
+#include "../world/ragdoll.h"
 #include "shapes.h"
 
 namespace osmcore {
@@ -11,7 +12,8 @@ struct Mat34 { float m[12]; };                  // row major, translation in the
 
 class AgentView {
 public:
-	enum Pool { P_PAINT, P_CABIN, P_GLASS, P_DARK, P_WHEEL, P_TAIL, P_HEAD, P_TORSO, P_LEG, P_ARM, P_SKIN, P_HAND, P_LAMP,
+	enum Pool { P_PAINT, P_CABIN, P_GLASS, P_DARK, P_WHEEL, P_TAIL, P_HEAD, P_TORSO, P_THIGH, P_SHIN, P_FOOT, P_UPPER, P_FORE, P_SKIN, P_BALL,
+		P_HAIR, P_HAIR_LONG, P_HAT, P_BAG, P_SKIRT, P_UMBRELLA, P_LAMP,
 		P_BEAM, P_GLARE, P_GLOW, P_SHADOW, P_SIG_POLE, P_SIG_HEAD, POOLS };
 	static const char *const POOL_NAMES[POOLS];
 	static const int STRIDE = 20;
@@ -19,17 +21,19 @@ public:
 	Buffer pools[POOLS];
 
 	double cull_x = 0, cull_y = 0, cull_r = 0;  // r 0: draw everything
-	double night = 0, time = 0;
+	double night = 0, time = 0, rain = 0;
 	bool semantic = false;
 
 	void begin();
 	void vehicle(const Body &v, double alpha);
 	void person(const Person &p, double alpha, double ox, double oy);
+	void limp(const Person &p, const Ragdoll &r);
 	void lamps(const TrafficSim &sim);
 	void signals(const TrafficGraph &T);        // poles and housings, once
 
 private:
 	std::vector<VehiclePart> parts;
+	void dress(const Person &p, const V3 *at, const V3 *sole, const V3 &foot, bool umbrella);
 	bool near(double x, double y, double pad) const;
 	void push(Pool p, const Mat34 &m, const float *rgb, float a = 1, const float *custom = nullptr);
 };

@@ -151,13 +151,14 @@ func _run() -> Dictionary:
 # ---------- running ----------
 func target() -> Dictionary:
 	if state == "active":
+		if job.kind == "story": return Game.story.target()
 		var s: Dictionary = job.steps[job.i]
 		if s.car: return { "x": s.car.x, "y": s.car.y, "h": s.car.h, "color": s.color, "label": s.label, "booth": false }
 		return { "x": s.x, "y": s.y, "h": s.h, "color": s.color, "label": s.label, "booth": false }
 	if state == "ringing":
 		return { "x": booth_at.x, "y": booth_at.y, "h": booth_h, "color": Game.BOOTH, "label": "Phone ringing · answer at the booth (%s)" % ("Answer" if Game.touch else "E"), "booth": true }
 	return {}
-func time_left() -> float: return job.limit - job.time if state == "active" else INF
+func time_left() -> float: return job.limit - job.time if state == "active" and job.limit < INF else INF
 
 func update(dt: float) -> void:
 	_t += dt
@@ -165,8 +166,10 @@ func update(dt: float) -> void:
 	if state == "idle":
 		_cool -= dt
 		if _cool <= 0.0: state = "ringing"; Bus.note.emit("The phone at the booth is ringing.")
-	Game.fx.marker.show_at(target() if state == "active" else {}, dt)
-	if state != "active": return
+	var t := target() if state == "active" else {}
+	Game.fx.marker.show_at({} if t.has("hidden") else t, dt)
+	Game.story.update(dt)
+	if state != "active" or job.kind == "story": return
 	var s: Dictionary = job.steps[job.i]
 	var p := Game.player
 	var driving := p.mode == PlayerBody.CAR
@@ -196,7 +199,8 @@ func complete() -> void:
 func fail(reason: String) -> void:
 	if state != "active": return
 	Bus.banner.emit("Job failed", reason, "bad")
-	Bus.say(job.who, GRIPE[job.who], true)
+	if job.kind == "story": Game.story._say(job.mission.gripe, job.steps[job.i], true); Game.story.clear()
+	else: Bus.say(job.who, GRIPE[job.who], true)
 	_end()
 func _end() -> void:
 	if job.has("car"): job.car.job = false
