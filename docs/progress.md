@@ -104,6 +104,7 @@ These were open. They are defaults, not verdicts; change them if you disagree.
 - Escape, Start or Android's back button open the game menu, and the game stands still meanwhile. Options work at once, except
   Christmas mode. Start used to stop the traffic, which is now only on P.
 - Pictures: `tests/shot.tscn -- menu=options out=...`, with `map=test-town` the game menu.
+- Pictures of the README (`docs/images`): `tests/gallery.tscn`, options in `tests/gallery.gd`.
 
 ## Beyond the original: comic effects
 
@@ -151,4 +152,4 @@ Everything is on the branch `claude/blissful-mendel-yly3xq`. Start with:
 godot --headless --path godot res://tests/tests.tscn
 ```
 
-It should end with `327 checks, 0 failed`. Then open the editor, press F5 and go through the list above.
+It should end with `330 checks, 0 failed`. Then open the editor, press F5 and go through the list above.

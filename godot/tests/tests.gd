@@ -492,8 +492,35 @@ func t_traffic() -> void:
 	ok(main.world._lights.any(func(l: OmniLight3D) -> bool: return l.visible) or main.world._lamps.is_empty(), "street lights")
 
 # ---------- input and interface ----------
+func _tap(at: Vector2) -> void:
+	for down: bool in [true, false]:
+		var e := InputEventScreenTouch.new()
+		e.position = at * get_window().content_scale_factor; e.pressed = down
+		Input.parse_input_event(e); Input.flush_buffered_events()
 func t_input() -> void:
 	await fresh()
+	# A finger works the menu, on its rows and on the button that opens it.
+	var m: StartMenu = main.menu
+	var before := get_window().size
+	get_window().size = Vector2i(824, 1784)     # the headless window is a stamp
+	main._enable_touch()
+	await get_tree().process_frame
+	_tap(main.touch._knobs.menu.rect.get_center())
+	ok(m.visible, "a tap opens the menu")
+	await get_tree().process_frame
+	for label: String in ["OPTIONS", "BACK", "RESUME"]:
+		var i := m._rows.find_custom(func(q: Dictionary) -> bool: return q.label == label)
+		m._sel = i; m._follow()
+		_tap(Vector2(m._view.position.x + 30, m._tops[i] - m._scroll + 8) * m._u)
+	ok(not m.visible, "taps lead through it", m._page)
+	var said := [-1]
+	Game.story.ask("Tea?", ["Yes", "No"], func(i: int) -> void: said[0] = i)
+	for i in 3: await get_tree().process_frame
+	_tap((main.hud.find_children("*", "ChoiceBox", true, false)[0]._col.get_child(2) as Control).get_global_rect().get_center())
+	ok(said[0] == 1 and not Input.emulate_mouse_from_touch, "a tap answers a question", str(said))
+	Game.story.asking = {}
+	Game.touch = false; main.touch.set_active(false)
+	get_window().size = before
 	var p := Game.player
 	var e := InputEventKey.new()
 	e.physical_keycode = KEY_W; e.keycode = KEY_W; e.pressed = true

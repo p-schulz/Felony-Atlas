@@ -21,7 +21,7 @@ const KEYS := {
 		["H", "HORN"], ["I", "RADIO STATION"], ["J", "SOUND"], ["Z X", "TANK TURRET"], ["T", "TILT THE CAMERA"], ["M", "MINIMAP"], ["P", "STOP THE TRAFFIC"], ["N , .", "TIME OF DAY"], ["G", "WEATHER"], ["K", "CLASSIC MODE"], ["L", "MOUSE AIM OR TURN"],
 		["Y", "TRAFFIC RANGE"], ["R", "PIXELS"], ["B", "GLOW"], ["O", "SHADOWS"], ["U", "BLOOD"], ["V", "TREES"], ["C", "SEMANTIC VIEW"], ["ALT ENTER", "FULL SCREEN"], ["ESC", "THIS MENU"]],
 	"GAMEPAD": [["L STICK", "WALK, STEER"], ["R STICK", "AIM"], ["RT", "FIRE, THROTTLE"], ["LT  B", "BRAKE, REVERSE"], ["A", "JUMP, HANDBRAKE"], ["X", "FIRE"], ["Y", "ENTER, LEAVE, ANSWER"], ["LB RB", "WEAPON, TURRET"], ["L3", "RUN, RADIO"], ["R3", "HORN"], ["D-PAD", "ZOOM, TILT, MAP"], ["B", "SKIP DIALOG"], ["START", "THIS MENU"]],
-	"TOUCH": [["LEFT", "STICK: WALK, STEER"], ["ENTER", "ENTER, LEAVE, ANSWER"], ["FIRE", "FIRE"], ["ARMS", "NEXT WEAPON"], ["JUMP", "JUMP"], ["3D", "TILT THE CAMERA"], ["MAP", "MINIMAP"], ["+ -", "ZOOM"], ["BACK", "THIS MENU"]],
+	"TOUCH": [["LEFT", "STICK: WALK, STEER"], ["ENTER", "ENTER, LEAVE, ANSWER"], ["FIRE", "FIRE"], ["ARMS", "NEXT WEAPON"], ["JUMP", "JUMP"], ["3D", "TILT THE CAMERA"], ["MAP", "MINIMAP"], ["+ -", "ZOOM"], ["MENU", "THIS MENU"]],
 }
 ## Seen from above, driving right: the cursor.
 const CAR: Array[String] = [".kkk..kkk..", "rrrrrrrrrr.", "rrwwrrrwrry", "orwwrrrwrrr", "orwwrrrwrrr", "rrwwrrrwrry", "rrrrrrrrrr.", ".kkk..kkk.."]
@@ -113,7 +113,7 @@ func _edit(e: LineEdit, hint: String, most: int, done: Callable) -> void:
 func _leave_edit() -> void: for e: LineEdit in [_place, _name, _seed]: if e.has_focus(): e.release_focus()
 
 # ---------- pages ----------
-func _field(label: String, e: LineEdit, tip := "") -> Dictionary: return { "k": "field", "label": label, "edit": e, "act": e.grab_focus, "tip": tip, "off": false }
+func _field(label: String, e: LineEdit, tip := "") -> Dictionary: return { "k": "field", "label": label, "edit": e, "act": func() -> void: e.grab_focus(); e.edit(), "tip": tip, "off": false }
 func _item(label: String, act: Callable, tip := "", off := false) -> Dictionary: return { "k": "item", "label": label, "act": act, "tip": tip, "off": off }
 func _choice(label: String, key: String, options: Array, tip := "") -> Dictionary:
 	var at := 0
@@ -344,7 +344,7 @@ func _gui_input(e: InputEvent) -> void:
 	var q: Vector2 = e.position / _u
 	if e is InputEventMouseMotion:
 		if _press != Vector2.INF and e.button_mask & MOUSE_BUTTON_MASK_LEFT:
-			if absf(q.y - _press.y) > 5.0: _dragged = true
+			if absf(q.y - _press.y) > (maxf(5.0, 14.0 / _u) if Game.touch else 5.0): _dragged = true
 			if _dragged: _scroll = clampf(_scroll - e.relative.y / _u, 0.0, _over())
 			return
 		var i := _row_at(q)
@@ -353,9 +353,13 @@ func _gui_input(e: InputEvent) -> void:
 		if e.button_index == MOUSE_BUTTON_WHEEL_UP and e.pressed: _scroll = maxf(0.0, _scroll - _rh())
 		elif e.button_index == MOUSE_BUTTON_WHEEL_DOWN and e.pressed: _scroll = minf(_over(), _scroll + _rh())
 		elif e.button_index == MOUSE_BUTTON_LEFT:
-			if e.pressed: _press = q; _dragged = false; return
+			if e.pressed:
+				_press = q; _dragged = false
+				if _row_at(q) >= 0: _sel = _row_at(q)
+				return
+			var stray := _press == Vector2.INF     # the finger that opened the menu lets go
 			_press = Vector2.INF
-			if _dragged: return
+			if _dragged or stray: return
 			_leave_edit()
 			if _title() and _page != "ask" and q.y < 30.0 and q.x > _view.end.x - 60.0: _go_back(); return
 			var i := _row_at(q)
@@ -412,10 +416,15 @@ func failed(text: String) -> void: refresh_worlds(); _root(); _say(text)
 func title() -> void: refresh_worlds(); _root(); visible = true
 
 # ---------- drawing ----------
-func _rh() -> float: return 20.0 if Settings.touch or Game.touch else 14.0
+## Height of a row: for a finger about 40 interface units (7 mm on a phone), on the first page
+## as much of that as fits without scrolling.
+func _rh() -> float:
+	if not (Settings.touch or Game.touch): return 14.0
+	var want := clampf(floorf(40.0 / _u), 20.0, 40.0)
+	return clampf(floorf((_h - 82.0) / maxi(1, _rows.size())) - 2.0, 14.0, want) if _page == "main" else want
 func _tall(q: Dictionary) -> float:
 	match q.k:
-		"field": return _rh() * 2.0
+		"field": return maxf(28.0, _rh() + 10.0)
 		"head": return 22.0
 		"text": return 12.0
 		"fact", "bar": return 13.0
@@ -455,7 +464,7 @@ func _place_edits() -> void:
 		var y := _tops[i] - _scroll if i >= 0 else 0.0
 		e.visible = i >= 0 and y > _view.position.y - 0.5 and y + _tall(_rows[i]) < _view.end.y + 0.5
 		if not e.visible: continue
-		e.position = Vector2(_view.position.x + 14.0, y + _rh() - 3.0) * _u
+		e.position = Vector2(_view.position.x + 14.0, y + _tall(_rows[i]) - 17.0) * _u
 		e.size = Vector2(_view.size.x - (124.0 if _rows[i].get("narrow", false) else 20.0), 14.0) * _u
 
 func _process(dt: float) -> void:
@@ -585,9 +594,9 @@ func _draw_row(q: Dictionary, y: float, on: bool, hot: Color) -> void:
 			_tx(Vector2(a + 18, ty), q.label, c)
 			_tx(Vector2(b - 4, ty), "<%s>" % q.value if on else q.value + " ", c if on else Color("8fd0ff"), 1.0, 1.0)
 		"field":
-			_tx(Vector2(a + 18, y + 3), q.label, c)
-			_bevel(Rect2(a + 12, y + _rh() - 3.0, b - a - (120.0 if q.get("narrow", false) else 16.0), 14), Color("0a0b10"), false, 1.0)
-			if on: _car(a + 2, y + 3)
+			_tx(Vector2(a + 18, y + _tall(q) - 25.0), q.label, c)
+			_bevel(Rect2(a + 12, y + _tall(q) - 17.0, b - a - (120.0 if q.get("narrow", false) else 16.0), 14), Color("0a0b10"), false, 1.0)
+			if on: _car(a + 2, y + _tall(q) - 25.0)
 		"head":
 			_tx(Vector2(a + 4, y + 9), q.label, FIRE)
 			_box(a + 8 + _len(q.label), y + 12, b - a - 12 - _len(q.label), 1, FIRE.darkened(0.5))

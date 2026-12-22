@@ -1,0 +1,74 @@
+extends Node
+## Takes the pictures of the README: loads a city once and visits several places.
+## godot --path . res://tests/gallery.tscn -- out=/tmp/g time=night weather=rain size=1600x900 at=x,y;x,y
+## zoom=1.3 tilt heat=4 secs=6 hud boom drive cops=2 (waits for that many police cars). With --headless and `find=8` it only names busy streets.
+
+var main: Node
+func _ready() -> void:
+	Settings.volatile = true
+	SaveGame.dir = "user://test-worlds/"
+	var a := {}
+	for s in OS.get_cmdline_user_args(): a[s.get_slice("=", 0)] = s.get_slice("=", 1) if "=" in s else "1"
+	Settings.values.time = a.get("time", "day"); Settings.values.weather = a.get("weather", "clear"); Settings.values.xmas = a.has("xmas")
+	var size: PackedStringArray = str(a.get("size", "800x450")).split("x")
+	get_window().size = Vector2i(int(size[0]), int(size[1]))
+	main = load("res://scenes/main.tscn").instantiate()
+	add_child(main)
+	await main.world.load_map(MapPackage.find(a.get("map", "stuttgart")))
+	main.start({ "seed": 7 })
+	main.menu.visible = false
+	main.set_process(false)
+	main.zoom = float(a.get("zoom", "1.4")); main.tilt = a.has("tilt")
+	main.hud.visible = a.has("hud")
+	main.hud.dialog.visible = false; main.hud.dialog.process_mode = PROCESS_MODE_DISABLED
+	if a.get("weather", "") in ["rain", "snow"]: main.world.weather.wet = 1.0; main.world.weather.puddles = 0.3
+	var spots: Array[Vector2] = []
+	if a.has("at"):
+		for s: String in str(a.at).split(";"): spots.append(Vector2(float(s.get_slice(",", 0)), float(s.get_slice(",", 1))))
+	if a.has("find"):
+		for q in _busy(int(a.find)): print("%.0f,%.0f" % [q.x, q.y])
+		get_tree().quit(); return
+	for i in spots.size():
+		_go(spots[i], 1.0)
+		if a.has("drive"): _take(spots[i])
+		Game.classic.heat = float(a.get("heat", "0"))
+		for k in int(float(a.get("secs", "3")) * 30):
+			Game.classic.health = 100.0
+			var keys := Intent.new()
+			if a.has("drive"): keys.up = Game.player.forward_speed() < 7.0
+			main.advance(1.0 / 30.0, keys)
+			if a.has("cops") and k > 60 and Game.classic.police.filter(func(u: Classic.Unit) -> bool: return Vector2(u.car.x - Game.player.x, u.car.y - Game.player.y).length() < 30.0).size() >= int(a.cops): break
+		if a.has("boom"):
+			for q: Vector2 in [Vector2(9, 5), Vector2(-10, 7)]: Game.classic.blast(Game.player.x + q.x, Game.player.y + q.y, Game.player.h, 6.0, 300.0, null)
+			for k in 8: main.advance(1.0 / 30.0, Intent.new())
+		main.hud.dialog.visible = false
+		main.cam_h = (46.0 if Game.player.mode == 1 else 32.0) * main.zoom
+		main.advance(0.001, Intent.new())
+		for k in 4: await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png("%s%d.png" % [a.get("out", "/tmp/g"), i])
+		print("%d at=%.0f,%.0f, %d cars, %d units" % [i, spots[i].x, spots[i].y, Game.traffic.vehicles_near(Game.player.x, Game.player.y, 45.0).size(), Game.classic.police.size()])
+	get_tree().quit()
+
+func _go(at: Vector2, secs: float) -> void:
+	var p := Game.player
+	if p.mode != PlayerBody.FOOT: main.use()
+	p.stand(at.x, at.y, 0.0, 1.0); p.h = p.surface(at.x, at.y, 0, 50)
+	for k in int(secs * 30): main.advance(1.0 / 30.0, Intent.new())
+func _take(at: Vector2) -> void:
+	var best: CarBody = null
+	for c: CarBody in Game.traffic.vehicles_near(at.x, at.y, 60.0):
+		if c.type == "car" and (best == null or c.distance_to_point(at.x, at.y) < best.distance_to_point(at.x, at.y)): best = c
+	if best == null: return
+	Game.traffic.remove_vehicle(best); Game.player.enter(best)
+func _busy(count: int) -> Array[Vector2]:
+	var found: Array = []
+	for y in range(-700, 701, 200):
+		for x in range(-700, 701, 200):
+			_go(Vector2(x, y), 1.5)
+			for c: CarBody in Game.traffic.vehicles_near(x, y, 110.0):
+				found.append([Game.traffic.vehicles_near(c.x, c.y, 35.0).size(), Vector2(c.x + 4.0, c.y + 4.0)])
+	found.sort_custom(func(p: Array, q: Array) -> bool: return p[0] > q[0])
+	var out: Array[Vector2] = []
+	for f: Array in found:
+		if out.all(func(o: Vector2) -> bool: return o.distance_to(f[1]) > 90.0): out.append(f[1])
+	return out.slice(0, count)

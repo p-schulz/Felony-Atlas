@@ -72,6 +72,7 @@ func _ready() -> void:
 	menu.play_world.connect(play_world)
 	menu.leave.connect(to_title)
 	menu.visibility_changed.connect(_menu_shown)
+	Input.emulate_mouse_from_touch = true
 	touch.action.connect(_action)
 	Settings.changed.connect(_setting_changed)
 	for o: Control in [hud, touch]: o.visible = false
@@ -125,6 +126,8 @@ func play(file: String, options := {}) -> void:
 ## The game stands still while the menu is open.
 func _menu_shown() -> void:
 	var over := menu.visible
+	# A finger works the menu as a mouse would; in the game the touch controls want it raw.
+	Input.emulate_mouse_from_touch = over
 	hud.process_mode = Node.PROCESS_MODE_DISABLED if over else Node.PROCESS_MODE_INHERIT
 	if not Game.running: return
 	touch.set_active(Game.touch and not over)
@@ -297,6 +300,7 @@ func _action(a: String) -> void:
 		"zoom_in": _zoom(1.0 / 1.2)
 		"zoom_out": _zoom(1.2)
 		"skip": hud.dialog.skip()
+		"menu": _escape()
 func _setting_changed(key: String) -> void:
 	if not Game.running: return
 	var v: Variant = Settings.get_value(key)
