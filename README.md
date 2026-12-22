@@ -21,7 +21,7 @@ OpenStreetMap. Start in Stuttgart, or type in the name of your own town and go a
 
 <table>
 <tr>
-<td width="50%"><img src="docs/images/chase.jpg" alt="Police cars ram a car at night"><br>
+<td width="50%"><img src="docs/images/busted.jpg" alt="The word BUSTED in a blue comic burst"><br>
 <b>Five levels of trouble</b><br>First a patrol car, later roadblocks and officers who shoot. Lose them, or read about it in blue letters.</td>
 <td width="50%"><img src="docs/images/rain.jpg" alt="A chase in the rain beside the tram tracks"><br>
 <b>A city that lives</b><br>Traffic, trams, trains, buses and people who have somewhere to be. Until you arrive.</td>
@@ -33,7 +33,7 @@ OpenStreetMap. Start in Stuttgart, or type in the name of your own town and go a
 <b>Comic book chaos</b><br>Explosions say BOOM. Bins say KLONK. All of it can be switched off by serious people.</td>
 </tr>
 <tr>
-<td><img src="docs/images/busted.jpg" alt="The word BUSTED in a blue comic burst"><br>
+<td><img src="docs/images/chase.jpg" alt="Cars piled up on a street at night"><br>
 <b>Crashes with consequences</b><br>Cars push, spin and pile up. Lamp posts fall. People tumble as ragdolls.</td>
 <td><img src="docs/images/menu.jpg" alt="The options menu in the style of the 1990s"><br>
 <b>Straight from the nineties</b><br>Fat pixels, bevelled steel and a menu tune, as nature intended.</td>
