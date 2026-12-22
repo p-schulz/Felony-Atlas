@@ -459,6 +459,25 @@ void build_network(const Osm &osm, const Options &o, const HeightGrid *terrain, 
 	const bool has_buildings = osm.has_buildings || !net.building_centres.empty();
 	const double step = terrain ? o.densify_step : 0;
 
+	// Curves between the mapped nodes. Stairs and crossings stay straight.
+	SmoothCurves curves;
+	auto group_of = [](const Way &w, const WayKind &c) { return c.kind == WayKind::Road ? 0 : c.kind == WayKind::Rail ? 1 : c.kind == WayKind::Path && w.tags["highway"] != "steps" ? 2 : -1; };
+	if (o.smooth_segment > 0) {
+		std::vector<SmoothCurves::Item> items;
+		std::unordered_set<int64_t> held;       // nodes of anything else: crossings, squares
+		for (auto &[w, c] : classified) if (group_of(*w, c) < 0) held.insert(w->nodes.begin(), w->nodes.end());
+		for (auto &[w, c] : classified) {
+			const int gr = group_of(*w, c);
+			if (gr < 0) continue;
+			const Profile p = gr == 0 ? road_profile(*w, c.cls, o) : gr == 1 ? rail_profile(*w) : path_profile(*w, c.cls, o);
+			SmoothCurves::Item it{ gr, jmax(p.hwL, p.hwR) + (gr == 0 && (p.left.has || p.right.has) ? o.sidewalk_width : 0), w->nodes, {}, {} };
+			for (int64_t id : w->nodes) { const Pt &q = pool[P(id)]; it.at.push_back({ q.x, q.y }); it.tagged.push_back(q.tags || held.count(id)); }
+			items.push_back(std::move(it));
+		}
+		curves.build(items, o.smooth_segment);
+		for (auto &[id, at] : curves.moved) { Pt &q = pool[P(id)]; q.x = at.x; q.y = at.y; }
+	}
+
 	std::vector<Piece> roads, paths, rails, crossings;
 	for (auto &[w, c] : classified) {
 		if (c.kind == WayKind::Area) {
@@ -469,8 +488,22 @@ void build_network(const Osm &osm, const Options &o, const HeightGrid *terrain, 
 		// Clip to the square; a cut gets a point of its own.
 		std::vector<std::vector<int>> parts;
 		std::vector<int> cur;
-		for (size_t i = 0; i + 1 < w->nodes.size(); i++) {
-			const int ia = P(w->nodes[i]), ib = P(w->nodes[i + 1]);
+		std::vector<int> line;
+		const int gr = group_of(*w, c);
+		for (size_t i = 0; i < w->nodes.size(); i++) {
+			const int64_t id = w->nodes[i];
+			if (gr >= 0 && i > 0) {
+				const int64_t prev = w->nodes[i - 1];
+				auto it = curves.points[gr].find({ std::min(prev, id), std::max(prev, id) });
+				if (it != curves.points[gr].end()) {
+					const std::vector<V2> &q = it->second;
+					for (size_t k = 0; k < q.size(); k++) { const V2 v = q[prev < id ? k : q.size() - 1 - k]; line.push_back(make(v.x, v.y)); }
+				}
+			}
+			line.push_back(P(id));
+		}
+		for (size_t i = 0; i + 1 < line.size(); i++) {
+			const int ia = line[i], ib = line[i + 1];
 			const Pt a = pool[ia], b = pool[ib];
 			double t0, t1;
 			if (!clip_segment(a, b, half, t0, t1)) { if (!cur.empty()) { parts.push_back(cur); cur.clear(); } continue; }

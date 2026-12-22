@@ -1,5 +1,6 @@
 // What the generator works on: map data, options, the road / path / rail network, meshes.
 #pragma once
+#include <map>
 #include <optional>
 
 #include "../util/json.h"
@@ -55,7 +56,8 @@ struct Options {
 		landcover = true, trees = true, furniture = true, infer_lamps = true, landuse = true, signs = true, decals = true, shop_signs = true, urban_ground = true, props = true,
 		parked_vehicles = true, districts = true;
 	double sidewalk_width = 2.0, curb_height = 0.15, bridge_height = 5.5, ramp_grade = 0.06, rail_ramp_grade = 0.025, crossing_width = 3.0, prop_density = 1, max_trees = 12000,
-		grade_smoothing = 20, max_grade = 0.2, max_rail_grade = 0.035, densify_step = 8, built_up_density = 1.5, ground_cells = 300, ground_falloff = 12;
+		grade_smoothing = 20, max_grade = 0.2, max_rail_grade = 0.035, densify_step = 8, built_up_density = 1.5, ground_cells = 300, ground_falloff = 12,
+		smooth_segment = 10;                    // m; road segments longer than this are curved (smooth.cpp), 0: none
 	void apply(const Json &settings);
 };
 
@@ -95,6 +97,15 @@ Profile flip_profile(const Profile &p);
 std::string road_key(const Profile &p);
 std::string path_key(const Profile &p);
 std::string rail_key(const Profile &p);
+
+// ---------- curves through the mapped nodes (smooth.cpp) ----------
+struct SmoothCurves {
+	struct Item { int group; double hw; std::vector<int64_t> nodes; std::vector<V2> at; std::vector<uint8_t> tagged; };     // group: 0 road, 1 track, 2 path
+	using Key = std::pair<int64_t, int64_t>;    // node ids, the smaller first
+	std::map<Key, std::vector<V2>> points[3];   // extra points between two nodes
+	std::unordered_map<int64_t, V2> moved;
+	void build(const std::vector<Item> &items, double min_seg);
+};
 
 // ---------- network (network.js) ----------
 struct EdgeSeg { const Way *way; bool fwd; };

@@ -397,6 +397,7 @@ void Options::apply(const Json &s) {
 	d("sidewalkWidth", sidewalk_width); d("curbHeight", curb_height); d("bridgeHeight", bridge_height); d("rampGrade", ramp_grade); d("railRampGrade", rail_ramp_grade);
 	d("crossingWidth", crossing_width); d("propDensity", prop_density); d("maxTrees", max_trees); d("gradeSmoothing", grade_smoothing); d("maxGrade", max_grade);
 	d("maxRailGrade", max_rail_grade); d("densifyStep", densify_step); d("builtUpDensity", built_up_density); d("groundCells", ground_cells); d("groundFalloff", ground_falloff);
+	d("smoothSegment", smooth_segment);
 	t("markingStyle", marking_style); t("drivingSide", driving_side);
 }
 

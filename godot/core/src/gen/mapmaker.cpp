@@ -81,6 +81,7 @@ std::string map_generate(const MapSpec &m, std::string_view text, const std::fun
 	if (!osm.nodes.size()) return "No map data here";
 	if (buildings) osm.has_buildings = true;
 	o.lat = m.lat; o.lon = m.lon; o.half = m.half; o.country = m.country;
+	if (m.smooth_segment >= 0) o.smooth_segment = m.smooth_segment;
 	if (tile && !terrain) terrain = load_terrain(Projection(m.lat, m.lon), m.half, tile, grid);
 	Net net;
 	build_network(osm, o, terrain ? &grid : nullptr, net);
