@@ -17,7 +17,7 @@ Last updated: 2026-12-22.
 | 4 Gameplay | done |
 | 5 Input and platforms | written; desktop input and touch tested by script, gamepad logic never with a real pad |
 | 6 Runtime generation | done. No box selection on a map |
-| 7 Release and CI | workflow in place, no release tagged |
+| 7 Release and CI | workflow in place; Android releases with tags `android-v*` (building.md) |
 
 ## Decisions (section 13 of the plan)
 
