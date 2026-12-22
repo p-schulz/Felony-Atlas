@@ -21,7 +21,7 @@ func _ready() -> void:
 	main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	main.set_process(false)
-	for t: String in ["packages", "daylight", "weather", "drive", "small", "start", "enter", "jobs", "combat", "police", "tank", "poles", "bail", "traffic", "input", "ui"]:
+	for t: String in ["packages", "daylight", "weather", "drive", "small", "start", "enter", "jobs", "combat", "police", "tank", "poles", "bail", "traffic", "input", "ui", "maker"]:
 		if only and t != only and t != "start": continue
 		var t0 := Time.get_ticks_msec()
 		var f := failed
@@ -380,3 +380,33 @@ func t_ui() -> void:
 	run(1.5)
 	ok(main.hud._district.text != "", "district", main.hud._district.text)
 	ok(main.menu._maps.size() >= 2, "maps in the menu")
+func t_maker() -> void:
+	var net := FakeNet.new()
+	add_child(net)
+	var base := "http://127.0.0.1:%d" % net.port
+	MapMaker.nominatim = base + "/search"; MapMaker.overpass = [base + "/a", base + "/b"] as Array[String]; MapMaker.tile_host = base
+	var menu: StartMenu = main.menu
+	var m := menu.maker
+	ok(MapMaker.parse_lat_lon(" 48.1, 11.5 ") == [48.1, 11.5] and MapMaker.parse_lat_lon("Main St 5").is_empty(), "coordinates")
+	ok((await m.search("Nowhere")).is_empty() and m.error != "", "an unknown place", m.error)
+	var place := await m.search("Testheim")
+	ok(place.get("title") == "Testheim" and place.get("country") == "de", "place search", place)
+	net.log.clear(); net.refuse = 1
+	var path := await m.make_online(place, 200, true)
+	ok(path != "", "map from the internet", m.error)
+	ok(net.log.size() > 2 and net.log[0].begins_with("/a data=") and net.log[1].begins_with("/b"), "the next server when one refuses", net.log.slice(0, 3))
+	if path:
+		ok(await main.world.load_map(path), "it loads")
+		var mf: Dictionary = main.world.package.manifest
+		ok(mf.terrain and mf.title == "Testheim" and mf.half == 200.0 and mf.country == "de", "manifest", mf.title)
+		main.start({ "seed": 5 }); menu.visible = false
+		run(3.0)
+		ok(Game.traffic != null and Game.traffic.vehicle_count() > 3, "traffic on it")
+		DirAccess.remove_absolute(path)
+	path = await m.make_file("res://tests/overpass-test-town.json")
+	ok(path != "" and MapPackage.find(path.get_file().get_basename()) == path, "map from a file", m.error)
+	if path: DirAccess.remove_absolute(path)
+	ok(await m.make_file("res://tests/player-test-town.json") == "" and m.error != "", "a file that is no map", m.error)
+	get_tree().create_timer(0.4).timeout.connect(m.cancel)
+	ok(await m.make_file("res://tests/overpass-test-town.json") == "" and m.error == "Cancelled." and not m.busy, "cancel", m.error)
+	net.queue_free()

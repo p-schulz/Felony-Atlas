@@ -33,6 +33,7 @@ func open(file: String) -> bool:
 		return false
 	manifest = m
 	return true
+func has(name: String) -> bool: return _zip.file_exists(name)
 func bytes(name: String) -> PackedByteArray: return _zip.read_file(name) if _zip.file_exists(name) else PackedByteArray()
 func text(name: String) -> String: return bytes(name).get_string_from_utf8()
 func json(name: String) -> Variant: return JSON.parse_string(text(name))

@@ -111,6 +111,8 @@ func load_map(file: String) -> bool:
 	map.begin(half)
 	map.set_materials(mats.table, mats.groups)
 	map.set_features(package.bytes("features.json"))
+	var painted := package.has("minimap.png")       # maps made in the game are painted here
+	if not painted: map.collect_areas()
 	var tiles: Array = m.tiles
 	var t0 := Time.get_ticks_msec()
 	for i in tiles.size():
@@ -138,8 +140,8 @@ func load_map(file: String) -> bool:
 	progress.emit("Lights and signs", 0.88)
 	await get_tree().process_frame
 	_build_lamps()
-	minimap = package.image("minimap.png")
-	mats.set_tracks(package.image("tracks.png"), half)
+	minimap = package.image("minimap.png") if painted else await MapPainter.minimap(self)
+	mats.set_tracks(package.image("tracks.png") if painted else await MapPainter.tracks(self), half)
 	progress.emit("Lights and signs", 0.95)
 	await get_tree().process_frame
 	_key = ""

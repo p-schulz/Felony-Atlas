@@ -56,9 +56,9 @@ export function writeGLB(parts, extras = {}) {
   let at = 0;
   const box = [[Infinity, Infinity, Infinity], [-Infinity, -Infinity, -Infinity]];
   const add = (arr, type, comp, extra, target, stride) => {
-    const b = Buffer.from(arr.buffer, arr.byteOffset, arr.byteLength), pad = (4 - (b.length % 4)) % 4;
+    const b = new Uint8Array(arr.buffer, arr.byteOffset, arr.byteLength), pad = (4 - (b.length % 4)) % 4;
     views.push({ buffer: 0, byteOffset: at, byteLength: b.length, target, ...(stride ? { byteStride: stride } : {}) });
-    bufs.push(b, Buffer.alloc(pad)); at += b.length + pad;
+    bufs.push([at, b]); at += b.length + pad;
     accessors.push({ bufferView: views.length - 1, componentType: comp, type, ...extra });
     return accessors.length - 1;
   };
@@ -80,10 +80,12 @@ export function writeGLB(parts, extras = {}) {
   const json = { asset: { version: '2.0', generator: 'felony-atlas bake-map', copyright: 'Map data (c) OpenStreetMap contributors, ODbL 1.0' },
     extensionsUsed: ['KHR_mesh_quantization'], extensionsRequired: ['KHR_mesh_quantization'], extras,
     scene: 0, scenes: [{ nodes: nodes.map((_, i) => i) }], nodes, meshes, materials, accessors, bufferViews: views, buffers: [{ byteLength: at }] };
-  let J = Buffer.from(JSON.stringify(json));
-  J = Buffer.concat([J, Buffer.alloc((4 - (J.length % 4)) % 4, 32)]);
-  const head = Buffer.alloc(20), bh = Buffer.alloc(8);
-  head.writeUInt32LE(0x46546c67, 0); head.writeUInt32LE(2, 4); head.writeUInt32LE(28 + J.length + at, 8); head.writeUInt32LE(J.length, 12); head.writeUInt32LE(0x4e4f534a, 16);
-  bh.writeUInt32LE(at, 0); bh.writeUInt32LE(0x004e4942, 4);
-  return { glb: Buffer.concat([head, J, bh, ...bufs]), box };
+  let J = JSON.stringify(json);         // ASCII only: names of groups and materials
+  J += ' '.repeat((4 - (J.length % 4)) % 4);
+  const glb = new Uint8Array(28 + J.length + at), v = new DataView(glb.buffer);
+  [0x46546c67, 2, glb.length, J.length, 0x4e4f534a].forEach((x, i) => v.setUint32(i * 4, x, true));
+  for (let i = 0; i < J.length; i++) glb[20 + i] = J.charCodeAt(i);
+  v.setUint32(20 + J.length, at, true); v.setUint32(24 + J.length, 0x004e4942, true);
+  for (const [o, b] of bufs) glb.set(b, 28 + J.length + o);
+  return { glb, box };
 }

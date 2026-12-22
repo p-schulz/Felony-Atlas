@@ -35,6 +35,10 @@ Dictionary OsmMap::add_tile(const PackedByteArray &glb) {
 	struct Batch { std::vector<const MeshPart *> parts; size_t verts = 0, idx = 0; } batch[3][3];
 	for (const MeshPart &p : parts) {
 		d.grid.add_mesh(p, d.features);
+		if (want_areas && one_of(p.group, { "landuse", "landuse_paved", "landcover", "parking_lot", "water" })) {
+			std::vector<float> &A = areas[p.material];
+			for (const uint32_t v : p.idx) { A.push_back(p.pos[v * 3]); A.push_back(p.pos[v * 3 + 2]); }
+		}
 		const int cls = p.group == "vegetation" ? 2 : one_of(p.group, { "building", "stairs", "bridge", "wall", "fence", "guard_rail", "pole", "street_light", "traffic_sign", "furniture", "signage", "car", "bicycle", "prop" }) ? 0 : 1;
 		const auto it = looks.find(p.material);
 		Batch &b = batch[cls][it == looks.end() ? 0 : it->second.pass];
@@ -205,7 +209,46 @@ PackedFloat32Array OsmMap::walk_nodes() const {
 	return o;
 }
 
+Dictionary OsmMap::take_areas() {
+	Dictionary out;
+	for (const auto &a : areas) {
+		PackedVector2Array t;
+		t.resize(int64_t(a.second.size() / 2));
+		Vector2 *w = t.ptrw();
+		for (size_t i = 0; i * 2 < a.second.size(); i++) w[i] = Vector2(a.second[i * 2], a.second[i * 2 + 1]);
+		out[String(a.first.c_str())] = t;
+	}
+	areas.clear();
+	return out;
+}
+PackedByteArray OsmMap::block_mask() const {
+	const WalkGrid &g = d.grid;
+	PackedByteArray out;
+	out.resize(int64_t(g.n) * g.n);
+	uint8_t *w = out.ptrw();
+	for (int j = 0; j < g.n; j++) for (int i = 0; i < g.n; i++) {
+		const size_t k = size_t(j) * g.n + i;
+		w[size_t(g.n - 1 - j) * g.n + i] = g.block[k] > -INFINITY || g.ov_top[k] > -INFINITY || g.obj_top[k] > -INFINITY ? 255 : 0;
+	}
+	return out;
+}
+Array OsmMap::lines(int kind) const {
+	Array out;
+	const auto add = [&](const std::vector<float> &p) {
+		PackedVector2Array l;
+		for (size_t i = 0; i + 2 < p.size(); i += 3) l.push_back(Vector2(p[i], -p[i + 1]));
+		if (l.size() > 1) out.push_back(l);
+	};
+	if (kind < 2) { for (const Path &p : d.graph.paths) if ((p.kind == Path::Other) == (kind == 1)) add(p.pts); }
+	else for (const WalkLink &l : d.graph.ped_links) if ((l.cw >= 0) == (kind == 3)) add(l.pts);
+	return out;
+}
+
 void OsmMap::_bind_methods() {
+	ClassDB::bind_method(D_METHOD("collect_areas"), &OsmMap::collect_areas);
+	ClassDB::bind_method(D_METHOD("take_areas"), &OsmMap::take_areas);
+	ClassDB::bind_method(D_METHOD("block_mask"), &OsmMap::block_mask);
+	ClassDB::bind_method(D_METHOD("lines", "kind"), &OsmMap::lines);
 	ClassDB::bind_method(D_METHOD("begin", "half"), &OsmMap::begin);
 	ClassDB::bind_method(D_METHOD("set_materials", "materials", "groups"), &OsmMap::set_materials);
 	ClassDB::bind_method(D_METHOD("set_features", "json"), &OsmMap::set_features);

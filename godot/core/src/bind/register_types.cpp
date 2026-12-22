@@ -1,3 +1,4 @@
+#include "script_gd.h"
 #include "traffic_gd.h"
 #include <gdextension_interface.h>
 #include <godot_cpp/core/class_db.hpp>
@@ -14,6 +15,9 @@ static void init(ModuleInitializationLevel level) {
 	GDREGISTER_CLASS(osmcore::OsmMap);
 	GDREGISTER_CLASS(osmcore::OsmTraffic);
 	GDREGISTER_CLASS(osmcore::OsmAgentView);
+#ifndef WEB_ENABLED
+	GDREGISTER_CLASS(osmcore::OsmScript);
+#endif
 }
 static void done(ModuleInitializationLevel) {}
 

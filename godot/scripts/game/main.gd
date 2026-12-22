@@ -2,7 +2,7 @@ extends Node
 ## Runs the game: loads a map, reads the input, steps player, traffic, police and jobs in the
 ## order of web/src/play/main.js, moves the camera and keeps the interface up to date.
 ##
-## Command line (after --): map=<id or file> starts at once; see also tests/.
+## Command line (after --) or web address (#): map=<id or file> starts at once; see also tests/.
 
 const XMAS_DOY := 358
 const BAIL_V := 4.0                # m/s; faster, you jump out and the car rolls on
@@ -63,8 +63,22 @@ func _ready() -> void:
 	Settings.changed.connect(_setting_changed)
 	for o: Control in [hud, touch]: o.visible = false
 	if Settings.touch: _enable_touch()
-	for a in OS.get_cmdline_user_args():
-		if a.begins_with("map=") and get_tree().current_scene == self: play.call_deferred(MapPackage.find(a.substr(4)))
+	if get_tree().current_scene != self: return       # under test
+	var args := OS.get_cmdline_user_args()
+	if OS.has_feature("web"):
+		args = str(JavaScriptBridge.eval("location.hash.slice(1)")).split("&")
+		_state = JavaScriptBridge.create_callback(_report)
+		JavaScriptBridge.get_interface("window").felonyState = _state
+		JavaScriptBridge.eval("window.felony = () => { const o = {}; window.felonyState(o); return o.text; }", true)
+	print("Felony Atlas ready")
+	for a in args: if a.begins_with("map="): play.call_deferred(MapPackage.find(a.substr(4)))
+
+## For the browser smoke test (tools/web-smoke.mjs).
+var _state: JavaScriptObject
+var _start := Vector2.ZERO
+func _report(args: Array) -> void:
+	var p := Game.player
+	args[0].text = JSON.stringify({ "x": p.x, "y": p.y, "walked": Vector2(p.x, p.y).distance_to(_start), "fps": Engine.get_frames_per_second(), "script_ms": frame_ms, "vehicles": Game.traffic.vehicle_count() if Game.traffic else 0 }) if p else "{}"
 
 ## Interface size: a phone's shorter side counts as about 390 pixels, a desktop window's height
 ## as 800.
@@ -79,6 +93,8 @@ func play(file: String) -> void:
 	if file == "" or not await world.load_map(file): menu.failed("This map package cannot be read."); return
 	start()
 	menu.visible = false
+	_start = Vector2(Game.player.x, Game.player.y)
+	print("Playing ", world.package.manifest.title)
 
 ## Sets the game up on the loaded map.
 func start(options := {}) -> void:
@@ -174,7 +190,7 @@ func _notification(what: int) -> void:
 	elif what == NOTIFICATION_APPLICATION_FOCUS_OUT: _aim_firing = false
 ## Escape or Android's back button: out of full screen, to the menu, out of the game.
 func _escape() -> void:
-	if Game.running: menu.visible = not menu.visible; if menu.visible: menu.failed("Playing. Escape returns to the game; Play starts over.")
+	if Game.running: menu.visible = not menu.visible; if menu.visible and not menu.maker.busy: menu.failed("Playing. Escape returns to the game; Play starts over.")
 	elif OS.has_feature("mobile") and menu.visible: get_tree().quit()
 func _fullscreen() -> void:
 	var w := get_window()

@@ -15,6 +15,11 @@ if not env.get("is_msvc", False):
 build = "build/%s" % env["suffix"].strip(".")
 env.VariantDir(build, "src", duplicate=False)
 sources = [f for d in ("util", "traffic", "world", "view", "bind") for f in Glob("%s/%s/*.cpp" % (build, d))]
+if env["platform"] != "web":   # the browser has its own JavaScript engine
+    js = env.Clone()
+    js.VariantDir(build + "/quickjs", "thirdparty/quickjs", duplicate=False)
+    js.Append(CPPDEFINES=["_GNU_SOURCE", "WIN32_LEAN_AND_MEAN"], CCFLAGS=["/w"] if js.get("is_msvc", False) else ["-w", "-funsigned-char"])
+    sources += [js.SharedObject(f) for f in Glob(build + "/quickjs/*.c")]
 lib = env.SharedLibrary("../bin/libosmcore%s%s" % (env["suffix"], env["SHLIBSUFFIX"]), source=sources)
 env.NoCache(lib)
 Default(lib)

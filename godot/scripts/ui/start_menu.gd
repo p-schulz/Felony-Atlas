@@ -4,6 +4,14 @@ extends PanelContainer
 
 signal play(path: String)
 
+var maker := MapMaker.new()
+var _place := LineEdit.new()
+var _size := OptionButton.new()
+var _hills := CheckBox.new()
+var _get := Button.new()
+var _file := Button.new()
+var _cancel := Button.new()
+
 var _status := Label.new()
 var _bar := ProgressBar.new()
 var _start := Button.new()
@@ -64,6 +72,7 @@ func _ready() -> void:
 	top.add_child(_start); top.add_child(_pick)
 	refresh_maps()
 	_pick.item_selected.connect(func(i: int) -> void: Settings.put("map", _maps[i].id))
+	_places(col)
 	var rows := HFlowContainer.new()
 	rows.add_theme_constant_override("h_separation", 14); rows.add_theme_constant_override("v_separation", 8)
 	col.add_child(rows)
@@ -92,6 +101,59 @@ func _ready() -> void:
 	get_viewport().size_changed.connect(_layout)
 	_layout.call_deferred()
 	_start.grab_focus.call_deferred()
+## Any other place: search, size, hills; or a file.
+func _places(col: Node) -> void:
+	add_child(maker)
+	maker.progress.connect(func(t: String) -> void: _status.text = t + " ...")
+	var row := HFlowContainer.new()
+	row.add_theme_constant_override("h_separation", 8); row.add_theme_constant_override("v_separation", 8)
+	col.add_child(row)
+	_place.placeholder_text = "Another place, or latitude, longitude"
+	_place.custom_minimum_size.x = 250; _place.size_flags_horizontal = SIZE_EXPAND_FILL
+	_place.text_submitted.connect(func(_t: String) -> void: _get_place())
+	for h: int in [150, 200, 300, 500, 1000]:
+		if h > MapMaker.max_half(): continue
+		_size.add_item("%d × %d m" % [2 * h, 2 * h] if h < 500 else "%d × %d km" % [h / 500, h / 500]); _size.set_item_metadata(-1, h)
+		if h == 300: _size.select(_size.item_count - 1)
+	_size.tooltip_text = "Large areas take minutes to build, once. The map is kept."
+	_hills.text = "Terrain"; _hills.tooltip_text = "Real elevation instead of flat ground"
+	_hills.add_theme_color_override("checkbox_unchecked_color", Color(4, 4, 4))
+	_get.text = "Get map"; _get.pressed.connect(_get_place)
+	_file.text = "Open file"; _file.tooltip_text = "OpenStreetMap data (.osm, .osm.gz, Overpass JSON), a bundle of the web edition or a map package (.fmap). Dropping it on the window works too."
+	_file.pressed.connect(_pick_file)
+	_file.visible = not OS.has_feature("web")
+	_cancel.text = "Cancel"; _cancel.visible = false; _cancel.pressed.connect(maker.cancel)
+	for c: Control in [_place, _size, _hills, _get, _file, _cancel]: row.add_child(c)
+	get_window().files_dropped.connect(func(f: PackedStringArray) -> void: if is_visible_in_tree() and not f.is_empty(): _open_file(f[0]))
+func _busy(on: bool) -> void:
+	_start.disabled = on or _maps.is_empty()
+	for b: Button in [_get, _file]: b.disabled = on
+	_place.editable = not on
+	_cancel.visible = on
+func _get_place() -> void:
+	if maker.busy or _get.disabled: return
+	_busy(true)
+	var p := await maker.search(_place.text)
+	var path := await maker.make_online(p, _size.get_selected_metadata(), _hills.button_pressed) if p else ""
+	_made(path)
+func _open_file(f: String) -> void:
+	if maker.busy or _get.disabled: return
+	_busy(true)
+	_made(await maker.make_file(f))
+func _made(path: String) -> void:
+	_busy(false)
+	if path == "": _status.text = maker.error; return
+	Settings.put("map", path.get_file().get_basename())
+	refresh_maps()
+	play.emit(path)
+func _pick_file() -> void:
+	var d := FileDialog.new()
+	d.file_mode = FileDialog.FILE_MODE_OPEN_FILE; d.access = FileDialog.ACCESS_FILESYSTEM; d.use_native_dialog = true
+	d.filters = PackedStringArray(["*.osm,*.xml,*.json,*.gz,*.fmap;Map data"])
+	d.file_selected.connect(_open_file)
+	d.visibility_changed.connect(func() -> void: if not d.visible: d.queue_free())
+	add_child(d)
+	d.popup_centered_ratio(0.7)
 func _text(parent: Node, s: String, fs: int) -> void:
 	var l := Label.new()
 	l.text = s; l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -99,7 +161,7 @@ func _text(parent: Node, s: String, fs: int) -> void:
 	parent.add_child(l)
 func _layout() -> void:
 	var s := get_viewport_rect().size
-	size = Vector2(minf(600, s.x - 24), minf(460 if s.x > 560 else 640, s.y - 24))
+	size = Vector2(minf(600, s.x - 24), minf(520 if s.x > 560 else 700, s.y - 24))
 	position = (s - size) / 2
 func refresh_maps() -> void:
 	_maps = MapPackage.list()
@@ -112,8 +174,11 @@ func refresh_maps() -> void:
 func progress(text: String, share: float) -> void:
 	_status.text = text + " ..."
 	_bar.visible = true; _bar.value = share
-	_start.disabled = true
+	for b: Button in [_start, _get, _file]: b.disabled = true
 func failed(text: String) -> void:
 	_status.text = text
+	ready_again()
+## The menu opens again: a map is running or did not load.
+func ready_again() -> void:
 	_bar.visible = false
-	_start.disabled = _maps.is_empty()
+	_busy(false)

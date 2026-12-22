@@ -32,12 +32,7 @@ export async function monacoTerrain(m) {
   } });
 }
 
-// JSON with typed arrays as plain arrays; numbers rounded to `digits` decimals when given.
-export function toJSON(v, digits = null) {
-  const k = digits == null ? 0 : 10 ** digits;
-  const r = x => (k && !Number.isInteger(x) ? Math.round(x * k) / k : x);
-  return JSON.stringify(v, (_, x) => (ArrayBuffer.isView(x) ? Array.from(x, r) : typeof x === 'number' ? (Number.isFinite(x) ? r(x) : null) : x));
-}
+export { toJSON } from './lib/package.mjs';
 // The graph as the game reads it, back in the shape the JavaScript simulation expects.
 export function trafficFromJSON(text) {
   const T = JSON.parse(text), f = Float32Array.from.bind(Float32Array);

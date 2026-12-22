@@ -14,7 +14,7 @@ class OsmMap : public godot::RefCounted {
 public:
 	MapData d;
 
-	void begin(double half) { d.begin(half); poles.clear(); pole_of.clear(); }
+	void begin(double half) { d.begin(half); poles.clear(); pole_of.clear(); areas.clear(); want_areas = false; }
 	// The look table of assets/textures/materials.json: name -> { index, pass (0 solid, 1 cut,
 	// 2 blend), su, sv (tiles per metre), unit, rect }, and the class index per group.
 	void set_materials(const godot::Dictionary &materials, const godot::Dictionary &groups);
@@ -40,6 +40,12 @@ public:
 	// (empty when there is nothing left of it).
 	godot::Ref<godot::ArrayMesh> detach(int feature, double x, double y, double h, double r);
 
+	// For drawing a minimap (world/map_painter.gd), points as (x, -y). Ask for the areas before the tiles.
+	void collect_areas() { want_areas = true; }
+	godot::Dictionary take_areas();                                 // material -> triangles
+	godot::PackedByteArray block_mask() const;                      // n x n, 255 where something stands, north row first
+	godot::Array lines(int kind) const;                             // 0 lanes, 1 the other vehicle paths, 2 sidewalks, 3 crosswalks
+
 	// Navigation.
 	godot::PackedVector2Array nav_path(double ax, double ay, double bx, double by);
 	bool nav_clear(double ax, double ay, double bx, double by) const { return d.nav.clear(ax, ay, bx, by); }
@@ -64,6 +70,8 @@ private:
 	std::vector<Pole> poles;
 	std::unordered_map<int, std::vector<int>> pole_of;
 	godot::PackedInt32Array hit;
+	bool want_areas = false;
+	std::unordered_map<std::string, std::vector<float>> areas;
 };
 
 } // namespace osmcore

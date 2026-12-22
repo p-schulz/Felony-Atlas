@@ -11,8 +11,8 @@ import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { FIXTURES, generateMap, toJSON } from './fixtures.mjs';
-import { tileMeshes, writeGLB } from './lib/glb.mjs';
+import { FIXTURES, generateMap } from './fixtures.mjs';
+import { packageFiles } from './lib/package.mjs';
 import { zip } from './lib/zip.mjs';
 import { parseOSMText } from '../web/src/osm.js';
 import { createProjection } from '../web/src/geo.js';
@@ -40,45 +40,12 @@ const t0 = performance.now(), log = s => console.log(`${((performance.now() - t0
 const terrain = args.terrain ? await loadTerrain(createProjection(m.lat, m.lon), m.half) : null;
 const R = generateMap(m, {}, terrain), half = m.half;
 log(`generated ${R.meshes.length} meshes, ${R.meshes.reduce((s, q) => s + q.indices.length / 3, 0)} triangles`);
-const files = [], put = (n, data) => files.push({ name: n, data: Buffer.isBuffer(data) ? data : Buffer.from(data) });
+const files = packageFiles(R, { name, title, lat: m.lat, lon: m.lon, half, country: m.countryCode, terrain: !!terrain }, SIZE)
+  .map(f => ({ name: f.name, data: Buffer.from(f.data) }));
+const put = (n, data) => files.push({ name: n, data });
+log(`${files.length - 5} tiles`);
 
-// Tiles. The generator's parked cars become vehicles in the game, so their meshes stay out.
-const meshes = R.meshes.filter(q => q.group !== 'car' && q.indices.length), tiles = [];
-for (const [k, T] of [...tileMeshes(meshes, half, SIZE)].sort(([, a], [, b]) => a.j - b.j || a.i - b.i)) {
-  const { glb, box } = writeGLB(T.parts, { tile: [T.i, T.j] });
-  put(`tiles/t_${k}.glb`, glb);
-  tiles.push({ i: T.i, j: T.j, file: `tiles/t_${k}.glb`, min: box[0], max: box[1] });
-}
-log(`${tiles.length} tiles`);
-
-// Features: the class of every surface, and what the walk grid needs to know.
-const kinds = [], kindOf = new Map(), kind = [], under = [], passage = [];
-R.features.forEach((f, i) => {
-  const c = [f.kind, f.cls].filter(Boolean).join(':');
-  if (!kindOf.has(c)) { kindOf.set(c, kinds.length); kinds.push(c); }
-  kind.push(kindOf.get(c));
-  if (f.under != null) under.push([i, f.under]);
-  if (f.tags && (f.tags.tunnel === 'building_passage' || f.tags.covered === 'yes')) passage.push(i);
-});
-put('features.json', toJSON({ kinds, kind, way: R.features.map(f => f.wayIds?.[0] ?? 0), under, passage }));
-
-// Objects, and one candidate spot per 8 m cell of each area kind (where the tank may stand).
-const O = R.objects ?? {}, spots = { military: [], industrial: [], lot: [], open: [] }, taken = new Set();
-for (const q of R.meshes) {
-  const list = q.material === 'lu_military' ? 'military' : q.material === 'lu_industrial' ? 'industrial' : q.group === 'parking_lot' ? 'lot' : q.group === 'landuse_paved' || q.group === 'landcover' ? 'open' : null;
-  if (!list) continue;
-  const P = q.positions, I = q.indices;
-  for (let t = 0; t < I.length; t += 3) {
-    const a = I[t] * 3, b = I[t + 1] * 3, c = I[t + 2] * 3, x = (P[a] + P[b] + P[c]) / 3, y = -(P[a + 2] + P[b + 2] + P[c + 2]) / 3, k = `${Math.floor(x / 8)},${Math.floor(y / 8)}`;
-    if (taken.has(k)) continue;
-    taken.add(k); spots[list].push(x, y);
-  }
-}
-put('objects.json', toJSON({ points: O.points ?? [], lines: O.lines ?? [], knock: O.knock ?? [], lamps: O.lamps ?? [], neon: O.neon ?? [], trees: O.trees ?? [], parked: O.parked ?? [],
-  stairs: (O.stairs ?? []).map(s => ({ path: s.path, top: s.top })), roof_links: (O.roofLinks ?? []).map(s => ({ kind: s.kind, path: s.path })), spots }, 3));
-put('traffic.json', toJSON(R.traffic ?? null, 4));
-put('districts.json', toJSON(R.districts ?? null, 2));
-
+const O = R.objects ?? {};
 if (!args['no-images']) {
   const { createRequire } = await import('node:module');
   const { chromium } = createRequire(import.meta.url)('playwright');
@@ -106,10 +73,6 @@ if (!args['no-images']) {
   await br.close();
   log('minimap and tracks');
 }
-files.unshift({ name: 'manifest.json', data: Buffer.from(JSON.stringify({
-  format: 1, name, title, lat: m.lat, lon: m.lon, half, country: m.countryCode, terrain: !!terrain, tile_size: SIZE,
-  attribution: '© OpenStreetMap contributors', license: 'ODbL 1.0, https://www.openstreetmap.org/copyright',
-  materials: [...new Set(meshes.map(q => q.material))].sort(), tiles }, null, 1)) });
 const Z = zip(files);
 mkdirSync(dirname(out), { recursive: true });
 writeFileSync(out, Z);
