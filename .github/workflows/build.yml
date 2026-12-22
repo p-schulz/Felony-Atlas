@@ -23,7 +23,6 @@ jobs:
           - { name: windows, os: ubuntu-24.04, args: platform=windows use_mingw=yes, targets: template_debug template_release }
           - { name: web, os: ubuntu-24.04, args: platform=web threads=no, targets: template_release }
           - { name: android, os: ubuntu-24.04, args: platform=android arch=arm64, targets: template_debug template_release }
-          - { name: macos, os: macos-latest, args: platform=macos arch=universal, targets: template_debug template_release }
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -57,7 +56,6 @@ jobs:
 
   test:
     needs: core
-    if: ${{ !cancelled() }}            # a missing macOS runner must not hold up the rest
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -90,7 +88,6 @@ jobs:
 
   export:
     needs: [core, test]
-    if: ${{ !cancelled() && needs.test.result == 'success' }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -113,9 +110,8 @@ jobs:
           ./godot-bin --headless --path godot --import
       - name: Export
         run: |
-          mkdir -p build/{web,linux,windows,macos,android}
-          for p in Web:web/index.html Linux:linux/felony-atlas.x86_64 Windows:windows/felony-atlas.exe macOS:macos/felony-atlas.zip; do
-            if [ "${p%%:*}" = macOS ] && ! ls godot/bin/libosmcore.macos.* > /dev/null 2>&1; then echo "::warning::No macOS library, no macOS build"; continue; fi
+          mkdir -p build/{web,linux,windows,android}
+          for p in Web:web/index.html Linux:linux/felony-atlas.x86_64 Windows:windows/felony-atlas.exe; do
             ./godot-bin --headless --path godot --export-release "${p%%:*}" "../build/${p#*:}"; test -s "build/${p#*:}"
           done
           # Signed with a throwaway debug key: good for installing by hand, not for a store.
@@ -132,21 +128,56 @@ jobs:
         with: { name: screenshots, path: '*.png', if-no-files-found: ignore }
       - run: |
           mkdir out && for d in web linux windows; do (cd build/$d && zip -qr ../../out/felony-atlas-$d.zip .); done
-          [ ! -f build/macos/felony-atlas.zip ] || cp build/macos/felony-atlas.zip out/felony-atlas-macos.zip; cp build/android/felony-atlas.apk out/
+          cp build/android/felony-atlas.apk out/
       - uses: actions/upload-artifact@v4
         with: { name: game, path: out }
       - if: startsWith(github.ref, 'refs/tags/v')
         uses: actions/upload-pages-artifact@v3
         with: { path: build/web }
 
+  # On its own: Mac runners can take long to come.
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with: { repository: godotengine/godot-cpp, ref: '${{ env.GODOT_CPP }}', path: godot-cpp }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - name: Build
+        working-directory: godot/core
+        run: |
+          pip install scons==4.9.1
+          for t in template_debug template_release; do scons platform=macos arch=universal target=$t godot_cpp="$GITHUB_WORKSPACE/godot-cpp" -j4; done
+          rm -f ../bin/*.a
+      - name: Test and export
+        run: |
+          base="https://github.com/godotengine/godot/releases/download/$GODOT"
+          curl -sfL "$base/Godot_v${GODOT}_macos.universal.zip" -o g.zip && unzip -q g.zip
+          curl -sfL "$base/Godot_v${GODOT}_export_templates.tpz" -o t.tpz && unzip -q t.tpz
+          mkdir -p "$HOME/Library/Application Support/Godot/export_templates"
+          mv templates "$HOME/Library/Application Support/Godot/export_templates/${GODOT/-/.}"
+          godot=Godot.app/Contents/MacOS/Godot
+          $godot --headless --path godot --import
+          set -o pipefail
+          $godot --headless --path godot res://tests/tests.tscn 2>&1 | tee tests.log
+          ! grep -q "SCRIPT ERROR" tests.log
+          mkdir -p build/macos out
+          $godot --headless --path godot --export-release macOS ../build/macos/felony-atlas.zip
+          cp build/macos/felony-atlas.zip out/felony-atlas-macos.zip
+      - uses: actions/upload-artifact@v4
+        with: { name: core-macos, path: 'godot/bin/libosmcore.macos.*', if-no-files-found: error }
+      - uses: actions/upload-artifact@v4
+        with: { name: game-macos, path: out }
+
   release:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: export
+    needs: [export, macos]
     runs-on: ubuntu-24.04
     permissions: { contents: write }
     steps:
       - uses: actions/download-artifact@v4
-        with: { name: game, path: out }
+        with: { pattern: game*, merge-multiple: true, path: out }
       - run: gh release create "$GITHUB_REF_NAME" out/* --repo "$GITHUB_REPOSITORY" --generate-notes
         env: { GH_TOKEN: '${{ github.token }}' }
 

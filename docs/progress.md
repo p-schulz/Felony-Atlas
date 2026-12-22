@@ -53,6 +53,10 @@ These were open. They are defaults, not verdicts; change them if you disagree.
   (66,359 instead of 66,344 on the test town).
 - 98 headless checks of the game.
 - Web export in headless Chromium: start, walk, touch on an emulated phone, generating a map.
+- The real services: search, download, elevation, generating and playing the market square of Tübingen
+  (`-- only=live`). Two of the three Overpass servers did not answer that day; the game went on to the third.
+- Night away from street lamps is nearly black in both editions. Next to lamps, dark areas are somewhat darker than
+  in the original, whose bloom spreads wider.
 - Loading the full Stuttgart map takes 1.5 s headless, a frame of script and simulation 0.4 ms.
 
 ## Not verified: needs a real machine
@@ -65,9 +69,7 @@ Everything so far ran in a container without a graphics card. In this order:
 2. **Feel:** mouse aim, turning circle, camera. The numbers equal the original; only a person can say more.
 3. **Gamepad:** `godot/scripts/player/gamepad.gd` was only checked for its logic.
 4. **A phone:** install the APK, look at frame rate, memory, touch layout, the back button, the time to build a 600 m map.
-5. **Live services:** search, Overpass and elevation were tested against a fake server; the real hosts were blocked in the container.
-   The first real download of a place is therefore a test.
-6. **Windows and macOS builds** were exported, never started. macOS builds are not notarised, so the first start needs a right click and Open.
+5. **Windows and macOS builds** were exported, never started. macOS builds are not notarised, so the first start needs a right click and Open.
 
 ## Known gaps
 
