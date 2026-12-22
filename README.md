@@ -1,17 +1,98 @@
-# Felony Atlas
+<p align="center"><img src="docs/images/banner.jpg" alt="Felony Atlas" width="100%"></p>
 
-Top-down free roam through real cities from OpenStreetMap: walk, take a vehicle from the traffic, take jobs from
-a phone booth, play a story in three acts, get chased, with the radio on. For desktop, web and Android with Godot 4.8. A port of the three.js game in
-[osm_web-view](https://github.com/p-schulz/osm_web-view), which is kept in `web/`.
+<p align="center"><b>Real cities. Bad decisions.</b><br>
+A top-down crime sandbox that turns any place on the map of the world into your playground.</p>
 
-| Folder | Content |
-|---|---|
-| `godot/` | the game; `godot/core` is the C++ extension `osmcore` (map generator, traffic, collisions) |
-| `web/` | the original: generator, web edition, reference for the port |
-| `tools/` | bakes maps and textures, checks the port against the original |
-| `docs/` | [progress and handoff](docs/progress.md), [story script](docs/story.md), [plan](docs/godot-port-plan.md), [building and testing](docs/building.md), [map packages](docs/map-package.md), [reference of the original](docs/reference.md) |
+<p align="center">
+<a href="https://github.com/p-schulz/Felony-Atlas/releases"><b>Download for Android</b></a> ·
+<a href="#features">Features</a> ·
+<a href="#the-story">Story</a> ·
+<a href="#controls">Controls</a> ·
+<a href="#play-it">Play it</a>
+</p>
 
-Open `godot/project.godot` in Godot 4.8 and press F5. Prebuilt libraries for Linux and Windows are included.
+<p align="center"><img src="docs/images/city.jpg" alt="Early morning traffic at a junction in Stuttgart" width="100%"></p>
 
-Map data © OpenStreetMap contributors, [ODbL](https://www.openstreetmap.org/copyright). Elevation from Terrain
-Tiles (AWS Open Data). 
+Take a car. Any car. Answer the ringing phone booth on the corner, deliver something you should not ask about, and try to
+get home before the police find out. The streets, houses, trams and trees around you are not invented: they come from
+OpenStreetMap. Start in Stuttgart, or type in the name of your own town and go and cause trouble there.
+
+## Features
+
+<table>
+<tr>
+<td width="50%"><img src="docs/images/chase.jpg" alt="Police cars ram a car at night"><br>
+<b>Five levels of trouble</b><br>First a patrol car, later roadblocks and officers who shoot. Lose them, or read about it in blue letters.</td>
+<td width="50%"><img src="docs/images/rain.jpg" alt="A chase in the rain beside the tram tracks"><br>
+<b>A city that lives</b><br>Traffic, trams, trains, buses and people who have somewhere to be. Until you arrive.</td>
+</tr>
+<tr>
+<td><img src="docs/images/snow.jpg" alt="Cars driving through a snowy evening"><br>
+<b>Every hour, every weather</b><br>Sun, rain, fog, storm and snow, from dawn to neon-lit midnight. And Christmas, if you insist.</td>
+<td><img src="docs/images/comic.jpg" alt="Comic words such as BOOM and KRUNCH over the street"><br>
+<b>Comic book chaos</b><br>Explosions say BOOM. Bins say KLONK. All of it can be switched off by serious people.</td>
+</tr>
+<tr>
+<td><img src="docs/images/busted.jpg" alt="The word BUSTED in a blue comic burst"><br>
+<b>Crashes with consequences</b><br>Cars push, spin and pile up. Lamp posts fall. People tumble as ragdolls.</td>
+<td><img src="docs/images/menu.jpg" alt="The options menu in the style of the 1990s"><br>
+<b>Straight from the nineties</b><br>Fat pixels, bevelled steel and a menu tune, as nature intended.</td>
+</tr>
+</table>
+
+**And there is more**
+
+- **Your city, on demand.** Name a place and the game builds it, with its real streets and buildings.
+- **Worlds that last.** Cars you moved, posts you flattened, money you made: it is all still there when you come back.
+- **An arsenal.** From fists and a baseball bat to the flamethrower and the rocket launcher. Somewhere, there is a tank.
+- **Radio in every car.** Several stations, your own music, and a police band that gets nervous when you do.
+- **Odd jobs.** Courier runs, car deliveries and races against the clock for when the story can wait.
+
+## The story
+
+Someone is redrawing the city. A line moved here, a courtyard gone there, and the house on it changes hands. You are
+**Mika Falk**, a courier who asked no questions for eleven years, and you have just delivered the wrong parcel.
+
+Three acts, 19 missions, two decisions and two endings. Five factions remember what you did for them, and to them, and
+that decides who still calls: the **Couriers**, **Kessler & Daughters**, the **Ring**, the **Cartographers** and the
+**Night Shift**.
+
+<p align="center"><img src="docs/images/morning.jpg" alt="A car overtakes a bus in the early morning" width="100%"></p>
+
+## Controls
+
+| | Keyboard and mouse | Touch |
+|---|---|---|
+| Walk and drive | W A S D | Stick on the left |
+| Enter, leave, answer | E | Enter |
+| Aim and fire | Mouse | Fire |
+| Jump, handbrake | Space | Jump, Brake |
+| Choose a weapon | 1 to 0 | Arms |
+| Radio, horn | I, H | Radio, Horn |
+| Menu | Escape | Menu |
+
+Gamepads work too. The full list is in the game under Controls.
+
+## Play it
+
+<img src="docs/images/phone.jpg" alt="The game with touch controls on a phone" width="50%" align="right">
+
+**Android:** get the APK from the [releases](https://github.com/p-schulz/Felony-Atlas/releases), open it on the phone and
+allow the installation. It needs Android 7 and a 64-bit phone. This is an early test version.
+
+**Windows and Linux:** no download yet. Open the folder `godot` in [Godot 4.8](https://godotengine.org) and press F5.
+
+<br clear="right">
+
+## Take part
+
+Found a bug, or a city that comes out wrong? [Open an issue](https://github.com/p-schulz/Felony-Atlas/issues) and name the
+place. To work on the game, start with [building and testing](docs/building.md) and [where things stand](docs/progress.md).
+
+## Credits
+
+Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL. Elevation from Terrain Tiles on
+AWS Open Data. Made with [Godot](https://godotengine.org). Fonts: Press Start 2P and Bangers, SIL Open Font License.
+Felony Atlas grew out of the browser prototype [osm_web-view](https://github.com/p-schulz/osm_web-view).
+
+A work of fiction. Please return the cars.

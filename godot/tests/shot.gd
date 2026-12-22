@@ -1,6 +1,7 @@
 extends Node
 ## Takes pictures of the running game: godot --path . res://tests/shot.tscn -- map=test-town
 ## out=/tmp/a.png time=night weather=rain secs=3 zoom=1 tilt car at=x,y size=1280x720 semantic retro menu
+## heat=3 nohud quiet (no dialogue)
 
 func _ready() -> void:
 	Settings.volatile = true
@@ -44,6 +45,9 @@ func _ready() -> void:
 	main.cam_h = (46.0 if Game.player.mode == 1 else 32.0) * main.zoom
 	main.advance(0.001, Intent.new())
 	print("load %d ms, start %d ms, frame script %.2f ms, vehicles %d people %d" % [t1 - t0, t2 - t1, step / maxf(1, n), Game.traffic.vehicle_count() if Game.traffic else 0, Game.traffic.ped_count() if Game.traffic else 0])
+	if a.has("heat"): Game.classic.heat = float(a.heat)
+	if a.has("nohud"): main.hud.visible = false
+	elif a.has("quiet"): main.hud.dialog.visible = false; main.hud.dialog.process_mode = PROCESS_MODE_DISABLED
 	# comic=wasted | busted | words | title | fast
 	match a.get("comic", ""):
 		"wasted": Game.money = 900; Game.classic.bust("knockout")

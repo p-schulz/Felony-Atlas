@@ -104,6 +104,7 @@ These were open. They are defaults, not verdicts; change them if you disagree.
 - Escape, Start or Android's back button open the game menu, and the game stands still meanwhile. Options work at once, except
   Christmas mode. Start used to stop the traffic, which is now only on P.
 - Pictures: `tests/shot.tscn -- menu=options out=...`, with `map=test-town` the game menu.
+- Pictures of the README (`docs/images`): `tests/gallery.tscn`, options in `tests/gallery.gd`.
 
 ## Beyond the original: comic effects
 
