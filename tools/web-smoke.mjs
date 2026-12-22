@@ -33,14 +33,16 @@ console.log(menu ? `menu after ${secs()} s` : 'no menu');
 const playing = menu && await seen(/^Playing/, 60000);
 console.log(playing ? `${playing} after ${secs()} s` : 'no game');
 let moved = false;
+// Holds until the player got somewhere: software rendering can be as slow as a frame a second.
+const walked = async () => { for (let i = 0; i < 45; i++) { await page.waitForTimeout(1000); if (JSON.parse(await page.evaluate(() => window.felony?.()) ?? '{}').walked > 1) return; } };
 if (playing) {
   if (phone) {
     const cdp = await ctx.newCDPSession(page), T = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts });
     await T('touchStart', [{ x: 110, y: 640, id: 1 }]);
     for (let i = 1; i < 5; i++) await T('touchMove', [{ x: 110, y: 640 - 20 * i, id: 1 }]);
-    await page.waitForTimeout(6000);
+    await walked();
     await T('touchEnd', []);
-  } else { await page.keyboard.down('w'); await page.waitForTimeout(6000); await page.keyboard.up('w'); }
+  } else { await page.keyboard.down('w'); await walked(); await page.keyboard.up('w'); }
   await page.waitForTimeout(500);
   const at = await page.evaluate(() => window.felony?.());
   console.log('state', at);
