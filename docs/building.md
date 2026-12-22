@@ -1,0 +1,81 @@
+# Building and testing
+
+Prebuilt libraries for Linux, Windows and the web are in `godot/bin/`. With Godot **4.8 stable** you can open
+`godot/project.godot` on Linux or Windows and press F5; nothing needs compiling.
+macOS and Android libraries come from CI (artifacts `core-macos`, `core-android`; put the files in `godot/bin/`)
+or from the commands below.
+
+## The extension (C++)
+
+Needs Python with SCons, a C++17 compiler and godot-cpp:
+
+```bash
+git clone https://github.com/godotengine/godot-cpp godot/core/godot-cpp
+```
+
+```bash
+git -C godot/core/godot-cpp checkout 7d69bf214ce5f4bd2a75ce9047f606bdd536e679
+```
+
+Then in `godot/core`, for example:
+
+```bash
+scons platform=linux target=template_debug
+```
+
+| Platform | Options | Needs |
+|---|---|---|
+| Linux | `platform=linux` | g++ or clang |
+| Windows | `platform=windows` (`use_mingw=yes` without Visual Studio) | |
+| macOS | `platform=macos arch=universal` | Xcode tools |
+| Android | `platform=android arch=arm64 ndk_version=29.0.14206865` | `ANDROID_HOME` with that NDK |
+| Web | `platform=web threads=no` | Emscripten 6.0.12 on the path |
+
+The editor uses `template_debug`, exports use `template_release`. The Visual Studio compiler has not been tried;
+CI and the prebuilt files use MinGW.
+
+## Content
+
+Needs Node 22 and Playwright with Chromium (for the pictures).
+
+```bash
+node tools/bake-textures.mjs
+```
+
+```bash
+node tools/bake-map.mjs stuttgart
+```
+
+After a change to the generator in `web/src/`, rebuild the copy the game runs (`npm install` in `tools/` once):
+
+```bash
+node tools/bundle-generator.mjs
+```
+
+## Tests
+
+| What | Command |
+|---|---|
+| Game logic, headless | `godot --headless --path godot res://tests/tests.tscn` (`-- only=drive` for one group) |
+| Generator in the game against Node, byte for byte | `node tools/parity-generator.mjs <godot> synthetic` (`oakland`, `monaco`) |
+| Traffic, C++ against JavaScript | `node tools/parity-sim.mjs <sim_runner> monaco 60 1` |
+| Walk grid, collisions, paths | `node tools/parity-grid.mjs <grid_runner> synthetic godot/maps/test-town.fmap` |
+| Player reference runs (rewrites them) | `node tools/parity-player.mjs synthetic godot/maps/test-town.fmap` |
+| Web export in Chromium | `node tools/web-smoke.mjs build/web shot.png` (`--phone`, `--make`) |
+| Pictures of the game | `godot --path godot res://tests/shot.tscn -- map=test-town out=a.png time=night weather=rain` |
+
+The two runners are plain C++:
+
+```bash
+cd godot/core && g++ -std=c++17 -O2 -ffp-contract=off -Isrc -o /tmp/sim_runner tests/sim_runner.cpp src/util/*.cpp src/traffic/*.cpp src/world/*.cpp
+```
+
+`grid_runner.cpp` builds the same way.
+
+## Exports and releases
+
+Presets are in `godot/export_presets.cfg`, output goes to `build/<platform>/`. The web build needs no special
+server headers, so GitHub Pages can host it.
+`.github/workflows/build.yml` builds, tests and exports everything on each push. A tag `v*` makes a GitHub
+release and publishes the web build to Pages (choose "GitHub Actions" as the Pages source once).
+The Android package is signed with a throwaway debug key, which is fine for installing by hand and not for a store.

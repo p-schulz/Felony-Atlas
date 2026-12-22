@@ -58,6 +58,7 @@ Dictionary OsmScript::run(const String &source, const String &command, const Str
 	JSRuntime *rt = JS_NewRuntime();
 	ERR_FAIL_NULL_V(rt, out);
 	JS_SetMaxStackSize(rt, STACK);
+	JS_SetGCThreshold(rt, size_t(1) << 30);   // reference counting frees nearly all; the cycle search only costs time
 	JS_SetInterruptHandler(rt, interrupt, this);
 	JSContext *c = JS_NewContext(rt);
 	JS_AddPerformance(c);
