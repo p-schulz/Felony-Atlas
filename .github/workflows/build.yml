@@ -73,10 +73,6 @@ jobs:
           set -o pipefail
           ./godot-bin --headless --path godot res://tests/tests.tscn 2>&1 | tee tests.log
           ! grep -q "SCRIPT ERROR" tests.log
-      - name: The bundled generator is up to date
-        run: |
-          (cd tools && npm ci)
-          node tools/bundle-generator.mjs && git diff --exit-code godot/assets/generator
       - name: Parity with the web edition
         run: |
           cd godot/core
@@ -119,7 +115,7 @@ jobs:
           touch build/web/.nojekyll
       - name: Play the web build
         run: |
-          cd tools && npm ci && npm install --no-save playwright && npx playwright install --with-deps chromium && cd ..
+          cd tools && npm install --no-save playwright && npx playwright install --with-deps chromium && cd ..
           node tools/web-smoke.mjs build/web desktop.png
           node tools/web-smoke.mjs build/web phone.png --phone
           node tools/web-smoke.mjs build/web made.png --make

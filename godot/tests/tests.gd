@@ -78,7 +78,7 @@ func t_weather() -> void:
 # ---------- the player against the original (tools/parity-player.mjs) ----------
 func _replay(file: String) -> void:
 	var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(file))
-	await main.world.load_map("res://maps/%s.fmap" % d.map)
+	await main.world.load_map(MapPackage.find(d.map))
 	var map: OsmMap = main.world.map
 	var boxes: Array[CarBody] = []
 	for q: Dictionary in main.world.objects.parked:
@@ -122,7 +122,17 @@ func _replay(file: String) -> void:
 	print("  %s: %d of %d runs the same (5 cm), %.1f %% of all points %s" % [d.map, same, d.runs.size(), 100.0 * close / points, off])
 	ok(same >= d.runs.size() * 0.95, "the player moves like the original on " + d.map, off)
 func t_drive() -> void: await _replay("res://tests/player-test-town.json")
-func t_small() -> void: await _replay("res://tests/player-stuttgart-small.json")
+## The shipped maps have smoothed roads; the reference ran on the map as the web edition makes it.
+func t_small() -> void:
+	var raw := FileAccess.get_file_as_bytes(ProjectSettings.globalize_path("res://").path_join("../web/osm-files/map.osm.gz")).decompress_dynamic(-1, FileAccess.COMPRESSION_GZIP)
+	var gen: RefCounted = ClassDB.instantiate("OsmGenerator")
+	var place := { "lat": 48.778625000000005, "lon": 9.17824, "half": 500, "country": "de", "name": "stuttgart-straight", "title": "Stuttgart", "smooth": 0.0 }
+	gen.begin(place, raw, {})
+	while gen.step(): pass
+	var path := MapMaker.DIR + "stuttgart-straight.fmap"
+	ok(not MapMaker._store(gen.take(), path).has("error"), "a large map from a file")
+	await _replay("res://tests/player-stuttgart-small.json")
+	DirAccess.remove_absolute(path)
 
 # ---------- the game ----------
 func t_start() -> void:
@@ -414,7 +424,7 @@ func t_maker() -> void:
 	ok(path != "" and MapPackage.find(path.get_file().get_basename()) == path, "map from a file", m.error)
 	if path: DirAccess.remove_absolute(path)
 	ok(await m.make_file("res://tests/player-test-town.json") == "" and m.error != "", "a file that is no map", m.error)
-	get_tree().create_timer(0.4).timeout.connect(m.cancel)
+	m.cancel.call_deferred()
 	ok(await m.make_file("res://tests/overpass-test-town.json") == "" and m.error == "Cancelled." and not m.busy, "cancel", m.error)
 	net.queue_free()
 ## Only on request (only=live): the real services. Be sparing, they are free.

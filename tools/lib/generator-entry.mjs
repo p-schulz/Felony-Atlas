@@ -1,6 +1,5 @@
-// The map generator as one script for the game (bundled by tools/bundle-generator.mjs into
-// godot/assets/generator/generator.js). On the web a worker runs it, elsewhere the QuickJS
-// engine inside osmcore. No I/O in here: the game fetches, this computes.
+// The map generator of the web edition as one function, the reference for the C++ port in
+// godot/core/src/gen (tools/parity-generator.mjs). No I/O in here.
 //
 //   felony(command, optionsJSON, text) -> Promise<[{ name, data: string | Uint8Array }]>
 import { parseOSMText, buildOverpassQuery, fileExtent } from '../../web/src/osm.js';

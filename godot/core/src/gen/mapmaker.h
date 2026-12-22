@@ -3,6 +3,7 @@
 #pragma once
 #include <cstdint>
 #include <functional>
+#include <memory>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -21,8 +22,23 @@ struct MapFile { std::string name, data; };
 std::string map_plan(const MapSpec &m, std::string &query, std::vector<std::string> &tiles);
 // Centre, half extent and country of a map file (OSM XML, Overpass JSON or a bundle).
 std::string map_extent(std::string_view text, MapSpec &out);
-// tile(url): 256 x 256 RGB or null; an empty function means flat ground. Returns an error
-// text, or an empty string. cancel may be set from another thread.
-std::string map_generate(const MapSpec &m, std::string_view text, const std::function<const uint8_t *(const std::string &)> &tile, std::vector<MapFile> &out, const volatile bool *cancel = nullptr);
+
+// One run of the generator, in steps so that a caller without threads can draw in between.
+// The text has to outlive the job. tile(url): 256 x 256 RGB or null; an empty function means
+// flat ground. A step takes from milliseconds to a second or two.
+class MapJob {
+public:
+	using Tile = std::function<const uint8_t *(const std::string &)>;
+	MapJob(const MapSpec &m, std::string_view text, Tile tile, const volatile bool *cancel = nullptr);
+	~MapJob();
+	bool step();                                // false when finished: see error, then files
+	const char *stage() const;                  // what the next step does
+	std::string error;
+	std::vector<MapFile> files;
+
+private:
+	struct Work;
+	std::unique_ptr<Work> w;
+};
 
 } // namespace osmcore

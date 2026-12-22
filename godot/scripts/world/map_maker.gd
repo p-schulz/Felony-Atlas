@@ -1,14 +1,15 @@
 class_name MapMaker
 extends Node
 ## Makes map packages in the game: any place from the internet, or a file of OpenStreetMap data.
-## The generator is the web edition's (assets/generator/generator.js, see
-## tools/bundle-generator.mjs): a worker runs it on the web, the engine in osmcore elsewhere.
-## Results land in user://maps/ and are ordinary packages from then on.
+## OsmGenerator (godot/core/src/gen) does the work: on a thread, or step by step between two
+## frames on the web, which has none here. Results land in user://maps/ and are ordinary packages from then on.
 
 signal progress(text: String)
 
 const DIR := "user://maps/"
 const AGENT := "User-Agent: FelonyAtlas/0.1 (Godot game)"
+## Road segments longer than this many metres are bent into curves; 0 keeps them straight.
+const SMOOTH := 10.0
 const FILES: Array[String] = ["osm", "xml", "json", "gz", "fmap"]
 
 ## Replaced by the tests.
@@ -19,23 +20,18 @@ static var overpass: Array[String] = ["https://overpass-api.de/api/interpreter",
 var error := ""                    # why the last call gave nothing
 var busy := false
 var _cancelled := false
-var _script: RefCounted            # OsmScript, not on the web
+var _gen: RefCounted               # OsmGenerator, while it works
 var _thread: Thread
 var _requests: Array[HTTPRequest] = []
 var _asked := -10000
-
-signal _done(result: Dictionary)
 
 func cancel() -> void:
 	if not busy: return
 	_cancelled = true
 	for r in _requests: r.cancel_request(); r.request_completed.emit(HTTPRequest.RESULT_REQUEST_FAILED, 0, PackedStringArray(), PackedByteArray())
-	if _script: _script.cancel()
-	elif OS.has_feature("web"):
-		JavaScriptBridge.eval("window.felonyWorker?.terminate()", true)
-		_done.emit({ "error": "cancelled" })
+	if _gen: _gen.cancel()
 func _exit_tree() -> void:
-	if _script: _script.cancel()
+	if _gen: _gen.cancel()
 	if _thread and _thread.is_started(): _thread.wait_to_finish()
 
 ## Largest half extent on this device, in metres.
@@ -74,11 +70,12 @@ func make_online(place: Dictionary, half: int, terrain: bool) -> String:
 	if not _begin(): return ""
 	var path := await _online(place, half, terrain)
 	busy = false
+	if _cancelled and path == "": error = "Cancelled."
 	return path
 func _online(place: Dictionary, half: int, terrain: bool) -> String:
 	var o := { "lat": place.lat, "lon": place.lon, "half": half, "country": place.get("country"), "title": place.title }
-	var plan := await _answer("plan", o)
-	if plan.is_empty(): return ""
+	var plan: Dictionary = ClassDB.instantiate("OsmGenerator").plan(o)
+	if plan.has("error"): error = _plain(plan.error); return ""
 	var osm := PackedByteArray()
 	var why := ""
 	for url in overpass:
@@ -93,16 +90,16 @@ func _online(place: Dictionary, half: int, terrain: bool) -> String:
 			r.why = "server overloaded"
 		why = "%s: %s" % [host, r.why]
 	if osm.is_empty(): error = "No map data (%s)." % why; return ""
+	var tiles := {}
 	if terrain:
-		var got := await _tiles(plan.tiles)
+		tiles = await _tiles(plan.tiles)
 		if _cancelled: return ""
-		if got.is_empty(): progress.emit("No elevation data, flat ground")
-		else: o.tiles = got
+		if tiles.is_empty(): progress.emit("No elevation data, flat ground")
 	o.has_buildings = true
-	return await _generate(o, osm)
+	return await _generate(o, osm, tiles)
 
-## Elevation tiles as base64 of their RGB bytes, or nothing when one is missing.
-func _tiles(urls: Array) -> Dictionary:
+## Elevation tiles as RGB bytes, or nothing when one is missing.
+func _tiles(urls: PackedStringArray) -> Dictionary:
 	var out := {}
 	var next := [0]
 	var open := [mini(6, urls.size())]
@@ -115,7 +112,7 @@ func _tiles(urls: Array) -> Dictionary:
 			var img := Image.new()
 			if not r.ok or img.load_png_from_buffer(r.body) != OK or img.get_size() != Vector2i(256, 256): failed[0] = true; break
 			img.convert(Image.FORMAT_RGB8)
-			out[u] = Marshalls.raw_to_base64(img.get_data())
+			out[u] = img.get_data()
 			progress.emit("Elevation, %d of %d tiles" % [out.size(), urls.size()])
 		open[0] -= 1
 	for i: int in open[0]: worker.call()
@@ -128,6 +125,7 @@ func make_file(file: String) -> String:
 	if not _begin(): return ""
 	var path := await _file(file)
 	busy = false
+	if _cancelled and path == "": error = "Cancelled."
 	return path
 func _file(file: String) -> String:
 	progress.emit("Reading " + file.get_file())
@@ -141,8 +139,8 @@ func _file(file: String) -> String:
 	var b := FileAccess.get_file_as_bytes(file)
 	if b.size() > 2 and b[0] == 0x1f and b[1] == 0x8b: b = b.decompress_dynamic(-1, FileAccess.COMPRESSION_GZIP)
 	if b.is_empty(): error = "The file cannot be read."; return ""
-	var e := await _answer("extent", {}, b)
-	if e.is_empty(): return ""
+	var e: Dictionary = ClassDB.instantiate("OsmGenerator").extent(b)
+	if e.has("error"): error = _plain(e.error); return ""
 	return await _generate({ "lat": e.lat, "lon": e.lon, "half": mini(int(e.half), max_half()), "country": e.get("country"), "title": file.get_file().get_slice(".", 0).capitalize() }, b)
 
 func _begin() -> bool:
@@ -150,79 +148,46 @@ func _begin() -> bool:
 	busy = true; error = ""; _cancelled = false
 	return true
 
-func _generate(o: Dictionary, osm: PackedByteArray) -> String:
+func _generate(o: Dictionary, osm: PackedByteArray, tiles := {}) -> String:
+	if _cancelled: return ""
 	var slug: String = RegEx.create_from_string("[^a-z0-9]+").sub(str(o.title).to_lower(), "-", true).trim_prefix("-").trim_suffix("-")
 	o.name = "%s-%d-%s" % [slug if slug else "map", 2 * o.half, ("%.3f,%.3f" % [o.lat, o.lon]).md5_text().left(5)]
-	var t0 := Time.get_ticks_msec()
-	var tick := Timer.new()
-	add_child(tick)
-	var say := func() -> void: progress.emit("Building streets and houses, %d s" % ((Time.get_ticks_msec() - t0) / 1000))
-	tick.timeout.connect(say); tick.start(1.0); say.call()
+	o.smooth = SMOOTH
 	var path: String = DIR + o.name + ".fmap"
-	var r := await _run("generate", o, osm, path)
-	tick.queue_free()
+	_gen = ClassDB.instantiate("OsmGenerator")
+	_gen.begin(o, osm, tiles)
+	var r := {}
+	if OS.has_feature("web"):
+		var more := true
+		while more:
+			progress.emit(_gen.stage())
+			for i in 2: await get_tree().process_frame     # the text has to be on the screen first
+			if _cancelled: break
+			more = _gen.step()
+		progress.emit("Saving")
+		for i in 2: await get_tree().process_frame
+		r = _store(_gen.take(), path) if not _cancelled else { "error": "cancelled" }
+	else:
+		_thread = Thread.new()
+		_thread.start(_work.bind(_gen, path))
+		while _thread.is_alive():
+			progress.emit(_gen.stage())
+			await get_tree().process_frame
+		r = _thread.wait_to_finish()
+		_thread = null
+	_gen = null
 	if r.has("error"): error = _plain(r.error); return ""
 	return path
-func _answer(command: String, o: Dictionary, text := PackedByteArray()) -> Dictionary:
-	var r := await _run(command, o, text)
-	if r.has("error"): error = _plain(r.error); return {}
-	var d: Variant = JSON.parse_string(r.files["answer"].get_string_from_utf8())
-	return d if d is Dictionary else {}
+func _work(gen: RefCounted, path: String) -> Dictionary:
+	while gen.step(): pass
+	return _store(gen.take(), path)
 func _plain(e: String) -> String:
 	if e == "cancelled": return "Cancelled."
 	push_warning("Map generator: " + e)
-	return "The map cannot be built: %s." % e.get_slice("\n", 0).trim_prefix("Error: ")
-
-## Runs a command of the generator; with `save`, its files become a package there.
-func _run(command: String, o: Dictionary, text: PackedByteArray, save := "") -> Dictionary:
-	if _cancelled: return { "error": "cancelled" }
-	var source := FileAccess.get_file_as_string("res://assets/generator/generator.js")
-	var options := JSON.stringify(o, "", false, true)
-	if OS.has_feature("web"): _run_browser.call_deferred(source, command, options, text, save)
-	else:
-		_script = ClassDB.instantiate("OsmScript")
-		_thread = Thread.new()
-		_thread.start(_run_native.bind(_script, source, command, options, text, save))
-	var r: Dictionary = await _done
-	if _thread: _thread.wait_to_finish(); _thread = null
-	_script = null
-	return r
-func _run_native(js: RefCounted, source: String, command: String, options: String, text: PackedByteArray, save: String) -> void:
-	var r: Dictionary = js.run(source, command, options, text)
-	_finish.call_deferred(_store(r, save) if save and r.has("files") else r)
-func _finish(r: Dictionary) -> void: _done.emit(r)
-
-const WORKER := """
-window.felonyRun = (source, command, options, text, done) => {
-	const tail = `
-onmessage = async e => {
-	try {
-		const enc = new TextEncoder(), files = (await felony(...e.data)).map(f => ({ name: f.name, data: typeof f.data === 'string' ? enc.encode(f.data) : f.data }));
-		postMessage({ files }, files.map(f => f.data.buffer));
-	} catch (err) { postMessage({ error: String(err?.message ?? err) }); }
-};`;
-	const url = URL.createObjectURL(new Blob([source, tail], { type: 'text/javascript' }));
-	const w = window.felonyWorker = new Worker(url);
-	const end = r => { w.terminate(); URL.revokeObjectURL(url); done(r); };
-	w.onmessage = m => end(m.data);
-	w.onerror = m => end({ error: String(m.message ?? 'worker failed') });
-	w.postMessage([command, options, text]);
-};
-"""
-var _callback: JavaScriptObject    # has to stay alive
-func _run_browser(source: String, command: String, options: String, text: PackedByteArray, save: String) -> void:
-	JavaScriptBridge.eval(WORKER, true)
-	_callback = JavaScriptBridge.create_callback(func(args: Array) -> void:
-		var m: JavaScriptObject = args[0]
-		var r := {}
-		if m.files == null: r.error = str(m.error)
-		else:
-			r.files = {}
-			for i: int in m.files.length: r.files[str(m.files[i].name)] = JavaScriptBridge.js_buffer_to_packed_byte_array(m.files[i].data)
-		_done.emit(_store(r, save) if save and r.has("files") else r))
-	JavaScriptBridge.get_interface("window").felonyRun(source, command, options, text.get_string_from_utf8(), _callback)
+	return "The map cannot be built: %s." % e
 
 static func _store(r: Dictionary, path: String) -> Dictionary:
+	if r.has("error"): return r
 	DirAccess.make_dir_recursive_absolute(path.get_base_dir())
 	var z := ZIPPacker.new()
 	var part := path + ".part"

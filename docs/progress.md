@@ -16,7 +16,7 @@ Last updated: 2026-12-22.
 | 3 Core logic in C++ | done, parity checks pass |
 | 4 Gameplay | done |
 | 5 Input and platforms | written; desktop input and touch tested by script, gamepad logic never with a real pad |
-| 6 Runtime generation | done differently, see below. No box selection on a map |
+| 6 Runtime generation | done. No box selection on a map |
 | 7 Release and CI | workflow in place, no release tagged |
 
 ## Decisions (section 13 of the plan)
@@ -31,11 +31,13 @@ These were open. They are defaults, not verdicts; change them if you disagree.
 
 ## Where the port leaves the plan
 
-- **The generator was not rewritten in C++.** The game runs the original JavaScript: in a browser worker on
-  the web, in an embedded QuickJS engine elsewhere (`OsmScript`). The 8,500 lines keep one source, and the
-  output is identical byte for byte. The price is speed: 600 m take about 11 s and 1 km about 40 s in the
-  development container, where V8 needs about 4 s for 1 km. Phones will be several times slower. It happens once per place. If
-  that is too slow, port the hot parts to C++; `tools/parity-generator.mjs` is the safety net.
+- **The generator is C++ (`godot/core/src/gen`) and does more than the original:** it smooths roads. Mappers leave
+  straight chords between nodes; roads, tracks and paths longer than 10 m (`MapMaker.SMOOTH`, `smooth_segment` in
+  `gen/model.h`, `--smooth` of the bake tool, 0 = off) get a curve through the mapped nodes. Junctions, crossings and
+  other mapped nodes stay where they are, the curve leaves the chord by about 1.5 m at most, long straights stay
+  straight. Sharp bends become arcs if nothing else uses the node. Corners tighter than the road is wide, and
+  chains of segments shorter than the threshold, stay as mapped.
+- On the web the generator runs in ten steps on the page's only thread; the page stands still during a step.
 - Tiles are read by a C++ glTF reader and merged into one surface per render pass, instead of `GLTFDocument`.
 - Vehicles and people are built in C++ (`godot/core/src/view`), so there is no `vehicles.glb`.
 - Textures are arrays with a look table instead of one material each.
@@ -48,9 +50,10 @@ These were open. They are defaults, not verdicts; change them if you disagree.
 - Traffic, people and rail in C++ equal the JavaScript: largest difference 5e-10 over 60 s (test town, Monaco, West Oakland).
 - Walk grid, collisions and paths: all of 180,000 queries equal on the test town. Stuttgart: 3 of 60,000 vehicle checks differ, at edges.
 - Player on foot and in vehicles: 253 of 254 reference runs within 5 cm; one walk is 10 cm off.
-- Generator inside the game: every byte equals Node on three maps, with trigonometry rounded to single
-  precision on both sides. Without the rounding the last digits differ between engines and move a few triangles
-  (66,359 instead of 66,344 on the test town).
+- Generator without smoothing against the original, byte for byte: test town, West Oakland, Monaco (300 and 600 m),
+  Stuttgart (300, 450 m in left-hand traffic, 500 m), and a bundle with elevation and settings: no difference. Stuttgart 1 km:
+  one kerb vertex of 174 files is 0.2 mm off (a rounding tie).
+- Generator speed in the development container, 1 km around Stuttgart: 2.3 s, the original in Node 11 s.
 - 101 headless checks of the game.
 - Web export in headless Chromium: start, walk, touch on an emulated phone, generating a map.
 - The real services: search, download, elevation, generating and playing the market square of Tübingen

@@ -6,7 +6,7 @@ A map package is a zip with everything the game needs for one square of a city. 
 - **In the game:** the start screen searches a place or opens a file and writes to `user://maps/`.
 - **Copied:** drop a `.fmap` on the start screen.
 
-Both writers share `tools/lib/package.mjs`, so the formats cannot drift apart.
+Both use `godot/core/src/gen/package.cpp`. `tools/lib/package.mjs` is the original it is checked against.
 
 ## Coordinates
 

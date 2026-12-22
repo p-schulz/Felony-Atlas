@@ -774,8 +774,14 @@ struct Main {
 		}
 	}
 
-	void run() {
+	HeightFn surface, top;
+	std::vector<double> neon;
+	// One stage of the work; false when there is none of that number.
+	bool step(int stage) {
+		switch (stage) {
+		case 0:
 		for (Graph *gr : { &road, &path, &net.rail }) for (Edge &e : gr->edges) { e.cum = cumulative(e.pts); e.L = e.cum.back(); }
+		{
 		const Str cc(o.country);
 		g.style.us = o.marking_style == "us" || (o.marking_style == "auto" && cc.in({ "us", "ca" }));
 		g.style.left_hand = o.driving_side == "left" || (o.driving_side == "auto" && left_hand_country(cc));
@@ -794,14 +800,19 @@ struct Main {
 		}
 		for (const Crossing &c : net.crossings) if (c.style == "zebra") for (const Pt &q : c.pts) zebra.insert(q.id);
 		for (const CrossingNode &c : net.crossing_nodes) if (c.style == "zebra") zebra.insert(c.id);
-		for (Edge &e : road.edges) { if (stopped()) return; road_edge(e); }
+		for (Edge &e : road.edges) { if (stopped()) return true; road_edge(e); }
 		for (auto &[id, j] : road.junctions) road_junction(j);
+		}
+			break;
+		case 1:
 		paths();
 		if (o.crossings) crossings();
-		if (stopped()) return;
+		if (stopped()) return true;
 		// Area heights follow the graded network nearby, far from it the terrain.
-		const HeightFn surface = surface_lookup({ &road, &path }, net.terrain);
+		surface = surface_lookup({ &road, &path }, net.terrain);
 		if (!net.rail.edges.empty()) emit_rails(g, surface_lookup({ &road }, net.terrain, true), footing(0.3), [this]() -> PierGrid & { return obstacles(); });
+			break;
+		case 2:
 		// Generic buildings take their style from the land use.
 		if (o.landuse && !g.uses.empty()) for (Footprint &fp : net.footprints) {
 			const double n = double(fp.outer.size());
@@ -809,22 +820,24 @@ struct Main {
 			for (const Pt &q : fp.outer) { x += q.x / n; y += q.y / n; }
 			fp.landuse = land_use(g.uses, x, y);
 		}
-		std::vector<double> neon;
 		if (o.buildings) {
 			emit_buildings(g, footing(0));
-			if (stopped()) return;
+			if (stopped()) return true;
 			if (o.shop_signs) emit_neon(g, footing(0), neon);
 		}
+			break;
+		case 3:
+		{
 		std::vector<Tri> tris;
 		for (const Area &a : net.areas) area(a, surface, tris);
 		const int fg = o.ground ? g.feat("ground") : -1;
 		g.ground = add_ground(g, fg, tris);
 		const Ground &G = g.ground;
-		if (stopped()) return;
-		const HeightFn top = top_surface(net, G, hc);
+		if (stopped()) return true;
+		top = top_surface(net, G, hc);
 		// Roof stairs stand on what is walkable there now (ground, roads, sidewalks).
 		if (o.buildings && o.roof_stairs) emit_roof_stairs(g, [&](double x, double y) { return jmax(top(x, y), G.sample(x, y)); }, [&](double x, double y) { return jmin(top(x, y), G.sample(x, y)); });
-		if (stopped()) return;
+		if (stopped()) return true;
 		ParsedDistricts parsed;
 		if (o.districts || o.urban_ground) parsed = parse_districts(net);
 		if (o.urban_ground && o.ground) {
@@ -832,17 +845,31 @@ struct Main {
 			for (const Cover &a : g.urban) { const int f = g.feat("landuse", "urban"); drape(ms.get("landuse_paved", "lu_urban"), a.outer, a.holes, G, G.lift(0.2), f); }
 		}
 		if (o.districts) g.districts = build_districts(net, parsed, top);
-		if (stopped()) return;
+		if (stopped()) return true;
+		}
+			break;
+		case 4:
 		if (o.landcover || o.trees || o.furniture || o.landuse || o.props || o.parked_vehicles) emit_landscape(g, top);
 		g.out.neon.insert(g.out.neon.begin(), neon.begin(), neon.end());
-		if (stopped()) return;
+		if (stopped()) return true;
+			break;
+		case 5:
 		if (o.signs) emit_signs(g, top);
+			break;
+		case 6:
 		build_traffic(g, *g.traffic);
 		if (!net.rail.edges.empty()) { build_rail_graph(net, g.style.left_hand, g.traffic->rail); g.traffic->has_rail = true; }
+			break;
+		default: return false;
+		}
+		return true;
 	}
 };
 } // namespace
 
-void Gen::run() { Main{ *this }.run(); }
+bool Gen::step(int stage) {
+	if (!main) main = std::make_shared<Main>(Main{ *this });
+	return static_cast<Main *>(main.get())->step(stage);
+}
 
 } // namespace osmcore::gen

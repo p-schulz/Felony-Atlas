@@ -54,46 +54,70 @@ std::string map_extent(std::string_view text, MapSpec &out) {
 	return e.error;
 }
 
-std::string map_generate(const MapSpec &m, std::string_view text, const std::function<const uint8_t *(const std::string &)> &tile, std::vector<MapFile> &out, const volatile bool *cancel) {
-	const Cancel guard(cancel);
+struct MapJob::Work {
+	MapSpec m;
+	std::string_view text;
+	Tile tile;
+	const volatile bool *cancel;
 	Options o;
 	Osm osm;
+	Json bundle;
 	HeightGrid grid;
-	bool terrain = false, buildings = m.has_buildings;
-	if (is_bundle(text)) {
-		bool ok = false;
-		const Json d = Json::parse(text, &ok);
-		if (!ok) return "Broken map file";
-		o.apply(d["settings"]);
-		buildings = d["hasBuildings"].truthy();
-		parse_osm(d["osm"]["text"].str, osm);
-		const Json &t = d["terrain"];
-		if (!t.is_null()) {
-			const std::string b = base64(t["data"].str);
-			grid.x0 = t["x0"].number(); grid.step = t["step"].number(1); grid.n = t["n"].integer(); grid.origin = t["originElevation"].number();
-			grid.data.resize(b.size() / 4);
-			std::memcpy(grid.data.data(), b.data(), grid.data.size() * 4);
-			if (grid.n < 2 || grid.data.size() < size_t(grid.n) * grid.n) return "Broken map file";
-			terrain = true;
-		}
-	} else parse_osm(text, osm);
-	if (!osm.error.empty()) return osm.error;
-	if (!osm.nodes.size()) return "No map data here";
-	if (buildings) osm.has_buildings = true;
-	o.lat = m.lat; o.lon = m.lon; o.half = m.half; o.country = m.country;
-	if (m.smooth_segment >= 0) o.smooth_segment = m.smooth_segment;
-	if (tile && !terrain) terrain = load_terrain(Projection(m.lat, m.lon), m.half, tile, grid);
 	Net net;
-	build_network(osm, o, terrain ? &grid : nullptr, net);
-	if (stopped()) return "cancelled";
 	Traffic traffic;
-	Gen g(net, o);
-	g.traffic = &traffic;
-	g.run();
-	if (stopped()) return "cancelled";
-	if (traffic.paths.empty()) return "No streets here";
-	out = package_files(g, traffic, m, terrain);
-	return stopped() ? "cancelled" : "";
+	std::unique_ptr<Gen> g;
+	bool terrain = false;
+	int at = 0;
+
+	std::string load() {
+		bool buildings = m.has_buildings;
+		if (is_bundle(text)) {
+			bool ok = false;
+			bundle = Json::parse(text, &ok);
+			if (!ok) return "Broken map file";
+			o.apply(bundle["settings"]);
+			buildings = bundle["hasBuildings"].truthy();
+			parse_osm(bundle["osm"]["text"].str, osm);
+			const Json &t = bundle["terrain"];
+			if (!t.is_null()) {
+				const std::string b = base64(t["data"].str);
+				grid.x0 = t["x0"].number(); grid.step = t["step"].number(1); grid.n = t["n"].integer(); grid.origin = t["originElevation"].number();
+				if (grid.n < 2 || grid.n > 20000 || b.size() / 4 < size_t(grid.n) * grid.n) return "Broken map file";
+				grid.data.resize(b.size() / 4);
+				std::memcpy(grid.data.data(), b.data(), grid.data.size() * 4);
+				terrain = true;
+			}
+		} else parse_osm(text, osm);
+		if (!osm.error.empty()) return osm.error;
+		if (!osm.nodes.size()) return "No map data here";
+		if (buildings) osm.has_buildings = true;
+		o.lat = m.lat; o.lon = m.lon; o.half = m.half; o.country = m.country;
+		if (m.smooth_segment >= 0) o.smooth_segment = m.smooth_segment;
+		if (tile && !terrain) terrain = load_terrain(Projection(m.lat, m.lon), m.half, tile, grid);
+		return "";
+	}
+};
+MapJob::MapJob(const MapSpec &m, std::string_view text, Tile tile, const volatile bool *cancel) : w(new Work{ m, text, std::move(tile), cancel }) {}
+MapJob::~MapJob() = default;
+
+const char *MapJob::stage() const {
+	static const char *NAMES[] = { "Reading the map", "Laying out the streets", "Paving", "Paths and tracks", "Houses", "Ground and districts", "Trees and furniture", "Signs", "Traffic", "Packing" };
+	return NAMES[std::min(w->at, 9)];
+}
+bool MapJob::step() {
+	const Cancel guard(w->cancel);
+	const int at = w->at++;
+	if (at == 0) error = w->load();
+	else if (at == 1) {
+		build_network(w->osm, w->o, w->terrain ? &w->grid : nullptr, w->net);
+		w->g.reset(new Gen(w->net, w->o));
+		w->g->traffic = &w->traffic;
+	} else if (at < 9) w->g->step(at - 2);
+	else if (w->traffic.paths.empty()) error = "No streets here";
+	else files = package_files(*w->g, w->traffic, w->m, w->terrain);
+	if (stopped()) error = "cancelled";
+	if (!error.empty()) files.clear();
+	return error.empty() && at < 9;
 }
 
 } // namespace osmcore

@@ -1,5 +1,6 @@
 // One generation run: the network, the meshes made so far, and the parts that add to them.
 #pragma once
+#include <memory>
 #include "model.h"
 
 namespace osmcore::gen {
@@ -83,7 +84,8 @@ struct Gen {
 	Gen(Net &n, const Options &opt) : net(n), o(opt) {}
 	int feat(std::string kind, std::string cls = "", int64_t way = 0, const Tags *tags = nullptr);
 	int feat(std::string kind, std::string cls, const OsmRef &r) { return feat(std::move(kind), std::move(cls), r.type == 'w' ? r.id : 0, r.tags); }
-	void run();
+	bool step(int stage);                       // stages 0, 1, 2 ... until false
+	std::shared_ptr<void> main;                 // state between the stages
 };
 
 // ---------- markings.js ----------

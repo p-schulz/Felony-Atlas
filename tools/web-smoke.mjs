@@ -1,7 +1,7 @@
 // Smoke test of the web export: serves it without special headers (as GitHub Pages does),
 // starts the smallest map, walks, and checks the console and the picture.
 // Usage: node tools/web-smoke.mjs [build/web] [screenshot.png] [--phone] [--map=stuttgart-small] [--make]
-// --make: no baked map; the page fetches a place (mocked Overpass) and generates it in a worker.
+// --make: no baked map; the page fetches a place (mocked Overpass) and generates it.
 import { createServer } from 'node:http';
 import { createReadStream, existsSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';

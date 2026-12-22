@@ -13,11 +13,11 @@ const text = f => { const b = readFileSync(at(f)); return (f.endsWith('.gz') ? g
 
 export const FIXTURES = {
   synthetic: () => ({ osm: syntheticOSM(), ...ORIGIN, half: 300, countryCode: 'de' }),
-  monaco: () => ({ osm: parseOSMText(text('tests/fixtures/monaco.osm.gz')), lat: 43.7384, lon: 7.4246, half: 600, countryCode: 'mc' }),
-  oakland: () => ({ osm: parseOSMText(text('tests/fixtures/West-Oakland.osm')), lat: 37.8076, lon: -122.3004, half: 250, countryCode: 'us' }),
+  monaco: () => ({ text: text('tests/fixtures/monaco.osm.gz'), osm: parseOSMText(text('tests/fixtures/monaco.osm.gz')), lat: 43.7384, lon: 7.4246, half: 600, countryCode: 'mc' }),
+  oakland: () => ({ text: text('tests/fixtures/West-Oakland.osm'), osm: parseOSMText(text('tests/fixtures/West-Oakland.osm')), lat: 37.8076, lon: -122.3004, half: 250, countryCode: 'us' }),
   stuttgart: half => {
     const raw = text('osm-files/map.osm.gz'), osm = parseOSMText(raw), ext = fileExtent(raw, osm.bounds);
-    return { osm, lat: ext.lat, lon: ext.lon, half: half ?? ext.half, countryCode: 'de' };
+    return { text: raw, osm, lat: ext.lat, lon: ext.lon, half: half ?? ext.half, countryCode: 'de' };
   },
 };
 

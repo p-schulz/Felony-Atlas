@@ -1,14 +1,18 @@
 extends SceneTree
-## Runs the generator in the engine inside osmcore, for tools/parity-generator.mjs:
-## godot --headless --path godot -s res://tests/generate.gd -- <prelude.js> <map data> <options.json> <out folder>
+## Runs the generator for tools/parity-generator.mjs and tools/bake-map.mjs:
+## godot --headless --path godot -s res://tests/generate.gd -- <map data> <options.json> <out folder>
 func _init() -> void:
 	var a := OS.get_cmdline_user_args()
-	var js: RefCounted = ClassDB.instantiate("OsmScript")
+	var gen: RefCounted = ClassDB.instantiate("OsmGenerator")
 	var t0 := Time.get_ticks_msec()
-	var r: Dictionary = js.run(FileAccess.get_file_as_string(a[0]) + FileAccess.get_file_as_string("res://assets/generator/generator.js"), "generate", FileAccess.get_file_as_string(a[2]), FileAccess.get_file_as_bytes(a[1]))
+	var place: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(a[1]))
+	if not place.has("smooth"): place.smooth = 0.0
+	gen.begin(place, FileAccess.get_file_as_bytes(a[0]), {})
+	while gen.step(): pass
+	var r: Dictionary = gen.take()
 	if r.has("error"): printerr(r.error); quit(1); return
-	print("generated in %.1f s" % ((Time.get_ticks_msec() - t0) / 1000.0))
+	print("generated in %.2f s" % ((Time.get_ticks_msec() - t0) / 1000.0))
 	for n: String in r.files:
-		DirAccess.make_dir_recursive_absolute(a[3].path_join(n).get_base_dir())
-		FileAccess.open(a[3].path_join(n), FileAccess.WRITE).store_buffer(r.files[n])
+		DirAccess.make_dir_recursive_absolute(a[2].path_join(n).get_base_dir())
+		FileAccess.open(a[2].path_join(n), FileAccess.WRITE).store_buffer(r.files[n])
 	quit()

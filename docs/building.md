@@ -46,18 +46,15 @@ node tools/bake-textures.mjs
 node tools/bake-map.mjs stuttgart
 ```
 
-After a change to the generator in `web/src/`, rebuild the copy the game runs (`npm install` in `tools/` once):
-
-```bash
-node tools/bundle-generator.mjs
-```
+The C++ generator makes the map, inside Godot: pass `--godot <binary>` or set `GODOT`. `--web` takes the original
+generator in `web/` instead; the test town is baked that way, as the reference for the parity checks.
 
 ## Tests
 
 | What | Command |
 |---|---|
 | Game logic, headless | `godot --headless --path godot res://tests/tests.tscn` (`-- only=drive` for one group) |
-| Generator in the game against Node, byte for byte | `node tools/parity-generator.mjs <godot> synthetic` (`oakland`, `monaco`) |
+| Generator, C++ against JavaScript, byte for byte | `node tools/parity-generator.mjs <godot> synthetic` (`oakland`, `monaco`, or a file: `<file> <half> <lat,lon> <country>`) |
 | Traffic, C++ against JavaScript | `node tools/parity-sim.mjs <sim_runner> monaco 60 1` |
 | Walk grid, collisions, paths | `node tools/parity-grid.mjs <grid_runner> synthetic godot/maps/test-town.fmap` |
 | Player reference runs (rewrites them) | `node tools/parity-player.mjs synthetic godot/maps/test-town.fmap` |
