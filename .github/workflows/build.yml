@@ -2,7 +2,7 @@
 # release and publishes the web build (Settings > Pages > Source: GitHub Actions).
 name: build
 on:
-  push: { branches: [main], tags: ['v*'] }
+  push: { branches: ['**'], tags: ['v*'] }
   pull_request:
   workflow_dispatch:
 concurrency: { group: 'build-${{ github.ref }}', cancel-in-progress: true }
