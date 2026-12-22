@@ -380,6 +380,11 @@ func t_ui() -> void:
 	run(1.5)
 	ok(main.hud._district.text != "", "district", main.hud._district.text)
 	ok(main.menu._maps.size() >= 2, "maps in the menu")
+	ok(not get_tree().quit_on_go_back, "Android's back button does not quit")
+	main.notification(NOTIFICATION_WM_GO_BACK_REQUEST)
+	ok(main.menu.visible and Game.running, "it opens the menu")
+	main.notification(NOTIFICATION_WM_GO_BACK_REQUEST)
+	ok(not main.menu.visible, "and closes it")
 func t_maker() -> void:
 	var net := FakeNet.new()
 	add_child(net)

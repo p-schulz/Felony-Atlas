@@ -51,7 +51,7 @@ These were open. They are defaults, not verdicts; change them if you disagree.
 - Generator inside the game: every byte equals Node on three maps, with trigonometry rounded to single
   precision on both sides. Without the rounding the last digits differ between engines and move a few triangles
   (66,359 instead of 66,344 on the test town).
-- 98 headless checks of the game.
+- 101 headless checks of the game.
 - Web export in headless Chromium: start, walk, touch on an emulated phone, generating a map.
 - The real services: search, download, elevation, generating and playing the market square of Tübingen
   (`-- only=live`). Two of the three Overpass servers did not answer that day; the game went on to the third.
@@ -85,4 +85,4 @@ Everything is on the branch `claude/blissful-mendel-yly3xq`. Start with:
 godot --headless --path godot res://tests/tests.tscn
 ```
 
-It should end with `98 checks, 0 failed`. Then open the editor, press F5 and go through the list above.
+It should end with `101 checks, 0 failed`. Then open the editor, press F5 and go through the list above.
