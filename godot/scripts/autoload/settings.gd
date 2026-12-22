@@ -24,6 +24,9 @@ var values := {
 	"shadows": not light,
 	"lights": 2 if light else 8,                    # real lights from street lamps
 	"ui_scale": 1.0,
+	"sound": true,
+	"radio": true,
+	"volume": 80,                                   # percent
 }
 ## Tests and command line runs change settings without keeping them.
 var volatile := false

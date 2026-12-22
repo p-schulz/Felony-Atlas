@@ -47,6 +47,10 @@ func _ready() -> void:
 	Game.fx = fx
 	Game.blood = Blood.new()
 	add_child(Game.blood)
+	Game.sound = Sound.new()
+	add_child(Game.sound)
+	Game.radio = Radio.new()
+	add_child(Game.radio)
 	var ring := TorusMesh.new()
 	ring.inner_radius = 0.75; ring.outer_radius = 0.95; ring.rings = 40; ring.ring_segments = 4
 	var m := StandardMaterial3D.new()
@@ -185,7 +189,7 @@ func _unhandled_input(e: InputEvent) -> void:
 	elif e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT: _aim_firing = false
 	elif e is InputEventMagnifyGesture: _zoom(1.0 / e.factor)
 	elif e is InputEventKey and e.pressed and not e.echo and not e.alt_pressed:
-		for a: String in ["use", "fire", "classic", "shadows", "tilt", "semantic", "map", "pause", "controls", "radius", "next_time", "hour_back", "hour_forward", "weather", "retro", "blood", "glow", "trees", "zoom_in", "zoom_out", "skip"]:
+		for a: String in ["use", "fire", "classic", "shadows", "tilt", "semantic", "map", "pause", "controls", "radius", "next_time", "hour_back", "hour_forward", "weather", "retro", "blood", "glow", "trees", "zoom_in", "zoom_out", "skip", "horn", "radio", "sound"]:
 			if e.is_action(a): _action(a); get_viewport().set_input_as_handled(); return
 		if e.is_action("brake"): _action("jump")
 func _notification(what: int) -> void:
@@ -218,7 +222,9 @@ func _action(a: String) -> void:
 		"hour_back": world.animate_to(world.hour - 1.0, 0.8, true)
 		"hour_forward": world.animate_to(world.hour + 1.0, 0.8, true)
 		"weather": world.weather.set_preset(world.weather.next_preset()); Bus.note.emit(world.weather.STATES[world.weather.state].label if world.weather.preset != "cycle" else "Changing weather")
-		"shadows", "retro", "blood", "glow": _toggle(a)
+		"horn": if Game.player.mode == PlayerBody.CAR and not Game.classic.frozen() and not Game.player.car.wreck: Game.sound.horn(Game.player.car)
+		"radio": Game.radio.switch()
+		"shadows", "retro", "blood", "glow", "sound": _toggle(a)
 		"trees": for t in world._trees: t.visible = not t.visible
 		"zoom_in": _zoom(1.0 / 1.2)
 		"zoom_out": _zoom(1.2)
@@ -231,6 +237,7 @@ func _setting_changed(key: String) -> void:
 		"retro": world.retro = v; world.apply_lighting(); _apply_screen()
 		"glow": world.glow = v; world.apply_lighting(); _apply_screen()
 		"blood": Game.blood.visible = v
+		"sound": Bus.note.emit("Sound on" if v else "Sound off")
 		"controls": Game.classic.aim = Vector2.INF; Game.classic.turret = 0.0; Bus.note.emit("Controls: mouse aim" if v == "standard" else "Controls: turn and walk")
 		"traffic_radius":
 			if Game.traffic and v == 0: Game.traffic.set_focus(0, 0, 0, 0); Game.traffic.reseed()
@@ -326,6 +333,8 @@ func use() -> void:
 		coasting = coasting.filter(func(q: Dictionary) -> bool: return q.car != c)    # still rolling: take it over moving
 		c.out = 0.0; c.brake = 0; c.lights_off = false; c.used = true
 		p.enter(c)
+		Game.sound.play("door_shut", c.x, c.y, c.h + 1.0, -5.0)
+		if not from_traffic: Game.sound.play("starter", c.x, c.y, c.h + 1.0, -7.0, 1.0 if c.type == "car" else 0.75)
 		Game.classic.entered(c, from_traffic)
 		return
 	var vx := p.vx
@@ -335,6 +344,7 @@ func use() -> void:
 	if c == null: Bus.note.emit("No room to get out here."); return
 	c.lights_off = true; c.curb = false; c.loose = c.type != "tank"
 	Game.parked.add(c)
+	Game.sound.play("door_open", c.x, c.y, c.h + 1.0, -5.0)
 	if sp > BAIL_V:
 		var d := PlayerBody.new(Game.map, c.x, c.y, c.yaw)
 		d.enter(c)
@@ -352,6 +362,7 @@ func _coast(dt: float) -> void:
 		for i in n: d.update(dt / n, Intent.new(), near)
 		c.brake = 0
 		if Game.classic.on: for im in d.impacts: if im.ref and im.speed > 4.0: Game.classic.damage(im.ref, (im.speed - 4.0) * 7.0, "impact")
+		Game.sound.impacts(d)
 		d.impacts.clear()
 		if Game.traffic and d.speed() > 4.0:
 			for w: PedBody in Game.traffic.peds_near(c.x, c.y, 6.0):
@@ -445,9 +456,12 @@ func advance(dt: float, input: Intent) -> void:
 			else: p.vx *= 0.4; p.vy *= 0.4; p.bump = 0.0
 	k.update(dt)
 	for f: Dictionary in Game.map.take_fallen(): Game.fx.topple(f)
+	Game.sound.impacts(p)
 	p.impacts.clear()
-	p.landed = 0.0
 	Game.jobs.update(dt)
+	Game.sound.update(dt, input, menu.visible)
+	Game.radio.update(dt, menu.visible)
+	p.landed = 0.0
 	Game.fx.update(dt)
 	Game.blood.update(dt)
 	if Settings.get_value("blood"): Game.blood.tyres(dt)

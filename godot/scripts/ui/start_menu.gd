@@ -80,6 +80,7 @@ func _ready() -> void:
 	_choice(rows, "Time of day", "time", [["dawn", "Dawn"], ["day", "Day"], ["dusk", "Dusk"], ["night", "Night"]])
 	_weather = _choice(rows, "Weather", "weather", [["cycle", "Changing"], ["clear", "Clear"], ["fog", "Fog"], ["rain", "Rain"], ["storm", "Heavy rain"], ["snow", "Snow"], ["blizzard", "Blizzard"]])
 	if not Settings.touch: _choice(rows, "Controls", "controls", [["standard", "Mouse aim"], ["turn", "Turn and walk"]], "Mouse aim: you face the crosshair, W A S D move on screen. Turn and walk: A / D turn, W / S walk (L in the game)")
+	_choice(rows, "Volume", "volume", [[0, "Off"], [25, "25 %"], [50, "50 %"], [80, "80 %"], [100, "100 %"]])
 	var checks := HFlowContainer.new()
 	checks.add_theme_constant_override("h_separation", 14)
 	col.add_child(checks)
@@ -88,6 +89,8 @@ func _ready() -> void:
 	_check(checks, "Glow and colour grade", "glow", "Bloom around lights, strongest at night (B in the game)")
 	_check(checks, "Retro pixel style", "retro", "R in the game")
 	_check(checks, "Blood and splatter", "blood", "Stains when people are run over, shot or caught in a blast (U in the game)")
+	_check(checks, "Sound", "sound", "J in the game")
+	_check(checks, "Car radio", "radio", "I in a vehicle changes the station")
 	_xmas = _check(checks, "Christmas mode", "xmas", "24 December, snow that stays and lights in the street trees at night")
 	_xmas.toggled.connect(func(on: bool) -> void: _weather.disabled = on)
 	_weather.disabled = _xmas.button_pressed

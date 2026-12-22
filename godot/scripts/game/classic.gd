@@ -91,6 +91,7 @@ func crime(kind: String, x: float, y: float) -> void:
 	var before := level()
 	heat = minf(5.99, heat + (base if kind == "police" or not saw else maxf(base * 2.0, 1.0 if kind == "carjack" else 0.6)))
 	if saw or kind == "police": seen = 0.0
+	Game.radio.crime(kind, level() > before, saw or kind == "police")
 	if level() > before: Bus.say("scanner", SCANNER[level()])
 
 # ---------- police ----------
@@ -222,6 +223,7 @@ func _run_car(u: Unit, dt: float, keys: Intent) -> void:
 	var near := Game.boxes_near(u.car.x, u.car.y, 25.0, u.car)
 	var steps := ceili(dt / 0.02)
 	for i in steps: u.driver.update(dt / steps, keys, near)
+	Game.sound.impacts(u.driver)
 	u.driver.impacts.clear()       # collisions count from the player's side
 
 # ---------- damage ----------
@@ -291,6 +293,7 @@ func knockdown(q: PedBody, fx: float, fy: float, officer := false, power := 1.0)
 	o.place(x, y, q.h, yaw)
 	downed.append({ "ped": o, "t": 0.0 })
 	stats.knockdowns += 1
+	Game.sound.play("body", x, y, q.h + 0.5, -2.0 + 2.0 * power)
 
 # ---------- weapons ----------
 func fire() -> void:
@@ -302,6 +305,7 @@ func fire() -> void:
 		return
 	cool = 0.32
 	stats.shots += 1
+	Game.sound.play("shot", Game.player.x, Game.player.y, Game.player.h + 1.3, -3.0)
 	if Game.traffic: Game.traffic.scare(p.x, p.y, 40.0, 9.0)
 	var me := Vector2(p.x, p.y)
 	# The target nearest the line of fire within 12 degrees and 30 m; with the mouse, what is
@@ -348,7 +352,9 @@ func fire() -> void:
 				u.car.lights_off = true; u.car.loose = true; u.car.v = 0.0
 				Game.parked.add(u.car)
 			crime("police", p.x, p.y)
-		"vehicle": damage(best.o, 22.0, "shot")
+		"vehicle":
+			Game.sound.play("hit_metal", best.at.x, best.at.y, p.h + 1.0, -4.0)
+			damage(best.o, 22.0, "shot")
 func _cannon() -> void:
 	cool = 1.4
 	stats.shells += 1
@@ -357,6 +363,7 @@ func _cannon() -> void:
 	var x := p.x - cos(p.yaw) * 0.4 + cos(a) * 5.3
 	var y := p.y - sin(p.yaw) * 0.4 + sin(a) * 5.3
 	Game.fx.flash(x, y, p.h + 1.86, 0.9)
+	Game.sound.play("cannon", x, y, p.h + 1.86, 1.0)
 	Game.fx.smoke(x, y, p.h + 1.86, 0.8, 1.2)
 	shells.append({ "x": x, "y": y, "h": p.h + 1.86, "a": a, "d": 0.0, "mesh": Game.fx.shell() })
 	crime("cannon", p.x, p.y)

@@ -21,7 +21,7 @@ func _ready() -> void:
 	main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	main.set_process(false)
-	for t: String in ["live"] if only == "live" else ["packages", "daylight", "weather", "drive", "small", "start", "enter", "jobs", "combat", "police", "tank", "poles", "bail", "traffic", "input", "ui", "maker"]:
+	for t: String in ["live"] if only == "live" else ["packages", "daylight", "weather", "drive", "small", "start", "enter", "jobs", "combat", "police", "tank", "poles", "bail", "traffic", "input", "ui", "sound", "maker"]:
 		if only and t != only and t != "start": continue
 		var t0 := Time.get_ticks_msec()
 		var f := failed
@@ -395,6 +395,23 @@ func t_ui() -> void:
 	ok(main.menu.visible and Game.running, "it opens the menu")
 	main.notification(NOTIFICATION_WM_GO_BACK_REQUEST)
 	ok(not main.menu.visible, "and closes it")
+func t_sound() -> void:
+	# Every sound exists, loops loop, and the police band has all it may be asked to say.
+	var bad: Array[String] = []
+	for n in Sound.names():
+		var a: AudioStreamWAV = load(Sound.DIR + n + ".wav") if ResourceLoader.exists(Sound.DIR + n + ".wav") else null
+		if a == null or (a.loop_mode == AudioStreamWAV.LOOP_FORWARD) != (n in Sound.loops()): bad.append(n)
+	for n in Classic.CRIMES: if not ResourceLoader.exists(Radio.BAND + "crime_" + n + ".ogg"): bad.append(n)
+	for n in PlayerBody.SPECS: if not ResourceLoader.exists(Radio.BAND + "in_" + n + ".ogg"): bad.append(n)
+	ok(bad.is_empty(), "sounds and police lines", bad)
+	var r := Game.radio
+	ok(r.stations.size() >= 6 and r.stations[-1] == Radio.POLICE, "radio stations", r.stations)
+	r.stop()
+	Game.classic.heat = 1.0
+	r.crime("shot", true, true)
+	ok(r._queue.size() >= 4 and r._queue[0] == "level_1", "the police talk when heat rises", r._queue)
+	Game.classic.heat = 0.0
+	r.stop()
 func t_maker() -> void:
 	var net := FakeNet.new()
 	add_child(net)

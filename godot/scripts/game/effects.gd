@@ -33,6 +33,7 @@ func _add(mesh: Mesh, mat: ShaderMaterial, at: Vector3, life: float, fn: Callabl
 	if life > 0.0: _items.append({ "node": o, "mat": mat, "life": life, "t": 0.0, "fn": fn })
 	return o
 func explosion(x: float, y: float, h: float, size := 1.0) -> void:
+	Game.sound.play("explosion", x, y, h, 0.0, 1.1 - 0.15 * size)
 	var fire := func(o: Node3D, m: ShaderMaterial, k: float, _dt: float) -> void:
 		o.scale = Vector3.ONE * size * (1.5 + 5.0 * k)
 		m.set_shader_parameter("strength", 1.0 - k)
@@ -74,6 +75,7 @@ func topple(k: Dictionary) -> void:
 	var lamp: bool = k.kind == "lamp"
 	var mesh := Game.map.detach(k.feature, k.x, k.y, k.h, 2.0 if lamp else 1.2)
 	if lamp: Game.world.lamp_off(k.lamp)
+	Game.sound.play("pole", k.x, k.y, k.h + 1.0, -2.0 if lamp else -7.0, 1.0 if lamp else 1.6)
 	smoke(k.x, k.y, k.h + 0.4, 0.35, 1.2)
 	if lamp and Game.world.night > 0.1: flash(k.x, k.y, k.h + k.H, 0.6)
 	if mesh == null: return

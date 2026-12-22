@@ -1,7 +1,7 @@
 # Felony Atlas
 
 Top-down free roam through real cities from OpenStreetMap: walk, take a vehicle from the traffic, take jobs from
-a phone booth, get chased. For desktop, web and Android with Godot 4.8. A port of the three.js game in
+a phone booth, get chased, with the radio on. For desktop, web and Android with Godot 4.8. A port of the three.js game in
 [osm_web-view](https://github.com/p-schulz/osm_web-view), which is kept in `web/`.
 
 | Folder | Content |

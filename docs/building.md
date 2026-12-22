@@ -42,6 +42,20 @@ Needs Node 22 and Playwright with Chromium (for the pictures).
 node tools/bake-textures.mjs
 ```
 
+Sound (needs `ffmpeg`, and `flite` for the voices; the results are in the repository):
+
+```bash
+node tools/bake-sounds.mjs
+```
+
+```bash
+node tools/bake-radio.mjs
+```
+
+To replace a sound with a recording, put `<name>.ogg` next to `godot/assets/sounds/<name>.wav`; the game prefers it. Tick
+*Loop* in the import settings of loops. Songs: any `.ogg` or `.mp3` in `godot/assets/radio/<station>/`. Names that start
+with `talk` are announcements and play between the songs.
+
 ```bash
 node tools/bake-map.mjs stuttgart
 ```

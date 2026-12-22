@@ -16,6 +16,8 @@ var jobs: Jobs
 var classic: Classic
 var fx: Effects
 var blood: Blood
+var sound: Sound
+var radio: Radio
 var money := 0
 var left_hand := false
 var running := false

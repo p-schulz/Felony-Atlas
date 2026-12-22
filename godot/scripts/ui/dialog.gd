@@ -96,7 +96,9 @@ func _process(_dt: float) -> void:
 	if _cur.is_empty(): return
 	var n: int = _cur.text.length()
 	if _shown < n:
+		var before := int(_shown / 3.0)
 		_shown = minf(n, _shown + dt * CPS)
+		if int(_shown / 3.0) != before: Game.sound.ui("type", -22.0)
 		_text.visible_characters = int(_shown)
 		return
 	_text.visible_characters = -1

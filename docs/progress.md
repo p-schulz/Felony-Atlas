@@ -62,6 +62,20 @@ These were open. They are defaults, not verdicts; change them if you disagree.
   in the original, whose bloom spreads wider.
 - Loading the full Stuttgart map takes 1.5 s headless, a frame of script and simulation 0.4 ms.
 
+## Beyond the original: sound
+
+- `scripts/game/sound.gd`: engines by vehicle type and gear, tyres, skids, collisions by strength, steps, doors, shots,
+  explosions, sirens (two-tone, or a wail in English-speaking countries), trams and trains, the phone, rain, wind, thunder,
+  birds and crickets by season and hour. The ear is at the player. Drivers honk when the player blocks them.
+- `scripts/game/radio.gd`: five stations and a police band. Every vehicle has its station and the programmes run on while
+  nobody listens; police cars are tuned to the police. Own music: `.ogg` or `.mp3` files in `user://radio` (desktop:
+  `radio` in the game's data folder) appear as one more station.
+- Police chatter: when heat rises the dispatcher says the level, the crime, the vehicle and the heading, and a unit answers;
+  then sightings, lost contact, arrest, stand-down. The music gets quieter meanwhile.
+- Keys: H horn, I next station (the last step is off), J sound on or off. Gamepad: R3 horn, L3 station. Touch: two buttons
+  while driving. Volume and both switches are in the start menu.
+- The web build has one thread, so there are no bus effects and no generated streams; all sounds are plain files.
+
 ## Not verified: needs a real machine
 
 Everything so far ran in a container without a graphics card. In this order:
@@ -77,7 +91,7 @@ Everything so far ran in a container without a graphics card. In this order:
 ## Known gaps
 
 - No selection of a rectangle on a map; places are squares around a point.
-- No sound, as in the original.
+- Engines, voices and music are synthesised; no one with ears has judged the mix yet. Real recordings can replace any file (`docs/building.md`).
 - `godot/bin/` has no macOS library; take `core-macos` from CI.
 
 ## For the next session
@@ -88,4 +102,4 @@ Everything is on the branch `claude/blissful-mendel-yly3xq`. Start with:
 godot --headless --path godot res://tests/tests.tscn
 ```
 
-It should end with `101 checks, 0 failed`. Then open the editor, press F5 and go through the list above.
+It should end with `105 checks, 0 failed`. Then open the editor, press F5 and go through the list above.

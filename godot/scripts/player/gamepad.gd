@@ -6,7 +6,8 @@ class_name Gamepad
 ##   A jumps, X or RT fires. Driving: left stick steers, RT accelerates, LT or B brakes and
 ##   reverses, A is the handbrake, X fires the tank's gun, LB / RB or the right stick turn the
 ##   turret. Always: Y enters, leaves and answers, D-pad up / down zoom, right tilts, left
-##   toggles the map, Start pauses the traffic, B skips dialog on foot.
+##   toggles the map, Start pauses the traffic, B skips dialog on foot. In a vehicle R3 is the
+##   horn and L3 changes the radio station.
 
 const DEAD := 0.18
 
@@ -41,7 +42,8 @@ func read(p: PlayerBody) -> Intent:
 	for b in range(JOY_BUTTON_A, JOY_BUTTON_DPAD_RIGHT + 1): used = used or _down(b)
 	if used: active = true
 	_edge(JOY_BUTTON_Y, "use"); _edge(JOY_BUTTON_DPAD_UP, "zoom_in"); _edge(JOY_BUTTON_DPAD_DOWN, "zoom_out"); _edge(JOY_BUTTON_DPAD_RIGHT, "tilt")
-	_edge(JOY_BUTTON_DPAD_LEFT, "map"); _edge(JOY_BUTTON_START, "pause"); _edge(JOY_BUTTON_A, "jump"); _edge(JOY_BUTTON_B, "skip")
+	_edge(JOY_BUTTON_DPAD_LEFT, "map"); _edge(JOY_BUTTON_START, "pause"); _edge(JOY_BUTTON_A, "jump"); _edge(JOY_BUTTON_B, "skip"); _edge(JOY_BUTTON_RIGHT_STICK, "horn")
+	if p and p.mode == PlayerBody.CAR: _edge(JOY_BUTTON_LEFT_STICK, "radio")
 	if not active or p == null: return null
 	var k := Intent.new()
 	var mag := minf(1.0, l.length())
