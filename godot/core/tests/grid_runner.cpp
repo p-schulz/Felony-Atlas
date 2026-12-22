@@ -34,6 +34,7 @@ int main(int argc, char **argv) {
 	std::ifstream in(argv[2]);
 	std::string line;
 	const auto t1 = std::chrono::steady_clock::now();
+	D.grid.props_fixed = true;               // the web edition has no breakable props
 	while (std::getline(in, line)) {
 		std::istringstream s(line);
 		char k; double a[7] = {};
