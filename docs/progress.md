@@ -119,6 +119,33 @@ These were open. They are defaults, not verdicts; change them if you disagree.
 - Option "Cars and people" (`size`, percent): `Game.size` shrinks road vehicles and everyone on foot, collisions included; roads,
   buildings, trams and trains keep their size. It works while playing (`Game.resize`). Saved cars are stored at full size.
 
+## Beyond the original: props that give way
+
+- Benches, tables, bins, dumpsters, crates, pallets, barrels, cones, planters, bicycles and racks, food stands, vending machines,
+  bollards, hydrants, post boxes, bus shelters, traffic lights: a vehicle pushes them, breaks them or, if it is too slow for a heavy
+  one, is stopped (`PROP_KINDS` in `core/src/world/loose.cpp`: mass, speed needed to move it, speed at which it breaks). Blasts work too.
+- They are recognised when a map loads, from its feature table; existing maps need no rebuild. `OsmLoose` moves the pieces with a small
+  solver of its own on the walk grid, `scripts/game/loose.gd` draws them. Pieces push back on cars and knock people down.
+- Trees, walls, fences and hedges stay solid. People walk through pieces. A saved world remembers that a prop is gone, not where its
+  pieces lay. Old pieces are cleared away out of sight.
+- `OsmMap.fix_props(true)` makes props solid as in the web edition; only the comparison with it uses that.
+- Pictures: `tests/gallery.tscn -- map=test-town ram=prop:bench,shelter out=...`
+
+## Beyond the original: real lights
+
+- `scripts/world/city_lights.gd`: a `SpotLight3D` per street lamp and headlight, an `OmniLight3D` per tail light, brake light and siren.
+- Setting `lighting`: `full` (Forward+ only) makes all lamps and up to 150 vehicles real; the four lamps next to the player and the
+  player's headlights cast shadows. `near` makes four lamps and two vehicles real and paints the others on the ground. Android and the web always use
+  `near`: their renderers allow eight lights per mesh, and a tile of the city is one mesh.
+- Halos, glare, shop neon and Christmas lights are still painted.
+
+## Beyond the original: contrast and colour
+
+- Options > Picture > Contrast and colour (page `look`), in a running game with the city visible above it. Contrast and saturation
+  work on the finished picture (`tone()` in `shaders/screen.gdshader`), also with Glow off.
+- "Sun and shade" (`shade`) takes light from the sky and gives a little more to the sun, by day only. 100 is the original; the default
+  is 170, because the colour grade by day adds haze and hid the shadows.
+
 ## Beyond the original: worlds that last
 
 - `scripts/game/save_game.gd`. A world is a city (map package), a seed and what happened there, one file in `user://worlds/`:
@@ -133,7 +160,8 @@ These were open. They are defaults, not verdicts; change them if you disagree.
 
 Everything so far ran in a container without a graphics card. In this order:
 
-1. **Frame rate and look on a real GPU**, Forward+ on `stuttgart`, day, night, rain and snow. Compare side by side with
+1. **Frame rate and look on a real GPU**, Forward+ on `stuttgart`, day, night, rain and snow. Night first: with all lamps real it costs the most
+   (Options > Picture > Lamps > Nearest is the way out). Compare side by side with
    `web/play.html` (serve `web/` with any static server). The colour grade of the Compatibility renderer was
    matched by eye in software rendering.
 2. **Feel of the new things:** crash strength and spin, how far bodies fly, weapon damage, mission difficulty and time limits. All
@@ -157,4 +185,4 @@ Everything is on the branch `claude/blissful-mendel-yly3xq`. Start with:
 godot --headless --path godot res://tests/tests.tscn
 ```
 
-It should end with `338 checks, 0 failed`. Then open the editor, press F5 and go through the list above.
+It should end with `356 checks, 0 failed`. Then open the editor, press F5 and go through the list above.

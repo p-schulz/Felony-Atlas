@@ -12,6 +12,7 @@ func _ready() -> void:
 	Settings.values.time = a.get("time", "day")
 	Settings.values.weather = a.get("weather", "clear")
 	for k: String in ["retro", "blood"]: Settings.values[k] = a.has(k)
+	for k: String in Settings.RANGES: if a.has(k): Settings.values[k] = int(a[k])
 	if a.has("noglow"): Settings.values.glow = false
 	if a.has("noshadow"): Settings.values.shadows = false
 	if a.has("touch"): Settings.touch = true

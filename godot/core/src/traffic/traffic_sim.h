@@ -40,7 +40,7 @@ struct Vehicle : Body {
 };
 
 struct Walker;
-struct Seat : SeatSpot { Walker *occ = nullptr; int node = -1; bool band = false; };
+struct Seat : SeatSpot { Walker *occ = nullptr; int node = -1; bool band = false, broken = false; };
 struct Walker : Person {
 	int link = -1, dir = 1, last_cw = -1;
 	double q = 0, v = 1.3, off = 0, wait = 0, life = INF, age = 0, out = 0, last_cw_t = -99, stay = 0, fear = 0, fx = 0, fy = 0;
@@ -83,6 +83,7 @@ public:
 	void tick();
 	double alpha() const { return std::min(1.0, acc / DT); }
 	void set_focus(double x, double y, double r, double r_in = 0);
+	void close_seats(double x, double y, double r);        // a bench is gone: whoever sat there leaves
 	void set_size(double k);                    // resizes who is there and who comes
 	void reseed();                              // fill the network again (after the focus is lifted)
 	int head_state(const SignalHead &h) const { return h.ped ? p_state(h.ref) : v_state(h.ref); }

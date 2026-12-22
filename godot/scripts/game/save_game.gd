@@ -182,7 +182,12 @@ func restore(s: Dictionary) -> void:
 	for i in range(Game.parked.size() - 1, -1, -1): if Game.parked.at(i).starter: Game.parked.erase(Game.parked.at(i))
 	for at: Vector2 in s.poles: Game.map.knock_near(at.x, at.y, 0.1, 0.0)
 	for f: Dictionary in Game.map.take_fallen():
-		Game.map.detach(f.feature, f.x, f.y, f.h, 2.0 if f.kind == "lamp" else 1.2)
+		if f.kind == "prop":
+			Game.map.erase_prop(f.knock)
+			world.neon_off(f.x, f.y)
+			if Game.traffic: Game.traffic.close_seats(f.x, f.y, f.r + 0.3)
+		elif f.kind == "signal": Game.map.signal(f.lamp)
+		else: Game.map.detach(f.feature, f.x, f.y, f.h, 2.0 if f.kind == "lamp" else 1.2)
 		if f.kind == "lamp": world.lamp_off(f.lamp)
 		poles.append(Vector2(f.x, f.y))
 	# Nobody stands or drives where the player returns.

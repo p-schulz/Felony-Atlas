@@ -25,6 +25,10 @@ func _ready() -> void:
 	var spots: Array[Vector2] = []
 	if a.has("at"):
 		for s: String in str(a.at).split(";"): spots.append(Vector2(float(s.get_slice(",", 0)), float(s.get_slice(",", 1))))
+	# ram=prop:bench,shelter: a car drives into one of each; with secs= as the time after the start.
+	if a.has("ram"):
+		for kind: String in str(a.ram).split(","): await _ram(kind, float(a.get("secs", "0.7")), "%s_%s.png" % [a.get("out", "/tmp/g"), kind.get_slice(":", 1)])
+		get_tree().quit(); return
 	if a.has("find"):
 		for q in _busy(int(a.find)): print("%.0f,%.0f" % [q.x, q.y])
 		get_tree().quit(); return
@@ -49,6 +53,27 @@ func _ready() -> void:
 		print("%d at=%.0f,%.0f, %d cars, %d units" % [i, spots[i].x, spots[i].y, Game.traffic.vehicles_near(Game.player.x, Game.player.y, 45.0).size(), Game.classic.police.size()])
 	get_tree().quit()
 
+func _ram(kind: String, secs: float, out: String) -> void:
+	for q: Dictionary in Game.map.props():
+		if q.kind != kind or absf(q.x) > 600.0 or absf(q.y) > 600.0: continue
+		for i in 8:
+			var yaw: float = q.yaw + i * PI / 4
+			var at: Vector2 = Vector2(q.x, q.y) - Vector2.from_angle(yaw) * (q.hl + 5.0)
+			var h := Game.map.height(at.x, at.y, q.h, 1.5)
+			if is_nan(h) or Game.map.car_blocked(at.x, at.y, yaw, 7.0, 2.4, h, 1.5) or is_nan(Game.map.height(q.x + cos(yaw) * 8.0, q.y + sin(yaw) * 8.0, h, 1.0)): continue
+			_go(at, 0.5)
+			Game.player.enter(Game.new_car("car", at.x, at.y, h, yaw, 0xc03020, -9))
+			Game.player.vx = cos(yaw) * 14.0; Game.player.vy = sin(yaw) * 14.0
+			var keys := Intent.new()
+			keys.up = true
+			for k in int(secs * 30): main.advance(1.0 / 30.0, keys)
+			if Game.fx.loose.sim.count() == 0 or Game.player.speed() < 6.0: continue
+			main.cam_h = 26.0; main._look = Vector2.ZERO
+			main.advance(0.001, keys)
+			for k in 4: await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_png(out)
+			return
+	print("no way to a ", kind)
 func _go(at: Vector2, secs: float) -> void:
 	var p := Game.player
 	if p.mode != PlayerBody.FOOT: main.use()

@@ -240,7 +240,7 @@ void TrafficSim::refill_peds() {
 	for (Seat &s : seats) {
 		const double d2 = sq(s.x - F.x) + sq(s.y - F.y);
 		const bool band = d2 <= r2 && d2 >= ri2;
-		if (band && !s.band && !s.occ && rng() < std::min(0.9, seat_occ(s.kind) * o.ped_density)) spawn_idler(s, true);
+		if (band && !s.band && !s.occ && !s.broken && rng() < std::min(0.9, seat_occ(s.kind) * o.ped_density)) spawn_idler(s, true);
 		s.band = band;
 	}
 }
@@ -305,6 +305,17 @@ Vehicle *TrafficSim::make_vehicle(VType type, int link, double s) {
 	pose(v); pose(v);
 	metrics.spawned++;
 	return v;
+}
+void TrafficSim::close_seats(double x, double y, double r) {
+	for (Seat &s : seats) {
+		if (!s.sit || sq(s.x - x) + sq(s.y - y) > r * r) continue;
+		s.broken = true;
+		if (Walker *p = s.occ) {
+			if (p->out > 0 || p->state == P_FROM_SEAT) continue;
+			p->fear = std::max(p->fear, 5.0); p->stay = 0;
+			if (s.node >= 0) p->state = P_FROM_SEAT; else p->out = DT;
+		}
+	}
 }
 void TrafficSim::set_size(double k) {
 	const double f = k / o.size;
@@ -887,7 +898,7 @@ void TrafficSim::seed_peds() {
 	const int n = ped_target() - (int(peds.size()) - idle);
 	for (int i = 0; i < n; i++) spawn_ped(true);
 	for (Seat &s : seats) {
-		if (s.occ || (has_focus && !in_focus(s.x, s.y))) continue;
+		if (s.occ || s.broken || (has_focus && !in_focus(s.x, s.y))) continue;
 		if (rng() < std::min(0.9, seat_occ(s.kind) * o.ped_density)) spawn_idler(s, true);
 	}
 }
@@ -1080,7 +1091,7 @@ void TrafficSim::step_peds() {
 	if (int(peds.size()) - idle < target && rng() < 0.5) spawn_ped(false);
 	// New arrivals at free seats and stops.
 	for (Seat &s : seats) {
-		if (s.occ || (has_focus && !in_focus(s.x, s.y, true))) continue;
+		if (s.occ || s.broken || (has_focus && !in_focus(s.x, s.y, true))) continue;
 		if (rng() < seat_rate(s.kind) * o.ped_density * DT) spawn_idler(s, false);
 	}
 	for (Walker *p : std::vector<Walker *>(peds)) {

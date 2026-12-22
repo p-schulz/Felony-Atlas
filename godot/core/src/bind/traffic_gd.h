@@ -2,6 +2,7 @@
 // everything that moves.
 #pragma once
 #include "../view/agent_view.h"
+#include <cstring>
 #include "agents_gd.h"
 #include "map_gd.h"
 #include <godot_cpp/classes/multi_mesh.hpp>
@@ -21,6 +22,7 @@ public:
 	void set_focus(double x, double y, double r, double r_in) { if (sim) sim->set_focus(x, y, r, r_in); }
 	void reseed() { if (sim) { sim->reseed(); prune(); } }
 	void set_size(double k) { if (sim && k > 0) sim->set_size(k); }
+	void close_seats(double x, double y, double r) { if (sim) sim->close_seats(x, y, r); }
 	int vehicle_count() const { return sim ? int(sim->vehicles.size()) : 0; }
 	int ped_count() const { return sim ? int(sim->peds.size()) : 0; }
 	int rail_count() const { return sim && sim->rail ? int(sim->rail->cars.size()) : 0; }
@@ -62,6 +64,9 @@ public:
 	void build_signals(const godot::Ref<OsmMap> &map);
 	void update(const godot::Ref<OsmTraffic> &traffic, double alpha, const godot::Ref<CarSet> &standing, const godot::TypedArray<CarBody> &extra_cars, const godot::TypedArray<PedBody> &extra_peds);
 	int count(const godot::String &pool) const;
+	// How many vehicles get real lights, and which one is the player's (or null).
+	void set_native(int most, const godot::Ref<CarBody> &own) { v.native = most; mine = own; v.own = own.is_valid() ? own->b : nullptr; }
+	godot::PackedFloat32Array lights() const { godot::PackedFloat32Array a; a.resize(int64_t(v.lights.size())); if (!v.lights.empty()) std::memcpy(a.ptrw(), v.lights.data(), v.lights.size() * 4); return a; }
 
 protected:
 	static void _bind_methods();
@@ -69,6 +74,7 @@ protected:
 private:
 	godot::Ref<godot::MultiMesh> mesh[AgentView::POOLS];
 	int cap[AgentView::POOLS] = {};
+	godot::Ref<CarBody> mine;
 	void upload(int p);
 };
 

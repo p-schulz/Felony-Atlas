@@ -197,6 +197,25 @@ void WalkGrid::finish_objects() {
 	posts = {}; bars = {};
 }
 
+void WalkGrid::add_knock(const Knock &k, double reach) {
+	int best = -1;
+	double bd = reach;
+	if (reach > 0) for (int i : shapes_in(k.x - reach, k.y - reach, k.x + reach, k.y + reach)) {
+		const Shape &s = shp[i];
+		if (s.knock >= 0 || !std::isnan(s.h)) continue;
+		const double d = jhypot((s.ax + s.bx) / 2 - k.x, (s.ay + s.by) / 2 - k.y);
+		if (d < bd) { bd = d; best = i; }
+	}
+	if (best < 0) {
+		const double e = std::max(0.0, k.hl - k.hw), c = std::cos(k.yaw) * e, s = std::sin(k.yaw) * e;
+		best = int(shp.size());
+		add_shape(k.x - c, k.y - s, k.x + c, k.y + s, std::max(0.1, k.hw), NAN);
+		shp[best].soft = true;
+	}
+	shp[best].knock = int(knocks.size());
+	knocks.push_back(k);
+}
+
 // Layer of one cell nearest to the reference height (stepping up at most `climb`).
 double WalkGrid::cell_h(int k, double ref, double climb) const {
 	const double t = top[k], l = low[k];
@@ -269,7 +288,7 @@ bool WalkGrid::object_at(double x, double y, double h, double rad, double clear)
 	if (k >= 0 && foot_only[k] && h > ground(x, y) + 1) return false;       // on roof stairs: passable
 	for (int i : shapes_in(x - rad, y - rad, x + rad, y + rad)) {
 		const Shape &s = shp[i];
-		if (!s.gone && seg_dist(s.ax, s.ay, s.bx, s.by, x, y) < s.r + rad && stops(s, x, y, h, clear)) return true;
+		if (!s.gone && !s.soft && seg_dist(s.ax, s.ay, s.bx, s.by, x, y) < s.r + rad && stops(s, x, y, h, clear)) return true;
 	}
 	return false;
 }
@@ -295,7 +314,7 @@ bool WalkGrid::cell_blocked_car(double x, double y, double h, double H) const {
 }
 // Buildings, stairs and water along the outline (every metre or less), objects against the
 // exact rectangle.
-bool WalkGrid::car_blocked(double x, double y, double yaw, double L, double W, double h, double H, std::vector<int> *smash) {
+bool WalkGrid::car_blocked(double x, double y, double yaw, double L, double W, double h, double H, std::vector<int> *smash, double force) {
 	const double cx = std::cos(yaw), cy = std::sin(yaw), l = L / 2, w = W / 2;
 	const int nl = std::max(2, int(std::ceil(L / 0.9))), nw = std::max(2, int(std::ceil(W / 0.9)));
 	auto at = [&](double a, double b) { return cell_blocked_car(x + a * cx - b * cy, y + a * cy + b * cx, h, H); };
@@ -304,7 +323,7 @@ bool WalkGrid::car_blocked(double x, double y, double yaw, double L, double W, d
 	const double Rr = jhypot(l, w);
 	for (int i : shapes_in(x - Rr, y - Rr, x + Rr, y + Rr)) {
 		const Shape &s = shp[i];
-		if (s.gone) continue;
+		if (s.gone || (s.soft && (!smash || !gives(s, force)))) continue;
 		// The shape in the body's frame, then its distance to the rectangle.
 		const double ax = (s.ax - x) * cx + (s.ay - y) * cy, ay = -(s.ax - x) * cy + (s.ay - y) * cx;
 		const double bx = (s.bx - x) * cx + (s.by - y) * cy, by = -(s.bx - x) * cy + (s.by - y) * cx;
@@ -314,28 +333,31 @@ bool WalkGrid::car_blocked(double x, double y, double yaw, double L, double W, d
 		const int k = idx(px, py);
 		if (k >= 0 && foot_only[k] && h > ground(px, py) + 1) continue;
 		if (!stops(s, px, py, h, CAR_CLEAR)) continue;
-		if (smash && s.knock >= 0) { smash->push_back(i); continue; }
+		if (smash && s.knock >= 0 && gives(s, force)) { smash->push_back(i); continue; }
 		return true;
 	}
 	return false;
 }
 // A pole run over (or blown away): it stops blocking, and the game draws it falling along
 // (vx, vy). False when it was already down.
-bool WalkGrid::knock_down(int i, double vx, double vy, double speed) {
+bool WalkGrid::knock_down(int i, double vx, double vy, double speed, bool blast) {
 	Shape &s = shp[i];
 	if (s.gone || s.knock < 0) return false;
 	s.gone = true;
-	fallen.push_back({ s.knock, vx, vy, speed });
+	fallen.push_back({ s.knock, vx, vy, speed, blast });
 	return true;
 }
 // Poles within r of (x, y) (a blast), pushed away from the centre.
 int WalkGrid::knock_near(double x, double y, double r, double speed) {
 	int cnt = 0;
-	for (int i : std::vector<int>(shapes_in(x - r, y - r, x + r, y + r))) {
+	// By its shapes or by its place: the middle of a group of cones is on none of them.
+	const double R = r + 2;
+	for (int i : std::vector<int>(shapes_in(x - R, y - R, x + R, y + R))) {
 		const Shape &s = shp[i];
 		if (s.knock < 0 || s.gone) continue;
-		const double dx = s.ax - x, dy = s.ay - y, d = jhypot(dx, dy), q = d == 0 ? 1 : d;
-		if (d < r && knock_down(i, dx / q, dy / q, speed)) cnt++;
+		const Knock &k = knocks[s.knock];
+		const double t = seg_t(s.ax, s.ay, s.bx, s.by, x, y), dx = s.ax + (s.bx - s.ax) * t - x, dy = s.ay + (s.by - s.ay) * t - y, d = jhypot(dx, dy), q = d == 0 ? 1 : d;
+		if ((d < r || jhypot(k.x - x, k.y - y) < r) && knock_down(i, dx / q, dy / q, speed, true)) cnt++;
 	}
 	return cnt;
 }

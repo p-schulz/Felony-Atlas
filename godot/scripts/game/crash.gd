@@ -65,7 +65,7 @@ func strike(a: CarBody, va: Vector3, b: CarBody, p: PackedFloat64Array) -> Vecto
 	var mb := mass(b)
 	var give := movable(b, into)
 	var share := ma / (ma + mb) if give else 0.0
-	if give and not Game.map.car_blocked(b.x - p[0] * share, b.y - p[1] * share, b.yaw, b.L, b.W, b.h, b.H, false) and not b.is_simulated():
+	if give and not Game.map.car_blocked(b.x - p[0] * share, b.y - p[1] * share, b.yaw, b.L, b.W, b.h, b.H) and not b.is_simulated():
 		b.place(b.x - p[0] * share, b.y - p[1] * share, b.h, b.yaw, b.pitch)
 		if drivers.has(b): var d: PlayerBody = drivers[b]; d.x = b.x; d.y = b.y
 	else: share = 0.0
@@ -123,20 +123,20 @@ func _slide(m: Moving, dt: float, near: Array[CarBody]) -> void:
 	var y := c.y + m.v.y * dt
 	var yaw := c.yaw + m.spin * dt
 	var sp := m.v.length()
-	var smash := sp > PlayerBody.KNOCK_V
 	var map := Game.map
-	if map.car_blocked(x, y, yaw, c.L, c.W, c.h, c.H, smash) and not map.car_blocked(c.x, c.y, c.yaw, c.L, c.W, c.h, c.H, smash):
-		if not map.car_blocked(x, y, c.yaw, c.L, c.W, c.h, c.H, smash): yaw = c.yaw; m.spin *= -0.3
+	if map.car_blocked(x, y, yaw, c.L, c.W, c.h, c.H, sp) and not map.car_blocked(c.x, c.y, c.yaw, c.L, c.W, c.h, c.H, sp):
+		if not map.car_blocked(x, y, c.yaw, c.L, c.W, c.h, c.H, sp): yaw = c.yaw; m.spin *= -0.3
 		else:
 			yaw = c.yaw
-			if not map.car_blocked(x, c.y, yaw, c.L, c.W, c.h, c.H, smash): y = c.y; m.v = Vector2(m.v.x * 0.8, m.v.y * -0.25)
-			elif not map.car_blocked(c.x, y, yaw, c.L, c.W, c.h, c.H, smash): x = c.x; m.v = Vector2(m.v.x * -0.25, m.v.y * 0.8)
+			if not map.car_blocked(x, c.y, yaw, c.L, c.W, c.h, c.H, sp): y = c.y; m.v = Vector2(m.v.x * 0.8, m.v.y * -0.25)
+			elif not map.car_blocked(c.x, y, yaw, c.L, c.W, c.h, c.H, sp): x = c.x; m.v = Vector2(m.v.x * -0.25, m.v.y * 0.8)
 			else: x = c.x; y = c.y; m.v *= -0.25
 			m.spin += randf_range(-0.6, 0.6) * minf(1.0, sp / 8.0)
 			_bang(m, sp - m.v.length())
-	if smash:
-		map.car_blocked(x, y, yaw, c.L, c.W, c.h, c.H, true)
-		for s in map.smashed(): if map.knock_down(s, m.v.x, m.v.y, sp): m.v *= 0.8
+	map.car_blocked(x, y, yaw, c.L, c.W, c.h, c.H, sp)
+	for s in map.smashed():
+		var k := map.drag(s)
+		if map.knock_down(s, m.v.x, m.v.y, sp): m.v *= k
 	c.place(x, y, c.h, yaw, c.pitch)
 	for o in near:
 		if absf(o.h - c.h) > 2.5 or absf(o.x - x) > 14.0 or absf(o.y - y) > 14.0: continue
@@ -147,7 +147,7 @@ func _slide(m: Moving, dt: float, near: Array[CarBody]) -> void:
 		m.v += Vector2(got.x, got.y); m.spin = clampf(m.spin + got.z, -6.0, 6.0)
 		var qx := c.x + p[0] * (1.0 - got.w)
 		var qy := c.y + p[1] * (1.0 - got.w)
-		if not map.car_blocked(qx, qy, c.yaw, c.L, c.W, c.h, c.H, false): c.place(qx, qy, c.h, c.yaw, c.pitch)
+		if not map.car_blocked(qx, qy, c.yaw, c.L, c.W, c.h, c.H): c.place(qx, qy, c.h, c.yaw, c.pitch)
 		var hit := (m.v - before).length() * (1.0 + mass(c) / mass(o) if not o.rail else 1.0)
 		if hit > 3.0:
 			_bang(m, hit)

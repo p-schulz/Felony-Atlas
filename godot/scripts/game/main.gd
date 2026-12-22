@@ -167,6 +167,7 @@ func start(options := {}) -> void:
 	world.glow = s.get_value("glow"); world.retro = s.get_value("retro")
 	world.doy = XMAS_DOY if s.get_value("xmas") else Daylight.today()
 	world.set_shadows(s.get_value("shadows"))
+	world.set_lights(s.get_value("lighting"))
 	world.weather = Weather.new()
 	world.weather.rng.seed = options.get("seed", randi())
 	world.weather.set_preset("cycle" if s.get_value("xmas") else s.get_value("weather"))
@@ -219,6 +220,7 @@ func start(options := {}) -> void:
 	spawn_car_near()
 	if s.get_value("classic") and not state.has("player"): Game.classic.set_enabled(true)
 	Game.save.restore(state)
+	view.view.build_signals(map)
 	for o: Control in [hud]: o.visible = true
 	touch.set_active(Game.touch)
 	hud._layout()
@@ -310,6 +312,8 @@ func _setting_changed(key: String) -> void:
 		"shadows": world.set_shadows(v); view.set_contact_shadow(0.42 if v else 0.7)
 		"retro": world.retro = v; world.apply_lighting(); _apply_screen()
 		"glow": world.glow = v; world.apply_lighting(); _apply_screen()
+		"contrast", "saturation": _apply_screen()
+		"shade": world.apply_lighting()
 		"blood": Game.blood.visible = v
 		"sound": Bus.note.emit("Sound on" if v else "Sound off")
 		"controls": Game.classic.aim = Vector2.INF; Game.classic.turret = 0.0; Bus.note.emit("Controls: mouse aim" if v == "standard" else "Controls: turn and walk")
@@ -317,12 +321,14 @@ func _setting_changed(key: String) -> void:
 		"weather": if not Settings.get_value("xmas"): world.weather.set_preset(v)
 		"classic": Game.classic.set_enabled(v)
 		"size": Game.resize(v / 100.0); view.view.set_size(Game.size)
+		"lighting": world.set_lights(v)
 		"traffic_radius":
 			if Game.traffic and v == 0: Game.traffic.set_focus(0, 0, 0, 0); Game.traffic.reseed()
 			Bus.note.emit("Traffic simulated %d m around you" % v if v else "Traffic simulated on the whole map")
 func _apply_screen() -> void:
 	var m: ShaderMaterial = screen.material
-	screen.visible = not world.semantic and (world.glow or world.retro)
+	screen.visible = not world.semantic and (world.glow or world.retro or Settings.get_value("contrast") != 100 or Settings.get_value("saturation") != 100)
+	for k: String in ["contrast", "saturation"]: m.set_shader_parameter(k, Settings.get_value(k) / 100.0)
 	m.set_shader_parameter("night", world.night)
 	m.set_shader_parameter("veil", 0.08 if world.compat else 0.05)
 	m.set_shader_parameter("grade", 1.0 if world.glow else 0.0)
@@ -545,14 +551,16 @@ func advance(dt: float, input: Intent) -> void:
 				p.vx *= 0.85; p.vy *= 0.85
 			else: p.vx *= 0.4; p.vy *= 0.4; p.bump = 0.0
 	k.update(dt)
-	for f: Dictionary in Game.map.take_fallen(): Game.fx.topple(f)
+	var dark := false
+	for f: Dictionary in Game.map.take_fallen(): Game.fx.topple(f); dark = dark or f.kind == "signal"
+	if dark: view.view.build_signals(Game.map)
+	Game.fx.update(dt)
 	Game.sound.impacts(p)
 	p.impacts.clear()
 	Game.jobs.update(dt)
 	Game.sound.update(dt, input, menu.visible)
 	Game.radio.update(dt, menu.visible)
 	p.landed = 0.0
-	Game.fx.update(dt)
 	Game.blood.update(dt)
 	if Settings.get_value("blood"): Game.blood.tyres(dt)
 	for c: CarBody in fading.duplicate():
@@ -584,7 +592,10 @@ func _draw_agents() -> void:
 	elif not k.frozen(): peds.append(p.ped)
 	view.view.set_rain(world.weather.rain)
 	view.view.set_look(world.night, world.clock, world.semantic)
+	var lamps := world.lights
+	view.view.set_native(lamps.vehicles(), p.car if p.mode == PlayerBody.CAR else null)
 	view.view.update(Game.traffic, 1.0 if Game.paused or not Game.traffic else Game.traffic.alpha(), Game.parked, cars, peds)
+	lamps.show_vehicles(view.view.lights())
 	_ring.visible = p.mode == PlayerBody.FOOT and not world.semantic and not k.frozen()
 	_ring.position = World.to_godot(p.x, p.y, p.h + 0.04)
 
@@ -612,7 +623,7 @@ func _camera(dt: float) -> void:
 	var radius: int = Settings.get_value("traffic_radius")
 	if Game.traffic and radius > 0: Game.traffic.set_focus(x, y, radius, r)
 	world.sun.directional_shadow_max_distance = cam_h * (1.6 if tilt else 1.1) + 25.0
-	world.update_lights(p.car if driving and not p.car.lights_off else null)
+	world.update_lights()
 
 func _district_check() -> void:
 	var id := world.district_at(Game.player.x, Game.player.y)

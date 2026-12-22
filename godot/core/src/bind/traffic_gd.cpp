@@ -109,6 +109,7 @@ void OsmTraffic::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("set_focus", "x", "y", "r", "r_in"), &OsmTraffic::set_focus, DEFVAL(0.0));
 	ClassDB::bind_method(D_METHOD("reseed"), &OsmTraffic::reseed);
 	ClassDB::bind_method(D_METHOD("set_size", "size"), &OsmTraffic::set_size);
+	ClassDB::bind_method(D_METHOD("close_seats", "x", "y", "r"), &OsmTraffic::close_seats);
 	ClassDB::bind_method(D_METHOD("vehicle_count"), &OsmTraffic::vehicle_count);
 	ClassDB::bind_method(D_METHOD("ped_count"), &OsmTraffic::ped_count);
 	ClassDB::bind_method(D_METHOD("rail_count"), &OsmTraffic::rail_count);
@@ -166,6 +167,7 @@ void OsmAgentView::update(const Ref<OsmTraffic> &t, double alpha, const Ref<CarS
 	if (standing.is_valid()) for (const auto &c : standing->list) v.vehicle(*c->b, 1);
 	for (int64_t i = 0; i < extra.size(); i++) { const Ref<CarBody> c = extra[i]; if (c.is_valid()) v.vehicle(*c->b, 1); }
 	for (int64_t i = 0; i < peds.size(); i++) { const Ref<PedBody> p = peds[i]; if (p.is_valid() && p->rag) v.limp(*p->p, *p->rag); else if (p.is_valid()) v.person(*p->p, 1, p->get_ox(), p->get_oy()); }
+	v.finish();
 	for (int p = 0; p < AgentView::P_SIG_POLE; p++) upload(p);
 }
 void OsmAgentView::_bind_methods() {
@@ -178,6 +180,8 @@ void OsmAgentView::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("build_signals", "map"), &OsmAgentView::build_signals);
 	ClassDB::bind_method(D_METHOD("update", "traffic", "alpha", "standing", "extra_cars", "extra_peds"), &OsmAgentView::update);
 	ClassDB::bind_method(D_METHOD("count", "pool"), &OsmAgentView::count);
+	ClassDB::bind_method(D_METHOD("set_native", "most", "own"), &OsmAgentView::set_native);
+	ClassDB::bind_method(D_METHOD("lights"), &OsmAgentView::lights);
 }
 
 } // namespace osmcore

@@ -347,6 +347,7 @@ func _wreck(c: CarBody) -> void:
 func blast(x: float, y: float, h: float, r: float, dmg: float, source: CarBody) -> void:
 	var p := Game.player
 	Game.map.knock_near(x, y, r * 0.8, 10.0)
+	Game.fx.loose.sim.blast(x, y, h, r, 11.0)
 	if Game.traffic:
 		Game.traffic.scare(x, y, 60.0, 14.0)
 		for q: PedBody in Game.traffic.peds_near(x, y, r):

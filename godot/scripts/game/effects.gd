@@ -9,6 +9,7 @@ const FALLEN_MAX := 80
 
 var marker := Marker.new()
 var booth := Booth.new()
+var loose := Loose.new()
 var _items: Array[Dictionary] = [] # { node, mat, life, t, fn }
 var _fallen: Array[Dictionary] = []
 var _ball: SphereMesh
@@ -23,7 +24,7 @@ static func _tint(m: ShaderMaterial, tint: Color) -> void:
 func _ready() -> void:
 	_ball = SphereMesh.new()
 	_ball.radius = 1.0; _ball.height = 2.0; _ball.radial_segments = 14; _ball.rings = 8
-	add_child(marker); add_child(booth)
+	add_child(marker); add_child(booth); add_child(loose)
 
 func _add(mesh: Mesh, mat: ShaderMaterial, at: Vector3, life: float, fn: Callable) -> MeshInstance3D:
 	var o := MeshInstance3D.new()
@@ -78,20 +79,26 @@ func shell() -> MeshInstance3D:
 	o.scale = Vector3.ONE * 0.22
 	return o
 
-## A lamp or sign post that was run over (an entry of OsmMap.take_fallen()): its triangles leave
-## the city's meshes and topple as one piece, slide a little and lie there for two minutes.
+## A lamp or sign post or a traffic light that was run over (an entry of OsmMap.take_fallen()): its
+## triangles leave the city's meshes and topple as one piece, slide a little and lie there for two
+## minutes. Props come loose instead.
 func topple(k: Dictionary) -> void:
+	if k.kind == "prop":
+		Game.save.poles.append(Vector2(k.x, k.y))
+		loose.take(k)
+		return
 	var lamp: bool = k.kind == "lamp"
-	var mesh := Game.map.detach(k.feature, k.x, k.y, k.h, 2.0 if lamp else 1.2)
+	var light: bool = k.kind == "signal"
+	var mesh: ArrayMesh = _signal(Game.map.signal(k.lamp), k.H) if light else Game.map.detach(k.feature, k.x, k.y, k.h, 2.0 if lamp else 1.2)
 	if lamp: Game.world.lamp_off(k.lamp)
 	Game.save.poles.append(Vector2(k.x, k.y))
 	Game.sound.play("pole", k.x, k.y, k.h + 1.0, -2.0 if lamp else -7.0, 1.0 if lamp else 1.6)
 	smoke(k.x, k.y, k.h + 0.4, 0.35, 1.2)
-	if lamp and Game.world.night > 0.1: flash(k.x, k.y, k.h + k.H, 0.6)
+	if light or lamp and Game.world.night > 0.1: flash(k.x, k.y, k.h + k.H, 0.6)
 	if mesh == null: return
 	var o := MeshInstance3D.new()
 	o.mesh = mesh
-	o.material_override = Game.world.mats.surface.solid
+	o.material_override = _dark if light else Game.world.mats.surface.solid
 	o.position = World.to_godot(k.x, k.y, k.h)
 	add_child(o)
 	var sp := maxf(k.speed, 2.0)
@@ -100,6 +107,17 @@ func topple(k: Dictionary) -> void:
 	_fallen.append({ "node": o, "x": k.x, "y": k.y, "h": k.h, "H": maxf(1.5, k.H), "d": d, "axis": Vector3(-d.y, 0, -d.x),
 		"th": 0.0, "om": minf(3.2, sp / k.H * 0.9), "slide": 0.0, "sv": minf(6.0, sp * 0.3), "t": 0.0, "rest": false })
 	while _fallen.size() > FALLEN_MAX: _fallen.pop_front().node.queue_free()
+var _dark := Materials.shader("part", { "tint": Vector3(0.05, 0.055, 0.06), "rough": 0.6 })
+## A traffic light as it lies in the street: the pole and its housing.
+func _signal(q: Dictionary, tall: float) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	var pole := CylinderMesh.new()
+	pole.top_radius = 0.06; pole.bottom_radius = 0.07; pole.height = tall; pole.radial_segments = 10; pole.rings = 0
+	var box := BoxMesh.new()
+	box.size = Vector3(0.24, 0.62, 0.32) if q.ped else Vector3(0.28, 0.9, 0.34)
+	st.append_from(pole, 0, Transform3D(Basis(), Vector3(0, tall / 2.0, 0)))
+	st.append_from(box, 0, Transform3D(Basis(Vector3.UP, q.yaw), Vector3(0, 2.45 if q.ped else 3.1, 0)))
+	return st.commit()
 func _update_fallen(dt: float) -> void:
 	const LIE := PI / 2 - 0.04
 	for f: Dictionary in _fallen.duplicate():
@@ -128,10 +146,12 @@ func update(dt: float) -> void:
 		it.fn.call(it.node, it.mat, k, dt)
 		if k >= 1.0: it.node.queue_free(); _items.erase(it)
 	_update_fallen(dt)
+	loose.update(dt)
 func clear() -> void:
 	for it in _items: it.node.queue_free()
 	for f in _fallen: f.node.queue_free()
 	_items.clear(); _fallen.clear()
+	loose.clear()
 
 ## A column of light over a pulsing ring on the ground.
 class Marker extends Node3D:

@@ -21,11 +21,15 @@ public:
 
 	void begin(double half) { *this = MapData(); grid.begin(half); }
 	void set_features(const Json &j);
+	void add_props(const MeshPart &p);                         // of every tile, for what can come loose
 	void finish(const Json &objects, const Json &traffic);     // after the last tile
 	void build_nav(const std::vector<ParkedBox> &parked) { nav.build(grid, has_traffic ? &graph : nullptr, parked); }
 	int near_lane(double x, double y, double r, bool named = false) const;
 
 private:
+	struct Corners { int prop; bool shelter; std::vector<float> xy; double z0 = 1e9, z1 = -1e9; };
+	std::unordered_map<int, std::vector<Corners>> props;      // by feature, until finish()
+	void finish_props();
 	std::unordered_map<int64_t, std::vector<int>> lane_hash;
 	void index_lanes(const Json &traffic);
 };

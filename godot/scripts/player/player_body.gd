@@ -5,8 +5,6 @@ class_name PlayerBody
 
 enum { FOOT, CAR }
 
-## Above this speed (m/s) a vehicle runs lamp and sign posts over; the tank at any speed.
-const KNOCK_V := 3.0
 const WALK := 1.7
 const RUN := 5.0
 const BACK := 1.1
@@ -127,13 +125,13 @@ func _walk(dt: float, keys: Intent, others: Array[CarBody]) -> void:
 	ped.state = 1 if air or absf(v) <= 0.05 else 0
 	if not air: ped.gait += absf(v) * dt * 3.6
 
-func _hit(px: float, py: float, a: float, smash: bool) -> bool: return map.car_blocked(px, py, a, car.L, car.W, h, car.H, smash)
+func _hit(px: float, py: float, a: float, force: float) -> bool: return map.car_blocked(px, py, a, car.L, car.W, h, car.H, force)
 
 func _drive(dt: float, keys: Intent, others: Array[CarBody]) -> void:
 	var c := car
 	var s: Dictionary = SPECS.get(c.type, SPECS.car)
 	if spin != 0.0:
-		if not _hit(x, y, yaw + spin * dt, true): yaw += spin * dt
+		if not _hit(x, y, yaw + spin * dt, 1e6): yaw += spin * dt
 		else: spin *= -0.3
 		spin = move_toward(spin * exp(-2.0 * dt), 0.0, 1.5 * dt)
 	var hx := cos(yaw)
@@ -169,16 +167,17 @@ func _drive(dt: float, keys: Intent, others: Array[CarBody]) -> void:
 	var nx := x + vx * dt
 	var ny := y + vy * dt
 	# Buildings, water and stairs along the outline; posts, trunks and barriers against the body.
-	var smash: bool = s.heavy or sqrt(vx * vx + vy * vy) > KNOCK_V
-	var stuck := _hit(x, y, yaw0, smash)            # already wedged: let it drive out
-	if not stuck and yaw != yaw0 and _hit(x, y, yaw, smash):
+	# What gives way at this speed does not count: light things always, posts from 3 m/s on.
+	var force: float = 1e6 if s.heavy else sqrt(vx * vx + vy * vy)
+	var stuck := _hit(x, y, yaw0, force)            # already wedged: let it drive out
+	if not stuck and yaw != yaw0 and _hit(x, y, yaw, force):
 		# Turning into something: keep the old heading.
 		yaw = yaw0
 		hx = cos(yaw0); hy = sin(yaw0)
 		fwd = vx * hx + vy * hy; lat = -vx * hy + vy * hx
 		vx = fwd * hx - lat * hy; vy = fwd * hy + lat * hx
 		nx = x + vx * dt; ny = y + vy * dt
-	if not stuck and _hit(nx, ny, yaw, smash):
+	if not stuck and _hit(nx, ny, yaw, force):
 		# Glance off at a shallow angle: the same move shifted a little sideways, turning
 		# slightly away; head-on, slide along an axis or stop.
 		var m := sqrt((nx - x) * (nx - x) + (ny - y) * (ny - y))
@@ -187,7 +186,7 @@ func _drive(dt: float, keys: Intent, others: Array[CarBody]) -> void:
 		var glance := NAN
 		for k: float in [0.18, -0.18, 0.35, -0.35, 0.7, -0.7]:
 			var d := signf(k) * maxf(0.03, absf(k) * m)
-			if not _hit(nx + sx * d, ny + sy * d, yaw, smash): glance = d; break
+			if not _hit(nx + sx * d, ny + sy * d, yaw, force): glance = d; break
 		if not is_nan(glance):
 			var ang := atan2(absf(glance), maxf(m, 1e-3))
 			var into := sqrt(vx * vx + vy * vy) * sin(ang)
@@ -196,7 +195,7 @@ func _drive(dt: float, keys: Intent, others: Array[CarBody]) -> void:
 			var k := 1.0 - 0.7 * sin(ang)
 			vx *= k; vy *= k
 			var turn := signf(glance) * minf(ang * 0.25, 0.04)
-			if not _hit(nx, ny, yaw + turn, smash):
+			if not _hit(nx, ny, yaw + turn, force):
 				yaw += turn
 				var cs := cos(turn)
 				var sn := sin(turn)
@@ -204,8 +203,8 @@ func _drive(dt: float, keys: Intent, others: Array[CarBody]) -> void:
 				vx = ox * cs - vy * sn; vy = ox * sn + vy * cs
 		else:
 			if absf(fwd) > 3.0: impacts.append({ "ref": null, "speed": absf(fwd), "foot": false, "pole": false })
-			if not _hit(nx, y, yaw, smash): ny = y; vy *= -0.2
-			elif not _hit(x, ny, yaw, smash): nx = x; vx *= -0.2
+			if not _hit(nx, y, yaw, force): ny = y; vy *= -0.2
+			elif not _hit(x, ny, yaw, force): nx = x; vx *= -0.2
 			else: nx = x; ny = y; vx *= -0.25; vy *= -0.25
 		bump = 0.0
 	# Vehicles: separate and bounce.
@@ -220,7 +219,7 @@ func _drive(dt: float, keys: Intent, others: Array[CarBody]) -> void:
 			var got := crash.strike(c, Vector3(vx, vy, spin), o, p)
 			vx += got.x; vy += got.y; spin = clampf(spin + got.z, -4.0, 4.0)
 			var free := 1.0 - got.w
-			if not _hit(nx + p[0] * free, ny + p[1] * free, yaw, smash): nx += p[0] * free; ny += p[1] * free
+			if not _hit(nx + p[0] * free, ny + p[1] * free, yaw, force): nx += p[0] * free; ny += p[1] * free
 			if got.x != 0.0 or got.y != 0.0: bump = 0.0
 			# Rammed: the player's vehicle takes its share.
 			if crash.drivers.get(o) == Game.player and rel < -3.0: Game.classic.damage(o, maxf(0.0, -rel - 4.0) * 5.6, "self")
@@ -230,26 +229,23 @@ func _drive(dt: float, keys: Intent, others: Array[CarBody]) -> void:
 			o.place(o.x - p[0], o.y - p[1], o.h, o.yaw, o.pitch)
 			vx *= 0.97; vy *= 0.97; bump = 0.0
 			continue
-		if not _hit(nx + p[0], ny + p[1], yaw, smash): nx += p[0]; ny += p[1]
+		if not _hit(nx + p[0], ny + p[1], yaw, force): nx += p[0]; ny += p[1]
 		var vn := vx * p[2] + vy * p[3]
 		if vn < 0.0:
 			vx = (vx - 1.3 * vn * p[2]) * 0.7
 			vy = (vy - 1.3 * vn * p[3]) * 0.7
 		bump = 0.0
-	# Poles the body now touches go down: a lamp post costs about a fifth of the speed.
-	if smash:
-		_hit(nx, ny, yaw, true)
-		var done := {}
-		for shape in map.smashed():
-			if done.has(shape): continue
-			done[shape] = true
-			var sp := sqrt(vx * vx + vy * vy)
-			var lamp := map.is_lamp(shape)
-			if not map.knock_down(shape, vx, vy, sp): continue
-			var k := 0.98 if s.heavy else (0.78 if lamp else 0.92)
-			vx *= k; vy *= k
-			if not s.heavy: impacts.append({ "ref": null, "speed": sp * (0.6 if lamp else 0.35), "foot": false, "pole": true })
-			bump = 0.0
+	# Poles the body now touches go down: a lamp post costs about a fifth of the speed. Props come
+	# loose and take theirs while they are pushed (Loose).
+	_hit(nx, ny, yaw, force)
+	for shape in map.smashed():
+		var sp := sqrt(vx * vx + vy * vy)
+		var k := map.drag(shape)
+		if not map.knock_down(shape, vx, vy, sp) or k == 1.0: continue
+		if not s.heavy: impacts.append({ "ref": null, "speed": sp * (0.6 if k < 0.8 else 0.35), "foot": false, "pole": true })
+		else: k = 0.98
+		vx *= k; vy *= k
+		bump = 0.0
 	x = nx; y = ny
 	# Height and pitch from the axles.
 	var ax: float = cos(yaw) * s.wheelbase / 2.0 * Game.size

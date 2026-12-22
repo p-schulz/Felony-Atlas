@@ -2,12 +2,23 @@
 // render meshes and answers questions about the ground.
 #pragma once
 #include "../world/map_data.h"
+#include "../world/loose.h"
+#include <functional>
 #include <godot_cpp/classes/array_mesh.hpp>
 #include <godot_cpp/classes/ref.hpp>
 #include <godot_cpp/classes/ref_counted.hpp>
 #include <godot_cpp/variant/typed_array.hpp>
 
 namespace osmcore {
+
+// Triangles cut out of the city: three vertices each, tag: render pass | BIKE.
+struct Soup {
+	enum { BIKE = 4 };
+	std::vector<float> pos, nrm, uv;
+	std::vector<uint8_t> custom, tag;
+	size_t verts() const { return pos.size() / 3; }
+	godot::Ref<godot::ArrayMesh> mesh() const;
+};
 
 class OsmMap : public godot::RefCounted {
 	GDCLASS(OsmMap, godot::RefCounted)
@@ -29,13 +40,19 @@ public:
 	// Ground and collisions (world frame: x east, y north, h up).
 	double height(double x, double y, double ref, double climb) const { return d.grid.height(x, y, ref, climb); }
 	bool blocked(double x, double y, double h, double head, double step, double rad) { return d.grid.blocked(x, y, h, head, step, rad); }
-	// 0 free, 1 blocked. With smash, poles that give way do not block; take them with smashed().
-	bool car_blocked(double x, double y, double yaw, double L, double W, double h, double H, bool smash);
+	// With force (m/s), what gives way at that speed does not block; take it with smashed().
+	bool car_blocked(double x, double y, double yaw, double L, double W, double h, double H, double force);
 	godot::PackedInt32Array smashed() const { return hit; }
 	bool is_lamp(int shape) const;
+	void fix_props(bool on) { d.grid.props_fixed = on; }
+	double drag(int shape) const;                                   // what is left of the speed; props take theirs as they are pushed
 	bool knock_down(int shape, double vx, double vy, double speed) { return d.grid.knock_down(shape, vx, vy, speed); }
 	int knock_near(double x, double y, double r, double speed) { return d.grid.knock_near(x, y, r, speed); }
 	godot::Array take_fallen();
+	void erase_prop(int knock) { if (knock >= 0 && knock < int(d.grid.knocks.size())) cut_prop(d.grid.knocks[size_t(knock)]); }
+	Soup cut_prop(const Knock &k);
+	godot::Array props() const;                                     // what stands and can come loose
+	godot::Dictionary signal(int head);                             // a traffic light that was run over: { yaw, ped }
 	// Takes the triangles of a pole out of the tiles and returns them as a mesh around its foot.
 	// (empty when there is nothing left of it).
 	godot::Ref<godot::ArrayMesh> detach(int feature, double x, double y, double h, double r);
@@ -66,9 +83,10 @@ private:
 	std::unordered_map<std::string, Look> looks;
 	std::unordered_map<std::string, int> groups;
 	// Poles in the static meshes: a copy of their triangles, so they can be taken out.
-	struct Pole { godot::Ref<godot::ArrayMesh> mesh; int surface; std::vector<float> pos, nrm, uv; std::vector<uint8_t> custom; std::vector<int> vertex; };
+	struct Pole : Soup { godot::Ref<godot::ArrayMesh> mesh; int surface = 0; std::vector<int> vertex; uint8_t tag = 0; };
 	std::vector<Pole> poles;
 	std::unordered_map<int, std::vector<int>> pole_of;
+	void cut(int feature, const godot::Vector3 &hole, const std::function<bool(double, double)> &take, Soup &out);
 	godot::PackedInt32Array hit;
 	bool want_areas = false;
 	std::unordered_map<std::string, std::vector<float>> areas;

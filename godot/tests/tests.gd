@@ -23,7 +23,7 @@ func _ready() -> void:
 	main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	main.set_process(false)
-	for t: String in ["live"] if only == "live" else ["packages", "daylight", "weather", "drive", "small", "start", "enter", "jobs", "combat", "police", "tank", "poles", "bail", "weapons", "crash", "ram", "rampage", "story", "traffic", "input", "size", "ui", "worlds", "sound", "maker"]:
+	for t: String in ["live"] if only == "live" else ["packages", "daylight", "weather", "drive", "small", "start", "enter", "jobs", "combat", "police", "tank", "poles", "props", "bail", "weapons", "crash", "ram", "rampage", "story", "traffic", "input", "look", "size", "ui", "worlds", "sound", "maker"]:
 		if only and t not in only.split(",") and t != "start": continue
 		var t0 := Time.get_ticks_msec()
 		var f := failed
@@ -82,6 +82,7 @@ func _replay(file: String) -> void:
 	var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(file))
 	await main.world.load_map(MapPackage.find(d.map))
 	var map: OsmMap = main.world.map
+	map.fix_props(true)              # the original has no loose props
 	var boxes: Array[CarBody] = []
 	for q: Dictionary in main.world.objects.parked:
 		var c := CarBody.new()
@@ -122,6 +123,7 @@ func _replay(file: String) -> void:
 			off.append("%s %.2f" % [r.type if r.type else "foot", worst])
 	# Coordinates in a package are rounded to millimetres; a run that scrapes along an edge may part.
 	print("  %s: %d of %d runs the same (5 cm), %.1f %% of all points %s" % [d.map, same, d.runs.size(), 100.0 * close / points, off])
+	map.fix_props(false)
 	ok(same >= d.runs.size() * 0.95, "the player moves like the original on " + d.map, off)
 func t_drive() -> void: await _replay("res://tests/player-test-town.json")
 ## The shipped maps have smoothed roads; the reference ran on the map as the web edition makes it.
@@ -311,6 +313,77 @@ func t_poles() -> void:
 	ok(Game.fx._fallen[0].rest and Game.fx._fallen[0].node.mesh.get_surface_count() > 0, "it lies on the ground")
 	run(122.0, Intent.parked())
 	ok(Game.fx.fallen_count() == 0, "and is cleared away")
+## Benches and the like: pushed slowly, broken fast, and what is heavy stands.
+func t_props() -> void:
+	await fresh()
+	Game.classic.set_enabled(false)
+	var p := Game.player
+	var loose := Game.fx.loose.sim
+	var kinds := {}
+	for q: Dictionary in Game.map.props(): kinds[q.kind] = kinds.get(q.kind, 0) + 1
+	ok(kinds.get("prop:bench", 0) == 6 and kinds.get("prop:container", 0) == 22 and kinds.has("shelter") and kinds.has("furniture:post_box"), "what can come loose", kinds)
+	# Drives at one of a kind from a side where there is room.
+	var ram := func(kind: String, speed: float, gas: bool, secs: float) -> Dictionary:
+		for q: Dictionary in Game.map.props():
+			if q.kind != kind: continue
+			for a in 8:
+				var yaw: float = q.yaw + a * PI / 4
+				var at: Vector2 = Vector2(q.x, q.y) - Vector2.from_angle(yaw) * (q.hl + 4.0)
+				var h := Game.map.height(at.x, at.y, q.h, 1.5)
+				if is_nan(h) or Game.map.car_blocked(at.x, at.y, yaw, 5.2, 2.2, h, 1.5) or Game.map.car_blocked(at.x + cos(yaw) * 1.2, at.y + sin(yaw) * 1.2, yaw, 5.2, 2.2, h, 1.5): continue
+				loose.clear()
+				p.enter(Game.new_car("car", at.x, at.y, h, yaw, 0xffffff, -77))
+				p.vx = cos(yaw) * speed; p.vy = sin(yaw) * speed
+				var k := Intent.new()
+				k.up = gas
+				for i in int(secs * 20):
+					run(0.05, k)
+					if loose.count() and not q.has("n"): q.n = loose.count()
+				q.speed = p.speed(); q.moved = 0.0; q.pieces = loose.count()
+				for id in Game.fx.loose._nodes: q.moved = maxf(q.moved, Vector2(Game.fx.loose._nodes[id].position.x - q.x, -Game.fx.loose._nodes[id].position.z - q.y).length())
+				return q
+		return {}
+	var b: Dictionary = ram.call("prop:bench", 2.5, true, 0.9)
+	ok(b.get("pieces", 0) == 1 and b.moved > 0.7 and b.speed > 1.5, "a bench is pushed along", b)
+	b = ram.call("prop:bench", 15.0, false, 0.8)
+	ok(b.get("pieces", 0) >= 4 and b.speed > 8.0, "or breaks", b)
+	b = ram.call("prop:crates", 14.0, false, 0.8)
+	ok(b.get("pieces", 0) >= 4, "crates burst into boards", b)
+	b = ram.call("prop:dumpster", 9.0, false, 1.0)
+	if b: ok(b.moved > 0.5 and b.speed < 8.0, "a dumpster takes its share", b)
+	b = ram.call("prop:container", 4.0, false, 0.6)
+	ok(b.get("pieces", 0) == 0 or b.moved < 0.5, "a container stands", b)
+	b = ram.call("shelter", 12.0, false, 0.8)
+	ok(b.get("pieces", 0) > 10, "a bus shelter goes to pieces", b)
+	run(6.0, Intent.parked())
+	ok(loose.awake().size() * 4 <= loose.count(), "and they come to rest", [loose.awake().size(), loose.count()])
+	var low := 0
+	for o: MeshInstance3D in Game.fx.loose._nodes.values(): if o.position.y < Game.map.height(o.position.x, -o.position.z, o.position.y, 2.0) - 0.2: low += 1
+	ok(low == 0, "on the ground, not in it", low)
+	var signals := 0
+	for i in range(0, 400, 25): for j in range(0, 400, 25): signals += Game.map.knock_near(i - 200.0, j - 200.0, 18.0, 9.0)
+	run(1.0)
+	ok(signals > 50 and loose.count() > 50, "a storm of blasts", [signals, loose.count()])
+	# At night every lamp that stands is a light of its own when all are real.
+	var l := Game.world.lights
+	Game.world.set_hour(23.5)
+	l.setup(Game.world._lamps, true)
+	Game.world.update_lights()
+	@warning_ignore("integer_division")
+	ok(l._lamps.size() == Game.world._lamps.size() / 4 and l._lamps[0].visible and l._lamps[0].light_energy > 0.0, "a light per lamp")
+	l.lamp_off(0)
+	ok(not l._lamps[0].visible, "but not when it lies in the street")
+	l.show_vehicles(PackedFloat32Array([0, 1, 2, 0.7, 0, 0.6, 40, 1, 2, -3, 2, 0.7, 0, 0.6, 6, 1]))
+	ok(l._heads.size() == 2 and l._heads[0].basis.z.x < -0.9 and l._heads[0].basis.z.z * l._heads[1].basis.z.z < 0.0 and l._glows.size() == 1, "headlights point ahead and apart")
+	Game.world.set_lights("near")
+	await main.world.load_map("res://maps/test-town.fmap")
+	# A saved world knows a prop by its place: each has to be found there, alone.
+	var lost := []
+	for q: Dictionary in Game.map.props():
+		Game.map.knock_near(q.x, q.y, 0.1, 0.0)
+		if not Game.map.take_fallen().any(func(g: Dictionary) -> bool: return g.kind == "prop" and is_equal_approx(g.x, q.x) and is_equal_approx(g.y, q.y)): lost.append(q)
+	ok(lost.is_empty() and Game.map.props().is_empty(), "found again by its place", [lost.size(), lost.slice(0, 3)])
+	await main.world.load_map("res://maps/test-town.fmap")
 func t_bail() -> void:
 	await fresh()
 	var p := Game.player
@@ -488,10 +561,27 @@ func t_traffic() -> void:
 	run(0.2)
 	main.world.set_semantic(false)
 	for t: String in Daylight.PRESETS: main.world.set_hour(main.world.preset_hour(t)); run(0.1)
-	ok(main.world.night == 1.0 and main.world._lamp_pool.visible, "lamps at night", main.world.night)
-	ok(main.world._lights.any(func(l: OmniLight3D) -> bool: return l.visible) or main.world._lamps.is_empty(), "street lights")
+	ok(main.world.night == 1.0 and main.world._lamp_pool.visible != main.world.lights.full, "lamps at night", main.world.night)
+	ok(main.world.lights._lamps.any(func(l: SpotLight3D) -> bool: return l.visible) or main.world._lamps.is_empty(), "street lights")
 
 # ---------- input and interface ----------
+## The sliders for shade, contrast and saturation.
+func t_look() -> void:
+	await fresh()
+	Game.world.set_hour(12.0)
+	var m: StartMenu = main.menu
+	m.open(); m._go("options"); m._go("look"); m._layout()
+	await get_tree().process_frame
+	ok(m._rows.size() == 5 and not m._back.visible and m._view.position.y > m._h * 0.4, "low, with the game above", m._view)
+	var sun: float = Game.world.sun.light_energy
+	m._sel = 0; m._shift(1); m._shift(1)
+	ok(Settings.values.shade == Settings.LOOK.shade + 20 and Game.world.sun.light_energy > sun, "deeper shade")
+	m._rows[1].set.call(1.0); m._build(); m._sel = 1; m._shift(1)
+	m._rows[2].set.call(0.0)
+	ok(Settings.values.contrast == 160 and main.screen.material.get_shader_parameter("contrast") == 1.6 and main.screen.material.get_shader_parameter("saturation") == 0.0, "to the ends, not round", Settings.values.contrast)
+	m._reset_look()
+	ok(Settings.values.shade == Settings.LOOK.shade and Settings.values.saturation == 100 and absf(Game.world.sun.light_energy - sun) < 0.001, "and back")
+	m._resume()
 func _tap(at: Vector2) -> void:
 	for down: bool in [true, false]:
 		var e := InputEventScreenTouch.new()

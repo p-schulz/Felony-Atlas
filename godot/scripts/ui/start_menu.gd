@@ -121,6 +121,16 @@ func _choice(label: String, key: String, options: Array, tip := "") -> Dictionar
 	if key == "classic" and Game.running: now = Game.classic.on
 	for i in options.size(): if options[i][0] == now: at = i
 	return { "k": "value", "label": label, "value": options[at][1], "tip": tip, "off": false, "step": func(by: int) -> void: Settings.put(key, options[posmod(at + by, options.size())][0]) }
+## A gauge from Settings.RANGES: left and right move it, a click or a tap sets it.
+func _slide(label: String, key: String, tip := "") -> Dictionary:
+	var at: int = Settings.get_value(key)
+	var span: Array = Settings.RANGES[key]
+	var to := func(v: int) -> void: Settings.put(key, clampi(v, span[0], span[1]))
+	return { "k": "value", "label": label, "value": "%d %%" % at, "tip": tip, "off": false, "gauge": float(at - span[0]) / (span[1] - span[0]),
+		"step": func(by: int) -> void: to.call(at + by * 10), "set": func(t: float) -> void: to.call(roundi(lerpf(span[0], span[1], t) / 10.0) * 10) }
+func _reset_look() -> void:
+	for k: String in Settings.LOOK: Settings.put(k, Settings.LOOK[k])
+	_build()
 func _switch(label: String, key: String, tip := "") -> Dictionary: return _choice(label, key, [[false, "OFF"], [true, "ON"]], tip)
 func _own(label: String, value: String, tip: String, step: Callable) -> Dictionary: return { "k": "value", "label": label, "value": value, "tip": tip, "off": false, "step": step }
 func _fact(label: String, value: String, color := INK) -> Dictionary: return { "k": "fact", "label": label, "value": value, "color": color }
@@ -187,12 +197,14 @@ func _build() -> void:
 				_switch("BLOOD", "blood"),
 				_switch("CHRISTMAS", "xmas", "24 DECEMBER, SNOW AND LIGHTS" + (". FROM THE NEXT START" if Game.running else ""))]
 			if not Settings.touch: r.insert(5, _choice("CONTROLS", "controls", [["standard", "MOUSE"], ["turn", "TURN"]], "MOUSE: FACE THE CROSSHAIR. TURN: A AND D TURN, W AND S WALK"))
-			r.append_array([_head("PICTURE"), _switch("SHADOWS", "shadows"), _switch("GLOW", "glow", "BLOOM AND COLOUR GRADE"), _switch("PIXELS", "retro", "THE WHOLE GAME LIKE THIS MENU"), _switch("COMIC EFFECTS", "comic", "POW! INK, BIG WORDS AND A SHAKY CAMERA"),
+			r.append_array([_head("PICTURE"), _switch("SHADOWS", "shadows"), _item("CONTRAST AND COLOUR", _go.bind("look"), "SUN AND SHADE, CONTRAST, SATURATION"), _switch("GLOW", "glow", "BLOOM AND COLOUR GRADE")] + ([_choice("LAMPS", "lighting", [["full", "ALL REAL"], ["near", "NEAREST"]], "NEAREST: FASTER, LIGHT FURTHER AWAY IS PAINTED")] if RenderingServer.get_current_rendering_method() == "forward_plus" else []) + [ _switch("PIXELS", "retro", "THE WHOLE GAME LIKE THIS MENU"), _switch("COMIC EFFECTS", "comic", "POW! INK, BIG WORDS AND A SHAKY CAMERA"),
 				_head("SOUND"), _choice("VOLUME", "volume", [[0, "0"], [25, "25"], [50, "50"], [80, "80"], [100, "100"]]), _switch("SOUND", "sound"), _switch("CAR RADIO", "radio"), _switch("MENU MUSIC", "music"),
 				_return()])
 			if Game.running:
 				r.insert(-1, _head("STORY")); r.insert(-1, _item("FORGET MISSIONS", _ask.bind("START THE STORY OVER?", func() -> void: Game.story.forget(); _go_back(); _say("THE STORY BEGINS ANEW", GOLD)), "THE STORY STARTS FROM THE FIRST CALL"))
 			else: for q in r: if q.label in ["CLASSIC MODE", "TIME OF DAY", "WEATHER"]: q.tip = "FOR NEW WORLDS. SAVED ONES KEEP THEIR OWN"
+		"look": r = [_slide("SUN AND SHADE", "shade", "HOW MUCH DARKER SHADE IS THAN SUNLIGHT, BY DAY"), _slide("CONTRAST", "contrast", "OF THE WHOLE PICTURE"), _slide("SATURATION", "saturation", "0 %: BLACK AND WHITE"),
+			_item("AS IT WAS", func() -> void: _reset_look(), "BACK TO THE DEFAULTS"), _return()]
 		"status": r = _status_rows()
 		"keys":
 			r.append(_own("DEVICE", _device, "", func(by: int) -> void: _device = KEYS.keys()[posmod(KEYS.keys().find(_device) + by, KEYS.size())]))
@@ -229,7 +241,7 @@ func _map() -> Dictionary:
 	return _maps[0] if _maps else {}
 ## Pages to read: up and down scroll.
 func _reading() -> bool: return _page in ["status", "keys", "credits"]
-func _title() -> String: return { "worlds": "WORLDS", "world": "WORLD", "create": "NEW WORLD", "city": "SELECT CITY", "new": "NEW CITY", "options": "OPTIONS", "status": "STATUS", "keys": "CONTROLS", "credits": "CREDITS", "ask": "SURE?", "load": "PLEASE WAIT" }.get(_page, "")
+func _title() -> String: return { "worlds": "WORLDS", "world": "WORLD", "create": "NEW WORLD", "city": "SELECT CITY", "new": "NEW CITY", "options": "OPTIONS", "look": "LOOK", "status": "STATUS", "keys": "CONTROLS", "credits": "CREDITS", "ask": "SURE?", "load": "PLEASE WAIT" }.get(_page, "")
 
 # ---------- moving around ----------
 signal leave
@@ -302,6 +314,8 @@ func _step(by: int) -> void:
 		_sel = posmod(_sel + by, _rows.size())
 		if _can(_sel): break
 	_follow()
+const GAUGE := 60.0
+func _gauge_x() -> float: return _view.end.x - 4.0 - 8.0 * 8.0 - GAUGE
 func _shift(by: int) -> void:
 	if not _can(_sel) or _rows[_sel].k != "value": return
 	_rows[_sel].step.call(by)
@@ -362,11 +376,14 @@ func _gui_input(e: InputEvent) -> void:
 			_press = Vector2.INF
 			if _dragged or stray: return
 			_leave_edit()
-			if _title() and _page != "ask" and q.y < 30.0 and q.x > _view.end.x - 60.0: _go_back(); return
+			if _title() and _page != "ask" and q.y < _view.position.y - 6.0 and q.y > _view.position.y - 30.0 and q.x > _view.end.x - 60.0: _go_back(); return
 			var i := _row_at(q)
 			if i < 0: return
 			_sel = i
-			if _rows[i].k == "value": _shift(-1 if q.x < _view.end.x - _rows[i].value.length() * 8.0 - 8.0 and q.x > _view.get_center().x else 1)
+			if _rows[i].has("gauge") and absf(q.x - _gauge_x() - GAUGE / 2.0) < GAUGE / 2.0 + 4.0:
+				_rows[i].set.call(clampf((q.x - _gauge_x()) / GAUGE, 0.0, 1.0)); _note = ""
+				_beep("menu_move"); _build()
+			elif _rows[i].k == "value": _shift(-1 if q.x < _view.end.x - _rows[i].value.length() * 8.0 - 8.0 and q.x > _view.get_center().x else 1)
 			else: _enter()
 		elif e.button_index == MOUSE_BUTTON_RIGHT and e.pressed: _go_back()
 	accept_event()
@@ -453,6 +470,9 @@ func _place_rows() -> void:
 	if _page == "main":
 		var top := 12.0 + _logo_scale() * 17.0 + 8.0
 		_view = Rect2(_w / 2 - 110, top + maxf(0.0, (_h - 28.0 - top - tall) * 0.4), 220, minf(tall, _h - 28.0 - top))
+	elif _page == "look":          # low, so that the game shows above it
+		var w := minf(_w - 24.0, 320.0)
+		_view = Rect2((_w - w) / 2 + 6.0, maxf(36.0, _h - 40.0 - tall), w - 12.0, minf(tall, _h - 76.0))
 	elif _page in ["ask", "load"]: _view = Rect2(_w / 2 - 110, _h / 2 + 12.0, 220, tall)
 	else:
 		var w := minf(_w - 24.0, 380.0)
@@ -478,6 +498,7 @@ func _process(dt: float) -> void:
 	if not visible: return
 	_t += minf(dt, 0.1)
 	_place_edits()
+	_back.visible = not (_page == "look" and Game.running); _tube.visible = _back.visible
 	var m: ShaderMaterial = _back.material
 	m.set_shader_parameter("t", _t); m.set_shader_parameter("paused", Game.running)
 	_sheet.queue_redraw(); _logo.queue_redraw()
@@ -569,12 +590,13 @@ func _draw_logo() -> void:
 	m.set_shader_parameter("glint", fmod(_t, 5.0) * 60.0 - 10.0)
 func _draw_panel() -> void:
 	var r := _view.grow_individual(6, 0, 6, 0)
-	var all := Rect2(r.position.x - 5, 6, r.size.x + 10, _h - 42.0)
+	var top := _view.position.y - 30.0
+	var all := Rect2(r.position.x - 5, top, r.size.x + 10, _view.end.y + 4.0 - top)
 	_bevel(all, STEEL)
-	_bevel(Rect2(r.position.x - 1, 31, r.size.x + 2, _h - 71.0), Color(0.055, 0.06, 0.09), false, 1.0)
-	for x: float in [all.position.x + 5, all.end.x - 8]: for y: float in [11.0, all.end.y - 6]: _box(x, y, 2, 2, STEEL.darkened(0.6)); _box(x, y, 1, 1, STEEL.lightened(0.5))
-	_tx(Vector2(r.position.x + 8, 11), _title(), GOLD, 2.0 if _w > 330 else 1.0)
-	_tx(Vector2(r.end.x - 8, 15), "BACK", INK if fmod(_t, 1.2) < 0.9 else FIRE, 1.0, 1.0)
+	_bevel(Rect2(r.position.x - 1, top + 25, r.size.x + 2, _view.end.y - top - 25.0), Color(0.055, 0.06, 0.09), false, 1.0)
+	for x: float in [all.position.x + 5, all.end.x - 8]: for y: float in [top + 5.0, all.end.y - 6]: _box(x, y, 2, 2, STEEL.darkened(0.6)); _box(x, y, 1, 1, STEEL.lightened(0.5))
+	_tx(Vector2(r.position.x + 8, top + 5), _title(), GOLD, 2.0 if _w > 330 else 1.0)
+	_tx(Vector2(r.end.x - 8, top + 9), "BACK", INK if fmod(_t, 1.2) < 0.9 else FIRE, 1.0, 1.0)
 func _draw_row(q: Dictionary, y: float, on: bool, hot: Color) -> void:
 	var a := _view.position.x
 	var b := _view.end.x
@@ -593,6 +615,10 @@ func _draw_row(q: Dictionary, y: float, on: bool, hot: Color) -> void:
 		"value":
 			if on: _box(a, y, b - a, _tall(q), Color(0.35, 0.08, 0.06)); _car(a + 2, ty)
 			_tx(Vector2(a + 18, ty), q.label, c)
+			if q.has("gauge"):
+				_box(_gauge_x(), ty + 3, GAUGE, 2, Color("1f2230"))
+				_box(_gauge_x(), ty + 3, GAUGE * q.gauge, 2, c if on else Color("8fd0ff"))
+				_box(_gauge_x() + roundf((GAUGE - 3) * q.gauge), ty, 3, 8, INK)
 			_tx(Vector2(b - 4, ty), "<%s>" % q.value if on else q.value + " ", c if on else Color("8fd0ff"), 1.0, 1.0)
 		"field":
 			_tx(Vector2(a + 18, y + _tall(q) - 25.0), q.label, c)

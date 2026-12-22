@@ -24,6 +24,14 @@ public:
 	double night = 0, time = 0, rain = 0;
 	double size = 1;                            // of road vehicles: their L, W, H already have it, their details follow
 	bool semantic = false;
+	// Headlights, tail lights and sirens of the nearest `native` vehicles become real lights of the
+	// engine (LIGHT_STRIDE floats each: kind, x, y, h, yaw, half width, range, own); the others
+	// throw painted light on the ground.
+	enum LightKind { L_HEAD, L_TAIL, L_BRAKE, L_RED, L_BLUE };
+	static const int LIGHT_STRIDE = 8;
+	int native = 0;
+	const Body *own = nullptr;                  // the player's: always the first
+	std::vector<float> lights;
 
 	void begin();
 	void vehicle(const Body &v, double alpha);
@@ -31,8 +39,11 @@ public:
 	void limp(const Person &p, const Ragdoll &r);
 	void lamps(const TrafficSim &sim);
 	void signals(const TrafficGraph &T);        // poles and housings, once
+	void finish();                              // after everyone: hands out the lights
 
 private:
+	struct Lit { double d2; Mat34 beam, glow, siren; float glow_rgb[3], siren_rgb[3]; bool head, wail; float real[2][LIGHT_STRIDE], wailing[LIGHT_STRIDE]; };
+	std::vector<Lit> lit;
 	std::vector<VehiclePart> parts;
 	void dress(const Person &p, const V3 *at, const V3 *sole, const V3 &foot, bool umbrella);
 	bool near(double x, double y, double pad) const;

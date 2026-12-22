@@ -19,6 +19,7 @@ var districts: Dictionary
 var minimap: Texture2D
 var half := 300.0
 var weather := Weather.new()
+var lights := CityLights.new()
 var light: Daylight
 var hour := 13.0
 var day := 1                       # counts the midnights
@@ -36,19 +37,16 @@ var clock := 0.0                   # for shaders, wraps
 
 var _tiles := Node3D.new()
 var _trees: Array[MeshInstance3D] = []
+var _broken := {}                  # lamps that were run over
 var _tween := { }
 var _key := ""
 var _lamps := PackedFloat32Array() # x, y, h, H per street lamp
-var _dead := {}
 var _lamp_pool: MultiMeshInstance3D
 var _lamp_halo: MultiMeshInstance3D
 var _neon_pool: MultiMeshInstance3D
 var _tree_lights: MeshInstance3D
 var _rain: MeshInstance3D
 var _snow: MeshInstance3D
-var _lights: Array[OmniLight3D] = []
-var _head := SpotLight3D.new()
-var _lights_at := -1.0
 
 static func to_godot(x: float, y: float, h: float) -> Vector3: return Vector3(x, h, -y)
 
@@ -56,13 +54,7 @@ func _ready() -> void:
 	add_child(_tiles)
 	_rain = _drops(12000 if Settings.light else 24000, true)
 	_snow = _drops(7000 if Settings.light else 14000, false)
-	for i: int in Settings.get_value("lights"):
-		var l := OmniLight3D.new()
-		l.light_color = Color("ffc879"); l.omni_range = 28.0; l.omni_attenuation = 1.6; l.light_energy = 0.0; l.visible = false
-		_lights.append(l); add_child(l)
-	_head.light_color = Color("fff1d6"); _head.spot_range = 55.0; _head.spot_attenuation = 1.3; _head.spot_angle = rad_to_deg(0.6); _head.spot_angle_attenuation = 1.4
-	_head.visible = false
-	add_child(_head)
+	add_child(lights)
 
 func _drops(n: int, lines: bool) -> MeshInstance3D:
 	var r := RandomNumberGenerator.new()
@@ -152,7 +144,7 @@ func load_map(file: String) -> bool:
 
 func clear() -> void:
 	for c in _tiles.get_children(): c.queue_free()
-	_trees.clear(); _dead.clear()
+	_trees.clear(); _broken.clear(); lights.setup(PackedFloat32Array(), false)
 	for o: Node in [_lamp_pool, _lamp_halo, _neon_pool, _tree_lights]: if o: o.queue_free()
 	_lamp_pool = null; _lamp_halo = null; _neon_pool = null; _tree_lights = null
 	map = null; objects = {}; districts = {}
@@ -276,20 +268,22 @@ func step(dt: float) -> void:
 
 func apply_lighting() -> void:
 	var w := weather
-	var key := "%d|%d|%.3f|%.3f|%.3f|%.2f|%s|%s" % [roundi(hour * 240.0), doy, w.rain, w.fog, w.snow, w.cover, glow, semantic]
+	var key := "%d|%d|%.3f|%.3f|%.3f|%.2f|%s|%s|%d" % [roundi(hour * 240.0), doy, w.rain, w.fog, w.snow, w.cover, glow, semantic, Settings.get_value("shade")]
 	if key == _key: return
 	_key = key
 	light = Daylight.at(Daylight.sun_position(lat, hour, doy), w.rain, w.fog, w.snow, w.cover)
 	var l := light
 	night = l.dark
 	sun.light_color = l.sun_color.linear_to_srgb()
-	sun.light_energy = 0.0 if semantic else l.sun_intensity / PI
+	# Shade: less light from the sky and a little more from the sun, by day.
+	var shade := lerpf(Settings.get_value("shade") / 100.0, 1.0, night)
+	sun.light_energy = 0.0 if semantic else l.sun_intensity / PI * pow(shade, 0.6)
 	# Compatibility adds a shadowed light after tone mapping, where it counts for more.
 	if compat and sun.shadow_enabled: sun.light_energy *= 0.32
 	sun.visible = sun.light_energy > 0.001
 	sun.look_at_from_position(l.dir * 100.0, Vector3.ZERO, Vector3.UP if absf(l.dir.y) < 0.999 else Vector3.FORWARD)
 	var rs := RenderingServer
-	var k := l.hemi_intensity / PI
+	var k := l.hemi_intensity / PI / shade
 	rs.global_shader_parameter_set("lx_sky", Vector3(l.hemi_sky.r, l.hemi_sky.g, l.hemi_sky.b) * k)
 	rs.global_shader_parameter_set("lx_ground", Vector3(l.hemi_ground.r, l.hemi_ground.g, l.hemi_ground.b) * k)
 	rs.global_shader_parameter_set("lx_night", night)
@@ -313,6 +307,7 @@ func apply_lighting() -> void:
 	env.glow_hdr_threshold = 1.3 - 0.35 * night
 	var lit := night > 0.15 and not semantic
 	for o: Node3D in [_lamp_pool, _lamp_halo, _neon_pool]: if o: o.visible = lit
+	if _lamp_pool and lights.full: _lamp_pool.visible = false      # painted light, where there is no real one
 	if _tree_lights: _tree_lights.visible = night > 0.12 and not semantic
 	if _lamp_halo: (_lamp_halo.material_override as ShaderMaterial).set_shader_parameter("strength", minf(1.0, night))
 	lighting_changed.emit()
@@ -337,43 +332,33 @@ func _update_drops() -> void:
 # ---------- what the player changes ----------
 func set_shadows(on: bool) -> void:
 	sun.shadow_enabled = on
+	lights.shadows = on
 	_key = ""
 	apply_lighting()
+## The sign of a food stand that is gone lights nothing any more.
+func neon_off(x: float, y: float) -> void:
+	var neon: Array = objects.get("neon", [])
+	for i in range(0, neon.size(), 4):
+		if Vector2(neon[i] - x, neon[i + 1] - y).length() < 3.0 and _neon_pool and package: _neon_pool.multimesh.set_instance_transform(i / 4, Transform3D(Basis.from_scale(Vector3.ONE * 1e-4), Vector3(0, -500, 0)))
 func set_trees_visible(on: bool) -> void: for t in _trees: t.visible = on
 func set_semantic(on: bool) -> void: semantic = on; apply_lighting()
 func lamp_off(i: int) -> void:
 	if i < 0 or not _lamp_pool: return
-	_dead[i] = true
-	_lights_at = -1.0
+	_broken[i] = true
+	lights.lamp_off(i)
 	for o: MultiMeshInstance3D in [_lamp_pool, _lamp_halo]: o.multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * 1e-4), Vector3(0, -500, 0)))
 
-## The nearest street lamps as real lights, and the headlights of the player's car (or null).
-func update_lights(car: CarBody) -> void:
-	var on := night > 0.05 and not semantic
-	if clock > _lights_at or clock < _lights_at - 1.0:
-		_lights_at = clock + 0.2
-		var best: Array[Vector2] = []            # distance, index
-		if on:
-			@warning_ignore("integer_division")
-			for i in _lamps.size() / 4:
-				var dx := _lamps[i * 4] - focus.x
-				var dy := _lamps[i * 4 + 1] + focus.z
-				var d := dx * dx + dy * dy
-				if d < 32400.0 and not _dead.has(i): best.append(Vector2(d, i))
-			best.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.x < b.x)
-		for j in _lights.size():
-			_lights[j].visible = j < best.size()
-			if j < best.size():
-				var i := int(best[j].y)
-				_lights[j].position = to_godot(_lamps[i * 4], _lamps[i * 4 + 1], _lamps[i * 4 + 2] + _lamps[i * 4 + 3] - 0.4)
-				_lights[j].light_energy = 22.0 / PI * night
-	_head.visible = on and car != null
-	if _head.visible:
-		var c := cos(car.yaw)
-		var s := sin(car.yaw)
-		var f := car.L / 2
-		_head.look_at_from_position(to_godot(car.x + c * f, car.y + s * f, car.h + 0.9), to_godot(car.x + c * (f + 20), car.y + s * (f + 20), car.h - 0.5))
-		_head.light_energy = 20.0 / PI * night
+func update_lights() -> void:
+	lights.set_night(0.0 if semantic else night)
+	lights.update(clock, focus)
+## "full": all lamps and headlights are lights of the engine, "near": those next to the player.
+func set_lights(mode: String) -> void:
+	if _lamp_pool: for i in _lamp_pool.multimesh.instance_count: _lamp_pool.multimesh.set_instance_color(i, Color.WHITE)
+	lights.painted = _lamp_pool.multimesh if _lamp_pool else null
+	lights.setup(_lamps, mode == "full" and RenderingServer.get_current_rendering_method() == "forward_plus")
+	for i: int in _broken: lights.lamp_off(i)
+	_key = ""
+	apply_lighting()
 
 func district_at(x: float, y: float) -> int:
 	if districts.is_empty(): return -1

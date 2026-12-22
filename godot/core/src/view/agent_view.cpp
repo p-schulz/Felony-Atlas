@@ -1,4 +1,6 @@
 #include "agent_view.h"
+#include <algorithm>
+#include <array>
 
 namespace osmcore {
 namespace {
@@ -57,7 +59,7 @@ const char *const AgentView::POOL_NAMES[POOLS] = { "paint", "cabin", "glass", "d
 	"hair", "hair_long", "hat", "bag", "skirt", "umbrella", "lamp",
 	"beam", "glare", "glow", "shadow", "sig_pole", "sig_head" };
 
-void AgentView::begin() { for (int p = 0; p < P_SIG_POLE; p++) pools[p].data.clear(); }
+void AgentView::begin() { for (int p = 0; p < P_SIG_POLE; p++) pools[p].data.clear(); lit.clear(); lights.clear(); }
 bool AgentView::near(double x, double y, double pad) const { return cull_r <= 0 || sq(x - cull_x) + sq(y - cull_y) <= sq(cull_r + pad); }
 void AgentView::push(Pool p, const Mat34 &m, const float *c, float a, const float *custom) {
 	auto &d = pools[p].data;
@@ -111,24 +113,40 @@ void AgentView::vehicle(const Body &body, double alpha) {
 	push(P_SHADOW, sm, white.c);
 	const float hw = W / 2 - 0.3f;
 	auto light = [&](Pool p, float x, float y, float z, float sx, float sz, float r, float g, float b) { const float c[3] = { r, g, b }; push(p, mul(base, box_at(x, y, z, sx, 1, sz)), c); };
+	Lit l{};
+	l.d2 = &body == own ? -1 : sq(body.x - cull_x) + sq(body.y - cull_y);
+	const double cy = std::cos(body.yaw), sy = std::sin(body.yaw), hl = body.L / 2;
+	const float mine = &body == own ? 1.f : 0.f;
+	auto real = [&](LightKind kind, double fwd, double up, double range) { return std::array<float, LIGHT_STRIDE>{ float(kind), float(body.x + cy * fwd), float(body.y + sy * fwd), float(body.h + std::sin(body.pitch) * fwd + up), float(body.yaw), float(body.W / 2 - 0.3 * k), float(range), mine }; };
+	auto put = [](float *to, const std::array<float, LIGHT_STRIDE> &a) { std::copy(a.begin(), a.end(), to); };
 	if (night > 0.15 && !v.lights_off && !v.wreck) {
+		l.head = true;
 		const float len = v.rail ? 36.f : v.type == VType::Bus || v.type == VType::Truck ? 30.f : v.type == VType::Tank ? 22.f : 26.f;
-		light(P_BEAM, L / 2 + len / 2 - 0.4f, 0.07f, 0, len, std::max(10.f, W * 6.f), 1, 1, 1);
+		l.beam = mul(base, box_at(L / 2 + len / 2 - 0.4f, 0.07f, 0, len, 1, std::max(10.f, W * 6.f)));
+		put(l.real[0], real(L_HEAD, hl - 0.1, 0.7 * k, len * 1.6));
+		put(l.real[1], real(v.brake ? L_BRAKE : L_TAIL, -hl - 0.35, 0.7 * k, v.brake ? 6.5 : 4));
 		for (int sd : { -1, 1 }) {
 			light(P_GLARE, L / 2 + 0.25f, 0.75f, sd * hw, 1.5f, 1.5f, 2.2f, 2.0f, 1.6f);
 			if (v.brake) light(P_GLARE, -L / 2 - 0.1f, 0.85f, sd * hw, 0.8f, 0.8f, 2.6f, 0.18f, 0.08f);
 			else light(P_GLARE, -L / 2 - 0.1f, 0.85f, sd * hw, 0.8f, 0.8f, 1.2f, 0.08f, 0.04f);
 		}
-		if (v.brake) light(P_GLOW, -L / 2 - 1.1f, 0.06f, 0, 3.4f, W * 1.6f, 0.9f, 0.06f, 0.03f);
-		else light(P_GLOW, -L / 2 - 1.1f, 0.06f, 0, 3.4f, W * 1.6f, 0.36f, 0.025f, 0.015f);
+		l.glow = mul(base, box_at(-L / 2 - 1.1f, 0.06f, 0, 3.4f, 1, W * 1.6f));
+		const float g[2][3] = { { 0.36f, 0.025f, 0.015f }, { 0.9f, 0.06f, 0.03f } };
+		std::copy(g[v.brake ? 1 : 0], g[v.brake ? 1 : 0] + 3, l.glow_rgb);
 	}
 	// Police lights: red and blue light thrown around the car while the siren is on (the
 	// materials fade with the night).
 	if (v.siren && !v.wreck) {
 		const float k = float(0.35 + 0.65 * night), H = float(v.H);
-		if (phase) { light(P_GLOW, 0, 0.06f, -1.2f, 13, 13, 0.25f * k, 0.4f * k, 1.6f * k); light(P_GLARE, 0, H + 0.15f, -0.35f, 2.2f, 2.2f, 0.6f, 0.9f, 3); }
-		else { light(P_GLOW, 0, 0.06f, 1.2f, 13, 13, 1.6f * k, 0.12f * k, 0.12f * k); light(P_GLARE, 0, H + 0.15f, 0.35f, 2.2f, 2.2f, 3, 0.3f, 0.3f); }
+		l.wail = true;
+		l.siren = mul(base, box_at(0, 0.06f, phase ? -1.2f : 1.2f, 13, 1, 13));
+		const float c[2][3] = { { 1.6f * k, 0.12f * k, 0.12f * k }, { 0.25f * k, 0.4f * k, 1.6f * k } };
+		std::copy(c[phase ? 1 : 0], c[phase ? 1 : 0] + 3, l.siren_rgb);
+		put(l.wailing, real(phase ? L_BLUE : L_RED, 0, body.H + 0.7, 17));
+		if (phase) { light(P_GLARE, 0, H + 0.15f, -0.35f, 2.2f, 2.2f, 0.6f, 0.9f, 3); }
+		else { light(P_GLARE, 0, H + 0.15f, 0.35f, 2.2f, 2.2f, 3, 0.3f, 0.3f); }
 	}
+	if (l.head || l.wail) lit.push_back(l);
 }
 
 namespace {
@@ -234,10 +252,24 @@ void AgentView::dress(const Person &p, const V3 *at, const V3 *sole, const V3 &f
 	}
 }
 
+void AgentView::finish() {
+	std::sort(lit.begin(), lit.end(), [](const Lit &a, const Lit &b) { return a.d2 < b.d2; });
+	const float white[3] = { 1, 1, 1 };
+	for (size_t i = 0; i < lit.size(); i++) {
+		const Lit &l = lit[i];
+		if (int(i) < native && !semantic) {
+			if (l.head) lights.insert(lights.end(), &l.real[0][0], &l.real[0][0] + 2 * LIGHT_STRIDE);
+			if (l.wail) lights.insert(lights.end(), l.wailing, l.wailing + LIGHT_STRIDE);
+			continue;
+		}
+		if (l.head) { push(P_BEAM, l.beam, white); push(P_GLOW, l.glow, l.glow_rgb); }
+		if (l.wail) push(P_GLOW, l.siren, l.siren_rgb);
+	}
+}
 void AgentView::lamps(const TrafficSim &sim) {
 	const Rgb off = hex(0x1d1d1d), red = hex(0xff2a1a), amber = hex(0xffb000), green = hex(0x2bff6a), sem = hex(0xfaaa1e);
 	for (const SignalHead &h : sim.T.heads) {
-		if (!near(h.x, h.y, 2)) continue;
+		if (h.down || !near(h.x, h.y, 2)) continue;
 		const int st = sim.head_state(h);
 		const float x = float(h.x + std::cos(h.yaw) * 0.16), z = float(-(h.y + std::sin(h.yaw) * 0.16)), cy = float(h.h + (h.ped ? 2.45 : 3.1)), r = h.ped ? 0.17f : 0.2f;
 		auto lamp = [&](float o, bool on, const Rgb &c) { push(P_LAMP, box_at(x, cy + o, z, r, r, r), semantic ? sem.c : on ? c.c : off.c); };
@@ -249,6 +281,7 @@ void AgentView::signals(const TrafficGraph &T) {
 	const float white[3] = { 1, 1, 1 };
 	pools[P_SIG_POLE].data.clear(); pools[P_SIG_HEAD].data.clear();
 	for (const SignalHead &h : T.heads) {
+		if (h.down) continue;
 		push(P_SIG_POLE, box_at(float(h.x), float(h.h), float(-h.y), 1, h.ped ? 2.75f : 3.6f, 1), white);
 		push(P_SIG_HEAD, mul(pose(h.x, h.y, h.h + (h.ped ? 2.45 : 3.1), h.yaw, 0, 1), h.ped ? box_at(0, 0, 0, 0.24f, 0.62f, 0.32f) : box_at(0, 0, 0, 0.28f, 0.9f, 0.34f)), white);
 	}
