@@ -90,9 +90,10 @@ These were open. They are defaults, not verdicts; change them if you disagree.
   rocket launcher, flamethrower; first aid and body armour. They lie around the city (orange and green dots on the minimap).
   Pistol and submachine gun work from the wheel. From heat 3 officers shoot.
 - Keys: 1 to 9 and 0 choose a weapon, the middle mouse button or ` (left of 1) takes the next one. Gamepad on foot: LB and RB. Touch: Arms.
-- Story: `godot/story/story.json` holds characters, factions and 15 missions in three acts with two decisions and two endings;
+- Story: `godot/story/story.json` holds characters, factions and 19 missions in three acts with two decisions and two endings;
   `scripts/game/story.gd` plays it, [story.md](story.md) is the readable script (`node tools/story-doc.mjs`). The phone asks who
-  is calling; "Odd jobs" are the jobs of the original. Needs classic mode. Progress is kept; the start menu can forget it.
+  is calling and shows the standing with every faction; `min` and `max` in a mission say which standing it needs, odd jobs
+  raise or lower it. "Odd jobs" are the jobs of the original. Needs classic mode. Progress is kept; the start menu can forget it.
 - `tests/people.tscn` draws a line-up of people, `-- limp=60` as ragdolls, `-- armed=rifle` the player with a weapon.
 
 ## Not verified: needs a real machine
@@ -110,7 +111,6 @@ Everything so far ran in a container without a graphics card. In this order:
 
 ## Known gaps
 
-- Faction standing is counted and shown, but so far only the decisions change which missions come.
 - Limbs of ragdolls do not collide with each other or with other bodies.
 - No selection of a rectangle on a map; places are squares around a point.
 - Engines, voices and music are synthesised; no one with ears has judged the mix yet. Real recordings can replace any file (`docs/building.md`).
@@ -124,4 +124,4 @@ Everything is on the branch `claude/blissful-mendel-yly3xq`. Start with:
 godot --headless --path godot res://tests/tests.tscn
 ```
 
-It should end with `253 checks, 0 failed`. Then open the editor, press F5 and go through the list above.
+It should end with `302 checks, 0 failed`. Then open the editor, press F5 and go through the list above.

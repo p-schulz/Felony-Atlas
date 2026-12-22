@@ -1,11 +1,14 @@
 class_name Story
 ## Plays story/story.json: characters call at the booth, their missions run as jobs with steps of
 ## the types go, steal, deliver, wreck, chase, take_out, survive, lose_heat and choice. Places are
-## picked in whatever city is loaded. Progress is kept in user://story.cfg.
+## picked in whatever city is loaded. What a mission needs: `needs` and `unless` (missions, flags),
+## `min` and `max` (standing with factions, -10 to 10; odd jobs raise it). Progress is kept in user://story.cfg.
 
 const FILE := "res://story/story.json"
 const SAVE := "user://story.cfg"
 const COLORS := { "pickup": Jobs.PICKUP, "drop": Jobs.DROP, "check": Jobs.CHECK, "car": Jobs.CAR, "foe": 0xff5ad0 }
+
+const ODD := { "parcel": "couriers", "car": "garage", "run": "ring" }   # whom an odd job pleases
 
 static var data := {}
 var done := {}                     # missions and flags
@@ -40,20 +43,54 @@ static func character(who: String) -> Array:
 func available() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for m: Dictionary in data.missions:
-		if not done.has(m.id) and m.needs.all(func(n: String) -> bool: return done.has(n)): out.append(m)
+		if _due(m) and lacks(m).is_empty(): out.append(m)
 	return out
+func _due(m: Dictionary) -> bool:
+	return not done.has(m.id) and m.needs.all(func(n: String) -> bool: return done.has(n)) and not m.get("unless", []).any(func(n: String) -> bool: return done.has(n))
+## The factions whose opinion of the player stands in the way of a mission.
+func lacks(m: Dictionary) -> Array[String]:
+	var out: Array[String] = []
+	for f: String in m.get("min", {}): if rep[f] < m.min[f]: out.append(f)
+	for f: String in m.get("max", {}): if rep[f] > m.max[f]: out.append(f)
+	return out
+## The odd job that brings a waiting mission closer, those of the main story first: { kind, m, f }.
+func favour() -> Dictionary:
+	var best := {}
+	for m: Dictionary in data.missions:
+		if not _due(m): continue
+		for f in lacks(m):
+			var kind: Variant = ODD.find_key(f)
+			if kind and m.get("min", {}).has(f) and (best.is_empty() or best.m.get("optional", false) and not m.get("optional", false)): best = { "kind": kind, "m": m, "f": f }
+	return best
+func earn(f: String, n: int) -> void: rep[f] = clampi(rep[f] + n, -10, 10)
+## An odd job is over: its client thinks better or worse of the player.
+func odd_job(kind: String, well: bool) -> void:
+	var f: String = ODD[kind]
+	var before := available()
+	earn(f, 1 if well else -1)
+	_save()
+	var text := "%s %+d" % [data.factions[f].name, 1 if well else -1]
+	for m in available(): if m not in before and Game.classic.on: text += " · new call: " + m.title
+	Bus.note.emit(text)
+func standing() -> String:
+	return " · ".join(data.factions.keys().map(func(f: String) -> String: return "%s %+d" % [data.factions[f].name, rep[f]]))
 
 # ---------- the phone ----------
 ## Someone picks up: who wants something, or an odd job.
 func pick_up() -> void:
 	var list := available() if Game.classic.on else [] as Array[Dictionary]
-	if list.is_empty(): Game.jobs.answer(); return
-	list = list.slice(0, 3)
+	var wish := favour() if Game.classic.on else {}
+	if list.is_empty() and wish.is_empty(): Game.jobs.answer(); return
+	# The main story first, so that side missions cannot crowd it out.
+	var main := list.filter(func(m: Dictionary) -> bool: return not m.get("optional", false))
+	list = (main + list.filter(func(m: Dictionary) -> bool: return m.get("optional", false))).slice(0, 3)
 	var names: Array = list.map(func(m: Dictionary) -> String: return "%s: %s" % [character(m.giver)[0], m.title])
+	if wish: names.append("Odd job for %s · standing %d of %d for \"%s\"" % [data.factions[wish.f].name, rep[wish.f], int(wish.m.min[wish.f]), wish.m.title])
 	names.append("Odd jobs")
 	ask("Who is calling?", names, func(i: int) -> void:
 		if i < list.size(): start(list[i])
-		else: Game.jobs.answer(), true)
+		else: Game.jobs.answer(wish.kind if wish and i == list.size() else ""), true)
+	asking.sub = standing()
 func ask(text: String, options: Array, pick: Callable, phone := false) -> void:
 	asking = { "text": text, "options": options, "pick": pick, "phone": phone, "at": 0 }
 func choose(i: int) -> void:
@@ -265,7 +302,7 @@ func _complete() -> void:
 	var words: Array[String] = []
 	for f: String in job.rep:
 		var n := int(job.rep[f])
-		if n: rep[f] += n; words.append("%s %+d" % [data.factions[f].name, n])
+		if n: earn(f, n); words.append("%s %+d" % [data.factions[f].name, n])
 	for id: String in m.get("give", {}):
 		if id == "vest": Game.classic.armour = 100.0
 		elif id == "medkit": Game.classic.health = 100.0

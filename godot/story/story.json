@@ -82,7 +82,7 @@
       "gripe": [["garage", "How does one fail to break a car? People do it every day by accident."]]
     },
     {
-      "id": "ringleader", "act": 2, "title": "Ringleader", "giver": "runner", "needs": ["three_lights", "return_to_sender"], "reward": 800, "rep": { "ring": 2 },
+      "id": "ringleader", "min": { "ring": 1 }, "act": 2, "title": "Ringleader", "giver": "runner", "needs": ["three_lights", "return_to_sender"], "reward": 800, "rep": { "ring": 2 },
       "summary": "One of the Ring drives for the Cartographers. Dex wants the car off the road, with their own rules about fairness suspended.",
       "intro": [["runner", "Somebody in my crew drives maps around for the beige people. Behind my back. In my colours."], ["runner", "They just set off {at}. Run them down. The car, I mean. Mostly the car."]],
       "steps": [
@@ -119,7 +119,7 @@
       "gripe": [["ilse", "Take your time. I have your file and all night."]]
     },
     {
-      "id": "house_call", "act": 2, "title": "House Call", "giver": "dispatch", "needs": ["night_shift"], "reward": 900, "rep": { "couriers": 2, "cartographers": -2 }, "give": { "shotgun": 16, "vest": 1 },
+      "id": "house_call", "min": { "couriers": 4 }, "act": 2, "title": "House Call", "giver": "dispatch", "needs": ["night_shift"], "reward": 900, "rep": { "couriers": 2, "cartographers": -2 }, "give": { "shotgun": 16, "vest": 1 },
       "summary": "The Cartographers come to clear Rosa's street, which on paper is already a park.",
       "intro": [["dispatch", "Falk. Five gentlemen with a plan are measuring my office. {at}. They brought paint."], ["dispatch", "I am not leaving this chair. So hurry."]],
       "steps": [
@@ -130,7 +130,7 @@
       "gripe": [["dispatch", "I am fine. The office is not. Come back with a better plan than theirs."]]
     },
     {
-      "id": "heavy_goods", "act": 2, "title": "Heavy Goods", "giver": "garage", "needs": ["house_call"], "reward": 1000, "rep": { "garage": 2 }, "give": { "rifle": 90 },
+      "id": "heavy_goods", "min": { "garage": 2 }, "act": 2, "title": "Heavy Goods", "giver": "garage", "needs": ["house_call"], "reward": 1000, "rep": { "garage": 2 }, "give": { "rifle": 90 },
       "summary": "To open houses that do not exist, one needs weight. Kessler wants a lorry, and the police want it back.",
       "intro": [["garage", "The houses with the Atlas have good doors. I know a key. It weighs nine tonnes."], ["garage", "A {car}, {at}. It will be missed at once. Drive accordingly."]],
       "steps": [
@@ -176,7 +176,7 @@
       "gripe": [["dispatch", "I have copies. Of course I have copies. Again."]]
     },
     {
-      "id": "the_long_lap", "act": 3, "title": "The Long Lap", "giver": "runner", "needs": ["ringleader", "legend"], "optional": true, "reward": 1500, "rep": { "ring": 3 }, "give": { "rocket": 4 },
+      "id": "the_long_lap", "min": { "ring": 4 }, "act": 3, "title": "The Long Lap", "giver": "runner", "needs": ["ringleader", "legend"], "optional": true, "reward": 1500, "rep": { "ring": 3 }, "give": { "rocket": 4 },
       "summary": "Optional. Dex's race through the whole city, with police. Whoever wins gets the Ring's good will and what lies in Dex's boot.",
       "intro": [["runner", "The Long Lap. Once a year. Six lights, whole city, and I called the police myself so it gets interesting."], ["runner", "First light {at}. Try to make me work."]],
       "steps": [
@@ -189,6 +189,51 @@
       ],
       "outro": [["runner", "You won. I am going to say that once."], ["runner", "In my boot is a rocket launcher. Do not ask. It came with the boot."]],
       "gripe": [["runner", "Next year. Or in ten minutes, I have nothing on."]]
+    },
+    {
+      "id": "night_mail", "min": { "couriers": 6 }, "act": 3, "title": "Night Mail", "giver": "dispatch", "needs": ["house_call"], "optional": true, "reward": 1200, "rep": { "couriers": 1 }, "give": { "vest": 1, "smg": 120 },
+      "summary": "Only for someone Rosa trusts without reservation. Three letters to people the Cartographers have erased, telling them that they still exist.",
+      "intro": [["dispatch", "This is not on the books, Falk. I would not ask anybody else. I would not even ask you, last month."], ["dispatch", "Three letters. Three people who are not on the map any more. The first is {at}."]],
+      "steps": [
+        { "type": "go", "label": "First letter", "near": [120, 260], "pace": 5, "extra": 50, "color": "drop" },
+        { "type": "go", "label": "Second letter", "near": [120, 260], "pace": 5, "extra": 40, "color": "drop", "say": [["dispatch", "Next one {at}. She will offer you soup. No time for soup."]] },
+        { "type": "go", "label": "Third letter", "near": [120, 260], "r": 14, "color": "drop", "done": [["self", "Beige coats at the door. They read other people's mail as well."]] },
+        { "type": "take_out", "here": true, "n": 4, "faction": "cartographers", "guns": ["pistol", "smg"], "label": "Clear the doorstep" }
+      ],
+      "outro": [["dispatch", "All three wrote back. One of them is moving in upstairs. I have a tenant, Falk."]],
+      "gripe": [["dispatch", "Letters are patient. I am slightly less so."]]
+    },
+    {
+      "id": "family_discount", "min": { "garage": 5 }, "act": 3, "title": "Family Discount", "giver": "garage", "needs": ["heavy_goods"], "optional": true, "reward": 1600, "rep": { "garage": 1 }, "give": { "flame": 260 },
+      "summary": "Only for Kessler's best people. The one car Kessler ever regretted selling is back in the city.",
+      "intro": [["garage", "I tell this to family. I have no family, so I tell you."], ["garage", "In 1991 I sold a car. A {car}. It is back. It stands {at}, and I have not slept."]],
+      "steps": [
+        { "type": "steal", "label": "Get Kessler's {car}", "done": [["self", "In the ashtray: a photo of Kessler. With hair."]] },
+        { "type": "deliver", "label": "Bring the car home", "near": [250, 460], "pace": 7, "extra": 60, "heat": 2.2, "say": [["garage", "Home is {at}. Not a scratch. This time I mean it as a person."]] }
+      ],
+      "outro": [["garage", "I will paint 'and Daughters' on the door again. Under it your name, small."], ["garage", "Take the flamethrower. It was for the roof. The roof is gone."]],
+      "gripe": [["garage", "I lost it twice now. Leave me alone for a minute."]]
+    },
+    {
+      "id": "overtime", "min": { "nightshift": 2 }, "act": 2, "title": "Overtime", "giver": "ilse", "needs": ["night_shift"], "optional": true, "reward": 1500, "rep": { "nightshift": 1, "couriers": -1 }, "give": { "rifle": 60 },
+      "summary": "Only while Brandt considers Mika useful. A former colleague is about to testify; Brandt wants the car stopped. It pays well and Rosa hears about it.",
+      "intro": [["ilse", "You were discreet. That is rare, so I will use it up."], ["ilse", "A colleague has found a conscience and a car. Both are leaving {at}. Stop the car."]],
+      "steps": [
+        { "type": "chase", "label": "Stop the witness's car", "near": [70, 170], "hp": 110, "color_car": "3b5bd6" },
+        { "type": "lose_heat", "min": 2.2, "label": "Lose the honest half of the police", "say": [["ilse", "The day shift has noticed. I cannot call them off. Different payroll."]] }
+      ],
+      "outro": [["ilse", "The witness walked away and has reconsidered. Everyone did well tonight. Some better than others."], ["dispatch", "I know who paid for that, Falk. I keep a list. You are on both sides of it."]],
+      "gripe": [["ilse", "Disappointing. I had already filled in the report."]]
+    },
+    {
+      "id": "correction", "max": { "cartographers": -5 }, "act": 3, "title": "Correction", "giver": "viktor", "needs": ["house_call"], "unless": ["true_north"], "optional": true, "reward": 1100, "rep": { "cartographers": -1, "couriers": 1 }, "give": { "grenade": 4 },
+      "summary": "Only once the Cartographers hate Mika enough. Viktor calls in person: the map has an error, and it is standing in a phone booth.",
+      "intro": [["viktor", "Good day. I am looking at a plan of the city. There is a mistake on it. It is wearing orange."], ["viktor", "Please remain where you are. My colleagues will correct it."]],
+      "steps": [
+        { "type": "survive", "secs": 60, "n": 7, "faction": "cartographers", "guns": ["pistol", "smg", "rifle"], "label": "Refuse to be corrected" }
+      ],
+      "outro": [["viktor", "I see. The error persists."], ["self", "The error would like its coins back."]],
+      "gripe": [["viktor", "A small smudge remains. We will try again with a better eraser."]]
     },
     {
       "id": "true_north", "act": 3, "title": "True North", "giver": "mira", "needs": ["brandt_done"], "reward": 3000, "rep": { "cartographers": -5 },

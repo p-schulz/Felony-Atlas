@@ -202,6 +202,7 @@ func t_jobs() -> void:
 			elif p.mode == PlayerBody.CAR: p.x = s.x; p.y = s.y; p.h = s.h; p.vx = 0.0; p.vy = 0.0
 			else: p.stand(s.x, s.y, s.h, 0.0)
 			run(0.2)
+		ok(Game.story.rep[Story.ODD[kind]] == 1, "standing rises after " + kind)
 		ok(j.done == 1 and Game.money == pay and j.state == "idle", kind + " pays", [j.done, Game.money, pay, j.state])
 		ok(p.mode == PlayerBody.FOOT, "on foot after " + kind)
 		run(7.0)
@@ -211,7 +212,7 @@ func t_jobs() -> void:
 	Game.jobs.answer("parcel")
 	Game.jobs.job.time = Game.jobs.job.limit
 	run(0.1)
-	ok(Game.jobs.state == "idle" and Game.money == 0, "out of time")
+	ok(Game.jobs.state == "idle" and Game.money == 0 and Game.story.rep.couriers == -1, "out of time")
 func t_combat() -> void:
 	await fresh()
 	var p := Game.player
@@ -416,7 +417,25 @@ func t_story() -> void:
 	var played := 0
 	for branch in 2:
 		s.done.clear()
-		while s.available():
+		for f: String in s.rep: s.rep[f] = 0
+		var favours := {}
+		while s.available() or s.favour():
+			if s.available().is_empty():
+				# Standing is in the way: a favour opens the mission.
+				var w := s.favour()
+				favours[w.m.id] = true
+				var before: int = s.rep[w.f]
+				if p.mode == PlayerBody.CAR: p.exit(false)
+				j.state = "ringing"
+				if not j.answer(w.kind) or j.job.kind != w.kind: ok(false, "a favour is on offer", w.kind); return
+				if j.job.has("car"): j.job.erase("car")
+				j.job.kind = w.kind if w.kind != "car" else "parcel"
+				j.job.who = "dispatch"
+				j.state = "active"
+				j._end()
+				s.odd_job(w.kind, true)
+				ok(s.rep[w.f] == before + 1, "a favour is remembered")
+				continue
 			var m: Dictionary = s.available()[0]
 			j.state = "ringing"
 			ok(s.start(m), "starts: " + m.id)
@@ -440,6 +459,9 @@ func t_story() -> void:
 			if not s.done.has(m.id): return
 			played += 1
 		ok(s.done.has("true_north"), "the story ends")
+		ok(favours.has("house_call") == (branch == 0), "the deal with Brandt costs Rosa's trust", favours)
+		ok(s.done.has("overtime") == (branch == 0), "Brandt calls only her friends")
+		ok(s.done.has("correction") and s.done.has("family_discount"), "missions by standing")
 	ok(played >= 26 and k.others.is_empty(), "all missions", played)
 	j.state = "ringing"
 	s.done.clear()

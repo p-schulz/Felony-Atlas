@@ -6,6 +6,10 @@ Someone is redrawing the city. Every map office, every land register, every stre
 
 Places are not fixed: `{at}` becomes a street or a distance from the booth in whatever city is loaded, `{car}` the colour and kind of the vehicle.
 
+## Standing
+
+Every faction has an opinion of Mika, from -10 to 10. Missions change it, and so do odd jobs: courier runs for the Couriers, car deliveries for Kessler, checkpoint runs for the Ring, +1 when done, -1 when failed. A failed story mission costs nothing. Some missions only come with enough standing, or with little enough. When standing is all that is missing, the phone offers the odd job that helps.
+
 ## Factions
 
 - **The Couriers.** Rosa Lindt's dispatch office: bikes, vans and people who do not ask what is in the box. Small, loyal, always short of money. They know every address, which makes them dangerous to people who move addresses.
@@ -167,7 +171,7 @@ Failed:
 
 One of the Ring drives for the Cartographers. Dex wants the car off the road, with their own rules about fairness suspended.
 
-From Dexter 'Dex' Okoro. After: "Three Lights", "Return to Sender". Pays $800. The Ring +2.
+From Dexter 'Dex' Okoro. After: "Three Lights", "Return to Sender". Standing: The Ring at 1 or more. Pays $800. The Ring +2.
 
 > **Dexter 'Dex' Okoro:** Somebody in my crew drives maps around for the beige people. Behind my back. In my colours.  
 > **Dexter 'Dex' Okoro:** They just set off {at}. Run them down. The car, I mean. Mostly the car.  
@@ -245,7 +249,7 @@ Failed:
 
 The Cartographers come to clear Rosa's street, which on paper is already a park.
 
-From Rosa Lindt. After: "Night Shift". Pays $900. The Couriers +2, The Cartographers -2. Also: shotgun, vest.
+From Rosa Lindt. After: "Night Shift". Standing: The Couriers at 4 or more. Pays $900. The Couriers +2, The Cartographers -2. Also: shotgun, vest.
 
 > **Rosa Lindt:** Falk. Five gentlemen with a plan are measuring my office. {at}. They brought paint.  
 > **Rosa Lindt:** I am not leaving this chair. So hurry.  
@@ -269,7 +273,7 @@ Failed:
 
 To open houses that do not exist, one needs weight. Kessler wants a lorry, and the police want it back.
 
-From Otto Kessler. After: "House Call". Pays $1000. Kessler & Daughters +2. Also: rifle.
+From Otto Kessler. After: "House Call". Standing: Kessler & Daughters at 2 or more. Pays $1000. Kessler & Daughters +2. Also: rifle.
 
 > **Otto Kessler:** The houses with the Atlas have good doors. I know a key. It weighs nine tonnes.  
 > **Otto Kessler:** A {car}, {at}. It will be missed at once. Drive accordingly.  
@@ -289,6 +293,30 @@ Done:
 Failed:
 
 > **Otto Kessler:** Nine tonnes, Falk. You lost nine tonnes.  
+
+### Overtime (optional)
+
+Only while Brandt considers Mika useful. A former colleague is about to testify; Brandt wants the car stopped. It pays well and Rosa hears about it.
+
+From Ilse Brandt. After: "Night Shift". Standing: The Night Shift at 2 or more. Pays $1500. The Night Shift +1, The Couriers -1. Also: rifle.
+
+> **Ilse Brandt:** You were discreet. That is rare, so I will use it up.  
+> **Ilse Brandt:** A colleague has found a conscience and a car. Both are leaving {at}. Stop the car.  
+
+1. **Chase:** Stop the witness's car
+2. **Escape:** Lose the honest half of the police (heat 2)
+
+   > **Ilse Brandt:** The day shift has noticed. I cannot call them off. Different payroll.  
+
+
+Done:
+
+> **Ilse Brandt:** The witness walked away and has reconsidered. Everyone did well tonight. Some better than others.  
+> **Rosa Lindt:** I know who paid for that, Falk. I keep a list. You are on both sides of it.  
+
+Failed:
+
+> **Ilse Brandt:** Disappointing. I had already filled in the report.  
 
 ## Act 3: True North
 
@@ -376,7 +404,7 @@ Failed:
 
 Optional. Dex's race through the whole city, with police. Whoever wins gets the Ring's good will and what lies in Dex's boot.
 
-From Dexter 'Dex' Okoro. After: "Ringleader", "Legend". Pays $1500. The Ring +3. Also: rocket.
+From Dexter 'Dex' Okoro. After: "Ringleader", "Legend". Standing: The Ring at 4 or more. Pays $1500. The Ring +3. Also: rocket.
 
 > **Dexter 'Dex' Okoro:** The Long Lap. Once a year. Six lights, whole city, and I called the police myself so it gets interesting.  
 > **Dexter 'Dex' Okoro:** First light {at}. Try to make me work.  
@@ -399,6 +427,81 @@ Done:
 Failed:
 
 > **Dexter 'Dex' Okoro:** Next year. Or in ten minutes, I have nothing on.  
+
+### Night Mail (optional)
+
+Only for someone Rosa trusts without reservation. Three letters to people the Cartographers have erased, telling them that they still exist.
+
+From Rosa Lindt. After: "House Call". Standing: The Couriers at 6 or more. Pays $1200. The Couriers +1. Also: vest, smg.
+
+> **Rosa Lindt:** This is not on the books, Falk. I would not ask anybody else. I would not even ask you, last month.  
+> **Rosa Lindt:** Three letters. Three people who are not on the map any more. The first is {at}.  
+
+1. **Go:** First letter (against the clock)
+2. **Go:** Second letter (against the clock)
+
+   > **Rosa Lindt:** Next one {at}. She will offer you soup. No time for soup.  
+
+3. **Go:** Third letter
+
+   > **Mika Falk:** Beige coats at the door. They read other people's mail as well.  
+
+4. **Fight:** Clear the doorstep (4 opponents)
+
+Done:
+
+> **Rosa Lindt:** All three wrote back. One of them is moving in upstairs. I have a tenant, Falk.  
+
+Failed:
+
+> **Rosa Lindt:** Letters are patient. I am slightly less so.  
+
+### Family Discount (optional)
+
+Only for Kessler's best people. The one car Kessler ever regretted selling is back in the city.
+
+From Otto Kessler. After: "Heavy Goods". Standing: Kessler & Daughters at 5 or more. Pays $1600. Kessler & Daughters +1. Also: flame.
+
+> **Otto Kessler:** I tell this to family. I have no family, so I tell you.  
+> **Otto Kessler:** In 1991 I sold a car. A {car}. It is back. It stands {at}, and I have not slept.  
+
+1. **Steal:** Get Kessler's {car}
+
+   > **Mika Falk:** In the ashtray: a photo of Kessler. With hair.  
+
+2. **Deliver:** Bring the car home (against the clock, heat 2)
+
+   > **Otto Kessler:** Home is {at}. Not a scratch. This time I mean it as a person.  
+
+
+Done:
+
+> **Otto Kessler:** I will paint 'and Daughters' on the door again. Under it your name, small.  
+> **Otto Kessler:** Take the flamethrower. It was for the roof. The roof is gone.  
+
+Failed:
+
+> **Otto Kessler:** I lost it twice now. Leave me alone for a minute.  
+
+### Correction (optional)
+
+Only once the Cartographers hate Mika enough. Viktor calls in person: the map has an error, and it is standing in a phone booth.
+
+From Viktor Aurel. After: "House Call". Standing: The Cartographers at -5 or less. Pays $1100. The Cartographers -1, The Couriers +1. Also: grenade.
+
+> **Viktor Aurel:** Good day. I am looking at a plan of the city. There is a mistake on it. It is wearing orange.  
+> **Viktor Aurel:** Please remain where you are. My colleagues will correct it.  
+
+1. **Hold out:** Refuse to be corrected (7 opponents, 60 s)
+
+Done:
+
+> **Viktor Aurel:** I see. The error persists.  
+> **Mika Falk:** The error would like its coins back.  
+
+Failed:
+
+> **Viktor Aurel:** A small smudge remains. We will try again with a better eraser.  
 
 ### True North
 

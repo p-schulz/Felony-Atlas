@@ -194,13 +194,14 @@ func complete() -> void:
 	Game.money += job.reward
 	done += 1
 	Bus.banner.emit("Job done", "+" + Game.money_text(job.reward), "good")
+	Game.story.odd_job(job.kind, true)
 	Bus.say(job.who, "%s %s is yours." % [THANKS[job.who], Game.money_text(job.reward)], true)
 	_end()
 func fail(reason: String) -> void:
 	if state != "active": return
 	Bus.banner.emit("Job failed", reason, "bad")
 	if job.kind == "story": Game.story._say(job.mission.gripe, job.steps[job.i], true); Game.story.clear()
-	else: Bus.say(job.who, GRIPE[job.who], true)
+	else: Game.story.odd_job(job.kind, false); Bus.say(job.who, GRIPE[job.who], true)
 	_end()
 func _end() -> void:
 	if job.has("car"): job.car.job = false

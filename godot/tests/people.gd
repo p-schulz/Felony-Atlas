@@ -5,6 +5,7 @@ func _ready() -> void:
 	var a := {}
 	for s in OS.get_cmdline_user_args(): a[s.get_slice("=", 0)] = s.get_slice("=", 1) if "=" in s else "1"
 	Settings.values.merge({ "xmas": false, "time": "day", "weather": "clear", "classic": false, "glow": false }, true)
+	if a.has("size"): get_window().size = Vector2i(int(a.size.get_slice("x", 0)), int(a.size.get_slice("x", 1)))
 	var main: Node = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	await main.world.load_map(MapPackage.find("test-town"))
@@ -34,7 +35,11 @@ func _ready() -> void:
 		if a.has("fire"):
 			Game.classic.aim = Vector2(p.x + 8.0, p.y + 4.0); Game.weapons.ignite(p.x + 3.0, p.y + 2.5, p.h, 1.5, 9.0)
 			for i in 14: Game.classic.fire(); main.advance(1.0 / 30, Intent.new())
-		if a.has("ask"): Game.story.ask("Who is calling?", ["Rosa · dispatch: First Fare", "Dex: Three Lights", "Odd jobs"], func(_i: int) -> void: pass)
+		if a.has("ask"):
+			# The phone in the middle of the story, after the deal with Brandt.
+			for f: String in ["first_fare", "inventory", "three_lights", "return_to_sender", "total_loss", "legend", "night_shift", "badge"]: Game.story.done[f] = true
+			Game.story.rep.merge({ "couriers": 3, "garage": 2, "ring": 1, "cartographers": -3, "nightshift": 2 }, true)
+			Game.story.pick_up()
 		main.hud.refresh()
 		for i in 4: await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png(a.get("out", "/tmp/people.png"))
