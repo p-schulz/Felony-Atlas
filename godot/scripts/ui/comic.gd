@@ -77,7 +77,7 @@ func _ready() -> void:
 
 func clear() -> void:
 	_words.clear(); _next.clear(); _big = {}
-	_down = 0.0; _heat = 0; shake = 0.0; _ink.visible = false
+	_down = 0.0; _heat = 0; _bangs = 0; shake = 0.0; _ink.visible = false
 
 ## A sound at a place in the map frame.
 func _heard(n: String, x: float, y: float, h: float) -> void:
