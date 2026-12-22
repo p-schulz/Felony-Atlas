@@ -79,6 +79,10 @@ const SHOTS = {
   horn_big: () => { const e = t => min(1, t * 40, (0.8 - t) * 25); return low(make(0.8, t => e(t) * [185, 233].reduce((s, f) => s + [1, 0.9, 0.8, 0.6, 0.45, 0.35, 0.2].reduce((q, a, i) => q + a * sin(TAU * f * (i + 1) * t), 0), 0)), 2600); },
   tram_bell: () => { const o = new Float64Array(1.3 * SR); for (const t of [0, 0.19]) add(o, t, mix([metal(1, 1050, 0.28, 6), 1], [metal(1, 2100, 0.1, 4), 0.3])); return o; },
   thunder: () => { const o = new Float64Array(6 * SR); for (let i = 0; i < 9; i++) add(o, 0.15 * i + 1.1 * rnd() * i / 3, low(burst(3, between(0.25, 0.8), between(0.02, 0.12)), between(110, 320)), between(0.3, 1)); return drive(level(o, 0.3), 1.5); },
+  // The menus: square waves, as from a sound card with an FM chip.
+  menu_move: () => make(0.05, t => Math.sign(sin(TAU * 330 * t)) * 0.5 * exp(-t / 0.018)),
+  menu_ok: () => make(0.2, t => Math.sign(sin(TAU * (t < 0.05 ? 392 : t < 0.1 ? 523.25 : 784) * t)) * 0.5 * exp(-(t % 0.05 + (t > 0.1 ? t - 0.1 : 0)) / 0.06)),
+  menu_back: () => make(0.16, t => Math.sign(sin(TAU * (t < 0.06 ? 523.25 : 294) * t)) * 0.5 * exp(-t / 0.06)),
   type: () => mix([tone(0.03, 620, 0.008, [1, 0.3]), 1]),
   click: () => mix([tone(0.05, 1300, 0.01), 0.7], [burst(0.05, 0.002), 0.2]),
   good: () => { const o = new Float64Array(1.2 * SR); [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => add(o, i * 0.09, tone(0.9, f, i === 3 ? 0.35 : 0.16, [1, 0.35, 0.18, 0.08]))); return o; },

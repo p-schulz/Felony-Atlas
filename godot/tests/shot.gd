@@ -16,7 +16,11 @@ func _ready() -> void:
 	if a.has("size"): get_window().size = Vector2i(int(a.size.get_slice("x", 0)), int(a.size.get_slice("x", 1)))
 	var main: Node = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
-	if a.has("menu"): await _save(a.out); return
+	if a.has("menu") and not a.has("map"):
+		if a.menu != "1": main.menu._go(a.menu)
+		if a.has("sel"): for i in int(a.sel): main.menu._step(1)
+		main.menu._t = 7.0
+		await _save(a.out); return
 	var t0 := Time.get_ticks_msec()
 	await main.world.load_map(MapPackage.find(a.get("map", "test-town")))
 	var t1 := Time.get_ticks_msec()
@@ -39,6 +43,9 @@ func _ready() -> void:
 	main.cam_h = (46.0 if Game.player.mode == 1 else 32.0) * main.zoom
 	main.advance(0.001, Intent.new())
 	print("load %d ms, start %d ms, frame script %.2f ms, vehicles %d people %d" % [t1 - t0, t2 - t1, step / maxf(1, n), Game.traffic.vehicle_count() if Game.traffic else 0, Game.traffic.ped_count() if Game.traffic else 0])
+	if a.has("menu"):
+		main.menu.open()
+		if a.menu != "1": main.menu._go(a.menu)
 	await _save(a.get("out", "/tmp/shot.png"))
 
 func _save(out: String) -> void:

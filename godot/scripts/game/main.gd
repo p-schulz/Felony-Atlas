@@ -66,6 +66,8 @@ func _ready() -> void:
 		view.set_night(world.night)
 		_apply_screen())
 	menu.play.connect(play)
+	menu.leave.connect(to_title)
+	menu.visibility_changed.connect(_menu_shown)
 	touch.action.connect(_action)
 	Settings.changed.connect(_setting_changed)
 	for o: Control in [hud, touch]: o.visible = false
@@ -102,8 +104,30 @@ func play(file: String) -> void:
 	if file == "" or not await world.load_map(file): menu.failed("This map package cannot be read."); return
 	start()
 	menu.visible = false
+	_menu_shown()
 	_start = Vector2(Game.player.x, Game.player.y)
 	print("Playing ", world.package.manifest.title)
+
+## The game stands still while the menu is open.
+func _menu_shown() -> void:
+	var over := menu.visible
+	hud.process_mode = Node.PROCESS_MODE_DISABLED if over else Node.PROCESS_MODE_INHERIT
+	if not Game.running: return
+	touch.set_active(Game.touch and not over)
+	_aim_firing = false
+	if over: Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	Game.sound.hush(over)
+	Game.radio.update(0.0, over)
+## Leaves the city.
+func to_title() -> void:
+	Game.running = false
+	for o: Control in [hud, touch]: o.visible = false
+	screen.visible = false
+	Game.sound.hush(true)
+	Game.radio.off()
+	get_viewport().disable_3d = true
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	menu.title()
 
 ## Sets the game up on the loaded map.
 func start(options := {}) -> void:
@@ -171,6 +195,7 @@ func start(options := {}) -> void:
 	for o: Control in [hud]: o.visible = true
 	touch.set_active(Game.touch)
 	hud._layout()
+	get_viewport().disable_3d = false
 	Game.running = true
 
 func _enable_touch() -> void:
@@ -187,7 +212,8 @@ func _input(e: InputEvent) -> void:
 	if e is InputEventMouseMotion and e.relative != Vector2.ZERO: _mouse = true
 func _unhandled_input(e: InputEvent) -> void:
 	if e is InputEventKey and e.pressed and e.alt_pressed and e.physical_keycode == KEY_ENTER: _fullscreen(); return
-	if e.is_action_pressed("ui_cancel"): _escape(); return
+	# Not every ui_cancel: B on a controller is the brake.
+	if e is InputEventKey and e.is_action_pressed("ui_cancel") or e is InputEventJoypadButton and e.pressed and e.button_index == JOY_BUTTON_START: _escape(); return
 	if not Game.running: return
 	if e is InputEventMouseButton and e.pressed:
 		match e.button_index:
@@ -207,10 +233,10 @@ func _unhandled_input(e: InputEvent) -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST and is_node_ready(): _escape()
 	elif what == NOTIFICATION_APPLICATION_FOCUS_OUT: _aim_firing = false
-## Escape or Android's back button: out of full screen, to the menu, out of the game.
+## Escape, Start or Android's back button: into the menu, a page back, out of the game.
 func _escape() -> void:
-	if Game.running: menu.visible = not menu.visible; if menu.visible and not menu.maker.busy: menu.failed("Playing. Escape returns to the game; Play starts over.")
-	elif OS.has_feature("mobile") and menu.visible: get_tree().quit()
+	if menu.visible: menu.back()
+	elif Game.running: menu.open()
 func _fullscreen() -> void:
 	var w := get_window()
 	w.mode = Window.MODE_WINDOWED if w.mode == Window.MODE_FULLSCREEN else Window.MODE_FULLSCREEN
@@ -255,6 +281,9 @@ func _setting_changed(key: String) -> void:
 		"blood": Game.blood.visible = v
 		"sound": Bus.note.emit("Sound on" if v else "Sound off")
 		"controls": Game.classic.aim = Vector2.INF; Game.classic.turret = 0.0; Bus.note.emit("Controls: mouse aim" if v == "standard" else "Controls: turn and walk")
+		"time": world.animate_to(world.preset_hour(v), 1.5, true)
+		"weather": if not Settings.get_value("xmas"): world.weather.set_preset(v)
+		"classic": Game.classic.set_enabled(v)
 		"traffic_radius":
 			if Game.traffic and v == 0: Game.traffic.set_focus(0, 0, 0, 0); Game.traffic.reseed()
 			Bus.note.emit("Traffic simulated %d m around you" % v if v else "Traffic simulated on the whole map")
@@ -442,7 +471,7 @@ func spawn_car_near() -> CarBody:
 
 # ---------- frame ----------
 func _process(delta: float) -> void:
-	if not Game.running: return
+	if not Game.running or menu.visible: return
 	var t0 := Time.get_ticks_usec()
 	advance(minf(0.1, delta), null)
 	frame_ms = (Time.get_ticks_usec() - t0) / 1000.0

@@ -154,6 +154,7 @@ func stop() -> void:
 	_level = 0; _visual = false; _down = ""
 func _process(_dt: float) -> void:
 	if not Game.running and (_tuned or _band.playing): stop()
+func off() -> void: _tune(""); _queue.clear(); _band.stop()
 func update(dt: float, menu: bool) -> void:
 	var p := Game.player
 	var driving := p.mode == PlayerBody.CAR

@@ -96,6 +96,15 @@ These were open. They are defaults, not verdicts; change them if you disagree.
   raise or lower it. "Odd jobs" are the jobs of the original. Needs classic mode. Progress is kept; the start menu can forget it.
 - `tests/people.tscn` draws a line-up of people, `-- limp=60` as ragdolls, `-- armed=rifle` the player with a weapon.
 
+## Beyond the original: menus
+
+- `scripts/ui/start_menu.gd` draws the main menu and the game menu in 1990s style: fat pixels (at least 304 x 240), an 8 x 8 font
+  (Press Start 2P, SIL OFL, `assets/fonts`), bevelled steel. Shaders `menu_back` (city from above, or the stopped game in blue),
+  `menu_logo`, `menu_tube` (scanlines). A page is a list of rows in `_build()`; a new option is one line there.
+- Escape, Start or Android's back button open the game menu, and the game stands still meanwhile. Options work at once, except
+  Christmas mode. Start used to stop the traffic, which is now only on P.
+- Pictures: `tests/shot.tscn -- menu=options out=...`, with `map=test-town` the game menu.
+
 ## Not verified: needs a real machine
 
 Everything so far ran in a container without a graphics card. In this order:
@@ -124,4 +133,4 @@ Everything is on the branch `claude/blissful-mendel-yly3xq`. Start with:
 godot --headless --path godot res://tests/tests.tscn
 ```
 
-It should end with `302 checks, 0 failed`. Then open the editor, press F5 and go through the list above.
+It should end with `310 checks, 0 failed`. Then open the editor, press F5 and go through the list above.

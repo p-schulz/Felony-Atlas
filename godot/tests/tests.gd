@@ -544,6 +544,21 @@ func t_ui() -> void:
 	ok(main.menu.visible and Game.running, "it opens the menu")
 	main.notification(NOTIFICATION_WM_GO_BACK_REQUEST)
 	ok(not main.menu.visible, "and closes it")
+	# Every page has rows and leads back.
+	var m: StartMenu = main.menu
+	m.open()
+	for page: String in ["status", "options", "keys"]:
+		m._go(page)
+		ok(m._rows.size() > 3, "menu page " + page)
+		m.back()
+		ok(m._page == "main", "back from " + page)
+	m._go("options")
+	var at := m._rows.find_custom(func(q: Dictionary) -> bool: return q.label == "WEATHER")
+	m._sel = at; m._shift(1)
+	ok(Settings.get_value("weather") != "clear" and Game.world.weather.preset == Settings.get_value("weather"), "the weather changes from the menu")
+	Settings.put("weather", "clear")
+	m.leave.emit()
+	ok(not Game.running and m.visible and m._rows[0].label == "START GAME", "to the title")
 func t_sound() -> void:
 	# Every sound exists, loops loop, and the police band has all it may be asked to say.
 	var bad: Array[String] = []

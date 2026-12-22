@@ -41,5 +41,5 @@ layer = 2
 [node name="Touch" type="Control" parent="Ui"]
 script = ExtResource("4")
 
-[node name="StartMenu" type="PanelContainer" parent="Ui"]
+[node name="StartMenu" type="Control" parent="Ui"]
 script = ExtResource("5")

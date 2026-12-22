@@ -26,6 +26,7 @@ var values := {
 	"ui_scale": 1.0,
 	"sound": true,
 	"radio": true,
+	"music": true,                                  # on the title screen
 	"volume": 80,                                   # percent
 }
 ## Tests and command line runs change settings without keeping them.

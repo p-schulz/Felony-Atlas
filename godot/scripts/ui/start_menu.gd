@@ -1,156 +1,320 @@
 class_name StartMenu
-extends PanelContainer
-## The start screen: which map, and how to play it. The choices are kept (Settings).
+extends Control
+## The main menu and the game menu, drawn as on a DOS machine of the 1990s: fat pixels, an 8 x 8
+## font, bevelled steel. Everything is drawn on a sheet of at least 304 x 240 fat pixels, whole
+## screen pixels each. Pages are lists of rows, made anew whenever something changes. Keyboard,
+## mouse, touch and controller all move the same selection. Choices are kept (Settings).
 
 signal play(path: String)
 
+const INK := Color("c8ccd8")
+const DIM := Color("7c839a")
+const OFF := Color("4c5166")
+const GOLD := Color("ffd84a")
+const FIRE := Color("ff8a20")
+const RED := Color("ff5040")
+const STEEL := Color("565d74")
+const SONG := "res://assets/radio/techno"
+const KEYS := {
+	"KEYBOARD": [["W A S D", "WALK, DRIVE"], ["MOUSE", "AIM, FIRE"], ["E", "ENTER, LEAVE, ANSWER"], ["SHIFT", "RUN"], ["SPACE", "JUMP, HANDBRAKE"], ["Q", "FIRE"], ["1 - 0", "CHOOSE WEAPON"], ["WHEEL BTN", "NEXT WEAPON"], ["WHEEL", "ZOOM"], ["TAB", "SKIP DIALOG"],
+		["H", "HORN"], ["I", "RADIO STATION"], ["J", "SOUND"], ["Z X", "TANK TURRET"], ["T", "TILT THE CAMERA"], ["M", "MINIMAP"], ["P", "STOP THE TRAFFIC"], ["N , .", "TIME OF DAY"], ["G", "WEATHER"], ["K", "CLASSIC MODE"], ["L", "MOUSE AIM OR TURN"],
+		["Y", "TRAFFIC RANGE"], ["R", "PIXELS"], ["B", "GLOW"], ["O", "SHADOWS"], ["U", "BLOOD"], ["V", "TREES"], ["C", "SEMANTIC VIEW"], ["ALT ENTER", "FULL SCREEN"], ["ESC", "THIS MENU"]],
+	"GAMEPAD": [["L STICK", "WALK, STEER"], ["R STICK", "AIM"], ["RT", "FIRE, THROTTLE"], ["LT  B", "BRAKE, REVERSE"], ["A", "JUMP, HANDBRAKE"], ["X", "FIRE"], ["Y", "ENTER, LEAVE, ANSWER"], ["LB RB", "WEAPON, TURRET"], ["L3", "RUN, RADIO"], ["R3", "HORN"], ["D-PAD", "ZOOM, TILT, MAP"], ["B", "SKIP DIALOG"], ["START", "THIS MENU"]],
+	"TOUCH": [["LEFT", "STICK: WALK, STEER"], ["ENTER", "ENTER, LEAVE, ANSWER"], ["FIRE", "FIRE"], ["ARMS", "NEXT WEAPON"], ["JUMP", "JUMP"], ["3D", "TILT THE CAMERA"], ["MAP", "MINIMAP"], ["+ -", "ZOOM"], ["BACK", "THIS MENU"]],
+}
+## Seen from above, driving right: the cursor.
+const CAR: Array[String] = [".kkk..kkk..", "rrrrrrrrrr.", "rrwwrrrwrry", "orwwrrrwrrr", "orwwrrrwrrr", "rrwwrrrwrry", "rrrrrrrrrr.", ".kkk..kkk.."]
+const PAINT := { "k": Color("101014"), "r": Color("d02a20"), "w": Color("9cc8e8"), "y": Color("fff0a0"), "o": Color("ff5030") }
+
+static var _face: FontFile
 var maker := MapMaker.new()
-var _place := LineEdit.new()
-var _size := OptionButton.new()
-var _hills := CheckBox.new()
-var _get := Button.new()
-var _file := Button.new()
-var _cancel := Button.new()
-
-var _status := Label.new()
-var _bar := ProgressBar.new()
-var _start := Button.new()
 var _maps: Array[Dictionary] = []
-var _pick := OptionButton.new()
-var _xmas: CheckBox
-var _weather: OptionButton
+var _page := "main"
+var _rows: Array[Dictionary] = []
+var _sel := 0
+var _trail: Array = []             # the pages before this one: [page, selection]
+var _scroll := 0.0
+var _note := ""
+var _note_color := RED
+var _share := 0.0
+var _busy_text := ""
+var _question := {}                # { text, yes }
+var _half := 300
+var _hills := false
+var _device := "KEYBOARD"
+var _t := 0.0
+var _u := 3.0                      # interface units per fat pixel
+var _w := 304.0
+var _h := 240.0
+var _tops: Array[float] = []       # of the rows, on the sheet without scrolling
+var _view := Rect2()               # where the rows are
+var _press := Vector2.INF
+var _dragged := false
+var _stick := false
+var _place := LineEdit.new()
+var _back := ColorRect.new()
+var _sheet := Control.new()
+var _logo := Control.new()
+var _tube := ColorRect.new()
+var _music := AudioStreamPlayer.new()
 
-func _choice(parent: Node, label: String, key: String, options: Array, tip := "") -> OptionButton:
-	var box := VBoxContainer.new()
-	var l := Label.new()
-	l.text = label
-	l.add_theme_color_override("font_color", Hud.MUTED); l.add_theme_font_size_override("font_size", 13)
-	var o := OptionButton.new()
-	for q: Array in options: o.add_item(q[1]); o.set_item_metadata(-1, q[0])
-	for i in o.item_count: if o.get_item_metadata(i) == Settings.get_value(key): o.select(i)
-	o.item_selected.connect(func(i: int) -> void: Settings.put(key, o.get_item_metadata(i)))
-	o.tooltip_text = tip
-	box.add_child(l); box.add_child(o); parent.add_child(box)
-	return o
-func _check(parent: Node, label: String, key: String, tip := "") -> CheckBox:
-	var c := CheckBox.new()
-	c.text = label; c.tooltip_text = tip
-	c.add_theme_color_override("checkbox_unchecked_color", Color(4, 4, 4))
-	c.button_pressed = Settings.get_value(key)
-	c.toggled.connect(func(on: bool) -> void: Settings.put(key, on))
-	parent.add_child(c)
-	return c
+## The font in its own size only: glyphs of 8 x 8 pixels without smoothing.
+static func face() -> FontFile:
+	if _face: return _face
+	for f: String in ["press-start-2p-ext", "press-start-2p"]:
+		var q: FontFile = load("res://assets/fonts/%s.woff2" % f)
+		q.antialiasing = TextServer.FONT_ANTIALIASING_NONE; q.hinting = TextServer.HINTING_NONE; q.subpixel_positioning = TextServer.SUBPIXEL_POSITIONING_DISABLED
+		q.fixed_size = 8; q.fixed_size_scale_mode = TextServer.FIXED_SIZE_SCALE_ENABLED
+		q.fallbacks = [_face if _face else ThemeDB.fallback_font] as Array[Font]
+		_face = q
+	return _face
 
 func _ready() -> void:
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.078, 0.09, 0.11, 0.92); sb.border_color = Color("303741"); sb.set_border_width_all(1); sb.set_corner_radius_all(10); sb.set_content_margin_all(20)
-	add_theme_stylebox_override("panel", sb)
-	var scroll := ScrollContainer.new()
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	add_child(scroll)
-	var col := VBoxContainer.new()
-	col.size_flags_horizontal = SIZE_EXPAND_FILL
-	col.add_theme_constant_override("separation", 12)
-	scroll.add_child(col)
-	var title := Label.new()
-	title.text = "Felony Atlas"
-	title.add_theme_font_size_override("font_size", 28)
-	col.add_child(title)
-	_text(col, "Walk around a real city, take over a vehicle from the traffic and drive it, seen from above. A phone booth at the start hands out jobs and a story.", 14)
-	var top := HFlowContainer.new()
-	top.add_theme_constant_override("h_separation", 12)
-	col.add_child(top)
-	_start.text = "  Play  "
-	_start.custom_minimum_size = Vector2(120, 42)
-	for q: Array in [["normal", Color("f2a33a")], ["hover", Color("ffb75a")], ["pressed", Color("d88d28")], ["focus", Color("f2a33a")]]:
-		var b := StyleBoxFlat.new()
-		b.bg_color = q[1]; b.set_corner_radius_all(6)
-		if q[0] == "focus": b.draw_center = false; b.border_color = Color.WHITE; b.set_border_width_all(2)
-		_start.add_theme_stylebox_override(q[0], b)
-	for c: String in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]: _start.add_theme_color_override(c, Color("1b1305"))
-	_start.pressed.connect(func() -> void: play.emit(_maps[_pick.selected].path))
-	top.add_child(_start); top.add_child(_pick)
-	refresh_maps()
-	_pick.item_selected.connect(func(i: int) -> void: Settings.put("map", _maps[i].id))
-	_places(col)
-	var rows := HFlowContainer.new()
-	rows.add_theme_constant_override("h_separation", 14); rows.add_theme_constant_override("v_separation", 8)
-	col.add_child(rows)
-	_choice(rows, "Traffic around you", "traffic_radius", [[150, "150 m"], [250, "250 m"], [400, "400 m"], [600, "600 m"], [0, "Whole map"]], "Vehicles and people are simulated only this far around you (Y in the game)")
-	_choice(rows, "Time of day", "time", [["dawn", "Dawn"], ["day", "Day"], ["dusk", "Dusk"], ["night", "Night"]])
-	_weather = _choice(rows, "Weather", "weather", [["cycle", "Changing"], ["clear", "Clear"], ["fog", "Fog"], ["rain", "Rain"], ["storm", "Heavy rain"], ["snow", "Snow"], ["blizzard", "Blizzard"]])
-	if not Settings.touch: _choice(rows, "Controls", "controls", [["standard", "Mouse aim"], ["turn", "Turn and walk"]], "Mouse aim: you face the crosshair, W A S D move on screen. Turn and walk: A / D turn, W / S walk (L in the game)")
-	_choice(rows, "Volume", "volume", [[0, "Off"], [25, "25 %"], [50, "50 %"], [80, "80 %"], [100, "100 %"]])
-	var checks := HFlowContainer.new()
-	checks.add_theme_constant_override("h_separation", 14)
-	col.add_child(checks)
-	_check(checks, "Classic mode", "classic", "Story, heat, police, weapons and a parked tank (K in the game)")
-	_check(checks, "Shadows", "shadows", "Sun shadows from buildings, trees and vehicles (O in the game)")
-	_check(checks, "Glow and colour grade", "glow", "Bloom around lights, strongest at night (B in the game)")
-	_check(checks, "Retro pixel style", "retro", "R in the game")
-	_check(checks, "Blood and splatter", "blood", "Stains when people are run over, shot or caught in a blast (U in the game)")
-	_check(checks, "Sound", "sound", "J in the game")
-	_check(checks, "Car radio", "radio", "I in a vehicle changes the station")
-	_xmas = _check(checks, "Christmas mode", "xmas", "24 December, snow that stays and lights in the street trees at night")
-	var again := Button.new()
-	again.text = "Story from the start"; again.tooltip_text = "Forgets the missions done so far"; again.focus_mode = FOCUS_NONE
-	again.pressed.connect(func() -> void: Story.forget(); again.text = "Story starts anew"; again.disabled = true)
-	checks.add_child(again)
-	_xmas.toggled.connect(func(on: bool) -> void: _weather.disabled = on)
-	_weather.disabled = _xmas.button_pressed
-	_status.add_theme_color_override("font_color", Hud.MUTED)
-	_status.text = "WASD or arrows move, E enters a vehicle or answers the phone, Shift runs, Space jumps." if not Settings.touch else "Stick on the left, buttons on the right."
-	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	col.add_child(_status)
-	_bar.max_value = 1.0; _bar.show_percentage = false; _bar.custom_minimum_size.y = 6; _bar.visible = false
-	col.add_child(_bar)
-	_text(col, "Map data © OpenStreetMap contributors, ODbL (openstreetmap.org/copyright). Elevation from Terrain Tiles.", 12)
-	get_viewport().size_changed.connect(_layout)
-	_layout.call_deferred()
-	_start.grab_focus.call_deferred()
-## Any other place: search, size, hills; or a file.
-func _places(col: Node) -> void:
+	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	texture_filter = TEXTURE_FILTER_NEAREST
 	add_child(maker)
-	maker.progress.connect(func(t: String) -> void: _status.text = t + " ...")
-	var row := HFlowContainer.new()
-	row.add_theme_constant_override("h_separation", 8); row.add_theme_constant_override("v_separation", 8)
-	col.add_child(row)
-	_place.placeholder_text = "Another place, or latitude, longitude"
-	_place.custom_minimum_size.x = 250; _place.size_flags_horizontal = SIZE_EXPAND_FILL
-	_place.text_submitted.connect(func(_t: String) -> void: _get_place())
-	for h: int in [150, 200, 300, 500, 1000]:
-		if h > MapMaker.max_half(): continue
-		_size.add_item("%d × %d m" % [2 * h, 2 * h] if h < 500 else "%d × %d km" % [h / 500, h / 500]); _size.set_item_metadata(-1, h)
-		if h == 300: _size.select(_size.item_count - 1)
-	_size.tooltip_text = "Large areas take minutes to build, once. The map is kept."
-	_hills.text = "Terrain"; _hills.tooltip_text = "Real elevation instead of flat ground"
-	_hills.add_theme_color_override("checkbox_unchecked_color", Color(4, 4, 4))
-	_get.text = "Get map"; _get.pressed.connect(_get_place)
-	_file.text = "Open file"; _file.tooltip_text = "OpenStreetMap data (.osm, .osm.gz, Overpass JSON), a bundle of the web edition or a map package (.fmap). Dropping it on the window works too."
-	_file.pressed.connect(_pick_file)
-	_file.visible = not OS.has_feature("web")
-	_cancel.text = "Cancel"; _cancel.visible = false; _cancel.pressed.connect(maker.cancel)
-	for c: Control in [_place, _size, _hills, _get, _file, _cancel]: row.add_child(c)
+	maker.progress.connect(func(t: String) -> void: _busy_text = t)
+	for c: Control in [_back, _sheet, _logo, _place, _tube]:
+		add_child(c)
+		if c == _place: continue
+		c.set_anchors_and_offsets_preset(PRESET_FULL_RECT); c.mouse_filter = MOUSE_FILTER_IGNORE
+	for q: Array in [[_back, "menu_back"], [_logo, "menu_logo"], [_tube, "menu_tube"]]:
+		var m := ShaderMaterial.new()
+		m.shader = load("res://shaders/%s.gdshader" % q[1])
+		q[0].material = m
+	_sheet.draw.connect(_draw_sheet); _logo.draw.connect(_draw_logo)
+	_place.placeholder_text = "TOWN, ADDRESS OR LAT, LON"
+	_place.add_theme_font_override("font", face())
+	_place.add_theme_color_override("font_color", GOLD); _place.add_theme_color_override("font_placeholder_color", OFF); _place.add_theme_color_override("caret_color", GOLD)
+	for n: String in ["normal", "focus", "read_only"]: _place.add_theme_stylebox_override(n, StyleBoxEmpty.new())
+	_place.caret_blink = true; _place.visible = false
+	_place.text_submitted.connect(func(_s: String) -> void: _place.release_focus(); _get_place())
+	_place.focus_entered.connect(func() -> void: _sel = 0)
+	_music.bus = "Master"; _music.volume_db = -14.0
+	add_child(_music)
+	refresh_maps()
 	get_window().files_dropped.connect(func(f: PackedStringArray) -> void: if is_visible_in_tree() and not f.is_empty(): _open_file(f[0]))
-func _busy(on: bool) -> void:
-	_start.disabled = on or _maps.is_empty()
-	for b: Button in [_get, _file]: b.disabled = on
-	_place.editable = not on
-	_cancel.visible = on
+	visibility_changed.connect(func() -> void: if not visible: _place.release_focus())
+	resized.connect(_layout)
+	_layout.call_deferred()
+	_go("main")
+
+# ---------- pages ----------
+func _item(label: String, act: Callable, tip := "", off := false) -> Dictionary: return { "k": "item", "label": label, "act": act, "tip": tip, "off": off }
+func _choice(label: String, key: String, options: Array, tip := "") -> Dictionary:
+	var at := 0
+	var now: Variant = Settings.get_value(key)
+	if key == "classic" and Game.running: now = Game.classic.on
+	for i in options.size(): if options[i][0] == now: at = i
+	return { "k": "value", "label": label, "value": options[at][1], "tip": tip, "off": false, "step": func(by: int) -> void: Settings.put(key, options[posmod(at + by, options.size())][0]) }
+func _switch(label: String, key: String, tip := "") -> Dictionary: return _choice(label, key, [[false, "OFF"], [true, "ON"]], tip)
+func _own(label: String, value: String, tip: String, step: Callable) -> Dictionary: return { "k": "value", "label": label, "value": value, "tip": tip, "off": false, "step": step }
+func _fact(label: String, value: String, color := INK) -> Dictionary: return { "k": "fact", "label": label, "value": value, "color": color }
+func _head(label: String) -> Dictionary: return { "k": "head", "label": label }
+func _return() -> Dictionary: return _item("BACK", _go_back)
+
+func _build() -> void:
+	_rows.clear()
+	var r: Array[Dictionary] = []
+	match _page:
+		"main":
+			if Game.running:
+				r = [_item("RESUME", _resume), _item("STATUS", _go.bind("status"), "MONEY, CALLS, WHO LIKES YOU"), _item("OPTIONS", _go.bind("options")), _item("CONTROLS", _go.bind("keys")),
+					_item("RESTART", _ask.bind("START THIS CITY AGAIN?", func() -> void: play.emit(Game.world.package.path)), "MISSIONS DONE ARE KEPT"),
+					_item("QUIT TO TITLE", _ask.bind("LEAVE THIS CITY?", func() -> void: leave.emit()), "MISSIONS DONE ARE KEPT")]
+			else:
+				r = [_item("START GAME", _start, "", _maps.is_empty()), _item("CITY", _go.bind("city")), _item("OPTIONS", _go.bind("options")), _item("CONTROLS", _go.bind("keys")), _item("CREDITS", _go.bind("credits"))]
+				var m := _map()
+				if m: r[0].tip = "%s, %s" % [m.title, _km(m.half)]; r[1].tip = "NOW: " + m.title
+				if not OS.has_feature("web"): r.append(_item("QUIT", func() -> void: get_tree().quit()))
+		"city":
+			for m in _maps:
+				var q := _item(m.title, func() -> void: Settings.put("map", m.id); _go_back(), _km(m.half))
+				q.mark = m.id == Settings.get_value("map")
+				r.append(q)
+			r.append(_item("BUILD A NEW CITY", _go.bind("new"), "ANY PLACE ON OPENSTREETMAP")); r[-1].color = Color("8ef0a0")
+			r.append(_return())
+		"new":
+			var sizes: Array[int] = []
+			for h: int in [150, 200, 300, 500, 1000]: if h <= MapMaker.max_half(): sizes.append(h)
+			r = [{ "k": "field", "label": "PLACE", "act": func() -> void: _place.grab_focus(), "tip": "TYPE A NAME, THEN BUILD IT", "off": false },
+				_own("SIZE", _km(_half), "LARGE AREAS TAKE MINUTES, ONCE", func(by: int) -> void: _half = sizes[posmod(sizes.find(_half) + by, sizes.size())]),
+				_own("HILLS", "ON" if _hills else "OFF", "REAL ELEVATION", func(_by: int) -> void: _hills = not _hills),
+				_item("BUILD IT", _get_place)]
+			if not OS.has_feature("web"): r.append(_item("OPEN A FILE", _pick_file, ".OSM, OVERPASS JSON OR .FMAP. DROPPING IT HERE WORKS TOO"))
+			r.append(_return())
+		"options":
+			r = [_head("GAME"),
+				_switch("CLASSIC MODE", "classic", "STORY, POLICE, WEAPONS AND A TANK"),
+				_choice("TIME OF DAY", "time", [["dawn", "DAWN"], ["day", "DAY"], ["dusk", "DUSK"], ["night", "NIGHT"]]),
+				_choice("WEATHER", "weather", [["cycle", "CHANGING"], ["clear", "CLEAR"], ["fog", "FOG"], ["rain", "RAIN"], ["storm", "STORM"], ["snow", "SNOW"], ["blizzard", "BLIZZARD"]]),
+				_choice("TRAFFIC", "traffic_radius", [[150, "150 M"], [250, "250 M"], [400, "400 M"], [600, "600 M"], [0, "ALL"]], "HOW FAR AROUND YOU THE CITY LIVES"),
+				_switch("BLOOD", "blood"),
+				_switch("CHRISTMAS", "xmas", "24 DECEMBER, SNOW AND LIGHTS" + (". FROM THE NEXT START" if Game.running else ""))]
+			if not Settings.touch: r.insert(5, _choice("CONTROLS", "controls", [["standard", "MOUSE"], ["turn", "TURN"]], "MOUSE: FACE THE CROSSHAIR. TURN: A AND D TURN, W AND S WALK"))
+			r.append_array([_head("PICTURE"), _switch("SHADOWS", "shadows"), _switch("GLOW", "glow", "BLOOM AND COLOUR GRADE"), _switch("PIXELS", "retro", "THE WHOLE GAME LIKE THIS MENU"),
+				_head("SOUND"), _choice("VOLUME", "volume", [[0, "0"], [25, "25"], [50, "50"], [80, "80"], [100, "100"]]), _switch("SOUND", "sound"), _switch("CAR RADIO", "radio"), _switch("MENU MUSIC", "music"),
+				_head("STORY"), _item("FORGET MISSIONS", _ask.bind("START THE STORY OVER?", func() -> void: Story.forget(); _go_back(); _say("THE STORY BEGINS ANEW", GOLD)), "THE STORY STARTS FROM THE FIRST CALL"),
+				_return()])
+		"status": r = _status_rows()
+		"keys":
+			r.append(_own("DEVICE", _device, "", func(by: int) -> void: _device = KEYS.keys()[posmod(KEYS.keys().find(_device) + by, KEYS.size())]))
+			for q: Array in KEYS[_device]: r.append(_fact(q[0], q[1], GOLD))
+		"credits":
+			for s: String in ["FELONY ATLAS", "", "MAP DATA", "(C) OPENSTREETMAP CONTRIBUTORS", "OPEN DATABASE LICENSE", "OPENSTREETMAP.ORG/COPYRIGHT", "", "ELEVATION", "TERRAIN TILES, AWS OPEN DATA", "", "ENGINE", "GODOT", "", "LETTERS", "PRESS START 2P, CODEMAN38", "SIL OPEN FONT LICENSE", "", "SOUND, MUSIC AND VOICES", "SYNTHESISED", "", "NO CARTOGRAPHERS WERE HARMED"]:
+				r.append({ "k": "text", "label": s, "color": GOLD if s in ["FELONY ATLAS", "MAP DATA", "ELEVATION", "ENGINE", "LETTERS", "SOUND, MUSIC AND VOICES"] else INK })
+		"ask": r = [_item("NO", _go_back), _item("YES", _question.yes)]
+		"load": if maker.busy: r = [_item("CANCEL", maker.cancel)]
+	_rows = r
+	_sel = clampi(_sel, 0, maxi(0, _rows.size() - 1))
+	if _rows and not _can(_sel): _step(1)
+	_place_rows()
+func _status_rows() -> Array[Dictionary]:
+	var k := Game.classic
+	var j := Game.jobs
+	var s := Game.story
+	var secs := int(Game.now)
+	var r: Array[Dictionary] = [_fact("CITY", Game.world.package.manifest.title), _fact("MONEY", Game.money_text(Game.money), Color("8ef0a0")), _fact("TIME PLAYED", "%d:%02d" % [secs / 60, secs % 60]), _fact("ODD JOBS", str(j.done))]
+	if not k.on: return r
+	r.append(_head("STORY"))
+	var told: int = Story.data.missions.filter(func(m: Dictionary) -> bool: return s.done.has(m.id)).size()
+	r.append(_fact("MISSIONS DONE", str(told)))
+	if j.state == "active": r.append(_fact("NOW", j.job.title, GOLD))
+	else: for m in s.available(): r.append(_fact("CALL WAITING", m.title, GOLD))
+	r.append(_head("WHO LIKES YOU"))
+	for f: String in s.rep: r.append({ "k": "bar", "label": Story.data.factions[f].name, "value": s.rep[f], "color": Color(Story.data.factions[f].color).lightened(0.25) })
+	r.append(_head("RECORD"))
+	for q: Array in [["SHOTS", "shots"], ["KNOCKED DOWN", "knockdowns"], ["WRECKS", "wrecks"], ["ARRESTED", "arrests"], ["HOSPITAL", "knockouts"]]: r.append(_fact(q[0], str(k.stats[q[1]])))
+	return r
+static func _km(half: float) -> String: return "%.1f X %.1f KM" % [half / 500.0, half / 500.0] if half >= 500.0 else "%d X %d M" % [2 * half, 2 * half]
+func _map() -> Dictionary:
+	for m in _maps: if m.id == Settings.get_value("map"): return m
+	return _maps[0] if _maps else {}
+## Pages to read: up and down scroll.
+func _reading() -> bool: return _page in ["status", "keys", "credits"]
+func _title() -> String: return { "city": "SELECT CITY", "new": "NEW CITY", "options": "OPTIONS", "status": "STATUS", "keys": "CONTROLS", "credits": "CREDITS", "ask": "SURE?", "load": "PLEASE WAIT" }.get(_page, "")
+
+# ---------- moving around ----------
+signal leave
+func _go(page: String) -> void:
+	if page != _page: _trail.append([_page, _sel]); _beep("menu_ok")
+	_page = page; _sel = 0; _scroll = 0.0; _note = ""
+	_build()
+func _go_back() -> void:
+	if _page == "load" and maker.busy: maker.cancel(); return
+	_beep("menu_back")
+	_place.release_focus()
+	if _trail.is_empty():
+		if Game.running: _resume()
+		elif OS.has_feature("mobile"): get_tree().quit()
+		return
+	var q: Array = _trail.pop_back()
+	_page = q[0]; _sel = q[1]; _scroll = 0.0; _note = ""
+	_build(); _follow()
+func _root(page := "main") -> void: _trail.clear(); _page = page; _sel = 0; _scroll = 0.0; _note = ""; _build()
+func _ask(text: String, yes: Callable) -> void: _question = { "text": text, "yes": yes }; _go("ask")
+func _say(text: String, color := RED) -> void: _note = text; _note_color = color
+func _beep(n: String) -> void: if Game.sound and visible: Game.sound.ui(n, -12.0)
+## Opens over the running game.
+func open() -> void:
+	if not maker.busy: _root()
+	visible = true
+	_beep("menu_ok")
+## Escape, B or Android's back button.
+func back() -> void: _go_back()
+func _resume() -> void: visible = false
+func _start() -> void: if _map(): play.emit(_map().path)
+
+func _can(i: int) -> bool: return i >= 0 and i < _rows.size() and _rows[i].k in ["item", "value", "field"] and not _rows[i].get("off", false)
+func _step(by: int) -> void:
+	if _reading(): _scroll = clampf(_scroll + by * _rh() * 2.0, 0.0, _over()); return
+	for i in _rows.size():
+		_sel = posmod(_sel + by, _rows.size())
+		if _can(_sel): break
+	_follow()
+func _shift(by: int) -> void:
+	if not _can(_sel) or _rows[_sel].k != "value": return
+	_rows[_sel].step.call(by)
+	_note = ""
+	_beep("menu_move"); _build()
+func _enter() -> void:
+	if not _can(_sel): return
+	if _rows[_sel].k == "value": _shift(1)
+	else: _rows[_sel].act.call()
+## Ahead of the game's own keys, as this node is deeper in the tree.
+func _unhandled_input(e: InputEvent) -> void:
+	if not visible: return
+	if e is InputEventKey and e.alt_pressed: return
+	if e is InputEventJoypadMotion:
+		if e.axis == JOY_AXIS_LEFT_Y or e.axis == JOY_AXIS_LEFT_X:
+			if absf(e.axis_value) > 0.6 and not _stick:
+				_stick = true
+				if e.axis == JOY_AXIS_LEFT_X: _shift(int(signf(e.axis_value)))
+				else: _step(int(signf(e.axis_value))); _beep("menu_move")
+			elif absf(e.axis_value) < 0.3: _stick = false
+	elif e is InputEventKey or e is InputEventJoypadButton:
+		if not e.is_pressed(): return
+		if e.is_action_pressed("ui_cancel") or e is InputEventJoypadButton and e.button_index == JOY_BUTTON_START and Game.running:
+			if e is InputEventJoypadButton and e.button_index == JOY_BUTTON_START: _resume()
+			else: _go_back()
+		elif e.is_action_pressed("ui_up", true) or e.is_action_pressed("up", true): _step(-1); _beep("menu_move")
+		elif e.is_action_pressed("ui_down", true) or e.is_action_pressed("down", true): _step(1); _beep("menu_move")
+		elif e.is_action_pressed("ui_left", true) or e.is_action_pressed("left", true): _shift(-1)
+		elif e.is_action_pressed("ui_right", true) or e.is_action_pressed("right", true): _shift(1)
+		elif e.is_action_pressed("ui_accept"): _enter()
+	else: return
+	get_viewport().set_input_as_handled()
+func _row_at(q: Vector2) -> int:
+	if not _view.has_point(q): return -1
+	for i in _rows.size():
+		var y := _tops[i] - _scroll
+		if q.y >= y and q.y < y + _tall(_rows[i]): return i if _can(i) else -1
+	return -1
+func _gui_input(e: InputEvent) -> void:
+	if not (e is InputEventMouse): return
+	var q: Vector2 = e.position / _u
+	if e is InputEventMouseMotion:
+		if _press != Vector2.INF and e.button_mask & MOUSE_BUTTON_MASK_LEFT:
+			if absf(q.y - _press.y) > 5.0: _dragged = true
+			if _dragged: _scroll = clampf(_scroll - e.relative.y / _u, 0.0, _over())
+			return
+		var i := _row_at(q)
+		if i >= 0 and i != _sel: _sel = i; _beep("menu_move")
+	elif e is InputEventMouseButton:
+		if e.button_index == MOUSE_BUTTON_WHEEL_UP and e.pressed: _scroll = maxf(0.0, _scroll - _rh())
+		elif e.button_index == MOUSE_BUTTON_WHEEL_DOWN and e.pressed: _scroll = minf(_over(), _scroll + _rh())
+		elif e.button_index == MOUSE_BUTTON_LEFT:
+			if e.pressed: _press = q; _dragged = false; return
+			_press = Vector2.INF
+			if _dragged: return
+			_place.release_focus()
+			if _title() and _page != "ask" and q.y < 30.0 and q.x > _view.end.x - 60.0: _go_back(); return
+			var i := _row_at(q)
+			if i < 0: return
+			_sel = i
+			if _rows[i].k == "value": _shift(-1 if q.x < _view.end.x - _rows[i].value.length() * 8.0 - 8.0 and q.x > _view.get_center().x else 1)
+			else: _enter()
+		elif e.button_index == MOUSE_BUTTON_RIGHT and e.pressed: _go_back()
+	accept_event()
+
+# ---------- making and loading maps ----------
+func _wait(text: String) -> void:
+	_busy_text = text; _share = 0.0
+	_page = "load"; _sel = 0; _scroll = 0.0; _note = ""
+	_build()
 func _get_place() -> void:
-	if maker.busy or _get.disabled: return
-	_busy(true)
+	if maker.busy: return
+	_wait.call_deferred("SEARCHING")
 	var p := await maker.search(_place.text)
-	var path := await maker.make_online(p, _size.get_selected_metadata(), _hills.button_pressed) if p else ""
-	_made(path)
+	_wait("ASKING OPENSTREETMAP" if p else "")
+	_made(await maker.make_online(p, _half, _hills) if p else "")
 func get_place(text: String) -> void: _place.text = text; _get_place()
 func _open_file(f: String) -> void:
-	if maker.busy or _get.disabled: return
-	_busy(true)
+	if maker.busy: return
+	_wait.call_deferred("READING THE FILE")
 	_made(await maker.make_file(f))
 func _made(path: String) -> void:
-	_busy(false)
-	if path == "": _status.text = maker.error; return
+	if path == "": _root("new"); _trail = [["main", 1], ["city", 0]]; _say(maker.error); return
 	Settings.put("map", path.get_file().get_basename())
 	refresh_maps()
 	play.emit(path)
@@ -162,31 +326,203 @@ func _pick_file() -> void:
 	d.visibility_changed.connect(func() -> void: if not d.visible: d.queue_free())
 	add_child(d)
 	d.popup_centered_ratio(0.7)
-func _text(parent: Node, s: String, fs: int) -> void:
-	var l := Label.new()
-	l.text = s; l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	l.add_theme_color_override("font_color", Hud.MUTED); l.add_theme_font_size_override("font_size", fs)
-	parent.add_child(l)
-func _layout() -> void:
-	var s := get_viewport_rect().size
-	size = Vector2(minf(600, s.x - 24), minf(545 if s.x > 560 else 700, s.y - 24))
-	position = (s - size) / 2
 func refresh_maps() -> void:
 	_maps = MapPackage.list()
-	_pick.clear()
-	for m in _maps:
-		var km: float = 2.0 * m.half / 1000.0
-		_pick.add_item("%s, %s" % [m.title, "%.1f × %.1f km" % [km, km] if km >= 1.0 else "%d × %d m" % [2 * m.half, 2 * m.half]])
-		if m.id == Settings.get_value("map"): _pick.select(_pick.item_count - 1)
-	_start.disabled = _maps.is_empty()
+	_build()
 func progress(text: String, share: float) -> void:
-	_status.text = text + " ..."
-	_bar.visible = true; _bar.value = share
-	for b: Button in [_start, _get, _file]: b.disabled = true
-func failed(text: String) -> void:
-	_status.text = text
-	ready_again()
-## The menu opens again: a map is running or did not load.
-func ready_again() -> void:
-	_bar.visible = false
-	_busy(false)
+	if _page != "load": _wait(text)
+	_busy_text = text; _share = share
+	_sheet.queue_redraw()
+func failed(text: String) -> void: _root(); _say(text)
+## Back at the title: no city is running.
+func title() -> void: _root(); visible = true
+
+# ---------- drawing ----------
+func _rh() -> float: return 20.0 if Settings.touch or Game.touch else 14.0
+func _tall(q: Dictionary) -> float:
+	match q.k:
+		"field": return _rh() * 2.0
+		"head": return 22.0
+		"text": return 12.0
+		"fact", "bar": return 13.0
+	return _rh() + (2.0 if _page in ["main", "ask"] else 0.0)
+func _over() -> float: return maxf(0.0, ceilf(_tops[-1] + _tall(_rows[-1]) - _view.end.y - 0.1) if _rows else 0.0)
+func _follow() -> void:
+	if _sel >= _tops.size(): return
+	# The heading above comes into view with the first row of its group.
+	var a := _tops[_sel] - (22.0 if _sel > 0 and _rows[_sel - 1].k == "head" else 0.0)
+	_scroll = clampf(_scroll, _tops[_sel] + _tall(_rows[_sel]) - _view.end.y, a - _view.position.y)
+	_scroll = clampf(_scroll, 0.0, _over())
+func _layout() -> void:
+	var c := get_window().content_scale_factor
+	var s := size * c
+	_u = maxf(1.0, floorf(minf(s.x / 304.0, s.y / 240.0))) / c
+	_w = floorf(size.x / _u); _h = floorf(size.y / _u)
+	for m: Control in [_back, _tube]: (m.material as ShaderMaterial).set_shader_parameter("size", size / _u)
+	_place.add_theme_font_size_override("font_size", roundi(8 * _u))
+	_place_rows(); _follow()
+func _logo_scale() -> float: return floorf(minf(5.0, minf((_w - 24.0) / 48.0, (_h - 50.0 - _rows.size() * (_rh() + 2.0)) / 17.0)))
+func _place_rows() -> void:
+	_tops.clear()
+	var tall := 0.0
+	for q in _rows: _tops.append(tall); tall += _tall(q)
+	if _page == "main":
+		var top := 12.0 + _logo_scale() * 17.0 + 8.0
+		_view = Rect2(_w / 2 - 110, top + maxf(0.0, (_h - 28.0 - top - tall) * 0.4), 220, minf(tall, _h - 28.0 - top))
+	elif _page in ["ask", "load"]: _view = Rect2(_w / 2 - 110, _h / 2 + 12.0, 220, tall)
+	else:
+		var w := minf(_w - 24.0, 380.0)
+		_view = Rect2((_w - w) / 2 + 6.0, 36.0, w - 12.0, _h - 76.0)
+	for i in _tops.size(): _tops[i] += _view.position.y
+	_place.visible = _page == "new"
+	if _place.visible:
+		_place.position = Vector2(_view.position.x + 14.0, _view.position.y + _rh() - 3.0) * _u
+		_place.size = Vector2(_view.size.x - 20.0, 14.0) * _u
+
+func _process(dt: float) -> void:
+	# Music on the title screen only; the game has its own.
+	var on: bool = visible and not Game.running and Settings.get_value("music")
+	if on and not _music.playing:
+		var songs := Radio._files(SONG).filter(func(f: String) -> bool: return not f.get_file().begins_with("talk"))
+		if songs: _music.stream = load(songs[randi() % songs.size()]); _music.play()
+	elif not on and _music.playing: _music.stop()
+	if not visible: return
+	_t += minf(dt, 0.1)
+	var m: ShaderMaterial = _back.material
+	m.set_shader_parameter("t", _t); m.set_shader_parameter("paused", Game.running)
+	_sheet.queue_redraw(); _logo.queue_redraw()
+
+func _tx(at: Vector2, s: String, color: Color, k := 1.0, align := 0.0) -> void:
+	s = s.to_upper()
+	var x := at.x - align * _len(s) * k
+	for q: Array in [[k, Color(0, 0, 0, 0.85 * color.a)], [0.0, color]]:
+		_sheet.draw_set_transform(Vector2(roundf(x) + q[0], roundf(at.y) + q[0]) * _u, 0.0, Vector2.ONE * _u * k)
+		_sheet.draw_string(face(), Vector2(0, 8), s, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, q[1])
+	_sheet.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE * _u)
+static func _len(s: String) -> float: return face().get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
+static func _cut(s: String, w: float) -> String:
+	if _len(s) <= w: return s
+	while s and _len(s + "..") > w: s = s.left(-1)
+	return s + ".."
+func _box(x: float, y: float, w: float, h: float, c: Color) -> void: _sheet.draw_rect(Rect2(x, y, w, h), c)
+## Bevelled: light from the top left, or pressed in.
+func _bevel(r: Rect2, fill: Color, up := true, d := 2.0) -> void:
+	var lit := fill.lightened(0.35)
+	var dark := fill.darkened(0.6)
+	_box(r.position.x, r.position.y, r.size.x, r.size.y, dark if up else lit)
+	_box(r.position.x, r.position.y, r.size.x - d, r.size.y - d, lit if up else dark)
+	_box(r.position.x + d, r.position.y + d, r.size.x - 2 * d, r.size.y - 2 * d, fill)
+func _car(x: float, y: float) -> void:
+	for j in CAR.size(): for i in CAR[j].length(): if PAINT.has(CAR[j][i]): _box(x + i, y + j, 1, 1, PAINT[CAR[j][i]])
+
+func _draw_sheet() -> void:
+	_sheet.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE * _u)
+	var hot := GOLD if fmod(_t, 0.4) < 0.2 else FIRE
+	if _page == "main": _draw_shade()
+	elif _page in ["ask", "load"]:
+		_bevel(Rect2(_w / 2 - 128, _h / 2 - 36, 256, 60.0 + _view.size.y), STEEL)
+		_bevel(Rect2(_w / 2 - 122, _h / 2 - 30, 244, 48.0 + _view.size.y), Color("14161f"), false, 1.0)
+		if _page == "ask": _tx(Vector2(_w / 2, _h / 2 - 14), _question.text, GOLD, 1.0, 0.5)
+		else:
+			_tx(Vector2(_w / 2, _h / 2 - 22), _cut(_busy_text.to_upper(), 232), GOLD, 1.0, 0.5)
+			_bevel(Rect2(_w / 2 - 105, _h / 2 - 8, 210, 14), Color("0a0b10"), false, 1.0)
+			for i in 25:
+				# Blocks fill up, or run to and fro while nobody knows how long it takes.
+				var lit := i < _share * 25.0 if _share > 0.0 else absf(i - 12.5 - 11.0 * sin(_t * 2.5)) < 2.0
+				if lit: _box(_w / 2 - 102 + i * 8.2, _h / 2 - 5, 7, 8, Color("d02a20").lerp(GOLD, i / 25.0))
+	else: _draw_panel()
+	for i in _rows.size():
+		var y := _tops[i] - _scroll
+		if y < _view.position.y - 0.5 or y + _tall(_rows[i]) > _view.end.y + 0.5: continue
+		_draw_row(_rows[i], y, i == _sel and not (_reading() and _rows[i].k != "value"), hot)
+	if _over() > 0.0:
+		var x := _view.end.x + 1.0
+		var share := _view.size.y / (_view.size.y + _over())
+		_box(x, _view.position.y, 3, _view.size.y, Color("08090d"))
+		_box(x, _view.position.y + _scroll * share, 3, _view.size.y * share, STEEL.lightened(0.3))
+	# What the row does, or what went wrong.
+	var tip: String = _note if _note else (_rows[_sel].get("tip", "") if _can(_sel) else "")
+	var lines := _wrap(tip.to_upper(), _w - 24.0)
+	if lines or _page == "main" and not Game.running: _box(0, _h - 34, _w + 1, 35, Color(0.01, 0.01, 0.03, 0.72))
+	for i in mini(2, lines.size()): _tx(Vector2(_w / 2, _h - 31 + i * 10 + (5 if lines.size() == 1 else 0)), lines[i], _note_color if _note else INK, 1.0, 0.5)
+	if _page == "main" and not Game.running: _tx(Vector2(_w / 2, _h - 9), _cut("(C) OPENSTREETMAP CONTRIBUTORS", _w - 8), DIM, 1.0, 0.5)
+func _draw_shade() -> void:
+	for i in 4: _box(_view.position.x - 20 + i * 3, _view.position.y - 8 + i * 2, _view.size.x + 40 - i * 6, _view.size.y + 14 - i * 4, Color(0, 0, 0.03, 0.2))
+	# The extrusion of the letters; their face is drawn by the logo's own shader.
+	for q: Array in _letters():
+		var k: float = q[3]
+		for d in range(int(k) + 2, -1, -1):
+			var c := Color("05050a") if d > k else Color("5a0c10").lerp(Color("a01c14"), 1.0 - d / k)
+			_sheet.draw_set_transform(Vector2(q[1] + d, q[2] + d) * _u, 0.0, Vector2.ONE * _u * k)
+			_sheet.draw_string(face(), Vector2(0, 8), q[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 8, c)
+		for o: Vector2 in [Vector2(-1, 0), Vector2(0, -1), Vector2(1, 0), Vector2(0, 1)]:
+			_sheet.draw_set_transform((Vector2(q[1], q[2]) + o) * _u, 0.0, Vector2.ONE * _u * k)
+			_sheet.draw_string(face(), Vector2(0, 8), q[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color("14060a"))
+	_sheet.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE * _u)
+## [text, x, y, scale]
+func _letters() -> Array:
+	var k := _logo_scale()
+	if Game.running: return [["PAUSED", roundf(_w / 2 - 24 * k + k / 2), 12.0 + roundf(k * 4.5), k]]
+	return [["FELONY", roundf(_w / 2 - 24 * k + k / 2), 12.0, k], ["ATLAS", roundf(_w / 2 - 20 * k + k / 2), 12.0 + 9 * k, k]]
+func _draw_logo() -> void:
+	if _page != "main": return
+	var m: ShaderMaterial = _logo.material
+	for q: Array in _letters():
+		_logo.draw_set_transform(Vector2(q[1], q[2]) * _u, 0.0, Vector2.ONE * _u * q[3])
+		_logo.draw_string(face(), Vector2(0, 8), q[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color.WHITE)
+	m.set_shader_parameter("y0", 0.0); m.set_shader_parameter("h", 8.0)
+	m.set_shader_parameter("glint", fmod(_t, 5.0) * 60.0 - 10.0)
+func _draw_panel() -> void:
+	var r := _view.grow_individual(6, 0, 6, 0)
+	var all := Rect2(r.position.x - 5, 6, r.size.x + 10, _h - 42.0)
+	_bevel(all, STEEL)
+	_bevel(Rect2(r.position.x - 1, 31, r.size.x + 2, _h - 71.0), Color(0.055, 0.06, 0.09), false, 1.0)
+	for x: float in [all.position.x + 5, all.end.x - 8]: for y: float in [11.0, all.end.y - 6]: _box(x, y, 2, 2, STEEL.darkened(0.6)); _box(x, y, 1, 1, STEEL.lightened(0.5))
+	_tx(Vector2(r.position.x + 8, 11), _title(), GOLD, 2.0 if _w > 330 else 1.0)
+	_tx(Vector2(r.end.x - 8, 15), "BACK", INK if fmod(_t, 1.2) < 0.9 else FIRE, 1.0, 1.0)
+func _draw_row(q: Dictionary, y: float, on: bool, hot: Color) -> void:
+	var a := _view.position.x
+	var b := _view.end.x
+	var c: Color = OFF if q.get("off", false) else (hot if on else q.get("color", INK))
+	var ty := y + floorf((_tall(q) - 8.0) / 2.0)
+	match q.k:
+		"item":
+			if _page in ["main", "ask", "load"]:
+				var s := _cut(q.label.to_upper(), _view.size.x)
+				_tx(Vector2(_w / 2, ty), s, c, 1.0, 0.5)
+				if on: _car(_w / 2 - _len(s) / 2 - 20 + roundf(sin(_t * 9.0) * 0.8), ty)
+			else:
+				if on: _box(a, y, b - a, _tall(q), Color(0.35, 0.08, 0.06)); _car(a + 2, ty)
+				_tx(Vector2(a + 18, ty), _cut(q.label.to_upper(), b - a - 40), c)
+				if q.get("mark", false): _tx(Vector2(b - 4, ty), "*", GOLD, 1.0, 1.0)
+		"value":
+			if on: _box(a, y, b - a, _tall(q), Color(0.35, 0.08, 0.06)); _car(a + 2, ty)
+			_tx(Vector2(a + 18, ty), q.label, c)
+			_tx(Vector2(b - 4, ty), "<%s>" % q.value if on else q.value + " ", c if on else Color("8fd0ff"), 1.0, 1.0)
+		"field":
+			_tx(Vector2(a + 18, y + 3), q.label, c)
+			_bevel(Rect2(a + 12, y + _rh() - 3.0, b - a - 16, 14), Color("0a0b10"), false, 1.0)
+			if on: _car(a + 2, y + 3)
+		"head":
+			_tx(Vector2(a + 4, y + 9), q.label, FIRE)
+			_box(a + 8 + _len(q.label), y + 12, b - a - 12 - _len(q.label), 1, FIRE.darkened(0.5))
+		"fact":
+			var left: bool = _page == "keys"
+			_tx(Vector2(a + 4, ty), q.label, q.color if left else DIM)
+			if left: _tx(Vector2(a + 84, ty), _cut(q.value, b - a - 88), INK)
+			else: _tx(Vector2(b - 4, ty), _cut(q.value.to_upper(), b - a - 12 - _len(q.label)), q.color, 1.0, 1.0)
+		"bar":
+			_tx(Vector2(a + 4, ty), _cut(q.label.to_upper(), b - a - 116), INK)
+			for i in 21:
+				var n := i - 10
+				var lit: bool = n == 0 or n > 0 and n <= q.value or n < 0 and n >= q.value
+				_box(b - 108 + i * 5, ty, 4, 7, (INK if n == 0 else (q.color if n > 0 else RED)) if lit else Color("1f2230"))
+		"text": _tx(Vector2(_w / 2, ty), _cut(q.label, b - a), q.color, 1.0, 0.5)
+static func _wrap(s: String, w: float) -> Array[String]:
+	var out: Array[String] = []
+	var line := ""
+	for word in s.split(" ", false):
+		if line and _len(line + " " + word) > w: out.append(line); line = word
+		else: line = word if line == "" else line + " " + word
+	if line: out.append(line)
+	return out

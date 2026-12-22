@@ -41,7 +41,7 @@ var _master := 0.0
 static func loops() -> Array[String]: return ["engine_car", "engine_diesel", "engine_tank", "roll", "skid", "siren_hilo", "siren_wail", "rail", "tram", "fire", "rain", "wind", "city", "birds", "crickets", "phone"]
 static func names() -> Array[String]:
 	return loops() + (["step_1", "step_2", "step_3", "step_snow", "land", "door_open", "door_shut", "starter", "shot", "smg", "rifle", "shotgun", "launch", "flame", "swing", "punch", "glass", "pickup", "cannon", "explosion", "crash_1", "crash_2", "crash_3", "pole",
-		"hit_metal", "body", "horn_car", "horn_big", "tram_bell", "thunder", "type", "click", "good", "bad", "title"] as Array[String])
+		"hit_metal", "body", "horn_car", "horn_big", "tram_bell", "thunder", "menu_move", "menu_ok", "menu_back", "type", "click", "good", "bad", "title"] as Array[String])
 
 func _ready() -> void:
 	for n: String in ["World", "Interface"]:
@@ -76,6 +76,9 @@ func _volume() -> void:
 	var v: int = Settings.get_value("volume")
 	AudioServer.set_bus_mute(0, not Settings.get_value("sound") or v == 0)
 	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(0.01, v / 100.0)))
+
+## The city goes quiet: the menu is open.
+func hush(on: bool) -> void: AudioServer.set_bus_mute(AudioServer.get_bus_index("World"), on)
 
 ## One sound at a place in the map frame.
 func play(n: String, x: float, y: float, h: float, db := 0.0, pitch := 1.0) -> void:
