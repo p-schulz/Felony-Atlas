@@ -19,6 +19,7 @@ var values := {
 	"xmas_season": 0,                               # the winter the switch was set for
 	"blood": false,
 	"retro": false,
+	"comic": true,                                  # words for sounds, ink, shaking
 	"glow": not touch,
 	"classic": true,
 	"shadows": not light,

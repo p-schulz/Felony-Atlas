@@ -69,6 +69,8 @@ static func hp_of(c: CarBody) -> float:
 	return c.hp
 func level() -> int: return clampi(floori(heat), 0, 5)
 func frozen() -> bool: return down != ""
+## The clock slows down at the moment of a wasted or busted.
+func pace() -> float: return minf(1.0, 0.3 + 0.7 * _down_t) if frozen() and Comic.enabled() else 1.0
 
 func set_enabled(value: bool) -> bool:
 	var p := Game.player
@@ -509,7 +511,7 @@ func bust(kind: String) -> void:
 	down = kind; _down_t = 0.0
 	stats["arrests" if arrest else "knockouts"] += 1
 	Game.jobs.fail("You were arrested." if arrest else "You were knocked out.")
-	Bus.banner.emit("Arrested" if arrest else "Knocked out", ("%s %s" % ["Fine" if arrest else "Hospital bill", Game.money_text(fine)]) if fine else "", "bad")
+	Bus.banner.emit("Busted" if arrest else "Wasted", ("%s %s" % ["Fine" if arrest else "Hospital bill", Game.money_text(fine)]) if fine else "", "busted" if arrest else "wasted")
 func _respawn() -> void:
 	var p := Game.player
 	if p.mode == PlayerBody.CAR:

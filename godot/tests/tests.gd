@@ -544,6 +544,13 @@ func t_ui() -> void:
 	ok(main.menu.visible and Game.running, "it opens the menu")
 	main.notification(NOTIFICATION_WM_GO_BACK_REQUEST)
 	ok(not main.menu.visible, "and closes it")
+	var c: Comic = main.hud.comic
+	c.clear()
+	Game.sound.play("explosion", Game.player.x, Game.player.y, Game.player.h)
+	ok(c._words.size() == 1 and c.shake > 0.0, "an explosion has a word and shakes the picture")
+	Bus.banner.emit("Busted", "", "busted")
+	ok(c._big.get("text", "") == "BUSTED", "and an arrest a page")
+	c.clear()
 	# Every page has rows and leads back.
 	var m: StartMenu = main.menu
 	m.open()

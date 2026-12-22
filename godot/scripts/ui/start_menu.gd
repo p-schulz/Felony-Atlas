@@ -152,7 +152,7 @@ func _build() -> void:
 				_switch("BLOOD", "blood"),
 				_switch("CHRISTMAS", "xmas", "24 DECEMBER, SNOW AND LIGHTS" + (". FROM THE NEXT START" if Game.running else ""))]
 			if not Settings.touch: r.insert(5, _choice("CONTROLS", "controls", [["standard", "MOUSE"], ["turn", "TURN"]], "MOUSE: FACE THE CROSSHAIR. TURN: A AND D TURN, W AND S WALK"))
-			r.append_array([_head("PICTURE"), _switch("SHADOWS", "shadows"), _switch("GLOW", "glow", "BLOOM AND COLOUR GRADE"), _switch("PIXELS", "retro", "THE WHOLE GAME LIKE THIS MENU"),
+			r.append_array([_head("PICTURE"), _switch("SHADOWS", "shadows"), _switch("GLOW", "glow", "BLOOM AND COLOUR GRADE"), _switch("PIXELS", "retro", "THE WHOLE GAME LIKE THIS MENU"), _switch("COMIC EFFECTS", "comic", "POW! INK, BIG WORDS AND A SHAKY CAMERA"),
 				_head("SOUND"), _choice("VOLUME", "volume", [[0, "0"], [25, "25"], [50, "50"], [80, "80"], [100, "100"]]), _switch("SOUND", "sound"), _switch("CAR RADIO", "radio"), _switch("MENU MUSIC", "music"),
 				_head("STORY"), _item("FORGET MISSIONS", _ask.bind("START THE STORY OVER?", func() -> void: Story.forget(); _go_back(); _say("THE STORY BEGINS ANEW", GOLD)), "THE STORY STARTS FROM THE FIRST CALL"),
 				_return()])
@@ -161,7 +161,7 @@ func _build() -> void:
 			r.append(_own("DEVICE", _device, "", func(by: int) -> void: _device = KEYS.keys()[posmod(KEYS.keys().find(_device) + by, KEYS.size())]))
 			for q: Array in KEYS[_device]: r.append(_fact(q[0], q[1], GOLD))
 		"credits":
-			for s: String in ["FELONY ATLAS", "", "MAP DATA", "(C) OPENSTREETMAP CONTRIBUTORS", "OPEN DATABASE LICENSE", "OPENSTREETMAP.ORG/COPYRIGHT", "", "ELEVATION", "TERRAIN TILES, AWS OPEN DATA", "", "ENGINE", "GODOT", "", "LETTERS", "PRESS START 2P, CODEMAN38", "SIL OPEN FONT LICENSE", "", "SOUND, MUSIC AND VOICES", "SYNTHESISED", "", "NO CARTOGRAPHERS WERE HARMED"]:
+			for s: String in ["FELONY ATLAS", "", "MAP DATA", "(C) OPENSTREETMAP CONTRIBUTORS", "OPEN DATABASE LICENSE", "OPENSTREETMAP.ORG/COPYRIGHT", "", "ELEVATION", "TERRAIN TILES, AWS OPEN DATA", "", "ENGINE", "GODOT", "", "LETTERS", "PRESS START 2P, CODEMAN38", "BANGERS, VERNON ADAMS", "SIL OPEN FONT LICENSE", "", "SOUND, MUSIC AND VOICES", "SYNTHESISED", "", "NO CARTOGRAPHERS WERE HARMED"]:
 				r.append({ "k": "text", "label": s, "color": GOLD if s in ["FELONY ATLAS", "MAP DATA", "ELEVATION", "ENGINE", "LETTERS", "SOUND, MUSIC AND VOICES"] else INK })
 		"ask": r = [_item("NO", _go_back), _item("YES", _question.yes)]
 		"load": if maker.busy: r = [_item("CANCEL", maker.cancel)]

@@ -8,6 +8,7 @@ const MUTED := Color("a4adb7")
 
 @onready var minimap: Minimap = $Minimap
 @onready var dialog: DialogBox = $Dialog
+var comic := Comic.new()
 var arrow := { }                   # { at, angle, color, text } or empty
 var cross := Vector2.INF
 var cross_color := Color.WHITE
@@ -97,11 +98,13 @@ func _ready() -> void:
 	_overlay.mouse_filter = MOUSE_FILTER_IGNORE
 	_overlay.draw.connect(_draw_overlay)
 	add_child(_overlay)
+	add_child(comic)
 	add_child(ChoiceBox.new())
 	_place.modulate.a = 0.0; _banner.visible = false; _objective.visible = false; _note.visible = false
 	Bus.banner.connect(func(title: String, sub: String, kind: String) -> void:
+		if Comic.enabled(): comic.splash(title, sub, kind); _banner_left = 0.0; return
 		_banner_title.text = title; _banner_sub.text = sub; _banner_sub.visible = sub != ""
-		_banner_title.add_theme_color_override("font_color", { "good": Color("8ef0a0"), "bad": Color("ff6a5a") }.get(kind, Color("f4f1ea")))
+		_banner_title.add_theme_color_override("font_color", { "good": Color("8ef0a0"), "bad": Color("ff6a5a"), "wasted": Color("ff6a5a"), "busted": Color("ff6a5a") }.get(kind, Color("f4f1ea")))
 		_banner.visible = true
 		_banner_left = maxf(2.6, sub.length() * 0.06))
 	Bus.district.connect(func(n: String, parents: String) -> void:

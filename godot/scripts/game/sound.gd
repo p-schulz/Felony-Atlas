@@ -64,7 +64,7 @@ func _ready() -> void:
 		var p := AudioStreamPlayer.new()
 		p.bus = "World"; add_child(p); _own_nodes[n] = p
 	_place(_phone); _phone.stream = _streams.get("phone")
-	Bus.banner.connect(func(_t: String, _s: String, kind: String) -> void: ui({ "good": "good", "bad": "bad" }.get(kind, "title"), -6.0))
+	Bus.banner.connect(func(_t: String, _s: String, kind: String) -> void: ui({ "good": "good", "bad": "bad", "wasted": "bad", "busted": "bad" }.get(kind, "title"), -6.0))
 	Settings.changed.connect(func(key: String) -> void: if key == "sound" or key == "volume": _volume(); if Settings.get_value("sound"): ui("click", -8.0))
 	_volume()
 func _place(p: AudioStreamPlayer3D) -> AudioStreamPlayer3D:
@@ -86,6 +86,7 @@ func play(n: String, x: float, y: float, h: float, db := 0.0, pitch := 1.0) -> v
 	var carry: float = LOUD.get(n, 1.0)
 	var p := Game.player
 	if p and Vector2(x - p.x, y - p.y).length() > FAR * carry: return
+	Bus.heard.emit(n, x, y, h)
 	# A free player, else the one that has been at it the longest.
 	var o := _shots[_next]
 	for i in _shots.size():

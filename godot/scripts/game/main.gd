@@ -195,6 +195,7 @@ func start(options := {}) -> void:
 	for o: Control in [hud]: o.visible = true
 	touch.set_active(Game.touch)
 	hud._layout()
+	hud.comic.clear()
 	get_viewport().disable_3d = false
 	Game.running = true
 
@@ -473,7 +474,7 @@ func spawn_car_near() -> CarBody:
 func _process(delta: float) -> void:
 	if not Game.running or menu.visible: return
 	var t0 := Time.get_ticks_usec()
-	advance(minf(0.1, delta), null)
+	advance(minf(0.1, delta) * Game.classic.pace(), null)
 	frame_ms = (Time.get_ticks_usec() - t0) / 1000.0
 
 ## One frame of the game. input: null reads the devices (tests pass their own).
@@ -564,6 +565,8 @@ func _camera(dt: float) -> void:
 	var at := World.to_godot(x, y, p.h)
 	if tilt: camera.look_at_from_position(at + Vector3(0, cam_h * 0.82, cam_h * 0.55), at, Vector3.UP)
 	else: camera.look_at_from_position(at + Vector3(0, cam_h, 0.01), at, Vector3.FORWARD)
+	var j := hud.comic.shake * cam_h / 40.0
+	if j > 0.0: camera.position += Vector3(sin(Time.get_ticks_msec() * 0.071), 0.0, cos(Time.get_ticks_msec() * 0.053)) * j
 	world.focus = at
 	world.view_height = cam_h
 	# Traffic and people are drawn only around the view, with a margin for their shadows.

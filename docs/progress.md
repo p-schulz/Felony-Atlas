@@ -105,6 +105,14 @@ These were open. They are defaults, not verdicts; change them if you disagree.
   Christmas mode. Start used to stop the traffic, which is now only on P.
 - Pictures: `tests/shot.tscn -- menu=options out=...`, with `map=test-town` the game menu.
 
+## Beyond the original: comic effects
+
+- `scripts/ui/comic.gd`, a child of the Hud. `Sound.play` tells `Bus.heard` about every sound near the player, and the table `WORDS`
+  turns some into words where they happen: a new one is one line there. Banners become big words with a caption, "Wasted" and
+  "Busted" also print the picture in ink dots (`shaders/comic_ink`) and slow the clock (`Classic.pace()`). Stamps for the heat,
+  strokes at high speed, a camera that shakes. Option "Comic effects" (`comic`) turns it all off and brings the plain banners back.
+- Font Bangers (SIL OFL, `assets/fonts`). Pictures: `tests/shot.tscn -- map=test-town comic=wasted|busted|words|title|fast out=...`
+
 ## Not verified: needs a real machine
 
 Everything so far ran in a container without a graphics card. In this order:
@@ -133,4 +141,4 @@ Everything is on the branch `claude/blissful-mendel-yly3xq`. Start with:
 godot --headless --path godot res://tests/tests.tscn
 ```
 
-It should end with `310 checks, 0 failed`. Then open the editor, press F5 and go through the list above.
+It should end with `312 checks, 0 failed`. Then open the editor, press F5 and go through the list above.

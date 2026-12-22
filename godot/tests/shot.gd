@@ -43,6 +43,23 @@ func _ready() -> void:
 	main.cam_h = (46.0 if Game.player.mode == 1 else 32.0) * main.zoom
 	main.advance(0.001, Intent.new())
 	print("load %d ms, start %d ms, frame script %.2f ms, vehicles %d people %d" % [t1 - t0, t2 - t1, step / maxf(1, n), Game.traffic.vehicle_count() if Game.traffic else 0, Game.traffic.ped_count() if Game.traffic else 0])
+	# comic=wasted | busted | words | title | fast
+	match a.get("comic", ""):
+		"wasted": Game.money = 900; Game.classic.bust("knockout")
+		"busted": Game.money = 900; Game.classic.bust("arrest")
+		"title": Bus.banner.emit("First fare", "Act 1 · Small change", ""); Game.classic.heat = 2.0
+		"fast": Game.player.enter(Game.new_car("car", Game.player.x, Game.player.y, Game.player.h, 0.0, 0xc03020, -9)); Game.player.vx = 38.0
+		"words":
+			var i := 0
+			for w: String in ["explosion", "crash_2", "punch", "smg", "pole", "crash_3"]:
+				var q := Vector2.from_angle(i * 1.05 + 0.5) * Vector2(15.0, 8.0); i += 1
+				Bus.heard.emit(w, Game.player.x + q.x, Game.player.y + q.y, Game.player.h)
+			Bus.banner.emit("Job done", "+$250", "good")
+	if a.has("comic"):
+		# Its own clock: software rendering is too slow for words of a second.
+		var c: Comic = main.hud.comic
+		c.set_process(false)
+		for i in 10: c._process(0.05)
 	if a.has("menu"):
 		main.menu.open()
 		if a.menu != "1": main.menu._go(a.menu)
