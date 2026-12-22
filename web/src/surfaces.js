@@ -634,6 +634,7 @@ export function drawNeon(word, colour) {
   g.strokeStyle = '#2b2b30'; g.lineWidth = 8; g.strokeRect(4, 4, W - 8, H - 8);
   g.font = 'bold 84px "Arial Black", Arial, Helvetica, sans-serif';
   g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.lineJoin = 'round';                    // no spikes at the corners of M, N, W
   // Tube look: wide coloured glow, coloured tube, pale hot core.
   g.shadowColor = colour; g.shadowBlur = 30;
   g.strokeStyle = colour; g.lineWidth = 13; g.strokeText(word, W / 2, H / 2 + 4);

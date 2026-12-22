@@ -1,0 +1,382 @@
+extends Node
+## Headless tests of the game: godot --headless --path . res://tests/tests.tscn [-- only=drive]
+## Exits with the number of failures.
+
+var main: Node
+var failed := 0
+var checks := 0
+var none := Intent.new()
+
+func ok(cond: bool, what: String, detail: Variant = "") -> void:
+	checks += 1
+	if cond: return
+	failed += 1
+	print("  FAIL  ", what, "  ", detail)
+
+func _ready() -> void:
+	Settings.volatile = true
+	var only := ""
+	for a in OS.get_cmdline_user_args(): if a.begins_with("only="): only = a.substr(5)
+	Settings.values.merge({ "xmas": false, "time": "day", "weather": "clear", "classic": true, "blood": true, "controls": "standard", "traffic_radius": 150 }, true)
+	main = load("res://scenes/main.tscn").instantiate()
+	add_child(main)
+	main.set_process(false)
+	for t: String in ["packages", "daylight", "weather", "drive", "small", "start", "enter", "jobs", "combat", "police", "tank", "poles", "bail", "traffic", "input", "ui"]:
+		if only and t != only and t != "start": continue
+		var t0 := Time.get_ticks_msec()
+		var f := failed
+		await call("t_" + t)
+		print("%s  %-9s %5d ms" % ["ok  " if failed == f else "FAIL", t, Time.get_ticks_msec() - t0])
+	print("%d checks, %d failed" % [checks, failed])
+	get_tree().quit(mini(failed, 100))
+
+func run(secs: float, input: Intent = null, until := Callable()) -> bool:
+	for i in int(secs * 30):
+		main.advance(1.0 / 30.0, input if input else none)
+		if until.is_valid() and until.call(): return true
+	return false
+func fresh(options := {}) -> void:
+	if main.world.map == null or main.world.package.path.get_file() != "test-town.fmap": await main.world.load_map("res://maps/test-town.fmap")
+	options.merge({ "seed": 5 })
+	main.start(options)
+	main.menu.visible = false
+func pt(p: PlayerBody) -> Vector2: return Vector2(p.x, p.y)
+
+# ---------- data ----------
+func t_packages() -> void:
+	var l := MapPackage.list()
+	ok(l.size() >= 2, "packages found", l)
+	ok(MapPackage.find("test-town") != "" and MapPackage.find("nowhere") == "", "find by id")
+	var m := FileAccess.open("user://broken.fmap", FileAccess.WRITE)
+	m.store_string("not a zip"); m.close()
+	ok(not MapPackage.new().open("user://broken.fmap"), "a broken package is refused")
+	DirAccess.remove_absolute("user://broken.fmap")
+func t_daylight() -> void:
+	var noon := Daylight.sun_position(48.8, 12.0, 172)
+	ok(absf(noon.x - 180.0) < 0.5 and absf(noon.y - 64.6) < 0.5, "midsummer noon", noon)
+	var t := Daylight.sun_times(48.8, 172)
+	ok(t.y - t.x > 15.9 and t.y - t.x < 16.4, "longest day", t)
+	ok(Daylight.sun_position(48.8, 6.0, 172).x < 90.0, "sun in the east in the morning")
+	ok(Daylight.at(Vector2(180, -20), 0, 0, 0, 0).night == 1.0 and Daylight.at(Vector2(180, 40), 0, 0, 0, 0).night == 0.0, "night and day")
+	ok(Daylight.clock_text(23.999) == "00:00" and Daylight.clock_text(7.5) == "07:30", "clock text")
+func t_weather() -> void:
+	var w := Weather.new()
+	w.set_preset("storm")
+	for i in 600: w.step(0.1, 172, 0.5)
+	ok(w.wet == 1.0 and w.puddles > 0.1 and w.puddles <= 0.22, "rain makes puddles", w.puddles)
+	w.set_preset("clear")
+	for i in 6000: w.step(0.1, 172, 1.0)
+	ok(w.puddles == 0.0 and w.wet == 0.0, "the ground dries", [w.wet, w.puddles])
+	w.set_preset("blizzard")
+	for i in 700: w.step(0.1, 10, 0.0)
+	ok(w.cover > 0.95, "snow settles in about a minute", w.cover)
+	w.xmas = true; w.set_preset("cycle")
+	var rained := false
+	for i in 20000: w.step(0.1, 358, 0.5); rained = rained or w.state in ["rain", "storm"]
+	ok(not rained and w.cover >= 0.8, "Christmas: never rain, snow stays")
+
+# ---------- the player against the original (tools/parity-player.mjs) ----------
+func _replay(file: String) -> void:
+	var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(file))
+	await main.world.load_map("res://maps/%s.fmap" % d.map)
+	var map: OsmMap = main.world.map
+	var boxes: Array[CarBody] = []
+	for q: Dictionary in main.world.objects.parked:
+		var c := CarBody.new()
+		c.L = q.L; c.W = q.W; c.H = q.H; c.loose = true
+		c.place(q.x, q.y, q.h, q.yaw)
+		boxes.append(c)
+	var same := 0
+	var points := 0
+	var close := 0
+	var off: Array[String] = []
+	for r: Dictionary in d.runs:
+		var p := PlayerBody.new(map, r.x, r.y, r.yaw)
+		p.wet = r.wet
+		if r.type:
+			var c := CarBody.new()
+			c.type = r.type; c.id = -5
+			c.L = d.sizes[r.type][0]; c.W = d.sizes[r.type][1]; c.H = d.sizes[r.type][2]
+			c.place(p.x, p.y, p.h, p.yaw)
+			p.enter(c)
+		var worst := 0.0
+		var first := -1
+		var at_first := []
+		for t in r.keys.size():
+			var b := int(r.keys[t])
+			var k := Intent.new()
+			k.up = b & 1; k.down = b & 2; k.left = b & 4; k.right = b & 8; k.run = b & 16; k.brake = b & 32
+			if b & 64: p.jump()
+			var near: Array[CarBody] = boxes.filter(func(o: CarBody) -> bool: return absf(o.x - p.x) < 25.0 and absf(o.y - p.y) < 25.0)
+			for i in int(d.steps): p.update(d.dt, k, near)
+			var e := Vector3(p.x - r.at[t][0], p.y - r.at[t][1], p.h - r.at[t][2]).length()
+			worst = maxf(worst, e)
+			if e > 0.001 and first < 0: first = t; at_first = [p.x, p.y, p.h, p.yaw, p.speed()]
+			points += 1
+			if e < 0.05: close += 1
+		if worst < 0.05: same += 1
+		else:
+			if OS.has_environment("TRACE"): print("    run ", d.runs.find(r), " ", r.type, " first off at step ", first, " js ", r.at[first], " here ", at_first)
+			off.append("%s %.2f" % [r.type if r.type else "foot", worst])
+	# Coordinates in a package are rounded to millimetres; a run that scrapes along an edge may part.
+	print("  %s: %d of %d runs the same (5 cm), %.1f %% of all points %s" % [d.map, same, d.runs.size(), 100.0 * close / points, off])
+	ok(same >= d.runs.size() * 0.95, "the player moves like the original on " + d.map, off)
+func t_drive() -> void: await _replay("res://tests/player-test-town.json")
+func t_small() -> void: await _replay("res://tests/player-stuttgart-small.json")
+
+# ---------- the game ----------
+func t_start() -> void:
+	await fresh()
+	var p := Game.player
+	ok(Game.running and p.mode == PlayerBody.FOOT, "starts on foot")
+	ok(Game.traffic.vehicle_count() > 10 and Game.traffic.ped_count() > 20, "traffic", [Game.traffic.vehicle_count(), Game.traffic.ped_count()])
+	ok(pt(p).distance_to(Game.jobs.booth_at) < 32.0 and not Game.map.blocked(Game.jobs.booth_front.x, Game.jobs.booth_front.y, Game.jobs.booth_h), "booth near the start")
+	var starter := main.nearest_vehicle(14.0) as CarBody
+	ok(starter != null, "a car next to the start")
+	var y := p.y
+	var k := Intent.new()
+	k.move = Vector2(0, 1); k.run = true; k.face = 0.0; k.snap = true
+	run(1.5, k)
+	ok(p.y - y > 2.0 and absf(p.yaw) < 0.01, "strafing", [y, p.y, p.yaw])
+	p.jump()
+	run(0.3)
+	ok(p.air and p.h > 1.0, "jump")
+	run(1.2)
+	ok(not p.air, "landed")
+func _goto_car(c: CarBody) -> void:
+	var p := Game.player
+	for s: float in [1.0, -1.0]:
+		var at := Vector2(c.x, c.y) + Vector2.from_angle(c.yaw + s * PI / 2) * (c.W / 2 + 0.7)
+		if not Game.map.blocked(at.x, at.y, c.h): p.stand(at.x, at.y, c.h, c.yaw); return
+func t_enter() -> void:
+	await fresh()
+	var p := Game.player
+	var c: CarBody = null
+	for i in Game.parked.size(): if Game.parked.at(i).starter: c = Game.parked.at(i)
+	_goto_car(c)
+	main.use()
+	ok(p.mode == PlayerBody.CAR and p.car == c and not Game.parked.has(c), "took the starter car")
+	var k := Intent.new()
+	k.up = true
+	run(2.0, k)
+	ok(p.speed() > 3.0 or p.bump < 2.0, "drives", p.speed())
+	run(6.0, Intent.parked())
+	main.use()
+	ok(p.mode == PlayerBody.FOOT and Game.parked.has(c), "got out")
+	# Out of the traffic.
+	var n := Game.traffic.vehicle_count()
+	var t: CarBody = null
+	for q: CarBody in Game.traffic.vehicles_near(p.x, p.y, 150.0): if q.out <= 0.0 and q.v < 6.0 and (t == null or q.v < t.v): t = q
+	if t:
+		_goto_car(t)
+		main.use()
+		ok(p.car != null and Game.traffic.vehicle_count() == n - 1, "took a car out of the traffic", [n, Game.traffic.vehicle_count()])
+		ok(Game.classic.heat == 0.0, "an unseen carjack stays unseen", Game.classic.heat)
+	else: ok(false, "a slow vehicle in the traffic")
+func t_jobs() -> void:
+	for kind: String in ["parcel", "car", "run"]:
+		await fresh()
+		Game.classic.set_enabled(false)
+		var p := Game.player
+		var j := Game.jobs
+		p.stand(j.booth_front.x, j.booth_front.y, j.booth_h, 0.0)
+		run(0.2)
+		ok(j.near_booth(), "at the booth")
+		ok(j.answer(kind) and j.job.kind == kind, "job offered: " + kind)
+		if j.state != "active": continue
+		var pay: int = j.job.reward
+		for i in 6:
+			if j.state != "active": break
+			var s: Dictionary = j.job.steps[j.job.i]
+			if s.car: _goto_car(s.car); main.use()
+			elif p.mode == PlayerBody.CAR: p.x = s.x; p.y = s.y; p.h = s.h; p.vx = 0.0; p.vy = 0.0
+			else: p.stand(s.x, s.y, s.h, 0.0)
+			run(0.2)
+		ok(j.done == 1 and Game.money == pay and j.state == "idle", kind + " pays", [j.done, Game.money, pay, j.state])
+		ok(p.mode == PlayerBody.FOOT, "on foot after " + kind)
+		run(7.0)
+		ok(j.state == "ringing", "the phone rings again")
+	await fresh()
+	Game.classic.set_enabled(false)
+	Game.jobs.answer("parcel")
+	Game.jobs.job.time = Game.jobs.job.limit
+	run(0.1)
+	ok(Game.jobs.state == "idle" and Game.money == 0, "out of time")
+func t_combat() -> void:
+	await fresh()
+	var p := Game.player
+	var k := Game.classic
+	var c: CarBody = null
+	for q: CarBody in Game.parked.near(p.x, p.y, 200.0): if q.curb and q.type == "car": c = q; break
+	_goto_car(c)
+	var away := Vector2(p.x - c.x, p.y - c.y).normalized()
+	for d: float in [9.0, 7.0, 5.0, 3.0]:
+		var at := Vector2(c.x, c.y) + away * d
+		if not Game.map.blocked(at.x, at.y, c.h) and Game.map.nav_clear(at.x, at.y, c.x + away.x * 2, c.y + away.y * 2): p.stand(at.x, at.y, c.h, (-away).angle()); break
+	var before := Classic.hp_of(c)
+	k.fire()
+	ok(k.stats.shots == 1 and c.hp < before, "a shot damages the car", [before, c.hp])
+	ok(k.heat > 0.0, "shooting raises heat")
+	k.damage(c, 500.0)
+	ok(c.burn > 0.0, "burning")
+	p.stand(Game.jobs.booth_front.x, Game.jobs.booth_front.y, Game.jobs.booth_h, 0.0)
+	run(3.0)
+	ok(c.wreck and k.stats.wrecks >= 1, "explodes")
+	var q: PedBody = Game.traffic.peds_near(p.x, p.y, 150.0)[0]
+	var n := Game.traffic.ped_count()
+	k.knockdown(q, q.x - 1, q.y)
+	ok(k.downed.size() >= 1 and Game.traffic.ped_count() == n - 1, "someone goes down")
+	ok(Game.blood.pools.items.size() >= 1 and Game.blood.splats.items.size() >= 2, "stains")
+	run(8.0)
+	ok(k.downed.is_empty(), "and fades")
+	k.hurt_player(500.0)
+	ok(k.frozen() and k.stats.knockouts == 1, "knocked out")
+	run(3.0)
+	ok(not k.frozen() and k.health == 100.0 and pt(p).distance_to(Game.jobs.booth_front) < 1.0, "back at the booth")
+func t_police() -> void:
+	await fresh()
+	var k := Game.classic
+	k.heat = 3.5; k.seen = 0.0
+	Game.money = 1000
+	var hold := func() -> bool: k.seen = 0.0; k.health = 100.0; return k.stats.arrests > 0
+	var got := run(70.0, none, hold)
+	ok(k.stats.units >= 1, "police come", k.stats)
+	ok(got and Game.money == 900, "an officer arrests someone standing still", [k.stats, Game.money, k.police.size()])
+	run(4.0)
+	ok(k.heat == 0.0 and k.police.is_empty() and not k.frozen(), "heat is gone after the arrest", k.heat)
+	k.heat = 1.0; k.seen = 30.0
+	run(12.0)
+	ok(k.heat < 1.0, "heat cools", k.heat)
+func t_tank() -> void:
+	await fresh()
+	var k := Game.classic
+	var p := Game.player
+	ok(k.tank != null and k.tank_hint > 0.0, "a tank is parked", k.tank.where if k.tank else "")
+	if not k.tank: return
+	_goto_car(k.tank)
+	main.use()
+	ok(p.car == k.tank and k.level() >= 3, "taking it raises the heat", k.heat)
+	k.turret = 1.0
+	run(1.0)
+	k.turret = 0.0
+	ok(p.car.turret_yaw > 1.0, "turret", p.car.turret_yaw)
+	k.fire()
+	ok(k.shells.size() == 1, "fires")
+	run(4.0)
+	ok(k.shells.is_empty() and k.stats.shells == 1, "the shell lands")
+	ok(not k.set_enabled(false), "classic mode stays on in the tank")
+func t_poles() -> void:
+	await fresh()
+	Game.classic.set_enabled(false)
+	var p := Game.player
+	var lamps: Array = Game.world.objects.lamps
+	var down := false
+	# Drive at lamp posts from a few sides until one is reachable.
+	for i in range(0, mini(lamps.size(), 200), 4):
+		for a in 4:
+			var yaw := a * PI / 2
+			var at := Vector2(lamps[i], lamps[i + 1]) - Vector2.from_angle(yaw) * 7.0
+			if Game.map.car_blocked(at.x, at.y, yaw, 4.6, 1.8, lamps[i + 2], 1.5): continue
+			var c := Game.new_car("car", at.x, at.y, lamps[i + 2], yaw, 0xffffff, -77)
+			c.v = 14.0
+			p.enter(c)
+			var k := Intent.new()
+			k.up = true
+			run(0.8, k)
+			down = Game.fx.fallen_count() > 0
+			if down: break
+		if down: break
+	ok(down, "a lamp post goes down")
+	if not down: return
+	var v := p.speed()
+	ok(v > 5.0, "the car keeps going", v)
+	run(3.0)
+	ok(Game.fx._fallen[0].rest and Game.fx._fallen[0].node.mesh.get_surface_count() > 0, "it lies on the ground")
+	run(122.0, Intent.parked())
+	ok(Game.fx.fallen_count() == 0, "and is cleared away")
+func t_bail() -> void:
+	await fresh()
+	var p := Game.player
+	var done := false
+	for i in Game.map.lane_count():
+		var q := Game.map.lane(i)
+		if absf(q.x) > 200 or absf(q.y) > 200 or Game.map.car_blocked(q.x, q.y, q.yaw, 4.6, 1.8, q.h, 1.5): continue
+		var c := Game.new_car("car", q.x, q.y, q.h, q.yaw, 0xffffff, -78)
+		c.v = 14.0
+		p.enter(c)
+		main.use()
+		if p.mode != PlayerBody.FOOT: continue
+		done = main.coasting.size() == 1
+		run(20.0, none, func() -> bool: return main.coasting.is_empty())
+		ok(main.coasting.is_empty() and Vector2(c.x - q.x, c.y - q.y).length() > 2.0, "the car rolls on and stops")
+		break
+	ok(done, "jumped out at speed")
+func t_traffic() -> void:
+	await fresh()
+	var worst := 0.0
+	var total := 0.0
+	for i in 300:
+		var t := Time.get_ticks_usec()
+		main.advance(1.0 / 60.0, none)
+		var ms := (Time.get_ticks_usec() - t) / 1000.0
+		total += ms; worst = maxf(worst, ms)
+	print("  a frame takes %.2f ms of script and simulation, at most %.1f" % [total / 300, worst])
+	ok(total / 300 < 8.0, "frame time", total / 300)
+	ok(Game.traffic.vehicle_count() > 10, "still traffic")
+	main.world.set_semantic(true)
+	run(0.2)
+	main.world.set_semantic(false)
+	for t: String in Daylight.PRESETS: main.world.set_hour(main.world.preset_hour(t)); run(0.1)
+	ok(main.world.night == 1.0 and main.world._lamp_pool.visible, "lamps at night", main.world.night)
+	ok(main.world._lights.any(func(l: OmniLight3D) -> bool: return l.visible) or main.world._lamps.is_empty(), "street lights")
+
+# ---------- input and interface ----------
+func t_input() -> void:
+	await fresh()
+	var p := Game.player
+	var e := InputEventKey.new()
+	e.physical_keycode = KEY_W; e.keycode = KEY_W; e.pressed = true
+	Input.parse_input_event(e); Input.flush_buffered_events()
+	ok(main._keys().up, "W")
+	e = e.duplicate(); e.pressed = false
+	Input.parse_input_event(e); Input.flush_buffered_events()
+	ok(not main._keys().up, "W released")
+	# Touch: the stick points where to go, at any heading.
+	var t: TouchControls = main.touch
+	t.size = Vector2(390, 844); t._layout(); t.visible = true
+	t._touch(0, Vector2(110, 640), true)
+	t._off = Vector2(0, -56)
+	var k := t.read(p, 0.02)
+	ok(k != null and k.up and k.run and absf(k.face - PI / 2) < 0.01, "stick up walks north")
+	p.enter(Game.new_car("car", p.x, p.y, p.h, 0.0, 0, -79))
+	k = t.read(p, 0.02)
+	ok(k.up and k.steer > 0.9, "stick up steers a car heading east to the left", k.steer)
+	t._off = Vector2(-56, 0)
+	k = t.read(p, 0.02)
+	ok(k.down and not k.up, "stick back reverses")
+	t._touch(1, t._knobs.fire.rect.get_center(), true)
+	ok(t.firing, "fire button")
+	t.release()
+	ok(t.read(p, 0.02) == null and not t.firing, "released")
+	t.visible = false
+	# Mouse aim turns A and D into sidesteps.
+	p.stand(p.x, p.y, p.h, 0.0)
+	main._aim = pt(p) + Vector2(0, 10)
+	var q := Intent.new()
+	q.right = true
+	var r: Intent = main._aim_keys(q)
+	ok(r.snap and absf(r.face - PI / 2) < 0.01 and r.move == Vector2(1, 0), "mouse aim")
+func t_ui() -> void:
+	await fresh()
+	Bus.said.emit([{ "who": "self", "text": "One." }, { "who": "garage", "text": "Two." }], true)
+	var d: DialogBox = main.hud.dialog
+	ok(d.visible and d.current() == "One.", "dialog shows the first line")
+	d.skip(); d.skip()
+	ok(d.current() == "Two.", "and the second")
+	d.clear()
+	ok(Game.money_text(1234567) == "$1,234,567" and Game.money_text(90) == "$90", "money")
+	ok(Jobs.color_name(0x8c1c1c) in ["maroon", "red"] and Jobs.color_name(0xe8e8e8) == "white" and Jobs.color_name(0x1f6fb2) == "blue", "colour names")
+	ok(Jobs.compass(0, 1) == "north" and Jobs.compass(-1, -1) == "south-west", "compass")
+	run(1.5)
+	ok(main.hud._district.text != "", "district", main.hud._district.text)
+	ok(main.menu._maps.size() >= 2, "maps in the menu")

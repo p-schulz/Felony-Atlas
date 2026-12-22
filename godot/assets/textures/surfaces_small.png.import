@@ -2,11 +2,25 @@
 
 importer="2d_array_texture"
 type="CompressedTexture2DArray"
+uid="uid://04bcs7u1h6jo"
+path="res://.godot/imported/surfaces_small.png-22d2fc06f6b5341ce6d2db7d1b575f99.ctexarray"
+metadata={
+"vram_texture": false
+}
+
+[deps]
+
+source_file="res://assets/textures/surfaces_small.png"
+dest_files=["res://.godot/imported/surfaces_small.png-22d2fc06f6b5341ce6d2db7d1b575f99.ctexarray"]
 
 [params]
 
 compress/mode=1
+compress/high_quality=false
+compress/high_quality_mode=0
 compress/lossy_quality=0.8
+compress/uastc_level=0
+compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/channel_pack=0
 mipmaps/generate=true

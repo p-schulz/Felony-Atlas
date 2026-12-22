@@ -1,0 +1,62 @@
+class_name Gamepad
+## A game controller for free roam (port of web/src/play/gamepad.js). It takes over as soon as a
+## stick or button is used and hands back when the mouse or keyboard is.
+##
+## On foot: the left stick walks where it points (a full push or L3 runs), the right stick aims,
+##   A jumps, X or RT fires. Driving: left stick steers, RT accelerates, LT or B brakes and
+##   reverses, A is the handbrake, X fires the tank's gun, LB / RB or the right stick turn the
+##   turret. Always: Y enters, leaves and answers, D-pad up / down zoom, right tilts, left
+##   toggles the map, Start pauses the traffic, B skips dialog on foot.
+
+const DEAD := 0.18
+
+var active := false
+var aim := Vector2.INF             # where the right stick points, on the ground
+var turret := 0.0
+var fire := false
+var pressed: Array[String] = []    # actions since the last read: use, jump, zoom_in, ...
+var _device := -1
+var _was := {}
+
+func _axis(i: JoyAxis) -> float:
+	var v := Input.get_joy_axis(_device, i)
+	return 0.0 if absf(v) < DEAD else signf(v) * (absf(v) - DEAD) / (1.0 - DEAD)
+func _down(b: JoyButton) -> bool: return Input.is_joy_button_pressed(_device, b)
+func _edge(b: JoyButton, action: String) -> void:
+	var now := _down(b)
+	if now and not _was.get(b, false) and active: pressed.append(action)
+	_was[b] = now
+
+## This frame's input, or null while no controller is in use.
+func read(p: PlayerBody) -> Intent:
+	pressed.clear(); fire = false; aim = Vector2.INF; turret = 0.0
+	var pads := Input.get_connected_joypads()
+	if pads.is_empty(): active = false; return null
+	if _device not in pads: _device = pads[0]
+	var l := Vector2(_axis(JOY_AXIS_LEFT_X), -_axis(JOY_AXIS_LEFT_Y))
+	var r := Vector2(_axis(JOY_AXIS_RIGHT_X), -_axis(JOY_AXIS_RIGHT_Y))
+	var gas := Input.get_joy_axis(_device, JOY_AXIS_TRIGGER_RIGHT)
+	var brk := Input.get_joy_axis(_device, JOY_AXIS_TRIGGER_LEFT)
+	var used := l != Vector2.ZERO or r != Vector2.ZERO or gas > 0.3 or brk > 0.3
+	for b in range(JOY_BUTTON_A, JOY_BUTTON_DPAD_RIGHT + 1): used = used or _down(b)
+	if used: active = true
+	_edge(JOY_BUTTON_Y, "use"); _edge(JOY_BUTTON_DPAD_UP, "zoom_in"); _edge(JOY_BUTTON_DPAD_DOWN, "zoom_out"); _edge(JOY_BUTTON_DPAD_RIGHT, "tilt")
+	_edge(JOY_BUTTON_DPAD_LEFT, "map"); _edge(JOY_BUTTON_START, "pause"); _edge(JOY_BUTTON_A, "jump"); _edge(JOY_BUTTON_B, "skip")
+	if not active or p == null: return null
+	var k := Intent.new()
+	var mag := minf(1.0, l.length())
+	if p.mode == PlayerBody.FOOT:
+		fire = _down(JOY_BUTTON_X) or gas > 0.5
+		k.run = mag > 0.85 or _down(JOY_BUTTON_LEFT_STICK)
+		if r.length() > 0.35: k.face = r.angle(); k.snap = true; k.move = l
+		elif mag > 0.0: k.face = l.angle(); k.up = true
+		return k
+	k.steer = -l.x
+	if _down(JOY_BUTTON_B): brk = 1.0
+	if gas > 0.05: k.up = true; k.gas = gas
+	elif brk > 0.05: k.down = true; k.gas_down = brk
+	k.brake = _down(JOY_BUTTON_A)
+	fire = _down(JOY_BUTTON_X)
+	if r.length() > 0.35: aim = Vector2(p.x, p.y) + r * 30.0
+	else: turret = float(_down(JOY_BUTTON_LEFT_SHOULDER)) - float(_down(JOY_BUTTON_RIGHT_SHOULDER))
+	return k

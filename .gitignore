@@ -16,3 +16,4 @@ godot-cpp/
 node_modules/
 web/tests/out/
 .DS_Store
+build/

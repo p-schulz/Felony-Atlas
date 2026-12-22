@@ -14,98 +14,138 @@ bool one_of(const std::string &s, std::initializer_list<const char *> l) { for (
 
 bool OsmMap::set_features(const PackedByteArray &json) { bool ok; const Json j = parse(json, ok); if (ok) d.set_features(j); return ok; }
 
+void OsmMap::set_materials(const Dictionary &m, const Dictionary &g) {
+	looks.clear(); groups.clear();
+	const Array mk = m.keys(), gk = g.keys();
+	for (int64_t i = 0; i < mk.size(); i++) {
+		const Dictionary e = m[mk[i]];
+		Look l;
+		l.index = int(e["index"]); l.pass = int(e["pass"]); l.su = float(e["su"]); l.sv = float(e["sv"]); l.unit = bool(e["unit"]);
+		if (e.has("rect")) { const Array r = e["rect"]; for (int k = 0; k < 4; k++) l.rect[k] = float(r[k]); }
+		looks[String(mk[i]).utf8().get_data()] = l;
+	}
+	for (int64_t i = 0; i < gk.size(); i++) groups[String(gk[i]).utf8().get_data()] = int(g[gk[i]]);
+}
+
 Dictionary OsmMap::add_tile(const PackedByteArray &glb) {
 	std::vector<MeshPart> parts;
 	std::string err;
 	Dictionary out;
 	ERR_FAIL_COND_V_MSG(!read_glb(glb.ptr(), size_t(glb.size()), parts, &err), out, String("Map tile: ") + err.c_str());
-	Ref<ArrayMesh> mesh[3];
-	const char *names[3] = { "cast", "flat", "trees" };
+	struct Batch { std::vector<const MeshPart *> parts; size_t verts = 0, idx = 0; } batch[3][3];
 	for (const MeshPart &p : parts) {
 		d.grid.add_mesh(p, d.features);
 		const int cls = p.group == "vegetation" ? 2 : one_of(p.group, { "building", "stairs", "bridge", "wall", "fence", "guard_rail", "pole", "street_light", "traffic_sign", "furniture", "signage", "car", "bicycle", "prop" }) ? 0 : 1;
-		if (mesh[cls].is_null()) mesh[cls].instantiate();
-		const size_t n = p.pos.size() / 3;
-		PackedVector3Array pos, nrm;
-		PackedVector2Array uv;
-		PackedInt32Array idx;
-		pos.resize(n); std::memcpy((void *)pos.ptrw(), p.pos.data(), n * 12);
-		if (p.nrm.size() == p.pos.size()) { nrm.resize(n); std::memcpy((void *)nrm.ptrw(), p.nrm.data(), n * 12); }
-		if (p.uv.size() == n * 2) { uv.resize(n); std::memcpy((void *)uv.ptrw(), p.uv.data(), n * 8); }
-		idx.resize(p.idx.size());
-		int32_t *I = idx.ptrw();
-		// Godot's front faces wind the other way round.
-		for (size_t t = 0; t + 2 < p.idx.size(); t += 3) { I[t] = p.idx[t]; I[t + 1] = p.idx[t + 2]; I[t + 2] = p.idx[t + 1]; }
-		Array a;
-		a.resize(Mesh::ARRAY_MAX);
-		a[Mesh::ARRAY_VERTEX] = pos;
-		if (nrm.size()) a[Mesh::ARRAY_NORMAL] = nrm;
-		if (uv.size()) a[Mesh::ARRAY_TEX_UV] = uv;
-		a[Mesh::ARRAY_INDEX] = idx;
-		const int s = mesh[cls]->get_surface_count();
-		mesh[cls]->add_surface_from_arrays(Mesh::PRIMITIVE_TRIANGLES, a, TypedArray<Array>(), Dictionary(), Mesh::ARRAY_FLAG_USE_DYNAMIC_UPDATE * one_of(p.group, { "pole", "street_light", "traffic_sign" }));
-		mesh[cls]->surface_set_name(s, String::utf8((p.group + "__" + p.material).c_str()));
-		if (one_of(p.group, { "pole", "street_light", "traffic_sign" }) && !p.feat.empty()) {
-			std::unordered_map<uint32_t, int> at;
-			for (size_t t = 0; t + 2 < p.idx.size(); t += 3) {
-				const uint32_t f = p.feat[p.idx[t]];
-				auto it = at.find(f);
-				if (it == at.end()) {
-					it = at.emplace(f, int(pieces.size())).first;
-					pieces.push_back({ int(f), mesh[cls], s, {} });
-					piece_of[int(f)].push_back(it->second);
-				}
-				for (int k = 0; k < 3; k++) pieces[it->second].tri.push_back(uint32_t(I[t + k]));
-			}
-		}
+		const auto it = looks.find(p.material);
+		Batch &b = batch[cls][it == looks.end() ? 0 : it->second.pass];
+		b.parts.push_back(&p); b.verts += p.pos.size() / 3; b.idx += p.idx.size();
 	}
-	for (int k = 0; k < 3; k++) if (mesh[k].is_valid()) out[names[k]] = mesh[k];
+	static const char *const MESH[3] = { "cast", "flat", "trees" }, *const PASS[3] = { "solid", "cut", "blend" };
+	for (int c = 0; c < 3; c++) {
+		Ref<ArrayMesh> mesh;
+		for (int s = 0; s < 3; s++) {
+			const Batch &b = batch[c][s];
+			if (!b.verts) continue;
+			if (mesh.is_null()) mesh.instantiate();
+			const int surface = mesh->get_surface_count();
+			PackedVector3Array pos, nrm;
+			PackedVector2Array uv;
+			PackedByteArray custom;
+			PackedInt32Array idx;
+			pos.resize(b.verts); nrm.resize(b.verts); uv.resize(b.verts); custom.resize(b.verts * 4); idx.resize(b.idx);
+			float *V = reinterpret_cast<float *>(pos.ptrw()), *N = reinterpret_cast<float *>(nrm.ptrw()), *U = reinterpret_cast<float *>(uv.ptrw());
+			uint8_t *C = custom.ptrw();
+			int32_t *I = idx.ptrw();
+			size_t v0 = 0, i0 = 0;
+			for (const MeshPart *pp : b.parts) {
+				const MeshPart &p = *pp;
+				const size_t n = p.pos.size() / 3;
+				Look l;
+				auto li = looks.find(p.material);
+				if (li == looks.end()) li = looks.find("road");
+				if (li != looks.end()) l = li->second;
+				const auto gi = groups.find(p.group);
+				const uint8_t code[4] = { uint8_t(l.index & 255), uint8_t(gi == groups.end() ? 0 : gi->second), uint8_t(l.index >> 8), 255 };
+				std::memcpy(V + v0 * 3, p.pos.data(), n * 12);
+				if (p.nrm.size() == n * 3) std::memcpy(N + v0 * 3, p.nrm.data(), n * 12);
+				else for (size_t k = 0; k < n; k++) { N[(v0 + k) * 3] = 0; N[(v0 + k) * 3 + 1] = 1; N[(v0 + k) * 3 + 2] = 0; }
+				for (size_t k = 0; k < n; k++) {
+					const float pu = p.uv.size() == n * 2 ? p.uv[k * 2] : 0, pv = p.uv.size() == n * 2 ? p.uv[k * 2 + 1] : 0;
+					// The files count v upward, Godot downward.
+					U[(v0 + k) * 2] = l.unit ? l.rect[0] + pu * l.rect[2] : pu * l.su;
+					U[(v0 + k) * 2 + 1] = l.unit ? l.rect[1] + (1 - pv) * l.rect[3] : -pv * l.sv;
+					std::memcpy(C + (v0 + k) * 4, code, 4);
+				}
+				// Godot's front faces wind the other way round.
+				for (size_t t = 0; t + 2 < p.idx.size(); t += 3) { I[i0 + t] = int32_t(v0 + p.idx[t]); I[i0 + t + 1] = int32_t(v0 + p.idx[t + 2]); I[i0 + t + 2] = int32_t(v0 + p.idx[t + 1]); }
+				if (one_of(p.group, { "pole", "street_light", "traffic_sign" }) && p.feat.size() == n) {
+					std::unordered_map<uint32_t, int> at;
+					for (size_t t = 0; t + 2 < p.idx.size(); t += 3) {
+						const uint32_t f = p.feat[p.idx[t]];
+						auto it = at.find(f);
+						if (it == at.end()) { it = at.emplace(f, int(poles.size())).first; poles.emplace_back(); poles.back().mesh = mesh; poles.back().surface = surface; pole_of[int(f)].push_back(it->second); }
+						Pole &q = poles[it->second];
+						for (int k = 0; k < 3; k++) {
+							const int32_t v = I[i0 + t + k];
+							q.vertex.push_back(v);
+							q.pos.insert(q.pos.end(), V + v * 3, V + v * 3 + 3); q.nrm.insert(q.nrm.end(), N + v * 3, N + v * 3 + 3); q.uv.insert(q.uv.end(), U + v * 2, U + v * 2 + 2);
+							q.custom.insert(q.custom.end(), C + v * 4, C + v * 4 + 4);
+						}
+					}
+				}
+				v0 += n; i0 += p.idx.size();
+			}
+			Array a;
+			a.resize(Mesh::ARRAY_MAX);
+			a[Mesh::ARRAY_VERTEX] = pos; a[Mesh::ARRAY_NORMAL] = nrm; a[Mesh::ARRAY_TEX_UV] = uv; a[Mesh::ARRAY_CUSTOM0] = custom; a[Mesh::ARRAY_INDEX] = idx;
+			mesh->add_surface_from_arrays(Mesh::PRIMITIVE_TRIANGLES, a, TypedArray<Array>(), Dictionary(), BitField<Mesh::ArrayFormat>(int64_t(Mesh::ARRAY_CUSTOM_RGBA8_UNORM) << Mesh::ARRAY_FORMAT_CUSTOM0_SHIFT));
+			mesh->surface_set_name(surface, PASS[s]);
+		}
+		if (mesh.is_valid()) out[MESH[c]] = mesh;
+	}
 	return out;
 }
 
 Ref<ArrayMesh> OsmMap::detach(int feature, double x, double y, double h, double r) {
 	Ref<ArrayMesh> out;
-	const auto it = piece_of.find(feature);
-	if (it == piece_of.end()) return out;
+	const auto it = pole_of.find(feature);
+	if (it == pole_of.end()) return out;
+	// Its vertices move into one point under the ground: nothing is drawn there any more.
+	const float hole[3] = { float(x), float(h - 50), float(-y) };
+	PackedByteArray zero;
+	zero.resize(12);
+	std::memcpy(zero.ptrw(), hole, 12);
+	PackedVector3Array pos, nrm;
+	PackedVector2Array uv;
+	PackedByteArray custom;
 	for (int i : it->second) {
-		Piece &p = pieces[i];
-		if (p.tri.empty()) continue;
-		// The static mesh holds the only copy of the geometry; it is read back once per hit.
-		const Array a = p.mesh->surface_get_arrays(p.surface);
-		const PackedVector3Array pos = a[Mesh::ARRAY_VERTEX], nrm = a[Mesh::ARRAY_NORMAL];
-		const PackedVector2Array uv = a[Mesh::ARRAY_TEX_UV];
-		PackedVector3Array op, on;
-		PackedVector2Array ou;
-		std::vector<uint32_t> keep;
-		PackedByteArray zero;
-		zero.resize(12);
-		for (size_t t = 0; t + 2 < p.tri.size(); t += 3) {
-			const Vector3 c = (pos[p.tri[t]] + pos[p.tri[t + 1]] + pos[p.tri[t + 2]]) / 3;
-			if (jhypot(c.x - x, c.z + y) > r) { for (int k = 0; k < 3; k++) keep.push_back(p.tri[t + k]); continue; }
-			for (int k = 0; k < 3; k++) {
-				const uint32_t v = p.tri[t + k];
-				op.push_back(pos[v] - Vector3(real_t(x), real_t(h), real_t(-y)));
-				if (nrm.size()) on.push_back(nrm[v]);
-				if (uv.size()) ou.push_back(uv[v]);
+		Pole &p = poles[i], keep;
+		for (size_t t = 0; t + 2 < p.vertex.size(); t += 3) {
+			const float *q = &p.pos[t * 3];
+			const bool take = jhypot((q[0] + q[3] + q[6]) / 3 - x, (q[2] + q[5] + q[8]) / 3 + y) <= r;
+			for (size_t k = t; k < t + 3; k++) {
+				if (take) {
+					pos.push_back(Vector3(p.pos[k * 3] - real_t(x), p.pos[k * 3 + 1] - real_t(h), p.pos[k * 3 + 2] + real_t(y)));
+					nrm.push_back(Vector3(p.nrm[k * 3], p.nrm[k * 3 + 1], p.nrm[k * 3 + 2]));
+					uv.push_back(Vector2(p.uv[k * 2], p.uv[k * 2 + 1]));
+					for (int c = 0; c < 4; c++) custom.push_back(p.custom[k * 4 + c]);
+					p.mesh->surface_update_vertex_region(p.surface, p.vertex[k] * 12, zero);
+				} else {
+					keep.vertex.push_back(p.vertex[k]);
+					keep.pos.insert(keep.pos.end(), &p.pos[k * 3], &p.pos[k * 3] + 3); keep.nrm.insert(keep.nrm.end(), &p.nrm[k * 3], &p.nrm[k * 3] + 3);
+					keep.uv.insert(keep.uv.end(), &p.uv[k * 2], &p.uv[k * 2] + 2); keep.custom.insert(keep.custom.end(), &p.custom[k * 4], &p.custom[k * 4] + 4);
+				}
 			}
 		}
-		if (op.is_empty()) continue;
-		// All vertices of the pole move into one point under the ground: nothing is drawn.
-		const float hole[3] = { float(x), float(h - 50), float(-y) };
-		std::memcpy(zero.ptrw(), hole, 12);
-		std::vector<bool> kept(size_t(pos.size()), false);
-		for (uint32_t v : keep) kept[v] = true;
-		for (uint32_t v : p.tri) if (!kept[v]) p.mesh->surface_update_vertex_region(p.surface, int(v) * 12, zero);
-		p.tri = std::move(keep);
-		if (out.is_null()) out.instantiate();
-		Array o;
-		o.resize(Mesh::ARRAY_MAX);
-		o[Mesh::ARRAY_VERTEX] = op;
-		if (on.size()) o[Mesh::ARRAY_NORMAL] = on;
-		if (ou.size()) o[Mesh::ARRAY_TEX_UV] = ou;
-		out->add_surface_from_arrays(Mesh::PRIMITIVE_TRIANGLES, o);
-		out->surface_set_name(out->get_surface_count() - 1, p.mesh->surface_get_name(p.surface));
+		keep.mesh = p.mesh; keep.surface = p.surface;
+		p = std::move(keep);
 	}
+	if (pos.is_empty()) return out;
+	out.instantiate();
+	Array o;
+	o.resize(Mesh::ARRAY_MAX);
+	o[Mesh::ARRAY_VERTEX] = pos; o[Mesh::ARRAY_NORMAL] = nrm; o[Mesh::ARRAY_TEX_UV] = uv; o[Mesh::ARRAY_CUSTOM0] = custom;
+	out->add_surface_from_arrays(Mesh::PRIMITIVE_TRIANGLES, o, TypedArray<Array>(), Dictionary(), BitField<Mesh::ArrayFormat>(int64_t(Mesh::ARRAY_CUSTOM_RGBA8_UNORM) << Mesh::ARRAY_FORMAT_CUSTOM0_SHIFT));
 	return out;
 }
 
@@ -167,6 +207,7 @@ PackedFloat32Array OsmMap::walk_nodes() const {
 
 void OsmMap::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("begin", "half"), &OsmMap::begin);
+	ClassDB::bind_method(D_METHOD("set_materials", "materials", "groups"), &OsmMap::set_materials);
 	ClassDB::bind_method(D_METHOD("set_features", "json"), &OsmMap::set_features);
 	ClassDB::bind_method(D_METHOD("add_tile", "glb"), &OsmMap::add_tile);
 	ClassDB::bind_method(D_METHOD("finish", "objects", "traffic"), &OsmMap::finish);

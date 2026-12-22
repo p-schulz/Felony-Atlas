@@ -1,0 +1,57 @@
+class_name Minimap
+extends Control
+## The round map: the baked picture of the area with everything that moves on top, north up.
+
+const VIEW := 260.0                # m across
+
+func _process(_dt: float) -> void: if visible: queue_redraw()
+func _pin(d: Vector2, col: Color, r: float, square: bool) -> void:
+	var c := size / 2
+	var lim := size.x / 2 - 8
+	if d.length() > lim: d = d.normalized() * lim
+	if square:
+		draw_rect(Rect2(c + d - Vector2(r, r), Vector2(2 * r, 2 * r)), col)
+		draw_rect(Rect2(c + d - Vector2(r, r), Vector2(2 * r, 2 * r)), Color.BLACK, false, 1.5)
+	else:
+		draw_circle(c + d, r + 1.2, Color.BLACK)
+		draw_circle(c + d, r, col)
+func _draw() -> void:
+	var p := Game.player
+	if p == null or Game.world.minimap == null: return
+	var R := size.x / 2
+	var c := size / 2
+	var s := size.x / VIEW         # pixels per metre
+	var half := Game.world.half
+	draw_circle(c, R, Color("1b211d"))
+	# The part of the picture under the disc, cut at the edge of the map.
+	var pts := PackedVector2Array()
+	for i in 64: pts.append(c + Vector2.from_angle(i * TAU / 64) * R)
+	var area := Rect2(c + Vector2(-half - p.x, -half + p.y) * s, Vector2(2, 2) * half * s)
+	var rect := PackedVector2Array([area.position, area.position + Vector2(area.size.x, 0), area.end, area.position + Vector2(0, area.size.y)])
+	for poly in Geometry2D.intersect_polygons(pts, rect):
+		var uv := PackedVector2Array()
+		for q in poly: uv.append((q - area.position) / area.size)
+		draw_colored_polygon(poly, Color.WHITE, uv, Game.world.minimap)
+	var dot := func(x: float, y: float, col: Color, r: float) -> void:
+		var d := Vector2(x - p.x, p.y - y) * s
+		if d.length() < R - 2: draw_circle(c + d, r, col)
+	var blink := (Time.get_ticks_msec() / 250) % 2 == 1
+	if Game.traffic:
+		for q in Game.traffic.dots(p.x, p.y, 140.0, false): dot.call(q.x, q.y, Color("5aa0ff"), 2.2)
+		for q in Game.traffic.dots(p.x, p.y, 140.0, true): dot.call(q.x, q.y, Color("3ad1c0"), 2.6)
+	for v: CarBody in Game.parked.near(p.x, p.y, 140.0): dot.call(v.x, v.y, Color("4a4440") if v.wreck else (Color("8d939a") if v.curb else Color("ffd166")), 1.6 if v.curb else 2.6)
+	var k := Game.classic
+	for u in k.police:
+		dot.call(u.car.x, u.car.y, Color("8d939a") if u.leaving else (Color("ff3b3b") if blink else Color("3b6bff")), 3.4)
+		if u.officer: dot.call(u.officer.x, u.officer.y, Color("9fb3ff"), 2.0)
+	if k.on and k.tank and p.car != k.tank and not (k.tank_hint > 0.0 and not blink): _pin(Vector2(k.tank.x - p.x, p.y - k.tank.y) * s, Color("9bb06a"), 6.5 if k.tank_hint > 0.0 else 5.0, true)
+	var j := Game.jobs
+	_pin(Vector2(j.booth_at.x - p.x, p.y - j.booth_at.y) * s, Color("ffd040") if j.state == "ringing" and blink else Color("2f7d6d"), 4.5, true)
+	var t := j.target()
+	if t and not t.booth: _pin(Vector2(t.x - p.x, p.y - t.y) * s, Game.hex(t.color), 6.0, false)
+	var arrow := PackedVector2Array()
+	for q: Vector2 in [Vector2(10, 0), Vector2(-6, 6), Vector2(-3, 0), Vector2(-6, -6)]: arrow.append(c + q.rotated(-p.yaw))
+	draw_colored_polygon(arrow, Color("ff7a1a"))
+	arrow.append(arrow[0])
+	draw_polyline(arrow, Color.BLACK, 1.5, true)
+	draw_arc(c, R - 1, 0, TAU, 64, Color(1, 1, 1, 0.35), 2.0, true)

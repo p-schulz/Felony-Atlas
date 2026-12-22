@@ -1,0 +1,385 @@
+class_name World
+extends Node3D
+## The city: meshes of the loaded map package, sun, sky light, fog, weather and street lights.
+## Generator frame x east, y north, h up -> Godot (x, h, -y).
+
+signal progress(text: String, share: float)
+signal lighting_changed
+
+const FRAME_BUDGET := 12           # ms of loading work per frame
+
+@onready var sun: DirectionalLight3D = $Sun
+@onready var env: Environment = $Environment.environment
+
+var map: OsmMap
+var package: MapPackage
+var mats := Materials.new()
+var objects: Dictionary
+var districts: Dictionary
+var minimap: Texture2D
+var half := 300.0
+var weather := Weather.new()
+var light: Daylight
+var hour := 13.0
+var doy := 172
+var lat := 48.8
+var rate := 1.0 / 60.0             # game hours per second: a minute per second
+var night := 0.0
+var glow := true
+var retro := false
+var semantic := false
+var compat := RenderingServer.get_current_rendering_method() == "gl_compatibility"
+var focus := Vector3.ZERO          # what the camera looks at
+var view_height := 40.0
+var clock := 0.0                   # for shaders, wraps
+
+var _tiles := Node3D.new()
+var _trees: Array[MeshInstance3D] = []
+var _tween := { }
+var _key := ""
+var _lamps := PackedFloat32Array() # x, y, h, H per street lamp
+var _dead := {}
+var _lamp_pool: MultiMeshInstance3D
+var _lamp_halo: MultiMeshInstance3D
+var _neon_pool: MultiMeshInstance3D
+var _tree_lights: MeshInstance3D
+var _rain: MeshInstance3D
+var _snow: MeshInstance3D
+var _lights: Array[OmniLight3D] = []
+var _head := SpotLight3D.new()
+var _lights_at := -1.0
+
+static func to_godot(x: float, y: float, h: float) -> Vector3: return Vector3(x, h, -y)
+
+func _ready() -> void:
+	add_child(_tiles)
+	_rain = _drops(12000 if Settings.light else 24000, true)
+	_snow = _drops(7000 if Settings.light else 14000, false)
+	for i: int in Settings.get_value("lights"):
+		var l := OmniLight3D.new()
+		l.light_color = Color("ffc879"); l.omni_range = 28.0; l.omni_attenuation = 1.6; l.light_energy = 0.0; l.visible = false
+		_lights.append(l); add_child(l)
+	_head.light_color = Color("fff1d6"); _head.spot_range = 55.0; _head.spot_attenuation = 1.3; _head.spot_angle = rad_to_deg(0.6); _head.spot_angle_attenuation = 1.4
+	_head.visible = false
+	add_child(_head)
+
+func _drops(n: int, lines: bool) -> MeshInstance3D:
+	var r := RandomNumberGenerator.new()
+	r.seed = 99
+	var pos := PackedVector3Array()
+	var uv := PackedVector2Array()
+	for i in n:
+		var p := Vector3(r.randf(), r.randf(), r.randf())
+		pos.append(p); uv.append(Vector2(0, float(i) / n))
+		if lines: pos.append(p); uv.append(Vector2(1, float(i) / n))
+	var a := []
+	a.resize(Mesh.ARRAY_MAX)
+	a[Mesh.ARRAY_VERTEX] = pos; a[Mesh.ARRAY_TEX_UV] = uv
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_LINES if lines else Mesh.PRIMITIVE_POINTS, a)
+	var o := _instance(mesh, Materials.shader("rain" if lines else "snow"), 5)
+	o.visible = false
+	return o
+
+func _instance(mesh: Mesh, mat: Material, priority := 0) -> MeshInstance3D:
+	var o := MeshInstance3D.new()
+	o.mesh = mesh
+	o.material_override = mat
+	mat.render_priority = priority
+	o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	o.custom_aabb = AABB(Vector3(-1e4, -1e3, -1e4), Vector3(2e4, 2e3, 2e4))
+	add_child(o)
+	return o
+
+## A flat unit square facing up, u to the east.
+static func flat_quad() -> PlaneMesh:
+	var m := PlaneMesh.new()
+	m.size = Vector2.ONE
+	return m
+
+## Loads a package over several frames. Returns false when it cannot be read.
+func load_map(file: String) -> bool:
+	progress.emit("Opening the map", 0.0)
+	await get_tree().process_frame
+	clear()
+	visible = false                # nothing to draw behind the menu while tiles arrive
+	package = MapPackage.new()
+	if not package.open(file): return false
+	var m := package.manifest
+	half = m.half; lat = m.lat
+	map = OsmMap.new()
+	map.begin(half)
+	map.set_materials(mats.table, mats.groups)
+	map.set_features(package.bytes("features.json"))
+	var tiles: Array = m.tiles
+	var t0 := Time.get_ticks_msec()
+	for i in tiles.size():
+		var parts := map.add_tile(package.bytes(tiles[i].file))
+		for kind: String in parts:
+			var mesh: ArrayMesh = parts[kind]
+			for s in mesh.get_surface_count(): mesh.surface_set_material(s, mats.surface[mesh.surface_get_name(s)])
+			var o := MeshInstance3D.new()
+			o.mesh = mesh
+			o.name = "%s_%d_%d" % [kind, tiles[i].i, tiles[i].j]
+			o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if kind == "flat" else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+			_tiles.add_child(o)
+			if kind == "trees": _trees.append(o)
+		if Time.get_ticks_msec() - t0 > FRAME_BUDGET:
+			progress.emit("Building %s" % m.title, 0.75 * (i + 1) / tiles.size())
+			await get_tree().process_frame
+			t0 = Time.get_ticks_msec()
+	progress.emit("Streets and traffic", 0.8)
+	await get_tree().process_frame
+	var raw := package.bytes("objects.json")
+	map.finish(raw, package.bytes("traffic.json"))
+	objects = JSON.parse_string(raw.get_string_from_utf8())
+	var d: Variant = package.json("districts.json")
+	districts = d if d is Dictionary else {}
+	progress.emit("Lights and signs", 0.88)
+	await get_tree().process_frame
+	_build_lamps()
+	minimap = package.image("minimap.png")
+	mats.set_tracks(package.image("tracks.png"), half)
+	progress.emit("Lights and signs", 0.95)
+	await get_tree().process_frame
+	_key = ""
+	apply_lighting()
+	visible = true
+	return true
+
+func clear() -> void:
+	for c in _tiles.get_children(): c.queue_free()
+	_trees.clear(); _dead.clear()
+	for o: Node in [_lamp_pool, _lamp_halo, _neon_pool, _tree_lights]: if o: o.queue_free()
+	_lamp_pool = null; _lamp_halo = null; _neon_pool = null; _tree_lights = null
+	map = null; objects = {}; districts = {}
+
+func _pool(n: int, tint: Color, priority: int, lift: float) -> MultiMeshInstance3D:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	mm.mesh = flat_quad()
+	mm.instance_count = n
+	var o := MultiMeshInstance3D.new()
+	o.multimesh = mm
+	var mat := Materials.shader("glow", { "map": Materials.texture("glow_spot"), "tint": Vector3(tint.r, tint.g, tint.b), "lift": lift })
+	mat.render_priority = priority
+	o.material_override = mat
+	o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(o)
+	return o
+
+func _build_lamps() -> void:
+	_lamps = PackedFloat32Array(objects.get("lamps", []))
+	@warning_ignore("integer_division")
+	var n := _lamps.size() / 4
+	if n:
+		_lamp_pool = _pool(n, Color(0.62, 0.42, 0.21), 3, 0.05)
+		_lamp_halo = _pool(n, Color(1.9, 1.45, 0.9), 6, 0.0)
+		for i in n:
+			var p := to_godot(_lamps[i * 4], _lamps[i * 4 + 1], _lamps[i * 4 + 2])
+			var tall := _lamps[i * 4 + 3]
+			_lamp_pool.multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3(2.9 * tall, 1, 2.9 * tall)), p + Vector3(0, 0.06, 0)))
+			_lamp_halo.multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3(1.7, 1, 1.7)), p + Vector3(0, tall + 0.1, 0)))
+			_lamp_pool.multimesh.set_instance_color(i, Color.WHITE)
+			_lamp_halo.multimesh.set_instance_color(i, Color.WHITE)
+	var neon: Array = objects.get("neon", [])
+	@warning_ignore("integer_division")
+	n = neon.size() / 4
+	if n:
+		_neon_pool = _pool(n, Color.WHITE, 3, 0.05)
+		for i in n:
+			_neon_pool.multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3(7, 1, 7)), to_godot(neon[i * 4], neon[i * 4 + 1], neon[i * 4 + 2] + 0.25)))
+			_neon_pool.multimesh.set_instance_color(i, mats.neon_colors[int(neon[i * 4 + 3]) % mats.neon_colors.size()])
+	if weather.xmas: _build_tree_lights()
+
+## Christmas lights: coloured bulbs on a spiral round the crowns of street trees.
+func _build_tree_lights() -> void:
+	const BULBS := [Color(2.6, 0.35, 0.25), Color(2.4, 1.7, 0.5), Color(0.4, 2.2, 0.6), Color(0.5, 0.9, 2.6), Color(2.3, 2.0, 1.6)]
+	var trees: Array = objects.get("trees", [])
+	var xf: Array[Vector3] = []
+	var col: Array[Color] = []
+	var n := 0
+	for i in range(0, trees.size(), 7):
+		if not trees[i + 6]: continue
+		var x: float = trees[i]; var y: float = trees[i + 1]; var tall: float = trees[i + 3]; var r0: float = trees[i + 4]
+		var conifer: bool = trees[i + 5] != 0
+		var ph := fmod(x * 0.37 + y * 0.71, TAU)
+		for k in 16:
+			var t := (k + 0.5) / 16.0
+			var a := ph + t * 3.2 * TAU
+			var r := r0 * 1.04 * (1.0 - 0.85 * t if conifer else sin(PI * (0.18 + 0.75 * t)))
+			xf.append(to_godot(x + cos(a) * r, y + sin(a) * r, trees[i + 2] + tall * (0.25 + 0.7 * t if conifer else 0.42 + 0.5 * t)))
+			col.append(BULBS[(k + n) % 5])
+		n += 1
+	if xf.is_empty(): return
+	# Small crossed quads would do; seen from above, flat ones are enough.
+	var o := _pool(xf.size(), Color.WHITE, 6, 0.0)
+	for i in xf.size():
+		o.multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3(0.85, 1, 0.85)), xf[i]))
+		o.multimesh.set_instance_color(i, col[i])
+	_tree_lights = MeshInstance3D.new()
+	_tree_lights.add_child(o.duplicate())
+	add_child(_tree_lights)
+	o.queue_free()
+
+# ---------- clock, weather, light ----------
+func set_hour(h: float) -> void:
+	_tween = {}
+	hour = fposmod(h, 24.0)
+	apply_lighting()
+func animate_to(h: float, dur := 2.5, shortest := false) -> void:
+	var d := fposmod(h - hour, 24.0)
+	if shortest and d > 12.0: d -= 24.0
+	if absf(d) > 1.0 / 120.0: _tween = { "from": hour, "d": d, "t": 0.0, "dur": dur }
+func preset_hour(name: String) -> float: return Daylight.preset_hour(name, lat, doy)
+## Runs the clock forward to the next of dawn, day, dusk and night.
+func next_time() -> void:
+	var best := 99.0
+	for n in Daylight.PRESETS:
+		var d := fposmod(preset_hour(n) - hour, 24.0)
+		if d > 0.2: best = minf(best, d)
+	animate_to(hour + best)
+
+func set_xmas(on: bool) -> void:
+	weather.xmas = on
+	if on:
+		weather.rain = 0.0; weather.puddles = 0.0; weather.wet = 0.0
+		weather.cover = maxf(0.9, weather.cover); weather.snow = maxf(weather.snow, 0.4)
+		if weather.preset == "cycle": weather.state = "snow"; weather.left = 60.0
+
+func step(dt: float) -> void:
+	if not _tween.is_empty():
+		_tween.t = minf(1.0, _tween.t + dt / _tween.dur)
+		var e: float = smoothstep(0.0, 1.0, _tween.t)
+		hour = fposmod(_tween.from + _tween.d * e, 24.0)
+		if _tween.t >= 1.0: _tween = {}
+	else: hour = fposmod(hour + rate * dt, 24.0)
+	clock = fmod(clock + dt, 3600.0)
+	weather.step(dt, doy, clampf(light.sun_intensity / 2.0, 0.0, 1.0) if light else 0.5)
+	apply_lighting()
+	var rs := RenderingServer
+	rs.global_shader_parameter_set("wx_wet", weather.wet)
+	rs.global_shader_parameter_set("wx_rain", weather.rain)
+	rs.global_shader_parameter_set("wx_puddle", mats.puddle_level(weather.puddles))
+	rs.global_shader_parameter_set("wx_snow", weather.cover)
+	rs.global_shader_parameter_set("wx_time", clock)
+	_update_drops()
+	if _lamp_pool: (_lamp_pool.material_override as ShaderMaterial).set_shader_parameter("strength", minf(1.0, night * 0.95 * (1.0 + 0.7 * weather.wet)))
+	if _neon_pool: (_neon_pool.material_override as ShaderMaterial).set_shader_parameter("strength", minf(1.0, night * 0.6 * (1.0 + 0.7 * weather.wet)))
+
+func apply_lighting() -> void:
+	var w := weather
+	var key := "%d|%d|%.3f|%.3f|%.3f|%.2f|%s|%s" % [roundi(hour * 240.0), doy, w.rain, w.fog, w.snow, w.cover, glow, semantic]
+	if key == _key: return
+	_key = key
+	light = Daylight.at(Daylight.sun_position(lat, hour, doy), w.rain, w.fog, w.snow, w.cover)
+	var l := light
+	night = l.dark
+	sun.light_color = l.sun_color.linear_to_srgb()
+	sun.light_energy = 0.0 if semantic else l.sun_intensity / PI
+	# Compatibility adds a shadowed light after tone mapping, where it counts for more.
+	if compat and sun.shadow_enabled: sun.light_energy *= 0.32
+	sun.visible = sun.light_energy > 0.001
+	sun.look_at_from_position(l.dir * 100.0, Vector3.ZERO, Vector3.UP if absf(l.dir.y) < 0.999 else Vector3.FORWARD)
+	var rs := RenderingServer
+	var k := l.hemi_intensity / PI
+	rs.global_shader_parameter_set("lx_sky", Vector3(l.hemi_sky.r, l.hemi_sky.g, l.hemi_sky.b) * k)
+	rs.global_shader_parameter_set("lx_ground", Vector3(l.hemi_ground.r, l.hemi_ground.g, l.hemi_ground.b) * k)
+	rs.global_shader_parameter_set("lx_night", night)
+	rs.global_shader_parameter_set("lx_semantic", 1.0 if semantic else 0.0)
+	for i in 3: rs.global_shader_parameter_set(["wx_sky_z", "wx_sky_m", "wx_sky_h"][i], Vector3(l.sky[i].r, l.sky[i].g, l.sky[i].b))
+	rs.global_shader_parameter_set("wx_glow", Vector3(1.0, 0.55, 0.25) * 0.24 * night)
+	# Fog thickens the air from the full extent down to about 45 m; rain adds a little haze.
+	var amt := 0.0 if semantic else minf(1.0, maxf(w.fog, maxf(w.rain * 0.3, w.snow * 0.45)))
+	var far := exp(lerpf(log(half * 7.0), log(45.0), pow(amt, 0.7)))
+	env.fog_enabled = not semantic
+	env.fog_depth_begin = minf(half * 2.5, far * (0.35 - 0.3 * amt)) if amt > 0.0 else half * 2.5
+	env.fog_depth_end = far
+	env.fog_light_color = l.fog.linear_to_srgb()
+	env.background_color = Color.BLACK if semantic else l.fog.linear_to_srgb()
+	# The original multiplies by exposure / 0.6; the ACES curve here by 1.8.
+	env.tonemap_mode = Environment.TONE_MAPPER_LINEAR if semantic else Environment.TONE_MAPPER_ACES
+	env.tonemap_exposure = 1.0 if semantic else l.exposure / 0.6 / 1.8 * (1.18 - 0.18 * night if glow and not retro else 1.0)
+	env.glow_enabled = glow and not semantic and not retro
+	env.glow_strength = 0.9
+	env.glow_intensity = 0.3 + 1.0 * night
+	env.glow_hdr_threshold = 1.3 - 0.35 * night
+	var lit := night > 0.15 and not semantic
+	for o: Node3D in [_lamp_pool, _lamp_halo, _neon_pool]: if o: o.visible = lit
+	if _tree_lights: _tree_lights.visible = night > 0.12 and not semantic
+	if _lamp_halo: (_lamp_halo.material_override as ShaderMaterial).set_shader_parameter("strength", minf(1.0, night))
+	lighting_changed.emit()
+
+func _update_drops() -> void:
+	var w := weather
+	_rain.visible = w.rain > 0.01 and not semantic
+	_snow.visible = w.snow > 0.01 and not semantic
+	if not (_rain.visible or _snow.visible): return
+	var box := Vector3(clampf(view_height * 1.25, 36, 150), clampf(view_height * 0.95, 25, 90), 0)
+	box.z = box.x
+	var c := Vector3(light.hemi_sky.r, light.hemi_sky.g, light.hemi_sky.b)
+	var m: ShaderMaterial = _rain.material_override
+	if _rain.visible:
+		for p: Array in [["center", focus], ["box", box], ["clock", clock], ["speed", 8.0 + w.rain * 4.0], ["len", 0.7 + w.rain * 0.9], ["amount", w.rain], ["opacity", 0.28 + w.rain * 0.32],
+			["tint", c * minf(1.2, light.hemi_intensity * 0.62) + Vector3.ONE * (0.06 + 0.22 * night)]]: m.set_shader_parameter(p[0], p[1])
+	m = _snow.material_override
+	if _snow.visible:
+		for p: Array in [["center", focus], ["box", box], ["clock", clock], ["speed", 1.0 + w.snow * 1.6], ["wind", Vector2(0.6 + w.snow * 3.5, 0.3 + w.snow * 1.6)], ["amount", minf(1.0, 0.15 + w.snow)],
+			["opacity", 0.65 + 0.3 * w.snow], ["tint", c * minf(1.3, 0.35 + light.hemi_intensity * 0.6) + Vector3.ONE * (0.25 + 0.15 * night)]]: m.set_shader_parameter(p[0], p[1])
+
+# ---------- what the player changes ----------
+func set_shadows(on: bool) -> void:
+	sun.shadow_enabled = on
+	_key = ""
+	apply_lighting()
+func set_trees_visible(on: bool) -> void: for t in _trees: t.visible = on
+func set_semantic(on: bool) -> void: semantic = on; apply_lighting()
+func lamp_off(i: int) -> void:
+	if i < 0 or not _lamp_pool: return
+	_dead[i] = true
+	_lights_at = -1.0
+	for o: MultiMeshInstance3D in [_lamp_pool, _lamp_halo]: o.multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * 1e-4), Vector3(0, -500, 0)))
+
+## The nearest street lamps as real lights, and the headlights of the player's car (or null).
+func update_lights(car: CarBody) -> void:
+	var on := night > 0.05 and not semantic
+	if clock > _lights_at or clock < _lights_at - 1.0:
+		_lights_at = clock + 0.2
+		var best: Array[Vector2] = []            # distance, index
+		if on:
+			@warning_ignore("integer_division")
+			for i in _lamps.size() / 4:
+				var dx := _lamps[i * 4] - focus.x
+				var dy := _lamps[i * 4 + 1] + focus.z
+				var d := dx * dx + dy * dy
+				if d < 32400.0 and not _dead.has(i): best.append(Vector2(d, i))
+			best.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.x < b.x)
+		for j in _lights.size():
+			_lights[j].visible = j < best.size()
+			if j < best.size():
+				var i := int(best[j].y)
+				_lights[j].position = to_godot(_lamps[i * 4], _lamps[i * 4 + 1], _lamps[i * 4 + 2] + _lamps[i * 4 + 3] - 0.4)
+				_lights[j].light_energy = 22.0 / PI * night
+	_head.visible = on and car != null
+	if _head.visible:
+		var c := cos(car.yaw)
+		var s := sin(car.yaw)
+		var f := car.L / 2
+		_head.look_at_from_position(to_godot(car.x + c * f, car.y + s * f, car.h + 0.9), to_godot(car.x + c * (f + 20), car.y + s * (f + 20), car.h - 0.5))
+		_head.light_energy = 20.0 / PI * night
+
+func district_at(x: float, y: float) -> int:
+	if districts.is_empty(): return -1
+	var n := int(districts.n)
+	var i := floori((x + districts.half) / districts.cs)
+	var j := floori((y + districts.half) / districts.cs)
+	return int(districts.grid[j * n + i]) if i >= 0 and j >= 0 and i < n and j < n else -1
+## Names from the finest district outwards.
+func district_names(id: int) -> Array[String]:
+	var out: Array[String] = []
+	while id >= 0 and out.size() < 8:
+		var r: Dictionary = districts.regions[id]
+		if out.is_empty() or out[-1] != r.name: out.append(r.name)
+		id = int(r.parent)
+	return out

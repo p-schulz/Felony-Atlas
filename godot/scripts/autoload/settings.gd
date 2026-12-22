@@ -1,0 +1,57 @@
+extends Node
+## What the player chose, kept in user://settings.cfg. Defaults depend on the platform:
+## phones and browsers start with the small map, no shadows and fewer lights.
+
+signal changed(key: String)
+
+const PATH := "user://settings.cfg"
+const RADII: Array[int] = [150, 250, 400, 600, 0]
+
+var light: bool = OS.has_feature("mobile") or OS.has_feature("web")
+var touch: bool = OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios")
+var values := {
+	"map": "stuttgart-small" if light else "stuttgart",
+	"traffic_radius": 150 if light else 250,        # m simulated around the view, 0 the whole map
+	"time": "day",
+	"weather": "cycle",
+	"controls": "standard",                         # or "turn"
+	"xmas": false,
+	"xmas_season": 0,                               # the winter the switch was set for
+	"blood": false,
+	"retro": false,
+	"glow": not touch,
+	"classic": true,
+	"shadows": not light,
+	"lights": 2 if light else 8,                    # real lights from street lamps
+	"ui_scale": 1.0,
+}
+## Tests and command line runs change settings without keeping them.
+var volatile := false
+
+func _init() -> void:
+	var d := Time.get_date_dict_from_system()
+	var season: int = d.year if d.month == 12 else d.year - 1
+	var cfg := ConfigFile.new()
+	if cfg.load(PATH) == OK:
+		for k: String in values:
+			var v: Variant = cfg.get_value("game", k, values[k])
+			if typeof(v) == typeof(values[k]): values[k] = v
+	# Christmas mode is on by itself from December to Epiphany, once per winter.
+	var advent: bool = d.month == 12 or (d.month == 1 and d.day <= 6)
+	if advent and values.xmas_season != season:
+		values.xmas = true
+		values.xmas_season = season
+	elif not advent and values.xmas_season != season and values.xmas:
+		values.xmas = false
+	if not values.traffic_radius in RADII: values.traffic_radius = 250
+
+func get_value(key: String) -> Variant: return values[key]
+
+func put(key: String, value: Variant) -> void:
+	if values[key] == value: return
+	values[key] = value
+	changed.emit(key)
+	if volatile: return
+	var cfg := ConfigFile.new()
+	for k: String in values: cfg.set_value("game", k, values[k])
+	cfg.save(PATH)

@@ -94,7 +94,10 @@ window.bakeTextures = () => {
     for (const c of cells) { if (x + c.w + 2 * P > W) { x = 0; y += shelf; shelf = 0; } c.x = x + P; c.y = y + P; x += c.w + 2 * P; shelf = Math.max(shelf, c.h + 2 * P); }
     const H = 2 ** Math.ceil(Math.log2(y + shelf)), [cv, g] = canvas(W, H);
     for (const c of cells) {
-      for (const [dx, dy] of [[-P, 0], [P, 0], [0, -P], [0, P]]) g.drawImage(c.image, c.x + dx, c.y + dy, c.w, c.h);
+      // The outermost pixels stretched over the padding, then the sign on top.
+      const iw = c.image.width, ih = c.image.height, m = 2;
+      g.drawImage(c.image, 0, 0, iw, m, c.x, c.y - P, c.w, P); g.drawImage(c.image, 0, ih - m, iw, m, c.x, c.y + c.h, c.w, P);
+      g.drawImage(c.image, 0, 0, m, ih, c.x - P, c.y, P, c.h); g.drawImage(c.image, iw - m, 0, m, ih, c.x + c.w, c.y, P, c.h);
       g.drawImage(c.image, c.x, c.y, c.w, c.h);
       mats[c.key].rect = [c.x / W, c.y / H, c.w / W, c.h / H].map(v => +v.toFixed(6));
     }
@@ -114,10 +117,23 @@ window.bakeTextures = () => {
     images['ped_' + part] = raw(t.width, t.height, d);
   }
   // Light spots: white with the shape in alpha.
-  for (const k of ['spot', 'beam2']) {
-    const c = glowTexture(k).image, d = px(c).data;
+  {
+    const c = glowTexture('spot').image, d = px(c).data;
     for (let i = 0; i < d.length; i += 4) d[i] = d[i + 1] = d[i + 2] = 255;
-    images['glow_' + k] = raw(c.width, c.height, d);
+    images.glow_spot = raw(c.width, c.height, d);
+  }
+  // Headlight beams along +u: a V. Two cones start at the lamps, turn outwards and widen; the
+  // light between them keeps the road ahead lit. (The web edition's beams run almost parallel.)
+  {
+    const N = 256, d = new Uint8Array(N * N * 4).fill(255);
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      const u = (x + 0.5) / N, v = ((y + 0.5) / N - 0.5) * 2;
+      const sig = 0.05 + u * 0.32, off = 0.11 + u * 0.36, lobe = (c, w) => Math.exp(-(((v - c) / w) ** 2));
+      const across = Math.min(1, lobe(off, sig) + lobe(-off, sig) + 0.55 * Math.min(1, u * 4) * lobe(0, 0.08 + u * 0.4));
+      const along = Math.min(1, u * 14) * (1 - u) ** 1.15 * (0.75 + 0.25 * Math.exp(-(((u - 0.12) / 0.12) ** 2)));
+      d[(y * N + x) * 4 + 3] = Math.round(255 * Math.min(1, across * along * 1.2) * (1 - v ** 6));
+    }
+    images.glow_beam = raw(N, N, d);
   }
   for (const k of ['pool', 'splat', 'track']) { const c = bloodTexture(k).image, d = px(c).data; bleed(d); images['blood_' + k] = raw(c.width, c.height, d); }
   // Puddle noise, and the water level for a covered fraction (0..0.4 in steps of 0.01).

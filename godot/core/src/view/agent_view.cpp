@@ -107,7 +107,7 @@ void AgentView::vehicle(const Body &v, double alpha) {
 	auto light = [&](Pool p, float x, float y, float z, float sx, float sz, float r, float g, float b) { const float c[3] = { r, g, b }; push(p, mul(base, box_at(x, y, z, sx, 1, sz)), c); };
 	if (night > 0.15 && !v.lights_off && !v.wreck) {
 		const float len = v.rail ? 36.f : v.type == VType::Bus || v.type == VType::Truck ? 30.f : v.type == VType::Tank ? 22.f : 26.f;
-		light(P_BEAM, L / 2 + len / 2 - 0.4f, 0.07f, 0, len, std::max(7.f, W * 4.4f), 1, 1, 1);
+		light(P_BEAM, L / 2 + len / 2 - 0.4f, 0.07f, 0, len, std::max(10.f, W * 6.f), 1, 1, 1);
 		for (int sd : { -1, 1 }) {
 			light(P_GLARE, L / 2 + 0.25f, 0.75f, sd * hw, 1.5f, 1.5f, 2.2f, 2.0f, 1.6f);
 			if (v.brake) light(P_GLARE, -L / 2 - 0.1f, 0.85f, sd * hw, 0.8f, 0.8f, 2.6f, 0.18f, 0.08f);
