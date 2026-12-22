@@ -91,4 +91,13 @@ Presets are in `godot/export_presets.cfg`, output goes to `build/<platform>/`. T
 server headers, so GitHub Pages can host it.
 `.github/workflows/build.yml` builds, tests and exports everything on each push. A tag `v*` makes a GitHub
 release and publishes the web build to Pages (choose "GitHub Actions" as the Pages source once).
-The Android package is signed with a throwaway debug key, which is fine for installing by hand and not for a store.
+A tag `android-v1.2.3` makes a release of the Android app alone, version 1.2.3, code 10203. The number has to rise with every release.
+
+Android installs an update only over an app signed with the same key, and removing the app deletes the saved worlds. Without a key
+in the repository's secrets every build gets a throwaway one, and the release is marked as a test build. To make a permanent key, once:
+
+    keytool -genkeypair -keystore felony-atlas.keystore -alias felony-atlas -keyalg RSA -keysize 4096 -validity 10000
+
+Use one password for the store and the key. Then add three secrets (Settings > Secrets and variables > Actions):
+`ANDROID_KEYSTORE_BASE64` (the file in base64), `ANDROID_KEY_ALIAS` (`felony-atlas`) and `ANDROID_KEY_PASSWORD`. Keep a copy of the file and
+the password outside the repository: without them there are no more updates, only a new app.
