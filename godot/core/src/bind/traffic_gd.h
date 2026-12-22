@@ -1,0 +1,73 @@
+// OsmTraffic: the traffic simulation for the scripts. OsmAgentView: fills the MultiMeshes with
+// everything that moves.
+#pragma once
+#include "../view/agent_view.h"
+#include "agents_gd.h"
+#include "map_gd.h"
+#include <godot_cpp/classes/multi_mesh.hpp>
+
+namespace osmcore {
+
+class OsmTraffic : public godot::RefCounted {
+	GDCLASS(OsmTraffic, godot::RefCounted)
+public:
+	godot::Ref<OsmMap> map;                     // keeps the graph alive
+	std::unique_ptr<TrafficSim> sim;
+
+	// options: seed, vehicle_density, ped_density, jaywalk, warmup, focus_x, focus_y, focus_r
+	bool setup(const godot::Ref<OsmMap> &m, const godot::Dictionary &options);
+	int step(double dt) { const int n = sim ? sim->step(dt) : 0; prune(); return n; }
+	double alpha() const { return sim ? sim->alpha() : 1; }
+	void set_focus(double x, double y, double r, double r_in) { if (sim) sim->set_focus(x, y, r, r_in); }
+	void reseed() { if (sim) { sim->reseed(); prune(); } }
+	int vehicle_count() const { return sim ? int(sim->vehicles.size()) : 0; }
+	int ped_count() const { return sim ? int(sim->peds.size()) : 0; }
+	int rail_count() const { return sim && sim->rail ? int(sim->rail->cars.size()) : 0; }
+	godot::TypedArray<CarBody> vehicles_near(double x, double y, double r);
+	godot::TypedArray<CarBody> rail_near(double x, double y, double r);          // copies
+	godot::TypedArray<PedBody> peds_near(double x, double y, double r);
+	void remove_vehicle(const godot::Ref<CarBody> &c) { if (sim && c.is_valid() && c->sim) { Vehicle *v = c->sim; c->agent_gone(); v->handle = nullptr; cars.erase(v->id); sim->remove_vehicle(v); } }
+	void remove_ped(const godot::Ref<PedBody> &p) { if (sim && p.is_valid() && p->sim) { Walker *w = p->sim; p->agent_gone(); w->handle = nullptr; people.erase(w->id); sim->remove_ped(w); } }
+	int scare(double x, double y, double r, double secs) { return sim ? sim->scare(x, y, r, secs) : 0; }
+	// What the traffic has to stop for besides itself.
+	void set_external(const godot::Ref<CarBody> &player, const godot::Ref<CarSet> &standing, const godot::TypedArray<CarBody> &others);
+	// People step aside for the player's vehicle (null: they come back to their way); returns
+	// the ones it touches.
+	godot::TypedArray<PedBody> dodge(double dt, const godot::Ref<CarBody> &car, double vx, double vy);
+	godot::PackedVector2Array dots(double x, double y, double r, bool rail) const;     // for the minimap
+	godot::Dictionary metrics() const;
+
+protected:
+	static void _bind_methods();
+
+private:
+	std::unordered_map<int, godot::Ref<CarBody>> cars;
+	std::unordered_map<int, godot::Ref<PedBody>> people;
+	godot::Ref<CarBody> body(Vehicle *v);
+	godot::Ref<PedBody> person(Walker *w);
+	void prune();
+};
+
+class OsmAgentView : public godot::RefCounted {
+	GDCLASS(OsmAgentView, godot::RefCounted)
+public:
+	AgentView v;
+	static godot::PackedStringArray pool_names();
+	void attach(const godot::String &pool, const godot::Ref<godot::MultiMesh> &mm);
+	void set_cull(double x, double y, double r) { v.cull_x = x; v.cull_y = y; v.cull_r = r; }
+	void set_rain(double k) { v.rain = k; }
+	void set_look(double night, double time, bool semantic) { v.night = night; v.time = time; v.semantic = semantic; }
+	void build_signals(const godot::Ref<OsmMap> &map);
+	void update(const godot::Ref<OsmTraffic> &traffic, double alpha, const godot::Ref<CarSet> &standing, const godot::TypedArray<CarBody> &extra_cars, const godot::TypedArray<PedBody> &extra_peds);
+	int count(const godot::String &pool) const;
+
+protected:
+	static void _bind_methods();
+
+private:
+	godot::Ref<godot::MultiMesh> mesh[AgentView::POOLS];
+	int cap[AgentView::POOLS] = {};
+	void upload(int p);
+};
+
+} // namespace osmcore

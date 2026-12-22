@@ -1,0 +1,36 @@
+# Map packages (.fmap)
+
+A map package is a zip with everything the game needs for one square of a city. Three ways to get one:
+
+- **Baked:** `node tools/bake-map.mjs` writes to `godot/maps/`. These ship with the game.
+- **In the game:** the start screen searches a place or opens a file and writes to `user://maps/`.
+- **Copied:** drop a `.fmap` on the start screen.
+
+Both use `godot/core/src/gen/package.cpp`. `tools/lib/package.mjs` is the original it is checked against.
+
+## Coordinates
+
+Generator frame: metres, x east, y north, h up, origin at the map centre. Mesh vertices are in the glTF
+frame (x, h, -y), which is also Godot's. The square is [-half, half]².
+
+## Files
+
+| File | Content |
+|---|---|
+| `manifest.json` | `format` (1), `name`, `title`, `lat`, `lon`, `half`, `country`, `left_hand`, `terrain`, `tile_size`, `attribution`, `license`, `materials`, `tiles` (i, j, file, min, max) |
+| `tiles/t_<i>_<j>.glb` | one mesh per group and material, named `group__material`. `POSITION` float, `NORMAL` signed bytes, `TEXCOORD_0` metres, `_FEATURE_ID` float per vertex |
+| `features.json` | `kinds` and `kind` (class per feature id), `way` (OSM way), `under` and `passage` (what the walk grid needs) |
+| `objects.json` | points, lines, knockable poles, lamps, neon, trees, parked cars, stairs, roof links, tank spots |
+| `traffic.json` | lanes, connectors, conflicts, signals, crosswalks, sidewalks, seats, rail |
+| `districts.json` | regions, border lines, labels |
+| `minimap.png`, `tracks.png` | baked maps only. The game paints them itself when they are missing (`scripts/world/map_painter.gd`) |
+
+Tiles are read by a small glTF reader in C++ (`godot/core/src/world/`), not by `GLTFDocument`: it needs
+the feature ids and merges all materials of a pass into one surface.
+
+The walk grid is not in the package. It is rebuilt from the meshes at load.
+
+## Licence
+
+Packages hold data from OpenStreetMap, © OpenStreetMap contributors, ODbL 1.0. Keep the attribution when
+you pass one on.

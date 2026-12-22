@@ -1,0 +1,295 @@
+class_name PlayerBody
+## Someone who walks and drives: the player, but also every police driver and a car rolling on
+## without a driver. Port of web/src/play/player.js; same numbers, same order. World frame:
+## x east, y north, h up, yaw from east, counter-clockwise.
+
+enum { FOOT, CAR }
+
+## Above this speed (m/s) a vehicle runs lamp and sign posts over; the tank at any speed.
+const KNOCK_V := 3.0
+const WALK := 1.7
+const RUN := 5.0
+const BACK := 1.1
+const TURN := 3.4
+const RADIUS := 0.32
+const CLIMB := 1.0
+const JUMP := 8.8                  # up to 2.4 m high, 1.1 s in the air
+const GRAVITY := 16.0
+const SPECS := {
+	"car": { "vmax": 38.0, "acc": 5.0, "brake": 10.0, "rev": 7.0, "wheelbase": 2.7, "steer": 0.62, "grip": 9.0, "skid": 0.0, "heavy": false },
+	"van": { "vmax": 32.0, "acc": 3.8, "brake": 9.0, "rev": 6.0, "wheelbase": 3.2, "steer": 0.58, "grip": 8.0, "skid": 0.0, "heavy": false },
+	"bus": { "vmax": 22.0, "acc": 1.6, "brake": 6.0, "rev": 3.0, "wheelbase": 6.5, "steer": 0.62, "grip": 7.0, "skid": 0.0, "heavy": false },
+	"truck": { "vmax": 24.0, "acc": 1.7, "brake": 6.0, "rev": 3.0, "wheelbase": 5.0, "steer": 0.58, "grip": 7.0, "skid": 0.0, "heavy": false },
+	# Tracked: turns on the spot (rad/s), shoves loose vehicles aside.
+	"tank": { "vmax": 11.0, "acc": 2.4, "brake": 7.0, "rev": 4.0, "wheelbase": 4.2, "steer": 0.6, "grip": 25.0, "skid": 0.95, "heavy": true },
+}
+
+var map: OsmMap
+var mode := FOOT
+var x: float
+var y: float
+var h: float
+var yaw: float
+var v := 0.0                       # forward speed on foot
+var car: CarBody
+var vx := 0.0                      # velocity while driving
+var vy := 0.0
+var steer := 0.0
+var spin := 0.0                    # rad/s from a blow, on top of the steering
+var crash: Crash                   # shares collisions between both; null: only this one moves
+var _dive := 0.0
+var bump := 0.0                    # seconds since the last collision
+var wet := 0.0                     # road wetness: less grip, longer braking
+var impacts: Array[Dictionary] = []# collisions since the last read: { ref, speed, foot }
+var vz := 0.0
+var air := false
+var fall_top := 0.0
+var landed := 0.0                  # height of the last landing
+var ped := PedBody.new()           # how the walker is drawn
+var _walk_dir := NAN
+
+func _init(m: OsmMap, at_x: float, at_y: float, heading := 0.0) -> void:
+	map = m; x = at_x; y = at_y; yaw = heading
+	h = surface(x, y, 0.0, 50.0)
+	ped.id = -1; ped.size = 1.02; ped.state = 1; ped.shirt_hex = 0xff7a1a; ped.scale = 1.0
+	ped.place(x, y, h, yaw)
+
+func surface(px: float, py: float, ref: float, climb := 1.2) -> float:
+	var g := map.height(px, py, ref, climb)
+	return ref if is_nan(g) else g
+func speed() -> float: return sqrt(vx * vx + vy * vy) if mode == CAR else absf(v)
+func forward_speed() -> float: return vx * cos(yaw) + vy * sin(yaw) if mode == CAR else v
+## The shape traffic and police see.
+func body() -> CarBody:
+	if mode == CAR: return car
+	var b := CarBody.new()
+	b.L = 0.6; b.W = 0.6; b.H = 1.8; b.v = speed(); b.solid_only = true
+	b.place(x, y, h, yaw)
+	return b
+
+func jump() -> bool:
+	if mode != FOOT or air: return false
+	air = true; vz = JUMP; fall_top = h
+	return true
+
+func update(dt: float, keys: Intent, others: Array[CarBody]) -> void:
+	bump += dt
+	if mode == FOOT: _walk(dt, keys, others)
+	else: _drive(dt, keys, others)
+
+func _can_stand(px: float, py: float) -> bool:
+	# Steps up to 1 m are climbed; any drop is allowed; in the air only walls stop you.
+	if map.blocked(px, py, h, 1.9, 0.1 if air else 0.8): return false
+	return air or surface(px, py, h, CLIMB) <= h + CLIMB
+
+func _walk(dt: float, keys: Intent, others: Array[CarBody]) -> void:
+	if not is_nan(keys.face):
+		var e := angle_difference(yaw, keys.face)
+		yaw += e if keys.snap else signf(e) * minf(absf(e), 10.0 * dt)
+	else: yaw += (float(keys.left) - float(keys.right)) * TURN * dt
+	var moving := keys.move != Vector2.ZERO
+	var target := (RUN if keys.run else WALK) if moving or keys.up else (-BACK if keys.down else 0.0)
+	v = move_toward(v, target, (3.0 if air else 12.0) * dt)
+	if moving: _walk_dir = keys.move.angle()
+	elif keys.up or keys.down or absf(v) < 0.05: _walk_dir = NAN
+	var dir := yaw if is_nan(_walk_dir) else _walk_dir
+	var dx := cos(dir) * v * dt
+	var dy := sin(dir) * v * dt
+	# Slide along walls: the full step, then each axis.
+	if _can_stand(x + dx, y + dy): x += dx; y += dy
+	elif _can_stand(x + dx, y): x += dx
+	elif _can_stand(x, y + dy): y += dy
+	else: v = 0.0
+	# Vehicles push the walker out of the way.
+	for o in others:
+		if absf(o.x - x) > 12.0 or absf(o.y - y) > 12.0 or absf(o.h - h) > 2.0: continue
+		if h > o.h + o.H - 0.05: continue           # jumping over it
+		var p := CarBody.push_apart(x, y, yaw, RADIUS * 2, RADIUS * 2, o)
+		if p.is_empty(): continue
+		if o.v > 3.0: impacts.append({ "ref": null if o.solid_only else o, "speed": o.v, "foot": true, "pole": false })
+		if not map.blocked(x + p[0], y + p[1], h): x += p[0]; y += p[1]
+	# Ground under the feet; stepping off more than 0.7 m starts a fall.
+	if not air:
+		var g := surface(x, y, h, CLIMB)
+		if g < h - 0.7: air = true; vz = 0.0; fall_top = h
+		else: h = g
+	if air:
+		var h0 := h
+		vz -= GRAVITY * dt
+		h += vz * dt
+		fall_top = maxf(fall_top, h)
+		# Look down from where this step started: a fast fall crosses a roof within one step.
+		var g := map.height(x, y, maxf(h0, h), 0.6)
+		if is_nan(g): g = fall_top - 60.0
+		if vz <= 0.0 and h <= g: landed = maxf(0.0, fall_top - g); h = g; air = false; vz = 0.0
+	ped.place(x, y, h, yaw)
+	ped.pace = clampf((absf(v) - 2.0) / 2.5, 0.0, 1.0)
+	ped.state = 1 if air or absf(v) <= 0.05 else 0
+	if not air: ped.gait += absf(v) * dt * 3.6
+
+func _hit(px: float, py: float, a: float, smash: bool) -> bool: return map.car_blocked(px, py, a, car.L, car.W, h, car.H, smash)
+
+func _drive(dt: float, keys: Intent, others: Array[CarBody]) -> void:
+	var c := car
+	var s: Dictionary = SPECS.get(c.type, SPECS.car)
+	if spin != 0.0:
+		if not _hit(x, y, yaw + spin * dt, true): yaw += spin * dt
+		else: spin *= -0.3
+		spin = move_toward(spin * exp(-2.0 * dt), 0.0, 1.5 * dt)
+	var hx := cos(yaw)
+	var hy := sin(yaw)
+	var fwd := vx * hx + vy * hy
+	var lat := -vx * hy + vy * hx
+	var fwd0 := fwd
+	var brake: float = s.brake
+	# Throttle, brake and reverse.
+	var acc := 0.0
+	if keys.up: acc = (brake * (1.0 - 0.3 * wet) if fwd < -0.5 else s.acc * (1.0 - maxf(0.0, fwd) / s.vmax)) * keys.gas
+	elif keys.down: acc = (-brake * (1.0 - 0.3 * wet) if fwd > 0.5 else -s.acc * 0.6 * (1.0 + fwd / s.rev)) * keys.gas_down
+	fwd += acc * dt
+	fwd -= fwd * (0.02 + (0.0 if keys.up or keys.down else 0.35)) * dt      # drag and engine braking
+	if keys.brake: fwd = move_toward(fwd, 0.0, brake * 0.55 * dt)
+	if not keys.up and not keys.down and absf(fwd) < 0.15: fwd = 0.0
+	# Steering eases off with speed; the handbrake loosens the rear (drift).
+	var steer_in := float(keys.left) - float(keys.right) if is_nan(keys.steer) else keys.steer
+	steer = move_toward(steer, steer_in * s.steer / (1.0 + absf(fwd) / 14.0), 3.2 * dt)
+	var yaw0 := yaw
+	var yaw_rate: float
+	if s.skid > 0.0: yaw_rate = steer_in * s.skid * (-1.0 if fwd < -0.5 or (keys.down and not keys.up and fwd < 0.5) else 1.0)
+	else: yaw_rate = fwd * tan(steer) / s.wheelbase * (1.5 if keys.brake else 1.0)
+	yaw += yaw_rate * dt
+	lat *= exp(-(1.2 if keys.brake else s.grip * (1.0 - 0.45 * wet)) * dt)
+	lat += -yaw_rate * fwd * dt * (0.35 if keys.brake else 0.05 + 0.07 * wet)   # a little slide out of the curve
+	hx = cos(yaw); hy = sin(yaw)
+	vx = fwd * hx - lat * hy
+	vy = fwd * hy + lat * hx
+	var nx := x + vx * dt
+	var ny := y + vy * dt
+	# Buildings, water and stairs along the outline; posts, trunks and barriers against the body.
+	var smash: bool = s.heavy or sqrt(vx * vx + vy * vy) > KNOCK_V
+	var stuck := _hit(x, y, yaw0, smash)            # already wedged: let it drive out
+	if not stuck and yaw != yaw0 and _hit(x, y, yaw, smash):
+		# Turning into something: keep the old heading.
+		yaw = yaw0
+		hx = cos(yaw0); hy = sin(yaw0)
+		fwd = vx * hx + vy * hy; lat = -vx * hy + vy * hx
+		vx = fwd * hx - lat * hy; vy = fwd * hy + lat * hx
+		nx = x + vx * dt; ny = y + vy * dt
+	if not stuck and _hit(nx, ny, yaw, smash):
+		# Glance off at a shallow angle: the same move shifted a little sideways, turning
+		# slightly away; head-on, slide along an axis or stop.
+		var m := sqrt((nx - x) * (nx - x) + (ny - y) * (ny - y))
+		var sx := -sin(yaw)
+		var sy := cos(yaw)
+		var glance := NAN
+		for k: float in [0.18, -0.18, 0.35, -0.35, 0.7, -0.7]:
+			var d := signf(k) * maxf(0.03, absf(k) * m)
+			if not _hit(nx + sx * d, ny + sy * d, yaw, smash): glance = d; break
+		if not is_nan(glance):
+			var ang := atan2(absf(glance), maxf(m, 1e-3))
+			var into := sqrt(vx * vx + vy * vy) * sin(ang)
+			if into > 3.0: impacts.append({ "ref": null, "speed": into, "foot": false, "pole": false })
+			nx += sx * glance; ny += sy * glance
+			var k := 1.0 - 0.7 * sin(ang)
+			vx *= k; vy *= k
+			var turn := signf(glance) * minf(ang * 0.25, 0.04)
+			if not _hit(nx, ny, yaw + turn, smash):
+				yaw += turn
+				var cs := cos(turn)
+				var sn := sin(turn)
+				var ox := vx
+				vx = ox * cs - vy * sn; vy = ox * sn + vy * cs
+		else:
+			if absf(fwd) > 3.0: impacts.append({ "ref": null, "speed": absf(fwd), "foot": false, "pole": false })
+			if not _hit(nx, y, yaw, smash): ny = y; vy *= -0.2
+			elif not _hit(x, ny, yaw, smash): nx = x; vx *= -0.2
+			else: nx = x; ny = y; vx *= -0.25; vy *= -0.25
+		bump = 0.0
+	# Vehicles: separate and bounce.
+	for o in others:
+		if o == c or absf(o.x - nx) > 20.0 or absf(o.y - ny) > 20.0 or absf(o.h - h) > 2.5: continue
+		var p := CarBody.push_apart(nx, ny, yaw, c.L, c.W, o)
+		if p.is_empty(): continue
+		var ov := o.v
+		var rel := (vx - ov * cos(o.yaw)) * p[2] + (vy - ov * sin(o.yaw)) * p[3]
+		if rel < -3.0: impacts.append({ "ref": null if o.solid_only else o, "speed": -rel, "foot": false, "pole": false })
+		if crash:
+			var got := crash.strike(c, Vector3(vx, vy, spin), o, p)
+			vx += got.x; vy += got.y; spin = clampf(spin + got.z, -4.0, 4.0)
+			var free := 1.0 - got.w
+			if not _hit(nx + p[0] * free, ny + p[1] * free, yaw, smash): nx += p[0] * free; ny += p[1] * free
+			if got.x != 0.0 or got.y != 0.0: bump = 0.0
+			# Rammed: the player's vehicle takes its share.
+			if crash.drivers.get(o) == Game.player and rel < -3.0: Game.classic.damage(o, maxf(0.0, -rel - 4.0) * 5.6, "self")
+			continue
+		# A heavy vehicle shoves loose ones (parked, wrecks) out of its way.
+		if s.heavy and o.loose and not map.blocked(o.x - p[0], o.y - p[1], h):
+			o.place(o.x - p[0], o.y - p[1], o.h, o.yaw, o.pitch)
+			vx *= 0.97; vy *= 0.97; bump = 0.0
+			continue
+		if not _hit(nx + p[0], ny + p[1], yaw, smash): nx += p[0]; ny += p[1]
+		var vn := vx * p[2] + vy * p[3]
+		if vn < 0.0:
+			vx = (vx - 1.3 * vn * p[2]) * 0.7
+			vy = (vy - 1.3 * vn * p[3]) * 0.7
+		bump = 0.0
+	# Poles the body now touches go down: a lamp post costs about a fifth of the speed.
+	if smash:
+		_hit(nx, ny, yaw, true)
+		var done := {}
+		for shape in map.smashed():
+			if done.has(shape): continue
+			done[shape] = true
+			var sp := sqrt(vx * vx + vy * vy)
+			var lamp := map.is_lamp(shape)
+			if not map.knock_down(shape, vx, vy, sp): continue
+			var k := 0.98 if s.heavy else (0.78 if lamp else 0.92)
+			vx *= k; vy *= k
+			if not s.heavy: impacts.append({ "ref": null, "speed": sp * (0.6 if lamp else 0.35), "foot": false, "pole": true })
+			bump = 0.0
+	x = nx; y = ny
+	# Height and pitch from the axles.
+	var ax: float = cos(yaw) * s.wheelbase / 2.0
+	var ay: float = sin(yaw) * s.wheelbase / 2.0
+	var ref := h
+	var hf := surface(x + ax, y + ay, ref, 1.5)
+	var hr := surface(x - ax, y - ay, ref, 1.5)
+	h = (hf + hr) / 2.0
+	c.place(x, y, h, yaw, atan2(hf - hr, s.wheelbase))
+	if crash:
+		# The body leans out of the curve and dips when braking.
+		var soft := 1.5 if c.type in ["van", "bus", "truck"] else (0.3 if s.heavy else 1.0)
+		var f1 := vx * cos(yaw) + vy * sin(yaw)
+		_dive = lerpf(_dive, clampf((f1 - fwd0) / maxf(dt, 1e-3) * 0.0045 * soft, -0.045, 0.035), minf(1.0, dt * 7.0))
+		c.roll = lerpf(c.roll, clampf(yaw_rate * f1 * 0.0075 * soft, -0.08, 0.08), minf(1.0, dt * 6.0))
+		c.pitch += _dive
+	c.v = speed()
+	c.brake = 1 if keys.brake or (keys.down and fwd > 0.5) or (not keys.up and absf(fwd) < 0.2) else 0
+	c.out = 0.0
+
+func enter(c: CarBody) -> void:
+	mode = CAR; car = c
+	x = c.x; y = c.y; h = c.h; yaw = c.yaw
+	vx = cos(yaw) * c.v; vy = sin(yaw) * c.v
+	steer = 0.0; spin = 0.0; _dive = 0.0
+
+## Steps out on the driver's side or the other one; null when there is no room.
+func exit(left_hand: bool) -> CarBody:
+	var c := car
+	var side := -1.0 if left_hand else 1.0
+	for s: float in [side, -side]:
+		var d := (c.W / 2.0 + 0.7) * s
+		var ox := x - sin(yaw) * d
+		var oy := y + cos(yaw) * d
+		if map.blocked(ox, oy, h): continue
+		c.v = 0.0; c.brake = 0; c.roll = 0.0
+		stand(ox, oy, surface(ox, oy, h, 1.0), yaw)
+		return c
+	return null
+## On foot at a place.
+func stand(px: float, py: float, ph: float, heading: float) -> void:
+	mode = FOOT; car = null
+	x = px; y = py; h = ph; yaw = heading
+	v = 0.0; vx = 0.0; vy = 0.0; vz = 0.0; air = false
+	ped.place(x, y, h, yaw)
+	ped.state = 1

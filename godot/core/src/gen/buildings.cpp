@@ -1,0 +1,558 @@
+// Buildings: extruded footprints with roofs, doors, rooftop equipment and shop signs
+// (buildings.js, neon.js). Heights come from the tags, else from the kind of building.
+#include "gen.h"
+
+namespace osmcore::gen {
+
+// Where roof stairs may stand, and the roofs they lead to.
+struct StairPlaces {
+	struct Way { double n, w; };                // half width of the carriageway, and with the sidewalks
+	struct Solid { Pts outer; double top; const Footprint *fp; };
+	struct Cand { Pts outer; double top, parapet; const Footprint *fp; int f; std::vector<Spot> units; };
+	double half = 0;
+	Buckets<const Footprint *> footprints{ 25 };
+	SegmentGrid<Way> ways{ 30 };
+	Buckets<Pt> taken{ 4 };
+	std::vector<Cand> cand;
+	std::vector<FlatRoof> roofs;
+	std::vector<Solid> solids;
+
+	bool in_other(const Pt &p, const Footprint *own) const {
+		for (const Footprint *fp : footprints.at(p.x, p.y)) {
+			if (fp == own) continue;
+			if (inside_ring(p, fp->outer)) return true;
+			for (size_t i = 0, j = fp->outer.size() - 1; i < fp->outer.size(); j = i++) { const Near c = closest_on_segment(p, fp->outer[j], fp->outer[i]); if (jhypot(c.x - p.x, c.y - p.y) < 0.8) return true; }
+		}
+		return false;
+	}
+	bool near_road(const Pt &p, bool wide) {
+		for (auto *it : ways.query(p, 20)) { const Near c = closest_on_segment(p, it->a, it->b); if (jhypot(c.x - p.x, c.y - p.y) < (wide ? it->data.w : it->data.n)) return true; }
+		return false;
+	}
+	bool near_stairs(const Pt &p) const { for (const Pt &q : taken.at(p.x, p.y)) if (jhypot(q.x - p.x, q.y - p.y) < 1.6) return true; return false; }
+	void mark(const Pt &p) { for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) taken.put(p.x, p.y, p, i, j); }
+};
+
+namespace {
+const double LEVEL_H = 3.0;
+struct Levels { const char *type; int lo, hi; };
+const Levels TYPE[] = {
+	{ "house", 2, 2 }, { "detached", 2, 2 }, { "semidetached_house", 2, 2 }, { "terrace", 2, 3 }, { "bungalow", 1, 1 }, { "farm", 2, 2 }, { "cabin", 1, 1 },
+	{ "residential", 3, 6 }, { "apartments", 4, 7 }, { "dormitory", 4, 6 }, { "commercial", 3, 5 }, { "retail", 1, 3 }, { "office", 4, 8 }, { "supermarket", 1, 1 }, { "hotel", 5, 8 },
+	{ "industrial", 2, 2 }, { "warehouse", 2, 2 }, { "manufacture", 2, 2 }, { "hangar", 3, 3 }, { "school", 3, 3 }, { "university", 4, 4 }, { "college", 3, 3 }, { "kindergarten", 1, 2 },
+	{ "hospital", 5, 5 }, { "public", 3, 4 }, { "civic", 3, 4 }, { "government", 4, 4 }, { "train_station", 2, 2 }, { "church", 5, 5 }, { "cathedral", 8, 8 }, { "chapel", 3, 3 }, { "mosque", 4, 4 },
+	{ "temple", 3, 3 }, { "synagogue", 4, 4 }, { "garage", 1, 1 }, { "garages", 1, 1 }, { "carport", 1, 1 }, { "shed", 1, 1 }, { "hut", 1, 1 }, { "kiosk", 1, 1 }, { "service", 1, 1 },
+	{ "container", 1, 1 }, { "toilets", 1, 1 }, { "parking", 3, 5 }, { "transformer_tower", 2, 2 }, { "roof", 1, 1 },
+};
+bool pitched(Str t) { return t.in({ "house", "detached", "semidetached_house", "terrace", "bungalow", "farm", "cabin", "church", "chapel", "barn", "farm_auxiliary" }); }
+bool industrial(Str t) { return t.in({ "industrial", "warehouse", "manufacture", "hangar", "garage", "garages", "shed", "service", "barn", "farm_auxiliary", "container", "transformer_tower" }); }
+bool no_stairs(Str t) { return t.in({ "garage", "garages", "carport", "shed", "hut", "kiosk", "container", "toilets", "roof", "transformer_tower", "service", "cabin", "church", "cathedral", "chapel", "mosque", "temple", "synagogue" }); }
+bool commercial(Str t) { return t.in({ "commercial", "retail", "office", "supermarket", "hotel", "school", "university", "college", "hospital", "public", "civic", "government", "train_station", "parking" }); }
+
+double hash(double id) {
+	uint32_t x = uint32_t(toint32(std::fabs(double(toint32(id))) * 2654435761.0));
+	x ^= x >> 15;
+	return x / 4294967296.0;
+}
+std::optional<double> num(Str v) {
+	std::string s(v);
+	const size_t k = s.find(',');
+	if (k != s.npos) s[k] = '.';
+	const double n = parse_float(s);
+	return std::isfinite(n) ? std::optional<double>(n) : std::nullopt;
+}
+
+struct OBB { bool ok = false; double cx, cy; V2 u, v; double A, B; };
+OBB obb(const Pts &pts) {
+	const Pts hull = convex_hull(pts);
+	OBB o;
+	double area = INF, ux = 0, uy = 0, u0 = 0, u1 = 0, v0 = 0, v1 = 0;
+	for (size_t i = 0; i < hull.size(); i++) {
+		const Pt &a = hull[i], &b = hull[(i + 1) % hull.size()];
+		const double l = jhypot(b.x - a.x, b.y - a.y);
+		if (l < 1e-6) continue;
+		const double x = (b.x - a.x) / l, y = (b.y - a.y) / l;
+		Bounds q;
+		for (const Pt &p : hull) q.add(p.x * x + p.y * y, -p.x * y + p.y * x);
+		const double s = (q.x1 - q.x0) * (q.y1 - q.y0);
+		if (!o.ok || s < area) { o.ok = true; area = s; ux = x; uy = y; u0 = q.x0; u1 = q.x1; v0 = q.y0; v1 = q.y1; }
+	}
+	if (!o.ok) return o;
+	if (u1 - u0 < v1 - v0) { const double x = ux, a = u0, b = u1; ux = -uy; uy = x; u0 = v0; u1 = v1; v0 = -b; v1 = -a; }
+	const double cu = (u0 + u1) / 2, cv = (v0 + v1) / 2;
+	o.cx = cu * ux - cv * uy; o.cy = cu * uy + cv * ux; o.u = { ux, uy }; o.v = { -uy, ux }; o.A = (u1 - u0) / 2; o.B = (v1 - v0) / 2;
+	return o;
+}
+
+// Roof as the minimum of planes z = a * du + b * dv + c in the box's own axes.
+struct Plane { double a, b, c; };
+std::vector<Plane> roof_planes(Str shape, const OBB &box, bool across) {
+	const double A = across ? box.B : box.A, B = across ? box.A : box.B;
+	if (shape == "gabled") return { { 0, -1 / B, 1 }, { 0, 1 / B, 1 } };
+	if (shape == "hipped") return { { 0, -1 / B, 1 }, { 0, 1 / B, 1 }, { -1 / B, 0, A / B }, { 1 / B, 0, A / B } };
+	if (shape == "pyramidal") return { { 0, -1 / B, 1 }, { 0, 1 / B, 1 }, { -1 / A, 0, 1 }, { 1 / A, 0, 1 } };
+	if (shape == "skillion") return { { 0, -0.5 / B, 0.5 } };
+	return {};
+}
+
+struct Spec { std::string type, shape; double height, minH; std::optional<double> roofH, levels; bool includes_roof, canopy; };
+Spec building_spec(const Footprint &fp) {
+	const Tags &t = *fp.tags;
+	Spec s;
+	const Str b = t["building"], bp = t["building:part"], lu(fp.landuse);
+	s.type = std::string(b && b != "yes" ? b : bp && bp != "yes" ? bp : Str("yes"));
+	if (s.type == "yes" && !fp.part) {
+		if (lu.in({ "commercial", "retail", "industrial" })) s.type = fp.landuse;
+		else if (lu == "railway") s.type = "industrial";
+		else if (lu == "education") s.type = "school";
+		else if (lu == "civic") s.type = "public";
+	}
+	const double area = std::fabs(polygon_area(fp.outer));
+	s.levels = num(t["building:levels"]);
+	const auto roof_levels = num(t["roof:levels"]), min_level = num(t["building:min_level"]);
+	Str sh = t["roof:shape"];
+	if (sh.in({ "half_hipped", "mansard", "side_hipped" })) sh = Str("hipped");
+	else if (sh.in({ "gambrel", "saltbox", "round" })) sh = Str("gabled");
+	else if (sh.in({ "dome", "onion", "cone" })) sh = Str("pyramidal");
+	if (!sh) sh = Str(pitched(s.type) && fp.outer.size() <= 8 && fp.holes.empty() ? "gabled" : "flat");
+	if (!fp.holes.empty()) sh = Str("flat");
+	s.shape = std::string(sh);
+	auto height = parse_length(t["height"]);
+	if (!height) height = parse_length(t["est_height"]);
+	s.roofH = parse_length(t["roof:height"]);
+	if (!s.roofH && roof_levels) s.roofH = *roof_levels * LEVEL_H;
+	s.minH = parse_length(t["min_height"]).value_or(min_level ? *min_level * LEVEL_H : 0);
+	s.includes_roof = true;
+	if (!height) {
+		double lv;
+		const double id = double(fp.osm.id);
+		if (s.levels) lv = *s.levels;
+		else {
+			const Levels *r = nullptr;
+			for (const Levels &l : TYPE) if (s.type == l.type) r = &l;
+			lv = r ? r->lo + std::floor(hash(id) * (r->hi - r->lo + 1)) : area < 40 ? 1 : area < 160 ? 2 : area < 600 ? 3 + std::floor(hash(id) * 2) : 4 + std::floor(hash(id) * 3);
+		}
+		height = lv * (industrial(s.type) && !s.levels ? 4.0 : LEVEL_H) + roof_levels.value_or(0) * LEVEL_H + 0.5;
+		s.includes_roof = roof_levels.has_value();
+	}
+	s.height = *height;
+	s.canopy = s.type == "roof" || s.type == "carport";
+	return s;
+}
+Pts clip_half(const Pts &poly, double nx, double ny, double c) {
+	Pts out;
+	for (size_t i = 0; i < poly.size(); i++) {
+		const Pt &a = poly[i], &b = poly[(i + 1) % poly.size()];
+		const double da = nx * a.x + ny * a.y - c, db = nx * b.x + ny * b.y - c;
+		if (da <= 0) out.push_back(a);
+		if ((da < 0 && db > 0) || (da > 0 && db < 0)) { const double t = da / (da - db); out.push_back(pt(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t)); }
+	}
+	return out;
+}
+const char *facade_for(const Spec &s, const Footprint &fp) {
+	const double h = hash(double(fp.osm.id) * 7 + 3);
+	if (industrial(s.type)) return h < 0.6 ? "facade_industrial" : "facade_brick_dark";
+	if (commercial(s.type)) return h < 0.55 ? "facade_commercial" : h < 0.85 ? "facade_concrete" : "facade_brick";
+	if (s.levels.value_or(s.height / LEVEL_H) >= 5) return h < 0.45 ? "facade_concrete" : h < 0.75 ? "facade_brick" : "facade_residential";
+	return h < 0.45 ? "facade_brick" : "facade_residential";
+}
+void unit_box(MeshBuf &buf, const Pt &c, V2 u, double L, double W, double h0, double h1, int f) {
+	const V2 v{ -u.y, u.x };
+	auto P = [&](double a, double b) { return pt(c.x + u.x * a + v.x * b, c.y + u.y * a + v.y * b); };
+	const Pt q[4] = { P(-L / 2, -W / 2), P(L / 2, -W / 2), P(L / 2, W / 2), P(-L / 2, W / 2) };
+	int top[4];
+	for (int i = 0; i < 4; i++) top[i] = buf.v(q[i].x, q[i].y, h1, i == 1 || i == 2, i > 1);
+	buf.t_up(top[0], top[1], top[2], f); buf.t_up(top[0], top[2], top[3], f);
+	for (int i = 0; i < 4; i++) {
+		const Pt &a = q[i], &b = q[(i + 1) % 4];
+		const int k = buf.v(a.x, a.y, h0, 0, 0);
+		buf.v(b.x, b.y, h0, 1, 0); buf.v(b.x, b.y, h1, 1, 0.35); buf.v(a.x, a.y, h1, 0, 0.35);
+		buf.t(k, k + 1, k + 2, f); buf.t(k, k + 2, k + 3, f);
+	}
+}
+// Parapet around a flat roof and its equipment; returns the parapet's height.
+double rooftop(MeshSet &ms, const Footprint &fp, const Pts &outer, double top, double height, MeshBuf &walls, int f, std::vector<Spot> &placed) {
+	const double area = std::fabs(polygon_area(outer));
+	if (area < 40) return 0;
+	Pts ring = outer;
+	ring.push_back(outer[0]);
+	const Pts inner = offset_pts(ring, frames(ring), 0.3), poly(inner.begin(), inner.end() - 1);
+	const double inner_area = std::fabs(polygon_area(poly)), H = 0.7;
+	double parapet = 0;
+	auto flat = [&](double h) { return [h](int) { return h; }; };
+	if (inner_area > area * 0.5) {
+		parapet = H;
+		walls.wall_by(ring, flat(top + H), flat(top), -1, f);
+		MeshBuf &par = ms.get("building", "parapet");
+		par.wall_by(inner, flat(top + H), flat(top), 1, f);
+		Pts a = ring, b = inner;
+		for (Pts *l : { &a, &b }) for (Pt &q : *l) q.h = top + H;
+		par.strip(a, b, f, [&](int i) { return Span(ring[i].x, ring[i].y); }, [&](int i) { return Span(inner[i].x, inner[i].y); });
+	}
+	auto inside = [&](const Pt &p, double margin) {
+		bool c = false;
+		for (size_t i = 0, j = poly.size() - 1; i < poly.size(); j = i++) {
+			const Pt &a = poly[i], &b = poly[j];
+			if ((a.y > p.y) != (b.y > p.y) && p.x < ((b.x - a.x) * (p.y - a.y)) / (b.y - a.y) + a.x) c = !c;
+			const Near q = closest_on_segment(p, a, b);
+			if (jhypot(q.x - p.x, q.y - p.y) < margin) return false;
+		}
+		return c;
+	};
+	const OBB box = obb(outer);
+	if (!box.ok) return parapet;
+	const double id = double(fp.osm.id);
+	auto spot = [&](double r, int k0, Pt &p) {
+		for (int k = 0; k < 30; k++) {
+			const double a = (hash(id * 31 + k0 * 97 + k) * 2 - 1) * box.A, b = (hash(id * 17 + k0 * 89 + k * 3 + 1) * 2 - 1) * box.B;
+			p = pt(box.cx + box.u.x * a + box.v.x * b, box.cy + box.u.y * a + box.v.y * b);
+			bool ok = inside(p, r + 0.6);
+			for (const Spot &q : placed) ok = ok && jhypot(q.x - p.x, q.y - p.y) > q.r + r + 0.8;
+			if (ok) { placed.push_back({ p.x, p.y, r }); return true; }
+		}
+		return false;
+	};
+	Pt p;
+	if (height >= 35 && inner_area >= 450) {
+		const Pt c = pt(box.cx, box.cy);
+		const double r = jmin(7, std::sqrt(inner_area) / 3);
+		if (inside(c, r)) { disc(ms.get("building", "helipad"), c.x, c.y, top + 0.04, r, f, fd::atan2(box.u.y, box.u.x), 24); placed.push_back({ c.x, c.y, r }); }
+	}
+	if (inner_area > 300) for (int k = 0; k < jmin(3, std::floor(inner_area / 300)); k++) if (spot(1.6, 10 + k, p)) rect(ms.get("building", "skylight"), p.x, p.y, box.u, 2.6, 1.6, top + 0.12, f);
+	for (int k = 0; k < jmin(6, std::floor(inner_area / 160) + 1); k++) if (spot(1.2, 20 + k, p)) unit_box(ms.get("building", "roof_hvac"), p, box.u, 1.9, 1.2, top, top + 1.1, f);
+	for (int k = 0; k < jmin(4, std::floor(inner_area / 220)); k++) {
+		if (!spot(0.8, 40 + k, p)) continue;
+		Pts r;
+		for (int i = 0; i < 8; i++) { const double a = (i / 8.0) * PI * 2; r.push_back(pt(p.x + fd::cos(a) * 0.75, p.y + fd::sin(a) * 0.75)); }
+		r.push_back(r[0]);
+		ms.get("building", "parapet").wall_by(r, flat(top + 0.45), flat(top), -1, f);
+		disc(ms.get("building", "roof_fan"), p.x, p.y, top + 0.45, 0.75, f, 0, 8);
+	}
+	return parapet;
+}
+// Roller door on the wall facing the street.
+void door(Gen &g, const Pts &outer, double wall_top, const HeightFn &ground_at, bool hazard, int f) {
+	double best = 0, L = 0;
+	Pt a, b, m;
+	V2 out;
+	for (size_t i = 0; i < outer.size(); i++) {
+		const Pt &p = outer[i], &q = outer[(i + 1) % outer.size()];
+		const double l = jhypot(q.x - p.x, q.y - p.y);
+		if (l < 3.5) continue;
+		const Pt c = pt((p.x + q.x) / 2, (p.y + q.y) / 2);
+		const V2 n{ (q.y - p.y) / l, -(q.x - p.x) / l };
+		V2 r;
+		const double score = g.road_near(c.x, c.y, r) ? ((r.x - c.x) * n.x + (r.y - c.y) * n.y) / (jhypot(r.x - c.x, r.y - c.y) + 1e-6) : l / 100;
+		if (L == 0 || score > best) { best = score; a = p; b = q; L = l; m = c; out = n; }
+	}
+	if (L == 0) return;
+	const V2 t{ (b.x - a.x) / L, (b.y - a.y) / L };
+	const double W = jmin(hazard ? 4.5 : 2.6, L * 0.6), g0 = ground_at(m.x, m.y), Hd = jmin(hazard ? 4.2 : 2.3, wall_top - g0 - 0.4), off = 0.03;
+	if (Hd < 1.8) return;
+	MeshBuf &buf = g.ms.get("building", hazard ? "roller_door_hazard" : "roller_door");
+	auto P = [&](double s, double z, double u, double v) { return buf.v(m.x + t.x * s + out.x * off, m.y + t.y * s + out.y * off, z, u, v); };
+	const int k = P(-W / 2, g0, 1, 0);
+	P(W / 2, g0, 0, 0); P(W / 2, g0 + Hd, 0, 1); P(-W / 2, g0 + Hd, 1, 1);
+	buf.t(k, k + 1, k + 2, f); buf.t(k, k + 2, k + 3, f);
+}
+
+void emit_one(Gen &g, const Footprint &fp, const HeightFn &ground_at) {
+	const Options &o = g.o;
+	const Spec spec = building_spec(fp);
+	// Rings: outer counter-clockwise, holes clockwise.
+	Pts outer = fp.outer;
+	Rings holes = fp.holes;
+	if (!(polygon_area(outer) >= 0)) std::reverse(outer.begin(), outer.end());
+	for (Pts &h : holes) if (!(polygon_area(h) < 0)) std::reverse(h.begin(), h.end());
+	const double area = std::fabs(polygon_area(outer));
+	if (outer.size() < 3 || area < 2) return;
+	double gmin = INF, gmax = -INF;
+	for (const Pt &q : outer) { const double h = ground_at(q.x, q.y); gmin = jmin(gmin, h); gmax = jmax(gmax, h); }
+	const double base = spec.minH > 0 ? gmax + spec.minH : gmin - 0.3;
+	const OBB box = obb(outer);
+	const bool across = (*fp.tags)["roof:orientation"] == "across";
+	std::vector<Plane> planes;
+	if (box.ok) planes = roof_planes(spec.shape, box, across);
+	double roofH = 0;
+	if (!planes.empty()) {
+		const double B = across ? box.A : box.B;
+		roofH = spec.roofH.value_or(jmin(8, spec.shape == "skillion" ? 2 * B * 0.21 : B * 0.7));
+		if (roofH < 0.3) planes.clear();
+	}
+	const bool flat = planes.empty();
+	const double eave = gmax + spec.height - (spec.includes_roof && !flat ? roofH : 0), top = jmax(eave, base + 2);
+	auto plane_z = [&](const Plane &pl, const Pt &q) {
+		const double dx = q.x - box.cx, dy = q.y - box.cy, du = dx * box.u.x + dy * box.u.y, dv = dx * box.v.x + dy * box.v.y;
+		return across ? pl.a * dv + pl.b * -du + pl.c : pl.a * du + pl.b * dv + pl.c;
+	};
+	auto roof_z = [&](const Pt &q) {
+		if (flat) return 0.0;
+		double z = INF;
+		for (const Plane &pl : planes) z = jmin(z, plane_z(pl, q));
+		return roofH * jmax(0, jmin(1, z));
+	};
+	const int f = g.feat("building", spec.type, fp.osm);
+	if (spec.canopy || spec.minH > 0) { g.features[f].has_under = true; g.features[f].under = js_number(to_fixed(spec.canopy ? top - 0.3 : base, 2)); }
+	MeshBuf &walls = g.ms.get("building", facade_for(spec, fp)), &roof = g.ms.get("building", flat ? "roof_flat" : "roof_tiles");
+	auto cover = [&](const Pts &pts, const std::vector<int> &hole_at, auto height, bool down = false) {
+		std::vector<double> xy;
+		for (const Pt &q : pts) { xy.push_back(q.x); xy.push_back(q.y); }
+		const std::vector<int> idx = earcut(xy, hole_at);
+		const int b = roof.count();
+		for (const Pt &q : pts) roof.v(q.x, q.y, height(q), q.x, q.y);
+		for (size_t t = 0; t < idx.size(); t += 3) roof.t_up(b + idx[t], b + idx[t + 1], b + idx[t + 2], f, down);
+	};
+	if (spec.canopy) {                          // a roof slab: top and underside only
+		cover(outer, {}, [&](const Pt &) { return top; });
+		cover(outer, {}, [&](const Pt &) { return top - 0.3; }, true);
+		return;
+	}
+	// Walls, with extra points where roof creases cross the outline, so gables are exact.
+	std::vector<const Pts *> all{ &outer };
+	for (const Pts &h : holes) all.push_back(&h);
+	for (const Pts *ring : all) {
+		Pts pts;
+		for (size_t i = 0; i < ring->size(); i++) {
+			const Pt &a = (*ring)[i], &b = (*ring)[(i + 1) % ring->size()];
+			pts.push_back(a);
+			if (planes.size() < 2) continue;
+			std::vector<double> ts;
+			for (size_t k = 0; k < planes.size(); k++) for (size_t j = k + 1; j < planes.size(); j++) {
+				const double fa = plane_z(planes[k], a) - plane_z(planes[j], a), fb = plane_z(planes[k], b) - plane_z(planes[j], b);
+				if (fa * fb < 0) ts.push_back(fa / (fa - fb));
+			}
+			std::sort(ts.begin(), ts.end());
+			for (double t : ts) pts.push_back(pt(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t));
+		}
+		double s = 0;
+		for (size_t i = 0; i < pts.size(); i++) {
+			const Pt &a = pts[i], &b = pts[(i + 1) % pts.size()];
+			const double l = jhypot(b.x - a.x, b.y - a.y);
+			if (l < 1e-4) continue;
+			const double ta = top + roof_z(a), tb = top + roof_z(b);
+			const int v = walls.v(a.x, a.y, base, s, 0);
+			walls.v(b.x, b.y, base, s + l, 0); walls.v(b.x, b.y, tb, s + l, tb - base); walls.v(a.x, a.y, ta, s, ta - base);
+			walls.t(v, v + 1, v + 2, f); walls.t(v, v + 2, v + 3, f);
+			s += l;
+		}
+	}
+	const Str type(spec.type);
+	if (o.decals && !fp.part && type.in({ "garage", "garages", "industrial", "warehouse", "manufacture", "hangar" })) door(g, outer, top, ground_at, !type.in({ "garage", "garages" }), f);
+	std::vector<Spot> units;
+	const double parapet = flat && o.decals && holes.empty() ? rooftop(g.ms, fp, outer, top, top - gmin, walls, f, units) : 0;
+	if (StairPlaces *S = g.stairs.get()) {
+		if (flat && holes.empty() && !fp.part && !no_stairs(type) && top - gmin <= 40 && area >= 40 && (area >= 1000 || hash(double(fp.osm.id) * 13 + 5) < 0.75)) S->cand.push_back({ outer, top, parapet, &fp, f, units });
+		S->solids.push_back({ outer, flat ? top : top + roofH, &fp });
+		if (flat && !(spec.minH > 0) && top - gmin <= 60 && area >= 25) { FlatRoof r; r.outer = outer; r.holes = holes; r.top = top; r.parapet = parapet; r.fp = &fp; r.f = f; r.units = units; S->roofs.push_back(std::move(r)); }
+	}
+	if (flat) {
+		Pts pts;
+		std::vector<int> hole_at;
+		for (size_t k = 0; k < all.size(); k++) { if (k) hole_at.push_back(int(pts.size())); pts.insert(pts.end(), all[k]->begin(), all[k]->end()); }
+		cover(pts, hole_at, [&](const Pt &) { return top; });
+		return;
+	}
+	for (size_t k = 0; k < planes.size(); k++) {        // one piece per plane, where it is the lowest
+		Pts piece = outer;
+		for (size_t j = 0; j < planes.size() && piece.size() >= 3; j++) {
+			if (j == k) continue;
+			const double da = planes[k].a - planes[j].a, db = planes[k].b - planes[j].b, dc = planes[k].c - planes[j].c;
+			double ax = box.u.x * da + box.v.x * db, ay = box.u.y * da + box.v.y * db;
+			if (across) { ax = box.v.x * da - box.u.x * db; ay = box.v.y * da - box.u.y * db; }
+			piece = clip_half(piece, ax, ay, ax * box.cx + ay * box.cy - dc);
+		}
+		if (piece.size() >= 3) cover(piece, {}, [&](const Pt &q) { return top + roof_z(q); });
+	}
+}
+} // namespace
+
+void emit_buildings(Gen &g, const HeightFn &ground_at) {
+	const Net &net = g.net;
+	if (net.footprints.empty()) return;
+	auto roads = std::make_shared<SegmentGrid<char>>(30);
+	for (const Edge &e : net.road.edges) for (size_t k = 0; k + 1 < e.pts.size(); k++) roads->insert(e.pts[k], e.pts[k + 1], 0);
+	g.road_near = [roads](double x, double y, V2 &out) {
+		double bd = 60;
+		bool any = false;
+		for (auto *it : roads->query(x, y, 60)) { const Near c = closest_on_segment(x, y, it->a, it->b); const double d = jhypot(c.x - x, c.y - y); if (d < bd) { bd = d; out = { c.x, c.y }; any = true; } }
+		return any;
+	};
+	if (g.o.roof_stairs) {
+		g.stairs = std::make_shared<StairPlaces>();
+		StairPlaces &S = *g.stairs;
+		S.half = net.half;
+		for (const Footprint &fp : net.footprints) S.footprints.add(bounds(fp.outer), &fp);
+		auto add = [&](const Edge &e, StairPlaces::Way w) { for (size_t k = 0; k + 1 < e.pts.size(); k++) S.ways.insert(e.pts[k], e.pts[k + 1], w); };
+		for (const Edge &e : net.road.edges) { const Profile &p = e.prof; add(e, { jmax(p.hwL, p.hwR) + 0.4, jmax(p.hwL + (p.left.has ? p.left.width : 0), p.hwR + (p.right.has ? p.right.width : 0)) + 0.4 }); }
+		for (const Edge &e : net.path.edges) { const double n = jmax(e.prof.hwL, e.prof.hwR) + 0.4; add(e, { n, n }); }
+	}
+	// Outlines with parts inside are replaced by their parts.
+	Pts parts;
+	for (const Footprint &fp : net.footprints) if (fp.part) { Pt c; for (const Pt &q : fp.outer) { c.x += q.x / double(fp.outer.size()); c.y += q.y / double(fp.outer.size()); } parts.push_back(c); }
+	for (const Footprint &fp : net.footprints) {
+		bool replaced = false;
+		if (!fp.part) for (const Pt &c : parts) if (inside_ring(c, fp.outer)) { replaced = true; break; }
+		if (!replaced) emit_one(g, fp, ground_at);
+		if (stopped()) return;
+	}
+}
+
+void emit_roof_stairs(Gen &g, const HeightFn &ground_at, const HeightFn &foot_at) {
+	StairPlaces *S = g.stairs.get();
+	if (!S) return;
+	for (const auto &c : S->cand) {
+		StairAsk ask;
+		ask.ground = ground_at; ask.foot = foot_at; ask.road_near = g.road_near;
+		ask.in_own = [&](const Pt &p) { return inside_ring(p, c.outer); };
+		ask.roof_free = [&](const Pt &p) { for (const Spot &u : c.units) if (jhypot(u.x - p.x, u.y - p.y) < u.r + 0.9) return false; return true; };
+		ask.free = [&](const Pt &p) { return std::fabs(p.x) < S->half - 3 && std::fabs(p.y) < S->half - 3 && !S->in_other(p, c.fp) && !S->near_road(p, false) && !S->near_stairs(p); };
+		StairPlan plan;
+		// Away from the street where possible; else on any side, but off the sidewalks.
+		if (!plan_stairs(c.outer, c.top, c.parapet, ask, plan)) {
+			const auto free = ask.free;
+			ask.any_side = true;
+			ask.free = [&](const Pt &p) { return free(p) && !S->near_road(p, true); };
+			if (!plan_stairs(c.outer, c.top, c.parapet, ask, plan)) continue;
+		}
+		emit_stairs(g.ms.get("stairs", "stair_steel"), plan, foot_at, c.f);
+		const Pts path = stair_path(plan);
+		for (size_t i = 0; i + 1 < path.size(); i++) for (double t = 0; t <= 1; t += 0.25) S->mark(pt(path[i].x + (path[i + 1].x - path[i].x) * t, path[i].y + (path[i + 1].y - path[i].y) * t));
+		g.out.stairs.push_back({ "", path, c.top });
+		// Their outlines keep trees, props and parked cars away.
+		for (const Flight &F : plan.flights) {
+			const Pt &a = F.from, &b = F.to;
+			const double nx = F.nrm.x * 0.85, ny = F.nrm.y * 0.85;
+			g.stair_footprints.push_back({ pt(a.x + nx, a.y + ny), pt(b.x + nx, b.y + ny), pt(b.x - nx, b.y - ny), pt(a.x - nx, a.y - ny) });
+		}
+		for (const Landing &l : plan.landings) g.stair_footprints.push_back(landing_poly(l));
+	}
+	if (S->roofs.empty()) return;
+	Buckets<const StairPlaces::Solid *> solids(20);
+	for (const auto &b : S->solids) solids.add(bounds(b.outer), &b);
+	LinkAsk ask;
+	ask.ground = ground_at;
+	ask.near_stairs = [S](const Pt &p) { return S->near_stairs(p); };
+	ask.mark = [S](const Pt &p) { S->mark(p); };
+	ask.solid_at = [&](const Pt &p, double h, const Footprint *a, const Footprint *b) {
+		for (const auto *s : solids.at(p.x, p.y)) if (s->top > h - 3 && s->fp != a && s->fp != b && inside_ring(p, s->outer)) return true;
+		return false;
+	};
+	const std::vector<StairPlan> plans = plan_roof_links(S->roofs, ask);
+	MeshBuf &buf = g.ms.get("stairs", "stair_steel");
+	for (const StairPlan &l : plans) {
+		emit_stairs(buf, l, [&](double, double) { return l.base; }, S->roofs[l.lo].f);
+		g.out.roof_links.push_back({ l.bridge ? "bridge" : "steps", stair_path(l) });
+	}
+}
+
+// ---------- shop signs ----------
+namespace {
+using Word = std::pair<const char *, const char *>;
+const Word AMENITY[] = { { "restaurant", "FOOD" }, { "fast_food", "FOOD" }, { "cafe", "CAFE" }, { "bar", "BAR" }, { "pub", "PUB" }, { "nightclub", "CLUB" }, { "cinema", "CINEMA" }, { "pharmacy", "+" }, { "bank", "BANK" },
+	{ "fuel", "GAS" }, { "casino", "CASINO" }, { "ice_cream", "ICE" }, { "bureau_de_change", "EXCHANGE" }, { "theatre", "THEATRE" } };
+const Word CUISINE[] = { { "pizza", "PIZZA" }, { "burger", "BURGER" }, { "sushi", "SUSHI" }, { "kebab", "KEBAB" }, { "chinese", "NOODLES" }, { "noodle", "NOODLES" }, { "chicken", "CHICKEN" } };
+const Word SHOP[] = { { "supermarket", "MARKET" }, { "convenience", "24/7" }, { "bakery", "BAKERY" }, { "butcher", "MEAT" }, { "hairdresser", "HAIR" }, { "beauty", "BEAUTY" }, { "clothes", "FASHION" }, { "shoes", "SHOES" },
+	{ "car_repair", "GARAGE" }, { "car", "CARS" }, { "electronics", "ELECTRO" }, { "mobile_phone", "PHONES" }, { "alcohol", "LIQUOR" }, { "tattoo", "TATTOO" }, { "optician", "OPTIC" }, { "florist", "FLOWERS" },
+	{ "books", "BOOKS" }, { "jewelry", "GOLD" }, { "kiosk", "KIOSK" }, { "laundry", "LAUNDRY" }, { "pawnbroker", "PAWN" } };
+const Word TOURISM[] = { { "hotel", "HOTEL" }, { "motel", "MOTEL" }, { "hostel", "HOSTEL" }, { "guest_house", "ROOMS" } };
+template <size_t N>
+const char *word(const Word (&list)[N], std::string_view k) { for (const Word &w : list) if (k == w.first) return w.second; return nullptr; }
+const char *sign_word(const Tags &t) {
+	const Str am = t["amenity"], shop = t["shop"];
+	if (am == "restaurant" || am == "fast_food") for (auto c : split(t["cuisine"], ';')) if (const char *w = word(CUISINE, trim(c))) return w;
+	if (const char *w = word(AMENITY, am)) return w;
+	if (const char *w = word(TOURISM, t["tourism"])) return w;
+	if (t["leisure"] == "fitness_centre") return "GYM";
+	if (shop && shop != "no" && shop != "vacant") { const char *w = word(SHOP, shop); return w ? w : "SHOP"; }
+	return nullptr;
+}
+} // namespace
+
+std::string neon_key(const std::string &w, int colour) {
+	std::string s = "neon_";
+	const char *hex = "0123456789abcdef";
+	for (unsigned char c : w) if ((c >= '0' && c <= '9') || (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z')) s += char(c); else { s += '~'; s += hex[c >> 4]; s += hex[c & 15]; }
+	return s + "_" + std::to_string(colour);
+}
+void emit_neon(Gen &g, const HeightFn &ground_at, std::vector<double> &out) {
+	const Net &net = g.net;
+	struct Poi { Pt p; const char *word; const Footprint *fp; OsmRef osm; };
+	std::vector<Poi> pois;
+	for (auto &[id, n] : net.osm->nodes) if (const char *w = n.tags.v.empty() ? nullptr : sign_word(n.tags)) { const V2 p = net.proj.forward(n.lat, n.lon); pois.push_back({ pt(p.x, p.y), w, nullptr, { 'n', id, &n.tags } }); }
+	for (const Footprint &fp : net.footprints) if (const char *w = sign_word(*fp.tags)) {
+		Pt c;
+		for (const Pt &q : fp.outer) { c.x += q.x / double(fp.outer.size()); c.y += q.y / double(fp.outer.size()); }
+		pois.push_back({ c, w, &fp, { fp.osm.type, fp.osm.id, fp.tags } });
+	}
+	if (pois.empty()) return;
+	Buckets<const Footprint *> grid(30);
+	for (const Footprint &fp : net.footprints) grid.add(bounds(fp.outer), &fp);
+	std::unordered_map<std::string, int> used;
+	for (const Poi &poi : pois) {
+		const Footprint *fp = poi.fp;
+		if (!fp) {
+			double bd = 12, edge = INF;
+			for (int di = -1; di <= 1; di++) for (int dj = -1; dj <= 1; dj++) for (const Footprint *f : grid.at(poi.p.x, poi.p.y, di, dj)) {
+				const bool inside = point_in_ring(poi.p, f->outer);
+				for (size_t i = 0; i < f->outer.size(); i++) {
+					const Near c = closest_on_segment(poi.p, f->outer[i], f->outer[(i + 1) % f->outer.size()]);
+					const double de = jhypot(c.x - poi.p.x, c.y - poi.p.y), d = inside ? 0 : de;
+					if (d < bd || (d == bd && de < edge)) { bd = d; fp = f; edge = de; }
+				}
+			}
+			if (!fp) continue;
+		}
+		Pts ring = fp->outer;
+		if (!(polygon_area(ring) >= 0)) std::reverse(ring.begin(), ring.end());
+		// The wall closest to the shop node, or to the street for shops mapped on the building.
+		Pt target = poi.p;
+		V2 r;
+		if (poi.fp && g.road_near(poi.p.x, poi.p.y, r)) target = pt(r.x, r.y);
+		int bi = -1;
+		double L = 0, bd = 0;
+		Near c{};
+		for (size_t i = 0; i < ring.size(); i++) {
+			const Pt &a = ring[i], &b = ring[(i + 1) % ring.size()];
+			const double l = jhypot(b.x - a.x, b.y - a.y);
+			if (l < 2.2) continue;
+			const Near q = closest_on_segment(target, a, b);
+			const double d = jhypot(q.x - target.x, q.y - target.y);
+			if (bi < 0 || d < bd) { bi = int(i); bd = d; L = l; c = q; }
+		}
+		if (bi < 0) continue;
+		int &count = used[std::to_string(fp->osm.id) + ":" + std::to_string(bi)];
+		const int n = count;
+		if (n >= 2) continue;
+		count++;
+		const Pt &a = ring[bi], &b = ring[(bi + 1) % ring.size()];
+		const V2 t{ (b.x - a.x) / L, (b.y - a.y) / L }, no{ t.y, -t.x };
+		const std::string w = poi.word;
+		const double W = jmin(L * 0.8, 0.45 * double(w.size()) + 0.9), H = 0.75;
+		double s = (c.x - a.x) * t.x + (c.y - a.y) * t.y + (n ? (n % 2 ? 1 : -1) * (W + 0.4) : 0);
+		s = jmax(W / 2 + 0.2, jmin(L - W / 2 - 0.2, s));
+		const Pt m = pt(a.x + t.x * s, a.y + t.y * s);
+		const double g0 = ground_at(m.x, m.y), z0 = g0 + 3.1, off = 0.12;
+		int64_t sum = 7;
+		for (unsigned char ch : w) sum = sum * 31 + ch;
+		const int colour = int(sum % 7), f = g.feat("shop_sign", "", poi.osm);
+		auto P = [&](double u, double z, double d) { return pt(m.x + t.x * u + no.x * d, m.y + t.y * u + no.y * d, z); };
+		MeshBuf &front = g.ms.get("signage", neon_key(w, colour));
+		const Pt q[4] = { P(W / 2, z0, off), P(-W / 2, z0, off), P(-W / 2, z0 + H, off), P(W / 2, z0 + H, off) };
+		int id[4];
+		for (int i = 0; i < 4; i++) id[i] = front.v(q[i].x, q[i].y, q[i].h, i == 0 || i == 3, i > 1);
+		auto tri = [&](int A, int B, int C) {
+			const double *p = front.pos.data();
+			const double ux = p[B * 3] - p[A * 3], uz = p[B * 3 + 2] - p[A * 3 + 2], uy = p[B * 3 + 1] - p[A * 3 + 1], vx = p[C * 3] - p[A * 3], vz = p[C * 3 + 2] - p[A * 3 + 2], vy = p[C * 3 + 1] - p[A * 3 + 1];
+			if ((uy * vz - uz * vy) * no.x - (ux * vy - uy * vx) * no.y >= 0) front.t(A, B, C, f); else front.t(A, C, B, f);
+		};
+		tri(id[0], id[1], id[2]); tri(id[0], id[2], id[3]);
+		MeshBuf &box = g.ms.get("signage", "sign_back");
+		box.face({ P(-W / 2, z0 + H, off), P(W / 2, z0 + H, off), P(W / 2, z0 + H, 0.01), P(-W / 2, z0 + H, 0.01) }, pt(0, 0, 1), f);
+		box.face({ P(-W / 2, z0, off), P(W / 2, z0, off), P(W / 2, z0, 0.01), P(-W / 2, z0, 0.01) }, pt(0, 0, -1), f);
+		box.face({ P(W / 2, z0, off), P(W / 2, z0 + H, off), P(W / 2, z0 + H, 0.01), P(W / 2, z0, 0.01) }, pt(t.x, t.y, 0), f);
+		box.face({ P(-W / 2, z0, off), P(-W / 2, z0 + H, off), P(-W / 2, z0 + H, 0.01), P(-W / 2, z0, 0.01) }, pt(-t.x, -t.y, 0), f);
+		out.insert(out.end(), { m.x + no.x * 2.2, m.y + no.y * 2.2, g0, double(colour) });
+	}
+}
+
+} // namespace osmcore::gen

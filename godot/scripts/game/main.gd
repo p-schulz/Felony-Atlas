@@ -1,0 +1,631 @@
+extends Node
+## Runs the game: loads a map, reads the input, steps player, traffic, police and jobs in the
+## order of web/src/play/main.js, moves the camera and keeps the interface up to date.
+##
+## Command line (after --) or web address (#): map=<id or file> starts at once, place=<name or
+## latitude,longitude> fetches that place first.
+
+const XMAS_DOY := 358
+const BAIL_V := 4.0                # m/s; faster, you jump out and the car rolls on
+const ZOOM_MIN := 0.35
+const ZOOM_MAX := 3.0
+
+@onready var world: World = $World
+@onready var camera: Camera3D = $Camera
+@onready var hud: Hud = $Ui/Hud
+@onready var touch: TouchControls = $Ui/Touch
+@onready var menu: StartMenu = $Ui/StartMenu
+@onready var screen: ColorRect = $Screen/Picture
+
+var view: TrafficView
+var zoom := 1.0
+var tilt := false
+var cam_h := 40.0
+var pad := Gamepad.new()
+var coasting: Array[Dictionary] = []
+var fading: Array[CarBody] = []
+const SAVE_EVERY := 30.0           # seconds
+var _save_in := SAVE_EVERY
+var frame_ms := 0.0                # script time of the last frame, for measurements
+var _look := Vector2.ZERO
+var _aim := Vector2.INF
+var _aim_firing := false
+var _mouse := false                # the mouse was used last
+var _ring := MeshInstance3D.new()
+var _hud_at := 0.0
+var _car_seq := 0
+var _district := -2
+var _district_new := -2
+var _district_at := 0.0
+
+func _ready() -> void:
+	Game.world = world
+	Game.save = SaveGame.new()
+	get_window().size_changed.connect(_fit)
+	_fit()
+	view = TrafficView.new()
+	add_child(view)
+	var fx := Effects.new()
+	add_child(fx)
+	Game.fx = fx
+	Game.blood = Blood.new()
+	add_child(Game.blood)
+	Game.sound = Sound.new()
+	add_child(Game.sound)
+	Game.radio = Radio.new()
+	add_child(Game.radio)
+	Game.weapons = Weapons.new()
+	add_child(Game.weapons)
+	var ring := TorusMesh.new()
+	ring.inner_radius = 0.75; ring.outer_radius = 0.95; ring.rings = 40; ring.ring_segments = 4
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(Color("ffb000"), 0.85); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.no_depth_test = true; m.disable_fog = true; m.render_priority = 5         # seen through roofs and passages
+	_ring.mesh = ring; _ring.material_override = m; _ring.scale.y = 0.1; _ring.visible = false
+	_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_ring)
+	world.progress.connect(menu.progress)
+	world.lighting_changed.connect(func() -> void:
+		view.set_night(world.night)
+		_apply_screen())
+	menu.play.connect(play)
+	menu.play_world.connect(play_world)
+	menu.leave.connect(to_title)
+	menu.visibility_changed.connect(_menu_shown)
+	touch.action.connect(_action)
+	Settings.changed.connect(_setting_changed)
+	for o: Control in [hud, touch]: o.visible = false
+	if Settings.touch: _enable_touch()
+	if get_tree().current_scene != self: return       # under test
+	var args := OS.get_cmdline_user_args()
+	if OS.has_feature("web"):
+		args = str(JavaScriptBridge.eval("location.hash.slice(1)")).split("&")
+		_state = JavaScriptBridge.create_callback(_report)
+		JavaScriptBridge.get_interface("window").felonyState = _state
+		JavaScriptBridge.eval("window.felony = () => { const o = {}; window.felonyState(o); return o.text; }", true)
+	print("Felony Atlas ready")
+	for a in args:
+		if a.begins_with("map="): play.call_deferred(MapPackage.find(a.substr(4)))
+		if a.begins_with("place="): menu.get_place.call_deferred(a.substr(6).uri_decode())
+
+## For the browser smoke test (tools/web-smoke.mjs).
+var _state: JavaScriptObject
+var _start := Vector2.ZERO
+func _report(args: Array) -> void:
+	var p := Game.player
+	args[0].text = JSON.stringify({ "x": p.x, "y": p.y, "walked": Vector2(p.x, p.y).distance_to(_start), "fps": Engine.get_frames_per_second(), "script_ms": frame_ms, "vehicles": Game.traffic.vehicle_count() if Game.traffic else 0 }) if p else "{}"
+
+## Interface size: a phone's shorter side counts as about 390 pixels, a desktop window's height
+## as 800.
+func _fit() -> void:
+	var s := Vector2(get_window().size)
+	var k := minf(s.x, s.y) / 390.0 if Game.touch or Settings.touch else maxf(1.0, s.y / 800.0)
+	get_window().content_scale_factor = clampf(k * Settings.get_value("ui_scale"), 0.75, 5.0)
+	hud._layout.call_deferred()
+
+## Into a world that is kept.
+func play_world(id: String) -> void:
+	Game.save.write()
+	var q := SaveGame.read(id)
+	if q.is_empty(): menu.failed("This world cannot be read."); return
+	var file := MapPackage.find(q[0].map)
+	if file == "": menu.failed("The city of this world is missing: %s" % q[0].place); return
+	await play(file, { "seed": q[0].seed, "head": q[0], "state": q[1] })
+	Game.save.write()
+## Into a city; without options nothing of it is kept.
+func play(file: String, options := {}) -> void:
+	Game.running = false
+	if file == "" or not await world.load_map(file): menu.failed("This map package cannot be read."); return
+	start(options)
+	menu.visible = false
+	_menu_shown()
+	_start = Vector2(Game.player.x, Game.player.y)
+	print("Playing ", world.package.manifest.title)
+
+## The game stands still while the menu is open.
+func _menu_shown() -> void:
+	var over := menu.visible
+	hud.process_mode = Node.PROCESS_MODE_DISABLED if over else Node.PROCESS_MODE_INHERIT
+	if not Game.running: return
+	touch.set_active(Game.touch and not over)
+	_aim_firing = false
+	if over: Input.mouse_mode = Input.MOUSE_MODE_VISIBLE; Game.save.write()
+	Game.sound.hush(over)
+	Game.radio.update(0.0, over)
+## Leaves the city.
+func to_title() -> void:
+	Game.save.write()
+	Game.running = false
+	Game.save = SaveGame.new()
+	for o: Control in [hud, touch]: o.visible = false
+	screen.visible = false
+	Game.sound.hush(true)
+	Game.radio.off()
+	get_viewport().disable_3d = true
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	menu.title()
+
+## Sets the game up on the loaded map.
+func start(options := {}) -> void:
+	var s := Settings
+	var map := world.map
+	var state: Dictionary = options.get("state", {})
+	Game.save = SaveGame.new()
+	Game.save.head = options.get("head", {})
+	world.day = 1
+	Game.map = map
+	Game.money = 0; Game.now = 0.0; Game.paused = false
+	Game.left_hand = world.package.manifest.get("left_hand", false)
+	Game.fx.clear()
+	coasting.clear(); fading.clear()
+	Game.classic = null; Game.jobs = null
+	Game.crash = Crash.new()
+	Game.weapons.reset()
+	world.glow = s.get_value("glow"); world.retro = s.get_value("retro")
+	world.doy = XMAS_DOY if s.get_value("xmas") else Daylight.today()
+	world.set_shadows(s.get_value("shadows"))
+	world.weather = Weather.new()
+	world.weather.rng.seed = options.get("seed", randi())
+	world.weather.set_preset("cycle" if s.get_value("xmas") else s.get_value("weather"))
+	world.set_xmas(s.get_value("xmas"))
+	if s.get_value("xmas") and world._tree_lights == null: world._build_tree_lights()
+	world.set_hour(world.preset_hour(s.get_value("time")))
+	Game.blood.visible = s.get_value("blood")
+	view.set_contact_shadow(0.42 if s.get_value("shadows") else 0.7)
+	# On the sidewalk closest to the middle.
+	var nodes := map.walk_nodes()
+	var at := Vector2.ZERO
+	var best := INF
+	for i in range(0, nodes.size(), 3):
+		var d := nodes[i] * nodes[i] + nodes[i + 1] * nodes[i + 1]
+		if d < best: best = d; at = Vector2(nodes[i], nodes[i + 1])
+	var seed_: int = options.get("seed", 0)
+	if seed_: Game.rng.seed = seed_
+	else: Game.rng.randomize()
+	Game.traffic = OsmTraffic.new()
+	var ok := Game.traffic.setup(map, { "seed": seed_ if seed_ else 1, "vehicle_density": 1.0, "ped_density": 1.0, "jaywalk": true, "warmup": 20.0, "focus_x": state.player.x if state.has("player") else at.x, "focus_y": state.player.y if state.has("player") else at.y, "focus_r": float(s.get_value("traffic_radius")) })
+	if not ok: Game.traffic = null
+	view.view.build_signals(map)
+	Game.player = PlayerBody.new(map, at.x, at.y, PI / 2)
+	Game.player.crash = Game.crash
+	# Parked cars can be taken. At the curb they stand off the lanes, so the traffic does not
+	# need to look out for them until someone moved them.
+	Game.parked = CarSet.new()
+	var nav := PackedFloat64Array()
+	var id := -1000
+	for q: Dictionary in world.objects.get("parked", []):
+		var c := Game.new_car(q.type, q.x, q.y, q.h, q.yaw, int(q.color), id)
+		id -= 1
+		c.L = q.L; c.W = q.W; c.H = q.H
+		c.lights_off = true; c.curb = true; c.loose = true
+		Game.parked.add(c)
+		Game.save.track(c)
+		nav.append_array([c.x, c.y, c.yaw, c.L, c.W])
+	map.build_nav(nav)
+	Game.jobs = Jobs.new()
+	Game.jobs.car_delivered.connect(_deliver)
+	Game.story = Story.new()
+	Game.weapons.scatter()
+	Game.classic = Classic.new()
+	Game.classic.respawned.connect(func() -> void: if Game.jobs.job.get("kind", "") == "story": Game.jobs.fail("You were stopped."))
+	Game.classic.respawned.connect(spawn_car_near)
+	cam_h = 40.0; _look = Vector2.ZERO; zoom = 1.0
+	_district = -2; _district_new = -2
+	spawn_car_near()
+	if s.get_value("classic") and not state.has("player"): Game.classic.set_enabled(true)
+	Game.save.restore(state)
+	for o: Control in [hud]: o.visible = true
+	touch.set_active(Game.touch)
+	hud._layout()
+	hud.comic.clear()
+	get_viewport().disable_3d = false
+	Game.running = true
+
+func _enable_touch() -> void:
+	if Game.touch: return
+	Game.touch = true
+	_fit()
+	if Game.running: touch.set_active(true)
+
+# ---------- input ----------
+func _input(e: InputEvent) -> void:
+	if e is InputEventScreenTouch: _enable_touch()
+	elif e is InputEventKey or e is InputEventMouseButton:
+		if e.device != InputEvent.DEVICE_ID_EMULATION: pad.active = false
+	if e is InputEventMouseMotion and e.relative != Vector2.ZERO: _mouse = true
+func _unhandled_input(e: InputEvent) -> void:
+	if e is InputEventKey and e.pressed and e.alt_pressed and e.physical_keycode == KEY_ENTER: _fullscreen(); return
+	# Not every ui_cancel: B on a controller is the brake.
+	if e is InputEventKey and e.is_action_pressed("ui_cancel") or e is InputEventJoypadButton and e.pressed and e.button_index == JOY_BUTTON_START: _escape(); return
+	if not Game.running: return
+	if e is InputEventMouseButton and e.pressed:
+		match e.button_index:
+			MOUSE_BUTTON_WHEEL_UP: _zoom(1.0 / 1.1)
+			MOUSE_BUTTON_WHEEL_DOWN: _zoom(1.1)
+			MOUSE_BUTTON_MIDDLE: _action("weapon_next")
+			MOUSE_BUTTON_LEFT: if aim_on(): _aim_firing = true
+	elif e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT: _aim_firing = false
+	elif e is InputEventMagnifyGesture: _zoom(1.0 / e.factor)
+	elif e is InputEventKey and e.pressed and not e.echo and not e.alt_pressed:
+		for a: String in ["use", "fire", "classic", "shadows", "tilt", "semantic", "map", "pause", "controls", "radius", "next_time", "hour_back", "hour_forward", "weather", "retro", "blood", "glow", "trees", "zoom_in", "zoom_out", "skip", "horn", "radio", "sound", "weapon_next"]:
+			if e.is_action(a): _action(a); get_viewport().set_input_as_handled(); return
+		if e.is_action("brake"): _action("jump")
+		var digit: int = e.physical_keycode - KEY_0
+		if digit > 0 and digit <= 9 and Game.story.asking: Game.story.choose(digit - 1)
+		elif digit >= 0 and digit <= 9: Game.weapons.select(Weapons.LIST.keys()[(digit + 9) % 10])
+func _notification(what: int) -> void:
+	if what in [NOTIFICATION_WM_CLOSE_REQUEST, NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT] and Game.save: Game.save.write()
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST and is_node_ready(): _escape()
+	elif what == NOTIFICATION_APPLICATION_FOCUS_OUT: _aim_firing = false
+## Escape, Start or Android's back button: into the menu, a page back, out of the game.
+func _escape() -> void:
+	if menu.visible: menu.back()
+	elif Game.running:
+		Game.save.take_picture(get_viewport())
+		menu.open()
+func _fullscreen() -> void:
+	var w := get_window()
+	w.mode = Window.MODE_WINDOWED if w.mode == Window.MODE_FULLSCREEN else Window.MODE_FULLSCREEN
+func _zoom(f: float) -> void: zoom = clampf(zoom * f, ZOOM_MIN, ZOOM_MAX)
+
+func _toggle(key: String) -> void: Settings.put(key, not Settings.get_value(key))
+func _action(a: String) -> void:
+	if not Game.running: return
+	match a:
+		"use": use()
+		"jump": if Game.player.mode == PlayerBody.FOOT and not Game.classic.frozen(): Game.player.jump()
+		"fire": Game.classic.fire()
+		"classic": Game.classic.set_enabled(not Game.classic.on)
+		"tilt": tilt = not tilt; touch.tilt_on = tilt; touch.queue_redraw()
+		"semantic": world.set_semantic(not world.semantic); _apply_screen()
+		"map": hud.minimap.visible = not hud.minimap.visible
+		"pause": Game.paused = not Game.paused; Bus.note.emit("Traffic paused" if Game.paused else "Traffic running")
+		"controls": Settings.put("controls", "turn" if Settings.get_value("controls") == "standard" else "standard")
+		"radius": Settings.put("traffic_radius", Settings.RADII[(Settings.RADII.find(Settings.get_value("traffic_radius")) + 1) % Settings.RADII.size()])
+		"next_time": world.next_time()
+		"hour_back": world.animate_to(world.hour - 1.0, 0.8, true)
+		"hour_forward": world.animate_to(world.hour + 1.0, 0.8, true)
+		"weather": world.weather.set_preset(world.weather.next_preset()); Bus.note.emit(world.weather.STATES[world.weather.state].label if world.weather.preset != "cycle" else "Changing weather")
+		"horn": if Game.player.mode == PlayerBody.CAR and not Game.classic.frozen() and not Game.player.car.wreck: Game.sound.horn(Game.player.car)
+		"radio": Game.radio.switch()
+		"weapon_next", "weapon_prev":
+			var by := 1 if a == "weapon_next" else -1
+			if Game.story.asking: Game.story.move(by)
+			elif Game.classic.on: Game.weapons.next(by)
+		"shadows", "retro", "blood", "glow", "sound": _toggle(a)
+		"trees": for t in world._trees: t.visible = not t.visible
+		"zoom_in": _zoom(1.0 / 1.2)
+		"zoom_out": _zoom(1.2)
+		"skip": hud.dialog.skip()
+func _setting_changed(key: String) -> void:
+	if not Game.running: return
+	var v: Variant = Settings.get_value(key)
+	match key:
+		"shadows": world.set_shadows(v); view.set_contact_shadow(0.42 if v else 0.7)
+		"retro": world.retro = v; world.apply_lighting(); _apply_screen()
+		"glow": world.glow = v; world.apply_lighting(); _apply_screen()
+		"blood": Game.blood.visible = v
+		"sound": Bus.note.emit("Sound on" if v else "Sound off")
+		"controls": Game.classic.aim = Vector2.INF; Game.classic.turret = 0.0; Bus.note.emit("Controls: mouse aim" if v == "standard" else "Controls: turn and walk")
+		"time": world.animate_to(world.preset_hour(v), 1.5, true)
+		"weather": if not Settings.get_value("xmas"): world.weather.set_preset(v)
+		"classic": Game.classic.set_enabled(v)
+		"traffic_radius":
+			if Game.traffic and v == 0: Game.traffic.set_focus(0, 0, 0, 0); Game.traffic.reseed()
+			Bus.note.emit("Traffic simulated %d m around you" % v if v else "Traffic simulated on the whole map")
+func _apply_screen() -> void:
+	var m: ShaderMaterial = screen.material
+	screen.visible = not world.semantic and (world.glow or world.retro)
+	m.set_shader_parameter("night", world.night)
+	m.set_shader_parameter("veil", 0.08 if world.compat else 0.05)
+	m.set_shader_parameter("grade", 1.0 if world.glow else 0.0)
+	m.set_shader_parameter("retro", 3.0 * maxf(1.0, get_window().content_scale_factor) if world.retro else 0.0)
+
+func aim_on() -> bool: return Game.running and Settings.get_value("controls") == "standard" and not Game.touch and not pad.active
+## The crosshair's point on a level plane at chest height, map frame.
+func _update_aim() -> void:
+	var at := get_viewport().get_mouse_position()
+	var from := camera.project_ray_origin(at)
+	var dir := camera.project_ray_normal(at)
+	var hit: Variant = Plane(Vector3.UP, Game.player.h + 1.0).intersects_ray(from, dir)
+	if hit != null: _aim = Vector2(hit.x, -hit.z)
+	hud.cross = at
+	var p := Game.player
+	var armed := Game.classic.on and (p.mode == PlayerBody.FOOT or p.car.type == "tank" or Game.weapons.current in Weapons.FROM_CAR)
+	hud.cross_color = Color("ff6a5a") if armed else Color(1, 1, 1, 0.35 if p.mode == PlayerBody.CAR else 0.9)
+func _keys() -> Intent:
+	var k := Intent.new()
+	k.up = Input.is_action_pressed("up"); k.down = Input.is_action_pressed("down"); k.left = Input.is_action_pressed("left"); k.right = Input.is_action_pressed("right")
+	k.run = Input.is_action_pressed("run"); k.brake = Input.is_action_pressed("brake")
+	return k
+func _aim_keys(k: Intent) -> Intent:
+	var p := Game.player
+	if p.mode != PlayerBody.FOOT: return k
+	var o := Intent.new()
+	o.run = k.run
+	if _aim != Vector2.INF and _aim.distance_to(Vector2(p.x, p.y)) > 0.3: o.face = (_aim - Vector2(p.x, p.y)).angle(); o.snap = true
+	o.move = Vector2(float(k.right) - float(k.left), float(k.up) - float(k.down)).normalized()
+	return o
+func _turret_toward(at: Vector2, dt: float) -> float:
+	var c := Game.player.car
+	var e := angle_difference(c.yaw + c.turret_yaw, (at - Vector2(c.x, c.y)).angle())
+	return 0.0 if absf(e) < 0.02 else clampf(e / (1.6 * maxf(dt, 1e-3)), -1.0, 1.0)
+## This frame's input from whatever is in use, and what it does to the weapons.
+func _read_input(dt: float) -> Intent:
+	var p := Game.player
+	var k := Game.classic
+	var from_pad := pad.read(p)
+	for a in pad.pressed: _action(a)
+	var std := aim_on()
+	hud.cross = Vector2.INF
+	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN if std and not menu.visible else Input.MOUSE_MODE_VISIBLE
+	var in_tank := p.car != null and p.car.type == "tank"
+	k.aim = Vector2.INF
+	k.turret = Input.get_axis("turret_right", "turret_left")
+	if Input.is_action_pressed("fire"): k.fire()
+	if from_pad:
+		if pad.fire: k.fire()
+		if in_tank: k.turret = _turret_toward(pad.aim, dt) if pad.aim != Vector2.INF else pad.turret
+		return from_pad
+	if Game.touch:
+		if touch.firing: k.fire()
+		if touch.turret != 0.0: k.turret = touch.turret
+		var t := touch.read(p, dt)
+		if t: return t
+	var keys := _keys()
+	if not std: return keys
+	_update_aim()
+	k.aim = _aim
+	if _aim_firing: k.fire()       # held: the weapon's cooldown sets the rate
+	if in_tank and k.turret == 0.0: k.turret = _turret_toward(_aim, dt)
+	return _aim_keys(keys)
+
+# ---------- vehicles ----------
+func nearest_vehicle(reach := 2.2) -> CarBody:
+	var p := Game.player
+	var best: CarBody = null
+	var list: Array = Game.parked.near(p.x, p.y, 20.0)
+	if Game.traffic: list.append_array(Game.traffic.vehicles_near(p.x, p.y, 20.0))
+	for c: CarBody in list:
+		if c.wreck or c.burn > 0.0 or c.out > 0.0 or absf(c.h - p.h) > 2.5: continue
+		var d := c.distance_to_point(p.x, p.y)
+		if d < reach: reach = d; best = c
+	return best
+## E or the Use button: answer a ringing phone, else enter or leave a vehicle.
+func use() -> void:
+	if not Game.running or Game.classic.frozen(): return
+	if Game.story.asking: Game.story.choose(Game.story.asking.at); return
+	if Game.jobs.state == "ringing" and Game.jobs.near_booth(): Game.story.pick_up(); return
+	var p := Game.player
+	if p.mode == PlayerBody.FOOT:
+		var c := nearest_vehicle()
+		if c == null: Bus.note.emit("No vehicle within reach."); return
+		var from_traffic := c.is_simulated()
+		if from_traffic: Game.traffic.remove_vehicle(c)
+		else: Game.parked.erase(c)
+		coasting = coasting.filter(func(q: Dictionary) -> bool: return q.car != c)    # still rolling: take it over moving
+		c.out = 0.0; c.brake = 0; c.lights_off = false; c.used = true
+		p.enter(c)
+		Game.sound.play("door_shut", c.x, c.y, c.h + 1.0, -5.0)
+		if not from_traffic: Game.sound.play("starter", c.x, c.y, c.h + 1.0, -7.0, 1.0 if c.type == "car" else 0.75)
+		Game.classic.entered(c, from_traffic)
+		return
+	var vx := p.vx
+	var vy := p.vy
+	var sp := p.speed()
+	var c := p.exit(Game.left_hand)
+	if c == null: Bus.note.emit("No room to get out here."); return
+	c.lights_off = true; c.curb = false; c.loose = c.type != "tank"
+	Game.parked.add(c)
+	Game.sound.play("door_open", c.x, c.y, c.h + 1.0, -5.0)
+	if sp > BAIL_V:
+		var d := PlayerBody.new(Game.map, c.x, c.y, c.yaw)
+		d.enter(c)
+		d.crash = Game.crash
+		d.h = c.h; d.vx = vx; d.vy = vy
+		coasting.append({ "driver": d, "car": c })
+		if sp > 8.0: Game.classic.hurt_player((sp - 8.0) * 2.5)
+## Cars left at speed roll on with no one at the wheel, hit what is in the way and stop.
+func _coast(dt: float) -> void:
+	for q: Dictionary in coasting.duplicate():
+		var d: PlayerBody = q.driver
+		var c: CarBody = q.car
+		if c.wreck or not Game.parked.has(c): coasting.erase(q); continue
+		var near := Game.boxes_near(c.x, c.y, 25.0, c)
+		var n := ceili(dt / 0.02)
+		for i in n: d.update(dt / n, Intent.new(), near)
+		c.brake = 0
+		if Game.classic.on: for im in d.impacts: if im.ref and im.speed > 4.0: Game.classic.damage(im.ref, (im.speed - 4.0) * 7.0, "impact")
+		Game.sound.impacts(d)
+		d.impacts.clear()
+		if Game.traffic and d.speed() > 4.0:
+			for w: PedBody in Game.traffic.peds_near(c.x, c.y, 6.0):
+				if c.distance_to_point(w.x + w.ox, w.y + w.oy) < 0.25: Game.classic.knockdown(w, w.x - d.vx, w.y - d.vy, false, d.speed() / 7.0)
+		if d.speed() < 0.2: c.v = 0.0; coasting.erase(q)
+## A delivered car is driven into the garage: the player gets out and it fades away.
+func _deliver(c: CarBody) -> void:
+	var p := Game.player
+	if p.car == c and p.exit(Game.left_hand) == null: p.stand(p.x, p.y, p.h, p.yaw)
+	Game.parked.erase(c)
+	c.lights_off = true; c.out = 0.01
+	fading.append(c)
+
+func _car_fits(x: float, y: float, yaw: float, l: float, w: float, others: Array[CarBody]) -> float:
+	var p := Game.player
+	var m := Game.map
+	var h0 := m.height(x, y, p.h, 1.0)
+	if is_nan(h0) or absf(h0 - p.h) > 1.2: return NAN
+	for i in 5:
+		for j in 3:
+			var q := Vector2(l * (i / 4.0 - 0.5), w * (j / 2.0 - 0.5)).rotated(yaw)
+			var h := m.height(x + q.x, y + q.y, h0, 0.6)
+			if is_nan(h) or absf(h - h0) > 0.35: return NAN
+	if m.car_blocked(x, y, yaw, l + 0.4, w + 0.4, h0, 2.0): return NAN
+	for o in others: if CarBody.push_apart(x, y, yaw, l + 0.8, w + 0.8, o): return NAN
+	return h0
+## A car next to the player, at the start and after every respawn: a level spot 3-11 m away,
+## clear of everything, off the lanes where possible, lined up with the street.
+func spawn_car_near() -> CarBody:
+	var p := Game.player
+	if p.mode != PlayerBody.FOOT: return null
+	for i in range(Game.parked.size() - 1, -1, -1):
+		var o := Game.parked.at(i)
+		if o.starter and not o.used: Game.parked.erase(o)
+	var type := "car" if Game.rng.randf() < 0.8 else "van"
+	var car := Game.new_car(type, 0, 0, 0, 0, Game.CAR_COLORS[Game.rng.randi() % Game.CAR_COLORS.size()], -2000 - _car_seq)
+	_car_seq += 1
+	car.lights_off = true; car.loose = true; car.starter = true
+	var others := Game.boxes_near(p.x, p.y, 24.0, null)
+	for rule: Vector2i in [Vector2i(1, 1), Vector2i(0, 1), Vector2i(0, 0)]:      # off the lanes, not straight ahead
+		for r: float in [3.0, 4.0, 5.5, 7.0, 9.0, 11.0]:
+			for k in 16:
+				var a := k * TAU / 16
+				if rule.y and absf(angle_difference(p.yaw, a)) < 1.0: continue
+				var x := p.x + cos(a) * r
+				var y := p.y + sin(a) * r
+				var lane := Game.jobs.near_lane(x, y, 15.0)
+				if rule.x and lane and Vector2(lane.x - x, lane.y - y).length() < 2.6: continue
+				for yaw: float in ([lane.yaw, lane.yaw + PI] if lane else [p.yaw, p.yaw + PI / 2]):
+					car.place(x, y, p.h, yaw)
+					if car.distance_to_point(p.x, p.y) < 1.0: continue
+					var h := _car_fits(x, y, yaw, car.L, car.W, others)
+					if is_nan(h): continue
+					car.place(x, y, h, yaw)
+					Game.parked.add(car)
+					return car
+	return null
+
+# ---------- frame ----------
+func _process(delta: float) -> void:
+	if not Game.running or menu.visible: return
+	var t0 := Time.get_ticks_usec()
+	advance(minf(0.1, delta) * Game.classic.pace(), null)
+	frame_ms = (Time.get_ticks_usec() - t0) / 1000.0
+	# The world saves itself: now and then, and when something was achieved.
+	_save_in -= delta
+	if _save_in <= 0.0 or Game.save.due: _save_in = SAVE_EVERY; Game.save.write()
+
+## One frame of the game. input: null reads the devices (tests pass their own).
+func advance(dt: float, input: Intent) -> void:
+	var p := Game.player
+	var k := Game.classic
+	Game.now += dt
+	if input == null: input = _read_input(dt)
+	if k.frozen() or menu.visible: input = Intent.new()
+	# Substeps keep collisions solid at low frame rates.
+	var near := Game.boxes_near(p.x, p.y, 25.0, p.car)
+	if p.mode == PlayerBody.FOOT: near = near.filter(func(c: CarBody) -> bool: return not (c.solid_only and c != Game.jobs.booth_box))
+	p.wet = world.weather.wet
+	var seats := {}
+	if p.car: seats[p.car] = p
+	for u in k.police + k.others: if u.driver: seats[u.car] = u.driver
+	for q in coasting: seats[q.car] = q.driver
+	Game.crash.seats(seats)
+	var steps := ceili(dt / 0.02)
+	for i in steps: p.update(dt / steps, input, near)
+	_coast(dt)
+	Game.crash.update(dt)
+	if Game.traffic:
+		var others: Array[CarBody] = []
+		for u in k.police + k.others: if u.car: others.append(u.car)
+		Game.traffic.set_external(p.body(), Game.parked, others)
+		if not Game.paused: Game.traffic.step(dt)
+		for q: PedBody in Game.traffic.dodge(dt, p.car, p.vx, p.vy):
+			# At speed the pedestrian is run over (classic mode: a crime); slower, the car stops.
+			if p.speed() > 4.0:
+				k.knockdown(q, q.x - p.vx, q.y - p.vy, false, p.speed() / 7.0)
+				k.crime("knockdown", q.x, q.y)
+				p.vx *= 0.85; p.vy *= 0.85
+			else: p.vx *= 0.4; p.vy *= 0.4; p.bump = 0.0
+	k.update(dt)
+	for f: Dictionary in Game.map.take_fallen(): Game.fx.topple(f)
+	Game.sound.impacts(p)
+	p.impacts.clear()
+	Game.jobs.update(dt)
+	Game.sound.update(dt, input, menu.visible)
+	Game.radio.update(dt, menu.visible)
+	p.landed = 0.0
+	Game.fx.update(dt)
+	Game.blood.update(dt)
+	if Settings.get_value("blood"): Game.blood.tyres(dt)
+	for c: CarBody in fading.duplicate():
+		c.out += dt
+		if c.out >= 1.2: fading.erase(c)
+	world.step(dt)
+	_camera(dt)
+	_draw_agents()
+	if Game.now - _hud_at > 0.1 or Game.now < _hud_at:
+		_hud_at = Game.now
+		hud.refresh()
+		_district_check()
+		if Game.touch:
+			var phone := Game.jobs.state == "ringing" and Game.jobs.near_booth()
+			var car := p.mode == PlayerBody.CAR
+			touch.sync(car, "Exit" if car else ("Answer" if phone else "Enter"), car or phone or nearest_vehicle() != null, k.on, car and p.car.type == "tank")
+	_arrow()
+
+func _draw_agents() -> void:
+	var p := Game.player
+	var k := Game.classic
+	var cars: Array[CarBody] = fading.duplicate()
+	var peds: Array[PedBody] = []
+	for u in k.police + k.others:
+		if u.car: cars.append(u.car)
+		if u.officer: peds.append(u.officer)
+	for d in k.downed: peds.append(d.ped)
+	if p.mode == PlayerBody.CAR: cars.append(p.car)
+	elif not k.frozen(): peds.append(p.ped)
+	view.view.set_rain(world.weather.rain)
+	view.view.set_look(world.night, world.clock, world.semantic)
+	view.view.update(Game.traffic, 1.0 if Game.paused or not Game.traffic else Game.traffic.alpha(), Game.parked, cars, peds)
+	_ring.visible = p.mode == PlayerBody.FOOT and not world.semantic and not k.frozen()
+	_ring.position = World.to_godot(p.x, p.y, p.h + 0.04)
+
+func _camera(dt: float) -> void:
+	var p := Game.player
+	var driving := p.mode == PlayerBody.CAR
+	cam_h += ((46.0 + p.speed() * 1.7 if driving else 32.0) * zoom - cam_h) * minf(1.0, dt * 1.5)
+	# Look ahead in the direction of travel.
+	var ahead := Vector2(clampf(p.vx * 0.7, -25, 25), clampf(p.vy * 0.7, -25, 25)) if driving else Vector2.ZERO
+	_look += (ahead - _look) * minf(1.0, dt * 2.0)
+	var x := p.x + _look.x
+	var y := p.y + _look.y
+	var at := World.to_godot(x, y, p.h)
+	if tilt: camera.look_at_from_position(at + Vector3(0, cam_h * 0.82, cam_h * 0.55), at, Vector3.UP)
+	else: camera.look_at_from_position(at + Vector3(0, cam_h, 0.01), at, Vector3.FORWARD)
+	var j := hud.comic.shake * cam_h / 40.0
+	if j > 0.0: camera.position += Vector3(sin(Time.get_ticks_msec() * 0.071), 0.0, cos(Time.get_ticks_msec() * 0.053)) * j
+	world.focus = at
+	world.view_height = cam_h
+	# Traffic and people are drawn only around the view, with a margin for their shadows.
+	var hh := cam_h * tan(deg_to_rad(camera.fov / 2.0))
+	var s := get_viewport().get_visible_rect().size
+	var r := Vector2(hh, hh * s.x / maxf(1.0, s.y)).length() * (2.0 if tilt else 1.0) + 25.0
+	view.view.set_cull(x, y, r)
+	var radius: int = Settings.get_value("traffic_radius")
+	if Game.traffic and radius > 0: Game.traffic.set_focus(x, y, radius, r)
+	world.sun.directional_shadow_max_distance = cam_h * (1.6 if tilt else 1.1) + 25.0
+	world.update_lights(p.car if driving and not p.car.lights_off else null)
+
+func _district_check() -> void:
+	var id := world.district_at(Game.player.x, Game.player.y)
+	if id != _district_new: _district_new = id; _district_at = Game.now
+	if id == _district or Game.now - _district_at < (0.0 if _district == -2 else 0.9): return
+	_district = id
+	var names := world.district_names(id)
+	if names: Bus.district.emit(names[0], " · ".join(names.slice(1)))
+## Points from the screen edge to the job's target, the tank or the ringing booth.
+func _arrow() -> void:
+	var t := Game.jobs.target()
+	var k := Game.classic
+	if (t.is_empty() or t.booth) and k.tank_hint > 0.0 and k.tank: t = { "x": k.tank.x, "y": k.tank.y, "h": k.tank.h, "color": 0x9bb06a }
+	hud.arrow = {}
+	if t.is_empty() or t.has("hidden"): return
+	var s := hud.size
+	var at := World.to_godot(t.x, t.y, t.h + 1.0)
+	var behind := camera.is_position_behind(at)
+	var q := camera.unproject_position(at) / s * 2.0 - Vector2.ONE
+	if behind: q = -q
+	if not behind and absf(q.x) < 0.9 and absf(q.y) < 0.85: return
+	var e := q / maxf(maxf(absf(q.x) / 0.9, absf(q.y) / 0.82), 1e-6)
+	hud.arrow = { "at": (e * 0.5 + Vector2(0.5, 0.5)) * s, "angle": (q * s).angle(), "color": Game.hex(t.color), "text": "%d m" % roundi(Vector2(t.x - Game.player.x, t.y - Game.player.y).length()) }

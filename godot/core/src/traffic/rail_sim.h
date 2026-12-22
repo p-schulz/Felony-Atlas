@@ -1,0 +1,88 @@
+// Trams and trains on the railway network (port of web/src/traffic/rail.js).
+//
+// Consists of cars follow the head along a trail, so every car stays on the track through
+// curves. A train keeps its distance, dwells at mapped stops, stops for anything standing on
+// the track and reserves the sections ahead (block working). For road traffic the cars are
+// obstacles, and a level crossing closes while a train is within about 10 s of it.
+#pragma once
+#include "agents.h"
+#include "graph.h"
+#include <deque>
+#include <memory>
+#include <set>
+#include <string>
+
+namespace osmcore {
+
+struct RailKind {
+	const char *name;
+	std::vector<double> cars;
+	double W, H, vmax, a, b, dwell, per;
+	std::vector<VType> types;
+	std::vector<uint32_t> colours;
+};
+
+struct RailCar : Body { int train = 0; };
+
+struct RailStep { int link, dir; double c = 0; };
+struct RailHist { int link, dir; double d0; };
+struct TrailPoint { double x, y, h, d; };
+
+struct Train {
+	int id = 0;
+	const RailKind *K = nullptr;
+	std::string cls;
+	std::vector<RailCar> cars;
+	double total = 0, s = 0, v = 0, d = 0, dwell = 0, fade = 0, exit_at = 0, stuck = 0;
+	int link = -1, dir = 1;
+	bool exiting = false, dying = false;
+	std::deque<TrailPoint> trail;
+	std::deque<RailStep> route;
+	std::set<std::string> served;
+	std::vector<RailHist> hist;
+	const char *why = "";
+};
+
+class RailSim {
+public:
+	struct Metrics { int spawned = 0, exited = 0, stops = 0, crossing_closures = 0; } metrics;
+	std::vector<std::unique_ptr<Train>> trains;
+	std::vector<const RailCar *> cars;            // visible cars, for rendering and collisions
+	std::vector<Obstacle> obstacles;              // for road traffic: cars and closed gates
+
+	RailSim(const RailGraph &R, int seed, double density);
+	void step(double dt, const std::vector<Obstacle> &road);
+	void update_cars();
+
+private:
+	struct LinePoint { double x, y, h, tx, ty, d; };
+	struct Line { std::vector<LinePoint> pts; double end = 0; bool has_end = false, held = false; };
+	struct StopAt { double at; std::string key; };
+
+	const RailGraph &R;
+	Mulberry32 rng;
+	double t = 0;
+	int next_id = 1;
+	std::set<int> closed;
+	std::vector<std::pair<std::string, int>> target;
+	std::vector<int8_t> locks;                    // per link: reserved direction, 0 free
+
+	int count(const std::string &cls) const;
+	std::unique_ptr<Train> make_train(const std::string &cls);
+	void seed(const std::string &cls);
+	bool spawn(const std::string &cls, const std::vector<Obstacle> &road);
+	LinePoint pos_on(int li, int dir, double s) const;
+	void trail_push(Train &T, double x, double y, double h);
+	bool blocked(const Train &T, double r) const;
+	bool next_of(int li, int dir, RailStep &out);
+	bool against(int li, int dir) const { return locks[li] && locks[li] != dir; }
+	Line ahead(Train &T, double dist, bool reserve, std::vector<StopAt> *stops);
+	double first_hit(const Line &line, const std::vector<Obstacle> &obs, double w, double w_on) const;
+	bool border_ahead(const Train &T) const;
+	void advance(Train &T, double ds);
+	void prune(Train &T);
+	bool trail_at(const Train &T, double d, TrailPoint &out) const;
+	void update_gates();
+};
+
+} // namespace osmcore

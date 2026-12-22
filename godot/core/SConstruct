@@ -1,0 +1,20 @@
+#!/usr/bin/env python
+# Builds the osmcore extension into godot/bin. Needs godot-cpp next to this file or at
+# GODOT_CPP (see docs/building.md), then for example:
+#   scons platform=linux target=template_debug
+#   scons platform=web threads=no target=template_release
+#   scons platform=android arch=arm64 target=template_release
+import os
+
+cpp = ARGUMENTS.pop("godot_cpp", os.environ.get("GODOT_CPP", "godot-cpp"))
+env = SConscript(cpp + "/SConstruct", {"api_version": "4.8", "build_profile": os.path.abspath("build_profile.json")})
+env.Append(CPPPATH=["src/"])
+# The simulation must give the same numbers everywhere: no fused multiply-add behind our back.
+if not env.get("is_msvc", False):
+    env.Append(CCFLAGS=["-ffp-contract=off"])
+build = "build/%s" % env["suffix"].strip(".")
+env.VariantDir(build, "src", duplicate=False)
+sources = [f for d in ("util", "traffic", "world", "view", "gen", "bind") for f in Glob("%s/%s/*.cpp" % (build, d))]
+lib = env.SharedLibrary("../bin/libosmcore%s%s" % (env["suffix"], env["SHLIBSUFFIX"]), source=sources)
+env.NoCache(lib)
+Default(lib)

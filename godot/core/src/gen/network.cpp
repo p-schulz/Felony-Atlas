@@ -1,0 +1,691 @@
+// Builds the road, path and rail networks from map data (network.js): classify, project,
+// clip, densify, set heights, split into edges between junctions.
+#include <queue>
+
+#include "model.h"
+
+namespace osmcore::gen {
+namespace {
+
+struct Piece {
+	std::vector<int> at;                        // indices into the point pool
+	const Way *way = nullptr;
+	Profile prof, prof_rev;
+	std::string key, key_rev, style;
+	bool bridge = false, rail = false;
+	int layer = 0;
+	double width = 0;
+	std::vector<uint8_t> visited;
+	std::vector<int> n;                         // point numbers while heights are computed
+};
+using Pool = std::deque<Pt>;
+
+bool touches(const Pt &a, const Pt &b, const Pt &c, const Pt &d) {
+	const double rx = b.x - a.x, ry = b.y - a.y, sx = d.x - c.x, sy = d.y - c.y, den = rx * sy - ry * sx;
+	if (std::fabs(den) < 1e-12) return false;
+	const double qx = c.x - a.x, qy = c.y - a.y, t = (qx * sy - qy * sx) / den, u = (qx * ry - qy * rx) / den;
+	return t >= -1e-9 && t <= 1 + 1e-9 && u >= -1e-9 && u <= 1 + 1e-9;
+}
+
+// Heights of all points:
+//  base = terrain smoothed along the network, bridge decks interpolated between abutments;
+//  lift = bridges that cross another way, with ramps on the connected ways.
+void compute_heights(const std::vector<Piece *> &pieces, Pool &pool, const HeightGrid *terrain, const Options &o) {
+	std::vector<int> number(pool.size(), -1), pts;
+	struct Link { int j; double L; bool r; };
+	std::vector<std::vector<Link>> links;
+	std::vector<uint8_t> on, off;
+	for (Piece *pc : pieces) {
+		pc->n.clear();
+		for (int p : pc->at) {
+			int &i = number[p];
+			if (i < 0) { i = int(pts.size()); pts.push_back(p); links.emplace_back(); on.push_back(0); off.push_back(0); }
+			pc->n.push_back(i);
+		}
+		for (size_t i = 0; i < pc->n.size(); i++) {
+			(pc->bridge ? on : off)[pc->n[i]] = 1;
+			if (!i) continue;
+			const int a = pc->n[i - 1], b = pc->n[i];
+			const double L = dist(pool[pc->at[i - 1]], pool[pc->at[i]]);
+			links[a].push_back({ b, L, pc->rail }); links[b].push_back({ a, L, pc->rail });
+		}
+	}
+	const int n = int(pts.size());
+	std::vector<int> first(size_t(n) + 1, 0);
+	std::vector<Link> adj;
+	for (int i = 0; i < n; i++) { adj.insert(adj.end(), links[i].begin(), links[i].end()); first[i + 1] = int(adj.size()); }
+	links.clear();
+	std::vector<double> base(n, 0.0);
+	std::vector<uint8_t> free(n);               // points only bridges use have no ground
+	for (int i = 0; i < n; i++) free[i] = on[i] && !off[i];
+
+	if (terrain) {
+		std::vector<double> d(n), cur, next(n);
+		for (int i = 0; i < n; i++) d[i] = terrain->sample(pool[pts[i]].x, pool[pts[i]].y);
+		cur = d;
+		const double K = o.grade_smoothing, KR = 60;
+		for (int it = 0; it < 80 && !stopped(); it++) {
+			for (int i = 0; i < n; i++) {
+				if (free[i]) { next[i] = cur[i]; continue; }
+				double num = d[i], den = 1;
+				for (int k = first[i]; k < first[i + 1]; k++) {
+					const Link &l = adj[k];
+					if (free[l.j]) continue;
+					const double c = (l.r ? KR : K) / jmax(l.L, 2);
+					num += c * cur[l.j]; den += c;
+				}
+				next[i] = num / den;
+			}
+			std::swap(cur, next);
+		}
+		// Grade limiter: artefacts of the elevation model must not become walls.
+		for (int it = 0; it < 300; it++) {
+			bool moved = false;
+			for (int i = 0; i < n; i++) {
+				if (free[i]) continue;
+				for (int k = first[i]; k < first[i + 1]; k++) {
+					const Link &l = adj[k];
+					if (l.j < i || free[l.j]) continue;
+					const double dh = cur[l.j] - cur[i], lim = (l.r ? o.max_rail_grade : o.max_grade) * jmax(l.L, 0.5);
+					if (std::fabs(dh) <= lim) continue;
+					const double corr = (std::fabs(dh) - lim) / 2 * sgn(dh);
+					cur[i] += corr; cur[l.j] -= corr; moved = true;
+				}
+			}
+			if (!moved) break;
+		}
+		base = cur;
+	}
+
+	// Bridge-only points: inverse-distance interpolation from the abutments.
+	std::vector<uint8_t> seen(n);
+	std::vector<int> comp_of(n, -1);
+	for (int s = 0; s < n; s++) {
+		if (!free[s] || seen[s]) continue;
+		std::vector<int> comp, stack{ s };
+		OrderedSet<int> anchors;
+		seen[s] = 1;
+		while (!stack.empty()) {
+			const int i = stack.back(); stack.pop_back();
+			comp.push_back(i); comp_of[i] = s;
+			for (int k = first[i]; k < first[i + 1]; k++) {
+				const int j = adj[k].j;
+				if (free[j]) { if (!seen[j]) { seen[j] = 1; stack.push_back(j); } } else anchors.add(j);
+			}
+		}
+		if (!anchors.size()) {
+			double m = 0;
+			for (int i : comp) m += base[i];
+			for (int i : comp) base[i] = m / double(comp.size());
+			continue;
+		}
+		std::unordered_map<int, std::pair<double, double>> sum;
+		for (int a : anchors.list) {
+			std::unordered_map<int, double> dd{ { a, 0.0 } };
+			using Q = std::pair<double, int>;
+			std::priority_queue<Q, std::vector<Q>, std::greater<Q>> q;
+			q.push({ 0, a });
+			while (!q.empty()) {
+				const auto [dv, i] = q.top(); q.pop();
+				if (dv > dd[i]) continue;
+				for (int k = first[i]; k < first[i + 1]; k++) {
+					const Link &l = adj[k];
+					if (comp_of[l.j] != s) continue;
+					const double nd = dv + l.L;
+					auto it = dd.find(l.j);
+					if (it == dd.end() || nd < it->second) { dd[l.j] = nd; q.push({ nd, l.j }); }
+				}
+			}
+			for (int i : comp) {
+				auto it = dd.find(i);
+				if (it == dd.end()) continue;
+				const double w = 1 / jmax(it->second, 0.5);
+				sum[i].first += w; sum[i].second += w * base[a];
+			}
+		}
+		for (int i : comp) { auto it = sum.find(i); if (it != sum.end() && it->second.first > 0) base[i] = it->second.second / it->second.first; }
+	}
+
+	std::vector<double> lift(n, 0.0);
+	if (o.elevate_bridges) {
+		struct Ref { int k, i; };
+		SegmentGrid<Ref> grid(30);
+		for (size_t k = 0; k < pieces.size(); k++) for (size_t i = 0; i + 1 < pieces[k]->at.size(); i++) grid.insert(pool[pieces[k]->at[i]], pool[pieces[k]->at[i + 1]], { int(k), int(i) });
+		std::unordered_set<int64_t> crossing;
+		for (const Piece *pc : pieces) {
+			if (!pc->bridge || crossing.count(pc->way->id)) continue;
+			for (size_t i = 0; i + 1 < pc->at.size() && !crossing.count(pc->way->id); i++) {
+				const Pt &a = pool[pc->at[i]], &b = pool[pc->at[i + 1]];
+				for (auto *it : grid.query((a.x + b.x) / 2, (a.y + b.y) / 2, dist(a, b) / 2 + 1)) {
+					const Piece &other = *pieces[it->data.k];
+					if (other.way->id == pc->way->id || (other.bridge && other.layer >= pc->layer)) continue;
+					if (it->a.id == a.id || it->a.id == b.id || it->b.id == a.id || it->b.id == b.id) continue;
+					if (touches(a, b, it->a, it->b)) { crossing.insert(pc->way->id); break; }
+				}
+			}
+		}
+		// Deck heights are lower bounds; everything ramps down from the highest deck.
+		std::priority_queue<std::pair<double, int>> heap;
+		for (const Piece *pc : pieces) {
+			if (!pc->bridge || !crossing.count(pc->way->id)) continue;
+			const double H = o.bridge_height * std::max(1, pc->layer);
+			for (int i : pc->n) if (H > lift[i]) lift[i] = H;
+		}
+		for (int i = 0; i < n; i++) if (lift[i] > 0) heap.push({ lift[i], i });
+		while (!heap.empty()) {
+			const auto [v, i] = heap.top(); heap.pop();
+			if (v < lift[i]) continue;
+			for (int k = first[i]; k < first[i + 1]; k++) {
+				const Link &l = adj[k];
+				const double c = v - (l.r ? o.rail_ramp_grade : o.ramp_grade) * l.L;
+				if (c > 0.02 && c > lift[l.j]) { lift[l.j] = c; heap.push({ c, l.j }); }
+			}
+		}
+	}
+	for (int i = 0; i < n; i++) { Pt &p = pool[pts[i]]; p.h = base[i] + lift[i]; p.lift = lift[i]; p.bridge = on[i] ? 1 : 0; }
+}
+
+// Splits pieces into edges between junction nodes.
+void build_graph(std::vector<Piece> &pieces, const Pool &pool, const std::function<bool(int64_t)> &force, Graph &g) {
+	struct Half { int p, seg, dir; };
+	OrderedMap<int64_t, std::vector<Half>> inc;
+	for (size_t pi = 0; pi < pieces.size(); pi++) {
+		Piece &p = pieces[pi];
+		p.visited.assign(p.at.size() - 1, 0);
+		for (size_t i = 0; i + 1 < p.at.size(); i++) {
+			inc[pool[p.at[i]].id].push_back({ int(pi), int(i), 1 });
+			inc[pool[p.at[i + 1]].id].push_back({ int(pi), int(i), -1 });
+		}
+	}
+	auto key = [&](int p, int dir) -> const std::string & { return dir > 0 ? pieces[p].key : pieces[p].key_rev; };
+	OrderedSet<int64_t> jset;
+	for (auto &[id, hs] : inc) if (hs.size() != 2 || force(id) || key(hs[0].p, -hs[0].dir) != key(hs[1].p, hs[1].dir)) jset.add(id);
+	auto point = [&](const Half &h, bool end) -> const Pt & { return pool[pieces[h.p].at[end == (h.dir > 0) ? h.seg + 1 : h.seg]]; };
+	auto walk = [&](int64_t start, const Half h0) {
+		const Piece &first = pieces[h0.p];
+		Edge e;
+		e.pts.push_back(point(h0, false));
+		OrderedSet<int64_t> ways;
+		ways.add(first.way->id);
+		Half he = h0;
+		int64_t end;
+		for (;;) {
+			pieces[he.p].visited[he.seg] = 1;
+			const Pt &q = point(he, true);
+			if (dist(q, e.pts.back()) > 0.01) { e.pts.push_back(q); e.segs.push_back({ pieces[he.p].way, he.dir > 0 }); }
+			else e.pts.back() = q;
+			end = q.id;
+			ways.add(pieces[he.p].way->id);
+			if (jset.has(end)) break;
+			const Half *other = nullptr;
+			for (const Half &x : *inc.find(end)) if (!(x.p == he.p && x.seg == he.seg && x.dir == -he.dir)) { other = &x; break; }
+			if (!other || pieces[other->p].visited[other->seg]) { jset.add(end); break; }
+			he = *other;
+		}
+		if (e.pts.size() < 2) return;
+		e.pts[0] = point(h0, false);
+		e.prof = h0.dir > 0 ? first.prof : first.prof_rev;
+		e.way = first.way;
+		e.way_ids = std::move(ways.list);
+		e.a = start; e.b = end;
+		g.edges.push_back(std::move(e));
+	};
+	const std::vector<int64_t> starts = jset.list;
+	for (int64_t id : starts) for (const Half &h : *inc.find(id)) if (!pieces[h.p].visited[h.seg]) walk(id, h);
+	// Closed loops without any junction.
+	for (size_t pi = 0; pi < pieces.size(); pi++) for (size_t i = 0; i < pieces[pi].visited.size(); i++) {
+		if (pieces[pi].visited[i]) continue;
+		const int64_t id = pool[pieces[pi].at[i]].id;
+		jset.add(id);
+		walk(id, { int(pi), int(i), 1 });
+	}
+	auto junction = [&](int64_t id, const Pt &p) -> Junction & {
+		Junction *j = g.junctions.find(id);
+		if (j) return *j;
+		Junction &n = g.junctions[id];
+		n.id = id; n.x = p.x; n.y = p.y; n.h = p.h; n.lift = p.lift; n.tags = p.tags;
+		return n;
+	};
+	for (size_t i = 0; i < g.edges.size(); i++) {
+		Edge &e = g.edges[i];
+		e.index = int(i);
+		junction(e.a, e.pts.front()).ends.push_back({ &e, true });
+		junction(e.b, e.pts.back()).ends.push_back({ &e, false });
+	}
+}
+
+// Trams without an `embedded` tag run in the street when most of their length lies inside
+// a carriageway.
+void mark_embedded(Graph &rail, Graph &road) {
+	SegmentGrid<const Edge *> grid(25);
+	for (const Edge &e : road.edges) for (size_t i = 0; i + 1 < e.pts.size(); i++) grid.insert(e.pts[i], e.pts[i + 1], &e);
+	for (Edge &e : rail.edges) {
+		if (e.prof.embedded >= 0) continue;
+		if (e.prof.cls != "tram" && e.prof.cls != "light_rail") { e.prof.embedded = 0; continue; }
+		const Cum cum = cumulative(e.pts);
+		const double L = cum.back();
+		int inside = 0, n = 0;
+		for (double s = jmin(2, L / 2); s < L; s += 6) {
+			n++;
+			const PtS p = point_at(e.pts, cum, s);
+			for (auto *it : grid.query(p, 15)) {
+				const Near q = closest_on_segment(p, it->a, it->b);
+				if (jhypot(q.x - p.x, q.y - p.y) < jmin(it->data->prof.hwL, it->data->prof.hwR) - 0.5) { inside++; break; }
+			}
+		}
+		e.prof.embedded = n > 0 && double(inside) / n >= 0.6;
+	}
+}
+
+// Inferred sidewalks go outside built-up areas, where a mapped footway runs parallel, and
+// where a parallel carriageway leaves no room.
+void resolve_sidewalks(Graph &road, const std::vector<Piece> &paths, const Pool &pool, const std::vector<Pt> *buildings, const Options &o) {
+	SegmentGrid<const Edge *> grid(25), road_grid(25);
+	for (const Piece &p : paths) {
+		if (!(p.prof.sidewalk || Str(p.prof.cls).in({ "footway", "path", "cycleway", "pedestrian" }))) continue;
+		if (p.way->tags["footway"] == "crossing") continue;
+		for (size_t i = 0; i + 1 < p.at.size(); i++) grid.insert(pool[p.at[i]], pool[p.at[i + 1]], nullptr);
+	}
+	for (const Edge &e : road.edges) for (size_t i = 0; i + 1 < e.pts.size(); i++) road_grid.insert(e.pts[i], e.pts[i + 1], &e);
+	const double BC = 40;
+	std::unordered_map<int64_t, std::vector<int>> cells;
+	auto cell = [](double gx, double gy) { return int64_t(gx) * 1000003 + int64_t(gy); };
+	if (buildings) for (size_t i = 0; i < buildings->size(); i++) cells[cell(std::floor((*buildings)[i].x / BC), std::floor((*buildings)[i].y / BC))].push_back(int(i));
+	std::vector<int> stamp(buildings ? buildings->size() : 0, -1);
+	auto buildings_near = [&](const Edge &e, const Cum &cum, double L, double R) {
+		int found = 0;
+		for (double s = 0; s <= L; s += 10) {
+			const PtS p = point_at(e.pts, cum, s);
+			for (double gx = std::floor((p.x - R) / BC); gx <= std::floor((p.x + R) / BC); gx++) for (double gy = std::floor((p.y - R) / BC); gy <= std::floor((p.y + R) / BC); gy++) {
+				auto it = cells.find(cell(gx, gy));
+				if (it != cells.end()) for (int i : it->second) if (stamp[i] != e.index && dist((*buildings)[i], p) <= R) { stamp[i] = e.index; found++; }
+			}
+		}
+		return found;
+	};
+	const double ws = o.sidewalk_width;
+	for (Edge &e : road.edges) {
+		Profile &prof = e.prof;
+		struct Side { Walk *w; int s; double hw; };
+		std::vector<Side> sides;
+		if (prof.left.src == "inferred") sides.push_back({ &prof.left, 1, prof.hwL });
+		if (prof.right.src == "inferred") sides.push_back({ &prof.right, -1, prof.hwR });
+		const bool inf_park = (prof.parkL.on && prof.parkL.inferred) || (prof.parkR.on && prof.parkR.inferred);
+		if (sides.empty() && !inf_park) continue;
+		const Cum cum = cumulative(e.pts);
+		const double L = cum.back();
+		bool built_up = true;
+		if (!o.built_up_only) built_up = true;
+		else if (prof.urban == "rural") built_up = false;
+		else if (prof.urban != "urban" && buildings) built_up = (buildings_near(e, cum, L, 60) * 100) / jmax(L, 40) >= o.built_up_density;
+		if (!built_up) {
+			for (Side &s : sides) *s.w = { false, 0, "not-built-up" };
+			for (auto [pk, hw] : { std::pair<Park *, double *>(&prof.parkL, &prof.hwL), std::pair<Park *, double *>(&prof.parkR, &prof.hwR) }) {
+				if (!pk->on || !pk->inferred) continue;
+				*hw -= pk->width; prof.width -= pk->width; *pk = Park();
+			}
+			continue;
+		}
+		std::vector<double> samples;
+		const int ns = std::max(1, int(std::floor((L * 0.7) / 5)));
+		for (int k = 0; k < ns; k++) samples.push_back(L * (0.15 + (0.7 * (k + 0.5)) / ns));
+		for (Side &sd : sides) {
+			const double hw = sd.hw;
+			const int s = sd.s;
+			auto near = [&](SegmentGrid<const Edge *> &g, const Pt &p, V2 t, double R) {
+				const double nx = -t.y * s, ny = t.x * s;
+				for (auto *it : g.query(p, R)) {
+					if (it->data == &e) continue;
+					const Near q = closest_on_segment(p, it->a, it->b);
+					const double lat = (q.x - p.x) * nx + (q.y - p.y) * ny;
+					const double accept = it->data ? hw + jmax(it->data->prof.hwL, it->data->prof.hwR) + 2 * ws + 1.5 : hw + ws + 7;
+					if (lat < hw * 0.6 || lat > accept) continue;
+					const V2 d = norm(it->b.x - it->a.x, it->b.y - it->a.y);
+					if (std::fabs(d.x * t.x + d.y * t.y) < 0.87) continue;
+					return true;
+				}
+				return false;
+			};
+			int path_hits = 0, road_hits = 0;
+			for (double sl : samples) {
+				const PtS p = point_at(e.pts, cum, sl);
+				const Pt &a = e.pts[p.seg], &b = e.pts[p.seg + 1];
+				const V2 t = norm(b.x - a.x, b.y - a.y);
+				if (near(grid, p, t, hw + ws + 7)) path_hits++;
+				else if (near(road_grid, p, t, hw + 2 * ws + 16)) road_hits++;
+			}
+			const double n = double(samples.size());
+			if (path_hits / n >= 0.35) *sd.w = { false, 0, "separate-detected" };
+			else if ((path_hits + road_hits) / n >= 0.5) *sd.w = { false, 0, "parallel-road" };
+		}
+	}
+}
+
+} // namespace
+
+// Joins member ways into closed rings (node ids without the closing duplicate).
+std::vector<std::vector<int64_t>> assemble_ids(const std::vector<std::vector<int64_t>> &ways) {
+	std::deque<std::vector<int64_t>> pool;
+	for (auto &w : ways) if (w.size() >= 2) pool.push_back(w);
+	std::vector<std::vector<int64_t>> rings;
+	while (!pool.empty()) {
+		std::vector<int64_t> ring = std::move(pool.front());
+		pool.pop_front();
+		for (int guard = 0; ring.front() != ring.back() && guard < 10000; guard++) {
+			const int64_t end = ring.back();
+			auto it = std::find_if(pool.begin(), pool.end(), [&](auto &w) { return w.front() == end || w.back() == end; });
+			if (it == pool.end()) break;
+			std::vector<int64_t> w = std::move(*it);
+			pool.erase(it);
+			if (w.front() != end) std::reverse(w.begin(), w.end());
+			ring.insert(ring.end(), w.begin() + 1, w.end());
+		}
+		if (ring.size() >= 4 && ring.front() == ring.back()) { ring.pop_back(); rings.push_back(std::move(ring)); }
+	}
+	return rings;
+}
+Rings assemble_rings(const std::vector<std::vector<int64_t>> &ways, const std::function<Pts(const std::vector<int64_t> &)> &points) {
+	Rings out;
+	for (auto &r : assemble_ids(ways)) out.push_back(points(r));
+	return out;
+}
+
+void build_network(const Osm &osm, const Options &o, const HeightGrid *terrain, Net &net) {
+	net.osm = &osm;
+	net.proj = Projection(o.lat, o.lon);
+	net.half = o.half;
+	net.terrain = terrain;
+	const double half = o.half;
+
+	Pool pool;
+	std::unordered_map<int64_t, int> projected;
+	auto P = [&](int64_t id) {
+		auto [it, fresh] = projected.try_emplace(id, int(pool.size()));
+		if (fresh) {
+			const Node *n = osm.nodes.find(id);
+			const V2 q = net.proj.forward(n->lat, n->lon);
+			Pt p;
+			p.x = q.x; p.y = q.y; p.id = id; p.tags = n->tags.v.empty() ? nullptr : &n->tags;
+			pool.push_back(p);
+		}
+		return it->second;
+	};
+	int64_t synth = -1;
+	auto make = [&](double x, double y) { Pt p; p.x = x; p.y = y; p.id = synth--; pool.push_back(p); return int(pool.size()) - 1; };
+
+	// Underground structures would stand on the ground above them.
+	auto underground = [](const Tags &t) {
+		if (t["location"].in({ "underground", "underwater" }) || t["tunnel"].in({ "yes", "culvert" })) return true;
+		std::string lv(t["level"]);
+		for (char &c : lv) if (c == ',') c = ';';
+		double top = -INF;
+		for (auto s : split(lv, ';')) { const double v = js_number(s); if (std::isfinite(v)) top = jmax(top, v); }
+		if (top < 0 && std::isfinite(top)) return true;
+		return js_number(t["layer"]) < 0 && t["location"] != "surface" && !t["height"].has() && !t["building:levels"].has();
+	};
+	for (auto &b : osm.buildings) { const V2 p = net.proj.forward(b.lat, b.lon); if (std::fabs(p.x) < half + 100 && std::fabs(p.y) < half + 100) net.building_centres.push_back(pt(p.x, p.y)); }
+
+	auto ring2d = [&](const std::vector<int64_t> &ids) { Pts r; r.reserve(ids.size()); for (int64_t id : ids) { const Pt &q = pool[P(id)]; r.push_back(pt(q.x, q.y)); } return r; };
+	std::vector<std::pair<const Way *, WayKind>> classified;
+	for (const Way &w0 : osm.ways) {
+		const Way *w = &w0;
+		size_t known = 0;
+		for (int64_t id : w0.nodes) known += osm.nodes.has(id);
+		if (known < 2) continue;
+		if (known != w0.nodes.size()) {
+			Way c{ w0.id, {}, w0.tags };
+			for (int64_t id : w0.nodes) if (osm.nodes.has(id)) c.nodes.push_back(id);
+			net.cut_ways.push_back(std::move(c));
+			w = &net.cut_ways.back();
+		}
+		const Tags &t = w->tags;
+		if ((t["building"] || t["building:part"]) && !t["highway"]) {
+			double x = 0, y = 0;
+			for (int64_t id : w->nodes) { const Pt &q = pool[P(id)]; x += q.x; y += q.y; }
+			const Pt c = pt(x / double(w->nodes.size()), y / double(w->nodes.size()));
+			if (t["building"]) net.building_centres.push_back(c);
+			const bool closed = w->nodes.size() >= 4 && w->nodes.front() == w->nodes.back();
+			if (closed && std::fabs(c.x) <= half && std::fabs(c.y) <= half && !underground(t))
+				net.footprints.push_back({ ring2d({ w->nodes.begin(), w->nodes.end() - 1 }), {}, &t, { 'w', w->id, &t }, !t["building"], "" });
+			continue;
+		}
+		WayKind c = classify_way(*w);
+		if (c.kind == WayKind::None) continue;
+		if (t["indoor"] == "yes" || (t["area"] == "yes" && c.kind != WayKind::Area)) continue;
+		if (!o.include_tunnels && is_tunnel(t)) continue;
+		if ((c.kind == WayKind::Path && !o.include_paths) || (c.kind == WayKind::Area && !o.include_areas) || (c.kind == WayKind::Rail && !o.railways)) continue;
+		classified.emplace_back(w, std::move(c));
+	}
+	const bool has_buildings = osm.has_buildings || !net.building_centres.empty();
+	const double step = terrain ? o.densify_step : 0;
+
+	// Curves between the mapped nodes. Stairs and crossings stay straight.
+	SmoothCurves curves;
+	auto group_of = [](const Way &w, const WayKind &c) { return c.kind == WayKind::Road ? 0 : c.kind == WayKind::Rail ? 1 : c.kind == WayKind::Path && w.tags["highway"] != "steps" ? 2 : -1; };
+	if (o.smooth_segment > 0) {
+		std::vector<SmoothCurves::Item> items;
+		std::unordered_set<int64_t> held;       // nodes of anything else: crossings, squares
+		for (auto &[w, c] : classified) if (group_of(*w, c) < 0) held.insert(w->nodes.begin(), w->nodes.end());
+		for (auto &[w, c] : classified) {
+			const int gr = group_of(*w, c);
+			if (gr < 0) continue;
+			const Profile p = gr == 0 ? road_profile(*w, c.cls, o) : gr == 1 ? rail_profile(*w) : path_profile(*w, c.cls, o);
+			SmoothCurves::Item it{ gr, jmax(p.hwL, p.hwR) + (gr == 0 && (p.left.has || p.right.has) ? o.sidewalk_width : 0), w->nodes, {}, {} };
+			for (int64_t id : w->nodes) { const Pt &q = pool[P(id)]; it.at.push_back({ q.x, q.y }); it.tagged.push_back(q.tags || held.count(id)); }
+			items.push_back(std::move(it));
+		}
+		curves.build(items, o.smooth_segment);
+		for (auto &[id, at] : curves.moved) { Pt &q = pool[P(id)]; q.x = at.x; q.y = at.y; }
+	}
+
+	std::vector<Piece> roads, paths, rails, crossings;
+	for (auto &[w, c] : classified) {
+		if (c.kind == WayKind::Area) {
+			Pts poly = clip_polygon(ring2d({ w->nodes.begin(), w->nodes.end() - 1 }), half);
+			if (poly.size() >= 3) net.areas.push_back({ std::move(poly), {}, { 'w', w->id, &w->tags }, c.cls, c.material, c.island });
+			continue;
+		}
+		// Clip to the square; a cut gets a point of its own.
+		std::vector<std::vector<int>> parts;
+		std::vector<int> cur;
+		std::vector<int> line;
+		const int gr = group_of(*w, c);
+		for (size_t i = 0; i < w->nodes.size(); i++) {
+			const int64_t id = w->nodes[i];
+			if (gr >= 0 && i > 0) {
+				const int64_t prev = w->nodes[i - 1];
+				auto it = curves.points[gr].find({ std::min(prev, id), std::max(prev, id) });
+				if (it != curves.points[gr].end()) {
+					const std::vector<V2> &q = it->second;
+					for (size_t k = 0; k < q.size(); k++) { const V2 v = q[prev < id ? k : q.size() - 1 - k]; line.push_back(make(v.x, v.y)); }
+				}
+			}
+			line.push_back(P(id));
+		}
+		for (size_t i = 0; i + 1 < line.size(); i++) {
+			const int ia = line[i], ib = line[i + 1];
+			const Pt a = pool[ia], b = pool[ib];
+			double t0, t1;
+			if (!clip_segment(a, b, half, t0, t1)) { if (!cur.empty()) { parts.push_back(cur); cur.clear(); } continue; }
+			auto at = [&](double t) { return make(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t); };
+			if (cur.empty()) cur = { t0 > 1e-9 ? at(t0) : ia };
+			else if (t0 > 1e-9) { parts.push_back(cur); cur = { at(t0) }; }
+			if (t1 < 1 - 1e-9) { cur.push_back(at(t1)); parts.push_back(cur); cur.clear(); }
+			else cur.push_back(ib);
+		}
+		if (!cur.empty()) parts.push_back(cur);
+		for (auto &part : parts) {
+			if (part.size() < 2) continue;
+			Piece pc;
+			if (step > 0) {                     // no segment longer than `step`
+				pc.at.push_back(part[0]);
+				for (size_t i = 0; i + 1 < part.size(); i++) {
+					const Pt a = pool[part[i]], b = pool[part[i + 1]];
+					const int n = int(std::ceil(dist(a, b) / step));
+					for (int k = 1; k < n; k++) pc.at.push_back(make(a.x + ((b.x - a.x) * k) / n, a.y + ((b.y - a.y) * k) / n));
+					pc.at.push_back(part[i + 1]);
+				}
+			} else pc.at = part;
+			pc.way = w;
+			pc.bridge = is_bridge(w->tags);
+			const double ly = parse_int(w->tags["layer"]);
+			pc.layer = std::isnan(ly) ? 0 : int(ly);
+			switch (c.kind) {
+				case WayKind::Road: pc.prof = road_profile(*w, c.cls, o); pc.prof_rev = flip_profile(pc.prof); pc.key = road_key(pc.prof); pc.key_rev = road_key(pc.prof_rev); roads.push_back(std::move(pc)); break;
+				case WayKind::Path: pc.prof = pc.prof_rev = path_profile(*w, c.cls, o); pc.key = pc.key_rev = path_key(pc.prof); paths.push_back(std::move(pc)); break;
+				case WayKind::Rail: pc.prof = pc.prof_rev = rail_profile(*w); pc.key = pc.key_rev = rail_key(pc.prof); pc.rail = true; rails.push_back(std::move(pc)); break;
+				default: pc.style = c.style; pc.width = parse_length(w->tags["width"]).value_or(o.crossing_width); crossings.push_back(std::move(pc));
+			}
+		}
+	}
+
+	// Multipolygons: squares with holes, area:highway relations, buildings.
+	for (const Relation &r : osm.relations) {
+		if (r.tags["type"] != "multipolygon") continue;
+		const WayKind c = r.tags["building"] ? WayKind() : area_kind(r.tags);
+		if (!r.tags["building"] && (c.kind == WayKind::None || !o.include_areas)) continue;
+		std::vector<std::vector<int64_t>> outer, inner;
+		for (const Member &m : r.members) {
+			const Way *w = m.way ? osm.way(m.ref) : nullptr;
+			if (!w) continue;
+			auto &to = m.role == "inner" ? inner : outer;
+			to.emplace_back();
+			for (int64_t id : w->nodes) if (osm.nodes.has(id)) to.back().push_back(id);
+		}
+		const Rings outers = assemble_rings(outer, ring2d), inners = assemble_rings(inner, ring2d);
+		for (const Pts &q : outers) {
+			Rings holes;
+			for (const Pts &h : inners) if (point_in_ring(h[0], q)) holes.push_back(h);
+			if (r.tags["building"]) {
+				Pt m;
+				for (const Pt &p : q) { m.x += p.x / double(q.size()); m.y += p.y / double(q.size()); }
+				net.building_centres.push_back(m);
+				if (std::fabs(m.x) > half || std::fabs(m.y) > half || underground(r.tags)) continue;
+				net.footprints.push_back({ q, std::move(holes), &r.tags, { 'r', r.id, &r.tags }, false, "" });
+				continue;
+			}
+			Rings cut;
+			for (const Pts &h : holes) { Pts x = clip_polygon(h, half); if (x.size() >= 3) cut.push_back(std::move(x)); }
+			Pts poly = clip_polygon(q, half);
+			if (poly.size() >= 3) net.areas.push_back({ std::move(poly), std::move(cut), { 'r', r.id, &r.tags }, c.cls, c.material, c.island });
+		}
+	}
+
+	std::vector<Piece *> all;
+	for (auto *l : { &roads, &paths, &rails, &crossings }) for (Piece &p : *l) all.push_back(&p);
+	compute_heights(all, pool, terrain, o);
+
+	// Per road node: widest half-width and local direction (for paths and crossings there).
+	for (const Piece &rp : roads) {
+		const double hw = jmax(rp.prof.hwL, rp.prof.hwR);
+		const int n = int(rp.at.size());
+		for (int i = 0; i < n; i++) {
+			const Pt &p = pool[rp.at[i]], &a = pool[rp.at[std::max(0, i - 1)]], &b = pool[rp.at[std::min(n - 1, i + 1)]];
+			const V2 t = norm(b.x - a.x, b.y - a.y);
+			if (RoadInfo *cur = net.road_info.find(p.id)) { cur->count++; if (hw > cur->hw) { cur->hw = hw; cur->tx = t.x; cur->ty = t.y; } }
+			else net.road_info[p.id] = { hw, t.x, t.y, p.h, 1, i > 0 && i < n - 1 };
+		}
+	}
+	auto on_road = [&](int64_t id) { return net.road_info.has(id); };
+	build_graph(roads, pool, [](int64_t) { return false; }, net.road);
+	build_graph(paths, pool, on_road, net.path);
+	build_graph(rails, pool, on_road, net.rail);
+	mark_embedded(net.rail, net.road);
+	resolve_sidewalks(net.road, paths, pool, has_buildings ? &net.building_centres : nullptr, o);
+
+	for (const Piece &c : crossings) {
+		Crossing x{ {}, c.way, c.style, c.width, c.bridge, c.layer };
+		for (int i : c.at) { x.pts.push_back(pool[i]); net.crossing_way_nodes.insert(pool[i].id); }
+		net.crossings.push_back(std::move(x));
+	}
+	// Crossings mapped only as nodes on roads.
+	if (o.crossings) for (auto &[id, info] : net.road_info) {
+		if (id < 0 || net.crossing_way_nodes.count(id)) continue;
+		const Node *n = osm.nodes.find(id);
+		if (!n || n->tags["highway"] != "crossing") continue;
+		const Junction *j = net.road.junctions.find(id);
+		if (j && j->ends.size() != 2) continue;
+		std::string style = crossing_style(n->tags);
+		if (style == "none") continue;
+		const Pt &p = pool[P(id)];
+		net.crossing_nodes.push_back({ id, p.x, p.y, info.h, info.hw, info.tx, info.ty, style, &n->tags });
+	}
+}
+
+// ---------- junctions (junction.js) ----------
+namespace {
+constexpr double ANG_STRAIGHT = (165 * PI) / 180, ACUTE = (30 * PI) / 180, MEDIAN_TRIM = 3;
+double arc_points(const Pt &C, V2 di, V2 dj, double phi, double r, Pts &out) {
+	const double half = phi / 2, t = r / fd::tan(half);
+	if (r < 0.15) { out = { pt(C.x, C.y) }; return 0; }
+	const Pt T1 = pt(C.x + di.x * t, C.y + di.y * t), T2 = pt(C.x + dj.x * t, C.y + dj.y * t);
+	double bx = di.x + dj.x, by = di.y + dj.y;
+	const double bl = jhypot(bx, by);
+	bx /= bl; by /= bl;
+	const double oc = r / fd::sin(half), ox = C.x + bx * oc, oy = C.y + by * oc, a1 = fd::atan2(T1.y - oy, T1.x - ox), sweep = PI - phi;
+	const int n = int(jmax(2, std::ceil(sweep / (PI / 14))));
+	out.clear();
+	for (int k = 0; k <= n; k++) { const double a = a1 - (sweep * k) / n; out.push_back(pt(ox + fd::cos(a) * r, oy + fd::sin(a) * r)); }
+	out[0] = T1; out[n] = T2;
+	return t;
+}
+} // namespace
+
+Solution solve_junction(double jx, double jy, const std::vector<EndDesc> &ends) {
+	const int n = int(ends.size());
+	Solution s;
+	std::vector<double> ang;
+	for (int i = 0; i < n; i++) { ang.push_back(fd::atan2(ends[i].dir.y, ends[i].dir.x)); s.order.push_back(i); s.trims.push_back(ends[i].min_trim); }
+	std::stable_sort(s.order.begin(), s.order.end(), [&](int p, int q) { return ang[p] < ang[q]; });
+	if (n < 2) return s;
+	auto &trims = s.trims;
+	for (int k = 0; k < n; k++) {
+		const int i = s.order[k], j = s.order[(k + 1) % n];
+		const EndDesc &ei = ends[i], &ej = ends[j];
+		double phi = ang[j] - ang[i];
+		if (k == n - 1) phi += 2 * PI;
+		const V2 di = ei.dir, dj = ej.dir, ni{ -di.y, di.x };
+		s.corners.push_back({ i, j, phi });
+		Corner &c = s.corners.back();
+		auto median = [&] {
+			c.type = Corner::Median;
+			trims[i] = jmax(trims[i], jmin(MEDIAN_TRIM, ei.max_trim));
+			trims[j] = jmax(trims[j], jmin(MEDIAN_TRIM, ej.max_trim));
+		};
+		if (phi < ACUTE) { median(); continue; }
+		if (phi < ANG_STRAIGHT) {
+			const double sn = fd::sin(phi), cs = fd::cos(phi);
+			auto meet = [&](double wi, double wj) { return V2{ (wj + wi * cs) / sn, (wi + wj * cs) / sn }; };
+			const V2 m = meet(ei.hwL, ej.hwR);
+			const double a = m.x, b = m.y;
+			if (a >= 0 && b >= 0 && a <= ei.max_trim && b <= ej.max_trim) {
+				const Pt C = pt(jx + di.x * a + ni.x * ei.hwL, jy + di.y * a + ni.y * ei.hwL);
+				const double tan = fd::tan(phi / 2), t_max = jmin(ei.max_trim - a, ej.max_trim - b), r = jmin(jmin(ei.r, ej.r), jmax(0, t_max) * tan);
+				const double at = arc_points(C, di, dj, phi, r, c.arc);
+				c.type = Corner::Fillet;
+				c.r = r;
+				trims[i] = jmax(trims[i], a + at);
+				trims[j] = jmax(trims[j], b + at);
+				if (ei.swL > 0 || ej.swR > 0) {
+					const double wa = ei.swL != 0 ? ei.swL : ej.swR, wb = ej.swR != 0 ? ej.swR : ei.swL;
+					const V2 q = meet(ei.hwL + wa, ej.hwR + wb);
+					const double ro = jmax(0, r - (wa + wb) / 2), to = ro / tan;
+					if (q.x >= 0 && q.y >= 0 && q.x + to <= ei.max_trim && q.y + to <= ej.max_trim) {
+						arc_points(pt(jx + di.x * q.x + ni.x * (ei.hwL + wa), jy + di.y * q.x + ni.y * (ei.hwL + wa)), di, dj, phi, ro, c.outer);
+						c.has_outer = c.sidewalk = true;
+						c.wa = wa; c.wb = wb;
+						trims[i] = jmax(trims[i], q.x + to);
+						trims[j] = jmax(trims[j], q.y + to);
+					}
+				}
+				continue;
+			}
+			if (a > ei.max_trim || b > ej.max_trim) { median(); continue; }
+		}
+		if (ei.swL > 0 && ej.swR > 0) { c.joint = true; c.wa = ei.swL; c.wb = ej.swR; }
+	}
+	for (int i = 0; i < n; i++) trims[i] = jmin(trims[i], ends[i].max_trim);
+	return s;
+}
+
+} // namespace osmcore::gen

@@ -1,0 +1,154 @@
+# Progress and handoff
+
+Live status of the Godot port. Read this first when you pick up the work on another machine.
+Plan: [godot-port-plan.md](godot-port-plan.md). Commands: [building.md](building.md). Original game:
+[reference.md](reference.md).
+
+Last updated: 2026-12-22.
+
+## Status by phase
+
+| Phase | State |
+|---|---|
+| 0 Spike | done. The extension runs in the single-threaded web export without special server headers |
+| 1 Content pipeline | done |
+| 2 World and rendering | done, compared with the original in software rendering only |
+| 3 Core logic in C++ | done, parity checks pass |
+| 4 Gameplay | done |
+| 5 Input and platforms | written; desktop input and touch tested by script, gamepad logic never with a real pad |
+| 6 Runtime generation | done. No box selection on a map |
+| 7 Release and CI | workflow in place, no release tagged |
+
+## Decisions (section 13 of the plan)
+
+These were open. They are defaults, not verdicts; change them if you disagree.
+
+1. **Generation at runtime:** on all platforms, next to baked maps.
+2. **Smallest Android device:** Android 7, arm64, 3 GB RAM, Vulkan or OpenGL ES 3; 30 frames a second is the target. Not measured.
+3. **Web edition:** the three.js version stays in `web/` as light edition and as the reference for the parity checks.
+4. **Godot:** 4.8 stable, pinned in CI.
+5. **Distribution:** GitHub releases and Pages. No store.
+
+## Where the port leaves the plan
+
+- **The generator is C++ (`godot/core/src/gen`) and does more than the original:** it smooths roads. Mappers leave
+  straight chords between nodes; roads, tracks and paths longer than 10 m (`MapMaker.SMOOTH`, `smooth_segment` in
+  `gen/model.h`, `--smooth` of the bake tool, 0 = off) get a curve through the mapped nodes. Junctions, crossings and
+  other mapped nodes stay where they are, the curve leaves the chord by about 1.5 m at most, long straights stay
+  straight. Sharp bends become arcs if nothing else uses the node. Corners tighter than the road is wide, and
+  chains of segments shorter than the threshold, stay as mapped.
+- On the web the generator runs in ten steps on the page's only thread; the page stands still during a step.
+- Tiles are read by a C++ glTF reader and merged into one surface per render pass, instead of `GLTFDocument`.
+- Vehicles and people are built in C++ (`godot/core/src/view`), so there is no `vehicles.glb`.
+- Textures are arrays with a look table instead of one material each.
+- Tests use a small runner of their own (`godot/tests/tests.gd`), not GUT.
+- Most interface nodes are created in code.
+- Vehicle headlights have a wider V shape than in the original (on request).
+
+## Verified
+
+- Traffic, people and rail in C++ equal the JavaScript: largest difference 5e-10 over 60 s (test town, Monaco, West Oakland).
+- Walk grid, collisions and paths: all of 180,000 queries equal on the test town. Stuttgart: 3 of 60,000 vehicle checks differ, at edges.
+- Player on foot and in vehicles: 253 of 254 reference runs within 5 cm; one walk is 10 cm off.
+- Generator without smoothing against the original, byte for byte: test town, West Oakland, Monaco (300 and 600 m),
+  Stuttgart (300, 450 m in left-hand traffic, 500 m), and a bundle with elevation and settings: no difference. Stuttgart 1 km:
+  one kerb vertex of 174 files is 0.2 mm off (a rounding tie).
+- Generator speed in the development container, 1 km around Stuttgart: 2.3 s, the original in Node 11 s.
+- 101 headless checks of the game.
+- Web export in headless Chromium: start, walk, touch on an emulated phone, generating a map.
+- The real services: search, download, elevation, generating and playing the market square of Tübingen
+  (`-- only=live`). Two of the three Overpass servers did not answer that day; the game went on to the third.
+- Night away from street lamps is nearly black in both editions. Next to lamps, dark areas are somewhat darker than
+  in the original, whose bloom spreads wider.
+- Loading the full Stuttgart map takes 1.5 s headless, a frame of script and simulation 0.4 ms.
+
+## Beyond the original: sound
+
+- `scripts/game/sound.gd`: engines by vehicle type and gear, tyres, skids, collisions by strength, steps, doors, shots,
+  explosions, sirens (two-tone, or a wail in English-speaking countries), trams and trains, the phone, rain, wind, thunder,
+  birds and crickets by season and hour. The ear is at the player. Drivers honk when the player blocks them.
+- `scripts/game/radio.gd`: five stations and a police band. Every vehicle has its station and the programmes run on while
+  nobody listens; police cars are tuned to the police. Own music: `.ogg` or `.mp3` files in `user://radio` (desktop:
+  `radio` in the game's data folder) appear as one more station.
+- Police chatter: when heat rises the dispatcher says the level, the crime, the vehicle and the heading, and a unit answers;
+  then sightings, lost contact, arrest, stand-down. The music gets quieter meanwhile.
+- Keys: H horn, I next station (the last step is off), J sound on or off. Gamepad: R3 horn, L3 station. Touch: two buttons
+  while driving. Volume and both switches are in the start menu.
+- The web build has one thread, so there are no bus effects and no generated streams; all sounds are plain files.
+
+## Beyond the original: people, ragdolls, weapons, crashes, story
+
+- People (`core/src/view/agent_view.cpp`, meshes in `scripts/traffic/traffic_view.gd`): rounded bodies with knees, elbows,
+  feet, neck, nose and hair; builds from slim to broad, short sleeves, skirts, coats, bags, rucksacks, phones; umbrellas in the
+  rain. `pose_of()` in `core/src/world/ragdoll.cpp` is the one skeleton for walking, running, sitting, aiming and falling.
+- Ragdolls (`core/src/world/ragdoll.cpp`): 13 joints, Verlet, against ground, walls and vehicles. People run over, shot or
+  blown up fall from the pose they were in, lie for 24 s and can be thrown again. So does the player when knocked out.
+- Crashes (`scripts/game/crash.gd`): impulses with mass, spin and friction. Struck cars slide, turn, hit the next one, knock
+  down poles and people. Above 3 m/s a car of the traffic leaves the simulation and stays where it ends up; it is cleared away
+  out of sight. Bodies lean in curves and dip when braking.
+- Weapons (`scripts/game/weapons.gd`, table `LIST`): fists, bat, pistol, submachine gun, shotgun, assault rifle, Molotov, grenade,
+  rocket launcher, flamethrower; first aid and body armour. They lie around the city (orange and green dots on the minimap).
+  Pistol and submachine gun work from the wheel. From heat 3 officers shoot.
+- Keys: 1 to 9 and 0 choose a weapon, the middle mouse button or ` (left of 1) takes the next one. Gamepad on foot: LB and RB. Touch: Arms.
+- Story: `godot/story/story.json` holds characters, factions and 19 missions in three acts with two decisions and two endings;
+  `scripts/game/story.gd` plays it, [story.md](story.md) is the readable script (`node tools/story-doc.mjs`). The phone asks who
+  is calling and shows the standing with every faction; `min` and `max` in a mission say which standing it needs, odd jobs
+  raise or lower it. "Odd jobs" are the jobs of the original. Needs classic mode. Progress is kept; the start menu can forget it.
+- `tests/people.tscn` draws a line-up of people, `-- limp=60` as ragdolls, `-- armed=rifle` the player with a weapon.
+
+## Beyond the original: menus
+
+- `scripts/ui/start_menu.gd` draws the main menu and the game menu in 1990s style: fat pixels (at least 304 x 240), an 8 x 8 font
+  (Press Start 2P, SIL OFL, `assets/fonts`), bevelled steel. Shaders `menu_back` (city from above, or the stopped game in blue),
+  `menu_logo`, `menu_tube` (scanlines). A page is a list of rows in `_build()`; a new option is one line there.
+- Escape, Start or Android's back button open the game menu, and the game stands still meanwhile. Options work at once, except
+  Christmas mode. Start used to stop the traffic, which is now only on P.
+- Pictures: `tests/shot.tscn -- menu=options out=...`, with `map=test-town` the game menu.
+
+## Beyond the original: comic effects
+
+- `scripts/ui/comic.gd`, a child of the Hud. `Sound.play` tells `Bus.heard` about every sound near the player, and the table `WORDS`
+  turns some into words where they happen: a new one is one line there. Banners become big words with a caption, "Wasted" and
+  "Busted" also print the picture in ink dots (`shaders/comic_ink`) and slow the clock (`Classic.pace()`). Stamps for the heat,
+  strokes at high speed, a camera that shakes. Option "Comic effects" (`comic`) turns it all off and brings the plain banners back.
+- Font Bangers (SIL OFL, `assets/fonts`). Pictures: `tests/shot.tscn -- map=test-town comic=wasted|busted|words|title|fast out=...`
+
+## Beyond the original: worlds that last
+
+- `scripts/game/save_game.gd`. A world is a city (map package), a seed and what happened there, one file in `user://worlds/`:
+  head (what the menu shows, with a picture) and state, as plain Variants, compressed. The previous version stays as `.bak`.
+- Kept: player and vehicle, money, health, heat, weapons and finds, story and standing (formerly global, `story.cfg`; the first world
+  takes it over), time, day, weather, and the differences of the city: parked cars moved, wrecked or taken, posts run over.
+- Not kept: the simulated traffic and people, police and gang units, a mission under way (its client calls again).
+- Saved every 30 s, on opening the menu, on missions and jobs, on leaving, closing or losing the focus. `#map=` and `#place=` start a
+  city without a world, which is not kept. A new thing to keep: `capture()` and `restore()`; use `get` with a default for older files.
+
+## Not verified: needs a real machine
+
+Everything so far ran in a container without a graphics card. In this order:
+
+1. **Frame rate and look on a real GPU**, Forward+ on `stuttgart`, day, night, rain and snow. Compare side by side with
+   `web/play.html` (serve `web/` with any static server). The colour grade of the Compatibility renderer was
+   matched by eye in software rendering.
+2. **Feel of the new things:** crash strength and spin, how far bodies fly, weapon damage, mission difficulty and time limits. All
+   numbers are first guesses (`crash.gd`, `weapons.gd` `LIST`, `story.json`). Then mouse aim, turning circle, camera. The numbers equal the original; only a person can say more.
+3. **Gamepad:** `godot/scripts/player/gamepad.gd` was only checked for its logic.
+4. **A phone:** install the APK, look at frame rate, memory, touch layout, the back button, the time to build a 600 m map.
+5. **Windows and macOS builds** were exported, never started. macOS builds are not notarised, so the first start needs a right click and Open.
+
+## Known gaps
+
+- Limbs of ragdolls do not collide with each other or with other bodies.
+- No selection of a rectangle on a map; places are squares around a point.
+- Engines, voices and music are synthesised; no one with ears has judged the mix yet. Real recordings can replace any file (`docs/building.md`).
+- `godot/bin/` has no macOS library; take `core-macos` from CI.
+
+## For the next session
+
+Everything is on the branch `claude/blissful-mendel-yly3xq`. Start with:
+
+```bash
+godot --headless --path godot res://tests/tests.tscn
+```
+
+It should end with `327 checks, 0 failed`. Then open the editor, press F5 and go through the list above.

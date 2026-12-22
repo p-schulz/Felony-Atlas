@@ -1,0 +1,77 @@
+// OsmMap: a map package in memory. The scripts feed it the package's files; it hands back
+// render meshes and answers questions about the ground.
+#pragma once
+#include "../world/map_data.h"
+#include <godot_cpp/classes/array_mesh.hpp>
+#include <godot_cpp/classes/ref.hpp>
+#include <godot_cpp/classes/ref_counted.hpp>
+#include <godot_cpp/variant/typed_array.hpp>
+
+namespace osmcore {
+
+class OsmMap : public godot::RefCounted {
+	GDCLASS(OsmMap, godot::RefCounted)
+public:
+	MapData d;
+
+	void begin(double half) { d.begin(half); poles.clear(); pole_of.clear(); areas.clear(); want_areas = false; }
+	// The look table of assets/textures/materials.json: name -> { index, pass (0 solid, 1 cut,
+	// 2 blend), su, sv (tiles per metre), unit, rect }, and the class index per group.
+	void set_materials(const godot::Dictionary &materials, const godot::Dictionary &groups);
+	bool set_features(const godot::PackedByteArray &json);
+	// One tile: returns { cast: ArrayMesh, flat: ArrayMesh, trees: ArrayMesh }, the ones that
+	// have surfaces. All materials of a render pass share one surface named after it (solid,
+	// cut, blend): CUSTOM0 holds the material (r) and class (g) index, UVs are in tiles.
+	godot::Dictionary add_tile(const godot::PackedByteArray &glb);
+	bool finish(const godot::PackedByteArray &objects, const godot::PackedByteArray &traffic);
+	void build_nav(const godot::PackedFloat64Array &parked);        // x, y, yaw, L, W per car
+
+	// Ground and collisions (world frame: x east, y north, h up).
+	double height(double x, double y, double ref, double climb) const { return d.grid.height(x, y, ref, climb); }
+	bool blocked(double x, double y, double h, double head, double step, double rad) { return d.grid.blocked(x, y, h, head, step, rad); }
+	// 0 free, 1 blocked. With smash, poles that give way do not block; take them with smashed().
+	bool car_blocked(double x, double y, double yaw, double L, double W, double h, double H, bool smash);
+	godot::PackedInt32Array smashed() const { return hit; }
+	bool is_lamp(int shape) const;
+	bool knock_down(int shape, double vx, double vy, double speed) { return d.grid.knock_down(shape, vx, vy, speed); }
+	int knock_near(double x, double y, double r, double speed) { return d.grid.knock_near(x, y, r, speed); }
+	godot::Array take_fallen();
+	// Takes the triangles of a pole out of the tiles and returns them as a mesh around its foot.
+	// (empty when there is nothing left of it).
+	godot::Ref<godot::ArrayMesh> detach(int feature, double x, double y, double h, double r);
+
+	// For drawing a minimap (world/map_painter.gd), points as (x, -y). Ask for the areas before the tiles.
+	void collect_areas() { want_areas = true; }
+	godot::Dictionary take_areas();                                 // material -> triangles
+	godot::PackedByteArray block_mask() const;                      // n x n, 255 where something stands, north row first
+	godot::Array lines(int kind) const;                             // 0 lanes, 1 the other vehicle paths, 2 sidewalks, 3 crosswalks
+
+	// Navigation.
+	godot::PackedVector2Array nav_path(double ax, double ay, double bx, double by);
+	bool nav_clear(double ax, double ay, double bx, double by) const { return d.nav.clear(ax, ay, bx, by); }
+	bool nav_free(double x, double y) const { const int k = d.nav.cell_of(x, y); return k >= 0 && d.nav.cost[k] > 0; }
+
+	// Streets.
+	int lane_count() const { return int(d.lanes.size()); }
+	int near_lane(double x, double y, double r, bool named) const { return d.near_lane(x, y, r, named); }
+	godot::Dictionary lane(int i) const;
+	godot::PackedFloat32Array walk_nodes() const;
+	int head_count() const { return int(d.graph.heads.size()); }
+
+protected:
+	static void _bind_methods();
+
+private:
+	struct Look { int index = 0, pass = 0; float su = 1, sv = 1; bool unit = false; float rect[4] = { 0, 0, 1, 1 }; };
+	std::unordered_map<std::string, Look> looks;
+	std::unordered_map<std::string, int> groups;
+	// Poles in the static meshes: a copy of their triangles, so they can be taken out.
+	struct Pole { godot::Ref<godot::ArrayMesh> mesh; int surface; std::vector<float> pos, nrm, uv; std::vector<uint8_t> custom; std::vector<int> vertex; };
+	std::vector<Pole> poles;
+	std::unordered_map<int, std::vector<int>> pole_of;
+	godot::PackedInt32Array hit;
+	bool want_areas = false;
+	std::unordered_map<std::string, std::vector<float>> areas;
+};
+
+} // namespace osmcore

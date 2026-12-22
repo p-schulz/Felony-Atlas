@@ -1,0 +1,19 @@
+# Godot
+godot/.godot/
+godot/android/
+*.import.tmp
+godot/export/
+godot/bin/*.a
+godot/bin/*.exp
+godot/bin/*.lib
+# Native build
+godot/core/build/
+godot-cpp/
+.sconsign.dblite
+*.o
+*.os
+# Web edition
+node_modules/
+web/tests/out/
+.DS_Store
+build/
