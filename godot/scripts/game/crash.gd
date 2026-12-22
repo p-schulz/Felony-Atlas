@@ -3,7 +3,7 @@ class_name Crash
 ## hit off centre, and slide until the tyres stop them. A vehicle of the traffic that is struck
 ## hard leaves the simulation and stays where it ends up; out of sight it is cleared away later.
 
-const MASS := { "car": 1400.0, "van": 2200.0, "bus": 11000.0, "truck": 9000.0, "tank": 45000.0 }
+const MASS := { "car": 1400.0, "van": 2200.0, "bus": 11000.0, "truck": 9000.0, "tank": 45000.0, "motorcycle": 290.0, "bicycle": 95.0, "scooter": 92.0 }   # two-wheelers with their rider
 const TAP := 3.0                   # m/s: slower knocks do not take a car out of the traffic
 const BOUNCE := 0.22
 const RUB := 0.35                  # friction between bodywork
@@ -14,6 +14,7 @@ class Moving:
 	var spin := 0.0                # rad/s
 	var fall := 0.0
 	var hurt := -9.0
+	var lie := 0.0                 # two-wheelers: which side they fall on
 
 var bodies: Array[Moving] = []
 var drivers := {}                  # CarBody -> the PlayerBody that moves it
@@ -33,6 +34,7 @@ func kick(c: CarBody, dv: Vector2, dspin: float) -> void:
 	if drivers.has(c):
 		var d: PlayerBody = drivers[c]
 		d.vx += dv.x; d.vy += dv.y; d.spin = clampf(d.spin + dspin, -5.0, 5.0); d.bump = 0.0
+		d.jolt = maxf(d.jolt, dv.length())
 		return
 	var m: Moving = _of.get(c)
 	if m == null:
@@ -41,15 +43,29 @@ func kick(c: CarBody, dv: Vector2, dspin: float) -> void:
 			Game.traffic.remove_vehicle(c)
 			c.settle(); c.out = 0.0; c.brake = 1
 			Game.parked.add(c)
-			_shunted.append({ "car": c, "at": Game.now })
+			forget_later(c)
 		m = Moving.new()
 		m.car = c
 		var was := motion(c)
+		if c.rider: _unseat(c, Vector2(was.x, was.y), dv)
 		m.v = Vector2(was.x, was.y)
 		c.curb = false; c.loose = true
 		bodies.append(m); _of[c] = m
 	m.v += dv
 	m.spin = clampf(m.spin + dspin, -6.0, 6.0)
+
+func forget_later(c: CarBody) -> void: _shunted.append({ "car": c, "at": Game.now })
+## A two-wheeler falls on its side.
+func topple(c: CarBody) -> void:
+	var m: Moving = _of.get(c)
+	if m: m.lie = 1.0 if m.spin > 0.0 else -1.0
+	else: c.roll = 1.35
+## The rider of a two-wheeler of the traffic goes flying.
+func _unseat(c: CarBody, v: Vector2, dv: Vector2) -> void:
+	c.rider = 0
+	Game.classic.unseat(c, v, dv)
+## How hard it counts for posts and props: a bicycle fells no lamp post.
+static func force(c: CarBody, speed: float) -> float: return speed * PlayerBody.SPECS.get(c.type, {}).get("push", 1.0)
 
 ## a hits b; p: CarBody.push_apart's answer for a against b. Returns what a gets (x, y: change of
 ## velocity, z: of spin); b is kicked. w: how much of the overlap b gives way.
@@ -89,7 +105,9 @@ func strike(a: CarBody, va: Vector3, b: CarBody, p: PackedFloat64Array) -> Vecto
 func seats(list: Dictionary) -> void:
 	drivers = list
 	for m in bodies.duplicate(): if drivers.has(m.car) or not Game.parked.has(m.car): _drop(m)
-func _drop(m: Moving) -> void: bodies.erase(m); _of.erase(m.car); m.car.roll = 0.0
+func _drop(m: Moving) -> void:
+	bodies.erase(m); _of.erase(m.car)
+	m.car.roll = 0.0 if m.lie == 0.0 else 1.35 * m.lie
 
 func update(dt: float) -> void:
 	for m: Moving in bodies.duplicate():
@@ -101,7 +119,7 @@ func update(dt: float) -> void:
 		if Game.traffic and sp > 3.0:
 			for q: PedBody in Game.traffic.peds_near(m.car.x, m.car.y, 8.0):
 				if m.car.distance_to_point(q.x + q.ox, q.y + q.oy) < 0.25: Game.classic.knockdown(q, q.x - m.v.x, q.y - m.v.y, false, sp / 7.0)
-		if sp < 0.12 and absf(m.spin) < 0.06 and m.fall == 0.0: m.car.v = 0.0; _drop(m)
+		if sp < 0.12 and absf(m.spin) < 0.06 and m.fall == 0.0 and (m.lie == 0.0 or absf(m.car.roll) > 1.3): m.car.v = 0.0; _drop(m)
 	for q: Dictionary in _shunted.duplicate():
 		var c: CarBody = q.car
 		if c.used or c.wreck or not Game.parked.has(c): _shunted.erase(q); continue
@@ -117,23 +135,25 @@ func _slide(m: Moving, dt: float, near: Array[CarBody]) -> void:
 		fwd = move_toward(fwd, 0.0, (2.2 if not c.wreck else 6.0) * grip * dt)
 		lat = move_toward(lat, 0.0, 7.5 * grip * dt)
 		m.spin = move_toward(m.spin * exp(-0.8 * dt), 0.0, 2.4 * grip * dt)
-	c.roll = lerpf(c.roll, clampf(-lat * 0.02, -0.09, 0.09), minf(1.0, dt * 8.0))
+	if c.is_two_wheeled() and m.lie == 0.0 and m.v.length() + absf(m.spin) > 0.8: m.lie = 1.0 if lat < 0.0 else -1.0
+	c.roll = move_toward(c.roll, 1.35 * m.lie, dt * 4.5) if m.lie != 0.0 else lerpf(c.roll, clampf(-lat * 0.02, -0.09, 0.09), minf(1.0, dt * 8.0))
 	m.v = u * fwd - u.orthogonal() * lat
 	var x := c.x + m.v.x * dt
 	var y := c.y + m.v.y * dt
 	var yaw := c.yaw + m.spin * dt
 	var sp := m.v.length()
+	var push := force(c, sp)
 	var map := Game.map
-	if map.car_blocked(x, y, yaw, c.L, c.W, c.h, c.H, sp) and not map.car_blocked(c.x, c.y, c.yaw, c.L, c.W, c.h, c.H, sp):
-		if not map.car_blocked(x, y, c.yaw, c.L, c.W, c.h, c.H, sp): yaw = c.yaw; m.spin *= -0.3
+	if map.car_blocked(x, y, yaw, c.L, c.W, c.h, c.H, push) and not map.car_blocked(c.x, c.y, c.yaw, c.L, c.W, c.h, c.H, push):
+		if not map.car_blocked(x, y, c.yaw, c.L, c.W, c.h, c.H, push): yaw = c.yaw; m.spin *= -0.3
 		else:
 			yaw = c.yaw
-			if not map.car_blocked(x, c.y, yaw, c.L, c.W, c.h, c.H, sp): y = c.y; m.v = Vector2(m.v.x * 0.8, m.v.y * -0.25)
-			elif not map.car_blocked(c.x, y, yaw, c.L, c.W, c.h, c.H, sp): x = c.x; m.v = Vector2(m.v.x * -0.25, m.v.y * 0.8)
+			if not map.car_blocked(x, c.y, yaw, c.L, c.W, c.h, c.H, push): y = c.y; m.v = Vector2(m.v.x * 0.8, m.v.y * -0.25)
+			elif not map.car_blocked(c.x, y, yaw, c.L, c.W, c.h, c.H, push): x = c.x; m.v = Vector2(m.v.x * -0.25, m.v.y * 0.8)
 			else: x = c.x; y = c.y; m.v *= -0.25
 			m.spin += randf_range(-0.6, 0.6) * minf(1.0, sp / 8.0)
 			_bang(m, sp - m.v.length())
-	map.car_blocked(x, y, yaw, c.L, c.W, c.h, c.H, sp)
+	map.car_blocked(x, y, yaw, c.L, c.W, c.h, c.H, push)
 	for s in map.smashed():
 		var k := map.drag(s)
 		if map.knock_down(s, m.v.x, m.v.y, sp): m.v *= k

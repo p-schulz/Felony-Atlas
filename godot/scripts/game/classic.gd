@@ -3,7 +3,7 @@ class_name Classic
 ## streets and officers who arrest on foot, a pistol, vehicle damage with burning wrecks,
 ## people who are knocked down and fade, health, and a tank parked somewhere on the map.
 
-const HP := { "car": 260.0, "van": 320.0, "bus": 520.0, "truck": 520.0, "tank": 2500.0 }
+const HP := { "car": 260.0, "van": 320.0, "bus": 520.0, "truck": 520.0, "tank": 2500.0, "motorcycle": 110.0, "bicycle": 45.0, "scooter": 45.0 }
 const POLICE_HP := 340.0
 const WITNESS := 45.0              # police within this distance see a crime
 const TANK_HINT := 45.0            # seconds the arrow points to the tank
@@ -318,13 +318,29 @@ func damage(c: CarBody, amount: float, cause := "shot") -> void:
 	c.hp -= amount
 	if (cause == "shot" or cause == "blast") and c.police and _t - c.crime_at > 3.0: c.crime_at = _t; crime("police", c.x, c.y)
 	if c.hp <= 0.0 and c.burn <= 0.0:
+		if c.type in ["bicycle", "scooter"]: _scrap(c); return
 		var mine := c == Game.player.car
 		c.hp = 0.0
 		c.burn = 4.0 if mine else 2.2
 		c.siren = false
 		burning.append(c)
 		if mine: Bus.say("self", "It's on fire. Get out, now.", true)
+## Nothing in it burns: it is just bent.
+func _scrap(c: CarBody) -> void:
+	c.hp = 0.0; c.wreck = true; c.lights_off = true; c.loose = true; c.curb = false
+	Game.sound.play("pole", c.x, c.y, c.h, -6.0, 1.4)
+	if c == Game.player.car: Game.player.jolt = 99.0
+## Someone comes off a two-wheeler of the traffic. v: how it rode, dv: the blow.
+func unseat(c: CarBody, v: Vector2, dv: Vector2) -> void:
+	var o := PedBody.new()
+	o.id = c.id; o.shirt = c.id & 7; o.size = Game.size; o.ride = 1; o.gait = c.gait
+	o.place(c.x, c.y, c.h, c.yaw)
+	o.go_limp(Vector3(v.x, v.y, 0.0), Vector3(dv.x * 0.5, dv.y * 0.5, 1.2 + minf(3.0, dv.length() * 0.2)), 0.9)
+	downed.append({ "ped": o, "t": 0.0, "power": minf(2.0, dv.length() / 7.0), "pool": false, "fire": 0.0, "player": false })
+	while downed.size() > BODY_MAX: downed.pop_front()
+	Game.sound.play("body", c.x, c.y, c.h + 0.5, -4.0)
 func _wreck(c: CarBody) -> void:
+	if c.rider == 1: c.rider = 0; unseat(c, Vector2.from_angle(c.yaw) * c.v, Vector2.from_angle(randf() * TAU) * 6.0)
 	c.wreck = true; c.lights_off = true; c.siren = false; c.brake = 0; c.v = 0.0; c.burn = 0.0
 	if c.is_simulated():
 		# It leaves the simulation and stays where it is.
@@ -391,8 +407,9 @@ func knockdown(q: PedBody, fx: float, fy: float, officer := false, power := 1.0,
 		Game.traffic.scare(x, y, 30.0, 10.0)
 	if Settings.get_value("blood"): Game.blood.hit(x, y, q.h, u.x, u.y, power, false)
 	var o := PedBody.new()
-	o.id = q.id; o.size = q.size; o.state = q.state if q.state != 3 else 1; o.gait = q.gait; o.pace = q.pace; o.shirt = q.shirt; o.shirt_hex = q.shirt_hex; o.scale = q.scale
+	o.id = q.id; o.size = q.size; o.state = q.state if q.state != 3 else 1; o.gait = q.gait; o.pace = q.pace; o.shirt = q.shirt; o.shirt_hex = q.shirt_hex; o.scale = q.scale; o.ride = q.ride
 	o.place(x, y, q.h, q.yaw)
+	if q.ride == 3: Game.leave_scooter(q, x, y, u * minf(power, 2.0) * 3.0)
 	_limp(o, u, power, at_h, burning)
 	stats.knockdowns += 1
 	Game.sound.play("body", x, y, q.h + 0.5, -4.0 + 2.0 * power)
@@ -502,7 +519,10 @@ func bust(kind: String) -> void:
 	var arrest := kind == "arrest"
 	if not arrest:
 		var p := Game.player
-		if p.mode == PlayerBody.FOOT:
+		if p.mode == PlayerBody.CAR and p.car.is_two_wheeled(): Game.tumble.start(p.before, Vector3(0, 0, 1.0), 1.0, 9.0)
+		if Game.tumble.active:
+			downed.append({ "ped": Game.tumble.give(), "t": 0.0, "power": 1.0, "pool": false, "fire": 0.0, "player": true })
+		elif p.mode == PlayerBody.FOOT:
 			var o := PedBody.new()
 			o.id = p.ped.id; o.size = p.ped.size; o.state = p.ped.state; o.gait = p.ped.gait; o.pace = p.ped.pace; o.shirt_hex = p.ped.shirt_hex; o.scale = 1.0
 			o.place(p.x, p.y, p.h, p.yaw)
@@ -515,6 +535,7 @@ func bust(kind: String) -> void:
 	Bus.banner.emit("Busted" if arrest else "Wasted", ("%s %s" % ["Fine" if arrest else "Hospital bill", Game.money_text(fine)]) if fine else "", "busted" if arrest else "wasted")
 func _respawn() -> void:
 	var p := Game.player
+	Game.tumble.give()
 	if p.mode == PlayerBody.CAR:
 		var c := p.car
 		c.lights_off = true; c.loose = true; c.curb = false; c.v = 0.0
@@ -547,7 +568,7 @@ func update(dt: float) -> void:
 		burning.erase(c)
 		var inside := driving and p.car == c
 		_wreck(c)
-		if inside: bust("knockout")
+		if inside and p.car == c: bust("knockout")
 	for c: CarBody in smoking.duplicate():
 		c.smoke -= dt
 		if Game.rng.randf() < dt * 2.5: Game.fx.smoke(c.x, c.y, c.h + 1.0, 0.6, 2.2)

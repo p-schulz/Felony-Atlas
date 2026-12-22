@@ -17,7 +17,8 @@ namespace osmcore {
 constexpr double DT = 0.1;
 
 struct VehicleType { double L0, L1, W, H, a, b, T, s0; };
-extern const VehicleType VEHICLE_TYPES[4];
+extern const VehicleType VEHICLE_TYPES[5];
+inline const VehicleType &vehicle_type(VType t) { return VEHICLE_TYPES[t == VType::Motorcycle ? 4 : int(t)]; }
 extern const uint32_t CAR_COLOURS[10];
 
 struct Vehicle : Body {
@@ -59,6 +60,9 @@ struct SimOptions {
 	bool jaywalk = true, vehicles = true, peds = true;
 	int max_vehicles = 1200, max_peds = 1500;
 	double focus_x = 0, focus_y = 0, focus_r = 0;
+	// Not in the reference, which has neither: the share of motorcycles among the cars and of
+	// e-scooters among the walkers.
+	double motorcycles = 0, scooters = 0;
 	double size = 1;                            // of road vehicles and people; what runs on rails keeps its own
 };
 

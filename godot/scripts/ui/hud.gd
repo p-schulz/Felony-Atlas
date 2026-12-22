@@ -149,7 +149,7 @@ func refresh() -> void:
 	var p := Game.player
 	var k := Game.classic
 	if p.mode == PlayerBody.CAR:
-		_mode.text = "Driving · " + ("police car" if p.car.police else p.car.type)
+		_mode.text = ("Riding · " if p.car.is_two_wheeled() else "Driving · ") + ("police car" if p.car.police else Game.type_name(p.car.type))
 		_speed.text = "%d km/h" % roundi(p.speed() * 3.6)
 	else: _mode.text = "On foot"
 	_speed.visible = p.mode == PlayerBody.CAR

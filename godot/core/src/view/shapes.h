@@ -8,11 +8,12 @@
 namespace osmcore {
 
 struct VehiclePart {
-	enum Mat : uint8_t { Paint, Cabin, Glass, Dark, Wheel, Tail, Head } mat;
+	enum Mat : uint8_t { Paint, Cabin, Glass, Dark, Wheel, Tail, Head, Hoop } mat;   // Hoop: a ring, for spoked wheels
 	enum Slot : uint8_t { NoSlot, BodyColour, Cargo, SirenL, SirenR } slot;
 	float x, y, z, sx, sy, sz;
 	float cells[4];
 	bool turret;
+	float tilt = 0;                             // about z, nose up
 };
 
 void vehicle_shape(const Body &v, std::vector<VehiclePart> &out);

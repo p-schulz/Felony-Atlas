@@ -2,11 +2,12 @@
 
 namespace osmcore {
 
-const VehicleType VEHICLE_TYPES[4] = {
+const VehicleType VEHICLE_TYPES[5] = {
 	{ 4.3, 4.9, 1.8, 1.45, 1.7, 2.4, 1.15, 2.0 },
 	{ 5.1, 5.6, 2.0, 2.05, 1.4, 2.4, 1.3, 2.0 },
 	{ 12, 12, 2.55, 3.1, 1.0, 2.0, 1.5, 2.5 },
 	{ 8.6, 9.4, 2.5, 3.4, 0.9, 2.0, 1.6, 2.5 },
+	{ 2.1, 2.2, 0.8, 1.15, 2.4, 2.8, 1.1, 2.0 },
 };
 const uint32_t CAR_COLOURS[10] = { 0xe8e8e8, 0x1d1f22, 0x9aa0a6, 0x5b6168, 0x2c4a7a, 0x8c1c1c, 0xd8d2c4, 0x3a5a40, 0x6b4f3a, 0x1f6fb2 };
 
@@ -288,16 +289,18 @@ VType TrafficSim::pick_type(const Path &L) {
 	const double r = rng();
 	if (L.rank >= 6 && r < 0.04) return VType::Bus;
 	if (L.rank >= 5 && r < 0.10) return VType::Truck;
+	if (r > 1 - o.motorcycles) return VType::Motorcycle;
 	return r < 0.22 ? VType::Van : VType::Car;
 }
 Vehicle *TrafficSim::make_vehicle(VType type, int link, double s) {
-	const VehicleType &ty = VEHICLE_TYPES[int(type)];
+	const VehicleType &ty = vehicle_type(type);
 	veh_store.push_back(std::make_unique<Vehicle>());
 	Vehicle *v = veh_store.back().get();
 	v->L = (ty.L0 + (ty.L1 - ty.L0) * rng()) * o.size;
 	v->id = next_id++; v->type = type; v->W = ty.W * o.size; v->H = ty.H * o.size; v->ty = &ty;
 	v->f = 0.9 + 0.22 * rng();
 	v->color = type == VType::Bus ? 0xd8b21e : type == VType::Truck ? TRUCK_COLOURS[int(rng() * 4)] : CAR_COLOURS[int(rng() * 10)];
+	v->rider = type == VType::Motorcycle ? 1 : 0;
 	v->link = link; v->s = v->odo = s;
 	vehicles.push_back(v);
 	occ[link].push_back(v);
@@ -370,7 +373,7 @@ void TrafficSim::spawn_vehicles() {
 		if (has_focus && !in_focus(L.pts[0], L.pts[1])) continue;      // map edge far from the player
 		if (rng() > L.source * dens * DT) continue;
 		const VType type = pick_type(L);
-		const VehicleType &ty = VEHICLE_TYPES[int(type)];
+		const VehicleType &ty = vehicle_type(type);
 		double rear = INF; Vehicle *lead = nullptr;
 		lane_rear(id, 0, 0, rear, lead);
 		if (rear < ty.L1 + 4) continue;
@@ -1015,6 +1018,9 @@ Walker *TrafficSim::spawn_ped(bool initial) {
 	p->life = 80 + 220 * rng(); p->age = initial ? 1 + rng() * 60 : 0;
 	p->jay = rng() < 0.25; p->gait = rng() * 6.28;
 	p->shirt = int(rng() * 8); p->size = (0.92 + 0.16 * rng()) * o.size;
+	// Not a draw of its own: the others stay as they are.
+	const uint32_t lot = (uint32_t(p->id + 11) * 2654435761u) >> 12;
+	if (lot % 1000 < o.scooters * 1000) { p->ride = 3; p->v = 4.2 + 1.8 * ((lot >> 10) % 100) / 100.0; p->off *= 0.6; }
 	peds.push_back(p);
 	ped_pose(p); ped_pose(p);
 	return p;
@@ -1125,7 +1131,7 @@ void TrafficSim::step_peds() {
 			continue;
 		}
 		if (p->fear > 0) p->fear -= DT;
-		const double sp = p->v * (p->state == P_CROSS ? 1.15 : 1) * (p->fear > 0 ? RUN : 1);
+		const double sp = p->v * (p->state == P_CROSS && !p->ride ? 1.15 : 1) * (p->fear > 0 ? (p->ride ? 1.2 : RUN) : 1);
 		p->q += p->dir * sp * DT;
 		p->gait += sp * DT * 3.6;
 		if (p->q >= 0 && p->q <= l.len) { ped_pose(p); continue; }
@@ -1176,6 +1182,11 @@ int TrafficSim::choose_ped_link(Walker *p, int node, int from) {
 				x = (0.35 + (1 + c) * 0.5) * k;
 				if (l.cw == p->last_cw && t - p->last_cw_t < 60) x *= 0.05;
 			}
+		}
+		if (p->ride) {
+			// Stairs are not for wheels.
+			const WalkLink &l = T.ped_links[li];
+			for (size_t i = 5; i < l.pts.size(); i += 3) if (std::fabs(l.pts[i] - l.pts[i - 3]) > 0.3 * jhypot(l.pts[i - 2] - l.pts[i - 5], l.pts[i - 1] - l.pts[i - 4]) + 0.15) { x *= 0.01; break; }
 		}
 		w.push_back(x); sum += x;
 	}

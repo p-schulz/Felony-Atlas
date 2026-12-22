@@ -6,10 +6,10 @@
 
 namespace osmcore {
 
-static const char *TYPE_NAMES[] = { "car", "van", "bus", "truck", "tank", "tram", "loco", "coach", "wagon" };
+static const char *TYPE_NAMES[] = { "car", "van", "bus", "truck", "tank", "tram", "loco", "coach", "wagon", "motorcycle", "bicycle", "scooter" };
 const char *type_name(VType t) { return TYPE_NAMES[int(t)]; }
 VType type_from_name(const char *n) {
-	for (int i = 0; i < 9; i++) if (!strcmp(n, TYPE_NAMES[i])) return VType(i);
+	for (int i = 0; i < VTYPES; i++) if (!strcmp(n, TYPE_NAMES[i])) return VType(i);
 	return VType::Car;
 }
 

@@ -23,7 +23,7 @@ func _ready() -> void:
 	main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	main.set_process(false)
-	for t: String in ["live"] if only == "live" else ["packages", "daylight", "weather", "drive", "small", "start", "enter", "jobs", "combat", "police", "tank", "poles", "props", "bail", "weapons", "crash", "ram", "rampage", "story", "traffic", "input", "look", "size", "ui", "worlds", "sound", "maker"]:
+	for t: String in ["live"] if only == "live" else ["packages", "daylight", "weather", "drive", "small", "start", "enter", "jobs", "combat", "police", "tank", "poles", "props", "bikes", "bail", "weapons", "crash", "ram", "rampage", "story", "traffic", "input", "look", "size", "ui", "worlds", "sound", "maker"]:
 		if only and t not in only.split(",") and t != "start": continue
 		var t0 := Time.get_ticks_msec()
 		var f := failed
@@ -384,6 +384,76 @@ func t_props() -> void:
 		if not Game.map.take_fallen().any(func(g: Dictionary) -> bool: return g.kind == "prop" and is_equal_approx(g.x, q.x) and is_equal_approx(g.y, q.y)): lost.append(q)
 	ok(lost.is_empty() and Game.map.props().is_empty(), "found again by its place", [lost.size(), lost.slice(0, 3)])
 	await main.world.load_map("res://maps/test-town.fmap")
+## Motorcycles, bicycles, e-scooters: riding, falling off, and being run over by one.
+func t_bikes() -> void:
+	await fresh()
+	Game.classic.set_enabled(true)
+	var p := Game.player
+	var kinds := {}
+	for i in Game.parked.size(): kinds[Game.parked.at(i).type] = kinds.get(Game.parked.at(i).type, 0) + 1
+	ok(kinds.has("motorcycle") and kinds.has("bicycle") and kinds.has("scooter"), "they stand around", kinds)
+	var best := {}
+	var lane: Dictionary
+	for q in Game.jobs.lanes(): if not Game.map.car_blocked(q.x + cos(q.yaw) * 30.0, q.y + sin(q.yaw) * 30.0, q.yaw, 66.0, 2.4, q.h, 1.5) and not is_nan(Game.map.height(q.x + cos(q.yaw) * 60.0, q.y + sin(q.yaw) * 60.0, q.h, 1.0)): lane = q; break
+	ok(not lane.is_empty(), "a straight road")
+	var gas := Intent.new()
+	gas.up = true
+	Game.traffic.set_focus(0, 0, 1.0, 0)
+	for type: String in ["scooter", "bicycle", "motorcycle"]:
+		p.enter(Game.new_car(type, lane.x, lane.y, lane.h, lane.yaw, 0xffffff, -77))
+		Game.paused = true
+		for c: CarBody in Game.traffic.vehicles_near(p.x, p.y, 90.0): Game.traffic.remove_vehicle(c)
+		for i in 75: main.advance(1.0 / 30.0, gas); best[type] = maxf(best.get(type, 0.0), p.speed())
+		var turn := Intent.new()
+		turn.left = true; turn.up = true
+		if type == "motorcycle":
+			ok(p.car.rider == 2, "someone sits on it"); run(0.3, turn)
+			ok(p.car.roll < -0.15, "it leans into the curve", p.car.roll)
+	ok(best.scooter > 4.0 and best.scooter < 7.5 and best.bicycle > 4.5 and best.bicycle < 10.6 and best.motorcycle > 14.0, "their speeds", best)
+	# Into a wall of metal: the rider flies on, the machine lies there; after a while they stand.
+	p.enter(Game.new_car("motorcycle", lane.x, lane.y, lane.h, lane.yaw, 0xffffff, -78))
+	var bike := p.car
+	var bus := Game.new_car("truck", lane.x + cos(lane.yaw) * 14.0, lane.y + sin(lane.yaw) * 14.0, lane.h, lane.yaw + PI / 2, 0xffffff, -79)
+	Game.parked.add(bus)
+	p.vx = cos(lane.yaw) * 14.0; p.vy = sin(lane.yaw) * 14.0
+	ok(run(1.5, gas, func() -> bool: return Game.tumble.active), "over the handlebars")
+	ok(p.mode == PlayerBody.FOOT and Game.parked.has(bike) and bike.rider == 0 and not Game.classic.frozen(), "the motorcycle is left behind")
+	ok(run(5.0, null, func() -> bool: return not Game.tumble.active) and not Game.map.blocked(p.x, p.y, p.h), "and up again")
+	run(1.0)
+	ok(absf(bike.roll) > 1.2, "it lies on its side", bike.roll)
+	# E-scooters among the people; one is steered over the player: down, up, no harm.
+	Game.paused = false
+	var riders := 0
+	var hit := false
+	Game.traffic.set_focus(0, 0, 0.0, 0)
+	Game.traffic.reseed()
+	Game.classic.set_enabled(true)
+	for i in 400:
+		if hit: break
+		var near := Game.traffic.peds_near(0, 0, 400.0).filter(func(q: PedBody) -> bool: return q.ride == 3)
+		riders = maxi(riders, near.size())
+		for q: PedBody in near:
+			var v := q.going()
+			if v.length() < 3.0 or Game.map.blocked(q.x + v.x * 0.3, q.y + v.y * 0.3, q.h): continue
+			p.stand(q.x + v.x * 0.3, q.y + v.y * 0.3, q.h, 0.0)
+			Game.classic.health = 100.0
+			hit = run(0.4, null, func() -> bool: return Game.tumble.active)
+			break
+		run(0.1)
+	ok(riders > 1, "people on e-scooters", riders)
+	ok(hit and Game.classic.health == 100.0, "one runs the player over, without harm", Game.classic.health)
+	var at := pt(p)
+	run(0.7)
+	ok(Game.tumble.active and pt(p).distance_to(at) > 0.3, "a ragdoll for a moment")
+	ok(run(4.0, null, func() -> bool: return not Game.tumble.active) and p.mode == PlayerBody.FOOT, "back on their feet")
+	# Knocked off, the scooter stays and can be taken.
+	for q: PedBody in Game.traffic.peds_near(0, 0, 400.0):
+		if q.ride != 3: continue
+		var n := Game.parked.size()
+		Game.classic.knockdown(q, q.x - 1.0, q.y)
+		ok(Game.parked.size() == n + 1 and Game.parked.at(n).type == "scooter", "its scooter is left")
+		break
+	run(1.0)
 func t_bail() -> void:
 	await fresh()
 	var p := Game.player

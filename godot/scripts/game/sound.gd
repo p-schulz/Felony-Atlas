@@ -117,6 +117,7 @@ func _hit(n: String, who: PlayerBody, speed: float, db: float) -> void:
 	if _hit_at.size() > 40: _hit_at.clear()
 	play(n, who.x, who.y, who.h, db)
 func horn(c: CarBody) -> void:
+	if c.type in ["bicycle", "scooter"]: play("tram_bell", c.x, c.y, c.h + 1.0, -8.0, 2.3); return
 	play("tram_bell" if c.type == "tram" else ("horn_big" if c.type in ["bus", "truck", "tank", "loco", "coach", "wagon"] else "horn_car"), c.x, c.y, c.h + 1.0, -5.0)
 
 ## Silence, for the time between two games.
@@ -130,11 +131,11 @@ func stop() -> void:
 func _process(_dt: float) -> void:
 	if not Game.running and _master != 0.0: stop(); _master = 0.0
 
-static func engine_of(type: String) -> String: return "engine_tank" if type == "tank" else ("engine_car" if type == "car" else "engine_diesel")
+static func engine_of(type: String) -> String: return "" if type == "bicycle" else "tram" if type == "scooter" else "engine_tank" if type == "tank" else ("engine_car" if type in ["car", "motorcycle"] else "engine_diesel")
 ## Engine speed 0 .. 1 over the gears.
 static func revs(type: String, v: float) -> float:
 	if type == "tank": return 0.15 + minf(0.85, v / 11.0)
-	var tops := TOPS_CAR if type == "car" else TOPS_BIG
+	var tops := TOPS_CAR if type in ["car", "motorcycle"] else TOPS_BIG
 	var from := 0.0
 	for top in tops:
 		if v <= top: return clampf((0.12 if from == 0.0 else 0.38) + (v - from) / (top - from) * (0.75 if from == 0.0 else 0.5), 0.0, 1.0)
@@ -176,7 +177,7 @@ func _player(dt: float, p: PlayerBody, keys: Intent) -> void:
 		for n: String in _own_nodes: _loop(_own_nodes[n], null, -80.0)
 		# A step for every swing of the legs.
 		var s := floori(p.ped.gait / PI)
-		if s != _steps and not p.air and not Game.classic.frozen():
+		if s != _steps and not p.air and not Game.tumble.active and not Game.classic.frozen():
 			var w := Game.world.weather
 			play("step_snow" if w.cover > 0.3 else "step_%d" % (1 + randi() % 3), p.x, p.y, p.h, -9.0 if v > 3.0 else -15.0, 1.12 if w.wet > 0.4 else 1.0)
 		_steps = s
@@ -188,12 +189,12 @@ func _player(dt: float, p: PlayerBody, keys: Intent) -> void:
 	_load += (gas - _load) * minf(1.0, dt * 8.0)
 	_rev += (maxf(revs(c.type, v), 0.12 + 0.3 * _load) - _rev) * minf(1.0, dt * 7.0)
 	var dead := c.wreck
-	_loop(_own_nodes.engine, _streams.get(engine_of(c.type)), -80.0 if dead else -15.0 + 6.0 * _load + 3.0 * _rev, 0.42 + 1.25 * _rev)
+	_loop(_own_nodes.engine, _streams.get(engine_of(c.type)), -80.0 if dead else (-27.0 + 7.0 * minf(1.0, v / 4.0) if c.type == "scooter" else -15.0 + 6.0 * _load + 3.0 * _rev), 0.9 + v * 0.14 if c.type == "scooter" else (0.42 + 1.25 * _rev) * (1.5 if c.type == "motorcycle" else 1.0))
 	_loop(_own_nodes.roll, _streams.get("roll"), _db(minf(0.5, v / 60.0) * (1.0 + 0.5 * p.wet)), 0.7 + v / 45.0)
 	var lat := absf(-p.vx * sin(p.yaw) + p.vy * cos(p.yaw))
 	var slip := clampf((lat - 1.2) / 4.0, 0.0, 1.0)
 	if keys.brake or (keys.down and p.forward_speed() > 3.0): slip = maxf(slip, clampf((v - 7.0) / 14.0, 0.0, 0.7))
-	_loop(_own_nodes.skid, _streams.get("skid"), -80.0 if c.type == "tank" else _db(slip * 0.35 * (1.0 - 0.7 * p.wet) * (1.0 - Game.world.weather.cover)), 0.85 + v / 90.0)
+	_loop(_own_nodes.skid, _streams.get("skid"), -80.0 if c.type in ["tank", "bicycle", "scooter"] else _db(slip * 0.35 * (1.0 - 0.7 * p.wet) * (1.0 - Game.world.weather.cover)), 0.85 + v / 90.0)
 	_loop(_own_nodes.siren, _streams.get(_siren()), -14.0 if c.siren else -80.0)
 	_loop(_own_nodes.fire, _streams.get("fire"), -6.0 if c.burn > 0.0 else -80.0)
 func _siren() -> String: return "siren_wail" if str(Game.world.package.manifest.get("country")) in ["us", "ca", "au", "nz", "gb", "ie"] else "siren_hilo"
@@ -236,7 +237,7 @@ func _vehicles(p: PlayerBody) -> void:
 		var db := -4.0
 		var pitch := 1.0
 		match v.name:
-			"engine_car", "engine_diesel": var r := revs(c.type, c.v); db = -9.0 + 5.0 * r; pitch = 0.42 + 1.0 * r
+			"engine_car", "engine_diesel": var r := revs(c.type, c.v); db = -9.0 + 5.0 * r; pitch = (0.42 + 1.0 * r) * (1.5 if c.type == "motorcycle" else 1.0)
 			"rail": db = _db(minf(1.0, c.v / 12.0)) - 1.0; pitch = 0.6 + c.v / 25.0
 			"tram": db = _db(0.12 + minf(0.6, c.v / 14.0)); pitch = 0.5 + c.v / 12.0
 			"fire": db = -3.0

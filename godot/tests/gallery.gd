@@ -29,6 +29,9 @@ func _ready() -> void:
 	if a.has("ram"):
 		for kind: String in str(a.ram).split(","): await _ram(kind, float(a.get("secs", "0.7")), "%s_%s.png" % [a.get("out", "/tmp/g"), kind.get_slice(":", 1)])
 		get_tree().quit(); return
+	# wheels: the two-wheelers, ridden and standing, up close.
+	if a.has("wheels"):
+		await _wheels(a.get("out", "/tmp/g") + ".png"); get_tree().quit(); return
 	if a.has("find"):
 		for q in _busy(int(a.find)): print("%.0f,%.0f" % [q.x, q.y])
 		get_tree().quit(); return
@@ -74,6 +77,24 @@ func _ram(kind: String, secs: float, out: String) -> void:
 			get_viewport().get_texture().get_image().save_png(out)
 			return
 	print("no way to a ", kind)
+func _wheels(out: String) -> void:
+	var q: Dictionary = Game.jobs.lanes()[0]
+	for l in Game.jobs.lanes(): if not Game.map.car_blocked(l.x, l.y, l.yaw, 16.0, 8.0, l.h, 1.5): q = l; break
+	_go(Vector2(q.x, q.y), 0.1)
+	for c: CarBody in Game.traffic.vehicles_near(q.x, q.y, 40.0): Game.traffic.remove_vehicle(c)
+	var i := 0
+	for type: String in ["motorcycle", "bicycle", "scooter"]:
+		for ridden: int in [1, 2, 0]:
+			var c := Game.new_car(type, q.x + (i % 3 - 1) * 2.6, q.y + (i / 3 - 1) * 2.0, q.h, 0.5, [0x8c1c1c, 0x2c4a7a, 0x9be022][i / 3], 50 + i * 7)
+			c.rider = ridden; c.lights_off = true; c.gait = i
+			if i == 1: c.roll = -0.5
+			Game.parked.add(c)
+			i += 1
+	Game.player.stand(q.x + 40.0, q.y, q.h, 0.0)
+	main.advance(0.001, Intent.new())
+	main.camera.look_at_from_position(World.to_godot(q.x - 1.5, q.y - 7.5, q.h + 5.0), World.to_godot(q.x, q.y, q.h + 0.5), Vector3.UP)
+	for k in 4: await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png(out)
 func _go(at: Vector2, secs: float) -> void:
 	var p := Game.player
 	if p.mode != PlayerBody.FOOT: main.use()

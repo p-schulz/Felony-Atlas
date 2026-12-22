@@ -93,7 +93,7 @@ func answer(kind := "") -> bool:
 	var cars: Array[CarBody] = []
 	for c in Game.parked.near(booth_at.x, booth_at.y, 260.0):
 		var d := Vector2(c.x, c.y).distance_to(booth_at)
-		if c.curb and not c.wreck and c.type != "tank" and d > 50.0 and d < 260.0: cars.append(c)
+		if c.curb and not c.wreck and c.type != "tank" and not c.is_two_wheeled() and d > 50.0 and d < 260.0: cars.append(c)
 	var kinds: Array[String] = []
 	if _walks.size() > 10: kinds.append("parcel")
 	if cars and _lanes.size() > 20: kinds.append("car")
@@ -125,7 +125,7 @@ func _car(c: CarBody) -> Dictionary:
 	if q.is_empty(): return {}
 	var d1 := Vector2(c.x, c.y).distance_to(booth_at)
 	var d2 := Vector2(q.x - c.x, q.y - c.y).length()
-	var what := "%s %s" % [color_name(c.color), c.type]
+	var what := "%s %s" % [color_name(c.color), Game.type_name(c.type)]
 	c.job = true
 	var get_it := _step({ "x": c.x, "y": c.y, "h": c.h }, "Get the %s · %s" % [what, place_name(c.x, c.y)], CAR, 0.0, "Got the car. Now to the garage.")
 	get_it.car = c

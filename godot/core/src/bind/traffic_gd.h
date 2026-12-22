@@ -15,7 +15,7 @@ public:
 	godot::Ref<OsmMap> map;                     // keeps the graph alive
 	std::unique_ptr<TrafficSim> sim;
 
-	// options: seed, vehicle_density, ped_density, jaywalk, warmup, focus_x, focus_y, focus_r, size
+	// options: motorcycles, scooters (shares, 0), seed, vehicle_density, ped_density, jaywalk, warmup, focus_x, focus_y, focus_r, size
 	bool setup(const godot::Ref<OsmMap> &m, const godot::Dictionary &options);
 	int step(double dt) { const int n = sim ? sim->step(dt) : 0; prune(); return n; }
 	double alpha() const { return sim ? sim->alpha() : 1; }

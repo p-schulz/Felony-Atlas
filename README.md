@@ -46,6 +46,7 @@ OpenStreetMap. Start in Stuttgart, or type in the name of your own town and go a
 - **Worlds that last.** Cars you moved, posts you flattened, money you made: it is all still there when you come back.
 - **An arsenal.** From fists and a baseball bat to the flamethrower and the rocket launcher. Somewhere, there is a tank.
 - **Radio in every car.** Several stations, your own music, and a police band that gets nervous when you do.
+- **Two wheels, too.** Motorcycles, bicycles and e-scooters. The locals ride e-scooters as well. On the pavement. Towards you.
 - **Nothing is safe on the pavement.** Benches, bins, food stands and bus shelters get shoved aside or go to pieces.
 - **Roads too narrow?** Shrink all cars and people, down to half their size, and drive with room to spare.
 - **Odd jobs.** Courier runs, car deliveries and races against the clock for when the story can wait.

@@ -18,6 +18,11 @@ const SPECS := {
 	"van": { "vmax": 32.0, "acc": 3.8, "brake": 9.0, "rev": 6.0, "wheelbase": 3.2, "steer": 0.58, "grip": 8.0, "skid": 0.0, "heavy": false },
 	"bus": { "vmax": 22.0, "acc": 1.6, "brake": 6.0, "rev": 3.0, "wheelbase": 6.5, "steer": 0.62, "grip": 7.0, "skid": 0.0, "heavy": false },
 	"truck": { "vmax": 24.0, "acc": 1.7, "brake": 6.0, "rev": 3.0, "wheelbase": 5.0, "steer": 0.58, "grip": 7.0, "skid": 0.0, "heavy": false },
+	# Two wheels. lean: into the curve; hold: m/s of a knock that throws the rider; push: how much
+	# of the speed counts against posts and props.
+	"motorcycle": { "vmax": 46.0, "acc": 8.5, "brake": 10.5, "rev": 1.2, "wheelbase": 1.44, "steer": 0.42, "grip": 9.0, "skid": 0.0, "heavy": false, "lean": 1.0, "hold": 6.5, "push": 0.2 },
+	"bicycle": { "vmax": 10.5, "acc": 3.4, "brake": 6.0, "rev": 0.8, "wheelbase": 1.04, "steer": 0.5, "grip": 9.0, "skid": 0.0, "heavy": false, "lean": 1.0, "hold": 5.0, "push": 0.1 },
+	"scooter": { "vmax": 7.4, "acc": 3.6, "brake": 5.0, "rev": 0.8, "wheelbase": 0.9, "steer": 0.5, "grip": 8.0, "skid": 0.0, "heavy": false, "lean": 0.7, "hold": 4.2, "push": 0.1 },
 	# Tracked: turns on the spot (rad/s), shoves loose vehicles aside.
 	"tank": { "vmax": 11.0, "acc": 2.4, "brake": 7.0, "rev": 4.0, "wheelbase": 4.2, "steer": 0.6, "grip": 25.0, "skid": 0.95, "heavy": true },
 }
@@ -35,6 +40,8 @@ var vy := 0.0
 var steer := 0.0
 var spin := 0.0                    # rad/s from a blow, on top of the steering
 var crash: Crash                   # shares collisions between both; null: only this one moves
+var jolt := 0.0                    # hardest knock by another vehicle since the last look
+var before := Vector2.ZERO         # velocity at the start of the frame
 var _dive := 0.0
 var bump := 0.0                    # seconds since the last collision
 var wet := 0.0                     # road wetness: less grip, longer braking
@@ -168,7 +175,7 @@ func _drive(dt: float, keys: Intent, others: Array[CarBody]) -> void:
 	var ny := y + vy * dt
 	# Buildings, water and stairs along the outline; posts, trunks and barriers against the body.
 	# What gives way at this speed does not count: light things always, posts from 3 m/s on.
-	var force: float = 1e6 if s.heavy else sqrt(vx * vx + vy * vy)
+	var force: float = 1e6 if s.heavy else sqrt(vx * vx + vy * vy) * float(s.get("push", 1.0))
 	var stuck := _hit(x, y, yaw0, force)            # already wedged: let it drive out
 	if not stuck and yaw != yaw0 and _hit(x, y, yaw, force):
 		# Turning into something: keep the old heading.
@@ -262,6 +269,10 @@ func _drive(dt: float, keys: Intent, others: Array[CarBody]) -> void:
 		_dive = lerpf(_dive, clampf((f1 - fwd0) / maxf(dt, 1e-3) * 0.0045 * soft, -0.045, 0.035), minf(1.0, dt * 7.0))
 		c.roll = lerpf(c.roll, clampf(yaw_rate * f1 * 0.0075 * soft, -0.08, 0.08), minf(1.0, dt * 6.0))
 		c.pitch += _dive
+	if s.has("lean"):
+		var f1 := vx * cos(yaw) + vy * sin(yaw)
+		c.roll = lerpf(c.roll, clampf(-atan(yaw_rate * f1 / 9.81) * s.lean, -0.8, 0.8), minf(1.0, dt * 7.0))
+		c.gait += f1 * dt * (3.0 if keys.up or absf(f1) < 0.5 else 0.0)      # pedals rest while it rolls
 	c.v = speed()
 	c.brake = 1 if keys.brake or (keys.down and fwd > 0.5) or (not keys.up and absf(fwd) < 0.2) else 0
 	c.out = 0.0
@@ -287,6 +298,7 @@ func exit(left_hand: bool) -> CarBody:
 	return null
 ## On foot at a place.
 func stand(px: float, py: float, ph: float, heading: float) -> void:
+	if car: car.rider = 0
 	mode = FOOT; car = null
 	x = px; y = py; h = ph; yaw = heading
 	v = 0.0; vx = 0.0; vy = 0.0; vz = 0.0; air = false

@@ -6,7 +6,9 @@
 
 namespace osmcore {
 
-enum class VType : uint8_t { Car, Van, Bus, Truck, Tank, Tram, Loco, Coach, Wagon };
+enum class VType : uint8_t { Car, Van, Bus, Truck, Tank, Tram, Loco, Coach, Wagon, Motorcycle, Bicycle, Scooter };
+const int VTYPES = 12;
+inline bool two_wheeled(VType t) { return t >= VType::Motorcycle; }
 
 struct Body {
 	int id = 0;
@@ -21,6 +23,9 @@ struct Body {
 	// Game vehicles only.
 	bool police = false, siren = false, wreck = false;
 	double turret_yaw = 0, ox = 0, oy = 0, roll = 0;       // roll: leaning on its springs
+	// Two-wheelers: who is on it (0 nobody, 1 someone, 2 the player), and how far it went (pedals).
+	int rider = 0;
+	double gait = 0;
 	void settle() { px = x; py = y; ph = h; pyaw = yaw; ppitch = pitch; }
 };
 
@@ -41,9 +46,13 @@ struct Person {
 	int64_t shirt_hex = -1;                                 // >= 0: a fixed shirt colour
 	int aim = 0;                                            // holds something: 1 in one hand, 2 in both
 	double pace = 0;                                        // 0 walking .. 1 running
+	int ride = 0;                                           // on a 1 motorcycle, 2 bicycle, 3 e-scooter
 	double size = 1, gait = 0, scale = 1, fall = 0;
 	double x = 0, y = 0, h = 0, yaw = 0, px = 0, py = 0, ph = 0, pyaw = 0;
 };
+
+// Rental e-scooters come in a few colours.
+inline uint32_t scooter_colour(int id) { static const uint32_t C[] = { 0x9be022, 0x19c7c1, 0xff5a1f }; return C[uint32_t(id) % 3]; }
 
 const char *type_name(VType t);
 VType type_from_name(const char *name);

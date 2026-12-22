@@ -139,6 +139,19 @@ These were open. They are defaults, not verdicts; change them if you disagree.
   `near`: their renderers allow eight lights per mesh, and a tile of the city is one mesh.
 - Halos, glare, shop neon and Christmas lights are still painted.
 
+## Beyond the original: two wheels
+
+- `motorcycle`, `bicycle`, `scooter` (e-scooter): specs in `PlayerBody.SPECS` (`lean`, `hold`: the knock in m/s that throws the rider,
+  `push`: how much of the speed counts against posts), shapes in `core/src/view/shapes.cpp`, riding poses in `core/src/world/ragdoll.cpp`.
+- They are parked on the pavement, one group in 50 m at most (`Main._park_two_wheelers`), the same ones for every start of a city.
+  7 % of the cars in the traffic are motorcycles, 9 % of the walkers ride e-scooters (options `motorcycles` and `scooters` of
+  `OsmTraffic.setup`; 0 by default, which keeps the comparison with the web edition exact).
+- `scripts/player/tumble.gd`: the player as a ragdoll for a moment, then up again. After a hard knock on two wheels, after jumping
+  off at speed, and when an e-scooter runs them over: the rider rings first, there is no damage, and 2.5 s of grace follow.
+- Riders of the traffic come off as ragdolls when rammed, shot at or robbed of their machine. A knocked-off e-scooter can be taken.
+- Bicycles and e-scooters have no radio and do not burn. Semantic view: Cityscapes classes motorcycle, bicycle (also e-scooters) and rider.
+- Picture: `tests/gallery.tscn -- map=test-town wheels out=...`
+
 ## Beyond the original: contrast and colour
 
 - Options > Picture > Contrast and colour (page `look`), in a running game with the city visible above it. Contrast and saturation
@@ -185,4 +198,4 @@ Everything is on the branch `claude/blissful-mendel-yly3xq`. Start with:
 godot --headless --path godot res://tests/tests.tscn
 ```
 
-It should end with `356 checks, 0 failed`. Then open the editor, press F5 and go through the list above.
+It should end with `370 checks, 0 failed`. Then open the editor, press F5 and go through the list above.

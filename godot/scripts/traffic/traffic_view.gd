@@ -28,6 +28,9 @@ func _ready() -> void:
 	_pool("dark", box, skin.call(Color("222222"), 0.8, 0.0))
 	_pool("glass", plain, part.call(Color("1b2530"), 0.12, 0.3))
 	_pool("wheel", _turned(wheel, Basis(Vector3.RIGHT, PI / 2)), part.call(Color("151515"), 0.9))
+	var hoop := TorusMesh.new()
+	hoop.inner_radius = 0.41; hoop.outer_radius = 0.5; hoop.rings = 18; hoop.ring_segments = 5
+	_pool("hoop", _turned(hoop, Basis(Vector3.RIGHT, PI / 2) * Basis.from_scale(Vector3(1, 3, 1))), part.call(Color("151515"), 0.9))
 	_pool("tail", plain, lamp, false)
 	_pool("head", plain, lamp, false)
 	# People, from parts lofted through rings: [height, front, back, half width, v of the texture].

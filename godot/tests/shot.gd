@@ -46,6 +46,9 @@ func _ready() -> void:
 	main.cam_h = (46.0 if Game.player.mode == 1 else 32.0) * main.zoom
 	main.advance(0.001, Intent.new())
 	print("load %d ms, start %d ms, frame script %.2f ms, vehicles %d people %d" % [t1 - t0, t2 - t1, step / maxf(1, n), Game.traffic.vehicle_count() if Game.traffic else 0, Game.traffic.ped_count() if Game.traffic else 0])
+	var wheels := {}
+	for i in Game.parked.size(): if Game.parked.at(i).is_two_wheeled(): wheels[Game.parked.at(i).type] = wheels.get(Game.parked.at(i).type, 0) + 1
+	print("parked ", wheels, ", ridden ", Game.traffic.peds_near(0, 0, 1e4).filter(func(q: PedBody) -> bool: return q.ride == 3).size() if Game.traffic else 0)
 	if a.has("heat"): Game.classic.heat = float(a.heat)
 	if a.has("nohud"): main.hud.visible = false
 	elif a.has("quiet"): main.hud.dialog.visible = false; main.hud.dialog.process_mode = PROCESS_MODE_DISABLED

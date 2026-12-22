@@ -17,7 +17,7 @@ const uint32_t TROUSERS[] = { 0x22252b, 0x34405a, 0x4a3d30, 0x2b2b2b };
 const uint32_t SKIN[] = { 0xe0b48f, 0xc68a62, 0x8d5a3b, 0xf1c7a5 };
 template <int N> uint32_t pick(const uint32_t (&l)[N], int i) { return l[((i % N) + N) % N]; }
 uint32_t semantic_of(VType t) {
-	switch (t) { case VType::Car: case VType::Van: return 0x00008e; case VType::Bus: return 0x003c64; case VType::Truck: case VType::Tank: return 0x000046; default: return 0x005064; }
+	switch (t) { case VType::Car: case VType::Van: return 0x00008e; case VType::Bus: return 0x003c64; case VType::Truck: case VType::Tank: return 0x000046; case VType::Motorcycle: return 0x0000e6; case VType::Bicycle: case VType::Scooter: return 0x770b20; default: return 0x005064; }
 }
 
 Mat34 mul(const Mat34 &a, const Mat34 &b) {
@@ -55,7 +55,7 @@ void wear_of(const Body &v, double &dirt, double &rust) {
 
 } // namespace
 
-const char *const AgentView::POOL_NAMES[POOLS] = { "paint", "cabin", "glass", "dark", "wheel", "tail", "head", "torso", "thigh", "shin", "foot", "upper", "fore", "skin", "ball",
+const char *const AgentView::POOL_NAMES[POOLS] = { "paint", "cabin", "glass", "dark", "wheel", "tail", "head", "hoop", "torso", "thigh", "shin", "foot", "upper", "fore", "skin", "ball",
 	"hair", "hair_long", "hat", "bag", "skirt", "umbrella", "lamp",
 	"beam", "glare", "glow", "shadow", "sig_pole", "sig_head" };
 
@@ -90,13 +90,13 @@ void AgentView::vehicle(const Body &body, double alpha) {
 	if (v.turret_yaw != 0) turret = mul(base, mul(mul(box_at(-0.4f, 0, 0, 1, 1, 1), pose(0, 0, 0, v.turret_yaw, 0, 1)), box_at(0.4f, 0, 0, 1, 1, 1)));
 	parts.clear();
 	vehicle_shape(v, parts);
-	static const Pool POOL[] = { P_PAINT, P_CABIN, P_GLASS, P_DARK, P_WHEEL, P_TAIL, P_HEAD };
+	static const Pool POOL[] = { P_PAINT, P_CABIN, P_GLASS, P_DARK, P_WHEEL, P_TAIL, P_HEAD, P_HOOP };
 	for (const VehiclePart &p : parts) {
 		const Pool pool = POOL[p.mat];
 		const bool skinned = pool == P_PAINT || pool == P_CABIN || pool == P_DARK;
 		Rgb c = white;
 		if (semantic) c = sem;
-		else if (v.wreck && pool != P_WHEEL && !skinned) c = hex(0x141414);
+		else if (v.wreck && pool != P_WHEEL && pool != P_HOOP && !skinned) c = hex(0x141414);
 		else if (pool == P_PAINT) {
 			if (p.slot == VehiclePart::Cargo) c = hex(v.type == VType::Tank ? 0x84915f : v.type == VType::Truck ? v.color : v.rail ? 0xa9aeb3 : 0xe8e8e8);
 			else c = hex(v.type == VType::Truck ? 0xd0d0d0 : v.color);
@@ -104,28 +104,39 @@ void AgentView::vehicle(const Body &body, double alpha) {
 		else if (p.slot == VehiclePart::SirenR) c = hex(v.siren && !phase ? 0xff3030 : 0x3a1010);
 		else if (pool == P_TAIL) c = hex(v.brake ? (night > 0.3 ? 0xff5040 : 0xff1a10) : night > 0.3 && !v.lights_off ? 0xc8140c : 0x5a0f0c);
 		else if (pool == P_HEAD) c = hex(0xfff4d6);
-		push(pool, mul(p.turret && v.turret_yaw != 0 ? turret : base, box_at(p.x, p.y, p.z, p.sx, p.sy, p.sz)), c.c, skinned ? wear : 1, p.cells);
+		push(pool, mul(p.turret && v.turret_yaw != 0 ? turret : base, p.tilt != 0 ? rot_z(p.x, p.y, p.z, p.tilt, p.sx, p.sy, p.sz) : box_at(p.x, p.y, p.z, p.sx, p.sy, p.sz)), c.c, skinned ? wear : 1, p.cells);
+	}
+	const bool slim = two_wheeled(v.type);
+	if (slim && v.rider) {
+		Person q;
+		q.id = v.rider == 2 ? -1 : v.id; q.shirt = v.id & 7; q.shirt_hex = v.rider == 2 ? 0xff7a1a : -1;
+		q.ride = v.type == VType::Motorcycle ? 1 : v.type == VType::Bicycle ? 2 : 3; q.gait = v.gait;
+		mounted(q, base, scale);
 	}
 	if (semantic) return;
 	const float L = float(v.L), W = float(v.W);
 	Mat34 sm = mul(base, box_at(0, 0.08f, 0, L + 1.1f, 1, W + 1.1f));
 	sm.m[3] += SHADOW_SHIFT; sm.m[11] += SHADOW_SHIFT;
 	push(P_SHADOW, sm, white.c);
-	const float hw = W / 2 - 0.3f;
+	const float hw = slim ? 0.f : W / 2 - 0.3f;
 	auto light = [&](Pool p, float x, float y, float z, float sx, float sz, float r, float g, float b) { const float c[3] = { r, g, b }; push(p, mul(base, box_at(x, y, z, sx, 1, sz)), c); };
 	Lit l{};
 	l.d2 = &body == own ? -1 : sq(body.x - cull_x) + sq(body.y - cull_y);
 	const double cy = std::cos(body.yaw), sy = std::sin(body.yaw), hl = body.L / 2;
 	const float mine = &body == own ? 1.f : 0.f;
-	auto real = [&](LightKind kind, double fwd, double up, double range) { return std::array<float, LIGHT_STRIDE>{ float(kind), float(body.x + cy * fwd), float(body.y + sy * fwd), float(body.h + std::sin(body.pitch) * fwd + up), float(body.yaw), float(body.W / 2 - 0.3 * k), float(range), mine }; };
+	auto real = [&](LightKind kind, double fwd, double up, double range) { return std::array<float, LIGHT_STRIDE>{ float(kind), float(body.x + cy * fwd), float(body.y + sy * fwd), float(body.h + std::sin(body.pitch) * fwd + up), float(body.yaw), float(slim ? 0.04 * k : body.W / 2 - 0.3 * k), float(range), mine }; };
 	auto put = [](float *to, const std::array<float, LIGHT_STRIDE> &a) { std::copy(a.begin(), a.end(), to); };
 	if (night > 0.15 && !v.lights_off && !v.wreck) {
-		l.head = true;
-		const float len = v.rail ? 36.f : v.type == VType::Bus || v.type == VType::Truck ? 30.f : v.type == VType::Tank ? 22.f : 26.f;
+		// The little lamps of bicycles and e-scooters light nothing but themselves.
+		const bool little = v.type >= VType::Bicycle && &body != own;
+		l.head = !little;
+		const float len = v.rail ? 36.f : v.type == VType::Bus || v.type == VType::Truck ? 30.f : v.type == VType::Tank ? 22.f : v.type >= VType::Bicycle ? 14.f : 26.f;
 		l.beam = mul(base, box_at(L / 2 + len / 2 - 0.4f, 0.07f, 0, len, 1, std::max(10.f, W * 6.f)));
 		put(l.real[0], real(L_HEAD, hl - 0.1, 0.7 * k, len * 1.6));
 		put(l.real[1], real(v.brake ? L_BRAKE : L_TAIL, -hl - 0.35, 0.7 * k, v.brake ? 6.5 : 4));
-		for (int sd : { -1, 1 }) {
+		if (little) { light(P_GLARE, L / 2, 0.9f, 0, 0.7f, 0.7f, 1.6f, 1.5f, 1.3f); light(P_GLARE, -L / 2, 0.5f, 0, 0.5f, 0.5f, 1.4f, 0.1f, 0.05f); }
+		else for (int sd : { -1, 1 }) {
+			if (slim && sd < 0) continue;
 			light(P_GLARE, L / 2 + 0.25f, 0.75f, sd * hw, 1.5f, 1.5f, 2.2f, 2.0f, 1.6f);
 			if (v.brake) light(P_GLARE, -L / 2 - 0.1f, 0.85f, sd * hw, 0.8f, 0.8f, 2.6f, 0.18f, 0.08f);
 			else light(P_GLARE, -L / 2 - 0.1f, 0.85f, sd * hw, 0.8f, 0.8f, 1.2f, 0.08f, 0.04f);
@@ -151,11 +162,37 @@ void AgentView::vehicle(const Body &body, double alpha) {
 
 namespace {
 uint32_t looks_of(const Person &p) { return uint32_t(p.id + 7) * 2654435761u; }
-bool has_umbrella(const Person &p, double rain) { return rain > 0.15 && p.id >= 0 && p.state != P_SIT && !p.aim && (looks_of(p) >> 5) % 100 < 45; }
+bool has_umbrella(const Person &p, double rain) { return rain > 0.15 && p.id >= 0 && p.state != P_SIT && !p.aim && !p.ride && (looks_of(p) >> 5) % 100 < 45; }
 } // namespace
 
+// On two wheels: the pose in the frame of the vehicle, leaning with it. k: its scale.
+void AgentView::mounted(const Person &p, const Mat34 &base, double k) {
+	if (k < 0.01) return;
+	const Skeleton q = pose_of(p, 0, time);
+	const float *m = base.m;
+	auto turn = [&](const V3 &v) { const double x = v.x, y = v.z, z = -v.y; return V3{ m[0] * x + m[1] * y + m[2] * z, -(m[8] * x + m[9] * y + m[10] * z), m[4] * x + m[5] * y + m[6] * z }; };
+	const V3 o{ m[3], -m[11], m[7] };
+	V3 at[JOINTS], sole[2] = { turn(q.sole[0]).unit(), turn(q.sole[1]).unit() };
+	for (int i = 0; i < JOINTS; i++) at[i] = o + turn(q.at[i]);
+	Person r = p;
+	r.size = k; r.scale = 1;
+	dress(r, at, sole, o, false);
+}
 void AgentView::person(const Person &p, double alpha, double ox, double oy) {
 	if (!near(p.x, p.y, 0)) return;
+	if (p.ride == 3) {
+		Body b;
+		b.type = VType::Scooter; b.id = p.id; b.color = scooter_colour(p.id);
+		b.L = 1.15 * size; b.W = 0.5 * size; b.H = 1.15 * size;
+		b.x = p.x + ox; b.y = p.y + oy; b.h = p.h; b.yaw = p.yaw; b.px = p.px + ox; b.py = p.py + oy; b.ph = p.ph; b.pyaw = p.pyaw;
+		b.out = 1.2 * (1 - p.scale);
+		vehicle(b, alpha);
+		if (p.scale < 0.05) return;
+		double dy = p.yaw - p.pyaw;
+		if (dy > PI) dy -= 2 * PI; else if (dy < -PI) dy += 2 * PI;
+		mounted(p, pose(b.px + (b.x - b.px) * alpha, b.py + (b.y - b.py) * alpha, b.ph + (b.h - b.ph) * alpha, p.pyaw + dy * alpha, 0, p.scale * size), p.scale * size);
+		return;
+	}
 	double dy = p.yaw - p.pyaw;
 	if (dy > PI) dy -= 2 * PI; else if (dy < -PI) dy += 2 * PI;
 	const double yaw = p.pyaw + dy * alpha, c = std::cos(yaw), s = std::sin(yaw), k = p.size;
@@ -179,7 +216,7 @@ void AgentView::limp(const Person &p, const Ragdoll &r) {
 
 // Draws a person around the given joints. `foot`: the point they shrink to when they fade.
 void AgentView::dress(const Person &p, const V3 *at, const V3 *sole, const V3 &foot, bool umbrella) {
-	const Rgb one = hex(0xdc143c);
+	const Rgb one = hex(p.ride ? 0xff0000 : 0xdc143c);        // riders are a class of their own
 	const uint32_t h = looks_of(p);
 	// The player always wears the orange jacket, officers uniform and cap.
 	const bool you = p.id < 0 && p.shirt_hex == 0xff7a1a, uniform = p.id < 0 && p.shirt_hex == 0x22345e;
@@ -214,7 +251,9 @@ void AgentView::dress(const Person &p, const V3 *at, const V3 *sole, const V3 &f
 	const V3 head = at[HEAD], nod = (up + (head - sh).unit()).unit(), hf = nod.cross(right).unit();
 	put(P_BALL, skin, sh + (head - sh) * 0.38, hf, nod, right, 0.115, 0.2, 0.11, nullptr);
 	put(P_SKIN, skin, head, hf, nod, right, 0.205, 0.255, 0.172, vf);
-	if (face == 6) put(P_HAT, hair, head, hf, nod, right, 0.215, 0.255, 0.185, nullptr);
+	// Whoever rides a motorcycle wears a helmet, except you.
+	if (p.ride == 1 && !you) put(P_BALL, semantic ? one : hex(pick(BROLLY, int(h >> 9)) + 0x202020), head + nod * (0.015 * p.size), hf, nod, right, 0.29, 0.3, 0.265, nullptr);
+	else if (face == 6) put(P_HAT, hair, head, hf, nod, right, 0.215, 0.255, 0.185, nullptr);
 	else if (face != 4) {
 		const bool lng = face == 2 || face == 5;
 		put(lng ? P_HAIR_LONG : P_HAIR, hair, head, hf, nod, right, 0.215, 0.26, 0.188, nullptr);
@@ -240,7 +279,7 @@ void AgentView::dress(const Person &p, const V3 *at, const V3 *sole, const V3 &f
 		put(P_SKIRT, top == 6 ? shirt : trousers, (hp + up * (0.1 * p.size) + kn) * 0.5, u.cross(r), u, r, 0.25 * deep * spread, d.len() / p.size + 0.04, 0.37 * wide, nullptr);
 	}
 	if (top == 7) put(P_BAG, col(0x3b4035), sh - up * (0.22 * p.size) - fwd * (0.17 * p.size), fwd, up, right, 0.15, 0.42, 0.29, nullptr);
-	else if (p.id >= 0 && (h >> 26) % 5 == 0 && p.state != P_SIT) {
+	else if (p.id >= 0 && (h >> 26) % 5 == 0 && p.state != P_SIT && !p.ride) {
 		// A bag in the left hand hangs straight down.
 		const V3 z{ 0, 0, 1 }, f = V3{ fwd.x, fwd.y, 0 }.unit();
 		put(P_BAG, col(BAGS[(h >> 9) % 4]), at[HAND_L] - z * (0.24 * p.size), f, z, f.cross(z), 0.3, 0.27, 0.1, nullptr);

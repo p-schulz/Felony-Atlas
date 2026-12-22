@@ -18,6 +18,7 @@ bool OsmTraffic::setup(const Ref<OsmMap> &m, const Dictionary &op) {
 	o.warmup = op.get("warmup", 20.0);
 	o.focus_x = op.get("focus_x", 0.0); o.focus_y = op.get("focus_y", 0.0); o.focus_r = op.get("focus_r", 0.0);
 	o.size = op.get("size", 1.0);
+	o.motorcycles = op.get("motorcycles", 0.0); o.scooters = op.get("scooters", 0.0);
 	if (!(o.size > 0)) o.size = 1;
 	sim = std::make_unique<TrafficSim>(m->d.graph, o);
 	return true;

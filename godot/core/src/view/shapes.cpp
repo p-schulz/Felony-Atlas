@@ -1,4 +1,5 @@
 #include "shapes.h"
+#include <cmath>
 #include <string>
 #include <unordered_map>
 
@@ -39,10 +40,65 @@ struct Builder {
 			const std::string &side = "", const std::string &front = "", const std::string &back = "", const std::string &top = "") {
 		out.push_back({ m, c, float(x), float(y), float(z), float(sx), float(sy), float(sz), { cell(side), cell(front), cell(back), cell(top) }, turret });
 	}
+	// A bar from (x0, y0) to (x1, y1) at z.
+	void bar(VehiclePart::Mat m, VehiclePart::Slot c, double x0, double y0, double x1, double y1, double z, double thick, double wide) {
+		box(m, c, (x0 + x1) / 2, (y0 + y1) / 2, z, std::hypot(x1 - x0, y1 - y0) + thick * 0.6, thick, wide);
+		out.back().tilt = float(std::atan2(y1 - y0, x1 - x0));
+	}
 };
 const auto PAINT = VehiclePart::Paint, DARK = VehiclePart::Dark, WHEEL = VehiclePart::Wheel, HEAD = VehiclePart::Head, TAIL = VehiclePart::Tail;
 const auto NONE = VehiclePart::NoSlot, BODY = VehiclePart::BodyColour, CARGO = VehiclePart::Cargo;
 const double CAB_FRONT = 0.27, CAB_BACK = 0.18, CAB_SIDE = 0.06;
+
+// Riders are drawn by AgentView; their hands and feet find grips and pedals by the numbers in
+// ragdoll.cpp.
+void two_wheeler(const Body &v, Builder &b) {
+	const auto HOOP = VehiclePart::Hoop;
+	if (v.type == VType::Motorcycle) {
+		for (double x : { -0.72, 0.72 }) {
+			b.box(HOOP, NONE, x, 0.32, 0, 0.64, 0.64, x < 0 ? 0.62 : 0.5);
+			b.box(WHEEL, NONE, x, 0.32, 0, 0.3, 0.3, 0.07);
+		}
+		b.box(DARK, NONE, 0.02, 0.42, 0, 0.5, 0.36, 0.32);                                                    // engine
+		b.bar(DARK, NONE, -0.72, 0.32, 0.0, 0.4, 0, 0.09, 0.26);
+		b.bar(DARK, NONE, -0.85, 0.34, -0.1, 0.27, 0.2, 0.1, 0.1);                                            // exhaust
+		b.bar(PAINT, BODY, -0.1, 0.8, 0.36, 0.86, 0, 0.24, 0.3);                                              // fuel tank
+		b.bar(DARK, NONE, -0.6, 0.84, -0.12, 0.8, 0, 0.1, 0.27);                                              // seat
+		b.bar(PAINT, BODY, -0.95, 0.9, -0.55, 0.78, 0, 0.13, 0.2);
+		for (int s : { -1, 1 }) b.bar(DARK, NONE, 0.72, 0.32, 0.4, 1.0, s * 0.11, 0.05, 0.05);
+		b.bar(PAINT, BODY, 0.55, 0.66, 0.9, 0.62, 0, 0.04, 0.17);                                             // mudguard
+		b.bar(PAINT, BODY, 0.44, 0.84, 0.56, 0.98, 0, 0.22, 0.27);                                            // nose
+		b.box(DARK, NONE, 0.38, 1.04, 0, 0.05, 0.05, 0.74);
+		for (int s : { -1, 1 }) b.box(DARK, NONE, 0.45, 1.13, s * 0.27, 0.03, 0.08, 0.13);                    // mirrors
+		b.box(HEAD, NONE, 0.65, 0.88, 0, 0.05, 0.13, 0.18);
+		b.box(TAIL, NONE, -0.97, 0.88, 0, 0.04, 0.07, 0.16);
+	} else if (v.type == VType::Bicycle) {
+		for (double x : { -0.52, 0.52 }) b.box(HOOP, NONE, x, 0.34, 0, 0.68, 0.68, 0.22);
+		auto tube = [&](double x0, double y0, double x1, double y1) { b.bar(PAINT, BODY, x0, y0, x1, y1, 0, 0.042, 0.042); };
+		tube(0.02, 0.3, -0.17, 0.84); tube(0.02, 0.3, 0.37, 0.74); tube(-0.14, 0.76, 0.36, 0.8); tube(-0.52, 0.34, -0.14, 0.76); tube(-0.52, 0.34, 0.02, 0.3); tube(0.52, 0.34, 0.35, 0.86);
+		b.bar(DARK, NONE, 0.35, 0.86, 0.33, 0.99, 0, 0.035, 0.035);
+		b.box(DARK, NONE, 0.35, 1.0, 0, 0.04, 0.04, 0.54);
+		b.box(DARK, NONE, -0.2, 0.9, 0, 0.26, 0.06, 0.15);
+		b.box(WHEEL, NONE, 0.02, 0.3, 0.05, 0.19, 0.19, 0.02);
+		for (int s : { -1, 1 }) {
+			const double a = -v.gait * 0.75 + (s > 0 ? PI : 0), px = 0.02 + 0.17 * std::cos(a), py = 0.3 + 0.17 * std::sin(a);
+			b.bar(DARK, NONE, 0.02, 0.3, px, py, s * 0.07, 0.025, 0.02);
+			b.box(DARK, NONE, px, py, s * 0.12, 0.09, 0.025, 0.09);
+		}
+		b.box(HEAD, NONE, 0.42, 0.88, 0, 0.05, 0.06, 0.06);
+		b.box(TAIL, NONE, -0.27, 0.78, 0, 0.03, 0.05, 0.05);
+	} else {
+		for (double x : { -0.45, 0.45 }) b.box(WHEEL, NONE, x, 0.11, 0, 0.22, 0.22, 0.055);
+		b.box(PAINT, BODY, -0.02, 0.15, 0, 0.72, 0.055, 0.17);
+		b.box(DARK, NONE, -0.03, 0.182, 0, 0.6, 0.012, 0.15);
+		b.bar(PAINT, BODY, 0.45, 0.13, 0.35, 0.62, 0, 0.06, 0.06);
+		b.bar(DARK, NONE, 0.37, 0.52, 0.27, 1.08, 0, 0.045, 0.045);
+		b.box(DARK, NONE, 0.27, 1.1, 0, 0.04, 0.04, 0.46);
+		b.bar(PAINT, BODY, -0.56, 0.24, -0.36, 0.25, 0, 0.02, 0.08);
+		b.box(HEAD, NONE, 0.32, 1.02, 0, 0.04, 0.06, 0.05);
+		b.box(TAIL, NONE, -0.58, 0.22, 0, 0.03, 0.04, 0.06);
+	}
+}
 
 void tank(const Body &v, Builder &b) {
 	const double L = v.L, W = v.W;
@@ -103,6 +159,7 @@ void vehicle_shape(const Body &v, std::vector<VehiclePart> &out) {
 	Builder b{ out };
 	if (v.rail) return rail(v, b);
 	if (v.type == VType::Tank) return tank(v, b);
+	if (two_wheeled(v.type)) return two_wheeler(v, b);
 	const double L = v.L, W = v.W, H = v.H;
 	const VType t = v.type;
 	const std::string d = "plain_dark", p = "plain", bu = "bumper";

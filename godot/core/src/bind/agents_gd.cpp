@@ -50,6 +50,8 @@ void CarBody::_bind_methods() {
 	OC_BIND(CarBody, INT, id) OC_BIND(CarBody, STRING, type)
 	OC_BIND(CarBody, FLOAT, x) OC_BIND(CarBody, FLOAT, y) OC_BIND(CarBody, FLOAT, h) OC_BIND(CarBody, FLOAT, yaw) OC_BIND(CarBody, FLOAT, pitch)
 	OC_BIND(CarBody, FLOAT, L) OC_BIND(CarBody, FLOAT, W) OC_BIND(CarBody, FLOAT, H) OC_BIND(CarBody, FLOAT, v) OC_BIND(CarBody, FLOAT, out) OC_BIND(CarBody, FLOAT, turret_yaw) OC_BIND(CarBody, FLOAT, roll)
+	OC_BIND(CarBody, INT, rider) OC_BIND(CarBody, FLOAT, gait)
+	ClassDB::bind_method(D_METHOD("is_two_wheeled"), &CarBody::is_two_wheeled);
 	OC_BIND(CarBody, INT, brake) OC_BIND(CarBody, INT, color)
 	OC_BIND(CarBody, BOOL, lights_off) OC_BIND(CarBody, BOOL, police) OC_BIND(CarBody, BOOL, siren) OC_BIND(CarBody, BOOL, wreck) OC_BIND(CarBody, BOOL, rail)
 	OC_BIND(CarBody, FLOAT, hp) OC_BIND(CarBody, FLOAT, burn) OC_BIND(CarBody, FLOAT, smoke) OC_BIND(CarBody, FLOAT, hit_at) OC_BIND(CarBody, FLOAT, crime_at)
@@ -76,6 +78,8 @@ bool PedBody::step_limp(double dt, const Ref<OsmMap> &map, const TypedArray<CarB
 	return moving;
 }
 void PedBody::_bind_methods() {
+	OC_BIND(PedBody, INT, ride)
+	ClassDB::bind_method(D_METHOD("going"), &PedBody::going);
 	ClassDB::bind_method(D_METHOD("go_limp", "velocity", "push", "height"), &PedBody::go_limp);
 	ClassDB::bind_method(D_METHOD("step_limp", "dt", "map", "cars"), &PedBody::step_limp);
 	ClassDB::bind_method(D_METHOD("shove", "velocity", "x", "y", "h", "r"), &PedBody::shove);

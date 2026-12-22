@@ -362,7 +362,7 @@ func update(dt: float) -> void:
 func _hold() -> void:
 	var p := Game.player
 	var k := Game.classic
-	var shown := k.on and p.mode == PlayerBody.FOOT and not k.frozen()
+	var shown := k.on and p.mode == PlayerBody.FOOT and not k.frozen() and not Game.tumble.active
 	var hands: int = LIST[current].hands if shown else 0
 	p.ped.aim = 1 if shown and _swing > 0.0 else hands
 	if _held_id != current:
