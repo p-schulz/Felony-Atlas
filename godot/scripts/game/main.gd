@@ -24,6 +24,8 @@ var cam_h := 40.0
 var pad := Gamepad.new()
 var coasting: Array[Dictionary] = []
 var fading: Array[CarBody] = []
+const SAVE_EVERY := 30.0           # seconds
+var _save_in := SAVE_EVERY
 var frame_ms := 0.0                # script time of the last frame, for measurements
 var _look := Vector2.ZERO
 var _aim := Vector2.INF
@@ -38,6 +40,7 @@ var _district_at := 0.0
 
 func _ready() -> void:
 	Game.world = world
+	Game.save = SaveGame.new()
 	get_window().size_changed.connect(_fit)
 	_fit()
 	view = TrafficView.new()
@@ -66,6 +69,7 @@ func _ready() -> void:
 		view.set_night(world.night)
 		_apply_screen())
 	menu.play.connect(play)
+	menu.play_world.connect(play_world)
 	menu.leave.connect(to_title)
 	menu.visibility_changed.connect(_menu_shown)
 	touch.action.connect(_action)
@@ -99,10 +103,20 @@ func _fit() -> void:
 	get_window().content_scale_factor = clampf(k * Settings.get_value("ui_scale"), 0.75, 5.0)
 	hud._layout.call_deferred()
 
-func play(file: String) -> void:
+## Into a world that is kept.
+func play_world(id: String) -> void:
+	Game.save.write()
+	var q := SaveGame.read(id)
+	if q.is_empty(): menu.failed("This world cannot be read."); return
+	var file := MapPackage.find(q[0].map)
+	if file == "": menu.failed("The city of this world is missing: %s" % q[0].place); return
+	await play(file, { "seed": q[0].seed, "head": q[0], "state": q[1] })
+	Game.save.write()
+## Into a city; without options nothing of it is kept.
+func play(file: String, options := {}) -> void:
 	Game.running = false
 	if file == "" or not await world.load_map(file): menu.failed("This map package cannot be read."); return
-	start()
+	start(options)
 	menu.visible = false
 	_menu_shown()
 	_start = Vector2(Game.player.x, Game.player.y)
@@ -115,12 +129,14 @@ func _menu_shown() -> void:
 	if not Game.running: return
 	touch.set_active(Game.touch and not over)
 	_aim_firing = false
-	if over: Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	if over: Input.mouse_mode = Input.MOUSE_MODE_VISIBLE; Game.save.write()
 	Game.sound.hush(over)
 	Game.radio.update(0.0, over)
 ## Leaves the city.
 func to_title() -> void:
+	Game.save.write()
 	Game.running = false
+	Game.save = SaveGame.new()
 	for o: Control in [hud, touch]: o.visible = false
 	screen.visible = false
 	Game.sound.hush(true)
@@ -133,6 +149,10 @@ func to_title() -> void:
 func start(options := {}) -> void:
 	var s := Settings
 	var map := world.map
+	var state: Dictionary = options.get("state", {})
+	Game.save = SaveGame.new()
+	Game.save.head = options.get("head", {})
+	world.day = 1
 	Game.map = map
 	Game.money = 0; Game.now = 0.0; Game.paused = false
 	Game.left_hand = world.package.manifest.get("left_hand", false)
@@ -163,7 +183,7 @@ func start(options := {}) -> void:
 	if seed_: Game.rng.seed = seed_
 	else: Game.rng.randomize()
 	Game.traffic = OsmTraffic.new()
-	var ok := Game.traffic.setup(map, { "seed": seed_ if seed_ else 1, "vehicle_density": 1.0, "ped_density": 1.0, "jaywalk": true, "warmup": 20.0, "focus_x": at.x, "focus_y": at.y, "focus_r": float(s.get_value("traffic_radius")) })
+	var ok := Game.traffic.setup(map, { "seed": seed_ if seed_ else 1, "vehicle_density": 1.0, "ped_density": 1.0, "jaywalk": true, "warmup": 20.0, "focus_x": state.player.x if state.has("player") else at.x, "focus_y": state.player.y if state.has("player") else at.y, "focus_r": float(s.get_value("traffic_radius")) })
 	if not ok: Game.traffic = null
 	view.view.build_signals(map)
 	Game.player = PlayerBody.new(map, at.x, at.y, PI / 2)
@@ -179,6 +199,7 @@ func start(options := {}) -> void:
 		c.L = q.L; c.W = q.W; c.H = q.H
 		c.lights_off = true; c.curb = true; c.loose = true
 		Game.parked.add(c)
+		Game.save.track(c)
 		nav.append_array([c.x, c.y, c.yaw, c.L, c.W])
 	map.build_nav(nav)
 	Game.jobs = Jobs.new()
@@ -191,7 +212,8 @@ func start(options := {}) -> void:
 	cam_h = 40.0; _look = Vector2.ZERO; zoom = 1.0
 	_district = -2; _district_new = -2
 	spawn_car_near()
-	if s.get_value("classic"): Game.classic.set_enabled(true)
+	if s.get_value("classic") and not state.has("player"): Game.classic.set_enabled(true)
+	Game.save.restore(state)
 	for o: Control in [hud]: o.visible = true
 	touch.set_active(Game.touch)
 	hud._layout()
@@ -232,12 +254,15 @@ func _unhandled_input(e: InputEvent) -> void:
 		if digit > 0 and digit <= 9 and Game.story.asking: Game.story.choose(digit - 1)
 		elif digit >= 0 and digit <= 9: Game.weapons.select(Weapons.LIST.keys()[(digit + 9) % 10])
 func _notification(what: int) -> void:
+	if what in [NOTIFICATION_WM_CLOSE_REQUEST, NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT] and Game.save: Game.save.write()
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST and is_node_ready(): _escape()
 	elif what == NOTIFICATION_APPLICATION_FOCUS_OUT: _aim_firing = false
 ## Escape, Start or Android's back button: into the menu, a page back, out of the game.
 func _escape() -> void:
 	if menu.visible: menu.back()
-	elif Game.running: menu.open()
+	elif Game.running:
+		Game.save.take_picture(get_viewport())
+		menu.open()
 func _fullscreen() -> void:
 	var w := get_window()
 	w.mode = Window.MODE_WINDOWED if w.mode == Window.MODE_FULLSCREEN else Window.MODE_FULLSCREEN
@@ -476,6 +501,9 @@ func _process(delta: float) -> void:
 	var t0 := Time.get_ticks_usec()
 	advance(minf(0.1, delta) * Game.classic.pace(), null)
 	frame_ms = (Time.get_ticks_usec() - t0) / 1000.0
+	# The world saves itself: now and then, and when something was achieved.
+	_save_in -= delta
+	if _save_in <= 0.0 or Game.save.due: _save_in = SAVE_EVERY; Game.save.write()
 
 ## One frame of the game. input: null reads the devices (tests pass their own).
 func advance(dt: float, input: Intent) -> void:

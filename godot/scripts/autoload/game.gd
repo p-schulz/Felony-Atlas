@@ -21,6 +21,7 @@ var radio: Radio
 var crash: Crash
 var weapons: Weapons
 var story: Story
+var save: SaveGame
 var money := 0
 var left_hand := false
 var running := false

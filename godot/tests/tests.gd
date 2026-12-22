@@ -15,13 +15,15 @@ func ok(cond: bool, what: String, detail: Variant = "") -> void:
 
 func _ready() -> void:
 	Settings.volatile = true
+	SaveGame.dir = "user://test-worlds/"
+	for w in SaveGame.list(): SaveGame.remove(w.id)
 	var only := ""
 	for a in OS.get_cmdline_user_args(): if a.begins_with("only="): only = a.substr(5)
 	Settings.values.merge({ "xmas": false, "time": "day", "weather": "clear", "classic": true, "blood": true, "controls": "standard", "traffic_radius": 150 }, true)
 	main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	main.set_process(false)
-	for t: String in ["live"] if only == "live" else ["packages", "daylight", "weather", "drive", "small", "start", "enter", "jobs", "combat", "police", "tank", "poles", "bail", "weapons", "crash", "ram", "rampage", "story", "traffic", "input", "ui", "sound", "maker"]:
+	for t: String in ["live"] if only == "live" else ["packages", "daylight", "weather", "drive", "small", "start", "enter", "jobs", "combat", "police", "tank", "poles", "bail", "weapons", "crash", "ram", "rampage", "story", "traffic", "input", "ui", "worlds", "sound", "maker"]:
 		if only and t not in only.split(",") and t != "start": continue
 		var t0 := Time.get_ticks_msec()
 		var f := failed
@@ -565,7 +567,57 @@ func t_ui() -> void:
 	ok(Settings.get_value("weather") != "clear" and Game.world.weather.preset == Settings.get_value("weather"), "the weather changes from the menu")
 	Settings.put("weather", "clear")
 	m.leave.emit()
-	ok(not Game.running and m.visible and m._rows[0].label == "START GAME", "to the title")
+	ok(not Game.running and m.visible and m._rows[0].label == "NEW WORLD", "to the title")
+## What was done in a world is still done after leaving and coming back.
+func t_worlds() -> void:
+	var m: StartMenu = main.menu
+	var id := SaveGame.create("Old Town!", { "id": "test-town", "title": "Test town", "half": 200.0 }, "a word")
+	ok(id == "old-town" and SaveGame.list().size() == 1, "a new world", id)
+	await main.play_world(id)
+	ok(Game.running and Game.save.head.name == "Old Town!", "it opens")
+	run(2.0)
+	# Take a parked car, move it, wreck another, run over a post, earn something.
+	var mine: CarBody = Game.save._origin[0][0]
+	Game.parked.erase(mine)
+	Game.player.enter(mine)
+	var wreck: CarBody = Game.save._origin[1][0]
+	Game.classic.damage(wreck, 9999.0, "impact"); run(3.0)
+	var fell := 0
+	for i in range(0, 400, 20): fell += Game.map.knock_near(i - 200.0, 0.0, 40.0, 5.0)
+	run(0.2)
+	Game.money = 4321; Game.weapons.give("smg", 77); Game.classic.health = 55.0; Game.story.done["x"] = true; Game.story.earn("ring", 3); Game.jobs.done = 4
+	Game.world.set_hour(23.99); run(1.0)
+	ok(fell > 0 and Game.save.poles.size() >= fell and Game.world.day == 2, "posts and days", [fell, Game.save.poles.size(), Game.world.day])
+	fell = Game.save.poles.size()
+	var at := pt(Game.player)
+	var n: int = Game.parked.size() - Game.crash._shunted.filter(func(q: Dictionary) -> bool: return not q.car.wreck and not q.car.used).size()
+	var now := Game.now
+	var t0 := Time.get_ticks_usec()
+	ok(Game.save.write(), "it is written")
+	print("      saved in %.1f ms, %d bytes" % [(Time.get_ticks_usec() - t0) / 1000.0, FileAccess.get_file_as_bytes(SaveGame.dir + id + ".world").size()])
+	main.to_title()
+	ok(m._rows[0].label == "CONTINUE" and m._worlds[0].money == 4321, "it is offered on the title")
+	await main.play_world(id)
+	var p := Game.player
+	ok(p.mode == PlayerBody.CAR and pt(p).distance_to(at) < 0.5 and p.car.color == mine.color, "in the same car at the same place", [pt(p), at])
+	ok(Game.parked.size() == n and Game.parked.near(wreck.x, wreck.y, 0.5).any(func(c: CarBody) -> bool: return c.wreck), "the wreck is still there", [Game.parked.size(), n])
+	ok(Game.map.knock_near(0.0, 0.0, 40.0, 0.0) == 0 and Game.save.poles.size() == fell and Game.fx.fallen_count() == 0, "the posts are still gone")
+	ok(Game.money == 4321 and Game.weapons.ammo.smg == 77 and Game.classic.health > 54.0 and Game.story.done.has("x") and Game.story.rep.ring == 3 and Game.jobs.done == 4 and Game.world.day == 2 and absf(Game.now - now) < 0.1, "money, weapons, health, story, days")
+	run(1.0)
+	# A copy goes its own way; a broken file falls back to the one before.
+	m.open(); m._copy_running()
+	ok(SaveGame.list().size() == 2, "a copy", m._note)
+	main.to_title()
+	FileAccess.open(SaveGame.dir + id + ".world", FileAccess.WRITE).store_string("broken")
+	ok(SaveGame.read(id).size() == 2 and SaveGame.read(id)[0].money == 4321, "a broken file")
+	SaveGame.rename(id, "New name")
+	for w in SaveGame.list():
+		m.refresh_worlds(); m._look(w)
+		ok(m._page == "world" and m._rows.size() > 8, "its page")
+	SaveGame.reset(id)
+	ok(SaveGame.read(id)[0].name == "New name" and SaveGame.read(id)[1].is_empty(), "start over")
+	for w in SaveGame.list(): SaveGame.remove(w.id)
+	ok(SaveGame.list().is_empty(), "deleted")
 func t_sound() -> void:
 	# Every sound exists, loops loop, and the police band has all it may be asked to say.
 	var bad: Array[String] = []

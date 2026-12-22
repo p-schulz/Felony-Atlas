@@ -84,6 +84,7 @@ func topple(k: Dictionary) -> void:
 	var lamp: bool = k.kind == "lamp"
 	var mesh := Game.map.detach(k.feature, k.x, k.y, k.h, 2.0 if lamp else 1.2)
 	if lamp: Game.world.lamp_off(k.lamp)
+	Game.save.poles.append(Vector2(k.x, k.y))
 	Game.sound.play("pole", k.x, k.y, k.h + 1.0, -2.0 if lamp else -7.0, 1.0 if lamp else 1.6)
 	smoke(k.x, k.y, k.h + 0.4, 0.35, 1.2)
 	if lamp and Game.world.night > 0.1: flash(k.x, k.y, k.h + k.H, 0.6)

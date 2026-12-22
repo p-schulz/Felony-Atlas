@@ -4,6 +4,7 @@ extends Node
 
 func _ready() -> void:
 	Settings.volatile = true
+	SaveGame.dir = "user://test-worlds/"
 	var a := {}
 	for s in OS.get_cmdline_user_args(): a[s.get_slice("=", 0)] = s.get_slice("=", 1) if "=" in s else "1"
 	Settings.values.xmas = a.has("xmas")

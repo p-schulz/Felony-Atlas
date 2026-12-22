@@ -5,7 +5,8 @@ extends Control
 ## screen pixels each. Pages are lists of rows, made anew whenever something changes. Keyboard,
 ## mouse, touch and controller all move the same selection. Choices are kept (Settings).
 
-signal play(path: String)
+signal play(path: String)            # a city that is not kept
+signal play_world(id: String)
 
 const INK := Color("c8ccd8")
 const DIM := Color("7c839a")
@@ -52,6 +53,12 @@ var _press := Vector2.INF
 var _dragged := false
 var _stick := false
 var _place := LineEdit.new()
+var _name := LineEdit.new()        # of a world
+var _seed := LineEdit.new()
+var _worlds: Array[Dictionary] = []
+var _world := {}                   # the one looked at
+var _picture: ImageTexture
+var _at_once := false              # play a city as soon as it is built, without a world
 var _back := ColorRect.new()
 var _sheet := Control.new()
 var _logo := Control.new()
@@ -74,32 +81,39 @@ func _ready() -> void:
 	texture_filter = TEXTURE_FILTER_NEAREST
 	add_child(maker)
 	maker.progress.connect(func(t: String) -> void: _busy_text = t)
-	for c: Control in [_back, _sheet, _logo, _place, _tube]:
+	for c: Control in [_back, _sheet, _logo, _place, _name, _seed, _tube]:
 		add_child(c)
-		if c == _place: continue
+		if c is LineEdit: continue
 		c.set_anchors_and_offsets_preset(PRESET_FULL_RECT); c.mouse_filter = MOUSE_FILTER_IGNORE
 	for q: Array in [[_back, "menu_back"], [_logo, "menu_logo"], [_tube, "menu_tube"]]:
 		var m := ShaderMaterial.new()
 		m.shader = load("res://shaders/%s.gdshader" % q[1])
 		q[0].material = m
 	_sheet.draw.connect(_draw_sheet); _logo.draw.connect(_draw_logo)
-	_place.placeholder_text = "TOWN, ADDRESS OR LAT, LON"
-	_place.add_theme_font_override("font", face())
-	_place.add_theme_color_override("font_color", GOLD); _place.add_theme_color_override("font_placeholder_color", OFF); _place.add_theme_color_override("caret_color", GOLD)
-	for n: String in ["normal", "focus", "read_only"]: _place.add_theme_stylebox_override(n, StyleBoxEmpty.new())
-	_place.caret_blink = true; _place.visible = false
-	_place.text_submitted.connect(func(_s: String) -> void: _place.release_focus(); _get_place())
-	_place.focus_entered.connect(func() -> void: _sel = 0)
+	_edit(_place, "TOWN, ADDRESS OR LAT, LON", 80, _get_place)
+	_edit(_name, "", 28, _name_done); _edit(_seed, "RANDOM", 24, func() -> void: pass)
+	_name.focus_exited.connect(_name_done)
 	_music.bus = "Master"; _music.volume_db = -14.0
 	add_child(_music)
-	refresh_maps()
+	refresh_maps(); refresh_worlds()
 	get_window().files_dropped.connect(func(f: PackedStringArray) -> void: if is_visible_in_tree() and not f.is_empty(): _open_file(f[0]))
-	visibility_changed.connect(func() -> void: if not visible: _place.release_focus())
+	visibility_changed.connect(func() -> void: if not visible: _leave_edit())
 	resized.connect(_layout)
 	_layout.call_deferred()
 	_go("main")
 
+func _edit(e: LineEdit, hint: String, most: int, done: Callable) -> void:
+	e.placeholder_text = hint; e.max_length = most
+	e.add_theme_font_override("font", face())
+	e.add_theme_color_override("font_color", GOLD); e.add_theme_color_override("font_placeholder_color", OFF); e.add_theme_color_override("caret_color", GOLD)
+	for n: String in ["normal", "focus", "read_only"]: e.add_theme_stylebox_override(n, StyleBoxEmpty.new())
+	e.caret_blink = true; e.visible = false
+	e.text_submitted.connect(func(_s: String) -> void: e.release_focus(); done.call())
+	e.focus_entered.connect(func() -> void: for i in _rows.size(): if _rows[i].get("edit") == e: _sel = i)
+func _leave_edit() -> void: for e: LineEdit in [_place, _name, _seed]: if e.has_focus(): e.release_focus()
+
 # ---------- pages ----------
+func _field(label: String, e: LineEdit, tip := "") -> Dictionary: return { "k": "field", "label": label, "edit": e, "act": e.grab_focus, "tip": tip, "off": false }
 func _item(label: String, act: Callable, tip := "", off := false) -> Dictionary: return { "k": "item", "label": label, "act": act, "tip": tip, "off": off }
 func _choice(label: String, key: String, options: Array, tip := "") -> Dictionary:
 	var at := 0
@@ -119,14 +133,34 @@ func _build() -> void:
 	match _page:
 		"main":
 			if Game.running:
-				r = [_item("RESUME", _resume), _item("STATUS", _go.bind("status"), "MONEY, CALLS, WHO LIKES YOU"), _item("OPTIONS", _go.bind("options")), _item("CONTROLS", _go.bind("keys")),
-					_item("RESTART", _ask.bind("START THIS CITY AGAIN?", func() -> void: play.emit(Game.world.package.path)), "MISSIONS DONE ARE KEPT"),
-					_item("QUIT TO TITLE", _ask.bind("LEAVE THIS CITY?", func() -> void: leave.emit()), "MISSIONS DONE ARE KEPT")]
+				var kept: bool = not Game.save.head.is_empty()
+				r = [_item("RESUME", _resume, "" if kept else "THIS CITY IS NOT KEPT"), _item("STATUS", _go.bind("status"), "MONEY, CALLS, WHO LIKES YOU"), _item("OPTIONS", _go.bind("options")), _item("CONTROLS", _go.bind("keys"))]
+				if kept: r.insert(2, _item("SAVE A COPY", _copy_running, "THE WORLD SAVES ITSELF. A COPY IS A WAY BACK"))
+				r.append(_item("SAVE AND QUIT", func() -> void: leave.emit()) if kept else _item("QUIT TO TITLE", _ask.bind("LEAVE THIS CITY?", func() -> void: leave.emit())))
 			else:
-				r = [_item("START GAME", _start, "", _maps.is_empty()), _item("CITY", _go.bind("city")), _item("OPTIONS", _go.bind("options")), _item("CONTROLS", _go.bind("keys")), _item("CREDITS", _go.bind("credits"))]
-				var m := _map()
-				if m: r[0].tip = "%s, %s" % [m.title, _km(m.half)]; r[1].tip = "NOW: " + m.title
+				if _worlds:
+					r = [_item("CONTINUE", func() -> void: play_world.emit(_worlds[0].id), "%s: DAY %d IN %s" % [_worlds[0].name, _worlds[0].day, _worlds[0].place]), _item("WORLDS", _go.bind("worlds"), "%d SAVED" % _worlds.size())]
+				r.append_array([_item("NEW WORLD", _new_world, "A CITY, A SEED, AND ALL YOU DO THERE", _maps.is_empty()), _item("OPTIONS", _go.bind("options")), _item("CONTROLS", _go.bind("keys")), _item("CREDITS", _go.bind("credits"))])
 				if not OS.has_feature("web"): r.append(_item("QUIT", func() -> void: get_tree().quit()))
+		"worlds":
+			for w in _worlds: r.append(_item(w.name, _look.bind(w), "%s, DAY %d, %s" % [w.place, w.day, Game.money_text(w.money)]))
+			r.append(_item("NEW WORLD", _new_world)); r[-1].color = Color("8ef0a0")
+			r.append(_return())
+		"world":
+			var secs := int(_world.secs)
+			r = [_item("PLAY", func() -> void: play_world.emit(_world.id)), _field("NAME", _name, "TYPE TO RENAME"),
+				_item("COPY", func() -> void: _copied(SaveGame.copy(_world.id)), "A SECOND WORLD, THE SAME SO FAR"),
+				_item("START OVER", _ask.bind("BACK TO DAY ONE?", func() -> void: SaveGame.reset(_world.id); _to_worlds("%s STARTS ANEW" % _world.name)), "THE SAME CITY AND SEED, NOTHING DONE YET"),
+				_item("DELETE", _ask.bind("DELETE THIS WORLD?", func() -> void: SaveGame.remove(_world.id); _to_worlds("%s IS GONE" % _world.name)), "FOR GOOD. THE CITY'S MAP STAYS"),
+				_return(), _head("SO FAR"), _fact("CITY", _world.place), _fact("SIZE", _km(_world.half)), _fact("SEED", str(_world.seed)), _fact("DAY", str(_world.day)), _fact("PLAYED", "%d:%02d H" % [secs / 3600, secs / 60 % 60]),
+				_fact("MONEY", Game.money_text(_world.money), Color("8ef0a0")), _fact("MISSIONS", str(_world.missions)), _fact("LAST VISIT", Time.get_datetime_string_from_unix_time(int(_world.played) + Time.get_time_zone_from_system().bias * 60, true).left(16))]
+			r[1].narrow = true
+		"create":
+			var m := _map()
+			_name.placeholder_text = str(m.get("title", "")).to_upper()
+			r = [_field("NAME", _name), _item("CITY: %s" % m.get("title", "NONE"), _go.bind("city"), "%s. CHOOSE ANOTHER OR BUILD ONE" % _km(m.get("half", 0.0))), _field("SEED", _seed, "THE SAME SEED, THE SAME START. WORDS WORK TOO"),
+				_item("CREATE", _create, "TIME, WEATHER AND CLASSIC MODE START AS IN OPTIONS", m.is_empty()), _return()]
+			r[3].color = Color("8ef0a0")
 		"city":
 			for m in _maps:
 				var q := _item(m.title, func() -> void: Settings.put("map", m.id); _go_back(), _km(m.half))
@@ -137,7 +171,7 @@ func _build() -> void:
 		"new":
 			var sizes: Array[int] = []
 			for h: int in [150, 200, 300, 500, 1000]: if h <= MapMaker.max_half(): sizes.append(h)
-			r = [{ "k": "field", "label": "PLACE", "act": func() -> void: _place.grab_focus(), "tip": "TYPE A NAME, THEN BUILD IT", "off": false },
+			r = [_field("PLACE", _place, "TYPE A NAME, THEN BUILD IT"),
 				_own("SIZE", _km(_half), "LARGE AREAS TAKE MINUTES, ONCE", func(by: int) -> void: _half = sizes[posmod(sizes.find(_half) + by, sizes.size())]),
 				_own("HILLS", "ON" if _hills else "OFF", "REAL ELEVATION", func(_by: int) -> void: _hills = not _hills),
 				_item("BUILD IT", _get_place)]
@@ -154,8 +188,10 @@ func _build() -> void:
 			if not Settings.touch: r.insert(5, _choice("CONTROLS", "controls", [["standard", "MOUSE"], ["turn", "TURN"]], "MOUSE: FACE THE CROSSHAIR. TURN: A AND D TURN, W AND S WALK"))
 			r.append_array([_head("PICTURE"), _switch("SHADOWS", "shadows"), _switch("GLOW", "glow", "BLOOM AND COLOUR GRADE"), _switch("PIXELS", "retro", "THE WHOLE GAME LIKE THIS MENU"), _switch("COMIC EFFECTS", "comic", "POW! INK, BIG WORDS AND A SHAKY CAMERA"),
 				_head("SOUND"), _choice("VOLUME", "volume", [[0, "0"], [25, "25"], [50, "50"], [80, "80"], [100, "100"]]), _switch("SOUND", "sound"), _switch("CAR RADIO", "radio"), _switch("MENU MUSIC", "music"),
-				_head("STORY"), _item("FORGET MISSIONS", _ask.bind("START THE STORY OVER?", func() -> void: Story.forget(); _go_back(); _say("THE STORY BEGINS ANEW", GOLD)), "THE STORY STARTS FROM THE FIRST CALL"),
 				_return()])
+			if Game.running:
+				r.insert(-1, _head("STORY")); r.insert(-1, _item("FORGET MISSIONS", _ask.bind("START THE STORY OVER?", func() -> void: Game.story.forget(); _go_back(); _say("THE STORY BEGINS ANEW", GOLD)), "THE STORY STARTS FROM THE FIRST CALL"))
+			else: for q in r: if q.label in ["CLASSIC MODE", "TIME OF DAY", "WEATHER"]: q.tip = "FOR NEW WORLDS. SAVED ONES KEEP THEIR OWN"
 		"status": r = _status_rows()
 		"keys":
 			r.append(_own("DEVICE", _device, "", func(by: int) -> void: _device = KEYS.keys()[posmod(KEYS.keys().find(_device) + by, KEYS.size())]))
@@ -174,11 +210,11 @@ func _status_rows() -> Array[Dictionary]:
 	var j := Game.jobs
 	var s := Game.story
 	var secs := int(Game.now)
-	var r: Array[Dictionary] = [_fact("CITY", Game.world.package.manifest.title), _fact("MONEY", Game.money_text(Game.money), Color("8ef0a0")), _fact("TIME PLAYED", "%d:%02d" % [secs / 60, secs % 60]), _fact("ODD JOBS", str(j.done))]
+	var r: Array[Dictionary] = [_fact("CITY", Game.world.package.manifest.title), _fact("MONEY", Game.money_text(Game.money), Color("8ef0a0")), _fact("DAY", str(Game.world.day)), _fact("TIME PLAYED", "%d:%02d" % [secs / 60, secs % 60]), _fact("ODD JOBS", str(j.done))]
+	if Game.save.head: r.push_front(_fact("WORLD", Game.save.head.name))
 	if not k.on: return r
 	r.append(_head("STORY"))
-	var told: int = Story.data.missions.filter(func(m: Dictionary) -> bool: return s.done.has(m.id)).size()
-	r.append(_fact("MISSIONS DONE", str(told)))
+	r.append(_fact("MISSIONS DONE", str(s.told())))
 	if j.state == "active": r.append(_fact("NOW", j.job.title, GOLD))
 	else: for m in s.available(): r.append(_fact("CALL WAITING", m.title, GOLD))
 	r.append(_head("WHO LIKES YOU"))
@@ -192,7 +228,7 @@ func _map() -> Dictionary:
 	return _maps[0] if _maps else {}
 ## Pages to read: up and down scroll.
 func _reading() -> bool: return _page in ["status", "keys", "credits"]
-func _title() -> String: return { "city": "SELECT CITY", "new": "NEW CITY", "options": "OPTIONS", "status": "STATUS", "keys": "CONTROLS", "credits": "CREDITS", "ask": "SURE?", "load": "PLEASE WAIT" }.get(_page, "")
+func _title() -> String: return { "worlds": "WORLDS", "world": "WORLD", "create": "NEW WORLD", "city": "SELECT CITY", "new": "NEW CITY", "options": "OPTIONS", "status": "STATUS", "keys": "CONTROLS", "credits": "CREDITS", "ask": "SURE?", "load": "PLEASE WAIT" }.get(_page, "")
 
 # ---------- moving around ----------
 signal leave
@@ -203,7 +239,7 @@ func _go(page: String) -> void:
 func _go_back() -> void:
 	if _page == "load" and maker.busy: maker.cancel(); return
 	_beep("menu_back")
-	_place.release_focus()
+	_leave_edit()
 	if _trail.is_empty():
 		if Game.running: _resume()
 		elif OS.has_feature("mobile"): get_tree().quit()
@@ -223,7 +259,40 @@ func open() -> void:
 ## Escape, B or Android's back button.
 func back() -> void: _go_back()
 func _resume() -> void: visible = false
-func _start() -> void: if _map(): play.emit(_map().path)
+
+# ---------- worlds ----------
+func refresh_worlds() -> void: _worlds = SaveGame.list(); _build()
+func _new_world() -> void:
+	_name.text = ""; _seed.text = ""
+	_go("create"); _sel = 3
+func _create() -> void:
+	var m := _map()
+	var id := SaveGame.create(_name.text if _name.text.strip_edges() else m.title, m, _seed.text)
+	if id == "": _say("THIS WORLD CANNOT BE SAVED HERE"); return
+	play_world.emit(id)
+func _look(w: Dictionary) -> void:
+	_world = w; _name.text = w.name; _name.placeholder_text = ""
+	_picture = null
+	var img := Image.new()
+	if w.picture and img.load_png_from_buffer(w.picture) == OK: _picture = ImageTexture.create_from_image(img)
+	_go("world")
+func _name_done() -> void:
+	if _page != "world" or _name.text.strip_edges() in ["", _world.name]: return
+	_world.name = _name.text.strip_edges()
+	SaveGame.rename(_world.id, _world.name)
+	_worlds = SaveGame.list()
+func _to_worlds(text: String, color := GOLD) -> void:
+	_worlds = SaveGame.list()
+	_root("worlds" if _worlds else "main")
+	if _worlds: _trail = [["main", 0]]
+	_say(text, color)
+func _copied(id: String) -> void:
+	if id: _to_worlds("COPIED")
+	else: _say("THE COPY CANNOT BE SAVED")
+func _copy_running() -> void:
+	var id := SaveGame.copy(Game.save.head.id) if Game.save.write() else ""
+	if id: _say("SAVED AS " + SaveGame.read(id)[0].name, GOLD)
+	else: _say("THE COPY CANNOT BE SAVED")
 
 func _can(i: int) -> bool: return i >= 0 and i < _rows.size() and _rows[i].k in ["item", "value", "field"] and not _rows[i].get("off", false)
 func _step(by: int) -> void:
@@ -287,7 +356,7 @@ func _gui_input(e: InputEvent) -> void:
 			if e.pressed: _press = q; _dragged = false; return
 			_press = Vector2.INF
 			if _dragged: return
-			_place.release_focus()
+			_leave_edit()
 			if _title() and _page != "ask" and q.y < 30.0 and q.x > _view.end.x - 60.0: _go_back(); return
 			var i := _row_at(q)
 			if i < 0: return
@@ -308,16 +377,21 @@ func _get_place() -> void:
 	var p := await maker.search(_place.text)
 	_wait("ASKING OPENSTREETMAP" if p else "")
 	_made(await maker.make_online(p, _half, _hills) if p else "")
-func get_place(text: String) -> void: _place.text = text; _get_place()
+## From the command line or the page's address.
+func get_place(text: String) -> void: _place.text = text; _at_once = true; _get_place()
 func _open_file(f: String) -> void:
 	if maker.busy: return
 	_wait.call_deferred("READING THE FILE")
 	_made(await maker.make_file(f))
 func _made(path: String) -> void:
-	if path == "": _root("new"); _trail = [["main", 1], ["city", 0]]; _say(maker.error); return
+	var once := _at_once
+	_at_once = false
+	if path == "": _root("new"); _trail = [["main", 0], ["create", 1], ["city", 0]]; _say(maker.error); return
 	Settings.put("map", path.get_file().get_basename())
 	refresh_maps()
-	play.emit(path)
+	if once: play.emit(path); return
+	_root("create"); _trail = [["main", 0]]; _sel = 3
+	_say("THE CITY IS BUILT", GOLD)
 func _pick_file() -> void:
 	var d := FileDialog.new()
 	d.file_mode = FileDialog.FILE_MODE_OPEN_FILE; d.access = FileDialog.ACCESS_FILESYSTEM; d.use_native_dialog = true
@@ -333,9 +407,9 @@ func progress(text: String, share: float) -> void:
 	if _page != "load": _wait(text)
 	_busy_text = text; _share = share
 	_sheet.queue_redraw()
-func failed(text: String) -> void: _root(); _say(text)
+func failed(text: String) -> void: refresh_worlds(); _root(); _say(text)
 ## Back at the title: no city is running.
-func title() -> void: _root(); visible = true
+func title() -> void: refresh_worlds(); _root(); visible = true
 
 # ---------- drawing ----------
 func _rh() -> float: return 20.0 if Settings.touch or Game.touch else 14.0
@@ -359,7 +433,7 @@ func _layout() -> void:
 	_u = maxf(1.0, floorf(minf(s.x / 304.0, s.y / 240.0))) / c
 	_w = floorf(size.x / _u); _h = floorf(size.y / _u)
 	for m: Control in [_back, _tube]: (m.material as ShaderMaterial).set_shader_parameter("size", size / _u)
-	_place.add_theme_font_size_override("font_size", roundi(8 * _u))
+	for e: LineEdit in [_place, _name, _seed]: e.add_theme_font_size_override("font_size", roundi(8 * _u))
 	_place_rows(); _follow()
 func _logo_scale() -> float: return floorf(minf(5.0, minf((_w - 24.0) / 48.0, (_h - 50.0 - _rows.size() * (_rh() + 2.0)) / 17.0)))
 func _place_rows() -> void:
@@ -374,10 +448,15 @@ func _place_rows() -> void:
 		var w := minf(_w - 24.0, 380.0)
 		_view = Rect2((_w - w) / 2 + 6.0, 36.0, w - 12.0, _h - 76.0)
 	for i in _tops.size(): _tops[i] += _view.position.y
-	_place.visible = _page == "new"
-	if _place.visible:
-		_place.position = Vector2(_view.position.x + 14.0, _view.position.y + _rh() - 3.0) * _u
-		_place.size = Vector2(_view.size.x - 20.0, 14.0) * _u
+	_place_edits()
+func _place_edits() -> void:
+	for e: LineEdit in [_place, _name, _seed]:
+		var i := _rows.find_custom(func(q: Dictionary) -> bool: return q.get("edit") == e)
+		var y := _tops[i] - _scroll if i >= 0 else 0.0
+		e.visible = i >= 0 and y > _view.position.y - 0.5 and y + _tall(_rows[i]) < _view.end.y + 0.5
+		if not e.visible: continue
+		e.position = Vector2(_view.position.x + 14.0, y + _rh() - 3.0) * _u
+		e.size = Vector2(_view.size.x - (124.0 if _rows[i].get("narrow", false) else 20.0), 14.0) * _u
 
 func _process(dt: float) -> void:
 	# Music on the title screen only; the game has its own.
@@ -388,6 +467,7 @@ func _process(dt: float) -> void:
 	elif not on and _music.playing: _music.stop()
 	if not visible: return
 	_t += minf(dt, 0.1)
+	_place_edits()
 	var m: ShaderMaterial = _back.material
 	m.set_shader_parameter("t", _t); m.set_shader_parameter("paused", Game.running)
 	_sheet.queue_redraw(); _logo.queue_redraw()
@@ -435,6 +515,11 @@ func _draw_sheet() -> void:
 		var y := _tops[i] - _scroll
 		if y < _view.position.y - 0.5 or y + _tall(_rows[i]) > _view.end.y + 0.5: continue
 		_draw_row(_rows[i], y, i == _sel and not (_reading() and _rows[i].k != "value"), hot)
+	if _page == "world" and _scroll < 1.0:
+		var at := Rect2(_view.end.x - 102, _view.position.y + 2, 100, 64)
+		_bevel(at, STEEL)
+		if _picture: _sheet.draw_texture_rect(_picture, at.grow(-2), false)
+		else: _box(at.position.x + 2, at.position.y + 2, 96, 60, Color("0a0b10")); _tx(at.get_center() - Vector2(0, 4), "DAY %d" % _world.day, DIM, 1.0, 0.5)
 	if _over() > 0.0:
 		var x := _view.end.x + 1.0
 		var share := _view.size.y / (_view.size.y + _over())
@@ -501,7 +586,7 @@ func _draw_row(q: Dictionary, y: float, on: bool, hot: Color) -> void:
 			_tx(Vector2(b - 4, ty), "<%s>" % q.value if on else q.value + " ", c if on else Color("8fd0ff"), 1.0, 1.0)
 		"field":
 			_tx(Vector2(a + 18, y + 3), q.label, c)
-			_bevel(Rect2(a + 12, y + _rh() - 3.0, b - a - 16, 14), Color("0a0b10"), false, 1.0)
+			_bevel(Rect2(a + 12, y + _rh() - 3.0, b - a - (120.0 if q.get("narrow", false) else 16.0), 14), Color("0a0b10"), false, 1.0)
 			if on: _car(a + 2, y + 3)
 		"head":
 			_tx(Vector2(a + 4, y + 9), q.label, FIRE)

@@ -113,6 +113,16 @@ These were open. They are defaults, not verdicts; change them if you disagree.
   strokes at high speed, a camera that shakes. Option "Comic effects" (`comic`) turns it all off and brings the plain banners back.
 - Font Bangers (SIL OFL, `assets/fonts`). Pictures: `tests/shot.tscn -- map=test-town comic=wasted|busted|words|title|fast out=...`
 
+## Beyond the original: worlds that last
+
+- `scripts/game/save_game.gd`. A world is a city (map package), a seed and what happened there, one file in `user://worlds/`:
+  head (what the menu shows, with a picture) and state, as plain Variants, compressed. The previous version stays as `.bak`.
+- Kept: player and vehicle, money, health, heat, weapons and finds, story and standing (formerly global, `story.cfg`; the first world
+  takes it over), time, day, weather, and the differences of the city: parked cars moved, wrecked or taken, posts run over.
+- Not kept: the simulated traffic and people, police and gang units, a mission under way (its client calls again).
+- Saved every 30 s, on opening the menu, on missions and jobs, on leaving, closing or losing the focus. `#map=` and `#place=` start a
+  city without a world, which is not kept. A new thing to keep: `capture()` and `restore()`; use `get` with a default for older files.
+
 ## Not verified: needs a real machine
 
 Everything so far ran in a container without a graphics card. In this order:
@@ -141,4 +151,4 @@ Everything is on the branch `claude/blissful-mendel-yly3xq`. Start with:
 godot --headless --path godot res://tests/tests.tscn
 ```
 
-It should end with `312 checks, 0 failed`. Then open the editor, press F5 and go through the list above.
+It should end with `327 checks, 0 failed`. Then open the editor, press F5 and go through the list above.

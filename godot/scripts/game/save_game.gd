@@ -1,0 +1,208 @@
+class_name SaveGame
+## Worlds that last. A world is a city, a seed and everything that has happened there; it saves
+## itself. A file in user://worlds/ holds two values: what the menu shows (the head) and the
+## state. Of the city only the differences are kept: parked cars that were moved, wrecked or
+## taken, posts that were run over, finds picked up. The simulated traffic is not kept; it
+## starts anew around the player.
+
+const FORMAT := 1
+const OLD_STORY := "user://story.cfg"   # the progress from before there were worlds
+const CAR: Array[String] = ["type", "x", "y", "h", "yaw", "pitch", "color", "L", "W", "H", "hp", "wreck", "burn", "police", "loose", "starter", "used", "turret_yaw", "where"]
+
+static var dir := "user://worlds/"
+var head := {}                     # id, name, map, place, half, seed, ...; empty: a game that is not kept
+var poles: Array[Vector2] = []     # run over
+var due := false                   # save at the next chance
+var _origin: Array[Array] = []     # [car, x, y, yaw] as the map has them
+
+# ---------- files ----------
+static func _read(id: String, all: bool) -> Array:
+	for file: String in [dir + id + ".world", dir + id + ".bak"]:
+		if not FileAccess.file_exists(file): continue
+		var f := FileAccess.open_compressed(file, FileAccess.READ, FileAccess.COMPRESSION_ZSTD)
+		if f == null: continue
+		var h: Variant = f.get_var()       # plain values only, never objects
+		if not h is Dictionary or h.get("format") != FORMAT: continue
+		h.id = id
+		if not all: return [h]
+		var s: Variant = f.get_var()
+		if s is Dictionary: return [h, s]
+	return []
+static func _write(h: Dictionary, state: Dictionary) -> bool:
+	DirAccess.make_dir_recursive_absolute(dir)
+	var file: String = dir + h.id + ".world"
+	var f := FileAccess.open_compressed(file + ".part", FileAccess.WRITE, FileAccess.COMPRESSION_ZSTD)
+	if f == null: return false
+	var fine := f.store_var(h) and f.store_var(state)
+	f.close()
+	if not fine: DirAccess.remove_absolute(file + ".part"); return false
+	# The last good one stays until the new one is complete.
+	if FileAccess.file_exists(file): DirAccess.rename_absolute(file, dir + h.id + ".bak")
+	return DirAccess.rename_absolute(file + ".part", file) == OK
+## The heads of all worlds, the last played first.
+static func list() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	if not DirAccess.dir_exists_absolute(dir): return out
+	var ids := {}
+	for f in DirAccess.get_files_at(dir): if f.get_extension() in ["world", "bak"]: ids[f.get_basename()] = true
+	for id: String in ids:
+		var q := _read(id, false)
+		if q: out.append(q[0])
+	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.played > b.played)
+	return out
+## [head, state], or empty.
+static func read(id: String) -> Array: return _read(id, true)
+static func _new_id(name: String) -> String:
+	var base := RegEx.create_from_string("[^a-z0-9]+").sub(name.to_lower(), "-", true).trim_prefix("-").trim_suffix("-").left(32)
+	if base == "": base = "world"
+	var id := base
+	var n := 2
+	while FileAccess.file_exists(dir + id + ".world") or FileAccess.file_exists(dir + id + ".bak"): id = "%s-%d" % [base, n]; n += 1
+	return id
+## seed_text: empty for a random one, a number, or any words. Returns the id, or "".
+static func create(name: String, map: Dictionary, seed_text := "") -> String:
+	var s := seed_text.strip_edges()
+	var seed_ := absi(int(s) if s.is_valid_int() else (hash(s) if s else randi())) % 0x7fffffff
+	var h := { "format": FORMAT, "id": _new_id(name), "name": name.strip_edges(), "map": map.id, "place": map.title, "half": map.half, "seed": maxi(1, seed_), "created": Time.get_unix_time_from_system(), "played": Time.get_unix_time_from_system(),
+		"secs": 0.0, "day": 1, "money": 0, "missions": 0, "picture": PackedByteArray() }
+	var state := {}
+	# The first world takes over the story as far as it was told.
+	var cfg := ConfigFile.new()
+	var old := not Settings.volatile and list().is_empty() and cfg.load(OLD_STORY) == OK
+	if old: state.story = { "done": cfg.get_value("story", "done", []), "rep": cfg.get_value("story", "rep", {}) }
+	if not _write(h, state): return ""
+	if old: DirAccess.rename_absolute(OLD_STORY, OLD_STORY + ".old")
+	return h.id
+static func rename(id: String, name: String) -> void:
+	var q := read(id)
+	if q and name.strip_edges(): q[0].name = name.strip_edges(); _write(q[0], q[1])
+static func copy(id: String) -> String:
+	var q := read(id)
+	if q.is_empty(): return ""
+	var base: String = RegEx.create_from_string(" \\(\\d+\\)$").sub(q[0].name, "")
+	var names := list().map(func(h: Dictionary) -> String: return h.name)
+	var n := 2
+	while "%s (%d)" % [base, n] in names: n += 1
+	q[0].name = "%s (%d)" % [base, n]; q[0].id = _new_id(q[0].name)
+	return q[0].id if _write(q[0], q[1]) else ""
+## The same city and seed, as on the first day.
+static func reset(id: String) -> void:
+	var q := read(id)
+	if q.is_empty(): return
+	q[0].merge({ "secs": 0.0, "day": 1, "money": 0, "missions": 0, "picture": PackedByteArray() }, true)
+	_write(q[0], {})
+	DirAccess.remove_absolute(dir + id + ".bak")
+static func remove(id: String) -> void:
+	# In a browser only a file that was written makes the disk get stored.
+	var f := FileAccess.open(dir + "removed", FileAccess.WRITE)
+	if f: f.store_string(id); f.close()
+	for e: String in [".world", ".bak"]: if FileAccess.file_exists(dir + id + e): DirAccess.remove_absolute(dir + id + e)
+
+# ---------- the running game ----------
+func track(c: CarBody) -> void: _origin.append([c, c.x, c.y, c.yaw])
+static func _as_new(q: Array) -> bool:
+	var c: CarBody = q[0]
+	return Game.parked.has(c) and c.curb and not c.wreck and c.burn <= 0.0 and (c.hp < 0.0 or c.hp >= Classic.max_hp(c)) and absf(c.x - q[1]) < 0.01 and absf(c.y - q[2]) < 0.01 and absf(c.yaw - q[3]) < 0.01
+static func _pack(c: CarBody) -> Dictionary:
+	var o := {}
+	for k in CAR: o[k] = c.get(k)
+	return o
+
+func write() -> bool:
+	due = false
+	if head.is_empty() or not Game.running: return false
+	head.merge({ "secs": Game.now, "day": Game.world.day, "money": Game.money, "missions": Game.story.told(), "played": Time.get_unix_time_from_system() }, true)
+	var fine := _write(head, capture())
+	if not fine: Bus.note.emit("This world cannot be saved.")
+	return fine
+## A small picture of the city for the list of worlds; call before the menu is drawn over it.
+func take_picture(v: Viewport) -> void:
+	if head.is_empty() or DisplayServer.get_name() == "headless": return
+	var img := v.get_texture().get_image()
+	if img == null or img.is_empty(): return
+	var w := mini(img.get_width(), img.get_height() * 8 / 5)
+	img = img.get_region(Rect2i((img.get_width() - w) / 2, (img.get_height() - w * 5 / 8) / 2, w, w * 5 / 8))
+	img.resize(96, 60, Image.INTERPOLATE_TRILINEAR)
+	img.convert(Image.FORMAT_RGB8)
+	head.picture = img.save_png_to_buffer()
+
+func capture() -> Dictionary:
+	var p := Game.player
+	var k := Game.classic
+	var w := Game.world.weather
+	var a := Game.weapons
+	var out := k.frozen()          # saved as if already released
+	var gone: Array[Vector2] = []
+	var same := {}
+	for q in _origin:
+		if _as_new(q): same[q[0]] = true
+		else: gone.append(Vector2(q[1], q[2]))
+	# Cars bumped out of the traffic go back there sooner or later; they are not worth keeping.
+	for q: Dictionary in Game.crash._shunted: if not q.car.wreck and not q.car.used: same[q.car] = true
+	var cars: Array[Dictionary] = []
+	for i in Game.parked.size():
+		var c := Game.parked.at(i)
+		if same.has(c): continue
+		var o := _pack(c)
+		if c == k.tank: o.tank = true
+		cars.append(o)
+	if p.car:
+		var o := _pack(p.car)
+		if p.car == k.tank: o.tank = true
+		if not out: o.mine = true
+		cars.append(o)
+	var at := Game.jobs.booth_front if out else Vector2(p.x, p.y)
+	return { "now": Game.now, "hour": Game.world.hour, "day": Game.world.day, "money": Game.money, "rng": Game.rng.state, "xmas": w.xmas,
+		"weather": { "preset": w.preset, "state": w.state, "left": w.left, "rain": w.rain, "fog": w.fog, "snow": w.snow, "wet": w.wet, "puddles": w.puddles, "cover": w.cover, "rng": w.rng.state },
+		"player": { "x": at.x, "y": at.y, "h": Game.jobs.booth_h if out else p.h, "yaw": p.yaw },
+		"classic": { "on": k.on, "heat": 0.0 if out else k.heat, "health": 100.0 if out else k.health, "armour": 0.0 if out else k.armour, "stats": k.stats.duplicate() },
+		"weapons": { "ammo": a.ammo.duplicate(), "current": a.current, "finds": a.finds.map(func(f: Dictionary) -> Array: return [f.id, f.n, f.x, f.y, f.h, f.once, f.gone, f.t]) },
+		"jobs": { "count": Game.jobs.count, "done": Game.jobs.done }, "story": { "done": Game.story.done.keys(), "rep": Game.story.rep.duplicate() },
+		"cars": cars, "gone": gone, "poles": poles.duplicate() }
+
+## Over a city that was just set up. A mission under way was not kept: its client calls again.
+func restore(s: Dictionary) -> void:
+	if s.has("story"):
+		for q: String in s.story.done: Game.story.done[q] = true
+		for f: String in s.story.rep: if Game.story.rep.has(f): Game.story.rep[f] = int(s.story.rep[f])
+	if not s.has("player"): return
+	var p := Game.player
+	var k := Game.classic
+	var world := Game.world
+	Game.now = s.now; Game.money = s.money; Game.rng.state = s.rng
+	world.day = s.day
+	world.set_hour(s.hour)
+	if s.xmas == world.weather.xmas:
+		for q: String in s.weather: if q != "rng": world.weather.set(q, s.weather[q])
+		world.weather.rng.state = s.weather.rng
+	# The city as it was left.
+	for q in _origin: if s.gone.any(func(g: Vector2) -> bool: return absf(g.x - q[1]) < 0.02 and absf(g.y - q[2]) < 0.02): Game.parked.erase(q[0])
+	for i in range(Game.parked.size() - 1, -1, -1): if Game.parked.at(i).starter: Game.parked.erase(Game.parked.at(i))
+	for at: Vector2 in s.poles: Game.map.knock_near(at.x, at.y, 0.1, 0.0)
+	for f: Dictionary in Game.map.take_fallen():
+		Game.map.detach(f.feature, f.x, f.y, f.h, 2.0 if f.kind == "lamp" else 1.2)
+		if f.kind == "lamp": world.lamp_off(f.lamp)
+		poles.append(Vector2(f.x, f.y))
+	# Nobody stands or drives where the player returns.
+	if Game.traffic: for c: CarBody in Game.traffic.vehicles_near(s.player.x, s.player.y, 14.0): Game.traffic.remove_vehicle(c)
+	p.stand(s.player.x, s.player.y, s.player.h, s.player.yaw)
+	var id := -3000
+	for o: Dictionary in s.cars:
+		var c := Game.new_car(o.type, o.x, o.y, o.h, o.yaw, o.color, id)
+		id -= 1
+		for q in CAR: c.set(q, o[q])
+		c.lights_off = true
+		if o.get("tank", false): k.tank = c
+		if c.burn > 0.0: k.burning.append(c)
+		if o.get("mine", false): c.lights_off = false; p.enter(c)
+		else: Game.parked.add(c)
+	k.on = s.classic.on; k.heat = s.classic.heat; k.health = s.classic.health; k.armour = s.classic.armour
+	k.stats.merge(s.classic.stats, true)
+	Game.jobs.count = s.jobs.count; Game.jobs.done = s.jobs.done
+	Game.weapons.reset()
+	Game.weapons.ammo = s.weapons.ammo; Game.weapons.current = s.weapons.current
+	for f: Array in s.weapons.finds:
+		Game.weapons.drop(f[0], f[2], f[3], f[4], f[1], f[5])
+		Game.weapons.finds[-1].gone = f[6]; Game.weapons.finds[-1].t = f[7]
+	# A map made anew may have a wall here now.
+	if p.mode == PlayerBody.FOOT and Game.map.blocked(p.x, p.y, p.h): p.stand(Game.jobs.booth_front.x, Game.jobs.booth_front.y, Game.jobs.booth_h, p.yaw)

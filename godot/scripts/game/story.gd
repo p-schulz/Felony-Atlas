@@ -2,10 +2,9 @@ class_name Story
 ## Plays story/story.json: characters call at the booth, their missions run as jobs with steps of
 ## the types go, steal, deliver, wreck, chase, take_out, survive, lose_heat and choice. Places are
 ## picked in whatever city is loaded. What a mission needs: `needs` and `unless` (missions, flags),
-## `min` and `max` (standing with factions, -10 to 10; odd jobs raise it). Progress is kept in user://story.cfg.
+## `min` and `max` (standing with factions, -10 to 10; odd jobs raise it). Progress is kept with the world.
 
 const FILE := "res://story/story.json"
-const SAVE := "user://story.cfg"
 const COLORS := { "pickup": Jobs.PICKUP, "drop": Jobs.DROP, "check": Jobs.CHECK, "car": Jobs.CAR, "foe": 0xff5ad0 }
 
 const ODD := { "parcel": "couriers", "car": "garage", "run": "ring" }   # whom an odd job pleases
@@ -21,20 +20,14 @@ var _tail := 0.0
 func _init() -> void:
 	if data.is_empty(): data = JSON.parse_string(FileAccess.get_file_as_string(FILE))
 	for f: String in data.factions: rep[f] = 0
-	if Settings.volatile: return
-	var cfg := ConfigFile.new()
-	if cfg.load(SAVE) != OK: return
-	for k: String in cfg.get_value("story", "done", []): done[k] = true
-	var r: Dictionary = cfg.get_value("story", "rep", {})
-	for k: String in r: if rep.has(k): rep[k] = int(r[k])
-func _save() -> void:
-	if Settings.volatile: return
-	var cfg := ConfigFile.new()
-	cfg.set_value("story", "done", done.keys()); cfg.set_value("story", "rep", rep)
-	cfg.save(SAVE)
-static func forget() -> void:
-	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE))
-	if Game.story and Game.running: Game.story.done.clear(); for f: String in Game.story.rep: Game.story.rep[f] = 0
+## Progress is part of the world (SaveGame).
+func _save() -> void: Game.save.due = true
+func forget() -> void:
+	done.clear()
+	for f: String in rep: rep[f] = 0
+	_save()
+## Missions told so far.
+func told() -> int: return data.missions.filter(func(m: Dictionary) -> bool: return done.has(m.id)).size()
 static func character(who: String) -> Array:
 	if data.is_empty(): data = JSON.parse_string(FileAccess.get_file_as_string(FILE))
 	var c: Dictionary = data.characters.get(who, {})

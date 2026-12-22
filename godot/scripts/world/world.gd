@@ -21,6 +21,7 @@ var half := 300.0
 var weather := Weather.new()
 var light: Daylight
 var hour := 13.0
+var day := 1                       # counts the midnights
 var doy := 172
 var lat := 48.8
 var rate := 1.0 / 60.0             # game hours per second: a minute per second
@@ -251,12 +252,15 @@ func set_xmas(on: bool) -> void:
 		if weather.preset == "cycle": weather.state = "snow"; weather.left = 60.0
 
 func step(dt: float) -> void:
+	var was := hour
 	if not _tween.is_empty():
 		_tween.t = minf(1.0, _tween.t + dt / _tween.dur)
 		var e: float = smoothstep(0.0, 1.0, _tween.t)
 		hour = fposmod(_tween.from + _tween.d * e, 24.0)
 		if _tween.t >= 1.0: _tween = {}
 	else: hour = fposmod(hour + rate * dt, 24.0)
+	if was - hour > 12.0: day += 1
+	elif hour - was > 12.0: day = maxi(1, day - 1)       # the clock was turned back
 	clock = fmod(clock + dt, 3600.0)
 	weather.step(dt, doy, clampf(light.sun_intensity / 2.0, 0.0, 1.0) if light else 0.5)
 	apply_lighting()

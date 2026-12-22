@@ -2,6 +2,7 @@ extends Node
 ## A line-up of people for a look at the models: godot --path . res://tests/people.tscn -- out=/tmp/a.png [top] [limp] [rain]
 func _ready() -> void:
 	Settings.volatile = true
+	SaveGame.dir = "user://test-worlds/"
 	var a := {}
 	for s in OS.get_cmdline_user_args(): a[s.get_slice("=", 0)] = s.get_slice("=", 1) if "=" in s else "1"
 	Settings.values.merge({ "xmas": false, "time": "day", "weather": "clear", "classic": false, "glow": false }, true)
