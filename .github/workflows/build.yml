@@ -1,0 +1,158 @@
+# Builds osmcore for every platform, runs the tests, exports the game. A tag v* also makes a
+# release and publishes the web build (Settings > Pages > Source: GitHub Actions).
+name: build
+on:
+  push: { branches: [main], tags: ['v*'] }
+  pull_request:
+  workflow_dispatch:
+concurrency: { group: 'build-${{ github.ref }}', cancel-in-progress: true }
+permissions: { contents: read }
+env:
+  GODOT: 4.8-stable
+  GODOT_CPP: 7d69bf214ce5f4bd2a75ce9047f606bdd536e679
+  NDK: 29.0.14206865
+  EMSDK: 6.0.12
+
+jobs:
+  core:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: linux, os: ubuntu-22.04, args: platform=linux, targets: template_debug template_release }
+          - { name: windows, os: ubuntu-24.04, args: platform=windows use_mingw=yes, targets: template_debug template_release }
+          - { name: web, os: ubuntu-24.04, args: platform=web threads=no, targets: template_release }
+          - { name: android, os: ubuntu-24.04, args: platform=android arch=arm64, targets: template_debug template_release }
+          - { name: macos, os: macos-latest, args: platform=macos arch=universal, targets: template_debug template_release }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with: { repository: godotengine/godot-cpp, ref: '${{ env.GODOT_CPP }}', path: godot-cpp }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install scons==4.9.1
+      - if: matrix.name == 'windows'
+        run: sudo apt-get update && sudo apt-get install -y g++-mingw-w64-x86-64-posix
+      - if: matrix.name == 'web'
+        run: |
+          git clone --depth 1 https://github.com/emscripten-core/emsdk "$RUNNER_TEMP/emsdk"
+          cd "$RUNNER_TEMP/emsdk" && ./emsdk install $EMSDK && ./emsdk activate $EMSDK
+          echo "$PWD" >> "$GITHUB_PATH"; echo "$PWD/upstream/emscripten" >> "$GITHUB_PATH"; echo "EM_CONFIG=$PWD/.emscripten" >> "$GITHUB_ENV"
+      - if: matrix.name == 'android'
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;$NDK" > /dev/null
+          echo "MORE=ndk_version=$NDK" >> "$GITHUB_ENV"
+      - uses: actions/cache@v4
+        with: { path: .scons_cache, key: 'scons-${{ matrix.name }}-${{ hashFiles(''godot/core/**'') }}', restore-keys: 'scons-${{ matrix.name }}-' }
+      - name: Build
+        env: { SCONS_CACHE: '${{ github.workspace }}/.scons_cache' }
+        working-directory: godot/core
+        run: |
+          rm -f ../bin/libosmcore.${{ matrix.name }}.*
+          for t in ${{ matrix.targets }}; do scons ${{ matrix.args }} target=$t godot_cpp="$GITHUB_WORKSPACE/godot-cpp" $MORE -j4; done
+          rm -f ../bin/*.a ../bin/*.lib ../bin/*.exp
+      - uses: actions/upload-artifact@v4
+        with: { name: 'core-${{ matrix.name }}', path: 'godot/bin/libosmcore.${{ matrix.name }}.*', if-no-files-found: error }
+
+  test:
+    needs: core
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/download-artifact@v4
+        with: { name: core-linux, path: godot/bin }
+      - name: Godot
+        run: |
+          curl -sfL "https://github.com/godotengine/godot/releases/download/$GODOT/Godot_v${GODOT}_linux.x86_64.zip" -o g.zip
+          unzip -q g.zip && mv Godot_v* godot-bin && chmod +x godot-bin godot/bin/*
+          ./godot-bin --headless --path godot --import
+      - name: Headless game tests
+        run: |
+          set -o pipefail
+          ./godot-bin --headless --path godot res://tests/tests.tscn 2>&1 | tee tests.log
+          ! grep -q "SCRIPT ERROR" tests.log
+      - name: The bundled generator is up to date
+        run: |
+          (cd tools && npm ci)
+          node tools/bundle-generator.mjs && git diff --exit-code godot/assets/generator
+      - name: Parity with the web edition
+        run: |
+          cd godot/core
+          for r in sim grid; do g++ -std=c++17 -O2 -ffp-contract=off -Isrc -o /tmp/$r tests/${r}_runner.cpp src/util/*.cpp src/traffic/*.cpp src/world/*.cpp; done
+          cd ../..
+          for m in synthetic monaco oakland; do node tools/parity-sim.mjs /tmp/sim $m 60 1; done
+          node tools/parity-grid.mjs /tmp/grid synthetic godot/maps/test-town.fmap
+          for m in synthetic oakland monaco; do node tools/parity-generator.mjs ./godot-bin $m; done
+
+  export:
+    needs: [core, test]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: actions/download-artifact@v4
+        with: { pattern: core-*, merge-multiple: true, path: godot/bin }
+      - name: Godot and export templates
+        run: |
+          base="https://github.com/godotengine/godot/releases/download/$GODOT"
+          curl -sfL "$base/Godot_v${GODOT}_linux.x86_64.zip" -o g.zip && unzip -q g.zip && mv Godot_v* godot-bin && chmod +x godot-bin
+          curl -sfL "$base/Godot_v${GODOT}_export_templates.tpz" -o t.tpz && unzip -q t.tpz
+          mkdir -p ~/.local/share/godot/export_templates && mv templates ~/.local/share/godot/export_templates/${GODOT/-/.}
+          rm g.zip t.tpz
+          keytool -genkeypair -keystore ~/debug.keystore -storepass android -keypass android -alias androiddebugkey -dname "CN=Android Debug" -keyalg RSA -validity 10000
+          mkdir -p ~/.config/godot
+          printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\nexport/android/android_sdk_path = "%s"\nexport/android/java_sdk_path = "%s"\nexport/android/debug_keystore = "%s"\nexport/android/debug_keystore_user = "androiddebugkey"\nexport/android/debug_keystore_pass = "android"\n' "$ANDROID_HOME" "$JAVA_HOME" "$HOME/debug.keystore" > ~/.config/godot/editor_settings-4.8.tres
+          ./godot-bin --headless --path godot --import
+      - name: Export
+        run: |
+          mkdir -p build/{web,linux,windows,macos,android}
+          for p in Web:web/index.html Linux:linux/felony-atlas.x86_64 Windows:windows/felony-atlas.exe macOS:macos/felony-atlas.zip; do
+            ./godot-bin --headless --path godot --export-release "${p%%:*}" "../build/${p#*:}"; test -s "build/${p#*:}"
+          done
+          # Signed with a throwaway debug key: good for installing by hand, not for a store.
+          ./godot-bin --headless --path godot --export-debug Android ../build/android/felony-atlas.apk; test -s build/android/felony-atlas.apk
+          touch build/web/.nojekyll
+      - name: Play the web build
+        run: |
+          cd tools && npm ci && npm install --no-save playwright && npx playwright install --with-deps chromium && cd ..
+          node tools/web-smoke.mjs build/web desktop.png
+          node tools/web-smoke.mjs build/web phone.png --phone
+          node tools/web-smoke.mjs build/web made.png --make
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: screenshots, path: '*.png', if-no-files-found: ignore }
+      - run: |
+          mkdir out && for d in web linux windows; do (cd build/$d && zip -qr ../../out/felony-atlas-$d.zip .); done
+          cp build/macos/felony-atlas.zip out/felony-atlas-macos.zip; cp build/android/felony-atlas.apk out/
+      - uses: actions/upload-artifact@v4
+        with: { name: game, path: out }
+      - if: startsWith(github.ref, 'refs/tags/v')
+        uses: actions/upload-pages-artifact@v3
+        with: { path: build/web }
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: export
+    runs-on: ubuntu-24.04
+    permissions: { contents: write }
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: game, path: out }
+      - run: gh release create "$GITHUB_REF_NAME" out/* --repo "$GITHUB_REPOSITORY" --generate-notes
+        env: { GH_TOKEN: '${{ github.token }}' }
+
+  pages:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: export
+    runs-on: ubuntu-24.04
+    permissions: { pages: write, id-token: write }
+    environment: { name: github-pages, url: '${{ steps.d.outputs.page_url }}' }
+    steps:
+      - id: d
+        uses: actions/deploy-pages@v4
