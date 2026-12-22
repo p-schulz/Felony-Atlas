@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>OSM free roam</title>
+<link rel="stylesheet" href="css/play.css">
+<script type="importmap">
+{ "imports": { "three": "./vendor/three/three.module.js", "three/addons/": "./vendor/three/addons/" } }
+</script>
+</head>
+<body>
+<main id="view"></main>
+
+<div id="hud" hidden>
+  <div id="mode">On foot</div>
+  <div id="speed"></div>
+  <div id="hudDistrict"></div>
+</div>
+<div id="money" hidden><span id="moneyVal">$0</span>
+  <div id="classicHud" hidden>
+    <div id="heat"><span>Heat</span><i id="heatBadges"><b></b><b></b><b></b><b></b><b></b></i></div>
+    <div class="bar"><span>Health</span><i><b id="healthBar"></b></i></div>
+    <div class="bar" id="carHp" hidden><span>Vehicle</span><i><b id="carHpBar"></b></i></div>
+  </div>
+</div>
+<div id="objective" hidden><span id="objLabel"></span><b id="objTime"></b></div>
+<div id="arrow" hidden><i></i><span id="arrowDist"></span></div>
+<div id="banner" hidden><b id="bannerTitle"></b><span id="bannerSub"></span></div>
+<div id="clock" hidden><span id="clockTime">13:00</span> <span id="clockWx"></span></div>
+<div id="district" hidden><b id="districtName"></b><span id="districtParent"></span></div>
+<canvas id="minimap" width="220" height="220" hidden></canvas>
+<div id="dialog" hidden></div>
+<button id="btnFull" type="button" hidden title="Full screen (Alt+Enter)" aria-label="Full screen" aria-pressed="false"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M1 5V1h4M11 1h4v4M15 11v4h-4M5 15H1v-4" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
+<div id="crosshair" hidden></div>
+<div id="touch" hidden>
+  <div id="tZone"></div>
+  <div id="tStick" hidden><div id="tKnob"></div></div>
+  <div id="tUtil"><button id="tMap" type="button">Map</button><button id="tTilt" type="button" aria-label="Perspective: straight down or tilted" aria-pressed="false">3D</button><button id="tZoomOut" type="button" aria-label="Zoom out">−</button><button id="tZoomIn" type="button" aria-label="Zoom in">+</button></div>
+  <div id="tPad">
+    <button id="tTurL" type="button" aria-label="Turret left" hidden>◀</button>
+    <button id="tTurR" type="button" aria-label="Turret right" hidden>▶</button>
+    <button id="tFire" type="button" hidden>Fire</button>
+    <button id="tJump" type="button">Jump</button>
+    <button id="tUse" type="button">Enter</button>
+  </div>
+</div>
+
+<section id="start">
+  <h1>Free roam</h1>
+  <p>Walk around the generated streets, take over a vehicle from the traffic and drive it, seen from above. A phone booth at the start hands out jobs.</p>
+  <div id="defaultMap" class="row" hidden>
+    <button id="btn-default" type="button" class="primary">Play Stuttgart</button>
+    <span id="defaultInfo" class="small">OpenStreetMap export, full extent</span>
+  </div>
+  <form id="start-form" autocomplete="off">
+    <input id="q" type="search" placeholder="Search a place, or enter lat, lon" aria-label="Location search" required>
+    <button type="submit">Play here</button>
+  </form>
+  <div class="row">
+    <label>Extent
+      <select id="half">
+        <option value="200">400 × 400 m</option>
+        <option value="300" selected>600 × 600 m</option>
+        <option value="500">1 × 1 km</option>
+      </select>
+    </label>
+    <label class="check"><input type="checkbox" id="terrain"> Terrain</label>
+    <label title="Vehicles and people are simulated only this far around you (Y in the game)">Traffic around you
+      <select id="startTraffic"><option value="150">150 m</option><option value="250" selected>250 m</option><option value="400">400 m</option><option value="600">600 m</option><option value="0">Whole map</option></select>
+    </label>
+    <label>Time of day
+      <select id="startTime"><option value="dawn">Dawn</option><option value="day" selected>Day</option><option value="dusk">Dusk</option><option value="night">Night</option></select>
+    </label>
+    <label>Weather
+      <select id="startWeather"><option value="cycle" selected>Changing</option><option value="clear">Clear</option><option value="fog">Fog</option><option value="rain">Rain</option><option value="storm">Heavy rain</option><option value="snow">Snow</option><option value="blizzard">Blizzard</option><option value="xmas" hidden>Christmas (winter)</option></select>
+    </label>
+    <label title="Mouse aim: the character faces the crosshair, W A S D move on screen. Turn and walk: A / D turn, W / S walk (L in the game)">Controls
+      <select id="startControls"><option value="standard" selected>Mouse aim</option><option value="turn">Turn and walk</option></select>
+    </label>
+    <label class="check xmas" title="24 December, winter weather only (snow, frost, never rain), snow that stays and lights in the street trees at night"><input type="checkbox" id="startXmas"> Christmas mode</label>
+    <label class="check" title="Blood when pedestrians are run over, shot or caught in a blast: splatter, pools and tyre marks (U in the game)"><input type="checkbox" id="startBlood"> Blood and splatter</label>
+    <label class="check"><input type="checkbox" id="startRetro"> Retro pixel style</label>
+    <label class="check" title="Bloom around lights and a colour grade, strongest at night (B in the game)"><input type="checkbox" id="startGlow" checked> Glow and colour grade</label>
+    <label class="check" title="Heat, police, a pistol and a parked tank (K in the game)"><input type="checkbox" id="startClassic" checked> Classic mode</label>
+    <label class="check" title="Sun shadows from buildings, trees and vehicles (O in the game)"><input type="checkbox" id="startShadows" checked> Shadows</label>
+    <label class="button file">Load bundle or OSM file<input id="file" type="file" accept=".osm,.xml,.json,.gz,application/json,application/gzip,text/xml"></label>
+  </div>
+  <div id="status" role="status"></div>
+  <p class="small">Opened from the generator with <b>Free roam</b>, this page takes over the loaded area directly.
+    Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>, ODbL.
+    Search by Nominatim, data via Overpass API, elevation from Terrain Tiles.</p>
+</section>
+
+<script type="module" src="src/play/main.js"></script>
+</body>
+</html>

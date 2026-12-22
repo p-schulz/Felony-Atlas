@@ -1,0 +1,172 @@
+// Microscopic traffic and pedestrian simulation (port of web/src/traffic/sim.js).
+//
+// Vehicles: IDM car-following, fixed-time signals with an amber dilemma rule, gap acceptance at
+// conflict zones of junction connectors (claims keep crossing paths exclusive), no blocking of
+// the junction box, yielding at crosswalks. Pedestrians: random walks on the walking graph,
+// crossing rules per crosswalk kind, seats, fright. Deterministic for a seed; the order of the
+// random draws is part of the contract with the reference (see tests/parity_sim.cpp).
+#pragma once
+#include "agents.h"
+#include "graph.h"
+#include "rail_sim.h"
+#include <memory>
+#include <string>
+
+namespace osmcore {
+
+constexpr double DT = 0.1;
+
+struct VehicleType { double L0, L1, W, H, a, b, T, s0; };
+extern const VehicleType VEHICLE_TYPES[4];
+extern const uint32_t CAR_COLOURS[10];
+
+struct Vehicle : Body {
+	const VehicleType *ty = nullptr;
+	double f = 1, s = 0, a = 0, odo = 0, wait = 0, gap_lead = INF, age = 0, rerouted = -99;
+	int link = 0, stopped = -1, reroute = -1;
+	bool turned_in = false, forced = false;
+	struct Claim { int p, ci; double start, end; int seq; };
+	struct Entry { int c, k; };
+	std::vector<int> route, back, commit;
+	std::vector<Claim> held;
+	std::vector<Entry> ent;
+	const char *why = "";
+	bool committed(int key) const { for (int k : commit) if (k == key) return true; return false; }
+	Entry *entry(int c) { for (Entry &e : ent) if (e.c == c) return &e; return nullptr; }
+};
+
+struct Walker;
+struct Seat : SeatSpot { Walker *occ = nullptr; int node = -1; bool band = false; };
+struct Walker : Person {
+	int link = -1, dir = 1, last_cw = -1;
+	double q = 0, v = 1.3, off = 0, wait = 0, life = INF, age = 0, out = 0, last_cw_t = -99, stay = 0, fear = 0, fx = 0, fy = 0;
+	bool jay = false;
+	Seat *seat = nullptr;
+};
+
+struct SimOptions {
+	int seed = 1;
+	double vehicle_density = 1, ped_density = 1, warmup = 30;
+	bool jaywalk = true, vehicles = true, peds = true;
+	int max_vehicles = 1200, max_peds = 1500;
+	double focus_x = 0, focus_y = 0, focus_r = 0;
+};
+
+class TrafficSim {
+public:
+	struct Metrics {
+		int spawned = 0, exited = 0, parked = 0, red_entries = 0, ped_red_starts = 0, ped_crossings = 0;
+		int blocked_overlaps = 0, forced = 0, seat_arrivals = 0, seat_leaves = 0;
+	} metrics;
+	const TrafficGraph &T;
+	SimOptions o;
+	double t = 0;
+	std::vector<Vehicle *> vehicles;
+	std::vector<Walker *> peds;
+	std::vector<Obstacle> external;             // set by the game: the player, parked and police cars
+	std::unique_ptr<RailSim> rail;
+
+	TrafficSim(const TrafficGraph &graph, const SimOptions &opts);
+	~TrafficSim();
+	void reset();
+	int step(double dt_real);                   // advances in 0.1 s ticks; returns how many
+	void tick();
+	double alpha() const { return std::min(1.0, acc / DT); }
+	void set_focus(double x, double y, double r, double r_in = 0);
+	void reseed();                              // fill the network again (after the focus is lifted)
+	int head_state(const SignalHead &h) const { return h.ped ? p_state(h.ref) : v_state(h.ref); }
+	void remove_vehicle(Vehicle *v);
+	void remove_ped(Walker *p);
+	Vehicle *find_vehicle(int id) const;
+	Walker *find_ped(int id) const;
+	int scare(double x, double y, double r = 35, double secs = 10);
+
+private:
+	struct Focus { double x, y, r, r_in, acc = 0; };
+	struct LaneSamples { std::vector<float> pts; double cx = 0, cy = 0, rad = 0, step = 0; bool ready = false; };
+	struct WalkSpan { int li; std::vector<double> qs; };
+	struct FocusWalk { double x, y, r_in; std::vector<WalkSpan> disc, band; size_t disc_n = 0, band_n = 0; double len = 0, band_len = 0; bool ready = false; };
+	struct Decision { bool ok; double wait_s; const char *why; };
+
+	const std::vector<Path> &P;
+	Mulberry32 rng;
+	double acc = 0, walk_len = 0;
+	int next_id = 1, seq = 0, idle = 0;
+	bool desperate = false, refocus = false, built = false, has_focus = false;
+	const char *zwhy = "";
+	std::vector<int> sources;
+	std::vector<std::unique_ptr<Vehicle>> veh_store;
+	std::vector<std::unique_ptr<Walker>> ped_store;
+	std::vector<std::unique_ptr<Vehicle>> dead_v;
+	std::vector<std::unique_ptr<Walker>> dead_p;
+	std::vector<std::vector<Vehicle *>> occ;
+	std::vector<std::vector<std::vector<Vehicle *>>> claims;
+	std::vector<std::vector<Walker *>> ped_on, ped_wait;
+	struct CtrlState { int ph = 0; double into = 0; };
+	std::vector<CtrlState> ctrl;
+	std::vector<Seat> seats;
+	std::vector<Obstacle> ext_all;
+	Focus F{};
+	FocusWalk walk;
+	std::vector<LaneSamples> lane_smp, ped_smp;
+
+	// signals
+	void update_signals();
+	int v_state(GroupRef r) const { const auto &v = T.ctrls[r.c].phases[ctrl[r.c].ph].v; return r.g < int(v.size()) ? v[r.g] : 0; }
+	int p_state(GroupRef r) const { const auto &v = T.ctrls[r.c].phases[ctrl[r.c].ph].p; return r.g < int(v.size()) ? v[r.g] : 0; }
+	double p_green_left(GroupRef r) const;
+	// focus
+	bool in_focus(double x, double y, bool band = false) const;
+	const LaneSamples &lane_samples(const Path &L);
+	bool lane_near(const Path &L);
+	const FocusWalk &focus_walk();
+	void focus_step();
+	void refill_peds();
+	void refill_vehicles();
+	void drop_far(double margin);
+	// vehicles
+	VType pick_type(const Path &L);
+	Vehicle *make_vehicle(VType type, int link, double s);
+	void seed_vehicles();
+	double lane_density(const Path &L) const;
+	void spawn_vehicles();
+	void lane_rear(int id, double off, int depth, double &rear, Vehicle *&lead) const;
+	void plan(Vehicle *v, int avoid = -1);
+	double eta(const Vehicle *v, double d) const;
+	double clear_time(const Vehicle *u, const Path &D, double b1) const;
+	bool held_by_signal(const Vehicle *u, const Path &S) const;
+	bool zone_free(Vehicle *v, const Path &C, int ci, double dz, bool relaxed);
+	bool lane_zone_free(Vehicle *v, const Conflict &cf, const Path &D, double t_clear, bool relaxed);
+	bool claimed_by(int p, int ci, const Vehicle *v) const;
+	void claim(Vehicle *v, const Path &C, int ci, double odo_start);
+	void unclaim(const Vehicle::Claim &h, Vehicle *v);
+	double external_gap(const Vehicle *v, double look) const;
+	double occupied(const Vehicle *v, double look) const;
+	double hold_back(const Vehicle *v) const;
+	Decision try_enter(Vehicle *v, const Path &C, double d_start);
+	bool is_desperate(const Vehicle *v) const { return v->wait > 60 + (v->id % 13) * 3; }
+	double exit_space(const Vehicle *v, const Path &C) const;
+	bool sig_stop(Vehicle *v, GroupRef r, double d, int key);
+	bool cw_blocked(const Vehicle *v, const LaneCrosswalk &c, double d, bool turned_in) const;
+	void decide(Vehicle *v);
+	void move(Vehicle *v);
+	void pose(Vehicle *v);
+	// pedestrians
+	void seed_peds();
+	Walker *new_walker();
+	void spawn_idler(Seat &s, bool initial);
+	void step_idler(Walker *p);
+	void idler_joins(Walker *p);
+	int ped_target();
+	Walker *spawn_ped(bool initial);
+	void drop_from(std::vector<std::vector<Walker *>> &lists, Walker *p);
+	int away_link(Walker *p, int node, const std::vector<int> &cand);
+	void step_peds();
+	int choose_ped_link(Walker *p, int node, int from);
+	void link_dir(const WalkLink &l, int node, bool arriving, double &x, double &y) const;
+	bool ped_may_cross(const Walker *p, const WalkLink &l) const;
+	void ped_pose(Walker *p);
+	std::vector<int> walking_links(int node) const;
+};
+
+} // namespace osmcore
