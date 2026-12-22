@@ -1005,7 +1005,7 @@ Walker *TrafficSim::spawn_ped(bool initial) {
 void TrafficSim::remove_ped(Walker *p) {
 	drop(peds, p);
 	if (p->seat) { p->seat->occ = nullptr; p->seat = nullptr; idle--; }
-	else if (p->state == P_WAIT) drop_from(ped_wait, p);
+	else if (p->state == P_WAITING) drop_from(ped_wait, p);
 	else if (p->state == P_CROSS) drop_from(ped_on, p);
 	bury(ped_store, dead_p, p);
 }
@@ -1032,7 +1032,7 @@ int TrafficSim::scare(double x, double y, double r, double secs) {
 			}
 			continue;
 		}
-		if (p->state == P_WAIT) {
+		if (p->state == P_WAITING) {
 			// Waiting at a crossing: leave by the walking link that leads away.
 			const WalkLink &l = T.ped_links[p->link];
 			const int at = p->dir > 0 ? l.a : l.b;
@@ -1083,7 +1083,7 @@ void TrafficSim::step_peds() {
 		if (p->age > p->life && p->state == P_WALK) p->out += DT;
 		if (p->out > 0.8) { remove_ped(p); continue; }
 		const WalkLink &l = links[p->link];
-		if (p->state == P_WAIT) {
+		if (p->state == P_WAITING) {
 			p->wait += DT;
 			if (ped_may_cross(p, l)) {
 				drop_from(ped_wait, p);
@@ -1131,7 +1131,7 @@ void TrafficSim::step_peds() {
 			p->q = p->dir > 0 ? 0 : nl.len;
 			// Running for it: straight across, no waiting.
 			if (p->fear > 0) { p->state = P_CROSS; ped_on[nl.cw].push_back(p); }
-			else { p->state = P_WAIT; p->wait = 0; ped_wait[nl.cw].push_back(p); }
+			else { p->state = P_WAITING; p->wait = 0; ped_wait[nl.cw].push_back(p); }
 		}
 		ped_pose(p);
 	}
@@ -1229,7 +1229,7 @@ void TrafficSim::ped_pose(Walker *p) {
 	// Keep to the walker's offset (crosswalks: spread along the road).
 	const double off = l.cw >= 0 ? p->off * 1.6 : p->off;
 	p->x = a.x + -ty * off * 0.6; p->y = a.y + tx * off * 0.6; p->h = a.h;
-	if (p->state != P_WAIT || l.cw >= 0) p->yaw = std::atan2(ty, tx);
+	if (p->state != P_WAITING || l.cw >= 0) p->yaw = std::atan2(ty, tx);
 	p->scale = std::min(std::min(1.0, p->age / 0.8), 1 - std::min(1.0, p->out / 0.8));
 	if (p->age < DT * 1.5) { p->px = p->x; p->py = p->y; p->ph = p->h; p->pyaw = p->yaw; }
 }

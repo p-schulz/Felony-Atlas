@@ -389,6 +389,8 @@ func t_maker() -> void:
 	var m := menu.maker
 	ok(MapMaker.parse_lat_lon(" 48.1, 11.5 ") == [48.1, 11.5] and MapMaker.parse_lat_lon("Main St 5").is_empty(), "coordinates")
 	ok((await m.search("Nowhere")).is_empty() and m.error != "", "an unknown place", m.error)
+	var at := await m.search("48.137,11.575")
+	ok(at.get("lat") == 48.137 and at.title == "48.1370, 11.5750", "coordinates as a place", at)
 	var place := await m.search("Testheim")
 	ok(place.get("title") == "Testheim" and place.get("country") == "de", "place search", place)
 	net.log.clear(); net.refuse = 1

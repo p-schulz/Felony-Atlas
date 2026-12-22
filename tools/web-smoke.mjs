@@ -1,8 +1,9 @@
 // Smoke test of the web export: serves it without special headers (as GitHub Pages does),
 // starts the smallest map, walks, and checks the console and the picture.
-// Usage: node tools/web-smoke.mjs [build/web] [screenshot.png] [--phone] [--map=stuttgart-small]
+// Usage: node tools/web-smoke.mjs [build/web] [screenshot.png] [--phone] [--map=stuttgart-small] [--make]
+// --make: no baked map; the page fetches a place (mocked Overpass) and generates it in a worker.
 import { createServer } from 'node:http';
-import { createReadStream, existsSync } from 'node:fs';
+import { createReadStream, existsSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { extname, join } from 'node:path';
 const { chromium, devices } = createRequire(import.meta.url)('playwright');
@@ -22,9 +23,11 @@ const ctx = await browser.newContext(phone ? devices['Pixel 7'] : { viewport: { 
 const page = await ctx.newPage(), log = [], errors = [];
 page.on('console', m => { log.push(m.text()); if (/error|exception/i.test(m.text()) && !/GL Driver Message|swiftshader/i.test(m.text())) errors.push(m.text()); });
 page.on('pageerror', e => errors.push(e.message));
+if (flags.includes('--make')) await ctx.route(/overpass/, r => r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' },
+  body: readFileSync(new URL('../web/tests/fixtures/synthetic.json', import.meta.url)) }));
 const seen = async (re, ms) => { for (const t = Date.now(); Date.now() - t < ms;) { const l = log.find(s => re.test(s)); if (l) return l; await page.waitForTimeout(200); } return null; };
 const t0 = Date.now(), secs = () => ((Date.now() - t0) / 1000).toFixed(1);
-await page.goto(`http://127.0.0.1:${server.address().port}/#map=${map}`);
+await page.goto(`http://127.0.0.1:${server.address().port}/#${flags.includes('--make') ? 'place=48.137,11.575' : 'map=' + map}`);
 const menu = await seen(/^Felony Atlas ready/, 60000);
 console.log(menu ? `menu after ${secs()} s` : 'no menu');
 const playing = menu && await seen(/^Playing/, 60000);

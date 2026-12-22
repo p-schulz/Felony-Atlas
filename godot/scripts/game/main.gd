@@ -2,7 +2,8 @@ extends Node
 ## Runs the game: loads a map, reads the input, steps player, traffic, police and jobs in the
 ## order of web/src/play/main.js, moves the camera and keeps the interface up to date.
 ##
-## Command line (after --) or web address (#): map=<id or file> starts at once; see also tests/.
+## Command line (after --) or web address (#): map=<id or file> starts at once, place=<name or
+## latitude,longitude> fetches that place first.
 
 const XMAS_DOY := 358
 const BAIL_V := 4.0                # m/s; faster, you jump out and the car rolls on
@@ -71,7 +72,9 @@ func _ready() -> void:
 		JavaScriptBridge.get_interface("window").felonyState = _state
 		JavaScriptBridge.eval("window.felony = () => { const o = {}; window.felonyState(o); return o.text; }", true)
 	print("Felony Atlas ready")
-	for a in args: if a.begins_with("map="): play.call_deferred(MapPackage.find(a.substr(4)))
+	for a in args:
+		if a.begins_with("map="): play.call_deferred(MapPackage.find(a.substr(4)))
+		if a.begins_with("place="): menu.get_place.call_deferred(a.substr(6).uri_decode())
 
 ## For the browser smoke test (tools/web-smoke.mjs).
 var _state: JavaScriptObject

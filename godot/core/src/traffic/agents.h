@@ -34,7 +34,7 @@ struct Obstacle {
 };
 
 // Pedestrian states.
-enum PState { P_WALK = 0, P_WAIT = 1, P_CROSS = 2, P_SIT = 3, P_STAND = 4, P_TO_SEAT = 5, P_FROM_SEAT = 6 };
+enum PState { P_WALK = 0, P_WAITING = 1, P_CROSS = 2, P_SIT = 3, P_STAND = 4, P_TO_SEAT = 5, P_FROM_SEAT = 6 };
 
 struct Person {
 	int id = 0, state = P_WALK, shirt = 0;

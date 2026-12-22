@@ -48,7 +48,8 @@ static func parse_lat_lon(s: String) -> Array[float]:
 	if m == null: return []
 	var lat := m.get_string(1).to_float()
 	var lon := m.get_string(2).to_float()
-	return [lat, lon] if absf(lat) <= 85.0 and absf(lon) <= 180.0 else []
+	if absf(lat) > 85.0 or absf(lon) > 180.0: return []
+	return [lat, lon]
 
 ## A place name or coordinates -> { lat, lon, title, country }; empty with `error` set.
 func search(q: String) -> Dictionary:

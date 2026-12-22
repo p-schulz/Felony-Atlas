@@ -136,6 +136,7 @@ func _get_place() -> void:
 	var p := await maker.search(_place.text)
 	var path := await maker.make_online(p, _size.get_selected_metadata(), _hills.button_pressed) if p else ""
 	_made(path)
+func get_place(text: String) -> void: _place.text = text; _get_place()
 func _open_file(f: String) -> void:
 	if maker.busy or _get.disabled: return
 	_busy(true)
@@ -161,7 +162,7 @@ func _text(parent: Node, s: String, fs: int) -> void:
 	parent.add_child(l)
 func _layout() -> void:
 	var s := get_viewport_rect().size
-	size = Vector2(minf(600, s.x - 24), minf(520 if s.x > 560 else 700, s.y - 24))
+	size = Vector2(minf(600, s.x - 24), minf(545 if s.x > 560 else 700, s.y - 24))
 	position = (s - size) / 2
 func refresh_maps() -> void:
 	_maps = MapPackage.list()
