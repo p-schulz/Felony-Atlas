@@ -48,7 +48,8 @@ if (playing) {
   console.log('state', at);
   moved = JSON.parse(at ?? '{}').walked > 1;
 }
-if (shot) await page.screenshot({ path: shot });
+// Only for people to look at: a machine without a graphics card may be too slow for it.
+if (shot) await page.screenshot({ path: shot, timeout: 90000 }).catch(e => console.log('no picture:', e.message.split('\n')[0]));
 await browser.close(); server.close();
 if (errors.length) console.log([...new Set(errors)].slice(0, 12).join('\n'));
 if (!playing) console.log(log.slice(-15).join('\n'));

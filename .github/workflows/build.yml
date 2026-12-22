@@ -149,8 +149,10 @@ jobs:
       - name: Test and export
         run: |
           base="https://github.com/godotengine/godot/releases/download/$GODOT"
-          curl -sfL "$base/Godot_v${GODOT}_macos.universal.zip" -o g.zip && unzip -q g.zip
-          curl -sfL "$base/Godot_v${GODOT}_export_templates.tpz" -o t.tpz && unzip -q t.tpz
+          curl -sfL "$base/Godot_v${GODOT}_macos.arm64.zip" -o g.zip
+          unzip -q g.zip
+          curl -sfL "$base/Godot_v${GODOT}_export_templates.tpz" -o t.tpz
+          unzip -q t.tpz
           mkdir -p "$HOME/Library/Application Support/Godot/export_templates"
           mv templates "$HOME/Library/Application Support/Godot/export_templates/${GODOT/-/.}"
           godot=Godot.app/Contents/MacOS/Godot
