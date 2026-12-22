@@ -144,7 +144,7 @@ export class Effects {
 // drives through a fresh pool prints red tyre marks for a while. Stains are lit like the
 // ground (dark at night), dry to brown and go after about two minutes. Stylised: no wounds or
 // body parts, only stains.
-function bloodTexture(kind) {
+export function bloodTexture(kind) {
   const S = 128, c = document.createElement('canvas');
   c.width = c.height = S;
   const g = c.getContext('2d');

@@ -84,7 +84,7 @@ export const GROUP_LABELS = {
 };
 
 // Base colour, texture painter, metres per texture tile, roughness.
-const LOOK = {
+export const LOOK = {
   // Worn asphalt by district (land use): neutral, greenish slate, blue-grey, warm grey. Light,
   // sun-bleached tones, so markings, stains and shadows read from above.
   road:             { color: '#777b80', grit: 'asphalt', tile: 11, size: 512, rough: 0.93, stains: 6, cracks: 4, patches: 2 },

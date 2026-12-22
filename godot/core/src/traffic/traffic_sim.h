@@ -31,6 +31,10 @@ struct Vehicle : Body {
 	std::vector<Claim> held;
 	std::vector<Entry> ent;
 	const char *why = "";
+	AgentHandle *handle = nullptr;
+	Vehicle() = default;
+	Vehicle(const Vehicle &) = delete;
+	~Vehicle() { if (handle) handle->agent_gone(); }
 	bool committed(int key) const { for (int k : commit) if (k == key) return true; return false; }
 	Entry *entry(int c) { for (Entry &e : ent) if (e.c == c) return &e; return nullptr; }
 };
@@ -42,6 +46,11 @@ struct Walker : Person {
 	double q = 0, v = 1.3, off = 0, wait = 0, life = INF, age = 0, out = 0, last_cw_t = -99, stay = 0, fear = 0, fx = 0, fy = 0;
 	bool jay = false;
 	Seat *seat = nullptr;
+	double ox = 0, oy = 0;                      // stepping aside for the player's vehicle (set by the game)
+	AgentHandle *handle = nullptr;
+	Walker() = default;
+	Walker(const Walker &) = delete;
+	~Walker() { if (handle) handle->agent_gone(); }
 };
 
 struct SimOptions {

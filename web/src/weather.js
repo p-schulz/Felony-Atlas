@@ -14,7 +14,7 @@ import * as THREE from 'three';
 // bias = fills earlier (potholes, unpaved ground). Unlisted materials stay dry.
 // snow = how much snow settles on its upward faces, track = ground where lane tracks
 // (traffic) keep the snow down to grey slush.
-function spec(key) {
+export function spec(key) {
   const g = { snow: 1, track: 1 }, top = { snow: 1, track: 0 };
   if (/^(road_unpaved|path_unpaved)$/.test(key)) return { k: 0.8, puddle: true, bias: 0.07, ...g };
   if (key === 'pothole') return { k: 1, puddle: true, bias: 0.35, ...g };
@@ -32,7 +32,7 @@ function spec(key) {
 }
 
 // Tileable fractal value noise, 0..1.
-function noiseData(N = 256, seed = 7) {
+export function noiseData(N = 256, seed = 7) {
   const rnd = (i, j, o) => {
     let h = (Math.imul(i, 0x27d4eb2d) ^ Math.imul(j, 0x165667b1) ^ Math.imul(o + seed, 0x9e3779b1)) >>> 0;
     h = Math.imul(h ^ (h >>> 15), 0x85ebca6b); h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
@@ -65,7 +65,7 @@ function bilinear(T, u, v) {
   const g = (a, b) => T.data[(((b % N) + N) % N) * N + (((a % N) + N) % N)];
   return (g(i, j) * (1 - fx) + g(i + 1, j) * fx) * (1 - fy) + (g(i, j + 1) * (1 - fx) + g(i + 1, j + 1) * fx) * fy;
 }
-function coverageTable(T) {
+export function coverageTable(T) {
   const vals = [];
   let s = 12345;
   const r = () => ((s = (Math.imul(s, 1103515245) + 12345) >>> 0) / 4294967296);

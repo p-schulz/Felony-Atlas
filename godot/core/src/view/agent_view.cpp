@@ -116,8 +116,8 @@ void AgentView::vehicle(const Body &v, double alpha) {
 		if (v.brake) light(P_GLOW, -L / 2 - 1.1f, 0.06f, 0, 3.4f, W * 1.6f, 0.9f, 0.06f, 0.03f);
 		else light(P_GLOW, -L / 2 - 1.1f, 0.06f, 0, 3.4f, W * 1.6f, 0.36f, 0.025f, 0.015f);
 	}
-	// Police lights: red and blue light thrown around the car while the siren is on. The
-	// materials fade with the night; by day a little of it stays.
+	// Police lights: red and blue light thrown around the car while the siren is on (the
+	// materials fade with the night).
 	if (v.siren && !v.wreck) {
 		const float k = float(0.35 + 0.65 * night), H = float(v.H);
 		if (phase) { light(P_GLOW, 0, 0.06f, -1.2f, 13, 13, 0.25f * k, 0.4f * k, 1.6f * k); light(P_GLARE, 0, H + 0.15f, -0.35f, 2.2f, 2.2f, 0.6f, 0.9f, 3); }

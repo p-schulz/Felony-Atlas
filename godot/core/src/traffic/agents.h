@@ -24,6 +24,9 @@ struct Body {
 	void settle() { px = x; py = y; ph = h; pyaw = yaw; ppitch = pitch; }
 };
 
+// Told when a simulated agent is about to be destroyed (the game may still hold on to it).
+struct AgentHandle { virtual void agent_gone() = 0; protected: ~AgentHandle() = default; };
+
 // Something the traffic has to stop for but does not move itself.
 struct Obstacle {
 	double x = 0, y = 0, h = 0, yaw = 0, L = 4, W = 2;
