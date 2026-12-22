@@ -119,7 +119,6 @@ jobs:
             echo "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/release.keystore"
             file="$RUNNER_TEMP/release.keystore"; user="$KEY_ALIAS"; pass="$KEY_PASSWORD"; echo signed=true >> "$GITHUB_OUTPUT"
           else file="$HOME/debug.keystore"; user=androiddebugkey; pass=android; echo signed=false >> "$GITHUB_OUTPUT"; fi
-          echo "::add-mask::$pass"
           { echo "GODOT_ANDROID_KEYSTORE_RELEASE_PATH=$file"; echo "GODOT_ANDROID_KEYSTORE_RELEASE_USER=$user"; echo "GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD=$pass"; } >> "$GITHUB_ENV"
           # v1.2.3 or android-v1.2.3 -> name 1.2.3, code 10203
           case "$GITHUB_REF" in refs/tags/*)
