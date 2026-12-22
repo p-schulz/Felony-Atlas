@@ -14,12 +14,13 @@ public:
 	godot::Ref<OsmMap> map;                     // keeps the graph alive
 	std::unique_ptr<TrafficSim> sim;
 
-	// options: seed, vehicle_density, ped_density, jaywalk, warmup, focus_x, focus_y, focus_r
+	// options: seed, vehicle_density, ped_density, jaywalk, warmup, focus_x, focus_y, focus_r, size
 	bool setup(const godot::Ref<OsmMap> &m, const godot::Dictionary &options);
 	int step(double dt) { const int n = sim ? sim->step(dt) : 0; prune(); return n; }
 	double alpha() const { return sim ? sim->alpha() : 1; }
 	void set_focus(double x, double y, double r, double r_in) { if (sim) sim->set_focus(x, y, r, r_in); }
 	void reseed() { if (sim) { sim->reseed(); prune(); } }
+	void set_size(double k) { if (sim && k > 0) sim->set_size(k); }
 	int vehicle_count() const { return sim ? int(sim->vehicles.size()) : 0; }
 	int ped_count() const { return sim ? int(sim->peds.size()) : 0; }
 	int rail_count() const { return sim && sim->rail ? int(sim->rail->cars.size()) : 0; }
@@ -56,6 +57,7 @@ public:
 	void attach(const godot::String &pool, const godot::Ref<godot::MultiMesh> &mm);
 	void set_cull(double x, double y, double r) { v.cull_x = x; v.cull_y = y; v.cull_r = r; }
 	void set_rain(double k) { v.rain = k; }
+	void set_size(double k) { v.size = k > 0 ? k : 1; }
 	void set_look(double night, double time, bool semantic) { v.night = night; v.time = time; v.semantic = semantic; }
 	void build_signals(const godot::Ref<OsmMap> &map);
 	void update(const godot::Ref<OsmTraffic> &traffic, double alpha, const godot::Ref<CarSet> &standing, const godot::TypedArray<CarBody> &extra_cars, const godot::TypedArray<PedBody> &extra_peds);

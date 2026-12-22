@@ -17,7 +17,7 @@ Last updated: 2026-12-22.
 | 4 Gameplay | done |
 | 5 Input and platforms | written; desktop input and touch tested by script, gamepad logic never with a real pad |
 | 6 Runtime generation | done. No box selection on a map |
-| 7 Release and CI | workflow in place; Android releases with tags `android-v*` (building.md) |
+| 7 Release and CI | workflow in place; releases for one platform with tags `android-v*` and `linux-v*` (building.md) |
 
 ## Decisions (section 13 of the plan)
 
@@ -114,6 +114,11 @@ These were open. They are defaults, not verdicts; change them if you disagree.
   strokes at high speed, a camera that shakes. Option "Comic effects" (`comic`) turns it all off and brings the plain banners back.
 - Font Bangers (SIL OFL, `assets/fonts`). Pictures: `tests/shot.tscn -- map=test-town comic=wasted|busted|words|title|fast out=...`
 
+## Beyond the original: smaller cars and people
+
+- Option "Cars and people" (`size`, percent): `Game.size` shrinks road vehicles and everyone on foot, collisions included; roads,
+  buildings, trams and trains keep their size. It works while playing (`Game.resize`). Saved cars are stored at full size.
+
 ## Beyond the original: worlds that last
 
 - `scripts/game/save_game.gd`. A world is a city (map package), a seed and what happened there, one file in `user://worlds/`:
@@ -152,4 +157,4 @@ Everything is on the branch `claude/blissful-mendel-yly3xq`. Start with:
 godot --headless --path godot res://tests/tests.tscn
 ```
 
-It should end with `330 checks, 0 failed`. Then open the editor, press F5 and go through the list above.
+It should end with `338 checks, 0 failed`. Then open the editor, press F5 and go through the list above.

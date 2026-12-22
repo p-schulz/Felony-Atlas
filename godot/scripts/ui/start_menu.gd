@@ -183,6 +183,7 @@ func _build() -> void:
 				_choice("TIME OF DAY", "time", [["dawn", "DAWN"], ["day", "DAY"], ["dusk", "DUSK"], ["night", "NIGHT"]]),
 				_choice("WEATHER", "weather", [["cycle", "CHANGING"], ["clear", "CLEAR"], ["fog", "FOG"], ["rain", "RAIN"], ["storm", "STORM"], ["snow", "SNOW"], ["blizzard", "BLIZZARD"]]),
 				_choice("TRAFFIC", "traffic_radius", [[150, "150 M"], [250, "250 M"], [400, "400 M"], [600, "600 M"], [0, "ALL"]], "HOW FAR AROUND YOU THE CITY LIVES"),
+				_choice("CARS AND PEOPLE", "size", [[100, "100 %"], [90, "90 %"], [80, "80 %"], [70, "70 %"], [60, "60 %"], [50, "50 %"]], "SMALLER: WIDER ROADS, MORE ROOM TO DRIVE"),
 				_switch("BLOOD", "blood"),
 				_switch("CHRISTMAS", "xmas", "24 DECEMBER, SNOW AND LIGHTS" + (". FROM THE NEXT START" if Game.running else ""))]
 			if not Settings.touch: r.insert(5, _choice("CONTROLS", "controls", [["standard", "MOUSE"], ["turn", "TURN"]], "MOUSE: FACE THE CROSSHAIR. TURN: A AND D TURN, W AND S WALK"))

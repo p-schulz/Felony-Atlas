@@ -23,7 +23,7 @@ func _ready() -> void:
 	main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	main.set_process(false)
-	for t: String in ["live"] if only == "live" else ["packages", "daylight", "weather", "drive", "small", "start", "enter", "jobs", "combat", "police", "tank", "poles", "bail", "weapons", "crash", "ram", "rampage", "story", "traffic", "input", "ui", "worlds", "sound", "maker"]:
+	for t: String in ["live"] if only == "live" else ["packages", "daylight", "weather", "drive", "small", "start", "enter", "jobs", "combat", "police", "tank", "poles", "bail", "weapons", "crash", "ram", "rampage", "story", "traffic", "input", "size", "ui", "worlds", "sound", "maker"]:
 		if only and t not in only.split(",") and t != "start": continue
 		var t0 := Time.get_ticks_msec()
 		var f := failed
@@ -497,6 +497,44 @@ func _tap(at: Vector2) -> void:
 		var e := InputEventScreenTouch.new()
 		e.position = at * get_window().content_scale_factor; e.pressed = down
 		Input.parse_input_event(e); Input.flush_buffered_events()
+## Half-size cars and people, from the start and while playing.
+func t_size() -> void:
+	await fresh()
+	var p := Game.player
+	var sum := func() -> float:
+		var n := 0.0
+		for i in Game.parked.size(): n += Game.parked.at(i).L
+		return n
+	var full: float = sum.call()
+	var rail := Game.traffic.rail_near(0, 0, 1e4).map(func(c: CarBody) -> float: return c.L)
+	Settings.put("size", 50)
+	ok(is_equal_approx(sum.call(), full / 2.0) and is_equal_approx(p.ped.size, 0.51), "everyone shrinks at once", [sum.call(), full])
+	var cars := Game.traffic.vehicles_near(0, 0, 1e4)
+	ok(cars.size() > 3 and cars.all(func(c: CarBody) -> bool: return c.W <= 1.3), "the traffic too", cars.size())
+	ok(Game.traffic.rail_near(0, 0, 1e4).map(func(c: CarBody) -> float: return c.L) == rail, "trams stay on their gauge")
+	run(8.0)
+	ok(Game.traffic.vehicle_count() > 3 and Game.traffic.metrics().overlaps == 0, "the traffic runs", Game.traffic.metrics())
+	# The same turn takes half the room.
+	var turn := func() -> float:
+		var d := PlayerBody.new(Game.map, 0, 0)
+		d.enter(Game.new_car("car", 0, 0, 0, 0, 0, -9)); d.steer = 0.5; d.vx = 1.0
+		d.update(0.01, Intent.new(), [])
+		return absf(d.yaw)
+	var small: float = turn.call()
+	Settings.put("size", 100)
+	ok(small > 1.7 * turn.call(), "a tighter turn", small)
+	ok(is_equal_approx(sum.call(), full) and is_equal_approx(p.ped.size, 1.02), "and grows back")
+	run(3.0)
+	# A world keeps its cars at full size, whatever is set.
+	var c := Game.new_car("car", 0, 0, 0, 0, 0, -9)
+	Game.resize(0.5)
+	ok(is_equal_approx(Game.save._pack(Game.new_car("car", 0, 0, 0, 0, 0, -9)).L, c.L), "saved at full size")
+	Game.resize(1.0)
+	Settings.put("size", 60)
+	await fresh()
+	ok(is_equal_approx(sum.call(), full * 0.6), "a city that starts small", [sum.call(), full])
+	run(5.0)
+	Settings.put("size", 100)
 func t_input() -> void:
 	await fresh()
 	# A finger works the menu, on its rows and on the button that opens it.

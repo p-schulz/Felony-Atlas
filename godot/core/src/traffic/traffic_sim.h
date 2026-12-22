@@ -59,6 +59,7 @@ struct SimOptions {
 	bool jaywalk = true, vehicles = true, peds = true;
 	int max_vehicles = 1200, max_peds = 1500;
 	double focus_x = 0, focus_y = 0, focus_r = 0;
+	double size = 1;                            // of road vehicles and people; what runs on rails keeps its own
 };
 
 class TrafficSim {
@@ -82,6 +83,7 @@ public:
 	void tick();
 	double alpha() const { return std::min(1.0, acc / DT); }
 	void set_focus(double x, double y, double r, double r_in = 0);
+	void set_size(double k);                    // resizes who is there and who comes
 	void reseed();                              // fill the network again (after the focus is lifted)
 	int head_state(const SignalHead &h) const { return h.ped ? p_state(h.ref) : v_state(h.ref); }
 	void remove_vehicle(Vehicle *v);

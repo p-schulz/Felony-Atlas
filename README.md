@@ -4,7 +4,7 @@
 A top-down crime sandbox that turns any place on the map of the world into your playground.</p>
 
 <p align="center">
-<a href="https://github.com/p-schulz/Felony-Atlas/releases"><b>Download for Android</b></a> ·
+<a href="https://github.com/p-schulz/Felony-Atlas/releases"><b>Download</b></a> ·
 <a href="#features">Features</a> ·
 <a href="#the-story">Story</a> ·
 <a href="#controls">Controls</a> ·
@@ -46,6 +46,7 @@ OpenStreetMap. Start in Stuttgart, or type in the name of your own town and go a
 - **Worlds that last.** Cars you moved, posts you flattened, money you made: it is all still there when you come back.
 - **An arsenal.** From fists and a baseball bat to the flamethrower and the rocket launcher. Somewhere, there is a tank.
 - **Radio in every car.** Several stations, your own music, and a police band that gets nervous when you do.
+- **Roads too narrow?** Shrink all cars and people, down to half their size, and drive with room to spare.
 - **Odd jobs.** Courier runs, car deliveries and races against the clock for when the story can wait.
 
 ## The story
@@ -80,7 +81,10 @@ Gamepads work too. The full list is in the game under Controls.
 **Android:** get the APK from the [releases](https://github.com/p-schulz/Felony-Atlas/releases), open it on the phone and
 allow the installation. It needs Android 7 and a 64-bit phone. This is an early test version.
 
-**Windows and Linux:** no download yet. Open the folder `godot` in [Godot 4.8](https://godotengine.org) and press F5.
+**Linux:** get the `.tar.gz` from the [releases](https://github.com/p-schulz/Felony-Atlas/releases), unpack it and start
+`felony-atlas.x86_64`. For 64-bit PCs with a Vulkan graphics card.
+
+**Windows:** no download yet. Open the folder `godot` in [Godot 4.8](https://godotengine.org) and press F5.
 
 <br clear="right">
 

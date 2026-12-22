@@ -6,12 +6,14 @@ signal changed(key: String)
 
 const PATH := "user://settings.cfg"
 const RADII: Array[int] = [150, 250, 400, 600, 0]
+const SIZES: Array[int] = [100, 90, 80, 70, 60, 50]
 
 var light: bool = OS.has_feature("mobile") or OS.has_feature("web")
 var touch: bool = OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios")
 var values := {
 	"map": "stuttgart-small" if light else "stuttgart",
 	"traffic_radius": 150 if light else 250,        # m simulated around the view, 0 the whole map
+	"size": 100,                                    # percent: vehicles and people against the city
 	"time": "day",
 	"weather": "cycle",
 	"controls": "standard",                         # or "turn"
@@ -49,6 +51,7 @@ func _init() -> void:
 	elif not advent and values.xmas_season != season and values.xmas:
 		values.xmas = false
 	if not values.traffic_radius in RADII: values.traffic_radius = 250
+	if not values.size in SIZES: values.size = 100
 
 func get_value(key: String) -> Variant: return values[key]
 

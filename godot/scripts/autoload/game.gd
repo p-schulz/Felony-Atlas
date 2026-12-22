@@ -27,6 +27,7 @@ var left_hand := false
 var running := false
 var paused := false                # the traffic stands still
 var touch := false
+var size := 1.0                    # of road vehicles and people; the city keeps its own
 var now := 0.0                     # game seconds
 var rng := RandomNumberGenerator.new()
 
@@ -41,9 +42,25 @@ func new_car(type: String, x: float, y: float, h: float, yaw: float, color: int,
 	var d: Array = VEHICLES[type]
 	var c := CarBody.new()
 	c.type = type; c.id = id; c.color = color
-	c.L = (d[0] + d[1]) / 2.0; c.W = d[2]; c.H = d[3]
+	c.L = (d[0] + d[1]) / 2.0 * size; c.W = d[2] * size; c.H = d[3] * size
 	c.place(x, y, h, yaw)
 	return c
+
+## Makes everyone smaller or larger, those who are there too. Bodies on the ground stay as they fell.
+func resize(k: float) -> void:
+	var f := k / size
+	if f == 1.0: return
+	size = k
+	if traffic: traffic.set_size(k)
+	var cars := {}
+	for i in parked.size(): cars[parked.at(i)] = true
+	if player.car: cars[player.car] = true
+	var people: Array[PedBody] = [player.ped]
+	for u in classic.police + classic.others:
+		if u.car: cars[u.car] = true
+		if u.officer: people.append(u.officer)
+	for c: CarBody in cars: c.L *= f; c.W *= f; c.H *= f
+	for q in people: if not q.is_limp(): q.size *= f
 
 ## Everything solid that moves or can be moved around a point: traffic, trams and trains,
 ## parked and abandoned vehicles, police, the player, the phone booth.

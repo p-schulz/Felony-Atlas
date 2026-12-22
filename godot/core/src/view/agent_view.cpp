@@ -69,9 +69,13 @@ void AgentView::push(Pool p, const Mat34 &m, const float *c, float a, const floa
 	for (int i = 0; i < 4; i++) o[16 + i] = custom ? custom[i] : 0;
 }
 
-void AgentView::vehicle(const Body &v, double alpha) {
-	if (!near(v.x, v.y, v.L)) return;
-	const double pitch = v.ppitch + (v.pitch - v.ppitch) * alpha, scale = 1 - std::min(1.0, v.out / 1.2);
+void AgentView::vehicle(const Body &body, double alpha) {
+	if (!near(body.x, body.y, body.L)) return;
+	// Built at full size and shrunk as a whole: wheels, bumpers and lights have fixed measures.
+	Body v = body;
+	const double k = body.rail ? 1 : size;
+	v.L /= k; v.W /= k; v.H /= k;
+	const double pitch = v.ppitch + (v.pitch - v.ppitch) * alpha, scale = (1 - std::min(1.0, v.out / 1.2)) * k;
 	Mat34 base = basis(v.px, v.x, v.py, v.y, v.ph, v.h, v.pyaw, v.yaw, alpha, pitch, scale);
 	if (v.roll != 0) { const float c = float(std::cos(v.roll)), s = float(std::sin(v.roll)); base = mul(base, Mat34{ { 1, 0, 0, 0, 0, c, -s, 0, 0, s, c, 0 } }); }
 	double dirt, rust;
@@ -137,7 +141,8 @@ void AgentView::person(const Person &p, double alpha, double ox, double oy) {
 	double dy = p.yaw - p.pyaw;
 	if (dy > PI) dy -= 2 * PI; else if (dy < -PI) dy += 2 * PI;
 	const double yaw = p.pyaw + dy * alpha, c = std::cos(yaw), s = std::sin(yaw), k = p.size;
-	const V3 o{ p.px + (p.x - p.px) * alpha + ox, p.py + (p.y - p.py) * alpha + oy, p.ph + (p.h - p.ph) * alpha };
+	// Benches keep their height, whoever sits on them.
+	const V3 o{ p.px + (p.x - p.px) * alpha + ox, p.py + (p.y - p.py) * alpha + oy, p.ph + (p.h - p.ph) * alpha + (p.state == P_SIT ? 0.47 * (1 - size) : 0) };
 	// The simulation steps ten times a second: how far tells who runs.
 	const double pace = std::max(p.pace, std::min(1.0, std::max(0.0, jhypot(p.x - p.px, p.y - p.py) * 10 - 2) / 2.5));
 	const bool umbrella = has_umbrella(p, rain);

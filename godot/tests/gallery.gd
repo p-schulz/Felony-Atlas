@@ -1,7 +1,7 @@
 extends Node
 ## Takes the pictures of the README: loads a city once and visits several places.
 ## godot --path . res://tests/gallery.tscn -- out=/tmp/g time=night weather=rain size=1600x900 at=x,y;x,y
-## zoom=1.3 tilt heat=4 secs=6 hud boom drive cops=2 (waits for that many police cars). With --headless and `find=8` it only names busy streets.
+## scale=70 zoom=1.3 tilt heat=4 secs=6 hud boom drive cops=2 (waits for that many police cars). With --headless and `find=8` it only names busy streets.
 
 var main: Node
 func _ready() -> void:
@@ -9,7 +9,7 @@ func _ready() -> void:
 	SaveGame.dir = "user://test-worlds/"
 	var a := {}
 	for s in OS.get_cmdline_user_args(): a[s.get_slice("=", 0)] = s.get_slice("=", 1) if "=" in s else "1"
-	Settings.values.time = a.get("time", "day"); Settings.values.weather = a.get("weather", "clear"); Settings.values.xmas = a.has("xmas")
+	Settings.values.time = a.get("time", "day"); Settings.values.weather = a.get("weather", "clear"); Settings.values.xmas = a.has("xmas"); Settings.values.size = int(a.get("scale", "100"))
 	var size: PackedStringArray = str(a.get("size", "800x450")).split("x")
 	get_window().size = Vector2i(int(size[0]), int(size[1]))
 	main = load("res://scenes/main.tscn").instantiate()

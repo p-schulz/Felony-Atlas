@@ -8,6 +8,7 @@ class_name SaveGame
 const FORMAT := 1
 const OLD_STORY := "user://story.cfg"   # the progress from before there were worlds
 const CAR: Array[String] = ["type", "x", "y", "h", "yaw", "pitch", "color", "L", "W", "H", "hp", "wreck", "burn", "police", "loose", "starter", "used", "turret_yaw", "where"]
+const SIZED: Array[String] = ["L", "W", "H"]
 
 static var dir := "user://worlds/"
 var head := {}                     # id, name, map, place, half, seed, ...; empty: a game that is not kept
@@ -106,6 +107,7 @@ static func _as_new(q: Array) -> bool:
 static func _pack(c: CarBody) -> Dictionary:
 	var o := {}
 	for k in CAR: o[k] = c.get(k)
+	for k in SIZED: o[k] /= Game.size       # kept at full size: the setting may change
 	return o
 
 func write() -> bool:
@@ -190,7 +192,7 @@ func restore(s: Dictionary) -> void:
 	for o: Dictionary in s.cars:
 		var c := Game.new_car(o.type, o.x, o.y, o.h, o.yaw, o.color, id)
 		id -= 1
-		for q in CAR: c.set(q, o[q])
+		for q in CAR: c.set(q, o[q] * Game.size if q in SIZED else o[q])
 		c.lights_off = true
 		if o.get("tank", false): k.tank = c
 		if c.burn > 0.0: k.burning.append(c)

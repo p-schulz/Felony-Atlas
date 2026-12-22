@@ -22,6 +22,7 @@ public:
 
 	double cull_x = 0, cull_y = 0, cull_r = 0;  // r 0: draw everything
 	double night = 0, time = 0, rain = 0;
+	double size = 1;                            // of road vehicles: their L, W, H already have it, their details follow
 	bool semantic = false;
 
 	void begin();

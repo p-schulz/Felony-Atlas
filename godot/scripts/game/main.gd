@@ -185,8 +185,10 @@ func start(options := {}) -> void:
 	var seed_: int = options.get("seed", 0)
 	if seed_: Game.rng.seed = seed_
 	else: Game.rng.randomize()
+	Game.size = s.get_value("size") / 100.0
+	view.view.set_size(Game.size)
 	Game.traffic = OsmTraffic.new()
-	var ok := Game.traffic.setup(map, { "seed": seed_ if seed_ else 1, "vehicle_density": 1.0, "ped_density": 1.0, "jaywalk": true, "warmup": 20.0, "focus_x": state.player.x if state.has("player") else at.x, "focus_y": state.player.y if state.has("player") else at.y, "focus_r": float(s.get_value("traffic_radius")) })
+	var ok := Game.traffic.setup(map, { "seed": seed_ if seed_ else 1, "vehicle_density": 1.0, "ped_density": 1.0, "jaywalk": true, "warmup": 20.0, "focus_x": state.player.x if state.has("player") else at.x, "focus_y": state.player.y if state.has("player") else at.y, "focus_r": float(s.get_value("traffic_radius")), "size": Game.size })
 	if not ok: Game.traffic = null
 	view.view.build_signals(map)
 	Game.player = PlayerBody.new(map, at.x, at.y, PI / 2)
@@ -199,7 +201,7 @@ func start(options := {}) -> void:
 	for q: Dictionary in world.objects.get("parked", []):
 		var c := Game.new_car(q.type, q.x, q.y, q.h, q.yaw, int(q.color), id)
 		id -= 1
-		c.L = q.L; c.W = q.W; c.H = q.H
+		c.L = q.L * Game.size; c.W = q.W * Game.size; c.H = q.H * Game.size
 		c.lights_off = true; c.curb = true; c.loose = true
 		Game.parked.add(c)
 		Game.save.track(c)
@@ -314,6 +316,7 @@ func _setting_changed(key: String) -> void:
 		"time": world.animate_to(world.preset_hour(v), 1.5, true)
 		"weather": if not Settings.get_value("xmas"): world.weather.set_preset(v)
 		"classic": Game.classic.set_enabled(v)
+		"size": Game.resize(v / 100.0); view.view.set_size(Game.size)
 		"traffic_radius":
 			if Game.traffic and v == 0: Game.traffic.set_focus(0, 0, 0, 0); Game.traffic.reseed()
 			Bus.note.emit("Traffic simulated %d m around you" % v if v else "Traffic simulated on the whole map")

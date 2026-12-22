@@ -51,7 +51,7 @@ var _walk_dir := NAN
 func _init(m: OsmMap, at_x: float, at_y: float, heading := 0.0) -> void:
 	map = m; x = at_x; y = at_y; yaw = heading
 	h = surface(x, y, 0.0, 50.0)
-	ped.id = -1; ped.size = 1.02; ped.state = 1; ped.shirt_hex = 0xff7a1a; ped.scale = 1.0
+	ped.id = -1; ped.size = 1.02 * Game.size; ped.state = 1; ped.shirt_hex = 0xff7a1a; ped.scale = 1.0
 	ped.place(x, y, h, yaw)
 
 func surface(px: float, py: float, ref: float, climb := 1.2) -> float:
@@ -63,7 +63,7 @@ func forward_speed() -> float: return vx * cos(yaw) + vy * sin(yaw) if mode == C
 func body() -> CarBody:
 	if mode == CAR: return car
 	var b := CarBody.new()
-	b.L = 0.6; b.W = 0.6; b.H = 1.8; b.v = speed(); b.solid_only = true
+	b.L = 0.6 * Game.size; b.W = b.L; b.H = 1.8 * Game.size; b.v = speed(); b.solid_only = true
 	b.place(x, y, h, yaw)
 	return b
 
@@ -79,7 +79,7 @@ func update(dt: float, keys: Intent, others: Array[CarBody]) -> void:
 
 func _can_stand(px: float, py: float) -> bool:
 	# Steps up to 1 m are climbed; any drop is allowed; in the air only walls stop you.
-	if map.blocked(px, py, h, 1.9, 0.1 if air else 0.8): return false
+	if map.blocked(px, py, h, 1.9 * Game.size, 0.1 if air else 0.8): return false
 	return air or surface(px, py, h, CLIMB) <= h + CLIMB
 
 func _walk(dt: float, keys: Intent, others: Array[CarBody]) -> void:
@@ -104,7 +104,7 @@ func _walk(dt: float, keys: Intent, others: Array[CarBody]) -> void:
 	for o in others:
 		if absf(o.x - x) > 12.0 or absf(o.y - y) > 12.0 or absf(o.h - h) > 2.0: continue
 		if h > o.h + o.H - 0.05: continue           # jumping over it
-		var p := CarBody.push_apart(x, y, yaw, RADIUS * 2, RADIUS * 2, o)
+		var p := CarBody.push_apart(x, y, yaw, RADIUS * 2 * Game.size, RADIUS * 2 * Game.size, o)
 		if p.is_empty(): continue
 		if o.v > 3.0: impacts.append({ "ref": null if o.solid_only else o, "speed": o.v, "foot": true, "pole": false })
 		if not map.blocked(x + p[0], y + p[1], h): x += p[0]; y += p[1]
@@ -156,7 +156,10 @@ func _drive(dt: float, keys: Intent, others: Array[CarBody]) -> void:
 	var yaw0 := yaw
 	var yaw_rate: float
 	if s.skid > 0.0: yaw_rate = steer_in * s.skid * (-1.0 if fwd < -0.5 or (keys.down and not keys.up and fwd < 0.5) else 1.0)
-	else: yaw_rate = fwd * tan(steer) / s.wheelbase * (1.5 if keys.brake else 1.0)
+	else:
+		# A smaller car turns in less room, but is not more nervous at speed.
+		var base: float = s.wheelbase * lerpf(Game.size, 1.0, minf(1.0, absf(fwd) / 15.0))
+		yaw_rate = fwd * tan(steer) / base * (1.5 if keys.brake else 1.0)
 	yaw += yaw_rate * dt
 	lat *= exp(-(1.2 if keys.brake else s.grip * (1.0 - 0.45 * wet)) * dt)
 	lat += -yaw_rate * fwd * dt * (0.35 if keys.brake else 0.05 + 0.07 * wet)   # a little slide out of the curve
@@ -249,13 +252,13 @@ func _drive(dt: float, keys: Intent, others: Array[CarBody]) -> void:
 			bump = 0.0
 	x = nx; y = ny
 	# Height and pitch from the axles.
-	var ax: float = cos(yaw) * s.wheelbase / 2.0
-	var ay: float = sin(yaw) * s.wheelbase / 2.0
+	var ax: float = cos(yaw) * s.wheelbase / 2.0 * Game.size
+	var ay: float = sin(yaw) * s.wheelbase / 2.0 * Game.size
 	var ref := h
 	var hf := surface(x + ax, y + ay, ref, 1.5)
 	var hr := surface(x - ax, y - ay, ref, 1.5)
 	h = (hf + hr) / 2.0
-	c.place(x, y, h, yaw, atan2(hf - hr, s.wheelbase))
+	c.place(x, y, h, yaw, atan2(hf - hr, s.wheelbase * Game.size))
 	if crash:
 		# The body leans out of the curve and dips when braking.
 		var soft := 1.5 if c.type in ["van", "bus", "truck"] else (0.3 if s.heavy else 1.0)

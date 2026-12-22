@@ -294,8 +294,8 @@ Vehicle *TrafficSim::make_vehicle(VType type, int link, double s) {
 	const VehicleType &ty = VEHICLE_TYPES[int(type)];
 	veh_store.push_back(std::make_unique<Vehicle>());
 	Vehicle *v = veh_store.back().get();
-	v->L = ty.L0 + (ty.L1 - ty.L0) * rng();
-	v->id = next_id++; v->type = type; v->W = ty.W; v->H = ty.H; v->ty = &ty;
+	v->L = (ty.L0 + (ty.L1 - ty.L0) * rng()) * o.size;
+	v->id = next_id++; v->type = type; v->W = ty.W * o.size; v->H = ty.H * o.size; v->ty = &ty;
 	v->f = 0.9 + 0.22 * rng();
 	v->color = type == VType::Bus ? 0xd8b21e : type == VType::Truck ? TRUCK_COLOURS[int(rng() * 4)] : CAR_COLOURS[int(rng() * 10)];
 	v->link = link; v->s = v->odo = s;
@@ -305,6 +305,12 @@ Vehicle *TrafficSim::make_vehicle(VType type, int link, double s) {
 	pose(v); pose(v);
 	metrics.spawned++;
 	return v;
+}
+void TrafficSim::set_size(double k) {
+	const double f = k / o.size;
+	o.size = k;
+	for (Vehicle *v : vehicles) { v->L *= f; v->W *= f; v->H *= f; }
+	for (Walker *p : peds) p->size *= f;
 }
 void TrafficSim::remove_vehicle(Vehicle *v) {
 	for (const auto &h : v->held) unclaim(h, v);
@@ -901,7 +907,7 @@ void TrafficSim::spawn_idler(Seat &s, bool initial) {
 	Walker *p = new_walker();
 	p->v = 1.05 + 0.3 * rng(); p->state = s.sit ? P_SIT : P_STAND;
 	p->age = initial ? 1 + rng() * 60 : 0;
-	p->gait = rng() * 6.28; p->shirt = int(rng() * 8); p->size = 0.92 + 0.16 * rng();
+	p->gait = rng() * 6.28; p->shirt = int(rng() * 8); p->size = (0.92 + 0.16 * rng()) * o.size;
 	p->x = p->px = s.x; p->y = p->py = s.y; p->h = p->ph = s.h; p->yaw = p->pyaw = s.yaw;
 	p->seat = &s; p->stay = s.kind == SeatSpot::Stop ? 30 + 150 * rng() : 60 + 300 * rng();
 	if (initial) p->stay *= rng();
@@ -997,7 +1003,7 @@ Walker *TrafficSim::spawn_ped(bool initial) {
 	p->v = 1.2 + 0.38 * rng(); p->off = (rng() - 0.5) * 1.0;
 	p->life = 80 + 220 * rng(); p->age = initial ? 1 + rng() * 60 : 0;
 	p->jay = rng() < 0.25; p->gait = rng() * 6.28;
-	p->shirt = int(rng() * 8); p->size = 0.92 + 0.16 * rng();
+	p->shirt = int(rng() * 8); p->size = (0.92 + 0.16 * rng()) * o.size;
 	peds.push_back(p);
 	ped_pose(p); ped_pose(p);
 	return p;

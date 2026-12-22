@@ -17,6 +17,8 @@ bool OsmTraffic::setup(const Ref<OsmMap> &m, const Dictionary &op) {
 	o.jaywalk = op.get("jaywalk", true);
 	o.warmup = op.get("warmup", 20.0);
 	o.focus_x = op.get("focus_x", 0.0); o.focus_y = op.get("focus_y", 0.0); o.focus_r = op.get("focus_r", 0.0);
+	o.size = op.get("size", 1.0);
+	if (!(o.size > 0)) o.size = 1;
 	sim = std::make_unique<TrafficSim>(m->d.graph, o);
 	return true;
 }
@@ -106,6 +108,7 @@ void OsmTraffic::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("alpha"), &OsmTraffic::alpha);
 	ClassDB::bind_method(D_METHOD("set_focus", "x", "y", "r", "r_in"), &OsmTraffic::set_focus, DEFVAL(0.0));
 	ClassDB::bind_method(D_METHOD("reseed"), &OsmTraffic::reseed);
+	ClassDB::bind_method(D_METHOD("set_size", "size"), &OsmTraffic::set_size);
 	ClassDB::bind_method(D_METHOD("vehicle_count"), &OsmTraffic::vehicle_count);
 	ClassDB::bind_method(D_METHOD("ped_count"), &OsmTraffic::ped_count);
 	ClassDB::bind_method(D_METHOD("rail_count"), &OsmTraffic::rail_count);
@@ -171,6 +174,7 @@ void OsmAgentView::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("set_cull", "x", "y", "r"), &OsmAgentView::set_cull);
 	ClassDB::bind_method(D_METHOD("set_look", "night", "time", "semantic"), &OsmAgentView::set_look);
 	ClassDB::bind_method(D_METHOD("set_rain", "rain"), &OsmAgentView::set_rain);
+	ClassDB::bind_method(D_METHOD("set_size", "size"), &OsmAgentView::set_size);
 	ClassDB::bind_method(D_METHOD("build_signals", "map"), &OsmAgentView::build_signals);
 	ClassDB::bind_method(D_METHOD("update", "traffic", "alpha", "standing", "extra_cars", "extra_peds"), &OsmAgentView::update);
 	ClassDB::bind_method(D_METHOD("count", "pool"), &OsmAgentView::count);

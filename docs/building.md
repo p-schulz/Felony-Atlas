@@ -92,6 +92,7 @@ server headers, so GitHub Pages can host it.
 `.github/workflows/build.yml` builds, tests and exports everything on each push. A tag `v*` makes a GitHub
 release and publishes the web build to Pages (choose "GitHub Actions" as the Pages source once).
 A tag `android-v1.2.3` makes a release of the Android app alone, version 1.2.3, code 10203. The number has to rise with every release.
+A tag `linux-v1.2.3` does the same for Linux, as a `.tar.gz` for x86_64.
 
 Android installs an update only over an app signed with the same key, and removing the app deletes the saved worlds. Without a key
 in the repository's secrets every build gets a throwaway one, and the release is marked as a test build. To make a permanent key, once:

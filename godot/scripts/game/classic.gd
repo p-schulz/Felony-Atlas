@@ -120,7 +120,7 @@ func _spawn_unit() -> void:
 	var u := Unit.new()
 	u.car = Game.new_car("car", q.x, q.y, q.h, q.yaw, 0xeef0f2, -5000 - _next)
 	_next += 1
-	u.car.L = 4.8; u.car.W = 1.9; u.car.H = 1.5; u.car.police = true; u.car.siren = true; u.car.hp = POLICE_HP
+	u.car.L = 4.8 * Game.size; u.car.W = 1.9 * Game.size; u.car.H = 1.5 * Game.size; u.car.police = true; u.car.siren = true; u.car.hp = POLICE_HP
 	u.driver = PlayerBody.new(Game.map, q.x, q.y, q.yaw)
 	u.driver.enter(u.car)
 	u.driver.crash = Game.crash
@@ -131,7 +131,7 @@ func _get_out(u: Unit) -> void:
 	var d := c.W / 2.0 + 0.6
 	var o := PedBody.new()
 	o.id = -7000 - _next; _next += 1
-	o.size = 1.02; o.shirt_hex = 0x22345e; o.scale = 1.0
+	o.size = 1.02 * Game.size; o.shirt_hex = 0x22345e; o.scale = 1.0
 	o.place(c.x - sin(c.yaw) * d, c.y + cos(c.yaw) * d, c.h, c.yaw)
 	u.officer = o
 	u.foot_path_at = -9.0
@@ -279,7 +279,7 @@ func add_gang(faction: String, x: float, y: float, h: float, color: int, gun := 
 	var u := Unit.new()
 	var o := PedBody.new()
 	o.id = 9000 + _next; _next += 1
-	o.size = 1.0; o.shirt_hex = color; o.scale = 1.0; o.state = 1
+	o.size = Game.size; o.shirt_hex = color; o.scale = 1.0; o.state = 1
 	o.place(x, y, h, randf() * TAU)
 	u.officer = o; u.side_of = faction; u.gun = gun; u.hp = 2
 	others.append(u)
@@ -431,8 +431,8 @@ func _cannon() -> void:
 	stats.shells += 1
 	var p := Game.player
 	var a := p.yaw + p.car.turret_yaw
-	var x := p.x - cos(p.yaw) * 0.4 + cos(a) * 5.3
-	var y := p.y - sin(p.yaw) * 0.4 + sin(a) * 5.3
+	var x := p.x + (cos(a) * 5.3 - cos(p.yaw) * 0.4) * Game.size
+	var y := p.y + (sin(a) * 5.3 - sin(p.yaw) * 0.4) * Game.size
 	Game.fx.flash(x, y, p.h + 1.86, 0.9)
 	Game.sound.play("cannon", x, y, p.h + 1.86, 1.0)
 	Game.fx.smoke(x, y, p.h + 1.86, 0.8, 1.2)

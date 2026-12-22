@@ -229,7 +229,7 @@ func _shoot(w: Dictionary, driving: bool) -> void:
 	var best := _aim_at(list, w.range)
 	var dir: Vector2 = (best.at - me).normalized() if best else _dir()
 	var h := p.h + (1.0 if driving else 1.4)
-	var muzzle := me + dir * (maxf(0.6, p.car.W * 0.6) if driving else 0.85)
+	var muzzle := me + dir * (maxf(0.6 * Game.size, p.car.W * 0.6) if driving else 0.85 * Game.size)
 	Game.fx.flash(muzzle.x, muzzle.y, h)
 	k.crime("shot", p.x, p.y)
 	var hits := {}
@@ -376,7 +376,8 @@ func _hold() -> void:
 	var f := (0.24 if hands == 2 else 0.57) * s
 	var r := (0.13 if hands == 2 else 0.1) * s
 	var up := (1.36 if hands == 2 else 1.42) * s
-	if p.ped.aim == 0: f = 0.08; r = 0.25; up = 0.86
+	if p.ped.aim == 0: f = 0.08 * Game.size; r = 0.25 * Game.size; up = 0.86 * Game.size
+	_held.scale = Vector3.ONE * Game.size
 	var fwd := Vector2.from_angle(p.yaw)
 	_held.position = World.to_godot(p.x + fwd.x * f + fwd.y * r, p.y + fwd.y * f - fwd.x * r, p.h + up)
 	_held.rotation = Vector3(0, p.yaw + (_swing / 0.25 * 2.4 - 1.2 if _swing > 0.0 else 0.0), (0.9 if current == "bat" and _swing <= 0.0 else 0.0))
