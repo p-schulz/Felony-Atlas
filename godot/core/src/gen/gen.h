@@ -1,0 +1,288 @@
+// One generation run: the network, the meshes made so far, and the parts that add to them.
+#pragma once
+#include "model.h"
+
+namespace osmcore::gen {
+
+struct Traffic;
+using HeightFn = std::function<double(double, double)>;
+
+// Ground surface: flat, or a height grid shaped by the ways. H always holds the grid.
+struct Ground {
+	bool flat = true;
+	double h = 0, half = 0, step = 1;
+	int n = 1, N = 2;
+	std::vector<float> H;
+	double sample(double x, double y) const;
+	// Height of a draped layer above the ground, by draw order z.
+	double lift(double z) const { return flat ? 0.0008 + 0.0024 * z : 0.01 * z; }
+};
+struct Region {
+	std::string name, kind, place;              // kind: admin, place, nodes
+	double level = 0, area = 0;
+	int admin_level = -1, id = 0, parent = -1, cells = 0;
+	bool approximate = false;
+	struct Ring { Pts outer; Rings holes; };
+	std::vector<Ring> rings;
+	OsmRef osm;
+	Pt label;
+	// Node districts: the place node, and the polygon of the same name it extends.
+	V2 site;
+	std::string alias_name;
+	bool alias = false;
+};
+struct Place { std::string name, place; double x, y; int64_t id; };
+struct Districts {
+	std::string mode;
+	double cs = 10, half = 0;
+	int n = 0;
+	std::vector<int16_t> grid;
+	std::vector<Region> regions;
+	struct Line { int id; double level; std::vector<float> pts; };
+	std::vector<Line> lines;
+};
+struct ParsedDistricts { std::vector<Region> regions; std::vector<Place> places; };
+
+struct Tri { Pt a, b, c; };
+// Collision outline (x, y pairs) with its width and height.
+struct Barrier { std::vector<float> pts; double w = 0; double h = -1; };
+struct Seat { double x, y, h, yaw; std::string kind; bool sit; };
+struct Knock { double x, y, h, H; std::string kind; int f; int lamp = -1; double extra = 0; };
+struct RoofPath { std::string kind; Pts path; double top = 0; };
+struct ParkedCar { double x, y, h, yaw; bool van; double L, W, H; uint32_t colour; };
+struct Spot { double x, y, r; };                // a circle to keep clear
+
+struct Objects {
+	std::vector<double> points, lamps, trees, neon;
+	std::vector<Barrier> lines;
+	std::vector<Seat> seats;
+	std::vector<Knock> knock;
+	std::vector<ParkedCar> parked;
+	std::vector<RoofPath> stairs, roof_links;
+};
+
+struct Gen {
+	MeshSet ms;
+	Net &net;
+	const Options &o;
+	Style style;
+	std::vector<Feature> features;
+	Objects out;
+	std::vector<Cover> covers, uses, urban;
+	std::vector<Pts> stair_footprints;
+	// Moves a point off the carriageway; false: no room beside the road.
+	std::function<bool(double &, double &, double)> to_curb;
+	// Nearest road point within 60 m.
+	std::function<bool(double, double, V2 &)> road_near;
+	std::shared_ptr<struct StairPlaces> stairs;
+	std::vector<Tri> plaza;                     // triangles of pedestrian squares
+	Ground ground;
+	Districts districts;
+	Traffic *traffic = nullptr;
+
+	Gen(Net &n, const Options &opt) : net(n), o(opt) {}
+	int feat(std::string kind, std::string cls = "", int64_t way = 0, const Tags *tags = nullptr);
+	int feat(std::string kind, std::string cls, const OsmRef &r) { return feat(std::move(kind), std::move(cls), r.type == 'w' ? r.id : 0, r.tags); }
+	void run();
+};
+
+// ---------- markings.js ----------
+constexpr double MARK_DH = 0.012, DECAL_DH = 0.006;
+void ribbon(MeshBuf &buf, const Pts &P, double width, double dh, int f);
+void line(MeshBuf &buf, const Pts &P, double width, double dash, double gap, double dh, int f, double margin = 0, const std::vector<Span> &solid = {});
+bool lane_interval(const Profile &p, bool toward_end, bool left_hand, Span &iv);
+struct Zones { std::vector<Span> fwd, bwd; };
+void lane_markings(Gen &g, const Pts &P, const Frames &fr, const Profile &p, int f, const Zones &z);
+void parking_marks(Gen &g, const Pts &P, const Cum &cum, const Profile &p, int f, const std::vector<double> &bL, const std::vector<double> &bR);
+void control_line(Gen &g, const Pts &P, const Cum &cum, double s, double lo, double hi, bool stop, int f);
+std::vector<std::string> turn_kinds(std::string_view v);
+void turn_arrow(Gen &g, const Pts &P, const Cum &cum, double s0, int sign, double u, const std::vector<std::string> &kinds, int f);
+void crossing_marks(Gen &g, const Pts &P, const std::string &style, double width, int f);
+
+// ---------- decals.js ----------
+struct OnLine { double x, y, h; V2 t; };
+OnLine point_off(const Pts &P, const Cum &cum, double s, double u);
+void curb_shadow(MeshBuf &buf, const Pts &curb, const Pts &inner, int f, double lift = 0.004);
+void curb_shadow_along(MeshBuf &buf, const Pts &P, const Frames &fr, int i0, int i1, double off, double inward, int f);
+void disc(MeshBuf &buf, double x, double y, double h, double r, int f, double rot = 0, int sides = 16);
+void rect(MeshBuf &buf, double x, double y, V2 axis, double L, double W, double h, int f);
+void stencil(MeshBuf &buf, const Pts &P, const Cum &cum, double s0, double u, int dir, const char *word, double lane_w, int f, double length = 2.8);
+void chevrons(MeshBuf &buf, const Pt &nose, V2 axis, double w, double len, const HeightFn &h, int f);
+void expansion_joint(MeshBuf &buf, const Pts &P, const Cum &cum, double s, double left, double right, int f);
+
+// ---------- bridges.js, rail.js, ground.js ----------
+struct BridgeKind { double depth, parapet, parapet_w, span; };
+constexpr BridgeKind BRIDGE_ROAD{ 1.0, 1.0, 0.3, 30 }, BRIDGE_PATH{ 0.5, 1.1, 0.08, 20 }, BRIDGE_RAIL{ 1.2, 1.0, 0.3, 30 };
+inline bool is_deck(const Pt &q) { return q.bridge >= 0.999; }
+inline bool any_deck(const Pts &P) { for (const Pt &q : P) if (is_deck(q)) return true; return false; }
+using PierGrid = SegmentGrid<double>;
+PierGrid &pier_obstacles(Gen &g, std::unique_ptr<PierGrid> &grid);
+struct Extent2 { double l, r; };
+void bridge_structure(MeshSet &ms, const Pts &P, const Frames &fr, const std::vector<Extent2> &ext, const std::vector<Extent2> &top, const BridgeKind &c, int f, const HeightFn &ground, PierGrid &obstacles);
+void emit_rails(Gen &g, const HeightFn &surface, const HeightFn &ground_at, const std::function<PierGrid &()> &obstacles);
+constexpr double GROUND_DROP = 0.08, WALL_FOOT = 0.12;
+Ground add_ground(Gen &g, int f, const std::vector<Tri> &areas);
+
+// ---------- coast.js, urban.js, districts.js, landscape.js ----------
+std::vector<Cover> sea_areas(const Net &net);
+std::vector<Cover> urban_areas(const Gen &g, const std::vector<Region> &regions);
+ParsedDistricts parse_districts(const Net &net);
+Districts build_districts(const Net &net, const ParsedDistricts &p, const HeightFn &top);
+void parse_areas(const Net &net, std::vector<Cover> &covers, std::vector<Cover> &uses);
+const Cover *land_use_at(const std::vector<Cover> &uses, double x, double y);
+inline std::string land_use(const std::vector<Cover> &uses, double x, double y) { const Cover *c = land_use_at(uses, x, y); return c ? c->cls : ""; }
+void drape(MeshBuf &buf, const Pts &outer, const Rings &holes, const Ground &G, double lift, int f, const double *level = nullptr);
+double hash2(double a, double b = 0);           // landscape.js hash: 0 .. 1
+inline bool in_area(const Pts &outer, const Rings &holes, double x, double y) {
+	if (!point_in_ring(x, y, outer)) return false;
+	for (const Pts &h : holes) if (point_in_ring(x, y, h)) return false;
+	return true;
+}
+inline bool in_area(const Cover &c, double x, double y) { return in_area(c.outer, c.holes, x, y); }
+struct Bounds { double x0 = INF, y0 = INF, x1 = -INF, y1 = -INF; void add(double x, double y) { x0 = jmin(x0, x); y0 = jmin(y0, y); x1 = jmax(x1, x); y1 = jmax(y1, y); } };
+inline Bounds bounds(const Pts &p) { Bounds b; for (const Pt &q : p) b.add(q.x, q.y); return b; }
+// Crossings of a horizontal line with rings, sorted.
+std::vector<double> scan_row(const Pts &outer, const Rings &holes, double y);
+
+
+// ---------- small helpers for things that stand around ----------
+double hash3(double a, double b = 0, double c = 0);
+// Deterministic random stream for a key.
+struct Stream {
+	double a, k;
+	int i = 0;
+	Stream(double a, double b = 0, double c = 0) : a(a), k(b * 7919 + c) {}
+	double operator()() { return hash3(a, k, i++ * 2654435761.0); }
+	int below(int n) { return int(std::floor((*this)() * n)); }
+};
+// Corners of a len x wid rectangle around c, len along u.
+inline Pts corners(double x, double y, V2 u, double len, double wid) {
+	const double nx = -u.y, ny = u.x;
+	Pts p;
+	for (auto [a, b] : { std::pair<int, int>(1, 1), std::pair<int, int>(-1, 1), std::pair<int, int>(-1, -1), std::pair<int, int>(1, -1) })
+		p.push_back(pt(x + u.x * a * len / 2 + nx * b * wid / 2, y + u.y * a * len / 2 + ny * b * wid / 2));
+	return p;
+}
+inline Pt at_h(const Pt &q, double h) { return pt(q.x, q.y, h); }
+struct AlongPt { double x, y, h, tx, ty; int i; };
+AlongPt along(const Pts &P, const Cum &cum, double s, double lat);
+// Things in square cells by their bounding box.
+template <class T>
+class Buckets {
+public:
+	explicit Buckets(double cell) : cell_(cell) {}
+	void add(const Bounds &b, T v) { for (int i = f(b.x0); i <= f(b.x1); i++) for (int j = f(b.y0); j <= f(b.y1); j++) map_[key(i, j)].push_back(v); }
+	void put(double x, double y, T v, int di = 0, int dj = 0) { map_[key(f(x) + di, f(y) + dj)].push_back(std::move(v)); }
+	const std::vector<T> &at(double x, double y, int di = 0, int dj = 0) const { static const std::vector<T> none; auto it = map_.find(key(f(x) + di, f(y) + dj)); return it == map_.end() ? none : it->second; }
+private:
+	int f(double v) const { return int(std::floor(v / cell_)); }
+	static int64_t key(int i, int j) { return int64_t(i) * 100003 + j; }
+	double cell_;
+	std::unordered_map<int64_t, std::vector<T>> map_;
+};
+struct WayRef { double w; const Edge *road, *path; };
+// What props and parked cars ask about a place.
+struct Places {
+	const Net &net;
+	SegmentGrid<WayRef> ways{ 20 };
+	Buckets<const Pts *> buildings{ 25 };
+	std::vector<const Cover *> bare;
+	explicit Places(Gen &g);
+	bool near_way(double x, double y, double extra);
+	bool in_building(double x, double y, double pad = 0) const;
+	bool on_bare(double x, double y) const { for (const Cover *c : bare) if (in_area(*c, x, y)) return true; return false; }
+	struct Hit { Near c; bool left; double hw, depth; V2 t; };
+	bool carriageway(double x, double y, Hit &best);
+	bool to_curb(double &x, double &y, double gap = 0.6);
+};
+double cover_z(std::string_view cls);           // draw order of a land cover or land use class, 0 if none
+double use_z(std::string_view cls);
+std::string neon_key(const std::string &word, int colour);
+constexpr int NEON_COLOURS = 7, BIKE_COLOURS = 6;
+void bike_mesh(MeshSet &ms, double x, double y, double yaw, double h, int colour, int f);
+void emit_landscape(Gen &g, const HeightFn &surface);
+void emit_props(Gen &g, Places &places);
+void emit_parked(Gen &g, Places &places, const std::vector<Spot> &avoid);
+void emit_neon(Gen &g, const HeightFn &ground_at, std::vector<double> &out);
+void emit_signs(Gen &g, const HeightFn &surface);
+void emit_buildings(Gen &g, const HeightFn &ground_at);
+void emit_roof_stairs(Gen &g, const HeightFn &ground_at, const HeightFn &foot_at);
+
+// ---------- traffic graph (traffic/graph.js, traffic/rail.js) ----------
+// Arclength of the unmarked crossing at one end of a road edge; false: none there.
+bool arm_crosswalk(const Net &net, const Edge &e, const End &end, bool at_end, double &s);
+struct Signal { int c, g; };
+struct TrafficPath {
+	struct Cross { int cw; double s, w, q, hw; };
+	struct Stop { double s; int c, g; };
+	struct Conflict { int p; double a0, a1, b0, b1; int y, sig; };
+	struct Part { int conn, lane; double off, len; };   // conn: index of a piece, or -1
+	int id = 0, edge = 0, idx = 0, n = 0, src = -1, dst = -1, arm_in = 0, arm_out = 0, group = 0, rank = 0, sink = 0, ctx = -1;
+	bool conn = false, to_end = false, bus = false, roundabout = false, has_cut = false, has_sig = false, controlled = false, has_junction = false;
+	char turn = 'S';
+	int64_t from = 0, to = 0, junction = 0;
+	double u = 0, w = 0, len = 0, Lc = 0, vmax = 0, cut0 = 0, stop_s = 0, source = 0, shift = 0;
+	std::string cls, ctl;
+	Pts pts;
+	Cum cum, cs, ls;
+	std::vector<float> vc;
+	std::vector<int> next, prev;
+	std::vector<Cross> cws;
+	std::vector<Stop> stops;
+	std::vector<Conflict> conflicts;
+	std::vector<Part> parts;
+	Signal sig{ 0, 0 };
+	Bounds bb;
+};
+struct Phase { double d; std::vector<int> v, p; };
+struct Controller { int id; bool mid; double x, y; std::vector<Phase> phases; double cycle, offset; std::vector<int64_t> junctions; };
+struct SignalHead { double x, y, h, yaw; int c, g, ped; };
+struct Crosswalk {
+	struct Path { int p; double s, q, hw; };
+	int id; std::string kind; int edge; double s, w, x, y, h, lat_a, lat_b; bool has_ctl = false; Signal ctl{ 0, 0 }; std::vector<Path> paths; bool has_node = false; int64_t node = 0; double tx, ty; int link = -1;
+};
+struct PedLink { int a, b; Pts pts; double len; int cw, kind; };
+struct RailLink { std::vector<double> pts, cum; double len; int a, b; std::string cls; bool embedded; std::vector<double> offsets, stops; bool cross_a, cross_b; int64_t way; int pref; bool has_pref; };
+struct RailEnd { int link; bool at_a, border; };
+struct RailCrossing { double x, y, h, yaw; int node; };
+struct RailGraph { std::vector<RailLink> links; std::vector<std::vector<int>> adj; std::vector<RailEnd> ends; std::vector<RailCrossing> crossings; };
+struct Traffic {
+	std::vector<TrafficPath> paths;
+	std::vector<Controller> ctrls;
+	std::vector<SignalHead> heads;
+	std::vector<Crosswalk> crosswalks;
+	std::vector<float> nodes;
+	std::vector<PedLink> links;
+	std::vector<std::vector<int>> adj;
+	RailGraph rail;
+	bool has_rail = false;
+};
+void build_traffic(Gen &g, Traffic &out);
+void build_rail_graph(const Net &net, bool left_hand, RailGraph &out);
+
+// ---------- roof stairs (stairs.js) ----------
+struct Wall { int i = 0; Pt a, b; V2 u, n; double L = 0, back = 0; };
+struct Flight { Pt from, to; V2 nrm; double h0, h1; bool bridge = false; };
+struct Landing { Pt from, to; V2 nrm; double h; bool wall = false, corner = false; Pts poly; };
+struct StairPlan { std::vector<Flight> flights; std::vector<Landing> landings; double top = 0, base = 0; bool bridge = false; int lo = 0, hi = 0; };
+struct FlatRoof { Pts outer; Rings holes; double top, parapet; const Footprint *fp; int f; std::vector<Spot> units; std::vector<Wall> edges; bool have_edges = false; int links = 0; Bounds box; };
+struct StairAsk {
+	HeightFn ground, foot;
+	std::function<bool(double, double, V2 &)> road_near;
+	std::function<bool(const Pt &)> in_own, roof_free, free;
+	bool any_side = false;
+};
+bool plan_stairs(const Pts &outer, double top, double parapet, const StairAsk &ask, StairPlan &out);
+struct LinkAsk {
+	HeightFn ground;
+	std::function<bool(const Pt &)> near_stairs;
+	std::function<void(const Pt &)> mark;
+	std::function<bool(const Pt &, double, const Footprint *, const Footprint *)> solid_at;
+};
+bool inside_ring(const Pt &p, const Pts &ring);     // even-odd, without the edge cases of point_in_ring
+std::vector<StairPlan> plan_roof_links(std::vector<FlatRoof> &roofs, const LinkAsk &ask);
+void emit_stairs(MeshBuf &buf, const StairPlan &plan, const HeightFn &ground, int f);
+Pts landing_poly(const Landing &l);
+Pts stair_path(const StairPlan &plan);
+
+} // namespace osmcore::gen

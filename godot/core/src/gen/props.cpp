@@ -1,0 +1,519 @@
+// Procedural props and ground detail for open spaces (props.js): nothing here comes from the
+// map; things are chosen by context (plaza, park, industrial, ...) and keep clear of roads,
+// buildings, water, trees and each other. The same data gives the same city.
+#include "gen.h"
+
+namespace osmcore::gen {
+namespace {
+
+enum Ctx { None = -1, Industrial, Commercial, Urban, Residential, Civic, Plaza, Park, Rural, CTX };
+struct Pick { const char *name; double w; };
+using Table = std::vector<Pick>;
+const char *weighted(Stream &r, const Table &t) {
+	double s = 0;
+	for (const Pick &p : t) s += p.w;
+	double x = r() * s;
+	for (const Pick &p : t) { x -= p.w; if (x <= 0) return p.name; }
+	return t.back().name;
+}
+template <size_t N>
+const char *pick(Stream &r, const char *const (&list)[N]) { return list[int(std::floor(r() * double(N))) % int(N)]; }
+
+const char *const STAND_WORDS[] = { "FOOD", "HOT DOGS", "KEBAB", "COFFEE", "ICE CREAM", "NOODLES", "TACOS", "CREPES", "FRIES", "BURGERS", "PIZZA", "WAFFLES" };
+const char *const STAND_COL[] = { "stand_white", "stand_yellow", "stand_teal" }, *const AWNING[] = { "awning_red", "awning_green", "awning_blue" };
+const char *const WHEELIE[] = { "wheelie_grey", "wheelie_grey", "wheelie_green", "wheelie_blue", "wheelie_brown" }, *const DUMPSTER[] = { "dumpster_green", "dumpster_blue", "dumpster_grey" };
+const char *const CONTAINER[] = { "container_red", "container_blue", "container_green", "container_orange", "container_grey" }, *const CONTAINER_TOP[] = { "container_red", "container_blue", "container_grey" };
+const char *const BARREL[] = { "barrel_blue", "barrel_red", "barrel_rust", "barrel_black" };
+
+struct C2 { double x, y; };
+C2 at(C2 c, V2 u, double s) { return { c.x + u.x * s, c.y + u.y * s }; }
+
+struct Maker {
+	Gen &g;
+	int f = -1;
+	void box(const char *group, const char *mat, C2 c, V2 u, double len, double wid, double z0, double z1) { g.ms.get(group, mat).box(corners(c.x, c.y, u, len, wid), z0, z1, f); }
+	void cyl(const char *group, const char *mat, C2 c, double r, double z0, double z1, int sides = 10, double r1 = -1) {
+		if (r1 < 0) r1 = r;
+		MeshBuf &buf = g.ms.get(group, mat);
+		auto ring = [&](int k) { const double a = (double(k) / sides) * PI * 2; return V2{ fd::cos(a), fd::sin(a) }; };
+		for (int k = 0; k < sides; k++) {
+			const V2 a = ring(k), b = ring(k + 1);
+			buf.face({ pt(c.x + a.x * r, c.y + a.y * r, z0), pt(c.x + b.x * r, c.y + b.y * r, z0), pt(c.x + b.x * r1, c.y + b.y * r1, z1), pt(c.x + a.x * r1, c.y + a.y * r1, z1) },
+				pt((a.x + b.x) / 2, (a.y + b.y) / 2, (r - r1) / jmax(0.01, z1 - z0)), f);
+		}
+		if (r1 > 0.005) { Pts top; for (int k = 0; k < sides; k++) { const V2 q = ring(k); top.push_back(pt(c.x + q.x * r1, c.y + q.y * r1, z1)); } buf.face(top, pt(0, 0, 1), f); }
+	}
+	// Front panel on the face of a box: centre c of the face, facing n.
+	void panel(const char *group, const std::string &mat, C2 c, V2 n, double W, double z0, double z1) {
+		const double rx = -n.y, ry = n.x;
+		MeshBuf &buf = g.ms.get(group, mat);
+		const Pt P[4] = { pt(c.x - rx * W / 2, c.y - ry * W / 2, z0), pt(c.x + rx * W / 2, c.y + ry * W / 2, z0), pt(c.x + rx * W / 2, c.y + ry * W / 2, z1), pt(c.x - rx * W / 2, c.y - ry * W / 2, z1) };
+		int id[4];
+		for (int i = 0; i < 4; i++) id[i] = buf.v(P[i].x, P[i].y, P[i].h, i == 1 || i == 2, i > 1);
+		const double ux = P[1].x - P[0].x, uy = P[1].y - P[0].y, uh = P[1].h - P[0].h, vx = P[2].x - P[0].x, vy = P[2].y - P[0].y, vh = P[2].h - P[0].h;
+		const double cx = uy * vh - uh * vy, cy = uh * vx - ux * vh;
+		if (cx * n.x + cy * n.y >= 0) { buf.t(id[0], id[1], id[2], f); buf.t(id[0], id[2], id[3], f); }
+		else { buf.t(id[0], id[2], id[1], f); buf.t(id[0], id[3], id[2], f); }
+	}
+};
+
+// u: along the length, n: the side the item faces.
+struct Item {
+	const char *kind;
+	double len, wid;
+	std::function<void(Maker &, C2, V2, V2, double)> build;
+	std::function<void(C2, V2, V2, double, std::vector<Seat> &)> seats;
+	int colour = 0;
+};
+
+Item bench() {
+	return { "bench", 1.8, 0.6, [](Maker &m, C2 c, V2 u, V2 n, double h) {
+		m.box("furniture", "bench_wood", c, u, 1.8, 0.45, h + 0.42, h + 0.48);
+		m.box("furniture", "bench_wood", at(c, n, -0.22), u, 1.8, 0.05, h + 0.5, h + 0.9);
+		for (double s : { -0.75, 0.75 }) m.box("furniture", "pole_metal", at(c, u, s), u, 0.06, 0.45, h - 0.05, h + 0.42);
+	}, [](C2 c, V2 u, V2 n, double h, std::vector<Seat> &out) {
+		for (double s : { -0.45, 0.45 }) { const C2 q = at(at(c, u, s), n, 0.05); out.push_back({ q.x, q.y, h, fd::atan2(n.y, n.x), "bench", true }); }
+	} };
+}
+Item bin() { return { "bin", 0.5, 0.5, [](Maker &m, C2 c, V2, V2, double h) { m.cyl("furniture", "bin", c, 0.25, h - 0.05, h + 0.9, 8); }, {} }; }
+Item picnic() {
+	return { "picnic_table", 1.9, 1.6, [](Maker &m, C2 c, V2 u, V2 n, double h) {
+		m.box("furniture", "bench_wood", c, u, 1.8, 0.75, h + 0.72, h + 0.77);
+		for (double s : { -0.62, 0.62 }) m.box("furniture", "bench_wood", at(c, n, s), u, 1.8, 0.26, h + 0.42, h + 0.46);
+		for (double s : { -0.7, 0.7 }) m.box("furniture", "bench_wood", at(c, u, s), u, 0.08, 1.5, h - 0.03, h + 0.42);
+		for (double s : { -0.7, 0.7 }) m.box("furniture", "bench_wood", at(c, u, s), u, 0.08, 0.5, h + 0.42, h + 0.72);
+	}, [](C2 c, V2 u, V2 n, double h, std::vector<Seat> &out) {
+		for (auto [o, d] : { std::pair<double, int>(-0.62, 1), std::pair<double, int>(0.62, -1) }) for (double s : { -0.45, 0.45 }) { const C2 q = at(at(c, u, s), n, o * 0.85); out.push_back({ q.x, q.y, h, fd::atan2(n.y * d, n.x * d), "picnic", true }); }
+	} };
+}
+Item wheelies(Stream &r) {
+	const int k = 2 + r.below(3);
+	std::vector<const char *> cols;
+	for (int i = 0; i < k; i++) cols.push_back(pick(r, WHEELIE));
+	return { "wheelie_bins", k * 0.7, 0.78, [=](Maker &m, C2 c, V2 u, V2 n, double h) {
+		for (int i = 0; i < k; i++) {
+			const C2 p = at(c, u, (i - (k - 1) / 2.0) * 0.7);
+			m.box("furniture", cols[i], p, u, 0.58, 0.72, h - 0.03, h + 1.0);
+			m.box("furniture", cols[i], at(p, n, -0.02), u, 0.62, 0.78, h + 1.0, h + 1.05);
+		}
+	}, {} };
+}
+Item dumpster(Stream &r) {
+	const char *col = pick(r, DUMPSTER);
+	const int bags = r() < 0.5 ? 1 + r.below(3) : 0;
+	const double seed = std::floor(r() * 1e6);
+	return { "dumpster", 1.95 + (bags ? 1.1 : 0), 1.2, [=](Maker &m, C2 c, V2 u, V2 n, double h) {
+		const C2 d = at(c, u, bags ? -0.55 : 0);
+		m.box("prop", col, d, u, 1.9, 1.1, h - 0.05, h + 1.15);
+		m.box("prop", col, at(d, n, 0.03), u, 1.96, 1.18, h + 1.15, h + 1.22);
+		Stream q(seed);
+		for (int i = 0; i < bags; i++) {
+			const C2 p0 = at(d, u, 1.35 + q() * 0.35), p = at(p0, n, (q() - 0.5) * 0.6);
+			const double a = q() * PI, len = 0.5 + q() * 0.2, wid = 0.4 + q() * 0.15;
+			m.box("prop", "trash_bag", p, { fd::cos(a), fd::sin(a) }, len, wid, h - 0.03, h + 0.35 + q() * 0.2);
+		}
+	}, {} };
+}
+Item container(Stream &r) {
+	const char *col = pick(r, CONTAINER), *top = r() < 0.3 ? pick(r, CONTAINER_TOP) : nullptr;
+	return { "container", 6.1, 2.5, [=](Maker &m, C2 c, V2 u, V2, double h) {
+		m.box("prop", col, c, u, 6.06, 2.44, h - 0.05, h + 2.59);
+		if (top) m.box("prop", top, c, u, 6.06, 2.44, h + 2.59, h + 5.18);
+	}, {} };
+}
+Item pallets(Stream &r) {
+	const int stacks = 1 + r.below(3);
+	std::vector<int> hs;
+	for (int i = 0; i < stacks; i++) hs.push_back(1 + r.below(8));
+	return { "pallets", stacks * 1.3, 0.9, [=](Maker &m, C2 c, V2 u, V2, double h) {
+		for (int i = 0; i < stacks; i++) m.box("prop", "pallet", at(c, u, (i - (stacks - 1) / 2.0) * 1.3), u, 1.2, 0.8, h - 0.02, h + 0.144 * hs[i]);
+	}, {} };
+}
+Item crates(Stream &r) {
+	const int k = 1 + r.below(3);
+	std::vector<double> s;
+	double len = 0, wid = 0;
+	for (int i = 0; i < k; i++) { s.push_back(0.55 + r() * 0.35); len = len + s[i] + 0.1; wid = jmax(wid, s[i]); }
+	return { "crates", len, wid, [=](Maker &m, C2 c, V2 u, V2, double h) {
+		double off = -len / 2;
+		for (int i = 0; i < k; i++) {
+			const double z = s[i];
+			off += z / 2;
+			m.box("prop", "crate", at(c, u, off), u, z, z, h - 0.02, h + z);
+			if (i == 0 && k > 1 && z > 0.7) m.box("prop", "crate", at(c, u, off), u, z * 0.7, z * 0.7, h + z, h + z * 1.7);
+			off += z / 2 + 0.1;
+		}
+	}, {} };
+}
+Item barrels(Stream &r) {
+	const int k = 2 + r.below(4), cols = (k + 1) / 2;
+	const char *col = pick(r, BARREL);
+	return { "barrels", cols * 0.64, k > 1 ? 1.28 : 0.64, [=](Maker &m, C2 c, V2 u, V2 n, double h) {
+		for (int i = 0; i < k; i++) m.cyl("prop", i == k - 1 && k > 3 ? "barrel_rust" : col, at(at(c, u, (i / 2 - (cols - 1) / 2.0) * 0.64), n, i % 2 ? 0.32 : -0.32), 0.29, h - 0.02, h + 0.88, 10);
+	}, {} };
+}
+Item cones(Stream &r) {
+	const int k = 3 + r.below(4);
+	return { "cones", 2.4, 2.4, [=](Maker &m, C2 c, V2 u, V2, double h) {
+		for (int i = 0; i < k; i++) {
+			const double a = (double(i) / k) * PI * 2;
+			const C2 p{ c.x + fd::cos(a) * 1.0, c.y + fd::sin(a) * 1.0 };
+			m.box("prop", "cone", p, u, 0.36, 0.36, h - 0.02, h + 0.03);
+			m.cyl("prop", "cone", p, 0.15, h + 0.03, h + 0.72, 8, 0.02);
+		}
+	}, {} };
+}
+Item planter(Stream &r) {
+	const bool round = r() < 0.4;
+	return { "planter", round ? 1.2 : 1.7, round ? 1.2 : 0.9, [=](Maker &m, C2 c, V2 u, V2, double h) {
+		if (round) { m.cyl("furniture", "parapet", c, 0.6, h - 0.05, h + 0.55, 12); m.cyl("vegetation", "hedge", c, 0.5, h + 0.55, h + 0.95, 10, 0.35); }
+		else { m.box("furniture", "parapet", c, u, 1.6, 0.8, h - 0.05, h + 0.55); m.box("vegetation", "hedge", c, u, 1.45, 0.65, h + 0.55, h + 0.85); }
+	}, {} };
+}
+Item bike_rack(Stream &r, bool with_bikes) {
+	const int k = 3 + r.below(3);
+	struct Bike { int colour; bool back; };
+	std::vector<Bike> bikes;                    // through about half of the hoops
+	bool any = false;
+	for (int i = 0; i < k; i++) {
+		Bike b{ -1, false };
+		if (with_bikes && r() < 0.55) { b.colour = r.below(BIKE_COLOURS); b.back = r() < 0.5; any = true; }
+		bikes.push_back(b);
+	}
+	return { "bike_rack", k * 0.8, any ? 1.9 : 0.8, [=](Maker &m, C2 c, V2 u, V2 n, double h) {
+		for (int i = 0; i < k; i++) {
+			const C2 p = at(c, u, (i - (k - 1) / 2.0) * 0.8);
+			for (double s : { -0.3, 0.3 }) m.box("furniture", "pole_metal", at(p, n, s), u, 0.05, 0.05, h - 0.05, h + 0.8);
+			m.box("furniture", "pole_metal", p, n, 0.65, 0.05, h + 0.75, h + 0.8);
+			if (bikes[i].colour < 0) continue;
+			const C2 q = at(p, u, 0.1);
+			bike_mesh(m.g.ms, q.x, q.y, fd::atan2(n.y, n.x) + (bikes[i].back ? PI : 0), h, bikes[i].colour, m.g.feat("bicycle"));
+		}
+	}, {} };
+}
+Item vending(Stream &r) {
+	const int k = r() < 0.4 ? 2 : 1;
+	return { "vending_machine", k * 1.0, 0.85, [=](Maker &m, C2 c, V2 u, V2 n, double h) {
+		for (int i = 0; i < k; i++) {
+			const C2 p = at(c, u, (i - (k - 1) / 2.0) * 1.0);
+			m.box("furniture", "vending_body", p, u, 0.95, 0.8, h - 0.05, h + 1.85);
+			m.panel("furniture", "vending_front", at(p, n, 0.405), n, 0.95, h, h + 1.85);
+		}
+	}, {} };
+}
+Item stand(Stream &r) {
+	const char *word = pick(r, STAND_WORDS), *body = pick(r, STAND_COL), *aw = pick(r, AWNING);
+	const int colour = r.below(NEON_COLOURS);
+	return { "food_stand", 2.9, 3.1, [=](Maker &m, C2 c, V2 u, V2 n, double h) {
+		const C2 b = at(c, n, -0.55);           // set back so that the awning stays inside the footprint
+		m.box("prop", body, b, u, 2.6, 1.9, h - 0.05, h + 2.2);
+		m.panel("prop", "stand_front", at(b, n, 0.951), n, 2.6, h, h + 2.2);
+		const C2 e0 = at(b, n, 0.95), e1 = at(b, n, 2.05), q[4] = { at(e0, u, -1.4), at(e0, u, 1.4), at(e1, u, 1.4), at(e1, u, -1.4) };
+		Pts P;
+		for (int i = 0; i < 4; i++) P.push_back(pt(q[i].x, q[i].y, h + (i < 2 ? 2.15 : 1.8)));
+		MeshBuf &buf = m.g.ms.get("prop", aw);
+		buf.face(P, pt(n.x * 0.3, n.y * 0.3, 1), m.f);
+		buf.face(P, pt(-n.x * 0.3, -n.y * 0.3, -1), m.f);
+		m.box("signage", "sign_back", at(b, n, 0.8), u, 2.3, 0.12, h + 2.2, h + 2.8);
+		m.panel("signage", neon_key(word, colour), at(b, n, 0.865), n, 2.2, h + 2.25, h + 2.75);
+	}, {}, colour };
+}
+Item cart(Stream &r) {
+	const char *body = pick(r, STAND_COL), *aw = pick(r, AWNING);
+	return { "food_cart", 2.4, 2.4, [=](Maker &m, C2 c, V2 u, V2 n, double h) {
+		m.box("prop", body, c, u, 1.7, 0.9, h + 0.35, h + 1.05);
+		for (double s : { -0.55, 0.55 }) m.box("prop", "trash_bag", at(at(c, u, s), n, -0.46), u, 0.45, 0.06, h - 0.02, h + 0.45);
+		m.cyl("prop", "pole_metal", c, 0.03, h + 1.05, h + 2.25, 6);
+		MeshBuf &buf = m.g.ms.get("prop", aw);
+		for (int k = 0; k < 10; k++) {
+			const double a = (k / 10.0) * PI * 2, b = ((k + 1) / 10.0) * PI * 2, R = 1.15;
+			const Pts T{ pt(c.x + fd::cos(a) * R, c.y + fd::sin(a) * R, h + 1.95), pt(c.x + fd::cos(b) * R, c.y + fd::sin(b) * R, h + 1.95), pt(c.x, c.y, h + 2.4) };
+			buf.face(T, pt(fd::cos((a + b) / 2), fd::sin((a + b) / 2), 2), m.f);
+			buf.face(T, pt(-fd::cos((a + b) / 2), -fd::sin((a + b) / 2), -2), m.f);
+		}
+	}, {} };
+}
+
+// What stands where: by anchor and context, in the order of Ctx.
+const Table WALL[CTX] = {
+	{ { "dumpster", 3 }, { "pallets", 3 }, { "barrels", 2 }, { "crates", 2 }, { "container", 1.5 } }, { { "dumpster", 4 }, { "wheelies", 2 }, { "crates", 1.5 }, { "pallets", 1 } },
+	{ { "dumpster", 3 }, { "wheelies", 3 }, { "crates", 1 }, { "pallets", 1 }, { "barrels", 0.5 } }, { { "wheelies", 6 }, { "bike_rack", 1.5 }, { "bench", 1 } },
+	{ { "bike_rack", 3 }, { "bin", 2 }, { "wheelies", 1 } }, { { "bin", 2 }, { "bike_rack", 1 } }, { { "bin", 1 } }, { { "pallets", 1 }, { "barrels", 1 }, { "wheelies", 1 } },
+};
+const double WALL_P[CTX] = { 0.5, 0.4, 0.35, 0.3, 0.25, 0.15, 0.04, 0.06 };
+const Table CURB[CTX] = {
+	{}, { { "stand", 3 }, { "vending", 2 }, { "bike_rack", 2 }, { "planter", 2 }, { "bin", 2 } }, { { "stand", 2 }, { "vending", 2 }, { "bin", 2 }, { "bike_rack", 1 }, { "planter", 1 } },
+	{ { "bin", 2 }, { "bench", 1 }, { "planter", 1 } }, { { "bike_rack", 3 }, { "bin", 2 }, { "bench", 2 } }, { { "stand", 3 }, { "planter", 2 }, { "bin", 1 } }, {}, {},
+};
+const double CURB_P[CTX] = { 0, 0.45, 0.3, 0.12, 0.3, 0.4, 0, 0 };
+const Table LOT[CTX] = {
+	{ { "container", 3 }, { "pallets", 3 }, { "barrels", 2 }, { "crates", 1.5 }, { "cones", 1 } }, { { "planter", 2 }, { "bench", 1 }, { "bin", 1 }, { "stand", 0.6 }, { "vending", 0.4 } },
+	{ { "dumpster", 1 }, { "cones", 1 }, { "pallets", 1 }, { "crates", 0.5 }, { "planter", 1 }, { "bench", 1 }, { "stand", 0.3 } }, { { "picnic", 1 }, { "wheelies", 1 }, { "bench", 1 }, { "planter", 1 }, { "bike_rack", 0.5 } },
+	{ { "bench", 2 }, { "bike_rack", 2 }, { "planter", 1 } }, { { "planter", 3 }, { "bench", 2 }, { "bin", 1.5 }, { "stand", 0.8 }, { "bike_rack", 0.8 }, { "cart", 0.6 } },
+	{ { "picnic", 2 }, { "bench", 2 }, { "bin", 1 } }, { { "pallets", 1 }, { "barrels", 1 } },
+};
+const double LOT_P[CTX] = { 0.3, 0.08, 0.08, 0.04, 0.08, 0.25, 0.08, 0.004 };
+const Table DECALS[CTX] = {
+	{ { "oil", 4 }, { "tyre", 3 }, { "crack", 2 }, { "weeds", 2 }, { "litter", 1 }, { "drain", 0.5 } }, { { "litter", 3 }, { "crack", 2 }, { "oil", 1.5 }, { "drain", 1.5 }, { "weeds", 0.5 } },
+	{ { "oil", 2.5 }, { "crack", 2.5 }, { "weeds", 2 }, { "litter", 2 }, { "tyre", 1 }, { "drain", 1 } }, { { "weeds", 3 }, { "crack", 2 }, { "dirt", 2 }, { "oil", 1 }, { "flowers", 1 }, { "litter", 0.5 } },
+	{ { "crack", 2 }, { "weeds", 2 }, { "litter", 1 }, { "drain", 1 } }, { { "litter", 3 }, { "crack", 1 }, { "drain", 1.5 }, { "weeds", 0.5 } },
+	{ { "dirt", 4 }, { "flowers", 3 }, { "leaves", 3 } }, { { "dirt", 3 }, { "flowers", 1 }, { "leaves", 1 } },
+};
+const double DECAL_P[CTX] = { 0.4, 0.3, 0.35, 0.25, 0.22, 0.3, 0.2, 0.08 };
+struct DecalSize { const char *name; double lo, hi; };
+const DecalSize DECAL_SIZE[] = { { "oil", 1.2, 3 }, { "tyre", 1, 4 }, { "crack", 1.2, 3 }, { "weeds", 0.7, 1.6 }, { "litter", 0.6, 1.3 }, { "drain", 0.6, 0.9 }, { "dirt", 1.5, 3.5 }, { "flowers", 1, 2.4 }, { "leaves", 1.5, 3 } };
+
+struct Props {
+	Gen &g;
+	Places &pl;
+	const double half = g.net.half, dens = jmax(0, g.o.prop_density);
+	const int max_props = int(mround(6000 * jmin(2, dens))), max_decals = int(mround(9000 * jmin(2, dens)));
+	int props = 0, decals = 0;
+	Buckets<const Cover *> covers{ 50 }, uses{ 50 }, urban{ 50 };
+	Buckets<const Tri *> plaza{ 25 };
+	Buckets<Spot> occ{ 4 };
+
+	Props(Gen &g, Places &pl) : g(g), pl(pl) {
+		for (const Cover &c : g.covers) if (c.area > 1) covers.add(bounds(c.outer), &c);
+		for (const Cover &c : g.uses) if (c.area > 1) uses.add(bounds(c.outer), &c);
+		for (const Cover &c : g.urban) urban.add(bounds(c.outer), &c);
+		for (const Tri &t : g.plaza) { Bounds b; for (const Pt *q : { &t.a, &t.b, &t.c }) b.add(q->x, q->y); plaza.add(b, &t); }
+		const std::vector<double> &P = g.out.points;
+		for (size_t k = 0; k < P.size(); k += 3) occ.put(P[k], P[k + 1], { P[k], P[k + 1], P[k + 2] + 0.4 });
+	}
+	static const Cover *smallest(const std::vector<const Cover *> &list, C2 p) {
+		const Cover *best = nullptr;
+		for (const Cover *c : list) if ((!best || c->area < best->area) && in_area(*c, p.x, p.y)) best = c;
+		return best;
+	}
+	const Cover *cover_at(C2 p) const { return smallest(covers.at(p.x, p.y), p); }
+	const Cover *use_at(C2 p) const { return smallest(uses.at(p.x, p.y), p); }
+	bool in_urban(C2 p) const { for (const Cover *c : urban.at(p.x, p.y)) if (in_area(*c, p.x, p.y)) return true; return false; }
+	bool plaza_at(C2 p, double &h) const {
+		for (const Tri *t : plaza.at(p.x, p.y)) {
+			const Pt &A = t->a, &B = t->b, &D = t->c;
+			const double den = (B.y - D.y) * (A.x - D.x) + (D.x - B.x) * (A.y - D.y);
+			if (std::fabs(den) < 1e-9) continue;
+			const double l1 = ((B.y - D.y) * (p.x - D.x) + (D.x - B.x) * (p.y - D.y)) / den, l2 = ((D.y - A.y) * (p.x - D.x) + (A.x - D.x) * (p.y - D.y)) / den, l3 = 1 - l1 - l2;
+			if (l1 >= 0 && l2 >= 0 && l3 >= 0) { h = A.h * l1 + B.h * l2 + D.h * l3 + 0.02; return true; }
+		}
+		return false;
+	}
+	Ctx ctx_at(C2 p) const {
+		double h;
+		if (plaza_at(p, h)) return Plaza;
+		if (const Cover *c = cover_at(p)) return c->cls == "park" || c->cls == "grass" ? Park : None;
+		const Cover *use = use_at(p);
+		const Str u = use ? Str(use->cls) : Str();
+		if (u.in({ "industrial", "railway", "military" })) return Industrial;
+		if (u.in({ "commercial", "retail" })) return Commercial;
+		if (u == "residential") return Residential;
+		if (u.in({ "education", "civic" })) return Civic;
+		return in_urban(p) ? Urban : Rural;
+	}
+	double height_at(double x, double y) const { double h; return plaza_at({ x, y }, h) ? h : g.ground.sample(x, y); }
+	bool occupied(double x, double y, double r) const {
+		const int R = int(std::ceil((r + 4) / 4));
+		for (int i = -R; i <= R; i++) for (int j = -R; j <= R; j++) for (const Spot &c : occ.at(x, y, i, j)) if (jhypot(c.x - x, c.y - y) < r + c.r) return true;
+		return false;
+	}
+	Item make(const char *name, Stream &r) const {
+		const std::string_view n(name);
+		if (n == "bench") return bench();
+		if (n == "bin") return bin();
+		if (n == "wheelies") return wheelies(r);
+		if (n == "dumpster") return dumpster(r);
+		if (n == "container") return container(r);
+		if (n == "pallets") return pallets(r);
+		if (n == "crates") return crates(r);
+		if (n == "barrels") return barrels(r);
+		if (n == "cones") return cones(r);
+		if (n == "planter") return planter(r);
+		if (n == "bike_rack") return bike_rack(r, g.o.parked_vehicles);
+		if (n == "picnic") return picnic();
+		if (n == "vending") return vending(r);
+		if (n == "stand") return stand(r);
+		return cart(r);
+	}
+	// clear: distance to keep from ways, negative for the default.
+	bool place(const Item &item, C2 c, V2 u, V2 n, double clear = -1) {
+		if (props >= max_props) return false;
+		const int m = int(jmax(1, std::ceil(item.len / item.wid)));      // circles covering the rectangle
+		const double step = item.len / m, r = jhypot(step, item.wid) / 2;
+		std::vector<Spot> cs;
+		for (int i = 0; i < m; i++) { const C2 q = at(c, u, (i - (m - 1) / 2.0) * step); cs.push_back({ q.x, q.y, r }); }
+		for (const Spot &q : cs) {
+			if (std::fabs(q.x) > half - q.r - 1 || std::fabs(q.y) > half - q.r - 1) return false;
+			if (pl.in_building(q.x, q.y, q.r + 0.2) || pl.near_way(q.x, q.y, clear < 0 ? q.r + 0.4 : clear) || pl.on_bare(q.x, q.y) || occupied(q.x, q.y, q.r)) return false;
+		}
+		for (int a : { -1, 1 }) for (int b : { -1, 1 }) { const C2 q = at(at(c, u, a * item.len / 2), n, b * item.wid / 2); if (pl.near_way(q.x, q.y, clear < 0 ? 0.4 : clear)) return false; }
+		// Flat enough, and all on the same kind of surface.
+		double lo = height_at(c.x, c.y), hi = lo;
+		for (const Pt &q : corners(c.x, c.y, u, item.len, item.wid)) { const double h = height_at(q.x, q.y); lo = jmin(lo, h); hi = jmax(hi, h); }
+		if (hi - lo > 0.25 + 0.06 * jmax(item.len, item.wid)) return false;
+		Maker mk{ g, g.feat("prop", item.kind) };
+		item.build(mk, c, u, n, lo);
+		if (item.seats) item.seats(c, u, n, lo, g.out.seats);
+		for (const Spot &q : cs) occ.put(q.x, q.y, q);
+		if (item.len > 1.25 * item.wid) {       // a capsule along the long side; round things a circle
+			const C2 a = at(c, u, -item.len / 2 + item.wid / 2), b = at(c, u, item.len / 2 - item.wid / 2);
+			g.out.lines.push_back({ { float(a.x), float(a.y), float(b.x), float(b.y) }, item.wid, -1 });
+		} else g.out.points.insert(g.out.points.end(), { c.x, c.y, jmax(item.len, item.wid) / 2 });
+		if (item.kind == std::string_view("food_stand")) g.out.neon.insert(g.out.neon.end(), { c.x + n.x * 2.4, c.y + n.y * 2.4, lo, double(item.colour) });
+		props++;
+		return true;
+	}
+
+	void walls() {
+		for (const Footprint &fp : g.net.footprints) {
+			if (fp.part || fp.outer.size() < 3) continue;
+			Pts ring = fp.outer;
+			if (!(polygon_area(ring) >= 0)) std::reverse(ring.begin(), ring.end());
+			for (size_t i = 0; i < ring.size(); i++) {
+				const Pt &a = ring[i], &b = ring[(i + 1) % ring.size()];
+				const double L = jhypot(b.x - a.x, b.y - a.y);
+				if (L < 4) continue;
+				Stream r(double(fp.osm.id), double(i), 11);
+				const V2 t{ (b.x - a.x) / L, (b.y - a.y) / L }, out{ t.y, -t.x };
+				const C2 m = at(C2{ a.x, a.y }, t, L * (0.2 + 0.6 * r())), probe = at(m, out, 1.6);
+				if (pl.near_way(probe.x, probe.y, 4)) continue;          // the street front stays clear
+				const Ctx c = ctx_at(probe);
+				if (c == None || r() > WALL_P[c] * dens * jmin(1.5, L / 12)) continue;
+				const Item item = make(weighted(r, WALL[c]), r);
+				if (item.len > L - 0.5) continue;
+				place(item, at(m, out, item.wid / 2 + 0.15), t, out);
+			}
+		}
+	}
+	void paths() {
+		for (const Edge &e : g.net.path.edges) {
+			if (e.prof.sidewalk || e.prof.cls == "steps" || e.pts.size() < 2) continue;
+			Stream r(double(e.way_ids[0]), double(e.pts.size()), 23);
+			double acc = 0, next = 6 + r() * 14;
+			int side = r() < 0.5 ? 1 : -1;
+			for (size_t k = 0; k + 1 < e.pts.size(); k++) {
+				const Pt &a = e.pts[k], &b = e.pts[k + 1];
+				const double L = jhypot(b.x - a.x, b.y - a.y);
+				if (L < 1e-6) continue;
+				const V2 t{ (b.x - a.x) / L, (b.y - a.y) / L };
+				while (next <= acc + L) {
+					const C2 p = at(C2{ a.x, a.y }, t, next - acc);
+					side = -side;
+					const V2 n{ -t.y * side, t.x * side }, in{ -n.x, -n.y };          // away from the path
+					const double off = e.prof.width / 2 + 0.75;
+					const Ctx c = ctx_at(at(p, n, off + 1));
+					const double P = c == Park ? 0.75 : c == Plaza ? 0.6 : c == Civic || c == Commercial ? 0.45 : c == Urban ? 0.4 : c == Residential ? 0.35 : 0;
+					if (r() < P * dens) {
+						const Item b = bench();
+						const C2 q = at(p, n, off + b.wid / 2);
+						if (place(b, q, t, in, 0.3) && r() < 0.5) place(bin(), at(q, t, 1.4), t, n, 0.3);
+						if (c == Park && r() < 0.15) place(picnic(), at(p, n, off + 4.5), t, n);
+						if ((c == Plaza || c == Commercial || c == Urban) && r() < 0.08) place(cart(r), at(p, n, off + 1.6), t, in, 0.3);
+					}
+					next += c == Park ? 24 : c == Plaza ? 18 : 32;
+				}
+				acc += L;
+			}
+		}
+	}
+	void curbs() {
+		for (const Edge &e : g.net.road.edges) for (int side : { 1, -1 }) {
+			const Walk &sw = side > 0 ? e.prof.left : e.prof.right;
+			const double hw = side > 0 ? e.prof.hwL : e.prof.hwR;
+			if (!sw.has || e.pts.size() < 2) continue;
+			Stream r(double(e.way_ids[0]), side + 2, 37);
+			double acc = 0, next = 10 + r() * 30;
+			for (size_t k = 0; k + 1 < e.pts.size(); k++) {
+				const Pt &a = e.pts[k], &b = e.pts[k + 1];
+				const double L = jhypot(b.x - a.x, b.y - a.y);
+				if (L < 1e-6) continue;
+				const V2 t{ (b.x - a.x) / L, (b.y - a.y) / L }, n{ -t.y * side, t.x * side };
+				while (next <= acc + L) {
+					const C2 p = at(C2{ a.x, a.y }, t, next - acc);
+					next += 40;
+					const double edge = hw + sw.width + 0.35;
+					const Ctx c = ctx_at(at(p, n, edge + 2));
+					if (c == None || CURB[c].empty() || r() > CURB_P[c] * dens) continue;
+					const Item item = make(weighted(r, CURB[c]), r);
+					place(item, at(p, n, edge + item.wid / 2), t, { -n.x, -n.y }, 0.2);
+				}
+				acc += L;
+			}
+		}
+	}
+	void lots() {
+		const double cell = jmax(12, half / 80);
+		for (double gx = -half; gx < half && !stopped(); gx += cell) for (double gy = -half; gy < half; gy += cell) {
+			Stream r(mround(gx * 10), mround(gy * 10), 41);
+			const double gate = r();
+			if (gate > 0.32 * dens) continue;     // cheap reject before the context
+			const double x = gx + cell * (0.15 + 0.7 * r()), y = gy + cell * (0.15 + 0.7 * r());
+			const Ctx c = ctx_at({ x, y });
+			if (c == None || gate > LOT_P[c] * dens) continue;
+			double yaw = 0, bd = 40;
+			bool dir = false;
+			for (auto *it : pl.ways.query(x, y, 40)) {
+				const double dx = it->b.x - it->a.x, dy = it->b.y - it->a.y, l2 = dx * dx + dy * dy;
+				if (l2 < 1e-9) continue;
+				const double s = jmax(0, jmin(1, ((x - it->a.x) * dx + (y - it->a.y) * dy) / l2)), d = jhypot(it->a.x + dx * s - x, it->a.y + dy * s - y);
+				if (d < bd) { bd = d; yaw = fd::atan2(dy, dx); dir = true; }
+			}
+			if (!dir) yaw = r() * PI;
+			const V2 u{ fd::cos(yaw), fd::sin(yaw) }, n{ -u.y, u.x };
+			const char *kind = weighted(r, LOT[c]);
+			if (kind == std::string_view("container")) {
+				const int k = 2 + r.below(3);
+				for (int i = 0; i < k; i++) place(container(r), at(C2{ x, y }, n, i * 2.7), u, n);
+			} else {
+				const Item item = make(kind, r);
+				place(item, { x, y }, u, r() < 0.5 ? n : V2{ -n.x, -n.y });
+			}
+		}
+	}
+	void ground_decals() {
+		const double cell = jmax(5, half / 110);
+		for (double gx = -half; gx < half && !stopped(); gx += cell) for (double gy = -half; gy < half; gy += cell) {
+			if (decals >= max_decals) return;
+			Stream r(mround(gx * 10), mround(gy * 10), 53);
+			const double gate = r();
+			if (gate > 0.4 * dens) continue;
+			const double x = gx + cell * r(), y = gy + cell * r();
+			const Ctx c = ctx_at({ x, y });
+			if (c == None || gate > DECAL_P[c] * dens) continue;
+			const std::string_view kind = weighted(r, DECALS[c]);
+			const DecalSize *sz = DECAL_SIZE;
+			while (kind != sz->name) sz++;
+			const double size = sz->lo + (sz->hi - sz->lo) * r(), L = kind == "tyre" ? size * 2.4 : size, W = size, R = jhypot(L, W) / 2;
+			if (std::fabs(x) > half - R || std::fabs(y) > half - R) continue;
+			if (pl.in_building(x, y, R) || pl.near_way(x, y, R + 0.2) || pl.on_bare(x, y) || occupied(x, y, 0.1)) continue;
+			const double a = r() * PI * 2;
+			double ph = 0;
+			const bool plz = plaza_at({ x, y }, ph);
+			// Just above the topmost draped layer here.
+			const Cover *cv = cover_at({ x, y }), *us = use_at({ x, y });
+			const double lift = g.ground.lift(std::max({ 0.2, cv ? cover_z(cv->cls) : 0, us ? use_z(us->cls) : 0 }) + 0.4);
+			const bool grass = kind == "dirt" || kind == "flowers" || kind == "leaves";
+			MeshBuf &buf = g.ms.get(grass ? "landcover" : "landuse_paved", "decal_" + std::string(kind));
+			const int f = g.feat("decal", std::string(kind));
+			const Pts cs = corners(x, y, { fd::cos(a), fd::sin(a) }, L, W);
+			int v[4];
+			for (int i = 0; i < 4; i++) v[i] = buf.v(cs[i].x, cs[i].y, plz ? ph + 0.012 : g.ground.sample(cs[i].x, cs[i].y) + lift, i == 0 || i == 3, i < 2);
+			buf.t_up(v[0], v[1], v[2], f); buf.t_up(v[0], v[2], v[3], f);
+			decals++;
+		}
+	}
+};
+
+} // namespace
+
+void emit_props(Gen &g, Places &places) {
+	Props p(g, places);
+	if (p.dens == 0) return;
+	p.walls();
+	p.paths();
+	p.curbs();
+	p.lots();
+	p.ground_decals();
+}
+
+} // namespace osmcore::gen
