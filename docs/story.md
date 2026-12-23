@@ -20,13 +20,13 @@ Every faction has an opinion of Mika, from -10 to 10. Missions change it, and so
 
 ## Characters
 
-- **Mika Falk** (the player). Courier. Knows every short cut, owes three people money, answers the phone. Good at driving, worse at leaving things alone.
-- **Rosa Lindt** (The Couriers). Runs the dispatch office from a chair she has not left since 1998. Dry, fair, remembers everything. Taught Mika to drive.
-- **Otto Kessler** (Kessler & Daughters). Car thief with standards. Talks about vehicles as if they were relatives and about relatives not at all.
-- **Dexter 'Dex' Okoro** (The Ring). Fastest driver in the city by their own count. Wants a rival more than a friend. Gets one, then both.
-- **Mira Aurel**. The voice that knows where the army parks its tank. Viktor's child and best draughtsperson. Drew the forged maps, stopped sleeping, started calling.
-- **Ilse Brandt** (The Night Shift). Head of the Night Shift. Polite, tired, for sale. Believes the city is a contract and she is the small print.
-- **Viktor Aurel, 'the Surveyor'** (The Cartographers). Former head of the land registry. Never raises his voice; moves a line on paper and a street loses its houses. Convinced that he is tidying up.
+- <img src="../godot/assets/faces/self.png" width="72" align="middle" alt=""> **Mika Falk** (the player). Courier. Knows every short cut, owes three people money, answers the phone. Good at driving, worse at leaving things alone.
+- <img src="../godot/assets/faces/dispatch.png" width="72" align="middle" alt=""> **Rosa Lindt** (The Couriers). Runs the dispatch office from a chair she has not left since 1998. Dry, fair, remembers everything. Taught Mika to drive.
+- <img src="../godot/assets/faces/garage.png" width="72" align="middle" alt=""> **Otto Kessler** (Kessler & Daughters). Car thief with standards. Talks about vehicles as if they were relatives and about relatives not at all.
+- <img src="../godot/assets/faces/runner.png" width="72" align="middle" alt=""> **Dexter 'Dex' Okoro** (The Ring). Fastest driver in the city by their own count. Wants a rival more than a friend. Gets one, then both.
+- <img src="../godot/assets/faces/tipster.png" width="72" align="middle" alt=""> **Mira Aurel**. The voice that knows where the army parks its tank. Viktor's child and best draughtsperson. Drew the forged maps, stopped sleeping, started calling.
+- <img src="../godot/assets/faces/ilse.png" width="72" align="middle" alt=""> **Ilse Brandt** (The Night Shift). Head of the Night Shift. Polite, tired, for sale. Believes the city is a contract and she is the small print.
+- <img src="../godot/assets/faces/viktor.png" width="72" align="middle" alt=""> **Viktor Aurel, 'the Surveyor'** (The Cartographers). Former head of the land registry. Never raises his voice; moves a line on paper and a street loses its houses. Convinced that he is tidying up.
 
 ## Act 1: Small Print
 

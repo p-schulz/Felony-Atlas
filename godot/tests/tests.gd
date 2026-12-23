@@ -877,6 +877,8 @@ func t_story() -> void:
 	var k := Game.classic
 	var p := Game.player
 	var names: Dictionary = Story.data.characters
+	for who: String in names: ok(ResourceLoader.exists("res://assets/faces/%s.png" % who), "a portrait", who)
+	ok(main.hud.dialog._cur.get("who", "") == "phone" and not main.hud._objective.visible, "the ringing phone speaks in the dialog box")
 	for m: Dictionary in Story.data.missions:
 		for l: Array in m.intro + m.outro if m.has("outro") else m.intro: ok(names.has(l[0]), "a known speaker", l)
 		for f: String in m.rep: ok(Story.data.factions.has(f), "a known faction", f)

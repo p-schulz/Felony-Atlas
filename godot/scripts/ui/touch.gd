@@ -45,20 +45,31 @@ func _ready() -> void:
 	set_active(false)
 func set_active(on: bool) -> void: visible = on; set_process_input(on); if not on: release()
 func portrait() -> bool: return size.y > size.x
+## Upright, the bottom strip belongs to the dialog box; the buttons stand above it, and the small
+## buttons in a column above those. A low screen (a tablet) has no room for that column: they go
+## to the left in pairs, and the map to the right.
+const STRIP := 118.0
+static func low(s: Vector2, safe: Vector4) -> bool: return s.y - safe.y - safe.w < 762.0
+static func column(s: Vector2, safe: Vector4) -> float: return 150.0 + safe.y if low(s, safe) else clampf(s.y / 2 - 190, 150 + safe.y, s.y - safe.w - 612)
 func _layout() -> void:
 	var s := size
 	var safe := Hud.safe_margins(self)
 	var br := s - Vector2(12 + safe.z, 14 + safe.w)
-	var k := 0.82 if s.y < 480.0 and not portrait() else 1.0
+	var tall := portrait()
+	var tight := tall and low(s, safe)
+	var top := column(s, safe)
+	if tall: br.y -= STRIP
+	var k := 0.82 if tight or (s.y < 480.0 and not tall) else 1.0
 	for q: Array in [["use", 0, 0, 88], ["jump", 100, 4, 70], ["fire", 8, 100, 74], ["turret_l", 150, 88, 52], ["turret_r", 92, 112, 52]]:
 		var d: float = q[3] * k
 		_knobs[q[0]].rect = Rect2(br - Vector2(q[1] * k + d, q[2] * k + d), Vector2(d, d))
 	var util := ["map", "tilt", "zoom_out", "zoom_in", "horn", "radio"]
 	_knobs.weapon_next.rect = Rect2(br - Vector2(96 * k + 48, 104 * k + 40), Vector2(48, 40))
 	for i in util.size():
-		if portrait(): _knobs[util[i]].rect = Rect2(Vector2(s.x - 58 - safe.z, maxf(150 + safe.y, s.y / 2 - 190) + i * 48), Vector2(48, 40))
+		if tight: _knobs[util[i]].rect = Rect2(Vector2(10 + safe.x + (i + 1) % 2 * 56, top + (i + 1) / 2 * 48), Vector2(48, 40))
+		elif tall: _knobs[util[i]].rect = Rect2(Vector2(s.x - 58 - safe.z, top + i * 48), Vector2(48, 40))
 		else: _knobs[util[i]].rect = Rect2(Vector2(s.x / 2 - 136 + i * 56, 8 + safe.y), Vector2(48, 40))
-	_knobs.menu.rect = Rect2(Vector2(10 + safe.x, maxf(150 + safe.y, s.y / 2 - 190)) if portrait() else Vector2(s.x / 2 - 192, 8 + safe.y), Vector2(50, 40))
+	_knobs.menu.rect = Rect2(Vector2(10 + safe.x, top) if tall else Vector2(s.x / 2 - 192, 8 + safe.y), Vector2(50, 40))
 	queue_redraw()
 
 func release() -> void:

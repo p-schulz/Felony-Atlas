@@ -10,6 +10,7 @@
     "nightshift": { "name": "The Night Shift", "color": "5a4fb0", "about": "A police squad that works from ten to six and is paid twice. Sells patrol plans, loses evidence, answers to Inspector Ilse Brandt." }
   },
   "characters": {
+    "phone": { "name": "Telephone", "color": "8a7434" },
     "dispatch": { "name": "Rosa · dispatch", "full": "Rosa Lindt", "faction": "couriers", "color": "b4553c", "about": "Runs the dispatch office from a chair she has not left since 1998. Dry, fair, remembers everything. Taught Mika to drive." },
     "garage": { "name": "Kessler · the garage", "full": "Otto Kessler", "faction": "garage", "color": "3c6fb4", "about": "Car thief with standards. Talks about vehicles as if they were relatives and about relatives not at all." },
     "runner": { "name": "Dex", "full": "Dexter 'Dex' Okoro", "faction": "ring", "color": "4f9a52", "about": "Fastest driver in the city by their own count. Wants a rival more than a friend. Gets one, then both." },

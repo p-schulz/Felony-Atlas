@@ -63,6 +63,8 @@ func _ready() -> void:
 	if a.has("heat"): Game.classic.heat = float(a.heat)
 	if a.has("nohud"): main.hud.visible = false
 	elif a.has("quiet"): main.hud.dialog.visible = false; main.hud.dialog.process_mode = PROCESS_MODE_DISABLED
+	# say=who:text puts a line in the dialog box.
+	if a.has("say"): main.hud.dialog.say([{ "who": a.say.get_slice(":", 0), "text": a.say.get_slice(":", 1) }], true); main.hud.dialog.skip()
 	# comic=wasted | busted | words | title | fast
 	match a.get("comic", ""):
 		"wasted": Game.money = 900; Game.classic.bust("knockout")
