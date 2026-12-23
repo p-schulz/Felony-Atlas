@@ -15,6 +15,7 @@ var cross_color := Color.WHITE
 
 var _mode: Label
 var _speed: Label
+var _limit: Control                # the round sign next to it
 var _district: Label
 var _money: Label
 var _objective: PanelContainer
@@ -70,6 +71,17 @@ func _ready() -> void:
 	left.add_theme_constant_override("separation", 0)
 	_mode = _label(left, 15, ACCENT); _mode.uppercase = true
 	_speed = _label(left, 38)
+	_limit = Control.new()
+	_limit.custom_minimum_size = Vector2(34, 34); _limit.mouse_filter = MOUSE_FILTER_IGNORE
+	_limit.draw.connect(func() -> void:
+		var c := Vector2(17, 17)
+		var n := roundi(Game.cameras.limit / 5.0) * 5 if Game.cameras.limit > 9.0 else roundi(Game.cameras.limit)
+		var fast := Game.player != null and Game.player.speed() * 3.6 > Game.cameras.limit + Cameras.EASY
+		_limit.draw_circle(c, 16.0, Color("c8281e"), true, -1.0, true); _limit.draw_circle(c, 11.8, Color("ffd9d0") if fast else Color("f4f4f0"), true, -1.0, true)
+		var f := _limit.get_theme_default_font()
+		var px := 13 if n < 100 else 10
+		_limit.draw_string(f, Vector2(17 - f.get_string_size(str(n), HORIZONTAL_ALIGNMENT_LEFT, -1, px).x / 2, 17 + px * 0.37), str(n), HORIZONTAL_ALIGNMENT_LEFT, -1, px, Color("15181a")))
+	left.add_child(_limit)
 	_district = _label(left, 13, MUTED)
 	_money = _label(self, 30, Color("8ef0a0"), HORIZONTAL_ALIGNMENT_RIGHT)
 	_clock = _label(self, 15, Color("eef0f2"), HORIZONTAL_ALIGNMENT_RIGHT)
@@ -135,6 +147,7 @@ func _layout() -> void:
 		# Upright it sits in the upper corner, under the name of the district.
 		if portrait: d = 84.0 if TouchControls.low(s, m) else 116.0; at.y = 60 + m.y
 	minimap.size = Vector2(d, d); minimap.position = at
+	minimap.visible = Settings.get_value("minimap")
 	_clock.visible = not touch
 	_clock.size = Vector2(300, 22); _clock.position = Vector2(s.x - 316, s.y - 264)
 	_credit.position = Vector2(8 + m.x, s.y - (152 if touch and portrait else 18) - m.w)
@@ -157,14 +170,17 @@ func _layout() -> void:
 func refresh() -> void:
 	var p := Game.player
 	var k := Game.classic
-	if p.mode == PlayerBody.CAR:
-		_mode.text = tr("Flying" if p.car.type == "heli" else "At the oars" if p.car.type == "rowboat" else "At the helm" if p.car.type == "speedboat" else "Riding" if p.car.is_two_wheeled() else "Driving") + " · " + tr("police helicopter" if p.car.police and p.car.type == "heli" else "police car" if p.car.police else "ambulance" if p.car.ambulance else Game.type_name(p.car.type))
+	if p.rides: _mode.text = tr("At the lever") if Game.ride.driving else tr("On board"); _speed.text = "%d km/h" % roundi(p.speed() * 3.6)
+	elif p.mode == PlayerBody.CAR:
+		_mode.text = tr("Flying" if p.car.type == "heli" else "At the oars" if p.car.type == "rowboat" else "At the helm" if p.car.type == "speedboat" else "Riding" if p.car.is_two_wheeled() else "Driving") + " · " + tr(Game.car_name(p.car))
 		if p.car.type == "heli": _mode.text += " · %d m" % roundi(p.h - Helis.top_below(p.x, p.y, 0.0))
 		_speed.text = "%d km/h" % roundi(p.speed() * 3.6)
-	else: _mode.text = tr("On foot")
+	else: _mode.text = tr("Swimming") if p.swim else tr("On foot")
 	_speed.visible = p.mode == PlayerBody.CAR
+	_limit.visible = _speed.visible and Game.cameras.limit > 0.0
+	if _limit.visible: _limit.queue_redraw()
 	_money.text = Game.money_text(Game.money)
-	_clock.text = ("%s  %s" % [Daylight.clock_text(Game.world.hour), tr(Game.world.weather.label())]).strip_edges()
+	_clock.text = ("%s %s  %s" % [tr(Atlas.DAYS[Atlas.weekday()]), Daylight.clock_text(Game.world.hour), tr(Game.world.weather.label())]).strip_edges()
 	var t := Game.jobs.target()
 	_objective.visible = not t.is_empty() and not t.booth       # the ringing phone says so in the dialog box
 	if _objective.visible:
@@ -201,12 +217,15 @@ func _draw_overlay() -> void:
 			var pts := PackedVector2Array()
 			for q: Vector2 in [Vector2(0.5, 0), Vector2(1, 0.18), Vector2(0.92, 0.7), Vector2(0.5, 1), Vector2(0.08, 0.7), Vector2(0, 0.18)]: pts.append(Vector2(x, y) + q * Vector2(15, 17))
 			_overlay.draw_colored_polygon(pts, col)
+		if k.level() > 0 and k.seen > 2.0: _overlay.draw_string(f, Vector2(r - 103 - f.get_string_size(tr("HEAT") + "  " + tr("SEARCHING"), HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x - 6, y + 13), tr("SEARCHING"), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, ACCENT)
 		_overlay.draw_string(f, Vector2(r - 103 - f.get_string_size(tr("HEAT"), HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x, y + 13), tr("HEAT"), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, MUTED)
 		_bar(y + 25, tr("HEALTH"), k.health / 100.0, Color("ff5a4a") if k.health < 30.0 else Color("6fd36f"))
 		var c := Game.player.car
 		y += 41
 		if k.armour > 0.0: _bar(y, tr("ARMOUR"), k.armour / 100.0, Color("7fb2e8")); y += 16
 		if c: _bar(y, tr("VEHICLE"), Classic.hp_of(c) / Classic.max_hp(c), Color("e2b04a")); y += 16
+		if c and Fuel.on() and Fuel.needs(c): _bar(y, tr("TANK"), Game.fuel.left(c), Color("9be022") if Game.fuel.left(c) > 0.12 or int(Game.now * 3.0) % 2 else Color("ff5a4a")); y += 16
+		if Game.player.swim or Game.player.breath < 0.99: _bar(y, tr("BREATH"), Game.player.breath, Color("5ad0ff") if Game.player.breath > 0.3 or int(Game.now * 4.0) % 2 else Color("ff5a4a")); y += 16
 		if c == null or c.type != "tank":
 			var arms := Game.weapons.label()
 			var at := Vector2(r - f.get_string_size(arms, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x, y + 13)

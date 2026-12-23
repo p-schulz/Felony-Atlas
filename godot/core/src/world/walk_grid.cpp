@@ -241,6 +241,7 @@ double WalkGrid::cell_h(int k, double ref, double climb) const {
 // neighbours on the same level as the nearest cell take part, so narrow stairs and roof edges
 // keep their height instead of blending with the ground beside them.
 double WalkGrid::height(double x, double y, double ref, double climb) const {
+	if (ref < Below::EDGE) return below.wall(x, y) > 0 ? Below::DEPTH : NAN;
 	const double fx = (x + half) / cell, fy = (y + half) / cell;
 	const double fi = std::floor(fx), fj = std::floor(fy), u = fx - fi, v = fy - fj;
 	// Stairs rise about 0.8 m per cell: between stair cells the surface is interpolated across
@@ -307,6 +308,7 @@ bool WalkGrid::object_at(double x, double y, double h, double rad, double clear)
 // Inside a building or against a wall, or within rad of an object. head: the height the body
 // reaches above h; step: what can be stepped over on foot.
 bool WalkGrid::blocked(double x, double y, double h, double head, double step, double rad, bool over) {
+	if (h < Below::EDGE) return below.wall(x, y) < rad;
 	return cell_blocked(x, y, h, head, step, over) || object_at(x, y, h, rad);
 }
 bool WalkGrid::cell_blocked(double x, double y, double h, double head, double step, bool over) const {

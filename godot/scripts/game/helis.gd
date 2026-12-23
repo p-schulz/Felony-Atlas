@@ -145,7 +145,7 @@ func spawn(x: float, y: float, h: float, yaw: float, color: int) -> CarBody:
 	Game.parked.add(c)
 	return c
 ## A cheat: a helicopter next to the player, on whatever is flat.
-func deliver() -> bool:
+func deliver(sleigh := false) -> Variant:
 	var p := Game.player
 	if p.mode == PlayerBody.CAR and p.car.type == "heli": return false
 	for r: float in [8.0, 11.0, 15.0, 20.0]: for a in 12:
@@ -154,8 +154,9 @@ func deliver() -> bool:
 		if is_nan(h) or absf(h - p.h) > 2.0 or not flat(Game.map, q.x, q.y, h) or not Game.boxes_near(q.x, q.y, 9.0, null).filter(func(c: CarBody) -> bool: return not c.solid_only).is_empty(): continue
 		var c := spawn(q.x, q.y, h, p.yaw, COLORS[Game.rng.randi() % COLORS.size()])
 		c.curb = false
+		if sleigh: Magic.dress(c); return c
 		return true
-	return false
+	return null if sleigh else false
 ## A ring and an H of white paint.
 func _mark() -> MeshInstance3D:
 	var st := SurfaceTool.new()
@@ -278,6 +279,7 @@ static func lean(c: CarBody, v: Vector2, dt: float) -> void:
 	c.roll = lerpf(c.roll, clampf(-q.y * 0.4, -0.4, 0.4), s)
 ## Nobody flies it any more.
 func drop(c: CarBody, v := Vector2.ZERO, vz := 0.0) -> void:
+	if Magic.is_sleigh(c): Game.parked.erase(c); Game.magic.home(c); return
 	Game.parked.erase(c)
 	falling.append({ "car": c, "v": v, "vz": vz, "spin": 0.0, "way": 1.0 if randf() < 0.5 else -1.0 })
 func _fall(dt: float) -> void:
@@ -326,8 +328,8 @@ func draw(dt: float) -> void:
 	if p.car and p.car.type == "heli": now[p.car] = p.spool
 	for c: CarBody in _views.keys(): if not now.has(c): _views[c].queue_free(); _views.erase(c)
 	for c: CarBody in now:
-		if not _views.has(c): _views[c] = HeliModel.new(); _views[c].spool = now[c]; add_child(_views[c])
-		var v: HeliModel = _views[c]
+		if not _views.has(c): _views[c] = SleighModel.new() if Magic.is_sleigh(c) else HeliModel.new(); _views[c].spool = now[c]; add_child(_views[c])
+		var v: Node3D = _views[c]
 		v.spool = now[c] if c == p.car else move_toward(v.spool, now[c], dt * 0.25)
 		v.show_at(c, dt)
 	_lights(dt)

@@ -95,7 +95,7 @@ func _place_booth(nodes: PackedFloat32Array) -> void:
 	booth_at = Vector2(p.x + 1.5, p.y); booth_front = Vector2(p.x, p.y); booth_h = p.h
 func near_booth(r := 2.1) -> bool:
 	var p := Game.player
-	return p.mode == PlayerBody.FOOT and Vector2(p.x, p.y).distance_to(booth_at) < r
+	return p.mode == PlayerBody.FOOT and p.h > Below.EDGE and Vector2(p.x, p.y).distance_to(booth_at) < r
 
 func _pick(list: Array[Dictionary], x: float, y: float, d0: float, d1: float) -> Dictionary:
 	var ok: Array[Dictionary] = []
@@ -114,7 +114,7 @@ func answer(kind := "") -> bool:
 	var cars: Array[CarBody] = []
 	for c in Game.parked.near(booth_at.x, booth_at.y, 260.0):
 		var d := Vector2(c.x, c.y).distance_to(booth_at)
-		if c.curb and not c.wreck and c.type not in ["tank", "heli", "speedboat", "rowboat"] and not c.is_two_wheeled() and d > 50.0 and d < 260.0: cars.append(c)
+		if c.curb and not c.wreck and not c.police and not c.ambulance and c.service == 0 and c.type not in ["tank", "heli", "speedboat", "rowboat", "trailer", "caravan"] and not c.is_two_wheeled() and d > 50.0 and d < 260.0: cars.append(c)
 	var kinds: Array[String] = []
 	if _walks.size() > 10: kinds.append("parcel")
 	if cars and _lanes.size() > 20: kinds.append("car")
@@ -171,8 +171,12 @@ func _run() -> Dictionary:
 # ---------- running ----------
 func target() -> Dictionary:
 	if state == "active":
+		if job.has("owner"): return job.owner.target()
 		if job.kind == "story": return Game.story.target()
 		if job.kind == "race": return Game.race.target()
+		if job.kind == "duty": return Game.duty.target()
+		if job.kind == "rampage": return Game.finds.target()
+		if job.kind == "defend": return Game.trade.target()
 		var s: Dictionary = job.steps[job.i]
 		if s.car: return { "x": s.car.x, "y": s.car.y, "h": s.car.h, "color": s.color, "label": s.label, "booth": false }
 		return { "x": s.x, "y": s.y, "h": s.h, "color": s.color, "label": s.label, "booth": false }
@@ -198,7 +202,8 @@ func update(dt: float) -> void:
 	Game.fx.marker.show_at({} if t.has("hidden") else t, dt)
 	Game.story.update(dt)
 	Game.race.update(dt)
-	if state != "active" or job.kind in ["story", "race"]: return
+	Game.duty.update(dt)
+	if state != "active" or job.kind in ["story", "race", "duty", "rampage", "defend"] or job.has("owner"): return
 	var s: Dictionary = job.steps[job.i]
 	var p := Game.player
 	var driving := p.mode == PlayerBody.CAR
@@ -229,8 +234,12 @@ func complete() -> void:
 	_end()
 func fail(reason: String) -> void:
 	if state != "active": return
-	Bus.banner.emit("Race lost" if job.kind == "race" else "Job failed", reason, "bad")
-	if job.kind == "race": Game.race.clear()
+	Bus.banner.emit("Race lost" if job.kind == "race" else "Shift over" if job.kind == "duty" else "Business wrecked" if job.kind == "defend" else "District lost" if job.kind == "war" and job.owner.fight.get("own", false) else "Turf war lost" if job.kind == "war" else "Job failed", reason, "bad")
+	if job.has("owner"): job.owner.lost()
+	elif job.kind == "race": Game.race.clear()
+	elif job.kind == "duty": Game.duty.clear()
+	elif job.kind == "defend": Game.trade.lost()
+	elif job.kind == "rampage": Game.finds.end(false); return
 	elif job.kind == "story": Game.story._say(job.mission.gripe, job.steps[job.i], true); Game.story.clear()
 	else: Game.story.odd_job(job.kind, false); Bus.say(job.who, GRIPE[job.who], true)
 	_end()

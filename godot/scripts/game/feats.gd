@@ -28,7 +28,32 @@ const LIST := {
 	"shots": { "name": "Warning shots", "how": "Fire 500 shots.", "goal": 500, "cheat": "boom" },
 	"chain": { "name": "Domino theory", "how": "3 vehicles explode within 10 seconds.", "cheat": "cars" },
 	"heli": { "name": "Get to the chopper", "how": "Fly a helicopter. They stand on roofs.", "cheat": "heli" },
-	"drown": { "name": "Sleeping with the fishes", "how": "Drown. Nobody here can swim.", "cheat": "water" },
+	"drown": { "name": "Sleeping with the fishes", "how": "Drown. Nobody here can swim for long.", "cheat": "water" },
+	"taxi": { "name": "Keep the change", "how": "Bring 5 fares where they want to go.", "goal": 5, "cheat": "clear" },
+	"service": { "name": "Public servant", "how": "10 patients, wanted drivers and fires.", "goal": 10, "cheat": "engine" },
+	"robber": { "name": "Nothing personal", "how": "Rob 3 shops.", "goal": 3, "cheat": "till" },
+	"firm": { "name": "Small business owner", "how": "Buy a business.", "cheat": "interest" },
+	"market": { "name": "Wish list", "how": "Bring the buyer a complete list.", "cheat": "paint" },
+	"swim": { "name": "Seepferdchen", "how": "Swim 100 m.", "goal": 100, "cheat": "gills" },
+	"package": { "name": "Return to sender", "how": "Find 10 hidden packages.", "goal": 10, "cheat": "moon" },
+	"stunt": { "name": "Air mail", "how": "Land 5 stunt jumps.", "goal": 5, "cheat": "hop" },
+	"rampage": { "name": "Anger management", "how": "Pass a rampage.", "cheat": "triple" },
+	"caller": { "name": "The number is not available", "how": "Stop 3 calls to the police.", "goal": 3, "cheat": "mask" },
+	"flash": { "name": "Smile", "how": "Get flashed by a speed camera.", "cheat": "plates" },
+	"tram": { "name": "Off the timetable", "how": "Take the lever of a tram.", "cheat": "tram" },
+	"turf": { "name": "Landlord", "how": "Take over a district.", "cheat": "army" },
+	"crew": { "name": "Not alone", "how": "Hire someone.", "cheat": "steady" },
+	"endless": { "name": "Reliable", "how": "Finish 10 missions that are not in the story.", "goal": 10, "cheat": "raise" },
+	"heist": { "name": "Withdrawal", "how": "Rob a bank.", "cheat": "vault" },
+	"santa": { "name": "Naughty list", "how": "Knock over a Santa Claus at Christmas.", "cheat": "sleigh" },
+	"below": { "name": "Mind the gap", "how": "Go down into the underground or the sewers.", "cheat": "mole" },
+	"tow": { "name": "In tow", "how": "Couple a trailer, or take a vehicle on the rope.", "cheat": "camper" },
+	"haul": { "name": "Long vehicle", "how": "Tow something for 5 km.", "goal": 5 , "cheat": "strong" },
+	"climb": { "name": "Up the wall", "how": "Climb 60 m of walls.", "goal": 60, "cheat": "spider" },
+	"jam": { "name": "Standstill", "how": "Nothing moves on five streets at once.", "cheat": "empty" },
+	"sight": { "name": "Tourist", "how": "Photograph 10 sights.", "goal": 10, "cheat": "tour" },
+	"van": { "name": "Cash on the road", "how": "Open an armoured van.", "cheat": "bags" },
+	"goods": { "name": "Import, export", "how": "Earn $2,000 by trading goods.", "goal": 2000, "cheat": "pockets" },
 	"all": { "name": "Nothing left to do", "how": "Get all the other achievements.", "cheat": "quake" },
 }
 ## once: does something at the press of a button instead of being on or off.
@@ -57,6 +82,31 @@ const CHEATS := {
 	"cars": { "name": "Blow up all cars", "what": "All within 60 m. Move away first.", "once": true, "armed": true },
 	"heli": { "name": "Spawn a helicopter", "what": "It lands next to you. If there is room.", "once": true, "armed": true },
 	"water": { "name": "Walk on water", "what": "It carries you, and your car. Do not switch it off out there." },
+	"clear": { "name": "Right of way", "what": "Your horn clears the road. Physically." },
+	"engine": { "name": "Spawn a fire engine", "what": "Water included. If there is room.", "once": true, "armed": true },
+	"till": { "name": "Fast till", "what": "Shops hand over the money at twice the speed." },
+	"interest": { "name": "Hourly rent", "what": "Your businesses pay by the hour." },
+	"paint": { "name": "Rainbow paint", "what": "Your vehicle cannot decide on a colour." },
+	"gills": { "name": "Gills", "what": "Swim as long as you like." },
+	"moon": { "name": "Moon gravity", "what": "Everything you do takes longer to come down." },
+	"hop": { "name": "Hopping car", "what": "The handbrake makes your car jump." },
+	"triple": { "name": "Triple damage", "what": "Every weapon hits three times as hard." },
+	"plates": { "name": "Unreadable plates", "what": "Speed cameras photograph you in vain." },
+	"tram": { "name": "Sticky rails", "what": "No tram derails under you. Speed is a matter of opinion." },
+	"sleigh": { "name": "Santa's sleigh", "what": "Four reindeer, one sleigh, right next to you.", "once": true },
+	"mole": { "name": "The mole", "what": "Straight down to the nearest tunnel, wherever you are.", "once": true },
+	"camper": { "name": "On holiday", "what": "A caravan, right next to you.", "once": true },
+	"strong": { "name": "Heavy duty", "what": "Whatever you tow weighs nothing." },
+	"spider": { "name": "Suction cups", "what": "You climb three times as fast, and as high as you like." },
+	"steady": { "name": "Loyal to a fault", "what": "Your crew is hard to put down." },
+	"army": { "name": "Company", "what": "Two people who work for nothing. Until tomorrow.", "once": true, "armed": true },
+	"raise": { "name": "Tougher clients", "what": "Missions outside the story: five steps harder and dearer.", "once": true },
+	"vault": { "name": "The key to the vault", "what": "Van and tools for the next bank, at no cost.", "once": true },
+	"empty": { "name": "Car-free Sunday", "what": "No other cars. Emergency services excepted." },
+	"tour": { "name": "Teleport", "what": "To the marker on the city map. It does not hurt.", "once": true },
+	"bags": { "name": "Money bags", "what": "Three of them, at your feet. Someone will miss them.", "once": true, "armed": true },
+	"pockets": { "name": "Deep pockets", "what": "You carry as much as a van." },
+	"mask": { "name": "Forgettable face", "what": "The police only know you from up close." },
 	"quake": { "name": "Earthquake", "what": "Everyone around you falls over.", "once": true, "armed": true },
 }
 const HIGH := 15.0                 # m
@@ -86,6 +136,8 @@ func _reach(id: String, n: int) -> void:
 	Bus.achieved.emit(id)
 	if done.size() == LIST.size() - 1: _reach("all", 1)
 func note(id: String, n := 1) -> void:
+	Game.news.note(id, n); Game.daily.note(id, n)
+	if not LIST.has(id): return
 	_reach(id, progress.get(id, 0) + n)
 	if id != "wrecks": return
 	_bangs.append(_t)
@@ -103,11 +155,30 @@ func use(cheat: String) -> bool:
 	var k := Game.classic
 	match cheat:
 		"money": Game.money += 1000
-		"weapons": for id: String in Weapons.LIST: Game.weapons.give(id, 999)
+		"weapons": for id: String in Weapons.LIST: if id != "gift": Game.weapons.give(id, 999)
 		"health": k.health = 100.0; k.armour = 100.0
 		"wanted": active.erase("police"); k.heat = minf(5.0, k.level() + 1.0); k.seen = 0.0
 		"tank": return k.deliver_tank()
 		"heli": return Game.helis.deliver()
+		"engine": return Game.duty.deliver()
+		"sleigh": return Game.magic.call_sleigh()
+		"mole": return Game.below.dive()
+		"camper":
+			var q := Game.jobs.near_lane(p.x, p.y, 40.0)
+			if q.is_empty(): return false
+			Game.parked.add(Game.new_car("caravan", q.x, q.y, q.h, q.yaw, 0xe9e6da, -8100 - randi() % 800))
+		"army":
+			if Game.crew.list.size() >= Crew.MOST: return false
+			while Game.crew.list.size() < Crew.MOST: Game.crew.hire(true)
+		"raise": Game.endless.level += 5
+		"vault": Game.heist.van = true; Game.heist.tools = true
+		"tour":
+			var to := Game.route.marker
+			if to == Vector2.INF or p.mode != PlayerBody.FOOT: return false
+			var h := Game.map.height(to.x, to.y, 0.0, 60.0)
+			var at := Jobs.clear_spot(Vector3(to.x, to.y, 0.0 if is_nan(h) else h))
+			p.stand(at.x, at.y, at.z, p.yaw); Game.route.forget()
+		"bags": for i in 3: Game.vans.drop(p.x + cos(i * 2.1) * 1.9, p.y + sin(i * 2.1) * 1.9, p.h, 200)
 		"cars": for c in Game.boxes_near(p.x, p.y, 60.0, p.car): if not c.solid_only: k.damage(c, 1e5, "cheat")
 		"quake":
 			if Game.traffic: for q: PedBody in Game.traffic.peds_near(p.x, p.y, 40.0): k.knockdown(q, p.x, p.y, false, 0.8)
@@ -125,6 +196,7 @@ func update(dt: float) -> void:
 	if p.mode == PlayerBody.CAR and not p.car.is_two_wheeled():
 		for im: Dictionary in p.impacts: if not im.foot and im.speed > 4.0: note("crash")
 	_t += dt
+	if on("paint") and p.car: p.car.color = Color.from_hsv(fmod(_t * 0.12, 1.0), 0.75, 0.9).to_rgba32() >> 8
 	if p.mode == PlayerBody.CAR and not p.aloft:
 		_metres += p.speed() * dt
 		if _metres >= 1000.0: _metres -= 1000.0; note("road")
@@ -141,6 +213,8 @@ func update(dt: float) -> void:
 		elif _worst > 0:
 			if _worst >= 3: note("escape")
 			_worst = 0
+	if p.climbed >= 1.0: note("climb", int(p.climbed)); p.climbed -= int(p.climbed)
+	if p.swum >= 1.0: note("swim", int(p.swum)); p.swum -= int(p.swum)
 	if on("space") and Game.traffic: Game.traffic.scare(p.x, p.y, 16.0, 3.0)
 	if not done.has("roof") and p.mode == PlayerBody.FOOT and not p.air and not Game.tumble.active:
 		for i in 16:

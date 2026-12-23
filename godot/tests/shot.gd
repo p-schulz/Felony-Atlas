@@ -66,6 +66,124 @@ func _ready() -> void:
 		var q: Vector3 = Game.boats._shore[int(a.get("spot", "0"))]
 		Game.player.stand(q.x - cos(q.z), q.y - sin(q.z), 0.0, q.z)
 		if a.swim == "car": Game.player.enter(Game.new_car("car", q.x - cos(q.z) * 9.0, q.y - sin(q.z) * 9.0, 0.0, q.z, 0xb3202a, -90)); Game.player.vx = cos(q.z) * 14.0; Game.player.vy = sin(q.z) * 14.0; Game.player.yaw = q.z
+	# scene=taxi | medic | police | fire: at that work; block: a roadblock ahead; ramp: over one;
+	# package, skull: next to one; rob, turf: see there.
+	var stage: String = a.get("scene", "")
+	var p := Game.player
+	if stage in ["taxi", "medic", "police", "fire"]:
+		for i in Game.parked.size():
+			var c := Game.parked.at(i)
+			if Duty.of(c) == stage: Game.parked.erase(c); p.enter(c); break
+		Game.duty.toggle()
+		var g := Game.duty.goal
+		if g: p.x = g.x - cos(g.yaw) * 5.0; p.y = g.y - sin(g.yaw) * 5.0; p.h = g.h; p.yaw = g.yaw; p.car.place(p.x, p.y, p.h, p.yaw)
+		if stage == "fire": Game.classic.aim = Vector2(Game.duty.fires[0].x, Game.duty.fires[0].y)
+	if stage == "block":
+		for q in Game.jobs.lanes():
+			p.enter(Game.new_car("car", q.x, q.y, q.h, q.yaw, 0xb3202a, -90)); Game.classic.heat = 4.0
+			if Game.blocks.set_up(60.0): var b: Vector3 = Game.blocks.list[0].at; var u := Vector2.from_angle(Game.blocks.list[0].yaw); p.x = b.x - u.x * 14.0; p.y = b.y - u.y * 14.0; p.h = b.z; p.yaw = u.angle(); p.car.place(p.x, p.y, p.h, p.yaw); break
+	if stage == "ramp":
+		var q := Game.stunts.ramps[int(a.get("n", "0"))]
+		var u := Vector2.from_angle(q.yaw)
+		p.enter(Game.new_car("car", q.x - u.x * 12.0, q.y - u.y * 12.0, q.h, q.yaw, 0xb3202a, -90)); p.vx = u.x * 19.0; p.vy = u.y * 19.0
+	if stage == "rob":
+		var q := Game.places.nearest(a.get("shop", "food"))
+		p.stand(q.x + cos(q.yaw) * 2.5, q.y + sin(q.yaw) * 2.5, q.h, q.yaw + PI); Game.holdup.luck = 0.0; Game.holdup.start(q)
+	if stage == "turf":
+		Game.story.rep[Game.turf.at(Vector2(p.x, p.y))] = int(a.get("rep", "0")); Game.turf.gather(5.0, 60.0)
+		var o: PedBody = Game.turf._group[0].officer
+		p.stand(o.x + 3.6, o.y - 2.0, o.h, 2.5)
+	if stage == "call":
+		var o: PedBody = Game.traffic.peds_near(p.x, p.y, 60.0)[0]
+		p.stand(o.x + 9.0, o.y - 2.0, o.h, 2.5); Game.witness.start(o, a.get("role", "call"), "knockdown", 0.6, Vector2(p.x, p.y))
+	if stage == "lever":
+		for c: CarBody in Game.traffic.rail_near(0, 0, 900.0):
+			if c.type != "tram" or c.h < -1.0 or c.h > 1.5: continue
+			p.stand(c.x, c.y, c.h, 0.0)
+			Game.ride.board(Game.traffic.train_of(c.x, c.y, c.h, 1.0), true, true)
+			break
+	if stage == "paper":
+		for q: Array in [["people", 7], ["wrecks", 3], ["robber", 1], ["flash", 2], ["tram", 1]]: Game.news.note(q[0], q[1])
+	if stage == "climb":
+		for q: Dictionary in Game.jobs._walks:
+			if p.climbs > 0.0 or Vector2(q.x - p.x, q.y - p.y).length() > 260.0: continue
+			for a_ in 8:
+				var d := Vector2.from_angle(a_ * TAU / 8.0)
+				for s in 30:
+					var at := Vector2(q.x, q.y) + d * s * 0.4
+					if Game.map.blocked(at.x, at.y, q.h): break
+					p.stand(at.x, at.y, q.h, d.angle())
+					if p._wall():
+						if p.climbs > q.h + 7.0: break
+						p.climbs = 0.0
+				if p.climbs > 0.0: break
+		print("climb ", p.climbs, " from ", p.h)
+	if stage in ["santa", "sleigh"]:
+		main.world.set_xmas(true); Game.magic.has = true; Game.weapons.give("gift", 1); Game.weapons.current = "gift"
+		if stage == "santa":
+			p.stand(p.x + float(a.get("dx", 0)), p.y + float(a.get("dy", 0)), p.h, p.yaw)
+			for i in 3:
+				var q := PedBody.new()
+				q.id = 0; q.size = Game.size
+				while not q.is_santa() or q.id % 3 != i: q.id += 1
+				q.state = 1; q.place(p.x + [1.2, -1.3, 2.0][i], p.y + [0.7, 0.5, -0.5][i], p.h, -PI / 2 + 0.5 - i * 0.5)
+				Game.classic.downed.append({ "ped": q, "t": 0.0, "power": 1.0, "pool": true, "fire": 0.0, "player": false })
+		else:
+			Game.magic.call_sleigh()
+			var c := Game.magic.sleigh
+			if p.car != c: Game.parked.erase(c); p.enter(c)
+			p.h += float(a.get("up", 14)); p.aloft = true; p.spool = 1.0
+	if stage == "below":
+		Game.below.dive()
+		var q: Dictionary = Game.below._last
+		if a.has("on"): p.stand(q.bx + cos(q.yaw) * float(a.on), q.by + sin(q.yaw) * float(a.on), Below.DEPTH, q.yaw)
+		if a.has("train"):
+			Game.below._next = 0.0; Game.below._send(); Game.below._s = float(a.train)
+			if a.has("ride"): var w := Game.below._along(float(a.train) + 13.0 * float(a.get("secs", 1))); var v := Game.below._along(float(a.train) + 13.0 * float(a.get("secs", 1)) + 2.0); var o := (v - w).orthogonal() * 1.0; p.stand(w.x + o.x, w.y + o.y, Below.DEPTH, 0.0)
+	if stage == "door":
+		var q: Dictionary = Game.below.doors[int(a.get("i", 0))]
+		p.stand(q.x + cos(q.yaw + 2.6) * 3.0, q.y + sin(q.yaw + 2.6) * 3.0, q.h, q.yaw)
+	if stage == "tow":
+		var l := Game.map.lane(Game.map.near_lane(p.x, p.y, 90.0, true))
+		var u := Vector2.from_angle(l.yaw)
+		var v := Game.new_car("car", l.x, l.y, l.h, l.yaw, 0x8c1c1c, -79)
+		var t := Game.new_car(str(a.get("kind", "caravan")), l.x - u.x * 5.9, l.y - u.y * 5.9, l.h, l.yaw, 0xe9e6da, -80)
+		Game.parked.add(t); p.enter(v); v.used = true; Game.trailers.couple(t)
+	if stage in ["festival", "market", "demo", "works"]:
+		for i in 6: if Game.events.start(stage, 30.0, 400.0): break
+		var q := Game.events._spot(14.0, 0.0, 0.3)
+		if q: p.stand(q.x, q.y, q.h, q.yaw)
+		print("event at ", Game.events.at, " ", Game.events.street, " ", Game.events.props.size())
+	if stage in ["dog", "birds", "fox"]:
+		if stage == "fox": Game.world.set_hour(23.5)
+		for i in 400:
+			var z := Game.animals
+			z._look = 0.0
+			z.update(0.02)
+			if Game.traffic: Game.traffic.step(0.02)
+			if stage == "dog" and z.dogs: var q := z.dogs[0]; p.stand(q.x + 1.6, q.y + 1.0, q.h, 0.0); break
+			Game.classic.fired = 9.0
+			if stage == "birds" and z.flocks: p.stand(z.flocks[0].at.x + 4.3, z.flocks[0].at.y, z.flocks[0].h, PI); break
+			if stage == "fox" and z.foxes: p.stand(z.foxes[0].x + 13.0, z.foxes[0].y, z.foxes[0].h, 0.0); break
+	if stage in ["dog", "birds"]:
+		var st := {}
+		for q: PedBody in Game.traffic.peds_near(p.x, p.y, 200.0): st[q.state] = st.get(q.state, 0) + 1
+		print("frame: walkers ", st, " dogs ", Game.animals.dogs.size(), " flocks ", Game.animals.flocks.size(), " at ", Game.animals.flocks.map(func(f: Animals.Flock) -> Array: return [f.at - Vector2(p.x, p.y), f.h - p.h, f.up, f.birds.size()]), " drawn ", Game.animals._draw.pigeon.visible_instance_count)
+	if stage in ["radar", "eye"]:
+		var e: Cameras.Eye = Game.cameras.eyes.filter(func(o: Cameras.Eye) -> bool: return o.radar == (stage == "radar"))[int(a.get("n", "0"))]
+		if stage == "eye": p.stand(e.x + 2.0, e.y - 2.0, e.h, 2.5)
+		else:
+			var l := Game.jobs.near_lane(e.x, e.y, 12.0)
+			var u := Vector2.from_angle(l.yaw)
+			p.enter(Game.new_car("car", l.x - u.x * 6.0, l.y - u.y * 6.0, l.h, l.yaw, 0xb3202a, -90)); p.vx = u.x * 24.0; p.vy = u.y * 24.0
+		var kinds := {}
+		for q in Game.places.list: kinds[q.kind] = kinds.get(q.kind, 0) + 1
+		var ta := Time.get_ticks_usec(); Game.cameras.setup(); var tb := Time.get_ticks_usec(); Game.places.setup(); var tc := Time.get_ticks_usec(); Atlas.new()
+		print("frame: ms cameras ", (tb - ta) / 1000, " places ", (tc - tb) / 1000, " atlas ", (Time.get_ticks_usec() - tc) / 1000)
+		print("frame: eyes ", Game.cameras.eyes.size(), " radars ", Game.cameras._radars(), " ", kinds, " timed ", Game.places.list.filter(func(q: Dictionary) -> bool: return q.has("hours")).size(), " open ", Game.places.list.filter(func(q: Dictionary) -> bool: return q.has("hours") and Game.places.is_open(q)).size(), " ", Game.places.nearest("station"), Game.places.nearest("clinic"))
+	if stage in ["package", "skull"]:
+		var q: Vector3 = (Game.finds.packages if stage == "package" else Game.finds.skulls)[int(a.get("n", "0"))]
+		p.stand(q.x + 1.6, q.y, q.z, PI)
 	var keys := Intent.new()
 	keys.up = a.has("drive"); keys.left = a.get("drive", "") == "left"
 	if a.has("heat"): Game.classic.heat = float(a.heat)
@@ -73,6 +191,7 @@ func _ready() -> void:
 	var n := int(float(a.get("secs", "3")) * 30)
 	for i in n:
 		var b := Time.get_ticks_usec()
+		if stage == "fire": Game.duty.hose()
 		main.advance(1.0 / 30.0, keys)
 		step += (Time.get_ticks_usec() - b) / 1000.0
 	main.cam_h = (52.0 if main.flying() else 46.0 if Game.player.mode == 1 else 32.0) * main.zoom * (1.3 if Game.helis.hunter and Game.helis.hunter.saw else 1.0)
@@ -103,6 +222,19 @@ func _ready() -> void:
 		var c: Comic = main.hud.comic
 		c.set_process(false)
 		for i in 10: c._process(0.05)
+	# city[=zoom]: the city map, marker=x,y with a way to there.
+	if a.has("marker"): Game.route.set_marker(Vector2(float(a.marker.get_slice(",", 0)), float(a.marker.get_slice(",", 1)))); print("way %d m, %d points" % [Game.route.length, Game.route.path.size()])
+	if stage == "paper":
+		await RenderingServer.frame_post_draw
+		await Game.news._photo(); Game.world.day += 1; Game.news.update(0.0)
+		main.read_paper()
+		main.paper._age = 1.0; main.paper.queue_redraw()
+	if stage == "photo":
+		main.take_photos()
+		main.photo.back = float(a.get("back", "2.0")); main.photo._look = int(a.get("look", "0")); main.photo._far = float(a.get("far", "11")); main.photo._tilt = float(a.get("rise", "0.25")); main.photo._turn = float(a.get("turn", "0.6"))
+	if a.has("city"):
+		main._action("map")
+		if a.city != "1": main.city.k *= float(a.city)
 	if a.has("menu"):
 		main.menu.open()
 		if a.menu != "1": main.menu._go(a.menu)

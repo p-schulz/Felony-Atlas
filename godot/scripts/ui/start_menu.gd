@@ -17,11 +17,11 @@ const RED := Color("ff5040")
 const STEEL := Color("565d74")
 const SONG := "res://assets/radio/techno"
 const KEYS := {
-	"KEYBOARD": [["W A S D", "WALK, DRIVE"], ["MOUSE", "AIM, FIRE"], ["E", "ENTER, LEAVE, ANSWER"], ["SHIFT", "RUN, FLY DOWN"], ["SPACE", "JUMP, HANDBRAKE, FLY UP"], ["Q", "FIRE"], ["1 - 0", "CHOOSE WEAPON"], ["WHEEL BTN", "NEXT WEAPON"], ["WHEEL", "ZOOM"], ["TAB", "SKIP DIALOG"],
-		["H", "HORN"], ["I", "RADIO STATION"], ["J", "SOUND"], ["Z X", "TANK TURRET"], ["T", "TILT THE CAMERA"], ["F", "CAMERA TURNS WITH YOU"], ["M", "MINIMAP"], ["P", "STOP THE TRAFFIC"], ["N , .", "TIME OF DAY"], ["G", "WEATHER"], ["K", "CLASSIC MODE"], ["L", "MOUSE AIM OR TURN"],
+	"KEYBOARD": [["W A S D", "WALK, DRIVE"], ["MOUSE", "AIM, FIRE"], ["E", "ENTER, LEAVE, ANSWER"], ["SHIFT", "RUN, FLY DOWN"], ["SPACE", "JUMP, CLIMB, HANDBRAKE, FLY UP"], ["Q", "FIRE"], ["1 - 0", "CHOOSE WEAPON"], ["WHEEL BTN", "NEXT WEAPON"], ["WHEEL", "ZOOM"], ["TAB", "SKIP DIALOG"],
+		["CAPS LOCK", "TAXI, AMBULANCE ... : WORK"], ["H", "HORN, TOW ROPE"], ["I", "RADIO STATION"], ["J", "SOUND"], ["Z X", "TANK TURRET"], ["T", "TILT THE CAMERA"], ["F", "CAMERA TURNS WITH YOU"], ["M", "CITY MAP"], ["F2", "PHOTO AND REPLAY"], ["P", "STOP THE TRAFFIC"], ["N , .", "TIME OF DAY"], ["G", "WEATHER"], ["K", "CLASSIC MODE"], ["L", "MOUSE AIM OR TURN"],
 		["Y", "TRAFFIC RANGE"], ["R", "PIXELS"], ["B", "GLOW"], ["O", "SHADOWS"], ["U", "BLOOD"], ["V", "TREES"], ["C", "SEMANTIC VIEW"], ["ALT ENTER", "FULL SCREEN"], ["ESC", "THIS MENU"]],
-	"GAMEPAD": [["L STICK", "WALK, STEER"], ["R STICK", "AIM"], ["RT", "FIRE, THROTTLE"], ["LT  B", "BRAKE, REVERSE"], ["A", "JUMP, HANDBRAKE"], ["X", "FIRE"], ["Y", "ENTER, LEAVE, ANSWER"], ["LB RB", "WEAPON, TURRET"], ["L3", "RUN, RADIO"], ["R3", "HORN"], ["D-PAD", "ZOOM, CAMERA, MAP"], ["B", "SKIP DIALOG"], ["START", "THIS MENU"]],
-	"TOUCH": [["LEFT", "STICK: WALK, STEER"], ["ENTER", "ENTER, LEAVE, ANSWER"], ["FIRE", "FIRE"], ["ARMS", "NEXT WEAPON"], ["JUMP", "JUMP"], ["3D", "TILTED, TURNING CAMERA"], ["MAP", "MINIMAP"], ["+ -", "ZOOM"], ["MENU", "THIS MENU"]],
+	"GAMEPAD": [["L STICK", "WALK, STEER"], ["R STICK", "AIM"], ["RT", "FIRE, THROTTLE"], ["LT  B", "BRAKE, REVERSE"], ["A", "JUMP, CLIMB, HANDBRAKE"], ["X", "FIRE"], ["Y", "ENTER, LEAVE, ANSWER"], ["LB RB", "WEAPON, TURRET"], ["RB", "TAXI, AMBULANCE ... : WORK"], ["L3", "RUN, RADIO"], ["R3", "HORN"], ["D-PAD", "ZOOM, CAMERA, MAP"], ["B", "SKIP DIALOG"], ["START", "THIS MENU"]],
+	"TOUCH": [["LEFT", "STICK: WALK, STEER"], ["ENTER", "ENTER, LEAVE, ANSWER"], ["FIRE", "FIRE"], ["ARMS", "NEXT WEAPON"], ["WORK", "TAXI, AMBULANCE ... : WORK"], ["JUMP", "JUMP, CLIMB A WALL"], ["3D", "TILTED, TURNING CAMERA"], ["MAP", "CITY MAP"], ["+ -", "ZOOM"], ["MENU", "THIS MENU"]],
 }
 ## Seen from above, driving right: the cursor.
 const CAR: Array[String] = [".kkk..kkk..", "rrrrrrrrrr.", "rrwwrrrwrry", "orwwrrrwrrr", "orwwrrrwrrr", "rrwwrrrwrry", "rrrrrrrrrr.", ".kkk..kkk.."]
@@ -53,6 +53,7 @@ var _press := Vector2.INF
 var _dragged := false
 var _stick := false
 var _place := LineEdit.new()
+var _addr := LineEdit.new()          # where a new world begins
 var _name := LineEdit.new()        # of a world
 var _seed := LineEdit.new()
 var _worlds: Array[Dictionary] = []
@@ -81,7 +82,7 @@ func _ready() -> void:
 	texture_filter = TEXTURE_FILTER_NEAREST
 	add_child(maker)
 	maker.progress.connect(func(t: String) -> void: _busy_text = t)
-	for c: Control in [_back, _sheet, _logo, _place, _name, _seed, _tube]:
+	for c: Control in [_back, _sheet, _logo, _place, _name, _seed, _addr, _tube]:
 		add_child(c)
 		if c is LineEdit: continue
 		c.set_anchors_and_offsets_preset(PRESET_FULL_RECT); c.mouse_filter = MOUSE_FILTER_IGNORE
@@ -91,7 +92,7 @@ func _ready() -> void:
 		q[0].material = m
 	_sheet.draw.connect(_draw_sheet); _logo.draw.connect(_draw_logo)
 	_edit(_place, "TOWN, ADDRESS OR LAT, LON", 80, _get_place)
-	_edit(_name, "", 28, _name_done); _edit(_seed, "RANDOM", 24, func() -> void: pass)
+	_edit(_name, "", 28, _name_done); _edit(_seed, "RANDOM", 24, func() -> void: pass); _edit(_addr, "ANYWHERE", 80, func() -> void: pass)
 	_name.focus_exited.connect(_name_done)
 	_music.bus = "Master"; _music.volume_db = -14.0
 	add_child(_music)
@@ -110,7 +111,7 @@ func _edit(e: LineEdit, hint: String, most: int, done: Callable) -> void:
 	e.caret_blink = true; e.visible = false
 	e.text_submitted.connect(func(_s: String) -> void: e.release_focus(); done.call())
 	e.focus_entered.connect(func() -> void: for i in _rows.size(): if _rows[i].get("edit") == e: _sel = i)
-func _leave_edit() -> void: for e: LineEdit in [_place, _name, _seed]: if e.has_focus(): e.release_focus()
+func _leave_edit() -> void: for e: LineEdit in [_place, _name, _seed, _addr]: if e.has_focus(): e.release_focus()
 
 # ---------- pages ----------
 func _field(label: String, e: LineEdit, tip := "") -> Dictionary: return { "k": "field", "label": label, "edit": e, "act": func() -> void: e.grab_focus(); e.edit(), "tip": tip, "off": false }
@@ -145,6 +146,8 @@ func _build() -> void:
 			if Game.running:
 				var kept: bool = not Game.save.head.is_empty()
 				r = [_item("RESUME", _resume, "" if kept else "THIS CITY IS NOT KEPT"), _item("STATUS", _go.bind("status"), "MONEY, CALLS, WHO LIKES YOU"), _achievements(), _item("OPTIONS", _go.bind("options")), _item("CONTROLS", _go.bind("keys"))]
+				r.insert(1, _item("PHOTO AND REPLAY", func() -> void: photo.emit(), "THE LAST 12 SECONDS, FROM ANY SIDE"))
+				if Game.news.paper: r.insert(1, _item("NEWSPAPER", func() -> void: read.emit(), "WHAT YOU DID, ACCORDING TO OTHERS"))
 				if kept: r.insert(2, _item("SAVE A COPY", _copy_running, "THE WORLD SAVES ITSELF. A COPY IS A WAY BACK"))
 				r.append(_item("SAVE AND QUIT", func() -> void: leave.emit()) if kept else _item("QUIT TO TITLE", _ask.bind("LEAVE THIS CITY?", func() -> void: leave.emit())))
 			else:
@@ -169,8 +172,9 @@ func _build() -> void:
 			var m := _map()
 			_name.placeholder_text = str(m.get("title", "")).to_upper()
 			r = [_field("NAME", _name), _item(tr("CITY: %s") % m.get("title", tr("NONE")), _go.bind("city"), tr("%s. CHOOSE ANOTHER OR BUILD ONE") % _km(m.get("half", 0.0))), _field("SEED", _seed, "THE SAME SEED, THE SAME START. WORDS WORK TOO"),
+				_field("YOUR ADDRESS", _addr, "OPTIONAL: YOU LIVE AND START THERE. LOOKED UP ON OPENSTREETMAP"),
 				_item("CREATE", _create, "TIME, WEATHER AND CLASSIC MODE START AS IN OPTIONS", m.is_empty()), _return()]
-			r[3].color = Color("8ef0a0")
+			r[4].color = Color("8ef0a0")
 		"city":
 			for m in _maps:
 				var q := _item(m.title, func() -> void: Settings.put("map", m.id); _go_back(), _km(m.half))
@@ -196,6 +200,8 @@ func _build() -> void:
 				_choice("TRAFFIC", "traffic_radius", [[150, "150 M"], [250, "250 M"], [400, "400 M"], [600, "600 M"], [0, "ALL"]], "HOW FAR AROUND YOU THE CITY LIVES"),
 				_choice("CAMERA", "camera", [["above", "FROM ABOVE"], ["tilt", "TILTED"], ["follow", "TURNING"]], "TURNING: TILTED, WITH YOUR VIEW AHEAD ALWAYS UP"),
 				_choice("CARS AND PEOPLE", "size", [[100, "100 %"], [90, "90 %"], [80, "80 %"], [70, "70 %"], [60, "60 %"], [50, "50 %"]], "SMALLER: WIDER ROADS, MORE ROOM TO DRIVE"),
+				_switch("FUEL", "fuel", tr("VEHICLES RUN DRY. FILLING STATIONS EARN SOMETHING") + (tr(". FROM THE NEXT START") if Game.running else "")),
+				_switch("MINIMAP", "minimap"),
 				_switch("BLOOD", "blood"),
 				_switch("CHRISTMAS", "xmas", tr("24 DECEMBER, SNOW AND LIGHTS") + (tr(". FROM THE NEXT START") if Game.running else ""))]
 			if not Settings.touch: r.insert(6, _choice("CONTROLS", "controls", [["standard", "MOUSE"], ["turn", "TURN"]], "MOUSE: FACE THE CROSSHAIR. TURN: A AND D TURN, W AND S WALK"))
@@ -265,6 +271,7 @@ func _status_rows() -> Array[Dictionary]:
 	var secs := int(Game.now)
 	var r: Array[Dictionary] = [_fact("CITY", Game.world.package.manifest.title), _fact("MONEY", Game.money_text(Game.money), Color("8ef0a0")), _fact("DAY", str(Game.world.day)), _fact("TIME PLAYED", "%d:%02d" % [secs / 60, secs % 60]), _fact("ODD JOBS", str(j.done))]
 	if Game.save.head: r.push_front(_fact("WORLD", Game.save.head.name))
+	r.append(_fact("TASK OF THE DAY", Game.daily.text() + (" ✓" if Game.daily.done else " · %d/%d" % [Game.daily.n, Game.daily.goal()]), GOLD))
 	if not k.on: return r
 	r.append(_head("STORY"))
 	r.append(_fact("MISSIONS DONE", str(s.told())))
@@ -285,6 +292,8 @@ func _title() -> String: return tr({ "worlds": "WORLDS", "world": "WORLD", "crea
 
 # ---------- moving around ----------
 signal leave
+signal photo
+signal read                        # the newspaper
 func _go(page: String) -> void:
 	if page != _page: _trail.append([_page, _sel]); _beep("menu_ok")
 	_page = page; _sel = 0; _scroll = 0.0; _note = ""
@@ -320,7 +329,19 @@ func _new_world() -> void:
 	_go("create"); _sel = 3
 func _create() -> void:
 	var m := _map()
-	var id := SaveGame.create(_name.text if _name.text.strip_edges() else m.title, m, _seed.text)
+	var home := []
+	var asked := _addr.text.strip_edges()
+	if asked:
+		if maker.busy: return
+		_wait("SEARCHING")
+		# "Hauptstraße 3" alone could be anywhere.
+		var p := await maker.search(asked if MapMaker.parse_lat_lon(asked) or m.title.to_lower() in asked.to_lower() else asked + ", " + m.title)
+		_root("create"); _trail = [["main", 0]]; _sel = 3
+		if p.is_empty(): _say(maker.error); return
+		var at := MapPackage.local(m, p.lat, p.lon)
+		if maxf(absf(at.x), absf(at.y)) > m.half - 20.0: _say("THAT IS NOT IN THIS PART OF THE CITY"); return
+		home = [at.x, at.y]
+	var id := SaveGame.create(_name.text if _name.text.strip_edges() else m.title, m, _seed.text, home)
 	if id == "": _say("THIS WORLD CANNOT BE SAVED HERE"); return
 	play_world.emit(id)
 func _look(w: Dictionary) -> void:
@@ -452,7 +473,7 @@ func _made(path: String) -> void:
 	Settings.put("map", path.get_file().get_basename())
 	refresh_maps()
 	if once: play.emit(path); return
-	_root("create"); _trail = [["main", 0]]; _sel = 3
+	_root("create"); _trail = [["main", 0]]; _sel = 4
 	_say("THE CITY IS BUILT", GOLD)
 func _pick_file() -> void:
 	var d := FileDialog.new()
@@ -500,7 +521,7 @@ func _layout() -> void:
 	_u = maxf(1.0, floorf(minf(s.x / 304.0, s.y / 240.0))) / c
 	_w = floorf(size.x / _u); _h = floorf(size.y / _u)
 	for m: Control in [_back, _tube]: (m.material as ShaderMaterial).set_shader_parameter("size", size / _u)
-	for e: LineEdit in [_place, _name, _seed]: e.add_theme_font_size_override("font_size", roundi(8 * _u))
+	for e: LineEdit in [_place, _name, _seed, _addr]: e.add_theme_font_size_override("font_size", roundi(8 * _u))
 	_place_rows(); _follow()
 func _logo_scale() -> float: return floorf(minf(5.0, minf((_w - 24.0) / 48.0, (_h - 50.0 - _rows.size() * (_rh() + 2.0)) / 17.0)))
 func _place_rows() -> void:
@@ -520,7 +541,7 @@ func _place_rows() -> void:
 	for i in _tops.size(): _tops[i] += _view.position.y
 	_place_edits()
 func _place_edits() -> void:
-	for e: LineEdit in [_place, _name, _seed]:
+	for e: LineEdit in [_place, _name, _seed, _addr]:
 		var i := _rows.find_custom(func(q: Dictionary) -> bool: return q.get("edit") == e)
 		var y := _tops[i] - _scroll if i >= 0 else 0.0
 		e.visible = i >= 0 and y > _view.position.y - 0.5 and y + _tall(_rows[i]) < _view.end.y + 0.5

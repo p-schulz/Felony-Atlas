@@ -34,7 +34,7 @@ public:
 	OC_PROP(int, rider, b->rider) OC_PROP(double, gait, b->gait)
 	bool is_two_wheeled() const { return two_wheeled(b->type); }
 	OC_PROP(int, brake, b->brake) OC_PROP(int64_t, color, b->color)
-	OC_PROP(bool, lights_off, b->lights_off) OC_PROP(bool, police, b->police) OC_PROP(bool, ambulance, b->ambulance) OC_PROP(bool, siren, b->siren) OC_PROP(bool, wreck, b->wreck) OC_PROP(bool, rail, b->rail)
+	OC_PROP(bool, lights_off, b->lights_off) OC_PROP(bool, police, b->police) OC_PROP(bool, ambulance, b->ambulance) OC_PROP(bool, siren, b->siren) OC_PROP(bool, flat, b->flat) OC_PROP(int, service, b->service) OC_PROP(bool, wreck, b->wreck) OC_PROP(bool, rail, b->rail)
 	godot::String get_type() const { return type_name(b->type); }
 	void set_type(const godot::String &t) { b->type = type_from_name(t.utf8().get_data()); }
 	bool is_simulated() const { return sim != nullptr; }
@@ -85,6 +85,8 @@ public:
 	bool step_limp(double dt, const godot::Ref<class OsmMap> &map, const godot::TypedArray<CarBody> &cars);
 	void shove(const godot::Vector3 &v, double x, double y, double h, double r) { if (rag) rag->shove({ v.x, v.y, v.z }, x, y, h, r); }
 	bool is_limp() const { return rag != nullptr; }
+	bool is_santa() const { return santa(*p); }
+	static void set_christmas(bool on) { christmas = on; }
 	bool is_simulated() const { return sim != nullptr; }
 	void place(double x, double y, double h, double yaw) { p->x = p->px = x; p->y = p->py = y; p->h = p->ph = h; p->yaw = p->pyaw = yaw; }
 

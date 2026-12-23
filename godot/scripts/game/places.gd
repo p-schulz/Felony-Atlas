@@ -13,18 +13,30 @@ const KINDS := {
 	"medic": { "name": "Pharmacy", "color": 0x3aff8a, "n": [1, 12], "gap": 60.0, "signs": ["+"] },
 	"clothes": { "name": "Clothes", "color": 0xd07aff, "n": [1, 12], "gap": 80.0, "signs": ["FASHION", "SHOES"] },
 	"house": { "name": "Safe house", "color": 0x8ef0a0, "n": [3, 6], "gap": 120.0, "signs": ["ROOMS", "HOSTEL", "MOTEL", "HOTEL"] },
+	"firm": { "name": "Business", "color": 0xffe08a, "n": [3, 6], "gap": 120.0, "signs": ["CLUB", "BAR", "CINEMA", "CASINO", "GYM", "PUB", "LAUNDRY", "THEATRE", "HAIR", "TATTOO"] },
+	"station": { "name": "Police station", "color": 0x5a8cff, "n": [1, 3], "gap": 150.0, "signs": [], "real": ["police"] },
+	"clinic": { "name": "Hospital", "color": 0xff8aa0, "n": [1, 3], "gap": 150.0, "signs": [], "real": ["hospital", "clinic"] },
+	"stop": { "name": "Stop", "color": 0xffe24a, "n": [3, 18], "gap": 170.0, "signs": [], "real": ["station", "subway", "stop"] },
+	"bank": { "name": "Bank", "color": 0x6fd3a0, "n": [1, 6], "gap": 160.0, "signs": ["BANK"], "real": ["bank"] },
+	"trader": { "name": "Trader", "color": 0xc88aff, "n": [4, 6], "gap": 220.0, "signs": [], "real": ["market"] },
+	"fuel": { "name": "Filling station", "color": 0x9be022, "drive": true, "n": [3, 12], "gap": 180.0, "signs": ["GAS"], "real": ["fuel", "charge"] },
 	"race": { "name": "Street race", "color": 0xf2f2f2, "drive": true, "n": [4, 4], "gap": 120.0, "signs": [] },
+	"buyer": { "name": "Car buyer", "color": 0x35c4b4, "drive": true, "n": [1, 1], "gap": 200.0, "signs": [] },
 }
+const TIMED: Array[String] = ["food", "medic", "clothes"]          # keep hours; gun shops do not
 const REACH := 1.9
 const RING := 4.0                  # m around the middle of a place for vehicles
 const SPACES := 4                  # vehicles kept in garages
 const GUNS := { "bat": 50, "smg": 400, "shotgun": 500, "rifle": 900, "molotov": 150, "grenade": 250, "flame": 1200, "rocket": 2500 }
+const HOUSED := 2                  # vehicles per safe house
 const JACKETS: Array[int] = [0xff7a1a, 0xb02a2a, 0x2a4fb0, 0x2f8a4a, 0x202326, 0xe8e4da, 0x7a3a9a, 0xd8b21e]
 
 var list: Array[Dictionary] = []   # { id, kind, name, x, y, h, yaw, price }
 var owned := {}                    # ids of safe houses
 var stored: Array[Dictionary] = [] # vehicles, as SaveGame packs them
 var jacket := JACKETS[0]
+var wardrobe: Array[int] = [JACKETS[0]]
+var housed := {}                   # id of a safe house -> vehicles
 var _nodes := {}                   # id -> Node3D
 var _look_at := 0.0
 var _open := {}                    # the question of a place, and which one
@@ -43,9 +55,12 @@ func _bare() -> void:
 # ---------- where ----------
 func setup() -> void:
 	_bare(); list.clear(); owned.clear(); stored.clear(); _open = {}; _been = ""
+	housed.clear(); wardrobe.assign([JACKETS[0]])
 	wear(JACKETS[0])
 	var signs := Game.map.signs()
+	Fuel.stations = Settings.get_value("fuel")
 	for kind: String in KINDS:
+		if kind == "fuel" and not Fuel.stations: continue
 		var k: Dictionary = KINDS[kind]
 		var drive: bool = k.get("drive", false)
 		# The better word first, then in an order that is neither the map's nor chance.
@@ -56,7 +71,16 @@ func setup() -> void:
 			if drive:
 				var l := Game.jobs.near_lane(s.x, s.y, 40.0)
 				if l: spots.append({ "x": l.x, "y": l.y, "h": l.h, "yaw": l.yaw, "rank": rank, "word": s.word })
-			else: spots.append({ "x": s.x + s.nx * 1.5, "y": s.y + s.ny * 1.5, "h": s.h, "yaw": atan2(s.ny, s.nx), "rank": rank, "word": s.word })
+			else: spots.append({ "x": s.x + s.nx * 1.5, "y": s.y + s.ny * 1.5, "h": s.h, "yaw": atan2(s.ny, s.nx), "rank": rank, "word": s.word, "sx": s.x, "sy": s.y })
+		# A house from the map: its door is where the pavement comes nearest.
+		for real: String in k.get("real", []):
+			for r: Dictionary in Game.atlas.of(real):
+				if drive:
+					var l := Game.jobs.near_lane(r.x, r.y, 60.0)
+					if l: spots.append({ "x": l.x, "y": l.y, "h": l.h, "yaw": l.yaw, "rank": k.real.find(real), "word": "", "name": r.get("name", "") })
+					continue
+				var best := Game.atlas.door(r.x, r.y)
+				if best: spots.append({ "x": best.x, "y": best.y, "h": best.h, "yaw": Vector2(best.x - r.x, best.y - r.y).angle(), "rank": k.real.find(real), "word": "", "name": r.get("name", "") })
 		if kind != "food":
 			for q in spots: q.dice = _dice(q, kind)
 			spots.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.rank < b.rank or a.rank == b.rank and a.dice < b.dice)
@@ -85,9 +109,34 @@ func _take(kind: String, spots: Array[Dictionary], most: int, gap: float) -> voi
 		if KINDS[kind].get("drive", false) and not m.nav_free(s.x, s.y): continue
 		n += 1
 		list.append({ "id": "%s:%d:%d" % [kind, roundi(s.x), roundi(s.y)], "kind": kind, "x": s.x, "y": s.y, "h": h, "yaw": s.yaw, "word": s.word, "price": [1200, 2500, 4000][hash([kind, roundi(s.x), roundi(s.y)]) % 3] if kind == "house" else 0 })
+		var it := list[-1]
+		if s.get("name", ""): it.name = s.name
+		if kind in TIMED:
+			var shop: Dictionary = Game.atlas.shop(s.get("sx", INF), s.get("sy", INF))
+			it.hours = shop.hours if shop.get("hours") else Atlas.usual(s.word)
+			if shop.get("name", ""): it.name = shop.name
+## The player's own address: theirs from the start.
+func move_in(at: Vector2) -> void:
+	var w := Game.atlas.door(at.x, at.y)
+	if w.is_empty(): w = { "x": at.x, "y": at.y, "h": Game.player.h }
+	for q in list.duplicate(): if q.kind != "stop" and Vector2(q.x - w.x, q.y - w.y).length() < 5.0: list.erase(q)
+	list.append({ "id": "house:home", "kind": "house", "x": w.x, "y": w.y, "h": w.h, "yaw": 0.0, "word": "", "price": 0, "name": Lang.t("Home") })
+	owned["house:home"] = true
 func find(id: String) -> Dictionary:
 	for q in list: if q.id == id: return q
 	return {}
+func nearest_to(kind: String, at: Vector2) -> Dictionary:
+	var best := {}
+	var d := INF
+	for q in list: if q.kind == kind and at.distance_squared_to(Vector2(q.x, q.y)) < d: d = at.distance_squared_to(Vector2(q.x, q.y)); best = q
+	return best
+## At least one pharmacy is open at any hour, by turns.
+func is_open(q: Dictionary) -> bool:
+	if not q.has("hours"): return true
+	if q.kind == "medic":
+		var all := list.filter(func(o: Dictionary) -> bool: return o.kind == "medic")
+		if is_same(all[Game.world.day % all.size()], q): return true
+	return Atlas.open_at(q.hours, Atlas.weekday(), Game.world.hour * 60.0)
 func nearest(kind: String, only_owned := false) -> Dictionary:
 	var best := {}
 	var d := INF
@@ -99,9 +148,9 @@ func nearest(kind: String, only_owned := false) -> Dictionary:
 ## The one the player can use from here on foot.
 func here() -> Dictionary:
 	var p := Game.player
-	if p.mode != PlayerBody.FOOT: return {}
+	if p.mode != PlayerBody.FOOT or p.h < Below.EDGE: return {}
 	for q in list:
-		if absf(q.x - p.x) < RING and absf(q.y - p.y) < RING and absf(q.h - p.h) < 1.5 and Vector2(q.x - p.x, q.y - p.y).length() < (RING if q.kind == "garage" else REACH) and q.kind != "race": return q
+		if absf(q.x - p.x) < RING and absf(q.y - p.y) < RING and absf(q.h - p.h) < 1.5 and Vector2(q.x - p.x, q.y - p.y).length() < (RING if q.kind in ["garage", "buyer"] else REACH) and q.kind != "race": return q
 	return {}
 
 # ---------- frame ----------
@@ -112,6 +161,7 @@ func update() -> void:
 		for q in list:
 			var near := Vector2(q.x - p.x, q.y - p.y).length() < 130.0
 			if near and not _nodes.has(q.id): _nodes[q.id] = _sign(q)
+			elif near and q.has("hours"): _lit(q)
 			elif not near and _nodes.has(q.id): _nodes[q.id].queue_free(); _nodes.erase(q.id)
 		visible = not Game.world.semantic and not Game.race.on
 	if _open and not is_same(_open, Game.story.asking): _open = {}
@@ -123,7 +173,7 @@ func update() -> void:
 			if KINDS[q.kind].get("drive", false) and p.mode == PlayerBody.CAR:
 				if d < 8.0 and q.id + "+" == _been: on = q
 				elif d < RING: on = q
-			elif d < (RING if q.kind == "garage" else REACH + 0.6): on = q
+			elif d < (RING if q.kind in ["garage", "buyer"] else REACH + 0.6): on = q
 	if on.is_empty(): _been = ""; return
 	var now: String = on.id + ("+" if p.mode == PlayerBody.CAR else "")
 	if now == _been or Game.classic.frozen() or Game.tumble.active: return
@@ -137,6 +187,10 @@ func update() -> void:
 		else: Bus.note.emit("%s · %s" % [title(on), tr("Enter") if Game.touch else tr("press E")])
 func title(q: Dictionary) -> String:
 	var t: String = tr(KINDS[q.kind].name)
+	if q.kind == "firm" and q.word: t = tr(q.word.capitalize())
+	if q.get("name", ""): t += " · " + q.name
+	if not is_open(q): t += " · " + tr("closed")
+	if q.kind == "firm": t += " · " + (tr("yours") if Game.trade.firms.has(q.id) else price(Trade.cost(q)))
 	if q.kind == "house": t += " · " + (tr("yours") if owned.has(q.id) else price(q.price))
 	return t
 func _sign(q: Dictionary) -> Node3D:
@@ -164,7 +218,17 @@ func _sign(q: Dictionary) -> Node3D:
 	for n: Node3D in [ring, glow, l]: o.add_child(n)
 	o.position = World.to_godot(q.x, q.y, q.h)
 	add_child(o)
+	o.set_meta("parts", [glow, l, c])
 	return o
+## The sign of a closed shop is dark.
+func _lit(q: Dictionary) -> void:
+	var o: Node3D = _nodes[q.id]
+	var open := is_open(q)
+	if o.get_meta("open", true) == open: return
+	o.set_meta("open", open)
+	var a: Array = o.get_meta("parts")
+	a[0].visible = open
+	a[1].modulate = a[2].lightened(0.35) if open else Color("6d7276")
 
 # ---------- counters ----------
 ## E on foot. True: there was a door.
@@ -180,15 +244,45 @@ func _ask(text: String, options: Array[Array], sub := "") -> void:
 	_open = Game.story.asking
 func _enter(q: Dictionary) -> void:
 	_at = q
+	if Game.holdup.on(): return
+	if Game.holdup.closed(q): Bus.note.emit(tr("Closed. They remember you.")); return
 	Game.sound.ui("click", -8.0)
+	if not is_open(q): _shut(q); return
 	match q.kind:
 		"garage": _garage(q)
 		"guns": _guns(q)
-		"food": _ask(title(q), [[tr("Snack") + " · " + price(10), func() -> void: _eat(10, 25.0)], [tr("Meal") + " · " + price(30), func() -> void: _eat(30, 70.0)]] as Array[Array], tr("Health") + " %d %%" % roundi(Game.classic.health))
-		"medic": _ask(title(q), [[tr("Patch me up") + " · " + price(80), func() -> void: _eat(80, 100.0)]] as Array[Array], tr("Health") + " %d %%" % roundi(Game.classic.health))
+		"food": _ask(title(q), ([[tr("Snack") + " · " + price(10), func() -> void: _eat(10, 25.0)], [tr("Meal") + " · " + price(30), func() -> void: _eat(30, 70.0)]] as Array[Array]) + _paper() + _robbery(q), tr("Health") + " %d %%" % roundi(Game.classic.health))
+		"medic": _ask(title(q), ([[tr("Patch me up") + " · " + price(80), func() -> void: _eat(80, 100.0)]] as Array[Array]) + _robbery(q), tr("Health") + " %d %%" % roundi(Game.classic.health))
 		"clothes": _clothes(q)
 		"house": _house(q)
 		"race": Game.race.offer(q)
+		"firm": Game.trade.firm(q)
+		"clinic": _ask(title(q), [[tr("Patch me up") + " · " + price(120), func() -> void: _eat(120, 100.0)]] as Array[Array], tr("Health") + " %d %%" % roundi(Game.classic.health))
+		"station": _station(q)
+		"stop": Game.ride.timetable(q)
+		"bank": Game.heist.counter(q)
+		"trader": Game.goods.trader(q)
+		"fuel": Game.fuel.fill(q)
+		"buyer": Game.trade.buyer(q)
+## One more answer for those with a gun in the hand.
+func _robbery(q: Dictionary) -> Array[Array]:
+	var o: Array[Array] = []
+	if Holdup.able() and Game.jobs.state != "active": o.append([tr("Hands up. The till."), func() -> void: Game.holdup.start(q)])
+	return o
+func _paper() -> Array[Array]:
+	if not Game.news.fresh: return []
+	return [[tr("Newspaper") + " · " + price(1), func() -> void: if pay(1): Game.main.read_paper()]]
+func _shut(q: Dictionary) -> void:
+	var o: Array[Array] = []
+	if Game.classic.on and Game.jobs.state != "active": o.append([tr("Break in"), func() -> void: Game.holdup.start(q, true)])
+	var when := Atlas.opens(q.hours)
+	_ask(title(q), o, tr("Opens %s.") % when if when else tr("It does not look as if this will open again."))
+func _station(q: Dictionary) -> void:
+	if Game.classic.heat > 0.0: Bus.note.emit(tr("Not the best moment to go in there.")); return
+	var o: Array[Array] = []
+	var n := Game.cameras.owed
+	if n > 0: o.append([tr("Pay the bills") + " · " + price(n), func() -> void: if pay(n): Game.cameras.owed = 0; Bus.note.emit(tr("Paid. They almost smiled."))])
+	_ask(title(q), o, tr("Nothing against you. Today.") if n == 0 else tr("Photos of you, driving. From %s on they stop being polite.") % price(Cameras.DEBT))
 func pay(n: int) -> bool:
 	if Game.money < n: Bus.note.emit(tr("You need %s.") % price(n)); Game.sound.ui("click", -14.0); return false
 	Game.money -= n
@@ -217,27 +311,28 @@ func _guns(q: Dictionary) -> void:
 		if Game.classic.armour >= 100.0: Bus.note.emit(tr("You have one."))
 		elif pay(300): Game.classic.armour = 100.0
 		_guns(q)])
-	_ask(title(q), o)
+	_ask(title(q), o + _robbery(q))
 ## New clothes, and nobody knows who the police are looking for.
 func _clothes(q: Dictionary) -> void:
 	var o: Array[Array] = []
 	var first := hash(q.id) % JACKETS.size()
 	for i in 6:
 		var c := JACKETS[(first + i) % JACKETS.size()]
-		if c == jacket or o.size() == 4: continue
-		o.append(["%s · %s" % [tr("Jacket, %s") % tr(Jobs.color_name(c)), price(90)], func() -> void: if pay(90): wear(c); _hide(tr("Nobody recognises you."))])
-	_ask(title(q), o)
+		if c in wardrobe or o.size() == 4: continue
+		o.append(["%s · %s" % [tr("Jacket, %s") % tr(Jobs.color_name(c)), price(90)], func() -> void: if pay(90): wear(c); _hide(2, tr("Nobody recognises you."))])
+	_ask(title(q), o + _robbery(q), "" if o else tr("You have all of these."))
 func wear(c: int) -> void:
 	jacket = c
+	if c not in wardrobe: wardrobe.append(c)
 	if Game.player: Game.player.ped.shirt_hex = c
 	Game.view.set_jacket(c)
 ## The police lose the player, unless they are watching.
-func _hide(text: String) -> void:
+func _hide(what: int, text: String) -> void:
 	var k := Game.classic
 	if k.heat <= 0.0: return
 	if k.seen < 2.0 or k._witnessed(Game.player.x, Game.player.y): Bus.note.emit(tr("They saw that.")); return
-	k.heat = 0.0
-	Bus.note.emit(text)
+	k.changed(what)
+	Bus.note.emit(text + (" " + (tr("New clothes would end it.") if what == 1 else tr("Another car would end it.")) if k.heat >= 1.0 else ""))
 
 # ---------- garage ----------
 func _garage(q: Dictionary) -> void:
@@ -250,18 +345,19 @@ func _garage(q: Dictionary) -> void:
 		_ask(title(q), o, sub)
 		return
 	var c := p.car
-	if c.police or c.type in ["tank", "heli", "speedboat", "rowboat"] or c.burn > 0.0 or c.wreck: Bus.note.emit(tr("Not that one. Not here.")); return
+	if c.police or c.type in ["tank", "heli", "speedboat", "rowboat", "trailer", "caravan"] or c.burn > 0.0 or c.wreck: Bus.note.emit(tr("Not that one. Not here.")); return
 	var most := Classic.max_hp(c)
 	var lack := 1.0 - Classic.hp_of(c) / most
+	if c.flat: lack = maxf(lack, 0.1)
 	if lack > 0.02:
 		var cost := maxi(10, roundi(lack * most * 1.5 / 10.0) * 10)
-		o.append([tr("Repair") + " · " + price(cost), func() -> void: if pay(cost): c.hp = most; Game.classic.smoking.erase(c); c.smoke = 0.0; _garage(q)])
+		o.append([tr("Repair") + " · " + price(cost), func() -> void: if pay(cost): c.hp = most; c.flat = false; Game.classic.smoking.erase(c); c.smoke = 0.0; _garage(q)])
 	o.append([tr("New paint") + " · " + price(200), func() -> void:
 		if not pay(200): return
 		var was := c.color
 		while c.color == was: c.color = Game.CAR_COLORS[Game.rng.randi() % Game.CAR_COLORS.size()]
 		c.blood_m = 0.0; c.curb = false
-		_hide(tr("Nobody recognises the car."))])
+		_hide(1, tr("Nobody recognises the car."))])
 	if stored.size() < SPACES: o.append([tr("Leave it here"), func() -> void: _store(c)])
 	_ask(title(q), o, sub)
 func _store(c: CarBody) -> void:
@@ -276,18 +372,21 @@ func _store(c: CarBody) -> void:
 	Game.save.due = true
 	Bus.note.emit(tr("It is safe here."))
 func _fetch(q: Dictionary, s: Dictionary) -> void:
-	var c := SaveGame.unpack(s, -45000 - (Time.get_ticks_msec() % 4000))
+	if not _roll_out(q, SaveGame.unpack(s, -45000 - (Time.get_ticks_msec() % 4000))): return
+	stored.erase(s)
+	_been = q.id + "+"
+## Out onto the street, with the player in it. False: something stands there.
+func _roll_out(q: Dictionary, c: CarBody) -> bool:
 	c.place(q.x, q.y, q.h, q.yaw)
 	c.burn = 0.0; c.loose = true; c.curb = false; c.used = true; c.lights_off = false
 	for o in Game.boxes_near(q.x, q.y, 14.0, Game.player.body()):
 		if o.solid_only or CarBody.push_apart(q.x, q.y, q.yaw, c.L, c.W, o).is_empty(): continue
 		if o.is_simulated(): Game.traffic.remove_vehicle(o)
-		else: Bus.note.emit(tr("Something is in the way.")); return
-	stored.erase(s)
+		else: Bus.note.emit(tr("Something is in the way.")); return false
 	Game.player.enter(c)
-	_been = q.id + "+"
 	Game.sound.play("starter" if not c.type in ["bicycle", "scooter"] else "tram_bell", c.x, c.y, c.h + 1.0, -7.0)
 	Game.save.due = true
+	return true
 
 # ---------- safe houses ----------
 func _house(q: Dictionary) -> void:
@@ -299,7 +398,38 @@ func _house(q: Dictionary) -> void:
 		return
 	var o: Array[Array] = []
 	for w: Array in [["Sleep until morning", 8.0], ["Sleep until evening", 20.0]]: o.append([tr(w[0]), func() -> void: _sleep(w[1])])
+	if wardrobe.size() > 1: o.append([tr("Wardrobe"), func() -> void: _wardrobe(q)])
+	var kept: Array = housed.get(q.id, [])
+	if Game.classic.on and Game.crew.list.size() < Crew.MOST: o.append([tr("Hire someone") + " · " + price(Crew.HIRE), func() -> void: Game.crew.hire()])
+	o.append([tr("Vehicles (%d of %d)") % [kept.size(), HOUSED], func() -> void: _yard(q)])
 	_ask(title(q), o, tr("The world is saved here."))
+func _wardrobe(q: Dictionary, from := 0) -> void:
+	var o: Array[Array] = []
+	var rest := wardrobe.filter(func(c: int) -> bool: return c != jacket)
+	for c: int in rest.slice(from, from + 4): o.append([tr("Jacket, %s") % tr(Jobs.color_name(c)), func() -> void: wear(c); _hide(2, tr("Nobody recognises you."))])
+	if rest.size() > 4: o.append([tr("More"), func() -> void: _wardrobe(q, from + 4 if from + 4 < rest.size() else 0)])
+	_ask(tr("Wardrobe"), o)
+## Vehicles behind the house: the one left at the door goes in, others come out onto the street.
+func _yard(q: Dictionary) -> void:
+	var kept: Array = housed.get(q.id, [])
+	var o: Array[Array] = []
+	for s: Dictionary in kept: o.append([Lang.vehicle(tr("Take the {car}"), s.color, s.type), func() -> void:
+		var l := Game.jobs.near_lane(q.x, q.y, 60.0)
+		if l.is_empty(): Bus.note.emit(tr("Something is in the way.")); return
+		var c := SaveGame.unpack(s, -46000 - (Time.get_ticks_msec() % 4000))
+		if _roll_out(l, c): kept.erase(s)])
+	var best: CarBody = null
+	var d := 30.0
+	for c: CarBody in Game.parked.near(q.x, q.y, 30.0):
+		var e := Vector2(c.x - q.x, c.y - q.y).length()
+		if c.used and e < d and not c.wreck and c.burn <= 0.0 and not c.job and not c.police and not c.type in ["tank", "heli", "speedboat", "rowboat", "trailer", "caravan"]: d = e; best = c
+	if best and kept.size() < HOUSED: o.append([Lang.vehicle(tr("Put the {car} away"), best.color, best.type), func() -> void:
+		if not Game.parked.has(best): return
+		kept.append(SaveGame._pack(best)); housed[q.id] = kept
+		Game.parked.erase(best); best.lights_off = true; best.out = 0.01; Game.fading.append(best)
+		Game.save.due = true
+		Bus.note.emit(tr("It is safe here."))])
+	_ask(tr("Vehicles (%d of %d)") % [kept.size(), HOUSED], o, "" if o else tr("Leave one within 30 m of the door, then it can go in."))
 func _sleep(hour: float) -> void:
 	var k := Game.classic
 	if k.heat >= 1.0: Bus.note.emit(tr("Not with the police outside.")); return
@@ -309,10 +439,14 @@ func _sleep(hour: float) -> void:
 	k.heat = 0.0; k.health = 100.0
 	Game.save.due = true
 	Bus.banner.emit(tr("Day %d") % w.day, tr("Slept well"), "good")
+	# It lies on the doormat.
+	Game.news.update(0.0)
+	if Game.news.fresh and Game.main: Game.main.read_paper()
 
 # ---------- kept ----------
-func capture() -> Dictionary: return { "owned": owned.keys(), "stored": stored.duplicate(true), "jacket": jacket }
+func capture() -> Dictionary: return { "owned": owned.keys(), "stored": stored.duplicate(true), "jacket": jacket, "wardrobe": wardrobe.duplicate(), "housed": housed.duplicate(true) }
 func restore(s: Dictionary) -> void:
 	for id: String in s.get("owned", []): if find(id): owned[id] = true
 	stored.assign(s.get("stored", []))
+	wardrobe.assign(s.get("wardrobe", [JACKETS[0]])); housed = s.get("housed", {})
 	wear(s.get("jacket", JACKETS[0]))

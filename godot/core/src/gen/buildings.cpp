@@ -723,6 +723,7 @@ void emit_neon(Gen &g, const HeightFn &ground_at, std::vector<double> &out) {
 		box.face({ P(-W / 2, z0, off), P(W / 2, z0, off), P(W / 2, z0, 0.01), P(-W / 2, z0, 0.01) }, pt(0, 0, -1), f);
 		box.face({ P(W / 2, z0, off), P(W / 2, z0 + H, off), P(W / 2, z0 + H, 0.01), P(W / 2, z0, 0.01) }, pt(t.x, t.y, 0), f);
 		box.face({ P(-W / 2, z0, off), P(-W / 2, z0 + H, off), P(-W / 2, z0 + H, 0.01), P(-W / 2, z0, 0.01) }, pt(-t.x, -t.y, 0), f);
+		g.out.shops.push_back({ m.x + no.x * off, m.y + no.y * off, w, std::string(tag(poi.osm.tags, "name")), std::string(tag(poi.osm.tags, "opening_hours")) });
 		out.insert(out.end(), { m.x + no.x * 2.2, m.y + no.y * 2.2, g0, double(colour) });
 	}
 }

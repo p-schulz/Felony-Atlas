@@ -20,6 +20,7 @@ bool OsmTraffic::setup(const Ref<OsmMap> &m, const Dictionary &op) {
 	o.size = op.get("size", 1.0);
 	o.motorcycles = op.get("motorcycles", 0.0); o.scooters = op.get("scooters", 0.0);
 	o.bicycles = op.get("bicycles", 0.0);
+	o.jams = op.get("jams", false);
 	if (!(o.size > 0)) o.size = 1;
 	// parked: x, y, yaw, L, W of what stands beside the lanes.
 	std::unordered_map<int64_t, std::vector<ParkedBox>> stands;
@@ -65,6 +66,29 @@ TypedArray<CarBody> OsmTraffic::rail_near(double x, double y, double r) {
 	TypedArray<CarBody> a;
 	if (sim && sim->rail) for (const RailCar *c : sim->rail->cars) if (std::fabs(c->x - x) < r && std::fabs(c->y - y) < r) { Ref<CarBody> b; b.instantiate(); b->own = *c; a.push_back(b); }
 	return a;
+}
+int OsmTraffic::train_of(double x, double y, double h, double reach) const {
+	int best = 0;
+	if (sim && sim->rail) for (const RailCar *c : sim->rail->cars) {
+		if (std::fabs(c->x - x) > 30 || std::fabs(c->y - y) > 30 || std::fabs(c->h - h) > 2.5) continue;
+		const double k = std::cos(c->yaw), s = std::sin(c->yaw), a = std::fabs((x - c->x) * k + (y - c->y) * s) - c->L / 2, b = std::fabs((y - c->y) * k - (x - c->x) * s) - c->W / 2;
+		const double d = jhypot(std::max(0.0, a), std::max(0.0, b));
+		if (d < reach) { reach = d; best = c->train; }
+	}
+	return best;
+}
+Dictionary OsmTraffic::train(int id) {
+	Dictionary o;
+	Train *T = sim && sim->rail ? sim->rail->find(id) : nullptr;
+	if (!T) return o;
+	TypedArray<CarBody> a;
+	for (const RailCar &c : T->cars) { Ref<CarBody> b; b.instantiate(); b->own = c; a.push_back(b); }
+	o["id"] = id; o["class"] = String(T->cls.c_str()); o["v"] = T->v; o["dwell"] = T->dwell; o["cars"] = a; o["derailed"] = T->derailed; o["struck"] = T->struck; o["at_end"] = T->at_end; o["leaving"] = T->exiting || T->dying;
+	T->struck = 0;
+	return o;
+}
+void OsmTraffic::drive_train(int id, bool hand, double lever, int turn, bool glued) {
+	if (Train *T = sim && sim->rail ? sim->rail->find(id) : nullptr) { if (T->hand != hand) T->route.clear(); T->hand = hand; T->lever = lever; T->turn = turn; T->glued = glued; }
 }
 TypedArray<PedBody> OsmTraffic::peds_near(double x, double y, double r) {
 	TypedArray<PedBody> a;
@@ -114,6 +138,67 @@ PackedVector2Array OsmTraffic::dots(double x, double y, double r, bool rail) con
 	else if (sim->rail) for (const RailCar *c : sim->rail->cars) add(*c);
 	return a;
 }
+static PackedVector2Array lane_line(const Path &L) {
+	PackedVector2Array a;
+	for (size_t i = 0; i + 2 < L.pts.size(); i += 3) a.push_back(Vector2(L.pts[i], L.pts[i + 1]));
+	return a;
+}
+Dictionary OsmTraffic::close_street(double x, double y, double least, double most) {
+	Dictionary o;
+	if (!sim) return o;
+	const std::vector<int> ids = sim->close_block(x, y, least, most);
+	if (ids.empty()) return o;
+	const auto &P = sim->paths();
+	Array gates;
+	for (int id : ids) {
+		const Path &L = P[id];
+		if (L.len < 8) continue;
+		// Where one would turn in.
+		double s = 0;
+		for (size_t i = 0; i + 5 < L.pts.size(); i += 3) {
+			const double dx = L.pts[i + 3] - L.pts[i], dy = L.pts[i + 4] - L.pts[i + 1], l = std::hypot(dx, dy);
+			if (s + l < 3 || l <= 0) { s += l; continue; }
+			const double k = (3 - s) / l;
+			Dictionary q;
+			q["x"] = L.pts[i] + dx * k; q["y"] = L.pts[i + 1] + dy * k; q["h"] = L.pts[i + 2]; q["yaw"] = std::atan2(dy, dx);
+			gates.push_back(q);
+			break;
+		}
+	}
+	// The middle of the street rather than of one lane.
+	PackedVector2Array line = lane_line(P[ids[0]]);
+	if (ids.size() > 1) {
+		double best = -2;
+		int across = -1;
+		const Path &M = P[ids[0]];
+		for (size_t i = 1; i < ids.size(); i++) {
+			const Path &L = P[ids[i]];
+			const size_t e = L.pts.size() - 3, f = M.pts.size() - 3;
+			const double c = -((L.pts[e] - L.pts[0]) * (M.pts[f] - M.pts[0]) + (L.pts[e + 1] - L.pts[1]) * (M.pts[f + 1] - M.pts[1]));
+			if (c > best) { best = c; across = ids[i]; }
+		}
+		if (best > 0) for (int64_t i = 0; i < line.size(); i++) {
+			const Path &L = P[across];
+			const Vector2 q = line[i];
+			double d = 1e9; Vector2 n = q;
+			for (size_t j = 0; j + 5 < L.pts.size(); j += 3) {
+				const Vector2 a(L.pts[j], L.pts[j + 1]), b(L.pts[j + 3], L.pts[j + 4]), v = b - a;
+				const double k = v.length_squared() > 0 ? std::min(1.0, std::max(0.0, double((q - a).dot(v) / v.length_squared()))) : 0;
+				const Vector2 r = a + v * real_t(k);
+				if (r.distance_to(q) < d) { d = r.distance_to(q); n = r; }
+			}
+			if (d < 9) line[i] = (q + n) / 2;
+		}
+	}
+	o["line"] = line; o["gates"] = gates;
+	return o;
+}
+Array OsmTraffic::jams(double least) const {
+	Array a;
+	if (!sim) return a;
+	for (const Path &L : sim->paths()) if (L.kind == Path::Lane && sim->jam[L.id] >= least) { Dictionary q; q["level"] = sim->jam[L.id]; q["line"] = lane_line(L); a.push_back(q); }
+	return a;
+}
 Dictionary OsmTraffic::metrics() const {
 	Dictionary o;
 	if (!sim) return o;
@@ -128,6 +213,10 @@ void OsmTraffic::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("step", "dt"), &OsmTraffic::step);
 	ClassDB::bind_method(D_METHOD("alpha"), &OsmTraffic::alpha);
 	ClassDB::bind_method(D_METHOD("set_focus", "x", "y", "r", "r_in"), &OsmTraffic::set_focus, DEFVAL(0.0));
+	ClassDB::bind_method(D_METHOD("set_density", "cars", "walkers"), &OsmTraffic::set_density);
+	ClassDB::bind_method(D_METHOD("close_street", "x", "y", "least", "most"), &OsmTraffic::close_street);
+	ClassDB::bind_method(D_METHOD("open_streets"), &OsmTraffic::open_streets);
+	ClassDB::bind_method(D_METHOD("jams", "least"), &OsmTraffic::jams);
 	ClassDB::bind_method(D_METHOD("reseed"), &OsmTraffic::reseed);
 	ClassDB::bind_method(D_METHOD("set_size", "size"), &OsmTraffic::set_size);
 	ClassDB::bind_method(D_METHOD("close_seats", "x", "y", "r"), &OsmTraffic::close_seats);
@@ -136,6 +225,11 @@ void OsmTraffic::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("rail_count"), &OsmTraffic::rail_count);
 	ClassDB::bind_method(D_METHOD("vehicles_near", "x", "y", "r"), &OsmTraffic::vehicles_near);
 	ClassDB::bind_method(D_METHOD("rail_near", "x", "y", "r"), &OsmTraffic::rail_near);
+	ClassDB::bind_method(D_METHOD("train", "id"), &OsmTraffic::train);
+	ClassDB::bind_method(D_METHOD("train_of", "x", "y", "h", "reach"), &OsmTraffic::train_of);
+	ClassDB::bind_method(D_METHOD("drive_train", "id", "hand", "lever", "turn", "glued"), &OsmTraffic::drive_train);
+	ClassDB::bind_method(D_METHOD("turn_train", "id"), &OsmTraffic::turn_train);
+	ClassDB::bind_method(D_METHOD("retire_train", "id"), &OsmTraffic::retire_train);
 	ClassDB::bind_method(D_METHOD("peds_near", "x", "y", "r"), &OsmTraffic::peds_near);
 	ClassDB::bind_method(D_METHOD("remove_vehicle", "car"), &OsmTraffic::remove_vehicle);
 	ClassDB::bind_method(D_METHOD("remove_ped", "ped"), &OsmTraffic::remove_ped);
@@ -188,8 +282,59 @@ void OsmAgentView::update(const Ref<OsmTraffic> &t, double alpha, const Ref<CarS
 	if (standing.is_valid()) for (const auto &c : standing->list) v.vehicle(*c->b, 1);
 	for (int64_t i = 0; i < extra.size(); i++) { const Ref<CarBody> c = extra[i]; if (c.is_valid()) v.vehicle(*c->b, 1); }
 	for (int64_t i = 0; i < peds.size(); i++) { const Ref<PedBody> p = peds[i]; if (p.is_valid() && p->rag) v.limp(*p->p, *p->rag); else if (p.is_valid()) v.person(*p->p, 1, p->get_ox(), p->get_oy()); }
+	if (due) {
+		due = false;
+		Shot &s = tape.back();
+		auto near = [&](double x, double y) { return std::fabs(x - v.cull_x) < v.cull_r + 15 && std::fabs(y - v.cull_y) < v.cull_r + 15; };
+		auto car = [&](const Body &b) { if (near(b.x, b.y)) s.cars.push_back(b); };
+		auto man = [&](const Person &p, double ox, double oy) { if (near(p.x, p.y)) { s.people.push_back(p); Person &q = s.people.back(); q.x += ox; q.y += oy; } };
+		if (t.is_valid() && t->sim) {
+			for (const Vehicle *q : t->sim->vehicles) car(*q);
+			if (t->sim->rail) for (const RailCar *c : t->sim->rail->cars) car(*c);
+			for (const Walker *w : t->sim->peds) man(*w, w->ox, w->oy);
+		}
+		if (standing.is_valid()) for (const auto &c : standing->list) car(*c->b);
+		for (int64_t i = 0; i < extra.size(); i++) { const Ref<CarBody> c = extra[i]; if (c.is_valid()) car(*c->b); }
+		for (int64_t i = 0; i < peds.size(); i++) { const Ref<PedBody> p = peds[i]; if (p.is_valid() && p->rag) s.limp.push_back({ *p->p, *p->rag }); else if (p.is_valid()) man(*p->p, p->get_ox(), p->get_oy()); }
+	}
 	v.finish();
 	for (int p = 0; p < AgentView::P_SIG_POLE; p++) upload(p);
+}
+void OsmAgentView::watch(double now, const Vector3 &at, bool on) {
+	if (!on || (!tape.empty() && now < tape.back().t)) { tape.clear(); due = false; if (!on) return; }
+	if (!tape.empty() && now - tape.back().t < 0.049) return;
+	tape.emplace_back();
+	tape.back().t = now; tape.back().at = at; due = true;
+	while (tape.front().t < now - 12) tape.pop_front();
+}
+Vector3 OsmAgentView::replay(double back) {
+	if (tape.size() < 2) return tape.empty() ? Vector3() : tape.back().at;
+	const double when = tape.back().t - back;
+	size_t i = 1;
+	while (i + 1 < tape.size() && tape[i].t < when) i++;
+	const Shot &a = tape[i - 1], &b = tape[i];
+	const double k = std::max(0.0, std::min(1.0, (when - a.t) / std::max(1e-6, b.t - a.t)));
+	std::unordered_map<int, const Body *> cars;
+	std::unordered_map<int, const Person *> people;
+	for (const Body &q : a.cars) cars[q.id] = &q;
+	for (const Person &q : a.people) people[q.id] = &q;
+	v.begin();
+	for (Body q : b.cars) {
+		const auto f = cars.find(q.id);
+		q.settle();
+		if (f != cars.end() && std::fabs(f->second->x - q.x) < 6 && std::fabs(f->second->y - q.y) < 6) { const Body &o = *f->second; q.px = o.x; q.py = o.y; q.ph = o.h; q.pyaw = o.yaw; q.ppitch = o.pitch; }
+		v.vehicle(q, k);
+	}
+	for (Person q : b.people) {
+		const auto f = people.find(q.id);
+		q.px = q.x; q.py = q.y; q.ph = q.h; q.pyaw = q.yaw;
+		if (f != people.end() && std::fabs(f->second->x - q.x) < 3 && std::fabs(f->second->y - q.y) < 3) { const Person &o = *f->second; q.px = o.x; q.py = o.y; q.ph = o.h; q.pyaw = o.yaw; q.gait = o.gait + (q.gait - o.gait) * (std::fabs(q.gait - o.gait) < 1 ? k : 1); }
+		v.person(q, k, 0, 0);
+	}
+	for (const Limp &q : b.limp) v.limp(q.p, q.r);
+	v.finish();
+	for (int p = 0; p < AgentView::P_SIG_POLE; p++) upload(p);
+	return a.at.lerp(b.at, real_t(k));
 }
 void OsmAgentView::_bind_methods() {
 	ClassDB::bind_static_method("OsmAgentView", D_METHOD("pool_names"), &OsmAgentView::pool_names);
@@ -202,6 +347,9 @@ void OsmAgentView::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("build_signals", "map"), &OsmAgentView::build_signals);
 	ClassDB::bind_method(D_METHOD("update", "traffic", "alpha", "standing", "extra_cars", "extra_peds"), &OsmAgentView::update);
 	ClassDB::bind_method(D_METHOD("count", "pool"), &OsmAgentView::count);
+	ClassDB::bind_method(D_METHOD("watch", "now", "at", "on"), &OsmAgentView::watch);
+	ClassDB::bind_method(D_METHOD("replay_length"), &OsmAgentView::replay_length);
+	ClassDB::bind_method(D_METHOD("replay", "back"), &OsmAgentView::replay);
 	ClassDB::bind_method(D_METHOD("set_native", "most", "own"), &OsmAgentView::set_native);
 	ClassDB::bind_method(D_METHOD("lights"), &OsmAgentView::lights);
 }

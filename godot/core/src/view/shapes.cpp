@@ -220,6 +220,14 @@ void vehicle_shape(const Body &v, std::vector<VehiclePart> &out) {
 		b.box(HEAD, VehiclePart::SirenL, x, H + 0.05, -0.42, 0.26, 0.17, 0.6);
 		b.box(HEAD, VehiclePart::SirenR, x, H + 0.05, 0.42, 0.26, 0.17, 0.6);
 	}
+	if (v.service == 1) b.box(HEAD, VehiclePart::Sign, -0.04 * L, H + 0.14, 0, 0.24, 0.24, 0.62);
+	if (v.service == 2) {
+		// A ladder over the cargo box, lamps on the cab.
+		b.box(HEAD, VehiclePart::SirenL, L / 2 - 1.3, 2.75, -0.5, 0.3, 0.2, 0.7);
+		b.box(HEAD, VehiclePart::SirenR, L / 2 - 1.3, 2.75, 0.5, 0.3, 0.2, 0.7);
+		for (int s : { -1, 1 }) b.box(DARK, NONE, -0.6, H + 0.2, s * 0.38, L - 1.6, 0.12, 0.08, bu, bu, bu, bu);
+		for (int i = 0; i < 9; i++) b.box(DARK, NONE, -L / 2 + 0.6 + i * (L - 2.0) / 9, H + 0.2, 0, 0.07, 0.07, 0.76, bu, bu, bu, bu);
+	}
 	const auto rim = t == VType::Car ? VehiclePart::Alloy : WHEEL;
 	for (int s : { -1, 1 }) {
 		b.box(rim, NONE, front, r, s * track, 2 * r, 2 * r, wide); out.back().role = VehiclePart::Steers;

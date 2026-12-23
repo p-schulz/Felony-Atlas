@@ -18,6 +18,8 @@ var package: MapPackage
 var mats := Materials.new()
 var objects: Dictionary
 var districts: Dictionary
+var below := false                  # the player is under the streets
+var city: Dictionary                # places.json, see Atlas
 var minimap: Texture2D
 var half := 300.0
 var weather := Weather.new()
@@ -118,7 +120,8 @@ func load_map(file: String) -> bool:
 		func() -> void: map.load_json(package.bytes_from_thread("traffic.json"), true),
 		func() -> void: map.load_json(package.bytes_from_thread("objects.json"), false),
 		func() -> void: _bring(got, "objects", JSON.parse_string(package.bytes_from_thread("objects.json").get_string_from_utf8())),
-		func() -> void: _bring(got, "districts", JSON.parse_string(package.bytes_from_thread("districts.json").get_string_from_utf8()) if package.has("districts.json") else null)]
+		func() -> void: _bring(got, "districts", JSON.parse_string(package.bytes_from_thread("districts.json").get_string_from_utf8()) if package.has("districts.json") else null),
+		func() -> void: _bring(got, "city", JSON.parse_string(package.bytes_from_thread("places.json").get_string_from_utf8()) if package.has("places.json") else null)]
 	if has_map: jobs.append(_picture_job.bind(got, "minimap.png", package.has("minimap.png")))
 	if not has_map: map.collect_areas()
 	var first := jobs.size()
@@ -151,6 +154,7 @@ func load_map(file: String) -> bool:
 			_tiles.add_child(o)
 			if kind == "trees": _trees.append(o)
 	objects = got.get("objects", {})
+	city = got.city if got.get("city") is Dictionary else {}
 	districts = got.districts if got.get("districts") is Dictionary else {}
 	if plants == null: plants = Plants.new(mats); add_child(plants)
 	plants.build(objects.get("trees", []), map.take_shrubs(), map.take_planters())
@@ -217,7 +221,7 @@ func clear() -> void:
 	_trees.clear(); _broken.clear(); lights.setup(PackedFloat32Array(), false)
 	for o: Node in [_lamp_pool, _lamp_halo, _neon_pool, _tree_lights]: if o: o.queue_free()
 	_lamp_pool = null; _lamp_halo = null; _neon_pool = null; _tree_lights = null
-	map = null; objects = {}; districts = {}
+	map = null; objects = {}; districts = {}; city = {}
 
 func _pool(n: int, tint: Color, priority: int, lift: float) -> MultiMeshInstance3D:
 	var mm := MultiMesh.new()
@@ -307,6 +311,7 @@ func next_time() -> void:
 	animate_to(hour + best)
 
 func set_xmas(on: bool) -> void:
+	PedBody.set_christmas(on)
 	weather.xmas = on
 	if on:
 		weather.rain = 0.0; weather.puddles = 0.0; weather.wet = 0.0
@@ -338,7 +343,7 @@ func step(dt: float) -> void:
 
 func apply_lighting() -> void:
 	var w := weather
-	var key := "%d|%d|%.3f|%.3f|%.3f|%.2f|%s|%s|%d" % [roundi(hour * 240.0), doy, w.rain, w.fog, w.snow, w.cover, glow, semantic, Settings.get_value("shade")]
+	var key := "%d|%d|%.3f|%.3f|%.3f|%.2f|%s|%s|%d|%s" % [roundi(hour * 240.0), doy, w.rain, w.fog, w.snow, w.cover, glow, semantic, Settings.get_value("shade"), below]
 	if key == _key: return
 	_key = key
 	if plants: plants.set_season(doy)
@@ -382,12 +387,17 @@ func apply_lighting() -> void:
 	if _lamp_pool and lights.full: _lamp_pool.visible = false      # painted light, where there is no real one
 	if _tree_lights: _tree_lights.visible = night > 0.12 and not semantic
 	if _lamp_halo: (_lamp_halo.material_override as ShaderMaterial).set_shader_parameter("strength", minf(1.0, night))
+	if below and not semantic:
+		# No sky down there: lamps, all day.
+		sun.visible = false; env.fog_enabled = false; env.background_color = Color.BLACK
+		env.tonemap_exposure = 1.0; env.glow_intensity = 0.5
+		rs.global_shader_parameter_set("lx_sky", Vector3(0.62, 0.55, 0.42)); rs.global_shader_parameter_set("lx_ground", Vector3(0.16, 0.14, 0.12))
 	lighting_changed.emit()
 
 func _update_drops() -> void:
 	var w := weather
-	_rain.visible = w.rain > 0.01 and not semantic
-	_snow.visible = w.snow > 0.01 and not semantic
+	_rain.visible = w.rain > 0.01 and not below and not semantic
+	_snow.visible = w.snow > 0.01 and not below and not semantic
 	if not (_rain.visible or _snow.visible): return
 	var box := Vector3(clampf(view_height * 1.25, 36, 150), clampf(view_height * 0.95, 25, 90), 0)
 	box.z = box.x

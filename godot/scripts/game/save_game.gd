@@ -7,7 +7,7 @@ class_name SaveGame
 
 const FORMAT := 1
 const OLD_STORY := "user://story.cfg"   # the progress from before there were worlds
-const CAR: Array[String] = ["type", "x", "y", "h", "yaw", "pitch", "color", "L", "W", "H", "hp", "wreck", "burn", "police", "ambulance", "loose", "starter", "used", "turret_yaw", "where"]
+const CAR: Array[String] = ["type", "x", "y", "h", "yaw", "pitch", "color", "L", "W", "H", "hp", "wreck", "burn", "police", "ambulance", "service", "flat", "loose", "starter", "used", "turret_yaw", "where"]
 const SIZED: Array[String] = ["L", "W", "H"]
 
 static var dir := "user://worlds/"
@@ -61,11 +61,12 @@ static func _new_id(name: String) -> String:
 	while FileAccess.file_exists(dir + id + ".world") or FileAccess.file_exists(dir + id + ".bak"): id = "%s-%d" % [base, n]; n += 1
 	return id
 ## seed_text: empty for a random one, a number, or any words. Returns the id, or "".
-static func create(name: String, map: Dictionary, seed_text := "") -> String:
+static func create(name: String, map: Dictionary, seed_text := "", home := []) -> String:
 	var s := seed_text.strip_edges()
 	var seed_ := absi(int(s) if s.is_valid_int() else (hash(s) if s else randi())) % 0x7fffffff
 	var h := { "format": FORMAT, "id": _new_id(name), "name": name.strip_edges(), "map": map.id, "place": map.title, "half": map.half, "seed": maxi(1, seed_), "created": Time.get_unix_time_from_system(), "played": Time.get_unix_time_from_system(),
 		"secs": 0.0, "day": 1, "money": 0, "missions": 0, "picture": PackedByteArray() }
+	if home: h.home = home
 	var state := {}
 	# The first world takes over the story as far as it was told.
 	var cfg := ConfigFile.new()
@@ -103,7 +104,7 @@ static func remove(id: String) -> void:
 func track(c: CarBody) -> void: _origin.append([c, c.x, c.y, c.yaw])
 static func _as_new(q: Array) -> bool:
 	var c: CarBody = q[0]
-	return Game.parked.has(c) and c.curb and not c.wreck and c.burn <= 0.0 and (c.hp < 0.0 or c.hp >= Classic.max_hp(c)) and absf(c.x - q[1]) < 0.01 and absf(c.y - q[2]) < 0.01 and absf(c.yaw - q[3]) < 0.01
+	return (Game.parked.has(c) or c in Game.events.towed) and c.curb and not c.wreck and c.burn <= 0.0 and (c.hp < 0.0 or c.hp >= Classic.max_hp(c)) and absf(c.x - q[1]) < 0.01 and absf(c.y - q[2]) < 0.01 and absf(c.yaw - q[3]) < 0.01
 static func _pack(c: CarBody) -> Dictionary:
 	var o := {}
 	for k in CAR: o[k] = c.get(k)
@@ -154,18 +155,19 @@ func capture() -> Dictionary:
 		var o := _pack(c)
 		if c == k.tank: o.tank = true
 		cars.append(o)
-	if p.car:
+	if Game.trailers.on: cars.append(_pack(Game.trailers.on))
+	if p.car and not p.rides:
 		var o := _pack(p.car)
 		if p.car == k.tank: o.tank = true
 		if not out: o.mine = true
 		cars.append(o)
-	var at := Game.jobs.start if out else Vector3(p.x, p.y, p.h)
+	var at := Game.jobs.start if out else Game.below.surface() if Game.below.on() else Vector3(p.x, p.y, p.h)
 	return { "now": Game.now, "hour": Game.world.hour, "day": Game.world.day, "money": Game.money, "rng": Game.rng.state, "xmas": w.xmas,
 		"weather": { "preset": w.preset, "state": w.state, "left": w.left, "rain": w.rain, "fog": w.fog, "snow": w.snow, "wet": w.wet, "puddles": w.puddles, "cover": w.cover, "rng": w.rng.state },
 		"player": { "x": at.x, "y": at.y, "h": at.z, "yaw": p.yaw },
 		"classic": { "on": k.on, "heat": 0.0 if out else k.heat, "health": 100.0 if out else k.health, "armour": 0.0 if out else k.armour, "stats": k.stats.duplicate() },
 		"weapons": { "ammo": a.ammo.duplicate(), "current": a.current, "finds": a.finds.map(func(f: Dictionary) -> Array: return [f.id, f.n, f.x, f.y, f.h, f.once, f.gone, f.t]) },
-		"jobs": { "count": Game.jobs.count, "done": Game.jobs.done }, "places": Game.places.capture(), "races": Game.race.best.duplicate(), "story": { "done": Game.story.done.keys(), "rep": Game.story.rep.duplicate() },
+		"jobs": { "count": Game.jobs.count, "done": Game.jobs.done }, "places": Game.places.capture(), "races": Game.race.best.duplicate(), "duty": Game.duty.best.duplicate(), "trade": Game.trade.capture(), "cameras": Game.cameras.capture(), "news": Game.news.capture(), "goods": Game.goods.capture(), "sights": Game.sights.capture(), "event": Game.events.capture(), "war": Game.war.capture(), "crew": Game.crew.capture(), "endless": Game.endless.level, "heist": Game.heist.capture(), "below": Game.below.capture(), "magic": Game.magic.has, "packages": Game.finds.got.keys(), "rampages": Game.finds.won.keys(), "stunts": { "best": Game.stunts.best, "ramps": Game.stunts.done.keys() }, "story": { "done": Game.story.done.keys(), "rep": Game.story.rep.duplicate() },
 		"cars": cars, "gone": gone, "poles": poles.duplicate() }
 
 ## Over a city that was just set up. A mission under way was not kept: its client calls again.
@@ -209,11 +211,28 @@ func restore(s: Dictionary) -> void:
 		else: Game.parked.add(c)
 	Game.places.restore(s.get("places", {}))
 	Game.race.best.merge(s.get("races", {}), true)
+	Game.duty.best.merge(s.get("duty", {}), true)
+	Game.trade.restore(s.get("trade", {}))
+	Game.war.restore(s.get("war", {})); Game.crew.restore(s.get("crew", [])); Game.endless.level = int(s.get("endless", 0)); Game.heist.restore(s.get("heist", {}))
+	Game.magic.has = s.get("magic", false)
+	Game.below.restore(s.get("below", {}))
+	Game.events.restore(s.get("event", -1))
+	Game.sights.restore(s.get("sights", []))
+	Game.goods.restore(s.get("goods", {}))
+	Game.news.restore(s.get("news", {}))
+	Game.cameras.restore(s.get("cameras", {}))
+	for i: int in s.get("packages", []): Game.finds.got[i] = true
+	for i: int in s.get("rampages", []): Game.finds.won[i] = true
+	Game.stunts.best = s.get("stunts", {}).get("best", 0.0)
+	for i: int in s.get("stunts", {}).get("ramps", []): Game.stunts.done[i] = true
 	k.on = s.classic.on; k.heat = s.classic.heat; k.health = s.classic.health; k.armour = s.classic.armour
 	k.stats.merge(s.classic.stats, true)
 	Game.jobs.count = s.jobs.count; Game.jobs.done = s.jobs.done
 	Game.weapons.reset()
 	Game.weapons.ammo = s.weapons.ammo; Game.weapons.current = s.weapons.current
+	if not Game.magic.on():      # Christmas is over
+		Game.weapons.ammo.erase("gift")
+		if Game.weapons.current == "gift": Game.weapons.current = "fist"
 	for f: Array in s.weapons.finds:
 		Game.weapons.drop(f[0], f[2], f[3], f[4], f[1], f[5])
 		Game.weapons.finds[-1].gone = f[6]; Game.weapons.finds[-1].t = f[7]

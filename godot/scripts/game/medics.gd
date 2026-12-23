@@ -49,10 +49,13 @@ func send(d: Dictionary) -> bool:
 	for q in Game.jobs.lanes():
 		var far := Vector2(q.x - p.x, q.y - p.y).length()
 		if far > 85.0 and far < 260.0 and Game.map.nav_free(q.x, q.y): from.append(q)
+	var home := Game.places.nearest_to("clinic", at)
+	# From the side of the hospital, but not the long way round.
+	if home and at.distance_to(Vector2(home.x, home.y)) > 60.0: at = at.lerp(Vector2(home.x, home.y), minf(0.5, 110.0 / at.distance_to(Vector2(home.x, home.y))))
 	from.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return at.distance_squared_to(Vector2(a.x, a.y)) < at.distance_squared_to(Vector2(b.x, b.y)))
 	for i in mini(6, from.size()):
 		var q := from[randi() % mini(12, from.size())]
-		if Game.map.nav_path(q.x, q.y, at.x, at.y).is_empty(): continue
+		if Game.map.nav_path(q.x, q.y, d.ped.x, d.ped.y).is_empty(): continue
 		var m := Team.new()
 		var c := Game.new_car("van", q.x, q.y, q.h, q.yaw, 0xf4f3ee, -6000 - _next)
 		_next += 1

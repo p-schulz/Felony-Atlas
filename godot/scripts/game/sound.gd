@@ -39,10 +39,10 @@ var _honk_at := -9.0
 var _bell_at := {}
 var _master := 0.0
 
-static func loops() -> Array[String]: return ["engine_car", "engine_diesel", "engine_tank", "rotor", "water", "roll", "skid", "siren_hilo", "siren_wail", "rail", "tram", "fire", "rain", "wind", "city", "birds", "crickets", "phone"]
+static func loops() -> Array[String]: return ["engine_car", "engine_diesel", "engine_tank", "rotor", "water", "roll", "skid", "siren_hilo", "siren_wail", "rail", "tram", "fire", "rain", "wind", "city", "birds", "crickets", "phone", "sleigh"]
 static func names() -> Array[String]:
 	return loops() + (["step_1", "step_2", "step_3", "step_snow", "land", "door_open", "door_shut", "starter", "shot", "smg", "rifle", "shotgun", "launch", "flame", "swing", "punch", "glass", "pickup", "cannon", "explosion", "crash_1", "crash_2", "crash_3", "pole",
-		"hit_metal", "splash", "oar", "body", "horn_car", "horn_big", "tram_bell", "thunder", "menu_move", "menu_ok", "menu_back", "type", "click", "good", "bad", "title"] as Array[String])
+		"hit_metal", "splash", "oar", "body", "horn_car", "horn_big", "tram_bell", "sleigh_bells", "bark", "flutter", "shutter", "paper", "thunder", "menu_move", "menu_ok", "menu_back", "type", "click", "good", "bad", "title"] as Array[String])
 
 func _ready() -> void:
 	for n: String in ["World", "Interface"]:
@@ -189,7 +189,7 @@ func _player(dt: float, p: PlayerBody, keys: Intent) -> void:
 	var gas := (keys.gas if keys.up else 0.0) if p.forward_speed() > -0.5 else (keys.gas_down if keys.down else 0.0)
 	_load += (gas - _load) * minf(1.0, dt * 8.0)
 	if c.type == "heli":
-		_loop(_own_nodes.engine, _streams.get("rotor"), -80.0 if p.spool < 0.05 else -30.0 + 20.0 * p.spool + 2.0 * absf(keys.lift), 0.35 + 0.65 * p.spool + 0.05 * keys.lift)
+		_loop(_own_nodes.engine, _streams.get("sleigh" if Magic.is_sleigh(c) else "rotor"), -80.0 if p.spool < 0.05 else -30.0 + 20.0 * p.spool + 2.0 * absf(keys.lift), 0.35 + 0.65 * p.spool + 0.05 * keys.lift)
 		_loop(_own_nodes.roll, _streams.get("wind"), _db(minf(0.4, v / 60.0)))
 		_loop(_own_nodes.skid, null, -80.0); _loop(_own_nodes.siren, null, -80.0)
 		_loop(_own_nodes.fire, _streams.get("fire"), -6.0 if c.burn > 0.0 else -80.0)
@@ -291,6 +291,9 @@ func _ambience(dt: float, p: PlayerBody) -> void:
 	var night := Game.world.night
 	var doy := Game.world.doy
 	var inside := 0.6 if p.mode == PlayerBody.CAR else 1.0
+	if Game.below.on():
+		for n: String in ["rain", "city", "birds", "crickets"]: _loop(_beds[n], _streams.get(n), -60.0)
+		_loop(_beds.wind, _streams.get("wind"), _db(0.1), 0.55); return
 	var calm := (1.0 - minf(1.0, w.rain * 2.5)) * (1.0 - minf(1.0, w.snow * 1.5)) * (1.0 - minf(1.0, w.cover * 2.0)) * inside
 	var warm := smoothstep(110.0, 150.0, doy) * (1.0 - smoothstep(255.0, 285.0, doy))
 	_loop(_beds.rain, _streams.get("rain"), _db(sqrt(w.rain) * 0.34 * inside), 1.0 - 0.12 * w.rain)

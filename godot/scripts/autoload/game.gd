@@ -4,7 +4,7 @@ extends Node
 const BOOTH := 0xffb000
 const VEHICLES := {                # length range, width, height (as in the traffic)
 	"car": [4.3, 4.9, 1.8, 1.45], "van": [5.1, 5.6, 2.0, 2.05], "bus": [12.0, 12.0, 2.55, 3.1], "truck": [8.6, 9.4, 2.5, 3.4], "tank": [7.4, 7.4, 3.6, 2.4],
-	"heli": [9.0, 9.0, 2.4, 3.1], "speedboat": [6.4, 6.4, 2.3, 1.2], "rowboat": [3.9, 3.9, 1.45, 0.7],
+	"heli": [9.0, 9.0, 2.4, 3.1], "speedboat": [6.4, 6.4, 2.3, 1.2], "rowboat": [3.9, 3.9, 1.45, 0.7], "trailer": [4.2, 4.2, 1.76, 1.1], "caravan": [6.6, 6.6, 2.2, 2.7], "tram": [18.0, 18.0, 2.65, 3.5],
 	"motorcycle": [2.15, 2.15, 0.8, 1.15], "bicycle": [1.75, 1.75, 0.6, 1.05], "scooter": [1.15, 1.15, 0.5, 1.15],
 }
 const CAR_COLORS: Array[int] = [0xe8e8e8, 0x1d1f22, 0x9aa0a6, 0x5b6168, 0x2c4a7a, 0x8c1c1c, 0xd8d2c4, 0x3a5a40, 0x6b4f3a, 0x1f6fb2]
@@ -25,6 +25,35 @@ var crash: Crash
 var tumble := Tumble.new()
 var places: Places
 var race := Race.new()
+var route := Route.new()
+var witness: Witness
+var blocks: Blocks
+var duty: Duty
+var stunts: Stunts
+var finds: Finds
+var cameras: Cameras
+var atlas: Atlas
+var ride := Ride.new()
+var news := News.new()
+var animals: Animals
+var main: Node
+var vans: Vans
+var sights: Sights
+var trailers: Trailers
+var below: Below
+var magic := Magic.new()
+var war := War.new()
+var crew := Crew.new()
+var endless := Endless.new()
+var heist := Heist.new()
+var events: Events
+var daily := Daily.new()
+var goods := Goods.new()
+var fuel := Fuel.new()
+var holdup := Holdup.new()
+var trade := Trade.new()
+var turf: Turf
+var pad_active := false            # a controller was used last
 var feats := Feats.new()
 var helis: Helis
 var boats: Boats
@@ -81,7 +110,8 @@ func boxes_near(x: float, y: float, r: float, exclude: CarBody) -> Array[CarBody
 	out.append_array(parked.near(x, y, r))
 	if classic:
 		for u in classic.police + classic.others: if u.car and absf(u.car.x - x) < r and absf(u.car.y - y) < r: out.append(u.car)
-	if exclude != player.car or exclude == null and player.car: out.append(player.body())
+	if (exclude != player.car or exclude == null and player.car) and absf(player.x - x) < r and absf(player.y - y) < r: out.append(player.body())
+	if trailers and trailers.on and absf(trailers.on.x - x) < r and absf(trailers.on.y - y) < r and exclude != player.car: out.append(trailers.on)
 	if helis: for c in helis.aloft(): if absf(c.x - x) < r and absf(c.y - y) < r: out.append(c)
 	if jobs and absf(jobs.booth_at.x - x) < r and absf(jobs.booth_at.y - y) < r: out.append(jobs.booth_box)
 	return out.filter(func(c: CarBody) -> bool: return c != exclude and c.out < 1.2)
@@ -89,6 +119,10 @@ func boxes_near(x: float, y: float, r: float, exclude: CarBody) -> Array[CarBody
 func fire_allowed() -> bool: return running and classic != null and not classic.frozen() and not tumble.active
 
 const SCOOTER_COLORS: Array[int] = [0x9be022, 0x19c7c1, 0xff5a1f]      # as scooter_colour() in core/src/traffic/agents.h
+## What a particular vehicle is called.
+static func car_name(c: CarBody) -> String:
+	if c.police: return "police helicopter" if c.type == "heli" else "police car"
+	return "ambulance" if c.ambulance else "taxi" if c.service == 1 else "fire engine" if c.service == 2 else "sleigh" if c.service == Magic.SLEIGH else type_name(c.type)
 static func type_name(type: String) -> String: return "e-scooter" if type == "scooter" else "helicopter" if type == "heli" else "rowing boat" if type == "rowboat" else type
 ## The e-scooter of someone who was knocked off it. Cleared away out of sight if nobody takes it.
 func leave_scooter(q: PedBody, x: float, y: float, v: Vector2) -> void:

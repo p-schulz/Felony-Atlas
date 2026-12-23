@@ -35,10 +35,10 @@ var _ready_hint := false
 func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	mouse_filter = MOUSE_FILTER_IGNORE
-	for q: Array in [["use", "Enter"], ["jump", "Jump"], ["fire", "Fire"], ["down", "Down"], ["turret_l", "<"], ["turret_r", ">"], ["map", "Map"], ["tilt", "3D"], ["zoom_out", "–"], ["zoom_in", "+"], ["horn", "Horn"], ["radio", "Radio"], ["weapon_next", "Arms"], ["menu", "Menu"]]:
+	for q: Array in [["use", "Enter"], ["jump", "Jump"], ["fire", "Fire"], ["down", "Down"], ["turret_l", "<"], ["turret_r", ">"], ["map", "Map"], ["tilt", "3D"], ["zoom_out", "–"], ["zoom_in", "+"], ["horn", "Horn"], ["radio", "Radio"], ["weapon_next", "Arms"], ["duty", "Work"], ["menu", "Menu"]]:
 		var k := Knob.new()
 		k.name = q[0]; k.text = q[1]
-		k.round_shape = q[0] not in ["map", "tilt", "zoom_out", "zoom_in", "horn", "radio", "weapon_next", "menu"]
+		k.round_shape = q[0] not in ["map", "tilt", "zoom_out", "zoom_in", "horn", "radio", "weapon_next", "menu", "duty"]
 		_knobs[q[0]] = k
 	_knobs.fire.border = Color(1, 0.42, 0.35, 0.7)
 	resized.connect(_layout)
@@ -66,6 +66,7 @@ func _layout() -> void:
 		_knobs[q[0]].rect = Rect2(br - Vector2(q[1] * k + d, q[2] * k + d), Vector2(d, d))
 	var util := ["map", "tilt", "zoom_out", "zoom_in", "horn", "radio"]
 	_knobs.weapon_next.rect = Rect2(br - Vector2(96 * k + 48, 104 * k + 40), Vector2(48, 40))
+	_knobs.duty.rect = Rect2(br - Vector2(150 * k + 60, 92 * k + 44), Vector2(60, 44))
 	for i in util.size():
 		if tight: _knobs[util[i]].rect = Rect2(Vector2(10 + safe.x + (i + 1) % 2 * 56, top + (i + 1) / 2 * 48), Vector2(48, 40))
 		elif tall: _knobs[util[i]].rect = Rect2(Vector2(s.x - 58 - safe.z, top + i * 48), Vector2(48, 40))
@@ -146,16 +147,18 @@ func show_camera(mode: String) -> void:
 	tilt_on = mode != "above"
 	_knobs.tilt.text = "Turn" if mode == "follow" else "3D"
 	queue_redraw()
-func sync(driving: bool, use_text: String, use_ready: bool, classic: bool, tank: bool, heli := false) -> void:
-	var before := [_knobs.use.text, _knobs.jump.text, _ready_hint, _knobs.horn.visible, _knobs.fire.visible, _knobs.turret_l.visible]
+func sync(driving: bool, use_text: String, use_ready: bool, classic: bool, tank: bool, heli := false, duty := false) -> void:
+	var before := [_knobs.use.text, _knobs.jump.text, _ready_hint, _knobs.horn.visible, _knobs.fire.visible, _knobs.turret_l.visible, _knobs.duty.visible, _knobs.duty.text]
 	_knobs.use.text = use_text
 	_knobs.jump.text = "Up" if heli else "Brake" if driving else "Jump"
 	_knobs.down.visible = heli
 	_ready_hint = use_ready
 	_knobs.fire.visible = classic; _knobs.weapon_next.visible = classic and not tank
+	_knobs.duty.visible = duty
+	_knobs.duty.text = "Sleigh" if not driving and Game.magic.on() and not Game.duty.on() else "Work"
 	_knobs.horn.visible = driving and not heli; _knobs.radio.visible = driving
 	_knobs.turret_l.visible = tank; _knobs.turret_r.visible = tank
-	if before != [_knobs.use.text, _knobs.jump.text, _ready_hint, _knobs.horn.visible, _knobs.fire.visible, _knobs.turret_l.visible]: queue_redraw()
+	if before != [_knobs.use.text, _knobs.jump.text, _ready_hint, _knobs.horn.visible, _knobs.fire.visible, _knobs.turret_l.visible, _knobs.duty.visible, _knobs.duty.text]: queue_redraw()
 
 func _draw() -> void:
 	var font := get_theme_default_font()

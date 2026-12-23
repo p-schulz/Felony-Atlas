@@ -15,11 +15,18 @@ public:
 	godot::Ref<OsmMap> map;                     // keeps the graph alive
 	std::unique_ptr<TrafficSim> sim;
 
-	// options: motorcycles, scooters (shares, 0), bicycles (per km, 0), parked (boxes), seed, vehicle_density, ped_density, jaywalk, warmup, focus_x, focus_y, focus_r, size
+	// options: motorcycles, scooters (shares, 0), bicycles (per km, 0), jams (off), parked (boxes), seed, vehicle_density, ped_density, jaywalk, warmup, focus_x, focus_y, focus_r, size
 	bool setup(const godot::Ref<OsmMap> &m, const godot::Dictionary &options);
 	int step(double dt) { const int n = sim ? sim->step(dt) : 0; prune(); return n; }
 	double alpha() const { return sim ? sim->alpha() : 1; }
 	void set_focus(double x, double y, double r, double r_in) { if (sim) sim->set_focus(x, y, r, r_in); }
+	// Shares of the usual traffic and people, by the hour; what is out of sight changes first.
+	void set_density(double cars, double walkers) { if (sim) { sim->o.vehicle_density = cars; sim->o.ped_density = walkers; } }
+	// Closes the block at (x, y) to traffic: { line, gates: [{ x, y, h, yaw }] }, or {} if that
+	// would leave someone without a way.
+	godot::Dictionary close_street(double x, double y, double least, double most);
+	void open_streets() { if (sim) sim->open_all(); }
+	godot::Array jams(double least) const;                                       // [{ level, line }]
 	void reseed() { if (sim) { sim->reseed(); prune(); } }
 	void set_size(double k) { if (sim && k > 0) sim->set_size(k); }
 	void close_seats(double x, double y, double r) { if (sim) sim->close_seats(x, y, r); }
@@ -28,6 +35,13 @@ public:
 	int rail_count() const { return sim && sim->rail ? int(sim->rail->cars.size()) : 0; }
 	godot::TypedArray<CarBody> vehicles_near(double x, double y, double r);
 	godot::TypedArray<CarBody> rail_near(double x, double y, double r);          // copies
+	// The train a car of rail_near belongs to: { id, class, v, dwell, cars, derailed, struck, at_end },
+	// empty when it is gone.
+	godot::Dictionary train(int id);
+	int train_of(double x, double y, double h, double reach) const;               // 0: none
+	void drive_train(int id, bool hand, double lever, int turn, bool glued);
+	bool turn_train(int id) { Train *T = sim && sim->rail ? sim->rail->find(id) : nullptr; return T && sim->rail->turn_round(*T); }
+	void retire_train(int id) { if (Train *T = sim && sim->rail ? sim->rail->find(id) : nullptr) { T->hand = false; T->dying = true; T->fade = 12; } }
 	godot::TypedArray<PedBody> peds_near(double x, double y, double r);
 	void remove_vehicle(const godot::Ref<CarBody> &c) { if (sim && c.is_valid() && c->sim) { Vehicle *v = c->sim; c->agent_gone(); v->handle = nullptr; cars.erase(v->id); sim->remove_vehicle(v); } }
 	void remove_ped(const godot::Ref<PedBody> &p) { if (sim && p.is_valid() && p->sim) { Walker *w = p->sim; p->agent_gone(); w->handle = nullptr; people.erase(w->id); sim->remove_ped(w); } }
@@ -65,6 +79,12 @@ public:
 	void build_signals(const godot::Ref<OsmMap> &map);
 	void update(const godot::Ref<OsmTraffic> &traffic, double alpha, const godot::Ref<CarSet> &standing, const godot::TypedArray<CarBody> &extra_cars, const godot::TypedArray<PedBody> &extra_peds);
 	int count(const godot::String &pool) const;
+	// The last seconds, to be looked at again: what was drawn near the player, 20 times a second.
+	// watch() before update(); at: where the player is. replay() draws the moment `back` seconds
+	// ago and returns where the player was.
+	void watch(double now, const godot::Vector3 &at, bool on);
+	double replay_length() const { return tape.size() < 2 ? 0 : tape.back().t - tape.front().t; }
+	godot::Vector3 replay(double back);
 	// How many vehicles get real lights, and which one is the player's (or null).
 	void set_native(int most, const godot::Ref<CarBody> &own) { v.native = most; mine = own; v.own = own.is_valid() ? own->b : nullptr; }
 	godot::PackedFloat32Array lights() const { godot::PackedFloat32Array a; a.resize(int64_t(v.lights.size())); if (!v.lights.empty()) std::memcpy(a.ptrw(), v.lights.data(), v.lights.size() * 4); return a; }
@@ -75,6 +95,10 @@ protected:
 private:
 	godot::Ref<godot::MultiMesh> mesh[AgentView::POOLS];
 	int cap[AgentView::POOLS] = {};
+	struct Limp { Person p; Ragdoll r; };
+	struct Shot { double t = 0; godot::Vector3 at; std::vector<Body> cars; std::vector<Person> people; std::vector<Limp> limp; };
+	std::deque<Shot> tape;
+	bool due = false;                           // this frame goes on the tape
 	godot::Ref<CarBody> mine;
 	void upload(int p);
 };

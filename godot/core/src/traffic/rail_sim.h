@@ -41,6 +41,11 @@ struct Train {
 	std::set<std::string> served;
 	std::vector<RailHist> hist;
 	const char *why = "";
+	// At the player's hand: what the lever says (-1 .. 1), which way at the next switch (1 left,
+	// -1 right), and what came of it.
+	bool hand = false, glued = false, derailed = false, at_end = false;
+	double lever = 0, struck = 0;               // struck: m/s at which it ran into another train
+	int turn = 0;
 };
 
 class RailSim {
@@ -53,6 +58,8 @@ public:
 	RailSim(const RailGraph &R, int seed, double density);
 	void step(double dt, const std::vector<Obstacle> &road);
 	void update_cars();
+	Train *find(int id) { for (auto &T : trains) if (T->id == id) return T.get(); return nullptr; }
+	bool turn_round(Train &T);                  // the driver walks to the other end
 
 private:
 	struct LinePoint { double x, y, h, tx, ty, d; };
@@ -74,7 +81,8 @@ private:
 	LinePoint pos_on(int li, int dir, double s) const;
 	void trail_push(Train &T, double x, double y, double h);
 	bool blocked(const Train &T, double r) const;
-	bool next_of(int li, int dir, RailStep &out);
+	void drive(Train &T, double dt);
+	bool next_of(int li, int dir, RailStep &out, const Train *hand = nullptr);
 	bool against(int li, int dir) const { return locks[li] && locks[li] != dir; }
 	Line ahead(Train &T, double dist, bool reserve, std::vector<StopAt> *stops);
 	double first_hit(const Line &line, const std::vector<Obstacle> &obs, double w, double w_on) const;

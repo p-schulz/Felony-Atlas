@@ -248,7 +248,7 @@ These were open. They are defaults, not verdicts; change them if you disagree.
 
 ## Achievements and cheats
 
-- 22 achievements, each unlocks a cheat: the whole list is in [achievements.md](achievements.md). `scripts/game/feats.gd` holds both tables, the counts and the switches; the game calls
+- 49 achievements, each unlocks a cheat: the whole list is in [achievements.md](achievements.md). `scripts/game/feats.gd` holds both tables, the counts and the switches; the game calls
   `Game.feats.note(id)` where something happens and asks `Game.feats.on(cheat)` where it matters. Kept in `user://achievements.cfg`, for all worlds together.
 - The card that slides in (`scripts/ui/toast.gd`) waits its turn and does not cover "Job done" or "Wasted". Menu pages ACHIEVEMENTS and CHEATS; what is still locked says how to get it.
 - Super punch goes past the usual limit of a blow (`Feats.launch`): 68 m down a free street in the test, against 3 m.
@@ -330,6 +330,42 @@ These were open. They are defaults, not verdicts; change them if you disagree.
 - Portraits: `node tools/make-faces.mjs` draws `godot/assets/faces/<key>.png` for every character of `story.json`. The files
   need mipmaps (set in their `.import`). A painted PNG can replace any of them.
 
+## An open world: the fourteen mechanics
+
+The plan with the reasons is in [mechanics-plan.md](mechanics-plan.md); all of it is built. What is worth knowing beyond it:
+
+- Everything new hangs on `Game`: `route`, `witness`, `blocks`, `duty`, `finds`, `stunts`, `holdup`, `trade`, `turf`. `Classic.update` calls
+  those that need the classic mode. People of theirs are `Classic.Unit`s among `others`, with a `side_of` that says who they are;
+  `Classic.CIVIL` lists the sides that never shoot.
+- Duties, rampages and attacks on a business are jobs (`Game.jobs.job.kind`: `duty`, `rampage`, `defend`), so there is one job at a time.
+- `Turf` gives real districts to the five factions if a map has five that are large enough. Otherwise ten centres divide it.
+  The same city always gives the same owners.
+- Police know a place, a car and a jacket (`Classic.known`, `known_car`, `known_jacket`), not the player.
+- Numbers that are first guesses: robbery `Holdup.CASH`, business `Trade.PAYS` and `RAID`, buyer `Trade.WORTH`, breath `PlayerBody`, chance of witnesses `Witness.luck`.
+- Pictures of a situation: `tests/shot.gd` with `scene=taxi|fire|block|ramp|package|skull|rob|turf|call`.
+
+## The city follows its map (city-plan.md)
+
+- `places.json` in the package (`core/src/gen/pois.cpp`, read by `Atlas`): stations, cameras, banks, sights, stops, shops with hours, and `below`: tunnels.
+  Packages without it, so every world made earlier, get made-up places. The two Stuttgart packages were baked again.
+- **Rules:** `Cameras` (speed and surveillance), hours in `Places`, real police stations and hospitals. **Rails:** `Ride`; the lever goes to `RailSim` (`drive_train`).
+  **News:** `News` collects, `ui/paper.gd` prints; `Rhythm` sets traffic and people by hour; `Animals`.
+- **Money:** `Vans`, `Goods` (price per good, district and day), `Fuel` (off by default). **For the player:** `Sights`, `ui/photo.gd` with a tape of 12 s from `OsmAgentView`, `Daily`, a home address when a world is made.
+- **Traffic:** `TrafficSim` keeps a level of jam per street (option `jams`, off by default for the parity check) and closes blocks (`close_street`); `Events` uses that. **Power:** `War`, `Crew`, `Endless` (missions from parts, told by `Story`), `Heist`.
+- **Climbing:** `PlayerBody._wall`: Jump in front of a wall up to 21 m with a roof on top. **Trailers:** `Trailers`; back up to one to couple, the horn lets go. Vans and lorries take a vehicle behind them on the rope with the horn.
+- **Below:** `Below` and `core/src/world/below.cpp`. A field of distances to the wall, made when somebody first goes down. `WalkGrid` hands every question about a height under -40 m to it, so
+  walking, bullets and bodies need no code of their own. Towns without tunnels get sewers under the main streets.
+
+## Christmas magic
+
+- `santa()` in `core/src/traffic/agents.h` decides who is one (2 % by id, only in Christmas mode); the view dresses them, `PedBody.is_santa` tells the script.
+  `Classic.knockdown` is the one place everybody falls over in, so fists, shots, blasts and bumpers all count.
+- `scripts/game/magic.gd`: kept with the world, works while Christmas mode is on. No damage to the player, their vehicle or any sleigh, no drowning; arrest still works.
+  Deep water returns the driver to the surface; the vehicle stays down there.
+- The sleigh is a "heli" with `service` 9: same flight, own model (`sleigh_model.gd`), bells for a rotor. Called with the work button on foot. No room beside
+  the player: it appears in the air with them in it. Left in the air it flies home.
+- The present cannon is endless, throws in an arc onto what is aimed at and works from the sleigh. The "all weapons" cheat leaves it out.
+
 ## Not verified: needs a real machine
 
 Everything so far ran in a container without a graphics card. In this order:
@@ -340,7 +376,7 @@ Everything so far ran in a container without a graphics card. In this order:
    (Options > Picture > Lamps > Nearest is the way out). Compare side by side with
    `web/play.html` (serve `web/` with any static server). The colour grade of the Compatibility renderer was
    matched by eye in software rendering.
-2. **Feel of the new things:** crash strength and spin, how far bodies fly, weapon damage, mission difficulty and time limits. All
+2. **Balance of the open world:** what things pay and cost, how fast heat rises in a robbery, how often roadblocks come. Then the older ones: crash strength and spin, how far bodies fly, weapon damage, mission difficulty and time limits. All
    numbers are first guesses (`crash.gd`, `weapons.gd` `LIST`, `story.json`). Then mouse aim, turning circle, camera. The numbers equal the original; only a person can say more.
 3. **Gamepad:** `godot/scripts/player/gamepad.gd` was only checked for its logic.
 4. **A phone:** install the APK, look at frame rate, memory, touch layout, the back button, the time to build a 600 m map.
@@ -361,4 +397,4 @@ Everything is on the branch `claude/blissful-mendel-yly3xq`. Start with:
 godot --headless --path godot res://tests/tests.tscn
 ```
 
-It should end with `491 checks, 0 failed`. Then open the editor, press F5 and go through the list above.
+It should end with `673 checks, 0 failed`. Then open the editor, press F5 and go through the list above.

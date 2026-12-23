@@ -28,7 +28,32 @@ Each achievement unlocks one cheat. They belong to the player, not to a world
 | Warning shots | Fire 500 shots. | **Explosive bullets** | Keep your distance. | on / off |
 | Domino theory | 3 vehicles explode within 10 seconds. | **Blow up all cars** | All within 60 m. Move away first. | once per press |
 | Get to the chopper | Fly a helicopter. They stand on roofs. | **Spawn a helicopter** | It lands next to you. If there is room. | once per press |
-| Sleeping with the fishes | Drown. Nobody here can swim. | **Walk on water** | It carries you, and your car. Do not switch it off out there. | on / off |
+| Sleeping with the fishes | Drown. Nobody here can swim for long. | **Walk on water** | It carries you, and your car. Do not switch it off out there. | on / off |
+| Keep the change | Bring 5 fares where they want to go. | **Right of way** | Your horn clears the road. Physically. | on / off |
+| Public servant | 10 patients, wanted drivers and fires. | **Spawn a fire engine** | Water included. If there is room. | once per press |
+| Nothing personal | Rob 3 shops. | **Fast till** | Shops hand over the money at twice the speed. | on / off |
+| Small business owner | Buy a business. | **Hourly rent** | Your businesses pay by the hour. | on / off |
+| Wish list | Bring the buyer a complete list. | **Rainbow paint** | Your vehicle cannot decide on a colour. | on / off |
+| Seepferdchen | Swim 100 m. | **Gills** | Swim as long as you like. | on / off |
+| Return to sender | Find 10 hidden packages. | **Moon gravity** | Everything you do takes longer to come down. | on / off |
+| Air mail | Land 5 stunt jumps. | **Hopping car** | The handbrake makes your car jump. | on / off |
+| Anger management | Pass a rampage. | **Triple damage** | Every weapon hits three times as hard. | on / off |
+| The number is not available | Stop 3 calls to the police. | **Forgettable face** | The police only know you from up close. | on / off |
+| Smile | Get flashed by a speed camera. | **Unreadable plates** | Speed cameras photograph you in vain. | on / off |
+| Off the timetable | Take the lever of a tram. | **Sticky rails** | No tram derails under you. Speed is a matter of opinion. | on / off |
+| Landlord | Take over a district. | **Company** | Two people who work for nothing. Until tomorrow. | once per press |
+| Not alone | Hire someone. | **Loyal to a fault** | Your crew is hard to put down. | on / off |
+| Reliable | Finish 10 missions that are not in the story. | **Tougher clients** | Missions outside the story: five steps harder and dearer. | once per press |
+| Withdrawal | Rob a bank. | **The key to the vault** | Van and tools for the next bank, at no cost. | once per press |
+| Naughty list | Knock over a Santa Claus at Christmas. | **Santa's sleigh** | Four reindeer, one sleigh, right next to you. | once per press |
+| Mind the gap | Go down into the underground or the sewers. | **The mole** | Straight down to the nearest tunnel, wherever you are. | once per press |
+| In tow | Couple a trailer, or take a vehicle on the rope. | **On holiday** | A caravan, right next to you. | once per press |
+| Long vehicle | Tow something for 5 km. | **Heavy duty** | Whatever you tow weighs nothing. | on / off |
+| Up the wall | Climb 60 m of walls. | **Suction cups** | You climb three times as fast, and as high as you like. | on / off |
+| Standstill | Nothing moves on five streets at once. | **Car-free Sunday** | No other cars. Emergency services excepted. | on / off |
+| Tourist | Photograph 10 sights. | **Teleport** | To the marker on the city map. It does not hurt. | once per press |
+| Cash on the road | Open an armoured van. | **Money bags** | Three of them, at your feet. Someone will miss them. | once per press |
+| Import, export | Earn $2,000 by trading goods. | **Deep pockets** | You carry as much as a van. | on / off |
 | Nothing left to do | Get all the other achievements. | **Earthquake** | Everyone around you falls over. | once per press |
 
 Notes:

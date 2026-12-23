@@ -36,6 +36,30 @@ func _draw() -> void:
 		for q in poly: uv.append((q - area.position) / area.size)
 		for i in poly.size(): poly[i] = c + (poly[i] - c).rotated(turn)
 		draw_colored_polygon(poly, Color.WHITE, uv, Game.world.minimap)
+	if Game.below.on():
+		draw_circle(c, R, Color(0.03, 0.03, 0.04, 0.78))
+		for l in Game.below.lines:
+			for i in l.size() - 1:
+				var a := (Vector2(l[i].x - p.x, p.y - l[i].y) * s).rotated(turn)
+				var b := (Vector2(l[i + 1].x - p.x, p.y - l[i + 1].y) * s).rotated(turn)
+				var cut := Geometry2D.segment_intersects_circle(a, b, Vector2.ZERO, R - 3.0)
+				if a.length() < R - 3.0 or cut >= 0.0:
+					var back := Geometry2D.segment_intersects_circle(b, a, Vector2.ZERO, R - 3.0)
+					draw_line(c + (a if a.length() < R - 3.0 else a.lerp(b, cut)), c + (b if b.length() < R - 3.0 else b.lerp(a, maxf(back, 0.0))), Color("7d97b8"), 5.0)
+	for d in Game.below.doors:
+		var at := (Vector2(d.x - p.x, p.y - d.y) * s).rotated(turn)
+		if at.length() < R - 5.0: draw_rect(Rect2(c + at - Vector2(3, 3), Vector2(6, 6)), Color("0f9a4d") if Game.below.on() else Color("2f7de0"))
+	var goal := Game.route.goal()
+	if goal and Game.route.path.size() > 1:
+		var way := PackedVector2Array()
+		for q in Game.route.path:
+			way.append(c + (Vector2(q.x - p.x, p.y - q.y) * s).rotated(turn))
+			if way[-1].distance_to(c) > R * 2.5: break
+		var disc := PackedVector2Array()
+		for i in 32: disc.append(c + Vector2.from_angle(i * TAU / 32) * (R - 3.0))
+		for l in Geometry2D.intersect_polyline_with_polygon(way, disc):
+			draw_polyline(l, Color(0, 0, 0, 0.6), 5.5, true)
+			draw_polyline(l, goal.color, 3.0, true)
 	var dot := func(x: float, y: float, col: Color, r: float) -> void:
 		var d := (Vector2(x - p.x, p.y - y) * s).rotated(turn)
 		if d.length() < R - 2: draw_circle(c + d, r, col)
@@ -76,6 +100,7 @@ func _draw() -> void:
 	_pin(Vector2(j.booth_at.x - p.x, p.y - j.booth_at.y) * s, Color("ffd040") if j.state == "ringing" and blink else Color("2f7d6d"), 4.5, true)
 	var t := j.target()
 	if t and not t.booth and not t.has("hidden"): _pin(Vector2(t.x - p.x, p.y - t.y) * s, Game.hex(t.color), 6.0, false)
+	if Game.route.marker != Vector2.INF: _pin(Vector2(Game.route.marker.x - p.x, p.y - Game.route.marker.y) * s, CityMap.MARK, 5.0, false)
 	var arrow := PackedVector2Array()
 	for q: Vector2 in [Vector2(10, 0), Vector2(-6, 6), Vector2(-3, 0), Vector2(-6, -6)]: arrow.append(c + q.rotated(turn - p.yaw))
 	draw_colored_polygon(arrow, Color("ff7a1a"))

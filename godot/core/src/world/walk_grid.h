@@ -8,6 +8,7 @@
 // Posts, trunks and barriers are exact shapes in a hash, not raster cells.
 #pragma once
 #include "../util/jsmath.h"
+#include "below.h"
 #include <cstdint>
 #include <string>
 #include <unordered_map>
@@ -47,6 +48,7 @@ struct Shape {
 class WalkGrid {
 public:
 	double half = 0, cell = 1;
+	Below below;                           // answers for everything under Below::EDGE
 	int n = 0;
 	std::vector<float> top, low, block, ov_low, ov_top, obj_top;
 	std::vector<uint8_t> paved, foot_only;

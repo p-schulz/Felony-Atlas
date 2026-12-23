@@ -6,6 +6,7 @@ Top-down sandbox. Real cities. Poor judgement.</p>
 <p align="center">
 <a href="https://github.com/p-schulz/Felony-Atlas/releases"><b>Download</b></a> ·
 <a href="#features">Features</a> ·
+<a href="#the-full-list">The full list</a> ·
 <a href="#the-story">Story</a> ·
 <a href="#controls">Controls</a> ·
 <a href="#play-it">Play it</a> ·
@@ -30,7 +31,7 @@ it. The streets, houses, trams and trees are the real ones. It starts in Stuttga
 </tr>
 <tr>
 <td><img src="docs/images/snow.jpg" alt="Vans in the snow, with ruts and drifts on the road"><br>
-<b>Weather</b><br>Rain, fog, storm and snow. The snow gets ruts where people drive. Somebody spent real time on this. There is also a Christmas switch.</td>
+<b>Weather</b><br>Rain, fog, storm and snow. The snow gets ruts where people drive. Somebody spent real time on this. There is also a Christmas switch. [It does things](#christmas).</td>
 <td><img src="docs/images/rain.jpg" alt="Cars in the rain at night"><br>
 <b>Day and night</b><br>The sun goes down, the neon comes on, the puddles do their thing. Every game needs puddles now. It's the law.</td>
 </tr>
@@ -46,26 +47,172 @@ it. The streets, houses, trams and trees are the real ones. It starts in Stuttga
 <td><img src="docs/images/menu.jpg" alt="The options menu in the style of the 1990s"><br>
 <b>A menu from 1996</b><br>Fat pixels, bevelled steel, its own tune. Not ironic. Well, slightly.</td>
 </tr>
+<tr>
+<td><img src="docs/images/citymap.jpg" alt="The city map with a route, districts tinted in the colours of the factions"><br>
+<b>The whole city, on paper</b><br>With a route. The colours show whose streets they are. The city council was not asked.</td>
+<td><img src="docs/images/robbery.jpg" alt="A robbery: the owner of a shop with raised hands"><br>
+<b>Withdrawals without a card</b><br>Stay longer, get more. The police work on the same principle.</td>
+</tr>
+<tr>
+<td><img src="docs/images/underground.jpg" alt="A yellow tram in a tunnel, the player next to the track"><br>
+<b>What is under it</b><br>The real tunnels, with the real entrances. Good for losing the police. Less good for standing on the track.</td>
+<td><img src="docs/images/paper.jpg" alt="A newspaper with a headline about a stolen tram"><br>
+<b>The press</b><br>Every morning, about what you did yesterday. They get the numbers right, which is annoying.</td>
+</tr>
+<tr>
+<td><img src="docs/images/festival.jpg" alt="A street closed for a festival, with striped stalls, from above"><br>
+<b>Street festivals</b><br>The street is closed, the traffic isn't happy. Markets, demonstrations and roadworks do the same without the music.</td>
+<td><img src="docs/images/caravan.jpg" alt="A red car with a caravan"><br>
+<b>Somebody else's holiday</b><br>Couple a caravan, drive off, sleep in it. Reversing is left to you.</td>
+</tr>
+<tr>
+<td><img src="docs/images/santa.jpg" alt="Pedestrians dressed up as Santa Claus next to the player"><br>
+<b>Santa, repeatedly</b><br>Two pedestrians in a hundred, at Christmas. You know what you have to do. You shouldn't, but you know.</td>
+<td><img src="docs/images/sleigh.jpg" alt="The player flies a red sleigh with four reindeer over the snowy city"><br>
+<b>The consequences</b><br>A sleigh, four reindeer and a cannon for presents. Crime has never been this seasonal.</td>
+</tr>
 </table>
 
-**Other stuff, in no particular order**
+### The full list
 
-- **Any town.** Yours too. Results depend on how bored your local mappers were.
+Sorted, because the old list wasn't.
+
+<p align="center">
+<a href="#the-city">City</a> ·
+<a href="#weather-and-light">Weather and light</a> ·
+<a href="#getting-around">Getting around</a> ·
+<a href="#on-foot">On foot</a> ·
+<a href="#public-transport-and-below">Transport and below</a> ·
+<a href="#weapons-and-damage">Weapons</a> ·
+<a href="#police">Police</a> ·
+<a href="#crime">Crime</a> ·
+<a href="#honest-work-and-money">Work and money</a> ·
+<a href="#factions-and-story">Factions</a> ·
+<a href="#people-and-street-life">Street life</a> ·
+<a href="#things-to-find">Things to find</a> ·
+<a href="#christmas">Christmas</a> ·
+<a href="#looks-sound-and-settings">Settings</a>
+</p>
+
+#### The city
+
+- **Any town.** Yours too, built from OpenStreetMap. Results depend on how bored your local mappers were.
+- **Your address.** Type it in, start there. The commute is gone at last.
 - **Worlds are saved.** The lamp post you flattened on Tuesday is still flat on Friday.
-- **Weapons.** Fists, baseball bat, flamethrower, rocket launcher. There is a tank. I'm not telling you where. The game will.
-- **Helicopters.** Parked on flat roofs you can actually reach, by stairs or over a bridge. At heat four the police bring their own. With a searchlight. And, at five, a rifle.
-- **Boats.** Speedboats and rowing boats, at every shore with enough water. The police don't have one. They wait on the bank, looking disappointed.
-- **Water is wet now.** Walk, jump or drive in and you drown. Nobody here can swim. There is an achievement for it, of course.
-- **Car radio.** Several stations, your own music, and a police band that gets more nervous the worse you behave.
-- **Motorcycles, bicycles, e-scooters.** Pedestrians ride the scooters as well. On the pavement. At you. As in real life.
-- **Cyclists who stop at red.** I know. Suspend your disbelief.
-- **Street races.** Three rivals, nobody closed the road. Bicycles are allowed. That's on you.
-- **Breakable street furniture.** Benches, bins, food stands, bus shelters. If it's on the pavement, it's optional.
+- **Real shops, real opening hours.** It's Germany. On Sundays you rob nobody.
+- **Red tiled roofs, stairs to the top, bridges between them.** Over a thousand stairs in Stuttgart alone. Fire safety finally paid off.
 - **Lit windows have rooms behind them.** With tenants who go to bed at some point. You can't go in. It's just nice to know.
-- **Achievements.** 24 of them. Each one unlocks a cheat, so crime does pay, eventually. [The list](docs/achievements.md), if you like spoilers.
-- **Trees with leaves.** And branches. Nine kinds. They lose them in autumn if you tell them to.
-- **A camera that turns with you.** Press F. You can see yourself between tall houses now. So can the police.
+- **Trees with leaves.** And branches. Nine kinds, some in planters. They lose the leaves in autumn if you tell them to.
+- **Breakable street furniture.** Benches, bins, food stands, bus shelters. If it's on the pavement, it's optional.
+- **A city map with navigation.** Press M, click somewhere, and the way there follows the actual streets. In a crime game.
+- **Sights.** The real ones. Photograph them for money. Technically this is education.
+
+#### Weather and light
+
+- **Rain, fog, storm and snow.** Puddles collect, wheels leave ruts, boots leave prints.
+- **Day and night.** With neon, headlights, street lamps, and rush hours at the hours you'd expect.
+- **Seasons for the trees.** Blossom, autumn colours, sticks.
+
+#### Getting around
+
+- **Cars, vans, lorries, buses.** They have gears, they dent, they catch fire. Any of them can be yours. That's the premise.
+- **Motorcycles, bicycles, e-scooters.** You fall off. It hurts your dignity only.
+- **Helicopters.** On flat roofs you can actually reach, by stairs or over a bridge.
+- **Boats.** Speedboats and rowing boats, at every shore with enough water.
+- **A tank.** I'm not telling you where. The game will.
+- **Trailers and caravans.** Back up, couple, drive off. You can sleep in the caravan. Somebody else had plans for it.
+- **Towing.** Vans and lorries take the car behind them on the rope. Whose car is not checked.
+- **Crashes with mass.** Cars push cars into cars. Then smoke, then fire, then a lesson about distance.
+- **Fuel.** Optional. For people who find crime too relaxing.
+- **Street races.** Three rivals, nobody closed the road. Bicycles are allowed. That's on you.
+
+#### On foot
+
+- **Climbing.** Up to 21 metres, by drainpipe. Health and safety has left the project.
+- **Swimming.** About 60 metres of it. After that you drown. There is an achievement for it, of course.
+- **Falling over.** Proper ragdolls, including yours.
+
+#### Public transport and below
+
+- **Trams and trains.** Buy a ticket, don't buy a ticket, or take the lever. The replacement bus will be along shortly.
+- **Overhead wires.** On real masts, along the real lines. The first car has a pantograph. Someone will notice.
+- **The underground.** The actual tunnels, with the actual entrances. The police don't follow you down. The trains don't stop for you either.
+- **Sewers.** For towns without tunnels. Sorry.
+
+#### Weapons and damage
+
+- **Ten of them.** Fists, baseball bat, pistol, submachine gun, shotgun, assault rifle, Molotov, grenade, rocket launcher, flamethrower. Alphabetical order was not considered.
+- **Body armour and first aid.** Lying around the city, as in no city ever.
+- **Shooting from the wheel.** Pistol and submachine gun. The rocket launcher didn't fit through the window.
+
+#### Police
+
+- **Five levels of heat.** From a patrol car to a you problem.
+- **They have a memory.** They look where they last saw you, for the car and the jacket they saw. Change both and you are a stranger.
+- **Roadblocks and a helicopter.** From heat four. With a searchlight. And, at five, a rifle.
+- **Speed cameras.** At the real spots. With the real speed limits. You wanted realism.
+- **Surveillance cameras.** They saw that. They can also be shot, which they see too.
+- **Witnesses.** Pedestrians call it in, film it, or hit back. Nobody saw it? Didn't happen.
+- **Real stations and hospitals.** That's where you wake up after "Busted" and "Wasted".
+
+#### Crime
+
+- **Shop robberies.** Walk up with a gun. The money comes slowly, the police don't. One owner in four has a gun as well.
+- **Banks, in stages.** Look around, find a crew, a car, a way in and a way out. The way out is the part people forget.
+- **Armoured vans.** They drive around with money. You see where this is going.
+- **Goods.** Buy cheap in one district, sell in another. Prices change daily. It's an MBA, but honest.
+- **A man who wants three cars.** Particular ones. In one piece. Scratches are deducted.
+
+#### Honest work and money
+
+- **Taxi, ambulance, police, fire engine.** Get in, press Caps Lock, do the job. It pays worse than crime. Also realistic.
+- **Businesses.** Buy a bar. It pays every night, until someone from another faction comes to redecorate.
+- **Garages.** Repair, and paint in a colour the police haven't met yet.
+- **Gun shops, clothes, food, pharmacies.** At least one pharmacy is always open. As in real life, it's the other one.
+- **Safe houses with a wardrobe** and room for two cars. More than most flats in Stuttgart.
+
+#### Factions and story
+
+- **Three acts, 19 missions, two endings.** [More below](#the-story).
+- **Standing.** Five factions remember what you did. It decides who still calls.
+- **Turf.** They share the real districts. Be nice and they wave. Be yourself and they shoot.
+- **Gang wars.** Streets change owners. Also yours, while you're away buying a sandwich.
+- **A crew.** Two people who shoot at what you shoot at. They want to be paid.
+- **Missions that don't end.** The phone keeps ringing. Forever. Sounds like a job.
+
+#### People and street life
+
+- **Traffic with rules.** Lights, right of way, bus stops, cyclists who stop at red. I know. Suspend your disbelief.
+- **Traffic jams.** They spread. They have causes. You are usually one of them.
+- **Pedestrians on e-scooters.** On the pavement. At you.
+- **Paramedics.** One time in four. If the ambulance is stuck, they run.
+- **Festivals, markets, demonstrations, roadworks.** Streets close, stalls go up. Guess which one lasts longest.
+- **Dogs, pigeons, foxes.** You cannot hurt them. We checked what the internet would say.
+- **A newspaper.** Every morning, about what you did. They never print your side.
+
+#### Things to find
+
+- **Hidden packages, stunt ramps, rampages.** 20, some, and 5 per city. You know the drill. It's 2001 somewhere.
+- **A task of the day.** The same one for everybody. Days in a row pay more. Yes, we know how that works.
+- **Achievements.** 49 of them. Each one unlocks a cheat, so crime does pay, eventually. [The list](docs/achievements.md), if you like spoilers.
+- **Cheats.** 49 as well. Never wanted, super punch, a fire engine out of nowhere.
+- **Photo mode and replay.** The last twelve seconds, from the angle where it looked intended.
+
+#### Christmas
+
+- **Two pedestrians in a hundred are Santa.** While the Christmas switch is on. Hit one, by whatever means, and you get his magic.
+- **A sleigh with four reindeer.** Caps Lock on foot, or the Sleigh button. It flies.
+- **A present cannon.** Endless. Gift-wrapped. It explodes.
+- **Nothing hurts you or the sleigh** until Christmas is switched off. The police can still arrest you. They have no sense of occasion.
+
+#### Looks, sound and settings
+
+- **Car radio.** Five stations, your own music, and a police band that gets more nervous the worse you behave.
+- **Comic words.** With an off switch.
+- **Three cameras.** Straight down, tilted, or tilted and turning with you (F). You can see yourself between tall houses now. So can the police.
+- **Contrast, saturation, shade, glow, retro pixels, blood.** Sliders and switches. Knock yourself out.
 - **Roads too narrow?** Shrink all cars and people to as little as half their size. We don't judge.
+- **Keyboard, mouse, gamepad, touch.** The whole game, menus included.
 - **English and German.** Es gibt keine Ausrede.
 
 ## The story
@@ -89,6 +236,9 @@ the phone stops ringing. This is considered realistic.
 | Jump, handbrake | Space | Jump, Brake |
 | Helicopter up, down | Space, Shift | Up, Down |
 | Choose a weapon | 1 to 0 | Arms |
+| City map | M | Map |
+| Work: taxi, ambulance, police, fire | Caps Lock | Work |
+| Call the sleigh, on foot | Caps Lock | Sleigh |
 | Radio, horn | I, H | Radio, Horn |
 | Menu | Escape | Menu |
 

@@ -100,7 +100,8 @@ static func ashore(c: CarBody) -> Vector3:
 	return Vector3.INF
 
 # ---------- frame ----------
-func at_sea() -> bool: return Game.player.car != null and is_boat(Game.player.car.type)
+func aboard() -> bool: return Game.player.car != null and is_boat(Game.player.car.type)
+func at_sea() -> bool: return aboard() or Game.player.swim
 func update(dt: float) -> void:
 	var p := Game.player
 	_look -= dt
@@ -124,12 +125,12 @@ func draw(dt: float) -> void:
 	for i in Game.parked.size():
 		var c := Game.parked.at(i)
 		if is_boat(c.type): now[c] = true
-	if at_sea(): now[p.car] = true
+	if aboard(): now[p.car] = true
 	for c: CarBody in _views.keys(): if not now.has(c): _views[c].queue_free(); _views.erase(c)
 	for c: CarBody in now:
 		if not _views.has(c): _views[c] = BoatModel.new(c.type); add_child(_views[c])
 		_views[c].show_at(c, c == p.car, p.steer if c == p.car else 0.0)
-	_lamp.visible = at_sea() and Game.world.night > 0.15 and not Game.world.semantic and not p.car.wreck
+	_lamp.visible = aboard() and Game.world.night > 0.15 and not Game.world.semantic and not p.car.wreck
 	if _lamp.visible:
 		var at := World.to_godot(p.x + cos(p.yaw) * p.car.L * 0.45, p.y + sin(p.yaw) * p.car.L * 0.45, p.h + 1.1)
 		_lamp.look_at_from_position(at, at + Vector3(cos(p.yaw), -0.14, -sin(p.yaw)))
@@ -140,7 +141,7 @@ func _trace(dt: float) -> void:
 	var p := Game.player
 	for q in _trail: q.t += dt
 	while _trail and _trail[0].t > WAKE: _trail.pop_front()
-	if at_sea() and not p.car.wreck:
+	if aboard() and not p.car.wreck:
 		var c := p.car
 		var u := Vector2.from_angle(p.yaw)
 		var v := p.speed()

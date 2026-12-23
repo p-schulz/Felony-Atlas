@@ -57,12 +57,12 @@ if (!args.web) {
   writeFileSync(join(dir, 'opts'), JSON.stringify({ name, title, lat: m.lat, lon: m.lon, half, country: m.countryCode, smooth: +(args.smooth ?? 10), more_stairs: +(args.stairs ?? 1), earthworks: +(args.earthworks ?? 1), ridged_roofs: +(args.ridges ?? 1) }));
   execFileSync(godot, ['--headless', '--path', fileURLToPath(new URL('../godot', import.meta.url)), '-s', 'res://tests/generate.gd', '--', join(dir, 'map'), join(dir, 'opts'), join(dir, 'out')]);
   const get = n => ({ name: n, data: readFileSync(join(dir, 'out', n)) }), manifest = get('manifest.json');
-  files = [manifest, ...JSON.parse(manifest.data).tiles.map(t => get(t.file)), ...['features', 'objects', 'traffic', 'districts'].map(n => get(n + '.json'))];
+  files = [manifest, ...JSON.parse(manifest.data).tiles.map(t => get(t.file)), ...['features', 'objects', 'traffic', 'districts', 'places'].map(n => get(n + '.json'))];
   R.traffic = trafficFromJSON(files.find(f => f.name === 'traffic.json').data.toString());
   rmSync(dir, { recursive: true });
 }
 const put = (n, data) => files.push({ name: n, data });
-log(`${files.length - 5} tiles`);
+log(`${files.length - 6} tiles`);
 
 const O = args.web ? R.objects ?? {} : JSON.parse(files.find(f => f.name === 'objects.json').data.toString());
 if (!args['no-images']) {

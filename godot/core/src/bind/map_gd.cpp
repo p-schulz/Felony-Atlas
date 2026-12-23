@@ -562,6 +562,34 @@ Dictionary OsmMap::lane(int i) const {
 	o["x"] = s.x; o["y"] = s.y; o["h"] = s.h; o["yaw"] = s.yaw; o["name"] = s.street >= 0 ? String::utf8(d.streets[s.street].c_str()) : String();
 	return o;
 }
+double OsmMap::speed_limit(double x, double y) const {
+	double best = 5, v = 0;
+	if (d.has_traffic) for (const Path &p : d.graph.paths) {
+		if (p.kind == Path::Other || p.pts.size() < 6 || jhypot(p.pts[0] - x, p.pts[1] - y) > p.len + best) continue;
+		for (size_t i = 0; i + 5 < p.pts.size(); i += 3) {
+			const double dx = p.pts[i + 3] - p.pts[i], dy = p.pts[i + 4] - p.pts[i + 1], l2 = dx * dx + dy * dy;
+			const double t = l2 > 0 ? std::min(1.0, std::max(0.0, ((x - p.pts[i]) * dx + (y - p.pts[i + 1]) * dy) / l2)) : 0;
+			const double e = jhypot(p.pts[i] + dx * t - x, p.pts[i + 1] + dy * t - y);
+			// Bends inside a junction are slower than the street they belong to.
+			if (e < best - (p.kind == Path::Conn ? 1.5 : 0)) { best = e; v = p.vmax; }
+		}
+	}
+	return v * 3.6;
+}
+PackedVector2Array OsmMap::street_route(double ax, double ay, double bx, double by, bool walk) const {
+	PackedVector2Array o;
+	if (!d.has_traffic) return o;
+	auto way = walk ? d.roads.walk(d.graph, ax, ay, bx, by) : std::vector<NavPoint>();
+	if (way.empty()) way = d.roads.route(d.graph, ax, ay, bx, by);
+	for (const NavPoint &p : way) o.push_back(Vector2(float(p.x), float(p.y)));
+	return o;
+}
+Dictionary OsmMap::street_ahead(double x, double y, double yaw, double dist) const {
+	Dictionary o;
+	const Streets::Spot s = d.has_traffic ? d.roads.ahead(d.graph, x, y, yaw, dist) : Streets::Spot();
+	if (s.ok) { o["x"] = s.x; o["y"] = s.y; o["h"] = s.h; o["yaw"] = s.yaw; }
+	return o;
+}
 PackedFloat32Array OsmMap::walk_nodes() const {
 	PackedFloat32Array o;
 	const auto &n = d.graph.ped_nodes;
@@ -590,6 +618,40 @@ PackedByteArray OsmMap::block_mask() const {
 	for (int j = 0; j < g.n; j++) for (int i = 0; i < g.n; i++) {
 		const size_t k = size_t(j) * g.n + i;
 		w[size_t(g.n - 1 - j) * g.n + i] = g.block[k] > -INFINITY || g.ov_top[k] > -INFINITY || g.obj_top[k] > -INFINITY ? 255 : 0;
+	}
+	return out;
+}
+// Under the streets. segs: ax, ay, bx, by, half the width; starts: x, y of the entrances.
+bool OsmMap::below_build(const PackedFloat64Array &segs, const PackedFloat64Array &starts) {
+	std::vector<Below::Seg> s;
+	for (int i = 0; i + 4 < segs.size(); i += 5) s.push_back({ segs[i], segs[i + 1], segs[i + 2], segs[i + 3], segs[i + 4] });
+	d.grid.below.build(d.grid.half, s, std::vector<double>(starts.ptr(), starts.ptr() + starts.size()));
+	return !d.grid.below.lamps.empty();
+}
+Array OsmMap::below_mesh(const Array &rails) const {
+	std::vector<std::vector<double>> r;
+	for (int i = 0; i < rails.size(); i++) { const PackedVector2Array l = rails[i]; r.emplace_back(); for (const Vector2 &p : l) { r.back().push_back(p.x); r.back().push_back(p.y); } }
+	Array out;
+	for (const BelowMesh &m : d.grid.below.mesh(r)) {
+		PackedVector3Array p, n;
+		PackedColorArray c;
+		const int k = int(m.pos.size() / 3);
+		p.resize(k); n.resize(k); c.resize(k);
+		for (int i = 0; i < k; i++) { p[i] = Vector3(m.pos[i * 3], m.pos[i * 3 + 1], m.pos[i * 3 + 2]); n[i] = Vector3(m.nrm[i * 3], m.nrm[i * 3 + 1], m.nrm[i * 3 + 2]); c[i] = Color(m.col[i * 4], m.col[i * 4 + 1], m.col[i * 4 + 2], 1); }
+		Array a;
+		a.resize(Mesh::ARRAY_MAX);
+		a[Mesh::ARRAY_VERTEX] = p; a[Mesh::ARRAY_NORMAL] = n; a[Mesh::ARRAY_COLOR] = c;
+		out.push_back(a);
+	}
+	return out;
+}
+// The main streets, for sewers under them where there are no tunnels.
+Array OsmMap::main_streets(int rank) const {
+	Array out;
+	for (const Path &p : d.graph.paths) if (p.kind != Path::Other && p.rank >= rank) {
+		PackedVector2Array l;
+		for (size_t i = 0; i + 2 < p.pts.size(); i += 3) l.push_back(Vector2(p.pts[i], -p.pts[i + 1]));
+		if (l.size() > 1) out.push_back(l);
 	}
 	return out;
 }
@@ -637,6 +699,10 @@ void OsmMap::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("take_areas"), &OsmMap::take_areas);
 	ClassDB::bind_method(D_METHOD("block_mask"), &OsmMap::block_mask);
 	ClassDB::bind_method(D_METHOD("lines", "kind"), &OsmMap::lines);
+	ClassDB::bind_method(D_METHOD("below_build", "segs", "starts"), &OsmMap::below_build);
+	ClassDB::bind_method(D_METHOD("below_mesh", "rails"), &OsmMap::below_mesh);
+	ClassDB::bind_method(D_METHOD("below_wall", "x", "y"), &OsmMap::below_wall);
+	ClassDB::bind_method(D_METHOD("main_streets", "rank"), &OsmMap::main_streets);
 	ClassDB::bind_method(D_METHOD("tracks", "side"), &OsmMap::tracks);
 	ClassDB::bind_method(D_METHOD("begin", "half"), &OsmMap::begin);
 	ClassDB::bind_method(D_METHOD("set_materials", "materials", "groups"), &OsmMap::set_materials);
@@ -679,7 +745,10 @@ void OsmMap::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("nav_free", "x", "y"), &OsmMap::nav_free);
 	ClassDB::bind_method(D_METHOD("lane_count"), &OsmMap::lane_count);
 	ClassDB::bind_method(D_METHOD("near_lane", "x", "y", "r", "named"), &OsmMap::near_lane, DEFVAL(false));
+	ClassDB::bind_method(D_METHOD("street_route", "ax", "ay", "bx", "by", "walk"), &OsmMap::street_route, DEFVAL(false));
+	ClassDB::bind_method(D_METHOD("street_ahead", "x", "y", "yaw", "dist"), &OsmMap::street_ahead);
 	ClassDB::bind_method(D_METHOD("lane", "index"), &OsmMap::lane);
+	ClassDB::bind_method(D_METHOD("speed_limit", "x", "y"), &OsmMap::speed_limit);
 	ClassDB::bind_method(D_METHOD("signs"), &OsmMap::signs);
 	ClassDB::bind_method(D_METHOD("take_shrubs"), &OsmMap::take_shrubs);
 	ClassDB::bind_method(D_METHOD("take_planters"), &OsmMap::take_planters);

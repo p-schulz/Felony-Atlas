@@ -25,7 +25,7 @@ func _ready() -> void:
 	main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	main.set_process(false)
-	for t: String in ["live"] if only == "live" else ["packages", "textures", "daylight", "weather", "drive", "small", "start", "enter", "jobs", "combat", "medics", "police", "tank", "heli", "water", "poles", "props", "bikes", "places", "race", "feats", "plants", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "traffic", "input", "look", "size", "ui", "worlds", "sound", "maker"]:
+	for t: String in ["live"] if only == "live" else ["packages", "textures", "daylight", "weather", "drive", "small", "start", "enter", "jobs", "combat", "medics", "police", "search", "duty", "finds", "tank", "heli", "water", "poles", "props", "bikes", "places", "trade", "rules", "rails", "news", "money", "extras", "streets", "power", "load", "below", "santa", "race", "feats", "plants", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "traffic", "input", "look", "size", "ui", "worlds", "sound", "maker"]:
 		if only and t not in only.split(",") and t != "start": continue
 		var t0 := Time.get_ticks_msec()
 		var f := failed
@@ -157,14 +157,15 @@ func t_small() -> void:
 	ok(side[0] > 3.0 and side[1] > side[2] and side[2] > side[3] and side[3] > 0.5 and side[5] < 0.1, "a slope beside the ramp", side)
 	ok(absf(m.height(-190.0, -256.0, 50.0, 1.0) - 8.0) < 0.4, "the roof is clear of the wire", m.height(-190.0, -256.0, 50.0, 1.0))
 	DirAccess.remove_absolute(path)
-	# Waking up where the world began, not in the wall beside the phone.
+	# Waking up in front of a hospital, not in the wall beside the phone.
 	await main.world.load_map("res://maps/stuttgart-small.fmap")
 	main.start({ "seed": 5 }); main.menu.visible = false
-	var from := pt(Game.player)
+	var bed := Game.places.nearest("clinic")
+	var from := Vector2(bed.x, bed.y)
 	Game.player.stand(from.x + 30.0, from.y, Game.player.h, 0.0)
 	Game.classic.bust("knockout"); run(4.0)
 	var q := Game.player
-	ok(not Game.classic.frozen() and pt(q).distance_to(from) < 1.0 and Jobs.roomy(Game.map, q.x, q.y, q.h), "waking up at the start in Stuttgart", [from, pt(q)])
+	ok(not Game.classic.frozen() and pt(q).distance_to(from) < 11.0 and Jobs.roomy(Game.map, q.x, q.y, q.h), "waking up at a hospital in Stuttgart", [from, pt(q)])
 	ok(Jobs.roomy(Game.map, Game.jobs.booth_front.x, Game.jobs.booth_front.y, Game.jobs.booth_h), "room in front of the phone")
 	var roofs := Game.helis.pads
 	ok(roofs.size() >= 3 and roofs.all(func(r: Dictionary) -> bool: return Helis.flat(Game.map, r.x, r.y, r.h)), "helicopters on roofs in Stuttgart", roofs)
@@ -284,7 +285,8 @@ func t_combat() -> void:
 	k.hurt_player(500.0)
 	ok(k.frozen() and k.stats.knockouts == 1, "knocked out")
 	run(3.0)
-	ok(not k.frozen() and k.health == 100.0 and pt(p).distance_to(Vector2(Game.jobs.start.x, Game.jobs.start.y)) < 3.0, "back at the start")
+	var bed := Game.places.nearest("clinic")
+	ok(not k.frozen() and k.health == 100.0 and pt(p).distance_to(Vector2(bed.x, bed.y)) < 11.0, "back from the hospital")
 func t_medics() -> void:
 	await fresh()
 	var p := Game.player
@@ -316,7 +318,7 @@ func t_medics() -> void:
 	ok(seen.has("walk") and seen.has("help") and seen.has("carry") and seen.has("leave"), "they help and take the body along", seen.keys())
 	ok(m._next == 3, "nobody else is sent within half a minute", m._next)
 	# Now and then the traffic makes a wreck of the ambulance; that ends their visit too.
-	ok(m.teams.is_empty() and (van.wreck or not Game.parked.has(van)) and k.others.is_empty(), "and drive off", [team.phase, team.t, van.wreck])
+	ok(m.teams.is_empty() and (van.wreck or not Game.parked.has(van)) and k.others.all(func(u: Classic.Unit) -> bool: return u.side_of != "medic"), "and drive off", [team.phase, team.t, van.wreck])
 	Medics.chance = 0.0
 	# On its way the ambulance may have knocked over what other tests look for.
 	await main.world.load_map("res://maps/test-town.fmap")
@@ -334,6 +336,121 @@ func t_police() -> void:
 	k.heat = 1.0; k.seen = 30.0
 	run(12.0)
 	ok(k.heat < 1.0, "heat cools", k.heat)
+## What the police know, who tells them, and streets they close.
+func t_search() -> void:
+	await fresh()
+	var k := Game.classic
+	var p := Game.player
+	var r := Game.route
+	r.set_marker(Vector2(p.x + 120.0, p.y + 90.0))
+	ok(r.path.size() > 2 and r.length > 120.0, "a way to the marker", [r.path.size(), r.length])
+	r.forget(); r.update()
+	Game.witness.luck = 0.0
+	k.crime("knockdown", p.x, p.y)
+	ok(k.level() == 0 and k.known == Vector2.INF, "nobody saw it, nobody comes", k.heat)
+	Game.witness.luck = 1.0
+	var one: PedBody = Game.traffic.peds_near(p.x, p.y, 200.0)[0]
+	p.stand(one.x + 8.0, one.y, one.h, 0.0)
+	Game.witness.start(one, "call", "knockdown", 0.6, pt(p))
+	run(14.0, none, func() -> bool: return k.level() >= 1)
+	ok(k.level() == 1, "a witness called", k.heat)
+	k.heat = 2.0; k.seen = 30.0
+	k.changed(2)
+	ok(k.heat == 1.0 and k.reach() == (Classic.CLOSE if p.mode == PlayerBody.FOOT else Classic.FAR), "other clothes", [k.heat, k.reach()])
+	k.changed(1)
+	ok(k.heat == 0.0, "and another car: nobody")
+	var l := Game.jobs.lanes()
+	var made := false
+	for i in range(0, l.size(), 7):
+		var q := l[i]
+		p.stand(q.x, q.y, q.h, q.yaw)
+		if p.mode == PlayerBody.FOOT: p.enter(Game.new_car("car", q.x, q.y, q.h, q.yaw, 0x223344, -77))
+		p.car.place(q.x, q.y, q.h, q.yaw); p.x = q.x; p.y = q.y; p.h = q.h; p.yaw = q.yaw
+		if Game.blocks.set_up(80.0): made = true; break
+	ok(made, "a roadblock")
+	Game.blocks._burst(p.car)
+	ok(p.car.flat, "flat tyres")
+	Game.blocks.clear(); k.police.clear(); k.heat = 0.0
+func t_duty() -> void:
+	await fresh()
+	var k := Game.classic
+	var p := Game.player
+	var d := Game.duty
+	var found := {}
+	for i in Game.parked.size():
+		var c := Game.parked.at(i)
+		if Duty.of(c) and not found.has(Duty.of(c)): found[Duty.of(c)] = c
+	ok(found.size() == 4, "taxi, ambulance, police car and fire engine are parked", found.keys())
+	var go := func(x: float, y: float, h: float) -> void:
+		var c := p.car
+		p.x = x; p.y = y; p.h = h; p.vx = 0.0; p.vy = 0.0; c.place(x, y, h, p.yaw)
+	for what: String in found:
+		var c: CarBody = found[what]
+		Game.parked.erase(c)
+		var q: Dictionary = Game.jobs.lanes()[40]
+		c.place(q.x, q.y, q.h, q.yaw)
+		p.enter(c)
+		k.heat = 0.0; k.health = 100.0
+		var had := Game.money
+		d.toggle()
+		ok(d.kind == what and Game.jobs.state == "active", "on duty: " + what, [d.phase, Duty.of(p.car), Game.jobs.state, k.heat, main.hud._note.text])
+		if not d.on(): p.exit(false); continue
+		if what in ["taxi", "medic"]:
+			go.call(d.goal.x, d.goal.y, d.goal.h)
+			run(12.0, Intent.parked(), func() -> bool: return d.phase == "bring")
+			ok(d.phase == "bring", "someone got in: " + what, d.phase)
+			if d.phase == "bring": go.call(d.goal.x, d.goal.y, d.goal.h); run(3.0, Intent.parked(), func() -> bool: return d.streak == 1)
+		elif what == "police":
+			run(1.0, Intent.parked())
+			k.damage(d.one.car, Classic.max_hp(d.one.car) * 0.7)
+			run(1.0, Intent.parked(), func() -> bool: return d.streak == 1)
+		else:
+			go.call(d.goal.x, d.goal.y, d.goal.h)
+			for i in 40:
+				if d.streak: break
+				if d.fires: k.aim = Vector2(d.fires[0].x, d.fires[0].y)
+				run(0.5, Intent.parked(), func() -> bool: d.hose(); return d.streak == 1)
+			k.aim = Vector2.INF
+		ok(d.streak == 1 and Game.money > had, "paid: " + what, [d.streak, Game.money - had, k.heat, d.fires, pt(p), d._jet])
+		if d.on(): d.toggle()
+		ok(not d.on() and Game.jobs.state == "idle", "off duty: " + what)
+		c.v = 0.0; p.vx = 0.0; p.vy = 0.0
+		if p.exit(false) == null: p.car = null; p.mode = PlayerBody.FOOT
+## Ramps, packages, rampages.
+func t_finds() -> void:
+	await fresh()
+	var k := Game.classic
+	var p := Game.player
+	var f := Game.finds
+	ok(f.packages.size() == Finds.COUNT and f.skulls.size() == Finds.SKULLS, "packages and skulls are hidden", [f.packages.size(), f.skulls.size()])
+	var had := Game.money
+	p.stand(f.packages[0].x, f.packages[0].y, f.packages[0].z, 0.0); run(1.0)
+	ok(f.got.size() == 1 and Game.money == had + Finds.CASH, "a package", f.got)
+	p.stand(f.skulls[0].x, f.skulls[0].y, f.skulls[0].z, 0.0); run(0.6)
+	ok(not f.run.is_empty() and Game.weapons.current == "smg", "a rampage begins", f.run)
+	k.health = 100.0
+	for i in 40:
+		if f.run.is_empty(): break
+		k.health = 100.0
+		run(0.5, none)
+		for u in f._gang.duplicate(): k.shot(u, p.x, p.y, 2.0)
+	ok(f.won.size() == 1 and Game.jobs.state != "active" and Game.weapons.current != "smg", "and is passed", [f.run, f.won])
+	Game.jobs.state = "idle"; k.heat = 0.0
+	var s := Game.stunts
+	print("  %d ramps" % s.ramps.size())
+	ok(s.ramps.size() >= 1, "ramps")
+	if s.ramps.is_empty(): return
+	var r := s.ramps[0]
+	var u := Vector2.from_angle(r.yaw)
+	var c := Game.new_car("car", r.x - u.x * 16.0, r.y - u.y * 16.0, r.h, r.yaw, 0x223344, -78)
+	p.enter(c); p.vx = u.x * 19.0; p.vy = u.y * 19.0
+	var gas := Intent.new(); gas.up = true
+	var top := 0.0
+	var flew := false
+	for i in 90:
+		main.advance(1.0 / 30.0, gas)
+		top = maxf(top, p.h - r.h); flew = flew or p.hang
+	ok(flew and top > 1.6 and s.best > 9.0, "a jump over it", [flew, top, s.best])
 func t_tank() -> void:
 	await fresh()
 	var k := Game.classic
@@ -380,7 +497,7 @@ func t_water() -> void:
 		ok(m.wet(p.x, p.y) > 0 and absf(p.h) < 0.4 and not c.wreck, "and stays on the water", [p.h, c.hp])
 		# In the middle there is no way out.
 		p.vx = 0.0; p.vy = 0.0
-		if Boats.ashore(c) == Vector3.INF: main.use(); ok(p.car == c, "nobody gets out far from the shore")
+		if Boats.ashore(c) == Vector3.INF: main.use(); ok(p.car == null and p.swim, "far from the shore there is only the water"); p.breath = 1.0; main.use(); ok(p.car == c, "and the way back into the boat")
 		c.place(land.x, land.y, 0.0, c.yaw); p.stand(land.x, land.y, land.z, 0.0); Game.parked.add(c)
 	Game.feats.active.clear()
 	# On foot, by car, with a jump.
@@ -391,15 +508,24 @@ func t_water() -> void:
 		k.health = 100.0; k.down = ""
 		p.stand(spot.x, spot.y, 0.0, spot.z)
 		if how == "jump": p.jump()
+		p.breath = 0.05
 		if how == "car":
 			var c := Game.new_car("car", spot.x - cos(spot.z) * 4.0, spot.y - sin(spot.z) * 4.0, 0.0, spot.z, 0x3a6ad0, -90)
 			p.enter(c); p.vx = cos(spot.z) * 12.0; p.vy = sin(spot.z) * 12.0
 			into = Intent.new(); into.up = true
-		run(6.0, into, func() -> bool: return k.frozen())
+		run(9.0, into, func() -> bool: return k.frozen())
 		ok(k.down == "drowned", how + ": the water takes them", [p.soak, p.h, k.down])
 		run(4.0)
 		ok(not k.frozen() and p.soak == 0.0 and m.wet(p.x, p.y) == 0, "and they wake up on land", [pt(p), p.h])
 	ok(Game.feats.done.has("drown"), "for which there is an achievement")
+	# In and out again.
+	p.stand(spot.x, spot.y, 0.0, spot.z); p.breath = 1.0
+	into = Intent.new(); into.move = Vector2.from_angle(spot.z)
+	run(5.0, into)
+	ok(p.swim and p.breath > 0.6 and p.breath < 0.95 and m.wet(p.x, p.y) == 1 and not k.frozen(), "swimming", [p.breath, p.swim])
+	into.move = -into.move
+	run(12.0, into, func() -> bool: return not p.swim)
+	ok(not p.swim and m.wet(p.x, p.y) == 0 and p.soak == 0.0, "and back on land", [pt(p), p.h])
 	Game.feats.active.water = true
 	p.stand(spot.x, spot.y, 0.0, spot.z)
 	into = Intent.new(); into.move = Vector2.from_angle(spot.z)
@@ -602,6 +728,9 @@ func t_bikes() -> void:
 	ok(run(5.0, null, func() -> bool: return not Game.tumble.active) and not Game.map.blocked(p.x, p.y, p.h), "and up again")
 	run(1.0)
 	ok(absf(bike.roll) > 1.2, "it lies on its side", bike.roll)
+	# The motorcycle may have blown up under them: back from the hospital first.
+	run(6.0, null, func() -> bool: return not Game.classic.frozen())
+	p.stand(0.0, 0.0, 0.0, 0.0)
 	# E-scooters among the people; one is steered over the player: down, up, no harm.
 	Game.paused = false
 	var riders := 0
@@ -639,6 +768,513 @@ func _pick_option(part: String) -> bool:
 	var o: Array = Game.story.asking.get("options", [])
 	for i in o.size(): if part in o[i]: Game.story.choose(i); return true
 	return false
+## What the real map says: limits, cameras, stations, opening hours.
+func t_rules() -> void:
+	ok(Atlas.open_at([[600, 1200], [], [], [], [], [1320, 1560], []], 0, 660.0) and not Atlas.open_at([[600, 1200], [], [], [], [], [], []], 1, 660.0), "open by day")
+	ok(Atlas.open_at([[], [], [], [], [], [1320, 1560], []], 6, 60.0), "and past midnight")
+	await fresh()
+	var p := Game.player
+	var k := Game.classic
+	var c := Game.cameras
+	var some: bool = not Game.world.city.is_empty()
+	ok(c._radars() >= 1 and c.eyes.size() > c._radars(), "cameras hang about", [some, c.eyes.size(), c._radars()])
+	var e: Cameras.Eye = c.eyes.filter(func(o: Cameras.Eye) -> bool: return o.radar)[0]
+	p.enter(Game.new_car("car", e.x + 3.0, e.y, e.h, 0.0, 0xffffff, -77))
+	p.vx = e.limit / 3.6 + 9.0; k.on = true
+	c.update(0.01)
+	ok(c.owed == 260 and k.level() == 0, "flashed, and a bill for 32 km/h", [c.owed, e.limit])
+	c.owed = 990; e.rest = 0.0; c.update(0.01)
+	ok(k.level() >= 1, "too many bills", k.heat)
+	c.smash(e); c.owed = 0; e.rest = 0.0; c.update(0.01)
+	ok(c.owed == 0 and c.capture().broken.size() == 1, "a broken one sees nothing")
+	# Surveillance.
+	k.heat = 0.0; k.known = Vector2.INF; p.exit(false)
+	e = c.eyes.filter(func(o: Cameras.Eye) -> bool: return not o.radar)[0]
+	p.stand(e.x + 1.0, e.y, e.h, 0.0); Game.witness.luck = 0.0
+	k.crime("knockdown", p.x, p.y)
+	ok(c._reports.size() == 1 and k.level() == 0, "recorded")
+	for i in 40: c.update(0.1)
+	ok(k.level() >= 1, "and reported", k.heat)
+	c.smash(e); k.heat = 0.0
+	ok(c.watching(e.x + 0.5, e.y, e.h) != e, "blind")
+	# Hours.
+	var q := Game.places.nearest("clothes")
+	q.hours = Atlas.usual("FASHION")
+	Game.world.day = 7; Game.world.set_hour(12.0)
+	ok(not Game.places.is_open(q) and Atlas.opens(q.hours).ends_with(Daylight.clock_text(9.0)), "closed on Sunday", Atlas.opens(q.hours))
+	ok(Game.places.list.any(func(o: Dictionary) -> bool: return o.kind == "medic" and Game.places.is_open(o)), "one pharmacy is on duty")
+	p.stand(q.x, q.y, q.h, 0.0); Game.money = 0
+	Game.places.use()
+	ok(_pick_option("Break in") and Game.holdup.night, "one can break in", Game.story.asking)
+	run(6.0, none, func() -> bool: k.police.clear(); k.health = 100.0; return false)
+	ok(Game.money > 100 and k.level() >= 1, "it pays, loudly", [Game.money, k.heat])
+	Game.holdup.clear(); k.heat = 0.0; k.police.clear(); Game.world.day = 1
+	# Stations.
+	ok(Game.places.nearest("station") and Game.places.nearest("clinic"), "a police station and a hospital")
+	k.bust("arrest"); run(3.2)
+	q = Game.places.nearest("station")
+	ok(Vector2(p.x - q.x, p.y - q.y).length() < 11.0, "let go in front of the station", [p.x - q.x, p.y - q.y])
+	p.stand(q.x, q.y, q.h, 0.0); c.owed = 70; Game.money = 100
+	Game.places._enter(q)
+	ok(_pick_option("Pay the bills") and c.owed == 0 and Game.money == 30, "bills are paid there", Game.money)
+## Trams: along with them, and at the lever.
+func t_rails() -> void:
+	await fresh()
+	var p := Game.player
+	var r := Game.ride
+	var ids := {}
+	for c: CarBody in Game.traffic.rail_near(0, 0, 900.0): if c.h > -1.0: ids[Game.traffic.train_of(c.x, c.y, c.h, 1.0)] = c
+	ids.erase(0)
+	ok(ids.size() >= 1, "trains", ids.size())
+	# The shortest: a long one may still have its end beyond the edge of the map.
+	var id: int = ids.keys().reduce(func(a: int, b: int) -> int: return a if Game.traffic.train(a).cars.size() * Game.traffic.train(a).cars[0].L <= Game.traffic.train(b).cars.size() * Game.traffic.train(b).cars[0].L else b)
+	var c: CarBody = ids[id]
+	p.stand(c.x, c.y, c.h, 0.0)
+	Game.classic.on = true
+	r.board(id, true, true)
+	ok(r.on() and p.mode == PlayerBody.CAR and Game.classic.level() >= 0, "at the lever")
+	var up := Intent.new(); up.up = true
+	var from := pt(p)
+	run(0.2, up)
+	if Game.traffic.train(id).at_end: Game.traffic.turn_train(id); run(0.1); from = pt(p)
+	run(4.0, up)
+	ok(p.speed() > 2.0 and pt(p).distance_to(from) > 5.0, "it goes", [p.speed(), pt(p).distance_to(from)])
+	# All of it on the map: beyond the edge there is no other end.
+	run(20.0, up, func() -> bool: return Game.traffic.train(id).cars.all(func(q: CarBody) -> bool: return q.out < 1.2 and maxf(absf(q.x), absf(q.y)) < Game.world.half - 12.0) or Game.traffic.train(id).at_end)
+	var stop := Intent.new(); stop.down = true
+	run(6.0, stop, func() -> bool: return p.speed() < 0.05)
+	var cars: Array = Game.traffic.train(id).cars
+	var tail: CarBody = cars[-1]
+	var at := Vector2(tail.x, tail.y)
+	var yaw := p.yaw
+	ok(Game.traffic.turn_train(id), "to the other end")
+	run(0.1)
+	ok(pt(p).distance_to(at) < 1.5 and absf(absf(angle_difference(p.yaw, tail.yaw)) - PI) < 0.2, "facing back", [pt(p).distance_to(at), yaw, p.yaw])
+	run(3.0, up)
+	ok(p.speed() > 1.5, "and off again", p.speed())
+	run(6.0, stop, func() -> bool: return p.speed() < 0.05)
+	main.use()
+	ok(not r.on() and p.mode == PlayerBody.FOOT and not Game.map.blocked(p.x, p.y, p.h), "out")
+	r.board(id, false, false)
+	ok(r.on() and not r.driving, "as a passenger")
+	var kept: Dictionary = Game.save.capture()
+	ok(not kept.cars.any(func(q: Dictionary) -> bool: return q.get("mine", false)), "a tram is not kept as a car")
+	r.leave(true)
+	# From stop to stop.
+	var stops := Game.places.list.filter(func(q: Dictionary) -> bool: return q.kind == "stop")
+	ok(stops.size() >= 2, "stops", stops.size())
+	p.stand(stops[0].x, stops[0].y, stops[0].h, 0.0); Game.money = 10; Game.classic.heat = 0.0
+	Game.places._enter(stops[0])
+	ok(Game.story.asking.options.size() >= 1, "a timetable")
+	r.travel(stops[0], stops[1])
+	ok(Game.money == 7 and pt(p).distance_to(Vector2(stops[1].x, stops[1].y)) < 11.0, "there")
+## The newspaper, the hours of the day, dogs and pigeons.
+func t_news() -> void:
+	await fresh()
+	var n := Game.news
+	n.note("people", 7); n.note("robber")
+	n.update(0.1)
+	ok(n.paper.is_empty(), "nothing before midnight")
+	Game.world.day = 2; n.update(0.1)
+	ok("{" not in n.paper.head and n.paper.items.size() == 5 and n.fresh, "a front page", n.paper)
+	var kept := n.capture()
+	Game.news = News.new(); Game.news.restore(kept)
+	ok(Game.news.paper.head == n.paper.head, "kept")
+	main.read_paper()
+	ok(main.paper.visible, "it opens"); main.paper.close()
+	Game.world.day = 1
+	Game.world.set_hour(3.0)
+	var night := Rhythm.cars()
+	Game.world.set_hour(17.0)
+	ok(night < 0.4 and Rhythm.cars() > 1.2, "rush hour and night", [night, Rhythm.cars()])
+	Game.world.set_hour(13.0)
+	ok(is_equal_approx(Rhythm.cars(), 1.0), "noon as ever")
+	# Animals.
+	var a := Game.animals
+	for q: PedBody in Game.traffic.peds_near(0, 0, 900.0).slice(0, 60):
+		Game.player.stand(q.x, q.y, q.h, 0.0)
+		for i in 3: a._look = 0.0; a.update(0.05)
+		if a.dogs and a.flocks: break
+	ok(a.dogs.size() + a.flocks.size() > 0, "animals about", [a.dogs.size(), a.flocks.size()])
+	var d := Animals.Beast.new()
+	var p := Game.player
+	d.x = p.x + 3.0; d.y = p.y; d.h = p.h; d.mode = Animals.MAD; d.t = 9.0; d.size = 0.9
+	a.dogs.append(d); Game.classic.on = true; Game.classic.health = 100.0
+	run(3.0)
+	ok(Game.classic.health < 100.0, "an angry dog bites", Game.classic.health)
+## Christmas: Santas, and what they leave.
+func t_santa() -> void:
+	await fresh()
+	var p := Game.player
+	var k := Game.classic
+	k.on = true
+	var q := PedBody.new()
+	var n := 0
+	for i in 5000: q.id = i; n += int(q.is_santa())
+	ok(n == 0, "nobody out of season", n)
+	Game.world.set_xmas(true)
+	for i in 5000: q.id = i; n += int(q.is_santa())
+	ok(n > 60 and n < 140, "two in a hundred at Christmas", n)
+	# The next pedestrian who is one.
+	var s: PedBody = null
+	for i in 400:
+		for w: PedBody in Game.traffic.peds_near(p.x, p.y, 500.0): if w.is_santa(): s = w
+		if s: break
+		for w: PedBody in Game.traffic.peds_near(p.x, p.y, 500.0).slice(0, 5): Game.traffic.remove_ped(w)
+		Game.traffic.step(0.5)
+	ok(s != null, "one walks by")
+	if s == null: return
+	k.hurt_player(10.0); ok(k.health < 100.0, "before, it hurts")
+	k.knockdown(s, s.x - 1.0, s.y); k.health = 100.0
+	ok(Game.magic.on() and Game.weapons.current == "gift", "magic, and the cannon")
+	k.hurt_player(500.0); ok(k.health == 100.0, "nothing hurts")
+	ok(Game.magic.call_sleigh() and Game.magic.sleigh != null, "the sleigh comes")
+	var c := Game.magic.sleigh
+	if p.car != c: Game.parked.erase(c); p.enter(c)
+	k.damage(c, 1e5, "blast"); ok(not c.wreck and c.burn <= 0.0, "it takes no damage")
+	var i := Intent.new(); i.lift = 1.0
+	for a in 250: p.update(0.02, i, [])
+	ok(p.aloft and p.h > 5.0, "it flies", p.h)
+	k.aim = Vector2(p.x + 12.0, p.y); k.cool = 0.0; k.fire()
+	ok(Game.weapons._thrown.size() == 1, "a present is on its way")
+	for a in 300: Game.weapons._fly(0.02)
+	ok(Game.weapons._thrown.is_empty(), "and arrives")
+	k.aim = Vector2.INF
+	ok(Game.save.capture().magic, "kept with the world")
+	Game.world.set_xmas(false)
+## Under the streets.
+func t_below() -> void:
+	await fresh()
+	var p := Game.player
+	var u := Game.below
+	ok(u.sewer and u.doors.size() >= 2, "sewers, where there is no underground", u.doors.size())
+	var d: Dictionary = u.doors[0]
+	p.stand(d.x, d.y, d.h, 0.0)
+	Game.classic.heat = 3.0
+	ok(u.use() and u.on() and not Game.map.blocked(p.x, p.y, p.h), "down")
+	var seen := 0
+	for q in u.doors: if Game.map.below_wall(q.bx, q.by) > 1.0: seen += 1
+	ok(seen == u.doors.size(), "every door leads there", [seen, u.doors.size()])
+	var i := Intent.new(); i.move = Vector2.from_angle(d.yaw); i.run = true
+	for n in 150: p.update(0.02, i, [])
+	ok(u.on() and Vector2(p.x - d.bx, p.y - d.by).length() > 2.0 and Game.map.below_wall(p.x, p.y) > 0.2, "one walks, and stops at the wall", Vector2(p.x - d.bx, p.y - d.by).length())
+	ok(not Game.classic._sees(p.x + 1.0, p.y), "nobody sees")
+	ok(u._bags.size() > 0, "lost bags", u._bags.size())
+	var s: Dictionary = Game.save.capture()
+	ok(s.player.h > -5.0, "the save is on the surface")
+	p.stand(d.bx, d.by, Below.DEPTH, 0.0)
+	ok(u.use() and not u.on() and not Game.map.blocked(p.x, p.y, p.h), "and up")
+	await main.world.load_map("res://maps/stuttgart-small.fmap"); main.start({ "seed": 5 })
+	ok(not u.sewer and u.doors.size() > 5, "the real one in Stuttgart", u.doors.size())
+	u.dive()
+	p = Game.player
+	ok(u.on(), "down by cheat")
+	var ways := u._rails.filter(func(l: PackedVector2Array) -> bool: return l.size() > 2)
+	ways.sort_custom(func(a: PackedVector2Array, b: PackedVector2Array) -> bool: return a.size() > b.size())
+	var l: PackedVector2Array = ways[0]
+	u._rails = [l] as Array[PackedVector2Array]
+	p.stand(l[1].x, l[1].y, Below.DEPTH, 0.0); u._next = 0.0
+	Game.classic.on = true
+	var h := Game.classic.health
+	for n in 1500:
+		u.update(0.05)
+		if Game.classic.health < h: break
+	ok(Game.classic.health < h, "trains run, and one should not stand there")
+## Trailers, the rope, and walls.
+func t_load() -> void:
+	await fresh()
+	var p := Game.player
+	var l: Dictionary = {}
+	for q in Game.jobs.lanes():
+		var u := Vector2.from_angle(q.yaw)
+		if q.h < 0.5 and range(-14, 40, 3).all(func(d: int) -> bool: return Game.map.nav_free(q.x + u.x * d, q.y + u.y * d)): l = q; break
+	ok(not l.is_empty(), "a straight street")
+	var u := Vector2.from_angle(l.yaw)
+	if Game.traffic: for c: CarBody in Game.traffic.vehicles_near(l.x, l.y, 60.0): Game.traffic.remove_vehicle(c)
+	for type: String in ["trailer", "car"]:
+		var c := Game.new_car("van", l.x, l.y, l.h, l.yaw, 0xffffff, -79)
+		var len: float = Game.VEHICLES[type][1]
+		var d := c.L / 2.0 + len / 2.0 + (0.4 if type == "trailer" else 1.2)
+		var t := Game.new_car(type, l.x - u.x * d, l.y - u.y * d, l.h, l.yaw, 0xffffff, -80)
+		Game.parked.add(t); p.enter(c); c.used = true
+		var tr_ := Game.trailers
+		tr_.update(0.02)
+		if type == "car": ok(tr_.on == null and tr_.horn(), "on the rope")
+		ok(tr_.on == t and not Game.parked.has(t), "coupled: " + type)
+		var up := Intent.new(); up.up = true
+		for i in 150: p.update(0.02, up, []); tr_.update(0.02)
+		ok(Vector2(t.x - l.x, t.y - l.y).dot(u) > 1.0 and Trailers.eye(t).distance_to(Trailers.hitch(p.car)) < 2.4, "it follows", [Vector2(t.x - l.x, t.y - l.y).dot(u), Trailers.eye(t).distance_to(Trailers.hitch(p.car))])
+		tr_.horn()
+		ok(tr_.on == null and Game.parked.has(t), "let go"); Game.parked.erase(t); tr_.clear()
+	# Up a wall.
+	var got := false
+	var spots := Game.jobs._walks
+	for i in spots.size():
+		var q: Dictionary = spots[i]
+		for a in 8:
+			var dir := Vector2.from_angle(a * TAU / 8.0)
+			for s in 100:
+				var at := Vector2(q.x, q.y) + dir * s * 0.4
+				if Game.map.blocked(at.x, at.y, q.h): break
+				p.stand(at.x, at.y, q.h, dir.angle())
+				if p._wall(): got = true; break
+			if got: break
+		if got: break
+	ok(got, "a wall to climb")
+	var h := p.h
+	for i in 700: if p.climbs > 0.0: p.update(0.02, Intent.new(), [])
+	ok(p.climbs == 0.0 and p.h > h + 0.9 and not Game.map.blocked(p.x, p.y, p.h), "on top", [h, p.h])
+	for i in 60: p.update(0.02, Intent.new(), [])
+	ok(p.h > h + 0.9, "and it holds", p.h)
+	ok(p.climbed > 0.9, "counted")
+## Turf wars, a crew, endless work, a bank.
+func t_power() -> void:
+	await fresh()
+	var p := Game.player
+	var k := Game.classic
+	k.on = true
+	var w := Game.war
+	Game.jobs.state = "idle"; Game.jobs._cool = 1e9
+	var q: Dictionary = Game.jobs._walks.filter(func(o: Dictionary) -> bool: return Game.turf.at(Vector2(o.x, o.y)) != "" and o.h < 1.0)[0]
+	p.stand(q.x, q.y, q.h, 0.0)
+	var a := Game.turf.area(pt(p))
+	w.provoke(Game.turf.at(pt(p)), pt(p))
+	ok(w.on() and Game.jobs.job.kind == "war", "a war")
+	for i in 3:
+		w.update(10.0); w.update(10.0)
+		ok(w.fight.units.size() >= 3 and Game.jobs.target().label.length() > 5, "wave", w.fight.units.size())
+		for u: Classic.Unit in w.fight.units: k.others.erase(u)
+	w.update(0.1); w.update(0.1)
+	ok(not w.on() and Game.turf.taken.has(a) and Game.jobs.state == "idle" and Game.turf.at(pt(p)) == "", "won", Game.turf.taken)
+	var had := Game.money
+	Game.world.day += 1; w.update(0.1)
+	ok(Game.money == had + War.RENT, "rent")
+	ok(w.attack(), "they come back"); Game.jobs.fail("x")
+	ok(Game.turf.taken.is_empty() and not w.on(), "and take it")
+	# Crew.
+	Game.jobs.state = "idle"; Game.jobs._cool = 1e9; k.others.clear(); k.police.clear(); k.heat = 0.0
+	Game.money = 1000
+	ok(Game.crew.hire() and Game.money == 700, "hired")
+	var m := Game.crew.list[0]
+	var foe := k.add_gang("garage", m.unit.officer.x + 5.0, m.unit.officer.y, p.h, 0xff0000)
+	foe.awake = true
+	for i in 200: Game.crew.update(0.05); if foe not in k.others: break
+	ok(foe not in k.others or not Game.map.nav_clear(m.unit.officer.x, m.unit.officer.y, foe.officer.x, foe.officer.y), "they shoot")
+	k.others.erase(foe)
+	var c := Game.new_car("car", m.unit.officer.x, m.unit.officer.y + 1.5, p.h, 0.0, 0xffffff, -78)
+	p.enter(c); Game.crew.update(0.05)
+	ok(m.aboard and m.unit not in k.others, "they get in")
+	p.exit(false); Game.crew.update(0.05)
+	ok(not m.aboard and m.unit in k.others, "and out")
+	Game.money = 0; Game.world.day += 1; Game.crew.update(0.05)
+	ok(Game.crew.list.is_empty(), "no pay, no crew")
+	# Every kind of made-up mission can begin here.
+	k.others.clear(); k.police.clear(); k.heat = 0.0; p.stand(q.x, q.y, q.h, 0.0)
+	for kind: String in Endless.ASK:
+		for lvl: int in [0, 12]:
+			Game.endless.level = lvl; Game.jobs.state = "idle"
+			var got := false
+			for i in 4: got = got or Game.story.start(Game.endless.make(kind), true)
+			ok(got, "a mission: " + kind)
+			if got: Game.jobs.target(); Game.jobs.fail("x")
+			k.others.clear()
+	Game.jobs.state = "idle"
+	ok(Game.story.start(Game.endless.make("clear"), true), "one of them")
+	var lvl := Game.endless.level
+	while Game.jobs.state == "active" and Game.jobs.job.steps.size() > 1: Game.jobs.job.steps.pop_back()
+	for u in Game.story._foes: k.others.erase(u)
+	Game.story.update(0.1)
+	ok(Game.jobs.state == "idle" and Game.endless.level == lvl + 1 and not Game.story.done.has("endless"), "done, and harder next time")
+	# The bank.
+	var banks := Game.places.list.filter(func(o: Dictionary) -> bool: return o.kind == "bank")
+	ok(banks.size() > 0, "a bank")
+	var h := Game.heist
+	h.counter(banks[0]); Game.story.choose(0)
+	ok(h.bank == banks[0].id, "looked round")
+	for what: String in ["van", "tools"]:
+		Game.jobs.state = "idle"
+		if h._prep(what): Game.jobs.fail("x")
+		k.others.clear()
+	h.van = true; h.tools = true; Game.jobs.state = "idle"
+	p.stand(banks[0].x, banks[0].y, banks[0].h, 0.0)
+	ok(h.go(banks[0], false), "in")
+	Game.story.update(0.1)
+	for i in 70: Game.story.update(1.0)
+	ok(Game.jobs.job.steps[Game.jobs.job.i].type == "lose_heat" and Game.jobs.job.reward > 4000 and k.level() >= 3, "out, with", Game.jobs.job.get("reward"))
+	k.heat = 0.0; Game.story.update(0.1)
+	var s: Dictionary = Game.jobs.job.steps[Game.jobs.job.i]
+	had = Game.money
+	p.stand(s.x, s.y, s.h, 0.0); Game.story.update(0.1)
+	ok(Game.money > had + 4000 and Game.jobs.state == "idle", "divided", Game.money - had)
+	h.counter(banks[0]); ok(Game.story.asking.is_empty(), "nothing left in it")
+## Closed streets, jams that spread.
+func t_streets() -> void:
+	await fresh()
+	var p := Game.player
+	var e := Game.events
+	ok(e.start("market", 20.0, 900.0), "a street can be closed")
+	ok(e.line.size() > 1 and e.props.size() >= 3 and e.people.size() > 5, "stalls, barriers, people", [e.props.size(), e.people.size()])
+	ok(e.props.filter(func(q: Dictionary) -> bool: return q.what == "barrier").size() >= 1, "barriers")
+	var mid := Vector2(e.at.x, e.at.y)
+	# In the thick of it: where people stand is random.
+	var close := func(u: Classic.Unit) -> int: return e.people.filter(func(o: Classic.Unit) -> bool: return Vector2(o.officer.x - u.officer.x, o.officer.y - u.officer.y).length() < Events.CROWD).size()
+	var crowd: Classic.Unit = e.people[0]
+	for u in e.people: if close.call(u) > close.call(crowd): crowd = u
+	p.stand(crowd.officer.x, crowd.officer.y, e.at.z, 0.0)
+	# Two minutes later nobody has driven in who was not there.
+	var inside := func() -> Array: return Array(Game.traffic.vehicles_near(mid.x, mid.y, 60.0)).filter(func(c: CarBody) -> bool: return range(e.line.size() - 1).any(func(i: int) -> bool: return Geometry2D.get_closest_point_to_segment(Vector2(c.x, c.y), e.line[i], e.line[i + 1]).distance_to(Vector2(c.x, c.y)) < 2.5 and Vector2(c.x, c.y).distance_to(e.line[0]) > 9.0 and Vector2(c.x, c.y).distance_to(e.line[-1]) > 9.0)).map(func(c: CarBody) -> int: return c.id)
+	var early: Array = inside.call()
+	for i in 1500: Game.traffic.step(0.08)
+	ok((inside.call() as Array).all(func(id: int) -> bool: return id in early), "nobody drives in", [early, inside.call()])
+	e._scared = 0.0
+	ok(e.hidden(), "one face of many")
+	var n := e.people.size()
+	var gap := func() -> float: return e.people.reduce(func(q: float, u: Classic.Unit) -> float: return q + Vector2(u.officer.x - p.x, u.officer.y - p.y).length(), 0.0) / maxi(1, e.people.size())
+	var was: float = gap.call()
+	Game.classic.fired = 0.0
+	for i in 200: e.update(0.05)
+	ok(e.people.size() < n or gap.call() > was + 8.0, "they run from shots", [was, gap.call()])
+	e.end()
+	ok(e.props.is_empty() and Game.places.list.all(func(q: Dictionary) -> bool: return not q.id.begins_with("event")), "cleared away")
+	# A lorry across the road.
+	var l: Dictionary = {}
+	for q in Game.jobs.lanes(): if q.h < 1.0 and Vector2(q.x, q.y).length() < 120.0: l = q; break
+	for s: float in [-6.0, -3.0, 0.0, 3.0, 6.0]:
+		var c := Game.new_car("truck", l.x - sin(l.yaw) * s, l.y + cos(l.yaw) * s, l.h, l.yaw + PI / 2, 0xffffff, -900 - int(s)); Game.parked.add(c)
+	p.stand(l.x, l.y + 30.0, l.h, 0.0)
+	Game.traffic.set_external(p.body(), Game.parked, [] as Array[CarBody])
+	for i in 2500: Game.traffic.step(0.08)
+	ok(Game.traffic.jams(0.3).size() > 0, "a jam behind it", Game.traffic.jams(0.05).size())
+## Sights, the replay, the task of the day, one's own address.
+func t_extras() -> void:
+	await fresh({ "head": { "home": [60.0, -40.0] } })
+	var p := Game.player
+	ok(Vector2(p.x - 60.0, p.y + 40.0).length() < 60.0 and Game.places.owned.has("house:home"), "home", pt(p))
+	var l := MapPackage.local({ "lat": 48.7786, "lon": 9.1782 }, 48.7876, 9.1782)
+	ok(absf(l.y - 1000.8) < 1.5 and l.x == 0.0, "0.009 degrees north", l)
+	var s := Game.sights
+	ok(s.list.size() > 0, "something to see", s.list.size())
+	var q: Dictionary = s.list[0]
+	p.stand(q.x, q.y, q.h, 0.0); s._look = 0.0; s.update(0.01)
+	var had := Game.money
+	ok(s.use() and s.seen.size() == 1 and Game.money > had, "photographed")
+	var v: Object = main.view.view
+	v.watch(0.0, Vector3.ZERO, false)
+	p.stand(p.x, p.y, p.h, 0.0)
+	var from := Vector3(p.x, p.y, p.h)
+	for i in 60: v.watch(1000.0 + i * 0.05, from + Vector3(i * 0.1, 0, 0), true); v.update(Game.traffic, 1.0, Game.parked, [] as Array[CarBody], [p.ped] as Array[PedBody])
+	ok(absf(v.replay_length() - 2.95) < 0.1, "the last seconds are kept", v.replay_length())
+	var at: Vector3 = v.replay(1.0)
+	ok(absf(at.x - from.x - 3.9) < 0.15, "and played back", at.x - from.x)
+	var d := Daily.new()
+	d.day = Daily.today(); d.what = "taxi"; d.n = 0; d.done = false; d.row = 0
+	d.note("taxi", 1); d.note("race", 1)
+	ok(d.n == 1 and not d.done, "one of two")
+	had = Game.money
+	d.note("taxi", 1); d.note("taxi", 1)
+	ok(d.done and d.row == 1 and Game.money == had + 400, "paid once", Game.money - had)
+	DirAccess.remove_absolute(Daily.FILE)
+	ok(Daily.LIST.keys().all(func(k: String) -> bool: return Feats.LIST.has(k) or k in ["photo"]), "tasks count what is counted", Daily.LIST.keys().filter(func(k: String) -> bool: return not Feats.LIST.has(k)))
+## Armoured vans, goods with prices, fuel.
+func t_money() -> void:
+	await fresh()
+	var p := Game.player
+	var k := Game.classic
+	k.on = true
+	var made := false
+	for i in 10: made = made or Game.vans.send()
+	ok(made, "an armoured van sets out")
+	var v := Game.vans.van
+	var from := Vector2(v.car.x, v.car.y)
+	for i in 15:        # it may have to wait at a junction first
+		run(2.0)
+		if Vector2(v.car.x, v.car.y).distance_to(from) > 8.0: break
+	ok(Vector2(v.car.x, v.car.y).distance_to(from) > 8.0, "and drives", Vector2(v.car.x, v.car.y).distance_to(from))
+	k.damage(v.car, 400.0, "impact"); Game.vans.update(0.01)
+	ok(Game.vans.bags.size() >= 3 and k.level() >= 1 and Game.vans.van == null, "it opens", [Game.vans.bags.size(), k.heat])
+	var b: Dictionary = Game.vans.bags[0]
+	Game.money = 0; p.stand(b.x, b.y, b.h, 0.0); Game.vans.update(0.01)
+	ok(Game.money >= 180, "a bag", Game.money)
+	k.others.clear(); k.police.clear(); k.heat = 0.0
+	# Goods.
+	var g := Game.goods
+	var all := Game.places.list.filter(func(q: Dictionary) -> bool: return q.kind == "trader")
+	ok(all.size() >= 3, "traders", all.size())
+	var q: Dictionary = all[0]
+	p.stand(q.x, q.y, q.h, 0.0); Game.money = 10000
+	ok(g.room() >= 8, "pockets")
+	g.buy(q, "smokes", 5)
+	ok(g.count() == 5 and Game.money == 10000 - 5 * Goods.rate(q, "smokes"), "bought")
+	var dear: Dictionary = all[1]
+	var there := Goods.rate(dear, "smokes")
+	var had := Game.money
+	g.sell(dear, "smokes")
+	ok(g.count() == 0 and Game.money == had + 5 * there, "sold")
+	g.trader(q)
+	ok(Game.story.asking.options.size() == 5, "a list of prices", Game.story.asking)
+	Game.story.asking = {}
+	ok(range(1, 9).map(func(d: int) -> int: return Goods.rate(q, "watches", d)).max() > 1.3 * range(1, 9).map(func(d: int) -> int: return Goods.rate(q, "watches", d)).min(), "prices move")
+	# Fuel.
+	Settings.put("fuel", true)
+	await fresh()
+	p = Game.player
+	ok(Fuel.on(), "filling stations")
+	var l := Game.jobs.lanes()[0]
+	var c := Game.new_car("car", l.x, l.y, l.h, l.yaw, 0xffffff, -77)
+	p.enter(c); Game.fuel._left[c] = 0.0001
+	var up := Intent.new(); up.up = true
+	run(3.0, up)
+	ok(Game.fuel.empty(c), "dry", Game.fuel.left(c))
+	Settings.put("fuel", false)
+## Robberies, businesses, the buyer and whose streets they are.
+func t_trade() -> void:
+	await fresh()
+	var p := Game.player
+	var k := Game.classic
+	var pl := Game.places
+	var go := func(q: Dictionary) -> void: k.heat = 0.0; k.health = 100.0; p.stand(q.x, q.y, q.h, 0.0)
+	var q := pl.nearest("food")
+	go.call(q); Game.weapons.current = "pistol"; Game.holdup.luck = 0.0
+	var had := Game.money
+	pl.use()
+	ok(_pick_option("Hands up"), "one can rob a shop", Game.story.asking)
+	run(5.5, none, func() -> bool: k.health = 100.0; k.police.clear(); return false)
+	ok(Game.money > had + 40 and k.level() >= 1, "money comes, and the police", [Game.money - had, k.heat])
+	p.stand(Game.jobs.start.x, Game.jobs.start.y, Game.jobs.start.z, 0.0); run(0.2)
+	ok(not Game.holdup.on() and Game.holdup.closed(q), "it is shut afterwards")
+	# A business.
+	q = pl.nearest("firm"); go.call(q); Game.money = Trade.cost(q)
+	pl.use()
+	ok(_pick_option("Buy it") and Game.trade.firms.has(q.id) and Game.money == 0, "a business bought", Game.money)
+	k.on = true; Game.world.day += 1; seed(3)
+	Game.trade._pay(1.0)
+	ok(Game.money == Trade.income(q), "it pays", Game.money)
+	Game.trade._day = Game.world.day
+	ok(Game.trade.attack(q.id) and Game.jobs.target().x == q.x, "it is attacked")
+	run(0.2)
+	ok(Game.trade.raid.units.size() >= 3, "by several", Game.trade.raid)
+	for u: Classic.Unit in Game.trade.raid.units.duplicate(): k.shot(u, p.x, p.y, 2.0); k.shot(u, p.x, p.y, 2.0)
+	run(0.2)
+	ok(Game.trade.raid.is_empty() and not Game.trade.firms[q.id].hurt and Game.jobs.state == "idle", "and defended", Game.trade.firms)
+	# The buyer.
+	q = pl.nearest("buyer"); go.call(q); pl._enter(q)
+	ok(Game.trade.wants.size() == 3 and _pick_option("Where is") and Game.route.marker != Vector2.INF, "a list of three", Game.trade.wants)
+	var w: Dictionary = Game.trade.wants[0]
+	p.enter(Game.new_car(w.type, q.x, q.y, q.h, q.yaw, w.hex, -79)); p.car.hp = Classic.max_hp(p.car) / 2.0
+	had = Game.money; pl._enter(q)
+	ok(w.done and absi(Game.money - had - roundi(Trade.WORTH[w.type] * 0.05) * 10) <= 10, "half the car, half the price", Game.money - had)
+	# Territory.
+	var t := Game.turf
+	var all := {}
+	for c in t._cell: all[c] = true
+	ok(range(5).all(func(i: int) -> bool: return all.has(i)), "every faction holds something", all.keys())
+	t.clear()
+	ok(t.gather(5.0, 200.0) and t._group.size() >= 2 and t._group[0].side_of == "turf", "their people stand about")
+	var rep: int = Game.story.rep[t._of]
+	var f := t._of
+	k.knockdown(t._group[0].officer, p.x, p.y, true); p.stand(t._group[0].officer.x + 6.0, t._group[0].officer.y, 0.0, 0.0); k.others.erase(t._group[0]); run(0.1)
+	ok(Game.story.rep[f] == rep - 1 and t._group.all(func(u: Classic.Unit) -> bool: return u.side_of == f), "and do not forgive", [Game.story.rep[f], rep])
+	t.clear(); k.heat = 0.0
 ## Garages, shops and safe houses.
 func t_places() -> void:
 	await fresh({ "head": { "id": "places-1", "name": "P", "map": "test-town", "place": "T", "half": 300.0, "seed": 5, "secs": 0.0, "day": 1, "money": 0, "missions": 0, "played": 0.0, "format": 1, "picture": PackedByteArray() } })
@@ -647,7 +1283,7 @@ func t_places() -> void:
 	var pl := Game.places
 	var n := {}
 	for q in pl.list: n[q.kind] = n.get(q.kind, 0) + 1
-	ok(Places.KINDS.keys().all(func(kind: String) -> bool: return n.get(kind, 0) >= Places.KINDS[kind].n[0]), "every city has them all", n)
+	ok((Places.KINDS.keys().filter(func(k: String) -> bool: return k != "fuel")).all(func(kind: String) -> bool: return n.get(kind, 0) >= Places.KINDS[kind].n[0]), "every city has them all", n)
 	ok(pl.list.any(func(q: Dictionary) -> bool: return q.word != ""), "shops stand at their signs", Game.map.signs().size())
 	var go := func(kind: String) -> Dictionary:
 		var q := pl.nearest(kind)
@@ -659,7 +1295,7 @@ func t_places() -> void:
 	run(0.1); go.call("food"); k.health = 40.0; pl.use()
 	ok(_pick_option("Meal") and k.health == 100.0, "a meal", k.health)
 	go.call("clothes"); pl.use(); k.heat = 2.0; k.seen = 30.0
-	ok(_pick_option("Jacket") and k.heat == 0.0 and p.ped.shirt_hex != Places.JACKETS[0], "a new jacket: nobody knows you", k.heat)
+	ok(_pick_option("Jacket") and k.heat == 1.0 and p.ped.shirt_hex != Places.JACKETS[0], "a new jacket: half the heat", k.heat)
 	var look: int = p.ped.shirt_hex
 	# The garage: repair, paint, leave, take.
 	var g: Dictionary = go.call("garage")
@@ -815,7 +1451,7 @@ func t_feats() -> void:
 	ok(c.hp == hp and k.health == 100.0 and k.heat == 0.0, "no damage, no pain, no police", [c.hp, k.health, k.heat])
 	var had := Game.money
 	f.use("money"); f.use("weapons")
-	ok(Game.money == had + 1000 and Game.weapons.owned().size() == Weapons.LIST.size(), "money and weapons")
+	ok(Game.money == had + 1000 and Game.weapons.owned().size() == Weapons.LIST.size() - 1, "money and weapons, all but Santa's")
 	var rockets: int = Game.weapons.ammo.rocket
 	Game.weapons.current = "rocket"; Game.weapons._spend()
 	ok(Game.weapons.ammo.rocket == rockets, "without end")
@@ -865,9 +1501,15 @@ func t_german() -> void:
 				if k in ["title", "label", "text"]: want[v[k]] = 1
 				elif not k in ["guns", "car"]: me.call(v[k], me)
 	scan.call(d.missions, scan)
+	for q: Dictionary in [Turf.HELLO, Turf.STARE]: for t: String in q.values(): want[t] = 1
+	for t: String in ["friends", "enemies", "neutral", "Body armour", "First aid", "Money for a coffee. A good one."]: want[t] = 1
+	for id: String in Places.KINDS: for t: String in Places.KINDS[id].get("signs", []) if id == "firm" else []: want[t.capitalize()] = 1
 	for id: String in Weapons.LIST: want[Weapons.LIST[id].name] = 1
 	for id: String in Weapons.EXTRAS: want[Weapons.EXTRAS[id]] = 1
 	for id: String in Places.KINDS: want[Places.KINDS[id].name] = 1
+	for id: String in Atlas.DAYS: want[id] = 1
+	for q: Array in News.STORIES.values() + News.QUIET: want[q[-2]] = 1; want[q[-1]] = 1
+	for q: String in News.FILL: want[q] = 1
 	for id: String in Feats.LIST: want[Feats.LIST[id].name] = 1; want[Feats.LIST[id].how] = 1
 	for id: String in Feats.CHEATS: want[Feats.CHEATS[id].name] = 1; want[Feats.CHEATS[id].what] = 1
 	for q: Array in [Jobs.COMPASS, Jobs.THANKS.values(), Jobs.GRIPE.values(), Classic.SCANNER.slice(1), Lang.HUES.keys(), Lang.NOUNS.keys()]: for t: String in q: want[t] = 1
@@ -936,7 +1578,7 @@ func t_weapons() -> void:
 	p = Game.player; k = Game.classic
 	var u := k.add_gang("ring", p.x + 6.0, p.y, p.h, 0xffffff)
 	k.shot(u, p.x, p.y, 1.0)
-	ok(k.others.is_empty() and k.downed.size() == 1, "a gang member goes down")
+	ok(_enemies().is_empty() and k.downed.size() == 1, "a gang member goes down")
 func t_crash() -> void:
 	# A struck car gives way, a lorry gives more; momentum is shared.
 	for type: String in ["car", "truck"]:
@@ -994,6 +1636,8 @@ func t_rampage() -> void:
 		for m in Game.crash.bodies: worst = maxf(worst, m.v.length())
 	ok(p.x == p.x and absf(p.h) < 100.0 and worst < 45.0, "the city survives a rampage", [p.x, p.y, p.h, worst])
 	print("  rampage: %.2f ms per frame, %d cars out of the traffic, hit at up to %.0f m/s, %d down, %d wrecks" % [(Time.get_ticks_usec() - t0) / 1000.0 / 1800, Game.crash._shunted.size(), worst, k.downed.size(), k.stats.wrecks])
+## Those a mission or a test brought in: without witnesses and the people of a district, who come and go by themselves.
+func _enemies() -> Array[Classic.Unit]: return Game.classic.others.filter(func(u: Classic.Unit) -> bool: return u.side_of != "civil" and u not in Game.turf._group)
 func t_story() -> void:
 	await fresh()
 	var s := Game.story
@@ -1054,7 +1698,7 @@ func t_story() -> void:
 		ok(favours.has("house_call") == (branch == 0), "the deal with Brandt costs Rosa's trust", favours)
 		ok(s.done.has("overtime") == (branch == 0), "Brandt calls only her friends")
 		ok(s.done.has("correction") and s.done.has("family_discount"), "missions by standing")
-	ok(played >= 26 and k.others.is_empty(), "all missions", played)
+	ok(played >= 26 and _enemies().is_empty(), "all missions", [played, _enemies().map(func(u: Classic.Unit) -> String: return u.side_of)])
 	j.state = "ringing"
 	s.done.clear()
 	p.stand(j.booth_front.x, j.booth_front.y, j.booth_h, 0.0)

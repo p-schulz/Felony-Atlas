@@ -16,6 +16,7 @@ const LIST := {
 	"grenade": { "name": "Grenade", "kind": "throw", "cool": 0.9, "range": 26.0, "hands": 0, "load": 4, "sound": "swing" },
 	"rocket": { "name": "Rocket launcher", "kind": "rocket", "cool": 1.6, "range": 95.0, "hands": 2, "load": 4, "sound": "launch" },
 	"flame": { "name": "Flamethrower", "kind": "flame", "cool": 0.06, "dmg": 5.0, "range": 7.5, "power": 0.3, "hands": 2, "load": 260, "sound": "flame" },
+	"gift": { "name": "Present cannon", "kind": "gift", "cool": 0.45, "range": 60.0, "hands": 2, "load": -1, "sound": "launch" },
 }
 const FROM_CAR: Array[String] = ["pistol", "smg"]
 const FINDS := { "bat": 3, "smg": 4, "shotgun": 3, "rifle": 2, "molotov": 3, "grenade": 3, "rocket": 1, "flame": 1, "medkit": 4, "vest": 2 }
@@ -31,6 +32,10 @@ const MODELS := {
 	"grenade": [[0, 0, 0, 0.09, 0.12, 0.09, 0x4a5a34], [0, 0.08, 0, 0.04, 0.05, 0.04, 0x8d8f90]],
 	"rocket": [[0.15, 0.1, 0, 1.0, 0.11, 0.11, 0x4b5239], [0.7, 0.1, 0, 0.2, 0.15, 0.15, 0x6b2f22], [0.1, -0.02, 0, 0.05, 0.14, 0.04, 0x15171a]],
 	"flame": [[0.35, 0.03, 0, 0.7, 0.05, 0.05, 0x5a5d63], [0.72, 0.03, 0, 0.08, 0.09, 0.09, 0xa8441c], [0, -0.06, 0, 0.3, 0.12, 0.12, 0xb03020]],
+	"gift": [[0.0, 0.05, 0, 0.3, 0.2, 0.2, 0xb3141a], [0.24, 0.05, 0, 0.18, 0.2, 0.2, 0xf2f0ea], [0.42, 0.05, 0, 0.18, 0.21, 0.21, 0xb3141a], [0.6, 0.05, 0, 0.18, 0.22, 0.22, 0xf2f0ea], [0.72, 0.05, 0, 0.07, 0.27, 0.27, 0x1d7a34], [0.05, 0.18, 0.06, 0.12, 0.06, 0.1, 0xe0b030], [0.05, 0.18, -0.06, 0.12, 0.06, 0.1, 0xe0b030], [0, -0.1, 0, 0.05, 0.14, 0.04, 0x15171a]],
+	"present0": [[0, 0, 0, 0.3, 0.3, 0.3, 0xb3141a], [0, 0, 0, 0.31, 0.31, 0.07, 0xe0b030], [0, 0, 0, 0.07, 0.31, 0.31, 0xe0b030], [0, 0.18, 0, 0.14, 0.07, 0.07, 0xe0b030]],
+	"present1": [[0, 0, 0, 0.3, 0.3, 0.3, 0x1d7a34], [0, 0, 0, 0.31, 0.31, 0.07, 0xf2f0ea], [0, 0, 0, 0.07, 0.31, 0.31, 0xf2f0ea], [0, 0.18, 0, 0.14, 0.07, 0.07, 0xf2f0ea]],
+	"present2": [[0, 0, 0, 0.3, 0.3, 0.3, 0x1f4f9c], [0, 0, 0, 0.31, 0.31, 0.07, 0xd02a2a], [0, 0, 0, 0.07, 0.31, 0.31, 0xd02a2a], [0, 0.18, 0, 0.14, 0.07, 0.07, 0xd02a2a]],
 	"medkit": [[0, 0, 0, 0.34, 0.24, 0.16, 0xf0f0ea], [0, 0, 0, 0.2, 0.06, 0.17, 0xd02a2a], [0, 0, 0, 0.06, 0.2, 0.17, 0xd02a2a]],
 	"vest": [[0, 0, 0, 0.36, 0.4, 0.14, 0x26364f], [0, 0.1, 0, 0.3, 0.05, 0.15, 0xc9ced6]],
 }
@@ -134,8 +139,10 @@ func targets(x: float, y: float, r: float) -> Array[Dictionary]:
 		if u.car: add.call(u.car, u, "vehicle", u.car.x, u.car.y, 1.2)
 	for c in Game.helis.aloft(): add.call(c, null, "vehicle", c.x, c.y, 2.0)
 	for c: CarBody in Game.parked.near(x, y, r): if not c.wreck and c != own: add.call(c, null, "vehicle", c.x, c.y, c.W / 2 + 0.3)
+	for e: Cameras.Eye in Game.cameras.near(x, y, r): add.call(e, null, "camera", e.x, e.y, 0.5)
 	return out
 func strike(t: Dictionary, dmg: float, power: float, burning := false) -> void:
+	if Game.feats.on("triple"): dmg *= 3.0; power = maxf(power, 0.75)
 	var p := Game.player
 	var k := Game.classic
 	match t.kind:
@@ -144,6 +151,7 @@ func strike(t: Dictionary, dmg: float, power: float, burning := false) -> void:
 			k.crime("knockdown", t.at.x, t.at.y)
 		"officer": k.shot(t.unit, p.x, p.y, power, burning)
 		"vehicle": k.damage(t.o, dmg, "shot")
+		"camera": Game.cameras.smash(t.o)
 ## How far a shot goes along `dir`, and what it hits: { d, t } (t null: a wall or nothing). Someone
 ## well above or below is only hit when aimed at (want).
 func _ray(from: Vector2, h: float, dir: Vector2, most: float, list: Array[Dictionary], want := {}) -> Dictionary:
@@ -191,9 +199,10 @@ func _aim_at(list: Array[Dictionary], most: float) -> Dictionary:
 		var s := a * 30.0 + d * 0.05
 		if free:
 			if absf(t.o.h - p.h) > 4.0 and not (t.kind == "vehicle" and t.o.police): continue
-			if t.kind == "ped" or t.kind == "vehicle" and not (t.o as CarBody).police: continue
+			if t.kind in ["ped", "camera"] or t.kind == "vehicle" and not (t.o as CarBody).police: continue
 			s = d
 		elif a > maxf(0.21, atan2(t.r, d)): continue
+		if t.kind == "camera": s += 12.0       # after everyone else
 		if k.aim != Vector2.INF and t.at.distance_to(k.aim) < t.r + 1.2: s = -10.0 + t.at.distance_to(k.aim)
 		if s < score: score = s; best = t
 	return best
@@ -202,7 +211,7 @@ func fire() -> void:
 	var k := Game.classic
 	var w: Dictionary = LIST[current]
 	var driving := p.mode == PlayerBody.CAR
-	if driving and current not in FROM_CAR: Bus.note.emit("Only the pistol or the submachine gun from the wheel."); k.cool = 1.0; return
+	if driving and current not in FROM_CAR and not (current == "gift" and Magic.is_sleigh(p.car)): Bus.note.emit("Only the pistol or the submachine gun from the wheel."); k.cool = 1.0; return
 	k.cool = w.cool
 	k.fired = 0.0
 	if w.kind != "flame" or _flick <= 0.0: Game.sound.play(w.sound, p.x, p.y, p.h + 1.3, -3.0); _flick = 0.22
@@ -222,6 +231,7 @@ func fire() -> void:
 			k.crime("explosive", p.x, p.y)
 			_scare(60.0)
 		"flame": _spray(w)
+		"gift": _lob(w)
 	if w.kind == "gun": k.stats.shots += 1; Game.feats.note("shots")
 	_spend()
 func _dir() -> Vector2:
@@ -286,6 +296,25 @@ func _throw() -> void:
 	add_child(node)
 	_swing = 0.25
 	_thrown.append({ "id": current, "x": p.x + dir.x * 0.6, "y": p.y + dir.y * 0.6, "h": p.h + 1.6, "vx": dir.x * far / t, "vy": dir.y * far / t, "vz": 4.9 * t - 1.5 / t, "t": 0.0, "node": node })
+## A present in a high arc, onto what is aimed at; from the sleigh down to the street.
+func _lob(w: Dictionary) -> void:
+	var p := Game.player
+	var me := Vector2(p.x, p.y)
+	var a := Game.classic.aim
+	var best := _aim_at(targets(p.x, p.y, w.range), w.range) if a == Vector2.INF else {}
+	var dir := (best.at - me).normalized() as Vector2 if best else _dir()
+	var far := clampf(me.distance_to(best.at if best else a), 2.0, w.range) if best or a != Vector2.INF else 18.0
+	var to := me + dir * far
+	var g := Helis.top_below(to.x, to.y, p.h + 3.0)
+	var from := Vector3(p.x + dir.x, p.y + dir.y, p.h + 1.5)
+	var v := Magic.lob(from, Vector3(to.x, to.y, best.o.h + 0.5 if best else g))
+	var node := model("present%d" % (randi() % 3))
+	node.scale = Vector3.ONE * 1.7
+	add_child(node)
+	Game.fx.flash(from.x, from.y, from.z, 0.4); Magic.sparkle(from.x, from.y, from.z, 6)
+	_thrown.append({ "id": "gift", "x": from.x, "y": from.y, "h": from.z, "vx": v.x, "vy": v.y, "vz": v.z, "t": 0.0, "node": node })
+	Game.classic.crime("shot", p.x, p.y)
+	_scare(30.0)
 func _fly(dt: float) -> void:
 	for q: Dictionary in _thrown.duplicate():
 		q.t += dt
@@ -308,6 +337,11 @@ func _fly(dt: float) -> void:
 		q.node.position = World.to_godot(q.x, q.y, q.h)
 		q.node.rotation = Vector3(q.t * 5.0, q.t * 3.0, 0.0) if not landed else q.node.rotation
 		var done := false
+		if q.id == "gift":
+			# It goes off at the first thing it touches.
+			done = landed or q.has("wet") or q.t > 6.0 or Game.map.shot_blocked(x, y, q.h - 0.5)
+			if not done and q.t > 0.05: done = targets(q.x, q.y, 6.0).any(func(o: Dictionary) -> bool: return o.o.h - 0.3 < q.h and q.h < o.o.h + 2.3 and ((o.o as CarBody).distance_to_point(q.x, q.y) < 0.3 if o.kind == "vehicle" else o.at.distance_to(Vector2(q.x, q.y)) < 0.8))
+			if done: Game.magic.burst(q.x, q.y, maxf(g, q.h - 0.3))
 		if q.id == "molotov" and (landed or q.t > 4.0):
 			done = true
 			Game.sound.play("glass", q.x, q.y, q.h, 0.0)
