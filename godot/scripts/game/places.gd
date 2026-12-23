@@ -17,6 +17,8 @@ const KINDS := {
 	"station": { "name": "Police station", "color": 0x5a8cff, "n": [1, 3], "gap": 150.0, "signs": [], "real": ["police"] },
 	"clinic": { "name": "Hospital", "color": 0xff8aa0, "n": [1, 3], "gap": 150.0, "signs": [], "real": ["hospital", "clinic"] },
 	"stop": { "name": "Stop", "color": 0xffe24a, "n": [3, 18], "gap": 170.0, "signs": [], "real": ["station", "subway", "stop"] },
+	"trader": { "name": "Trader", "color": 0xc88aff, "n": [4, 6], "gap": 220.0, "signs": [], "real": ["market"] },
+	"fuel": { "name": "Filling station", "color": 0x9be022, "drive": true, "n": [3, 12], "gap": 180.0, "signs": ["GAS"], "real": ["fuel", "charge"] },
 	"race": { "name": "Street race", "color": 0xf2f2f2, "drive": true, "n": [4, 4], "gap": 120.0, "signs": [] },
 	"buyer": { "name": "Car buyer", "color": 0x35c4b4, "drive": true, "n": [1, 1], "gap": 200.0, "signs": [] },
 }
@@ -55,7 +57,9 @@ func setup() -> void:
 	housed.clear(); wardrobe.assign([JACKETS[0]])
 	wear(JACKETS[0])
 	var signs := Game.map.signs()
+	Fuel.stations = Settings.get_value("fuel")
 	for kind: String in KINDS:
+		if kind == "fuel" and not Fuel.stations: continue
 		var k: Dictionary = KINDS[kind]
 		var drive: bool = k.get("drive", false)
 		# The better word first, then in an order that is neither the map's nor chance.
@@ -70,11 +74,11 @@ func setup() -> void:
 		# A house from the map: its door is where the pavement comes nearest.
 		for real: String in k.get("real", []):
 			for r: Dictionary in Game.atlas.of(real):
-				var best := {}
-				var d := 80.0
-				for q: Dictionary in Game.jobs._walks:
-					var e := Vector2(q.x - r.x, q.y - r.y).length()
-					if e < d and q.h < 3.0: d = e; best = q
+				if drive:
+					var l := Game.jobs.near_lane(r.x, r.y, 60.0)
+					if l: spots.append({ "x": l.x, "y": l.y, "h": l.h, "yaw": l.yaw, "rank": k.real.find(real), "word": "", "name": r.get("name", "") })
+					continue
+				var best := Game.atlas.door(r.x, r.y)
 				if best: spots.append({ "x": best.x, "y": best.y, "h": best.h, "yaw": Vector2(best.x - r.x, best.y - r.y).angle(), "rank": k.real.find(real), "word": "", "name": r.get("name", "") })
 		if kind != "food":
 			for q in spots: q.dice = _dice(q, kind)
@@ -248,6 +252,8 @@ func _enter(q: Dictionary) -> void:
 		"clinic": _ask(title(q), [[tr("Patch me up") + " · " + price(120), func() -> void: _eat(120, 100.0)]] as Array[Array], tr("Health") + " %d %%" % roundi(Game.classic.health))
 		"station": _station(q)
 		"stop": Game.ride.timetable(q)
+		"trader": Game.goods.trader(q)
+		"fuel": Game.fuel.fill(q)
 		"buyer": Game.trade.buyer(q)
 ## One more answer for those with a gun in the hand.
 func _robbery(q: Dictionary) -> Array[Array]:

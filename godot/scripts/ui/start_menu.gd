@@ -197,6 +197,7 @@ func _build() -> void:
 				_choice("TRAFFIC", "traffic_radius", [[150, "150 M"], [250, "250 M"], [400, "400 M"], [600, "600 M"], [0, "ALL"]], "HOW FAR AROUND YOU THE CITY LIVES"),
 				_choice("CAMERA", "camera", [["above", "FROM ABOVE"], ["tilt", "TILTED"], ["follow", "TURNING"]], "TURNING: TILTED, WITH YOUR VIEW AHEAD ALWAYS UP"),
 				_choice("CARS AND PEOPLE", "size", [[100, "100 %"], [90, "90 %"], [80, "80 %"], [70, "70 %"], [60, "60 %"], [50, "50 %"]], "SMALLER: WIDER ROADS, MORE ROOM TO DRIVE"),
+				_switch("FUEL", "fuel", tr("VEHICLES RUN DRY. FILLING STATIONS EARN SOMETHING") + (tr(". FROM THE NEXT START") if Game.running else "")),
 				_switch("MINIMAP", "minimap"),
 				_switch("BLOOD", "blood"),
 				_switch("CHRISTMAS", "xmas", tr("24 DECEMBER, SNOW AND LIGHTS") + (tr(". FROM THE NEXT START") if Game.running else ""))]

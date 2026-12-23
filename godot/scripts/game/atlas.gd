@@ -13,6 +13,7 @@ const USUAL := {
 	"MARKET": [[420, 1320], [420, 1320], []], "+": [[510, 1110], [540, 840], []], "": [[540, 1200], [540, 1200], []] }
 
 var list := {}                     # kind -> [{ x, y, name, dir, limit }]
+var _walks := {}                   # cell of 40 m -> [walking point]
 var _shops := {}                   # cell -> [shop]
 
 func _init() -> void:
@@ -40,6 +41,22 @@ func shop(x: float, y: float) -> Dictionary:
 		for s: Dictionary in _shops.get(Vector2i(roundi(x) + i, roundi(y) + j), []):
 			if absf(s.x - x) < 0.6 and absf(s.y - y) < 0.6: return s
 	return {}
+
+## The nearest point on the pavement within 80 m.
+func door(x: float, y: float) -> Dictionary:
+	if _walks.is_empty(): for q: Dictionary in Game.jobs._walks:
+		if q.h >= 3.0: continue
+		var c := Vector2i(floori(q.x / 40.0), floori(q.y / 40.0))
+		if not _walks.has(c): _walks[c] = []
+		_walks[c].append(q)
+	var best := {}
+	var d := 80.0
+	var at := Vector2i(floori(x / 40.0), floori(y / 40.0))
+	for i in range(-2, 3): for j in range(-2, 3):
+		for q: Dictionary in _walks.get(at + Vector2i(i, j), []):
+			var e := Vector2(q.x - x, q.y - y).length()
+			if e < d: d = e; best = q
+	return best
 
 # ---------- hours ----------
 ## Seven days of from, to, from, to ... in minutes.

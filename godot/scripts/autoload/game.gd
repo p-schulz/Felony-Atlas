@@ -37,6 +37,9 @@ var ride := Ride.new()
 var news := News.new()
 var animals: Animals
 var main: Node
+var vans: Vans
+var goods := Goods.new()
+var fuel := Fuel.new()
 var holdup := Holdup.new()
 var trade := Trade.new()
 var turf: Turf

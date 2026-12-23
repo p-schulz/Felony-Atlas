@@ -16,6 +16,7 @@ var values := {
 	"map": "stuttgart-small" if light else "stuttgart",
 	"language": "auto",                             # or "en", "de"
 	"traffic_radius": 150 if light else 250,        # m simulated around the view, 0 the whole map
+	"fuel": false,
 	"size": 100,                                    # percent: vehicles and people against the city
 	"time": "day",
 	"weather": "cycle",

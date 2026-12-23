@@ -25,7 +25,7 @@ func _ready() -> void:
 	main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	main.set_process(false)
-	for t: String in ["live"] if only == "live" else ["packages", "textures", "daylight", "weather", "drive", "small", "start", "enter", "jobs", "combat", "medics", "police", "search", "duty", "finds", "tank", "heli", "water", "poles", "props", "bikes", "places", "trade", "rules", "rails", "news", "race", "feats", "plants", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "traffic", "input", "look", "size", "ui", "worlds", "sound", "maker"]:
+	for t: String in ["live"] if only == "live" else ["packages", "textures", "daylight", "weather", "drive", "small", "start", "enter", "jobs", "combat", "medics", "police", "search", "duty", "finds", "tank", "heli", "water", "poles", "props", "bikes", "places", "trade", "rules", "rails", "news", "money", "race", "feats", "plants", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "traffic", "input", "look", "size", "ui", "worlds", "sound", "maker"]:
 		if only and t not in only.split(",") and t != "start": continue
 		var t0 := Time.get_ticks_msec()
 		var f := failed
@@ -902,6 +902,55 @@ func t_news() -> void:
 	a.dogs.append(d); Game.classic.on = true; Game.classic.health = 100.0
 	run(3.0)
 	ok(Game.classic.health < 100.0, "an angry dog bites", Game.classic.health)
+## Armoured vans, goods with prices, fuel.
+func t_money() -> void:
+	await fresh()
+	var p := Game.player
+	var k := Game.classic
+	k.on = true
+	var made := false
+	for i in 10: made = made or Game.vans.send()
+	ok(made, "an armoured van sets out")
+	var v := Game.vans.van
+	var from := Vector2(v.car.x, v.car.y)
+	run(6.0)
+	ok(Vector2(v.car.x, v.car.y).distance_to(from) > 8.0, "and drives", Vector2(v.car.x, v.car.y).distance_to(from))
+	k.damage(v.car, 400.0, "impact"); Game.vans.update(0.01)
+	ok(Game.vans.bags.size() >= 3 and k.level() >= 1 and Game.vans.van == null, "it opens", [Game.vans.bags.size(), k.heat])
+	var b: Dictionary = Game.vans.bags[0]
+	Game.money = 0; p.stand(b.x, b.y, b.h, 0.0); Game.vans.update(0.01)
+	ok(Game.money >= 180, "a bag", Game.money)
+	k.others.clear(); k.police.clear(); k.heat = 0.0
+	# Goods.
+	var g := Game.goods
+	var all := Game.places.list.filter(func(q: Dictionary) -> bool: return q.kind == "trader")
+	ok(all.size() >= 3, "traders", all.size())
+	var q: Dictionary = all[0]
+	p.stand(q.x, q.y, q.h, 0.0); Game.money = 10000
+	ok(g.room() >= 8, "pockets")
+	g.buy(q, "smokes", 5)
+	ok(g.count() == 5 and Game.money == 10000 - 5 * Goods.rate(q, "smokes"), "bought")
+	var dear: Dictionary = all[1]
+	var there := Goods.rate(dear, "smokes")
+	var had := Game.money
+	g.sell(dear, "smokes")
+	ok(g.count() == 0 and Game.money == had + 5 * there, "sold")
+	g.trader(q)
+	ok(Game.story.asking.options.size() == 5, "a list of prices", Game.story.asking)
+	Game.story.asking = {}
+	ok(range(1, 9).map(func(d: int) -> int: return Goods.rate(q, "watches", d)).max() > 1.3 * range(1, 9).map(func(d: int) -> int: return Goods.rate(q, "watches", d)).min(), "prices move")
+	# Fuel.
+	Settings.put("fuel", true)
+	await fresh()
+	p = Game.player
+	ok(Fuel.on(), "filling stations")
+	var l := Game.jobs.lanes()[0]
+	var c := Game.new_car("car", l.x, l.y, l.h, l.yaw, 0xffffff, -77)
+	p.enter(c); Game.fuel._left[c] = 0.0001
+	var up := Intent.new(); up.up = true
+	run(3.0, up)
+	ok(Game.fuel.empty(c), "dry", Game.fuel.left(c))
+	Settings.put("fuel", false)
 ## Robberies, businesses, the buyer and whose streets they are.
 func t_trade() -> void:
 	await fresh()
@@ -959,7 +1008,7 @@ func t_places() -> void:
 	var pl := Game.places
 	var n := {}
 	for q in pl.list: n[q.kind] = n.get(q.kind, 0) + 1
-	ok(Places.KINDS.keys().all(func(kind: String) -> bool: return n.get(kind, 0) >= Places.KINDS[kind].n[0]), "every city has them all", n)
+	ok((Places.KINDS.keys().filter(func(k: String) -> bool: return k != "fuel")).all(func(kind: String) -> bool: return n.get(kind, 0) >= Places.KINDS[kind].n[0]), "every city has them all", n)
 	ok(pl.list.any(func(q: Dictionary) -> bool: return q.word != ""), "shops stand at their signs", Game.map.signs().size())
 	var go := func(kind: String) -> Dictionary:
 		var q := pl.nearest(kind)

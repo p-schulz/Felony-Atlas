@@ -76,6 +76,8 @@ func _ready() -> void:
 	add_child(Game.cameras)
 	Game.animals = Animals.new()
 	add_child(Game.animals)
+	Game.vans = Vans.new()
+	add_child(Game.vans)
 	var fx := Effects.new()
 	add_child(fx)
 	Game.fx = fx
@@ -199,7 +201,7 @@ func start(options := {}) -> void:
 	Game.fx.clear()
 	coasting.clear(); Game.fading.clear(); Game.helis.clear(); Game.boats.clear()
 	if Game.classic: Game.witness.clear(); Game.blocks.clear(); Game.duty.clear()
-	Game.stunts.clear(); Game.finds.clear(); Game.cameras.clear(); Game.animals.clear()
+	Game.stunts.clear(); Game.finds.clear(); Game.cameras.clear(); Game.animals.clear(); Game.vans.clear()
 	Game.holdup.clear(); Game.holdup = Holdup.new(); Game.trade = Trade.new()
 	if Game.turf: Game.turf.clear()
 	Game.turf = null
@@ -210,6 +212,7 @@ func start(options := {}) -> void:
 	Game.route = Route.new()
 	Game.ride = Ride.new()
 	Game.news = News.new()
+	Game.goods = Goods.new(); Game.fuel = Fuel.new()
 	Game.weapons.reset()
 	world.glow = s.get_value("glow"); world.retro = s.get_value("retro")
 	world.doy = XMAS_DOY if s.get_value("xmas") else Daylight.today()
@@ -728,6 +731,7 @@ func advance(dt: float, input: Intent) -> void:
 	if input == null: input = _read_input(dt)
 	if k.frozen() or menu.visible or Game.tumble.active: input = Intent.new()
 	elif Game.race.holding(): input = Intent.parked()
+	if p.car and Game.fuel.empty(p.car): input.up = false; if p.forward_speed() < 0.5: input.down = false
 	p.before = Vector2(p.vx, p.vy)
 	if p.car: p.car.rider = 2
 	# Substeps keep collisions solid at low frame rates.
@@ -779,6 +783,8 @@ func advance(dt: float, input: Intent) -> void:
 	Game.finds.update(dt)
 	Game.cameras.update(dt)
 	Game.animals.update(dt)
+	Game.vans.update(dt)
+	Game.fuel.update(dt, input)
 	Game.news.update(dt)
 	_rhythm -= dt
 	if _rhythm <= 0.0 and Game.traffic: _rhythm = 3.0; Game.traffic.set_density(Rhythm.cars(), Rhythm.people())

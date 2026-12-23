@@ -165,7 +165,7 @@ func capture() -> Dictionary:
 		"player": { "x": at.x, "y": at.y, "h": at.z, "yaw": p.yaw },
 		"classic": { "on": k.on, "heat": 0.0 if out else k.heat, "health": 100.0 if out else k.health, "armour": 0.0 if out else k.armour, "stats": k.stats.duplicate() },
 		"weapons": { "ammo": a.ammo.duplicate(), "current": a.current, "finds": a.finds.map(func(f: Dictionary) -> Array: return [f.id, f.n, f.x, f.y, f.h, f.once, f.gone, f.t]) },
-		"jobs": { "count": Game.jobs.count, "done": Game.jobs.done }, "places": Game.places.capture(), "races": Game.race.best.duplicate(), "duty": Game.duty.best.duplicate(), "trade": Game.trade.capture(), "cameras": Game.cameras.capture(), "news": Game.news.capture(), "packages": Game.finds.got.keys(), "rampages": Game.finds.won.keys(), "stunts": { "best": Game.stunts.best, "ramps": Game.stunts.done.keys() }, "story": { "done": Game.story.done.keys(), "rep": Game.story.rep.duplicate() },
+		"jobs": { "count": Game.jobs.count, "done": Game.jobs.done }, "places": Game.places.capture(), "races": Game.race.best.duplicate(), "duty": Game.duty.best.duplicate(), "trade": Game.trade.capture(), "cameras": Game.cameras.capture(), "news": Game.news.capture(), "goods": Game.goods.capture(), "packages": Game.finds.got.keys(), "rampages": Game.finds.won.keys(), "stunts": { "best": Game.stunts.best, "ramps": Game.stunts.done.keys() }, "story": { "done": Game.story.done.keys(), "rep": Game.story.rep.duplicate() },
 		"cars": cars, "gone": gone, "poles": poles.duplicate() }
 
 ## Over a city that was just set up. A mission under way was not kept: its client calls again.
@@ -211,6 +211,7 @@ func restore(s: Dictionary) -> void:
 	Game.race.best.merge(s.get("races", {}), true)
 	Game.duty.best.merge(s.get("duty", {}), true)
 	Game.trade.restore(s.get("trade", {}))
+	Game.goods.restore(s.get("goods", {}))
 	Game.news.restore(s.get("news", {}))
 	Game.cameras.restore(s.get("cameras", {}))
 	for i: int in s.get("packages", []): Game.finds.got[i] = true

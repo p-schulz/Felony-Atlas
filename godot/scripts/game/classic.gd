@@ -659,6 +659,7 @@ func bust(kind: String) -> void:
 			_limp(o, (Vector2(p.x, p.y) - Vector2(_blow.x, _blow.y)).normalized(), _blow.z, 0.9, false, true)
 	var fine := 0 if not on else mini(Game.money, maxi(100, roundi(Game.money * 0.1)) if arrest else 150 + roundi(Game.money * 0.05))
 	Game.money -= fine
+	if arrest: Game.goods.seized()
 	if arrest: Game.cameras.settle(); Game.cameras.owed = 0      # they take what is there
 	down = kind; _down_t = 0.0
 	stats["arrests" if arrest else "knockouts"] += 1

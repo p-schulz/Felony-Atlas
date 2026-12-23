@@ -41,6 +41,8 @@ const LIST := {
 	"caller": { "name": "The number is not available", "how": "Stop 3 calls to the police.", "goal": 3, "cheat": "mask" },
 	"flash": { "name": "Smile", "how": "Get flashed by a speed camera.", "cheat": "plates" },
 	"tram": { "name": "Off the timetable", "how": "Take the lever of a tram.", "cheat": "tram" },
+	"van": { "name": "Cash on the road", "how": "Open an armoured van.", "cheat": "bags" },
+	"goods": { "name": "Import, export", "how": "Earn $2,000 by trading goods.", "goal": 2000, "cheat": "pockets" },
 	"all": { "name": "Nothing left to do", "how": "Get all the other achievements.", "cheat": "quake" },
 }
 ## once: does something at the press of a button instead of being on or off.
@@ -80,6 +82,8 @@ const CHEATS := {
 	"triple": { "name": "Triple damage", "what": "Every weapon hits three times as hard." },
 	"plates": { "name": "Unreadable plates", "what": "Speed cameras photograph you in vain." },
 	"tram": { "name": "Sticky rails", "what": "No tram derails under you. Speed is a matter of opinion." },
+	"bags": { "name": "Money bags", "what": "Three of them, at your feet. Someone will miss them.", "once": true, "armed": true },
+	"pockets": { "name": "Deep pockets", "what": "You carry as much as a van." },
 	"mask": { "name": "Forgettable face", "what": "The police only know you from up close." },
 	"quake": { "name": "Earthquake", "what": "Everyone around you falls over.", "once": true, "armed": true },
 }
@@ -134,6 +138,7 @@ func use(cheat: String) -> bool:
 		"tank": return k.deliver_tank()
 		"heli": return Game.helis.deliver()
 		"engine": return Game.duty.deliver()
+		"bags": for i in 3: Game.vans.drop(p.x + cos(i * 2.1) * 1.9, p.y + sin(i * 2.1) * 1.9, p.h, 200)
 		"cars": for c in Game.boxes_near(p.x, p.y, 60.0, p.car): if not c.solid_only: k.damage(c, 1e5, "cheat")
 		"quake":
 			if Game.traffic: for q: PedBody in Game.traffic.peds_near(p.x, p.y, 40.0): k.knockdown(q, p.x, p.y, false, 0.8)

@@ -224,6 +224,7 @@ func _draw_overlay() -> void:
 		y += 41
 		if k.armour > 0.0: _bar(y, tr("ARMOUR"), k.armour / 100.0, Color("7fb2e8")); y += 16
 		if c: _bar(y, tr("VEHICLE"), Classic.hp_of(c) / Classic.max_hp(c), Color("e2b04a")); y += 16
+		if c and Fuel.on() and Fuel.needs(c): _bar(y, tr("TANK"), Game.fuel.left(c), Color("9be022") if Game.fuel.left(c) > 0.12 or int(Game.now * 3.0) % 2 else Color("ff5a4a")); y += 16
 		if Game.player.swim or Game.player.breath < 0.99: _bar(y, tr("BREATH"), Game.player.breath, Color("5ad0ff") if Game.player.breath > 0.3 or int(Game.now * 4.0) % 2 else Color("ff5a4a")); y += 16
 		if c == null or c.type != "tank":
 			var arms := Game.weapons.label()
