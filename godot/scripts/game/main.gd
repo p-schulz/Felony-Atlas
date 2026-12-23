@@ -235,6 +235,8 @@ func start(options := {}) -> void:
 	cam_h = 40.0; _look = Vector2.ZERO; zoom = 1.0
 	_district = -2; _district_new = -2
 	spawn_car_near()
+	hud.dialog.clear()
+	Game.jobs.announce()
 	if s.get_value("classic") and not state.has("player"): Game.classic.set_enabled(true)
 	Game.save.restore(state)
 	hud.toast.clear()

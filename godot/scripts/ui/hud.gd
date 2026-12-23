@@ -131,11 +131,13 @@ func _layout() -> void:
 	var at := Vector2(s.x - 236, s.y - 236)
 	if touch:
 		d = 112.0 if portrait else 104.0
-		at = Vector2(s.x - 128 - m.z, s.y - 322 - m.w) if portrait else Vector2(12 + m.x, 104 + m.y)
+		at = Vector2(12 + m.x, 104 + m.y)
+		if portrait and TouchControls.low(s, m): d = 88.0; at = Vector2(s.x - 100 - m.z, 150 + m.y)
+		elif portrait: at.y = TouchControls.column(s, m) + 52
 	minimap.size = Vector2(d, d); minimap.position = at
 	_clock.visible = not touch
 	_clock.size = Vector2(300, 22); _clock.position = Vector2(s.x - 316, s.y - 264)
-	_credit.position = Vector2(8 + m.x, s.y - 18 - m.w)
+	_credit.position = Vector2(8 + m.x, s.y - (152 if touch and portrait else 18) - m.w)
 	var w := minf(640.0, s.x - (24.0 if touch else 520.0))
 	w = maxf(w, 260.0)
 	_objective.size = Vector2(w, 0)
@@ -143,9 +145,13 @@ func _layout() -> void:
 	_place.position.y = s.y * 0.22
 	_banner.position.y = s.y * 0.30
 	_note.size = Vector2(s.x, 20); _note.position = Vector2(0, s.y * 0.62)
-	if not touch: dialog.size = Vector2(minf(680, s.x - 272), 0); dialog.position = Vector2(maxf(16, (s.x - 240 - dialog.size.x) / 2), s.y - 112)
-	elif portrait: dialog.size = Vector2(s.x - 74, 0); dialog.position = Vector2(8, s.y - 446 - m.w)
-	else: dialog.size = Vector2(s.x - 354, 0); dialog.position = Vector2(124 + m.x, s.y - 110 - m.w)
+	# The dialog box stands on the bottom edge and grows upward. Upright, a phone has a strip for
+	# it below the buttons.
+	if not touch:
+		var dw := minf(680, s.x - 272)
+		dialog.place(maxf(16, (s.x - 240 - dw) / 2), dw, 16)
+	elif portrait: dialog.place(8, s.x - 16, 8 + m.w, true)
+	else: dialog.place(124 + m.x, s.x - 354, 14 + m.w)
 
 func refresh() -> void:
 	var p := Game.player
@@ -158,8 +164,8 @@ func refresh() -> void:
 	_money.text = Game.money_text(Game.money)
 	_clock.text = ("%s  %s" % [Daylight.clock_text(Game.world.hour), tr(Game.world.weather.label())]).strip_edges()
 	var t := Game.jobs.target()
-	_objective.visible = not t.is_empty() and not (t.booth and Game.jobs.near_booth(6.0))
-	if t:
+	_objective.visible = not t.is_empty() and not t.booth       # the ringing phone says so in the dialog box
+	if _objective.visible:
 		var left := Game.jobs.time_left()
 		_obj_label.text = t.label
 		_obj_time.text = "" if left == INF else "%d:%02d" % [int(maxf(0, left)) / 60, int(maxf(0, left)) % 60]
@@ -205,6 +211,7 @@ func _draw_overlay() -> void:
 			_overlay.draw_string_outline(f, at, arms, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, 4, Color(0, 0, 0, 0.6))
 			_overlay.draw_string(f, at, arms, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, ACCENT)
 	if arrow:
+		if dialog.visible and dialog.get_rect().grow(16).has_point(arrow.at): arrow.at.y = dialog.position.y - 48
 		var d := Vector2.from_angle(arrow.angle)
 		var n := d.orthogonal()
 		var pts := PackedVector2Array([arrow.at + d * 14, arrow.at - d * 14 + n * 9, arrow.at - d * 14 - n * 9])

@@ -3,6 +3,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 const at = f => new URL('../' + f, import.meta.url);
 const s = JSON.parse(readFileSync(at('godot/story/story.json'), 'utf8'));
 const who = k => s.characters[k].full?.split(',')[0] ?? s.characters[k].name;
+const face = k => `<img src="../godot/assets/faces/${k}.png" width="72" align="middle" alt="">`;
 const title = id => s.missions.find(m => m.id === id)?.title;
 const lines = (l, q = '') => (l ?? []).map(([w, t]) => `${q}> **${who(w)}:** ${t}  `).join('\n');
 const FLAG = { badge: 'took the deal with Brandt', clean: 'hung up on Brandt', brandt_done: '"Paid in Full" or "Internal Affairs"' };
@@ -19,8 +20,8 @@ const steps = (list, p = '') => list.map((q, i) => {
 let o = `# ${s.title}: the script\n\nWritten by \`tools/story-doc.mjs\` from \`godot/story/story.json\`, which the game plays. Edit the JSON, then run the tool again.\n\n${s.premise}\n\n`;
 o += `Places are not fixed: \`{at}\` becomes a street or a distance from the booth in whatever city is loaded, \`{car}\` the colour and kind of the vehicle.\n\n## Standing\n\nEvery faction has an opinion of Mika, from -10 to 10. Missions change it, and so do odd jobs: courier runs for the Couriers, car deliveries for Kessler, checkpoint runs for the Ring, +1 when done, -1 when failed. A failed story mission costs nothing. Some missions only come with enough standing, or with little enough. When standing is all that is missing, the phone offers the odd job that helps.\n\n## Factions\n\n`;
 for (const f of Object.values(s.factions)) o += `- **${f.name}.** ${f.about}\n`;
-o += `\n## Characters\n\n- **${s.player.name}** (the player). ${s.player.about}\n`;
-for (const [k, c] of Object.entries(s.characters)) if (c.about && k !== 'mira') o += `- **${c.full}**${c.faction ? ` (${s.factions[c.faction].name})` : ''}. ${c.about}\n`;
+o += `\n## Characters\n\n- ${face('self')} **${s.player.name}** (the player). ${s.player.about}\n`;
+for (const [k, c] of Object.entries(s.characters)) if (c.about && k !== 'mira') o += `- ${face(k)} **${c.full}**${c.faction ? ` (${s.factions[c.faction].name})` : ''}. ${c.about}\n`;
 s.acts.forEach((a, i) => {
   o += `\n## Act ${i + 1}: ${a}\n`;
   for (const m of s.missions.filter(m => m.act === i + 1)) {

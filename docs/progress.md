@@ -283,6 +283,16 @@ These were open. They are defaults, not verdicts; change them if you disagree.
 - **Canopies** (`building=roof`, `carport`): sheet metal with an edge and posts instead of a floating gravel slab, which looked like ground between the platforms. Without a height that suits it, a roof with a
   track below is raised above train and wire (`track_clearance`); in Stuttgart none has one, the tracks run in the gaps.
 
+## Dialog box and portraits
+
+- The ringing phone speaks in the dialog box, once per ring (`Jobs.announce`), with a portrait of its own. The panel at the
+  top is left for the objectives of jobs, missions and races.
+- The box stands on the bottom edge and grows upward (`DialogBox.place`). Upright on a touch screen it has a strip below the
+  buttons (`TouchControls.STRIP`); the map is on the left under the menu button. Low upright screens (tablets, under 762
+  interface pixels) put the small buttons on the left in pairs and the map on the right.
+- Portraits: `node tools/make-faces.mjs` draws `godot/assets/faces/<key>.png` for every character of `story.json`. The files
+  need mipmaps (set in their `.import`). A painted PNG can replace any of them.
+
 ## Not verified: needs a real machine
 
 Everything so far ran in a container without a graphics card. In this order:
@@ -314,4 +324,4 @@ Everything is on the branch `claude/blissful-mendel-yly3xq`. Start with:
 godot --headless --path godot res://tests/tests.tscn
 ```
 
-It should end with `468 checks, 0 failed`. Then open the editor, press F5 and go through the list above.
+It should end with `479 checks, 0 failed`. Then open the editor, press F5 and go through the list above.

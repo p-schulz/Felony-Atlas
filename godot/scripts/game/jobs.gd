@@ -19,6 +19,7 @@ var booth_h := 0.0
 var booth_front := Vector2.ZERO    # where people stand to use it
 var booth_box := CarBody.new()
 var _cool := 0.0
+var _rung := false                 # said that the phone rings
 var _t := 0.0
 var _lanes: Array[Dictionary] = []
 var _walks: Array[Dictionary] = []
@@ -156,16 +157,23 @@ func target() -> Dictionary:
 		if s.car: return { "x": s.car.x, "y": s.car.y, "h": s.car.h, "color": s.color, "label": s.label, "booth": false }
 		return { "x": s.x, "y": s.y, "h": s.h, "color": s.color, "label": s.label, "booth": false }
 	if state == "ringing":
-		return { "x": booth_at.x, "y": booth_at.y, "h": booth_h, "color": Game.BOOTH, "label": tr("Phone ringing · answer at the booth (%s)") % (tr("Answer") if Game.touch else "E"), "booth": true }
+		return { "x": booth_at.x, "y": booth_at.y, "h": booth_h, "color": Game.BOOTH, "booth": true }
 	return {}
 func time_left() -> float: return job.limit - job.time if state == "active" and job.limit < INF else INF
 
+## Says once that the phone rings.
+func announce() -> void:
+	if state != "ringing": _rung = false
+	elif not _rung:
+		_rung = true
+		Bus.say("phone", tr("The phone at the booth is ringing. Pick up there (%s).") % (tr("Answer") if Game.touch else "E"))
 func update(dt: float) -> void:
 	_t += dt
 	Game.fx.booth.ring(state == "ringing", _t)
 	if state == "idle":
 		_cool -= dt
-		if _cool <= 0.0: state = "ringing"; Bus.note.emit("The phone at the booth is ringing.")
+		if _cool <= 0.0: state = "ringing"
+	announce()
 	var t := target() if state == "active" else {}
 	Game.fx.marker.show_at({} if t.has("hidden") else t, dt)
 	Game.story.update(dt)
