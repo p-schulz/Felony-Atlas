@@ -1,75 +1,75 @@
 <p align="center"><img src="docs/images/banner.jpg" alt="Felony Atlas" width="100%"></p>
 
-<p align="center"><b>Real cities. Bad decisions.</b><br>
-A top-down crime sandbox that turns any place on the map of the world into your playground.</p>
+<p align="center"><b>I made a crime game out of OpenStreetMap. Your street is probably in it.</b><br>
+Top-down sandbox. Real cities. Poor judgement.</p>
 
 <p align="center">
 <a href="https://github.com/p-schulz/Felony-Atlas/releases"><b>Download</b></a> ·
 <a href="#features">Features</a> ·
 <a href="#the-story">Story</a> ·
 <a href="#controls">Controls</a> ·
-<a href="#play-it">Play it</a>
+<a href="#play-it">Play it</a> ·
+<a href="#faq">FAQ</a>
 </p>
 
 <p align="center"><img src="docs/images/city.jpg" alt="Cars, a cyclist and people on a morning street in Stuttgart" width="100%"></p>
 
-Take a car. Any car. Answer the ringing phone booth on the corner, deliver something you should not ask about, and try to
-get home before the police find out. The streets, houses, trams and trees around you are not invented: they come from
-OpenStreetMap. Start in Stuttgart, or type in the name of your own town and go and cause trouble there.
+**TL;DR:** Type in the name of a town. The game builds it from map data. You steal a car there.
+
+Longer version: you pick up ringing phones, deliver things nobody describes in detail, and the police have opinions about
+it. The streets, houses, trams and trees are the real ones. It starts in Stuttgart, because it had to start somewhere.
 
 ## Features
 
 <table>
 <tr>
 <td width="50%"><img src="docs/images/chase.jpg" alt="A police car on the heels of the player at night"><br>
-<b>Five levels of trouble</b><br>First a patrol car, later roadblocks and officers who shoot. Lose them, or read about it in blue letters.</td>
+<b>Five levels of heat</b><br>Level one is a patrol car. Level five is a you problem.</td>
 <td width="50%"><img src="docs/images/medics.jpg" alt="Two paramedics carry a stretcher to their ambulance"><br>
-<b>A city that lives</b><br>Traffic, trams, trains, cyclists and people who have somewhere to be. Until you arrive. Then sometimes an ambulance does, too.</td>
+<b>Paramedics</b><br>They show up one time in four. Still better than expected. Yes, you can steal the ambulance. No, they don't like it.</td>
 </tr>
 <tr>
 <td><img src="docs/images/snow.jpg" alt="Vans in the snow, with ruts and drifts on the road"><br>
-<b>Every weather</b><br>Rain that splashes, snow that drifts, and ruts where the traffic runs. Fog and storm as well. And Christmas, if you insist.</td>
+<b>Weather</b><br>Rain, fog, storm and snow. The snow gets ruts where people drive. Somebody spent real time on this. There is also a Christmas switch.</td>
 <td><img src="docs/images/rain.jpg" alt="Cars in the rain at night"><br>
-<b>Every hour</b><br>From dawn to neon-lit midnight. The clock runs, the lamps come on, and people go to bed.</td>
+<b>Day and night</b><br>The sun goes down, the neon comes on, the puddles do their thing. Every game needs puddles now. It's the law.</td>
 </tr>
 <tr>
 <td><img src="docs/images/blast.jpg" alt="A car explodes next to the player"><br>
-<b>Crashes with consequences</b><br>Cars push, spin, smoke, burn and finally go up. Lamp posts fall. People tumble as ragdolls.</td>
+<b>Physics, roughly</b><br>Cars smoke, then burn, then stop being cars. Stand further away than this guy.</td>
 <td><img src="docs/images/comic.jpg" alt="Comic words such as BOOM and KRUNCH over the street"><br>
-<b>Comic book chaos</b><br>Explosions say BOOM. Bins say KLONK. All of it can be switched off by serious people.</td>
+<b>Comic words</b><br>Explosions say BOOM. Bins say KLONK. There is an off switch, for people who hate joy.</td>
 </tr>
 <tr>
 <td><img src="docs/images/shop.jpg" alt="A gun shop at night, lit windows above it"><br>
-<b>Money has a purpose</b><br>Garages repair, repaint and store your cars. Gun shops, clothes, food and safe houses stand where the city's real shops are.</td>
+<b>Things to waste money on</b><br>Garages, gun shops, clothes, food, safe houses. They sit where the real city has its shops. The bakery near you may have changed its range.</td>
 <td><img src="docs/images/menu.jpg" alt="The options menu in the style of the 1990s"><br>
-<b>Straight from the nineties</b><br>Fat pixels, bevelled steel and a menu tune, as nature intended.</td>
+<b>A menu from 1996</b><br>Fat pixels, bevelled steel, its own tune. Not ironic. Well, slightly.</td>
 </tr>
 </table>
 
-**And there is more**
+**Other stuff, in no particular order**
 
-- **Your city, on demand.** Name a place and the game builds it, with its real streets and buildings.
-- **Worlds that last.** Cars you moved, posts you flattened, money you made: it is all still there when you come back.
-- **An arsenal.** From fists and a baseball bat to the flamethrower and the rocket launcher. Somewhere, there is a tank.
-- **Radio in every car.** Several stations, your own music, and a police band that gets nervous when you do.
-- **Two wheels, too.** Motorcycles, bicycles and e-scooters. The locals ride e-scooters as well. On the pavement. Towards you.
-- **Nothing is safe on the pavement.** Benches, bins, food stands and bus shelters get shoved aside or go to pieces.
-- **Roads too narrow?** Shrink all cars and people, down to half their size, and drive with room to spare.
-- **Somebody lives there.** Every lit window has a room behind it, with a lamp, a cupboard or a television, and tenants who keep their own hours.
-- **Streets with a past.** Worn wheel paths, oil stains, faded markings, and grass that dries out where the pavement begins.
-- **Street races.** Three rivals, open traffic, your best time to beat. In a car, on a motorcycle, or on a bicycle if you must.
-- **Cyclists in traffic.** They keep to the kerb, stop at red and get in your way.
-- **English and German.** Follows your system, or choose in the options.
-- **Odd jobs.** Courier runs, car deliveries and races against the clock for when the story can wait.
+- **Any town.** Yours too. Results depend on how bored your local mappers were.
+- **Worlds are saved.** The lamp post you flattened on Tuesday is still flat on Friday.
+- **Weapons.** Fists, baseball bat, flamethrower, rocket launcher. There is a tank. I'm not telling you where. The game will.
+- **Car radio.** Several stations, your own music, and a police band that gets more nervous the worse you behave.
+- **Motorcycles, bicycles, e-scooters.** Pedestrians ride the scooters as well. On the pavement. At you. As in real life.
+- **Cyclists who stop at red.** I know. Suspend your disbelief.
+- **Street races.** Three rivals, nobody closed the road. Bicycles are allowed. That's on you.
+- **Breakable street furniture.** Benches, bins, food stands, bus shelters. If it's on the pavement, it's optional.
+- **Lit windows have rooms behind them.** With tenants who go to bed at some point. You can't go in. It's just nice to know.
+- **Roads too narrow?** Shrink all cars and people to as little as half their size. We don't judge.
+- **English and German.** Es gibt keine Ausrede.
 
 ## The story
 
-Someone is redrawing the city. A line moved here, a courtyard gone there, and the house on it changes hands. You are
-**Mika Falk**, a courier who asked no questions for eleven years, and you have just delivered the wrong parcel.
+Yes, there is one. You are **Mika Falk**, a courier. Eleven years of not asking questions, and then you deliver one wrong
+parcel. Meanwhile someone is redrawing the city map, and the houses on it change owners. Apparently you're involved now.
 
-Three acts, 19 missions, two decisions and two endings. Five factions remember what you did for them, and to them, and
-that decides who still calls: the **Couriers**, **Kessler & Daughters**, the **Ring**, the **Cartographers** and the
-**Night Shift**.
+Three acts, 19 missions, two decisions, two endings. Five factions keep track of what you did for them, and to them: the
+**Couriers**, **Kessler & Daughters**, the **Ring**, the **Cartographers** and the **Night Shift**. Annoy one of them and
+the phone stops ringing. This is considered realistic.
 
 <p align="center"><img src="docs/images/night.jpg" alt="Dusk over Stuttgart, the first windows are lit" width="100%"></p>
 
@@ -85,31 +85,44 @@ that decides who still calls: the **Couriers**, **Kessler & Daughters**, the **R
 | Radio, horn | I, H | Radio, Horn |
 | Menu | Escape | Menu |
 
-Gamepads work too. The full list is in the game under Controls.
+Gamepads work too. The full list is in the game under Controls, where nobody will look.
 
 ## Play it
 
 <img src="docs/images/phone.jpg" alt="The game with touch controls on a phone" width="50%" align="right">
 
 **Android:** get the APK from the [releases](https://github.com/p-schulz/Felony-Atlas/releases), open it on the phone and
-allow the installation. It needs Android 7 and a 64-bit phone. This is an early test version.
+allow the installation. Needs Android 7 and a 64-bit phone. It's an early test version, so set expectations accordingly.
 
-**Linux:** get the `.tar.gz` from the [releases](https://github.com/p-schulz/Felony-Atlas/releases), unpack it and start
-`felony-atlas.x86_64`. For 64-bit PCs with a Vulkan graphics card.
+**Linux:** get the `.tar.gz` from the [releases](https://github.com/p-schulz/Felony-Atlas/releases), unpack it, start
+`felony-atlas.x86_64`. Needs a 64-bit PC and a graphics card with Vulkan. You use Linux, you've been through worse.
 
 **Windows:** no download yet. Open the folder `godot` in [Godot 4.8](https://godotengine.org) and press F5.
 
 <br clear="right">
 
-## Take part
+## FAQ
 
-Found a bug, or a city that comes out wrong? [Open an issue](https://github.com/p-schulz/Felony-Atlas/issues) and name the
-place. To work on the game, start with [building and testing](docs/building.md) and [where things stand](docs/progress.md).
+**Is this GTA?**
+No. It's from above, it has buses that stop at bus stops, and the lawyers would like you to read the title again.
+
+**Is my house in it?**
+If it's on OpenStreetMap, yes. If it isn't, you can add it there. That helps everyone, not just people with a rocket launcher.
+
+**Multiplayer?**
+No.
+
+**My city looks wrong.**
+Could be the map, could be the game. [Open an issue](https://github.com/p-schulz/Felony-Atlas/issues), name the place, and
+we'll find out whose fault it is.
+
+**Can I help?**
+Yes. Start with [building and testing](docs/building.md) and [where things stand](docs/progress.md).
 
 ## Credits
 
-Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL. Elevation from Terrain Tiles on
-AWS Open Data. Made with [Godot](https://godotengine.org). Fonts: Press Start 2P and Bangers, SIL Open Font License.
-Felony Atlas grew out of the browser prototype [osm_web-view](https://github.com/p-schulz/osm_web-view).
+Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL. They did the hard part. Elevation
+from Terrain Tiles on AWS Open Data. Made with [Godot](https://godotengine.org). Fonts: Press Start 2P and Bangers, SIL Open
+Font License. Felony Atlas grew out of the browser prototype [osm_web-view](https://github.com/p-schulz/osm_web-view).
 
-A work of fiction. Please return the cars.
+Work of fiction. Please return the cars.
