@@ -345,7 +345,7 @@ func _garage(q: Dictionary) -> void:
 		_ask(title(q), o, sub)
 		return
 	var c := p.car
-	if c.police or c.type in ["tank", "heli", "speedboat", "rowboat"] or c.burn > 0.0 or c.wreck: Bus.note.emit(tr("Not that one. Not here.")); return
+	if c.police or c.type in ["tank", "heli", "speedboat", "rowboat", "trailer", "caravan"] or c.burn > 0.0 or c.wreck: Bus.note.emit(tr("Not that one. Not here.")); return
 	var most := Classic.max_hp(c)
 	var lack := 1.0 - Classic.hp_of(c) / most
 	if c.flat: lack = maxf(lack, 0.1)
@@ -422,7 +422,7 @@ func _yard(q: Dictionary) -> void:
 	var d := 30.0
 	for c: CarBody in Game.parked.near(q.x, q.y, 30.0):
 		var e := Vector2(c.x - q.x, c.y - q.y).length()
-		if c.used and e < d and not c.wreck and c.burn <= 0.0 and not c.job and not c.police and not c.type in ["tank", "heli", "speedboat", "rowboat"]: d = e; best = c
+		if c.used and e < d and not c.wreck and c.burn <= 0.0 and not c.job and not c.police and not c.type in ["tank", "heli", "speedboat", "rowboat", "trailer", "caravan"]: d = e; best = c
 	if best and kept.size() < HOUSED: o.append([Lang.vehicle(tr("Put the {car} away"), best.color, best.type), func() -> void:
 		if not Game.parked.has(best): return
 		kept.append(SaveGame._pack(best)); housed[q.id] = kept

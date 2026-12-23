@@ -81,6 +81,8 @@ func _ready() -> void:
 	add_child(Game.vans)
 	Game.sights = Sights.new()
 	add_child(Game.sights)
+	Game.trailers = Trailers.new()
+	add_child(Game.trailers)
 	Game.events = Events.new()
 	add_child(Game.events)
 	if not InputMap.has_action("photo"):
@@ -214,7 +216,7 @@ func start(options := {}) -> void:
 	Game.fx.clear()
 	coasting.clear(); Game.fading.clear(); Game.helis.clear(); Game.boats.clear()
 	if Game.classic: Game.witness.clear(); Game.blocks.clear(); Game.duty.clear()
-	Game.stunts.clear(); Game.finds.clear(); Game.cameras.clear(); Game.animals.clear(); Game.vans.clear(); Game.sights.clear(); Game.events.clear(); Game.crew.clear()
+	Game.stunts.clear(); Game.finds.clear(); Game.cameras.clear(); Game.animals.clear(); Game.vans.clear(); Game.sights.clear(); Game.events.clear(); Game.crew.clear(); Game.trailers.clear()
 	Game.holdup.clear(); Game.holdup = Holdup.new(); Game.trade = Trade.new()
 	if Game.turf: Game.turf.clear()
 	Game.turf = null
@@ -278,6 +280,7 @@ func start(options := {}) -> void:
 		nav.append_array([c.x, c.y, c.yaw, c.L, c.W])
 	map.build_nav(nav)
 	_park_two_wheelers(id)
+	Game.trailers.setup()
 	Game.jobs = Jobs.new()
 	Game.jobs.car_delivered.connect(_deliver)
 	Game.story = Story.new()
@@ -472,7 +475,7 @@ func _action(a: String) -> void:
 		"weather": world.weather.set_preset(world.weather.next_preset()); Bus.note.emit(world.weather.STATES[world.weather.state].label if world.weather.preset != "cycle" else "Changing weather")
 		"horn":
 			if Game.feats.on("clear") and Game.player.mode == PlayerBody.CAR: _part_the_sea()
-			if Game.player.mode == PlayerBody.CAR and not Game.classic.frozen() and not Game.player.car.wreck: Game.sound.horn(Game.player.car)
+			if Game.player.mode == PlayerBody.CAR and not Game.classic.frozen() and not Game.player.car.wreck: Game.sound.horn(Game.player.car); Game.trailers.horn()
 		"radio": Game.radio.switch()
 		"weapon_next", "weapon_prev":
 			var by := 1 if a == "weapon_next" else -1
@@ -606,7 +609,7 @@ func nearest_vehicle(reach := 2.2) -> CarBody:
 	var list: Array = Game.parked.near(p.x, p.y, 20.0)
 	if Game.traffic: list.append_array(Game.traffic.vehicles_near(p.x, p.y, 20.0))
 	for c: CarBody in list:
-		if c.wreck or c.burn > 0.0 or c.out > 0.0 or absf(c.h - p.h) > 2.5: continue
+		if c.wreck or c.burn > 0.0 or c.out > 0.0 or Trailers.is_trailer(c.type) or absf(c.h - p.h) > 2.5: continue
 		var d := c.distance_to_point(p.x, p.y)
 		if d < reach: reach = d; best = c
 	return best
@@ -621,6 +624,7 @@ func use() -> void:
 	if p.mode == PlayerBody.FOOT:
 		var c := nearest_vehicle()
 		if c == null and Game.crew.use(): return
+		if c == null and _caravan(): return
 		if c == null and Game.ride.near(): Game.ride.ask(Game.ride.near()); return
 		if c == null and Game.sights.use(): return
 		if c == null: Bus.note.emit("No vehicle within reach."); return
@@ -666,6 +670,15 @@ func use() -> void:
 		d.h = c.h; d.vx = vx; d.vy = vy
 		coasting.append({ "driver": d, "car": c })
 		if sp > 8.0: Game.classic.hurt_player((sp - 8.0) * 2.5)
+## A caravan is a bed on wheels.
+func _caravan() -> bool:
+	var p := Game.player
+	for c: CarBody in Game.parked.near(p.x, p.y, 8.0):
+		if c.type != "caravan" or c.wreck or c.distance_to_point(p.x, p.y) > 1.6: continue
+		Game.places._at = { "x": p.x, "y": p.y, "kind": "caravan", "id": "caravan" }
+		Game.places._ask(tr("Caravan"), [[tr("Sleep until morning"), func() -> void: Game.places._sleep(8.0)], [tr("Sleep until evening"), func() -> void: Game.places._sleep(20.0)]] as Array[Array], tr("Somebody else's holiday. The bed is made."))
+		return true
+	return false
 ## Cars left at speed roll on with no one at the wheel, hit what is in the way and stop.
 func _coast(dt: float) -> void:
 	for q: Dictionary in coasting.duplicate():
@@ -780,6 +793,7 @@ func advance(dt: float, input: Intent) -> void:
 		var others: Array[CarBody] = []
 		for u in k.police + k.others: if u.car: others.append(u.car)
 		others.append_array(Game.events.bodies())
+		if Game.trailers.on: others.append(Game.trailers.on)
 		Game.traffic.set_external(null if p.aloft or p.rides else p.body(), Game.parked, others)
 		if not Game.paused: Game.traffic.step(dt)
 		Game.ride.update(dt, input)
@@ -793,6 +807,7 @@ func advance(dt: float, input: Intent) -> void:
 	Game.tumble.scooters()
 	Game.helis.update(dt)
 	Game.boats.update(dt)
+	Game.trailers.update(dt)
 	k.update(dt)
 	Game.medics.update(dt)
 	Game.tumble.check_fall()
@@ -831,6 +846,7 @@ func advance(dt: float, input: Intent) -> void:
 	_draw_agents()
 	Game.helis.draw(dt)
 	Game.boats.draw(dt)
+	Game.trailers.draw()
 	if Game.now - _hud_at > 0.1 or Game.now < _hud_at:
 		_hud_at = Game.now
 		hud.refresh()
@@ -851,6 +867,7 @@ func _draw_agents() -> void:
 		if u.car: cars.append(u.car)
 		if u.officer: peds.append(u.officer)
 	for d in k.downed: peds.append(d.ped)
+	if Game.trailers.on: cars.append(Game.trailers.on)
 	if p.rides: pass
 	elif p.mode == PlayerBody.CAR: cars.append(p.car)
 	elif Game.tumble.active: peds.append(Game.tumble.ped)

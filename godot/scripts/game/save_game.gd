@@ -155,6 +155,7 @@ func capture() -> Dictionary:
 		var o := _pack(c)
 		if c == k.tank: o.tank = true
 		cars.append(o)
+	if Game.trailers.on: cars.append(_pack(Game.trailers.on))
 	if p.car and not p.rides:
 		var o := _pack(p.car)
 		if p.car == k.tank: o.tank = true

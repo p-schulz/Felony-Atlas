@@ -6,7 +6,7 @@ extends RefCounted
 const LIST := {                    # usual price, how far prices go up and down
 	"pretzels": { "name": "Pretzels", "price": 8, "swing": 0.5 }, "smokes": { "name": "Cigarettes", "price": 40, "swing": 0.45 },
 	"phones": { "name": "Phones", "price": 160, "swing": 0.4 }, "watches": { "name": "Watches", "price": 420, "swing": 0.5 } }
-const HOLDS := { "": 8, "bicycle": 12, "scooter": 10, "motorcycle": 14, "car": 40, "van": 110, "truck": 180, "bus": 160 }
+const HOLDS := { "": 8, "bicycle": 12, "scooter": 10, "motorcycle": 14, "car": 40, "van": 110, "truck": 180, "bus": 160, "trailer": 90, "caravan": 60 }
 const TRAP := 0.07                 # chance that a sale of the hot half is watched
 var have := {}                     # good -> { n, paid }
 var made := 0
@@ -26,9 +26,10 @@ func count() -> int:
 ## A vehicle of one's own close by carries more.
 func room() -> int:
 	var p := Game.player
+	var extra := 0
 	var most: int = HOLDS["van" if Game.feats.on("pockets") else ""]
-	for c: CarBody in Game.parked.near(p.x, p.y, 16.0): if c.used and not c.wreck: most = maxi(most, HOLDS.get(c.type, 8))
-	return maxi(0, most - count())
+	for c: CarBody in Game.parked.near(p.x, p.y, 16.0): if c.used and not c.wreck: most = maxi(most, HOLDS.get(c.type, 8)); extra = maxi(extra, HOLDS[c.type] if Trailers.is_trailer(c.type) else 0)
+	return maxi(0, most + (extra if most > extra else 0) - count())
 func trader(q: Dictionary) -> void:
 	var o: Array[Array] = []
 	for g: String in LIST:

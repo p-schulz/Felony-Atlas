@@ -4,7 +4,7 @@ extends Node
 const BOOTH := 0xffb000
 const VEHICLES := {                # length range, width, height (as in the traffic)
 	"car": [4.3, 4.9, 1.8, 1.45], "van": [5.1, 5.6, 2.0, 2.05], "bus": [12.0, 12.0, 2.55, 3.1], "truck": [8.6, 9.4, 2.5, 3.4], "tank": [7.4, 7.4, 3.6, 2.4],
-	"heli": [9.0, 9.0, 2.4, 3.1], "speedboat": [6.4, 6.4, 2.3, 1.2], "rowboat": [3.9, 3.9, 1.45, 0.7],
+	"heli": [9.0, 9.0, 2.4, 3.1], "speedboat": [6.4, 6.4, 2.3, 1.2], "rowboat": [3.9, 3.9, 1.45, 0.7], "trailer": [4.2, 4.2, 1.76, 1.1], "caravan": [6.6, 6.6, 2.2, 2.7],
 	"motorcycle": [2.15, 2.15, 0.8, 1.15], "bicycle": [1.75, 1.75, 0.6, 1.05], "scooter": [1.15, 1.15, 0.5, 1.15],
 }
 const CAR_COLORS: Array[int] = [0xe8e8e8, 0x1d1f22, 0x9aa0a6, 0x5b6168, 0x2c4a7a, 0x8c1c1c, 0xd8d2c4, 0x3a5a40, 0x6b4f3a, 0x1f6fb2]
@@ -39,6 +39,7 @@ var animals: Animals
 var main: Node
 var vans: Vans
 var sights: Sights
+var trailers: Trailers
 var war := War.new()
 var crew := Crew.new()
 var endless := Endless.new()
@@ -108,6 +109,7 @@ func boxes_near(x: float, y: float, r: float, exclude: CarBody) -> Array[CarBody
 	if classic:
 		for u in classic.police + classic.others: if u.car and absf(u.car.x - x) < r and absf(u.car.y - y) < r: out.append(u.car)
 	if (exclude != player.car or exclude == null and player.car) and absf(player.x - x) < r and absf(player.y - y) < r: out.append(player.body())
+	if trailers and trailers.on and absf(trailers.on.x - x) < r and absf(trailers.on.y - y) < r and exclude != player.car: out.append(trailers.on)
 	if helis: for c in helis.aloft(): if absf(c.x - x) < r and absf(c.y - y) < r: out.append(c)
 	if jobs and absf(jobs.booth_at.x - x) < r and absf(jobs.booth_at.y - y) < r: out.append(jobs.booth_box)
 	return out.filter(func(c: CarBody) -> bool: return c != exclude and c.out < 1.2)

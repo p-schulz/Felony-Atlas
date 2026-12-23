@@ -25,7 +25,7 @@ func _ready() -> void:
 	main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	main.set_process(false)
-	for t: String in ["live"] if only == "live" else ["packages", "textures", "daylight", "weather", "drive", "small", "start", "enter", "jobs", "combat", "medics", "police", "search", "duty", "finds", "tank", "heli", "water", "poles", "props", "bikes", "places", "trade", "rules", "rails", "news", "money", "extras", "streets", "power", "race", "feats", "plants", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "traffic", "input", "look", "size", "ui", "worlds", "sound", "maker"]:
+	for t: String in ["live"] if only == "live" else ["packages", "textures", "daylight", "weather", "drive", "small", "start", "enter", "jobs", "combat", "medics", "police", "search", "duty", "finds", "tank", "heli", "water", "poles", "props", "bikes", "places", "trade", "rules", "rails", "news", "money", "extras", "streets", "power", "load", "race", "feats", "plants", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "traffic", "input", "look", "size", "ui", "worlds", "sound", "maker"]:
 		if only and t not in only.split(",") and t != "start": continue
 		var t0 := Time.get_ticks_msec()
 		var f := failed
@@ -902,6 +902,53 @@ func t_news() -> void:
 	a.dogs.append(d); Game.classic.on = true; Game.classic.health = 100.0
 	run(3.0)
 	ok(Game.classic.health < 100.0, "an angry dog bites", Game.classic.health)
+## Trailers, the rope, and walls.
+func t_load() -> void:
+	await fresh()
+	var p := Game.player
+	var l: Dictionary = {}
+	for q in Game.jobs.lanes():
+		var u := Vector2.from_angle(q.yaw)
+		if q.h < 0.5 and range(-14, 40, 3).all(func(d: int) -> bool: return Game.map.nav_free(q.x + u.x * d, q.y + u.y * d)): l = q; break
+	ok(not l.is_empty(), "a straight street")
+	var u := Vector2.from_angle(l.yaw)
+	if Game.traffic: for c: CarBody in Game.traffic.vehicles_near(l.x, l.y, 60.0): Game.traffic.remove_vehicle(c)
+	for type: String in ["trailer", "car"]:
+		var c := Game.new_car("van", l.x, l.y, l.h, l.yaw, 0xffffff, -79)
+		var len: float = Game.VEHICLES[type][1]
+		var d := c.L / 2.0 + len / 2.0 + (0.4 if type == "trailer" else 1.2)
+		var t := Game.new_car(type, l.x - u.x * d, l.y - u.y * d, l.h, l.yaw, 0xffffff, -80)
+		Game.parked.add(t); p.enter(c); c.used = true
+		var tr_ := Game.trailers
+		tr_.update(0.02)
+		if type == "car": ok(tr_.on == null and tr_.horn(), "on the rope")
+		ok(tr_.on == t and not Game.parked.has(t), "coupled: " + type)
+		var up := Intent.new(); up.up = true
+		for i in 150: p.update(0.02, up, []); tr_.update(0.02)
+		ok(Vector2(t.x - l.x, t.y - l.y).dot(u) > 1.0 and Trailers.eye(t).distance_to(Trailers.hitch(p.car)) < 2.4, "it follows", [Vector2(t.x - l.x, t.y - l.y).dot(u), Trailers.eye(t).distance_to(Trailers.hitch(p.car))])
+		tr_.horn()
+		ok(tr_.on == null and Game.parked.has(t), "let go"); Game.parked.erase(t); tr_.clear()
+	# Up a wall.
+	var got := false
+	var spots := Game.jobs._walks
+	for i in spots.size():
+		var q: Dictionary = spots[i]
+		for a in 8:
+			var dir := Vector2.from_angle(a * TAU / 8.0)
+			for s in 100:
+				var at := Vector2(q.x, q.y) + dir * s * 0.4
+				if Game.map.blocked(at.x, at.y, q.h): break
+				p.stand(at.x, at.y, q.h, dir.angle())
+				if p._wall(): got = true; break
+			if got: break
+		if got: break
+	ok(got, "a wall to climb")
+	var h := p.h
+	for i in 700: if p.climbs > 0.0: p.update(0.02, Intent.new(), [])
+	ok(p.climbs == 0.0 and p.h > h + 0.9 and not Game.map.blocked(p.x, p.y, p.h), "on top", [h, p.h])
+	for i in 60: p.update(0.02, Intent.new(), [])
+	ok(p.h > h + 0.9, "and it holds", p.h)
+	ok(p.climbed > 0.9, "counted")
 ## Turf wars, a crew, endless work, a bank.
 func t_power() -> void:
 	await fresh()

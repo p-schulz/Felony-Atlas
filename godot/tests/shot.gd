@@ -104,6 +104,26 @@ func _ready() -> void:
 			break
 	if stage == "paper":
 		for q: Array in [["people", 7], ["wrecks", 3], ["robber", 1], ["flash", 2], ["tram", 1]]: Game.news.note(q[0], q[1])
+	if stage == "climb":
+		for q: Dictionary in Game.jobs._walks:
+			if p.climbs > 0.0 or Vector2(q.x - p.x, q.y - p.y).length() > 260.0: continue
+			for a_ in 8:
+				var d := Vector2.from_angle(a_ * TAU / 8.0)
+				for s in 30:
+					var at := Vector2(q.x, q.y) + d * s * 0.4
+					if Game.map.blocked(at.x, at.y, q.h): break
+					p.stand(at.x, at.y, q.h, d.angle())
+					if p._wall():
+						if p.climbs > q.h + 7.0: break
+						p.climbs = 0.0
+				if p.climbs > 0.0: break
+		print("climb ", p.climbs, " from ", p.h)
+	if stage == "tow":
+		var l := Game.map.lane(Game.map.near_lane(p.x, p.y, 90.0, true))
+		var u := Vector2.from_angle(l.yaw)
+		var v := Game.new_car("car", l.x, l.y, l.h, l.yaw, 0x8c1c1c, -79)
+		var t := Game.new_car(str(a.get("kind", "caravan")), l.x - u.x * 5.9, l.y - u.y * 5.9, l.h, l.yaw, 0xe9e6da, -80)
+		Game.parked.add(t); p.enter(v); v.used = true; Game.trailers.couple(t)
 	if stage in ["festival", "market", "demo", "works"]:
 		for i in 6: if Game.events.start(stage, 30.0, 400.0): break
 		var q := Game.events._spot(14.0, 0.0, 0.3)

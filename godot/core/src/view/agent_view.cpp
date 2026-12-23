@@ -120,6 +120,7 @@ void AgentView::push(Pool p, const Mat34 &m, const float *c, float a, const floa
 }
 
 void AgentView::vehicle(const Body &body, double alpha) {
+	if (body.type == VType::Trailer || body.type == VType::Caravan) return;      // scripts/game/trailers.gd
 	if (body.type == VType::Heli || !near(body.x, body.y, body.L)) return;      // helicopters: scripts/game/helis.gd
 	if (body.type == VType::Speedboat || body.type == VType::Rowboat) {
 		// Boats: scripts/game/boats.gd. Here only who sits in them; a rower looks back.

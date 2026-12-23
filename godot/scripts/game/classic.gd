@@ -3,7 +3,7 @@ class_name Classic
 ## streets and officers who arrest on foot, a pistol, vehicle damage with burning wrecks,
 ## people who are knocked down and fade, health, and a tank parked somewhere on the map.
 
-const HP := { "car": 260.0, "van": 320.0, "bus": 520.0, "truck": 520.0, "tank": 2500.0, "heli": 420.0, "speedboat": 220.0, "rowboat": 70.0, "motorcycle": 110.0, "bicycle": 45.0, "scooter": 45.0 }
+const HP := { "car": 260.0, "van": 320.0, "bus": 520.0, "truck": 520.0, "tank": 2500.0, "heli": 420.0, "speedboat": 220.0, "rowboat": 70.0, "trailer": 120.0, "caravan": 150.0, "motorcycle": 110.0, "bicycle": 45.0, "scooter": 45.0 }
 const POLICE_HP := 340.0
 const WITNESS := 45.0              # police within this distance see a crime
 const TANK_HINT := 45.0            # seconds the arrow points to the tank
@@ -418,9 +418,9 @@ func damage(c: CarBody, amount: float, cause := "shot") -> void:
 	hp_of(c)
 	c.hp -= amount
 	if (cause == "shot" or cause == "blast") and c.police and _t - c.crime_at > 3.0: c.crime_at = _t; crime("police", c.x, c.y)
-	if c.hp < max_hp(c) * 0.5 and c not in ailing and c.type not in ["bicycle", "scooter", "rowboat"]: ailing.append(c)
+	if c.hp < max_hp(c) * 0.5 and c not in ailing and c.type not in ["bicycle", "scooter", "rowboat", "trailer", "caravan"]: ailing.append(c)
 	if c.hp <= 0.0 and c.burn <= 0.0:
-		if c.type in ["bicycle", "scooter", "rowboat"]: _scrap(c); return
+		if c.type in ["bicycle", "scooter", "rowboat", "trailer", "caravan"]: _scrap(c); return
 		var mine := c == Game.player.car
 		c.hp = 0.0
 		c.burn = 4.0 if mine else 2.2

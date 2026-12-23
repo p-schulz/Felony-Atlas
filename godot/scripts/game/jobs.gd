@@ -114,7 +114,7 @@ func answer(kind := "") -> bool:
 	var cars: Array[CarBody] = []
 	for c in Game.parked.near(booth_at.x, booth_at.y, 260.0):
 		var d := Vector2(c.x, c.y).distance_to(booth_at)
-		if c.curb and not c.wreck and not c.police and not c.ambulance and c.service == 0 and c.type not in ["tank", "heli", "speedboat", "rowboat"] and not c.is_two_wheeled() and d > 50.0 and d < 260.0: cars.append(c)
+		if c.curb and not c.wreck and not c.police and not c.ambulance and c.service == 0 and c.type not in ["tank", "heli", "speedboat", "rowboat", "trailer", "caravan"] and not c.is_two_wheeled() and d > 50.0 and d < 260.0: cars.append(c)
 	var kinds: Array[String] = []
 	if _walks.size() > 10: kinds.append("parcel")
 	if cars and _lanes.size() > 20: kinds.append("car")

@@ -45,6 +45,9 @@ const LIST := {
 	"crew": { "name": "Not alone", "how": "Hire someone.", "cheat": "steady" },
 	"endless": { "name": "Reliable", "how": "Finish 10 missions that are not in the story.", "goal": 10, "cheat": "raise" },
 	"heist": { "name": "Withdrawal", "how": "Rob a bank.", "cheat": "vault" },
+	"tow": { "name": "In tow", "how": "Couple a trailer, or take a vehicle on the rope.", "cheat": "camper" },
+	"haul": { "name": "Long vehicle", "how": "Tow something for 5 km.", "goal": 5 , "cheat": "strong" },
+	"climb": { "name": "Up the wall", "how": "Climb 60 m of walls.", "goal": 60, "cheat": "spider" },
 	"jam": { "name": "Standstill", "how": "Nothing moves on five streets at once.", "cheat": "empty" },
 	"sight": { "name": "Tourist", "how": "Photograph 10 sights.", "goal": 10, "cheat": "tour" },
 	"van": { "name": "Cash on the road", "how": "Open an armoured van.", "cheat": "bags" },
@@ -88,6 +91,9 @@ const CHEATS := {
 	"triple": { "name": "Triple damage", "what": "Every weapon hits three times as hard." },
 	"plates": { "name": "Unreadable plates", "what": "Speed cameras photograph you in vain." },
 	"tram": { "name": "Sticky rails", "what": "No tram derails under you. Speed is a matter of opinion." },
+	"camper": { "name": "On holiday", "what": "A caravan, right next to you.", "once": true },
+	"strong": { "name": "Heavy duty", "what": "Whatever you tow weighs nothing." },
+	"spider": { "name": "Suction cups", "what": "You climb three times as fast, and as high as you like." },
 	"steady": { "name": "Loyal to a fault", "what": "Your crew is hard to put down." },
 	"army": { "name": "Company", "what": "Two people who work for nothing. Until tomorrow.", "once": true, "armed": true },
 	"raise": { "name": "Tougher clients", "what": "Missions outside the story: five steps harder and dearer.", "once": true },
@@ -151,6 +157,10 @@ func use(cheat: String) -> bool:
 		"tank": return k.deliver_tank()
 		"heli": return Game.helis.deliver()
 		"engine": return Game.duty.deliver()
+		"camper":
+			var q := Game.jobs.near_lane(p.x, p.y, 40.0)
+			if q.is_empty(): return false
+			Game.parked.add(Game.new_car("caravan", q.x, q.y, q.h, q.yaw, 0xe9e6da, -8100 - randi() % 800))
 		"army":
 			if Game.crew.list.size() >= Crew.MOST: return false
 			while Game.crew.list.size() < Crew.MOST: Game.crew.hire(true)
@@ -197,6 +207,7 @@ func update(dt: float) -> void:
 		elif _worst > 0:
 			if _worst >= 3: note("escape")
 			_worst = 0
+	if p.climbed >= 1.0: note("climb", int(p.climbed)); p.climbed -= int(p.climbed)
 	if p.swum >= 1.0: note("swim", int(p.swum)); p.swum -= int(p.swum)
 	if on("space") and Game.traffic: Game.traffic.scare(p.x, p.y, 16.0, 3.0)
 	if not done.has("roof") and p.mode == PlayerBody.FOOT and not p.air and not Game.tumble.active:

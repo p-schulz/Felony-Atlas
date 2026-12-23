@@ -64,6 +64,9 @@ var swim := false                  # at the surface, by themselves
 var breath := 1.0                  # how long they still can
 var swum := 0.0                    # m
 var hang := false                  # a vehicle with no wheel on the ground
+var climbs := 0.0                  # m: the edge above a wall the player is climbing; 0: none
+var climbed := 0.0                 # m, since the last look
+var _top := Vector2.ZERO           # where one stands up there
 var _climb_v := 0.0                # m/s up, smoothed over kerbs
 var ped := PedBody.new()           # how the walker is drawn
 var _walk_dir := NAN
@@ -110,9 +113,36 @@ func sunk() -> bool: return soak > 0.0 and h < -(car.H if car else 2.0) - 0.4
 func _cheats(id: String) -> bool: return self == Game.player and Game.feats.on(id)
 func jump() -> bool:
 	if mode == CAR and not hang and _cheats("hop") and not SPECS[car.type].has("boat") and car.type != "heli": hang = true; vz = 6.5; return true
+	if climbs > 0.0: climbs = 0.0; air = true; vz = 0.0; fall_top = h; ped.aim = 0; return true
 	if mode != FOOT or air or swim: return false
+	if self == Game.player and _wall(): return true
 	air = true; vz = JUMP * (1.9 if _cheats("jump") else 1.0); fall_top = h
 	return true
+
+## A wall right ahead with a roof, a ledge or a container on top: up it goes, by pipes and sills.
+const REACH_UP := 21.0
+func _wall() -> bool:
+	var dir := Vector2.from_angle(yaw if is_nan(_walk_dir) else _walk_dir)
+	var hit := false
+	for d: float in [0.45, 0.7, 0.95, 1.25, 1.6, 2.0]:
+		var q := Vector2(x, y) + dir * d
+		if not hit:
+			if d > 1.0: return false
+			hit = map.blocked(q.x, q.y, h, 1.9 * Game.size, 0.8, 0.1)
+			if not hit: continue
+		var g := map.height(q.x, q.y, h + REACH_UP, REACH_UP)
+		if is_nan(g) or g < h + 1.0 or g > h + (REACH_UP if not _cheats("spider") else 200.0): continue
+		if map.blocked(q.x, q.y, g, 1.9 * Game.size, 0.8, 0.2) or map.blocked(x, y, h + 0.5, g - h, 0.8, 0.05): continue
+		climbs = g; _top = q; v = 0.0; yaw = dir.angle()
+		return true
+	return false
+func _climb_on(dt: float) -> void:
+	var up := minf(climbs - h, (2.3 if climbs - h > 2.6 else 3.4) * (3.0 if _cheats("spider") else 1.0) * dt)
+	h += up; climbed += up
+	if climbs - h < 0.02: x = _top.x; y = _top.y; h = climbs; climbs = 0.0; ped.aim = 0
+	else: ped.aim = 6
+	ped.gait += dt * 6.0; ped.state = 1; ped.air = climbs > 0.0; ped.course = 0.0
+	ped.place(x, y, h, yaw)
 
 func update(dt: float, keys: Intent, others: Array[CarBody]) -> void:
 	bump += dt
@@ -133,6 +163,7 @@ func _walk(dt: float, keys: Intent, others: Array[CarBody]) -> void:
 		if h > -2.0 and randf() < dt * 12.0: Game.fx.bubbles(x, y, 0.4)
 		return
 	if swim: _swim(dt, keys, others); return
+	if climbs > 0.0: _climb_on(dt); return
 	breath = minf(1.0, breath + dt * 0.12)
 	if not is_nan(keys.face):
 		var e := angle_difference(yaw, keys.face)
@@ -549,6 +580,7 @@ func stand(px: float, py: float, ph: float, heading: float) -> void:
 	mode = FOOT; car = null; rides = 0
 	x = px; y = py; h = ph; yaw = heading
 	swim = false; hang = false; ped.ride = 0
+	if climbs > 0.0: climbs = 0.0; ped.aim = 0
 	v = 0.0; vx = 0.0; vy = 0.0; vz = 0.0; air = false; aloft = false; soak = 0.0; ped.air = false
 	ped.place(x, y, h, yaw)
 	ped.state = 1

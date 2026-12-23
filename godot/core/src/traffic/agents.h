@@ -6,8 +6,8 @@
 
 namespace osmcore {
 
-enum class VType : uint8_t { Car, Van, Bus, Truck, Tank, Tram, Loco, Coach, Wagon, Heli, Speedboat, Rowboat, Motorcycle, Bicycle, Scooter };
-const int VTYPES = 15;
+enum class VType : uint8_t { Car, Van, Bus, Truck, Tank, Tram, Loco, Coach, Wagon, Heli, Speedboat, Rowboat, Trailer, Caravan, Motorcycle, Bicycle, Scooter };
+const int VTYPES = 17;
 inline bool two_wheeled(VType t) { return t >= VType::Motorcycle; }
 
 struct Body {
