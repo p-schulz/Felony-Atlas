@@ -194,7 +194,7 @@ func start(options := {}) -> void:
 	var best := INF
 	for i in range(0, nodes.size(), 3):
 		var d := nodes[i] * nodes[i] + nodes[i + 1] * nodes[i + 1]
-		if d < best: best = d; at = Vector2(nodes[i], nodes[i + 1])
+		if d < best and Jobs.roomy(map, nodes[i], nodes[i + 1], nodes[i + 2]): best = d; at = Vector2(nodes[i], nodes[i + 1])
 	var seed_: int = options.get("seed", 0)
 	if seed_: Game.rng.seed = seed_
 	else: Game.rng.randomize()

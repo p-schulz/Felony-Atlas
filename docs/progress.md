@@ -288,6 +288,12 @@ These were open. They are defaults, not verdicts; change them if you disagree.
 - An ambulance held up for 8 s within 60 m stops, and its crew runs the rest (`Medics.HELD`, `RUN`). Before, about one in
   seven turned back after 45 s, which also failed the test `medics` now and then.
 
+## Waking up
+
+- Without a safe house everyone wakes up where the world began (`Jobs.start`), at the nearest place clear of walls and vehicles
+  (`Jobs.clear_spot`). It was the place in front of the phone, which nobody had checked: in Stuttgart it lay in a wall. The
+  booth now needs free room in front of it, so it stands elsewhere in some cities.
+
 ## Dialog box and portraits
 
 - The ringing phone speaks in the dialog box, once per ring (`Jobs.announce`), with a portrait of its own. The panel at the
@@ -329,4 +335,4 @@ Everything is on the branch `claude/blissful-mendel-yly3xq`. Start with:
 godot --headless --path godot res://tests/tests.tscn
 ```
 
-It should end with `479 checks, 0 failed`. Then open the editor, press F5 and go through the list above.
+It should end with `481 checks, 0 failed`. Then open the editor, press F5 and go through the list above.

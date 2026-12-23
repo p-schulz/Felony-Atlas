@@ -18,6 +18,7 @@ var booth_at := Vector2.ZERO
 var booth_h := 0.0
 var booth_front := Vector2.ZERO    # where people stand to use it
 var booth_box := CarBody.new()
+var start := Vector3.ZERO         # where a world begins, and everyone wakes up without a safe house
 var _cool := 0.0
 var _rung := false                 # said that the phone rings
 var _t := 0.0
@@ -26,6 +27,7 @@ var _walks: Array[Dictionary] = []
 
 func _init() -> void:
 	var m := Game.map
+	start = Vector3(Game.player.x, Game.player.y, Game.player.h)
 	var lim := Game.world.half - 15.0
 	for i in m.lane_count():
 		var q := m.lane(i)
@@ -54,6 +56,23 @@ func on(x: float, y: float) -> String:
 	var n := place_name(x, y)
 	return tr("on %s") % n if Game.map.near_lane(x, y, 40.0, true) >= 0 else n
 
+## Room to stand and to turn: no wall within half a metre, ground below.
+static func roomy(m: OsmMap, x: float, y: float, h: float) -> bool:
+	if m.blocked(x, y, h) or is_nan(m.height(x, y, h, 1.0)): return false
+	for k in 8: if m.blocked(x + cos(k * PI / 4.0) * 0.5, y + sin(k * PI / 4.0) * 0.5, h): return false
+	return true
+## The free place nearest to this one, clear of walls and vehicles.
+static func clear_spot(at: Vector3) -> Vector3:
+	var m := Game.map
+	var boxes := Game.boxes_near(at.x, at.y, 20.0, null)
+	for i in 21:
+		for k in (12 if i else 1):
+			var q := Vector2(at.x, at.y) + Vector2.from_angle(k * TAU / 12.0) * i * 0.5
+			if not roomy(m, q.x, q.y, at.z): continue
+			if boxes.any(func(c: CarBody) -> bool: return c.distance_to_point(q.x, q.y) < 0.5): continue
+			return Vector3(q.x, q.y, m.height(q.x, q.y, at.z, 1.0))
+	return at
+
 ## On the sidewalk near the start, off the lanes, with room around it.
 func _place_booth(nodes: PackedFloat32Array) -> void:
 	var p := Game.player
@@ -64,6 +83,7 @@ func _place_booth(nodes: PackedFloat32Array) -> void:
 		if d > 3.0 and d < 30.0: near.append(Vector4(nodes[i], nodes[i + 1], nodes[i + 2], d))
 	near.sort_custom(func(a: Vector4, b: Vector4) -> bool: return a.w < b.w)
 	for q in near:
+		if not roomy(m, q.x, q.y, q.z): continue       # the place in front of it: people stand there
 		for k in 8:
 			var at := Vector2(q.x, q.y) + Vector2.from_angle(k * PI / 4.0) * 1.5
 			var free := m.near_lane(at.x, at.y, 3.2, false) < 0

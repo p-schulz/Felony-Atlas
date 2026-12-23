@@ -157,6 +157,15 @@ func t_small() -> void:
 	ok(side[0] > 3.0 and side[1] > side[2] and side[2] > side[3] and side[3] > 0.5 and side[5] < 0.1, "a slope beside the ramp", side)
 	ok(absf(m.height(-190.0, -256.0, 50.0, 1.0) - 8.0) < 0.4, "the roof is clear of the wire", m.height(-190.0, -256.0, 50.0, 1.0))
 	DirAccess.remove_absolute(path)
+	# Waking up where the world began, not in the wall beside the phone.
+	await main.world.load_map("res://maps/stuttgart-small.fmap")
+	main.start({ "seed": 5 }); main.menu.visible = false
+	var from := pt(Game.player)
+	Game.player.stand(from.x + 30.0, from.y, Game.player.h, 0.0)
+	Game.classic.bust("knockout"); run(4.0)
+	var q := Game.player
+	ok(not Game.classic.frozen() and pt(q).distance_to(from) < 1.0 and Jobs.roomy(Game.map, q.x, q.y, q.h), "waking up at the start in Stuttgart", [from, pt(q)])
+	ok(Jobs.roomy(Game.map, Game.jobs.booth_front.x, Game.jobs.booth_front.y, Game.jobs.booth_h), "room in front of the phone")
 
 # ---------- the game ----------
 func t_start() -> void:
@@ -273,7 +282,7 @@ func t_combat() -> void:
 	k.hurt_player(500.0)
 	ok(k.frozen() and k.stats.knockouts == 1, "knocked out")
 	run(3.0)
-	ok(not k.frozen() and k.health == 100.0 and pt(p).distance_to(Game.jobs.booth_front) < 1.0, "back at the booth")
+	ok(not k.frozen() and k.health == 100.0 and pt(p).distance_to(Vector2(Game.jobs.start.x, Game.jobs.start.y)) < 3.0, "back at the start")
 func t_medics() -> void:
 	await fresh()
 	var p := Game.player

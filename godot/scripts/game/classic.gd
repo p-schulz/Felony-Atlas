@@ -569,9 +569,8 @@ func _respawn() -> void:
 		if not c.wreck and c.burn > 0.0: c.burn = 0.01
 		if not Game.parked.has(c): Game.parked.add(c)
 	var home := Game.places.nearest("house", true)
-	var at := Game.jobs.booth_front
-	if home: p.stand(home.x, home.y, home.h, home.yaw)
-	else: p.stand(at.x, at.y, p.surface(at.x, at.y, Game.jobs.booth_h, 50.0), (at - Game.jobs.booth_at).angle())
+	var at := Jobs.clear_spot(Vector3(home.x, home.y, home.h) if home else Game.jobs.start)
+	p.stand(at.x, at.y, at.z, home.yaw if home else PI / 2)
 	heat = 0.0; health = 100.0; armour = 0.0; down = ""
 	downed = downed.filter(func(d: Dictionary) -> bool: return not d.player)
 	police.clear()
