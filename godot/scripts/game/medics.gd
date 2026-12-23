@@ -9,6 +9,8 @@ const WAIT := 5.0                  # seconds from the death until they set off
 const QUIET := 30.0                # seconds without another team after an arrival
 const GIVE_UP := 45.0
 const HELP := 7.0
+const HELD := 8.0                  # seconds in a jam until they go on by foot
+const RUN := 60.0                  # from at most this far
 const JACKET := 0xe0561f
 
 class Team:
@@ -18,6 +20,8 @@ class Team:
 	var phase := "drive"           # drive, walk, help, carry, board, leave, strand
 	var t := 0.0
 	var close := 0.0               # seconds near the place without getting there
+	var best := INF                # the nearest they came, and seconds since
+	var held := 0.0
 	var stretcher: Node3D
 
 var teams: Array[Team] = []
@@ -83,15 +87,17 @@ func _step(m: Team, dt: float) -> void:
 			var at := Vector2(m.victim.ped.x, m.victim.ped.y)
 			var d := Vector2(c.x, c.y).distance_to(at)
 			m.van.to = at; m.van.pace = clampf((d - 8.0) * 0.6, 1.5, 17.0)
-			k._run_car(m.van, dt, k._drive(m.van, dt) if d > 10.5 and m.close < 7.0 else Intent.parked())
+			k._run_car(m.van, dt, k._drive(m.van, dt) if d > 10.5 and m.close < 7.0 and m.held < HELD else Intent.parked())
 			if d < 32.0: m.close += dt
-			if (d < 11.5 or m.close > 7.0) and m.van.driver.speed() < 1.0: _arrive(m)
+			if d < m.best - 2.0: m.best = d; m.held = 0.0
+			elif d < RUN: m.held += dt
+			if (d < 11.5 or m.close > 7.0 or m.held >= HELD) and m.van.driver.speed() < 1.0: _arrive(m)
 			elif m.t > GIVE_UP: _to(m, "leave")
 		"walk", "help":
 			var q: PedBody = m.victim.ped
 			var at := Vector2(q.x, q.y)
 			var side := (at - Vector2(c.x, c.y)).normalized().orthogonal() * 0.62 * Game.size
-			var there := m.phase == "help" or m.t > 14.0
+			var there := m.phase == "help" or m.t > 24.0
 			var ready := true
 			for i in m.crew.size():
 				var u := m.crew[i]
@@ -115,7 +121,7 @@ func _step(m: Team, dt: float) -> void:
 			b.place(to.x, to.y, b.h if is_nan(g) else g, (fr - to).angle())
 			b.state = 0; b.pace = a.pace; b.gait = a.gait + 0.6
 			_put(m, fr, a.h, to, b.h)
-			if fr.distance_to(back) < 0.4 or m.t > 25.0:
+			if fr.distance_to(back) < 0.4 or m.t > 40.0:
 				m.stretcher.queue_free(); m.stretcher = null
 				Game.sound.play("door_shut", c.x, c.y, c.h + 1.0, -4.0, 0.9)
 				_to(m, "board")

@@ -283,6 +283,11 @@ These were open. They are defaults, not verdicts; change them if you disagree.
 - **Canopies** (`building=roof`, `carport`): sheet metal with an edge and posts instead of a floating gravel slab, which looked like ground between the platforms. Without a height that suits it, a roof with a
   track below is raised above train and wire (`track_clearance`); in Stuttgart none has one, the tracks run in the gaps.
 
+## Paramedics in a jam
+
+- An ambulance held up for 8 s within 60 m stops, and its crew runs the rest (`Medics.HELD`, `RUN`). Before, about one in
+  seven turned back after 45 s, which also failed the test `medics` now and then.
+
 ## Dialog box and portraits
 
 - The ringing phone speaks in the dialog box, once per ring (`Jobs.announce`), with a portrait of its own. The panel at the
