@@ -28,6 +28,13 @@ public:
 	int rail_count() const { return sim && sim->rail ? int(sim->rail->cars.size()) : 0; }
 	godot::TypedArray<CarBody> vehicles_near(double x, double y, double r);
 	godot::TypedArray<CarBody> rail_near(double x, double y, double r);          // copies
+	// The train a car of rail_near belongs to: { id, class, v, dwell, cars, derailed, struck, at_end },
+	// empty when it is gone.
+	godot::Dictionary train(int id);
+	int train_of(double x, double y, double h, double reach) const;               // 0: none
+	void drive_train(int id, bool hand, double lever, int turn, bool glued);
+	bool turn_train(int id) { Train *T = sim && sim->rail ? sim->rail->find(id) : nullptr; return T && sim->rail->turn_round(*T); }
+	void retire_train(int id) { if (Train *T = sim && sim->rail ? sim->rail->find(id) : nullptr) { T->hand = false; T->dying = true; T->fade = 12; } }
 	godot::TypedArray<PedBody> peds_near(double x, double y, double r);
 	void remove_vehicle(const godot::Ref<CarBody> &c) { if (sim && c.is_valid() && c->sim) { Vehicle *v = c->sim; c->agent_gone(); v->handle = nullptr; cars.erase(v->id); sim->remove_vehicle(v); } }
 	void remove_ped(const godot::Ref<PedBody> &p) { if (sim && p.is_valid() && p->sim) { Walker *w = p->sim; p->agent_gone(); w->handle = nullptr; people.erase(w->id); sim->remove_ped(w); } }

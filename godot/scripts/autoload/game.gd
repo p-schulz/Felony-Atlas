@@ -33,6 +33,7 @@ var stunts: Stunts
 var finds: Finds
 var cameras: Cameras
 var atlas: Atlas
+var ride := Ride.new()
 var holdup := Holdup.new()
 var trade := Trade.new()
 var turf: Turf

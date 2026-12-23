@@ -96,6 +96,12 @@ func _ready() -> void:
 	if stage == "call":
 		var o: PedBody = Game.traffic.peds_near(p.x, p.y, 60.0)[0]
 		p.stand(o.x + 9.0, o.y - 2.0, o.h, 2.5); Game.witness.start(o, a.get("role", "call"), "knockdown", 0.6, Vector2(p.x, p.y))
+	if stage == "lever":
+		for c: CarBody in Game.traffic.rail_near(0, 0, 900.0):
+			if c.type != "tram" or c.h < -1.0 or c.h > 1.5: continue
+			p.stand(c.x, c.y, c.h, 0.0)
+			Game.ride.board(Game.traffic.train_of(c.x, c.y, c.h, 1.0), true, true)
+			break
 	if stage in ["radar", "eye"]:
 		var e: Cameras.Eye = Game.cameras.eyes.filter(func(o: Cameras.Eye) -> bool: return o.radar == (stage == "radar"))[int(a.get("n", "0"))]
 		if stage == "eye": p.stand(e.x + 2.0, e.y - 2.0, e.h, 2.5)

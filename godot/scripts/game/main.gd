@@ -200,6 +200,7 @@ func start(options := {}) -> void:
 	Game.tumble = Tumble.new()
 	Game.race = Race.new()
 	Game.route = Route.new()
+	Game.ride = Ride.new()
 	Game.weapons.reset()
 	world.glow = s.get_value("glow"); world.retro = s.get_value("retro")
 	world.doy = XMAS_DOY if s.get_value("xmas") else Daylight.today()
@@ -575,8 +576,10 @@ func use() -> void:
 	if Game.jobs.state == "ringing" and Game.jobs.near_booth(): Game.story.pick_up(); return
 	var p := Game.player
 	if not p.aloft and Game.places.use(): return
+	if Game.ride.on(): Game.ride.leave(); return
 	if p.mode == PlayerBody.FOOT:
 		var c := nearest_vehicle()
+		if c == null and Game.ride.near(): Game.ride.ask(Game.ride.near()); return
 		if c == null: Bus.note.emit("No vehicle within reach."); return
 		if c.type == "heli": Bus.note.emit("Left stick flies. RT up, LT down." if pad.active else "Stick flies. Buttons go up and down." if Game.touch else "Space up, Shift down.")
 		var from_traffic := c.is_simulated()
@@ -719,7 +722,7 @@ func advance(dt: float, input: Intent) -> void:
 	else: near.append_array(Game.stunts.boxes(p.x, p.y))
 	p.wet = world.weather.wet
 	var seats := {}
-	if p.car: seats[p.car] = p
+	if p.car and not p.rides: seats[p.car] = p
 	for u in k.police + k.others: if u.driver: seats[u.car] = u.driver
 	for q in coasting: seats[q.car] = q.driver
 	Game.crash.seats(seats)
@@ -732,8 +735,9 @@ func advance(dt: float, input: Intent) -> void:
 	if Game.traffic:
 		var others: Array[CarBody] = []
 		for u in k.police + k.others: if u.car: others.append(u.car)
-		Game.traffic.set_external(null if p.aloft else p.body(), Game.parked, others)
+		Game.traffic.set_external(null if p.aloft or p.rides else p.body(), Game.parked, others)
 		if not Game.paused: Game.traffic.step(dt)
+		Game.ride.update(dt, input)
 		for q: PedBody in Game.traffic.dodge(dt, null if p.aloft and p.h - Helis.top_below(p.x, p.y, p.h) > 2.2 else p.car, p.vx, p.vy):
 			# At speed the pedestrian is run over (classic mode: a crime); slower, the car stops.
 			if p.speed() > 4.0:
@@ -782,7 +786,7 @@ func advance(dt: float, input: Intent) -> void:
 			var phone := Game.jobs.state == "ringing" and Game.jobs.near_booth()
 			var car := p.mode == PlayerBody.CAR
 			var door := not Game.places.here().is_empty()
-			touch.sync(car, "Exit" if car else ("Answer" if phone else "Enter"), car or phone or door or nearest_vehicle() != null, k.on, car and p.car.type == "tank", flying(), Duty.of(p.car) != "" or Game.duty.on())
+			touch.sync(car, "Exit" if car else ("Answer" if phone else "Enter"), car or phone or door or nearest_vehicle() != null or Game.ride.near() != 0, k.on, car and p.car.type == "tank", flying(), Duty.of(p.car) != "" or Game.duty.on())
 	_arrow()
 
 func _draw_agents() -> void:
@@ -794,7 +798,8 @@ func _draw_agents() -> void:
 		if u.car: cars.append(u.car)
 		if u.officer: peds.append(u.officer)
 	for d in k.downed: peds.append(d.ped)
-	if p.mode == PlayerBody.CAR: cars.append(p.car)
+	if p.rides: pass
+	elif p.mode == PlayerBody.CAR: cars.append(p.car)
 	elif Game.tumble.active: peds.append(Game.tumble.ped)
 	elif not k.frozen(): peds.append(p.ped)
 	view.view.set_rain(world.weather.rain)

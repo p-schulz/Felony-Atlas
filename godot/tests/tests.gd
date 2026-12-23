@@ -25,7 +25,7 @@ func _ready() -> void:
 	main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	main.set_process(false)
-	for t: String in ["live"] if only == "live" else ["packages", "textures", "daylight", "weather", "drive", "small", "start", "enter", "jobs", "combat", "medics", "police", "search", "duty", "finds", "tank", "heli", "water", "poles", "props", "bikes", "places", "trade", "rules", "race", "feats", "plants", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "traffic", "input", "look", "size", "ui", "worlds", "sound", "maker"]:
+	for t: String in ["live"] if only == "live" else ["packages", "textures", "daylight", "weather", "drive", "small", "start", "enter", "jobs", "combat", "medics", "police", "search", "duty", "finds", "tank", "heli", "water", "poles", "props", "bikes", "places", "trade", "rules", "rails", "race", "feats", "plants", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "traffic", "input", "look", "size", "ui", "worlds", "sound", "maker"]:
 		if only and t not in only.split(",") and t != "start": continue
 		var t0 := Time.get_ticks_msec()
 		var f := failed
@@ -817,6 +817,57 @@ func t_rules() -> void:
 	p.stand(q.x, q.y, q.h, 0.0); c.owed = 70; Game.money = 100
 	Game.places._enter(q)
 	ok(_pick_option("Pay the bills") and c.owed == 0 and Game.money == 30, "bills are paid there", Game.money)
+## Trams: along with them, and at the lever.
+func t_rails() -> void:
+	await fresh()
+	var p := Game.player
+	var r := Game.ride
+	var ids := {}
+	for c: CarBody in Game.traffic.rail_near(0, 0, 900.0): if c.h > -1.0: ids[Game.traffic.train_of(c.x, c.y, c.h, 1.0)] = c
+	ids.erase(0)
+	ok(ids.size() >= 1, "trains", ids.size())
+	# The shortest: a long one may still have its end beyond the edge of the map.
+	var id: int = ids.keys().reduce(func(a: int, b: int) -> int: return a if Game.traffic.train(a).cars.size() * Game.traffic.train(a).cars[0].L <= Game.traffic.train(b).cars.size() * Game.traffic.train(b).cars[0].L else b)
+	var c: CarBody = ids[id]
+	p.stand(c.x, c.y, c.h, 0.0)
+	Game.classic.on = true
+	r.board(id, true, true)
+	ok(r.on() and p.mode == PlayerBody.CAR and Game.classic.level() >= 0, "at the lever")
+	var up := Intent.new(); up.up = true
+	var from := pt(p)
+	run(0.2, up)
+	if Game.traffic.train(id).at_end: Game.traffic.turn_train(id); run(0.1); from = pt(p)
+	run(4.0, up)
+	ok(p.speed() > 2.0 and pt(p).distance_to(from) > 5.0, "it goes", [p.speed(), pt(p).distance_to(from)])
+	# All of it on the map: beyond the edge there is no other end.
+	run(20.0, up, func() -> bool: return Game.traffic.train(id).cars.all(func(q: CarBody) -> bool: return q.out < 1.2 and maxf(absf(q.x), absf(q.y)) < Game.world.half - 12.0) or Game.traffic.train(id).at_end)
+	var stop := Intent.new(); stop.down = true
+	run(6.0, stop, func() -> bool: return p.speed() < 0.05)
+	var cars: Array = Game.traffic.train(id).cars
+	var tail: CarBody = cars[-1]
+	var at := Vector2(tail.x, tail.y)
+	var yaw := p.yaw
+	ok(Game.traffic.turn_train(id), "to the other end")
+	run(0.1)
+	ok(pt(p).distance_to(at) < 1.5 and absf(absf(angle_difference(p.yaw, tail.yaw)) - PI) < 0.2, "facing back", [pt(p).distance_to(at), yaw, p.yaw])
+	run(3.0, up)
+	ok(p.speed() > 1.5, "and off again", p.speed())
+	run(6.0, stop, func() -> bool: return p.speed() < 0.05)
+	main.use()
+	ok(not r.on() and p.mode == PlayerBody.FOOT and not Game.map.blocked(p.x, p.y, p.h), "out")
+	r.board(id, false, false)
+	ok(r.on() and not r.driving, "as a passenger")
+	var kept: Dictionary = Game.save.capture()
+	ok(not kept.cars.any(func(q: Dictionary) -> bool: return q.get("mine", false)), "a tram is not kept as a car")
+	r.leave(true)
+	# From stop to stop.
+	var stops := Game.places.list.filter(func(q: Dictionary) -> bool: return q.kind == "stop")
+	ok(stops.size() >= 2, "stops", stops.size())
+	p.stand(stops[0].x, stops[0].y, stops[0].h, 0.0); Game.money = 10; Game.classic.heat = 0.0
+	Game.places._enter(stops[0])
+	ok(Game.story.asking.options.size() >= 1, "a timetable")
+	r.travel(stops[0], stops[1])
+	ok(Game.money == 7 and pt(p).distance_to(Vector2(stops[1].x, stops[1].y)) < 11.0, "there")
 ## Robberies, businesses, the buyer and whose streets they are.
 func t_trade() -> void:
 	await fresh()

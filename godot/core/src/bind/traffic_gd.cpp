@@ -66,6 +66,29 @@ TypedArray<CarBody> OsmTraffic::rail_near(double x, double y, double r) {
 	if (sim && sim->rail) for (const RailCar *c : sim->rail->cars) if (std::fabs(c->x - x) < r && std::fabs(c->y - y) < r) { Ref<CarBody> b; b.instantiate(); b->own = *c; a.push_back(b); }
 	return a;
 }
+int OsmTraffic::train_of(double x, double y, double h, double reach) const {
+	int best = 0;
+	if (sim && sim->rail) for (const RailCar *c : sim->rail->cars) {
+		if (std::fabs(c->x - x) > 30 || std::fabs(c->y - y) > 30 || std::fabs(c->h - h) > 2.5) continue;
+		const double k = std::cos(c->yaw), s = std::sin(c->yaw), a = std::fabs((x - c->x) * k + (y - c->y) * s) - c->L / 2, b = std::fabs((y - c->y) * k - (x - c->x) * s) - c->W / 2;
+		const double d = jhypot(std::max(0.0, a), std::max(0.0, b));
+		if (d < reach) { reach = d; best = c->train; }
+	}
+	return best;
+}
+Dictionary OsmTraffic::train(int id) {
+	Dictionary o;
+	Train *T = sim && sim->rail ? sim->rail->find(id) : nullptr;
+	if (!T) return o;
+	TypedArray<CarBody> a;
+	for (const RailCar &c : T->cars) { Ref<CarBody> b; b.instantiate(); b->own = c; a.push_back(b); }
+	o["id"] = id; o["class"] = String(T->cls.c_str()); o["v"] = T->v; o["dwell"] = T->dwell; o["cars"] = a; o["derailed"] = T->derailed; o["struck"] = T->struck; o["at_end"] = T->at_end; o["leaving"] = T->exiting || T->dying;
+	T->struck = 0;
+	return o;
+}
+void OsmTraffic::drive_train(int id, bool hand, double lever, int turn, bool glued) {
+	if (Train *T = sim && sim->rail ? sim->rail->find(id) : nullptr) { if (T->hand != hand) T->route.clear(); T->hand = hand; T->lever = lever; T->turn = turn; T->glued = glued; }
+}
 TypedArray<PedBody> OsmTraffic::peds_near(double x, double y, double r) {
 	TypedArray<PedBody> a;
 	if (sim) for (Walker *w : sim->peds) if (std::fabs(w->x - x) < r && std::fabs(w->y - y) < r) a.push_back(person(w));
@@ -136,6 +159,11 @@ void OsmTraffic::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("rail_count"), &OsmTraffic::rail_count);
 	ClassDB::bind_method(D_METHOD("vehicles_near", "x", "y", "r"), &OsmTraffic::vehicles_near);
 	ClassDB::bind_method(D_METHOD("rail_near", "x", "y", "r"), &OsmTraffic::rail_near);
+	ClassDB::bind_method(D_METHOD("train", "id"), &OsmTraffic::train);
+	ClassDB::bind_method(D_METHOD("train_of", "x", "y", "h", "reach"), &OsmTraffic::train_of);
+	ClassDB::bind_method(D_METHOD("drive_train", "id", "hand", "lever", "turn", "glued"), &OsmTraffic::drive_train);
+	ClassDB::bind_method(D_METHOD("turn_train", "id"), &OsmTraffic::turn_train);
+	ClassDB::bind_method(D_METHOD("retire_train", "id"), &OsmTraffic::retire_train);
 	ClassDB::bind_method(D_METHOD("peds_near", "x", "y", "r"), &OsmTraffic::peds_near);
 	ClassDB::bind_method(D_METHOD("remove_vehicle", "car"), &OsmTraffic::remove_vehicle);
 	ClassDB::bind_method(D_METHOD("remove_ped", "ped"), &OsmTraffic::remove_ped);

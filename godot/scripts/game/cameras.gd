@@ -168,7 +168,7 @@ func update(dt: float) -> void:
 		q.t -= dt
 		# Too late for the camera itself: the picture is already gone somewhere else.
 		if q.t <= 0.0: _reports.erase(q); k.reported(q.q)
-	var driving := p.mode == PlayerBody.CAR and not p.aloft and not Boats.is_boat(p.car.type)
+	var driving := p.mode == PlayerBody.CAR and not p.aloft and not p.rides and not Boats.is_boat(p.car.type)
 	_look -= dt
 	if _look <= 0.0:
 		_look = 0.35
@@ -193,7 +193,8 @@ func _flash(e: Eye, v: float) -> void:
 	var over := v - e.limit
 	var bill := 0
 	for b: Array in BILLS: if over <= b[0]: bill = b[1]; break
-	owed += bill
+	if Game.feats.on("plates"): Bus.note.emit("Flashed. The picture shows a very fast tree."); return
+	owed += bill; Game.feats.note("flash")
 	Game.save.due = true
 	var text := Lang.t("%d in a %d zone") % [roundi(v), roundi(e.limit)]
 	Bus.banner.emit(Lang.t("Flashed") + "  " + Game.money_text(bill), text + " · " + Lang.t("open bills: %s") % Game.money_text(owed), "bad")

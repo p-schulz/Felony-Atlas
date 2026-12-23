@@ -16,6 +16,7 @@ const KINDS := {
 	"firm": { "name": "Business", "color": 0xffe08a, "n": [3, 6], "gap": 120.0, "signs": ["CLUB", "BAR", "CINEMA", "CASINO", "GYM", "PUB", "LAUNDRY", "THEATRE", "HAIR", "TATTOO"] },
 	"station": { "name": "Police station", "color": 0x5a8cff, "n": [1, 3], "gap": 150.0, "signs": [], "real": ["police"] },
 	"clinic": { "name": "Hospital", "color": 0xff8aa0, "n": [1, 3], "gap": 150.0, "signs": [], "real": ["hospital", "clinic"] },
+	"stop": { "name": "Stop", "color": 0xffe24a, "n": [3, 18], "gap": 170.0, "signs": [], "real": ["station", "subway", "stop"] },
 	"race": { "name": "Street race", "color": 0xf2f2f2, "drive": true, "n": [4, 4], "gap": 120.0, "signs": [] },
 	"buyer": { "name": "Car buyer", "color": 0x35c4b4, "drive": true, "n": [1, 1], "gap": 200.0, "signs": [] },
 }
@@ -246,6 +247,7 @@ func _enter(q: Dictionary) -> void:
 		"firm": Game.trade.firm(q)
 		"clinic": _ask(title(q), [[tr("Patch me up") + " · " + price(120), func() -> void: _eat(120, 100.0)]] as Array[Array], tr("Health") + " %d %%" % roundi(Game.classic.health))
 		"station": _station(q)
+		"stop": Game.ride.timetable(q)
 		"buyer": Game.trade.buyer(q)
 ## One more answer for those with a gun in the hand.
 func _robbery(q: Dictionary) -> Array[Array]:

@@ -152,7 +152,7 @@ bool RailSim::blocked(const Train &T, double r) const {
 }
 
 // Next link at the far end: the straightest continuation (switch angle up to 50 degrees).
-bool RailSim::next_of(int li, int dir, RailStep &out) {
+bool RailSim::next_of(int li, int dir, RailStep &out, const Train *hand) {
 	const RailLink &l = R.links[li];
 	const int node = dir > 0 ? l.b : l.a;
 	const At end = at(l, dir > 0 ? l.len : 0);
@@ -164,10 +164,23 @@ bool RailSim::next_of(int li, int dir, RailStep &out) {
 		const int d2 = m.a == node ? 1 : -1;
 		const At st = at(m, d2 > 0 ? 0 : m.len);
 		const double c = ix * st.tx * d2 + iy * st.ty * d2;
-		if (c > std::cos(50 * PI / 180) && !(m.pref && m.pref != d2)) cand.push_back({ j, d2, c });
+		if (c > std::cos(50 * PI / 180) && (hand || !(m.pref && m.pref != d2))) cand.push_back({ j, d2, c });
 	}
 	if (cand.empty()) return false;
 	std::stable_sort(cand.begin(), cand.end(), [](const RailStep &a, const RailStep &b) { return a.c > b.c; });
+	if (hand) {
+		// The switch goes where the driver looks, straight on otherwise.
+		out = cand[0];
+		double most = -INF;
+		if (hand->turn) for (const RailStep &q : cand) {
+			const RailLink &m = R.links[q.link];
+			const double some = std::min(m.len, 12.0);
+			const LinePoint p = pos_on(q.link, q.dir, q.dir > 0 ? some : m.len - some);
+			const double side = (ix * (p.y - end.y) - iy * (p.x - end.x)) * hand->turn;
+			if (side > most) { most = side; out = q; }
+		}
+		return true;
+	}
 	out = cand.size() > 1 && rng() < 0.3 ? cand[1] : cand[0];
 	return true;
 }
@@ -190,9 +203,9 @@ RailSim::Line RailSim::ahead(Train &T, double dist, bool reserve, std::vector<St
 		}
 		for (double q = 0; q <= remain && acc + q <= dist; q += 3) { LinePoint p = pos_on(li, dir, s + dir * q); p.d = acc + q; out.pts.push_back(p); }
 		acc += remain;
-		if (k >= T.route.size()) { RailStep n; if (!next_of(li, dir, n)) { out.end = acc; out.has_end = true; break; } T.route.push_back(n); }
+		if (k >= T.route.size()) { RailStep n; if (!next_of(li, dir, n, T.hand ? &T : nullptr)) { out.end = acc; out.has_end = true; break; } T.route.push_back(n); }
 		const RailStep &rt = T.route[k];
-		if (against(rt.link, rt.dir)) { out.end = acc; out.has_end = out.held = true; break; }
+		if (!T.hand && against(rt.link, rt.dir)) { out.end = acc; out.has_end = out.held = true; break; }
 		if (reserve) locks[rt.link] = int8_t(rt.dir);
 		li = rt.link; dir = rt.dir; s = dir > 0 ? 0 : R.links[li].len; k++;
 	}
@@ -237,6 +250,57 @@ double RailSim::first_hit(const Line &L_, const std::vector<Obstacle> &obs, doub
 	return best;
 }
 
+// By hand: no signals, no stops, no timetable. It ends at the end of the track, at another train,
+// or in a bend taken much too fast.
+void RailSim::drive(Train &T, double dt) {
+	const RailKind &K = *T.K;
+	T.fade = 1; T.dwell = 0;
+	T.route.clear();
+	const Line line = ahead(T, std::max(30.0, T.v * T.v / (2 * K.b) + 20), true, nullptr);
+	T.v = std::max(0.0, std::min(K.vmax * 1.5, T.v + (T.lever > 0 ? K.a * 1.6 * T.lever : T.lever < 0 ? K.b * 2.2 * T.lever : -0.25) * dt));
+	const double left = line.has_end ? line.end - 1 : INF;
+	T.at_end = left < 1.5;
+	T.v = std::min(T.v, std::sqrt(2 * K.b * 2.5 * std::max(0.0, left)));
+	std::vector<Obstacle> others;
+	for (auto &o : trains) if (o.get() != &T) for (const RailCar &c : o->cars) if (c.out < 1.2) { Obstacle b; b.x = c.x; b.y = c.y; b.yaw = c.yaw; b.L = c.L; b.W = c.W; others.push_back(b); }
+	if (first_hit(line, others, K.W / 2, -1) < 0.6 + T.v * dt) { T.struck = std::max(T.struck, T.v); T.v = 0; }
+	// Sideways acceleration over the next metres.
+	const auto &p = line.pts;
+	if (p.size() > 4 && T.v > 7 && !T.glued) {
+		double bend = 0;
+		for (size_t i = 0; i + 3 < p.size() && p[i].d < 6; i++) {
+			const double run = p[i + 3].d - p[i].d;
+			if (run > 4) bend = std::max(bend, std::fabs(std::atan2(p[i].tx * p[i + 3].ty - p[i].ty * p[i + 3].tx, p[i].tx * p[i + 3].tx + p[i].ty * p[i + 3].ty)) / run);
+		}
+		if (T.v * T.v * bend > 7.5) { T.derailed = true; T.v = 0; return; }
+	}
+	advance(T, T.v * dt);
+}
+
+bool RailSim::turn_round(Train &T) {
+	if (T.v > 0.1 || T.exiting || T.hist.empty() || T.trail.size() < 2) return false;
+	const double tail = T.d - T.total, C = T.d + tail;
+	size_t i = T.hist.size() - 1;
+	while (i > 0 && T.hist[i].d0 > tail) i--;
+	const RailHist q = T.hist[i];
+	const double len = R.links[q.link].len;
+	const double s = i + 1 == T.hist.size() ? T.s - T.dir * T.total : (q.dir > 0 ? len : 0) - q.dir * (T.hist[i + 1].d0 - tail);
+	if (s < 0 || s > len) return false;
+	std::vector<RailHist> h;
+	for (size_t k = T.hist.size(); k-- > i;) h.push_back({ T.hist[k].link, -T.hist[k].dir, k + 1 == T.hist.size() ? -INF : C - T.hist[k + 1].d0 });
+	std::deque<TrailPoint> t;
+	TrailPoint end;
+	if (!trail_at(T, tail, end)) return false;
+	for (const TrailPoint &p : T.trail) if (p.d > tail + 0.01) t.push_front({ p.x, p.y, p.h, C - p.d });
+	t.push_back({ end.x, end.y, end.h, T.d });
+	T.trail = t; T.hist = h; T.route.clear();
+	T.link = q.link; T.dir = -q.dir; T.s = s; T.at_end = false;
+	std::reverse(T.cars.begin(), T.cars.end());
+	for (size_t k = 0; k < T.cars.size(); k++) { T.cars[k].lights_off = k != 0; T.cars[k].last = k + 1 == T.cars.size(); }
+	update_cars();
+	return true;
+}
+
 void RailSim::step(double dt, const std::vector<Obstacle> &road) {
 	t += dt;
 	for (auto &[cls, n] : target) if (count(cls) < n && rng() < dt / 20) spawn(cls, road);
@@ -254,6 +318,7 @@ void RailSim::step(double dt, const std::vector<Obstacle> &road) {
 	for (Train *Tp : list) {
 		Train &T = *Tp;
 		const RailKind &K = *T.K;
+		if (T.hand && !T.dying) { drive(T, dt); continue; }
 		if (T.fade < 1 && !T.dying) T.fade = std::min(1.0, T.fade + dt);
 		if (T.dying) { T.fade -= dt; if (T.fade <= 0) { remove(Tp); continue; } }
 		const double look = std::max(80.0, (T.v * T.v) / (2 * K.b) + 40);
@@ -323,7 +388,7 @@ void RailSim::advance(Train &T, double ds) {
 		const double over = s < 0 ? -s : s - l->len;
 		RailStep n;
 		bool ok = true;
-		if (!T.route.empty()) { n = T.route.front(); T.route.pop_front(); } else ok = next_of(T.link, T.dir, n);
+		if (!T.route.empty()) { n = T.route.front(); T.route.pop_front(); } else ok = next_of(T.link, T.dir, n, T.hand ? &T : nullptr);
 		if (!ok) {
 			s = std::max(0.0, std::min(l->len, s));
 			bool border = border_ahead(T);

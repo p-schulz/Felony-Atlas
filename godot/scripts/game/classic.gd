@@ -669,6 +669,7 @@ func bust(kind: String) -> void:
 func _respawn() -> void:
 	var p := Game.player
 	Game.tumble.give()
+	if p.rides: Game.ride.leave(true)
 	if p.mode == PlayerBody.CAR and p.soak > 0.0: Game.parked.erase(p.car)      # it stays down there
 	elif p.mode == PlayerBody.CAR:
 		var c := p.car

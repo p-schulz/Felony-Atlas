@@ -29,7 +29,7 @@ func update(dt: float) -> void:
 	var k := Game.classic
 	var p := Game.player
 	var here := Vector2(p.x, p.y)
-	var driving := p.mode == PlayerBody.CAR and not p.aloft and not Boats.is_boat(p.car.type)
+	var driving := p.mode == PlayerBody.CAR and not p.aloft and not p.rides and not Boats.is_boat(p.car.type)
 	_next -= dt
 	if k.on and k.level() >= LEAST and driving and p.speed() > 7.0 and k.seen < 4.0 and list.size() < 2 and _next <= 0.0:
 		_next = randf_range(PAUSE.x, PAUSE.y) if set_up(clampf(p.speed() * 6.0, 80.0, 150.0)) else 1.5

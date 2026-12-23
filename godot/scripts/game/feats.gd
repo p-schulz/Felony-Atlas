@@ -39,6 +39,8 @@ const LIST := {
 	"stunt": { "name": "Air mail", "how": "Land 5 stunt jumps.", "goal": 5, "cheat": "hop" },
 	"rampage": { "name": "Anger management", "how": "Pass a rampage.", "cheat": "triple" },
 	"caller": { "name": "The number is not available", "how": "Stop 3 calls to the police.", "goal": 3, "cheat": "mask" },
+	"flash": { "name": "Smile", "how": "Get flashed by a speed camera.", "cheat": "plates" },
+	"tram": { "name": "Off the timetable", "how": "Take the lever of a tram.", "cheat": "tram" },
 	"all": { "name": "Nothing left to do", "how": "Get all the other achievements.", "cheat": "quake" },
 }
 ## once: does something at the press of a button instead of being on or off.
@@ -76,6 +78,8 @@ const CHEATS := {
 	"moon": { "name": "Moon gravity", "what": "Everything you do takes longer to come down." },
 	"hop": { "name": "Hopping car", "what": "The handbrake makes your car jump." },
 	"triple": { "name": "Triple damage", "what": "Every weapon hits three times as hard." },
+	"plates": { "name": "Unreadable plates", "what": "Speed cameras photograph you in vain." },
+	"tram": { "name": "Sticky rails", "what": "No tram derails under you. Speed is a matter of opinion." },
 	"mask": { "name": "Forgettable face", "what": "The police only know you from up close." },
 	"quake": { "name": "Earthquake", "what": "Everyone around you falls over.", "once": true, "armed": true },
 }

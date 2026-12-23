@@ -154,7 +154,7 @@ func capture() -> Dictionary:
 		var o := _pack(c)
 		if c == k.tank: o.tank = true
 		cars.append(o)
-	if p.car:
+	if p.car and not p.rides:
 		var o := _pack(p.car)
 		if p.car == k.tank: o.tank = true
 		if not out: o.mine = true

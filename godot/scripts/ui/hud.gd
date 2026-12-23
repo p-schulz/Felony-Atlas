@@ -170,7 +170,8 @@ func _layout() -> void:
 func refresh() -> void:
 	var p := Game.player
 	var k := Game.classic
-	if p.mode == PlayerBody.CAR:
+	if p.rides: _mode.text = tr("At the lever") if Game.ride.driving else tr("On board"); _speed.text = "%d km/h" % roundi(p.speed() * 3.6)
+	elif p.mode == PlayerBody.CAR:
 		_mode.text = tr("Flying" if p.car.type == "heli" else "At the oars" if p.car.type == "rowboat" else "At the helm" if p.car.type == "speedboat" else "Riding" if p.car.is_two_wheeled() else "Driving") + " · " + tr(Game.car_name(p.car))
 		if p.car.type == "heli": _mode.text += " · %d m" % roundi(p.h - Helis.top_below(p.x, p.y, 0.0))
 		_speed.text = "%d km/h" % roundi(p.speed() * 3.6)

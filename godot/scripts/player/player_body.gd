@@ -40,6 +40,7 @@ var h: float
 var yaw: float
 var v := 0.0                       # forward speed on foot
 var car: CarBody
+var rides := 0                     # the train the player is in, see Ride
 var vx := 0.0                      # velocity while driving
 var vy := 0.0
 var steer := 0.0
@@ -115,6 +116,7 @@ func jump() -> bool:
 
 func update(dt: float, keys: Intent, others: Array[CarBody]) -> void:
 	bump += dt
+	if rides: return
 	if mode == FOOT: _walk(dt, keys, others)
 	elif car.type == "heli": _fly(dt, keys, others)
 	else: _drive(dt, keys, others)
@@ -504,7 +506,7 @@ func _fly(dt: float, keys: Intent, others: Array[CarBody]) -> void:
 	c.v = speed(); c.brake = 0; c.out = 0.0
 
 func enter(c: CarBody) -> void:
-	mode = CAR; car = c
+	mode = CAR; car = c; rides = 0
 	swim = false; hang = false; ped.ride = 0; _climb_v = 0.0
 	x = c.x; y = c.y; h = c.h; yaw = c.yaw
 	vx = cos(yaw) * c.v; vy = sin(yaw) * c.v
@@ -544,7 +546,7 @@ func exit(left_hand: bool, jumps := false) -> CarBody:
 ## On foot at a place.
 func stand(px: float, py: float, ph: float, heading: float) -> void:
 	if car: car.rider = 0
-	mode = FOOT; car = null
+	mode = FOOT; car = null; rides = 0
 	x = px; y = py; h = ph; yaw = heading
 	swim = false; hang = false; ped.ride = 0
 	v = 0.0; vx = 0.0; vy = 0.0; vz = 0.0; air = false; aloft = false; soak = 0.0; ped.air = false
