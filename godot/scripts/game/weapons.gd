@@ -132,6 +132,7 @@ func targets(x: float, y: float, r: float) -> Array[Dictionary]:
 	for u in k.police + k.others:
 		if u.officer: add.call(u.officer, u, "officer", u.officer.x, u.officer.y, 0.4)
 		if u.car: add.call(u.car, u, "vehicle", u.car.x, u.car.y, 1.2)
+	for c in Game.helis.aloft(): add.call(c, null, "vehicle", c.x, c.y, 2.0)
 	for c: CarBody in Game.parked.near(x, y, r): if not c.wreck and c != own: add.call(c, null, "vehicle", c.x, c.y, c.W / 2 + 0.3)
 	return out
 func strike(t: Dictionary, dmg: float, power: float, burning := false) -> void:
@@ -143,10 +144,12 @@ func strike(t: Dictionary, dmg: float, power: float, burning := false) -> void:
 			k.crime("knockdown", t.at.x, t.at.y)
 		"officer": k.shot(t.unit, p.x, p.y, power, burning)
 		"vehicle": k.damage(t.o, dmg, "shot")
-## How far a shot goes along `dir`, and what it hits: { d, t } (t null: a wall or nothing).
-func _ray(from: Vector2, h: float, dir: Vector2, most: float, list: Array[Dictionary]) -> Dictionary:
+## How far a shot goes along `dir`, and what it hits: { d, t } (t null: a wall or nothing). Someone
+## well above or below is only hit when aimed at (want).
+func _ray(from: Vector2, h: float, dir: Vector2, most: float, list: Array[Dictionary], want := {}) -> Dictionary:
 	var best := { "d": most, "t": null }
 	for t in list:
+		if absf(t.o.h - h) > 4.0 and not is_same(t, want): continue
 		var q: Vector2 = t.at - from
 		if t.kind == "vehicle":
 			var c: CarBody = t.o
@@ -166,8 +169,9 @@ func _ray(from: Vector2, h: float, dir: Vector2, most: float, list: Array[Dictio
 			var along := q.dot(dir)
 			if along > 0.0 and along < best.d and absf(q.cross(dir)) < 0.45: best = { "d": along, "t": t }
 	var s := 0.5
+	var slope: float = (want.o.h - h) / maxf(1.0, from.distance_to(want.at)) if want and absf(want.o.h - h) > 1.0 else 0.0
 	while s < best.d:
-		if Game.map.blocked(from.x + dir.x * s, from.y + dir.y * s, h + 0.8): return { "d": s, "t": null }
+		if Game.map.blocked(from.x + dir.x * s, from.y + dir.y * s, h + 0.8 + slope * s): return { "d": s, "t": null }
 		s += 0.5
 	return best
 ## The target nearest the line of fire within 12 degrees; with the mouse, what is under the
@@ -186,6 +190,7 @@ func _aim_at(list: Array[Dictionary], most: float) -> Dictionary:
 		var a := absf(angle_difference(yaw, (t.at - me).angle()))
 		var s := a * 30.0 + d * 0.05
 		if free:
+			if absf(t.o.h - p.h) > 4.0 and not (t.kind == "vehicle" and t.o.police): continue
 			if t.kind == "ped" or t.kind == "vehicle" and not (t.o as CarBody).police: continue
 			s = d
 		elif a > maxf(0.21, atan2(t.r, d)): continue
@@ -209,7 +214,11 @@ func fire() -> void:
 			var dir := _dir()
 			var at := Vector2(p.x, p.y) + dir * 1.2
 			Game.fx.flash(at.x, at.y, p.h + 1.4, 0.7); Game.fx.smoke(p.x - dir.x, p.y - dir.y, p.h + 1.3, 1.0, 1.6, Effects.STEAM, 0.5)
-			k.shells.append({ "x": at.x, "y": at.y, "h": p.h + 1.4, "a": dir.angle(), "d": 0.0, "mesh": Game.fx.shell(), "v": 42.0, "r": 6.0, "dmg": 430.0, "trail": true })
+			# At something in the air, or at the ground from up there, it goes up or down.
+			var best := _aim_at(targets(p.x, p.y, 70.0).filter(func(t: Dictionary) -> bool: return absf(t.o.h - p.h) > 4.0), 68.0)
+			var rise := 0.0
+			if best: dir = (best.at - Vector2(p.x, p.y)).normalized(); rise = (best.o.h + 0.6 - p.h) / maxf(1.0, best.at.distance_to(at)) * 42.0
+			k.shells.append({ "x": at.x, "y": at.y, "h": p.h + 1.4, "vz": rise, "mark": best.get("o"), "a": dir.angle(), "d": 0.0, "mesh": Game.fx.shell(), "v": 42.0, "r": 6.0, "dmg": 430.0, "trail": true })
 			k.crime("explosive", p.x, p.y)
 			_scare(60.0)
 		"flame": _spray(w)
@@ -236,12 +245,14 @@ func _shoot(w: Dictionary, driving: bool) -> void:
 	for i in w.get("pellets", 1):
 		var spread: float = w.spread
 		var d := dir.rotated(randfn(0.0, spread * 0.5)) if spread > 0.0 else dir
-		var hit := _ray(me, p.h, d, w.range, list)
+		var hit := _ray(me, p.h, d, w.range, list, best)
 		var end: Vector2 = me + d * float(hit.d)
-		Game.fx.tracer(Vector3(muzzle.x, muzzle.y, h), Vector3(end.x, end.y, p.h + 1.0))
+		var low: float = p.h if not best or absf(best.o.h - p.h) < 1.0 else lerpf(p.h, best.o.h, clampf(hit.d / maxf(1.0, me.distance_to(best.at)), 0.0, 1.0))
+		if not best and p.aloft: low = Helis.top_below(end.x, end.y, p.h) - 1.0
+		Game.fx.tracer(Vector3(muzzle.x, muzzle.y, h), Vector3(end.x, end.y, low + 1.0))
 		if hit.t == null: continue
 		if i == 0 and Game.feats.on("boom"): Game.fx.explosion(end.x, end.y, p.h, 0.4); k.blast(end.x, end.y, p.h + 0.6, 3.2, 170.0, p.car)
-		if hit.t.kind == "vehicle": Game.fx.flash(end.x, end.y, p.h + 0.9, 0.14)
+		if hit.t.kind == "vehicle": Game.fx.flash(end.x, end.y, low + 0.9, 0.14)
 		hits[hit.t] = hits.get(hit.t, 0) + 1
 	for t: Dictionary in hits:
 		if t.kind == "vehicle": Game.sound.play("hit_metal", t.at.x, t.at.y, p.h + 1.0, -6.0)

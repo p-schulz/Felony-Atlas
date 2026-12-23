@@ -43,7 +43,7 @@ func _draw() -> void:
 	if Game.traffic:
 		for q in Game.traffic.dots(p.x, p.y, 140.0, false): dot.call(q.x, q.y, Color("5aa0ff"), 2.2)
 		for q in Game.traffic.dots(p.x, p.y, 140.0, true): dot.call(q.x, q.y, Color("3ad1c0"), 2.6)
-	for v: CarBody in Game.parked.near(p.x, p.y, 140.0): dot.call(v.x, v.y, Color("4a4440") if v.wreck else (Color("8d939a") if v.curb else Color("ffd166")), 1.6 if v.curb else 2.6)
+	for v: CarBody in Game.parked.near(p.x, p.y, 140.0): if v.type != "heli": dot.call(v.x, v.y, Color("4a4440") if v.wreck else (Color("8d939a") if v.curb else Color("ffd166")), 1.6 if v.curb else 2.6)
 	var k := Game.classic
 	for u in k.police:
 		dot.call(u.car.x, u.car.y, Color("8d939a") if u.leaving else (Color("ff3b3b") if blink else Color("3b6bff")), 3.4)
@@ -54,6 +54,15 @@ func _draw() -> void:
 	if k.on:
 		for f in Game.weapons.finds: if f.gone <= 0.0: dot.call(f.x, f.y, Color("6fe08a") if Weapons.EXTRAS.has(f.id) else Color("ffb040"), 2.0)
 	if k.on and k.tank and p.car != k.tank and not (k.tank_hint > 0.0 and not blink): _pin(Vector2(k.tank.x - p.x, p.y - k.tank.y) * s, Color("9bb06a"), 6.5 if k.tank_hint > 0.0 else 5.0, true)
+	var hunter := Game.helis.hunter
+	if hunter:
+		var d := Vector2(hunter.car.x - p.x, p.y - hunter.car.y) * s
+		_heli((c + d.limit_length(R - 9.0).rotated(turn)), Color("8d939a") if hunter.leaving else Color("ff3b3b") if blink else Color("5b8bff"))
+	for i in Game.parked.size():
+		var v := Game.parked.at(i)
+		if v.type == "heli" and not v.wreck:
+			var d := Vector2(v.x - p.x, p.y - v.y) * s
+			if d.length() < R - 8.0: _heli(c + d.rotated(turn), Color("7fe0d0"))
 	for q in Game.places.list:
 		var mine := Game.places.owned.has(q.id)
 		var d := Vector2(q.x - p.x, p.y - q.y) * s
@@ -73,3 +82,10 @@ func _draw() -> void:
 		var q := c + Vector2.UP.rotated(turn) * (R - 11.0)
 		draw_circle(q, 9.0, Color(0, 0, 0, 0.75))
 		draw_string(font, q + Vector2(-font.get_string_size("N", HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x / 2.0, 4.7), "N", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color("ffd84a"))
+## A turning rotor.
+func _heli(at: Vector2, col: Color) -> void:
+	draw_circle(at, 6.5, Color(0, 0, 0, 0.7))
+	for i in 2:
+		var u := Vector2.from_angle(Time.get_ticks_msec() * 0.004 + i * PI / 2.0) * 6.0
+		draw_line(at - u, at + u, col, 2.2, true)
+	draw_circle(at, 2.2, col)

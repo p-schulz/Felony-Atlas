@@ -294,6 +294,19 @@ These were open. They are defaults, not verdicts; change them if you disagree.
   (`Jobs.clear_spot`). It was the place in front of the phone, which nobody had checked: in Stuttgart it lay in a wall. The
   booth now needs free room in front of it, so it stands elsewhere in some cities.
 
+## Helicopters
+
+- **On roofs** (`scripts/game/helis.gd`): from the top of every roof stair and roof bridge a search walks over the roofs the way the player can (steps up to
+  0.8 m, not through anything) until it finds 5.2 m of flat, empty roof under open sky. So every helicopter can be reached on foot. One near the start, up to
+  six on a big map, the same ones each time. Maps without such a roof have none.
+- **Flying** (`PlayerBody._fly`): with the standard controls the directional keys fly in screen directions and the nose follows the crosshair (or the flight); with
+  the original ones they fly along the nose and turn. Space / RT / Up climbs, Shift / LT / Down sinks, 75 m above what is below at most. It lands softly by itself; walls
+  and hard landings cost. Leaving it in the air is only possible when it burns.
+- **Police**: from heat 4, one at a time. It keeps the player in sight (the heat does not cool) unless there is a roof or bridge overhead, lights them up at night,
+  fires in bursts at heat 5, gives up below heat 3. Crosshair on it means it; rockets follow it. Shot down it falls, burns and lies there; the next comes after 60 s or 35 s.
+- **Drawing** (`heli_model.gd`): a node each, not part of `OsmAgentView`, which only knows the type and skips it.
+- Not measured: how it feels. Speeds, damage and hit chances are first guesses (`SPECS.heli`, `Helis._shoot`).
+
 ## Dialog box and portraits
 
 - The ringing phone speaks in the dialog box, once per ring (`Jobs.announce`), with a portrait of its own. The panel at the
@@ -335,4 +348,4 @@ Everything is on the branch `claude/blissful-mendel-yly3xq`. Start with:
 godot --headless --path godot res://tests/tests.tscn
 ```
 
-It should end with `481 checks, 0 failed`. Then open the editor, press F5 and go through the list above.
+It should end with `482 checks, 0 failed`. Then open the editor, press F5 and go through the list above.

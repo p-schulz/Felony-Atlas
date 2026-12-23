@@ -120,7 +120,7 @@ void AgentView::push(Pool p, const Mat34 &m, const float *c, float a, const floa
 }
 
 void AgentView::vehicle(const Body &body, double alpha) {
-	if (!near(body.x, body.y, body.L)) return;
+	if (body.type == VType::Heli || !near(body.x, body.y, body.L)) return;      // helicopters: scripts/game/helis.gd
 	// Built at full size and shrunk as a whole: wheels, bumpers and lights have fixed measures.
 	Body v = body;
 	const double k = body.rail ? 1 : size;

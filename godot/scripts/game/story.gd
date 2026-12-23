@@ -233,7 +233,7 @@ func update(dt: float) -> void:
 	var here := Vector2(p.x, p.y).distance_to(Vector2(s.x, s.y))
 	var ok := false
 	match s.type:
-		"go": ok = here < s.get("r", 3.5)
+		"go": ok = here < s.get("r", 3.5) and not p.aloft
 		"steal":
 			if s.target.wreck: j.fail("The car is scrap."); return
 			ok = p.mode == PlayerBody.CAR and p.car == s.target

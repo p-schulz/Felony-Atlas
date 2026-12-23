@@ -25,6 +25,8 @@ const SPECS := {
 	"scooter": { "vmax": 7.4, "acc": 3.6, "brake": 5.0, "rev": 0.8, "wheelbase": 0.9, "steer": 0.5, "grip": 8.0, "skid": 0.0, "heavy": false, "lean": 0.7, "hold": 4.2, "push": 0.1 },
 	# Tracked: turns on the spot (rad/s), shoves loose vehicles aside.
 	"tank": { "vmax": 11.0, "acc": 2.4, "brake": 7.0, "rev": 4.0, "wheelbase": 4.2, "steer": 0.6, "grip": 25.0, "skid": 0.95, "heavy": true },
+	# See _fly. climb: m/s up and down.
+	"heli": { "vmax": 32.0, "acc": 12.0, "climb": 8.0, "wheelbase": 3.0, "heavy": false },
 }
 
 var map: OsmMap
@@ -50,6 +52,8 @@ var vz := 0.0
 var air := false
 var fall_top := 0.0
 var landed := 0.0                  # height of the last landing
+var aloft := false                 # in a helicopter, off the ground
+var spool := 0.0                   # its rotor: 0 stands .. 1 turns fast enough
 var ped := PedBody.new()           # how the walker is drawn
 var _walk_dir := NAN
 
@@ -81,6 +85,7 @@ func jump() -> bool:
 func update(dt: float, keys: Intent, others: Array[CarBody]) -> void:
 	bump += dt
 	if mode == FOOT: _walk(dt, keys, others)
+	elif car.type == "heli": _fly(dt, keys, others)
 	else: _drive(dt, keys, others)
 
 func _can_stand(px: float, py: float) -> bool:
@@ -285,14 +290,82 @@ func _drive(dt: float, keys: Intent, others: Array[CarBody]) -> void:
 	c.brake = 1 if keys.brake or (keys.down and fwd > 0.5) or (not keys.up and absf(fwd) < 0.2) else 0
 	c.out = 0.0
 
+const CEILING := 75.0              # m above what is underneath
+## A helicopter. keys.move flies in a direction whatever the heading (screen directions), keys.face
+## turns the nose; without them up and down fly along the nose, left and right turn. keys.lift: -1 .. 1.
+func _fly(dt: float, keys: Intent, others: Array[CarBody]) -> void:
+	var c := car
+	var s: Dictionary = SPECS.heli
+	var runs := c.burn <= 0.0 and not c.wreck
+	spool = move_toward(spool, 1.0 if runs else 0.45, dt / (2.2 if runs else 3.0))
+	# The ground: the highest thing under the skids, a car's roof included.
+	var ground := Helis.top_below(x, y, h)
+	for q: Vector2 in [Vector2(1.6, 1.1), Vector2(1.6, -1.1), Vector2(-1.4, 1.1), Vector2(-1.4, -1.1)]:
+		var e := q.rotated(yaw) * Game.size
+		ground = maxf(ground, Helis.top_below(x + e.x, y + e.y, h))
+	for o in others: if o != c and not o.solid_only and h > o.h + o.H - 0.7 and h < o.h + o.H + 12.0 and not CarBody.push_apart(x, y, yaw, 4.0 * Game.size, c.W, o).is_empty(): ground = maxf(ground, o.h + o.H)
+	# Up and down. The last metres are taken gently; without an engine it sinks.
+	var climb: float = keys.lift * s.climb
+	if spool < 0.9 and not aloft: climb = minf(climb, 0.0)
+	if h > ground + CEILING: climb = minf(climb, 0.0)
+	if climb < 0.0: climb = maxf(climb, -1.2 - (h - ground) * 0.9)
+	if not runs: climb = -9.0
+	vz = move_toward(vz, climb, (14.0 if runs else 7.0) * dt)
+	h += vz * dt
+	if h <= ground:
+		if aloft and vz < -4.0: impacts.append({ "ref": null, "speed": -vz * 1.2, "foot": false, "pole": false })
+		h = ground; vz = maxf(vz, 0.0); aloft = false
+	elif h > ground + 0.15: aloft = true
+	# Along the ground.
+	var want := Vector2.ZERO
+	var turn := 0.0
+	if aloft and runs:
+		if keys.move != Vector2.ZERO: want = keys.move.limit_length(1.0)
+		else: want = Vector2.from_angle(yaw) * (keys.gas * float(keys.up) - 0.5 * keys.gas_down * float(keys.down))
+		var to := keys.face
+		if is_nan(to) and keys.move != Vector2.ZERO: to = keys.move.angle()
+		if not is_nan(to): turn = clampf(angle_difference(yaw, to) * 3.5, -2.4, 2.4)
+		else: turn = 1.7 * (float(keys.left) - float(keys.right) if is_nan(keys.steer) else keys.steer)
+	var v2 := Vector2(vx, vy).move_toward(want * float(s.vmax) * (1.5 if _cheats("nitro") else 1.0), (float(s.acc) if runs else 3.0) * dt * (1.0 if aloft else 2.0))
+	steer = move_toward(steer, turn, 6.0 * dt)
+	var yaw1 := yaw + steer * dt
+	var nx := x + v2.x * dt
+	var ny := y + v2.y * dt
+	# Walls: the hull and most of the rotor stay outside.
+	var wide := c.W + 2.2 * Game.size if aloft else c.W
+	var at := func(px: float, py: float, a: float) -> bool: return map.car_blocked(px, py, a, c.L, wide, h + 0.3, c.H)
+	var stuck: bool = at.call(x, y, yaw)
+	if not stuck and at.call(x, y, yaw1): yaw1 = yaw; steer = 0.0
+	if not stuck and at.call(nx, ny, yaw1):
+		if v2.length() > 3.0: impacts.append({ "ref": null, "speed": v2.length(), "foot": false, "pole": false })
+		if not at.call(nx, y, yaw1): ny = y; v2.y *= -0.3
+		elif not at.call(x, ny, yaw1): nx = x; v2.x *= -0.3
+		else: nx = x; ny = y; v2 *= -0.3
+		bump = 0.0
+	for o in others:
+		if o == c or o.h > h + c.H or h > o.h + o.H - 0.6: continue
+		var p := CarBody.push_apart(nx, ny, yaw1, c.L, c.W, o)
+		if p.is_empty(): continue
+		if v2.length() > 3.0: impacts.append({ "ref": null if o.solid_only else o, "speed": v2.length(), "foot": false, "pole": false })
+		nx += p[0]; ny += p[1]; v2 *= -0.2; bump = 0.0
+	var edge := Game.world.half - 6.0
+	x = clampf(nx, -edge, edge); y = clampf(ny, -edge, edge); yaw = yaw1
+	vx = v2.x; vy = v2.y
+	c.place(x, y, h, yaw, c.pitch if aloft else lerpf(c.pitch, 0.0, minf(1.0, dt * 6.0)))
+	if aloft: Helis.lean(c, v2, dt)
+	else: c.roll = lerpf(c.roll, 0.0, minf(1.0, dt * 6.0))
+	c.v = speed(); c.brake = 0; c.out = 0.0
+
 func enter(c: CarBody) -> void:
 	mode = CAR; car = c
 	x = c.x; y = c.y; h = c.h; yaw = c.yaw
 	vx = cos(yaw) * c.v; vy = sin(yaw) * c.v
-	steer = 0.0; spin = 0.0; _dive = 0.0
+	steer = 0.0; spin = 0.0; _dive = 0.0; vz = 0.0
+	aloft = c.type == "heli" and h > Helis.top_below(x, y, h) + 0.5
+	spool = 1.0 if aloft else 0.0
 
 ## Steps out on the driver's side or the other one; null when there is no room.
-func exit(left_hand: bool) -> CarBody:
+func exit(left_hand: bool, jumps := false) -> CarBody:
 	var c := car
 	var side := -1.0 if left_hand else 1.0
 	for s: float in [side, -side]:
@@ -301,7 +374,7 @@ func exit(left_hand: bool) -> CarBody:
 		var oy := y + cos(yaw) * d
 		if map.blocked(ox, oy, h): continue
 		c.v = 0.0; c.brake = 0; c.roll = 0.0
-		stand(ox, oy, surface(ox, oy, h, 1.0), yaw)
+		stand(ox, oy, h if jumps else surface(ox, oy, h, 1.0), yaw)
 		return c
 	return null
 ## On foot at a place.
@@ -309,6 +382,6 @@ func stand(px: float, py: float, ph: float, heading: float) -> void:
 	if car: car.rider = 0
 	mode = FOOT; car = null
 	x = px; y = py; h = ph; yaw = heading
-	v = 0.0; vx = 0.0; vy = 0.0; vz = 0.0; air = false
+	v = 0.0; vx = 0.0; vy = 0.0; vz = 0.0; air = false; aloft = false
 	ped.place(x, y, h, yaw)
 	ped.state = 1

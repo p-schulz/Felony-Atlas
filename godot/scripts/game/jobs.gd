@@ -114,7 +114,7 @@ func answer(kind := "") -> bool:
 	var cars: Array[CarBody] = []
 	for c in Game.parked.near(booth_at.x, booth_at.y, 260.0):
 		var d := Vector2(c.x, c.y).distance_to(booth_at)
-		if c.curb and not c.wreck and c.type != "tank" and not c.is_two_wheeled() and d > 50.0 and d < 260.0: cars.append(c)
+		if c.curb and not c.wreck and c.type not in ["tank", "heli"] and not c.is_two_wheeled() and d > 50.0 and d < 260.0: cars.append(c)
 	var kinds: Array[String] = []
 	if _walks.size() > 10: kinds.append("parcel")
 	if cars and _lanes.size() > 20: kinds.append("car")
@@ -208,7 +208,7 @@ func update(dt: float) -> void:
 	var reached: bool
 	if s.car: reached = driving and p.car == s.car
 	else:
-		reached = Vector2(p.x - s.x, p.y - s.y).length() < s.r
+		reached = Vector2(p.x - s.x, p.y - s.y).length() < s.r and not p.aloft
 		if job.kind == "car": reached = reached and driving and p.car == job.car and p.speed() < 2.5
 	if not reached: return
 	if job.i < job.steps.size() - 1:

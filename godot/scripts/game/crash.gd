@@ -3,7 +3,7 @@ class_name Crash
 ## hit off centre, and slide until the tyres stop them. A vehicle of the traffic that is struck
 ## hard leaves the simulation and stays where it ends up; out of sight it is cleared away later.
 
-const MASS := { "car": 1400.0, "van": 2200.0, "bus": 11000.0, "truck": 9000.0, "tank": 45000.0, "motorcycle": 290.0, "bicycle": 95.0, "scooter": 92.0 }   # two-wheelers with their rider
+const MASS := { "car": 1400.0, "van": 2200.0, "bus": 11000.0, "truck": 9000.0, "tank": 45000.0, "heli": 2300.0, "motorcycle": 290.0, "bicycle": 95.0, "scooter": 92.0 }   # two-wheelers with their rider
 const TAP := 3.0                   # m/s: slower knocks do not take a car out of the traffic
 const BOUNCE := 0.22
 const RUB := 0.35                  # friction between bodywork

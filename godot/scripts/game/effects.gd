@@ -122,6 +122,7 @@ func ailing(c: CarBody, worse: float, dt: float) -> void:
 	if worse > 0.7 and randf() < dt * 5.0: var at := hood(c); flame(at.x, at.y, at.z, 0.14, Vector3(0, 0, 1.0), 0.4)
 ## Rubber on asphalt and the exhaust of the player's vehicle. slip, load: 0..1.
 func drive(p: PlayerBody, slip: float, load_: float, dt: float) -> void:
+	if p.car.type == "heli": return
 	var c := p.car
 	if c.wreck or c.type in ["bicycle", "scooter"]: return
 	var wet := maxf(p.wet, Game.world.weather.cover)

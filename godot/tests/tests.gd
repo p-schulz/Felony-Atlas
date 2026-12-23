@@ -25,7 +25,7 @@ func _ready() -> void:
 	main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	main.set_process(false)
-	for t: String in ["live"] if only == "live" else ["packages", "textures", "daylight", "weather", "drive", "small", "start", "enter", "jobs", "combat", "medics", "police", "tank", "poles", "props", "bikes", "places", "race", "feats", "plants", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "traffic", "input", "look", "size", "ui", "worlds", "sound", "maker"]:
+	for t: String in ["live"] if only == "live" else ["packages", "textures", "daylight", "weather", "drive", "small", "start", "enter", "jobs", "combat", "medics", "police", "tank", "heli", "poles", "props", "bikes", "places", "race", "feats", "plants", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "traffic", "input", "look", "size", "ui", "worlds", "sound", "maker"]:
 		if only and t not in only.split(",") and t != "start": continue
 		var t0 := Time.get_ticks_msec()
 		var f := failed
@@ -166,6 +166,8 @@ func t_small() -> void:
 	var q := Game.player
 	ok(not Game.classic.frozen() and pt(q).distance_to(from) < 1.0 and Jobs.roomy(Game.map, q.x, q.y, q.h), "waking up at the start in Stuttgart", [from, pt(q)])
 	ok(Jobs.roomy(Game.map, Game.jobs.booth_front.x, Game.jobs.booth_front.y, Game.jobs.booth_h), "room in front of the phone")
+	var roofs := Game.helis.pads
+	ok(roofs.size() >= 3 and roofs.all(func(r: Dictionary) -> bool: return Helis.flat(Game.map, r.x, r.y, r.h)), "helicopters on roofs in Stuttgart", roofs)
 
 # ---------- the game ----------
 func t_start() -> void:
@@ -350,6 +352,64 @@ func t_tank() -> void:
 	run(4.0)
 	ok(k.shells.is_empty() and k.stats.shells == 1, "the shell lands")
 	ok(not k.set_enabled(false), "classic mode stays on in the tank")
+func t_heli() -> void:
+	await fresh()
+	var k := Game.classic
+	var p := Game.player
+	var hs := Game.helis
+	ok(not hs.pads.is_empty(), "a helicopter stands on a roof", hs.pads)
+	if hs.pads.is_empty(): return
+	var c: CarBody = null
+	for i in Game.parked.size(): if Game.parked.at(i).type == "heli": c = Game.parked.at(i)
+	_goto_car(c)
+	ok(absf(p.h - c.h) < 0.5, "one can stand next to it", [p.h, c.h])
+	main.use()
+	ok(p.car == c and not p.aloft, "boards it")
+	var up := Intent.new(); up.lift = 1.0
+	run(1.0, up)
+	ok(not p.aloft, "the rotor needs a moment", p.spool)
+	run(5.0, up)
+	ok(p.aloft and p.h > c.L + 5.0 and Game.feats.done.has("heli"), "takes off", p.h)
+	var h := p.h
+	run(1.5)
+	h = p.h
+	var from := pt(p)
+	var east := Intent.new(); east.move = Vector2.LEFT; east.face = PI / 2
+	run(2.0, east)
+	ok(p.x < from.x - 15.0 and absf(p.y - from.y) < 3.0 and absf(p.h - h) < 1.0 and absf(angle_difference(p.yaw, PI / 2)) < 0.1, "flies sideways at the same height", [from, pt(p), p.h - h])
+	main.use()
+	ok(p.car == c, "nobody gets out up here")
+	run(1.5)
+	var down := Intent.new(); down.lift = -1.0
+	run(40.0, down, func() -> bool: return not p.aloft)
+	ok(not p.aloft and k.hp_of(c) == Classic.max_hp(c), "lands without a scratch", c.hp)
+	run(0.5)
+	main.use()
+	ok(p.mode == PlayerBody.FOOT and Game.parked.has(c), "gets out")
+	# The police.
+	k.heat = 3.5; run(1.0)
+	ok(hs.hunter == null, "none at heat 3")
+	k.heat = 4.5; k.seen = 0.0; k.health = 100.0
+	Game.feats.active.skin = true
+	run(12.0, null, func() -> bool: k.heat = 4.5; k.police.clear(); return hs.hunter != null and hs.hunter.saw)
+	ok(hs.hunter != null and hs.hunter.saw, "air support at heat 4")
+	if hs.hunter:
+		var u := hs.hunter.car
+		run(3.0)
+		ok(u.h > p.h + 10.0 and k.seen < 0.5, "it keeps an eye on the player", [u.h, k.seen])
+		Game.weapons.give("rocket", 5); Game.weapons.current = "rocket"
+		var hp := k.hp_of(u)
+		for i in 5:
+			k.aim = Vector2(u.x, u.y); k.cool = 0.0; p.yaw = (k.aim - pt(p)).angle()
+			Game.weapons.fire()
+			run(1.2)
+			if hs.hunter == null or hs.hunter.car != u: break
+		ok(u.hp < hp or u.wreck, "a rocket reaches it", [hp, u.hp])
+		k.damage(u, 1e4, "shot")
+		run(9.0)
+		ok(u.wreck and hs.falling.is_empty() and u.h < 20.0, "shot down it falls", [u.h, u.wreck])
+	Game.feats.restore()
+	k.heat = 0.0
 func t_poles() -> void:
 	await fresh()
 	Game.classic.set_enabled(false)

@@ -22,6 +22,7 @@ class Knob:
 var turret := 0.0
 var firing := false
 var brake := false
+var sinking := false               # the button that takes a helicopter down
 var tilt_on := false
 var view_turn := 0.0
 var _knobs: Dictionary = {}
@@ -34,7 +35,7 @@ var _ready_hint := false
 func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	mouse_filter = MOUSE_FILTER_IGNORE
-	for q: Array in [["use", "Enter"], ["jump", "Jump"], ["fire", "Fire"], ["turret_l", "<"], ["turret_r", ">"], ["map", "Map"], ["tilt", "3D"], ["zoom_out", "–"], ["zoom_in", "+"], ["horn", "Horn"], ["radio", "Radio"], ["weapon_next", "Arms"], ["menu", "Menu"]]:
+	for q: Array in [["use", "Enter"], ["jump", "Jump"], ["fire", "Fire"], ["down", "Down"], ["turret_l", "<"], ["turret_r", ">"], ["map", "Map"], ["tilt", "3D"], ["zoom_out", "–"], ["zoom_in", "+"], ["horn", "Horn"], ["radio", "Radio"], ["weapon_next", "Arms"], ["menu", "Menu"]]:
 		var k := Knob.new()
 		k.name = q[0]; k.text = q[1]
 		k.round_shape = q[0] not in ["map", "tilt", "zoom_out", "zoom_in", "horn", "radio", "weapon_next", "menu"]
@@ -60,7 +61,7 @@ func _layout() -> void:
 	var top := column(s, safe)
 	if tall: br.y -= STRIP
 	var k := 0.82 if tight or (s.y < 480.0 and not tall) else 1.0
-	for q: Array in [["use", 0, 0, 88], ["jump", 100, 4, 70], ["fire", 8, 100, 74], ["turret_l", 150, 88, 52], ["turret_r", 92, 112, 52]]:
+	for q: Array in [["use", 0, 0, 88], ["jump", 100, 4, 70], ["fire", 8, 100, 74], ["down", 172, 12, 62], ["turret_l", 150, 88, 52], ["turret_r", 92, 112, 52]]:
 		var d: float = q[3] * k
 		_knobs[q[0]].rect = Rect2(br - Vector2(q[1] * k + d, q[2] * k + d), Vector2(d, d))
 	var util := ["map", "tilt", "zoom_out", "zoom_in", "horn", "radio"]
@@ -73,7 +74,7 @@ func _layout() -> void:
 	queue_redraw()
 
 func release() -> void:
-	_finger = -1; _off = Vector2.ZERO; firing = false; brake = false; turret = 0.0
+	_finger = -1; _off = Vector2.ZERO; firing = false; brake = false; sinking = false; turret = 0.0
 	for k: Knob in _knobs.values(): k.finger = -1
 	queue_redraw()
 func _notification(what: int) -> void:
@@ -105,6 +106,7 @@ func _press(what: String, down: bool) -> void:
 			brake = down
 			if down: action.emit("jump")
 		"fire": firing = down
+		"down": sinking = down
 		"turret_l": turret = 1.0 if down else 0.0
 		"turret_r": turret = -1.0 if down else 0.0
 		"tilt": if down: action.emit("camera")
@@ -115,6 +117,11 @@ func read(p: PlayerBody, dt: float) -> Intent:
 	var rate := angle_difference(_prev_yaw, p.yaw) / dt if dt > 0.0 and not is_nan(_prev_yaw) else 0.0
 	_prev_yaw = p.yaw
 	var mag := minf(1.0, _off.length() / TRAVEL)
+	if p.car and p.car.type == "heli":
+		var f := Intent.new()
+		f.lift = float(brake) - float(sinking)
+		if mag >= DEAD: f.move = Vector2(_off.x, -_off.y).rotated(view_turn) / _off.length() * (mag - DEAD) / (1.0 - DEAD)
+		return f
 	if mag < DEAD:
 		if not brake: return null
 		return Intent.parked()
@@ -139,13 +146,14 @@ func show_camera(mode: String) -> void:
 	tilt_on = mode != "above"
 	_knobs.tilt.text = "Turn" if mode == "follow" else "3D"
 	queue_redraw()
-func sync(driving: bool, use_text: String, use_ready: bool, classic: bool, tank: bool) -> void:
+func sync(driving: bool, use_text: String, use_ready: bool, classic: bool, tank: bool, heli := false) -> void:
 	var before := [_knobs.use.text, _knobs.jump.text, _ready_hint, _knobs.horn.visible, _knobs.fire.visible, _knobs.turret_l.visible]
 	_knobs.use.text = use_text
-	_knobs.jump.text = "Brake" if driving else "Jump"
+	_knobs.jump.text = "Up" if heli else "Brake" if driving else "Jump"
+	_knobs.down.visible = heli
 	_ready_hint = use_ready
 	_knobs.fire.visible = classic; _knobs.weapon_next.visible = classic and not tank
-	_knobs.horn.visible = driving; _knobs.radio.visible = driving
+	_knobs.horn.visible = driving and not heli; _knobs.radio.visible = driving
 	_knobs.turret_l.visible = tank; _knobs.turret_r.visible = tank
 	if before != [_knobs.use.text, _knobs.jump.text, _ready_hint, _knobs.horn.visible, _knobs.fire.visible, _knobs.turret_l.visible]: queue_redraw()
 

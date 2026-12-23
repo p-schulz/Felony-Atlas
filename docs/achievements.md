@@ -27,6 +27,7 @@ Each achievement unlocks one cheat. They belong to the player, not to a world
 | What heat? | Lose the police from heat 3 or more. | **Super sprint** | Faster than the bicycles. | on / off |
 | Warning shots | Fire 500 shots. | **Explosive bullets** | Keep your distance. | on / off |
 | Domino theory | 3 vehicles explode within 10 seconds. | **Blow up all cars** | All within 60 m. Move away first. | once per press |
+| Get to the chopper | Fly a helicopter. They stand on roofs. | **Spawn a helicopter** | It lands next to you. If there is room. | once per press |
 | Nothing left to do | Get all the other achievements. | **Earthquake** | Everyone around you falls over. | once per press |
 
 Notes:
