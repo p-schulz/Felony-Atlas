@@ -7,7 +7,7 @@ const HUES := { "white": "weiß", "silver": "silbern", "grey": "grau", "black": 
 	"olive": "olivgrün", "yellow": "gelb", "green": "grün", "teal": "türkisfarben", "navy": "dunkelblau", "blue": "blau", "purple": "violett", "pink": "rosafarben" }
 ## [word, neuter]
 const NOUNS := { "car": ["Wagen", false], "van": ["Transporter", false], "bus": ["Bus", false], "truck": ["Laster", false], "tank": ["Panzer", false],
-	"motorcycle": ["Motorrad", true], "bicycle": ["Fahrrad", true], "e-scooter": ["E-Scooter", false] }
+	"motorcycle": ["Motorrad", true], "bicycle": ["Fahrrad", true], "e-scooter": ["E-Scooter", false], "helicopter": ["Hubschrauber", false], "speedboat": ["Motorboot", true], "rowing boat": ["Ruderboot", true] }
 ## Article and ending of the adjective: masculine, neuter.
 const CASES := { "der": ["der", "e", "das", "e"], "den": ["den", "en", "das", "e"], "dem": ["dem", "en", "dem", "en"], "ein": ["ein", "er", "ein", "es"], "einen": ["einen", "en", "ein", "es"], "car": ["", "er", "", "es"] }
 static var _loaded := false

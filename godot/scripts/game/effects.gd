@@ -101,6 +101,27 @@ func sparks(x: float, y: float, h: float, n: float, v: float, dir := Vector2.ZER
 	for i in particles.many(n):
 		var d := _around(v) + Vector3(dir.x, dir.y, 0.0) * v * randf_range(0.2, 0.9)
 		particles.add(Particles.SPARK, Vector3(x, y, h), d + Vector3(0, 0, randf_range(0.1, 0.8) * v), Vector2(0.035, 0.02), randf_range(0.3, 1.1), Color.WHITE, 0.0, 0.0, 0.7)
+# ---------- water ----------
+const WATER := Color(0.62, 0.74, 0.8)
+## Something falls or drives into the water. power: 0.1 a bullet, 1 a person, 3 a car.
+func splash(x: float, y: float, power := 1.0, v := Vector2.ZERO) -> void:
+	var h := Game.map.water_level()
+	var P := particles
+	var r := sqrt(power)
+	Game.sound.play("splash", x, y, h, clampf(-14.0 + 10.0 * r, -16.0, 5.0), clampf(1.25 - 0.18 * r, 0.7, 1.5))
+	for i in (3 if power > 0.5 else 1): P.add(Particles.FOAM, Vector3(x, y, h + 0.03 + 0.005 * i), Vector3.ZERO, Vector2(0.2, (1.6 + 0.9 * i) * r), 0.9 + 0.7 * i, _with(WATER, 0.9 - 0.2 * i), 1.0, 0.0, 0.03)
+	for i in P.many(46.0 * power):
+		var d := _around(2.6 * r)
+		P.add(Particles.DROP, Vector3(x, y, h) + d * 0.15, d + Vector3(v.x, v.y, 0.0) * randf_range(0.0, 0.5) + Vector3(0, 0, randf_range(1.5, 5.2) * r), Vector2.ONE * randf_range(0.025, 0.07) * (0.7 + 0.4 * r), 3.0, _with(WATER, 0.85), 0.0, 0.0, 0.05)
+	for i in P.many(9.0 * power): P.add(Particles.SMOKE, Vector3(x, y, h + 0.2) + _around(0.4 * r), _around(1.4 * r) + Vector3(0, 0, randf_range(0.8, 3.2) * r), Vector2(0.25, randf_range(0.8, 1.4)) * r, randf_range(0.5, 1.1), _with(WATER, 0.4), 2.2, -0.8, 0.3)
+## Drops and mist thrown up by a hull, called every frame. n: how many.
+func spray(x: float, y: float, h: float, v: Vector3, n: float) -> void:
+	for i in particles.many(n): particles.add(Particles.DROP, Vector3(x, y, h) + _around(0.3), v * randf_range(0.6, 1.2) + _around(0.8), Vector2.ONE * randf_range(0.025, 0.06), 2.5, _with(WATER, 0.8), 0.0, 0.0, 0.08)
+	for i in particles.many(n * 0.3): particles.add(Particles.SMOKE, Vector3(x, y, h + 0.1) + _around(0.3), v * 0.7, Vector2(0.18, randf_range(0.6, 1.1)), randf_range(0.35, 0.8), _with(WATER, 0.32), 2.0, -0.4, 0.2)
+func bubbles(x: float, y: float, r: float) -> void:
+	var at := _around(r)
+	particles.add(Particles.FOAM, Vector3(x + at.x, y + at.y, Game.map.water_level() + 0.03), Vector3.ZERO, Vector2(0.08, randf_range(0.4, 0.9)), randf_range(0.6, 1.2), _with(WATER, 0.7), 1.0, 0.0, 0.03)
+
 ## Something burns at a place, called every frame: flames within r, a column of smoke, embers, light.
 func fire(x: float, y: float, h: float, r: float, power: float, dt: float) -> void:
 	for i in particles.many(dt * 38.0 * power):
@@ -112,7 +133,7 @@ func fire(x: float, y: float, h: float, r: float, power: float, dt: float) -> vo
 	_fires.append(Vector4(x, y, h + 1.2, power))
 ## The front of a vehicle, where its engine is.
 static func hood(c: CarBody) -> Vector3:
-	var u := Vector2.from_angle(c.yaw) * maxf(0.0, c.L / 2.0 - 0.8)
+	var u := Vector2.from_angle(c.yaw) * maxf(0.0, c.L / 2.0 - 0.8) * (-1.0 if Boats.is_boat(c.type) else 1.0)      # boats have it astern
 	return Vector3(c.x + u.x, c.y + u.y, c.h + minf(1.0, c.H * 0.65))
 ## Smoke from under the bonnet; worse: 0 a little steam .. 1 about to burn.
 func ailing(c: CarBody, worse: float, dt: float) -> void:
@@ -122,6 +143,7 @@ func ailing(c: CarBody, worse: float, dt: float) -> void:
 	if worse > 0.7 and randf() < dt * 5.0: var at := hood(c); flame(at.x, at.y, at.z, 0.14, Vector3(0, 0, 1.0), 0.4)
 ## Rubber on asphalt and the exhaust of the player's vehicle. slip, load: 0..1.
 func drive(p: PlayerBody, slip: float, load_: float, dt: float) -> void:
+	if p.car.type == "heli" or Boats.is_boat(p.car.type): return
 	var c := p.car
 	if c.wreck or c.type in ["bicycle", "scooter"]: return
 	var wet := maxf(p.wet, Game.world.weather.cover)

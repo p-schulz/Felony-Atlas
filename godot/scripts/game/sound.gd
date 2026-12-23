@@ -39,10 +39,10 @@ var _honk_at := -9.0
 var _bell_at := {}
 var _master := 0.0
 
-static func loops() -> Array[String]: return ["engine_car", "engine_diesel", "engine_tank", "roll", "skid", "siren_hilo", "siren_wail", "rail", "tram", "fire", "rain", "wind", "city", "birds", "crickets", "phone"]
+static func loops() -> Array[String]: return ["engine_car", "engine_diesel", "engine_tank", "rotor", "water", "roll", "skid", "siren_hilo", "siren_wail", "rail", "tram", "fire", "rain", "wind", "city", "birds", "crickets", "phone"]
 static func names() -> Array[String]:
 	return loops() + (["step_1", "step_2", "step_3", "step_snow", "land", "door_open", "door_shut", "starter", "shot", "smg", "rifle", "shotgun", "launch", "flame", "swing", "punch", "glass", "pickup", "cannon", "explosion", "crash_1", "crash_2", "crash_3", "pole",
-		"hit_metal", "body", "horn_car", "horn_big", "tram_bell", "thunder", "menu_move", "menu_ok", "menu_back", "type", "click", "good", "bad", "title"] as Array[String])
+		"hit_metal", "splash", "oar", "body", "horn_car", "horn_big", "tram_bell", "thunder", "menu_move", "menu_ok", "menu_back", "type", "click", "good", "bad", "title"] as Array[String])
 
 func _ready() -> void:
 	for n: String in ["World", "Interface"]:
@@ -132,7 +132,7 @@ func stop() -> void:
 func _process(_dt: float) -> void:
 	if not Game.running and _master != 0.0: stop(); _master = 0.0
 
-static func engine_of(type: String) -> String: return "" if type == "bicycle" else "tram" if type == "scooter" else "engine_tank" if type == "tank" else ("engine_car" if type in ["car", "motorcycle"] else "engine_diesel")
+static func engine_of(type: String) -> String: return "" if type in ["bicycle", "rowboat"] else "rotor" if type == "heli" else "tram" if type == "scooter" else "engine_tank" if type == "tank" else ("engine_car" if type in ["car", "motorcycle", "speedboat"] else "engine_diesel")
 ## Engine speed 0 .. 1 over the gears.
 static func revs(type: String, v: float) -> float:
 	if type == "tank": return 0.15 + minf(0.85, v / 11.0)
@@ -188,6 +188,22 @@ func _player(dt: float, p: PlayerBody, keys: Intent) -> void:
 	var c := p.car
 	var gas := (keys.gas if keys.up else 0.0) if p.forward_speed() > -0.5 else (keys.gas_down if keys.down else 0.0)
 	_load += (gas - _load) * minf(1.0, dt * 8.0)
+	if c.type == "heli":
+		_loop(_own_nodes.engine, _streams.get("rotor"), -80.0 if p.spool < 0.05 else -30.0 + 20.0 * p.spool + 2.0 * absf(keys.lift), 0.35 + 0.65 * p.spool + 0.05 * keys.lift)
+		_loop(_own_nodes.roll, _streams.get("wind"), _db(minf(0.4, v / 60.0)))
+		_loop(_own_nodes.skid, null, -80.0); _loop(_own_nodes.siren, null, -80.0)
+		_loop(_own_nodes.fire, _streams.get("fire"), -6.0 if c.burn > 0.0 else -80.0)
+		slip = 0.0
+		return
+	if Boats.is_boat(c.type):
+		var rows := c.type == "rowboat"
+		_rev += (clampf(0.12 + 0.55 * _load + v * 0.017, 0.0, 1.0) - _rev) * minf(1.0, dt * 5.0)
+		_loop(_own_nodes.engine, _streams.get("engine_car"), -80.0 if rows or c.wreck else -14.0 + 6.0 * _load + 3.0 * _rev, 0.5 + 1.15 * _rev)
+		_loop(_own_nodes.roll, _streams.get("water"), _db(clampf(0.04 + v / (9.0 if rows else 22.0) * 0.45, 0.0, 0.55)), 0.75 + v / 40.0)
+		_loop(_own_nodes.skid, null, -80.0); _loop(_own_nodes.siren, null, -80.0)
+		_loop(_own_nodes.fire, _streams.get("fire"), -6.0 if c.burn > 0.0 else -80.0)
+		slip = 0.0
+		return
 	_rev += (maxf(revs(c.type, v), 0.12 + 0.3 * _load) - _rev) * minf(1.0, dt * 7.0)
 	var dead := c.wreck
 	_loop(_own_nodes.engine, _streams.get(engine_of(c.type)), -80.0 if dead else (-27.0 + 7.0 * minf(1.0, v / 4.0) if c.type == "scooter" else -15.0 + 6.0 * _load + 3.0 * _rev), 0.9 + v * 0.14 if c.type == "scooter" else (0.42 + 1.25 * _rev) * (1.5 if c.type == "motorcycle" else 1.0))
@@ -209,6 +225,7 @@ func _assign(p: PlayerBody) -> void:
 	for c in Game.classic.police:
 		if c.car.siren: want.append([_dist(p, c.car) - 200.0, _siren(), c.car])
 		want.append([_dist(p, c.car) - 10.0, "engine_car", c.car])
+	if Game.helis.hunter: want.append([_dist(p, Game.helis.hunter.car) - 260.0, "rotor", Game.helis.hunter.car])
 	for m in Game.medics.teams: if m.van.car.siren and m.phase == "drive": want.append([_dist(p, m.van.car) - 150.0, _siren(), m.van.car])
 	for c in Game.classic.burning + Game.classic.smoking: if c != p.car: want.append([_dist(p, c) - 40.0, "fire", c])
 	if Game.traffic:
@@ -246,6 +263,7 @@ func _vehicles(p: PlayerBody) -> void:
 			"rail": db = _db(minf(1.0, c.v / 12.0)) - 1.0; pitch = 0.6 + c.v / 25.0
 			"tram": db = _db(0.12 + minf(0.6, c.v / 14.0)); pitch = 0.5 + c.v / 12.0
 			"fire": db = -3.0
+			"rotor": db = 3.0
 			_: db = 1.0                # sirens
 		# Coming closer sounds higher, leaving lower.
 		var d := Vector2(p.x - c.x, p.y - c.y)
@@ -254,7 +272,7 @@ func _vehicles(p: PlayerBody) -> void:
 			pitch *= 343.0 / (343.0 - clampf(near, -60.0, 60.0))
 		v.db += clampf(db - v.db, -2.5, 2.5)       # no clicks when a voice changes hands
 		v.node.position = World.to_godot(c.x, c.y, c.h + 0.8)
-		v.node.unit_size = 22.0 if v.name.begins_with("siren") else 9.0
+		v.node.unit_size = 22.0 if v.name.begins_with("siren") or v.name == "rotor" else 9.0
 		_loop(v.node, _streams.get(v.name), v.db, pitch)
 ## Drivers held up by the player lose patience.
 func _impatient(p: PlayerBody, dt: float) -> void:

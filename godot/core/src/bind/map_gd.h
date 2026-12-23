@@ -60,9 +60,15 @@ public:
 
 	// Ground and collisions (world frame: x east, y north, h up).
 	double height(double x, double y, double ref, double climb) const { return d.grid.height(x, y, ref, climb); }
-	bool blocked(double x, double y, double h, double head, double step, double rad) { return d.grid.blocked(x, y, h, head, step, rad); }
+	bool blocked(double x, double y, double h, double head, double step, double rad, bool over) { return d.grid.blocked(x, y, h, head, step, rad, over); }
+	bool shot_blocked(double x, double y, double h) { return d.grid.blocked(x, y, h, 1.9, 0.8, 0.25, true); }
+	int wet(double x, double y) const { return d.grid.wet_at(x, y); }
+	double water_level() const { return d.grid.level; }
+	bool afloat(double x, double y, double yaw, double L, double W, double H) { hit.clear(); return d.grid.afloat(x, y, yaw, L, W, H); }
+	bool sight(double ax, double ay, double bx, double by, double h) { return d.grid.sight(ax, ay, bx, by, h); }
+	godot::Array lakes(double least) const;
 	// With force (m/s), what gives way at that speed does not block; take it with smashed().
-	bool car_blocked(double x, double y, double yaw, double L, double W, double h, double H, double force);
+	bool car_blocked(double x, double y, double yaw, double L, double W, double h, double H, double force, bool over);
 	godot::PackedInt32Array smashed() const { return hit; }
 	bool is_lamp(int shape) const;
 	void fix_props(bool on) { d.grid.props_fixed = on; }

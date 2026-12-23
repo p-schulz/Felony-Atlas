@@ -159,10 +159,10 @@ func capture() -> Dictionary:
 		if p.car == k.tank: o.tank = true
 		if not out: o.mine = true
 		cars.append(o)
-	var at := Game.jobs.booth_front if out else Vector2(p.x, p.y)
+	var at := Game.jobs.start if out else Vector3(p.x, p.y, p.h)
 	return { "now": Game.now, "hour": Game.world.hour, "day": Game.world.day, "money": Game.money, "rng": Game.rng.state, "xmas": w.xmas,
 		"weather": { "preset": w.preset, "state": w.state, "left": w.left, "rain": w.rain, "fog": w.fog, "snow": w.snow, "wet": w.wet, "puddles": w.puddles, "cover": w.cover, "rng": w.rng.state },
-		"player": { "x": at.x, "y": at.y, "h": Game.jobs.booth_h if out else p.h, "yaw": p.yaw },
+		"player": { "x": at.x, "y": at.y, "h": at.z, "yaw": p.yaw },
 		"classic": { "on": k.on, "heat": 0.0 if out else k.heat, "health": 100.0 if out else k.health, "armour": 0.0 if out else k.armour, "stats": k.stats.duplicate() },
 		"weapons": { "ammo": a.ammo.duplicate(), "current": a.current, "finds": a.finds.map(func(f: Dictionary) -> Array: return [f.id, f.n, f.x, f.y, f.h, f.once, f.gone, f.t]) },
 		"jobs": { "count": Game.jobs.count, "done": Game.jobs.done }, "places": Game.places.capture(), "races": Game.race.best.duplicate(), "story": { "done": Game.story.done.keys(), "rep": Game.story.rep.duplicate() },
@@ -218,4 +218,6 @@ func restore(s: Dictionary) -> void:
 		Game.weapons.drop(f[0], f[2], f[3], f[4], f[1], f[5])
 		Game.weapons.finds[-1].gone = f[6]; Game.weapons.finds[-1].t = f[7]
 	# A map made anew may have a wall here now.
-	if p.mode == PlayerBody.FOOT and Game.map.blocked(p.x, p.y, p.h): p.stand(Game.jobs.booth_front.x, Game.jobs.booth_front.y, Game.jobs.booth_h, p.yaw)
+	if p.mode == PlayerBody.FOOT and Game.map.blocked(p.x, p.y, p.h):
+		var at := Jobs.clear_spot(Game.jobs.start)
+		p.stand(at.x, at.y, at.z, p.yaw)

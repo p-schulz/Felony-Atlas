@@ -52,6 +52,10 @@ func _ready() -> void:
 	view = TrafficView.new()
 	add_child(view)
 	Game.view = view.view
+	Game.boats = Boats.new()
+	add_child(Game.boats)
+	Game.helis = Helis.new()
+	add_child(Game.helis)
 	Game.places = Places.new()
 	add_child(Game.places)
 	var fx := Effects.new()
@@ -170,7 +174,7 @@ func start(options := {}) -> void:
 	Game.money = 0; Game.now = 0.0; Game.paused = false
 	Game.left_hand = world.package.manifest.get("left_hand", false)
 	Game.fx.clear()
-	coasting.clear(); Game.fading.clear()
+	coasting.clear(); Game.fading.clear(); Game.helis.clear(); Game.boats.clear()
 	Game.classic = null; Game.jobs = null
 	Game.crash = Crash.new()
 	Game.tumble = Tumble.new()
@@ -194,7 +198,7 @@ func start(options := {}) -> void:
 	var best := INF
 	for i in range(0, nodes.size(), 3):
 		var d := nodes[i] * nodes[i] + nodes[i + 1] * nodes[i + 1]
-		if d < best: best = d; at = Vector2(nodes[i], nodes[i + 1])
+		if d < best and Jobs.roomy(map, nodes[i], nodes[i + 1], nodes[i + 2]): best = d; at = Vector2(nodes[i], nodes[i + 1])
 	var seed_: int = options.get("seed", 0)
 	if seed_: Game.rng.seed = seed_
 	else: Game.rng.randomize()
@@ -207,6 +211,7 @@ func start(options := {}) -> void:
 	if not ok: Game.traffic = null
 	view.view.build_signals(map)
 	Game.player = PlayerBody.new(map, at.x, at.y, PI / 2)
+	Game.player.wades = true
 	Game.player.crash = Game.crash
 	# Parked cars can be taken. At the curb they stand off the lanes, so the traffic does not
 	# need to look out for them until someone moved them.
@@ -227,6 +232,8 @@ func start(options := {}) -> void:
 	Game.jobs.car_delivered.connect(_deliver)
 	Game.story = Story.new()
 	Game.places.setup()
+	Game.helis.setup()
+	Game.boats.setup()
 	Game.weapons.scatter()
 	Game.classic = Classic.new()
 	Game.medics = Medics.new()
@@ -423,7 +430,8 @@ func _apply_screen() -> void:
 
 func aim_on() -> bool: return Game.running and Settings.get_value("controls") == "standard" and not Game.touch and not pad.active
 ## On foot with the camera turning along, the mouse turns both; the crosshair stays straight ahead.
-func mouse_turns() -> bool: return tilt and follow and aim_on() and Game.player.mode == PlayerBody.FOOT
+func mouse_turns() -> bool: return tilt and follow and aim_on() and (Game.player.mode == PlayerBody.FOOT or flying())
+func flying() -> bool: return Game.player.car != null and Game.player.car.type == "heli"
 func set_camera(mode: String) -> void:
 	tilt = mode != "above"
 	follow = mode == "follow"
@@ -435,26 +443,34 @@ func _update_aim() -> void:
 	if mouse_turns(): at = get_viewport().get_visible_rect().size * Vector2(0.5, _cross)
 	var from := camera.project_ray_origin(at)
 	var dir := camera.project_ray_normal(at)
-	var hit: Variant = Plane(Vector3.UP, Game.player.h + 1.0).intersects_ray(from, dir)
-	if hit != null: _aim = Vector2(hit.x, -hit.z)
-	hud.cross = at
 	var p := Game.player
+	# From the air it lies on the ground below.
+	var level := p.h + 1.0
+	if p.aloft: level = maxf(Helis.top_below(p.x, p.y, p.h), 0.0) + 1.0
+	var hit: Variant = Plane(Vector3.UP, level).intersects_ray(from, dir)
+	if hit != null: _aim = Vector2(hit.x, -hit.z)
+	# A helicopter is far above that plane: the crosshair on it means it.
+	for c in Game.helis.aloft():
+		var q := World.to_godot(c.x, c.y, c.h + 1.5)
+		if not camera.is_position_behind(q) and camera.unproject_position(q).distance_to(at) < 60.0: _aim = Vector2(c.x, c.y)
+	hud.cross = at
 	var armed := Game.classic.on and (p.mode == PlayerBody.FOOT or p.car.type == "tank" or Game.weapons.current in Weapons.FROM_CAR)
 	hud.cross_color = Color("ff6a5a") if armed else Color(1, 1, 1, 0.35 if p.mode == PlayerBody.CAR else 0.9)
 func _keys() -> Intent:
 	var k := Intent.new()
 	k.up = Input.is_action_pressed("up"); k.down = Input.is_action_pressed("down"); k.left = Input.is_action_pressed("left"); k.right = Input.is_action_pressed("right")
 	k.run = Input.is_action_pressed("run"); k.brake = Input.is_action_pressed("brake")
+	k.lift = float(k.brake) - float(k.run)
 	return k
 func _aim_keys(k: Intent) -> Intent:
 	var p := Game.player
-	if p.mode != PlayerBody.FOOT: return k
+	if p.mode != PlayerBody.FOOT and not flying(): return k
 	var o := Intent.new()
-	o.run = k.run
+	o.run = k.run; o.lift = k.lift
 	if _aim != Vector2.INF and _aim.distance_to(Vector2(p.x, p.y)) > 0.3: o.face = (_aim - Vector2(p.x, p.y)).angle(); o.snap = true
 	# Screen directions, wherever the crosshair is and however the camera is turned.
 	o.move = Vector2(float(k.right) - float(k.left), float(k.up) - float(k.down)).normalized().rotated(cam_turn)
-	if not aim_on(): o.face = o.move.angle() if o.move != Vector2.ZERO else NAN; o.snap = false
+	if not aim_on() or flying() and not mouse_turns() and _aim.distance_to(Vector2(p.x, p.y)) < 6.0: o.face = o.move.angle() if o.move != Vector2.ZERO else NAN; o.snap = false
 	return o
 func _turret_toward(at: Vector2, dt: float) -> float:
 	var c := Game.player.car
@@ -510,11 +526,12 @@ func use() -> void:
 	if not Game.running or Game.classic.frozen() or Game.tumble.active: return
 	if Game.story.asking: Game.story.choose(Game.story.asking.at); return
 	if Game.jobs.state == "ringing" and Game.jobs.near_booth(): Game.story.pick_up(); return
-	if Game.places.use(): return
 	var p := Game.player
+	if not p.aloft and Game.places.use(): return
 	if p.mode == PlayerBody.FOOT:
 		var c := nearest_vehicle()
 		if c == null: Bus.note.emit("No vehicle within reach."); return
+		if c.type == "heli": Bus.note.emit("Left stick flies. RT up, LT down." if pad.active else "Stick flies. Buttons go up and down." if Game.touch else "Space up, Shift down.")
 		var from_traffic := c.is_simulated()
 		if from_traffic: Game.traffic.remove_vehicle(c)
 		if c.rider: c.rider = 0; Game.classic.unseat(c, Vector2.ZERO, Vector2.from_angle(atan2(c.y - p.y, c.x - p.x)) * 3.0)
@@ -522,10 +539,12 @@ func use() -> void:
 		coasting = coasting.filter(func(q: Dictionary) -> bool: return q.car != c)    # still rolling: take it over moving
 		c.out = 0.0; c.brake = 0; c.lights_off = false; c.used = true
 		p.enter(c)
-		if not c.is_two_wheeled(): Game.sound.play("door_shut", c.x, c.y, c.h + 1.0, -5.0)
-		if not from_traffic and not c.type in ["bicycle", "scooter"]: Game.sound.play("starter", c.x, c.y, c.h + 1.0, -7.0, 1.0 if c.type == "car" else (1.4 if c.type == "motorcycle" else 0.75))
+		if not c.is_two_wheeled() and not Boats.is_boat(c.type): Game.sound.play("door_shut", c.x, c.y, c.h + 1.0, -5.0)
+		if not from_traffic and not c.type in ["bicycle", "scooter", "rowboat"]: Game.sound.play("starter", c.x, c.y, c.h + 1.0, -7.0, 1.0 if c.type == "car" else (1.4 if c.type == "motorcycle" else 0.75))
 		Game.classic.entered(c, from_traffic)
 		return
+	if p.aloft and p.car.burn <= 0.0 and p.h - Helis.top_below(p.x, p.y, p.h) > 1.5: Bus.note.emit("Land first."); return
+	var up := p.aloft
 	var vx := p.vx
 	var vy := p.vy
 	var sp := p.speed()
@@ -534,14 +553,22 @@ func use() -> void:
 		Game.tumble.start(Vector2(vx, vy) * 0.8, Vector3(0, 0, 1.6), 0.9, 1.4)
 		if sp > 8.0: Game.classic.hurt_player((sp - 8.0) * 2.5)
 		return
-	var c := p.exit(Game.left_hand)
-	if c == null: Bus.note.emit("No room to get out here."); return
-	c.lights_off = true; c.curb = false; c.loose = c.type != "tank"
+	var under := p.soak
+	var ph := p.h
+	var c := p.exit(Game.left_hand, up)
+	if c == null: Bus.note.emit("Too far from the shore." if Boats.is_boat(p.car.type) else "No room to get out here."); return
+	c.lights_off = true; c.curb = false; c.loose = c.type not in ["tank", "heli"]
+	if up:
+		p.air = true; p.fall_top = p.h
+		Game.helis.drop(c, Vector2(vx, vy))
+		return
 	Game.parked.add(c)
-	if not c.is_two_wheeled(): Game.sound.play("door_open", c.x, c.y, c.h + 1.0, -5.0)
-	if sp > BAIL_V:
+	if not c.is_two_wheeled() and not Boats.is_boat(c.type): Game.sound.play("door_open", c.x, c.y, c.h + 1.0, -5.0)
+	if (sp > BAIL_V or under > 0.0) and c.type != "heli":
 		var d := PlayerBody.new(Game.map, c.x, c.y, c.yaw)
 		d.enter(c)
+		d.wades = true; d.soak = under
+		if under > 0.0: c.h = ph
 		d.crash = Game.crash
 		d.h = c.h; d.vx = vx; d.vy = vy
 		coasting.append({ "driver": d, "car": c })
@@ -562,6 +589,9 @@ func _coast(dt: float) -> void:
 		if Game.traffic and d.speed() > 4.0:
 			for w: PedBody in Game.traffic.peds_near(c.x, c.y, 6.0):
 				if c.distance_to_point(w.x + w.ox, w.y + w.oy) < 0.25: Game.classic.knockdown(w, w.x - d.vx, w.y - d.vy, false, d.speed() / 7.0)
+		if d.soak > 0.0:
+			if d.sunk(): Game.parked.erase(c); coasting.erase(q)
+			continue
 		if d.speed() < 0.2: c.v = 0.0; coasting.erase(q)
 ## A delivered car is driven into the garage: the player gets out and it fades away.
 func _deliver(c: CarBody) -> void:
@@ -654,9 +684,9 @@ func advance(dt: float, input: Intent) -> void:
 	if Game.traffic:
 		var others: Array[CarBody] = []
 		for u in k.police + k.others: if u.car: others.append(u.car)
-		Game.traffic.set_external(p.body(), Game.parked, others)
+		Game.traffic.set_external(null if p.aloft else p.body(), Game.parked, others)
 		if not Game.paused: Game.traffic.step(dt)
-		for q: PedBody in Game.traffic.dodge(dt, p.car, p.vx, p.vy):
+		for q: PedBody in Game.traffic.dodge(dt, null if p.aloft and p.h - Helis.top_below(p.x, p.y, p.h) > 2.2 else p.car, p.vx, p.vy):
 			# At speed the pedestrian is run over (classic mode: a crime); slower, the car stops.
 			if p.speed() > 4.0:
 				k.knockdown(q, q.x - p.vx, q.y - p.vy, false, p.speed() / 7.0)
@@ -664,6 +694,8 @@ func advance(dt: float, input: Intent) -> void:
 				p.vx *= 0.85; p.vy *= 0.85
 			else: p.vx *= 0.4; p.vy *= 0.4; p.bump = 0.0
 	Game.tumble.scooters()
+	Game.helis.update(dt)
+	Game.boats.update(dt)
 	k.update(dt)
 	Game.medics.update(dt)
 	Game.tumble.check_fall()
@@ -688,6 +720,8 @@ func advance(dt: float, input: Intent) -> void:
 	world.step(dt)
 	_camera(dt)
 	_draw_agents()
+	Game.helis.draw(dt)
+	Game.boats.draw(dt)
 	if Game.now - _hud_at > 0.1 or Game.now < _hud_at:
 		_hud_at = Game.now
 		hud.refresh()
@@ -696,7 +730,7 @@ func advance(dt: float, input: Intent) -> void:
 			var phone := Game.jobs.state == "ringing" and Game.jobs.near_booth()
 			var car := p.mode == PlayerBody.CAR
 			var door := not Game.places.here().is_empty()
-			touch.sync(car, "Exit" if car else ("Answer" if phone else "Enter"), car or phone or door or nearest_vehicle() != null, k.on, car and p.car.type == "tank")
+			touch.sync(car, "Exit" if car else ("Answer" if phone else "Enter"), car or phone or door or nearest_vehicle() != null, k.on, car and p.car.type == "tank", flying())
 	_arrow()
 
 func _draw_agents() -> void:
@@ -723,7 +757,7 @@ func _draw_agents() -> void:
 func _camera(dt: float) -> void:
 	var p := Game.player
 	var driving := p.mode == PlayerBody.CAR
-	cam_h += ((46.0 + p.speed() * 1.7 if driving else 32.0) * zoom - cam_h) * minf(1.0, dt * 1.5)
+	cam_h += ((52.0 + p.speed() * 0.6 if flying() else 46.0 + p.speed() * 1.7 if driving else 32.0) * zoom * (1.3 if Game.helis.hunter and Game.helis.hunter.saw else 1.0) - cam_h) * minf(1.0, dt * 1.5)
 	# Look ahead in the direction of travel.
 	var ahead := Vector2(clampf(p.vx * 0.7, -25, 25), clampf(p.vy * 0.7, -25, 25)) if driving else Vector2.ZERO
 	_look += (ahead - _look) * minf(1.0, dt * 2.0)
@@ -742,13 +776,15 @@ func _camera(dt: float) -> void:
 	world.focus = at
 	world.view_height = cam_h
 	# Traffic and people are drawn only around the view, with a margin for their shadows.
-	var hh := cam_h * tan(deg_to_rad(camera.fov / 2.0))
+	# From the air more of the ground is seen.
+	var up := p.h - maxf(0.0, Helis.top_below(p.x, p.y, 0.0)) if p.aloft else 0.0
+	var hh := (cam_h + up) * tan(deg_to_rad(camera.fov / 2.0))
 	var s := get_viewport().get_visible_rect().size
 	var r := Vector2(hh, hh * s.x / maxf(1.0, s.y)).length() * (2.0 if tilt else 1.0) + 25.0
 	view.view.set_cull(x, y, r)
 	var radius: int = Settings.get_value("traffic_radius")
 	if Game.traffic and radius > 0: Game.traffic.set_focus(x, y, radius, r)
-	world.sun.directional_shadow_max_distance = cam_h * (1.6 if tilt else 1.1) + 25.0
+	world.sun.directional_shadow_max_distance = (cam_h + up) * (1.6 if tilt else 1.1) + 25.0
 	world.update_lights()
 
 ## Where the top of the screen points, and how steep the view has to be.
@@ -761,7 +797,10 @@ func _turn_camera(dt: float) -> void:
 	elif mouse_turns(): cam_turn = lerp_angle(cam_turn, _turn_to, minf(1.0, dt * 25.0))
 	elif not Game.tumble.active and not Game.classic.frozen():
 		var off := angle_difference(cam_turn + PI / 2.0, p.yaw)
-		if p.mode == PlayerBody.CAR: cam_turn += off * minf(1.0, dt * 2.5)
+		if flying() and Settings.get_value("controls") == "standard":
+			if pad.active and pad.look != 0.0: cam_turn -= pad.look * 2.8 * dt
+			elif p.speed() > 3.0: cam_turn += sin(off) * 1.2 * dt
+		elif p.mode == PlayerBody.CAR: cam_turn += off * minf(1.0, dt * 2.5)
 		elif Settings.get_value("controls") != "standard" and not Game.touch and not pad.active: cam_turn += off * minf(1.0, dt * 6.0)
 		elif pad.active and pad.look != 0.0: cam_turn -= pad.look * 2.8 * dt
 		elif p.speed() > 0.3: cam_turn += sin(off) * 1.8 * dt        # a stick: swings round slowly, and not at all when walking toward the camera

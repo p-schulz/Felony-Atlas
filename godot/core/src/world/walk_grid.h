@@ -50,6 +50,8 @@ public:
 	int n = 0;
 	std::vector<float> top, low, block, ov_low, ov_top, obj_top;
 	std::vector<uint8_t> paved, foot_only;
+	std::vector<uint8_t> wet;              // 1 open water, 2 water under a bridge
+	double level = 0;                      // of the water
 	std::vector<Knock> knocks;
 	std::vector<Fallen> fallen;            // knocked down since the game last looked
 
@@ -70,13 +72,20 @@ public:
 	}
 	double height(double x, double y, double ref = 0, double climb = 1.2) const;
 	double ground(double x, double y) const;
-	bool blocked(double x, double y, double h, double head = 1.9, double step = 0.8, double rad = 0.25);
+	bool blocked(double x, double y, double h, double head = 1.9, double step = 0.8, double rad = 0.25, bool over = false);       // over: water does not count
 	bool blocked_car(double x, double y, double h, double H = 2.0, double rad = 0.1);
 	// A vehicle body at height h. With `smash`, what gives way to a vehicle of the speed `force`
 	// does not block: the shape indices are collected there instead.
 	bool props_fixed = false;              // as in the web edition: only lamp and sign posts give way
 	bool gives(const Shape &s, double force) const { const Knock &k = knocks[s.knock]; return force >= k.need && !(props_fixed && (k.prop >= 0 || k.kind == "signal")); }
-	bool car_blocked(double x, double y, double yaw, double L, double W, double h, double H, std::vector<int> *smash = nullptr, double force = 1e9);
+	bool car_blocked(double x, double y, double yaw, double L, double W, double h, double H, std::vector<int> *smash = nullptr, double force = 1e9, bool over = false);
+	int wet_at(double x, double y) const { const int k = idx(x, y); return k >= 0 ? wet[k] : 0; }
+	bool afloat(double x, double y, double yaw, double L, double W, double H);      // does a boat fit there?
+	bool sight(double ax, double ay, double bx, double by, double h);               // straight over ground and water
+	// Bodies of water, and where one can step from the land into a boat: x, y of the land, heading
+	// of the water. wide: m from the middle to the nearest shore.
+	struct Lake { double area = 0, wide = 0; std::vector<double> shore; };
+	std::vector<Lake> lakes(double least) const;
 	bool knock_down(int shape, double vx, double vy, double speed, bool blast = false);
 	bool wall_at(double x, double y, double h) const { return cell_blocked(x, y, h, 0.5, 0.4); }
 	int knock_near(double x, double y, double r, double speed = 8);
@@ -106,8 +115,8 @@ private:
 	const std::vector<int> &shapes_in(double x0, double y0, double x1, double y1);
 	bool stops(const Shape &s, double x, double y, double h, double clear) const;
 	bool object_at(double x, double y, double h, double rad, double clear = 0.02);
-	bool cell_blocked(double x, double y, double h, double head, double step) const;
-	bool cell_blocked_car(double x, double y, double h, double H) const;
+	bool cell_blocked(double x, double y, double h, double head, double step, bool over = false) const;
+	bool cell_blocked_car(double x, double y, double h, double H, bool over = false) const;
 };
 
 double seg_box_dist(double ax, double ay, double bx, double by, double l, double w);

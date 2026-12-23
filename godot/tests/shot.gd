@@ -48,13 +48,34 @@ func _ready() -> void:
 		if a.place in ["garage", "race"]: Game.player.enter(Game.new_car(a.get("type", "car"), q.x, q.y, q.h, q.yaw, 0x3a6ad0, -90)); Game.player.car.hp = 140.0
 		print(q.id, " ", q.word)
 		if a.place == "race": Game.race.start(q, 100)
+	# heli[=height]: in the first helicopter, at that height above its roof.
+	if a.has("heli") or a.has("pad"):
+		var q: Dictionary = Game.helis.pads[int(a.get("pad", "0"))]
+		Game.player.stand(q.x + 3.0, q.y - 4.0, q.h, 1.0)
+		if a.has("heli"):
+			for i in Game.parked.size(): if Game.parked.at(i).type == "heli" and absf(Game.parked.at(i).x - q.x) < 1.0: Game.player.enter(Game.parked.at(i)); Game.parked.erase(Game.player.car); break
+			Game.player.h += float(a.heli); Game.player.spool = 1.0; Game.player.aloft = float(a.heli) > 1.0
+			if Game.player.aloft: Game.player.vx = 14.0; Game.player.vy = 6.0
+	# boat=speedboat | rowboat: in the first one; drive=1: with the throttle down.
+	if a.has("boat"):
+		for i in Game.parked.size():
+			var c := Game.parked.at(i)
+			if c.type == a.boat: Game.player.enter(c); Game.parked.erase(c); break
+	# swim=foot | car: into the first water there is.
+	if a.has("swim"):
+		var q: Vector3 = Game.boats._shore[int(a.get("spot", "0"))]
+		Game.player.stand(q.x - cos(q.z), q.y - sin(q.z), 0.0, q.z)
+		if a.swim == "car": Game.player.enter(Game.new_car("car", q.x - cos(q.z) * 9.0, q.y - sin(q.z) * 9.0, 0.0, q.z, 0xb3202a, -90)); Game.player.vx = cos(q.z) * 14.0; Game.player.vy = sin(q.z) * 14.0; Game.player.yaw = q.z
+	var keys := Intent.new()
+	keys.up = a.has("drive"); keys.left = a.get("drive", "") == "left"
+	if a.has("heat"): Game.classic.heat = float(a.heat)
 	var step := 0.0
 	var n := int(float(a.get("secs", "3")) * 30)
 	for i in n:
 		var b := Time.get_ticks_usec()
-		main.advance(1.0 / 30.0, Intent.new())
+		main.advance(1.0 / 30.0, keys)
 		step += (Time.get_ticks_usec() - b) / 1000.0
-	main.cam_h = (46.0 if Game.player.mode == 1 else 32.0) * main.zoom
+	main.cam_h = (52.0 if main.flying() else 46.0 if Game.player.mode == 1 else 32.0) * main.zoom * (1.3 if Game.helis.hunter and Game.helis.hunter.saw else 1.0)
 	main.advance(0.001, Intent.new())
 	print("load %d ms, start %d ms, frame script %.2f ms, vehicles %d people %d" % [t1 - t0, t2 - t1, step / maxf(1, n), Game.traffic.vehicle_count() if Game.traffic else 0, Game.traffic.ped_count() if Game.traffic else 0])
 	var wheels := {}

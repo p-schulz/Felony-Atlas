@@ -8,6 +8,7 @@ class_name Gamepad
 ##   turret. Always: Y enters, leaves and answers, D-pad up / down zoom, right changes the camera, left
 ##   toggles the map, Start opens the game menu (main.gd), B skips dialog on foot. In a vehicle R3 is the
 ##   horn and L3 changes the radio station; on foot LB and RB change the weapon.
+## In a helicopter the left stick flies where it points, the right one turns the nose, RT climbs, LT sinks.
 
 const DEAD := 0.18
 
@@ -58,6 +59,14 @@ func read(p: PlayerBody) -> Intent:
 		if follow and r.length() > 0.35: look = r.x; k.face = view_turn + PI / 2.0; k.snap = true; k.move = l.rotated(view_turn)
 		elif r.length() > 0.35: k.face = r.angle() + view_turn; k.snap = true; k.move = l.rotated(view_turn)
 		elif mag > 0.0: k.face = l.angle() + view_turn; k.up = true
+		return k
+	if p.car.type == "heli":
+		# Left stick flies where it points, right stick turns the nose, RT up, LT down.
+		fire = _down(JOY_BUTTON_X)
+		k.move = l.rotated(view_turn)
+		k.lift = clampf(gas, 0.0, 1.0) - clampf(maxf(brk, float(_down(JOY_BUTTON_B))), 0.0, 1.0)
+		if follow and r.length() > 0.35: look = r.x; k.face = view_turn + PI / 2.0
+		elif r.length() > 0.35: k.face = r.angle() + view_turn; aim = Vector2(p.x, p.y) + r.rotated(view_turn) * 30.0
 		return k
 	k.steer = -l.x
 	if _down(JOY_BUTTON_B): brk = 1.0

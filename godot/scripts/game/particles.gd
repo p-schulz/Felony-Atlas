@@ -3,7 +3,7 @@ extends MultiMeshInstance3D
 ## All smoke, fire and sparks in one draw call. A particle is written once, when it starts; the shader
 ## (particles.gdshader) moves it from there. The oldest makes room for the newest.
 
-enum { SMOKE, FIRE, SPARK, SCRAP, RING, BURN, FLASH }
+enum { SMOKE, FIRE, SPARK, SCRAP, RING, BURN, FLASH, DROP, FOAM }
 const MANY := 3072
 const FEW := 1024                  # phones and browsers
 

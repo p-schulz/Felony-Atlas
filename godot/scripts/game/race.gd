@@ -27,7 +27,7 @@ func holding() -> bool: return on and _count > 0.0
 
 func offer(q: Dictionary) -> void:
 	var c := Game.player.car
-	if c.type == "tank" or c.police: Bus.note.emit(tr("Not against that.")); return
+	if c.type in ["tank", "heli", "speedboat", "rowboat"] or c.police: Bus.note.emit(tr("Not against that.")); return
 	var key: String = q.id + ":" + class_of(c.type)
 	var o: Array[Array] = []
 	for s: int in [0, 100, 500]:

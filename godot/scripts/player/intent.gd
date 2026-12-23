@@ -12,6 +12,7 @@ var face := NAN                    # on foot: turn toward this heading
 var snap := false                  # ... at once (aiming)
 var move := Vector2.ZERO           # on foot: walk this way whatever the heading (strafing)
 var steer := NAN                   # driving: -1 (right) .. 1 (left)
+var lift := 0.0                    # a helicopter: down (-1) .. up (1)
 var gas := 1.0                     # how far the pedals are down
 var gas_down := 1.0
 

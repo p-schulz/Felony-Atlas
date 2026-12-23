@@ -7,7 +7,7 @@ render_mode unshaded, blend_premul_alpha, depth_draw_never, cull_disabled, shado
 #include "light.gdshaderinc"
 uniform sampler2D noise : filter_linear_mipmap, repeat_enable;
 uniform float clock = 0.0;
-const int SMOKE = 0, FIRE = 1, SPARK = 2, SCRAP = 3, RING = 4, BURN = 5, FLASH = 6;
+const int SMOKE = 0, FIRE = 1, SPARK = 2, SCRAP = 3, RING = 4, BURN = 5, FLASH = 6, DROP = 7, FOAM = 8;
 varying flat vec4 v_what;      // kind, seed, age 0..1, heat
 varying flat float v_t;
 varying vec2 v_at;             // place on the particle, unturned
@@ -22,12 +22,13 @@ void vertex() {
 	if (k < 0.0 || k >= 1.0 || lx_semantic > 0.5) POSITION = vec4(2.0, 2.0, 2.0, 1.0);
 	else {
 		vec3 p = p0, v = v0;
-		if (kind == SPARK || kind == SCRAP) {
+		if (kind == SPARK || kind == SCRAP || kind == DROP) {
 			// Thrown, until it meets the ground; there it lies.
 			float fall = 9.8, land = (v0.y + sqrt(max(0.0, v0.y * v0.y + 2.0 * fall * par.z))) / fall, u = min(t, land);
 			p += v0 * u; p.y -= 0.5 * fall * u * u;
 			v = t < land ? v0 - vec3(0.0, fall * u, 0.0) : vec3(0.0);
 			p.y += 0.04;
+			if (kind == DROP && t >= land) sz = vec3(0.0);      // back in the water
 		} else {
 			float d = max(mv.x, 0.01);
 			p += v0 * (1.0 - exp(-d * t)) / d;
@@ -35,17 +36,17 @@ void vertex() {
 			p += vec3(0.35, 1.0, 0.2) * mv.y * t * vec3(k, 1.0, k);
 			p.y = max(p.y, p0.y - par.z + 0.05);
 		}
-		float size = mix(sz.x, sz.y, kind == RING ? 1.0 - pow(1.0 - k, 3.0) : 1.0 - (1.0 - k) * (1.0 - k));
+		float size = mix(sz.x, sz.y, kind == RING || kind == FOAM ? 1.0 - pow(1.0 - k, 3.0) : 1.0 - (1.0 - k) * (1.0 - k));
 		vec3 right = INV_VIEW_MATRIX[0].xyz, up = INV_VIEW_MATRIX[1].xyz, eye = normalize(CAMERA_POSITION_WORLD - p);
 		vec2 c = VERTEX.xy * size;
 		float lift = size * 0.7;
-		if (kind == SPARK) {
+		if (kind == SPARK || kind == DROP) {
 			float fast = length(v);
 			up = fast > 0.1 ? v / fast : vec3(1.0, 0.0, 0.0);
 			right = normalize(cross(up, eye) + vec3(1e-4));
 			c = VERTEX.xy * vec2(size, size + fast * 0.022);
-		} else if (kind == RING || kind == BURN) { right = vec3(1.0, 0.0, 0.0); up = vec3(0.0, 0.0, 1.0); lift = kind == RING ? 0.4 : 0.12; }
-		if (kind != SPARK) {
+		} else if (kind == RING || kind == BURN || kind == FOAM) { right = vec3(1.0, 0.0, 0.0); up = vec3(0.0, 0.0, 1.0); lift = kind == RING ? 0.4 : 0.12; }
+		if (kind != SPARK && kind != DROP) {
 			float a = par.y * 6.2832 + (kind == SCRAP ? 9.0 * length(v0) / 8.0 * min(t, 1.2) : kind == SMOKE || kind == FIRE ? (par.y - 0.5) * 1.6 * t : 0.0), s = sin(a), q = cos(a);
 			c = vec2(c.x * q - c.y * s, c.x * s + c.y * q);
 			if (kind == SCRAP) c.y *= 0.5 + 0.5 * abs(cos(a * 1.7));
@@ -92,6 +93,14 @@ void fragment() {
 		a = step(max(abs(v_at.x), abs(v_at.y)), 0.75) * smoothstep(1.0, 0.85, k);
 		c = COLOR.rgb * hemisphere(vec3(0.0, 1.0, 0.0)) * 1.6;
 		add = burning(0.35) * v_what.w * exp(-v_t * 1.6);
+	} else if (kind == DROP) {
+		a = smoothstep(1.0, 0.3, abs(v_at.x)) * smoothstep(1.0, 0.4, abs(v_at.y)) * COLOR.a;
+		c = COLOR.rgb * (hemisphere(vec3(0.0, 1.0, 0.0)) + 0.35 * lx_sky);
+	} else if (kind == FOAM) {
+		// A crest that runs outward over patches of froth.
+		float froth = smoothstep(0.35, 0.8, n + 0.75 - r * 0.6 - k) * smoothstep(1.0, 0.7, r) * 0.7;
+		a = max(froth, smoothstep(0.7, 0.9, r) * smoothstep(1.0, 0.92, r) * (0.7 + 0.8 * n)) * (1.0 - k) * COLOR.a;
+		c = COLOR.rgb * hemisphere(vec3(0.0, 1.0, 0.0));
 	} else if (kind == RING) {
 		a = smoothstep(0.62, 0.9, r) * smoothstep(1.0, 0.92, r) * (1.0 - k) * (0.7 + 0.6 * n) * COLOR.a;
 		c = COLOR.rgb * (hemisphere(vec3(0.0, 1.0, 0.0)) + v_what.w * vec3(1.6, 0.7, 0.2) * (1.0 - k));

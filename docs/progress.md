@@ -283,6 +283,43 @@ These were open. They are defaults, not verdicts; change them if you disagree.
 - **Canopies** (`building=roof`, `carport`): sheet metal with an edge and posts instead of a floating gravel slab, which looked like ground between the platforms. Without a height that suits it, a roof with a
   track below is raised above train and wire (`track_clearance`); in Stuttgart none has one, the tracks run in the gaps.
 
+## Paramedics in a jam
+
+- An ambulance held up for 8 s within 60 m stops, and its crew runs the rest (`Medics.HELD`, `RUN`). Before, about one in
+  seven turned back after 45 s, which also failed the test `medics` now and then.
+
+## Waking up
+
+- Without a safe house everyone wakes up where the world began (`Jobs.start`), at the nearest place clear of walls and vehicles
+  (`Jobs.clear_spot`). It was the place in front of the phone, which nobody had checked: in Stuttgart it lay in a wall. The
+  booth now needs free room in front of it, so it stands elsewhere in some cities.
+
+## Helicopters
+
+- **On roofs** (`scripts/game/helis.gd`): from the top of every roof stair and roof bridge a search walks over the roofs the way the player can (steps up to
+  0.8 m, not through anything) until it finds 5.2 m of flat, empty roof under open sky. So every helicopter can be reached on foot. One near the start, up to
+  six on a big map, the same ones each time. Maps without such a roof have none.
+- **Flying** (`PlayerBody._fly`): with the standard controls the directional keys fly in screen directions and the nose follows the crosshair (or the flight); with
+  the original ones they fly along the nose and turn. Space / RT / Up climbs, Shift / LT / Down sinks, 75 m above what is below at most. It lands softly by itself; walls
+  and hard landings cost. Leaving it in the air is only possible when it burns.
+- **Police**: from heat 4, one at a time. It keeps the player in sight (the heat does not cool) unless there is a roof or bridge overhead, lights them up at night,
+  fires in bursts at heat 5, gives up below heat 3. Crosshair on it means it; rockets follow it. Shot down it falls, burns and lies there; the next comes after 60 s or 35 s.
+- **Drawing** (`heli_model.gd`): a node each, not part of `OsmAgentView`, which only knows the type and skips it.
+- Not measured: how it feels. Speeds, damage and hit chances are first guesses (`SPECS.heli`, `Helis._shoot`).
+
+## Water and boats
+
+- **Water** is known to the ground grid (`WalkGrid::wet`: open, or under a bridge) instead of being a wall. It still is one for traffic, police and everything
+  knocked about; the player (`PlayerBody.wades`) goes in and drowns: on foot after 0.6 s, in a sinking vehicle after 2 s. Until then one can get out, if dry land is right
+  beside the door. Works without classic mode and in spite of "No damage". Shots and rockets cross water; grenades go off in it, bottles go out.
+- **Moorings** (`scripts/game/boats.gd`, `WalkGrid::lakes`): a rowing boat needs 400 m² of water and 4 m from the middle to the shore, a speedboat 2500 m² and 8 m. One boat
+  per 1600 m², six per lake, twelve per map, only where one can walk to from the street. The same ones each time. Finding them takes 5 to 12 ms.
+- **Moving**: `_drive` with its own steering and `WalkGrid::afloat` for the outline; bridges need room for boat and head. A rowing boat is pulled by single strokes, turns on
+  the spot, and oars and rower share one angle (`gait`). Getting out needs land within 2.5 m.
+- **Police** go to the shore nearest to the boat, see and shoot across the water, and have no boats. The helicopter does not care.
+- **Effects**: two kinds of particle (`DROP`, `FOAM`), splashes for people, vehicles, shots and wrecks, a wake (`shaders/wake.gdshader`), bow spray, bubbles. Wrecks sink.
+- Not measured: how the boats feel. Speeds and turning are first guesses (`SPECS.speedboat`, `SPECS.rowboat`).
+
 ## Dialog box and portraits
 
 - The ringing phone speaks in the dialog box, once per ring (`Jobs.announce`), with a portrait of its own. The panel at the
@@ -324,4 +361,4 @@ Everything is on the branch `claude/blissful-mendel-yly3xq`. Start with:
 godot --headless --path godot res://tests/tests.tscn
 ```
 
-It should end with `479 checks, 0 failed`. Then open the editor, press F5 and go through the list above.
+It should end with `491 checks, 0 failed`. Then open the editor, press F5 and go through the list above.

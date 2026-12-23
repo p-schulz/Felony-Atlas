@@ -27,6 +27,8 @@ const LIST := {
 	"escape": { "name": "What heat?", "how": "Lose the police from heat 3 or more.", "cheat": "sprint" },
 	"shots": { "name": "Warning shots", "how": "Fire 500 shots.", "goal": 500, "cheat": "boom" },
 	"chain": { "name": "Domino theory", "how": "3 vehicles explode within 10 seconds.", "cheat": "cars" },
+	"heli": { "name": "Get to the chopper", "how": "Fly a helicopter. They stand on roofs.", "cheat": "heli" },
+	"drown": { "name": "Sleeping with the fishes", "how": "Drown. Nobody here can swim.", "cheat": "water" },
 	"all": { "name": "Nothing left to do", "how": "Get all the other achievements.", "cheat": "quake" },
 }
 ## once: does something at the press of a button instead of being on or off.
@@ -53,6 +55,8 @@ const CHEATS := {
 	"sprint": { "name": "Super sprint", "what": "Faster than the bicycles." },
 	"boom": { "name": "Explosive bullets", "what": "Keep your distance." },
 	"cars": { "name": "Blow up all cars", "what": "All within 60 m. Move away first.", "once": true, "armed": true },
+	"heli": { "name": "Spawn a helicopter", "what": "It lands next to you. If there is room.", "once": true, "armed": true },
+	"water": { "name": "Walk on water", "what": "It carries you, and your car. Do not switch it off out there." },
 	"quake": { "name": "Earthquake", "what": "Everyone around you falls over.", "once": true, "armed": true },
 }
 const HIGH := 15.0                 # m
@@ -89,6 +93,7 @@ func note(id: String, n := 1) -> void:
 	if _bangs.size() >= 3: _reach("chain", 1)
 ## What was already done in a world from before there were achievements.
 func credit() -> void:
+	_worst = 0
 	var k := Game.classic.stats
 	for q: Array in [["job", Game.jobs.done], ["arrest", k.arrests], ["hospital", k.knockouts], ["wrecks", k.wrecks], ["people", k.knockdowns], ["mission", Game.story.told()]]: _reach(q[0], q[1])
 ## Switches a cheat, or uses it. False: not now.
@@ -102,6 +107,7 @@ func use(cheat: String) -> bool:
 		"health": k.health = 100.0; k.armour = 100.0
 		"wanted": active.erase("police"); k.heat = minf(5.0, k.level() + 1.0); k.seen = 0.0
 		"tank": return k.deliver_tank()
+		"heli": return Game.helis.deliver()
 		"cars": for c in Game.boxes_near(p.x, p.y, 60.0, p.car): if not c.solid_only: k.damage(c, 1e5, "cheat")
 		"quake":
 			if Game.traffic: for q: PedBody in Game.traffic.peds_near(p.x, p.y, 40.0): k.knockdown(q, p.x, p.y, false, 0.8)
@@ -119,7 +125,7 @@ func update(dt: float) -> void:
 	if p.mode == PlayerBody.CAR and not p.car.is_two_wheeled():
 		for im: Dictionary in p.impacts: if not im.foot and im.speed > 4.0: note("crash")
 	_t += dt
-	if p.mode == PlayerBody.CAR:
+	if p.mode == PlayerBody.CAR and not p.aloft:
 		_metres += p.speed() * dt
 		if _metres >= 1000.0: _metres -= 1000.0; note("road")
 		if p.speed() * 3.6 >= 120.0: note("speed")

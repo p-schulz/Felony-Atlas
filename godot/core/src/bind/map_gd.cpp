@@ -487,12 +487,23 @@ void OsmMap::build_nav(const PackedFloat64Array &p) {
 	d.build_nav(v);
 }
 
-bool OsmMap::car_blocked(double x, double y, double yaw, double L, double W, double h, double H, double force) {
+bool OsmMap::car_blocked(double x, double y, double yaw, double L, double W, double h, double H, double force, bool over) {
 	std::vector<int> s;
-	const bool r = d.grid.car_blocked(x, y, yaw, L, W, h, H, force >= 0 ? &s : nullptr, force);
+	const bool r = d.grid.car_blocked(x, y, yaw, L, W, h, H, force >= 0 ? &s : nullptr, force, over);
 	hit.clear();
 	for (int i : s) hit.push_back(i);
 	return r;
+}
+Array OsmMap::lakes(double least) const {
+	Array a;
+	for (const WalkGrid::Lake &l : d.grid.lakes(least)) {
+		PackedVector3Array p;
+		for (size_t i = 0; i + 2 < l.shore.size(); i += 3) p.push_back(Vector3(real_t(l.shore[i]), real_t(l.shore[i + 1]), real_t(l.shore[i + 2])));
+		Dictionary o;
+		o["area"] = l.area; o["wide"] = l.wide; o["shore"] = p;
+		a.push_back(o);
+	}
+	return a;
 }
 bool OsmMap::is_lamp(int i) const {
 	const auto &s = d.grid.shapes();
@@ -644,8 +655,14 @@ void OsmMap::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("finish"), &OsmMap::finish);
 	ClassDB::bind_method(D_METHOD("build_nav", "parked"), &OsmMap::build_nav);
 	ClassDB::bind_method(D_METHOD("height", "x", "y", "ref", "climb"), &OsmMap::height, DEFVAL(0.0), DEFVAL(1.2));
-	ClassDB::bind_method(D_METHOD("blocked", "x", "y", "h", "head", "step", "rad"), &OsmMap::blocked, DEFVAL(1.9), DEFVAL(0.8), DEFVAL(0.25));
-	ClassDB::bind_method(D_METHOD("car_blocked", "x", "y", "yaw", "length", "width", "h", "height", "force"), &OsmMap::car_blocked, DEFVAL(-1.0));
+	ClassDB::bind_method(D_METHOD("blocked", "x", "y", "h", "head", "step", "rad", "over_water"), &OsmMap::blocked, DEFVAL(1.9), DEFVAL(0.8), DEFVAL(0.25), DEFVAL(false));
+	ClassDB::bind_method(D_METHOD("shot_blocked", "x", "y", "h"), &OsmMap::shot_blocked);
+	ClassDB::bind_method(D_METHOD("wet", "x", "y"), &OsmMap::wet);
+	ClassDB::bind_method(D_METHOD("water_level"), &OsmMap::water_level);
+	ClassDB::bind_method(D_METHOD("afloat", "x", "y", "yaw", "length", "width", "height"), &OsmMap::afloat);
+	ClassDB::bind_method(D_METHOD("sight", "ax", "ay", "bx", "by", "h"), &OsmMap::sight);
+	ClassDB::bind_method(D_METHOD("lakes", "least"), &OsmMap::lakes);
+	ClassDB::bind_method(D_METHOD("car_blocked", "x", "y", "yaw", "length", "width", "h", "height", "force", "over_water"), &OsmMap::car_blocked, DEFVAL(-1.0), DEFVAL(false));
 	ClassDB::bind_method(D_METHOD("smashed"), &OsmMap::smashed);
 	ClassDB::bind_method(D_METHOD("is_lamp", "shape"), &OsmMap::is_lamp);
 	ClassDB::bind_method(D_METHOD("fix_props", "on"), &OsmMap::fix_props);

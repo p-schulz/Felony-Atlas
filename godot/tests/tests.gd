@@ -25,7 +25,7 @@ func _ready() -> void:
 	main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	main.set_process(false)
-	for t: String in ["live"] if only == "live" else ["packages", "textures", "daylight", "weather", "drive", "small", "start", "enter", "jobs", "combat", "medics", "police", "tank", "poles", "props", "bikes", "places", "race", "feats", "plants", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "traffic", "input", "look", "size", "ui", "worlds", "sound", "maker"]:
+	for t: String in ["live"] if only == "live" else ["packages", "textures", "daylight", "weather", "drive", "small", "start", "enter", "jobs", "combat", "medics", "police", "tank", "heli", "water", "poles", "props", "bikes", "places", "race", "feats", "plants", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "traffic", "input", "look", "size", "ui", "worlds", "sound", "maker"]:
 		if only and t not in only.split(",") and t != "start": continue
 		var t0 := Time.get_ticks_msec()
 		var f := failed
@@ -157,6 +157,17 @@ func t_small() -> void:
 	ok(side[0] > 3.0 and side[1] > side[2] and side[2] > side[3] and side[3] > 0.5 and side[5] < 0.1, "a slope beside the ramp", side)
 	ok(absf(m.height(-190.0, -256.0, 50.0, 1.0) - 8.0) < 0.4, "the roof is clear of the wire", m.height(-190.0, -256.0, 50.0, 1.0))
 	DirAccess.remove_absolute(path)
+	# Waking up where the world began, not in the wall beside the phone.
+	await main.world.load_map("res://maps/stuttgart-small.fmap")
+	main.start({ "seed": 5 }); main.menu.visible = false
+	var from := pt(Game.player)
+	Game.player.stand(from.x + 30.0, from.y, Game.player.h, 0.0)
+	Game.classic.bust("knockout"); run(4.0)
+	var q := Game.player
+	ok(not Game.classic.frozen() and pt(q).distance_to(from) < 1.0 and Jobs.roomy(Game.map, q.x, q.y, q.h), "waking up at the start in Stuttgart", [from, pt(q)])
+	ok(Jobs.roomy(Game.map, Game.jobs.booth_front.x, Game.jobs.booth_front.y, Game.jobs.booth_h), "room in front of the phone")
+	var roofs := Game.helis.pads
+	ok(roofs.size() >= 3 and roofs.all(func(r: Dictionary) -> bool: return Helis.flat(Game.map, r.x, r.y, r.h)), "helicopters on roofs in Stuttgart", roofs)
 
 # ---------- the game ----------
 func t_start() -> void:
@@ -273,7 +284,7 @@ func t_combat() -> void:
 	k.hurt_player(500.0)
 	ok(k.frozen() and k.stats.knockouts == 1, "knocked out")
 	run(3.0)
-	ok(not k.frozen() and k.health == 100.0 and pt(p).distance_to(Game.jobs.booth_front) < 1.0, "back at the booth")
+	ok(not k.frozen() and k.health == 100.0 and pt(p).distance_to(Vector2(Game.jobs.start.x, Game.jobs.start.y)) < 3.0, "back at the start")
 func t_medics() -> void:
 	await fresh()
 	var p := Game.player
@@ -341,6 +352,119 @@ func t_tank() -> void:
 	run(4.0)
 	ok(k.shells.is_empty() and k.stats.shells == 1, "the shell lands")
 	ok(not k.set_enabled(false), "classic mode stays on in the tank")
+func t_water() -> void:
+	await fresh()
+	var k := Game.classic
+	var p := Game.player
+	var m := Game.map
+	Game.feats.restore()
+	var boats := {}
+	for i in Game.parked.size(): if Boats.is_boat(Game.parked.at(i).type): boats[Game.parked.at(i).type] = Game.parked.at(i)
+	ok(boats.size() == 2, "both kinds of boat lie at the shore", boats.keys())
+	if boats.size() < 2: return
+	Game.feats.active.cover = true
+	for type: String in boats:
+		var c: CarBody = boats[type]
+		var land := Boats.ashore(c)
+		ok(m.afloat(c.x, c.y, c.yaw, c.L, c.W, 2.0) and land != Vector3.INF, type + " floats next to dry land", land)
+		p.stand(land.x, land.y, land.z, 0.0)
+		main.use()
+		ok(p.car == c, "one can step in")
+		var from := pt(p)
+		var go := Intent.new(); go.up = true
+		var fast := 0.0
+		for i in 60: run(0.1, go); fast = maxf(fast, p.speed())
+		ok(fast > (7.0 if type == "speedboat" else 1.2) and p.soak == 0.0 and pt(p).distance_to(from) > 4.0, "it moves", [fast, pt(p).distance_to(from)])
+		go.left = true
+		run(6.0, go)
+		ok(m.wet(p.x, p.y) > 0 and absf(p.h) < 0.4 and not c.wreck, "and stays on the water", [p.h, c.hp])
+		# In the middle there is no way out.
+		p.vx = 0.0; p.vy = 0.0
+		if Boats.ashore(c) == Vector3.INF: main.use(); ok(p.car == c, "nobody gets out far from the shore")
+		c.place(land.x, land.y, 0.0, c.yaw); p.stand(land.x, land.y, land.z, 0.0); Game.parked.add(c)
+	Game.feats.active.clear()
+	# On foot, by car, with a jump.
+	var q := Boats.ashore(boats.rowboat)
+	var spot: Vector3 = Game.boats._shore[0]
+	var into := Intent.new(); into.move = Vector2.from_angle(spot.z); into.run = true
+	for how: String in ["walk", "jump", "car"]:
+		k.health = 100.0; k.down = ""
+		p.stand(spot.x, spot.y, 0.0, spot.z)
+		if how == "jump": p.jump()
+		if how == "car":
+			var c := Game.new_car("car", spot.x - cos(spot.z) * 4.0, spot.y - sin(spot.z) * 4.0, 0.0, spot.z, 0x3a6ad0, -90)
+			p.enter(c); p.vx = cos(spot.z) * 12.0; p.vy = sin(spot.z) * 12.0
+			into = Intent.new(); into.up = true
+		run(6.0, into, func() -> bool: return k.frozen())
+		ok(k.down == "drowned", how + ": the water takes them", [p.soak, p.h, k.down])
+		run(4.0)
+		ok(not k.frozen() and p.soak == 0.0 and m.wet(p.x, p.y) == 0, "and they wake up on land", [pt(p), p.h])
+	ok(Game.feats.done.has("drown"), "for which there is an achievement")
+	Game.feats.active.water = true
+	p.stand(spot.x, spot.y, 0.0, spot.z)
+	into = Intent.new(); into.move = Vector2.from_angle(spot.z)
+	run(3.0, into)
+	ok(m.wet(p.x, p.y) == 1 and p.soak == 0.0 and not k.frozen(), "with the cheat it holds", [pt(p), p.h])
+	Game.feats.active.clear()
+	p.stand(q.x, q.y, q.z, 0.0)
+func t_heli() -> void:
+	await fresh()
+	var k := Game.classic
+	var p := Game.player
+	var hs := Game.helis
+	ok(not hs.pads.is_empty(), "a helicopter stands on a roof", hs.pads)
+	if hs.pads.is_empty(): return
+	var c: CarBody = null
+	for i in Game.parked.size(): if Game.parked.at(i).type == "heli": c = Game.parked.at(i)
+	_goto_car(c)
+	ok(absf(p.h - c.h) < 0.5, "one can stand next to it", [p.h, c.h])
+	main.use()
+	ok(p.car == c and not p.aloft, "boards it")
+	var up := Intent.new(); up.lift = 1.0
+	run(1.0, up)
+	ok(not p.aloft, "the rotor needs a moment", p.spool)
+	run(5.0, up)
+	ok(p.aloft and p.h > c.L + 5.0 and Game.feats.done.has("heli"), "takes off", p.h)
+	var h := p.h
+	run(1.5)
+	h = p.h
+	var from := pt(p)
+	var east := Intent.new(); east.move = Vector2.LEFT; east.face = PI / 2
+	run(2.0, east)
+	ok(p.x < from.x - 15.0 and absf(p.y - from.y) < 3.0 and absf(p.h - h) < 1.0 and absf(angle_difference(p.yaw, PI / 2)) < 0.1, "flies sideways at the same height", [from, pt(p), p.h - h])
+	main.use()
+	ok(p.car == c, "nobody gets out up here")
+	run(1.5)
+	var down := Intent.new(); down.lift = -1.0
+	run(40.0, down, func() -> bool: return not p.aloft)
+	ok(not p.aloft and k.hp_of(c) == Classic.max_hp(c), "lands without a scratch", c.hp)
+	run(0.5)
+	main.use()
+	ok(p.mode == PlayerBody.FOOT and Game.parked.has(c), "gets out")
+	# The police.
+	k.heat = 3.5; run(1.0)
+	ok(hs.hunter == null, "none at heat 3")
+	k.heat = 4.5; k.seen = 0.0; k.health = 100.0
+	Game.feats.active.skin = true
+	run(12.0, null, func() -> bool: k.heat = 4.5; k.police.clear(); return hs.hunter != null and hs.hunter.saw)
+	ok(hs.hunter != null and hs.hunter.saw, "air support at heat 4")
+	if hs.hunter:
+		var u := hs.hunter.car
+		run(3.0)
+		ok(u.h > p.h + 10.0 and k.seen < 0.5, "it keeps an eye on the player", [u.h, k.seen])
+		Game.weapons.give("rocket", 5); Game.weapons.current = "rocket"
+		var hp := k.hp_of(u)
+		for i in 5:
+			k.aim = Vector2(u.x, u.y); k.cool = 0.0; p.yaw = (k.aim - pt(p)).angle()
+			Game.weapons.fire()
+			run(1.2)
+			if hs.hunter == null or hs.hunter.car != u: break
+		ok(u.hp < hp or u.wreck, "a rocket reaches it", [hp, u.hp])
+		k.damage(u, 1e4, "shot")
+		run(9.0)
+		ok(u.wreck and hs.falling.is_empty() and u.h < 20.0, "shot down it falls", [u.h, u.wreck])
+	Game.feats.restore()
+	k.heat = 0.0
 func t_poles() -> void:
 	await fresh()
 	Game.classic.set_enabled(false)

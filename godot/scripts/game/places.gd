@@ -250,7 +250,7 @@ func _garage(q: Dictionary) -> void:
 		_ask(title(q), o, sub)
 		return
 	var c := p.car
-	if c.police or c.type == "tank" or c.burn > 0.0 or c.wreck: Bus.note.emit(tr("Not that one. Not here.")); return
+	if c.police or c.type in ["tank", "heli", "speedboat", "rowboat"] or c.burn > 0.0 or c.wreck: Bus.note.emit(tr("Not that one. Not here.")); return
 	var most := Classic.max_hp(c)
 	var lack := 1.0 - Classic.hp_of(c) / most
 	if lack > 0.02:

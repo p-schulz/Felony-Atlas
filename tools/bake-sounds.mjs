@@ -32,6 +32,7 @@ const LOOPS = {
   engine_car: () => engine(1, 80, { res: 95, tau: 0.011, cyl: 4, uneven: 0.18, hiss: 0.5, cut: 2600 }),
   engine_diesel: () => engine(1.2, 50, { res: 70, tau: 0.017, cyl: 6, uneven: 0.25, hiss: 0.7, clatter: 0.35, cut: 3000 }),
   engine_tank: () => { const e = engine(2, 40, { res: 48, tau: 0.024, cyl: 12, uneven: 0.4, hiss: 1.1, clatter: 0.25, cut: 2200 }), o = new Float64Array(e.length); for (let i = 0; i < 18; i++) add(o, (i + between(-0.1, 0.1)) / 9, once(() => mix([metal(0.09, 420, 0.02), 0.5], [burst(0.09, 0.015), 0.5])), between(0.6, 1)); return mix([e, 1], [level(o, 0.12), 0.7]); },
+  rotor: () => { const o = low(noise(1.2), 900), c = new Float64Array(o.length); for (let i = 0; i < 18; i++) add(c, i / 15, once(() => mix([make(0.07, t => sin(TAU * (92 - 500 * t) * t) * exp(-t / 0.018) * min(1, t * 700)), 1], [band(burst(0.07, 0.016), 420, 0.7), 0.8])), 1 - 0.12 * (i % 3)); return mix([level(c, 0.2), 1], [level(o, 0.03), 1], [level(make(1.2, t => sin(TAU * 1450 * t) + 0.5 * sin(TAU * 2175 * t)), 0.008), 1]); },      // blades, wind, turbine
   roll: () => mix([band(noise(2), 700, 0.5), 1], [low(noise(2), 180), 1.6]),                       // tyres and air at speed
   skid: () => { const s = sway(1.5, 7, 0.8, 1.2), v = [930, 1190, 1560].map(f => { let p = 0; const k = round(f * 1.5) / 1.5; return make(1.5, t => { p += TAU * k / SR; return sin(p + 1.4 * sin(TAU * 34 * t) + 0.9 * sin(TAU * 58 * t)); }); }); return shape(mix([v[0], 0.5], [v[1], 0.4], [v[2], 0.25], [band(noise(1.5), 1500, 1.2), 1.6]), s); },
   // Two-tone horn (a' and d''), each cycle twice; the reeds buzz, hence the overtones.
@@ -41,6 +42,7 @@ const LOOPS = {
   tram: () => { const v = [[210, 1], [420, 0.5], [630, 0.45], [1260, 0.18]]; return mix([make(1, t => v.reduce((s, [f, a]) => s + a * sin(TAU * f * t + 0.6 * sin(TAU * 7 * t)), 0)), 0.5], [low(noise(1), 200), 1.8], [band(noise(1), 900, 0.8), 0.4]); },   // motor hum, rumble
   fire: () => { const o = shape(low(noise(3), 420), sway(3, 9, 0.4, 1)), c = new Float64Array(o.length); for (let i = 0; i < 90; i++) add(c, rnd() * 3, once(() => band(burst(0.02, 0.003, 0.0005), between(1200, 5000), 1.5)), between(0.2, 1) ** 2); return mix([level(o, 0.2), 1], [level(c, 0.09), 1]); },
   rain: () => { const o = mix([high(noise(3), 2200), 0.5], [band(noise(3), 900, 0.5), 0.7]), c = new Float64Array(o.length); for (let i = 0; i < 260; i++) add(c, rnd() * 3, once(() => { const f = between(1500, 5200); return make(0.012, t => sin(TAU * f * (1 + t * 12) * t) * exp(-t / 0.003)); }), between(0.1, 1)); return mix([level(o, 0.17), 1], [level(c, 0.05), 1]); },
+  water: () => { const a = shape(band(noise(4), 700, 0.6), sway(4, 9, 0.45, 1)), b = shape(high(noise(4), 2600), sway(4, 13, 0.15, 0.7)); return mix([a, 1], [b, 0.35], [low(noise(4), 160), 0.7]); },
   wind: () => { const a = shape(band(noise(7), 260, 1.4), sway(7, 5, 0.1, 1)), b = shape(band(noise(7), 520, 3), sway(7, 6, 0, 1)); return mix([a, 1], [b, 0.8], [low(noise(7), 110), 0.8]); },
   // Far traffic: a hum without anything to point at.
   city: () => mix([shape(low(noise(8), 130), sway(8, 4, 0.7, 1)), 2.5], [shape(band(noise(8), 340, 0.6), sway(8, 5, 0.3, 1)), 0.6]),
@@ -84,6 +86,8 @@ const SHOTS = {
   menu_ok: () => make(0.2, t => Math.sign(sin(TAU * (t < 0.05 ? 392 : t < 0.1 ? 523.25 : 784) * t)) * 0.5 * exp(-(t % 0.05 + (t > 0.1 ? t - 0.1 : 0)) / 0.06)),
   menu_back: () => make(0.16, t => Math.sign(sin(TAU * (t < 0.06 ? 523.25 : 294) * t)) * 0.5 * exp(-t / 0.06)),
   type: () => mix([tone(0.03, 620, 0.008, [1, 0.3]), 1]),
+  splash: () => { const o = mix([make(1.3, t => (rnd() * 2 - 1) * min(1, t * 90) * exp(-t / 0.22)), 0.7], [low(make(1.3, t => (rnd() * 2 - 1) * exp(-t / 0.12)), 420), 2.2], [high(make(1.3, t => (rnd() * 2 - 1) * min(1, t * 8) * exp(-t / 0.4)), 3000), 0.35]); for (let i = 0; i < 26; i++) { const f = between(500, 1500); add(o, 0.12 + rnd() * 0.9, make(0.05, t => sin(TAU * f * (1 + 7 * t) * t) * exp(-t / 0.013)), 0.12); } return o; },
+  oar: () => { const o = mix([band(make(0.55, t => (rnd() * 2 - 1) * min(1, t * 14) * exp(-t / 0.14)), 620, 0.7), 1], [band(make(0.55, t => t < 0.06 ? (rnd() * 2 - 1) * exp(-t / 0.012) : 0), 260, 2), 0.9]); for (let i = 0; i < 6; i++) { const f = between(600, 1300); add(o, 0.2 + rnd() * 0.3, make(0.04, t => sin(TAU * f * (1 + 7 * t) * t) * exp(-t / 0.012)), 0.1); } return o; },
   click: () => mix([tone(0.05, 1300, 0.01), 0.7], [burst(0.05, 0.002), 0.2]),
   good: () => { const o = new Float64Array(1.2 * SR); [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => add(o, i * 0.09, tone(0.9, f, i === 3 ? 0.35 : 0.16, [1, 0.35, 0.18, 0.08]))); return o; },
   bad: () => { const o = new Float64Array(1.3 * SR); [311.13, 233.08, 155.56].forEach((f, i) => add(o, i * 0.17, low(tone(0.9, f, i === 2 ? 0.4 : 0.2, [1, 0.6, 0.5, 0.3, 0.2]), 1500))); return o; },
