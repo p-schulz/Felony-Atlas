@@ -66,6 +66,7 @@ struct SimOptions {
 	// e-scooters among the walkers.
 	double motorcycles = 0, scooters = 0;
 	double bicycles = 0;                        // cyclists per km of road side
+	bool jams = false;                          // jams spread and drivers avoid them
 	double size = 1;                            // of road vehicles and people; what runs on rails keeps its own
 };
 

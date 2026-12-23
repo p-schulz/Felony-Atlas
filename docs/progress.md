@@ -351,7 +351,7 @@ The plan with the reasons is in [mechanics-plan.md](mechanics-plan.md); all of i
 - **Rules:** `Cameras` (speed and surveillance), hours in `Places`, real police stations and hospitals. **Rails:** `Ride`; the lever goes to `RailSim` (`drive_train`).
   **News:** `News` collects, `ui/paper.gd` prints; `Rhythm` sets traffic and people by hour; `Animals`.
 - **Money:** `Vans`, `Goods` (price per good, district and day), `Fuel` (off by default). **For the player:** `Sights`, `ui/photo.gd` with a tape of 12 s from `OsmAgentView`, `Daily`, a home address when a world is made.
-- **Traffic:** `TrafficSim` keeps a level of jam per street and closes blocks (`close_street`); `Events` uses that. **Power:** `War`, `Crew`, `Endless` (missions from parts, told by `Story`), `Heist`.
+- **Traffic:** `TrafficSim` keeps a level of jam per street (option `jams`, off by default for the parity check) and closes blocks (`close_street`); `Events` uses that. **Power:** `War`, `Crew`, `Endless` (missions from parts, told by `Story`), `Heist`.
 - **Climbing:** `PlayerBody._wall`: Jump in front of a wall up to 21 m with a roof on top. **Trailers:** `Trailers`; back up to one to couple, the horn lets go. Vans and lorries take a vehicle behind them on the rope with the horn.
 - **Below:** `Below` and `core/src/world/below.cpp`. A field of distances to the wall, made when somebody first goes down. `WalkGrid` hands every question about a height under -40 m to it, so
   walking, bullets and bodies need no code of their own. Towns without tunnels get sewers under the main streets.

@@ -138,7 +138,7 @@ void TrafficSim::tick() {
 		ext_all = external;
 		if (rail) ext_all.insert(ext_all.end(), rail->obstacles.begin(), rail->obstacles.end());
 		spawn_vehicles();
-		if ((jam_acc += DT) >= 1) { jam_acc = 0; update_jams(); }
+		if (o.jams && (jam_acc += DT) >= 1) { jam_acc = 0; update_jams(); }
 		if (o.bicycles > 0 && (bike_acc += DT) >= 0.5) { bike_acc = 0; refill_bikes(false); }
 		for (Vehicle *v : vehicles) if (v->type == VType::Bicycle) decide_bike(v); else decide(v);
 		for (Vehicle *v : std::vector<Vehicle *>(vehicles)) move(v);
