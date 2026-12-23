@@ -5,6 +5,17 @@ Prebuilt libraries for Linux, Windows and the web are in `godot/bin/`. With Godo
 The macOS library there was built by CI (artifact `core-macos`); the Android one comes from CI as well (`core-android`; put the files in `godot/bin/`)
 or from the commands below.
 
+## On a Mac
+
+The library in `godot/bin/` must match the C++ sources. If the editor reports unknown types such as `CarBody`, it does not. This
+builds it; it needs only the command line tools of Xcode (`xcode-select --install`). Close Godot first:
+
+```bash
+tools/build-macos.sh
+```
+
+`tools/build-macos.sh editor` builds only what the editor needs. `tools/build-macos.sh app` also exports the game to `build/macos/`.
+
 ## The extension (C++)
 
 Needs Python with SCons, a C++17 compiler and godot-cpp:
