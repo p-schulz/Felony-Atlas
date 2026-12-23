@@ -203,7 +203,7 @@ func _build() -> void:
 			r.append(_return())
 		"new":
 			var sizes: Array[int] = []
-			for h: int in [150, 200, 300, 500, 1000]: if h <= MapMaker.max_half(): sizes.append(h)
+			for h: int in [150, 200, 300, 500, 1000, 1500, 2000]: if h <= MapMaker.max_half(): sizes.append(h)
 			r = [_field("PLACE", _place, "TYPE A NAME, THEN BUILD IT"),
 				_own("SIZE", _km(_half), "LARGE AREAS TAKE MINUTES, ONCE", func(by: int) -> void: _half = sizes[posmod(sizes.find(_half) + by, sizes.size())]),
 				_own("HILLS", "ON" if _hills else "OFF", "REAL ELEVATION", func(_by: int) -> void: _hills = not _hills),

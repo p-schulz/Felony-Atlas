@@ -17,6 +17,7 @@ int main(int argc, char **argv) {
 	const Json M = Json::parse(slurp(dir + "/manifest.json"));
 	MapData D;
 	D.begin(M["half"].number());
+	D.begin_meshes();
 	D.set_features(Json::parse(slurp(dir + "/features.json")));
 	for (const Json &t : M["tiles"].items) {
 		const std::string b = slurp(dir + "/" + t["file"].str);

@@ -7,6 +7,7 @@
 #include <memory>
 #include <godot_cpp/classes/ref.hpp>
 #include <godot_cpp/classes/ref_counted.hpp>
+#include <godot_cpp/variant/packed_string_array.hpp>
 #include <godot_cpp/variant/typed_array.hpp>
 #include <unordered_map>
 
@@ -106,6 +107,8 @@ public:
 	int size() const { return int(list.size()); }
 	godot::Ref<CarBody> at(int i) const { return i >= 0 && i < int(list.size()) ? list[i] : godot::Ref<CarBody>(); }
 	godot::TypedArray<CarBody> near(double x, double y, double r) const;
+	godot::TypedArray<CarBody> of(const godot::PackedStringArray &types) const;
+	godot::TypedArray<CarBody> wrecks() const;
 	godot::TypedArray<CarBody> moved() const;    // the ones no longer at the curb
 
 protected:

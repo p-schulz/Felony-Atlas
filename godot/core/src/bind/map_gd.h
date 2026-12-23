@@ -29,24 +29,35 @@ class OsmMap : public godot::RefCounted {
 public:
 	MapData d;
 
-	void begin(double half) { d.begin(half); poles.clear(); pole_of.clear(); areas.clear(); want_areas = false; tiles.clear(); merged = 0; lock.instantiate(); shop_signs = godot::Array(); }
+	void begin(double half) { d.begin(half); pole_of.clear(); cuts.clear(); areas.clear(); want_areas = false; tiles.clear(); merged = 0; lock.instantiate(); shop_signs = godot::Array(); shrubs.clear(); planters.clear(); probes.clear(); }
 	// The look table of assets/textures/materials.json: name -> { index, pass (0 solid, 1 cut,
 	// 2 blend), su, sv (tiles per metre), unit, rect }, and the class index per group.
 	void set_materials(const godot::Dictionary &materials, const godot::Dictionary &groups);
 	bool set_features(const godot::PackedByteArray &json);
-	// Loading: begin_tiles, then load_tile for each and load_json for the two tables, all from any
-	// thread in any order. After that ground() for all bands, finish(), navigation() for all bands,
-	// navigation_lanes(). Bands may run at the same time; the result is always the same.
+	// The ground of the whole city is known from the start, the meshes come and go with the player.
+	// Loading: begin_tiles, load_json for the two tables, and the ground: unpack() of what pack() gave
+	// the last time, or a survey: begin_survey, then band by band of the city, north to south: survey
+	// for all tiles up to the last one the band touches, ground() and verges() for its strips,
+	// release(). After that finish(), navigation() for all bands, navigation_lanes(). survey, ground,
+	// verges, unpack and navigation may run on several threads; the result is always the same.
 	void begin_tiles(int n) { tiles.clear(); tiles.resize(size_t(n)); merged = 0; }
-	void load_tile(int index, const godot::PackedByteArray &glb);
+	void begin_survey() { d.begin_meshes(); verge_n = int(std::ceil(d.grid.half * 2)); verge.assign(size_t(verge_n) * verge_n, 255); }
+	void survey(int index, const godot::PackedByteArray &glb);
 	int tiles_done() const { return merged; }
 	bool load_json(const godot::PackedByteArray &json, bool traffic);
-	void ground(int band, int of);
-	// After ground() and before finish(), in bands as well: how far every spot of grass is from where
+	void ground(double z0, double z1);
+	// Forgets the triangles of the tiles that end north of z.
+	void release(double z);
+	godot::PackedByteArray pack(const godot::String &part) const;   // "ground", "over", "rest" (before the take_ functions), "verge"
+	bool unpack(const godot::String &part, const godot::PackedByteArray &b);
+
+	// Meshes: load_tile on any thread, take_tile in the game's own, drop_tile when it is far away.
+	void load_tile(int index, const godot::PackedByteArray &glb);
+	void drop_tile(int index);
+	// How far every spot of grass is from where
 	// the grass ends. take_verges(): one pixel per metre, north row first, 255 at VERGE metres.
 	static constexpr float VERGE = 5;
-	void begin_verges() { verge_n = int(std::ceil(d.grid.half * 2)); verge.assign(size_t(verge_n) * verge_n, 255); }
-	void verges(int band, int of);
+	void verges(double z0, double z1);
 	godot::Ref<godot::Image> take_verges();
 	void finish();
 	void navigation(int band, int of);
@@ -55,7 +66,8 @@ public:
 	// have surfaces. All materials of a render pass share one surface named after it (solid,
 	// cut, blend): CUSTOM0 holds the material (r, low bits of b) and class (g) index, flags for
 	// facades (b) and a hash of the feature (a), UVs are in tiles.
-	godot::Dictionary take_tile(int index) { return index >= 0 && index < int(tiles.size()) ? std::exchange(tiles[size_t(index)].meshes, godot::Dictionary()) : godot::Dictionary(); }
+	// What was run over while the tile was away is missing in it.
+	godot::Dictionary take_tile(int index);
 	void build_nav(const godot::PackedFloat64Array &parked);        // x, y, yaw, L, W per car
 
 	// Ground and collisions (world frame: x east, y north, h up).
@@ -87,14 +99,14 @@ public:
 	// For drawing a minimap (world/map_painter.gd), points as (x, -y). Ask for the areas before the tiles.
 	void collect_areas() { want_areas = true; }
 	godot::Dictionary take_areas();                                 // material -> triangles
-	godot::PackedByteArray block_mask() const;                      // n x n, 255 where something stands, north row first
+	godot::PackedByteArray block_mask() const;                      // n x n pixels (white, 255 where something stands), north row first
 	godot::Array lines(int kind) const;                             // 0 lanes, 1 the other vehicle paths, 2 sidewalks, 3 crosswalks
 	bool below_build(const godot::PackedFloat64Array &segs, const godot::PackedFloat64Array &starts);
 	godot::Array below_mesh(const godot::Array &rails) const;
 	double below_wall(double x, double y) const { return d.grid.below.wall(x, y); }
 	godot::Array main_streets(int rank) const;
 
-	godot::Ref<godot::Image> tracks(int side) const;                // wheel paths (r) and footways (g) from above
+	godot::Ref<godot::Image> tracks(int side, double x, double y, double half) const;     // wheel paths (r) and footways (g) from above
 
 	// Navigation.
 	godot::PackedVector2Array nav_path(double ax, double ay, double bx, double by);
@@ -131,9 +143,10 @@ private:
 	std::unordered_map<std::string, int> groups;
 	// Poles in the static meshes: a copy of their triangles, so they can be taken out.
 	struct Pole : Soup { godot::Ref<godot::ArrayMesh> mesh; int surface = 0; std::vector<int> vertex; uint8_t tag = 0; };
-	std::vector<Pole> poles;
-	std::unordered_map<int, std::vector<int>> pole_of;
-	struct Tile { std::vector<MeshPart> parts; godot::Dictionary meshes; std::vector<Pole> poles; std::vector<int> pole_feature; bool ready = false; };
+	std::unordered_map<int, std::vector<std::pair<int, int>>> pole_of;      // feature -> tile and place there
+	struct Cut { godot::Vector3 hole; std::function<bool(double, double)> take; };
+	std::unordered_map<int, std::vector<Cut>> cuts;                  // all so far, for tiles that come later
+	struct Tile { std::vector<MeshPart> parts; double south = 0; godot::Dictionary meshes; std::vector<Pole> poles; std::vector<int> pole_feature; bool ready = false, seen = false, here = false; };
 	std::vector<Tile> tiles;
 	std::atomic<int> merged{ 0 };                                   // tiles 0 .. merged - 1 are in the map
 	godot::Ref<godot::CoreBind::Mutex> lock;
@@ -142,10 +155,19 @@ private:
 	void merge(Tile &t);
 	void find_shrubs(const MeshPart &p);
 	std::vector<float> shrubs, planters;
+	struct Probe { double x, y; float top = -1e9f; bool paved = false; };
+	std::vector<Probe> probes;
+	std::vector<std::vector<int>> probe_cells;
+	int probe_col(double v) const { const int N = probe_n(); return std::clamp(int(std::floor((v + d.grid.half) / 4)) + 2, 2, N - 3); }
+	int probe_n() const { return int(std::ceil(2 * d.grid.half / 4)) + 4; }
+	void plan_probes();
+	void probe(const Tile &t);
+	std::vector<float> deep;                                        // the lower layer where it is one, until finish()
 	void find_planters();
+	void carve(int tile, int pole, const Cut &c, Soup &out);
 	void find_overhead();
 	godot::Dictionary overhead;
-	void cut(int feature, const godot::Vector3 &hole, const std::function<bool(double, double)> &take, Soup &out);
+	void cut(int feature, const Cut &c, Soup &out);
 	godot::Array shop_signs;
 	int verge_n = 0;
 	std::vector<uint8_t> verge;

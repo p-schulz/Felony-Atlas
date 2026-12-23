@@ -33,14 +33,11 @@ static func _strokes(n: Node2D, lines: Array, col: Color, w: float) -> void:
 	for l: PackedVector2Array in lines: n.draw_polyline(l, col, w, true)
 
 static func minimap(w: World) -> Image:
-	var side := mini(2048, ceili(w.half * 3.2))
+	var side := mini(2048 if Settings.light else 4096, ceili(w.half * 3.2))
 	var k := side / (2 * w.half)
 	var place := Transform2D(0, Vector2(k, k), 0, Vector2(side, side) / 2)
-	var cells := int(sqrt(float(w.map.block_mask().size())))
-	var mask := w.map.block_mask()
-	var la := PackedByteArray()
-	la.resize(mask.size() * 2)
-	for i in mask.size(): la[i * 2] = 255; la[i * 2 + 1] = mask[i]
+	var la := w.map.block_mask()
+	var cells := int(sqrt(la.size() / 2.0))
 	var blocks := ImageTexture.create_from_image(Image.create_from_data(cells, cells, false, Image.FORMAT_LA8, la))
 	var areas := w.map.take_areas()
 	return await _shot(w, side, [func(n: Node2D) -> void:

@@ -14,6 +14,7 @@ uniform sampler2DArray fine : source_color, filter_linear_mipmap_anisotropic, re
 uniform sampler2DArray mid : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D signs : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform float relief = 1.0;
+uniform vec3 verge_box = vec3(0.0);     // x0, z0, 1 / size of it
 uniform sampler2D verges : filter_linear, repeat_disable, hint_default_white;    // 5 m to the border of the grass = 1
 
 const int PLAIN = 0, GROUND = 1, FACADE = 2, ROOF = 3, TILES = 4, LEAVES = 5, WATER = 6, PROP = 7, LOOSE = 8;
@@ -212,7 +213,7 @@ void fragment() {
 		} else if (kind == ROOF || kind == TILES) albedo *= v_more.rgb;
 		else if (kind == LOOSE && v_more.x > 1.5 && v_more.x < 2.5) {
 			// Towards its border grass thins out: pale, then straw, then trodden soil, in ragged tufts.
-			float d = texture(verges, (pos.xz - wx_track_box.xy) * wx_track_box.z).r * 5.0;
+			float d = texture(verges, (pos.xz - verge_box.xy) * verge_box.z).r * 5.0;
 			float a = texture(wx_noise, pos.xz / 19.0).r, b = texture(wx_noise, pos.zx / 4.3 + 0.4).r, c = texture(wx_noise, pos.xz / 1.1).r;
 			float e = d + (a - 0.5) * 2.6 + (b - 0.5) * 1.3 + (h - 0.5) * 0.7;
 			float dry = 1.0 - smoothstep(0.0, 2.2, e), soil = 1.0 - smoothstep(-0.25, 0.55, d + (b - 0.5) * 1.1 + (c - 0.5) * 0.9 + (h - 0.45) * 0.8);

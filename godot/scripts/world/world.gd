@@ -41,7 +41,6 @@ var clock := 0.0                   # for shaders, wraps
 
 var _tiles := Node3D.new()
 var plants: Plants
-var _trees: Array[MeshInstance3D] = []     # hedges
 var _broken := {}                  # lamps that were run over
 var _tween := { }
 var _key := ""
@@ -97,9 +96,11 @@ static func flat_quad() -> PlaneMesh:
 	m.size = Vector2.ONE
 	return m
 
-## Loads a package. The work is done by all cores while the menu goes on; without threads (web)
-## in slices between the frames. Returns false when the package cannot be read.
-func load_map(file: String) -> bool:
+## Loads a package, with the streets around `at` first: x east, y north. The work is done by all cores
+## while the menu goes on; without threads (web) in slices between the frames. The ground of the whole
+## city is worked out the first time and kept; its meshes come and go with the player (_stream).
+## Returns false when the package cannot be read.
+func load_map(file: String, at := Vector2.ZERO) -> bool:
 	progress.emit("Opening the map", 0.0)
 	await get_tree().process_frame
 	clear()
@@ -114,8 +115,11 @@ func load_map(file: String) -> bool:
 	map.set_features(package.bytes("features.json"))
 	var tiles: Array = m.tiles
 	map.begin_tiles(tiles.size())
+	for t: Dictionary in tiles: _boxes.append(Rect2(t.min[0], t.min[2], t.max[0] - t.min[0], t.max[2] - t.min[2]))
+	_state.resize(tiles.size())
 	var got := {}                  # what the jobs bring along, besides the map
 	var has_map := package.has_picture("minimap.png")
+	var kept := package.ground() if has_map else null
 	var jobs: Array[Callable] = [
 		func() -> void: map.load_json(package.bytes_from_thread("traffic.json"), true),
 		func() -> void: map.load_json(package.bytes_from_thread("objects.json"), false),
@@ -123,36 +127,33 @@ func load_map(file: String) -> bool:
 		func() -> void: _bring(got, "districts", JSON.parse_string(package.bytes_from_thread("districts.json").get_string_from_utf8()) if package.has("districts.json") else null),
 		func() -> void: _bring(got, "city", JSON.parse_string(package.bytes_from_thread("places.json").get_string_from_utf8()) if package.has("places.json") else null)]
 	if has_map: jobs.append(_picture_job.bind(got, "minimap.png", package.has("minimap.png")))
-	if not has_map: map.collect_areas()
-	var first := jobs.size()
-	var work := func(i: int) -> void:
-		if i < first: jobs[i].call()
-		else: map.load_tile(i - first, package.bytes_from_thread(tiles[i - first].file))
 	var title := tr("Building %s") % m.title
-	await _all(work, first + tiles.size(), func() -> void: progress.emit(title, 0.7 * map.tiles_done() / maxi(1, tiles.size())))
-	progress.emit("Streets and traffic", 0.75)
-	await _all(map.ground.bind(_strips), _strips)
-	map.begin_verges()
-	await _all(map.verges.bind(_strips), _strips)
-	mats.set_verges(map.take_verges())
+	if kept:
+		for part in GROUND:
+			var bytes := func() -> void: if not map.unpack(part, kept.bytes_from_thread(part)): _bring(got, "broken", true)
+			jobs.append(bytes)
+		await _all(func(i: int) -> void: jobs[i].call(), jobs.size(), func() -> void: progress.emit(title, 0.3))
+		kept.close()
+		if got.has("broken"):
+			package.forget_ground()
+			return await load_map(file, at)
+	else:
+		if not has_map: map.collect_areas()
+		await _survey(tiles, jobs, title)
+	mats.set_verges(map.take_verges(), half)
+	progress.emit("Streets and traffic", 0.7)
 	await _all(func(_i: int) -> void:
 		map.finish()
-		var img := map.tracks(1024 if Settings.light else 2048)
-		img.generate_mipmaps()
-		_bring(got, "tracks", img), 1)
+		_bring(got, "tracks", _tracks_at(_track_place(at))), 1)
+	if not kept: _keep_ground()
 	await _all(map.navigation.bind(_strips), _strips)
 	map.navigation_lanes()
-	for i in tiles.size():
-		var parts := map.take_tile(i)
-		for kind: String in parts:
-			var mesh: ArrayMesh = parts[kind]
-			for s in mesh.get_surface_count(): mesh.surface_set_material(s, mats.surface[mesh.surface_get_name(s)])
-			var o := MeshInstance3D.new()
-			o.mesh = mesh
-			o.name = "%s_%d_%d" % [kind, tiles[i].i, tiles[i].j]
-			o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if kind == "flat" else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-			_tiles.add_child(o)
-			if kind == "trees": _trees.append(o)
+	# The first streets; the others follow while the game runs.
+	progress.emit("Streets and traffic", 0.8)
+	var first: Array[int] = []
+	for i in tiles.size(): if _far_to(i, at) < START: first.append(i)
+	await _all(func(i: int) -> void: map.load_tile(first[i], package.bytes_from_thread(tiles[first[i]].file)), first.size())
+	for i in first: _show_tile(i)
 	objects = got.get("objects", {})
 	city = got.city if got.get("city") is Dictionary else {}
 	districts = got.districts if got.get("districts") is Dictionary else {}
@@ -167,12 +168,130 @@ func load_map(file: String) -> bool:
 		got["minimap.png"] = img
 		if img and not package.path.begins_with("res://"): _saving.append(WorkerThreadPool.add_task(package.keep_picture.bind("minimap.png", img)))
 	minimap = _texture(got["minimap.png"])
-	mats.set_tracks(_texture(got.tracks), half)
-	package.close()
+	_track_at = _track_place(at)
+	mats.set_tracks(_texture(got.tracks), _track_at, minf(half, TRACK))
 	_key = ""
 	apply_lighting()
 	visible = true
 	return true
+
+const GROUND: Array[String] = ["ground", "over", "rest", "verge"]
+## The first time: the ground from the meshes, in bands from north to south, so that a big city does
+## not have to fit into memory as a whole.
+func _survey(tiles: Array, jobs: Array[Callable], title: String) -> void:
+	map.begin_survey()
+	var band := 2.0 * half if half <= 1000.0 else 320.0
+	var at := 0                    # the next tile to read
+	var z := -half
+	while z < half:
+		var end := minf(z + band, half)
+		var last := at - 1
+		for i in range(at, tiles.size()): if end >= half or tiles[i].min[2] <= end + 8.0: last = i
+		var n := jobs.size()
+		var from := at
+		var work := func(i: int) -> void:
+			if i < n: jobs[i].call()
+			else: map.survey(from + i - n, package.bytes_from_thread(tiles[from + i - n].file))
+		await _all(work, n + last + 1 - at, func() -> void: progress.emit(title, 0.6 * map.tiles_done() / maxi(1, tiles.size())))
+		jobs = []
+		at = last + 1
+		var top := z
+		var strip := (end - z) / _strips
+		await _all(func(k: int) -> void: map.ground(top + k * strip, half if k == _strips - 1 and end >= half else top + (k + 1) * strip), _strips)
+		await _all(func(k: int) -> void: map.verges(top + k * strip, half if k == _strips - 1 and end >= half else top + (k + 1) * strip), _strips)
+		await _all(func(_k: int) -> void: map.release(end - 8.0), 1)
+		z = end
+func _keep_ground() -> void:
+	var m := map
+	var p := package
+	var rest := m.pack("rest")      # the others are not touched any more
+	var keep := func() -> void: p.keep_ground(func(part: String) -> PackedByteArray: return rest if part == "rest" else m.pack(part), GROUND)
+	if OS.has_feature("threads"): _saving.append(WorkerThreadPool.add_task(keep))
+	else: keep.call_deferred()
+
+# ---------- meshes around the player ----------
+const START := 260.0               # m around the player that have to be there before the game starts
+var reach := 450.0 if Settings.light else 900.0      # m around the player that are there
+enum { AWAY, COMING, HERE }
+var _boxes: Array[Rect2] = []      # x and z of every tile
+var _state := PackedByteArray()
+var _nodes := {}                   # tile -> [MeshInstance3D]
+var _loads := {}                   # tile -> task
+var _next := 0.0
+
+func _far_to(i: int, at: Vector2) -> float:
+	var b := _boxes[i]
+	return Vector2(maxf(maxf(b.position.x - at.x, at.x - b.end.x), 0.0), maxf(maxf(b.position.y + at.y, -at.y - b.end.y), 0.0)).length()
+func _show_tile(i: int) -> void:
+	var parts := map.take_tile(i)
+	var t: Dictionary = package.manifest.tiles[i]
+	var list: Array[MeshInstance3D] = []
+	for kind: String in parts:
+		var mesh: ArrayMesh = parts[kind]
+		for s in mesh.get_surface_count(): mesh.surface_set_material(s, mats.surface[mesh.surface_get_name(s)])
+		var o := MeshInstance3D.new()
+		o.mesh = mesh
+		o.name = "%s_%d_%d" % [kind, t.i, t.j]
+		o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if kind == "flat" else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		if kind == "trees" and plants: o.visible = plants.visible
+		_tiles.add_child(o); list.append(o)
+	_nodes[i] = list; _state[i] = HERE
+## Brings the tiles around the view, nearest first, and lets go of the far ones. One comes in per frame.
+func _stream(dt: float) -> void:
+	if map == null or package == null: return
+	for i: int in _loads:
+		if not WorkerThreadPool.is_task_completed(_loads[i]): continue
+		WorkerThreadPool.wait_for_task_completion(_loads[i]); _loads.erase(i)
+		_show_tile(i)
+		break
+	_next -= dt
+	if _next > 0.0 and not _loads.is_empty() or _next > 0.25: return
+	if _next <= 0.0: _next = 0.25
+	var at := Vector2(focus.x, -focus.z)
+	var threads := OS.has_feature("threads")
+	var most := maxi(1, OS.get_processor_count() / 2) if threads else 1
+	var best: Array[Vector2] = []  # distance, tile
+	for i in _boxes.size():
+		if _state[i] == COMING: continue
+		var d := _far_to(i, at)
+		if _state[i] == HERE:
+			if d < reach + 150.0: continue
+			for o: MeshInstance3D in _nodes[i]: o.queue_free()
+			_nodes.erase(i); _state[i] = AWAY
+			map.drop_tile(i)
+		elif d < reach: best.append(Vector2(d, i))
+	if best.is_empty(): return
+	best.sort()
+	for q in best:
+		if _loads.size() >= most: break
+		var i := int(q.y)
+		var file: String = package.manifest.tiles[i].file
+		_state[i] = COMING
+		if threads: _loads[i] = WorkerThreadPool.add_task(func() -> void: map.load_tile(i, package.bytes_from_thread(file)))
+		else: map.load_tile(i, package.bytes_from_thread(file)); _show_tile(i); break
+	_next = 0.25 if threads else 0.05
+func tiles_here() -> int: return _nodes.size()
+
+# ---------- wheel tracks around the player ----------
+const TRACK := 512.0               # m to each side
+var _track_at := Vector2.ZERO
+var _track_task := -1
+var _track_new: Image
+func _track_place(at: Vector2) -> Vector2: return Vector2.ZERO if half <= TRACK else (at / 64.0).round() * 64.0
+func _tracks_at(at: Vector2) -> Image:
+	var img := map.tracks(1024 if Settings.light else 2048, at.x, at.y, minf(half, TRACK))
+	img.generate_mipmaps()
+	return img
+func _stream_tracks() -> void:
+	if map == null or half <= TRACK: return
+	if _track_task >= 0:
+		if not WorkerThreadPool.is_task_completed(_track_task): return
+		WorkerThreadPool.wait_for_task_completion(_track_task); _track_task = -1
+		mats.set_tracks(_texture(_track_new), _track_at, TRACK); _track_new = null
+	var at := Vector2(focus.x, -focus.z)
+	if at.distance_to(_track_at) < TRACK * 0.45: return
+	_track_at = _track_place(at)
+	_track_task = WorkerThreadPool.add_task(func() -> void: _track_new = _tracks_at(_track_at))
 
 ## Masts and wires of trains and trams.
 var overhead := {}
@@ -212,13 +331,21 @@ var _saving: Array[int] = []
 func _picture_job(to: Dictionary, n: String, inside: bool) -> void: _bring(to, n, package.picture(n, inside))
 func _bring(to: Dictionary, key: String, v: Variant) -> void: _got_lock.lock(); to[key] = v; _got_lock.unlock()
 static func _texture(img: Image) -> Texture2D: return ImageTexture.create_from_image(img) if img else null
-func _exit_tree() -> void:
+## Waits for what the other threads are doing.
+func _settle() -> void:
+	for i: int in _loads: WorkerThreadPool.wait_for_task_completion(_loads[i])
+	_loads.clear()
+	if _track_task >= 0: WorkerThreadPool.wait_for_task_completion(_track_task); _track_task = -1
 	for id in _saving: WorkerThreadPool.wait_for_task_completion(id)
 	_saving.clear()
+func _exit_tree() -> void: _settle()
 
 func clear() -> void:
+	_settle()
 	for c in _tiles.get_children(): c.queue_free()
-	_trees.clear(); _broken.clear(); lights.setup(PackedFloat32Array(), false)
+	_boxes.clear(); _state.clear(); _nodes.clear(); _next = 0.0
+	if package: package.close()
+	_broken.clear(); lights.setup(PackedFloat32Array(), false)
 	for o: Node in [_lamp_pool, _lamp_halo, _neon_pool, _tree_lights]: if o: o.queue_free()
 	_lamp_pool = null; _lamp_halo = null; _neon_pool = null; _tree_lights = null
 	map = null; objects = {}; districts = {}; city = {}
@@ -371,7 +498,10 @@ func apply_lighting() -> void:
 	var amt := 0.0 if semantic else minf(1.0, maxf(w.fog, maxf(w.rain * 0.3, w.snow * 0.45)))
 	var far := exp(lerpf(log(half * 7.0), log(45.0), pow(amt, 0.7)))
 	env.fog_enabled = not semantic
-	env.fog_depth_begin = minf(half * 2.5, far * (0.35 - 0.3 * amt)) if amt > 0.0 else half * 2.5
+	# Where the city goes on but is not loaded, the air is a little thicker.
+	var clear_at := half * 2.5
+	if half > reach: clear_at = reach * 0.55; far = minf(far, reach * 0.98)
+	env.fog_depth_begin = minf(clear_at, far * (0.35 - 0.3 * amt)) if amt > 0.0 else clear_at
 	env.fog_depth_end = far
 	env.fog_light_color = l.fog.linear_to_srgb()
 	env.background_color = Color.BLACK if semantic else l.fog.linear_to_srgb()
@@ -425,7 +555,7 @@ func neon_off(x: float, y: float) -> void:
 func trees_visible() -> bool: return plants.visible
 func set_trees_visible(on: bool) -> void:
 	plants.visible = on
-	for t in _trees: t.visible = on
+	for i: int in _nodes: for o: MeshInstance3D in _nodes[i]: if o.name.begins_with("trees"): o.visible = on
 func set_semantic(on: bool) -> void: semantic = on; apply_lighting()
 func lamp_off(i: int) -> void:
 	if i < 0 or not _lamp_pool: return
@@ -433,6 +563,8 @@ func lamp_off(i: int) -> void:
 	lights.lamp_off(i)
 	for o: MultiMeshInstance3D in [_lamp_pool, _lamp_halo]: o.multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * 1e-4), Vector3(0, -500, 0)))
 
+## Every frame, once the camera is where it belongs.
+func follow(dt: float) -> void: _stream(dt); _stream_tracks()
 func update_lights() -> void:
 	lights.set_night(0.0 if semantic else night)
 	lights.update(clock, focus)

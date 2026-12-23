@@ -1,7 +1,7 @@
 # Building and testing
 
 Prebuilt libraries for Linux, Windows and the web are in `godot/bin/`. With Godot **4.8 stable** you can open
-`godot/project.godot` on Linux or Windows and press F5; nothing needs compiling.
+`godot/project.godot` on Linux, Windows or macOS and press F5; nothing needs compiling.
 The macOS library there was built by CI (artifact `core-macos`); the Android one comes from CI as well (`core-android`; put the files in `godot/bin/`)
 or from the commands below.
 

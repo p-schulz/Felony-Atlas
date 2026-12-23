@@ -71,6 +71,12 @@ it. The streets, houses, trams and trees are the real ones. It starts in Stuttga
 <td><img src="docs/images/sleigh.jpg" alt="The player flies a red sleigh with four reindeer over the snowy city"><br>
 <b>The consequences</b><br>A sleigh, four reindeer and a cannon for presents. Crime has never been this seasonal.</td>
 </tr>
+<tr>
+<td><img src="docs/images/stop.jpg" alt="The player in uniform walks up to a car they have pulled over, their patrol car behind it"><br>
+<b>The other side of the window</b><br>Join the police. Pull people over. Listen to why it's different in their case.</td>
+<td><img src="docs/images/editor.jpg" alt="The mission editor in the menu, with a list of steps"><br>
+<b>A mission editor</b><br>For everyone who thinks they could write this better. Go on, then.</td>
+</tr>
 </table>
 
 ### The full list
@@ -98,6 +104,7 @@ Sorted, because the old list wasn't.
 
 - **Any town.** Yours too, built from OpenStreetMap. Results depend on how bored your local mappers were.
 - **Your address.** Type it in, start there. The commute is gone at last.
+- **Up to 4 × 4 kilometres of it.** On a PC. The streets load around you as you go, so there is no loading screen to rob you of the moment.
 - **Worlds are saved.** The lamp post you flattened on Tuesday is still flat on Friday.
 - **Real shops, real opening hours.** It's Germany. On Sundays you rob nobody.
 - **Red tiled roofs, stairs to the top, bridges between them.** Over a thousand stairs in Stuttgart alone. Fire safety finally paid off.
@@ -153,6 +160,7 @@ Sorted, because the old list wasn't.
 - **Speed cameras.** At the real spots. With the real speed limits. You wanted realism.
 - **Surveillance cameras.** They saw that. They can also be shot, which they see too.
 - **Witnesses.** Pedestrians call it in, film it, or hit back. Nobody saw it? Didn't happen.
+- **Or join them.** Walk into a station and sign up. Five ranks, from Cadet to Commissioner. Traffic stops at the window, with excuses. Stolen cars, foot chases, armed calls. Three complaints and you are suspended. Three is generous.
 - **Real stations and hospitals.** That's where you wake up after "Busted" and "Wasted".
 
 #### Crime
@@ -173,11 +181,13 @@ Sorted, because the old list wasn't.
 
 #### Factions and story
 
+- **Rosa's lessons.** Five small jobs for the first ten minutes. A tutorial, but she pays, and nobody says "press X to look at the sky".
 - **Three acts, 19 missions, two endings.** [More below](#the-story).
 - **Standing.** Five factions remember what you did. It decides who still calls.
 - **Turf.** They share the real districts. Be nice and they wave. Be yourself and they shoot.
 - **Gang wars.** Streets change owners. Also yours, while you're away buying a sandwich.
 - **A crew.** Two people who shoot at what you shoot at. They want to be paid.
+- **A mission editor.** In the main menu. Eleven kinds of steps, your own dialogue, on any map. Missions are small files, so you can send them to people. Sorry, people.
 - **Missions that don't end.** The phone keeps ringing. Forever. Sounds like a job.
 
 #### People and street life
@@ -194,8 +204,8 @@ Sorted, because the old list wasn't.
 
 - **Hidden packages, stunt ramps, rampages.** 20, some, and 5 per city. You know the drill. It's 2001 somewhere.
 - **A task of the day.** The same one for everybody. Days in a row pay more. Yes, we know how that works.
-- **Achievements.** 49 of them. Each one unlocks a cheat, so crime does pay, eventually. [The list](docs/achievements.md), if you like spoilers.
-- **Cheats.** 49 as well. Never wanted, super punch, a fire engine out of nowhere.
+- **Achievements.** 52 of them. Each one unlocks a cheat, so crime does pay, eventually. [The list](docs/achievements.md), if you like spoilers.
+- **Cheats.** 52 as well. Never wanted, super punch, a fire engine out of nowhere.
 - **Photo mode and replay.** The last twelve seconds, from the angle where it looked intended.
 
 #### Christmas

@@ -258,7 +258,7 @@ static func color_name(c: int) -> String:
 	var d := mx - minf(r, minf(g, b))
 	var l := mx - d / 2.0
 	var s := 0.0 if d < 1e-6 else d / (1.0 - absf(2.0 * l - 1.0))
-	if s < 0.18: return "white" if l > 0.82 else ("silver" if l > 0.55 else ("grey" if l > 0.25 else "black"))
+	if s < 0.18 or d < 0.1: return "white" if l > 0.8 else ("silver" if l > 0.55 else ("grey" if l > 0.25 else "black"))
 	var h := fmod((g - b) / d, 6.0) if mx == r else ((b - r) / d + 2.0 if mx == g else (r - g) / d + 4.0)
 	h = fposmod(h * 60.0, 360.0)
 	if h < 15 or h >= 340: return "maroon" if l < 0.3 else "red"

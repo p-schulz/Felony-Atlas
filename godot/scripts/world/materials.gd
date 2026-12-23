@@ -90,15 +90,15 @@ func wet(m: ShaderMaterial) -> ShaderMaterial:
 	_wet.append(m)
 	return m
 
-## Where traffic drives and people walk, over [-half, half]^2.
-func set_tracks(t: Texture2D, half: float) -> void:
+## Where traffic drives and people walk, `half` metres around `at`.
+func set_tracks(t: Texture2D, at: Vector2, half: float) -> void:
 	for m in _wet: m.set_shader_parameter("wx_track", t)
-	RenderingServer.global_shader_parameter_set("wx_track_box", Vector3(-half, -half, 0.5 / half) if t else Vector3.ZERO)
+	RenderingServer.global_shader_parameter_set("wx_track_box", Vector3(at.x - half, -at.y - half, 0.5 / half) if t else Vector3.ZERO)
 
-## How far the grass is from its border, over the same square.
-func set_verges(img: Image) -> void:
+## How far the grass is from its border, over the whole city.
+func set_verges(img: Image, half: float) -> void:
 	var t: Texture2D = ImageTexture.create_from_image(img) if img else null
-	for p: String in surface: surface[p].set_shader_parameter("verges", t)
+	for p: String in surface: surface[p].set_shader_parameter("verges", t); surface[p].set_shader_parameter("verge_box", Vector3(-half, -half, 0.5 / half))
 
 func puddle_level(share: float) -> float:
 	if share <= 0.001: return 0.0

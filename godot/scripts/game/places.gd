@@ -87,10 +87,18 @@ func setup() -> void:
 		_take(kind, spots, k.n[1], k.gap)
 		if _count(kind) >= k.n[0]: continue
 		var rest: Array[Dictionary] = []
-		for q: Dictionary in (Game.jobs.lanes() if drive else Game.jobs._walks): rest.append({ "x": q.x, "y": q.y, "h": q.h, "yaw": q.get("yaw", 0.0), "word": "" })
-		for q in rest: q.dice = _dice(q, kind)
-		rest.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.dice < b.dice)
+		for q: Dictionary in shuffled(Game.jobs.lanes() if drive else Game.jobs._walks, kind): rest.append({ "x": q.x, "y": q.y, "h": q.h, "yaw": q.get("yaw", 0.0), "word": "" })
 		for gap: float in [k.gap, k.gap / 3.0, 12.0]: _take(kind, rest, k.n[0], gap)
+## Points (anything with x and y) in an order that is neither the map's nor chance: the dice of each are thrown once.
+static func shuffled(from: Array, salt: Variant) -> Array:
+	var dice := PackedInt64Array()
+	dice.resize(from.size())
+	for i in from.size(): dice[i] = hash([roundi(from[i].x), roundi(from[i].y), salt]) << 24 | i
+	dice.sort()
+	var out := []
+	out.resize(from.size())
+	for i in from.size(): out[i] = from[dice[i] & 0xffffff]
+	return out
 static func _dice(q: Dictionary, kind: String) -> int: return hash([roundi(q.x), roundi(q.y), kind])
 func _count(kind: String) -> int: return list.filter(func(q: Dictionary) -> bool: return q.kind == kind).size()
 func _take(kind: String, spots: Array[Dictionary], most: int, gap: float) -> void:

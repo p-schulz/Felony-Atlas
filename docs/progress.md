@@ -248,7 +248,7 @@ These were open. They are defaults, not verdicts; change them if you disagree.
 
 ## Achievements and cheats
 
-- 49 achievements, each unlocks a cheat: the whole list is in [achievements.md](achievements.md). `scripts/game/feats.gd` holds both tables, the counts and the switches; the game calls
+- 52 achievements, each unlocks a cheat: the whole list is in [achievements.md](achievements.md). `scripts/game/feats.gd` holds both tables, the counts and the switches; the game calls
   `Game.feats.note(id)` where something happens and asks `Game.feats.on(cheat)` where it matters. Kept in `user://achievements.cfg`, for all worlds together.
 - The card that slides in (`scripts/ui/toast.gd`) waits its turn and does not cover "Job done" or "Wasted". Menu pages ACHIEVEMENTS and CHEATS; what is still locked says how to get it.
 - Super punch goes past the usual limit of a blow (`Feats.launch`): 68 m down a free street in the test, against 3 m.
@@ -366,6 +366,30 @@ The plan with the reasons is in [mechanics-plan.md](mechanics-plan.md); all of i
   the player: it appears in the air with them in it. Left in the air it flies home.
 - The present cannon is endless, throws in an arc onto what is aimed at and works from the sleigh. The "all weapons" cheat leaves it out.
 
+## Mission editor and Rosa's lessons
+
+- `Custom` reads and checks missions of players, `ui/mission_pages.gd` is the editor (main menu, Missions). One JSON file each in `user://missions/`, the same
+  shape as a mission in `story.json`, at most 200 kB and 30 steps. Files from others are checked field by field; what is unknown or too large is dropped.
+  They leave the story's progress and the standing alone.
+- Places in a mission are found by rule (distance, kind of shop, "at the player's marker"), so a mission works on every map.
+- **Lessons:** missions with `lesson` in `story.json`, given by Rosa one after the other. They stop when the story is well under way. Steps of type `do` wait for something the player does (`Story.DO`).
+
+## Police career
+
+- `Beat` (`scripts/game/beat.gd`): sign up at the counter of a station, start a shift there or with the work button in a police car. Kept with the world.
+- Calls: a driver to stop, a stolen car, a thief on foot, an armed one. At the window there are four answers; the driver's tale and papers tell which one is right (`TALES`, `_judge`).
+- Merit makes the rank (`RANKS`). Crimes in uniform and wrong answers make complaints; three of them suspend.
+
+## Bigger worlds, streets that load on the way
+
+- Maps made on a PC can have 4 x 4 km, on phones and in the browser 1 x 1 km. A 4 km Stuttgart took 2 minutes and up to 3 GB of memory to build.
+- `World._stream`: meshes of tiles within `reach` (900 m, light 450 m) are read by worker threads and dropped again behind the player. The start waits only for the nearest 260 m.
+  On large maps fog hides the edge.
+- What the game asks about the ground is always there for the whole map: `WalkGrid` with sparse layers (runs of 16 cells where there is something), 1 m cells up to 4 km.
+  It is made from the meshes once and kept as `<map>.ground` ([map-package.md](map-package.md)); that is why the first visit takes longer.
+- Poles belong to their tile and remember being knocked over (`cuts`). Wheel paths are painted in a window of 512 m that moves along (`_stream_tracks`).
+- Per frame nothing may walk through all parked cars: ask `CarSet.near`, `of` or `wrecks`.
+
 ## Not verified: needs a real machine
 
 Everything so far ran in a container without a graphics card. In this order:
@@ -397,4 +421,4 @@ Everything is on the branch `claude/blissful-mendel-yly3xq`. Start with:
 godot --headless --path godot res://tests/tests.tscn
 ```
 
-It should end with `673 checks, 0 failed`. Then open the editor, press F5 and go through the list above.
+It should end with `0 failed`. Then open the editor, press F5 and go through the list above.

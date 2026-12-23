@@ -52,8 +52,7 @@ func _fill(to: Array[Vector3], from: Array[Vector3], most: int, gap: float) -> v
 	if to.size() >= most: return
 	var lim := Game.world.half - 14.0
 	var salt := 3 if is_same(to, packages) else 11
-	from.sort_custom(func(a: Vector3, b: Vector3) -> bool: return hash([roundi(a.x), roundi(a.y), salt]) < hash([roundi(b.x), roundi(b.y), salt]))
-	for q in from:
+	for q: Vector3 in Places.shuffled(from, salt):
 		if to.size() >= most: return
 		if absf(q.x) > lim or absf(q.y) > lim or Vector2(q.x, q.y).distance_to(Game.jobs.booth_at) < 30.0: continue
 		if to.any(func(r: Vector3) -> bool: return Vector2(r.x - q.x, r.y - q.y).length() < gap): continue

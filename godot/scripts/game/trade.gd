@@ -100,7 +100,7 @@ func lost() -> void:
 	raid = {}
 
 # ---------- the buyer ----------
-func _match(c: CarBody, w: Dictionary) -> bool: return c.type == w.type and Jobs.color_name(c.color) == w.color
+func _match(c: CarBody, w: Dictionary) -> bool: return c.type == w.type and Jobs.color_name(c.color) == Jobs.color_name(int(w.hex))
 static func fair(c: CarBody) -> bool: return not c.police and not c.ambulance and c.service == 0 and not c.wreck and c.type in WORTH
 ## Three that stand somewhere in this city.
 func new_list() -> void:

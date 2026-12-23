@@ -177,12 +177,19 @@ func play_world(id: String) -> void:
 ## Into a city; without options nothing of it is kept.
 func play(file: String, options := {}) -> void:
 	Game.running = false
-	if file == "" or not await world.load_map(file): menu.failed("This map package cannot be read."); return
+	if file == "" or not await world.load_map(file, _where(options)): menu.failed("This map package cannot be read."); return
 	start(options)
 	menu.visible = false
 	_menu_shown()
 	_start = Vector2(Game.player.x, Game.player.y)
 	print("Playing ", world.package.manifest.title)
+
+## Where the player will be: the streets there are loaded first.
+static func _where(options: Dictionary) -> Vector2:
+	var p: Dictionary = options.get("state", {}).get("player", {})
+	if p: return Vector2(p.x, p.y)
+	var home: Array = options.get("head", {}).get("home", [])
+	return Vector2(home[0], home[1]) if home else Vector2.ZERO
 
 ## The game stands still while the menu is open.
 func _menu_shown() -> void:
@@ -937,6 +944,7 @@ func _camera(dt: float) -> void:
 	var radius: int = Settings.get_value("traffic_radius")
 	if Game.traffic and radius > 0: Game.traffic.set_focus(x, y, radius, r)
 	world.sun.directional_shadow_max_distance = (cam_h + up) * (1.6 if tilt else 1.1) + 25.0
+	world.follow(dt)
 	world.update_lights()
 
 ## Where the top of the screen points, and how steep the view has to be.

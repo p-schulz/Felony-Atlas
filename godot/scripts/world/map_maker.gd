@@ -35,7 +35,7 @@ func _exit_tree() -> void:
 	if _thread and _thread.is_started(): _thread.wait_to_finish()
 
 ## Largest half extent on this device, in metres.
-static func max_half() -> int: return 500 if Settings.light else 1000
+static func max_half() -> int: return 500 if Settings.light else 2000
 
 ## "48.137, 11.575" -> [lat, lon], else empty.
 static func parse_lat_lon(s: String) -> Array[float]:

@@ -54,6 +54,9 @@ Each achievement unlocks one cheat. They belong to the player, not to a world
 | Tourist | Photograph 10 sights. | **Teleport** | To the marker on the city map. It does not hurt. | once per press |
 | Cash on the road | Open an armoured van. | **Money bags** | Three of them, at your feet. Someone will miss them. | once per press |
 | Import, export | Earn $2,000 by trading goods. | **Deep pockets** | You carry as much as a van. | on / off |
+| Learner's permit | Finish Rosa's lessons. | **Rosa pays the petrol** | Your tank never runs dry. | on / off |
+| Written and directed by | Finish a mission you wrote yourself. | **Cut. Next scene** | The current step of a mission counts as done. | once per press |
+| Changed sides | Reach the rank of Sergeant with the police. | **Blue light** | The horn switches a siren on. In anything with wheels. | on / off |
 | Nothing left to do | Get all the other achievements. | **Earthquake** | Everyone around you falls over. | once per press |
 
 Notes:

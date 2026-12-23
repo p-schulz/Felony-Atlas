@@ -26,7 +26,7 @@ func _ready() -> void:
 	main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	main.set_process(false)
-	for t: String in ["live"] if only == "live" else ["packages", "textures", "daylight", "weather", "drive", "small", "start", "enter", "jobs", "combat", "medics", "police", "search", "duty", "beat", "finds", "tank", "heli", "water", "poles", "props", "bikes", "places", "trade", "rules", "rails", "news", "money", "extras", "streets", "power", "load", "below", "santa", "race", "feats", "plants", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "editor", "traffic", "input", "look", "size", "ui", "worlds", "sound", "maker"]:
+	for t: String in ["live"] if only == "live" else ["packages", "textures", "daylight", "weather", "drive", "small", "start", "enter", "jobs", "combat", "medics", "police", "search", "duty", "beat", "stream", "finds", "tank", "heli", "water", "poles", "props", "bikes", "places", "trade", "rules", "rails", "news", "money", "extras", "streets", "power", "load", "below", "santa", "race", "feats", "plants", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "editor", "traffic", "input", "look", "size", "ui", "worlds", "sound", "maker"]:
 		if only and t not in only.split(",") and t != "start": continue
 		var t0 := Time.get_ticks_msec()
 		var f := failed
@@ -1678,7 +1678,7 @@ func t_story() -> void:
 			ok(s.start(m), "starts: " + m.id)
 			if j.state != "active": return
 			for i in 60:
-				if j.state != "active": break
+				if j.state != "active" or s.done.has(m.id): break
 				var q: Dictionary = j.job.steps[j.job.i]
 				k.health = 100.0; k.down = ""
 				match q.type:
@@ -1703,6 +1703,7 @@ func t_story() -> void:
 				if s.asking: s.choose(branch)
 				run(0.1)
 			ok(s.done.has(m.id), "can be finished: " + m.id, j.job.get("i", -1))
+			if Game.finds.run: Game.finds.end(false); j.state = "idle"      # the last step was on a skull
 			if not s.done.has(m.id): return
 			played += 1
 		ok(s.done.has("true_north"), "the story ends")
@@ -1810,6 +1811,48 @@ func t_beat() -> void:
 	ok(b.start() and Game.crew.list.size() == 1 and Game.crew.capture().is_empty(), "a sergeant has a partner")
 	for i in 3: b._late = -9.0; k.crime("robbery", p.x, p.y)
 	ok(not b.on and not b.sworn and Game.crew.list.is_empty() and k.heat == 0.0, "three complaints", [b.strikes, b.sworn])
+## The ground is kept, the meshes come and go, and what was run over stays away.
+func t_stream() -> void:
+	var w: World = main.world
+	var path := "res://maps/stuttgart-small.fmap"
+	var pack := MapPackage.new()
+	pack.open(path); pack.forget_ground()
+	w.reach = 900.0
+	await w.load_map(path)
+	var spots: Array[Vector3] = []
+	for i in 4000: spots.append(Vector3(randf_range(-490, 490), randf_range(-490, 490), randf_range(0, 12)))
+	var ask := func() -> Array: return spots.map(func(q: Vector3) -> String: return "%.2f %s %s %d" % [w.map.height(q.x, q.y, q.z), w.map.blocked(q.x, q.y, q.z), w.map.nav_free(q.x, q.y), w.map.wet(q.x, q.y)])
+	var before: Array = ask.call()
+	var signs := w.map.signs().size()
+	w._settle()
+	ok(pack.ground() != null, "the ground is kept")
+	var t := Time.get_ticks_msec()
+	# The kept one is only taken together with a painted map; this one comes with the package.
+	await w.load_map(path, Vector2(-300, -300))
+	print("  loaded in %d ms with the ground of the last time" % (Time.get_ticks_msec() - t))
+	var after: Array = ask.call()
+	var same := range(spots.size()).filter(func(i: int) -> bool: return before[i] == after[i]).size()
+	ok(same >= spots.size() - 8 and w.map.signs().size() == signs, "the same ground", same)
+	ok(w.tiles_here() > 3 and w.tiles_here() < w._boxes.size(), "the streets around the player first", w.tiles_here())
+	var visit := func(at: Vector2) -> void:
+		w.focus = Vector3(at.x, 0, -at.y)
+		for i in 600: w._stream(0.1); await get_tree().process_frame; if w._loads.is_empty() and i > 5: break
+	await visit.call(Vector2.ZERO)
+	ok(w.tiles_here() == w._boxes.size(), "then all of them", [w.tiles_here(), w._boxes.size()])
+	main.start({ "seed": 3 })
+	var p := Game.player
+	var lamp: Dictionary = Game.map.props()[0]
+	Game.map.knock_near(lamp.x, lamp.y, 0.5, 5.0)
+	var fallen: Array = Game.map.take_fallen()
+	ok(fallen.size() > 0, "something falls")
+	for f: Dictionary in fallen: if f.kind == "prop": Game.map.erase_prop(f.knock)
+	w.reach = 60.0
+	await visit.call(Vector2(400 if lamp.x < 0 else -400, 400 if lamp.y < 0 else -400))
+	ok(w.tiles_here() < 12, "far tiles go", w.tiles_here())
+	w.reach = 900.0
+	await visit.call(Vector2(p.x, p.y))
+	ok(w.tiles_here() == w._boxes.size(), "and come back", w.tiles_here())
+	Game.running = false
 func t_traffic() -> void:
 	await fresh()
 	var worst := 0.0
@@ -1999,7 +2042,7 @@ func t_ui() -> void:
 	ok(d.current() == "Two.", "and the second")
 	d.clear()
 	ok(Game.money_text(1234567) == "$1,234,567" and Game.money_text(90) == "$90", "money")
-	ok(Jobs.color_name(0x8c1c1c) in ["maroon", "red"] and Jobs.color_name(0xe8e8e8) == "white" and Jobs.color_name(0x1f6fb2) == "blue", "colour names")
+	ok(Jobs.color_name(0x8c1c1c) in ["maroon", "red"] and Jobs.color_name(0xe8e8e8) == "white" and Jobs.color_name(0x1f6fb2) == "blue" and Jobs.color_name(0xd8d2c4) == "white", "colour names")
 	ok(Jobs.compass(0, 1) == "north" and Jobs.compass(-1, -1) == "south-west", "compass")
 	run(1.5)
 	ok(main.hud._district.text != "", "district", main.hud._district.text)

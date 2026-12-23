@@ -107,6 +107,18 @@ TypedArray<CarBody> CarSet::near(double x, double y, double r) const {
 	for (const auto &c : list) if (std::fabs(c->b->x - x) < r && std::fabs(c->b->y - y) < r) a.push_back(c);
 	return a;
 }
+TypedArray<CarBody> CarSet::of(const PackedStringArray &types) const {
+	uint64_t want = 0;
+	for (const String &t : types) want |= uint64_t(1) << int(type_from_name(t.utf8().get_data()));
+	TypedArray<CarBody> a;
+	for (const auto &c : list) if (want >> int(c->b->type) & 1) a.push_back(c);
+	return a;
+}
+TypedArray<CarBody> CarSet::wrecks() const {
+	TypedArray<CarBody> a;
+	for (const auto &c : list) if (c->b->wreck) a.push_back(c);
+	return a;
+}
 TypedArray<CarBody> CarSet::moved() const {
 	TypedArray<CarBody> a;
 	for (const auto &c : list) if (!c->curb) a.push_back(c);
@@ -119,6 +131,8 @@ void CarSet::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("size"), &CarSet::size);
 	ClassDB::bind_method(D_METHOD("at", "index"), &CarSet::at);
 	ClassDB::bind_method(D_METHOD("near", "x", "y", "r"), &CarSet::near);
+	ClassDB::bind_method(D_METHOD("of", "types"), &CarSet::of);
+	ClassDB::bind_method(D_METHOD("wrecks"), &CarSet::wrecks);
 	ClassDB::bind_method(D_METHOD("moved"), &CarSet::moved);
 }
 
