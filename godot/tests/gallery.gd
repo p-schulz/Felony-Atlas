@@ -1,7 +1,8 @@
 extends Node
 ## Takes the pictures of the README: loads a city once and visits several places.
 ## godot --path . res://tests/gallery.tscn -- out=/tmp/g time=night weather=rain size=1600x900 at=x,y;x,y
-## scale=70 zoom=1.3 tilt heat=4 secs=6 hud boom drive cops=2 (waits for that many police cars). With --headless and `find=8` it only names busy streets.
+## scale=70 zoom=1.3 busy=90 stage=blast|skid|medics:carry after=0.4 tilt heat=4 secs=6 hud boom doy=170 hour=9.5 (day of the year, hour) drive cops=2 (waits for that many police cars)
+## eye=x,up,z,x,up,z: the camera and what it looks at, m from the player. With --headless and `find=8` it only names busy streets.
 
 var main: Node
 func _ready() -> void:
@@ -20,10 +21,12 @@ func _ready() -> void:
 	main.start({ "seed": 7 })
 	main.menu.visible = false
 	main.set_process(false)
+	if a.has("doy"): main.world.doy = int(a.doy); main.world.set_hour(float(a.get("hour", str(main.world.preset_hour(Settings.values.time)))))
 	main.zoom = float(a.get("zoom", "1.4")); main.tilt = a.has("tilt")
 	main.hud.visible = a.has("hud")
 	main.hud.dialog.visible = false; main.hud.dialog.process_mode = PROCESS_MODE_DISABLED
 	if a.get("weather", "") in ["rain", "snow"]: main.world.weather.wet = 1.0; main.world.weather.puddles = 0.3
+	if a.get("weather", "") == "snow": main.world.weather.cover = 0.85; main.world.weather.wet = 0.2; main.world.weather.puddles = 0.0
 	var spots: Array[Vector2] = []
 	if a.has("at"):
 		for s: String in str(a.at).split(";"): spots.append(Vector2(float(s.get_slice(",", 0)), float(s.get_slice(",", 1))))
@@ -47,17 +50,65 @@ func _ready() -> void:
 			if a.has("drive"): keys.up = Game.player.forward_speed() < 7.0
 			main.advance(1.0 / 30.0, keys)
 			if a.has("cops") and k > 60 and Game.classic.police.filter(func(u: Classic.Unit) -> bool: return Vector2(u.car.x - Game.player.x, u.car.y - Game.player.y).length() < 30.0).size() >= int(a.cops): break
+		if a.has("stage"): _stage(a.stage, float(a.get("after", "0.4")))
+		if a.has("busy"):
+			# Look at the thickest of the moving traffic within that many metres.
+			var most := 0.0
+			var p := Game.player
+			for c: CarBody in Game.traffic.vehicles_near(p.x, p.y, float(a.busy)):
+				var n := 0.0
+				for o: CarBody in Game.traffic.vehicles_near(c.x, c.y, 16.0): n += 2.0 if o.type in ["bus", "truck"] else 1.0
+				for o: PedBody in Game.traffic.peds_near(c.x, c.y, 12.0): n += 0.3
+				if n > most and Game.map.nav_free(c.x, c.y): most = n; main._look = Vector2(c.x - p.x, c.y - p.y)
 		if a.has("boom"):
 			for q: Vector2 in [Vector2(9, 5), Vector2(-10, 7)]: Game.classic.blast(Game.player.x + q.x, Game.player.y + q.y, Game.player.h, 6.0, 300.0, null)
 			for k in 8: main.advance(1.0 / 30.0, Intent.new())
 		main.hud.dialog.visible = false
 		main.cam_h = (46.0 if Game.player.mode == 1 else 32.0) * main.zoom
 		main.advance(0.001, Intent.new())
+		if a.has("eye"):
+			var q := PackedFloat64Array(Array(str(a.eye).split(",")).map(func(t: String) -> float: return float(t)))
+			var at := World.to_godot(Game.player.x, Game.player.y, Game.player.h)
+			main.camera.look_at_from_position(at + Vector3(q[0], q[1], q[2]), at + Vector3(q[3], q[4], q[5]), Vector3.UP)
 		for k in 4: await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png("%s%d.png" % [a.get("out", "/tmp/g"), i])
 		print("%d at=%.0f,%.0f, %d cars, %d units" % [i, spots[i].x, spots[i].y, Game.traffic.vehicles_near(Game.player.x, Game.player.y, 45.0).size(), Game.classic.police.size()])
 	get_tree().quit()
 
+## stage=blast: a car next to the player went up, `after` seconds ago. stage=medics:carry (or help, drive): the
+## ambulance team in that phase, the player watches from a few steps away. stage=skid: a hard turn.
+func _stage(what: String, after: float) -> void:
+	var p := Game.player
+	var k := Game.classic
+	var go := func(secs: float, keys: Intent) -> void: for i in roundi(secs * 30): k.health = 100.0; main.advance(1.0 / 30.0, keys)
+	match what.get_slice(":", 0):
+		"blast":
+			var best := Game.new_car("car", p.x + 6.0, p.y + 2.5, p.h, 0.5, 0x8c1c1c, 77)
+			Game.parked.add(best)
+			k.damage(best, 9999.0); best.burn = 0.6
+			go.call(0.6 + after, Intent.new())
+		"skid":
+			var keys := Intent.new()
+			keys.up = true; go.call(1.6, keys)
+			keys.left = true; keys.brake = true; go.call(after, keys)
+		"medics":
+			var q: PedBody = null
+			for o: PedBody in Game.traffic.peds_near(p.x, p.y, 60.0):
+				if q == null or Vector2(o.x - p.x, o.y - p.y).length() < Vector2(q.x - p.x, q.y - p.y).length(): q = o
+			if q == null: print("nobody"); return
+			k.knockdown(q, q.x - 1.0, q.y)
+			go.call(2.0, Intent.new())
+			var d: Dictionary = k.downed.back()
+			if not Game.medics.send(d): print("no way"); return
+			var m := Game.medics.teams[0]
+			for i in 2700:
+				main.advance(1.0 / 30.0, Intent.new())
+				if m.phase == what.get_slice(":", 1) and m.t > after: break
+			print("medics: ", m.phase)
+			# The picture is about them.
+			var at := Vector2(m.van.car.x, m.van.car.y)
+			if m.crew: at = (at + Vector2(m.crew[0].officer.x, m.crew[0].officer.y)) / 2.0
+			main._look = at - Vector2(p.x, p.y)
 func _ram(kind: String, secs: float, out: String) -> void:
 	for q: Dictionary in Game.map.props():
 		if q.kind != kind or absf(q.x) > 600.0 or absf(q.y) > 600.0: continue

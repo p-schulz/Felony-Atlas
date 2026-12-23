@@ -48,7 +48,7 @@ func _init() -> void:
 			"windows": glow = 2
 			"prop": glow = 3; m.emit_layer += painted.first_prop
 			"flat": glow = 4
-		var flags: int = (1 if m.unit else 0) + (2 if m.lift else 0) + (4 if m.spin else 0)
+		var flags: int = (1 if m.unit else 0) + (2 if m.lift else 0) + (4 if m.spin else 0) + (8 if names[i] in ["grass", "ground", "forest_floor"] else 0)
 		var a := Color(0, 0, 1, 0)
 		var layers := [0, 0, 0, 0, 0, 0, 0, 0]
 		if P.has(names[i]):
@@ -91,6 +91,11 @@ func wet(m: ShaderMaterial) -> ShaderMaterial:
 func set_tracks(t: Texture2D, half: float) -> void:
 	for m in _wet: m.set_shader_parameter("wx_track", t)
 	RenderingServer.global_shader_parameter_set("wx_track_box", Vector3(-half, -half, 0.5 / half) if t else Vector3.ZERO)
+
+## How far the grass is from its border, over the same square.
+func set_verges(img: Image) -> void:
+	var t: Texture2D = ImageTexture.create_from_image(img) if img else null
+	for p: String in surface: surface[p].set_shader_parameter("verges", t)
 
 func puddle_level(share: float) -> float:
 	if share <= 0.001: return 0.0

@@ -1,7 +1,7 @@
 extends Node
 ## Takes pictures of the running game: godot --path . res://tests/shot.tscn -- map=test-town
 ## out=/tmp/a.png time=night weather=rain secs=3 zoom=1 tilt car at=x,y size=1280x720 semantic retro menu
-## heat=3 nohud quiet (no dialogue)
+## doy=170 hour=9.5 heat=3 nohud quiet (no dialogue)
 
 func _ready() -> void:
 	Settings.volatile = true
@@ -32,6 +32,7 @@ func _ready() -> void:
 	main.menu.visible = false
 	var t2 := Time.get_ticks_msec()
 	main.set_process(false)
+	if a.has("doy"): main.world.doy = int(a.doy); main.world.set_hour(float(a.get("hour", "11")))
 	main.zoom = float(a.get("zoom", "1")); main.tilt = a.has("tilt")
 	if a.has("semantic"): main.world.set_semantic(true); main._apply_screen()
 	if a.has("at"): Game.player.stand(float(a.at.get_slice(",", 0)), float(a.at.get_slice(",", 1)), 0.0, 1.0); Game.player.h = Game.player.surface(Game.player.x, Game.player.y, 0, 50)

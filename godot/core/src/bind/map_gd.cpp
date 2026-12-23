@@ -73,6 +73,64 @@ void OsmMap::ground(int band, int of) {
 	const int n = d.grid.n;
 	for (const Tile &t : tiles) for (const MeshPart &p : t.parts) d.grid.add_mesh(p, d.features, int(int64_t(n) * band / of), int(int64_t(n) * (band + 1) / of));
 }
+// How far it is to the border of the green, seen from above: whatever lies or stands on the grass
+// makes one. Drawn at 0.5 m, kept as means of 1 m. The bands overlap by the reach.
+void OsmMap::verges(int band, int of) {
+	constexpr float M = 0.5f, REACH = VERGE;
+	const int n = verge_n, r0 = int(int64_t(n) * band / of), r1 = int(int64_t(n) * (band + 1) / of), pad = int(REACH / M) + 2;
+	const int W = n * 2, y0 = r0 * 2 - pad, H = (r1 - r0) * 2 + 2 * pad;
+	const float half = float(d.grid.half);
+	std::vector<float> top(size_t(W) * H, -1e9f);
+	std::vector<uint8_t> green(size_t(W) * H, 0);
+	for (const Tile &t : tiles) for (const MeshPart &p : t.parts) {
+		if (one_of(p.group, { "vegetation", "marking", "curb_shadow", "bridge", "signage", "pole", "traffic_sign", "street_light", "furniture", "fence", "guard_rail", "car", "bicycle", "prop" }) || p.material.compare(0, 6, "decal_") == 0) continue;
+		const bool g = p.material == "grass" || p.material == "ground" || p.material == "forest_floor";
+		for (size_t k = 0; k + 2 < p.idx.size(); k += 3) {
+			const float *a = &p.pos[p.idx[k] * 3], *b = &p.pos[p.idx[k + 1] * 3], *c = &p.pos[p.idx[k + 2] * 3];
+			const float ax = (a[0] + half) / M - 0.5f, ay = (a[2] + half) / M - 0.5f - y0, bx = (b[0] + half) / M - 0.5f, by = (b[2] + half) / M - 0.5f - y0, cx = (c[0] + half) / M - 0.5f, cy = (c[2] + half) / M - 0.5f - y0;
+			const float area = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
+			if (std::fabs(area) < 1e-6f) continue;
+			const int v0 = std::max(0, int(std::ceil(std::min({ ay, by, cy })))), v1 = std::min(H - 1, int(std::floor(std::max({ ay, by, cy }))));
+			for (int v = v0; v <= v1; v++) {
+				// The stretch of this row inside the triangle.
+				float lo = 1e9f, hi = -1e9f;
+				const float P[3][2] = { { ax, ay }, { bx, by }, { cx, cy } };
+				for (int e = 0; e < 3; e++) {
+					const float *q = P[e], *w = P[(e + 1) % 3];
+					if ((q[1] <= v) == (w[1] <= v) && q[1] != v && w[1] != v) continue;
+					if (q[1] == w[1]) { lo = std::min({ lo, q[0], w[0] }); hi = std::max({ hi, q[0], w[0] }); continue; }
+					const float x = q[0] + (w[0] - q[0]) * (v - q[1]) / (w[1] - q[1]);
+					lo = std::min(lo, x); hi = std::max(hi, x);
+				}
+				for (int u = std::max(0, int(std::ceil(lo))), u1 = std::min(W - 1, int(std::floor(hi))); u <= u1; u++) {
+					const float l1 = ((u - ax) * (cy - ay) - (v - ay) * (cx - ax)) / area, l2 = ((bx - ax) * (v - ay) - (by - ay) * (u - ax)) / area;
+					const float h = a[1] + l1 * (b[1] - a[1]) + l2 * (c[1] - a[1]);
+					const size_t i = size_t(v) * W + u;
+					if (h > top[i]) { top[i] = h; green[i] = g; }
+				}
+			}
+		}
+	}
+	// Distances in two sweeps; beyond the map nothing ends.
+	std::vector<float> dist(size_t(W) * H);
+	for (size_t i = 0; i < dist.size(); i++) dist[i] = green[i] || top[i] < -1e8f ? REACH / M : 0;
+	auto at = [&](int u, int v) { return u < 0 || v < 0 || u >= W || v >= H ? REACH / M : dist[size_t(v) * W + u]; };
+	constexpr float D = 1.4142f, K = 2.2361f;
+	for (int v = 0; v < H; v++) for (int u = 0; u < W; u++) { float &q = dist[size_t(v) * W + u]; if (q > 0) q = std::min({ q, at(u - 1, v) + 1, at(u, v - 1) + 1, at(u - 1, v - 1) + D, at(u + 1, v - 1) + D, at(u - 2, v - 1) + K, at(u + 2, v - 1) + K, at(u - 1, v - 2) + K, at(u + 1, v - 2) + K }); }
+	for (int v = H - 1; v >= 0; v--) for (int u = W - 1; u >= 0; u--) { float &q = dist[size_t(v) * W + u]; if (q > 0) q = std::min({ q, at(u + 1, v) + 1, at(u, v + 1) + 1, at(u + 1, v + 1) + D, at(u - 1, v + 1) + D, at(u + 2, v + 1) + K, at(u - 2, v + 1) + K, at(u + 1, v + 2) + K, at(u - 1, v + 2) + K }); }
+	for (int y = r0; y < r1; y++) for (int x = 0; x < n; x++) {
+		const int u = x * 2, v = y * 2 - y0;
+		verge[size_t(y) * n + x] = uint8_t(std::lround(255 * std::min(1.f, (at(u, v) + at(u + 1, v) + at(u, v + 1) + at(u + 1, v + 1)) * 0.25f * M / REACH)));
+	}
+}
+Ref<Image> OsmMap::take_verges() {
+	PackedByteArray b;
+	b.resize(int64_t(verge.size()));
+	if (verge.empty()) return Ref<Image>();
+	std::memcpy(b.ptrw(), verge.data(), verge.size());
+	verge = {};
+	return Image::create_from_data(verge_n, verge_n, false, Image::FORMAT_L8, b);
+}
 void OsmMap::finish() { for (Tile &t : tiles) t.parts = {}; d.finish(json_objects, json_traffic); json_objects = Json(); json_traffic = Json(); }
 void OsmMap::navigation(int band, int of) { const int n = d.nav.n; d.nav.rows(d.grid, int(int64_t(n) * band / of), int(int64_t(n) * (band + 1) / of)); }
 
@@ -158,16 +216,19 @@ OsmMap::Tile OsmMap::decode(const PackedByteArray &glb) const {
 					float u0 = INFINITY, u1 = -INFINITY, y0 = INFINITY, y1 = -INFINITY;
 					for (int k = 0; k < 3; k++) { u0 = std::min(u0, p.uv[q[k] * 2]); u1 = std::max(u1, p.uv[q[k] * 2]); y0 = std::min(y0, p.pos[q[k] * 3 + 1]); y1 = std::max(y1, p.pos[q[k] * 3 + 1]); }
 					const float w = u1 - u0;
+					// Every building has its own width of a bay and height of a storey.
+					const uint32_t r = feats ? (p.feat[q[0]] + 1) * 2246822519u : 0;
+					const float su = l.su * (0.84f + 0.42f * float(r >> 24) / 255), sv = l.sv * (0.9f + 0.2f * float(r >> 16 & 255) / 255);
 					for (int k = 0; k < 3; k++) {
 						float &u = U[(v0 + q[k]) * 2];
-						u = w < 1e-3f ? 0 : w < 2 ? (p.uv[q[k] * 2] - u0 - w / 2) * l.su : (p.uv[q[k] * 2] - u0) / w * std::max(1.f, std::round(w * l.su));
+						u = w < 1e-3f ? 0 : w < 2 ? (p.uv[q[k] * 2] - u0 - w / 2) * su : (p.uv[q[k] * 2] - u0) / w * std::max(1.f, std::round(w * su));
 						if (y1 - y0 < 1.2f) C[(v0 + q[k]) * 4 + 2] |= BAND;
 					}
 					// Whole storeys too, where the wall ends level: 0.3 m stand in the ground, 0.5 m are the edge of the roof.
 					if (t + 5 < p.idx.size() && q[3] == q[0] && q[4] == q[2]) {
 						const float top = p.uv[q[2] * 2 + 1], side = p.uv[q[5] * 2 + 1];
 						if (p.uv[q[0] * 2 + 1] == 0 && p.uv[q[1] * 2 + 1] == 0 && std::fabs(top - side) < 0.01f && top > 1.2f)
-							for (const uint32_t v : { q[2], q[5] }) U[(v0 + v) * 2 + 1] = -(0.1f + std::max(1.f, std::round((top - 0.8f) * l.sv)));
+							for (const uint32_t v : { q[2], q[5] }) U[(v0 + v) * 2 + 1] = -(0.1f + std::max(1.f, std::round((top - 0.8f) * sv)));
 					}
 				}
 				// Godot's front faces wind the other way round.
@@ -399,6 +460,9 @@ void OsmMap::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("begin_tiles", "count"), &OsmMap::begin_tiles);
 	ClassDB::bind_method(D_METHOD("load_tile", "index", "glb"), &OsmMap::load_tile);
 	ClassDB::bind_method(D_METHOD("ground", "band", "of"), &OsmMap::ground);
+	ClassDB::bind_method(D_METHOD("begin_verges"), &OsmMap::begin_verges);
+	ClassDB::bind_method(D_METHOD("verges", "band", "of"), &OsmMap::verges);
+	ClassDB::bind_method(D_METHOD("take_verges"), &OsmMap::take_verges);
 	ClassDB::bind_method(D_METHOD("navigation", "band", "of"), &OsmMap::navigation);
 	ClassDB::bind_method(D_METHOD("navigation_lanes"), &OsmMap::navigation_lanes);
 	ClassDB::bind_method(D_METHOD("tiles_done"), &OsmMap::tiles_done);

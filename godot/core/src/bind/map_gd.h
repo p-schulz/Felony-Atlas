@@ -8,6 +8,7 @@
 #include "../world/loose.h"
 #include <functional>
 #include <godot_cpp/classes/array_mesh.hpp>
+#include <godot_cpp/classes/image.hpp>
 #include <godot_cpp/classes/ref.hpp>
 #include <godot_cpp/classes/ref_counted.hpp>
 #include <godot_cpp/variant/typed_array.hpp>
@@ -41,6 +42,12 @@ public:
 	int tiles_done() const { return merged; }
 	bool load_json(const godot::PackedByteArray &json, bool traffic);
 	void ground(int band, int of);
+	// After ground() and before finish(), in bands as well: how far every spot of grass is from where
+	// the grass ends. take_verges(): one pixel per metre, north row first, 255 at VERGE metres.
+	static constexpr float VERGE = 5;
+	void begin_verges() { verge_n = int(std::ceil(d.grid.half * 2)); verge.assign(size_t(verge_n) * verge_n, 255); }
+	void verges(int band, int of);
+	godot::Ref<godot::Image> take_verges();
 	void finish();
 	void navigation(int band, int of);
 	void navigation_lanes() { d.nav.lanes(d.has_traffic ? &d.graph : nullptr); }
@@ -113,6 +120,8 @@ private:
 	void merge(Tile &t);
 	void cut(int feature, const godot::Vector3 &hole, const std::function<bool(double, double)> &take, Soup &out);
 	godot::Array shop_signs;
+	int verge_n = 0;
+	std::vector<uint8_t> verge;
 	godot::PackedInt32Array hit;
 	bool want_areas = false;
 	std::unordered_map<std::string, std::vector<float>> areas;
