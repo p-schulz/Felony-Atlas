@@ -54,7 +54,8 @@ public:
 	std::vector<Fallen> fallen;            // knocked down since the game last looked
 
 	void begin(double half);
-	void add_mesh(const MeshPart &m, const std::vector<FeatureInfo> &features);
+	// Only the rows row0 to row1 - 1: threads may fill different rows at the same time.
+	void add_mesh(const MeshPart &m, const std::vector<FeatureInfo> &features, int row0 = 0, int row1 = 1 << 30);
 	void finish_meshes();
 	void add_post(double x, double y, double r) { posts.push_back({ x, y, r }); }
 	void add_barrier(const std::vector<double> &pts, double w, double h);      // h NaN: a wall
@@ -96,8 +97,8 @@ private:
 	std::vector<int> found;
 
 	enum Mode { SOFT, PAVED, BUILDING, ROOF, WATER };
-	void raster(const MeshPart &m, Mode mode, const std::vector<FeatureInfo> &F);
-	void raster_stairs(const MeshPart &m);
+	void raster(const MeshPart &m, Mode mode, const std::vector<FeatureInfo> &F, int row0, int row1);
+	void raster_stairs(const MeshPart &m, int row0, int row1);
 	void finish_stairs();
 	double cell_h(int k, double ref, double climb) const;
 	void add_shape(double ax, double ay, double bx, double by, double r, double h);

@@ -30,6 +30,9 @@ the feature ids and merges all materials of a pass into one surface.
 
 The walk grid is not in the package. It is rebuilt from the meshes at load.
 
+Maps made in the game have no `minimap.png` and `tracks.png` inside. The game paints them at the first visit and keeps them next to the
+package as `<map>.fmap.minimap.png` and `<map>.fmap.tracks.png`; they can be deleted at any time.
+
 ## Licence
 
 Packages hold data from OpenStreetMap, © OpenStreetMap contributors, ODbL 1.0. Keep the attribution when

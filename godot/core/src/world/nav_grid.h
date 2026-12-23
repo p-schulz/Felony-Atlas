@@ -16,7 +16,12 @@ public:
 	int n = 0;
 	std::vector<uint8_t> cost;             // 0 blocked, 1 lane, 3 paved, 6 open ground
 
-	void build(const WalkGrid &world, const TrafficGraph *graph, const std::vector<ParkedBox> &parked);
+	std::vector<uint8_t> bare;             // the same without the parked cars
+	void begin(const WalkGrid &world);
+	void rows(const WalkGrid &world, int row0, int row1);             // threads may do different rows
+	void lanes(const TrafficGraph *graph);
+	void build(const WalkGrid &world, const TrafficGraph *graph) { begin(world); rows(world, 0, n); lanes(graph); }
+	void park(const std::vector<ParkedBox> &parked);
 	int cell_of(double x, double y) const {
 		const double i = std::floor((x + half) / cell), j = std::floor((y + half) / cell);
 		return !(i >= 0 && j >= 0 && i < n && j < n) ? -1 : int(j) * n + int(i);

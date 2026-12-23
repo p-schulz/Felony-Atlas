@@ -7,7 +7,7 @@ const AREA := { "lu_urban": "#42423f", "lu_residential": "#4a4944", "lu_military
 	"sand": "#6f6648", "pitch": "#2f5f2a", "playground": "#5d5240", "road": "#4a4d52", "water": "#2c5f86", "sea": "#1f4f78" }
 
 ## Renders what paint(canvas item) draws to a square texture; null without a renderer.
-static func _shot(host: Node, side: int, layers: Array[Callable], add := false) -> Texture2D:
+static func _shot(host: Node, side: int, layers: Array[Callable], add := false) -> Image:
 	if DisplayServer.get_name() == "headless": return null
 	var vp := SubViewport.new()
 	vp.size = Vector2i(side, side); vp.disable_3d = true
@@ -27,12 +27,12 @@ static func _shot(host: Node, side: int, layers: Array[Callable], add := false) 
 	vp.queue_free()
 	if img == null: return null
 	img.generate_mipmaps()
-	return ImageTexture.create_from_image(img)
+	return img
 
 static func _strokes(n: Node2D, lines: Array, col: Color, w: float) -> void:
 	for l: PackedVector2Array in lines: n.draw_polyline(l, col, w, true)
 
-static func minimap(w: World) -> Texture2D:
+static func minimap(w: World) -> Image:
 	var side := mini(2048, ceili(w.half * 3.2))
 	var k := side / (2 * w.half)
 	var place := Transform2D(0, Vector2(k, k), 0, Vector2(side, side) / 2)
@@ -77,7 +77,7 @@ static func minimap(w: World) -> Texture2D:
 			n.draw_string_outline(ThemeDB.fallback_font, at, t, 0, -1, fs, 4, Color(0, 0, 0, 0.7))
 			n.draw_string(ThemeDB.fallback_font, at, t, 0, -1, fs, Color("f0e6f0"))])
 
-static func tracks(w: World) -> Texture2D:
+static func tracks(w: World) -> Image:
 	var side := 1024 if Settings.light else 2048
 	var k := side / (2 * w.half)
 	var place := Transform2D(0, Vector2(k, k), 0, Vector2(side, side) / 2)

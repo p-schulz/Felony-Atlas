@@ -32,14 +32,9 @@ void OsmMap::set_materials(const Dictionary &m, const Dictionary &g) {
 // Flags in CUSTOM0.b above the two high bits of the material index (shaders/surface.gdshaderinc).
 static constexpr uint8_t RAISED = 4, SHOP = 8, BAND = 16;
 
-Dictionary OsmMap::add_tile(const PackedByteArray &glb) {
-	std::vector<MeshPart> parts;
-	std::string err;
-	Dictionary out;
-	ERR_FAIL_COND_V_MSG(!read_glb(glb.ptr(), size_t(glb.size()), parts, &err), out, String("Map tile: ") + err.c_str());
-	struct Batch { std::vector<const MeshPart *> parts; size_t verts = 0, idx = 0; } batch[3][3];
-	for (const MeshPart &p : parts) {
-		d.grid.add_mesh(p, d.features);
+// What a tile leaves in the map as a whole; in the order of the tiles.
+void OsmMap::merge(Tile &T) {
+	for (const MeshPart &p : T.parts) {
 		d.add_props(p);
 		if (p.material.compare(0, 5, "neon_") == 0) {
 			// neon_WORD_colour, with ~xx for what is no letter or digit.
@@ -60,6 +55,38 @@ Dictionary OsmMap::add_tile(const PackedByteArray &glb) {
 			std::vector<float> &A = areas[p.material];
 			for (const uint32_t v : p.idx) { A.push_back(p.pos[v * 3]); A.push_back(p.pos[v * 3 + 2]); }
 		}
+	}
+	for (size_t i = 0; i < T.poles.size(); i++) { pole_of[T.pole_feature[i]].push_back(int(poles.size())); poles.push_back(std::move(T.poles[i])); }
+	T.poles = {};
+}
+void OsmMap::load_tile(int i, const PackedByteArray &glb) {
+	ERR_FAIL_INDEX(i, int(tiles.size()));
+	Tile t = decode(glb);
+	lock->lock();
+	tiles[size_t(i)] = std::move(t);
+	// Whoever closes the gap merges what waited for it.
+	while (merged < int(tiles.size()) && tiles[size_t(merged)].ready) merge(tiles[size_t(merged++)]);
+	lock->unlock();
+}
+bool OsmMap::load_json(const PackedByteArray &json, bool traffic) { bool ok; Json j = parse(json, ok); (traffic ? json_traffic : json_objects) = std::move(j); if (traffic) d.load_graph(json_traffic); return ok; }
+void OsmMap::ground(int band, int of) {
+	const int n = d.grid.n;
+	for (const Tile &t : tiles) for (const MeshPart &p : t.parts) d.grid.add_mesh(p, d.features, int(int64_t(n) * band / of), int(int64_t(n) * (band + 1) / of));
+}
+void OsmMap::finish() { for (Tile &t : tiles) t.parts = {}; d.finish(json_objects, json_traffic); json_objects = Json(); json_traffic = Json(); }
+void OsmMap::navigation(int band, int of) { const int n = d.nav.n; d.nav.rows(d.grid, int(int64_t(n) * band / of), int(int64_t(n) * (band + 1) / of)); }
+
+// Reads a tile and makes its meshes. Changes nothing in the map: several threads may do this.
+OsmMap::Tile OsmMap::decode(const PackedByteArray &glb) const {
+	Tile T;
+	T.ready = true;
+	std::vector<MeshPart> &parts = T.parts;
+	std::vector<Pole> &poles = T.poles;
+	std::string err;
+	Dictionary &out = T.meshes;
+	ERR_FAIL_COND_V_MSG(!read_glb(glb.ptr(), size_t(glb.size()), parts, &err), T, String("Map tile: ") + err.c_str());
+	struct Batch { std::vector<const MeshPart *> parts; size_t verts = 0, idx = 0; } batch[3][3];
+	for (const MeshPart &p : parts) {
 		const int cls = p.group == "vegetation" ? 2 : one_of(p.group, { "building", "stairs", "bridge", "wall", "fence", "guard_rail", "pole", "street_light", "traffic_sign", "furniture", "signage", "car", "bicycle", "prop" }) ? 0 : 1;
 		const auto it = looks.find(p.material);
 		Batch &b = batch[cls][it == looks.end() ? 0 : it->second.pass];
@@ -136,6 +163,12 @@ Dictionary OsmMap::add_tile(const PackedByteArray &glb) {
 						u = w < 1e-3f ? 0 : w < 2 ? (p.uv[q[k] * 2] - u0 - w / 2) * l.su : (p.uv[q[k] * 2] - u0) / w * std::max(1.f, std::round(w * l.su));
 						if (y1 - y0 < 1.2f) C[(v0 + q[k]) * 4 + 2] |= BAND;
 					}
+					// Whole storeys too, where the wall ends level: 0.3 m stand in the ground, 0.5 m are the edge of the roof.
+					if (t + 5 < p.idx.size() && q[3] == q[0] && q[4] == q[2]) {
+						const float top = p.uv[q[2] * 2 + 1], side = p.uv[q[5] * 2 + 1];
+						if (p.uv[q[0] * 2 + 1] == 0 && p.uv[q[1] * 2 + 1] == 0 && std::fabs(top - side) < 0.01f && top > 1.2f)
+							for (const uint32_t v : { q[2], q[5] }) U[(v0 + v) * 2 + 1] = -(0.1f + std::max(1.f, std::round((top - 0.8f) * l.sv)));
+					}
 				}
 				// Godot's front faces wind the other way round.
 				for (size_t t = 0; t + 2 < p.idx.size(); t += 3) { I[i0 + t] = int32_t(v0 + p.idx[t]); I[i0 + t + 1] = int32_t(v0 + p.idx[t + 2]); I[i0 + t + 2] = int32_t(v0 + p.idx[t + 1]); }
@@ -146,7 +179,7 @@ Dictionary OsmMap::add_tile(const PackedByteArray &glb) {
 						const uint32_t f = p.feat[p.idx[t]];
 						if (!post && !(f < d.features.size() && d.features[f].prop >= 0)) continue;
 						auto it = at.find(f);
-						if (it == at.end()) { it = at.emplace(f, int(poles.size())).first; poles.emplace_back(); poles.back().mesh = mesh; poles.back().surface = surface; poles.back().tag = uint8_t(s | (p.group == "bicycle" ? Soup::BIKE : 0)); pole_of[int(f)].push_back(it->second); }
+						if (it == at.end()) { it = at.emplace(f, int(poles.size())).first; poles.emplace_back(); poles.back().mesh = mesh; poles.back().surface = surface; poles.back().tag = uint8_t(s | (p.group == "bicycle" ? Soup::BIKE : 0)); T.pole_feature.push_back(int(f)); }
 						Pole &q = poles[it->second];
 						for (int k = 0; k < 3; k++) {
 							const int32_t v = I[i0 + t + k];
@@ -166,7 +199,7 @@ Dictionary OsmMap::add_tile(const PackedByteArray &glb) {
 		}
 		if (mesh.is_valid()) out[MESH[c]] = mesh;
 	}
-	return out;
+	return T;
 }
 
 // Takes triangles of a feature out of the tiles, those whose middle `take` wants.
@@ -242,12 +275,6 @@ Ref<ArrayMesh> Soup::mesh() const {
 	return out;
 }
 
-bool OsmMap::finish(const PackedByteArray &objects, const PackedByteArray &traffic) {
-	bool a, b;
-	const Json o = parse(objects, a), t = parse(traffic, b);
-	d.finish(o, t);
-	return a && b;
-}
 void OsmMap::build_nav(const PackedFloat64Array &p) {
 	std::vector<ParkedBox> v;
 	for (int64_t i = 0; i + 4 < p.size(); i += 5) v.push_back({ p[i], p[i + 1], p[i + 2], p[i + 3], p[i + 4] });
@@ -369,8 +396,15 @@ void OsmMap::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("begin", "half"), &OsmMap::begin);
 	ClassDB::bind_method(D_METHOD("set_materials", "materials", "groups"), &OsmMap::set_materials);
 	ClassDB::bind_method(D_METHOD("set_features", "json"), &OsmMap::set_features);
-	ClassDB::bind_method(D_METHOD("add_tile", "glb"), &OsmMap::add_tile);
-	ClassDB::bind_method(D_METHOD("finish", "objects", "traffic"), &OsmMap::finish);
+	ClassDB::bind_method(D_METHOD("begin_tiles", "count"), &OsmMap::begin_tiles);
+	ClassDB::bind_method(D_METHOD("load_tile", "index", "glb"), &OsmMap::load_tile);
+	ClassDB::bind_method(D_METHOD("ground", "band", "of"), &OsmMap::ground);
+	ClassDB::bind_method(D_METHOD("navigation", "band", "of"), &OsmMap::navigation);
+	ClassDB::bind_method(D_METHOD("navigation_lanes"), &OsmMap::navigation_lanes);
+	ClassDB::bind_method(D_METHOD("tiles_done"), &OsmMap::tiles_done);
+	ClassDB::bind_method(D_METHOD("take_tile", "index"), &OsmMap::take_tile);
+	ClassDB::bind_method(D_METHOD("load_json", "json", "traffic"), &OsmMap::load_json);
+	ClassDB::bind_method(D_METHOD("finish"), &OsmMap::finish);
 	ClassDB::bind_method(D_METHOD("build_nav", "parked"), &OsmMap::build_nav);
 	ClassDB::bind_method(D_METHOD("height", "x", "y", "ref", "climb"), &OsmMap::height, DEFVAL(0.0), DEFVAL(1.2));
 	ClassDB::bind_method(D_METHOD("blocked", "x", "y", "h", "head", "step", "rad"), &OsmMap::blocked, DEFVAL(1.9), DEFVAL(0.8), DEFVAL(0.25));

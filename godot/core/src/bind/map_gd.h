@@ -1,6 +1,9 @@
 // OsmMap: a map package in memory. The scripts feed it the package's files; it hands back
 // render meshes and answers questions about the ground.
 #pragma once
+#include <atomic>
+#include <utility>
+#include <godot_cpp/classes/mutex.hpp>
 #include "../world/map_data.h"
 #include "../world/loose.h"
 #include <functional>
@@ -25,17 +28,27 @@ class OsmMap : public godot::RefCounted {
 public:
 	MapData d;
 
-	void begin(double half) { d.begin(half); poles.clear(); pole_of.clear(); areas.clear(); want_areas = false; shop_signs = godot::Array(); }
+	void begin(double half) { d.begin(half); poles.clear(); pole_of.clear(); areas.clear(); want_areas = false; tiles.clear(); merged = 0; lock.instantiate(); shop_signs = godot::Array(); }
 	// The look table of assets/textures/materials.json: name -> { index, pass (0 solid, 1 cut,
 	// 2 blend), su, sv (tiles per metre), unit, rect }, and the class index per group.
 	void set_materials(const godot::Dictionary &materials, const godot::Dictionary &groups);
 	bool set_features(const godot::PackedByteArray &json);
-	// One tile: returns { cast: ArrayMesh, flat: ArrayMesh, trees: ArrayMesh }, the ones that
+	// Loading: begin_tiles, then load_tile for each and load_json for the two tables, all from any
+	// thread in any order. After that ground() for all bands, finish(), navigation() for all bands,
+	// navigation_lanes(). Bands may run at the same time; the result is always the same.
+	void begin_tiles(int n) { tiles.clear(); tiles.resize(size_t(n)); merged = 0; }
+	void load_tile(int index, const godot::PackedByteArray &glb);
+	int tiles_done() const { return merged; }
+	bool load_json(const godot::PackedByteArray &json, bool traffic);
+	void ground(int band, int of);
+	void finish();
+	void navigation(int band, int of);
+	void navigation_lanes() { d.nav.lanes(d.has_traffic ? &d.graph : nullptr); }
+	// The meshes of a tile, once: { cast: ArrayMesh, flat: ArrayMesh, trees: ArrayMesh }, the ones that
 	// have surfaces. All materials of a render pass share one surface named after it (solid,
 	// cut, blend): CUSTOM0 holds the material (r, low bits of b) and class (g) index, flags for
 	// facades (b) and a hash of the feature (a), UVs are in tiles.
-	godot::Dictionary add_tile(const godot::PackedByteArray &glb);
-	bool finish(const godot::PackedByteArray &objects, const godot::PackedByteArray &traffic);
+	godot::Dictionary take_tile(int index) { return index >= 0 && index < int(tiles.size()) ? std::exchange(tiles[size_t(index)].meshes, godot::Dictionary()) : godot::Dictionary(); }
 	void build_nav(const godot::PackedFloat64Array &parked);        // x, y, yaw, L, W per car
 
 	// Ground and collisions (world frame: x east, y north, h up).
@@ -91,6 +104,13 @@ private:
 	struct Pole : Soup { godot::Ref<godot::ArrayMesh> mesh; int surface = 0; std::vector<int> vertex; uint8_t tag = 0; };
 	std::vector<Pole> poles;
 	std::unordered_map<int, std::vector<int>> pole_of;
+	struct Tile { std::vector<MeshPart> parts; godot::Dictionary meshes; std::vector<Pole> poles; std::vector<int> pole_feature; bool ready = false; };
+	std::vector<Tile> tiles;
+	std::atomic<int> merged{ 0 };                                   // tiles 0 .. merged - 1 are in the map
+	godot::Ref<godot::CoreBind::Mutex> lock;
+	Json json_objects, json_traffic;
+	Tile decode(const godot::PackedByteArray &glb) const;
+	void merge(Tile &t);
 	void cut(int feature, const godot::Vector3 &hole, const std::function<bool(double, double)> &take, Soup &out);
 	godot::Array shop_signs;
 	godot::PackedInt32Array hit;

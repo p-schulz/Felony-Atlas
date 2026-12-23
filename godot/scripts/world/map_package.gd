@@ -37,9 +37,33 @@ func has(name: String) -> bool: return _zip.file_exists(name)
 func bytes(name: String) -> PackedByteArray: return _zip.read_file(name) if _zip.file_exists(name) else PackedByteArray()
 func text(name: String) -> String: return bytes(name).get_string_from_utf8()
 func json(name: String) -> Variant: return JSON.parse_string(text(name))
-func image(name: String) -> Texture2D:
-	var b := bytes(name)
+
+## The same from any thread: each call has a reader of its own.
+var _spare: Array[ZIPReader] = []
+var _lock := Mutex.new()
+func bytes_from_thread(name: String) -> PackedByteArray:
+	_lock.lock()
+	var z: ZIPReader = _spare.pop_back() if _spare else null
+	_lock.unlock()
+	if z == null:
+		z = ZIPReader.new()
+		if z.open(path) != OK: return PackedByteArray()
+	var b := z.read_file(name)
+	_lock.lock(); _spare.append(z); _lock.unlock()
+	return b
+func close() -> void: _zip.close(); _spare.clear()
+
+## minimap.png and tracks.png. Maps made in the game are painted when they are first played
+## (map_painter.gd); the pictures stay in files next to the map.
+func _picture_file(name: String) -> String: return "%s.%s" % [path, name]
+func has_picture(name: String) -> bool:
+	return has(name) or FileAccess.file_exists(_picture_file(name)) and FileAccess.get_modified_time(_picture_file(name)) >= FileAccess.get_modified_time(path)
+func picture(name: String, inside: bool) -> Image:
+	var b := bytes_from_thread(name) if inside else FileAccess.get_file_as_bytes(_picture_file(name))
 	var img := Image.new()
 	if b.is_empty() or img.load_png_from_buffer(b) != OK: return null
 	img.generate_mipmaps()
-	return ImageTexture.create_from_image(img)
+	return img
+func keep_picture(name: String, img: Image) -> void:
+	var f := _picture_file(name)
+	if img.save_png(f + ".part") == OK: DirAccess.rename_absolute(f + ".part", f)

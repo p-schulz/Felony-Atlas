@@ -60,7 +60,7 @@ These were open. They are defaults, not verdicts; change them if you disagree.
   (`-- only=live`). Two of the three Overpass servers did not answer that day; the game went on to the third.
 - Night away from street lamps is nearly black in both editions. Next to lamps, dark areas are somewhat darker than
   in the original, whose bloom spreads wider.
-- Loading the full Stuttgart map takes 1.5 s headless, a frame of script and simulation 0.4 ms.
+- Loading the full Stuttgart map takes 0.95 s headless (4 cores, start of the game included), a frame of script and simulation 0.4 ms.
 
 ## Beyond the original: sound
 
@@ -181,6 +181,10 @@ These were open. They are defaults, not verdicts; change them if you disagree.
   parking lane or the edge of the road. They do not use cycle paths that are separate from the road; those are not in the traffic graph.
 - **Street races** (`scripts/game/race.gd`): four starts per city, a fixed course each, rivals in the player's class of vehicle. A rival that
   is wedged for long is put further down the street. No ghosts or time trials.
+- **Loading** (`World.load_map`): all cores read the tiles and make the meshes (`OsmMap.load_tile`), then fill the walk grid and the police
+  grid in strips; the result does not depend on the order. The web build has no threads and does the same in slices. Maps made in the game
+  get their minimap and wheel tracks painted once; the pictures stay next to the map as `<map>.fmap.minimap.png` and `.tracks.png`.
+  `tests/loadtime.tscn` prints the time per step.
 - **German** (`lang/de.json`, `scripts/autoload/lang.gd`): the English text is the key. Vehicles in a text are placeholders, `{car}` in English,
   `{der} {den} {dem} {ein} {einen}` in German. The test `german` lists what has no translation. What stays English: the recorded police radio
   and the words on the neon signs.

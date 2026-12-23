@@ -22,8 +22,9 @@ public:
 	void begin(double half) { *this = MapData(); grid.begin(half); }
 	void set_features(const Json &j);
 	void add_props(const MeshPart &p);                         // of every tile, for what can come loose
-	void finish(const Json &objects, const Json &traffic);     // after the last tile
-	void build_nav(const std::vector<ParkedBox> &parked) { nav.build(grid, has_traffic ? &graph : nullptr, parked); }
+	void load_graph(const Json &traffic);                      // before finish(), which does it otherwise
+	void finish(const Json &objects, const Json &traffic);     // after the last tile; then nav.rows and nav.lanes
+	void build_nav(const std::vector<ParkedBox> &parked) { nav.park(parked); }                  // after nav.lanes
 	int near_lane(double x, double y, double r, bool named = false) const;
 
 private:

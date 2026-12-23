@@ -50,20 +50,22 @@ void WalkGrid::begin(double h) {
 	top.assign(N, FNAN); low.assign(N, FNAN); block.assign(N, -FINF);
 	ov_low.assign(N, FINF); ov_top.assign(N, -FINF);
 	obj_top.assign(N, -FINF);                 // coarse, for the police navigation grid only
+	st_sum.assign(N, 0); st_cnt.assign(N, 0);
 	pass.assign(N, 0); water.assign(N, FNAN); paved.assign(N, 0); foot_only.assign(N, 0);
 }
 
-void WalkGrid::add_mesh(const MeshPart &m, const std::vector<FeatureInfo> &F) {
+void WalkGrid::add_mesh(const MeshPart &m, const std::vector<FeatureInfo> &F, int row0, int row1) {
 	const std::string &g = m.group;
-	if (is_one_of(g, { "ground", "landcover", "landuse", "landuse_paved" })) raster(m, SOFT, F);
-	else if (is_one_of(g, { "road", "junction", "parking", "sidewalk", "path", "cycleway", "bus_lane", "pedestrian_area", "island", "crossing", "parking_lot" })) raster(m, PAVED, F);
-	else if (g == "stairs") raster_stairs(m);
-	else if (g == "building") { raster(m, BUILDING, F); raster(m, ROOF, F); }
-	else if (g == "water") raster(m, WATER, F);
+	if (is_one_of(g, { "ground", "landcover", "landuse", "landuse_paved" })) raster(m, SOFT, F, row0, row1);
+	else if (is_one_of(g, { "road", "junction", "parking", "sidewalk", "path", "cycleway", "bus_lane", "pedestrian_area", "island", "crossing", "parking_lot" })) raster(m, PAVED, F, row0, row1);
+	else if (g == "stairs") raster_stairs(m, row0, row1);
+	else if (g == "building") { raster(m, BUILDING, F, row0, row1); raster(m, ROOF, F, row0, row1); }
+	else if (g == "water") raster(m, WATER, F, row0, row1);
 }
 
 // Upward-facing triangles.
-void WalkGrid::raster(const MeshPart &m, Mode mode, const std::vector<FeatureInfo> &F) {
+void WalkGrid::raster(const MeshPart &m, Mode mode, const std::vector<FeatureInfo> &F, int row0, int row1) {
+	row1 = std::min(row1, n);
 	const float *P = m.pos.data();
 	const double c = cell, h0 = half;
 	const bool walk = mode == SOFT || mode == PAVED || mode == ROOF;
@@ -73,6 +75,8 @@ void WalkGrid::raster(const MeshPart &m, Mode mode, const std::vector<FeatureInf
 		const bool passage = walk && f && f->passage;
 		const float *A = P + m.idx[t] * 3, *B = P + m.idx[t + 1] * 3, *D = P + m.idx[t + 2] * 3;
 		const double ax = A[0], ay = -double(A[2]), ah = A[1], bx = B[0], by = -double(B[2]), bh = B[1], cx = D[0], cy = -double(D[2]), ch = D[1];
+		const int j0 = std::max(row0, int(std::max(0.0, std::ceil((std::min(ay, std::min(by, cy)) + h0) / c)))), j1 = std::min(row1 - 1, int(std::min(n - 1.0, std::floor((std::max(ay, std::max(by, cy)) + h0) / c))));
+		if (j0 > j1) continue;
 		const double area = (bx - ax) * (cy - ay) - (cx - ax) * (by - ay);
 		if (std::fabs(area) < 1e-6) continue;
 		const double ex = bx - ax, ez = double(B[2]) - A[2], fx = cx - ax, fz = double(D[2]) - A[2];
@@ -80,7 +84,6 @@ void WalkGrid::raster(const MeshPart &m, Mode mode, const std::vector<FeatureInf
 		const double len = jhypot(ny, (bh - ah) * fz - ez * (ch - ah), ex * (ch - ah) - (bh - ah) * fx);
 		if (ny < 0.35 * len) continue;
 		const int i0 = int(std::max(0.0, std::ceil((std::min(ax, std::min(bx, cx)) + h0) / c))), i1 = int(std::min(n - 1.0, std::floor((std::max(ax, std::max(bx, cx)) + h0) / c)));
-		const int j0 = int(std::max(0.0, std::ceil((std::min(ay, std::min(by, cy)) + h0) / c))), j1 = int(std::min(n - 1.0, std::floor((std::max(ay, std::max(by, cy)) + h0) / c)));
 		for (int j = j0; j <= j1; j++) {
 			const double y = j * c - h0;
 			for (int i = i0; i <= i1; i++) {
@@ -108,9 +111,8 @@ void WalkGrid::raster(const MeshPart &m, Mode mode, const std::vector<FeatureInf
 
 // Stairs are narrow and steep: sample their treads every 0.25 m and give each touched cell the
 // mean height of its samples (no cell beside or under a flight is missed).
-void WalkGrid::raster_stairs(const MeshPart &m) {
+void WalkGrid::raster_stairs(const MeshPart &m, int row0, int row1) {
 	const float *P = m.pos.data();
-	if (st_sum.empty()) { st_sum.assign(top.size(), 0); st_cnt.assign(top.size(), 0); }
 	for (size_t t = 0; t + 2 < m.idx.size(); t += 3) {
 		const float *A = P + m.idx[t] * 3, *B = P + m.idx[t + 1] * 3, *D = P + m.idx[t + 2] * 3;
 		const double ax = A[0], ay = -double(A[2]), ah = A[1], bx = B[0], by = -double(B[2]), bh = B[1], cx = D[0], cy = -double(D[2]), ch = D[1];
@@ -126,7 +128,7 @@ void WalkGrid::raster_stairs(const MeshPart &m) {
 			const double w1 = ((bx - x) * (cy - y) - (cx - x) * (by - y)) / area, w2 = ((cx - x) * (ay - y) - (ax - x) * (cy - y)) / area, w3 = 1 - w1 - w2;
 			if (w1 < -1e-6 || w2 < -1e-6 || w3 < -1e-6) continue;
 			const int k = idx(x, y);
-			if (k < 0) continue;
+			if (k < 0 || k / n < row0 || k / n >= row1) continue;
 			st_sum[k] = float(st_sum[k] + (w1 * ah + w2 * bh + w3 * ch)); st_cnt[k]++;
 		}
 	}

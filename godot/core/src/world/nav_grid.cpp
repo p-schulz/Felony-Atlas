@@ -2,13 +2,15 @@
 
 namespace osmcore {
 
-void NavGrid::build(const WalkGrid &w, const TrafficGraph *graph, const std::vector<ParkedBox> &parked) {
+void NavGrid::begin(const WalkGrid &w) {
 	half = w.half;
 	n = int(std::ceil((2 * half) / cell));
 	cost.assign(size_t(n) * n, 0);
 	g.clear();
+}
+void NavGrid::rows(const WalkGrid &w, int row0, int row1) {
 	static const double D[5][2] = { { 0, 0 }, { -0.6, -0.6 }, { 0.6, -0.6 }, { -0.6, 0.6 }, { 0.6, 0.6 } };
-	for (int j = 0; j < n; j++) for (int i = 0; i < n; i++) {
+	for (int j = row0; j < row1; j++) for (int i = 0; i < n; i++) {
 		const double x = (i + 0.5) * cell - half, y = (j + 0.5) * cell - half;
 		int free = 0, paved = 0;
 		for (auto &d : D) {
@@ -23,6 +25,8 @@ void NavGrid::build(const WalkGrid &w, const TrafficGraph *graph, const std::vec
 		}
 		cost[size_t(j) * n + i] = free >= 4 ? (paved >= 3 ? 3 : 6) : 0;
 	}
+}
+void NavGrid::lanes(const TrafficGraph *graph) {
 	// Lanes (cells within 1.6 m of a lane centreline).
 	static const double N[5][2] = { { 0, 0 }, { 1.6, 0 }, { -1.6, 0 }, { 0, 1.6 }, { 0, -1.6 } };
 	if (graph) for (const Path &P : graph->paths) {
@@ -36,6 +40,11 @@ void NavGrid::build(const WalkGrid &w, const TrafficGraph *graph, const std::vec
 			}
 		}
 	}
+	bare = cost;
+}
+void NavGrid::park(const std::vector<ParkedBox> &parked) {
+	cost = bare;
+	g.clear();
 	// Cars parked at the curb block their cells.
 	for (const ParkedBox &v : parked) {
 		const double c = std::cos(v.yaw), s = std::sin(v.yaw);

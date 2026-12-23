@@ -13,6 +13,8 @@ void MapData::set_features(const Json &j) {
 	for (double i : j["passage"].numbers()) if (size_t(i) < features.size()) features[size_t(i)].passage = true;
 }
 
+void MapData::load_graph(const Json &traffic) { has_traffic = !traffic.is_null() && graph.load(traffic) && !graph.paths.empty(); }
+
 void MapData::finish(const Json &o, const Json &traffic) {
 	grid.finish_meshes();
 	const auto &P = o["points"].numbers();
@@ -21,7 +23,7 @@ void MapData::finish(const Json &o, const Json &traffic) {
 	for (const Json &k : o["knock"].items) grid.knocks.push_back({ k["x"].number(), k["y"].number(), k["h"].number(), k["H"].number(), k["f"].integer(-1), k["lamp"].integer(-1), k["kind"].str });
 	grid.finish_objects();
 	finish_props();
-	has_traffic = !traffic.is_null() && graph.load(traffic) && !graph.paths.empty();
+	if (!has_traffic) load_graph(traffic);
 	for (size_t i = 0; i < graph.heads.size(); i++) {
 		const SignalHead &s = graph.heads[i];
 		Knock k{ s.x, s.y, s.h, s.ped ? 2.75 : 3.6, -1, int(i), "signal" };
@@ -29,6 +31,7 @@ void MapData::finish(const Json &o, const Json &traffic) {
 		grid.add_knock(k, 0);
 	}
 	index_lanes(traffic);
+	nav.begin(grid);
 }
 
 void MapData::add_props(const MeshPart &p) {

@@ -57,12 +57,15 @@ func setup() -> void:
 				var l := Game.jobs.near_lane(s.x, s.y, 40.0)
 				if l: spots.append({ "x": l.x, "y": l.y, "h": l.h, "yaw": l.yaw, "rank": rank, "word": s.word })
 			else: spots.append({ "x": s.x + s.nx * 1.5, "y": s.y + s.ny * 1.5, "h": s.h, "yaw": atan2(s.ny, s.nx), "rank": rank, "word": s.word })
-		if kind != "food": spots.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.rank < b.rank or a.rank == b.rank and _dice(a, kind) < _dice(b, kind))
+		if kind != "food":
+			for q in spots: q.dice = _dice(q, kind)
+			spots.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.rank < b.rank or a.rank == b.rank and a.dice < b.dice)
 		_take(kind, spots, k.n[1], k.gap)
 		if _count(kind) >= k.n[0]: continue
 		var rest: Array[Dictionary] = []
 		for q: Dictionary in (Game.jobs.lanes() if drive else Game.jobs._walks): rest.append({ "x": q.x, "y": q.y, "h": q.h, "yaw": q.get("yaw", 0.0), "word": "" })
-		rest.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return _dice(a, kind) < _dice(b, kind))
+		for q in rest: q.dice = _dice(q, kind)
+		rest.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.dice < b.dice)
 		for gap: float in [k.gap, k.gap / 3.0, 12.0]: _take(kind, rest, k.n[0], gap)
 static func _dice(q: Dictionary, kind: String) -> int: return hash([roundi(q.x), roundi(q.y), kind])
 func _count(kind: String) -> int: return list.filter(func(q: Dictionary) -> bool: return q.kind == kind).size()

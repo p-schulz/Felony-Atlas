@@ -6,7 +6,9 @@ extends Node3D
 signal progress(text: String, share: float)
 signal lighting_changed
 
-const FRAME_BUDGET := 12           # ms of loading work per frame
+const FRAME_BUDGET := 60           # ms of loading work per frame without threads
+## The ground is worked out in this many strips. Each looks at all meshes, so one core is better off with few.
+var _strips := 16 if OS.has_feature("threads") else 2
 
 @onready var sun: DirectionalLight3D = $Sun
 @onready var env: Environment = $Environment.environment
@@ -90,7 +92,8 @@ static func flat_quad() -> PlaneMesh:
 	m.size = Vector2.ONE
 	return m
 
-## Loads a package over several frames. Returns false when it cannot be read.
+## Loads a package. The work is done by all cores while the menu goes on; without threads (web)
+## in slices between the frames. Returns false when the package cannot be read.
 func load_map(file: String) -> bool:
 	progress.emit("Opening the map", 0.0)
 	await get_tree().process_frame
@@ -104,12 +107,31 @@ func load_map(file: String) -> bool:
 	map.begin(half)
 	map.set_materials(mats.table, mats.groups)
 	map.set_features(package.bytes("features.json"))
-	var painted := package.has("minimap.png")       # maps made in the game are painted here
-	if not painted: map.collect_areas()
 	var tiles: Array = m.tiles
-	var t0 := Time.get_ticks_msec()
+	map.begin_tiles(tiles.size())
+	var got := {}                  # what the jobs bring along, besides the map
+	var has_map := package.has_picture("minimap.png")
+	var jobs: Array[Callable] = [
+		func() -> void: map.load_json(package.bytes_from_thread("traffic.json"), true),
+		func() -> void: map.load_json(package.bytes_from_thread("objects.json"), false),
+		func() -> void: _bring(got, "objects", JSON.parse_string(package.bytes_from_thread("objects.json").get_string_from_utf8())),
+		func() -> void: _bring(got, "districts", JSON.parse_string(package.bytes_from_thread("districts.json").get_string_from_utf8()) if package.has("districts.json") else null)]
+	for n: String in ["minimap.png", "tracks.png"]:
+		if package.has_picture(n): jobs.append(_picture_job.bind(got, n, package.has(n)))
+	if not has_map: map.collect_areas()
+	var first := jobs.size()
+	var work := func(i: int) -> void:
+		if i < first: jobs[i].call()
+		else: map.load_tile(i - first, package.bytes_from_thread(tiles[i - first].file))
+	var title := tr("Building %s") % m.title
+	await _all(work, first + tiles.size(), func() -> void: progress.emit(title, 0.7 * map.tiles_done() / maxi(1, tiles.size())))
+	progress.emit("Streets and traffic", 0.75)
+	await _all(map.ground.bind(_strips), _strips)
+	await _all(func(_i: int) -> void: map.finish(), 1)
+	await _all(map.navigation.bind(_strips), _strips)
+	map.navigation_lanes()
 	for i in tiles.size():
-		var parts := map.add_tile(package.bytes(tiles[i].file))
+		var parts := map.take_tile(i)
 		for kind: String in parts:
 			var mesh: ArrayMesh = parts[kind]
 			for s in mesh.get_surface_count(): mesh.surface_set_material(s, mats.surface[mesh.surface_get_name(s)])
@@ -119,28 +141,48 @@ func load_map(file: String) -> bool:
 			o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if kind == "flat" else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 			_tiles.add_child(o)
 			if kind == "trees": _trees.append(o)
-		if Time.get_ticks_msec() - t0 > FRAME_BUDGET:
-			progress.emit(tr("Building %s") % m.title, 0.75 * (i + 1) / tiles.size())
-			await get_tree().process_frame
-			t0 = Time.get_ticks_msec()
-	progress.emit("Streets and traffic", 0.8)
-	await get_tree().process_frame
-	var raw := package.bytes("objects.json")
-	map.finish(raw, package.bytes("traffic.json"))
-	objects = JSON.parse_string(raw.get_string_from_utf8())
-	var d: Variant = package.json("districts.json")
-	districts = d if d is Dictionary else {}
-	progress.emit("Lights and signs", 0.88)
+	objects = got.get("objects", {})
+	districts = got.districts if got.get("districts") is Dictionary else {}
+	progress.emit("Lights and signs", 0.9)
 	await get_tree().process_frame
 	_build_lamps()
-	minimap = package.image("minimap.png") if painted else await MapPainter.minimap(self)
-	mats.set_tracks(package.image("tracks.png") if painted else await MapPainter.tracks(self), half)
-	progress.emit("Lights and signs", 0.95)
-	await get_tree().process_frame
+	for n: String in ["minimap.png", "tracks.png"]:
+		if got.get(n): continue
+		var img: Image = (await MapPainter.minimap(self)) if n == "minimap.png" else (await MapPainter.tracks(self))
+		got[n] = img
+		if img and not package.path.begins_with("res://"): _saving.append(WorkerThreadPool.add_task(package.keep_picture.bind(n, img)))
+	minimap = _texture(got["minimap.png"])
+	mats.set_tracks(_texture(got["tracks.png"]), half)
+	package.close()
 	_key = ""
 	apply_lighting()
 	visible = true
 	return true
+
+## Calls work(0) to work(n - 1) on all cores and waits for them, frame by frame.
+func _all(work: Callable, n: int, tell := Callable()) -> void:
+	if OS.has_feature("threads"):
+		var id := WorkerThreadPool.add_group_task(work, n, -1, true, "map")
+		while not WorkerThreadPool.is_group_task_completed(id):
+			if tell: tell.call()
+			await get_tree().process_frame
+		WorkerThreadPool.wait_for_group_task_completion(id)
+		return
+	var t0 := Time.get_ticks_msec()
+	for i in n:
+		work.call(i)
+		if Time.get_ticks_msec() - t0 > FRAME_BUDGET:
+			if tell: tell.call()
+			await get_tree().process_frame
+			t0 = Time.get_ticks_msec()
+var _got_lock := Mutex.new()
+var _saving: Array[int] = []
+func _picture_job(to: Dictionary, n: String, inside: bool) -> void: _bring(to, n, package.picture(n, inside))
+func _bring(to: Dictionary, key: String, v: Variant) -> void: _got_lock.lock(); to[key] = v; _got_lock.unlock()
+static func _texture(img: Image) -> Texture2D: return ImageTexture.create_from_image(img) if img else null
+func _exit_tree() -> void:
+	for id in _saving: WorkerThreadPool.wait_for_task_completion(id)
+	_saving.clear()
 
 func clear() -> void:
 	for c in _tiles.get_children(): c.queue_free()
