@@ -715,6 +715,8 @@ void build_network(const Osm &osm, const Options &o, const HeightGrid *terrain, 
 		}
 	}
 
+	if (o.joined_buildings) weld_outlines(net.footprints);
+
 	std::vector<Piece *> all;
 	for (auto *l : { &roads, &paths, &rails, &crossings }) for (Piece &p : *l) all.push_back(&p);
 	compute_heights(all, pool, terrain, o);

@@ -406,6 +406,19 @@ The plan with the reasons is in [mechanics-plan.md](mechanics-plan.md); all of i
 - Helicopters and cameras do not see into a tunnel, witnesses only on their own level. Police cars follow by the lanes. The radio hisses.
 - **Maps from before have none.** Generate them again; the saved world starts anew.
 
+## Buildings as one solid
+
+- Generator option `joined_buildings` (`masonry.cpp`; on in the game, off in the comparison with the web edition; `bake-map.mjs --joined 0`).
+- Corners less than 25 cm from a neighbour's corner or wall are put on it first (`weld_outlines`), so that touching houses share one line.
+- Every house is a solid: footprint, floor height, roof planes. A wall keeps only the stretches and heights that are not inside another
+  solid; of two walls in the same place one stays. Roofs are clipped where something higher stands, or the same roof exists twice.
+- Parapets follow the joint outline: none where a flat roof goes on at the same height. Separate houses side by side keep their fire walls.
+- No roof equipment inside a neighbour, no shop signs on walls nobody can see.
+- Stuttgart, 1 x 1 km: walls standing twice 6,605 m2 before, 3 after; back to back 110,087 and 79; flat roofs twice 4,063 and 13. A quarter less wall in all.
+- Canopies are left as they are. **Maps from before keep their double walls** until they are generated again.
+- Facades (`surface.gdshaderinc`): the picture of a bay no longer takes in pixels of the one beside it in the texture. In software rendering
+  dashed lines remain between the bays, because llvmpipe ignores the gradients given to `textureGrad`.
+
 ## Not verified: needs a real machine
 
 Everything so far ran in a container without a graphics card. In this order:

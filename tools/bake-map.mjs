@@ -7,7 +7,7 @@
 //   options: --terrain (elevation tiles from AWS), --tile 160, --no-images, --out <file>,
 //            --smooth 10 (metres; longer road segments are curved, 0: none),
 //            --stairs 0 (as few roof stairs as in the web edition), --ridges 0 (pitched roofs only where mapped),
-//            --tunnels 0 (roads end at the portal)
+//            --tunnels 0 (roads end at the portal), --joined 0 (buildings are not united)
 //
 // A package is a zip: manifest.json, tiles/t_<i>_<j>.glb, features.json, objects.json,
 // traffic.json, districts.json, minimap.png. Formats: docs/map-package.md.
@@ -55,7 +55,7 @@ if (!args.web) {
   const dir = mkdtempSync(join(tmpdir(), 'felony-')), h = terrain;
   writeFileSync(join(dir, 'map'), !h ? m.text : JSON.stringify({ format: 'osm-mesh-bundle', origin: { lat: m.lat, lon: m.lon }, half, countryCode: m.countryCode, settings: {}, hasBuildings: false, osm: { text: m.text },
     terrain: { x0: h.x0, step: h.step, n: h.n, data: Buffer.from(h.data.buffer, h.data.byteOffset, h.data.byteLength).toString('base64'), originElevation: h.originElevation } }));
-  writeFileSync(join(dir, 'opts'), JSON.stringify({ name, title, lat: m.lat, lon: m.lon, half, country: m.countryCode, smooth: +(args.smooth ?? 10), more_stairs: +(args.stairs ?? 1), earthworks: +(args.earthworks ?? 1), ridged_roofs: +(args.ridges ?? 1), road_tunnels: +(args.tunnels ?? 1) }));
+  writeFileSync(join(dir, 'opts'), JSON.stringify({ name, title, lat: m.lat, lon: m.lon, half, country: m.countryCode, smooth: +(args.smooth ?? 10), more_stairs: +(args.stairs ?? 1), earthworks: +(args.earthworks ?? 1), ridged_roofs: +(args.ridges ?? 1), road_tunnels: +(args.tunnels ?? 1), joined_buildings: +(args.joined ?? 1) }));
   execFileSync(godot, ['--headless', '--path', fileURLToPath(new URL('../godot', import.meta.url)), '-s', 'res://tests/generate.gd', '--', join(dir, 'map'), join(dir, 'opts'), join(dir, 'out')]);
   const get = n => ({ name: n, data: readFileSync(join(dir, 'out', n)) }), manifest = get('manifest.json');
   files = [manifest, ...JSON.parse(manifest.data).tiles.map(t => get(t.file)), ...['features', 'objects', 'traffic', 'districts', 'places'].map(n => get(n + '.json'))];

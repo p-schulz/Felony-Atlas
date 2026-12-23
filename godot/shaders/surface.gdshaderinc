@@ -150,6 +150,9 @@ void fragment() {
 		if ((int(v_misc.w + 0.5) & 4) != 0) f = vec2(0.02 * fract(q.x * 7.0), 0.5);      // the band of a parapet
 		vec2 k = step(0.5, r.xy);
 		if (r.z < 0.5 && !shop) { f.x = 1.0 - f.x; dx.x = -dx.x; dy.x = -dy.x; }
+		// Not so close to the edge that the filter reaches into the picture next to it.
+		float rim = clamp(max(length(dx), length(dy)), 0.004, 0.2);
+		f = clamp(f, vec2(rim), vec2(1.0 - rim));
 		uv = vec2(k.x + f.x, 2.0 - k.y - f.y) * 0.5; dx *= 0.5; dy *= 0.5;
 	} else if (kind == WATER) {
 		uv += vec2(0.013, 0.008) * wx_time; layer2 = layer;

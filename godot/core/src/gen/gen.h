@@ -1,5 +1,8 @@
 // One generation run: the network, the meshes made so far, and the parts that add to them.
 #pragma once
+#include <algorithm>
+#include <array>
+#include <map>
 #include <memory>
 #include "model.h"
 
@@ -84,6 +87,7 @@ struct Gen {
 	std::function<bool(double, double, V2 &)> road_near;
 	std::shared_ptr<struct StairPlaces> stairs;
 	std::shared_ptr<struct OldTown> old_town;
+	std::shared_ptr<class Masonry> masonry;
 	std::vector<Tri> plaza;                     // triangles of pedestrian squares
 	Ground ground;
 	Districts districts;
@@ -165,6 +169,40 @@ inline bool in_area(const Pts &outer, const Rings &holes, double x, double y) {
 inline bool in_area(const Cover &c, double x, double y) { return in_area(c.outer, c.holes, x, y); }
 struct Bounds { double x0 = INF, y0 = INF, x1 = -INF, y1 = -INF; void add(double x, double y) { x0 = jmin(x0, x); y0 = jmin(y0, y); x1 = jmax(x1, x); y1 = jmax(y1, y); } };
 inline Bounds bounds(const Pts &p) { Bounds b; for (const Pt &q : p) b.add(q.x, q.y); return b; }
+// Buildings as one solid (masonry.cpp).
+struct Lin { double a = 0, b = 0, c = 0; double at(double x, double y) const { return a * x + b * y + c; } };     // a plane: height over x, y
+struct Solid {
+	int owner = 0;                              // solids of one house do not cut each other
+	bool grounded = true, part = false;
+	double base = 0;
+	std::vector<Lin> top;                       // the roof: the lowest of these
+	std::vector<std::array<Pt, 3>> cells;       // the footprint in triangles
+	std::vector<std::pair<Pt, Pt>> rim;         // its outline, the outside to the right
+	Bounds box;
+	void cell(const Pt &a, const Pt &b, const Pt &c);
+	void outline(const Pts &outer, const Rings &holes);
+	bool has(double x, double y) const;
+	double top_at(double x, double y) const;
+	bool on_rim(V2 m, V2 n) const;
+};
+class Masonry {
+public:
+	std::vector<Solid> solids;
+	int add(Solid s);
+	// A piece of a wall: from and to (0 to 1 along a -> b), and below and above the heights at both.
+	using Piece = std::function<void(double t0, double t1, double lo0, double lo1, double hi0, double hi1)>;
+	void wall(int me, const Pt &a, const Pt &b, const Piece &emit) const;        // the outside is to the right
+	// A roof in convex pieces on the plane z. false: nothing covers it, and nothing was emitted.
+	bool cover(int me, const std::vector<Pts> &convex, const Lin &z, const std::function<void(const Pts &)> &emit) const;
+	bool hidden(int me, const Pt &p, double r, double z) const;                  // is something of r m at p inside another house?
+	std::vector<Span> free_edge(int me, const Pt &a, const Pt &b, bool part) const;
+private:
+	static int at(double v) { return int(std::floor(v / 25)); }
+	std::map<std::pair<int, int>, std::vector<int>> grid_;
+	std::vector<int> near(const Bounds &b, int owner) const;
+	std::vector<double> cuts(const Pt &a, const Pt &b, const std::vector<int> &others) const;
+	static void order(std::vector<double> &ts, double l);
+};
 // Crossings of a horizontal line with rings, sorted.
 std::vector<double> scan_row(const Pts &outer, const Rings &holes, double y);
 
