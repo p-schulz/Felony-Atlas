@@ -1112,7 +1112,7 @@ func t_weapons() -> void:
 	p = Game.player; k = Game.classic
 	var u := k.add_gang("ring", p.x + 6.0, p.y, p.h, 0xffffff)
 	k.shot(u, p.x, p.y, 1.0)
-	ok(k.others.is_empty() and k.downed.size() == 1, "a gang member goes down")
+	ok(_enemies().is_empty() and k.downed.size() == 1, "a gang member goes down")
 func t_crash() -> void:
 	# A struck car gives way, a lorry gives more; momentum is shared.
 	for type: String in ["car", "truck"]:
@@ -1170,6 +1170,8 @@ func t_rampage() -> void:
 		for m in Game.crash.bodies: worst = maxf(worst, m.v.length())
 	ok(p.x == p.x and absf(p.h) < 100.0 and worst < 45.0, "the city survives a rampage", [p.x, p.y, p.h, worst])
 	print("  rampage: %.2f ms per frame, %d cars out of the traffic, hit at up to %.0f m/s, %d down, %d wrecks" % [(Time.get_ticks_usec() - t0) / 1000.0 / 1800, Game.crash._shunted.size(), worst, k.downed.size(), k.stats.wrecks])
+## Those a mission or a test brought in: without witnesses and the people of a district, who come and go by themselves.
+func _enemies() -> Array[Classic.Unit]: return Game.classic.others.filter(func(u: Classic.Unit) -> bool: return u.side_of != "civil" and u not in Game.turf._group)
 func t_story() -> void:
 	await fresh()
 	var s := Game.story
@@ -1230,7 +1232,7 @@ func t_story() -> void:
 		ok(favours.has("house_call") == (branch == 0), "the deal with Brandt costs Rosa's trust", favours)
 		ok(s.done.has("overtime") == (branch == 0), "Brandt calls only her friends")
 		ok(s.done.has("correction") and s.done.has("family_discount"), "missions by standing")
-	ok(played >= 26 and k.others.is_empty(), "all missions", played)
+	ok(played >= 26 and _enemies().is_empty(), "all missions", [played, _enemies().map(func(u: Classic.Unit) -> String: return u.side_of)])
 	j.state = "ringing"
 	s.done.clear()
 	p.stand(j.booth_front.x, j.booth_front.y, j.booth_h, 0.0)
