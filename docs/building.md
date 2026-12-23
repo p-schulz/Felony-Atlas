@@ -108,7 +108,12 @@ Presets are in `godot/export_presets.cfg`, output goes to `build/<platform>/`. T
 server headers, so GitHub Pages can host it.
 `.github/workflows/build.yml` builds, tests and exports everything on each push. A tag `v*` makes a GitHub
 release and publishes the web build to Pages (choose "GitHub Actions" as the Pages source once).
-A tag `android-v1.2.3` makes a release of the Android app alone, version 1.2.3, code 10203. The number has to rise with every release.
+
+**A release** for Android and Linux: raise the number in `VERSION` and merge that to `main`. Once the tests have passed there, the build makes the tags
+`android-v…` and `linux-v…` and both releases. A number that has its tags already releases nothing, so other merges change nothing. If a build fails, the next
+one on `main` tries again.
+
+The same by hand, for one platform: a tag `android-v1.2.3` makes a release of the Android app alone, version 1.2.3, code 10203. The number has to rise with every release.
 A tag `linux-v1.2.3` does the same for Linux, as a `.tar.gz` for x86_64.
 
 Android installs an update only over an app signed with the same key, and removing the app deletes the saved worlds. Without a key
