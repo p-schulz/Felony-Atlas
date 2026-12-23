@@ -19,12 +19,13 @@ func _ready() -> void:
 	for w in SaveGame.list(): SaveGame.remove(w.id)
 	var only := ""
 	for a in OS.get_cmdline_user_args(): if a.begins_with("only="): only = a.substr(5)
+	Medics.chance = 0.0            # they come when a test calls them
 	Settings.values.merge({ "xmas": false, "time": "day", "weather": "clear", "classic": true, "blood": true, "controls": "standard", "traffic_radius": 150, "language": "en" }, true)
 	Lang.apply("en")
 	main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	main.set_process(false)
-	for t: String in ["live"] if only == "live" else ["packages", "textures", "daylight", "weather", "drive", "small", "start", "enter", "jobs", "combat", "police", "tank", "poles", "props", "bikes", "places", "race", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "traffic", "input", "look", "size", "ui", "worlds", "sound", "maker"]:
+	for t: String in ["live"] if only == "live" else ["packages", "textures", "daylight", "weather", "drive", "small", "start", "enter", "jobs", "combat", "medics", "police", "tank", "poles", "props", "bikes", "places", "race", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "traffic", "input", "look", "size", "ui", "worlds", "sound", "maker"]:
 		if only and t not in only.split(",") and t != "start": continue
 		var t0 := Time.get_ticks_msec()
 		var f := failed
@@ -254,6 +255,34 @@ func t_combat() -> void:
 	ok(k.frozen() and k.stats.knockouts == 1, "knocked out")
 	run(3.0)
 	ok(not k.frozen() and k.health == 100.0 and pt(p).distance_to(Game.jobs.booth_front) < 1.0, "back at the booth")
+func t_medics() -> void:
+	await fresh()
+	var p := Game.player
+	var k := Game.classic
+	var m := Game.medics
+	var fell := func() -> void:
+		var q: PedBody = null
+		for o: PedBody in Game.traffic.peds_near(p.x, p.y, 200.0): if q == null or Vector2(o.x, o.y).distance_to(pt(p)) < Vector2(q.x, q.y).distance_to(pt(p)): q = o
+		k.knockdown(q, q.x - 1.0, q.y)
+	Medics.chance = 1.0
+	fell.call(); run(4.5)
+	ok(m.teams.is_empty(), "no ambulance before five seconds")
+	run(1.0)
+	ok(m.teams.size() == 1 and m.teams[0].van.car.ambulance, "an ambulance sets off")
+	if m.teams.is_empty(): return
+	var team := m.teams[0]
+	var van := team.van.car
+	var seen := {}
+	for i in 90:
+		run(1.0); k.health = 100.0
+		var before := seen.size()
+		seen[team.phase] = true
+		if team.phase == "walk" and before != seen.size(): fell.call()          # another death right after they arrived
+		if m.teams.is_empty(): break
+	ok(seen.has("walk") and seen.has("help") and seen.has("carry") and seen.has("leave"), "they help and take the body along", seen.keys())
+	ok(m._next == 3, "nobody else is sent within half a minute", m._next)
+	ok(m.teams.is_empty() and not Game.parked.has(van) and k.others.is_empty(), "and drive off", [team.phase, team.t])
+	Medics.chance = 0.0
 func t_police() -> void:
 	await fresh()
 	var k := Game.classic
@@ -906,6 +935,13 @@ func t_input() -> void:
 	q.right = true
 	var r: Intent = main._aim_keys(q)
 	ok(r.snap and absf(r.face - PI / 2) < 0.01 and r.move == Vector2(1, 0), "mouse aim")
+	var at := pt(p)
+	for i in 10: p.update(0.02, r, [] as Array[CarBody])
+	ok(p.x > at.x + 0.2 and absf(p.y - at.y) < 0.05 and p.ped.course < -0.5, "D goes right while looking up", [pt(p) - at, p.ped.course])
+	Game.touch = true
+	r = main._aim_keys(q)
+	ok(r.move == Vector2(1, 0) and r.face == 0.0, "the same after the screen was touched")
+	Game.touch = false
 func t_ui() -> void:
 	await fresh()
 	Bus.said.emit([{ "who": "self", "text": "One." }, { "who": "garage", "text": "Two." }], true)

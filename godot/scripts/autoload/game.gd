@@ -15,6 +15,7 @@ var player: PlayerBody
 var parked: CarSet                 # everything standing around
 var jobs: Jobs
 var classic: Classic
+var medics := Medics.new()
 var fx: Effects
 var blood: Blood
 var sound: Sound

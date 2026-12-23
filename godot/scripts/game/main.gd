@@ -221,6 +221,7 @@ func start(options := {}) -> void:
 	Game.places.setup()
 	Game.weapons.scatter()
 	Game.classic = Classic.new()
+	Game.medics = Medics.new()
 	Game.classic.respawned.connect(func() -> void: if Game.jobs.job.get("kind", "") == "story": Game.jobs.fail("You were stopped."))
 	Game.classic.respawned.connect(spawn_car_near)
 	cam_h = 40.0; _look = Vector2.ZERO; zoom = 1.0
@@ -280,9 +281,18 @@ func _enable_touch() -> void:
 	_fit()
 	if Game.running: touch.set_active(true)
 
+func _disable_touch() -> void:
+	Game.touch = false
+	touch.release(); touch.set_active(false)
+	_fit()
+
 # ---------- input ----------
+const MOVES := ["up", "down", "left", "right"]
 func _input(e: InputEvent) -> void:
 	if e is InputEventScreenTouch: _enable_touch()
+	# Whoever goes back to the keyboard or a real mouse gets their controls back.
+	elif Game.touch and e.device != InputEvent.DEVICE_ID_EMULATION and (e is InputEventMouse or e is InputEventKey and e.pressed and MOVES.any(func(a: String) -> bool: return e.is_action(a))): _disable_touch()
+	if e is InputEventScreenTouch: pass
 	elif e is InputEventKey or e is InputEventMouseButton:
 		if e.device != InputEvent.DEVICE_ID_EMULATION: pad.active = false
 	if e is InputEventMouseMotion and e.relative != Vector2.ZERO: _mouse = true
@@ -404,7 +414,9 @@ func _aim_keys(k: Intent) -> Intent:
 	var o := Intent.new()
 	o.run = k.run
 	if _aim != Vector2.INF and _aim.distance_to(Vector2(p.x, p.y)) > 0.3: o.face = (_aim - Vector2(p.x, p.y)).angle(); o.snap = true
+	# Screen directions, wherever the crosshair is; the camera always has north at the top.
 	o.move = Vector2(float(k.right) - float(k.left), float(k.up) - float(k.down)).normalized()
+	if not aim_on(): o.face = o.move.angle() if o.move != Vector2.ZERO else NAN; o.snap = false
 	return o
 func _turret_toward(at: Vector2, dt: float) -> float:
 	var c := Game.player.car
@@ -433,7 +445,8 @@ func _read_input(dt: float) -> Intent:
 		var t := touch.read(p, dt)
 		if t: return t
 	var keys := _keys()
-	if not std: return keys
+	if Settings.get_value("controls") != "standard": return keys
+	if not std: return _aim_keys(keys)
 	_update_aim()
 	k.aim = _aim
 	if _aim_firing: k.fire()       # held: the weapon's cooldown sets the rate
@@ -611,6 +624,7 @@ func advance(dt: float, input: Intent) -> void:
 			else: p.vx *= 0.4; p.vy *= 0.4; p.bump = 0.0
 	Game.tumble.scooters()
 	k.update(dt)
+	Game.medics.update(dt)
 	Game.tumble.check_fall()
 	var dark := false
 	for f: Dictionary in Game.map.take_fallen(): Game.fx.topple(f); dark = dark or f.kind == "signal"

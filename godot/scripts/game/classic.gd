@@ -180,8 +180,7 @@ func _drive(u: Unit, dt: float) -> Intent:
 	else: u.stuck = 0.0
 	if absf(e) >= 2.3 and absf(fwd) < 2.0: u.rev = 0.9
 	return k
-func _step_officer(u: Unit, to: Vector2, dt: float) -> void:
-	const SPEED := 5.3
+func _step_officer(u: Unit, to: Vector2, dt: float, speed := 5.3) -> void:
 	var o := u.officer
 	var m := Game.map
 	var here := Vector2(o.x, o.y)
@@ -195,14 +194,14 @@ func _step_officer(u: Unit, to: Vector2, dt: float) -> void:
 	var d := here.distance_to(to)
 	if d < 0.05: o.state = 1; return
 	var yaw := (to - here).angle()
-	var s := Vector2.from_angle(yaw) * minf(d, SPEED * dt)
+	var s := Vector2.from_angle(yaw) * minf(d, speed * dt)
 	if not m.blocked(here.x + s.x, here.y + s.y, o.h): here += s
 	elif not m.blocked(here.x + s.x, here.y, o.h): here.x += s.x
 	elif not m.blocked(here.x, here.y + s.y, o.h): here.y += s.y
 	var g := m.height(here.x, here.y, o.h, 1.0)
 	o.place(here.x, here.y, o.h if is_nan(g) else g, yaw)
-	o.state = 0; o.pace = 1.0
-	o.gait += SPEED * dt * 3.6
+	o.state = 0; o.pace = clampf((speed - 1.6) / 3.0, 0.0, 1.0)
+	o.gait += speed * dt * lerpf(4.6, 3.6, o.pace)
 static func _nearest_on_box(x: float, y: float, c: CarBody) -> Vector2:
 	var q := Vector2(x - c.x, y - c.y).rotated(-c.yaw)
 	return Vector2(clampf(q.x, -c.L / 2 - 0.4, c.L / 2 + 0.4), clampf(q.y, -c.W / 2 - 0.4, c.W / 2 + 0.4)).rotated(c.yaw) + Vector2(c.x, c.y)
@@ -261,6 +260,7 @@ func _shoot_back(u: Unit, dt: float) -> void:
 func _update_others(dt: float) -> void:
 	var p := Game.player
 	for u: Unit in others.duplicate():
+		if u.side_of == "medic": continue
 		if u.car:
 			if u.car.wreck: others.erase(u); continue
 			_run_car(u, dt, Intent.parked() if u.side_of == "race" and Game.race.holding() else _drive(u, dt))
@@ -294,6 +294,7 @@ func shot(u: Unit, fx: float, fy: float, power: float, burning := false) -> void
 		if u.hp > 0: Game.sound.play("punch", o.x, o.y, o.h + 1.0, -8.0); return
 		others.erase(u)
 		knockdown(o, fx, fy, true, power, 1.2, burning)
+		if u.side_of == "medic": crime("knockdown", o.x, o.y); return
 		if randf() < 0.6: Game.weapons.drop(u.gun, o.x, o.y, o.h, 0)
 		return
 	knockdown(o, fx, fy, true, power, 1.2, burning)
@@ -413,6 +414,7 @@ func knockdown(q: PedBody, fx: float, fy: float, officer := false, power := 1.0,
 	if q.ride == 3: Game.leave_scooter(q, x, y, u * minf(power, 2.0) * 3.0)
 	_limp(o, u, power, at_h, burning)
 	stats.knockdowns += 1
+	if not officer: Game.medics.died(downed.back())
 	Game.sound.play("body", x, y, q.h + 0.5, -4.0 + 2.0 * power)
 	return true
 func _limp(o: PedBody, u: Vector2, power: float, at_h: float, burning := false, player := false) -> void:
@@ -509,10 +511,12 @@ func _place_tank() -> void:
 				return
 ## The player took a vehicle.
 func entered(c: CarBody, from_traffic: bool) -> void:
+	c.siren = false
 	if not on: return
 	if c == tank: heat = maxf(heat, 3.0); seen = 0.0; Bus.say("tipster", "That's army property. They'll send everything they have.", true)
 	elif from_traffic: crime("carjack", c.x, c.y)
 	elif c.police: crime("police", c.x, c.y)
+	elif c.ambulance: crime("carjack", c.x, c.y)
 
 # ---------- arrest and knock-out ----------
 func bust(kind: String) -> void:

@@ -1,0 +1,29 @@
+// Wheels of vehicles.glb: UV2.x 0 rubber, 1 rim, 2 what is dark behind it. CUSTOM.x: the finish of the rim.
+shader_type spatial;
+render_mode diffuse_lambert, ambient_light_disabled;
+#include "light.gdshaderinc"
+#include "scaled.gdshaderinc"
+varying flat vec3 v_rim;
+varying vec4 v_at;
+void vertex() {
+	float k = INSTANCE_CUSTOM.x;
+	v_rim = k < 0.5 ? vec3(0.42, 0.43, 0.45) : k < 1.5 ? vec3(0.06, 0.062, 0.068) : k < 2.5 ? vec3(0.3, 0.31, 0.33) : vec3(0.62, 0.62, 0.6);
+	v_at = vec4(VERTEX, UV2.x);
+	NORMAL = unstretched(NORMAL, MODEL_MATRIX);
+}
+void fragment() {
+	if (lx_semantic > 0.5) { ALBEDO = vec3(0.0); SPECULAR = 0.0; EMISSION = to_output(COLOR.rgb); }
+	else {
+		vec3 n = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz), albedo;
+		float metal = 0.0, r = 0.9;
+		if (v_at.w < 0.5) {
+			// Rubber: grooves across the tread, a scuffed wall.
+			float q = length(v_at.xy), turn = atan(v_at.y, v_at.x) / TAU, groove = step(0.488, q) * max(step(0.72, fract(turn * 44.0 + abs(v_at.z) * 1.5)), step(abs(abs(v_at.z) - 0.12), 0.025));
+			albedo = mix(vec3(0.022, 0.022, 0.024), vec3(0.006), groove) + 0.012 * step(abs(q - 0.44), 0.006);
+		} else if (v_at.w < 1.5) { albedo = v_rim; metal = 0.35; r = 0.35; }
+		else albedo = vec3(0.012);
+		albedo *= COLOR.rgb;
+		ALBEDO = to_output(albedo); ROUGHNESS = r; METALLIC = metal;
+		EMISSION = to_output(albedo * hemisphere(n) * (1.0 + metal));
+	}
+}

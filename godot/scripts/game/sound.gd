@@ -205,6 +205,7 @@ func _assign(p: PlayerBody) -> void:
 	for c in Game.classic.police:
 		if c.car.siren: want.append([_dist(p, c.car) - 200.0, _siren(), c.car])
 		want.append([_dist(p, c.car) - 10.0, "engine_car", c.car])
+	for m in Game.medics.teams: if m.van.car.siren and m.phase == "drive": want.append([_dist(p, m.van.car) - 150.0, _siren(), m.van.car])
 	for c in Game.classic.burning + Game.classic.smoking: if c != p.car: want.append([_dist(p, c) - 40.0, "fire", c])
 	if Game.traffic:
 		for c: CarBody in Game.traffic.vehicles_near(p.x, p.y, 60.0): if c.type != "bicycle": want.append([_dist(p, c), engine_of(c.type), c])

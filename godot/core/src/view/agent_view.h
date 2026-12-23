@@ -5,6 +5,7 @@
 #include "../traffic/traffic_sim.h"
 #include "../world/ragdoll.h"
 #include "shapes.h"
+#include <unordered_map>
 
 namespace osmcore {
 
@@ -12,7 +13,7 @@ struct Mat34 { float m[12]; };                  // row major, translation in the
 
 class AgentView {
 public:
-	enum Pool { P_PAINT, P_CABIN, P_GLASS, P_DARK, P_WHEEL, P_TAIL, P_HEAD, P_HOOP, P_TORSO, P_THIGH, P_SHIN, P_FOOT, P_UPPER, P_FORE, P_SKIN, P_BALL,
+	enum Pool { P_PAINT, P_GLASS, P_DARK, P_WHEEL, P_TAIL, P_HEAD, P_HOOP, P_ALLOY, P_BODY, P_TORSO = P_BODY + MODEL_COUNT, P_THIGH, P_SHIN, P_FOOT, P_UPPER, P_FORE, P_SKIN, P_BALL, P_HAND,
 		P_HAIR, P_HAIR_LONG, P_HAT, P_BAG, P_SKIRT, P_UMBRELLA, P_LAMP,
 		P_BEAM, P_GLARE, P_GLOW, P_SHADOW, P_SIG_POLE, P_SIG_HEAD, POOLS };
 	static const char *const POOL_NAMES[POOLS];
@@ -45,9 +46,17 @@ public:
 private:
 	struct Lit { double d2; Mat34 beam, glow, siren; float glow_rgb[3], siren_rgb[3]; bool head, wail; float real[2][LIGHT_STRIDE], wailing[LIGHT_STRIDE]; };
 	std::vector<Lit> lit;
+	// What the pictures of a vehicle or a person have to remember from one frame to the next.
+	struct Motion { double x, y, yaw, t; double spin = 0, v = 0, acc = 0, rate = 0, steer = 0, dive = 0, dive_v = 0, lean = 0, lean_v = 0, blink = 0; int blinks = 0; uint32_t seen = 0; };
+	struct Posture { double x, y, t, since = 9; int key = -1; Skeleton shown, from; uint32_t seen = 0; };
+	std::unordered_map<const Body *, Motion> motions;
+	std::unordered_map<const Person *, Posture> postures;
+	uint32_t frame = 0;
+	const Motion &follow(const Body &v, double x, double y, double yaw, double base);
+	void blend(const Person &p, double x, double y, Skeleton &s);
 	std::vector<VehiclePart> parts;
 	void mounted(const Person &p, const Mat34 &base, double k);
-	void dress(const Person &p, const V3 *at, const V3 *sole, const V3 &foot, bool umbrella);
+	void dress(const Person &p, const V3 *at, const V3 *sole, const V3 &foot, bool umbrella, double look = 0, double nod = 0);
 	bool near(double x, double y, double pad) const;
 	void push(Pool p, const Mat34 &m, const float *rgb, float a = 1, const float *custom = nullptr);
 };

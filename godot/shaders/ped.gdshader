@@ -3,18 +3,24 @@
 shader_type spatial;
 render_mode diffuse_lambert, ambient_light_disabled;
 #include "light.gdshaderinc"
+#include "scaled.gdshaderinc"
 uniform sampler2D map : source_color, filter_linear_mipmap, repeat_disable;
 uniform float rough = 0.9;
 uniform float cloth = 0.0;         // patterns: 0 none, 1 shirts, 2 trousers
+varying flat float v_plain;        // a uniform: no patterns (CUSTOM.w)
 varying vec3 v_cloth;              // place on the part, what the colour says
-void vertex() { v_cloth = vec3(UV, fract(sin(dot(vec4(COLOR.rgb, INSTANCE_CUSTOM.x), vec4(12.99, 78.23, 37.72, 3.17))) * 43758.55)); UV.y = (UV.y + INSTANCE_CUSTOM.x) / 8.0; }
+void vertex() {
+	NORMAL = unstretched(NORMAL, MODEL_MATRIX);
+	v_plain = INSTANCE_CUSTOM.w;
+	v_cloth = vec3(UV, fract(sin(dot(vec4(COLOR.rgb, INSTANCE_CUSTOM.x), vec4(12.99, 78.23, 37.72, 3.17))) * 43758.55)); UV.y = (UV.y + INSTANCE_CUSTOM.x) / 8.0;
+}
 void fragment() {
 	if (lx_semantic > 0.5) { ALBEDO = vec3(0.0); SPECULAR = 0.0; EMISSION = to_output(COLOR.rgb); }
 	else {
 		vec4 t = texture(map, UV);
 		t.rgb = to_linear(t.rgb);
 		vec3 dye = COLOR.rgb;
-		if (cloth > 0.5 && max(dye.r, max(dye.g, dye.b)) > 0.05) {        // uniforms and black stay plain
+		if (cloth > 0.5 && v_plain < 0.5 && max(dye.r, max(dye.g, dye.b)) > 0.05) {        // uniforms and black stay plain
 			float h = v_cloth.z; vec2 p = v_cloth.xy;
 			vec3 other = h * 7.0 - floor(h * 7.0) < 0.5 ? dye * 0.35 : mix(dye, vec3(0.75), 0.6);
 			if (cloth < 1.5) {

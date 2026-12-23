@@ -46,6 +46,25 @@ func _ready() -> void:
 		get_viewport().get_texture().get_image().save_png(a.get("out", "/tmp/people.png"))
 		get_tree().quit()
 		return
+	if a.has("medics"):
+		# The ambulance team at work: medics=help|carry|walk|drive, and=<seconds into it>.
+		var q: PedBody = null
+		for o: PedBody in Game.traffic.peds_near(p.x, p.y, 200.0): if q == null or Vector2(o.x - p.x, o.y - p.y).length() < Vector2(q.x - p.x, q.y - p.y).length(): q = o
+		Game.classic.knockdown(q, q.x - 1.0, q.y)
+		for i in 60: main.advance(1.0 / 30, Intent.new())
+		var fallen: PedBody = Game.classic.downed[0].ped
+		print("sent ", Game.medics.send(Game.classic.downed[0]))
+		var m := Game.medics.teams[0]
+		for i in 2400:
+			main.advance(1.0 / 30, Intent.new())
+			if m.phase == a.medics and m.t > float(a.get("and", "2")): break
+		var c := m.van.car
+		var mid := World.to_godot((c.x + fallen.x) / 2.0, (c.y + fallen.y) / 2.0, c.h + 0.8) if a.medics != "drive" else World.to_godot(c.x, c.y, c.h + 0.8)
+		main.camera.look_at_from_position(mid + Vector3(4.5, 6.5, 8.0), mid, Vector3.UP)
+		for i in 4: await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png(a.get("out", "/tmp/people.png"))
+		get_tree().quit()
+		return
 	var v: OsmAgentView = main.view.view
 	v.set_rain(1.0 if a.has("rain") else 0.0)
 	v.set_cull(p.x, p.y, 60.0)

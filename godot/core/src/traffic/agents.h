@@ -21,7 +21,7 @@ struct Body {
 	int brake = 0;
 	bool rail = false, lights_off = false, last = false, metro = false;
 	// Game vehicles only.
-	bool police = false, siren = false, wreck = false;
+	bool police = false, ambulance = false, siren = false, wreck = false;
 	double turret_yaw = 0, ox = 0, oy = 0, roll = 0;       // roll: leaning on its springs
 	// Two-wheelers: who is on it (0 nobody, 1 someone, 2 the player), and how far it went (pedals).
 	int rider = 0;
@@ -39,14 +39,16 @@ struct Obstacle {
 };
 
 // Pedestrian states.
-enum PState { P_WALK = 0, P_WAITING = 1, P_CROSS = 2, P_SIT = 3, P_STAND = 4, P_TO_SEAT = 5, P_FROM_SEAT = 6 };
+enum PState { P_WALK = 0, P_WAITING = 1, P_CROSS = 2, P_SIT = 3, P_STAND = 4, P_TO_SEAT = 5, P_FROM_SEAT = 6, P_KNEEL = 7 };
 
 struct Person {
 	int id = 0, state = P_WALK, shirt = 0;
 	int64_t shirt_hex = -1;                                 // >= 0: a fixed shirt colour
-	int aim = 0;                                            // holds something: 1 in one hand, 2 in both
+	int aim = 0;                                            // holds something: 1 in one hand, 2 in both, 3 carries a stretcher
 	double pace = 0;                                        // 0 walking .. 1 running
 	int ride = 0;                                           // on a 1 motorcycle, 2 bicycle, 3 e-scooter
+	double course = 0;                                      // walks this way, seen from where it looks (left positive)
+	bool air = false;                                       // jumping or falling
 	double size = 1, gait = 0, scale = 1, fall = 0;
 	double x = 0, y = 0, h = 0, yaw = 0, px = 0, py = 0, ph = 0, pyaw = 0;
 };

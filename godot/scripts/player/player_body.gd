@@ -130,6 +130,9 @@ func _walk(dt: float, keys: Intent, others: Array[CarBody]) -> void:
 	ped.place(x, y, h, yaw)
 	ped.pace = clampf((absf(v) - 2.0) / 2.5, 0.0, 1.0)
 	ped.state = 1 if air or absf(v) <= 0.05 else 0
+	ped.air = air
+	# Which way the legs go, seen from where the eyes look.
+	ped.course = lerp_angle(ped.course, wrapf(dir - yaw, -PI, PI), minf(1.0, dt * 14.0)) if absf(v) > 0.05 else 0.0
 	if not air: ped.gait += absf(v) * dt * 3.6
 
 func _hit(px: float, py: float, a: float, force: float) -> bool: return map.car_blocked(px, py, a, car.L, car.W, h, car.H, force)

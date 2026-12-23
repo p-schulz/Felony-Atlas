@@ -1,0 +1,10 @@
+// Written by tools/build-models.py: mesh in vehicles.glb, layer of the sheet, length, width, axles in front and behind, wheel radius.
+	{ "sedan", 0, 4.6, 1.8, 1.42, -1.32, 0.325 },
+	{ "hatch", 1, 4.6, 1.8, 1.42, -1.32, 0.325 },
+	{ "estate", 2, 4.6, 1.8, 1.42, -1.32, 0.325 },
+	{ "suv", 3, 4.6, 1.8, 1.42, -1.32, 0.365 },
+	{ "coupe", 4, 4.6, 1.8, 1.42, -1.32, 0.325 },
+	{ "van", 6, 5.35, 2, 1.78, -1.75, 0.35 },
+	{ "bus", 7, 12, 2.55, 3.55, -3.35, 0.5 },
+	{ "cab", 8, 2.3, 2.5, -0.02, -9, 0.5 },
+	{ "tram", 9, 10, 2.4, 99, -99, 0.34 },
