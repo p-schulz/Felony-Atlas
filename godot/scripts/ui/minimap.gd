@@ -50,6 +50,10 @@ func _draw() -> void:
 	if k.on:
 		for f in Game.weapons.finds: if f.gone <= 0.0: dot.call(f.x, f.y, Color("6fe08a") if Weapons.EXTRAS.has(f.id) else Color("ffb040"), 2.0)
 	if k.on and k.tank and p.car != k.tank and not (k.tank_hint > 0.0 and not blink): _pin(Vector2(k.tank.x - p.x, p.y - k.tank.y) * s, Color("9bb06a"), 6.5 if k.tank_hint > 0.0 else 5.0, true)
+	for q in Game.places.list:
+		var mine := Game.places.owned.has(q.id)
+		var d := Vector2(q.x - p.x, p.y - q.y) * s
+		if mine or d.length() < R - 8: _pin(d, Game.hex(Places.KINDS[q.kind].color), 4.5 if mine or q.kind in ["garage", "race"] else 2.8, q.kind in ["garage", "race", "house"])
 	var j := Game.jobs
 	_pin(Vector2(j.booth_at.x - p.x, p.y - j.booth_at.y) * s, Color("ffd040") if j.state == "ringing" and blink else Color("2f7d6d"), 4.5, true)
 	var t := j.target()

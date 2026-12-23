@@ -169,6 +169,22 @@ These were open. They are defaults, not verdicts; change them if you disagree.
 - Saved every 30 s, on opening the menu, on missions and jobs, on leaving, closing or losing the focus. `#map=` and `#place=` start a
   city without a world, which is not kept. A new thing to keep: `capture()` and `restore()`; use `get` with a default for older files.
 
+## Places, bicycle traffic, street races, German
+
+- **Places** (`scripts/game/places.gd`, `KINDS`): garages, gun shops, food, pharmacies, clothes, safe houses, race starts. They stand at the
+  matching shop signs, which `OsmMap.signs()` reads from the finished map, so existing maps need no rebuild. A city without a sign of a kind
+  gets a fixed spot instead. Prices are first guesses. State is kept with the world under `places` and `races`.
+- Paint or a new jacket ends the police's interest, unless they saw the player within the last two seconds or are near. A bought safe house
+  replaces the booth as the place to wake up.
+- **Bicycle traffic** (`traffic_sim.cpp`, section "cyclists"): `SimOptions::bicycles` per km of kerb lane, 0 by default, which leaves the web
+  parity untouched. Cyclists are vehicles outside the lanes' queues with a sideways offset probed on the ground: the painted cycle lane, a free
+  parking lane or the edge of the road. They do not use cycle paths that are separate from the road; those are not in the traffic graph.
+- **Street races** (`scripts/game/race.gd`): four starts per city, a fixed course each, rivals in the player's class of vehicle. A rival that
+  is wedged for long is put further down the street. No ghosts or time trials.
+- **German** (`lang/de.json`, `scripts/autoload/lang.gd`): the English text is the key. Vehicles in a text are placeholders, `{car}` in English,
+  `{der} {den} {dem} {ein} {einen}` in German. The test `german` lists what has no translation. What stays English: the recorded police radio
+  and the words on the neon signs.
+
 ## Not verified: needs a real machine
 
 Everything so far ran in a container without a graphics card. In this order:
@@ -198,4 +214,4 @@ Everything is on the branch `claude/blissful-mendel-yly3xq`. Start with:
 godot --headless --path godot res://tests/tests.tscn
 ```
 
-It should end with `370 checks, 0 failed`. Then open the editor, press F5 and go through the list above.
+It should end with `401 checks, 0 failed`. Then open the editor, press F5 and go through the list above.

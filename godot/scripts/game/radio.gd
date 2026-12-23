@@ -67,7 +67,7 @@ func switch() -> void:
 	var i := stations.find(station_of(c)) + 1
 	Settings.put("radio", i < stations.size())
 	if i < stations.size(): c.set_meta("station", stations[i])
-	Bus.note.emit("Radio: " + (NAMES[stations[i]] if i < stations.size() else "off"))
+	Bus.note.emit("Radio: " + tr(NAMES[stations[i]] if i < stations.size() else "off"))
 func _tune(id: String) -> void:
 	if id == _tuned: return
 	if _tuned and _shows.has(_tuned):

@@ -148,8 +148,8 @@ func _draw() -> void:
 			b.bg_color = fill; b.border_color = edge; b.set_border_width_all(2); b.set_corner_radius_all(8)
 			draw_style_box(b, k.rect)
 		var fs := 18 if k.text.length() == 1 else 14
-		var t := font.get_string_size(k.text.to_upper(), HORIZONTAL_ALIGNMENT_CENTER, -1, fs)
-		draw_string(font, c + Vector2(-t.x / 2, fs * 0.36), k.text.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color("1b1305") if hot else INK)
+		var t := font.get_string_size(tr(k.text).to_upper(), HORIZONTAL_ALIGNMENT_CENTER, -1, fs)
+		draw_string(font, c + Vector2(-t.x / 2, fs * 0.36), tr(k.text).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color("1b1305") if hot else INK)
 	if _finger >= 0:
 		draw_circle(_base, 56, Color(0.063, 0.071, 0.082, 0.3))
 		draw_arc(_base, 55, 0, TAU, 48, Color(1, 1, 1, 0.35), 2.0, true)

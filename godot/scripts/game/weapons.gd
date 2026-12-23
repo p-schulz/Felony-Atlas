@@ -108,7 +108,7 @@ func next(step := 1) -> void:
 	select(l[posmod(l.find(current) + step, l.size())])
 func label() -> String:
 	var n: int = ammo.get(current, 0)
-	return LIST[current].name + ("" if n < 0 else "  %d" % n)
+	return tr(LIST[current].name) + ("" if n < 0 else "  %d" % n)
 func _spend() -> void:
 	if ammo[current] < 0: return
 	ammo[current] -= 1

@@ -24,19 +24,19 @@ func _process(_dt: float) -> void:
 		var w := minf(460.0, (get_parent() as Control).size.x - 48.0)
 		for c in _col.get_children(): _col.remove_child(c); c.queue_free()
 		var t := Label.new()
-		t.text = q.text; t.uppercase = true
+		t.text = tr(q.text); t.uppercase = true
 		t.add_theme_color_override("font_color", Color("ff9a3a")); t.add_theme_font_size_override("font_size", 14)
 		_col.add_child(t)
 		for i in q.options.size():
 			var b := Button.new()
-			b.text = "%d   %s" % [i + 1, q.options[i]]
+			b.text = "%d   %s" % [i + 1, tr(q.options[i])]
 			b.alignment = HORIZONTAL_ALIGNMENT_LEFT; b.focus_mode = FOCUS_NONE; b.toggle_mode = true
 			b.custom_minimum_size = Vector2(w, 44 if Game.touch else 32); b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			b.pressed.connect(func() -> void: Game.story.choose(i))
 			_col.add_child(b)
 		if q.has("sub"):
 			var l := Label.new()
-			l.text = q.sub; l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; l.custom_minimum_size.x = w
+			l.text = tr(q.sub); l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; l.custom_minimum_size.x = w
 			l.add_theme_color_override("font_color", Hud.MUTED); l.add_theme_font_size_override("font_size", 12)
 			_col.add_child(l)
 	for i in q.options.size(): (_col.get_child(i + 1) as Button).set_pressed_no_signal(i == q.at)

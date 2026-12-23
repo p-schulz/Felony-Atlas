@@ -21,6 +21,10 @@ var sound: Sound
 var radio: Radio
 var crash: Crash
 var tumble := Tumble.new()
+var places: Places
+var race := Race.new()
+var view: OsmAgentView
+var fading: Array[CarBody] = []    # driven into a garage, going out of sight
 var weapons: Weapons
 var story: Story
 var save: SaveGame

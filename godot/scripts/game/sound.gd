@@ -207,7 +207,7 @@ func _assign(p: PlayerBody) -> void:
 		want.append([_dist(p, c.car) - 10.0, "engine_car", c.car])
 	for c in Game.classic.burning + Game.classic.smoking: if c != p.car: want.append([_dist(p, c) - 40.0, "fire", c])
 	if Game.traffic:
-		for c: CarBody in Game.traffic.vehicles_near(p.x, p.y, 60.0): want.append([_dist(p, c), engine_of(c.type), c])
+		for c: CarBody in Game.traffic.vehicles_near(p.x, p.y, 60.0): if c.type != "bicycle": want.append([_dist(p, c), engine_of(c.type), c])
 		for c: CarBody in Game.traffic.rail_near(p.x, p.y, 90.0):
 			var d := _dist(p, c)
 			if c.v > 0.4 or d < 25.0: want.append([d - 15.0, "tram" if c.type == "tram" else "rail", c])

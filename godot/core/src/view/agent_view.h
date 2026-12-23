@@ -41,6 +41,7 @@ public:
 	void signals(const TrafficGraph &T);        // poles and housings, once
 	void finish();                              // after everyone: hands out the lights
 
+	int64_t jacket = 0xff7a1a;                  // of the player
 private:
 	struct Lit { double d2; Mat34 beam, glow, siren; float glow_rgb[3], siren_rgb[3]; bool head, wail; float real[2][LIGHT_STRIDE], wailing[LIGHT_STRIDE]; };
 	std::vector<Lit> lit;

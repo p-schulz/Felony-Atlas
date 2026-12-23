@@ -36,6 +36,21 @@ Dictionary OsmMap::add_tile(const PackedByteArray &glb) {
 	for (const MeshPart &p : parts) {
 		d.grid.add_mesh(p, d.features);
 		d.add_props(p);
+		if (p.material.compare(0, 5, "neon_") == 0) {
+			// neon_WORD_colour, with ~xx for what is no letter or digit.
+			std::string word;
+			for (size_t i = 5, e = p.material.rfind('_'); i < e; i++) if (p.material[i] == '~' && i + 2 < e) { word += char(std::stoi(p.material.substr(i + 1, 2), nullptr, 16)); i += 2; } else word += p.material[i];
+			for (size_t v = 0; v + 11 < p.pos.size(); v += 12) {
+				const float *q = p.pos.data() + v;             // four corners: x, up, -y
+				const double x = (q[0] + q[3] + q[6] + q[9]) / 4, y = -(q[2] + q[5] + q[8] + q[11]) / 4;
+				// From the lower right corner to the left one, seen from the wall.
+				const double tx = q[0] - q[3], ty = -(q[2] - q[5]), l = std::hypot(tx, ty);
+				if (l < 0.1) continue;
+				Dictionary s;
+				s["word"] = String(word.c_str()); s["x"] = x; s["y"] = y; s["h"] = std::min(q[1], q[7]) - 3.1; s["nx"] = ty / l; s["ny"] = -tx / l;
+				shop_signs.push_back(s);
+			}
+		}
 		if (want_areas && one_of(p.group, { "landuse", "landuse_paved", "landcover", "parking_lot", "water" })) {
 			std::vector<float> &A = areas[p.material];
 			for (const uint32_t v : p.idx) { A.push_back(p.pos[v * 3]); A.push_back(p.pos[v * 3 + 2]); }
@@ -336,6 +351,7 @@ void OsmMap::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("lane_count"), &OsmMap::lane_count);
 	ClassDB::bind_method(D_METHOD("near_lane", "x", "y", "r", "named"), &OsmMap::near_lane, DEFVAL(false));
 	ClassDB::bind_method(D_METHOD("lane", "index"), &OsmMap::lane);
+	ClassDB::bind_method(D_METHOD("signs"), &OsmMap::signs);
 	ClassDB::bind_method(D_METHOD("walk_nodes"), &OsmMap::walk_nodes);
 	ClassDB::bind_method(D_METHOD("head_count"), &OsmMap::head_count);
 }

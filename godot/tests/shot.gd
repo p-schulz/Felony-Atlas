@@ -8,6 +8,7 @@ func _ready() -> void:
 	SaveGame.dir = "user://test-worlds/"
 	var a := {}
 	for s in OS.get_cmdline_user_args(): a[s.get_slice("=", 0)] = s.get_slice("=", 1) if "=" in s else "1"
+	Lang.apply(a.get("lang", "en"))
 	Settings.values.xmas = a.has("xmas")
 	Settings.values.time = a.get("time", "day")
 	Settings.values.weather = a.get("weather", "clear")
@@ -37,6 +38,14 @@ func _ready() -> void:
 	if a.has("wet"): main.world.weather.wet = 1.0; main.world.weather.puddles = 0.2
 	if a.has("cover"): main.world.weather.cover = 1.0
 	if a.has("car"): main.use(); main.use()
+	# place=garage | guns | house | race ...: at that door, with a van where one belongs; race also starts.
+	if a.has("place"):
+		var q := Game.places.nearest(a.place)
+		Game.money = 5000
+		Game.player.stand(q.x, q.y, q.h, q.yaw)
+		if a.place in ["garage", "race"]: Game.player.enter(Game.new_car(a.get("type", "car"), q.x, q.y, q.h, q.yaw, 0x3a6ad0, -90)); Game.player.car.hp = 140.0
+		print(q.id, " ", q.word)
+		if a.place == "race": Game.race.start(q, 100)
 	var step := 0.0
 	var n := int(float(a.get("secs", "3")) * 30)
 	for i in n:

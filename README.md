@@ -49,6 +49,10 @@ OpenStreetMap. Start in Stuttgart, or type in the name of your own town and go a
 - **Two wheels, too.** Motorcycles, bicycles and e-scooters. The locals ride e-scooters as well. On the pavement. Towards you.
 - **Nothing is safe on the pavement.** Benches, bins, food stands and bus shelters get shoved aside or go to pieces.
 - **Roads too narrow?** Shrink all cars and people, down to half their size, and drive with room to spare.
+- **Money has a purpose.** Garages repair, repaint and store your cars. Gun shops, clothes, food and safe houses stand where the city's real shops are.
+- **Street races.** Three rivals, open traffic, your best time to beat. In a car, on a motorcycle, or on a bicycle if you must.
+- **Cyclists in traffic.** They keep to the kerb, stop at red and get in your way.
+- **English and German.** Follows your system, or choose in the options.
 - **Odd jobs.** Courier runs, car deliveries and races against the clock for when the story can wait.
 
 ## The story

@@ -19,8 +19,27 @@ bool OsmTraffic::setup(const Ref<OsmMap> &m, const Dictionary &op) {
 	o.focus_x = op.get("focus_x", 0.0); o.focus_y = op.get("focus_y", 0.0); o.focus_r = op.get("focus_r", 0.0);
 	o.size = op.get("size", 1.0);
 	o.motorcycles = op.get("motorcycles", 0.0); o.scooters = op.get("scooters", 0.0);
+	o.bicycles = op.get("bicycles", 0.0);
 	if (!(o.size > 0)) o.size = 1;
-	sim = std::make_unique<TrafficSim>(m->d.graph, o);
+	// parked: x, y, yaw, L, W of what stands beside the lanes.
+	std::unordered_map<int64_t, std::vector<ParkedBox>> stands;
+	const PackedFloat64Array q = op.get("parked", PackedFloat64Array());
+	auto cell = [](double x, double y) { return int64_t(std::floor(x / 8)) * 100003 + int64_t(std::floor(y / 8)); };
+	for (int64_t i = 0; i + 4 < q.size(); i += 5) stands[cell(q[i], q[i + 1])].push_back({ q[i], q[i + 1], q[i + 2], q[i + 3], q[i + 4] });
+	MapData *d = &m->d;
+	sim = std::make_unique<TrafficSim>(d->graph, o, [d, stands, cell](double x, double y, double h) {
+		const double g = d->grid.height(x, y, h, 0.5);
+		if (std::isnan(g) || std::fabs(g - h) > 0.05 || d->grid.blocked(x, y, g, 1.9, 0.8, 0.25)) return false;
+		for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) {
+			const auto it = stands.find(cell(x + i * 8, y + j * 8));
+			if (it == stands.end()) continue;
+			for (const ParkedBox &b : it->second) {
+				const double c = std::cos(b.yaw), s = std::sin(b.yaw), dx = x - b.x, dy = y - b.y;
+				if (std::fabs(dx * c + dy * s) < b.L / 2 + 0.3 && std::fabs(-dx * s + dy * c) < b.W / 2 + 0.3) return false;
+			}
+		}
+		return true;
+	});
 	return true;
 }
 Ref<CarBody> OsmTraffic::body(Vehicle *v) {
@@ -100,6 +119,7 @@ Dictionary OsmTraffic::metrics() const {
 	if (!sim) return o;
 	const auto &m = sim->metrics;
 	o["time"] = sim->t; o["vehicles"] = vehicle_count(); o["peds"] = ped_count(); o["rail"] = rail_count();
+	o["bicycles"] = int(sim->bikes.size());
 	o["spawned"] = m.spawned; o["exited"] = m.exited; o["parked"] = m.parked; o["red_entries"] = m.red_entries; o["ped_crossings"] = m.ped_crossings; o["overlaps"] = m.blocked_overlaps; o["forced"] = m.forced;
 	return o;
 }
@@ -178,6 +198,7 @@ void OsmAgentView::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("set_look", "night", "time", "semantic"), &OsmAgentView::set_look);
 	ClassDB::bind_method(D_METHOD("set_rain", "rain"), &OsmAgentView::set_rain);
 	ClassDB::bind_method(D_METHOD("set_size", "size"), &OsmAgentView::set_size);
+	ClassDB::bind_method(D_METHOD("set_jacket", "rgb"), &OsmAgentView::set_jacket);
 	ClassDB::bind_method(D_METHOD("build_signals", "map"), &OsmAgentView::build_signals);
 	ClassDB::bind_method(D_METHOD("update", "traffic", "alpha", "standing", "extra_cars", "extra_peds"), &OsmAgentView::update);
 	ClassDB::bind_method(D_METHOD("count", "pool"), &OsmAgentView::count);

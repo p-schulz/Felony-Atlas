@@ -14,6 +14,7 @@ var light: bool = OS.has_feature("mobile") or OS.has_feature("web")
 var touch: bool = OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios")
 var values := {
 	"map": "stuttgart-small" if light else "stuttgart",
+	"language": "auto",                             # or "en", "de"
 	"traffic_radius": 150 if light else 250,        # m simulated around the view, 0 the whole map
 	"size": 100,                                    # percent: vehicles and people against the city
 	"time": "day",
@@ -59,12 +60,15 @@ func _init() -> void:
 	if not values.size in SIZES: values.size = 100
 	for k: String in RANGES: values[k] = clampi(values[k], RANGES[k][0], RANGES[k][1])
 	if not values.lighting in ["near", "full"]: values.lighting = "near"
+	if not values.language in ["auto", "en", "de"]: values.language = "auto"
+func _ready() -> void: Lang.apply(values.language)
 
 func get_value(key: String) -> Variant: return values[key]
 
 func put(key: String, value: Variant) -> void:
 	if values[key] == value: return
 	values[key] = value
+	if key == "language": Lang.apply(value)
 	changed.emit(key)
 	if volatile: return
 	var cfg := ConfigFile.new()

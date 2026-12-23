@@ -10,6 +10,7 @@ func _ready() -> void:
 	var a := {}
 	for s in OS.get_cmdline_user_args(): a[s.get_slice("=", 0)] = s.get_slice("=", 1) if "=" in s else "1"
 	Settings.values.time = a.get("time", "day"); Settings.values.weather = a.get("weather", "clear"); Settings.values.xmas = a.has("xmas"); Settings.values.size = int(a.get("scale", "100"))
+	Lang.apply(a.get("lang", "en"))
 	var size: PackedStringArray = str(a.get("size", "800x450")).split("x")
 	get_window().size = Vector2i(int(size[0]), int(size[1]))
 	main = load("res://scenes/main.tscn").instantiate()

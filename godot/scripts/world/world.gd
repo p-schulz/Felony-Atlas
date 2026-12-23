@@ -120,7 +120,7 @@ func load_map(file: String) -> bool:
 			_tiles.add_child(o)
 			if kind == "trees": _trees.append(o)
 		if Time.get_ticks_msec() - t0 > FRAME_BUDGET:
-			progress.emit("Building %s" % m.title, 0.75 * (i + 1) / tiles.size())
+			progress.emit(tr("Building %s") % m.title, 0.75 * (i + 1) / tiles.size())
 			await get_tree().process_frame
 			t0 = Time.get_ticks_msec()
 	progress.emit("Streets and traffic", 0.8)

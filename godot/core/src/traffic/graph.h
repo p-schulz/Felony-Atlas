@@ -20,7 +20,8 @@ struct Path {
 	enum Kind : uint8_t { Other, Lane, Conn } kind = Other;
 	int id = 0;
 	std::vector<float> pts, cum, vc;
-	double len = 0, vmax = 10, stop_s = 0, source = 0;
+	double len = 0, vmax = 10, stop_s = 0, source = 0, width = 3;
+	bool outer = true;                          // the lane at the kerb
 	std::vector<int> next, prev;
 	std::vector<Conflict> conflicts;
 	int src = -1, dst = -1, junction = INT_MIN, rank = 0, sink = 0;

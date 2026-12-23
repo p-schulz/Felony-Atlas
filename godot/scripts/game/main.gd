@@ -23,7 +23,6 @@ var tilt := false
 var cam_h := 40.0
 var pad := Gamepad.new()
 var coasting: Array[Dictionary] = []
-var fading: Array[CarBody] = []
 const SAVE_EVERY := 30.0           # seconds
 var _save_in := SAVE_EVERY
 var frame_ms := 0.0                # script time of the last frame, for measurements
@@ -45,6 +44,9 @@ func _ready() -> void:
 	_fit()
 	view = TrafficView.new()
 	add_child(view)
+	Game.view = view.view
+	Game.places = Places.new()
+	add_child(Game.places)
 	var fx := Effects.new()
 	add_child(fx)
 	Game.fx = fx
@@ -110,7 +112,7 @@ func play_world(id: String) -> void:
 	var q := SaveGame.read(id)
 	if q.is_empty(): menu.failed("This world cannot be read."); return
 	var file := MapPackage.find(q[0].map)
-	if file == "": menu.failed("The city of this world is missing: %s" % q[0].place); return
+	if file == "": menu.failed(tr("The city of this world is missing: %s") % q[0].place); return
 	await play(file, { "seed": q[0].seed, "head": q[0], "state": q[1] })
 	Game.save.write()
 ## Into a city; without options nothing of it is kept.
@@ -160,10 +162,11 @@ func start(options := {}) -> void:
 	Game.money = 0; Game.now = 0.0; Game.paused = false
 	Game.left_hand = world.package.manifest.get("left_hand", false)
 	Game.fx.clear()
-	coasting.clear(); fading.clear()
+	coasting.clear(); Game.fading.clear()
 	Game.classic = null; Game.jobs = null
 	Game.crash = Crash.new()
 	Game.tumble = Tumble.new()
+	Game.race = Race.new()
 	Game.weapons.reset()
 	world.glow = s.get_value("glow"); world.retro = s.get_value("retro")
 	world.doy = XMAS_DOY if s.get_value("xmas") else Daylight.today()
@@ -190,7 +193,9 @@ func start(options := {}) -> void:
 	Game.size = s.get_value("size") / 100.0
 	view.view.set_size(Game.size)
 	Game.traffic = OsmTraffic.new()
-	var ok := Game.traffic.setup(map, { "seed": seed_ if seed_ else 1, "vehicle_density": 1.0, "ped_density": 1.0, "jaywalk": true, "warmup": 20.0, "motorcycles": 0.07, "scooters": 0.09, "focus_x": state.player.x if state.has("player") else at.x, "focus_y": state.player.y if state.has("player") else at.y, "focus_r": float(s.get_value("traffic_radius")), "size": Game.size })
+	var stands := PackedFloat64Array()
+	for q: Dictionary in world.objects.get("parked", []): stands.append_array([q.x, q.y, q.yaw, q.L, q.W])
+	var ok := Game.traffic.setup(map, { "seed": seed_ if seed_ else 1, "vehicle_density": 1.0, "ped_density": 1.0, "jaywalk": true, "warmup": 20.0, "motorcycles": 0.07, "scooters": 0.09, "bicycles": 5.0, "parked": stands, "focus_x": state.player.x if state.has("player") else at.x, "focus_y": state.player.y if state.has("player") else at.y, "focus_r": float(s.get_value("traffic_radius")), "size": Game.size })
 	if not ok: Game.traffic = null
 	view.view.build_signals(map)
 	Game.player = PlayerBody.new(map, at.x, at.y, PI / 2)
@@ -213,6 +218,7 @@ func start(options := {}) -> void:
 	Game.jobs = Jobs.new()
 	Game.jobs.car_delivered.connect(_deliver)
 	Game.story = Story.new()
+	Game.places.setup()
 	Game.weapons.scatter()
 	Game.classic = Classic.new()
 	Game.classic.respawned.connect(func() -> void: if Game.jobs.job.get("kind", "") == "story": Game.jobs.fail("You were stopped."))
@@ -364,7 +370,7 @@ func _setting_changed(key: String) -> void:
 		"lighting": world.set_lights(v)
 		"traffic_radius":
 			if Game.traffic and v == 0: Game.traffic.set_focus(0, 0, 0, 0); Game.traffic.reseed()
-			Bus.note.emit("Traffic simulated %d m around you" % v if v else "Traffic simulated on the whole map")
+			Bus.note.emit(tr("Traffic simulated %d m around you") % v if v else "Traffic simulated on the whole map")
 func _apply_screen() -> void:
 	var m: ShaderMaterial = screen.material
 	screen.visible = not world.semantic and (world.glow or world.retro or Settings.get_value("contrast") != 100 or Settings.get_value("saturation") != 100)
@@ -449,6 +455,7 @@ func use() -> void:
 	if not Game.running or Game.classic.frozen() or Game.tumble.active: return
 	if Game.story.asking: Game.story.choose(Game.story.asking.at); return
 	if Game.jobs.state == "ringing" and Game.jobs.near_booth(): Game.story.pick_up(); return
+	if Game.places.use(): return
 	var p := Game.player
 	if p.mode == PlayerBody.FOOT:
 		var c := nearest_vehicle()
@@ -507,7 +514,7 @@ func _deliver(c: CarBody) -> void:
 	if p.car == c and p.exit(Game.left_hand) == null: p.stand(p.x, p.y, p.h, p.yaw)
 	Game.parked.erase(c)
 	c.lights_off = true; c.out = 0.01
-	fading.append(c)
+	Game.fading.append(c)
 
 func _car_fits(x: float, y: float, yaw: float, l: float, w: float, others: Array[CarBody]) -> float:
 	var p := Game.player
@@ -571,6 +578,7 @@ func advance(dt: float, input: Intent) -> void:
 	Game.now += dt
 	if input == null: input = _read_input(dt)
 	if k.frozen() or menu.visible or Game.tumble.active: input = Intent.new()
+	elif Game.race.holding(): input = Intent.parked()
 	p.before = Vector2(p.vx, p.vy)
 	if p.car: p.car.rider = 2
 	# Substeps keep collisions solid at low frame rates.
@@ -610,14 +618,15 @@ func advance(dt: float, input: Intent) -> void:
 	Game.sound.impacts(p)
 	p.impacts.clear()
 	Game.jobs.update(dt)
+	Game.places.update()
 	Game.sound.update(dt, input, menu.visible)
 	Game.radio.update(dt, menu.visible)
 	p.landed = 0.0
 	Game.blood.update(dt)
 	if Settings.get_value("blood"): Game.blood.tyres(dt)
-	for c: CarBody in fading.duplicate():
+	for c: CarBody in Game.fading.duplicate():
 		c.out += dt
-		if c.out >= 1.2: fading.erase(c)
+		if c.out >= 1.2: Game.fading.erase(c)
 	world.step(dt)
 	_camera(dt)
 	_draw_agents()
@@ -628,13 +637,14 @@ func advance(dt: float, input: Intent) -> void:
 		if Game.touch:
 			var phone := Game.jobs.state == "ringing" and Game.jobs.near_booth()
 			var car := p.mode == PlayerBody.CAR
-			touch.sync(car, "Exit" if car else ("Answer" if phone else "Enter"), car or phone or nearest_vehicle() != null, k.on, car and p.car.type == "tank")
+			var door := not Game.places.here().is_empty()
+			touch.sync(car, "Exit" if car else ("Answer" if phone else "Enter"), car or phone or door or nearest_vehicle() != null, k.on, car and p.car.type == "tank")
 	_arrow()
 
 func _draw_agents() -> void:
 	var p := Game.player
 	var k := Game.classic
-	var cars: Array[CarBody] = fading.duplicate()
+	var cars: Array[CarBody] = Game.fading.duplicate()
 	var peds: Array[PedBody] = []
 	for u in k.police + k.others:
 		if u.car: cars.append(u.car)

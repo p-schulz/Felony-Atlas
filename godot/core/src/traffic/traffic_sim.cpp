@@ -2,12 +2,13 @@
 
 namespace osmcore {
 
-const VehicleType VEHICLE_TYPES[5] = {
+const VehicleType VEHICLE_TYPES[6] = {
 	{ 4.3, 4.9, 1.8, 1.45, 1.7, 2.4, 1.15, 2.0 },
 	{ 5.1, 5.6, 2.0, 2.05, 1.4, 2.4, 1.3, 2.0 },
 	{ 12, 12, 2.55, 3.1, 1.0, 2.0, 1.5, 2.5 },
 	{ 8.6, 9.4, 2.5, 3.4, 0.9, 2.0, 1.6, 2.5 },
 	{ 2.1, 2.2, 0.8, 1.15, 2.4, 2.8, 1.1, 2.0 },
+	{ 1.7, 1.8, 0.6, 1.05, 1.0, 2.4, 0.9, 1.0 },
 };
 const uint32_t CAR_COLOURS[10] = { 0xe8e8e8, 0x1d1f22, 0x9aa0a6, 0x5b6168, 0x2c4a7a, 0x8c1c1c, 0xd8d2c4, 0x3a5a40, 0x6b4f3a, 0x1f6fb2 };
 
@@ -36,7 +37,7 @@ template <class T> void bury(std::vector<std::unique_ptr<T>> &store, std::vector
 
 } // namespace
 
-TrafficSim::TrafficSim(const TrafficGraph &g, const SimOptions &opts) : T(g), o(opts), P(g.paths) {
+TrafficSim::TrafficSim(const TrafficGraph &g, const SimOptions &opts, std::function<bool(double, double, double)> ground) : T(g), o(opts), rideable(std::move(ground)), P(g.paths) {
 	for (const WalkLink &l : T.ped_links) if (l.cw < 0) walk_len += l.len;
 	for (const Path &p : P) if (p.source > 0) sources.push_back(p.id);
 	lane_smp.resize(P.size());
@@ -50,7 +51,7 @@ void TrafficSim::reset() {
 	refocus = false;
 	rng = Mulberry32(uint32_t(o.seed * 9973 + 17));
 	t = 0; acc = 0; next_id = 1; seq = 0; idle = 0; desperate = false;
-	vehicles.clear(); peds.clear(); veh_store.clear(); ped_store.clear(); dead_v.clear(); dead_p.clear();
+	vehicles.clear(); bikes.clear(); bike_acc = 0; peds.clear(); veh_store.clear(); ped_store.clear(); dead_v.clear(); dead_p.clear();
 	occ.assign(P.size(), {});
 	claims.assign(P.size(), {});
 	for (const Path &p : P) if (p.kind == Path::Conn) claims[p.id].resize(p.conflicts.size());
@@ -74,7 +75,7 @@ void TrafficSim::reset() {
 	rail.reset();
 	if (o.vehicles && !T.rail.links.empty()) rail = std::make_unique<RailSim>(T.rail, o.seed, o.vehicle_density);
 	ext_all = external;
-	if (o.vehicles) seed_vehicles();
+	if (o.vehicles) { seed_vehicles(); refill_bikes(true); }
 	// Seeded road vehicles standing where a seeded train is (on a level crossing) go.
 	if (rail) {
 		rail->update_cars();
@@ -137,7 +138,8 @@ void TrafficSim::tick() {
 		ext_all = external;
 		if (rail) ext_all.insert(ext_all.end(), rail->obstacles.begin(), rail->obstacles.end());
 		spawn_vehicles();
-		for (Vehicle *v : vehicles) decide(v);
+		if (o.bicycles > 0 && (bike_acc += DT) >= 0.5) { bike_acc = 0; refill_bikes(false); }
+		for (Vehicle *v : vehicles) if (v->type == VType::Bicycle) decide_bike(v); else decide(v);
 		for (Vehicle *v : std::vector<Vehicle *>(vehicles)) move(v);
 	}
 	if (o.peds) step_peds();
@@ -157,7 +159,7 @@ void TrafficSim::set_focus(double x, double y, double r, double r_in) {
 	has_focus = true;
 	if (built) refocus = true;                 // not while constructing: reset() seeds the disc
 }
-void TrafficSim::reseed() { if (o.vehicles) seed_vehicles(); if (o.peds) seed_peds(); }
+void TrafficSim::reseed() { if (o.vehicles) { seed_vehicles(); refill_bikes(true); } if (o.peds) seed_peds(); }
 bool TrafficSim::in_focus(double x, double y, bool band) const {
 	if (!has_focus) return true;
 	const double d2 = sq(x - F.x) + sq(y - F.y);
@@ -331,6 +333,7 @@ void TrafficSim::remove_vehicle(Vehicle *v) {
 	v->held.clear();
 	drop(occ[v->link], v);
 	drop(vehicles, v);
+	if (v->type == VType::Bicycle) drop(bikes, v);
 	bury(veh_store, dead_v, v);
 }
 Vehicle *TrafficSim::find_vehicle(int id) const { for (Vehicle *v : vehicles) if (v->id == id) return v; return nullptr; }
@@ -542,46 +545,53 @@ void TrafficSim::unclaim(const Vehicle::Claim &h, Vehicle *v) { drop(claims[h.p]
 double TrafficSim::external_gap(const Vehicle *v, double look) const {
 	double best = INF;
 	std::vector<double> pts;
-	for (const Obstacle &b : ext_all) {
-		if (std::fabs(b.x - v->x) > look + 15 || std::fabs(b.y - v->y) > look + 15) continue;
-		if (b.has_h && std::fabs(b.h - v->h) > 3) continue;
-		const double c = std::cos(b.yaw), s = std::sin(b.yaw);
-		// A closed level crossing does not hold vehicles that are already on it.
-		if (b.gate && std::fabs((v->x - b.x) * s - (v->y - b.y) * c) < b.W / 2 + v->L / 2 - 0.3 && std::fabs((v->x - b.x) * c + (v->y - b.y) * s) < b.L / 2 + v->W) continue;
-		// An oncoming tram on street track passes alongside unless the vehicle is on the track.
-		if (b.rail && std::cos(b.yaw - v->yaw) < -0.5 && std::fabs((v->x - b.x) * s - (v->y - b.y) * c) > 0.9) continue;
-		// Sample points over the outline (every ~1.5 m along long obstacles).
-		const double l = b.L / 2, w = b.W / 2;
-		const int nA = std::max(3, int(std::ceil(b.L / 1.5)) + 1), nB = std::max(3, int(std::ceil(b.W / 1.5)) + 1);
-		pts.clear();
-		for (int i = 0; i < nA; i++) for (int j = 0; j < nB; j++) {
-			if (i > 0 && i < nA - 1 && j > 0 && j < nB - 1 && j != (nB >> 1)) continue;
-			const double a = -l + (2 * l * i) / (nA - 1), q = -w + (2 * w * j) / (nB - 1);
-			pts.push_back(b.x + a * c - q * s); pts.push_back(b.y + a * s + q * c);
-		}
-		double base = -v->s;
-		for (int k = -1; k < int(v->route.size()) && base < look; k++) {
-			const Path &X = P[k < 0 ? v->link : v->route[k]];
-			const auto &Q = X.pts; const auto &cum = X.cum;
-			for (size_t i = 0; i + 1 < cum.size(); i++) {
-				const double s0 = base + cum[i];
-				if (s0 > look) break;
-				if (base + cum[i + 1] < 0) continue;
-				const double ax = Q[i * 3], ay = Q[i * 3 + 1], dx = Q[i * 3 + 3] - ax, dy = Q[i * 3 + 4] - ay;
-				double l2 = dx * dx + dy * dy;
-				if (l2 == 0) l2 = 1e-9;
-				for (size_t m = 0; m < pts.size(); m += 2) {
-					const double tt = std::max(0.0, std::min(1.0, ((pts[m] - ax) * dx + (pts[m + 1] - ay) * dy) / l2));
-					const double qx = ax + dx * tt - pts[m], qy = ay + dy * tt - pts[m + 1];
-					if (qx * qx + qy * qy > sq(v->W / 2 + 0.35)) continue;
-					const double along = s0 + tt * std::sqrt(l2);
-					if (along > 0.2 && along < best) best = along;
-				}
-			}
-			base += X.len;
-		}
-	}
+	for (const Obstacle &b : ext_all) best = std::min(best, path_gap(v, b, look, v->lat, v->W / 2 + 0.35, pts));
 	return best - 0.2;
+}
+// The way along the path to one obstacle that comes within `reach` of it; side: how far right
+// of the path the vehicle keeps. pts: scratch.
+double TrafficSim::path_gap(const Vehicle *v, const Obstacle &b, double look, double side, double reach, std::vector<double> &pts) const {
+	double best = INF;
+	if (std::fabs(b.x - v->x) > look + 15 || std::fabs(b.y - v->y) > look + 15) return best;
+	if (b.has_h && std::fabs(b.h - v->h) > 3) return best;
+	const double c = std::cos(b.yaw), s = std::sin(b.yaw);
+	// A closed level crossing does not hold vehicles that are already on it.
+	if (b.gate && std::fabs((v->x - b.x) * s - (v->y - b.y) * c) < b.W / 2 + v->L / 2 - 0.3 && std::fabs((v->x - b.x) * c + (v->y - b.y) * s) < b.L / 2 + v->W) return best;
+	// An oncoming tram on street track passes alongside unless the vehicle is on the track.
+	if (b.rail && std::cos(b.yaw - v->yaw) < -0.5 && std::fabs((v->x - b.x) * s - (v->y - b.y) * c) > 0.9) return best;
+	// Sample points over the outline (every ~1.5 m along long obstacles).
+	const double l = b.L / 2, w = b.W / 2;
+	const int nA = std::max(3, int(std::ceil(b.L / 1.5)) + 1), nB = std::max(3, int(std::ceil(b.W / 1.5)) + 1);
+	pts.clear();
+	for (int i = 0; i < nA; i++) for (int j = 0; j < nB; j++) {
+		if (i > 0 && i < nA - 1 && j > 0 && j < nB - 1 && j != (nB >> 1)) continue;
+		const double a = -l + (2 * l * i) / (nA - 1), q = -w + (2 * w * j) / (nB - 1);
+		pts.push_back(b.x + a * c - q * s); pts.push_back(b.y + a * s + q * c);
+	}
+	double base = -v->s;
+	for (int k = -1; k < int(v->route.size()) && base < look; k++) {
+		const Path &X = P[k < 0 ? v->link : v->route[k]];
+		const auto &Q = X.pts; const auto &cum = X.cum;
+		for (size_t i = 0; i + 1 < cum.size(); i++) {
+			const double s0 = base + cum[i];
+			if (s0 > look) break;
+			if (base + cum[i + 1] < 0) continue;
+			double ax = Q[i * 3], ay = Q[i * 3 + 1];
+			const double dx = Q[i * 3 + 3] - ax, dy = Q[i * 3 + 4] - ay;
+			double l2 = dx * dx + dy * dy;
+			if (l2 == 0) l2 = 1e-9;
+			if (side != 0) { const double u = side / std::sqrt(l2); ax += dy * u; ay -= dx * u; }
+			for (size_t m = 0; m < pts.size(); m += 2) {
+				const double tt = std::max(0.0, std::min(1.0, ((pts[m] - ax) * dx + (pts[m + 1] - ay) * dy) / l2));
+				const double qx = ax + dx * tt - pts[m], qy = ay + dy * tt - pts[m + 1];
+				if (qx * qx + qy * qy > sq(reach)) continue;
+				const double along = s0 + tt * std::sqrt(l2);
+				if (along > 0.2 && along < best) best = along;
+			}
+		}
+		base += X.len;
+	}
+	return best;
 }
 
 // Physical safety: a zone ahead that another vehicle's body is in (whatever the claims say).
@@ -635,7 +645,7 @@ TrafficSim::Decision TrafficSim::try_enter(Vehicle *v, const Path &C, double d_s
 	const bool relaxed = v->wait > 25;
 	desperate = is_desperate(v);          // gridlock breaker: standing claim holders are ignored
 	// Do not block the box: room behind the last vehicle on the way out.
-	if (!ent && d_start > 0 && C.has_junction() && P[C.src].has_junction() && exit_space(v, C) < v->L + 3) {
+	if (!ent && v->type != VType::Bicycle && d_start > 0 && C.has_junction() && P[C.src].has_junction() && exit_space(v, C) < v->L + 3) {
 		// Blocked exit for a while: try another turn at this junction.
 		if (v->wait > 8 && route0(v) == C.id && t - v->rerouted > 15) v->reroute = C.id;
 		return { false, -1, "box" };
@@ -802,6 +812,7 @@ void TrafficSim::decide(Vehicle *v) {
 		base += X.len;
 	}
 	if (!ext_all.empty()) { const double g = external_gap(v, look); if (g < gap) { gap = g; vl = 0; } }
+	if (!bikes.empty() || v->lat != 0) pass_bikes(v, look, gap, vl);
 	if (!v->held.empty()) stop_at(std::max(0.0, hold_back(v)), "holdback");
 	{ const double oc = occupied(v, look); if (oc < stop) { why = "occupied"; stop = std::max(0.0, oc); } }
 	// Held up well before a junction (crosswalk, queue): give the claims back for now.
@@ -848,7 +859,7 @@ void TrafficSim::move(Vehicle *v) {
 			remove_vehicle(v);
 			return;
 		}
-		drop(occ[v->link], v);
+		if (v->type != VType::Bicycle) drop(occ[v->link], v);
 		v->s -= X.len;
 		v->back.insert(v->back.begin(), v->link);
 		if (v->back.size() > 3) v->back.pop_back();
@@ -857,7 +868,7 @@ void TrafficSim::move(Vehicle *v) {
 		if (X.kind == Path::Conn) v->ent.erase(std::remove_if(v->ent.begin(), v->ent.end(), [&](const Vehicle::Entry &e) { return e.c == X.id; }), v->ent.end());
 		if (v->stopped == X.id) v->stopped = -1;
 		v->link = v->route.front(); v->route.erase(v->route.begin());
-		occ[v->link].push_back(v);
+		if (v->type != VType::Bicycle) occ[v->link].push_back(v);
 		if (v->route.size() < 3) plan(v);
 	}
 	// Parking at an interior dead end: fade out once stopped near the end of the trip.
@@ -870,12 +881,176 @@ void TrafficSim::move(Vehicle *v) {
 			if (v->out > 1.2) { metrics.parked++; remove_vehicle(v); return; }
 		}
 	}
+	if (v->lat != v->lat_to) { const double most = (0.15 + 0.12 * v->v) * DT; v->lat += std::max(-most, std::min(most, v->lat_to - v->lat)); }
+	v->gait += v->type == VType::Bicycle && v->a > -0.3 ? ds * 3 : 0;
 	// Release claims behind the rear.
 	const double rear = v->odo - v->L;
 	for (size_t i = v->held.size(); i-- > 0;) if (rear > v->held[i].end + 0.3) { unclaim(v->held[i], v); v->held.erase(v->held.begin() + i); }
 	// Stuck behind a gridlock for a long time: give up the junction claims and vanish.
 	if (v->wait > 150) { metrics.forced++; remove_vehicle(v); return; }
 	pose(v);
+}
+
+// ---------- cyclists ----------
+// They ride at the kerb, or in the cycle lane or the empty parking lane beside the traffic, pass
+// queues there and are passed. Signals, crosswalks and junction claims hold for them too, but
+// they stay out of the lanes' queues. Everything here is off without SimOptions::bicycles.
+double TrafficSim::bike_lat(const Vehicle *v, double ahead) {
+	if (kerb.empty()) kerb.resize(P.size());
+	double s = v->s + ahead;
+	int id = v->link;
+	for (size_t k = 0; s > P[id].len && k < v->route.size(); k++) { s -= P[id].len; id = v->route[k]; }
+	const Path &X = P[id];
+	const double sign = T.left_hand ? -1 : 1;
+	if (X.kind != Path::Lane) return sign * (X.turn == 'R' ? 0.8 : 1.2);
+	auto &K = kerb[id];
+	if (K.empty()) {
+		const int n = std::max(2, int(X.len / 3) + 1);
+		std::vector<float> raw(n);
+		PathPoint a;
+		for (int i = 0; i < n; i++) {
+			const double most = X.width / 2;
+			double q = X.outer ? most - 0.4 : 0.5;
+			pos_at(X.pts, X.cum, X.len * i / (n - 1), a);
+			// Outward from the middle: parked cars may reach into the lane.
+			if (X.outer && rideable) q = 0;
+			if (X.outer && rideable) for (double e = 0.1; e < most + 1.7; e += 0.2) {
+				if (!rideable(a.x + a.ty * sign * (e + 0.3), a.y - a.tx * sign * (e + 0.3), a.h)) break;
+				q = std::max(0.0, e - 0.1);
+			}
+			raw[i] = float(q);
+		}
+		// No weaving in and out between parked cars.
+		K.resize(n);
+		for (int i = 0; i < n; i++) { float m = raw[i]; for (int j = std::max(0, i - 5); j <= std::min(n - 1, i + 5); j++) m = std::min(m, raw[j]); K[i] = m; }
+	}
+	return sign * K[std::min(int(K.size()) - 1, std::max(0, int(s / X.len * (K.size() - 1) + 0.5)))];
+}
+Vehicle *TrafficSim::make_bike(int link, double s) {
+	Vehicle *v = make_vehicle(VType::Bicycle, link, s);
+	drop(occ[link], v);
+	bikes.push_back(v);
+	v->rider = 1; v->f = 0.75 + 0.5 * rng();
+	v->v = std::min(4.0, std::sqrt(4 * std::max(0.0, P[link].stop_s - s - 1)));
+	v->lat = v->lat_to = bike_lat(v, 0);
+	pose(v); v->settle();
+	return v;
+}
+// Seeding fills the disc (or the map); later newcomers appear at its rim or at the map's edge.
+void TrafficSim::refill_bikes(bool seeding) {
+	if (o.bicycles <= 0) return;
+	struct At { int link; double s; };
+	std::vector<At> spots;
+	double metres = 0;
+	for (const Path &L : P) {
+		if (L.kind != Path::Lane || !L.outer || L.rank >= 9 || L.len < 12 || (has_focus && !lane_near(L))) continue;
+		if (!has_focus && !seeding) { metres += L.len; if (L.source > 0) spots.push_back({ L.id, 2.5 }); continue; }
+		const LaneSamples &S = lane_samples(L);
+		for (size_t i = 0; i < S.pts.size(); i += 3) {
+			const double d2 = sq(S.pts[i] - F.x) + sq(S.pts[i + 1] - F.y);
+			if (has_focus && d2 > F.r * F.r) continue;
+			metres += S.step;
+			if (S.pts[i + 2] > 4 && S.pts[i + 2] < L.len - 6 && (seeding || d2 >= F.r_in * F.r_in)) spots.push_back({ L.id, S.pts[i + 2] });
+		}
+	}
+	const int want = std::min(150, int(jround(metres / 1000 * o.bicycles)));
+	for (int tries = seeding ? want * 3 : 2; tries > 0 && int(bikes.size()) < want && !spots.empty(); tries--) {
+		const At a = spots[size_t(rng() * spots.size())];
+		PathPoint q;
+		pos_at(P[a.link].pts, P[a.link].cum, a.s, q);
+		bool free = true;
+		for (const Vehicle *u : vehicles) if (std::fabs(u->x - q.x) < 7 && std::fabs(u->y - q.y) < 7) { free = false; break; }
+		for (const Obstacle &b : ext_all) if (std::fabs(b.x - q.x) < b.L / 2 + 3 && std::fabs(b.y - q.y) < b.L / 2 + 3) { free = false; break; }
+		if (free) make_bike(a.link, a.s);
+	}
+}
+void TrafficSim::decide_bike(Vehicle *v) {
+	const VehicleType &ty = *v->ty;
+	if (v->route.size() < 3) plan(v);
+	const double look = 26;
+	double base = -v->s, stop = INF, gap = INF, vl = 0, v_allow = 5.4 * v->f;
+	bool prev_turn = false;
+	auto stop_at = [&](double d) { stop = std::min(stop, std::max(d, 0.0)); };
+	for (int k = -1; k < int(v->route.size()) && base < look; k++) {
+		const Path &X = P[k < 0 ? v->link : v->route[k]];
+		const Path *next = k + 1 < int(v->route.size()) ? &P[v->route[k + 1]] : nullptr;
+		for (size_t i = 0; i < X.vc.size(); i++) {
+			const double d = base + X.cum[i];
+			if (d > look) break;
+			if (d >= -v->L) v_allow = std::min(v_allow, std::sqrt(sq(X.vc[i] * 0.8) + 2 * std::max(0.0, d)));
+		}
+		if (X.kind == Path::Lane) {
+			for (size_t i = 0; i < X.stops.size(); i++) { const double d = base + X.stops[i].s; if (d > -1.5 && d < look && sig_stop(v, X.stops[i].ref, d, X.id * 16 + int(i))) stop_at(d); }
+			for (const LaneCrosswalk &c : X.cws) { const double d = base + c.s - c.w / 2 - 1.0; if (d > -0.8 && d < look && cw_blocked(v, c, d, k >= 0 ? prev_turn : v->turned_in)) stop_at(d); }
+			if (next && next->kind == Path::Conn) {
+				const double d = base + X.stop_s, d_start = base + X.len;
+				const Vehicle::Entry *en = v->entry(next->id);
+				if (d < look && (d > -1.5 || !en)) {
+					if (d > -1.5 && X.sig.ok() && sig_stop(v, X.sig, d, X.id * 16 + 15)) stop_at(d);
+					else if ((en ? en->k : -1) < int(next->zorder.size()) && d < v->v * v->v / 3 + 5) {
+						const Decision r = try_enter(v, *next, d_start);
+						if (!r.ok) stop_at(r.wait_s < 0 ? d : d_start + r.wait_s);
+					}
+				}
+			}
+		} else if (const Vehicle::Entry *en = v->entry(X.id); en && en->k < int(X.zorder.size())) {
+			const Decision r = try_enter(v, X, base);
+			if (!r.ok) stop_at(r.wait_s < 0 ? base : base + r.wait_s);
+		}
+		prev_turn = X.kind == Path::Conn && X.turn != 'S';
+		base += X.len;
+	}
+	if (!v->held.empty()) stop_at(hold_back(v));
+	// Whatever stands or moves in the way; after a while they squeeze past other traffic.
+	std::vector<double> pts;
+	auto see = [&](const Obstacle &b, double speed) { const double g = path_gap(v, b, look, v->lat, v->W / 2 + 0.2, pts) - 0.2; if (g < gap) { gap = g; vl = speed; } };
+	for (const Obstacle &b : ext_all) see(b, 0);
+	if (v->wait < 5) for (const Vehicle *u : vehicles) {
+		if (u == v || std::fabs(u->x - v->x) > look + 8 || std::fabs(u->y - v->y) > look + 8) continue;
+		Obstacle b;
+		b.x = u->x; b.y = u->y; b.h = u->h; b.yaw = u->yaw; b.L = u->L; b.W = u->W;
+		see(b, std::max(0.0, u->v * std::cos(u->yaw - v->yaw)));
+	}
+	const double v0 = std::max(0.5, v_allow), free = 1 - std::pow(v->v / v0, 4);
+	auto s_star = [&](double s0, double dv) { return s0 + std::max(0.0, v->v * ty.T + (v->v * dv) / (2 * std::sqrt(ty.a * ty.b))); };
+	double a = ty.a * free;
+	if (gap < INF) a = std::min(a, ty.a * (free - sq(s_star(0.7, v->v - vl) / std::max(gap, 0.05))));
+	if (stop < INF) a = std::min(a, ty.a * (free - sq(s_star(0.9, v->v) / std::max(stop + 0.5, 0.05))));
+	v->a = std::max(-6.0, std::min(a, ty.a));
+	v->gap_lead = gap;
+	v->brake = v->a < -0.6 ? 1 : 0;
+	v->lat_to = bike_lat(v, 4 + v->v);
+}
+// A driver behind a cyclist: past them if there is room, a little to the other side of the lane
+// if nobody comes, else behind them.
+void TrafficSim::pass_bikes(Vehicle *v, double look, double &gap, double &vl) {
+	const double c = std::cos(v->yaw), s = std::sin(v->yaw), sign = T.left_hand ? -1 : 1;
+	double swing = 0;
+	std::vector<double> pts;
+	for (const Vehicle *u : bikes) {
+		if (std::fabs(u->x - v->x) > look + 5 || std::fabs(u->y - v->y) > look + 5) continue;
+		const double dx = u->x - v->x, dy = u->y - v->y, along = dx * c + dy * s;
+		if (along < -v->L / 2 - 2) continue;
+		const bool same = std::cos(u->yaw - v->yaw) > 0.8;
+		Obstacle b;
+		b.x = u->x; b.y = u->y; b.h = u->h; b.yaw = u->yaw; b.L = u->L; b.W = 0.5;
+		const double reach = v->W / 2 + 0.15;
+		// Where the cyclist is against the middle of the lane, and how far that is too close.
+		const double need = same ? reach + 0.4 - (dx * s - dy * c + v->lat) * sign : INF;
+		if (same && along < 16 && need > 0 && need < 1.5) {
+			bool clear = true;
+			for (const Vehicle *w : vehicles) {
+				const double ex = w->x - v->x, ey = w->y - v->y, a2 = ex * c + ey * s, q = (ex * s - ey * c) * sign;
+				if (w != v && std::cos(w->yaw - v->yaw) < 0.3 && a2 > -4 && a2 < 14 + v->v * 4 && q < 0.5 && q > -5) { clear = false; break; }
+			}
+			if (clear || v->wait > 6) swing = std::max(swing, need);
+		}
+		const double g = path_gap(v, b, look, -swing * sign, reach, pts) - 0.2;
+		if (g < gap && !(v->wait > 8)) { gap = g; vl = same ? u->v : 0; }
+		// Not beside them yet: slow down until the swing has happened.
+		if (swing > 0 && along > 0 && std::fabs(v->lat + swing * sign) > 0.35) { const double g2 = along - v->L / 2 - u->L / 2; if (g2 > 0 && g2 < gap) { gap = g2; vl = u->v; } }
+	}
+	v->lat_to = -swing * sign;
 }
 
 // Pose from the front and rear points (rear may be on previous links).
@@ -891,6 +1066,7 @@ void TrafficSim::pose(Vehicle *v) {
 	v->settle();
 	v->x = (a.x + b.x) / 2; v->y = (a.y + b.y) / 2; v->h = (a.h + b.h) / 2;
 	const double dx = a.x - b.x, dy = a.y - b.y, l = jhypot(dx, dy);
+	if (v->lat != 0 && l > 0.1) { v->x += dy / l * v->lat; v->y -= dx / l * v->lat; }
 	v->yaw = l > 0.1 ? std::atan2(dy, dx) : std::atan2(a.ty, a.tx);
 	v->pitch = l > 0.1 ? std::atan2(a.h - b.h, l) : 0;
 	if (v->age == 0 || std::fabs(v->yaw - v->pyaw) > 3) v->settle();

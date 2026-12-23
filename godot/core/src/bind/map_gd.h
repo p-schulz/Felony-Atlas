@@ -25,7 +25,7 @@ class OsmMap : public godot::RefCounted {
 public:
 	MapData d;
 
-	void begin(double half) { d.begin(half); poles.clear(); pole_of.clear(); areas.clear(); want_areas = false; }
+	void begin(double half) { d.begin(half); poles.clear(); pole_of.clear(); areas.clear(); want_areas = false; shop_signs = godot::Array(); }
 	// The look table of assets/textures/materials.json: name -> { index, pass (0 solid, 1 cut,
 	// 2 blend), su, sv (tiles per metre), unit, rect }, and the class index per group.
 	void set_materials(const godot::Dictionary &materials, const godot::Dictionary &groups);
@@ -68,6 +68,10 @@ public:
 	bool nav_clear(double ax, double ay, double bx, double by) const { return d.nav.clear(ax, ay, bx, by); }
 	bool nav_free(double x, double y) const { const int k = d.nav.cell_of(x, y); return k >= 0 && d.nav.cost[k] > 0; }
 
+	// Shop signs, as the generator writes them on the walls: { word, x, y, h, nx, ny } per sign, on
+	// the ground below it, with the way out of the wall.
+	godot::Array signs() const { return shop_signs; }
+
 	// Streets.
 	int lane_count() const { return int(d.lanes.size()); }
 	int near_lane(double x, double y, double r, bool named) const { return d.near_lane(x, y, r, named); }
@@ -87,6 +91,7 @@ private:
 	std::vector<Pole> poles;
 	std::unordered_map<int, std::vector<int>> pole_of;
 	void cut(int feature, const godot::Vector3 &hole, const std::function<bool(double, double)> &take, Soup &out);
+	godot::Array shop_signs;
 	godot::PackedInt32Array hit;
 	bool want_areas = false;
 	std::unordered_map<std::string, std::vector<float>> areas;

@@ -62,11 +62,11 @@ func odd_job(kind: String, well: bool) -> void:
 	var before := available()
 	earn(f, 1 if well else -1)
 	_save()
-	var text := "%s %+d" % [data.factions[f].name, 1 if well else -1]
-	for m in available(): if m not in before and Game.classic.on: text += " · new call: " + m.title
+	var text := "%s %+d" % [tr(data.factions[f].name), 1 if well else -1]
+	for m in available(): if m not in before and Game.classic.on: text += " · " + tr("new call: %s") % tr(m.title)
 	Bus.note.emit(text)
 func standing() -> String:
-	return " · ".join(data.factions.keys().map(func(f: String) -> String: return "%s %+d" % [data.factions[f].name, rep[f]]))
+	return " · ".join(data.factions.keys().map(func(f: String) -> String: return "%s %+d" % [tr(data.factions[f].name), rep[f]]))
 
 # ---------- the phone ----------
 ## Someone picks up: who wants something, or an odd job.
@@ -77,8 +77,8 @@ func pick_up() -> void:
 	# The main story first, so that side missions cannot crowd it out.
 	var main := list.filter(func(m: Dictionary) -> bool: return not m.get("optional", false))
 	list = (main + list.filter(func(m: Dictionary) -> bool: return m.get("optional", false))).slice(0, 3)
-	var names: Array = list.map(func(m: Dictionary) -> String: return "%s: %s" % [character(m.giver)[0], m.title])
-	if wish: names.append("Odd job for %s · standing %d of %d for \"%s\"" % [data.factions[wish.f].name, rep[wish.f], int(wish.m.min[wish.f]), wish.m.title])
+	var names: Array = list.map(func(m: Dictionary) -> String: return "%s: %s" % [tr(character(m.giver)[0]), tr(m.title)])
+	if wish: names.append(tr("Odd job for %s · standing %d of %d for \"%s\"") % [tr(data.factions[wish.f].name), rep[wish.f], int(wish.m.min[wish.f]), tr(wish.m.title)])
 	names.append("Odd jobs")
 	ask("Who is calling?", names, func(i: int) -> void:
 		if i < list.size(): start(list[i])
@@ -103,13 +103,13 @@ func start(m: Dictionary) -> bool:
 	var first: Dictionary = j.job.steps[0]
 	if not _begin(first): j.job = {}; Bus.note.emit("The line went dead. Try again."); return false
 	j.count += 1; j.state = "active"
-	Bus.banner.emit(m.title, "Act %d · %s" % [m.act, data.acts[int(m.act) - 1]], "")
+	Bus.banner.emit(m.title, tr("Act %d · %s") % [m.act, tr(data.acts[int(m.act) - 1])], "")
 	_say(m.intro, first, true)
 	return true
 func _fill(t: String, s: Dictionary) -> String:
-	var out := t
-	if "{at}" in t: out = out.replace("{at}", Game.jobs.on(s.x, s.y))
-	if s.get("target"): out = out.replace("{car}", "%s %s" % [Jobs.color_name(s.target.color), s.target.type])
+	var out := tr(t)
+	if "{at}" in out: out = out.replace("{at}", Game.jobs.on(s.x, s.y))
+	if s.get("target"): out = Lang.vehicle(out, s.target.color, s.target.type)
 	return out
 func _say(lines: Array, s: Dictionary, replace := false) -> void:
 	if lines: Bus.said.emit(lines.map(func(l: Array) -> Dictionary: return { "who": l[0], "text": _fill(l[1], s) }), replace)
@@ -207,7 +207,7 @@ func target() -> Dictionary:
 		"take_out", "survive":
 			out.color = COLORS.foe
 			var n := _alive()
-			if n: out.label += " · %d left" % n
+			if n: out.label += " · " + tr("%d left") % n
 			var best := INF
 			for u in _foes:
 				var d := Vector2(u.officer.x - Game.player.x, u.officer.y - Game.player.y).length() if u.officer else INF
@@ -295,11 +295,11 @@ func _complete() -> void:
 	var words: Array[String] = []
 	for f: String in job.rep:
 		var n := int(job.rep[f])
-		if n: earn(f, n); words.append("%s %+d" % [data.factions[f].name, n])
+		if n: earn(f, n); words.append("%s %+d" % [tr(data.factions[f].name), n])
 	for id: String in m.get("give", {}):
 		if id == "vest": Game.classic.armour = 100.0
 		elif id == "medkit": Game.classic.health = 100.0
-		else: Game.weapons.give(id, int(m.give[id])); words.append(Weapons.LIST[id].name)
+		else: Game.weapons.give(id, int(m.give[id])); words.append(tr(Weapons.LIST[id].name))
 	Game.money += job.reward; j.done += 1
 	Bus.banner.emit("Mission complete", "+%s   %s" % [Game.money_text(job.reward), " · ".join(words)], "good")
 	_say(job.outro, job.steps[job.i], true)

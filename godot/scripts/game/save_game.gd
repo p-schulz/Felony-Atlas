@@ -110,6 +110,12 @@ static func _pack(c: CarBody) -> Dictionary:
 	for k in SIZED: o[k] /= Game.size       # kept at full size: the setting may change
 	return o
 
+static func unpack(o: Dictionary, id: int) -> CarBody:
+	var c := Game.new_car(o.type, o.x, o.y, o.h, o.yaw, o.color, id)
+	for q in CAR: c.set(q, o[q] * Game.size if q in SIZED else o[q])
+	c.lights_off = true
+	return c
+
 func write() -> bool:
 	due = false
 	if head.is_empty() or not Game.running: return false
@@ -159,7 +165,7 @@ func capture() -> Dictionary:
 		"player": { "x": at.x, "y": at.y, "h": Game.jobs.booth_h if out else p.h, "yaw": p.yaw },
 		"classic": { "on": k.on, "heat": 0.0 if out else k.heat, "health": 100.0 if out else k.health, "armour": 0.0 if out else k.armour, "stats": k.stats.duplicate() },
 		"weapons": { "ammo": a.ammo.duplicate(), "current": a.current, "finds": a.finds.map(func(f: Dictionary) -> Array: return [f.id, f.n, f.x, f.y, f.h, f.once, f.gone, f.t]) },
-		"jobs": { "count": Game.jobs.count, "done": Game.jobs.done }, "story": { "done": Game.story.done.keys(), "rep": Game.story.rep.duplicate() },
+		"jobs": { "count": Game.jobs.count, "done": Game.jobs.done }, "places": Game.places.capture(), "races": Game.race.best.duplicate(), "story": { "done": Game.story.done.keys(), "rep": Game.story.rep.duplicate() },
 		"cars": cars, "gone": gone, "poles": poles.duplicate() }
 
 ## Over a city that was just set up. A mission under way was not kept: its client calls again.
@@ -195,14 +201,14 @@ func restore(s: Dictionary) -> void:
 	p.stand(s.player.x, s.player.y, s.player.h, s.player.yaw)
 	var id := -3000
 	for o: Dictionary in s.cars:
-		var c := Game.new_car(o.type, o.x, o.y, o.h, o.yaw, o.color, id)
+		var c := unpack(o, id)
 		id -= 1
-		for q in CAR: c.set(q, o[q] * Game.size if q in SIZED else o[q])
-		c.lights_off = true
 		if o.get("tank", false): k.tank = c
 		if c.burn > 0.0: k.burning.append(c)
 		if o.get("mine", false): c.lights_off = false; p.enter(c)
 		else: Game.parked.add(c)
+	Game.places.restore(s.get("places", {}))
+	Game.race.best.merge(s.get("races", {}), true)
 	k.on = s.classic.on; k.heat = s.classic.heat; k.health = s.classic.health; k.armour = s.classic.armour
 	k.stats.merge(s.classic.stats, true)
 	Game.jobs.count = s.jobs.count; Game.jobs.done = s.jobs.done

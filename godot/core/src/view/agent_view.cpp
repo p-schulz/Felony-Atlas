@@ -109,7 +109,7 @@ void AgentView::vehicle(const Body &body, double alpha) {
 	const bool slim = two_wheeled(v.type);
 	if (slim && v.rider) {
 		Person q;
-		q.id = v.rider == 2 ? -1 : v.id; q.shirt = v.id & 7; q.shirt_hex = v.rider == 2 ? 0xff7a1a : -1;
+		q.id = v.rider == 2 ? -1 : v.id; q.shirt = v.id & 7; q.shirt_hex = v.rider == 2 ? jacket : -1;
 		q.ride = v.type == VType::Motorcycle ? 1 : v.type == VType::Bicycle ? 2 : 3; q.gait = v.gait;
 		mounted(q, base, scale);
 	}
@@ -219,7 +219,7 @@ void AgentView::dress(const Person &p, const V3 *at, const V3 *sole, const V3 &f
 	const Rgb one = hex(p.ride ? 0xff0000 : 0xdc143c);        // riders are a class of their own
 	const uint32_t h = looks_of(p);
 	// The player always wears the orange jacket, officers uniform and cap.
-	const bool you = p.id < 0 && p.shirt_hex == 0xff7a1a, uniform = p.id < 0 && p.shirt_hex == 0x22345e;
+	const bool you = p.id == -1, uniform = p.id < 0 && p.shirt_hex == 0x22345e;
 	const int top = you || uniform ? 5 : h % 8, legs = you ? 0 : (h >> 8) % 8, face = you ? 1 : (uniform ? 6 : (h >> 16) % 8);
 	static const uint32_t HAIR[] = { 0x2a1d14, 0x6b4426, 0xc9a15a, 0x9c9a96, 0, 0x121212, 0x2e4f86, 0x7a3a1c }, BAGS[] = { 0x3b2a1e, 0x1d1f24, 0x8a2f2f, 0xc9b48a }, BROLLY[] = { 0x16181c, 0x20304e, 0x7a1f24, 0x3c5a48, 0xc8b23a, 0x5a5d63 };
 	auto col = [&](uint32_t c) { return semantic ? one : hex(c); };

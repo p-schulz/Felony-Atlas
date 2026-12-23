@@ -19,11 +19,12 @@ func _ready() -> void:
 	for w in SaveGame.list(): SaveGame.remove(w.id)
 	var only := ""
 	for a in OS.get_cmdline_user_args(): if a.begins_with("only="): only = a.substr(5)
-	Settings.values.merge({ "xmas": false, "time": "day", "weather": "clear", "classic": true, "blood": true, "controls": "standard", "traffic_radius": 150 }, true)
+	Settings.values.merge({ "xmas": false, "time": "day", "weather": "clear", "classic": true, "blood": true, "controls": "standard", "traffic_radius": 150, "language": "en" }, true)
+	Lang.apply("en")
 	main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	main.set_process(false)
-	for t: String in ["live"] if only == "live" else ["packages", "daylight", "weather", "drive", "small", "start", "enter", "jobs", "combat", "police", "tank", "poles", "props", "bikes", "bail", "weapons", "crash", "ram", "rampage", "story", "traffic", "input", "look", "size", "ui", "worlds", "sound", "maker"]:
+	for t: String in ["live"] if only == "live" else ["packages", "daylight", "weather", "drive", "small", "start", "enter", "jobs", "combat", "police", "tank", "poles", "props", "bikes", "places", "race", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "traffic", "input", "look", "size", "ui", "worlds", "sound", "maker"]:
 		if only and t not in only.split(",") and t != "start": continue
 		var t0 := Time.get_ticks_msec()
 		var f := failed
@@ -228,6 +229,7 @@ func t_combat() -> void:
 	for d: float in [9.0, 7.0, 5.0, 3.0]:
 		var at := Vector2(c.x, c.y) + away * d
 		if not Game.map.blocked(at.x, at.y, c.h) and Game.map.nav_clear(at.x, at.y, c.x + away.x * 2, c.y + away.y * 2): p.stand(at.x, at.y, c.h, (-away).angle()); break
+	for q: CarBody in Game.traffic.vehicles_near(c.x, c.y, 15.0): Game.traffic.remove_vehicle(q)      # nobody rides into the line of fire
 	var before := Classic.hp_of(c)
 	k.fire()
 	ok(k.stats.shots == 1 and c.hp < before, "a shot damages the car", [before, c.hp])
@@ -454,6 +456,139 @@ func t_bikes() -> void:
 		ok(Game.parked.size() == n + 1 and Game.parked.at(n).type == "scooter", "its scooter is left")
 		break
 	run(1.0)
+func _pick_option(part: String) -> bool:
+	var o: Array = Game.story.asking.get("options", [])
+	for i in o.size(): if part in o[i]: Game.story.choose(i); return true
+	return false
+## Garages, shops and safe houses.
+func t_places() -> void:
+	await fresh({ "head": { "id": "places-1", "name": "P", "map": "test-town", "place": "T", "half": 300.0, "seed": 5, "secs": 0.0, "day": 1, "money": 0, "missions": 0, "played": 0.0, "format": 1, "picture": PackedByteArray() } })
+	var p := Game.player
+	var k := Game.classic
+	var pl := Game.places
+	var n := {}
+	for q in pl.list: n[q.kind] = n.get(q.kind, 0) + 1
+	ok(Places.KINDS.keys().all(func(kind: String) -> bool: return n.get(kind, 0) >= Places.KINDS[kind].n[0]), "every city has them all", n)
+	ok(pl.list.any(func(q: Dictionary) -> bool: return q.word != ""), "shops stand at their signs", Game.map.signs().size())
+	var go := func(kind: String) -> Dictionary:
+		var q := pl.nearest(kind)
+		p.stand(q.x, q.y, q.h, 0.0); run(0.1)
+		return q
+	Game.money = 5000
+	var guns: Dictionary = go.call("guns")
+	ok(pl.use() and _pick_option("Body armour") and k.armour == 100.0 and Game.money == 4700, "body armour bought", Game.money)
+	run(0.1); go.call("food"); k.health = 40.0; pl.use()
+	ok(_pick_option("Meal") and k.health == 100.0, "a meal", k.health)
+	go.call("clothes"); pl.use(); k.heat = 2.0; k.seen = 30.0
+	ok(_pick_option("Jacket") and k.heat == 0.0 and p.ped.shirt_hex != Places.JACKETS[0], "a new jacket: nobody knows you", k.heat)
+	var look: int = p.ped.shirt_hex
+	# The garage: repair, paint, leave, take.
+	var g: Dictionary = go.call("garage")
+	p.enter(Game.new_car("van", g.x, g.y, g.h, g.yaw, 0x123456, -66)); p.car.hp = 60.0
+	run(0.2)
+	ok(_pick_option("Repair") and p.car.hp == Classic.max_hp(p.car), "repaired", Game.story.asking)
+	ok(_pick_option("New paint") and p.car.color != 0x123456, "painted")
+	var paint := p.car.color
+	pl._enter(g)
+	ok(_pick_option("Leave it here") and p.mode == PlayerBody.FOOT and pl.stored.size() == 1, "left in the garage")
+	run(1.5)
+	# A bed of one's own.
+	var home: Dictionary = go.call("house")
+	Game.money = home.price; pl.use()
+	ok(_pick_option("Buy it") and pl.owned.has(home.id) and Game.money == 0, "a safe house")
+	run(0.1); var day: int = Game.world.day
+	pl.use()
+	ok(_pick_option("morning") and Game.world.hour == 8.0 and Game.world.day >= day, "slept")
+	k.bust("knockout"); run(4.0)
+	ok(pt(p).distance_to(Vector2(home.x, home.y)) < 3.0, "waking up at home")
+	Game.save.write()
+	var s := SaveGame.read("places-1")
+	await fresh({ "head": s[0], "state": s[1] })
+	p = Game.player
+	ok(pl.owned.has(home.id) and pl.stored.size() == 1 and p.ped.shirt_hex == look, "kept with the world", [pl.owned, pl.stored.size()])
+	g = go.call("garage"); pl._enter(g)
+	ok(_pick_option("van") and p.mode == PlayerBody.CAR and p.car.type == "van" and p.car.color == paint and pl.stored.is_empty(), "taken out again")
+	SaveGame.remove("places-1")
+	ok(guns.size() > 0, "found")
+## A race the player drives like the rivals do, and what cyclists do meanwhile.
+func t_race() -> void:
+	for type: String in ["car", "bicycle"]:
+		await fresh()
+		var p := Game.player
+		Game.classic.set_enabled(type == "car")
+		var q := Game.places.nearest("race")
+		p.enter(Game.new_car(type, q.x, q.y, q.h, q.yaw, 0xffffff, -77))
+		run(0.2)
+		ok(_pick_option("Race for"), "the start of a race asks", Game.story.asking)
+		var c := Game.race
+		ok(c.on and c._riders.size() == 3 and c._pts.size() >= 3 and Game.jobs.target().label != "", "three rivals", [c._riders.size(), c._pts.size()])
+		var at := pt(p)
+		var gas := Intent.new()
+		gas.up = true
+		run(1.0, gas)
+		ok(pt(p).distance_to(at) < 0.5, "nobody starts early")
+		# On the bicycle the player only watches: the rivals must get there. In the car: from point to point.
+		var bikes := 0
+		var home := 0
+		for i in 30 * 330:
+			if not c.on: break
+			if type == "car" and i % 60 == 59: var g := c._pts[c._i]; p.car.place(g.x, g.y, g.h, p.yaw); p.enter(p.car)
+			main.advance(1.0 / 30.0, Intent.parked())
+			if i % 300 == 0: bikes = maxi(bikes, Game.traffic.metrics().bicycles)
+			home = maxi(home, c._riders.filter(func(r: Dictionary) -> bool: return r.done).size())
+		ok(not c.on and Game.jobs.state == "idle", "over", [c._t, c._i])
+		ok(bikes > 1, "cyclists in the traffic", bikes)
+		if type == "car": ok(c.best.size() == 1 and Game.money == 120, "a time to beat", [c.best, Game.money])
+		else: ok(home == 3, "all rivals finish", [home, c._t])
+## Every text has a German one, and vehicles bend as they should.
+func t_german() -> void:
+	var de: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Lang.PATH))
+	var want := {}
+	var d: Dictionary = Story.data
+	for k: String in d.factions: want[d.factions[k].name] = 1
+	for k: String in d.characters: want[d.characters[k].name] = 1
+	for a: String in d.acts: want[a] = 1
+	var scan := func(v: Variant, me: Callable) -> void:
+		if v is Array:
+			if v.size() == 2 and v[0] is String and v[1] is String and d.characters.has(v[0]): want[v[1]] = 1
+			else: for q: Variant in v: me.call(q, me)
+		elif v is Dictionary:
+			for k: String in v:
+				if k in ["title", "label", "text"]: want[v[k]] = 1
+				elif not k in ["guns", "car"]: me.call(v[k], me)
+	scan.call(d.missions, scan)
+	for id: String in Weapons.LIST: want[Weapons.LIST[id].name] = 1
+	for id: String in Weapons.EXTRAS: want[Weapons.EXTRAS[id]] = 1
+	for id: String in Places.KINDS: want[Places.KINDS[id].name] = 1
+	for q: Array in [Jobs.COMPASS, Jobs.THANKS.values(), Jobs.GRIPE.values(), Classic.SCANNER.slice(1), Lang.HUES.keys(), Lang.NOUNS.keys()]: for t: String in q: want[t] = 1
+	for k: String in Game.world.weather.STATES: want[Game.world.weather.STATES[k].label] = 1
+	# What the code shows: calls that take text, and the capitals of the menu.
+	var shown := RegEx.create_from_string('(?:\\btr\\(|Lang\\.t\\(|note\\.emit\\(|\\bfail\\(|failed\\(|banner\\.emit\\(|stamp\\(|progress\\.emit\\(|error = |"text": |say\\("[a-z]+", )"((?:[^"\\\\]|\\\\.)+)"')
+	var other := RegEx.create_from_string(' else "((?:[^"\\\\]|\\\\.)+)"')
+	var caps := RegEx.create_from_string('"([A-Z0-9(%.][A-Z0-9 ,.:?%\'()/-]*[A-Z]{2}[A-Z0-9 ,.:?%\'()/-]*)"')
+	for dir: String in ["ui", "game", "world", "player"]:
+		for f in DirAccess.get_files_at("res://scripts/" + dir):
+			if not f.ends_with(".gd"): continue
+			var code := FileAccess.get_file_as_string("res://scripts/%s/%s" % [dir, f])
+			for m in shown.search_all(code): want[m.get_string(1).c_unescape()] = 1
+			for line in code.split("\n"):
+				if "emit(" in line or "tr(" in line: for m in other.search_all(line): want[m.get_string(1).c_unescape()] = 1
+			if f == "start_menu.gd": for m in caps.search_all(code): want[m.get_string(1)] = 1
+	const SAME: Array[String] = ["FELONY ATLAS", "FELONY", "ATLAS", "GODOT", "DEUTSCH", "ENGLISH", "L STICK", "R STICK", "LB RB", "RT", "START", "D-PAD", "TAB", "ESC", "ALT ENTER", "PRESS START 2P, CODEMAN38", "BANGERS, VERNON ADAMS", "SIL OPEN FONT LICENSE",
+		"OPENSTREETMAP.ORG/COPYRIGHT", "150 M", "250 M", "400 M", "600 M", "wasted", "bad", "E", "%d m", "  %d", "%s · %s", "Radio: ", "siren_hilo", "%d X %d M", "%.1f X %.1f KM"]
+	var lack := want.keys().filter(func(t: String) -> bool: return not de.has(t) and t not in SAME and t.to_lower() != t.to_upper())
+	if OS.has_environment("LACK"): FileAccess.open(OS.get_environment("LACK"), FileAccess.WRITE).store_string(JSON.stringify(lack, " "))
+	ok(lack.is_empty(), "everything is translated", [lack.size(), lack.slice(0, 8)])
+	var holes := RegEx.create_from_string("%[+.0-9]*[a-z%]")
+	var odd := de.keys().filter(func(t: String) -> bool: return holes.search_all(t).map(func(m: RegExMatch) -> String: return m.get_string()) != holes.search_all(de[t]).map(func(m: RegExMatch) -> String: return m.get_string()) or ("{at}" in t) != ("{at}" in de[t]))
+	ok(odd.is_empty(), "with the same blanks", odd)
+	Settings.put("language", "de")
+	ok(Lang.vehicle("{Der}, {den}, {dem}, {ein}", 0xf4f4f4, "van") == "Der weiße Transporter, den weißen Transporter, dem weißen Transporter, ein weißer Transporter", "declined", Lang.vehicle("{Der}, {den}, {dem}, {ein}", 0xf4f4f4, "van"))
+	ok(Lang.vehicle("{einen}", 0xd02020, "motorcycle") == "ein rotes Motorrad", "neuter", Lang.vehicle("{einen}", 0xd02020, "motorcycle"))
+	await fresh()
+	Game.jobs.answer("car")
+	ok("{" not in Game.jobs.target().label and "parked" not in Game.jobs.job.lines[0], "a job in German", Game.jobs.job.lines)
+	Settings.put("language", "en")
 func t_bail() -> void:
 	await fresh()
 	var p := Game.player
