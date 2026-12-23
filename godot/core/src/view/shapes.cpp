@@ -148,6 +148,13 @@ void rail(const Body &v, Builder &b) {
 		b.box(DARK, NONE, 0, floor - 0.1, 0, L, 0.3, W * 0.95, d, d, d, d);
 		b.box(PAINT, BODY, 0, (floor + 0.05 + H - 0.5) / 2, 0, L - 0.4, H - 0.5 - floor - 0.05, W * 0.96, "wagon_side", "wagon_end", "wagon_end", "wagon_top");
 	}
+	if (v.electric) {
+		// The pantograph reaches up to the contact wire (view/overhead.cpp has its height).
+		const double wire = tram ? 5.0 : H < 3.5 ? 4.8 : 5.5, x = (tram ? -0.15 : -0.3) * L, y0 = H + 0.2, knee = y0 + (wire - y0) * 0.48;
+		b.box(DARK, NONE, x, H + 0.12, 0, 1.5, 0.12, 0.9);
+		for (int s : { -1, 1 }) b.bar(DARK, NONE, x + 0.55, y0, x - 0.75, knee, s * 0.12, 0.07, 0.07), b.bar(DARK, NONE, x - 0.75, knee, x + 0.35, wire - 0.08, s * 0.3, 0.05, 0.05);
+		for (double f : { 0.2, 0.5 }) b.box(DARK, NONE, x + f, wire - 0.05, 0, 0.06, 0.05, 1.7);
+	}
 	const double ly = tram ? 0.8 : 1.3;
 	if (!tram) for (int s : { -1, 1 }) {
 		if (lead) b.box(HEAD, NONE, L / 2 + 0.012, ly, s * (W / 2 - 0.3), 0.03, 0.14, 0.3);

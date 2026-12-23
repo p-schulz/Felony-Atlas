@@ -612,6 +612,10 @@ func t_plants() -> void:
 		if absf(box.end.y / s.y - 1.0) > 0.2 or box.size.x > s.x * 2.9 or tris[0] > 2200 or tris[1] > 450: ok(false, "kind %d" % k, [box, s, tris])
 		if k in [0, 6]: print("  plant %d: %d triangles, %d from afar" % [k, tris[0], tris[1]])
 	ok(OsmPlants.mesh(4, 1, false).get_aabb() == OsmPlants.mesh(4, 1, false).get_aabb(), "the same again")
+	# The wires of trains and trams: held up nearly everywhere.
+	var w: Dictionary = main.world.overhead
+	var holds: int = w.arms + w.spans
+	ok(w.metres > 100.0 and w.masts > 0 and w.bare < (holds + w.bare) * 0.2, "overhead lines", w)
 func t_feats() -> void:
 	Game.feats.restore()
 	await fresh()

@@ -1,4 +1,5 @@
 #include "map_gd.h"
+#include "../view/overhead.h"
 #include <godot_cpp/core/class_db.hpp>
 #include <array>
 #include <algorithm>
@@ -222,7 +223,42 @@ void OsmMap::find_planters() {
 	}
 }
 PackedFloat32Array OsmMap::take_planters() { PackedFloat32Array r; for (const float v : planters) r.push_back(v); planters = {}; return r; }
-void OsmMap::finish() { find_planters(); for (Tile &t : tiles) t.parts = {}; d.finish(json_objects, json_traffic); json_objects = Json(); json_traffic = Json(); }
+// The overhead line of trains and trams, once it is known what else stands in the city.
+void OsmMap::find_overhead() {
+	std::vector<double> keep;
+	const auto line = [&](double ax, double ay, double bx, double by, double r) { const int n = std::max(1, int(std::hypot(bx - ax, by - ay) / 1.0)); for (int i = 0; i <= n; i++) keep.insert(keep.end(), { ax + (bx - ax) * i / n, ay + (by - ay) * i / n, r }); };
+	for (const Json &c : json_objects["parked"].items) { const double x = c["x"].number(), y = c["y"].number(), w = c["yaw"].number(), l = c["L"].number() / 2 - 0.5; line(x - std::cos(w) * l, y - std::sin(w) * l, x + std::cos(w) * l, y + std::sin(w) * l, c["W"].number() / 2 + 0.3); }
+	for (const Json &s : json_objects["stairs"].items) { const auto &p = s["path"].items; for (size_t i = 0; i + 1 < p.size(); i++) line(p[i]["x"].number(), p[i]["y"].number(), p[i + 1]["x"].number(), p[i + 1]["y"].number(), 1.2); }
+	for (const Json &k : json_objects["knock"].items) keep.insert(keep.end(), { k["x"].number(), k["y"].number(), 0.5 });
+	for (const SeatSpot &s : d.graph.seats) keep.insert(keep.end(), { s.x, s.y, 0.9 });
+	for (const WalkLink &w : d.graph.ped_links) for (size_t i = 0; i + 5 < w.pts.size(); i += 3) line(w.pts[i], w.pts[i + 1], w.pts[i + 3], w.pts[i + 4], 0.5);
+	const Overhead O = plan_overhead(d, keep);
+	for (size_t i = 0; i + 3 < O.masts.size(); i += 4) if (O.masts[i + 3] > 0) d.grid.add_late_post(O.masts[i], O.masts[i + 1], O.masts[i + 3]);
+	const auto mesh = [](const OverheadBlock::Mesh &m) {
+		Ref<ArrayMesh> r;
+		if (m.idx.empty()) return r;
+		const int64_t n = int64_t(m.pos.size() / 3);
+		PackedVector3Array v, nrm; PackedVector2Array uv; PackedColorArray c; PackedInt32Array idx;
+		v.resize(n); nrm.resize(n); uv.resize(n); c.resize(n); idx.resize(int64_t(m.idx.size()));
+		for (int64_t i = 0; i < n; i++) {
+			v[i] = Vector3(m.pos[i * 3], m.pos[i * 3 + 1], m.pos[i * 3 + 2]); nrm[i] = Vector3(m.nrm[i * 3], m.nrm[i * 3 + 1], m.nrm[i * 3 + 2]);
+			uv[i] = Vector2(m.uv[i * 2], m.uv[i * 2 + 1]); c[i] = Color(m.col[i * 4], m.col[i * 4 + 1], m.col[i * 4 + 2]);
+		}
+		std::memcpy(idx.ptrw(), m.idx.data(), m.idx.size() * sizeof(int));
+		Array a;
+		a.resize(Mesh::ARRAY_MAX);
+		a[Mesh::ARRAY_VERTEX] = v; a[Mesh::ARRAY_NORMAL] = nrm; a[Mesh::ARRAY_TEX_UV] = uv; a[Mesh::ARRAY_COLOR] = c; a[Mesh::ARRAY_INDEX] = idx;
+		r.instantiate();
+		r->add_surface_from_arrays(Mesh::PRIMITIVE_TRIANGLES, a);
+		return r;
+	};
+	Array solid, wire;
+	for (const auto &[at, b] : O.blocks) { if (const auto m = mesh(b.solid); m.is_valid()) solid.push_back(m); if (const auto m = mesh(b.wire); m.is_valid()) wire.push_back(m); }
+	overhead = Dictionary();
+	overhead["solid"] = solid; overhead["wire"] = wire; overhead["metres"] = O.metres;
+	overhead["masts"] = int64_t(O.masts.size() / 4); overhead["arms"] = O.arms; overhead["spans"] = O.spans; overhead["walls"] = O.walls; overhead["bare"] = O.bare;
+}
+void OsmMap::finish() { find_planters(); for (Tile &t : tiles) t.parts = {}; d.finish(json_objects, json_traffic); find_overhead(); json_objects = Json(); json_traffic = Json(); }
 void OsmMap::navigation(int band, int of) { const int n = d.nav.n; d.nav.rows(d.grid, int(int64_t(n) * band / of), int(int64_t(n) * (band + 1) / of)); }
 
 // Reads a tile and makes its meshes. Changes nothing in the map: several threads may do this.
@@ -630,6 +666,7 @@ void OsmMap::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("signs"), &OsmMap::signs);
 	ClassDB::bind_method(D_METHOD("take_shrubs"), &OsmMap::take_shrubs);
 	ClassDB::bind_method(D_METHOD("take_planters"), &OsmMap::take_planters);
+	ClassDB::bind_method(D_METHOD("take_overhead"), &OsmMap::take_overhead);
 	ClassDB::bind_method(D_METHOD("walk_nodes"), &OsmMap::walk_nodes);
 	ClassDB::bind_method(D_METHOD("head_count"), &OsmMap::head_count);
 }

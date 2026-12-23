@@ -154,6 +154,7 @@ func load_map(file: String) -> bool:
 	districts = got.districts if got.get("districts") is Dictionary else {}
 	if plants == null: plants = Plants.new(mats); add_child(plants)
 	plants.build(objects.get("trees", []), map.take_shrubs(), map.take_planters())
+	_hang_wires(map.take_overhead())
 	progress.emit("Lights and signs", 0.9)
 	await get_tree().process_frame
 	_build_lamps()
@@ -169,6 +170,23 @@ func load_map(file: String) -> bool:
 	visible = true
 	return true
 
+## Masts and wires of trains and trams.
+var overhead := {}
+func _hang_wires(o: Dictionary) -> void:
+	overhead = o
+	if _steel == null:
+		_steel = mats.wet(Materials.shader("mast", { "class_colour": mats.class_colour("pole") }))
+		_wire = Materials.shader("wire", { "class_colour": mats.class_colour("pole") })
+	for kind: String in ["solid", "wire"]:
+		for m: ArrayMesh in o[kind]:
+			var q := MeshInstance3D.new()
+			q.mesh = m
+			q.material_override = _steel if kind == "solid" else _wire
+			q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if kind == "solid" else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			_tiles.add_child(q)
+	o.erase("solid"); o.erase("wire")
+var _steel: ShaderMaterial
+var _wire: ShaderMaterial
 ## Calls work(0) to work(n - 1) on all cores and waits for them, frame by frame.
 func _all(work: Callable, n: int, tell := Callable()) -> void:
 	if OS.has_feature("threads"):

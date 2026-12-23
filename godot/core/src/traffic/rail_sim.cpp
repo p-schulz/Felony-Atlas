@@ -69,6 +69,7 @@ std::unique_ptr<Train> RailSim::make_train(const std::string &cls) {
 		RailCar &c = T->cars[i];
 		c.id = 100000 + next_id * 10 + int(i); c.rail = true; c.train = next_id;
 		c.last = i == lens.size() - 1; c.lights_off = i != 0; c.metro = cls == "subway";
+		c.electric = i == 0 && (cls == "tram" || cls == "light_rail" || cls == "rail" || cls == "narrow_gauge");
 		c.type = freight ? (i == 0 ? VType::Loco : VType::Wagon) : K.types.size() > 1 ? (i == 0 ? K.types[0] : K.types[1]) : K.types[0];
 		c.L = lens[i]; c.W = K.W; c.H = K.H; c.out = 1.2;
 		c.color = freight && i ? FREIGHT[int(rng() * 3)] : i == 0 && K.types.size() > 1 ? K.colours[0] : colour;

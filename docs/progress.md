@@ -264,6 +264,16 @@ These were open. They are defaults, not verdicts; change them if you disagree.
   when the map loads (old worlds too) and keeps room for footpaths, parked cars, stairs, seats and posts: 1029 of the 1324 paved trees in Stuttgart. They are solid, as the trunk is.
 - A crown opens where it would hide the player. LEAVES in the options: evergreen (default), or by season with blossom, autumn colours and bare branches.
 
+## Overhead lines
+
+- `core/src/view/overhead.cpp` plans them from the tracks and the finished map when it loads, so old worlds have them too: 17 ms for Stuttgart (6.6 km of wire, 316 masts) in the debug build.
+- By class (`wire_height`): `tram` a single wire at 5.0 m, `light_rail` with a carrying cable at 5.0 m, `rail` at 5.5 m, `narrow_gauge` at 4.8 m. `subway`, `preserved`, `funicular` and `monorail` have none.
+- Supports every 28 to 48 m, closer in curves. A mast with an arm beside the track where there is room; otherwise a wire across the street between two masts or house walls. Masts keep off lanes,
+  tracks, footpaths, parked cars, stairs, seats and posts. Where nothing fits the wire hangs without support: 14 places in Stuttgart, mostly between switches. On bridges the masts are bolted to the side
+  of the deck, on a low deck above the track they stand on it. No wire below houses or below bridges too low for it.
+- Masts are solid and do not give way to cars (those beside a bridge have no collision). Wires are only drawn (`shaders/wire.gdshader`: never thinner than a pixel, paler instead).
+- The first car has a pantograph up to the wire (`shapes.cpp`). It does not move.
+
 ## Not verified: needs a real machine
 
 Everything so far ran in a container without a graphics card. In this order:
@@ -295,4 +305,4 @@ Everything is on the branch `claude/blissful-mendel-yly3xq`. Start with:
 godot --headless --path godot res://tests/tests.tscn
 ```
 
-It should end with `464 checks, 0 failed`. Then open the editor, press F5 and go through the list above.
+It should end with `465 checks, 0 failed`. Then open the editor, press F5 and go through the list above.

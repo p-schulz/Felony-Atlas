@@ -98,6 +98,8 @@ public:
 	godot::PackedFloat32Array take_shrubs();
 	// Trees on pavement stand in planters: number of the tree, h, half the width, yaw per planter.
 	godot::PackedFloat32Array take_planters();
+	// The overhead line: solid and wire (meshes per block), and counts: metres, masts, arms, spans, walls, bare.
+	godot::Dictionary take_overhead() { godot::Dictionary r = overhead; overhead = godot::Dictionary(); return r; }
 
 	// Streets.
 	int lane_count() const { return int(d.lanes.size()); }
@@ -127,6 +129,8 @@ private:
 	void find_shrubs(const MeshPart &p);
 	std::vector<float> shrubs, planters;
 	void find_planters();
+	void find_overhead();
+	godot::Dictionary overhead;
 	void cut(int feature, const godot::Vector3 &hole, const std::function<bool(double, double)> &take, Soup &out);
 	godot::Array shop_signs;
 	int verge_n = 0;

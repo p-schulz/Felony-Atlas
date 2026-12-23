@@ -19,7 +19,7 @@ struct Body {
 	double px = 0, py = 0, ph = 0, pyaw = 0, ppitch = 0;    // previous tick, for interpolation
 	double v = 0, out = 0;                                  // speed; fading out 0..1.2
 	int brake = 0;
-	bool rail = false, lights_off = false, last = false, metro = false;
+	bool rail = false, lights_off = false, last = false, metro = false, electric = false;
 	// Game vehicles only.
 	bool police = false, ambulance = false, siren = false, wreck = false;
 	double turret_yaw = 0, ox = 0, oy = 0, roll = 0;       // roll: leaning on its springs
