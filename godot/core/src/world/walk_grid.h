@@ -60,6 +60,7 @@ public:
 	void add_post(double x, double y, double r) { posts.push_back({ x, y, r }); }
 	void add_barrier(const std::vector<double> &pts, double w, double h);      // h NaN: a wall
 	void finish_objects();
+	void add_late_post(double x, double y, double r) { add_shape(x, y, x, y, r, NAN); }      // after finish_objects()
 	void add_knock(const Knock &k, double reach);       // finds its shape within `reach`, or makes a soft one
 
 	int idx(double x, double y) const {

@@ -42,6 +42,8 @@
 "lu_commercial": {"kind": 1, "sheet": "fine", "layers": [24, 25], "tile": 8.0, "relief": 0.01, "macro": 0.3, "wall": 0, "color": [1.4147, 1.4711, 1.5575]},
 "lu_retail": {"kind": 1, "sheet": "fine", "layers": [26, 27], "tile": 8.0, "relief": 0.014, "macro": 0.3, "wall": 0, "color": [1.6376, 1.6207, 1.6459]},
 "roof_flat": {"kind": 3, "sheet": "fine", "layers": [34, 35, 36, 37, 34, 35, 38, 39], "tile": 8.0, "relief": 0.012, "macro": 0.25, "wall": 0, "color": [1, 1, 1]},
+"roof_red": {"kind": 4, "sheet": "mid", "layers": [0, 0, 0, 0, 0, 4, 4, 4], "tile": 3.0, "relief": 0.04, "macro": 0.25, "wall": 0, "color": [1, 1, 1]},
+"chimney": {"kind": 5, "sheet": "mid", "layers": [13], "tile": 3.0, "relief": 0.012, "macro": 0.3, "wall": 0, "color": [1.1309, 0.3314, 0.2028]},
 "roof_tiles": {"kind": 4, "sheet": "mid", "layers": [0, 1, 2, 0, 3, 4, 1, 5], "tile": 3.0, "relief": 0.04, "macro": 0.2, "wall": 0, "color": [1, 1, 1]},
 "facade_residential": {"kind": 2, "sheet": "fine", "layers": [41, 42, 43, 44, 56, 57, 58], "tile": 3, "relief": 0.05, "macro": 0.12, "wall": 1, "color": [1, 1, 1]},
 "facade_brick": {"kind": 2, "sheet": "fine", "layers": [45, 46, 45, 42, 56, 57, 58], "tile": 3, "relief": 0.05, "macro": 0.12, "wall": 0, "color": [1, 1, 1]},
@@ -53,4 +55,5 @@
 "container_blue": {"kind": 0, "sheet": "mid", "layers": [17], "tile": 2.5, "relief": 0.05, "macro": 0.15, "wall": 0, "color": [0.0921, 0.287, 0.6367]},
 "container_green": {"kind": 0, "sheet": "mid", "layers": [17], "tile": 2.5, "relief": 0.05, "macro": 0.15, "wall": 0, "color": [0.11, 0.4238, 0.2407]},
 "container_orange": {"kind": 0, "sheet": "mid", "layers": [17], "tile": 2.5, "relief": 0.05, "macro": 0.15, "wall": 0, "color": [1.2388, 0.4238, 0.103]},
-"container_grey": {"kind": 0, "sheet": "mid", "layers": [17], "tile": 2.5, "relief": 0.05, "macro": 0.15, "wall": 0, "color": [0.486, 0.5622, 0.6047]}}}
+"container_grey": {"kind": 0, "sheet": "mid", "layers": [17], "tile": 2.5, "relief": 0.05, "macro": 0.15, "wall": 0, "color": [0.486, 0.5622, 0.6047]},
+"canopy": {"kind": 0, "sheet": "mid", "layers": [17], "tile": 4, "relief": 0.05, "macro": 0.15, "wall": 0, "color": [0.92, 1.0, 1.02]}}}

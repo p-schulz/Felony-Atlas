@@ -20,9 +20,16 @@ const ZOOM_MAX := 3.0
 var view: TrafficView
 var zoom := 1.0
 var tilt := false
+var follow := false                # tilted, and turning with the player
+var cam_turn := 0.0                # radians from north at the top, counter-clockwise
+var _turn_to := 0.0                # where the mouse or the right stick has turned it
+var _climb := 0.0                  # how far the camera rises to see over roofs, radians
+var _cross := 0.3                  # the crosshair's height on the screen while the mouse turns the camera
 var cam_h := 40.0
 var pad := Gamepad.new()
 var coasting: Array[Dictionary] = []
+const TILT := 0.98                 # radians, the tilted view
+const STEEP := 1.565               # as good as straight down
 const SAVE_EVERY := 30.0           # seconds
 var _save_in := SAVE_EVERY
 var frame_ms := 0.0                # script time of the last frame, for measurements
@@ -70,6 +77,7 @@ func _ready() -> void:
 	world.lighting_changed.connect(func() -> void:
 		view.set_night(world.night)
 		_apply_screen())
+	Game.feats.restore()
 	menu.play.connect(play)
 	menu.play_world.connect(play_world)
 	menu.leave.connect(to_title)
@@ -134,7 +142,7 @@ func _menu_shown() -> void:
 	if not Game.running: return
 	touch.set_active(Game.touch and not over)
 	_aim_firing = false
-	if over: Input.mouse_mode = Input.MOUSE_MODE_VISIBLE; Game.save.write()
+	if over: Input.mouse_mode = Input.MOUSE_MODE_VISIBLE; Game.save.write(); Game.feats.store_later()
 	Game.sound.hush(over)
 	Game.radio.update(0.0, over)
 ## Leaves the city.
@@ -229,6 +237,9 @@ func start(options := {}) -> void:
 	spawn_car_near()
 	if s.get_value("classic") and not state.has("player"): Game.classic.set_enabled(true)
 	Game.save.restore(state)
+	hud.toast.clear()
+	Game.feats.credit()
+	set_camera(s.get_value("camera")); cam_turn = _turn_to; _climb = 0.0
 	view.view.build_signals(map)
 	for o: Control in [hud]: o.visible = true
 	touch.set_active(Game.touch)
@@ -303,13 +314,18 @@ func _input(e: InputEvent) -> void:
 	if e is InputEventScreenTouch: pass
 	elif e is InputEventKey or e is InputEventMouseButton:
 		if e.device != InputEvent.DEVICE_ID_EMULATION: pad.active = false
-	if e is InputEventMouseMotion and e.relative != Vector2.ZERO: _mouse = true
+	if e is InputEventMouseMotion and e.relative != Vector2.ZERO:
+		_mouse = true
+		if e.device != InputEvent.DEVICE_ID_EMULATION and mouse_turns() and not menu.visible:
+			_turn_to = wrapf(_turn_to - e.screen_relative.x * 0.0035, -PI, PI)
+			_cross = clampf(_cross + e.relative.y / maxf(1.0, get_viewport().get_visible_rect().size.y), 0.08, 0.46)
 func _unhandled_input(e: InputEvent) -> void:
 	if e is InputEventKey and e.pressed and e.alt_pressed and e.physical_keycode == KEY_ENTER: _fullscreen(); return
 	# Not every ui_cancel: B on a controller is the brake.
 	if e is InputEventKey and e.is_action_pressed("ui_cancel") or e is InputEventJoypadButton and e.pressed and e.button_index == JOY_BUTTON_START: _escape(); return
 	if not Game.running: return
 	if e is InputEventMouseButton and e.pressed:
+		if OS.has_feature("web") and mouse_turns(): Input.mouse_mode = Input.MOUSE_MODE_CAPTURED        # browsers allow it on a click only
 		match e.button_index:
 			MOUSE_BUTTON_WHEEL_UP: _zoom(1.0 / 1.1)
 			MOUSE_BUTTON_WHEEL_DOWN: _zoom(1.1)
@@ -318,14 +334,14 @@ func _unhandled_input(e: InputEvent) -> void:
 	elif e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT: _aim_firing = false
 	elif e is InputEventMagnifyGesture: _zoom(1.0 / e.factor)
 	elif e is InputEventKey and e.pressed and not e.echo and not e.alt_pressed:
-		for a: String in ["use", "fire", "classic", "shadows", "tilt", "semantic", "map", "pause", "controls", "radius", "next_time", "hour_back", "hour_forward", "weather", "retro", "blood", "glow", "trees", "zoom_in", "zoom_out", "skip", "horn", "radio", "sound", "weapon_next"]:
+		for a: String in ["use", "fire", "classic", "shadows", "tilt", "follow", "semantic", "map", "pause", "controls", "radius", "next_time", "hour_back", "hour_forward", "weather", "retro", "blood", "glow", "trees", "zoom_in", "zoom_out", "skip", "horn", "radio", "sound", "weapon_next"]:
 			if e.is_action(a): _action(a); get_viewport().set_input_as_handled(); return
 		if e.is_action("brake"): _action("jump")
 		var digit: int = e.physical_keycode - KEY_0
 		if digit > 0 and digit <= 9 and Game.story.asking: Game.story.choose(digit - 1)
 		elif digit >= 0 and digit <= 9: Game.weapons.select(Weapons.LIST.keys()[(digit + 9) % 10])
 func _notification(what: int) -> void:
-	if what in [NOTIFICATION_WM_CLOSE_REQUEST, NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT] and Game.save: Game.save.write()
+	if what in [NOTIFICATION_WM_CLOSE_REQUEST, NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT] and Game.save: Game.save.write(); Game.feats.store_later()
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST and is_node_ready(): _escape()
 	elif what == NOTIFICATION_APPLICATION_FOCUS_OUT: _aim_firing = false
 ## Escape, Start or Android's back button: into the menu, a page back, out of the game.
@@ -347,7 +363,9 @@ func _action(a: String) -> void:
 		"jump": if Game.player.mode == PlayerBody.FOOT and not Game.classic.frozen() and not Game.tumble.active: Game.player.jump()
 		"fire": Game.classic.fire()
 		"classic": Game.classic.set_enabled(not Game.classic.on)
-		"tilt": tilt = not tilt; touch.tilt_on = tilt; touch.queue_redraw()
+		"tilt": Settings.put("camera", "above" if tilt else "tilt")
+		"follow": Settings.put("camera", "tilt" if follow else "follow")
+		"camera": Settings.put("camera", "follow" if tilt and not follow else ("above" if tilt else "tilt"))        # one button for all three
 		"semantic": world.set_semantic(not world.semantic); _apply_screen()
 		"map": hud.minimap.visible = not hud.minimap.visible
 		"pause": Game.paused = not Game.paused; Bus.note.emit("Traffic paused" if Game.paused else "Traffic running")
@@ -364,7 +382,7 @@ func _action(a: String) -> void:
 			if Game.story.asking: Game.story.move(by)
 			elif Game.classic.on: Game.weapons.next(by)
 		"shadows", "retro", "blood", "glow", "sound": _toggle(a)
-		"trees": for t in world._trees: t.visible = not t.visible
+		"trees": world.set_trees_visible(not world.trees_visible())
 		"zoom_in": _zoom(1.0 / 1.2)
 		"zoom_out": _zoom(1.2)
 		"skip": hud.dialog.skip()
@@ -381,12 +399,14 @@ func _setting_changed(key: String) -> void:
 		"blood": Game.blood.visible = v
 		"sound": Bus.note.emit("Sound on" if v else "Sound off")
 		"controls": Game.classic.aim = Vector2.INF; Game.classic.turret = 0.0; Bus.note.emit("Controls: mouse aim" if v == "standard" else "Controls: turn and walk")
+		"camera": set_camera(v); Bus.note.emit("Camera: turns with you" if v == "follow" else ("Camera: tilted" if v == "tilt" else "Camera: from above"))
 		"time": world.animate_to(world.preset_hour(v), 1.5, true)
 		"weather": if not Settings.get_value("xmas"): world.weather.set_preset(v)
 		"classic": Game.classic.set_enabled(v)
 		"size": Game.resize(v / 100.0); view.view.set_size(Game.size)
 		"lighting": world.set_lights(v)
 		"textures": world.mats.set_detail()
+		"leaves": if world.plants: world.plants.set_season(world.doy)
 		"traffic_radius":
 			if Game.traffic and v == 0: Game.traffic.set_focus(0, 0, 0, 0); Game.traffic.reseed()
 			Bus.note.emit(tr("Traffic simulated %d m around you") % v if v else "Traffic simulated on the whole map")
@@ -400,9 +420,17 @@ func _apply_screen() -> void:
 	m.set_shader_parameter("retro", 3.0 * maxf(1.0, get_window().content_scale_factor) if world.retro else 0.0)
 
 func aim_on() -> bool: return Game.running and Settings.get_value("controls") == "standard" and not Game.touch and not pad.active
+## On foot with the camera turning along, the mouse turns both; the crosshair stays straight ahead.
+func mouse_turns() -> bool: return tilt and follow and aim_on() and Game.player.mode == PlayerBody.FOOT
+func set_camera(mode: String) -> void:
+	tilt = mode != "above"
+	follow = mode == "follow"
+	_turn_to = angle_difference(PI / 2.0, Game.player.yaw) if follow else 0.0
+	touch.show_camera(mode)
 ## The crosshair's point on a level plane at chest height, map frame.
 func _update_aim() -> void:
 	var at := get_viewport().get_mouse_position()
+	if mouse_turns(): at = get_viewport().get_visible_rect().size * Vector2(0.5, _cross)
 	var from := camera.project_ray_origin(at)
 	var dir := camera.project_ray_normal(at)
 	var hit: Variant = Plane(Vector3.UP, Game.player.h + 1.0).intersects_ray(from, dir)
@@ -422,8 +450,8 @@ func _aim_keys(k: Intent) -> Intent:
 	var o := Intent.new()
 	o.run = k.run
 	if _aim != Vector2.INF and _aim.distance_to(Vector2(p.x, p.y)) > 0.3: o.face = (_aim - Vector2(p.x, p.y)).angle(); o.snap = true
-	# Screen directions, wherever the crosshair is; the camera always has north at the top.
-	o.move = Vector2(float(k.right) - float(k.left), float(k.up) - float(k.down)).normalized()
+	# Screen directions, wherever the crosshair is and however the camera is turned.
+	o.move = Vector2(float(k.right) - float(k.left), float(k.up) - float(k.down)).normalized().rotated(cam_turn)
 	if not aim_on(): o.face = o.move.angle() if o.move != Vector2.ZERO else NAN; o.snap = false
 	return o
 func _turret_toward(at: Vector2, dt: float) -> float:
@@ -434,11 +462,14 @@ func _turret_toward(at: Vector2, dt: float) -> float:
 func _read_input(dt: float) -> Intent:
 	var p := Game.player
 	var k := Game.classic
+	pad.view_turn = cam_turn; pad.follow = follow and tilt; touch.view_turn = cam_turn
 	var from_pad := pad.read(p)
 	for a in pad.pressed: _action(a)
 	var std := aim_on()
 	hud.cross = Vector2.INF
-	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN if std and not menu.visible else Input.MOUSE_MODE_VISIBLE
+	var mouse := Input.MOUSE_MODE_VISIBLE
+	if std and not menu.visible: mouse = Input.MOUSE_MODE_CAPTURED if mouse_turns() and (not OS.has_feature("web") or Input.mouse_mode == Input.MOUSE_MODE_CAPTURED) else Input.MOUSE_MODE_HIDDEN
+	if Input.mouse_mode != mouse: Input.mouse_mode = mouse
 	var in_tank := p.car != null and p.car.type == "tank"
 	k.aim = Vector2.INF
 	k.turret = Input.get_axis("turret_right", "turret_left")
@@ -591,7 +622,7 @@ func _process(delta: float) -> void:
 	frame_ms = (Time.get_ticks_usec() - t0) / 1000.0
 	# The world saves itself: now and then, and when something was achieved.
 	_save_in -= delta
-	if _save_in <= 0.0 or Game.save.due: _save_in = SAVE_EVERY; Game.save.write()
+	if _save_in <= 0.0 or Game.save.due: _save_in = SAVE_EVERY; Game.save.write(); Game.feats.store_later()
 
 ## One frame of the game. input: null reads the devices (tests pass their own).
 func advance(dt: float, input: Intent) -> void:
@@ -635,10 +666,11 @@ func advance(dt: float, input: Intent) -> void:
 	Game.medics.update(dt)
 	Game.tumble.check_fall()
 	var dark := false
-	for f: Dictionary in Game.map.take_fallen(): Game.fx.topple(f); dark = dark or f.kind == "signal"
+	for f: Dictionary in Game.map.take_fallen(): Game.fx.topple(f); Game.feats.note("props"); dark = dark or f.kind == "signal"
 	if dark: view.view.build_signals(Game.map)
 	Game.fx.update(dt)
 	Game.sound.impacts(p)
+	Game.feats.update(dt)
 	for im: Dictionary in p.impacts: Game.fx.crash(im, p)
 	p.impacts.clear()
 	Game.jobs.update(dt)
@@ -696,8 +728,13 @@ func _camera(dt: float) -> void:
 	var x := p.x + _look.x
 	var y := p.y + _look.y
 	var at := World.to_godot(x, y, p.h)
-	if tilt: camera.look_at_from_position(at + Vector3(0, cam_h * 0.82, cam_h * 0.55), at, Vector3.UP)
+	_turn_camera(dt)
+	if tilt:
+		var a := TILT + _climb
+		var back := Vector2.from_angle(cam_turn - PI / 2.0) * cos(a)
+		camera.look_at_from_position(at + Vector3(back.x, sin(a), -back.y) * cam_h * 0.987, at, Vector3.UP)
 	else: camera.look_at_from_position(at + Vector3(0, cam_h, 0.01), at, Vector3.FORWARD)
+	if world.plants: world.plants.show_player(World.to_godot(p.x, p.y, p.h + 0.8), true)
 	var j := hud.comic.shake * cam_h / 40.0
 	if j > 0.0: camera.position += Vector3(sin(Time.get_ticks_msec() * 0.071), 0.0, cos(Time.get_ticks_msec() * 0.053)) * j
 	world.focus = at
@@ -712,6 +749,41 @@ func _camera(dt: float) -> void:
 	world.sun.directional_shadow_max_distance = cam_h * (1.6 if tilt else 1.1) + 25.0
 	world.update_lights()
 
+## Where the top of the screen points, and how steep the view has to be.
+func _turn_camera(dt: float) -> void:
+	var p := Game.player
+	var on := tilt and follow
+	if not on:
+		_turn_to = 0.0
+		cam_turn = lerp_angle(cam_turn, 0.0, minf(1.0, dt * 8.0)) if tilt and absf(cam_turn) > 0.002 else 0.0
+	elif mouse_turns(): cam_turn = lerp_angle(cam_turn, _turn_to, minf(1.0, dt * 25.0))
+	elif not Game.tumble.active and not Game.classic.frozen():
+		var off := angle_difference(cam_turn + PI / 2.0, p.yaw)
+		if p.mode == PlayerBody.CAR: cam_turn += off * minf(1.0, dt * 2.5)
+		elif Settings.get_value("controls") != "standard" and not Game.touch and not pad.active: cam_turn += off * minf(1.0, dt * 6.0)
+		elif pad.active and pad.look != 0.0: cam_turn -= pad.look * 2.8 * dt
+		elif p.speed() > 0.3: cam_turn += sin(off) * 1.8 * dt        # a stick: swings round slowly, and not at all when walking toward the camera
+		_turn_to = cam_turn
+	cam_turn = wrapf(cam_turn, -PI, PI)
+	hud.minimap.turn = cam_turn
+	var want := clampf(_over_roofs() - TILT, 0.0, STEEP - TILT) if on else 0.0
+	_climb += (want - _climb) * minf(1.0, dt * (7.0 if want > _climb else 2.0)) if on else -_climb
+## The angle at which the player can be seen over the houses behind them.
+func _over_roofs() -> float:
+	var p := Game.player
+	var from := p.h + 1.0
+	var covered: float = Game.map.height(p.x, p.y, 1e4)
+	if covered > p.h + 2.5: return 0.0          # under a roof or a bridge: rising would not help
+	var back := Vector2.from_angle(cam_turn - PI / 2.0)
+	var need := 0.0
+	for side: float in [-1.2, 0.0, 1.2]:
+		var d := 1.0
+		while d < cam_h * 0.55:
+			var q := Vector2(p.x, p.y) + back * d + back.orthogonal() * side
+			var top: float = Game.map.height(q.x, q.y, 1e4)
+			if top > from: need = maxf(need, atan2(top + 0.5 - from, maxf(0.4, d - 0.7)))
+			d += 1.0
+	return need
 func _district_check() -> void:
 	var id := world.district_at(Game.player.x, Game.player.y)
 	if id != _district_new: _district_new = id; _district_at = Game.now

@@ -110,7 +110,7 @@ func label() -> String:
 	var n: int = ammo.get(current, 0)
 	return tr(LIST[current].name) + ("" if n < 0 else "  %d" % n)
 func _spend() -> void:
-	if ammo[current] < 0: return
+	if ammo[current] < 0 or Game.feats.on("ammo"): return
 	ammo[current] -= 1
 	if ammo[current] > 0: return
 	ammo.erase(current)
@@ -213,7 +213,7 @@ func fire() -> void:
 			k.crime("explosive", p.x, p.y)
 			_scare(60.0)
 		"flame": _spray(w)
-	if w.kind == "gun": k.stats.shots += 1
+	if w.kind == "gun": k.stats.shots += 1; Game.feats.note("shots")
 	_spend()
 func _dir() -> Vector2:
 	var p := Game.player
@@ -240,6 +240,7 @@ func _shoot(w: Dictionary, driving: bool) -> void:
 		var end: Vector2 = me + d * float(hit.d)
 		Game.fx.tracer(Vector3(muzzle.x, muzzle.y, h), Vector3(end.x, end.y, p.h + 1.0))
 		if hit.t == null: continue
+		if i == 0 and Game.feats.on("boom"): Game.fx.explosion(end.x, end.y, p.h, 0.4); k.blast(end.x, end.y, p.h + 0.6, 3.2, 170.0, p.car)
 		if hit.t.kind == "vehicle": Game.fx.flash(end.x, end.y, p.h + 0.9, 0.14)
 		hits[hit.t] = hits.get(hit.t, 0) + 1
 	for t: Dictionary in hits:
@@ -255,7 +256,10 @@ func _hit(w: Dictionary) -> void:
 		if t.kind != "vehicle" and absf(angle_difference(p.yaw, (t.at - me).angle())) > 0.9: continue
 		if t.kind == "vehicle" and (t.o as CarBody).distance_to_point(p.x + cos(p.yaw) * w.range, p.y + sin(p.yaw) * w.range) > 0.3: continue
 		Game.sound.play("hit_metal" if t.kind == "vehicle" else "punch", t.at.x, t.at.y, p.h + 1.0, -3.0)
-		strike(t, w.dmg, w.power)
+		var far: bool = t.kind != "vehicle" and Game.feats.on("punch")
+		var last: Variant = Game.classic.downed.back() if far and Game.classic.downed else null
+		strike(t, w.dmg, 1.5 if far else w.power)
+		if far and Game.classic.downed and not is_same(Game.classic.downed.back(), last): Game.feats.launch(me)
 		Game.classic.crime("brawl", p.x, p.y)
 		return
 func _throw() -> void:

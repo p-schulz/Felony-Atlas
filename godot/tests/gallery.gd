@@ -1,7 +1,8 @@
 extends Node
 ## Takes the pictures of the README: loads a city once and visits several places.
 ## godot --path . res://tests/gallery.tscn -- out=/tmp/g time=night weather=rain size=1600x900 at=x,y;x,y
-## scale=70 zoom=1.3 busy=90 stage=blast|skid|medics:carry after=0.4 tilt heat=4 secs=6 hud boom doy=170 hour=9.5 (day of the year, hour) drive cops=2 (waits for that many police cars)
+## scale=70 zoom=1.3 busy=90 stage=blast|skid|medics:carry after=0.4 tilt follow yaw=90 feat=crash heat=4 secs=6 hud boom doy=170 hour=9.5 (day of the year, hour) drive cops=2 (waits for that many police cars)
+## train=60: waits for a train that near and looks at it.
 ## eye=x,up,z,x,up,z: the camera and what it looks at, m from the player. With --headless and `find=8` it only names busy streets.
 
 var main: Node
@@ -13,6 +14,7 @@ func _ready() -> void:
 	Settings.values.time = a.get("time", "day"); Settings.values.weather = a.get("weather", "clear"); Settings.values.xmas = a.has("xmas"); Settings.values.size = int(a.get("scale", "100"))
 	Lang.apply(a.get("lang", "en"))
 	if a.has("textures"): Settings.values.textures = a.textures
+	if a.has("leaves"): Settings.values.leaves = a.leaves
 	var size: PackedStringArray = str(a.get("size", "800x450")).split("x")
 	get_window().size = Vector2i(int(size[0]), int(size[1]))
 	main = load("res://scenes/main.tscn").instantiate()
@@ -22,7 +24,7 @@ func _ready() -> void:
 	main.menu.visible = false
 	main.set_process(false)
 	if a.has("doy"): main.world.doy = int(a.doy); main.world.set_hour(float(a.get("hour", str(main.world.preset_hour(Settings.values.time)))))
-	main.zoom = float(a.get("zoom", "1.4")); main.tilt = a.has("tilt")
+	main.zoom = float(a.get("zoom", "1.4")); main.tilt = a.has("tilt") or a.has("follow"); main.follow = a.has("follow")
 	main.hud.visible = a.has("hud")
 	main.hud.dialog.visible = false; main.hud.dialog.process_mode = PROCESS_MODE_DISABLED
 	if a.get("weather", "") in ["rain", "snow"]: main.world.weather.wet = 1.0; main.world.weather.puddles = 0.3
@@ -42,6 +44,7 @@ func _ready() -> void:
 		get_tree().quit(); return
 	for i in spots.size():
 		_go(spots[i], 1.0)
+		if a.has("yaw"): Game.player.yaw = deg_to_rad(float(a.yaw)); main.set_camera("follow" if a.has("follow") else "above")
 		if a.has("drive"): _take(spots[i])
 		Game.classic.heat = float(a.get("heat", "0"))
 		for k in int(float(a.get("secs", "3")) * 30):
@@ -50,6 +53,15 @@ func _ready() -> void:
 			if a.has("drive"): keys.up = Game.player.forward_speed() < 7.0
 			main.advance(1.0 / 30.0, keys)
 			if a.has("cops") and k > 60 and Game.classic.police.filter(func(u: Classic.Unit) -> bool: return Vector2(u.car.x - Game.player.x, u.car.y - Game.player.y).length() < 30.0).size() >= int(a.cops): break
+		if a.has("plants"): _plants(main)
+		var train: CarBody = null
+		if a.has("train"):
+			# Waits for the head of a train within that many metres, and looks at it from its side.
+			for k in 5400:
+				for c: CarBody in Game.traffic.rail_near(spots[i].x, spots[i].y, float(a.train)): if not c.lights_off: train = c
+				if train: break
+				Game.classic.health = 100.0; main.advance(1.0 / 30.0, Intent.new())
+		if a.has("feat"): main.hud.toast._queue.assign([a.feat]); main.hud.toast._t = 1.0
 		if a.has("stage"): _stage(a.stage, float(a.get("after", "0.4")))
 		if a.has("busy"):
 			# Look at the thickest of the moving traffic within that many metres.
@@ -70,6 +82,10 @@ func _ready() -> void:
 			var q := PackedFloat64Array(Array(str(a.eye).split(",")).map(func(t: String) -> float: return float(t)))
 			var at := World.to_godot(Game.player.x, Game.player.y, Game.player.h)
 			main.camera.look_at_from_position(at + Vector3(q[0], q[1], q[2]), at + Vector3(q[3], q[4], q[5]), Vector3.UP)
+		if train:
+			var at := World.to_godot(train.x, train.y, train.h)
+			var ahead := Vector3(cos(train.yaw), 0, -sin(train.yaw))
+			main.camera.look_at_from_position(at + ahead * 9.0 + ahead.cross(Vector3.UP) * 11.0 + Vector3.UP * 6.5, at + Vector3.UP * 3.2, Vector3.UP)
 		for k in 4: await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png("%s%d.png" % [a.get("out", "/tmp/g"), i])
 		print("%d at=%.0f,%.0f, %d cars, %d units" % [i, spots[i].x, spots[i].y, Game.traffic.vehicles_near(Game.player.x, Game.player.y, 45.0).size(), Game.classic.police.size()])
@@ -171,3 +187,14 @@ func _busy(count: int) -> Array[Vector2]:
 	for f: Array in found:
 		if out.all(func(o: Vector2) -> bool: return o.distance_to(f[1]) > 90.0): out.append(f[1])
 	return out.slice(0, count)
+
+## One of each kind, side by side.
+func _plants(main: Node) -> void:
+	var p := Game.player
+	var g: Plants = main.world.plants
+	g.build([], PackedFloat32Array())
+	var blocks := {}
+	for k in 9:
+		var s := OsmPlants.size(k)
+		g._add(blocks, p.x + (k % 5 - 2.0) * 8.0 + 4.0 * floorf(k / 5.0), p.y + 8.0 - 11.0 * floorf(k / 5.0), p.h, s.y, s.x, k)
+	g.plant(blocks)

@@ -221,6 +221,68 @@ These were open. They are defaults, not verdicts; change them if you disagree.
 - **Rain and snow**: streaks are thin faces instead of lines, flakes ragged and blurred near the eye; puddles have depth, wind and splashes.
 - Pictures: `tests/gallery.tscn` with `stage=`, `busy=`, `eye=`, `doy=`, `hour=`.
 
+## Stairs
+
+- **More roof stairs** (`gen/stairs.cpp`, option `more_stairs`, on in the game): no building is skipped at random any more; the landing may lie anywhere along a wall,
+  a flight may begin up to 5 m past its end, and where the wall is too short the stairs turn back, two flights side by side with a well of 1.5 m between them (wider than a cell of
+  the walking grid, which would mix their heights otherwise). Stuttgart: 1135 instead of 544. With `more_stairs` 0 the generator matches the web edition byte for byte.
+- **Easy to see**: treads get their own coordinates when a tile is loaded (`map_gd.cpp`), so the shader paints a yellow edge, on worlds made earlier too. Mapped steps have pale edges.
+- `tests/climb.tscn -- map=stuttgart list` sends a walker up every stair: 1130 of 1135 lead onto the roof; the other five have something in the way at the foot.
+
+## Ridged roofs
+
+- **Old apartment houses** (`gen/buildings.cpp`, `old_roof`, option `ridged_roofs`, on in the game) get red tiled roofs with chimneys, ridge tiles and eaves. Mapped roofs win.
+  Without a mapped shape: homes and mixed houses of 60 to 650 m² and up to 6 storeys, not built after 1950 as far as known, in European countries or where the country is unknown;
+  four in five of them in rows, about half where they stand alone. Stuttgart: 809 roofs.
+- **The ridge follows the street**, by `addr:street` where there is one, else by the nearest street a wall looks at. 89 % lie within 15° of it in Stuttgart; corner houses may take the other
+  street, and mapped roofs too deep for it keep their own direction. Free ends are sometimes hipped, ends at a neighbour are always gables.
+- Pitched roofs carry no stairs: 735 in Stuttgart instead of 1135 (732 of them climbable), 194 in the small map. With `ridged_roofs` 0 the generator matches the web edition byte for byte.
+
+## Turning camera
+
+- **Setting `camera`**: `above`, `tilt` or `follow` (tilted and turning with the player). F switches it, T tilts as before; the 3D button and D-pad right go through all three. It is kept.
+- On foot the mouse turns player and camera together, with the crosshair straight ahead; a free crosshair would turn the view for ever. Keys, stick and touch stay screen directions
+  (`main.cam_turn`, also given to `gamepad.gd`, `touch.gd` and the minimap, which turns along with an N). Behind a vehicle the camera swings round by itself, on foot with a stick slowly.
+- **Never behind a house** (`main._over_roofs`): the camera rises until the line to the player clears the roofs, up to straight down. 402 places at the foot of tall Stuttgart houses: none hidden.
+  Catwalks and roof stairs can still cover the player; crowns of trees open above them. In a browser the mouse is caught by the first click, as browsers want it.
+
+## Achievements and cheats
+
+- 22 achievements, each unlocks a cheat: the whole list is in [achievements.md](achievements.md). `scripts/game/feats.gd` holds both tables, the counts and the switches; the game calls
+  `Game.feats.note(id)` where something happens and asks `Game.feats.on(cheat)` where it matters. Kept in `user://achievements.cfg`, for all worlds together.
+- The card that slides in (`scripts/ui/toast.gd`) waits its turn and does not cover "Job done" or "Wasted". Menu pages ACHIEVEMENTS and CHEATS; what is still locked says how to get it.
+- Super punch goes past the usual limit of a blow (`Feats.launch`): 68 m down a free street in the test, against 3 m.
+
+## Trees
+
+- Nine kinds with trunk, limbs, twigs and leaves: linden, plane, birch, poplar, oak, cherry, spruce, pine and shrubs, three shapes each. `core/src/view/plants.cpp` grows the meshes when a
+  map loads, `scripts/world/plants.gd` stands them as instances (blocks of 96 m, a simpler mesh from 130 m on), `shaders/plant.gdshader` colours them, moves them in the wind and lays snow on them.
+  The twigs are `assets/textures/leaves.png`, painted by `tools/paint-leaves.py`: data (light, leaf, wood, cut-out), not colours.
+- The generator is unchanged. The game leaves out its plain trees and puts the new ones in the same places, so worlds made earlier have them too. The kind follows from needles, height,
+  width and place: a street has mostly one kind, a park a mix. The species tag of OpenStreetMap is not in the package and not used.
+- **Planters**: a tree on level paving stands in one: wood, brick, rusty steel or concrete, or a round stone bowl; one style per street, some with greenery. `OsmMap::find_planters` picks the places
+  when the map loads (old worlds too) and keeps room for footpaths, parked cars, stairs, seats and posts: 1029 of the 1324 paved trees in Stuttgart. They are solid, as the trunk is.
+- A crown opens where it would hide the player. LEAVES in the options: evergreen (default), or by season with blossom, autumn colours and bare branches.
+
+## Overhead lines
+
+- `core/src/view/overhead.cpp` plans them from the tracks and the finished map when it loads, so old worlds have them too: 17 ms for Stuttgart (6.6 km of wire, 316 masts) in the debug build.
+- By class (`wire_height`): `tram` a single wire at 5.0 m, `light_rail` with a carrying cable at 5.0 m, `rail` at 5.5 m, `narrow_gauge` at 4.8 m. `subway`, `preserved`, `funicular` and `monorail` have none.
+- Supports every 28 to 48 m, closer in curves. A mast with an arm beside the track where there is room; otherwise a wire across the street between two masts or house walls. Masts keep off lanes,
+  tracks, footpaths, parked cars, stairs, seats and posts. Where nothing fits the wire hangs without support: 14 places in Stuttgart, mostly between switches. On bridges the masts are bolted to the side
+  of the deck, on a low deck above the track they stand on it. No wire below houses or below bridges too low for it.
+- Masts are solid and do not give way to cars (those beside a bridge have no collision). Wires are only drawn (`shaders/wire.gdshader`: never thinner than a pixel, paler instead).
+- The first car has a pantograph up to the wire (`shapes.cpp`). It does not move.
+
+## Slopes beside ramps, canopies
+
+- `core/src/gen/earthworks.cpp`, option `earthworks` (on in the game; with 0 the generator matches the web edition byte for byte). Only for worlds made from now on; both Stuttgart maps are baked anew.
+- **Slopes**: one height field (1 m cells) that falls from raised ways at 1:2 and rises at nearly 1:1 from what has to stay free: other ways, houses, squares, water, pitches, car parks. The lower one counts,
+  so a slope gets narrower where room is short and the rest of the wall shows above it. Trees, signs and lamps stand on it (`top_surface`), and one can walk and drive on it. Maps with elevation data have
+  their own falloff (`add_ground`) and get none. The test town is made by the web generator and keeps its walls.
+- **Canopies** (`building=roof`, `carport`): sheet metal with an edge and posts instead of a floating gravel slab, which looked like ground between the platforms. Without a height that suits it, a roof with a
+  track below is raised above train and wire (`track_clearance`); in Stuttgart none has one, the tracks run in the gaps.
+
 ## Not verified: needs a real machine
 
 Everything so far ran in a container without a graphics card. In this order:
@@ -252,4 +314,4 @@ Everything is on the branch `claude/blissful-mendel-yly3xq`. Start with:
 godot --headless --path godot res://tests/tests.tscn
 ```
 
-It should end with `413 checks, 0 failed`. Then open the editor, press F5 and go through the list above.
+It should end with `468 checks, 0 failed`. Then open the editor, press F5 and go through the list above.

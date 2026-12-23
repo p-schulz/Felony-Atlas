@@ -1,6 +1,6 @@
 extends Node
 ## Takes pictures of the running game: godot --path . res://tests/shot.tscn -- map=test-town
-## out=/tmp/a.png time=night weather=rain secs=3 zoom=1 tilt car at=x,y size=1280x720 semantic retro menu
+## out=/tmp/a.png time=night weather=rain secs=3 zoom=1 tilt car at=x,y size=1280x720 semantic retro menu=feats feats=crash,job
 ## doy=170 hour=9.5 heat=3 nohud quiet (no dialogue)
 
 func _ready() -> void:
@@ -20,6 +20,7 @@ func _ready() -> void:
 	if a.has("size"): get_window().size = Vector2i(int(a.size.get_slice("x", 0)), int(a.size.get_slice("x", 1)))
 	var main: Node = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
+	if a.has("feats"): for id in str(a.feats).split(","): Game.feats.note(id, 99)      # achievements for the picture of their page
 	if a.has("menu") and not a.has("map"):
 		if a.menu != "1": main.menu._go(a.menu)
 		if a.has("sel"): for i in int(a.sel): main.menu._step(1)

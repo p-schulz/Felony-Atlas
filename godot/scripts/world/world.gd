@@ -38,7 +38,8 @@ var view_height := 40.0
 var clock := 0.0                   # for shaders, wraps
 
 var _tiles := Node3D.new()
-var _trees: Array[MeshInstance3D] = []
+var plants: Plants
+var _trees: Array[MeshInstance3D] = []     # hedges
 var _broken := {}                  # lamps that were run over
 var _tween := { }
 var _key := ""
@@ -151,6 +152,9 @@ func load_map(file: String) -> bool:
 			if kind == "trees": _trees.append(o)
 	objects = got.get("objects", {})
 	districts = got.districts if got.get("districts") is Dictionary else {}
+	if plants == null: plants = Plants.new(mats); add_child(plants)
+	plants.build(objects.get("trees", []), map.take_shrubs(), map.take_planters())
+	_hang_wires(map.take_overhead())
 	progress.emit("Lights and signs", 0.9)
 	await get_tree().process_frame
 	_build_lamps()
@@ -166,6 +170,23 @@ func load_map(file: String) -> bool:
 	visible = true
 	return true
 
+## Masts and wires of trains and trams.
+var overhead := {}
+func _hang_wires(o: Dictionary) -> void:
+	overhead = o
+	if _steel == null:
+		_steel = mats.wet(Materials.shader("mast", { "class_colour": mats.class_colour("pole") }))
+		_wire = Materials.shader("wire", { "class_colour": mats.class_colour("pole") })
+	for kind: String in ["solid", "wire"]:
+		for m: ArrayMesh in o[kind]:
+			var q := MeshInstance3D.new()
+			q.mesh = m
+			q.material_override = _steel if kind == "solid" else _wire
+			q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if kind == "solid" else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			_tiles.add_child(q)
+	o.erase("solid"); o.erase("wire")
+var _steel: ShaderMaterial
+var _wire: ShaderMaterial
 ## Calls work(0) to work(n - 1) on all cores and waits for them, frame by frame.
 func _all(work: Callable, n: int, tell := Callable()) -> void:
 	if OS.has_feature("threads"):
@@ -320,6 +341,7 @@ func apply_lighting() -> void:
 	var key := "%d|%d|%.3f|%.3f|%.3f|%.2f|%s|%s|%d" % [roundi(hour * 240.0), doy, w.rain, w.fog, w.snow, w.cover, glow, semantic, Settings.get_value("shade")]
 	if key == _key: return
 	_key = key
+	if plants: plants.set_season(doy)
 	light = Daylight.at(Daylight.sun_position(lat, hour, doy), w.rain, w.fog, w.snow, w.cover)
 	var l := light
 	night = l.dark
@@ -390,7 +412,10 @@ func neon_off(x: float, y: float) -> void:
 	var neon: Array = objects.get("neon", [])
 	for i in range(0, neon.size(), 4):
 		if Vector2(neon[i] - x, neon[i + 1] - y).length() < 3.0 and _neon_pool and package: _neon_pool.multimesh.set_instance_transform(i / 4, Transform3D(Basis.from_scale(Vector3.ONE * 1e-4), Vector3(0, -500, 0)))
-func set_trees_visible(on: bool) -> void: for t in _trees: t.visible = on
+func trees_visible() -> bool: return plants.visible
+func set_trees_visible(on: bool) -> void:
+	plants.visible = on
+	for t in _trees: t.visible = on
 func set_semantic(on: bool) -> void: semantic = on; apply_lighting()
 func lamp_off(i: int) -> void:
 	if i < 0 or not _lamp_pool: return

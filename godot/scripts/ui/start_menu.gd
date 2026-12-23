@@ -18,10 +18,10 @@ const STEEL := Color("565d74")
 const SONG := "res://assets/radio/techno"
 const KEYS := {
 	"KEYBOARD": [["W A S D", "WALK, DRIVE"], ["MOUSE", "AIM, FIRE"], ["E", "ENTER, LEAVE, ANSWER"], ["SHIFT", "RUN"], ["SPACE", "JUMP, HANDBRAKE"], ["Q", "FIRE"], ["1 - 0", "CHOOSE WEAPON"], ["WHEEL BTN", "NEXT WEAPON"], ["WHEEL", "ZOOM"], ["TAB", "SKIP DIALOG"],
-		["H", "HORN"], ["I", "RADIO STATION"], ["J", "SOUND"], ["Z X", "TANK TURRET"], ["T", "TILT THE CAMERA"], ["M", "MINIMAP"], ["P", "STOP THE TRAFFIC"], ["N , .", "TIME OF DAY"], ["G", "WEATHER"], ["K", "CLASSIC MODE"], ["L", "MOUSE AIM OR TURN"],
+		["H", "HORN"], ["I", "RADIO STATION"], ["J", "SOUND"], ["Z X", "TANK TURRET"], ["T", "TILT THE CAMERA"], ["F", "CAMERA TURNS WITH YOU"], ["M", "MINIMAP"], ["P", "STOP THE TRAFFIC"], ["N , .", "TIME OF DAY"], ["G", "WEATHER"], ["K", "CLASSIC MODE"], ["L", "MOUSE AIM OR TURN"],
 		["Y", "TRAFFIC RANGE"], ["R", "PIXELS"], ["B", "GLOW"], ["O", "SHADOWS"], ["U", "BLOOD"], ["V", "TREES"], ["C", "SEMANTIC VIEW"], ["ALT ENTER", "FULL SCREEN"], ["ESC", "THIS MENU"]],
-	"GAMEPAD": [["L STICK", "WALK, STEER"], ["R STICK", "AIM"], ["RT", "FIRE, THROTTLE"], ["LT  B", "BRAKE, REVERSE"], ["A", "JUMP, HANDBRAKE"], ["X", "FIRE"], ["Y", "ENTER, LEAVE, ANSWER"], ["LB RB", "WEAPON, TURRET"], ["L3", "RUN, RADIO"], ["R3", "HORN"], ["D-PAD", "ZOOM, TILT, MAP"], ["B", "SKIP DIALOG"], ["START", "THIS MENU"]],
-	"TOUCH": [["LEFT", "STICK: WALK, STEER"], ["ENTER", "ENTER, LEAVE, ANSWER"], ["FIRE", "FIRE"], ["ARMS", "NEXT WEAPON"], ["JUMP", "JUMP"], ["3D", "TILT THE CAMERA"], ["MAP", "MINIMAP"], ["+ -", "ZOOM"], ["MENU", "THIS MENU"]],
+	"GAMEPAD": [["L STICK", "WALK, STEER"], ["R STICK", "AIM"], ["RT", "FIRE, THROTTLE"], ["LT  B", "BRAKE, REVERSE"], ["A", "JUMP, HANDBRAKE"], ["X", "FIRE"], ["Y", "ENTER, LEAVE, ANSWER"], ["LB RB", "WEAPON, TURRET"], ["L3", "RUN, RADIO"], ["R3", "HORN"], ["D-PAD", "ZOOM, CAMERA, MAP"], ["B", "SKIP DIALOG"], ["START", "THIS MENU"]],
+	"TOUCH": [["LEFT", "STICK: WALK, STEER"], ["ENTER", "ENTER, LEAVE, ANSWER"], ["FIRE", "FIRE"], ["ARMS", "NEXT WEAPON"], ["JUMP", "JUMP"], ["3D", "TILTED, TURNING CAMERA"], ["MAP", "MINIMAP"], ["+ -", "ZOOM"], ["MENU", "THIS MENU"]],
 }
 ## Seen from above, driving right: the cursor.
 const CAR: Array[String] = [".kkk..kkk..", "rrrrrrrrrr.", "rrwwrrrwrry", "orwwrrrwrrr", "orwwrrrwrrr", "rrwwrrrwrry", "rrrrrrrrrr.", ".kkk..kkk.."]
@@ -144,13 +144,13 @@ func _build() -> void:
 		"main":
 			if Game.running:
 				var kept: bool = not Game.save.head.is_empty()
-				r = [_item("RESUME", _resume, "" if kept else "THIS CITY IS NOT KEPT"), _item("STATUS", _go.bind("status"), "MONEY, CALLS, WHO LIKES YOU"), _item("OPTIONS", _go.bind("options")), _item("CONTROLS", _go.bind("keys"))]
+				r = [_item("RESUME", _resume, "" if kept else "THIS CITY IS NOT KEPT"), _item("STATUS", _go.bind("status"), "MONEY, CALLS, WHO LIKES YOU"), _achievements(), _item("OPTIONS", _go.bind("options")), _item("CONTROLS", _go.bind("keys"))]
 				if kept: r.insert(2, _item("SAVE A COPY", _copy_running, "THE WORLD SAVES ITSELF. A COPY IS A WAY BACK"))
 				r.append(_item("SAVE AND QUIT", func() -> void: leave.emit()) if kept else _item("QUIT TO TITLE", _ask.bind("LEAVE THIS CITY?", func() -> void: leave.emit())))
 			else:
 				if _worlds:
 					r = [_item("CONTINUE", func() -> void: play_world.emit(_worlds[0].id), tr("%s: DAY %d IN %s") % [_worlds[0].name, _worlds[0].day, _worlds[0].place]), _item("WORLDS", _go.bind("worlds"), tr("%d SAVED") % _worlds.size())]
-				r.append_array([_item("NEW WORLD", _new_world, "A CITY, A SEED, AND ALL YOU DO THERE", _maps.is_empty()), _item("OPTIONS", _go.bind("options")), _item("CONTROLS", _go.bind("keys")), _item("CREDITS", _go.bind("credits"))])
+				r.append_array([_item("NEW WORLD", _new_world, "A CITY, A SEED, AND ALL YOU DO THERE", _maps.is_empty()), _achievements(), _item("OPTIONS", _go.bind("options")), _item("CONTROLS", _go.bind("keys")), _item("CREDITS", _go.bind("credits"))])
 				if not OS.has_feature("web"): r.append(_item("QUIT", func() -> void: get_tree().quit()))
 		"worlds":
 			for w in _worlds: r.append(_item(w.name, _look.bind(w), tr("%s, DAY %d, %s") % [w.place, w.day, Game.money_text(w.money)]))
@@ -194,11 +194,12 @@ func _build() -> void:
 				_choice("TIME OF DAY", "time", [["dawn", "DAWN"], ["day", "DAY"], ["dusk", "DUSK"], ["night", "NIGHT"]]),
 				_choice("WEATHER", "weather", [["cycle", "CHANGING"], ["clear", "CLEAR"], ["fog", "FOG"], ["rain", "RAIN"], ["storm", "STORM"], ["snow", "SNOW"], ["blizzard", "BLIZZARD"]]),
 				_choice("TRAFFIC", "traffic_radius", [[150, "150 M"], [250, "250 M"], [400, "400 M"], [600, "600 M"], [0, "ALL"]], "HOW FAR AROUND YOU THE CITY LIVES"),
+				_choice("CAMERA", "camera", [["above", "FROM ABOVE"], ["tilt", "TILTED"], ["follow", "TURNING"]], "TURNING: TILTED, WITH YOUR VIEW AHEAD ALWAYS UP"),
 				_choice("CARS AND PEOPLE", "size", [[100, "100 %"], [90, "90 %"], [80, "80 %"], [70, "70 %"], [60, "60 %"], [50, "50 %"]], "SMALLER: WIDER ROADS, MORE ROOM TO DRIVE"),
 				_switch("BLOOD", "blood"),
 				_switch("CHRISTMAS", "xmas", tr("24 DECEMBER, SNOW AND LIGHTS") + (tr(". FROM THE NEXT START") if Game.running else ""))]
 			if not Settings.touch: r.insert(6, _choice("CONTROLS", "controls", [["standard", "MOUSE"], ["turn", "TURN"]], "MOUSE: FACE THE CROSSHAIR. TURN: A AND D TURN, W AND S WALK"))
-			r.append_array([_head("PICTURE"), _switch("SHADOWS", "shadows"), _choice("TEXTURES", "textures", [["fine", "FINE"], ["plain", "PLAIN"]], "FINE: RELIEF AND FULL SIZE, TAKES MORE GRAPHICS MEMORY"), _item("CONTRAST AND COLOUR", _go.bind("look"), "SUN AND SHADE, CONTRAST, SATURATION"), _switch("GLOW", "glow", "BLOOM AND COLOUR GRADE")] + ([_choice("LAMPS", "lighting", [["full", "ALL REAL"], ["near", "NEAREST"]], "NEAREST: FASTER, LIGHT FURTHER AWAY IS PAINTED")] if RenderingServer.get_current_rendering_method() == "forward_plus" else []) + [ _switch("PIXELS", "retro", "THE WHOLE GAME LIKE THIS MENU"), _switch("COMIC EFFECTS", "comic", "POW! INK, BIG WORDS AND A SHAKY CAMERA"),
+			r.append_array([_head("PICTURE"), _switch("SHADOWS", "shadows"), _choice("TEXTURES", "textures", [["fine", "FINE"], ["plain", "PLAIN"]], "FINE: RELIEF AND FULL SIZE, TAKES MORE GRAPHICS MEMORY"), _choice("LEAVES", "leaves", [["green", "EVERGREEN"], ["season", "BY SEASON"]], "BY SEASON: BLOSSOM, AUTUMN, BARE IN WINTER"), _item("CONTRAST AND COLOUR", _go.bind("look"), "SUN AND SHADE, CONTRAST, SATURATION"), _switch("GLOW", "glow", "BLOOM AND COLOUR GRADE")] + ([_choice("LAMPS", "lighting", [["full", "ALL REAL"], ["near", "NEAREST"]], "NEAREST: FASTER, LIGHT FURTHER AWAY IS PAINTED")] if RenderingServer.get_current_rendering_method() == "forward_plus" else []) + [ _switch("PIXELS", "retro", "THE WHOLE GAME LIKE THIS MENU"), _switch("COMIC EFFECTS", "comic", "POW! INK, BIG WORDS AND A SHAKY CAMERA"),
 				_head("SOUND"), _choice("VOLUME", "volume", [[0, "0"], [25, "25"], [50, "50"], [80, "80"], [100, "100"]]), _switch("SOUND", "sound"), _switch("CAR RADIO", "radio"), _switch("MENU MUSIC", "music"),
 				_return()])
 			if Game.running:
@@ -207,6 +208,8 @@ func _build() -> void:
 		"look": r = [_slide("SUN AND SHADE", "shade", "HOW MUCH DARKER SHADE IS THAN SUNLIGHT, BY DAY"), _slide("CONTRAST", "contrast", "OF THE WHOLE PICTURE"), _slide("SATURATION", "saturation", "0 %: BLACK AND WHITE"),
 			_item("AS IT WAS", func() -> void: _reset_look(), "BACK TO THE DEFAULTS"), _return()]
 		"status": r = _status_rows()
+		"feats": r = _feat_rows()
+		"cheats": r = _cheat_rows()
 		"keys":
 			r.append(_own("DEVICE", _device, "", func(by: int) -> void: _device = KEYS.keys()[posmod(KEYS.keys().find(_device) + by, KEYS.size())]))
 			for q: Array in KEYS[_device]: r.append(_fact(q[0], q[1], GOLD))
@@ -221,6 +224,40 @@ func _build() -> void:
 	_sel = clampi(_sel, 0, maxi(0, _rows.size() - 1))
 	if _rows and not _can(_sel): _step(1)
 	_place_rows()
+func _achievements() -> Dictionary: return _item("ACHIEVEMENTS", _go.bind("feats"), tr("%d OF %d. EACH UNLOCKS A CHEAT") % [Game.feats.done.size(), Feats.LIST.size()])
+func _feat_rows() -> Array[Dictionary]:
+	var f := Game.feats
+	var r: Array[Dictionary] = [_item("CHEATS", _go.bind("cheats"), "AS MANY AS YOU EARNED", f.done.is_empty())]
+	r[0].color = Color("8ef0a0")
+	for id: String in Feats.LIST:
+		var q: Dictionary = Feats.LIST[id]
+		var got := f.done.has(id)
+		var tip := tr(q.how)
+		if got: tip += " " + tr("CHEAT: %s") % tr(Feats.CHEATS[q.cheat].name)
+		elif f.goal(id) > 1: tip += " " + tr("%d OF %d") % [f.progress.get(id, 0), f.goal(id)]
+		r.append(_item(tr(q.name).to_upper(), _to_cheat.bind(q.cheat) if got else func() -> void: pass, tip))
+		r[-1].mark = got; r[-1].color = GOLD if got else DIM
+	r.append(_return())
+	return r
+func _to_cheat(cheat: String) -> void:
+	_go("cheats")
+	for i in _rows.size(): if _rows[i].get("cheat", "") == cheat: _sel = i
+	_follow()
+func _use_cheat(cheat: String) -> void:
+	if Game.feats.use(cheat): _beep("good"); _say("DONE", GOLD)
+	else: _say("NOT HERE", DIM)
+func _cheat_rows() -> Array[Dictionary]:
+	var f := Game.feats
+	var r: Array[Dictionary] = []
+	for id: String in Feats.LIST:
+		var c: String = Feats.LIST[id].cheat
+		var q: Dictionary = Feats.CHEATS[c]
+		if not f.done.has(id): r.append(_item(tr(q.name).to_upper(), func() -> void: pass, tr("LOCKED: %s") % tr(Feats.LIST[id].how))); r[-1].color = DIM; continue
+		if q.has("once"): r.append(_item(tr(q.name).to_upper(), _use_cheat.bind(c), q.what if f.usable(c) else "IN A RUNNING GAME WITH CLASSIC MODE" if q.has("armed") else "IN A RUNNING GAME ONLY", not f.usable(c)))
+		else: r.append(_own(tr(q.name).to_upper(), "ON" if f.on(c) else "OFF", q.what, func(_by: int) -> void: f.use(c)))
+		r[-1].cheat = c
+	r.append(_return())
+	return r
 func _status_rows() -> Array[Dictionary]:
 	var k := Game.classic
 	var j := Game.jobs
@@ -244,7 +281,7 @@ func _map() -> Dictionary:
 	return _maps[0] if _maps else {}
 ## Pages to read: up and down scroll.
 func _reading() -> bool: return _page in ["status", "keys", "credits"]
-func _title() -> String: return tr({ "worlds": "WORLDS", "world": "WORLD", "create": "NEW WORLD", "city": "SELECT CITY", "new": "NEW CITY", "options": "OPTIONS", "look": "LOOK", "status": "STATUS", "keys": "CONTROLS", "credits": "CREDITS", "ask": "SURE?", "load": "PLEASE WAIT" }.get(_page, ""))
+func _title() -> String: return tr({ "worlds": "WORLDS", "world": "WORLD", "create": "NEW WORLD", "city": "SELECT CITY", "new": "NEW CITY", "options": "OPTIONS", "look": "LOOK", "status": "STATUS", "feats": "ACHIEVEMENTS", "cheats": "CHEATS", "keys": "CONTROLS", "credits": "CREDITS", "ask": "SURE?", "load": "PLEASE WAIT" }.get(_page, ""))
 
 # ---------- moving around ----------
 signal leave

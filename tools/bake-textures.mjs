@@ -39,6 +39,9 @@ try {
       : `[remap]\n\nimporter="texture"\ntype="CompressedTexture2D"\n\n[params]\n\ncompress/mode=${/^(vehicles$|signs)/.test(name) ? 1 : 0}\ncompress/lossy_quality=0.85\nmipmaps/generate=true\nmipmaps/limit=-1\nprocess/fix_alpha_border=false\nprocess/premult_alpha=false\ndetect_3d/compress_to=0\n`);
     console.log(name, `${im.w}x${im.h}`, im.layers ? `${im.layers} layers` : '');
   }
+  // Materials of the C++ generator alone.
+  const T = table.materials;
+  T.roof_red = { ...T.roof_tiles }; T.chimney = { ...T.roof_tiles, rough: 0.9 }; T.soot = { ...T.roof_tiles, mode: 'flat', color: [0.012, 0.011, 0.01], rough: 1 }; T.canopy = { ...T.roof_tiles, mode: 'flat', color: [0.62, 0.66, 0.67], rough: 0.5 };
   writeFileSync(join(out, 'materials.json'), JSON.stringify(table, null, 1).replace(/\[\s+([^\]{]*?)\s+\]/g, (_, s) => `[${s.replace(/\s+/g, ' ')}]`) + '\n');
   console.log(Object.keys(table.materials).length, 'materials');
 } finally { await browser.close(); server.close(); }

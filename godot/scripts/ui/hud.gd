@@ -21,6 +21,7 @@ var _objective: PanelContainer
 var _obj_label: Label
 var _obj_time: Label
 var _clock: Label
+var toast := Toast.new()
 var _banner: VBoxContainer
 var _banner_title: Label
 var _banner_sub: Label
@@ -99,6 +100,7 @@ func _ready() -> void:
 	_overlay.draw.connect(_draw_overlay)
 	add_child(_overlay)
 	add_child(comic)
+	add_child(toast)
 	add_child(ChoiceBox.new())
 	_place.modulate.a = 0.0; _banner.visible = false; _objective.visible = false; _note.visible = false
 	Bus.banner.connect(func(title: String, sub: String, kind: String) -> void:

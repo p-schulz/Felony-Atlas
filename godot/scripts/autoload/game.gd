@@ -24,6 +24,7 @@ var crash: Crash
 var tumble := Tumble.new()
 var places: Places
 var race := Race.new()
+var feats := Feats.new()
 var view: OsmAgentView
 var fading: Array[CarBody] = []    # driven into a garage, going out of sight
 var weapons: Weapons

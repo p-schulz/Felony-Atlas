@@ -72,6 +72,8 @@ RECIPES = {
     "lu_commercial": (GROUND, two("lot_clinker"), "#9d9484", 0.010, 0.3),
     "lu_retail": (GROUND, two("lot_cobble"), "#988c80", 0.014, 0.3),
     "roof_flat": (ROOF, ROOFS, None, 0.012, 0.25),
+    "roof_red": (TILES, ["tiles_red"] * 5 + ["tiles_old"] * 3, None, 0.04, 0.25),
+    "chimney": (LEAVES, ["pavers"], "#8f4a36", 0.012, 0.3),
     "roof_tiles": (TILES, ["tiles_red", "tiles_brown", "tiles_slate", "tiles_red", "tiles_grey", "tiles_old", "tiles_brown", "tiles_seam"], None, 0.04, 0.2),
     "facade_residential": (FACADE, ["res_plain", "res_old", "res_shutter", "res_balcony"] + HOUSE, None, 0.05, 0.12, 1),
     "facade_brick": (FACADE, ["brick_red", "brick_yellow", "brick_red", "res_old"] + HOUSE, None, 0.05, 0.12, 0),
@@ -82,7 +84,8 @@ RECIPES = {
 }
 for _k, _c in {"red": "#8c3a2c", "blue": "#33587f", "green": "#386a50", "orange": "#b26a34", "grey": "#74797c"}.items():
     RECIPES["container_" + _k] = (PLAIN, ["ribs"], _c, 0.05, 0.15)
-TILE = {"road_unpaved": 3, "pitch": 9, "farmland": 6, "water": 9, "sea": 20, "container": 2.5}   # m per tile, else as painted
+RECIPES["canopy"] = (PLAIN, ["ribs"], "#a0a7a8", 0.05, 0.15)
+TILE = {"road_unpaved": 3, "pitch": 9, "farmland": 6, "water": 9, "sea": 20, "container": 2.5, "canopy": 4}   # m per tile, else as painted
 
 
 def linear(h):

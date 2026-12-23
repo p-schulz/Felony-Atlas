@@ -20,12 +20,12 @@ func _ready() -> void:
 	var only := ""
 	for a in OS.get_cmdline_user_args(): if a.begins_with("only="): only = a.substr(5)
 	Medics.chance = 0.0            # they come when a test calls them
-	Settings.values.merge({ "xmas": false, "time": "day", "weather": "clear", "classic": true, "blood": true, "controls": "standard", "traffic_radius": 150, "language": "en" }, true)
+	Settings.values.merge({ "xmas": false, "time": "day", "weather": "clear", "classic": true, "blood": true, "controls": "standard", "camera": "above", "traffic_radius": 150, "language": "en" }, true)
 	Lang.apply("en")
 	main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	main.set_process(false)
-	for t: String in ["live"] if only == "live" else ["packages", "textures", "daylight", "weather", "drive", "small", "start", "enter", "jobs", "combat", "medics", "police", "tank", "poles", "props", "bikes", "places", "race", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "traffic", "input", "look", "size", "ui", "worlds", "sound", "maker"]:
+	for t: String in ["live"] if only == "live" else ["packages", "textures", "daylight", "weather", "drive", "small", "start", "enter", "jobs", "combat", "medics", "police", "tank", "poles", "props", "bikes", "places", "race", "feats", "plants", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "traffic", "input", "look", "size", "ui", "worlds", "sound", "maker"]:
 		if only and t not in only.split(",") and t != "start": continue
 		var t0 := Time.get_ticks_msec()
 		var f := failed
@@ -132,12 +132,30 @@ func t_drive() -> void: await _replay("res://tests/player-test-town.json")
 func t_small() -> void:
 	var raw := FileAccess.get_file_as_bytes(ProjectSettings.globalize_path("res://").path_join("../web/osm-files/map.osm.gz")).decompress_dynamic(-1, FileAccess.COMPRESSION_GZIP)
 	var gen: RefCounted = ClassDB.instantiate("OsmGenerator")
-	var place := { "lat": 48.778625000000005, "lon": 9.17824, "half": 500, "country": "de", "name": "stuttgart-straight", "title": "Stuttgart", "smooth": 0.0 }
+	var place := { "lat": 48.778625000000005, "lon": 9.17824, "half": 500, "country": "de", "name": "stuttgart-straight", "title": "Stuttgart", "smooth": 0.0, "more_stairs": 0, "earthworks": 0, "ridged_roofs": 0 }
 	gen.begin(place, raw, {})
 	while gen.step(): pass
 	var path := MapMaker.DIR + "stuttgart-straight.fmap"
 	ok(not MapMaker._store(gen.take(), path).has("error"), "a large map from a file")
 	await _replay("res://tests/player-stuttgart-small.json")
+	DirAccess.remove_absolute(path)
+	# Slopes beside a railway ramp, and a roof over a track that has no height of its own.
+	var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(ProjectSettings.globalize_path("res://").path_join("../web/tests/fixtures/synthetic.json")))
+	var ids: Array = []
+	for q: Vector2 in [Vector2(-200, -268), Vector2(-180, -268), Vector2(-180, -252), Vector2(-200, -252)]:
+		ids.append(990000 + ids.size())
+		d.elements.append({ "type": "node", "id": ids.back(), "lat": 48.137 + q.y * 8.99337e-6, "lon": 11.575 + q.x * 1.343588e-5 })
+	d.elements.append({ "type": "way", "id": 990010, "nodes": ids + [ids[0]], "tags": { "building": "roof" } })
+	gen = ClassDB.instantiate("OsmGenerator")
+	gen.begin({ "lat": 48.137, "lon": 11.575, "half": 300, "country": "de", "name": "slopes", "title": "Slopes" }, JSON.stringify(d).to_utf8_buffer(), {})
+	while gen.step(): pass
+	path = MapMaker.DIR + "slopes.fmap"
+	ok(not MapMaker._store(gen.take(), path).has("error"), "a map with a ramp")
+	await main.world.load_map(path)
+	var m: OsmMap = main.world.map
+	var side := [4.0, 6.0, 8.0, 10.0, 14.0, 20.0].map(func(o: float) -> float: return m.height(150.0, -264.0 - o, 50.0, 1.0))
+	ok(side[0] > 3.0 and side[1] > side[2] and side[2] > side[3] and side[3] > 0.5 and side[5] < 0.1, "a slope beside the ramp", side)
+	ok(absf(m.height(-190.0, -256.0, 50.0, 1.0) - 8.0) < 0.4, "the roof is clear of the wire", m.height(-190.0, -256.0, 50.0, 1.0))
 	DirAccess.remove_absolute(path)
 
 # ---------- the game ----------
@@ -597,6 +615,116 @@ func t_textures() -> void:
 	ok(bad.is_empty(), "every material finds its layers", bad)
 
 ## Every text has a German one, and vehicles bend as they should.
+func t_plants() -> void:
+	await fresh()
+	var g: Plants = main.world.plants
+	var n := 0
+	for o: MultiMeshInstance3D in g.get_children(): n += o.multimesh.instance_count
+	ok(n >= main.world.objects.trees.size() / 7 * 2 and n > 0, "a tree at every place", [n / 2, main.world.objects.trees.size() / 7])
+	for k in 9:
+		var m := OsmPlants.mesh(k, 0, false)
+		var far := OsmPlants.mesh(k, 0, true)
+		var box := m.get_aabb()
+		var s := OsmPlants.size(k)
+		var tris := [m.surface_get_array_index_len(0) / 3, far.surface_get_array_index_len(0) / 3]
+		if absf(box.end.y / s.y - 1.0) > 0.2 or box.size.x > s.x * 2.9 or tris[0] > 2200 or tris[1] > 450: ok(false, "kind %d" % k, [box, s, tris])
+		if k in [0, 6]: print("  plant %d: %d triangles, %d from afar" % [k, tris[0], tris[1]])
+	ok(OsmPlants.mesh(4, 1, false).get_aabb() == OsmPlants.mesh(4, 1, false).get_aabb(), "the same again")
+	# The wires of trains and trams: held up nearly everywhere.
+	var w: Dictionary = main.world.overhead
+	var holds: int = w.arms + w.spans
+	ok(w.metres > 100.0 and w.masts > 0 and w.bare < (holds + w.bare) * 0.2, "overhead lines", w)
+func t_feats() -> void:
+	Game.feats.restore()
+	await fresh()
+	var f := Game.feats
+	var p := Game.player
+	var k := Game.classic
+	var seen: Array[String] = []
+	var listen := func(id: String) -> void: seen.append(id)
+	Bus.achieved.connect(listen)
+	ok(Feats.LIST.values().map(func(q: Dictionary) -> String: return q.cheat).all(func(c: String) -> bool: return Feats.CHEATS.has(c)) and Feats.LIST.size() == Feats.CHEATS.size(), "a cheat for each achievement")
+	ok(not f.use("punch") and not f.on("punch"), "locked at first")
+	# The first crash in a car.
+	var c := Game.new_car("car", p.x, p.y, p.h, 0.0, 0xffffff, -78)
+	p.enter(c)
+	p.impacts.append({ "ref": null, "speed": 9.0, "foot": false, "pole": false })
+	f.update(0.02); f.update(0.02)
+	p.impacts.clear()
+	ok(seen == ["crash"], "objects in the rear view mirror", seen)
+	var light := Crash.mass(c)
+	ok(f.use("heavy") and Crash.mass(c) > light * 20.0, "heavy metal", Crash.mass(c))
+	p.stand(p.x, p.y, p.h, 0.0)
+	# How far a punch carries, without and with the cheat.
+	Game.jobs.answer("parcel")
+	Game.jobs.complete()
+	ok("job" in seen, "the first job", seen)
+	Game.weapons.current = "fist"
+	var far: Array[float] = []
+	for i in 2:
+		if i == 1: f.use("punch")
+		var u := k.add_gang("harbour", p.x + 1.0, p.y, p.h, 0x333333)
+		u.hp = 1
+		k.cool = 0.0; k.aim = Vector2.INF; p.yaw = 0.0
+		# Down a line that is free for as long as possible.
+		var best := -1.0
+		for a in 24:
+			var d := 0.0
+			while d < 60.0 and not Game.map.blocked(p.x + cos(a * TAU / 24) * d, p.y + sin(a * TAU / 24) * d, p.h + 1.0): d += 1.0
+			if d > best: best = d; p.yaw = a * TAU / 24
+		u.officer.place(p.x + cos(p.yaw), p.y + sin(p.yaw), p.h, 0.0)
+		k.fire()
+		var q: PedBody = k.downed.back().ped
+		for n in 300: q.step_limp(0.02, Game.map, [] as Array[CarBody])
+		far.append(Vector2(q.x - p.x, q.y - p.y).length())
+	print("  a punch carries %.1f m, a super punch %.1f m" % far)
+	ok(far[0] < 8.0 and far[1] > 20.0, "super punch", far)
+	# Counted ones, and the rest of the cheats.
+	for i in 9: f.note("wrecks")
+	ok(not f.done.has("wrecks") and not f.use("cover"), "nine are not ten", f.progress)
+	f.note("wrecks")
+	for id: String in Feats.LIST: if id != "all": f.note(id, 9999)
+	ok(f.done.size() == Feats.LIST.size() and seen.size() == Feats.LIST.size(), "each is told once", seen)
+	for id: String in ["cover", "skin", "police", "ammo", "jump"]: f.use(id)
+	var hp := Classic.hp_of(c); p.enter(c); k.damage(c, 50.0, "self"); p.stand(p.x, p.y, p.h, 0.0)
+	k.heat = 0.0; k.hurt_player(50.0); k.crime("wreck", p.x, p.y)
+	ok(c.hp == hp and k.health == 100.0 and k.heat == 0.0, "no damage, no pain, no police", [c.hp, k.health, k.heat])
+	var had := Game.money
+	f.use("money"); f.use("weapons")
+	ok(Game.money == had + 1000 and Game.weapons.owned().size() == Weapons.LIST.size(), "money and weapons")
+	var rockets: int = Game.weapons.ammo.rocket
+	Game.weapons.current = "rocket"; Game.weapons._spend()
+	ok(Game.weapons.ammo.rocket == rockets, "without end")
+	p.jump(); var top := p.h
+	for n in 200: p.update(0.02, none, [] as Array[CarBody]); top = maxf(top, p.h)
+	ok(top - p.h > 6.0, "moon boots", top - p.h)
+	# High up, and everything at once in the running game.
+	f.done.erase("roof"); f.progress.erase("roof"); f._look = 0.0; f.update(0.02)
+	ok(not f.done.has("roof"), "the street is not a roof")
+	p.h += 30.0; f._look = 0.0; f.update(0.02); p.h -= 30.0
+	ok(f.done.has("roof"), "but this is high up")
+	f.use("police"); f.use("wanted"); f.use("wanted")
+	ok(k.level() == 2 and not f.on("police"), "more heat", k.heat)
+	k.health = 20.0; f.use("health")
+	ok(k.health == 100.0 and k.armour == 100.0, "health and armour")
+	ok(f.use("tank") == (k.tank != null and k.tank.where == "cheat"), "a tank, or no room")
+	var o := Game.new_car("car", p.x + 9.0, p.y, p.h, 0.0, 0xffffff, -79)
+	Game.parked.add(o)
+	f.use("cars")
+	ok(o.burn > 0.0, "all cars blow up")
+	f.use("quake"); k.heat = 0.0
+	for id: String in Feats.CHEATS: if not Feats.CHEATS[id].has("once") and not f.on(id): f.use(id)
+	_goto_car(c); p.enter(c)
+	var gas := Intent.new(); gas.up = true; gas.left = true
+	for n in 150: main.advance(0.03, gas)
+	ok(c.hp == hp and k.pace() < 0.5 and k.heat == 0.0, "all of them at once", [c.hp, k.pace(), k.heat])
+	if p.car: p.stand(p.x, p.y, p.h, 0.0)
+	main.menu._go("feats"); main.menu._go("cheats")
+	ok(main.menu._rows.size() == Feats.LIST.size() + 1, "in the menu")
+	main.menu._root()
+	Bus.achieved.disconnect(listen)
+	f.restore()
+	ok(f.active.is_empty() and f.done.is_empty(), "and off again")
 func t_german() -> void:
 	var de: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Lang.PATH))
 	var want := {}
@@ -616,6 +744,8 @@ func t_german() -> void:
 	for id: String in Weapons.LIST: want[Weapons.LIST[id].name] = 1
 	for id: String in Weapons.EXTRAS: want[Weapons.EXTRAS[id]] = 1
 	for id: String in Places.KINDS: want[Places.KINDS[id].name] = 1
+	for id: String in Feats.LIST: want[Feats.LIST[id].name] = 1; want[Feats.LIST[id].how] = 1
+	for id: String in Feats.CHEATS: want[Feats.CHEATS[id].name] = 1; want[Feats.CHEATS[id].what] = 1
 	for q: Array in [Jobs.COMPASS, Jobs.THANKS.values(), Jobs.GRIPE.values(), Classic.SCANNER.slice(1), Lang.HUES.keys(), Lang.NOUNS.keys()]: for t: String in q: want[t] = 1
 	for k: String in Game.world.weather.STATES: want[Game.world.weather.STATES[k].label] = 1
 	# What the code shows: calls that take text, and the capitals of the menu.
@@ -950,6 +1080,42 @@ func t_input() -> void:
 	r = main._aim_keys(q)
 	ok(r.move == Vector2(1, 0) and r.face == 0.0, "the same after the screen was touched")
 	Game.touch = false
+	# The camera that turns with the player: the mouse turns both, keys stay screen directions.
+	p.stand(p.x, p.y, p.h, PI / 2)
+	Settings.put("camera", "follow")
+	var motion := InputEventMouseMotion.new()
+	motion.relative = Vector2(300, 0); motion.screen_relative = motion.relative
+	main._input(motion)
+	for i in 30: main._camera(0.03)
+	ok(absf(main.cam_turn + 1.05) < 0.01, "the mouse turns the camera to the right", main.cam_turn)
+	main._update_aim()
+	var fwd := Vector2.from_angle(main.cam_turn + PI / 2)
+	r = main._aim_keys(q)
+	ok(absf(angle_difference(r.face, fwd.angle())) < 0.05 and r.move.distance_to(fwd.rotated(-PI / 2)) < 0.01, "looks up the screen, D goes right on it", [r.face, r.move])
+	var a := main.camera.unproject_position(World.to_godot(p.x, p.y, p.h)) as Vector2
+	ok(main.camera.unproject_position(World.to_godot(p.x + r.move.x, p.y + r.move.y, p.h)).x > a.x + 1.0, "as seen by the camera")
+	# Against a house wall behind the player the camera rises until nothing is in between.
+	var hidden := 0; var walls := 0; var half := int(main.world.half) - 40
+	for n in 4000:
+		if walls >= 60: break
+		var x := float(n * 37 % (2 * half) - half); var y := float(n * 101 % (2 * half) - half)
+		var g: float = Game.map.height(x, y)
+		if is_nan(g) or g > 2.0 or Game.map.height(x, y, 1e4) > g + 1.0 or Game.map.blocked(x, y, g): continue
+		for side in 4:
+			var out := Vector2.from_angle(side * PI / 2.0)
+			if not Game.map.height(x + out.x * 4.0, y + out.y * 4.0, 1e4) > g + 6.0: continue
+			walls += 1
+			p.stand(x, y, g, 0.0)
+			main._turn_to = angle_difference(PI / 2.0, out.angle() + PI)
+			for i in 60: main._camera(0.03)
+			var body := World.to_godot(x, y, g + 1.0)
+			for i in range(1, 80):
+				var w: Vector3 = body.lerp(main.camera.position, i / 80.0)
+				if Game.map.height(w.x, -w.z, 1e4) > w.y + 0.3: hidden += 1; break
+	ok(hidden == 0 and walls > 0, "never behind a house", [hidden, walls])
+	Settings.put("camera", "above")
+	main._camera(0.03)
+	ok(main.cam_turn == 0.0 and not main.tilt, "and back to north up")
 func t_ui() -> void:
 	await fresh()
 	Bus.said.emit([{ "who": "self", "text": "One." }, { "who": "garage", "text": "Two." }], true)

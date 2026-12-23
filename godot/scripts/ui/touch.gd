@@ -1,9 +1,9 @@
 class_name TouchControls
 extends Control
 ## Touch controls (port of web/src/play/touch.js). A floating stick on the left points where to
-## go; buttons on the right. The camera is north-up, so a screen direction is a map direction.
+## go; buttons on the right. Screen directions; view_turn is how far the camera is turned from north up.
 
-signal action(name: String)        # use, jump, map, tilt, zoom_in, zoom_out, menu
+signal action(name: String)        # use, jump, map, tilt, zoom_in, zoom_out, menu, camera
 
 const TRAVEL := 56.0
 const DEAD := 0.2
@@ -23,6 +23,7 @@ var turret := 0.0
 var firing := false
 var brake := false
 var tilt_on := false
+var view_turn := 0.0
 var _knobs: Dictionary = {}
 var _finger := -1
 var _base := Vector2.ZERO
@@ -95,6 +96,7 @@ func _press(what: String, down: bool) -> void:
 		"fire": firing = down
 		"turret_l": turret = 1.0 if down else 0.0
 		"turret_r": turret = -1.0 if down else 0.0
+		"tilt": if down: action.emit("camera")
 		_: if down: action.emit(what)
 
 ## The stick as input; null while nothing is held.
@@ -107,7 +109,7 @@ func read(p: PlayerBody, dt: float) -> Intent:
 		return Intent.parked()
 	var k := Intent.new()
 	k.brake = brake
-	var face := atan2(-_off.y, _off.x)
+	var face := atan2(-_off.y, _off.x) + view_turn
 	if p.mode == PlayerBody.FOOT:
 		k.face = face; k.up = true; k.run = mag > 0.8; k.brake = false
 		return k
@@ -122,6 +124,10 @@ func read(p: PlayerBody, dt: float) -> Intent:
 		k.steer = clampf(-(angle_difference(p.yaw + PI, face) - 0.3 * rate) / 0.5, -1.0, 1.0)
 	return k
 
+func show_camera(mode: String) -> void:
+	tilt_on = mode != "above"
+	_knobs.tilt.text = "Turn" if mode == "follow" else "3D"
+	queue_redraw()
 func sync(driving: bool, use_text: String, use_ready: bool, classic: bool, tank: bool) -> void:
 	var before := [_knobs.use.text, _knobs.jump.text, _ready_hint, _knobs.horn.visible, _knobs.fire.visible, _knobs.turret_l.visible]
 	_knobs.use.text = use_text

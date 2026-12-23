@@ -12,6 +12,7 @@ var surface: Dictionary            # pass name -> ShaderMaterial
 var puddle_levels: Array
 var neon_colors: Array[Color]
 var _wet: Array[ShaderMaterial] = []
+var _classes := {}                 # class -> colour in the semantic view
 
 static func shader(name: String, params := {}) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
@@ -48,7 +49,7 @@ func _init() -> void:
 			"windows": glow = 2
 			"prop": glow = 3; m.emit_layer += painted.first_prop
 			"flat": glow = 4
-		var flags: int = (1 if m.unit else 0) + (2 if m.lift else 0) + (4 if m.spin else 0) + (8 if names[i] in ["grass", "ground", "forest_floor"] else 16 if names[i].begins_with("road") or names[i] == "bus_lane" else 32 if names[i].begins_with("marking") else 0)
+		var flags: int = (1 if m.unit else 0) + (2 if m.lift else 0) + (4 if m.spin else 0) + (8 if names[i] in ["grass", "ground", "forest_floor"] else 16 if names[i].begins_with("road") or names[i] == "bus_lane" else 32 if names[i].begins_with("marking") else 64 if names[i] == "stair_steel" else 128 if names[i] == "steps" else 0)
 		var a := Color(0, 0, 1, 0)
 		var layers := [0, 0, 0, 0, 0, 0, 0, 0]
 		if P.has(names[i]):
@@ -74,6 +75,7 @@ func _init() -> void:
 	var n := 1
 	for g: String in sem:
 		groups[g] = n
+		_classes[g] = Vector3(sem[g][0], sem[g][1], sem[g][2])
 		pal.set_pixel(n, 0, Color(sem[g][0], sem[g][1], sem[g][2]))
 		n += 1
 	var common := { "looks": ImageTexture.create_from_image(img), "classes": ImageTexture.create_from_image(pal), "signs": texture("signs") }
@@ -81,6 +83,7 @@ func _init() -> void:
 		surface[p] = wet(shader({ "solid": "surface", "cut": "surface_cut", "blend": "surface_blend" }[p], common))
 	set_detail()
 
+func class_colour(g: String) -> Vector3: return _classes.get(g, Vector3.ONE * 0.2)
 ## Registers a material whose shader includes the weather.
 func wet(m: ShaderMaterial) -> ShaderMaterial:
 	m.set_shader_parameter("wx_noise", texture("noise"))

@@ -1,11 +1,14 @@
 class_name Minimap
 extends Control
-## The round map: the baked picture of the area with everything that moves on top, north up.
+## The round map: the baked picture of the area with everything that moves on top. The top is
+## the top of the screen: north, unless the camera turns with the player.
 
 const VIEW := 260.0                # m across
+var turn := 0.0                    # of the camera, counter-clockwise
 
 func _process(_dt: float) -> void: if visible: queue_redraw()
 func _pin(d: Vector2, col: Color, r: float, square: bool) -> void:
+	d = d.rotated(turn)
 	var c := size / 2
 	var lim := size.x / 2 - 8
 	if d.length() > lim: d = d.normalized() * lim
@@ -31,9 +34,10 @@ func _draw() -> void:
 	for poly in Geometry2D.intersect_polygons(pts, rect):
 		var uv := PackedVector2Array()
 		for q in poly: uv.append((q - area.position) / area.size)
+		for i in poly.size(): poly[i] = c + (poly[i] - c).rotated(turn)
 		draw_colored_polygon(poly, Color.WHITE, uv, Game.world.minimap)
 	var dot := func(x: float, y: float, col: Color, r: float) -> void:
-		var d := Vector2(x - p.x, p.y - y) * s
+		var d := (Vector2(x - p.x, p.y - y) * s).rotated(turn)
 		if d.length() < R - 2: draw_circle(c + d, r, col)
 	var blink := (Time.get_ticks_msec() / 250) % 2 == 1
 	if Game.traffic:
@@ -59,8 +63,13 @@ func _draw() -> void:
 	var t := j.target()
 	if t and not t.booth and not t.has("hidden"): _pin(Vector2(t.x - p.x, p.y - t.y) * s, Game.hex(t.color), 6.0, false)
 	var arrow := PackedVector2Array()
-	for q: Vector2 in [Vector2(10, 0), Vector2(-6, 6), Vector2(-3, 0), Vector2(-6, -6)]: arrow.append(c + q.rotated(-p.yaw))
+	for q: Vector2 in [Vector2(10, 0), Vector2(-6, 6), Vector2(-3, 0), Vector2(-6, -6)]: arrow.append(c + q.rotated(turn - p.yaw))
 	draw_colored_polygon(arrow, Color("ff7a1a"))
 	arrow.append(arrow[0])
 	draw_polyline(arrow, Color.BLACK, 1.5, true)
 	draw_arc(c, R - 1, 0, TAU, 64, Color(1, 1, 1, 0.35), 2.0, true)
+	if turn != 0.0:
+		var font := get_theme_default_font()
+		var q := c + Vector2.UP.rotated(turn) * (R - 11.0)
+		draw_circle(q, 9.0, Color(0, 0, 0, 0.75))
+		draw_string(font, q + Vector2(-font.get_string_size("N", HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x / 2.0, 4.7), "N", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color("ffd84a"))

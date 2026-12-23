@@ -106,6 +106,7 @@ HeightFn top_surface(const Net &net, const Ground &ground, double hc) {
 	for (const Edge &e : net.path.edges) for (size_t k = 0; k + 1 < e.pts.size(); k++) grid->insert(e.pts[k], e.pts[k + 1], { &e.prof, false });
 	return [grid, &ground, hc](double x, double y) {
 		double best = INF, h = ground.sample(x, y);
+		if (ground.mounds) h = jmax(h, ground.mounds->sample(x, y));
 		for (auto *it : grid->query(x, y, 15)) {
 			const Near c = closest_on_segment(x, y, it->a, it->b);
 			const double d = jhypot(c.x - x, c.y - y), sh = it->a.h + (it->b.h - it->a.h) * c.t;
@@ -832,6 +833,7 @@ struct Main {
 		for (const Area &a : net.areas) area(a, surface, tris);
 		const int fg = o.ground ? g.feat("ground") : -1;
 		g.ground = add_ground(g, fg, tris);
+		if (o.earthworks && o.ground) g.ground.mounds = add_mounds(g);
 		const Ground &G = g.ground;
 		if (stopped()) return true;
 		top = top_surface(net, G, hc);

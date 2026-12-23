@@ -1,6 +1,6 @@
 // Does the C++ generator give the same map as the web edition's?
 //   node tools/parity-generator.mjs <godot binary> <synthetic|oakland|monaco|file> [half] [lat,lon] [country]
-// Every byte has to match. Road smoothing is a feature of the C++ side only, so it is off here.
+// Every byte has to match. Road smoothing, additional stairs, ridged roofs and slopes beside ramps are features of the C++ side only, so they are off here.
 import { mkdtempSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { execFileSync } from 'node:child_process';

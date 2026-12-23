@@ -80,6 +80,7 @@ func scooters() -> void:
 			var out := signf(u.cross(d)) if d.cross(u) != 0.0 else 1.0
 			var away := u * (2.2 + v.length() * 0.45) + u.orthogonal() * -out * 0.8
 			start(Vector2(p.vx, p.vy), Vector3(away.x, away.y, 1.8), 0.45, 1.6)
+			Game.feats.note("scooter")
 			return
 		if Game.now - _bell.get(q.id, -9.0) > 4.0:
 			if _bell.size() > 50: _bell.clear()

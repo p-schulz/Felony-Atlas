@@ -20,6 +20,7 @@ var values := {
 	"time": "day",
 	"weather": "cycle",
 	"controls": "standard",                         # or "turn"
+	"camera": "above",                              # or "tilt", "follow": tilted and turning with the player
 	"xmas": false,
 	"xmas_season": 0,                               # the winter the switch was set for
 	"blood": false,
@@ -31,6 +32,7 @@ var values := {
 	"contrast": LOOK.contrast,                                # percent, of the finished picture
 	"saturation": LOOK.saturation,
 	"shade": LOOK.shade,                                   # percent: how dark shade is against sunlight
+	"leaves": "green",                              # season: blossom, autumn and bare branches
 	"textures": "plain" if light else "fine",       # fine: relief, and full size on the desktop
 	"lighting": "near" if light else "full",        # which lamps and headlights are real lights
 	"ui_scale": 1.0,
@@ -62,6 +64,7 @@ func _init() -> void:
 	for k: String in RANGES: values[k] = clampi(values[k], RANGES[k][0], RANGES[k][1])
 	if not values.textures in ["plain", "fine"]: values.textures = "plain"
 	if not values.lighting in ["near", "full"]: values.lighting = "near"
+	if not values.camera in ["above", "tilt", "follow"]: values.camera = "above"
 	if not values.language in ["auto", "en", "de"]: values.language = "auto"
 func _ready() -> void: Lang.apply(values.language)
 

@@ -198,6 +198,7 @@ func _finish() -> void:
 	Game.money += won
 	Game.jobs.done += 1
 	Bus.banner.emit(tr("You won") if place == 1 else tr("Place %d") % place, "%s%s%s" % [clock(_t), " · " + tr("best time") if record else "", " · +" + Places.price(won) if won else ""], "good" if place < 3 else "bad")
+	if place == 1: Game.feats.note("race")
 	if place == 1 and Game.classic.on: Game.story.odd_job("run", true)
 	Game.save.due = true
 	clear()

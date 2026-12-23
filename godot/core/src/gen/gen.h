@@ -8,13 +8,16 @@ namespace osmcore::gen {
 struct Traffic;
 using HeightFn = std::function<double(double, double)>;
 
+// Slopes beside raised ways (earthworks.cpp): a height field, very low where there are none.
+struct Mounds { double half = 0; int N = 0; std::vector<float> H; double sample(double x, double y) const; };
 // Ground surface: flat, or a height grid shaped by the ways. H always holds the grid.
 struct Ground {
 	bool flat = true;
 	double h = 0, half = 0, step = 1;
 	int n = 1, N = 2;
 	std::vector<float> H;
-	double sample(double x, double y) const;
+	std::shared_ptr<Mounds> mounds;
+	double sample(double x, double y) const;    // without the mounds
 	// Height of a draped layer above the ground, by draw order z.
 	double lift(double z) const { return flat ? 0.0008 + 0.0024 * z : 0.01 * z; }
 };
@@ -76,6 +79,7 @@ struct Gen {
 	// Nearest road point within 60 m.
 	std::function<bool(double, double, V2 &)> road_near;
 	std::shared_ptr<struct StairPlaces> stairs;
+	std::shared_ptr<struct OldTown> old_town;
 	std::vector<Tri> plaza;                     // triangles of pedestrian squares
 	Ground ground;
 	Districts districts;
@@ -124,6 +128,12 @@ void bridge_structure(MeshSet &ms, const Pts &P, const Frames &fr, const std::ve
 void emit_rails(Gen &g, const HeightFn &surface, const HeightFn &ground_at, const std::function<PierGrid &()> &obstacles);
 constexpr double GROUND_DROP = 0.08, WALL_FOOT = 0.12;
 Ground add_ground(Gen &g, int f, const std::vector<Tri> &areas);
+
+// ---------- earthworks.cpp ----------
+std::shared_ptr<Mounds> add_mounds(Gen &g);
+double track_clearance(const Net &net, const Pts &outer);   // how high a roof has to be for the trains below it; -INF: no track
+void canopy_edge(Gen &g, const Pts &outer, double top, int f);
+void canopy_posts(Gen &g, const Pts &outer, double under, const HeightFn &ground_at, int f);
 
 // ---------- coast.js, urban.js, districts.js, landscape.js ----------
 std::vector<Cover> sea_areas(const Net &net);
@@ -272,7 +282,7 @@ struct StairAsk {
 	HeightFn ground, foot;
 	std::function<bool(double, double, V2 &)> road_near;
 	std::function<bool(const Pt &)> in_own, roof_free, free;
-	bool any_side = false;
+	bool any_side = false, more = false;        // more: also turning stairs, other places along the wall
 };
 bool plan_stairs(const Pts &outer, double top, double parapet, const StairAsk &ask, StairPlan &out);
 struct LinkAsk {

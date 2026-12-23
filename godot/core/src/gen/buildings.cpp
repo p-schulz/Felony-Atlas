@@ -33,6 +33,16 @@ struct StairPlaces {
 	void mark(const Pt &p) { for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) taken.put(p.x, p.y, p, i, j); }
 };
 
+// What an old apartment house has to know for its roof: its neighbours and its street.
+struct OldTown {
+	Buckets<const Footprint *> footprints{ 25 };
+	mutable SegmentGrid<const Edge *> streets{ 30 };
+	bool other(const Pt &p, const Footprint *own) const {
+		for (const Footprint *fp : footprints.at(p.x, p.y)) if (fp != own && !fp->part && inside_ring(p, fp->outer)) return true;
+		return false;
+	}
+};
+
 namespace {
 const double LEVEL_H = 3.0;
 struct Levels { const char *type; int lo, hi; };
@@ -139,6 +149,95 @@ Spec building_spec(const Footprint &fp) {
 	s.canopy = s.type == "roof" || s.type == "carport";
 	return s;
 }
+// A red ridged roof with chimneys, as on the old apartment houses of European towns. The ridge runs
+// along the street the house belongs to. ok: this roof; box: along (u) and away from the street.
+struct Ridge { bool ok = false; OBB box; bool hip[2] = { false, false }; };
+Ridge old_roof(const Gen &g, const Footprint &fp, const Pts &outer, const Spec &spec, double area) {
+	Ridge R;
+	const OldTown *T = g.old_town.get();
+	const Tags &t = *fp.tags;
+	if (!T || fp.part || !fp.holes.empty() || spec.canopy || spec.minH > 0) return R;
+	if (!Str(g.o.country).in({ "", "de", "at", "ch", "li", "lu", "be", "nl", "dk", "fr", "mc", "it", "sm", "cz", "sk", "pl", "hu", "si", "hr", "ba", "rs", "ro", "bg", "es", "pt", "se", "no", "fi", "ee", "lv", "lt", "gb", "ie" })) return R;
+	const bool mapped = bool(t["roof:shape"]);
+	const Str type(spec.type), mat = t["roof:material"], col = t["roof:colour"];
+	if (mapped && spec.shape != "gabled" && spec.shape != "hipped") return R;
+	if (mat && !mat.in({ "roof_tiles", "tile", "tiles" })) return R;
+	if (col && !col.in({ "red", "maroon", "brown", "darkred", "firebrick", "indianred", "sienna" })) return R;
+	const double id = double(fp.osm.id);
+	double share = 1;
+	if (!mapped) {
+		const Str b = t["building"];
+		const bool home = type.in({ "yes", "apartments", "residential", "house", "detached", "semidetached_house", "terrace", "hotel" });
+		const bool mixed = b.in({ "yes", "retail", "commercial" }) && type.in({ "commercial", "retail", "public" });      // shops below, flats above
+		if (!(home || mixed) || area < 60 || area > 650 || spec.levels.value_or(4) > 6 || spec.height > 24) return R;
+		if (const auto year = num(t["start_date"])) if (*year > 1950) return R;
+		share = home ? 0.8 : 0.5;
+	}
+	// The front: a wall of its own towards its street, by address where there is one.
+	const Str street = t["addr:street"];
+	auto wrong_street = [&](const Edge *e) { return (street && !(e->way && e->way->tags["name"] == street) ? 40.0 : 0.0) + (e->prof.cls == "service" ? 15 : 0); };
+	double best = INF;
+	V2 u;
+	bool front = false, party = false;
+	for (size_t i = 0; i < outer.size(); i++) {
+		const Pt &a = outer[i], &b = outer[(i + 1) % outer.size()];
+		const double l = jhypot(b.x - a.x, b.y - a.y);
+		if (l < 3) continue;
+		const V2 d{ (b.x - a.x) / l, (b.y - a.y) / l }, n{ d.y, -d.x };
+		const Pt m = pt((a.x + b.x) / 2, (a.y + b.y) / 2);
+		if (T->other(pt(m.x + n.x * 0.6, m.y + n.y * 0.6), &fp)) { party = true; continue; }
+		for (auto *it : T->streets.query(m.x, m.y, 40)) {
+			const Near c = closest_on_segment(m, it->a, it->b);
+			const double dx = c.x - m.x, dy = c.y - m.y, far = jhypot(dx, dy), sl = jhypot(it->b.x - it->a.x, it->b.y - it->a.y);
+			if (far > 40 || sl < 0.01 || dx * n.x + dy * n.y < 0.5 * far) continue;
+			const double along = std::fabs((it->b.x - it->a.x) * d.x + (it->b.y - it->a.y) * d.y) / sl;
+			if (along < 0.8) continue;
+			const double score = far + 25 * (1 - along) - 0.4 * jmin(l, 15) + wrong_street(it->data);
+			if (score < best) { best = score; u = d; front = true; }
+		}
+	}
+	if (!front) {
+		// No wall looks at the street: the line of the walls that comes closest to its course.
+		double cx = 0, cy = 0, turn = 0.85;
+		for (const Pt &p : outer) { cx += p.x / double(outer.size()); cy += p.y / double(outer.size()); }
+		V2 road;
+		for (auto *it : T->streets.query(cx, cy, 45)) {
+			const Near c = closest_on_segment(cx, cy, it->a, it->b);
+			const double far = jhypot(c.x - cx, c.y - cy), sl = jhypot(it->b.x - it->a.x, it->b.y - it->a.y), score = far + wrong_street(it->data);
+			if (far <= 45 && sl > 0.01 && score < best) { best = score; road = { (it->b.x - it->a.x) / sl, (it->b.y - it->a.y) / sl }; }
+		}
+		if (best < INF) for (size_t i = 0; i < outer.size(); i++) {
+			const Pt &a = outer[i], &b = outer[(i + 1) % outer.size()];
+			const double l = jhypot(b.x - a.x, b.y - a.y);
+			if (l < 3) continue;
+			const V2 d{ (b.x - a.x) / l, (b.y - a.y) / l };
+			for (const V2 &w : { d, V2{ -d.y, d.x } }) { const double q = std::fabs(w.x * road.x + w.y * road.y); if (q > turn) { turn = q; u = w; front = true; } }
+		}
+	}
+	if (!party) share -= 0.25;                  // rows of them more often than single ones
+	if (!mapped && hash(id * 19 + 11) >= share) return R;
+	OBB box = obb(outer);
+	if (!box.ok) return R;
+	if (front) {
+		Bounds q;
+		for (const Pt &p : outer) q.add(p.x * u.x + p.y * u.y, -p.x * u.y + p.y * u.x);
+		const double cu = (q.x0 + q.x1) / 2, cv = (q.y0 + q.y1) / 2;
+		OBB f;
+		f.ok = true; f.cx = cu * u.x - cv * u.y; f.cy = cu * u.y + cv * u.x; f.u = u; f.v = { -u.y, u.x }; f.A = (q.x1 - q.x0) / 2; f.B = (q.y1 - q.y0) / 2;
+		// Too deep for one ridge along the street: a mapped roof keeps its own length then.
+		if (f.B <= 12 || !mapped) box = f;
+	}
+	if (box.B > 12 || box.B < 2.5 || (!mapped && area < 0.68 * 4 * box.A * box.B)) return R;
+	R.ok = true; R.box = box;
+	// Free ends may be hipped; between neighbours there are fire walls.
+	for (int k = 0; k < 2; k++) {
+		const double s = k ? 1 : -1;
+		bool open = true;
+		for (double w : { -0.5, 0.0, 0.5 }) open = open && !T->other(pt(box.cx + s * box.u.x * (box.A + 0.8) + box.v.x * box.B * w, box.cy + s * box.u.y * (box.A + 0.8) + box.v.y * box.B * w), &fp);
+		R.hip[k] = open && box.A > box.B * 0.8 && (mapped ? spec.shape == "hipped" : hash(id * 5 + k) < 0.45);
+	}
+	return R;
+}
 Pts clip_half(const Pts &poly, double nx, double ny, double c) {
 	Pts out;
 	for (size_t i = 0; i < poly.size(); i++) {
@@ -149,8 +248,9 @@ Pts clip_half(const Pts &poly, double nx, double ny, double c) {
 	}
 	return out;
 }
-const char *facade_for(const Spec &s, const Footprint &fp) {
+const char *facade_for(const Spec &s, const Footprint &fp, bool old) {
 	const double h = hash(double(fp.osm.id) * 7 + 3);
+	if (old) return h < 0.75 ? "facade_residential" : "facade_brick";
 	if (industrial(s.type)) return h < 0.6 ? "facade_industrial" : "facade_brick_dark";
 	if (commercial(s.type)) return h < 0.55 ? "facade_commercial" : h < 0.85 ? "facade_concrete" : "facade_brick";
 	if (s.levels.value_or(s.height / LEVEL_H) >= 5) return h < 0.45 ? "facade_concrete" : h < 0.75 ? "facade_brick" : "facade_residential";
@@ -256,9 +356,65 @@ void door(Gen &g, const Pts &outer, double wall_top, const HeightFn &ground_at, 
 	buf.t(k, k + 1, k + 2, f); buf.t(k, k + 2, k + 3, f);
 }
 
+// Ridge tiles, eaves and chimneys.
+template <class Z>
+void trim_roof(Gen &g, const Footprint &fp, const Pts &outer, const OBB &box, const Ridge &R, double top, double roofH, const Z &roof_z, int f) {
+	MeshBuf &roof = g.ms.get("building", "roof_red");
+	auto P = [&](double a, double b, double h = 0) { return pt(box.cx + box.u.x * a + box.v.x * b, box.cy + box.u.y * a + box.v.y * b, h); };
+	// Where the ridge enters and leaves the house.
+	double lo = INF, hi = -INF;
+	for (size_t i = 0; i < outer.size(); i++) {
+		const Pt &a = outer[i], &b = outer[(i + 1) % outer.size()];
+		const double va = (a.x - box.cx) * box.v.x + (a.y - box.cy) * box.v.y, vb = (b.x - box.cx) * box.v.x + (b.y - box.cy) * box.v.y;
+		if ((va > 0) == (vb > 0)) continue;
+		const double t = va / (va - vb), s = (a.x + (b.x - a.x) * t - box.cx) * box.u.x + (a.y + (b.y - a.y) * t - box.cy) * box.u.y;
+		lo = jmin(lo, s); hi = jmax(hi, s);
+	}
+	const double e = 0.75 * box.B;
+	if (R.hip[0]) lo = jmax(lo, -box.A + e);
+	if (R.hip[1]) hi = jmin(hi, box.A - e);
+	const double z = top + roofH;
+	if (hi - lo > 1) for (int s : { -1, 1 }) roof.face({ P(lo, 0, z + 0.1), P(hi, 0, z + 0.1), P(hi, s * 0.22, z - 0.04), P(lo, s * 0.22, z - 0.04) }, pt(box.v.x * s, box.v.y * s, 1), f);
+	// The roof reaches over the walls it slopes down to, not over the neighbour.
+	const double out = 0.4;
+	for (size_t i = 0; i < outer.size(); i++) {
+		const Pt &a = outer[i], &b = outer[(i + 1) % outer.size()];
+		const double l = jhypot(b.x - a.x, b.y - a.y), za = roof_z(a), zb = roof_z(b);
+		if (l < 1 || za > 0.6 || zb > 0.6) continue;
+		const V2 n{ (b.y - a.y) / l, -(b.x - a.x) / l };
+		const Pt m = pt((a.x + b.x) / 2, (a.y + b.y) / 2);
+		if (g.old_town->other(pt(m.x + n.x * 0.6, m.y + n.y * 0.6), &fp)) continue;
+		const double drop = out * roofH / box.B;
+		const Pt a1 = pt(a.x + n.x * out, a.y + n.y * out, top + za - drop), b1 = pt(b.x + n.x * out, b.y + n.y * out, top + zb - drop);
+		roof.face({ pt(a.x, a.y, top + za), pt(b.x, b.y, top + zb), b1, a1 }, pt(n.x, n.y, 1), f);
+		g.ms.get("building", "parapet").face({ a1, b1, pt(b1.x, b1.y, b1.h - 0.14), pt(a1.x, a1.y, a1.h - 0.14) }, pt(n.x, n.y, 0), f);        // the gutter
+	}
+	// Chimneys: at the fire walls and, in a long house, between them.
+	const double id = double(fp.osm.id), L = hi - lo;
+	if (L < 3) return;
+	std::vector<double> at{ lo + 1.1 };
+	if (L > 7) at.push_back(hi - 1.1);
+	if (L > 15) at.push_back((lo + hi) / 2 + (hash(id * 3 + 1) - 0.5) * 4);
+	if (L > 26) { at.push_back(lo + L * 0.27); at.push_back(lo + L * 0.75); }
+	MeshBuf &brick = g.ms.get("building", "chimney"), &cap = g.ms.get("building", "parapet"), &soot = g.ms.get("building", "soot");
+	auto block = [&](MeshBuf &buf, double s, double t, double hs, double ht, double h0, double h1) { buf.box({ P(s - hs, t - ht), P(s + hs, t - ht), P(s + hs, t + ht), P(s - hs, t + ht) }, h0, h1, f); };
+	for (size_t k = 0; k < at.size(); k++) {
+		const double r = hash(id * 23 + double(k) * 7 + 2), w = 0.45 + 0.45 * hash(id * 29 + double(k)), t = (r < 0.5 ? -1 : 1) * (0.55 + r * 0.9);
+		bool in = true;
+		double low = INF;
+		for (double i : { -1.0, 1.0 }) for (double j : { -1.0, 1.0 }) { const Pt q = P(at[k] + i * 0.4, t + j * (w + 0.1)); in = in && inside_ring(q, outer); low = jmin(low, roof_z(q)); }
+		if (!in || low < roofH * 0.3) continue;
+		const double h = z + 0.7 + 0.5 * r;
+		block(brick, at[k], t, 0.32, w, top + low - 0.2, h);
+		block(cap, at[k], t, 0.4, w + 0.08, h, h + 0.1);
+		const int pots = w > 0.7 ? 3 : 2;
+		for (int j = 0; j < pots; j++) { const double y = t + (j - (pots - 1) / 2.0) * 2 * w / pots; block(brick, at[k], y, 0.15, 0.15, h + 0.1, h + 0.42); block(soot, at[k], y, 0.095, 0.095, h + 0.42, h + 0.43); }
+	}
+}
+
 void emit_one(Gen &g, const Footprint &fp, const HeightFn &ground_at) {
 	const Options &o = g.o;
-	const Spec spec = building_spec(fp);
+	Spec spec = building_spec(fp);
 	// Rings: outer counter-clockwise, holes clockwise.
 	Pts outer = fp.outer;
 	Rings holes = fp.holes;
@@ -268,15 +424,22 @@ void emit_one(Gen &g, const Footprint &fp, const HeightFn &ground_at) {
 	if (outer.size() < 3 || area < 2) return;
 	double gmin = INF, gmax = -INF;
 	for (const Pt &q : outer) { const double h = ground_at(q.x, q.y); gmin = jmin(gmin, h); gmax = jmax(gmax, h); }
+	if (spec.canopy && o.earthworks) if (const double need = track_clearance(g.net, outer) + 0.3; need > gmax + spec.height) spec.height = need - gmax;
 	const double base = spec.minH > 0 ? gmax + spec.minH : gmin - 0.3;
-	const OBB box = obb(outer);
-	const bool across = (*fp.tags)["roof:orientation"] == "across";
+	const Ridge ridge = old_roof(g, fp, outer, spec, area);
+	const OBB box = ridge.ok ? ridge.box : obb(outer);
+	const bool across = !ridge.ok && (*fp.tags)["roof:orientation"] == "across";
 	std::vector<Plane> planes;
-	if (box.ok) planes = roof_planes(spec.shape, box, across);
+	if (ridge.ok) {
+		const double e = 0.75 * box.B;          // the ends are a little steeper
+		planes = { { 0, -1 / box.B, 1 }, { 0, 1 / box.B, 1 } };
+		if (ridge.hip[1]) planes.push_back({ -1 / e, 0, box.A / e });
+		if (ridge.hip[0]) planes.push_back({ 1 / e, 0, box.A / e });
+	} else if (box.ok) planes = roof_planes(spec.shape, box, across);
 	double roofH = 0;
 	if (!planes.empty()) {
 		const double B = across ? box.A : box.B;
-		roofH = spec.roofH.value_or(jmin(8, spec.shape == "skillion" ? 2 * B * 0.21 : B * 0.7));
+		roofH = spec.roofH.value_or(jmin(8, ridge.ok ? B * 0.85 : spec.shape == "skillion" ? 2 * B * 0.21 : B * 0.7));
 		if (roofH < 0.3) planes.clear();
 	}
 	const bool flat = planes.empty();
@@ -293,7 +456,7 @@ void emit_one(Gen &g, const Footprint &fp, const HeightFn &ground_at) {
 	};
 	const int f = g.feat("building", spec.type, fp.osm);
 	if (spec.canopy || spec.minH > 0) { g.features[f].has_under = true; g.features[f].under = js_number(to_fixed(spec.canopy ? top - 0.3 : base, 2)); }
-	MeshBuf &walls = g.ms.get("building", facade_for(spec, fp)), &roof = g.ms.get("building", flat ? "roof_flat" : "roof_tiles");
+	MeshBuf &walls = g.ms.get("building", facade_for(spec, fp, ridge.ok)), &roof = g.ms.get("building", spec.canopy && o.earthworks ? "canopy" : flat ? "roof_flat" : ridge.ok ? "roof_red" : "roof_tiles");
 	auto cover = [&](const Pts &pts, const std::vector<int> &hole_at, auto height, bool down = false) {
 		std::vector<double> xy;
 		for (const Pt &q : pts) { xy.push_back(q.x); xy.push_back(q.y); }
@@ -305,6 +468,7 @@ void emit_one(Gen &g, const Footprint &fp, const HeightFn &ground_at) {
 	if (spec.canopy) {                          // a roof slab: top and underside only
 		cover(outer, {}, [&](const Pt &) { return top; });
 		cover(outer, {}, [&](const Pt &) { return top - 0.3; }, true);
+		if (o.earthworks) { canopy_edge(g, outer, top, f); canopy_posts(g, outer, top - 0.3, ground_at, f); }
 		return;
 	}
 	// Walls, with extra points where roof creases cross the outline, so gables are exact.
@@ -341,7 +505,7 @@ void emit_one(Gen &g, const Footprint &fp, const HeightFn &ground_at) {
 	std::vector<Spot> units;
 	const double parapet = flat && o.decals && holes.empty() ? rooftop(g.ms, fp, outer, top, top - gmin, walls, f, units) : 0;
 	if (StairPlaces *S = g.stairs.get()) {
-		if (flat && holes.empty() && !fp.part && !no_stairs(type) && top - gmin <= 40 && area >= 40 && (area >= 1000 || hash(double(fp.osm.id) * 13 + 5) < 0.75)) S->cand.push_back({ outer, top, parapet, &fp, f, units });
+		if (flat && holes.empty() && !fp.part && !no_stairs(type) && top - gmin <= 40 && area >= 40 && (g.o.more_stairs || area >= 1000 || hash(double(fp.osm.id) * 13 + 5) < 0.75)) S->cand.push_back({ outer, top, parapet, &fp, f, units });
 		S->solids.push_back({ outer, flat ? top : top + roofH, &fp });
 		if (flat && !(spec.minH > 0) && top - gmin <= 60 && area >= 25) { FlatRoof r; r.outer = outer; r.holes = holes; r.top = top; r.parapet = parapet; r.fp = &fp; r.f = f; r.units = units; S->roofs.push_back(std::move(r)); }
 	}
@@ -363,6 +527,7 @@ void emit_one(Gen &g, const Footprint &fp, const HeightFn &ground_at) {
 		}
 		if (piece.size() >= 3) cover(piece, {}, [&](const Pt &q) { return top + roof_z(q); });
 	}
+	if (ridge.ok) trim_roof(g, fp, outer, box, ridge, top, roofH, roof_z, f);
 }
 } // namespace
 
@@ -377,6 +542,13 @@ void emit_buildings(Gen &g, const HeightFn &ground_at) {
 		for (auto *it : roads->query(x, y, 60)) { const Near c = closest_on_segment(x, y, it->a, it->b); const double d = jhypot(c.x - x, c.y - y); if (d < bd) { bd = d; out = { c.x, c.y }; any = true; } }
 		return any;
 	};
+	if (g.o.ridged_roofs) {
+		g.old_town = std::make_shared<OldTown>();
+		for (const Footprint &fp : net.footprints) g.old_town->footprints.add(bounds(fp.outer), &fp);
+		auto add = [&](const Edge &e) { for (size_t k = 0; k + 1 < e.pts.size(); k++) g.old_town->streets.insert(e.pts[k], e.pts[k + 1], &e); };
+		for (const Edge &e : net.road.edges) add(e);
+		for (const Edge &e : net.path.edges) if (e.prof.cls == "pedestrian") add(e);
+	}
 	if (g.o.roof_stairs) {
 		g.stairs = std::make_shared<StairPlaces>();
 		StairPlaces &S = *g.stairs;
@@ -402,7 +574,7 @@ void emit_roof_stairs(Gen &g, const HeightFn &ground_at, const HeightFn &foot_at
 	if (!S) return;
 	for (const auto &c : S->cand) {
 		StairAsk ask;
-		ask.ground = ground_at; ask.foot = foot_at; ask.road_near = g.road_near;
+		ask.ground = ground_at; ask.foot = foot_at; ask.road_near = g.road_near; ask.more = g.o.more_stairs;
 		ask.in_own = [&](const Pt &p) { return inside_ring(p, c.outer); };
 		ask.roof_free = [&](const Pt &p) { for (const Spot &u : c.units) if (jhypot(u.x - p.x, u.y - p.y) < u.r + 0.9) return false; return true; };
 		ask.free = [&](const Pt &p) { return std::fabs(p.x) < S->half - 3 && std::fabs(p.y) < S->half - 3 && !S->in_other(p, c.fp) && !S->near_road(p, false) && !S->near_stairs(p); };

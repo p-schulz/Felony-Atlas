@@ -5,7 +5,8 @@
 //   node tools/bake-map.mjs stuttgart --half 500 --name stuttgart-small
 //   node tools/bake-map.mjs --osm city.osm --lat 48.77 --lon 9.18 --half 400 --country de --name city --title City
 //   options: --terrain (elevation tiles from AWS), --tile 160, --no-images, --out <file>,
-//            --smooth 10 (metres; longer road segments are curved, 0: none)
+//            --smooth 10 (metres; longer road segments are curved, 0: none),
+//            --stairs 0 (as few roof stairs as in the web edition), --ridges 0 (pitched roofs only where mapped)
 //
 // A package is a zip: manifest.json, tiles/t_<i>_<j>.glb, features.json, objects.json,
 // traffic.json, districts.json, minimap.png. Formats: docs/map-package.md.
@@ -53,7 +54,7 @@ if (!args.web) {
   const dir = mkdtempSync(join(tmpdir(), 'felony-')), h = terrain;
   writeFileSync(join(dir, 'map'), !h ? m.text : JSON.stringify({ format: 'osm-mesh-bundle', origin: { lat: m.lat, lon: m.lon }, half, countryCode: m.countryCode, settings: {}, hasBuildings: false, osm: { text: m.text },
     terrain: { x0: h.x0, step: h.step, n: h.n, data: Buffer.from(h.data.buffer, h.data.byteOffset, h.data.byteLength).toString('base64'), originElevation: h.originElevation } }));
-  writeFileSync(join(dir, 'opts'), JSON.stringify({ name, title, lat: m.lat, lon: m.lon, half, country: m.countryCode, smooth: +(args.smooth ?? 10) }));
+  writeFileSync(join(dir, 'opts'), JSON.stringify({ name, title, lat: m.lat, lon: m.lon, half, country: m.countryCode, smooth: +(args.smooth ?? 10), more_stairs: +(args.stairs ?? 1), earthworks: +(args.earthworks ?? 1), ridged_roofs: +(args.ridges ?? 1) }));
   execFileSync(godot, ['--headless', '--path', fileURLToPath(new URL('../godot', import.meta.url)), '-s', 'res://tests/generate.gd', '--', join(dir, 'map'), join(dir, 'opts'), join(dir, 'out')]);
   const get = n => ({ name: n, data: readFileSync(join(dir, 'out', n)) }), manifest = get('manifest.json');
   files = [manifest, ...JSON.parse(manifest.data).tiles.map(t => get(t.file)), ...['features', 'objects', 'traffic', 'districts'].map(n => get(n + '.json'))];
@@ -63,7 +64,7 @@ if (!args.web) {
 const put = (n, data) => files.push({ name: n, data });
 log(`${files.length - 5} tiles`);
 
-const O = R.objects ?? {};
+const O = args.web ? R.objects ?? {} : JSON.parse(files.find(f => f.name === 'objects.json').data.toString());
 if (!args['no-images']) {
   const { createRequire } = await import('node:module');
   const { chromium } = createRequire(import.meta.url)('playwright');
@@ -85,7 +86,7 @@ if (!args['no-images']) {
   const T = R.traffic, walks = (T?.ped.links ?? []), D = R.districts;
   const png = async (fn, d) => Buffer.from((await page.evaluate(([f, x]) => window[f](x), [fn, d])).split(',')[1], 'base64');
   put('minimap.png', await png('drawMinimap', { half, n: W.n, block, areas, paths: (T?.paths ?? []).map(p => arr(p.pts)), walks: walks.map(l => arr(l.pts)),
-    stairs: [...(O.stairs ?? []), ...(O.roofLinks ?? [])].map(s => s.path.flatMap(q => [q.x, q.y])),
+    stairs: [...(O.stairs ?? []), ...(O.roofLinks ?? O.roof_links ?? [])].map(s => s.path.flatMap(q => [q.x, q.y])),
     districts: D && { lines: D.lines.map(l => ({ id: l.id, pts: arr(l.pts) })), regions: D.regions.map(r => ({ name: r.name, level: r.level, cells: r.cells, label: r.label })) } }));
   await br.close();
   log('minimap and tracks');

@@ -95,6 +95,12 @@ public:
 	// the ground below it, with the way out of the wall.
 	godot::Array signs() const { return shop_signs; }
 
+	godot::PackedFloat32Array take_shrubs();
+	// Trees on pavement stand in planters: number of the tree, h, half the width, yaw per planter.
+	godot::PackedFloat32Array take_planters();
+	// The overhead line: solid and wire (meshes per block), and counts: metres, masts, arms, spans, walls, bare.
+	godot::Dictionary take_overhead() { godot::Dictionary r = overhead; overhead = godot::Dictionary(); return r; }
+
 	// Streets.
 	int lane_count() const { return int(d.lanes.size()); }
 	int near_lane(double x, double y, double r, bool named) const { return d.near_lane(x, y, r, named); }
@@ -120,6 +126,11 @@ private:
 	Json json_objects, json_traffic;
 	Tile decode(const godot::PackedByteArray &glb) const;
 	void merge(Tile &t);
+	void find_shrubs(const MeshPart &p);
+	std::vector<float> shrubs, planters;
+	void find_planters();
+	void find_overhead();
+	godot::Dictionary overhead;
 	void cut(int feature, const godot::Vector3 &hole, const std::function<bool(double, double)> &take, Soup &out);
 	godot::Array shop_signs;
 	int verge_n = 0;

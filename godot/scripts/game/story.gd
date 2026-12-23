@@ -228,7 +228,7 @@ func update(dt: float) -> void:
 	var k := Game.classic
 	var s: Dictionary = j.job.steps[j.job.i]
 	if not k.on: j.fail("The city went quiet. So did your client."); return
-	s.t += dt; j.job.time += dt
+	s.t += dt; if not Game.feats.on("clock"): j.job.time += dt
 	if j.job.time > j.job.limit: j.fail("Out of time."); return
 	var here := Vector2(p.x, p.y).distance_to(Vector2(s.x, s.y))
 	var ok := false
@@ -301,6 +301,7 @@ func _complete() -> void:
 		elif id == "medkit": Game.classic.health = 100.0
 		else: Game.weapons.give(id, int(m.give[id])); words.append(tr(Weapons.LIST[id].name))
 	Game.money += job.reward; j.done += 1
+	Game.feats.note("job"); Game.feats.note("mission")
 	Bus.banner.emit("Mission complete", "+%s   %s" % [Game.money_text(job.reward), " · ".join(words)], "good")
 	_say(job.outro, job.steps[job.i], true)
 	_save()
