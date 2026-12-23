@@ -151,6 +151,7 @@ void OsmTraffic::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("step", "dt"), &OsmTraffic::step);
 	ClassDB::bind_method(D_METHOD("alpha"), &OsmTraffic::alpha);
 	ClassDB::bind_method(D_METHOD("set_focus", "x", "y", "r", "r_in"), &OsmTraffic::set_focus, DEFVAL(0.0));
+	ClassDB::bind_method(D_METHOD("set_density", "cars", "walkers"), &OsmTraffic::set_density);
 	ClassDB::bind_method(D_METHOD("reseed"), &OsmTraffic::reseed);
 	ClassDB::bind_method(D_METHOD("set_size", "size"), &OsmTraffic::set_size);
 	ClassDB::bind_method(D_METHOD("close_seats", "x", "y", "r"), &OsmTraffic::close_seats);

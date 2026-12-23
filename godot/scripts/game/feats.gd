@@ -110,6 +110,7 @@ func _reach(id: String, n: int) -> void:
 	Bus.achieved.emit(id)
 	if done.size() == LIST.size() - 1: _reach("all", 1)
 func note(id: String, n := 1) -> void:
+	Game.news.note(id, n)
 	_reach(id, progress.get(id, 0) + n)
 	if id != "wrecks": return
 	_bangs.append(_t)

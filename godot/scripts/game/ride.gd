@@ -106,6 +106,7 @@ func _drive(t: Dictionary, dt: float, keys: Intent) -> void:
 		Game.fx.explosion(at.x + 2.0, at.y, at.h + 0.5, 0.6)
 		Game.sound.play("crash_3", at.x, at.y, at.h + 1.0, 2.0)
 		Bus.banner.emit(Lang.t("Derailed"), Lang.t("The replacement bus will be along shortly"), "bad")
+		Game.news.note("derail")
 		Game.classic.crime("explosive", p.x, p.y); Game.classic.hurt_player(35.0)
 		return
 	if t.struck > 2.0:

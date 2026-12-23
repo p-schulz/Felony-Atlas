@@ -102,6 +102,23 @@ func _ready() -> void:
 			p.stand(c.x, c.y, c.h, 0.0)
 			Game.ride.board(Game.traffic.train_of(c.x, c.y, c.h, 1.0), true, true)
 			break
+	if stage == "paper":
+		for q: Array in [["people", 7], ["wrecks", 3], ["robber", 1], ["flash", 2], ["tram", 1]]: Game.news.note(q[0], q[1])
+	if stage in ["dog", "birds", "fox"]:
+		if stage == "fox": Game.world.set_hour(23.5)
+		for i in 400:
+			var z := Game.animals
+			z._look = 0.0
+			z.update(0.02)
+			if Game.traffic: Game.traffic.step(0.02)
+			if stage == "dog" and z.dogs: var q := z.dogs[0]; p.stand(q.x + 1.6, q.y + 1.0, q.h, 0.0); break
+			Game.classic.fired = 9.0
+			if stage == "birds" and z.flocks: p.stand(z.flocks[0].at.x + 4.3, z.flocks[0].at.y, z.flocks[0].h, PI); break
+			if stage == "fox" and z.foxes: p.stand(z.foxes[0].x + 13.0, z.foxes[0].y, z.foxes[0].h, 0.0); break
+	if stage in ["dog", "birds"]:
+		var st := {}
+		for q: PedBody in Game.traffic.peds_near(p.x, p.y, 200.0): st[q.state] = st.get(q.state, 0) + 1
+		print("frame: walkers ", st, " dogs ", Game.animals.dogs.size(), " flocks ", Game.animals.flocks.size(), " at ", Game.animals.flocks.map(func(f: Animals.Flock) -> Array: return [f.at - Vector2(p.x, p.y), f.h - p.h, f.up, f.birds.size()]), " drawn ", Game.animals._draw.pigeon.visible_instance_count)
 	if stage in ["radar", "eye"]:
 		var e: Cameras.Eye = Game.cameras.eyes.filter(func(o: Cameras.Eye) -> bool: return o.radar == (stage == "radar"))[int(a.get("n", "0"))]
 		if stage == "eye": p.stand(e.x + 2.0, e.y - 2.0, e.h, 2.5)
@@ -157,6 +174,11 @@ func _ready() -> void:
 		for i in 10: c._process(0.05)
 	# city[=zoom]: the city map, marker=x,y with a way to there.
 	if a.has("marker"): Game.route.set_marker(Vector2(float(a.marker.get_slice(",", 0)), float(a.marker.get_slice(",", 1)))); print("way %d m, %d points" % [Game.route.length, Game.route.path.size()])
+	if stage == "paper":
+		await RenderingServer.frame_post_draw
+		await Game.news._photo(); Game.world.day += 1; Game.news.update(0.0)
+		main.read_paper()
+		main.paper._age = 1.0; main.paper.queue_redraw()
 	if a.has("city"):
 		main._action("map")
 		if a.city != "1": main.city.k *= float(a.city)

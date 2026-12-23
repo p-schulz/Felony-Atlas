@@ -20,6 +20,8 @@ public:
 	int step(double dt) { const int n = sim ? sim->step(dt) : 0; prune(); return n; }
 	double alpha() const { return sim ? sim->alpha() : 1; }
 	void set_focus(double x, double y, double r, double r_in) { if (sim) sim->set_focus(x, y, r, r_in); }
+	// Shares of the usual traffic and people, by the hour; what is out of sight changes first.
+	void set_density(double cars, double walkers) { if (sim) { sim->o.vehicle_density = cars; sim->o.ped_density = walkers; } }
 	void reseed() { if (sim) { sim->reseed(); prune(); } }
 	void set_size(double k) { if (sim && k > 0) sim->set_size(k); }
 	void close_seats(double x, double y, double r) { if (sim) sim->close_seats(x, y, r); }

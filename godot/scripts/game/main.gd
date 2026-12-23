@@ -18,6 +18,8 @@ const ZOOM_MAX := 3.0
 @onready var screen: ColorRect = $Screen/Picture
 
 var city := CityMap.new()
+var paper := Paper.new()
+var _rhythm := 0.0
 var view: TrafficView
 var zoom := 1.0
 var tilt := false
@@ -69,8 +71,11 @@ func _ready() -> void:
 	add_child(Game.stunts)
 	Game.finds = Finds.new()
 	add_child(Game.finds)
+	Game.main = self
 	Game.cameras = Cameras.new()
 	add_child(Game.cameras)
+	Game.animals = Animals.new()
+	add_child(Game.animals)
 	var fx := Effects.new()
 	add_child(fx)
 	Game.fx = fx
@@ -92,6 +97,9 @@ func _ready() -> void:
 	add_child(_ring)
 	$Ui.add_child(city); $Ui.move_child(city, menu.get_index())
 	city.closed.connect(_city_closed)
+	$Ui.add_child(paper); $Ui.move_child(paper, menu.get_index())
+	paper.closed.connect(_city_closed)
+	menu.read.connect(func() -> void: menu.visible = false; read_paper())
 	world.progress.connect(menu.progress)
 	world.lighting_changed.connect(func() -> void:
 		view.set_night(world.night)
@@ -191,7 +199,7 @@ func start(options := {}) -> void:
 	Game.fx.clear()
 	coasting.clear(); Game.fading.clear(); Game.helis.clear(); Game.boats.clear()
 	if Game.classic: Game.witness.clear(); Game.blocks.clear(); Game.duty.clear()
-	Game.stunts.clear(); Game.finds.clear(); Game.cameras.clear()
+	Game.stunts.clear(); Game.finds.clear(); Game.cameras.clear(); Game.animals.clear()
 	Game.holdup.clear(); Game.holdup = Holdup.new(); Game.trade = Trade.new()
 	if Game.turf: Game.turf.clear()
 	Game.turf = null
@@ -201,6 +209,7 @@ func start(options := {}) -> void:
 	Game.race = Race.new()
 	Game.route = Route.new()
 	Game.ride = Ride.new()
+	Game.news = News.new()
 	Game.weapons.reset()
 	world.glow = s.get_value("glow"); world.retro = s.get_value("retro")
 	world.doy = XMAS_DOY if s.get_value("xmas") else Daylight.today()
@@ -229,7 +238,7 @@ func start(options := {}) -> void:
 	Game.traffic = OsmTraffic.new()
 	var stands := PackedFloat64Array()
 	for q: Dictionary in world.objects.get("parked", []): stands.append_array([q.x, q.y, q.yaw, q.L, q.W])
-	var ok := Game.traffic.setup(map, { "seed": seed_ if seed_ else 1, "vehicle_density": 1.0, "ped_density": 1.0, "jaywalk": true, "warmup": 20.0, "motorcycles": 0.07, "scooters": 0.09, "bicycles": 5.0, "parked": stands, "focus_x": state.player.x if state.has("player") else at.x, "focus_y": state.player.y if state.has("player") else at.y, "focus_r": float(s.get_value("traffic_radius")), "size": Game.size })
+	var ok := Game.traffic.setup(map, { "seed": seed_ if seed_ else 1, "vehicle_density": Rhythm.cars(), "ped_density": Rhythm.people(), "jaywalk": true, "warmup": 20.0, "motorcycles": 0.07, "scooters": 0.09, "bicycles": 5.0, "parked": stands, "focus_x": state.player.x if state.has("player") else at.x, "focus_y": state.player.y if state.has("player") else at.y, "focus_r": float(s.get_value("traffic_radius")), "size": Game.size })
 	if not ok: Game.traffic = null
 	view.view.build_signals(map)
 	Game.player = PlayerBody.new(map, at.x, at.y, PI / 2)
@@ -385,6 +394,7 @@ func _notification(what: int) -> void:
 func _escape() -> void:
 	if menu.visible: menu.back()
 	elif city.visible: city.close()
+	elif paper.visible: paper.close()
 	elif Game.running:
 		Game.save.take_picture(get_viewport())
 		menu.open()
@@ -400,6 +410,10 @@ func _part_the_sea() -> void:
 		if c.solid_only or c.rail or c.type == "tank": continue
 		var side := signf(Vector2(c.x - p.x, c.y - p.y).cross(Vector2.from_angle(p.yaw)))
 		Game.crash.kick(c, Vector2.from_angle(p.yaw - side * 1.0) * 13.0, -side * 1.5)
+func read_paper() -> void:
+	if not Game.running or Game.news.paper.is_empty(): return
+	hud.visible = false; touch.set_active(false); _aim_firing = false
+	paper.open()
 func _city_closed() -> void:
 	hud.visible = true
 	touch.set_active(Game.touch)
@@ -698,7 +712,7 @@ func spawn_car_near() -> CarBody:
 
 # ---------- frame ----------
 func _process(delta: float) -> void:
-	if not Game.running or menu.visible or city.visible: return
+	if not Game.running or menu.visible or city.visible or paper.visible: return
 	var t0 := Time.get_ticks_usec()
 	advance(minf(0.1, delta) * Game.classic.pace(), null)
 	frame_ms = (Time.get_ticks_usec() - t0) / 1000.0
@@ -764,6 +778,10 @@ func advance(dt: float, input: Intent) -> void:
 	Game.stunts.update(dt)
 	Game.finds.update(dt)
 	Game.cameras.update(dt)
+	Game.animals.update(dt)
+	Game.news.update(dt)
+	_rhythm -= dt
+	if _rhythm <= 0.0 and Game.traffic: _rhythm = 3.0; Game.traffic.set_density(Rhythm.cars(), Rhythm.people())
 	Game.route.update()
 	Game.sound.update(dt, input, menu.visible)
 	Game.radio.update(dt, menu.visible)

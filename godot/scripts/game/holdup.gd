@@ -28,6 +28,7 @@ func start(q: Dictionary, broken := false) -> void:
 		_label = Game.witness.tag("", Color("8ef0a0"))
 		_label.position = World.to_godot(q.x, q.y, q.h + 3.7 * Game.size)
 		Game.sound.play("glass", q.x, q.y, q.h + 1.0, 0.0)
+		Game.news.note("burglar")
 		Bus.banner.emit(tr_("Break-in"), tr_("The alarm runs from the first second"), "")
 		Game.classic.crime("robbery", q.x, q.y)
 		return

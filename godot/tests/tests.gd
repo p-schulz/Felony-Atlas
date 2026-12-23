@@ -25,7 +25,7 @@ func _ready() -> void:
 	main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	main.set_process(false)
-	for t: String in ["live"] if only == "live" else ["packages", "textures", "daylight", "weather", "drive", "small", "start", "enter", "jobs", "combat", "medics", "police", "search", "duty", "finds", "tank", "heli", "water", "poles", "props", "bikes", "places", "trade", "rules", "rails", "race", "feats", "plants", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "traffic", "input", "look", "size", "ui", "worlds", "sound", "maker"]:
+	for t: String in ["live"] if only == "live" else ["packages", "textures", "daylight", "weather", "drive", "small", "start", "enter", "jobs", "combat", "medics", "police", "search", "duty", "finds", "tank", "heli", "water", "poles", "props", "bikes", "places", "trade", "rules", "rails", "news", "race", "feats", "plants", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "traffic", "input", "look", "size", "ui", "worlds", "sound", "maker"]:
 		if only and t not in only.split(",") and t != "start": continue
 		var t0 := Time.get_ticks_msec()
 		var f := failed
@@ -868,6 +868,40 @@ func t_rails() -> void:
 	ok(Game.story.asking.options.size() >= 1, "a timetable")
 	r.travel(stops[0], stops[1])
 	ok(Game.money == 7 and pt(p).distance_to(Vector2(stops[1].x, stops[1].y)) < 11.0, "there")
+## The newspaper, the hours of the day, dogs and pigeons.
+func t_news() -> void:
+	await fresh()
+	var n := Game.news
+	n.note("people", 7); n.note("robber")
+	n.update(0.1)
+	ok(n.paper.is_empty(), "nothing before midnight")
+	Game.world.day = 2; n.update(0.1)
+	ok("{" not in n.paper.head and n.paper.items.size() == 5 and n.fresh, "a front page", n.paper)
+	var kept := n.capture()
+	Game.news = News.new(); Game.news.restore(kept)
+	ok(Game.news.paper.head == n.paper.head, "kept")
+	main.read_paper()
+	ok(main.paper.visible, "it opens"); main.paper.close()
+	Game.world.day = 1
+	Game.world.set_hour(3.0)
+	var night := Rhythm.cars()
+	Game.world.set_hour(17.0)
+	ok(night < 0.4 and Rhythm.cars() > 1.2, "rush hour and night", [night, Rhythm.cars()])
+	Game.world.set_hour(13.0)
+	ok(is_equal_approx(Rhythm.cars(), 1.0), "noon as ever")
+	# Animals.
+	var a := Game.animals
+	for q: PedBody in Game.traffic.peds_near(0, 0, 900.0).slice(0, 60):
+		Game.player.stand(q.x, q.y, q.h, 0.0)
+		for i in 3: a._look = 0.0; a.update(0.05)
+		if a.dogs and a.flocks: break
+	ok(a.dogs.size() + a.flocks.size() > 0, "animals about", [a.dogs.size(), a.flocks.size()])
+	var d := Animals.Beast.new()
+	var p := Game.player
+	d.x = p.x + 3.0; d.y = p.y; d.h = p.h; d.mode = Animals.MAD; d.t = 9.0; d.size = 0.9
+	a.dogs.append(d); Game.classic.on = true; Game.classic.health = 100.0
+	run(3.0)
+	ok(Game.classic.health < 100.0, "an angry dog bites", Game.classic.health)
 ## Robberies, businesses, the buyer and whose streets they are.
 func t_trade() -> void:
 	await fresh()
@@ -1150,6 +1184,8 @@ func t_german() -> void:
 	for id: String in Weapons.EXTRAS: want[Weapons.EXTRAS[id]] = 1
 	for id: String in Places.KINDS: want[Places.KINDS[id].name] = 1
 	for id: String in Atlas.DAYS: want[id] = 1
+	for q: Array in News.STORIES.values() + News.QUIET: want[q[-2]] = 1; want[q[-1]] = 1
+	for q: String in News.FILL: want[q] = 1
 	for id: String in Feats.LIST: want[Feats.LIST[id].name] = 1; want[Feats.LIST[id].how] = 1
 	for id: String in Feats.CHEATS: want[Feats.CHEATS[id].name] = 1; want[Feats.CHEATS[id].what] = 1
 	for q: Array in [Jobs.COMPASS, Jobs.THANKS.values(), Jobs.GRIPE.values(), Classic.SCANNER.slice(1), Lang.HUES.keys(), Lang.NOUNS.keys()]: for t: String in q: want[t] = 1

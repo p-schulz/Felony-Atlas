@@ -189,7 +189,7 @@ func update(dt: float) -> void:
 		_flash(e, v)
 func _flash(e: Eye, v: float) -> void:
 	_light.position = World.to_godot(e.x, e.y, e.h + 2.0); _light.light_energy = 14.0; _light.visible = true
-	Game.sound.ui("click", -2.0)
+	Game.sound.ui("shutter", -2.0)
 	var over := v - e.limit
 	var bill := 0
 	for b: Array in BILLS: if over <= b[0]: bill = b[1]; break

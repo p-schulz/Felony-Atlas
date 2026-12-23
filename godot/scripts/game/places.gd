@@ -239,7 +239,7 @@ func _enter(q: Dictionary) -> void:
 	match q.kind:
 		"garage": _garage(q)
 		"guns": _guns(q)
-		"food": _ask(title(q), ([[tr("Snack") + " · " + price(10), func() -> void: _eat(10, 25.0)], [tr("Meal") + " · " + price(30), func() -> void: _eat(30, 70.0)]] as Array[Array]) + _robbery(q), tr("Health") + " %d %%" % roundi(Game.classic.health))
+		"food": _ask(title(q), ([[tr("Snack") + " · " + price(10), func() -> void: _eat(10, 25.0)], [tr("Meal") + " · " + price(30), func() -> void: _eat(30, 70.0)]] as Array[Array]) + _paper() + _robbery(q), tr("Health") + " %d %%" % roundi(Game.classic.health))
 		"medic": _ask(title(q), ([[tr("Patch me up") + " · " + price(80), func() -> void: _eat(80, 100.0)]] as Array[Array]) + _robbery(q), tr("Health") + " %d %%" % roundi(Game.classic.health))
 		"clothes": _clothes(q)
 		"house": _house(q)
@@ -254,6 +254,9 @@ func _robbery(q: Dictionary) -> Array[Array]:
 	var o: Array[Array] = []
 	if Holdup.able() and Game.jobs.state != "active": o.append([tr("Hands up. The till."), func() -> void: Game.holdup.start(q)])
 	return o
+func _paper() -> Array[Array]:
+	if not Game.news.fresh: return []
+	return [[tr("Newspaper") + " · " + price(1), func() -> void: if pay(1): Game.main.read_paper()]]
 func _shut(q: Dictionary) -> void:
 	var o: Array[Array] = []
 	if Game.classic.on and Game.jobs.state != "active": o.append([tr("Break in"), func() -> void: Game.holdup.start(q, true)])
@@ -420,6 +423,9 @@ func _sleep(hour: float) -> void:
 	k.heat = 0.0; k.health = 100.0
 	Game.save.due = true
 	Bus.banner.emit(tr("Day %d") % w.day, tr("Slept well"), "good")
+	# It lies on the doormat.
+	Game.news.update(0.0)
+	if Game.news.fresh and Game.main: Game.main.read_paper()
 
 # ---------- kept ----------
 func capture() -> Dictionary: return { "owned": owned.keys(), "stored": stored.duplicate(true), "jacket": jacket, "wardrobe": wardrobe.duplicate(), "housed": housed.duplicate(true) }

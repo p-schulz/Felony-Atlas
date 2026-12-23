@@ -145,6 +145,7 @@ func _build() -> void:
 			if Game.running:
 				var kept: bool = not Game.save.head.is_empty()
 				r = [_item("RESUME", _resume, "" if kept else "THIS CITY IS NOT KEPT"), _item("STATUS", _go.bind("status"), "MONEY, CALLS, WHO LIKES YOU"), _achievements(), _item("OPTIONS", _go.bind("options")), _item("CONTROLS", _go.bind("keys"))]
+				if Game.news.paper: r.insert(1, _item("NEWSPAPER", func() -> void: read.emit(), "WHAT YOU DID, ACCORDING TO OTHERS"))
 				if kept: r.insert(2, _item("SAVE A COPY", _copy_running, "THE WORLD SAVES ITSELF. A COPY IS A WAY BACK"))
 				r.append(_item("SAVE AND QUIT", func() -> void: leave.emit()) if kept else _item("QUIT TO TITLE", _ask.bind("LEAVE THIS CITY?", func() -> void: leave.emit())))
 			else:
@@ -286,6 +287,7 @@ func _title() -> String: return tr({ "worlds": "WORLDS", "world": "WORLD", "crea
 
 # ---------- moving around ----------
 signal leave
+signal read                        # the newspaper
 func _go(page: String) -> void:
 	if page != _page: _trail.append([_page, _sel]); _beep("menu_ok")
 	_page = page; _sel = 0; _scroll = 0.0; _note = ""

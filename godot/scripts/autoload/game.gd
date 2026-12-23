@@ -34,6 +34,9 @@ var finds: Finds
 var cameras: Cameras
 var atlas: Atlas
 var ride := Ride.new()
+var news := News.new()
+var animals: Animals
+var main: Node
 var holdup := Holdup.new()
 var trade := Trade.new()
 var turf: Turf

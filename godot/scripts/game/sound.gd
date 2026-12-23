@@ -42,7 +42,7 @@ var _master := 0.0
 static func loops() -> Array[String]: return ["engine_car", "engine_diesel", "engine_tank", "rotor", "water", "roll", "skid", "siren_hilo", "siren_wail", "rail", "tram", "fire", "rain", "wind", "city", "birds", "crickets", "phone"]
 static func names() -> Array[String]:
 	return loops() + (["step_1", "step_2", "step_3", "step_snow", "land", "door_open", "door_shut", "starter", "shot", "smg", "rifle", "shotgun", "launch", "flame", "swing", "punch", "glass", "pickup", "cannon", "explosion", "crash_1", "crash_2", "crash_3", "pole",
-		"hit_metal", "splash", "oar", "body", "horn_car", "horn_big", "tram_bell", "thunder", "menu_move", "menu_ok", "menu_back", "type", "click", "good", "bad", "title"] as Array[String])
+		"hit_metal", "splash", "oar", "body", "horn_car", "horn_big", "tram_bell", "bark", "flutter", "shutter", "paper", "thunder", "menu_move", "menu_ok", "menu_back", "type", "click", "good", "bad", "title"] as Array[String])
 
 func _ready() -> void:
 	for n: String in ["World", "Interface"]:
