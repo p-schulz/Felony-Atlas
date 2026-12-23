@@ -118,6 +118,21 @@ func _ready() -> void:
 						p.climbs = 0.0
 				if p.climbs > 0.0: break
 		print("climb ", p.climbs, " from ", p.h)
+	if stage in ["santa", "sleigh"]:
+		main.world.set_xmas(true); Game.magic.has = true; Game.weapons.give("gift", 1); Game.weapons.current = "gift"
+		if stage == "santa":
+			p.stand(p.x + float(a.get("dx", 0)), p.y + float(a.get("dy", 0)), p.h, p.yaw)
+			for i in 3:
+				var q := PedBody.new()
+				q.id = 0; q.size = Game.size
+				while not q.is_santa() or q.id % 3 != i: q.id += 1
+				q.state = 1; q.place(p.x + [1.2, -1.3, 2.0][i], p.y + [0.7, 0.5, -0.5][i], p.h, -PI / 2 + 0.5 - i * 0.5)
+				Game.classic.downed.append({ "ped": q, "t": 0.0, "power": 1.0, "pool": true, "fire": 0.0, "player": false })
+		else:
+			Game.magic.call_sleigh()
+			var c := Game.magic.sleigh
+			if p.car != c: Game.parked.erase(c); p.enter(c)
+			p.h += float(a.get("up", 14)); p.aloft = true; p.spool = 1.0
 	if stage == "below":
 		Game.below.dive()
 		var q: Dictionary = Game.below._last

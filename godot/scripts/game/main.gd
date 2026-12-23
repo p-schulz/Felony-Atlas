@@ -218,7 +218,7 @@ func start(options := {}) -> void:
 	Game.fx.clear()
 	coasting.clear(); Game.fading.clear(); Game.helis.clear(); Game.boats.clear()
 	if Game.classic: Game.witness.clear(); Game.blocks.clear(); Game.duty.clear()
-	Game.stunts.clear(); Game.finds.clear(); Game.cameras.clear(); Game.animals.clear(); Game.vans.clear(); Game.sights.clear(); Game.events.clear(); Game.crew.clear(); Game.trailers.clear(); Game.below.clear()
+	Game.stunts.clear(); Game.finds.clear(); Game.cameras.clear(); Game.animals.clear(); Game.vans.clear(); Game.sights.clear(); Game.events.clear(); Game.crew.clear(); Game.trailers.clear(); Game.below.clear(); Game.magic.clear()
 	Game.holdup.clear(); Game.holdup = Holdup.new(); Game.trade = Trade.new()
 	if Game.turf: Game.turf.clear()
 	Game.turf = null
@@ -462,7 +462,9 @@ func _action(a: String) -> void:
 		"follow": Settings.put("camera", "tilt" if follow else "follow")
 		"camera": Settings.put("camera", "follow" if tilt and not follow else ("above" if tilt else "tilt"))        # one button for all three
 		"semantic": world.set_semantic(not world.semantic); _apply_screen()
-		"duty": Game.duty.toggle()
+		"duty":
+			if Game.magic.on() and Game.player.mode == PlayerBody.FOOT and not Game.duty.on(): Game.magic.call_sleigh()
+			else: Game.duty.toggle()
 		"map":
 			if menu.visible or Game.classic.frozen(): return
 			hud.visible = false; touch.set_active(false); _aim_firing = false
@@ -863,7 +865,7 @@ func advance(dt: float, input: Intent) -> void:
 			var phone := Game.jobs.state == "ringing" and Game.jobs.near_booth()
 			var car := p.mode == PlayerBody.CAR
 			var door := not Game.places.here().is_empty()
-			touch.sync(car, "Exit" if car else ("Answer" if phone else "Enter"), car or phone or door or nearest_vehicle() != null or Game.ride.near() != 0 or not Game.sights.here().is_empty() or not Game.below.near().is_empty(), k.on, car and p.car.type == "tank", flying(), Duty.of(p.car) != "" or Game.duty.on())
+			touch.sync(car, "Exit" if car else ("Answer" if phone else "Enter"), car or phone or door or nearest_vehicle() != null or Game.ride.near() != 0 or not Game.sights.here().is_empty() or not Game.below.near().is_empty(), k.on, car and p.car.type == "tank", flying(), Duty.of(p.car) != "" or Game.duty.on() or Game.magic.on() and not car)
 	_arrow()
 
 func _draw_agents() -> void:

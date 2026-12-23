@@ -231,7 +231,7 @@ func _swim(dt: float, keys: Intent, others: Array[CarBody]) -> void:
 	var moving := keys.move != Vector2.ZERO
 	if moving: yaw += clampf(angle_difference(yaw, keys.move.angle()), -5.0 * dt, 5.0 * dt)      # the body lies along the way
 	v = move_toward(v, (CRAWL if keys.run else SWIM) * (1.8 if _cheats("sprint") else 1.0) if moving or keys.up else 0.0, 3.0 * dt)
-	if not _cheats("gills"): breath -= dt * (0.02 if v < 0.2 else 0.03 if v < SWIM + 0.1 else 0.055)
+	if not _cheats("gills") and not (self == Game.player and Game.magic.on()): breath -= dt * (0.02 if v < 0.2 else 0.03 if v < SWIM + 0.1 else 0.055)
 	if breath <= 0.0: swim = false; soak = 1e-3; return
 	h = map.water_level()
 	var s := Vector2.from_angle(yaw) * v * dt

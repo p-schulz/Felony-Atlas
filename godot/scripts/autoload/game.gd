@@ -41,6 +41,7 @@ var vans: Vans
 var sights: Sights
 var trailers: Trailers
 var below: Below
+var magic := Magic.new()
 var war := War.new()
 var crew := Crew.new()
 var endless := Endless.new()
@@ -121,7 +122,7 @@ const SCOOTER_COLORS: Array[int] = [0x9be022, 0x19c7c1, 0xff5a1f]      # as scoo
 ## What a particular vehicle is called.
 static func car_name(c: CarBody) -> String:
 	if c.police: return "police helicopter" if c.type == "heli" else "police car"
-	return "ambulance" if c.ambulance else "taxi" if c.service == 1 else "fire engine" if c.service == 2 else type_name(c.type)
+	return "ambulance" if c.ambulance else "taxi" if c.service == 1 else "fire engine" if c.service == 2 else "sleigh" if c.service == Magic.SLEIGH else type_name(c.type)
 static func type_name(type: String) -> String: return "e-scooter" if type == "scooter" else "helicopter" if type == "heli" else "rowing boat" if type == "rowboat" else type
 ## The e-scooter of someone who was knocked off it. Cleared away out of sight if nobody takes it.
 func leave_scooter(q: PedBody, x: float, y: float, v: Vector2) -> void:

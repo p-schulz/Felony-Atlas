@@ -415,7 +415,7 @@ func _run_car(u: Unit, dt: float, keys: Intent) -> void:
 ## cause: "shot", "blast", "impact" or "self". Shooting or blowing up police is a crime.
 func damage(c: CarBody, amount: float, cause := "shot") -> void:
 	if c == null or c.wreck or c.rail or amount <= 0.0: return
-	if c == Game.player.car and Game.feats.on("cover"): return
+	if c == Game.player.car and Game.feats.on("cover") or Game.magic.safe(c): return
 	hp_of(c)
 	c.hp -= amount
 	if (cause == "shot" or cause == "blast") and c.police and _t - c.crime_at > 3.0: c.crime_at = _t; crime("police", c.x, c.y)
@@ -492,7 +492,7 @@ func blast(x: float, y: float, h: float, r: float, dmg: float, source: CarBody) 
 		if d < r and absf(p.h - h) < r: hurt_player(75.0 * (1.0 - d / r), Vector2(x, y), 1.4)
 var _blow := Vector3.ZERO          # what knocked the player over: from x, y, power
 func hurt_player(n: float, from := Vector2.INF, power := 0.6) -> void:
-	if not on or frozen() or n <= 0.0 or Game.feats.on("skin"): return
+	if not on or frozen() or n <= 0.0 or Game.feats.on("skin") or Game.magic.shield(): return
 	_blow = Vector3(from.x, from.y, power) if from != Vector2.INF else Vector3(Game.player.x - 1.0, Game.player.y, 0.3)
 	var soak := minf(armour, n * 0.7)
 	armour -= soak; n -= soak
@@ -510,6 +510,7 @@ func knockdown(q: PedBody, fx: float, fy: float, officer := false, power := 1.0,
 		if not officer: Game.traffic.remove_ped(q)
 		Game.traffic.scare(x, y, 30.0, 10.0)
 	if Settings.get_value("blood"): Game.blood.hit(x, y, q.h, u.x, u.y, power, false)
+	if not officer and q.is_santa(): Game.magic.give(x, y, q.h)
 	var o := PedBody.new()
 	o.id = q.id; o.size = q.size; o.state = q.state if q.state != 3 else 1; o.gait = q.gait; o.pace = q.pace; o.shirt = q.shirt; o.shirt_hex = q.shirt_hex; o.scale = q.scale; o.ride = q.ride
 	o.place(x, y, q.h, q.yaw)
@@ -713,7 +714,7 @@ func update(dt: float) -> void:
 		burning.erase(c)
 		var inside := driving and p.car == c
 		_wreck(c)
-		if inside and p.car == c and not Game.feats.on("skin"): bust("knockout")
+		if inside and p.car == c and not Game.feats.on("skin") and not Game.magic.shield(): bust("knockout")
 	for c: CarBody in smoking.duplicate():
 		c.smoke -= dt
 		# It burns out: less and less fire, then only smoke.
@@ -726,7 +727,8 @@ func update(dt: float) -> void:
 		if c.wreck or c.burn > 0.0 or worse <= 0.0 or not (c.is_simulated() or c == p.car or Game.parked.has(c) or c in Game.helis.aloft() or (police + others).any(func(u: Unit) -> bool: return u.car == c)): ailing.erase(c)
 		elif Vector2(c.x - p.x, c.y - p.y).length() < 90.0: Game.fx.ailing(c, worse, dt)
 	_update_shells(dt)
-	# Water does not care for modes or cheats.
+	# Water does not care for modes or cheats. Only for magic: up again, without the vehicle.
+	if p.soak > 0.6 and Game.magic.shield(): p.stand(p.x, p.y, Game.map.water_level(), p.yaw); p.swim = true
 	if p.soak > (4.5 if driving else 0.6) and not frozen(): bust("drowned")
 	if frozen():
 		_down_t += dt
@@ -749,7 +751,7 @@ func update(dt: float) -> void:
 		if ref and not ref.rail:
 			damage(ref, maxf(60.0, dmg * 4.0) if in_tank else dmg, "impact")
 			if im.speed > 6.0 and p.speed() > 5.0: crime("ram", ref.x, ref.y)
-	if p.aloft and p.car.type == "heli" and Game.feats: Game.feats.note("heli")
+	if p.aloft and p.car.type == "heli" and not Magic.is_sleigh(p.car) and Game.feats: Game.feats.note("heli")
 	if p.landed > 4.0 and not Game.feats.on("jump"): hurt_player((p.landed - 4.0) * 11.0)
 	hurt += dt
 	if hurt > 8.0: health = minf(100.0, health + dt * 2.0)

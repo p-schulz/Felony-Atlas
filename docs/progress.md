@@ -248,7 +248,7 @@ These were open. They are defaults, not verdicts; change them if you disagree.
 
 ## Achievements and cheats
 
-- 48 achievements, each unlocks a cheat: the whole list is in [achievements.md](achievements.md). `scripts/game/feats.gd` holds both tables, the counts and the switches; the game calls
+- 49 achievements, each unlocks a cheat: the whole list is in [achievements.md](achievements.md). `scripts/game/feats.gd` holds both tables, the counts and the switches; the game calls
   `Game.feats.note(id)` where something happens and asks `Game.feats.on(cheat)` where it matters. Kept in `user://achievements.cfg`, for all worlds together.
 - The card that slides in (`scripts/ui/toast.gd`) waits its turn and does not cover "Job done" or "Wasted". Menu pages ACHIEVEMENTS and CHEATS; what is still locked says how to get it.
 - Super punch goes past the usual limit of a blow (`Feats.launch`): 68 m down a free street in the test, against 3 m.
@@ -356,6 +356,16 @@ The plan with the reasons is in [mechanics-plan.md](mechanics-plan.md); all of i
 - **Below:** `Below` and `core/src/world/below.cpp`. A field of distances to the wall, made when somebody first goes down. `WalkGrid` hands every question about a height under -40 m to it, so
   walking, bullets and bodies need no code of their own. Towns without tunnels get sewers under the main streets.
 
+## Christmas magic
+
+- `santa()` in `core/src/traffic/agents.h` decides who is one (2 % by id, only in Christmas mode); the view dresses them, `PedBody.is_santa` tells the script.
+  `Classic.knockdown` is the one place everybody falls over in, so fists, shots, blasts and bumpers all count.
+- `scripts/game/magic.gd`: kept with the world, works while Christmas mode is on. No damage to the player, their vehicle or any sleigh, no drowning; arrest still works.
+  Deep water returns the driver to the surface; the vehicle stays down there.
+- The sleigh is a "heli" with `service` 9: same flight, own model (`sleigh_model.gd`), bells for a rotor. Called with the work button on foot. No room beside
+  the player: it appears in the air with them in it. Left in the air it flies home.
+- The present cannon is endless, throws in an arc onto what is aimed at and works from the sleigh. The "all weapons" cheat leaves it out.
+
 ## Not verified: needs a real machine
 
 Everything so far ran in a container without a graphics card. In this order:
@@ -387,4 +397,4 @@ Everything is on the branch `claude/blissful-mendel-yly3xq`. Start with:
 godot --headless --path godot res://tests/tests.tscn
 ```
 
-It should end with `660 checks, 0 failed`. Then open the editor, press F5 and go through the list above.
+It should end with `673 checks, 0 failed`. Then open the editor, press F5 and go through the list above.

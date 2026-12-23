@@ -311,6 +311,7 @@ func next_time() -> void:
 	animate_to(hour + best)
 
 func set_xmas(on: bool) -> void:
+	PedBody.set_christmas(on)
 	weather.xmas = on
 	if on:
 		weather.rain = 0.0; weather.puddles = 0.0; weather.wet = 0.0

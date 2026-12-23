@@ -167,7 +167,7 @@ func capture() -> Dictionary:
 		"player": { "x": at.x, "y": at.y, "h": at.z, "yaw": p.yaw },
 		"classic": { "on": k.on, "heat": 0.0 if out else k.heat, "health": 100.0 if out else k.health, "armour": 0.0 if out else k.armour, "stats": k.stats.duplicate() },
 		"weapons": { "ammo": a.ammo.duplicate(), "current": a.current, "finds": a.finds.map(func(f: Dictionary) -> Array: return [f.id, f.n, f.x, f.y, f.h, f.once, f.gone, f.t]) },
-		"jobs": { "count": Game.jobs.count, "done": Game.jobs.done }, "places": Game.places.capture(), "races": Game.race.best.duplicate(), "duty": Game.duty.best.duplicate(), "trade": Game.trade.capture(), "cameras": Game.cameras.capture(), "news": Game.news.capture(), "goods": Game.goods.capture(), "sights": Game.sights.capture(), "event": Game.events.capture(), "war": Game.war.capture(), "crew": Game.crew.capture(), "endless": Game.endless.level, "heist": Game.heist.capture(), "below": Game.below.capture(), "packages": Game.finds.got.keys(), "rampages": Game.finds.won.keys(), "stunts": { "best": Game.stunts.best, "ramps": Game.stunts.done.keys() }, "story": { "done": Game.story.done.keys(), "rep": Game.story.rep.duplicate() },
+		"jobs": { "count": Game.jobs.count, "done": Game.jobs.done }, "places": Game.places.capture(), "races": Game.race.best.duplicate(), "duty": Game.duty.best.duplicate(), "trade": Game.trade.capture(), "cameras": Game.cameras.capture(), "news": Game.news.capture(), "goods": Game.goods.capture(), "sights": Game.sights.capture(), "event": Game.events.capture(), "war": Game.war.capture(), "crew": Game.crew.capture(), "endless": Game.endless.level, "heist": Game.heist.capture(), "below": Game.below.capture(), "magic": Game.magic.has, "packages": Game.finds.got.keys(), "rampages": Game.finds.won.keys(), "stunts": { "best": Game.stunts.best, "ramps": Game.stunts.done.keys() }, "story": { "done": Game.story.done.keys(), "rep": Game.story.rep.duplicate() },
 		"cars": cars, "gone": gone, "poles": poles.duplicate() }
 
 ## Over a city that was just set up. A mission under way was not kept: its client calls again.
@@ -214,6 +214,7 @@ func restore(s: Dictionary) -> void:
 	Game.duty.best.merge(s.get("duty", {}), true)
 	Game.trade.restore(s.get("trade", {}))
 	Game.war.restore(s.get("war", {})); Game.crew.restore(s.get("crew", [])); Game.endless.level = int(s.get("endless", 0)); Game.heist.restore(s.get("heist", {}))
+	Game.magic.has = s.get("magic", false)
 	Game.below.restore(s.get("below", {}))
 	Game.events.restore(s.get("event", -1))
 	Game.sights.restore(s.get("sights", []))
@@ -229,6 +230,9 @@ func restore(s: Dictionary) -> void:
 	Game.jobs.count = s.jobs.count; Game.jobs.done = s.jobs.done
 	Game.weapons.reset()
 	Game.weapons.ammo = s.weapons.ammo; Game.weapons.current = s.weapons.current
+	if not Game.magic.on():      # Christmas is over
+		Game.weapons.ammo.erase("gift")
+		if Game.weapons.current == "gift": Game.weapons.current = "fist"
 	for f: Array in s.weapons.finds:
 		Game.weapons.drop(f[0], f[2], f[3], f[4], f[1], f[5])
 		Game.weapons.finds[-1].gone = f[6]; Game.weapons.finds[-1].t = f[7]

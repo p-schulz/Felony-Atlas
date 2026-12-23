@@ -85,6 +85,8 @@ public:
 	bool step_limp(double dt, const godot::Ref<class OsmMap> &map, const godot::TypedArray<CarBody> &cars);
 	void shove(const godot::Vector3 &v, double x, double y, double h, double r) { if (rag) rag->shove({ v.x, v.y, v.z }, x, y, h, r); }
 	bool is_limp() const { return rag != nullptr; }
+	bool is_santa() const { return santa(*p); }
+	static void set_christmas(bool on) { christmas = on; }
 	bool is_simulated() const { return sim != nullptr; }
 	void place(double x, double y, double h, double yaw) { p->x = p->px = x; p->y = p->py = y; p->h = p->ph = h; p->yaw = p->pyaw = yaw; }
 

@@ -45,6 +45,7 @@ const LIST := {
 	"crew": { "name": "Not alone", "how": "Hire someone.", "cheat": "steady" },
 	"endless": { "name": "Reliable", "how": "Finish 10 missions that are not in the story.", "goal": 10, "cheat": "raise" },
 	"heist": { "name": "Withdrawal", "how": "Rob a bank.", "cheat": "vault" },
+	"santa": { "name": "Naughty list", "how": "Knock over a Santa Claus at Christmas.", "cheat": "sleigh" },
 	"below": { "name": "Mind the gap", "how": "Go down into the underground or the sewers.", "cheat": "mole" },
 	"tow": { "name": "In tow", "how": "Couple a trailer, or take a vehicle on the rope.", "cheat": "camper" },
 	"haul": { "name": "Long vehicle", "how": "Tow something for 5 km.", "goal": 5 , "cheat": "strong" },
@@ -92,6 +93,7 @@ const CHEATS := {
 	"triple": { "name": "Triple damage", "what": "Every weapon hits three times as hard." },
 	"plates": { "name": "Unreadable plates", "what": "Speed cameras photograph you in vain." },
 	"tram": { "name": "Sticky rails", "what": "No tram derails under you. Speed is a matter of opinion." },
+	"sleigh": { "name": "Santa's sleigh", "what": "Four reindeer, one sleigh, right next to you.", "once": true },
 	"mole": { "name": "The mole", "what": "Straight down to the nearest tunnel, wherever you are.", "once": true },
 	"camper": { "name": "On holiday", "what": "A caravan, right next to you.", "once": true },
 	"strong": { "name": "Heavy duty", "what": "Whatever you tow weighs nothing." },
@@ -153,12 +155,13 @@ func use(cheat: String) -> bool:
 	var k := Game.classic
 	match cheat:
 		"money": Game.money += 1000
-		"weapons": for id: String in Weapons.LIST: Game.weapons.give(id, 999)
+		"weapons": for id: String in Weapons.LIST: if id != "gift": Game.weapons.give(id, 999)
 		"health": k.health = 100.0; k.armour = 100.0
 		"wanted": active.erase("police"); k.heat = minf(5.0, k.level() + 1.0); k.seen = 0.0
 		"tank": return k.deliver_tank()
 		"heli": return Game.helis.deliver()
 		"engine": return Game.duty.deliver()
+		"sleigh": return Game.magic.call_sleigh()
 		"mole": return Game.below.dive()
 		"camper":
 			var q := Game.jobs.near_lane(p.x, p.y, 40.0)

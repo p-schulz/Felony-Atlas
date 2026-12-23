@@ -55,6 +55,10 @@ struct Person {
 	double x = 0, y = 0, h = 0, yaw = 0, px = 0, py = 0, ph = 0, pyaw = 0;
 };
 
+// At Christmas two in a hundred on foot (or on a scooter) are dressed up as Santa Claus.
+inline bool christmas = false;
+inline bool santa(const Person &p) { return christmas && p.id >= 0 && (!p.ride || p.ride == 3) && (uint32_t(p.id + 7) * 2654435761u >> 9) % 50 == 0; }
+
 // Rental e-scooters come in a few colours.
 inline uint32_t scooter_colour(int id) { static const uint32_t C[] = { 0x9be022, 0x19c7c1, 0xff5a1f }; return C[uint32_t(id) % 3]; }
 

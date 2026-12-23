@@ -25,7 +25,7 @@ func _ready() -> void:
 	main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	main.set_process(false)
-	for t: String in ["live"] if only == "live" else ["packages", "textures", "daylight", "weather", "drive", "small", "start", "enter", "jobs", "combat", "medics", "police", "search", "duty", "finds", "tank", "heli", "water", "poles", "props", "bikes", "places", "trade", "rules", "rails", "news", "money", "extras", "streets", "power", "load", "below", "race", "feats", "plants", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "traffic", "input", "look", "size", "ui", "worlds", "sound", "maker"]:
+	for t: String in ["live"] if only == "live" else ["packages", "textures", "daylight", "weather", "drive", "small", "start", "enter", "jobs", "combat", "medics", "police", "search", "duty", "finds", "tank", "heli", "water", "poles", "props", "bikes", "places", "trade", "rules", "rails", "news", "money", "extras", "streets", "power", "load", "below", "santa", "race", "feats", "plants", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "traffic", "input", "look", "size", "ui", "worlds", "sound", "maker"]:
 		if only and t not in only.split(",") and t != "start": continue
 		var t0 := Time.get_ticks_msec()
 		var f := failed
@@ -902,6 +902,46 @@ func t_news() -> void:
 	a.dogs.append(d); Game.classic.on = true; Game.classic.health = 100.0
 	run(3.0)
 	ok(Game.classic.health < 100.0, "an angry dog bites", Game.classic.health)
+## Christmas: Santas, and what they leave.
+func t_santa() -> void:
+	await fresh()
+	var p := Game.player
+	var k := Game.classic
+	k.on = true
+	var q := PedBody.new()
+	var n := 0
+	for i in 5000: q.id = i; n += int(q.is_santa())
+	ok(n == 0, "nobody out of season", n)
+	Game.world.set_xmas(true)
+	for i in 5000: q.id = i; n += int(q.is_santa())
+	ok(n > 60 and n < 140, "two in a hundred at Christmas", n)
+	# The next pedestrian who is one.
+	var s: PedBody = null
+	for i in 400:
+		for w: PedBody in Game.traffic.peds_near(p.x, p.y, 500.0): if w.is_santa(): s = w
+		if s: break
+		for w: PedBody in Game.traffic.peds_near(p.x, p.y, 500.0).slice(0, 5): Game.traffic.remove_ped(w)
+		Game.traffic.step(0.5)
+	ok(s != null, "one walks by")
+	if s == null: return
+	k.hurt_player(10.0); ok(k.health < 100.0, "before, it hurts")
+	k.knockdown(s, s.x - 1.0, s.y); k.health = 100.0
+	ok(Game.magic.on() and Game.weapons.current == "gift", "magic, and the cannon")
+	k.hurt_player(500.0); ok(k.health == 100.0, "nothing hurts")
+	ok(Game.magic.call_sleigh() and Game.magic.sleigh != null, "the sleigh comes")
+	var c := Game.magic.sleigh
+	if p.car != c: Game.parked.erase(c); p.enter(c)
+	k.damage(c, 1e5, "blast"); ok(not c.wreck and c.burn <= 0.0, "it takes no damage")
+	var i := Intent.new(); i.lift = 1.0
+	for a in 250: p.update(0.02, i, [])
+	ok(p.aloft and p.h > 5.0, "it flies", p.h)
+	k.aim = Vector2(p.x + 12.0, p.y); k.cool = 0.0; k.fire()
+	ok(Game.weapons._thrown.size() == 1, "a present is on its way")
+	for a in 300: Game.weapons._fly(0.02)
+	ok(Game.weapons._thrown.is_empty(), "and arrives")
+	k.aim = Vector2.INF
+	ok(Game.save.capture().magic, "kept with the world")
+	Game.world.set_xmas(false)
 ## Under the streets.
 func t_below() -> void:
 	await fresh()
@@ -1076,7 +1116,11 @@ func t_streets() -> void:
 	ok(e.line.size() > 1 and e.props.size() >= 3 and e.people.size() > 5, "stalls, barriers, people", [e.props.size(), e.people.size()])
 	ok(e.props.filter(func(q: Dictionary) -> bool: return q.what == "barrier").size() >= 1, "barriers")
 	var mid := Vector2(e.at.x, e.at.y)
-	p.stand(e.people[0].officer.x, e.people[0].officer.y, e.at.z, 0.0)
+	# In the thick of it: where people stand is random.
+	var close := func(u: Classic.Unit) -> int: return e.people.filter(func(o: Classic.Unit) -> bool: return Vector2(o.officer.x - u.officer.x, o.officer.y - u.officer.y).length() < Events.CROWD).size()
+	var crowd: Classic.Unit = e.people[0]
+	for u in e.people: if close.call(u) > close.call(crowd): crowd = u
+	p.stand(crowd.officer.x, crowd.officer.y, e.at.z, 0.0)
 	# Two minutes later nobody has driven in who was not there.
 	var inside := func() -> Array: return Array(Game.traffic.vehicles_near(mid.x, mid.y, 60.0)).filter(func(c: CarBody) -> bool: return range(e.line.size() - 1).any(func(i: int) -> bool: return Geometry2D.get_closest_point_to_segment(Vector2(c.x, c.y), e.line[i], e.line[i + 1]).distance_to(Vector2(c.x, c.y)) < 2.5 and Vector2(c.x, c.y).distance_to(e.line[0]) > 9.0 and Vector2(c.x, c.y).distance_to(e.line[-1]) > 9.0)).map(func(c: CarBody) -> int: return c.id)
 	var early: Array = inside.call()
@@ -1085,9 +1129,11 @@ func t_streets() -> void:
 	e._scared = 0.0
 	ok(e.hidden(), "one face of many")
 	var n := e.people.size()
+	var gap := func() -> float: return e.people.reduce(func(q: float, u: Classic.Unit) -> float: return q + Vector2(u.officer.x - p.x, u.officer.y - p.y).length(), 0.0) / maxi(1, e.people.size())
+	var was: float = gap.call()
 	Game.classic.fired = 0.0
 	for i in 200: e.update(0.05)
-	ok(e.people.size() < n or Vector2(e.people[0].officer.x, e.people[0].officer.y).distance_to(mid) > 15.0, "they run from shots")
+	ok(e.people.size() < n or gap.call() > was + 8.0, "they run from shots", [was, gap.call()])
 	e.end()
 	ok(e.props.is_empty() and Game.places.list.all(func(q: Dictionary) -> bool: return not q.id.begins_with("event")), "cleared away")
 	# A lorry across the road.
@@ -1140,7 +1186,9 @@ func t_money() -> void:
 	ok(made, "an armoured van sets out")
 	var v := Game.vans.van
 	var from := Vector2(v.car.x, v.car.y)
-	run(6.0)
+	for i in 15:        # it may have to wait at a junction first
+		run(2.0)
+		if Vector2(v.car.x, v.car.y).distance_to(from) > 8.0: break
 	ok(Vector2(v.car.x, v.car.y).distance_to(from) > 8.0, "and drives", Vector2(v.car.x, v.car.y).distance_to(from))
 	k.damage(v.car, 400.0, "impact"); Game.vans.update(0.01)
 	ok(Game.vans.bags.size() >= 3 and k.level() >= 1 and Game.vans.van == null, "it opens", [Game.vans.bags.size(), k.heat])
@@ -1403,7 +1451,7 @@ func t_feats() -> void:
 	ok(c.hp == hp and k.health == 100.0 and k.heat == 0.0, "no damage, no pain, no police", [c.hp, k.health, k.heat])
 	var had := Game.money
 	f.use("money"); f.use("weapons")
-	ok(Game.money == had + 1000 and Game.weapons.owned().size() == Weapons.LIST.size(), "money and weapons")
+	ok(Game.money == had + 1000 and Game.weapons.owned().size() == Weapons.LIST.size() - 1, "money and weapons, all but Santa's")
 	var rockets: int = Game.weapons.ammo.rocket
 	Game.weapons.current = "rocket"; Game.weapons._spend()
 	ok(Game.weapons.ammo.rocket == rockets, "without end")

@@ -121,14 +121,15 @@ void AgentView::push(Pool p, const Mat34 &m, const float *c, float a, const floa
 
 void AgentView::vehicle(const Body &body, double alpha) {
 	if (body.type == VType::Trailer || body.type == VType::Caravan) return;      // scripts/game/trailers.gd
-	if (body.type == VType::Heli || !near(body.x, body.y, body.L)) return;      // helicopters: scripts/game/helis.gd
-	if (body.type == VType::Speedboat || body.type == VType::Rowboat) {
+	const bool sleigh = body.type == VType::Heli && body.service == 9;          // scripts/game/magic.gd
+	if ((body.type == VType::Heli && !sleigh) || !near(body.x, body.y, body.L)) return;      // helicopters: scripts/game/helis.gd
+	if (sleigh || body.type == VType::Speedboat || body.type == VType::Rowboat) {
 		// Boats: scripts/game/boats.gd. Here only who sits in them; a rower looks back.
 		if (!body.rider) return;
 		const bool row = body.type == VType::Rowboat;
 		const float c = float(std::cos(body.roll)), s = float(std::sin(body.roll));
 		Mat34 m = mul(basis(body.px, body.x, body.py, body.y, body.ph, body.h, body.pyaw, body.yaw, alpha, body.pitch, size), Mat34{ { 1, 0, 0, 0, 0, c, -s, 0, 0, s, c, 0 } });
-		m = mul(m, row ? pose(0.1, 0, 0.1, PI, 0, 1) : pose(-0.42, -0.45, 0.16, 0, 0, 1));
+		m = mul(m, row ? pose(0.1, 0, 0.1, PI, 0, 1) : sleigh ? pose(-2.7, 0, 0.34, 0, 0, 1) : pose(-0.42, -0.45, 0.16, 0, 0, 1));
 		Person q;
 		q.id = body.rider == 2 ? -1 : body.id; q.shirt = body.id & 7; q.shirt_hex = body.rider == 2 ? jacket : -1; q.ride = row ? 5 : 4; q.gait = body.gait;
 		mounted(q, m, size);
@@ -294,7 +295,7 @@ void AgentView::person(const Person &p, double alpha, double ox, double oy) {
 	const V3 o{ p.px + (p.x - p.px) * alpha + ox, p.py + (p.y - p.py) * alpha + oy, p.ph + (p.h - p.ph) * alpha + (p.state == P_SIT ? 0.47 * (1 - size) : 0) };
 	// The simulation steps ten times a second: how far tells who runs.
 	const double pace = std::max(p.pace, std::min(1.0, std::max(0.0, jhypot(p.x - p.px, p.y - p.py) * 10 - 2) / 2.5));
-	const bool umbrella = has_umbrella(p, rain);
+	const bool umbrella = has_umbrella(p, rain) && !santa(p);
 	Skeleton q = pose_of(p, pace, time, umbrella);
 	blend(p, o.x, o.y, q);
 	auto turn = [&](const V3 &v) { return V3{ v.x * c - v.y * s, v.x * s + v.y * c, v.z }; };
@@ -314,17 +315,18 @@ void AgentView::dress(const Person &p, const V3 *at, const V3 *sole, const V3 &f
 	const Rgb one = hex(p.ride ? 0xff0000 : 0xdc143c);        // riders are a class of their own
 	const uint32_t h = looks_of(p);
 	// The player always wears the orange jacket, officers uniform and cap.
-	const bool you = p.id == -1, uniform = p.id < 0 && p.shirt_hex == 0x22345e;
-	const int top = you || uniform ? 5 : h % 8, legs = you ? 0 : (h >> 8) % 8, face = you ? 1 : (uniform ? 6 : (h >> 16) % 8);
+	const bool you = p.id == -1, uniform = p.id < 0 && p.shirt_hex == 0x22345e, claus = santa(p);
+	const int top = claus ? 6 : you || uniform ? 5 : h % 8, legs = you || claus ? 0 : (h >> 8) % 8, face = claus ? 4 : you ? 1 : (uniform ? 6 : (h >> 16) % 8);
 	static const uint32_t HAIR[] = { 0x2a1d14, 0x6b4426, 0xc9a15a, 0x9c9a96, 0, 0x121212, 0x2e4f86, 0x7a3a1c }, BAGS[] = { 0x3b2a1e, 0x1d1f24, 0x8a2f2f, 0xc9b48a }, BROLLY[] = { 0x16181c, 0x20304e, 0x7a1f24, 0x3c5a48, 0xc8b23a, 0x5a5d63 };
 	auto col = [&](uint32_t c) { return semantic ? one : hex(c); };
 	Rgb hair = col(HAIR[face]), trousers = col(pick(TROUSERS, p.id));
 	if (uniform) { hair = col(0x22345e); trousers = col(0x1b2233); }
-	const Rgb shirt = col(p.shirt_hex >= 0 ? uint32_t(p.shirt_hex) : pick(SHIRTS, p.shirt)), skin = col(pick(SKIN, p.id));
+	if (claus) trousers = col(0xb3141a);
+	const Rgb shirt = col(claus ? 0xb3141a : p.shirt_hex >= 0 ? uint32_t(p.shirt_hex) : pick(SHIRTS, p.shirt)), skin = col(pick(SKIN, p.id));
 	const float vt[4] = { float(top), 0, 0, p.id <= -6000 ? 1.f : 0.f }, vl[4] = { float(legs), 0, 0, 0 }, vf[4] = { float(face), 0, 0, 0 };
 	// Build: slim to broad; what is short-sleeved, who wears a skirt.
 	const double k = p.size * p.scale, wide = 0.9 + 0.22 * ((h >> 20) % 16) / 15.0, deep = 0.88 + 0.3 * ((h >> 24) % 16) / 15.0;
-	const bool bare = p.id >= 0 && (top == 0 || top == 4) && (h >> 13) % 3, skirt = p.id >= 0 && (face == 2 || face == 5 || face == 7) && (h >> 11) % 3 == 0;
+	const bool bare = p.id >= 0 && (top == 0 || top == 4) && (h >> 13) % 3, skirt = p.id >= 0 && !claus && (face == 2 || face == 5 || face == 7) && (h >> 11) % 3 == 0;
 	auto put = [&](Pool pool, const Rgb &c, const V3 &o, const V3 &f, const V3 &u, const V3 &r, double sx, double sy, double sz, const float *var) {
 		const V3 q = foot + (o - foot) * p.scale;
 		sx *= k; sy *= k; sz *= k;
@@ -346,6 +348,20 @@ void AgentView::dress(const Person &p, const V3 *at, const V3 *sole, const V3 &f
 	const V3 head = at[HEAD], neck = (up + (head - sh).unit()).unit(), ahead = neck.cross(right).unit();
 	// The head turns on the neck.
 	const V3 left_ = right * -1, face_to = ahead * std::cos(look) + left_ * std::sin(look), hf = (face_to * std::cos(bow) - neck * std::sin(bow)).unit(), hr = hf.cross(neck).unit(), nod = hr.cross(hf).unit();
+	if (claus) {
+		// Cap with a rim and a bobble, beard, belly, belt, and the hem of the coat.
+		const Rgb red = col(0xb3141a), fur = col(0xf2f0ea), black = col(0x141414);
+		const double z = p.size;
+		put(P_BALL, fur, head + (nod * 0.075 + hf * 0.005) * z, hf, nod, hr, 0.265, 0.075, 0.235, nullptr);
+		put(P_BALL, red, head + (nod * 0.135 - hf * 0.015) * z, hf, nod, hr, 0.225, 0.2, 0.2, nullptr);
+		put(P_BALL, red, head + (nod * 0.17 - hf * 0.12) * z, (hf - nod * 0.5).unit(), (nod + hf * 0.5).unit(), hr, 0.22, 0.1, 0.11, nullptr);
+		put(P_BALL, fur, head + (nod * 0.09 - hf * 0.23) * z, hf, nod, hr, 0.09, 0.09, 0.09, nullptr);
+		put(P_BALL, fur, head + (nod * -0.115 + hf * 0.075) * z, hf, nod, hr, 0.13, 0.22, 0.17, nullptr);
+		put(P_BALL, red, hp + up * (0.17 * z) + fwd * (0.05 * z), fwd, up, right, 0.36, 0.42, 0.44, nullptr);
+		put(P_BALL, black, hp + up * (0.13 * z) + fwd * (0.045 * z), fwd, up, right, 0.385, 0.085, 0.47, nullptr);
+		put(P_BALL, col(0xd8a422), hp + up * (0.13 * z) + fwd * (0.235 * z), fwd, up, right, 0.03, 0.085, 0.09, nullptr);
+		put(P_BALL, fur, hp - up * (0.03 * z), fwd, up, right, 0.33, 0.09, 0.42, nullptr);
+	}
 	put(P_BALL, skin, sh + (head - sh) * 0.38, ahead, neck, right, 0.115, 0.2, 0.11, nullptr);
 	put(P_SKIN, skin, head, hf, nod, hr, 0.205, 0.255, 0.172, vf);
 	// Whoever rides a motorcycle wears a helmet, except you.
@@ -363,7 +379,7 @@ void AgentView::dress(const Person &p, const V3 *at, const V3 *sole, const V3 &f
 		V3 r = right - u * right.dot(u);
 		r = r.unit();
 		const V3 f = u.cross(r);
-		put(P_FOOT, shirt, at[FOOT_L + s] + (f * 0.045 - u * 0.022) * p.size, f, u, r, 0.265, 0.1, 0.1, vl);
+		put(P_FOOT, claus ? col(0x141414) : shirt, at[FOOT_L + s] + (f * 0.045 - u * 0.022) * p.size, f, u, r, 0.265, 0.1, 0.1, vl);
 		limb(P_UPPER, shirt, at[SHOULDER_L + s] + right * ((s ? -0.012 : 0.012) * p.size), at[ELBOW_L + s], 0.122 * deep, 0.085, 0.115 * wide, vt);
 		limb(P_FORE, bare ? skin : shirt, at[ELBOW_L + s], at[HAND_L + s], 0.088, 0.035, 0.085, vt);
 		{
@@ -374,14 +390,14 @@ void AgentView::dress(const Person &p, const V3 *at, const V3 *sole, const V3 &f
 		}
 	}
 	// A coat reaches the knees, a skirt too.
-	if (top == 6 || skirt) {
+	if ((top == 6 && !claus) || skirt) {
 		const V3 kn = (at[KNEE_L] + at[KNEE_R]) * 0.5, d = hp + up * (0.1 * p.size) - kn, u = d.unit();
 		const double spread = std::max(1.0, (std::fabs((at[KNEE_L] - at[KNEE_R]).dot(fwd)) / p.size + 0.24) / 0.27);
 		V3 r = (right - u * right.dot(u)).unit();
 		put(P_SKIRT, top == 6 ? shirt : trousers, (hp + up * (0.1 * p.size) + kn) * 0.5, u.cross(r), u, r, 0.25 * deep * spread, d.len() / p.size + 0.04, 0.37 * wide, nullptr);
 	}
 	if (top == 7) put(P_BAG, col(0x3b4035), sh - up * (0.22 * p.size) - fwd * (0.17 * p.size), fwd, up, right, 0.15, 0.42, 0.29, nullptr);
-	else if (p.id >= 0 && (h >> 26) % 5 == 0 && p.state != P_SIT && !p.ride) {
+	else if (p.id >= 0 && !claus && (h >> 26) % 5 == 0 && p.state != P_SIT && !p.ride) {
 		// A bag in the left hand hangs straight down.
 		const V3 z{ 0, 0, 1 }, f = V3{ fwd.x, fwd.y, 0 }.unit();
 		put(P_BAG, col(BAGS[(h >> 9) % 4]), at[HAND_L] - z * (0.24 * p.size), f, z, f.cross(z), 0.3, 0.27, 0.1, nullptr);

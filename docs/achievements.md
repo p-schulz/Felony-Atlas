@@ -45,6 +45,7 @@ Each achievement unlocks one cheat. They belong to the player, not to a world
 | Not alone | Hire someone. | **Loyal to a fault** | Your crew is hard to put down. | on / off |
 | Reliable | Finish 10 missions that are not in the story. | **Tougher clients** | Missions outside the story: five steps harder and dearer. | once per press |
 | Withdrawal | Rob a bank. | **The key to the vault** | Van and tools for the next bank, at no cost. | once per press |
+| Naughty list | Knock over a Santa Claus at Christmas. | **Santa's sleigh** | Four reindeer, one sleigh, right next to you. | once per press |
 | Mind the gap | Go down into the underground or the sewers. | **The mole** | Straight down to the nearest tunnel, wherever you are. | once per press |
 | In tow | Couple a trailer, or take a vehicle on the rope. | **On holiday** | A caravan, right next to you. | once per press |
 | Long vehicle | Tow something for 5 km. | **Heavy duty** | Whatever you tow weighs nothing. | on / off |
