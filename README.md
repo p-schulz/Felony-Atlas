@@ -54,13 +54,15 @@ it. The streets, houses, trams and trees are the real ones. It starts in Stuttga
 - **Worlds are saved.** The lamp post you flattened on Tuesday is still flat on Friday.
 - **Weapons.** Fists, baseball bat, flamethrower, rocket launcher. There is a tank. I'm not telling you where. The game will.
 - **Helicopters.** Parked on flat roofs you can actually reach, by stairs or over a bridge. At heat four the police bring their own. With a searchlight. And, at five, a rifle.
+- **Boats.** Speedboats and rowing boats, at every shore with enough water. The police don't have one. They wait on the bank, looking disappointed.
+- **Water is wet now.** Walk, jump or drive in and you drown. Nobody here can swim. There is an achievement for it, of course.
 - **Car radio.** Several stations, your own music, and a police band that gets more nervous the worse you behave.
 - **Motorcycles, bicycles, e-scooters.** Pedestrians ride the scooters as well. On the pavement. At you. As in real life.
 - **Cyclists who stop at red.** I know. Suspend your disbelief.
 - **Street races.** Three rivals, nobody closed the road. Bicycles are allowed. That's on you.
 - **Breakable street furniture.** Benches, bins, food stands, bus shelters. If it's on the pavement, it's optional.
 - **Lit windows have rooms behind them.** With tenants who go to bed at some point. You can't go in. It's just nice to know.
-- **Achievements.** 23 of them. Each one unlocks a cheat, so crime does pay, eventually. [The list](docs/achievements.md), if you like spoilers.
+- **Achievements.** 24 of them. Each one unlocks a cheat, so crime does pay, eventually. [The list](docs/achievements.md), if you like spoilers.
 - **Trees with leaves.** And branches. Nine kinds. They lose them in autumn if you tell them to.
 - **A camera that turns with you.** Press F. You can see yourself between tall houses now. So can the police.
 - **Roads too narrow?** Shrink all cars and people to as little as half their size. We don't judge.

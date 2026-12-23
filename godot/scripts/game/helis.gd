@@ -287,7 +287,7 @@ func _fall(dt: float) -> void:
 		f.v *= exp(-0.35 * dt)
 		f.spin = move_toward(f.spin, 6.0 * f.way, 5.0 * dt)
 		var to: Vector2 = Vector2(c.x, c.y) + f.v * dt
-		if Game.map.car_blocked(to.x, to.y, c.yaw, 3.0, 3.0, c.h, c.H): f.v *= -0.3; to = Vector2(c.x, c.y)
+		if Game.map.car_blocked(to.x, to.y, c.yaw, 3.0, 3.0, c.h, c.H, -1.0, true): f.v *= -0.3; to = Vector2(c.x, c.y)
 		var g := top_below(to.x, to.y, c.h)
 		var h: float = c.h + f.vz * dt
 		c.place(to.x, to.y, maxf(h, g), wrapf(c.yaw + f.spin * dt, -PI, PI), lerpf(c.pitch, -0.45, minf(1.0, dt)))
@@ -295,6 +295,7 @@ func _fall(dt: float) -> void:
 		if c.burn > 0.0 or c.wreck: Game.fx.fire(c.x, c.y, c.h + 1.8, 0.8, 1.0, dt); Game.fx.smoke(c.x, c.y, c.h + 2.4, 1.4, 2.6, Effects.SOOT, 0.5)
 		if h > g: continue
 		falling.erase(f)
+		if g < 0.6 and Game.map.wet(c.x, c.y): Game.fx.splash(c.x, c.y, 5.0, f.v)
 		c.pitch = 0.06; c.roll = 0.12 * f.way; c.v = 0.0
 		if absf(f.vz) < 4.0 and c.burn <= 0.0 and not c.wreck: c.pitch = 0.0; c.roll = 0.0; Game.parked.add(c)
 		elif c.wreck: Game.parked.add(c); Game.sound.play("crash_3", c.x, c.y, c.h, 2.0)
@@ -302,6 +303,7 @@ func _fall(dt: float) -> void:
 ## The highest ground that is not above h.
 static func top_below(x: float, y: float, h: float) -> float:
 	var g := Game.map.height(x, y, h, 0.8)
+	if is_nan(g) and Game.map.wet(x, y): return Game.map.water_level()
 	return h - 50.0 if is_nan(g) and h > 0.0 else (0.0 if is_nan(g) else g)
 
 # ---------- frame ----------

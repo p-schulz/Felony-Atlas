@@ -307,6 +307,19 @@ These were open. They are defaults, not verdicts; change them if you disagree.
 - **Drawing** (`heli_model.gd`): a node each, not part of `OsmAgentView`, which only knows the type and skips it.
 - Not measured: how it feels. Speeds, damage and hit chances are first guesses (`SPECS.heli`, `Helis._shoot`).
 
+## Water and boats
+
+- **Water** is known to the ground grid (`WalkGrid::wet`: open, or under a bridge) instead of being a wall. It still is one for traffic, police and everything
+  knocked about; the player (`PlayerBody.wades`) goes in and drowns: on foot after 0.6 s, in a sinking vehicle after 2 s. Until then one can get out, if dry land is right
+  beside the door. Works without classic mode and in spite of "No damage". Shots and rockets cross water; grenades go off in it, bottles go out.
+- **Moorings** (`scripts/game/boats.gd`, `WalkGrid::lakes`): a rowing boat needs 400 m² of water and 4 m from the middle to the shore, a speedboat 2500 m² and 8 m. One boat
+  per 1600 m², six per lake, twelve per map, only where one can walk to from the street. The same ones each time. Finding them takes 5 to 12 ms.
+- **Moving**: `_drive` with its own steering and `WalkGrid::afloat` for the outline; bridges need room for boat and head. A rowing boat is pulled by single strokes, turns on
+  the spot, and oars and rower share one angle (`gait`). Getting out needs land within 2.5 m.
+- **Police** go to the shore nearest to the boat, see and shoot across the water, and have no boats. The helicopter does not care.
+- **Effects**: two kinds of particle (`DROP`, `FOAM`), splashes for people, vehicles, shots and wrecks, a wake (`shaders/wake.gdshader`), bow spray, bubbles. Wrecks sink.
+- Not measured: how the boats feel. Speeds and turning are first guesses (`SPECS.speedboat`, `SPECS.rowboat`).
+
 ## Dialog box and portraits
 
 - The ringing phone speaks in the dialog box, once per ring (`Jobs.announce`), with a portrait of its own. The panel at the
@@ -348,4 +361,4 @@ Everything is on the branch `claude/blissful-mendel-yly3xq`. Start with:
 godot --headless --path godot res://tests/tests.tscn
 ```
 
-It should end with `482 checks, 0 failed`. Then open the editor, press F5 and go through the list above.
+It should end with `491 checks, 0 failed`. Then open the editor, press F5 and go through the list above.

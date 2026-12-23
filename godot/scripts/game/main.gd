@@ -52,6 +52,8 @@ func _ready() -> void:
 	view = TrafficView.new()
 	add_child(view)
 	Game.view = view.view
+	Game.boats = Boats.new()
+	add_child(Game.boats)
 	Game.helis = Helis.new()
 	add_child(Game.helis)
 	Game.places = Places.new()
@@ -172,7 +174,7 @@ func start(options := {}) -> void:
 	Game.money = 0; Game.now = 0.0; Game.paused = false
 	Game.left_hand = world.package.manifest.get("left_hand", false)
 	Game.fx.clear()
-	coasting.clear(); Game.fading.clear(); Game.helis.clear()
+	coasting.clear(); Game.fading.clear(); Game.helis.clear(); Game.boats.clear()
 	Game.classic = null; Game.jobs = null
 	Game.crash = Crash.new()
 	Game.tumble = Tumble.new()
@@ -209,6 +211,7 @@ func start(options := {}) -> void:
 	if not ok: Game.traffic = null
 	view.view.build_signals(map)
 	Game.player = PlayerBody.new(map, at.x, at.y, PI / 2)
+	Game.player.wades = true
 	Game.player.crash = Game.crash
 	# Parked cars can be taken. At the curb they stand off the lanes, so the traffic does not
 	# need to look out for them until someone moved them.
@@ -230,6 +233,7 @@ func start(options := {}) -> void:
 	Game.story = Story.new()
 	Game.places.setup()
 	Game.helis.setup()
+	Game.boats.setup()
 	Game.weapons.scatter()
 	Game.classic = Classic.new()
 	Game.medics = Medics.new()
@@ -535,8 +539,8 @@ func use() -> void:
 		coasting = coasting.filter(func(q: Dictionary) -> bool: return q.car != c)    # still rolling: take it over moving
 		c.out = 0.0; c.brake = 0; c.lights_off = false; c.used = true
 		p.enter(c)
-		if not c.is_two_wheeled(): Game.sound.play("door_shut", c.x, c.y, c.h + 1.0, -5.0)
-		if not from_traffic and not c.type in ["bicycle", "scooter"]: Game.sound.play("starter", c.x, c.y, c.h + 1.0, -7.0, 1.0 if c.type == "car" else (1.4 if c.type == "motorcycle" else 0.75))
+		if not c.is_two_wheeled() and not Boats.is_boat(c.type): Game.sound.play("door_shut", c.x, c.y, c.h + 1.0, -5.0)
+		if not from_traffic and not c.type in ["bicycle", "scooter", "rowboat"]: Game.sound.play("starter", c.x, c.y, c.h + 1.0, -7.0, 1.0 if c.type == "car" else (1.4 if c.type == "motorcycle" else 0.75))
 		Game.classic.entered(c, from_traffic)
 		return
 	if p.aloft and p.car.burn <= 0.0 and p.h - Helis.top_below(p.x, p.y, p.h) > 1.5: Bus.note.emit("Land first."); return
@@ -549,18 +553,22 @@ func use() -> void:
 		Game.tumble.start(Vector2(vx, vy) * 0.8, Vector3(0, 0, 1.6), 0.9, 1.4)
 		if sp > 8.0: Game.classic.hurt_player((sp - 8.0) * 2.5)
 		return
+	var under := p.soak
+	var ph := p.h
 	var c := p.exit(Game.left_hand, up)
-	if c == null: Bus.note.emit("No room to get out here."); return
+	if c == null: Bus.note.emit("Too far from the shore." if Boats.is_boat(p.car.type) else "No room to get out here."); return
 	c.lights_off = true; c.curb = false; c.loose = c.type not in ["tank", "heli"]
 	if up:
 		p.air = true; p.fall_top = p.h
 		Game.helis.drop(c, Vector2(vx, vy))
 		return
 	Game.parked.add(c)
-	if not c.is_two_wheeled(): Game.sound.play("door_open", c.x, c.y, c.h + 1.0, -5.0)
-	if sp > BAIL_V and c.type != "heli":
+	if not c.is_two_wheeled() and not Boats.is_boat(c.type): Game.sound.play("door_open", c.x, c.y, c.h + 1.0, -5.0)
+	if (sp > BAIL_V or under > 0.0) and c.type != "heli":
 		var d := PlayerBody.new(Game.map, c.x, c.y, c.yaw)
 		d.enter(c)
+		d.wades = true; d.soak = under
+		if under > 0.0: c.h = ph
 		d.crash = Game.crash
 		d.h = c.h; d.vx = vx; d.vy = vy
 		coasting.append({ "driver": d, "car": c })
@@ -581,6 +589,9 @@ func _coast(dt: float) -> void:
 		if Game.traffic and d.speed() > 4.0:
 			for w: PedBody in Game.traffic.peds_near(c.x, c.y, 6.0):
 				if c.distance_to_point(w.x + w.ox, w.y + w.oy) < 0.25: Game.classic.knockdown(w, w.x - d.vx, w.y - d.vy, false, d.speed() / 7.0)
+		if d.soak > 0.0:
+			if d.sunk(): Game.parked.erase(c); coasting.erase(q)
+			continue
 		if d.speed() < 0.2: c.v = 0.0; coasting.erase(q)
 ## A delivered car is driven into the garage: the player gets out and it fades away.
 func _deliver(c: CarBody) -> void:
@@ -684,6 +695,7 @@ func advance(dt: float, input: Intent) -> void:
 			else: p.vx *= 0.4; p.vy *= 0.4; p.bump = 0.0
 	Game.tumble.scooters()
 	Game.helis.update(dt)
+	Game.boats.update(dt)
 	k.update(dt)
 	Game.medics.update(dt)
 	Game.tumble.check_fall()
@@ -709,6 +721,7 @@ func advance(dt: float, input: Intent) -> void:
 	_camera(dt)
 	_draw_agents()
 	Game.helis.draw(dt)
+	Game.boats.draw(dt)
 	if Game.now - _hud_at > 0.1 or Game.now < _hud_at:
 		_hud_at = Game.now
 		hud.refresh()

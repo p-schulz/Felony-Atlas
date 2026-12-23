@@ -121,6 +121,18 @@ void AgentView::push(Pool p, const Mat34 &m, const float *c, float a, const floa
 
 void AgentView::vehicle(const Body &body, double alpha) {
 	if (body.type == VType::Heli || !near(body.x, body.y, body.L)) return;      // helicopters: scripts/game/helis.gd
+	if (body.type == VType::Speedboat || body.type == VType::Rowboat) {
+		// Boats: scripts/game/boats.gd. Here only who sits in them; a rower looks back.
+		if (!body.rider) return;
+		const bool row = body.type == VType::Rowboat;
+		const float c = float(std::cos(body.roll)), s = float(std::sin(body.roll));
+		Mat34 m = mul(basis(body.px, body.x, body.py, body.y, body.ph, body.h, body.pyaw, body.yaw, alpha, body.pitch, size), Mat34{ { 1, 0, 0, 0, 0, c, -s, 0, 0, s, c, 0 } });
+		m = mul(m, row ? pose(0.1, 0, 0.1, PI, 0, 1) : pose(-0.42, -0.45, 0.16, 0, 0, 1));
+		Person q;
+		q.id = body.rider == 2 ? -1 : body.id; q.shirt = body.id & 7; q.shirt_hex = body.rider == 2 ? jacket : -1; q.ride = row ? 5 : 4; q.gait = body.gait;
+		mounted(q, m, size);
+		return;
+	}
 	// Built at full size and shrunk as a whole: wheels, bumpers and lights have fixed measures.
 	Body v = body;
 	const double k = body.rail ? 1 : size;

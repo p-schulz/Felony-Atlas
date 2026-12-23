@@ -30,7 +30,7 @@ func _draw() -> void:
 	var m := Hud.safe_margins(self)
 	var k := minf(1.0, (size.x - 24.0 - m.x - m.z) / WIDE)
 	var slide := ease(clampf(minf(_t / 0.35, (SECS - _t) / 0.3), 0.0, 1.0), 0.3)
-	draw_set_transform(Vector2(lerpf(-WIDE * k - 10.0, 12.0 + m.x, slide), size.y * (0.17 if size.y > size.x else 0.2) + m.y), 0.0, Vector2.ONE * k)
+	draw_set_transform(Vector2(lerpf(-WIDE * k - 10.0, 12.0 + m.x, slide), (maxf(190.0, size.y * 0.2) if size.y > size.x else size.y * 0.2) + m.y), 0.0, Vector2.ONE * k)
 	draw_rect(Rect2(5, 6, WIDE, HIGH), Color(0, 0, 0, 0.55))
 	draw_rect(Rect2(0, 0, WIDE, HIGH), Comic.INK)
 	draw_rect(Rect2(3, 3, WIDE - 6, HIGH - 6), Comic.PAPER)

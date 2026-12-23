@@ -25,7 +25,7 @@ func _ready() -> void:
 	main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	main.set_process(false)
-	for t: String in ["live"] if only == "live" else ["packages", "textures", "daylight", "weather", "drive", "small", "start", "enter", "jobs", "combat", "medics", "police", "tank", "heli", "poles", "props", "bikes", "places", "race", "feats", "plants", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "traffic", "input", "look", "size", "ui", "worlds", "sound", "maker"]:
+	for t: String in ["live"] if only == "live" else ["packages", "textures", "daylight", "weather", "drive", "small", "start", "enter", "jobs", "combat", "medics", "police", "tank", "heli", "water", "poles", "props", "bikes", "places", "race", "feats", "plants", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "traffic", "input", "look", "size", "ui", "worlds", "sound", "maker"]:
 		if only and t not in only.split(",") and t != "start": continue
 		var t0 := Time.get_ticks_msec()
 		var f := failed
@@ -352,6 +352,61 @@ func t_tank() -> void:
 	run(4.0)
 	ok(k.shells.is_empty() and k.stats.shells == 1, "the shell lands")
 	ok(not k.set_enabled(false), "classic mode stays on in the tank")
+func t_water() -> void:
+	await fresh()
+	var k := Game.classic
+	var p := Game.player
+	var m := Game.map
+	Game.feats.restore()
+	var boats := {}
+	for i in Game.parked.size(): if Boats.is_boat(Game.parked.at(i).type): boats[Game.parked.at(i).type] = Game.parked.at(i)
+	ok(boats.size() == 2, "both kinds of boat lie at the shore", boats.keys())
+	if boats.size() < 2: return
+	Game.feats.active.cover = true
+	for type: String in boats:
+		var c: CarBody = boats[type]
+		var land := Boats.ashore(c)
+		ok(m.afloat(c.x, c.y, c.yaw, c.L, c.W, 2.0) and land != Vector3.INF, type + " floats next to dry land", land)
+		p.stand(land.x, land.y, land.z, 0.0)
+		main.use()
+		ok(p.car == c, "one can step in")
+		var from := pt(p)
+		var go := Intent.new(); go.up = true
+		var fast := 0.0
+		for i in 60: run(0.1, go); fast = maxf(fast, p.speed())
+		ok(fast > (7.0 if type == "speedboat" else 1.2) and p.soak == 0.0 and pt(p).distance_to(from) > 4.0, "it moves", [fast, pt(p).distance_to(from)])
+		go.left = true
+		run(6.0, go)
+		ok(m.wet(p.x, p.y) > 0 and absf(p.h) < 0.4 and not c.wreck, "and stays on the water", [p.h, c.hp])
+		# In the middle there is no way out.
+		p.vx = 0.0; p.vy = 0.0
+		if Boats.ashore(c) == Vector3.INF: main.use(); ok(p.car == c, "nobody gets out far from the shore")
+		c.place(land.x, land.y, 0.0, c.yaw); p.stand(land.x, land.y, land.z, 0.0); Game.parked.add(c)
+	Game.feats.active.clear()
+	# On foot, by car, with a jump.
+	var q := Boats.ashore(boats.rowboat)
+	var spot: Vector3 = Game.boats._shore[0]
+	var into := Intent.new(); into.move = Vector2.from_angle(spot.z); into.run = true
+	for how: String in ["walk", "jump", "car"]:
+		k.health = 100.0; k.down = ""
+		p.stand(spot.x, spot.y, 0.0, spot.z)
+		if how == "jump": p.jump()
+		if how == "car":
+			var c := Game.new_car("car", spot.x - cos(spot.z) * 4.0, spot.y - sin(spot.z) * 4.0, 0.0, spot.z, 0x3a6ad0, -90)
+			p.enter(c); p.vx = cos(spot.z) * 12.0; p.vy = sin(spot.z) * 12.0
+			into = Intent.new(); into.up = true
+		run(6.0, into, func() -> bool: return k.frozen())
+		ok(k.down == "drowned", how + ": the water takes them", [p.soak, p.h, k.down])
+		run(4.0)
+		ok(not k.frozen() and p.soak == 0.0 and m.wet(p.x, p.y) == 0, "and they wake up on land", [pt(p), p.h])
+	ok(Game.feats.done.has("drown"), "for which there is an achievement")
+	Game.feats.active.water = true
+	p.stand(spot.x, spot.y, 0.0, spot.z)
+	into = Intent.new(); into.move = Vector2.from_angle(spot.z)
+	run(3.0, into)
+	ok(m.wet(p.x, p.y) == 1 and p.soak == 0.0 and not k.frozen(), "with the cheat it holds", [pt(p), p.h])
+	Game.feats.active.clear()
+	p.stand(q.x, q.y, q.z, 0.0)
 func t_heli() -> void:
 	await fresh()
 	var k := Game.classic

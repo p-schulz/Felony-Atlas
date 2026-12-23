@@ -28,6 +28,7 @@ const LIST := {
 	"shots": { "name": "Warning shots", "how": "Fire 500 shots.", "goal": 500, "cheat": "boom" },
 	"chain": { "name": "Domino theory", "how": "3 vehicles explode within 10 seconds.", "cheat": "cars" },
 	"heli": { "name": "Get to the chopper", "how": "Fly a helicopter. They stand on roofs.", "cheat": "heli" },
+	"drown": { "name": "Sleeping with the fishes", "how": "Drown. Nobody here can swim.", "cheat": "water" },
 	"all": { "name": "Nothing left to do", "how": "Get all the other achievements.", "cheat": "quake" },
 }
 ## once: does something at the press of a button instead of being on or off.
@@ -55,6 +56,7 @@ const CHEATS := {
 	"boom": { "name": "Explosive bullets", "what": "Keep your distance." },
 	"cars": { "name": "Blow up all cars", "what": "All within 60 m. Move away first.", "once": true, "armed": true },
 	"heli": { "name": "Spawn a helicopter", "what": "It lands next to you. If there is room.", "once": true, "armed": true },
+	"water": { "name": "Walk on water", "what": "It carries you, and your car. Do not switch it off out there." },
 	"quake": { "name": "Earthquake", "what": "Everyone around you falls over.", "once": true, "armed": true },
 }
 const HIGH := 15.0                 # m

@@ -171,7 +171,7 @@ func _ray(from: Vector2, h: float, dir: Vector2, most: float, list: Array[Dictio
 	var s := 0.5
 	var slope: float = (want.o.h - h) / maxf(1.0, from.distance_to(want.at)) if want and absf(want.o.h - h) > 1.0 else 0.0
 	while s < best.d:
-		if Game.map.blocked(from.x + dir.x * s, from.y + dir.y * s, h + 0.8 + slope * s): return { "d": s, "t": null }
+		if Game.map.shot_blocked(from.x + dir.x * s, from.y + dir.y * s, h + 0.8 + slope * s): return { "d": s, "t": null }
 		s += 0.5
 	return best
 ## The target nearest the line of fire within 12 degrees; with the mouse, what is under the
@@ -250,7 +250,9 @@ func _shoot(w: Dictionary, driving: bool) -> void:
 		var low: float = p.h if not best or absf(best.o.h - p.h) < 1.0 else lerpf(p.h, best.o.h, clampf(hit.d / maxf(1.0, me.distance_to(best.at)), 0.0, 1.0))
 		if not best and p.aloft: low = Helis.top_below(end.x, end.y, p.h) - 1.0
 		Game.fx.tracer(Vector3(muzzle.x, muzzle.y, h), Vector3(end.x, end.y, low + 1.0))
-		if hit.t == null: continue
+		if hit.t == null:
+			if Game.map.wet(end.x, end.y) == 1 and low < 1.0: Game.fx.splash(end.x, end.y, 0.12)
+			continue
 		if i == 0 and Game.feats.on("boom"): Game.fx.explosion(end.x, end.y, p.h, 0.4); k.blast(end.x, end.y, p.h + 0.6, 3.2, 170.0, p.car)
 		if hit.t.kind == "vehicle": Game.fx.flash(end.x, end.y, low + 0.9, 0.14)
 		hits[hit.t] = hits.get(hit.t, 0) + 1
@@ -290,11 +292,17 @@ func _fly(dt: float) -> void:
 		q.vz -= 9.8 * dt
 		var x: float = q.x + q.vx * dt
 		var y: float = q.y + q.vy * dt
-		if Game.map.blocked(x, y, q.h - 0.5): q.vx *= -0.35; q.vy *= -0.35
+		if Game.map.shot_blocked(x, y, q.h - 0.5): q.vx *= -0.35; q.vy *= -0.35
 		else: q.x = x; q.y = y
 		var g := Game.map.height(q.x, q.y, q.h, 0.6)
+		var sea := Game.map.wet(q.x, q.y) == 1
+		if sea: g = Game.map.water_level() - 0.5
 		if is_nan(g): g = q.h - 1.0
 		q.h += q.vz * dt
+		if sea and q.h < 0.0 and not q.has("wet"):
+			q.wet = true; q.vx = 0.0; q.vy = 0.0; q.node.visible = false
+			Game.fx.splash(q.x, q.y, 0.35)
+			if q.id == "molotov": q.node.queue_free(); _thrown.erase(q); continue      # out
 		var landed: bool = q.h <= g + 0.08
 		if landed: q.h = g + 0.08; q.vz = absf(q.vz) * 0.3; q.vx *= 0.5; q.vy *= 0.5
 		q.node.position = World.to_godot(q.x, q.y, q.h)
@@ -307,7 +315,8 @@ func _fly(dt: float) -> void:
 			Game.classic.crime("arson", q.x, q.y)
 		if q.id == "grenade" and q.t > 1.9:
 			done = true
-			Game.fx.explosion(q.x, q.y, g, 1.0)
+			if q.has("wet"): Game.fx.splash(q.x, q.y, 5.0); Game.sound.play("explosion", q.x, q.y, 0.0, -8.0, 0.7)
+			else: Game.fx.explosion(q.x, q.y, g, 1.0)
 			Game.classic.blast(q.x, q.y, g, 6.5, 330.0, null)
 			Game.classic.crime("explosive", q.x, q.y)
 		if done: q.node.queue_free(); _thrown.erase(q)
@@ -323,7 +332,7 @@ func _spray(w: Dictionary) -> void:
 	for t in targets(p.x, p.y, w.range + 3.0):
 		var d := me.distance_to(t.at)
 		if d > w.range + t.r or absf(angle_difference(dir.angle(), (t.at - me).angle())) > maxf(0.22, atan2(t.r + 0.4, maxf(d, 0.1))): continue
-		if Game.map.blocked(p.x + dir.x * d * 0.5, p.y + dir.y * d * 0.5, p.h + 0.8): continue
+		if Game.map.shot_blocked(p.x + dir.x * d * 0.5, p.y + dir.y * d * 0.5, p.h + 0.8): continue
 		strike(t, w.dmg, w.power, true)
 	if randf() < 0.05: Game.classic.crime("arson", p.x, p.y)
 func _blaze(dt: float) -> void:

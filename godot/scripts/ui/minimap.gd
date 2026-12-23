@@ -43,7 +43,7 @@ func _draw() -> void:
 	if Game.traffic:
 		for q in Game.traffic.dots(p.x, p.y, 140.0, false): dot.call(q.x, q.y, Color("5aa0ff"), 2.2)
 		for q in Game.traffic.dots(p.x, p.y, 140.0, true): dot.call(q.x, q.y, Color("3ad1c0"), 2.6)
-	for v: CarBody in Game.parked.near(p.x, p.y, 140.0): if v.type != "heli": dot.call(v.x, v.y, Color("4a4440") if v.wreck else (Color("8d939a") if v.curb else Color("ffd166")), 1.6 if v.curb else 2.6)
+	for v: CarBody in Game.parked.near(p.x, p.y, 140.0): if v.type != "heli" and not Boats.is_boat(v.type): dot.call(v.x, v.y, Color("4a4440") if v.wreck else (Color("8d939a") if v.curb else Color("ffd166")), 1.6 if v.curb else 2.6)
 	var k := Game.classic
 	for u in k.police:
 		dot.call(u.car.x, u.car.y, Color("8d939a") if u.leaving else (Color("ff3b3b") if blink else Color("3b6bff")), 3.4)
@@ -60,6 +60,11 @@ func _draw() -> void:
 		_heli((c + d.limit_length(R - 9.0).rotated(turn)), Color("8d939a") if hunter.leaving else Color("ff3b3b") if blink else Color("5b8bff"))
 	for i in Game.parked.size():
 		var v := Game.parked.at(i)
+		if Boats.is_boat(v.type) and not v.wreck:
+			var d := (Vector2(v.x - p.x, p.y - v.y) * s).rotated(turn)
+			if d.length() < R - 7.0:
+				draw_colored_polygon([c + d + Vector2(-6, -1), c + d + Vector2(6, -1), c + d + Vector2(3.5, 4), c + d + Vector2(-3.5, 4)], Color("bfe6ff"))
+				draw_colored_polygon([c + d + Vector2(-1, -2), c + d + Vector2(-1, -7), c + d + Vector2(4, -2)], Color("bfe6ff"))
 		if v.type == "heli" and not v.wreck:
 			var d := Vector2(v.x - p.x, p.y - v.y) * s
 			if d.length() < R - 8.0: _heli(c + d.rotated(turn), Color("7fe0d0"))

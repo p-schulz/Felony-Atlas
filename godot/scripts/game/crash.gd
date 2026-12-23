@@ -3,7 +3,7 @@ class_name Crash
 ## hit off centre, and slide until the tyres stop them. A vehicle of the traffic that is struck
 ## hard leaves the simulation and stays where it ends up; out of sight it is cleared away later.
 
-const MASS := { "car": 1400.0, "van": 2200.0, "bus": 11000.0, "truck": 9000.0, "tank": 45000.0, "heli": 2300.0, "motorcycle": 290.0, "bicycle": 95.0, "scooter": 92.0 }   # two-wheelers with their rider
+const MASS := { "car": 1400.0, "van": 2200.0, "bus": 11000.0, "truck": 9000.0, "tank": 45000.0, "heli": 2300.0, "speedboat": 1300.0, "rowboat": 230.0, "motorcycle": 290.0, "bicycle": 95.0, "scooter": 92.0 }   # two-wheelers with their rider
 const TAP := 3.0                   # m/s: slower knocks do not take a car out of the traffic
 const BOUNCE := 0.22
 const RUB := 0.35                  # friction between bodywork
@@ -22,6 +22,10 @@ var _of := {}                      # CarBody -> Moving
 var _shunted: Array[Dictionary] = []
 
 static func mass(c: CarBody) -> float: return MASS.tank if c == Game.player.car and Game.feats.on("heavy") else MASS.get(c.type, 1400.0)
+## Is there no room for it here? What gives way at `push` m/s is then in map.smashed().
+static func stuck(c: CarBody, x: float, y: float, yaw: float, push := -1.0) -> bool:
+	if Boats.is_boat(c.type): return not Game.map.afloat(x, y, yaw, c.L, c.W, maxf(c.H, 1.0))
+	return Game.map.car_blocked(x, y, yaw, c.L, c.W, c.h, c.H, push)
 static func inertia(c: CarBody) -> float: return mass(c) * (c.L * c.L + c.W * c.W) / 12.0
 ## x, y: velocity, z: spin.
 func motion(c: CarBody) -> Vector3:
@@ -81,7 +85,7 @@ func strike(a: CarBody, va: Vector3, b: CarBody, p: PackedFloat64Array) -> Vecto
 	var mb := mass(b)
 	var give := movable(b, into)
 	var share := ma / (ma + mb) if give else 0.0
-	if give and not Game.map.car_blocked(b.x - p[0] * share, b.y - p[1] * share, b.yaw, b.L, b.W, b.h, b.H) and not b.is_simulated():
+	if give and not stuck(b, b.x - p[0] * share, b.y - p[1] * share, b.yaw) and not b.is_simulated():
 		b.place(b.x - p[0] * share, b.y - p[1] * share, b.h, b.yaw, b.pitch)
 		if drivers.has(b): var d: PlayerBody = drivers[b]; d.x = b.x; d.y = b.y
 	else: share = 0.0
@@ -131,7 +135,9 @@ func _slide(m: Moving, dt: float, near: Array[CarBody]) -> void:
 	var u := Vector2.from_angle(c.yaw)
 	var fwd := m.v.dot(u)
 	var lat := m.v.dot(u.orthogonal() * -1.0)           # to the left
-	if m.fall == 0.0:
+	var boat := Boats.is_boat(c.type)
+	if boat: fwd *= exp(-0.4 * dt); lat *= exp(-1.2 * dt); m.spin *= exp(-1.0 * dt)
+	elif m.fall == 0.0:
 		fwd = move_toward(fwd, 0.0, (2.2 if not c.wreck else 6.0) * grip * dt)
 		lat = move_toward(lat, 0.0, 7.5 * grip * dt)
 		m.spin = move_toward(m.spin * exp(-0.8 * dt), 0.0, 2.4 * grip * dt)
@@ -144,16 +150,16 @@ func _slide(m: Moving, dt: float, near: Array[CarBody]) -> void:
 	var sp := m.v.length()
 	var push := force(c, sp)
 	var map := Game.map
-	if map.car_blocked(x, y, yaw, c.L, c.W, c.h, c.H, push) and not map.car_blocked(c.x, c.y, c.yaw, c.L, c.W, c.h, c.H, push):
-		if not map.car_blocked(x, y, c.yaw, c.L, c.W, c.h, c.H, push): yaw = c.yaw; m.spin *= -0.3
+	if stuck(c, x, y, yaw, push) and not stuck(c, c.x, c.y, c.yaw, push):
+		if not stuck(c, x, y, c.yaw, push): yaw = c.yaw; m.spin *= -0.3
 		else:
 			yaw = c.yaw
-			if not map.car_blocked(x, c.y, yaw, c.L, c.W, c.h, c.H, push): y = c.y; m.v = Vector2(m.v.x * 0.8, m.v.y * -0.25)
-			elif not map.car_blocked(c.x, y, yaw, c.L, c.W, c.h, c.H, push): x = c.x; m.v = Vector2(m.v.x * -0.25, m.v.y * 0.8)
+			if not stuck(c, x, c.y, yaw, push): y = c.y; m.v = Vector2(m.v.x * 0.8, m.v.y * -0.25)
+			elif not stuck(c, c.x, y, yaw, push): x = c.x; m.v = Vector2(m.v.x * -0.25, m.v.y * 0.8)
 			else: x = c.x; y = c.y; m.v *= -0.25
 			m.spin += randf_range(-0.6, 0.6) * minf(1.0, sp / 8.0)
 			_bang(m, sp - m.v.length())
-	map.car_blocked(x, y, yaw, c.L, c.W, c.h, c.H, push)
+	stuck(c, x, y, yaw, push)
 	for s in map.smashed():
 		var k := map.drag(s)
 		if map.knock_down(s, m.v.x, m.v.y, sp): m.v *= k
@@ -167,11 +173,12 @@ func _slide(m: Moving, dt: float, near: Array[CarBody]) -> void:
 		m.v += Vector2(got.x, got.y); m.spin = clampf(m.spin + got.z, -6.0, 6.0)
 		var qx := c.x + p[0] * (1.0 - got.w)
 		var qy := c.y + p[1] * (1.0 - got.w)
-		if not map.car_blocked(qx, qy, c.yaw, c.L, c.W, c.h, c.H): c.place(qx, qy, c.h, c.yaw, c.pitch)
+		if not stuck(c, qx, qy, c.yaw): c.place(qx, qy, c.h, c.yaw, c.pitch)
 		var hit := (m.v - before).length() * (1.0 + mass(c) / mass(o) if not o.rail else 1.0)
 		if hit > 3.0:
 			_bang(m, hit)
 			if not o.rail and not o.solid_only: Game.classic.damage(o, maxf(0.0, hit - 4.0) * 5.0, "impact")
+	if boat: return
 	# The ground under the axles; over an edge it falls.
 	var a := Vector2.from_angle(c.yaw) * c.L * 0.3
 	var hf := map.height(c.x + a.x, c.y + a.y, c.h, 1.2)

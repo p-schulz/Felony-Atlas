@@ -93,7 +93,7 @@ func _near_pool(x: float, y: float, r: float) -> bool:
 func tyres(dt: float) -> void:
 	var p := Game.player
 	var c := p.car
-	if c and c.type == "heli": return
+	if c and (c.type == "heli" or Boats.is_boat(c.type)): return
 	if c == null: return
 	if p.speed() > 0.8 and _near_pool(p.x, p.y, maxf(1.6, c.W * 0.8)): c.blood_m = 15.0
 	if c.blood_m <= 0.0 or p.speed() < 0.5: return

@@ -23,6 +23,22 @@ Skeleton pose_of(const Person &p, double pace, double time, bool umbrella) {
 	const double breath = std::sin(time * 1.7 + (hsh & 63)) * 0.004;
 	const double thigh = 0.43, shin = 0.43, upper = 0.29, fore = 0.26, hw = 0.092, sw = 0.19;
 	s.sole[0] = s.sole[1] = { 0, 0, 1 };
+	if (p.ride > 3) {
+		// In a boat: at the wheel, or at the oars (gait 0 .. pi: pulling; the handles as in boat_model.gd).
+		const bool row = p.ride == 5;
+		const double hip = row ? 0.34 : 0.5, lean = row ? 0.1 + 0.2 * std::cos(p.gait) : -0.06, sx = lean, tall = hip + std::sqrt(0.25 - lean * lean) + breath;
+		s.at[HEAD] = { sx * 1.25 + 0.05, 0, tall + 0.2 };
+		for (int k = 0; k < 2; k++) {
+			const double y = k ? -1 : 1;
+			s.at[HIP_L + k] = { 0, y * hw, hip }; s.at[SHOULDER_L + k] = { sx, y * sw, tall };
+			V3 foot = row ? V3{ 0.68, y * 0.13, 0.12 } : V3{ 0.52, y * 0.13, 0.08 };
+			V3 hand = row ? V3{ 0.44 + 0.2 * std::cos(p.gait), y * 0.2, 0.62 - 0.07 * std::sin(p.gait) } : V3{ 0.42, y * 0.15, 0.86 };
+			s.at[KNEE_L + k] = bend(s.at[HIP_L + k], foot, thigh, shin, { 0.2, y * 0.15, 1 });
+			s.at[ELBOW_L + k] = bend(s.at[SHOULDER_L + k], hand, upper, fore, { -0.3, y * 0.7, -0.6 });
+			s.at[FOOT_L + k] = foot; s.at[HAND_L + k] = hand;
+		}
+		return s;
+	}
 	if (p.ride) {
 		// Grips, saddles and pedals as in view/shapes.cpp. The ground is that under the wheels.
 		const bool moto = p.ride == 1, bike = p.ride == 2;

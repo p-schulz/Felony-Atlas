@@ -1,4 +1,5 @@
 #include "walk_grid.h"
+#include <algorithm>
 #include <cstring>
 
 namespace osmcore {
@@ -162,7 +163,15 @@ void WalkGrid::finish_meshes() {
 		block[k] = -FINF;
 	}
 	// Water without a deck above it (bridges keep their surface) is out of bounds.
-	for (size_t k = 0; k < N; k++) if (!std::isnan(water[k]) && !paved[k] && !foot_only[k] && !(top[k] > double(water[k]) + 0.5)) block[k] = SOLID;
+	wet.assign(N, 0);
+	bool any = false;
+	for (size_t k = 0; k < N; k++) {
+		if (std::isnan(water[k])) continue;
+		level = any ? std::min(level, double(water[k])) : double(water[k]); any = true;
+		const bool open = !paved[k] && !foot_only[k] && !(top[k] > double(water[k]) + 0.5);
+		if (!(block[k] > -FINF)) wet[k] = open ? 1 : 2;
+		if (open) block[k] = SOLID;
+	}
 	pass = {}; water = {};
 }
 
@@ -297,29 +306,29 @@ bool WalkGrid::object_at(double x, double y, double h, double rad, double clear)
 
 // Inside a building or against a wall, or within rad of an object. head: the height the body
 // reaches above h; step: what can be stepped over on foot.
-bool WalkGrid::blocked(double x, double y, double h, double head, double step, double rad) {
-	return cell_blocked(x, y, h, head, step) || object_at(x, y, h, rad);
+bool WalkGrid::blocked(double x, double y, double h, double head, double step, double rad, bool over) {
+	return cell_blocked(x, y, h, head, step, over) || object_at(x, y, h, rad);
 }
-bool WalkGrid::cell_blocked(double x, double y, double h, double head, double step) const {
+bool WalkGrid::cell_blocked(double x, double y, double h, double head, double step, bool over) const {
 	if (std::fabs(x) > half - 0.5 || std::fabs(y) > half - 0.5) return true;
 	const int k = idx(x, y);
-	return k >= 0 && (block[k] > h + step || (ov_top[k] > h + step && ov_low[k] < h + head));
+	return k >= 0 && ((block[k] > h + step && !(over && wet[k] == 1)) || (ov_top[k] > h + step && ov_low[k] < h + head));
 }
 bool WalkGrid::blocked_car(double x, double y, double h, double H, double rad) {
 	return cell_blocked_car(x, y, h, H) || object_at(x, y, h, rad, CAR_CLEAR);
 }
-bool WalkGrid::cell_blocked_car(double x, double y, double h, double H) const {
-	if (cell_blocked(x, y, h, H + 0.2, 0.8)) return true;
+bool WalkGrid::cell_blocked_car(double x, double y, double h, double H, bool over) const {
+	if (cell_blocked(x, y, h, H + 0.2, 0.8, over)) return true;
 	const int k = idx(x, y);
 	// Stairs and catwalks block between the wheels' top and the roof (high catwalks span over).
 	return k >= 0 && foot_only[k] && top[k] > h + 0.4 && top[k] < h + H + 0.6;
 }
 // Buildings, stairs and water along the outline (every metre or less), objects against the
 // exact rectangle.
-bool WalkGrid::car_blocked(double x, double y, double yaw, double L, double W, double h, double H, std::vector<int> *smash, double force) {
+bool WalkGrid::car_blocked(double x, double y, double yaw, double L, double W, double h, double H, std::vector<int> *smash, double force, bool over) {
 	const double cx = std::cos(yaw), cy = std::sin(yaw), l = L / 2, w = W / 2;
 	const int nl = std::max(2, int(std::ceil(L / 0.9))), nw = std::max(2, int(std::ceil(W / 0.9)));
-	auto at = [&](double a, double b) { return cell_blocked_car(x + a * cx - b * cy, y + a * cy + b * cx, h, H); };
+	auto at = [&](double a, double b) { return cell_blocked_car(x + a * cx - b * cy, y + a * cy + b * cx, h, H, over); };
 	for (int i = 0; i <= nl; i++) { const double a = -l + (L * i) / nl; if (at(a, w) || at(a, -w)) return true; }
 	for (int i = 1; i < nw; i++) { const double b = -w + (W * i) / nw; if (at(l, b) || at(-l, b)) return true; }
 	const double Rr = jhypot(l, w);
@@ -339,6 +348,72 @@ bool WalkGrid::car_blocked(double x, double y, double yaw, double L, double W, d
 		return true;
 	}
 	return false;
+}
+// The whole outline over water, bridges high enough, nothing standing in it.
+bool WalkGrid::afloat(double x, double y, double yaw, double L, double W, double H) {
+	const double cx = std::cos(yaw), cy = std::sin(yaw), l = L / 2, w = W / 2, edge = half - 2;
+	const int nl = std::max(2, int(std::ceil(L / 0.7))), nw = std::max(2, int(std::ceil(W / 0.7)));
+	for (int i = 0; i <= nl; i++) for (int j = 0; j <= nw; j++) {
+		if (i && i < nl && j && j < nw) continue;
+		const double a = -l + (L * i) / nl, b = -w + (W * j) / nw, px = x + a * cx - b * cy, py = y + a * cy + b * cx;
+		if (std::fabs(px) > edge || std::fabs(py) > edge) return false;
+		const int k = idx(px, py);
+		if (k < 0 || !wet[k] || (wet[k] == 2 && !(low[k] > level + H + 0.3)) || ov_low[k] < level + H) return false;
+	}
+	const double R = jhypot(l, w);
+	for (int i : shapes_in(x - R, y - R, x + R, y + R)) {
+		const Shape &s = shp[i];
+		if (s.gone || s.soft) continue;
+		const double t = seg_t(s.ax, s.ay, s.bx, s.by, x, y), g = ground(s.ax + (s.bx - s.ax) * t, s.ay + (s.by - s.ay) * t);
+		if (g > level + H) continue;                           // it stands on the bridge above
+		const double ax = (s.ax - x) * cx + (s.ay - y) * cy, ay = -(s.ax - x) * cy + (s.ay - y) * cx;
+		const double bx = (s.bx - x) * cx + (s.by - y) * cy, by = -(s.bx - x) * cy + (s.by - y) * cx;
+		if (seg_box_dist(ax, ay, bx, by, l, w) < s.r) return false;
+	}
+	return true;
+}
+bool WalkGrid::sight(double ax, double ay, double bx, double by, double h) {
+	const int m = int(std::ceil(jhypot(bx - ax, by - ay) / 0.7));
+	for (int s = 1; s < m; s++) if (blocked(ax + ((bx - ax) * s) / m, ay + ((by - ay) * s) / m, h, 0.4, 0.3, 0.05, true)) return false;
+	return true;
+}
+std::vector<WalkGrid::Lake> WalkGrid::lakes(double least) const {
+	std::vector<Lake> out;
+	std::vector<uint8_t> seen(wet.size(), 0);
+	std::vector<int> all, ring, next;
+	static const int D[4][2] = { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } };
+	auto step = [&](int k, int q) { const int i = k % n + D[q][0], j = k / n + D[q][1]; return i < 0 || j < 0 || i >= n || j >= n ? -1 : j * n + i; };
+	for (size_t s = 0; s < wet.size(); s++) {
+		if (!wet[s] || seen[s]) continue;
+		all.assign(1, int(s)); seen[s] = 1;
+		for (size_t a = 0; a < all.size(); a++) for (int q = 0; q < 4; q++) { const int k = step(all[a], q); if (k >= 0 && wet[k] && !seen[k]) { seen[k] = 1; all.push_back(k); } }
+		Lake o;
+		o.area = double(all.size()) * cell * cell;
+		if (o.area < least) continue;
+		ring.clear();
+		for (int k : all) for (int q = 0; q < 4; q++) {
+			const int e = step(k, q);
+			if (e < 0 || wet[e]) continue;
+			if (seen[k] == 1) { seen[k] = 2; ring.push_back(k); }
+			const double g = std::isnan(low[e]) ? top[e] : low[e];
+			if (wet[k] != 1 || std::isnan(g) || std::fabs(g - level) > 0.6 || block[e] > g + 0.6 || obj_top[e] > g) continue;
+			double nx = 0, ny = 0;
+			for (int dj = -4; dj <= 4; dj++) for (int di = -4; di <= 4; di++) {
+				const int i = k % n + di, j = k / n + dj;
+				if (i >= 0 && j >= 0 && i < n && j < n && wet[size_t(j) * n + i]) { nx += di; ny += dj; }
+			}
+			o.shore.insert(o.shore.end(), { (e % n) * cell - half, (e / n) * cell - half, std::atan2(ny, nx) });
+		}
+		while (!ring.empty()) {
+			o.wide += cell;
+			next.clear();
+			for (int k : ring) for (int q = 0; q < 4; q++) { const int e = step(k, q); if (e >= 0 && wet[e] && seen[e] == 1) { seen[e] = 2; next.push_back(e); } }
+			ring.swap(next);
+		}
+		out.push_back(std::move(o));
+	}
+	std::sort(out.begin(), out.end(), [](const Lake &a, const Lake &b) { return a.area > b.area; });
+	return out;
 }
 // A pole run over (or blown away): it stops blocking, and the game draws it falling along
 // (vx, vy). False when it was already down.

@@ -132,16 +132,17 @@ func _layout() -> void:
 	if touch:
 		d = 112.0 if portrait else 104.0
 		at = Vector2(12 + m.x, 104 + m.y)
-		if portrait and TouchControls.low(s, m): d = 88.0; at = Vector2(s.x - 100 - m.z, 150 + m.y)
-		elif portrait: at.y = TouchControls.column(s, m) + 52
+		# Upright it sits in the upper corner, under the name of the district.
+		if portrait: d = 84.0 if TouchControls.low(s, m) else 116.0; at.y = 60 + m.y
 	minimap.size = Vector2(d, d); minimap.position = at
 	_clock.visible = not touch
 	_clock.size = Vector2(300, 22); _clock.position = Vector2(s.x - 316, s.y - 264)
 	_credit.position = Vector2(8 + m.x, s.y - (152 if touch and portrait else 18) - m.w)
 	var w := minf(640.0, s.x - (24.0 if touch else 520.0))
 	w = maxf(w, 260.0)
+	if touch and portrait: w = s.x - at.x - d - 20 - m.z
 	_objective.size = Vector2(w, 0)
-	_objective.position = Vector2((s.x - w) / 2, (104.0 if portrait else 56.0) + m.y)
+	_objective.position = Vector2(at.x + d + 10 if touch and portrait else (s.x - w) / 2, (116.0 if portrait else 56.0) + m.y)
 	_place.position.y = s.y * 0.22
 	_banner.position.y = s.y * 0.30
 	_note.size = Vector2(s.x, 20); _note.position = Vector2(0, s.y * 0.62)
@@ -157,7 +158,7 @@ func refresh() -> void:
 	var p := Game.player
 	var k := Game.classic
 	if p.mode == PlayerBody.CAR:
-		_mode.text = tr("Flying" if p.car.type == "heli" else "Riding" if p.car.is_two_wheeled() else "Driving") + " · " + tr("police helicopter" if p.car.police and p.car.type == "heli" else "police car" if p.car.police else "ambulance" if p.car.ambulance else Game.type_name(p.car.type))
+		_mode.text = tr("Flying" if p.car.type == "heli" else "At the oars" if p.car.type == "rowboat" else "At the helm" if p.car.type == "speedboat" else "Riding" if p.car.is_two_wheeled() else "Driving") + " · " + tr("police helicopter" if p.car.police and p.car.type == "heli" else "police car" if p.car.police else "ambulance" if p.car.ambulance else Game.type_name(p.car.type))
 		if p.car.type == "heli": _mode.text += " · %d m" % roundi(p.h - Helis.top_below(p.x, p.y, 0.0))
 		_speed.text = "%d km/h" % roundi(p.speed() * 3.6)
 	else: _mode.text = tr("On foot")
