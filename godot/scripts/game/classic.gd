@@ -11,7 +11,7 @@ const SCANNER: Array[String] = ["", "All units: suspect wanted for questioning i
 	"All units: pursuit in progress. Requesting backup.", "All units: shots fired. Roadblocks authorised.", "All units: use every means available."]
 const CRIMES := { "shot": 0.1, "knockdown": 0.6, "carjack": 0.0, "wreck": 0.7, "police": 1.0, "cannon": 0.5, "ram": 0.15, "explosive": 0.7, "arson": 0.5, "robbery": 1.1, "brawl": 0.12 }
 const LOUD: Array[String] = ["cannon", "explosive", "arson", "wreck", "police", "robbery"]     # heard by the whole city
-const CIVIL: Array[String] = ["medic", "civil", "turf", "crew"]      # nobody's soldiers
+const CIVIL: Array[String] = ["medic", "civil", "turf", "crew", "suspect"]      # nobody's soldiers
 const FAR := 55.0                  # m from which police recognise what they know,
 const CLOSE := 11.0                # and a face
 const BODY_LIFE := 24.0            # seconds someone lies there
@@ -43,6 +43,7 @@ class Unit:
 	var hunt := Vector2.INF        # where it looks for the player
 	var hunt_at := -99.0
 	var post := false              # stands at a roadblock
+	var halt := false              # was pulled over
 	var pace := 15.0               # m/s they go at most when driving somewhere
 
 signal respawned
@@ -118,6 +119,7 @@ func crime(kind: String, x: float, y: float) -> void:
 	if not on or Game.feats.on("police"): return
 	var base: float = CRIMES.get(kind, 0.3)
 	if Game.finds.run: return
+	if Game.beat.crime(kind, x, y): return
 	if Game.duty.kind == "police" and kind in ["shot", "ram", "wreck"]: return       # in the line of duty
 	var saw := _witnessed(x, y)
 	var before := level()
@@ -352,7 +354,7 @@ func _update_others(dt: float) -> void:
 		if u.side_of in CIVIL: continue
 		if u.car:
 			if u.car.wreck: others.erase(u); continue
-			_run_car(u, dt, Intent.parked() if u.side_of == "race" and Game.race.holding() else _drive(u, dt))
+			_run_car(u, dt, Intent.parked() if u.halt or u.side_of == "race" and Game.race.holding() else _drive(u, dt))
 			continue
 		var o := u.officer
 		var d := Vector2(o.x - p.x, o.y - p.y).length()
@@ -756,7 +758,7 @@ func update(dt: float) -> void:
 	hurt += dt
 	if hurt > 8.0: health = minf(100.0, health + dt * 2.0)
 	if p.car and p.car.type == "tank": p.car.turret_yaw = wrapf(p.car.turret_yaw + turret * 1.6 * dt, -PI, PI)
-	if Game.feats.on("police"): heat = 0.0
+	if Game.feats.on("police") or level() == 1 and Game.beat.sworn and Game.beat.rank() >= 3: heat = 0.0
 	_update_police(dt)
 	_update_others(dt)
 	# Heat cools down when nobody has seen the player for a while.
@@ -779,4 +781,5 @@ func update(dt: float) -> void:
 	Game.turf.update(dt)
 	Game.war.update(dt)
 	Game.crew.update(dt)
+	Game.beat.update(dt)
 	_run_over()

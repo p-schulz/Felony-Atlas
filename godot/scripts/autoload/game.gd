@@ -42,6 +42,7 @@ var sights: Sights
 var trailers: Trailers
 var below: Below
 var magic := Magic.new()
+var beat := Beat.new()
 var war := War.new()
 var crew := Crew.new()
 var endless := Endless.new()

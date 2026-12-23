@@ -87,6 +87,15 @@ func _ready() -> void:
 		var q := Game.stunts.ramps[int(a.get("n", "0"))]
 		var u := Vector2.from_angle(q.yaw)
 		p.enter(Game.new_car("car", q.x - u.x * 12.0, q.y - u.y * 12.0, q.h, q.yaw, 0xb3202a, -90)); p.vx = u.x * 19.0; p.vy = u.y * 19.0
+	if stage == "stop":
+		var b := Game.beat
+		var p := Game.player
+		b.sworn = true; b.merit = 8; b.start(); b.next("stop"); b._tale = 8
+		var o := b.one.car
+		o.vx = 0.0; b.one.halt = true; b.phase = "window"
+		var c := Game.new_car("car", o.x - cos(o.yaw) * 8.0, o.y - sin(o.yaw) * 8.0, o.h, o.yaw, 0xeef0f2, -91)
+		c.police = true; c.siren = true; c.hp = 340.0; Game.parked.add(c)
+		p.stand(o.x - sin(o.yaw) * 1.8, o.y + cos(o.yaw) * 1.8, o.h, o.yaw - PI / 2)
 	if stage == "rob":
 		var q := Game.places.nearest(a.get("shop", "food"))
 		p.stand(q.x + cos(q.yaw) * 2.5, q.y + sin(q.yaw) * 2.5, q.h, q.yaw + PI); Game.holdup.luck = 0.0; Game.holdup.start(q)

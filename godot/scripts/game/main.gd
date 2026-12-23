@@ -234,6 +234,7 @@ func start(options := {}) -> void:
 	Game.route = Route.new()
 	Game.ride = Ride.new()
 	Game.news = News.new()
+	Game.beat.clear(); Game.beat = Beat.new()
 	Game.war = War.new(); Game.crew = Crew.new(); Game.endless = Endless.new(); Game.heist = Heist.new()
 	Game.goods = Goods.new(); Game.fuel = Fuel.new()
 	Game.weapons.reset()
@@ -307,6 +308,7 @@ func start(options := {}) -> void:
 	Game.classic = Classic.new()
 	Game.medics = Medics.new()
 	Game.classic.respawned.connect(func() -> void: if Game.jobs.job.get("kind", "") == "story": Game.jobs.fail("You were stopped."))
+	Game.classic.respawned.connect(func() -> void: Game.beat.end())
 	Game.classic.respawned.connect(spawn_car_near)
 	cam_h = 40.0; _look = Vector2.ZERO; zoom = 1.0
 	_district = -2; _district_new = -2
@@ -468,7 +470,9 @@ func _action(a: String) -> void:
 		"camera": Settings.put("camera", "follow" if tilt and not follow else ("above" if tilt else "tilt"))        # one button for all three
 		"semantic": world.set_semantic(not world.semantic); _apply_screen()
 		"duty":
-			if Game.magic.on() and Game.player.mode == PlayerBody.FOOT and not Game.duty.on(): Game.magic.call_sleigh()
+			if Game.magic.on() and Game.player.mode == PlayerBody.FOOT and not Game.duty.on() and not Game.beat.on: Game.magic.call_sleigh()
+			elif Game.beat.on: Game.beat.end()
+			elif Game.beat.sworn and Game.player.car and Game.player.car.police and Duty.of(Game.player.car) == "police" and Game.classic.on: Game.beat.start()
 			else: Game.duty.toggle()
 		"map":
 			if menu.visible or Game.classic.frozen(): return
@@ -485,7 +489,10 @@ func _action(a: String) -> void:
 		"weather": world.weather.set_preset(world.weather.next_preset()); Bus.note.emit(world.weather.STATES[world.weather.state].label if world.weather.preset != "cycle" else "Changing weather")
 		"horn":
 			if Game.feats.on("clear") and Game.player.mode == PlayerBody.CAR: _part_the_sea()
-			if Game.player.mode == PlayerBody.CAR and not Game.classic.frozen() and not Game.player.car.wreck: Game.sound.horn(Game.player.car); Game.trailers.horn()
+			if Game.player.mode == PlayerBody.CAR and not Game.classic.frozen() and not Game.player.car.wreck:
+				if Game.beat.siren(): return
+				Game.sound.horn(Game.player.car); Game.trailers.horn()
+				if Game.feats.on("bluelight"): Game.player.car.siren = not Game.player.car.siren
 		"radio": Game.radio.switch()
 		"weapon_next", "weapon_prev":
 			var by := 1 if a == "weapon_next" else -1
@@ -870,7 +877,7 @@ func advance(dt: float, input: Intent) -> void:
 			var phone := Game.jobs.state == "ringing" and Game.jobs.near_booth()
 			var car := p.mode == PlayerBody.CAR
 			var door := not Game.places.here().is_empty()
-			touch.sync(car, "Exit" if car else ("Answer" if phone else "Enter"), car or phone or door or nearest_vehicle() != null or Game.ride.near() != 0 or not Game.sights.here().is_empty() or not Game.below.near().is_empty(), k.on, car and p.car.type == "tank", flying(), Duty.of(p.car) != "" or Game.duty.on() or Game.magic.on() and not car)
+			touch.sync(car, "Exit" if car else ("Answer" if phone else "Enter"), car or phone or door or nearest_vehicle() != null or Game.ride.near() != 0 or not Game.sights.here().is_empty() or not Game.below.near().is_empty(), k.on, car and p.car.type == "tank", flying(), Duty.of(p.car) != "" or Game.duty.on() or Game.beat.on or Game.magic.on() and not car)
 	_arrow()
 
 func _draw_agents() -> void:

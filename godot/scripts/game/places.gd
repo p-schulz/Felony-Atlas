@@ -282,6 +282,8 @@ func _station(q: Dictionary) -> void:
 	var o: Array[Array] = []
 	var n := Game.cameras.owed
 	if n > 0: o.append([tr("Pay the bills") + " · " + price(n), func() -> void: if pay(n): Game.cameras.owed = 0; Bus.note.emit(tr("Paid. They almost smiled."))])
+	Game.beat.counter(q, o)
+	if Game.beat.sworn and n == 0: _ask(title(q), o, Game.beat.note()); return
 	_ask(title(q), o, tr("Nothing against you. Today.") if n == 0 else tr("Photos of you, driving. From %s on they stop being polite.") % price(Cameras.DEBT))
 func pay(n: int) -> bool:
 	if Game.money < n: Bus.note.emit(tr("You need %s.") % price(n)); Game.sound.ui("click", -14.0); return false

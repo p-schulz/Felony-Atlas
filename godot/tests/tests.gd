@@ -26,7 +26,7 @@ func _ready() -> void:
 	main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	main.set_process(false)
-	for t: String in ["live"] if only == "live" else ["packages", "textures", "daylight", "weather", "drive", "small", "start", "enter", "jobs", "combat", "medics", "police", "search", "duty", "finds", "tank", "heli", "water", "poles", "props", "bikes", "places", "trade", "rules", "rails", "news", "money", "extras", "streets", "power", "load", "below", "santa", "race", "feats", "plants", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "editor", "traffic", "input", "look", "size", "ui", "worlds", "sound", "maker"]:
+	for t: String in ["live"] if only == "live" else ["packages", "textures", "daylight", "weather", "drive", "small", "start", "enter", "jobs", "combat", "medics", "police", "search", "duty", "beat", "finds", "tank", "heli", "water", "poles", "props", "bikes", "places", "trade", "rules", "rails", "news", "money", "extras", "streets", "power", "load", "below", "santa", "race", "feats", "plants", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "editor", "traffic", "input", "look", "size", "ui", "worlds", "sound", "maker"]:
 		if only and t not in only.split(",") and t != "start": continue
 		var t0 := Time.get_ticks_msec()
 		var f := failed
@@ -1764,6 +1764,52 @@ func t_editor() -> void:
 	ok(u.missions.take(text) and Custom.list().size() == 2, "from the clipboard")
 	for q in Custom.list(): Custom.remove(q)
 	u._resume()
+## A shift with the police: a stop, a verdict, an arrest, complaints.
+func t_beat() -> void:
+	await fresh()
+	var b := Game.beat
+	var p := Game.player
+	var k := Game.classic
+	var q := Game.places.nearest("station")
+	p.stand(q.x, q.y, q.h, 0.0)
+	var cars := Game.parked.size()
+	b.join(); b.start(q)
+	ok(b.on and b.sworn and Game.jobs.state == "active" and Game.places.jacket == Beat.UNIFORM and Game.parked.size() == cars + 1, "on patrol, with a car", Game.parked.size() - cars)
+	var c := Game.parked.at(Game.parked.size() - 1)
+	ok(c.police and Vector2(c.x - p.x, c.y - p.y).length() < 20.0, "next to the station")
+	Game.parked.erase(c); p.enter(c); main._action("horn")
+	ok(p.car == c and c.siren, "siren on the horn")
+	ok(b.next("stop") and b.one != null, "someone drives too fast")
+	b._tale = 0
+	var o := b.one.car
+	seed(3)
+	for i in 120:
+		if b.phase != "follow": break
+		c.x = o.x - cos(o.yaw) * 12.0; c.y = o.y - sin(o.yaw) * 12.0; p.x = c.x; p.y = c.y; p.vx = 0.0; p.vy = 0.0
+		run(0.1)
+	if b.phase == "chase": b.phase = "pull"; b.kind = "stop"; b._t = 5.0
+	run(6.0, null, func() -> bool: return b.phase == "window")
+	ok(b.phase == "window", "stops at the kerb", [b.phase, b.one.driver.speed() if b.one else -1.0])
+	p.exit(false); p.stand(o.x - sin(o.yaw) * 1.8, o.y + cos(o.yaw) * 1.8, o.h, 0.0); run(0.2)
+	ok(Game.story.asking.get("options", []).size() == 4, "a talk at the window", Game.story.asking)
+	Game.story.choose(0)
+	ok(b.merit == 2 and b.kind == "" and b._off.size() == 1, "the right verdict", [b.merit, b._off.size()])
+	ok(b.next("thief") and b.one.side_of == "suspect", "a thief on foot")
+	var from := Vector2(b.one.officer.x, b.one.officer.y)
+	p.stand(from.x + 6.0, from.y, b.one.officer.h, 0.0); run(1.5)
+	ok(Vector2(b.one.officer.x, b.one.officer.y).distance_to(from) > 3.0, "runs")
+	p.x = b.one.officer.x; p.y = b.one.officer.y; p.h = b.one.officer.h; run(0.1)
+	ok(b.merit == 4 and Game.witness.people.any(func(w: Witness.Person) -> bool: return w.role == "caught"), "is caught", b.merit)
+	b.merit = 16
+	ok(b.rank() == 2 and b.next("armed") and b._foes.size() == 4, "armed ones", b._foes.size())
+	for u in b._foes.duplicate(): k.shot(u, u.officer.x - 1.0, u.officer.y, 2.0)
+	run(0.1)
+	ok(b.merit == 19 and k.heat == 0.0, "no crime in it", [b.merit, k.heat])
+	b.end()
+	ok(not b.on and Game.places.jacket != Beat.UNIFORM and Game.jobs.state == "idle", "home in one's own clothes")
+	ok(b.start() and Game.crew.list.size() == 1 and Game.crew.capture().is_empty(), "a sergeant has a partner")
+	for i in 3: b._late = -9.0; k.crime("robbery", p.x, p.y)
+	ok(not b.on and not b.sworn and Game.crew.list.is_empty() and k.heat == 0.0, "three complaints", [b.strikes, b.sworn])
 func t_traffic() -> void:
 	await fresh()
 	var worst := 0.0

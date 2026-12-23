@@ -56,6 +56,7 @@ const LIST := {
 	"goods": { "name": "Import, export", "how": "Earn $2,000 by trading goods.", "goal": 2000, "cheat": "pockets" },
 	"school": { "name": "Learner's permit", "how": "Finish Rosa's lessons.", "cheat": "petrol" },
 	"author": { "name": "Written and directed by", "how": "Finish a mission you wrote yourself.", "cheat": "cut" },
+	"cop": { "name": "Changed sides", "how": "Reach the rank of Sergeant with the police.", "cheat": "bluelight" },
 	"all": { "name": "Nothing left to do", "how": "Get all the other achievements.", "cheat": "quake" },
 }
 ## once: does something at the press of a button instead of being on or off.
@@ -111,6 +112,7 @@ const CHEATS := {
 	"mask": { "name": "Forgettable face", "what": "The police only know you from up close." },
 	"petrol": { "name": "Rosa pays the petrol", "what": "Your tank never runs dry." },
 	"cut": { "name": "Cut. Next scene", "what": "The current step of a mission counts as done.", "once": true, "armed": true },
+	"bluelight": { "name": "Blue light", "what": "The horn switches a siren on. In anything with wheels." },
 	"quake": { "name": "Earthquake", "what": "Everyone around you falls over.", "once": true, "armed": true },
 }
 const HIGH := 15.0                 # m
