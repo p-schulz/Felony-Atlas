@@ -17,7 +17,7 @@ Last updated: 2026-12-22.
 | 4 Gameplay | done |
 | 5 Input and platforms | written; desktop input and touch tested by script, gamepad logic never with a real pad |
 | 6 Runtime generation | done. No box selection on a map |
-| 7 Release and CI | workflow in place; releases for one platform with tags `android-v*` and `linux-v*` (building.md) |
+| 7 Release and CI | workflow in place; releases for one platform with tags `android-v*`, `linux-v*` and `windows-v*`, or by the number in `VERSION` (building.md) |
 
 ## Decisions (section 13 of the plan)
 
@@ -344,7 +344,7 @@ Everything so far ran in a container without a graphics card. In this order:
    numbers are first guesses (`crash.gd`, `weapons.gd` `LIST`, `story.json`). Then mouse aim, turning circle, camera. The numbers equal the original; only a person can say more.
 3. **Gamepad:** `godot/scripts/player/gamepad.gd` was only checked for its logic.
 4. **A phone:** install the APK, look at frame rate, memory, touch layout, the back button, the time to build a 600 m map.
-5. **Windows and macOS builds** were exported, never started. macOS builds are not notarised, so the first start needs a right click and Open.
+5. **Windows and macOS builds** were exported, never seen on a screen. CI starts the Windows one without a window. macOS builds are not notarised, so the first start needs a right click and Open.
 
 ## Known gaps
 

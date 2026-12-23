@@ -104,7 +104,8 @@ allow the installation. Needs Android 7 and a 64-bit phone. It's an early test v
 **Linux:** get the `.tar.gz` from the [releases](https://github.com/p-schulz/Felony-Atlas/releases), unpack it, start
 `felony-atlas.x86_64`. Needs a 64-bit PC and a graphics card with Vulkan. You use Linux, you've been through worse.
 
-**Windows:** no download yet. Open the folder `godot` in [Godot 4.8](https://godotengine.org) and press F5.
+**Windows:** get the `.zip` from the [releases](https://github.com/p-schulz/Felony-Atlas/releases) (0.3.2 or newer), unpack it, start
+`felony-atlas.exe`. Windows will warn you about an unknown publisher. That's us. More info, Run anyway.
 
 <br clear="right">
 
