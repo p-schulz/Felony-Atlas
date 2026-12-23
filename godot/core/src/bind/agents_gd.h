@@ -31,8 +31,10 @@ public:
 	OC_PROP(double, x, b->x) OC_PROP(double, y, b->y) OC_PROP(double, h, b->h) OC_PROP(double, yaw, b->yaw) OC_PROP(double, pitch, b->pitch)
 	OC_PROP(double, L, b->L) OC_PROP(double, W, b->W) OC_PROP(double, H, b->H)
 	OC_PROP(double, v, b->v) OC_PROP(double, out, b->out) OC_PROP(double, turret_yaw, b->turret_yaw) OC_PROP(double, roll, b->roll)
+	OC_PROP(int, rider, b->rider) OC_PROP(double, gait, b->gait)
+	bool is_two_wheeled() const { return two_wheeled(b->type); }
 	OC_PROP(int, brake, b->brake) OC_PROP(int64_t, color, b->color)
-	OC_PROP(bool, lights_off, b->lights_off) OC_PROP(bool, police, b->police) OC_PROP(bool, siren, b->siren) OC_PROP(bool, wreck, b->wreck) OC_PROP(bool, rail, b->rail)
+	OC_PROP(bool, lights_off, b->lights_off) OC_PROP(bool, police, b->police) OC_PROP(bool, ambulance, b->ambulance) OC_PROP(bool, siren, b->siren) OC_PROP(bool, wreck, b->wreck) OC_PROP(bool, rail, b->rail)
 	godot::String get_type() const { return type_name(b->type); }
 	void set_type(const godot::String &t) { b->type = type_from_name(t.utf8().get_data()); }
 	bool is_simulated() const { return sim != nullptr; }
@@ -70,7 +72,9 @@ public:
 
 	OC_PROP(int, id, p->id) OC_PROP(int, state, p->state) OC_PROP(int, shirt, p->shirt) OC_PROP(int64_t, shirt_hex, p->shirt_hex)
 	OC_PROP(double, x, p->x) OC_PROP(double, y, p->y) OC_PROP(double, h, p->h) OC_PROP(double, yaw, p->yaw)
-	OC_PROP(double, size, p->size) OC_PROP(double, gait, p->gait) OC_PROP(double, scale, p->scale) OC_PROP(double, fall, p->fall) OC_PROP(int, aim, p->aim) OC_PROP(double, pace, p->pace)
+	OC_PROP(double, size, p->size) OC_PROP(double, gait, p->gait) OC_PROP(double, scale, p->scale) OC_PROP(double, fall, p->fall) OC_PROP(int, aim, p->aim) OC_PROP(double, pace, p->pace) OC_PROP(double, course, p->course) OC_PROP(bool, air, p->air) OC_PROP(int, ride, p->ride)
+	// How it moves in the simulation, m/s.
+	godot::Vector2 going() const { return godot::Vector2(float((p->x - p->px) / DT), float((p->y - p->py) / DT)); }
 	double get_ox() const { return sim ? sim->ox : own_ox; }
 	double get_oy() const { return sim ? sim->oy : own_oy; }
 	void set_ox(double v) { (sim ? sim->ox : own_ox) = v; }

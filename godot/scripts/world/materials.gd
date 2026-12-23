@@ -1,10 +1,10 @@
 class_name Materials
 ## The look of the world: textures, the look table and the shader materials made from them
-## (assets/textures, written by tools/bake-textures.mjs).
+## (assets/textures, written by tools/paint-textures.py and tools/bake-textures.mjs).
 
 const DIR := "res://assets/textures/"
 const PASSES := { "solid": 0, "cut": 1, "blend": 2 }
-const MODES := { "flat": 0, "big": 1, "small": 2, "atlas": 3 }
+const SHEETS := { "flat": 0, "fine": 1, "mid": 2, "atlas": 3 }
 
 var table: Dictionary              # what OsmMap.set_materials wants
 var groups: Dictionary
@@ -19,25 +19,49 @@ static func shader(name: String, params := {}) -> ShaderMaterial:
 	for k: String in params: m.set_shader_parameter(k, params[k])
 	return m
 static func texture(name: String) -> Texture: return load(DIR + name + ".png")
+## A layered sheet: the full one where it is part of the game (desktop) and wanted.
+static func sheet(name: String) -> TextureLayered:
+	var full := DIR + name + ".webp"
+	return load(full if Settings.get_value("textures") == "fine" and ResourceLoader.exists(full) else DIR + name + "_half.webp")
+## TEXTURES in the options: fine adds relief and, on the desktop, the sheets at full size.
+func set_detail() -> void:
+	for p: String in surface:
+		surface[p].set_shader_parameter("fine", sheet("fine"))
+		surface[p].set_shader_parameter("mid", sheet("mid"))
+		surface[p].set_shader_parameter("relief", 1.0 if Settings.get_value("textures") == "fine" else 0.0)
 
 func _init() -> void:
 	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(DIR + "materials.json"))
 	var mats: Dictionary = data.materials
+	var painted: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(DIR + "surfaces.json"))
+	var P: Dictionary = painted.materials
 	var names := mats.keys()
 	puddle_levels = data.puddle_levels
 	for c: String in data.neon_colours: neon_colors.append(Color(c).srgb_to_linear())
 	# One row per material, see shaders/surface.gdshaderinc.
-	var img := Image.create_empty(5, names.size(), false, Image.FORMAT_RGBAF)
+	var img := Image.create_empty(8, names.size(), false, Image.FORMAT_RGBAF)
 	for i in names.size():
 		var m: Dictionary = mats[names[i]]
 		var glow := 0
 		match m.emit:
 			"self": glow = 1
 			"windows": glow = 2
-			"small": glow = 3
+			"prop": glow = 3; m.emit_layer += painted.first_prop
 			"flat": glow = 4
-		var flags: int = (1 if m.unit else 0) + (2 if m.lift else 0) + (4 if m.spin else 0)
-		img.set_pixel(0, i, Color(MODES[m.mode], m.layer, glow, m.emit_layer))
+		var flags: int = (1 if m.unit else 0) + (2 if m.lift else 0) + (4 if m.spin else 0) + (8 if names[i] in ["grass", "ground", "forest_floor"] else 16 if names[i].begins_with("road") or names[i] == "bus_lane" else 32 if names[i].begins_with("marking") else 0)
+		var a := Color(0, 0, 1, 0)
+		var layers := [0, 0, 0, 0, 0, 0, 0, 0]
+		if P.has(names[i]):
+			var q: Dictionary = P[names[i]]
+			m.mode = q.sheet; m.color = q.color; m.su = 1.0 / q.tile; m.sv = m.su
+			a = Color(q.kind, q.relief, q.tile, q.macro)
+			for k in q.layers.size(): layers[k] = q.layers[k]
+			if q.layers.size() < 8: layers[7] = q.wall
+		elif m.mode == "prop": m.mode = "mid"; m.layer += painted.first_prop; a = Color(painted.prop_kind, 0.02, 1.0 if m.unit else 1.0 / m.su, 0.0)
+		img.set_pixel(5, i, a)
+		img.set_pixel(6, i, Color(layers[0], layers[1], layers[2], layers[3]))
+		img.set_pixel(7, i, Color(layers[4], layers[5], layers[6], layers[7]))
+		img.set_pixel(0, i, Color(SHEETS[m.mode], m.layer, glow, m.emit_layer))
 		img.set_pixel(1, i, Color(m.color[0], m.color[1], m.color[2], m.rough))
 		img.set_pixel(2, i, Color(m.wet[0], m.wet[1], m.wet[2], m.wet[3]))
 		img.set_pixel(3, i, Color(m.emit_day, m.emit_night, m.metal, m.wet[4]))
@@ -52,10 +76,10 @@ func _init() -> void:
 		groups[g] = n
 		pal.set_pixel(n, 0, Color(sem[g][0], sem[g][1], sem[g][2]))
 		n += 1
-	var common := { "looks": ImageTexture.create_from_image(img), "classes": ImageTexture.create_from_image(pal),
-		"big": texture("surfaces_big"), "small": texture("surfaces_small"), "signs": texture("signs") }
+	var common := { "looks": ImageTexture.create_from_image(img), "classes": ImageTexture.create_from_image(pal), "signs": texture("signs") }
 	for p: String in PASSES:
 		surface[p] = wet(shader({ "solid": "surface", "cut": "surface_cut", "blend": "surface_blend" }[p], common))
+	set_detail()
 
 ## Registers a material whose shader includes the weather.
 func wet(m: ShaderMaterial) -> ShaderMaterial:
@@ -67,6 +91,11 @@ func wet(m: ShaderMaterial) -> ShaderMaterial:
 func set_tracks(t: Texture2D, half: float) -> void:
 	for m in _wet: m.set_shader_parameter("wx_track", t)
 	RenderingServer.global_shader_parameter_set("wx_track_box", Vector3(-half, -half, 0.5 / half) if t else Vector3.ZERO)
+
+## How far the grass is from its border, over the same square.
+func set_verges(img: Image) -> void:
+	var t: Texture2D = ImageTexture.create_from_image(img) if img else null
+	for p: String in surface: surface[p].set_shader_parameter("verges", t)
 
 func puddle_level(share: float) -> float:
 	if share <= 0.001: return 0.0

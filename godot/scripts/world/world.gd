@@ -6,7 +6,9 @@ extends Node3D
 signal progress(text: String, share: float)
 signal lighting_changed
 
-const FRAME_BUDGET := 12           # ms of loading work per frame
+const FRAME_BUDGET := 60           # ms of loading work per frame without threads
+## The ground is worked out in this many strips. Each looks at all meshes, so one core is better off with few.
+var _strips := 16 if OS.has_feature("threads") else 2
 
 @onready var sun: DirectionalLight3D = $Sun
 @onready var env: Environment = $Environment.environment
@@ -19,6 +21,7 @@ var districts: Dictionary
 var minimap: Texture2D
 var half := 300.0
 var weather := Weather.new()
+var lights := CityLights.new()
 var light: Daylight
 var hour := 13.0
 var day := 1                       # counts the midnights
@@ -36,19 +39,16 @@ var clock := 0.0                   # for shaders, wraps
 
 var _tiles := Node3D.new()
 var _trees: Array[MeshInstance3D] = []
+var _broken := {}                  # lamps that were run over
 var _tween := { }
 var _key := ""
 var _lamps := PackedFloat32Array() # x, y, h, H per street lamp
-var _dead := {}
 var _lamp_pool: MultiMeshInstance3D
 var _lamp_halo: MultiMeshInstance3D
 var _neon_pool: MultiMeshInstance3D
 var _tree_lights: MeshInstance3D
 var _rain: MeshInstance3D
 var _snow: MeshInstance3D
-var _lights: Array[OmniLight3D] = []
-var _head := SpotLight3D.new()
-var _lights_at := -1.0
 
 static func to_godot(x: float, y: float, h: float) -> Vector3: return Vector3(x, h, -y)
 
@@ -56,28 +56,24 @@ func _ready() -> void:
 	add_child(_tiles)
 	_rain = _drops(12000 if Settings.light else 24000, true)
 	_snow = _drops(7000 if Settings.light else 14000, false)
-	for i: int in Settings.get_value("lights"):
-		var l := OmniLight3D.new()
-		l.light_color = Color("ffc879"); l.omni_range = 28.0; l.omni_attenuation = 1.6; l.light_energy = 0.0; l.visible = false
-		_lights.append(l); add_child(l)
-	_head.light_color = Color("fff1d6"); _head.spot_range = 55.0; _head.spot_attenuation = 1.3; _head.spot_angle = rad_to_deg(0.6); _head.spot_angle_attenuation = 1.4
-	_head.visible = false
-	add_child(_head)
+	add_child(lights)
 
 func _drops(n: int, lines: bool) -> MeshInstance3D:
 	var r := RandomNumberGenerator.new()
 	r.seed = 99
 	var pos := PackedVector3Array()
 	var uv := PackedVector2Array()
+	var idx := PackedInt32Array()
 	for i in n:
 		var p := Vector3(r.randf(), r.randf(), r.randf())
-		pos.append(p); uv.append(Vector2(0, float(i) / n))
-		if lines: pos.append(p); uv.append(Vector2(1, float(i) / n))
+		for k in (4 if lines else 1): pos.append(p); uv.append(Vector2(k, float(i) / n))
+		if lines: idx.append_array([i * 4, i * 4 + 1, i * 4 + 2, i * 4 + 1, i * 4 + 3, i * 4 + 2])
 	var a := []
 	a.resize(Mesh.ARRAY_MAX)
 	a[Mesh.ARRAY_VERTEX] = pos; a[Mesh.ARRAY_TEX_UV] = uv
+	if lines: a[Mesh.ARRAY_INDEX] = idx
 	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_LINES if lines else Mesh.PRIMITIVE_POINTS, a)
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES if lines else Mesh.PRIMITIVE_POINTS, a)
 	var o := _instance(mesh, Materials.shader("rain" if lines else "snow"), 5)
 	o.visible = false
 	return o
@@ -98,7 +94,8 @@ static func flat_quad() -> PlaneMesh:
 	m.size = Vector2.ONE
 	return m
 
-## Loads a package over several frames. Returns false when it cannot be read.
+## Loads a package. The work is done by all cores while the menu goes on; without threads (web)
+## in slices between the frames. Returns false when the package cannot be read.
 func load_map(file: String) -> bool:
 	progress.emit("Opening the map", 0.0)
 	await get_tree().process_frame
@@ -112,12 +109,37 @@ func load_map(file: String) -> bool:
 	map.begin(half)
 	map.set_materials(mats.table, mats.groups)
 	map.set_features(package.bytes("features.json"))
-	var painted := package.has("minimap.png")       # maps made in the game are painted here
-	if not painted: map.collect_areas()
 	var tiles: Array = m.tiles
-	var t0 := Time.get_ticks_msec()
+	map.begin_tiles(tiles.size())
+	var got := {}                  # what the jobs bring along, besides the map
+	var has_map := package.has_picture("minimap.png")
+	var jobs: Array[Callable] = [
+		func() -> void: map.load_json(package.bytes_from_thread("traffic.json"), true),
+		func() -> void: map.load_json(package.bytes_from_thread("objects.json"), false),
+		func() -> void: _bring(got, "objects", JSON.parse_string(package.bytes_from_thread("objects.json").get_string_from_utf8())),
+		func() -> void: _bring(got, "districts", JSON.parse_string(package.bytes_from_thread("districts.json").get_string_from_utf8()) if package.has("districts.json") else null)]
+	if has_map: jobs.append(_picture_job.bind(got, "minimap.png", package.has("minimap.png")))
+	if not has_map: map.collect_areas()
+	var first := jobs.size()
+	var work := func(i: int) -> void:
+		if i < first: jobs[i].call()
+		else: map.load_tile(i - first, package.bytes_from_thread(tiles[i - first].file))
+	var title := tr("Building %s") % m.title
+	await _all(work, first + tiles.size(), func() -> void: progress.emit(title, 0.7 * map.tiles_done() / maxi(1, tiles.size())))
+	progress.emit("Streets and traffic", 0.75)
+	await _all(map.ground.bind(_strips), _strips)
+	map.begin_verges()
+	await _all(map.verges.bind(_strips), _strips)
+	mats.set_verges(map.take_verges())
+	await _all(func(_i: int) -> void:
+		map.finish()
+		var img := map.tracks(1024 if Settings.light else 2048)
+		img.generate_mipmaps()
+		_bring(got, "tracks", img), 1)
+	await _all(map.navigation.bind(_strips), _strips)
+	map.navigation_lanes()
 	for i in tiles.size():
-		var parts := map.add_tile(package.bytes(tiles[i].file))
+		var parts := map.take_tile(i)
 		for kind: String in parts:
 			var mesh: ArrayMesh = parts[kind]
 			for s in mesh.get_surface_count(): mesh.surface_set_material(s, mats.surface[mesh.surface_get_name(s)])
@@ -127,32 +149,51 @@ func load_map(file: String) -> bool:
 			o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if kind == "flat" else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 			_tiles.add_child(o)
 			if kind == "trees": _trees.append(o)
-		if Time.get_ticks_msec() - t0 > FRAME_BUDGET:
-			progress.emit("Building %s" % m.title, 0.75 * (i + 1) / tiles.size())
-			await get_tree().process_frame
-			t0 = Time.get_ticks_msec()
-	progress.emit("Streets and traffic", 0.8)
-	await get_tree().process_frame
-	var raw := package.bytes("objects.json")
-	map.finish(raw, package.bytes("traffic.json"))
-	objects = JSON.parse_string(raw.get_string_from_utf8())
-	var d: Variant = package.json("districts.json")
-	districts = d if d is Dictionary else {}
-	progress.emit("Lights and signs", 0.88)
+	objects = got.get("objects", {})
+	districts = got.districts if got.get("districts") is Dictionary else {}
+	progress.emit("Lights and signs", 0.9)
 	await get_tree().process_frame
 	_build_lamps()
-	minimap = package.image("minimap.png") if painted else await MapPainter.minimap(self)
-	mats.set_tracks(package.image("tracks.png") if painted else await MapPainter.tracks(self), half)
-	progress.emit("Lights and signs", 0.95)
-	await get_tree().process_frame
+	if not got.get("minimap.png"):
+		var img := await MapPainter.minimap(self)
+		got["minimap.png"] = img
+		if img and not package.path.begins_with("res://"): _saving.append(WorkerThreadPool.add_task(package.keep_picture.bind("minimap.png", img)))
+	minimap = _texture(got["minimap.png"])
+	mats.set_tracks(_texture(got.tracks), half)
+	package.close()
 	_key = ""
 	apply_lighting()
 	visible = true
 	return true
 
+## Calls work(0) to work(n - 1) on all cores and waits for them, frame by frame.
+func _all(work: Callable, n: int, tell := Callable()) -> void:
+	if OS.has_feature("threads"):
+		var id := WorkerThreadPool.add_group_task(work, n, -1, true, "map")
+		while not WorkerThreadPool.is_group_task_completed(id):
+			if tell: tell.call()
+			await get_tree().process_frame
+		WorkerThreadPool.wait_for_group_task_completion(id)
+		return
+	var t0 := Time.get_ticks_msec()
+	for i in n:
+		work.call(i)
+		if Time.get_ticks_msec() - t0 > FRAME_BUDGET:
+			if tell: tell.call()
+			await get_tree().process_frame
+			t0 = Time.get_ticks_msec()
+var _got_lock := Mutex.new()
+var _saving: Array[int] = []
+func _picture_job(to: Dictionary, n: String, inside: bool) -> void: _bring(to, n, package.picture(n, inside))
+func _bring(to: Dictionary, key: String, v: Variant) -> void: _got_lock.lock(); to[key] = v; _got_lock.unlock()
+static func _texture(img: Image) -> Texture2D: return ImageTexture.create_from_image(img) if img else null
+func _exit_tree() -> void:
+	for id in _saving: WorkerThreadPool.wait_for_task_completion(id)
+	_saving.clear()
+
 func clear() -> void:
 	for c in _tiles.get_children(): c.queue_free()
-	_trees.clear(); _dead.clear()
+	_trees.clear(); _broken.clear(); lights.setup(PackedFloat32Array(), false)
 	for o: Node in [_lamp_pool, _lamp_halo, _neon_pool, _tree_lights]: if o: o.queue_free()
 	_lamp_pool = null; _lamp_halo = null; _neon_pool = null; _tree_lights = null
 	map = null; objects = {}; districts = {}
@@ -276,23 +317,26 @@ func step(dt: float) -> void:
 
 func apply_lighting() -> void:
 	var w := weather
-	var key := "%d|%d|%.3f|%.3f|%.3f|%.2f|%s|%s" % [roundi(hour * 240.0), doy, w.rain, w.fog, w.snow, w.cover, glow, semantic]
+	var key := "%d|%d|%.3f|%.3f|%.3f|%.2f|%s|%s|%d" % [roundi(hour * 240.0), doy, w.rain, w.fog, w.snow, w.cover, glow, semantic, Settings.get_value("shade")]
 	if key == _key: return
 	_key = key
 	light = Daylight.at(Daylight.sun_position(lat, hour, doy), w.rain, w.fog, w.snow, w.cover)
 	var l := light
 	night = l.dark
 	sun.light_color = l.sun_color.linear_to_srgb()
-	sun.light_energy = 0.0 if semantic else l.sun_intensity / PI
+	# Shade: less light from the sky and a little more from the sun, by day.
+	var shade := lerpf(Settings.get_value("shade") / 100.0, 1.0, night)
+	sun.light_energy = 0.0 if semantic else l.sun_intensity / PI * pow(shade, 0.6)
 	# Compatibility adds a shadowed light after tone mapping, where it counts for more.
 	if compat and sun.shadow_enabled: sun.light_energy *= 0.32
 	sun.visible = sun.light_energy > 0.001
 	sun.look_at_from_position(l.dir * 100.0, Vector3.ZERO, Vector3.UP if absf(l.dir.y) < 0.999 else Vector3.FORWARD)
 	var rs := RenderingServer
-	var k := l.hemi_intensity / PI
+	var k := l.hemi_intensity / PI / shade
 	rs.global_shader_parameter_set("lx_sky", Vector3(l.hemi_sky.r, l.hemi_sky.g, l.hemi_sky.b) * k)
 	rs.global_shader_parameter_set("lx_ground", Vector3(l.hemi_ground.r, l.hemi_ground.g, l.hemi_ground.b) * k)
 	rs.global_shader_parameter_set("lx_night", night)
+	rs.global_shader_parameter_set("lx_hour", hour)
 	rs.global_shader_parameter_set("lx_semantic", 1.0 if semantic else 0.0)
 	for i in 3: rs.global_shader_parameter_set(["wx_sky_z", "wx_sky_m", "wx_sky_h"][i], Vector3(l.sky[i].r, l.sky[i].g, l.sky[i].b))
 	rs.global_shader_parameter_set("wx_glow", Vector3(1.0, 0.55, 0.25) * 0.24 * night)
@@ -313,6 +357,7 @@ func apply_lighting() -> void:
 	env.glow_hdr_threshold = 1.3 - 0.35 * night
 	var lit := night > 0.15 and not semantic
 	for o: Node3D in [_lamp_pool, _lamp_halo, _neon_pool]: if o: o.visible = lit
+	if _lamp_pool and lights.full: _lamp_pool.visible = false      # painted light, where there is no real one
 	if _tree_lights: _tree_lights.visible = night > 0.12 and not semantic
 	if _lamp_halo: (_lamp_halo.material_override as ShaderMaterial).set_shader_parameter("strength", minf(1.0, night))
 	lighting_changed.emit()
@@ -337,43 +382,33 @@ func _update_drops() -> void:
 # ---------- what the player changes ----------
 func set_shadows(on: bool) -> void:
 	sun.shadow_enabled = on
+	lights.shadows = on
 	_key = ""
 	apply_lighting()
+## The sign of a food stand that is gone lights nothing any more.
+func neon_off(x: float, y: float) -> void:
+	var neon: Array = objects.get("neon", [])
+	for i in range(0, neon.size(), 4):
+		if Vector2(neon[i] - x, neon[i + 1] - y).length() < 3.0 and _neon_pool and package: _neon_pool.multimesh.set_instance_transform(i / 4, Transform3D(Basis.from_scale(Vector3.ONE * 1e-4), Vector3(0, -500, 0)))
 func set_trees_visible(on: bool) -> void: for t in _trees: t.visible = on
 func set_semantic(on: bool) -> void: semantic = on; apply_lighting()
 func lamp_off(i: int) -> void:
 	if i < 0 or not _lamp_pool: return
-	_dead[i] = true
-	_lights_at = -1.0
+	_broken[i] = true
+	lights.lamp_off(i)
 	for o: MultiMeshInstance3D in [_lamp_pool, _lamp_halo]: o.multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * 1e-4), Vector3(0, -500, 0)))
 
-## The nearest street lamps as real lights, and the headlights of the player's car (or null).
-func update_lights(car: CarBody) -> void:
-	var on := night > 0.05 and not semantic
-	if clock > _lights_at or clock < _lights_at - 1.0:
-		_lights_at = clock + 0.2
-		var best: Array[Vector2] = []            # distance, index
-		if on:
-			@warning_ignore("integer_division")
-			for i in _lamps.size() / 4:
-				var dx := _lamps[i * 4] - focus.x
-				var dy := _lamps[i * 4 + 1] + focus.z
-				var d := dx * dx + dy * dy
-				if d < 32400.0 and not _dead.has(i): best.append(Vector2(d, i))
-			best.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.x < b.x)
-		for j in _lights.size():
-			_lights[j].visible = j < best.size()
-			if j < best.size():
-				var i := int(best[j].y)
-				_lights[j].position = to_godot(_lamps[i * 4], _lamps[i * 4 + 1], _lamps[i * 4 + 2] + _lamps[i * 4 + 3] - 0.4)
-				_lights[j].light_energy = 22.0 / PI * night
-	_head.visible = on and car != null
-	if _head.visible:
-		var c := cos(car.yaw)
-		var s := sin(car.yaw)
-		var f := car.L / 2
-		_head.look_at_from_position(to_godot(car.x + c * f, car.y + s * f, car.h + 0.9), to_godot(car.x + c * (f + 20), car.y + s * (f + 20), car.h - 0.5))
-		_head.light_energy = 20.0 / PI * night
+func update_lights() -> void:
+	lights.set_night(0.0 if semantic else night)
+	lights.update(clock, focus)
+## "full": all lamps and headlights are lights of the engine, "near": those next to the player.
+func set_lights(mode: String) -> void:
+	if _lamp_pool: for i in _lamp_pool.multimesh.instance_count: _lamp_pool.multimesh.set_instance_color(i, Color.WHITE)
+	lights.painted = _lamp_pool.multimesh if _lamp_pool else null
+	lights.setup(_lamps, mode == "full" and RenderingServer.get_current_rendering_method() == "forward_plus")
+	for i: int in _broken: lights.lamp_off(i)
+	_key = ""
+	apply_lighting()
 
 func district_at(x: float, y: float) -> int:
 	if districts.is_empty(): return -1

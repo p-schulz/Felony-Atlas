@@ -6,10 +6,10 @@
 
 namespace osmcore {
 
-static const char *TYPE_NAMES[] = { "car", "van", "bus", "truck", "tank", "tram", "loco", "coach", "wagon" };
+static const char *TYPE_NAMES[] = { "car", "van", "bus", "truck", "tank", "tram", "loco", "coach", "wagon", "motorcycle", "bicycle", "scooter" };
 const char *type_name(VType t) { return TYPE_NAMES[int(t)]; }
 VType type_from_name(const char *n) {
-	for (int i = 0; i < 9; i++) if (!strcmp(n, TYPE_NAMES[i])) return VType(i);
+	for (int i = 0; i < VTYPES; i++) if (!strcmp(n, TYPE_NAMES[i])) return VType(i);
 	return VType::Car;
 }
 
@@ -27,6 +27,7 @@ bool TrafficGraph::load(const Json &j) {
 		P.id = p["id"].integer();
 		P.pts = p["pts"].floats(); P.cum = p["cum"].floats(); P.vc = p["vc"].floats();
 		P.len = p["len"].number(); P.vmax = p["vmax"].number(); P.stop_s = p["stopS"].number(); P.source = p["source"].number();
+		P.width = p["w"].number(3); P.outer = left_hand ? p["idx"].integer() == 0 : p["idx"].integer() >= p["n"].integer(1) - 1;
 		P.next = p["next"].ints(); P.prev = p["prev"].ints();
 		for (const Json &c : p["conflicts"].items) P.conflicts.push_back({ c["p"].integer(), c["y"].integer(), c["sig"].integer(), -1, c["a0"].number(), c["a1"].number(), c["b0"].number(), c["b1"].number() });
 		P.src = p["src"].integer(-1); P.dst = p["dst"].integer(-1);

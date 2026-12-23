@@ -59,7 +59,7 @@ func search(q: String) -> Dictionary:
 	_asked = Time.get_ticks_msec()
 	progress.emit("Searching")
 	var r := await _fetch(nominatim + "?format=jsonv2&limit=1&addressdetails=1&q=" + q.strip_edges().uri_encode(), "", 20, ["Accept-Language: " + OS.get_locale_language()])
-	if not r.ok: error = "The place search does not answer (%s)." % r.why; return {}
+	if not r.ok: error = Lang.t("The place search does not answer (%s).") % r.why; return {}
 	var l: Variant = JSON.parse_string(r.body.get_string_from_utf8())
 	if not l is Array or l.is_empty(): error = "No place of that name."; return {}
 	var a: Variant = l[0].get("address")
@@ -80,7 +80,7 @@ func _online(place: Dictionary, half: int, terrain: bool) -> String:
 	var why := ""
 	for url in overpass:
 		var host := url.get_slice("/", 2)
-		progress.emit("Asking " + host)
+		progress.emit(Lang.t("Asking %s") % host)
 		var r := await _fetch(url, "data=" + str(plan.query).uri_encode(), 200, ["Content-Type: application/x-www-form-urlencoded"])
 		if _cancelled: return ""
 		if r.ok:
@@ -89,7 +89,7 @@ func _online(place: Dictionary, half: int, terrain: bool) -> String:
 			if not bad and r.body.slice(0, 200).get_string_from_utf8().strip_edges().begins_with("{"): osm = r.body; break
 			r.why = "server overloaded"
 		why = "%s: %s" % [host, r.why]
-	if osm.is_empty(): error = "No map data (%s)." % why; return ""
+	if osm.is_empty(): error = Lang.t("No map data (%s).") % why; return ""
 	var tiles := {}
 	if terrain:
 		tiles = await _tiles(plan.tiles)
@@ -113,7 +113,7 @@ func _tiles(urls: PackedStringArray) -> Dictionary:
 			if not r.ok or img.load_png_from_buffer(r.body) != OK or img.get_size() != Vector2i(256, 256): failed[0] = true; break
 			img.convert(Image.FORMAT_RGB8)
 			out[u] = img.get_data()
-			progress.emit("Elevation, %d of %d tiles" % [out.size(), urls.size()])
+			progress.emit(Lang.t("Elevation, %d of %d tiles") % [out.size(), urls.size()])
 		open[0] -= 1
 	for i: int in open[0]: worker.call()
 	while open[0] > 0: await get_tree().process_frame
@@ -128,7 +128,7 @@ func make_file(file: String) -> String:
 	if _cancelled and path == "": error = "Cancelled."
 	return path
 func _file(file: String) -> String:
-	progress.emit("Reading " + file.get_file())
+	progress.emit(Lang.t("Reading %s") % file.get_file())
 	await get_tree().process_frame
 	if file.get_extension() == "fmap":
 		if not MapPackage.new().open(file): error = "This map package cannot be read."; return ""
@@ -184,7 +184,7 @@ func _work(gen: RefCounted, path: String) -> Dictionary:
 func _plain(e: String) -> String:
 	if e == "cancelled": return "Cancelled."
 	push_warning("Map generator: " + e)
-	return "The map cannot be built: %s." % e
+	return Lang.t("The map cannot be built: %s.") % e
 
 static func _store(r: Dictionary, path: String) -> Dictionary:
 	if r.has("error"): return r
@@ -215,7 +215,7 @@ func _fetch(url: String, body: String, timeout: float, headers: Array = []) -> D
 	if r.request(url, h, HTTPClient.METHOD_POST if body else HTTPClient.METHOD_GET, body) == OK:
 		var tick := Timer.new()
 		r.add_child(tick)
-		tick.timeout.connect(func() -> void: if r.get_downloaded_bytes() > 100000: progress.emit("Downloading, %.1f MB" % (r.get_downloaded_bytes() / 1048576.0)))
+		tick.timeout.connect(func() -> void: if r.get_downloaded_bytes() > 100000: progress.emit(Lang.t("Downloading, %.1f MB") % (r.get_downloaded_bytes() / 1048576.0)))
 		tick.start(0.5)
 		var a: Array = await r.request_completed
 		out.ok = a[0] == HTTPRequest.RESULT_SUCCESS and a[1] == 200

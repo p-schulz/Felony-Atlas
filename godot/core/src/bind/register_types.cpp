@@ -1,4 +1,5 @@
 #include "generator_gd.h"
+#include "loose_gd.h"
 #include "traffic_gd.h"
 #include <gdextension_interface.h>
 #include <godot_cpp/core/class_db.hpp>
@@ -15,6 +16,7 @@ static void init(ModuleInitializationLevel level) {
 	GDREGISTER_CLASS(osmcore::OsmMap);
 	GDREGISTER_CLASS(osmcore::OsmTraffic);
 	GDREGISTER_CLASS(osmcore::OsmAgentView);
+	GDREGISTER_CLASS(osmcore::OsmLoose);
 	GDREGISTER_CLASS(osmcore::OsmGenerator);
 }
 static void done(ModuleInitializationLevel) {}

@@ -73,7 +73,7 @@ func _ready() -> void:
 	_money = _label(self, 30, Color("8ef0a0"), HORIZONTAL_ALIGNMENT_RIGHT)
 	_clock = _label(self, 15, Color("eef0f2"), HORIZONTAL_ALIGNMENT_RIGHT)
 	_credit = _label(self, 10, Color(1, 1, 1, 0.55))
-	_credit.text = "© OpenStreetMap contributors"
+	_credit.text = tr("© OpenStreetMap contributors")
 	_objective = PanelContainer.new()
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = Color(0.063, 0.071, 0.082, 0.82); sb.border_color = Color("303741"); sb.set_border_width_all(1); sb.set_corner_radius_all(6)
@@ -103,7 +103,7 @@ func _ready() -> void:
 	_place.modulate.a = 0.0; _banner.visible = false; _objective.visible = false; _note.visible = false
 	Bus.banner.connect(func(title: String, sub: String, kind: String) -> void:
 		if Comic.enabled(): comic.splash(title, sub, kind); _banner_left = 0.0; return
-		_banner_title.text = title; _banner_sub.text = sub; _banner_sub.visible = sub != ""
+		_banner_title.text = tr(title); _banner_sub.text = tr(sub); _banner_sub.visible = sub != ""
 		_banner_title.add_theme_color_override("font_color", { "good": Color("8ef0a0"), "bad": Color("ff6a5a"), "wasted": Color("ff6a5a"), "busted": Color("ff6a5a") }.get(kind, Color("f4f1ea")))
 		_banner.visible = true
 		_banner_left = maxf(2.6, sub.length() * 0.06))
@@ -111,7 +111,7 @@ func _ready() -> void:
 		_district.text = ", ".join([n, parents]) if parents else n
 		_place_name.text = n; _place_sub.text = parents
 		_place_left = 3.4)
-	Bus.note.connect(func(t: String) -> void: _note.text = t; _note.visible = true; _note_left = 2.0)
+	Bus.note.connect(func(t: String) -> void: _note.text = tr(t); _note.visible = true; _note_left = 2.0)
 	resized.connect(_layout)
 	_layout.call_deferred()
 
@@ -149,12 +149,12 @@ func refresh() -> void:
 	var p := Game.player
 	var k := Game.classic
 	if p.mode == PlayerBody.CAR:
-		_mode.text = "Driving · " + ("police car" if p.car.police else p.car.type)
+		_mode.text = tr("Riding" if p.car.is_two_wheeled() else "Driving") + " · " + tr("police car" if p.car.police else "ambulance" if p.car.ambulance else Game.type_name(p.car.type))
 		_speed.text = "%d km/h" % roundi(p.speed() * 3.6)
-	else: _mode.text = "On foot"
+	else: _mode.text = tr("On foot")
 	_speed.visible = p.mode == PlayerBody.CAR
 	_money.text = Game.money_text(Game.money)
-	_clock.text = ("%s  %s" % [Daylight.clock_text(Game.world.hour), Game.world.weather.label()]).strip_edges()
+	_clock.text = ("%s  %s" % [Daylight.clock_text(Game.world.hour), tr(Game.world.weather.label())]).strip_edges()
 	var t := Game.jobs.target()
 	_objective.visible = not t.is_empty() and not (t.booth and Game.jobs.near_booth(6.0))
 	if t:
@@ -191,12 +191,12 @@ func _draw_overlay() -> void:
 			var pts := PackedVector2Array()
 			for q: Vector2 in [Vector2(0.5, 0), Vector2(1, 0.18), Vector2(0.92, 0.7), Vector2(0.5, 1), Vector2(0.08, 0.7), Vector2(0, 0.18)]: pts.append(Vector2(x, y) + q * Vector2(15, 17))
 			_overlay.draw_colored_polygon(pts, col)
-		_overlay.draw_string(f, Vector2(r - 103 - f.get_string_size("HEAT", HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x, y + 13), "HEAT", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, MUTED)
-		_bar(y + 25, "HEALTH", k.health / 100.0, Color("ff5a4a") if k.health < 30.0 else Color("6fd36f"))
+		_overlay.draw_string(f, Vector2(r - 103 - f.get_string_size(tr("HEAT"), HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x, y + 13), tr("HEAT"), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, MUTED)
+		_bar(y + 25, tr("HEALTH"), k.health / 100.0, Color("ff5a4a") if k.health < 30.0 else Color("6fd36f"))
 		var c := Game.player.car
 		y += 41
-		if k.armour > 0.0: _bar(y, "ARMOUR", k.armour / 100.0, Color("7fb2e8")); y += 16
-		if c: _bar(y, "VEHICLE", Classic.hp_of(c) / Classic.max_hp(c), Color("e2b04a")); y += 16
+		if k.armour > 0.0: _bar(y, tr("ARMOUR"), k.armour / 100.0, Color("7fb2e8")); y += 16
+		if c: _bar(y, tr("VEHICLE"), Classic.hp_of(c) / Classic.max_hp(c), Color("e2b04a")); y += 16
 		if c == null or c.type != "tank":
 			var arms := Game.weapons.label()
 			var at := Vector2(r - f.get_string_size(arms, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x, y + 13)

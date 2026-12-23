@@ -1,12 +1,19 @@
 #include "map_data.h"
+#include "loose.h"
 
 namespace osmcore {
 
 void MapData::set_features(const Json &j) {
 	features.assign(j["kind"].size(), {});
 	for (const Json &u : j["under"].items) if (u.nums.size() == 2 && size_t(u.nums[0]) < features.size()) features[size_t(u.nums[0])].under = u.nums[1];
+	std::vector<int> prop;
+	for (const Json &k : j["kinds"].items) prop.push_back(prop_kind(k.str));
+	const auto &K = j["kind"].numbers();
+	for (size_t i = 0; i < K.size() && i < features.size(); i++) if (K[i] >= 0 && size_t(K[i]) < prop.size()) features[i].prop = prop[size_t(K[i])];
 	for (double i : j["passage"].numbers()) if (size_t(i) < features.size()) features[size_t(i)].passage = true;
 }
+
+void MapData::load_graph(const Json &traffic) { has_traffic = !traffic.is_null() && graph.load(traffic) && !graph.paths.empty(); }
 
 void MapData::finish(const Json &o, const Json &traffic) {
 	grid.finish_meshes();
@@ -15,8 +22,75 @@ void MapData::finish(const Json &o, const Json &traffic) {
 	for (const Json &l : o["lines"].items) grid.add_barrier(l["pts"].numbers(), l["w"].number(), l["h"].number(NAN));
 	for (const Json &k : o["knock"].items) grid.knocks.push_back({ k["x"].number(), k["y"].number(), k["h"].number(), k["H"].number(), k["f"].integer(-1), k["lamp"].integer(-1), k["kind"].str });
 	grid.finish_objects();
-	has_traffic = !traffic.is_null() && graph.load(traffic) && !graph.paths.empty();
+	finish_props();
+	if (!has_traffic) load_graph(traffic);
+	for (size_t i = 0; i < graph.heads.size(); i++) {
+		const SignalHead &s = graph.heads[i];
+		Knock k{ s.x, s.y, s.h, s.ped ? 2.75 : 3.6, -1, int(i), "signal" };
+		k.hw = 0.12;
+		grid.add_knock(k, 0);
+	}
 	index_lanes(traffic);
+	nav.begin(grid);
+}
+
+void MapData::add_props(const MeshPart &p) {
+	if (p.feat.size() * 3 != p.pos.size()) return;
+	Corners *c = nullptr;
+	int last = -1;
+	for (size_t i = 0; i < p.feat.size(); i++) {
+		const int f = int(p.feat[i]);
+		if (f != last) {
+			last = f; c = nullptr;
+			const int prop = size_t(f) < features.size() ? features[size_t(f)].prop : -1;
+			if (prop >= 0) {
+				const bool shelter = p.group == "furniture" && PROP_KINDS[prop].name == std::string("furniture:bus_stop");
+				auto &l = props[f];
+				for (Corners &q : l) if (q.shelter == shelter) c = &q;
+				if (!c) { l.emplace_back(); c = &l.back(); c->prop = prop; c->shelter = shelter; }
+			}
+		}
+		if (!c) continue;
+		c->xy.push_back(p.pos[i * 3]); c->xy.push_back(-p.pos[i * 3 + 2]);
+		c->z0 = std::min(c->z0, double(p.pos[i * 3 + 1])); c->z1 = std::max(c->z1, double(p.pos[i * 3 + 1]));
+	}
+}
+// The smallest box round the corners of each prop, and its shape on the ground.
+void MapData::finish_props() {
+	static const int BIKE = prop_kind("bicycle"), SHELTER = prop_kind("shelter"), RACK = prop_kind("prop:bike_rack");
+	std::vector<int> order;
+	for (const auto &e : props) order.push_back(e.first);
+	std::sort(order.begin(), order.end());
+	std::vector<Knock> list, bikes;
+	for (int f : order) for (const Corners &c : props[f]) {
+		Knock k{ 0, 0, c.z0, c.z1 - c.z0, f, -1, "prop" };
+		k.prop = c.shelter ? SHELTER : c.prop;
+		k.need = PROP_KINDS[k.prop].need;
+		double best = INFINITY;
+		for (int s = 0; s < 45; s++) {
+			const double a = s * PI / 90, u = std::cos(a), v = std::sin(a);
+			double x0 = INFINITY, x1 = -INFINITY, y0 = INFINITY, y1 = -INFINITY;
+			for (size_t i = 0; i < c.xy.size(); i += 2) {
+				const double p = c.xy[i] * u + c.xy[i + 1] * v, q = -c.xy[i] * v + c.xy[i + 1] * u;
+				x0 = std::min(x0, p); x1 = std::max(x1, p); y0 = std::min(y0, q); y1 = std::max(y1, q);
+			}
+			const double A = (x1 - x0) * (y1 - y0);
+			if (!(A < best - 1e-6)) continue;
+			best = A;
+			const double mx = (x0 + x1) / 2, my = (y0 + y1) / 2;
+			k.x = mx * u - my * v; k.y = mx * v + my * u;
+			k.yaw = a; k.hl = (x1 - x0) / 2; k.hw = (y1 - y0) / 2;
+			if (k.hw > k.hl) { std::swap(k.hl, k.hw); k.yaw += PI / 2; }
+		}
+		(k.prop == BIKE ? bikes : list).push_back(k);
+	}
+	for (const Knock &b : bikes) {
+		Knock *rack = nullptr;
+		for (Knock &k : list) if (k.prop == RACK && jhypot(k.x - b.x, k.y - b.y) < k.hl + 0.2) rack = &k;
+		if (rack) rack->more.push_back(b.feature); else list.push_back(b);
+	}
+	for (const Knock &k : list) grid.add_knock(k, k.prop == BIKE || k.prop == SHELTER ? 0 : 0.7);
+	props.clear();
 }
 
 void MapData::index_lanes(const Json &T) {

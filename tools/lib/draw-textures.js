@@ -2,7 +2,7 @@
 // (web/src/materials.js, surfaces.js, traffic/skins.js, traffic/peds.js, play/fx.js) and
 // returns raw pixels plus the material table.
 import * as THREE from 'three';
-import { LOOK, realisticMaterial, windowGlow, glowTexture, SEMANTIC } from '/src/materials.js';
+import { LOOK, realisticMaterial, glowTexture, SEMANTIC } from '/src/materials.js';
 import { NEON_COLOURS } from '/src/surfaces.js';
 import { neonKey, signWord } from '/src/neon.js';
 import { STAND_WORDS } from '/src/props.js';
@@ -39,11 +39,16 @@ function sheet(list, size, cols) {
   return { ...raw(W, H, out), cols, rows, layers: list.length };
 }
 
+// Painted by tools/paint-textures.py instead.
+const PAINTED = /^(road|sidewalk|curb$|path_|cycleway|steps|bus_lane|ballast|sleeper|facade_|roof_flat|roof_tiles|parapet|bridge|ground|lu_|grass|forest_floor|farmland|sand|pitch|playground|water|sea$|foliage|hedge|wall$|container_)/;
+
 window.bakeTextures = () => {
-  const big = [], small = [], atlas = [], mats = {}, images = {};
+  const small = [], atlas = [], mats = {}, images = {};
   const lin = h => new THREE.Color(h).toArray().map(v => +v.toFixed(5));
   const add = (list, image, extra) => list.push({ image, ...extra }) - 1;
   const keys = Object.keys(LOOK);
+  // Props at twice the size the web edition uses.
+  for (const k of keys) { const L = LOOK[k]; if (PAINTED.test(k) || L.shadowDecal || /^decal_(?!drain)/.test(k)) continue; if (L.w) { L.w *= 2; L.h *= 2; } else L.size = 2 * (L.size ?? 256); }
   const words = new Set();
   for (const k of ['restaurant', 'fast_food', 'cafe', 'bar', 'pub', 'nightclub', 'cinema', 'pharmacy', 'bank', 'fuel', 'casino', 'ice_cream', 'bureau_de_change', 'theatre']) words.add(signWord({ amenity: k }));
   for (const c of ['pizza', 'burger', 'sushi', 'kebab', 'chinese', 'noodle', 'chicken']) words.add(signWord({ amenity: 'restaurant', cuisine: c }));
@@ -68,23 +73,21 @@ window.bakeTextures = () => {
       emit: 'none', emit_layer: 0, emit_color: [1, 1, 1], emit_day: 0, emit_night: 0,
     };
     if (/^(sign_|neon_)/.test(key) && key !== 'sign_back') { o.mode = 'atlas'; atlas.push({ key, image, h: key.startsWith('neon_') ? 64 : 128 }); }
+    else if (PAINTED.test(key)) o.mode = 'painted';
     else if (image) {
-      const isBig = Math.max(image.width, image.height) >= 512;
-      o.mode = isBig ? 'big' : 'small';
-      o.layer = add(isBig ? big : small, image, { shadow: L.shadowDecal });
+      o.mode = 'prop';
+      o.layer = add(small, image, { shadow: L.shadowDecal });
       if (L.shadowDecal) o.color = [1, 1, 1];
     }
-    const glow = key.startsWith('facade_') ? windowGlow(key) : null;
     const E = (emit, color, day, night) => Object.assign(o, { emit, emit_color: lin(color), emit_day: day, emit_night: night });
-    if (glow) { E('windows', '#ffd9a6', 0, 1.05); o.emit_layer = add(big, glow.image); }
+    if (key.startsWith('facade_')) E('windows', '#ffd9a6', 0, 1.05);
     else if (key === 'lamp') E('flat', '#ffdf9e', 0.15, 4);
     else if (key.startsWith('neon_')) E('self', '#ffffff', 0.5, 3.6);
-    else if (key === 'vending_front') { E('small', '#fff4dc', 0.3, 1.4); o.emit_layer = add(small, m.emissiveMap.image); }
+    else if (key === 'vending_front') { E('prop', '#fff4dc', 0.3, 1.4); o.emit_layer = add(small, m.emissiveMap.image); }
     else if (key === 'skylight') E('flat', '#bcd2ff', 0, 0.9);
     else if (key === 'shelter_glass') E('flat', '#cfe6ff', 0, 0.6);
   }
-  images.surfaces_big = sheet(big, 512, 4);
-  images.surfaces_small = sheet(small, 256, 8);
+  images.props = sheet(small, 512, 8);
 
   // Signs and neon in shelves, 4 px of padding with the edge pixels repeated.
   {

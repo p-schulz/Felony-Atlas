@@ -5,6 +5,7 @@
 #include "../traffic/traffic_sim.h"
 #include "../world/ragdoll.h"
 #include "shapes.h"
+#include <unordered_map>
 
 namespace osmcore {
 
@@ -12,7 +13,7 @@ struct Mat34 { float m[12]; };                  // row major, translation in the
 
 class AgentView {
 public:
-	enum Pool { P_PAINT, P_CABIN, P_GLASS, P_DARK, P_WHEEL, P_TAIL, P_HEAD, P_TORSO, P_THIGH, P_SHIN, P_FOOT, P_UPPER, P_FORE, P_SKIN, P_BALL,
+	enum Pool { P_PAINT, P_GLASS, P_DARK, P_WHEEL, P_TAIL, P_HEAD, P_HOOP, P_ALLOY, P_BODY, P_TORSO = P_BODY + MODEL_COUNT, P_THIGH, P_SHIN, P_FOOT, P_UPPER, P_FORE, P_SKIN, P_BALL, P_HAND,
 		P_HAIR, P_HAIR_LONG, P_HAT, P_BAG, P_SKIRT, P_UMBRELLA, P_LAMP,
 		P_BEAM, P_GLARE, P_GLOW, P_SHADOW, P_SIG_POLE, P_SIG_HEAD, POOLS };
 	static const char *const POOL_NAMES[POOLS];
@@ -22,7 +23,16 @@ public:
 
 	double cull_x = 0, cull_y = 0, cull_r = 0;  // r 0: draw everything
 	double night = 0, time = 0, rain = 0;
+	double size = 1;                            // of road vehicles: their L, W, H already have it, their details follow
 	bool semantic = false;
+	// Headlights, tail lights and sirens of the nearest `native` vehicles become real lights of the
+	// engine (LIGHT_STRIDE floats each: kind, x, y, h, yaw, half width, range, own); the others
+	// throw painted light on the ground.
+	enum LightKind { L_HEAD, L_TAIL, L_BRAKE, L_RED, L_BLUE };
+	static const int LIGHT_STRIDE = 8;
+	int native = 0;
+	const Body *own = nullptr;                  // the player's: always the first
+	std::vector<float> lights;
 
 	void begin();
 	void vehicle(const Body &v, double alpha);
@@ -30,10 +40,23 @@ public:
 	void limp(const Person &p, const Ragdoll &r);
 	void lamps(const TrafficSim &sim);
 	void signals(const TrafficGraph &T);        // poles and housings, once
+	void finish();                              // after everyone: hands out the lights
 
+	int64_t jacket = 0xff7a1a;                  // of the player
 private:
+	struct Lit { double d2; Mat34 beam, glow, siren; float glow_rgb[3], siren_rgb[3]; bool head, wail; float real[2][LIGHT_STRIDE], wailing[LIGHT_STRIDE]; };
+	std::vector<Lit> lit;
+	// What the pictures of a vehicle or a person have to remember from one frame to the next.
+	struct Motion { double x, y, yaw, t; double spin = 0, v = 0, acc = 0, rate = 0, steer = 0, dive = 0, dive_v = 0, lean = 0, lean_v = 0, blink = 0; int blinks = 0; uint32_t seen = 0; };
+	struct Posture { double x, y, t, since = 9; int key = -1; Skeleton shown, from; uint32_t seen = 0; };
+	std::unordered_map<const Body *, Motion> motions;
+	std::unordered_map<const Person *, Posture> postures;
+	uint32_t frame = 0;
+	const Motion &follow(const Body &v, double x, double y, double yaw, double base);
+	void blend(const Person &p, double x, double y, Skeleton &s);
 	std::vector<VehiclePart> parts;
-	void dress(const Person &p, const V3 *at, const V3 *sole, const V3 &foot, bool umbrella);
+	void mounted(const Person &p, const Mat34 &base, double k);
+	void dress(const Person &p, const V3 *at, const V3 *sole, const V3 &foot, bool umbrella, double look = 0, double nod = 0);
 	bool near(double x, double y, double pad) const;
 	void push(Pool p, const Mat34 &m, const float *rgb, float a = 1, const float *custom = nullptr);
 };

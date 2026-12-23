@@ -108,7 +108,7 @@ func next(step := 1) -> void:
 	select(l[posmod(l.find(current) + step, l.size())])
 func label() -> String:
 	var n: int = ammo.get(current, 0)
-	return LIST[current].name + ("" if n < 0 else "  %d" % n)
+	return tr(LIST[current].name) + ("" if n < 0 else "  %d" % n)
 func _spend() -> void:
 	if ammo[current] < 0: return
 	ammo[current] -= 1
@@ -208,7 +208,7 @@ func fire() -> void:
 		"rocket":
 			var dir := _dir()
 			var at := Vector2(p.x, p.y) + dir * 1.2
-			Game.fx.flash(at.x, at.y, p.h + 1.4, 0.7); Game.fx.smoke(p.x - dir.x, p.y - dir.y, p.h + 1.3, 0.7, 1.4)
+			Game.fx.flash(at.x, at.y, p.h + 1.4, 0.7); Game.fx.smoke(p.x - dir.x, p.y - dir.y, p.h + 1.3, 1.0, 1.6, Effects.STEAM, 0.5)
 			k.shells.append({ "x": at.x, "y": at.y, "h": p.h + 1.4, "a": dir.angle(), "d": 0.0, "mesh": Game.fx.shell(), "v": 42.0, "r": 6.0, "dmg": 430.0, "trail": true })
 			k.crime("explosive", p.x, p.y)
 			_scare(60.0)
@@ -229,7 +229,7 @@ func _shoot(w: Dictionary, driving: bool) -> void:
 	var best := _aim_at(list, w.range)
 	var dir: Vector2 = (best.at - me).normalized() if best else _dir()
 	var h := p.h + (1.0 if driving else 1.4)
-	var muzzle := me + dir * (maxf(0.6, p.car.W * 0.6) if driving else 0.85)
+	var muzzle := me + dir * (maxf(0.6 * Game.size, p.car.W * 0.6) if driving else 0.85 * Game.size)
 	Game.fx.flash(muzzle.x, muzzle.y, h)
 	k.crime("shot", p.x, p.y)
 	var hits := {}
@@ -297,6 +297,7 @@ func _fly(dt: float) -> void:
 			Game.classic.crime("explosive", q.x, q.y)
 		if done: q.node.queue_free(); _thrown.erase(q)
 func ignite(x: float, y: float, h: float, r: float, secs: float) -> void:
+	Game.fx.particles.add(Particles.BURN, Vector3(x, y, h + 0.04), Vector3.ZERO, Vector2(r * 0.8, r * 1.3), secs + 40.0, Color(0.012, 0.011, 0.01, 0.8), 1.0, 0.0, 0.04, 0.6)
 	fires.append({ "x": x, "y": y, "h": h, "r": r, "t": secs })
 	while fires.size() > 12: fires.pop_front()
 func _spray(w: Dictionary) -> void:
@@ -317,12 +318,8 @@ func _blaze(dt: float) -> void:
 	for f: Dictionary in fires.duplicate():
 		f.t -= dt
 		if f.t <= 0.0: fires.erase(f); continue
-		for i in 2 if randf() < dt * 25.0 else 0:
-			var a := randf() * TAU
-			var d: float = f.r * sqrt(randf())
-			Game.fx.flame(f.x + cos(a) * d, f.y + sin(a) * d, f.h + 0.2, randf_range(0.14, 0.32), Vector3(0, 0, 2.2), 0.6)
+		Game.fx.fire(f.x, f.y, f.h + 0.1, f.r, minf(1.0, f.t) * f.r * 0.7, dt)
 		if not tick: continue
-		if randf() < 0.4: Game.fx.smoke(f.x, f.y, f.h + 1.0, 0.8, 2.0)
 		for t in targets(f.x, f.y, f.r + 3.0):
 			if (t.o as CarBody).distance_to_point(f.x, f.y) < f.r if t.kind == "vehicle" else t.at.distance_to(Vector2(f.x, f.y)) < f.r: strike(t, 16.0, 0.25, true)
 		var p := Game.player
@@ -362,7 +359,7 @@ func update(dt: float) -> void:
 func _hold() -> void:
 	var p := Game.player
 	var k := Game.classic
-	var shown := k.on and p.mode == PlayerBody.FOOT and not k.frozen()
+	var shown := k.on and p.mode == PlayerBody.FOOT and not k.frozen() and not Game.tumble.active
 	var hands: int = LIST[current].hands if shown else 0
 	p.ped.aim = 1 if shown and _swing > 0.0 else hands
 	if _held_id != current:
@@ -376,7 +373,8 @@ func _hold() -> void:
 	var f := (0.24 if hands == 2 else 0.57) * s
 	var r := (0.13 if hands == 2 else 0.1) * s
 	var up := (1.36 if hands == 2 else 1.42) * s
-	if p.ped.aim == 0: f = 0.08; r = 0.25; up = 0.86
+	if p.ped.aim == 0: f = 0.08 * Game.size; r = 0.25 * Game.size; up = 0.86 * Game.size
+	_held.scale = Vector3.ONE * Game.size
 	var fwd := Vector2.from_angle(p.yaw)
 	_held.position = World.to_godot(p.x + fwd.x * f + fwd.y * r, p.y + fwd.y * f - fwd.x * r, p.h + up)
 	_held.rotation = Vector3(0, p.yaw + (_swing / 0.25 * 2.4 - 1.2 if _swing > 0.0 else 0.0), (0.9 if current == "bat" and _swing <= 0.0 else 0.0))

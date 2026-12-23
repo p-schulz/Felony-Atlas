@@ -36,10 +36,26 @@ CI and the prebuilt files use MinGW.
 
 ## Content
 
-Needs Node 22 and Playwright with Chromium (for the pictures).
+The surfaces of the world (roads, paving, facades, roofs, greenery) are painted by a small C++ program,
+`tools/paint/paint.cpp`. The script needs g++ or clang++ and Python with Pillow, takes about a minute and writes the
+texture sheets in two sizes plus `surfaces.json`, which says what each material is made of (table `RECIPES` in the script):
+
+```bash
+python3 tools/paint-textures.py
+```
+
+Vehicles, clothes, signs, props and decals come from the painters of the web edition. This needs Node 22 and Playwright
+with Chromium; run the script above afterwards, it packs the props:
 
 ```bash
 node tools/bake-textures.mjs
+```
+
+Vehicles: shapes in `tools/models/shapes.py`, paint in `tools/models/sheets.py`. Needs numpy and Pillow, takes seconds; build the extension afterwards if
+measures changed. To use a model of your own, replace the mesh of the same name in `vehicles.glb`.
+
+```bash
+python3 tools/build-models.py
 ```
 
 Story: edit `godot/story/story.json`, then `node tools/story-doc.mjs` writes `docs/story.md`.
@@ -92,6 +108,7 @@ server headers, so GitHub Pages can host it.
 `.github/workflows/build.yml` builds, tests and exports everything on each push. A tag `v*` makes a GitHub
 release and publishes the web build to Pages (choose "GitHub Actions" as the Pages source once).
 A tag `android-v1.2.3` makes a release of the Android app alone, version 1.2.3, code 10203. The number has to rise with every release.
+A tag `linux-v1.2.3` does the same for Linux, as a `.tar.gz` for x86_64.
 
 Android installs an update only over an app signed with the same key, and removing the app deletes the saved worlds. Without a key
 in the repository's secrets every build gets a throwaway one, and the release is marked as a test build. To make a permanent key, once:

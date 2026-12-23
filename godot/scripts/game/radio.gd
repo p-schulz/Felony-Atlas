@@ -63,11 +63,11 @@ func station_of(c: CarBody) -> String:
 ## The next station; after the last one the radio is off.
 func switch() -> void:
 	var c := Game.player.car
-	if Game.player.mode != PlayerBody.CAR or c == null or c.wreck: return
+	if Game.player.mode != PlayerBody.CAR or c == null or c.wreck or c.is_two_wheeled(): return
 	var i := stations.find(station_of(c)) + 1
 	Settings.put("radio", i < stations.size())
 	if i < stations.size(): c.set_meta("station", stations[i])
-	Bus.note.emit("Radio: " + (NAMES[stations[i]] if i < stations.size() else "off"))
+	Bus.note.emit("Radio: " + tr(NAMES[stations[i]] if i < stations.size() else "off"))
 func _tune(id: String) -> void:
 	if id == _tuned: return
 	if _tuned and _shows.has(_tuned):
@@ -157,7 +157,7 @@ func _process(_dt: float) -> void:
 func off() -> void: _tune(""); _queue.clear(); _band.stop()
 func update(dt: float, menu: bool) -> void:
 	var p := Game.player
-	var driving := p.mode == PlayerBody.CAR
+	var driving := p.mode == PlayerBody.CAR and not p.car.is_two_wheeled()
 	var id := station_of(p.car) if driving else ""
 	_tune(id)
 	_chatter(dt, id == POLICE)

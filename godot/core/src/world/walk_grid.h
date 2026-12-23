@@ -21,16 +21,26 @@ struct MeshPart {
 	std::vector<float> pos, nrm, uv;
 	std::vector<uint32_t> idx, feat;       // feat: per vertex; a triangle's is its first vertex's
 };
-struct FeatureInfo { double under = NAN; bool passage = false; };
+struct FeatureInfo { double under = NAN; bool passage = false; int prop = -1; };       // prop: index into PROP_KINDS
 
-// Lamp posts and sign posts a vehicle can run over.
-struct Knock { double x, y, h, H; int feature, lamp; std::string kind; };
-struct Fallen { int knock; double vx, vy, speed; };
+// What a vehicle can run over: lamp posts, sign posts, traffic lights, props. need: the speed it
+// takes. Props also have their box (yaw along the length, half length and width) and may take
+// further features with them (the bicycles in a rack).
+struct Knock {
+	double x, y, h, H;
+	int feature, lamp;
+	std::string kind;
+	double need = 3;
+	int prop = -1;
+	double yaw = 0, hl = 0, hw = 0;
+	std::vector<int> more;
+};
+struct Fallen { int knock; double vx, vy, speed; bool blast; };
 
 struct Shape {
 	double ax, ay, bx, by, r, h;           // h: top above the ground, NaN for posts
 	int knock = -1;
-	bool gone = false;
+	bool gone = false, soft = false;       // soft: stops nobody, but can be run over
 	uint32_t q = 0;
 };
 
@@ -44,11 +54,13 @@ public:
 	std::vector<Fallen> fallen;            // knocked down since the game last looked
 
 	void begin(double half);
-	void add_mesh(const MeshPart &m, const std::vector<FeatureInfo> &features);
+	// Only the rows row0 to row1 - 1: threads may fill different rows at the same time.
+	void add_mesh(const MeshPart &m, const std::vector<FeatureInfo> &features, int row0 = 0, int row1 = 1 << 30);
 	void finish_meshes();
 	void add_post(double x, double y, double r) { posts.push_back({ x, y, r }); }
 	void add_barrier(const std::vector<double> &pts, double w, double h);      // h NaN: a wall
 	void finish_objects();
+	void add_knock(const Knock &k, double reach);       // finds its shape within `reach`, or makes a soft one
 
 	int idx(double x, double y) const {
 		const double i = jround((x + half) / cell), j = jround((y + half) / cell);
@@ -59,10 +71,13 @@ public:
 	double ground(double x, double y) const;
 	bool blocked(double x, double y, double h, double head = 1.9, double step = 0.8, double rad = 0.25);
 	bool blocked_car(double x, double y, double h, double H = 2.0, double rad = 0.1);
-	// A vehicle body at height h. With `smash`, poles that can be knocked down do not block:
-	// their shape indices are collected there instead.
-	bool car_blocked(double x, double y, double yaw, double L, double W, double h, double H, std::vector<int> *smash = nullptr);
-	bool knock_down(int shape, double vx, double vy, double speed);
+	// A vehicle body at height h. With `smash`, what gives way to a vehicle of the speed `force`
+	// does not block: the shape indices are collected there instead.
+	bool props_fixed = false;              // as in the web edition: only lamp and sign posts give way
+	bool gives(const Shape &s, double force) const { const Knock &k = knocks[s.knock]; return force >= k.need && !(props_fixed && (k.prop >= 0 || k.kind == "signal")); }
+	bool car_blocked(double x, double y, double yaw, double L, double W, double h, double H, std::vector<int> *smash = nullptr, double force = 1e9);
+	bool knock_down(int shape, double vx, double vy, double speed, bool blast = false);
+	bool wall_at(double x, double y, double h) const { return cell_blocked(x, y, h, 0.5, 0.4); }
 	int knock_near(double x, double y, double r, double speed = 8);
 	const std::vector<Shape> &shapes() const { return shp; }
 	int footway(double x, double y) const { const int k = idx(x, y); return k >= 0 && foot_only[k]; }
@@ -82,8 +97,8 @@ private:
 	std::vector<int> found;
 
 	enum Mode { SOFT, PAVED, BUILDING, ROOF, WATER };
-	void raster(const MeshPart &m, Mode mode, const std::vector<FeatureInfo> &F);
-	void raster_stairs(const MeshPart &m);
+	void raster(const MeshPart &m, Mode mode, const std::vector<FeatureInfo> &F, int row0, int row1);
+	void raster_stairs(const MeshPart &m, int row0, int row1);
 	void finish_stairs();
 	double cell_h(int k, double ref, double climb) const;
 	void add_shape(double ax, double ay, double bx, double by, double r, double h);

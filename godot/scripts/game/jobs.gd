@@ -40,18 +40,18 @@ func _init() -> void:
 func lanes() -> Array[Dictionary]: return _lanes
 func near_lane(x: float, y: float, r: float) -> Dictionary: return Game.map.lane(Game.map.near_lane(x, y, r, false))
 
-static func compass(dx: float, dy: float) -> String: return COMPASS[posmod(roundi(atan2(dy, dx) / (PI / 4.0)), 8)]
+static func compass(dx: float, dy: float) -> String: return Lang.t(COMPASS[posmod(roundi(atan2(dy, dx) / (PI / 4.0)), 8)])
 func place_name(x: float, y: float) -> String:
 	var i := Game.map.near_lane(x, y, 40.0, true)
 	if i >= 0: return Game.map.lane(i).name
 	var d := Vector2(x, y) - booth_at
-	var from := "%d m %s of the booth" % [roundi(d.length() / 10.0) * 10, compass(d.x, d.y)]
+	var from := tr("%d m %s of the booth") % [roundi(d.length() / 10.0) * 10, compass(d.x, d.y)]
 	var id := Game.world.district_at(x, y)
-	return "%s in %s" % [from, Game.world.districts.regions[id].name] if id >= 0 else from
+	return tr("%s in %s") % [from, Game.world.districts.regions[id].name] if id >= 0 else from
 ## "on Main Street" for a street, the bare phrase otherwise.
 func on(x: float, y: float) -> String:
 	var n := place_name(x, y)
-	return n if " of the booth" in n else "on " + n
+	return tr("on %s") % n if Game.map.near_lane(x, y, 40.0, true) >= 0 else n
 
 ## On the sidewalk near the start, off the lanes, with room around it.
 func _place_booth(nodes: PackedFloat32Array) -> void:
@@ -93,7 +93,7 @@ func answer(kind := "") -> bool:
 	var cars: Array[CarBody] = []
 	for c in Game.parked.near(booth_at.x, booth_at.y, 260.0):
 		var d := Vector2(c.x, c.y).distance_to(booth_at)
-		if c.curb and not c.wreck and c.type != "tank" and d > 50.0 and d < 260.0: cars.append(c)
+		if c.curb and not c.wreck and c.type != "tank" and not c.is_two_wheeled() and d > 50.0 and d < 260.0: cars.append(c)
 	var kinds: Array[String] = []
 	if _walks.size() > 10: kinds.append("parcel")
 	if cars and _lanes.size() > 20: kinds.append("car")
@@ -118,20 +118,19 @@ func _parcel() -> Dictionary:
 	var d := Vector2(a.x, a.y).distance_to(booth_at) + Vector2(b.x - a.x, b.y - a.y).length()
 	var limit := roundi(d / 4.5 + 60.0)
 	return { "title": "Courier run", "who": "dispatch", "limit": limit, "reward": roundi((120.0 + d * 0.6) / 10.0) * 10,
-		"lines": ["Got a parcel that needs moving. Pick it up %s." % on(a.x, a.y), "Drop it %s. You have %d seconds. Don't shake it." % [on(b.x, b.y), limit]],
-		"steps": [_step(a, "Pick up the parcel · " + place_name(a.x, a.y), PICKUP, 3.5, "Parcel collected."), _step(b, "Deliver the parcel · " + place_name(b.x, b.y), DROP, 3.5)] }
+		"lines": [tr("Got a parcel that needs moving. Pick it up %s.") % on(a.x, a.y), tr("Drop it %s. You have %d seconds. Don't shake it.") % [on(b.x, b.y), limit]],
+		"steps": [_step(a, tr("Pick up the parcel") + " · " + place_name(a.x, a.y), PICKUP, 3.5, "Parcel collected."), _step(b, tr("Deliver the parcel") + " · " + place_name(b.x, b.y), DROP, 3.5)] }
 func _car(c: CarBody) -> Dictionary:
 	var q := _pick(_lanes, c.x, c.y, 150, 350)
 	if q.is_empty(): return {}
 	var d1 := Vector2(c.x, c.y).distance_to(booth_at)
 	var d2 := Vector2(q.x - c.x, q.y - c.y).length()
-	var what := "%s %s" % [color_name(c.color), c.type]
 	c.job = true
-	var get_it := _step({ "x": c.x, "y": c.y, "h": c.h }, "Get the %s · %s" % [what, place_name(c.x, c.y)], CAR, 0.0, "Got the car. Now to the garage.")
+	var get_it := _step({ "x": c.x, "y": c.y, "h": c.h }, Lang.vehicle(tr("Get the {car}"), c.color, c.type) + " · " + place_name(c.x, c.y), CAR, 0.0, "Got the car. Now to the garage.")
 	get_it.car = c
 	return { "title": "Car delivery", "who": "garage", "car": c, "limit": roundi(d1 / 4.5 + d2 / 7.0 + 75.0), "reward": roundi((200.0 + d2 * 0.8) / 10.0) * 10,
-		"lines": ["There's a %s parked %s. Nobody's using it." % [what, on(c.x, c.y)], "Bring it to my garage %s. In one piece, or don't come back." % on(q.x, q.y)],
-		"steps": [get_it, _step(q, "Drop the car at the garage · " + place_name(q.x, q.y), DROP, 6.0)] }
+		"lines": [Lang.vehicle(tr("There's a {car} parked {at}. Nobody's using it."), c.color, c.type).replace("{at}", on(c.x, c.y)), tr("Bring it to my garage %s. In one piece, or don't come back.") % on(q.x, q.y)],
+		"steps": [get_it, _step(q, tr("Drop the car at the garage") + " · " + place_name(q.x, q.y), DROP, 6.0)] }
 func _run() -> Dictionary:
 	var steps := []
 	var at := booth_at
@@ -141,22 +140,23 @@ func _run() -> Dictionary:
 		if q.is_empty(): return {}
 		var d := Vector2(q.x, q.y).distance_to(at)
 		total += d
-		var s := _step(q, "Checkpoint %d of 3 · %s" % [k + 1, place_name(q.x, q.y)], CHECK, 5.0, "Checkpoint %d. Next one." % (k + 1) if k < 2 else "")
+		var s := _step(q, tr("Checkpoint %d of 3 · %s") % [k + 1, place_name(q.x, q.y)], CHECK, 5.0, tr("Checkpoint %d. Next one.") % (k + 1) if k < 2 else "")
 		s.limit = roundi(d / 8.0 + (15.0 if k else 35.0))
 		steps.append(s)
 		at = Vector2(q.x, q.y)
 	return { "title": "Checkpoint run", "who": "runner", "steps": steps, "limit": steps[0].limit, "reward": roundi((150.0 + total * 0.5) / 10.0) * 10,
-		"lines": ["Three markers, one after the other, each on its own clock.", "First one: %s. Go. Don't stop for anything." % place_name(steps[0].x, steps[0].y)] }
+		"lines": ["Three markers, one after the other, each on its own clock.", tr("First one: %s. Go. Don't stop for anything.") % place_name(steps[0].x, steps[0].y)] }
 
 # ---------- running ----------
 func target() -> Dictionary:
 	if state == "active":
 		if job.kind == "story": return Game.story.target()
+		if job.kind == "race": return Game.race.target()
 		var s: Dictionary = job.steps[job.i]
 		if s.car: return { "x": s.car.x, "y": s.car.y, "h": s.car.h, "color": s.color, "label": s.label, "booth": false }
 		return { "x": s.x, "y": s.y, "h": s.h, "color": s.color, "label": s.label, "booth": false }
 	if state == "ringing":
-		return { "x": booth_at.x, "y": booth_at.y, "h": booth_h, "color": Game.BOOTH, "label": "Phone ringing · answer at the booth (%s)" % ("Answer" if Game.touch else "E"), "booth": true }
+		return { "x": booth_at.x, "y": booth_at.y, "h": booth_h, "color": Game.BOOTH, "label": tr("Phone ringing · answer at the booth (%s)") % (tr("Answer") if Game.touch else "E"), "booth": true }
 	return {}
 func time_left() -> float: return job.limit - job.time if state == "active" and job.limit < INF else INF
 
@@ -169,7 +169,8 @@ func update(dt: float) -> void:
 	var t := target() if state == "active" else {}
 	Game.fx.marker.show_at({} if t.has("hidden") else t, dt)
 	Game.story.update(dt)
-	if state != "active" or job.kind == "story": return
+	Game.race.update(dt)
+	if state != "active" or job.kind in ["story", "race"]: return
 	var s: Dictionary = job.steps[job.i]
 	var p := Game.player
 	var driving := p.mode == PlayerBody.CAR
@@ -195,12 +196,13 @@ func complete() -> void:
 	done += 1
 	Bus.banner.emit("Job done", "+" + Game.money_text(job.reward), "good")
 	Game.story.odd_job(job.kind, true)
-	Bus.say(job.who, "%s %s is yours." % [THANKS[job.who], Game.money_text(job.reward)], true)
+	Bus.say(job.who, tr("%s %s is yours.") % [tr(THANKS[job.who]), Game.money_text(job.reward)], true)
 	_end()
 func fail(reason: String) -> void:
 	if state != "active": return
-	Bus.banner.emit("Job failed", reason, "bad")
-	if job.kind == "story": Game.story._say(job.mission.gripe, job.steps[job.i], true); Game.story.clear()
+	Bus.banner.emit("Race lost" if job.kind == "race" else "Job failed", reason, "bad")
+	if job.kind == "race": Game.race.clear()
+	elif job.kind == "story": Game.story._say(job.mission.gripe, job.steps[job.i], true); Game.story.clear()
 	else: Game.story.odd_job(job.kind, false); Bus.say(job.who, GRIPE[job.who], true)
 	_end()
 func _end() -> void:

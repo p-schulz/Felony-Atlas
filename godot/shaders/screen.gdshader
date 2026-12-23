@@ -7,7 +7,14 @@ uniform float grade = 1.0;
 uniform float night = 0.0;
 uniform float veil = 0.03;     // stands in for the widest rings of the original's bloom at night
 uniform float retro = 0.0;     // pixel size, 0 off
+uniform float contrast = 1.0;  // the player's own choice, after the grade
+uniform float saturation = 1.0;
 const float LEVELS = 14.0;
+
+vec3 tone(vec3 s) {
+	s = clamp((s - 0.42) * contrast + 0.42, 0.0, 1.0);
+	return max(mix(vec3(dot(s, vec3(0.2126, 0.7152, 0.0722))), s, saturation), 0.0);
+}
 
 float bayer(ivec2 p) {
 	int m[16] = int[](0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5);
@@ -19,6 +26,7 @@ void fragment() {
 	vec3 s = textureLod(screen, uv, 0.0).rgb;
 	if (retro > 0.5) {
 		s = clamp(mix(vec3(dot(s, vec3(0.299, 0.587, 0.114))), s, 1.35) * 1.04 - 0.02, 0.0, 1.0);
+		s = tone(s);
 		s += (bayer(ivec2(px / retro)) - 0.5) * 0.6 / LEVELS;
 		s = floor(s * LEVELS + 0.5) / LEVELS;
 	} else if (grade > 0.5) {
@@ -32,5 +40,6 @@ void fragment() {
 		s = mix(vec3(l), s, 1.0 - 0.14 * d + 0.22 * n);
 		s *= 1.0 - (0.05 * d + 0.42 * n) * smoothstep(0.32, 0.82, distance(uv, vec2(0.5)));
 	}
+	if (retro < 0.5) s = tone(s);
 	COLOR = vec4(clamp(s, 0.0, 1.0), 1.0);
 }

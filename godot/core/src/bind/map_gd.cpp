@@ -1,6 +1,8 @@
 #include "map_gd.h"
 #include <godot_cpp/core/class_db.hpp>
+#include <array>
 #include <cstring>
+#include <unordered_set>
 
 using namespace godot;
 
@@ -27,22 +29,138 @@ void OsmMap::set_materials(const Dictionary &m, const Dictionary &g) {
 	for (int64_t i = 0; i < gk.size(); i++) groups[String(gk[i]).utf8().get_data()] = int(g[gk[i]]);
 }
 
-Dictionary OsmMap::add_tile(const PackedByteArray &glb) {
-	std::vector<MeshPart> parts;
-	std::string err;
-	Dictionary out;
-	ERR_FAIL_COND_V_MSG(!read_glb(glb.ptr(), size_t(glb.size()), parts, &err), out, String("Map tile: ") + err.c_str());
-	struct Batch { std::vector<const MeshPart *> parts; size_t verts = 0, idx = 0; } batch[3][3];
-	for (const MeshPart &p : parts) {
-		d.grid.add_mesh(p, d.features);
+// Flags in CUSTOM0.b above the two high bits of the material index (shaders/surface.gdshaderinc).
+static constexpr uint8_t RAISED = 4, SHOP = 8, BAND = 16;
+
+// What a tile leaves in the map as a whole; in the order of the tiles.
+void OsmMap::merge(Tile &T) {
+	for (const MeshPart &p : T.parts) {
+		d.add_props(p);
+		if (p.material.compare(0, 5, "neon_") == 0) {
+			// neon_WORD_colour, with ~xx for what is no letter or digit.
+			std::string word;
+			for (size_t i = 5, e = p.material.rfind('_'); i < e; i++) if (p.material[i] == '~' && i + 2 < e) { word += char(std::stoi(p.material.substr(i + 1, 2), nullptr, 16)); i += 2; } else word += p.material[i];
+			for (size_t v = 0; v + 11 < p.pos.size(); v += 12) {
+				const float *q = p.pos.data() + v;             // four corners: x, up, -y
+				const double x = (q[0] + q[3] + q[6] + q[9]) / 4, y = -(q[2] + q[5] + q[8] + q[11]) / 4;
+				// From the lower right corner to the left one, seen from the wall.
+				const double tx = q[0] - q[3], ty = -(q[2] - q[5]), l = std::hypot(tx, ty);
+				if (l < 0.1) continue;
+				Dictionary s;
+				s["word"] = String(word.c_str()); s["x"] = x; s["y"] = y; s["h"] = std::min(q[1], q[7]) - 3.1; s["nx"] = ty / l; s["ny"] = -tx / l;
+				shop_signs.push_back(s);
+			}
+		}
 		if (want_areas && one_of(p.group, { "landuse", "landuse_paved", "landcover", "parking_lot", "water" })) {
 			std::vector<float> &A = areas[p.material];
 			for (const uint32_t v : p.idx) { A.push_back(p.pos[v * 3]); A.push_back(p.pos[v * 3 + 2]); }
 		}
+	}
+	for (size_t i = 0; i < T.poles.size(); i++) { pole_of[T.pole_feature[i]].push_back(int(poles.size())); poles.push_back(std::move(T.poles[i])); }
+	T.poles = {};
+}
+void OsmMap::load_tile(int i, const PackedByteArray &glb) {
+	ERR_FAIL_INDEX(i, int(tiles.size()));
+	Tile t = decode(glb);
+	lock->lock();
+	tiles[size_t(i)] = std::move(t);
+	// Whoever closes the gap merges what waited for it.
+	while (merged < int(tiles.size()) && tiles[size_t(merged)].ready) merge(tiles[size_t(merged++)]);
+	lock->unlock();
+}
+bool OsmMap::load_json(const PackedByteArray &json, bool traffic) { bool ok; Json j = parse(json, ok); (traffic ? json_traffic : json_objects) = std::move(j); if (traffic) d.load_graph(json_traffic); return ok; }
+void OsmMap::ground(int band, int of) {
+	const int n = d.grid.n;
+	for (const Tile &t : tiles) for (const MeshPart &p : t.parts) d.grid.add_mesh(p, d.features, int(int64_t(n) * band / of), int(int64_t(n) * (band + 1) / of));
+}
+// How far it is to the border of the green, seen from above: whatever lies or stands on the grass
+// makes one. Drawn at 0.5 m, kept as means of 1 m. The bands overlap by the reach.
+void OsmMap::verges(int band, int of) {
+	constexpr float M = 0.5f, REACH = VERGE;
+	const int n = verge_n, r0 = int(int64_t(n) * band / of), r1 = int(int64_t(n) * (band + 1) / of), pad = int(REACH / M) + 2;
+	const int W = n * 2, y0 = r0 * 2 - pad, H = (r1 - r0) * 2 + 2 * pad;
+	const float half = float(d.grid.half);
+	std::vector<float> top(size_t(W) * H, -1e9f);
+	std::vector<uint8_t> green(size_t(W) * H, 0);
+	for (const Tile &t : tiles) for (const MeshPart &p : t.parts) {
+		if (one_of(p.group, { "vegetation", "marking", "curb_shadow", "bridge", "signage", "pole", "traffic_sign", "street_light", "furniture", "fence", "guard_rail", "car", "bicycle", "prop" }) || p.material.compare(0, 6, "decal_") == 0) continue;
+		const bool g = p.material == "grass" || p.material == "ground" || p.material == "forest_floor";
+		for (size_t k = 0; k + 2 < p.idx.size(); k += 3) {
+			const float *a = &p.pos[p.idx[k] * 3], *b = &p.pos[p.idx[k + 1] * 3], *c = &p.pos[p.idx[k + 2] * 3];
+			const float ax = (a[0] + half) / M - 0.5f, ay = (a[2] + half) / M - 0.5f - y0, bx = (b[0] + half) / M - 0.5f, by = (b[2] + half) / M - 0.5f - y0, cx = (c[0] + half) / M - 0.5f, cy = (c[2] + half) / M - 0.5f - y0;
+			const float area = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
+			if (std::fabs(area) < 1e-6f) continue;
+			const int v0 = std::max(0, int(std::ceil(std::min({ ay, by, cy })))), v1 = std::min(H - 1, int(std::floor(std::max({ ay, by, cy }))));
+			for (int v = v0; v <= v1; v++) {
+				// The stretch of this row inside the triangle.
+				float lo = 1e9f, hi = -1e9f;
+				const float P[3][2] = { { ax, ay }, { bx, by }, { cx, cy } };
+				for (int e = 0; e < 3; e++) {
+					const float *q = P[e], *w = P[(e + 1) % 3];
+					if ((q[1] <= v) == (w[1] <= v) && q[1] != v && w[1] != v) continue;
+					if (q[1] == w[1]) { lo = std::min({ lo, q[0], w[0] }); hi = std::max({ hi, q[0], w[0] }); continue; }
+					const float x = q[0] + (w[0] - q[0]) * (v - q[1]) / (w[1] - q[1]);
+					lo = std::min(lo, x); hi = std::max(hi, x);
+				}
+				for (int u = std::max(0, int(std::ceil(lo))), u1 = std::min(W - 1, int(std::floor(hi))); u <= u1; u++) {
+					const float l1 = ((u - ax) * (cy - ay) - (v - ay) * (cx - ax)) / area, l2 = ((bx - ax) * (v - ay) - (by - ay) * (u - ax)) / area;
+					const float h = a[1] + l1 * (b[1] - a[1]) + l2 * (c[1] - a[1]);
+					const size_t i = size_t(v) * W + u;
+					if (h > top[i]) { top[i] = h; green[i] = g; }
+				}
+			}
+		}
+	}
+	// Distances in two sweeps; beyond the map nothing ends.
+	std::vector<float> dist(size_t(W) * H);
+	for (size_t i = 0; i < dist.size(); i++) dist[i] = green[i] || top[i] < -1e8f ? REACH / M : 0;
+	auto at = [&](int u, int v) { return u < 0 || v < 0 || u >= W || v >= H ? REACH / M : dist[size_t(v) * W + u]; };
+	constexpr float D = 1.4142f, K = 2.2361f;
+	for (int v = 0; v < H; v++) for (int u = 0; u < W; u++) { float &q = dist[size_t(v) * W + u]; if (q > 0) q = std::min({ q, at(u - 1, v) + 1, at(u, v - 1) + 1, at(u - 1, v - 1) + D, at(u + 1, v - 1) + D, at(u - 2, v - 1) + K, at(u + 2, v - 1) + K, at(u - 1, v - 2) + K, at(u + 1, v - 2) + K }); }
+	for (int v = H - 1; v >= 0; v--) for (int u = W - 1; u >= 0; u--) { float &q = dist[size_t(v) * W + u]; if (q > 0) q = std::min({ q, at(u + 1, v) + 1, at(u, v + 1) + 1, at(u + 1, v + 1) + D, at(u - 1, v + 1) + D, at(u + 2, v + 1) + K, at(u - 2, v + 1) + K, at(u + 1, v + 2) + K, at(u - 1, v + 2) + K }); }
+	for (int y = r0; y < r1; y++) for (int x = 0; x < n; x++) {
+		const int u = x * 2, v = y * 2 - y0;
+		verge[size_t(y) * n + x] = uint8_t(std::lround(255 * std::min(1.f, (at(u, v) + at(u + 1, v) + at(u, v + 1) + at(u + 1, v + 1)) * 0.25f * M / REACH)));
+	}
+}
+Ref<Image> OsmMap::take_verges() {
+	PackedByteArray b;
+	b.resize(int64_t(verge.size()));
+	if (verge.empty()) return Ref<Image>();
+	std::memcpy(b.ptrw(), verge.data(), verge.size());
+	verge = {};
+	return Image::create_from_data(verge_n, verge_n, false, Image::FORMAT_L8, b);
+}
+void OsmMap::finish() { for (Tile &t : tiles) t.parts = {}; d.finish(json_objects, json_traffic); json_objects = Json(); json_traffic = Json(); }
+void OsmMap::navigation(int band, int of) { const int n = d.nav.n; d.nav.rows(d.grid, int(int64_t(n) * band / of), int(int64_t(n) * (band + 1) / of)); }
+
+// Reads a tile and makes its meshes. Changes nothing in the map: several threads may do this.
+OsmMap::Tile OsmMap::decode(const PackedByteArray &glb) const {
+	Tile T;
+	T.ready = true;
+	std::vector<MeshPart> &parts = T.parts;
+	std::vector<Pole> &poles = T.poles;
+	std::string err;
+	Dictionary &out = T.meshes;
+	ERR_FAIL_COND_V_MSG(!read_glb(glb.ptr(), size_t(glb.size()), parts, &err), T, String("Map tile: ") + err.c_str());
+	struct Batch { std::vector<const MeshPart *> parts; size_t verts = 0, idx = 0; } batch[3][3];
+	for (const MeshPart &p : parts) {
 		const int cls = p.group == "vegetation" ? 2 : one_of(p.group, { "building", "stairs", "bridge", "wall", "fence", "guard_rail", "pole", "street_light", "traffic_sign", "furniture", "signage", "car", "bicycle", "prop" }) ? 0 : 1;
 		const auto it = looks.find(p.material);
 		Batch &b = batch[cls][it == looks.end() ? 0 : it->second.pass];
 		b.parts.push_back(&p); b.verts += p.pos.size() / 3; b.idx += p.idx.size();
+	}
+	// Buildings with a shop sign on a wall get shop windows on the ground floor.
+	std::unordered_set<uint32_t> shops;
+	std::vector<std::array<float, 2>> signs;
+	for (const MeshPart &p : parts) if (p.material.compare(0, 5, "neon_") == 0) for (size_t v = 0; v + 11 < p.pos.size(); v += 12) signs.push_back({ (p.pos[v] + p.pos[v + 3]) / 2, (p.pos[v + 2] + p.pos[v + 5]) / 2 });
+	if (!signs.empty()) for (const MeshPart &p : parts) if (p.material.compare(0, 7, "facade_") == 0 && p.feat.size() * 3 == p.pos.size()) for (size_t t = 0; t + 2 < p.idx.size(); t += 3) {
+		const float *a = p.pos.data() + p.idx[t] * 3, *b = p.pos.data() + p.idx[t + 1] * 3, dx = b[0] - a[0], dz = b[2] - a[2], q = dx * dx + dz * dz;
+		if (q < 1) continue;
+		for (const auto &s : signs) {
+			const float k = ((s[0] - a[0]) * dx + (s[1] - a[2]) * dz) / q;
+			if (k > 0 && k < 1 && std::hypot(a[0] + dx * k - s[0], a[2] + dz * k - s[1]) < 0.8f) { shops.insert(p.feat[p.idx[t]]); break; }
+		}
 	}
 	static const char *const MESH[3] = { "cast", "flat", "trees" }, *const PASS[3] = { "solid", "cut", "blend" };
 	for (int c = 0; c < 3; c++) {
@@ -80,14 +198,49 @@ Dictionary OsmMap::add_tile(const PackedByteArray &glb) {
 					U[(v0 + k) * 2 + 1] = l.unit ? l.rect[1] + (1 - pv) * l.rect[3] : -pv * l.sv;
 					std::memcpy(C + (v0 + k) * 4, code, 4);
 				}
+				// Every building, tree and so on looks a little different: a hash of its number (a);
+				// the upper bits of b say what a facade may show.
+				const bool feats = p.feat.size() == n, facade = p.material.compare(0, 7, "facade_") == 0;
+				if (feats) for (size_t k = 0; k < n; k++) {
+					uint8_t *c = C + (v0 + k) * 4;
+					const uint32_t f = p.feat[k];
+					c[3] = uint8_t(((f + 1) * 2654435761u) >> 24);
+					if (!facade) continue;
+					if (f < d.features.size() && !std::isnan(d.features[f].under)) c[2] |= RAISED;
+					if (shops.count(f)) c[2] |= SHOP;
+				}
+				if (facade && p.uv.size() == n * 2) for (size_t t = 0; t + 2 < p.idx.size(); t += 3) {
+					// Whole bays between the corners of a wall, so that no window is cut in half.
+					// Pieces too short for one show the wall between two bays.
+					const uint32_t *q = p.idx.data() + t;
+					float u0 = INFINITY, u1 = -INFINITY, y0 = INFINITY, y1 = -INFINITY;
+					for (int k = 0; k < 3; k++) { u0 = std::min(u0, p.uv[q[k] * 2]); u1 = std::max(u1, p.uv[q[k] * 2]); y0 = std::min(y0, p.pos[q[k] * 3 + 1]); y1 = std::max(y1, p.pos[q[k] * 3 + 1]); }
+					const float w = u1 - u0;
+					// Every building has its own width of a bay and height of a storey.
+					const uint32_t r = feats ? (p.feat[q[0]] + 1) * 2246822519u : 0;
+					const float su = l.su * (0.84f + 0.42f * float(r >> 24) / 255), sv = l.sv * (0.9f + 0.2f * float(r >> 16 & 255) / 255);
+					for (int k = 0; k < 3; k++) {
+						float &u = U[(v0 + q[k]) * 2];
+						u = w < 1e-3f ? 0 : w < 2 ? (p.uv[q[k] * 2] - u0 - w / 2) * su : (p.uv[q[k] * 2] - u0) / w * std::max(1.f, std::round(w * su));
+						if (y1 - y0 < 1.2f) C[(v0 + q[k]) * 4 + 2] |= BAND;
+					}
+					// Whole storeys too, where the wall ends level: 0.3 m stand in the ground, 0.5 m are the edge of the roof.
+					if (t + 5 < p.idx.size() && q[3] == q[0] && q[4] == q[2]) {
+						const float top = p.uv[q[2] * 2 + 1], side = p.uv[q[5] * 2 + 1];
+						if (p.uv[q[0] * 2 + 1] == 0 && p.uv[q[1] * 2 + 1] == 0 && std::fabs(top - side) < 0.01f && top > 1.2f)
+							for (const uint32_t v : { q[2], q[5] }) U[(v0 + v) * 2 + 1] = -(0.1f + std::max(1.f, std::round((top - 0.8f) * sv)));
+					}
+				}
 				// Godot's front faces wind the other way round.
 				for (size_t t = 0; t + 2 < p.idx.size(); t += 3) { I[i0 + t] = int32_t(v0 + p.idx[t]); I[i0 + t + 1] = int32_t(v0 + p.idx[t + 2]); I[i0 + t + 2] = int32_t(v0 + p.idx[t + 1]); }
-				if (one_of(p.group, { "pole", "street_light", "traffic_sign" }) && p.feat.size() == n) {
+				const bool post = one_of(p.group, { "pole", "street_light", "traffic_sign" });
+				if (p.feat.size() == n) {
 					std::unordered_map<uint32_t, int> at;
 					for (size_t t = 0; t + 2 < p.idx.size(); t += 3) {
 						const uint32_t f = p.feat[p.idx[t]];
+						if (!post && !(f < d.features.size() && d.features[f].prop >= 0)) continue;
 						auto it = at.find(f);
-						if (it == at.end()) { it = at.emplace(f, int(poles.size())).first; poles.emplace_back(); poles.back().mesh = mesh; poles.back().surface = surface; pole_of[int(f)].push_back(it->second); }
+						if (it == at.end()) { it = at.emplace(f, int(poles.size())).first; poles.emplace_back(); poles.back().mesh = mesh; poles.back().surface = surface; poles.back().tag = uint8_t(s | (p.group == "bicycle" ? Soup::BIKE : 0)); T.pole_feature.push_back(int(f)); }
 						Pole &q = poles[it->second];
 						for (int k = 0; k < 3; k++) {
 							const int32_t v = I[i0 + t + k];
@@ -107,67 +260,91 @@ Dictionary OsmMap::add_tile(const PackedByteArray &glb) {
 		}
 		if (mesh.is_valid()) out[MESH[c]] = mesh;
 	}
-	return out;
+	return T;
 }
 
-Ref<ArrayMesh> OsmMap::detach(int feature, double x, double y, double h, double r) {
-	Ref<ArrayMesh> out;
+// Takes triangles of a feature out of the tiles, those whose middle `take` wants.
+void OsmMap::cut(int feature, const Vector3 &hole, const std::function<bool(double, double)> &take, Soup &out) {
 	const auto it = pole_of.find(feature);
-	if (it == pole_of.end()) return out;
-	// Its vertices move into one point under the ground: nothing is drawn there any more.
-	const float hole[3] = { float(x), float(h - 50), float(-y) };
+	if (it == pole_of.end()) return;
+	// Their vertices move into one point under the ground: nothing is drawn there any more.
+	const float at[3] = { float(hole.x), float(hole.y - 50), float(hole.z) };
 	PackedByteArray zero;
 	zero.resize(12);
-	std::memcpy(zero.ptrw(), hole, 12);
-	PackedVector3Array pos, nrm;
-	PackedVector2Array uv;
-	PackedByteArray custom;
+	std::memcpy(zero.ptrw(), at, 12);
 	for (int i : it->second) {
-		Pole &p = poles[i], keep;
+		Pole &p = poles[size_t(i)], keep;
 		for (size_t t = 0; t + 2 < p.vertex.size(); t += 3) {
 			const float *q = &p.pos[t * 3];
-			const bool take = jhypot((q[0] + q[3] + q[6]) / 3 - x, (q[2] + q[5] + q[8]) / 3 + y) <= r;
+			const bool yes = take((q[0] + q[3] + q[6]) / 3, -(q[2] + q[5] + q[8]) / 3);
+			if (yes) out.tag.push_back(p.tag);
 			for (size_t k = t; k < t + 3; k++) {
-				if (take) {
-					pos.push_back(Vector3(p.pos[k * 3] - real_t(x), p.pos[k * 3 + 1] - real_t(h), p.pos[k * 3 + 2] + real_t(y)));
-					nrm.push_back(Vector3(p.nrm[k * 3], p.nrm[k * 3 + 1], p.nrm[k * 3 + 2]));
-					uv.push_back(Vector2(p.uv[k * 2], p.uv[k * 2 + 1]));
-					for (int c = 0; c < 4; c++) custom.push_back(p.custom[k * 4 + c]);
-					p.mesh->surface_update_vertex_region(p.surface, p.vertex[k] * 12, zero);
-				} else {
-					keep.vertex.push_back(p.vertex[k]);
-					keep.pos.insert(keep.pos.end(), &p.pos[k * 3], &p.pos[k * 3] + 3); keep.nrm.insert(keep.nrm.end(), &p.nrm[k * 3], &p.nrm[k * 3] + 3);
-					keep.uv.insert(keep.uv.end(), &p.uv[k * 2], &p.uv[k * 2] + 2); keep.custom.insert(keep.custom.end(), &p.custom[k * 4], &p.custom[k * 4] + 4);
-				}
+				Soup &o = yes ? out : keep;
+				o.pos.insert(o.pos.end(), &p.pos[k * 3], &p.pos[k * 3] + 3); o.nrm.insert(o.nrm.end(), &p.nrm[k * 3], &p.nrm[k * 3] + 3);
+				o.uv.insert(o.uv.end(), &p.uv[k * 2], &p.uv[k * 2] + 2); o.custom.insert(o.custom.end(), &p.custom[k * 4], &p.custom[k * 4] + 4);
+				if (yes) p.mesh->surface_update_vertex_region(p.surface, p.vertex[k] * 12, zero); else keep.vertex.push_back(p.vertex[k]);
 			}
 		}
-		keep.mesh = p.mesh; keep.surface = p.surface;
+		keep.mesh = p.mesh; keep.surface = p.surface; keep.tag = p.tag;
 		p = std::move(keep);
 	}
-	if (pos.is_empty()) return out;
-	out.instantiate();
-	Array o;
-	o.resize(Mesh::ARRAY_MAX);
-	o[Mesh::ARRAY_VERTEX] = pos; o[Mesh::ARRAY_NORMAL] = nrm; o[Mesh::ARRAY_TEX_UV] = uv; o[Mesh::ARRAY_CUSTOM0] = custom;
-	out->add_surface_from_arrays(Mesh::PRIMITIVE_TRIANGLES, o, TypedArray<Array>(), Dictionary(), BitField<Mesh::ArrayFormat>(int64_t(Mesh::ARRAY_CUSTOM_RGBA8_UNORM) << Mesh::ARRAY_FORMAT_CUSTOM0_SHIFT));
+}
+Ref<ArrayMesh> OsmMap::detach(int feature, double x, double y, double h, double r) {
+	Soup s;
+	cut(feature, Vector3(real_t(x), real_t(h), real_t(-y)), [&](double px, double py) { return jhypot(px - x, py - y) <= r; }, s);
+	if (s.tag.empty()) return Ref<ArrayMesh>();
+	for (size_t v = 0; v < s.verts(); v++) { s.pos[v * 3] -= float(x); s.pos[v * 3 + 1] -= float(h); s.pos[v * 3 + 2] += float(y); }
+	return s.mesh();
+}
+// A prop in its own frame: x along the length, y left, z up; the origin at its middle, height 0.
+Soup OsmMap::cut_prop(const Knock &k) {
+	Soup s;
+	const double c = std::cos(k.yaw), n = std::sin(k.yaw);
+	const Vector3 hole(real_t(k.x), real_t(k.h), real_t(-k.y));
+	cut(k.feature, hole, [&](double px, double py) { const double dx = px - k.x, dy = py - k.y; return std::fabs(dx * c + dy * n) < k.hl + 0.05 && std::fabs(-dx * n + dy * c) < k.hw + 0.05; }, s);
+	for (int f : k.more) cut(f, hole, [](double, double) { return true; }, s);
+	for (std::vector<float> *l : { &s.pos, &s.nrm }) for (size_t v = 0; v < s.verts(); v++) {
+		float *p = &(*l)[v * 3];
+		const double x = p[0] - (l == &s.pos ? k.x : 0), y = -p[2] - (l == &s.pos ? k.y : 0), z = p[1];
+		p[0] = float(x * c + y * n); p[1] = float(-x * n + y * c); p[2] = float(z);
+	}
+	return s;
+}
+Ref<ArrayMesh> Soup::mesh() const {
+	static const char *const PASS[3] = { "solid", "cut", "blend" };
+	Ref<ArrayMesh> out;
+	for (int pass = 0; pass < 3; pass++) {
+		PackedVector3Array p, n;
+		PackedVector2Array u;
+		PackedByteArray c;
+		for (size_t t = 0; t < tag.size(); t++) {
+			if ((tag[t] & 3) != pass) continue;
+			for (size_t v = t * 3; v < t * 3 + 3; v++) {
+				p.push_back(Vector3(pos[v * 3], pos[v * 3 + 1], pos[v * 3 + 2])); n.push_back(Vector3(nrm[v * 3], nrm[v * 3 + 1], nrm[v * 3 + 2]));
+				u.push_back(Vector2(uv[v * 2], uv[v * 2 + 1]));
+				for (int k = 0; k < 4; k++) c.push_back(custom[v * 4 + k]);
+			}
+		}
+		if (p.is_empty()) continue;
+		if (out.is_null()) out.instantiate();
+		Array a;
+		a.resize(Mesh::ARRAY_MAX);
+		a[Mesh::ARRAY_VERTEX] = p; a[Mesh::ARRAY_NORMAL] = n; a[Mesh::ARRAY_TEX_UV] = u; a[Mesh::ARRAY_CUSTOM0] = c;
+		out->add_surface_from_arrays(Mesh::PRIMITIVE_TRIANGLES, a, TypedArray<Array>(), Dictionary(), BitField<Mesh::ArrayFormat>(int64_t(Mesh::ARRAY_CUSTOM_RGBA8_UNORM) << Mesh::ARRAY_FORMAT_CUSTOM0_SHIFT));
+		out->surface_set_name(out->get_surface_count() - 1, PASS[pass]);
+	}
 	return out;
 }
 
-bool OsmMap::finish(const PackedByteArray &objects, const PackedByteArray &traffic) {
-	bool a, b;
-	const Json o = parse(objects, a), t = parse(traffic, b);
-	d.finish(o, t);
-	return a && b;
-}
 void OsmMap::build_nav(const PackedFloat64Array &p) {
 	std::vector<ParkedBox> v;
 	for (int64_t i = 0; i + 4 < p.size(); i += 5) v.push_back({ p[i], p[i + 1], p[i + 2], p[i + 3], p[i + 4] });
 	d.build_nav(v);
 }
 
-bool OsmMap::car_blocked(double x, double y, double yaw, double L, double W, double h, double H, bool smash) {
+bool OsmMap::car_blocked(double x, double y, double yaw, double L, double W, double h, double H, double force) {
 	std::vector<int> s;
-	const bool r = d.grid.car_blocked(x, y, yaw, L, W, h, H, smash ? &s : nullptr);
+	const bool r = d.grid.car_blocked(x, y, yaw, L, W, h, H, force >= 0 ? &s : nullptr, force);
 	hit.clear();
 	for (int i : s) hit.push_back(i);
 	return r;
@@ -176,17 +353,45 @@ bool OsmMap::is_lamp(int i) const {
 	const auto &s = d.grid.shapes();
 	return i >= 0 && i < int(s.size()) && s[i].knock >= 0 && d.grid.knocks[s[i].knock].kind == "lamp";
 }
+double OsmMap::drag(int i) const {
+	const auto &s = d.grid.shapes();
+	if (i < 0 || i >= int(s.size()) || s[size_t(i)].knock < 0) return 1;
+	const Knock &k = d.grid.knocks[size_t(s[size_t(i)].knock)];
+	return k.kind == "lamp" ? 0.78 : k.kind == "prop" ? 1 : k.kind == "signal" ? 0.85 : 0.92;
+}
 Array OsmMap::take_fallen() {
 	Array a;
 	for (const Fallen &f : d.grid.fallen) {
 		const Knock &k = d.grid.knocks[f.knock];
 		Dictionary o;
 		o["x"] = k.x; o["y"] = k.y; o["h"] = k.h; o["H"] = k.H; o["feature"] = k.feature; o["lamp"] = k.lamp; o["kind"] = String(k.kind.c_str());
+		o["knock"] = f.knock; o["blast"] = f.blast ? f.speed : 0.0; o["r"] = jhypot(k.hl, k.hw);
 		o["vx"] = f.vx; o["vy"] = f.vy; o["speed"] = f.speed;
 		a.push_back(o);
 	}
 	d.grid.fallen.clear();
 	return a;
+}
+
+Array OsmMap::props() const {
+	Array a;
+	for (const Shape &s : d.grid.shapes()) {
+		if (s.knock < 0 || s.gone) continue;
+		const Knock &k = d.grid.knocks[size_t(s.knock)];
+		if (k.prop < 0) continue;
+		Dictionary o;
+		o["kind"] = String(PROP_KINDS[k.prop].name); o["x"] = k.x; o["y"] = k.y; o["h"] = k.h; o["yaw"] = k.yaw; o["hl"] = k.hl; o["hw"] = k.hw; o["soft"] = s.soft;
+		a.push_back(o);
+	}
+	return a;
+}
+Dictionary OsmMap::signal(int i) {
+	Dictionary o;
+	if (i < 0 || i >= int(d.graph.heads.size())) return o;
+	SignalHead &h = d.graph.heads[size_t(i)];
+	h.down = true;
+	o["yaw"] = h.yaw; o["ped"] = h.ped;
+	return o;
 }
 
 PackedVector2Array OsmMap::nav_path(double ax, double ay, double bx, double by) {
@@ -244,22 +449,65 @@ Array OsmMap::lines(int kind) const {
 	return out;
 }
 
+// Where wheels run and people walk, for the shaders. Red falls from 1 in the middle of a lane to 0
+// at 1.6 m, so that they find the two wheels in it; green is 1 on footways. North row first.
+Ref<Image> OsmMap::tracks(int side) const {
+	ERR_FAIL_COND_V(side < 2, Ref<Image>());
+	PackedByteArray b;
+	b.resize(int64_t(side) * side * 2);
+	b.fill(0);
+	uint8_t *q = b.ptrw();
+	const double half = d.grid.half, m = 2 * half / side;
+	const auto draw = [&](const std::vector<float> &p, int ch, double reach, double sharp) {
+		for (size_t i = 0; i + 5 < p.size(); i += 3) {
+			const double ax = p[i], ay = -p[i + 1], dx = p[i + 3] - ax, dy = -p[i + 4] - ay, len = dx * dx + dy * dy;
+			const int u0 = std::max(0, int((std::min(ax, ax + dx) - reach + half) / m)), u1 = std::min(side - 1, int((std::max(ax, ax + dx) + reach + half) / m));
+			const int v0 = std::max(0, int((std::min(ay, ay + dy) - reach + half) / m)), v1 = std::min(side - 1, int((std::max(ay, ay + dy) + reach + half) / m));
+			for (int v = v0; v <= v1; v++) for (int u = u0; u <= u1; u++) {
+				const double x = (u + 0.5) * m - half - ax, y = (v + 0.5) * m - half - ay, t = len > 0 ? std::clamp((x * dx + y * dy) / len, 0.0, 1.0) : 0;
+				const double k = std::clamp((1 - std::hypot(x - t * dx, y - t * dy) / reach) * sharp, 0.0, 1.0);
+				uint8_t &o = q[(size_t(v) * side + u) * 2 + ch];
+				o = std::max(o, uint8_t(std::lround(k * 255)));
+			}
+		}
+	};
+	for (const Path &p : d.graph.paths) if (p.kind != Path::Other) draw(p.pts, 0, 1.6, 1);
+	for (const WalkLink &l : d.graph.ped_links) if (l.cw < 0) draw(l.pts, 1, 1.3, 2);
+	return Image::create_from_data(side, side, false, Image::FORMAT_RG8, b);
+}
+
 void OsmMap::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("collect_areas"), &OsmMap::collect_areas);
 	ClassDB::bind_method(D_METHOD("take_areas"), &OsmMap::take_areas);
 	ClassDB::bind_method(D_METHOD("block_mask"), &OsmMap::block_mask);
 	ClassDB::bind_method(D_METHOD("lines", "kind"), &OsmMap::lines);
+	ClassDB::bind_method(D_METHOD("tracks", "side"), &OsmMap::tracks);
 	ClassDB::bind_method(D_METHOD("begin", "half"), &OsmMap::begin);
 	ClassDB::bind_method(D_METHOD("set_materials", "materials", "groups"), &OsmMap::set_materials);
 	ClassDB::bind_method(D_METHOD("set_features", "json"), &OsmMap::set_features);
-	ClassDB::bind_method(D_METHOD("add_tile", "glb"), &OsmMap::add_tile);
-	ClassDB::bind_method(D_METHOD("finish", "objects", "traffic"), &OsmMap::finish);
+	ClassDB::bind_method(D_METHOD("begin_tiles", "count"), &OsmMap::begin_tiles);
+	ClassDB::bind_method(D_METHOD("load_tile", "index", "glb"), &OsmMap::load_tile);
+	ClassDB::bind_method(D_METHOD("ground", "band", "of"), &OsmMap::ground);
+	ClassDB::bind_method(D_METHOD("begin_verges"), &OsmMap::begin_verges);
+	ClassDB::bind_method(D_METHOD("verges", "band", "of"), &OsmMap::verges);
+	ClassDB::bind_method(D_METHOD("take_verges"), &OsmMap::take_verges);
+	ClassDB::bind_method(D_METHOD("navigation", "band", "of"), &OsmMap::navigation);
+	ClassDB::bind_method(D_METHOD("navigation_lanes"), &OsmMap::navigation_lanes);
+	ClassDB::bind_method(D_METHOD("tiles_done"), &OsmMap::tiles_done);
+	ClassDB::bind_method(D_METHOD("take_tile", "index"), &OsmMap::take_tile);
+	ClassDB::bind_method(D_METHOD("load_json", "json", "traffic"), &OsmMap::load_json);
+	ClassDB::bind_method(D_METHOD("finish"), &OsmMap::finish);
 	ClassDB::bind_method(D_METHOD("build_nav", "parked"), &OsmMap::build_nav);
 	ClassDB::bind_method(D_METHOD("height", "x", "y", "ref", "climb"), &OsmMap::height, DEFVAL(0.0), DEFVAL(1.2));
 	ClassDB::bind_method(D_METHOD("blocked", "x", "y", "h", "head", "step", "rad"), &OsmMap::blocked, DEFVAL(1.9), DEFVAL(0.8), DEFVAL(0.25));
-	ClassDB::bind_method(D_METHOD("car_blocked", "x", "y", "yaw", "length", "width", "h", "height", "smash"), &OsmMap::car_blocked, DEFVAL(false));
+	ClassDB::bind_method(D_METHOD("car_blocked", "x", "y", "yaw", "length", "width", "h", "height", "force"), &OsmMap::car_blocked, DEFVAL(-1.0));
 	ClassDB::bind_method(D_METHOD("smashed"), &OsmMap::smashed);
 	ClassDB::bind_method(D_METHOD("is_lamp", "shape"), &OsmMap::is_lamp);
+	ClassDB::bind_method(D_METHOD("fix_props", "on"), &OsmMap::fix_props);
+	ClassDB::bind_method(D_METHOD("drag", "shape"), &OsmMap::drag);
+	ClassDB::bind_method(D_METHOD("erase_prop", "knock"), &OsmMap::erase_prop);
+	ClassDB::bind_method(D_METHOD("props"), &OsmMap::props);
+	ClassDB::bind_method(D_METHOD("signal", "head"), &OsmMap::signal);
 	ClassDB::bind_method(D_METHOD("knock_down", "shape", "vx", "vy", "speed"), &OsmMap::knock_down);
 	ClassDB::bind_method(D_METHOD("knock_near", "x", "y", "r", "speed"), &OsmMap::knock_near, DEFVAL(8.0));
 	ClassDB::bind_method(D_METHOD("take_fallen"), &OsmMap::take_fallen);
@@ -270,6 +518,7 @@ void OsmMap::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("lane_count"), &OsmMap::lane_count);
 	ClassDB::bind_method(D_METHOD("near_lane", "x", "y", "r", "named"), &OsmMap::near_lane, DEFVAL(false));
 	ClassDB::bind_method(D_METHOD("lane", "index"), &OsmMap::lane);
+	ClassDB::bind_method(D_METHOD("signs"), &OsmMap::signs);
 	ClassDB::bind_method(D_METHOD("walk_nodes"), &OsmMap::walk_nodes);
 	ClassDB::bind_method(D_METHOD("head_count"), &OsmMap::head_count);
 }

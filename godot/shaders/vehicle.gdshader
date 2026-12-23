@@ -1,4 +1,4 @@
-// Vehicle bodies with the painted atlas (port of the patch in web/src/traffic/skins.js).
+// Boxes with the painted atlas: rail cars, load beds, tanks, two-wheelers (port of the patch in web/src/traffic/skins.js).
 // UV runs over a face, UV2.x says which one (0 sides, 1 front, 2 back, 3 top, 4 underside).
 // Per instance: CUSTOM the atlas cell of each face (index + 128 * columns spanned, -1 none),
 // COLOR.rgb the paint, COLOR.a the wear (twentieths of dirt . rust; 40 and up: burnt out).
@@ -6,6 +6,8 @@ shader_type spatial;
 render_mode diffuse_lambert, ambient_light_disabled;
 #include "light.gdshaderinc"
 #include "weather.gdshaderinc"
+#include "scaled.gdshaderinc"
+#include "lacquer.gdshaderinc"
 uniform sampler2D skin : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D mask : filter_linear_mipmap_anisotropic, repeat_disable;
 uniform vec3 tint = vec3(1.0);
@@ -24,6 +26,8 @@ void vertex() {
 	int c = int(max(cell, 0.0) + 0.5), idx = c % 128, span = max(c / 128, 1);
 	vec2 lo = vec2(float(idx % 8), float(idx / 8));
 	v_rect = vec4(lo / GRID + PAD, (lo + vec2(float(span), 1.0)) / GRID - PAD);
+	round_box(VERTEX, NORMAL, MODEL_MATRIX);
+	UV = vec2(f == 0 || f == 3 ? VERTEX.x : VERTEX.z, f == 3 ? VERTEX.z : VERTEX.y) + 0.5;
 	UV = vec2(mix(v_rect.x, v_rect.z, UV.x), mix(v_rect.w, v_rect.y, UV.y));
 	v_wear = vec3(floor(COLOR.a) / 20.0, fract(COLOR.a), cell > -0.5 ? 1.0 : 0.0);
 	v_pos = vec4((MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz, normalize(MODEL_NORMAL_MATRIX * NORMAL).y);
@@ -37,20 +41,16 @@ void fragment() {
 		vec3 det = to_linear(texture(skin, uv).rgb), msk = texture(mask, uv).rgb;
 		float dirt = 0.0, rust = 0.0, r = rough, m = metal;
 		if (v_wear.z > 0.5) {
-			vec3 base = mix(det, det * albedo, msk.r);
-			dirt = clamp(msk.g * min(v_wear.x, 1.0), 0.0, 1.0);
-			rust = clamp(msk.b * v_wear.y * 1.4, 0.0, 1.0);
-			base *= mix(vec3(1.0), vec3(0.6, 0.53, 0.43), dirt);
-			base = mix(base, vec3(0.30, 0.15, 0.07) * (0.55 + det), rust * msk.r + rust * 0.35 * (1.0 - msk.r));
-			if (v_wear.x > 1.5) base = base * 0.22 + vec3(0.02);
-			albedo = base;
+			albedo = worn_paint(det, msk, albedo, v_wear.xy, dirt, rust);
 		}
 		r = mix(r, 0.95, max(dirt * 0.8, rust));
 		m *= 1.0 - max(dirt * 0.7, rust);
 		vec3 n = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
-		vec2 pw = wx_surface(albedo, r, m, n, v_pos.xyz, v_pos.w, 0.5, 0.0, 0.0, 0.9, 0.0);
+		vec2 pw = wx_surface(albedo, r, m, n, v_pos.xyz, v_pos.w, 0.5, 0.0, 0.0, 0.9, -1.0);
 		NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 		ALBEDO = to_output(albedo); ROUGHNESS = r; METALLIC = m;
-		EMISSION = to_output(albedo * (1.0 - m) * hemisphere(n) + wx_reflect(pw, n, normalize((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz), v_pos.xyz));
+		vec3 view = normalize((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz);
+		float clean = v_wear.x > 1.5 ? 0.0 : 1.0 - max(dirt, rust), dark = 1.0 - smoothstep(0.02, 0.12, max(det.r, max(det.g, det.b)));
+		EMISSION = to_output(albedo * (1.0 - m) * hemisphere(n) + wx_reflect(pw, n, view, v_pos.xyz) + sky_in(clean * (v_wear.z > 0.5 ? mix(dark, 1.0, msk.r) : 0.15), n, view));
 	}
 }

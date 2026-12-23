@@ -23,12 +23,16 @@ frame (x, h, -y), which is also Godot's. The square is [-half, half]².
 | `objects.json` | points, lines, knockable poles, lamps, neon, trees, parked cars, stairs, roof links, tank spots |
 | `traffic.json` | lanes, connectors, conflicts, signals, crosswalks, sidewalks, seats, rail |
 | `districts.json` | regions, border lines, labels |
-| `minimap.png`, `tracks.png` | baked maps only. The game paints them itself when they are missing (`scripts/world/map_painter.gd`) |
+| `minimap.png` | baked maps only. The game paints it itself when it is missing (`scripts/world/map_painter.gd`) |
 
 Tiles are read by a small glTF reader in C++ (`godot/core/src/world/`), not by `GLTFDocument`: it needs
 the feature ids and merges all materials of a pass into one surface.
 
 The walk grid is not in the package. It is rebuilt from the meshes at load.
+
+Maps made in the game have no `minimap.png` inside. The game paints it at the first visit and keeps it next to the
+package as `<map>.fmap.minimap.png`; it can be deleted at any time. A `tracks.png` in older packages is ignored:
+the wheel paths are drawn at every load (`OsmMap::tracks`).
 
 ## Licence
 

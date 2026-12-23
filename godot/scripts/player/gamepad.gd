@@ -40,7 +40,8 @@ func read(p: PlayerBody) -> Intent:
 	var brk := Input.get_joy_axis(_device, JOY_AXIS_TRIGGER_LEFT)
 	var used := l != Vector2.ZERO or r != Vector2.ZERO or gas > 0.3 or brk > 0.3
 	for b in range(JOY_BUTTON_A, JOY_BUTTON_DPAD_RIGHT + 1): used = used or _down(b)
-	if used: active = true
+	# To take over it needs a firm push: a worn stick that rests off centre must not lock out the keyboard.
+	if used and (active or maxf(l.length(), r.length()) > 0.5 or gas > 0.3 or brk > 0.3 or range(JOY_BUTTON_A, JOY_BUTTON_DPAD_RIGHT + 1).any(func(b: int) -> bool: return _down(b))): active = true
 	_edge(JOY_BUTTON_Y, "use"); _edge(JOY_BUTTON_DPAD_UP, "zoom_in"); _edge(JOY_BUTTON_DPAD_DOWN, "zoom_out"); _edge(JOY_BUTTON_DPAD_RIGHT, "tilt")
 	_edge(JOY_BUTTON_DPAD_LEFT, "map"); _edge(JOY_BUTTON_A, "jump"); _edge(JOY_BUTTON_B, "skip"); _edge(JOY_BUTTON_RIGHT_STICK, "horn")
 	if p and p.mode == PlayerBody.CAR: _edge(JOY_BUTTON_LEFT_STICK, "radio")

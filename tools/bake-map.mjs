@@ -8,7 +8,7 @@
 //            --smooth 10 (metres; longer road segments are curved, 0: none)
 //
 // A package is a zip: manifest.json, tiles/t_<i>_<j>.glb, features.json, objects.json,
-// traffic.json, districts.json, minimap.png, tracks.png. Formats: docs/map-package.md.
+// traffic.json, districts.json, minimap.png. Formats: docs/map-package.md.
 import { readFileSync, writeFileSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { dirname, join } from 'node:path';
@@ -87,7 +87,6 @@ if (!args['no-images']) {
   put('minimap.png', await png('drawMinimap', { half, n: W.n, block, areas, paths: (T?.paths ?? []).map(p => arr(p.pts)), walks: walks.map(l => arr(l.pts)),
     stairs: [...(O.stairs ?? []), ...(O.roofLinks ?? [])].map(s => s.path.flatMap(q => [q.x, q.y])),
     districts: D && { lines: D.lines.map(l => ({ id: l.id, pts: arr(l.pts) })), regions: D.regions.map(r => ({ name: r.name, level: r.level, cells: r.cells, label: r.label })) } }));
-  put('tracks.png', await png('drawTracks', { half, lanes: (T?.paths ?? []).filter(p => p.kind === 'lane' || p.kind === 'conn').map(p => arr(p.pts)), walks: walks.filter(l => l.cw < 0).map(l => arr(l.pts)) }));
   await br.close();
   log('minimap and tracks');
 }

@@ -21,7 +21,8 @@ struct V3 {
 enum Joint { HEAD, SHOULDER_L, SHOULDER_R, HIP_L, HIP_R, ELBOW_L, ELBOW_R, HAND_L, HAND_R, KNEE_L, KNEE_R, FOOT_L, FOOT_R, JOINTS };
 // Where the joints of a person of size 1 are, in x forward, y left, z up from the ground: walking
 // or running (gait, pace), waiting, sitting, aiming. sole: which way the feet's upper sides face.
-struct Skeleton { V3 at[JOINTS], sole[2]; };
+// look: how far the head is turned to the left, nod: down. key: which posture this is (a change is blended).
+struct Skeleton { V3 at[JOINTS], sole[2]; double look = 0, nod = 0; int key = 0; };
 Skeleton pose_of(const Person &p, double pace, double time, bool umbrella = false);
 
 class Ragdoll {

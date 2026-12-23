@@ -63,7 +63,7 @@ func _ready() -> void:
 
 func say(lines: Array, replace := false) -> void:
 	if replace: _queue.clear(); _cur = {}
-	_queue.append_array(lines)
+	_queue.append_array(lines.map(func(l: Dictionary) -> Dictionary: return { "who": l.who, "text": tr(l.text) }))
 	if _cur.is_empty(): _next()
 func clear() -> void: _queue.clear(); _cur = {}; visible = false
 func skip() -> void:
@@ -78,7 +78,7 @@ func _next() -> void:
 	_shown = 0.0; _hold = 0.0
 	var c: Array = Story.character(_cur.who)
 	_face.who = _cur.who; _face.queue_redraw()
-	_name.text = c[0]
+	_name.text = tr(c[0])
 	_name.add_theme_color_override("font_color", Color(c[1]).lightened(0.25))
 	_text.text = _cur.text
 	_text.visible_characters = 0

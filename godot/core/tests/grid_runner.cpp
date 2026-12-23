@@ -27,6 +27,7 @@ int main(int argc, char **argv) {
 	}
 	const Json O = Json::parse(slurp(dir + "/objects.json"));
 	D.finish(O, Json::parse(slurp(dir + "/traffic.json")));
+	D.nav.build(D.grid, D.has_traffic ? &D.graph : nullptr);
 	std::vector<ParkedBox> parked;
 	for (const Json &q : O["parked"].items) parked.push_back({ q["x"].number(), q["y"].number(), q["yaw"].number(), q["L"].number(), q["W"].number() });
 	D.build_nav(parked);
@@ -34,6 +35,7 @@ int main(int argc, char **argv) {
 	std::ifstream in(argv[2]);
 	std::string line;
 	const auto t1 = std::chrono::steady_clock::now();
+	D.grid.props_fixed = true;               // the web edition has no breakable props
 	while (std::getline(in, line)) {
 		std::istringstream s(line);
 		char k; double a[7] = {};

@@ -4,6 +4,7 @@ extends Node
 const BOOTH := 0xffb000
 const VEHICLES := {                # length range, width, height (as in the traffic)
 	"car": [4.3, 4.9, 1.8, 1.45], "van": [5.1, 5.6, 2.0, 2.05], "bus": [12.0, 12.0, 2.55, 3.1], "truck": [8.6, 9.4, 2.5, 3.4], "tank": [7.4, 7.4, 3.6, 2.4],
+	"motorcycle": [2.15, 2.15, 0.8, 1.15], "bicycle": [1.75, 1.75, 0.6, 1.05], "scooter": [1.15, 1.15, 0.5, 1.15],
 }
 const CAR_COLORS: Array[int] = [0xe8e8e8, 0x1d1f22, 0x9aa0a6, 0x5b6168, 0x2c4a7a, 0x8c1c1c, 0xd8d2c4, 0x3a5a40, 0x6b4f3a, 0x1f6fb2]
 
@@ -14,11 +15,17 @@ var player: PlayerBody
 var parked: CarSet                 # everything standing around
 var jobs: Jobs
 var classic: Classic
+var medics := Medics.new()
 var fx: Effects
 var blood: Blood
 var sound: Sound
 var radio: Radio
 var crash: Crash
+var tumble := Tumble.new()
+var places: Places
+var race := Race.new()
+var view: OsmAgentView
+var fading: Array[CarBody] = []    # driven into a garage, going out of sight
 var weapons: Weapons
 var story: Story
 var save: SaveGame
@@ -27,6 +34,7 @@ var left_hand := false
 var running := false
 var paused := false                # the traffic stands still
 var touch := false
+var size := 1.0                    # of road vehicles and people; the city keeps its own
 var now := 0.0                     # game seconds
 var rng := RandomNumberGenerator.new()
 
@@ -41,9 +49,25 @@ func new_car(type: String, x: float, y: float, h: float, yaw: float, color: int,
 	var d: Array = VEHICLES[type]
 	var c := CarBody.new()
 	c.type = type; c.id = id; c.color = color
-	c.L = (d[0] + d[1]) / 2.0; c.W = d[2]; c.H = d[3]
+	c.L = (d[0] + d[1]) / 2.0 * size; c.W = d[2] * size; c.H = d[3] * size
 	c.place(x, y, h, yaw)
 	return c
+
+## Makes everyone smaller or larger, those who are there too. Bodies on the ground stay as they fell.
+func resize(k: float) -> void:
+	var f := k / size
+	if f == 1.0: return
+	size = k
+	if traffic: traffic.set_size(k)
+	var cars := {}
+	for i in parked.size(): cars[parked.at(i)] = true
+	if player.car: cars[player.car] = true
+	var people: Array[PedBody] = [player.ped]
+	for u in classic.police + classic.others:
+		if u.car: cars[u.car] = true
+		if u.officer: people.append(u.officer)
+	for c: CarBody in cars: c.L *= f; c.W *= f; c.H *= f
+	for q in people: if not q.is_limp(): q.size *= f
 
 ## Everything solid that moves or can be moved around a point: traffic, trams and trains,
 ## parked and abandoned vehicles, police, the player, the phone booth.
@@ -57,4 +81,15 @@ func boxes_near(x: float, y: float, r: float, exclude: CarBody) -> Array[CarBody
 	if jobs and absf(jobs.booth_at.x - x) < r and absf(jobs.booth_at.y - y) < r: out.append(jobs.booth_box)
 	return out.filter(func(c: CarBody) -> bool: return c != exclude and c.out < 1.2)
 
-func fire_allowed() -> bool: return running and classic != null and not classic.frozen()
+func fire_allowed() -> bool: return running and classic != null and not classic.frozen() and not tumble.active
+
+const SCOOTER_COLORS: Array[int] = [0x9be022, 0x19c7c1, 0xff5a1f]      # as scooter_colour() in core/src/traffic/agents.h
+static func type_name(type: String) -> String: return "e-scooter" if type == "scooter" else type
+## The e-scooter of someone who was knocked off it. Cleared away out of sight if nobody takes it.
+func leave_scooter(q: PedBody, x: float, y: float, v: Vector2) -> void:
+	var c := new_car("scooter", x, y, q.h, q.yaw, SCOOTER_COLORS[posmod(q.id, 3)], -40000 - q.id)
+	c.lights_off = true; c.loose = true
+	parked.add(c)
+	crash.kick(c, v, randf_range(-3.0, 3.0))
+	crash.topple(c)
+	crash.forget_later(c)

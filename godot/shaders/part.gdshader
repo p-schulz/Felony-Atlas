@@ -2,10 +2,16 @@
 shader_type spatial;
 render_mode diffuse_lambert, ambient_light_disabled;
 #include "light.gdshaderinc"
+#include "scaled.gdshaderinc"
+uniform bool boxed = false;        // the mesh is TrafficView.round_box
 uniform vec3 tint = vec3(1.0);
 uniform float rough = 0.8;
 uniform float metal = 0.0;
 
+void vertex() {
+	if (boxed) round_box(VERTEX, NORMAL, MODEL_MATRIX);
+	else NORMAL = unstretched(NORMAL, MODEL_MATRIX);
+}
 void fragment() {
 	if (lx_semantic > 0.5) { ALBEDO = vec3(0.0); SPECULAR = 0.0; EMISSION = to_output(COLOR.rgb); }
 	else {

@@ -17,7 +17,7 @@ Last updated: 2026-12-22.
 | 4 Gameplay | done |
 | 5 Input and platforms | written; desktop input and touch tested by script, gamepad logic never with a real pad |
 | 6 Runtime generation | done. No box selection on a map |
-| 7 Release and CI | workflow in place; Android releases with tags `android-v*` (building.md) |
+| 7 Release and CI | workflow in place; releases for one platform with tags `android-v*` and `linux-v*` (building.md) |
 
 ## Decisions (section 13 of the plan)
 
@@ -60,7 +60,7 @@ These were open. They are defaults, not verdicts; change them if you disagree.
   (`-- only=live`). Two of the three Overpass servers did not answer that day; the game went on to the third.
 - Night away from street lamps is nearly black in both editions. Next to lamps, dark areas are somewhat darker than
   in the original, whose bloom spreads wider.
-- Loading the full Stuttgart map takes 1.5 s headless, a frame of script and simulation 0.4 ms.
+- Loading the full Stuttgart map takes 0.95 s headless (4 cores, start of the game included), a frame of script and simulation 0.4 ms.
 
 ## Beyond the original: sound
 
@@ -114,6 +114,51 @@ These were open. They are defaults, not verdicts; change them if you disagree.
   strokes at high speed, a camera that shakes. Option "Comic effects" (`comic`) turns it all off and brings the plain banners back.
 - Font Bangers (SIL OFL, `assets/fonts`). Pictures: `tests/shot.tscn -- map=test-town comic=wasted|busted|words|title|fast out=...`
 
+## Beyond the original: smaller cars and people
+
+- Option "Cars and people" (`size`, percent): `Game.size` shrinks road vehicles and everyone on foot, collisions included; roads,
+  buildings, trams and trains keep their size. It works while playing (`Game.resize`). Saved cars are stored at full size.
+
+## Beyond the original: props that give way
+
+- Benches, tables, bins, dumpsters, crates, pallets, barrels, cones, planters, bicycles and racks, food stands, vending machines,
+  bollards, hydrants, post boxes, bus shelters, traffic lights: a vehicle pushes them, breaks them or, if it is too slow for a heavy
+  one, is stopped (`PROP_KINDS` in `core/src/world/loose.cpp`: mass, speed needed to move it, speed at which it breaks). Blasts work too.
+- They are recognised when a map loads, from its feature table; existing maps need no rebuild. `OsmLoose` moves the pieces with a small
+  solver of its own on the walk grid, `scripts/game/loose.gd` draws them. Pieces push back on cars and knock people down.
+- Trees, walls, fences and hedges stay solid. People walk through pieces. A saved world remembers that a prop is gone, not where its
+  pieces lay. Old pieces are cleared away out of sight.
+- `OsmMap.fix_props(true)` makes props solid as in the web edition; only the comparison with it uses that.
+- Pictures: `tests/gallery.tscn -- map=test-town ram=prop:bench,shelter out=...`
+
+## Beyond the original: real lights
+
+- `scripts/world/city_lights.gd`: a `SpotLight3D` per street lamp and headlight, an `OmniLight3D` per tail light, brake light and siren.
+- Setting `lighting`: `full` (Forward+ only) makes all lamps and up to 150 vehicles real; the four lamps next to the player and the
+  player's headlights cast shadows. `near` makes four lamps and two vehicles real and paints the others on the ground. Android and the web always use
+  `near`: their renderers allow eight lights per mesh, and a tile of the city is one mesh.
+- Halos, glare, shop neon and Christmas lights are still painted.
+
+## Beyond the original: two wheels
+
+- `motorcycle`, `bicycle`, `scooter` (e-scooter): specs in `PlayerBody.SPECS` (`lean`, `hold`: the knock in m/s that throws the rider,
+  `push`: how much of the speed counts against posts), shapes in `core/src/view/shapes.cpp`, riding poses in `core/src/world/ragdoll.cpp`.
+- They are parked on the pavement, one group in 50 m at most (`Main._park_two_wheelers`), the same ones for every start of a city.
+  7 % of the cars in the traffic are motorcycles, 9 % of the walkers ride e-scooters (options `motorcycles` and `scooters` of
+  `OsmTraffic.setup`; 0 by default, which keeps the comparison with the web edition exact).
+- `scripts/player/tumble.gd`: the player as a ragdoll for a moment, then up again. After a hard knock on two wheels, after jumping
+  off at speed, and when an e-scooter runs them over: the rider rings first, there is no damage, and 2.5 s of grace follow.
+- Riders of the traffic come off as ragdolls when rammed, shot at or robbed of their machine. A knocked-off e-scooter can be taken.
+- Bicycles and e-scooters have no radio and do not burn. Semantic view: Cityscapes classes motorcycle, bicycle (also e-scooters) and rider.
+- Picture: `tests/gallery.tscn -- map=test-town wheels out=...`
+
+## Beyond the original: contrast and colour
+
+- Options > Picture > Contrast and colour (page `look`), in a running game with the city visible above it. Contrast and saturation
+  work on the finished picture (`tone()` in `shaders/screen.gdshader`), also with Glow off.
+- "Sun and shade" (`shade`) takes light from the sky and gives a little more to the sun, by day only. 100 is the original; the default
+  is 170, because the colour grade by day adds haze and hid the shadows.
+
 ## Beyond the original: worlds that last
 
 - `scripts/game/save_game.gd`. A world is a city (map package), a seed and what happened there, one file in `user://worlds/`:
@@ -124,11 +169,66 @@ These were open. They are defaults, not verdicts; change them if you disagree.
 - Saved every 30 s, on opening the menu, on missions and jobs, on leaving, closing or losing the focus. `#map=` and `#place=` start a
   city without a world, which is not kept. A new thing to keep: `capture()` and `restore()`; use `get` with a default for older files.
 
+## Places, bicycle traffic, street races, German
+
+- **Places** (`scripts/game/places.gd`, `KINDS`): garages, gun shops, food, pharmacies, clothes, safe houses, race starts. They stand at the
+  matching shop signs, which `OsmMap.signs()` reads from the finished map, so existing maps need no rebuild. A city without a sign of a kind
+  gets a fixed spot instead. Prices are first guesses. State is kept with the world under `places` and `races`.
+- Paint or a new jacket ends the police's interest, unless they saw the player within the last two seconds or are near. A bought safe house
+  replaces the booth as the place to wake up.
+- **Bicycle traffic** (`traffic_sim.cpp`, section "cyclists"): `SimOptions::bicycles` per km of kerb lane, 0 by default, which leaves the web
+  parity untouched. Cyclists are vehicles outside the lanes' queues with a sideways offset probed on the ground: the painted cycle lane, a free
+  parking lane or the edge of the road. They do not use cycle paths that are separate from the road; those are not in the traffic graph.
+- **Street races** (`scripts/game/race.gd`): four starts per city, a fixed course each, rivals in the player's class of vehicle. A rival that
+  is wedged for long is put further down the street. No ghosts or time trials.
+- **Loading** (`World.load_map`): all cores read the tiles and make the meshes (`OsmMap.load_tile`), then fill the walk grid and the police
+  grid in strips; the result does not depend on the order. The web build has no threads and does the same in slices. Maps made in the game
+  get their minimap painted once; the picture stays next to the map as `<map>.fmap.minimap.png`.
+  `tests/loadtime.tscn` prints the time per step.
+- **German** (`lang/de.json`, `scripts/autoload/lang.gd`): the English text is the key. Vehicles in a text are placeholders, `{car}` in English,
+  `{der} {den} {dem} {ein} {einen}` in German. The test `german` lists what has no translation. What stays English: the recorded police radio
+  and the words on the neon signs.
+- **Surfaces** (`tools/paint-textures.py`, `shaders/surface.gdshaderinc`): the world no longer uses the web edition's canvas textures. A C++ painter
+  makes 84 layers at 1024 and 512 px (before: 104 at 512 and 256 px, with 3 m of a facade on 256 px; now 6 m on 1024 px) with the height in the
+  alpha channel. From the height the shader takes the relief, tells glass from wall and trim and lets water stand in joints. Variety comes from a
+  hash of each building in the vertex colour channel `CUSTOM0.a`: facade, wall colour, roof, lit rooms, shop windows where a shop sign hangs. Walls hold
+  whole bays, so no window is cut at a corner. Ground blends a clean and a worn layer over the city. Maps did not change, old worlds get the new look.
+  Desktop sheets are S3TC compressed: about 120 MB of graphics memory and as much on disk. Phones and browsers use half the size, uncompressed
+  (about 105 MB), without relief; Options > Picture > Textures switches. Not solved: parts of a building that stand inside another one keep their own look.
+
+## Models, animations, paramedics, particles
+
+- Vehicle bodies are sculpted meshes: saloon, hatchback, estate, SUV, coupe, van, bus, truck cab, tram front. `tools/build-models.py` builds them and their
+  painted sheets (`assets/models/vehicles.glb`, `assets/textures/bodies*.webp`, `core/src/view/models.inc`). Rail coaches, load beds, tanks and two-wheelers
+  are still boxes with the painted atlas, now with rounded edges (`shaders/scaled.gdshaderinc`).
+- Wheels roll and steer, bodies dip and lean on springs, indicators blink in tight turns (`AgentView::follow`). It is all derived from where a vehicle is, so the traffic simulation is untouched.
+- People: modelled heads, hands with thumbs, round joints. The legs go where the body goes (`Person.course`), so strafing and walking backwards look like it. Idle habits, jumping, kneeling; postures blend.
+- Controls: in the standard scheme the direction keys always mean directions on the screen. Touching the screen or a drifting stick no longer switches the scheme.
+- `scripts/game/medics.gd`: 25 % of dead pedestrians get an ambulance, 5 s after the death; none for 30 s after an arrival. In 24 tries on the test town 22 arrived within 45 s; the others gave up.
+- `scripts/game/particles.gd`, `shaders/particles.gdshader`: smoke, fire, sparks, scraps in one draw call. The shader moves them, the CPU writes each particle once.
+- Pictures: `tests/vehicles.tscn`, `tests/people.tscn -- medics=help|carry|drive`, `tests/effects.tscn -- what=blast|burn|ail|skid|molotov`.
+
+## Windows, grass, weather, road wear
+
+- **Windows** (`shaders/rooms.gdshaderinc`): a shader without memory that decides who is at home. Bays belong to flats of uneven width, flats
+  have a bedtime, rooms go on and off over the evening (`lx_hour`), stairs light all storeys at once, offices burn by the stretch. Behind the
+  glass is a box with a lamp, furniture and curtains, seen in the right perspective. Roller blinds by day as well.
+  Every building has its own width of a bay and height of a storey (`map_gd.cpp`), and bays are mirrored at random.
+- **Grass** (`OsmMap::verges`): one byte per metre says how far the grass is from where it ends, seen from above, so buildings and paths count.
+  The shader turns it to straw and then soil.
+- **Lanes** (`OsmMap::tracks`): red falls from the middle of a lane to 0 at 1.6 m; `wx_wear` makes wheel paths, oil, dust and worn paint of it,
+  `wx_bed` the ruts, banks and footprints in the snow. Drawn at every load, no longer a picture in the package.
+- **Rain and snow**: streaks are thin faces instead of lines, flakes ragged and blurred near the eye; puddles have depth, wind and splashes.
+- Pictures: `tests/gallery.tscn` with `stage=`, `busy=`, `eye=`, `doy=`, `hour=`.
+
 ## Not verified: needs a real machine
 
 Everything so far ran in a container without a graphics card. In this order:
 
-1. **Frame rate and look on a real GPU**, Forward+ on `stuttgart`, day, night, rain and snow. Compare side by side with
+0. **Cost of the new surfaces.** Up to six texture reads per pixel instead of one or two. Options > Picture > Textures > Plain takes the relief off.
+   The sculpted bodies have about 3,000 triangles each, and big smoke covers a lot of the screen; neither was measured on a GPU.
+1. **Frame rate and look on a real GPU**, Forward+ on `stuttgart`, day, night, rain and snow. Night first: with all lamps real it costs the most
+   (Options > Picture > Lamps > Nearest is the way out). Compare side by side with
    `web/play.html` (serve `web/` with any static server). The colour grade of the Compatibility renderer was
    matched by eye in software rendering.
 2. **Feel of the new things:** crash strength and spin, how far bodies fly, weapon damage, mission difficulty and time limits. All
@@ -152,4 +252,4 @@ Everything is on the branch `claude/blissful-mendel-yly3xq`. Start with:
 godot --headless --path godot res://tests/tests.tscn
 ```
 
-It should end with `330 checks, 0 failed`. Then open the editor, press F5 and go through the list above.
+It should end with `412 checks, 0 failed`. Then open the editor, press F5 and go through the list above.

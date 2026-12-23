@@ -15,53 +15,130 @@ uniform sampler2D wx_noise : filter_linear_mipmap, repeat_enable;
 uniform sampler2D wx_track : filter_linear_mipmap, repeat_disable, hint_default_black;
 
 float wx_hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-vec2 wx_ripple(vec2 p, float t) {
-	vec2 g = vec2(0.0);
+// Drops on the ground: the slope of their rings, and in z the splash itself.
+vec3 wx_ripple(vec2 p, float t) {
+	vec3 g = vec3(0.0);
 	for (int k = 0; k < 2; k++) {
 		vec2 q = p * (k == 0 ? 2.2 : 3.1) + float(k) * 17.3;
 		vec2 id = floor(q), f = fract(q) - 0.5;
-		float h = wx_hash(id + float(k) * 5.1);
+		float h = wx_hash(id + float(k) * 5.1), beat = t * 0.9 + h, ph = fract(beat);
+		id += floor(beat) * 7.0;                          // the next drop falls somewhere else
 		vec2 d = f - (vec2(wx_hash(id + 3.7), wx_hash(id + 9.1)) - 0.5) * 0.5;
-		float r = length(d), ph = fract(t * 0.9 + h), w = r - ph * 0.45;
+		float r = length(d), w = r - ph * 0.45;
 		float ring = sin(w * 40.0) * exp(-w * w * 400.0) * (1.0 - ph);
-		g += (r > 1e-4 ? d / r : vec2(0.0)) * ring;
+		g.xy += (r > 1e-4 ? d / r : vec2(0.0)) * ring;
+		float crown = r - 0.03 - ph * 0.5;
+		g.z += (exp(-r * r * 2500.0) + 0.5 * exp(-crown * crown * 6000.0)) * (1.0 - smoothstep(0.05, 0.2, ph));
 	}
 	return g;
 }
 
+// The snow as it lies: drifts, ruts where wheels run, banks beside them, footprints where people
+// walk. Returns its height (m); path: how deep in a rut, how close to the lane, how trodden.
+float wx_bed(vec2 p, float track, out vec3 path) {
+	float a = texture(wx_noise, p / 9.3).r, b = texture(wx_noise, p.yx / 2.1 + 0.3).r, c = texture(wx_noise, p / 0.55).r, h = 0.16 * a + 0.045 * b + 0.007 * c;
+	path = vec3(0.0);
+	if (track > 0.0) {
+		vec2 t = texture(wx_track, (p - wx_track_box.xy) * wx_track_box.z).rg;
+		// Red falls from 1 in the middle of a lane to 0 at 1.6 m.
+		float d = (1.0 - t.r) * 1.6 + (b - 0.5) * 0.22, on = smoothstep(0.03, 0.12, t.r) * track;
+		path.x = (1.0 - smoothstep(0.13, 0.36, abs(d - 0.74))) * on * smoothstep(0.12, 0.3, b + 0.25 * a);
+		path.y = smoothstep(0.0, 0.45, t.r) * track;
+		h += (0.05 * smoothstep(0.0, 0.1, t.r) * (1.0 - smoothstep(0.12, 0.34, t.r)) - 0.075 * path.x - 0.02 * path.y) * track;
+		path.z = smoothstep(0.1, 0.7, t.g) * track * (1.0 - path.y);
+		if (path.z > 0.01) {
+			vec2 q = vec2(p.x * 0.8 - p.y * 0.6, p.x * 0.6 + p.y * 0.8) * 1.9, id = floor(q);
+			vec2 f = fract(q) - 0.5 - 0.5 * (vec2(wx_hash(id + 1.3), wx_hash(id + 8.1)) - 0.5);
+			float w = 6.28 * wx_hash(id + 4.4);
+			f = vec2(f.x * cos(w) - f.y * sin(w), f.x * sin(w) + f.y * cos(w));
+			h -= 0.035 * (1.0 - smoothstep(0.6, 1.0, length(f / vec2(0.27, 0.12)))) * path.z + 0.012 * path.z;
+		}
+	}
+	return h;
+}
+
+// What traffic does to a road over the years: two dark, polished wheel paths in every lane, drops of
+// oil between them, dust and grit where nobody drives. on: 1 for the road, less for its markings.
+void wx_wear(inout vec3 albedo, inout float rough, vec2 p, float h, float on, bool paint) {
+	float a = texture(wx_noise, p / 23.0).r, b = texture(wx_noise, p.yx / 5.1 + 0.2).r, c = texture(wx_noise, p / 0.83).r;
+	float r = texture(wx_track, (p - wx_track_box.xy) * wx_track_box.z).r, d = (1.0 - r) * 1.6 + (b - 0.5) * 0.16, lane = smoothstep(0.02, 0.14, r) * on;
+	float wheel = exp(-pow((d - 0.76) / 0.3, 2.0)) * lane * (0.55 + 0.9 * a), oil = exp(-d * d / 0.09) * lane * smoothstep(0.38, 0.72, b * 0.65 + a * 0.45);
+	if (paint) {                   // tyres rub the paint away, grain by grain
+		float gone = smoothstep(0.42, 0.75, 0.75 * wheel + 0.35 * c + 0.25 * b);
+		albedo = mix(albedo * (1.0 - 0.22 * wheel), vec3(0.105, 0.106, 0.108), 0.75 * gone * lane);
+		return;
+	}
+	float dust = (1.0 - smoothstep(0.0, 0.3, r)) * on * smoothstep(0.25, 0.7, 0.6 * b + 0.45 * a);
+	albedo *= 1.0 - clamp(0.44 * wheel, 0.0, 0.55);
+	albedo *= 1.0 - 0.42 * oil - 0.5 * smoothstep(0.6, 0.78, c) * exp(-d * d / 0.16) * lane * smoothstep(0.35, 0.6, a);
+	albedo = mix(albedo, vec3(0.235, 0.205, 0.16) * (0.75 + 0.5 * c), 0.42 * dust * (1.15 - 0.6 * h));
+	rough = clamp(rough - 0.22 * wheel - 0.25 * oil + 0.05 * dust, 0.05, 1.0);
+}
+
 // k: how much it darkens when wet, puddle: puddles on flat parts, bias: fills earlier, snow:
-// how much settles, track: wheel tracks keep it slushy. up: how far the face looks up.
-// Returns (puddle, wetness) for wx_reflect.
+// how much settles, track: wheel tracks keep it slushy (below 0: something that moves). up: how
+// far the face looks up. Returns (puddle, wetness) for wx_reflect.
 vec2 wx_surface(inout vec3 albedo, inout float rough, inout float metal, inout vec3 n, vec3 pos, float up, float k, float puddle, float bias, float snow, float track) {
 	vec2 res = vec2(0.0), p = pos.xz;
+	float px = max(length(dFdx(pos)), length(dFdy(pos)));       // m per pixel
 	if (k > 0.0 && wx_wet + wx_puddle > 0.0005) {
 		float flat_k = smoothstep(0.9, 0.985, up);
 		float v = 0.7 * texture(wx_noise, p / 15.0).r + 0.3 * texture(wx_noise, vec2(p.x * 0.8 - p.y * 0.6, p.x * 0.6 + p.y * 0.8) / 5.5).r - bias;
 		float lev = wx_puddle * puddle, on = flat_k * step(0.0005, lev);
-		float pud = (1.0 - smoothstep(lev - 0.012, lev + 0.004, v)) * on;
-		float rim = (1.0 - smoothstep(lev, lev + 0.05, v)) * on;
+		float pud = (1.0 - smoothstep(lev - 0.016, lev + 0.004, v)) * on, deep = (1.0 - smoothstep(lev - 0.11, lev, v)) * on;
+		float rim = (1.0 - smoothstep(lev, lev + 0.09, v)) * on;
 		float w = clamp(max(wx_wet, rim) * k, 0.0, 1.0);
-		albedo *= mix(1.0, 0.58, w) * mix(1.0, 0.4, pud);
-		rough = mix(mix(rough, 0.32, w * 0.85), 0.03, pud);
+		// Deeper water hides more of the ground and turns murky.
+		albedo *= mix(1.0, 0.56, w) * mix(1.0, mix(0.72, 0.3, deep), pud);
+		albedo += vec3(0.010, 0.011, 0.009) * pud * deep;
+		rough = mix(mix(rough, 0.26 + 0.12 * v, w * 0.9), 0.045, pud);
+		if (pud > 0.01 && px < 0.08) {                          // the wind on the water
+			vec2 q = p / 1.7 + vec2(0.05, 0.03) * wx_time;
+			float a = texture(wx_noise, q).r;
+			n = normalize(n + vec3(texture(wx_noise, q + vec2(0.012, 0.0)).r - a, 0.0, texture(wx_noise, q + vec2(0.0, 0.012)).r - a) * pud * (0.12 + 0.35 * wx_rain));
+		}
 		float rip = wx_rain * (0.9 * pud + 0.25 * w * flat_k);
-		if (rip > 0.01) { vec2 g = wx_ripple(p, wx_time) * rip * 0.6; n = normalize(n + vec3(g.x, 0.0, g.y)); }
+		if (rip > 0.01 && px < 0.12) {
+			vec3 g = wx_ripple(p, wx_time) * (1.0 - smoothstep(0.04, 0.12, px));
+			n = normalize(n + vec3(g.x, 0.0, g.y) * rip * 0.6);
+			albedo += vec3(0.4, 0.42, 0.45) * min(g.z, 1.0) * wx_rain * w * smoothstep(0.6, 0.95, up);
+		}
 		res = vec2(pud, w);
 	}
 	if (wx_snow > 0.001 && snow > 0.0) {
 		float v = 0.6 * texture(wx_noise, p * 0.09).r + 0.4 * texture(wx_noise, p * 0.41).r;
-		float c = clamp(wx_snow * 1.45 - v * 0.6, 0.0, 1.0);
-		float s = smoothstep(0.04, 0.32, c) * smoothstep(0.3, 0.72, up) * snow;
-		if (track > 0.0) {
-			vec2 t2 = texture(wx_track, (p - wx_track_box.xy) * wx_track_box.z).rg;
-			float tr = max(t2.r, t2.g * 0.55) * track;         // wheel tracks, trodden footways
-			float sl = tr * smoothstep(0.02, 0.25, wx_snow);
-			albedo = mix(albedo, albedo * 0.62 + vec3(0.05, 0.055, 0.06), sl);
-			rough = mix(rough, 0.38, sl);
-			s *= 1.0 - tr * (0.93 - 0.25 * smoothstep(0.85, 1.0, wx_snow));
+		float c = clamp(wx_snow * 1.45 - v * 0.6 + bias * 1.5, 0.0, 1.0);
+		// Ragged where a face gets too steep to hold it.
+		float s = smoothstep(0.04, 0.32, c) * smoothstep(0.3, 0.72, up + (v - 0.5) * 0.7 * (1.0 - smoothstep(0.8, 0.97, up))) * snow;
+		vec3 path = vec3(0.0);
+		float h = track < 0.0 ? 0.1 : wx_bed(p, track, path), fresh = smoothstep(0.8, 1.0, wx_snow);
+		vec3 white = mix(vec3(0.62, 0.70, 0.84), vec3(0.90, 0.92, 0.95), smoothstep(0.03, 0.17, h));
+		if (path.y > 0.0) {
+			float some = smoothstep(0.02, 0.25, wx_snow);
+			vec3 slush = albedo * 0.5 + vec3(0.055, 0.057, 0.06);
+			float cut = path.x * (0.95 - 0.35 * fresh), thin = path.y * (0.38 - 0.3 * fresh) * smoothstep(0.35, 0.7, v + 0.15);
+			albedo = mix(albedo, slush, max(path.x, 0.6 * path.y) * some);
+			rough = mix(rough, 0.2, path.x * some);
+			res.y = max(res.y, 0.8 * path.x * some);
+			s *= 1.0 - max(cut, thin);
+			// What the wheels throw up makes it grey beside them.
+			white = mix(white, vec3(0.50, 0.47, 0.44), smoothstep(0.0, 0.3, path.y) * (0.5 - 0.35 * fresh) * (0.5 + v));
 		}
-		albedo = mix(albedo, vec3(0.85, 0.88, 0.93) * (0.92 + 0.08 * v), s);
-		rough = mix(rough, 0.82, s);
+		white = mix(white, white * vec3(0.80, 0.81, 0.84), 0.6 * path.z);
+		if (track >= 0.0 && px < 0.35) {
+			float e = max(0.05, px * 1.5), near = 1.0 - smoothstep(0.12, 0.35, px);
+			vec3 other;
+			vec2 g = vec2(wx_bed(p + vec2(e, 0.0), track, other), wx_bed(p + vec2(0.0, e), track, other)) - h;
+			n = normalize(n - vec3(g.x, 0.0, g.y) / e * 1.3 * s * near * smoothstep(0.5, 0.9, up));
+			// Crystals that catch the light.
+			vec2 id = floor(p * 38.0);
+			float r = wx_hash(id), spark = step(0.988, r) * (1.0 - smoothstep(0.012, 0.03, px)) * (0.5 + 0.5 * sin(wx_time * 1.3 + r * 9000.0));
+			white += spark * 0.9;
+		}
+		albedo = mix(albedo, white, s);
+		rough = mix(rough, 0.86, s);
 		metal *= 1.0 - s;
+		res *= 1.0 - s;
 	}
 	return res;
 }
@@ -73,5 +150,5 @@ vec3 wx_reflect(vec2 pw, vec3 n, vec3 view_world, vec3 pos) {
 	vec3 sky = up < 0.5 ? mix(wx_sky_h, wx_sky_m, up * 2.0) : mix(wx_sky_m, wx_sky_z, up * 2.0 - 1.0);
 	sky += wx_glow * (0.55 + 0.45 * (1.0 - up)) * (0.6 + 0.4 * wx_hash(floor(pos.xz * 0.12)));
 	float f = 0.06 + 0.94 * pow(1.0 - clamp(dot(n, view_world), 0.0, 1.0), 5.0);
-	return sky * f * (0.55 * pw.x + 0.1 * pw.y);
+	return sky * f * (0.75 * pw.x + 0.16 * pw.y);
 }

@@ -9,6 +9,7 @@
 #include "agents.h"
 #include "graph.h"
 #include "rail_sim.h"
+#include <functional>
 #include <memory>
 #include <string>
 
@@ -17,7 +18,8 @@ namespace osmcore {
 constexpr double DT = 0.1;
 
 struct VehicleType { double L0, L1, W, H, a, b, T, s0; };
-extern const VehicleType VEHICLE_TYPES[4];
+extern const VehicleType VEHICLE_TYPES[6];
+inline const VehicleType &vehicle_type(VType t) { return VEHICLE_TYPES[t == VType::Motorcycle ? 4 : t == VType::Bicycle ? 5 : int(t)]; }
 extern const uint32_t CAR_COLOURS[10];
 
 struct Vehicle : Body {
@@ -31,6 +33,7 @@ struct Vehicle : Body {
 	std::vector<Claim> held;
 	std::vector<Entry> ent;
 	const char *why = "";
+	double lat = 0, lat_to = 0;                 // to the right of the lane's middle: cyclists, and who passes them
 	AgentHandle *handle = nullptr;
 	Vehicle() = default;
 	Vehicle(const Vehicle &) = delete;
@@ -40,7 +43,7 @@ struct Vehicle : Body {
 };
 
 struct Walker;
-struct Seat : SeatSpot { Walker *occ = nullptr; int node = -1; bool band = false; };
+struct Seat : SeatSpot { Walker *occ = nullptr; int node = -1; bool band = false, broken = false; };
 struct Walker : Person {
 	int link = -1, dir = 1, last_cw = -1;
 	double q = 0, v = 1.3, off = 0, wait = 0, life = INF, age = 0, out = 0, last_cw_t = -99, stay = 0, fear = 0, fx = 0, fy = 0;
@@ -59,6 +62,11 @@ struct SimOptions {
 	bool jaywalk = true, vehicles = true, peds = true;
 	int max_vehicles = 1200, max_peds = 1500;
 	double focus_x = 0, focus_y = 0, focus_r = 0;
+	// Not in the reference, which has neither: the share of motorcycles among the cars and of
+	// e-scooters among the walkers.
+	double motorcycles = 0, scooters = 0;
+	double bicycles = 0;                        // cyclists per km of road side
+	double size = 1;                            // of road vehicles and people; what runs on rails keeps its own
 };
 
 class TrafficSim {
@@ -74,14 +82,19 @@ public:
 	std::vector<Walker *> peds;
 	std::vector<Obstacle> external;             // set by the game: the player, parked and police cars
 	std::unique_ptr<RailSim> rail;
+	std::vector<Vehicle *> bikes;               // those of the vehicles that are not in the lanes' queues
+	// Is this ground a cyclist can use at the level h of the road? Set by the game.
+	std::function<bool(double x, double y, double h)> rideable;
 
-	TrafficSim(const TrafficGraph &graph, const SimOptions &opts);
+	TrafficSim(const TrafficGraph &graph, const SimOptions &opts, std::function<bool(double, double, double)> ground = {});
 	~TrafficSim();
 	void reset();
 	int step(double dt_real);                   // advances in 0.1 s ticks; returns how many
 	void tick();
 	double alpha() const { return std::min(1.0, acc / DT); }
 	void set_focus(double x, double y, double r, double r_in = 0);
+	void close_seats(double x, double y, double r);        // a bench is gone: whoever sat there leaves
+	void set_size(double k);                    // resizes who is there and who comes
 	void reseed();                              // fill the network again (after the focus is lifted)
 	int head_state(const SignalHead &h) const { return h.ped ? p_state(h.ref) : v_state(h.ref); }
 	void remove_vehicle(Vehicle *v);
@@ -160,6 +173,15 @@ private:
 	void decide(Vehicle *v);
 	void move(Vehicle *v);
 	void pose(Vehicle *v);
+	double path_gap(const Vehicle *v, const Obstacle &b, double look, double side, double reach, std::vector<double> &pts) const;
+	// cyclists
+	std::vector<std::vector<float>> kerb;       // per path, every 3 m: how far right they ride
+	double bike_acc = 0;
+	double bike_lat(const Vehicle *v, double ahead);
+	void refill_bikes(bool seeding);
+	Vehicle *make_bike(int link, double s);
+	void decide_bike(Vehicle *v);
+	void pass_bikes(Vehicle *v, double look, double &gap, double &vl);
 	// pedestrians
 	void seed_peds();
 	Walker *new_walker();

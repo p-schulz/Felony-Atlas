@@ -239,6 +239,10 @@ lx_night={
 "type": "float",
 "value": 0.0
 }
+lx_hour={
+"type": "float",
+"value": 0.0
+}
 lx_semantic={
 "type": "float",
 "value": 0.0

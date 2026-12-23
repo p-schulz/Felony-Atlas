@@ -104,10 +104,11 @@ func word(text: String, at: Vector3, px: float, burst: Color, letters: Color) ->
 	return true
 ## A slanted line at the side: news, not a disaster.
 func stamp(text: String, color: Color) -> void:
-	_words.append({ "text": text.to_upper(), "at": null, "px": 46.0, "burst": color, "letters": PAPER, "t": 0.0, "life": 1.7, "turn": -0.12, "off": Vector2.ZERO, "seed": _rng.randi() })
+	_words.append({ "text": tr(text).to_upper(), "at": null, "px": 46.0, "burst": color, "letters": PAPER, "t": 0.0, "life": 1.7, "turn": -0.12, "off": Vector2.ZERO, "seed": _rng.randi() })
 ## Across the page, with a caption. kind "", "good", "bad", "wasted" or "busted".
 func splash(text: String, caption: String, kind: String) -> void:
-	_big = { "text": text.to_upper(), "caption": caption, "kind": kind, "t": 0.0, "life": maxf(3.0, caption.length() * 0.06), "seed": _rng.randi() }
+	caption = tr(caption)
+	_big = { "text": tr(text).to_upper(), "caption": caption, "kind": kind, "t": 0.0, "life": maxf(3.0, caption.length() * 0.06), "seed": _rng.randi() }
 	if kind != "": shake = maxf(shake, 0.4)
 
 func _screen(at: Vector3) -> Variant:
