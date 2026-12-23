@@ -18,6 +18,7 @@ func empty(c: CarBody) -> bool: return on() and needs(c) and left(c) <= 0.0
 func update(dt: float, keys: Intent) -> void:
 	var p := Game.player
 	if not on() or p.mode != PlayerBody.CAR or not needs(p.car): return
+	if Game.feats.on("petrol"): return
 	var before := left(p.car)
 	_left[p.car] = maxf(0.0, before - (p.speed() * (1.35 if keys.up else 0.8) + 0.5) * dt / RANGE[p.car.type])
 	if before > 0.12 and _left[p.car] <= 0.12: Bus.note.emit("The tank is nearly empty.")

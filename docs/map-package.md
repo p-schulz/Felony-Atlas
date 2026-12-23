@@ -28,7 +28,9 @@ frame (x, h, -y), which is also Godot's. The square is [-half, half]².
 Tiles are read by a small glTF reader in C++ (`godot/core/src/world/`), not by `GLTFDocument`: it needs
 the feature ids and merges all materials of a pass into one surface.
 
-The walk grid is not in the package. It is rebuilt from the meshes at load.
+The walk grid is not in the package. It is made from the meshes at the first visit and kept as `<map>.fmap.ground` next to the
+package (for the maps that ship with the game: in `user://ground/`). The file knows which package it belongs to and can be
+deleted at any time; `GROUND` in `map_package.gd` is its version, to be raised when the grid changes.
 
 Maps made in the game have no `minimap.png` inside. The game paints it at the first visit and keeps it next to the
 package as `<map>.fmap.minimap.png`; it can be deleted at any time. A `tracks.png` in older packages is ignored:

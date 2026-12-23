@@ -16,13 +16,14 @@ void MapData::set_features(const Json &j) {
 void MapData::load_graph(const Json &traffic) { has_traffic = !traffic.is_null() && graph.load(traffic) && !graph.paths.empty(); }
 
 void MapData::finish(const Json &o, const Json &traffic) {
-	grid.finish_meshes();
+	if (!surveyed) { grid.finish_meshes(); box_props(); }
 	const auto &P = o["points"].numbers();
 	for (size_t i = 0; i + 2 < P.size(); i += 3) grid.add_post(P[i], P[i + 1], P[i + 2]);
 	for (const Json &l : o["lines"].items) grid.add_barrier(l["pts"].numbers(), l["w"].number(), l["h"].number(NAN));
 	for (const Json &k : o["knock"].items) grid.knocks.push_back({ k["x"].number(), k["y"].number(), k["h"].number(), k["H"].number(), k["f"].integer(-1), k["lamp"].integer(-1), k["kind"].str });
 	grid.finish_objects();
-	finish_props();
+	static const int BIKE = prop_kind("bicycle"), SHELTER = prop_kind("shelter");
+	for (const Knock &k : loose) grid.add_knock(k, k.prop == BIKE || k.prop == SHELTER ? 0 : 0.7);
 	if (!has_traffic) load_graph(traffic);
 	for (size_t i = 0; i < graph.heads.size(); i++) {
 		const SignalHead &s = graph.heads[i];
@@ -56,7 +57,7 @@ void MapData::add_props(const MeshPart &p) {
 	}
 }
 // The smallest box round the corners of each prop, and its shape on the ground.
-void MapData::finish_props() {
+void MapData::box_props() {
 	static const int BIKE = prop_kind("bicycle"), SHELTER = prop_kind("shelter"), RACK = prop_kind("prop:bike_rack");
 	std::vector<int> order;
 	for (const auto &e : props) order.push_back(e.first);
@@ -89,7 +90,7 @@ void MapData::finish_props() {
 		for (Knock &k : list) if (k.prop == RACK && jhypot(k.x - b.x, k.y - b.y) < k.hl + 0.2) rack = &k;
 		if (rack) rack->more.push_back(b.feature); else list.push_back(b);
 	}
-	for (const Knock &k : list) grid.add_knock(k, k.prop == BIKE || k.prop == SHELTER ? 0 : 0.7);
+	loose = std::move(list);
 	props.clear();
 }
 

@@ -45,12 +45,14 @@ double seg_box_dist(double ax, double ay, double bx, double by, double l, double
 void WalkGrid::begin(double h) {
 	*this = WalkGrid();
 	half = h;
-	cell = std::max(1.0, half / 1000);        // 1 m cells up to 2 x 2 km
+	cell = std::max(1.0, half / 2048);        // 1 m cells up to 4 x 4 km
 	n = int(std::ceil((2 * half) / cell)) + 1;
+	obj_top.begin(size_t(n) * n, -FINF);      // coarse, for the police navigation grid only
+}
+void WalkGrid::begin_meshes() {
 	const size_t N = size_t(n) * n;
 	top.assign(N, FNAN); low.assign(N, FNAN); block.assign(N, -FINF);
-	ov_low.assign(N, FINF); ov_top.assign(N, -FINF);
-	obj_top.assign(N, -FINF);                 // coarse, for the police navigation grid only
+	over_low.assign(N, FINF); over_top.assign(N, -FINF);
 	st_sum.assign(N, 0); st_cnt.assign(N, 0);
 	pass.assign(N, 0); water.assign(N, FNAN); paved.assign(N, 0); foot_only.assign(N, 0);
 }
@@ -102,8 +104,8 @@ void WalkGrid::raster(const MeshPart &m, Mode mode, const std::vector<FeatureInf
 					if (!(h <= top[k])) top[k] = float(h);
 					if (!(h >= low[k])) low[k] = float(h);
 				} else if (under == under) {
-					if (h > ov_top[k]) ov_top[k] = float(h);
-					if (under < ov_low[k]) ov_low[k] = float(under);
+					if (h > over_top[k]) over_top[k] = float(h);
+					if (under < over_low[k]) over_low[k] = float(under);
 				} else if (h > block[k]) block[k] = float(h);
 			}
 		}
@@ -158,8 +160,8 @@ void WalkGrid::finish_meshes() {
 		if (!pass[k] || !(block[k] > -FINF) || block[k] >= SOLID) continue;
 		const double g = std::isnan(low[k]) ? top[k] : low[k];
 		if (std::isnan(g)) continue;
-		ov_top[k] = std::max(ov_top[k], block[k]);
-		ov_low[k] = float(std::min(double(ov_low[k]), g + 3));
+		over_top[k] = std::max(over_top[k], block[k]);
+		over_low[k] = float(std::min(double(over_low[k]), g + 3));
 		block[k] = -FINF;
 	}
 	// Water without a deck above it (bridges keep their surface) is out of bounds.
@@ -173,6 +175,7 @@ void WalkGrid::finish_meshes() {
 		if (open) block[k] = SOLID;
 	}
 	pass = {}; water = {};
+	ov_low.take(over_low, FINF); ov_top.take(over_top, -FINF);
 }
 
 void WalkGrid::add_barrier(const std::vector<double> &pts, double w, double h) { bars.push_back({ pts, w, h }); }
@@ -196,7 +199,7 @@ void WalkGrid::finish_objects() {
 			const int k = idx(xx, yy);
 			if (k < 0 || foot_only[k]) continue;                   // roof stairs stay passable
 			const double g = std::isnan(low[k]) ? top[k] : low[k];
-			obj_top[k] = std::isnan(h) || std::isnan(g) ? SOLID : float(std::max(double(obj_top[k]), g + h));
+			obj_top.set(size_t(k), std::isnan(h) || std::isnan(g) ? SOLID : float(std::max(double(obj_top[k]), g + h)));
 		}
 	};
 	for (const Post &p : posts) mark(p.x, p.y, p.r, NAN);

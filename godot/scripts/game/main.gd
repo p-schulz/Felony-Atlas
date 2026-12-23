@@ -126,6 +126,11 @@ func _ready() -> void:
 	menu.play.connect(play)
 	menu.play_world.connect(play_world)
 	menu.leave.connect(to_title)
+	menu.locate.connect(func(done: Callable) -> void:
+		menu.visible = false
+		hud.visible = false; touch.set_active(false)
+		Game.pad_active = pad.active
+		city.open(func(at: Vector2) -> void: menu.visible = true; done.call(at)))
 	menu.visibility_changed.connect(_menu_shown)
 	Input.emulate_mouse_from_touch = true
 	touch.action.connect(_action)
@@ -172,12 +177,19 @@ func play_world(id: String) -> void:
 ## Into a city; without options nothing of it is kept.
 func play(file: String, options := {}) -> void:
 	Game.running = false
-	if file == "" or not await world.load_map(file): menu.failed("This map package cannot be read."); return
+	if file == "" or not await world.load_map(file, _where(options)): menu.failed("This map package cannot be read."); return
 	start(options)
 	menu.visible = false
 	_menu_shown()
 	_start = Vector2(Game.player.x, Game.player.y)
 	print("Playing ", world.package.manifest.title)
+
+## Where the player will be: the streets there are loaded first.
+static func _where(options: Dictionary) -> Vector2:
+	var p: Dictionary = options.get("state", {}).get("player", {})
+	if p: return Vector2(p.x, p.y)
+	var home: Array = options.get("head", {}).get("home", [])
+	return Vector2(home[0], home[1]) if home else Vector2.ZERO
 
 ## The game stands still while the menu is open.
 func _menu_shown() -> void:
@@ -229,6 +241,7 @@ func start(options := {}) -> void:
 	Game.route = Route.new()
 	Game.ride = Ride.new()
 	Game.news = News.new()
+	Game.beat.clear(); Game.beat = Beat.new()
 	Game.war = War.new(); Game.crew = Crew.new(); Game.endless = Endless.new(); Game.heist = Heist.new()
 	Game.goods = Goods.new(); Game.fuel = Fuel.new()
 	Game.weapons.reset()
@@ -302,12 +315,13 @@ func start(options := {}) -> void:
 	Game.classic = Classic.new()
 	Game.medics = Medics.new()
 	Game.classic.respawned.connect(func() -> void: if Game.jobs.job.get("kind", "") == "story": Game.jobs.fail("You were stopped."))
+	Game.classic.respawned.connect(func() -> void: Game.beat.end())
 	Game.classic.respawned.connect(spawn_car_near)
 	cam_h = 40.0; _look = Vector2.ZERO; zoom = 1.0
 	_district = -2; _district_new = -2
 	spawn_car_near()
 	hud.dialog.clear()
-	Game.jobs.announce()
+	Game.jobs.announce(s.get_value("classic") and not state.has("player"))
 	if s.get_value("classic") and not state.has("player"): Game.classic.set_enabled(true)
 	Game.save.restore(state)
 	hud.toast.clear()
@@ -463,7 +477,9 @@ func _action(a: String) -> void:
 		"camera": Settings.put("camera", "follow" if tilt and not follow else ("above" if tilt else "tilt"))        # one button for all three
 		"semantic": world.set_semantic(not world.semantic); _apply_screen()
 		"duty":
-			if Game.magic.on() and Game.player.mode == PlayerBody.FOOT and not Game.duty.on(): Game.magic.call_sleigh()
+			if Game.magic.on() and Game.player.mode == PlayerBody.FOOT and not Game.duty.on() and not Game.beat.on: Game.magic.call_sleigh()
+			elif Game.beat.on: Game.beat.end()
+			elif Game.beat.sworn and Game.player.car and Game.player.car.police and Duty.of(Game.player.car) == "police" and Game.classic.on: Game.beat.start()
 			else: Game.duty.toggle()
 		"map":
 			if menu.visible or Game.classic.frozen(): return
@@ -480,7 +496,10 @@ func _action(a: String) -> void:
 		"weather": world.weather.set_preset(world.weather.next_preset()); Bus.note.emit(world.weather.STATES[world.weather.state].label if world.weather.preset != "cycle" else "Changing weather")
 		"horn":
 			if Game.feats.on("clear") and Game.player.mode == PlayerBody.CAR: _part_the_sea()
-			if Game.player.mode == PlayerBody.CAR and not Game.classic.frozen() and not Game.player.car.wreck: Game.sound.horn(Game.player.car); Game.trailers.horn()
+			if Game.player.mode == PlayerBody.CAR and not Game.classic.frozen() and not Game.player.car.wreck:
+				if Game.beat.siren(): return
+				Game.sound.horn(Game.player.car); Game.trailers.horn()
+				if Game.feats.on("bluelight"): Game.player.car.siren = not Game.player.car.siren
 		"radio": Game.radio.switch()
 		"weapon_next", "weapon_prev":
 			var by := 1 if a == "weapon_next" else -1
@@ -865,7 +884,7 @@ func advance(dt: float, input: Intent) -> void:
 			var phone := Game.jobs.state == "ringing" and Game.jobs.near_booth()
 			var car := p.mode == PlayerBody.CAR
 			var door := not Game.places.here().is_empty()
-			touch.sync(car, "Exit" if car else ("Answer" if phone else "Enter"), car or phone or door or nearest_vehicle() != null or Game.ride.near() != 0 or not Game.sights.here().is_empty() or not Game.below.near().is_empty(), k.on, car and p.car.type == "tank", flying(), Duty.of(p.car) != "" or Game.duty.on() or Game.magic.on() and not car)
+			touch.sync(car, "Exit" if car else ("Answer" if phone else "Enter"), car or phone or door or nearest_vehicle() != null or Game.ride.near() != 0 or not Game.sights.here().is_empty() or not Game.below.near().is_empty(), k.on, car and p.car.type == "tank", flying(), Duty.of(p.car) != "" or Game.duty.on() or Game.beat.on or Game.magic.on() and not car)
 	_arrow()
 
 func _draw_agents() -> void:
@@ -925,6 +944,7 @@ func _camera(dt: float) -> void:
 	var radius: int = Settings.get_value("traffic_radius")
 	if Game.traffic and radius > 0: Game.traffic.set_focus(x, y, radius, r)
 	world.sun.directional_shadow_max_distance = (cam_h + up) * (1.6 if tilt else 1.1) + 25.0
+	world.follow(dt)
 	world.update_lights()
 
 ## Where the top of the screen points, and how steep the view has to be.

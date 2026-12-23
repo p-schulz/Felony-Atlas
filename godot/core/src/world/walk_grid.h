@@ -45,19 +45,38 @@ struct Shape {
 	uint32_t q = 0;
 };
 
+// A layer where most cells say the same: runs of 16 cells, only those kept that say something.
+class Sparse {
+public:
+	float none = 0;
+	std::vector<uint32_t> at;              // per run: 0, or 1 + its place in the pool
+	std::vector<float> pool;
+	void begin(size_t cells, float v) { none = v; at.assign((cells + 15) / 16, 0); pool.clear(); }
+	float operator[](size_t k) const { const uint32_t r = at[k >> 4]; return r ? pool[size_t(r - 1) * 16 + (k & 15)] : none; }
+	void set(size_t k, float v) {
+		uint32_t &r = at[k >> 4];
+		if (!r) { if (v == none) return; pool.resize(pool.size() + 16, none); r = uint32_t(pool.size() / 16); }
+		pool[size_t(r - 1) * 16 + (k & 15)] = v;
+	}
+	void take(std::vector<float> &all, float v) { begin(all.size(), v); for (size_t k = 0; k < all.size(); k++) if (all[k] != v) set(k, all[k]); all = {}; }
+};
+
 class WalkGrid {
 public:
 	double half = 0, cell = 1;
 	Below below;                           // answers for everything under Below::EDGE
 	int n = 0;
-	std::vector<float> top, low, block, ov_low, ov_top, obj_top;
+	std::vector<float> top, low, block;
+	std::vector<float> over_low, over_top; // the first two, while the meshes come in
+	Sparse ov_low, ov_top, obj_top;        // what hangs over the ground, what stands on it
 	std::vector<uint8_t> paved, foot_only;
 	std::vector<uint8_t> wet;              // 1 open water, 2 water under a bridge
 	double level = 0;                      // of the water
 	std::vector<Knock> knocks;
 	std::vector<Fallen> fallen;            // knocked down since the game last looked
 
-	void begin(double half);
+	void begin(double half);               // then meshes, or layers that were kept
+	void begin_meshes();
 	// Only the rows row0 to row1 - 1: threads may fill different rows at the same time.
 	void add_mesh(const MeshPart &m, const std::vector<FeatureInfo> &features, int row0 = 0, int row1 = 1 << 30);
 	void finish_meshes();

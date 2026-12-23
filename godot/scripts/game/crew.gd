@@ -16,6 +16,7 @@ class Mate:
 	var stay := false
 	var cool := 1.0
 	var hp := 6
+	var partner := false           # from the police: not on the payroll
 
 var list: Array[Mate] = []
 var _day := -1
@@ -49,6 +50,18 @@ func _place(m: Mate) -> void:
 		m.unit.officer.place(at.x, at.y, at.z, p.yaw)
 		if m.unit not in Game.classic.others: Game.classic.others.append(m.unit)
 	m.aboard = false
+## A colleague for one shift; their name.
+func partner(uniform: int) -> String:
+	var used := list.map(func(m: Mate) -> String: return m.name)
+	var ok := NAMES.filter(func(n: String) -> bool: return n not in used)
+	var m := Mate.new()
+	m.name = ok[randi() % ok.size()]; m.partner = true
+	list.append(m); _place(m)
+	m.unit.officer.id = -7900 - randi() % 90; m.unit.officer.shirt_hex = uniform; m.unit.gun = "pistol"
+	Bus.note.emit(Lang.t("%s rides with you today.") % m.name)
+	return m.name
+func dismiss(who: String) -> void:
+	for m: Mate in list.duplicate(): if m.partner and m.name == who: Game.classic.others.erase(m.unit); list.erase(m)
 static func seats(c: CarBody) -> int: return { "car": 3, "van": 2, "truck": 1, "bus": 9, "motorcycle": 1, "speedboat": 3 }.get(c.type, 0)
 func update(dt: float) -> void:
 	var p := Game.player
@@ -57,6 +70,7 @@ func update(dt: float) -> void:
 	if Game.world.day != _day:
 		_day = Game.world.day
 		for m: Mate in list.duplicate():
+			if m.partner: continue
 			if Game.money >= WAGE: Game.money -= WAGE
 			else: Bus.note.emit(Lang.t("%s does not work for free and leaves.") % m.name); k.others.erase(m.unit); list.erase(m)
 	var here := Vector2(p.x, p.y)
@@ -93,6 +107,7 @@ func _shoot(m: Mate, at: Vector2, h: float, _dt: float) -> bool:
 	for u: Classic.Unit in k.others + (k.police if k.level() >= 3 or k.fired < 3.0 and k.level() > 0 else [] as Array[Classic.Unit]):
 		if u.side_of in Classic.CIVIL or u.side_of == "race" or u.side_of == "guards" and not u.awake: continue
 		if u.officer and u.side_of != "" and not u.awake: continue
+		if u.car and u.side_of == "target" and not Game.beat.hot(u): continue
 		var q := Vector2(u.officer.x, u.officer.y) if u.officer else Vector2(u.car.x, u.car.y)
 		var d := q.distance_to(at)
 		if d < best and Game.map.nav_clear(at.x, at.y, q.x, q.y): best = d; foe = u
@@ -133,7 +148,7 @@ func use() -> bool:
 	Game.places._at = { "x": p.x, "y": p.y, "kind": "crew", "id": "crew" }
 	Game.places._ask(Lang.t(Game.story.data.factions[f].name), [[Lang.t("Hire someone") + " · " + Places.price(HIRE), func() -> void: hire()]] as Array[Array], Lang.t("They shoot, they ride along, they want %s every morning.") % Game.money_text(WAGE))
 	return true
-func capture() -> Array: return list.map(func(m: Mate) -> Dictionary: return { "name": m.name, "hp": m.hp })
+func capture() -> Array: return list.filter(func(m: Mate) -> bool: return not m.partner).map(func(m: Mate) -> Dictionary: return { "name": m.name, "hp": m.hp })
 func restore(s: Array) -> void:
 	for q: Dictionary in s:
 		var m := Mate.new()

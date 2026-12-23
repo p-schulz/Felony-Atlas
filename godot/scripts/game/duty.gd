@@ -115,8 +115,9 @@ func toggle() -> void:
 	var what := of(p.car) if p.mode == PlayerBody.CAR else ""
 	if what == "": Bus.note.emit("That takes a taxi, an ambulance, a police car or a fire engine."); return
 	if not Game.classic.on: Bus.note.emit("In classic mode only."); return
-	if Game.jobs.state == "active": Bus.note.emit("One job at a time."); return
+	if Game.jobs.state == "active" and not Game.story.wants("work"): Bus.note.emit("One job at a time."); return
 	if Game.classic.level() > 0: Bus.note.emit("Not with the police behind you."); return
+	Game.story.lend()
 	kind = what; car = p.car; streak = 0; _off = 0.0
 	if not _next(): kind = ""; car = null; Bus.note.emit("Nothing to do right now."); return
 	Bus.banner.emit(tr(NAMES[kind]), tr({ "taxi": "Pick them up, bring them there, spare the lamp posts", "medic": "To the hospital before it is too late", "police": "Stop the wanted driver", "fire": "Fire button: water" }[kind]), "")

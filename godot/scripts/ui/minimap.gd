@@ -82,8 +82,7 @@ func _draw() -> void:
 	if hunter:
 		var d := Vector2(hunter.car.x - p.x, p.y - hunter.car.y) * s
 		_heli((c + d.limit_length(R - 9.0).rotated(turn)), Color("8d939a") if hunter.leaving else Color("ff3b3b") if blink else Color("5b8bff"))
-	for i in Game.parked.size():
-		var v := Game.parked.at(i)
+	for v in Game.parked.of(["speedboat", "rowboat", "heli"]):
 		if Boats.is_boat(v.type) and not v.wreck:
 			var d := (Vector2(v.x - p.x, p.y - v.y) * s).rotated(turn)
 			if d.length() < R - 7.0:

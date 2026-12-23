@@ -113,18 +113,15 @@ func update(dt: float) -> void:
 			var d := (q.x - p.x) * (q.x - p.x) + (q.y - p.y) * (q.y - p.y)
 			if d < best: best = d; landing = Vector2(q.x, q.y)
 	# Wrecks on the water go under once they have burnt for a while.
-	for i in range(Game.parked.size() - 1, -1, -1):
-		var c := Game.parked.at(i)
-		if not c.wreck or c.h > 0.6 or c.smoke > Classic.WRECK_BURNS - 6.0 or not Game.map.wet(c.x, c.y): continue
+	for c in Game.parked.wrecks():
+		if c.h > 0.6 or c.smoke > Classic.WRECK_BURNS - 6.0 or not Game.map.wet(c.x, c.y): continue
 		c.place(c.x, c.y, c.h - dt * 0.22, c.yaw, lerpf(c.pitch, 0.35 if is_boat(c.type) else -0.2, dt * 0.4))
 		if randf() < dt * 6.0: Game.fx.bubbles(c.x, c.y, c.L * 0.4)
 		if c.h < -c.H - 0.4: Game.parked.erase(c); Game.classic.smoking.erase(c)
 func draw(dt: float) -> void:
 	var p := Game.player
 	var now := {}
-	for i in Game.parked.size():
-		var c := Game.parked.at(i)
-		if is_boat(c.type): now[c] = true
+	for c in Game.parked.of(["speedboat", "rowboat"]): now[c] = true
 	if aboard(): now[p.car] = true
 	for c: CarBody in _views.keys(): if not now.has(c): _views[c].queue_free(); _views.erase(c)
 	for c: CarBody in now:

@@ -1,9 +1,20 @@
 # Building and testing
 
 Prebuilt libraries for Linux, Windows and the web are in `godot/bin/`. With Godot **4.8 stable** you can open
-`godot/project.godot` on Linux or Windows and press F5; nothing needs compiling.
-macOS and Android libraries come from CI (artifacts `core-macos`, `core-android`; put the files in `godot/bin/`)
+`godot/project.godot` on Linux, Windows or macOS and press F5; nothing needs compiling.
+The macOS library there was built by CI (artifact `core-macos`); the Android one comes from CI as well (`core-android`; put the files in `godot/bin/`)
 or from the commands below.
+
+## On a Mac
+
+The library in `godot/bin/` must match the C++ sources. If the editor reports unknown types such as `CarBody`, it does not. This
+builds it; it needs only the command line tools of Xcode (`xcode-select --install`). Close Godot first:
+
+```bash
+tools/build-macos.sh
+```
+
+`tools/build-macos.sh editor` builds only what the editor needs. `tools/build-macos.sh app` also exports the game to `build/macos/`.
 
 ## The extension (C++)
 

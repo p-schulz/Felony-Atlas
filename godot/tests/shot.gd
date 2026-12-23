@@ -6,6 +6,7 @@ extends Node
 func _ready() -> void:
 	Settings.volatile = true
 	SaveGame.dir = "user://test-worlds/"
+	Custom.dir = "user://test-missions/"
 	var a := {}
 	for s in OS.get_cmdline_user_args(): a[s.get_slice("=", 0)] = s.get_slice("=", 1) if "=" in s else "1"
 	Lang.apply(a.get("lang", "en"))
@@ -86,6 +87,14 @@ func _ready() -> void:
 		var q := Game.stunts.ramps[int(a.get("n", "0"))]
 		var u := Vector2.from_angle(q.yaw)
 		p.enter(Game.new_car("car", q.x - u.x * 12.0, q.y - u.y * 12.0, q.h, q.yaw, 0xb3202a, -90)); p.vx = u.x * 19.0; p.vy = u.y * 19.0
+	if stage == "stop":
+		var b := Game.beat
+		b.sworn = true; b.merit = 8; b.start(); b.next("stop"); b._tale = 8
+		var o := b.one.car
+		b.one.halt = true; b.phase = "window"
+		var c := Game.new_car("car", o.x - cos(o.yaw) * 8.0, o.y - sin(o.yaw) * 8.0, o.h, o.yaw, 0xeef0f2, -91)
+		c.police = true; c.siren = true; c.hp = 340.0; Game.parked.add(c)
+		p.stand(o.x - sin(o.yaw) * 1.8, o.y + cos(o.yaw) * 1.8, o.h, o.yaw - PI / 2)
 	if stage == "rob":
 		var q := Game.places.nearest(a.get("shop", "food"))
 		p.stand(q.x + cos(q.yaw) * 2.5, q.y + sin(q.yaw) * 2.5, q.h, q.yaw + PI); Game.holdup.luck = 0.0; Game.holdup.start(q)
@@ -237,6 +246,12 @@ func _ready() -> void:
 		if a.city != "1": main.city.k *= float(a.city)
 	if a.has("menu"):
 		main.menu.open()
+		if a.menu in ["missions", "mission", "step"]:
+			for q in Custom.list(): Custom.remove(q)
+			var m := Custom.fresh()
+			m.title = "The Mayor's Umbrella"; m.steps = [Custom.step("go"), Custom.step("steal"), Custom.step("deliver"), Custom.step("take_out"), Custom.step("lose_heat")]
+			m.steps[2].place = "bank"; m.intro = [["dispatch", "He left it {at}. It is raining."]]
+			Custom.write(m); main.menu.missions.m = m; main.menu.missions.at = int(a.get("n", "3"))
 		if a.menu != "1": main.menu._go(a.menu)
 	await _save(a.get("out", "/tmp/shot.png"))
 

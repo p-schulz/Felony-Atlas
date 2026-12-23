@@ -125,9 +125,7 @@ func update(dt: float) -> void:
 func draw() -> void:
 	var now := {}
 	if on: now[on] = true
-	for i in Game.parked.size():
-		var c := Game.parked.at(i)
-		if is_trailer(c.type): now[c] = true
+	for c in Game.parked.of(["trailer", "caravan"]): now[c] = true
 	for c: CarBody in _views.keys(): if not now.has(c): _views[c].queue_free(); _views.erase(c)
 	for c: CarBody in now:
 		if not is_trailer(c.type): continue

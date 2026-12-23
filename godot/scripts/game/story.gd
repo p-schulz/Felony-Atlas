@@ -1,6 +1,6 @@
 class_name Story
 ## Plays story/story.json: characters call at the booth, their missions run as jobs with steps of
-## the types go, steal, deliver, wreck, chase, take_out, survive, lose_heat and choice. Places are
+## the types go, steal, deliver, wreck, chase, take_out, survive, hold, lose_heat, do and choice. Places are
 ## picked in whatever city is loaded. What a mission needs: `needs` and `unless` (missions, flags),
 ## `min` and `max` (standing with factions, -10 to 10; odd jobs raise it). Progress is kept with the world.
 
@@ -9,6 +9,12 @@ const COLORS := { "pickup": Jobs.PICKUP, "drop": Jobs.DROP, "check": Jobs.CHECK,
 
 const ODD := { "parcel": "couriers", "car": "garage", "run": "ring" }   # whom an odd job pleases
 
+## What a step of the type "do" waits for: the events (Feats.note) that count. The empty ones are looked at directly.
+const DO := { "enter": [], "leave": [], "speed": [], "marker": [], "arrive": [], "work": ["taxi", "service"], "rob": ["robber"], "photo": ["photo"], "stunt": ["stunt"], "package": ["package"], "sight": ["sight"] }
+## Keys in texts, as they are called on the keyboard, on the touch screen and on a controller.
+const KEYS := { "{use}": ["E", "Enter", "Y"], "{fire}": ["the left mouse button", "Fire", "RT"], "{map}": ["M", "Map", "D-pad left"], "{work}": ["Caps Lock", "Work", "RB"], "{arms}": ["the middle mouse button", "Arms", "LB"],
+	"{walk}": ["W, A, S and D", "the left half of the screen", "the left stick"], "{run}": ["Shift", "the stick pushed all the way", "the stick pushed all the way"], "{jump}": ["Space", "Jump", "A"] }
+
 static var data := {}
 var done := {}                     # missions and flags
 var rep := {}
@@ -16,6 +22,8 @@ var asking := {}                   # { text, options: [String], pick: Callable, 
 var _foes: Array[Classic.Unit] = []
 var _drop := Vector3.ZERO          # where something was left to pick up
 var _tail := 0.0
+var _held := {}                    # the job that waits while the player works a shift for it
+var _next_lesson := 0.0            # s until the next one is offered
 
 func _init() -> void:
 	if data.is_empty(): data = JSON.parse_string(FileAccess.get_file_as_string(FILE))
@@ -27,7 +35,7 @@ func forget() -> void:
 	for f: String in rep: rep[f] = 0
 	_save()
 ## Missions told so far.
-func told() -> int: return data.missions.filter(func(m: Dictionary) -> bool: return done.has(m.id)).size()
+func told() -> int: return data.missions.filter(func(m: Dictionary) -> bool: return done.has(m.id) and not m.has("lesson")).size()
 static func character(who: String) -> Array:
 	if data.is_empty(): data = JSON.parse_string(FileAccess.get_file_as_string(FILE))
 	var c: Dictionary = data.characters.get(who, {})
@@ -40,6 +48,10 @@ func available() -> Array[Dictionary]:
 	return out
 func _due(m: Dictionary) -> bool:
 	return not done.has(m.id) and m.needs.all(func(n: String) -> bool: return done.has(n)) and not m.get("unless", []).any(func(n: String) -> bool: return done.has(n))
+## Rosa's lessons come one after the other and stop when the story is well under way.
+func lesson() -> Dictionary:
+	for m in available(): if m.get("lesson", false): return m
+	return {}
 ## The factions whose opinion of the player stands in the way of a mission.
 func lacks(m: Dictionary) -> Array[String]:
 	var out: Array[String] = []
@@ -74,20 +86,28 @@ func pick_up() -> void:
 	var list := available() if Game.classic.on else [] as Array[Dictionary]
 	var wish := favour() if Game.classic.on else {}
 	var more := Game.classic.on and Game.jobs.done >= 1
-	if list.is_empty() and wish.is_empty() and not more: Game.jobs.answer(); return
-	# The main story first, so that side missions cannot crowd it out.
+	if list.is_empty() and wish.is_empty() and not more and not Custom.any(): Game.jobs.answer(); return
+	var own := Custom.offered() if Game.classic.on else [] as Array[Dictionary]
+	# The lesson, then the main story, so that side missions cannot crowd it out.
 	var main := list.filter(func(m: Dictionary) -> bool: return not m.get("optional", false))
-	list = (main + list.filter(func(m: Dictionary) -> bool: return m.get("optional", false))).slice(0, 3)
-	var names: Array = list.map(func(m: Dictionary) -> String: return "%s: %s" % [tr(character(m.giver)[0]), tr(m.title)])
+	list = (list.filter(func(m: Dictionary) -> bool: return m.get("lesson", false)) + main + list.filter(func(m: Dictionary) -> bool: return m.get("optional", false) and not m.get("lesson", false))).slice(0, 2 if own else 3)
+	var names: Array = list.map(func(m: Dictionary) -> String: return "%s: %s" % [tr(character(m.giver)[0]), tr(m.title)] + (" · " + tr("first steps") if m.get("lesson", false) else ""))
 	if wish: names.append(tr("Odd job for %s · standing %d of %d for \"%s\"") % [tr(data.factions[wish.f].name), rep[wish.f], int(wish.m.min[wish.f]), tr(wish.m.title)])
 	var m := {}
 	if more: m = Game.endless.make(); names.append("%s: %s" % [tr(character(m.giver)[0]), tr(m.title)] + " · " + Game.money_text(m.reward))
+	var at_own := names.size() if own else -1
+	if own: names.append(tr("Your missions (%d)") % own.size() if own.size() > 1 else tr("Yours: %s") % own[0].title)
 	names.append("Odd jobs")
 	ask("Who is calling?", names, func(i: int) -> void:
 		if i < list.size(): start(list[i])
-		elif more and i == names.size() - 2: start(m)
+		elif i == at_own: _own(own)
+		elif more and i == names.size() - (3 if own else 2): start(m)
 		else: Game.jobs.answer(wish.kind if wish and i == list.size() else ""), true)
 	asking.sub = standing()
+func _own(list: Array[Dictionary]) -> void:
+	if list.size() == 1: start(list[0]); return
+	list = list.slice(0, 6)
+	ask("Which one?", list.map(func(m: Dictionary) -> String: return m.title), func(i: int) -> void: start(list[i]), true)
 func ask(text: String, options: Array, pick: Callable, phone := false) -> void:
 	asking = { "text": text, "options": options, "pick": pick, "phone": phone, "at": 0 }
 func choose(i: int) -> void:
@@ -108,12 +128,13 @@ func start(m: Dictionary, now := false) -> bool:
 	var first: Dictionary = j.job.steps[0]
 	if not _begin(first): j.job = {}; Bus.note.emit("The line went dead. Try again."); return false
 	j.count += 1; j.state = "active"
-	Bus.banner.emit(m.title, tr(character(m.giver)[0]) if m.has("gen") else tr("Act %d · %s") % [m.act, tr(data.acts[int(m.act) - 1])], "")
+	Bus.banner.emit(m.title, tr(character(m.giver)[0]) if m.has("gen") else tr("First steps") if m.has("lesson") else tr("Act %d · %s") % [m.act, tr(data.acts[int(m.act) - 1])], "")
 	_say(m.intro, first, true)
 	return true
 func _fill(t: String, s: Dictionary) -> String:
 	var out := tr(t)
 	if "{at}" in out: out = out.replace("{at}", Game.jobs.on(s.x, s.y))
+	if "{" in out: for k: String in KEYS: out = out.replace(k, tr(KEYS[k][1 if Game.touch else 2 if Game.main and Game.main.pad.active else 0]))
 	if s.get("target"): out = Lang.vehicle(out, s.target.color, s.target.type)
 	return out
 func _say(lines: Array, s: Dictionary, replace := false) -> void:
@@ -128,7 +149,10 @@ func _begin(s: Dictionary) -> bool:
 	match s.type:
 		"go", "deliver":
 			var road: bool = s.type == "deliver" or s.get("road", false)
+			if s.type == "deliver" and not j.job.has("car"): return false
 			if s.has("fixed"): s.x = s.fixed.x; s.y = s.fixed.y; s.h = s.fixed.h
+			elif s.has("place"):
+				if not _at_place(s, road): return false
 			elif near[0] == 0 and _drop != Vector3.ZERO: s.x = _drop.x; s.y = _drop.y; s.h = _drop.z
 			else:
 				var q := j._pick(j._lanes if road else j._walks, p.x, p.y, near[0], near[1])
@@ -144,12 +168,26 @@ func _begin(s: Dictionary) -> bool:
 			j.job.car = c; s.target = c; s.x = c.x; s.y = c.y; s.h = c.h
 			if s.has("guards"): _gang(s, int(s.guards), c.x, c.y, c.h, 9.0)
 		"take_out":
-			if not s.get("here", false):
+			if s.has("fixed"): s.x = s.fixed.x; s.y = s.fixed.y; s.h = s.fixed.h
+			elif s.has("place"):
+				if not _at_place(s): return false
+			elif not s.get("here", false):
 				var q := j._pick(j._walks, p.x, p.y, near[0], near[1])
 				if q.is_empty(): return false
 				s.x = q.x; s.y = q.y; s.h = q.h
 			_gang(s, int(s.n), s.x, s.y, s.h, 14.0)
-		"hold": s.x = s.fixed.x; s.y = s.fixed.y; s.h = s.fixed.h; s.in = 0.0; s.off = 0.0; s.got = 0.0
+		"do":
+			s.count = 0
+			if s.has("place") and not _at_place(s): return false
+		"hold":
+			if s.has("fixed"): s.x = s.fixed.x; s.y = s.fixed.y; s.h = s.fixed.h
+			elif s.has("place"):
+				if not _at_place(s): return false
+			else:
+				var q := j._pick(j._walks, p.x, p.y, near[0], near[1])
+				if q.is_empty(): return false
+				s.x = q.x; s.y = q.y; s.h = q.h
+			s.in = 0.0; s.off = 0.0; s.got = 0.0
 		"survive": s.time = 0.0; s.left = int(s.n)
 		"chase":
 			var q := j._pick(j._lanes, p.x, p.y, near[0], near[1])
@@ -169,8 +207,36 @@ func _begin(s: Dictionary) -> bool:
 	j.job.time = 0.0
 	j.job.limit = s.time if s.time > 0.0 else INF
 	return true
+## The nearest place of a kind; "shop" is any that can be robbed right now.
+func _at_place(s: Dictionary, road := false) -> bool:
+	var p := Game.player
+	var q := {}
+	if s.place == "shop":
+		var d := INF
+		for o in Game.places.list:
+			if o.kind not in Places.TIMED or Game.holdup.closed(o): continue
+			var e := Vector2(o.x - p.x, o.y - p.y).length() + (0.0 if Game.places.is_open(o) else 1e4)
+			if e < d: d = e; q = o
+	else: q = Game.places.nearest(s.place)
+	if q and road and not Places.KINDS[q.kind].get("drive", false): q = Game.jobs.near_lane(q.x, q.y, 60.0)
+	if q.is_empty(): return false
+	s.x = q.x; s.y = q.y; s.h = q.h
+	return true
+## A taxi from the kerb. Where none is near, someone in the trade parks another.
+func _taxi() -> CarBody:
+	var p := Game.player
+	var best: CarBody
+	var spare: CarBody
+	for c: CarBody in Game.parked.near(p.x, p.y, 320.0):
+		if c.wreck or c.police or c.starter or c.type != "car" or c.is_two_wheeled(): continue
+		var d := Vector2(c.x - p.x, c.y - p.y).length()
+		if c.service == 1 and (best == null or d < Vector2(best.x - p.x, best.y - p.y).length()): best = c
+		if c.service == 0 and c.curb and d > 40.0 and (spare == null or d < Vector2(spare.x - p.x, spare.y - p.y).length()): spare = c
+	if best == null and spare: best = spare; best.service = 1; best.color = 0xe9deb4
+	return best
 func _find_car(types: Array) -> CarBody:
 	var p := Game.player
+	if "taxi" in types: return _taxi()
 	for list: Array in [types, ["car", "van", "truck", "bus"]]:
 		for r: float in [260.0, 500.0, 1500.0]:
 			var ok: Array[CarBody] = []
@@ -221,16 +287,26 @@ func target() -> Dictionary:
 				if d < best: best = d; out.x = u.officer.x; out.y = u.officer.y; out.h = u.officer.h
 			if s.type == "survive": out.label = "%s · %d s" % [label, maxi(0, ceili(s.secs - s.t))]; if best == INF: out.x = Game.player.x; out.y = Game.player.y; out.h = Game.player.h
 		"hold": out.label = "%s · %d %% · %s" % [label, roundi(minf(1.0, s.in / s.secs) * 100.0), Game.money_text(roundi(s.got / 10.0) * 10)]
+		"do":
+			if s.has("place") and Game.classic.level() == 0: out.color = COLORS.check
+			else: out.x = Game.player.x; out.y = Game.player.y; out.h = Game.player.h; out.hidden = true
+			if s.what == "speed": out.label += " · %d km/h" % roundi(Game.player.speed() * 3.6)
+			elif s.get("n", 1) > 1: out.label += " · %d/%d" % [s.count, s.n]
 		"lose_heat", "choice": out.x = Game.player.x; out.y = Game.player.y; out.h = Game.player.h; out.hidden = true
-	if s.type in ["go", "deliver", "steal"]: out.label += " · " + Game.jobs.place_name(out.x, out.y)
+	if s.type in ["go", "deliver", "steal"] or s.type == "do" and not out.has("hidden"): out.label += " · " + Game.jobs.place_name(out.x, out.y)
 	return out
 func _alive() -> int:
 	_foes = _foes.filter(func(u: Classic.Unit) -> bool: return u in Game.classic.others)
 	return _foes.size()
 
 func update(dt: float) -> void:
+	if _offer_of and is_same(asking, _offer_of) and Game.now - _offered > 25.0: asking = {}
 	if asking and asking.phone and (not Game.jobs.near_booth(3.5) or Game.jobs.state != "ringing"): asking = {}
 	var j := Game.jobs
+	if _held: _hold_on()
+	if _next_lesson > 0.0 and j.state != "active":
+		_next_lesson -= dt
+		if _next_lesson <= 0.0: _offer()
 	if j.state != "active" or j.job.kind != "story": return
 	var p := Game.player
 	var k := Game.classic
@@ -241,7 +317,8 @@ func update(dt: float) -> void:
 	var here := Vector2(p.x, p.y).distance_to(Vector2(s.x, s.y))
 	var ok := false
 	match s.type:
-		"go": ok = here < s.get("r", 3.5) and not p.aloft
+		"go": ok = here < s.get("r", 3.5) and not p.aloft and (p.mode == PlayerBody.CAR or not s.get("drive", false))
+		"do": ok = _did(s)
 		"steal":
 			if s.target.wreck: j.fail("The car is scrap."); return
 			ok = p.mode == PlayerBody.CAR and p.car == s.target
@@ -284,6 +361,57 @@ func update(dt: float) -> void:
 				ask(s.text, s.options.map(func(o: Dictionary) -> String: return o.text), func(i: int) -> void: _chosen(s.options[i]))
 			return
 	if ok: _next(s)
+func _did(s: Dictionary) -> bool:
+	var p := Game.player
+	match s.what:
+		"enter": return p.mode == PlayerBody.CAR
+		"leave": return p.mode == PlayerBody.FOOT
+		"speed": return p.mode == PlayerBody.CAR and p.speed() * 3.6 >= s.get("n", 50)
+		"marker": return Game.route.marker != Vector2.INF
+		"arrive":
+			if Game.route.marker != Vector2.INF: s.way = true
+			elif s.get("way", false) and Game.now - Game.route.there > 1.0: s.way = false; Bus.note.emit(tr("Set a marker first."))
+			return Game.route.there > 0.0 and Game.now - Game.route.there < 0.5
+	return s.count >= s.get("n", 1)
+## Something happened that a step may wait for (Feats.note).
+func heard(id: String) -> void:
+	var job: Dictionary = _held if _held else Game.jobs.job
+	if job.get("kind", "") != "story": return
+	var s: Dictionary = job.steps[job.i]
+	if s.type == "do" and id in DO[s.what]: s.count = s.get("count", 0) + 1
+func wants(what: String) -> bool:
+	var job := Game.jobs.job
+	return job.get("kind", "") == "story" and job.steps[job.i].type == "do" and job.steps[job.i].what == what
+## A shift may begin although a job runs, because the job asks for it. That one waits.
+func lend() -> bool:
+	if not wants("work"): return false
+	_held = Game.jobs.job; Game.jobs.job = {}; Game.jobs.state = "idle"
+	return true
+func _hold_on() -> void:
+	var j := Game.jobs
+	var s: Dictionary = _held.steps[_held.i]
+	if Game.duty.on():
+		if s.count < s.get("n", 1): return
+		Game.duty.clear(); j._end()
+	elif j.state == "active": _held = {}; return
+	if s.count < s.get("n", 1): Bus.note.emit(tr("Again, please. It has to be paid work."))
+	j.job = _held; j.state = "active"; _held = {}
+func _offer() -> void:
+	var m := lesson()
+	if m.is_empty() or asking or Game.classic.level() > 0 or not Game.classic.on: return
+	ask(tr("Next: %s") % tr(m.title), ["Go on", "Later. The phone knows where I am."], func(i: int) -> void:
+		if i == 0: start(m, true))
+	_offered = Game.now; _offer_of = asking
+var _offered := 0.0
+var _offer_of := {}
+## A cheat: the current step counts as done.
+func cut() -> bool:
+	var j := Game.jobs
+	if j.state != "active" or j.job.get("kind", "") != "story": return false
+	var s: Dictionary = j.job.steps[j.job.i]
+	if s.type == "choice": return false
+	_next(s)
+	return true
 func _chosen(o: Dictionary) -> void:
 	var job := Game.jobs.job
 	job.sets.append_array(o.get("sets", []))
@@ -320,15 +448,19 @@ func _complete() -> void:
 		elif id == "medkit": Game.classic.health = 100.0
 		else: Game.weapons.give(id, int(m.give[id])); words.append(tr(Weapons.LIST[id].name))
 	Game.money += job.reward; j.done += 1
-	Game.feats.note("job"); Game.feats.note("mission")
+	if m.has("own"): Game.feats.note("author")
+	else: Game.feats.note("job"); if not m.has("lesson"): Game.feats.note("mission")
 	Bus.banner.emit("Mission complete", "+%s   %s" % [Game.money_text(job.reward), " · ".join(words)], "good")
 	_say(job.outro, job.steps[job.i], true)
 	if m.has("then"): (m.then as Callable).call()
 	_save()
 	clear(); j._end()
+	if m.has("lesson"):
+		if lesson(): _next_lesson = 5.0
+		else: Game.feats.note("school")
 ## Called when a mission fails; what it brought into the city leaves again.
 func clear() -> void:
 	for u in _foes: Game.classic.others.erase(u)
-	_foes.clear(); asking = {}
+	_foes.clear(); asking = {}; _held = {}
 	var job := Game.jobs.job
 	for s: Dictionary in job.get("steps", []): if s.get("unit"): Game.classic.others.erase(s.unit)

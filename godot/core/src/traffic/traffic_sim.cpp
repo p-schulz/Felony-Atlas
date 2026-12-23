@@ -64,11 +64,18 @@ void TrafficSim::reset() {
 	seats.clear();
 	for (const SeatSpot &s : T.seats) { Seat q; static_cast<SeatSpot &>(q) = s; seats.push_back(q); }
 	const auto &PN = T.ped_nodes;
+	std::unordered_map<int64_t, std::vector<size_t>> near;         // nodes by cells of 30 m
+	const auto cell = [](double v) { return int64_t(std::floor(v / 30)); };
+	if (!seats.empty()) for (size_t i = 0; i + 2 < PN.size(); i += 3) near[cell(PN[i]) * 65536 + cell(PN[i + 1])].push_back(i);
 	for (Seat &s : seats) {
 		double bd = 900;
-		for (size_t i = 0; i + 2 < PN.size(); i += 3) {
-			const double d = sq(PN[i] - s.x) + sq(PN[i + 1] - s.y);
-			if (d < bd) { bd = d; s.node = int(i / 3); }
+		size_t best = SIZE_MAX;
+		for (int a = -1; a <= 1; a++) for (int b = -1; b <= 1; b++) {
+			const auto it = near.find((cell(s.x) + a) * 65536 + cell(s.y) + b);
+			if (it != near.end()) for (const size_t i : it->second) {
+				const double d = sq(PN[i] - s.x) + sq(PN[i + 1] - s.y);
+				if (d < bd || (d == bd && i < best && best != SIZE_MAX)) { bd = d; best = i; s.node = int(i / 3); }
+			}
 		}
 	}
 	// Trams and trains (own random stream, so road traffic stays as it was for a seed).

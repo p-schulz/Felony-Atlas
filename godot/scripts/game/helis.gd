@@ -319,9 +319,7 @@ func update(dt: float) -> void: _hunt(dt); _fall(dt)
 func draw(dt: float) -> void:
 	var p := Game.player
 	var now := {}
-	for i in Game.parked.size():
-		var c := Game.parked.at(i)
-		if c.type == "heli": now[c] = 0.0
+	for c in Game.parked.of(["heli"]): now[c] = 0.0
 	for c: CarBody in Game.fading: if c.type == "heli": now[c] = 0.0
 	for f in falling: now[f.car] = 0.5
 	if hunter: now[hunter.car] = 1.0

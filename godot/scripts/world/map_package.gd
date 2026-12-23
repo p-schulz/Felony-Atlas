@@ -37,6 +37,7 @@ func open(file: String) -> bool:
 		push_warning("%s is not a map package of format 1" % file)
 		return false
 	manifest = m
+	_key_now = _ground_key()
 	return true
 func has(name: String) -> bool: return _zip.file_exists(name)
 func bytes(name: String) -> PackedByteArray: return _zip.read_file(name) if _zip.file_exists(name) else PackedByteArray()
@@ -69,6 +70,32 @@ func picture(name: String, inside: bool) -> Image:
 	if b.is_empty() or img.load_png_from_buffer(b) != OK: return null
 	img.generate_mipmaps()
 	return img
+## The ground worked out from the meshes, in a zip of its own next to the map (or in the user folder,
+## for the maps that came with the game).
+const GROUND := 1                  # counts up when what is in it changes
+func _ground_file() -> String: return path + ".ground" if not path.begins_with("res://") else "user://ground/%s.ground" % path.get_file()
+func _ground_key() -> PackedByteArray: return ("%d %s" % [GROUND, text("manifest.json").md5_text()]).to_utf8_buffer()
+func ground() -> MapPackage:                # null: not yet
+	var p := MapPackage.new()
+	p.path = _ground_file()
+	if not FileAccess.file_exists(p.path) or p._zip.open(p.path) != OK: return null
+	if p.bytes("key") == _ground_key(): return p
+	p.close(); return null
+func forget_ground() -> void: DirAccess.remove_absolute(_ground_file())
+func keep_ground(pack: Callable, parts: Array[String]) -> void:
+	var f := _ground_file()
+	DirAccess.make_dir_recursive_absolute(f.get_base_dir())
+	var z := ZIPPacker.new()
+	if z.open(f + ".part") != OK: return
+	z.compression_level = 1
+	var ok := true
+	for n: String in ["key"] + parts:
+		ok = ok and z.start_file(n) == OK and z.write_file(_key_now if n == "key" else pack.call(n)) == OK
+		z.close_file()
+	z.close()
+	if ok: DirAccess.rename_absolute(f + ".part", f)
+	else: DirAccess.remove_absolute(f + ".part")
+var _key_now: PackedByteArray      # read in open(): other threads leave the reader alone
 func keep_picture(name: String, img: Image) -> void:
 	var f := _picture_file(name)
 	if img.save_png(f + ".part") == OK: DirAccess.rename_absolute(f + ".part", f)

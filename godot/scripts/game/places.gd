@@ -87,10 +87,18 @@ func setup() -> void:
 		_take(kind, spots, k.n[1], k.gap)
 		if _count(kind) >= k.n[0]: continue
 		var rest: Array[Dictionary] = []
-		for q: Dictionary in (Game.jobs.lanes() if drive else Game.jobs._walks): rest.append({ "x": q.x, "y": q.y, "h": q.h, "yaw": q.get("yaw", 0.0), "word": "" })
-		for q in rest: q.dice = _dice(q, kind)
-		rest.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.dice < b.dice)
+		for q: Dictionary in shuffled(Game.jobs.lanes() if drive else Game.jobs._walks, kind): rest.append({ "x": q.x, "y": q.y, "h": q.h, "yaw": q.get("yaw", 0.0), "word": "" })
 		for gap: float in [k.gap, k.gap / 3.0, 12.0]: _take(kind, rest, k.n[0], gap)
+## Points (anything with x and y) in an order that is neither the map's nor chance: the dice of each are thrown once.
+static func shuffled(from: Array, salt: Variant) -> Array:
+	var dice := PackedInt64Array()
+	dice.resize(from.size())
+	for i in from.size(): dice[i] = hash([roundi(from[i].x), roundi(from[i].y), salt]) << 24 | i
+	dice.sort()
+	var out := []
+	out.resize(from.size())
+	for i in from.size(): out[i] = from[dice[i] & 0xffffff]
+	return out
 static func _dice(q: Dictionary, kind: String) -> int: return hash([roundi(q.x), roundi(q.y), kind])
 func _count(kind: String) -> int: return list.filter(func(q: Dictionary) -> bool: return q.kind == kind).size()
 func _take(kind: String, spots: Array[Dictionary], most: int, gap: float) -> void:
@@ -267,14 +275,14 @@ func _enter(q: Dictionary) -> void:
 ## One more answer for those with a gun in the hand.
 func _robbery(q: Dictionary) -> Array[Array]:
 	var o: Array[Array] = []
-	if Holdup.able() and Game.jobs.state != "active": o.append([tr("Hands up. The till."), func() -> void: Game.holdup.start(q)])
+	if Holdup.able() and (Game.jobs.state != "active" or Game.story.wants("rob")): o.append([tr("Hands up. The till."), func() -> void: Game.holdup.start(q)])
 	return o
 func _paper() -> Array[Array]:
 	if not Game.news.fresh: return []
 	return [[tr("Newspaper") + " · " + price(1), func() -> void: if pay(1): Game.main.read_paper()]]
 func _shut(q: Dictionary) -> void:
 	var o: Array[Array] = []
-	if Game.classic.on and Game.jobs.state != "active": o.append([tr("Break in"), func() -> void: Game.holdup.start(q, true)])
+	if Game.classic.on and (Game.jobs.state != "active" or Game.story.wants("rob")): o.append([tr("Break in"), func() -> void: Game.holdup.start(q, true)])
 	var when := Atlas.opens(q.hours)
 	_ask(title(q), o, tr("Opens %s.") % when if when else tr("It does not look as if this will open again."))
 func _station(q: Dictionary) -> void:
@@ -282,6 +290,8 @@ func _station(q: Dictionary) -> void:
 	var o: Array[Array] = []
 	var n := Game.cameras.owed
 	if n > 0: o.append([tr("Pay the bills") + " · " + price(n), func() -> void: if pay(n): Game.cameras.owed = 0; Bus.note.emit(tr("Paid. They almost smiled."))])
+	Game.beat.counter(q, o)
+	if Game.beat.sworn and n == 0: _ask(title(q), o, Game.beat.note()); return
 	_ask(title(q), o, tr("Nothing against you. Today.") if n == 0 else tr("Photos of you, driving. From %s on they stop being polite.") % price(Cameras.DEBT))
 func pay(n: int) -> bool:
 	if Game.money < n: Bus.note.emit(tr("You need %s.") % price(n)); Game.sound.ui("click", -14.0); return false

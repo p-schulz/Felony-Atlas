@@ -185,11 +185,12 @@ func target() -> Dictionary:
 	return {}
 func time_left() -> float: return job.limit - job.time if state == "active" and job.limit < INF else INF
 
-## Says once that the phone rings.
-func announce() -> void:
+## Says once that the phone rings; to someone new, also how to get there.
+func announce(new_here := false) -> void:
 	if state != "ringing": _rung = false
 	elif not _rung:
 		_rung = true
+		if new_here and Game.story.lesson(): Bus.said.emit([{ "who": "phone", "text": Game.story._fill("Walk with {walk}. The arrow points to a phone booth, and the phone in it is ringing.", {}) }, { "who": "phone", "text": Game.story._fill("Stand next to it and press {use}. Rosa has a few first steps for you. Skip them if you know how this goes.", {}) }], false); return
 		Bus.say("phone", tr("The phone at the booth is ringing. Pick up there (%s).") % (tr("Answer") if Game.touch else "E"))
 func update(dt: float) -> void:
 	_t += dt
@@ -257,7 +258,7 @@ static func color_name(c: int) -> String:
 	var d := mx - minf(r, minf(g, b))
 	var l := mx - d / 2.0
 	var s := 0.0 if d < 1e-6 else d / (1.0 - absf(2.0 * l - 1.0))
-	if s < 0.18: return "white" if l > 0.82 else ("silver" if l > 0.55 else ("grey" if l > 0.25 else "black"))
+	if s < 0.18 or d < 0.1: return "white" if l > 0.8 else ("silver" if l > 0.55 else ("grey" if l > 0.25 else "black"))
 	var h := fmod((g - b) / d, 6.0) if mx == r else ((b - r) / d + 2.0 if mx == g else (r - g) / d + 4.0)
 	h = fposmod(h * 60.0, 360.0)
 	if h < 15 or h >= 340: return "maroon" if l < 0.3 else "red"

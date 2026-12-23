@@ -22,6 +22,9 @@ public:
 	std::vector<std::string> streets;
 
 	void begin(double half) { *this = MapData(); grid.begin(half); }
+	void begin_meshes() { grid.begin_meshes(); surveyed = false; }
+	bool surveyed = true;                       // false: finish() works out the ground from the meshes
+	std::vector<Knock> loose;                   // props that can come loose, once they are worked out
 	void set_features(const Json &j);
 	void add_props(const MeshPart &p);                         // of every tile, for what can come loose
 	void load_graph(const Json &traffic);                      // before finish(), which does it otherwise
@@ -32,7 +35,7 @@ public:
 private:
 	struct Corners { int prop; bool shelter; std::vector<float> xy; double z0 = 1e9, z1 = -1e9; };
 	std::unordered_map<int, std::vector<Corners>> props;      // by feature, until finish()
-	void finish_props();
+	void box_props();
 	std::unordered_map<int64_t, std::vector<int>> lane_hash;
 	void index_lanes(const Json &traffic);
 };
