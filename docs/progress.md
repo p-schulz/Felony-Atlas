@@ -252,4 +252,4 @@ Everything is on the branch `claude/blissful-mendel-yly3xq`. Start with:
 godot --headless --path godot res://tests/tests.tscn
 ```
 
-It should end with `412 checks, 0 failed`. Then open the editor, press F5 and go through the list above.
+It should end with `413 checks, 0 failed`. Then open the editor, press F5 and go through the list above.
