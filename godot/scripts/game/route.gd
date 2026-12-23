@@ -31,7 +31,7 @@ func update() -> void:
 	var off := _cut(here)
 	if _at < 0.0 or Game.now < _at or _to.distance_to(g.at) > 4.0 or off > 12.0 and Game.now - _at > 1.0 or Game.now - _at > 6.0:
 		_to = g.at; _at = Game.now
-		path = Game.map.street_route(here.x, here.y, _to.x, _to.y)
+		path = Game.map.street_route(here.x, here.y, _to.x, _to.y, p.mode == PlayerBody.FOOT)
 		if here.distance_to(_to) < 30.0: path.clear()
 		if path.is_empty(): path = PackedVector2Array([here, _to])
 		else: path.append(_to); path.insert(0, here)

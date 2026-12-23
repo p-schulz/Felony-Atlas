@@ -46,6 +46,12 @@ it. The streets, houses, trams and trees are the real ones. It starts in Stuttga
 <td><img src="docs/images/menu.jpg" alt="The options menu in the style of the 1990s"><br>
 <b>A menu from 1996</b><br>Fat pixels, bevelled steel, its own tune. Not ironic. Well, slightly.</td>
 </tr>
+<tr>
+<td><img src="docs/images/citymap.jpg" alt="The city map with a route, districts tinted in the colours of the factions"><br>
+<b>The whole city, on paper</b><br>With a route. The colours show whose streets they are. The city council was not asked.</td>
+<td><img src="docs/images/robbery.jpg" alt="A robbery: the owner of a shop with raised hands"><br>
+<b>Withdrawals without a card</b><br>Stay longer, get more. The police work on the same principle.</td>
+</tr>
 </table>
 
 **Other stuff, in no particular order**
@@ -55,14 +61,24 @@ it. The streets, houses, trams and trees are the real ones. It starts in Stuttga
 - **Weapons.** Fists, baseball bat, flamethrower, rocket launcher. There is a tank. I'm not telling you where. The game will.
 - **Helicopters.** Parked on flat roofs you can actually reach, by stairs or over a bridge. At heat four the police bring their own. With a searchlight. And, at five, a rifle.
 - **Boats.** Speedboats and rowing boats, at every shore with enough water. The police don't have one. They wait on the bank, looking disappointed.
-- **Water is wet now.** Walk, jump or drive in and you drown. Nobody here can swim. There is an achievement for it, of course.
+- **Water is wet now.** You can swim now. About 60 metres of it. After that you drown. There is an achievement for it, of course.
+- **A city map.** Press M. Click somewhere, and the way there follows the actual streets. Yes, navigation. In a crime game.
+- **Honest work.** Get into a taxi, an ambulance, a police car or a fire engine and press Caps Lock. It pays worse than crime. Also realistic.
+- **Robberies.** Walk up to a shop with a gun. The money comes slowly, the police don't. One owner in four has opinions, and a gun.
+- **Businesses.** Buy a bar. It pays every night, until someone from another faction comes to redecorate.
+- **A man who wants three cars.** Particular ones. In one piece. Scratches are deducted.
+- **Turf.** Five factions share the real districts. Be nice and they wave. Be yourself and they shoot.
+- **Police with a memory.** They look where they last saw you, for the car and the jacket they saw. Change both and you are a stranger. At heat four they close the road.
+- **Witnesses.** Pedestrians call it in, film it, or hit back. Nobody saw it? Didn't happen.
+- **Hidden packages, stunt ramps, rampages.** 20, some, and 5 per city. You know the drill. It's 2001 somewhere.
+- **Safe houses with a wardrobe** and room for two cars. More than most flats in Stuttgart.
 - **Car radio.** Several stations, your own music, and a police band that gets more nervous the worse you behave.
 - **Motorcycles, bicycles, e-scooters.** Pedestrians ride the scooters as well. On the pavement. At you. As in real life.
 - **Cyclists who stop at red.** I know. Suspend your disbelief.
 - **Street races.** Three rivals, nobody closed the road. Bicycles are allowed. That's on you.
 - **Breakable street furniture.** Benches, bins, food stands, bus shelters. If it's on the pavement, it's optional.
 - **Lit windows have rooms behind them.** With tenants who go to bed at some point. You can't go in. It's just nice to know.
-- **Achievements.** 24 of them. Each one unlocks a cheat, so crime does pay, eventually. [The list](docs/achievements.md), if you like spoilers.
+- **Achievements.** 34 of them. Each one unlocks a cheat, so crime does pay, eventually. [The list](docs/achievements.md), if you like spoilers.
 - **Trees with leaves.** And branches. Nine kinds. They lose them in autumn if you tell them to.
 - **A camera that turns with you.** Press F. You can see yourself between tall houses now. So can the police.
 - **Roads too narrow?** Shrink all cars and people to as little as half their size. We don't judge.
@@ -89,6 +105,8 @@ the phone stops ringing. This is considered realistic.
 | Jump, handbrake | Space | Jump, Brake |
 | Helicopter up, down | Space, Shift | Up, Down |
 | Choose a weapon | 1 to 0 | Arms |
+| City map | M | Map |
+| Work: taxi, ambulance, police, fire | Caps Lock | Work |
 | Radio, horn | I, H | Radio, Horn |
 | Menu | Escape | Menu |
 

@@ -9,9 +9,9 @@ const WITNESS := 45.0              # police within this distance see a crime
 const TANK_HINT := 45.0            # seconds the arrow points to the tank
 const SCANNER: Array[String] = ["", "All units: suspect wanted for questioning in the area.", "All units: suspect is armed. Approach with care.",
 	"All units: pursuit in progress. Requesting backup.", "All units: shots fired. Roadblocks authorised.", "All units: use every means available."]
-const CRIMES := { "shot": 0.1, "knockdown": 0.6, "carjack": 0.0, "wreck": 0.7, "police": 1.0, "cannon": 0.5, "ram": 0.15, "explosive": 0.7, "arson": 0.5, "brawl": 0.12 }
-const LOUD: Array[String] = ["cannon", "explosive", "arson", "wreck", "police"]     # heard by the whole city
-const CIVIL: Array[String] = ["medic", "civil"]      # nobody's soldiers
+const CRIMES := { "shot": 0.1, "knockdown": 0.6, "carjack": 0.0, "wreck": 0.7, "police": 1.0, "cannon": 0.5, "ram": 0.15, "explosive": 0.7, "arson": 0.5, "robbery": 1.1, "brawl": 0.12 }
+const LOUD: Array[String] = ["cannon", "explosive", "arson", "wreck", "police", "robbery"]     # heard by the whole city
+const CIVIL: Array[String] = ["medic", "civil", "turf"]      # nobody's soldiers
 const FAR := 55.0                  # m from which police recognise what they know,
 const CLOSE := 11.0                # and a face
 const BODY_LIFE := 24.0            # seconds someone lies there
@@ -130,6 +130,7 @@ func crime(kind: String, x: float, y: float) -> void:
 	elif known == Vector2.INF: known = Vector2(x, y)
 	heat = minf(5.99, heat + (base if kind == "police" or not saw else maxf(base * 2.0, 1.0 if kind == "carjack" else 0.6)))
 	if saw or kind == "police": seen = 0.0
+	else: seen = minf(seen, 8.0)
 	Game.radio.crime(kind, level() > before, saw or kind == "police")
 	if level() > before: Bus.say("scanner", SCANNER[level()])
 
@@ -758,4 +759,7 @@ func update(dt: float) -> void:
 	if heat <= 0.0: known = Vector2.INF; known_car = null; known_jacket = -1; _changed = 0
 	Game.witness.update(dt)
 	Game.blocks.update(dt)
+	Game.holdup.update(dt)
+	Game.trade.update(dt)
+	Game.turf.update(dt)
 	_run_over()

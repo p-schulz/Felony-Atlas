@@ -13,18 +13,23 @@ const KINDS := {
 	"medic": { "name": "Pharmacy", "color": 0x3aff8a, "n": [1, 12], "gap": 60.0, "signs": ["+"] },
 	"clothes": { "name": "Clothes", "color": 0xd07aff, "n": [1, 12], "gap": 80.0, "signs": ["FASHION", "SHOES"] },
 	"house": { "name": "Safe house", "color": 0x8ef0a0, "n": [3, 6], "gap": 120.0, "signs": ["ROOMS", "HOSTEL", "MOTEL", "HOTEL"] },
+	"firm": { "name": "Business", "color": 0xffe08a, "n": [3, 6], "gap": 120.0, "signs": ["CLUB", "BAR", "CINEMA", "CASINO", "GYM", "PUB", "LAUNDRY", "THEATRE", "HAIR", "TATTOO"] },
 	"race": { "name": "Street race", "color": 0xf2f2f2, "drive": true, "n": [4, 4], "gap": 120.0, "signs": [] },
+	"buyer": { "name": "Car buyer", "color": 0x35c4b4, "drive": true, "n": [1, 1], "gap": 200.0, "signs": [] },
 }
 const REACH := 1.9
 const RING := 4.0                  # m around the middle of a place for vehicles
 const SPACES := 4                  # vehicles kept in garages
 const GUNS := { "bat": 50, "smg": 400, "shotgun": 500, "rifle": 900, "molotov": 150, "grenade": 250, "flame": 1200, "rocket": 2500 }
+const HOUSED := 2                  # vehicles per safe house
 const JACKETS: Array[int] = [0xff7a1a, 0xb02a2a, 0x2a4fb0, 0x2f8a4a, 0x202326, 0xe8e4da, 0x7a3a9a, 0xd8b21e]
 
 var list: Array[Dictionary] = []   # { id, kind, name, x, y, h, yaw, price }
 var owned := {}                    # ids of safe houses
 var stored: Array[Dictionary] = [] # vehicles, as SaveGame packs them
 var jacket := JACKETS[0]
+var wardrobe: Array[int] = [JACKETS[0]]
+var housed := {}                   # id of a safe house -> vehicles
 var _nodes := {}                   # id -> Node3D
 var _look_at := 0.0
 var _open := {}                    # the question of a place, and which one
@@ -43,6 +48,7 @@ func _bare() -> void:
 # ---------- where ----------
 func setup() -> void:
 	_bare(); list.clear(); owned.clear(); stored.clear(); _open = {}; _been = ""
+	housed.clear(); wardrobe.assign([JACKETS[0]])
 	wear(JACKETS[0])
 	var signs := Game.map.signs()
 	for kind: String in KINDS:
@@ -101,7 +107,7 @@ func here() -> Dictionary:
 	var p := Game.player
 	if p.mode != PlayerBody.FOOT: return {}
 	for q in list:
-		if absf(q.x - p.x) < RING and absf(q.y - p.y) < RING and absf(q.h - p.h) < 1.5 and Vector2(q.x - p.x, q.y - p.y).length() < (RING if q.kind == "garage" else REACH) and q.kind != "race": return q
+		if absf(q.x - p.x) < RING and absf(q.y - p.y) < RING and absf(q.h - p.h) < 1.5 and Vector2(q.x - p.x, q.y - p.y).length() < (RING if q.kind in ["garage", "buyer"] else REACH) and q.kind != "race": return q
 	return {}
 
 # ---------- frame ----------
@@ -123,7 +129,7 @@ func update() -> void:
 			if KINDS[q.kind].get("drive", false) and p.mode == PlayerBody.CAR:
 				if d < 8.0 and q.id + "+" == _been: on = q
 				elif d < RING: on = q
-			elif d < (RING if q.kind == "garage" else REACH + 0.6): on = q
+			elif d < (RING if q.kind in ["garage", "buyer"] else REACH + 0.6): on = q
 	if on.is_empty(): _been = ""; return
 	var now: String = on.id + ("+" if p.mode == PlayerBody.CAR else "")
 	if now == _been or Game.classic.frozen() or Game.tumble.active: return
@@ -137,6 +143,8 @@ func update() -> void:
 		else: Bus.note.emit("%s · %s" % [title(on), tr("Enter") if Game.touch else tr("press E")])
 func title(q: Dictionary) -> String:
 	var t: String = tr(KINDS[q.kind].name)
+	if q.kind == "firm" and q.word: t = tr(q.word.capitalize())
+	if q.kind == "firm": t += " · " + (tr("yours") if Game.trade.firms.has(q.id) else price(Trade.cost(q)))
 	if q.kind == "house": t += " · " + (tr("yours") if owned.has(q.id) else price(q.price))
 	return t
 func _sign(q: Dictionary) -> Node3D:
@@ -180,15 +188,24 @@ func _ask(text: String, options: Array[Array], sub := "") -> void:
 	_open = Game.story.asking
 func _enter(q: Dictionary) -> void:
 	_at = q
+	if Game.holdup.on(): return
+	if Game.holdup.closed(q): Bus.note.emit(tr("Closed. They remember you.")); return
 	Game.sound.ui("click", -8.0)
 	match q.kind:
 		"garage": _garage(q)
 		"guns": _guns(q)
-		"food": _ask(title(q), [[tr("Snack") + " · " + price(10), func() -> void: _eat(10, 25.0)], [tr("Meal") + " · " + price(30), func() -> void: _eat(30, 70.0)]] as Array[Array], tr("Health") + " %d %%" % roundi(Game.classic.health))
-		"medic": _ask(title(q), [[tr("Patch me up") + " · " + price(80), func() -> void: _eat(80, 100.0)]] as Array[Array], tr("Health") + " %d %%" % roundi(Game.classic.health))
+		"food": _ask(title(q), ([[tr("Snack") + " · " + price(10), func() -> void: _eat(10, 25.0)], [tr("Meal") + " · " + price(30), func() -> void: _eat(30, 70.0)]] as Array[Array]) + _robbery(q), tr("Health") + " %d %%" % roundi(Game.classic.health))
+		"medic": _ask(title(q), ([[tr("Patch me up") + " · " + price(80), func() -> void: _eat(80, 100.0)]] as Array[Array]) + _robbery(q), tr("Health") + " %d %%" % roundi(Game.classic.health))
 		"clothes": _clothes(q)
 		"house": _house(q)
 		"race": Game.race.offer(q)
+		"firm": Game.trade.firm(q)
+		"buyer": Game.trade.buyer(q)
+## One more answer for those with a gun in the hand.
+func _robbery(q: Dictionary) -> Array[Array]:
+	var o: Array[Array] = []
+	if Holdup.able() and Game.jobs.state != "active": o.append([tr("Hands up. The till."), func() -> void: Game.holdup.start(q)])
+	return o
 func pay(n: int) -> bool:
 	if Game.money < n: Bus.note.emit(tr("You need %s.") % price(n)); Game.sound.ui("click", -14.0); return false
 	Game.money -= n
@@ -217,18 +234,19 @@ func _guns(q: Dictionary) -> void:
 		if Game.classic.armour >= 100.0: Bus.note.emit(tr("You have one."))
 		elif pay(300): Game.classic.armour = 100.0
 		_guns(q)])
-	_ask(title(q), o)
+	_ask(title(q), o + _robbery(q))
 ## New clothes, and nobody knows who the police are looking for.
 func _clothes(q: Dictionary) -> void:
 	var o: Array[Array] = []
 	var first := hash(q.id) % JACKETS.size()
 	for i in 6:
 		var c := JACKETS[(first + i) % JACKETS.size()]
-		if c == jacket or o.size() == 4: continue
+		if c in wardrobe or o.size() == 4: continue
 		o.append(["%s · %s" % [tr("Jacket, %s") % tr(Jobs.color_name(c)), price(90)], func() -> void: if pay(90): wear(c); _hide(2, tr("Nobody recognises you."))])
-	_ask(title(q), o)
+	_ask(title(q), o + _robbery(q), "" if o else tr("You have all of these."))
 func wear(c: int) -> void:
 	jacket = c
+	if c not in wardrobe: wardrobe.append(c)
 	if Game.player: Game.player.ped.shirt_hex = c
 	Game.view.set_jacket(c)
 ## The police lose the player, unless they are watching.
@@ -277,18 +295,21 @@ func _store(c: CarBody) -> void:
 	Game.save.due = true
 	Bus.note.emit(tr("It is safe here."))
 func _fetch(q: Dictionary, s: Dictionary) -> void:
-	var c := SaveGame.unpack(s, -45000 - (Time.get_ticks_msec() % 4000))
+	if not _roll_out(q, SaveGame.unpack(s, -45000 - (Time.get_ticks_msec() % 4000))): return
+	stored.erase(s)
+	_been = q.id + "+"
+## Out onto the street, with the player in it. False: something stands there.
+func _roll_out(q: Dictionary, c: CarBody) -> bool:
 	c.place(q.x, q.y, q.h, q.yaw)
 	c.burn = 0.0; c.loose = true; c.curb = false; c.used = true; c.lights_off = false
 	for o in Game.boxes_near(q.x, q.y, 14.0, Game.player.body()):
 		if o.solid_only or CarBody.push_apart(q.x, q.y, q.yaw, c.L, c.W, o).is_empty(): continue
 		if o.is_simulated(): Game.traffic.remove_vehicle(o)
-		else: Bus.note.emit(tr("Something is in the way.")); return
-	stored.erase(s)
+		else: Bus.note.emit(tr("Something is in the way.")); return false
 	Game.player.enter(c)
-	_been = q.id + "+"
 	Game.sound.play("starter" if not c.type in ["bicycle", "scooter"] else "tram_bell", c.x, c.y, c.h + 1.0, -7.0)
 	Game.save.due = true
+	return true
 
 # ---------- safe houses ----------
 func _house(q: Dictionary) -> void:
@@ -300,7 +321,37 @@ func _house(q: Dictionary) -> void:
 		return
 	var o: Array[Array] = []
 	for w: Array in [["Sleep until morning", 8.0], ["Sleep until evening", 20.0]]: o.append([tr(w[0]), func() -> void: _sleep(w[1])])
+	if wardrobe.size() > 1: o.append([tr("Wardrobe"), func() -> void: _wardrobe(q)])
+	var kept: Array = housed.get(q.id, [])
+	o.append([tr("Vehicles (%d of %d)") % [kept.size(), HOUSED], func() -> void: _yard(q)])
 	_ask(title(q), o, tr("The world is saved here."))
+func _wardrobe(q: Dictionary, from := 0) -> void:
+	var o: Array[Array] = []
+	var rest := wardrobe.filter(func(c: int) -> bool: return c != jacket)
+	for c: int in rest.slice(from, from + 4): o.append([tr("Jacket, %s") % tr(Jobs.color_name(c)), func() -> void: wear(c); _hide(2, tr("Nobody recognises you."))])
+	if rest.size() > 4: o.append([tr("More"), func() -> void: _wardrobe(q, from + 4 if from + 4 < rest.size() else 0)])
+	_ask(tr("Wardrobe"), o)
+## Vehicles behind the house: the one left at the door goes in, others come out onto the street.
+func _yard(q: Dictionary) -> void:
+	var kept: Array = housed.get(q.id, [])
+	var o: Array[Array] = []
+	for s: Dictionary in kept: o.append([Lang.vehicle(tr("Take the {car}"), s.color, s.type), func() -> void:
+		var l := Game.jobs.near_lane(q.x, q.y, 60.0)
+		if l.is_empty(): Bus.note.emit(tr("Something is in the way.")); return
+		var c := SaveGame.unpack(s, -46000 - (Time.get_ticks_msec() % 4000))
+		if _roll_out(l, c): kept.erase(s)])
+	var best: CarBody = null
+	var d := 30.0
+	for c: CarBody in Game.parked.near(q.x, q.y, 30.0):
+		var e := Vector2(c.x - q.x, c.y - q.y).length()
+		if c.used and e < d and not c.wreck and c.burn <= 0.0 and not c.job and not c.police and not c.type in ["tank", "heli", "speedboat", "rowboat"]: d = e; best = c
+	if best and kept.size() < HOUSED: o.append([Lang.vehicle(tr("Put the {car} away"), best.color, best.type), func() -> void:
+		if not Game.parked.has(best): return
+		kept.append(SaveGame._pack(best)); housed[q.id] = kept
+		Game.parked.erase(best); best.lights_off = true; best.out = 0.01; Game.fading.append(best)
+		Game.save.due = true
+		Bus.note.emit(tr("It is safe here."))])
+	_ask(tr("Vehicles (%d of %d)") % [kept.size(), HOUSED], o, "" if o else tr("Leave one within 30 m of the door, then it can go in."))
 func _sleep(hour: float) -> void:
 	var k := Game.classic
 	if k.heat >= 1.0: Bus.note.emit(tr("Not with the police outside.")); return
@@ -312,8 +363,9 @@ func _sleep(hour: float) -> void:
 	Bus.banner.emit(tr("Day %d") % w.day, tr("Slept well"), "good")
 
 # ---------- kept ----------
-func capture() -> Dictionary: return { "owned": owned.keys(), "stored": stored.duplicate(true), "jacket": jacket }
+func capture() -> Dictionary: return { "owned": owned.keys(), "stored": stored.duplicate(true), "jacket": jacket, "wardrobe": wardrobe.duplicate(), "housed": housed.duplicate(true) }
 func restore(s: Dictionary) -> void:
 	for id: String in s.get("owned", []): if find(id): owned[id] = true
 	stored.assign(s.get("stored", []))
+	wardrobe.assign(s.get("wardrobe", [JACKETS[0]])); housed = s.get("housed", {})
 	wear(s.get("jacket", JACKETS[0]))

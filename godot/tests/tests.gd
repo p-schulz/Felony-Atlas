@@ -25,7 +25,7 @@ func _ready() -> void:
 	main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	main.set_process(false)
-	for t: String in ["live"] if only == "live" else ["packages", "textures", "daylight", "weather", "drive", "small", "start", "enter", "jobs", "combat", "medics", "police", "search", "duty", "finds", "tank", "heli", "water", "poles", "props", "bikes", "places", "race", "feats", "plants", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "traffic", "input", "look", "size", "ui", "worlds", "sound", "maker"]:
+	for t: String in ["live"] if only == "live" else ["packages", "textures", "daylight", "weather", "drive", "small", "start", "enter", "jobs", "combat", "medics", "police", "search", "duty", "finds", "tank", "heli", "water", "poles", "props", "bikes", "places", "trade", "race", "feats", "plants", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "traffic", "input", "look", "size", "ui", "worlds", "sound", "maker"]:
 		if only and t not in only.split(",") and t != "start": continue
 		var t0 := Time.get_ticks_msec()
 		var f := failed
@@ -316,7 +316,7 @@ func t_medics() -> void:
 	ok(seen.has("walk") and seen.has("help") and seen.has("carry") and seen.has("leave"), "they help and take the body along", seen.keys())
 	ok(m._next == 3, "nobody else is sent within half a minute", m._next)
 	# Now and then the traffic makes a wreck of the ambulance; that ends their visit too.
-	ok(m.teams.is_empty() and (van.wreck or not Game.parked.has(van)) and k.others.is_empty(), "and drive off", [team.phase, team.t, van.wreck])
+	ok(m.teams.is_empty() and (van.wreck or not Game.parked.has(van)) and k.others.all(func(u: Classic.Unit) -> bool: return u.side_of != "medic"), "and drive off", [team.phase, team.t, van.wreck])
 	Medics.chance = 0.0
 	# On its way the ambulance may have knocked over what other tests look for.
 	await main.world.load_map("res://maps/test-town.fmap")
@@ -763,6 +763,55 @@ func _pick_option(part: String) -> bool:
 	var o: Array = Game.story.asking.get("options", [])
 	for i in o.size(): if part in o[i]: Game.story.choose(i); return true
 	return false
+## Robberies, businesses, the buyer and whose streets they are.
+func t_trade() -> void:
+	await fresh()
+	var p := Game.player
+	var k := Game.classic
+	var pl := Game.places
+	var go := func(q: Dictionary) -> void: k.heat = 0.0; k.health = 100.0; p.stand(q.x, q.y, q.h, 0.0)
+	var q := pl.nearest("food")
+	go.call(q); Game.weapons.current = "pistol"; Game.holdup.luck = 0.0
+	var had := Game.money
+	pl.use()
+	ok(_pick_option("Hands up"), "one can rob a shop", Game.story.asking)
+	run(5.5, none, func() -> bool: k.health = 100.0; k.police.clear(); return false)
+	ok(Game.money > had + 40 and k.level() >= 1, "money comes, and the police", [Game.money - had, k.heat])
+	p.stand(Game.jobs.start.x, Game.jobs.start.y, Game.jobs.start.z, 0.0); run(0.2)
+	ok(not Game.holdup.on() and Game.holdup.closed(q), "it is shut afterwards")
+	# A business.
+	q = pl.nearest("firm"); go.call(q); Game.money = Trade.cost(q)
+	pl.use()
+	ok(_pick_option("Buy it") and Game.trade.firms.has(q.id) and Game.money == 0, "a business bought", Game.money)
+	k.on = true; Game.world.day += 1; seed(3)
+	Game.trade._pay(1.0)
+	ok(Game.money == Trade.income(q), "it pays", Game.money)
+	Game.trade._day = Game.world.day
+	ok(Game.trade.attack(q.id) and Game.jobs.target().x == q.x, "it is attacked")
+	run(0.2)
+	ok(Game.trade.raid.units.size() >= 3, "by several", Game.trade.raid)
+	for u: Classic.Unit in Game.trade.raid.units.duplicate(): k.shot(u, p.x, p.y, 2.0); k.shot(u, p.x, p.y, 2.0)
+	run(0.2)
+	ok(Game.trade.raid.is_empty() and not Game.trade.firms[q.id].hurt and Game.jobs.state == "idle", "and defended", Game.trade.firms)
+	# The buyer.
+	q = pl.nearest("buyer"); go.call(q); pl._enter(q)
+	ok(Game.trade.wants.size() == 3 and _pick_option("Where is") and Game.route.marker != Vector2.INF, "a list of three", Game.trade.wants)
+	var w: Dictionary = Game.trade.wants[0]
+	p.enter(Game.new_car(w.type, q.x, q.y, q.h, q.yaw, w.hex, -79)); p.car.hp = Classic.max_hp(p.car) / 2.0
+	had = Game.money; pl._enter(q)
+	ok(w.done and absi(Game.money - had - roundi(Trade.WORTH[w.type] * 0.05) * 10) <= 10, "half the car, half the price", Game.money - had)
+	# Territory.
+	var t := Game.turf
+	var all := {}
+	for c in t._cell: all[c] = true
+	ok(range(5).all(func(i: int) -> bool: return all.has(i)), "every faction holds something", all.keys())
+	t.clear()
+	ok(t.gather(5.0, 200.0) and t._group.size() >= 2 and t._group[0].side_of == "turf", "their people stand about")
+	var rep: int = Game.story.rep[t._of]
+	var f := t._of
+	k.knockdown(t._group[0].officer, p.x, p.y, true); p.stand(t._group[0].officer.x + 6.0, t._group[0].officer.y, 0.0, 0.0); k.others.erase(t._group[0]); run(0.1)
+	ok(Game.story.rep[f] == rep - 1 and t._group.all(func(u: Classic.Unit) -> bool: return u.side_of == f), "and do not forgive", [Game.story.rep[f], rep])
+	t.clear(); k.heat = 0.0
 ## Garages, shops and safe houses.
 func t_places() -> void:
 	await fresh({ "head": { "id": "places-1", "name": "P", "map": "test-town", "place": "T", "half": 300.0, "seed": 5, "secs": 0.0, "day": 1, "money": 0, "missions": 0, "played": 0.0, "format": 1, "picture": PackedByteArray() } })
@@ -989,6 +1038,9 @@ func t_german() -> void:
 				if k in ["title", "label", "text"]: want[v[k]] = 1
 				elif not k in ["guns", "car"]: me.call(v[k], me)
 	scan.call(d.missions, scan)
+	for q: Dictionary in [Turf.HELLO, Turf.STARE]: for t: String in q.values(): want[t] = 1
+	for t: String in ["friends", "enemies", "neutral", "Body armour", "First aid", "Money for a coffee. A good one."]: want[t] = 1
+	for id: String in Places.KINDS: for t: String in Places.KINDS[id].get("signs", []) if id == "firm" else []: want[t.capitalize()] = 1
 	for id: String in Weapons.LIST: want[Weapons.LIST[id].name] = 1
 	for id: String in Weapons.EXTRAS: want[Weapons.EXTRAS[id]] = 1
 	for id: String in Places.KINDS: want[Places.KINDS[id].name] = 1

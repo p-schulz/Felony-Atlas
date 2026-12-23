@@ -111,6 +111,56 @@ std::vector<NavPoint> Streets::route(const TrafficGraph &g, double ax, double ay
 	return out;
 }
 
+std::vector<NavPoint> Streets::walk(const TrafficGraph &g, double ax, double ay, double bx, double by) const {
+	int n = 0;
+	for (const WalkLink &l : g.ped_links) n = std::max(n, std::max(l.a, l.b) + 1);
+	if (!n) return {};
+	std::vector<std::vector<int>> at(n);
+	std::vector<NavPoint> spot(n);
+	for (size_t i = 0; i < g.ped_links.size(); i++) {
+		const WalkLink &l = g.ped_links[i];
+		if (l.pts.size() < 6) continue;
+		at[l.a].push_back(int(i)); at[l.b].push_back(int(i));
+		spot[l.a] = { l.pts[0], l.pts[1] }; spot[l.b] = { l.pts[l.pts.size() - 3], l.pts[l.pts.size() - 2] };
+	}
+	// From the nodes around the start to one around the target; the last metres are across the open.
+	auto away = [&](int i, double x, double y) { return jhypot(spot[i].x - x, spot[i].y - y); };
+	double na = 1e18, nb = 1e18;
+	for (int i = 0; i < n; i++) if (!at[i].empty()) { na = std::min(na, away(i, ax, ay)); nb = std::min(nb, away(i, bx, by)); }
+	if (na > 200 || nb > 200) return {};
+	std::vector<double> cost(n, 1e18);
+	std::vector<int> via(n, -1);
+	using Item = std::pair<double, int>;
+	std::priority_queue<Item, std::vector<Item>, std::greater<Item>> heap;
+	for (int i = 0; i < n; i++) if (!at[i].empty() && away(i, ax, ay) <= na + 30) { cost[i] = away(i, ax, ay) * 1.3; heap.push({ cost[i], i }); }
+	double best = 1e18;
+	int last = -1;
+	while (!heap.empty()) {
+		const auto [c, i] = heap.top();
+		heap.pop();
+		if (c > cost[i]) continue;
+		if (c >= best) break;
+		const double e = away(i, bx, by);
+		if (e <= nb + 30 && c + e * 1.3 < best) { best = c + e * 1.3; last = i; }
+		for (int k : at[i]) {
+			const WalkLink &l = g.ped_links[k];
+			const int o = l.a == i ? l.b : l.a;
+			if (c + l.len < cost[o]) { cost[o] = c + l.len; via[o] = k; heap.push({ cost[o], o }); }
+		}
+	}
+	std::vector<NavPoint> out;
+	for (int i = last; i >= 0;) {
+		const int k = via[i];
+		if (k < 0) { out.push_back(spot[i]); break; }
+		const WalkLink &l = g.ped_links[k];
+		const size_t m = l.pts.size() / 3;
+		for (size_t j = 0; j + 1 < m; j++) { const size_t q = (l.b == i ? m - 1 - j : j) * 3; out.push_back({ l.pts[q], l.pts[q + 1] }); }
+		i = l.a == i ? l.b : l.a;
+	}
+	std::reverse(out.begin(), out.end());
+	return out;
+}
+
 Streets::Spot Streets::ahead(const TrafficGraph &g, double x, double y, double yaw, double dist) const {
 	Spot r;
 	int p = -1;

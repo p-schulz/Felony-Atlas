@@ -86,6 +86,16 @@ func _ready() -> void:
 		var q := Game.stunts.ramps[int(a.get("n", "0"))]
 		var u := Vector2.from_angle(q.yaw)
 		p.enter(Game.new_car("car", q.x - u.x * 12.0, q.y - u.y * 12.0, q.h, q.yaw, 0xb3202a, -90)); p.vx = u.x * 19.0; p.vy = u.y * 19.0
+	if stage == "rob":
+		var q := Game.places.nearest(a.get("shop", "food"))
+		p.stand(q.x + cos(q.yaw) * 2.5, q.y + sin(q.yaw) * 2.5, q.h, q.yaw + PI); Game.holdup.luck = 0.0; Game.holdup.start(q)
+	if stage == "turf":
+		Game.story.rep[Game.turf.at(Vector2(p.x, p.y))] = int(a.get("rep", "0")); Game.turf.gather(5.0, 60.0)
+		var o: PedBody = Game.turf._group[0].officer
+		p.stand(o.x + 3.6, o.y - 2.0, o.h, 2.5)
+	if stage == "call":
+		var o: PedBody = Game.traffic.peds_near(p.x, p.y, 60.0)[0]
+		p.stand(o.x + 9.0, o.y - 2.0, o.h, 2.5); Game.witness.start(o, a.get("role", "call"), "knockdown", 0.6, Vector2(p.x, p.y))
 	if stage in ["package", "skull"]:
 		var q: Vector3 = (Game.finds.packages if stage == "package" else Game.finds.skulls)[int(a.get("n", "0"))]
 		p.stand(q.x + 1.6, q.y, q.z, PI)

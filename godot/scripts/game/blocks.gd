@@ -97,7 +97,7 @@ func _crossed(b: Block) -> bool:
 		if signf(a.dot(n)) != signf(c.dot(n)) and absf(c.dot(n.orthogonal())) < STRIP / 2.0 + p.car.W / 2.0 and absf(p.h - b.at.z) < 2.0: return true
 	return false
 func _burst(c: CarBody) -> void:
-	if c.flat or c.type == "tank" or Game.feats.on("health"): return
+	if c.flat or c.type == "tank" or Game.feats.on("cover"): return
 	c.flat = true
 	Game.sound.play("shot", c.x, c.y, c.h, -4.0, 0.6)
 	Game.sound.play("skid", c.x, c.y, c.h, -4.0)

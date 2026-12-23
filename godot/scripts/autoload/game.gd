@@ -31,7 +31,9 @@ var blocks: Blocks
 var duty: Duty
 var stunts: Stunts
 var finds: Finds
-var turf = null                    # Turf
+var holdup := Holdup.new()
+var trade := Trade.new()
+var turf: Turf
 var pad_active := false            # a controller was used last
 var feats := Feats.new()
 var helis: Helis

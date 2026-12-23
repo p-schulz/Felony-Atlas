@@ -190,6 +190,9 @@ func start(options := {}) -> void:
 	coasting.clear(); Game.fading.clear(); Game.helis.clear(); Game.boats.clear()
 	if Game.classic: Game.witness.clear(); Game.blocks.clear(); Game.duty.clear()
 	Game.stunts.clear(); Game.finds.clear()
+	Game.holdup.clear(); Game.holdup = Holdup.new(); Game.trade = Trade.new()
+	if Game.turf: Game.turf.clear()
+	Game.turf = null
 	Game.classic = null; Game.jobs = null
 	Game.crash = Crash.new()
 	Game.tumble = Tumble.new()
@@ -248,6 +251,7 @@ func start(options := {}) -> void:
 	Game.jobs.car_delivered.connect(_deliver)
 	Game.story = Story.new()
 	Game.places.setup()
+	Game.turf = Turf.new()
 	Game.duty.setup()
 	Game.stunts.setup()
 	Game.helis.setup()
@@ -874,7 +878,8 @@ func _district_check() -> void:
 	if id == _district or Game.now - _district_at < (0.0 if _district == -2 else 0.9): return
 	_district = id
 	var names := world.district_names(id)
-	if names: Bus.district.emit(names[0], " · ".join(names.slice(1)))
+	var whose: String = Game.turf.about(Vector2(Game.player.x, Game.player.y)) if Game.classic.on else ""
+	if names: Bus.district.emit(names[0], " · ".join(names.slice(1) + ([whose] if whose else [])))
 ## Points from the screen edge to the job's target, the tank or the ringing booth.
 func _arrow() -> void:
 	var t := Game.jobs.target()

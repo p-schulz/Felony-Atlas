@@ -562,9 +562,12 @@ Dictionary OsmMap::lane(int i) const {
 	o["x"] = s.x; o["y"] = s.y; o["h"] = s.h; o["yaw"] = s.yaw; o["name"] = s.street >= 0 ? String::utf8(d.streets[s.street].c_str()) : String();
 	return o;
 }
-PackedVector2Array OsmMap::street_route(double ax, double ay, double bx, double by) const {
+PackedVector2Array OsmMap::street_route(double ax, double ay, double bx, double by, bool walk) const {
 	PackedVector2Array o;
-	if (d.has_traffic) for (const NavPoint &p : d.roads.route(d.graph, ax, ay, bx, by)) o.push_back(Vector2(float(p.x), float(p.y)));
+	if (!d.has_traffic) return o;
+	auto way = walk ? d.roads.walk(d.graph, ax, ay, bx, by) : std::vector<NavPoint>();
+	if (way.empty()) way = d.roads.route(d.graph, ax, ay, bx, by);
+	for (const NavPoint &p : way) o.push_back(Vector2(float(p.x), float(p.y)));
 	return o;
 }
 Dictionary OsmMap::street_ahead(double x, double y, double yaw, double dist) const {
@@ -690,7 +693,7 @@ void OsmMap::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("nav_free", "x", "y"), &OsmMap::nav_free);
 	ClassDB::bind_method(D_METHOD("lane_count"), &OsmMap::lane_count);
 	ClassDB::bind_method(D_METHOD("near_lane", "x", "y", "r", "named"), &OsmMap::near_lane, DEFVAL(false));
-	ClassDB::bind_method(D_METHOD("street_route", "ax", "ay", "bx", "by"), &OsmMap::street_route);
+	ClassDB::bind_method(D_METHOD("street_route", "ax", "ay", "bx", "by", "walk"), &OsmMap::street_route, DEFVAL(false));
 	ClassDB::bind_method(D_METHOD("street_ahead", "x", "y", "yaw", "dist"), &OsmMap::street_ahead);
 	ClassDB::bind_method(D_METHOD("lane", "index"), &OsmMap::lane);
 	ClassDB::bind_method(D_METHOD("signs"), &OsmMap::signs);

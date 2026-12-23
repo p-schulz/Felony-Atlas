@@ -1,6 +1,6 @@
 # Plan: the mechanics that make it an open world
 
-Fourteen features, in the order they are built. Left out on purpose: multiplayer and walk-in interiors.
+Fourteen features, in the order they were built. All of them are in. Left out on purpose: multiplayer and walk-in interiors.
 Order: first what the others lean on (the map, the route, what the police know), then what fills the
 streets, then what is collected. Every stage is one commit that runs on its own.
 

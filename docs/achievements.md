@@ -28,7 +28,17 @@ Each achievement unlocks one cheat. They belong to the player, not to a world
 | Warning shots | Fire 500 shots. | **Explosive bullets** | Keep your distance. | on / off |
 | Domino theory | 3 vehicles explode within 10 seconds. | **Blow up all cars** | All within 60 m. Move away first. | once per press |
 | Get to the chopper | Fly a helicopter. They stand on roofs. | **Spawn a helicopter** | It lands next to you. If there is room. | once per press |
-| Sleeping with the fishes | Drown. Nobody here can swim. | **Walk on water** | It carries you, and your car. Do not switch it off out there. | on / off |
+| Sleeping with the fishes | Drown. Nobody here can swim for long. | **Walk on water** | It carries you, and your car. Do not switch it off out there. | on / off |
+| Keep the change | Bring 5 fares where they want to go. | **Right of way** | Your horn clears the road. Physically. | on / off |
+| Public servant | 10 patients, wanted drivers and fires. | **Spawn a fire engine** | Water included. If there is room. | once per press |
+| Nothing personal | Rob 3 shops. | **Fast till** | Shops hand over the money at twice the speed. | on / off |
+| Small business owner | Buy a business. | **Hourly rent** | Your businesses pay by the hour. | on / off |
+| Wish list | Bring the buyer a complete list. | **Rainbow paint** | Your vehicle cannot decide on a colour. | on / off |
+| Seepferdchen | Swim 100 m. | **Gills** | Swim as long as you like. | on / off |
+| Return to sender | Find 10 hidden packages. | **Moon gravity** | Everything you do takes longer to come down. | on / off |
+| Air mail | Land 5 stunt jumps. | **Hopping car** | The handbrake makes your car jump. | on / off |
+| Anger management | Pass a rampage. | **Triple damage** | Every weapon hits three times as hard. | on / off |
+| The number is not available | Stop 3 calls to the police. | **Forgettable face** | The police only know you from up close. | on / off |
 | Nothing left to do | Get all the other achievements. | **Earthquake** | Everyone around you falls over. | once per press |
 
 Notes:

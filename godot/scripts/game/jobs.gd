@@ -175,6 +175,7 @@ func target() -> Dictionary:
 		if job.kind == "race": return Game.race.target()
 		if job.kind == "duty": return Game.duty.target()
 		if job.kind == "rampage": return Game.finds.target()
+		if job.kind == "defend": return Game.trade.target()
 		var s: Dictionary = job.steps[job.i]
 		if s.car: return { "x": s.car.x, "y": s.car.y, "h": s.car.h, "color": s.color, "label": s.label, "booth": false }
 		return { "x": s.x, "y": s.y, "h": s.h, "color": s.color, "label": s.label, "booth": false }
@@ -201,7 +202,7 @@ func update(dt: float) -> void:
 	Game.story.update(dt)
 	Game.race.update(dt)
 	Game.duty.update(dt)
-	if state != "active" or job.kind in ["story", "race", "duty", "rampage"]: return
+	if state != "active" or job.kind in ["story", "race", "duty", "rampage", "defend"]: return
 	var s: Dictionary = job.steps[job.i]
 	var p := Game.player
 	var driving := p.mode == PlayerBody.CAR
@@ -232,9 +233,10 @@ func complete() -> void:
 	_end()
 func fail(reason: String) -> void:
 	if state != "active": return
-	Bus.banner.emit("Race lost" if job.kind == "race" else "Shift over" if job.kind == "duty" else "Job failed", reason, "bad")
+	Bus.banner.emit("Race lost" if job.kind == "race" else "Shift over" if job.kind == "duty" else "Business wrecked" if job.kind == "defend" else "Job failed", reason, "bad")
 	if job.kind == "race": Game.race.clear()
 	elif job.kind == "duty": Game.duty.clear()
+	elif job.kind == "defend": Game.trade.lost()
 	elif job.kind == "rampage": Game.finds.end(false); return
 	elif job.kind == "story": Game.story._say(job.mission.gripe, job.steps[job.i], true); Game.story.clear()
 	else: Game.story.odd_job(job.kind, false); Bus.say(job.who, GRIPE[job.who], true)

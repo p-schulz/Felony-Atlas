@@ -12,6 +12,8 @@ public:
 	struct Spot { double x = 0, y = 0, h = 0, yaw = 0; bool ok = false; };
 	// Points from a to b, both ends included; empty when there is no street near one of them.
 	std::vector<NavPoint> route(const TrafficGraph &g, double ax, double ay, double bx, double by) const;
+	// The same on foot: pavements, paths, crossings. Empty when it is not connected.
+	std::vector<NavPoint> walk(const TrafficGraph &g, double ax, double ay, double bx, double by) const;
 	// Where someone is after `dist` metres who drives on from here as straight as the streets allow.
 	Spot ahead(const TrafficGraph &g, double x, double y, double yaw, double dist) const;
 
