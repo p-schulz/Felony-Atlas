@@ -225,19 +225,19 @@ func _clothes(q: Dictionary) -> void:
 	for i in 6:
 		var c := JACKETS[(first + i) % JACKETS.size()]
 		if c == jacket or o.size() == 4: continue
-		o.append(["%s · %s" % [tr("Jacket, %s") % tr(Jobs.color_name(c)), price(90)], func() -> void: if pay(90): wear(c); _hide(tr("Nobody recognises you."))])
+		o.append(["%s · %s" % [tr("Jacket, %s") % tr(Jobs.color_name(c)), price(90)], func() -> void: if pay(90): wear(c); _hide(2, tr("Nobody recognises you."))])
 	_ask(title(q), o)
 func wear(c: int) -> void:
 	jacket = c
 	if Game.player: Game.player.ped.shirt_hex = c
 	Game.view.set_jacket(c)
 ## The police lose the player, unless they are watching.
-func _hide(text: String) -> void:
+func _hide(what: int, text: String) -> void:
 	var k := Game.classic
 	if k.heat <= 0.0: return
 	if k.seen < 2.0 or k._witnessed(Game.player.x, Game.player.y): Bus.note.emit(tr("They saw that.")); return
-	k.heat = 0.0
-	Bus.note.emit(text)
+	k.changed(what)
+	Bus.note.emit(text + (" " + (tr("New clothes would end it.") if what == 1 else tr("Another car would end it.")) if k.heat >= 1.0 else ""))
 
 # ---------- garage ----------
 func _garage(q: Dictionary) -> void:
@@ -261,7 +261,7 @@ func _garage(q: Dictionary) -> void:
 		var was := c.color
 		while c.color == was: c.color = Game.CAR_COLORS[Game.rng.randi() % Game.CAR_COLORS.size()]
 		c.blood_m = 0.0; c.curb = false
-		_hide(tr("Nobody recognises the car."))])
+		_hide(1, tr("Nobody recognises the car."))])
 	if stored.size() < SPACES: o.append([tr("Leave it here"), func() -> void: _store(c)])
 	_ask(title(q), o, sub)
 func _store(c: CarBody) -> void:

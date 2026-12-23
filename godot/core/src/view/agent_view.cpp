@@ -46,7 +46,7 @@ Mat34 basis(double px, double x, double py, double y, double ph, double h, doubl
 void wear_of(const Body &v, double &dirt, double &rust) {
 	if (v.wreck) { dirt = 2; rust = 1; return; }
 	auto h = [&](int k) { return double(uint32_t(uint64_t((int64_t(v.id) + 7) * 2654435761LL + k * 40503LL))) / 4294967296.0; };
-	if (v.police || v.ambulance) { dirt = 0.25 + 0.2 * h(1); rust = 0; return; }
+	if (v.police || v.ambulance || v.service) { dirt = 0.25 + 0.2 * h(1); rust = 0; return; }
 	if (v.type == VType::Tank) { dirt = 0.9; rust = 0.25; return; }
 	const bool heavy = v.type == VType::Truck || v.type == VType::Wagon || v.type == VType::Loco;
 	dirt = std::min(1.0, (heavy ? 0.55 : 0.15) + 0.6 * h(2));
@@ -137,6 +137,7 @@ void AgentView::vehicle(const Body &body, double alpha) {
 	Body v = body;
 	const double k = body.rail ? 1 : size;
 	v.L /= k; v.W /= k; v.H /= k;
+	if (v.flat && !v.wreck) { v.h -= 0.06; v.ph -= 0.06; }
 	const double pitch = v.ppitch + (v.pitch - v.ppitch) * alpha, scale = (1 - std::min(1.0, v.out / 1.2)) * k;
 	Mat34 base = basis(v.px, v.x, v.py, v.y, v.ph, v.h, v.pyaw, v.yaw, alpha, pitch, scale);
 	const bool slim = two_wheeled(v.type), springs = !slim && !v.rail && !v.wreck && v.type != VType::Tank;
@@ -170,7 +171,7 @@ void AgentView::vehicle(const Body &body, double alpha) {
 			const VehicleModel &M = MODELS[p.model];
 			// A last tram car is the first one turned round: its lamps are red.
 			const float cells[4] = { v.police ? 5.f : v.ambulance ? 10.f : float(M.layer), v.rail ? 0.f : tail, v.rail && p.sx < 0 ? -1.f : head, blink };
-			push(Pool(P_BODY + p.model), mul(sprung, box_at(p.x, p.y, p.z, p.sx, p.sy, p.sz)), semantic ? sem.c : hex(v.type == VType::Truck ? 0xd0d0d0 : v.color).c, wear, cells);
+			push(Pool(P_BODY + p.model), mul(sprung, box_at(p.x, p.y, p.z, p.sx, p.sy, p.sz)), semantic ? sem.c : hex(v.type == VType::Truck && v.service != 2 ? 0xd0d0d0 : v.color).c, wear, cells);
 			continue;
 		}
 		if (p.role != VehiclePart::Still) {
@@ -189,9 +190,10 @@ void AgentView::vehicle(const Body &body, double alpha) {
 		else if (v.wreck && pool != P_WHEEL && pool != P_HOOP && !skinned) c = hex(0x141414);
 		else if (pool == P_PAINT) {
 			if (p.slot == VehiclePart::Cargo) c = hex(v.type == VType::Tank ? 0x84915f : v.type == VType::Truck ? v.color : v.rail ? 0xa9aeb3 : 0xe8e8e8);
-			else c = hex(v.type == VType::Truck ? 0xd0d0d0 : v.color);
+			else c = hex(v.type == VType::Truck && v.service != 2 ? 0xd0d0d0 : v.color);
 		} else if (p.slot == VehiclePart::SirenL) c = hex(v.siren && phase ? 0x3060ff : 0x10183a);
-		else if (p.slot == VehiclePart::SirenR) c = v.ambulance ? hex(v.siren && !phase ? 0x3060ff : 0x10183a) : hex(v.siren && !phase ? 0xff3030 : 0x3a1010);
+		else if (p.slot == VehiclePart::SirenR) c = v.ambulance || v.service == 2 ? hex(v.siren && !phase ? 0x3060ff : 0x10183a) : hex(v.siren && !phase ? 0xff3030 : 0x3a1010);
+		else if (p.slot == VehiclePart::Sign) c = hex(night > 0.3 && !v.lights_off ? 0xffd040 : 0xf2c81e);
 		else if (pool == P_TAIL) c = hex(v.brake ? (night > 0.3 ? 0xff5040 : 0xff1a10) : night > 0.3 && !v.lights_off ? 0xc8140c : 0x5a0f0c);
 		else if (pool == P_HEAD) c = hex(0xfff4d6);
 		push(pool, mul(p.turret && v.turret_yaw != 0 ? turret : sprung, p.tilt != 0 ? rot_z(p.x, p.y, p.z, p.tilt, p.sx, p.sy, p.sz) : box_at(p.x, p.y, p.z, p.sx, p.sy, p.sz)), c.c, skinned ? wear : 1, p.cells);
@@ -241,7 +243,7 @@ void AgentView::vehicle(const Body &body, double alpha) {
 		l.wail = true;
 		l.siren = mul(base, box_at(0, 0.06f, phase ? -1.2f : 1.2f, 13, 1, 13));
 		const float c[2][3] = { { 1.6f * k, 0.12f * k, 0.12f * k }, { 0.25f * k, 0.4f * k, 1.6f * k } };
-		const bool blue = phase || v.ambulance;
+		const bool blue = phase || v.ambulance || v.service == 2;
 		std::copy(c[blue], c[blue] + 3, l.siren_rgb);
 		put(l.wailing, real(blue ? L_BLUE : L_RED, 0, body.H + 0.7, 17));
 		if (phase) { light(P_GLARE, 0, H + 0.15f, -0.35f, 2.2f, 2.2f, 0.6f, 0.9f, 3); }

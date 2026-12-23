@@ -302,6 +302,7 @@ Vehicle *TrafficSim::make_vehicle(VType type, int link, double s) {
 	v->id = next_id++; v->type = type; v->W = ty.W * o.size; v->H = ty.H * o.size; v->ty = &ty;
 	v->f = 0.9 + 0.22 * rng();
 	v->color = type == VType::Bus ? 0xd8b21e : type == VType::Truck ? TRUCK_COLOURS[int(rng() * 4)] : CAR_COLOURS[int(rng() * 10)];
+	if (type == VType::Car && v->id % 13 == 5) { v->service = 1; v->color = 0xe9deb4; }      // taxis
 	v->rider = type == VType::Motorcycle ? 1 : 0;
 	v->link = link; v->s = v->odo = s;
 	vehicles.push_back(v);

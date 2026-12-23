@@ -26,6 +26,7 @@ var values := {
 	"blood": false,
 	"retro": false,
 	"comic": true,                                  # words for sounds, ink, shaking
+	"minimap": true,
 	"glow": not touch,
 	"classic": true,
 	"shadows": not light,

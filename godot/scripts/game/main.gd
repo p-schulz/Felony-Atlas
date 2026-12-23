@@ -17,6 +17,7 @@ const ZOOM_MAX := 3.0
 @onready var menu: StartMenu = $Ui/StartMenu
 @onready var screen: ColorRect = $Screen/Picture
 
+var city := CityMap.new()
 var view: TrafficView
 var zoom := 1.0
 var tilt := false
@@ -58,6 +59,8 @@ func _ready() -> void:
 	add_child(Game.helis)
 	Game.places = Places.new()
 	add_child(Game.places)
+	Game.witness = Witness.new()
+	add_child(Game.witness)
 	var fx := Effects.new()
 	add_child(fx)
 	Game.fx = fx
@@ -77,6 +80,8 @@ func _ready() -> void:
 	_ring.mesh = ring; _ring.material_override = m; _ring.scale.y = 0.1; _ring.visible = false
 	_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_ring)
+	$Ui.add_child(city); $Ui.move_child(city, menu.get_index())
+	city.closed.connect(_city_closed)
 	world.progress.connect(menu.progress)
 	world.lighting_changed.connect(func() -> void:
 		view.set_night(world.night)
@@ -175,10 +180,12 @@ func start(options := {}) -> void:
 	Game.left_hand = world.package.manifest.get("left_hand", false)
 	Game.fx.clear()
 	coasting.clear(); Game.fading.clear(); Game.helis.clear(); Game.boats.clear()
+	if Game.classic: Game.witness.clear()
 	Game.classic = null; Game.jobs = null
 	Game.crash = Crash.new()
 	Game.tumble = Tumble.new()
 	Game.race = Race.new()
+	Game.route = Route.new()
 	Game.weapons.reset()
 	world.glow = s.get_value("glow"); world.retro = s.get_value("retro")
 	world.doy = XMAS_DOY if s.get_value("xmas") else Daylight.today()
@@ -356,6 +363,7 @@ func _notification(what: int) -> void:
 ## Escape, Start or Android's back button: into the menu, a page back, out of the game.
 func _escape() -> void:
 	if menu.visible: menu.back()
+	elif city.visible: city.close()
 	elif Game.running:
 		Game.save.take_picture(get_viewport())
 		menu.open()
@@ -364,6 +372,10 @@ func _fullscreen() -> void:
 	w.mode = Window.MODE_WINDOWED if w.mode == Window.MODE_FULLSCREEN else Window.MODE_FULLSCREEN
 func _zoom(f: float) -> void: zoom = clampf(zoom * f, ZOOM_MIN, ZOOM_MAX)
 
+func _city_closed() -> void:
+	hud.visible = true
+	touch.set_active(Game.touch)
+	pad.hold()
 func _toggle(key: String) -> void: Settings.put(key, not Settings.get_value(key))
 func _action(a: String) -> void:
 	if not Game.running: return
@@ -376,7 +388,11 @@ func _action(a: String) -> void:
 		"follow": Settings.put("camera", "tilt" if follow else "follow")
 		"camera": Settings.put("camera", "follow" if tilt and not follow else ("above" if tilt else "tilt"))        # one button for all three
 		"semantic": world.set_semantic(not world.semantic); _apply_screen()
-		"map": hud.minimap.visible = not hud.minimap.visible
+		"map":
+			if menu.visible or Game.classic.frozen(): return
+			hud.visible = false; touch.set_active(false); _aim_firing = false
+			Game.pad_active = pad.active
+			city.open()
 		"pause": Game.paused = not Game.paused; Bus.note.emit("Traffic paused" if Game.paused else "Traffic running")
 		"controls": Settings.put("controls", "turn" if Settings.get_value("controls") == "standard" else "standard")
 		"radius": Settings.put("traffic_radius", Settings.RADII[(Settings.RADII.find(Settings.get_value("traffic_radius")) + 1) % Settings.RADII.size()])
@@ -403,6 +419,7 @@ func _setting_changed(key: String) -> void:
 		"shadows": world.set_shadows(v); view.set_contact_shadow(0.42 if v else 0.7)
 		"retro": world.retro = v; world.apply_lighting(); _apply_screen()
 		"glow": world.glow = v; world.apply_lighting(); _apply_screen()
+		"minimap": hud._layout()
 		"contrast", "saturation": _apply_screen()
 		"shade": world.apply_lighting()
 		"blood": Game.blood.visible = v
@@ -648,7 +665,7 @@ func spawn_car_near() -> CarBody:
 
 # ---------- frame ----------
 func _process(delta: float) -> void:
-	if not Game.running or menu.visible: return
+	if not Game.running or menu.visible or city.visible: return
 	var t0 := Time.get_ticks_usec()
 	advance(minf(0.1, delta) * Game.classic.pace(), null)
 	frame_ms = (Time.get_ticks_usec() - t0) / 1000.0
@@ -709,6 +726,7 @@ func advance(dt: float, input: Intent) -> void:
 	p.impacts.clear()
 	Game.jobs.update(dt)
 	Game.places.update()
+	Game.route.update()
 	Game.sound.update(dt, input, menu.visible)
 	Game.radio.update(dt, menu.visible)
 	p.landed = 0.0
@@ -837,6 +855,7 @@ func _arrow() -> void:
 	var t := Game.jobs.target()
 	var k := Game.classic
 	if (t.is_empty() or t.booth) and k.tank_hint > 0.0 and k.tank: t = { "x": k.tank.x, "y": k.tank.y, "h": k.tank.h, "color": 0x9bb06a }
+	if (t.is_empty() or t.get("booth", false)) and Game.route.marker != Vector2.INF: t = { "x": Game.route.marker.x, "y": Game.route.marker.y, "h": Game.player.h, "color": 0xff4fd8, "booth": false }
 	hud.arrow = {}
 	if t.is_empty() or t.has("hidden"): return
 	var s := hud.size

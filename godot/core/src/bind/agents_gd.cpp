@@ -53,7 +53,7 @@ void CarBody::_bind_methods() {
 	OC_BIND(CarBody, INT, rider) OC_BIND(CarBody, FLOAT, gait)
 	ClassDB::bind_method(D_METHOD("is_two_wheeled"), &CarBody::is_two_wheeled);
 	OC_BIND(CarBody, INT, brake) OC_BIND(CarBody, INT, color)
-	OC_BIND(CarBody, BOOL, lights_off) OC_BIND(CarBody, BOOL, police) OC_BIND(CarBody, BOOL, ambulance) OC_BIND(CarBody, BOOL, siren) OC_BIND(CarBody, BOOL, wreck) OC_BIND(CarBody, BOOL, rail)
+	OC_BIND(CarBody, BOOL, lights_off) OC_BIND(CarBody, BOOL, police) OC_BIND(CarBody, BOOL, ambulance) OC_BIND(CarBody, BOOL, siren) OC_BIND(CarBody, BOOL, flat) OC_BIND(CarBody, INT, service) OC_BIND(CarBody, BOOL, wreck) OC_BIND(CarBody, BOOL, rail)
 	OC_BIND(CarBody, FLOAT, hp) OC_BIND(CarBody, FLOAT, burn) OC_BIND(CarBody, FLOAT, smoke) OC_BIND(CarBody, FLOAT, hit_at) OC_BIND(CarBody, FLOAT, crime_at)
 	OC_BIND(CarBody, FLOAT, blood_m) OC_BIND(CarBody, FLOAT, track_acc)
 	OC_BIND(CarBody, BOOL, curb) OC_BIND(CarBody, BOOL, loose) OC_BIND(CarBody, BOOL, used) OC_BIND(CarBody, BOOL, starter) OC_BIND(CarBody, BOOL, job) OC_BIND(CarBody, BOOL, solid_only)

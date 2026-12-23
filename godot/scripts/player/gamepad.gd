@@ -6,7 +6,7 @@ class_name Gamepad
 ##   A jumps, X or RT fires. Driving: left stick steers, RT accelerates, LT or B brakes and
 ##   reverses, A is the handbrake, X fires the tank's gun, LB / RB or the right stick turn the
 ##   turret. Always: Y enters, leaves and answers, D-pad up / down zoom, right changes the camera, left
-##   toggles the map, Start opens the game menu (main.gd), B skips dialog on foot. In a vehicle R3 is the
+##   opens the city map, Start opens the game menu (main.gd), B skips dialog on foot. In a vehicle R3 is the
 ##   horn and L3 changes the radio station; on foot LB and RB change the weapon.
 ## In a helicopter the left stick flies where it points, the right one turns the nose, RT climbs, LT sinks.
 
@@ -32,6 +32,8 @@ func _edge(b: JoyButton, action: String) -> void:
 	if now and not _was.get(b, false) and active: pressed.append(action)
 	_was[b] = now
 
+## Whatever is pressed now was meant for something else.
+func hold() -> void: for b in range(JOY_BUTTON_A, JOY_BUTTON_DPAD_RIGHT + 1): _was[b] = true
 ## This frame's input, or null while no controller is in use.
 func read(p: PlayerBody) -> Intent:
 	pressed.clear(); fire = false; aim = Vector2.INF; turret = 0.0; look = 0.0

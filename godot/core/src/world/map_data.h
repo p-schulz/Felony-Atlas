@@ -4,6 +4,7 @@
 #include "../util/json.h"
 #include "glb.h"
 #include "nav_grid.h"
+#include "streets.h"
 
 namespace osmcore {
 
@@ -14,6 +15,7 @@ public:
 	WalkGrid grid;
 	NavGrid nav;
 	TrafficGraph graph;
+	Streets roads;
 	bool has_traffic = false;
 	std::vector<FeatureInfo> features;
 	std::vector<LaneSample> lanes;              // every ~8 m along the lanes

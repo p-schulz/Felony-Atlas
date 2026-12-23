@@ -103,6 +103,11 @@ func _ready() -> void:
 		var c: Comic = main.hud.comic
 		c.set_process(false)
 		for i in 10: c._process(0.05)
+	# city[=zoom]: the city map, marker=x,y with a way to there.
+	if a.has("marker"): Game.route.set_marker(Vector2(float(a.marker.get_slice(",", 0)), float(a.marker.get_slice(",", 1)))); print("way %d m, %d points" % [Game.route.length, Game.route.path.size()])
+	if a.has("city"):
+		main._action("map")
+		if a.city != "1": main.city.k *= float(a.city)
 	if a.has("menu"):
 		main.menu.open()
 		if a.menu != "1": main.menu._go(a.menu)

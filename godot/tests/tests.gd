@@ -659,7 +659,7 @@ func t_places() -> void:
 	run(0.1); go.call("food"); k.health = 40.0; pl.use()
 	ok(_pick_option("Meal") and k.health == 100.0, "a meal", k.health)
 	go.call("clothes"); pl.use(); k.heat = 2.0; k.seen = 30.0
-	ok(_pick_option("Jacket") and k.heat == 0.0 and p.ped.shirt_hex != Places.JACKETS[0], "a new jacket: nobody knows you", k.heat)
+	ok(_pick_option("Jacket") and k.heat == 1.0 and p.ped.shirt_hex != Places.JACKETS[0], "a new jacket: half the heat", k.heat)
 	var look: int = p.ped.shirt_hex
 	# The garage: repair, paint, leave, take.
 	var g: Dictionary = go.call("garage")

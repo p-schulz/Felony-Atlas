@@ -23,6 +23,24 @@ Skeleton pose_of(const Person &p, double pace, double time, bool umbrella) {
 	const double breath = std::sin(time * 1.7 + (hsh & 63)) * 0.004;
 	const double thigh = 0.43, shin = 0.43, upper = 0.29, fore = 0.26, hw = 0.092, sw = 0.19;
 	s.sole[0] = s.sole[1] = { 0, 0, 1 };
+	if (p.ride == 6) {
+		// In the water, the surface at 0. pace 0: upright, treading; 1: a crawl, flat on the water.
+		const double go = std::min(1.0, pace), g = p.gait, roll = go * 0.3 * std::sin(g), bob = 0.025 * std::sin(time * 2.2 + (hsh & 63));
+		const V3 along = V3{ go, 0, 1.05 - go }.unit(), front{ along.z, 0, -along.x }, top{ 0.15 * go, 0, -0.1 + 0.03 * go + bob }, mid = top - along * 0.5;
+		s.key = 210; s.nod = -0.9 * go;
+		s.at[HEAD] = top + along * 0.17 + V3{ 0.05, 0, 0.05 + 0.06 * go };
+		for (int k = 0; k < 2; k++) {
+			const double y = k ? -1 : 1, kick = std::sin(g * 2.4 + (k ? PI : 0)), arm = g + (k ? PI : 0);
+			s.at[HIP_L + k] = mid + V3{ 0, y * hw, 0 }; s.at[SHOULDER_L + k] = top + V3{ 0, y * sw, y * roll * 0.2 };
+			V3 foot = mid - along * 0.8 + front * ((0.1 + 0.06 * go) * kick) + V3{ 0, y * (0.09 + 0.1 * (1 - go)), 0 };
+			s.at[KNEE_L + k] = bend(s.at[HIP_L + k], foot, thigh, shin, front + V3{ 0, y * 0.2, 0 });
+			const V3 crawl = s.at[SHOULDER_L + k] + V3{ 0.46 * std::cos(arm), y * 0.08, 0.2 * std::sin(arm) }, scull = s.at[SHOULDER_L + k] + V3{ 0.2 + 0.12 * std::sin(g + k), y * (0.3 + 0.1 * std::cos(g)), -0.12 };
+			V3 hand = scull + (crawl - scull) * go;
+			s.at[ELBOW_L + k] = bend(s.at[SHOULDER_L + k], hand, upper, fore, { -0.3, y * 0.6, 0.5 * go });
+			s.at[FOOT_L + k] = foot; s.at[HAND_L + k] = hand; s.sole[k] = front;
+		}
+		return s;
+	}
 	if (p.ride > 3) {
 		// In a boat: at the wheel, or at the oars (gait 0 .. pi: pulling; the handles as in boat_model.gd).
 		const bool row = p.ride == 5;
@@ -153,6 +171,10 @@ Skeleton pose_of(const Person &p, double pace, double time, bool umbrella) {
 		if (umbrella && k) hold(top + V3{ 0.2, -0.1, -0.05 }, { -0.2, -0.5, -1 });
 		if (p.aim == 1 && k) hold(top + V3{ 0.53, -0.1, 0.0 }, { 0, -0.5, -1 });
 		if (p.aim == 3) hold(mid + V3{ 0.12, y * 0.27, -0.13 }, { -1, y * 0.2, 0 });
+		if (p.aim == 4 && k) hold(top + V3{ 0.09, -0.13, 0.17 }, { 0.2, -1.0, -0.4 });
+		if (p.aim == 5) hold(top + V3{ 0.33, y * 0.06, 0.1 }, { 0, y * 0.5, -1 });
+		if (p.aim == 6) hold(top + V3{ 0.1, y * 0.32, 0.36 + 0.01 * std::sin(time * 13 + k) }, { 0, y * 1.0, 0.1 });
+		if (p.aim == 7 && k) hold(top + V3{ 0.06, -0.3 + 0.12 * std::sin(time * 7), 0.44 }, { 0, -1.0, 0 });
 		if (p.aim == 2) hold(k ? top + V3{ 0.2, -0.13, -0.1 } : top + V3{ 0.42, -0.03, -0.06 }, { 0, y * 0.6, -1 });
 		s.at[ELBOW_L + k] = el; s.at[HAND_L + k] = hand;
 	}

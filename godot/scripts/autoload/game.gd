@@ -25,6 +25,10 @@ var crash: Crash
 var tumble := Tumble.new()
 var places: Places
 var race := Race.new()
+var route := Route.new()
+var witness: Witness
+var turf = null                    # Turf
+var pad_active := false            # a controller was used last
 var feats := Feats.new()
 var helis: Helis
 var boats: Boats
@@ -89,6 +93,10 @@ func boxes_near(x: float, y: float, r: float, exclude: CarBody) -> Array[CarBody
 func fire_allowed() -> bool: return running and classic != null and not classic.frozen() and not tumble.active
 
 const SCOOTER_COLORS: Array[int] = [0x9be022, 0x19c7c1, 0xff5a1f]      # as scooter_colour() in core/src/traffic/agents.h
+## What a particular vehicle is called.
+static func car_name(c: CarBody) -> String:
+	if c.police: return "police helicopter" if c.type == "heli" else "police car"
+	return "ambulance" if c.ambulance else "taxi" if c.service == 1 else "fire engine" if c.service == 2 else type_name(c.type)
 static func type_name(type: String) -> String: return "e-scooter" if type == "scooter" else "helicopter" if type == "heli" else "rowing boat" if type == "rowboat" else type
 ## The e-scooter of someone who was knocked off it. Cleared away out of sight if nobody takes it.
 func leave_scooter(q: PedBody, x: float, y: float, v: Vector2) -> void:

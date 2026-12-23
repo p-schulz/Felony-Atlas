@@ -10,6 +10,10 @@ const TANK_HINT := 45.0            # seconds the arrow points to the tank
 const SCANNER: Array[String] = ["", "All units: suspect wanted for questioning in the area.", "All units: suspect is armed. Approach with care.",
 	"All units: pursuit in progress. Requesting backup.", "All units: shots fired. Roadblocks authorised.", "All units: use every means available."]
 const CRIMES := { "shot": 0.1, "knockdown": 0.6, "carjack": 0.0, "wreck": 0.7, "police": 1.0, "cannon": 0.5, "ram": 0.15, "explosive": 0.7, "arson": 0.5, "brawl": 0.12 }
+const LOUD: Array[String] = ["cannon", "explosive", "arson", "wreck", "police"]     # heard by the whole city
+const CIVIL: Array[String] = ["medic", "civil"]      # nobody's soldiers
+const FAR := 55.0                  # m from which police recognise what they know,
+const CLOSE := 11.0                # and a face
 const BODY_LIFE := 24.0            # seconds someone lies there
 const BODY_MAX := 28
 const WRECK_BURNS := 24.0          # seconds; the last 8 it only smokes
@@ -36,6 +40,9 @@ class Unit:
 	var awake := false
 	var hp := 1
 	var gun := ""
+	var hunt := Vector2.INF        # where it looks for the player
+	var hunt_at := -99.0
+	var post := false              # stands at a roadblock
 	var pace := 15.0               # m/s they go at most when driving somewhere
 
 signal respawned
@@ -61,6 +68,11 @@ var tank_hint := 0.0
 var turret := 0.0                  # -1 .. 1
 var aim := Vector2.INF             # the crosshair on the ground, with mouse aim
 var stats := { "shots": 0, "shells": 0, "knockdowns": 0, "wrecks": 0, "arrests": 0, "knockouts": 0, "units": 0 }
+# What the police know: where the player was last, which car, which jacket. INF, null, -1: nothing.
+var known := Vector2.INF
+var known_car: CarBody
+var known_jacket := -1
+var _changed := 0                  # what was changed during this chase: 1 the car, 2 the clothes
 var _spawn_at := 0.0
 var _down_t := 0.0
 var _t := 0.0
@@ -107,11 +119,63 @@ func crime(kind: String, x: float, y: float) -> void:
 	var base: float = CRIMES.get(kind, 0.3)
 	var saw := _witnessed(x, y)
 	var before := level()
+	if saw or kind == "police": spotted()
+	elif before == 0 and kind not in LOUD:
+		# Nobody comes for what nobody reports.
+		heat = maxf(heat, minf(0.95, heat + base))
+		Game.witness.happened(kind, base, x, y)
+		return
+	elif known == Vector2.INF: known = Vector2(x, y)
 	heat = minf(5.99, heat + (base if kind == "police" or not saw else maxf(base * 2.0, 1.0 if kind == "carjack" else 0.6)))
 	if saw or kind == "police": seen = 0.0
 	Game.radio.crime(kind, level() > before, saw or kind == "police")
 	if level() > before: Bus.say("scanner", SCANNER[level()])
 
+## They see the player: from now on they know the car and the clothes.
+func spotted() -> void:
+	var p := Game.player
+	known = Vector2(p.x, p.y); seen = 0.0; _changed = 0
+	describe(p.car, Game.places.jacket)
+func describe(car: CarBody, jacket: int) -> void:
+	if car: known_car = car
+	known_jacket = jacket
+## A call from a witness.
+func reported(q: Dictionary) -> void:
+	if not on or Game.feats.on("police"): return
+	var before := level()
+	describe(q.car, q.jacket)
+	if known == Vector2.INF or seen > 5.0: known = q.at
+	heat = minf(5.99, maxf(heat, 0.6) + maxf(0.5, q.base))
+	seen = minf(seen, 8.0)
+	Game.radio.crime(q.kind, true, false)
+	if level() > before: Bus.say("scanner", SCANNER[level()])
+## From how far an officer knows who this is.
+func reach() -> float:
+	var p := Game.player
+	if p.aloft or Game.boats.at_sea(): return FAR
+	if Game.feats.on("mask"): return CLOSE
+	if p.car: return FAR if p.car == known_car or p.car.police or p.car.type == "tank" else CLOSE
+	return FAR if Game.places.jacket == known_jacket else CLOSE
+## The player changed the car (1) or the clothes (2) unseen: half the heat, after both none.
+func changed(what: int) -> void:
+	_changed |= what
+	if what == 1: known_car = null
+	else: known_jacket = -1
+	heat = 0.0 if _changed == 3 else heat * 0.5
+## Where the police go: to the player while they see them, then around the last place.
+func _lead(u: Unit) -> Vector2:
+	var p := Game.player
+	if known == Vector2.INF: known = Vector2(p.x, p.y)
+	if seen < 1.5: u.hunt = Vector2.INF; return Vector2(p.x, p.y) + (Vector2(p.vx, p.vy) * 0.4 if p.car else Vector2.ZERO)
+	var here := Vector2(u.officer.x, u.officer.y) if u.officer else Vector2(u.car.x, u.car.y)
+	if u.hunt == Vector2.INF: u.hunt = known; u.hunt_at = _t
+	elif here.distance_to(u.hunt) < 14.0 or _t - u.hunt_at > 14.0:
+		var l := Game.jobs.lanes()
+		for i in 60:
+			var q := l[randi() % l.size()] if l else {}
+			if q and Vector2(q.x, q.y).distance_to(known) < 30.0 + minf(140.0, seen * 4.0) and Game.map.nav_free(q.x, q.y): u.hunt = Vector2(q.x, q.y); break
+		u.hunt_at = _t
+	return u.hunt
 # ---------- police ----------
 func _spawn_unit() -> void:
 	var p := Game.player
@@ -146,9 +210,11 @@ func _drive(u: Unit, dt: float) -> Intent:
 	var here := Vector2(c.x, c.y)
 	var k := Intent.new()
 	var goal := Vector2(p.x, p.y)
+	var cop := u.side_of == ""
 	if u.to != Vector2.INF: goal = u.to
 	elif u.leaving: goal = here * 2.0 - goal
 	elif Game.boats.landing != Vector2.INF: goal = Game.boats.landing
+	elif cop: goal = _lead(u)
 	elif p.mode == PlayerBody.CAR: goal += Vector2(p.vx, p.vy) * 0.4
 	var d := here.distance_to(goal)
 	if not u.leaving and (u.path.is_empty() or _t - u.path_at > 1.0 or u.goal.distance_to(goal) > 8.0):
@@ -166,7 +232,7 @@ func _drive(u: Unit, dt: float) -> Intent:
 	# Close in on a driver; pull up short of someone on foot.
 	if u.to != Vector2.INF: want = minf(maxf(want, u.pace) if absf(e) < 0.35 else want, u.pace)
 	elif not u.leaving and d < 15.0: want = minf(want, 8.0 + p.speed())
-	if u.to == Vector2.INF and not u.leaving and d < 25.0 and (p.mode == PlayerBody.FOOT or p.speed() < 2.0): want = minf(want, maxf(0.0, (d - 7.0) * 0.8))
+	if u.to == Vector2.INF and not u.leaving and (seen < 1.5 or not cop) and d < 25.0 and (p.mode == PlayerBody.FOOT or p.speed() < 2.0): want = minf(want, maxf(0.0, (d - 7.0) * 0.8))
 	k.left = e > 0.06; k.right = e < -0.06
 	k.up = fwd < want and absf(e) < 2.3
 	k.down = fwd > want + 2.5
@@ -221,14 +287,14 @@ func _update_police(dt: float) -> void:
 		var d := Vector2(c.x - p.x, c.y - p.y).length()
 		if u.officer:
 			var o := u.officer
-			if u.leaving or (driving and p.speed() > 4.0 and Vector2(o.x - p.x, o.y - p.y).length() > (90.0 if Game.boats.at_sea() else 8.0)):
+			if u.leaving or seen > 7.0 and not Game.boats.at_sea() or (driving and p.speed() > 4.0 and Vector2(o.x - p.x, o.y - p.y).length() > (90.0 if Game.boats.at_sea() else 8.0)):
 				# Back to the car.
 				_step_officer(u, Vector2(c.x, c.y), dt)
 				if c.distance_to_point(o.x, o.y) < 1.0: u.officer = null
 			else:
-				_step_officer(u, Game.boats.landing if Game.boats.landing != Vector2.INF else _nearest_on_box(o.x, o.y, p.car) if driving else Vector2(p.x, p.y), dt)
-				var reach := absf(o.h - p.h) < 1.5 and (p.car.distance_to_point(o.x, o.y) < 0.9 and p.speed() < 1.5 if driving else Vector2(o.x - p.x, o.y - p.y).length() < 1.0)
-				u.grab = u.grab + dt if reach else 0.0
+				_step_officer(u, Game.boats.landing if Game.boats.landing != Vector2.INF else known if seen > 1.5 and known != Vector2.INF else _nearest_on_box(o.x, o.y, p.car) if driving else Vector2(p.x, p.y), dt)
+				var got := absf(o.h - p.h) < 1.5 and (p.car.distance_to_point(o.x, o.y) < 0.9 and p.speed() < 1.5 if driving else Vector2(o.x - p.x, o.y - p.y).length() < 1.0)
+				u.grab = u.grab + dt if got else 0.0
 				_shoot_back(u, dt)
 				if u.grab > (0.8 if driving else 0.5): bust("arrest"); return
 			_run_car(u, dt, Intent.parked())
@@ -240,7 +306,7 @@ func _update_police(dt: float) -> void:
 		var keys := _drive(u, dt)
 		# Close, and the player on foot or stopped: an officer gets out.
 		var wait := Game.boats.landing != Vector2.INF and Game.boats.landing.distance_to(Vector2(c.x, c.y)) < 16.0
-		if not u.leaving and (wait or d < 14.0 and (not driving or p.speed() < 2.0)) and u.driver.speed() < 3.0: _get_out(u); keys = Intent.parked()
+		if not u.leaving and (wait or seen < 1.5 and d < 14.0 and (not driving or p.speed() < 2.0)) and u.driver.speed() < 3.0: _get_out(u); keys = Intent.parked()
 		_run_car(u, dt, keys)
 ## A clear view of the player, over water too.
 func _sees(x: float, y: float) -> bool:
@@ -255,6 +321,7 @@ func _shoot_back(u: Unit, dt: float) -> void:
 	u.cool -= dt
 	var armed := u.side_of != "" or level() >= 3
 	o.aim = 1 if armed and d < 26.0 else 0
+	if u.side_of == "" and seen > 1.5: return
 	if not armed or u.cool > 0.0 or d > 24.0 or d < 1.2 or absf(o.h - p.h) > (30.0 if p.aloft else 4.0) or not _sees(o.x, o.y): return
 	u.cool = randf_range(0.7, 1.5)
 	var dir := (Vector2(p.x, p.y) - at).normalized()
@@ -269,7 +336,7 @@ func _shoot_back(u: Unit, dt: float) -> void:
 func _update_others(dt: float) -> void:
 	var p := Game.player
 	for u: Unit in others.duplicate():
-		if u.side_of == "medic": continue
+		if u.side_of in CIVIL: continue
 		if u.car:
 			if u.car.wreck: others.erase(u); continue
 			_run_car(u, dt, Intent.parked() if u.side_of == "race" and Game.race.holding() else _drive(u, dt))
@@ -284,6 +351,13 @@ func _update_others(dt: float) -> void:
 		if d > 9.0 or not Game.map.nav_clear(o.x, o.y, p.x, p.y): _step_officer(u, Vector2(p.x, p.y), dt)
 		else: o.state = 1; o.yaw = (Vector2(p.x, p.y) - Vector2(o.x, o.y)).angle(); o.place(o.x, o.y, o.h, o.yaw)
 		_shoot_back(u, dt)
+## The player drives into someone who is not part of the traffic.
+func _run_over() -> void:
+	var p := Game.player
+	if p.mode != PlayerBody.CAR or p.aloft or p.speed() < 4.0: return
+	for u: Unit in police + others:
+		var o := u.officer
+		if o and u.side_of != "medic" and absf(o.h - p.h) < 2.0 and p.car.distance_to_point(o.x, o.y) < 0.2: shot(u, o.x - p.vx, o.y - p.vy, maxf(0.7, p.speed() / 7.0))
 ## Someone armed at a place, on nobody's side but their own.
 func add_gang(faction: String, x: float, y: float, h: float, color: int, gun := "pistol") -> Unit:
 	var u := Unit.new()
@@ -303,7 +377,7 @@ func shot(u: Unit, fx: float, fy: float, power: float, burning := false) -> void
 		if u.hp > 0: Game.sound.play("punch", o.x, o.y, o.h + 1.0, -8.0); return
 		others.erase(u)
 		knockdown(o, fx, fy, true, power, 1.2, burning)
-		if u.side_of == "medic": crime("knockdown", o.x, o.y); return
+		if u.side_of in CIVIL: crime("knockdown", o.x, o.y); return
 		if randf() < 0.6: Game.weapons.drop(u.gun, o.x, o.y, o.h, 0)
 		return
 	knockdown(o, fx, fy, true, power, 1.2, burning)
@@ -592,7 +666,8 @@ func _respawn() -> void:
 	p.stand(at.x, at.y, at.z, home.yaw if home else PI / 2)
 	heat = 0.0; health = 100.0; armour = 0.0; down = ""
 	downed = downed.filter(func(d: Dictionary) -> bool: return not d.player)
-	police.clear()
+	police.clear(); Game.witness.clear()
+	known = Vector2.INF; known_car = null; known_jacket = -1; _changed = 0
 	respawned.emit()
 
 # ---------- frame ----------
@@ -664,7 +739,13 @@ func update(dt: float) -> void:
 	for u in police:
 		if u.leaving: continue
 		for at: Vector2 in [Vector2(u.car.x, u.car.y), Vector2(u.officer.x, u.officer.y) if u.officer else Vector2.INF]:
-			if at.distance_to(Vector2(p.x, p.y)) < 50.0 and _sees(at.x, at.y): saw = true
+			if at.distance_to(Vector2(p.x, p.y)) < reach() and _sees(at.x, at.y): saw = true
 	if Game.helis.hunter and Game.helis.hunter.saw: saw = true
-	seen = 0.0 if saw else seen + dt
-	if heat > 0.0 and (seen > 25.0 or heat < 1.0): heat = maxf(0.0, heat - dt * (0.05 if heat < 1.0 else 0.12))
+	if saw: spotted()
+	else: seen += dt
+	# Out of the area they search it goes faster, unrecognised faster still.
+	var out := known != Vector2.INF and known.distance_to(Vector2(p.x, p.y)) > 90.0
+	if heat > 0.0 and (heat < 1.0 or seen > (12.0 if out or reach() == CLOSE else 25.0)): heat = maxf(0.0, heat - dt * (0.05 if heat < 1.0 else 0.12) * (2.0 if reach() == CLOSE else 1.0))
+	if heat <= 0.0: known = Vector2.INF; known_car = null; known_jacket = -1; _changed = 0
+	Game.witness.update(dt)
+	_run_over()

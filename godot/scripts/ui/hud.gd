@@ -135,6 +135,7 @@ func _layout() -> void:
 		# Upright it sits in the upper corner, under the name of the district.
 		if portrait: d = 84.0 if TouchControls.low(s, m) else 116.0; at.y = 60 + m.y
 	minimap.size = Vector2(d, d); minimap.position = at
+	minimap.visible = Settings.get_value("minimap")
 	_clock.visible = not touch
 	_clock.size = Vector2(300, 22); _clock.position = Vector2(s.x - 316, s.y - 264)
 	_credit.position = Vector2(8 + m.x, s.y - (152 if touch and portrait else 18) - m.w)
@@ -158,7 +159,7 @@ func refresh() -> void:
 	var p := Game.player
 	var k := Game.classic
 	if p.mode == PlayerBody.CAR:
-		_mode.text = tr("Flying" if p.car.type == "heli" else "At the oars" if p.car.type == "rowboat" else "At the helm" if p.car.type == "speedboat" else "Riding" if p.car.is_two_wheeled() else "Driving") + " · " + tr("police helicopter" if p.car.police and p.car.type == "heli" else "police car" if p.car.police else "ambulance" if p.car.ambulance else Game.type_name(p.car.type))
+		_mode.text = tr("Flying" if p.car.type == "heli" else "At the oars" if p.car.type == "rowboat" else "At the helm" if p.car.type == "speedboat" else "Riding" if p.car.is_two_wheeled() else "Driving") + " · " + tr(Game.car_name(p.car))
 		if p.car.type == "heli": _mode.text += " · %d m" % roundi(p.h - Helis.top_below(p.x, p.y, 0.0))
 		_speed.text = "%d km/h" % roundi(p.speed() * 3.6)
 	else: _mode.text = tr("On foot")

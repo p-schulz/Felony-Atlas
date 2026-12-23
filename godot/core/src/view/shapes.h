@@ -9,7 +9,7 @@ namespace osmcore {
 
 struct VehiclePart {
 	enum Mat : uint8_t { Paint, Glass, Dark, Wheel, Tail, Head, Hoop, Alloy, Model } mat;   // Wheel: a steel one, Alloy: with spokes, Hoop: a bicycle's
-	enum Slot : uint8_t { NoSlot, BodyColour, Cargo, SirenL, SirenR } slot;
+	enum Slot : uint8_t { NoSlot, BodyColour, Cargo, SirenL, SirenR, Sign } slot;
 	float x, y, z, sx, sy, sz;
 	float cells[4];
 	bool turret;
