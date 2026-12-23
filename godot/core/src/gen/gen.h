@@ -93,6 +93,7 @@ struct Gen {
 	int feat(std::string kind, std::string cls = "", int64_t way = 0, const Tags *tags = nullptr);
 	int feat(std::string kind, std::string cls, const OsmRef &r) { return feat(std::move(kind), std::move(cls), r.type == 'w' ? r.id : 0, r.tags); }
 	bool step(int stage);                       // stages 0, 1, 2 ... until false
+	std::shared_ptr<void> open_cuts;            // over the ramps of tunnels
 	std::shared_ptr<void> main;                 // state between the stages
 };
 
@@ -132,6 +133,13 @@ void bridge_structure(MeshSet &ms, const Pts &P, const Frames &fr, const std::ve
 void emit_rails(Gen &g, const HeightFn &surface, const HeightFn &ground_at, const std::function<PierGrid &()> &obstacles);
 constexpr double GROUND_DROP = 0.08, WALL_FOOT = 0.12;
 Ground add_ground(Gen &g, int f, const std::vector<Tri> &areas);
+
+// ---------- tunnels.cpp ----------
+bool roofed(const Junction &j);                 // all its roads are tunnels
+// The way of a lane across a junction. early: it turns within so many metres, where a wall is close.
+Pts bezier(const Pt &p0, V2 t0, const Pt &p1, V2 t1, double early = INF);
+void emit_tunnels(Gen &g);
+void carve_cuts(Gen &g);
 
 // ---------- earthworks.cpp ----------
 std::shared_ptr<Mounds> add_mounds(Gen &g);
@@ -236,7 +244,7 @@ struct TrafficPath {
 	struct Conflict { int p; double a0, a1, b0, b1; int y, sig; };
 	struct Part { int conn, lane; double off, len; };   // conn: index of a piece, or -1
 	int id = 0, edge = 0, idx = 0, n = 0, src = -1, dst = -1, arm_in = 0, arm_out = 0, group = 0, rank = 0, sink = 0, ctx = -1;
-	bool conn = false, to_end = false, bus = false, roundabout = false, has_cut = false, has_sig = false, controlled = false, has_junction = false;
+	bool conn = false, under = false, to_end = false, bus = false, roundabout = false, has_cut = false, has_sig = false, controlled = false, has_junction = false;
 	char turn = 'S';
 	int64_t from = 0, to = 0, junction = 0;
 	double u = 0, w = 0, len = 0, Lc = 0, vmax = 0, cut0 = 0, stop_s = 0, source = 0, shift = 0;

@@ -78,11 +78,18 @@ func _init() -> void:
 		_classes[g] = Vector3(sem[g][0], sem[g][1], sem[g][2])
 		pal.set_pixel(n, 0, Color(sem[g][0], sem[g][1], sem[g][2]))
 		n += 1
+	groups["tunnel"] = groups.road; groups["tunnel_marking"] = groups.marking; groups["tunnel_wall"] = groups.bridge; groups["tunnel_skin"] = groups.bridge; groups["ramp_base"] = groups.bridge
 	var common := { "looks": ImageTexture.create_from_image(img), "classes": ImageTexture.create_from_image(pal), "signs": texture("signs") }
 	for p: String in PASSES:
 		surface[p] = wet(shader({ "solid": "surface", "cut": "surface_cut", "blend": "surface_blend" }[p], common))
 	set_detail()
 
+## Surfaces that can be cut open over a tunnel cost more to draw: only while the player is in one.
+var open := false
+func set_open(on: bool) -> void:
+	if on == open: return
+	open = on
+	for p: String in surface: surface[p].shader = load("res://shaders/%s%s.gdshader" % [{ "solid": "surface", "cut": "surface_cut", "blend": "surface_blend" }[p], "_open" if on else ""])
 func class_colour(g: String) -> Vector3: return _classes.get(g, Vector3.ONE * 0.2)
 ## Registers a material whose shader includes the weather.
 func wet(m: ShaderMaterial) -> ShaderMaterial:

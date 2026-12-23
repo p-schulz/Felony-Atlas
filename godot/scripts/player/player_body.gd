@@ -98,7 +98,7 @@ func _plunge(power: float) -> void:
 	var nose := Vector2(vx, vy).normalized() * car.L * 0.5 if mode == CAR else Vector2.ZERO
 	Game.fx.splash(x + nose.x, y + nose.y, power, Vector2(vx, vy) if mode == CAR else Vector2.from_angle(yaw) * v)
 	v = 0.0
-func _sea(px: float, py: float) -> bool: return wades and map.wet(px, py) == 1 and not _cheats("water")
+func _sea(px: float, py: float) -> bool: return wades and map.wet(px, py) == 1 and not map.covered(px, py, h) and not _cheats("water")
 ## A vehicle goes under, the heavy end first.
 func _sink(dt: float) -> void:
 	soak += dt
@@ -191,7 +191,7 @@ func _walk(dt: float, keys: Intent, others: Array[CarBody]) -> void:
 		if o.v > 3.0: impacts.append({ "ref": null if o.solid_only else o, "speed": o.v, "foot": true, "pole": false })
 		if not map.blocked(x + p[0], y + p[1], h): x += p[0]; y += p[1]
 	# Ground under the feet; stepping off more than 0.7 m starts a fall.
-	var open := wades and h > Below.EDGE and map.wet(x, y) == 1
+	var open := wades and h > Below.EDGE and map.wet(x, y) == 1 and not map.covered(x, y, h)
 	if not air and open:
 		if h > map.water_level() + 0.7: air = true; vz = 0.0; fall_top = h
 		elif _cheats("water"): h = map.water_level()

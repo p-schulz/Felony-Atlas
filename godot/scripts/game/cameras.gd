@@ -172,7 +172,7 @@ func update(dt: float) -> void:
 	_look -= dt
 	if _look <= 0.0:
 		_look = 0.35
-		limit = Game.map.speed_limit(p.x, p.y) if driving else 0.0
+		limit = Game.map.speed_limit(p.x, p.y, p.h) if driving else 0.0
 		for e in eyes: if e.broken and Game.world.day - e.broken >= REPAIR: e.broken = 0; _place()
 		# On the run: every camera gives the place away.
 		if k.on and k.level() >= 3 and k.seen > 3.0 and not Game.feats.on("mask") and watching(p.x, p.y, p.h): k.known = Vector2(p.x, p.y); k.seen = 3.0

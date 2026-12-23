@@ -99,7 +99,7 @@ Overhead plan_overhead(MapData &d, const std::vector<double> &keep) {
 		tracks.push_back(std::move(T));
 	}
 	if (tracks.empty()) return O;
-	for (const Path &p : d.graph.paths) for (size_t i = 0; i + 5 < p.pts.size(); i += 3) {
+	for (const Path &p : d.graph.paths) if (!p.under) for (size_t i = 0; i + 5 < p.pts.size(); i += 3) {
 		if (!close(p.pts[i], p.pts[i + 1]) && !close(p.pts[i + 3], p.pts[i + 4])) continue;
 		const double dx = p.pts[i + 3] - p.pts[i], dy = p.pts[i + 4] - p.pts[i + 1];
 		const int n = std::max(1, int(std::hypot(dx, dy) / 1.5));

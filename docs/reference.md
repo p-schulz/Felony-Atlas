@@ -187,7 +187,7 @@ Key steps:
     stay clear of any road, path or track below, or dropped if no position is clear.
 
   In flat mode, lifted approaches get retaining walls down to the ground; on terrain the
-  ground forms the embankment instead. Tunnels are excluded by default.
+  ground forms the embankment instead. Tunnels are excluded by default. (The game builds them: [progress.md](progress.md#road-tunnels).)
 - **Railways.** `railway=rail|light_rail|tram|subway|narrow_gauge|monorail|funicular|preserved`
   form their own network, joined to roads at level crossings and part of the height network:
   stronger smoothing and a 3.5 % grade limit. Rail points carry the formation level. On top

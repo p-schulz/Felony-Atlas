@@ -230,13 +230,15 @@ func _drive(u: Unit, dt: float) -> Intent:
 	elif cop: goal = _lead(u)
 	elif p.mode == PlayerBody.CAR: goal += Vector2(p.vx, p.vy) * 0.4
 	var d := here.distance_to(goal)
+	var deep := Game.tunnels.on or Game.tunnels.covered(c.x, c.y, c.h)
 	if not u.leaving and (u.path.is_empty() or _t - u.path_at > 1.0 or u.goal.distance_to(goal) > 8.0):
-		u.path = Game.map.nav_path(c.x, c.y, goal.x, goal.y)
+		# Into a tunnel and through it only the lanes know the way.
+		u.path = Game.map.street_route(c.x, c.y, goal.x, goal.y, false, c.h, p.h if Game.tunnels.on and goal.distance_to(Vector2(p.x, p.y)) < 20.0 else 0.0) if deep else Game.map.nav_path(c.x, c.y, goal.x, goal.y)
 		if u.path.is_empty(): u.path = PackedVector2Array([goal])
 		u.path_at = _t; u.goal = goal
 	var to := goal
 	if u.side > 0.0: u.side -= dt; to = u.side_aim
-	elif not u.leaving and not (d < 20.0 and Game.map.nav_clear(c.x, c.y, goal.x, goal.y)):
+	elif not u.leaving and not (d < 20.0 and (not Game.tunnels.apart(c.x, c.y, c.h) if deep else Game.map.nav_clear(c.x, c.y, goal.x, goal.y))):
 		while u.path.size() > 1 and here.distance_to(u.path[0]) < 6.0: u.path.remove_at(0)
 		to = u.path[0]
 	var e := angle_difference(u.driver.yaw, (to - here).angle())
@@ -267,7 +269,7 @@ func _step_officer(u: Unit, to: Vector2, dt: float, speed := 5.3) -> void:
 	var o := u.officer
 	var m := Game.map
 	var here := Vector2(o.x, o.y)
-	if not m.nav_clear(o.x, o.y, to.x, to.y):
+	if not Game.tunnels.covered(o.x, o.y, o.h) and not m.nav_clear(o.x, o.y, to.x, to.y):
 		if u.foot_path.is_empty() or _t - u.foot_path_at > 0.8:
 			u.foot_path = m.nav_path(o.x, o.y, to.x, to.y)
 			if u.foot_path.is_empty(): u.foot_path = PackedVector2Array([to])
@@ -320,11 +322,13 @@ func _update_police(dt: float) -> void:
 		var keys := _drive(u, dt)
 		# Close, and the player on foot or stopped: an officer gets out.
 		var wait := Game.boats.landing != Vector2.INF and Game.boats.landing.distance_to(Vector2(c.x, c.y)) < 16.0
-		if not u.leaving and (wait or seen < 1.5 and d < 14.0 and (not driving or p.speed() < 2.0)) and u.driver.speed() < 3.0: _get_out(u); keys = Intent.parked()
+		if not u.leaving and (wait or seen < 1.5 and d < 14.0 and not Game.tunnels.apart(c.x, c.y, c.h) and (not driving or p.speed() < 2.0)) and u.driver.speed() < 3.0: _get_out(u); keys = Intent.parked()
 		_run_car(u, dt, keys)
 ## A clear view of the player, over water too.
-func _sees(x: float, y: float) -> bool:
+func _sees(x: float, y: float, h: float) -> bool:
 	var p := Game.player
+	if Game.tunnels.apart(x, y, h): return false
+	if Game.tunnels.on: return Game.map.sight(x, y, p.x, p.y, p.h + 1.3)
 	if Game.below.on(): return false
 	return Game.map.sight(x, y, p.x, p.y, p.h + 1.3) if Game.boats.at_sea() else Game.map.nav_clear(x, y, p.x, p.y)
 ## From heat 3 officers shoot, gang members always: `chance` falls with the distance.
@@ -337,7 +341,7 @@ func _shoot_back(u: Unit, dt: float) -> void:
 	var armed := u.side_of != "" or level() >= 3
 	o.aim = 1 if armed and d < 26.0 else 0
 	if u.side_of == "" and seen > 1.5: return
-	if not armed or u.cool > 0.0 or d > 24.0 or d < 1.2 or absf(o.h - p.h) > (30.0 if p.aloft else 4.0) or not _sees(o.x, o.y): return
+	if not armed or u.cool > 0.0 or d > 24.0 or d < 1.2 or absf(o.h - p.h) > (30.0 if p.aloft else 4.0) or not _sees(o.x, o.y, o.h): return
 	u.cool = randf_range(0.7, 1.5)
 	var dir := (Vector2(p.x, p.y) - at).normalized()
 	var hit := randf() < clampf(0.62 - d * 0.018 - p.speed() * 0.03, 0.08, 0.6)
@@ -360,7 +364,7 @@ func _update_others(dt: float) -> void:
 		var d := Vector2(o.x - p.x, o.y - p.y).length()
 		if not u.awake:
 			o.state = 1
-			u.awake = d < 20.0 and _sees(o.x, o.y) or fired < 0.2 and d < 40.0
+			u.awake = d < 20.0 and _sees(o.x, o.y, o.h) or fired < 0.2 and d < 40.0
 			if u.awake: u.cool = randf_range(0.4, 1.4)
 			continue
 		if d > 9.0 or not Game.map.nav_clear(o.x, o.y, p.x, p.y): _step_officer(u, Vector2(p.x, p.y), dt)
@@ -765,8 +769,8 @@ func update(dt: float) -> void:
 	var saw := false
 	for u in police:
 		if u.leaving: continue
-		for at: Vector2 in [Vector2(u.car.x, u.car.y), Vector2(u.officer.x, u.officer.y) if u.officer else Vector2.INF]:
-			if at.distance_to(Vector2(p.x, p.y)) < reach() and _sees(at.x, at.y): saw = true
+		for at: Vector3 in [Vector3(u.car.x, u.car.y, u.car.h), Vector3(u.officer.x, u.officer.y, u.officer.h) if u.officer else Vector3.INF]:
+			if Vector2(at.x, at.y).distance_to(Vector2(p.x, p.y)) < reach() and _sees(at.x, at.y, at.z): saw = true
 	if Game.helis.hunter and Game.helis.hunter.saw: saw = true
 	if saw: spotted()
 	else: seen += dt

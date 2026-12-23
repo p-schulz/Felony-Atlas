@@ -87,7 +87,8 @@ const char *district_of(Str u) {
 // road_surface: include the rank lift of the carriageway (flush rails sit on top of it).
 HeightFn surface_lookup(std::initializer_list<const Graph *> graphs, const HeightGrid *terrain, bool road_surface = false) {
 	auto grid = std::make_shared<SegmentGrid<double>>(30);
-	for (const Graph *g : graphs) for (const Edge &e : g->edges) for (size_t k = 0; k + 1 < e.pts.size(); k++) if (!(e.pts[k].lift > 0.3 || e.pts[k + 1].lift > 0.3)) grid->insert(e.pts[k], e.pts[k + 1], road_surface ? rank_lift(e.prof) : 0);
+	auto street = [](const Pt &q) { Pt p = q; p.h += p.sink; return p; };
+	for (const Graph *g : graphs) for (const Edge &e : g->edges) if (!e.prof.tunnel) for (size_t k = 0; k + 1 < e.pts.size(); k++) if (!(e.pts[k].lift > 0.3 || e.pts[k + 1].lift > 0.3)) grid->insert(street(e.pts[k]), street(e.pts[k + 1]), road_surface ? rank_lift(e.prof) : 0);
 	return [grid, terrain](double x, double y) {
 		double best = INF, h = terrain ? terrain->sample(x, y) : 0;
 		for (auto *it : grid->query(x, y, 25)) {
@@ -102,7 +103,7 @@ HeightFn surface_lookup(std::initializer_list<const Graph *> graphs, const Heigh
 HeightFn top_surface(const Net &net, const Ground &ground, double hc) {
 	struct Ref { const Profile *p; bool road; };
 	auto grid = std::make_shared<SegmentGrid<Ref>>(20);
-	for (const Edge &e : net.road.edges) for (size_t k = 0; k + 1 < e.pts.size(); k++) grid->insert(e.pts[k], e.pts[k + 1], { &e.prof, true });
+	for (const Edge &e : net.road.edges) if (!e.prof.tunnel) for (size_t k = 0; k + 1 < e.pts.size(); k++) grid->insert(e.pts[k], e.pts[k + 1], { &e.prof, true });
 	for (const Edge &e : net.path.edges) for (size_t k = 0; k + 1 < e.pts.size(); k++) grid->insert(e.pts[k], e.pts[k + 1], { &e.prof, false });
 	return [grid, &ground, hc](double x, double y) {
 		double best = INF, h = ground.sample(x, y);
@@ -225,7 +226,7 @@ struct Main {
 			for (double v : marks) Q.push_back(point_at(P, cum0, v));
 			P = dedupe(Q, 0.02);
 		}
-		for (const Pt &q : P) { Pt p = pt(q.x, q.y, q.h + lift); p.lift = q.lift; p.bridge = q.bridge; G.P.push_back(p); }
+		for (const Pt &q : P) { Pt p = pt(q.x, q.y, q.h + lift); p.lift = q.lift; p.bridge = q.bridge; p.sink = q.sink; G.P.push_back(p); }
 		G.cum = cumulative(G.P);
 		auto limit = [&](const std::vector<Squeeze> &side, double base) {
 			std::vector<double> out;
@@ -290,12 +291,13 @@ struct Main {
 		const std::string cyc_mat = g.style.coloured_cycle ? "cycleway" : e.road_mat;
 		if (cLw != 0) ms.get("cycleway", cyc_mat).strip(Kl, Tl, f, uv(kL, 1), uv(tL, 1));
 		if (cRw != 0) ms.get("cycleway", cyc_mat).strip(Tr, Kr, f, uv(tR, -1), uv(kR, -1));
+		if (p.tunnel) { ms.get("road", e.road_mat).strip(Ol, Kl, f, uv(bL, 1), uv(kL, 1)); ms.get("road", e.road_mat).strip(Kr, Or, f, uv(kR, -1), uv(bR, -1)); }
 		if (p.parkL.on) ms.get("parking", e.road_mat).strip(Ol, Kl, f, uv(bL, 1), uv(kL, 1));
 		if (p.parkR.on) ms.get("parking", e.road_mat).strip(Kr, Or, f, uv(kR, -1), uv(bR, -1));
 
 		const Frame &F0 = fr[0], &F1 = fr[last];
-		endA.cap = { true, Ol[0], Or[0], { F0.nx, F0.ny }, { F0.tx, F0.ty }, P[0].h };
-		endB.cap = { true, Or[last], Ol[last], { -F1.nx, -F1.ny }, { -F1.tx, -F1.ty }, P[last].h };
+		endA.cap = { true, Ol[0], Or[0], { F0.nx, F0.ny }, { F0.tx, F0.ty }, P[0].h, P[0].sink };
+		endB.cap = { true, Or[last], Ol[last], { -F1.nx, -F1.ny }, { -F1.tx, -F1.ty }, P[last].h, P[last].sink };
 		// Trimmed centreline and sidewalk availability for the traffic graph.
 		Trimmed &T = e.tp;
 		T.on = true; T.P = P; T.fr = fr; T.cum = cum; T.tA = tA; T.tB = tB; T.w0 = jmax(0, G.w0); T.w1 = jmin(cum[last], G.w1); T.bL = bL; T.bR = bR;
@@ -315,6 +317,7 @@ struct Main {
 				else if (a >= 0) { if (i - a >= 2) runs.push_back({ a, i - 1 }); a = -1; }
 			}
 			if (runs.empty()) {
+				if (p.tunnel) continue;
 				if (foot > 0 || some(P, lifted)) (some(P, lifted) ? ms.get("bridge", "bridge") : ms.get("road", e.road_mat)).wall_by(edge, [&](int i) { return edge[i].h; }, [&](int i) { return edge[i].h - depth[i]; }, s, f);
 				continue;
 			}
@@ -561,6 +564,30 @@ struct Main {
 			const double h0 = ci.on ? ci.L.h : hJ, h1 = cj.on ? cj.R.h : hJ;
 			c.arc = with_heights(c.arc, h0, h1);
 			if (!c.outer.empty()) c.outer = with_heights(c.outer, h0, h1);
+			if (!ms.under || !ci.on || !cj.on || c.type == Corner::Median) continue;
+			const End &ei = j.ends[c.i], &ej = j.ends[c.j];
+			// In a tunnel the wall stands right there: some more room for those who turn.
+			Pts q{ ci.L };
+			q.insert(q.end(), c.arc.begin(), c.arc.end());
+			q.push_back(cj.R);
+			// (Straight on it bends as the lanes do.)
+			if (-(ei.dir.x * ej.dir.x + ei.dir.y * ej.dir.y) > 0.8) q = bezier(ci.L, V2{ -ei.dir.x, -ei.dir.y }, cj.R, ej.dir, TUNNEL_TURN);
+			const Cum cum = cumulative(q);
+			const double L = cum.back();
+			if (L < 3) continue;
+			c.arc.clear();
+			for (int i = 1, n = int(std::ceil(L / 2)); i < n; i++) {
+				const double s = L * i / n;
+				size_t k = 0;
+				while (k + 2 < q.size() && cum[k + 1] < s) k++;
+				Pt p = interp(q[k], q[k + 1], (s - cum[k]) / jmax(cum[k + 1] - cum[k], 1e-9));
+				const V2 t = norm(q[k + 1].x - q[k].x, q[k + 1].y - q[k].y);
+				double nx = -t.y, ny = t.x;
+				if (nx * (p.x - j.x) + ny * (p.y - j.y) < 0) { nx = -nx; ny = -ny; }
+				const double w = 1.3 * jmin(1, jmin(s, L - s) / 5);
+				p.x += nx * w; p.y += ny * w;
+				c.arc.push_back(p);
+			}
 		}
 		Pts ring;
 		for (size_t k = 0; k < j.sol.order.size(); k++) {
@@ -801,8 +828,9 @@ struct Main {
 		}
 		for (const Crossing &c : net.crossings) if (c.style == "zebra") for (const Pt &q : c.pts) zebra.insert(q.id);
 		for (const CrossingNode &c : net.crossing_nodes) if (c.style == "zebra") zebra.insert(c.id);
-		for (Edge &e : road.edges) { if (stopped()) return true; road_edge(e); }
-		for (auto &[id, j] : road.junctions) road_junction(j);
+		for (Edge &e : road.edges) { if (stopped()) return true; ms.under = e.prof.tunnel; road_edge(e); }
+		for (auto &[id, j] : road.junctions) { ms.under = roofed(j); road_junction(j); }
+		ms.under = false;
 		}
 			break;
 		case 1:
@@ -834,6 +862,7 @@ struct Main {
 		const int fg = o.ground ? g.feat("ground") : -1;
 		g.ground = add_ground(g, fg, tris);
 		if (o.earthworks && o.ground) g.ground.mounds = add_mounds(g);
+		if (o.road_tunnels) emit_tunnels(g);
 		const Ground &G = g.ground;
 		if (stopped()) return true;
 		top = top_surface(net, G, hc);
@@ -857,6 +886,7 @@ struct Main {
 			break;
 		case 5:
 		if (o.signs) emit_signs(g, top);
+		carve_cuts(g);
 			break;
 		case 6:
 		build_traffic(g, *g.traffic);

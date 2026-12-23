@@ -291,7 +291,7 @@ func _ambience(dt: float, p: PlayerBody) -> void:
 	var night := Game.world.night
 	var doy := Game.world.doy
 	var inside := 0.6 if p.mode == PlayerBody.CAR else 1.0
-	if Game.below.on():
+	if Game.below.on() or Game.tunnels.on:
 		for n: String in ["rain", "city", "birds", "crickets"]: _loop(_beds[n], _streams.get(n), -60.0)
 		_loop(_beds.wind, _streams.get("wind"), _db(0.1), 0.55); return
 	var calm := (1.0 - minf(1.0, w.rain * 2.5)) * (1.0 - minf(1.0, w.snow * 1.5)) * (1.0 - minf(1.0, w.cover * 2.0)) * inside

@@ -164,7 +164,7 @@ Cum cumulative(const Pts &p) {
 }
 Pt interp(const Pt &a, const Pt &b, double t) {
 	Pt p;
-	p.x = lerp(a.x, b.x, t); p.y = lerp(a.y, b.y, t); p.h = lerp(a.h, b.h, t); p.lift = lerp(a.lift, b.lift, t); p.bridge = lerp(a.bridge, b.bridge, t);
+	p.x = lerp(a.x, b.x, t); p.y = lerp(a.y, b.y, t); p.h = lerp(a.h, b.h, t); p.lift = lerp(a.lift, b.lift, t); p.bridge = lerp(a.bridge, b.bridge, t); p.sink = lerp(a.sink, b.sink, t);
 	return p;
 }
 PtS point_at(const Pts &p, const Cum &cum, double s) {
@@ -178,7 +178,7 @@ PtS point_at(const Pts &p, const Cum &cum, double s) {
 	r.seg = lo;
 	return r;
 }
-static Pt plain(const Pt &q) { Pt p; p.x = q.x; p.y = q.y; p.h = q.h; p.lift = q.lift; p.bridge = q.bridge; return p; }
+static Pt plain(const Pt &q) { Pt p; p.x = q.x; p.y = q.y; p.h = q.h; p.lift = q.lift; p.bridge = q.bridge; p.sink = q.sink; return p; }
 Pts slice(const Pts &p, const Cum &cum, double s0, double s1) {
 	const PtS a = point_at(p, cum, s0), b = point_at(p, cum, s1);
 	Pts out{ plain(a) };

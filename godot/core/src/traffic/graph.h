@@ -26,7 +26,7 @@ struct Path {
 	std::vector<Conflict> conflicts;
 	int src = -1, dst = -1, junction = INT_MIN, rank = 0, sink = 0;
 	char turn = 'S';
-	bool bus = false, bus_only = false;
+	bool bus = false, bus_only = false, under = false;      // under: in a tunnel
 	enum Ctl : uint8_t { None, Signal, Stop, Yield } ctl = None;
 	GroupRef sig;
 	std::vector<LaneStop> stops;

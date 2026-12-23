@@ -390,6 +390,22 @@ The plan with the reasons is in [mechanics-plan.md](mechanics-plan.md); all of i
 - Poles belong to their tile and remember being knocked over (`cuts`). Wheel paths are painted in a window of 512 m that moves along (`_stream_tracks`).
 - Per frame nothing may walk through all parked cars: ask `CarSet.near`, `of` or `wrecks`.
 
+## Road tunnels
+
+- Generator option `road_tunnels` (`tunnels.cpp`, on in the game, off in the comparison with the web edition; `bake-map.mjs --tunnels 0`).
+  Roads tagged `tunnel` that are connected at both ends stay in the network. The floor lies 5.7 m under the street, with 4.7 m of headroom.
+  Ramps are 7 % steep, up to 14 % where the next junction is close. OpenStreetMap has no depths, so these are guesses, and tunnels on
+  two levels (Charlottenplatz) meet on one.
+- Walls, ceiling, a lamp every 10 m, portals, retaining walls beside the ramps. The ground above a ramp is cut away (`carve_cuts`).
+- Traffic knows nothing special: the lanes simply go on, flagged `under`. What works by map position asks for the height too
+  (`map.covered(x, y, h)`, `street_route`, `speed_limit`).
+- Lanes turn early at junctions inside (`TUNNEL_TURN`), or they would swing through the wall.
+- `WalkGrid` has a second floor for them (`bore_low`, `bore_top`); under the street everything else is earth.
+- The view (`Tunnels`, `cut.gdshaderinc`): whatever is above the player's level is cut open in a round window. The surface shaders have
+  variants for that (`*_open`), so that the usual ones keep their early depth test. They are used for half a second at the start, against stutter.
+- Helicopters and cameras do not see into a tunnel, witnesses only on their own level. Police cars follow by the lanes. The radio hisses.
+- **Maps from before have none.** Generate them again; the saved world starts anew.
+
 ## Not verified: needs a real machine
 
 Everything so far ran in a container without a graphics card. In this order:
@@ -400,6 +416,7 @@ Everything so far ran in a container without a graphics card. In this order:
    (Options > Picture > Lamps > Nearest is the way out). Compare side by side with
    `web/play.html` (serve `web/` with any static server). The colour grade of the Compatibility renderer was
    matched by eye in software rendering.
+   Drive through a tunnel as well: does the picture stutter at the portal?
 2. **Balance of the open world:** what things pay and cost, how fast heat rises in a robbery, how often roadblocks come. Then the older ones: crash strength and spin, how far bodies fly, weapon damage, mission difficulty and time limits. All
    numbers are first guesses (`crash.gd`, `weapons.gd` `LIST`, `story.json`). Then mouse aim, turning circle, camera. The numbers equal the original; only a person can say more.
 3. **Gamepad:** `godot/scripts/player/gamepad.gd` was only checked for its logic.

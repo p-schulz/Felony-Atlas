@@ -40,8 +40,8 @@ Decisions:
 
 All ten stages are done. Two things turned out differently from the plan:
 
-- **Road tunnels stay closed.** The underground is for people and trains: tracks, platforms and foot tunnels as mapped,
-  with the mapped entrances. Cars do not go down there.
+- **Road tunnels stayed closed** at first: the underground is for people and trains. They opened later, on their own level right
+  under the streets ([progress.md](progress.md#road-tunnels)).
 - **Everything below is on one level**, 60 m under the map. Lines that cross on two levels in reality meet on one here.
 
 How it works: [progress.md](progress.md), "The city follows its map".

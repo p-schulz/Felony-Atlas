@@ -33,6 +33,7 @@ void vertex() {
 }
 
 void fragment() {
+	if (!IN_SHADOW_PASS && cut_away((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, FRAGCOORD.xy, 4.6)) discard;
 	int kind = int(v_tree.y + 0.5);
 	bool wood = v_tree.w > 0.5, needles = kind == 6 || kind == 7;
 	vec4 t = vec4(1.0);

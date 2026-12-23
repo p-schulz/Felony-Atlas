@@ -28,6 +28,7 @@ Field density(const Gen &g, const std::vector<Region> &regions) {
 		}
 	} else for (const Pt &c : net.building_centres) add_at(c.x, c.y, 120);
 	for (const Edge &e : net.road.edges) {
+		if (e.prof.tunnel) continue;
 		const double w = e.prof.hwL + e.prof.hwR + (e.prof.left.has ? e.prof.left.width : 0) + (e.prof.right.has ? e.prof.right.width : 0);
 		for (size_t k = 0; k + 1 < e.pts.size(); k++) {
 			const Pt &a = e.pts[k], &b = e.pts[k + 1];

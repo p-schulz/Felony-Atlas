@@ -74,6 +74,7 @@ public:
 	double height(double x, double y, double ref, double climb) const { return d.grid.height(x, y, ref, climb); }
 	bool blocked(double x, double y, double h, double head, double step, double rad, bool over) { return d.grid.blocked(x, y, h, head, step, rad, over); }
 	bool shot_blocked(double x, double y, double h) { return d.grid.blocked(x, y, h, 1.9, 0.8, 0.25, true); }
+	bool covered(double x, double y, double h) const { return !std::isnan(d.grid.bore(x, y, h)); }      // in a road tunnel
 	int wet(double x, double y) const { return d.grid.wet_at(x, y); }
 	double water_level() const { return d.grid.level; }
 	bool afloat(double x, double y, double yaw, double L, double W, double H) { hit.clear(); return d.grid.afloat(x, y, yaw, L, W, H); }
@@ -125,8 +126,10 @@ public:
 
 	// Streets.
 	// Along the streets from one place to another, and where a driver will be in so many metres.
-	double speed_limit(double x, double y) const;                      // km/h of the lane here, 0: none
-	godot::PackedVector2Array street_route(double ax, double ay, double bx, double by, bool walk) const;
+	double speed_limit(double x, double y, double h) const;                      // km/h of the lane here, 0: none
+	// ah, bh: which level the ends are on, where a tunnel is one of them.
+	godot::PackedVector2Array street_route(double ax, double ay, double bx, double by, bool walk, double ah, double bh) const;
+	godot::Array tunnels() const;
 	godot::Dictionary street_ahead(double x, double y, double yaw, double dist) const;
 	int lane_count() const { return int(d.lanes.size()); }
 	int near_lane(double x, double y, double r, bool named) const { return d.near_lane(x, y, r, named); }

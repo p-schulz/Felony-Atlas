@@ -65,6 +65,7 @@ vec3 burning(float q) {        // dark red, orange, yellow, nearly white
 	return mix(c, vec3(3.4, 2.1, 0.7), smoothstep(0.65, 1.0, q));
 }
 void fragment() {
+	if (!IN_SHADOW_PASS && cut_away((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, FRAGCOORD.xy, 4.6)) discard;
 	int kind = int(v_what.x + 0.5);
 	float k = v_what.z, r = length(v_at), seed = v_what.y, a = 0.0;
 	vec3 c = vec3(0.0), add = vec3(0.0);

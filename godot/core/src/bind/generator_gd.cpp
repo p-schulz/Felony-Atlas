@@ -19,6 +19,7 @@ MapSpec spec_of(const Dictionary &d) {
 	m.more_stairs = d.get("more_stairs", -1);
 	m.earthworks = d.get("earthworks", -1);
 	m.ridged_roofs = d.get("ridged_roofs", -1);
+	m.road_tunnels = d.get("road_tunnels", -1);
 	return m;
 }
 } // namespace

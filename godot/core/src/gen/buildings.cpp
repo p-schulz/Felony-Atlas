@@ -535,7 +535,7 @@ void emit_buildings(Gen &g, const HeightFn &ground_at) {
 	const Net &net = g.net;
 	if (net.footprints.empty()) return;
 	auto roads = std::make_shared<SegmentGrid<char>>(30);
-	for (const Edge &e : net.road.edges) for (size_t k = 0; k + 1 < e.pts.size(); k++) roads->insert(e.pts[k], e.pts[k + 1], 0);
+	for (const Edge &e : net.road.edges) if (!e.prof.tunnel) for (size_t k = 0; k + 1 < e.pts.size(); k++) roads->insert(e.pts[k], e.pts[k + 1], 0);
 	g.road_near = [roads](double x, double y, V2 &out) {
 		double bd = 60;
 		bool any = false;
@@ -546,7 +546,7 @@ void emit_buildings(Gen &g, const HeightFn &ground_at) {
 		g.old_town = std::make_shared<OldTown>();
 		for (const Footprint &fp : net.footprints) g.old_town->footprints.add(bounds(fp.outer), &fp);
 		auto add = [&](const Edge &e) { for (size_t k = 0; k + 1 < e.pts.size(); k++) g.old_town->streets.insert(e.pts[k], e.pts[k + 1], &e); };
-		for (const Edge &e : net.road.edges) add(e);
+		for (const Edge &e : net.road.edges) if (!e.prof.tunnel) add(e);
 		for (const Edge &e : net.path.edges) if (e.prof.cls == "pedestrian") add(e);
 	}
 	if (g.o.roof_stairs) {
@@ -555,7 +555,7 @@ void emit_buildings(Gen &g, const HeightFn &ground_at) {
 		S.half = net.half;
 		for (const Footprint &fp : net.footprints) S.footprints.add(bounds(fp.outer), &fp);
 		auto add = [&](const Edge &e, StairPlaces::Way w) { for (size_t k = 0; k + 1 < e.pts.size(); k++) S.ways.insert(e.pts[k], e.pts[k + 1], w); };
-		for (const Edge &e : net.road.edges) { const Profile &p = e.prof; add(e, { jmax(p.hwL, p.hwR) + 0.4, jmax(p.hwL + (p.left.has ? p.left.width : 0), p.hwR + (p.right.has ? p.right.width : 0)) + 0.4 }); }
+		for (const Edge &e : net.road.edges) if (!e.prof.tunnel) { const Profile &p = e.prof; add(e, { jmax(p.hwL, p.hwR) + 0.4, jmax(p.hwL + (p.left.has ? p.left.width : 0), p.hwR + (p.right.has ? p.right.width : 0)) + 0.4 }); }
 		for (const Edge &e : net.path.edges) { const double n = jmax(e.prof.hwL, e.prof.hwR) + 0.4; add(e, { n, n }); }
 	}
 	// Outlines with parts inside are replaced by their parts.

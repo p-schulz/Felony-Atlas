@@ -60,6 +60,10 @@ it. The streets, houses, trams and trees are the real ones. It starts in Stuttga
 <b>The press</b><br>Every morning, about what you did yesterday. They get the numbers right, which is annoying.</td>
 </tr>
 <tr>
+<td colspan="2"><img src="docs/images/tunnel.jpg" alt="A red car in a road tunnel at night, the city above it cut open"><br>
+<b>Road tunnels</b><br>The city opens up so you can see where you are going. The helicopter does not get this service.</td>
+</tr>
+<tr>
 <td><img src="docs/images/festival.jpg" alt="A street closed for a festival, with striped stalls, from above"><br>
 <b>Street festivals</b><br>The street is closed, the traffic isn't happy. Markets, demonstrations and roadworks do the same without the music.</td>
 <td><img src="docs/images/caravan.jpg" alt="A red car with a caravan"><br>
@@ -142,6 +146,7 @@ Sorted, because the old list wasn't.
 #### Public transport and below
 
 - **Trams and trains.** Buy a ticket, don't buy a ticket, or take the lever. The replacement bus will be along shortly.
+- **Road tunnels.** Where the real ones are, with ramps, lamps and a traffic jam. The helicopter loses you in there. So does the radio. The patrol cars don't.
 - **Overhead wires.** On real masts, along the real lines. The first car has a pantograph. Someone will notice.
 - **The underground.** The actual tunnels, with the actual entrances. The police don't follow you down. The trains don't stop for you either.
 - **Sewers.** For towns without tunnels. Sorry.

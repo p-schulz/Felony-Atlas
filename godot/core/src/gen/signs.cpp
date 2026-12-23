@@ -180,7 +180,7 @@ void emit_signs(Gen &g, const HeightFn &surface) {
 	auto lanes = [](const Edge &e, bool to_end) { return to_end ? e.prof.lanes_fwd : e.prof.lanes_bwd; };
 	struct At { const Edge *e; int k; };
 	std::unordered_map<int64_t, At> node_edge;
-	for (const Edge &e : road.edges) for (size_t k = 0; k < e.pts.size(); k++) if (e.pts[k].id > 0) node_edge.try_emplace(e.pts[k].id, At{ &e, int(k) });
+	for (const Edge &e : road.edges) if (!e.prof.tunnel) for (size_t k = 0; k < e.pts.size(); k++) if (e.pts[k].id > 0) node_edge.try_emplace(e.pts[k].id, At{ &e, int(k) });
 
 	// ---------- mapped signs ----------
 	for (auto &[id, n] : net.osm->nodes) {
@@ -212,7 +212,7 @@ void emit_signs(Gen &g, const HeightFn &surface) {
 		else {
 			// Face the traffic on the nearest road that passes the sign on the driving side.
 			double bd = 25;
-			for (const Edge &e : road.edges) for (size_t i = 0; i + 1 < e.pts.size(); i++) {
+			for (const Edge &e : road.edges) if (!e.prof.tunnel) for (size_t i = 0; i + 1 < e.pts.size(); i++) {
 				const Pt &a = e.pts[i], &c = e.pts[i + 1];
 				const double dx = c.x - a.x, dy = c.y - a.y;
 				double l2 = dx * dx + dy * dy;
@@ -228,7 +228,7 @@ void emit_signs(Gen &g, const HeightFn &surface) {
 		for (size_t i = 0; i < list.size(); i++) sign(list[i].type, list[i].value, p.x, p.y, F, f, int(i));
 	}
 	// ---------- stop and give-way signs at their lines ----------
-	for (const Edge &e : road.edges) for (const ControlLine &l : e.ctl.lines) {
+	for (const Edge &e : road.edges) if (!e.prof.tunnel) for (const ControlLine &l : e.ctl.lines) {
 		if (l.src != "stop" && l.src != "give_way") continue;
 		const Spot2 r = roadside(e, l.s, l.to_end);
 		if (!near(l.src, r.x, r.y, 12)) sign(l.src, -1, r.x, r.y, r.F, g.feat("traffic_sign", l.src, e.way_ids[0]));
@@ -241,7 +241,7 @@ void emit_signs(Gen &g, const HeightFn &surface) {
 		const char *type = v.mph || g.style.us ? "speedus" : "speed";
 		if (!near(type, r.x, r.y, 15)) sign(type, v.v, r.x, r.y, r.F, g.feat("traffic_sign", type, way));
 	};
-	for (const Edge &e : road.edges) for (bool to_end : { true, false }) {
+	for (const Edge &e : road.edges) if (!e.prof.tunnel) for (bool to_end : { true, false }) {
 		if (!lanes(e, to_end)) continue;
 		const Speed v = edge_speed(e, to_end, to_end);
 		if (!v) continue;
@@ -264,7 +264,7 @@ void emit_signs(Gen &g, const HeightFn &surface) {
 		post(e, to_end ? s : e.L - s, to_end, v, e.way_ids[0]);
 	}
 	// Changes inside an edge, where one way ends and the next begins.
-	for (const Edge &e : road.edges) for (size_t k = 1; k < e.segs.size(); k++) {
+	for (const Edge &e : road.edges) if (!e.prof.tunnel) for (size_t k = 1; k < e.segs.size(); k++) {
 		const EdgeSeg &A = e.segs[k - 1], &B = e.segs[k];
 		if (A.way == B.way) continue;
 		for (bool to_end : { true, false }) {
@@ -280,6 +280,7 @@ void emit_signs(Gen &g, const HeightFn &surface) {
 	// ---------- no entry where a oneway street ends at a junction ----------
 	for (const Edge &e : road.edges) {
 		const Profile &p = e.prof;
+		if (p.tunnel) continue;
 		const Str jn = e.way->tags["junction"], cls(p.cls);
 		if (!p.oneway || jn.contains("roundabout") || jn.contains("circular") || cls.contains("motorway") || cls.contains("trunk")) continue;
 		const bool to_end = p.lanes_fwd > 0;

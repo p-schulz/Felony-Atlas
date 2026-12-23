@@ -65,7 +65,7 @@ Ground add_ground(Gen &g, int f, const std::vector<Tri> &areas) {
 	};
 	auto each = [&](std::deque<Edge> &edges, Field &F, auto width, bool skip_embedded) {
 		for (const Edge &e : edges) {
-			if (skip_embedded && e.prof.embedded == 1) continue;
+			if ((skip_embedded && e.prof.embedded == 1) || e.prof.tunnel) continue;
 			const double C = width(e.prof);
 			for (size_t k = 0; k + 1 < e.pts.size(); k++) {
 				const Pt &a = e.pts[k], &b = e.pts[k + 1];
@@ -75,7 +75,7 @@ Ground add_ground(Gen &g, int f, const std::vector<Tri> &areas) {
 				if (deck) box(a, b, C, 1, i0, i1, j0, j1); else box(a, b, C + margin + falloff, 0, i0, i1, j0, j1);
 				for (int j = j0; j <= j1; j++) for (int i = i0; i <= i1; i++) {
 					const double px = X(i), py = X(j), t = l2 > 0 ? jmax(0, jmin(1, ((px - a.x) * dx + (py - a.y) * dy) / l2)) : 0;
-					const double r = jhypot(px - a.x - dx * t, py - a.y - dy * t), h = a.h + (b.h - a.h) * t;
+					const double r = jhypot(px - a.x - dx * t, py - a.y - dy * t), h = a.h + a.sink + (b.h + b.sink - a.h - a.sink) * t;      // ramps down are cut out later
 					const size_t q = size_t(j) * N + i;
 					if (deck) { if (r <= C + step) ceil[q] = float(jmin(ceil[q], h - 1.2)); continue; }
 					const double d = r - C;
@@ -145,7 +145,7 @@ PierGrid &pier_obstacles(Gen &g, std::unique_ptr<PierGrid> &grid) {
 	if (grid) return *grid;
 	grid = std::make_unique<PierGrid>(30);
 	auto add = [&](const std::deque<Edge> &edges, auto width) {
-		for (const Edge &e : edges) for (size_t k = 0; k + 1 < e.pts.size(); k++) if (!(is_deck(e.pts[k]) && is_deck(e.pts[k + 1]))) grid->insert(e.pts[k], e.pts[k + 1], width(e.prof));
+		for (const Edge &e : edges) if (!e.prof.tunnel) for (size_t k = 0; k + 1 < e.pts.size(); k++) if (!(is_deck(e.pts[k]) && is_deck(e.pts[k + 1]))) grid->insert(e.pts[k], e.pts[k + 1], width(e.prof));
 	};
 	add(g.net.road.edges, [](const Profile &p) { return jmax(p.hwL + (p.left.has ? p.left.width : 0), p.hwR + (p.right.has ? p.right.width : 0)); });
 	add(g.net.path.edges, [](const Profile &p) { return p.width / 2; });

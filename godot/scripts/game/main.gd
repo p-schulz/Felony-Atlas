@@ -85,6 +85,8 @@ func _ready() -> void:
 	add_child(Game.trailers)
 	Game.below = Below.new()
 	add_child(Game.below)
+	Game.tunnels = Tunnels.new()
+	add_child(Game.tunnels)
 	Game.events = Events.new()
 	add_child(Game.events)
 	if not InputMap.has_action("photo"):
@@ -230,7 +232,7 @@ func start(options := {}) -> void:
 	Game.fx.clear()
 	coasting.clear(); Game.fading.clear(); Game.helis.clear(); Game.boats.clear()
 	if Game.classic: Game.witness.clear(); Game.blocks.clear(); Game.duty.clear()
-	Game.stunts.clear(); Game.finds.clear(); Game.cameras.clear(); Game.animals.clear(); Game.vans.clear(); Game.sights.clear(); Game.events.clear(); Game.crew.clear(); Game.trailers.clear(); Game.below.clear(); Game.magic.clear()
+	Game.stunts.clear(); Game.finds.clear(); Game.cameras.clear(); Game.animals.clear(); Game.vans.clear(); Game.sights.clear(); Game.events.clear(); Game.crew.clear(); Game.trailers.clear(); Game.below.clear(); Game.tunnels.clear(); Game.magic.clear()
 	Game.holdup.clear(); Game.holdup = Holdup.new(); Game.trade = Trade.new()
 	if Game.turf: Game.turf.clear()
 	Game.turf = null
@@ -302,6 +304,7 @@ func start(options := {}) -> void:
 	Game.atlas = Atlas.new()
 	Game.places.setup()
 	Game.below.setup()
+	Game.tunnels.setup()
 	if home: Game.places.move_in(at)
 	Game.turf = Turf.new()
 	Game.duty.setup()
@@ -837,6 +840,7 @@ func advance(dt: float, input: Intent) -> void:
 	Game.boats.update(dt)
 	Game.trailers.update(dt)
 	Game.below.update(dt)
+	Game.tunnels.update(dt)
 	k.update(dt)
 	Game.medics.update(dt)
 	Game.tumble.check_fall()
@@ -941,6 +945,7 @@ func _camera(dt: float) -> void:
 	var s := get_viewport().get_visible_rect().size
 	var r := Vector2(hh, hh * s.x / maxf(1.0, s.y)).length() * (2.0 if tilt else 1.0) + 25.0
 	view.view.set_cull(x, y, r)
+	Game.tunnels.view(camera.position, hh)
 	var radius: int = Settings.get_value("traffic_radius")
 	if Game.traffic and radius > 0: Game.traffic.set_focus(x, y, radius, r)
 	world.sun.directional_shadow_max_distance = (cam_h + up) * (1.6 if tilt else 1.1) + 25.0

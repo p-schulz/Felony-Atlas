@@ -18,6 +18,7 @@ struct MapSpec {
 	int more_stairs = -1;                       // likewise: 0 as the web edition, 1 more of them
 	int earthworks = -1;                        // likewise: 1 slopes beside ramps, and roofs clear of the trains below
 	int ridged_roofs = -1;                      // likewise: 0 only where mapped, 1 on old apartment houses
+	int road_tunnels = -1;                      // likewise: 1 roads go on underground, 0 they end at the portal
 };
 struct MapFile { std::string name, data; };
 

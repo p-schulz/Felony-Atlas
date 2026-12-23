@@ -70,7 +70,7 @@ inline Str tag(const Tags *t, std::string_view k) { return t ? (*t)[k] : Str(); 
 // ---------- points ----------
 struct V2 { double x = 0, y = 0; };
 struct Pt {
-	double x = 0, y = 0, h = 0, lift = 0, bridge = 0;
+	double x = 0, y = 0, h = 0, lift = 0, bridge = 0, sink = 0;     // sink: how far it lies below the street level (tunnels and their ramps)
 	int64_t id = 0;
 	const Tags *tags = nullptr;
 };

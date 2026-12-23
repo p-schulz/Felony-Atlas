@@ -89,7 +89,8 @@ std::vector<float> curve_speeds(const Pts &p, double vmax) {
 	if (!binding) vc.clear();
 	return vc;
 }
-Pts bezier(const Pt &p0, V2 t0, const Pt &p1, V2 t1) {
+}  // namespace
+Pts bezier(const Pt &p0, V2 t0, const Pt &p1, V2 t1, double early) {
 	const double c = dist(p0, p1), ang = std::fabs(signed_angle(t0, t1));
 	double h0 = c / 3, h1 = c / 3;
 	if (ang > 0.15) {
@@ -99,6 +100,7 @@ Pts bezier(const Pt &p0, V2 t0, const Pt &p1, V2 t1) {
 			if (a > 0.05 && b > 0.05 && a < 3 * c + 5 && b < 3 * c + 5) { const double k = (4.0 / 3) * fd::tan(ang / 4) / fd::tan(ang / 2); h0 = a * k; h1 = b * k; }
 		}
 	}
+	if (ang < 0.6) { h0 = std::min(h0, early); h1 = std::min(h1, early); }
 	const V2 c0{ p0.x + t0.x * h0, p0.y + t0.y * h0 }, c1{ p1.x - t1.x * h1, p1.y - t1.y * h1 };
 	const int n = int(jmax(3, jmin(24, std::ceil(c / 1.2))));
 	Pts out;
@@ -108,6 +110,7 @@ Pts bezier(const Pt &p0, V2 t0, const Pt &p1, V2 t1) {
 	}
 	return out;
 }
+namespace {
 // Arclength intervals where two polylines come closer than ZONE_W.
 struct Zone { double a0 = INF, a1 = -INF, b0 = INF, b1 = -INF; };
 bool zones(const Pts &A, const Cum &cA, const Pts &B, const Cum &cB, Zone &z) {
@@ -222,7 +225,7 @@ struct Builder {
 					L.id = int(all.size()) - 1;
 					L.edge = e.index; L.to_end = to_end; L.idx = i; L.n = k; L.w = lw; L.Lc = Lc;
 					L.from = to_end ? e.a : e.b; L.to = to_end ? e.b : e.a;
-					L.cls = p.cls; L.rank = road_rank(p.cls); L.vmax = vmax; L.roundabout = roundabout(e.way->tags);
+					L.under = p.tunnel; L.cls = p.cls; L.rank = road_rank(p.cls); L.vmax = vmax; L.roundabout = roundabout(e.way->tags);
 					L.bus = std::find(bus.idx.begin(), bus.idx.end(), i) != bus.idx.end() || (bus.outer > 0 && (lh ? i < bus.outer : i >= k - bus.outer));
 					(to_end ? rec.fwd : rec.bwd).push_back(L.id);
 				}
@@ -374,14 +377,14 @@ struct Builder {
 		Path &C = all.back(), &I = all[in], &T = all[to];
 		const Pt p0 = I.pts.back(), p1 = T.pts[0];
 		const V2 t0 = heading(I.pts[I.pts.size() - 2], p0), t1 = heading(p1, T.pts[1]);
-		C.pts = dedupe_keep(dist(p0, p1) < 0.05 ? Pts{ p0, pt(p0.x + t0.x * 0.05, p0.y + t0.y * 0.05, p0.h) } : bezier(p0, t0, p1, t1), 0.005);
+		C.pts = dedupe_keep(dist(p0, p1) < 0.05 ? Pts{ p0, pt(p0.x + t0.x * 0.05, p0.y + t0.y * 0.05, p0.h) } : bezier(p0, t0, p1, t1, I.under && T.under ? TUNNEL_TURN : INF), 0.005);
 		C.cum = cumulative(C.pts);
 		C.len = C.cum.back();
 		C.conn = true; C.id = int(all.size()) - 1; C.src = in; C.dst = to; C.turn = turn; C.arm_in = A.k; C.arm_out = B.k; C.bus = bus_only; C.roundabout = I.roundabout; C.ctx = ctx;
 		C.junction = A.end->at_start ? A.e->a : A.e->b;
 		C.vmax = jmin(I.vmax, T.vmax);
 		C.vc = curve_speeds(C.pts, C.vmax);
-		C.rank = I.rank; C.cls = I.cls;
+		C.rank = I.rank; C.cls = I.cls; C.under = I.under && T.under;
 		C.shift = (p1.x - p0.x) * -t0.y + (p1.y - p0.y) * t0.x;
 		auto it = ctrl_of.find(C.junction);
 		C.group = it == ctrl_of.end() ? 0 : group_of(it->second.theta, A.dir);
@@ -899,7 +902,7 @@ struct Builder {
 		}
 		// Crossing nodes on roads (without crossing ways).
 		for (const Edge &e : road.edges) {
-			if (!e.tp.on || no_peds(e.prof.cls)) continue;
+			if (!e.tp.on || e.prof.tunnel || no_peds(e.prof.cls)) continue;
 			for (size_t k = 1; k + 1 < e.pts.size(); k++) {
 				const Pt &q = e.pts[k];
 				if (tag(q.tags, "highway") != "crossing" || net.crossing_way_nodes.count(q.id)) continue;
@@ -949,7 +952,7 @@ struct Builder {
 		}
 		// Unmarked crossings at junction arms and occasional links across quiet blocks.
 		for (const Edge &e : road.edges) {
-			if (!e.tp.on || no_peds(e.prof.cls)) continue;
+			if (!e.tp.on || e.prof.tunnel || no_peds(e.prof.cls)) continue;
 			const double Lt = e.tp.cum.back();
 			for (bool at_start : { true, false }) {
 				const Junction *J = road.junctions.find(at_start ? e.a : e.b);
@@ -1036,7 +1039,7 @@ int lane_pref(const RailLink &l, const Graph &road, bool lh) {
 		const double x = p[0] + gx * t, y = p[1] + gy * t, tx = gx / gl, ty = gy / gl;
 		const Edge *best = nullptr;
 		double bd = 8, ux = 0, uy = 0, lat = 0;
-		for (const Edge &e : road.edges) for (size_t k = 0; k + 1 < e.pts.size(); k++) {
+		for (const Edge &e : road.edges) if (!e.prof.tunnel) for (size_t k = 0; k + 1 < e.pts.size(); k++) {
 			const Pt &a = e.pts[k], &b = e.pts[k + 1];
 			if (jmin(a.x, b.x) > x + bd || jmax(a.x, b.x) < x - bd || jmin(a.y, b.y) > y + bd || jmax(a.y, b.y) < y - bd) continue;
 			const double dx = b.x - a.x, dy = b.y - a.y;
@@ -1059,6 +1062,7 @@ int lane_pref(const RailLink &l, const Graph &road, bool lh) {
 } // namespace
 
 bool arm_crosswalk(const Net &net, const Edge &e, const End &end, bool at_end, double &out) {
+	if (e.prof.tunnel || (at_end ? e.pts.back() : e.pts.front()).sink > 1) return false;
 	const Profile &p = e.prof;
 	if (!p.left.has || !p.right.has || no_peds(p.cls)) return false;
 	const Junction *J = net.road.junctions.find(at_end ? e.b : e.a), *K = net.road.junctions.find(at_end ? e.a : e.b);

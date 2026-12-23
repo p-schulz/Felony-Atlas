@@ -41,6 +41,7 @@ var vans: Vans
 var sights: Sights
 var trailers: Trailers
 var below: Below
+var tunnels: Tunnels
 var magic := Magic.new()
 var beat := Beat.new()
 var war := War.new()

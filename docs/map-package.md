@@ -21,9 +21,12 @@ frame (x, h, -y), which is also Godot's. The square is [-half, half]².
 | `tiles/t_<i>_<j>.glb` | one mesh per group and material, named `group__material`. `POSITION` float, `NORMAL` signed bytes, `TEXCOORD_0` metres, `_FEATURE_ID` float per vertex |
 | `features.json` | `kinds` and `kind` (class per feature id), `way` (OSM way), `under` and `passage` (what the walk grid needs) |
 | `objects.json` | points, lines, knockable poles, lamps, neon, trees, parked cars, stairs, roof links, tank spots |
-| `traffic.json` | lanes, connectors, conflicts, signals, crosswalks, sidewalks, seats, rail |
+| `traffic.json` | lanes, connectors, conflicts, signals, crosswalks, sidewalks, seats, rail. `"under": 1`: in a road tunnel |
 | `districts.json` | regions, border lines, labels |
 | `minimap.png` | baked maps only. The game paints it itself when it is missing (`scripts/world/map_painter.gd`) |
+
+Mesh groups of road tunnels: `tunnel` (floor), `tunnel_marking`, `tunnel_wall` (walls, ceiling, lamps), `tunnel_skin` (its outside,
+only there to cast the shadow) and `ramp_base` (concrete under the open ramps). Packages without them have no road tunnels.
 
 Tiles are read by a small glTF reader in C++ (`godot/core/src/world/`), not by `GLTFDocument`: it needs
 the feature ids and merges all materials of a pass into one surface.

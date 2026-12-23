@@ -69,6 +69,16 @@ public:
 	std::vector<float> top, low, block;
 	std::vector<float> over_low, over_top; // the first two, while the meshes come in
 	Sparse ov_low, ov_top, obj_top;        // what hangs over the ground, what stands on it
+	Sparse bore_low, bore_top;             // floors of road tunnels, two at most; under all the above
+	bool has_bore = false;
+	static constexpr double BORE = 4.6;    // their clear height
+	// The tunnel floor a body at height h is over (NaN: it is in none).
+	double bore(double x, double y, double h) const {
+		const int k = has_bore ? idx(x, y) : -1;
+		if (k < 0) return NAN;
+		for (const Sparse *q : { &bore_top, &bore_low }) if (const double b = (*q)[size_t(k)]; b < 1e6 && h > b - 1.2 && h < b + BORE) return b;
+		return NAN;
+	}
 	std::vector<uint8_t> paved, foot_only;
 	std::vector<uint8_t> wet;              // 1 open water, 2 water under a bridge
 	double level = 0;                      // of the water
@@ -117,6 +127,8 @@ private:
 	struct Post { double x, y, r; };
 	struct Barrier { std::vector<double> pts; double w, h; };
 	std::vector<float> water;
+	struct Floor { int k; float h; bool open; };
+	std::vector<std::vector<Floor>> floors;        // per row: tunnels, while the meshes come in
 	std::vector<uint8_t> pass;
 	std::vector<float> st_sum;
 	std::vector<uint16_t> st_cnt;
@@ -127,7 +139,7 @@ private:
 	uint32_t stamp = 0;
 	std::vector<int> found;
 
-	enum Mode { SOFT, PAVED, BUILDING, ROOF, WATER };
+	enum Mode { SOFT, PAVED, BUILDING, ROOF, WATER, TUNNEL, RAMP };
 	void raster(const MeshPart &m, Mode mode, const std::vector<FeatureInfo> &F, int row0, int row1);
 	void raster_stairs(const MeshPart &m, int row0, int row1);
 	void finish_stairs();
