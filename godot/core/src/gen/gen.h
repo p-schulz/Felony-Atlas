@@ -272,7 +272,7 @@ struct StairAsk {
 	HeightFn ground, foot;
 	std::function<bool(double, double, V2 &)> road_near;
 	std::function<bool(const Pt &)> in_own, roof_free, free;
-	bool any_side = false;
+	bool any_side = false, more = false;        // more: also turning stairs, other places along the wall
 };
 bool plan_stairs(const Pts &outer, double top, double parapet, const StairAsk &ask, StairPlan &out);
 struct LinkAsk {

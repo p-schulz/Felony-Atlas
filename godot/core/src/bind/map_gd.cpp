@@ -31,6 +31,7 @@ void OsmMap::set_materials(const Dictionary &m, const Dictionary &g) {
 
 // Flags in CUSTOM0.b above the two high bits of the material index (shaders/surface.gdshaderinc).
 static constexpr uint8_t RAISED = 4, SHOP = 8, BAND = 16;
+static constexpr uint8_t TREAD = 4;                  // the same bit for steel stairs
 
 // What a tile leaves in the map as a whole; in the order of the tiles.
 void OsmMap::merge(Tile &T) {
@@ -197,6 +198,23 @@ OsmMap::Tile OsmMap::decode(const PackedByteArray &glb) const {
 					U[(v0 + k) * 2] = l.unit ? l.rect[0] + pu * l.rect[2] : pu * l.su;
 					U[(v0 + k) * 2 + 1] = l.unit ? l.rect[1] + (1 - pv) * l.rect[3] : -pv * l.sv;
 					std::memcpy(C + (v0 + k) * 4, code, 4);
+				}
+				// The treads of steel stairs get coordinates of their own, in metres from the front edge, so that it can be marked.
+				if (p.material == "stair_steel") for (size_t t = 0; t + 2 < p.idx.size(); t += 3) {
+					const uint32_t *q = p.idx.data() + t;
+					const float *a = p.pos.data() + q[0] * 3, *b = p.pos.data() + q[1] * 3, *c = p.pos.data() + q[2] * 3;
+					if (std::fabs(a[1] - b[1]) + std::fabs(a[1] - c[1]) > 0.002f) continue;
+					// Its shortest side runs up the stairs, a face starts at the front (stairs.cpp).
+					const float *e[3][2] = { { a, b }, { b, c }, { c, a } };
+					float dx = 0, dz = 0, best = 1e9f, most = 0;
+					for (auto &w : e) { const float x = w[1][0] - w[0][0], z = w[1][2] - w[0][2], l = std::hypot(x, z); most = std::max(most, l); if (l < best) { best = l; dx = x; dz = z; } }
+					if (best < 0.1f || best > 0.4f || most < 1.1f || most > 1.6f) continue;
+					dx /= best; dz /= best;
+					for (int k = 0; k < 3; k++) {
+						const float *v = p.pos.data() + q[k] * 3, x = v[0] - a[0], z = v[2] - a[2];
+						U[(v0 + q[k]) * 2] = std::fabs(x * dx + z * dz) * l.su; U[(v0 + q[k]) * 2 + 1] = (x * -dz + z * dx) * l.sv;
+						C[(v0 + q[k]) * 4 + 2] |= TREAD;
+					}
 				}
 				// Every building, tree and so on looks a little different: a hash of its number (a);
 				// the upper bits of b say what a facade may show.

@@ -24,7 +24,7 @@ varying flat vec4 v_wet;      // k, puddle, bias, snow
 varying flat vec4 v_glow;     // colour x strength, track
 varying flat vec4 v_misc;     // metal, unit, hash, flags
 varying flat vec4 v_kind;     // kind, relief in m, m per tile, macro variation
-varying flat vec4 v_more;     // tint of the walls (x = 2: grass, 3: road, 4: its markings), second layer (or the ground floor's, -1 none)
+varying flat vec4 v_more;     // tint of the walls (x = 2: grass, 3: road, 4: its markings, 5: steel stairs, 6: steps), second layer (or the ground floor's, -1 none)
 varying vec4 v_pos;           // world position, how far the face looks up
 
 float hash1(float n) { return fract(sin(n * 91.3458) * 47453.5453); }
@@ -50,7 +50,7 @@ void vertex() {
 	v_albedo = texelFetch(looks, ivec2(1, m), 0);
 	v_wet = texelFetch(looks, ivec2(2, m), 0);
 	vec4 a = texelFetch(looks, ivec2(3, m), 0);            // glow by day, more at night, metal, track
-	vec4 b = texelFetch(looks, ivec2(4, m), 0);            // glow colour, flags: 1 unit, 2 lift, 4 spin, 8 grass, 16 road, 32 its markings
+	vec4 b = texelFetch(looks, ivec2(4, m), 0);            // glow colour, flags: 1 unit, 2 lift, 4 spin, 8 grass, 16 road, 32 its markings, 64 steel stairs, 128 steps
 	int flags = int(b.a + 0.5);
 	v_glow = vec4(b.rgb * (a.x + a.y * lx_night), a.w);
 	v_misc = vec4(a.z, float(flags & 1), CUSTOM0.a, float(code >> 2));
@@ -75,7 +75,7 @@ void vertex() {
 			if ((f & 1) == 0 && wall != 2) v_more.w = shop ? ((h & 4) != 0 ? l1.y : l1.z) : l1.x;
 		}
 	}
-	if ((flags & 48) != 0) v_more.x = (flags & 16) != 0 ? 3.0 : 4.0;
+	if ((flags & 240) != 0) v_more.x = (flags & 16) != 0 ? 3.0 : (flags & 32) != 0 ? 4.0 : (flags & 64) != 0 ? 5.0 : 6.0;
 	if ((flags & 4) != 0) {
 		float t = wx_time * 7.0, c = cos(t), s = sin(t);
 		vec2 q = UV - 0.5;
@@ -96,6 +96,25 @@ vec4 look_up(float map, float layer, vec2 uv, vec2 dx, vec2 dy) {
 }
 // Height of a pixel: alpha, or for props (alpha is their opacity) how bright it is.
 float height_of(vec4 t, bool prop) { return prop ? sqrt(dot(t.rgb, vec3(0.3, 0.6, 0.1))) : t.a; }
+
+// Stairs have to be told from the ground at a glance. q: metres on the face; treads of steel
+// stairs and mapped steps know where their front edge is.
+void stairs(inout vec3 albedo, inout float rough, vec2 q, vec3 tex) {
+	if (v_more.x < 5.5) {         // galvanised steel, a worn yellow edge on every tread
+		albedo = mix(albedo, vec3(0.36, 0.38, 0.39) * (0.75 + 1.2 * dot(tex, vec3(0.3, 0.6, 0.1))), 0.75);
+		if (v_pos.w > 0.8 && int(v_misc.w + 0.5) == 1) {
+			float w = fwidth(q.x), edge = 1.0 - smoothstep(0.07 - w, 0.07 + w, q.x);
+			albedo *= 1.0 - 0.45 * smoothstep(0.12, 0.25, q.x);
+			albedo = mix(albedo, vec3(0.75, 0.5, 0.09), edge * 0.9); rough = mix(rough, 0.8, edge);
+		}
+		return;
+	}
+	// Mapped steps, three to a metre: a pale edge, and each tread darker towards the next riser.
+	float y = fract(q.y * 3.0), w = min(fwidth(q.y * 3.0), 0.5);
+	float edge = smoothstep(0.06 - w, 0.06 + w, y) * (1.0 - smoothstep(0.26 - w, 0.26 + w, y));
+	albedo = albedo * mix(1.3, 0.6, smoothstep(0.3, 1.0, y));
+	albedo = mix(albedo, vec3(0.62, 0.6, 0.55), 0.8 * edge);
+}
 
 void fragment() {
 	int kind = int(v_kind.x + 0.5);
@@ -203,7 +222,8 @@ void fragment() {
 			albedo = mix(albedo, vec3(0.15, 0.108, 0.07) * (0.6 + 0.8 * h) * (0.8 + 0.4 * c), 0.85 * soil);
 		}
 		if (!prop && v_mode.x > 0.5) { bias += (0.55 - h) * 0.05; if (kind != WATER) rough = clamp(rough + (0.5 - h) * 0.15, 0.05, 1.0); }
-		if (v_more.x > 2.5 && v_pos.w > 0.8) wx_wear(albedo, rough, pos.xz, h, v_glow.a, v_more.x > 3.5);
+		if (v_more.x > 4.5) stairs(albedo, rough, uv * v_kind.z, t.rgb);
+		else if (v_more.x > 2.5 && v_pos.w > 0.8) wx_wear(albedo, rough, pos.xz, h, v_glow.a, v_more.x > 3.5);
 		vec2 pw = wx_surface(albedo, rough, metal, n, pos, v_pos.w, v_wet.x, v_wet.y, bias, v_wet.w * (1.0 - glass), v_glow.a);
 		NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 		ALBEDO = to_output(albedo);

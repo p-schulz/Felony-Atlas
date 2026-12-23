@@ -221,6 +221,14 @@ These were open. They are defaults, not verdicts; change them if you disagree.
 - **Rain and snow**: streaks are thin faces instead of lines, flakes ragged and blurred near the eye; puddles have depth, wind and splashes.
 - Pictures: `tests/gallery.tscn` with `stage=`, `busy=`, `eye=`, `doy=`, `hour=`.
 
+## Stairs
+
+- **More roof stairs** (`gen/stairs.cpp`, option `more_stairs`, on in the game): no building is skipped at random any more; the landing may lie anywhere along a wall,
+  a flight may begin up to 5 m past its end, and where the wall is too short the stairs turn back, two flights side by side with a well of 1.5 m between them (wider than a cell of
+  the walking grid, which would mix their heights otherwise). Stuttgart: 1135 instead of 544. With `more_stairs` 0 the generator matches the web edition byte for byte.
+- **Easy to see**: treads get their own coordinates when a tile is loaded (`map_gd.cpp`), so the shader paints a yellow edge, on worlds made earlier too. Mapped steps have pale edges.
+- `tests/climb.tscn -- map=stuttgart list` sends a walker up every stair: 1130 of 1135 lead onto the roof; the other five have something in the way at the foot.
+
 ## Not verified: needs a real machine
 
 Everything so far ran in a container without a graphics card. In this order:

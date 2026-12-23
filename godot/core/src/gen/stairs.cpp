@@ -4,13 +4,15 @@
 namespace osmcore::gen {
 namespace {
 const double RISE = 0.2, TAN = 0.8, W = 1.3, GAP = 0.35, LAND = 1.4, OFF = GAP + W / 2;
+const double WELL = 1.5, OFF2 = OFF + W + WELL;     // flights side by side: apart by more than a cell of the walking grid is wide
+const double BEYOND = 5;                            // m a flight may reach past the end of its wall
 V2 sub(const Pt &a, const Pt &b) { return { a.x - b.x, a.y - b.y }; }
 Pt add(const Pt &a, V2 b, double k = 1) { return pt(a.x + b.x * k, a.y + b.y * k); }
 double len(V2 v) { return jhypot(v.x, v.y); }
 V2 unit(V2 v) { double l = len(v); if (l == 0) l = 1; return { v.x / l, v.y / l }; }
 double dot(V2 a, V2 b) { return a.x * b.x + a.y * b.y; }
 struct Strip { Pt p0, p1; };
-Strip strip(const Wall &e, double s0, double s1) { return { add(add(e.a, e.u, s0), e.n, OFF), add(add(e.a, e.u, s1), e.n, OFF) }; }
+Strip strip(const Wall &e, double s0, double s1, double off = OFF) { return { add(add(e.a, e.u, s0), e.n, off), add(add(e.a, e.u, s1), e.n, off) }; }
 } // namespace
 
 bool inside_ring(const Pt &p, const Pts &r) {
@@ -59,6 +61,10 @@ bool plan_stairs(const Pts &outer, double top, double parapet, const StairAsk &a
 	auto approach = [&](const Pt &foot, V2 dir) { for (double d : { 0.6, 1.4 }) { const Pt q = add(foot, dir, -d); if (!ask.free(q) || ask.in_own(q)) return false; } return true; };
 	// The roof next to the top landing is clear of rooftop equipment.
 	auto arrive = [&](const Strip &l, V2 nrm) {
+		if (ask.more) {                         // one way past it is enough
+			for (double t : { 0.5, 0.2, 0.8 }) { const Pt p = pt(l.p0.x + (l.p1.x - l.p0.x) * t, l.p0.y + (l.p1.y - l.p0.y) * t); if (ask.roof_free(add(p, nrm, -(OFF + 1.0))) && ask.roof_free(add(p, nrm, -(OFF + 2.2)))) return true; }
+			return false;
+		}
 		for (double t : { 0.2, 0.5, 0.8 }) for (double d : { 1.0, 2.2 }) if (!ask.roof_free(add(pt(l.p0.x + (l.p1.x - l.p0.x) * t, l.p0.y + (l.p1.y - l.p0.y) * t), nrm, -(OFF + d)))) return false;
 		return true;
 	};
@@ -107,6 +113,45 @@ bool plan_stairs(const Pts &outer, double top, double parapet, const StairAsk &a
 			out = StairPlan();
 			out.flights = { { F1.p0, F1.p1, e1.n, g0, hc }, { F2.p0, F2.p1, e2.n, hc, H } };
 			out.landings = { cl, { l.p0, l.p1, e2.n, H, true } };
+			out.top = H;
+			return true;
+		}
+		if (!ask.more || e.L < LAND + 0.6) continue;
+		// Straight again, with the landing anywhere along the wall; the flight may begin beyond its end.
+		for (int up : { 1, -1 }) for (double s = 0.3; s + LAND + 0.3 <= e.L; s += 1.5) {
+			const double s2 = up > 0 ? e.L - s : s, s1 = s2 - up * LAND;      // the landing ends at s2
+			const Strip l = strip(e, s1, s2);
+			if (!arrive(l, e.n)) continue;
+			double g0 = ask.foot(l.p0.x, l.p0.y), s0 = s1;
+			for (int pass = 0; pass < 2; pass++) { s0 = s1 - up * (H - g0) / TAN; const Pt q = strip(e, s0, s0).p0; g0 = ask.foot(q.x, q.y); }
+			s0 = s1 - up * (H - g0) / TAN;
+			if (H - g0 < 2.5 || (up > 0 ? -s0 : s0 - e.L) > BEYOND) continue;
+			const Strip F = strip(e, s0, s1);
+			if (!approach(F.p0, { e.u.x * up, e.u.y * up }) || !clear(F.p0, F.p1, e.n, g0, H) || !clear(l.p0, l.p1, e.n, H, H)) continue;
+			out = StairPlan();
+			out.flights.push_back({ F.p0, F.p1, e.n, g0, H });
+			out.landings.push_back({ l.p0, l.p1, e.n, H, true });
+			out.top = H;
+			return true;
+		}
+		// Turning back: away from the roof landing in an outer lane, a landing across, back up along the wall.
+		for (int up : { 1, -1 }) for (double s = 0.3; s + LAND + 0.3 <= e.L; s += 1.5) {
+			const double s2 = up > 0 ? e.L - s : s, s1 = s2 - up * LAND;
+			const Strip l = strip(e, s1, s2);
+			if (!arrive(l, e.n)) continue;
+			const Pt at = strip(e, s1, s1, OFF2).p0;
+			double g0 = ask.foot(at.x, at.y);
+			const double half = (H - g0) / TAN / 2, m0 = s1 - up * half, m1 = m0 - up * LAND;       // the landing between lies from m0 to m1
+			if (H - g0 < 5 || (up > 0 ? -m1 : m1 - e.L) > BEYOND) continue;
+			const double hc = g0 + half * TAN;
+			const Strip F1 = strip(e, s1, m0, OFF2), F2 = strip(e, m0, s1), a = strip(e, m0, m1, OFF2), b = strip(e, m0, m1), c0 = strip(e, m0, m1, (OFF + OFF2) / 2);
+			if (!approach(F1.p0, { -e.u.x * up, -e.u.y * up })) continue;
+			if (!clear(F1.p0, F1.p1, e.n, g0, hc) || !clear(a.p0, a.p1, e.n, hc, hc) || !clear(c0.p0, c0.p1, e.n, hc, hc) || !clear(b.p0, b.p1, e.n, hc, hc) || !clear(F2.p0, F2.p1, e.n, hc, H) || !clear(l.p0, l.p1, e.n, H, H)) continue;
+			Landing cl{ strip(e, (m0 + m1) / 2, 0, OFF2).p0, strip(e, (m0 + m1) / 2, 0).p0, e.n, hc, false, true };
+			cl.poly = { add(b.p0, e.n, -W / 2), add(b.p1, e.n, -W / 2), add(a.p1, e.n, W / 2), add(a.p0, e.n, W / 2) };
+			out = StairPlan();
+			out.flights = { { F1.p0, F1.p1, e.n, g0, hc }, { F2.p0, F2.p1, e.n, hc, H } };
+			out.landings = { cl, { l.p0, l.p1, e.n, H, true } };
 			out.top = H;
 			return true;
 		}

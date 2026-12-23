@@ -15,6 +15,7 @@ struct MapSpec {
 	std::string country, name, title;           // country: ISO code in lower case, or empty
 	bool has_buildings = false;                 // asked for buildings, so none means "none here"
 	double smooth_segment = -1;                 // overrides the option of that name if >= 0
+	int more_stairs = -1;                       // likewise: 0 as the web edition, 1 more of them
 };
 struct MapFile { std::string name, data; };
 

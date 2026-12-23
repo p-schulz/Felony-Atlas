@@ -7,6 +7,7 @@ func _init() -> void:
 	var t0 := Time.get_ticks_msec()
 	var place: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(a[1]))
 	if not place.has("smooth"): place.smooth = 0.0
+	if not place.has("more_stairs"): place.more_stairs = 0
 	gen.begin(place, FileAccess.get_file_as_bytes(a[0]), {})
 	while gen.step(): pass
 	var r: Dictionary = gen.take()

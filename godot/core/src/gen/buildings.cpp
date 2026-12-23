@@ -341,7 +341,7 @@ void emit_one(Gen &g, const Footprint &fp, const HeightFn &ground_at) {
 	std::vector<Spot> units;
 	const double parapet = flat && o.decals && holes.empty() ? rooftop(g.ms, fp, outer, top, top - gmin, walls, f, units) : 0;
 	if (StairPlaces *S = g.stairs.get()) {
-		if (flat && holes.empty() && !fp.part && !no_stairs(type) && top - gmin <= 40 && area >= 40 && (area >= 1000 || hash(double(fp.osm.id) * 13 + 5) < 0.75)) S->cand.push_back({ outer, top, parapet, &fp, f, units });
+		if (flat && holes.empty() && !fp.part && !no_stairs(type) && top - gmin <= 40 && area >= 40 && (g.o.more_stairs || area >= 1000 || hash(double(fp.osm.id) * 13 + 5) < 0.75)) S->cand.push_back({ outer, top, parapet, &fp, f, units });
 		S->solids.push_back({ outer, flat ? top : top + roofH, &fp });
 		if (flat && !(spec.minH > 0) && top - gmin <= 60 && area >= 25) { FlatRoof r; r.outer = outer; r.holes = holes; r.top = top; r.parapet = parapet; r.fp = &fp; r.f = f; r.units = units; S->roofs.push_back(std::move(r)); }
 	}
@@ -402,7 +402,7 @@ void emit_roof_stairs(Gen &g, const HeightFn &ground_at, const HeightFn &foot_at
 	if (!S) return;
 	for (const auto &c : S->cand) {
 		StairAsk ask;
-		ask.ground = ground_at; ask.foot = foot_at; ask.road_near = g.road_near;
+		ask.ground = ground_at; ask.foot = foot_at; ask.road_near = g.road_near; ask.more = g.o.more_stairs;
 		ask.in_own = [&](const Pt &p) { return inside_ring(p, c.outer); };
 		ask.roof_free = [&](const Pt &p) { for (const Spot &u : c.units) if (jhypot(u.x - p.x, u.y - p.y) < u.r + 0.9) return false; return true; };
 		ask.free = [&](const Pt &p) { return std::fabs(p.x) < S->half - 3 && std::fabs(p.y) < S->half - 3 && !S->in_other(p, c.fp) && !S->near_road(p, false) && !S->near_stairs(p); };
