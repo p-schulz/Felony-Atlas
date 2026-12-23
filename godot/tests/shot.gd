@@ -96,6 +96,18 @@ func _ready() -> void:
 	if stage == "call":
 		var o: PedBody = Game.traffic.peds_near(p.x, p.y, 60.0)[0]
 		p.stand(o.x + 9.0, o.y - 2.0, o.h, 2.5); Game.witness.start(o, a.get("role", "call"), "knockdown", 0.6, Vector2(p.x, p.y))
+	if stage in ["radar", "eye"]:
+		var e: Cameras.Eye = Game.cameras.eyes.filter(func(o: Cameras.Eye) -> bool: return o.radar == (stage == "radar"))[int(a.get("n", "0"))]
+		if stage == "eye": p.stand(e.x + 2.0, e.y - 2.0, e.h, 2.5)
+		else:
+			var l := Game.jobs.near_lane(e.x, e.y, 12.0)
+			var u := Vector2.from_angle(l.yaw)
+			p.enter(Game.new_car("car", l.x - u.x * 6.0, l.y - u.y * 6.0, l.h, l.yaw, 0xb3202a, -90)); p.vx = u.x * 24.0; p.vy = u.y * 24.0
+		var kinds := {}
+		for q in Game.places.list: kinds[q.kind] = kinds.get(q.kind, 0) + 1
+		var ta := Time.get_ticks_usec(); Game.cameras.setup(); var tb := Time.get_ticks_usec(); Game.places.setup(); var tc := Time.get_ticks_usec(); Atlas.new()
+		print("frame: ms cameras ", (tb - ta) / 1000, " places ", (tc - tb) / 1000, " atlas ", (Time.get_ticks_usec() - tc) / 1000)
+		print("frame: eyes ", Game.cameras.eyes.size(), " radars ", Game.cameras._radars(), " ", kinds, " timed ", Game.places.list.filter(func(q: Dictionary) -> bool: return q.has("hours")).size(), " open ", Game.places.list.filter(func(q: Dictionary) -> bool: return q.has("hours") and Game.places.is_open(q)).size(), " ", Game.places.nearest("station"), Game.places.nearest("clinic"))
 	if stage in ["package", "skull"]:
 		var q: Vector3 = (Game.finds.packages if stage == "package" else Game.finds.skulls)[int(a.get("n", "0"))]
 		p.stand(q.x + 1.6, q.y, q.z, PI)

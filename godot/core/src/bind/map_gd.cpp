@@ -562,6 +562,20 @@ Dictionary OsmMap::lane(int i) const {
 	o["x"] = s.x; o["y"] = s.y; o["h"] = s.h; o["yaw"] = s.yaw; o["name"] = s.street >= 0 ? String::utf8(d.streets[s.street].c_str()) : String();
 	return o;
 }
+double OsmMap::speed_limit(double x, double y) const {
+	double best = 5, v = 0;
+	if (d.has_traffic) for (const Path &p : d.graph.paths) {
+		if (p.kind == Path::Other || p.pts.size() < 6 || jhypot(p.pts[0] - x, p.pts[1] - y) > p.len + best) continue;
+		for (size_t i = 0; i + 5 < p.pts.size(); i += 3) {
+			const double dx = p.pts[i + 3] - p.pts[i], dy = p.pts[i + 4] - p.pts[i + 1], l2 = dx * dx + dy * dy;
+			const double t = l2 > 0 ? std::min(1.0, std::max(0.0, ((x - p.pts[i]) * dx + (y - p.pts[i + 1]) * dy) / l2)) : 0;
+			const double e = jhypot(p.pts[i] + dx * t - x, p.pts[i + 1] + dy * t - y);
+			// Bends inside a junction are slower than the street they belong to.
+			if (e < best - (p.kind == Path::Conn ? 1.5 : 0)) { best = e; v = p.vmax; }
+		}
+	}
+	return v * 3.6;
+}
 PackedVector2Array OsmMap::street_route(double ax, double ay, double bx, double by, bool walk) const {
 	PackedVector2Array o;
 	if (!d.has_traffic) return o;
@@ -696,6 +710,7 @@ void OsmMap::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("street_route", "ax", "ay", "bx", "by", "walk"), &OsmMap::street_route, DEFVAL(false));
 	ClassDB::bind_method(D_METHOD("street_ahead", "x", "y", "yaw", "dist"), &OsmMap::street_ahead);
 	ClassDB::bind_method(D_METHOD("lane", "index"), &OsmMap::lane);
+	ClassDB::bind_method(D_METHOD("speed_limit", "x", "y"), &OsmMap::speed_limit);
 	ClassDB::bind_method(D_METHOD("signs"), &OsmMap::signs);
 	ClassDB::bind_method(D_METHOD("take_shrubs"), &OsmMap::take_shrubs);
 	ClassDB::bind_method(D_METHOD("take_planters"), &OsmMap::take_planters);

@@ -18,6 +18,7 @@ var package: MapPackage
 var mats := Materials.new()
 var objects: Dictionary
 var districts: Dictionary
+var city: Dictionary                # places.json, see Atlas
 var minimap: Texture2D
 var half := 300.0
 var weather := Weather.new()
@@ -118,7 +119,8 @@ func load_map(file: String) -> bool:
 		func() -> void: map.load_json(package.bytes_from_thread("traffic.json"), true),
 		func() -> void: map.load_json(package.bytes_from_thread("objects.json"), false),
 		func() -> void: _bring(got, "objects", JSON.parse_string(package.bytes_from_thread("objects.json").get_string_from_utf8())),
-		func() -> void: _bring(got, "districts", JSON.parse_string(package.bytes_from_thread("districts.json").get_string_from_utf8()) if package.has("districts.json") else null)]
+		func() -> void: _bring(got, "districts", JSON.parse_string(package.bytes_from_thread("districts.json").get_string_from_utf8()) if package.has("districts.json") else null),
+		func() -> void: _bring(got, "city", JSON.parse_string(package.bytes_from_thread("places.json").get_string_from_utf8()) if package.has("places.json") else null)]
 	if has_map: jobs.append(_picture_job.bind(got, "minimap.png", package.has("minimap.png")))
 	if not has_map: map.collect_areas()
 	var first := jobs.size()
@@ -151,6 +153,7 @@ func load_map(file: String) -> bool:
 			_tiles.add_child(o)
 			if kind == "trees": _trees.append(o)
 	objects = got.get("objects", {})
+	city = got.city if got.get("city") is Dictionary else {}
 	districts = got.districts if got.get("districts") is Dictionary else {}
 	if plants == null: plants = Plants.new(mats); add_child(plants)
 	plants.build(objects.get("trees", []), map.take_shrubs(), map.take_planters())
@@ -217,7 +220,7 @@ func clear() -> void:
 	_trees.clear(); _broken.clear(); lights.setup(PackedFloat32Array(), false)
 	for o: Node in [_lamp_pool, _lamp_halo, _neon_pool, _tree_lights]: if o: o.queue_free()
 	_lamp_pool = null; _lamp_halo = null; _neon_pool = null; _tree_lights = null
-	map = null; objects = {}; districts = {}
+	map = null; objects = {}; districts = {}; city = {}
 
 func _pool(n: int, tint: Color, priority: int, lift: float) -> MultiMeshInstance3D:
 	var mm := MultiMesh.new()

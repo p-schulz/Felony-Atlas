@@ -125,7 +125,7 @@ func crime(kind: String, x: float, y: float) -> void:
 	elif before == 0 and kind not in LOUD:
 		# Nobody comes for what nobody reports.
 		heat = maxf(heat, minf(0.95, heat + base))
-		Game.witness.happened(kind, base, x, y)
+		if not Game.cameras.recorded(kind, base, x, y): Game.witness.happened(kind, base, x, y)
 		return
 	elif known == Vector2.INF: known = Vector2(x, y)
 	heat = minf(5.99, heat + (base if kind == "police" or not saw else maxf(base * 2.0, 1.0 if kind == "carjack" else 0.6)))
@@ -188,6 +188,11 @@ func _spawn_unit() -> void:
 		if d > 90.0 and d < 170.0 and Game.map.nav_free(q.x, q.y): far.append(q)
 	if far.is_empty(): return
 	var q := far[Game.rng.randi() % far.size()]
+	# The first ones come from the side of their station.
+	var home := Game.places.nearest_to("station", Vector2(p.x, p.y))
+	if home and police.size() < 2:
+		far.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return Vector2(a.x - home.x, a.y - home.y).length_squared() < Vector2(b.x - home.x, b.y - home.y).length_squared())
+		q = far[Game.rng.randi() % mini(5, far.size())]
 	police_car(q.x, q.y, q.h, q.yaw)
 func police_car(x: float, y: float, h: float, yaw: float) -> Unit:
 	var u := Unit.new()
@@ -459,6 +464,7 @@ func blast(x: float, y: float, h: float, r: float, dmg: float, source: CarBody) 
 	var p := Game.player
 	Game.map.knock_near(x, y, r * 0.8, 10.0)
 	Game.fx.loose.sim.blast(x, y, h, r, 11.0)
+	Game.cameras.blast(x, y, r)
 	if Game.traffic:
 		Game.traffic.scare(x, y, 60.0, 14.0)
 		for q: PedBody in Game.traffic.peds_near(x, y, r):
@@ -653,6 +659,7 @@ func bust(kind: String) -> void:
 			_limp(o, (Vector2(p.x, p.y) - Vector2(_blow.x, _blow.y)).normalized(), _blow.z, 0.9, false, true)
 	var fine := 0 if not on else mini(Game.money, maxi(100, roundi(Game.money * 0.1)) if arrest else 150 + roundi(Game.money * 0.05))
 	Game.money -= fine
+	if arrest: Game.cameras.settle(); Game.cameras.owed = 0      # they take what is there
 	down = kind; _down_t = 0.0
 	stats["arrests" if arrest else "knockouts"] += 1
 	Game.feats.note("arrest" if arrest else "hospital")
@@ -671,6 +678,7 @@ func _respawn() -> void:
 		if up: Game.helis.drop(c, Vector2(p.vx, p.vy), p.vz)
 		elif not Game.parked.has(c): Game.parked.add(c)
 	var home := Game.places.nearest("house", true)
+	if home.is_empty(): home = Game.places.nearest("station" if down == "arrest" else "clinic")
 	var at := Jobs.clear_spot(Vector3(home.x, home.y, home.h) if home else Game.jobs.start)
 	p.stand(at.x, at.y, at.z, home.yaw if home else PI / 2)
 	heat = 0.0; health = 100.0; armour = 0.0; down = ""

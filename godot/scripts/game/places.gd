@@ -14,9 +14,12 @@ const KINDS := {
 	"clothes": { "name": "Clothes", "color": 0xd07aff, "n": [1, 12], "gap": 80.0, "signs": ["FASHION", "SHOES"] },
 	"house": { "name": "Safe house", "color": 0x8ef0a0, "n": [3, 6], "gap": 120.0, "signs": ["ROOMS", "HOSTEL", "MOTEL", "HOTEL"] },
 	"firm": { "name": "Business", "color": 0xffe08a, "n": [3, 6], "gap": 120.0, "signs": ["CLUB", "BAR", "CINEMA", "CASINO", "GYM", "PUB", "LAUNDRY", "THEATRE", "HAIR", "TATTOO"] },
+	"station": { "name": "Police station", "color": 0x5a8cff, "n": [1, 3], "gap": 150.0, "signs": [], "real": ["police"] },
+	"clinic": { "name": "Hospital", "color": 0xff8aa0, "n": [1, 3], "gap": 150.0, "signs": [], "real": ["hospital", "clinic"] },
 	"race": { "name": "Street race", "color": 0xf2f2f2, "drive": true, "n": [4, 4], "gap": 120.0, "signs": [] },
 	"buyer": { "name": "Car buyer", "color": 0x35c4b4, "drive": true, "n": [1, 1], "gap": 200.0, "signs": [] },
 }
+const TIMED: Array[String] = ["food", "medic", "clothes"]          # keep hours; gun shops do not
 const REACH := 1.9
 const RING := 4.0                  # m around the middle of a place for vehicles
 const SPACES := 4                  # vehicles kept in garages
@@ -62,7 +65,16 @@ func setup() -> void:
 			if drive:
 				var l := Game.jobs.near_lane(s.x, s.y, 40.0)
 				if l: spots.append({ "x": l.x, "y": l.y, "h": l.h, "yaw": l.yaw, "rank": rank, "word": s.word })
-			else: spots.append({ "x": s.x + s.nx * 1.5, "y": s.y + s.ny * 1.5, "h": s.h, "yaw": atan2(s.ny, s.nx), "rank": rank, "word": s.word })
+			else: spots.append({ "x": s.x + s.nx * 1.5, "y": s.y + s.ny * 1.5, "h": s.h, "yaw": atan2(s.ny, s.nx), "rank": rank, "word": s.word, "sx": s.x, "sy": s.y })
+		# A house from the map: its door is where the pavement comes nearest.
+		for real: String in k.get("real", []):
+			for r: Dictionary in Game.atlas.of(real):
+				var best := {}
+				var d := 80.0
+				for q: Dictionary in Game.jobs._walks:
+					var e := Vector2(q.x - r.x, q.y - r.y).length()
+					if e < d and q.h < 3.0: d = e; best = q
+				if best: spots.append({ "x": best.x, "y": best.y, "h": best.h, "yaw": Vector2(best.x - r.x, best.y - r.y).angle(), "rank": k.real.find(real), "word": "", "name": r.get("name", "") })
 		if kind != "food":
 			for q in spots: q.dice = _dice(q, kind)
 			spots.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.rank < b.rank or a.rank == b.rank and a.dice < b.dice)
@@ -91,9 +103,27 @@ func _take(kind: String, spots: Array[Dictionary], most: int, gap: float) -> voi
 		if KINDS[kind].get("drive", false) and not m.nav_free(s.x, s.y): continue
 		n += 1
 		list.append({ "id": "%s:%d:%d" % [kind, roundi(s.x), roundi(s.y)], "kind": kind, "x": s.x, "y": s.y, "h": h, "yaw": s.yaw, "word": s.word, "price": [1200, 2500, 4000][hash([kind, roundi(s.x), roundi(s.y)]) % 3] if kind == "house" else 0 })
+		var it := list[-1]
+		if s.get("name", ""): it.name = s.name
+		if kind in TIMED:
+			var shop: Dictionary = Game.atlas.shop(s.get("sx", INF), s.get("sy", INF))
+			it.hours = shop.hours if shop.get("hours") else Atlas.usual(s.word)
+			if shop.get("name", ""): it.name = shop.name
 func find(id: String) -> Dictionary:
 	for q in list: if q.id == id: return q
 	return {}
+func nearest_to(kind: String, at: Vector2) -> Dictionary:
+	var best := {}
+	var d := INF
+	for q in list: if q.kind == kind and at.distance_squared_to(Vector2(q.x, q.y)) < d: d = at.distance_squared_to(Vector2(q.x, q.y)); best = q
+	return best
+## At least one pharmacy is open at any hour, by turns.
+func is_open(q: Dictionary) -> bool:
+	if not q.has("hours"): return true
+	if q.kind == "medic":
+		var all := list.filter(func(o: Dictionary) -> bool: return o.kind == "medic")
+		if is_same(all[Game.world.day % all.size()], q): return true
+	return Atlas.open_at(q.hours, Atlas.weekday(), Game.world.hour * 60.0)
 func nearest(kind: String, only_owned := false) -> Dictionary:
 	var best := {}
 	var d := INF
@@ -118,6 +148,7 @@ func update() -> void:
 		for q in list:
 			var near := Vector2(q.x - p.x, q.y - p.y).length() < 130.0
 			if near and not _nodes.has(q.id): _nodes[q.id] = _sign(q)
+			elif near and q.has("hours"): _lit(q)
 			elif not near and _nodes.has(q.id): _nodes[q.id].queue_free(); _nodes.erase(q.id)
 		visible = not Game.world.semantic and not Game.race.on
 	if _open and not is_same(_open, Game.story.asking): _open = {}
@@ -144,6 +175,8 @@ func update() -> void:
 func title(q: Dictionary) -> String:
 	var t: String = tr(KINDS[q.kind].name)
 	if q.kind == "firm" and q.word: t = tr(q.word.capitalize())
+	if q.get("name", ""): t += " · " + q.name
+	if not is_open(q): t += " · " + tr("closed")
 	if q.kind == "firm": t += " · " + (tr("yours") if Game.trade.firms.has(q.id) else price(Trade.cost(q)))
 	if q.kind == "house": t += " · " + (tr("yours") if owned.has(q.id) else price(q.price))
 	return t
@@ -172,7 +205,17 @@ func _sign(q: Dictionary) -> Node3D:
 	for n: Node3D in [ring, glow, l]: o.add_child(n)
 	o.position = World.to_godot(q.x, q.y, q.h)
 	add_child(o)
+	o.set_meta("parts", [glow, l, c])
 	return o
+## The sign of a closed shop is dark.
+func _lit(q: Dictionary) -> void:
+	var o: Node3D = _nodes[q.id]
+	var open := is_open(q)
+	if o.get_meta("open", true) == open: return
+	o.set_meta("open", open)
+	var a: Array = o.get_meta("parts")
+	a[0].visible = open
+	a[1].modulate = a[2].lightened(0.35) if open else Color("6d7276")
 
 # ---------- counters ----------
 ## E on foot. True: there was a door.
@@ -191,6 +234,7 @@ func _enter(q: Dictionary) -> void:
 	if Game.holdup.on(): return
 	if Game.holdup.closed(q): Bus.note.emit(tr("Closed. They remember you.")); return
 	Game.sound.ui("click", -8.0)
+	if not is_open(q): _shut(q); return
 	match q.kind:
 		"garage": _garage(q)
 		"guns": _guns(q)
@@ -200,12 +244,25 @@ func _enter(q: Dictionary) -> void:
 		"house": _house(q)
 		"race": Game.race.offer(q)
 		"firm": Game.trade.firm(q)
+		"clinic": _ask(title(q), [[tr("Patch me up") + " · " + price(120), func() -> void: _eat(120, 100.0)]] as Array[Array], tr("Health") + " %d %%" % roundi(Game.classic.health))
+		"station": _station(q)
 		"buyer": Game.trade.buyer(q)
 ## One more answer for those with a gun in the hand.
 func _robbery(q: Dictionary) -> Array[Array]:
 	var o: Array[Array] = []
 	if Holdup.able() and Game.jobs.state != "active": o.append([tr("Hands up. The till."), func() -> void: Game.holdup.start(q)])
 	return o
+func _shut(q: Dictionary) -> void:
+	var o: Array[Array] = []
+	if Game.classic.on and Game.jobs.state != "active": o.append([tr("Break in"), func() -> void: Game.holdup.start(q, true)])
+	var when := Atlas.opens(q.hours)
+	_ask(title(q), o, tr("Opens %s.") % when if when else tr("It does not look as if this will open again."))
+func _station(q: Dictionary) -> void:
+	if Game.classic.heat > 0.0: Bus.note.emit(tr("Not the best moment to go in there.")); return
+	var o: Array[Array] = []
+	var n := Game.cameras.owed
+	if n > 0: o.append([tr("Pay the bills") + " · " + price(n), func() -> void: if pay(n): Game.cameras.owed = 0; Bus.note.emit(tr("Paid. They almost smiled."))])
+	_ask(title(q), o, tr("Nothing against you. Today.") if n == 0 else tr("Photos of you, driving. From %s on they stop being polite.") % price(Cameras.DEBT))
 func pay(n: int) -> bool:
 	if Game.money < n: Bus.note.emit(tr("You need %s.") % price(n)); Game.sound.ui("click", -14.0); return false
 	Game.money -= n

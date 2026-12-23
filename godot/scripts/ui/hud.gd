@@ -15,6 +15,7 @@ var cross_color := Color.WHITE
 
 var _mode: Label
 var _speed: Label
+var _limit: Control                # the round sign next to it
 var _district: Label
 var _money: Label
 var _objective: PanelContainer
@@ -70,6 +71,17 @@ func _ready() -> void:
 	left.add_theme_constant_override("separation", 0)
 	_mode = _label(left, 15, ACCENT); _mode.uppercase = true
 	_speed = _label(left, 38)
+	_limit = Control.new()
+	_limit.custom_minimum_size = Vector2(34, 34); _limit.mouse_filter = MOUSE_FILTER_IGNORE
+	_limit.draw.connect(func() -> void:
+		var c := Vector2(17, 17)
+		var n := roundi(Game.cameras.limit / 5.0) * 5 if Game.cameras.limit > 9.0 else roundi(Game.cameras.limit)
+		var fast := Game.player != null and Game.player.speed() * 3.6 > Game.cameras.limit + Cameras.EASY
+		_limit.draw_circle(c, 16.0, Color("c8281e"), true, -1.0, true); _limit.draw_circle(c, 11.8, Color("ffd9d0") if fast else Color("f4f4f0"), true, -1.0, true)
+		var f := _limit.get_theme_default_font()
+		var px := 13 if n < 100 else 10
+		_limit.draw_string(f, Vector2(17 - f.get_string_size(str(n), HORIZONTAL_ALIGNMENT_LEFT, -1, px).x / 2, 17 + px * 0.37), str(n), HORIZONTAL_ALIGNMENT_LEFT, -1, px, Color("15181a")))
+	left.add_child(_limit)
 	_district = _label(left, 13, MUTED)
 	_money = _label(self, 30, Color("8ef0a0"), HORIZONTAL_ALIGNMENT_RIGHT)
 	_clock = _label(self, 15, Color("eef0f2"), HORIZONTAL_ALIGNMENT_RIGHT)
@@ -164,8 +176,10 @@ func refresh() -> void:
 		_speed.text = "%d km/h" % roundi(p.speed() * 3.6)
 	else: _mode.text = tr("Swimming") if p.swim else tr("On foot")
 	_speed.visible = p.mode == PlayerBody.CAR
+	_limit.visible = _speed.visible and Game.cameras.limit > 0.0
+	if _limit.visible: _limit.queue_redraw()
 	_money.text = Game.money_text(Game.money)
-	_clock.text = ("%s  %s" % [Daylight.clock_text(Game.world.hour), tr(Game.world.weather.label())]).strip_edges()
+	_clock.text = ("%s %s  %s" % [tr(Atlas.DAYS[Atlas.weekday()]), Daylight.clock_text(Game.world.hour), tr(Game.world.weather.label())]).strip_edges()
 	var t := Game.jobs.target()
 	_objective.visible = not t.is_empty() and not t.booth       # the ringing phone says so in the dialog box
 	if _objective.visible:

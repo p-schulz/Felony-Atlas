@@ -6,7 +6,7 @@ extends Control
 const INK := Color("f4f1ea")
 const PAPER := Color(0.063, 0.071, 0.082, 0.9)
 const MARK := Color("ff4fd8")
-const LETTER := { "garage": "G", "guns": "W", "food": "F", "medic": "+", "clothes": "C", "house": "H", "race": "R", "firm": "$", "buyer": "B" }
+const LETTER := { "garage": "G", "guns": "W", "food": "F", "medic": "+", "clothes": "C", "house": "H", "race": "R", "firm": "$", "buyer": "B", "station": "P", "clinic": "+" }
 const SMALL: Array[String] = ["food", "medic", "clothes"]      # shown from closer up only
 
 signal closed
@@ -179,6 +179,12 @@ func _draw() -> void:
 	if Game.turf: Game.turf.paint(self)
 	draw_rect(area, Color(1, 1, 1, 0.3), false, 2.0)
 	var frame := Rect2(Vector2(-60, -60), s + Vector2(120, 120))
+	# What the cameras see, and where the speed cameras stand.
+	for e in Game.cameras.eyes:
+		var c := to_screen(Vector2(e.x, e.y))
+		if e.broken or not frame.has_point(c): continue
+		if not e.radar: draw_circle(c, Cameras.SEES * k, Color(1.0, 0.25, 0.2, 0.13)); draw_circle(c, 2.5, Color("ff5a4a"))
+		else: draw_circle(c, 8.5, Color("c8281e")); draw_circle(c, 6.2, Color("f4f4f0")); _letter(f, c, str(roundi(e.limit)), 9)
 	# The way.
 	var r := Game.route
 	var g := r.goal()
@@ -238,6 +244,7 @@ func _legend(f: Font, m: Vector4) -> void:
 	var rows: Array[Array] = []
 	for id: String in Places.KINDS: rows.append([LETTER.get(id, "?"), Game.hex(Places.KINDS[id].color), tr(Places.KINDS[id].name)])
 	rows.append(["A", Color("7fe0d0"), tr("Helicopter")]); rows.append(["S", Color("bfe6ff"), tr("Boat")]); rows.append(["T", Color("ffd84a"), tr("Taxi")])
+	rows.append(["", Color("ff5a4a"), tr("Camera in view")])
 	if Game.turf: for q: Array in Game.turf.legend(): rows.append(["", q[0], q[1]])
 	var y := 74.0 + m.y
 	for q in rows:

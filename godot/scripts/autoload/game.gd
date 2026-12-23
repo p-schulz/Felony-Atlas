@@ -31,6 +31,8 @@ var blocks: Blocks
 var duty: Duty
 var stunts: Stunts
 var finds: Finds
+var cameras: Cameras
+var atlas: Atlas
 var holdup := Holdup.new()
 var trade := Trade.new()
 var turf: Turf

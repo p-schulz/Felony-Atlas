@@ -134,6 +134,7 @@ func targets(x: float, y: float, r: float) -> Array[Dictionary]:
 		if u.car: add.call(u.car, u, "vehicle", u.car.x, u.car.y, 1.2)
 	for c in Game.helis.aloft(): add.call(c, null, "vehicle", c.x, c.y, 2.0)
 	for c: CarBody in Game.parked.near(x, y, r): if not c.wreck and c != own: add.call(c, null, "vehicle", c.x, c.y, c.W / 2 + 0.3)
+	for e: Cameras.Eye in Game.cameras.near(x, y, r): add.call(e, null, "camera", e.x, e.y, 0.5)
 	return out
 func strike(t: Dictionary, dmg: float, power: float, burning := false) -> void:
 	if Game.feats.on("triple"): dmg *= 3.0; power = maxf(power, 0.75)
@@ -145,6 +146,7 @@ func strike(t: Dictionary, dmg: float, power: float, burning := false) -> void:
 			k.crime("knockdown", t.at.x, t.at.y)
 		"officer": k.shot(t.unit, p.x, p.y, power, burning)
 		"vehicle": k.damage(t.o, dmg, "shot")
+		"camera": Game.cameras.smash(t.o)
 ## How far a shot goes along `dir`, and what it hits: { d, t } (t null: a wall or nothing). Someone
 ## well above or below is only hit when aimed at (want).
 func _ray(from: Vector2, h: float, dir: Vector2, most: float, list: Array[Dictionary], want := {}) -> Dictionary:
@@ -192,9 +194,10 @@ func _aim_at(list: Array[Dictionary], most: float) -> Dictionary:
 		var s := a * 30.0 + d * 0.05
 		if free:
 			if absf(t.o.h - p.h) > 4.0 and not (t.kind == "vehicle" and t.o.police): continue
-			if t.kind == "ped" or t.kind == "vehicle" and not (t.o as CarBody).police: continue
+			if t.kind in ["ped", "camera"] or t.kind == "vehicle" and not (t.o as CarBody).police: continue
 			s = d
 		elif a > maxf(0.21, atan2(t.r, d)): continue
+		if t.kind == "camera": s += 12.0       # after everyone else
 		if k.aim != Vector2.INF and t.at.distance_to(k.aim) < t.r + 1.2: s = -10.0 + t.at.distance_to(k.aim)
 		if s < score: score = s; best = t
 	return best

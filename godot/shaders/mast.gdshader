@@ -1,4 +1,5 @@
-// Masts and arms of the overhead line (core/src/view/overhead.cpp). COLOR: linear colour.
+// Masts and arms of the overhead line (core/src/view/overhead.cpp), and cameras
+// (scripts/game/cameras.gd). COLOR: linear colour.
 shader_type spatial;
 render_mode diffuse_lambert, ambient_light_disabled;
 #include "light.gdshaderinc"
@@ -7,7 +8,7 @@ uniform vec3 class_colour = vec3(0.2);
 varying vec3 v_pos;
 varying vec3 v_n;
 
-void vertex() { v_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; v_n = NORMAL; }
+void vertex() { v_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; v_n = normalize(MODEL_NORMAL_MATRIX * NORMAL); }
 void fragment() {
 	if (lx_semantic > 0.5) { ALBEDO = vec3(0.0); SPECULAR = 0.0; ROUGHNESS = 1.0; EMISSION = to_output(class_colour); }
 	else {

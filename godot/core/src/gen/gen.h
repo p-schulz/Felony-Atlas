@@ -56,7 +56,11 @@ struct RoofPath { std::string kind; Pts path; double top = 0; };
 struct ParkedCar { double x, y, h, yaw; bool van; double L, W, H; uint32_t colour; };
 struct Spot { double x, y, r; };                // a circle to keep clear
 
+struct ShopSign { double x, y; std::string word, name, hours; };
+using Hours = std::array<std::vector<std::array<int, 2>>, 7>;      // from, to in minutes, Monday first
+
 struct Objects {
+	std::vector<ShopSign> shops;
 	std::vector<double> points, lamps, trees, neon;
 	std::vector<Barrier> lines;
 	std::vector<Seat> seats;
@@ -209,6 +213,8 @@ struct Places {
 };
 double cover_z(std::string_view cls);           // draw order of a land cover or land use class, 0 if none
 double use_z(std::string_view cls);
+bool parse_hours(std::string_view text, Hours &out);
+std::string places_json(const Gen &g);
 std::string neon_key(const std::string &word, int colour);
 constexpr int NEON_COLOURS = 7, BIKE_COLOURS = 6;
 void bike_mesh(MeshSet &ms, double x, double y, double yaw, double h, int colour, int f);

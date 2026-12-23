@@ -109,6 +109,7 @@ public:
 
 	// Streets.
 	// Along the streets from one place to another, and where a driver will be in so many metres.
+	double speed_limit(double x, double y) const;                      // km/h of the lane here, 0: none
 	godot::PackedVector2Array street_route(double ax, double ay, double bx, double by, bool walk) const;
 	godot::Dictionary street_ahead(double x, double y, double yaw, double dist) const;
 	int lane_count() const { return int(d.lanes.size()); }

@@ -119,7 +119,7 @@ func toggle() -> void:
 	if Game.classic.level() > 0: Bus.note.emit("Not with the police behind you."); return
 	kind = what; car = p.car; streak = 0; _off = 0.0
 	if not _next(): kind = ""; car = null; Bus.note.emit("Nothing to do right now."); return
-	Bus.banner.emit(tr(NAMES[kind]), tr({ "taxi": "Pick them up, bring them there, spare the lamp posts", "medic": "To the pharmacy before it is too late", "police": "Stop the wanted driver", "fire": "Fire button: water" }[kind]), "")
+	Bus.banner.emit(tr(NAMES[kind]), tr({ "taxi": "Pick them up, bring them there, spare the lamp posts", "medic": "To the hospital before it is too late", "police": "Stop the wanted driver", "fire": "Fire button: water" }[kind]), "")
 ## The next one. False: there is no place for it.
 func _next() -> bool:
 	_drop()
@@ -182,7 +182,7 @@ func _on_board() -> void:
 	if _tag: _tag.queue_free(); _tag = null
 	var from := Vector2(car.x, car.y)
 	if kind == "medic":
-		var p := Game.places.nearest("medic")
+		var p := Game.places.nearest("clinic")
 		var l := Game.jobs.near_lane(p.x, p.y, 60.0) if p else {}
 		goal = l if l else p
 	else: goal = _kerb(180.0, 650.0)
@@ -363,6 +363,6 @@ func target() -> Dictionary:
 		"fetch", "board":
 			var o := one.officer
 			return { "x": o.x, "y": o.y, "h": o.h, "color": c, "label": (tr("Pick up the fare") if kind == "taxi" else tr("Pick up the patient")) + " · " + Game.jobs.place_name(goal.x, goal.y), "booth": false }
-		"bring": return { "x": goal.x, "y": goal.y, "h": goal.h, "color": c, "label": (tr("Bring them to %s") % Game.jobs.place_name(goal.x, goal.y)) if kind == "taxi" else tr("To the pharmacy"), "booth": false }
+		"bring": return { "x": goal.x, "y": goal.y, "h": goal.h, "color": c, "label": (tr("Bring them to %s") % Game.jobs.place_name(goal.x, goal.y)) if kind == "taxi" else tr("To the hospital"), "booth": false }
 		"chase": return { "x": one.car.x, "y": one.car.y, "h": one.car.h, "color": c, "label": tr("Stop the wanted driver"), "booth": false }
 	return { "x": goal.x, "y": goal.y, "h": goal.h, "color": c, "label": tr("Put out the fire: %d left") % fires.size(), "booth": false }

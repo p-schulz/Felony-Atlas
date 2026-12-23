@@ -25,7 +25,7 @@ func _ready() -> void:
 	main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	main.set_process(false)
-	for t: String in ["live"] if only == "live" else ["packages", "textures", "daylight", "weather", "drive", "small", "start", "enter", "jobs", "combat", "medics", "police", "search", "duty", "finds", "tank", "heli", "water", "poles", "props", "bikes", "places", "trade", "race", "feats", "plants", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "traffic", "input", "look", "size", "ui", "worlds", "sound", "maker"]:
+	for t: String in ["live"] if only == "live" else ["packages", "textures", "daylight", "weather", "drive", "small", "start", "enter", "jobs", "combat", "medics", "police", "search", "duty", "finds", "tank", "heli", "water", "poles", "props", "bikes", "places", "trade", "rules", "race", "feats", "plants", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "traffic", "input", "look", "size", "ui", "worlds", "sound", "maker"]:
 		if only and t not in only.split(",") and t != "start": continue
 		var t0 := Time.get_ticks_msec()
 		var f := failed
@@ -157,14 +157,15 @@ func t_small() -> void:
 	ok(side[0] > 3.0 and side[1] > side[2] and side[2] > side[3] and side[3] > 0.5 and side[5] < 0.1, "a slope beside the ramp", side)
 	ok(absf(m.height(-190.0, -256.0, 50.0, 1.0) - 8.0) < 0.4, "the roof is clear of the wire", m.height(-190.0, -256.0, 50.0, 1.0))
 	DirAccess.remove_absolute(path)
-	# Waking up where the world began, not in the wall beside the phone.
+	# Waking up in front of a hospital, not in the wall beside the phone.
 	await main.world.load_map("res://maps/stuttgart-small.fmap")
 	main.start({ "seed": 5 }); main.menu.visible = false
-	var from := pt(Game.player)
+	var bed := Game.places.nearest("clinic")
+	var from := Vector2(bed.x, bed.y)
 	Game.player.stand(from.x + 30.0, from.y, Game.player.h, 0.0)
 	Game.classic.bust("knockout"); run(4.0)
 	var q := Game.player
-	ok(not Game.classic.frozen() and pt(q).distance_to(from) < 1.0 and Jobs.roomy(Game.map, q.x, q.y, q.h), "waking up at the start in Stuttgart", [from, pt(q)])
+	ok(not Game.classic.frozen() and pt(q).distance_to(from) < 11.0 and Jobs.roomy(Game.map, q.x, q.y, q.h), "waking up at a hospital in Stuttgart", [from, pt(q)])
 	ok(Jobs.roomy(Game.map, Game.jobs.booth_front.x, Game.jobs.booth_front.y, Game.jobs.booth_h), "room in front of the phone")
 	var roofs := Game.helis.pads
 	ok(roofs.size() >= 3 and roofs.all(func(r: Dictionary) -> bool: return Helis.flat(Game.map, r.x, r.y, r.h)), "helicopters on roofs in Stuttgart", roofs)
@@ -284,7 +285,8 @@ func t_combat() -> void:
 	k.hurt_player(500.0)
 	ok(k.frozen() and k.stats.knockouts == 1, "knocked out")
 	run(3.0)
-	ok(not k.frozen() and k.health == 100.0 and pt(p).distance_to(Vector2(Game.jobs.start.x, Game.jobs.start.y)) < 3.0, "back at the start")
+	var bed := Game.places.nearest("clinic")
+	ok(not k.frozen() and k.health == 100.0 and pt(p).distance_to(Vector2(bed.x, bed.y)) < 11.0, "back from the hospital")
 func t_medics() -> void:
 	await fresh()
 	var p := Game.player
@@ -726,6 +728,9 @@ func t_bikes() -> void:
 	ok(run(5.0, null, func() -> bool: return not Game.tumble.active) and not Game.map.blocked(p.x, p.y, p.h), "and up again")
 	run(1.0)
 	ok(absf(bike.roll) > 1.2, "it lies on its side", bike.roll)
+	# The motorcycle may have blown up under them: back from the hospital first.
+	run(6.0, null, func() -> bool: return not Game.classic.frozen())
+	p.stand(0.0, 0.0, 0.0, 0.0)
 	# E-scooters among the people; one is steered over the player: down, up, no harm.
 	Game.paused = false
 	var riders := 0
@@ -763,6 +768,55 @@ func _pick_option(part: String) -> bool:
 	var o: Array = Game.story.asking.get("options", [])
 	for i in o.size(): if part in o[i]: Game.story.choose(i); return true
 	return false
+## What the real map says: limits, cameras, stations, opening hours.
+func t_rules() -> void:
+	ok(Atlas.open_at([[600, 1200], [], [], [], [], [1320, 1560], []], 0, 660.0) and not Atlas.open_at([[600, 1200], [], [], [], [], [], []], 1, 660.0), "open by day")
+	ok(Atlas.open_at([[], [], [], [], [], [1320, 1560], []], 6, 60.0), "and past midnight")
+	await fresh()
+	var p := Game.player
+	var k := Game.classic
+	var c := Game.cameras
+	var some: bool = not Game.world.city.is_empty()
+	ok(c._radars() >= 1 and c.eyes.size() > c._radars(), "cameras hang about", [some, c.eyes.size(), c._radars()])
+	var e: Cameras.Eye = c.eyes.filter(func(o: Cameras.Eye) -> bool: return o.radar)[0]
+	p.enter(Game.new_car("car", e.x + 3.0, e.y, e.h, 0.0, 0xffffff, -77))
+	p.vx = e.limit / 3.6 + 9.0; k.on = true
+	c.update(0.01)
+	ok(c.owed == 260 and k.level() == 0, "flashed, and a bill for 32 km/h", [c.owed, e.limit])
+	c.owed = 990; e.rest = 0.0; c.update(0.01)
+	ok(k.level() >= 1, "too many bills", k.heat)
+	c.smash(e); c.owed = 0; e.rest = 0.0; c.update(0.01)
+	ok(c.owed == 0 and c.capture().broken.size() == 1, "a broken one sees nothing")
+	# Surveillance.
+	k.heat = 0.0; k.known = Vector2.INF; p.exit(false)
+	e = c.eyes.filter(func(o: Cameras.Eye) -> bool: return not o.radar)[0]
+	p.stand(e.x + 1.0, e.y, e.h, 0.0); Game.witness.luck = 0.0
+	k.crime("knockdown", p.x, p.y)
+	ok(c._reports.size() == 1 and k.level() == 0, "recorded")
+	for i in 40: c.update(0.1)
+	ok(k.level() >= 1, "and reported", k.heat)
+	c.smash(e); k.heat = 0.0
+	ok(c.watching(e.x + 0.5, e.y, e.h) != e, "blind")
+	# Hours.
+	var q := Game.places.nearest("clothes")
+	q.hours = Atlas.usual("FASHION")
+	Game.world.day = 7; Game.world.set_hour(12.0)
+	ok(not Game.places.is_open(q) and Atlas.opens(q.hours).ends_with(Daylight.clock_text(9.0)), "closed on Sunday", Atlas.opens(q.hours))
+	ok(Game.places.list.any(func(o: Dictionary) -> bool: return o.kind == "medic" and Game.places.is_open(o)), "one pharmacy is on duty")
+	p.stand(q.x, q.y, q.h, 0.0); Game.money = 0
+	Game.places.use()
+	ok(_pick_option("Break in") and Game.holdup.night, "one can break in", Game.story.asking)
+	run(6.0, none, func() -> bool: k.police.clear(); k.health = 100.0; return false)
+	ok(Game.money > 100 and k.level() >= 1, "it pays, loudly", [Game.money, k.heat])
+	Game.holdup.clear(); k.heat = 0.0; k.police.clear(); Game.world.day = 1
+	# Stations.
+	ok(Game.places.nearest("station") and Game.places.nearest("clinic"), "a police station and a hospital")
+	k.bust("arrest"); run(3.2)
+	q = Game.places.nearest("station")
+	ok(Vector2(p.x - q.x, p.y - q.y).length() < 11.0, "let go in front of the station", [p.x - q.x, p.y - q.y])
+	p.stand(q.x, q.y, q.h, 0.0); c.owed = 70; Game.money = 100
+	Game.places._enter(q)
+	ok(_pick_option("Pay the bills") and c.owed == 0 and Game.money == 30, "bills are paid there", Game.money)
 ## Robberies, businesses, the buyer and whose streets they are.
 func t_trade() -> void:
 	await fresh()
@@ -1044,6 +1098,7 @@ func t_german() -> void:
 	for id: String in Weapons.LIST: want[Weapons.LIST[id].name] = 1
 	for id: String in Weapons.EXTRAS: want[Weapons.EXTRAS[id]] = 1
 	for id: String in Places.KINDS: want[Places.KINDS[id].name] = 1
+	for id: String in Atlas.DAYS: want[id] = 1
 	for id: String in Feats.LIST: want[Feats.LIST[id].name] = 1; want[Feats.LIST[id].how] = 1
 	for id: String in Feats.CHEATS: want[Feats.CHEATS[id].name] = 1; want[Feats.CHEATS[id].what] = 1
 	for q: Array in [Jobs.COMPASS, Jobs.THANKS.values(), Jobs.GRIPE.values(), Classic.SCANNER.slice(1), Lang.HUES.keys(), Lang.NOUNS.keys()]: for t: String in q: want[t] = 1

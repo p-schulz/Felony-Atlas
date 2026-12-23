@@ -215,6 +215,9 @@ std::string overpass_query(const Box &b) {
 		"node[\"emergency\"=\"fire_hydrant\"]", "node[\"man_made\"=\"street_cabinet\"]", "node[\"advertising\"=\"column\"]", "node[\"shop\"]",
 		"node[\"amenity\"~\"^(restaurant|fast_food|cafe|bar|pub|nightclub|cinema|pharmacy|bank|fuel|casino|ice_cream|theatre)$\"]",
 		"node[\"tourism\"~\"^(hotel|motel|hostel|guest_house)$\"]", "node[\"leisure\"=\"fitness_centre\"]",
+		"node[\"man_made\"=\"surveillance\"]", "node[\"highway\"=\"speed_camera\"]", "node[\"railway\"~\"^(station|halt|tram_stop|subway_entrance)$\"]", "nwr[\"leisure\"=\"stadium\"]",
+		"node[\"amenity\"~\"^(police|hospital|clinic|fire_station|charging_station|marketplace)$\"]", "nwr[\"tourism\"~\"^(attraction|museum|viewpoint|gallery|artwork)$\"][\"name\"]",
+		"nwr[\"historic\"~\"^(castle|monument|memorial|ruins|citywalls|city_gate|railway_station)$\"][\"name\"]",
 		"rel[\"boundary\"=\"administrative\"][\"admin_level\"~\"^(7|8|9|10|11)$\"]", "way[\"place\"~\"" + place + "\"]", "rel[\"place\"~\"" + place + "\"]" }) add(w, bb);
 	add("node[\"place\"~\"^(city|town|village|hamlet|borough|suburb|quarter|neighbourhood)$\"]", bb3);
 	return q + "\n);\n(._;>;);\nout body qt;";
