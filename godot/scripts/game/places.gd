@@ -267,14 +267,14 @@ func _enter(q: Dictionary) -> void:
 ## One more answer for those with a gun in the hand.
 func _robbery(q: Dictionary) -> Array[Array]:
 	var o: Array[Array] = []
-	if Holdup.able() and Game.jobs.state != "active": o.append([tr("Hands up. The till."), func() -> void: Game.holdup.start(q)])
+	if Holdup.able() and (Game.jobs.state != "active" or Game.story.wants("rob")): o.append([tr("Hands up. The till."), func() -> void: Game.holdup.start(q)])
 	return o
 func _paper() -> Array[Array]:
 	if not Game.news.fresh: return []
 	return [[tr("Newspaper") + " · " + price(1), func() -> void: if pay(1): Game.main.read_paper()]]
 func _shut(q: Dictionary) -> void:
 	var o: Array[Array] = []
-	if Game.classic.on and Game.jobs.state != "active": o.append([tr("Break in"), func() -> void: Game.holdup.start(q, true)])
+	if Game.classic.on and (Game.jobs.state != "active" or Game.story.wants("rob")): o.append([tr("Break in"), func() -> void: Game.holdup.start(q, true)])
 	var when := Atlas.opens(q.hours)
 	_ask(title(q), o, tr("Opens %s.") % when if when else tr("It does not look as if this will open again."))
 func _station(q: Dictionary) -> void:

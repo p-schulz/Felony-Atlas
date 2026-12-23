@@ -6,6 +6,7 @@ const THERE := 14.0                # m: the marker is reached
 var marker := Vector2.INF
 var path := PackedVector2Array()   # from the player on
 var length := 0.0
+var there := -1.0                 # when the marker was reached last
 var _to := Vector2.INF
 var _at := -9.0
 var _look := -9.0
@@ -21,7 +22,7 @@ func update() -> void:
 	var p := Game.player
 	var here := Vector2(p.x, p.y)
 	if marker != Vector2.INF and here.distance_to(marker) < THERE and Game.running:
-		marker = Vector2.INF; _at = -9.0
+		marker = Vector2.INF; _at = -9.0; there = Game.now
 		Bus.note.emit("You are there.")
 		Game.sound.ui("click", -6.0)
 	if Game.now - _look < 0.2 and Game.now >= _look and _at >= 0.0: return

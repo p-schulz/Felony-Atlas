@@ -126,6 +126,11 @@ func _ready() -> void:
 	menu.play.connect(play)
 	menu.play_world.connect(play_world)
 	menu.leave.connect(to_title)
+	menu.locate.connect(func(done: Callable) -> void:
+		menu.visible = false
+		hud.visible = false; touch.set_active(false)
+		Game.pad_active = pad.active
+		city.open(func(at: Vector2) -> void: menu.visible = true; done.call(at)))
 	menu.visibility_changed.connect(_menu_shown)
 	Input.emulate_mouse_from_touch = true
 	touch.action.connect(_action)
@@ -307,7 +312,7 @@ func start(options := {}) -> void:
 	_district = -2; _district_new = -2
 	spawn_car_near()
 	hud.dialog.clear()
-	Game.jobs.announce()
+	Game.jobs.announce(s.get_value("classic") and not state.has("player"))
 	if s.get_value("classic") and not state.has("player"): Game.classic.set_enabled(true)
 	Game.save.restore(state)
 	hud.toast.clear()

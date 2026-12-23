@@ -19,13 +19,15 @@ var _drag := false
 var _mouse := Vector2.INF
 var _held := {}
 var _knobs := {}                   # name -> Rect2
+var _pick := Callable()            # someone asks for a place: called with it, or with INF
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	mouse_filter = MOUSE_FILTER_STOP
 	visible = false
 	set_process(false); set_process_input(false)
-func open() -> void:
+func open(pick := Callable()) -> void:
+	_pick = pick
 	var p := Game.player
 	at = Vector2(p.x, p.y)
 	k = clampf(minf(size.x, size.y) / 620.0, _least(), 6.0)
@@ -40,6 +42,11 @@ func close() -> void:
 	visible = false; set_process(false); set_process_input(false)
 	Game.sound.hush(false)
 	closed.emit()
+	_answer(Vector2.INF)
+func _answer(q: Vector2) -> void:
+	var f := _pick
+	_pick = Callable()
+	if f.is_valid(): f.call(q)
 
 # ---------- moving about ----------
 func _least() -> float: return minf(size.x, size.y) / (Game.world.half * 2.3)
@@ -58,6 +65,15 @@ func _zoom(f: float, around := Vector2.INF) -> void:
 func _mark(q: Vector2) -> void:
 	var r := Game.route
 	var to := to_map(q)
+	if _pick.is_valid():
+		var pin := _pin_at(q)
+		if pin: to = pin.at
+		var edge := Game.world.half - 15.0
+		var f := _pick
+		_pick = Callable()
+		Game.sound.ui("click", -6.0)
+		close(); f.call(to.clamp(Vector2(-edge, -edge), Vector2(edge, edge)))
+		return
 	if r.marker != Vector2.INF and to_screen(r.marker).distance_to(q) < 18.0: r.forget(); r.update()
 	else:
 		var near := _pin_at(q)
@@ -246,8 +262,8 @@ func _draw() -> void:
 		var box := Rect2(s.x / 2 - wide / 2 - 14, s.y - 24 - lines.size() * 20 - m.w, wide + 28, lines.size() * 20 + 12)
 		draw_rect(box, PAPER); draw_rect(box, Color("303741"), false, 1.0)
 		for i in lines.size(): draw_string(f, box.position + Vector2(14, 21 + i * 20), lines[i], HORIZONTAL_ALIGNMENT_LEFT, wide, 15, INK if i == 0 else Hud.MUTED)
-	_text(f, Vector2(16 + m.x, 34 + m.y), tr("City map").to_upper(), 22, Hud.ACCENT)
-	if not Game.touch: _text(f, Vector2(16 + m.x, 54 + m.y), tr("A sets a marker. B closes.") if Game.pad_active else tr("Click sets a marker. M closes."), 13, Hud.MUTED)
+	_text(f, Vector2(16 + m.x, 34 + m.y), tr("Where?" if _pick.is_valid() else "City map").to_upper(), 22, Hud.ACCENT)
+	if not Game.touch: _text(f, Vector2(16 + m.x, 54 + m.y), (tr("A picks the place. B cancels.") if Game.pad_active else tr("Click the place. M cancels.")) if _pick.is_valid() else tr("A sets a marker. B closes.") if Game.pad_active else tr("Click sets a marker. M closes."), 13, Hud.MUTED)
 	_legend(f, m)
 	_buttons(f, s, m)
 func _letter(f: Font, c: Vector2, t: String, px: int) -> void:

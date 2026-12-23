@@ -16,6 +16,7 @@ func ok(cond: bool, what: String, detail: Variant = "") -> void:
 func _ready() -> void:
 	Settings.volatile = true
 	SaveGame.dir = "user://test-worlds/"
+	Custom.dir = "user://test-missions/"
 	for w in SaveGame.list(): SaveGame.remove(w.id)
 	var only := ""
 	for a in OS.get_cmdline_user_args(): if a.begins_with("only="): only = a.substr(5)
@@ -25,7 +26,7 @@ func _ready() -> void:
 	main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	main.set_process(false)
-	for t: String in ["live"] if only == "live" else ["packages", "textures", "daylight", "weather", "drive", "small", "start", "enter", "jobs", "combat", "medics", "police", "search", "duty", "finds", "tank", "heli", "water", "poles", "props", "bikes", "places", "trade", "rules", "rails", "news", "money", "extras", "streets", "power", "load", "below", "santa", "race", "feats", "plants", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "traffic", "input", "look", "size", "ui", "worlds", "sound", "maker"]:
+	for t: String in ["live"] if only == "live" else ["packages", "textures", "daylight", "weather", "drive", "small", "start", "enter", "jobs", "combat", "medics", "police", "search", "duty", "finds", "tank", "heli", "water", "poles", "props", "bikes", "places", "trade", "rules", "rails", "news", "money", "extras", "streets", "power", "load", "below", "santa", "race", "feats", "plants", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "editor", "traffic", "input", "look", "size", "ui", "worlds", "sound", "maker"]:
 		if only and t not in only.split(",") and t != "start": continue
 		var t0 := Time.get_ticks_msec()
 		var f := failed
@@ -1681,14 +1682,24 @@ func t_story() -> void:
 				var q: Dictionary = j.job.steps[j.job.i]
 				k.health = 100.0; k.down = ""
 				match q.type:
-					"go": if p.mode == PlayerBody.CAR: p.exit(false)
+					"go": if p.mode == PlayerBody.CAR and not q.get("drive", false): p.exit(false)
 					"steal": _goto_car(q.target); main.use()
-				if q.type == "go": p.stand(q.x, q.y, q.h, 0.0)
+				if q.type == "go" and not q.get("drive", false): p.stand(q.x, q.y, q.h, 0.0)
 				if q.type == "deliver": p.x = q.x; p.y = q.y; p.h = q.h; p.vx = 0.0; p.vy = 0.0
 				if q.type in ["wreck", "chase"]: k.damage(q.target, 9999.0); q.target.burn = 0.01
 				if q.type == "take_out": for u in s._foes.duplicate(): k.shot(u, u.officer.x - 1.0, u.officer.y, 2.0)
 				if q.type == "survive": q.t = 99.0
 				if q.type == "lose_heat": k.heat = 0.5
+				if q.type == "do": match q.what:
+					"enter": _goto_car(Game.parked.near(p.x, p.y, 400.0).filter(func(c: CarBody) -> bool: return c.type == "car" and not c.wreck)[0]); main.use()
+					"leave": p.exit(false)
+					"speed": p.vx = cos(p.yaw) * 20.0; p.vy = sin(p.yaw) * 20.0
+					"marker", "arrive": Game.route.set_marker(pt(p) + Vector2(9.0 if q.what == "arrive" else 40.0, 0))
+					"work": k.heat = 0.0; main._action("duty"); ok(Game.duty.on() and not s._held.is_empty(), "a shift within a job", [m.id, Duty.of(p.car), main.hud._note.text]); Game.feats.note("taxi")
+					"rob": ok(s.wants("rob"), "the till is on offer"); Game.feats.note("robber")
+				if q.type == "go" and q.get("drive", false):
+					if p.mode == PlayerBody.FOOT: p.enter(Game.new_car("car", q.x, q.y, q.h, 0, 0, -77))
+					p.car.x = q.x; p.car.y = q.y; p.x = q.x; p.y = q.y; p.h = q.h; p.vx = 0.0; p.vy = 0.0
 				if s.asking: s.choose(branch)
 				run(0.1)
 			ok(s.done.has(m.id), "can be finished: " + m.id, j.job.get("i", -1))
@@ -1698,7 +1709,7 @@ func t_story() -> void:
 		ok(favours.has("house_call") == (branch == 0), "the deal with Brandt costs Rosa's trust", favours)
 		ok(s.done.has("overtime") == (branch == 0), "Brandt calls only her friends")
 		ok(s.done.has("correction") and s.done.has("family_discount"), "missions by standing")
-	ok(played >= 26 and _enemies().is_empty(), "all missions", [played, _enemies().map(func(u: Classic.Unit) -> String: return u.side_of)])
+	ok(played >= 36 and _enemies().is_empty(), "all missions", [played, _enemies().map(func(u: Classic.Unit) -> String: return u.side_of)])
 	j.state = "ringing"
 	s.done.clear()
 	p.stand(j.booth_front.x, j.booth_front.y, j.booth_h, 0.0)
@@ -1706,6 +1717,53 @@ func t_story() -> void:
 	ok(s.asking.size() > 0, "the phone asks")
 	main.use()
 	ok(j.job.get("kind", "") == "story", "and the story begins")
+## The editor's pages, a mission played from it, and one from a stranger.
+func t_editor() -> void:
+	await fresh()
+	for q in Custom.list(): Custom.remove(q)
+	var u: StartMenu = main.menu
+	u.open(); u._go("missions")
+	var press := func(label: String, by := 0) -> void:
+		var i := u._rows.find_custom(func(r: Dictionary) -> bool: return r.label.to_upper() == label)
+		ok(i >= 0, "a row " + label, u._rows.map(func(r: Dictionary) -> String: return r.label))
+		if i < 0: return
+		u._sel = i
+		if by: u._shift(by)
+		else: u._enter()
+	press.call("NEW MISSION")
+	ok(u._page == "mission" and Custom.list().size() == 1, "a new one, written at once")
+	u._pool[0].text = "Größer & besser"; u._pool[0].text_changed.emit(u._pool[0].text)
+	press.call("WHO CALLS", 1); press.call("ADD A STEP")
+	ok(u._page == "step" and u.missions.m.steps.size() == 2, "a second step")
+	for i in Custom.TYPES.size() - 1:
+		for r in u._rows.duplicate(): if r.k == "value" and r.label != "KIND": press.call(r.label, 1)
+		press.call("KIND", 1)
+	ok(u.missions.m.steps[1].type == "go", "round once", u.missions.m.steps[1])
+	press.call("WHERE I STAND")
+	ok(u.missions.m.map == "test-town" and u.missions.m.steps[1].has("fixed"), "a place on the map", u.missions.m)
+	u.locate.emit(func(q: Vector2) -> void: u.missions._fix(u.missions.m.steps[1], q))
+	ok(main.city.visible and not u.visible, "the city map asks")
+	main.city._mark(main.city.size / 2 + Vector2(30, 0))
+	ok(u.visible and u._page == "step" and not main.city.visible, "and answers", u.missions.m.steps[1])
+	press.call("BACK")
+	var text := Custom.text(u.missions.m)
+	press.call("PLAY IT NOW")
+	var j := Game.jobs
+	ok(not u.visible and j.job.get("kind", "") == "story" and j.job.title == "Größer & besser", "played", u._note)
+	var had := Game.money
+	for i in 2:
+		var q: Dictionary = j.job.steps[j.job.i]
+		if q.get("drive", false): Game.player.enter(Game.new_car("car", q.x, q.y, q.h, 0, 0, -77))
+		Game.player.x = q.x; Game.player.y = q.y; Game.player.h = q.h
+		run(0.1)
+	ok(j.state == "idle" and Game.money == had + 300 and Game.story.done.is_empty(), "and paid, without a trace in the story", [j.state, Game.money - had])
+	ok(Custom.offered().size() == 1, "the phone has it")
+	ok(Custom.parse("[1]").is_empty() and Custom.parse('{"felony_atlas_mission":1}').steps.is_empty(), "no mission at all")
+	var odd := Custom.parse('{"felony_atlas_mission":1,"title":7,"giver":"nobody","reward":1e99,"steps":[{"type":"take_out","n":9000,"guns":["nuke"],"near":["a",null]},{"type":"rm"},4,{"type":"do","what":"x"},{"type":"deliver","fixed":{"x":"a"}},{"type":"choice","options":[]}]}')
+	ok(odd.steps.size() == 3 and odd.reward == Custom.RICH and odd.steps[0].n == 12.0 and odd.steps[0].guns == ["pistol", "bat"], "what is odd is put right", odd)
+	ok(u.missions.take(text) and Custom.list().size() == 2, "from the clipboard")
+	for q in Custom.list(): Custom.remove(q)
+	u._resume()
 func t_traffic() -> void:
 	await fresh()
 	var worst := 0.0

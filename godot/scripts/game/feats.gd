@@ -54,6 +54,8 @@ const LIST := {
 	"sight": { "name": "Tourist", "how": "Photograph 10 sights.", "goal": 10, "cheat": "tour" },
 	"van": { "name": "Cash on the road", "how": "Open an armoured van.", "cheat": "bags" },
 	"goods": { "name": "Import, export", "how": "Earn $2,000 by trading goods.", "goal": 2000, "cheat": "pockets" },
+	"school": { "name": "Learner's permit", "how": "Finish Rosa's lessons.", "cheat": "petrol" },
+	"author": { "name": "Written and directed by", "how": "Finish a mission you wrote yourself.", "cheat": "cut" },
 	"all": { "name": "Nothing left to do", "how": "Get all the other achievements.", "cheat": "quake" },
 }
 ## once: does something at the press of a button instead of being on or off.
@@ -107,6 +109,8 @@ const CHEATS := {
 	"bags": { "name": "Money bags", "what": "Three of them, at your feet. Someone will miss them.", "once": true, "armed": true },
 	"pockets": { "name": "Deep pockets", "what": "You carry as much as a van." },
 	"mask": { "name": "Forgettable face", "what": "The police only know you from up close." },
+	"petrol": { "name": "Rosa pays the petrol", "what": "Your tank never runs dry." },
+	"cut": { "name": "Cut. Next scene", "what": "The current step of a mission counts as done.", "once": true, "armed": true },
 	"quake": { "name": "Earthquake", "what": "Everyone around you falls over.", "once": true, "armed": true },
 }
 const HIGH := 15.0                 # m
@@ -137,6 +141,7 @@ func _reach(id: String, n: int) -> void:
 	if done.size() == LIST.size() - 1: _reach("all", 1)
 func note(id: String, n := 1) -> void:
 	Game.news.note(id, n); Game.daily.note(id, n)
+	if Game.story: Game.story.heard(id)
 	if not LIST.has(id): return
 	_reach(id, progress.get(id, 0) + n)
 	if id != "wrecks": return
@@ -162,6 +167,7 @@ func use(cheat: String) -> bool:
 		"heli": return Game.helis.deliver()
 		"engine": return Game.duty.deliver()
 		"sleigh": return Game.magic.call_sleigh()
+		"cut": return Game.story.cut()
 		"mole": return Game.below.dive()
 		"camper":
 			var q := Game.jobs.near_lane(p.x, p.y, 40.0)

@@ -56,6 +56,10 @@ var _place := LineEdit.new()
 var _addr := LineEdit.new()          # where a new world begins
 var _name := LineEdit.new()        # of a world
 var _seed := LineEdit.new()
+var _pool: Array[LineEdit] = [LineEdit.new(), LineEdit.new(), LineEdit.new(), LineEdit.new(), LineEdit.new()]     # for pages with fields of their own
+var _puts: Array[Callable] = []    # what happens to their text
+var _edits: Array[LineEdit] = [_place, _name, _seed, _addr]
+var missions := MissionPages.new(self)
 var _worlds: Array[Dictionary] = []
 var _world := {}                   # the one looked at
 var _picture: ImageTexture
@@ -82,7 +86,10 @@ func _ready() -> void:
 	texture_filter = TEXTURE_FILTER_NEAREST
 	add_child(maker)
 	maker.progress.connect(func(t: String) -> void: _busy_text = t)
-	for c: Control in [_back, _sheet, _logo, _place, _name, _seed, _addr, _tube]:
+	_edits.append_array(_pool)
+	var parts: Array[Control] = [_back, _sheet, _logo]
+	parts.append_array(_edits); parts.append(_tube)
+	for c in parts:
 		add_child(c)
 		if c is LineEdit: continue
 		c.set_anchors_and_offsets_preset(PRESET_FULL_RECT); c.mouse_filter = MOUSE_FILTER_IGNORE
@@ -93,6 +100,10 @@ func _ready() -> void:
 	_sheet.draw.connect(_draw_sheet); _logo.draw.connect(_draw_logo)
 	_edit(_place, "TOWN, ADDRESS OR LAT, LON", 80, _get_place)
 	_edit(_name, "", 28, _name_done); _edit(_seed, "RANDOM", 24, func() -> void: pass); _edit(_addr, "ANYWHERE", 80, func() -> void: pass)
+	_puts.resize(_pool.size())
+	for i in _pool.size():
+		_edit(_pool[i], "", 200, func() -> void: pass)
+		_pool[i].text_changed.connect(func(t: String) -> void: if _puts[i].is_valid(): _puts[i].call(t))
 	_name.focus_exited.connect(_name_done)
 	_music.bus = "Master"; _music.volume_db = -14.0
 	add_child(_music)
@@ -111,10 +122,17 @@ func _edit(e: LineEdit, hint: String, most: int, done: Callable) -> void:
 	e.caret_blink = true; e.visible = false
 	e.text_submitted.connect(func(_s: String) -> void: e.release_focus(); done.call())
 	e.focus_entered.connect(func() -> void: for i in _rows.size(): if _rows[i].get("edit") == e: _sel = i)
-func _leave_edit() -> void: for e: LineEdit in [_place, _name, _seed, _addr]: if e.has_focus(): e.release_focus()
+func _leave_edit() -> void: for e in _edits: if e.has_focus(): e.release_focus()
 
 # ---------- pages ----------
 func _field(label: String, e: LineEdit, tip := "") -> Dictionary: return { "k": "field", "label": label, "edit": e, "act": func() -> void: e.grab_focus(); e.edit(), "tip": tip, "off": false }
+## One of the spare fields, showing a text that belongs elsewhere.
+func field(i: int, label: String, now: String, put: Callable, tip := "", most := 200) -> Dictionary:
+	var e := _pool[i]
+	e.max_length = most
+	if e.text != now: e.text = now
+	_puts[i] = put
+	return _field(label, e, tip)
 func _item(label: String, act: Callable, tip := "", off := false) -> Dictionary: return { "k": "item", "label": label, "act": act, "tip": tip, "off": off }
 func _choice(label: String, key: String, options: Array, tip := "") -> Dictionary:
 	var at := 0
@@ -148,12 +166,13 @@ func _build() -> void:
 				r = [_item("RESUME", _resume, "" if kept else "THIS CITY IS NOT KEPT"), _item("STATUS", _go.bind("status"), "MONEY, CALLS, WHO LIKES YOU"), _achievements(), _item("OPTIONS", _go.bind("options")), _item("CONTROLS", _go.bind("keys"))]
 				r.insert(1, _item("PHOTO AND REPLAY", func() -> void: photo.emit(), "THE LAST 12 SECONDS, FROM ANY SIDE"))
 				if Game.news.paper: r.insert(1, _item("NEWSPAPER", func() -> void: read.emit(), "WHAT YOU DID, ACCORDING TO OTHERS"))
+				r.insert(-2, _item("MISSIONS", _go.bind("missions"), "WRITE YOUR OWN AND PLAY THEM"))
 				if kept: r.insert(2, _item("SAVE A COPY", _copy_running, "THE WORLD SAVES ITSELF. A COPY IS A WAY BACK"))
 				r.append(_item("SAVE AND QUIT", func() -> void: leave.emit()) if kept else _item("QUIT TO TITLE", _ask.bind("LEAVE THIS CITY?", func() -> void: leave.emit())))
 			else:
 				if _worlds:
 					r = [_item("CONTINUE", func() -> void: play_world.emit(_worlds[0].id), tr("%s: DAY %d IN %s") % [_worlds[0].name, _worlds[0].day, _worlds[0].place]), _item("WORLDS", _go.bind("worlds"), tr("%d SAVED") % _worlds.size())]
-				r.append_array([_item("NEW WORLD", _new_world, "A CITY, A SEED, AND ALL YOU DO THERE", _maps.is_empty()), _achievements(), _item("OPTIONS", _go.bind("options")), _item("CONTROLS", _go.bind("keys")), _item("CREDITS", _go.bind("credits"))])
+				r.append_array([_item("NEW WORLD", _new_world, "A CITY, A SEED, AND ALL YOU DO THERE", _maps.is_empty()), _item("MISSIONS", _go.bind("missions"), "WRITE YOUR OWN AND PLAY THEM"), _achievements(), _item("OPTIONS", _go.bind("options")), _item("CONTROLS", _go.bind("keys")), _item("CREDITS", _go.bind("credits"))])
 				if not OS.has_feature("web"): r.append(_item("QUIT", func() -> void: get_tree().quit()))
 		"worlds":
 			for w in _worlds: r.append(_item(w.name, _look.bind(w), tr("%s, DAY %d, %s") % [w.place, w.day, Game.money_text(w.money)]))
@@ -224,6 +243,7 @@ func _build() -> void:
 				r.append({ "k": "text", "label": s, "color": GOLD if s in ["FELONY ATLAS", "MAP DATA", "ELEVATION", "ENGINE", "LETTERS", "SOUND, MUSIC AND VOICES"] else INK })
 		"ask": r = [_item("NO", _go_back), _item("YES", _question.yes)]
 		"load": if maker.busy: r = [_item("CANCEL", maker.cancel)]
+		"missions", "mission", "step": r = missions.rows(_page)
 	for q in r:
 		for k: String in ["label", "value", "tip"]: if q.get(k) is String and q[k]: q[k] = tr(q[k])
 	_rows = r
@@ -288,12 +308,13 @@ func _map() -> Dictionary:
 	return _maps[0] if _maps else {}
 ## Pages to read: up and down scroll.
 func _reading() -> bool: return _page in ["status", "keys", "credits"]
-func _title() -> String: return tr({ "worlds": "WORLDS", "world": "WORLD", "create": "NEW WORLD", "city": "SELECT CITY", "new": "NEW CITY", "options": "OPTIONS", "look": "LOOK", "status": "STATUS", "feats": "ACHIEVEMENTS", "cheats": "CHEATS", "keys": "CONTROLS", "credits": "CREDITS", "ask": "SURE?", "load": "PLEASE WAIT" }.get(_page, ""))
+func _title() -> String: return tr({ "worlds": "WORLDS", "world": "WORLD", "create": "NEW WORLD", "city": "SELECT CITY", "new": "NEW CITY", "options": "OPTIONS", "look": "LOOK", "status": "STATUS", "feats": "ACHIEVEMENTS", "cheats": "CHEATS", "keys": "CONTROLS", "credits": "CREDITS", "ask": "SURE?", "load": "PLEASE WAIT", "missions": "MISSIONS", "mission": "MISSION", "step": "STEP" }.get(_page, ""))
 
 # ---------- moving around ----------
 signal leave
 signal photo
 signal read                        # the newspaper
+signal locate(done: Callable)      # a place on the city map
 func _go(page: String) -> void:
 	if page != _page: _trail.append([_page, _sel]); _beep("menu_ok")
 	_page = page; _sel = 0; _scroll = 0.0; _note = ""
@@ -464,6 +485,7 @@ func _get_place() -> void:
 func get_place(text: String) -> void: _place.text = text; _at_once = true; _get_place()
 func _open_file(f: String) -> void:
 	if maker.busy: return
+	if f.get_extension().to_lower() == "json" and missions.take(FileAccess.get_file_as_string(f) if FileAccess.get_size(f) < Custom.BIGGEST else "", false): return
 	_wait.call_deferred("READING THE FILE")
 	_made(await maker.make_file(f))
 func _made(path: String) -> void:
@@ -521,7 +543,7 @@ func _layout() -> void:
 	_u = maxf(1.0, floorf(minf(s.x / 304.0, s.y / 240.0))) / c
 	_w = floorf(size.x / _u); _h = floorf(size.y / _u)
 	for m: Control in [_back, _tube]: (m.material as ShaderMaterial).set_shader_parameter("size", size / _u)
-	for e: LineEdit in [_place, _name, _seed, _addr]: e.add_theme_font_size_override("font_size", roundi(8 * _u))
+	for e in _edits: e.add_theme_font_size_override("font_size", roundi(8 * _u))
 	_place_rows(); _follow()
 func _logo_scale() -> float: return floorf(minf(5.0, minf((_w - 24.0) / 48.0, (_h - 50.0 - _rows.size() * (_rh() + 2.0)) / 17.0)))
 func _place_rows() -> void:
@@ -541,7 +563,7 @@ func _place_rows() -> void:
 	for i in _tops.size(): _tops[i] += _view.position.y
 	_place_edits()
 func _place_edits() -> void:
-	for e: LineEdit in [_place, _name, _seed, _addr]:
+	for e in _edits:
 		var i := _rows.find_custom(func(q: Dictionary) -> bool: return q.get("edit") == e)
 		var y := _tops[i] - _scroll if i >= 0 else 0.0
 		e.visible = i >= 0 and y > _view.position.y - 0.5 and y + _tall(_rows[i]) < _view.end.y + 0.5

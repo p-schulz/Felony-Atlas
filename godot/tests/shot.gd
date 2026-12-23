@@ -6,6 +6,7 @@ extends Node
 func _ready() -> void:
 	Settings.volatile = true
 	SaveGame.dir = "user://test-worlds/"
+	Custom.dir = "user://test-missions/"
 	var a := {}
 	for s in OS.get_cmdline_user_args(): a[s.get_slice("=", 0)] = s.get_slice("=", 1) if "=" in s else "1"
 	Lang.apply(a.get("lang", "en"))
@@ -237,6 +238,12 @@ func _ready() -> void:
 		if a.city != "1": main.city.k *= float(a.city)
 	if a.has("menu"):
 		main.menu.open()
+		if a.menu in ["missions", "mission", "step"]:
+			for q in Custom.list(): Custom.remove(q)
+			var m := Custom.fresh()
+			m.title = "The Mayor's Umbrella"; m.steps = [Custom.step("go"), Custom.step("steal"), Custom.step("deliver"), Custom.step("take_out"), Custom.step("lose_heat")]
+			m.steps[2].place = "bank"; m.intro = [["dispatch", "He left it {at}. It is raining."]]
+			Custom.write(m); main.menu.missions.m = m; main.menu.missions.at = int(a.get("n", "3"))
 		if a.menu != "1": main.menu._go(a.menu)
 	await _save(a.get("out", "/tmp/shot.png"))
 

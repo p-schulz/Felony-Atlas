@@ -185,11 +185,12 @@ func target() -> Dictionary:
 	return {}
 func time_left() -> float: return job.limit - job.time if state == "active" and job.limit < INF else INF
 
-## Says once that the phone rings.
-func announce() -> void:
+## Says once that the phone rings; to someone new, also how to get there.
+func announce(new_here := false) -> void:
 	if state != "ringing": _rung = false
 	elif not _rung:
 		_rung = true
+		if new_here and Game.story.lesson(): Bus.said.emit([{ "who": "phone", "text": Game.story._fill("Walk with {walk}. The arrow points to a phone booth, and the phone in it is ringing.", {}) }, { "who": "phone", "text": Game.story._fill("Stand next to it and press {use}. Rosa has a few first steps for you. Skip them if you know how this goes.", {}) }], false); return
 		Bus.say("phone", tr("The phone at the booth is ringing. Pick up there (%s).") % (tr("Answer") if Game.touch else "E"))
 func update(dt: float) -> void:
 	_t += dt

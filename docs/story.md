@@ -30,6 +30,149 @@ Every faction has an opinion of Mika, from -10 to 10. Missions change it, and so
 
 ## Act 1: Small Print
 
+### Wheels (lesson)
+
+Rosa taught Mika to drive. She wants to see what is left of it.
+
+From Rosa Lindt. Pays $50. No standing.
+
+> **Rosa Lindt:** Falk. Before I give you anything breakable, I want to see you move. I taught you to drive. I remember the lamp post.  
+> **Rosa Lindt:** First on foot, {at}. W, A, S and D to walk, Shift to run. It is always urgent, so run.  
+
+1. **Go:** Walk to the light
+
+   > **Rosa Lindt:** Good. The feet still work.  
+
+2. **Do:** Get into a vehicle
+
+   > **Rosa Lindt:** Now borrow something with wheels. Stand next to it and press E. The parked ones complain less.  
+
+3. **Do:** Drive at 50 (50 opponents)
+
+   > **Rosa Lindt:** Get it to fifty. On the road, Falk. The grey part.  
+
+4. **Go:** Drive to the light
+
+   > **Rosa Lindt:** Come {at}. The arrow knows the way, and Space is the handbrake. It is for corners. Also for regrets.  
+
+5. **Do:** Get out
+
+   > **Rosa Lindt:** There. Out you get, E again. Leave it where it stands. Nobody leaves a car where it belongs.  
+
+
+Done:
+
+> **Rosa Lindt:** You drive the way my husband did. He is fine now. Mostly.  
+
+Failed:
+
+> **Rosa Lindt:** That was walking and driving, Falk. We will call it a rehearsal.  
+
+### Where Things Are (lesson)
+
+The city map, a marker, and the garage that changes the colour of cars.
+
+From Rosa Lindt. After: "Wheels". Pays $60. No standing.
+
+> **Rosa Lindt:** Everybody gets lost once. The second time I dock your pay.  
+> **Rosa Lindt:** Open the city map with M and put a marker on something. A letter, a street, I do not mind. Then close it.  
+
+1. **Do:** Set a marker on the city map
+
+   > **Rosa Lindt:** The letters are places. G repairs, W sells weapons, H is a bed. A bed is where the hospital would otherwise be.  
+
+2. **Do:** Follow the line to the marker
+
+   > **Rosa Lindt:** The pink line goes there along real streets. Follow it. Too far? Set another one closer. I will not tell anyone.  
+
+3. **Go:** Drive to the garage
+
+   > **Rosa Lindt:** Now the garage, {at}. Come on wheels and stop in the ring.  
+
+
+Done:
+
+> **Rosa Lindt:** Remember this place. New paint, new plates. The police look for a red car, and you sit in a blue one.  
+> **Rosa Lindt:** Kessler does not ask questions. He charges for not asking them.  
+
+Failed:
+
+> **Rosa Lindt:** It is a map. North is up. It has been up for a while.  
+
+### Honest Work (lesson)
+
+A taxi, one passenger, one fare. It is legal, except for the taxi.
+
+From Rosa Lindt. After: "Where Things Are". Pays $80. No standing.
+
+> **Rosa Lindt:** This one is honest work. Try not to look so surprised.  
+> **Rosa Lindt:** A taxi stands {at}. It is mine in every way except on paper.  
+
+1. **Steal:** Take the taxi
+2. **Do:** Start a shift and deliver one fare
+
+   > **Rosa Lindt:** Sit in it and press Caps Lock. Someone will want to go somewhere. Stop next to them, wait, bring them there, be paid.  
+   > **Rosa Lindt:** It works in an ambulance, a police car and a fire engine too. If you have one. Do not tell me if you have one.  
+
+
+Done:
+
+> **Rosa Lindt:** See? Money, and nobody bled. Write down the date.  
+
+Failed:
+
+> **Rosa Lindt:** A taxi, Falk. People who failed at everything else can do this.  
+
+### Difficult Customers (lesson)
+
+Two people collect a toll nobody voted for. Mika explains.
+
+From Rosa Lindt. After: "Honest Work". Pays $100. No standing.
+
+> **Rosa Lindt:** Two people stand {at} and collect a toll for the pavement. Nobody voted for that.  
+> **Rosa Lindt:** the middle mouse button changes what you hold, the left mouse button uses it. Explain it to them.  
+
+1. **Fight:** Clear the pavement (2 opponents)
+
+   > **Rosa Lindt:** That was short. Green glowing things on the ground are first aid. Orange ones are the opposite.  
+
+
+Done:
+
+> **Rosa Lindt:** The pavement is free again. For now. Everything here is for now.  
+
+Failed:
+
+> **Rosa Lindt:** There were two of them. With bats. I will tell people it was five.  
+
+### Dishonest Work (lesson)
+
+A shop, a till, and how to make the police lose interest.
+
+From Rosa Lindt. After: "Difficult Customers". Pays $150. No standing.
+
+> **Rosa Lindt:** I did not call you about this. We are talking about the weather.  
+> **Rosa Lindt:** There is a shop {at}. Hold a gun, press E at the door and ask for the till. The longer you stay, the more you get. The more you get, the more come.  
+
+1. **Do:** Rob the shop
+
+   > **Rosa Lindt:** Leave. Now would be good.  
+
+2. **Escape:** Lose the police (heat 1)
+
+   > **Rosa Lindt:** The shields at the top right say how much they care. Get out of their sight and stay there. Back yards, roofs, the underground.  
+   > **Rosa Lindt:** New paint helps. So does a new jacket. Shooting at them does not, I have seen people try.  
+
+
+Done:
+
+> **Rosa Lindt:** They went home. They have families, or shifts that end.  
+> **Rosa Lindt:** That was all I can teach you by telephone. The next call is real work. It is a tube. Do not bend it.  
+
+Failed:
+
+> **Rosa Lindt:** We were talking about the weather, Falk. It got worse.  
+
 ### First Fare
 
 Rosa has a parcel for a notary. Mika delivers it. It is the last normal job.
