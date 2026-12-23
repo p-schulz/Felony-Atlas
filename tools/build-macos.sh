@@ -55,8 +55,16 @@ if [ "$what" = app ]; then
 	mkdir -p "$root/build/macos"
 	rm -f "$root/build/macos/felony-atlas.zip"
 	"$godot" --headless --path "$root/godot" --import
+	# The number from VERSION goes into the app; the files are put back afterwards.
+	v="$(cat "$root/VERSION")"
+	keep="$(mktemp -d)"
+	cp "$root/godot/export_presets.cfg" "$root/godot/project.godot" "$keep/"
+	trap 'cp "$keep/export_presets.cfg" "$keep/project.godot" "$root/godot/"; rm -rf "$keep"' EXIT
+	sed "s|^application/short_version=.*|application/short_version=\"$v\"|; s|^application/version=.*|application/version=\"$v\"|" "$keep/export_presets.cfg" > "$root/godot/export_presets.cfg"
+	sed "s|^config/version=.*|config/version=\"$v\"|" "$keep/project.godot" > "$root/godot/project.godot"
 	"$godot" --headless --path "$root/godot" --export-release macOS "$root/build/macos/felony-atlas.zip"
 	[ -f "$root/build/macos/felony-atlas.zip" ] || die "the export failed. Are the export templates installed? (Editor > Manage Export Templates)"
+	unzip -l "$root/build/macos/felony-atlas.zip" | grep -c "libosmcore.*dylib" >/dev/null || die "the app lacks the library, it would not start"
 	say "Done: build/macos/felony-atlas.zip"
 else
 	say "Done. Open godot/project.godot"
