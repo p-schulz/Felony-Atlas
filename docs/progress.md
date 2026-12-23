@@ -387,7 +387,7 @@ Everything so far ran in a container without a graphics card. In this order:
 - Limbs of ragdolls do not collide with each other or with other bodies.
 - No selection of a rectangle on a map; places are squares around a point.
 - Engines, voices and music are synthesised; no one with ears has judged the mix yet. Real recordings can replace any file (`docs/building.md`).
-- `godot/bin/` has no macOS library; take `core-macos` from CI.
+- The macOS library in `godot/bin/` comes from CI (artifact `core-macos`): replace it when the C++ has changed.
 
 ## For the next session
 
