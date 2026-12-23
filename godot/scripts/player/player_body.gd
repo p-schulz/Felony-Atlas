@@ -59,6 +59,11 @@ var aloft := false                 # in a helicopter, off the ground
 var spool := 0.0                   # its rotor: 0 stands .. 1 turns fast enough
 var wades := false                 # goes into the water instead of stopping at it: the player
 var soak := 0.0                    # seconds in the water
+var swim := false                  # at the surface, by themselves
+var breath := 1.0                  # how long they still can
+var swum := 0.0                    # m
+var hang := false                  # a vehicle with no wheel on the ground
+var _climb_v := 0.0                # m/s up, smoothed over kerbs
 var ped := PedBody.new()           # how the walker is drawn
 var _walk_dir := NAN
 
@@ -70,6 +75,7 @@ func _init(m: OsmMap, at_x: float, at_y: float, heading := 0.0) -> void:
 
 func surface(px: float, py: float, ref: float, climb := 1.2) -> float:
 	var g := map.height(px, py, ref, climb)
+	if wades and Game.stunts: g = Game.stunts.top(px, py, ref if is_nan(g) else g, ref)
 	return ref if is_nan(g) else g
 func speed() -> float: return sqrt(vx * vx + vy * vy) if mode == CAR else absf(v)
 func forward_speed() -> float: return vx * cos(yaw) + vy * sin(yaw) if mode == CAR else v
@@ -83,7 +89,8 @@ func body() -> CarBody:
 
 ## Straight into the water: it closes over whoever is not in a boat.
 func _plunge(power: float) -> void:
-	soak = 1e-3
+	if mode == FOOT: swim = true; vz = 0.0; air = false; h = map.water_level(); ped.gait = 0.0
+	else: soak = 1e-3
 	var nose := Vector2(vx, vy).normalized() * car.L * 0.5 if mode == CAR else Vector2.ZERO
 	Game.fx.splash(x + nose.x, y + nose.y, power, Vector2(vx, vy) if mode == CAR else Vector2.from_angle(yaw) * v)
 	v = 0.0
@@ -101,7 +108,8 @@ func _sink(dt: float) -> void:
 func sunk() -> bool: return soak > 0.0 and h < -(car.H if car else 2.0) - 0.4
 func _cheats(id: String) -> bool: return self == Game.player and Game.feats.on(id)
 func jump() -> bool:
-	if mode != FOOT or air: return false
+	if mode == CAR and not hang and _cheats("hop") and not SPECS[car.type].has("boat") and car.type != "heli": hang = true; vz = 6.5; return true
+	if mode != FOOT or air or swim: return false
 	air = true; vz = JUMP * (1.9 if _cheats("jump") else 1.0); fall_top = h
 	return true
 
@@ -122,6 +130,8 @@ func _walk(dt: float, keys: Intent, others: Array[CarBody]) -> void:
 		ped.place(x, y, h, yaw); ped.air = true
 		if h > -2.0 and randf() < dt * 12.0: Game.fx.bubbles(x, y, 0.4)
 		return
+	if swim: _swim(dt, keys, others); return
+	breath = minf(1.0, breath + dt * 0.12)
 	if not is_nan(keys.face):
 		var e := angle_difference(yaw, keys.face)
 		yaw += e if keys.snap else signf(e) * minf(absf(e), 10.0 * dt)
@@ -159,7 +169,7 @@ func _walk(dt: float, keys: Intent, others: Array[CarBody]) -> void:
 		else: h = g
 	if air:
 		var h0 := h
-		vz -= GRAVITY * dt
+		vz -= GRAVITY * (0.35 if _cheats("moon") else 1.0) * dt
 		h += vz * dt
 		fall_top = maxf(fall_top, h)
 		# Look down from where this step started: a fast fall crosses a roof within one step.
@@ -177,6 +187,46 @@ func _walk(dt: float, keys: Intent, others: Array[CarBody]) -> void:
 	# Which way the legs go, seen from where the eyes look.
 	ped.course = lerp_angle(ped.course, wrapf(dir - yaw, -PI, PI), minf(1.0, dt * 14.0)) if absf(v) > 0.05 else 0.0
 	if not air: ped.gait += absf(v) * dt * 3.6
+
+## At the surface. It takes breath, the fast stroke most; ashore it comes back. Whoever has none
+## left goes under as before.
+const SWIM := 1.35                 # m/s
+const CRAWL := 2.5
+func _swim(dt: float, keys: Intent, others: Array[CarBody]) -> void:
+	if not is_nan(keys.face) and keys.move == Vector2.ZERO: yaw += clampf(angle_difference(yaw, keys.face), -4.0 * dt, 4.0 * dt)
+	elif is_nan(keys.face): yaw += (float(keys.left) - float(keys.right)) * TURN * 0.7 * dt
+	var moving := keys.move != Vector2.ZERO
+	if moving: yaw += clampf(angle_difference(yaw, keys.move.angle()), -5.0 * dt, 5.0 * dt)      # the body lies along the way
+	v = move_toward(v, (CRAWL if keys.run else SWIM) * (1.8 if _cheats("sprint") else 1.0) if moving or keys.up else 0.0, 3.0 * dt)
+	if not _cheats("gills"): breath -= dt * (0.02 if v < 0.2 else 0.03 if v < SWIM + 0.1 else 0.055)
+	if breath <= 0.0: swim = false; soak = 1e-3; return
+	h = map.water_level()
+	var s := Vector2.from_angle(yaw) * v * dt
+	for q: Vector2 in [s, Vector2(s.x, 0.0), Vector2(0.0, s.y)]:
+		if q == Vector2.ZERO: continue
+		var nx := x + q.x
+		var ny := y + q.y
+		if map.wet(nx, ny) == 1:
+			if map.blocked(nx, ny, h, 1.0, 0.9, 0.25, true): continue
+			x = nx; y = ny; swum += q.length()
+			break
+		# The shore, or the edge of a quay: up and out, a little way in from the edge.
+		var on := Vector2(nx, ny) + q.normalized() * 0.35
+		var g := map.height(on.x, on.y, h, 2.4)
+		if is_nan(g) or g > h + 2.2 or map.wet(on.x, on.y) == 1 or map.blocked(on.x, on.y, g): continue
+		swim = false; x = on.x; y = on.y; h = g; v = 0.0
+		Game.fx.spray(x, y, h, Vector3(0, 0, 1.6), 14)
+		break
+	for o in others:
+		if o.solid_only or absf(o.x - x) > 12.0 or absf(o.y - y) > 12.0 or absf(o.h - h) > 2.0: continue
+		var a := CarBody.push_apart(x, y, yaw, 0.7, 0.7, o)
+		if a and map.wet(x + a[0], y + a[1]) == 1: x += a[0]; y += a[1]
+	var go := clampf(v / SWIM, 0.0, 1.0)
+	ped.pace = go; ped.state = 1; ped.air = false; ped.course = 0.0
+	ped.gait += dt * (2.2 + v * 2.2)
+	ped.place(x, y, h, yaw)
+	ped.ride = 6 if swim else 0
+	if swim and v > 0.8 and randf() < dt * 5.0: Game.fx.bubbles(x - cos(yaw) * 0.8, y - sin(yaw) * 0.8, 0.3)
 
 func _hit(px: float, py: float, a: float, force: float) -> bool:
 	if SPECS.get(car.type, SPECS.car).has("boat"): return not map.afloat(px, py, a, car.L, car.W, maxf(car.H, 1.7 * Game.size))
@@ -203,6 +253,7 @@ func _drive(dt: float, keys: Intent, others: Array[CarBody]) -> void:
 	var power: float = s.acc * (2.2 if nitro else 1.0)
 	var vmax: float = s.vmax * (1.5 if nitro else 1.0)
 	var grip: float = s.grip * (0.12 if _cheats("ice") else 3.0 if _cheats("rails") else 1.0)
+	if c.flat: grip *= 0.5; vmax *= 0.45; power *= 0.7
 	var acc := 0.0
 	if row:
 		if keys.up or keys.down or keys.left or keys.right or not is_nan(keys.steer) and absf(keys.steer) > 0.1:
@@ -210,14 +261,16 @@ func _drive(dt: float, keys: Intent, others: Array[CarBody]) -> void:
 			c.gait += dt * 3.3 * (-1.0 if keys.down and not keys.up else 1.0)
 			if was <= 0.0 and sin(c.gait) > 0.0: Game.sound.play("oar", x, y, h, -8.0, randf_range(0.9, 1.1))
 		power *= maxf(0.0, sin(c.gait)) * 2.2
-	if keys.up: acc = (brake * (1.0 - 0.3 * wet) if fwd < -0.5 else power * (1.0 - maxf(0.0, fwd) / vmax)) * keys.gas
+	if hang: pass
+	elif keys.up: acc = (brake * (1.0 - 0.3 * wet) if fwd < -0.5 else power * (1.0 - maxf(0.0, fwd) / vmax)) * keys.gas
 	elif keys.down: acc = (-brake * (1.0 - 0.3 * wet) if fwd > 0.5 else -s.acc * 0.6 * (1.0 + fwd / s.rev)) * keys.gas_down
 	fwd += acc * dt
-	fwd -= fwd * (0.02 + (0.0 if keys.up or keys.down else 0.35)) * dt      # drag and engine braking
-	if keys.brake: fwd = move_toward(fwd, 0.0, brake * 0.55 * dt)
+	if not hang: fwd -= fwd * (0.02 + (0.0 if keys.up or keys.down else 0.35)) * dt      # drag and engine braking
+	if keys.brake and not hang: fwd = move_toward(fwd, 0.0, brake * 0.55 * dt)
 	if not keys.up and not keys.down and absf(fwd) < 0.15: fwd = 0.0
 	# Steering eases off with speed; the handbrake loosens the rear (drift).
 	var steer_in := float(keys.left) - float(keys.right) if is_nan(keys.steer) else keys.steer
+	if c.flat: steer_in += 0.14 * minf(1.0, absf(fwd) / 6.0) * (1.0 if c.id & 1 else -1.0)
 	steer = move_toward(steer, steer_in * s.steer / (1.0 + absf(fwd) / 14.0), 3.2 * dt)
 	var yaw0 := yaw
 	var yaw_rate: float
@@ -231,9 +284,10 @@ func _drive(dt: float, keys: Intent, others: Array[CarBody]) -> void:
 		steer = move_toward(steer, steer_in, 3.5 * dt)
 		var way := 1.0 if row else clampf(absf(fwd) / 5.0 + (0.3 if keys.up or keys.down else 0.0), 0.0, 1.0) * (-1.0 if fwd < -0.5 else 1.0)
 		yaw_rate = steer * float(s.boat) * way
+	if hang: yaw_rate = steer_in * 0.25      # a touch, for the show
 	yaw += yaw_rate * dt
-	lat *= exp(-(1.2 if keys.brake else grip * (1.0 - 0.45 * wet)) * dt)
-	lat += -yaw_rate * fwd * dt * (0.6 if boat else 0.35 if keys.brake else 0.05 + 0.07 * wet)   # a little slide out of the curve
+	if not hang: lat *= exp(-(1.2 if keys.brake else grip * (1.0 - 0.45 * wet)) * dt)
+	lat += -yaw_rate * fwd * dt * (1.0 if hang else 0.0) if hang else -yaw_rate * fwd * dt * (0.6 if boat else 0.35 if keys.brake else 0.05 + 0.07 * wet)   # a little slide out of the curve
 	hx = cos(yaw); hy = sin(yaw)
 	vx = fwd * hx - lat * hy
 	vy = fwd * hy + lat * hx
@@ -282,7 +336,7 @@ func _drive(dt: float, keys: Intent, others: Array[CarBody]) -> void:
 		bump = 0.0
 	# Vehicles: separate and bounce.
 	for o in others:
-		if o == c or absf(o.x - nx) > 20.0 or absf(o.y - ny) > 20.0 or absf(o.h - h) > 2.5: continue
+		if o == c or absf(o.x - nx) > 20.0 or absf(o.y - ny) > 20.0 or absf(o.h - h) > 2.5 or hang and h > o.h + o.H * 0.8 or o.solid_only and h > o.h + 0.25: continue
 		var p := CarBody.push_apart(nx, ny, yaw, c.L, c.W, o)
 		if p.is_empty(): continue
 		var ov := o.v
@@ -326,8 +380,8 @@ func _drive(dt: float, keys: Intent, others: Array[CarBody]) -> void:
 	var ref := h
 	var hf := surface(x + ax, y + ay, ref, 1.5)
 	var hr := surface(x - ax, y - ay, ref, 1.5)
-	if h < 1.0 and _sea(x, y) and not boat: _plunge(minf(4.0, c.L * 0.7) * (0.6 + minf(1.0, speed() / 14.0))); return
-	if h < 1.0 and _sea(x + ax, y + ay) and not boat: hf -= 0.5
+	if h < (0.3 if hang else 1.0) and _sea(x, y) and not boat: _plunge(minf(4.0, c.L * 0.7) * (0.6 + minf(1.0, speed() / 14.0))); return
+	if h < 1.0 and not hang and _sea(x + ax, y + ay) and not boat: hf -= 0.5
 	if boat:
 		var plane := smoothstep(4.0, 13.0, absf(vx * cos(yaw) + vy * sin(yaw)))
 		var w := BoatModel.bob(c, plane)
@@ -338,7 +392,12 @@ func _drive(dt: float, keys: Intent, others: Array[CarBody]) -> void:
 		c.place(x, y, h, yaw, _dive + w.z)
 		c.v = speed(); c.brake = 0; c.out = 0.0
 		return
-	h = (hf + hr) / 2.0
+	var ground := (hf + hr) / 2.0
+	if wades and not s.heavy and _airborne(dt, ground, atan2(hf - hr, s.wheelbase * Game.size)):
+		c.place(x, y, h, yaw, _tip)
+		c.roll = lerpf(c.roll, 0.0, minf(1.0, dt)); c.v = speed(); c.brake = 0; c.out = 0.0
+		return
+	h = ground
 	c.place(x, y, h, yaw, atan2(hf - hr, s.wheelbase * Game.size))
 	if crash:
 		# The body leans out of the curve and dips when braking.
@@ -354,6 +413,28 @@ func _drive(dt: float, keys: Intent, others: Array[CarBody]) -> void:
 	c.v = speed()
 	c.brake = 1 if keys.brake or (keys.down and fwd > 0.5) or (not keys.up and absf(fwd) < 0.2) else 0
 	c.out = 0.0
+
+var _tip := 0.0                    # pitch in the air
+## Where the ground falls away faster than the vehicle does, it flies. True: it is in the air.
+func _airborne(dt: float, ground: float, slope: float) -> bool:
+	var g := GRAVITY * 0.8 * (0.4 if _cheats("moon") else 1.0)
+	if not hang:
+		_climb_v = lerpf(_climb_v, clampf((ground - h) / maxf(dt, 1e-3), -12.0, 12.0) if ground > h - 0.2 else _climb_v, minf(1.0, dt * 9.0))
+		if speed() < 4.0 or h + _climb_v * dt - g * dt * dt / 2.0 < ground + 0.12: return false
+		hang = true; vz = clampf(_climb_v, -2.0, 11.0); _tip = clampf(car.pitch, -0.4, 0.5)
+	vz -= g * dt
+	h += vz * dt
+	_tip = clampf(_tip - dt * 0.22, -0.35, 0.6)
+	if h > ground or vz > 0.0 and h > ground - 0.6: return true
+	# Down again: hard landings cost bodywork.
+	hang = false
+	_climb_v = 0.0
+	Game.sound.play("land", x, y, ground, clampf(-14.0 - vz, -12.0, 2.0))
+	if vz < -5.0: Game.fx.sparks(x, y, ground + 0.1, 10, 4.0, Vector2(vx, vy).normalized())
+	if vz < -11.5 and not _cheats("moon"): impacts.append({ "ref": null, "speed": minf(12.0, (-vz - 11.5) * 1.3 + 4.0), "foot": false, "pole": false })
+	if absf(slope) < 0.2: vx *= 0.96; vy *= 0.96
+	vz = 0.0
+	return false
 
 const CEILING := 75.0              # m above what is underneath
 ## A helicopter. keys.move flies in a direction whatever the heading (screen directions), keys.face
@@ -424,6 +505,7 @@ func _fly(dt: float, keys: Intent, others: Array[CarBody]) -> void:
 
 func enter(c: CarBody) -> void:
 	mode = CAR; car = c
+	swim = false; hang = false; ped.ride = 0; _climb_v = 0.0
 	x = c.x; y = c.y; h = c.h; yaw = c.yaw
 	vx = cos(yaw) * c.v; vy = sin(yaw) * c.v
 	steer = 0.0; spin = 0.0; _dive = 0.0; vz = 0.0; soak = 0.0
@@ -435,7 +517,16 @@ func exit(left_hand: bool, jumps := false) -> CarBody:
 	var c := car
 	if Boats.is_boat(c.type):
 		var at := Boats.ashore(c)
-		if at == Vector3.INF: return null
+		if at == Vector3.INF:
+			# No shore: over the side.
+			if not wades or _cheats("water"): return null
+			for s: float in [1.0, -1.0]:
+				var q := Vector2(x, y) + Vector2.from_angle(yaw + PI / 2 * s) * (c.W / 2 + 0.7)
+				if map.wet(q.x, q.y) != 1 or map.blocked(q.x, q.y, 0.0, 1.0, 0.9, 0.25, true): continue
+				c.v = 0.0; c.brake = 0; c.roll = 0.0
+				stand(q.x, q.y, map.water_level(), yaw); _plunge(0.8)
+				return c
+			return null
 		c.v = 0.0; c.brake = 0; c.roll = 0.0
 		stand(at.x, at.y, at.z, yaw)
 		return c
@@ -444,8 +535,9 @@ func exit(left_hand: bool, jumps := false) -> CarBody:
 		var d := (c.W / 2.0 + 0.7) * s
 		var ox := x - sin(yaw) * d
 		var oy := y + cos(yaw) * d
-		if map.blocked(ox, oy, h): continue
+		if map.blocked(ox, oy, maxf(h, 0.0) if soak > 0.0 else h, 1.9, 0.8, 0.25, soak > 0.0): continue
 		c.v = 0.0; c.brake = 0; c.roll = 0.0
+		if soak > 0.0 and map.wet(ox, oy) == 1: stand(ox, oy, map.water_level(), yaw); _plunge(0.4); return c
 		stand(ox, oy, h if jumps else surface(ox, oy, h, 1.0), yaw)
 		return c
 	return null
@@ -454,6 +546,7 @@ func stand(px: float, py: float, ph: float, heading: float) -> void:
 	if car: car.rider = 0
 	mode = FOOT; car = null
 	x = px; y = py; h = ph; yaw = heading
+	swim = false; hang = false; ped.ride = 0
 	v = 0.0; vx = 0.0; vy = 0.0; vz = 0.0; air = false; aloft = false; soak = 0.0; ped.air = false
 	ped.place(x, y, h, yaw)
 	ped.state = 1

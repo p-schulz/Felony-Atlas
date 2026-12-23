@@ -85,7 +85,7 @@ func update(dt: float) -> void:
 	for q: Person in people.duplicate():
 		var u := q.unit
 		if u not in k.others:
-			if q.role == "call": Bus.note.emit("The call never went through.")
+			if q.role == "call": Bus.note.emit("The call never went through."); Game.feats.note("caller")
 			if q.label: q.label.queue_free()
 			people.erase(q); continue
 		var o := u.officer
@@ -129,6 +129,9 @@ func update(dt: float) -> void:
 						u.cool = 0.85
 						Game.sound.play("punch", p.x, p.y, p.h + 1.2, -3.0)
 						if not Game.tumble.active: k.hurt_player(6.0, at)
+			"caught":
+				o.state = 1; o.pace = 0.0; o.aim = 6
+				if q.t > 4.0: _give_up(q)
 			"go":
 				if q.t > 25.0 or d > 55.0:
 					o.scale -= dt * 2.0

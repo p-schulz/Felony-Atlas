@@ -85,7 +85,7 @@ static func hp_of(c: CarBody) -> float:
 func level() -> int: return clampi(floori(heat), 0, 5)
 func frozen() -> bool: return down != ""
 ## The clock slows down at the moment of a wasted or busted.
-func pace() -> float: return minf(1.0, 0.3 + 0.7 * _down_t) if frozen() and Comic.enabled() else (0.45 if Game.feats.on("slow") else 1.0)
+func pace() -> float: return 0.4 if Game.stunts.slow and not frozen() else minf(1.0, 0.3 + 0.7 * _down_t) if frozen() and Comic.enabled() else (0.45 if Game.feats.on("slow") else 1.0)
 
 func set_enabled(value: bool) -> bool:
 	var p := Game.player
@@ -117,6 +117,8 @@ func _witnessed(x: float, y: float) -> bool:
 func crime(kind: String, x: float, y: float) -> void:
 	if not on or Game.feats.on("police"): return
 	var base: float = CRIMES.get(kind, 0.3)
+	if Game.finds.run: return
+	if Game.duty.kind == "police" and kind in ["shot", "ram", "wreck"]: return       # in the line of duty
 	var saw := _witnessed(x, y)
 	var before := level()
 	if saw or kind == "police": spotted()
@@ -185,15 +187,18 @@ func _spawn_unit() -> void:
 		if d > 90.0 and d < 170.0 and Game.map.nav_free(q.x, q.y): far.append(q)
 	if far.is_empty(): return
 	var q := far[Game.rng.randi() % far.size()]
+	police_car(q.x, q.y, q.h, q.yaw)
+func police_car(x: float, y: float, h: float, yaw: float) -> Unit:
 	var u := Unit.new()
-	u.car = Game.new_car("car", q.x, q.y, q.h, q.yaw, 0xeef0f2, -5000 - _next)
+	u.car = Game.new_car("car", x, y, h, yaw, 0xeef0f2, -5000 - _next)
 	_next += 1
 	u.car.L = 4.8 * Game.size; u.car.W = 1.9 * Game.size; u.car.H = 1.5 * Game.size; u.car.police = true; u.car.siren = true; u.car.hp = POLICE_HP
-	u.driver = PlayerBody.new(Game.map, q.x, q.y, q.yaw)
+	u.driver = PlayerBody.new(Game.map, x, y, yaw)
 	u.driver.enter(u.car)
 	u.driver.crash = Game.crash
 	police.append(u)
 	stats.units += 1
+	return u
 func _get_out(u: Unit) -> void:
 	var c := u.car
 	var d := c.W / 2.0 + 0.6
@@ -278,12 +283,13 @@ static func _nearest_on_box(x: float, y: float, c: CarBody) -> Vector2:
 func _update_police(dt: float) -> void:
 	var p := Game.player
 	var driving := p.mode == PlayerBody.CAR
-	var active: Array[Unit] = police.filter(func(u: Unit) -> bool: return not u.leaving)
+	var active: Array[Unit] = police.filter(func(u: Unit) -> bool: return not u.leaving and not u.post)
 	if active.size() < level() and _t > _spawn_at: _spawn_unit(); _spawn_at = _t + 2.5
 	for i in range(level(), active.size()): active[i].leaving = true; active[i].car.siren = false
 	for u: Unit in police.duplicate():
 		var c := u.car
 		if c.wreck: police.erase(u); continue
+		if u.post: _run_car(u, dt, Intent.parked()); continue
 		var d := Vector2(c.x - p.x, c.y - p.y).length()
 		if u.officer:
 			var o := u.officer
@@ -359,6 +365,7 @@ func _run_over() -> void:
 		var o := u.officer
 		if o and u.side_of != "medic" and absf(o.h - p.h) < 2.0 and p.car.distance_to_point(o.x, o.y) < 0.2: shot(u, o.x - p.vx, o.y - p.vy, maxf(0.7, p.speed() / 7.0))
 ## Someone armed at a place, on nobody's side but their own.
+## faction: whose they are.
 func add_gang(faction: String, x: float, y: float, h: float, color: int, gun := "pistol") -> Unit:
 	var u := Unit.new()
 	var o := PedBody.new()
@@ -528,9 +535,10 @@ func _update_downed(dt: float) -> void:
 
 # ---------- weapons ----------
 func fire() -> void:
-	if not on or frozen() or cool > 0.0: return
+	if not on or frozen() or cool > 0.0 or Game.player.swim: return
 	var p := Game.player
 	if p.mode == PlayerBody.CAR and p.car.type == "tank": _cannon(); return
+	if p.mode == PlayerBody.CAR and p.car.service == 2: Game.duty.hose(); return
 	Game.weapons.fire()
 func _cannon() -> void:
 	cool = 1.4
@@ -705,7 +713,7 @@ func update(dt: float) -> void:
 		elif Vector2(c.x - p.x, c.y - p.y).length() < 90.0: Game.fx.ailing(c, worse, dt)
 	_update_shells(dt)
 	# Water does not care for modes or cheats.
-	if p.soak > (2.0 if driving else 0.6) and not frozen(): bust("drowned")
+	if p.soak > (4.5 if driving else 0.6) and not frozen(): bust("drowned")
 	if frozen():
 		_down_t += dt
 		if _down_t > 2.6: _respawn()
@@ -721,6 +729,7 @@ func update(dt: float) -> void:
 			continue
 		# Bumps under 4 m/s are free; the player's own vehicle takes a bit less.
 		var dmg := maxf(0.0, im.speed - 4.0) * 7.0
+		if Game.duty.on(): Game.duty.bumped(im.speed)
 		var in_tank := p.car != null and p.car.type == "tank"
 		if p.car: damage(p.car, dmg * (0.03 if in_tank else 0.3 if Boats.is_boat(p.car.type) else 0.8), "self")
 		if ref and not ref.rail:
@@ -748,4 +757,5 @@ func update(dt: float) -> void:
 	if heat > 0.0 and (heat < 1.0 or seen > (12.0 if out or reach() == CLOSE else 25.0)): heat = maxf(0.0, heat - dt * (0.05 if heat < 1.0 else 0.12) * (2.0 if reach() == CLOSE else 1.0))
 	if heat <= 0.0: known = Vector2.INF; known_car = null; known_jacket = -1; _changed = 0
 	Game.witness.update(dt)
+	Game.blocks.update(dt)
 	_run_over()

@@ -66,6 +66,29 @@ func _ready() -> void:
 		var q: Vector3 = Game.boats._shore[int(a.get("spot", "0"))]
 		Game.player.stand(q.x - cos(q.z), q.y - sin(q.z), 0.0, q.z)
 		if a.swim == "car": Game.player.enter(Game.new_car("car", q.x - cos(q.z) * 9.0, q.y - sin(q.z) * 9.0, 0.0, q.z, 0xb3202a, -90)); Game.player.vx = cos(q.z) * 14.0; Game.player.vy = sin(q.z) * 14.0; Game.player.yaw = q.z
+	# scene=taxi | medic | police | fire: at that work; block: a roadblock ahead; ramp: over one;
+	# package, skull: next to one; rob, turf: see there.
+	var stage: String = a.get("scene", "")
+	var p := Game.player
+	if stage in ["taxi", "medic", "police", "fire"]:
+		for i in Game.parked.size():
+			var c := Game.parked.at(i)
+			if Duty.of(c) == stage: Game.parked.erase(c); p.enter(c); break
+		Game.duty.toggle()
+		var g := Game.duty.goal
+		if g: p.x = g.x - cos(g.yaw) * 5.0; p.y = g.y - sin(g.yaw) * 5.0; p.h = g.h; p.yaw = g.yaw; p.car.place(p.x, p.y, p.h, p.yaw)
+		if stage == "fire": Game.classic.aim = Vector2(Game.duty.fires[0].x, Game.duty.fires[0].y)
+	if stage == "block":
+		for q in Game.jobs.lanes():
+			p.enter(Game.new_car("car", q.x, q.y, q.h, q.yaw, 0xb3202a, -90)); Game.classic.heat = 4.0
+			if Game.blocks.set_up(60.0): var b: Vector3 = Game.blocks.list[0].at; var u := Vector2.from_angle(Game.blocks.list[0].yaw); p.x = b.x - u.x * 14.0; p.y = b.y - u.y * 14.0; p.h = b.z; p.yaw = u.angle(); p.car.place(p.x, p.y, p.h, p.yaw); break
+	if stage == "ramp":
+		var q := Game.stunts.ramps[int(a.get("n", "0"))]
+		var u := Vector2.from_angle(q.yaw)
+		p.enter(Game.new_car("car", q.x - u.x * 12.0, q.y - u.y * 12.0, q.h, q.yaw, 0xb3202a, -90)); p.vx = u.x * 19.0; p.vy = u.y * 19.0
+	if stage in ["package", "skull"]:
+		var q: Vector3 = (Game.finds.packages if stage == "package" else Game.finds.skulls)[int(a.get("n", "0"))]
+		p.stand(q.x + 1.6, q.y, q.z, PI)
 	var keys := Intent.new()
 	keys.up = a.has("drive"); keys.left = a.get("drive", "") == "left"
 	if a.has("heat"): Game.classic.heat = float(a.heat)
@@ -73,6 +96,7 @@ func _ready() -> void:
 	var n := int(float(a.get("secs", "3")) * 30)
 	for i in n:
 		var b := Time.get_ticks_usec()
+		if stage == "fire": Game.duty.hose()
 		main.advance(1.0 / 30.0, keys)
 		step += (Time.get_ticks_usec() - b) / 1000.0
 	main.cam_h = (52.0 if main.flying() else 46.0 if Game.player.mode == 1 else 32.0) * main.zoom * (1.3 if Game.helis.hunter and Game.helis.hunter.saw else 1.0)

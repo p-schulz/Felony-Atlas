@@ -25,7 +25,7 @@ func _ready() -> void:
 	main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	main.set_process(false)
-	for t: String in ["live"] if only == "live" else ["packages", "textures", "daylight", "weather", "drive", "small", "start", "enter", "jobs", "combat", "medics", "police", "tank", "heli", "water", "poles", "props", "bikes", "places", "race", "feats", "plants", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "traffic", "input", "look", "size", "ui", "worlds", "sound", "maker"]:
+	for t: String in ["live"] if only == "live" else ["packages", "textures", "daylight", "weather", "drive", "small", "start", "enter", "jobs", "combat", "medics", "police", "search", "duty", "finds", "tank", "heli", "water", "poles", "props", "bikes", "places", "race", "feats", "plants", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "traffic", "input", "look", "size", "ui", "worlds", "sound", "maker"]:
 		if only and t not in only.split(",") and t != "start": continue
 		var t0 := Time.get_ticks_msec()
 		var f := failed
@@ -334,6 +334,121 @@ func t_police() -> void:
 	k.heat = 1.0; k.seen = 30.0
 	run(12.0)
 	ok(k.heat < 1.0, "heat cools", k.heat)
+## What the police know, who tells them, and streets they close.
+func t_search() -> void:
+	await fresh()
+	var k := Game.classic
+	var p := Game.player
+	var r := Game.route
+	r.set_marker(Vector2(p.x + 120.0, p.y + 90.0))
+	ok(r.path.size() > 2 and r.length > 120.0, "a way to the marker", [r.path.size(), r.length])
+	r.forget(); r.update()
+	Game.witness.luck = 0.0
+	k.crime("knockdown", p.x, p.y)
+	ok(k.level() == 0 and k.known == Vector2.INF, "nobody saw it, nobody comes", k.heat)
+	Game.witness.luck = 1.0
+	var one: PedBody = Game.traffic.peds_near(p.x, p.y, 200.0)[0]
+	p.stand(one.x + 8.0, one.y, one.h, 0.0)
+	Game.witness.start(one, "call", "knockdown", 0.6, pt(p))
+	run(14.0, none, func() -> bool: return k.level() >= 1)
+	ok(k.level() == 1, "a witness called", k.heat)
+	k.heat = 2.0; k.seen = 30.0
+	k.changed(2)
+	ok(k.heat == 1.0 and k.reach() == (Classic.CLOSE if p.mode == PlayerBody.FOOT else Classic.FAR), "other clothes", [k.heat, k.reach()])
+	k.changed(1)
+	ok(k.heat == 0.0, "and another car: nobody")
+	var l := Game.jobs.lanes()
+	var made := false
+	for i in range(0, l.size(), 7):
+		var q := l[i]
+		p.stand(q.x, q.y, q.h, q.yaw)
+		if p.mode == PlayerBody.FOOT: p.enter(Game.new_car("car", q.x, q.y, q.h, q.yaw, 0x223344, -77))
+		p.car.place(q.x, q.y, q.h, q.yaw); p.x = q.x; p.y = q.y; p.h = q.h; p.yaw = q.yaw
+		if Game.blocks.set_up(80.0): made = true; break
+	ok(made, "a roadblock")
+	Game.blocks._burst(p.car)
+	ok(p.car.flat, "flat tyres")
+	Game.blocks.clear(); k.police.clear(); k.heat = 0.0
+func t_duty() -> void:
+	await fresh()
+	var k := Game.classic
+	var p := Game.player
+	var d := Game.duty
+	var found := {}
+	for i in Game.parked.size():
+		var c := Game.parked.at(i)
+		if Duty.of(c) and not found.has(Duty.of(c)): found[Duty.of(c)] = c
+	ok(found.size() == 4, "taxi, ambulance, police car and fire engine are parked", found.keys())
+	var go := func(x: float, y: float, h: float) -> void:
+		var c := p.car
+		p.x = x; p.y = y; p.h = h; p.vx = 0.0; p.vy = 0.0; c.place(x, y, h, p.yaw)
+	for what: String in found:
+		var c: CarBody = found[what]
+		Game.parked.erase(c)
+		var q: Dictionary = Game.jobs.lanes()[40]
+		c.place(q.x, q.y, q.h, q.yaw)
+		p.enter(c)
+		k.heat = 0.0; k.health = 100.0
+		var had := Game.money
+		d.toggle()
+		ok(d.kind == what and Game.jobs.state == "active", "on duty: " + what, [d.phase, Duty.of(p.car), Game.jobs.state, k.heat, main.hud._note.text])
+		if not d.on(): p.exit(false); continue
+		if what in ["taxi", "medic"]:
+			go.call(d.goal.x, d.goal.y, d.goal.h)
+			run(12.0, Intent.parked(), func() -> bool: return d.phase == "bring")
+			ok(d.phase == "bring", "someone got in: " + what, d.phase)
+			if d.phase == "bring": go.call(d.goal.x, d.goal.y, d.goal.h); run(3.0, Intent.parked(), func() -> bool: return d.streak == 1)
+		elif what == "police":
+			run(1.0, Intent.parked())
+			k.damage(d.one.car, Classic.max_hp(d.one.car) * 0.7)
+			run(1.0, Intent.parked(), func() -> bool: return d.streak == 1)
+		else:
+			go.call(d.goal.x, d.goal.y, d.goal.h)
+			for i in 40:
+				if d.streak: break
+				if d.fires: k.aim = Vector2(d.fires[0].x, d.fires[0].y)
+				run(0.5, Intent.parked(), func() -> bool: d.hose(); return d.streak == 1)
+			k.aim = Vector2.INF
+		ok(d.streak == 1 and Game.money > had, "paid: " + what, [d.streak, Game.money - had, k.heat, d.fires, pt(p), d._jet])
+		if d.on(): d.toggle()
+		ok(not d.on() and Game.jobs.state == "idle", "off duty: " + what)
+		c.v = 0.0; p.vx = 0.0; p.vy = 0.0
+		if p.exit(false) == null: p.car = null; p.mode = PlayerBody.FOOT
+## Ramps, packages, rampages.
+func t_finds() -> void:
+	await fresh()
+	var k := Game.classic
+	var p := Game.player
+	var f := Game.finds
+	ok(f.packages.size() == Finds.COUNT and f.skulls.size() == Finds.SKULLS, "packages and skulls are hidden", [f.packages.size(), f.skulls.size()])
+	var had := Game.money
+	p.stand(f.packages[0].x, f.packages[0].y, f.packages[0].z, 0.0); run(1.0)
+	ok(f.got.size() == 1 and Game.money == had + Finds.CASH, "a package", f.got)
+	p.stand(f.skulls[0].x, f.skulls[0].y, f.skulls[0].z, 0.0); run(0.6)
+	ok(not f.run.is_empty() and Game.weapons.current == "smg", "a rampage begins", f.run)
+	k.health = 100.0
+	for i in 40:
+		if f.run.is_empty(): break
+		k.health = 100.0
+		run(0.5, none)
+		for u in f._gang.duplicate(): k.shot(u, p.x, p.y, 2.0)
+	ok(f.won.size() == 1 and Game.jobs.state != "active" and Game.weapons.current != "smg", "and is passed", [f.run, f.won])
+	Game.jobs.state = "idle"; k.heat = 0.0
+	var s := Game.stunts
+	print("  %d ramps" % s.ramps.size())
+	ok(s.ramps.size() >= 1, "ramps")
+	if s.ramps.is_empty(): return
+	var r := s.ramps[0]
+	var u := Vector2.from_angle(r.yaw)
+	var c := Game.new_car("car", r.x - u.x * 16.0, r.y - u.y * 16.0, r.h, r.yaw, 0x223344, -78)
+	p.enter(c); p.vx = u.x * 19.0; p.vy = u.y * 19.0
+	var gas := Intent.new(); gas.up = true
+	var top := 0.0
+	var flew := false
+	for i in 90:
+		main.advance(1.0 / 30.0, gas)
+		top = maxf(top, p.h - r.h); flew = flew or p.hang
+	ok(flew and top > 1.6 and s.best > 9.0, "a jump over it", [flew, top, s.best])
 func t_tank() -> void:
 	await fresh()
 	var k := Game.classic
@@ -380,7 +495,7 @@ func t_water() -> void:
 		ok(m.wet(p.x, p.y) > 0 and absf(p.h) < 0.4 and not c.wreck, "and stays on the water", [p.h, c.hp])
 		# In the middle there is no way out.
 		p.vx = 0.0; p.vy = 0.0
-		if Boats.ashore(c) == Vector3.INF: main.use(); ok(p.car == c, "nobody gets out far from the shore")
+		if Boats.ashore(c) == Vector3.INF: main.use(); ok(p.car == null and p.swim, "far from the shore there is only the water"); p.breath = 1.0; main.use(); ok(p.car == c, "and the way back into the boat")
 		c.place(land.x, land.y, 0.0, c.yaw); p.stand(land.x, land.y, land.z, 0.0); Game.parked.add(c)
 	Game.feats.active.clear()
 	# On foot, by car, with a jump.
@@ -391,15 +506,24 @@ func t_water() -> void:
 		k.health = 100.0; k.down = ""
 		p.stand(spot.x, spot.y, 0.0, spot.z)
 		if how == "jump": p.jump()
+		p.breath = 0.05
 		if how == "car":
 			var c := Game.new_car("car", spot.x - cos(spot.z) * 4.0, spot.y - sin(spot.z) * 4.0, 0.0, spot.z, 0x3a6ad0, -90)
 			p.enter(c); p.vx = cos(spot.z) * 12.0; p.vy = sin(spot.z) * 12.0
 			into = Intent.new(); into.up = true
-		run(6.0, into, func() -> bool: return k.frozen())
+		run(9.0, into, func() -> bool: return k.frozen())
 		ok(k.down == "drowned", how + ": the water takes them", [p.soak, p.h, k.down])
 		run(4.0)
 		ok(not k.frozen() and p.soak == 0.0 and m.wet(p.x, p.y) == 0, "and they wake up on land", [pt(p), p.h])
 	ok(Game.feats.done.has("drown"), "for which there is an achievement")
+	# In and out again.
+	p.stand(spot.x, spot.y, 0.0, spot.z); p.breath = 1.0
+	into = Intent.new(); into.move = Vector2.from_angle(spot.z)
+	run(5.0, into)
+	ok(p.swim and p.breath > 0.6 and p.breath < 0.95 and m.wet(p.x, p.y) == 1 and not k.frozen(), "swimming", [p.breath, p.swim])
+	into.move = -into.move
+	run(12.0, into, func() -> bool: return not p.swim)
+	ok(not p.swim and m.wet(p.x, p.y) == 0 and p.soak == 0.0, "and back on land", [pt(p), p.h])
 	Game.feats.active.water = true
 	p.stand(spot.x, spot.y, 0.0, spot.z)
 	into = Intent.new(); into.move = Vector2.from_angle(spot.z)

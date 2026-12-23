@@ -7,7 +7,7 @@ class_name SaveGame
 
 const FORMAT := 1
 const OLD_STORY := "user://story.cfg"   # the progress from before there were worlds
-const CAR: Array[String] = ["type", "x", "y", "h", "yaw", "pitch", "color", "L", "W", "H", "hp", "wreck", "burn", "police", "ambulance", "loose", "starter", "used", "turret_yaw", "where"]
+const CAR: Array[String] = ["type", "x", "y", "h", "yaw", "pitch", "color", "L", "W", "H", "hp", "wreck", "burn", "police", "ambulance", "service", "flat", "loose", "starter", "used", "turret_yaw", "where"]
 const SIZED: Array[String] = ["L", "W", "H"]
 
 static var dir := "user://worlds/"
@@ -165,7 +165,7 @@ func capture() -> Dictionary:
 		"player": { "x": at.x, "y": at.y, "h": at.z, "yaw": p.yaw },
 		"classic": { "on": k.on, "heat": 0.0 if out else k.heat, "health": 100.0 if out else k.health, "armour": 0.0 if out else k.armour, "stats": k.stats.duplicate() },
 		"weapons": { "ammo": a.ammo.duplicate(), "current": a.current, "finds": a.finds.map(func(f: Dictionary) -> Array: return [f.id, f.n, f.x, f.y, f.h, f.once, f.gone, f.t]) },
-		"jobs": { "count": Game.jobs.count, "done": Game.jobs.done }, "places": Game.places.capture(), "races": Game.race.best.duplicate(), "story": { "done": Game.story.done.keys(), "rep": Game.story.rep.duplicate() },
+		"jobs": { "count": Game.jobs.count, "done": Game.jobs.done }, "places": Game.places.capture(), "races": Game.race.best.duplicate(), "duty": Game.duty.best.duplicate(), "packages": Game.finds.got.keys(), "rampages": Game.finds.won.keys(), "stunts": { "best": Game.stunts.best, "ramps": Game.stunts.done.keys() }, "story": { "done": Game.story.done.keys(), "rep": Game.story.rep.duplicate() },
 		"cars": cars, "gone": gone, "poles": poles.duplicate() }
 
 ## Over a city that was just set up. A mission under way was not kept: its client calls again.
@@ -209,6 +209,11 @@ func restore(s: Dictionary) -> void:
 		else: Game.parked.add(c)
 	Game.places.restore(s.get("places", {}))
 	Game.race.best.merge(s.get("races", {}), true)
+	Game.duty.best.merge(s.get("duty", {}), true)
+	for i: int in s.get("packages", []): Game.finds.got[i] = true
+	for i: int in s.get("rampages", []): Game.finds.won[i] = true
+	Game.stunts.best = s.get("stunts", {}).get("best", 0.0)
+	for i: int in s.get("stunts", {}).get("ramps", []): Game.stunts.done[i] = true
 	k.on = s.classic.on; k.heat = s.classic.heat; k.health = s.classic.health; k.armour = s.classic.armour
 	k.stats.merge(s.classic.stats, true)
 	Game.jobs.count = s.jobs.count; Game.jobs.done = s.jobs.done

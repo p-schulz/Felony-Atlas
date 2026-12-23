@@ -61,6 +61,14 @@ func _ready() -> void:
 	add_child(Game.places)
 	Game.witness = Witness.new()
 	add_child(Game.witness)
+	Game.blocks = Blocks.new()
+	add_child(Game.blocks)
+	Game.duty = Duty.new()
+	add_child(Game.duty)
+	Game.stunts = Stunts.new()
+	add_child(Game.stunts)
+	Game.finds = Finds.new()
+	add_child(Game.finds)
 	var fx := Effects.new()
 	add_child(fx)
 	Game.fx = fx
@@ -180,7 +188,8 @@ func start(options := {}) -> void:
 	Game.left_hand = world.package.manifest.get("left_hand", false)
 	Game.fx.clear()
 	coasting.clear(); Game.fading.clear(); Game.helis.clear(); Game.boats.clear()
-	if Game.classic: Game.witness.clear()
+	if Game.classic: Game.witness.clear(); Game.blocks.clear(); Game.duty.clear()
+	Game.stunts.clear(); Game.finds.clear()
 	Game.classic = null; Game.jobs = null
 	Game.crash = Crash.new()
 	Game.tumble = Tumble.new()
@@ -239,8 +248,11 @@ func start(options := {}) -> void:
 	Game.jobs.car_delivered.connect(_deliver)
 	Game.story = Story.new()
 	Game.places.setup()
+	Game.duty.setup()
+	Game.stunts.setup()
 	Game.helis.setup()
 	Game.boats.setup()
+	Game.finds.setup()
 	Game.weapons.scatter()
 	Game.classic = Classic.new()
 	Game.medics = Medics.new()
@@ -350,7 +362,7 @@ func _unhandled_input(e: InputEvent) -> void:
 	elif e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT: _aim_firing = false
 	elif e is InputEventMagnifyGesture: _zoom(1.0 / e.factor)
 	elif e is InputEventKey and e.pressed and not e.echo and not e.alt_pressed:
-		for a: String in ["use", "fire", "classic", "shadows", "tilt", "follow", "semantic", "map", "pause", "controls", "radius", "next_time", "hour_back", "hour_forward", "weather", "retro", "blood", "glow", "trees", "zoom_in", "zoom_out", "skip", "horn", "radio", "sound", "weapon_next"]:
+		for a: String in ["use", "fire", "classic", "shadows", "tilt", "follow", "semantic", "map", "pause", "controls", "radius", "next_time", "hour_back", "hour_forward", "weather", "retro", "blood", "glow", "trees", "zoom_in", "zoom_out", "skip", "horn", "radio", "sound", "weapon_next", "duty"]:
 			if e.is_action(a): _action(a); get_viewport().set_input_as_handled(); return
 		if e.is_action("brake"): _action("jump")
 		var digit: int = e.physical_keycode - KEY_0
@@ -372,6 +384,13 @@ func _fullscreen() -> void:
 	w.mode = Window.MODE_WINDOWED if w.mode == Window.MODE_FULLSCREEN else Window.MODE_FULLSCREEN
 func _zoom(f: float) -> void: zoom = clampf(zoom * f, ZOOM_MIN, ZOOM_MAX)
 
+## A cheat: whatever is in front of the horn is somewhere else a moment later.
+func _part_the_sea() -> void:
+	var p := Game.player
+	for c in Game.boxes_near(p.x + cos(p.yaw) * 14.0, p.y + sin(p.yaw) * 14.0, 16.0, p.car):
+		if c.solid_only or c.rail or c.type == "tank": continue
+		var side := signf(Vector2(c.x - p.x, c.y - p.y).cross(Vector2.from_angle(p.yaw)))
+		Game.crash.kick(c, Vector2.from_angle(p.yaw - side * 1.0) * 13.0, -side * 1.5)
 func _city_closed() -> void:
 	hud.visible = true
 	touch.set_active(Game.touch)
@@ -381,13 +400,14 @@ func _action(a: String) -> void:
 	if not Game.running: return
 	match a:
 		"use": use()
-		"jump": if Game.player.mode == PlayerBody.FOOT and not Game.classic.frozen() and not Game.tumble.active: Game.player.jump()
+		"jump": if not Game.classic.frozen() and not Game.tumble.active: Game.player.jump()
 		"fire": Game.classic.fire()
 		"classic": Game.classic.set_enabled(not Game.classic.on)
 		"tilt": Settings.put("camera", "above" if tilt else "tilt")
 		"follow": Settings.put("camera", "tilt" if follow else "follow")
 		"camera": Settings.put("camera", "follow" if tilt and not follow else ("above" if tilt else "tilt"))        # one button for all three
 		"semantic": world.set_semantic(not world.semantic); _apply_screen()
+		"duty": Game.duty.toggle()
 		"map":
 			if menu.visible or Game.classic.frozen(): return
 			hud.visible = false; touch.set_active(false); _aim_firing = false
@@ -400,7 +420,9 @@ func _action(a: String) -> void:
 		"hour_back": world.animate_to(world.hour - 1.0, 0.8, true)
 		"hour_forward": world.animate_to(world.hour + 1.0, 0.8, true)
 		"weather": world.weather.set_preset(world.weather.next_preset()); Bus.note.emit(world.weather.STATES[world.weather.state].label if world.weather.preset != "cycle" else "Changing weather")
-		"horn": if Game.player.mode == PlayerBody.CAR and not Game.classic.frozen() and not Game.player.car.wreck: Game.sound.horn(Game.player.car)
+		"horn":
+			if Game.feats.on("clear") and Game.player.mode == PlayerBody.CAR: _part_the_sea()
+			if Game.player.mode == PlayerBody.CAR and not Game.classic.frozen() and not Game.player.car.wreck: Game.sound.horn(Game.player.car)
 		"radio": Game.radio.switch()
 		"weapon_next", "weapon_prev":
 			var by := 1 if a == "weapon_next" else -1
@@ -686,6 +708,7 @@ func advance(dt: float, input: Intent) -> void:
 	# Substeps keep collisions solid at low frame rates.
 	var near := Game.boxes_near(p.x, p.y, 25.0, p.car)
 	if p.mode == PlayerBody.FOOT: near = near.filter(func(c: CarBody) -> bool: return not (c.solid_only and c != Game.jobs.booth_box))
+	else: near.append_array(Game.stunts.boxes(p.x, p.y))
 	p.wet = world.weather.wet
 	var seats := {}
 	if p.car: seats[p.car] = p
@@ -726,6 +749,8 @@ func advance(dt: float, input: Intent) -> void:
 	p.impacts.clear()
 	Game.jobs.update(dt)
 	Game.places.update()
+	Game.stunts.update(dt)
+	Game.finds.update(dt)
 	Game.route.update()
 	Game.sound.update(dt, input, menu.visible)
 	Game.radio.update(dt, menu.visible)
@@ -748,7 +773,7 @@ func advance(dt: float, input: Intent) -> void:
 			var phone := Game.jobs.state == "ringing" and Game.jobs.near_booth()
 			var car := p.mode == PlayerBody.CAR
 			var door := not Game.places.here().is_empty()
-			touch.sync(car, "Exit" if car else ("Answer" if phone else "Enter"), car or phone or door or nearest_vehicle() != null, k.on, car and p.car.type == "tank", flying())
+			touch.sync(car, "Exit" if car else ("Answer" if phone else "Enter"), car or phone or door or nearest_vehicle() != null, k.on, car and p.car.type == "tank", flying(), Duty.of(p.car) != "" or Game.duty.on())
 	_arrow()
 
 func _draw_agents() -> void:

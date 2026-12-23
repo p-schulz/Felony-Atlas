@@ -50,7 +50,9 @@ func read(p: PlayerBody) -> Intent:
 	if used and (active or maxf(l.length(), r.length()) > 0.5 or gas > 0.3 or brk > 0.3 or range(JOY_BUTTON_A, JOY_BUTTON_DPAD_RIGHT + 1).any(func(b: int) -> bool: return _down(b))): active = true
 	_edge(JOY_BUTTON_Y, "use"); _edge(JOY_BUTTON_DPAD_UP, "zoom_in"); _edge(JOY_BUTTON_DPAD_DOWN, "zoom_out"); _edge(JOY_BUTTON_DPAD_RIGHT, "camera")
 	_edge(JOY_BUTTON_DPAD_LEFT, "map"); _edge(JOY_BUTTON_A, "jump"); _edge(JOY_BUTTON_B, "skip"); _edge(JOY_BUTTON_RIGHT_STICK, "horn")
-	if p and p.mode == PlayerBody.CAR: _edge(JOY_BUTTON_LEFT_STICK, "radio")
+	if p and p.mode == PlayerBody.CAR: 
+		_edge(JOY_BUTTON_LEFT_STICK, "radio")
+		if p.car.type != "tank": _edge(JOY_BUTTON_RIGHT_SHOULDER, "duty")
 	else: _edge(JOY_BUTTON_RIGHT_SHOULDER, "weapon_next"); _edge(JOY_BUTTON_LEFT_SHOULDER, "weapon_prev")
 	if not active or p == null: return null
 	var k := Intent.new()

@@ -18,6 +18,8 @@
     "mira": { "name": "Mira Aurel", "full": "Mira Aurel", "faction": "", "color": "8a7aa8", "about": "The same voice, once it has a name." },
     "ilse": { "name": "Inspector Brandt", "full": "Ilse Brandt", "faction": "nightshift", "color": "5a4fb0", "about": "Head of the Night Shift. Polite, tired, for sale. Believes the city is a contract and she is the small print." },
     "viktor": { "name": "Viktor Aurel", "full": "Viktor Aurel, 'the Surveyor'", "faction": "cartographers", "color": "c9a227", "about": "Former head of the land registry. Never raises his voice; moves a line on paper and a street loses its houses. Convinced that he is tidying up." },
+    "fare": { "name": "Passenger", "color": "a08a2c" },
+    "buyer": { "name": "The buyer", "color": "2f8f86" },
     "scanner": { "name": "Police scanner", "color": "3b5bd6" },
     "self": { "name": "You", "full": "Mika Falk", "color": "ff7a1a" }
   },

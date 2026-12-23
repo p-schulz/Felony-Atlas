@@ -253,9 +253,10 @@ func _garage(q: Dictionary) -> void:
 	if c.police or c.type in ["tank", "heli", "speedboat", "rowboat"] or c.burn > 0.0 or c.wreck: Bus.note.emit(tr("Not that one. Not here.")); return
 	var most := Classic.max_hp(c)
 	var lack := 1.0 - Classic.hp_of(c) / most
+	if c.flat: lack = maxf(lack, 0.1)
 	if lack > 0.02:
 		var cost := maxi(10, roundi(lack * most * 1.5 / 10.0) * 10)
-		o.append([tr("Repair") + " · " + price(cost), func() -> void: if pay(cost): c.hp = most; Game.classic.smoking.erase(c); c.smoke = 0.0; _garage(q)])
+		o.append([tr("Repair") + " · " + price(cost), func() -> void: if pay(cost): c.hp = most; c.flat = false; Game.classic.smoking.erase(c); c.smoke = 0.0; _garage(q)])
 	o.append([tr("New paint") + " · " + price(200), func() -> void:
 		if not pay(200): return
 		var was := c.color

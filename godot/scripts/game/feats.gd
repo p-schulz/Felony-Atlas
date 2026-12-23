@@ -28,7 +28,17 @@ const LIST := {
 	"shots": { "name": "Warning shots", "how": "Fire 500 shots.", "goal": 500, "cheat": "boom" },
 	"chain": { "name": "Domino theory", "how": "3 vehicles explode within 10 seconds.", "cheat": "cars" },
 	"heli": { "name": "Get to the chopper", "how": "Fly a helicopter. They stand on roofs.", "cheat": "heli" },
-	"drown": { "name": "Sleeping with the fishes", "how": "Drown. Nobody here can swim.", "cheat": "water" },
+	"drown": { "name": "Sleeping with the fishes", "how": "Drown. Nobody here can swim for long.", "cheat": "water" },
+	"taxi": { "name": "Keep the change", "how": "Bring 5 fares where they want to go.", "goal": 5, "cheat": "clear" },
+	"service": { "name": "Public servant", "how": "10 patients, wanted drivers and fires.", "goal": 10, "cheat": "engine" },
+	"robber": { "name": "Nothing personal", "how": "Rob 3 shops.", "goal": 3, "cheat": "till" },
+	"firm": { "name": "Small business owner", "how": "Buy a business.", "cheat": "interest" },
+	"market": { "name": "Wish list", "how": "Bring the buyer a complete list.", "cheat": "paint" },
+	"swim": { "name": "Seepferdchen", "how": "Swim 100 m.", "goal": 100, "cheat": "gills" },
+	"package": { "name": "Return to sender", "how": "Find 10 hidden packages.", "goal": 10, "cheat": "moon" },
+	"stunt": { "name": "Air mail", "how": "Land 5 stunt jumps.", "goal": 5, "cheat": "hop" },
+	"rampage": { "name": "Anger management", "how": "Pass a rampage.", "cheat": "triple" },
+	"caller": { "name": "The number is not available", "how": "Stop 3 calls to the police.", "goal": 3, "cheat": "mask" },
 	"all": { "name": "Nothing left to do", "how": "Get all the other achievements.", "cheat": "quake" },
 }
 ## once: does something at the press of a button instead of being on or off.
@@ -57,6 +67,16 @@ const CHEATS := {
 	"cars": { "name": "Blow up all cars", "what": "All within 60 m. Move away first.", "once": true, "armed": true },
 	"heli": { "name": "Spawn a helicopter", "what": "It lands next to you. If there is room.", "once": true, "armed": true },
 	"water": { "name": "Walk on water", "what": "It carries you, and your car. Do not switch it off out there." },
+	"clear": { "name": "Right of way", "what": "Your horn clears the road. Physically." },
+	"engine": { "name": "Spawn a fire engine", "what": "Water included. If there is room.", "once": true, "armed": true },
+	"till": { "name": "Fast till", "what": "Shops hand over the money at twice the speed." },
+	"interest": { "name": "Hourly rent", "what": "Your businesses pay by the hour." },
+	"paint": { "name": "Rainbow paint", "what": "Your vehicle cannot decide on a colour." },
+	"gills": { "name": "Gills", "what": "Swim as long as you like." },
+	"moon": { "name": "Moon gravity", "what": "Everything you do takes longer to come down." },
+	"hop": { "name": "Hopping car", "what": "The handbrake makes your car jump." },
+	"triple": { "name": "Triple damage", "what": "Every weapon hits three times as hard." },
+	"mask": { "name": "Forgettable face", "what": "The police only know you from up close." },
 	"quake": { "name": "Earthquake", "what": "Everyone around you falls over.", "once": true, "armed": true },
 }
 const HIGH := 15.0                 # m
@@ -108,6 +128,7 @@ func use(cheat: String) -> bool:
 		"wanted": active.erase("police"); k.heat = minf(5.0, k.level() + 1.0); k.seen = 0.0
 		"tank": return k.deliver_tank()
 		"heli": return Game.helis.deliver()
+		"engine": return Game.duty.deliver()
 		"cars": for c in Game.boxes_near(p.x, p.y, 60.0, p.car): if not c.solid_only: k.damage(c, 1e5, "cheat")
 		"quake":
 			if Game.traffic: for q: PedBody in Game.traffic.peds_near(p.x, p.y, 40.0): k.knockdown(q, p.x, p.y, false, 0.8)
@@ -125,6 +146,7 @@ func update(dt: float) -> void:
 	if p.mode == PlayerBody.CAR and not p.car.is_two_wheeled():
 		for im: Dictionary in p.impacts: if not im.foot and im.speed > 4.0: note("crash")
 	_t += dt
+	if on("paint") and p.car: p.car.color = Color.from_hsv(fmod(_t * 0.12, 1.0), 0.75, 0.9).to_rgba32() >> 8
 	if p.mode == PlayerBody.CAR and not p.aloft:
 		_metres += p.speed() * dt
 		if _metres >= 1000.0: _metres -= 1000.0; note("road")
@@ -141,6 +163,7 @@ func update(dt: float) -> void:
 		elif _worst > 0:
 			if _worst >= 3: note("escape")
 			_worst = 0
+	if p.swum >= 1.0: note("swim", int(p.swum)); p.swum -= int(p.swum)
 	if on("space") and Game.traffic: Game.traffic.scare(p.x, p.y, 16.0, 3.0)
 	if not done.has("roof") and p.mode == PlayerBody.FOOT and not p.air and not Game.tumble.active:
 		for i in 16:

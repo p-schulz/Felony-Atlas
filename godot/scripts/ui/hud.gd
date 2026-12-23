@@ -162,7 +162,7 @@ func refresh() -> void:
 		_mode.text = tr("Flying" if p.car.type == "heli" else "At the oars" if p.car.type == "rowboat" else "At the helm" if p.car.type == "speedboat" else "Riding" if p.car.is_two_wheeled() else "Driving") + " · " + tr(Game.car_name(p.car))
 		if p.car.type == "heli": _mode.text += " · %d m" % roundi(p.h - Helis.top_below(p.x, p.y, 0.0))
 		_speed.text = "%d km/h" % roundi(p.speed() * 3.6)
-	else: _mode.text = tr("On foot")
+	else: _mode.text = tr("Swimming") if p.swim else tr("On foot")
 	_speed.visible = p.mode == PlayerBody.CAR
 	_money.text = Game.money_text(Game.money)
 	_clock.text = ("%s  %s" % [Daylight.clock_text(Game.world.hour), tr(Game.world.weather.label())]).strip_edges()
@@ -202,12 +202,14 @@ func _draw_overlay() -> void:
 			var pts := PackedVector2Array()
 			for q: Vector2 in [Vector2(0.5, 0), Vector2(1, 0.18), Vector2(0.92, 0.7), Vector2(0.5, 1), Vector2(0.08, 0.7), Vector2(0, 0.18)]: pts.append(Vector2(x, y) + q * Vector2(15, 17))
 			_overlay.draw_colored_polygon(pts, col)
+		if k.level() > 0 and k.seen > 2.0: _overlay.draw_string(f, Vector2(r - 103 - f.get_string_size(tr("HEAT") + "  " + tr("SEARCHING"), HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x - 6, y + 13), tr("SEARCHING"), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, ACCENT)
 		_overlay.draw_string(f, Vector2(r - 103 - f.get_string_size(tr("HEAT"), HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x, y + 13), tr("HEAT"), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, MUTED)
 		_bar(y + 25, tr("HEALTH"), k.health / 100.0, Color("ff5a4a") if k.health < 30.0 else Color("6fd36f"))
 		var c := Game.player.car
 		y += 41
 		if k.armour > 0.0: _bar(y, tr("ARMOUR"), k.armour / 100.0, Color("7fb2e8")); y += 16
 		if c: _bar(y, tr("VEHICLE"), Classic.hp_of(c) / Classic.max_hp(c), Color("e2b04a")); y += 16
+		if Game.player.swim or Game.player.breath < 0.99: _bar(y, tr("BREATH"), Game.player.breath, Color("5ad0ff") if Game.player.breath > 0.3 or int(Game.now * 4.0) % 2 else Color("ff5a4a")); y += 16
 		if c == null or c.type != "tank":
 			var arms := Game.weapons.label()
 			var at := Vector2(r - f.get_string_size(arms, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x, y + 13)

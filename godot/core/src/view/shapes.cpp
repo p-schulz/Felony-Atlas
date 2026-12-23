@@ -220,7 +220,7 @@ void vehicle_shape(const Body &v, std::vector<VehiclePart> &out) {
 		b.box(HEAD, VehiclePart::SirenL, x, H + 0.05, -0.42, 0.26, 0.17, 0.6);
 		b.box(HEAD, VehiclePart::SirenR, x, H + 0.05, 0.42, 0.26, 0.17, 0.6);
 	}
-	if (v.service == 1) b.box(HEAD, VehiclePart::Sign, -0.04 * L, H + 0.06, 0, 0.2, 0.15, 0.5);
+	if (v.service == 1) b.box(HEAD, VehiclePart::Sign, -0.04 * L, H + 0.14, 0, 0.24, 0.24, 0.62);
 	if (v.service == 2) {
 		// A ladder over the cargo box, lamps on the cab.
 		b.box(HEAD, VehiclePart::SirenL, L / 2 - 1.3, 2.75, -0.5, 0.3, 0.2, 0.7);

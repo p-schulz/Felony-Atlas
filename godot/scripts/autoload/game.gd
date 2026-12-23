@@ -27,6 +27,10 @@ var places: Places
 var race := Race.new()
 var route := Route.new()
 var witness: Witness
+var blocks: Blocks
+var duty: Duty
+var stunts: Stunts
+var finds: Finds
 var turf = null                    # Turf
 var pad_active := false            # a controller was used last
 var feats := Feats.new()
@@ -85,7 +89,7 @@ func boxes_near(x: float, y: float, r: float, exclude: CarBody) -> Array[CarBody
 	out.append_array(parked.near(x, y, r))
 	if classic:
 		for u in classic.police + classic.others: if u.car and absf(u.car.x - x) < r and absf(u.car.y - y) < r: out.append(u.car)
-	if exclude != player.car or exclude == null and player.car: out.append(player.body())
+	if (exclude != player.car or exclude == null and player.car) and absf(player.x - x) < r and absf(player.y - y) < r: out.append(player.body())
 	if helis: for c in helis.aloft(): if absf(c.x - x) < r and absf(c.y - y) < r: out.append(c)
 	if jobs and absf(jobs.booth_at.x - x) < r and absf(jobs.booth_at.y - y) < r: out.append(jobs.booth_box)
 	return out.filter(func(c: CarBody) -> bool: return c != exclude and c.out < 1.2)

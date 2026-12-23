@@ -136,6 +136,7 @@ func targets(x: float, y: float, r: float) -> Array[Dictionary]:
 	for c: CarBody in Game.parked.near(x, y, r): if not c.wreck and c != own: add.call(c, null, "vehicle", c.x, c.y, c.W / 2 + 0.3)
 	return out
 func strike(t: Dictionary, dmg: float, power: float, burning := false) -> void:
+	if Game.feats.on("triple"): dmg *= 3.0; power = maxf(power, 0.75)
 	var p := Game.player
 	var k := Game.classic
 	match t.kind:
