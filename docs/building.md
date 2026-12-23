@@ -51,6 +51,13 @@ with Chromium; run the script above afterwards, it packs the props:
 node tools/bake-textures.mjs
 ```
 
+Vehicles: shapes in `tools/models/shapes.py`, paint in `tools/models/sheets.py`. Needs numpy and Pillow, takes seconds; build the extension afterwards if
+measures changed. To use a model of your own, replace the mesh of the same name in `vehicles.glb`.
+
+```bash
+python3 tools/build-models.py
+```
+
 Story: edit `godot/story/story.json`, then `node tools/story-doc.mjs` writes `docs/story.md`.
 
 Sound (needs `ffmpeg`, and `flite` for the voices; the results are in the repository):

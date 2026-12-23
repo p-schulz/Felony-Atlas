@@ -12,6 +12,7 @@ const SCANNER: Array[String] = ["", "All units: suspect wanted for questioning i
 const CRIMES := { "shot": 0.1, "knockdown": 0.6, "carjack": 0.0, "wreck": 0.7, "police": 1.0, "cannon": 0.5, "ram": 0.15, "explosive": 0.7, "arson": 0.5, "brawl": 0.12 }
 const BODY_LIFE := 24.0            # seconds someone lies there
 const BODY_MAX := 28
+const WRECK_BURNS := 24.0          # seconds; the last 8 it only smokes
 
 class Unit:
 	var car: CarBody
@@ -52,6 +53,7 @@ var downed: Array[Dictionary] = [] # { ped, t }
 var shells: Array[Dictionary] = []
 var burning: Array[CarBody] = []
 var smoking: Array[CarBody] = []
+var ailing: Array[CarBody] = []    # damaged, with smoke from the engine
 var cool := 0.0
 var down := ""                     # "arrest" or "knockout" until the respawn
 var tank: CarBody
@@ -319,6 +321,7 @@ func damage(c: CarBody, amount: float, cause := "shot") -> void:
 	hp_of(c)
 	c.hp -= amount
 	if (cause == "shot" or cause == "blast") and c.police and _t - c.crime_at > 3.0: c.crime_at = _t; crime("police", c.x, c.y)
+	if c.hp < max_hp(c) * 0.5 and c not in ailing and c.type not in ["bicycle", "scooter"]: ailing.append(c)
 	if c.hp <= 0.0 and c.burn <= 0.0:
 		if c.type in ["bicycle", "scooter"]: _scrap(c); return
 		var mine := c == Game.player.car
@@ -357,7 +360,7 @@ func _wreck(c: CarBody) -> void:
 			police.erase(u)
 			if not Game.parked.has(c): Game.parked.add(c)
 			if u.officer: knockdown(u.officer, c.x, c.y, true)
-	c.curb = false; c.loose = true; c.smoke = 10.0
+	c.curb = false; c.loose = true; c.smoke = WRECK_BURNS
 	smoking.append(c)
 	stats.wrecks += 1
 	Game.fx.explosion(c.x, c.y, c.h, 1.6 if c.type == "tank" else 1.0)
@@ -437,7 +440,7 @@ func _update_downed(dt: float) -> void:
 				if Settings.get_value("blood") and not d.player: Game.blood.puddle(q.x, q.y, q.h, d.power)
 		if d.fire > 0.0:
 			d.fire -= dt
-			if randf() < dt * 14.0: Game.fx.flame(q.x + randf_range(-0.4, 0.4), q.y + randf_range(-0.4, 0.4), q.h + 0.2, 0.17, Vector3(0, 0, 2.0), 0.5)
+			Game.fx.fire(q.x, q.y, q.h + 0.1, 0.45, minf(0.6, d.fire * 0.3), dt)
 		if d.t > BODY_LIFE: q.scale = maxf(0.0, BODY_LIFE + 1.0 - d.t)
 		if d.t > BODY_LIFE + 1.0: downed.erase(d)
 
@@ -470,7 +473,9 @@ func _update_shells(dt: float) -> void:
 			for u in others: hit = hit or u.officer and Vector2(u.officer.x - s.x, u.officer.y - s.y).length() < 0.6
 			if not hit and Game.traffic: hit = not Game.traffic.peds_near(s.x, s.y, 0.7).is_empty()
 			if hit: break
-		if s.trail and randf() < dt * 30.0: Game.fx.smoke(s.x, s.y, s.h, 0.35, 0.9)
+		if s.trail:
+			Game.fx.flame(s.x, s.y, s.h, 0.1, Vector3.ZERO, 0.12)
+			for i in Game.fx.particles.many(dt * 60.0): Game.fx.smoke(s.x - cos(s.a) * randf() * 0.7, s.y - sin(s.a) * randf() * 0.7, s.h, 0.45, 1.3, Effects.STEAM, 0.4)
 		s.mesh.position = World.to_godot(s.x, s.y, s.h)
 		if hit:
 			Game.fx.explosion(s.x, s.y, s.h - 1.5, 1.3)
@@ -570,7 +575,8 @@ func update(dt: float) -> void:
 	# Burning vehicles explode; wrecks smoke for a while.
 	for c: CarBody in burning.duplicate():
 		c.burn -= dt
-		if Game.rng.randf() < dt * 6.0: Game.fx.smoke(c.x, c.y, c.h + 1.2, 0.7, 1.6)
+		var hood := Effects.hood(c)
+		Game.fx.fire(hood.x, hood.y, hood.z - 0.1, minf(0.9, c.W * 0.4), 1.2, dt)
 		if c.burn > 0.0: continue
 		burning.erase(c)
 		var inside := driving and p.car == c
@@ -578,8 +584,15 @@ func update(dt: float) -> void:
 		if inside and p.car == c: bust("knockout")
 	for c: CarBody in smoking.duplicate():
 		c.smoke -= dt
-		if Game.rng.randf() < dt * 2.5: Game.fx.smoke(c.x, c.y, c.h + 1.0, 0.6, 2.2)
+		# It burns out: less and less fire, then only smoke.
+		var left := clampf((c.smoke - 8.0) / (WRECK_BURNS - 8.0), 0.0, 1.0)
+		if left > 0.0: Game.fx.fire(c.x, c.y, c.h + 0.6, minf(1.6, c.W * 0.6), 0.4 + 0.8 * left, dt)
+		elif randf() < dt * 5.0: Game.fx.smoke(c.x, c.y, c.h + 0.9, 1.1, 3.5, Effects.SOOT, 0.1 + 0.06 * c.smoke)
 		if c.smoke <= 0.0: smoking.erase(c)
+	for c: CarBody in ailing.duplicate():
+		var worse := 1.0 - c.hp / (max_hp(c) * 0.5)
+		if c.wreck or c.burn > 0.0 or worse <= 0.0 or not (c.is_simulated() or c == p.car or Game.parked.has(c) or (police + others).any(func(u: Unit) -> bool: return u.car == c)): ailing.erase(c)
+		elif Vector2(c.x - p.x, c.y - p.y).length() < 90.0: Game.fx.ailing(c, worse, dt)
 	_update_shells(dt)
 	if not on:
 		if Game.race.on: _update_others(dt)

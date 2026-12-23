@@ -247,6 +247,7 @@ func t_combat() -> void:
 	run(3.0)
 	ok(k.downed.any(func(d: Dictionary) -> bool: return d.pool), "comes to rest")
 	ok(Game.blood.pools.items.size() >= 1 and Game.blood.splats.items.size() >= 2, "stains", [Game.blood.pools.items.size(), Game.blood.splats.items.size()])
+	ok(Game.fx.particles._until > Game.fx.particles._clock and Game.fx._fire_lights[0].visible, "the wreck burns and smokes")
 	k.downed[0].t = Classic.BODY_LIFE
 	var lying := k.downed.size()
 	run(1.5)

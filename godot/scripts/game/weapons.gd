@@ -208,7 +208,7 @@ func fire() -> void:
 		"rocket":
 			var dir := _dir()
 			var at := Vector2(p.x, p.y) + dir * 1.2
-			Game.fx.flash(at.x, at.y, p.h + 1.4, 0.7); Game.fx.smoke(p.x - dir.x, p.y - dir.y, p.h + 1.3, 0.7, 1.4)
+			Game.fx.flash(at.x, at.y, p.h + 1.4, 0.7); Game.fx.smoke(p.x - dir.x, p.y - dir.y, p.h + 1.3, 1.0, 1.6, Effects.STEAM, 0.5)
 			k.shells.append({ "x": at.x, "y": at.y, "h": p.h + 1.4, "a": dir.angle(), "d": 0.0, "mesh": Game.fx.shell(), "v": 42.0, "r": 6.0, "dmg": 430.0, "trail": true })
 			k.crime("explosive", p.x, p.y)
 			_scare(60.0)
@@ -297,6 +297,7 @@ func _fly(dt: float) -> void:
 			Game.classic.crime("explosive", q.x, q.y)
 		if done: q.node.queue_free(); _thrown.erase(q)
 func ignite(x: float, y: float, h: float, r: float, secs: float) -> void:
+	Game.fx.particles.add(Particles.BURN, Vector3(x, y, h + 0.04), Vector3.ZERO, Vector2(r * 0.8, r * 1.3), secs + 40.0, Color(0.012, 0.011, 0.01, 0.8), 1.0, 0.0, 0.04, 0.6)
 	fires.append({ "x": x, "y": y, "h": h, "r": r, "t": secs })
 	while fires.size() > 12: fires.pop_front()
 func _spray(w: Dictionary) -> void:
@@ -317,12 +318,8 @@ func _blaze(dt: float) -> void:
 	for f: Dictionary in fires.duplicate():
 		f.t -= dt
 		if f.t <= 0.0: fires.erase(f); continue
-		for i in 2 if randf() < dt * 25.0 else 0:
-			var a := randf() * TAU
-			var d: float = f.r * sqrt(randf())
-			Game.fx.flame(f.x + cos(a) * d, f.y + sin(a) * d, f.h + 0.2, randf_range(0.14, 0.32), Vector3(0, 0, 2.2), 0.6)
+		Game.fx.fire(f.x, f.y, f.h + 0.1, f.r, minf(1.0, f.t) * f.r * 0.7, dt)
 		if not tick: continue
-		if randf() < 0.4: Game.fx.smoke(f.x, f.y, f.h + 1.0, 0.8, 2.0)
 		for t in targets(f.x, f.y, f.r + 3.0):
 			if (t.o as CarBody).distance_to_point(f.x, f.y) < f.r if t.kind == "vehicle" else t.at.distance_to(Vector2(f.x, f.y)) < f.r: strike(t, 16.0, 0.25, true)
 		var p := Game.player

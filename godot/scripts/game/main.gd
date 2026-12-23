@@ -631,6 +631,7 @@ func advance(dt: float, input: Intent) -> void:
 	if dark: view.view.build_signals(Game.map)
 	Game.fx.update(dt)
 	Game.sound.impacts(p)
+	for im: Dictionary in p.impacts: Game.fx.crash(im, p)
 	p.impacts.clear()
 	Game.jobs.update(dt)
 	Game.places.update()

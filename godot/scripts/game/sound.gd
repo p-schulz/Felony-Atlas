@@ -29,6 +29,7 @@ var _phone := AudioStreamPlayer3D.new()
 var _scan := 0.0
 var _rev := 0.3                    # of the player's engine, 0 .. 1
 var _speed := 0.0
+var slip := 0.0                    # of the player's tyres, 0..1
 var _load := 0.0
 var _steps := 0
 var _hit_at := {}
@@ -192,8 +193,11 @@ func _player(dt: float, p: PlayerBody, keys: Intent) -> void:
 	_loop(_own_nodes.engine, _streams.get(engine_of(c.type)), -80.0 if dead else (-27.0 + 7.0 * minf(1.0, v / 4.0) if c.type == "scooter" else -15.0 + 6.0 * _load + 3.0 * _rev), 0.9 + v * 0.14 if c.type == "scooter" else (0.42 + 1.25 * _rev) * (1.5 if c.type == "motorcycle" else 1.0))
 	_loop(_own_nodes.roll, _streams.get("roll"), _db(minf(0.5, v / 60.0) * (1.0 + 0.5 * p.wet)), 0.7 + v / 45.0)
 	var lat := absf(-p.vx * sin(p.yaw) + p.vy * cos(p.yaw))
-	var slip := clampf((lat - 1.2) / 4.0, 0.0, 1.0)
+	slip = clampf((lat - 1.2) / 4.0, 0.0, 1.0)
 	if keys.brake or (keys.down and p.forward_speed() > 3.0): slip = maxf(slip, clampf((v - 7.0) / 14.0, 0.0, 0.7))
+	# Pulling away with the foot down: a moment of wheelspin.
+	if keys.up and keys.gas > 0.9 and _load < 0.75 and v < 5.0 and p.forward_speed() > -0.5: slip = maxf(slip, 0.4)
+	Game.fx.drive(p, slip, _load, dt)
 	_loop(_own_nodes.skid, _streams.get("skid"), -80.0 if c.type in ["tank", "bicycle", "scooter"] else _db(slip * 0.35 * (1.0 - 0.7 * p.wet) * (1.0 - Game.world.weather.cover)), 0.85 + v / 90.0)
 	_loop(_own_nodes.siren, _streams.get(_siren()), -14.0 if c.siren else -80.0)
 	_loop(_own_nodes.fire, _streams.get("fire"), -6.0 if c.burn > 0.0 else -80.0)

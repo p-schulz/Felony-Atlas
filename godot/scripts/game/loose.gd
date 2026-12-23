@@ -66,6 +66,6 @@ func _noise() -> void:
 		var db := clampf(h[i + 3] * 1.2 - 14.0, -13.0, -1.0)
 		var s: Array = { 0: ["crash_1", 1.7], 1: ["pole", 1.9], 2: ["crash_1", 0.8], 3: ["glass", 0.9], 4: ["body", 1.4], 10: ["crash_2", 1.8], 11: ["crash_2", 1.4], 12: ["crash_2", 1.0], 13: ["glass", 0.8] }.get(kind, ["body", 1.2])
 		Game.sound.play(s[0], h[i], h[i + 1], h[i + 2], db, s[1])
-		if h[i + 5]: Game.fx.smoke(h[i], h[i + 1], h[i + 2], 0.5, 1.0)
+		if h[i + 5]: Game.fx.smoke(h[i], h[i + 1], h[i + 2], 0.7, 1.0, Effects.DUST, 0.35)
 
 func clear() -> void: sim.clear(); _show(); _heard.clear()

@@ -196,11 +196,24 @@ These were open. They are defaults, not verdicts; change them if you disagree.
   Desktop sheets are S3TC compressed: about 120 MB of graphics memory and as much on disk. Phones and browsers use half the size, uncompressed
   (about 105 MB), without relief; Options > Picture > Textures switches. Not solved: parts of a building that stand inside another one keep their own look.
 
+## Models, animations, paramedics, particles
+
+- Vehicle bodies are sculpted meshes: saloon, hatchback, estate, SUV, coupe, van, bus, truck cab, tram front. `tools/build-models.py` builds them and their
+  painted sheets (`assets/models/vehicles.glb`, `assets/textures/bodies*.webp`, `core/src/view/models.inc`). Rail coaches, load beds, tanks and two-wheelers
+  are still boxes with the painted atlas, now with rounded edges (`shaders/scaled.gdshaderinc`).
+- Wheels roll and steer, bodies dip and lean on springs, indicators blink in tight turns (`AgentView::follow`). It is all derived from where a vehicle is, so the traffic simulation is untouched.
+- People: modelled heads, hands with thumbs, round joints. The legs go where the body goes (`Person.course`), so strafing and walking backwards look like it. Idle habits, jumping, kneeling; postures blend.
+- Controls: in the standard scheme the direction keys always mean directions on the screen. Touching the screen or a drifting stick no longer switches the scheme.
+- `scripts/game/medics.gd`: 25 % of dead pedestrians get an ambulance, 5 s after the death; none for 30 s after an arrival. In 24 tries on the test town 22 arrived within 45 s; the others gave up.
+- `scripts/game/particles.gd`, `shaders/particles.gdshader`: smoke, fire, sparks, scraps in one draw call. The shader moves them, the CPU writes each particle once.
+- Pictures: `tests/vehicles.tscn`, `tests/people.tscn -- medics=help|carry|drive`, `tests/effects.tscn -- what=blast|burn|ail|skid|molotov`.
+
 ## Not verified: needs a real machine
 
 Everything so far ran in a container without a graphics card. In this order:
 
 0. **Cost of the new surfaces.** Up to six texture reads per pixel instead of one or two. Options > Picture > Textures > Plain takes the relief off.
+   The sculpted bodies have about 3,000 triangles each, and big smoke covers a lot of the screen; neither was measured on a GPU.
 1. **Frame rate and look on a real GPU**, Forward+ on `stuttgart`, day, night, rain and snow. Night first: with all lamps real it costs the most
    (Options > Picture > Lamps > Nearest is the way out). Compare side by side with
    `web/play.html` (serve `web/` with any static server). The colour grade of the Compatibility renderer was
@@ -226,4 +239,4 @@ Everything is on the branch `claude/blissful-mendel-yly3xq`. Start with:
 godot --headless --path godot res://tests/tests.tscn
 ```
 
-It should end with `404 checks, 0 failed`. Then open the editor, press F5 and go through the list above.
+It should end with `412 checks, 0 failed`. Then open the editor, press F5 and go through the list above.
