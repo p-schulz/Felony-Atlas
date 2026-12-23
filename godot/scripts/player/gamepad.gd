@@ -5,7 +5,7 @@ class_name Gamepad
 ## On foot: the left stick walks where it points (a full push or L3 runs), the right stick aims,
 ##   A jumps, X or RT fires. Driving: left stick steers, RT accelerates, LT or B brakes and
 ##   reverses, A is the handbrake, X fires the tank's gun, LB / RB or the right stick turn the
-##   turret. Always: Y enters, leaves and answers, D-pad up / down zoom, right tilts, left
+##   turret. Always: Y enters, leaves and answers, D-pad up / down zoom, right changes the camera, left
 ##   toggles the map, Start opens the game menu (main.gd), B skips dialog on foot. In a vehicle R3 is the
 ##   horn and L3 changes the radio station; on foot LB and RB change the weapon.
 
@@ -16,6 +16,9 @@ var aim := Vector2.INF             # where the right stick points, on the ground
 var turret := 0.0
 var fire := false
 var pressed: Array[String] = []    # actions since the last read: use, jump, zoom_in, ...
+var view_turn := 0.0               # how far the camera is turned from north up
+var follow := false                # it turns with the player: the right stick turns both
+var look := 0.0                    # ... this way, -1 .. 1
 var _device := -1
 var _was := {}
 
@@ -30,7 +33,7 @@ func _edge(b: JoyButton, action: String) -> void:
 
 ## This frame's input, or null while no controller is in use.
 func read(p: PlayerBody) -> Intent:
-	pressed.clear(); fire = false; aim = Vector2.INF; turret = 0.0
+	pressed.clear(); fire = false; aim = Vector2.INF; turret = 0.0; look = 0.0
 	var pads := Input.get_connected_joypads()
 	if pads.is_empty(): active = false; return null
 	if _device not in pads: _device = pads[0]
@@ -42,7 +45,7 @@ func read(p: PlayerBody) -> Intent:
 	for b in range(JOY_BUTTON_A, JOY_BUTTON_DPAD_RIGHT + 1): used = used or _down(b)
 	# To take over it needs a firm push: a worn stick that rests off centre must not lock out the keyboard.
 	if used and (active or maxf(l.length(), r.length()) > 0.5 or gas > 0.3 or brk > 0.3 or range(JOY_BUTTON_A, JOY_BUTTON_DPAD_RIGHT + 1).any(func(b: int) -> bool: return _down(b))): active = true
-	_edge(JOY_BUTTON_Y, "use"); _edge(JOY_BUTTON_DPAD_UP, "zoom_in"); _edge(JOY_BUTTON_DPAD_DOWN, "zoom_out"); _edge(JOY_BUTTON_DPAD_RIGHT, "tilt")
+	_edge(JOY_BUTTON_Y, "use"); _edge(JOY_BUTTON_DPAD_UP, "zoom_in"); _edge(JOY_BUTTON_DPAD_DOWN, "zoom_out"); _edge(JOY_BUTTON_DPAD_RIGHT, "camera")
 	_edge(JOY_BUTTON_DPAD_LEFT, "map"); _edge(JOY_BUTTON_A, "jump"); _edge(JOY_BUTTON_B, "skip"); _edge(JOY_BUTTON_RIGHT_STICK, "horn")
 	if p and p.mode == PlayerBody.CAR: _edge(JOY_BUTTON_LEFT_STICK, "radio")
 	else: _edge(JOY_BUTTON_RIGHT_SHOULDER, "weapon_next"); _edge(JOY_BUTTON_LEFT_SHOULDER, "weapon_prev")
@@ -52,8 +55,9 @@ func read(p: PlayerBody) -> Intent:
 	if p.mode == PlayerBody.FOOT:
 		fire = _down(JOY_BUTTON_X) or gas > 0.5
 		k.run = mag > 0.85 or _down(JOY_BUTTON_LEFT_STICK)
-		if r.length() > 0.35: k.face = r.angle(); k.snap = true; k.move = l
-		elif mag > 0.0: k.face = l.angle(); k.up = true
+		if follow and r.length() > 0.35: look = r.x; k.face = view_turn + PI / 2.0; k.snap = true; k.move = l.rotated(view_turn)
+		elif r.length() > 0.35: k.face = r.angle() + view_turn; k.snap = true; k.move = l.rotated(view_turn)
+		elif mag > 0.0: k.face = l.angle() + view_turn; k.up = true
 		return k
 	k.steer = -l.x
 	if _down(JOY_BUTTON_B): brk = 1.0
@@ -61,6 +65,6 @@ func read(p: PlayerBody) -> Intent:
 	elif brk > 0.05: k.down = true; k.gas_down = brk
 	k.brake = _down(JOY_BUTTON_A)
 	fire = _down(JOY_BUTTON_X)
-	if r.length() > 0.35: aim = Vector2(p.x, p.y) + r * 30.0
+	if r.length() > 0.35: aim = Vector2(p.x, p.y) + r.rotated(view_turn) * 30.0
 	else: turret = float(_down(JOY_BUTTON_LEFT_SHOULDER)) - float(_down(JOY_BUTTON_RIGHT_SHOULDER))
 	return k

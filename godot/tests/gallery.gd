@@ -1,7 +1,7 @@
 extends Node
 ## Takes the pictures of the README: loads a city once and visits several places.
 ## godot --path . res://tests/gallery.tscn -- out=/tmp/g time=night weather=rain size=1600x900 at=x,y;x,y
-## scale=70 zoom=1.3 busy=90 stage=blast|skid|medics:carry after=0.4 tilt heat=4 secs=6 hud boom doy=170 hour=9.5 (day of the year, hour) drive cops=2 (waits for that many police cars)
+## scale=70 zoom=1.3 busy=90 stage=blast|skid|medics:carry after=0.4 tilt follow yaw=90 heat=4 secs=6 hud boom doy=170 hour=9.5 (day of the year, hour) drive cops=2 (waits for that many police cars)
 ## eye=x,up,z,x,up,z: the camera and what it looks at, m from the player. With --headless and `find=8` it only names busy streets.
 
 var main: Node
@@ -22,7 +22,7 @@ func _ready() -> void:
 	main.menu.visible = false
 	main.set_process(false)
 	if a.has("doy"): main.world.doy = int(a.doy); main.world.set_hour(float(a.get("hour", str(main.world.preset_hour(Settings.values.time)))))
-	main.zoom = float(a.get("zoom", "1.4")); main.tilt = a.has("tilt")
+	main.zoom = float(a.get("zoom", "1.4")); main.tilt = a.has("tilt") or a.has("follow"); main.follow = a.has("follow")
 	main.hud.visible = a.has("hud")
 	main.hud.dialog.visible = false; main.hud.dialog.process_mode = PROCESS_MODE_DISABLED
 	if a.get("weather", "") in ["rain", "snow"]: main.world.weather.wet = 1.0; main.world.weather.puddles = 0.3
@@ -42,6 +42,7 @@ func _ready() -> void:
 		get_tree().quit(); return
 	for i in spots.size():
 		_go(spots[i], 1.0)
+		if a.has("yaw"): Game.player.yaw = deg_to_rad(float(a.yaw)); main.set_camera("follow" if a.has("follow") else "above")
 		if a.has("drive"): _take(spots[i])
 		Game.classic.heat = float(a.get("heat", "0"))
 		for k in int(float(a.get("secs", "3")) * 30):

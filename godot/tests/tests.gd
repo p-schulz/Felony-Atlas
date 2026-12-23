@@ -20,7 +20,7 @@ func _ready() -> void:
 	var only := ""
 	for a in OS.get_cmdline_user_args(): if a.begins_with("only="): only = a.substr(5)
 	Medics.chance = 0.0            # they come when a test calls them
-	Settings.values.merge({ "xmas": false, "time": "day", "weather": "clear", "classic": true, "blood": true, "controls": "standard", "traffic_radius": 150, "language": "en" }, true)
+	Settings.values.merge({ "xmas": false, "time": "day", "weather": "clear", "classic": true, "blood": true, "controls": "standard", "camera": "above", "traffic_radius": 150, "language": "en" }, true)
 	Lang.apply("en")
 	main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
@@ -950,6 +950,42 @@ func t_input() -> void:
 	r = main._aim_keys(q)
 	ok(r.move == Vector2(1, 0) and r.face == 0.0, "the same after the screen was touched")
 	Game.touch = false
+	# The camera that turns with the player: the mouse turns both, keys stay screen directions.
+	p.stand(p.x, p.y, p.h, PI / 2)
+	Settings.put("camera", "follow")
+	var motion := InputEventMouseMotion.new()
+	motion.relative = Vector2(300, 0); motion.screen_relative = motion.relative
+	main._input(motion)
+	for i in 30: main._camera(0.03)
+	ok(absf(main.cam_turn + 1.05) < 0.01, "the mouse turns the camera to the right", main.cam_turn)
+	main._update_aim()
+	var fwd := Vector2.from_angle(main.cam_turn + PI / 2)
+	r = main._aim_keys(q)
+	ok(absf(angle_difference(r.face, fwd.angle())) < 0.05 and r.move.distance_to(fwd.rotated(-PI / 2)) < 0.01, "looks up the screen, D goes right on it", [r.face, r.move])
+	var a := main.camera.unproject_position(World.to_godot(p.x, p.y, p.h)) as Vector2
+	ok(main.camera.unproject_position(World.to_godot(p.x + r.move.x, p.y + r.move.y, p.h)).x > a.x + 1.0, "as seen by the camera")
+	# Against a house wall behind the player the camera rises until nothing is in between.
+	var hidden := 0; var walls := 0; var half := int(main.world.half) - 40
+	for n in 4000:
+		if walls >= 60: break
+		var x := float(n * 37 % (2 * half) - half); var y := float(n * 101 % (2 * half) - half)
+		var g: float = Game.map.height(x, y)
+		if is_nan(g) or g > 2.0 or Game.map.height(x, y, 1e4) > g + 1.0 or Game.map.blocked(x, y, g): continue
+		for side in 4:
+			var out := Vector2.from_angle(side * PI / 2.0)
+			if not Game.map.height(x + out.x * 4.0, y + out.y * 4.0, 1e4) > g + 6.0: continue
+			walls += 1
+			p.stand(x, y, g, 0.0)
+			main._turn_to = angle_difference(PI / 2.0, out.angle() + PI)
+			for i in 60: main._camera(0.03)
+			var body := World.to_godot(x, y, g + 1.0)
+			for i in range(1, 80):
+				var w: Vector3 = body.lerp(main.camera.position, i / 80.0)
+				if Game.map.height(w.x, -w.z, 1e4) > w.y + 0.3: hidden += 1; break
+	ok(hidden == 0 and walls > 0, "never behind a house", [hidden, walls])
+	Settings.put("camera", "above")
+	main._camera(0.03)
+	ok(main.cam_turn == 0.0 and not main.tilt, "and back to north up")
 func t_ui() -> void:
 	await fresh()
 	Bus.said.emit([{ "who": "self", "text": "One." }, { "who": "garage", "text": "Two." }], true)

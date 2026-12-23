@@ -20,6 +20,7 @@ var values := {
 	"time": "day",
 	"weather": "cycle",
 	"controls": "standard",                         # or "turn"
+	"camera": "above",                              # or "tilt", "follow": tilted and turning with the player
 	"xmas": false,
 	"xmas_season": 0,                               # the winter the switch was set for
 	"blood": false,
@@ -62,6 +63,7 @@ func _init() -> void:
 	for k: String in RANGES: values[k] = clampi(values[k], RANGES[k][0], RANGES[k][1])
 	if not values.textures in ["plain", "fine"]: values.textures = "plain"
 	if not values.lighting in ["near", "full"]: values.lighting = "near"
+	if not values.camera in ["above", "tilt", "follow"]: values.camera = "above"
 	if not values.language in ["auto", "en", "de"]: values.language = "auto"
 func _ready() -> void: Lang.apply(values.language)
 

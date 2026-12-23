@@ -238,6 +238,14 @@ These were open. They are defaults, not verdicts; change them if you disagree.
   street, and mapped roofs too deep for it keep their own direction. Free ends are sometimes hipped, ends at a neighbour are always gables.
 - Pitched roofs carry no stairs: 735 in Stuttgart instead of 1135 (732 of them climbable), 194 in the small map. With `ridged_roofs` 0 the generator matches the web edition byte for byte.
 
+## Turning camera
+
+- **Setting `camera`**: `above`, `tilt` or `follow` (tilted and turning with the player). F switches it, T tilts as before; the 3D button and D-pad right go through all three. It is kept.
+- On foot the mouse turns player and camera together, with the crosshair straight ahead; a free crosshair would turn the view for ever. Keys, stick and touch stay screen directions
+  (`main.cam_turn`, also given to `gamepad.gd`, `touch.gd` and the minimap, which turns along with an N). Behind a vehicle the camera swings round by itself, on foot with a stick slowly.
+- **Never behind a house** (`main._over_roofs`): the camera rises until the line to the player clears the roofs, up to straight down. 402 places at the foot of tall Stuttgart houses: none hidden.
+  Trees, catwalks and roof stairs can still cover the player. In a browser the mouse is caught by the first click, as browsers want it.
+
 ## Not verified: needs a real machine
 
 Everything so far ran in a container without a graphics card. In this order:
@@ -269,4 +277,4 @@ Everything is on the branch `claude/blissful-mendel-yly3xq`. Start with:
 godot --headless --path godot res://tests/tests.tscn
 ```
 
-It should end with `413 checks, 0 failed`. Then open the editor, press F5 and go through the list above.
+It should end with `418 checks, 0 failed`. Then open the editor, press F5 and go through the list above.
