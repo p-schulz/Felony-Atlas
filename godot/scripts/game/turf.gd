@@ -5,6 +5,7 @@ extends RefCounted
 ## stare or shoot, depending on what they think of the player.
 
 const N := 48                      # cells across the map
+const MINE := Color("ff7a1a")
 const FRIEND := 2                  # standing
 const FOE := -3
 const HELLO := { "couriers": "Rosa says hi. Rosa never says hi.", "garage": "Kessler asks how the gearbox is.", "ring": "You're the one with the handbrake.", "cartographers": "You are standing exactly where we drew you.", "nightshift": "We did not see you. As agreed." }
@@ -12,6 +13,8 @@ const STARE := { "couriers": "Deliver something or keep walking.", "garage": "No
 
 var names: Array[String] = []
 var _cell := PackedByteArray()     # faction per cell, 255: none
+var taken := {}                    # districts that are the player's
+var _areas := PackedInt32Array()   # district per cell, -1: none
 var _group: Array[Classic.Unit] = []
 var _of := ""
 var _label: Label3D
@@ -19,6 +22,7 @@ var _next := 8.0
 var _said := false
 var _gift := {}                    # faction -> when it gave something
 var _tex: ImageTexture
+var _named := false
 
 func _init() -> void:
 	for f: String in Game.story.data.factions: names.append(f)
@@ -41,35 +45,52 @@ func _init() -> void:
 				if seeds.all(func(s: Vector2) -> bool: return s.distance_to(at) > gap): seeds.append(at)
 	# The biggest go first, so that nobody is left with a corner.
 	real.sort_custom(func(a: int, b: int) -> bool: return size[a] > size[b] or size[a] == size[b] and a < b)
-	_cell.resize(N * N); _cell.fill(255)
+	_cell.resize(N * N); _cell.fill(255); _areas.resize(N * N); _areas.fill(-1)
 	for j in N: for i in N:
 		var k := 255
 		if seeds:
 			var at := Vector2(-w.half + (i + 0.5) * step, -w.half + (j + 0.5) * step)
 			var best := INF
-			for s in seeds.size(): if at.distance_to(seeds[s]) < best: best = at.distance_to(seeds[s]); k = s % 5
+			for s in seeds.size(): if at.distance_to(seeds[s]) < best: best = at.distance_to(seeds[s]); k = s % 5; _areas[j * N + i] = s
 		else:
 			var d: int = id.call(i, j)
+			_areas[j * N + i] = d
 			if d in real: k = real.find(d) % 5
 			elif d >= 0: k = d % 5
 		_cell[j * N + i] = k
+	_named = seeds.is_empty()
+	tint()
+func tint() -> void:
 	var img := Image.create_empty(N, N, false, Image.FORMAT_RGBA8)
-	for j in N: for i in N: img.set_pixel(i, N - 1 - j, Color(color(_cell[j * N + i]), 0.3) if _cell[j * N + i] < 255 else Color(0, 0, 0, 0))
+	for j in N: for i in N:
+		var c := j * N + i
+		img.set_pixel(i, N - 1 - j, Color(MINE, 0.42) if taken.has(_areas[c]) else Color(color(_cell[c]), 0.3) if _cell[c] < 255 else Color(0, 0, 0, 0))
 	_tex = ImageTexture.create_from_image(img)
-func color(k: int) -> Color: return Color(str(Game.story.data.factions[names[k]].color))
-func at(q: Vector2) -> String:
+func _index(q: Vector2) -> int:
 	var h := Game.world.half
 	var i := floori((q.x + h) / (h * 2.0) * N)
 	var j := floori((q.y + h) / (h * 2.0) * N)
-	if i < 0 or j < 0 or i >= N or j >= N or _cell[j * N + i] == 255: return ""
-	return names[_cell[j * N + i]]
+	return j * N + i if i >= 0 and j >= 0 and i < N and j < N else -1
+func area(q: Vector2) -> int: return _areas[_index(q)] if _index(q) >= 0 else -1
+func area_name(a: int) -> String:
+	if _named: var l := Game.world.district_names(a); if l: return l[0]
+	return Lang.t("District %d") % (a + 1)
+## Friends standing right here: their faction.
+func friends() -> String:
+	if _group.is_empty() or _group[0].side_of != "turf" or mood(_of) != "friends" or _group[0].officer == null: return ""
+	return _of if Vector2(_group[0].officer.x - Game.player.x, _group[0].officer.y - Game.player.y).length() < 3.2 else ""
+func color(k: int) -> Color: return Color(str(Game.story.data.factions[names[k]].color))
+func at(q: Vector2) -> String:
+	var c := _index(q)
+	return "" if c < 0 or _cell[c] == 255 or taken.has(_areas[c]) else names[_cell[c]]
 static func mood(f: String) -> String:
 	var r: int = Game.story.rep.get(f, 0)
 	return "friends" if r >= FRIEND else "enemies" if r <= FOE else "neutral"
 func about(q: Vector2) -> String:
+	if taken.has(area(q)): return Lang.t("Your district")
 	var f := at(q)
 	return "%s · %s" % [Lang.t(Game.story.data.factions[f].name), Lang.t(mood(f))] if f else ""
-func legend() -> Array: return range(5).map(func(k: int) -> Array: return [color(k), Lang.t(Game.story.data.factions[names[k]].name)])
+func legend() -> Array: return ([[MINE, Lang.t("Your district")]] if taken else []) + range(5).map(func(k: int) -> Array: return [color(k), Lang.t(Game.story.data.factions[names[k]].name)])
 func paint(on: CityMap) -> void:
 	var h := Game.world.half
 	on.draw_texture_rect(_tex, Rect2(on.to_screen(Vector2(-h, h)), Vector2.ONE * h * 2.0 * on.k), false)
@@ -98,7 +119,12 @@ func update(dt: float) -> void:
 			Game.story.earn(_of, -1)
 			Bus.note.emit("%s -1" % Lang.t(Game.story.data.factions[_of].name))
 			_anger()
-		if _group.is_empty(): _next = 45.0; clear(); return
+		if _group.is_empty():
+			var last: PedBody = gone[-1].officer
+			var f := _of
+			_next = 45.0; clear()
+			if here.distance_to(Vector2(last.x, last.y)) < 70.0: Game.war.provoke(f, Vector2(last.x, last.y))
+			return
 	var d := here.distance_to(Vector2(first.x, first.y))
 	if d > 110.0: clear(); _next = randf_range(15.0, 35.0); return
 	if _label:

@@ -39,6 +39,10 @@ var animals: Animals
 var main: Node
 var vans: Vans
 var sights: Sights
+var war := War.new()
+var crew := Crew.new()
+var endless := Endless.new()
+var heist := Heist.new()
 var events: Events
 var daily := Daily.new()
 var goods := Goods.new()

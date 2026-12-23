@@ -11,7 +11,7 @@ const SCANNER: Array[String] = ["", "All units: suspect wanted for questioning i
 	"All units: pursuit in progress. Requesting backup.", "All units: shots fired. Roadblocks authorised.", "All units: use every means available."]
 const CRIMES := { "shot": 0.1, "knockdown": 0.6, "carjack": 0.0, "wreck": 0.7, "police": 1.0, "cannon": 0.5, "ram": 0.15, "explosive": 0.7, "arson": 0.5, "robbery": 1.1, "brawl": 0.12 }
 const LOUD: Array[String] = ["cannon", "explosive", "arson", "wreck", "police", "robbery"]     # heard by the whole city
-const CIVIL: Array[String] = ["medic", "civil", "turf"]      # nobody's soldiers
+const CIVIL: Array[String] = ["medic", "civil", "turf", "crew"]      # nobody's soldiers
 const FAR := 55.0                  # m from which police recognise what they know,
 const CLOSE := 11.0                # and a face
 const BODY_LIFE := 24.0            # seconds someone lies there
@@ -344,7 +344,7 @@ func _shoot_back(u: Unit, dt: float) -> void:
 	Game.sound.play("shot", o.x, o.y, o.h + 1.3, -6.0, 1.1)
 	if not hit: return
 	if p.mode == PlayerBody.CAR: damage(p.car, 9.0, "self"); Game.sound.play("hit_metal", p.x, p.y, p.h + 1.0, -8.0)
-	else: hurt_player(7.0, at)
+	elif not Game.crew.shield(): hurt_player(7.0, at)
 func _update_others(dt: float) -> void:
 	var p := Game.player
 	for u: Unit in others.duplicate():
@@ -369,7 +369,7 @@ func _run_over() -> void:
 	if p.mode != PlayerBody.CAR or p.aloft or p.speed() < 4.0: return
 	for u: Unit in police + others:
 		var o := u.officer
-		if o and u.side_of != "medic" and absf(o.h - p.h) < 2.0 and p.car.distance_to_point(o.x, o.y) < 0.2: shot(u, o.x - p.vx, o.y - p.vy, maxf(0.7, p.speed() / 7.0))
+		if o and u.side_of not in ["medic", "crew"] and absf(o.h - p.h) < 2.0 and p.car.distance_to_point(o.x, o.y) < 0.2: shot(u, o.x - p.vx, o.y - p.vy, maxf(0.7, p.speed() / 7.0))
 ## Someone armed at a place, on nobody's side but their own.
 ## faction: whose they are.
 func add_gang(faction: String, x: float, y: float, h: float, color: int, gun := "pistol") -> Unit:
@@ -384,12 +384,14 @@ func add_gang(faction: String, x: float, y: float, h: float, color: int, gun := 
 ## An officer or gang member is hit.
 func shot(u: Unit, fx: float, fy: float, power: float, burning := false) -> void:
 	var o := u.officer
+	if u.side_of == "crew" and Game.feats.on("steady") and randf() < 0.7: return
 	if u.side_of != "":
 		u.awake = true
 		u.hp -= 2 if power >= 0.7 or burning else 1
 		if u.hp > 0: Game.sound.play("punch", o.x, o.y, o.h + 1.0, -8.0); return
 		others.erase(u)
 		knockdown(o, fx, fy, true, power, 1.2, burning)
+		if u.side_of == "crew": return
 		if u.side_of in CIVIL: crime("knockdown", o.x, o.y); return
 		if randf() < 0.6: Game.weapons.drop(u.gun, o.x, o.y, o.h, 0)
 		return
@@ -772,4 +774,6 @@ func update(dt: float) -> void:
 	Game.holdup.update(dt)
 	Game.trade.update(dt)
 	Game.turf.update(dt)
+	Game.war.update(dt)
+	Game.crew.update(dt)
 	_run_over()

@@ -41,6 +41,10 @@ const LIST := {
 	"caller": { "name": "The number is not available", "how": "Stop 3 calls to the police.", "goal": 3, "cheat": "mask" },
 	"flash": { "name": "Smile", "how": "Get flashed by a speed camera.", "cheat": "plates" },
 	"tram": { "name": "Off the timetable", "how": "Take the lever of a tram.", "cheat": "tram" },
+	"turf": { "name": "Landlord", "how": "Take over a district.", "cheat": "army" },
+	"crew": { "name": "Not alone", "how": "Hire someone.", "cheat": "steady" },
+	"endless": { "name": "Reliable", "how": "Finish 10 missions that are not in the story.", "goal": 10, "cheat": "raise" },
+	"heist": { "name": "Withdrawal", "how": "Rob a bank.", "cheat": "vault" },
 	"jam": { "name": "Standstill", "how": "Nothing moves on five streets at once.", "cheat": "empty" },
 	"sight": { "name": "Tourist", "how": "Photograph 10 sights.", "goal": 10, "cheat": "tour" },
 	"van": { "name": "Cash on the road", "how": "Open an armoured van.", "cheat": "bags" },
@@ -84,6 +88,10 @@ const CHEATS := {
 	"triple": { "name": "Triple damage", "what": "Every weapon hits three times as hard." },
 	"plates": { "name": "Unreadable plates", "what": "Speed cameras photograph you in vain." },
 	"tram": { "name": "Sticky rails", "what": "No tram derails under you. Speed is a matter of opinion." },
+	"steady": { "name": "Loyal to a fault", "what": "Your crew is hard to put down." },
+	"army": { "name": "Company", "what": "Two people who work for nothing. Until tomorrow.", "once": true, "armed": true },
+	"raise": { "name": "Tougher clients", "what": "Missions outside the story: five steps harder and dearer.", "once": true },
+	"vault": { "name": "The key to the vault", "what": "Van and tools for the next bank, at no cost.", "once": true },
 	"empty": { "name": "Car-free Sunday", "what": "No other cars. Emergency services excepted." },
 	"tour": { "name": "Teleport", "what": "To the marker on the city map. It does not hurt.", "once": true },
 	"bags": { "name": "Money bags", "what": "Three of them, at your feet. Someone will miss them.", "once": true, "armed": true },
@@ -143,6 +151,11 @@ func use(cheat: String) -> bool:
 		"tank": return k.deliver_tank()
 		"heli": return Game.helis.deliver()
 		"engine": return Game.duty.deliver()
+		"army":
+			if Game.crew.list.size() >= Crew.MOST: return false
+			while Game.crew.list.size() < Crew.MOST: Game.crew.hire(true)
+		"raise": Game.endless.level += 5
+		"vault": Game.heist.van = true; Game.heist.tools = true
 		"tour":
 			var to := Game.route.marker
 			if to == Vector2.INF or p.mode != PlayerBody.FOOT: return false

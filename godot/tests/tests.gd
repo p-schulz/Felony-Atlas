@@ -25,7 +25,7 @@ func _ready() -> void:
 	main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	main.set_process(false)
-	for t: String in ["live"] if only == "live" else ["packages", "textures", "daylight", "weather", "drive", "small", "start", "enter", "jobs", "combat", "medics", "police", "search", "duty", "finds", "tank", "heli", "water", "poles", "props", "bikes", "places", "trade", "rules", "rails", "news", "money", "extras", "streets", "race", "feats", "plants", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "traffic", "input", "look", "size", "ui", "worlds", "sound", "maker"]:
+	for t: String in ["live"] if only == "live" else ["packages", "textures", "daylight", "weather", "drive", "small", "start", "enter", "jobs", "combat", "medics", "police", "search", "duty", "finds", "tank", "heli", "water", "poles", "props", "bikes", "places", "trade", "rules", "rails", "news", "money", "extras", "streets", "power", "race", "feats", "plants", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "traffic", "input", "look", "size", "ui", "worlds", "sound", "maker"]:
 		if only and t not in only.split(",") and t != "start": continue
 		var t0 := Time.get_ticks_msec()
 		var f := failed
@@ -902,6 +902,86 @@ func t_news() -> void:
 	a.dogs.append(d); Game.classic.on = true; Game.classic.health = 100.0
 	run(3.0)
 	ok(Game.classic.health < 100.0, "an angry dog bites", Game.classic.health)
+## Turf wars, a crew, endless work, a bank.
+func t_power() -> void:
+	await fresh()
+	var p := Game.player
+	var k := Game.classic
+	k.on = true
+	var w := Game.war
+	Game.jobs.state = "idle"; Game.jobs._cool = 1e9
+	var q: Dictionary = Game.jobs._walks.filter(func(o: Dictionary) -> bool: return Game.turf.at(Vector2(o.x, o.y)) != "" and o.h < 1.0)[0]
+	p.stand(q.x, q.y, q.h, 0.0)
+	var a := Game.turf.area(pt(p))
+	w.provoke(Game.turf.at(pt(p)), pt(p))
+	ok(w.on() and Game.jobs.job.kind == "war", "a war")
+	for i in 3:
+		w.update(10.0); w.update(10.0)
+		ok(w.fight.units.size() >= 3 and Game.jobs.target().label.length() > 5, "wave", w.fight.units.size())
+		for u: Classic.Unit in w.fight.units: k.others.erase(u)
+	w.update(0.1); w.update(0.1)
+	ok(not w.on() and Game.turf.taken.has(a) and Game.jobs.state == "idle" and Game.turf.at(pt(p)) == "", "won", Game.turf.taken)
+	var had := Game.money
+	Game.world.day += 1; w.update(0.1)
+	ok(Game.money == had + War.RENT, "rent")
+	ok(w.attack(), "they come back"); Game.jobs.fail("x")
+	ok(Game.turf.taken.is_empty() and not w.on(), "and take it")
+	# Crew.
+	Game.jobs.state = "idle"; Game.jobs._cool = 1e9; k.others.clear(); k.police.clear(); k.heat = 0.0
+	Game.money = 1000
+	ok(Game.crew.hire() and Game.money == 700, "hired")
+	var m := Game.crew.list[0]
+	var foe := k.add_gang("garage", m.unit.officer.x + 5.0, m.unit.officer.y, p.h, 0xff0000)
+	foe.awake = true
+	for i in 200: Game.crew.update(0.05); if foe not in k.others: break
+	ok(foe not in k.others or not Game.map.nav_clear(m.unit.officer.x, m.unit.officer.y, foe.officer.x, foe.officer.y), "they shoot")
+	k.others.erase(foe)
+	var c := Game.new_car("car", m.unit.officer.x, m.unit.officer.y + 1.5, p.h, 0.0, 0xffffff, -78)
+	p.enter(c); Game.crew.update(0.05)
+	ok(m.aboard and m.unit not in k.others, "they get in")
+	p.exit(false); Game.crew.update(0.05)
+	ok(not m.aboard and m.unit in k.others, "and out")
+	Game.money = 0; Game.world.day += 1; Game.crew.update(0.05)
+	ok(Game.crew.list.is_empty(), "no pay, no crew")
+	# Every kind of made-up mission can begin here.
+	k.others.clear(); k.police.clear(); k.heat = 0.0; p.stand(q.x, q.y, q.h, 0.0)
+	for kind: String in Endless.ASK:
+		for lvl: int in [0, 12]:
+			Game.endless.level = lvl; Game.jobs.state = "idle"
+			var got := false
+			for i in 4: got = got or Game.story.start(Game.endless.make(kind), true)
+			ok(got, "a mission: " + kind)
+			if got: Game.jobs.target(); Game.jobs.fail("x")
+			k.others.clear()
+	Game.jobs.state = "idle"
+	ok(Game.story.start(Game.endless.make("clear"), true), "one of them")
+	var lvl := Game.endless.level
+	while Game.jobs.state == "active" and Game.jobs.job.steps.size() > 1: Game.jobs.job.steps.pop_back()
+	for u in Game.story._foes: k.others.erase(u)
+	Game.story.update(0.1)
+	ok(Game.jobs.state == "idle" and Game.endless.level == lvl + 1 and not Game.story.done.has("endless"), "done, and harder next time")
+	# The bank.
+	var banks := Game.places.list.filter(func(o: Dictionary) -> bool: return o.kind == "bank")
+	ok(banks.size() > 0, "a bank")
+	var h := Game.heist
+	h.counter(banks[0]); Game.story.choose(0)
+	ok(h.bank == banks[0].id, "looked round")
+	for what: String in ["van", "tools"]:
+		Game.jobs.state = "idle"
+		if h._prep(what): Game.jobs.fail("x")
+		k.others.clear()
+	h.van = true; h.tools = true; Game.jobs.state = "idle"
+	p.stand(banks[0].x, banks[0].y, banks[0].h, 0.0)
+	ok(h.go(banks[0], false), "in")
+	Game.story.update(0.1)
+	for i in 70: Game.story.update(1.0)
+	ok(Game.jobs.job.steps[Game.jobs.job.i].type == "lose_heat" and Game.jobs.job.reward > 4000 and k.level() >= 3, "out, with", Game.jobs.job.get("reward"))
+	k.heat = 0.0; Game.story.update(0.1)
+	var s: Dictionary = Game.jobs.job.steps[Game.jobs.job.i]
+	had = Game.money
+	p.stand(s.x, s.y, s.h, 0.0); Game.story.update(0.1)
+	ok(Game.money > had + 4000 and Game.jobs.state == "idle", "divided", Game.money - had)
+	h.counter(banks[0]); ok(Game.story.asking.is_empty(), "nothing left in it")
 ## Closed streets, jams that spread.
 func t_streets() -> void:
 	await fresh()

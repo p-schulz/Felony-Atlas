@@ -171,6 +171,7 @@ func _run() -> Dictionary:
 # ---------- running ----------
 func target() -> Dictionary:
 	if state == "active":
+		if job.has("owner"): return job.owner.target()
 		if job.kind == "story": return Game.story.target()
 		if job.kind == "race": return Game.race.target()
 		if job.kind == "duty": return Game.duty.target()
@@ -202,7 +203,7 @@ func update(dt: float) -> void:
 	Game.story.update(dt)
 	Game.race.update(dt)
 	Game.duty.update(dt)
-	if state != "active" or job.kind in ["story", "race", "duty", "rampage", "defend"]: return
+	if state != "active" or job.kind in ["story", "race", "duty", "rampage", "defend"] or job.has("owner"): return
 	var s: Dictionary = job.steps[job.i]
 	var p := Game.player
 	var driving := p.mode == PlayerBody.CAR
@@ -233,8 +234,9 @@ func complete() -> void:
 	_end()
 func fail(reason: String) -> void:
 	if state != "active": return
-	Bus.banner.emit("Race lost" if job.kind == "race" else "Shift over" if job.kind == "duty" else "Business wrecked" if job.kind == "defend" else "Job failed", reason, "bad")
-	if job.kind == "race": Game.race.clear()
+	Bus.banner.emit("Race lost" if job.kind == "race" else "Shift over" if job.kind == "duty" else "Business wrecked" if job.kind == "defend" else "District lost" if job.kind == "war" and job.owner.fight.get("own", false) else "Turf war lost" if job.kind == "war" else "Job failed", reason, "bad")
+	if job.has("owner"): job.owner.lost()
+	elif job.kind == "race": Game.race.clear()
 	elif job.kind == "duty": Game.duty.clear()
 	elif job.kind == "defend": Game.trade.lost()
 	elif job.kind == "rampage": Game.finds.end(false); return

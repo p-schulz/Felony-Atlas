@@ -214,7 +214,7 @@ func start(options := {}) -> void:
 	Game.fx.clear()
 	coasting.clear(); Game.fading.clear(); Game.helis.clear(); Game.boats.clear()
 	if Game.classic: Game.witness.clear(); Game.blocks.clear(); Game.duty.clear()
-	Game.stunts.clear(); Game.finds.clear(); Game.cameras.clear(); Game.animals.clear(); Game.vans.clear(); Game.sights.clear(); Game.events.clear()
+	Game.stunts.clear(); Game.finds.clear(); Game.cameras.clear(); Game.animals.clear(); Game.vans.clear(); Game.sights.clear(); Game.events.clear(); Game.crew.clear()
 	Game.holdup.clear(); Game.holdup = Holdup.new(); Game.trade = Trade.new()
 	if Game.turf: Game.turf.clear()
 	Game.turf = null
@@ -225,6 +225,7 @@ func start(options := {}) -> void:
 	Game.route = Route.new()
 	Game.ride = Ride.new()
 	Game.news = News.new()
+	Game.war = War.new(); Game.crew = Crew.new(); Game.endless = Endless.new(); Game.heist = Heist.new()
 	Game.goods = Goods.new(); Game.fuel = Fuel.new()
 	Game.weapons.reset()
 	world.glow = s.get_value("glow"); world.retro = s.get_value("retro")
@@ -619,6 +620,7 @@ func use() -> void:
 	if Game.ride.on(): Game.ride.leave(); return
 	if p.mode == PlayerBody.FOOT:
 		var c := nearest_vehicle()
+		if c == null and Game.crew.use(): return
 		if c == null and Game.ride.near(): Game.ride.ask(Game.ride.near()); return
 		if c == null and Game.sights.use(): return
 		if c == null: Bus.note.emit("No vehicle within reach."); return

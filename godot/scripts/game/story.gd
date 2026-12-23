@@ -73,15 +73,19 @@ func standing() -> String:
 func pick_up() -> void:
 	var list := available() if Game.classic.on else [] as Array[Dictionary]
 	var wish := favour() if Game.classic.on else {}
-	if list.is_empty() and wish.is_empty(): Game.jobs.answer(); return
+	var more := Game.classic.on and Game.jobs.done >= 1
+	if list.is_empty() and wish.is_empty() and not more: Game.jobs.answer(); return
 	# The main story first, so that side missions cannot crowd it out.
 	var main := list.filter(func(m: Dictionary) -> bool: return not m.get("optional", false))
 	list = (main + list.filter(func(m: Dictionary) -> bool: return m.get("optional", false))).slice(0, 3)
 	var names: Array = list.map(func(m: Dictionary) -> String: return "%s: %s" % [tr(character(m.giver)[0]), tr(m.title)])
 	if wish: names.append(tr("Odd job for %s · standing %d of %d for \"%s\"") % [tr(data.factions[wish.f].name), rep[wish.f], int(wish.m.min[wish.f]), tr(wish.m.title)])
+	var m := {}
+	if more: m = Game.endless.make(); names.append("%s: %s" % [tr(character(m.giver)[0]), tr(m.title)] + " · " + Game.money_text(m.reward))
 	names.append("Odd jobs")
 	ask("Who is calling?", names, func(i: int) -> void:
 		if i < list.size(): start(list[i])
+		elif more and i == names.size() - 2: start(m)
 		else: Game.jobs.answer(wish.kind if wish and i == list.size() else ""), true)
 	asking.sub = standing()
 func ask(text: String, options: Array, pick: Callable, phone := false) -> void:
@@ -95,15 +99,16 @@ func choose(i: int) -> void:
 func move(by: int) -> void: asking.at = posmod(asking.at + by, asking.options.size())
 
 # ---------- missions ----------
-func start(m: Dictionary) -> bool:
+## now: without the phone.
+func start(m: Dictionary, now := false) -> bool:
 	var j := Game.jobs
-	if j.state != "ringing": return false
+	if j.state != "ringing" and not (now and j.state == "idle"): return false
 	j.job = { "kind": "story", "mission": m, "title": m.title, "who": m.giver, "steps": m.steps.duplicate(true), "i": 0, "time": 0.0, "limit": INF, "reward": int(m.reward), "outro": m.get("outro", []), "sets": m.get("sets", []).duplicate(), "rep": m.rep.duplicate() }
 	_drop = Vector3.ZERO
 	var first: Dictionary = j.job.steps[0]
 	if not _begin(first): j.job = {}; Bus.note.emit("The line went dead. Try again."); return false
 	j.count += 1; j.state = "active"
-	Bus.banner.emit(m.title, tr("Act %d · %s") % [m.act, tr(data.acts[int(m.act) - 1])], "")
+	Bus.banner.emit(m.title, tr(character(m.giver)[0]) if m.has("gen") else tr("Act %d · %s") % [m.act, tr(data.acts[int(m.act) - 1])], "")
 	_say(m.intro, first, true)
 	return true
 func _fill(t: String, s: Dictionary) -> String:
@@ -123,7 +128,8 @@ func _begin(s: Dictionary) -> bool:
 	match s.type:
 		"go", "deliver":
 			var road: bool = s.type == "deliver" or s.get("road", false)
-			if near[0] == 0 and _drop != Vector3.ZERO: s.x = _drop.x; s.y = _drop.y; s.h = _drop.z
+			if s.has("fixed"): s.x = s.fixed.x; s.y = s.fixed.y; s.h = s.fixed.h
+			elif near[0] == 0 and _drop != Vector3.ZERO: s.x = _drop.x; s.y = _drop.y; s.h = _drop.z
 			else:
 				var q := j._pick(j._lanes if road else j._walks, p.x, p.y, near[0], near[1])
 				if q.is_empty(): return false
@@ -143,6 +149,7 @@ func _begin(s: Dictionary) -> bool:
 				if q.is_empty(): return false
 				s.x = q.x; s.y = q.y; s.h = q.h
 			_gang(s, int(s.n), s.x, s.y, s.h, 14.0)
+		"hold": s.x = s.fixed.x; s.y = s.fixed.y; s.h = s.fixed.h; s.in = 0.0; s.off = 0.0; s.got = 0.0
 		"survive": s.time = 0.0; s.left = int(s.n)
 		"chase":
 			var q := j._pick(j._lanes, p.x, p.y, near[0], near[1])
@@ -213,6 +220,7 @@ func target() -> Dictionary:
 				var d := Vector2(u.officer.x - Game.player.x, u.officer.y - Game.player.y).length() if u.officer else INF
 				if d < best: best = d; out.x = u.officer.x; out.y = u.officer.y; out.h = u.officer.h
 			if s.type == "survive": out.label = "%s · %d s" % [label, maxi(0, ceili(s.secs - s.t))]; if best == INF: out.x = Game.player.x; out.y = Game.player.y; out.h = Game.player.h
+		"hold": out.label = "%s · %d %% · %s" % [label, roundi(minf(1.0, s.in / s.secs) * 100.0), Game.money_text(roundi(s.got / 10.0) * 10)]
 		"lose_heat", "choice": out.x = Game.player.x; out.y = Game.player.y; out.h = Game.player.h; out.hidden = true
 	if s.type in ["go", "deliver", "steal"]: out.label += " · " + Game.jobs.place_name(out.x, out.y)
 	return out
@@ -259,6 +267,17 @@ func update(dt: float) -> void:
 			_tail = _tail + dt if Vector2(c.x - p.x, c.y - p.y).length() > 300.0 else 0.0
 			if _tail > 15.0: j.fail("They got away."); return
 			if c.wreck: ok = true
+		"hold":
+			var inside: bool = here < s.r and p.mode == PlayerBody.FOOT
+			var before: float = s.in
+			if inside: s.in += dt; s.got += s.pay * dt; s.off = 0.0
+			else: s.off += dt
+			if int(before) != int(s.in): Game.fx.sparks(s.x, s.y, s.h + 0.9, 8, 3.0); if int(s.in) % 3 == 0: Game.sound.play("hit_metal", s.x, s.y, s.h + 1.0, -9.0, 0.7)
+			if s.in / s.secs >= s.alarm and not s.has("rang"): s.rang = true; k.crime("robbery", s.x, s.y); k.heat = maxf(k.heat, 2.4); k.seen = 0.0; Bus.note.emit("The alarm.")
+			if s.has("rang") and inside: k.heat = maxf(k.heat, lerpf(2.4, s.peak, clampf(s.in / s.secs, 0.0, 1.0))); k.known = Vector2(p.x, p.y); k.seen = minf(k.seen, 2.0)
+			if s.off > 6.0 and s.in < s.least: j.fail("You left without anything."); return
+			ok = s.in >= s.secs or s.in >= s.least and s.off > 1.5
+			if ok: j.job.reward += roundi(s.got / 10.0) * 10
 		"lose_heat": ok = k.heat < 1.0
 		"choice":
 			if asking.is_empty():
@@ -290,7 +309,7 @@ func _complete() -> void:
 	var j := Game.jobs
 	var job := j.job
 	var m: Dictionary = job.mission
-	done[m.id] = true
+	if not m.has("gen"): done[m.id] = true
 	for f: String in job.sets: done[f] = true
 	var words: Array[String] = []
 	for f: String in job.rep:
@@ -304,6 +323,7 @@ func _complete() -> void:
 	Game.feats.note("job"); Game.feats.note("mission")
 	Bus.banner.emit("Mission complete", "+%s   %s" % [Game.money_text(job.reward), " · ".join(words)], "good")
 	_say(job.outro, job.steps[job.i], true)
+	if m.has("then"): (m.then as Callable).call()
 	_save()
 	clear(); j._end()
 ## Called when a mission fails; what it brought into the city leaves again.
