@@ -42,6 +42,7 @@ texture sheets in two sizes plus `surfaces.json`, which says what each material 
 
 ```bash
 python3 tools/paint-textures.py
+python3 tools/paint-leaves.py            # the twigs of the trees
 ```
 
 Vehicles, clothes, signs, props and decals come from the painters of the web edition. This needs Node 22 and Playwright

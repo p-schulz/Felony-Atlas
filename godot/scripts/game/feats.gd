@@ -1,0 +1,169 @@
+class_name Feats
+## Achievements, and the cheat each of them unlocks. They belong to the player, not to a world:
+## user://achievements.cfg. The game reports what happens with note(); cheats are asked for with
+## on() where they matter.
+
+const PATH := "user://achievements.cfg"
+## name, how to get it, how often it takes, the cheat.
+const LIST := {
+	"crash": { "name": "Objects in the rear view mirror...", "how": "Crash a car.", "cheat": "heavy" },
+	"job": { "name": "Employee of the month (of one)", "how": "Finish your first job.", "cheat": "punch" },
+	"arrest": { "name": "Smile for the camera", "how": "Get arrested.", "cheat": "money" },
+	"scooter": { "name": "Right of way", "how": "Get run over by an e-scooter.", "cheat": "space" },
+	"roof": { "name": "I can see my house from here", "how": "Stand 15 m above the street.", "cheat": "jump" },
+	"hospital": { "name": "Frequent flyer card", "how": "Wake up from the hospital 3 times.", "goal": 3, "cheat": "skin" },
+	"tank": { "name": "Borrowed, not stolen", "how": "Take the tank.", "cheat": "ammo" },
+	"race": { "name": "Nobody closed the road", "how": "Win a street race.", "cheat": "nitro" },
+	"props": { "name": "Urban planning", "how": "Flatten 50 lamp posts, signs and benches.", "goal": 50, "cheat": "ice" },
+	"wrecks": { "name": "Insurance is a state of mind", "how": "10 vehicles go up in smoke around you.", "goal": 10, "cheat": "cover" },
+	"heat": { "name": "Popular with the wrong people", "how": "Reach heat 5.", "cheat": "police" },
+	"people": { "name": "People person", "how": "50 people are knocked down around you.", "goal": 50, "cheat": "slow" },
+	"mission": { "name": "On first-name terms", "how": "Finish 5 story missions.", "goal": 5, "cheat": "weapons" },
+	"speed": { "name": "Officially a photo", "how": "Drive 120 km/h.", "cheat": "rails" },
+	"road": { "name": "Sunday driver", "how": "Drive 10 km.", "goal": 10, "cheat": "tank" },
+	"rich": { "name": "Retirement plan", "how": "Own $10,000 at once.", "cheat": "health" },
+	"house": { "name": "Registered address", "how": "Buy a safe house.", "cheat": "clock" },
+	"badge": { "name": "Company car", "how": "Drive off in a police car.", "cheat": "wanted" },
+	"escape": { "name": "What heat?", "how": "Lose the police from heat 3 or more.", "cheat": "sprint" },
+	"shots": { "name": "Warning shots", "how": "Fire 500 shots.", "goal": 500, "cheat": "boom" },
+	"chain": { "name": "Domino theory", "how": "3 vehicles explode within 10 seconds.", "cheat": "cars" },
+	"all": { "name": "Nothing left to do", "how": "Get all the other achievements.", "cheat": "quake" },
+}
+## once: does something at the press of a button instead of being on or off.
+## armed: only with classic mode, which has the weapons, the police and the damage.
+const CHEATS := {
+	"heavy": { "name": "Heavy car", "what": "Your vehicle weighs as much as a tank. The others notice." },
+	"punch": { "name": "Super punch", "what": "Fists and bat send people flying. Down the street." },
+	"money": { "name": "Money", "what": "$1,000. Nobody asks where from.", "once": true },
+	"space": { "name": "Personal space", "what": "Pedestrians keep well away from you." },
+	"jump": { "name": "Super jump", "what": "Jump onto low roofs. Landing does not hurt." },
+	"skin": { "name": "No damage", "what": "Nothing hurts you." },
+	"ammo": { "name": "Infinite ammo", "what": "Ammunition without end." },
+	"nitro": { "name": "Nitro", "what": "Twice the engine. The same brakes." },
+	"ice": { "name": "Slippery roads", "what": "Your tyres have given up." },
+	"cover": { "name": "Indestructible vehicle", "what": "Your vehicle takes no damage." },
+	"police": { "name": "Never wanted", "what": "The police have other things to do." },
+	"slow": { "name": "Slow motion", "what": "Half the speed, twice the drama." },
+	"weapons": { "name": "All weapons", "what": "Every weapon there is.", "once": true, "armed": true },
+	"rails": { "name": "Perfect grip", "what": "Corners like on rails." },
+	"tank": { "name": "Spawn a tank", "what": "It parks next to you. If there is room.", "once": true, "armed": true },
+	"health": { "name": "Health and armour", "what": "Both full.", "once": true, "armed": true },
+	"clock": { "name": "No time limits", "what": "The clock of a job stands still." },
+	"wanted": { "name": "More heat", "what": "One level more. You asked for it.", "once": true, "armed": true },
+	"sprint": { "name": "Super sprint", "what": "Faster than the bicycles." },
+	"boom": { "name": "Explosive bullets", "what": "Keep your distance." },
+	"cars": { "name": "Blow up all cars", "what": "All within 60 m. Move away first.", "once": true, "armed": true },
+	"quake": { "name": "Earthquake", "what": "Everyone around you falls over.", "once": true, "armed": true },
+}
+const HIGH := 15.0                 # m
+const FLIGHT := Vector2(26.0, 13.0)# m/s along and up: what a super punch does (a body does 30 at most)
+
+var done := {}                     # achievement -> true
+var progress := {}                 # achievement -> how often so far
+var active := {}                   # cheat -> true
+var _dirty := false
+var _look := 0.0
+var _t := 0.0
+var _bangs: Array[float] = []      # when vehicles exploded
+var _metres := 0.0
+var _worst := 0                    # the most heat since the police lost the player
+
+func on(cheat: String) -> bool: return active.has(cheat)
+func goal(id: String) -> int: return LIST[id].get("goal", 1)
+func unlocked(cheat: String) -> bool:
+	for id: String in LIST: if LIST[id].cheat == cheat: return done.has(id)
+	return false
+func _reach(id: String, n: int) -> void:
+	if done.has(id) or n <= progress.get(id, 0): return
+	progress[id] = mini(n, goal(id)); _dirty = true
+	if n < goal(id): return
+	done[id] = true
+	store()
+	Bus.achieved.emit(id)
+	if done.size() == LIST.size() - 1: _reach("all", 1)
+func note(id: String, n := 1) -> void:
+	_reach(id, progress.get(id, 0) + n)
+	if id != "wrecks": return
+	_bangs.append(_t)
+	while _bangs[0] < _t - 10.0: _bangs.pop_front()
+	if _bangs.size() >= 3: _reach("chain", 1)
+## What was already done in a world from before there were achievements.
+func credit() -> void:
+	var k := Game.classic.stats
+	for q: Array in [["job", Game.jobs.done], ["arrest", k.arrests], ["hospital", k.knockouts], ["wrecks", k.wrecks], ["people", k.knockdowns], ["mission", Game.story.told()]]: _reach(q[0], q[1])
+## Switches a cheat, or uses it. False: not now.
+func use(cheat: String) -> bool:
+	if not usable(cheat): return false
+	var p := Game.player
+	var k := Game.classic
+	match cheat:
+		"money": Game.money += 1000
+		"weapons": for id: String in Weapons.LIST: Game.weapons.give(id, 999)
+		"health": k.health = 100.0; k.armour = 100.0
+		"wanted": active.erase("police"); k.heat = minf(5.0, k.level() + 1.0); k.seen = 0.0
+		"tank": return k.deliver_tank()
+		"cars": for c in Game.boxes_near(p.x, p.y, 60.0, p.car): if not c.solid_only: k.damage(c, 1e5, "cheat")
+		"quake":
+			if Game.traffic: for q: PedBody in Game.traffic.peds_near(p.x, p.y, 40.0): k.knockdown(q, p.x, p.y, false, 0.8)
+		_:
+			if on(cheat): active.erase(cheat)
+			else: active[cheat] = true
+			store()
+	return true
+func usable(cheat: String) -> bool: return unlocked(cheat) and (not CHEATS[cheat].has("once") or Game.running) and (not CHEATS[cheat].has("armed") or Game.classic.on)
+
+## Once a frame, while the player's collisions are still known.
+func update(dt: float) -> void:
+	var p := Game.player
+	var k := Game.classic
+	if p.mode == PlayerBody.CAR and not p.car.is_two_wheeled():
+		for im: Dictionary in p.impacts: if not im.foot and im.speed > 4.0: note("crash")
+	_t += dt
+	if p.mode == PlayerBody.CAR:
+		_metres += p.speed() * dt
+		if _metres >= 1000.0: _metres -= 1000.0; note("road")
+		if p.speed() * 3.6 >= 120.0: note("speed")
+	_look -= dt
+	if _look > 0.0: return
+	_look = 0.5
+	if Game.money >= 10000: note("rich")
+	if k.on:
+		if k.level() >= 5: note("heat")
+		if p.mode == PlayerBody.CAR and p.car.police and p.speed() > 3.0: note("badge")
+		if k.frozen() or on("police"): _worst = 0
+		elif k.level() > 0: _worst = maxi(_worst, k.level())
+		elif _worst > 0:
+			if _worst >= 3: note("escape")
+			_worst = 0
+	if on("space") and Game.traffic: Game.traffic.scare(p.x, p.y, 16.0, 3.0)
+	if not done.has("roof") and p.mode == PlayerBody.FOOT and not p.air and not Game.tumble.active:
+		for i in 16:
+			var q := Vector2(p.x, p.y) + Vector2.from_angle(i * TAU / 8.0) * (12.0 if i < 8 else 25.0)
+			var g := Game.map.height(q.x, q.y, p.h - HIGH, 0.0)
+			if g <= p.h - HIGH: note("roof"); return       # (not a number: outside the map)
+
+## Super punch: the one who was hit last leaves.
+func launch(from: Vector2) -> void:
+	var d: Dictionary = Game.classic.downed.back()
+	var q: PedBody = d.ped
+	var u := (Vector2(q.x, q.y) - from).normalized()
+	if u == Vector2.ZERO: u = Vector2.from_angle(Game.player.yaw)
+	q.go_limp(Vector3(u.x * FLIGHT.x, u.y * FLIGHT.x, FLIGHT.y), Vector3(u.x * 3.0, u.y * 3.0, 0.0), 1.4)
+
+func restore() -> void:
+	done.clear(); progress.clear(); active.clear(); _dirty = false
+	var cfg := ConfigFile.new()
+	if Settings.volatile or cfg.load(PATH) != OK: return
+	for id: String in LIST:
+		var n: Variant = cfg.get_value("progress", id, 0)
+		if n is int and n > 0: progress[id] = mini(n, goal(id)); if n >= goal(id): done[id] = true
+	for c: String in CHEATS: if cfg.get_value("cheats", c, false) is bool and cfg.get_value("cheats", c, false) and unlocked(c) and not CHEATS[c].has("once"): active[c] = true
+func store() -> void:
+	_dirty = false
+	if Settings.volatile: return
+	var cfg := ConfigFile.new()
+	for id: String in progress: cfg.set_value("progress", id, progress[id])
+	for c: String in active: cfg.set_value("cheats", c, true)
+	cfg.save(PATH)
+## Counts are kept along with the world.
+func store_later() -> void: if _dirty: store()

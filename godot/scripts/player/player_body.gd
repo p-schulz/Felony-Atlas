@@ -72,9 +72,10 @@ func body() -> CarBody:
 	b.place(x, y, h, yaw)
 	return b
 
+func _cheats(id: String) -> bool: return self == Game.player and Game.feats.on(id)
 func jump() -> bool:
 	if mode != FOOT or air: return false
-	air = true; vz = JUMP; fall_top = h
+	air = true; vz = JUMP * (1.9 if _cheats("jump") else 1.0); fall_top = h
 	return true
 
 func update(dt: float, keys: Intent, others: Array[CarBody]) -> void:
@@ -93,7 +94,7 @@ func _walk(dt: float, keys: Intent, others: Array[CarBody]) -> void:
 		yaw += e if keys.snap else signf(e) * minf(absf(e), 10.0 * dt)
 	else: yaw += (float(keys.left) - float(keys.right)) * TURN * dt
 	var moving := keys.move != Vector2.ZERO
-	var target := (RUN if keys.run else WALK) if moving or keys.up else (-BACK if keys.down else 0.0)
+	var target := (RUN if keys.run else WALK) * (2.2 if _cheats("sprint") else 1.0) if moving or keys.up else (-BACK if keys.down else 0.0)
 	v = move_toward(v, target, (3.0 if air else 12.0) * dt)
 	if moving: _walk_dir = keys.move.angle()
 	elif keys.up or keys.down or absf(v) < 0.05: _walk_dir = NAN
@@ -151,8 +152,12 @@ func _drive(dt: float, keys: Intent, others: Array[CarBody]) -> void:
 	var fwd0 := fwd
 	var brake: float = s.brake
 	# Throttle, brake and reverse.
+	var nitro := _cheats("nitro")
+	var power: float = s.acc * (2.2 if nitro else 1.0)
+	var vmax: float = s.vmax * (1.5 if nitro else 1.0)
+	var grip: float = s.grip * (0.12 if _cheats("ice") else 3.0 if _cheats("rails") else 1.0)
 	var acc := 0.0
-	if keys.up: acc = (brake * (1.0 - 0.3 * wet) if fwd < -0.5 else s.acc * (1.0 - maxf(0.0, fwd) / s.vmax)) * keys.gas
+	if keys.up: acc = (brake * (1.0 - 0.3 * wet) if fwd < -0.5 else power * (1.0 - maxf(0.0, fwd) / vmax)) * keys.gas
 	elif keys.down: acc = (-brake * (1.0 - 0.3 * wet) if fwd > 0.5 else -s.acc * 0.6 * (1.0 + fwd / s.rev)) * keys.gas_down
 	fwd += acc * dt
 	fwd -= fwd * (0.02 + (0.0 if keys.up or keys.down else 0.35)) * dt      # drag and engine braking
@@ -169,7 +174,7 @@ func _drive(dt: float, keys: Intent, others: Array[CarBody]) -> void:
 		var base: float = s.wheelbase * lerpf(Game.size, 1.0, minf(1.0, absf(fwd) / 15.0))
 		yaw_rate = fwd * tan(steer) / base * (1.5 if keys.brake else 1.0)
 	yaw += yaw_rate * dt
-	lat *= exp(-(1.2 if keys.brake else s.grip * (1.0 - 0.45 * wet)) * dt)
+	lat *= exp(-(1.2 if keys.brake else grip * (1.0 - 0.45 * wet)) * dt)
 	lat += -yaw_rate * fwd * dt * (0.35 if keys.brake else 0.05 + 0.07 * wet)   # a little slide out of the curve
 	hx = cos(yaw); hy = sin(yaw)
 	vx = fwd * hx - lat * hy

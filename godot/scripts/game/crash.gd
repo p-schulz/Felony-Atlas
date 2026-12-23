@@ -21,7 +21,7 @@ var drivers := {}                  # CarBody -> the PlayerBody that moves it
 var _of := {}                      # CarBody -> Moving
 var _shunted: Array[Dictionary] = []
 
-static func mass(c: CarBody) -> float: return MASS.get(c.type, 1400.0)
+static func mass(c: CarBody) -> float: return MASS.tank if c == Game.player.car and Game.feats.on("heavy") else MASS.get(c.type, 1400.0)
 static func inertia(c: CarBody) -> float: return mass(c) * (c.L * c.L + c.W * c.W) / 12.0
 ## x, y: velocity, z: spin.
 func motion(c: CarBody) -> Vector3:

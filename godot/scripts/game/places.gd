@@ -294,7 +294,7 @@ func _house(q: Dictionary) -> void:
 	if not owned.has(q.id):
 		_ask(title(q), [[tr("Buy it") + " · " + price(q.price), func() -> void:
 			if not pay(q.price): return
-			owned[q.id] = true
+			owned[q.id] = true; Game.feats.note("house")
 			Bus.banner.emit(tr("Yours"), tr("Sleep here, and wake up here after bad days"), "good")]] as Array[Array], tr("A bed, a door that locks. You wake up here instead of at the booth."))
 		return
 	var o: Array[Array] = []

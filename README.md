@@ -59,6 +59,8 @@ it. The streets, houses, trams and trees are the real ones. It starts in Stuttga
 - **Street races.** Three rivals, nobody closed the road. Bicycles are allowed. That's on you.
 - **Breakable street furniture.** Benches, bins, food stands, bus shelters. If it's on the pavement, it's optional.
 - **Lit windows have rooms behind them.** With tenants who go to bed at some point. You can't go in. It's just nice to know.
+- **Achievements.** 22 of them. Each one unlocks a cheat, so crime does pay, eventually. [The list](docs/achievements.md), if you like spoilers.
+- **Trees with leaves.** And branches. Nine kinds. They lose them in autumn if you tell them to.
 - **A camera that turns with you.** Press F. You can see yourself between tall houses now. So can the police.
 - **Roads too narrow?** Shrink all cars and people to as little as half their size. We don't judge.
 - **English and German.** Es gibt keine Ausrede.

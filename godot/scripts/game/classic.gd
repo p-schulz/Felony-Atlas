@@ -73,7 +73,7 @@ static func hp_of(c: CarBody) -> float:
 func level() -> int: return clampi(floori(heat), 0, 5)
 func frozen() -> bool: return down != ""
 ## The clock slows down at the moment of a wasted or busted.
-func pace() -> float: return minf(1.0, 0.3 + 0.7 * _down_t) if frozen() and Comic.enabled() else 1.0
+func pace() -> float: return minf(1.0, 0.3 + 0.7 * _down_t) if frozen() and Comic.enabled() else (0.45 if Game.feats.on("slow") else 1.0)
 
 func set_enabled(value: bool) -> bool:
 	var p := Game.player
@@ -102,7 +102,7 @@ func _witnessed(x: float, y: float) -> bool:
 		if Vector2(u.car.x - x, u.car.y - y).length() < WITNESS or (u.officer and Vector2(u.officer.x - x, u.officer.y - y).length() < WITNESS): return true
 	return false
 func crime(kind: String, x: float, y: float) -> void:
-	if not on: return
+	if not on or Game.feats.on("police"): return
 	var base: float = CRIMES.get(kind, 0.3)
 	var saw := _witnessed(x, y)
 	var before := level()
@@ -318,6 +318,7 @@ func _run_car(u: Unit, dt: float, keys: Intent) -> void:
 ## cause: "shot", "blast", "impact" or "self". Shooting or blowing up police is a crime.
 func damage(c: CarBody, amount: float, cause := "shot") -> void:
 	if c == null or c.wreck or c.rail or amount <= 0.0: return
+	if c == Game.player.car and Game.feats.on("cover"): return
 	hp_of(c)
 	c.hp -= amount
 	if (cause == "shot" or cause == "blast") and c.police and _t - c.crime_at > 3.0: c.crime_at = _t; crime("police", c.x, c.y)
@@ -362,7 +363,7 @@ func _wreck(c: CarBody) -> void:
 			if u.officer: knockdown(u.officer, c.x, c.y, true)
 	c.curb = false; c.loose = true; c.smoke = WRECK_BURNS
 	smoking.append(c)
-	stats.wrecks += 1
+	stats.wrecks += 1; Game.feats.note("wrecks")
 	Game.fx.explosion(c.x, c.y, c.h, 1.6 if c.type == "tank" else 1.0)
 	blast(c.x, c.y, c.h, 6.0, 280.0, c)
 func blast(x: float, y: float, h: float, r: float, dmg: float, source: CarBody) -> void:
@@ -393,7 +394,7 @@ func blast(x: float, y: float, h: float, r: float, dmg: float, source: CarBody) 
 		if d < r and absf(p.h - h) < r: hurt_player(75.0 * (1.0 - d / r), Vector2(x, y), 1.4)
 var _blow := Vector3.ZERO          # what knocked the player over: from x, y, power
 func hurt_player(n: float, from := Vector2.INF, power := 0.6) -> void:
-	if not on or frozen() or n <= 0.0: return
+	if not on or frozen() or n <= 0.0 or Game.feats.on("skin"): return
 	_blow = Vector3(from.x, from.y, power) if from != Vector2.INF else Vector3(Game.player.x - 1.0, Game.player.y, 0.3)
 	var soak := minf(armour, n * 0.7)
 	armour -= soak; n -= soak
@@ -416,7 +417,7 @@ func knockdown(q: PedBody, fx: float, fy: float, officer := false, power := 1.0,
 	o.place(x, y, q.h, q.yaw)
 	if q.ride == 3: Game.leave_scooter(q, x, y, u * minf(power, 2.0) * 3.0)
 	_limp(o, u, power, at_h, burning)
-	stats.knockdowns += 1
+	stats.knockdowns += 1; Game.feats.note("people")
 	if not officer: Game.medics.died(downed.back())
 	Game.sound.play("body", x, y, q.h + 0.5, -4.0 + 2.0 * power)
 	return true
@@ -514,11 +515,26 @@ func _place_tank() -> void:
 				tank.lights_off = true; tank.where = kind; tank.hp = HP.tank
 				Game.parked.add(tank)
 				return
+## A cheat: the tank stands next to the player. False: there is no room.
+func deliver_tank() -> bool:
+	var p := Game.player
+	if tank and p.car == tank: return false
+	for r: float in [6.0, 9.0, 13.0, 18.0]: for a in 12:
+		var q := Vector2(p.x, p.y) + Vector2.from_angle(p.yaw + a * TAU / 12.0) * r
+		for yaw: float in [p.yaw, p.yaw + PI / 2]:
+			var h := _tank_fits(q.x, q.y, yaw)
+			if is_nan(h) or absf(h - p.h) > 1.5 or not Game.boxes_near(q.x, q.y, 6.0, null).is_empty(): continue
+			if tank: Game.parked.erase(tank)
+			tank = Game.new_car("tank", q.x, q.y, h, yaw, 0x66744a, -9000)
+			tank.lights_off = true; tank.where = "cheat"; tank.hp = HP.tank
+			Game.parked.add(tank)
+			return true
+	return false
 ## The player took a vehicle.
 func entered(c: CarBody, from_traffic: bool) -> void:
 	c.siren = false
 	if not on: return
-	if c == tank: heat = maxf(heat, 3.0); seen = 0.0; Bus.say("tipster", "That's army property. They'll send everything they have.", true)
+	if c == tank: Game.feats.note("tank"); heat = maxf(heat, 3.0); seen = 0.0; Bus.say("tipster", "That's army property. They'll send everything they have.", true)
 	elif from_traffic: crime("carjack", c.x, c.y)
 	elif c.police: crime("police", c.x, c.y)
 	elif c.ambulance: crime("carjack", c.x, c.y)
@@ -541,6 +557,7 @@ func bust(kind: String) -> void:
 	Game.money -= fine
 	down = kind; _down_t = 0.0
 	stats["arrests" if arrest else "knockouts"] += 1
+	Game.feats.note("arrest" if arrest else "hospital")
 	Game.jobs.fail("You were arrested." if arrest else "You were knocked out.")
 	Bus.banner.emit("Busted" if arrest else "Wasted", ("%s %s" % [tr("Fine" if arrest else "Hospital bill"), Game.money_text(fine)]) if fine else "", "busted" if arrest else "wasted")
 func _respawn() -> void:
@@ -581,7 +598,7 @@ func update(dt: float) -> void:
 		burning.erase(c)
 		var inside := driving and p.car == c
 		_wreck(c)
-		if inside and p.car == c: bust("knockout")
+		if inside and p.car == c and not Game.feats.on("skin"): bust("knockout")
 	for c: CarBody in smoking.duplicate():
 		c.smoke -= dt
 		# It burns out: less and less fire, then only smoke.
@@ -614,10 +631,11 @@ func update(dt: float) -> void:
 		if ref and not ref.rail:
 			damage(ref, maxf(60.0, dmg * 4.0) if in_tank else dmg, "impact")
 			if im.speed > 6.0 and p.speed() > 5.0: crime("ram", ref.x, ref.y)
-	if p.landed > 4.0: hurt_player((p.landed - 4.0) * 11.0)
+	if p.landed > 4.0 and not Game.feats.on("jump"): hurt_player((p.landed - 4.0) * 11.0)
 	hurt += dt
 	if hurt > 8.0: health = minf(100.0, health + dt * 2.0)
 	if p.car and p.car.type == "tank": p.car.turret_yaw = wrapf(p.car.turret_yaw + turret * 1.6 * dt, -PI, PI)
+	if Game.feats.on("police"): heat = 0.0
 	_update_police(dt)
 	_update_others(dt)
 	# Heat cools down when nobody has seen the player for a while.

@@ -95,6 +95,8 @@ public:
 	// the ground below it, with the way out of the wall.
 	godot::Array signs() const { return shop_signs; }
 
+	godot::PackedFloat32Array take_shrubs();
+
 	// Streets.
 	int lane_count() const { return int(d.lanes.size()); }
 	int near_lane(double x, double y, double r, bool named) const { return d.near_lane(x, y, r, named); }
@@ -120,6 +122,8 @@ private:
 	Json json_objects, json_traffic;
 	Tile decode(const godot::PackedByteArray &glb) const;
 	void merge(Tile &t);
+	void find_shrubs(const MeshPart &p);
+	std::vector<float> shrubs;
 	void cut(int feature, const godot::Vector3 &hole, const std::function<bool(double, double)> &take, Soup &out);
 	godot::Array shop_signs;
 	int verge_n = 0;

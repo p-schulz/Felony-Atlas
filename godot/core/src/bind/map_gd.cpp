@@ -1,7 +1,9 @@
 #include "map_gd.h"
 #include <godot_cpp/core/class_db.hpp>
 #include <array>
+#include <algorithm>
 #include <cstring>
+#include <map>
 #include <unordered_set>
 
 using namespace godot;
@@ -33,10 +35,34 @@ void OsmMap::set_materials(const Dictionary &m, const Dictionary &g) {
 static constexpr uint8_t RAISED = 4, SHOP = 8, BAND = 16;
 static constexpr uint8_t TREAD = 4;                  // the same bit for steel stairs
 
+// The generator draws plain trees; the city grows better ones in their places (OsmPlants).
+static bool plain_tree(const MeshPart &p) { return p.group == "vegetation" && (p.material == "trunk" || p.material == "foliage" || p.material == "foliage_conifer"); }
+// Trees are listed in the package, shrubs are not: each has one point at its bottom where the
+// faces of the lowest ring meet, exactly above its place.
+void OsmMap::find_shrubs(const MeshPart &p) {
+	std::map<std::array<int, 3>, std::array<double, 3>> found;      // faces, height of the ring, its radius
+	for (size_t t = 0; t + 2 < p.idx.size(); t += 3) {
+		const float *q[3];
+		for (int k = 0; k < 3; k++) q[k] = &p.pos[p.idx[t + k] * 3];
+		std::sort(q, q + 3, [](const float *a, const float *b) { return a[1] < b[1]; });
+		if (q[1][1] - q[0][1] < 0.05f || q[2][1] - q[1][1] > 0.02f) continue;
+		auto &f = found[{ int(std::lround(q[0][0] * 100)), int(std::lround(q[0][1] * 100)), int(std::lround(q[0][2] * 100)) }];
+		f[0] += 1; f[1] = q[1][1]; f[2] += std::hypot(q[1][0] - q[0][0], q[1][2] - q[0][2]);
+	}
+	for (const auto &[at, f] : found) if (f[0] >= 3) {
+		// (see tree() in gen/landscape.cpp: the ring is at 0.45 H, 0.92 R)
+		const double low = at[1] / 100.0, H = (f[1] - low + 0.1) / 0.45, R = f[2] / f[0] / 0.92;
+		if (H < 2.6) shrubs.insert(shrubs.end(), { float(at[0] / 100.0), float(-at[2] / 100.0), float(low - 0.1), float(H), float(R) });
+	}
+}
+// x, y, h, H, R per shrub.
+PackedFloat32Array OsmMap::take_shrubs() { PackedFloat32Array r; for (const float v : shrubs) r.push_back(v); shrubs = {}; return r; }
+
 // What a tile leaves in the map as a whole; in the order of the tiles.
 void OsmMap::merge(Tile &T) {
 	for (const MeshPart &p : T.parts) {
 		d.add_props(p);
+		if (p.material == "foliage") find_shrubs(p);
 		if (p.material.compare(0, 5, "neon_") == 0) {
 			// neon_WORD_colour, with ~xx for what is no letter or digit.
 			std::string word;
@@ -146,6 +172,7 @@ OsmMap::Tile OsmMap::decode(const PackedByteArray &glb) const {
 	ERR_FAIL_COND_V_MSG(!read_glb(glb.ptr(), size_t(glb.size()), parts, &err), T, String("Map tile: ") + err.c_str());
 	struct Batch { std::vector<const MeshPart *> parts; size_t verts = 0, idx = 0; } batch[3][3];
 	for (const MeshPart &p : parts) {
+		if (plain_tree(p)) continue;
 		const int cls = p.group == "vegetation" ? 2 : one_of(p.group, { "building", "stairs", "bridge", "wall", "fence", "guard_rail", "pole", "street_light", "traffic_sign", "furniture", "signage", "car", "bicycle", "prop" }) ? 0 : 1;
 		const auto it = looks.find(p.material);
 		Batch &b = batch[cls][it == looks.end() ? 0 : it->second.pass];
@@ -537,6 +564,7 @@ void OsmMap::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("near_lane", "x", "y", "r", "named"), &OsmMap::near_lane, DEFVAL(false));
 	ClassDB::bind_method(D_METHOD("lane", "index"), &OsmMap::lane);
 	ClassDB::bind_method(D_METHOD("signs"), &OsmMap::signs);
+	ClassDB::bind_method(D_METHOD("take_shrubs"), &OsmMap::take_shrubs);
 	ClassDB::bind_method(D_METHOD("walk_nodes"), &OsmMap::walk_nodes);
 	ClassDB::bind_method(D_METHOD("head_count"), &OsmMap::head_count);
 }

@@ -1,0 +1,37 @@
+# Achievements and cheats
+
+Each achievement unlocks one cheat. They belong to the player, not to a world
+(`user://achievements.cfg`), and are listed under ACHIEVEMENTS in both menus. The tables are in
+`godot/scripts/game/feats.gd`; this page follows them.
+
+| Achievement | How | Cheat | What it does | |
+|---|---|---|---|---|
+| Objects in the rear view mirror... | Crash a car. | **Heavy car** | Your vehicle weighs as much as a tank. The others notice. | on / off |
+| Employee of the month (of one) | Finish your first job. | **Super punch** | Fists and bat send people flying. Down the street. | on / off |
+| Smile for the camera | Get arrested. | **Money** | $1,000. Nobody asks where from. | once per press |
+| Right of way | Get run over by an e-scooter. | **Personal space** | Pedestrians keep well away from you. | on / off |
+| I can see my house from here | Stand 15 m above the street. | **Super jump** | Jump onto low roofs. Landing does not hurt. | on / off |
+| Frequent flyer card | Wake up from the hospital 3 times. | **No damage** | Nothing hurts you. | on / off |
+| Borrowed, not stolen | Take the tank. | **Infinite ammo** | Ammunition without end. | on / off |
+| Nobody closed the road | Win a street race. | **Nitro** | Twice the engine. The same brakes. | on / off |
+| Urban planning | Flatten 50 lamp posts, signs and benches. | **Slippery roads** | Your tyres have given up. | on / off |
+| Insurance is a state of mind | 10 vehicles go up in smoke around you. | **Indestructible vehicle** | Your vehicle takes no damage. | on / off |
+| Popular with the wrong people | Reach heat 5. | **Never wanted** | The police have other things to do. | on / off |
+| People person | 50 people are knocked down around you. | **Slow motion** | Half the speed, twice the drama. | on / off |
+| On first-name terms | Finish 5 story missions. | **All weapons** | Every weapon there is. | once per press |
+| Officially a photo | Drive 120 km/h. | **Perfect grip** | Corners like on rails. | on / off |
+| Sunday driver | Drive 10 km. | **Spawn a tank** | It parks next to you. If there is room. | once per press |
+| Retirement plan | Own $10,000 at once. | **Health and armour** | Both full. | once per press |
+| Registered address | Buy a safe house. | **No time limits** | The clock of a job stands still. | on / off |
+| Company car | Drive off in a police car. | **More heat** | One level more. You asked for it. | once per press |
+| What heat? | Lose the police from heat 3 or more. | **Super sprint** | Faster than the bicycles. | on / off |
+| Warning shots | Fire 500 shots. | **Explosive bullets** | Keep your distance. | on / off |
+| Domino theory | 3 vehicles explode within 10 seconds. | **Blow up all cars** | All within 60 m. Move away first. | once per press |
+| Nothing left to do | Get all the other achievements. | **Earthquake** | Everyone around you falls over. | once per press |
+
+Notes:
+
+- Cheats that need weapons, police or damage work with classic mode only.
+- Cheats apply to the player alone: police drivers get neither nitro nor slippery roads.
+- "Never wanted" and "More heat" exclude each other; the later one wins.
+- A world from before there were achievements is credited with its counts (jobs, arrests, wrecks and so on) when it is loaded.

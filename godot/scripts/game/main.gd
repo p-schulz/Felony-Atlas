@@ -77,6 +77,7 @@ func _ready() -> void:
 	world.lighting_changed.connect(func() -> void:
 		view.set_night(world.night)
 		_apply_screen())
+	Game.feats.restore()
 	menu.play.connect(play)
 	menu.play_world.connect(play_world)
 	menu.leave.connect(to_title)
@@ -141,7 +142,7 @@ func _menu_shown() -> void:
 	if not Game.running: return
 	touch.set_active(Game.touch and not over)
 	_aim_firing = false
-	if over: Input.mouse_mode = Input.MOUSE_MODE_VISIBLE; Game.save.write()
+	if over: Input.mouse_mode = Input.MOUSE_MODE_VISIBLE; Game.save.write(); Game.feats.store_later()
 	Game.sound.hush(over)
 	Game.radio.update(0.0, over)
 ## Leaves the city.
@@ -236,6 +237,8 @@ func start(options := {}) -> void:
 	spawn_car_near()
 	if s.get_value("classic") and not state.has("player"): Game.classic.set_enabled(true)
 	Game.save.restore(state)
+	hud.toast.clear()
+	Game.feats.credit()
 	set_camera(s.get_value("camera")); cam_turn = _turn_to; _climb = 0.0
 	view.view.build_signals(map)
 	for o: Control in [hud]: o.visible = true
@@ -338,7 +341,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		if digit > 0 and digit <= 9 and Game.story.asking: Game.story.choose(digit - 1)
 		elif digit >= 0 and digit <= 9: Game.weapons.select(Weapons.LIST.keys()[(digit + 9) % 10])
 func _notification(what: int) -> void:
-	if what in [NOTIFICATION_WM_CLOSE_REQUEST, NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT] and Game.save: Game.save.write()
+	if what in [NOTIFICATION_WM_CLOSE_REQUEST, NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT] and Game.save: Game.save.write(); Game.feats.store_later()
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST and is_node_ready(): _escape()
 	elif what == NOTIFICATION_APPLICATION_FOCUS_OUT: _aim_firing = false
 ## Escape, Start or Android's back button: into the menu, a page back, out of the game.
@@ -379,7 +382,7 @@ func _action(a: String) -> void:
 			if Game.story.asking: Game.story.move(by)
 			elif Game.classic.on: Game.weapons.next(by)
 		"shadows", "retro", "blood", "glow", "sound": _toggle(a)
-		"trees": for t in world._trees: t.visible = not t.visible
+		"trees": world.set_trees_visible(not world.trees_visible())
 		"zoom_in": _zoom(1.0 / 1.2)
 		"zoom_out": _zoom(1.2)
 		"skip": hud.dialog.skip()
@@ -403,6 +406,7 @@ func _setting_changed(key: String) -> void:
 		"size": Game.resize(v / 100.0); view.view.set_size(Game.size)
 		"lighting": world.set_lights(v)
 		"textures": world.mats.set_detail()
+		"leaves": if world.plants: world.plants.set_season(world.doy)
 		"traffic_radius":
 			if Game.traffic and v == 0: Game.traffic.set_focus(0, 0, 0, 0); Game.traffic.reseed()
 			Bus.note.emit(tr("Traffic simulated %d m around you") % v if v else "Traffic simulated on the whole map")
@@ -618,7 +622,7 @@ func _process(delta: float) -> void:
 	frame_ms = (Time.get_ticks_usec() - t0) / 1000.0
 	# The world saves itself: now and then, and when something was achieved.
 	_save_in -= delta
-	if _save_in <= 0.0 or Game.save.due: _save_in = SAVE_EVERY; Game.save.write()
+	if _save_in <= 0.0 or Game.save.due: _save_in = SAVE_EVERY; Game.save.write(); Game.feats.store_later()
 
 ## One frame of the game. input: null reads the devices (tests pass their own).
 func advance(dt: float, input: Intent) -> void:
@@ -662,10 +666,11 @@ func advance(dt: float, input: Intent) -> void:
 	Game.medics.update(dt)
 	Game.tumble.check_fall()
 	var dark := false
-	for f: Dictionary in Game.map.take_fallen(): Game.fx.topple(f); dark = dark or f.kind == "signal"
+	for f: Dictionary in Game.map.take_fallen(): Game.fx.topple(f); Game.feats.note("props"); dark = dark or f.kind == "signal"
 	if dark: view.view.build_signals(Game.map)
 	Game.fx.update(dt)
 	Game.sound.impacts(p)
+	Game.feats.update(dt)
 	for im: Dictionary in p.impacts: Game.fx.crash(im, p)
 	p.impacts.clear()
 	Game.jobs.update(dt)
@@ -729,6 +734,7 @@ func _camera(dt: float) -> void:
 		var back := Vector2.from_angle(cam_turn - PI / 2.0) * cos(a)
 		camera.look_at_from_position(at + Vector3(back.x, sin(a), -back.y) * cam_h * 0.987, at, Vector3.UP)
 	else: camera.look_at_from_position(at + Vector3(0, cam_h, 0.01), at, Vector3.FORWARD)
+	if world.plants: world.plants.show_player(World.to_godot(p.x, p.y, p.h + 0.8), true)
 	var j := hud.comic.shake * cam_h / 40.0
 	if j > 0.0: camera.position += Vector3(sin(Time.get_ticks_msec() * 0.071), 0.0, cos(Time.get_ticks_msec() * 0.053)) * j
 	world.focus = at

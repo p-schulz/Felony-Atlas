@@ -12,6 +12,7 @@ var surface: Dictionary            # pass name -> ShaderMaterial
 var puddle_levels: Array
 var neon_colors: Array[Color]
 var _wet: Array[ShaderMaterial] = []
+var _classes := {}                 # class -> colour in the semantic view
 
 static func shader(name: String, params := {}) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
@@ -74,6 +75,7 @@ func _init() -> void:
 	var n := 1
 	for g: String in sem:
 		groups[g] = n
+		_classes[g] = Vector3(sem[g][0], sem[g][1], sem[g][2])
 		pal.set_pixel(n, 0, Color(sem[g][0], sem[g][1], sem[g][2]))
 		n += 1
 	var common := { "looks": ImageTexture.create_from_image(img), "classes": ImageTexture.create_from_image(pal), "signs": texture("signs") }
@@ -81,6 +83,7 @@ func _init() -> void:
 		surface[p] = wet(shader({ "solid": "surface", "cut": "surface_cut", "blend": "surface_blend" }[p], common))
 	set_detail()
 
+func class_colour(g: String) -> Vector3: return _classes.get(g, Vector3.ONE * 0.2)
 ## Registers a material whose shader includes the weather.
 func wet(m: ShaderMaterial) -> ShaderMaterial:
 	m.set_shader_parameter("wx_noise", texture("noise"))

@@ -244,7 +244,23 @@ These were open. They are defaults, not verdicts; change them if you disagree.
 - On foot the mouse turns player and camera together, with the crosshair straight ahead; a free crosshair would turn the view for ever. Keys, stick and touch stay screen directions
   (`main.cam_turn`, also given to `gamepad.gd`, `touch.gd` and the minimap, which turns along with an N). Behind a vehicle the camera swings round by itself, on foot with a stick slowly.
 - **Never behind a house** (`main._over_roofs`): the camera rises until the line to the player clears the roofs, up to straight down. 402 places at the foot of tall Stuttgart houses: none hidden.
-  Trees, catwalks and roof stairs can still cover the player. In a browser the mouse is caught by the first click, as browsers want it.
+  Catwalks and roof stairs can still cover the player; crowns of trees open above them. In a browser the mouse is caught by the first click, as browsers want it.
+
+## Achievements and cheats
+
+- 22 achievements, each unlocks a cheat: the whole list is in [achievements.md](achievements.md). `scripts/game/feats.gd` holds both tables, the counts and the switches; the game calls
+  `Game.feats.note(id)` where something happens and asks `Game.feats.on(cheat)` where it matters. Kept in `user://achievements.cfg`, for all worlds together.
+- The card that slides in (`scripts/ui/toast.gd`) waits its turn and does not cover "Job done" or "Wasted". Menu pages ACHIEVEMENTS and CHEATS; what is still locked says how to get it.
+- Super punch goes past the usual limit of a blow (`Feats.launch`): 68 m down a free street in the test, against 3 m.
+
+## Trees
+
+- Nine kinds with trunk, limbs, twigs and leaves: linden, plane, birch, poplar, oak, cherry, spruce, pine and shrubs, three shapes each. `core/src/view/plants.cpp` grows the meshes when a
+  map loads, `scripts/world/plants.gd` stands them as instances (blocks of 96 m, a simpler mesh from 130 m on), `shaders/plant.gdshader` colours them, moves them in the wind and lays snow on them.
+  The twigs are `assets/textures/leaves.png`, painted by `tools/paint-leaves.py`: data (light, leaf, wood, cut-out), not colours.
+- The generator is unchanged. The game leaves out its plain trees and puts the new ones in the same places, so worlds made earlier have them too. The kind follows from needles, height,
+  width and place: a street has mostly one kind, a park a mix. The species tag of OpenStreetMap is not in the package and not used.
+- A crown opens where it would hide the player. LEAVES in the options: evergreen (default), or by season with blossom, autumn colours and bare branches.
 
 ## Not verified: needs a real machine
 
@@ -277,4 +293,4 @@ Everything is on the branch `claude/blissful-mendel-yly3xq`. Start with:
 godot --headless --path godot res://tests/tests.tscn
 ```
 
-It should end with `418 checks, 0 failed`. Then open the editor, press F5 and go through the list above.
+It should end with `464 checks, 0 failed`. Then open the editor, press F5 and go through the list above.

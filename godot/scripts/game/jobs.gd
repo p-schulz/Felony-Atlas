@@ -174,7 +174,7 @@ func update(dt: float) -> void:
 	var s: Dictionary = job.steps[job.i]
 	var p := Game.player
 	var driving := p.mode == PlayerBody.CAR
-	job.time += dt
+	if not Game.feats.on("clock"): job.time += dt
 	if job.kind == "car" and job.car.wreck: fail("The car is scrap. The client cancelled."); return
 	if job.time > job.limit: fail("Out of time."); return
 	var reached: bool
@@ -194,6 +194,7 @@ func complete() -> void:
 	if job.kind == "car": car_delivered.emit(job.car)
 	Game.money += job.reward
 	done += 1
+	Game.feats.note("job")
 	Bus.banner.emit("Job done", "+" + Game.money_text(job.reward), "good")
 	Game.story.odd_job(job.kind, true)
 	Bus.say(job.who, tr("%s %s is yours.") % [tr(THANKS[job.who]), Game.money_text(job.reward)], true)

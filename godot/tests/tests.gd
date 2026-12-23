@@ -25,7 +25,7 @@ func _ready() -> void:
 	main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	main.set_process(false)
-	for t: String in ["live"] if only == "live" else ["packages", "textures", "daylight", "weather", "drive", "small", "start", "enter", "jobs", "combat", "medics", "police", "tank", "poles", "props", "bikes", "places", "race", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "traffic", "input", "look", "size", "ui", "worlds", "sound", "maker"]:
+	for t: String in ["live"] if only == "live" else ["packages", "textures", "daylight", "weather", "drive", "small", "start", "enter", "jobs", "combat", "medics", "police", "tank", "poles", "props", "bikes", "places", "race", "feats", "plants", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "traffic", "input", "look", "size", "ui", "worlds", "sound", "maker"]:
 		if only and t not in only.split(",") and t != "start": continue
 		var t0 := Time.get_ticks_msec()
 		var f := failed
@@ -597,6 +597,112 @@ func t_textures() -> void:
 	ok(bad.is_empty(), "every material finds its layers", bad)
 
 ## Every text has a German one, and vehicles bend as they should.
+func t_plants() -> void:
+	await fresh()
+	var g: Plants = main.world.plants
+	var n := 0
+	for o: MultiMeshInstance3D in g.get_children(): n += o.multimesh.instance_count
+	ok(n >= main.world.objects.trees.size() / 7 * 2 and n > 0, "a tree at every place", [n / 2, main.world.objects.trees.size() / 7])
+	for k in 9:
+		var m := OsmPlants.mesh(k, 0, false)
+		var far := OsmPlants.mesh(k, 0, true)
+		var box := m.get_aabb()
+		var s := OsmPlants.size(k)
+		var tris := [m.surface_get_array_index_len(0) / 3, far.surface_get_array_index_len(0) / 3]
+		if absf(box.end.y / s.y - 1.0) > 0.2 or box.size.x > s.x * 2.9 or tris[0] > 2200 or tris[1] > 450: ok(false, "kind %d" % k, [box, s, tris])
+		if k in [0, 6]: print("  plant %d: %d triangles, %d from afar" % [k, tris[0], tris[1]])
+	ok(OsmPlants.mesh(4, 1, false).get_aabb() == OsmPlants.mesh(4, 1, false).get_aabb(), "the same again")
+func t_feats() -> void:
+	Game.feats.restore()
+	await fresh()
+	var f := Game.feats
+	var p := Game.player
+	var k := Game.classic
+	var seen: Array[String] = []
+	var listen := func(id: String) -> void: seen.append(id)
+	Bus.achieved.connect(listen)
+	ok(Feats.LIST.values().map(func(q: Dictionary) -> String: return q.cheat).all(func(c: String) -> bool: return Feats.CHEATS.has(c)) and Feats.LIST.size() == Feats.CHEATS.size(), "a cheat for each achievement")
+	ok(not f.use("punch") and not f.on("punch"), "locked at first")
+	# The first crash in a car.
+	var c := Game.new_car("car", p.x, p.y, p.h, 0.0, 0xffffff, -78)
+	p.enter(c)
+	p.impacts.append({ "ref": null, "speed": 9.0, "foot": false, "pole": false })
+	f.update(0.02); f.update(0.02)
+	p.impacts.clear()
+	ok(seen == ["crash"], "objects in the rear view mirror", seen)
+	var light := Crash.mass(c)
+	ok(f.use("heavy") and Crash.mass(c) > light * 20.0, "heavy metal", Crash.mass(c))
+	p.stand(p.x, p.y, p.h, 0.0)
+	# How far a punch carries, without and with the cheat.
+	Game.jobs.answer("parcel")
+	Game.jobs.complete()
+	ok("job" in seen, "the first job", seen)
+	Game.weapons.current = "fist"
+	var far: Array[float] = []
+	for i in 2:
+		if i == 1: f.use("punch")
+		var u := k.add_gang("harbour", p.x + 1.0, p.y, p.h, 0x333333)
+		u.hp = 1
+		k.cool = 0.0; k.aim = Vector2.INF; p.yaw = 0.0
+		# Down a line that is free for as long as possible.
+		var best := -1.0
+		for a in 24:
+			var d := 0.0
+			while d < 60.0 and not Game.map.blocked(p.x + cos(a * TAU / 24) * d, p.y + sin(a * TAU / 24) * d, p.h + 1.0): d += 1.0
+			if d > best: best = d; p.yaw = a * TAU / 24
+		u.officer.place(p.x + cos(p.yaw), p.y + sin(p.yaw), p.h, 0.0)
+		k.fire()
+		var q: PedBody = k.downed.back().ped
+		for n in 300: q.step_limp(0.02, Game.map, [] as Array[CarBody])
+		far.append(Vector2(q.x - p.x, q.y - p.y).length())
+	print("  a punch carries %.1f m, a super punch %.1f m" % far)
+	ok(far[0] < 8.0 and far[1] > 20.0, "super punch", far)
+	# Counted ones, and the rest of the cheats.
+	for i in 9: f.note("wrecks")
+	ok(not f.done.has("wrecks") and not f.use("cover"), "nine are not ten", f.progress)
+	f.note("wrecks")
+	for id: String in Feats.LIST: if id != "all": f.note(id, 9999)
+	ok(f.done.size() == Feats.LIST.size() and seen.size() == Feats.LIST.size(), "each is told once", seen)
+	for id: String in ["cover", "skin", "police", "ammo", "jump"]: f.use(id)
+	var hp := Classic.hp_of(c); p.enter(c); k.damage(c, 50.0, "self"); p.stand(p.x, p.y, p.h, 0.0)
+	k.heat = 0.0; k.hurt_player(50.0); k.crime("wreck", p.x, p.y)
+	ok(c.hp == hp and k.health == 100.0 and k.heat == 0.0, "no damage, no pain, no police", [c.hp, k.health, k.heat])
+	var had := Game.money
+	f.use("money"); f.use("weapons")
+	ok(Game.money == had + 1000 and Game.weapons.owned().size() == Weapons.LIST.size(), "money and weapons")
+	var rockets: int = Game.weapons.ammo.rocket
+	Game.weapons.current = "rocket"; Game.weapons._spend()
+	ok(Game.weapons.ammo.rocket == rockets, "without end")
+	p.jump(); var top := p.h
+	for n in 200: p.update(0.02, none, [] as Array[CarBody]); top = maxf(top, p.h)
+	ok(top - p.h > 6.0, "moon boots", top - p.h)
+	# High up, and everything at once in the running game.
+	f.done.erase("roof"); f.progress.erase("roof"); f._look = 0.0; f.update(0.02)
+	ok(not f.done.has("roof"), "the street is not a roof")
+	p.h += 30.0; f._look = 0.0; f.update(0.02); p.h -= 30.0
+	ok(f.done.has("roof"), "but this is high up")
+	f.use("police"); f.use("wanted"); f.use("wanted")
+	ok(k.level() == 2 and not f.on("police"), "more heat", k.heat)
+	k.health = 20.0; f.use("health")
+	ok(k.health == 100.0 and k.armour == 100.0, "health and armour")
+	ok(f.use("tank") == (k.tank != null and k.tank.where == "cheat"), "a tank, or no room")
+	var o := Game.new_car("car", p.x + 9.0, p.y, p.h, 0.0, 0xffffff, -79)
+	Game.parked.add(o)
+	f.use("cars")
+	ok(o.burn > 0.0, "all cars blow up")
+	f.use("quake"); k.heat = 0.0
+	for id: String in Feats.CHEATS: if not Feats.CHEATS[id].has("once") and not f.on(id): f.use(id)
+	_goto_car(c); p.enter(c)
+	var gas := Intent.new(); gas.up = true; gas.left = true
+	for n in 150: main.advance(0.03, gas)
+	ok(c.hp == hp and k.pace() < 0.5 and k.heat == 0.0, "all of them at once", [c.hp, k.pace(), k.heat])
+	if p.car: p.stand(p.x, p.y, p.h, 0.0)
+	main.menu._go("feats"); main.menu._go("cheats")
+	ok(main.menu._rows.size() == Feats.LIST.size() + 1, "in the menu")
+	main.menu._root()
+	Bus.achieved.disconnect(listen)
+	f.restore()
+	ok(f.active.is_empty() and f.done.is_empty(), "and off again")
 func t_german() -> void:
 	var de: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Lang.PATH))
 	var want := {}
@@ -616,6 +722,8 @@ func t_german() -> void:
 	for id: String in Weapons.LIST: want[Weapons.LIST[id].name] = 1
 	for id: String in Weapons.EXTRAS: want[Weapons.EXTRAS[id]] = 1
 	for id: String in Places.KINDS: want[Places.KINDS[id].name] = 1
+	for id: String in Feats.LIST: want[Feats.LIST[id].name] = 1; want[Feats.LIST[id].how] = 1
+	for id: String in Feats.CHEATS: want[Feats.CHEATS[id].name] = 1; want[Feats.CHEATS[id].what] = 1
 	for q: Array in [Jobs.COMPASS, Jobs.THANKS.values(), Jobs.GRIPE.values(), Classic.SCANNER.slice(1), Lang.HUES.keys(), Lang.NOUNS.keys()]: for t: String in q: want[t] = 1
 	for k: String in Game.world.weather.STATES: want[Game.world.weather.STATES[k].label] = 1
 	# What the code shows: calls that take text, and the capitals of the menu.

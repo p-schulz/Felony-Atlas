@@ -1,7 +1,7 @@
 extends Node
 ## Takes the pictures of the README: loads a city once and visits several places.
 ## godot --path . res://tests/gallery.tscn -- out=/tmp/g time=night weather=rain size=1600x900 at=x,y;x,y
-## scale=70 zoom=1.3 busy=90 stage=blast|skid|medics:carry after=0.4 tilt follow yaw=90 heat=4 secs=6 hud boom doy=170 hour=9.5 (day of the year, hour) drive cops=2 (waits for that many police cars)
+## scale=70 zoom=1.3 busy=90 stage=blast|skid|medics:carry after=0.4 tilt follow yaw=90 feat=crash heat=4 secs=6 hud boom doy=170 hour=9.5 (day of the year, hour) drive cops=2 (waits for that many police cars)
 ## eye=x,up,z,x,up,z: the camera and what it looks at, m from the player. With --headless and `find=8` it only names busy streets.
 
 var main: Node
@@ -13,6 +13,7 @@ func _ready() -> void:
 	Settings.values.time = a.get("time", "day"); Settings.values.weather = a.get("weather", "clear"); Settings.values.xmas = a.has("xmas"); Settings.values.size = int(a.get("scale", "100"))
 	Lang.apply(a.get("lang", "en"))
 	if a.has("textures"): Settings.values.textures = a.textures
+	if a.has("leaves"): Settings.values.leaves = a.leaves
 	var size: PackedStringArray = str(a.get("size", "800x450")).split("x")
 	get_window().size = Vector2i(int(size[0]), int(size[1]))
 	main = load("res://scenes/main.tscn").instantiate()
@@ -51,6 +52,8 @@ func _ready() -> void:
 			if a.has("drive"): keys.up = Game.player.forward_speed() < 7.0
 			main.advance(1.0 / 30.0, keys)
 			if a.has("cops") and k > 60 and Game.classic.police.filter(func(u: Classic.Unit) -> bool: return Vector2(u.car.x - Game.player.x, u.car.y - Game.player.y).length() < 30.0).size() >= int(a.cops): break
+		if a.has("plants"): _plants(main)
+		if a.has("feat"): main.hud.toast._queue.assign([a.feat]); main.hud.toast._t = 1.0
 		if a.has("stage"): _stage(a.stage, float(a.get("after", "0.4")))
 		if a.has("busy"):
 			# Look at the thickest of the moving traffic within that many metres.
@@ -172,3 +175,14 @@ func _busy(count: int) -> Array[Vector2]:
 	for f: Array in found:
 		if out.all(func(o: Vector2) -> bool: return o.distance_to(f[1]) > 90.0): out.append(f[1])
 	return out.slice(0, count)
+
+## One of each kind, side by side.
+func _plants(main: Node) -> void:
+	var p := Game.player
+	var g: Plants = main.world.plants
+	g.build([], PackedFloat32Array())
+	var blocks := {}
+	for k in 9:
+		var s := OsmPlants.size(k)
+		g._add(blocks, p.x + (k % 5 - 2.0) * 8.0 + 4.0 * floorf(k / 5.0), p.y + 8.0 - 11.0 * floorf(k / 5.0), p.h, s.y, s.x, k)
+	g.plant(blocks)
