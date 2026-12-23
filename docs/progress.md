@@ -184,11 +184,19 @@ These were open. They are defaults, not verdicts; change them if you disagree.
 - **German** (`lang/de.json`, `scripts/autoload/lang.gd`): the English text is the key. Vehicles in a text are placeholders, `{car}` in English,
   `{der} {den} {dem} {ein} {einen}` in German. The test `german` lists what has no translation. What stays English: the recorded police radio
   and the words on the neon signs.
+- **Surfaces** (`tools/paint-textures.py`, `shaders/surface.gdshaderinc`): the world no longer uses the web edition's canvas textures. A C++ painter
+  makes 84 layers at 1024 and 512 px (before: 104 at 512 and 256 px, with 3 m of a facade on 256 px; now 6 m on 1024 px) with the height in the
+  alpha channel. From the height the shader takes the relief, tells glass from wall and trim and lets water stand in joints. Variety comes from a
+  hash of each building in the vertex colour channel `CUSTOM0.a`: facade, wall colour, roof, lit rooms, shop windows where a shop sign hangs. Walls hold
+  whole bays, so no window is cut at a corner. Ground blends a clean and a worn layer over the city. Maps did not change, old worlds get the new look.
+  Desktop sheets are S3TC compressed: about 120 MB of graphics memory and as much on disk. Phones and browsers use half the size, uncompressed
+  (about 105 MB), without relief; Options > Picture > Textures switches. Not solved: parts of a building that stand inside another one keep their own look.
 
 ## Not verified: needs a real machine
 
 Everything so far ran in a container without a graphics card. In this order:
 
+0. **Cost of the new surfaces.** Up to six texture reads per pixel instead of one or two. Options > Picture > Textures > Plain takes the relief off.
 1. **Frame rate and look on a real GPU**, Forward+ on `stuttgart`, day, night, rain and snow. Night first: with all lamps real it costs the most
    (Options > Picture > Lamps > Nearest is the way out). Compare side by side with
    `web/play.html` (serve `web/` with any static server). The colour grade of the Compatibility renderer was
@@ -214,4 +222,4 @@ Everything is on the branch `claude/blissful-mendel-yly3xq`. Start with:
 godot --headless --path godot res://tests/tests.tscn
 ```
 
-It should end with `401 checks, 0 failed`. Then open the editor, press F5 and go through the list above.
+It should end with `404 checks, 0 failed`. Then open the editor, press F5 and go through the list above.

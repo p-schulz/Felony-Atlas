@@ -24,7 +24,7 @@ func _ready() -> void:
 	main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	main.set_process(false)
-	for t: String in ["live"] if only == "live" else ["packages", "daylight", "weather", "drive", "small", "start", "enter", "jobs", "combat", "police", "tank", "poles", "props", "bikes", "places", "race", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "traffic", "input", "look", "size", "ui", "worlds", "sound", "maker"]:
+	for t: String in ["live"] if only == "live" else ["packages", "textures", "daylight", "weather", "drive", "small", "start", "enter", "jobs", "combat", "police", "tank", "poles", "props", "bikes", "places", "race", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "traffic", "input", "look", "size", "ui", "worlds", "sound", "maker"]:
 		if only and t not in only.split(",") and t != "start": continue
 		var t0 := Time.get_ticks_msec()
 		var f := failed
@@ -540,6 +540,25 @@ func t_race() -> void:
 		ok(bikes > 1, "cyclists in the traffic", bikes)
 		if type == "car": ok(c.best.size() == 1 and Game.money == 120, "a time to beat", [c.best, Game.money])
 		else: ok(home == 3, "all rivals finish", [home, c._t])
+## Every material has its layers in both sizes of the sheets.
+func t_textures() -> void:
+	var m: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Materials.DIR + "materials.json")).materials
+	var p: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Materials.DIR + "surfaces.json"))
+	var sheets := {}
+	for n: String in ["fine", "mid"]:
+		var a: TextureLayered = load(Materials.DIR + n + ".webp")
+		var b: TextureLayered = load(Materials.DIR + n + "_half.webp")
+		ok(a.get_layers() == b.get_layers() and a.get_width() == b.get_width() * 2, "%s sheet in two sizes" % n, [a.get_layers(), a.get_width(), b.get_layers(), b.get_width()])
+		sheets[n] = a.get_layers()
+	var bad := []
+	for k: String in m:
+		if m[k].mode == "painted" and not p.materials.has(k): bad.append(k)
+		if m[k].mode == "prop" and m[k].layer + p.first_prop >= sheets.mid: bad.append(k)
+	for k: String in p.materials:
+		if not m.has(k): bad.append(k)
+		for l: float in p.materials[k].layers: if l >= sheets[p.materials[k].sheet]: bad.append(k)
+	ok(bad.is_empty(), "every material finds its layers", bad)
+
 ## Every text has a German one, and vehicles bend as they should.
 func t_german() -> void:
 	var de: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Lang.PATH))

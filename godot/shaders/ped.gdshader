@@ -5,13 +5,29 @@ render_mode diffuse_lambert, ambient_light_disabled;
 #include "light.gdshaderinc"
 uniform sampler2D map : source_color, filter_linear_mipmap, repeat_disable;
 uniform float rough = 0.9;
-void vertex() { UV.y = (UV.y + INSTANCE_CUSTOM.x) / 8.0; }
+uniform float cloth = 0.0;         // patterns: 0 none, 1 shirts, 2 trousers
+varying vec3 v_cloth;              // place on the part, what the colour says
+void vertex() { v_cloth = vec3(UV, fract(sin(dot(vec4(COLOR.rgb, INSTANCE_CUSTOM.x), vec4(12.99, 78.23, 37.72, 3.17))) * 43758.55)); UV.y = (UV.y + INSTANCE_CUSTOM.x) / 8.0; }
 void fragment() {
 	if (lx_semantic > 0.5) { ALBEDO = vec3(0.0); SPECULAR = 0.0; EMISSION = to_output(COLOR.rgb); }
 	else {
 		vec4 t = texture(map, UV);
 		t.rgb = to_linear(t.rgb);
-		vec3 albedo = mix(t.rgb, t.rgb * COLOR.rgb, t.a);
+		vec3 dye = COLOR.rgb;
+		if (cloth > 0.5 && max(dye.r, max(dye.g, dye.b)) > 0.05) {        // uniforms and black stay plain
+			float h = v_cloth.z; vec2 p = v_cloth.xy;
+			vec3 other = h * 7.0 - floor(h * 7.0) < 0.5 ? dye * 0.35 : mix(dye, vec3(0.75), 0.6);
+			if (cloth < 1.5) {
+				if (h < 0.16) { vec2 q = step(vec2(0.5), fract(p * vec2(16.0, 9.0))); dye = mix(dye, other, 0.4 * (q.x + q.y)); }        // checked
+				else if (h < 0.28) dye = mix(dye, other, step(0.6, fract(p.y * 8.0)));                                                   // hoops
+				else if (h < 0.36) dye = mix(dye, other, step(0.8, fract(p.x * 24.0)));                                                  // pinstripes
+				else if (h < 0.46) dye = mix(dye, other, step(0.62, p.y) * 0.9);                                                         // two halves
+				else if (h < 0.52) { vec2 q = p * vec2(9.0, 6.0); dye = mix(dye, other, step(0.55, fract(sin(dot(floor(q), vec2(12.9, 78.2))) * 4375.5))); }   // camouflage
+			} else if (h < 0.35) dye *= 0.8 + 0.5 * exp(-pow((fract(p.x * 2.0) - 0.5) * 5.0, 2.0)) * smoothstep(0.9, 0.5, p.y);          // washed denim
+			else if (h < 0.45) dye = mix(dye, other, step(0.9, fract(p.x * 2.0 + 0.2)));                                                 // side stripe
+			dye *= 0.93 + 0.14 * fract(sin(dot(floor(p * vec2(96.0, 64.0)), vec2(12.9, 78.2))) * 4375.5);
+		}
+		vec3 albedo = mix(t.rgb, t.rgb * dye, t.a);
 		ALBEDO = to_output(albedo);
 		ROUGHNESS = rough;
 		EMISSION = to_output(albedo * hemisphere(normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz)));

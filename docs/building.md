@@ -36,7 +36,16 @@ CI and the prebuilt files use MinGW.
 
 ## Content
 
-Needs Node 22 and Playwright with Chromium (for the pictures).
+The surfaces of the world (roads, paving, facades, roofs, greenery) are painted by a small C++ program,
+`tools/paint/paint.cpp`. The script needs g++ or clang++ and Python with Pillow, takes about a minute and writes the
+texture sheets in two sizes plus `surfaces.json`, which says what each material is made of (table `RECIPES` in the script):
+
+```bash
+python3 tools/paint-textures.py
+```
+
+Vehicles, clothes, signs, props and decals come from the painters of the web edition. This needs Node 22 and Playwright
+with Chromium; run the script above afterwards, it packs the props:
 
 ```bash
 node tools/bake-textures.mjs

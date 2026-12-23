@@ -32,7 +32,8 @@ public:
 	bool set_features(const godot::PackedByteArray &json);
 	// One tile: returns { cast: ArrayMesh, flat: ArrayMesh, trees: ArrayMesh }, the ones that
 	// have surfaces. All materials of a render pass share one surface named after it (solid,
-	// cut, blend): CUSTOM0 holds the material (r) and class (g) index, UVs are in tiles.
+	// cut, blend): CUSTOM0 holds the material (r, low bits of b) and class (g) index, flags for
+	// facades (b) and a hash of the feature (a), UVs are in tiles.
 	godot::Dictionary add_tile(const godot::PackedByteArray &glb);
 	bool finish(const godot::PackedByteArray &objects, const godot::PackedByteArray &traffic);
 	void build_nav(const godot::PackedFloat64Array &parked);        // x, y, yaw, L, W per car

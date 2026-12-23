@@ -30,6 +30,7 @@ try {
   const { images, table } = await page.evaluate(() => window.bakeTextures());
   mkdirSync(out, { recursive: true });
   for (const [name, im] of Object.entries(images)) {
+    if (name === 'props') { writeFileSync(join(lib, '../paint/props.png'), writePNG(im.w, im.h, Buffer.from(im.data, 'base64'))); console.log('props', im.layers, 'layers: now run tools/paint-textures.py'); continue; }
     writeFileSync(join(out, name + '.png'), writePNG(im.w, im.h, Buffer.from(im.data, 'base64')));
     // Import settings: layered sheets become texture arrays, colour textures get mipmaps.
     const file = join(out, name + '.png.import');

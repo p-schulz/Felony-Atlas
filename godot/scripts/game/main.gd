@@ -368,6 +368,7 @@ func _setting_changed(key: String) -> void:
 		"classic": Game.classic.set_enabled(v)
 		"size": Game.resize(v / 100.0); view.view.set_size(Game.size)
 		"lighting": world.set_lights(v)
+		"textures": world.mats.set_detail()
 		"traffic_radius":
 			if Game.traffic and v == 0: Game.traffic.set_focus(0, 0, 0, 0); Game.traffic.reseed()
 			Bus.note.emit(tr("Traffic simulated %d m around you") % v if v else "Traffic simulated on the whole map")

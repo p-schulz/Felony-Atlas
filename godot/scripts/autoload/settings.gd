@@ -31,6 +31,7 @@ var values := {
 	"contrast": LOOK.contrast,                                # percent, of the finished picture
 	"saturation": LOOK.saturation,
 	"shade": LOOK.shade,                                   # percent: how dark shade is against sunlight
+	"textures": "plain" if light else "fine",       # fine: relief, and full size on the desktop
 	"lighting": "near" if light else "full",        # which lamps and headlights are real lights
 	"ui_scale": 1.0,
 	"sound": true,
@@ -59,6 +60,7 @@ func _init() -> void:
 	if not values.traffic_radius in RADII: values.traffic_radius = 250
 	if not values.size in SIZES: values.size = 100
 	for k: String in RANGES: values[k] = clampi(values[k], RANGES[k][0], RANGES[k][1])
+	if not values.textures in ["plain", "fine"]: values.textures = "plain"
 	if not values.lighting in ["near", "full"]: values.lighting = "near"
 	if not values.language in ["auto", "en", "de"]: values.language = "auto"
 func _ready() -> void: Lang.apply(values.language)

@@ -1,6 +1,8 @@
 #include "map_gd.h"
 #include <godot_cpp/core/class_db.hpp>
+#include <array>
 #include <cstring>
+#include <unordered_set>
 
 using namespace godot;
 
@@ -26,6 +28,9 @@ void OsmMap::set_materials(const Dictionary &m, const Dictionary &g) {
 	}
 	for (int64_t i = 0; i < gk.size(); i++) groups[String(gk[i]).utf8().get_data()] = int(g[gk[i]]);
 }
+
+// Flags in CUSTOM0.b above the two high bits of the material index (shaders/surface.gdshaderinc).
+static constexpr uint8_t RAISED = 4, SHOP = 8, BAND = 16;
 
 Dictionary OsmMap::add_tile(const PackedByteArray &glb) {
 	std::vector<MeshPart> parts;
@@ -59,6 +64,18 @@ Dictionary OsmMap::add_tile(const PackedByteArray &glb) {
 		const auto it = looks.find(p.material);
 		Batch &b = batch[cls][it == looks.end() ? 0 : it->second.pass];
 		b.parts.push_back(&p); b.verts += p.pos.size() / 3; b.idx += p.idx.size();
+	}
+	// Buildings with a shop sign on a wall get shop windows on the ground floor.
+	std::unordered_set<uint32_t> shops;
+	std::vector<std::array<float, 2>> signs;
+	for (const MeshPart &p : parts) if (p.material.compare(0, 5, "neon_") == 0) for (size_t v = 0; v + 11 < p.pos.size(); v += 12) signs.push_back({ (p.pos[v] + p.pos[v + 3]) / 2, (p.pos[v + 2] + p.pos[v + 5]) / 2 });
+	if (!signs.empty()) for (const MeshPart &p : parts) if (p.material.compare(0, 7, "facade_") == 0 && p.feat.size() * 3 == p.pos.size()) for (size_t t = 0; t + 2 < p.idx.size(); t += 3) {
+		const float *a = p.pos.data() + p.idx[t] * 3, *b = p.pos.data() + p.idx[t + 1] * 3, dx = b[0] - a[0], dz = b[2] - a[2], q = dx * dx + dz * dz;
+		if (q < 1) continue;
+		for (const auto &s : signs) {
+			const float k = ((s[0] - a[0]) * dx + (s[1] - a[2]) * dz) / q;
+			if (k > 0 && k < 1 && std::hypot(a[0] + dx * k - s[0], a[2] + dz * k - s[1]) < 0.8f) { shops.insert(p.feat[p.idx[t]]); break; }
+		}
 	}
 	static const char *const MESH[3] = { "cast", "flat", "trees" }, *const PASS[3] = { "solid", "cut", "blend" };
 	for (int c = 0; c < 3; c++) {
@@ -95,6 +112,30 @@ Dictionary OsmMap::add_tile(const PackedByteArray &glb) {
 					U[(v0 + k) * 2] = l.unit ? l.rect[0] + pu * l.rect[2] : pu * l.su;
 					U[(v0 + k) * 2 + 1] = l.unit ? l.rect[1] + (1 - pv) * l.rect[3] : -pv * l.sv;
 					std::memcpy(C + (v0 + k) * 4, code, 4);
+				}
+				// Every building, tree and so on looks a little different: a hash of its number (a);
+				// the upper bits of b say what a facade may show.
+				const bool feats = p.feat.size() == n, facade = p.material.compare(0, 7, "facade_") == 0;
+				if (feats) for (size_t k = 0; k < n; k++) {
+					uint8_t *c = C + (v0 + k) * 4;
+					const uint32_t f = p.feat[k];
+					c[3] = uint8_t(((f + 1) * 2654435761u) >> 24);
+					if (!facade) continue;
+					if (f < d.features.size() && !std::isnan(d.features[f].under)) c[2] |= RAISED;
+					if (shops.count(f)) c[2] |= SHOP;
+				}
+				if (facade && p.uv.size() == n * 2) for (size_t t = 0; t + 2 < p.idx.size(); t += 3) {
+					// Whole bays between the corners of a wall, so that no window is cut in half.
+					// Pieces too short for one show the wall between two bays.
+					const uint32_t *q = p.idx.data() + t;
+					float u0 = INFINITY, u1 = -INFINITY, y0 = INFINITY, y1 = -INFINITY;
+					for (int k = 0; k < 3; k++) { u0 = std::min(u0, p.uv[q[k] * 2]); u1 = std::max(u1, p.uv[q[k] * 2]); y0 = std::min(y0, p.pos[q[k] * 3 + 1]); y1 = std::max(y1, p.pos[q[k] * 3 + 1]); }
+					const float w = u1 - u0;
+					for (int k = 0; k < 3; k++) {
+						float &u = U[(v0 + q[k]) * 2];
+						u = w < 1e-3f ? 0 : w < 2 ? (p.uv[q[k] * 2] - u0 - w / 2) * l.su : (p.uv[q[k] * 2] - u0) / w * std::max(1.f, std::round(w * l.su));
+						if (y1 - y0 < 1.2f) C[(v0 + q[k]) * 4 + 2] |= BAND;
+					}
 				}
 				// Godot's front faces wind the other way round.
 				for (size_t t = 0; t + 2 < p.idx.size(); t += 3) { I[i0 + t] = int32_t(v0 + p.idx[t]); I[i0 + t + 1] = int32_t(v0 + p.idx[t + 2]); I[i0 + t + 2] = int32_t(v0 + p.idx[t + 1]); }

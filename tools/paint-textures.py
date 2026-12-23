@@ -1,0 +1,145 @@
+#!/usr/bin/env python3
+"""Paints the surfaces of the Godot game and packs them:  python3 tools/paint-textures.py
+
+Compiles and runs tools/paint/paint.cpp (needs g++ or clang++ and Pillow) and writes to
+godot/assets/textures/
+  fine.webp, mid.webp            sheets of 1024 and 512 px layers, colour plus height in alpha
+  fine_half.webp, mid_half.webp  the same at half the size (phones, browsers, TEXTURES: PLAIN)
+  surfaces.json                  what each painted material is made of (read by materials.gd)
+Props and decals come from the web edition's painters (tools/bake-textures.mjs, which leaves
+them in tools/paint/props.webp); they become the last layers of the mid sheet.
+"""
+import json, os, shutil, subprocess, sys, tempfile
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+from PIL import Image
+
+HERE = Path(__file__).resolve().parent
+OUT = HERE.parent / "godot/assets/textures"
+Image.MAX_IMAGE_PIXELS = None
+PLAIN, GROUND, FACADE, ROOF, TILES, LEAVES, WATER, PROP, LOOSE = range(9)
+
+
+def two(n): return [n + "_a", n + "_b"]
+
+
+HOUSE = ["ground_house", "ground_shop_a", "ground_shop_b"]
+ROOFS = ["roof_felt", "roof_gravel", "roof_membrane", "roof_slabs", "roof_felt", "roof_gravel", "roof_green", "roof_sheet"]
+# material: kind, layers, mean colour (None: as painted), relief in m, macro variation, and for
+# facades what the walls are (0 mild, 1 plaster, 2 sheet metal, 3 office).
+RECIPES = {
+    "road": (LOOSE, two("road"), "#72757a", 0.010, 0.25),
+    "road_residential": (LOOSE, two("road_old"), "#717572", 0.012, 0.3),
+    "road_commercial": (LOOSE, two("road"), "#696e76", 0.010, 0.25),
+    "road_industrial": (GROUND, two("road_yard"), "#77736d", 0.012, 0.3),
+    "road_sett": (PLAIN, ["sett"], "#6c6762", 0.03, 0.25),
+    "road_unpaved": (PLAIN, ["gravel"], "#857660", 0.02, 0.35),
+    "sidewalk": (GROUND, two("walk_slab"), "#a3a19c", 0.012, 0.2),
+    "sidewalk_commercial": (GROUND, two("walk_granite"), "#b5a88f", 0.010, 0.2),
+    "sidewalk_residential": (GROUND, two("walk_block"), "#868a7a", 0.010, 0.25),
+    "sidewalk_industrial": (GROUND, two("walk_plate"), "#888783", 0.012, 0.25),
+    "curb": (PLAIN, ["granite"], "#b9b7b2", 0.006, 0.1),
+    "path_paved": (PLAIN, ["pavers"], "#978c84", 0.012, 0.25),
+    "path_unpaved": (PLAIN, ["gravel"], "#a08b69", 0.02, 0.35),
+    "cycleway": (LOOSE, two("road"), "#8a4a43", 0.008, 0.2),
+    "bus_lane": (LOOSE, two("road"), "#7a3c34", 0.008, 0.2),
+    "steps": (PLAIN, ["steps"], "#8d8b87", 0.03, 0.1),
+    "ballast": (PLAIN, ["ballast"], "#7a736a", 0.06, 0.2),
+    "lu_railway": (PLAIN, ["ballast"], "#776f65", 0.06, 0.3),
+    "sleeper": (PLAIN, ["wood"], "#6f6255", 0.015, 0.1),
+    "bridge": (PLAIN, ["bridge"], "#8c8983", 0.015, 0.2),
+    "parapet": (PLAIN, ["concrete"], "#84827d", 0.008, 0.2),
+    "wall": (LEAVES, ["stonewall"], "#9a9184", 0.05, 0.2),
+    "ground": (LOOSE, two("grass"), "#5f7350", 0.05, 0.5),
+    "grass": (LOOSE, two("grass"), "#63843f", 0.05, 0.5),
+    "forest_floor": (LOOSE, ["forest", "grass_b"], "#4f5636", 0.05, 0.5),
+    "farmland": (PLAIN, ["field"], "#857648", 0.10, 0.5),
+    "sand": (PLAIN, ["sand"], "#d2c294", 0.03, 0.2),
+    "playground": (PLAIN, ["sand"], "#c2aa82", 0.02, 0.2),
+    "pitch": (PLAIN, ["turf"], "#4f8f45", 0.03, 0.2),
+    "water": (WATER, ["waves"], "#35627d", 0.10, 0.2),
+    "sea": (WATER, ["waves"], "#27506d", 0.25, 0.2),
+    "foliage": (LEAVES, ["leaves_a", "leaves_b", "leaves_c", "leaves_a"], None, 0.12, 0.2),
+    "foliage_conifer": (LEAVES, ["needles"], None, 0.12, 0.2),
+    "hedge": (LEAVES, ["hedge"], None, 0.08, 0.2),
+    "trunk": (LEAVES, ["bark"], "#5a4a3a", 0.04, 0.1),
+    "lu_urban": (GROUND, two("lot_slab"), "#7d7b75", 0.012, 0.35),
+    "lu_residential": (GROUND, two("lot_brick"), "#8a857b", 0.010, 0.35),
+    "lu_military": (GROUND, two("lot_concrete"), "#6f7062", 0.012, 0.35),
+    "lu_education": (GROUND, two("lot_school"), "#8f8a7f", 0.010, 0.3),
+    "lu_civic": (GROUND, two("lot_ashlar"), "#959084", 0.012, 0.3),
+    "lu_industrial": (LOOSE, two("lot_yard"), "#73716b", 0.012, 0.4),
+    "lu_commercial": (GROUND, two("lot_clinker"), "#9d9484", 0.010, 0.3),
+    "lu_retail": (GROUND, two("lot_cobble"), "#988c80", 0.014, 0.3),
+    "roof_flat": (ROOF, ROOFS, None, 0.012, 0.25),
+    "roof_tiles": (TILES, ["tiles_red", "tiles_brown", "tiles_slate", "tiles_red", "tiles_grey", "tiles_old", "tiles_brown", "tiles_seam"], None, 0.04, 0.2),
+    "facade_residential": (FACADE, ["res_plain", "res_old", "res_shutter", "res_balcony"] + HOUSE, None, 0.05, 0.12, 1),
+    "facade_brick": (FACADE, ["brick_red", "brick_yellow", "brick_red", "res_old"] + HOUSE, None, 0.05, 0.12, 0),
+    "facade_brick_dark": (FACADE, ["dark_strip", "dark_loft", "dark_loft", "dark_strip"] + ["dark_loft"] * 3, None, 0.05, 0.12, 0),
+    "facade_concrete": (FACADE, ["conc_ribbon", "conc_panel", "res_balcony", "conc_panel"] + HOUSE, None, 0.05, 0.15, 0),
+    "facade_commercial": (FACADE, ["office_glass", "office_stone", "office_metal", "office_glass"] + ["ground_shop_b", "ground_shop_a", "ground_shop_b"], None, 0.05, 0.08, 3),
+    "facade_industrial": (FACADE, ["shed_sheet", "shed_panel", "shed_sheet", "shed_panel"] + ["shed_panel"] * 3, None, 0.05, 0.15, 2),
+}
+for _k, _c in {"red": "#8c3a2c", "blue": "#33587f", "green": "#386a50", "orange": "#b26a34", "grey": "#74797c"}.items():
+    RECIPES["container_" + _k] = (PLAIN, ["ribs"], _c, 0.05, 0.15)
+TILE = {"road_unpaved": 3, "pitch": 9, "farmland": 6, "water": 9, "sea": 20, "container": 2.5}   # m per tile, else as painted
+
+
+def linear(h):
+    f = lambda s: s / 12.92 if s <= 0.04045 else ((s + 0.055) / 1.055) ** 2.4
+    return [f(int(h[i:i + 2], 16) / 255) for i in (1, 3, 5)]
+
+
+def main():
+    props_png, props = HERE / "paint/props.png", HERE / "paint/props.webp"
+    if props_png.exists():          # fresh from bake-textures.mjs
+        Image.open(props_png).save(props, quality=92, alpha_quality=95, method=5, exact=True)
+        props_png.unlink()
+    with tempfile.TemporaryDirectory() as tmp:
+        exe = Path(tmp) / "paint"
+        cc = shutil.which("g++") or shutil.which("clang++") or sys.exit("no C++ compiler")
+        subprocess.run([cc, "-std=c++17", "-O3", "-ffast-math", "-pthread", str(HERE / "paint/paint.cpp"), "-o", str(exe)], check=True)
+        rows = [r.split() for r in subprocess.run([exe, tmp], check=True, capture_output=True, text=True).stdout.splitlines()]
+        info, sheets = {}, {"fine": [], "mid": []}
+        for name, size, r, g, b, tile in rows:
+            sheet = "fine" if size == "1024" else "mid"
+            info[name] = (sheet, len(sheets[sheet]), [float(r), float(g), float(b)], float(tile))
+            sheets[sheet].append(Image.frombytes("RGBA", (int(size),) * 2, (Path(tmp) / (name + ".raw")).read_bytes()))
+    first_prop = len(sheets["mid"])
+    P = Image.open(props).convert("RGBA")
+    for k in range(P.width // 512 * (P.height // 512)):
+        sheets["mid"].append(P.crop((k % 8 * 512, k // 8 * 512, k % 8 * 512 + 512, k // 8 * 512 + 512)))
+
+    jobs = []
+    for name, cols, rows_, size in (("fine", 8, 8, 1024), ("mid", 8, 12, 512)):
+        assert len(sheets[name]) <= cols * rows_, (name, len(sheets[name]))
+        for suffix, s in (("", size), ("_half", size // 2)):
+            jobs.append((name + suffix, sheets[name], cols, rows_, s))
+
+    def pack(job):
+        name, layers, cols, rows_, s = job
+        im = Image.new("RGBA", (cols * s, rows_ * s), (0, 0, 0, 255))
+        for k, t in enumerate(layers):
+            im.paste(t if t.width == s else t.resize((s, s), Image.BOX), (k % cols * s, k // cols * s))
+        im.save(OUT / (name + ".webp"), quality=84, alpha_quality=75, method=4, exact=True)
+        # Desktop sheets stay compressed on the graphics card (S3TC); the half ones work everywhere.
+        imp = OUT / (name + ".webp.import")
+        if not imp.exists():
+            imp.write_text(f'[remap]\n\nimporter="2d_array_texture"\ntype="CompressedTexture2DArray"\n\n[params]\n\ncompress/mode={1 if "half" in name else 2}\n'
+                           f'compress/high_quality=false\ncompress/lossy_quality=0.85\ncompress/hdr_compression=1\ncompress/channel_pack=0\nmipmaps/generate=true\nmipmaps/limit=-1\nslices/horizontal={cols}\nslices/vertical={rows_}\n')
+        return f"{name}: {len(layers)} layers of {s} px, {os.path.getsize(OUT / (name + '.webp')) / 1e6:.1f} MB"
+    with ThreadPoolExecutor(4) as ex:
+        for line in ex.map(pack, jobs): print(line)
+
+    table = {}
+    for key, (kind, layers, colour, relief, macro, *wall) in RECIPES.items():
+        used = [info[n] for n in layers]
+        assert len({u[0] for u in used}) == 1, key
+        mean = [sum(u[2][i] for u in used) / len(used) for i in range(3)]
+        tile = 3 if kind == FACADE else next((v for k, v in TILE.items() if key.startswith(k)), used[0][3])
+        table[key] = {"kind": kind, "sheet": used[0][0], "layers": [u[1] for u in used], "tile": tile, "relief": relief, "macro": macro, "wall": wall[0] if wall else 0,
+                      "color": [round(a / b, 4) for a, b in zip(linear(colour), mean)] if colour else [1, 1, 1]}
+    (OUT / "surfaces.json").write_text(json.dumps({"first_prop": first_prop, "prop_kind": PROP, "materials": table}).replace('}, "', '},\n"') + "\n")
+
+
+main()
