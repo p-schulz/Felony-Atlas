@@ -288,10 +288,18 @@ func _disable_touch() -> void:
 
 # ---------- input ----------
 const MOVES := ["up", "down", "left", "right"]
+var _touched := 0                  # ms, the last touch
+var _finger := false
+## Whoever goes back to the keyboard or a real mouse gets their controls back. Browsers and Godot make up
+## mouse events for every touch: a mouse only counts a while after the last finger.
+func _hands_back(e: InputEvent) -> bool:
+	if e is InputEventKey: return e.pressed and MOVES.any(func(a: String) -> bool: return e.is_action(a))
+	return e is InputEventMouseMotion and e.device != InputEvent.DEVICE_ID_EMULATION and e.relative.length() > 1.0 and not _finger and Time.get_ticks_msec() - _touched > 1000
 func _input(e: InputEvent) -> void:
-	if e is InputEventScreenTouch: _enable_touch()
-	# Whoever goes back to the keyboard or a real mouse gets their controls back.
-	elif Game.touch and e.device != InputEvent.DEVICE_ID_EMULATION and (e is InputEventMouse or e is InputEventKey and e.pressed and MOVES.any(func(a: String) -> bool: return e.is_action(a))): _disable_touch()
+	if e is InputEventScreenTouch or e is InputEventScreenDrag:
+		_touched = Time.get_ticks_msec()
+		if e is InputEventScreenTouch: _finger = e.pressed; _enable_touch()
+	elif Game.touch and not Settings.touch and _hands_back(e): _disable_touch()
 	if e is InputEventScreenTouch: pass
 	elif e is InputEventKey or e is InputEventMouseButton:
 		if e.device != InputEvent.DEVICE_ID_EMULATION: pad.active = false

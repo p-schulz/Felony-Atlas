@@ -284,6 +284,8 @@ func t_medics() -> void:
 	ok(m._next == 3, "nobody else is sent within half a minute", m._next)
 	ok(m.teams.is_empty() and not Game.parked.has(van) and k.others.is_empty(), "and drive off", [team.phase, team.t])
 	Medics.chance = 0.0
+	# On its way the ambulance may have knocked over what other tests look for.
+	await main.world.load_map("res://maps/test-town.fmap")
 func t_police() -> void:
 	await fresh()
 	var k := Game.classic
