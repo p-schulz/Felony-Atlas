@@ -10,10 +10,12 @@ const SHAPES := 3                  # different trees of a kind
 const NEAR := 130.0                # m from the camera to the middle of a block
 
 var material: ShaderMaterial
+var _pots: ShaderMaterial
 var _meshes := {}                  # kind * 16 + shape * 2 + far -> ArrayMesh
 
 func _init(mats: Materials) -> void:
 	name = "Plants"
+	_pots = mats.wet(Materials.shader("planter", { "class_colour": mats.class_colour("furniture") }))
 	material = mats.wet(Materials.shader("plant", { "leaves": Materials.texture("leaves"), "class_colour": mats.class_colour("vegetation") }))
 static func _hash(a: float, b: float) -> float: return fposmod(sin(a * 127.1 + b * 311.7) * 43758.5453, 1.0)
 
@@ -28,14 +30,73 @@ static func kind_at(x: float, y: float, tall: float, r: float, conifer: bool, st
 	if street: return LINDEN if h < 0.4 else PLANE if h < 0.72 else OAK if h < 0.84 else CHERRY if h < 0.92 and tall < 10.0 else BIRCH
 	return LINDEN if h < 0.28 else OAK if h < 0.52 else BIRCH if h < 0.72 else PLANE if h < 0.9 else POPLAR if tall > 12.0 else CHERRY
 
-## trees: x, y, h, H, R, conifer, at a street; shrubs: x, y, h, H, R.
-func build(trees: Array, shrubs: PackedFloat32Array) -> void:
+## trees: x, y, h, H, R, conifer, at a street; shrubs: x, y, h, H, R;
+## planters (trees on pavement): number of the tree, h, half the width, yaw.
+func build(trees: Array, shrubs: PackedFloat32Array, planters := PackedFloat32Array()) -> void:
 	var blocks := {}               # Vector4i(block x, y, kind, shape) -> [Transform3D, number, ...]
 	for i in range(0, trees.size(), 7):
 		var kind := kind_at(trees[i], trees[i + 1], trees[i + 3], trees[i + 4], trees[i + 5] != 0, trees[i + 6] != 0)
 		_add(blocks, trees[i], trees[i + 1], trees[i + 2], trees[i + 3], trees[i + 4], kind)
 	for i in range(0, shrubs.size(), 5): _add(blocks, shrubs[i], shrubs[i + 1], shrubs[i + 2], shrubs[i + 3], shrubs[i + 4], SHRUB)
+	var pots := {}                 # Vector3i(block x, y, round) -> [Transform3D, number, ...]
+	for i in range(0, planters.size(), 4):
+		var k := int(planters[i]) * 7
+		var x: float = trees[k]; var y: float = trees[k + 1]; var half := planters[i + 2]
+		# One street, one style; now and then something green grows around the trunk.
+		var style := _hash(floorf(x / 85.0) + 5.0, floorf(y / 85.0) + 2.0)
+		var key := Vector3i(floori(x / BLOCK), floori(y / BLOCK), int(style > 0.7))
+		if not pots.has(key): pots[key] = []
+		pots[key].append(Transform3D(Basis(Vector3.UP, planters[i + 3]).scaled_local(Vector3(half, 1.0, half)), World.to_godot(x, y, planters[i + 1])))
+		pots[key].append(style)
+		if _hash(x * 1.3, y * 2.9) < 0.45: _add(blocks, x, y, planters[i + 1] + 0.3, 0.5, half * 0.8, SHRUB)
 	plant(blocks)
+	for key: Vector3i in pots:
+		var list: Array = pots[key]
+		var at := Vector3((key.x + 0.5) * BLOCK, 0.0, -(key.y + 0.5) * BLOCK)
+		var o := MultiMeshInstance3D.new()
+		o.multimesh = _instances(_pot(key.z == 1), list, at, 0.0)
+		o.material_override = _pots
+		o.position = at
+		o.visibility_range_end = 2.0 * NEAR
+		add_child(o)
+## A box or a bowl without a bottom: outside, rim, inside, soil (COLOR.r 1). 1 m from the middle to a side.
+func _pot(bowl: bool) -> ArrayMesh:
+	const HIGH := 0.42
+	const WALL := 0.86             # where the inside of the rim is
+	if _meshes.has(bowl): return _meshes[bowl]
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var n := 16 if bowl else 4
+	var out := 1.0 if bowl else sqrt(2.0)
+	var quad := func(a: Vector3, b: Vector3, c: Vector3, d: Vector3, soil: float) -> void:
+		st.set_color(Color(soil, 0, 0)); st.set_normal((c - a).cross(b - a).normalized())
+		for v: Vector3 in [a, b, c, a, c, d]: st.add_vertex(v)
+	for i in n:
+		var u := Vector3(cos((i + 0.5) * TAU / n), 0, sin((i + 0.5) * TAU / n)) * out
+		var w := Vector3(cos((i + 1.5) * TAU / n), 0, sin((i + 1.5) * TAU / n)) * out
+		var up := Vector3(0, HIGH, 0)
+		var foot := 0.8 if bowl else 1.0
+		var low := Vector3(0, -0.1, 0)
+		var soil := Vector3(0, HIGH - 0.09, 0)
+		quad.call(u * foot + low, w * foot + low, w + up, u + up, 0.0)
+		quad.call(u + up, w + up, w * WALL + up, u * WALL + up, 0.0)
+		quad.call(u * WALL + up, w * WALL + up, w * WALL + soil, u * WALL + soil, 0.0)
+		quad.call(u * WALL + soil, w * WALL + soil, soil, soil, 1.0)
+	_meshes[bowl] = st.commit()
+	return _meshes[bowl]
+func _instances(mesh: Mesh, list: Array, at: Vector3, kind: float) -> MultiMesh:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_custom_data = true
+	mm.use_colors = true           # unset, OpenGL takes black for it
+	mm.mesh = mesh
+	mm.instance_count = list.size() / 2
+	for i in mm.instance_count:
+		var t: Transform3D = list[i * 2]
+		mm.set_instance_transform(i, Transform3D(t.basis, t.origin - at))
+		mm.set_instance_color(i, Color.WHITE)
+		mm.set_instance_custom_data(i, Color(list[i * 2 + 1], kind, 0.0, 0.0))
+	return mm
 func plant(blocks: Dictionary) -> void:
 	for c in get_children(): c.queue_free(); remove_child(c)
 	var near := NEAR * (0.6 if Settings.light else 1.0)
@@ -43,19 +104,8 @@ func plant(blocks: Dictionary) -> void:
 		var list: Array = blocks[key]
 		var at := Vector3((key.x + 0.5) * BLOCK, 0.0, -(key.y + 0.5) * BLOCK)
 		for far in 2:
-			var mm := MultiMesh.new()
-			mm.transform_format = MultiMesh.TRANSFORM_3D
-			mm.use_custom_data = true
-			mm.use_colors = true           # unset, OpenGL takes black for it
-			mm.mesh = _mesh(key.z, key.w, far == 1)
-			mm.instance_count = list.size() / 2
-			for i in mm.instance_count:
-				var t: Transform3D = list[i * 2]
-				mm.set_instance_transform(i, Transform3D(t.basis, t.origin - at))
-				mm.set_instance_color(i, Color.WHITE)
-				mm.set_instance_custom_data(i, Color(list[i * 2 + 1], key.z / 16.0, 0.0, 0.0))
 			var o := MultiMeshInstance3D.new()
-			o.multimesh = mm
+			o.multimesh = _instances(_mesh(key.z, key.w, far == 1), list, at, key.z / 16.0)
 			o.material_override = material
 			o.position = at
 			if far: o.visibility_range_begin = near

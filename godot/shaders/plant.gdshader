@@ -83,6 +83,6 @@ void fragment() {
 		ALBEDO = to_output(albedo);
 		ROUGHNESS = rough;
 		SPECULAR = wood ? 0.2 : 0.35;
-		EMISSION = albedo * hemisphere(n);
+		EMISSION = to_output(albedo * hemisphere(n));
 	}
 }

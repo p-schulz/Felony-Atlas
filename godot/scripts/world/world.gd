@@ -153,7 +153,7 @@ func load_map(file: String) -> bool:
 	objects = got.get("objects", {})
 	districts = got.districts if got.get("districts") is Dictionary else {}
 	if plants == null: plants = Plants.new(mats); add_child(plants)
-	plants.build(objects.get("trees", []), map.take_shrubs())
+	plants.build(objects.get("trees", []), map.take_shrubs(), map.take_planters())
 	progress.emit("Lights and signs", 0.9)
 	await get_tree().process_frame
 	_build_lamps()

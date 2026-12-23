@@ -96,6 +96,8 @@ public:
 	godot::Array signs() const { return shop_signs; }
 
 	godot::PackedFloat32Array take_shrubs();
+	// Trees on pavement stand in planters: number of the tree, h, half the width, yaw per planter.
+	godot::PackedFloat32Array take_planters();
 
 	// Streets.
 	int lane_count() const { return int(d.lanes.size()); }
@@ -123,7 +125,8 @@ private:
 	Tile decode(const godot::PackedByteArray &glb) const;
 	void merge(Tile &t);
 	void find_shrubs(const MeshPart &p);
-	std::vector<float> shrubs;
+	std::vector<float> shrubs, planters;
+	void find_planters();
 	void cut(int feature, const godot::Vector3 &hole, const std::function<bool(double, double)> &take, Soup &out);
 	godot::Array shop_signs;
 	int verge_n = 0;

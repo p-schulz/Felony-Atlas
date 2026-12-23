@@ -158,7 +158,71 @@ Ref<Image> OsmMap::take_verges() {
 	verge = {};
 	return Image::create_from_data(verge_n, verge_n, false, Image::FORMAT_L8, b);
 }
-void OsmMap::finish() { for (Tile &t : tiles) t.parts = {}; d.finish(json_objects, json_traffic); json_objects = Json(); json_traffic = Json(); }
+// A planter wants level paving all around the trunk, and room: footpaths, parked cars, stairs,
+// props and seats keep their distance, or it gets smaller, or there is none.
+void OsmMap::find_planters() {
+	constexpr double CELL = 4, RIM = 0.8, LEAST = 0.45, MOST = 0.75;
+	struct Probe { double x, y; float top = -1e9f; bool paved = false; };
+	const auto &T = json_objects["trees"].numbers();
+	// Cells over the whole map, two spare on each side.
+	const int N = int(std::ceil(2 * d.grid.half / CELL)) + 4;
+	const auto col = [&](double v) { return std::clamp(int(std::floor((v + d.grid.half) / CELL)) + 2, 2, N - 3); };
+	const auto key = [&](double x, double y) { return size_t(col(y)) * N + col(x); };
+	std::vector<Probe> probes;
+	std::vector<std::vector<int>> cells(size_t(N) * N);
+	for (size_t i = 0; i + 6 < T.size(); i += 7) for (int k = 0; k < 9; k++) {
+		const double a = k * 0.785398, r = k ? RIM : 0;
+		cells[key(T[i] + std::cos(a) * r, T[i + 1] + std::sin(a) * r)].push_back(int(probes.size()));
+		probes.push_back({ T[i] + std::cos(a) * r, T[i + 1] + std::sin(a) * r });
+	}
+	for (const Tile &t : tiles) for (const MeshPart &p : t.parts) {
+		if (one_of(p.group, { "vegetation", "marking", "curb_shadow", "bridge", "signage", "pole", "traffic_sign", "street_light", "furniture", "fence", "guard_rail", "car", "bicycle", "prop" }) || p.material.compare(0, 6, "decal_") == 0) continue;
+		const bool paved = one_of(p.group, { "sidewalk", "pedestrian_area", "landuse_paved", "island", "parking_lot" }) || p.material == "path_paved";
+		for (size_t k = 0; k + 2 < p.idx.size(); k += 3) {
+			const float *a = &p.pos[p.idx[k] * 3], *b = &p.pos[p.idx[k + 1] * 3], *c = &p.pos[p.idx[k + 2] * 3];
+			const double ax = a[0], ay = -a[2], bx = b[0], by = -b[2], cx = c[0], cy = -c[2], area = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
+			if (std::fabs(area) < 1e-6) continue;
+			const double x0 = std::min({ ax, bx, cx }), x1 = std::max({ ax, bx, cx }), y0 = std::min({ ay, by, cy }), y1 = std::max({ ay, by, cy });
+			for (int v = col(y0), v1 = col(y1), u0 = col(x0), u1 = col(x1); v <= v1; v++) for (int u = u0; u <= u1; u++) {
+				for (const int i : cells[size_t(v) * N + u]) {
+					Probe &q = probes[size_t(i)];
+					const double l1 = ((q.x - ax) * (cy - ay) - (q.y - ay) * (cx - ax)) / area, l2 = ((bx - ax) * (q.y - ay) - (by - ay) * (q.x - ax)) / area;
+					if (l1 < -1e-6 || l2 < -1e-6 || l1 + l2 > 1 + 1e-6) continue;
+					const float h = float(a[1] + l1 * (b[1] - a[1]) + l2 * (c[1] - a[1]));
+					if (h > q.top) { q.top = h; q.paved = paved; }
+				}
+			}
+		}
+	}
+	// What needs room: points with the distance they want from the edge of a planter (footpaths: and where they lead).
+	struct Need { double x, y, r, yaw; };
+	std::vector<std::vector<Need>> needs(size_t(N) * N);
+	const auto need = [&](double x, double y, double r, double yaw = NAN) { needs[key(x, y)].push_back({ x, y, r, yaw }); };
+	const auto line = [&](double ax, double ay, double bx, double by, double r, bool path = false) { const double l = std::hypot(bx - ax, by - ay); const int n = std::max(1, int(l / 0.4)); for (int i = 0; i <= n; i++) need(ax + (bx - ax) * i / n, ay + (by - ay) * i / n, r, path ? std::atan2(by - ay, bx - ax) : NAN); };
+	for (const Json &c : json_objects["parked"].items) { const double x = c["x"].number(), y = c["y"].number(), w = c["yaw"].number(), l = c["L"].number() / 2 - 0.5; line(x - std::cos(w) * l, y - std::sin(w) * l, x + std::cos(w) * l, y + std::sin(w) * l, c["W"].number() / 2 + 0.25); }
+	for (const Json &s : json_objects["stairs"].items) { const auto &p = s["path"].items; for (size_t i = 0; i + 1 < p.size(); i++) line(p[i]["x"].number(), p[i]["y"].number(), p[i + 1]["x"].number(), p[i + 1]["y"].number(), 1.3); }
+	for (const Json &k : json_objects["knock"].items) need(k["x"].number(), k["y"].number(), 0.25);
+	for (const SeatSpot &s : d.graph.seats) need(s.x, s.y, 0.9);
+	for (const WalkLink &w : d.graph.ped_links) for (size_t i = 0; i + 5 < w.pts.size(); i += 3) line(w.pts[i], w.pts[i + 1], w.pts[i + 3], w.pts[i + 4], 0.35, true);
+	for (size_t i = 0; i + 6 < T.size(); i += 7) {
+		const Probe *q = &probes[i / 7 * 9];
+		bool good = true;
+		for (int k = 0; k < 9; k++) good = good && q[k].paved && std::fabs(q[k].top - q[0].top) < 0.12f;
+		if (!good) continue;
+		const double x = T[i], y = T[i + 1], trunk = 0.2 + 0.018 * T[i + 3];
+		double half = std::clamp(trunk + 0.3, LEAST, MOST);
+		for (int u = -1; u <= 1; u++) for (int v = -1; v <= 1; v++) for (const Need &n : needs[size_t(col(y) + v) * N + col(x) + u]) half = std::min(half, std::hypot(n.x - x, n.y - y) - n.r);
+		if (half < std::max(LEAST, trunk + 0.1)) continue;
+		// In line with the footpath beside it.
+		double yaw = 0, best = INFINITY;
+		for (int u = -2; u <= 2; u++) for (int v = -2; v <= 2; v++) for (const Need &n : needs[size_t(col(y) + v) * N + col(x) + u])
+			if (const double far = std::hypot(n.x - x, n.y - y); !std::isnan(n.yaw) && far < best) { best = far; yaw = n.yaw; }
+		planters.insert(planters.end(), { float(i / 7), q[0].top, float(half), float(yaw) });
+		d.grid.add_barrier({ x, y, x, y }, half * 2.1, NAN);
+	}
+}
+PackedFloat32Array OsmMap::take_planters() { PackedFloat32Array r; for (const float v : planters) r.push_back(v); planters = {}; return r; }
+void OsmMap::finish() { find_planters(); for (Tile &t : tiles) t.parts = {}; d.finish(json_objects, json_traffic); json_objects = Json(); json_traffic = Json(); }
 void OsmMap::navigation(int band, int of) { const int n = d.nav.n; d.nav.rows(d.grid, int(int64_t(n) * band / of), int(int64_t(n) * (band + 1) / of)); }
 
 // Reads a tile and makes its meshes. Changes nothing in the map: several threads may do this.
@@ -565,6 +629,7 @@ void OsmMap::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("lane", "index"), &OsmMap::lane);
 	ClassDB::bind_method(D_METHOD("signs"), &OsmMap::signs);
 	ClassDB::bind_method(D_METHOD("take_shrubs"), &OsmMap::take_shrubs);
+	ClassDB::bind_method(D_METHOD("take_planters"), &OsmMap::take_planters);
 	ClassDB::bind_method(D_METHOD("walk_nodes"), &OsmMap::walk_nodes);
 	ClassDB::bind_method(D_METHOD("head_count"), &OsmMap::head_count);
 }

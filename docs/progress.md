@@ -260,6 +260,8 @@ These were open. They are defaults, not verdicts; change them if you disagree.
   The twigs are `assets/textures/leaves.png`, painted by `tools/paint-leaves.py`: data (light, leaf, wood, cut-out), not colours.
 - The generator is unchanged. The game leaves out its plain trees and puts the new ones in the same places, so worlds made earlier have them too. The kind follows from needles, height,
   width and place: a street has mostly one kind, a park a mix. The species tag of OpenStreetMap is not in the package and not used.
+- **Planters**: a tree on level paving stands in one: wood, brick, rusty steel or concrete, or a round stone bowl; one style per street, some with greenery. `OsmMap::find_planters` picks the places
+  when the map loads (old worlds too) and keeps room for footpaths, parked cars, stairs, seats and posts: 1029 of the 1324 paved trees in Stuttgart. They are solid, as the trunk is.
 - A crown opens where it would hide the player. LEAVES in the options: evergreen (default), or by season with blossom, autumn colours and bare branches.
 
 ## Not verified: needs a real machine
