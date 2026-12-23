@@ -84,7 +84,8 @@ RECIPES = {
 }
 for _k, _c in {"red": "#8c3a2c", "blue": "#33587f", "green": "#386a50", "orange": "#b26a34", "grey": "#74797c"}.items():
     RECIPES["container_" + _k] = (PLAIN, ["ribs"], _c, 0.05, 0.15)
-TILE = {"road_unpaved": 3, "pitch": 9, "farmland": 6, "water": 9, "sea": 20, "container": 2.5}   # m per tile, else as painted
+RECIPES["canopy"] = (PLAIN, ["ribs"], "#a0a7a8", 0.05, 0.15)
+TILE = {"road_unpaved": 3, "pitch": 9, "farmland": 6, "water": 9, "sea": 20, "container": 2.5, "canopy": 4}   # m per tile, else as painted
 
 
 def linear(h):

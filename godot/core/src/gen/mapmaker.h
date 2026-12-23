@@ -16,6 +16,7 @@ struct MapSpec {
 	bool has_buildings = false;                 // asked for buildings, so none means "none here"
 	double smooth_segment = -1;                 // overrides the option of that name if >= 0
 	int more_stairs = -1;                       // likewise: 0 as the web edition, 1 more of them
+	int earthworks = -1;                        // likewise: 1 slopes beside ramps, and roofs clear of the trains below
 	int ridged_roofs = -1;                      // likewise: 0 only where mapped, 1 on old apartment houses
 };
 struct MapFile { std::string name, data; };

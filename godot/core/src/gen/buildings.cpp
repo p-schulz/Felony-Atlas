@@ -414,7 +414,7 @@ void trim_roof(Gen &g, const Footprint &fp, const Pts &outer, const OBB &box, co
 
 void emit_one(Gen &g, const Footprint &fp, const HeightFn &ground_at) {
 	const Options &o = g.o;
-	const Spec spec = building_spec(fp);
+	Spec spec = building_spec(fp);
 	// Rings: outer counter-clockwise, holes clockwise.
 	Pts outer = fp.outer;
 	Rings holes = fp.holes;
@@ -424,6 +424,7 @@ void emit_one(Gen &g, const Footprint &fp, const HeightFn &ground_at) {
 	if (outer.size() < 3 || area < 2) return;
 	double gmin = INF, gmax = -INF;
 	for (const Pt &q : outer) { const double h = ground_at(q.x, q.y); gmin = jmin(gmin, h); gmax = jmax(gmax, h); }
+	if (spec.canopy && o.earthworks) if (const double need = track_clearance(g.net, outer) + 0.3; need > gmax + spec.height) spec.height = need - gmax;
 	const double base = spec.minH > 0 ? gmax + spec.minH : gmin - 0.3;
 	const Ridge ridge = old_roof(g, fp, outer, spec, area);
 	const OBB box = ridge.ok ? ridge.box : obb(outer);
@@ -455,7 +456,7 @@ void emit_one(Gen &g, const Footprint &fp, const HeightFn &ground_at) {
 	};
 	const int f = g.feat("building", spec.type, fp.osm);
 	if (spec.canopy || spec.minH > 0) { g.features[f].has_under = true; g.features[f].under = js_number(to_fixed(spec.canopy ? top - 0.3 : base, 2)); }
-	MeshBuf &walls = g.ms.get("building", facade_for(spec, fp, ridge.ok)), &roof = g.ms.get("building", flat ? "roof_flat" : ridge.ok ? "roof_red" : "roof_tiles");
+	MeshBuf &walls = g.ms.get("building", facade_for(spec, fp, ridge.ok)), &roof = g.ms.get("building", spec.canopy && o.earthworks ? "canopy" : flat ? "roof_flat" : ridge.ok ? "roof_red" : "roof_tiles");
 	auto cover = [&](const Pts &pts, const std::vector<int> &hole_at, auto height, bool down = false) {
 		std::vector<double> xy;
 		for (const Pt &q : pts) { xy.push_back(q.x); xy.push_back(q.y); }
@@ -467,6 +468,7 @@ void emit_one(Gen &g, const Footprint &fp, const HeightFn &ground_at) {
 	if (spec.canopy) {                          // a roof slab: top and underside only
 		cover(outer, {}, [&](const Pt &) { return top; });
 		cover(outer, {}, [&](const Pt &) { return top - 0.3; }, true);
+		if (o.earthworks) { canopy_edge(g, outer, top, f); canopy_posts(g, outer, top - 0.3, ground_at, f); }
 		return;
 	}
 	// Walls, with extra points where roof creases cross the outline, so gables are exact.

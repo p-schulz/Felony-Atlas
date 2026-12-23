@@ -132,12 +132,30 @@ func t_drive() -> void: await _replay("res://tests/player-test-town.json")
 func t_small() -> void:
 	var raw := FileAccess.get_file_as_bytes(ProjectSettings.globalize_path("res://").path_join("../web/osm-files/map.osm.gz")).decompress_dynamic(-1, FileAccess.COMPRESSION_GZIP)
 	var gen: RefCounted = ClassDB.instantiate("OsmGenerator")
-	var place := { "lat": 48.778625000000005, "lon": 9.17824, "half": 500, "country": "de", "name": "stuttgart-straight", "title": "Stuttgart", "smooth": 0.0, "more_stairs": 0, "ridged_roofs": 0 }
+	var place := { "lat": 48.778625000000005, "lon": 9.17824, "half": 500, "country": "de", "name": "stuttgart-straight", "title": "Stuttgart", "smooth": 0.0, "more_stairs": 0, "earthworks": 0, "ridged_roofs": 0 }
 	gen.begin(place, raw, {})
 	while gen.step(): pass
 	var path := MapMaker.DIR + "stuttgart-straight.fmap"
 	ok(not MapMaker._store(gen.take(), path).has("error"), "a large map from a file")
 	await _replay("res://tests/player-stuttgart-small.json")
+	DirAccess.remove_absolute(path)
+	# Slopes beside a railway ramp, and a roof over a track that has no height of its own.
+	var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(ProjectSettings.globalize_path("res://").path_join("../web/tests/fixtures/synthetic.json")))
+	var ids: Array = []
+	for q: Vector2 in [Vector2(-200, -268), Vector2(-180, -268), Vector2(-180, -252), Vector2(-200, -252)]:
+		ids.append(990000 + ids.size())
+		d.elements.append({ "type": "node", "id": ids.back(), "lat": 48.137 + q.y * 8.99337e-6, "lon": 11.575 + q.x * 1.343588e-5 })
+	d.elements.append({ "type": "way", "id": 990010, "nodes": ids + [ids[0]], "tags": { "building": "roof" } })
+	gen = ClassDB.instantiate("OsmGenerator")
+	gen.begin({ "lat": 48.137, "lon": 11.575, "half": 300, "country": "de", "name": "slopes", "title": "Slopes" }, JSON.stringify(d).to_utf8_buffer(), {})
+	while gen.step(): pass
+	path = MapMaker.DIR + "slopes.fmap"
+	ok(not MapMaker._store(gen.take(), path).has("error"), "a map with a ramp")
+	await main.world.load_map(path)
+	var m: OsmMap = main.world.map
+	var side := [4.0, 6.0, 8.0, 10.0, 14.0, 20.0].map(func(o: float) -> float: return m.height(150.0, -264.0 - o, 50.0, 1.0))
+	ok(side[0] > 3.0 and side[1] > side[2] and side[2] > side[3] and side[3] > 0.5 and side[5] < 0.1, "a slope beside the ramp", side)
+	ok(absf(m.height(-190.0, -256.0, 50.0, 1.0) - 8.0) < 0.4, "the roof is clear of the wire", m.height(-190.0, -256.0, 50.0, 1.0))
 	DirAccess.remove_absolute(path)
 
 # ---------- the game ----------

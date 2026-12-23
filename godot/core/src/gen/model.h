@@ -52,7 +52,7 @@ struct Options {
 	double lat = 0, lon = 0, half = 300;
 	std::string country, marking_style = "auto", driving_side = "auto";
 	bool infer_sidewalks = true, built_up_only = true, include_paths = true, include_areas = true, include_tunnels = false, elevate_bridges = true, markings = true, parking = true,
-		infer_parking = true, controls = true, crossings = true, ground = true, railways = true, rail_detail = true, bridge_structures = true, buildings = true, roof_stairs = true, more_stairs = true, ridged_roofs = true,     // these two: beyond what the web edition does
+		infer_parking = true, controls = true, crossings = true, ground = true, railways = true, rail_detail = true, bridge_structures = true, buildings = true, roof_stairs = true, more_stairs = true, earthworks = true, ridged_roofs = true,     // these two: beyond what the web edition does
 		
 		landcover = true, trees = true, furniture = true, infer_lamps = true, landuse = true, signs = true, decals = true, shop_signs = true, urban_ground = true, props = true,
 		parked_vehicles = true, districts = true;

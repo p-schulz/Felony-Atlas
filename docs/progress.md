@@ -274,6 +274,15 @@ These were open. They are defaults, not verdicts; change them if you disagree.
 - Masts are solid and do not give way to cars (those beside a bridge have no collision). Wires are only drawn (`shaders/wire.gdshader`: never thinner than a pixel, paler instead).
 - The first car has a pantograph up to the wire (`shapes.cpp`). It does not move.
 
+## Slopes beside ramps, canopies
+
+- `core/src/gen/earthworks.cpp`, option `earthworks` (on in the game; with 0 the generator matches the web edition byte for byte). Only for worlds made from now on; both Stuttgart maps are baked anew.
+- **Slopes**: one height field (1 m cells) that falls from raised ways at 1:2 and rises at nearly 1:1 from what has to stay free: other ways, houses, squares, water, pitches, car parks. The lower one counts,
+  so a slope gets narrower where room is short and the rest of the wall shows above it. Trees, signs and lamps stand on it (`top_surface`), and one can walk and drive on it. Maps with elevation data have
+  their own falloff (`add_ground`) and get none. The test town is made by the web generator and keeps its walls.
+- **Canopies** (`building=roof`, `carport`): sheet metal with an edge and posts instead of a floating gravel slab, which looked like ground between the platforms. Without a height that suits it, a roof with a
+  track below is raised above train and wire (`track_clearance`); in Stuttgart none has one, the tracks run in the gaps.
+
 ## Not verified: needs a real machine
 
 Everything so far ran in a container without a graphics card. In this order:
@@ -305,4 +314,4 @@ Everything is on the branch `claude/blissful-mendel-yly3xq`. Start with:
 godot --headless --path godot res://tests/tests.tscn
 ```
 
-It should end with `465 checks, 0 failed`. Then open the editor, press F5 and go through the list above.
+It should end with `468 checks, 0 failed`. Then open the editor, press F5 and go through the list above.

@@ -17,6 +17,7 @@ MapSpec spec_of(const Dictionary &d) {
 	m.has_buildings = bool(d.get("has_buildings", false));
 	m.smooth_segment = d.get("smooth", -1.0);
 	m.more_stairs = d.get("more_stairs", -1);
+	m.earthworks = d.get("earthworks", -1);
 	m.ridged_roofs = d.get("ridged_roofs", -1);
 	return m;
 }

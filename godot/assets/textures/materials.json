@@ -6277,6 +6277,25 @@
    "emit_color": [1, 1, 1],
    "emit_day": 0,
    "emit_night": 0
+  },
+  "canopy": {
+   "pass": "solid",
+   "mode": "flat",
+   "layer": 0,
+   "color": [0.62, 0.66, 0.67],
+   "rough": 0.5,
+   "metal": 0,
+   "su": 0.5,
+   "sv": 0.5,
+   "unit": false,
+   "lift": 0,
+   "spin": 0,
+   "wet": [0.6, 0, 0, 1, 0],
+   "emit": "none",
+   "emit_layer": 0,
+   "emit_color": [1, 1, 1],
+   "emit_day": 0,
+   "emit_night": 0
   }
  },
  "semantic": {
