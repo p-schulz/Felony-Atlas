@@ -95,7 +95,7 @@ func _place_booth(nodes: PackedFloat32Array) -> void:
 	booth_at = Vector2(p.x + 1.5, p.y); booth_front = Vector2(p.x, p.y); booth_h = p.h
 func near_booth(r := 2.1) -> bool:
 	var p := Game.player
-	return p.mode == PlayerBody.FOOT and Vector2(p.x, p.y).distance_to(booth_at) < r
+	return p.mode == PlayerBody.FOOT and p.h > Below.EDGE and Vector2(p.x, p.y).distance_to(booth_at) < r
 
 func _pick(list: Array[Dictionary], x: float, y: float, d0: float, d1: float) -> Dictionary:
 	var ok: Array[Dictionary] = []

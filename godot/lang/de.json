@@ -1397,5 +1397,14 @@
 	"JUMP, CLIMB, HANDBRAKE, FLY UP": "SPRINGEN, KLETTERN, HANDBREMSE, STEIGEN",
 	"JUMP, CLIMB, HANDBRAKE": "SPRINGEN, KLETTERN, HANDBREMSE",
 	"JUMP, CLIMB A WALL": "SPRINGEN, WAND HOCHKLETTERN",
-	"HORN, TOW ROPE": "HUPE, ABSCHLEPPSEIL"
+	"HORN, TOW ROPE": "HUPE, ABSCHLEPPSEIL",
+	"Walled up.": "Zugemauert.",
+	"Sewer": "Kanalisation",
+	"Underground": "Untergrund",
+	"Nobody up there sees you": "Von da oben sieht dich niemand",
+	"Nothing here. Way out: the green signs.": "Hier ist nichts. Raus geht es bei den grünen Schildern.",
+	"Mind the gap": "Zurückbleiben, bitte",
+	"Go down into the underground or the sewers.": "Geh hinunter in den Untergrund oder die Kanalisation.",
+	"The mole": "Der Maulwurf",
+	"Straight down to the nearest tunnel, wherever you are.": "Direkt hinunter in den nächsten Tunnel, egal wo du bist."
 }

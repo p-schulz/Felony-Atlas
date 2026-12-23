@@ -83,6 +83,8 @@ func _ready() -> void:
 	add_child(Game.sights)
 	Game.trailers = Trailers.new()
 	add_child(Game.trailers)
+	Game.below = Below.new()
+	add_child(Game.below)
 	Game.events = Events.new()
 	add_child(Game.events)
 	if not InputMap.has_action("photo"):
@@ -216,7 +218,7 @@ func start(options := {}) -> void:
 	Game.fx.clear()
 	coasting.clear(); Game.fading.clear(); Game.helis.clear(); Game.boats.clear()
 	if Game.classic: Game.witness.clear(); Game.blocks.clear(); Game.duty.clear()
-	Game.stunts.clear(); Game.finds.clear(); Game.cameras.clear(); Game.animals.clear(); Game.vans.clear(); Game.sights.clear(); Game.events.clear(); Game.crew.clear(); Game.trailers.clear()
+	Game.stunts.clear(); Game.finds.clear(); Game.cameras.clear(); Game.animals.clear(); Game.vans.clear(); Game.sights.clear(); Game.events.clear(); Game.crew.clear(); Game.trailers.clear(); Game.below.clear()
 	Game.holdup.clear(); Game.holdup = Holdup.new(); Game.trade = Trade.new()
 	if Game.turf: Game.turf.clear()
 	Game.turf = null
@@ -286,6 +288,7 @@ func start(options := {}) -> void:
 	Game.story = Story.new()
 	Game.atlas = Atlas.new()
 	Game.places.setup()
+	Game.below.setup()
 	if home: Game.places.move_in(at)
 	Game.turf = Turf.new()
 	Game.duty.setup()
@@ -524,6 +527,8 @@ func aim_on() -> bool: return Game.running and Settings.get_value("controls") ==
 ## On foot with the camera turning along, the mouse turns both; the crosshair stays straight ahead.
 func mouse_turns() -> bool: return tilt and follow and aim_on() and (Game.player.mode == PlayerBody.FOOT or flying())
 func flying() -> bool: return Game.player.car != null and Game.player.car.type == "heli"
+## Somewhere else at once.
+func snap_camera() -> void: _look = Vector2.ZERO; _camera(0.0)
 func set_camera(mode: String) -> void:
 	tilt = mode != "above"
 	follow = mode == "follow"
@@ -619,6 +624,8 @@ func use() -> void:
 	if Game.story.asking: Game.story.choose(Game.story.asking.at); return
 	if Game.jobs.state == "ringing" and Game.jobs.near_booth(): Game.story.pick_up(); return
 	var p := Game.player
+	if Game.below.use(): return
+	if Game.below.on(): Bus.note.emit("Nothing here. Way out: the green signs."); return
 	if not p.aloft and Game.places.use(): return
 	if Game.ride.on(): Game.ride.leave(); return
 	if p.mode == PlayerBody.FOOT:
@@ -794,7 +801,7 @@ func advance(dt: float, input: Intent) -> void:
 		for u in k.police + k.others: if u.car: others.append(u.car)
 		others.append_array(Game.events.bodies())
 		if Game.trailers.on: others.append(Game.trailers.on)
-		Game.traffic.set_external(null if p.aloft or p.rides else p.body(), Game.parked, others)
+		Game.traffic.set_external(null if p.aloft or p.rides or Game.below.on() else p.body(), Game.parked, others)
 		if not Game.paused: Game.traffic.step(dt)
 		Game.ride.update(dt, input)
 		for q: PedBody in Game.traffic.dodge(dt, null if p.aloft and p.h - Helis.top_below(p.x, p.y, p.h) > 2.2 else p.car, p.vx, p.vy):
@@ -808,6 +815,7 @@ func advance(dt: float, input: Intent) -> void:
 	Game.helis.update(dt)
 	Game.boats.update(dt)
 	Game.trailers.update(dt)
+	Game.below.update(dt)
 	k.update(dt)
 	Game.medics.update(dt)
 	Game.tumble.check_fall()
@@ -855,7 +863,7 @@ func advance(dt: float, input: Intent) -> void:
 			var phone := Game.jobs.state == "ringing" and Game.jobs.near_booth()
 			var car := p.mode == PlayerBody.CAR
 			var door := not Game.places.here().is_empty()
-			touch.sync(car, "Exit" if car else ("Answer" if phone else "Enter"), car or phone or door or nearest_vehicle() != null or Game.ride.near() != 0 or not Game.sights.here().is_empty(), k.on, car and p.car.type == "tank", flying(), Duty.of(p.car) != "" or Game.duty.on())
+			touch.sync(car, "Exit" if car else ("Answer" if phone else "Enter"), car or phone or door or nearest_vehicle() != null or Game.ride.near() != 0 or not Game.sights.here().is_empty() or not Game.below.near().is_empty(), k.on, car and p.car.type == "tank", flying(), Duty.of(p.car) != "" or Game.duty.on())
 	_arrow()
 
 func _draw_agents() -> void:
@@ -868,6 +876,7 @@ func _draw_agents() -> void:
 		if u.officer: peds.append(u.officer)
 	for d in k.downed: peds.append(d.ped)
 	if Game.trailers.on: cars.append(Game.trailers.on)
+	cars.append_array(Game.below.cars())
 	if p.rides: pass
 	elif p.mode == PlayerBody.CAR: cars.append(p.car)
 	elif Game.tumble.active: peds.append(Game.tumble.ped)
@@ -889,6 +898,7 @@ func _camera(dt: float) -> void:
 	# Look ahead in the direction of travel.
 	var ahead := Vector2(clampf(p.vx * 0.7, -25, 25), clampf(p.vy * 0.7, -25, 25)) if driving else Vector2.ZERO
 	_look += (ahead - _look) * minf(1.0, dt * 2.0)
+	if Game.below.on(): cam_h = minf(cam_h, 30.0)          # not up through the city
 	var x := p.x + _look.x
 	var y := p.y + _look.y
 	var at := World.to_godot(x, y, p.h)

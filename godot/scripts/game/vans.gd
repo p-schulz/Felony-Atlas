@@ -96,12 +96,12 @@ func _spill(c: CarBody, n: int) -> void:
 			var h := Game.map.height(at.x, at.y, c.h + 0.3, 0.6)
 			if is_nan(h) or Game.map.blocked(at.x, at.y, h) or Game.map.wet(at.x, at.y) == 1: continue
 			drop(at.x, at.y, h, roundi(randf_range(18.0, 45.0)) * 10); break
-func drop(x: float, y: float, h: float, n: int) -> void:
+func drop(x: float, y: float, h: float, n: int, stays := false) -> void:
 	var o := MeshInstance3D.new()
 	if _mesh == null: _mesh = _bag()
 	o.mesh = _mesh; o.position = World.to_godot(x, y, h); o.rotation.y = randf() * TAU; o.scale = Vector3.ONE * 1.25 * Game.size
 	add_child(o)
-	bags.append({ "x": x, "y": y, "h": h, "n": n, "node": o })
+	bags.append({ "x": x, "y": y, "h": h, "n": n, "node": o, "stays": stays })
 ## A tied sack with a mark on it.
 static func _bag() -> ArrayMesh:
 	var st := SurfaceTool.new()
@@ -116,7 +116,7 @@ static func _bag() -> ArrayMesh:
 func _pick(p: PlayerBody) -> void:
 	for b: Dictionary in bags.duplicate():
 		var d := Vector2(b.x - p.x, b.y - p.y).length()
-		if d > 300.0: b.node.queue_free(); bags.erase(b); continue
+		if d > 300.0 and not b.stays: b.node.queue_free(); bags.erase(b); continue
 		if d > (1.3 if p.mode == PlayerBody.FOOT else p.car.W / 2 + 0.6) or absf(b.h - p.h) > 1.5 or p.speed() > 6.0 or Game.classic.frozen(): continue
 		Game.money += b.n; Game.save.due = true
 		Bus.note.emit("+" + Game.money_text(b.n))

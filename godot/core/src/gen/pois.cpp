@@ -102,6 +102,46 @@ void write_hours(Writer &w, std::string_view text) {
 	for (const auto &d : h) { w.open('['); for (const auto &r : d) w.n(r[0]).n(r[1]); w.close(']'); }
 	w.close(']');
 }
+// Tunnels, as mapped: tracks, ways for walking, and platforms as their middle line and half width.
+void write_below(Writer &w, const Gen &g) {
+	const Net &net = g.net;
+	const double lim = net.half - 3;
+	w.key("below").open('[');
+	auto put = [&](const char *kind, const std::vector<V2> &p, double r) {
+		w.open('{').kt("kind", kind).kn("r", r).key("p").open('[');
+		for (const V2 &q : p) w.n(q.x).n(q.y);
+		w.close(']').close('}');
+	};
+	for (const Way &q : net.osm->ways) {
+		const Tags &t = q.tags;
+		if (!is_tunnel(t)) continue;
+		const Str rail = t["railway"], road = t["highway"];
+		const bool track = rail.in({ "rail", "light_rail", "subway", "tram", "narrow_gauge" }), platform = rail == "platform" || t["public_transport"] == "platform";
+		if (!track && !platform && !road.in({ "footway", "pedestrian", "steps", "corridor", "path", "cycleway" })) continue;
+		std::vector<V2> p;
+		for (const int64_t id : q.nodes) if (const Node *n = net.osm->nodes.find(id)) p.push_back(net.proj.forward(n->lat, n->lon));
+		if (p.size() < 2) continue;
+		if (platform || (road && q.nodes.front() == q.nodes.back() && p.size() > 3)) {
+			// An area: between its two farthest corners.
+			V2 a = p[0], b = p[0];
+			double best = 0, area = 0;
+			for (size_t i = 0; i < p.size(); i++) {
+				const V2 &c = p[(i + 1) % p.size()];
+				area += p[i].x * c.y - c.x * p[i].y;
+				for (size_t j = i + 1; j < p.size(); j++) if (const double d = std::hypot(p[i].x - p[j].x, p[i].y - p[j].y); d > best) { best = d; a = p[i]; b = p[j]; }
+			}
+			if (best < 4 || std::fabs(a.x) > lim || std::fabs(a.y) > lim || std::fabs(b.x) > lim || std::fabs(b.y) > lim) continue;
+			const bool ring = q.nodes.front() == q.nodes.back();
+			put(platform ? "platform" : "foot", { a, b }, ring ? std::clamp(std::fabs(area) / 2 / best / 2 + 0.6, 1.6, 7.0) : 2.2);
+			continue;
+		}
+		std::vector<V2> run;
+		auto flush = [&]() { if (run.size() > 1) put(track ? "rail" : "foot", run, track ? 2.7 : 1.7); run.clear(); };
+		for (const V2 &c : p) { if (std::fabs(c.x) < lim && std::fabs(c.y) < lim) run.push_back(c); else flush(); }
+		flush();
+	}
+	w.close(']');
+}
 } // namespace
 
 std::string places_json(const Gen &g) {
@@ -136,7 +176,9 @@ std::string places_json(const Gen &g) {
 		write_hours(w, s.hours);
 		w.close('}');
 	}
-	return w.close(']').close('}').s;
+	w.close(']');
+	write_below(w, g);
+	return w.close('}').s;
 }
 
 } // namespace osmcore::gen

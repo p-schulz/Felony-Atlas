@@ -248,7 +248,7 @@ These were open. They are defaults, not verdicts; change them if you disagree.
 
 ## Achievements and cheats
 
-- 34 achievements, each unlocks a cheat: the whole list is in [achievements.md](achievements.md). `scripts/game/feats.gd` holds both tables, the counts and the switches; the game calls
+- 48 achievements, each unlocks a cheat: the whole list is in [achievements.md](achievements.md). `scripts/game/feats.gd` holds both tables, the counts and the switches; the game calls
   `Game.feats.note(id)` where something happens and asks `Game.feats.on(cheat)` where it matters. Kept in `user://achievements.cfg`, for all worlds together.
 - The card that slides in (`scripts/ui/toast.gd`) waits its turn and does not cover "Job done" or "Wasted". Menu pages ACHIEVEMENTS and CHEATS; what is still locked says how to get it.
 - Super punch goes past the usual limit of a blow (`Feats.launch`): 68 m down a free street in the test, against 3 m.
@@ -344,6 +344,18 @@ The plan with the reasons is in [mechanics-plan.md](mechanics-plan.md); all of i
 - Numbers that are first guesses: robbery `Holdup.CASH`, business `Trade.PAYS` and `RAID`, buyer `Trade.WORTH`, breath `PlayerBody`, chance of witnesses `Witness.luck`.
 - Pictures of a situation: `tests/shot.gd` with `scene=taxi|fire|block|ramp|package|skull|rob|turf|call`.
 
+## The city follows its map (city-plan.md)
+
+- `places.json` in the package (`core/src/gen/pois.cpp`, read by `Atlas`): stations, cameras, banks, sights, stops, shops with hours, and `below`: tunnels.
+  Packages without it, so every world made earlier, get made-up places. The two Stuttgart packages were baked again.
+- **Rules:** `Cameras` (speed and surveillance), hours in `Places`, real police stations and hospitals. **Rails:** `Ride`; the lever goes to `RailSim` (`drive_train`).
+  **News:** `News` collects, `ui/paper.gd` prints; `Rhythm` sets traffic and people by hour; `Animals`.
+- **Money:** `Vans`, `Goods` (price per good, district and day), `Fuel` (off by default). **For the player:** `Sights`, `ui/photo.gd` with a tape of 12 s from `OsmAgentView`, `Daily`, a home address when a world is made.
+- **Traffic:** `TrafficSim` keeps a level of jam per street and closes blocks (`close_street`); `Events` uses that. **Power:** `War`, `Crew`, `Endless` (missions from parts, told by `Story`), `Heist`.
+- **Climbing:** `PlayerBody._wall`: Jump in front of a wall up to 21 m with a roof on top. **Trailers:** `Trailers`; back up to one to couple, the horn lets go. Vans and lorries take a vehicle behind them on the rope with the horn.
+- **Below:** `Below` and `core/src/world/below.cpp`. A field of distances to the wall, made when somebody first goes down. `WalkGrid` hands every question about a height under -40 m to it, so
+  walking, bullets and bodies need no code of their own. Towns without tunnels get sewers under the main streets.
+
 ## Not verified: needs a real machine
 
 Everything so far ran in a container without a graphics card. In this order:
@@ -375,4 +387,4 @@ Everything is on the branch `claude/blissful-mendel-yly3xq`. Start with:
 godot --headless --path godot res://tests/tests.tscn
 ```
 
-It should end with `537 checks, 0 failed`. Then open the editor, press F5 and go through the list above.
+It should end with `660 checks, 0 failed`. Then open the editor, press F5 and go through the list above.

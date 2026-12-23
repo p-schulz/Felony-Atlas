@@ -149,6 +149,7 @@ func pins() -> Array[Dictionary]:
 		var letter := "S" if Boats.is_boat(c.type) else "A" if c.type == "heli" else ("T" if c.service == 1 else "N" if c.service == 2 else "") if c.service else ""
 		if letter: out.append({ "at": Vector2(c.x, c.y), "color": Color("7fe0d0") if c.type == "heli" else Color("bfe6ff") if letter == "S" else Color("ffd84a") if letter == "T" else Color("ff6a4a"), "letter": letter, "text": tr(Game.car_name(c)).capitalize() if not Lang.german() else tr(Game.car_name(c)), "small": letter == "S" })
 	if k > 0.55: for q in Game.sights.list: out.append({ "at": Vector2(q.x, q.y), "color": Color("ffd84a") if Game.sights.seen.has(q.id) else Color("8d8f94"), "letter": "*", "text": q.name + ("" if Game.sights.seen.has(q.id) else " · " + tr("not photographed yet")), "small": true })
+	if k > 0.4: for d in Game.below.doors: out.append({ "at": Vector2(d.x, d.y), "color": Color("6fb0ff"), "letter": "U", "text": d.name if d.name else tr("Sewer" if Game.below.sewer else "Underground"), "small": true })
 	if Game.events.kind: out.append({ "at": Vector2(Game.events.at.x, Game.events.at.y), "color": Game.hex(Events.KINDS[Game.events.kind].color), "letter": "!", "text": tr(Events.KINDS[Game.events.kind].name) + ". " + tr(Events.KINDS[Game.events.kind].text), "small": false })
 	if Game.vans.van: out.append({ "at": Vector2(Game.vans.van.car.x, Game.vans.van.car.y), "color": Color("6fd3a0"), "letter": "€", "text": tr("Armoured van"), "small": false })
 	var t := Game.classic.tank

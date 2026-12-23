@@ -52,6 +52,18 @@ it. The streets, houses, trams and trees are the real ones. It starts in Stuttga
 <td><img src="docs/images/robbery.jpg" alt="A robbery: the owner of a shop with raised hands"><br>
 <b>Withdrawals without a card</b><br>Stay longer, get more. The police work on the same principle.</td>
 </tr>
+<tr>
+<td><img src="docs/images/underground.jpg" alt="A yellow tram in a tunnel, the player next to the track"><br>
+<b>What is under it</b><br>The real tunnels, with the real entrances. Good for losing the police. Less good for standing on the track.</td>
+<td><img src="docs/images/paper.jpg" alt="A newspaper with a headline about a stolen tram"><br>
+<b>The press</b><br>Every morning, about what you did yesterday. They get the numbers right, which is annoying.</td>
+</tr>
+<tr>
+<td><img src="docs/images/festival.jpg" alt="A street closed for a festival, with striped stalls, from above"><br>
+<b>Street festivals</b><br>The street is closed, the traffic isn't happy. Markets, demonstrations and roadworks do the same without the music.</td>
+<td><img src="docs/images/caravan.jpg" alt="A red car with a caravan"><br>
+<b>Somebody else's holiday</b><br>Couple a caravan, drive off, sleep in it. Reversing is left to you.</td>
+</tr>
 </table>
 
 **Other stuff, in no particular order**
@@ -70,6 +82,22 @@ it. The streets, houses, trams and trees are the real ones. It starts in Stuttga
 - **Turf.** Five factions share the real districts. Be nice and they wave. Be yourself and they shoot.
 - **Police with a memory.** They look where they last saw you, for the car and the jacket they saw. Change both and you are a stranger. At heat four they close the road.
 - **Witnesses.** Pedestrians call it in, film it, or hit back. Nobody saw it? Didn't happen.
+- **The underground.** The actual tunnels, with the actual entrances. The police don't follow you down. The trains don't stop for you either. No tunnels in your town? Then it's the sewer. Sorry.
+- **Trams and trains.** Buy a ticket, don't buy a ticket, or take the lever. The replacement bus will be along shortly.
+- **Speed cameras.** At the real spots. With the real speed limits. You wanted realism.
+- **Opening hours.** Shops close when the real ones do. It's Germany. On Sundays you rob nobody.
+- **Banks, in stages.** Look around, find a crew, a car, a way in and a way out. The way out is the part people forget.
+- **A crew.** Two people who shoot at what you shoot at. They want to be paid. Weekly planning meetings are not included.
+- **Gang wars.** Streets change owners. Also yours, while you're away buying a sandwich.
+- **Missions that don't end.** The phone keeps ringing. Forever. Sounds like a job.
+- **Trailers and caravans.** Couple one and drive off. You can sleep in the caravan. Somebody else had plans for it.
+- **Climbing.** Up to 21 metres, by drainpipe. Health and safety has left the project.
+- **A newspaper.** Every morning, about what you did. They never print your side.
+- **Traffic jams.** They spread. They have causes. You are usually one of them.
+- **Festivals, markets, demonstrations, roadworks.** Streets close, stalls go up. Guess which one lasts longest.
+- **Dogs, pigeons, foxes.** You cannot hurt them. We checked what the internet would say.
+- **Photo mode and replay.** The last twelve seconds, from the angle where it looked intended.
+- **Your address.** Type it in, start there. The commute is gone at last.
 - **Hidden packages, stunt ramps, rampages.** 20, some, and 5 per city. You know the drill. It's 2001 somewhere.
 - **Safe houses with a wardrobe** and room for two cars. More than most flats in Stuttgart.
 - **Car radio.** Several stations, your own music, and a police band that gets more nervous the worse you behave.
@@ -78,7 +106,7 @@ it. The streets, houses, trams and trees are the real ones. It starts in Stuttga
 - **Street races.** Three rivals, nobody closed the road. Bicycles are allowed. That's on you.
 - **Breakable street furniture.** Benches, bins, food stands, bus shelters. If it's on the pavement, it's optional.
 - **Lit windows have rooms behind them.** With tenants who go to bed at some point. You can't go in. It's just nice to know.
-- **Achievements.** 34 of them. Each one unlocks a cheat, so crime does pay, eventually. [The list](docs/achievements.md), if you like spoilers.
+- **Achievements.** 48 of them. Each one unlocks a cheat, so crime does pay, eventually. [The list](docs/achievements.md), if you like spoilers.
 - **Trees with leaves.** And branches. Nine kinds. They lose them in autumn if you tell them to.
 - **A camera that turns with you.** Press F. You can see yourself between tall houses now. So can the police.
 - **Roads too narrow?** Shrink all cars and people to as little as half their size. We don't judge.

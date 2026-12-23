@@ -118,6 +118,16 @@ func _ready() -> void:
 						p.climbs = 0.0
 				if p.climbs > 0.0: break
 		print("climb ", p.climbs, " from ", p.h)
+	if stage == "below":
+		Game.below.dive()
+		var q: Dictionary = Game.below._last
+		if a.has("on"): p.stand(q.bx + cos(q.yaw) * float(a.on), q.by + sin(q.yaw) * float(a.on), Below.DEPTH, q.yaw)
+		if a.has("train"):
+			Game.below._next = 0.0; Game.below._send(); Game.below._s = float(a.train)
+			if a.has("ride"): var w := Game.below._along(float(a.train) + 13.0 * float(a.get("secs", 1))); var v := Game.below._along(float(a.train) + 13.0 * float(a.get("secs", 1)) + 2.0); var o := (v - w).orthogonal() * 1.0; p.stand(w.x + o.x, w.y + o.y, Below.DEPTH, 0.0)
+	if stage == "door":
+		var q: Dictionary = Game.below.doors[int(a.get("i", 0))]
+		p.stand(q.x + cos(q.yaw + 2.6) * 3.0, q.y + sin(q.yaw + 2.6) * 3.0, q.h, q.yaw)
 	if stage == "tow":
 		var l := Game.map.lane(Game.map.near_lane(p.x, p.y, 90.0, true))
 		var u := Vector2.from_angle(l.yaw)

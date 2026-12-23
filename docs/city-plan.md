@@ -11,14 +11,14 @@ first, and may well cost more than any other three.
 |---|---|---|---|
 | **0 Data** | One file `places.json` in the map package: stations, cameras, opening hours, sights, banks, fuel, stops. Read once for all stages. | `core/src/gen/pois.cpp`, `game/atlas.gd` | |
 | **1 Rules from the map** | 1 speed limits and speed cameras · 2 surveillance cameras · 3 police, ambulances and the player's bad mornings from real stations · 4 opening hours, breaking in | `game/cameras.gd`, `game/places.gd`, `game/holdup.gd` | 0 |
-| **2 Rails** | 7 ride trams, trains and buses · 8 steal a tram | `game/transit.gd` | |
+| **2 Rails** | 7 ride trams, trains and buses · 8 steal a tram | `game/ride.gd` | |
 | **3 Yesterday's news** | 21 newspaper · 19 daily rhythm · 22 dogs, pigeons, foxes | `ui/paper.gd`, `traffic_sim.cpp`, `game/animals.gd` | |
-| **4 Money on wheels** | 13 armoured vans · 14 smuggling by price · 5 fuel and charging (can be switched off) | `game/van.gd`, `game/goods.gd` | 0 |
+| **4 Money on wheels** | 13 armoured vans · 14 smuggling by price · 5 fuel and charging (can be switched off) | `game/vans.gd`, `game/goods.gd` | 0 |
 | **5 For the player** | 6 landmark tour · 23 replay and photo mode · 24 challenge of the day · 25 start at an address | `game/sights.gd`, `ui/photo.gd` | 0 |
 | **6 Traffic** | 20 jams that spread, drivers who turn off · 18 city events with closed streets | `traffic_sim.cpp`, `game/events.gd` | |
 | **7 Power** | 15 turf wars · 16 crew · 17 missions without end | `game/turf.gd`, `game/crew.gd`, `game/story.gd` | 0 |
 | **8 The big job** | 12 bank heists in stages | `game/heist.gd` | 0, 1, 4, 16 |
-| **9 Body and load** | 10 climbing · 11 trailers and towing | `player_body.gd`, `player/trailer.gd` | |
+| **9 Body and load** | 10 climbing · 11 trailers and towing | `player_body.gd`, `game/trailers.gd` | |
 | **10 Below** | 9 underground and tunnels as a way out | generator, `walk_grid.cpp` | all |
 
 Rules for all of them:
@@ -38,4 +38,10 @@ Decisions:
 
 ## State
 
-Stage by stage in [progress.md](progress.md).
+All ten stages are done. Two things turned out differently from the plan:
+
+- **Road tunnels stay closed.** The underground is for people and trains: tracks, platforms and foot tunnels as mapped,
+  with the mapped entrances. Cars do not go down there.
+- **Everything below is on one level**, 60 m under the map. Lines that cross on two levels in reality meet on one here.
+
+How it works: [progress.md](progress.md), "The city follows its map".

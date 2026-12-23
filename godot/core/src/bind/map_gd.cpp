@@ -621,6 +621,40 @@ PackedByteArray OsmMap::block_mask() const {
 	}
 	return out;
 }
+// Under the streets. segs: ax, ay, bx, by, half the width; starts: x, y of the entrances.
+bool OsmMap::below_build(const PackedFloat64Array &segs, const PackedFloat64Array &starts) {
+	std::vector<Below::Seg> s;
+	for (int i = 0; i + 4 < segs.size(); i += 5) s.push_back({ segs[i], segs[i + 1], segs[i + 2], segs[i + 3], segs[i + 4] });
+	d.grid.below.build(d.grid.half, s, std::vector<double>(starts.ptr(), starts.ptr() + starts.size()));
+	return !d.grid.below.lamps.empty();
+}
+Array OsmMap::below_mesh(const Array &rails) const {
+	std::vector<std::vector<double>> r;
+	for (int i = 0; i < rails.size(); i++) { const PackedVector2Array l = rails[i]; r.emplace_back(); for (const Vector2 &p : l) { r.back().push_back(p.x); r.back().push_back(p.y); } }
+	Array out;
+	for (const BelowMesh &m : d.grid.below.mesh(r)) {
+		PackedVector3Array p, n;
+		PackedColorArray c;
+		const int k = int(m.pos.size() / 3);
+		p.resize(k); n.resize(k); c.resize(k);
+		for (int i = 0; i < k; i++) { p[i] = Vector3(m.pos[i * 3], m.pos[i * 3 + 1], m.pos[i * 3 + 2]); n[i] = Vector3(m.nrm[i * 3], m.nrm[i * 3 + 1], m.nrm[i * 3 + 2]); c[i] = Color(m.col[i * 4], m.col[i * 4 + 1], m.col[i * 4 + 2], 1); }
+		Array a;
+		a.resize(Mesh::ARRAY_MAX);
+		a[Mesh::ARRAY_VERTEX] = p; a[Mesh::ARRAY_NORMAL] = n; a[Mesh::ARRAY_COLOR] = c;
+		out.push_back(a);
+	}
+	return out;
+}
+// The main streets, for sewers under them where there are no tunnels.
+Array OsmMap::main_streets(int rank) const {
+	Array out;
+	for (const Path &p : d.graph.paths) if (p.kind != Path::Other && p.rank >= rank) {
+		PackedVector2Array l;
+		for (size_t i = 0; i + 2 < p.pts.size(); i += 3) l.push_back(Vector2(p.pts[i], -p.pts[i + 1]));
+		if (l.size() > 1) out.push_back(l);
+	}
+	return out;
+}
 Array OsmMap::lines(int kind) const {
 	Array out;
 	const auto add = [&](const std::vector<float> &p) {
@@ -665,6 +699,10 @@ void OsmMap::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("take_areas"), &OsmMap::take_areas);
 	ClassDB::bind_method(D_METHOD("block_mask"), &OsmMap::block_mask);
 	ClassDB::bind_method(D_METHOD("lines", "kind"), &OsmMap::lines);
+	ClassDB::bind_method(D_METHOD("below_build", "segs", "starts"), &OsmMap::below_build);
+	ClassDB::bind_method(D_METHOD("below_mesh", "rails"), &OsmMap::below_mesh);
+	ClassDB::bind_method(D_METHOD("below_wall", "x", "y"), &OsmMap::below_wall);
+	ClassDB::bind_method(D_METHOD("main_streets", "rank"), &OsmMap::main_streets);
 	ClassDB::bind_method(D_METHOD("tracks", "side"), &OsmMap::tracks);
 	ClassDB::bind_method(D_METHOD("begin", "half"), &OsmMap::begin);
 	ClassDB::bind_method(D_METHOD("set_materials", "materials", "groups"), &OsmMap::set_materials);

@@ -4,7 +4,7 @@ extends Node
 const BOOTH := 0xffb000
 const VEHICLES := {                # length range, width, height (as in the traffic)
 	"car": [4.3, 4.9, 1.8, 1.45], "van": [5.1, 5.6, 2.0, 2.05], "bus": [12.0, 12.0, 2.55, 3.1], "truck": [8.6, 9.4, 2.5, 3.4], "tank": [7.4, 7.4, 3.6, 2.4],
-	"heli": [9.0, 9.0, 2.4, 3.1], "speedboat": [6.4, 6.4, 2.3, 1.2], "rowboat": [3.9, 3.9, 1.45, 0.7], "trailer": [4.2, 4.2, 1.76, 1.1], "caravan": [6.6, 6.6, 2.2, 2.7],
+	"heli": [9.0, 9.0, 2.4, 3.1], "speedboat": [6.4, 6.4, 2.3, 1.2], "rowboat": [3.9, 3.9, 1.45, 0.7], "trailer": [4.2, 4.2, 1.76, 1.1], "caravan": [6.6, 6.6, 2.2, 2.7], "tram": [18.0, 18.0, 2.65, 3.5],
 	"motorcycle": [2.15, 2.15, 0.8, 1.15], "bicycle": [1.75, 1.75, 0.6, 1.05], "scooter": [1.15, 1.15, 0.5, 1.15],
 }
 const CAR_COLORS: Array[int] = [0xe8e8e8, 0x1d1f22, 0x9aa0a6, 0x5b6168, 0x2c4a7a, 0x8c1c1c, 0xd8d2c4, 0x3a5a40, 0x6b4f3a, 0x1f6fb2]
@@ -40,6 +40,7 @@ var main: Node
 var vans: Vans
 var sights: Sights
 var trailers: Trailers
+var below: Below
 var war := War.new()
 var crew := Crew.new()
 var endless := Endless.new()

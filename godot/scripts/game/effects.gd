@@ -332,6 +332,7 @@ class Booth extends Node3D:
 	var _lamp: MeshInstance3D
 	var _lamp_mat := Materials.shader("lamp")
 	var _glow := Effects.additive(Color("ffb000"), 0.0)
+	var halo := MeshInstance3D.new()
 	func _box(m: Material, at: Vector3, size: Vector3, cast := true) -> MeshInstance3D:
 		var b := BoxMesh.new()
 		b.size = size
@@ -353,7 +354,6 @@ class Booth extends Node3D:
 		_box(_part("1b1d20", 0.6), Vector3(0, 1.35, -0.42), Vector3(0.34, 0.5, 0.1))
 		_box(Materials.shader("lamp", { "tint": Vector3(0.88, 0.88, 0.8) }), Vector3(0, 2.52, 0), Vector3(0.9, 0.18, 0.9))
 		_lamp = _box(_lamp_mat, Vector3(0, 2.7, 0), Vector3(0.22, 0.18, 0.22), false)
-		var halo := MeshInstance3D.new()
 		var ball := SphereMesh.new()
 		ball.radius = 1.4; ball.height = 2.8; ball.radial_segments = 16; ball.rings = 10
 		halo.mesh = ball; halo.material_override = _glow; halo.position.y = 2.7

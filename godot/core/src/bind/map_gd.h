@@ -89,6 +89,10 @@ public:
 	godot::Dictionary take_areas();                                 // material -> triangles
 	godot::PackedByteArray block_mask() const;                      // n x n, 255 where something stands, north row first
 	godot::Array lines(int kind) const;                             // 0 lanes, 1 the other vehicle paths, 2 sidewalks, 3 crosswalks
+	bool below_build(const godot::PackedFloat64Array &segs, const godot::PackedFloat64Array &starts);
+	godot::Array below_mesh(const godot::Array &rails) const;
+	double below_wall(double x, double y) const { return d.grid.below.wall(x, y); }
+	godot::Array main_streets(int rank) const;
 
 	godot::Ref<godot::Image> tracks(int side) const;                // wheel paths (r) and footways (g) from above
 

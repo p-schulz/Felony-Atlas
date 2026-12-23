@@ -148,7 +148,7 @@ func nearest(kind: String, only_owned := false) -> Dictionary:
 ## The one the player can use from here on foot.
 func here() -> Dictionary:
 	var p := Game.player
-	if p.mode != PlayerBody.FOOT: return {}
+	if p.mode != PlayerBody.FOOT or p.h < Below.EDGE: return {}
 	for q in list:
 		if absf(q.x - p.x) < RING and absf(q.y - p.y) < RING and absf(q.h - p.h) < 1.5 and Vector2(q.x - p.x, q.y - p.y).length() < (RING if q.kind in ["garage", "buyer"] else REACH) and q.kind != "race": return q
 	return {}

@@ -44,6 +44,7 @@ func update(dt: float) -> void:
 	var p := Game.player
 	_near = {}
 	var d := REACH
+	if p.h < Below.EDGE: return
 	for q in list:
 		var e := Vector2(q.x - p.x, q.y - p.y).length()
 		if e < 90.0 and not seen.has(q.id) and not _marks.has(q.id): _marks[q.id] = _mark(q)

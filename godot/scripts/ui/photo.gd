@@ -84,6 +84,7 @@ func close() -> void:
 	if not visible: return
 	visible = false; set_process(false); set_process_input(false)
 	Game.main.camera.fov = _fov
+	Game.fx.booth.halo.visible = true
 	Game.sound.hush(false)
 	closed.emit()
 func _say(t: String) -> void: _note.text = t; _said = 4.0
@@ -159,6 +160,7 @@ func _place() -> void:
 	Game.world.focus = mid; Game.world.view_height = maxf(12.0, _far)
 	Game.world.sun.directional_shadow_max_distance = _far * 3.0 + 40.0
 	g._ring.visible = false
+	Game.fx.marker.visible = false; Game.fx.booth.halo.visible = false
 	(_film.material as ShaderMaterial).set_shader_parameter("look", _look)
 	(_film.material as ShaderMaterial).set_shader_parameter("bars", clampf(0.5 - size.x / 2.39 / size.y / 2.0, 0.0, 0.2) if _wide else 0.0)
 	_film.visible = _look > 0 or _wide

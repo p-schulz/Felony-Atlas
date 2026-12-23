@@ -25,7 +25,7 @@ func _ready() -> void:
 	main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	main.set_process(false)
-	for t: String in ["live"] if only == "live" else ["packages", "textures", "daylight", "weather", "drive", "small", "start", "enter", "jobs", "combat", "medics", "police", "search", "duty", "finds", "tank", "heli", "water", "poles", "props", "bikes", "places", "trade", "rules", "rails", "news", "money", "extras", "streets", "power", "load", "race", "feats", "plants", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "traffic", "input", "look", "size", "ui", "worlds", "sound", "maker"]:
+	for t: String in ["live"] if only == "live" else ["packages", "textures", "daylight", "weather", "drive", "small", "start", "enter", "jobs", "combat", "medics", "police", "search", "duty", "finds", "tank", "heli", "water", "poles", "props", "bikes", "places", "trade", "rules", "rails", "news", "money", "extras", "streets", "power", "load", "below", "race", "feats", "plants", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "traffic", "input", "look", "size", "ui", "worlds", "sound", "maker"]:
 		if only and t not in only.split(",") and t != "start": continue
 		var t0 := Time.get_ticks_msec()
 		var f := failed
@@ -902,6 +902,44 @@ func t_news() -> void:
 	a.dogs.append(d); Game.classic.on = true; Game.classic.health = 100.0
 	run(3.0)
 	ok(Game.classic.health < 100.0, "an angry dog bites", Game.classic.health)
+## Under the streets.
+func t_below() -> void:
+	await fresh()
+	var p := Game.player
+	var u := Game.below
+	ok(u.sewer and u.doors.size() >= 2, "sewers, where there is no underground", u.doors.size())
+	var d: Dictionary = u.doors[0]
+	p.stand(d.x, d.y, d.h, 0.0)
+	Game.classic.heat = 3.0
+	ok(u.use() and u.on() and not Game.map.blocked(p.x, p.y, p.h), "down")
+	var seen := 0
+	for q in u.doors: if Game.map.below_wall(q.bx, q.by) > 1.0: seen += 1
+	ok(seen == u.doors.size(), "every door leads there", [seen, u.doors.size()])
+	var i := Intent.new(); i.move = Vector2.from_angle(d.yaw); i.run = true
+	for n in 150: p.update(0.02, i, [])
+	ok(u.on() and Vector2(p.x - d.bx, p.y - d.by).length() > 2.0 and Game.map.below_wall(p.x, p.y) > 0.2, "one walks, and stops at the wall", Vector2(p.x - d.bx, p.y - d.by).length())
+	ok(not Game.classic._sees(p.x + 1.0, p.y), "nobody sees")
+	ok(u._bags.size() > 0, "lost bags", u._bags.size())
+	var s: Dictionary = Game.save.capture()
+	ok(s.player.h > -5.0, "the save is on the surface")
+	p.stand(d.bx, d.by, Below.DEPTH, 0.0)
+	ok(u.use() and not u.on() and not Game.map.blocked(p.x, p.y, p.h), "and up")
+	await main.world.load_map("res://maps/stuttgart-small.fmap"); main.start({ "seed": 5 })
+	ok(not u.sewer and u.doors.size() > 5, "the real one in Stuttgart", u.doors.size())
+	u.dive()
+	p = Game.player
+	ok(u.on(), "down by cheat")
+	var ways := u._rails.filter(func(l: PackedVector2Array) -> bool: return l.size() > 2)
+	ways.sort_custom(func(a: PackedVector2Array, b: PackedVector2Array) -> bool: return a.size() > b.size())
+	var l: PackedVector2Array = ways[0]
+	u._rails = [l] as Array[PackedVector2Array]
+	p.stand(l[1].x, l[1].y, Below.DEPTH, 0.0); u._next = 0.0
+	Game.classic.on = true
+	var h := Game.classic.health
+	for n in 1500:
+		u.update(0.05)
+		if Game.classic.health < h: break
+	ok(Game.classic.health < h, "trains run, and one should not stand there")
 ## Trailers, the rope, and walls.
 func t_load() -> void:
 	await fresh()

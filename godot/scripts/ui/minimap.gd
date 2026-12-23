@@ -36,6 +36,19 @@ func _draw() -> void:
 		for q in poly: uv.append((q - area.position) / area.size)
 		for i in poly.size(): poly[i] = c + (poly[i] - c).rotated(turn)
 		draw_colored_polygon(poly, Color.WHITE, uv, Game.world.minimap)
+	if Game.below.on():
+		draw_circle(c, R, Color(0.03, 0.03, 0.04, 0.78))
+		for l in Game.below.lines:
+			for i in l.size() - 1:
+				var a := (Vector2(l[i].x - p.x, p.y - l[i].y) * s).rotated(turn)
+				var b := (Vector2(l[i + 1].x - p.x, p.y - l[i + 1].y) * s).rotated(turn)
+				var cut := Geometry2D.segment_intersects_circle(a, b, Vector2.ZERO, R - 3.0)
+				if a.length() < R - 3.0 or cut >= 0.0:
+					var back := Geometry2D.segment_intersects_circle(b, a, Vector2.ZERO, R - 3.0)
+					draw_line(c + (a if a.length() < R - 3.0 else a.lerp(b, cut)), c + (b if b.length() < R - 3.0 else b.lerp(a, maxf(back, 0.0))), Color("7d97b8"), 5.0)
+	for d in Game.below.doors:
+		var at := (Vector2(d.x - p.x, p.y - d.y) * s).rotated(turn)
+		if at.length() < R - 5.0: draw_rect(Rect2(c + at - Vector2(3, 3), Vector2(6, 6)), Color("0f9a4d") if Game.below.on() else Color("2f7de0"))
 	var goal := Game.route.goal()
 	if goal and Game.route.path.size() > 1:
 		var way := PackedVector2Array()

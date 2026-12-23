@@ -323,6 +323,7 @@ func _update_police(dt: float) -> void:
 ## A clear view of the player, over water too.
 func _sees(x: float, y: float) -> bool:
 	var p := Game.player
+	if Game.below.on(): return false
 	return Game.map.sight(x, y, p.x, p.y, p.h + 1.3) if Game.boats.at_sea() else Game.map.nav_clear(x, y, p.x, p.y)
 ## From heat 3 officers shoot, gang members always: `chance` falls with the distance.
 func _shoot_back(u: Unit, dt: float) -> void:
@@ -766,7 +767,7 @@ func update(dt: float) -> void:
 	if saw: spotted()
 	else: seen += dt
 	# Out of the area they search it goes faster, unrecognised faster still.
-	var out := known != Vector2.INF and known.distance_to(Vector2(p.x, p.y)) > 90.0
+	var out := Game.below.on() or known != Vector2.INF and known.distance_to(Vector2(p.x, p.y)) > 90.0
 	if heat > 0.0 and (heat < 1.0 or seen > (12.0 if out or reach() == CLOSE else 25.0)): heat = maxf(0.0, heat - dt * (0.05 if heat < 1.0 else 0.12) * (2.0 if reach() == CLOSE else 1.0))
 	if heat <= 0.0: known = Vector2.INF; known_car = null; known_jacket = -1; _changed = 0
 	Game.witness.update(dt)

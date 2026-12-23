@@ -191,7 +191,7 @@ func _walk(dt: float, keys: Intent, others: Array[CarBody]) -> void:
 		if o.v > 3.0: impacts.append({ "ref": null if o.solid_only else o, "speed": o.v, "foot": true, "pole": false })
 		if not map.blocked(x + p[0], y + p[1], h): x += p[0]; y += p[1]
 	# Ground under the feet; stepping off more than 0.7 m starts a fall.
-	var open := wades and map.wet(x, y) == 1
+	var open := wades and h > Below.EDGE and map.wet(x, y) == 1
 	if not air and open:
 		if h > map.water_level() + 0.7: air = true; vz = 0.0; fall_top = h
 		elif _cheats("water"): h = map.water_level()

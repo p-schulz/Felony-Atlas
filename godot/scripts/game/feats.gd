@@ -45,6 +45,7 @@ const LIST := {
 	"crew": { "name": "Not alone", "how": "Hire someone.", "cheat": "steady" },
 	"endless": { "name": "Reliable", "how": "Finish 10 missions that are not in the story.", "goal": 10, "cheat": "raise" },
 	"heist": { "name": "Withdrawal", "how": "Rob a bank.", "cheat": "vault" },
+	"below": { "name": "Mind the gap", "how": "Go down into the underground or the sewers.", "cheat": "mole" },
 	"tow": { "name": "In tow", "how": "Couple a trailer, or take a vehicle on the rope.", "cheat": "camper" },
 	"haul": { "name": "Long vehicle", "how": "Tow something for 5 km.", "goal": 5 , "cheat": "strong" },
 	"climb": { "name": "Up the wall", "how": "Climb 60 m of walls.", "goal": 60, "cheat": "spider" },
@@ -91,6 +92,7 @@ const CHEATS := {
 	"triple": { "name": "Triple damage", "what": "Every weapon hits three times as hard." },
 	"plates": { "name": "Unreadable plates", "what": "Speed cameras photograph you in vain." },
 	"tram": { "name": "Sticky rails", "what": "No tram derails under you. Speed is a matter of opinion." },
+	"mole": { "name": "The mole", "what": "Straight down to the nearest tunnel, wherever you are.", "once": true },
 	"camper": { "name": "On holiday", "what": "A caravan, right next to you.", "once": true },
 	"strong": { "name": "Heavy duty", "what": "Whatever you tow weighs nothing." },
 	"spider": { "name": "Suction cups", "what": "You climb three times as fast, and as high as you like." },
@@ -157,6 +159,7 @@ func use(cheat: String) -> bool:
 		"tank": return k.deliver_tank()
 		"heli": return Game.helis.deliver()
 		"engine": return Game.duty.deliver()
+		"mole": return Game.below.dive()
 		"camper":
 			var q := Game.jobs.near_lane(p.x, p.y, 40.0)
 			if q.is_empty(): return false
