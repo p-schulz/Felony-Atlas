@@ -84,6 +84,8 @@ public:
 	godot::PackedByteArray block_mask() const;                      // n x n, 255 where something stands, north row first
 	godot::Array lines(int kind) const;                             // 0 lanes, 1 the other vehicle paths, 2 sidewalks, 3 crosswalks
 
+	godot::Ref<godot::Image> tracks(int side) const;                // wheel paths (r) and footways (g) from above
+
 	// Navigation.
 	godot::PackedVector2Array nav_path(double ax, double ay, double bx, double by);
 	bool nav_clear(double ax, double ay, double bx, double by) const { return d.nav.clear(ax, ay, bx, by); }

@@ -449,11 +449,39 @@ Array OsmMap::lines(int kind) const {
 	return out;
 }
 
+// Where wheels run and people walk, for the shaders. Red falls from 1 in the middle of a lane to 0
+// at 1.6 m, so that they find the two wheels in it; green is 1 on footways. North row first.
+Ref<Image> OsmMap::tracks(int side) const {
+	ERR_FAIL_COND_V(side < 2, Ref<Image>());
+	PackedByteArray b;
+	b.resize(int64_t(side) * side * 2);
+	b.fill(0);
+	uint8_t *q = b.ptrw();
+	const double half = d.grid.half, m = 2 * half / side;
+	const auto draw = [&](const std::vector<float> &p, int ch, double reach, double sharp) {
+		for (size_t i = 0; i + 5 < p.size(); i += 3) {
+			const double ax = p[i], ay = -p[i + 1], dx = p[i + 3] - ax, dy = -p[i + 4] - ay, len = dx * dx + dy * dy;
+			const int u0 = std::max(0, int((std::min(ax, ax + dx) - reach + half) / m)), u1 = std::min(side - 1, int((std::max(ax, ax + dx) + reach + half) / m));
+			const int v0 = std::max(0, int((std::min(ay, ay + dy) - reach + half) / m)), v1 = std::min(side - 1, int((std::max(ay, ay + dy) + reach + half) / m));
+			for (int v = v0; v <= v1; v++) for (int u = u0; u <= u1; u++) {
+				const double x = (u + 0.5) * m - half - ax, y = (v + 0.5) * m - half - ay, t = len > 0 ? std::clamp((x * dx + y * dy) / len, 0.0, 1.0) : 0;
+				const double k = std::clamp((1 - std::hypot(x - t * dx, y - t * dy) / reach) * sharp, 0.0, 1.0);
+				uint8_t &o = q[(size_t(v) * side + u) * 2 + ch];
+				o = std::max(o, uint8_t(std::lround(k * 255)));
+			}
+		}
+	};
+	for (const Path &p : d.graph.paths) if (p.kind != Path::Other) draw(p.pts, 0, 1.6, 1);
+	for (const WalkLink &l : d.graph.ped_links) if (l.cw < 0) draw(l.pts, 1, 1.3, 2);
+	return Image::create_from_data(side, side, false, Image::FORMAT_RG8, b);
+}
+
 void OsmMap::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("collect_areas"), &OsmMap::collect_areas);
 	ClassDB::bind_method(D_METHOD("take_areas"), &OsmMap::take_areas);
 	ClassDB::bind_method(D_METHOD("block_mask"), &OsmMap::block_mask);
 	ClassDB::bind_method(D_METHOD("lines", "kind"), &OsmMap::lines);
+	ClassDB::bind_method(D_METHOD("tracks", "side"), &OsmMap::tracks);
 	ClassDB::bind_method(D_METHOD("begin", "half"), &OsmMap::begin);
 	ClassDB::bind_method(D_METHOD("set_materials", "materials", "groups"), &OsmMap::set_materials);
 	ClassDB::bind_method(D_METHOD("set_features", "json"), &OsmMap::set_features);

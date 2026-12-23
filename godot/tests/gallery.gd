@@ -65,7 +65,7 @@ func _ready() -> void:
 			for k in 8: main.advance(1.0 / 30.0, Intent.new())
 		main.hud.dialog.visible = false
 		main.cam_h = (46.0 if Game.player.mode == 1 else 32.0) * main.zoom
-		main.advance(0.001, Intent.new())
+		for k in 2: main.advance(0.001, Intent.new())
 		if a.has("eye"):
 			var q := PackedFloat64Array(Array(str(a.eye).split(",")).map(func(t: String) -> float: return float(t)))
 			var at := World.to_godot(Game.player.x, Game.player.y, Game.player.h)

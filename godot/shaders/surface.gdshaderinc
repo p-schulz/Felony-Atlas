@@ -24,7 +24,7 @@ varying flat vec4 v_wet;      // k, puddle, bias, snow
 varying flat vec4 v_glow;     // colour x strength, track
 varying flat vec4 v_misc;     // metal, unit, hash, flags
 varying flat vec4 v_kind;     // kind, relief in m, m per tile, macro variation
-varying flat vec4 v_more;     // tint of the walls (x = 2: grass), second layer (or the ground floor's, -1 none)
+varying flat vec4 v_more;     // tint of the walls (x = 2: grass, 3: road, 4: its markings), second layer (or the ground floor's, -1 none)
 varying vec4 v_pos;           // world position, how far the face looks up
 
 float hash1(float n) { return fract(sin(n * 91.3458) * 47453.5453); }
@@ -50,7 +50,7 @@ void vertex() {
 	v_albedo = texelFetch(looks, ivec2(1, m), 0);
 	v_wet = texelFetch(looks, ivec2(2, m), 0);
 	vec4 a = texelFetch(looks, ivec2(3, m), 0);            // glow by day, more at night, metal, track
-	vec4 b = texelFetch(looks, ivec2(4, m), 0);            // glow colour, flags: 1 unit, 2 lift, 4 spin, 8 grass
+	vec4 b = texelFetch(looks, ivec2(4, m), 0);            // glow colour, flags: 1 unit, 2 lift, 4 spin, 8 grass, 16 road, 32 its markings
 	int flags = int(b.a + 0.5);
 	v_glow = vec4(b.rgb * (a.x + a.y * lx_night), a.w);
 	v_misc = vec4(a.z, float(flags & 1), CUSTOM0.a, float(code >> 2));
@@ -75,6 +75,7 @@ void vertex() {
 			if ((f & 1) == 0 && wall != 2) v_more.w = shop ? ((h & 4) != 0 ? l1.y : l1.z) : l1.x;
 		}
 	}
+	if ((flags & 48) != 0) v_more.x = (flags & 16) != 0 ? 3.0 : 4.0;
 	if ((flags & 4) != 0) {
 		float t = wx_time * 7.0, c = cos(t), s = sin(t);
 		vec2 q = UV - 0.5;
@@ -190,18 +191,19 @@ void fragment() {
 			albedo *= mix(vec3(1.0), v_more.rgb, smoothstep(0.42, 0.47, h) * (1.0 - smoothstep(0.74, 0.8, h)));
 			rough = mix(max(rough, 0.75), 0.12, glass); metal *= 0.3 * (1.0 - glass);
 		} else if (kind == ROOF || kind == TILES) albedo *= v_more.rgb;
-		else if (kind == LOOSE && v_more.x > 1.5) {
+		else if (kind == LOOSE && v_more.x > 1.5 && v_more.x < 2.5) {
 			// Towards its border grass thins out: pale, then straw, then trodden soil, in ragged tufts.
 			float d = texture(verges, (pos.xz - wx_track_box.xy) * wx_track_box.z).r * 5.0;
 			float a = texture(wx_noise, pos.xz / 19.0).r, b = texture(wx_noise, pos.zx / 4.3 + 0.4).r, c = texture(wx_noise, pos.xz / 1.1).r;
 			float e = d + (a - 0.5) * 2.6 + (b - 0.5) * 1.3 + (h - 0.5) * 0.7;
 			float dry = 1.0 - smoothstep(0.0, 2.2, e), soil = 1.0 - smoothstep(-0.25, 0.55, d + (b - 0.5) * 1.1 + (c - 0.5) * 0.9 + (h - 0.45) * 0.8);
-			dry = max(dry, 0.45 * smoothstep(0.66, 0.85, a) * smoothstep(0.4, 0.7, b));       // a few tired spots further in
+			dry = max(dry, 0.25 * smoothstep(0.66, 0.85, a) * smoothstep(0.4, 0.7, b));       // a few tired spots further in
 			float l = dot(albedo, vec3(0.3, 0.6, 0.1));
 			albedo = mix(albedo, l * mix(vec3(1.45, 1.22, 0.5), vec3(1.95, 1.5, 0.82), dry), 0.9 * dry);
 			albedo = mix(albedo, vec3(0.15, 0.108, 0.07) * (0.6 + 0.8 * h) * (0.8 + 0.4 * c), 0.85 * soil);
 		}
 		if (!prop && v_mode.x > 0.5) { bias += (0.55 - h) * 0.05; if (kind != WATER) rough = clamp(rough + (0.5 - h) * 0.15, 0.05, 1.0); }
+		if (v_more.x > 2.5 && v_pos.w > 0.8) wx_wear(albedo, rough, pos.xz, h, v_glow.a, v_more.x > 3.5);
 		vec2 pw = wx_surface(albedo, rough, metal, n, pos, v_pos.w, v_wet.x, v_wet.y, bias, v_wet.w * (1.0 - glass), v_glow.a);
 		NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 		ALBEDO = to_output(albedo);

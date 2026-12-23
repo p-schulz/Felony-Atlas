@@ -63,15 +63,17 @@ func _drops(n: int, lines: bool) -> MeshInstance3D:
 	r.seed = 99
 	var pos := PackedVector3Array()
 	var uv := PackedVector2Array()
+	var idx := PackedInt32Array()
 	for i in n:
 		var p := Vector3(r.randf(), r.randf(), r.randf())
-		pos.append(p); uv.append(Vector2(0, float(i) / n))
-		if lines: pos.append(p); uv.append(Vector2(1, float(i) / n))
+		for k in (4 if lines else 1): pos.append(p); uv.append(Vector2(k, float(i) / n))
+		if lines: idx.append_array([i * 4, i * 4 + 1, i * 4 + 2, i * 4 + 1, i * 4 + 3, i * 4 + 2])
 	var a := []
 	a.resize(Mesh.ARRAY_MAX)
 	a[Mesh.ARRAY_VERTEX] = pos; a[Mesh.ARRAY_TEX_UV] = uv
+	if lines: a[Mesh.ARRAY_INDEX] = idx
 	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_LINES if lines else Mesh.PRIMITIVE_POINTS, a)
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES if lines else Mesh.PRIMITIVE_POINTS, a)
 	var o := _instance(mesh, Materials.shader("rain" if lines else "snow"), 5)
 	o.visible = false
 	return o
@@ -116,8 +118,7 @@ func load_map(file: String) -> bool:
 		func() -> void: map.load_json(package.bytes_from_thread("objects.json"), false),
 		func() -> void: _bring(got, "objects", JSON.parse_string(package.bytes_from_thread("objects.json").get_string_from_utf8())),
 		func() -> void: _bring(got, "districts", JSON.parse_string(package.bytes_from_thread("districts.json").get_string_from_utf8()) if package.has("districts.json") else null)]
-	for n: String in ["minimap.png", "tracks.png"]:
-		if package.has_picture(n): jobs.append(_picture_job.bind(got, n, package.has(n)))
+	if has_map: jobs.append(_picture_job.bind(got, "minimap.png", package.has("minimap.png")))
 	if not has_map: map.collect_areas()
 	var first := jobs.size()
 	var work := func(i: int) -> void:
@@ -130,7 +131,11 @@ func load_map(file: String) -> bool:
 	map.begin_verges()
 	await _all(map.verges.bind(_strips), _strips)
 	mats.set_verges(map.take_verges())
-	await _all(func(_i: int) -> void: map.finish(), 1)
+	await _all(func(_i: int) -> void:
+		map.finish()
+		var img := map.tracks(1024 if Settings.light else 2048)
+		img.generate_mipmaps()
+		_bring(got, "tracks", img), 1)
 	await _all(map.navigation.bind(_strips), _strips)
 	map.navigation_lanes()
 	for i in tiles.size():
@@ -149,13 +154,12 @@ func load_map(file: String) -> bool:
 	progress.emit("Lights and signs", 0.9)
 	await get_tree().process_frame
 	_build_lamps()
-	for n: String in ["minimap.png", "tracks.png"]:
-		if got.get(n): continue
-		var img: Image = (await MapPainter.minimap(self)) if n == "minimap.png" else (await MapPainter.tracks(self))
-		got[n] = img
-		if img and not package.path.begins_with("res://"): _saving.append(WorkerThreadPool.add_task(package.keep_picture.bind(n, img)))
+	if not got.get("minimap.png"):
+		var img := await MapPainter.minimap(self)
+		got["minimap.png"] = img
+		if img and not package.path.begins_with("res://"): _saving.append(WorkerThreadPool.add_task(package.keep_picture.bind("minimap.png", img)))
 	minimap = _texture(got["minimap.png"])
-	mats.set_tracks(_texture(got["tracks.png"]), half)
+	mats.set_tracks(_texture(got.tracks), half)
 	package.close()
 	_key = ""
 	apply_lighting()

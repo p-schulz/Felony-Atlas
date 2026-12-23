@@ -53,7 +53,7 @@ func bytes_from_thread(name: String) -> PackedByteArray:
 	return b
 func close() -> void: _zip.close(); _spare.clear()
 
-## minimap.png and tracks.png. Maps made in the game are painted when they are first played
+## minimap.png. Maps made in the game are painted when they are first played
 ## (map_painter.gd); the pictures stay in files next to the map.
 func _picture_file(name: String) -> String: return "%s.%s" % [path, name]
 func has_picture(name: String) -> bool:

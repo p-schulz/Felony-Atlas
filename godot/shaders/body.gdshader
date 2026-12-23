@@ -51,7 +51,7 @@ void fragment() {
 		r = mix(mix(0.75, r, msk.r), 0.08, pane);
 		r = mix(r, 0.95, max(dirt * 0.8, rust));
 		m *= clean;
-		vec2 pw = wx_surface(albedo, r, m, n, v_pos.xyz, v_pos.w, 0.5, 0.0, 0.0, 0.9, 0.0);
+		vec2 pw = wx_surface(albedo, r, m, n, v_pos.xyz, v_pos.w, 0.5, 0.0, 0.0, 0.9, -1.0);
 		NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 		ALBEDO = to_output(albedo); ROUGHNESS = r; METALLIC = m; SPECULAR = mix(0.5, 0.8, pane);
 		vec3 e = albedo * (1.0 - m) * hemisphere(n) + wx_reflect(pw, n, view, v_pos.xyz) + sky_in(clean * mix(0.12, 1.0, max(msk.r, pane)) * (1.0 + 1.4 * pane), n, view);

@@ -48,7 +48,7 @@ func _init() -> void:
 			"windows": glow = 2
 			"prop": glow = 3; m.emit_layer += painted.first_prop
 			"flat": glow = 4
-		var flags: int = (1 if m.unit else 0) + (2 if m.lift else 0) + (4 if m.spin else 0) + (8 if names[i] in ["grass", "ground", "forest_floor"] else 0)
+		var flags: int = (1 if m.unit else 0) + (2 if m.lift else 0) + (4 if m.spin else 0) + (8 if names[i] in ["grass", "ground", "forest_floor"] else 16 if names[i].begins_with("road") or names[i] == "bus_lane" else 32 if names[i].begins_with("marking") else 0)
 		var a := Color(0, 0, 1, 0)
 		var layers := [0, 0, 0, 0, 0, 0, 0, 0]
 		if P.has(names[i]):

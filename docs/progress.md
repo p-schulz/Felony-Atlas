@@ -183,7 +183,7 @@ These were open. They are defaults, not verdicts; change them if you disagree.
   is wedged for long is put further down the street. No ghosts or time trials.
 - **Loading** (`World.load_map`): all cores read the tiles and make the meshes (`OsmMap.load_tile`), then fill the walk grid and the police
   grid in strips; the result does not depend on the order. The web build has no threads and does the same in slices. Maps made in the game
-  get their minimap and wheel tracks painted once; the pictures stay next to the map as `<map>.fmap.minimap.png` and `.tracks.png`.
+  get their minimap painted once; the picture stays next to the map as `<map>.fmap.minimap.png`.
   `tests/loadtime.tscn` prints the time per step.
 - **German** (`lang/de.json`, `scripts/autoload/lang.gd`): the English text is the key. Vehicles in a text are placeholders, `{car}` in English,
   `{der} {den} {dem} {ein} {einen}` in German. The test `german` lists what has no translation. What stays English: the recorded police radio
@@ -207,6 +207,19 @@ These were open. They are defaults, not verdicts; change them if you disagree.
 - `scripts/game/medics.gd`: 25 % of dead pedestrians get an ambulance, 5 s after the death; none for 30 s after an arrival. In 24 tries on the test town 22 arrived within 45 s; the others gave up.
 - `scripts/game/particles.gd`, `shaders/particles.gdshader`: smoke, fire, sparks, scraps in one draw call. The shader moves them, the CPU writes each particle once.
 - Pictures: `tests/vehicles.tscn`, `tests/people.tscn -- medics=help|carry|drive`, `tests/effects.tscn -- what=blast|burn|ail|skid|molotov`.
+
+## Windows, grass, weather, road wear
+
+- **Windows** (`shaders/rooms.gdshaderinc`): a shader without memory that decides who is at home. Bays belong to flats of uneven width, flats
+  have a bedtime, rooms go on and off over the evening (`lx_hour`), stairs light all storeys at once, offices burn by the stretch. Behind the
+  glass is a box with a lamp, furniture and curtains, seen in the right perspective. Roller blinds by day as well.
+  Every building has its own width of a bay and height of a storey (`map_gd.cpp`), and bays are mirrored at random.
+- **Grass** (`OsmMap::verges`): one byte per metre says how far the grass is from where it ends, seen from above, so buildings and paths count.
+  The shader turns it to straw and then soil.
+- **Lanes** (`OsmMap::tracks`): red falls from the middle of a lane to 0 at 1.6 m; `wx_wear` makes wheel paths, oil, dust and worn paint of it,
+  `wx_bed` the ruts, banks and footprints in the snow. Drawn at every load, no longer a picture in the package.
+- **Rain and snow**: streaks are thin faces instead of lines, flakes ragged and blurred near the eye; puddles have depth, wind and splashes.
+- Pictures: `tests/gallery.tscn` with `stage=`, `busy=`, `eye=`, `doy=`, `hour=`.
 
 ## Not verified: needs a real machine
 
