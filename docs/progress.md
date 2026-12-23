@@ -229,6 +229,15 @@ These were open. They are defaults, not verdicts; change them if you disagree.
 - **Easy to see**: treads get their own coordinates when a tile is loaded (`map_gd.cpp`), so the shader paints a yellow edge, on worlds made earlier too. Mapped steps have pale edges.
 - `tests/climb.tscn -- map=stuttgart list` sends a walker up every stair: 1130 of 1135 lead onto the roof; the other five have something in the way at the foot.
 
+## Ridged roofs
+
+- **Old apartment houses** (`gen/buildings.cpp`, `old_roof`, option `ridged_roofs`, on in the game) get red tiled roofs with chimneys, ridge tiles and eaves. Mapped roofs win.
+  Without a mapped shape: homes and mixed houses of 60 to 650 m² and up to 6 storeys, not built after 1950 as far as known, in European countries or where the country is unknown;
+  four in five of them in rows, about half where they stand alone. Stuttgart: 809 roofs.
+- **The ridge follows the street**, by `addr:street` where there is one, else by the nearest street a wall looks at. 89 % lie within 15° of it in Stuttgart; corner houses may take the other
+  street, and mapped roofs too deep for it keep their own direction. Free ends are sometimes hipped, ends at a neighbour are always gables.
+- Pitched roofs carry no stairs: 735 in Stuttgart instead of 1135 (732 of them climbable), 194 in the small map. With `ridged_roofs` 0 the generator matches the web edition byte for byte.
+
 ## Not verified: needs a real machine
 
 Everything so far ran in a container without a graphics card. In this order:

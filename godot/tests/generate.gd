@@ -8,6 +8,7 @@ func _init() -> void:
 	var place: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(a[1]))
 	if not place.has("smooth"): place.smooth = 0.0
 	if not place.has("more_stairs"): place.more_stairs = 0
+	if not place.has("ridged_roofs"): place.ridged_roofs = 0
 	gen.begin(place, FileAccess.get_file_as_bytes(a[0]), {})
 	while gen.step(): pass
 	var r: Dictionary = gen.take()

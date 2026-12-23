@@ -76,6 +76,7 @@ struct Gen {
 	// Nearest road point within 60 m.
 	std::function<bool(double, double, V2 &)> road_near;
 	std::shared_ptr<struct StairPlaces> stairs;
+	std::shared_ptr<struct OldTown> old_town;
 	std::vector<Tri> plaza;                     // triangles of pedestrian squares
 	Ground ground;
 	Districts districts;
