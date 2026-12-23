@@ -15,9 +15,14 @@ static func list() -> Array[Dictionary]:
 		for f in DirAccess.get_files_at(dir):
 			if f.get_extension() != "fmap": continue
 			var p := MapPackage.new()
-			if p.open(dir + f): out.append({ "path": dir + f, "id": f.get_basename(), "title": p.manifest.title, "half": p.manifest.half })
+			if p.open(dir + f): out.append({ "path": dir + f, "id": f.get_basename(), "title": p.manifest.title, "half": p.manifest.half, "lat": p.manifest.get("lat", 0.0), "lon": p.manifest.get("lon", 0.0) })
 	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.title < b.title if a.title != b.title else a.half < b.half)
 	return out
+## Metres east and north of a map's middle; exact enough for a city.
+static func local(map: Dictionary, lat: float, lon: float) -> Vector2:
+	var a := deg_to_rad(map.lat)
+	var w := 1.0 - 0.00669437999 * sin(a) * sin(a)
+	return Vector2(deg_to_rad(lon - map.lon) * 6378137.0 / sqrt(w) * cos(a), deg_to_rad(lat - map.lat) * 6378137.0 * (1.0 - 0.00669437999) / pow(w, 1.5))
 static func find(id: String) -> String:
 	if id.ends_with(".fmap") and FileAccess.file_exists(id): return id
 	for dir in DIRS:

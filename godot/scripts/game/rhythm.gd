@@ -8,6 +8,7 @@ static func _at(l: Array, h: float) -> float:
 	for i in range(1, l.size()): if h <= l[i][0]: return lerpf(l[i - 1][1], l[i][1], (h - l[i - 1][0]) / float(l[i][0] - l[i - 1][0]))
 	return l[-1][1]
 static func cars() -> float:
+	if Game.feats and Game.feats.on("empty"): return 0.0
 	var h: float = Game.world.hour
 	var c := _at(CARS, h)
 	return c if Atlas.weekday() < 5 else minf(c, 0.85) if h > 6.0 else maxf(c, 0.4)

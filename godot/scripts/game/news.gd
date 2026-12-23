@@ -10,6 +10,7 @@ const STORIES := {
 	"heat": [40, "Whole police force busy", "Calls about stolen bicycles will be answered next year."],
 	"robber": [25, "Till raid at {where}", "The owner describes the suspect as polite, but in a hurry."],
 	"burglar": [22, "Break-in at {where}", "The alarm did its job. Nobody else did."],
+	"jam": [20, "Nothing moves", "Standing traffic from {where} on. Several drivers have moved in."],
 	"tram": [30, "Tram on its own line", "Passengers report an unplanned but punctual journey."],
 	"derail": [38, "Tram derailed at {where}", "A replacement bus is promised. It is stuck behind the tram."],
 	"flash": [7, "Driver photographed {n} times", "The pictures are said to be good. The speed was not."],

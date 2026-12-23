@@ -104,6 +104,11 @@ func _ready() -> void:
 			break
 	if stage == "paper":
 		for q: Array in [["people", 7], ["wrecks", 3], ["robber", 1], ["flash", 2], ["tram", 1]]: Game.news.note(q[0], q[1])
+	if stage in ["festival", "market", "demo", "works"]:
+		for i in 6: if Game.events.start(stage, 30.0, 400.0): break
+		var q := Game.events._spot(14.0, 0.0, 0.3)
+		if q: p.stand(q.x, q.y, q.h, q.yaw)
+		print("event at ", Game.events.at, " ", Game.events.street, " ", Game.events.props.size())
 	if stage in ["dog", "birds", "fox"]:
 		if stage == "fox": Game.world.set_hour(23.5)
 		for i in 400:
@@ -179,6 +184,9 @@ func _ready() -> void:
 		await Game.news._photo(); Game.world.day += 1; Game.news.update(0.0)
 		main.read_paper()
 		main.paper._age = 1.0; main.paper.queue_redraw()
+	if stage == "photo":
+		main.take_photos()
+		main.photo.back = float(a.get("back", "2.0")); main.photo._look = int(a.get("look", "0")); main.photo._far = float(a.get("far", "11")); main.photo._tilt = float(a.get("rise", "0.25")); main.photo._turn = float(a.get("turn", "0.6"))
 	if a.has("city"):
 		main._action("map")
 		if a.city != "1": main.city.k *= float(a.city)

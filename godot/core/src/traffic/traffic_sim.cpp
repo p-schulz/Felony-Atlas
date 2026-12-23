@@ -52,7 +52,7 @@ void TrafficSim::reset() {
 	rng = Mulberry32(uint32_t(o.seed * 9973 + 17));
 	t = 0; acc = 0; next_id = 1; seq = 0; idle = 0; desperate = false;
 	vehicles.clear(); bikes.clear(); bike_acc = 0; peds.clear(); veh_store.clear(); ped_store.clear(); dead_v.clear(); dead_p.clear();
-	occ.assign(P.size(), {});
+	occ.assign(P.size(), {}); jam.assign(P.size(), 0); shut.assign(P.size(), 0);
 	claims.assign(P.size(), {});
 	for (const Path &p : P) if (p.kind == Path::Conn) claims[p.id].resize(p.conflicts.size());
 	ped_on.assign(T.crosswalks.size(), {}); ped_wait.assign(T.crosswalks.size(), {});
@@ -138,6 +138,7 @@ void TrafficSim::tick() {
 		ext_all = external;
 		if (rail) ext_all.insert(ext_all.end(), rail->obstacles.begin(), rail->obstacles.end());
 		spawn_vehicles();
+		if ((jam_acc += DT) >= 1) { jam_acc = 0; update_jams(); }
 		if (o.bicycles > 0 && (bike_acc += DT) >= 0.5) { bike_acc = 0; refill_bikes(false); }
 		for (Vehicle *v : vehicles) if (v->type == VType::Bicycle) decide_bike(v); else decide(v);
 		for (Vehicle *v : std::vector<Vehicle *>(vehicles)) move(v);
@@ -258,7 +259,7 @@ void TrafficSim::refill_vehicles() {
 	const double r2 = F.r * F.r, ri2 = F.r_in * F.r_in;
 	PathPoint at;
 	for (const Path &L : P) {
-		if (L.kind != Path::Lane || L.bus || !lane_near(L)) continue;
+		if (L.kind != Path::Lane || L.bus || shut[L.id] || !lane_near(L)) continue;
 		const LaneSamples &S = lane_samples(L);
 		const auto &Q = S.pts;
 		auto in_band = [&](double x, double y) { const double d2 = sq(x - F.x) + sq(y - F.y); return d2 <= r2 && d2 >= ri2; };
@@ -374,7 +375,7 @@ void TrafficSim::spawn_vehicles() {
 	if (dens <= 0 || int(vehicles.size()) >= o.max_vehicles) return;
 	for (int id : sources) {
 		const Path &L = P[id];
-		if (has_focus && !in_focus(L.pts[0], L.pts[1])) continue;      // map edge far from the player
+		if (shut[id] || (has_focus && !in_focus(L.pts[0], L.pts[1]))) continue;      // map edge far from the player
 		if (rng() > L.source * dens * DT) continue;
 		const VType type = pick_type(L);
 		const VehicleType &ty = vehicle_type(type);
@@ -425,6 +426,8 @@ void TrafficSim::plan(Vehicle *v, int avoid) {
 				// Drivers avoid exits that are backed up (keeps closed loops from filling up).
 				double used = 0;
 				for (const Vehicle *u : occ[D.id]) used += u->L + 2;
+				if (shut[D.id]) x *= 1e-7;
+				x *= 1 - 0.94 * jam[D.id];
 				w.push_back(x * (0.04 + std::max(0.0, 1 - used / std::max(D.len, 1.0))));
 				sum += w.back();
 			}
@@ -436,6 +439,76 @@ void TrafficSim::plan(Vehicle *v, int avoid) {
 		v->route.push_back(nxt);
 		last = nxt;
 	}
+}
+
+void TrafficSim::update_jams() {
+	std::vector<float> want(P.size(), 0);
+	for (const Path &L : P) {
+		if (L.kind != Path::Lane) continue;
+		double used = 0, longest = 0;
+		int n = 0;
+		for (const Vehicle *u : occ[L.id]) if (u->v < 1 && u->type != VType::Bicycle) { n++; used += u->L + 2; longest = std::max(longest, u->wait); }
+		if (!n) continue;
+		const double fill = std::min(1.0, 1.25 * used / std::max(L.len, 12.0));
+		double own = longest > 35 ? std::max(fill, 0.45) : longest > 18 ? fill * 0.6 : 0;
+		// Behind a jam that already is one.
+		double ahead = 0;
+		for (int c : L.next) if (P[c].kind == Path::Conn && P[c].dst >= 0) ahead = std::max(ahead, double(jam[P[c].dst]));
+		want[L.id] = float(std::max(own, fill > 0.3 ? 0.85 * ahead : 0));
+	}
+	for (size_t i = 0; i < jam.size(); i++) jam[i] += (want[i] - jam[i]) * (want[i] > jam[i] ? 0.2f : 0.08f);
+	// Those on their way into one think again.
+	for (Vehicle *v : vehicles) {
+		if (v->type == VType::Bicycle || t - v->rerouted < 15) continue;
+		for (size_t i = 0; i < v->route.size(); i++) {
+			const Path &C = P[v->route[i]];
+			if (C.kind != Path::Conn || C.dst < 0 || !avoid_lane(C.dst)) continue;
+			if (v->entry(C.id)) break;
+			if (i == 0) { if (P[v->link].kind == Path::Lane && P[v->link].len - v->s > 4) v->reroute = C.id; }
+			else { v->route.resize(i); v->rerouted = t; }
+			break;
+		}
+	}
+}
+std::vector<int> TrafficSim::close_block(double x, double y, double least, double most) {
+	int mid = -1;
+	double best = 3;
+	auto off = [&](const Path &L, double px, double py) {
+		double b = INF;
+		for (size_t i = 0; i + 5 < L.pts.size(); i += 3) {
+			const double ax = L.pts[i], ay = L.pts[i + 1], dx = L.pts[i + 3] - ax, dy = L.pts[i + 4] - ay, l2 = dx * dx + dy * dy;
+			const double k = l2 > 0 ? std::min(1.0, std::max(0.0, ((px - ax) * dx + (py - ay) * dy) / l2)) : 0;
+			b = std::min(b, jhypot(ax + dx * k - px, ay + dy * k - py));
+		}
+		return b;
+	};
+	for (const Path &L : P) {
+		if (L.kind != Path::Lane || L.bus || L.bus_only || L.len < least || L.len > most || L.rank > 6 || L.rank < 3) continue;
+		if (std::fabs(L.pts[0] - x) > most + 5 || std::fabs(L.pts[1] - y) > most + 5) continue;
+		const double d = off(L, x, y);
+		if (d < best) { best = d; mid = L.id; }
+	}
+	if (mid < 0) return {};
+	std::vector<int> out{ mid };
+	const Path &M = P[mid];
+	for (const Path &L : P) {
+		if (L.id == mid || L.kind != Path::Lane || L.pts.size() < 6) continue;
+		const size_t e = L.pts.size() - 3, h = L.pts.size() / 6 * 3;
+		if (std::fabs(L.pts[h] - M.pts[0]) > most + 20 || std::fabs(L.pts[h + 1] - M.pts[1]) > most + 20) continue;
+		if (off(M, L.pts[h], L.pts[h + 1]) < 8 && off(M, L.pts[0], L.pts[1]) < 9 && off(M, L.pts[e], L.pts[e + 1]) < 9 && std::fabs(L.pts[h + 2] - M.pts[2]) < 3) out.push_back(L.id);
+	}
+	std::vector<char> now = shut;
+	for (int id : out) { now[id] = 1; if (P[id].bus || P[id].rank > 6) return {}; }
+	// Nobody may be left without a way on.
+	for (int id : out) for (int c : P[id].prev) {
+		const int from = P[c].kind == Path::Conn ? P[c].src : c;
+		if (from < 0 || now[from]) continue;
+		bool ok = false;
+		for (int n : P[from].next) if (!P[n].bus_only && (P[n].kind == Path::Conn ? P[n].dst >= 0 && !now[P[n].dst] : !now[n])) ok = true;
+		if (!ok) return {};
+	}
+	shut = now;
+	return out;
 }
 
 // Seconds to cover d from the current speed with the type's acceleration.

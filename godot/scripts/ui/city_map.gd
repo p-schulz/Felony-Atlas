@@ -148,6 +148,8 @@ func pins() -> Array[Dictionary]:
 		if c.wreck: continue
 		var letter := "S" if Boats.is_boat(c.type) else "A" if c.type == "heli" else ("T" if c.service == 1 else "N" if c.service == 2 else "") if c.service else ""
 		if letter: out.append({ "at": Vector2(c.x, c.y), "color": Color("7fe0d0") if c.type == "heli" else Color("bfe6ff") if letter == "S" else Color("ffd84a") if letter == "T" else Color("ff6a4a"), "letter": letter, "text": tr(Game.car_name(c)).capitalize() if not Lang.german() else tr(Game.car_name(c)), "small": letter == "S" })
+	if k > 0.55: for q in Game.sights.list: out.append({ "at": Vector2(q.x, q.y), "color": Color("ffd84a") if Game.sights.seen.has(q.id) else Color("8d8f94"), "letter": "*", "text": q.name + ("" if Game.sights.seen.has(q.id) else " · " + tr("not photographed yet")), "small": true })
+	if Game.events.kind: out.append({ "at": Vector2(Game.events.at.x, Game.events.at.y), "color": Game.hex(Events.KINDS[Game.events.kind].color), "letter": "!", "text": tr(Events.KINDS[Game.events.kind].name) + ". " + tr(Events.KINDS[Game.events.kind].text), "small": false })
 	if Game.vans.van: out.append({ "at": Vector2(Game.vans.van.car.x, Game.vans.van.car.y), "color": Color("6fd3a0"), "letter": "€", "text": tr("Armoured van"), "small": false })
 	var t := Game.classic.tank
 	if Game.classic.on and t and Game.player.car != t and not t.wreck: out.append({ "at": Vector2(t.x, t.y), "color": Color("9bb06a"), "letter": "!", "text": tr("Tank"), "small": false })
@@ -180,6 +182,15 @@ func _draw() -> void:
 	if Game.turf: Game.turf.paint(self)
 	draw_rect(area, Color(1, 1, 1, 0.3), false, 2.0)
 	var frame := Rect2(Vector2(-60, -60), s + Vector2(120, 120))
+	# Where nothing moves, and what is closed.
+	if Game.traffic: for q: Dictionary in Game.traffic.jams(0.35):
+		var l := PackedVector2Array()
+		for a: Vector2 in q.line: l.append(to_screen(a))
+		draw_polyline(l, Color("ff3b2a") if q.level > 0.65 else Color("ff9a2a"), maxf(2.5, 3.0 * k), true)
+	if Game.events.line.size() > 1:
+		var l := PackedVector2Array()
+		for a in Game.events.line: l.append(to_screen(a))
+		draw_polyline(l, Color.WHITE, maxf(4.0, 7.0 * k), true); draw_polyline(l, Color("d8261c"), maxf(2.0, 4.0 * k), true)
 	# What the cameras see, and where the speed cameras stand.
 	for e in Game.cameras.eyes:
 		var c := to_screen(Vector2(e.x, e.y))

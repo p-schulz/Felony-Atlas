@@ -158,7 +158,7 @@ func reach() -> float:
 	if p.aloft or Game.boats.at_sea(): return FAR
 	if Game.feats.on("mask"): return CLOSE
 	if p.car: return FAR if p.car == known_car or p.car.police or p.car.type == "tank" else CLOSE
-	return FAR if Game.places.jacket == known_jacket else CLOSE
+	return FAR if Game.places.jacket == known_jacket and not Game.events.hidden() else CLOSE
 ## The player changed the car (1) or the clothes (2) unseen: half the heat, after both none.
 func changed(what: int) -> void:
 	_changed |= what

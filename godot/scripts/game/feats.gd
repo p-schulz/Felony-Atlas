@@ -41,6 +41,8 @@ const LIST := {
 	"caller": { "name": "The number is not available", "how": "Stop 3 calls to the police.", "goal": 3, "cheat": "mask" },
 	"flash": { "name": "Smile", "how": "Get flashed by a speed camera.", "cheat": "plates" },
 	"tram": { "name": "Off the timetable", "how": "Take the lever of a tram.", "cheat": "tram" },
+	"jam": { "name": "Standstill", "how": "Nothing moves on five streets at once.", "cheat": "empty" },
+	"sight": { "name": "Tourist", "how": "Photograph 10 sights.", "goal": 10, "cheat": "tour" },
 	"van": { "name": "Cash on the road", "how": "Open an armoured van.", "cheat": "bags" },
 	"goods": { "name": "Import, export", "how": "Earn $2,000 by trading goods.", "goal": 2000, "cheat": "pockets" },
 	"all": { "name": "Nothing left to do", "how": "Get all the other achievements.", "cheat": "quake" },
@@ -82,6 +84,8 @@ const CHEATS := {
 	"triple": { "name": "Triple damage", "what": "Every weapon hits three times as hard." },
 	"plates": { "name": "Unreadable plates", "what": "Speed cameras photograph you in vain." },
 	"tram": { "name": "Sticky rails", "what": "No tram derails under you. Speed is a matter of opinion." },
+	"empty": { "name": "Car-free Sunday", "what": "No other cars. Emergency services excepted." },
+	"tour": { "name": "Teleport", "what": "To the marker on the city map. It does not hurt.", "once": true },
 	"bags": { "name": "Money bags", "what": "Three of them, at your feet. Someone will miss them.", "once": true, "armed": true },
 	"pockets": { "name": "Deep pockets", "what": "You carry as much as a van." },
 	"mask": { "name": "Forgettable face", "what": "The police only know you from up close." },
@@ -114,7 +118,8 @@ func _reach(id: String, n: int) -> void:
 	Bus.achieved.emit(id)
 	if done.size() == LIST.size() - 1: _reach("all", 1)
 func note(id: String, n := 1) -> void:
-	Game.news.note(id, n)
+	Game.news.note(id, n); Game.daily.note(id, n)
+	if not LIST.has(id): return
 	_reach(id, progress.get(id, 0) + n)
 	if id != "wrecks": return
 	_bangs.append(_t)
@@ -138,6 +143,12 @@ func use(cheat: String) -> bool:
 		"tank": return k.deliver_tank()
 		"heli": return Game.helis.deliver()
 		"engine": return Game.duty.deliver()
+		"tour":
+			var to := Game.route.marker
+			if to == Vector2.INF or p.mode != PlayerBody.FOOT: return false
+			var h := Game.map.height(to.x, to.y, 0.0, 60.0)
+			var at := Jobs.clear_spot(Vector3(to.x, to.y, 0.0 if is_nan(h) else h))
+			p.stand(at.x, at.y, at.z, p.yaw); Game.route.forget()
 		"bags": for i in 3: Game.vans.drop(p.x + cos(i * 2.1) * 1.9, p.y + sin(i * 2.1) * 1.9, p.h, 200)
 		"cars": for c in Game.boxes_near(p.x, p.y, 60.0, p.car): if not c.solid_only: k.damage(c, 1e5, "cheat")
 		"quake":

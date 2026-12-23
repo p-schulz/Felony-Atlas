@@ -114,6 +114,13 @@ func _take(kind: String, spots: Array[Dictionary], most: int, gap: float) -> voi
 			var shop: Dictionary = Game.atlas.shop(s.get("sx", INF), s.get("sy", INF))
 			it.hours = shop.hours if shop.get("hours") else Atlas.usual(s.word)
 			if shop.get("name", ""): it.name = shop.name
+## The player's own address: theirs from the start.
+func move_in(at: Vector2) -> void:
+	var w := Game.atlas.door(at.x, at.y)
+	if w.is_empty(): w = { "x": at.x, "y": at.y, "h": Game.player.h }
+	for q in list.duplicate(): if q.kind != "stop" and Vector2(q.x - w.x, q.y - w.y).length() < 5.0: list.erase(q)
+	list.append({ "id": "house:home", "kind": "house", "x": w.x, "y": w.y, "h": w.h, "yaw": 0.0, "word": "", "price": 0, "name": Lang.t("Home") })
+	owned["house:home"] = true
 func find(id: String) -> Dictionary:
 	for q in list: if q.id == id: return q
 	return {}

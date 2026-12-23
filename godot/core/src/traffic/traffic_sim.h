@@ -102,6 +102,15 @@ public:
 	Vehicle *find_vehicle(int id) const;
 	Walker *find_ped(int id) const;
 	int scare(double x, double y, double r = 35, double secs = 10);
+	// How jammed each lane is (0..1). A jam starts where vehicles stand longer than a red light
+	// and grows backwards; drivers turn off before it.
+	std::vector<float> jam;
+	// Lanes nobody turns into. close_block: the block at (x, y) with its opposite lanes, if every
+	// way into it has another way out. Returns the lanes, the longest first.
+	std::vector<char> shut;
+	std::vector<int> close_block(double x, double y, double least, double most);
+	void open_all() { shut.assign(P.size(), 0); }
+	const std::vector<Path> &paths() const { return P; }
 
 private:
 	struct Focus { double x, y, r, r_in, acc = 0; };
@@ -112,7 +121,9 @@ private:
 
 	const std::vector<Path> &P;
 	Mulberry32 rng;
-	double acc = 0, walk_len = 0;
+	double acc = 0, walk_len = 0, jam_acc = 0;
+	void update_jams();
+	bool avoid_lane(int id) const { return shut[id] || jam[id] > 0.6f; }
 	int next_id = 1, seq = 0, idle = 0;
 	bool desperate = false, refocus = false, built = false, has_focus = false;
 	const char *zwhy = "";

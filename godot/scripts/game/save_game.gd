@@ -61,11 +61,12 @@ static func _new_id(name: String) -> String:
 	while FileAccess.file_exists(dir + id + ".world") or FileAccess.file_exists(dir + id + ".bak"): id = "%s-%d" % [base, n]; n += 1
 	return id
 ## seed_text: empty for a random one, a number, or any words. Returns the id, or "".
-static func create(name: String, map: Dictionary, seed_text := "") -> String:
+static func create(name: String, map: Dictionary, seed_text := "", home := []) -> String:
 	var s := seed_text.strip_edges()
 	var seed_ := absi(int(s) if s.is_valid_int() else (hash(s) if s else randi())) % 0x7fffffff
 	var h := { "format": FORMAT, "id": _new_id(name), "name": name.strip_edges(), "map": map.id, "place": map.title, "half": map.half, "seed": maxi(1, seed_), "created": Time.get_unix_time_from_system(), "played": Time.get_unix_time_from_system(),
 		"secs": 0.0, "day": 1, "money": 0, "missions": 0, "picture": PackedByteArray() }
+	if home: h.home = home
 	var state := {}
 	# The first world takes over the story as far as it was told.
 	var cfg := ConfigFile.new()
@@ -103,7 +104,7 @@ static func remove(id: String) -> void:
 func track(c: CarBody) -> void: _origin.append([c, c.x, c.y, c.yaw])
 static func _as_new(q: Array) -> bool:
 	var c: CarBody = q[0]
-	return Game.parked.has(c) and c.curb and not c.wreck and c.burn <= 0.0 and (c.hp < 0.0 or c.hp >= Classic.max_hp(c)) and absf(c.x - q[1]) < 0.01 and absf(c.y - q[2]) < 0.01 and absf(c.yaw - q[3]) < 0.01
+	return (Game.parked.has(c) or c in Game.events.towed) and c.curb and not c.wreck and c.burn <= 0.0 and (c.hp < 0.0 or c.hp >= Classic.max_hp(c)) and absf(c.x - q[1]) < 0.01 and absf(c.y - q[2]) < 0.01 and absf(c.yaw - q[3]) < 0.01
 static func _pack(c: CarBody) -> Dictionary:
 	var o := {}
 	for k in CAR: o[k] = c.get(k)
@@ -165,7 +166,7 @@ func capture() -> Dictionary:
 		"player": { "x": at.x, "y": at.y, "h": at.z, "yaw": p.yaw },
 		"classic": { "on": k.on, "heat": 0.0 if out else k.heat, "health": 100.0 if out else k.health, "armour": 0.0 if out else k.armour, "stats": k.stats.duplicate() },
 		"weapons": { "ammo": a.ammo.duplicate(), "current": a.current, "finds": a.finds.map(func(f: Dictionary) -> Array: return [f.id, f.n, f.x, f.y, f.h, f.once, f.gone, f.t]) },
-		"jobs": { "count": Game.jobs.count, "done": Game.jobs.done }, "places": Game.places.capture(), "races": Game.race.best.duplicate(), "duty": Game.duty.best.duplicate(), "trade": Game.trade.capture(), "cameras": Game.cameras.capture(), "news": Game.news.capture(), "goods": Game.goods.capture(), "packages": Game.finds.got.keys(), "rampages": Game.finds.won.keys(), "stunts": { "best": Game.stunts.best, "ramps": Game.stunts.done.keys() }, "story": { "done": Game.story.done.keys(), "rep": Game.story.rep.duplicate() },
+		"jobs": { "count": Game.jobs.count, "done": Game.jobs.done }, "places": Game.places.capture(), "races": Game.race.best.duplicate(), "duty": Game.duty.best.duplicate(), "trade": Game.trade.capture(), "cameras": Game.cameras.capture(), "news": Game.news.capture(), "goods": Game.goods.capture(), "sights": Game.sights.capture(), "event": Game.events.capture(), "packages": Game.finds.got.keys(), "rampages": Game.finds.won.keys(), "stunts": { "best": Game.stunts.best, "ramps": Game.stunts.done.keys() }, "story": { "done": Game.story.done.keys(), "rep": Game.story.rep.duplicate() },
 		"cars": cars, "gone": gone, "poles": poles.duplicate() }
 
 ## Over a city that was just set up. A mission under way was not kept: its client calls again.
@@ -211,6 +212,8 @@ func restore(s: Dictionary) -> void:
 	Game.race.best.merge(s.get("races", {}), true)
 	Game.duty.best.merge(s.get("duty", {}), true)
 	Game.trade.restore(s.get("trade", {}))
+	Game.events.restore(s.get("event", -1))
+	Game.sights.restore(s.get("sights", []))
 	Game.goods.restore(s.get("goods", {}))
 	Game.news.restore(s.get("news", {}))
 	Game.cameras.restore(s.get("cameras", {}))

@@ -22,6 +22,11 @@ public:
 	void set_focus(double x, double y, double r, double r_in) { if (sim) sim->set_focus(x, y, r, r_in); }
 	// Shares of the usual traffic and people, by the hour; what is out of sight changes first.
 	void set_density(double cars, double walkers) { if (sim) { sim->o.vehicle_density = cars; sim->o.ped_density = walkers; } }
+	// Closes the block at (x, y) to traffic: { line, gates: [{ x, y, h, yaw }] }, or {} if that
+	// would leave someone without a way.
+	godot::Dictionary close_street(double x, double y, double least, double most);
+	void open_streets() { if (sim) sim->open_all(); }
+	godot::Array jams(double least) const;                                       // [{ level, line }]
 	void reseed() { if (sim) { sim->reseed(); prune(); } }
 	void set_size(double k) { if (sim && k > 0) sim->set_size(k); }
 	void close_seats(double x, double y, double r) { if (sim) sim->close_seats(x, y, r); }
@@ -74,6 +79,12 @@ public:
 	void build_signals(const godot::Ref<OsmMap> &map);
 	void update(const godot::Ref<OsmTraffic> &traffic, double alpha, const godot::Ref<CarSet> &standing, const godot::TypedArray<CarBody> &extra_cars, const godot::TypedArray<PedBody> &extra_peds);
 	int count(const godot::String &pool) const;
+	// The last seconds, to be looked at again: what was drawn near the player, 20 times a second.
+	// watch() before update(); at: where the player is. replay() draws the moment `back` seconds
+	// ago and returns where the player was.
+	void watch(double now, const godot::Vector3 &at, bool on);
+	double replay_length() const { return tape.size() < 2 ? 0 : tape.back().t - tape.front().t; }
+	godot::Vector3 replay(double back);
 	// How many vehicles get real lights, and which one is the player's (or null).
 	void set_native(int most, const godot::Ref<CarBody> &own) { v.native = most; mine = own; v.own = own.is_valid() ? own->b : nullptr; }
 	godot::PackedFloat32Array lights() const { godot::PackedFloat32Array a; a.resize(int64_t(v.lights.size())); if (!v.lights.empty()) std::memcpy(a.ptrw(), v.lights.data(), v.lights.size() * 4); return a; }
@@ -84,6 +95,10 @@ protected:
 private:
 	godot::Ref<godot::MultiMesh> mesh[AgentView::POOLS];
 	int cap[AgentView::POOLS] = {};
+	struct Limp { Person p; Ragdoll r; };
+	struct Shot { double t = 0; godot::Vector3 at; std::vector<Body> cars; std::vector<Person> people; std::vector<Limp> limp; };
+	std::deque<Shot> tape;
+	bool due = false;                           // this frame goes on the tape
 	godot::Ref<CarBody> mine;
 	void upload(int p);
 };

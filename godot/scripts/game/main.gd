@@ -19,6 +19,7 @@ const ZOOM_MAX := 3.0
 
 var city := CityMap.new()
 var paper := Paper.new()
+var photo := PhotoMode.new()
 var _rhythm := 0.0
 var view: TrafficView
 var zoom := 1.0
@@ -78,6 +79,14 @@ func _ready() -> void:
 	add_child(Game.animals)
 	Game.vans = Vans.new()
 	add_child(Game.vans)
+	Game.sights = Sights.new()
+	add_child(Game.sights)
+	Game.events = Events.new()
+	add_child(Game.events)
+	if not InputMap.has_action("photo"):
+		InputMap.add_action("photo")
+		var e := InputEventKey.new()
+		e.physical_keycode = KEY_F2; InputMap.action_add_event("photo", e)
 	var fx := Effects.new()
 	add_child(fx)
 	Game.fx = fx
@@ -101,6 +110,9 @@ func _ready() -> void:
 	city.closed.connect(_city_closed)
 	$Ui.add_child(paper); $Ui.move_child(paper, menu.get_index())
 	paper.closed.connect(_city_closed)
+	$Ui.add_child(photo); $Ui.move_child(photo, menu.get_index())
+	photo.closed.connect(_city_closed)
+	menu.photo.connect(func() -> void: menu.visible = false; take_photos())
 	menu.read.connect(func() -> void: menu.visible = false; read_paper())
 	world.progress.connect(menu.progress)
 	world.lighting_changed.connect(func() -> void:
@@ -152,6 +164,7 @@ func play_world(id: String) -> void:
 	if file == "": menu.failed(tr("The city of this world is missing: %s") % q[0].place); return
 	await play(file, { "seed": q[0].seed, "head": q[0], "state": q[1] })
 	Game.save.write()
+	get_tree().create_timer(9.0).timeout.connect(func() -> void: if Game.running: Game.daily.greet())
 ## Into a city; without options nothing of it is kept.
 func play(file: String, options := {}) -> void:
 	Game.running = false
@@ -201,7 +214,7 @@ func start(options := {}) -> void:
 	Game.fx.clear()
 	coasting.clear(); Game.fading.clear(); Game.helis.clear(); Game.boats.clear()
 	if Game.classic: Game.witness.clear(); Game.blocks.clear(); Game.duty.clear()
-	Game.stunts.clear(); Game.finds.clear(); Game.cameras.clear(); Game.animals.clear(); Game.vans.clear()
+	Game.stunts.clear(); Game.finds.clear(); Game.cameras.clear(); Game.animals.clear(); Game.vans.clear(); Game.sights.clear(); Game.events.clear()
 	Game.holdup.clear(); Game.holdup = Holdup.new(); Game.trade = Trade.new()
 	if Game.turf: Game.turf.clear()
 	Game.turf = null
@@ -226,12 +239,14 @@ func start(options := {}) -> void:
 	world.set_hour(world.preset_hour(s.get_value("time")))
 	Game.blood.visible = s.get_value("blood")
 	view.set_contact_shadow(0.42 if s.get_value("shadows") else 0.7)
-	# On the sidewalk closest to the middle.
+	# On the sidewalk closest to the middle, or to the player's own front door.
+	var home: Array = options.get("head", {}).get("home", [])
+	var mid := Vector2(home[0], home[1]) if home else Vector2.ZERO
 	var nodes := map.walk_nodes()
 	var at := Vector2.ZERO
 	var best := INF
 	for i in range(0, nodes.size(), 3):
-		var d := nodes[i] * nodes[i] + nodes[i + 1] * nodes[i + 1]
+		var d := mid.distance_squared_to(Vector2(nodes[i], nodes[i + 1]))
 		if d < best and Jobs.roomy(map, nodes[i], nodes[i + 1], nodes[i + 2]): best = d; at = Vector2(nodes[i], nodes[i + 1])
 	var seed_: int = options.get("seed", 0)
 	if seed_: Game.rng.seed = seed_
@@ -267,6 +282,7 @@ func start(options := {}) -> void:
 	Game.story = Story.new()
 	Game.atlas = Atlas.new()
 	Game.places.setup()
+	if home: Game.places.move_in(at)
 	Game.turf = Turf.new()
 	Game.duty.setup()
 	Game.stunts.setup()
@@ -274,6 +290,7 @@ func start(options := {}) -> void:
 	Game.boats.setup()
 	Game.finds.setup()
 	Game.cameras.setup()
+	Game.sights.setup()
 	Game.weapons.scatter()
 	Game.classic = Classic.new()
 	Game.medics = Medics.new()
@@ -383,7 +400,7 @@ func _unhandled_input(e: InputEvent) -> void:
 	elif e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT: _aim_firing = false
 	elif e is InputEventMagnifyGesture: _zoom(1.0 / e.factor)
 	elif e is InputEventKey and e.pressed and not e.echo and not e.alt_pressed:
-		for a: String in ["use", "fire", "classic", "shadows", "tilt", "follow", "semantic", "map", "pause", "controls", "radius", "next_time", "hour_back", "hour_forward", "weather", "retro", "blood", "glow", "trees", "zoom_in", "zoom_out", "skip", "horn", "radio", "sound", "weapon_next", "duty"]:
+		for a: String in ["use", "fire", "classic", "shadows", "tilt", "follow", "semantic", "map", "pause", "controls", "radius", "next_time", "hour_back", "hour_forward", "weather", "retro", "blood", "glow", "trees", "zoom_in", "zoom_out", "skip", "horn", "radio", "sound", "weapon_next", "duty", "photo"]:
 			if e.is_action(a): _action(a); get_viewport().set_input_as_handled(); return
 		if e.is_action("brake"): _action("jump")
 		var digit: int = e.physical_keycode - KEY_0
@@ -398,6 +415,7 @@ func _escape() -> void:
 	if menu.visible: menu.back()
 	elif city.visible: city.close()
 	elif paper.visible: paper.close()
+	elif photo.visible: photo.close()
 	elif Game.running:
 		Game.save.take_picture(get_viewport())
 		menu.open()
@@ -413,6 +431,10 @@ func _part_the_sea() -> void:
 		if c.solid_only or c.rail or c.type == "tank": continue
 		var side := signf(Vector2(c.x - p.x, c.y - p.y).cross(Vector2.from_angle(p.yaw)))
 		Game.crash.kick(c, Vector2.from_angle(p.yaw - side * 1.0) * 13.0, -side * 1.5)
+func take_photos() -> void:
+	if not Game.running or menu.visible: return
+	hud.visible = false; touch.set_active(false); _aim_firing = false
+	photo.open()
 func read_paper() -> void:
 	if not Game.running or Game.news.paper.is_empty(): return
 	hud.visible = false; touch.set_active(false); _aim_firing = false
@@ -439,6 +461,7 @@ func _action(a: String) -> void:
 			hud.visible = false; touch.set_active(false); _aim_firing = false
 			Game.pad_active = pad.active
 			city.open()
+		"photo": take_photos()
 		"pause": Game.paused = not Game.paused; Bus.note.emit("Traffic paused" if Game.paused else "Traffic running")
 		"controls": Settings.put("controls", "turn" if Settings.get_value("controls") == "standard" else "standard")
 		"radius": Settings.put("traffic_radius", Settings.RADII[(Settings.RADII.find(Settings.get_value("traffic_radius")) + 1) % Settings.RADII.size()])
@@ -597,6 +620,7 @@ func use() -> void:
 	if p.mode == PlayerBody.FOOT:
 		var c := nearest_vehicle()
 		if c == null and Game.ride.near(): Game.ride.ask(Game.ride.near()); return
+		if c == null and Game.sights.use(): return
 		if c == null: Bus.note.emit("No vehicle within reach."); return
 		if c.type == "heli": Bus.note.emit("Left stick flies. RT up, LT down." if pad.active else "Stick flies. Buttons go up and down." if Game.touch else "Space up, Shift down.")
 		var from_traffic := c.is_simulated()
@@ -715,7 +739,7 @@ func spawn_car_near() -> CarBody:
 
 # ---------- frame ----------
 func _process(delta: float) -> void:
-	if not Game.running or menu.visible or city.visible or paper.visible: return
+	if not Game.running or menu.visible or city.visible or paper.visible or photo.visible: return
 	var t0 := Time.get_ticks_usec()
 	advance(minf(0.1, delta) * Game.classic.pace(), null)
 	frame_ms = (Time.get_ticks_usec() - t0) / 1000.0
@@ -736,7 +760,7 @@ func advance(dt: float, input: Intent) -> void:
 	if p.car: p.car.rider = 2
 	# Substeps keep collisions solid at low frame rates.
 	var near := Game.boxes_near(p.x, p.y, 25.0, p.car)
-	if p.mode == PlayerBody.FOOT: near = near.filter(func(c: CarBody) -> bool: return not (c.solid_only and c != Game.jobs.booth_box))
+	if p.mode == PlayerBody.FOOT: near = near.filter(func(c: CarBody) -> bool: return not (c.solid_only and c != Game.jobs.booth_box)) + Game.events.stalls_near(p.x, p.y, 12.0)
 	else: near.append_array(Game.stunts.boxes(p.x, p.y))
 	p.wet = world.weather.wet
 	var seats := {}
@@ -753,6 +777,7 @@ func advance(dt: float, input: Intent) -> void:
 	if Game.traffic:
 		var others: Array[CarBody] = []
 		for u in k.police + k.others: if u.car: others.append(u.car)
+		others.append_array(Game.events.bodies())
 		Game.traffic.set_external(null if p.aloft or p.rides else p.body(), Game.parked, others)
 		if not Game.paused: Game.traffic.step(dt)
 		Game.ride.update(dt, input)
@@ -784,6 +809,8 @@ func advance(dt: float, input: Intent) -> void:
 	Game.cameras.update(dt)
 	Game.animals.update(dt)
 	Game.vans.update(dt)
+	Game.sights.update(dt)
+	Game.events.update(dt)
 	Game.fuel.update(dt, input)
 	Game.news.update(dt)
 	_rhythm -= dt
@@ -810,7 +837,7 @@ func advance(dt: float, input: Intent) -> void:
 			var phone := Game.jobs.state == "ringing" and Game.jobs.near_booth()
 			var car := p.mode == PlayerBody.CAR
 			var door := not Game.places.here().is_empty()
-			touch.sync(car, "Exit" if car else ("Answer" if phone else "Enter"), car or phone or door or nearest_vehicle() != null or Game.ride.near() != 0, k.on, car and p.car.type == "tank", flying(), Duty.of(p.car) != "" or Game.duty.on())
+			touch.sync(car, "Exit" if car else ("Answer" if phone else "Enter"), car or phone or door or nearest_vehicle() != null or Game.ride.near() != 0 or not Game.sights.here().is_empty(), k.on, car and p.car.type == "tank", flying(), Duty.of(p.car) != "" or Game.duty.on())
 	_arrow()
 
 func _draw_agents() -> void:
@@ -830,6 +857,7 @@ func _draw_agents() -> void:
 	view.view.set_look(world.night, world.clock, world.semantic)
 	var lamps := world.lights
 	view.view.set_native(lamps.vehicles(), p.car if p.mode == PlayerBody.CAR else null)
+	if not photo.visible: view.view.watch(Game.now, Vector3(p.x, p.y, p.h), Settings.get_value("replay"))
 	view.view.update(Game.traffic, 1.0 if Game.paused or not Game.traffic else Game.traffic.alpha(), Game.parked, cars, peds)
 	lamps.show_vehicles(view.view.lights())
 	_ring.visible = p.mode == PlayerBody.FOOT and not world.semantic and not k.frozen() and not Game.tumble.active

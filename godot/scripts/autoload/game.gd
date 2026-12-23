@@ -38,6 +38,9 @@ var news := News.new()
 var animals: Animals
 var main: Node
 var vans: Vans
+var sights: Sights
+var events: Events
+var daily := Daily.new()
 var goods := Goods.new()
 var fuel := Fuel.new()
 var holdup := Holdup.new()
