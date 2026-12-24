@@ -17,6 +17,7 @@ func _ready() -> void:
 	for k: String in Settings.RANGES: if a.has(k): Settings.values[k] = int(a[k])
 	if a.has("people"): Settings.values.size = int(a.people)
 	if a.has("outline"): Settings.values.outline = true
+	Settings.values.style = a.get("style", "gritty"); Settings.values.contact = not a.has("nocontact"); Settings.values.mirrors = not a.has("nomirrors")
 	if a.has("noglow"): Settings.values.glow = false
 	if a.has("noshadow"): Settings.values.shadows = false
 	if a.has("touch"): Settings.touch = true
@@ -201,6 +202,9 @@ func _ready() -> void:
 		p.stand(q.x + 1.6, q.y, q.z, PI)
 	var keys := Intent.new()
 	keys.up = a.has("drive"); keys.left = a.get("drive", "") == "left"
+	# patrol: a police car with its siren on, next to the player.
+	if a.has("patrol"):
+		Game.classic.police_car(Game.player.x + 5.0, Game.player.y + 4.0, Game.player.h, float(a.patrol)).post = true
 	if a.has("heat"): Game.classic.heat = float(a.heat)
 	var step := 0.0
 	var n := int(float(a.get("secs", "3")) * 30)

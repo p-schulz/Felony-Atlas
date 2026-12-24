@@ -49,6 +49,7 @@ German streets stay German: no yellow centre lines, no yellow cabs, unless a tow
 | 29 | Ring menu for actions (ticket, search, let go) | W | A list |
 | 30 | Street name plate when turning into a street | W | Name of the district |
 | 31 | Silhouette of the weapon with rounds | W | Text |
+| 32 | Main menu and game menu in the same gritty look, no pixel art (asked for on 24 December) | A | Pixel letters and bevelled steel |
 
 Already on par: the tilted camera, ink lines, round map with route, wet weather, hydrants, bushes, wrecks.
 
@@ -65,7 +66,7 @@ Light first: it changes every pixel, and textures judged in bad light get made t
 | **5 Fronts** | 13, 14, 17 | `fronts.cpp`, as with balconies: made while playing, so old worlds have it at once | 2 |
 | **6 Objects** | 18, 19, 20, 21, 22 | Generator. `sport=`, `fence_type=`, `barrier=` and `landuse=industrial` from OpenStreetMap; all of it can be run over | |
 | **7 Vehicles and people** | 23, 24, 25, 26 | `tools/build-models.py`: four angular bodies beside the present ones, driver and seats, clearer glass. More sheets for clothes | 1 |
-| **8 Interface** | 27, 28, 29, 30, 31 | `hud.gd`, `beat.gd`; new texts in German as well | |
+| **8 Interface** | 27, 28, 29, 30, 31, 32 | `hud.gd`, `beat.gd`, `start_menu.gd` and `mission_pages.gd`; new texts in German as well | |
 
 Rules for all of them:
 
@@ -78,7 +79,7 @@ Rules for all of them:
 
 ## Risks
 
-- **Frame rate.** Contact shadows and more lights on a surface shader that already reads up to six textures. Nobody has measured that one on a real
-  graphics card. Stages 1 to 4 need a number from a real machine before the next one adds to it.
+- **Frame rate.** Contact shadows and more lights on a surface shader that already reads up to six textures. The game before stage 1 runs at a steady 60 on a
+  Mac, with a lot to spare. The stages add to that; every costly part has a switch.
 - **Taste.** Grade and lamp light are judged in software rendering here. They need a look on a real screen after stage 1.
 - **Stage 7** is the most work for one stage, and the new cars must not look like toys beside the present ones.

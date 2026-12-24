@@ -195,6 +195,10 @@ environment/defaults/default_clear_color=Color(0.063, 0.071, 0.082, 1)
 
 [shader_globals]
 
+wx_grit={
+"type": "float",
+"value": 0.0
+}
 wx_wet={
 "type": "float",
 "value": 0.0

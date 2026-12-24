@@ -1,7 +1,7 @@
 // People: a row of the part's texture per style (INSTANCE_CUSTOM.x); its alpha says where the
 // clothing or skin colour of the instance applies.
 shader_type spatial;
-render_mode diffuse_lambert, ambient_light_disabled;
+render_mode diffuse_lambert;
 #include "light.gdshaderinc"
 #include "scaled.gdshaderinc"
 uniform sampler2D map : source_color, filter_linear_mipmap, repeat_disable;
@@ -42,6 +42,7 @@ void fragment() {
 		}
 		ALBEDO = to_output(albedo);
 		ROUGHNESS = rough;
-		EMISSION = to_output(albedo * light_in(normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz), (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz));
+		vec3 sky = light_in(normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz), (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz);
+		SKY_LIGHT(sky); EMISSION = to_output(albedo * sky * SKY_PART);
 	}
 }

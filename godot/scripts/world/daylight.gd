@@ -14,6 +14,17 @@ const KEYS := [
 	{ "e": 45.0, "sun": "fff4e0", "sun_i": 2.2, "hs": "dfe9f3", "hg": "5b5348", "hi": 1.4, "ex": 1.05, "sky": ["5a83c0", "9fbbd9", "c9d6e1"], "fog": "b9c8d6", "night": 0.0 },
 ]
 
+# The gritty style, over the same elevations: violet shade that keeps its drawing at night, dust by day.
+const GRIT := [
+	{ "e": -14.0, "sun": "8f9cf0", "hs": "605c98", "hg": "33283f", "hi": 1.55, "sky": ["090816", "1a1738", "3a2d5e"], "fog": "1c1836" },
+	{ "e": -7.0, "sun": "8f9cf0", "hs": "6a63a6", "hg": "392c44", "hi": 1.55, "sky": ["0d0c22", "2b2352", "5a3f70"], "fog": "2a2348" },
+	{ "e": -2.0, "ex": 1.4, "sun": "ff7040", "hs": "9a78b8", "hg": "463440", "hi": 1.6, "sky": ["1f2250", "7d5f92", "e0825c"], "fog": "5e4a66" },
+	{ "e": 2.0, "ex": 1.5, "sun": "ff8240", "hs": "c79ca4", "hg": "4e3c3a", "hi": 1.75, "sky": ["30345e", "b06c78", "ee9450"], "fog": "8f6c66" },
+	{ "e": 8.0, "ex": 1.45, "sun": "ffac70", "hs": "dcb89c", "hg": "5a483a", "hi": 1.95, "sky": ["66708e", "d9a284", "eec692"], "fog": "b8957c" },
+	{ "e": 20.0, "ex": 1.28, "sun": "ffdcae", "hs": "d8d0c6", "hg": "5c4e3e", "hi": 2.2, "sky": ["7088a6", "adb2b4", "d6cab4"], "fog": "aa9c8a" },
+	{ "e": 45.0, "ex": 1.1, "sun": "ffe9c8", "hs": "d6d4cc", "hg": "5c4e3e", "hi": 2.3, "sky": ["6a86ac", "a8b4bc", "cfc8b8"], "fog": "a89c8c" },
+]
+
 var sun_color: Color
 var sun_intensity: float
 var dir: Vector3                  # toward the light
@@ -76,13 +87,14 @@ static func _grey(c: Color, k: float, darker: float) -> Color:
 	var o := c.lerp(Color(l, l, l), k) * (1.0 - darker)
 	return Color(o.r, o.g, o.b)
 
-static func at(sun: Vector2, rain: float, fog_amount: float, snow: float, cover: float) -> Daylight:
+static func at(sun: Vector2, rain: float, fog_amount: float, snow: float, cover: float, grit := false) -> Daylight:
 	var o := Daylight.new()
 	var e := sun.y
 	var i := 0
 	while i < KEYS.size() - 2 and e > KEYS[i + 1].e: i += 1
 	var a: Dictionary = KEYS[i]
 	var b: Dictionary = KEYS[i + 1]
+	if grit: a = a.merged(GRIT[i], true); b = b.merged(GRIT[i + 1], true)
 	var t := clampf((e - a.e) / (b.e - a.e), 0.0, 1.0)
 	o.hemi_sky = _mix(a.hs, b.hs, t)
 	o.hemi_ground = _mix(a.hg, b.hg, t)
@@ -99,7 +111,7 @@ static func at(sun: Vector2, rain: float, fog_amount: float, snow: float, cover:
 	else:
 		o.dir = sun_vector(200.0, 52.0)
 		o.sun_intensity = 0.45 * (1.0 - smoothstep(-9.0, -2.5, e))
-		o.sun_color = _hex("9fb3ea")
+		o.sun_color = _hex(a.sun)
 	var oc := minf(1.0, maxf(rain, maxf(snow * 0.85, fog_amount * 0.75)))
 	if oc > 0.0:
 		o.sun_intensity *= 1.0 - 0.82 * oc

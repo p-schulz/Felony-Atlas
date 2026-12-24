@@ -1,3 +1,3 @@
 shader_type spatial;
-render_mode diffuse_lambert, ambient_light_disabled;
+render_mode diffuse_lambert;
 #include "surface.gdshaderinc"

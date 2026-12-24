@@ -1,6 +1,7 @@
 // Wet surfaces, puddles with ripples and sky reflections, snow (port of web/src/weather.js).
 // Puddles form where a tileable noise lies below a water level; the level comes from the noise
 // distribution (materials.json, puddle_levels), so wx_puddle stands for a covered fraction.
+global uniform float wx_grit;              // 1: the gritty style, streets are damp, patched and littered
 global uniform float wx_wet;
 global uniform float wx_puddle;
 global uniform float wx_rain;
@@ -85,19 +86,61 @@ void wx_wear(inout vec3 albedo, inout float rough, vec2 p, float h, float on, bo
 	rough = clamp(rough - 0.22 * wheel - 0.25 * oil + 0.05 * dust, 0.05, 1.0);
 }
 
+// The gritty style: what a street collects beyond wear. Seams of tar, patches where someone dug and
+// filled it again, grime, scraps of paper. road: 1 on the carriageway, 0 on pavements and yards.
+void wx_street(inout vec3 albedo, inout float rough, vec2 p, bool road) {
+	float px = max(length(dFdx(p)), length(dFdy(p)));
+	vec4 far = texture(wx_macro, p.yx / 67.0 + 0.2), near = texture(wx_macro, p / 9.7 + 0.6);
+	float grime = smoothstep(0.35, 0.95, 0.55 * far.g + 0.45 * near.r);
+	albedo *= mix(1.10, road ? 0.62 : 0.56, grime); rough = clamp(rough - 0.12 * grime, 0.05, 1.0);
+	if (road) {
+		vec2 id = floor(p / 7.0);
+		if (wx_hash(id + 2.2) < 0.34) {
+			// Along the lane: that is the way the track mask does not change.
+			vec2 c = (id + 0.5 + 0.3 * (vec2(wx_hash(id + 5.5), wx_hash(id + 8.8)) - 0.5)) * 7.0, u = (c - wx_track_box.xy) * wx_track_box.z, e = vec2(0.7 * wx_track_box.z, 0.0);
+			vec2 g = vec2(textureLod(wx_track, u + e, 0.0).r - textureLod(wx_track, u - e, 0.0).r, textureLod(wx_track, u + e.yx, 0.0).r - textureLod(wx_track, u - e.yx, 0.0).r);
+			if (dot(g, g) > 0.004) {
+				g = normalize(g);
+				vec2 d = p - c, half_ = vec2(0.5 + 0.7 * wx_hash(id + 3.1), 0.8 + 1.8 * wx_hash(id + 6.4));
+				vec2 q = abs(vec2(dot(d, g), dot(d, vec2(-g.y, g.x)))) - half_;
+				float edge = max(q.x, q.y) + 0.05 * (near.b - 0.5), in_ = 1.0 - smoothstep(-px, px, edge), seam = 1.0 - smoothstep(0.035, 0.035 + max(px, 0.02), abs(edge));
+				albedo = mix(albedo, vec3(wx_hash(id + 1.7) < 0.7 ? 0.058 : 0.17) * (0.8 + 0.4 * near.b), 0.72 * in_);
+				albedo = mix(albedo, vec3(0.018), 0.75 * seam); rough = mix(rough, 0.45, 0.7 * seam);
+			}
+		}
+		float n = textureLod(wx_noise, p / 23.0, 3.0).r, slope = max(length(vec2(dFdx(n), dFdy(n))) / max(px, 1e-4), 0.004);
+		float tar = (1.0 - smoothstep(0.03, 0.03 + max(px, 0.015), abs(n - 0.5) / slope)) * smoothstep(0.5, 0.62, far.r);
+		albedo = mix(albedo, vec3(0.016, 0.016, 0.018), 0.85 * tar); rough = mix(rough, 0.35, tar);
+	}
+	// Paper, cups, whatever was in someone's hand.
+	if (px < 0.12) {
+		vec2 q = p / 1.15, id = floor(q); float a = 6.28 * wx_hash(id + 0.9);
+		if (wx_hash(id + 7.7) < (road ? 0.018 : 0.05) + 0.10 * smoothstep(0.6, 0.95, far.b)) {
+			vec2 d = (fract(q) - 0.5 - 0.5 * (vec2(wx_hash(id + 4.1), wx_hash(id + 6.6)) - 0.5)) * 1.15;
+			d = vec2(d.x * cos(a) - d.y * sin(a), d.x * sin(a) + d.y * cos(a));
+			vec2 s = vec2(0.05, 0.07) + 0.09 * vec2(wx_hash(id + 11.0), wx_hash(id + 12.0));
+			float in_ = 1.0 - smoothstep(-px * 0.5, px * 0.5, max(abs(d.x) - s.x, abs(d.y) - s.y) + 0.03 * (near.a - 0.5)), k = wx_hash(id + 13.0);
+			vec3 c = k < 0.5 ? vec3(0.50, 0.48, 0.42) : k < 0.72 ? vec3(0.30, 0.21, 0.12) : k < 0.86 ? vec3(0.36, 0.06, 0.04) : vec3(0.07, 0.16, 0.30);
+			albedo = mix(albedo, c * (0.65 + 0.6 * smoothstep(-0.05, 0.05, d.x + d.y)), in_); rough = mix(rough, 0.85, in_);
+		}
+	}
+}
+
 // k: how much it darkens when wet, puddle: puddles on flat parts, bias: fills earlier, snow:
 // how much settles, track: wheel tracks keep it slushy (below 0: something that moves). up: how
 // far the face looks up. Returns (puddle, wetness) for wx_reflect.
 vec2 wx_surface(inout vec3 albedo, inout float rough, inout float metal, inout vec3 n, vec3 pos, float up, float k, float puddle, float bias, float snow, float track) {
 	vec2 res = vec2(0.0), p = pos.xz;
 	float px = max(length(dFdx(pos)), length(dFdy(pos)));       // m per pixel
-	if (k > 0.0 && wx_wet + wx_puddle > 0.0005) {
+	// Gritty streets never quite dry: damp patches in the low spots and along the seams.
+	float damp = wx_grit > 0.5 && track >= 0.0 && up > 0.9 ? 0.85 * smoothstep(0.50, 0.72, 0.6 * texture(wx_noise, p.yx / 27.0 + 0.15).r + 0.4 * texture(wx_noise, p / 6.1).r) : 0.0;
+	if (k > 0.0 && wx_wet + wx_puddle + damp > 0.0005) {
 		float flat_k = smoothstep(0.9, 0.985, up);
 		float v = 0.7 * texture(wx_noise, p / 15.0).r + 0.3 * texture(wx_noise, vec2(p.x * 0.8 - p.y * 0.6, p.x * 0.6 + p.y * 0.8) / 5.5).r - bias;
 		float lev = wx_puddle * puddle, on = flat_k * step(0.0005, lev);
 		float pud = (1.0 - smoothstep(lev - 0.016, lev + 0.004, v)) * on, deep = (1.0 - smoothstep(lev - 0.11, lev, v)) * on;
 		float rim = (1.0 - smoothstep(lev, lev + 0.09, v)) * on;
-		float w = clamp(max(wx_wet, rim) * k, 0.0, 1.0);
+		float w = clamp(max(max(wx_wet, damp), rim) * k, 0.0, 1.0);
 		// Deeper water hides more of the ground and turns murky.
 		albedo *= mix(1.0, 0.56, w) * mix(1.0, mix(0.72, 0.3, deep), pud);
 		albedo += vec3(0.010, 0.011, 0.009) * pud * deep;

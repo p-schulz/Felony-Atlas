@@ -1,7 +1,7 @@
 // Helicopters (scripts/game/heli_model.gd). COLOR.rgb: the colour, COLOR.a: how much of it is the
 // paint; UV.x roughness, UV.y glass or not, UV2.x lamp: 1 red beacon, 2 white.
 shader_type spatial;
-render_mode diffuse_lambert, ambient_light_disabled;
+render_mode diffuse_lambert;
 #include "light.gdshaderinc"
 #include "weather.gdshaderinc"
 #include "lacquer.gdshaderinc"
@@ -19,7 +19,7 @@ void fragment() {
 		float gloss = (1.0 - burnt) * (UV.y > 0.5 ? 1.8 : 1.0 - UV.x);
 		ALBEDO = to_output(albedo);
 		ROUGHNESS = mix(UV.x, 0.95, burnt);
-		vec3 e = albedo * hemisphere(n) + sky_in(gloss, n, view);
+		SKY_LIGHT(hemisphere(n)); vec3 e = albedo * hemisphere(n) * SKY_PART + sky_in(gloss, n, view);
 		if (powered > 0.5) {
 			if (UV2.x > 1.5) e = vec3(3.0, 2.9, 2.5);
 			else if (UV2.x > 0.5) e = vec3(4.0, 0.1, 0.05) * smoothstep(0.75, 0.95, sin(TIME * 6.0));

@@ -1,7 +1,7 @@
 // Planters of the trees on pavement (scripts/world/plants.gd). COLOR.r: soil. INSTANCE_CUSTOM.x: the
 // style of the street: concrete, brick, rusty steel, wood; bowls are pale stone.
 shader_type spatial;
-render_mode diffuse_lambert, ambient_light_disabled;
+render_mode diffuse_lambert;
 #include "light.gdshaderinc"
 #include "weather.gdshaderinc"
 uniform vec3 class_colour = vec3(0.2);
@@ -46,6 +46,6 @@ void fragment() {
 		NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 		ALBEDO = to_output(albedo);
 		ROUGHNESS = rough;
-		EMISSION = to_output(albedo * hemisphere(n) + wx_reflect(pw, n, normalize((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz), v_pos));
+		SKY_LIGHT(hemisphere(n)); EMISSION = to_output(albedo * hemisphere(n) * SKY_PART + wx_reflect(pw, n, normalize((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz), v_pos));
 	}
 }

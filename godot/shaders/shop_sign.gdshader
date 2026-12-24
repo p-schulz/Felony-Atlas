@@ -3,7 +3,7 @@
 // board, 1 light box, 2 neon on dark, 3 blade with the pictogram on both sides), z pictogram,
 // w width / height. COLOR: the board, a: which colour the letters have.
 shader_type spatial;
-render_mode diffuse_lambert, ambient_light_disabled;
+render_mode diffuse_lambert;
 #include "light.gdshaderinc"
 #include "weather.gdshaderinc"
 #include "scaled.gdshaderinc"
@@ -66,6 +66,6 @@ void fragment() {
 		float metal = 0.0;
 		wx_surface(albedo, rough, metal, n, v_pos, n.y, 0.4, 0.0, 0.0, 0.9, -1.0);
 		ALBEDO = to_output(albedo); ROUGHNESS = rough;
-		EMISSION = to_output(albedo * hemisphere(n) + light);
+		SKY_LIGHT(hemisphere(n)); EMISSION = to_output(albedo * hemisphere(n) * SKY_PART + light);
 	}
 }

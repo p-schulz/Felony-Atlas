@@ -4,6 +4,7 @@ shader_type canvas_item;
 render_mode unshaded;
 uniform sampler2D screen : hint_screen_texture, repeat_disable, filter_nearest;
 uniform float grade = 1.0;
+uniform float grit = 0.0;      // the gritty style: brown days, violet nights
 uniform float night = 0.0;
 uniform float veil = 0.03;     // stands in for the widest rings of the original's bloom at night
 uniform float retro = 0.0;     // pixel size, 0 off
@@ -29,6 +30,17 @@ void fragment() {
 		s = tone(s);
 		s += (bayer(ivec2(px / retro)) - 0.5) * 0.6 / LEVELS;
 		s = floor(s * LEVELS + 0.5) / LEVELS;
+	} else if (grade > 0.5 && grit > 0.5) {
+		float n = night, d = 1.0 - night, l = dot(s, vec3(0.2126, 0.7152, 0.0722));
+		// By day dust: shade turns brown, light turns to straw, colours step back.
+		vec3 day = mix(vec3(l), s, 0.80) * mix(vec3(1.02, 0.95, 0.88), vec3(1.07, 1.0, 0.86), smoothstep(0.1, 0.7, l));
+		day = mix(day, smoothstep(0.0, 1.0, day), 0.42);
+		// At night violet in the dark and amber in the light. Black is never quite black.
+		vec3 dusk = mix(vec3(l), s, 1.12) * mix(vec3(0.92, 0.90, 1.22), vec3(1.10, 1.0, 0.80), smoothstep(0.10, 0.55, l));
+		dusk += vec3(0.030, 0.018, 0.052) * pow(1.0 - l, 4.0);
+		dusk += veil * vec3(0.9, 0.7, 0.75) * (1.0 - dusk) * 0.4;
+		s = day * d + dusk * n;
+		s *= 1.0 - (0.16 * d + 0.30 * n) * smoothstep(0.36, 0.86, distance(uv, vec2(0.5)));
 	} else if (grade > 0.5) {
 		float n = night, d = 1.0 - night, l = dot(s, vec3(0.2126, 0.7152, 0.0722));
 		s += n * veil * vec3(1.1, 1.0, 0.75) * (1.0 - s);

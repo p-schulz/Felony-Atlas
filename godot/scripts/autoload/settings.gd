@@ -28,6 +28,9 @@ var values := {
 	"xmas_season": 0,                               # the winter the switch was set for
 	"blood": false,
 	"retro": false,
+	"contact": not light,                           # soft dark where things meet; Forward+ only
+	"mirrors": not light,                           # wet ground reflects the street; Forward+ only
+	"style": "gritty",                              # or "clean": light and colours as they were
 	"outline": true,                                # ink lines around cars, people and things
 	"comic": true,                                  # words for sounds, ink, shaking
 	"minimap": true,

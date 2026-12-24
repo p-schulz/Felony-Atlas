@@ -272,6 +272,7 @@ void fragment() {
 		if (!prop && v_mode.x > 0.5) { bias += (0.55 - h) * 0.05; if (kind != WATER) rough = clamp(rough + (0.5 - h) * 0.15, 0.05, 1.0); }
 		if (v_more.x > 4.5) stairs(albedo, rough, uv * v_kind.z, t.rgb);
 		else if (v_more.x > 2.5 && v_pos.w > 0.8 && !covered) wx_wear(albedo, rough, pos.xz, h, v_glow.a, v_more.x > 3.5);
+		if (wx_grit > 0.5 && v_pos.w > 0.8 && !covered && (v_more.x == 3.0 || kind == GROUND && v_more.x < 1.5)) wx_street(albedo, rough, pos.xz, v_more.x == 3.0);
 		vec2 pw = covered ? vec2(0.0) : wx_surface(albedo, rough, metal, n, pos, v_pos.w, v_wet.x, v_wet.y, bias, v_wet.w * (1.0 - glass), v_glow.a);
 		NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 		ALBEDO = to_output(albedo);
@@ -281,7 +282,9 @@ void fragment() {
 		// In a tunnel: lamps every 10 m along the walls, and what they throw on the road.
 		float along = (abs(n.y) < 0.5 ? UV.x : UV.y) * max(v_kind.z, 0.01), pool = 0.5 + 0.5 * cos(6.28318 * (along / 10.0 - 0.5));
 		vec3 lamps = lx_lamp * (n.y < -0.5 ? 0.35 : 0.55 + 0.6 * pool * pool);
-		vec3 glow = albedo * (1.0 - metal) * (covered ? lamps : hemisphere(n)) + wx_reflect(pw, n, view, pos);
+		vec3 above = covered ? lamps : hemisphere(n);
+		SKY_LIGHT(above);
+		vec3 glow = albedo * (1.0 - metal) * above * SKY_PART + wx_reflect(pw, n, view, pos);
 		if (glass > 0.0 || kind == WATER) {
 			vec3 r = reflect(-view, n);
 			glow += mix(wx_sky_h, wx_sky_m, clamp(r.y * 1.5, 0.0, 1.0)) * (0.05 + 0.6 * pow(1.0 - clamp(dot(n, view), 0.0, 1.0), 4.0)) * (kind == WATER ? 0.8 : glass) * smoothstep(-0.25, 0.15, r.y);

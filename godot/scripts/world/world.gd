@@ -34,6 +34,9 @@ var rate := 1.0 / 60.0             # game hours per second: a minute per second
 var night := 0.0
 var glow := true
 var retro := false
+var contact := true                # corners and the feet of things are darker (Forward+)
+var mirrors := true                # wet ground shows lamps, signs and fronts (Forward+)
+var grit := true                   # the style: gritty, or clean as before
 var semantic := false
 var compat := RenderingServer.get_current_rendering_method() == "gl_compatibility"
 var focus := Vector3.ZERO          # what the camera looks at
@@ -55,13 +58,16 @@ var _neon_pool: MultiMeshInstance3D
 var _tree_lights: MeshInstance3D
 var _rain: MeshInstance3D
 var _snow: MeshInstance3D
+var _mirror: MeshInstance3D          # what wet streets reflect (mirror.gdshader)
 
 static func to_godot(x: float, y: float, h: float) -> Vector3: return Vector3(x, h, -y)
 
 func _ready() -> void:
 	add_child(_tiles)
-	_rain = _drops(12000 if Settings.light else 24000, true)
-	_snow = _drops(7000 if Settings.light else 14000, false)
+	_mirror = _instance(flat_quad(), Materials.shader("mirror"), -20)
+	_mirror.visible = false
+	_rain = _drops(26000 if Settings.light else 72000, true)
+	_snow = _drops(15000 if Settings.light else 42000, false)
 	add_child(lights)
 
 func _drops(n: int, lines: bool) -> MeshInstance3D:
@@ -381,12 +387,12 @@ func _build_lamps() -> void:
 	@warning_ignore("integer_division")
 	var n := _lamps.size() / 4
 	if n:
-		_lamp_pool = _pool(n, Color(0.62, 0.42, 0.21), 3, 0.05)
+		_lamp_pool = _pool(n, Color(0.46, 0.31, 0.15), 3, 0.05)
 		_lamp_halo = _pool(n, Color(1.9, 1.45, 0.9), 6, 0.0)
 		for i in n:
 			var p := to_godot(_lamps[i * 4], _lamps[i * 4 + 1], _lamps[i * 4 + 2])
 			var tall := _lamps[i * 4 + 3]
-			_lamp_pool.multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3(2.9 * tall, 1, 2.9 * tall)), p + Vector3(0, 0.06, 0)))
+			_lamp_pool.multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3(3.6 * tall, 1, 3.6 * tall)), p + Vector3(0, 0.06, 0)))
 			_lamp_halo.multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3(1.7, 1, 1.7)), p + Vector3(0, tall + 0.1, 0)))
 			_lamp_pool.multimesh.set_instance_color(i, Color.WHITE)
 			_lamp_halo.multimesh.set_instance_color(i, Color.WHITE)
@@ -475,7 +481,9 @@ func step(dt: float) -> void:
 	rs.global_shader_parameter_set("wx_puddle", mats.puddle_level(weather.puddles))
 	rs.global_shader_parameter_set("wx_snow", weather.cover)
 	rs.global_shader_parameter_set("wx_time", clock)
-	_update_drops()
+	_update_drops(dt)
+	_mirror.visible = mirrors and not semantic and not compat and (grit or weather.wet > 0.05)
+	if _mirror.visible: (_mirror.material_override as ShaderMaterial).set_shader_parameter("strength", 1.0 if weather.wet > 0.05 else 0.7)
 	if shops: shops.step(dt, focus)
 	if fronts and map: fronts.step(dt, map, _nodes, func(i: int) -> float: return _far_to(i, Vector2(focus.x, -focus.z)))
 	if herbs and map: herbs.step(dt, map, _nodes, func(i: int) -> float: return _far_to(i, Vector2(focus.x, -focus.z)))
@@ -484,11 +492,11 @@ func step(dt: float) -> void:
 
 func apply_lighting() -> void:
 	var w := weather
-	var key := "%d|%d|%.3f|%.3f|%.3f|%.2f|%s|%s|%d|%s|%s" % [roundi(hour * 240.0), doy, w.rain, w.fog, w.snow, w.cover, glow, semantic, Settings.get_value("shade"), below, under]
+	var key := "%s|%d|%d|%.3f|%.3f|%.3f|%.2f|%s|%s|%d|%s|%s" % [grit, roundi(hour * 240.0), doy, w.rain, w.fog, w.snow, w.cover, glow, semantic, Settings.get_value("shade"), below, under]
 	if key == _key: return
 	_key = key
 	if plants: plants.set_season(doy)
-	light = Daylight.at(Daylight.sun_position(lat, hour, doy), w.rain, w.fog, w.snow, w.cover)
+	light = Daylight.at(Daylight.sun_position(lat, hour, doy), w.rain, w.fog, w.snow, w.cover, grit)
 	var l := light
 	night = l.dark
 	sun.light_color = l.sun_color.linear_to_srgb()
@@ -504,6 +512,7 @@ func apply_lighting() -> void:
 	rs.global_shader_parameter_set("lx_sky", Vector3(l.hemi_sky.r, l.hemi_sky.g, l.hemi_sky.b) * k)
 	rs.global_shader_parameter_set("lx_ground", Vector3(l.hemi_ground.r, l.hemi_ground.g, l.hemi_ground.b) * k)
 	rs.global_shader_parameter_set("lx_night", night)
+	rs.global_shader_parameter_set("wx_grit", 1.0 if grit and not semantic else 0.0)
 	rs.global_shader_parameter_set("lx_hour", hour)
 	rs.global_shader_parameter_set("lx_semantic", 1.0 if semantic else 0.0)
 	for i in 3: rs.global_shader_parameter_set(["wx_sky_z", "wx_sky_m", "wx_sky_h"][i], Vector3(l.sky[i].r, l.sky[i].g, l.sky[i].b))
@@ -518,14 +527,19 @@ func apply_lighting() -> void:
 	env.fog_depth_begin = minf(clear_at, far * (0.35 - 0.3 * amt)) if amt > 0.0 else clear_at
 	env.fog_depth_end = far
 	env.fog_light_color = l.fog.linear_to_srgb()
+	# Dust and smoke in the air, thin near the player.
+	env.fog_density = 1.0
+	if grit and amt < 0.25: env.fog_depth_begin = 45.0; env.fog_depth_end = minf(far, 520.0); env.fog_density = lerpf(0.75, 1.0, amt * 4.0)
 	env.background_color = Color.BLACK if semantic else l.fog.linear_to_srgb()
 	# The original multiplies by exposure / 0.6; the ACES curve here by 1.8.
 	env.tonemap_mode = Environment.TONE_MAPPER_LINEAR if semantic else Environment.TONE_MAPPER_ACES
 	env.tonemap_exposure = 1.0 if semantic else l.exposure / 0.6 / 1.8 * (1.18 - 0.18 * night if glow and not retro else 1.0)
 	env.glow_enabled = glow and not semantic and not retro
 	env.glow_strength = 0.9
+	env.ssao_enabled = contact and not semantic and not compat
 	env.glow_intensity = 0.3 + 1.0 * night
 	env.glow_hdr_threshold = 1.3 - 0.35 * night
+	lights.set_air(0.0 if semantic or below else (0.16 if grit else 0.0) + 0.9 * maxf(w.fog, maxf(w.rain * 0.45, w.snow * 0.35)), grit)
 	var lit := night > 0.15 and not semantic
 	for o: Node3D in [_lamp_pool, _lamp_halo, _neon_pool]: if o: o.visible = lit
 	if _lamp_pool and lights.full: _lamp_pool.visible = false      # painted light, where there is no real one
@@ -541,21 +555,28 @@ func apply_lighting() -> void:
 	rs.global_shader_parameter_set("lx_lamp", Vector3(0.62, 0.52, 0.36) * (0.7 + 0.3 * night) / maxf(0.2, env.tonemap_exposure))
 	lighting_changed.emit()
 
-func _update_drops() -> void:
+## How far rain and snow have come, summed up frame by frame: with speed times clock every change of the
+## speed would move all of them at once.
+var _fell := Vector2.ZERO            # rain, snow
+var _drift := PackedVector2Array([Vector2.ZERO, Vector2.ZERO])
+func _update_drops(dt: float) -> void:
 	var w := weather
 	_rain.visible = w.rain > 0.01 and not below and not under and not semantic
 	_snow.visible = w.snow > 0.01 and not below and not under and not semantic
 	if not (_rain.visible or _snow.visible): return
-	var box := Vector3(clampf(view_height * 1.25, 36, 150), clampf(view_height * 0.95, 25, 90), 0)
-	box.z = box.x
+	var level := log(clampf(view_height * 1.25, 36, 150) / 36.0) / log(1.5)
+	var pace := Vector2(8.0 + w.rain * 4.0, 1.0 + w.snow * 1.6)
+	var blow: Array[Vector2] = [Vector2(1.5, 0.8), Vector2(0.6 + w.snow * 3.5, 0.3 + w.snow * 1.6)]
+	_fell = Vector2(fmod(_fell.x + pace.x * dt, 20000.0), fmod(_fell.y + pace.y * dt, 20000.0))
+	for i in 2: _drift[i] += blow[i] * dt
 	var c := Vector3(light.hemi_sky.r, light.hemi_sky.g, light.hemi_sky.b)
 	var m: ShaderMaterial = _rain.material_override
 	if _rain.visible:
-		for p: Array in [["center", focus], ["box", box], ["clock", clock], ["speed", 8.0 + w.rain * 4.0], ["len", 0.7 + w.rain * 0.9], ["amount", w.rain], ["opacity", 0.28 + w.rain * 0.32],
+		for p: Array in [["center", focus], ["level", level], ["fell", _fell.x], ["drift", _drift[0]], ["speed", pace.x], ["len", 0.7 + w.rain * 0.9], ["amount", w.rain], ["opacity", 0.28 + w.rain * 0.32],
 			["tint", c * minf(1.2, light.hemi_intensity * 0.62) + Vector3.ONE * (0.06 + 0.22 * night)]]: m.set_shader_parameter(p[0], p[1])
 	m = _snow.material_override
 	if _snow.visible:
-		for p: Array in [["center", focus], ["box", box], ["clock", clock], ["speed", 1.0 + w.snow * 1.6], ["wind", Vector2(0.6 + w.snow * 3.5, 0.3 + w.snow * 1.6)], ["amount", minf(1.0, 0.15 + w.snow)],
+		for p: Array in [["center", focus], ["level", level], ["fell", _fell.y], ["drift", _drift[1]], ["clock", clock], ["wind", blow[1]], ["amount", minf(1.0, 0.15 + w.snow)],
 			["opacity", 0.65 + 0.3 * w.snow], ["tint", c * minf(1.3, 0.35 + light.hemi_intensity * 0.6) + Vector3.ONE * (0.25 + 0.15 * night)]]: m.set_shader_parameter(p[0], p[1])
 
 # ---------- what the player changes ----------

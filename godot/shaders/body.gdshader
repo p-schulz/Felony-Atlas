@@ -3,7 +3,7 @@
 // COLOR.a the wear as in vehicle.gdshader; CUSTOM the layer, how bright the tail lamps are (1: brakes),
 // the headlamps (-1: the vehicle is turned round, its front lamps are red), indicator (-1 left, 1 right).
 shader_type spatial;
-render_mode diffuse_lambert, ambient_light_disabled;
+render_mode diffuse_lambert;
 #include "light.gdshaderinc"
 #include "weather.gdshaderinc"
 #include "scaled.gdshaderinc"
@@ -55,7 +55,8 @@ void fragment() {
 		vec2 pw = wx_surface(albedo, r, m, n, v_pos.xyz, v_pos.w, 0.5, 0.0, 0.0, 0.9, -1.0);
 		NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 		ALBEDO = to_output(albedo); ROUGHNESS = r; METALLIC = m; SPECULAR = mix(0.5, 0.8, pane);
-		vec3 e = albedo * (1.0 - m) * light_in(n, (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz) + wx_reflect(pw, n, view, v_pos.xyz) + sky_in(clean * mix(0.12, 1.0, max(msk.r, pane)) * (1.0 + 1.4 * pane), n, view);
+		SKY_LIGHT(light_in(n, (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz));
+		vec3 e = albedo * (1.0 - m) * light_in(n, (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz) * SKY_PART + wx_reflect(pw, n, view, v_pos.xyz) + sky_in(clean * mix(0.12, 1.0, max(msk.r, pane)) * (1.0 + 1.4 * pane), n, view);
 		if (lamp > 0.02) {
 			// White, red or orange glass: each has its own switch.
 			float red = step(det.g * 4.0, det.r), orange = (1.0 - red) * step(det.b * 3.0, det.r), white = 1.0 - max(red, orange);

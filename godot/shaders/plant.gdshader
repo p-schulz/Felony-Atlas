@@ -1,7 +1,7 @@
 // Trees and shrubs (scripts/world/plants.gd). The sheet holds data, not colours: r light, g the
 // number of a leaf, b wood, a cut-out. INSTANCE_CUSTOM: a number per tree, its kind / 16, how burnt.
 shader_type spatial;
-render_mode diffuse_lambert, ambient_light_disabled, cull_disabled;
+render_mode diffuse_lambert, cull_disabled;
 #include "light.gdshaderinc"
 #include "weather.gdshaderinc"
 uniform sampler2D leaves : filter_linear_mipmap_anisotropic, repeat_disable;
@@ -99,6 +99,6 @@ void fragment() {
 		ALBEDO = to_output(albedo);
 		ROUGHNESS = rough;
 		SPECULAR = wood ? 0.2 : 0.35;
-		EMISSION = to_output(albedo * hemisphere(n));
+		SKY_LIGHT(hemisphere(n)); EMISSION = to_output(albedo * hemisphere(n) * SKY_PART);
 	}
 }

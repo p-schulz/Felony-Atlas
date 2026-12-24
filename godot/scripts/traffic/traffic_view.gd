@@ -89,7 +89,9 @@ func _light(pool: String, mesh: Mesh, tex: String, tint: Color, strength: float,
 	_pool(pool, mesh, m, false)
 
 func set_night(k: float) -> void:
-	for p: Array in _glow.values(): p[0].set_shader_parameter("strength", minf(1.0, k * p[1]))
+	# The gritty style exposes nights for longer: what shines by itself must not burn out.
+	var k2 := 0.45 if Settings.get_value("style") == "gritty" else 1.0
+	for n: String in _glow: _glow[n][0].set_shader_parameter("strength", minf(1.0, k * _glow[n][1]) * (1.0 if n == "beam" else k2))
 ## How dark the soft shadow under vehicles is (lighter with real sun shadows).
 func set_contact_shadow(k: float) -> void: _shadow.set_shader_parameter("strength", k)
 

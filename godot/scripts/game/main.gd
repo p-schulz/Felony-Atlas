@@ -249,7 +249,7 @@ func start(options := {}) -> void:
 	Game.war = War.new(); Game.crew = Crew.new(); Game.endless = Endless.new(); Game.heist = Heist.new()
 	Game.goods = Goods.new(); Game.fuel = Fuel.new()
 	Game.weapons.reset()
-	world.glow = s.get_value("glow"); world.retro = s.get_value("retro")
+	world.glow = s.get_value("glow"); world.retro = s.get_value("retro"); world.grit = s.get_value("style") == "gritty"; world.contact = s.get_value("contact"); world.mirrors = s.get_value("mirrors")
 	world.doy = XMAS_DOY if s.get_value("xmas") else Daylight.today()
 	world.set_shadows(s.get_value("shadows"))
 	world.set_lights(s.get_value("lighting"))
@@ -534,6 +534,9 @@ func _setting_changed(key: String) -> void:
 		"shadows": world.set_shadows(v); view.set_contact_shadow(0.42 if v else 0.7)
 		"retro": world.retro = v; world.apply_lighting(); _apply_screen()
 		"glow": world.glow = v; world.apply_lighting(); _apply_screen()
+		"mirrors": world.mirrors = v; world._key = ""; world.apply_lighting()
+		"contact": world.contact = v; world._key = ""; world.apply_lighting()
+		"style": world.grit = v == "gritty"; world.apply_lighting(); _apply_screen()
 		"minimap": hud._layout()
 		"outline": world.set_outline(v); Game.fx.loose.set_outline(v)
 		"contrast", "saturation": _apply_screen()
@@ -560,6 +563,7 @@ func _apply_screen() -> void:
 	m.set_shader_parameter("night", world.night)
 	m.set_shader_parameter("veil", 0.08 if world.compat else 0.05)
 	m.set_shader_parameter("grade", 1.0 if world.glow else 0.0)
+	m.set_shader_parameter("grit", 1.0 if world.grit else 0.0)
 	m.set_shader_parameter("retro", 3.0 * maxf(1.0, get_window().content_scale_factor) if world.retro else 0.0)
 
 func aim_on() -> bool: return Game.running and Settings.get_value("controls") == "standard" and not Game.touch and not pad.active
