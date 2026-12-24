@@ -134,7 +134,7 @@ func t_drive() -> void: await _replay("res://tests/player-test-town.json")
 func t_small() -> void:
 	var raw := FileAccess.get_file_as_bytes(ProjectSettings.globalize_path("res://").path_join("../web/osm-files/map.osm.gz")).decompress_dynamic(-1, FileAccess.COMPRESSION_GZIP)
 	var gen: RefCounted = ClassDB.instantiate("OsmGenerator")
-	var place := { "lat": 48.778625000000005, "lon": 9.17824, "half": 500, "country": "de", "name": "stuttgart-straight", "title": "Stuttgart", "smooth": 0.0, "more_stairs": 0, "earthworks": 0, "ridged_roofs": 0, "road_tunnels": 0, "joined_buildings": 0, "curbstones": 0, "adverts": 0, "hydrants": 0, "street_objects": 0 }
+	var place := { "lat": 48.778625000000005, "lon": 9.17824, "half": 500, "country": "de", "name": "stuttgart-straight", "title": "Stuttgart", "smooth": 0.0, "more_stairs": 0, "earthworks": 0, "ridged_roofs": 0, "road_tunnels": 0, "joined_buildings": 0, "curbstones": 0, "adverts": 0, "hydrants": 0, "street_objects": 0, "scenery": 0 }
 	gen.begin(place, raw, {})
 	while gen.step(): pass
 	var path := MapMaker.DIR + "stuttgart-straight.fmap"
@@ -2042,7 +2042,8 @@ func t_signs() -> void:
 	await fresh()
 	var g: ShopSigns = main.world.shops
 	ok(not g.list.is_empty() and g.list.all(func(q: Dictionary) -> bool: return q.text != ""), "shops have signs", g.list.size())
-	ok(g.list.all(func(q: Dictionary) -> bool: return q.W >= 0.8 and q.W <= 8.5), "signs are as wide as their walls allow")
+	ok(g.list.all(func(q: Dictionary) -> bool: return q.style == ShopSigns.DOWN or q.W >= 0.8 and q.W <= 8.5), "signs are as wide as their walls allow")
+	ok(g.list.all(func(q: Dictionary) -> bool: return q.style != ShopSigns.DOWN or q.W < 1.5 and q.H > 2.5), "what hangs down a front is narrow")
 	await run(1.0)
 	ok(g.list.filter(func(q: Dictionary) -> bool: return q.slot >= 0).size() <= 64, "only near signs are painted")
 	var body: ShaderMaterial = main.view._body

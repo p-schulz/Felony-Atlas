@@ -235,8 +235,8 @@ void WalkGrid::add_knock(const Knock &k, double reach) {
 	double bd = reach;
 	if (reach > 0) for (int i : shapes_in(k.x - reach, k.y - reach, k.x + reach, k.y + reach)) {
 		const Shape &s = shp[i];
-		if (s.knock >= 0 || !std::isnan(s.h)) continue;
 		const double d = jhypot((s.ax + s.bx) / 2 - k.x, (s.ay + s.by) / 2 - k.y);
+		if (s.knock >= 0 || (!std::isnan(s.h) && d > 0.15)) continue;             // a panel one can climb over is hit in the middle
 		if (d < bd) { bd = d; best = i; }
 	}
 	if (best < 0) {

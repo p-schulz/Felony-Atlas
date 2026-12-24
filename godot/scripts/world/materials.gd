@@ -90,6 +90,7 @@ func _init() -> void:
 			if q.layers.size() < 8: layers[7] = q.wall
 			if q.layers.size() == 4 and q.kind == 9: m.emit_layer = 1        # billboards: two to a sheet
 		elif m.mode == "prop": m.mode = "mid"; m.layer += painted.first_prop; a = Color(painted.prop_kind, 0.02, 1.0 if m.unit else 1.0 / m.su, 0.0)
+		elif m.mode == "net": m.mode = "flat"; a = Color(10, 0, 1, 0)
 		img.set_pixel(5, i, a)
 		img.set_pixel(6, i, Color(layers[0], layers[1], layers[2], layers[3]))
 		img.set_pixel(7, i, Color(layers[4], layers[5], layers[6], layers[7]))

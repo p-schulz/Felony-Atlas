@@ -242,6 +242,95 @@ Item cart(Stream &r) {
 	}, {} };
 }
 
+// ---------- what piles up in yards (option scenery) ----------
+Item tyres(Stream &r) {
+	const int k = 1 + r.below(3);
+	std::vector<int> n;
+	for (int i = 0; i < k; i++) n.push_back(2 + r.below(5));
+	return { "tyres", k * 0.72, 0.7, [=](Maker &m, C2 c, V2 u, V2 n2, double h) {
+		for (int i = 0; i < k; i++) for (int j = 0; j < n[i]; j++) {
+			const C2 p = at(at(c, u, (i - (k - 1) / 2.0) * 0.72 + 0.03 * ((j * 7) % 3 - 1)), n2, 0.03 * ((j * 5) % 3 - 1));
+			m.cyl("prop", "tyre", p, 0.28, h + j * 0.2, h + j * 0.2 + 0.05, 10, 0.33); m.cyl("prop", "tyre", p, 0.33, h + j * 0.2 + 0.05, h + j * 0.2 + 0.19, 10, 0.27);
+			if (j == n[i] - 1) m.cyl("prop", "soot", p, 0.17, h + j * 0.2 + 0.1, h + j * 0.2 + 0.194, 10);
+		}
+	}, {} };
+}
+Item cable_drum(Stream &r) {
+	const double R = 0.5 + 0.35 * r();
+	return { "cable_drum", 1.8, 1.8, [=](Maker &m, C2 c, V2, V2, double h) {     // lies on its side, as a table
+		m.cyl("prop", "crate", c, R, h, h + 0.07, 14); m.cyl("prop", "pallet", c, R * 0.55, h + 0.07, h + 0.62, 12); m.cyl("prop", "crate", c, R, h + 0.62, h + 0.69, 14);
+	}, {} };
+}
+Item skip(Stream &r) {
+	const char *col = r() < 0.5 ? "container_orange" : r() < 0.5 ? "container_blue" : "barrel_rust";
+	const double seed = std::floor(r() * 1e6);
+	return { "skip", 3.6, 1.8, [=](Maker &m, C2 c, V2 u, V2 n, double h) {
+		// Sloping ends, and in it what somebody tore down.
+		MeshBuf &buf = m.g.ms.get("prop", col);
+		auto P = [&](double a, double b, double z) { const C2 q = at(at(c, u, a), n, b); return pt(q.x, q.y, h + z); };
+		for (int s : { -1, 1 }) {
+			buf.face({ P(-1.1, s * 0.85, 0.05), P(1.1, s * 0.85, 0.05), P(1.75, s * 0.85, 1.3), P(-1.75, s * 0.85, 1.3) }, pt(n.x * s, n.y * s, 0), m.f);
+			buf.face({ P(-1.1, s * 0.8, 0.05), P(1.1, s * 0.8, 0.05), P(1.75, s * 0.8, 1.3), P(-1.75, s * 0.8, 1.3) }, pt(-n.x * s, -n.y * s, 0), m.f);
+			buf.face({ P(s * 1.1, -0.85, 0.05), P(s * 1.1, 0.85, 0.05), P(s * 1.75, 0.85, 1.3), P(s * 1.75, -0.85, 1.3) }, pt(u.x * s, u.y * s, -0.4), m.f);
+			buf.face({ P(s * 1.05, -0.85, 0.05), P(s * 1.05, 0.85, 0.05), P(s * 1.7, 0.85, 1.3), P(s * 1.7, -0.85, 1.3) }, pt(-u.x * s, -u.y * s, 0.4), m.f);
+			m.box("prop", col, at(c, n, s * 0.86), u, 3.54, 0.08, h + 1.24, h + 1.33);
+		}
+		buf.face({ P(-1.35, -0.8, 0.85), P(1.35, -0.8, 0.85), P(1.35, 0.8, 0.85), P(-1.35, 0.8, 0.85) }, pt(0, 0, 1), m.f);
+		Stream q(seed);
+		static const char *const BITS[] = { "crate", "chimney", "parapet", "pallet", "sign", "trash_bag" };
+		for (int i = 0; i < 9; i++) { const double a = q() * PI; m.box("prop", BITS[q.below(6)], at(at(c, u, (q() - 0.5) * 2.2), n, (q() - 0.5) * 0.9), { fd::cos(a), fd::sin(a) }, 0.3 + q() * 0.6, 0.12 + q() * 0.4, h + 0.8, h + 1.0 + q() * 0.45); }
+	}, {} };
+}
+Item junk(Stream &r) {                          // a sofa, a mattress, a cupboard: put out for collection
+	const double seed = std::floor(r() * 1e6);
+	return { "junk", 2.8, 1.2, [=](Maker &m, C2 c, V2 u, V2 n, double h) {
+		Stream q(seed);
+		static const char *const CLOTH[] = { "awning_green", "wheelie_brown", "awning_red", "cabinet" };
+		const char *cloth = CLOTH[q.below(4)];
+		const C2 s = at(c, u, -0.35);
+		m.box("prop", cloth, s, u, 1.9, 0.8, h, h + 0.42); m.box("prop", cloth, at(s, n, -0.33), u, 1.9, 0.2, h + 0.42, h + 0.85);
+		for (int e : { -1, 1 }) m.box("prop", cloth, at(s, u, e * 0.88), u, 0.2, 0.82, h + 0.42, h + 0.62);
+		m.box("prop", "sign", at(at(c, u, 0.95), n, -0.3), u, 0.85, 0.18, h, h + 1.6);       // the mattress stands
+		m.box("prop", "crate", at(at(c, u, 1.0), n, 0.25), u, 0.5, 0.4, h, h + 0.4 + 0.4 * q());
+	}, {} };
+}
+Item gas_bottles(Stream &r) {
+	const int k = 2 + r.below(4);
+	return { "gas_bottles", k * 0.34, 0.5, [=](Maker &m, C2 c, V2 u, V2, double h) {
+		for (int i = 0; i < k; i++) {
+			const C2 p = at(c, u, (i - (k - 1) / 2.0) * 0.34);
+			const char *col = i % 3 == 2 ? "barrel_red" : "barrel_blue";
+			m.cyl("prop", col, p, 0.13, h, h + 1.3, 8); m.cyl("prop", col, p, 0.13, h + 1.3, h + 1.42, 8, 0.05); m.cyl("prop", "pole_metal", p, 0.045, h + 1.42, h + 1.56, 6);
+		}
+	}, {} };
+}
+Item planks(Stream &r) {
+	const int k = 3 + r.below(5);
+	return { "planks", 3.2, 0.9, [=](Maker &m, C2 c, V2 u, V2 n, double h) {
+		for (double a : { -1.1, 1.1 }) m.box("prop", "crate", at(c, u, a), n, 0.8, 0.1, h, h + 0.1);
+		for (int i = 0; i < k; i++) m.box("prop", i % 2 ? "pallet" : "bench_wood", at(at(c, u, 0.06 * ((i * 5) % 3 - 1)), n, 0.03 * ((i * 7) % 3 - 1)), u, 3.0, 0.7, h + 0.1 + i * 0.07, h + 0.165 + i * 0.07);
+	}, {} };
+}
+Item wreck(Stream &r) {                         // a car that goes nowhere: on blocks, without wheels and glass
+	const char *col = r() < 0.5 ? "barrel_rust" : r() < 0.5 ? "car_paint_2" : "car_paint_5";
+	return { "wreck", 4.3, 1.8, [=](Maker &m, C2 c, V2 u, V2 n, double h) {
+		MeshBuf &buf = m.g.ms.get("prop", col);
+		auto P = [&](double a, double b, double z) { const C2 q = at(at(c, u, a), n, b); return pt(q.x, q.y, h + z); };
+		for (int a : { -1, 1 }) for (int b : { -1, 1 }) m.box("prop", "parapet", at(at(c, u, a * 1.2), n, b * 0.6), u, 0.4, 0.25, h, h + 0.22);
+		m.box("prop", col, c, u, 4.1, 1.66, h + 0.32, h + 0.78); m.box("prop", "soot", c, u, 3.0, 1.5, h + 0.2, h + 0.33);
+		for (int a : { -1, 1 }) for (int b : { -1, 1 }) m.box("prop", "soot", at(at(c, u, a * 1.3), n, b * 0.80), u, 0.66, 0.08, h + 0.28, h + 0.62);
+		// The cabin: posts, roof, and dark where the glass was.
+		static const double A[] = { -1.3, -0.75, 0.35, 1.05 };
+		for (int s : { -1, 1 }) {
+			m.g.ms.get("prop", "soot").face({ P(A[0], s * 0.76, 0.78), P(A[3], s * 0.76, 0.78), P(A[2], s * 0.62, 1.3), P(A[1], s * 0.62, 1.3) }, pt(n.x * s, n.y * s, 0.2), m.f);
+			buf.face({ P(-0.25, s * 0.775, 0.78), P(-0.1, s * 0.775, 0.78), P(-0.1, s * 0.64, 1.3), P(-0.25, s * 0.64, 1.3) }, pt(n.x * s, n.y * s, 0.2), m.f);
+		}
+		m.g.ms.get("prop", "soot").face({ P(A[0], -0.76, 0.78), P(A[0], 0.76, 0.78), P(A[1], 0.62, 1.3), P(A[1], -0.62, 1.3) }, pt(-u.x, -u.y, 0.5), m.f);
+		m.g.ms.get("prop", "soot").face({ P(A[3], -0.76, 0.78), P(A[3], 0.76, 0.78), P(A[2], 0.62, 1.3), P(A[2], -0.62, 1.3) }, pt(u.x, u.y, 0.5), m.f);
+		m.box("prop", col, at(c, u, (A[1] + A[2]) / 2), u, A[2] - A[1] + 0.1, 1.3, h + 1.28, h + 1.35);
+	}, {} };
+}
+
 // What stands where: by anchor and context, in the order of Ctx.
 const Table WALL[CTX] = {
 	{ { "dumpster", 3 }, { "pallets", 3 }, { "barrels", 2 }, { "crates", 2 }, { "container", 1.5 } }, { { "dumpster", 4 }, { "wheelies", 2 }, { "crates", 1.5 }, { "pallets", 1 } },
@@ -497,6 +586,41 @@ struct Props {
 			}
 		}
 	}
+	// Behind the houses, wall by wall, more than one thing at a time.
+	void yards() {
+		static const Table YARD[CTX] = {
+			{ { "tyres", 3 }, { "cable_drum", 2 }, { "skip", 2 }, { "gas_bottles", 2 }, { "planks", 2 }, { "wreck", 1.6 }, { "pallets", 2 }, { "barrels", 2 } },
+			{ { "skip", 1.5 }, { "junk", 1 }, { "pallets", 2 }, { "crates", 3 }, { "gas_bottles", 1.5 }, { "wheelies", 2 } }, { { "junk", 2 }, { "crates", 2 }, { "wheelies", 2 }, { "skip", 1 }, { "gas_bottles", 1 }, { "planks", 1 }, { "tyres", 0.7 } },
+			{ { "junk", 2 }, { "planks", 1 }, { "wheelies", 2 }, { "tyres", 0.6 }, { "cable_drum", 0.6 }, { "skip", 0.4 }, { "wreck", 0.15 } }, {}, {}, {}, { { "planks", 2 }, { "tyres", 1 }, { "wreck", 0.4 }, { "cable_drum", 1 } },
+		};
+		static const double YARD_P[CTX] = { 0.75, 0.45, 0.4, 0.22, 0, 0, 0, 0.12 };
+		for (const Footprint &fp : g.net.footprints) {
+			if (fp.part || fp.outer.size() < 3) continue;
+			Pts ring = fp.outer;
+			if (!(polygon_area(ring) >= 0)) std::reverse(ring.begin(), ring.end());
+			for (size_t i = 0; i < ring.size(); i++) {
+				const Pt &a = ring[i], &b = ring[(i + 1) % ring.size()];
+				const double L = jhypot(b.x - a.x, b.y - a.y);
+				if (L < 6) continue;
+				Stream r(double(fp.osm.id), double(i), 61);
+				const V2 t{ (b.x - a.x) / L, (b.y - a.y) / L }, out{ t.y, -t.x };
+				for (double s = 1 + r() * 3; s < L - 2 && !stopped();) {
+					const double left = s;
+					s += 7 + r() * 9;
+					const C2 m = at(C2{ a.x, a.y }, t, left + 1), probe = at(m, out, 1.6);
+					const double gate = r(), jut = r();
+					if (pl.near_way(probe.x, probe.y, 3)) continue;
+					const Ctx c = ctx_at(probe);
+					if (c == None || YARD[c].empty() || gate > YARD_P[c] * dens) continue;
+					const char *kind = weighted(r, YARD[c]);
+					const std::string_view k(kind);
+					const Item item = k == "tyres" ? tyres(r) : k == "cable_drum" ? cable_drum(r) : k == "skip" ? skip(r) : k == "junk" ? junk(r) : k == "gas_bottles" ? gas_bottles(r) : k == "planks" ? planks(r) : k == "wreck" ? wreck(r) : make(kind, r);
+					if (left + item.len > L) continue;
+					place(item, at(at(C2{ a.x, a.y }, t, left + item.len / 2), out, item.wid / 2 + 0.15 + 0.5 * jut * jut), t, out);
+				}
+			}
+		}
+	}
 	void lots() {
 		const double cell = jmax(12, half / 80);
 		for (double gx = -half; gx < half && !stopped(); gx += cell) for (double gy = -half; gy < half; gy += cell) {
@@ -571,6 +695,7 @@ void emit_props(Gen &g, Places &places) {
 	if (g.o.hydrants) p.hydrants();
 	if (g.o.street_objects) p.cabinets();
 	p.lots();
+	if (g.o.scenery) p.yards();
 	p.ground_decals();
 }
 

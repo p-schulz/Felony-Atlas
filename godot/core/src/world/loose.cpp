@@ -22,6 +22,12 @@ const PropKind PROP_KINDS[] = {
 	{ "furniture:sos_phone", 70, 2, 0, PROP_PLAIN, 1 }, { "furniture:repair_station", 60, 2, 0, PROP_PLAIN, 1 }, { "furniture:ticket_validator", 15, 1, 0, PROP_PLAIN, 1 },
 	{ "furniture:flagpole", 60, 2.5, 0, PROP_PLAIN, 1 }, { "furniture:block", 420, 2.5, 0, PROP_PLAIN, 2 }, { "furniture:city_light", 240, 2.5, 0, PROP_PLAIN, 3 },
 	{ "furniture:billboard", 300, 3, 9, PROP_PLAIN, 0 },
+	// gen/scenery.cpp
+	{ "furniture:fence_panel", 28, 2, 0, PROP_PLAIN, 1 }, { "furniture:tall_fence", 45, 3, 0, PROP_PLAIN, 1 }, { "furniture:goal", 70, 1.5, 0, PROP_PLAIN, 1 }, { "furniture:hoop", 120, 4, 0, PROP_PLAIN, 1 },
+	{ "furniture:court_net", 45, 2, 0, PROP_PLAIN, 1 }, { "furniture:ping_pong", 700, 4, 0, PROP_PLAIN, 2 }, { "furniture:jersey", 1900, 9, 0, PROP_PLAIN, 2 }, { "furniture:trough", 1100, 5, 0, PROP_PLAIN, 2 },
+	// the yards of gen/props.cpp
+	{ "prop:tyres", 36, 0, 0, PROP_UNITS, 4 }, { "prop:cable_drum", 90, 0, 9, PROP_PLAIN, 0 }, { "prop:skip", 700, 4, 0, PROP_PLAIN, 2 }, { "prop:junk", 40, 0, 6, PROP_BOARDS, 0 }, { "prop:gas_bottles", 55, 0, 0, PROP_UNITS, 1 },
+	{ "prop:wreck", 800, 2, 0, PROP_PLAIN, 2 }, { "prop:planks", 120, 0, 7, PROP_BOARDS, 0 },
 };
 int prop_kind(const std::string &f) {
 	int i = 0;

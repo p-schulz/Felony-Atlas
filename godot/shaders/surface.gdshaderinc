@@ -18,7 +18,7 @@ uniform float tag_layer = -1.0;         // graffiti and posters: four layers of 
 uniform vec3 verge_box = vec3(0.0);     // x0, z0, 1 / size of it
 uniform sampler2D verges : filter_linear, repeat_disable, hint_default_white;    // 5 m to the border of the grass = 1
 
-const int PLAIN = 0, GROUND = 1, FACADE = 2, ROOF = 3, TILES = 4, LEAVES = 5, WATER = 6, PROP = 7, LOOSE = 8, POSTER = 9;
+const int PLAIN = 0, GROUND = 1, FACADE = 2, ROOF = 3, TILES = 4, LEAVES = 5, WATER = 6, PROP = 7, LOOSE = 8, POSTER = 9, NET = 10;
 global uniform float lx_size;     // how large people are: storeys, doors and shop windows go with them
 
 varying flat vec4 v_mode;     // map (0 none, 1 fine, 2 mid, 3 atlas), layer, glow (0 none, 1 map, 2 windows, 3 mid, 4 flat), glow layer (facades: the kind of wall)
@@ -102,6 +102,21 @@ vec4 look_up(float map, float layer, vec2 uv, vec2 dx, vec2 dy) {
 // Height of a pixel: alpha, or for props (alpha is their opacity) how bright it is.
 float height_of(vec4 t, bool prop) { return prop ? sqrt(dot(t.rgb, vec3(0.3, 0.6, 0.1))) : t.a; }
 
+#ifdef CUT
+// How much of a pixel a fence or net covers. q: metres; what: 0 chain link, 1 double rods, 2 upright bars, 3 a net.
+float wires(float x, float gap, float width) {
+	float w = max(fwidth(x), 1e-4), d = abs(fract(x / gap + 0.5) - 0.5) * gap;       // to the nearest wire
+	return mix(clamp((0.5 * width - d) / w + 0.5, 0.0, 1.0) * min(1.0, width / w + 0.35), width / gap, smoothstep(0.35, 0.9, w / gap));
+}
+float lattice(vec2 q, int what) {
+	float a, b;
+	if (what == 0) { a = wires(q.x + q.y, 0.085, 0.011); b = wires(q.x - q.y, 0.085, 0.011); }
+	else if (what == 1) { a = wires(q.x, 0.05, 0.009); b = wires(q.y, 0.2, 0.016); }
+	else if (what == 2) { a = wires(q.x, 0.12, 0.022); b = 0.0; }
+	else { a = wires(q.x, 0.12, 0.009); b = wires(q.y, 0.12, 0.009); }
+	return 1.0 - (1.0 - a) * (1.0 - b);
+}
+#endif
 // Stairs have to be told from the ground at a glance. q: metres on the face; treads of steel
 // stairs and mapped steps know where their front edge is.
 void stairs(inout vec3 albedo, inout float rough, vec2 q, vec3 tex) {
@@ -141,6 +156,7 @@ void fragment() {
 		uv = (a.y > a.x && a.y > a.z ? pos.xz : a.x > a.z ? vec2(pos.z, -pos.y) : vec2(pos.x, -pos.y)) / v_kind.z;
 	}
 #ifdef CUT
+	else if (kind == NET) { if (lx_semantic < 0.5 && lattice(UV, int(v_mode.y + 0.5)) < fract(52.9829 * fract(dot(floor(FRAGCOORD.xy), vec2(0.06711, 0.00584))))) discard; }
 	else if (v_more.x > 6.5 && lx_semantic < 0.5) {       // a smaller door in the same wall
 		uv = vec2((uv.x - 0.5) / lx_size + 0.5, 1.0 - (1.0 - uv.y) / lx_size);
 		if (uv.y < 0.0 || abs(uv.x - 0.5) > 0.5) discard;
