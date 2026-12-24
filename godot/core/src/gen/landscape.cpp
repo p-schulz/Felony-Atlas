@@ -405,7 +405,7 @@ void drape(MeshBuf &buf, const Pts &outer, const Rings &holes, const Ground &G, 
 
 // ---------- questions about a place ----------
 Places::Places(Gen &g) : net(g.net) {
-	auto add = [&](const std::deque<Edge> &edges, auto ref) { for (const Edge &e : edges) { const WayRef r = ref(e); for (size_t k = 0; k + 1 < e.pts.size(); k++) ways.insert(e.pts[k], e.pts[k + 1], r); } };
+	auto add = [&](const std::deque<Edge> &edges, auto ref) { for (const Edge &e : edges) if (!e.prof.tunnel) { const WayRef r = ref(e); for (size_t k = 0; k + 1 < e.pts.size(); k++) ways.insert(e.pts[k], e.pts[k + 1], r); } };
 	add(net.road.edges, [](const Edge &e) { const Profile &p = e.prof; return WayRef{ jmax(p.hwL + (p.left.has ? p.left.width : 0), p.hwR + (p.right.has ? p.right.width : 0)), &e, nullptr }; });
 	add(net.path.edges, [](const Edge &e) { return WayRef{ e.prof.width / 2, nullptr, &e }; });
 	add(net.rail.edges, [](const Edge &e) { return WayRef{ e.prof.width / 2 + 0.5, nullptr, nullptr }; });
@@ -641,7 +641,7 @@ void emit_landscape(Gen &g, const HeightFn &surface) {
 			auto walk = [](const Walk &w) { return w.has || w.src == "separate" || w.src == "separate-detected"; };
 			for (const Edge &e : net.road.edges) {
 				const Profile &p = e.prof;
-				if (!e.tp.on || p.bridge || p.layer < 0 || (!walk(p.left) && !walk(p.right))) continue;
+				if (!e.tp.on || p.bridge || p.tunnel || p.layer < 0 || (!walk(p.left) && !walk(p.right))) continue;
 				const double total = e.tp.cum.back();
 				if (total < 16) continue;
 				const Str cls(p.cls);

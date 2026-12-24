@@ -87,6 +87,7 @@ int MeshBuf::polygon(const Pts &p, int f, const Pt *center) {
 	return int(tris.size() / 3);
 }
 MeshBuf &MeshSet::get(std::string_view group, std::string_view material) {
+	if (under && group.substr(0, 6) != "tunnel") group = group == "marking" || group == "curb_shadow" ? "tunnel_marking" : "tunnel";
 	std::string k;
 	k.reserve(group.size() + material.size() + 1);
 	k.append(group).append("/").append(material);

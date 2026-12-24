@@ -96,6 +96,8 @@ struct MapJob::Work {
 		if (m.more_stairs >= 0) o.more_stairs = m.more_stairs > 0;
 		if (m.earthworks >= 0) o.earthworks = m.earthworks > 0;
 		if (m.ridged_roofs >= 0) o.ridged_roofs = m.ridged_roofs > 0;
+		if (m.joined_buildings >= 0) o.joined_buildings = m.joined_buildings > 0;
+		if (m.road_tunnels >= 0) o.road_tunnels = m.road_tunnels > 0;
 		if (tile && !terrain) terrain = load_terrain(Projection(m.lat, m.lon), m.half, tile, grid);
 		return "";
 	}

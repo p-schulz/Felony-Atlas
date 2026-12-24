@@ -379,6 +379,7 @@ std::string road_key(const Profile &p) {
 	park(p.parkL); park(p.parkR); cyc(p.cycL); cyc(p.cycR); bus(p.bus_fwd); bus(p.bus_bwd);
 	add(std::to_string(p.lanes_fwd)); add(std::to_string(p.lanes_bwd)); add(p.material); add(std::to_string(p.layer)); add(p.bridge ? "1" : "0");
 	walk(p.left); walk(p.right);
+	if (p.tunnel) add("under");
 	return k;
 }
 std::string path_key(const Profile &p) { return p.cls + "|" + to_fixed(p.width, 2) + "|" + p.material + "|" + num_str(p.raise) + "|" + std::to_string(p.layer) + (p.bridge ? "|1|" : "|0|") + p.group; }
@@ -391,7 +392,7 @@ void Options::apply(const Json &s) {
 	auto t = [&](const char *k, std::string &v) { if (s.has(k)) v = s[k].str; };
 	b("inferSidewalks", infer_sidewalks); b("builtUpOnly", built_up_only); b("includePaths", include_paths); b("includeAreas", include_areas); b("includeTunnels", include_tunnels);
 	b("elevateBridges", elevate_bridges); b("markings", markings); b("parking", parking); b("inferParking", infer_parking); b("controls", controls); b("crossings", crossings);
-	b("ground", ground); b("railways", railways); b("railDetail", rail_detail); b("bridgeStructures", bridge_structures); b("buildings", buildings); b("roofStairs", roof_stairs); b("moreStairs", more_stairs); b("earthworks", earthworks); b("ridgedRoofs", ridged_roofs);
+	b("ground", ground); b("railways", railways); b("railDetail", rail_detail); b("bridgeStructures", bridge_structures); b("buildings", buildings); b("roofStairs", roof_stairs); b("moreStairs", more_stairs); b("earthworks", earthworks); b("joinedBuildings", joined_buildings); b("ridgedRoofs", ridged_roofs); b("roadTunnels", road_tunnels);
 	b("landcover", landcover); b("trees", trees); b("furniture", furniture); b("inferLamps", infer_lamps); b("landuse", landuse); b("signs", signs); b("decals", decals);
 	b("shopSigns", shop_signs); b("urbanGround", urban_ground); b("props", props); b("parkedVehicles", parked_vehicles); b("districts", districts);
 	d("sidewalkWidth", sidewalk_width); d("curbHeight", curb_height); d("bridgeHeight", bridge_height); d("rampGrade", ramp_grade); d("railRampGrade", rail_ramp_grade);

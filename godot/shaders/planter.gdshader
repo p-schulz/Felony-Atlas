@@ -19,6 +19,7 @@ void vertex() {
 	v_own = VERTEX * vec3(length(MODEL_MATRIX[0].xyz), 1.0, length(MODEL_MATRIX[2].xyz)); v_on = NORMAL;
 }
 void fragment() {
+	if (!IN_SHADOW_PASS && cut_away((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, FRAGCOORD.xy, 4.6)) discard;
 	if (lx_semantic > 0.5) { ALBEDO = vec3(0.0); SPECULAR = 0.0; ROUGHNESS = 1.0; EMISSION = to_output(class_colour); }
 	else {
 		vec3 n = normalize(v_n), albedo;

@@ -53,6 +53,7 @@ static func minimap(w: World) -> Image:
 		n.draw_texture_rect(blocks, Rect2(0, 0, side, side), false, Color("5c5c62"))
 		n.draw_set_transform_matrix(place)
 		_strokes(n, w.map.lines(2) + w.map.lines(3), Color("7d858d"), maxf(1.0 / k, 1.4))
+		_strokes(n, w.map.tunnels(), Color("cfd3d6", 0.28), maxf(2.0 / k, 3.6))
 		_strokes(n, w.map.lines(0) + w.map.lines(1), Color("cfd3d6"), maxf(2.0 / k, 3.6))
 		var stairs := []
 		for s: Dictionary in w.objects.get("stairs", []) + w.objects.get("roof_links", []):

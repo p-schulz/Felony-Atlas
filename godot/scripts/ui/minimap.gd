@@ -36,9 +36,9 @@ func _draw() -> void:
 		for q in poly: uv.append((q - area.position) / area.size)
 		for i in poly.size(): poly[i] = c + (poly[i] - c).rotated(turn)
 		draw_colored_polygon(poly, Color.WHITE, uv, Game.world.minimap)
-	if Game.below.on():
-		draw_circle(c, R, Color(0.03, 0.03, 0.04, 0.78))
-		for l in Game.below.lines:
+	if Game.below.on() or Game.tunnels.on:
+		draw_circle(c, R, Color(0.03, 0.03, 0.04, 0.78 if Game.below.on() else 0.5))
+		for l in Game.below.lines if Game.below.on() else Game.tunnels.lines:
 			for i in l.size() - 1:
 				var a := (Vector2(l[i].x - p.x, p.y - l[i].y) * s).rotated(turn)
 				var b := (Vector2(l[i + 1].x - p.x, p.y - l[i + 1].y) * s).rotated(turn)

@@ -10,6 +10,7 @@ uniform float burnt = 0.0;
 uniform float powered = 0.0;
 void vertex() { NORMAL = normalize(NORMAL); }
 void fragment() {
+	if (!IN_SHADOW_PASS && cut_away((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, FRAGCOORD.xy, 4.6)) discard;
 	if (lx_semantic > 0.5) { ALBEDO = vec3(0.0); SPECULAR = 0.0; EMISSION = to_output(vec3(0.0, 0.0, 0.2705)); }
 	else {
 		vec3 n = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz), view = normalize((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz);

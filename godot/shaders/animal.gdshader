@@ -17,11 +17,12 @@ void vertex() {
 	} else if (UV.x < -0.5) VERTEX.y -= down * 0.8 * max(0.0, VERTEX.x);
 }
 void fragment() {
+	if (!IN_SHADOW_PASS && cut_away((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, FRAGCOORD.xy, 4.6)) discard;
 	if (lx_semantic > 0.5) { ALBEDO = vec3(0.0); SPECULAR = 0.0; EMISSION = to_output(vec3(0.05, 0.02, 0.3)); }
 	else {
 		vec3 n = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
 		vec3 albedo = COLOR.rgb;
 		ALBEDO = to_output(albedo); ROUGHNESS = 0.9;
-		EMISSION = to_output(albedo * hemisphere(n));
+		EMISSION = to_output(albedo * light_in(n, (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz));
 	}
 }

@@ -181,12 +181,12 @@ void emit_parked(Gen &g, Places &places, const std::vector<Spot> &avoid) {
 	for (const Spot &a : avoid) p.avoid.put(a.x, a.y, a);
 	const bool left_hand = o.driving_side == "left" || (o.driving_side != "right" && left_hand_country(o.country));
 	for (const Edge &e : g.net.road.edges) {
-		if (!e.tp.on || (!e.prof.parkL.on && !e.prof.parkR.on) || p.full() || e.tp.bL.empty() || e.tp.cum.back() < 6) continue;
+		if (!e.tp.on || e.prof.tunnel || (!e.prof.parkL.on && !e.prof.parkR.on) || p.full() || e.tp.bL.empty() || e.tp.cum.back() < 6) continue;
 		p.band(e, 1, left_hand);
 		p.band(e, -1, left_hand);
 	}
 	for (const Cover &c : g.covers) if (c.cls == "parking" && c.area > 1 && !(c.area < 150 || p.full())) p.lot(c);
-	for (const Edge &e : g.net.road.edges) if (e.tp.on) { p.facade(e, 1); p.facade(e, -1); }
+	for (const Edge &e : g.net.road.edges) if (e.tp.on && !e.prof.tunnel) { p.facade(e, 1); p.facade(e, -1); }
 }
 
 } // namespace osmcore::gen

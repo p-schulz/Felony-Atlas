@@ -85,6 +85,7 @@ void vertex() {
 	vec3 world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	// Decals sit a little closer to the eye than what they lie on.
 	if ((flags & 2) != 0) VERTEX += normalize(CAMERA_POSITION_WORLD - world) * 0.035;
+	if (code >= 64 && !IN_SHADOW_PASS) VERTEX = vec3(0.0);
 	v_pos = vec4(world, normalize(MODEL_NORMAL_MATRIX * NORMAL).y);
 	if (lx_semantic > 0.5) v_albedo.rgb = texelFetch(classes, ivec2(int(CUSTOM0.g * 255.0 + 0.5), 0), 0).rgb;
 }
@@ -119,7 +120,10 @@ void stairs(inout vec3 albedo, inout float rough, vec2 q, vec3 tex) {
 
 void fragment() {
 	int kind = int(v_kind.x + 0.5);
-	bool prop = kind == PROP;
+	bool prop = kind == PROP, covered = int(v_misc.w + 0.5) >= 8;
+#ifdef CUTAWAY
+	if (!IN_SHADOW_PASS && cut_away(v_pos.xyz, FRAGCOORD.xy, covered ? 3.4 : 2.6)) discard;
+#endif
 	vec3 n = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz), pos = v_pos.xyz;
 	vec2 uv = UV, uv2;
 	float layer = v_mode.y, layer2 = -1.0;
@@ -146,6 +150,9 @@ void fragment() {
 		if ((int(v_misc.w + 0.5) & 4) != 0) f = vec2(0.02 * fract(q.x * 7.0), 0.5);      // the band of a parapet
 		vec2 k = step(0.5, r.xy);
 		if (r.z < 0.5 && !shop) { f.x = 1.0 - f.x; dx.x = -dx.x; dy.x = -dy.x; }
+		// Not so close to the edge that the filter reaches into the picture next to it.
+		float rim = clamp(max(length(dx), length(dy)), 0.004, 0.2);
+		f = clamp(f, vec2(rim), vec2(1.0 - rim));
 		uv = vec2(k.x + f.x, 2.0 - k.y - f.y) * 0.5; dx *= 0.5; dy *= 0.5;
 	} else if (kind == WATER) {
 		uv += vec2(0.013, 0.008) * wx_time; layer2 = layer;
@@ -224,14 +231,17 @@ void fragment() {
 		}
 		if (!prop && v_mode.x > 0.5) { bias += (0.55 - h) * 0.05; if (kind != WATER) rough = clamp(rough + (0.5 - h) * 0.15, 0.05, 1.0); }
 		if (v_more.x > 4.5) stairs(albedo, rough, uv * v_kind.z, t.rgb);
-		else if (v_more.x > 2.5 && v_pos.w > 0.8) wx_wear(albedo, rough, pos.xz, h, v_glow.a, v_more.x > 3.5);
-		vec2 pw = wx_surface(albedo, rough, metal, n, pos, v_pos.w, v_wet.x, v_wet.y, bias, v_wet.w * (1.0 - glass), v_glow.a);
+		else if (v_more.x > 2.5 && v_pos.w > 0.8 && !covered) wx_wear(albedo, rough, pos.xz, h, v_glow.a, v_more.x > 3.5);
+		vec2 pw = covered ? vec2(0.0) : wx_surface(albedo, rough, metal, n, pos, v_pos.w, v_wet.x, v_wet.y, bias, v_wet.w * (1.0 - glass), v_glow.a);
 		NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 		ALBEDO = to_output(albedo);
 		ROUGHNESS = rough;
 		METALLIC = metal;
 		vec3 view = normalize((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz);
-		vec3 glow = albedo * (1.0 - metal) * hemisphere(n) + wx_reflect(pw, n, view, pos);
+		// In a tunnel: lamps every 10 m along the walls, and what they throw on the road.
+		float along = (abs(n.y) < 0.5 ? UV.x : UV.y) * max(v_kind.z, 0.01), pool = 0.5 + 0.5 * cos(6.28318 * (along / 10.0 - 0.5));
+		vec3 lamps = lx_lamp * (n.y < -0.5 ? 0.35 : 0.55 + 0.6 * pool * pool);
+		vec3 glow = albedo * (1.0 - metal) * (covered ? lamps : hemisphere(n)) + wx_reflect(pw, n, view, pos);
 		if (glass > 0.0 || kind == WATER) {
 			vec3 r = reflect(-view, n);
 			glow += mix(wx_sky_h, wx_sky_m, clamp(r.y * 1.5, 0.0, 1.0)) * (0.05 + 0.6 * pow(1.0 - clamp(dot(n, view), 0.0, 1.0), 4.0)) * (kind == WATER ? 0.8 : glass) * smoothstep(-0.25, 0.15, r.y);

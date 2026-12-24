@@ -251,6 +251,18 @@ lx_hour={
 "type": "float",
 "value": 0.0
 }
+lx_cut={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+lx_eye={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
+lx_lamp={
+"type": "vec3",
+"value": Vector3(0.5, 0.42, 0.3)
+}
 lx_semantic={
 "type": "float",
 "value": 0.0

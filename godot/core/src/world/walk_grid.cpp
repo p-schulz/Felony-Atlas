@@ -53,7 +53,7 @@ void WalkGrid::begin_meshes() {
 	const size_t N = size_t(n) * n;
 	top.assign(N, FNAN); low.assign(N, FNAN); block.assign(N, -FINF);
 	over_low.assign(N, FINF); over_top.assign(N, -FINF);
-	st_sum.assign(N, 0); st_cnt.assign(N, 0);
+	st_sum.assign(N, 0); st_cnt.assign(N, 0); floors.assign(size_t(n), {});
 	pass.assign(N, 0); water.assign(N, FNAN); paved.assign(N, 0); foot_only.assign(N, 0);
 }
 
@@ -64,6 +64,8 @@ void WalkGrid::add_mesh(const MeshPart &m, const std::vector<FeatureInfo> &F, in
 	else if (g == "stairs") raster_stairs(m, row0, row1);
 	else if (g == "building") { raster(m, BUILDING, F, row0, row1); raster(m, ROOF, F, row0, row1); }
 	else if (g == "water") raster(m, WATER, F, row0, row1);
+	else if (g == "tunnel") raster(m, TUNNEL, F, row0, row1);
+	else if (g == "ramp_base") { raster(m, PAVED, F, row0, row1); raster(m, RAMP, F, row0, row1); }
 }
 
 // Upward-facing triangles.
@@ -97,7 +99,8 @@ void WalkGrid::raster(const MeshPart &m, Mode mode, const std::vector<FeatureInf
 				if (w1 < -1e-6 || w2 < -1e-6 || w3 < -1e-6) continue;
 				const double h = w1 * ah + w2 * bh + w3 * ch;
 				const size_t k = size_t(j) * n + i;
-				if (mode == WATER) { if (!(h <= water[k])) water[k] = float(h); }
+				if (mode == TUNNEL || mode == RAMP) floors[size_t(j)].push_back({ int(k), float(mode == RAMP ? h + 0.12 : h), mode == RAMP });
+				else if (mode == WATER) { if (!(h <= water[k])) water[k] = float(h); }
 				else if (walk) {
 					if (mode == PAVED) paved[k] = 1;
 					if (passage) pass[k] = 1;
@@ -176,6 +179,22 @@ void WalkGrid::finish_meshes() {
 	}
 	pass = {}; water = {};
 	ov_low.take(over_low, FINF); ov_top.take(over_top, -FINF);
+	bore_low.begin(N, FINF); bore_top.begin(N, FINF);
+	for (const auto &row : floors) for (const Floor &f : row) {
+		// A ramp that is under a house already belongs to the tunnel.
+		if (f.open && !(block[size_t(f.k)] < SOLID && block[size_t(f.k)] > f.h + 5)) continue;
+		has_bore = true;
+		// One cell more to each side: lanes may touch the edge.
+		const int i = f.k % n, j = f.k / n;
+		for (const auto &[di, dj] : { std::pair{ 0, 0 }, { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } }) {
+			if (i + di < 0 || j + dj < 0 || i + di >= n || j + dj >= n) continue;
+			const size_t k = size_t(j + dj) * n + (i + di);
+			if (di || dj) { if (bore_low[k] < FINF || low[k] < f.h + 3) continue; }
+			if (!(bore_low[k] < FINF)) { bore_low.set(k, f.h); bore_top.set(k, f.h); }
+			else { bore_low.set(k, std::min(bore_low[k], f.h)); bore_top.set(k, std::max(bore_top[k], f.h)); }
+		}
+	}
+	floors = {};
 }
 
 void WalkGrid::add_barrier(const std::vector<double> &pts, double w, double h) { bars.push_back({ pts, w, h }); }
@@ -233,6 +252,15 @@ void WalkGrid::add_knock(const Knock &k, double reach) {
 // Layer of one cell nearest to the reference height (stepping up at most `climb`).
 double WalkGrid::cell_h(int k, double ref, double climb) const {
 	const double t = top[k], l = low[k];
+	if (has_bore) {
+		// Down in a tunnel its floor is nearer than the street above, or all that is in reach.
+		double b = NAN;
+		for (const Sparse *q : { &bore_top, &bore_low }) if (const double h = (*q)[size_t(k)]; h <= ref + climb && !(std::fabs(b - ref) <= std::fabs(h - ref))) b = h;
+		if (!std::isnan(b)) {
+			const double s = l <= ref + climb && !(t <= ref + climb && std::fabs(t - ref) < std::fabs(l - ref)) ? l : t;
+			if (std::isnan(t) || s > ref + climb || std::fabs(b - ref) < std::fabs(s - ref)) return b;
+		}
+	}
 	if (std::isnan(t)) return NAN;
 	if (t - l < 2) return t;
 	const bool okT = t <= ref + climb, okL = l <= ref + climb;
@@ -300,10 +328,13 @@ bool WalkGrid::stops(const Shape &s, double x, double y, double h, double clear)
 }
 bool WalkGrid::object_at(double x, double y, double h, double rad, double clear) {
 	const int k = idx(x, y);
+	if (!std::isnan(bore(x, y, h))) return false;                           // it stands up in the street
 	if (k >= 0 && foot_only[k] && h > ground(x, y) + 1) return false;       // on roof stairs: passable
 	for (int i : shapes_in(x - rad, y - rad, x + rad, y + rad)) {
 		const Shape &s = shp[i];
-		if (!s.gone && !s.soft && seg_dist(s.ax, s.ay, s.bx, s.by, x, y) < s.r + rad && stops(s, x, y, h, clear)) return true;
+		if (s.gone || s.soft || seg_dist(s.ax, s.ay, s.bx, s.by, x, y) >= s.r + rad || !stops(s, x, y, h, clear)) continue;
+		if (has_bore) { const double t = seg_t(s.ax, s.ay, s.bx, s.by, x, y); if (!std::isnan(bore(s.ax + (s.bx - s.ax) * t, s.ay + (s.by - s.ay) * t, h))) continue; }
+		return true;
 	}
 	return false;
 }
@@ -317,6 +348,10 @@ bool WalkGrid::blocked(double x, double y, double h, double head, double step, d
 bool WalkGrid::cell_blocked(double x, double y, double h, double head, double step, bool over) const {
 	if (std::fabs(x) > half - 0.5 || std::fabs(y) > half - 0.5) return true;
 	const int k = idx(x, y);
+	if (has_bore && k >= 0) {                                  // under ground: free in a tunnel, else earth
+		if (const double b = bore(x, y, h); !std::isnan(b)) return h + head > b + BORE + 1.2;
+		if (h < ground(x, y) - 2.5) return true;
+	}
 	return k >= 0 && ((block[k] > h + step && !(over && wet[k] == 1)) || (ov_top[k] > h + step && ov_low[k] < h + head));
 }
 bool WalkGrid::blocked_car(double x, double y, double h, double H, double rad) {
@@ -326,7 +361,7 @@ bool WalkGrid::cell_blocked_car(double x, double y, double h, double H, bool ove
 	if (cell_blocked(x, y, h, H + 0.2, 0.8, over)) return true;
 	const int k = idx(x, y);
 	// Stairs and catwalks block between the wheels' top and the roof (high catwalks span over).
-	return k >= 0 && foot_only[k] && top[k] > h + 0.4 && top[k] < h + H + 0.6;
+	return k >= 0 && foot_only[k] && std::isnan(bore(x, y, h)) && top[k] > h + 0.4 && top[k] < h + H + 0.6;
 }
 // Buildings, stairs and water along the outline (every metre or less), objects against the
 // exact rectangle.
@@ -336,6 +371,7 @@ bool WalkGrid::car_blocked(double x, double y, double yaw, double L, double W, d
 	auto at = [&](double a, double b) { return cell_blocked_car(x + a * cx - b * cy, y + a * cy + b * cx, h, H, over); };
 	for (int i = 0; i <= nl; i++) { const double a = -l + (L * i) / nl; if (at(a, w) || at(a, -w)) return true; }
 	for (int i = 1; i < nw; i++) { const double b = -w + (W * i) / nw; if (at(l, b) || at(-l, b)) return true; }
+	if (!std::isnan(bore(x, y, h))) return false;
 	const double Rr = jhypot(l, w);
 	for (int i : shapes_in(x - Rr, y - Rr, x + Rr, y + Rr)) {
 		const Shape &s = shp[i];
@@ -347,6 +383,7 @@ bool WalkGrid::car_blocked(double x, double y, double yaw, double L, double W, d
 		// Where it touches: the point of the shape nearest the body's centre.
 		const double t = seg_t(s.ax, s.ay, s.bx, s.by, x, y), px = s.ax + (s.bx - s.ax) * t, py = s.ay + (s.by - s.ay) * t;
 		const int k = idx(px, py);
+		if (!std::isnan(bore(px, py, h))) continue;              // on top of a portal
 		if (k >= 0 && foot_only[k] && h > ground(px, py) + 1) continue;
 		if (!stops(s, px, py, h, CAR_CLEAR)) continue;
 		if (smash && s.knock >= 0 && gives(s, force)) { smash->push_back(i); continue; }

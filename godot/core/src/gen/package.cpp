@@ -212,12 +212,13 @@ std::string traffic_json(const Gen &g, const Traffic &T) {
 		w.close(']').key("conflicts").open('[');
 		for (const auto &c : P.conflicts) w.open('{').kn("p", c.p).kn("a0", c.a0).kn("a1", c.a1).kn("b0", c.b0).kn("b1", c.b1).kn("y", c.y).kn("sig", c.sig).close('}');
 		w.close(']');
-		if (P.conn) w.kn("rank", P.rank).kt("cls", P.cls).kn("group", P.group);
+		if (P.conn) { w.kn("rank", P.rank).kt("cls", P.cls).kn("group", P.group); if (P.under) w.kn("under", 1); }
 		else {
 			if (P.has_cut) w.kn("cut0", P.cut0);
 			if (P.controlled) { w.kn("stopS", P.stop_s); text_or_null("ctl", P.ctl); w.key("junction"); if (P.has_junction) w.n(double(P.junction)); else w.null(); }
 			if (P.has_sig) w.key("sig").open('{').kn("c", P.sig.c).kn("g", P.sig.g).close('}');
 			vc();
+			if (P.under) w.kn("under", 1);
 			if (P.source != 0) w.kn("source", P.source);
 			if (P.sink) w.kn("sink", P.sink);
 		}

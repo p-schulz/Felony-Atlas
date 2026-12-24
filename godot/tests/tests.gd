@@ -26,7 +26,7 @@ func _ready() -> void:
 	main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	main.set_process(false)
-	for t: String in ["live"] if only == "live" else ["packages", "textures", "daylight", "weather", "drive", "small", "start", "enter", "jobs", "combat", "medics", "police", "search", "duty", "beat", "stream", "finds", "tank", "heli", "water", "poles", "props", "bikes", "places", "trade", "rules", "rails", "news", "money", "extras", "streets", "power", "load", "below", "santa", "race", "feats", "plants", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "editor", "traffic", "input", "look", "size", "ui", "worlds", "sound", "maker"]:
+	for t: String in ["live"] if only == "live" else ["packages", "textures", "daylight", "weather", "drive", "small", "start", "enter", "jobs", "combat", "medics", "police", "search", "duty", "beat", "stream", "finds", "tank", "heli", "water", "poles", "props", "bikes", "places", "trade", "rules", "rails", "news", "money", "extras", "streets", "power", "load", "below", "tunnels", "santa", "race", "feats", "plants", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "editor", "traffic", "input", "look", "size", "ui", "worlds", "sound", "maker"]:
 		if only and t not in only.split(",") and t != "start": continue
 		var t0 := Time.get_ticks_msec()
 		var f := failed
@@ -133,7 +133,7 @@ func t_drive() -> void: await _replay("res://tests/player-test-town.json")
 func t_small() -> void:
 	var raw := FileAccess.get_file_as_bytes(ProjectSettings.globalize_path("res://").path_join("../web/osm-files/map.osm.gz")).decompress_dynamic(-1, FileAccess.COMPRESSION_GZIP)
 	var gen: RefCounted = ClassDB.instantiate("OsmGenerator")
-	var place := { "lat": 48.778625000000005, "lon": 9.17824, "half": 500, "country": "de", "name": "stuttgart-straight", "title": "Stuttgart", "smooth": 0.0, "more_stairs": 0, "earthworks": 0, "ridged_roofs": 0 }
+	var place := { "lat": 48.778625000000005, "lon": 9.17824, "half": 500, "country": "de", "name": "stuttgart-straight", "title": "Stuttgart", "smooth": 0.0, "more_stairs": 0, "earthworks": 0, "ridged_roofs": 0, "road_tunnels": 0, "joined_buildings": 0 }
 	gen.begin(place, raw, {})
 	while gen.step(): pass
 	var path := MapMaker.DIR + "stuttgart-straight.fmap"
@@ -944,6 +944,46 @@ func t_santa() -> void:
 	ok(Game.save.capture().magic, "kept with the world")
 	Game.world.set_xmas(false)
 ## Under the streets.
+func t_tunnels() -> void:
+	await main.world.load_map("res://maps/stuttgart-small.fmap"); main.start({ "seed": 5 }); main.menu.visible = false
+	var m := Game.map
+	var p := Game.player
+	var lanes := Game.tunnels.lines
+	ok(lanes.size() > 20, "road tunnels have lanes", lanes.size())
+	# All along them there is a floor, a roof, and room for a car.
+	var bad := []
+	var mid := Vector2.INF
+	var most := 0.0
+	for l in lanes:
+		var long := 0.0
+		for i in l.size() - 1:
+			var a := Vector2(l[i].x, -l[i].y)
+			var b := Vector2(l[i + 1].x, -l[i + 1].y)
+			long += a.distance_to(b)
+			var c := a.lerp(b, 0.5)
+			if absf(c.x) > main.world.half - 4.0 or absf(c.y) > main.world.half - 4.0: continue
+			var h := m.height(c.x, c.y, -5.5)
+			if is_nan(h) or h > -4.0 or m.car_blocked(c.x, c.y, (b - a).angle(), 4.6, 1.9, h, 1.5) or m.wet(c.x, c.y) == 1 and not m.covered(c.x, c.y, h): bad.append([c.round(), h, m.covered(c.x, c.y, h), m.car_blocked(c.x, c.y, (b - a).angle(), 4.6, 1.9, h, 1.5)])
+		if long > most: most = long; mid = Vector2(l[l.size() / 2].x, -l[l.size() / 2].y)
+	ok(bad.is_empty(), "one can drive through all of them", [bad.size(), bad.slice(0, 12)])
+	ok(m.height(mid.x, mid.y, 0.0) > -1.0 and not m.covered(mid.x, mid.y, 0.0), "the street above is still the street")
+	var k := Game.classic
+	p.stand(mid.x, mid.y, -5.5, 0.0); p.h = p.surface(mid.x, mid.y, -5.5)
+	run(0.5)
+	ok(Game.tunnels.on and main.world.under and p.h < -4.0, "the player is in one", p.h)
+	ok(not Helis.open_sky(), "no helicopter sees them there")
+	var s: Dictionary = Game.save.capture()
+	ok(s.player.h < -4.0, "and it is saved so", s.player.h)
+	# The police come after them, by the lanes.
+	k.heat = 2.5; k.known = mid
+	var came := func() -> bool:
+		k.seen = 0.0; k.heat = 2.5; k.health = 100.0
+		if k.down: return true
+		return k.police.any(func(u: Classic.Unit) -> bool: return m.covered(u.car.x, u.car.y, u.car.h))
+	ok(run(60.0, null, came), "the police follow into the tunnel", k.police.map(func(u: Classic.Unit) -> Array: return [roundi(u.car.x), roundi(u.car.y), u.car.h]))
+	var o := Game.jobs.lanes()[0]
+	p.stand(o.x, o.y, o.h, 0.0); run(1.0)
+	ok(not Game.tunnels.on and not main.world.under, "and out again")
 func t_below() -> void:
 	await fresh()
 	var p := Game.player
@@ -959,7 +999,7 @@ func t_below() -> void:
 	var i := Intent.new(); i.move = Vector2.from_angle(d.yaw); i.run = true
 	for n in 150: p.update(0.02, i, [])
 	ok(u.on() and Vector2(p.x - d.bx, p.y - d.by).length() > 2.0 and Game.map.below_wall(p.x, p.y) > 0.2, "one walks, and stops at the wall", Vector2(p.x - d.bx, p.y - d.by).length())
-	ok(not Game.classic._sees(p.x + 1.0, p.y), "nobody sees")
+	ok(not Game.classic._sees(p.x + 1.0, p.y, p.h), "nobody sees")
 	ok(u._bags.size() > 0, "lost bags", u._bags.size())
 	var s: Dictionary = Game.save.capture()
 	ok(s.player.h > -5.0, "the save is on the surface")

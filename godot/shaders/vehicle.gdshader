@@ -34,6 +34,7 @@ void vertex() {
 }
 
 void fragment() {
+	if (!IN_SHADOW_PASS && cut_away((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, FRAGCOORD.xy, 4.6)) discard;
 	if (lx_semantic > 0.5) { ALBEDO = vec3(0.0); SPECULAR = 0.0; EMISSION = to_output(COLOR.rgb); }
 	else {
 		vec3 albedo = tint * COLOR.rgb;
@@ -51,6 +52,6 @@ void fragment() {
 		ALBEDO = to_output(albedo); ROUGHNESS = r; METALLIC = m;
 		vec3 view = normalize((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz);
 		float clean = v_wear.x > 1.5 ? 0.0 : 1.0 - max(dirt, rust), dark = 1.0 - smoothstep(0.02, 0.12, max(det.r, max(det.g, det.b)));
-		EMISSION = to_output(albedo * (1.0 - m) * hemisphere(n) + wx_reflect(pw, n, view, v_pos.xyz) + sky_in(clean * (v_wear.z > 0.5 ? mix(dark, 1.0, msk.r) : 0.15), n, view));
+		EMISSION = to_output(albedo * (1.0 - m) * light_in(n, (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz) + wx_reflect(pw, n, view, v_pos.xyz) + sky_in(clean * (v_wear.z > 0.5 ? mix(dark, 1.0, msk.r) : 0.15), n, view));
 	}
 }

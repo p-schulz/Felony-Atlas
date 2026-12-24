@@ -53,6 +53,7 @@ std::shared_ptr<Mounds> add_mounds(Gen &g) {
 	};
 	auto each = [&](auto fn) {
 		for (int k = 0; k < 3; k++) for (const Edge &e : *lists[k]) {
+			if (e.prof.tunnel) continue;
 			const double C = half_width(e.prof, k);
 			for (size_t i = 0; i + 1 < e.pts.size(); i++) {
 				Strip s{ e.pts[i], e.pts[i + 1], C, 0, 0, 0 };
@@ -185,7 +186,7 @@ void canopy_posts(Gen &g, const Pts &outer, double under, const HeightFn &ground
 	MeshBuf &buf = g.ms.get("building", "parapet");
 	auto free = [&](double x, double y) {
 		const std::deque<Edge> *lists[] = { &g.net.road.edges, &g.net.path.edges, &g.net.rail.edges };
-		for (int k = 0; k < 3; k++) for (const Edge &e : *lists[k]) for (size_t i = 0; i + 1 < e.pts.size(); i++) {
+		for (int k = 0; k < 3; k++) for (const Edge &e : *lists[k]) if (!e.prof.tunnel) for (size_t i = 0; i + 1 < e.pts.size(); i++) {
 			const Near c = closest_on_segment(x, y, e.pts[i], e.pts[i + 1]);
 			if (jhypot(c.x - x, c.y - y) < half_width(e.prof, k) + 0.4) return false;
 		}

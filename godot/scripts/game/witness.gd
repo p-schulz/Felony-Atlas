@@ -110,7 +110,7 @@ func update(dt: float) -> void:
 				elif d > 13.0 and d < 60.0 and q.t < 30.0 and p.speed() < 9.0: k._step_officer(u, me, dt, 3.4)
 				else:
 					o.state = 1; o.pace = 0.0; o.aim = 5; o.place(o.x, o.y, o.h, yaw)
-					if d < 26.0 and k._sees(o.x, o.y): q.talk += dt
+					if d < 26.0 and k._sees(o.x, o.y, o.h): q.talk += dt
 					q.label.text = tr("Filming") + " " + ("●" if int(q.t * 2.0) % 2 else "○")
 				if q.talk > FILM:
 					k.describe(q.about.car if q.about.car else p.car, Game.places.jacket)

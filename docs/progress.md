@@ -390,6 +390,35 @@ The plan with the reasons is in [mechanics-plan.md](mechanics-plan.md); all of i
 - Poles belong to their tile and remember being knocked over (`cuts`). Wheel paths are painted in a window of 512 m that moves along (`_stream_tracks`).
 - Per frame nothing may walk through all parked cars: ask `CarSet.near`, `of` or `wrecks`.
 
+## Road tunnels
+
+- Generator option `road_tunnels` (`tunnels.cpp`, on in the game, off in the comparison with the web edition; `bake-map.mjs --tunnels 0`).
+  Roads tagged `tunnel` that are connected at both ends stay in the network. The floor lies 5.7 m under the street, with 4.7 m of headroom.
+  Ramps are 7 % steep, up to 14 % where the next junction is close. OpenStreetMap has no depths, so these are guesses, and tunnels on
+  two levels (Charlottenplatz) meet on one.
+- Walls, ceiling, a lamp every 10 m, portals, retaining walls beside the ramps. The ground above a ramp is cut away (`carve_cuts`).
+- Traffic knows nothing special: the lanes simply go on, flagged `under`. What works by map position asks for the height too
+  (`map.covered(x, y, h)`, `street_route`, `speed_limit`).
+- Lanes turn early at junctions inside (`TUNNEL_TURN`), or they would swing through the wall.
+- `WalkGrid` has a second floor for them (`bore_low`, `bore_top`); under the street everything else is earth.
+- The view (`Tunnels`, `cut.gdshaderinc`): whatever is above the player's level is cut open in a round window. The surface shaders have
+  variants for that (`*_open`), so that the usual ones keep their early depth test. They are used for half a second at the start, against stutter.
+- Helicopters and cameras do not see into a tunnel, witnesses only on their own level. Police cars follow by the lanes. The radio hisses.
+- **Maps from before have none.** Generate them again; the saved world starts anew.
+
+## Buildings as one solid
+
+- Generator option `joined_buildings` (`masonry.cpp`; on in the game, off in the comparison with the web edition; `bake-map.mjs --joined 0`).
+- Corners less than 25 cm from a neighbour's corner or wall are put on it first (`weld_outlines`), so that touching houses share one line.
+- Every house is a solid: footprint, floor height, roof planes. A wall keeps only the stretches and heights that are not inside another
+  solid; of two walls in the same place one stays. Roofs are clipped where something higher stands, or the same roof exists twice.
+- Parapets follow the joint outline: none where a flat roof goes on at the same height. Separate houses side by side keep their fire walls.
+- No roof equipment inside a neighbour, no shop signs on walls nobody can see.
+- Stuttgart, 1 x 1 km: walls standing twice 6,605 m2 before, 3 after; back to back 110,087 and 79; flat roofs twice 4,063 and 13. A quarter less wall in all.
+- Canopies are left as they are. **Maps from before keep their double walls** until they are generated again.
+- Facades (`surface.gdshaderinc`): the picture of a bay no longer takes in pixels of the one beside it in the texture. In software rendering
+  dashed lines remain between the bays, because llvmpipe ignores the gradients given to `textureGrad`.
+
 ## Not verified: needs a real machine
 
 Everything so far ran in a container without a graphics card. In this order:
@@ -400,6 +429,7 @@ Everything so far ran in a container without a graphics card. In this order:
    (Options > Picture > Lamps > Nearest is the way out). Compare side by side with
    `web/play.html` (serve `web/` with any static server). The colour grade of the Compatibility renderer was
    matched by eye in software rendering.
+   Drive through a tunnel as well: does the picture stutter at the portal?
 2. **Balance of the open world:** what things pay and cost, how fast heat rises in a robbery, how often roadblocks come. Then the older ones: crash strength and spin, how far bodies fly, weapon damage, mission difficulty and time limits. All
    numbers are first guesses (`crash.gd`, `weapons.gd` `LIST`, `story.json`). Then mouse aim, turning circle, camera. The numbers equal the original; only a person can say more.
 3. **Gamepad:** `godot/scripts/player/gamepad.gd` was only checked for its logic.

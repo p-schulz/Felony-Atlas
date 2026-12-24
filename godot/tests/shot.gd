@@ -38,6 +38,9 @@ func _ready() -> void:
 	main.zoom = float(a.get("zoom", "1")); main.tilt = a.has("tilt")
 	if a.has("semantic"): main.world.set_semantic(true); main._apply_screen()
 	if a.has("at"): Game.player.stand(float(a.at.get_slice(",", 0)), float(a.at.get_slice(",", 1)), 0.0, 1.0); Game.player.h = Game.player.surface(Game.player.x, Game.player.y, 0, 50)
+	if a.has("h"):
+		Game.player.stand(Game.player.x, Game.player.y, float(a.h), float(a.get("yaw", "1")))
+		if a.has("drive"): Game.player.enter(Game.new_car("car", Game.player.x, Game.player.y, float(a.h), float(a.get("yaw", "1")), 0xb3202a, -90))
 	if a.has("wet"): main.world.weather.wet = 1.0; main.world.weather.puddles = 0.2
 	if a.has("cover"): main.world.weather.cover = 1.0
 	if a.has("car"): main.use(); main.use()

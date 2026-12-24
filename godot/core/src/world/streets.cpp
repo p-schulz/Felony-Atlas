@@ -17,12 +17,12 @@ Streets::On Streets::project(const Path &p, double x, double y) {
 	return o;
 }
 // The lanes one could start or end on: all directions of the nearest street.
-std::vector<Streets::On> Streets::around(const TrafficGraph &g, double x, double y, double slack, size_t most) const {
+std::vector<Streets::On> Streets::around(const TrafficGraph &g, double x, double y, double slack, size_t most, bool under) const {
 	std::vector<On> all;
 	double best = 1e18;
 	for (size_t i = 0; i < g.paths.size(); i++) {
 		const Path &p = g.paths[i];
-		if (!road(p) || p.kind != Path::Lane) continue;
+		if (!road(p) || p.kind != Path::Lane || p.under != under) continue;
 		// Too far away to be worth a look at every bend.
 		if (jhypot(p.pts[0] - x, p.pts[1] - y) > p.len + best + slack + 3) continue;
 		On o = project(p, x, y);
@@ -37,14 +37,14 @@ std::vector<Streets::On> Streets::around(const TrafficGraph &g, double x, double
 	return all;
 }
 
-std::vector<NavPoint> Streets::route(const TrafficGraph &g, double ax, double ay, double bx, double by) const {
+std::vector<NavPoint> Streets::route(const TrafficGraph &g, double ax, double ay, double bx, double by, bool au, bool bu) const {
 	// A cul-de-sac may have no way out for cars: then from the next street that has one.
-	auto way = route(g, ax, ay, bx, by, 9, 8);
-	if (way.empty()) way = route(g, ax, ay, bx, by, 220, 400);
+	auto way = route(g, ax, ay, bx, by, au, bu, 9, 8);
+	if (way.empty()) way = route(g, ax, ay, bx, by, au, bu, 220, 400);
 	return way;
 }
-std::vector<NavPoint> Streets::route(const TrafficGraph &g, double ax, double ay, double bx, double by, double slack, size_t most) const {
-	const auto from = around(g, ax, ay, slack, most), to = around(g, bx, by, slack, most);
+std::vector<NavPoint> Streets::route(const TrafficGraph &g, double ax, double ay, double bx, double by, bool au, bool bu, double slack, size_t most) const {
+	const auto from = around(g, ax, ay, slack, most, au), to = around(g, bx, by, slack, most, bu);
 	if (from.empty() || to.empty()) return {};
 	const int n = int(g.paths.size());
 	const double BACK = 4;
@@ -192,6 +192,7 @@ Streets::Spot Streets::ahead(const TrafficGraph &g, double x, double y, double y
 		if (to < 0) return r;
 		s -= P.len; p = to;
 	}
+	if (g.paths[p].under) return r;
 	pos_at(g.paths[p].pts, g.paths[p].cum, s, q);
 	r.x = q.x; r.y = q.y; r.h = q.h; r.yaw = std::atan2(q.ty, q.tx); r.ok = true;
 	return r;

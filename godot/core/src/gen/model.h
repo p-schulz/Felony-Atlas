@@ -52,8 +52,7 @@ struct Options {
 	double lat = 0, lon = 0, half = 300;
 	std::string country, marking_style = "auto", driving_side = "auto";
 	bool infer_sidewalks = true, built_up_only = true, include_paths = true, include_areas = true, include_tunnels = false, elevate_bridges = true, markings = true, parking = true,
-		infer_parking = true, controls = true, crossings = true, ground = true, railways = true, rail_detail = true, bridge_structures = true, buildings = true, roof_stairs = true, more_stairs = true, earthworks = true, ridged_roofs = true,     // these two: beyond what the web edition does
-		
+		infer_parking = true, controls = true, crossings = true, ground = true, railways = true, rail_detail = true, bridge_structures = true, buildings = true, roof_stairs = true, more_stairs = true, earthworks = true, ridged_roofs = true, road_tunnels = true, joined_buildings = true,     // these five: beyond what the web edition does
 		landcover = true, trees = true, furniture = true, infer_lamps = true, landuse = true, signs = true, decals = true, shop_signs = true, urban_ground = true, props = true,
 		parked_vehicles = true, districts = true;
 	double sidewalk_width = 2.0, curb_height = 0.15, bridge_height = 5.5, ramp_grade = 0.06, rail_ramp_grade = 0.025, crossing_width = 3.0, prop_density = 1, max_trees = 12000,
@@ -77,11 +76,12 @@ struct Profile {
 	Cyc cycL, cycR;
 	BusDir bus_fwd, bus_bwd;
 	int lanes = 0, lanes_fwd = 0, lanes_bwd = 0, layer = 0, tracks = 1;
-	bool lanes_tagged = false, oneway = false, markings = false, bridge = false, sidewalk = false, bed = false;
+	bool lanes_tagged = false, oneway = false, markings = false, bridge = false, sidewalk = false, bed = false, tunnel = false;
 	int embedded = -1;                          // tracks in the street: 1 yes, 0 no, -1 decide from geometry
 	Walk left, right;
 };
 struct WayKind { enum { None, Road, Path, Crossing, Area, Rail } kind = None; std::string cls, material, style; bool island = false; };
+constexpr double TUNNEL_CLEAR = 4.7, TUNNEL_COVER = 5.7, TUNNEL_GRADE = 0.07, TUNNEL_TURN = 5;     // headroom, floor to street level, steepest
 constexpr double RAIL_TOP = 0.6;                // running surface above the formation
 bool left_hand_country(std::string_view cc);
 std::optional<double> parse_length(Str v);
@@ -111,7 +111,7 @@ struct SmoothCurves {
 // ---------- network (network.js) ----------
 struct EdgeSeg { const Way *way; bool fwd; };
 struct Squeeze { bool from_start; std::vector<double> s, off; double s_free, s_free_sw; };
-struct Cap { bool on = false; Pt L, R; V2 nL, t; double h = 0; };
+struct Cap { bool on = false; Pt L, R; V2 nL, t; double h = 0, sink = 0; };
 struct ControlLine { double s, lo, hi; std::string kind; bool to_end; std::string src; int64_t node; };
 struct Arrow { double s; int sign; double u; std::vector<std::string> kinds; };
 struct Controls { std::vector<ControlLine> lines; std::vector<Arrow> arrows; bool turn_to_end = false, turn_to_start = false; };
@@ -141,7 +141,7 @@ struct Solution { std::vector<int> order; std::vector<Corner> corners; std::vect
 struct EndDesc { V2 dir; double hwL, hwR, r, swL, swR, max_trim, min_trim; };
 struct Junction {
 	int64_t id = 0;
-	double x = 0, y = 0, h = 0, lift = 0;
+	double x = 0, y = 0, h = 0, lift = 0, sink = 0;
 	const Tags *tags = nullptr;
 	std::vector<End> ends;
 	bool solved = false;
@@ -156,6 +156,7 @@ struct CrossingNode { int64_t id; double x, y, h, hw, tx, ty; std::string style;
 struct OsmRef { char type = 'w'; int64_t id = 0; const Tags *tags = nullptr; };     // w(ay), r(elation), n(ode)
 struct Area { Pts pts; Rings holes; OsmRef osm; std::string cls, material; bool island; };
 struct Footprint { Pts outer; Rings holes; const Tags *tags; OsmRef osm; bool part; std::string landuse; };
+void weld_outlines(std::vector<Footprint> &houses);     // corners that nearly touch a neighbour are put on its wall (masonry.cpp)
 
 struct Cover {                                  // land cover or land use polygon (landscape.js)
 	std::string cls;
@@ -243,6 +244,7 @@ public:
 	MeshBuf &get(std::string_view group, std::string_view material);
 	MeshBuf &get(std::string_view both) { return get(both, both); }
 	std::deque<MeshBuf> all;
+	bool under = false;                         // what comes now lies in a tunnel
 private:
 	std::unordered_map<std::string, MeshBuf *> map_;
 };

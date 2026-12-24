@@ -15,6 +15,7 @@ void vertex() {
 	v_part = UV.y / r; v_side = UV.x;
 }
 void fragment() {
+	if (!IN_SHADOW_PASS && cut_away((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, FRAGCOORD.xy, 4.6)) discard;
 	if (lx_semantic > 0.5) { ALBEDO = to_output(class_colour); ALPHA = 1.0; }
 	else {
 		ALBEDO = to_output(vec3(0.050, 0.044, 0.040) * hemisphere(vec3(0.0, 1.0, 0.0)) * 2.0);

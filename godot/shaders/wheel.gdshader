@@ -12,6 +12,7 @@ void vertex() {
 	NORMAL = unstretched(NORMAL, MODEL_MATRIX);
 }
 void fragment() {
+	if (!IN_SHADOW_PASS && cut_away((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, FRAGCOORD.xy, 4.6)) discard;
 	if (lx_semantic > 0.5) { ALBEDO = vec3(0.0); SPECULAR = 0.0; EMISSION = to_output(COLOR.rgb); }
 	else {
 		vec3 n = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz), albedo;
@@ -24,6 +25,6 @@ void fragment() {
 		else albedo = vec3(0.012);
 		albedo *= COLOR.rgb;
 		ALBEDO = to_output(albedo); ROUGHNESS = r; METALLIC = metal;
-		EMISSION = to_output(albedo * hemisphere(n) * (1.0 + metal));
+		EMISSION = to_output(albedo * light_in(n, (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz) * (1.0 + metal));
 	}
 }

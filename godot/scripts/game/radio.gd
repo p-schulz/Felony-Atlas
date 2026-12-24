@@ -15,6 +15,9 @@ var stations: Array[String] = []
 var _shows := {}                   # station -> { list: Array[String], i, pos, at }
 var _music := AudioStreamPlayer.new()
 var _band := AudioStreamPlayer.new()
+var _hiss := AudioStreamPlayer.new()      # what is left of it in a tunnel
+var _weak := 0.0                   # how little of a station comes through
+var _dip := 0.0
 var _tuned := ""                   # what the music player plays
 var _queue: Array[String] = []
 var _gap := 0.0
@@ -30,7 +33,8 @@ func _ready() -> void:
 	if AudioServer.get_bus_index("Radio") < 0:
 		AudioServer.add_bus()
 		AudioServer.set_bus_name(AudioServer.bus_count - 1, "Radio")
-	for p: AudioStreamPlayer in [_music, _band]: p.bus = "Radio"; add_child(p)
+	_hiss.stream = _static()
+	for p: AudioStreamPlayer in [_music, _band, _hiss]: p.bus = "Radio"; add_child(p)
 	_music.finished.connect(func() -> void: if _tuned: _go_on(_tuned, true))
 	for id: String in NAMES:
 		if id == POLICE: stations.append(id); continue
@@ -53,6 +57,23 @@ static func _files(dir: String) -> Array[String]:
 static func _open(file: String) -> AudioStream:
 	if file.begins_with("res:"): return load(file)
 	return AudioStreamMP3.load_from_file(file) if file.get_extension().to_lower() == "mp3" else AudioStreamOggVorbis.load_from_file(file)
+
+## Two seconds of noise with a few cracks in it.
+static func _static() -> AudioStreamWAV:
+	var w := AudioStreamWAV.new()
+	var b := PackedByteArray()
+	b.resize(22050 * 2)
+	var rng := RandomNumberGenerator.new()
+	var last := 0.0
+	var crack := 0.0
+	for i in b.size():
+		if rng.randf() < 0.0009: crack = 1.0
+		crack *= 0.985
+		last = lerpf(last, rng.randf_range(-1.0, 1.0), 0.55)
+		b[i] = roundi(clampf(last * (0.32 + 0.68 * crack), -1.0, 1.0) * 127.0) & 0xff
+	w.format = AudioStreamWAV.FORMAT_8_BITS; w.mix_rate = 22050; w.data = b
+	w.loop_mode = AudioStreamWAV.LOOP_FORWARD; w.loop_end = b.size()
+	return w
 
 # ---------- stations ----------
 ## The station a vehicle is tuned to: police cars to the police, others by chance until changed.
@@ -150,11 +171,11 @@ func _chatter(dt: float, listening: bool) -> void:
 		if ResourceLoader.exists(file): _band.stream = load(file); _band.play()
 
 func stop() -> void:
-	_tune(""); _band.stop(); _queue.clear()
+	_tune(""); _band.stop(); _queue.clear(); _hiss.stop()
 	_level = 0; _visual = false; _down = ""
 func _process(_dt: float) -> void:
 	if not Game.running and (_tuned or _band.playing): stop()
-func off() -> void: _tune(""); _queue.clear(); _band.stop()
+func off() -> void: _tune(""); _queue.clear(); _band.stop(); _hiss.stop()
 func update(dt: float, menu: bool) -> void:
 	var p := Game.player
 	var driving := p.mode == PlayerBody.CAR and not p.car.is_two_wheeled()
@@ -163,6 +184,14 @@ func update(dt: float, menu: bool) -> void:
 	_chatter(dt, id == POLICE)
 	# The music makes room for the police.
 	_duck = move_toward(_duck, 1.0 if _band.playing or _queue else 0.0, dt * 4.0)
-	_music.volume_db = -11.0 - 9.0 * _duck
-	_band.volume_db = -5.0 if id == POLICE else (-8.0 if driving else -11.0)
+	# In a tunnel the station comes and goes, and mostly goes.
+	_weak = move_toward(_weak, 1.0 if Game.tunnels.on else 0.0, dt * 0.7)
+	if randf() < dt * 7.0: _dip = randf()
+	var loss := _weak * lerpf(8.0, 34.0, _dip)
+	var heard := _tuned != "" or _band.playing
+	if heard and _weak > 0.0 and not _hiss.playing: _hiss.play()
+	elif _hiss.playing and (_weak <= 0.0 or not heard): _hiss.stop()
+	_hiss.volume_db = -44.0 + 22.0 * _weak + 6.0 * _dip * _weak
+	_music.volume_db = -11.0 - 9.0 * _duck - loss
+	_band.volume_db = (-5.0 if id == POLICE else (-8.0 if driving else -11.0)) - loss
 	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Radio"), -14.0 if menu else 0.0)

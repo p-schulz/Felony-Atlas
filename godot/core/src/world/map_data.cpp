@@ -99,7 +99,7 @@ void MapData::index_lanes(const Json &T) {
 	const Json &PJ = T["paths"];
 	for (size_t p = 0; p < PJ.items.size(); p++) {
 		const Json &q = PJ.items[p];
-		if (q["kind"].str != "lane" || q["busOnly"].truthy()) continue;
+		if (q["kind"].str != "lane" || q["busOnly"].truthy() || q["under"].truthy()) continue;
 		const auto &pts = graph.paths[p].pts;
 		const int street = q["edge"].integer(-1);
 		double acc = 8;

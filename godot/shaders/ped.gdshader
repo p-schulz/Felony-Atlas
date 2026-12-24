@@ -15,6 +15,7 @@ void vertex() {
 	v_cloth = vec3(UV, fract(sin(dot(vec4(COLOR.rgb, INSTANCE_CUSTOM.x), vec4(12.99, 78.23, 37.72, 3.17))) * 43758.55)); UV.y = (UV.y + INSTANCE_CUSTOM.x) / 8.0;
 }
 void fragment() {
+	if (!IN_SHADOW_PASS && cut_away((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, FRAGCOORD.xy, 4.6)) discard;
 	if (lx_semantic > 0.5) { ALBEDO = vec3(0.0); SPECULAR = 0.0; EMISSION = to_output(COLOR.rgb); }
 	else {
 		vec4 t = texture(map, UV);
@@ -36,6 +37,6 @@ void fragment() {
 		vec3 albedo = mix(t.rgb, t.rgb * dye, t.a);
 		ALBEDO = to_output(albedo);
 		ROUGHNESS = rough;
-		EMISSION = to_output(albedo * hemisphere(normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz)));
+		EMISSION = to_output(albedo * light_in(normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz), (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz));
 	}
 }

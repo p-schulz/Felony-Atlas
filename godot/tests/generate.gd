@@ -10,6 +10,8 @@ func _init() -> void:
 	if not place.has("more_stairs"): place.more_stairs = 0
 	if not place.has("earthworks"): place.earthworks = 0
 	if not place.has("ridged_roofs"): place.ridged_roofs = 0
+	if not place.has("road_tunnels"): place.road_tunnels = 0
+	if not place.has("joined_buildings"): place.joined_buildings = 0
 	gen.begin(place, FileAccess.get_file_as_bytes(a[0]), {})
 	while gen.step(): pass
 	var r: Dictionary = gen.take()

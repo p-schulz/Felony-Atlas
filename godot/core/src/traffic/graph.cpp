@@ -34,7 +34,7 @@ bool TrafficGraph::load(const Json &j) {
 		P.junction = p["junction"].integer(INT_MIN);
 		P.rank = p["rank"].integer(); P.sink = p["sink"].integer();
 		if (!p["turn"].str.empty()) P.turn = p["turn"].str[0];
-		P.bus = p["bus"].truthy(); P.bus_only = p["busOnly"].truthy();
+		P.bus = p["bus"].truthy(); P.bus_only = p["busOnly"].truthy(); P.under = p["under"].truthy();
 		const std::string &c = p["ctl"].str;
 		P.ctl = c.empty() ? Path::None : c == "signal" ? Path::Signal : c == "stop" ? Path::Stop : Path::Yield;
 		P.sig = group_ref(p["sig"]);

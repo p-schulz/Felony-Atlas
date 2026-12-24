@@ -111,7 +111,7 @@ TypedArray<PedBody> OsmTraffic::dodge(double dt, const Ref<CarBody> &car, double
 	for (Walker *q : sim->peds) {
 		if (q->seat && (q->state == P_SIT || q->state == P_STAND)) continue;       // sitting or waiting at a stop
 		double tx = 0, ty = 0;
-		if (c && std::fabs(q->x - c->x) < 16 && std::fabs(q->y - c->y) < 16) {
+		if (c && std::fabs(q->h - c->h) < 3 && std::fabs(q->x - c->x) < 16 && std::fabs(q->y - c->y) < 16) {
 			const double rx = q->x + q->ox - c->x, ry = q->y + q->oy - c->y;
 			// Below ~25 km/h everyone steps aside; a faster car catches about 60 % frozen in place.
 			const bool frozen = sp > 7 && (uint32_t(q->id) * 2654435761u) % 100 < 60;
