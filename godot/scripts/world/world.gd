@@ -107,7 +107,7 @@ static func flat_quad() -> PlaneMesh:
 	return m
 
 ## Loads a package, with the streets around `at` first: x east, y north. The work is done by all cores
-## while the menu goes on; without threads (web) in slices between the frames. The ground of the whole
+## while the menu goes on; without threads in slices between the frames. The ground of the whole
 ## city is worked out the first time and kept; its meshes come and go with the player (_stream).
 ## Returns false when the package cannot be read.
 func load_map(file: String, at := Vector2.ZERO) -> bool:

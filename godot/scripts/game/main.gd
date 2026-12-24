@@ -2,7 +2,7 @@ extends Node
 ## Runs the game: loads a map, reads the input, steps player, traffic, police and jobs in the
 ## order of web/src/play/main.js, moves the camera and keeps the interface up to date.
 ##
-## Command line (after --) or web address (#): map=<id or file> starts at once, place=<name or
+## Command line (after --): map=<id or file> starts at once, place=<name or
 ## latitude,longitude> fetches that place first.
 
 const XMAS_DOY := 358
@@ -150,11 +150,6 @@ func _ready() -> void:
 	if Settings.touch: _enable_touch()
 	if get_tree().current_scene != self: return       # under test
 	var args := OS.get_cmdline_user_args()
-	if OS.has_feature("web"):
-		args = str(JavaScriptBridge.eval("location.hash.slice(1)")).split("&")
-		_state = JavaScriptBridge.create_callback(_report)
-		JavaScriptBridge.get_interface("window").felonyState = _state
-		JavaScriptBridge.eval("window.felony = () => { const o = {}; window.felonyState(o); return o.text; }", true)
 	print("Felony Atlas ready")
 	for a in args:
 		if a == "trailer": _only_trailer.call_deferred()
@@ -166,13 +161,6 @@ func _only_trailer() -> void:
 	menu.visible = false; Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
 	await Showreel.run()
 	get_tree().quit()
-
-## For the browser smoke test (tools/web-smoke.mjs).
-var _state: JavaScriptObject
-var _start := Vector2.ZERO
-func _report(args: Array) -> void:
-	var p := Game.player
-	args[0].text = JSON.stringify({ "x": p.x, "y": p.y, "walked": Vector2(p.x, p.y).distance_to(_start), "fps": Engine.get_frames_per_second(), "script_ms": frame_ms, "vehicles": Game.traffic.vehicle_count() if Game.traffic else 0 }) if p else "{}"
 
 ## Interface size: a phone's shorter side counts as about 390 pixels, a desktop window's height
 ## as 800.
@@ -203,7 +191,6 @@ func play(file: String, options := {}) -> void:
 	start(options)
 	menu.visible = false
 	_menu_shown()
-	_start = Vector2(Game.player.x, Game.player.y)
 	print("Playing ", world.package.manifest.title)
 
 ## Where the player will be: the streets there are loaded first.
@@ -441,7 +428,6 @@ func _unhandled_input(e: InputEvent) -> void:
 	if e is InputEventKey and e.is_action_pressed("ui_cancel") or e is InputEventJoypadButton and e.pressed and e.button_index == JOY_BUTTON_START: _escape(); return
 	if not Game.running: return
 	if e is InputEventMouseButton and e.pressed:
-		if OS.has_feature("web") and mouse_turns(): Input.mouse_mode = Input.MOUSE_MODE_CAPTURED        # browsers allow it on a click only
 		match e.button_index:
 			MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN:
 				var up: bool = e.button_index == MOUSE_BUTTON_WHEEL_UP
@@ -651,7 +637,7 @@ func _read_input(dt: float) -> Intent:
 	var std := aim_on()
 	hud.cross = Vector2.INF
 	var mouse := Input.MOUSE_MODE_VISIBLE
-	if std and not menu.visible: mouse = Input.MOUSE_MODE_CAPTURED if mouse_turns() and (not OS.has_feature("web") or Input.mouse_mode == Input.MOUSE_MODE_CAPTURED) else Input.MOUSE_MODE_HIDDEN
+	if std and not menu.visible: mouse = Input.MOUSE_MODE_CAPTURED if mouse_turns() else Input.MOUSE_MODE_HIDDEN
 	if Input.mouse_mode != mouse: Input.mouse_mode = mouse
 	var in_tank := p.car != null and p.car.type == "tank"
 	k.aim = Vector2.INF

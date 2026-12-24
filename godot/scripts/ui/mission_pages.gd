@@ -47,7 +47,7 @@ func _list() -> Array[Dictionary]:
 		if no: r[-1].color = StartMenu.DIM
 	r.append(u._item("NEW MISSION", func() -> void: m = Custom.fresh(); _keep(); u._go("mission"), "WHO CALLS, WHAT TO DO, WHAT IT PAYS")); r[-1].color = GREEN
 	r.append(u._item("PASTE A MISSION", func() -> void: take(DisplayServer.clipboard_get()), "SOMEONE SENT YOU THE TEXT OF ONE. FILES CAN BE DROPPED HERE"))
-	if not OS.has_feature("web") and not OS.has_feature("mobile"): r.append(u._item("OPEN THE FOLDER", func() -> void: DirAccess.make_dir_recursive_absolute(Custom.dir); OS.shell_open(ProjectSettings.globalize_path(Custom.dir)), "ONE FILE PER MISSION, AS IN THE STORY"))
+	if not OS.has_feature("mobile"): r.append(u._item("OPEN THE FOLDER", func() -> void: DirAccess.make_dir_recursive_absolute(Custom.dir); OS.shell_open(ProjectSettings.globalize_path(Custom.dir)), "ONE FILE PER MISSION, AS IN THE STORY"))
 	r.append(u._return())
 	return r
 static func _said(l: Array, i: int) -> String: return l[i][1] if i < l.size() else ""

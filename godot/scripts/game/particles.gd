@@ -15,7 +15,7 @@ var _clock := 0.0
 var _until := 0.0                  # everything is gone by then
 
 func _ready() -> void:
-	var small := OS.has_feature("web") or OS.has_feature("mobile")
+	var small := OS.has_feature("mobile")
 	share = 0.45 if small else 1.0
 	var q := QuadMesh.new()
 	q.size = Vector2(2, 2)

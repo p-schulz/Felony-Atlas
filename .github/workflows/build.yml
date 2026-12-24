@@ -1,5 +1,5 @@
 # Builds osmcore for every platform, runs the tests, exports the game. A tag v* also makes a
-# release and publishes the web build (Settings > Pages > Source: GitHub Actions); tags
+# release of everything; tags
 # android-v*, linux-v* and windows-v* make a release for that platform alone. On main the number in VERSION does
 # it: as long as it lacks one of these tags, the build makes tag and release itself.
 name: build
@@ -13,7 +13,6 @@ env:
   GODOT: 4.8-stable
   GODOT_CPP: 7d69bf214ce5f4bd2a75ce9047f606bdd536e679
   NDK: 29.0.14206865
-  EMSDK: 6.0.12
 
 jobs:
   # What this run is to release: v is the number, android, linux and windows the tags; empty: nothing.
@@ -46,7 +45,6 @@ jobs:
         include:
           - { name: linux, os: ubuntu-22.04, args: platform=linux, targets: template_debug template_release }
           - { name: windows, os: ubuntu-24.04, args: platform=windows use_mingw=yes, targets: template_debug template_release }
-          - { name: web, os: ubuntu-24.04, args: platform=web threads=no, targets: template_release }
           - { name: android, os: ubuntu-24.04, args: platform=android arch=arm64, targets: template_debug template_release }
     runs-on: ${{ matrix.os }}
     steps:
@@ -58,11 +56,6 @@ jobs:
       - run: pip install scons==4.9.1
       - if: matrix.name == 'windows'
         run: sudo apt-get update && sudo apt-get install -y g++-mingw-w64-x86-64-posix
-      - if: matrix.name == 'web'
-        run: |
-          git clone --depth 1 https://github.com/emscripten-core/emsdk "$RUNNER_TEMP/emsdk"
-          cd "$RUNNER_TEMP/emsdk" && ./emsdk install $EMSDK && ./emsdk activate $EMSDK
-          echo "$PWD" >> "$GITHUB_PATH"; echo "$PWD/upstream/emscripten" >> "$GITHUB_PATH"; echo "EM_CONFIG=$PWD/.emscripten" >> "$GITHUB_ENV"
       - if: matrix.name == 'android'
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;$NDK" > /dev/null
@@ -153,8 +146,8 @@ jobs:
           fi
       - name: Export
         run: |
-          mkdir -p build/{web,linux,windows,android}
-          for p in Web:web/index.html Linux:linux/felony-atlas.x86_64 Windows:windows/felony-atlas.exe; do
+          mkdir -p build/{linux,windows,android}
+          for p in Linux:linux/felony-atlas.x86_64 Windows:windows/felony-atlas.exe; do
             ./godot-bin --headless --path godot --export-release "${p%%:*}" "../build/${p#*:}"; test -s "build/${p#*:}"
           done
           # The exported game starts and loads a city.
@@ -167,24 +160,11 @@ jobs:
           "$tools/aapt2" dump badging build/android/felony-atlas.apk | grep -E "^package|[sS]dkVersion|native-code|debuggable" | tee badging.txt
           ! grep -q debuggable badging.txt
           unzip -l build/android/felony-atlas.apk | grep libosmcore
-          touch build/web/.nojekyll
-      - name: Play the web build
-        run: |
-          cd tools && npm install --no-save playwright && npx playwright install --with-deps chromium && cd ..
-          node tools/web-smoke.mjs build/web desktop.png
-          node tools/web-smoke.mjs build/web phone.png --phone
-          node tools/web-smoke.mjs build/web made.png --make
-      - if: always()
-        uses: actions/upload-artifact@v4
-        with: { name: screenshots, path: '*.png', if-no-files-found: ignore }
       - run: |
-          mkdir out && for d in web linux windows; do (cd build/$d && zip -qr ../../out/felony-atlas-$d.zip .); done
+          mkdir out && for d in linux windows; do (cd build/$d && zip -qr ../../out/felony-atlas-$d.zip .); done
           cp build/android/felony-atlas.apk out/
       - uses: actions/upload-artifact@v4
         with: { name: game, path: out }
-      - if: startsWith(github.ref, 'refs/tags/v')
-        uses: actions/upload-pages-artifact@v3
-        with: { path: build/web }
 
   # The exported game starts on a real Windows and loads a city, from a folder with a space and an umlaut.
   windows:
@@ -298,13 +278,3 @@ jobs:
           mkdir "$name" && unzip -q out/felony-atlas-windows.zip -d "$name" && zip -qr "$name.zip" "$name"
           printf '%s\n' "For 64-bit PCs with Windows 10 or 11 and a graphics card that has Vulkan or DirectX 12. Unpack \`$name.zip\` and start \`felony-atlas.exe\`; keep the files together. Worlds are stored in your user folder, so a new version finds them again." "" "The program is not signed, so Windows may warn at the first start: More info > Run anyway." "" "Map data (C) OpenStreetMap contributors, ODbL. SHA-256: \`$(sha256sum "$name.zip" | cut -d' ' -f1)\`" > notes.md
           gh release create "$TAG" "$name.zip" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Felony Atlas $v for Windows" --notes-file notes.md
-
-  pages:
-    if: startsWith(github.ref, 'refs/tags/v')
-    needs: export
-    runs-on: ubuntu-24.04
-    permissions: { pages: write, id-token: write }
-    environment: { name: github-pages, url: '${{ steps.d.outputs.page_url }}' }
-    steps:
-      - id: d
-        uses: actions/deploy-pages@v4

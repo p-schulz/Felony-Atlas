@@ -10,7 +10,7 @@ const SIZES: Array[int] = [100, 90, 80, 70, 60, 50]
 const LOOK := { "shade": 170, "contrast": 100, "saturation": 100 }
 const RANGES := { "contrast": [50, 160], "saturation": [0, 200], "shade": [50, 300], "pitch": [10, 85] }   # sliders, in steps of 10 (pitch: 5)
 
-var light: bool = OS.has_feature("mobile") or OS.has_feature("web")
+var light: bool = OS.has_feature("mobile")
 var touch: bool = OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios")
 var values := {
 	"map": "stuttgart-small" if light else "stuttgart",
