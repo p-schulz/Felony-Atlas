@@ -32,7 +32,9 @@ var _cross := 0.3                  # the crosshair's height on the screen while 
 var cam_h := 40.0
 var pad := Gamepad.new()
 var coasting: Array[Dictionary] = []
-const TILT := 0.98                 # radians, the tilted view
+var pitch := deg_to_rad(Settings.get_value("pitch"))      # the tilted view, radians below the horizon
+var _pitched := 0.0                # seconds until a new angle is kept
+var _free := 0.0                   # seconds the camera stays where it was turned by hand
 const STEEP := 1.565               # as good as straight down
 const SAVE_EVERY := 30.0           # seconds
 var _save_in := SAVE_EVERY
@@ -251,6 +253,7 @@ func start(options := {}) -> void:
 	world.doy = XMAS_DOY if s.get_value("xmas") else Daylight.today()
 	world.set_shadows(s.get_value("shadows"))
 	world.set_lights(s.get_value("lighting"))
+	world.set_outline(s.get_value("outline"))
 	world.weather = Weather.new()
 	world.weather.rng.seed = options.get("seed", randi())
 	world.weather.set_preset("cycle" if s.get_value("xmas") else s.get_value("weather"))
@@ -271,7 +274,7 @@ func start(options := {}) -> void:
 	var seed_: int = options.get("seed", 0)
 	if seed_: Game.rng.seed = seed_
 	else: Game.rng.randomize()
-	Game.size = s.get_value("size") / 100.0
+	Game.size = s.get_value("size") / 100.0; Game.fit_houses()
 	view.view.set_size(Game.size)
 	Game.traffic = OsmTraffic.new()
 	var stands := PackedFloat64Array()
@@ -317,6 +320,9 @@ func start(options := {}) -> void:
 	Game.weapons.scatter()
 	Game.classic = Classic.new()
 	Game.medics = Medics.new()
+	Game.blaze = Blaze.new(); Game.brigade = Brigade.new()
+	if Game.world.herbs: Game.world.herbs.renew()
+	if Game.world.plants: Game.world.plants.renew()
 	Game.classic.respawned.connect(func() -> void: if Game.jobs.job.get("kind", "") == "story": Game.jobs.fail("You were stopped."))
 	Game.classic.respawned.connect(func() -> void: Game.beat.end())
 	Game.classic.respawned.connect(spawn_car_near)
@@ -401,7 +407,7 @@ func _input(e: InputEvent) -> void:
 		_touched = Time.get_ticks_msec()
 		if e is InputEventScreenTouch: _finger = e.pressed; _enable_touch()
 	elif Game.touch and not Settings.touch and _hands_back(e): _disable_touch()
-	if e is InputEventScreenTouch: pass
+	if e is InputEventScreenTouch: pad.active = false
 	elif e is InputEventKey or e is InputEventMouseButton:
 		if e.device != InputEvent.DEVICE_ID_EMULATION: pad.active = false
 	if e is InputEventMouseMotion and e.relative != Vector2.ZERO:
@@ -417,8 +423,10 @@ func _unhandled_input(e: InputEvent) -> void:
 	if e is InputEventMouseButton and e.pressed:
 		if OS.has_feature("web") and mouse_turns(): Input.mouse_mode = Input.MOUSE_MODE_CAPTURED        # browsers allow it on a click only
 		match e.button_index:
-			MOUSE_BUTTON_WHEEL_UP: _zoom(1.0 / 1.1)
-			MOUSE_BUTTON_WHEEL_DOWN: _zoom(1.1)
+			MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN:
+				var up: bool = e.button_index == MOUSE_BUTTON_WHEEL_UP
+				if e.alt_pressed: _tip(-0.05 if up else 0.05)
+				else: _zoom(1.0 / 1.1 if up else 1.1)
 			MOUSE_BUTTON_MIDDLE: _action("weapon_next")
 			MOUSE_BUTTON_LEFT: if aim_on(): _aim_firing = true
 	elif e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT: _aim_firing = false
@@ -446,6 +454,11 @@ func _escape() -> void:
 func _fullscreen() -> void:
 	var w := get_window()
 	w.mode = Window.MODE_WINDOWED if w.mode == Window.MODE_FULLSCREEN else Window.MODE_FULLSCREEN
+## Steeper (positive) or flatter; kept once it rests.
+func _tip(by: float) -> void:
+	if not tilt or by == 0.0: return
+	pitch = clampf(pitch + by, deg_to_rad(Settings.RANGES.pitch[0]), deg_to_rad(Settings.RANGES.pitch[1]))
+	_pitched = 0.8
 func _zoom(f: float) -> void: zoom = clampf(zoom * f, ZOOM_MIN, ZOOM_MAX)
 
 ## A cheat: whatever is in front of the horn is somewhere else a moment later.
@@ -522,11 +535,13 @@ func _setting_changed(key: String) -> void:
 		"retro": world.retro = v; world.apply_lighting(); _apply_screen()
 		"glow": world.glow = v; world.apply_lighting(); _apply_screen()
 		"minimap": hud._layout()
+		"outline": world.set_outline(v); Game.fx.loose.set_outline(v)
 		"contrast", "saturation": _apply_screen()
 		"shade": world.apply_lighting()
 		"blood": Game.blood.visible = v
 		"sound": Bus.note.emit("Sound on" if v else "Sound off")
 		"controls": Game.classic.aim = Vector2.INF; Game.classic.turret = 0.0; Bus.note.emit("Controls: mouse aim" if v == "standard" else "Controls: turn and walk")
+		"pitch": if absf(rad_to_deg(pitch) - v) > 0.51: pitch = deg_to_rad(v)
 		"camera": set_camera(v); Bus.note.emit("Camera: turns with you" if v == "follow" else ("Camera: tilted" if v == "tilt" else "Camera: from above"))
 		"time": world.animate_to(world.preset_hour(v), 1.5, true)
 		"weather": if not Settings.get_value("xmas"): world.weather.set_preset(v)
@@ -552,7 +567,7 @@ func aim_on() -> bool: return Game.running and Settings.get_value("controls") ==
 func mouse_turns() -> bool: return tilt and follow and aim_on() and (Game.player.mode == PlayerBody.FOOT or flying())
 func flying() -> bool: return Game.player.car != null and Game.player.car.type == "heli"
 ## Somewhere else at once.
-func snap_camera() -> void: _look = Vector2.ZERO; _camera(0.0)
+func snap_camera() -> void: _free = 0.0; _look = Vector2.ZERO; _camera(0.0)
 func set_camera(mode: String) -> void:
 	tilt = mode != "above"
 	follow = mode == "follow"
@@ -601,8 +616,10 @@ func _turret_toward(at: Vector2, dt: float) -> float:
 func _read_input(dt: float) -> Intent:
 	var p := Game.player
 	var k := Game.classic
-	pad.view_turn = cam_turn; pad.follow = follow and tilt; touch.view_turn = cam_turn
+	pad.view_turn = cam_turn; pad.orbit = tilt; touch.view_turn = cam_turn
 	var from_pad := pad.read(p)
+	if from_pad and Game.touch: _disable_touch()          # until the screen is touched again
+	Game.pad_active = pad.active
 	for a in pad.pressed: _action(a)
 	var std := aim_on()
 	hud.cross = Vector2.INF
@@ -843,6 +860,9 @@ func advance(dt: float, input: Intent) -> void:
 	Game.tunnels.update(dt)
 	k.update(dt)
 	Game.medics.update(dt)
+	Game.blaze.update(dt)
+	Game.brigade.update(dt)
+	if p.mode == PlayerBody.CAR and Game.world.herbs: Game.world.herbs.drive(p.car, p.speed())
 	Game.tumble.check_fall()
 	var dark := false
 	for f: Dictionary in Game.map.take_fallen(): Game.fx.topple(f); Game.feats.note("props"); dark = dark or f.kind == "signal"
@@ -899,7 +919,7 @@ func _draw_agents() -> void:
 	for u in k.police + k.others:
 		if u.car: cars.append(u.car)
 		if u.officer: peds.append(u.officer)
-	for d in k.downed: peds.append(d.ped)
+	for d in k.torches + k.downed: peds.append(d.ped)
 	if Game.trailers.on: cars.append(Game.trailers.on)
 	cars.append_array(Game.below.cars())
 	if p.rides: pass
@@ -929,11 +949,12 @@ func _camera(dt: float) -> void:
 	var at := World.to_godot(x, y, p.h)
 	_turn_camera(dt)
 	if tilt:
-		var a := TILT + _climb
+		var a := pitch + _climb
 		var back := Vector2.from_angle(cam_turn - PI / 2.0) * cos(a)
 		camera.look_at_from_position(at + Vector3(back.x, sin(a), -back.y) * cam_h * 0.987, at, Vector3.UP)
 	else: camera.look_at_from_position(at + Vector3(0, cam_h, 0.01), at, Vector3.FORWARD)
 	if world.plants: world.plants.show_player(World.to_godot(p.x, p.y, p.h + 0.8), true)
+	if world.fronts: world.fronts.show_player(World.to_godot(p.x, p.y, p.h + 0.8), true, cam_h * 0.97 if tilt and Game.map.height(camera.position.x, -camera.position.z, 1e4) > camera.position.y else 0.0)
 	var j := hud.comic.shake * cam_h / 40.0
 	if j > 0.0: camera.position += Vector3(sin(Time.get_ticks_msec() * 0.071), 0.0, cos(Time.get_ticks_msec() * 0.053)) * j
 	world.focus = at
@@ -944,11 +965,17 @@ func _camera(dt: float) -> void:
 	var hh := (cam_h + up) * tan(deg_to_rad(camera.fov / 2.0))
 	var s := get_viewport().get_visible_rect().size
 	var r := Vector2(hh, hh * s.x / maxf(1.0, s.y)).length() * (2.0 if tilt else 1.0) + 25.0
+	if tilt:
+		# To the upper corners of the picture, further away the flatter the view.
+		var low := pitch + _climb
+		var half := deg_to_rad(camera.fov / 2.0)
+		var slant := sin(low) / sin(low - half)
+		r = maxf(r, Vector2(slant * cos(low - half) - cos(low), slant * sin(half) * s.x / maxf(1.0, s.y)).length() * (cam_h + up) + 25.0)
 	view.view.set_cull(x, y, r)
 	Game.tunnels.view(camera.position, hh)
 	var radius: int = Settings.get_value("traffic_radius")
 	if Game.traffic and radius > 0: Game.traffic.set_focus(x, y, radius, r)
-	world.sun.directional_shadow_max_distance = (cam_h + up) * (1.6 if tilt else 1.1) + 25.0
+	world.sun.directional_shadow_max_distance = (cam_h + up) * (1.6 * maxf(1.0, 0.83 / sin(pitch)) if tilt else 1.1) + 25.0
 	world.follow(dt)
 	world.update_lights()
 
@@ -956,23 +983,30 @@ func _camera(dt: float) -> void:
 func _turn_camera(dt: float) -> void:
 	var p := Game.player
 	var on := tilt and follow
+	# By hand: the right stick, a finger on the right half of the screen, or the keys.
+	var by := -(pad.look * 2.8 * dt if pad.active else 0.0) - touch.turned.x * 0.006
+	_tip((-pad.tip * 1.1 * dt if pad.active else 0.0) + touch.turned.y * 0.004 + (float(Input.is_physical_key_pressed(KEY_PAGEDOWN)) - float(Input.is_physical_key_pressed(KEY_PAGEUP))) * 0.8 * dt if not menu.visible else 0.0)
+	touch.turned = Vector2.ZERO
+	_free = 1.6 if by != 0.0 else maxf(0.0, _free - dt)
 	if not on:
-		_turn_to = 0.0
-		cam_turn = lerp_angle(cam_turn, 0.0, minf(1.0, dt * 8.0)) if tilt and absf(cam_turn) > 0.002 else 0.0
+		_turn_to = wrapf(_turn_to + by, -PI, PI) if tilt else 0.0
+		cam_turn = lerp_angle(cam_turn, _turn_to, minf(1.0, dt * (25.0 if _free > 0.0 else 8.0))) if tilt and absf(angle_difference(cam_turn, _turn_to)) > 0.002 else _turn_to
 	elif mouse_turns(): cam_turn = lerp_angle(cam_turn, _turn_to, minf(1.0, dt * 25.0))
 	elif not Game.tumble.active and not Game.classic.frozen():
 		var off := angle_difference(cam_turn + PI / 2.0, p.yaw)
-		if flying() and Settings.get_value("controls") == "standard":
-			if pad.active and pad.look != 0.0: cam_turn -= pad.look * 2.8 * dt
-			elif p.speed() > 3.0: cam_turn += sin(off) * 1.2 * dt
-		elif p.mode == PlayerBody.CAR: cam_turn += off * minf(1.0, dt * 2.5)
+		if _free > 0.0: cam_turn += by
+		elif flying() and Settings.get_value("controls") == "standard":
+			if p.speed() > 3.0: cam_turn += sin(off) * 1.2 * dt
+		elif p.mode == PlayerBody.CAR and not (pad.active and p.speed() < 1.0): cam_turn += off * minf(1.0, dt * 2.5)
 		elif Settings.get_value("controls") != "standard" and not Game.touch and not pad.active: cam_turn += off * minf(1.0, dt * 6.0)
-		elif pad.active and pad.look != 0.0: cam_turn -= pad.look * 2.8 * dt
 		elif p.speed() > 0.3: cam_turn += sin(off) * 1.8 * dt        # a stick: swings round slowly, and not at all when walking toward the camera
 		_turn_to = cam_turn
+	if _pitched > 0.0:
+		_pitched -= dt
+		if _pitched <= 0.0: Settings.put("pitch", roundi(rad_to_deg(pitch)))
 	cam_turn = wrapf(cam_turn, -PI, PI)
 	hud.minimap.turn = cam_turn
-	var want := clampf(_over_roofs() - TILT, 0.0, STEEP - TILT) if on else 0.0
+	var want := clampf(_over_roofs() - pitch, 0.0, STEEP - pitch) if on else 0.0
 	_climb += (want - _climb) * minf(1.0, dt * (7.0 if want > _climb else 2.0)) if on else -_climb
 ## The angle at which the player can be seen over the houses behind them.
 func _over_roofs() -> float:

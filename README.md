@@ -81,6 +81,18 @@ it. The streets, houses, trams and trees are the real ones. It starts in Stuttga
 <td><img src="docs/images/editor.jpg" alt="The mission editor in the menu, with a list of steps"><br>
 <b>A mission editor</b><br>For everyone who thinks they could write this better. Go on, then.</td>
 </tr>
+<tr>
+<td><img src="docs/images/fire.jpg" alt="A meadow with flowering bushes on fire next to a paved path"><br>
+<b>Parks, briefly</b><br>Bushes, ferns and flowers, all of them flammable. So is the lawn. So are most things.</td>
+<td><img src="docs/images/brigade.jpg" alt="A fire engine and its crew spray water at burning grass"><br>
+<b>The fire brigade</b><br>Comes about half the time, with three people and hoses. Nobody asks who started it.</td>
+</tr>
+<tr>
+<td><img src="docs/images/torch.jpg" alt="People on fire run past the player with their arms in the air"><br>
+<b>Poor decisions, visible from afar</b><br>Whoever catches fire screams and runs for five seconds. It has never helped anyone.</td>
+<td><img src="docs/images/postbox.jpg" alt="A yellow post box and a bin beside a bench in Stuttgart"><br>
+<b>The actual post box</b><br>Where it stands in real life. Also bottle banks, parking meters and cigarette machines. None of them survive a van.</td>
+</tr>
 </table>
 
 ### The full list
@@ -114,7 +126,8 @@ Sorted, because the old list wasn't.
 - **Red tiled roofs, stairs to the top, bridges between them.** Over a thousand stairs in Stuttgart alone. Fire safety finally paid off.
 - **Lit windows have rooms behind them.** With tenants who go to bed at some point. You can't go in. It's just nice to know.
 - **Trees with leaves.** And branches. Nine kinds, some in planters. They lose the leaves in autumn if you tell them to.
-- **Breakable street furniture.** Benches, bins, food stands, bus shelters. If it's on the pavement, it's optional.
+- **Breakable street furniture.** Benches, bins, food stands, bus shelters, yellow post boxes, bottle banks, parking meters, that one grey cabinet. Mapped by volunteers, optional to you.
+- **Pavements with kerbstones, footpaths with setts.** Somebody laid every stone in little arcs. You will notice this once and never again.
 - **A city map with navigation.** Press M, click somewhere, and the way there follows the actual streets. In a crime game.
 - **Sights.** The real ones. Photograph them for money. Technically this is education.
 
@@ -224,10 +237,18 @@ Sorted, because the old list wasn't.
 
 - **Car radio.** Five stations, your own music, and a police band that gets more nervous the worse you behave.
 - **Comic words.** With an off switch.
-- **Three cameras.** Straight down, tilted, or tilted and turning with you (F). You can see yourself between tall houses now. So can the police.
+- **Ink outlines.** Every car, person and bin gets a black line. Pairs well with the comic words. There is a switch if you hate it.
+- **Facades with things on them.** Balconies, sills, shutters, awnings, air conditioners. Somebody left a chair out.
+- **Hydrants.** Drive over one and it does exactly what films promised. It also puts out your car, if you park well.
+- **Bushes, ferns, wild flowers.** In parks, meadows and woods. Please do not drive through them. You will drive through them.
+- **Fire that spreads.** Grass, bushes, trees, cars, house fronts. One Molotov is now a landscaping decision. Rain helps.
+- **A fire brigade.** Shows up about half the time. With helmets, hoses and no questions.
+- **People catch fire.** They scream, run five seconds in no useful direction and fall over well done. Stop, drop and roll is not implemented.
+- **Shop signs with the real names.** The kebab place around the corner has its sign. The adverts are for companies that legally do not exist.
+- **Three cameras.** Straight down, tilted, or tilted and turning with you (F). Right stick, a finger or Page Up / Down sets the angle. You can see yourself between tall houses now. So can the police.
 - **Contrast, saturation, shade, glow, retro pixels, blood.** Sliders and switches. Knock yourself out.
-- **Roads too narrow?** Shrink all cars and people to as little as half their size. We don't judge.
-- **Keyboard, mouse, gamepad, touch.** The whole game, menus included.
+- **Roads too narrow?** Shrink all cars and people to as little as half their size. The houses add floors to match. We don't judge.
+- **Keyboard, mouse, gamepad, touch.** The whole game, menus included. Gamepads on Android too, so your handheld may finally have a purpose.
 - **English and German.** Es gibt keine Ausrede.
 
 ## The story
@@ -251,13 +272,16 @@ the phone stops ringing. This is considered realistic.
 | Jump, handbrake | Space | Jump, Brake |
 | Helicopter up, down | Space, Shift | Up, Down |
 | Choose a weapon | 1 to 0 | Arms |
+| Camera: tilt it, turn it with you | T, F | 3D |
+| Camera angle | Page Up / Down, Alt + wheel | Drag on the right |
 | City map | M | Map |
 | Work: taxi, ambulance, police, fire | Caps Lock | Work |
 | Call the sleigh, on foot | Caps Lock | Sleigh |
 | Radio, horn | I, H | Radio, Horn |
 | Menu | Escape | Menu |
 
-Gamepads work too. The full list is in the game under Controls, where nobody will look.
+**Gamepad:** left stick walks and steers, right stick turns and tilts the camera (from above it aims), RT fires or accelerates, LT
+aims or brakes, Y gets you into cars. Works on Android handhelds as well, in theory: tell us how it went. The full list is in the game under Controls, where nobody will look.
 
 ## Play it
 
@@ -295,7 +319,8 @@ Yes. Start with [building and testing](docs/building.md) and [where things stand
 ## Credits
 
 Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL. They did the hard part. Elevation
-from Terrain Tiles on AWS Open Data. Made with [Godot](https://godotengine.org). Fonts: Press Start 2P and Bangers, SIL Open
-Font License. Felony Atlas grew out of the browser prototype [osm_web-view](https://github.com/p-schulz/osm_web-view).
+from Terrain Tiles on AWS Open Data. Made with [Godot](https://godotengine.org). Fonts: Press Start 2P,
+Bangers, Oswald, Pacifico, Lobster, Righteous, Playfair Display, Alfa Slab One and Bebas Neue, SIL Open Font License;
+Special Elite, Apache 2.0. Pictograms on shop signs from [Material Design Icons](https://pictogrammers.com), Apache 2.0. Felony Atlas grew out of the browser prototype [osm_web-view](https://github.com/p-schulz/osm_web-view).
 
 Work of fiction. Please return the cars.

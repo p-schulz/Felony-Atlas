@@ -42,6 +42,9 @@ var clock := 0.0                   # for shaders, wraps
 
 var _tiles := Node3D.new()
 var plants: Plants
+var shops: ShopSigns
+var fronts: Fronts
+var herbs: Undergrowth
 var _broken := {}                  # lamps that were run over
 var _tween := { }
 var _key := ""
@@ -161,6 +164,10 @@ func load_map(file: String, at := Vector2.ZERO) -> bool:
 	if plants == null: plants = Plants.new(mats); add_child(plants)
 	plants.build(objects.get("trees", []), map.take_shrubs(), map.take_planters())
 	_hang_wires(map.take_overhead())
+	if shops == null: shops = ShopSigns.new(mats); add_child(shops)
+	if fronts == null: fronts = Fronts.new(mats); add_child(fronts)
+	if herbs == null: herbs = Undergrowth.new(plants); add_child(herbs)
+	shops.build(map.signs(), city.get("shops", []))
 	progress.emit("Lights and signs", 0.9)
 	await get_tree().process_frame
 	_build_lamps()
@@ -252,6 +259,7 @@ func _stream(dt: float) -> void:
 	var threads := OS.has_feature("threads")
 	var most := maxi(1, OS.get_processor_count() / 2) if threads else 1
 	var best: Array[Vector2] = []  # distance, tile
+	if Materials.outline: for i: int in _nodes: _line_tile(i)
 	for i in _boxes.size():
 		if _state[i] == COMING: continue
 		var d := _far_to(i, at)
@@ -334,6 +342,8 @@ func _bring(to: Dictionary, key: String, v: Variant) -> void: _got_lock.lock(); 
 static func _texture(img: Image) -> Texture2D: return ImageTexture.create_from_image(img) if img else null
 ## Waits for what the other threads are doing.
 func _settle() -> void:
+	if fronts: fronts.clear()
+	if herbs: herbs.clear()
 	for i: int in _loads: WorkerThreadPool.wait_for_task_completion(_loads[i])
 	_loads.clear()
 	if _track_task >= 0: WorkerThreadPool.wait_for_task_completion(_track_task); _track_task = -1
@@ -387,7 +397,7 @@ func _build_lamps() -> void:
 		_neon_pool = _pool(n, Color.WHITE, 3, 0.05)
 		for i in n:
 			_neon_pool.multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3(7, 1, 7)), to_godot(neon[i * 4], neon[i * 4 + 1], neon[i * 4 + 2] + 0.25)))
-			_neon_pool.multimesh.set_instance_color(i, mats.neon_colors[int(neon[i * 4 + 3]) % mats.neon_colors.size()])
+			_neon_pool.multimesh.set_instance_color(i, shops.light_of(neon[i * 4], neon[i * 4 + 1], mats.neon_colors[int(neon[i * 4 + 3]) % mats.neon_colors.size()]))
 	if weather.xmas: _build_tree_lights()
 
 ## Christmas lights: coloured bulbs on a spiral round the crowns of street trees.
@@ -466,6 +476,9 @@ func step(dt: float) -> void:
 	rs.global_shader_parameter_set("wx_snow", weather.cover)
 	rs.global_shader_parameter_set("wx_time", clock)
 	_update_drops()
+	if shops: shops.step(dt, focus)
+	if fronts and map: fronts.step(dt, map, _nodes, func(i: int) -> float: return _far_to(i, Vector2(focus.x, -focus.z)))
+	if herbs and map: herbs.step(dt, map, _nodes, func(i: int) -> float: return _far_to(i, Vector2(focus.x, -focus.z)))
 	if _lamp_pool: (_lamp_pool.material_override as ShaderMaterial).set_shader_parameter("strength", minf(1.0, night * 0.95 * (1.0 + 0.7 * weather.wet)))
 	if _neon_pool: (_neon_pool.material_override as ShaderMaterial).set_shader_parameter("strength", minf(1.0, night * 0.6 * (1.0 + 0.7 * weather.wet)))
 
@@ -551,6 +564,14 @@ func set_shadows(on: bool) -> void:
 	lights.shadows = on
 	_key = ""
 	apply_lighting()
+## Ink lines around things. The tiles near the view are drawn once more for them.
+func set_outline(on: bool) -> void:
+	Materials.set_outline(on)
+	for i: int in _nodes: _line_tile(i)
+func _line_tile(i: int) -> void:
+	var on := Materials.outline and _far_to(i, Vector2(focus.x, -focus.z)) < 140.0
+	for o: MeshInstance3D in _nodes[i]:
+		if o.name.begins_with("cast") and (o.material_overlay != null) != on: o.material_overlay = mats.city_line() if on else null
 ## The sign of a food stand that is gone lights nothing any more.
 func neon_off(x: float, y: float) -> void:
 	var neon: Array = objects.get("neon", [])

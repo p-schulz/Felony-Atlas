@@ -26,6 +26,8 @@ var _beds := {}                    # name -> AudioStreamPlayer: rain, birds ...
 var _voices: Array[Voice] = []     # vehicles and trains around
 var _own_nodes := {}
 var _phone := AudioStreamPlayer3D.new()
+var _jet := AudioStreamPlayer3D.new()      # the nearest broken hydrant
+var _blaze := AudioStreamPlayer3D.new()    # the nearest fire that spreads
 var _scan := 0.0
 var _rev := 0.3                    # of the player's engine, 0 .. 1
 var _speed := 0.0
@@ -42,7 +44,7 @@ var _master := 0.0
 static func loops() -> Array[String]: return ["engine_car", "engine_diesel", "engine_tank", "rotor", "water", "roll", "skid", "siren_hilo", "siren_wail", "rail", "tram", "fire", "rain", "wind", "city", "birds", "crickets", "phone", "sleigh"]
 static func names() -> Array[String]:
 	return loops() + (["step_1", "step_2", "step_3", "step_snow", "land", "door_open", "door_shut", "starter", "shot", "smg", "rifle", "shotgun", "launch", "flame", "swing", "punch", "glass", "pickup", "cannon", "explosion", "crash_1", "crash_2", "crash_3", "pole",
-		"hit_metal", "splash", "oar", "body", "horn_car", "horn_big", "tram_bell", "sleigh_bells", "bark", "flutter", "shutter", "paper", "thunder", "menu_move", "menu_ok", "menu_back", "type", "click", "good", "bad", "title"] as Array[String])
+		"hit_metal", "splash", "oar", "body", "horn_car", "horn_big", "tram_bell", "sleigh_bells", "bark", "scream", "flutter", "shutter", "paper", "thunder", "menu_move", "menu_ok", "menu_back", "type", "click", "good", "bad", "title"] as Array[String])
 
 func _ready() -> void:
 	for n: String in ["World", "Interface"]:
@@ -64,7 +66,7 @@ func _ready() -> void:
 	for n: String in ["engine", "roll", "skid", "siren", "fire"]:
 		var p := AudioStreamPlayer.new()
 		p.bus = "World"; add_child(p); _own_nodes[n] = p
-	_place(_phone); _phone.stream = _streams.get("phone")
+	_place(_jet); _place(_blaze); _place(_phone); _phone.stream = _streams.get("phone")
 	Bus.banner.connect(func(_t: String, _s: String, kind: String) -> void: ui({ "good": "good", "bad": "bad", "wasted": "bad", "busted": "bad" }.get(kind, "title"), -6.0))
 	Settings.changed.connect(func(key: String) -> void: if key == "sound" or key == "volume": _volume(); if Settings.get_value("sound"): ui("click", -8.0))
 	_volume()
@@ -126,7 +128,7 @@ func stop() -> void:
 	for v in _voices: v.node.stop(); v.car = null; v.name = ""
 	for p in _shots: p.stop()
 	for p: AudioStreamPlayer in _beds.values() + _own_nodes.values(): p.stop()
-	_phone.stop()
+	_phone.stop(); _jet.stop(); _blaze.stop()
 	_wait.clear(); _hit_at.clear(); _bell_at.clear()
 	_speed = 0.0; _honk_at = -9.0; _scan = 0.0
 func _process(_dt: float) -> void:
@@ -142,6 +144,12 @@ static func revs(type: String, v: float) -> float:
 		if v <= top: return clampf((0.12 if from == 0.0 else 0.38) + (v - from) / (top - from) * (0.75 if from == 0.0 else 0.5), 0.0, 1.0)
 		from = top
 	return 1.0
+func flow(at: Vector3, force: float) -> void:
+	if force > 0.0: _jet.position = World.to_godot(at.x, at.y, at.z + 1.0)
+	_loop(_jet, _streams.get("water"), -80.0 if force <= 0.0 else -4.0 + _db(force), 1.35)
+func crackle(at: Vector3, force: float) -> void:
+	if force > 0.0: _blaze.position = World.to_godot(at.x, at.y, at.z + 0.5)
+	_loop(_blaze, _streams.get("fire"), -80.0 if force <= 0.0 else -2.0 + _db(force), 0.95)
 static func _loop(p: Node, stream: AudioStream, db: float, pitch := 1.0) -> void:
 	if db < -55.0 or stream == null:
 		if p.playing: p.stop()
@@ -226,7 +234,7 @@ func _assign(p: PlayerBody) -> void:
 		if c.car.siren: want.append([_dist(p, c.car) - 200.0, _siren(), c.car])
 		want.append([_dist(p, c.car) - 10.0, "engine_car", c.car])
 	if Game.helis.hunter: want.append([_dist(p, Game.helis.hunter.car) - 260.0, "rotor", Game.helis.hunter.car])
-	for m in Game.medics.teams: if m.van.car.siren and m.phase == "drive": want.append([_dist(p, m.van.car) - 150.0, _siren(), m.van.car])
+	for m in Game.medics.teams + Game.brigade.teams: if m.van.car.siren and m.phase == "drive": want.append([_dist(p, m.van.car) - 150.0, _siren(), m.van.car])
 	for c in Game.classic.burning + Game.classic.smoking: if c != p.car: want.append([_dist(p, c) - 40.0, "fire", c])
 	if Game.traffic:
 		for c: CarBody in Game.traffic.vehicles_near(p.x, p.y, 60.0): if c.type != "bicycle": want.append([_dist(p, c), engine_of(c.type), c])

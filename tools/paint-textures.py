@@ -5,22 +5,30 @@ Compiles and runs tools/paint/paint.cpp (needs g++ or clang++ and Pillow) and wr
 godot/assets/textures/
   fine.webp, mid.webp            sheets of 1024 and 512 px layers, colour plus height in alpha
   fine_half.webp, mid_half.webp  the same at half the size (phones, browsers, TEXTURES: PLAIN)
+  macro.png                      patches, stains, grit and flaking over large areas, one per channel
   surfaces.json                  what each painted material is made of (read by materials.gd)
 Props and decals come from the web edition's painters (tools/bake-textures.mjs, which leaves
-them in tools/paint/props.webp); they become the last layers of the mid sheet.
+them in tools/paint/props.webp); they become the last layers of the mid sheet. The posters of
+tools/make-ads.mjs become the last ones of the fine sheet.
 """
 import json, os, shutil, subprocess, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+import numpy as np
 from PIL import Image
 
 HERE = Path(__file__).resolve().parent
 OUT = HERE.parent / "godot/assets/textures"
 Image.MAX_IMAGE_PIXELS = None
-PLAIN, GROUND, FACADE, ROOF, TILES, LEAVES, WATER, PROP, LOOSE = range(9)
+PLAIN, GROUND, FACADE, ROOF, TILES, LEAVES, WATER, PROP, LOOSE, POSTER = range(10)
 
 
 def two(n): return [n + "_a", n + "_b"]
+def even(ch):
+    """The same picture with all brightnesses equally common: thresholds in the shader are shares."""
+    order = np.argsort(np.asarray(ch, np.float32).ravel() + np.random.default_rng(1).random(ch.width * ch.height), kind="stable")
+    v = np.empty(order.size, np.uint8); v[order] = np.arange(order.size) * 256 // order.size
+    return Image.fromarray(v.reshape(ch.height, ch.width))
 
 
 HOUSE = ["ground_house", "ground_shop_a", "ground_shop_b"]
@@ -39,7 +47,12 @@ RECIPES = {
     "sidewalk_residential": (GROUND, two("walk_block"), "#868a7a", 0.010, 0.25),
     "sidewalk_industrial": (GROUND, two("walk_plate"), "#888783", 0.012, 0.25),
     "curb": (PLAIN, ["granite"], "#b9b7b2", 0.006, 0.1),
+    "curbstone": (PLAIN, ["kerb"], "#b3b0a9", 0.010, 0.25),
+    "edging": (PLAIN, ["edging"], "#9d9a94", 0.010, 0.25),
+    "ad_poster": (POSTER, ["ad_4", "ad_5", "ad_6"], None, 0, 0),
+    "ad_board": (POSTER, ["ad_0", "ad_1", "ad_2", "ad_3"], None, 0, 0),
     "path_paved": (PLAIN, ["pavers"], "#978c84", 0.012, 0.25),
+    "footpath": (PLAIN, ["arcs"], "#a5a29b", 0.022, 0.25),
     "path_unpaved": (PLAIN, ["gravel"], "#a08b69", 0.02, 0.35),
     "cycleway": (LOOSE, two("road"), "#8a4a43", 0.008, 0.2),
     "bus_lane": (LOOSE, two("road"), "#7a3c34", 0.008, 0.2),
@@ -105,16 +118,30 @@ def main():
         rows = [r.split() for r in subprocess.run([exe, tmp], check=True, capture_output=True, text=True).stdout.splitlines()]
         info, sheets = {}, {"fine": [], "mid": []}
         for name, size, r, g, b, tile in rows:
+            if name == "macro":
+                m = Image.frombytes("RGBA", (int(size),) * 2, (Path(tmp) / "macro.raw").read_bytes())
+                Image.merge("RGBA", [even(c) for c in m.split()]).save(OUT / "macro.png", optimize=True)
+                continue
             sheet = "fine" if size == "1024" else "mid"
             info[name] = (sheet, len(sheets[sheet]), [float(r), float(g), float(b)], float(tile))
             sheets[sheet].append(Image.frombytes("RGBA", (int(size),) * 2, (Path(tmp) / (name + ".raw")).read_bytes()))
+    ads = Image.open(HERE / "paint/ads.png").convert("RGB")
+    for k in range(7):
+        t = ads.crop((k % 4 * 1024, k // 4 * 1024, k % 4 * 1024 + 1024, k // 4 * 1024 + 1024)); t.putalpha(140)
+        info[f"ad_{k}"] = ("fine", len(sheets["fine"]), [1, 1, 1], 1.0); sheets["fine"].append(t)
     first_prop = len(sheets["mid"])
     P = Image.open(props).convert("RGBA")
     for k in range(P.width // 512 * (P.height // 512)):
         sheets["mid"].append(P.crop((k % 8 * 512, k // 8 * 512, k % 8 * 512 + 512, k // 8 * 512 + 512)))
 
+    # The fronts of the street furniture, tools/make-street.mjs; materials.json knows them as layers 48 and up.
+    assert len(sheets["mid"]) - first_prop == 48
+    street = Image.open(HERE / "paint/street.png").convert("RGBA")
+    for k in range(7):
+        t = street.crop((k % 4 * 512, k // 4 * 512, k % 4 * 512 + 512, k // 4 * 512 + 512)); t.putalpha(140); sheets["mid"].append(t)
+
     jobs = []
-    for name, cols, rows_, size in (("fine", 8, 8, 1024), ("mid", 8, 12, 512)):
+    for name, cols, rows_, size in (("fine", 8, 9, 1024), ("mid", 8, 12, 512)):
         assert len(sheets[name]) <= cols * rows_, (name, len(sheets[name]))
         for suffix, s in (("", size), ("_half", size // 2)):
             jobs.append((name + suffix, sheets[name], cols, rows_, s))

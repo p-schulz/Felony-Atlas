@@ -27,6 +27,7 @@ const WORDS := {
 	"shotgun": [["BA-BLAM!", "CHOOM!"], 46, ORANGE, PAPER, 0.8, 1.0],
 	"launch": [["FWOOOSH!"], 40, Color.TRANSPARENT, ORANGE, 0.8, 1.0],
 	"flame": [["FWOOOM!"], 38, Color.TRANSPARENT, ORANGE, 2.0, 1.0],
+	"scream": [["AAAARGH!", "AAAIEEE!", "HOT! HOT!"], 40, Color.TRANSPARENT, ORANGE, 0.8, 0.8],
 	"bark": [["WOOF!", "WUFF!", "GRRR!"], 30, Color.TRANSPARENT, Color("ffe08a"), 1.2, 0.8],
 	"glass": [["KRISH!", "TINKLE!"], 32, Color.TRANSPARENT, Color("a8e4ff"), 0.8, 1.0],
 	"pole": [["KLONK!", "CLANG!"], 38, BLUE, PAPER, 0.6, 1.0],

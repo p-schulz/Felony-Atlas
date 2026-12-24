@@ -315,13 +315,22 @@ void AgentView::dress(const Person &p, const V3 *at, const V3 *sole, const V3 &f
 	const Rgb one = hex(p.ride ? 0xff0000 : 0xdc143c);        // riders are a class of their own
 	const uint32_t h = looks_of(p);
 	// The player always wears the orange jacket, officers uniform and cap.
-	const bool you = p.id == -1, uniform = p.id < 0 && p.shirt_hex == 0x22345e, claus = santa(p);
-	const int top = claus ? 6 : you || uniform ? 5 : h % 8, legs = you || claus ? 0 : (h >> 8) % 8, face = claus ? 4 : you ? 1 : (uniform ? 6 : (h >> 16) % 8);
+	const bool you = p.id == -1, uniform = p.id < 0 && p.shirt_hex == 0x22345e, claus = santa(p), fireman = p.id < 0 && p.shirt_hex == 0x2a2c33;
+	const int top = claus || fireman ? 6 : you || uniform ? 5 : h % 8, legs = you || claus || fireman ? 0 : (h >> 8) % 8, face = claus || fireman ? 4 : you ? 1 : (uniform ? 6 : (h >> 16) % 8);
 	static const uint32_t HAIR[] = { 0x2a1d14, 0x6b4426, 0xc9a15a, 0x9c9a96, 0, 0x121212, 0x2e4f86, 0x7a3a1c }, BAGS[] = { 0x3b2a1e, 0x1d1f24, 0x8a2f2f, 0xc9b48a }, BROLLY[] = { 0x16181c, 0x20304e, 0x7a1f24, 0x3c5a48, 0xc8b23a, 0x5a5d63 };
-	auto col = [&](uint32_t c) { return semantic ? one : hex(c); };
+	// Who burnt is black, whatever they wore.
+	const float soot = semantic ? 0.f : float(std::min(1.0, std::max(0.0, p.burnt)));
+	auto col = [&](uint32_t c) {
+		if (semantic) return one;
+		Rgb q = hex(c);
+		const Rgb coal = hex(0x15110f);
+		for (int i = 0; i < 3; i++) q.c[i] += (coal.c[i] - q.c[i]) * soot;
+		return q;
+	};
 	Rgb hair = col(HAIR[face]), trousers = col(pick(TROUSERS, p.id));
 	if (uniform) { hair = col(0x22345e); trousers = col(0x1b2233); }
 	if (claus) trousers = col(0xb3141a);
+	if (fireman) trousers = col(0x24262c);
 	const Rgb shirt = col(claus ? 0xb3141a : p.shirt_hex >= 0 ? uint32_t(p.shirt_hex) : pick(SHIRTS, p.shirt)), skin = col(pick(SKIN, p.id));
 	const float vt[4] = { float(top), 0, 0, p.id <= -6000 ? 1.f : 0.f }, vl[4] = { float(legs), 0, 0, 0 }, vf[4] = { float(face), 0, 0, 0 };
 	// Build: slim to broad; what is short-sleeved, who wears a skirt.
@@ -330,7 +339,8 @@ void AgentView::dress(const Person &p, const V3 *at, const V3 *sole, const V3 &f
 	auto put = [&](Pool pool, const Rgb &c, const V3 &o, const V3 &f, const V3 &u, const V3 &r, double sx, double sy, double sz, const float *var) {
 		const V3 q = foot + (o - foot) * p.scale;
 		sx *= k; sy *= k; sz *= k;
-		push(pool, { { float(f.x * sx), float(u.x * sy), float(r.x * sz), float(q.x), float(f.z * sx), float(u.z * sy), float(r.z * sz), float(q.z), float(-f.y * sx), float(-u.y * sy), float(-r.y * sz), float(-q.y) } }, c.c, 1, var);
+		const float own[4] = { var ? var[0] : 0.f, 0, soot, var ? var[3] : 0.f };
+		push(pool, { { float(f.x * sx), float(u.x * sy), float(r.x * sz), float(q.x), float(f.z * sx), float(u.z * sy), float(r.z * sz), float(q.z), float(-f.y * sx), float(-u.y * sy), float(-r.y * sz), float(-q.y) } }, c.c, 1, own);
 	};
 	const V3 sh = (at[SHOULDER_L] + at[SHOULDER_R]) * 0.5, hp = (at[HIP_L] + at[HIP_R]) * 0.5, up = (sh - hp).unit();
 	V3 right = at[SHOULDER_R] - at[SHOULDER_L];
@@ -362,6 +372,17 @@ void AgentView::dress(const Person &p, const V3 *at, const V3 *sole, const V3 &f
 		put(P_BALL, col(0xd8a422), hp + up * (0.13 * z) + fwd * (0.235 * z), fwd, up, right, 0.03, 0.085, 0.09, nullptr);
 		put(P_BALL, fur, hp - up * (0.03 * z), fwd, up, right, 0.33, 0.09, 0.42, nullptr);
 	}
+	if (fireman) {
+		// Helmet with a brim and a neck guard, bright bands on the coat, an air bottle.
+		const Rgb shell = col(0xd8dc3a), band = col(0xe6e04a), grey = col(0xc4c8c8);
+		const double z = p.size;
+		put(P_BALL, shell, head + nod * (0.05 * z), hf, nod, hr, 0.3, 0.27, 0.27, nullptr);
+		put(P_BALL, shell, head + (nod * 0.05 - hf * 0.03) * z, hf, nod, hr, 0.37, 0.05, 0.31, nullptr);
+		put(P_BALL, col(0x1a1c20), head + (nod * -0.05 - hf * 0.08) * z, hf, nod, hr, 0.17, 0.2, 0.24, nullptr);
+		put(P_BALL, band, hp + (sh - hp) * 0.62, fwd, up, right, 0.285 * deep, 0.07, 0.455 * wide, nullptr);
+		put(P_BALL, grey, hp + (sh - hp) * 0.18, fwd, up, right, 0.29 * deep, 0.06, 0.45 * wide, nullptr);
+		put(P_BALL, col(0xb8a21e), hp + (sh - hp) * 0.55 - fwd * (0.17 * z), fwd, up, right, 0.16, 0.5, 0.16, nullptr);
+	}
 	put(P_BALL, skin, sh + (head - sh) * 0.38, ahead, neck, right, 0.115, 0.2, 0.11, nullptr);
 	put(P_SKIN, skin, head, hf, nod, hr, 0.205, 0.255, 0.172, vf);
 	// Whoever rides a motorcycle wears a helmet, except you.
@@ -390,7 +411,7 @@ void AgentView::dress(const Person &p, const V3 *at, const V3 *sole, const V3 &f
 		}
 	}
 	// A coat reaches the knees, a skirt too.
-	if ((top == 6 && !claus) || skirt) {
+	if ((top == 6 && !claus && !fireman) || skirt) {
 		const V3 kn = (at[KNEE_L] + at[KNEE_R]) * 0.5, d = hp + up * (0.1 * p.size) - kn, u = d.unit();
 		const double spread = std::max(1.0, (std::fabs((at[KNEE_L] - at[KNEE_R]).dot(fwd)) / p.size + 0.24) / 0.27);
 		V3 r = (right - u * right.dot(u)).unit();

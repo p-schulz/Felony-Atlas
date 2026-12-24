@@ -5,6 +5,7 @@
 #include <map>
 #include <memory>
 #include "model.h"
+#include <unordered_set>
 
 namespace osmcore::gen {
 
@@ -59,7 +60,7 @@ struct RoofPath { std::string kind; Pts path; double top = 0; };
 struct ParkedCar { double x, y, h, yaw; bool van; double L, W, H; uint32_t colour; };
 struct Spot { double x, y, r; };                // a circle to keep clear
 
-struct ShopSign { double x, y; std::string word, name, hours; };
+struct ShopSign { double x, y; std::string word, name, hours; double room = 0; };     // room: how wide its sign may get
 using Hours = std::array<std::vector<std::array<int, 2>>, 7>;      // from, to in minutes, Monday first
 
 struct Objects {
@@ -87,6 +88,7 @@ struct Gen {
 	std::function<bool(double, double, V2 &)> road_near;
 	std::shared_ptr<struct StairPlaces> stairs;
 	std::shared_ptr<struct OldTown> old_town;
+	std::unordered_set<const Footprint *> walled;       // houses with walls that stand on the ground
 	std::shared_ptr<class Masonry> masonry;
 	std::vector<Tri> plaza;                     // triangles of pedestrian squares
 	Ground ground;
@@ -257,6 +259,14 @@ struct Places {
 	bool carriageway(double x, double y, Hit &best);
 	bool to_curb(double &x, double &y, double gap = 0.6);
 };
+inline std::vector<double> heights(const Pts &P, double dh = 0) { std::vector<double> h; for (const Pt &q : P) h.push_back(q.h + dh); return h; }
+void kerb(MeshSet &ms, const Pts &edge, double hc, int side, int f, double foot = 0, bool closed = false);
+void edging(MeshSet &ms, const Pts &edge, int side, int f, bool closed = false);
+void hydrant(MeshSet &ms, const char *group, double x, double y, double h, int f);
+void poster(MeshSet &ms, const char *group, const char *mat, double x, double y, V2 n, double W, double z0, double z1, int f, int at = 0);
+const char *street_object_kind(const Tags &t);       // street_objects.cpp; null: none
+double street_object(Gen &g, std::string_view kind, double x, double y, double h, V2 u, V2 n, const Tags &t, int f, double id, Barrier &row);
+void billboard(Gen &g, double x, double y, V2 n, double W, double z0, int f, int at = 0);
 double cover_z(std::string_view cls);           // draw order of a land cover or land use class, 0 if none
 double use_z(std::string_view cls);
 bool parse_hours(std::string_view text, Hours &out);
@@ -271,6 +281,7 @@ void emit_neon(Gen &g, const HeightFn &ground_at, std::vector<double> &out);
 void emit_signs(Gen &g, const HeightFn &surface);
 void emit_buildings(Gen &g, const HeightFn &ground_at);
 void emit_roof_stairs(Gen &g, const HeightFn &ground_at, const HeightFn &foot_at);
+void emit_billboards(Gen &g, const HeightFn &ground_at);
 
 // ---------- traffic graph (traffic/graph.js, traffic/rail.js) ----------
 // Arclength of the unmarked crossing at one end of a road edge; false: none there.

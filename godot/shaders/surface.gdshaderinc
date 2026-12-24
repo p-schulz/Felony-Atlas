@@ -17,7 +17,8 @@ uniform float relief = 1.0;
 uniform vec3 verge_box = vec3(0.0);     // x0, z0, 1 / size of it
 uniform sampler2D verges : filter_linear, repeat_disable, hint_default_white;    // 5 m to the border of the grass = 1
 
-const int PLAIN = 0, GROUND = 1, FACADE = 2, ROOF = 3, TILES = 4, LEAVES = 5, WATER = 6, PROP = 7, LOOSE = 8;
+const int PLAIN = 0, GROUND = 1, FACADE = 2, ROOF = 3, TILES = 4, LEAVES = 5, WATER = 6, PROP = 7, LOOSE = 8, POSTER = 9;
+global uniform float lx_size;     // how large people are: storeys, doors and shop windows go with them
 
 varying flat vec4 v_mode;     // map (0 none, 1 fine, 2 mid, 3 atlas), layer, glow (0 none, 1 map, 2 windows, 3 mid, 4 flat), glow layer (facades: the kind of wall)
 varying flat vec4 v_albedo;   // colour, roughness
@@ -25,7 +26,7 @@ varying flat vec4 v_wet;      // k, puddle, bias, snow
 varying flat vec4 v_glow;     // colour x strength, track
 varying flat vec4 v_misc;     // metal, unit, hash, flags
 varying flat vec4 v_kind;     // kind, relief in m, m per tile, macro variation
-varying flat vec4 v_more;     // tint of the walls (x = 2: grass, 3: road, 4: its markings, 5: steel stairs, 6: steps), second layer (or the ground floor's, -1 none)
+varying flat vec4 v_more;     // tint of the walls (x = 2: grass, 3: road, 4: its markings, 5: steel stairs, 6: steps, 7: roller doors), second layer (or the ground floor's, -1 none)
 varying vec4 v_pos;           // world position, how far the face looks up
 
 float hash1(float n) { return fract(sin(n * 91.3458) * 47453.5453); }
@@ -51,7 +52,7 @@ void vertex() {
 	v_albedo = texelFetch(looks, ivec2(1, m), 0);
 	v_wet = texelFetch(looks, ivec2(2, m), 0);
 	vec4 a = texelFetch(looks, ivec2(3, m), 0);            // glow by day, more at night, metal, track
-	vec4 b = texelFetch(looks, ivec2(4, m), 0);            // glow colour, flags: 1 unit, 2 lift, 4 spin, 8 grass, 16 road, 32 its markings, 64 steel stairs, 128 steps
+	vec4 b = texelFetch(looks, ivec2(4, m), 0);            // glow colour, flags: 1 unit, 2 lift, 4 spin, 8 grass, 16 road, 32 its markings, 64 steel stairs, 128 steps, 256 roller doors
 	int flags = int(b.a + 0.5);
 	v_glow = vec4(b.rgb * (a.x + a.y * lx_night), a.w);
 	v_misc = vec4(a.z, float(flags & 1), CUSTOM0.a, float(code >> 2));
@@ -60,13 +61,14 @@ void vertex() {
 	int kind = int(v_kind.x + 0.5);
 	if (kind != PROP) {
 		vec4 l0 = texelFetch(looks, ivec2(6, m), 0), l1 = texelFetch(looks, ivec2(7, m), 0);
-		int h = int(hash1(CUSTOM0.a * 255.0) * 8.0);
+		int h = int((uint(CUSTOM0.a * 255.0 + 0.5) * 2654435761u) >> 29u);       // core/src/view/fronts.cpp counts on this and on the bays below
 		if (v_mode.x > 0.5 && v_mode.x < 2.5) v_mode.y = l0.x;
 		if (kind == GROUND || kind == LOOSE) { v_more.w = l0.y; if ((flags & 8) != 0) v_more.x = 2.0; }
 		else if (kind == LEAVES) {
 			if (l0.y + l0.z > 0.5) v_mode.y = pick(l0, h & 3);
 			v_albedo.rgb *= mix(vec3(0.8, 0.86, 0.85), vec3(1.2, 1.08, 0.95), hash1(CUSTOM0.a * 255.0 + 5.0)) ;
-		} else if (kind == ROOF || kind == TILES) { v_mode.y = h < 4 ? pick(l0, h) : pick(l1, h - 4); v_more.rgb = vec3(0.82 + 0.32 * hash1(CUSTOM0.a * 255.0 + 9.0)); }
+		} else if (kind == POSTER) v_more.rgb = l0.xyz;
+		else if (kind == ROOF || kind == TILES) { v_mode.y = h < 4 ? pick(l0, h) : pick(l1, h - 4); v_more.rgb = vec3(0.82 + 0.32 * hash1(CUSTOM0.a * 255.0 + 9.0)); }
 		else if (kind == FACADE) {
 			int f = code >> 2, wall = int(l1.w + 0.5);
 			v_mode.y = pick(l0, h & 3); v_mode.w = l1.w;
@@ -76,7 +78,7 @@ void vertex() {
 			if ((f & 1) == 0 && wall != 2) v_more.w = shop ? ((h & 4) != 0 ? l1.y : l1.z) : l1.x;
 		}
 	}
-	if ((flags & 240) != 0) v_more.x = (flags & 16) != 0 ? 3.0 : (flags & 32) != 0 ? 4.0 : (flags & 64) != 0 ? 5.0 : 6.0;
+	if ((flags & 496) != 0) v_more.x = (flags & 256) != 0 ? 7.0 : (flags & 16) != 0 ? 3.0 : (flags & 32) != 0 ? 4.0 : (flags & 64) != 0 ? 5.0 : 6.0;
 	if ((flags & 4) != 0) {
 		float t = wx_time * 7.0, c = cos(t), s = sin(t);
 		vec2 q = UV - 0.5;
@@ -127,7 +129,7 @@ void fragment() {
 	vec3 n = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz), pos = v_pos.xyz;
 	vec2 uv = UV, uv2;
 	float layer = v_mode.y, layer2 = -1.0;
-	ivec3 cell = ivec3(0); vec2 bay = vec2(0.0); bool shop = false;
+	ivec3 cell = ivec3(0); vec2 bay = vec2(0.0); bool shop = false; float high = 9.0;
 	if (kind == TILES) {
 		// Rows across the slope, whichever way the roof faces.
 		vec2 d = length(n.xz) > 0.02 ? normalize(n.xz) : vec2(0.0, 1.0);
@@ -136,11 +138,22 @@ void fragment() {
 		vec3 a = abs(n);
 		uv = (a.y > a.x && a.y > a.z ? pos.xz : a.x > a.z ? vec2(pos.z, -pos.y) : vec2(pos.x, -pos.y)) / v_kind.z;
 	}
+#ifdef CUT
+	else if (v_more.x > 6.5 && lx_semantic < 0.5) {       // a smaller door in the same wall
+		uv = vec2((uv.x - 0.5) / lx_size + 0.5, 1.0 - (1.0 - uv.y) / lx_size);
+		if (uv.y < 0.0 || abs(uv.x - 0.5) > 0.5) discard;
+	}
+#endif
 	vec2 dx = dFdx(uv), dy = dFdy(uv), dx2 = dx, dy2 = dy;
 	if (v_misc.y > 0.5 && v_mode.x < 2.5) uv = clamp(uv, vec2(0.004), vec2(0.996));
 	if (kind == FACADE) {
 		// Bays and floors: each shows one of the four of its layer.
-		vec2 q = vec2(uv.x, max(-uv.y - 0.1, 0.004)), c = floor(q), f = q - c;
+		// The wall says how many of them it has (in steps of 64); smaller people get more, lower ones.
+		vec2 many = floor((vec2(uv.x, -uv.y) + 0.5) / 64.0), fit = vec2(1.0 / lx_size);
+		if (many.x > 0.5) fit.x = max(1.0, round(many.x / lx_size)) / many.x;
+		if (many.y > 0.5) fit.y = max(1.0, round(many.y / lx_size)) / many.y;
+		vec2 q = vec2(uv.x - 64.0 * many.x, max(-uv.y - 64.0 * many.y - 0.1, 0.004)) * fit, c = floor(q), f = q - c;
+		dx *= fit; dy *= fit; high = max(-uv.y - 64.0 * many.y - 0.1, 0.0) * 3.0;
 		// The wall: its building, which way it looks and how far out it stands.
 		cell = ivec3(ivec2(c), int(v_misc.z * 255.0 + 0.5) + 256 * int(floor(n.x * 3.0 + 3.5) + 7.0 * floor(n.z * 3.0 + 3.5) + 49.0 * (200.0 + floor(dot(pos, n) / 1.7 + 0.37))));
 		bay = f;
@@ -157,6 +170,13 @@ void fragment() {
 	} else if (kind == WATER) {
 		uv += vec2(0.013, 0.008) * wx_time; layer2 = layer;
 		uv2 = vec2(UV.y, -UV.x) * 1.37 + vec2(0.31, -0.012 * wx_time); dx2 = vec2(dx.y, -dx.x) * 1.37; dy2 = vec2(dy.y, -dy.x) * 1.37;
+	} else if (kind == POSTER) {
+		// Sheets with four posters or two billboards; every place picks another one.
+		cell = ivec3(ivec2(floor(uv)), int(v_misc.z * 255.0 + 0.5));
+		vec2 f = fract(uv); float a = hash3(vec3(cell) + 0.7), b = hash3(vec3(cell.zyx) + 3.1); bool wide = v_mode.w > 0.5;
+		layer = wide ? pick(vec4(v_more.xyz, v_more.z + 1.0), int(a * 4.0)) : pick(vec4(v_more.xyz, 0.0), int(a * 3.0));
+		vec2 part = vec2(wide ? 1.0 : 0.5, 0.5);
+		uv = (f * 0.994 + 0.003 + vec2(wide ? 0.0 : floor(b * 2.0), floor(fract(b * 7.0) * 2.0))) * part; dx *= part; dy *= part;
 	} else if (kind == GROUND) { uv2 = uv; layer2 = v_more.w; }
 	else if (kind == LOOSE) {        // turned, so that the pattern does not repeat
 		const mat2 R = mat2(vec2(0.62, 0.55), vec2(-0.55, 0.62));
@@ -207,7 +227,27 @@ void fragment() {
 	} else {
 		vec3 albedo = v_albedo.rgb * t.rgb;
 		float rough = v_albedo.a, metal = v_misc.x, glass = 0.0, bias = v_wet.z;
-		if (v_kind.w > 0.0) albedo *= 1.0 + v_kind.w * 1.6 * (0.5 * texture(wx_noise, pos.xz / 97.0 + pos.y / 71.0).r + 0.5 * texture(wx_noise, pos.zx / 29.0 + pos.y / 23.0).r - 0.5);
+		if (v_kind.w > 0.0) {
+			// Nothing is the same colour everywhere: wide patches, turned against each other so that
+			// none comes twice, a drift between warm and cool, stains, grit up close.
+			vec2 e = pos.xz;
+			vec4 m1 = texture(wx_macro, e / 113.0 + pos.y / 71.0), m2 = texture(wx_macro, vec2(0.8 * e.x - 0.6 * e.y, 0.6 * e.x + 0.8 * e.y) / 31.0 + pos.y / 23.0);
+			float patches = 0.55 * m1.r + 0.45 * m2.r - 0.5, k = v_kind.w;
+			albedo *= 1.0 + k * 1.5 * patches;
+			albedo *= mix(vec3(1.0), mix(vec3(0.90, 0.99, 1.09), vec3(1.09, 1.0, 0.88), m1.g * 0.5 + (1.0 - m2.r) * 0.5), min(k * 1.6, 0.6));
+			if (kind != WATER && kind != LEAVES && v_more.x != 2.0) {
+				if (v_pos.w > 0.7) {
+					vec4 m3 = texture(wx_macro, vec2(0.6 * e.x + 0.8 * e.y, 0.6 * e.y - 0.8 * e.x) / 7.3);
+					float stain = smoothstep(0.45, 1.0, 0.45 * m3.g + 0.3 * m3.r + 0.25 * m2.g) * smoothstep(0.2, 0.9, m1.g);
+					albedo *= 1.0 - min(k * 1.5, 0.45) * stain; albedo *= 1.0 + 0.22 * (m3.b - 0.5) * (1.0 - smoothstep(0.02, 0.1, length(fwidth(e)))); rough = clamp(rough - 0.12 * stain, 0.05, 1.0);
+				} else if (kind == FACADE) {
+					// Rain runs down from the eaves and sills, the street splashes up.
+					vec2 w = vec2(dot(e, vec2(-n.z, n.x)), pos.y); vec4 m3 = texture(wx_macro, vec2(w.x / 9.0, w.y / 60.0)), m4 = texture(wx_macro, w / 5.0);
+					float run = smoothstep(0.58, 1.0, m3.g * 0.75 + m4.r * 0.25), low = exp(-high / 0.55) * (0.35 + 0.65 * m4.r);
+					albedo *= 1.0 - 0.34 * run * (0.4 + 0.6 * m2.g); albedo = mix(albedo, albedo * vec3(0.42, 0.39, 0.34), 0.75 * low);
+				}
+			}
+		}
 		if (kind == FACADE) {
 			glass = 1.0 - smoothstep(0.1, 0.2, h);
 			// Roller blinds, down as far as someone cared to pull them.

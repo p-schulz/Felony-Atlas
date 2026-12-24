@@ -192,7 +192,7 @@ func update() -> void:
 	else:
 		_been = now
 		if on.kind == "race": Bus.note.emit(tr("Come back on wheels."))
-		else: Bus.note.emit("%s · %s" % [title(on), tr("Enter") if Game.touch else tr("press E")])
+		else: Bus.note.emit("%s · %s" % [title(on), tr("Enter") if Game.touch else tr("press Y") if Game.pad_active else tr("press E")])
 func title(q: Dictionary) -> String:
 	var t: String = tr(KINDS[q.kind].name)
 	if q.kind == "firm" and q.word: t = tr(q.word.capitalize())

@@ -60,6 +60,9 @@ var fired := 99.0                  # seconds since the last shot
 var downed: Array[Dictionary] = [] # { ped, t }
 var shells: Array[Dictionary] = []
 var burning: Array[CarBody] = []
+var torches: Array[Dictionary] = []  # people on fire who still run: { ped, t, yaw, turn, cry }
+const TORCH := 5.0                   # seconds until they fall
+const TORCHES := 12
 var smoking: Array[CarBody] = []
 var ailing: Array[CarBody] = []    # damaged, with smoke from the engine
 var cool := 0.0
@@ -434,6 +437,10 @@ func damage(c: CarBody, amount: float, cause := "shot") -> void:
 		c.siren = false
 		burning.append(c)
 		if mine: Bus.say("self", "It's on fire. Get out, now.", true)
+## Water puts it out before it blows up.
+func douse(c: CarBody) -> void:
+	burning.erase(c); c.burn = 0.0; c.hp = max_hp(c) * 0.12
+	for i in 6: Game.fx.smoke(c.x, c.y, c.h + 1.0, 1.2, 2.0, Effects.STEAM, 0.5, Vector3(0, 0, 1.5))
 ## Nothing in it burns: it is just bent.
 func _scrap(c: CarBody) -> void:
 	c.hp = 0.0; c.wreck = true; c.lights_off = true; c.loose = true; c.curb = false
@@ -474,6 +481,7 @@ func blast(x: float, y: float, h: float, r: float, dmg: float, source: CarBody) 
 	Game.map.knock_near(x, y, r * 0.8, 10.0)
 	Game.fx.loose.sim.blast(x, y, h, r, 11.0)
 	Game.cameras.blast(x, y, r)
+	Game.blaze.burst(x, y, h, r)
 	if Game.traffic:
 		Game.traffic.scare(x, y, 60.0, 14.0)
 		for q: PedBody in Game.traffic.peds_near(x, y, r):
@@ -507,7 +515,12 @@ func hurt_player(n: float, from := Vector2.INF, power := 0.6) -> void:
 ## Someone loses their footing: a ragdoll pushed away from (fx, fy), hit `at_h` metres up; it lies
 ## there for a while. False: too many, or gone already.
 func knockdown(q: PedBody, fx: float, fy: float, officer := false, power := 1.0, at_h := 0.5, burning := false) -> bool:
-	if q == null or (not officer and q.is_simulated() == false): return false
+	if q == null: return false
+	for m: Dictionary in torches:
+		if m.ped != q: continue
+		if burning: return false
+		_collapse(m, Vector2(q.x - fx, q.y - fy).normalized(), power); return true
+	if not officer and q.is_simulated() == false: return false
 	var x := q.x + q.ox
 	var y := q.y + q.oy
 	var u := Vector2(x - fx, y - fy)
@@ -515,17 +528,61 @@ func knockdown(q: PedBody, fx: float, fy: float, officer := false, power := 1.0,
 	if Game.traffic:
 		if not officer: Game.traffic.remove_ped(q)
 		Game.traffic.scare(x, y, 30.0, 10.0)
-	if Settings.get_value("blood"): Game.blood.hit(x, y, q.h, u.x, u.y, power, false)
+	if Settings.get_value("blood") and not burning: Game.blood.hit(x, y, q.h, u.x, u.y, power, false)
 	if not officer and q.is_santa(): Game.magic.give(x, y, q.h)
 	var o := PedBody.new()
 	o.id = q.id; o.size = q.size; o.state = q.state if q.state != 3 else 1; o.gait = q.gait; o.pace = q.pace; o.shirt = q.shirt; o.shirt_hex = q.shirt_hex; o.scale = q.scale; o.ride = q.ride
 	o.place(x, y, q.h, q.yaw)
 	if q.ride == 3: Game.leave_scooter(q, x, y, u * minf(power, 2.0) * 3.0)
-	_limp(o, u, power, at_h, burning)
+	if burning and power < 1.3 and torches.size() < TORCHES: _torch(o, u)
+	else: _limp(o, u, power, at_h, burning)
 	stats.knockdowns += 1; Game.feats.note("people")
+	if o.aim == 8: return true
 	if not officer: Game.medics.died(downed.back())
 	Game.sound.play("body", x, y, q.h + 0.5, -4.0 + 2.0 * power)
 	return true
+## On fire: they scream and run, whichever way, and fall after TORCH seconds.
+func _torch(o: PedBody, away: Vector2) -> void:
+	o.state = 0; o.ride = 0; o.pace = 1.0; o.aim = 8
+	torches.append({ "ped": o, "t": 0.0, "yaw": away.angle() + randf_range(-0.7, 0.7), "turn": 0.0, "cry": 0.0, "voice": 0.72 if o.id % 2 else 1.08 })
+func _collapse(m: Dictionary, u: Vector2, power: float) -> void:
+	var o: PedBody = m.ped
+	torches.erase(m)
+	o.aim = 0; o.burnt = maxf(o.burnt, 0.55)
+	var v := Vector2.from_angle(o.yaw)
+	o.go_limp(Vector3(v.x, v.y, 0.0) * 3.0, Vector3(u.x * power * 4.0, u.y * power * 4.0, 0.5), 1.1)
+	downed.append({ "ped": o, "t": 0.0, "power": power, "pool": false, "fire": 5.0, "player": false, "charred": true })
+	while downed.size() > BODY_MAX: downed.pop_front()
+	Game.medics.died(downed.back())
+	Game.sound.play("body", o.x, o.y, o.h + 0.5, -5.0)
+	Game.blaze.catch_fire(o.x, o.y, o.h)
+func _update_torches(dt: float) -> void:
+	for m: Dictionary in torches.duplicate():
+		var o: PedBody = m.ped
+		m.t += dt; m.cry -= dt; m.turn -= dt
+		if m.cry <= 0.0: m.cry = randf_range(1.2, 1.7); Game.sound.play("scream", o.x, o.y, o.h + 1.6, 0.0, m.voice)
+		# No plan: a new direction every moment, and away from what is in the way.
+		if m.turn <= 0.0: m.turn = randf_range(0.25, 0.7); m.yaw += randf_range(-0.9, 0.9)
+		var speed := (5.6 if m.t < TORCH - 0.8 else 3.6) * Game.size
+		var near := Game.boxes_near(o.x, o.y, 5.0, null)
+		var hit: CarBody = null
+		for c in near: if c.distance_to_point(o.x, o.y) < 0.2 and absf(c.v) > 3.0 and absf(c.h - o.h) < 1.5: hit = c
+		if hit: _collapse(m, Vector2.from_angle(hit.yaw), minf(1.5, absf(hit.v) / 8.0)); continue
+		for i in 8:
+			var a: float = m.yaw + (0.0 if i == 0 else (1.0 if i % 2 else -1.0) * ceilf(i / 2.0) * 0.7)
+			var s := Vector2.from_angle(a)
+			var to := Vector2(o.x, o.y) + s * speed * dt
+			var g := Game.map.height(to.x, to.y, o.h, 0.6)
+			if is_nan(g) or g < o.h - 1.2 or Game.map.blocked(to.x + s.x * 0.3, to.y + s.y * 0.3, o.h): continue
+			if near.any(func(c: CarBody) -> bool: return absf(c.h - o.h) < 1.5 and c.distance_to_point(to.x, to.y) < minf(0.3, c.distance_to_point(o.x, o.y))): continue
+			m.yaw = a
+			o.place(to.x, to.y, g, lerp_angle(o.yaw, a, minf(1.0, dt * 10.0)))
+			o.gait += speed / Game.size * dt * 3.6
+			break
+		o.burnt = 0.55 * m.t / TORCH
+		Game.fx.fire(o.x, o.y, o.h + (0.5 + 0.7 * randf()) * o.size, 0.17 * o.size, 0.4, dt)
+		if Engine.get_process_frames() % 20 == 0 and Game.traffic: Game.traffic.scare(o.x, o.y, 14.0, 5.0)
+		if m.t >= TORCH: _collapse(m, Vector2.ZERO, 0.3)
 func _limp(o: PedBody, u: Vector2, power: float, at_h: float, burning := false, player := false) -> void:
 	var walk := Vector2.from_angle(o.yaw) * (1.3 if o.state == 0 else 0.0)
 	var k := minf(power, 3.2)
@@ -543,7 +600,8 @@ func _update_downed(dt: float) -> void:
 			var moving := q.step_limp(dt if not lying else dt * 3.0, Game.map, Game.boxes_near(q.x, q.y, 9.0, null))
 			if not moving and not d.pool:
 				d.pool = true
-				if Settings.get_value("blood") and not d.player: Game.blood.puddle(q.x, q.y, q.h, d.power)
+				if Settings.get_value("blood") and not d.player and not d.has("charred"): Game.blood.puddle(q.x, q.y, q.h, d.power)
+		if d.has("charred") and q.burnt < 1.0: q.burnt = minf(1.0, q.burnt + dt * 0.25)
 		if d.fire > 0.0:
 			d.fire -= dt
 			Game.fx.fire(q.x, q.y, q.h + 0.1, 0.45, minf(0.6, d.fire * 0.3), dt)
@@ -709,6 +767,7 @@ func update(dt: float) -> void:
 		tank_hint -= dt
 		if not on or not tank or p.car == tank or Vector2(tank.x - p.x, tank.y - p.y).length() < 20.0: tank_hint = 0.0
 	fired += dt
+	_update_torches(dt)
 	_update_downed(dt)
 	Game.weapons.update(dt)
 	# Burning vehicles explode; wrecks smoke for a while.

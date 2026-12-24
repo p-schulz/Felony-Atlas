@@ -17,11 +17,11 @@ const RED := Color("ff5040")
 const STEEL := Color("565d74")
 const SONG := "res://assets/radio/techno"
 const KEYS := {
-	"KEYBOARD": [["W A S D", "WALK, DRIVE"], ["MOUSE", "AIM, FIRE"], ["E", "ENTER, LEAVE, ANSWER"], ["SHIFT", "RUN, FLY DOWN"], ["SPACE", "JUMP, CLIMB, HANDBRAKE, FLY UP"], ["Q", "FIRE"], ["1 - 0", "CHOOSE WEAPON"], ["WHEEL BTN", "NEXT WEAPON"], ["WHEEL", "ZOOM"], ["TAB", "SKIP DIALOG"],
+	"KEYBOARD": [["W A S D", "WALK, DRIVE"], ["MOUSE", "AIM, FIRE"], ["E", "ENTER, LEAVE, ANSWER"], ["SHIFT", "RUN, FLY DOWN"], ["SPACE", "JUMP, CLIMB, HANDBRAKE, FLY UP"], ["Q", "FIRE"], ["1 - 0", "CHOOSE WEAPON"], ["WHEEL BTN", "NEXT WEAPON"], ["WHEEL", "ZOOM"], ["PG UP DN", "CAMERA ANGLE, ALSO ALT + WHEEL"], ["TAB", "SKIP DIALOG"],
 		["CAPS LOCK", "TAXI, AMBULANCE ... : WORK"], ["H", "HORN, TOW ROPE"], ["I", "RADIO STATION"], ["J", "SOUND"], ["Z X", "TANK TURRET"], ["T", "TILT THE CAMERA"], ["F", "CAMERA TURNS WITH YOU"], ["M", "CITY MAP"], ["F2", "PHOTO AND REPLAY"], ["P", "STOP THE TRAFFIC"], ["N , .", "TIME OF DAY"], ["G", "WEATHER"], ["K", "CLASSIC MODE"], ["L", "MOUSE AIM OR TURN"],
 		["Y", "TRAFFIC RANGE"], ["R", "PIXELS"], ["B", "GLOW"], ["O", "SHADOWS"], ["U", "BLOOD"], ["V", "TREES"], ["C", "SEMANTIC VIEW"], ["ALT ENTER", "FULL SCREEN"], ["ESC", "THIS MENU"]],
-	"GAMEPAD": [["L STICK", "WALK, STEER"], ["R STICK", "AIM"], ["RT", "FIRE, THROTTLE"], ["LT  B", "BRAKE, REVERSE"], ["A", "JUMP, CLIMB, HANDBRAKE"], ["X", "FIRE"], ["Y", "ENTER, LEAVE, ANSWER"], ["LB RB", "WEAPON, TURRET"], ["RB", "TAXI, AMBULANCE ... : WORK"], ["L3", "RUN, RADIO"], ["R3", "HORN"], ["D-PAD", "ZOOM, CAMERA, MAP"], ["B", "SKIP DIALOG"], ["START", "THIS MENU"]],
-	"TOUCH": [["LEFT", "STICK: WALK, STEER"], ["ENTER", "ENTER, LEAVE, ANSWER"], ["FIRE", "FIRE"], ["ARMS", "NEXT WEAPON"], ["WORK", "TAXI, AMBULANCE ... : WORK"], ["JUMP", "JUMP, CLIMB A WALL"], ["3D", "TILTED, TURNING CAMERA"], ["MAP", "CITY MAP"], ["+ -", "ZOOM"], ["MENU", "THIS MENU"]],
+	"GAMEPAD": [["L STICK", "WALK, STEER"], ["R STICK", "TURN AND TILT THE CAMERA"], ["R STICK", "AIM, SEEN FROM ABOVE"], ["RT", "FIRE, THROTTLE"], ["LT", "AIM AHEAD, BRAKE"], ["B", "BRAKE, REVERSE"], ["A", "JUMP, CLIMB, HANDBRAKE"], ["X", "FIRE"], ["Y", "ENTER, LEAVE, ANSWER"], ["LB RB", "WEAPON, TURRET"], ["RB", "TAXI, AMBULANCE ... : WORK"], ["L3", "RUN, RADIO"], ["R3", "HORN"], ["D-PAD", "ZOOM, CAMERA, MAP"], ["B", "SKIP DIALOG"], ["START", "THIS MENU"]],
+	"TOUCH": [["LEFT", "STICK: WALK, STEER"], ["RIGHT", "DRAG: TURN AND TILT THE CAMERA"], ["ENTER", "ENTER, LEAVE, ANSWER"], ["FIRE", "FIRE"], ["ARMS", "NEXT WEAPON"], ["WORK", "TAXI, AMBULANCE ... : WORK"], ["JUMP", "JUMP, CLIMB A WALL"], ["3D", "TILTED, TURNING CAMERA"], ["MAP", "CITY MAP"], ["+ -", "ZOOM"], ["MENU", "THIS MENU"]],
 }
 ## Seen from above, driving right: the cursor.
 const CAR: Array[String] = [".kkk..kkk..", "rrrrrrrrrr.", "rrwwrrrwrry", "orwwrrrwrrr", "orwwrrrwrrr", "rrwwrrrwrry", "rrrrrrrrrr.", ".kkk..kkk.."]
@@ -145,8 +145,9 @@ func _slide(label: String, key: String, tip := "") -> Dictionary:
 	var at: int = Settings.get_value(key)
 	var span: Array = Settings.RANGES[key]
 	var to := func(v: int) -> void: Settings.put(key, clampi(v, span[0], span[1]))
-	return { "k": "value", "label": label, "value": "%d %%" % at, "tip": tip, "off": false, "gauge": float(at - span[0]) / (span[1] - span[0]),
-		"step": func(by: int) -> void: to.call(at + by * 10), "set": func(t: float) -> void: to.call(roundi(lerpf(span[0], span[1], t) / 10.0) * 10) }
+	var by_ := 5 if key == "pitch" else 10
+	return { "k": "value", "label": label, "value": ("%d°" if key == "pitch" else "%d %%") % at, "tip": tip, "off": false, "gauge": float(at - span[0]) / (span[1] - span[0]),
+		"step": func(by: int) -> void: to.call(at + by * by_), "set": func(t: float) -> void: to.call(roundi(lerpf(span[0], span[1], t) / float(by_)) * by_) }
 func _reset_look() -> void:
 	for k: String in Settings.LOOK: Settings.put(k, Settings.LOOK[k])
 	_build()
@@ -218,13 +219,14 @@ func _build() -> void:
 				_choice("WEATHER", "weather", [["cycle", "CHANGING"], ["clear", "CLEAR"], ["fog", "FOG"], ["rain", "RAIN"], ["storm", "STORM"], ["snow", "SNOW"], ["blizzard", "BLIZZARD"]]),
 				_choice("TRAFFIC", "traffic_radius", [[150, "150 M"], [250, "250 M"], [400, "400 M"], [600, "600 M"], [0, "ALL"]], "HOW FAR AROUND YOU THE CITY LIVES"),
 				_choice("CAMERA", "camera", [["above", "FROM ABOVE"], ["tilt", "TILTED"], ["follow", "TURNING"]], "TURNING: TILTED, WITH YOUR VIEW AHEAD ALWAYS UP"),
+				_slide("CAMERA ANGLE", "pitch", "OF THE TILTED CAMERA. LOWER: MORE HORIZON"),
 				_choice("CARS AND PEOPLE", "size", [[100, "100 %"], [90, "90 %"], [80, "80 %"], [70, "70 %"], [60, "60 %"], [50, "50 %"]], "SMALLER: WIDER ROADS, MORE ROOM TO DRIVE"),
 				_switch("FUEL", "fuel", tr("VEHICLES RUN DRY. FILLING STATIONS EARN SOMETHING") + (tr(". FROM THE NEXT START") if Game.running else "")),
 				_switch("MINIMAP", "minimap"),
 				_switch("BLOOD", "blood"),
 				_switch("CHRISTMAS", "xmas", tr("24 DECEMBER, SNOW AND LIGHTS") + (tr(". FROM THE NEXT START") if Game.running else ""))]
-			if not Settings.touch: r.insert(6, _choice("CONTROLS", "controls", [["standard", "MOUSE"], ["turn", "TURN"]], "MOUSE: FACE THE CROSSHAIR. TURN: A AND D TURN, W AND S WALK"))
-			r.append_array([_head("PICTURE"), _switch("SHADOWS", "shadows"), _choice("TEXTURES", "textures", [["fine", "FINE"], ["plain", "PLAIN"]], "FINE: RELIEF AND FULL SIZE, TAKES MORE GRAPHICS MEMORY"), _choice("LEAVES", "leaves", [["green", "EVERGREEN"], ["season", "BY SEASON"]], "BY SEASON: BLOSSOM, AUTUMN, BARE IN WINTER"), _item("CONTRAST AND COLOUR", _go.bind("look"), "SUN AND SHADE, CONTRAST, SATURATION"), _switch("GLOW", "glow", "BLOOM AND COLOUR GRADE")] + ([_choice("LAMPS", "lighting", [["full", "ALL REAL"], ["near", "NEAREST"]], "NEAREST: FASTER, LIGHT FURTHER AWAY IS PAINTED")] if RenderingServer.get_current_rendering_method() == "forward_plus" else []) + [ _switch("PIXELS", "retro", "THE WHOLE GAME LIKE THIS MENU"), _switch("COMIC EFFECTS", "comic", "POW! INK, BIG WORDS AND A SHAKY CAMERA"),
+			if not Settings.touch: r.insert(7, _choice("CONTROLS", "controls", [["standard", "MOUSE"], ["turn", "TURN"]], "MOUSE: FACE THE CROSSHAIR. TURN: A AND D TURN, W AND S WALK"))
+			r.append_array([_head("PICTURE"), _switch("SHADOWS", "shadows"), _choice("TEXTURES", "textures", [["fine", "FINE"], ["plain", "PLAIN"]], "FINE: RELIEF AND FULL SIZE, TAKES MORE GRAPHICS MEMORY"), _choice("LEAVES", "leaves", [["green", "EVERGREEN"], ["season", "BY SEASON"]], "BY SEASON: BLOSSOM, AUTUMN, BARE IN WINTER"), _item("CONTRAST AND COLOUR", _go.bind("look"), "SUN AND SHADE, CONTRAST, SATURATION"), _switch("GLOW", "glow", "BLOOM AND COLOUR GRADE")] + ([_choice("LAMPS", "lighting", [["full", "ALL REAL"], ["near", "NEAREST"]], "NEAREST: FASTER, LIGHT FURTHER AWAY IS PAINTED")] if RenderingServer.get_current_rendering_method() == "forward_plus" else []) + [ _switch("PIXELS", "retro", "THE WHOLE GAME LIKE THIS MENU"), _switch("COMIC EFFECTS", "comic", "POW! INK, BIG WORDS AND A SHAKY CAMERA"), _switch("OUTLINES", "outline", "INK LINES AROUND CARS, PEOPLE AND THINGS. LOOKS LIKE A COMIC"),
 				_head("SOUND"), _choice("VOLUME", "volume", [[0, "0"], [25, "25"], [50, "50"], [80, "80"], [100, "100"]]), _switch("SOUND", "sound"), _switch("CAR RADIO", "radio"), _switch("MENU MUSIC", "music"),
 				_return()])
 			if Game.running:

@@ -43,27 +43,31 @@ func update(dt: float) -> void:
 ## An ambulance from a street out of sight that has a way there. False: there is none.
 func send(d: Dictionary) -> bool:
 	if d not in Game.classic.downed: return false
+	var q := _from(Vector2(d.ped.x, d.ped.y), "clinic")
+	if q.is_empty(): return false
+	var m := Team.new()
+	var c := Game.new_car("van", q.x, q.y, q.h, q.yaw, 0xf4f3ee, -6000 - _next)
+	_next += 1
+	c.ambulance = true; c.siren = true
+	m.victim = d; m.van = _drives(c)
+	teams.append(m)
+	return true
+## A place on a street out of sight with a way to `goal`, on the side of their house; {}: none.
+func _from(goal: Vector2, house: String) -> Dictionary:
 	var p := Game.player
-	var at := Vector2(d.ped.x, d.ped.y)
+	var at := goal
 	var from: Array[Dictionary] = []
 	for q in Game.jobs.lanes():
 		var far := Vector2(q.x - p.x, q.y - p.y).length()
 		if far > 85.0 and far < 260.0 and Game.map.nav_free(q.x, q.y): from.append(q)
-	var home := Game.places.nearest_to("clinic", at)
+	var home := Game.places.nearest_to(house, at) if house else {}
 	# From the side of the hospital, but not the long way round.
 	if home and at.distance_to(Vector2(home.x, home.y)) > 60.0: at = at.lerp(Vector2(home.x, home.y), minf(0.5, 110.0 / at.distance_to(Vector2(home.x, home.y))))
 	from.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return at.distance_squared_to(Vector2(a.x, a.y)) < at.distance_squared_to(Vector2(b.x, b.y)))
 	for i in mini(6, from.size()):
 		var q := from[randi() % mini(12, from.size())]
-		if Game.map.nav_path(q.x, q.y, d.ped.x, d.ped.y).is_empty(): continue
-		var m := Team.new()
-		var c := Game.new_car("van", q.x, q.y, q.h, q.yaw, 0xf4f3ee, -6000 - _next)
-		_next += 1
-		c.ambulance = true; c.siren = true
-		m.victim = d; m.van = _drives(c)
-		teams.append(m)
-		return true
-	return false
+		if not Game.map.nav_path(q.x, q.y, goal.x, goal.y).is_empty(): return q
+	return {}
 func _drives(c: CarBody) -> Classic.Unit:
 	var u := Classic.Unit.new()
 	u.car = c; u.side_of = "medic"
@@ -78,10 +82,7 @@ func _step(m: Team, dt: float) -> void:
 	m.t += dt
 	# The body waits for them.
 	if m.victim: m.victim.t = minf(m.victim.t, Classic.BODY_LIFE - 1.0)
-	for u: Classic.Unit in m.crew.duplicate():
-		var o := u.officer
-		if p.mode == PlayerBody.CAR and p.speed() > 4.0 and u in k.others and p.car.distance_to_point(o.x, o.y) < 0.2: k.shot(u, o.x - p.vx, o.y - p.vy, maxf(0.7, p.speed() / 7.0))
-		if u not in k.others: m.crew.erase(u); if m.phase in ["walk", "help", "carry"]: _drop(m); _to(m, "board")
+	_toll(m)
 	var c := m.van.car
 	match m.phase:
 		"drive":
@@ -158,6 +159,14 @@ func _step(m: Team, dt: float) -> void:
 				if m.t > 9.0: k.others.erase(u)
 			if m.t > 9.0: _end(m)
 
+## Who was run over or shot is not with them any more.
+func _toll(m: Team) -> void:
+	var k := Game.classic
+	var p := Game.player
+	for u: Classic.Unit in m.crew.duplicate():
+		var o := u.officer
+		if p.mode == PlayerBody.CAR and p.speed() > 4.0 and u in k.others and p.car.distance_to_point(o.x, o.y) < 0.2: k.shot(u, o.x - p.vx, o.y - p.vy, maxf(0.7, p.speed() / 7.0))
+		if u not in k.others: m.crew.erase(u); if m.phase in ["walk", "help", "carry"]: _drop(m); _to(m, "board")
 func _to(m: Team, phase: String) -> void:
 	m.phase = phase; m.t = 0.0
 	for u in m.crew: u.foot_path_at = -9.0; u.foot_path.clear()

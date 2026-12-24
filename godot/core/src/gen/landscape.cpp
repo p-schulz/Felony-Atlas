@@ -231,6 +231,11 @@ double furniture(Gen &g, std::string_view kind, double px, double py, double h, 
 			box("furniture", "shelter_glass", bx - tw.x * 0.65, by - tw.y * 0.65, ux, uy, 3.6, 0.06, h, h + 2.3);
 			box("furniture", "shelter_frame", bx, by, ux, uy, 3.8, 1.5, h + 2.3, h + 2.42);
 			for (int s : { -1, 1 }) box("furniture", "shelter_glass", bx + ux * s * 1.8, by + uy * s * 1.8, tw.x, tw.y, 1.3, 0.06, h, h + 2.3);
+			if (g.o.adverts) {                      // a lit case at the end the bus comes from
+				const double cx = bx - ux * 1.8, cy = by - uy * 1.8;
+				box("furniture", "shelter_frame", cx, cy, tw.x, tw.y, 1.3, 0.16, h + 0.1, h + 2.12);
+				for (int s : { -1, 1 }) poster(ms, "furniture", "ad_poster", cx + ux * s * 0.085, cy + uy * s * 0.085, { ux * s, uy * s }, 1.14, h + 0.26, h + 1.97, f, s > 0);
+			}
 			const double sx = bx - tw.x * 0.33, sy = by - tw.y * 0.33;
 			box("furniture", "bench_wood", sx, sy, ux, uy, 2.6, 0.4, h + 0.42, h + 0.47);
 			for (int s : { -1, 1 }) box("furniture", "pole_metal", sx + ux * s * 1.1, sy + uy * s * 1.1, ux, uy, 0.06, 0.38, h - 0.05, h + 0.42);
@@ -253,9 +258,21 @@ double furniture(Gen &g, std::string_view kind, double px, double py, double h, 
 	}
 	if (kind == "waste_basket") { cyl("furniture", "bin", px, py, 0.25, h - 0.05, h + 0.9); return 0.3; }
 	if (kind == "bollard") { cyl("furniture", "bollard", px, py, 0.1, h - 0.05, h + 0.9, 6); return 0.15; }
+	if (kind == "fire_hydrant" && g.o.hydrants) { hydrant(g.ms, "furniture", px, py, h, f); return 0.25; }
 	if (kind == "fire_hydrant") { cyl("furniture", "hydrant", px, py, 0.14, h - 0.05, h + 0.65); cyl("furniture", "hydrant", px, py, 0.09, h + 0.65, h + 0.8); return 0.25; }
 	if (kind == "post_box") { box("furniture", "post_box", px, py, ux, uy, 0.5, 0.4, h - 0.05, h + 1.2); return 0.35; }
 	if (kind == "street_cabinet") { box("furniture", "cabinet", px, py, ux, uy, 0.9, 0.4, h - 0.05, h + 1.3); return 0.5; }
+	if (kind == "advertising_column" && g.o.adverts) {
+		cyl("furniture", "ad_column", px, py, 0.62, h - 0.05, h + 0.55, 12); cyl("furniture", "ad_column", px, py, 0.56, h + 0.55, h + 2.5, 12); cyl("furniture", "ad_column", px, py, 0.68, h + 2.4, h + 2.62, 12); cyl("furniture", "ad_column", px, py, 0.4, h + 2.62, h + 2.85, 12);
+		MeshBuf &buf = ms.get("furniture", "ad_poster");
+		for (int k = 0; k < 12; k++) {          // four posters, each round three sides
+			const double a0 = k / 12.0 * PI * 2, a1 = (k + 1) / 12.0 * PI * 2, u0 = k / 3 + (k % 3) / 3.0 + (k % 3 ? 0 : 0.004), u1 = k / 3 + (k % 3 + 1) / 3.0 - (k % 3 == 2 ? 0.004 : 0), R = 0.575;
+			const Pt a = pt(px + fd::cos(a0) * R, py + fd::sin(a0) * R), b = pt(px + fd::cos(a1) * R, py + fd::sin(a1) * R);
+			const std::vector<Span> uv{ { u0, 0.004 }, { u1, 0.004 }, { u1, 0.996 }, { u0, 0.996 } };
+			buf.face({ at_h(a, h + 0.75), at_h(b, h + 0.75), at_h(b, h + 2.25), at_h(a, h + 2.25) }, pt(a.x + b.x - 2 * px, a.y + b.y - 2 * py, 0), f, &uv);
+		}
+		return 0.7;
+	}
 	if (kind == "advertising_column") { cyl("furniture", "ad_column", px, py, 0.6, h - 0.05, h + 3, 12); return 0.7; }
 	if (kind == "telephone") { box("furniture", "shelter_frame", px, py, ux, uy, 0.9, 0.9, h - 0.05, h + 2.3); return 0.55; }
 	// Bicycle parking: hoops along the way, a bicycle in about 60 % of them.
@@ -591,9 +608,16 @@ void emit_landscape(Gen &g, const HeightFn &surface) {
 
 	// ---------- street furniture ----------
 	if (o.furniture) {
+		std::vector<std::pair<V2, int64_t>> bins;          // mapped containers for recycling
+		std::vector<V2> stand;                         // ... and where they stand
+		if (o.street_objects) for (auto &[id, n] : osm.nodes) if (const char *k = n.tags.v.empty() ? nullptr : street_object_kind(n.tags); k && Str(k) == "recycling") bins.push_back({ net.proj.forward(n.lat, n.lon), int64_t(id) });
 		for (auto &[id, n] : osm.nodes) {
 			const Tags &t = n.tags;
 			const char *kind = t.v.empty() ? nullptr : furniture_kind(t);
+			// What the plain ones look like is the web edition's; street_objects.cpp knows better, and more.
+			const char *more = o.street_objects && !t.v.empty() ? street_object_kind(t) : nullptr;
+			if (more) kind = more;
+			else if (o.street_objects && kind && Str(kind).in({ "post_box", "street_cabinet", "telephone" })) kind = nullptr;       // it is indoors
 			if (!kind) continue;
 			const V2 p0 = net.proj.forward(n.lat, n.lon);
 			double x = p0.x, y = p0.y;
@@ -614,11 +638,27 @@ void emit_landscape(Gen &g, const HeightFn &surface) {
 				const double side = Str(o.country).in({ "gb", "ie", "jp", "au", "nz", "in", "za" }) ? 1 : -1, hw = side > 0 ? ref.road->prof.hwL : ref.road->prof.hwR;
 				x = x + -dir.y * side * (hw + 0.6); y = y + dir.x * side * (hw + 0.6);
 			} else if (!pl.to_curb(x, y)) continue;
+			if (more && pl.in_building(x, y, 0.15)) continue;
+			Tags one;
+			if (more && Str(more) == "recycling") {
+				// Often every container is a point of its own: then each is one, and they keep apart.
+				bool alone = true, taken = false;
+				for (auto &b : bins) alone = alone && (b.second == int64_t(id) || jhypot(b.first.x - p0.x, b.first.y - p0.y) > 8);
+				for (const V2 &q : stand) taken = taken || jhypot(q.x - x, q.y - y) < 1.75;
+				if (taken) continue;
+				if (!alone) { one = t; one.set("one", "yes"); }
+				stand.push_back({ x, y });
+			}
 			const double h = surface(x, y), yaw = near ? fd::atan2(dir.y, dir.x) : hash2(double(id)) * PI;
 			const V2 to_way = near && bd > 0.01 ? norm(c.x - x, c.y - y) : V2{ fd::cos(yaw + PI / 2), fd::sin(yaw + PI / 2) };
 			const int f = g.feat("furniture", kind, 0, &t);
 			Barrier row;
-			const double r = furniture(g, kind, x, y, h, yaw, to_way, t, f, double(id), row);
+			double r;
+			if (more) {
+				V2 n = to_way;
+				if (const double deg = parse_float(t["direction"]); t["direction"] && !std::isnan(deg)) n = { fd::sin(deg * PI / 180), fd::cos(deg * PI / 180) };
+				r = street_object(g, kind, x, y, h, { -n.y, n.x }, n, one.v.empty() ? t : one, f, double(id), row);
+			} else r = furniture(g, kind, x, y, h, yaw, to_way, t, f, double(id), row);
 			if (!row.pts.empty()) out.lines.push_back(std::move(row));
 			else if (r > 0) out.points.insert(out.points.end(), { x, y, r });
 			if (std::string_view(kind) == "street_lamp") {

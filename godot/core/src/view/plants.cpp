@@ -20,6 +20,10 @@ const Kind KINDS[PLANT_KINDS] = {
 	{ 16, 3.0, 0.08, 1.00, 0.22, 0, 0, 0, 0, 0 },           // spruce: tiers of branches
 	{ 15, 3.4, 0.55, 0.84, 0.24, 8, 22, 6, 1.60, 0.00 },    // pine: a bare stem and flat clouds
 	{ 1.7, 1.5, 0.00, 0.10, 0.03, 5, 18, 5, 0.72, 0.00 },   // shrub
+	{ 1.5, 1.4, 0.00, 0.10, 0.03, 5, 18, 5, 0.66, 0.00 },   // a bush in bloom
+	{ 0.7, 0.8, 0, 0, 0, 0, 0, 0, 0, 0 },                   // fern
+	{ 0.6, 0.45, 0, 0, 0, 0, 0, 0, 0, 0 },                  // tall grass
+	{ 0.5, 0.4, 0, 0, 0, 0, 0, 0, 0, 0 },                   // wild flowers
 };
 struct Random { uint32_t s; double operator()() { s ^= s << 13; s ^= s >> 17; s ^= s << 5; return (s >> 8) / 16777216.0; } double in(double a, double b) { return a + (b - a) * (*this)(); } };
 
@@ -51,8 +55,8 @@ struct Builder {
 	}
 	// A twig: a card from its root along `up`, `side` across; n: how the light sees it.
 	void card(V3 root, V3 up, V3 side, V3 n, int cell, double id, double out, double tip = 1) {
-		const double u = (cell % 4) / 4.0, v = (cell / 4) / 2.0;
-		const int a = put(root - side, n, u + 0.004, v + 0.496, id, out, cell / 16.0); put(root + side, n, u + 0.246, v + 0.496, id, out, cell / 16.0);
+		const double u = (cell % 4) / 4.0, v = (cell / 4) / 3.0;
+		const int a = put(root - side, n, u + 0.004, v + 0.330, id, out, cell / 16.0); put(root + side, n, u + 0.246, v + 0.330, id, out, cell / 16.0);
 		put(root + up + side * tip, n, u + 0.246, v + 0.004, id, out, cell / 16.0); put(root + up - side * tip, n, u + 0.004, v + 0.004, id, out, cell / 16.0);
 		m.idx.insert(m.idx.end(), { a, a + 1, a + 2, a, a + 2, a + 3 });
 	}
@@ -63,7 +67,7 @@ double shape(int kind, double t) {
 		case LINDEN: return std::pow(std::sin(3.14159 * std::pow(t * 0.94 + 0.04, 0.72)), 0.7);
 		case BIRCH: return 0.95 * std::pow(std::sin(3.14159 * std::pow(t * 0.94 + 0.05, 0.62)), 0.8);
 		case POPLAR: return std::pow(std::sin(3.14159 * std::pow(t * 0.94 + 0.04, 0.6)), 0.6);
-		case PINE: case SHRUB: return std::sqrt(std::max(0.02, 1 - t * t * 0.95));
+		case PINE: case SHRUB: case BLOOM: return std::sqrt(std::max(0.02, 1 - t * t * 0.95));
 		case PLANE: case OAK: return std::pow(std::sin(3.14159 * (t * 0.9 + 0.08)), 0.5);
 		default: return std::pow(std::sin(3.14159 * (t * 0.9 + 0.07)), 0.6);
 	}
@@ -92,6 +96,32 @@ void spruce(Builder &B, const Kind &k, Random &rnd, bool far) {
 	for (int j = 0; j < 2; j++) { const V3 s{ j ? 0.0 : 0.42, j ? 0.42 : 0.0, 0 }; B.card(stem(0.9), V3{ 0, 0, k.H * 0.12 }, s, V3{ s.x, s.y, 1 }.unit(), 5, rnd(), 1); }
 }
 
+// What has no wood: fronds that bend over, or cards that lean apart, since one looks from above.
+void herb(Builder &B, int kind, const Kind &k, Random &rnd, bool far) {
+	const int n = kind == FERN ? (far ? 5 : 9) : kind == TUFT ? (far ? 2 : 5) : far ? 2 : 4, cell = kind == FERN ? 9 : kind == TUFT ? 10 : 11;
+	const double turn = rnd() * 6.283, u = (cell % 4) / 4.0, v = (cell / 4) / 3.0;
+	for (int i = 0; i < n; i++) {
+		const double a = turn + (i + rnd.in(-0.2, 0.2)) * 6.283 / n, id = rnd();
+		const V3 out{ std::cos(a), std::sin(a), 0 }, side{ -out.y, out.x, 0 };
+		if (kind != FERN) {
+			const double l = k.H * rnd.in(0.95, 1.2), lean = rnd.in(0.45, 0.8);
+			B.card(out * (0.05 * k.R), (V3{ 0, 0, 1 } + out * lean) * (l / std::hypot(1.0, lean * 0.6)), side * (k.R * (far ? 0.9 : 0.62)), (V3{ 0, 0, 1 } + out * 0.4).unit(), cell, id, 0.8, 1.15);
+			continue;
+		}
+		const double w = k.R * 0.27 * (far ? 1.6 : 1), l = rnd.in(0.85, 1.1);
+		const V3 at[4] = { { 0, 0, 0 }, out * (k.R * 0.36 * l) + V3{ 0, 0, k.H * 0.78 }, out * (k.R * 0.74 * l) + V3{ 0, 0, k.H * 0.95 }, out * (k.R * 1.05 * l) + V3{ 0, 0, k.H * 0.62 } };
+		int before = -1;
+		for (int j = 0; j < 4; j++) {
+			const V3 nrm = (V3{ 0, 0, 1 } + out * (0.5 * j - 0.4)).unit();
+			const double t = v + 0.330 - 0.326 * j / 3.0;
+			const int q = B.put(at[j] - side * w, nrm, u + 0.004, t, id, 0.3 + 0.25 * j, cell / 16.0);
+			B.put(at[j] + side * w, nrm, u + 0.246, t, id, 0.3 + 0.25 * j, cell / 16.0);
+			if (before >= 0) B.m.idx.insert(B.m.idx.end(), { before, before + 1, q + 1, before, q + 1, q });
+			before = q;
+		}
+	}
+}
+
 } // namespace
 
 void plant_size(int kind, double &H, double &R) { H = KINDS[kind].H; R = KINDS[kind].R; }
@@ -103,17 +133,19 @@ PlantMesh plant(int kind, int seed, bool far) {
 	Builder B;
 	B.H = k.H;
 	if (kind == SPRUCE) { spruce(B, k, rnd, far); return std::move(B.m); }
-	static const int CELL[PLANT_KINDS] = { 0, 1, 2, 2, 3, 4, 5, 6, 7 };
+	if (kind >= FERN) { herb(B, kind, k, rnd, far); return std::move(B.m); }
+	const bool bush = kind == SHRUB || kind == BLOOM;
+	static const int CELL[PLANT_KINDS] = { 0, 1, 2, 2, 3, 4, 5, 6, 7, 8 };
 	const double z0 = k.H * k.base, tall = k.H - z0, gnarl = kind == OAK ? 0.5 : kind == POPLAR ? 0.08 : 0.25;
 	// The trunk, a little crooked.
 	std::vector<Builder::Knot> trunk;
 	const double bend = rnd() * 6.283, zf = k.H * k.fork;
-	const int parts = kind == SHRUB ? 1 : 5;
+	const int parts = bush ? 1 : 5;
 	for (int i = 0; i <= parts; i++) {
 		const double t = double(i) / parts, off = std::sin(t * 3.6) * gnarl;
-		trunk.push_back({ { std::cos(bend) * off, std::sin(bend) * off, zf * t }, k.trunk * (i == 0 && kind != SHRUB ? 1.35 : 1 - 0.62 * t) });
+		trunk.push_back({ { std::cos(bend) * off, std::sin(bend) * off, zf * t }, k.trunk * (i == 0 && !bush ? 1.35 : 1 - 0.62 * t) });
 	}
-	if (kind != SHRUB) B.tube(trunk, far ? 4 : 7);
+	if (!bush) B.tube(trunk, far ? 4 : 7);
 	auto stem = [&](double z) { const double q = std::clamp(z / zf, 0.0, 1.0) * parts; const int i = std::min(int(q), parts - 1); return Builder::Knot{ trunk[i].p + (trunk[i + 1].p - trunk[i].p) * (q - i), trunk[i].r + (trunk[i + 1].r - trunk[i].r) * (q - i) }; };
 	// Tufts of leaves on a spiral through the crown.
 	struct Tuft { V3 p; double out; };
@@ -143,7 +175,7 @@ PlantMesh plant(int kind, int seed, bool far) {
 	for (int i = 0, n = 0; i < k.tufts && n < k.limbs; i += every, n++) is_limb[i] = tufts[i].out > 0.6;
 	for (size_t i = 0; i < tufts.size(); i++) if (is_limb[i]) {
 		const V3 to = tufts[i].p;
-		const double side = std::hypot(to.x, to.y), z = kind == SHRUB ? 0 : std::clamp(to.z - side * (kind == POPLAR ? 1.6 : kind == PINE ? 0.25 : 0.75), zf * (kind == PINE ? 0.6 : 0.42), zf);
+		const double side = std::hypot(to.x, to.y), z = bush ? 0 : std::clamp(to.z - side * (kind == POPLAR ? 1.6 : kind == PINE ? 0.25 : 0.75), zf * (kind == PINE ? 0.6 : 0.42), zf);
 		Builder::Knot from = stem(z);
 		from.r *= z > zf * 0.97 ? 0.8 : 0.5;
 		grow(from, to, 0.02, far ? 2 : 4, far ? 3 : 5, true);
@@ -158,7 +190,7 @@ PlantMesh plant(int kind, int seed, bool far) {
 		grow(best, to, 0.012, 2, 3, false);
 	}
 	// Twigs. The light sees the crown as one round thing, a bit uneven, not each card.
-	const V3 heart{ 0, 0, z0 + tall * (kind == PINE || kind == SHRUB ? 0.0 : 0.4) };
+	const V3 heart{ 0, 0, z0 + tall * (kind == PINE || bush ? 0.0 : 0.4) };
 	const int cards = far ? 2 : k.cards;
 	const double size = k.card * (far ? 1.75 : 1);
 	for (size_t i = 0; i < tufts.size(); i++) {

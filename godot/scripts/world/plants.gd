@@ -4,13 +4,16 @@ extends Node3D
 ## (OsmPlants makes the meshes, shaders/plant.gdshader their look), drawn as instances per block of
 ## the city, with a simpler mesh from afar.
 
-enum { LINDEN, PLANE, BIRCH, POPLAR, OAK, CHERRY, SPRUCE, PINE, SHRUB }
+enum { LINDEN, PLANE, BIRCH, POPLAR, OAK, CHERRY, SPRUCE, PINE, SHRUB, BLOOM, FERN, TUFT, WILD }
 const BLOCK := 96.0                # m
 const SHAPES := 3                  # different trees of a kind
 const NEAR := 130.0                # m from the camera to the middle of a block
 
 var material: ShaderMaterial
 var _pots: ShaderMaterial
+var _where := {}                   # Vector2i(8 m) -> trees: { x, y, h, H, R, key, i }
+var _drawn := {}                   # key of a block -> its MultiMeshes
+var _burnt := {}                   # Vector2i(dm) of trees that fire took
 var _meshes := {}                  # kind * 16 + shape * 2 + far -> ArrayMesh
 
 func _init(mats: Materials) -> void:
@@ -33,10 +36,14 @@ static func kind_at(x: float, y: float, tall: float, r: float, conifer: bool, st
 ## trees: x, y, h, H, R, conifer, at a street; shrubs: x, y, h, H, R;
 ## planters (trees on pavement): number of the tree, h, half the width, yaw.
 func build(trees: Array, shrubs: PackedFloat32Array, planters := PackedFloat32Array()) -> void:
+	_where.clear(); _burnt.clear()
 	var blocks := {}               # Vector4i(block x, y, kind, shape) -> [Transform3D, number, ...]
 	for i in range(0, trees.size(), 7):
 		var kind := kind_at(trees[i], trees[i + 1], trees[i + 3], trees[i + 4], trees[i + 5] != 0, trees[i + 6] != 0)
-		_add(blocks, trees[i], trees[i + 1], trees[i + 2], trees[i + 3], trees[i + 4], kind)
+		var key := _add(blocks, trees[i], trees[i + 1], trees[i + 2], trees[i + 3], trees[i + 4], kind)
+		var c := Vector2i(floori(trees[i] / 8.0), floori(trees[i + 1] / 8.0))
+		if not _where.has(c): _where[c] = []
+		_where[c].append({ "x": trees[i], "y": trees[i + 1], "h": trees[i + 2], "H": trees[i + 3], "R": trees[i + 4], "key": key, "i": blocks[key].size() / 2 - 1 })
 	for i in range(0, shrubs.size(), 5): _add(blocks, shrubs[i], shrubs[i + 1], shrubs[i + 2], shrubs[i + 3], shrubs[i + 4], SHRUB)
 	var pots := {}                 # Vector3i(block x, y, round) -> [Transform3D, number, ...]
 	for i in range(0, planters.size(), 4):
@@ -98,11 +105,13 @@ func _instances(mesh: Mesh, list: Array, at: Vector3, kind: float) -> MultiMesh:
 		mm.set_instance_custom_data(i, Color(list[i * 2 + 1], kind, 0.0, 0.0))
 	return mm
 func plant(blocks: Dictionary) -> void:
+	_drawn.clear()
 	for c in get_children(): c.queue_free(); remove_child(c)
 	var near := NEAR * (0.6 if Settings.light else 1.0)
 	for key: Vector4i in blocks:
 		var list: Array = blocks[key]
 		var at := Vector3((key.x + 0.5) * BLOCK, 0.0, -(key.y + 0.5) * BLOCK)
+		_drawn[key] = []
 		for far in 2:
 			var o := MultiMeshInstance3D.new()
 			o.multimesh = _instances(_mesh(key.z, key.w, far == 1), list, at, key.z / 16.0)
@@ -110,14 +119,28 @@ func plant(blocks: Dictionary) -> void:
 			o.position = at
 			if far: o.visibility_range_begin = near
 			else: o.visibility_range_end = near
-			add_child(o)
-func _add(blocks: Dictionary, x: float, y: float, h: float, tall: float, r: float, kind: int) -> void:
+			add_child(o); _drawn[key].append(o.multimesh)
+func _add(blocks: Dictionary, x: float, y: float, h: float, tall: float, r: float, kind: int) -> Vector4i:
 	var n := _hash(x * 3.1, y * 1.7)
 	var key := Vector4i(floori(x / BLOCK), floori(y / BLOCK), kind, int(n * 97.0) % SHAPES)
 	var s := OsmPlants.size(kind)
 	if not blocks.has(key): blocks[key] = []
 	blocks[key].append(Transform3D(Basis(Vector3.UP, n * TAU * 5.0).scaled_local(Vector3(r / s.x, tall / s.y, r / s.x)), World.to_godot(x, y, h)))
 	blocks[key].append(n)
+	return key
+## The tree whose trunk is within r, or {}.
+func tree_at(x: float, y: float, r: float) -> Dictionary:
+	for i in range(floori((x - r) / 8.0), floori((x + r) / 8.0) + 1): for j in range(floori((y - r) / 8.0), floori((y + r) / 8.0) + 1):
+		for t: Dictionary in _where.get(Vector2i(i, j), []): if Vector2(t.x - x, t.y - y).length() < r: return t
+	return {}
+func is_burnt(t: Dictionary) -> bool: return _burnt.has(t.key * 100000 + Vector4i(t.i, 0, 0, 0))
+func char_tree(t: Dictionary) -> void: _burnt[t.key * 100000 + Vector4i(t.i, 0, 0, 0)] = t; _tint(t, 1.0)
+func _tint(t: Dictionary, burnt: float) -> void:
+	for mm: MultiMesh in _drawn.get(t.key, []): var c := mm.get_instance_custom_data(t.i); c.b = burnt; mm.set_instance_custom_data(t.i, c)
+## A new game: they are green again.
+func renew() -> void:
+	for t: Dictionary in _burnt.values(): _tint(t, 0.0)
+	_burnt.clear()
 func _mesh(kind: int, shape: int, far: bool) -> ArrayMesh:
 	var key := kind * 16 + shape * 2 + int(far)
 	if not _meshes.has(key): _meshes[key] = OsmPlants.mesh(kind, shape, far)

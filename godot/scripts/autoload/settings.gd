@@ -8,7 +8,7 @@ const PATH := "user://settings.cfg"
 const RADII: Array[int] = [150, 250, 400, 600, 0]
 const SIZES: Array[int] = [100, 90, 80, 70, 60, 50]
 const LOOK := { "shade": 170, "contrast": 100, "saturation": 100 }
-const RANGES := { "contrast": [50, 160], "saturation": [0, 200], "shade": [50, 300] }   # sliders, in steps of 10
+const RANGES := { "contrast": [50, 160], "saturation": [0, 200], "shade": [50, 300], "pitch": [35, 85] }   # sliders, in steps of 10 (pitch: 5)
 
 var light: bool = OS.has_feature("mobile") or OS.has_feature("web")
 var touch: bool = OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios")
@@ -23,10 +23,12 @@ var values := {
 	"weather": "cycle",
 	"controls": "standard",                         # or "turn"
 	"camera": "above",                              # or "tilt", "follow": tilted and turning with the player
+	"pitch": 55,                                    # degrees below the horizon that the tilted camera looks
 	"xmas": false,
 	"xmas_season": 0,                               # the winter the switch was set for
 	"blood": false,
 	"retro": false,
+	"outline": true,                                # ink lines around cars, people and things
 	"comic": true,                                  # words for sounds, ink, shaking
 	"minimap": true,
 	"glow": not touch,

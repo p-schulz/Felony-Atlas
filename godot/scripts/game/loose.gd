@@ -45,6 +45,7 @@ func update(dt: float) -> void:
 	_tidy += dt
 	if _tidy > 1.0: _tidy = 0.0; sim.trim(Game.player.x, Game.player.y, FAR, LIFE, _most)
 
+func set_outline(on: bool) -> void: for id: int in _nodes: _nodes[id].material_overlay = Game.world.mats.city_line() if on else null
 func _show() -> void:
 	for id in sim.take_gone(): if _nodes.has(id): _nodes[id].queue_free(); _nodes.erase(id)
 	var fresh := sim.take_new()
@@ -52,6 +53,7 @@ func _show() -> void:
 		var o := MeshInstance3D.new()
 		o.mesh = fresh[i + 1]
 		for s in o.mesh.get_surface_count(): o.set_surface_override_material(s, Game.world.mats.surface[o.mesh.surface_get_name(s)])
+		if Materials.outline: o.material_overlay = Game.world.mats.city_line()
 		o.transform = sim.transform(fresh[i])
 		_nodes[fresh[i]] = o
 		add_child(o)

@@ -24,7 +24,7 @@ Extent2 zone_widths(const Profile &p) { return { (p.left.has ? p.left.width : 0)
 bool lifted(const Pt &q) { return q.lift > 0.3 || is_deck(q); }
 template <class F>
 bool some(const Pts &P, F f) { for (const Pt &q : P) if (f(q)) return true; return false; }
-std::vector<double> heights(const Pts &P, double dh = 0) { std::vector<double> h; for (const Pt &q : P) h.push_back(q.h + dh); return h; }
+
 std::vector<double> neg(const std::vector<double> &v) { std::vector<double> o; for (double x : v) o.push_back(-x); return o; }
 
 // Median split for acute corners: along the leaving polyline PA, the boundary on one side
@@ -340,7 +340,10 @@ struct Main {
 					if (zone > tw) band(buf, mid, oT, 0, zone - tw);
 				} else band(buf, cT, oT, 0, zone);
 				if (o.decals) curb_shadow_along(ms.get("curb_shadow"), P, fr, i0, i1, s * full, s * 0.45, f);
-				ms.get("curb").wall(curb, heights(cT), heights(curb), -s, fs);
+				if (o.curbstones) {
+					kerb(ms, curb, hc, -s, fs);
+					edging(ms, oT, -s, fs);
+				} else ms.get("curb").wall(curb, heights(cT), heights(curb), -s, fs);
 				std::vector<double> bot;
 				for (size_t k = 0; k < outer.size(); k++) bot.push_back(outer[k].h - depth[i0 + k]);
 				// Paving down to the road level, concrete below (deck fascia, retaining wall).
@@ -621,7 +624,11 @@ struct Main {
 					curb_shadow(ms.get("curb_shadow"), curb, inner, f);
 				}
 				sw.polygon(top, fc);
-				ms.get("curb").wall(curb, heights(curb, hc), heights(curb), 1, fc);
+				if (o.curbstones) {
+					Pts rim;
+					for (const Pt &q : outer) rim.push_back(up(q, hc));
+					kerb(ms, curb, hc, 1, fc); edging(ms, rim, 1, fc);
+				} else ms.get("curb").wall(curb, heights(curb, hc), heights(curb), 1, fc);
 				sw.wall(outer, heights(outer, hc), heights(outer, -deck), -1, fc);
 				if (!(j.desc[c.i].swL > 0)) sw.cap(ci.L, oA, ci.L.h + hc, ci.L.h, oA.h + hc, oA.h, ci.t, fc);
 				if (!(j.desc[c.j].swR > 0)) sw.cap(cj.R, oB, cj.R.h + hc, cj.R.h, oB.h + hc, oB.h, cj.t, fc);
@@ -639,7 +646,8 @@ struct Main {
 					cT.push_back(up(curb.back(), hc)); oT.push_back(up(outer.back(), hc));
 				}
 				sw.strip(oT, cT, fc, [&](int i) { return Span(oT[i].x, oT[i].y); }, [&](int i) { return Span(cT[i].x, cT[i].y); });
-				ms.get("curb").wall(curb, heights(cT), heights(curb), 1, fc);
+				if (o.curbstones) { kerb(ms, curb, hc, 1, fc); edging(ms, oT, 1, fc); }
+				else ms.get("curb").wall(curb, heights(cT), heights(curb), 1, fc);
 				sw.wall(outer, heights(oT), heights(outer, -deck), -1, fc);
 			} else if (deck != 0 && c.type != Corner::Median) {
 				const Pts rim = between(ci.L, c.arc, cj.R);
@@ -680,6 +688,8 @@ struct Main {
 			MeshBuf &side = some(P, lifted) ? ms.get("bridge") : buf;
 			side.wall(Lb, heights(Lt), bot, 1, f);
 			side.wall(Rb, heights(Rt), bot, -1, f);
+			const bool stones = o.curbstones && p.cls != "steps" && p.width >= 1.2 && (p.material == "path_paved" || p.material.compare(0, 8, "sidewalk") == 0 || p.material == "path_unpaved");
+			if (stones) { edging(ms, Lt, -1, f); edging(ms, Rt, 1, f); }
 			const size_t last = P.size() - 1;
 			endA.cap = { true, Lt[0], Rt[0], {}, {}, Lt[0].h };
 			endB.cap = { true, Rt[last], Lt[last], {}, {}, Lt[last].h };
@@ -724,6 +734,7 @@ struct Main {
 				q.push_back(cj.R);
 				const Pts rim = dedupe(q, 0.005);
 				buf.wall(rim, heights(rim), std::vector<double>(rim.size(), j.h), -1, f);
+				if (o.curbstones && buf.material.compare(0, 5, "path_") == 0) edging(ms, rim, 1, f);
 			}
 		}
 	}
@@ -798,7 +809,9 @@ struct Main {
 		for (size_t k = 0; k < rings.size(); k++) {
 			Pts closed = rings[k];
 			closed.push_back(closed[0]);
-			ms.get("curb").wall(closed, heights(closed, hc), heights(closed, -foot), (k == 0) == (polygon_area(rings[k]) > 0) ? -1 : 1, f);
+			const int side = (k == 0) == (polygon_area(rings[k]) > 0) ? -1 : 1;
+			if (o.curbstones) kerb(ms, closed, hc, side, f, foot, true);
+			else ms.get("curb").wall(closed, heights(closed, hc), heights(closed, -foot), side, f);
 		}
 	}
 
@@ -868,6 +881,7 @@ struct Main {
 		top = top_surface(net, G, hc);
 		// Roof stairs stand on what is walkable there now (ground, roads, sidewalks).
 		if (o.buildings && o.roof_stairs) emit_roof_stairs(g, [&](double x, double y) { return jmax(top(x, y), G.sample(x, y)); }, [&](double x, double y) { return jmin(top(x, y), G.sample(x, y)); });
+		if (o.adverts && o.buildings) emit_billboards(g, [&](double x, double y) { return jmax(top(x, y), G.sample(x, y)); });
 		if (stopped()) return true;
 		ParsedDistricts parsed;
 		if (o.districts || o.urban_ground) parsed = parse_districts(net);

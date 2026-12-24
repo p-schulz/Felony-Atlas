@@ -72,7 +72,7 @@ func picture(name: String, inside: bool) -> Image:
 	return img
 ## The ground worked out from the meshes, in a zip of its own next to the map (or in the user folder,
 ## for the maps that came with the game).
-const GROUND := 4                  # counts up when what is in it changes
+const GROUND := 5                  # counts up when what is in it changes
 func _ground_file() -> String: return path + ".ground" if not path.begins_with("res://") else "user://ground/%s.ground" % path.get_file()
 func _ground_key() -> PackedByteArray: return ("%d %s" % [GROUND, text("manifest.json").md5_text()]).to_utf8_buffer()
 func ground() -> MapPackage:                # null: not yet

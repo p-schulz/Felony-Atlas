@@ -10,6 +10,7 @@ const FALLEN_MAX := 80
 var marker := Marker.new()
 var booth := Booth.new()
 var loose := Loose.new()
+var fountains := Fountains.new()
 var _items: Array[Dictionary] = [] # { node, mat, life, t, fn }
 var _fallen: Array[Dictionary] = []
 var _ball: SphereMesh
@@ -33,7 +34,7 @@ static func _tint(m: ShaderMaterial, tint: Color) -> void:
 func _ready() -> void:
 	_ball = SphereMesh.new()
 	_ball.radius = 1.0; _ball.height = 2.0; _ball.radial_segments = 14; _ball.rings = 8
-	add_child(marker); add_child(booth); add_child(loose); add_child(particles)
+	add_child(marker); add_child(booth); add_child(loose); add_child(particles); add_child(fountains)
 	_blast.light_color = Color("ffa040"); _blast.omni_attenuation = 1.6; _blast.visible = false
 	add_child(_blast)
 	for i in 4:
@@ -123,12 +124,12 @@ func bubbles(x: float, y: float, r: float) -> void:
 	particles.add(Particles.FOAM, Vector3(x + at.x, y + at.y, Game.map.water_level() + 0.03), Vector3.ZERO, Vector2(0.08, randf_range(0.4, 0.9)), randf_range(0.6, 1.2), _with(WATER, 0.7), 1.0, 0.0, 0.03)
 
 ## Something burns at a place, called every frame: flames within r, a column of smoke, embers, light.
-func fire(x: float, y: float, h: float, r: float, power: float, dt: float) -> void:
+func fire(x: float, y: float, h: float, r: float, power: float, dt: float, soot := SOOT, thick := 0.7) -> void:
 	for i in particles.many(dt * 38.0 * power):
 		var o := _around(r)
 		particles.add(Particles.FIRE, Vector3(x, y, h) + o, -o * 0.5 + Vector3(0, 0, randf_range(0.6, 2.0)), Vector2(0.45, randf_range(0.6, 1.0)) * (0.5 + 0.35 * r), randf_range(0.4, 0.95), Color(1, 1, 1, 0.9), 0.8, 1.6)
 	for i in particles.many(dt * 8.0 * power):
-		particles.add(Particles.SMOKE, Vector3(x, y, h + 1.0) + _around(r * 0.6), Vector3(0, 0, 1.4), Vector2(0.6, randf_range(1.8, 3.0)) * (0.7 + 0.4 * r), randf_range(2.5, 5.0), _with(SOOT, 0.7), 0.6, randf_range(1.6, 2.6), 1.0, 0.35)
+		particles.add(Particles.SMOKE, Vector3(x, y, h + 1.0) + _around(r * 0.6), Vector3(0, 0, 1.4), Vector2(0.6, randf_range(1.8, 3.0)) * (0.7 + 0.4 * r), randf_range(2.5, 5.0), _with(soot, thick), 0.6, randf_range(1.6, 2.6), 1.0, 0.35)
 	if randf() < dt * 9.0 * power: particles.add(Particles.SPARK, Vector3(x, y, h + 0.5) + _around(r), _around(1.2) + Vector3(0, 0, randf_range(2.0, 5.5)), Vector2(0.03, 0.02), randf_range(0.6, 1.3), Color.WHITE, 0.0, 0.0, 1.0)
 	_fires.append(Vector4(x, y, h + 1.2, power))
 ## The front of a vehicle, where its engine is.
@@ -193,6 +194,7 @@ func topple(k: Dictionary) -> void:
 	if k.kind == "prop":
 		Game.save.poles.append(Vector2(k.x, k.y))
 		loose.take(k)
+		if str(k.get("what", "")).ends_with("fire_hydrant"): fountains.burst(k.x, k.y, k.h)
 		return
 	var lamp: bool = k.kind == "lamp"
 	var light: bool = k.kind == "signal"
@@ -255,6 +257,7 @@ func update(dt: float) -> void:
 		if k >= 1.0: it.node.queue_free(); _items.erase(it)
 	_update_fallen(dt)
 	loose.update(dt)
+	fountains.update(dt)
 	for q: Dictionary in _later.duplicate():
 		q.t -= dt
 		if q.t <= 0.0: _later.erase(q); _pop(q.x, q.y, q.h, q.size)
@@ -286,7 +289,8 @@ func clear() -> void:
 	for f in _fallen: f.node.queue_free()
 	_items.clear(); _fallen.clear(); _later.clear(); _trails.clear(); _fires.clear(); _blast_light = 0.0
 	particles.clear()
-	loose.clear()
+	loose.clear(); fountains.clear()
+	if Game.blaze: Game.blaze.clear()
 
 ## A column of light over a pulsing ring on the ground.
 class Marker extends Node3D:

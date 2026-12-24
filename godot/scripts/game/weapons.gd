@@ -134,6 +134,7 @@ func targets(x: float, y: float, r: float) -> Array[Dictionary]:
 	if Game.traffic:
 		for q: PedBody in Game.traffic.peds_near(x, y, r): add.call(q, null, "ped", q.x + q.ox, q.y + q.oy, 0.4)
 		for c: CarBody in Game.traffic.vehicles_near(x, y, r): add.call(c, null, "vehicle", c.x, c.y, c.W / 2 + 0.3)
+	for m in k.torches: add.call(m.ped, null, "ped", m.ped.x, m.ped.y, 0.4)
 	for u in k.police + k.others:
 		if u.officer: add.call(u.officer, u, "officer", u.officer.x, u.officer.y, 0.4)
 		if u.car: add.call(u.car, u, "vehicle", u.car.x, u.car.y, 1.2)
@@ -358,6 +359,7 @@ func ignite(x: float, y: float, h: float, r: float, secs: float) -> void:
 	Game.fx.particles.add(Particles.BURN, Vector3(x, y, h + 0.04), Vector3.ZERO, Vector2(r * 0.8, r * 1.3), secs + 40.0, Color(0.012, 0.011, 0.01, 0.8), 1.0, 0.0, 0.04, 0.6)
 	fires.append({ "x": x, "y": y, "h": h, "r": r, "t": secs })
 	while fires.size() > 12: fires.pop_front()
+	for i in 4: var q := Vector2(x, y) + Vector2.from_angle(randf() * TAU) * r * randf(); Game.blaze.catch_fire(q.x, q.y, h, true)
 func _spray(w: Dictionary) -> void:
 	var p := Game.player
 	var dir := _dir()
@@ -368,6 +370,7 @@ func _spray(w: Dictionary) -> void:
 		if d > w.range + t.r or absf(angle_difference(dir.angle(), (t.at - me).angle())) > maxf(0.22, atan2(t.r + 0.4, maxf(d, 0.1))): continue
 		if Game.map.shot_blocked(p.x + dir.x * d * 0.5, p.y + dir.y * d * 0.5, p.h + 0.8): continue
 		strike(t, w.dmg, w.power, true)
+	if randf() < 0.35: var far := randf_range(2.5, w.range); if not Game.map.shot_blocked(p.x + dir.x * far * 0.6, p.y + dir.y * far * 0.6, p.h + 0.8): Game.blaze.catch_fire(p.x + dir.x * far, p.y + dir.y * far, p.h, true)
 	if randf() < 0.05: Game.classic.crime("arson", p.x, p.y)
 func _blaze(dt: float) -> void:
 	_burn -= dt
