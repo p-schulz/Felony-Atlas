@@ -2183,6 +2183,25 @@ func t_input() -> void:
 		main.pad.active = false
 	Settings.put("pitch", 55)
 	ok(absf(main.pitch - deg_to_rad(55.0)) < 0.001, "the menu sets it too")
+	# Nearly level: low behind the player, and never inside a house.
+	Settings.put("camera", "tilt"); Settings.put("pitch", 10); main._turn_to = 0.0; main.cam_turn = 0.0
+	var buried := 0; var low := 99.0; var lain := 0; var mid := int(main.world.half) - 40
+	for n in 3000:
+		if lain >= 40: break
+		var x := float(n * 41 % (2 * mid) - mid); var y := float(n * 97 % (2 * mid) - mid)
+		var g: float = Game.map.height(x, y)
+		if is_nan(g) or g > 2.0 or Game.map.height(x, y, 1e4) > g + 1.0 or Game.map.blocked(x, y, g): continue
+		lain += 1
+		p.stand(x, y, g, 0.0); main._reach = 14.0
+		for i in 60: main.follow_player(0.05)
+		var eye: Vector3 = main.camera.position
+		if Game.map.height(eye.x, -eye.z, 1e4) > eye.y + 0.05: buried += 1
+		low = minf(low, eye.y - g)
+	ok(lain >= 40 and buried == 0 and low > 0.5 and low < 5.0, "ten degrees: at eye level, in no house", [lain, buried, low])
+	Settings.put("pitch", 55); Settings.put("camera", "follow")
+	# Every country has its services: a sheet, lamps, clothes.
+	var bare: Array = Livery.LOOKS.keys().filter(func(c: String) -> bool: return Livery.numbers(c).size() != 18 or not ResourceLoader.exists("res://assets/textures/livery_%s_half.webp" % c))
+	ok(bare.is_empty() and Livery.of("de") == "de" and Livery.of("ca") == "us" and Livery.of("<null>") == "int", "liveries by country", bare)
 	# Against a house wall behind the player the camera rises until nothing is in between.
 	var hidden := 0; var walls := 0; var half := int(main.world.half) - 40
 	for n in 4000:

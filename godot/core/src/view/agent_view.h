@@ -44,6 +44,13 @@ public:
 	void finish();                              // after everyone: hands out the lights
 
 	int64_t jacket = 0xff7a1a;                  // of the player
+	// What the services of the country look like (scripts/game/livery.gd). The jackets that the
+	// scripts give their people only say who they are; band and badge 0: none.
+	struct Outfit { uint32_t top, legs, cap, band, badge; };
+	Outfit police{ 0x22345e, 0x1b2233, 0x22345e, 0, 0 }, medic{ 0xe0561f, 0x34405a, 0, 0, 0 }, fire{ 0x2a2c33, 0x24262c, 0xd8dc3a, 0xe6e04a, 0 };
+	bool painted = false;                       // vehicles take the sheet of the country
+	enum Tone { RedBlue, Blue, Red };
+	int tone_police = RedBlue, tone_others = Blue;      // lamps on the roof
 private:
 	struct Lit { double d2; Mat34 beam, glow, siren; float glow_rgb[3], siren_rgb[3]; bool head, wail; float real[2][LIGHT_STRIDE], wailing[LIGHT_STRIDE]; };
 	std::vector<Lit> lit;

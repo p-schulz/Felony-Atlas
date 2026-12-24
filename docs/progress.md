@@ -532,6 +532,18 @@ tools/record-trailer.sh 1920x1080 60
 It takes as long as it takes: no frame is dropped. The result is `build/trailer.mp4`. Stills of either film:
 `godot --path godot res://tests/film.tscn -- film=trailer every=2 out=/tmp/still`.
 
+## Flat camera, services by country, less glare
+
+- **Camera angle** goes down to 10 degrees (Options, right stick, Page Up / Down, Alt + wheel, a finger). Below 34 degrees the tilted camera moves closer and is tied to the
+  player instead of the road ahead (`_flat()` in `main.gd`). `_clear_way()` walks back from the player and stops in front of roofs, walls and hills; nearer than 5 m it rises instead.
+  Below ground it never goes under 34 degrees. Vehicles and people are drawn up to 260 m away, not to the horizon. A mouse aimed at the sky aims at the horizon.
+- **Liveries.** `tools/build-liveries.py` paints one sheet per country: police saloon, ambulance, cab and body of the fire engine. 14 countries and one for everywhere else;
+  neighbours share (`scripts/game/livery.gd`, which also holds the lamps on the roof and the clothes of officers, medics and fire fighters). The country is the one in the map's manifest.
+  Only the sheet of the map's country is loaded. Words, stripes and colours follow the country, crests and exact patterns of real services do not: on purpose.
+- The scripts still give their people the jacket colours that say who they are; `OsmAgentView.set_livery()` turns them into the clothes. Libraries from before do not know it: then everything looks as it did.
+- **Headlights.** In the rain the trailer's head-on shot was a white picture: headlights mirrored in the wet road are hundreds of times brighter than white, and the bloom spread that over everything.
+  Now the bloom is capped (`glow_hdr_luminance_cap`), headlights shine about 40 % weaker, hardly mirror, and the halos are smaller. Only seen with Forward+, which is why the film made with the Compatibility renderer did not show it.
+
 ## Not verified: needs a real machine
 
 Everything so far ran in a container without a graphics card. In this order:

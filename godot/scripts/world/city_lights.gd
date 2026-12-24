@@ -176,7 +176,7 @@ func show_vehicles(v: PackedFloat32Array) -> void:
 				l.look_at_from_position(from, from + Vector3(cos(yaw), -0.27, -sin(yaw)))
 				l.spot_angle = 27.0 if side else 33.0
 				l.spot_range = v[i + 6] * (1.15 if own else 1.0)
-				l.light_energy = (38.0 if side else 52.0) * _night / PI
+				l.light_energy = (24.0 if side else 32.0) * _night / PI
 				l.shadow_enabled = shadows and own and full
 				if _rays and _rays.visible and nr < RAYS:
 					var far := v[i + 6] * 0.55
@@ -216,14 +216,14 @@ func show_vehicles(v: PackedFloat32Array) -> void:
 func _sweep(i: int) -> SpotLight3D:
 	while i >= _sweeps.size():
 		var l := SpotLight3D.new()
-		l.spot_angle = 24.0; l.spot_range = 26.0; l.spot_attenuation = 0.8; l.spot_angle_attenuation = 1.2; l.light_specular = 1.0
+		l.spot_angle = 24.0; l.spot_range = 26.0; l.spot_attenuation = 0.8; l.spot_angle_attenuation = 1.2; l.light_specular = 0.4
 		_sweeps.append(l); add_child(l)
 	_sweeps[i].visible = true
 	return _sweeps[i]
 func _head(i: int) -> SpotLight3D:
 	if i == _heads.size():
 		var l := SpotLight3D.new()
-		l.light_color = HEAD; l.spot_attenuation = 0.7; l.spot_angle_attenuation = 1.3; l.light_specular = 1.0; l.shadow_bias = 0.05
+		l.light_color = HEAD; l.spot_attenuation = 0.7; l.spot_angle_attenuation = 1.3; l.light_specular = 0.015; l.shadow_bias = 0.05
 		_heads.append(l); add_child(l)
 	_heads[i].visible = true
 	return _heads[i]

@@ -28,6 +28,7 @@ var tilt := false
 var follow := false                # tilted, and turning with the player
 var cam_turn := 0.0                # radians from north at the top, counter-clockwise
 var _turn_to := 0.0                # where the mouse or the right stick has turned it
+var _reach := 40.0                 # how far the flat camera is from the player, m
 var _climb := 0.0                  # how far the camera rises to see over roofs, radians
 var _cross := 0.3                  # the crosshair's height on the screen while the mouse turns the camera
 var cam_h := 40.0
@@ -36,6 +37,8 @@ var coasting: Array[Dictionary] = []
 var pitch := deg_to_rad(Settings.get_value("pitch"))      # the tilted view, radians below the horizon
 var _pitched := 0.0                # seconds until a new angle is kept
 var _free := 0.0                   # seconds the camera stays where it was turned by hand
+const FLAT := 34.0                 # degrees; below that it looks over the player's shoulder
+const CLOSE := 5.0                 # m, nearer than this it rises instead
 const STEEP := 1.565               # as good as straight down
 const SAVE_EVERY := 30.0           # seconds
 var _save_in := SAVE_EVERY
@@ -292,6 +295,7 @@ func start(options := {}) -> void:
 	else: Game.rng.randomize()
 	Game.size = s.get_value("size") / 100.0; Game.fit_houses()
 	view.view.set_size(Game.size)
+	view.set_country(str(world.package.manifest.get("country")))
 	Game.traffic = OsmTraffic.new()
 	var stands := PackedFloat64Array()
 	for q: Dictionary in world.objects.get("parked", []): stands.append_array([q.x, q.y, q.yaw, q.L, q.W])
@@ -568,7 +572,7 @@ func _setting_changed(key: String) -> void:
 		"classic": Game.classic.set_enabled(v)
 		"size": Game.resize(v / 100.0); view.view.set_size(Game.size)
 		"lighting": world.set_lights(v)
-		"textures": world.mats.set_detail()
+		"textures": world.mats.set_detail(); view.set_detail()
 		"leaves": if world.plants: world.plants.set_season(world.doy)
 		"traffic_radius":
 			if Game.traffic and v == 0: Game.traffic.set_focus(0, 0, 0, 0); Game.traffic.reseed()
@@ -605,7 +609,9 @@ func _update_aim() -> void:
 	var level := p.h + 1.0
 	if p.aloft: level = maxf(Helis.top_below(p.x, p.y, p.h), 0.0) + 1.0
 	var hit: Variant = Plane(Vector3.UP, level).intersects_ray(from, dir)
-	if hit != null: _aim = Vector2(hit.x, -hit.z)
+	if hit != null and Vector2(hit.x - p.x, -hit.z - p.y).length() < 150.0: _aim = Vector2(hit.x, -hit.z)
+	elif tilt and not p.aloft: _aim = Vector2(p.x, p.y) + Vector2(dir.x, -dir.z).normalized() * 150.0          # at the horizon or the sky
+	elif hit != null: _aim = Vector2(hit.x, -hit.z)
 	# A helicopter is far above that plane: the crosshair on it means it.
 	for c in Game.helis.aloft():
 		var q := World.to_godot(c.x, c.y, c.h + 1.5)
@@ -988,7 +994,14 @@ func follow_player(dt: float) -> void:
 	if tilt:
 		var a := pitch + _climb
 		var back := Vector2.from_angle(cam_turn - PI / 2.0) * cos(a)
-		camera.look_at_from_position(at + Vector3(back.x, sin(a), -back.y) * cam_h * 0.987, at, Vector3.UP)
+		# Flat: closer, tied to the player and not to the road ahead, and in front of what stands in the way.
+		var flat := _flat()
+		var far := cam_h * 0.987
+		if flat > 0.0: far = _clear_way(a, far * lerpf(1.0, 0.45, flat))
+		_reach = far if flat == 0.0 else _reach + (far - _reach) * minf(1.0, dt * (12.0 if far < _reach else 1.5))
+		var here := World.to_godot(p.x, p.y, p.h + 1.2 * Game.size)
+		at = at.lerp(here, flat * 0.7)
+		camera.look_at_from_position(at.lerp(here, flat) + Vector3(back.x, sin(a), -back.y) * _reach, at, Vector3.UP)
 	else: camera.look_at_from_position(at + Vector3(0, cam_h, 0.01), at, Vector3.FORWARD)
 	if world.plants: world.plants.show_player(World.to_godot(p.x, p.y, p.h + 0.8), true)
 	if world.fronts: world.fronts.show_player(World.to_godot(p.x, p.y, p.h + 0.8), true, cam_h * 0.97 if tilt and Game.map.height(camera.position.x, -camera.position.z, 1e4) > camera.position.y else 0.0)
@@ -1006,13 +1019,14 @@ func follow_player(dt: float) -> void:
 		# To the upper corners of the picture, further away the flatter the view.
 		var low := pitch + _climb
 		var half := deg_to_rad(camera.fov / 2.0)
-		var slant := sin(low) / sin(low - half)
-		r = maxf(r, Vector2(slant * cos(low - half) - cos(low), slant * sin(half) * s.x / maxf(1.0, s.y)).length() * (cam_h + up) + 25.0)
+		# With the horizon in the picture that is far too much: people end where nobody sees them any more.
+		var slant := sin(low) / sin(maxf(low - half, 0.05))
+		r = maxf(r, minf(Vector2(slant * cos(low - half) - cos(low), slant * sin(half) * s.x / maxf(1.0, s.y)).length() * (cam_h + up) + 25.0, 260.0))
 	view.view.set_cull(x, y, r)
 	Game.tunnels.view(camera.position, hh)
 	var radius: int = Settings.get_value("traffic_radius")
 	if Game.traffic and radius > 0: Game.traffic.set_focus(x, y, radius, r)
-	world.sun.directional_shadow_max_distance = (cam_h + up) * (1.6 * maxf(1.0, 0.83 / sin(pitch)) if tilt else 1.1) + 25.0
+	world.sun.directional_shadow_max_distance = (minf((minf(cam_h, _reach * 1.02) + up) * 1.6 * maxf(1.0, 0.83 / sin(pitch)), 230.0) if tilt else (cam_h + up) * 1.1) + 25.0
 	world.follow(dt)
 	world.update_lights()
 
@@ -1043,8 +1057,25 @@ func _turn_camera(dt: float) -> void:
 		if _pitched <= 0.0: Settings.put("pitch", roundi(rad_to_deg(pitch)))
 	cam_turn = wrapf(cam_turn, -PI, PI)
 	hud.minimap.turn = cam_turn
-	var want := clampf(_over_roofs() - pitch, 0.0, STEEP - pitch) if on else 0.0
-	_climb += (want - _climb) * minf(1.0, dt * (7.0 if want > _climb else 2.0)) if on else -_climb
+	var up := on or tilt and _flat() > 0.0
+	var want := clampf(_over_roofs() - pitch, 0.0, STEEP - pitch) if up else 0.0
+	if tilt and Game.below.on(): want = maxf(want, deg_to_rad(FLAT) - pitch)          # below ground there are walls all round
+	_climb += (want - _climb) * minf(1.0, dt * (7.0 if want > _climb else 2.0)) if up else -_climb
+## 0: from above, 1: over the shoulder.
+func _flat() -> float: return smoothstep(FLAT, FLAT - 12.0, rad_to_deg(pitch))
+## How far back the camera can go, up to `far`, before a house or a hill is between it and the player.
+func _clear_way(a: float, far: float) -> float:
+	var p := Game.player
+	var from := p.h + 1.2 * Game.size
+	if Game.map.height(p.x, p.y, 1e4) > p.h + 2.5: return minf(far, 9.0)
+	var back := Vector2.from_angle(cam_turn - PI / 2.0)
+	var d := 1.5
+	while d < far * cos(a) + 1.0:
+		for side: float in [-0.6, 0.6]:
+			var q := Vector2(p.x, p.y) + back * d + back.orthogonal() * side
+			if Game.map.height(q.x, q.y, 1e4) > from + d * tan(a) - 0.3: return maxf(CLOSE, (d - 1.2) / cos(a))
+		d += 0.8
+	return far
 ## The angle at which the player can be seen over the houses behind them.
 func _over_roofs() -> float:
 	var p := Game.player
@@ -1055,7 +1086,7 @@ func _over_roofs() -> float:
 	var need := 0.0
 	for side: float in [-1.2, 0.0, 1.2]:
 		var d := 1.0
-		while d < cam_h * 0.55:
+		while d < lerpf(cam_h * 0.55, CLOSE + 1.0, _flat()):
 			var q := Vector2(p.x, p.y) + back * d + back.orthogonal() * side
 			var top: float = Game.map.height(q.x, q.y, 1e4)
 			if top > from: need = maxf(need, atan2(top + 0.5 - from, maxf(0.4, d - 0.7)))

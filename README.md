@@ -213,6 +213,7 @@ Sorted, because the old list wasn't.
 - **Traffic with rules.** Lights, right of way, bus stops, cyclists who stop at red. I know. Suspend your disbelief.
 - **Traffic jams.** They spread. They have causes. You are usually one of them.
 - **Pedestrians on e-scooters.** On the pavement. At you.
+- **Local services.** Police, ambulances and fire engines look like the country you are in, down to the uniforms. You get arrested in the right colours.
 - **Paramedics.** One time in four. If the ambulance is stuck, they run.
 - **Festivals, markets, demonstrations, roadworks.** Streets close, stalls go up. Guess which one lasts longest.
 - **Dogs, pigeons, foxes.** You cannot hurt them. We checked what the internet would say.
@@ -250,7 +251,7 @@ Sorted, because the old list wasn't.
 - **A fire brigade.** Shows up about half the time. With helmets, hoses and no questions.
 - **People catch fire.** They scream, run five seconds in no useful direction and fall over well done. Stop, drop and roll is not implemented.
 - **Shop signs with the real names.** The kebab place around the corner has its sign. The adverts are for companies that legally do not exist.
-- **Three cameras.** Straight down, tilted, or tilted and turning with you (F). Right stick, a finger or Page Up / Down sets the angle. You can see yourself between tall houses now. So can the police.
+- **Three cameras.** Straight down, tilted, or tilted and turning with you (F). Right stick, a finger or Page Up / Down sets the angle, down to nearly level. You can see yourself between tall houses now. So can the police.
 - **Contrast, saturation, shade, glow, retro pixels, blood.** Sliders and switches. Knock yourself out.
 - **Roads too narrow?** Shrink all cars and people to as little as half their size. The houses add floors to match. We don't judge.
 - **Keyboard, mouse, gamepad, touch.** The whole game, menus included. Gamepads on Android too, so your handheld may finally have a purpose.
