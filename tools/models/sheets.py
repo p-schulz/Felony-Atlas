@@ -319,6 +319,88 @@ def car(name, police=False):
     return t.finish(.5 if police else 1)
 
 
+def old_car(name):
+    """Straight lines, chrome, lamps set in a full-width grille, rubbing strips."""
+    s = Shape(name); t = Sheet(s)
+    l, nose, rear, low = s.L / 2, float(s.deck_at(s.L / 2)), float(s.deck_at(-s.L / 2)), float(s.low_at(0))
+    coupe = name == "coupe70"
+    P = {"saloon80": dict(ws=(.38, .97), rear=(-1.32, -1.04), side=[(-1.18, -.86), (-.8, -.04), (.03, .82)], doors=(.92, 0, -.84)),
+         "wagon80": dict(ws=(.38, .97), rear=(-2.24, -2.11), side=[(-1.95, -.88), (-.8, -.04), (.03, .82)], doors=(.92, 0, -.84)),
+         "coupe70": dict(ws=(.1, .65), rear=(-1.62, -.82), side=[(-1.02, -.62), (-.52, .5)], doors=(.62, -.62)),
+         "compact70": dict(ws=(.48, 1.05), rear=(-2.15, -1.66), side=[(-1.6, -.62), (-.54, .88)], doors=(1.0, -.6))}[name]
+    # Side: panels, a rubbing strip with chrome, a crease along the shoulder.
+    t.rect("side", -l, 0, l, low + .06, (30, 31, 33))
+    t.arches()
+    for i, x in enumerate(P["doors"]):
+        top = s.flank(x, .06)[1]
+        if len(P["doors"]) == 3 and i == 2: c = s.back + s.arch + .06; t.seam("side", [(x, top), (x, .72), (c - .02, .5), (c, low + .1)])
+        else: t.seam("side", [(x, top), (x, low + .1)])
+    t.seam("side", [(P["doors"][-1] if len(P["doors"]) == 2 else s.back + s.arch + .06, low + .1), (P["doors"][0], low + .1)])
+    for x in P["doors"][1:]: t.rect("side", x + .06, .775, x + .25, .81, (196, 199, 203), 0, r=.012); t.rect("side", x + .08, .782, x + .2, .797, (70, 72, 75), 0, r=.006)
+    for a, b in ((-l + .02, s.back - s.arch - .06), (s.back + s.arch + .06, s.front - s.arch - .06), (s.front + s.arch + .06, l - .02)):
+        if b > a: t.rect("side", a, .555, b, .6, (28, 29, 31)); t.line("side", [(a, .607), (b, .607)], (200, 203, 207), .012, 0)
+    t.line("side", [(-l + .05, .845), (l - .1, .80)], (198, 199, 202), .012, 255); t.line("side", [(-l + .05, .857), (l - .1, .812)], (255, 255, 255), .012, 255)
+    first, last = P["side"][0][0], P["side"][-1][1]
+    xs = np.linspace(first - .02, last + .04, 30)
+    up, dn = [s.flank(x, .95) for x in xs], [s.flank(x, .04) for x in xs]
+    t.poly("side", [(p[0], p[1]) for p in up] + [(p[0], p[1]) for p in dn[::-1]], (24, 25, 27))
+    for a, b in P["side"]: t.pane_side(a, b, .1, .9)
+    for q in (up, dn): t.line("side", [(p[0], p[1]) for p in q], (202, 205, 209), .014, 0)      # chrome round the windows
+    if name in ("saloon80", "coupe70"):                                                         # slats behind the last window
+        x = P["side"][0][0] - .16
+        for i in range(4): t.line("side", [(x + i * .03, s.flank(x + i * .03, .35)[1]), (x + i * .03 + .02, s.flank(x + i * .03, .7)[1])], (40, 41, 44), .012, 0)
+    if name == "wagon80":                                                                       # wood that never saw a tree
+        for a, b in ((-l + .06, s.back - s.arch - .07), (s.back + s.arch + .07, P["doors"][0] - .05)):
+            t.rect("side", a, .63, b, .765, (112, 74, 42)); 
+            for k in range(5): t.line("side", [(a, .645 + k * .026), (b, .65 + k * .025)], (86, 55, 30) if k % 2 else (132, 92, 55), .008, 0)
+    t.rect("side", 1.94, .63, 2.1, .67, (228, 128, 26), 0, 200, r=.01); t.rect("side", -2.14, .63, -2.0, .67, (150, 16, 15), 0, 60, r=.01)
+    # From above.
+    a, b = P["ws"]
+    t.pane_over(a, b, .94, ("top", "front")); t.pane_over(*P["rear"], .88, ("top", "back"))
+    for z0, z1 in ((-.55, .0), (.04, .6)): t.line("top", [(b + .02, z0), (b - .02, z1)], (12, 12, 13), .016, 0)
+    t.rect("top", b + .015, -.72, b + .06, .72, (28, 29, 31))
+    end = l - .07
+    t.seam("top", [(b + .09, .7), (end, .7), (end, -.7), (b + .09, -.7), (b + .09, .7)])
+    for z in (-.3, .3) if not coupe else (-.42, .42): t.line("top", [(b + .12, z), (end - .03, z)], (206, 207, 210), .02, 255); t.line("top", [(b + .12, z * 1.06), (end - .03, z * 1.06)], (253, 253, 253), .016, 255)
+    if coupe:                                                                                    # two stripes, bonnet to boot
+        for z in (-.24, .24): t.rect("top", -l, z - .11, l, z + .11, (24, 25, 27))
+        t.pane_over(a, b, .94, ("top",)); t.pane_over(*P["rear"], .88, ("top",))
+        t.slats("top", P["rear"][0] + .05, -.55, P["rear"][1] - .05, .55, 1, col=(16, 18, 21), bar=(20, 22, 25))
+        for k in range(7): x = P["rear"][0] + .12 + k * .095; t.line("top", [(x, -.6), (x, .6)], (30, 31, 34), .035, 0)
+    elif name == "saloon80": t.rect("top", -.85, -.68, .1, .68, (33, 34, 37), r=.03); [t.line("top", [(-.8 + k * .06, -.66), (-.8 + k * .06, .66)], (40, 41, 45), .012, 0) for k in range(15)]      # vinyl
+    if name in ("saloon80", "coupe70"):
+        q = P["rear"][0] - .05
+        t.seam("top", [(q, .66), (-l + .05, .66), (-l + .05, -.66), (q, -.66), (q, .66)])
+    # Front: grille and lamps in one dark band.
+    t.rect("front", -.95, 0, .95, low + .1, (27, 28, 30))
+    y0, y1 = nose - .22, nose - .035
+    t.rect("front", -.86, y0 - .015, .86, y1 + .015, (196, 199, 203), r=.01)
+    t.slats("front", -.84, y0, .84, y1, 7 if name != "saloon80" else 5, frame=(18, 19, 21))
+    if name == "saloon80": [t.line("front", [(z, y0), (z, y1)], (150, 153, 157), .008, 0) for z in np.linspace(-.42, .42, 15)]
+    ym, two = (y0 + y1) / 2, name in ("saloon80", "coupe70")
+    for z in (-1, 1):
+        if name == "wagon80" or name == "compact70":                                           # square ones
+            t.rect("front", z * .52, y0 + .012, z * .8, y1 - .012, (120, 126, 132), 0, 90, r=.01); t.rect("front", z * .545, y0 + .03, z * .775, y1 - .03, (246, 246, 238), 0, 255, r=.01)
+            for k in range(5): t.line("front", [(z * (.56 + k * .05), y0 + .03), (z * (.56 + k * .05), y1 - .03)], (205, 208, 208), .005, 0)
+        else:
+            for c in (.55, .74): t.oval("front", z * c, ym, .088, .085, (190, 194, 198)); t.oval("front", z * c, ym, .072, .07, (248, 248, 240), 0, 255); t.oval("front", z * c, ym, .03, .028, (214, 218, 218), 0, 220)
+        t.rect("front", z * .5, .40, z * .72, .435, (230, 130, 26), 0, 200)
+    t.plate("front", .5, .1); t.oval("front", 0, ym, .035, .035, (205, 208, 212))
+    for x in (l - .03,): t.rect("side", x - .06, y0, x + .1, y1, (22, 23, 25), 0, 0)
+    # Back: wide lamps in a chrome frame.
+    t.rect("back", -.95, 0, .95, low + .1, (27, 28, 30))
+    y0, y1 = rear - .25, rear - .08
+    if name == "wagon80": 
+        t.seam("back", [(-.72, .6), (-.74, 1.36), (.74, 1.36), (.72, .6), (-.72, .6)])
+        t.taillamp([(.76, .64), (.88, .64), (.86, 1.0), (.76, 1.0)], "back"); t.taillamp([(-l - .05, .64), (-l + .07, .64), (-l + .07, 1.0), (-l - .05, 1.0)], "side")
+    else:
+        t.rect("back", -.86, y0 - .015, .86, y1 + .015, (196, 199, 203), r=.01); t.rect("back", -.845, y0, .845, y1, (22, 23, 25))
+        t.taillamp([(.36 if coupe else .48, y0 + .012), (.835, y0 + .012), (.835, y1 - .012), (.36 if coupe else .48, y1 - .012)], "back"); t.taillamp([(-l - .05, y0), (-l + .05, y0), (-l + .05, y1), (-l - .05, y1)], "side")
+    t.plate("back", (y0 + y1) / 2 if name != "wagon80" else .74, .1)
+    if name != "coupe70": t.rect("back", .3, rear - .04 if name != "wagon80" else 1.0, .6, rear - .015 if name != "wagon80" else 1.03, (200, 203, 207), r=.005)
+    return t.finish(1.25)
+
+
 def van(ambulance=False):
     s = Shape("van"); t = Sheet(s); l = s.L / 2
     t.rect("side", -l, 0, l, .36, (30, 31, 33))
@@ -438,4 +520,5 @@ def tram():
 
 
 LAYERS = [("sedan", lambda: car("sedan")), ("hatch", lambda: car("hatch")), ("estate", lambda: car("estate")), ("suv", lambda: car("suv")), ("coupe", lambda: car("coupe")),
-          ("police", lambda: car("sedan", True)), ("van", van), ("bus", bus), ("cab", cab), ("tram", tram), ("ambulance", lambda: van(True))]
+          ("police", lambda: car("sedan", True)), ("van", van), ("bus", bus), ("cab", cab), ("tram", tram), ("ambulance", lambda: van(True)),
+          ("saloon80", lambda: old_car("saloon80")), ("wagon80", lambda: old_car("wagon80")), ("coupe70", lambda: old_car("coupe70")), ("compact70", lambda: old_car("compact70"))]

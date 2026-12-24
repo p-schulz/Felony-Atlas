@@ -25,6 +25,7 @@ public:
 	double night = 0, time = 0, rain = 0;
 	double size = 1;                            // of road vehicles: their L, W, H already have it, their details follow
 	bool semantic = false;
+	bool crew = true;                           // somebody sits at the wheel of what comes next
 	// Headlights, tail lights and sirens of the nearest `native` vehicles become real lights of the
 	// engine (LIGHT_STRIDE floats each: kind, x, y, h, yaw, half width, range, own); the others
 	// throw painted light on the ground.

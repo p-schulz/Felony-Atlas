@@ -4,7 +4,7 @@
 The shapes are in tools/models/shapes.py, the paint in tools/models/sheets.py. Writes
   godot/assets/models/vehicles.glb            one mesh per body, two wheels, a spoked hoop. In metres; UV is
                                               the place on the sheet, UV2.x the material (see KIND)
-  godot/assets/textures/bodies.webp, bodies_mask.webp     a layer of 1024 px per vehicle (2 x 6), and
+  godot/assets/textures/bodies.webp, bodies_mask.webp     a layer of 1024 px per vehicle (2 x 8), and
   godot/assets/textures/bodies_half.webp, ..._mask_half.webp   the same at half the size
   godot/core/src/view/models.inc              measures of the bodies for the C++ side (axles, wheels)
 To use a model of your own, export it under the same name into vehicles.glb and paint its layer."""
@@ -20,7 +20,7 @@ from shapes import MODELS, PATCH, SHEET, Shape, to_view, view_of
 
 GAME = HERE.parent / "godot"
 KIND = {"painted": 0, "floor": 1}          # bodies
-ROWS = 6                                   # of the sheets, two layers each
+ROWS = 8                                   # of the sheets, two layers each
 RUBBER, RIM, HOLE = 0, 1, 2                # wheels
 
 
@@ -69,6 +69,24 @@ def extras(s):
             for i in range(4): both(bar(p[i], p[i + 1], .017), "black" if s.name == "suv" else "chrome")
             for q in (p[0], p[2], p[4]): both(bar(q - (0, .07, 0), q, .017), "black")
         out.append((bar((-.95, s.top_at(-.95), 0), (-1.12, float(s.top_at(-.95)) + .13, 0), .006, 4), "black"))
+    elif s.old:
+        l, coupe = s.L / 2, s.name == "coupe70"
+        x = .5 if coupe else .82
+        z, y = float(s.half_at(x)), float(s.deck_at(x)) + .04
+        both(slab(x - .05, x + .05, y - .01, y + .1, z + .03, z + .19), "chrome"); both(slab(x - .058, x - .03, y + .005, y + .088, z + .045, z + .175), "glass"); both(bar((x, y - .03, z - .04), (x, y + .02, z + .07), .015), "black")
+        for e in (1, -1):                                 # bumpers of chrome that stand clear of the body, with rubber on them
+            c = e * (l + .045)
+            out.append((slab(c - .05, c + .05, .44, .575, -.86, .86), "chrome")); both(slab(min(c, c - e * .34), max(c, c - e * .34), .44, .575, .86, .925), "chrome")
+            out.append((slab(c + e * .03, c + e * .062, .485, .53, -.8, .8), "black") if e > 0 else (slab(c - .062, c - .03, .485, .53, -.8, .8), "black"))
+            both(slab(c - .02 if e > 0 else c - .075, c + .075 if e > 0 else c + .02, .41, .61, .42, .48), "black")
+        lo = float(s.low_at(-l)) - .02
+        out.append((bar((-l + .3, lo, .5), (-l - .05, lo, .5), .03, 8), "chrome"))
+        out.append((bar((1.1, float(s.top_at(1.1)), .7), (.75, float(s.top_at(1.1)) + .55, .74), .005, 4), "chrome"))
+        if s.name == "wagon80":
+            p = [np.array(s.surf(x, .86)) + (0, .06, 0) for x in np.linspace(-1.85, .0, 5)]
+            for i in range(4): both(bar(p[i], p[i + 1], .015), "chrome")
+            for x in np.linspace(-1.7, -.1, 4): q = np.array(s.surf(x, .86)) + (0, .06, 0); out.append((bar(q, q * (1, 1, -1), .013), "chrome")); both(bar(q - (0, .07, 0), q, .013), "chrome")
+        if coupe: out.append((slab(.95, 1.5, .90, .955, -.27, .27), "black"))      # a scoop on the bonnet
     elif s.name == "van":
         both(ellipsoid((1.62, 1.42, s.half_at(1.6) + .13), (.07, .15, .1)), "black"); both(ellipsoid((1.575, 1.42, s.half_at(1.6) + .13), (.03, .13, .08)), "glass"); both(bar((1.66, 1.26, .9), (1.63, 1.32, 1.06), .025), "black")
         out.append((slab(-2.78, -2.6, .42, .54, -.9, .9), "black"))

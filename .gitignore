@@ -19,3 +19,4 @@ web/tests/out/
 build/
 *.keystore
 *.jks
+__pycache__/

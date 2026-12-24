@@ -48,6 +48,11 @@ func _ready() -> void:
 	if a.has("wet"): main.world.weather.wet = 1.0; main.world.weather.puddles = 0.2
 	if a.has("cover"): main.world.weather.cover = 1.0
 	if a.has("car"): main.use(); main.use()
+	if a.has("lineup"):          # cars of many ids, so that every body turns up
+		var p0 := Game.player
+		for i in 16:
+			var c := Game.new_car("car", p0.x - 9.0 + (i % 8) * 2.7, p0.y + 4.0 - (i / 8) * 6.5, p0.h, PI / 2 + (0.0 if i % 3 else PI), [0xb3202a, 0x2f5d8a, 0xd8d4c8, 0x3c5a3a, 0xc88a2a, 0x24262a, 0x7a2f22, 0x9aa3ab][(i * 5) % 8], int(a.lineup) + i * 7)
+			Game.parked.add(c); c.v = 1.0 if a.has("manned") else 0.0
 	# place=garage | guns | house | race ...: at that door, with a van where one belongs; race also starts.
 	if a.has("place"):
 		var q := Game.places.nearest(a.place)
