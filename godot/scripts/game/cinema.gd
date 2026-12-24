@@ -4,7 +4,7 @@ extends Control
 ## meanwhile; only the camera, the clock and whoever has a part are moved from here.
 ##
 ## A shot: { secs, eye: func(k, t) -> [from, to, (fov)], begin: func(), each: func(dt, t), pace, near,
-## far, lamp: light from beside the camera, words: [[from, secs, how, text, (small text)]], fade: [in, out], shake, home }. Places are in
+## far, lamp: light from beside the camera, or from lamp_at: func(t), words: [[from, secs, how, text, (small text)]], fade: [in, out], shake, home }. Places are in
 ## the map's frame (x, y, height); k runs from 0 to 1, t in seconds. home: back to the player's camera.
 
 signal over
@@ -116,7 +116,7 @@ func frame(dt: float) -> void:
 	cam.look_at_from_position(from, to, Vector3.UP)
 	cam.fov = q[2] if q.size() > 2 else 42.0
 	_now_fov = cam.fov
-	if _lamp.visible: _lamp.light_energy = s.lamp; _lamp.position = from + cam.basis.y * 1.6 - cam.basis.x * 1.2
+	if _lamp.visible: _lamp.light_energy = s.lamp; _lamp.position = godot(s.lamp_at.call(t)) if s.has("lamp_at") else from + cam.basis.y * 1.6 - cam.basis.x * 1.2
 	var w := Game.world
 	var way := (to - from).normalized()
 	var dist := from.distance_to(to)

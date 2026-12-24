@@ -223,11 +223,11 @@ func _sign(q: Dictionary) -> Node3D:
 	l.font = Comic.face(); l.font_size = 64; l.outline_size = 22; l.pixel_size = 0.018
 	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED; l.no_depth_test = true; l.render_priority = 6; l.outline_render_priority = 5
 	l.position = Vector3(0, 2.6, 0)
-	l.add_to_group("tags")
 	for n: Node3D in [ring, glow, l]: o.add_child(n)
 	o.position = World.to_godot(q.x, q.y, q.h)
 	add_child(o)
 	o.set_meta("parts", [glow, l, c])
+	o.add_to_group("tags")
 	return o
 ## The sign of a closed shop is dark.
 func _lit(q: Dictionary) -> void:
