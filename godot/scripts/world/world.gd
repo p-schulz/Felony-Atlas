@@ -130,12 +130,15 @@ func load_map(file: String, at := Vector2.ZERO) -> bool:
 	var got := {}                  # what the jobs bring along, besides the map
 	var has_map := package.has_picture("minimap.png")
 	var kept := package.ground() if has_map else null
+	# Asked here: one reader answers, and it cannot take questions from several threads at once.
+	var has_districts := package.has("districts.json")
+	var has_places := package.has("places.json")
 	var jobs: Array[Callable] = [
 		func() -> void: map.load_json(package.bytes_from_thread("traffic.json"), true),
 		func() -> void: map.load_json(package.bytes_from_thread("objects.json"), false),
 		func() -> void: _bring(got, "objects", JSON.parse_string(package.bytes_from_thread("objects.json").get_string_from_utf8())),
-		func() -> void: _bring(got, "districts", JSON.parse_string(package.bytes_from_thread("districts.json").get_string_from_utf8()) if package.has("districts.json") else null),
-		func() -> void: _bring(got, "city", JSON.parse_string(package.bytes_from_thread("places.json").get_string_from_utf8()) if package.has("places.json") else null)]
+		func() -> void: _bring(got, "districts", JSON.parse_string(package.bytes_from_thread("districts.json").get_string_from_utf8()) if has_districts else null),
+		func() -> void: _bring(got, "city", JSON.parse_string(package.bytes_from_thread("places.json").get_string_from_utf8()) if has_places else null)]
 	if has_map: jobs.append(_picture_job.bind(got, "minimap.png", package.has("minimap.png")))
 	var title := tr("Building %s") % m.title
 	if kept:

@@ -15,8 +15,9 @@ func ok(cond: bool, what: String, detail: Variant = "") -> void:
 
 func _ready() -> void:
 	Settings.volatile = true
-	SaveGame.dir = "user://test-worlds/"
-	Custom.dir = "user://test-missions/"
+	# Several of these may run side by side.
+	SaveGame.dir = "user://test-worlds-%d/" % OS.get_process_id()
+	Custom.dir = "user://test-missions-%d/" % OS.get_process_id()
 	for w in SaveGame.list(): SaveGame.remove(w.id)
 	var only := ""
 	for a in OS.get_cmdline_user_args(): if a.begins_with("only="): only = a.substr(5)
@@ -33,6 +34,9 @@ func _ready() -> void:
 		var f := failed
 		await call("t_" + t)
 		print("%s  %-9s %5d ms" % ["ok  " if failed == f else "FAIL", t, Time.get_ticks_msec() - t0])
+	for d: String in [SaveGame.dir, Custom.dir]:
+		for n in DirAccess.get_files_at(d): DirAccess.remove_absolute(d + n)
+		DirAccess.remove_absolute(d)
 	print("%d checks, %d failed" % [checks, failed])
 	get_tree().quit(mini(failed, 100))
 
