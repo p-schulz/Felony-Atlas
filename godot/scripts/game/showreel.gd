@@ -105,10 +105,10 @@ static func _dir(a: float) -> Vector2: return Vector2.from_angle(a)
 # ---------- the scenes ----------
 ## Dusk falls over the whole town within four bars.
 static func _air(bars: int) -> Dictionary:
-	return { "bars": bars, "fade": [1.4, 0.0], "far": 700.0, "near": Vector2.ZERO,
+	return { "bars": bars, "fade": [0.8, 0.0], "far": 700.0, "near": Vector2.ZERO,
 		"begin": func() -> void:
-			_clean(Vector2(-20, 40)); _sky(20.2); Game.main.film.alone = true
-			Game.world.animate_to(23.0, bars * BAR + 1.5),
+			_clean(Vector2(-20, 40)); _sky(19.2); Game.main.film.alone = true
+			Game.world.animate_to(20.7, bars * BAR + 0.5),
 		"eye": func(k: float, _t: float) -> Array:
 			var from := Vector3(-430, -250, 118).lerp(Vector3(-150, -60, 74), smoothstep(-0.2, 1.2, k))
 			return [from, Vector3(60, 90, 0).lerp(Vector3(150, 170, 4), k), 38.0],
@@ -191,6 +191,7 @@ static func _chase_air(bars: int) -> Dictionary:
 ## The song holds its breath, and so does the car.
 static func _jump(bars: int) -> Dictionary:
 	var ramp := [{}]
+	var slow := [false]
 	return { "bars": bars,
 		"begin": func() -> void:
 			var q: Dictionary = Game.stunts.ramps[2]
@@ -204,7 +205,9 @@ static func _jump(bars: int) -> Dictionary:
 		"each": func(dt: float, t: float) -> void:
 			var q: Dictionary = ramp[0]
 			var p := Game.player
-			Game.main.film.pace = 1.0 if t < 0.45 else 0.24
+			# At full speed up to the edge, then time stretches.
+			slow[0] = slow[0] or t > 0.3 and p.h - p.surface(p.x, p.y, q.h - 1.0, 0.5) > 0.9 or (Vector2(p.x, p.y) - Vector2(q.x, q.y)).dot(_dir(q.yaw)) > 4.0
+			Game.main.film.pace = 0.24 if slow[0] else 1.0
 			for i in _cops.size():
 				var c := _cops[i].car
 				var d := minf(18.0, maxf(0.0, (Vector2(q.x, q.y) - Vector2(c.x, c.y)).dot(_dir(q.yaw)) - 6.0))
@@ -247,27 +250,39 @@ static func _shootout(bars: int) -> Dictionary:
 	var at := Vector2(-285, -131)
 	var a := 0.91
 	var left := _dir(a + PI / 2.0)
-	return { "bars": bars, "shake": 0.6,
+	# First the one who fires, then, on the third beat, those who fire back.
+	return { "bars": bars, "shake": 0.6, "lamp": 1.8,
+		"lamp_at": func(t: float) -> Vector3:
+			var q := at + _dir(a) * (2.6 if t < 2.0 * BEAT else 5.4) + left * 1.0
+			return _v3(q, Game.player.h + 2.6),
 		"begin": func() -> void:
 			_clean(at, a); _sky(23.4, 0.4, 1.0)
 			for c: CarBody in Game.traffic.vehicles_near(at.x + 12.0, at.y + 15.0, 40.0): Game.traffic.remove_vehicle(c)
 			for i in 2:
-				var u := _cop(at + _dir(a) * (13.0 + i * 5.0) + left * (2.4 - i * 4.8), a + 1.2 - i * 2.4)
+				var u := _cop(at + _dir(a) * (10.5 + i * 2.0) + left * (2.4 - i * 4.8), a + 1.2 - i * 2.4)
 				Game.classic._get_out(u)
 				var o := u.officer
-				var q := at + _dir(a) * 11.5 + left * (1.5 - i * 3.0)
+				var q := at + _dir(a) * 8.0 + left * (1.3 - i * 2.6)
 				o.place(q.x, q.y, Game.player.surface(q.x, q.y, 0.0, 3.0), a + PI)
 			Game.weapons.give("smg", 200); Game.weapons.current = "smg",
 		"each": func(dt: float, t: float) -> void:
 			var k := Game.classic
 			var p := Game.player
 			k.health = 100.0; k.heat = 3.0; k.seen = 0.0; p.yaw = a
-			var o: PedBody = _cops[0 if t < 0.9 else 1].officer if _cops else null
-			k.aim = Vector2(o.x, o.y) + _dir(t * 40.0) * 0.7 if o else at + _dir(a) * 12.0
+			# Between the two at first, or nobody would be left standing for the second picture.
+			var o: PedBody = _cops[0 if t < 3.4 * BEAT else 1].officer if _cops and t > 2.7 * BEAT else null
+			k.aim = Vector2(o.x, o.y) if o else at + _dir(a) * 14.0
 			for u in _cops: if u.officer: k._shoot_back(u, dt)
-			if k.cool <= 0.0: Game.weapons.fire(),
-		"eye": func(k: float, _t: float) -> Array:
+			# Until then every shot goes over their heads.
+			var hidden: Array[PedBody] = []
+			if t <= 2.7 * BEAT: for u in _cops: hidden.append(u.officer); u.officer = null
+			if k.cool <= 0.0: Game.weapons.fire()
+			for i in hidden.size(): _cops[i].officer = hidden[i],
+		"eye": func(k: float, t: float) -> Array:
 			var p := Game.player
+			if t >= 2.0 * BEAT:
+				var b := Vector2(p.x, p.y) - _dir(a) * lerpf(2.6, 1.9, k) - left * 0.95
+				return [_v3(b, p.h + 1.75), _v3(at + _dir(a) * 8.0, p.h + 0.95), 44.0]
 			var d := _dir(a + 0.62) * lerpf(4.2, 3.5, k)
 			return [Vector3(p.x + d.x, p.y + d.y, p.h + 1.15), Vector3(p.x, p.y, p.h + 1.2) + _v3(_dir(a) * 0.5, 0.0), 42.0] }
 static func _boat(bars: int) -> Dictionary:

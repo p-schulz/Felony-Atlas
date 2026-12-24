@@ -1,6 +1,6 @@
 extends Node
 ## Stills from the films: godot --path . res://tests/film.tscn -- film=intro|trailer map=stuttgart every=1.5
-## out=/tmp/f size=960x540 from=0 to=99 fps=24. One picture every so many seconds, named after the time.
+## out=/tmp/f size=960x540 from=0 to=99 fps=24, shot=3 for one alone. One picture every so many seconds, named after the time.
 
 func _ready() -> void:
 	Settings.volatile = true
@@ -24,6 +24,7 @@ func _ready() -> void:
 		RenderingServer.render_loop_enabled = false
 		while main.world.tiles_here() < main.world.package.manifest.tiles.size(): main.world.follow(0.05); await get_tree().process_frame
 	var shots := Showreel.shots() if trailer else Intro.shots()
+	if a.has("shot"): shots = shots.slice(int(a.shot), int(a.shot) + 1)
 	main.film.title = trailer
 	main.film.play(shots)
 	var step := 1.0 / float(a.get("fps", "24"))
