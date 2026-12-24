@@ -218,6 +218,14 @@ Item stand(Stream &r) {
 		m.panel("signage", neon_key(word, colour), at(b, n, 0.865), n, 2.2, h + 2.25, h + 2.75);
 	}, {}, colour };
 }
+// A lit poster case on two sides.
+Item city_light() {
+	return { "city_light", 1.5, 0.5, [](Maker &m, C2 c, V2 u, V2 n, double h) {
+		for (double s : { -0.45, 0.45 }) m.box("furniture", "shelter_frame", at(c, u, s), u, 0.12, 0.2, h - 0.05, h + 0.45);
+		m.box("furniture", "shelter_frame", c, u, 1.44, 0.26, h + 0.45, h + 2.5);
+		for (int s : { -1, 1 }) { const V2 d{ n.x * s, n.y * s }; const C2 q = at(c, d, 0.135); poster(m.g.ms, "furniture", "ad_poster", q.x, q.y, d, 1.2, h + 0.58, h + 2.38, m.f, s > 0); }
+	}, {} };
+}
 Item cart(Stream &r) {
 	const char *body = pick(r, STAND_COL), *aw = pick(r, AWNING);
 	return { "food_cart", 2.4, 2.4, [=](Maker &m, C2 c, V2 u, V2 n, double h) {
@@ -321,6 +329,7 @@ struct Props {
 		const std::string_view n(name);
 		if (n == "bench") return bench();
 		if (n == "bin") return bin();
+		if (n == "city_light") return city_light();
 		if (n == "wheelies") return wheelies(r);
 		if (n == "dumpster") return dumpster(r);
 		if (n == "container") return container(r);
@@ -434,7 +443,9 @@ struct Props {
 					const double edge = hw + sw.width + 0.35;
 					const Ctx c = ctx_at(at(p, n, edge + 2));
 					if (c == None || CURB[c].empty() || r() > CURB_P[c] * dens) continue;
-					const Item item = make(weighted(r, CURB[c]), r);
+					Table list = CURB[c];
+					if (g.o.adverts && (c == Commercial || c == Urban || c == Plaza)) list.push_back({ "city_light", 3.5 });
+					const Item item = make(weighted(r, list), r);
 					place(item, at(p, n, edge + item.wid / 2), t, { -n.x, -n.y }, 0.2);
 				}
 				acc += L;

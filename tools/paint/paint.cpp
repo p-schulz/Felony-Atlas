@@ -140,6 +140,11 @@ static Px paving(float u, float v, float M, const Paving &a) {
 	p.c = a.base * (tone * (0.8f + 0.24f * lo + 0.14f * (gm - 0.5f) + 0.1f * (gr - 0.5f)));
 	p.c.r *= 1 + a.hue * (id2 - 0.5f); p.c.b *= 1 - a.hue * (id2 - 0.5f);
 	p.h = 0.72f + 0.12f * (id2 - 0.5f) + 0.06f * (gr - 0.5f) + 0.08f * (gm - 0.5f);
+	// Every stone lies a little askew and is worn pale along its edges.
+	if (a.bond == 2 || std::min(w, h) < 0.4f) {
+		p.h += 0.10f * ((id - 0.5f) * (fx - 0.5f) + (hash(i, j, s + 13) - 0.5f) * (fy - 0.5f)) * 2;
+		p.c = p.c * (1 + 0.11f * step(a.joint * 3.2f, a.joint * 1.4f, d) * (0.4f + 0.8f * gm));
+	}
 	const float bevel = step(0, a.joint * 1.6f, d - a.joint * 0.5f), joint = step(a.joint * 0.75f, a.joint * 0.35f, d);
 	p.h *= mix(0.72f, 1, bevel);
 	p.c = p.c * mix(0.86f, 1, bevel);
@@ -274,15 +279,15 @@ static void define() {
 	const Q list[] = {
 		{ "walk_slab", 6, { hex(0xa3a19c), 12, 12, 0.5f, 0.008f, 0.16f, 0.1f, 0.03f, 0.8f, 1000 } },
 		{ "walk_granite", 6, { hex(0xb9ab90), 8, 16, 0.5f, 0.006f, 0.2f, 0, 0.02f, 0.6f, 1100, 0.08f } },
-		{ "walk_block", 6, { hex(0x868b78), 60, 60, 2, 0.006f, 0.26f, 0.25f, 0.02f, 0.5f, 1200, 0.1f } },
+		{ "walk_block", 6, { hex(0x868b78), 36, 36, 2, 0.009f, 0.2f, 0.25f, 0.02f, 0.5f, 1200, 0.1f } },
 		{ "walk_plate", 6, { hex(0x8a8985), 6, 6, 0, 0.012f, 0.14f, 0.15f, 0.08f, 1.2f, 1300 } },
 		{ "lot_slab", 8, { hex(0x7f7d77), 4, 4, 0, 0.022f, 0.2f, 0.35f, 0.12f, 1.0f, 1400 } },
-		{ "lot_brick", 8, { hex(0x8d877c), 32, 64, 0.5f, 0.008f, 0.34f, 0.4f, 0.03f, 0.6f, 1500, 0.16f } },
+		{ "lot_brick", 8, { hex(0x8d877c), 24, 48, 0.5f, 0.010f, 0.26f, 0.4f, 0.03f, 0.6f, 1500, 0.16f } },
 		{ "lot_concrete", 8, { hex(0x74756a), 3, 3, 0, 0.026f, 0.16f, 0.5f, 0.2f, 1.0f, 1600 } },
 		{ "lot_school", 8, { hex(0x918c81), 16, 16, 0, 0.01f, 0.28f, 0.3f, 0.04f, 0.5f, 1700, 0.08f } },
 		{ "lot_ashlar", 8, { hex(0x989286), 10, 20, 0.5f, 0.009f, 0.24f, 0.15f, 0.03f, 0.5f, 1800, 0.1f } },
-		{ "lot_clinker", 8, { hex(0xa09480), 80, 80, 2, 0.006f, 0.36f, 0.05f, 0.02f, 0.8f, 1900, 0.2f } },
-		{ "lot_cobble", 8, { hex(0x9c9083), 64, 64, 0.5f, 0.012f, 0.4f, 0.1f, 0.05f, 0.7f, 2000, 0.12f } },
+		{ "lot_clinker", 8, { hex(0xa09480), 48, 48, 2, 0.009f, 0.24f, 0.05f, 0.02f, 0.8f, 1900, 0.2f } },
+		{ "lot_cobble", 8, { hex(0x9c9083), 48, 48, 0.5f, 0.014f, 0.32f, 0.1f, 0.05f, 0.7f, 2000, 0.12f } },
 	};
 	for (const Q &q : list) {
 		big(std::string(q.n) + "_a", q.M, [q](float u, float v) { return paving(u, v, q.M, q.p); });
@@ -381,7 +386,7 @@ static void define() {
 	small("granite", 2, [](float u, float v) { const Cell a = cells(u, v, 180, 180, 8000); const float lo = fbm(u, v, 4, 4, 8001); Px p; p.c = hex(0xb9b6b0) * (0.75f + 0.34f * a.id + 0.12f * (lo - 0.5f)); if (a.id < 0.12f) p.c = p.c * 0.5f; p.h = 0.6f + 0.15f * (a.id - 0.5f) + 0.15f * (lo - 0.5f); const float X = u * 2, d = std::fabs(X - std::round(X)); if (d < 0.006f) { p.c = p.c * 0.35f; p.h = 0.1f; } return p; });
 	small("wood", 1, [](float u, float v) { const float g = fbm(u, v * 0.99f, 4, 2, 8100), r = noise(u * 1.f, v, 6, 8101), l = 0.5f + 0.5f * std::sin((v * 16 + 2 * r + g) * 6.2832f); Px p; p.c = hex(0x6e5a47) * (0.7f + 0.4f * l + 0.2f * (noise(u, v, 128, 8102) - 0.5f)); p.h = 0.3f + 0.5f * l; return p; });
 	small("bark", 1, [](float u, float v) { const Cell c = cells(u + 0.04f * noise(u, v, 8, 8200), v, 16, 5, 8201); const float e = step(0.01f, 0.17f, c.e); Px p; p.h = 0.1f + 0.8f * e; p.c = hex(0x5f4a38) * (0.45f + 0.6f * e + 0.25f * (c.id - 0.5f)); p.c = mix(p.c, hex(0x5a6636), 0.3f * step(0.5f, 0.75f, fbm(u, v, 4, 3, 8202))); return p; });
-	small("pavers", 3, [](float u, float v) { return paving(u, v, 3, { hex(0x9d928a), 15, 30, 0.5f, 0.007f, 0.4f, 0.25f, 0.04f, 0.6f, 8300, 0.14f }); });
+	small("pavers", 3, [](float u, float v) { return paving(u, v, 3, { hex(0x9d928a), 10, 20, 0.5f, 0.009f, 0.3f, 0.25f, 0.04f, 0.6f, 8300, 0.14f }); });
 	small("steps", 1, [](float u, float v) { const float Y = v * 3; const float y = Y - std::floor(Y), g = noise(u, v, 160, 8400); Px p; p.c = hex(0x8f8d88) * (0.86f + 0.16f * g + 0.1f * (fbm(u, v, 4, 3, 8401) - 0.5f)); p.h = 0.6f + 0.08f * g; if (y < 0.06f) { p.c = p.c * 0.35f; p.h = 0.15f; } else if (y < 0.16f) { p.c = p.c * 1.18f; p.h = 0.8f; } return p; });
 	small("concrete", 3, [](float u, float v) { return concrete(u * 6, v * 6, hex(0x82807b), 0, 8500); });
 	small("stonewall", 2, [](float u, float v) { const Cell c = cells(u + 0.02f * noise(u, v, 12, 8600), v, 7, 11, 8601, 0.8f); const float e = step(0.015f, 0.11f, c.e), g = fbm(u, v, 40, 3, 8602); Px p; p.h = 0.1f + 0.7f * e + 0.2f * (g - 0.5f); p.c = mix(hex(0x5f584d), hex(0xaaa191) * (0.8f + 0.5f * (c.id - 0.5f) + 0.4f * (g - 0.5f)), e); return p; });
@@ -392,6 +397,34 @@ static void define() {
 	small("leaves_c", 3, [](float u, float v) { return leaves(u, v, 3, hex(0x1f3d20), hex(0x6a9a52), 9100, false); });
 	small("needles", 3, [](float u, float v) { return leaves(u, v, 3, hex(0x122a1a), hex(0x4f7d50), 9200, true); });
 	small("hedge", 2, [](float u, float v) { return leaves(u, v, 2, hex(0x1f3516), hex(0x7a9c45), 9300, false); });
+	// Kerb stones, 4 m of them, four rows that are all different. v: 0 the foot, 0.42 the edge, 1 the back.
+	auto kerb = [](float u, float v, int per, float edge, V3 base, int s) {
+		const float R = v * 4; const int row = wrap(int(std::floor(R)), 4); const float t = R - std::floor(R), X = u * per; const int I = int(std::floor(X)), i = wrap(I, per) + row * 31;
+		const float w = 4.f / per, across = edge > 0 ? 0.28f : 0.09f, dx = std::min(X - I, 1 - X + I) * w, id = hash(i, row, s), id2 = hash(i, row, s + 1);
+		const Cell g = cells(u, v, 300, 300, s + 2); const float lo = fbm(u, v, 10, 4, s + 3), dirt = fbm(u, v, 22, 3, s + 4);
+		Px p; p.c = base * ((0.84f + 0.26f * (id - 0.5f)) * (0.8f + 0.26f * g.id + 0.2f * lo)); if (g.id < 0.13f) p.c = p.c * 0.62f; p.c.r *= 1 + 0.07f * (id2 - 0.5f); p.c.b *= 1 - 0.07f * (id2 - 0.5f);
+		p.h = 0.66f + 0.05f * (g.id - 0.5f) + 0.14f * (id2 - 0.5f) * (X - I - 0.5f);
+		if (edge > 0) {              // rounded and polished where wheels and soles touch it, chipped here and there
+			const float e = std::fabs(t - edge) * across, chip = step(0.62f, 0.72f, noise(u, v, 60, s + 5)) * step(0.035f, 0.008f, e);
+			p.c = p.c * (1 + 0.34f * step(0.03f, 0.0f, e)); p.c = p.c * (1 - 0.34f * chip); p.h -= 0.3f * chip;
+			const float low = step(edge * 0.75f, 0.0f, t); p.c = mix(p.c, hex(0x3a352d), 0.6f * low * (0.5f + 0.7f * dirt));          // splashed from the road
+			const float rub = step(0.6f, 0.75f, noise(u, 0.1f + row * 0.2f, 14, s + 6)) * step(0.12f, 0.02f, std::fabs(t - edge * 0.8f)) * dirt; p.c = p.c * (1 - 0.5f * rub);     // tyres
+		}
+		p.c = p.c * (1 - 0.32f * step(0.5f, 0.8f, dirt));
+		const float back = (1 - t) * across, joint = std::max(step(0.011f, 0.005f, dx), step(0.012f, 0.004f, back)); const float green = step(0.5f, 0.66f, fbm(u, v, 12, 3, s + 7));
+		p.c = p.c * mix(0.78f, 1, step(0.006f, 0.022f, dx)); p.c = mix(p.c, mix(hex(0x2c2a26), hex(0x4d5a2c), green), 0.9f * joint); p.h = clampf(mix(p.h, 0.12f, joint), 0, 1);
+		return p; };
+	small("kerb", 4, [=](float u, float v) { return kerb(u, v, 4, 0.42f, hex(0xc2beb6), 9500); });
+	small("edging", 4, [=](float u, float v) { return kerb(u, v, 8, 0, hex(0xa5a29b), 9600); });
+	// Not a surface: r large patches, g stains and spills, b fine grit, a where paint flakes off (tools/paint-textures.py evens them out).
+	small("macro", 1, [](float u, float v) {
+		const float wx = u + 0.09f * (fbm(u, v, 3, 4, 9700) - 0.5f), wy = v + 0.09f * (fbm(u, v, 3, 4, 9710) - 0.5f); Px p;
+		p.c.r = 0.6f * fbm(wx, wy, 3, 7, 9720) + 0.4f * (1 - 2 * std::fabs(fbm(wx, wy, 5, 5, 9730) - 0.5f));
+		const float s1 = spots(wx, wy, 7, 0.5f, 9740), s2 = spots(wx + 0.02f * noise(u, v, 40, 9741), wy, 19, 0.4f, 9742), run = noise(wx, v, 34, 9743) * noise(wx, v, 5, 9744);
+		p.c.g = 0.5f * s1 * (0.6f + 0.8f * fbm(u, v, 24, 3, 9745)) + 0.35f * s2 + 0.3f * run + 0.25f * fbm(u, v, 9, 5, 9746);
+		p.c.b = 0.55f * noise(u, v, 256, 9750) + 0.45f * fbm(u, v, 64, 3, 9751);
+		const Cell c = cells(wx, wy, 26, 26, 9760), f = cells(u + 0.01f * noise(u, v, 60, 9761), v, 90, 90, 9762);
+		p.h = 0.45f * fbm(wx, wy, 12, 5, 9763) + 0.25f * f.id + 0.3f * step(0.09f, 0.0f, c.e) * fbm(u, v, 8, 3, 9764) + 0.12f * noise(u, v, 200, 9765); return p; });
 	small("turf", 5, [](float u, float v) { Px p = grass(u, v, 5, hex(0x375f28), hex(0x7bb055), 0, 0, 0, 9400); p.c = p.c * (0.92f + 0.13f * (u < 0.5f)); return p; });
 }
 

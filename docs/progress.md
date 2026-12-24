@@ -419,6 +419,26 @@ The plan with the reasons is in [mechanics-plan.md](mechanics-plan.md); all of i
 - Facades (`surface.gdshaderinc`): the picture of a bay no longer takes in pixels of the one beside it in the texture. In software rendering
   dashed lines remain between the bays, because llvmpipe ignores the gradients given to `textureGrad`.
 
+## Floors, paving, kerbs, signs and ink lines
+
+- **Storeys follow the size of people** (Options > Size). At 50 % a house has twice as many floors, half as high, and as many more bays, shop windows and
+  doors. Only the facade changes (`fit`, `many` in `surface.gdshaderinc`, global `lx_size`): the houses keep their height, because
+  roofs, stairs and collision are built for it. The counts travel in the texture coordinates in steps of 64 (`map_gd.cpp`).
+- **Paving**: stones of herringbone and block paving are about twice as large, tilted, with worn edges (`tools/paint/paint.cpp`).
+- **Macro variation**: `macro.png` holds patches, stains, grit and flaking, all evened so that a threshold is a share. Two scales, warm and cool, run-off under
+  the eaves and splash dirt at the foot of walls. Road paint (`wx_wear`) ages by area: chips, flakes, dirt, rubber.
+- **Kerbstones** along roads, corners, joints and islands, **edging stones** along paths (`adverts.cpp`: `kerb`, `edging`). About 122,000 triangles in
+  Stuttgart, 7 % of the map.
+- **Advertising**: posters on columns, bus shelters and lit cases on the pavement (they fall over like the rest), billboards on bare walls and flat roofs.
+  Twelve posters and eight billboards for firms that do not exist, made by `tools/make-ads.mjs`.
+- **Shop signs** (`shop_signs.gd`): a board over the windows with the name from OpenStreetMap, and a blade with a pictogram. 46 lines of business have their own
+  fonts, colours and styles (board, light box, neon). The nearest 64 are lettered on one sheet; from 95 m on the pictogram has to do. A sign colours the light
+  below it.
+- **Outlines** (Options > Picture, off by default): the object once more, slightly larger, black and inside out. Vehicles, people, animals, street furniture.
+  Not houses, roads or trees (`outline*.gdshader`). Costs about one more pass for what it draws.
+- Generator options `curbstones` and `adverts` (on in the game, off in the comparison with the web edition; `bake-map.mjs --curbs 0 --adverts 0`).
+  **Maps from before get kerbstones, edging and posters only when they are generated again.** Everything else works at once.
+
 ## Not verified: needs a real machine
 
 Everything so far ran in a container without a graphics card. In this order:

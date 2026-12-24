@@ -173,6 +173,7 @@ std::string places_json(const Gen &g) {
 	for (const ShopSign &s : g.out.shops) {
 		w.open('{').kn("x", s.x).kn("y", s.y).kt("word", s.word);
 		if (!s.name.empty()) w.kt("name", s.name);
+		if (s.room > 0) w.kn("room", mround(s.room * 100) / 100);
 		write_hours(w, s.hours);
 		w.close('}');
 	}

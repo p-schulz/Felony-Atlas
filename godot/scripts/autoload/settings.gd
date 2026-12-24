@@ -27,6 +27,7 @@ var values := {
 	"xmas_season": 0,                               # the winter the switch was set for
 	"blood": false,
 	"retro": false,
+	"outline": false,                               # ink lines around cars, people and things
 	"comic": true,                                  # words for sounds, ink, shaking
 	"minimap": true,
 	"glow": not touch,

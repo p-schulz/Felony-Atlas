@@ -12,6 +12,7 @@ global uniform vec3 wx_sky_h;
 global uniform vec3 wx_glow;
 global uniform vec3 wx_track_box;          // x0, z0, 1 / size of the track mask
 uniform sampler2D wx_noise : filter_linear_mipmap, repeat_enable;
+uniform sampler2D wx_macro : filter_linear_mipmap_anisotropic, repeat_enable;     // shares of large patches, stains, grit, flaking paint
 uniform sampler2D wx_track : filter_linear_mipmap, repeat_disable, hint_default_black;
 
 float wx_hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -63,9 +64,18 @@ void wx_wear(inout vec3 albedo, inout float rough, vec2 p, float h, float on, bo
 	float a = texture(wx_noise, p / 23.0).r, b = texture(wx_noise, p.yx / 5.1 + 0.2).r, c = texture(wx_noise, p / 0.83).r;
 	float r = texture(wx_track, (p - wx_track_box.xy) * wx_track_box.z).r, d = (1.0 - r) * 1.6 + (b - 0.5) * 0.16, lane = smoothstep(0.02, 0.14, r) * on;
 	float wheel = exp(-pow((d - 0.76) / 0.3, 2.0)) * lane * (0.55 + 0.9 * a), oil = exp(-d * d / 0.09) * lane * smoothstep(0.38, 0.72, b * 0.65 + a * 0.45);
-	if (paint) {                   // tyres rub the paint away, grain by grain
-		float gone = smoothstep(0.42, 0.75, 0.75 * wheel + 0.35 * c + 0.25 * b);
-		albedo = mix(albedo * (1.0 - 0.22 * wheel), vec3(0.105, 0.106, 0.108), 0.75 * gone * lane);
+	if (paint) {
+		// Some streets were painted last year, others are due: that decides how far it has come off.
+		vec4 far = texture(wx_macro, p / 41.0), m = texture(wx_macro, p / 2.7), q = texture(wx_macro, p.yx / 1.13 + 0.4);
+		float old = 0.10 + 0.42 * far.r * far.r + 0.34 * wheel, px = length(fwidth(p));
+		// It flakes along cracks and in chips, down to the asphalt; far away only the share of it is left.
+		float chips = 0.55 * m.a + 0.45 * q.a, gone = mix(smoothstep(chips - 0.05, chips + 0.05, old), smoothstep(0.1, 0.9, old), smoothstep(0.04, 0.14, px));
+		float dirt = smoothstep(0.62, 0.98, m.g) * 0.5 + smoothstep(0.7, 1.0, far.g) * 0.25, grey = 0.16 + 0.2 * q.b;
+		// Smeared rubber along the wheel paths and where someone braked.
+		albedo *= 1.0 - 0.45 * dirt; albedo = mix(albedo, albedo * vec3(0.82, 0.76, 0.66), grey);
+		albedo *= 1.0 - 0.38 * wheel * smoothstep(0.25, 0.8, m.r);
+		albedo = mix(albedo, vec3(0.105, 0.106, 0.108) * (0.8 + 0.4 * q.b), 0.93 * gone);
+		rough = mix(rough, 0.93, gone);
 		return;
 	}
 	float dust = (1.0 - smoothstep(0.0, 0.3, r)) * on * smoothstep(0.25, 0.7, 0.6 * b + 0.45 * a);

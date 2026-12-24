@@ -88,11 +88,16 @@ func new_car(type: String, x: float, y: float, h: float, yaw: float, color: int,
 	c.place(x, y, h, yaw)
 	return c
 
+## Storeys, doors and shop windows are as high as people need them.
+func fit_houses() -> void:
+	RenderingServer.global_shader_parameter_set("lx_size", size)
+	if world.shops: world.shops.fit(size)
+
 ## Makes everyone smaller or larger, those who are there too. Bodies on the ground stay as they fell.
 func resize(k: float) -> void:
 	var f := k / size
 	if f == 1.0: return
-	size = k
+	size = k; fit_houses()
 	if traffic: traffic.set_size(k)
 	var cars := {}
 	for i in parked.size(): cars[parked.at(i)] = true

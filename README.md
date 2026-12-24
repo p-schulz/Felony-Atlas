@@ -224,9 +224,11 @@ Sorted, because the old list wasn't.
 
 - **Car radio.** Five stations, your own music, and a police band that gets more nervous the worse you behave.
 - **Comic words.** With an off switch.
+- **Ink outlines.** Off by default. Turn them on and every car, person and bin gets a black line. Pairs well with the comic words.
+- **Shop signs with the real names.** The kebab place around the corner has its sign. The adverts are for companies that legally do not exist.
 - **Three cameras.** Straight down, tilted, or tilted and turning with you (F). You can see yourself between tall houses now. So can the police.
 - **Contrast, saturation, shade, glow, retro pixels, blood.** Sliders and switches. Knock yourself out.
-- **Roads too narrow?** Shrink all cars and people to as little as half their size. We don't judge.
+- **Roads too narrow?** Shrink all cars and people to as little as half their size. The houses add floors to match. We don't judge.
 - **Keyboard, mouse, gamepad, touch.** The whole game, menus included.
 - **English and German.** Es gibt keine Ausrede.
 
@@ -295,7 +297,8 @@ Yes. Start with [building and testing](docs/building.md) and [where things stand
 ## Credits
 
 Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL. They did the hard part. Elevation
-from Terrain Tiles on AWS Open Data. Made with [Godot](https://godotengine.org). Fonts: Press Start 2P and Bangers, SIL Open
-Font License. Felony Atlas grew out of the browser prototype [osm_web-view](https://github.com/p-schulz/osm_web-view).
+from Terrain Tiles on AWS Open Data. Made with [Godot](https://godotengine.org). Fonts: Press Start 2P,
+Bangers, Oswald, Pacifico, Lobster, Righteous, Playfair Display, Alfa Slab One and Bebas Neue, SIL Open Font License;
+Special Elite, Apache 2.0. Pictograms on shop signs from [Material Design Icons](https://pictogrammers.com), Apache 2.0. Felony Atlas grew out of the browser prototype [osm_web-view](https://github.com/p-schulz/osm_web-view).
 
 Work of fiction. Please return the cars.

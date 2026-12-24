@@ -42,6 +42,8 @@ try {
   // Materials of the C++ generator alone.
   const T = table.materials;
   T.roof_red = { ...T.roof_tiles }; T.chimney = { ...T.roof_tiles, rough: 0.9 }; T.soot = { ...T.roof_tiles, mode: 'flat', color: [0.012, 0.011, 0.01], rough: 1 }; T.canopy = { ...T.roof_tiles, mode: 'flat', color: [0.62, 0.66, 0.67], rough: 0.5 };
+  T.curbstone = { ...T.curb, su: 1, sv: 1 }; T.edging = { ...T.curbstone };
+  for (const k of ['ad_poster', 'ad_board']) T[k] = { ...T.curb, rough: 0.45, wet: [0.4, 0, 0, 0.6, 0], unit: false, emit: 'self', emit_color: [1, 1, 1], emit_day: 0.04, emit_night: 0.75 };
   writeFileSync(join(out, 'materials.json'), JSON.stringify(table, null, 1).replace(/\[\s+([^\]{]*?)\s+\]/g, (_, s) => `[${s.replace(/\s+/g, ' ')}]`) + '\n');
   console.log(Object.keys(table.materials).length, 'materials');
 } finally { await browser.close(); server.close(); }

@@ -75,6 +75,8 @@ void OsmMap::merge(Tile &T) {
 				const double tx = q[0] - q[3], ty = -(q[2] - q[5]), l = std::hypot(tx, ty);
 				if (l < 0.1) continue;
 				Dictionary s;
+				const size_t f = v / 3 < p.feat.size() ? p.feat[v / 3] : size_t(-1);
+				s["w"] = l; s["stand"] = f < d.features.size() && d.features[f].prop >= 0;       // on a food stand, not on a house
 				s["word"] = String(word.c_str()); s["x"] = x; s["y"] = y; s["h"] = std::min(q[1], q[7]) - 3.1; s["nx"] = ty / l; s["ny"] = -tx / l;
 				shop_signs.push_back(s);
 			}
@@ -205,7 +207,7 @@ PackedByteArray OsmMap::pack(const String &part) const {
 		o.num(double(shop_signs.size()));
 		for (int64_t i = 0; i < shop_signs.size(); i++) {
 			const Dictionary s = shop_signs[i];
-			for (const char *n : { "x", "y", "h", "nx", "ny" }) o.num(double(s[n]));
+			for (const char *n : { "x", "y", "h", "nx", "ny", "w", "stand" }) o.num(double(s[n]));
 			const CharString w = String(s["word"]).utf8();
 			o.list(std::vector<char>(w.get_data(), w.get_data() + w.length()));
 		}
@@ -247,7 +249,8 @@ bool OsmMap::unpack(const String &part, const PackedByteArray &b) {
 		const double m = i.num();
 		for (double k = 0; i.ok && k < m; k++) {
 			Dictionary s;
-			for (const char *q : { "x", "y", "h", "nx", "ny" }) s[q] = i.num();
+			for (const char *q : { "x", "y", "h", "nx", "ny", "w" }) s[q] = i.num();
+			s["stand"] = i.num() > 0.5;
 			std::vector<char> w;
 			i.list(w);
 			s["word"] = String::utf8(w.data(), int64_t(w.size()));
@@ -446,9 +449,17 @@ OsmMap::Tile OsmMap::decode(const PackedByteArray &glb) const {
 	std::string err;
 	Dictionary &out = T.meshes;
 	ERR_FAIL_COND_V_MSG(!read_glb(glb.ptr(), size_t(glb.size()), parts, &err), T, String("Map tile: ") + err.c_str());
+	std::vector<std::array<float, 2>> signs;
+	for (MeshPart &p : parts) if (p.material.compare(0, 5, "neon_") == 0 || p.material == "sign_back") {
+		if (p.material != "sign_back") for (size_t v = 0; v + 11 < p.pos.size(); v += 12) signs.push_back({ (p.pos[v] + p.pos[v + 3]) / 2, (p.pos[v + 2] + p.pos[v + 5]) / 2 });
+		// The signs of shops are drawn by the game (scripts/world/shop_signs.gd); those of food stands stay.
+		std::vector<uint32_t> keep;
+		if (p.feat.size() * 3 == p.pos.size()) for (size_t t = 0; t + 2 < p.idx.size(); t += 3) { const uint32_t f = p.feat[p.idx[t]]; if (f < d.features.size() && d.features[f].prop >= 0) keep.insert(keep.end(), { p.idx[t], p.idx[t + 1], p.idx[t + 2] }); }
+		p.idx = std::move(keep);
+	}
 	struct Batch { std::vector<const MeshPart *> parts; size_t verts = 0, idx = 0; } batch[3][3];
 	for (const MeshPart &p : parts) {
-		if (plain_tree(p)) continue;
+		if (plain_tree(p) || p.idx.empty()) continue;
 		const int cls = p.group == "vegetation" ? 2 : one_of(p.group, { "building", "stairs", "bridge", "tunnel_wall", "tunnel_skin", "wall", "fence", "guard_rail", "pole", "street_light", "traffic_sign", "furniture", "signage", "car", "bicycle", "prop" }) ? 0 : 1;
 		const auto it = looks.find(p.material);
 		Batch &b = batch[cls][it == looks.end() ? 0 : it->second.pass];
@@ -456,8 +467,6 @@ OsmMap::Tile OsmMap::decode(const PackedByteArray &glb) const {
 	}
 	// Buildings with a shop sign on a wall get shop windows on the ground floor.
 	std::unordered_set<uint32_t> shops;
-	std::vector<std::array<float, 2>> signs;
-	for (const MeshPart &p : parts) if (p.material.compare(0, 5, "neon_") == 0) for (size_t v = 0; v + 11 < p.pos.size(); v += 12) signs.push_back({ (p.pos[v] + p.pos[v + 3]) / 2, (p.pos[v + 2] + p.pos[v + 5]) / 2 });
 	if (!signs.empty()) for (const MeshPart &p : parts) if (p.material.compare(0, 7, "facade_") == 0 && p.feat.size() * 3 == p.pos.size()) for (size_t t = 0; t + 2 < p.idx.size(); t += 3) {
 		const float *a = p.pos.data() + p.idx[t] * 3, *b = p.pos.data() + p.idx[t + 1] * 3, dx = b[0] - a[0], dz = b[2] - a[2], q = dx * dx + dz * dz;
 		if (q < 1) continue;
@@ -538,19 +547,24 @@ OsmMap::Tile OsmMap::decode(const PackedByteArray &glb) const {
 					float u0 = INFINITY, u1 = -INFINITY, y0 = INFINITY, y1 = -INFINITY;
 					for (int k = 0; k < 3; k++) { u0 = std::min(u0, p.uv[q[k] * 2]); u1 = std::max(u1, p.uv[q[k] * 2]); y0 = std::min(y0, p.pos[q[k] * 3 + 1]); y1 = std::max(y1, p.pos[q[k] * 3 + 1]); }
 					const float w = u1 - u0;
-					// Every building has its own width of a bay and height of a storey.
+					// Every building has its own width of a bay and height of a storey. How many of them there
+					// are goes along in steps of 64: for smaller people the shader fits in more, but whole ones.
 					const uint32_t r = feats ? (p.feat[q[0]] + 1) * 2246822519u : 0;
 					const float su = l.su * (0.84f + 0.42f * float(r >> 24) / 255), sv = l.sv * (0.9f + 0.2f * float(r >> 16 & 255) / 255);
 					for (int k = 0; k < 3; k++) {
 						float &u = U[(v0 + q[k]) * 2];
 						u = w < 1e-3f ? 0 : w < 2 ? (p.uv[q[k] * 2] - u0 - w / 2) * su : (p.uv[q[k] * 2] - u0) / w * std::max(1.f, std::round(w * su));
+						if (w >= 2) { const float n = std::max(1.f, std::round(w * su)); if (n < 64) u += 64 * n; }
 						if (y1 - y0 < 1.2f) C[(v0 + q[k]) * 4 + 2] |= BAND;
 					}
 					// Whole storeys too, where the wall ends level: 0.3 m stand in the ground, 0.5 m are the edge of the roof.
 					if (t + 5 < p.idx.size() && q[3] == q[0] && q[4] == q[2]) {
 						const float top = p.uv[q[2] * 2 + 1], side = p.uv[q[5] * 2 + 1];
-						if (p.uv[q[0] * 2 + 1] == 0 && p.uv[q[1] * 2 + 1] == 0 && std::fabs(top - side) < 0.01f && top > 1.2f)
-							for (const uint32_t v : { q[2], q[5] }) U[(v0 + v) * 2 + 1] = -(0.1f + std::max(1.f, std::round((top - 0.8f) * sv)));
+						if (p.uv[q[0] * 2 + 1] == 0 && p.uv[q[1] * 2 + 1] == 0 && std::fabs(top - side) < 0.01f && top > 1.2f) {
+							const float n = std::max(1.f, std::round((top - 0.8f) * sv)), more = n < 64 ? 64 * n : 0;
+							for (const uint32_t v : { q[2], q[5] }) U[(v0 + v) * 2 + 1] = -(0.1f + n + more);
+							for (const uint32_t v : { q[0], q[1] }) U[(v0 + v) * 2 + 1] -= more;
+						}
 					}
 				}
 				// Godot's front faces wind the other way round.

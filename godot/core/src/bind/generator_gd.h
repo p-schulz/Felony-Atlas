@@ -12,7 +12,8 @@ public:
 	// Places are dictionaries: lat, lon, half, country (code or null), name, title,
 	// has_buildings, smooth (m; longer road segments are curved, 0: none),
 	// more_stairs (0: as many roof stairs as in the web edition), ridged_roofs (0: only where mapped), earthworks (0: walls beside ramps),
-	// road_tunnels (0: roads end at the portal), joined_buildings (0: every building keeps all its walls).
+	// road_tunnels (0: roads end at the portal), joined_buildings (0: every building keeps all its walls),
+	// curbstones (0: plain kerbs), adverts (0: no posters).
 	// Overpass query and elevation tiles for a place: { query, tiles } or { error }.
 	godot::Dictionary plan(const godot::Dictionary &place) const;
 	// Where a map file lies: { lat, lon, half, country } or { error }.

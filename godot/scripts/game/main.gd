@@ -251,6 +251,7 @@ func start(options := {}) -> void:
 	world.doy = XMAS_DOY if s.get_value("xmas") else Daylight.today()
 	world.set_shadows(s.get_value("shadows"))
 	world.set_lights(s.get_value("lighting"))
+	world.set_outline(s.get_value("outline"))
 	world.weather = Weather.new()
 	world.weather.rng.seed = options.get("seed", randi())
 	world.weather.set_preset("cycle" if s.get_value("xmas") else s.get_value("weather"))
@@ -271,7 +272,7 @@ func start(options := {}) -> void:
 	var seed_: int = options.get("seed", 0)
 	if seed_: Game.rng.seed = seed_
 	else: Game.rng.randomize()
-	Game.size = s.get_value("size") / 100.0
+	Game.size = s.get_value("size") / 100.0; Game.fit_houses()
 	view.view.set_size(Game.size)
 	Game.traffic = OsmTraffic.new()
 	var stands := PackedFloat64Array()
@@ -522,6 +523,7 @@ func _setting_changed(key: String) -> void:
 		"retro": world.retro = v; world.apply_lighting(); _apply_screen()
 		"glow": world.glow = v; world.apply_lighting(); _apply_screen()
 		"minimap": hud._layout()
+		"outline": world.set_outline(v); Game.fx.loose.set_outline(v)
 		"contrast", "saturation": _apply_screen()
 		"shade": world.apply_lighting()
 		"blood": Game.blood.visible = v

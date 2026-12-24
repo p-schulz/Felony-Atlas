@@ -26,7 +26,7 @@ func _ready() -> void:
 	main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	main.set_process(false)
-	for t: String in ["live"] if only == "live" else ["packages", "textures", "daylight", "weather", "drive", "small", "start", "enter", "jobs", "combat", "medics", "police", "search", "duty", "beat", "stream", "finds", "tank", "heli", "water", "poles", "props", "bikes", "places", "trade", "rules", "rails", "news", "money", "extras", "streets", "power", "load", "below", "tunnels", "santa", "race", "feats", "plants", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "editor", "traffic", "input", "look", "size", "ui", "worlds", "sound", "maker"]:
+	for t: String in ["live"] if only == "live" else ["packages", "textures", "daylight", "weather", "drive", "small", "start", "enter", "jobs", "combat", "medics", "police", "search", "duty", "beat", "stream", "finds", "tank", "heli", "water", "poles", "props", "bikes", "places", "trade", "rules", "rails", "news", "money", "extras", "streets", "power", "load", "below", "tunnels", "santa", "race", "feats", "plants", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "editor", "traffic", "input", "look", "signs", "size", "ui", "worlds", "sound", "maker"]:
 		if only and t not in only.split(",") and t != "start": continue
 		var t0 := Time.get_ticks_msec()
 		var f := failed
@@ -133,7 +133,7 @@ func t_drive() -> void: await _replay("res://tests/player-test-town.json")
 func t_small() -> void:
 	var raw := FileAccess.get_file_as_bytes(ProjectSettings.globalize_path("res://").path_join("../web/osm-files/map.osm.gz")).decompress_dynamic(-1, FileAccess.COMPRESSION_GZIP)
 	var gen: RefCounted = ClassDB.instantiate("OsmGenerator")
-	var place := { "lat": 48.778625000000005, "lon": 9.17824, "half": 500, "country": "de", "name": "stuttgart-straight", "title": "Stuttgart", "smooth": 0.0, "more_stairs": 0, "earthworks": 0, "ridged_roofs": 0, "road_tunnels": 0, "joined_buildings": 0 }
+	var place := { "lat": 48.778625000000005, "lon": 9.17824, "half": 500, "country": "de", "name": "stuttgart-straight", "title": "Stuttgart", "smooth": 0.0, "more_stairs": 0, "earthworks": 0, "ridged_roofs": 0, "road_tunnels": 0, "joined_buildings": 0, "curbstones": 0, "adverts": 0 }
 	gen.begin(place, raw, {})
 	while gen.step(): pass
 	var path := MapMaker.DIR + "stuttgart-straight.fmap"
@@ -1936,6 +1936,19 @@ func _tap(at: Vector2) -> void:
 		e.position = at * get_window().content_scale_factor; e.pressed = down
 		Input.parse_input_event(e); Input.flush_buffered_events()
 ## Half-size cars and people, from the start and while playing.
+## Names over the shops, posters, and lines around things.
+func t_signs() -> void:
+	await fresh()
+	var g: ShopSigns = main.world.shops
+	ok(not g.list.is_empty() and g.list.all(func(q: Dictionary) -> bool: return q.text != ""), "shops have signs", g.list.size())
+	ok(g.list.all(func(q: Dictionary) -> bool: return q.W >= 0.8 and q.W <= 8.5), "signs are as wide as their walls allow")
+	await run(1.0)
+	ok(g.list.filter(func(q: Dictionary) -> bool: return q.slot >= 0).size() <= 64, "only near signs are painted")
+	var body: ShaderMaterial = main.view._body
+	Settings.values.outline = true; main._setting_changed("outline"); await run(0.3)
+	ok(body.next_pass != null and main.world._nodes.values().any(func(l: Array) -> bool: return l.any(func(o: MeshInstance3D) -> bool: return o.material_overlay != null)), "outlines on")
+	Settings.values.outline = false; main._setting_changed("outline")
+	ok(body.next_pass == null and main.world._nodes.values().all(func(l: Array) -> bool: return l.all(func(o: MeshInstance3D) -> bool: return o.material_overlay == null)), "outlines off")
 func t_size() -> void:
 	await fresh()
 	var p := Game.player

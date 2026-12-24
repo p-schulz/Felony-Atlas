@@ -1,0 +1,257 @@
+class_name ShopSigns
+extends Node3D
+## Signs of shops, with the names the map knows: a board over every shop window and a blade with a
+## pictogram beside it. All of them are two MultiMeshes; the lettering of the nearest ones is painted
+## on a sheet (a SubViewport) whenever others become the nearest.
+
+const COLS := 4
+const ROWS := 16
+const SLOT := Vector2(512, 128)
+const REACH := 95.0                # m: farther signs show their pictogram
+const FONTS := { "plain": "oswald", "hand": "pacifico", "fat": "lobster", "round": "righteous", "old": "playfair-display", "slab": "alfa-slab-one", "tall": "bebas-neue" }
+## Per word of the map: pictogram (tools/make-ads.mjs, ICONS), the line under a name, fonts, boards
+## (colour, letters: 0 cream, 1 gold, 2 black, 3 red), styles (0 board, 1 light box, 2 neon).
+const FOOD := [["8c1c1c", 0], ["1f4a34", 1], ["241a16", 1], ["b5471b", 0], ["f1e6cf", 3]]
+const COOL := [["17406b", 0], ["0f6a6a", 0], ["2a2d35", 0], ["ece8de", 2]]
+const DARK := [["120d1c", 0], ["0c1420", 0], ["1c0c10", 1]]
+const KINDS := {
+	"FOOD": [0, "Restaurant", "old fat slab", FOOD, "013"], "CAFE": [1, "Coffee & cake", "hand fat old", [["4a2d1c", 0], ["ead9bb", 2], ["2f5148", 0], ["b8757a", 0]], "01"],
+	"BAR": [2, "Bar", "round hand tall", DARK, "2"], "PUB": [3, "Pub", "old slab", [["16341f", 1], ["3a1712", 1], ["1a1a1a", 1]], "02"], "CLUB": [4, "Club", "round tall", DARK, "2"],
+	"CINEMA": [5, "Cinema", "tall slab", [["6d0f16", 1], ["15151b", 1]], "12"], "+": [6, "Pharmacy", "plain", [["f4f4ef", 3], ["0c7a3e", 0]], "1"], "BANK": [7, "Bank", "plain old", [["123a68", 0], ["7a1420", 0], ["1c4a3c", 0]], "1"],
+	"GAS": [8, "Fuel", "plain tall", [["f0b81c", 2], ["0f4c9a", 0], ["c7241c", 0]], "1"], "CASINO": [9, "Casino", "round slab", DARK, "2"], "ICE": [10, "Ice cream", "hand fat", [["f3b6c3", 2], ["9fd6d2", 2], ["f6ead0", 3]], "01"],
+	"EXCHANGE": [11, "Exchange", "plain", [["f0c52a", 2]], "1"], "THEATRE": [12, "Theatre", "old", [["5a0f1c", 1], ["16161c", 1]], "1"], "PIZZA": [13, "Pizza & pasta", "fat hand", [["1c6b34", 0], ["c22a1e", 0], ["f3ead6", 3]], "012"],
+	"BURGER": [14, "Burgers", "slab round", [["d98a16", 2], ["7a1c14", 0], ["1b1b1b", 1]], "12"], "SUSHI": [15, "Sushi", "round tall", [["151518", 3], ["a81e26", 0]], "12"], "KEBAB": [16, "Kebab", "fat plain", [["c9261d", 0], ["f1c232", 3], ["166b3a", 0]], "12"],
+	"NOODLES": [17, "Noodles", "round tall", [["b51f1f", 1], ["1a1a1c", 1]], "12"], "CHICKEN": [18, "Chicken", "slab fat", [["d42a1f", 0], ["f0b429", 3]], "1"], "MARKET": [19, "Supermarket", "plain slab", [["1d7a38", 0], ["c91f26", 0], ["12519c", 0], ["f0c81e", 2]], "1"],
+	"24/7": [20, "Open late", "tall plain", [["15502f", 0], ["c23a16", 0], ["1b3a78", 0]], "12"], "BAKERY": [21, "Bakery", "old hand fat", [["6b3d1c", 1], ["e9d3a8", 2], ["8a2f1c", 0]], "01"], "MEAT": [22, "Butcher", "slab old", [["8e1b1f", 0], ["f1ece2", 3]], "01"],
+	"HAIR": [23, "Hair", "round hand tall", [["1b1b20", 0], ["c9a6a0", 2], ["275b66", 0]], "012"], "BEAUTY": [24, "Beauty", "hand old", [["d9a3b1", 2], ["2a1a24", 1]], "12"], "FASHION": [25, "Fashion", "tall old plain", [["111113", 0], ["efeae2", 2], ["7b2b3a", 0]], "01"],
+	"SHOES": [26, "Shoes", "tall fat", [["3a2a20", 0], ["1d3a5a", 0]], "01"], "GARAGE": [27, "Car repair", "slab tall", [["1c3f7a", 0], ["f0b41c", 2], ["2a2a2c", 1]], "01"], "CARS": [28, "Cars", "tall plain", COOL, "1"], "ELECTRO": [29, "Electronics", "plain round", COOL, "12"],
+	"PHONES": [30, "Phones & repair", "plain round", [["0f7fa8", 0], ["d8281f", 0], ["6a1f8a", 0]], "12"], "LIQUOR": [31, "Wine & spirits", "old slab", [["3a0f1e", 1], ["1a2a1e", 1]], "02"], "TATTOO": [32, "Tattoo", "fat tall", DARK, "2"], "OPTIC": [33, "Optician", "plain round", COOL, "1"],
+	"FLOWERS": [34, "Flowers", "hand fat", [["2c6b45", 0], ["f1e3e6", 3], ["6a3a72", 0]], "0"], "BOOKS": [35, "Books", "old", [["1f3c33", 1], ["5a1a1c", 1], ["e8ddc6", 2]], "0"], "GOLD": [36, "Jeweller", "old", [["101318", 1], ["2b1420", 1]], "01"], "KIOSK": [37, "Newsagent", "plain slab", [["f2cf1e", 2], ["c9201c", 0], ["1b4a8f", 0]], "1"],
+	"LAUNDRY": [38, "Laundry", "round", [["1c7fb8", 0], ["e8f1f4", 2]], "12"], "PAWN": [39, "Pawnbroker", "slab", [["1a1a1c", 1], ["8a1a1a", 1]], "02"], "HOTEL": [40, "Hotel", "old tall", [["141b2c", 1], ["5a1420", 1], ["ece6d8", 2]], "12"], "MOTEL": [41, "Motel", "round hand", DARK, "2"],
+	"HOSTEL": [42, "Hostel", "round plain", [["e06a1c", 0], ["1f7a78", 0]], "1"], "ROOMS": [41, "Rooms", "old", [["3a4a3a", 0], ["ece3cf", 2]], "0"], "GYM": [43, "Fitness", "tall slab", [["141416", 1], ["c8201c", 0], ["f0c81c", 2]], "12"], "SHOP": [45, "Shop", "plain round old tall", COOL + FOOD, "01"] }
+const INKS: Array[Color] = [Color("f6f1e2"), Color("f0c04a"), Color("15161c"), Color("c1281f")]
+const NEON: Array[Color] = [Color("ff5fb4"), Color("4fe9ff"), Color("8dff8f"), Color("ffd75a"), Color("ff9550"), Color("c58cff"), Color("ff6b62")]
+
+var list: Array[Dictionary] = []
+var _boards := MultiMeshInstance3D.new()
+var _blades := MultiMeshInstance3D.new()
+var _sheet: SubViewport
+var _painter: Control
+var _cells := {}                   # 10 m -> signs that throw light there
+var _slots: Array[int] = []        # which sign is painted where, -1 none
+var _fonts := {}
+var _icons: Texture2D
+var _wait := 0.0
+var _size := 1.0
+
+func _init(mats: Materials) -> void:
+	for k: String in FONTS:
+		var f: FontFile = load("res://assets/fonts/signs/%s.woff2" % FONTS[k])
+		f.fallbacks = [ThemeDB.fallback_font]
+		_fonts[k] = f
+	_icons = Materials.texture("shop_icons")
+	_sheet = SubViewport.new()
+	_sheet.size = Vector2i(2048, 2048) if not Settings.light else Vector2i(1024, 1024)
+	_sheet.size_2d_override = Vector2i(2048, 2048); _sheet.size_2d_override_stretch = true
+	_sheet.disable_3d = true
+	_sheet.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	_painter = Control.new()
+	_painter.size = Vector2(2048, 2048)
+	_painter.draw.connect(_paint)
+	_sheet.add_child(_painter); add_child(_sheet)
+	_slots.resize(COLS * ROWS); _slots.fill(-1)
+	var box := BoxMesh.new()
+	box.size = Vector3.ONE
+	var m := mats.wet(Materials.shader("shop_sign", { "icons": _icons, "class_colour": mats.class_colour("signage") }))
+	m.set_shader_parameter("sheet", _sheet.get_texture())
+	for o: MultiMeshInstance3D in [_boards, _blades]:
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_colors = true; mm.use_custom_data = true
+		mm.mesh = _shifted(box)
+		o.multimesh = mm; o.material_override = m; o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		add_child(o)
+
+## The box stands on y = 0 with its back at z = 0.
+static func _shifted(b: BoxMesh) -> ArrayMesh:
+	var a := b.get_mesh_arrays()
+	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	for i in v.size(): v[i] += Vector3(0, 0.5, 0.5)
+	a[Mesh.ARRAY_VERTEX] = v; a[Mesh.ARRAY_TANGENT] = null
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+	return m
+
+## signs: OsmMap.signs(), shops: what places.json knows about them.
+func build(signs: Array, shops: Array) -> void:
+	list.clear(); _cells.clear(); _slots.fill(-1); _wait = 0.0
+	var cells := {}
+	var known := {}
+	for s: Dictionary in shops: known[Vector2i(roundi(s.x), roundi(s.y))] = s
+	for s: Dictionary in signs:
+		if s.get("stand", false): continue
+		var it := { "x": s.x, "y": s.y, "h": s.h, "nx": s.nx, "ny": s.ny, "word": s.word, "name": "", "slot": -1 }
+		var room: float = s.get("w", 3.0)
+		for i in range(-1, 2): for j in range(-1, 2):
+			var q: Dictionary = known.get(Vector2i(roundi(s.x) + i, roundi(s.y) + j), {})
+			if q and absf(q.x - s.x) < 0.6 and absf(q.y - s.y) < 0.6: it.name = str(q.get("name", "")).strip_edges(); room = maxf(room, q.get("room", 0.0))
+		var k: Array = KINDS.get(s.word, KINDS.SHOP)
+		var dice := hash([it.name, s.word, roundi(s.x), roundi(s.y)])
+		it.icon = k[0]; it.line = k[1]
+		var fonts: PackedStringArray = k[2].split(" ")
+		it.font = fonts[dice % fonts.size()]
+		var board: Array = k[3][(dice >> 4) % k[3].size()]
+		it.board = Color(board[0]); it.ink = board[1]
+		it.style = int(k[4][(dice >> 9) % k[4].length()]) % 3
+		it.neon = NEON[(dice >> 13) % NEON.size()]
+		# Every firm has another way of writing its name.
+		it.text = it.name if it.name else tr(k[1])
+		it.under = tr(k[1]) if it.name and it.name.to_lower().find(tr(k[1]).to_lower()) < 0 and (dice >> 17) % 3 else ""
+		it.side = 1.0 if (dice >> 20) & 1 else -1.0
+		it.H = 0.78 + 0.16 * ((dice >> 21) % 4) / 3.0
+		it.W = clampf(minf(room, it.H * (1.7 + 0.36 * maxf(4.0, it.text.length()))), 1.6, 8.5)
+		var c := Vector2i(floori(s.x / 10.0), floori(s.y / 10.0))
+		var lit := Vector2i(floori((s.x + s.nx * 2.08) / 10.0), floori((s.y + s.ny * 2.08) / 10.0))
+		if not cells.has(c): cells[c] = []
+		cells[c].append(it); list.append(it)
+		for i in range(-1, 2): for j in range(-1, 2):
+			var q := lit + Vector2i(i, j)
+			if not _cells.has(q): _cells[q] = []
+			_cells[q].append(it)
+	# Neighbours on one wall share it.
+	for it in list:
+		for i in range(-1, 2): for j in range(-1, 2):
+			for q: Dictionary in cells.get(Vector2i(floori(it.x / 10.0) + i, floori(it.y / 10.0) + j), []):
+				if is_same(q, it) or q.nx * it.nx + q.ny * it.ny < 0.9: continue
+				var d := Vector2(q.x - it.x, q.y - it.y)
+				if absf(d.dot(Vector2(it.nx, it.ny))) < 0.6: it.W = clampf(minf(it.W, d.length() - 0.15), 0.8, it.W)
+	_place()
+
+## What the sign over (x, y) throws on the pavement, `else_` where there is none.
+func light_of(x: float, y: float, else_: Color) -> Color:
+	for it: Dictionary in _cells.get(Vector2i(floori(x / 10.0), floori(y / 10.0)), []):
+		if Vector2(it.x + it.nx * 2.08 - x, it.y + it.ny * 2.08 - y).length() > 0.4: continue
+		if it.style == 2: return it.neon.srgb_to_linear()
+		var c: Color = it.board if it.board.get_luminance() > INKS[it.ink].get_luminance() else INKS[it.ink]
+		return c.srgb_to_linear().lerp(Color(1.0, 0.75, 0.45), 0.5) * 0.55
+	return else_
+
+## Signs are as large as people, and hang as high as the shop windows end.
+func fit(size: float) -> void:
+	if size != _size: _size = size; _place()
+func _place() -> void:
+	for o: MultiMeshInstance3D in [_boards, _blades]:
+		o.multimesh.instance_count = list.size(); o.visible = not list.is_empty()
+	for i in list.size():
+		var it := list[i]
+		var out := Vector3(it.nx, 0, -it.ny)
+		var side := Vector3.UP.cross(out)
+		var at := World.to_godot(it.x, it.y, it.h + 3.12 * _size) - out * 0.11
+		_boards.multimesh.set_instance_transform(i, Transform3D(Basis(side * it.W * _size, Vector3.UP * it.H * _size, out * 0.17 * _size), at))
+		var b: float = 0.72 * _size
+		_blades.multimesh.set_instance_transform(i, Transform3D(Basis(side * 0.12 * _size, Vector3.UP * b, out * b), at + side * it.side * (it.W * 0.5 - 0.1) * _size + Vector3.UP * (it.H + 0.1) * _size + out * 0.1 * _size))
+		var ink: float = [0.1, 0.4, 0.6, 0.9][it.ink]
+		_boards.multimesh.set_instance_color(i, Color(it.board.srgb_to_linear(), ink))
+		_blades.multimesh.set_instance_color(i, Color(it.board.srgb_to_linear(), ink))
+		_blades.multimesh.set_instance_custom_data(i, Color(-1, 3, it.icon, 1))
+		_tell(i)
+func _tell(i: int) -> void: _boards.multimesh.set_instance_custom_data(i, Color(list[i].slot, list[i].style, list[i].icon, list[i].W / list[i].H))
+
+func step(dt: float, focus: Vector3) -> void:
+	_wait -= dt
+	if _wait > 0.0 or list.is_empty(): return
+	_wait = 0.4
+	var near: Array[Vector2] = []
+	for i in list.size():
+		var d := Vector2(list[i].x - focus.x, -list[i].y - focus.z).length()
+		if d < REACH: near.append(Vector2(d - (8.0 if list[i].slot >= 0 else 0.0), i))       # who has a place keeps it for a while
+	near.sort()
+	if near.size() > _slots.size(): near.resize(_slots.size())
+	var want := {}
+	for q in near: want[int(q.y)] = true
+	var fresh := false
+	for k in _slots.size():
+		var i := _slots[k]
+		if i >= 0 and not want.has(i): list[i].slot = -1; _tell(i); _slots[k] = -1
+		elif i >= 0: want.erase(i)
+	var free := 0
+	for i: int in want:
+		while _slots[free] >= 0: free += 1
+		_slots[free] = i; list[i].slot = free; fresh = true
+	if not fresh: return
+	_painter.queue_redraw()
+	_sheet.render_target_update_mode = SubViewport.UPDATE_ONCE
+	# The new ones show their letters once they are painted.
+	await RenderingServer.frame_post_draw
+	for i: int in want: if i < list.size(): _tell(i)
+
+func _paint() -> void:
+	for k in _slots.size():
+		if _slots[k] < 0 or _slots[k] >= list.size(): continue
+		@warning_ignore("integer_division")
+		var at := Vector2(k % COLS, k / COLS) * SLOT
+		var it := list[_slots[k]]
+		# Painted as wide as it will be, squeezed into its place on the sheet.
+		var W: float = SLOT.y * it.W / it.H
+		_painter.draw_set_transform(at, 0.0, Vector2(SLOT.x / W, 1.0))
+		_sign(it, W, SLOT.y)
+	_painter.draw_set_transform(Vector2.ZERO)
+
+func _sign(it: Dictionary, W: float, H: float) -> void:
+	var c := _painter
+	var neon: bool = it.style == 2
+	var board: Color = it.board
+	if neon: board = board.darkened(0.55) if board.get_luminance() < 0.3 else Color("17151c")
+	var ink: Color = it.neon if neon else INKS[it.ink]
+	c.draw_rect(Rect2(0, 0, W, H), board)
+	# Light falls from above; below it the board is darker.
+	c.draw_polygon([Vector2(0, 0), Vector2(W, 0), Vector2(W, H), Vector2(0, H)], [board.lightened(0.16), board.lightened(0.1), board.darkened(0.16), board.darkened(0.1)])
+	var kind := hash(it.text) & 3
+	if neon:
+		for r in 3: c.draw_rect(Rect2(8 - r * 2, 8 - r * 2, W - 16 + r * 4, H - 16 + r * 4), Color(ink, 0.28 - 0.08 * r), false, 3.0 + 4.0 * r)
+		c.draw_rect(Rect2(8, 8, W - 16, H - 16), ink.lightened(0.35), false, 2.5)
+	elif kind == 0: c.draw_rect(Rect2(7, 7, W - 14, H - 14), ink, false, 3.0); c.draw_rect(Rect2(13, 13, W - 26, H - 26), Color(ink, 0.6), false, 1.5)
+	elif kind == 1: c.draw_rect(Rect2(0, H - 13, W, 7), ink); c.draw_rect(Rect2(0, 6, W, 3), Color(ink, 0.7))
+	elif kind == 2: c.draw_colored_polygon([Vector2(0, 0), Vector2(H * 1.12, 0), Vector2(H * 0.9, H), Vector2(0, H)], ink)
+	else: c.draw_rect(Rect2(0, 0, W, H), board.darkened(0.45), false, 9.0)
+	# Pictogram on the left, where there is room.
+	var left := 16.0
+	var words: String = it.text
+	if W > H * 2.6 or words.length() < 5:
+		var s := H * 0.66
+		var tone := board if kind == 2 and not neon else ink
+		var src := Rect2(Vector2(it.icon % 8, floori(it.icon / 8.0)) * 128.0, Vector2(128, 128))
+		if neon: c.draw_texture_rect_region(_icons, Rect2(H * 0.19 - 4, (H - s) / 2 - 4, s + 8, s + 8), src, Color(ink, 0.35))
+		c.draw_texture_rect_region(_icons, Rect2(H * 0.19, (H - s) / 2, s, s), src, tone.lightened(0.3) if neon else tone)
+		left = H * 1.08 if kind != 2 else H * 1.2
+	var f: FontFile = _fonts[it.font]
+	var wide := W - left - 16.0
+	if it.font == "tall" or it.font == "slab" and words.length() < 9: words = words.to_upper()
+	var top: float = H * (0.6 if it.under else 0.74)
+	var size := int(top)
+	var w := f.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+	# Long names get smaller first, then a second row.
+	var rows: Array[String] = [words]
+	if w > wide and wide / w < 0.62 and words.contains(" "):
+		var cut := 0
+		for i in words.length(): if words[i] == " " and absi(i * 2 - words.length()) < absi(cut * 2 - words.length()): cut = i
+		if cut > 0: rows = [words.left(cut), words.substr(cut + 1)]; it.under = ""; size = int(H * 0.42)
+		w = 0.0
+		for r in rows: w = maxf(w, f.get_string_size(r, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x)
+	if w > wide: size = maxi(12, int(size * wide / w))
+	var step := size * 1.02
+	var block := step * rows.size() + (H * 0.2 if it.under else 0.0)
+	var y := (H - block) / 2.0 + f.get_ascent(size) * 0.98 - (f.get_height(size) - step) / 2.0
+	for r in rows:
+		var x := left + (wide - minf(wide, f.get_string_size(r, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x)) / 2.0
+		if neon:
+			c.draw_string_outline(f, Vector2(x, y), r, HORIZONTAL_ALIGNMENT_LEFT, -1, size, 13, Color(ink, 0.16)); c.draw_string_outline(f, Vector2(x, y), r, HORIZONTAL_ALIGNMENT_LEFT, -1, size, 7, Color(ink, 0.4))
+		elif it.ink != 2: c.draw_string(f, Vector2(x + 2.5, y + 3), r, HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color(0, 0, 0, 0.42))
+		c.draw_string(f, Vector2(x, y), r, HORIZONTAL_ALIGNMENT_LEFT, -1, size, ink.lightened(0.45) if neon else ink)
+		y += step
+	if it.under:
+		var u: FontFile = _fonts.plain
+		var s := int(H * 0.17)
+		var line: String = it.under.to_upper()
+		var x := left + (wide - u.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, s).x) / 2.0
+		c.draw_string(u, Vector2(maxf(left, x), H - (24 if kind == 1 else 19)), line, HORIZONTAL_ALIGNMENT_LEFT, -1, s, Color(ink, 0.85))

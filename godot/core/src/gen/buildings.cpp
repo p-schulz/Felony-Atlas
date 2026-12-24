@@ -563,6 +563,7 @@ void emit_one(Gen &g, const House &H, const HeightFn &ground_at) {
 	auto plane_z = [&](const Plane &pl, const Pt &q) { return H.plane_z(pl, q); };
 	auto roof_z = [&](const Pt &q) { return H.roof_z(q); };
 	const int f = g.feat("building", spec.type, fp.osm);
+	if (!spec.canopy && !(spec.minH > 0) && top - H.gmin > 3.4) g.walled.insert(&fp);
 	if (spec.canopy || spec.minH > 0) { g.features[f].has_under = true; g.features[f].under = js_number(to_fixed(spec.canopy ? top - 0.3 : base, 2)); }
 	MeshBuf &walls = g.ms.get("building", facade_for(spec, fp, ridge.ok)), &roof = g.ms.get("building", spec.canopy && o.earthworks ? "canopy" : flat ? "roof_flat" : ridge.ok ? "roof_red" : "roof_tiles");
 	auto cover = [&](const Pts &pts, const std::vector<int> &hole_at, auto height, bool down = false, const Lin *plane = nullptr) {
@@ -701,6 +702,71 @@ void emit_buildings(Gen &g, const HeightFn &ground_at) {
 	for (const House &H : houses) { emit_one(g, H, ground_at); if (stopped()) return; }
 }
 
+// Billboards on the walls and the edges of flat roofs that look at a street, where no stairs are.
+void emit_billboards(Gen &g, const HeightFn &ground_at) {
+	StairPlaces *S = g.stairs.get();
+	if (!S) return;
+	for (const FlatRoof &r : S->roofs) {
+		const Footprint &fp = *r.fp;
+		const double id = double(fp.osm.id);
+		const Str use(fp.landuse), type((*fp.tags)["building"]);
+		const bool trade = use.in({ "commercial", "retail", "industrial" }) || type.in({ "commercial", "retail", "office", "industrial", "warehouse", "supermarket", "hotel" });
+		if (type.in({ "church", "cathedral", "chapel", "mosque", "school", "kindergarten", "hospital", "garage", "garages" })) continue;
+		const bool wall = hash(id * 17 + 3) < (trade ? 0.34 : 0.08), roof = hash(id * 29 + 7) < (trade ? 0.22 : 0.03);
+		if (!wall && !roof) continue;
+		Pts ring = r.outer;
+		if (!(polygon_area(ring) >= 0)) std::reverse(ring.begin(), ring.end());
+		int best = -1;
+		double score = 0;
+		bool climbed = r.links > 0;
+		for (size_t i = 0; i < ring.size(); i++) {
+			const Pt &a = ring[i], &b = ring[(i + 1) % ring.size()];
+			const double L = jhypot(b.x - a.x, b.y - a.y);
+			if (L < 0.5) continue;
+			const V2 t{ (b.x - a.x) / L, (b.y - a.y) / L }, n{ t.y, -t.x };
+			bool clear = true;
+			for (double s = 0.5; s < L; s += 1) {
+				const Pt q = pt(a.x + t.x * s, a.y + t.y * s);
+				if (S->near_stairs(q) || S->near_stairs(pt(q.x + n.x * 1.4, q.y + n.y * 1.4))) climbed = true;
+				if (clear && S->in_other(pt(q.x + n.x * 1.5, q.y + n.y * 1.5), &fp)) clear = false;
+			}
+			const Pt m = pt((a.x + b.x) / 2, (a.y + b.y) / 2);
+			V2 w;
+			if (!clear || L < 6 || !g.road_near(m.x, m.y, w)) continue;
+			const double d = jhypot(w.x - m.x, w.y - m.y), v = ((w.x - m.x) * n.x + (w.y - m.y) * n.y) / (d + 1e-6) * jmin(L, 14) / (6 + d);
+			if (d < 28 && v > score) { score = v; best = int(i); }
+		}
+		if (best < 0 || climbed) continue;
+		const Pt &a = ring[best], &b = ring[(best + 1) % ring.size()];
+		const double L = jhypot(b.x - a.x, b.y - a.y), s = L * (0.42 + 0.16 * hash(id + 5));
+		const V2 t{ (b.x - a.x) / L, (b.y - a.y) / L }, n{ t.y, -t.x };
+		const Pt m = pt(a.x + t.x * s, a.y + t.y * s);
+		const double g0 = ground_at(m.x + n.x * 0.5, m.y + n.y * 0.5), W = jmin(6.4, L * 0.62);
+		if (wall && r.top - g0 > 4.6 + W / 2 + 0.4) billboard(g, m.x, m.y, n, W, g0 + 4.4, g.feat("billboard", "", fp.osm));
+		else if (roof && r.top - g0 > 5 && r.top - g0 < 32) {
+			const Pt q = pt(m.x - n.x * 1.1, m.y - n.y * 1.1);
+			bool fits = true;
+			for (double k = -0.5; k <= 0.5; k += 0.125) for (double back : { 0.0, 1.2 }) {
+				const Pt c = pt(q.x + t.x * W * k - n.x * back, q.y + t.y * W * k - n.y * back);
+				if (!inside_ring(c, r.outer)) fits = false;
+				for (const Rings::value_type &h : r.holes) if (inside_ring(c, h)) fits = false;
+				for (const Spot &u : r.units) if (jhypot(u.x - c.x, u.y - c.y) < u.r + 0.3) fits = false;
+			}
+			if (!fits) continue;
+			const int f = g.feat("billboard", "", fp.osm);
+			billboard(g, q.x, q.y, n, W, r.top + 1.1, f);
+			MeshBuf &steel = g.ms.get("signage", "pole_metal");
+			for (double k : { -0.42, 0.0, 0.42 }) {
+				const Pt c = pt(q.x + t.x * W * k, q.y + t.y * W * k);
+				steel.box(corners(c.x, c.y, t, 0.1, 0.1), r.top, r.top + 1.0, f);
+				// The strut behind it.
+				const Pt p0 = pt(c.x - n.x * 1.1 - t.x * 0.05, c.y - n.y * 1.1 - t.y * 0.05, r.top), p1 = pt(p0.x + t.x * 0.1, p0.y + t.y * 0.1, r.top), p2 = pt(c.x + t.x * 0.05, c.y + t.y * 0.05, r.top + 1 + W * 0.35), p3 = pt(p2.x - t.x * 0.1, p2.y - t.y * 0.1, p2.h);
+				steel.face({ p0, p1, p2, p3 }, pt(-n.x, -n.y, 1), f); steel.face({ p0, p1, p2, p3 }, pt(n.x, n.y, -1), f);
+			}
+		}
+	}
+}
+
 void emit_roof_stairs(Gen &g, const HeightFn &ground_at, const HeightFn &foot_at) {
 	StairPlaces *S = g.stairs.get();
 	if (!S) return;
@@ -790,12 +856,15 @@ void emit_neon(Gen &g, const HeightFn &ground_at, std::vector<double> &out) {
 	}
 	if (pois.empty()) return;
 	Buckets<const Footprint *> grid(30);
-	for (const Footprint &fp : net.footprints) grid.add(bounds(fp.outer), &fp);
+	// A sign needs a wall: not the pillars of a roof, nor an outline that its parts replace.
+	auto bare = [&](const Footprint *fp) { return g.o.adverts && !g.walled.count(fp); };
+	for (const Footprint &fp : net.footprints) if (!bare(&fp)) grid.add(bounds(fp.outer), &fp);
 	std::unordered_map<std::string, int> used;
 	auto walled_in = [&](const Pt &p, const Footprint *own) { for (const Footprint *f : grid.at(p.x, p.y)) if (f != own && inside_ring(p, f->outer)) return true; return false; };
 	for (const Poi &poi : pois) {
 		const Footprint *fp = poi.fp;
-		if (!fp) {
+		if (!fp || bare(fp)) {
+			fp = nullptr;
 			double bd = 12, edge = INF;
 			for (int di = -1; di <= 1; di++) for (int dj = -1; dj <= 1; dj++) for (const Footprint *f : grid.at(poi.p.x, poi.p.y, di, dj)) {
 				const bool inside = point_in_ring(poi.p, f->outer);
@@ -812,7 +881,7 @@ void emit_neon(Gen &g, const HeightFn &ground_at, std::vector<double> &out) {
 		// The wall closest to the shop node, or to the street for shops mapped on the building.
 		Pt target = poi.p;
 		V2 r;
-		if (poi.fp && g.road_near(poi.p.x, poi.p.y, r)) target = pt(r.x, r.y);
+		if (poi.fp && !bare(poi.fp) && g.road_near(poi.p.x, poi.p.y, r)) target = pt(r.x, r.y);
 		int bi = -1;
 		double L = 0, bd = 0;
 		Near c{};
@@ -857,7 +926,7 @@ void emit_neon(Gen &g, const HeightFn &ground_at, std::vector<double> &out) {
 		box.face({ P(-W / 2, z0, off), P(W / 2, z0, off), P(W / 2, z0, 0.01), P(-W / 2, z0, 0.01) }, pt(0, 0, -1), f);
 		box.face({ P(W / 2, z0, off), P(W / 2, z0 + H, off), P(W / 2, z0 + H, 0.01), P(W / 2, z0, 0.01) }, pt(t.x, t.y, 0), f);
 		box.face({ P(-W / 2, z0, off), P(-W / 2, z0 + H, off), P(-W / 2, z0 + H, 0.01), P(-W / 2, z0, 0.01) }, pt(-t.x, -t.y, 0), f);
-		g.out.shops.push_back({ m.x + no.x * off, m.y + no.y * off, w, std::string(tag(poi.osm.tags, "name")), std::string(tag(poi.osm.tags, "opening_hours")) });
+		g.out.shops.push_back({ m.x + no.x * off, m.y + no.y * off, w, std::string(tag(poi.osm.tags, "name")), std::string(tag(poi.osm.tags, "opening_hours")), g.o.adverts ? 2 * jmin(s, L - s) - 0.3 : 0 });
 		out.insert(out.end(), { m.x + no.x * 2.2, m.y + no.y * 2.2, g0, double(colour) });
 	}
 }
