@@ -7,16 +7,15 @@ var _col := VBoxContainer.new()
 var _shown := {}
 
 func _ready() -> void:
-	var box := StyleBoxFlat.new()
-	box.bg_color = Color(0.09, 0.1, 0.115, 0.94); box.border_color = Color("ff9a3a")
-	box.set_border_width_all(2); box.set_corner_radius_all(3); box.set_content_margin_all(12)
+	var box := Grit.sheet()
+	box.bg_color.a = 0.93
 	add_theme_stylebox_override("panel", box)
 	_col.add_theme_constant_override("separation", 6)
 	add_child(_col)
 	visible = false
 func _process(_dt: float) -> void:
 	var q: Dictionary = Game.story.asking if Game.story else {}
-	visible = not q.is_empty()
+	visible = not q.is_empty() and not q.get("ring", false)      # those are RingBox's
 	if not visible: _shown = {}; return
 	if not is_same(q, _shown):
 		_shown = q
@@ -25,11 +24,15 @@ func _process(_dt: float) -> void:
 		for c in _col.get_children(): _col.remove_child(c); c.queue_free()
 		var t := Label.new()
 		t.text = tr(q.text); t.uppercase = true
-		t.add_theme_color_override("font_color", Color("ff9a3a")); t.add_theme_font_size_override("font_size", 14)
+		t.add_theme_color_override("font_color", Grit.AMBER); t.add_theme_font_override("font", Grit.head()); t.add_theme_font_size_override("font_size", 22)
 		_col.add_child(t)
 		for i in q.options.size():
 			var b := Button.new()
 			b.text = "%d   %s" % [i + 1, tr(q.options[i])]
+			for k: String in ["normal", "hover", "pressed", "hover_pressed"]:
+				var s := StyleBoxFlat.new()
+				s.bg_color = Color(Grit.RUST, 0.85) if "pressed" in k else Color(1, 1, 1, 0.12 if k == "hover" else 0.05)
+				s.set_content_margin_all(4); s.content_margin_left = 10; b.add_theme_stylebox_override(k, s)
 			b.alignment = HORIZONTAL_ALIGNMENT_LEFT; b.focus_mode = FOCUS_NONE; b.toggle_mode = true
 			b.custom_minimum_size = Vector2(w, 44 if Game.touch else 32); b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			b.pressed.connect(func() -> void: Game.story.choose(i))

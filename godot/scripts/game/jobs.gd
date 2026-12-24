@@ -187,6 +187,7 @@ func time_left() -> float: return job.limit - job.time if state == "active" and 
 
 ## Says once that the phone rings; to someone new, also how to get there.
 func announce(new_here := false) -> void:
+	if Cinema.on: return
 	if state != "ringing": _rung = false
 	elif not _rung:
 		_rung = true

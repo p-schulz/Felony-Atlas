@@ -3,13 +3,14 @@ extends Control
 ## Everything shown over the game: mode and speed, money, heat and health, the objective with its
 ## clock, banners, the arrow to a target off screen, the crosshair, clock and map.
 
-const ACCENT := Color("f2a33a")
-const MUTED := Color("a4adb7")
+const ACCENT := Grit.AMBER
+const MUTED := Color("cfc6b5")
 
 @onready var minimap: Minimap = $Minimap
 @onready var dialog: DialogBox = $Dialog
 var comic := Comic.new()
 var arrow := { }                   # { at, angle, color, text } or empty
+var tags: Array[Dictionary] = []   # signs that hang in the air: { at, lines, color, shout }
 var cross := Vector2.INF
 var cross_color := Color.WHITE
 
@@ -21,6 +22,14 @@ var _money: Label
 var _objective: PanelContainer
 var _obj_label: Label
 var _obj_time: Label
+var _obj_head: Label
+var _obj_place: Label
+var _obj_steps: Control
+var _where := ""                   # where the target is, looked up twice a second
+var _where_at := 0.0
+var _street := ""                  # the name on the plate
+var _street_left := 0.0
+var _street_look := 0.0
 var _clock: Label
 var toast := Toast.new()
 var _banner: VBoxContainer
@@ -66,6 +75,7 @@ func _column(preset: LayoutPreset, center := true) -> VBoxContainer:
 func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	mouse_filter = MOUSE_FILTER_IGNORE
+	theme = Grit.theme()
 	var left := _column(PRESET_TOP_LEFT, false)
 	left.name = "Left"
 	left.add_theme_constant_override("separation", 0)
@@ -88,18 +98,27 @@ func _ready() -> void:
 	_credit = _label(self, 10, Color(1, 1, 1, 0.55))
 	_credit.text = tr("© OpenStreetMap contributors")
 	_objective = PanelContainer.new()
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.063, 0.071, 0.082, 0.82); sb.border_color = Color("303741"); sb.set_border_width_all(1); sb.set_corner_radius_all(6)
-	sb.content_margin_left = 12; sb.content_margin_right = 12; sb.content_margin_top = 5; sb.content_margin_bottom = 5
-	_objective.add_theme_stylebox_override("panel", sb)
+	_objective.add_theme_stylebox_override("panel", Grit.sheet())
 	_objective.mouse_filter = MOUSE_FILTER_IGNORE
 	add_child(_objective)
+	var card := VBoxContainer.new()
+	card.add_theme_constant_override("separation", 1)
+	_objective.add_child(card)
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 14)
-	_objective.add_child(row)
-	_obj_label = _label(row, 14); _obj_label.size_flags_horizontal = SIZE_EXPAND_FILL
-	_obj_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_obj_time = _label(row, 18, ACCENT)
+	row.add_theme_constant_override("separation", 12)
+	card.add_child(row)
+	_obj_head = _label(row, 24, Grit.BONE); _obj_head.uppercase = true; _obj_head.size_flags_horizontal = SIZE_EXPAND_FILL; _obj_head.clip_text = true
+	_obj_time = _label(row, 24, ACCENT)
+	for l: Label in [_obj_head, _obj_time]: l.add_theme_font_override("font", Grit.head())
+	_obj_label = _label(card, 15); _obj_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_obj_place = _label(card, 12, Grit.DUST); _obj_place.uppercase = true; _obj_place.clip_text = true
+	_obj_steps = Control.new(); _obj_steps.custom_minimum_size.y = 9; _obj_steps.mouse_filter = MOUSE_FILTER_IGNORE
+	_obj_steps.draw.connect(func() -> void:
+		var j: Dictionary = Game.jobs.job
+		var n: int = j.steps.size() if Game.jobs.state == "active" else 0
+		var w := minf(26.0, (_obj_steps.size.x + 4.0) / maxi(1, n) - 4.0)
+		for i in n: _obj_steps.draw_rect(Rect2(i * (w + 4.0), 5, w, 3), Grit.AMBER if i < j.i else Grit.BONE if i == j.i else Color(1, 1, 1, 0.16)))
+	card.add_child(_obj_steps)
 	_place = _column(PRESET_CENTER_TOP)
 	_place_name = _label(_place, 34, Color("f4f1ea"), HORIZONTAL_ALIGNMENT_CENTER); _place_name.uppercase = true
 	_place_sub = _label(_place, 14, ACCENT, HORIZONTAL_ALIGNMENT_CENTER)
@@ -114,6 +133,7 @@ func _ready() -> void:
 	add_child(comic)
 	add_child(toast)
 	add_child(ChoiceBox.new())
+	add_child(RingBox.new())
 	_place.modulate.a = 0.0; _banner.visible = false; _objective.visible = false; _note.visible = false
 	Bus.banner.connect(func(title: String, sub: String, kind: String) -> void:
 		if Comic.enabled(): comic.splash(title, sub, kind); _banner_left = 0.0; return
@@ -134,7 +154,8 @@ func _layout() -> void:
 	var m := safe_margins(self)
 	var touch := Game.touch
 	var portrait := s.y > s.x
-	$Left.position = Vector2(12 if touch else 16, 10 if touch else 14) + Vector2(m.x, m.y)
+	# With a mouse the mission card has the upper left corner and the speed stands below it.
+	$Left.position = Vector2(12 if touch else 16, 10 if touch else roundi(s.y - 110)) + Vector2(m.x, m.y)
 	_money.add_theme_font_size_override("font_size", 24 if touch else 30)
 	_speed.add_theme_font_size_override("font_size", 28 if touch else 38)
 	_money.size = Vector2(260, 40)
@@ -155,7 +176,9 @@ func _layout() -> void:
 	w = maxf(w, 260.0)
 	if touch and portrait: w = s.x - at.x - d - 20 - m.z
 	_objective.size = Vector2(w, 0)
-	_objective.position = Vector2(at.x + d + 10 if touch and portrait else (s.x - w) / 2, (116.0 if portrait else 56.0) + m.y)
+	_objective.position = Vector2(at.x + d + 10 if touch and portrait else (s.x - w) / 2, (152.0 if portrait else 56.0) + m.y)
+	if touch and not portrait: _objective.size.x = minf(w, 330.0); _objective.position.x = (s.x - _objective.size.x) / 2
+	elif not touch: _objective.size.x = 330.0; _objective.position = Vector2(16, 16)
 	_place.position.y = s.y * 0.22
 	_banner.position.y = s.y * 0.30
 	_note.size = Vector2(s.x, 20); _note.position = Vector2(0, s.y * 0.62)
@@ -186,21 +209,69 @@ func refresh() -> void:
 	if _objective.visible:
 		var left := Game.jobs.time_left()
 		_obj_label.text = t.label
+		_obj_head.text = tr(Game.jobs.job.title)
+		_obj_steps.visible = Game.jobs.job.steps.size() > 1; _obj_steps.queue_redraw()
+		if Game.now - _where_at > 0.5 or Game.now < _where_at:
+			_where_at = Game.now
+			_where = "" if t.has("hidden") else "%s · %d m" % [Game.jobs.place_name(t.x, t.y), roundi(Vector2(t.x - p.x, t.y - p.y).length())]
+		_obj_place.text = _where; _obj_place.visible = _where != "" and not Game.touch
+		if _objective.size.y > _objective.get_combined_minimum_size().y + 1.0: _objective.size.y = 0.0
 		_obj_time.text = "" if left == INF else "%d:%02d" % [int(maxf(0, left)) / 60, int(maxf(0, left)) % 60]
 		_obj_time.add_theme_color_override("font_color", Color("ff5a4a") if left < 15.0 else ACCENT)
 	if k.on: _overlay.queue_redraw()
+	# A new street puts up its sign, for as long as one needs to read it.
+	if absf(Game.now - _street_look) > 0.35:
+		_street_look = Game.now
+		var i := -1 if p.aloft or p.swim or Game.below.on() else Game.map.near_lane(p.x, p.y, 9.0, true)
+		var n: String = Game.map.lane(i).name if i >= 0 else ""
+		if n and n != _street: _street = n; _street_left = 4.0
 
 func _process(dt: float) -> void:
-	_banner_left -= dt; _place_left -= dt; _note_left -= dt
+	_banner_left -= dt; _place_left -= dt; _note_left -= dt; _street_left -= minf(dt, 0.1)
 	if _banner_left <= 0.0: _banner.visible = false
 	if _note_left <= 0.0: _note.visible = false
 	_place.modulate.a = clampf(_place_left / 0.8, 0.0, 1.0)
+	if not Game.touch: $Left.position.y = size.y - 24.0 - $Left.get_combined_minimum_size().y - (dialog.size.y + 6.0 if dialog.visible else 0.0)
 	_overlay.queue_redraw()
 
+## The enamel sign at the corner.
+func _plate(f: Font) -> void:
+	if _street_left <= 0.0 or _street == "": return
+	var px := 17
+	var w := f.get_string_size(_street, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x + 30.0
+	var a := clampf(minf(_street_left / 0.5, (4.0 - _street_left) / 0.2), 0.0, 1.0)
+	# On a phone below the buttons and the mission card.
+	var y := 12.0
+	if Game.touch: y = maxf(60.0 if size.x > size.y else 152.0, _objective.get_rect().end.y + 8.0 if _objective.visible else 0.0)
+	y -= 14.0 * (1.0 - a)
+	var r := Rect2(roundf((size.x - w) / 2.0), y, roundf(w), 30)
+	_overlay.draw_rect(Rect2(r.position + Vector2(2, 3), r.size), Color(0, 0, 0, 0.5 * a))
+	_overlay.draw_rect(r, Color(Grit.PLATE, a)); _overlay.draw_rect(r.grow(-3.0), Color(0.93, 0.94, 0.92, a), false, 1.5)
+	for q: Vector2 in [Vector2(8, 15), Vector2(w - 8, 15)]: _overlay.draw_circle(r.position + q, 1.8, Color(0.75, 0.75, 0.72, a), true, -1.0, true)
+	_overlay.draw_string(f, r.position + Vector2(15, 21.5), _street, HORIZONTAL_ALIGNMENT_LEFT, -1, px, Color(0.96, 0.96, 0.93, a))
+func _tags(f: Font) -> void:
+	for t in tags:
+		var px := 13
+		var w := 0.0
+		for l: String in t.lines: w = maxf(w, f.get_string_size(l, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x)
+		var r := Rect2(t.at + Vector2(-w / 2 - 9, -26.0 - t.lines.size() * 17.0), Vector2(w + 18, t.lines.size() * 17.0 + 8))
+		r.position = r.position.clamp(Vector2(8, 60), (size - r.size - Vector2(8, 8)).max(Vector2(8, 60)))
+		var shout: bool = t.get("shout", false)
+		var paper := Color(Grit.BONE, 0.96) if shout else Color(Grit.SOOT, 0.82)
+		if r.end.y < t.at.y: _overlay.draw_colored_polygon([Vector2(t.at.x - 6, r.end.y - 0.5), Vector2(t.at.x + 6, r.end.y - 0.5), t.at + Vector2(0, -8)], paper)
+		_overlay.draw_rect(r, paper)
+		if not shout: _overlay.draw_rect(Rect2(r.position, Vector2(r.size.x, 2)), t.color)
+		for i in t.lines.size():
+			var c: Color = Grit.SOOT if shout else (Grit.BONE if i == 0 else t.color if i == t.lines.size() - 1 else Grit.DUST)
+			_overlay.draw_string(f, r.position + Vector2(9, 18 + i * 17), t.lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, px, c)
+func _word(f: Font, at: Vector2, text: String, c: Color) -> void:
+	_overlay.draw_string_outline(f, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, 4, Color(0, 0, 0, 0.55))
+	_overlay.draw_string(f, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, c)
 func _bar(y: float, name: String, share: float, col: Color) -> void:
 	var r := _money.position.x + _money.size.x
 	var f := get_theme_default_font()
-	_overlay.draw_string(f, Vector2(r - 128 - 8 - f.get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x, y + 9), name, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, MUTED)
+	var at := Vector2(r - 128 - 8 - f.get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x, y + 9)
+	_word(f, at, name, MUTED)
 	_overlay.draw_rect(Rect2(r - 120, y, 120, 9), Color(0, 0, 0, 0.35))
 	_overlay.draw_rect(Rect2(r - 120, y, 120 * clampf(share, 0, 1), 9), col)
 func _draw_overlay() -> void:
@@ -217,8 +288,8 @@ func _draw_overlay() -> void:
 			var pts := PackedVector2Array()
 			for q: Vector2 in [Vector2(0.5, 0), Vector2(1, 0.18), Vector2(0.92, 0.7), Vector2(0.5, 1), Vector2(0.08, 0.7), Vector2(0, 0.18)]: pts.append(Vector2(x, y) + q * Vector2(15, 17))
 			_overlay.draw_colored_polygon(pts, col)
-		if k.level() > 0 and k.seen > 2.0: _overlay.draw_string(f, Vector2(r - 103 - f.get_string_size(tr("HEAT") + "  " + tr("SEARCHING"), HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x - 6, y + 13), tr("SEARCHING"), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, ACCENT)
-		_overlay.draw_string(f, Vector2(r - 103 - f.get_string_size(tr("HEAT"), HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x, y + 13), tr("HEAT"), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, MUTED)
+		if k.level() > 0 and k.seen > 2.0: _word(f, Vector2(r - 103 - f.get_string_size(tr("HEAT") + "  " + tr("SEARCHING"), HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x - 6, y + 13), tr("SEARCHING"), ACCENT)
+		_word(f, Vector2(r - 103 - f.get_string_size(tr("HEAT"), HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x, y + 13), tr("HEAT"), MUTED)
 		_bar(y + 25, tr("HEALTH"), k.health / 100.0, Color("ff5a4a") if k.health < 30.0 else Color("6fd36f"))
 		var c := Game.player.car
 		y += 41
@@ -227,10 +298,24 @@ func _draw_overlay() -> void:
 		if c and Fuel.on() and Fuel.needs(c): _bar(y, tr("TANK"), Game.fuel.left(c), Color("9be022") if Game.fuel.left(c) > 0.12 or int(Game.now * 3.0) % 2 else Color("ff5a4a")); y += 16
 		if Game.player.swim or Game.player.breath < 0.99: _bar(y, tr("BREATH"), Game.player.breath, Color("5ad0ff") if Game.player.breath > 0.3 or int(Game.now * 4.0) % 2 else Color("ff5a4a")); y += 16
 		if c == null or c.type != "tank":
-			var arms := Game.weapons.label()
-			var at := Vector2(r - f.get_string_size(arms, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x, y + 13)
-			_overlay.draw_string_outline(f, at, arms, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, 4, Color(0, 0, 0, 0.6))
-			_overlay.draw_string(f, at, arms, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, ACCENT)
+			var id := Game.weapons.current
+			var n: int = Game.weapons.ammo.get(id, -1)
+			var big := Grit.head()
+			var left := r
+			if n >= 0:
+				var few: bool = n <= maxi(1, Weapons.LIST[id].load / 5)
+				var tall := 34
+				left -= big.get_string_size(str(n), HORIZONTAL_ALIGNMENT_LEFT, -1, tall).x
+				_overlay.draw_string_outline(big, Vector2(left, y + 32), str(n), HORIZONTAL_ALIGNMENT_LEFT, -1, tall, 5, Color(0, 0, 0, 0.6))
+				_overlay.draw_string(big, Vector2(left, y + 32), str(n), HORIZONTAL_ALIGNMENT_LEFT, -1, tall, Color("ff5a4a") if few else Grit.BONE)
+				left -= 10.0
+			Grit.weapon(_overlay, id, Rect2(left - 92, y + 4, 92, 32), Grit.BONE)
+			var arms := tr(Weapons.LIST[id].name)
+			var at := Vector2(r - f.get_string_size(arms, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x, y + 52)
+			_overlay.draw_string_outline(f, at, arms, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, 4, Color(0, 0, 0, 0.6))
+			_overlay.draw_string(f, at, arms, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, ACCENT)
+	_tags(f)
+	_plate(f)
 	if arrow:
 		if dialog.visible and dialog.get_rect().grow(16).has_point(arrow.at): arrow.at.y = dialog.position.y - 48
 		var d := Vector2.from_angle(arrow.angle)

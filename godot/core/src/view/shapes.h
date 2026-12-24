@@ -20,7 +20,7 @@ struct VehiclePart {
 
 struct VehicleModel { const char *name; int layer; float L, W, front, back, wheel; };
 extern const VehicleModel MODELS[];
-const int MODEL_COUNT = 9;
+const int MODEL_COUNT = 13;
 // Which body a car has: the police a saloon, the others by their number.
 int car_model(const Body &v);
 void vehicle_shape(const Body &v, std::vector<VehiclePart> &out);

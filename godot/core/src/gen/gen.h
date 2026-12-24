@@ -266,6 +266,10 @@ void hydrant(MeshSet &ms, const char *group, double x, double y, double h, int f
 void poster(MeshSet &ms, const char *group, const char *mat, double x, double y, V2 n, double W, double z0, double z1, int f, int at = 0);
 const char *street_object_kind(const Tags &t);       // street_objects.cpp; null: none
 double street_object(Gen &g, std::string_view kind, double x, double y, double h, V2 u, V2 n, const Tags &t, int f, double id, Barrier &row);
+void emit_fence(Gen &g, Places &pl, const HeightFn &surface, const Pts &line, const Tags &t, double id, const std::vector<V2> &gates);     // scenery.cpp
+void emit_jersey(Gen &g, Places &pl, const HeightFn &surface, const Pts &line);
+bool has_sport(const Cover &c);                 // draws its own lines
+void emit_scenery(Gen &g, Places &pl, const HeightFn &surface);
 void billboard(Gen &g, double x, double y, V2 n, double W, double z0, int f, int at = 0);
 double cover_z(std::string_view cls);           // draw order of a land cover or land use class, 0 if none
 double use_z(std::string_view cls);

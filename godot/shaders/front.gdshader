@@ -1,7 +1,7 @@
 // Sills, balconies, awnings and all else that stands out from the facades (core/src/view/fronts.cpp).
 // COLOR: as painted, a: which stuff / 15. UV: metres on the face.
 shader_type spatial;
-render_mode diffuse_lambert, ambient_light_disabled;
+render_mode diffuse_lambert;
 #include "light.gdshaderinc"
 #include "weather.gdshaderinc"
 uniform vec3 class_colour = vec3(0.06);
@@ -54,6 +54,6 @@ void fragment() {
 		wx_surface(albedo, rough, metal, n, v_pos, n.y, 0.4, 0.0, 0.0, 0.8, -1.0);
 		ALBEDO = to_output(albedo); ROUGHNESS = rough;
 		vec3 view = normalize((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz), r = reflect(-view, n);
-		EMISSION = to_output(albedo * hemisphere(n) + sky * mix(wx_sky_h, wx_sky_m, clamp(r.y * 1.5, 0.0, 1.0)) * (0.12 + 0.5 * pow(1.0 - clamp(dot(n, view), 0.0, 1.0), 4.0)));
+		SKY_LIGHT(hemisphere(n)); EMISSION = to_output(albedo * hemisphere(n) * SKY_PART + sky * mix(wx_sky_h, wx_sky_m, clamp(r.y * 1.5, 0.0, 1.0)) * (0.12 + 0.5 * pow(1.0 - clamp(dot(n, view), 0.0, 1.0), 4.0)));
 	}
 }

@@ -302,7 +302,8 @@ func _update_police(dt: float) -> void:
 	for u: Unit in police.duplicate():
 		var c := u.car
 		if c.wreck: police.erase(u); continue
-		if u.post: _run_car(u, dt, Intent.parked()); continue
+		if u.post: if not Cinema.on: _run_car(u, dt, Intent.parked())
+		if u.post: continue
 		var d := Vector2(c.x - p.x, c.y - p.y).length()
 		if u.officer:
 			var o := u.officer

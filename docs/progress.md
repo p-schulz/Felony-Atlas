@@ -98,9 +98,8 @@ These were open. They are defaults, not verdicts; change them if you disagree.
 
 ## Beyond the original: menus
 
-- `scripts/ui/start_menu.gd` draws the main menu and the game menu in 1990s style: fat pixels (at least 304 x 240), an 8 x 8 font
-  (Press Start 2P, SIL OFL, `assets/fonts`), bevelled steel. Shaders `menu_back` (city from above, or the stopped game in blue),
-  `menu_logo`, `menu_tube` (scanlines). A page is a list of rows in `_build()`; a new option is one line there.
+- `scripts/ui/start_menu.gd` draws the main menu and the game menu on a sheet of at least 440 x 270 units (304 wide upright). It began as a
+  menu of the 1990s with fat pixels and bevelled steel; since stage 8 of the look plan it is a wet street at night (see below). A page is a list of rows in `_build()`; a new option is one line there.
 - Escape, Start or Android's back button open the game menu, and the game stands still meanwhile. Options work at once, except
   Christmas mode. Start used to stop the traffic, which is now only on P.
 - Pictures: `tests/shot.tscn -- menu=options out=...`, with `map=test-town` the game menu.
@@ -488,11 +487,58 @@ The plan with the reasons is in [mechanics-plan.md](mechanics-plan.md); all of i
   controllers: whichever is used counts. Hints name the button of the controller.
 - While the camera stands in a house, balconies and sills between it and the player are not drawn: the walls never were, from behind.
 
+## The gritty look (look-plan.md, stages 1 to 8)
+
+Options > Picture > Style: Gritty is the new picture, Clean the one before. Reflections and soft corners have switches of their own.
+
+- **Light and grade:** nights are violet instead of black, lamps have a lower peak and a wider reach, days are dusty, sirens turn and leave a streak.
+- **Contact:** a pass of our own reads the depth and darkens corners and the feet of things, also under emission, which the engine's SSAO leaves alone.
+- **The street:** slabs, cracks, tar seams, blots, litter; damp patches after rain that mirror lamps, signs and sirens.
+- **Signs and fronts:** neon down the front, canopies, letters on roofs, graffiti, fire escapes, roller gates, piers.
+- **Objects** (`core/src/gen/scenery.cpp`, generator option `scenery`, `bake-map.mjs --scenery`): fences one can see through (material kind `NET` in
+  `surface.gdshaderinc`), pitches by `sport=` with goals, hoops and nets, jersey barriers, planted troughs in the reservations, untidy yards, curved lamps.
+  **Older worlds have none of these until they are generated again.** All the other stages show at once.
+- **Vehicles:** four angular bodies (`saloon80`, `wagon80`, `coupe70`, `compact70` in `tools/models/shapes.py`, painted by `old_car` in `sheets.py`); every
+  second car is one of them. Seats, dashboard and driver are not modelled: `cabin()` in `body.gdshader` follows the view through the glass and
+  meets a dozen boxes and ellipsoids. Whether someone sits there is the fraction of the layer (`AgentView.vehicle`). Parked cars are empty.
+- **People:** tartan, coarse wool, leather and high-visibility vests join the patterns in `ped.gdshader`.
+- **Interface** (`scripts/ui/grit.gd` has colours, fonts, the brush stroke and the side view of weapons): mission card in the upper left with place, distance
+  and steps; signs over the car to stop, over the car to steal and over a thief, who also shouts (`Beat.tags`, `Hud.tags`); a ring of answers for talks at the
+  window (`ring_box.gd`, any question with `ring` set); a street sign on turning into a street; the weapon in side view with its rounds. With a mouse the speed
+  is now in the lower left. Menus: `menu_back.gdshader` moves `menu_street.webp`, a picture taken in the game, behind rain; a stopped game is out of focus instead.
+
+## Rain and snow that stay where they are
+
+The box of drops around the camera changed its size with the zoom, and the fall was speed times clock. So every change of either moved all drops at once: rain
+seemed to jump when the player did. Drops now have places in the world, the box only wraps round, and the way fallen is added up from frame to frame.
+
+## Films
+
+Two films run in the game itself, both played by `scripts/game/cinema.gd`: a list of shots (length, camera path, who
+moves, words), black bars, a song. The camera, tile loading, traffic and lamps follow the shot, not the player.
+
+- **Intro** (`intro.gd`, about 23 s): once, before the first day of a new world. Roofs, the street with the best view and
+  the most traffic, the phone booth, the player with the name of the world, then up to the game's own camera. The places are
+  looked for in whatever town it is; a street without a view is left out. Any key, click or tap skips. Options > Opening film.
+- **Trailer** (`showreel.gd`, 54 s): title menu > Trailer, desktop only, on the large Stuttgart map. Cut to the bars of the
+  game's techno song (128 bpm). Order, lengths and words are in `shots()`. Settings, achievements and worlds stay as they were.
+
+To record the trailer, on any computer with Godot 4.8 (with ffmpeg it becomes an .mp4):
+
+```bash
+tools/record-trailer.sh 1920x1080 60
+```
+
+It takes as long as it takes: no frame is dropped. The result is `build/trailer.mp4`. Stills of either film:
+`godot --path godot res://tests/film.tscn -- film=trailer every=2 out=/tmp/still`.
+
 ## Not verified: needs a real machine
 
 Everything so far ran in a container without a graphics card. In this order:
 
-0. **Cost of the new surfaces.** Up to six texture reads per pixel instead of one or two. Options > Picture > Textures > Plain takes the relief off.
+0. **Cost of the gritty look.** Contact shadows, mirrors on wet streets and the view into cars were only seen in software rendering. If the frame rate drops:
+   Options > Picture > Soft corners, Reflections, Style, in this order.
+   **Cost of the older surfaces.** Up to six texture reads per pixel instead of one or two. Options > Picture > Textures > Plain takes the relief off.
    The sculpted bodies have about 3,000 triangles each, and big smoke covers a lot of the screen; neither was measured on a GPU.
 1. **Frame rate and look on a real GPU**, Forward+ on `stuttgart`, day, night, rain and snow. Night first: with all lamps real it costs the most
    (Options > Picture > Lamps > Nearest is the way out). Compare side by side with

@@ -17,6 +17,7 @@ func _ready() -> void:
 	for k: String in Settings.RANGES: if a.has(k): Settings.values[k] = int(a[k])
 	if a.has("people"): Settings.values.size = int(a.people)
 	if a.has("outline"): Settings.values.outline = true
+	Settings.values.style = a.get("style", "gritty"); Settings.values.contact = not a.has("nocontact"); Settings.values.mirrors = not a.has("nomirrors")
 	if a.has("noglow"): Settings.values.glow = false
 	if a.has("noshadow"): Settings.values.shadows = false
 	if a.has("touch"): Settings.touch = true
@@ -47,6 +48,11 @@ func _ready() -> void:
 	if a.has("wet"): main.world.weather.wet = 1.0; main.world.weather.puddles = 0.2
 	if a.has("cover"): main.world.weather.cover = 1.0
 	if a.has("car"): main.use(); main.use()
+	if a.has("lineup"):          # cars of many ids, so that every body turns up
+		var p0 := Game.player
+		for i in 16:
+			var c := Game.new_car("car", p0.x - 9.0 + (i % 8) * 2.7, p0.y + 4.0 - (i / 8) * 6.5, p0.h, PI / 2 + (0.0 if i % 3 else PI), [0xb3202a, 0x2f5d8a, 0xd8d4c8, 0x3c5a3a, 0xc88a2a, 0x24262a, 0x7a2f22, 0x9aa3ab][(i * 5) % 8], int(a.lineup) + i * 7)
+			Game.parked.add(c); c.v = 1.0 if a.has("manned") else 0.0
 	# place=garage | guns | house | race ...: at that door, with a van where one belongs; race also starts.
 	if a.has("place"):
 		var q := Game.places.nearest(a.place)
@@ -101,6 +107,11 @@ func _ready() -> void:
 		var c := Game.new_car("car", o.x - cos(o.yaw) * 8.0, o.y - sin(o.yaw) * 8.0, o.h, o.yaw, 0xeef0f2, -91)
 		c.police = true; c.siren = true; c.hp = 340.0; Game.parked.add(c)
 		p.stand(o.x - sin(o.yaw) * 1.8, o.y + cos(o.yaw) * 1.8, o.h, o.yaw - PI / 2)
+	if stage == "chase" or stage == "thief":
+		var b := Game.beat
+		b.sworn = true; b.merit = 8; b.start(); hud_quiet(main)
+		if stage == "thief": b._suspect(p.x + 5.0, p.y + 4.0, p.h); b.kind = "thief"; b.phase = "run"
+		else: b.next("stop"); b._tale = 8; var o := b.one.car; p.stand(o.x - 7.0, o.y - 5.0, o.h, 0.0)
 	if stage == "rob":
 		var q := Game.places.nearest(a.get("shop", "food"))
 		p.stand(q.x + cos(q.yaw) * 2.5, q.y + sin(q.yaw) * 2.5, q.h, q.yaw + PI); Game.holdup.luck = 0.0; Game.holdup.start(q)
@@ -201,6 +212,17 @@ func _ready() -> void:
 		p.stand(q.x + 1.6, q.y, q.z, PI)
 	var keys := Intent.new()
 	keys.up = a.has("drive"); keys.left = a.get("drive", "") == "left"
+	# sign=4: in front of the first sign of that style (ShopSigns: 4 down the front, 5 canopy, 6 roof); nth=2 the third.
+	if a.has("sign"):
+		var some: Array = main.world.shops.list.filter(func(q: Dictionary) -> bool: return q.style == int(a.sign) and q.ny < -0.6)
+		print("signs ", some.size(), " of ", main.world.shops.list.size())
+		var q: Dictionary = some[int(a.get("nth", "0"))]
+		var off := float(a.get("off", "9"))
+		Game.player.stand(q.x + q.nx * off, q.y + q.ny * off, q.h, 1.0); Game.player.h = Game.player.surface(Game.player.x, Game.player.y, q.h, 3)
+		print(q.text, " ", q.x, ",", q.y)
+	# patrol: a police car with its siren on, next to the player.
+	if a.has("patrol"):
+		Game.classic.police_car(Game.player.x + 5.0, Game.player.y + 4.0, Game.player.h, float(a.patrol)).post = true
 	if a.has("heat"): Game.classic.heat = float(a.heat)
 	var step := 0.0
 	var n := int(float(a.get("secs", "3")) * 30)
@@ -281,6 +303,10 @@ func _ready() -> void:
 	if stage == "photo":
 		main.take_photos()
 		main.photo.back = float(a.get("back", "2.0")); main.photo._look = int(a.get("look", "0")); main.photo._far = float(a.get("far", "11")); main.photo._tilt = float(a.get("rise", "0.25")); main.photo._turn = float(a.get("turn", "0.6"))
+	if a.has("ring"):
+		var o: CarBody = Game.beat.one.car
+		Game.player.stand(o.x - sin(o.yaw) * 1.6, o.y + cos(o.yaw) * 1.6, o.h, o.yaw - PI / 2)
+		Game.beat._hush = -9.0; Game.beat._window(); Game.story.asking.at = 2
 	if a.has("city"):
 		main._action("map")
 		if a.city != "1": main.city.k *= float(a.city)
@@ -295,6 +321,7 @@ func _ready() -> void:
 		if a.menu != "1": main.menu._go(a.menu)
 	await _save(a.get("out", "/tmp/shot.png"))
 
+func hud_quiet(main: Node) -> void: main.hud.dialog.clear()
 func _save(out: String) -> void:
 	for i in 4: await RenderingServer.frame_post_draw
 	var t := Time.get_ticks_usec()

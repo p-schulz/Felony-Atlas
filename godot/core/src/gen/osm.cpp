@@ -210,7 +210,7 @@ std::string overpass_query(const Box &b) {
 		"way[\"waterway\"=\"riverbank\"]", "way[\"natural\"=\"coastline\"]",
 		"way[\"amenity\"~\"^(parking|fountain|school|university|college|kindergarten|hospital|townhall|courthouse|police|fire_station)$\"]",
 		mp + "[\"amenity\"~\"^(parking|school|university|college|hospital)$\"]", "node[\"traffic_sign\"]",
-		"way[\"barrier\"~\"^(hedge|fence|wall|city_wall|retaining_wall|guard_rail)$\"]", "node[\"natural\"=\"tree\"]", "node[\"highway\"~\"^(street_lamp|bus_stop)$\"]",
+		"way[\"barrier\"~\"^(hedge|fence|wall|city_wall|retaining_wall|guard_rail|jersey_barrier)$\"]", "node[\"natural\"=\"tree\"]", "node[\"highway\"~\"^(street_lamp|bus_stop)$\"]",
 		"node[\"amenity\"~\"^(bench|waste_basket|post_box|telephone|bicycle_parking|vending_machine|parcel_locker|recycling|grit_bin|clock|atm|drinking_water|bicycle_repair_station|ticket_validator)$\"]", "node[\"leisure\"=\"picnic_table\"]", "node[\"barrier\"=\"bollard\"]",
 		"node[\"emergency\"=\"fire_hydrant\"]", "node[\"man_made\"~\"^(street_cabinet|flagpole)$\"]", "node[\"advertising\"~\"^(column|poster_box|billboard)$\"]", "node[\"information\"~\"^(guidepost|map|board)$\"]", "node[\"emergency\"=\"phone\"]", "node[\"barrier\"=\"block\"]", "node[\"shop\"]",
 		"node[\"amenity\"~\"^(restaurant|fast_food|cafe|bar|pub|nightclub|cinema|pharmacy|bank|fuel|casino|ice_cream|theatre)$\"]",

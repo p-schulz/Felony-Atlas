@@ -37,7 +37,7 @@ func _ready() -> void:
 	_pool("hoop", models.hoop, turning)
 	_body = mats.wet(Materials.shader("body"))
 	set_detail()
-	for n: String in ["sedan", "hatch", "estate", "suv", "coupe", "van", "bus", "cab", "tram"]: _pool("body_" + n, models[n], _body)
+	for n: String in ["sedan", "hatch", "estate", "suv", "coupe", "van", "bus", "cab", "tram", "saloon80", "wagon80", "coupe70", "compact70"]: _pool("body_" + n, models[n], _body)
 	# People, from parts lofted through rings: [height, front, back, half width, v of the texture].
 	_pool("torso", loft([[-0.5, 0.3, 0.33, 0.33, 1.0], [-0.485, 0.39, 0.42, 0.4, 0.985], [-0.42, 0.43, 0.46, 0.415, 0.94], [-0.28, 0.43, 0.43, 0.4, 0.8], [-0.12, 0.42, 0.4, 0.385, 0.62], [0.02, 0.46, 0.42, 0.405, 0.48], [0.14, 0.5, 0.46, 0.44, 0.36], [0.22, 0.49, 0.48, 0.47, 0.26], [0.29, 0.46, 0.47, 0.475, 0.18], [0.35, 0.41, 0.44, 0.44, 0.1], [0.4, 0.33, 0.39, 0.365, 0.06], [0.44, 0.26, 0.33, 0.27, 0.03], [0.48, 0.2, 0.27, 0.19, 0.01], [0.5, 0.15, 0.2, 0.14, 0.0]], [0, 1, 2], 4, 4), ped.call("torso", 0.9, 1.0))
 	_pool("thigh", loft([[-0.5, 0.039, 0.039, 0.039, 0.5], [-0.485, 0.226, 0.226, 0.226, 0.5], [-0.45, 0.328, 0.328, 0.328, 0.5], [-0.36, 0.385, 0.36, 0.385, 0.44], [-0.1, 0.42, 0.41, 0.42, 0.31], [0.14, 0.465, 0.47, 0.455, 0.18], [0.34, 0.49, 0.5, 0.485, 0.09], [0.45, 0.413, 0.413, 0.413, 0.06], [0.485, 0.278, 0.278, 0.278, 0.06], [0.5, 0.048, 0.048, 0.048, 0.06]], [0, 1, 2], 4, 3), ped.call("leg", 0.9, 2.0))
@@ -89,7 +89,9 @@ func _light(pool: String, mesh: Mesh, tex: String, tint: Color, strength: float,
 	_pool(pool, mesh, m, false)
 
 func set_night(k: float) -> void:
-	for p: Array in _glow.values(): p[0].set_shader_parameter("strength", minf(1.0, k * p[1]))
+	# The gritty style exposes nights for longer: what shines by itself must not burn out.
+	var k2 := 0.45 if Settings.get_value("style") == "gritty" else 1.0
+	for n: String in _glow: _glow[n][0].set_shader_parameter("strength", minf(1.0, k * _glow[n][1]) * (1.0 if n == "beam" else k2))
 ## How dark the soft shadow under vehicles is (lighter with real sun shadows).
 func set_contact_shadow(k: float) -> void: _shadow.set_shader_parameter("strength", k)
 

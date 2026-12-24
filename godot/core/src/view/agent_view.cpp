@@ -56,7 +56,7 @@ void wear_of(const Body &v, double &dirt, double &rust) {
 } // namespace
 
 const char *const AgentView::POOL_NAMES[POOLS] = { "paint", "glass", "dark", "wheel", "tail", "head", "hoop", "alloy",
-	"body_sedan", "body_hatch", "body_estate", "body_suv", "body_coupe", "body_van", "body_bus", "body_cab", "body_tram", "torso", "thigh", "shin", "foot", "upper", "fore", "skin", "ball", "hand",
+	"body_sedan", "body_hatch", "body_estate", "body_suv", "body_coupe", "body_van", "body_bus", "body_cab", "body_tram", "body_saloon80", "body_wagon80", "body_coupe70", "body_compact70", "torso", "thigh", "shin", "foot", "upper", "fore", "skin", "ball", "hand",
 	"hair", "hair_long", "hat", "bag", "skirt", "umbrella", "lamp",
 	"beam", "glare", "glow", "shadow", "sig_pole", "sig_head" };
 
@@ -172,7 +172,9 @@ void AgentView::vehicle(const Body &body, double alpha) {
 		if (p.model >= 0) {
 			const VehicleModel &M = MODELS[p.model];
 			// A last tram car is the first one turned round: its lamps are red.
-			const float cells[4] = { v.police ? 5.f : v.ambulance ? 10.f : float(M.layer), v.rail ? 0.f : tail, v.rail && p.sx < 0 ? -1.f : head, blink };
+			// A quarter more: there is a driver, body.gdshader shows them behind the glass.
+			const bool manned = !v.wreck && !v.rail && (crew || &v == own || v.siren || std::fabs(v.v) > 0.3);
+			const float cells[4] = { (v.police ? 5.f : v.ambulance ? 10.f : float(M.layer)) + (manned ? 0.25f : 0.f), v.rail ? 0.f : tail, v.rail && p.sx < 0 ? -1.f : head, blink };
 			push(Pool(P_BODY + p.model), mul(sprung, box_at(p.x, p.y, p.z, p.sx, p.sy, p.sz)), semantic ? sem.c : hex(v.type == VType::Truck && v.service != 2 ? 0xd0d0d0 : v.color).c, wear, cells);
 			continue;
 		}

@@ -46,6 +46,9 @@ try {
   // Fronts of tools/make-street.mjs: they lie behind the 48 props.
   T.phone_pink = { ...T.post_box, color: [0.76, 0.0, 0.17] };
   ['a', 'b', 'c', 'lit_a', 'lit_b', 'lit_c', 'lit_d'].forEach((k, i) => { T['street_' + k] = { ...T.vending_front, layer: 48 + i, rough: 0.45, ...(i < 3 ? { emit: 'none', emit_layer: 0, emit_color: [1, 1, 1], emit_day: 0, emit_night: 0 } : { emit: 'self', emit_layer: 0, emit_color: [1, 1, 1], emit_day: 0.05, emit_night: 0.6 }) }; });
+  // Fences and nets (core/src/gen/scenery.cpp): the pattern, `layer`, is drawn by surface.gdshaderinc.
+  [['chain_link', [0.38, 0.4, 0.4], 0.5], ['rod_mesh', [0.035, 0.05, 0.045], 0], ['railing', [0.03, 0.03, 0.032], 0], ['net', [0.8, 0.8, 0.78], 0]].forEach(([k, color, metal], i) => { T[k] = { ...T.fence, pass: 'cut', mode: 'net', layer: i, color, rough: 0.5, metal }; });
+  T.fence_dark = { ...T.fence, color: [0.035, 0.05, 0.045], rough: 0.5 }; T.fence_black = { ...T.fence, color: [0.03, 0.03, 0.032], rough: 0.5 };
   T.footpath = { ...T.path_paved };
   for (const k of ['ad_poster', 'ad_board']) T[k] = { ...T.curb, rough: 0.45, wet: [0.4, 0, 0, 0.6, 0], unit: false, emit: 'self', emit_color: [1, 1, 1], emit_day: 0.04, emit_night: 0.75 };
   writeFileSync(join(out, 'materials.json'), JSON.stringify(table, null, 1).replace(/\[\s+([^\]{]*?)\s+\]/g, (_, s) => `[${s.replace(/\s+/g, ' ')}]`) + '\n');

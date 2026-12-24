@@ -32,7 +32,7 @@ it. The streets, houses, trams and trees are the real ones. It starts in Stuttga
 <tr>
 <td><img src="docs/images/snow.jpg" alt="Vans in the snow, with ruts and drifts on the road"><br>
 <b>Weather</b><br>Rain, fog, storm and snow. The snow gets ruts where people drive. Somebody spent real time on this. There is also a Christmas switch. [It does things](#christmas).</td>
-<td><img src="docs/images/rain.jpg" alt="Cars in the rain at night"><br>
+<td><img src="docs/images/rain.jpg" alt="A patrol car with its siren on, in the rain at night"><br>
 <b>Day and night</b><br>The sun goes down, the neon comes on, the puddles do their thing. Every game needs puddles now. It's the law.</td>
 </tr>
 <tr>
@@ -44,8 +44,8 @@ it. The streets, houses, trams and trees are the real ones. It starts in Stuttga
 <tr>
 <td><img src="docs/images/shop.jpg" alt="A gun shop at night, lit windows above it"><br>
 <b>Things to waste money on</b><br>Garages, gun shops, clothes, food, safe houses. They sit where the real city has its shops. The bakery near you may have changed its range.</td>
-<td><img src="docs/images/menu.jpg" alt="The options menu in the style of the 1990s"><br>
-<b>A menu from 1996</b><br>Fat pixels, bevelled steel, its own tune. Not ironic. Well, slightly.</td>
+<td><img src="docs/images/menu.jpg" alt="The main menu: a wet street at night with a patrol car"><br>
+<b>A main menu</b><br>It rains, a patrol car waits, nobody is happy. Sets expectations correctly.</td>
 </tr>
 <tr>
 <td><img src="docs/images/citymap.jpg" alt="The city map with a route, districts tinted in the colours of the factions"><br>
@@ -76,7 +76,7 @@ it. The streets, houses, trams and trees are the real ones. It starts in Stuttga
 <b>The consequences</b><br>A sleigh, four reindeer and a cannon for presents. Crime has never been this seasonal.</td>
 </tr>
 <tr>
-<td><img src="docs/images/stop.jpg" alt="The player in uniform walks up to a car they have pulled over, their patrol car behind it"><br>
+<td><img src="docs/images/stop.jpg" alt="A traffic stop: a ring with four answers over the car that was pulled over"><br>
 <b>The other side of the window</b><br>Join the police. Pull people over. Listen to why it's different in their case.</td>
 <td><img src="docs/images/editor.jpg" alt="The mission editor in the menu, with a list of steps"><br>
 <b>A mission editor</b><br>For everyone who thinks they could write this better. Go on, then.</td>
@@ -224,6 +224,7 @@ Sorted, because the old list wasn't.
 - **A task of the day.** The same one for everybody. Days in a row pay more. Yes, we know how that works.
 - **Achievements.** 52 of them. Each one unlocks a cheat, so crime does pay, eventually. [The list](docs/achievements.md), if you like spoilers.
 - **Cheats.** 52 as well. Never wanted, super punch, a fire engine out of nowhere.
+- **An opening film for every new world.** Your town from above, one of its streets, a ringing phone, you. Shot on location, because it is your town. Any key skips it, we know you.
 - **Photo mode and replay.** The last twelve seconds, from the angle where it looked intended.
 
 #### Christmas
@@ -235,6 +236,10 @@ Sorted, because the old list wasn't.
 
 #### Looks, sound and settings
 
+- **Grit.** Violet nights, dusty days, wet asphalt that mirrors every lamp and siren. If you liked it clean, there is a switch. We are not hurt.
+- **Neon, canopies, graffiti, fire escapes.** Stuttgart has never looked so guilty.
+- **Pitches, fences, barriers.** Football, basketball, tennis, with nets one can see through and goals one can drive into. No referee.
+- **Cars from before airbags.** Angular saloons, estates with fake wood, a coupe with stripes. There are people in them now, with seats. They saw what you did.
 - **Car radio.** Five stations, your own music, and a police band that gets more nervous the worse you behave.
 - **Comic words.** With an off switch.
 - **Ink outlines.** Every car, person and bin gets a black line. Pairs well with the comic words. There is a switch if you hate it.
@@ -319,8 +324,7 @@ Yes. Start with [building and testing](docs/building.md) and [where things stand
 ## Credits
 
 Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL. They did the hard part. Elevation
-from Terrain Tiles on AWS Open Data. Made with [Godot](https://godotengine.org). Fonts: Press Start 2P,
-Bangers, Oswald, Pacifico, Lobster, Righteous, Playfair Display, Alfa Slab One and Bebas Neue, SIL Open Font License;
+from Terrain Tiles on AWS Open Data. Made with [Godot](https://godotengine.org). Fonts: Bangers, Oswald, Pacifico, Lobster, Righteous, Playfair Display, Alfa Slab One and Bebas Neue, SIL Open Font License;
 Special Elite, Apache 2.0. Pictograms on shop signs from [Material Design Icons](https://pictogrammers.com), Apache 2.0. Felony Atlas grew out of the browser prototype [osm_web-view](https://github.com/p-schulz/osm_web-view).
 
 Work of fiction. Please return the cars.

@@ -217,6 +217,36 @@ double furniture(Gen &g, std::string_view kind, double px, double py, double h, 
 	const double ux = fd::cos(yaw), uy = fd::sin(yaw);
 	if (kind == "street_lamp") {
 		const double H = parse_length(t["height"]).value_or(6), ax = px + tw.x * 1.3, ay = py + tw.y * 1.3;
+		if (g.o.scenery) {
+			// A foot, a pole that gets thinner and bends over the street, a flat head.
+			MeshBuf &buf = ms.get("pole", "pole_metal");
+			auto tube = [&](Pt a, V2 da, double ra, Pt b, V2 db, double rb) {      // da, db: across the bend (along the street side, up)
+				const V2 s{ -tw.y, tw.x };
+				const int K = 6;
+				for (int k = 0; k < K; k++) {
+					auto on = [&](const Pt &c, V2 d, double r, double t) { const double p = fd::cos(t) * r, q = fd::sin(t) * r; return pt(c.x + s.x * p + tw.x * d.x * q, c.y + s.y * p + tw.y * d.x * q, c.h + d.y * q); };
+					const double t0 = PI * 2 * k / K, t1 = PI * 2 * (k + 1) / K, tm = (t0 + t1) / 2;
+					const Pt n = on(pt(0, 0), da, 1, tm);
+					buf.face({ on(a, da, ra, t0), on(a, da, ra, t1), on(b, db, rb, t1), on(b, db, rb, t0) }, n, f);
+				}
+			};
+			const double R = 1.0;
+			cyl("pole", "pole_metal", px, py, 0.13, h - 0.1, h + 0.75, 8);
+			tube(pt(px, py, h + 0.7), { 1, 0 }, 0.085, pt(px, py, h + H - R), { 1, 0 }, 0.055);
+			Pt last = pt(px, py, h + H - R);
+			V2 ld{ 1, 0 };
+			for (int k = 1; k <= 5; k++) {
+				const double t = PI / 2 * k / 5, q = R * (1 - fd::cos(t));
+				const Pt c = pt(px + tw.x * q, py + tw.y * q, h + H - R + R * fd::sin(t));
+				const V2 d{ fd::sin(PI / 2 - t), -fd::sin(t) };
+				tube(last, ld, 0.055 - 0.003 * (k - 1), c, d, 0.055 - 0.003 * k);
+				last = c; ld = d;
+			}
+			box("pole", "pole_metal", ax, ay, tw.x, tw.y, 0.8, 0.3, h + H - 0.05, h + H + 0.05);
+			box("pole", "pole_metal", ax - tw.x * 0.1, ay - tw.y * 0.1, tw.x, tw.y, 0.5, 0.2, h + H + 0.05, h + H + 0.1);
+			box("street_light", "lamp", ax + tw.x * 0.04, ay + tw.y * 0.04, tw.x, tw.y, 0.62, 0.22, h + H - 0.09, h + H - 0.045);
+			return 0.2;
+		}
 		cyl("pole", "pole_metal", px, py, 0.08, h - 0.1, h + H, 6);
 		box("pole", "pole_metal", (px + ax) / 2, (py + ay) / 2, tw.x, tw.y, 1.4, 0.08, h + H - 0.1, h + H);
 		box("street_light", "lamp", ax, ay, tw.x, tw.y, 0.6, 0.28, h + H - 0.25, h + H - 0.05);
@@ -488,8 +518,11 @@ void emit_landscape(Gen &g, const HeightFn &surface) {
 		const double lift = G.lift(k.z);
 		// On terrain the sea is flat, at sea level.
 		if (c.sea && net.terrain) { const double sea = -net.terrain->origin; drape(ms.get(k.group, k.mat), c.outer, c.holes, G, 0, f, &sea); }
-		else drape(ms.get(k.group, k.mat), c.outer, c.holes, G, lift, f);
-		if (k.lines) pitch_lines(ms.get("landcover", "marking_white"), c, G, lift + (G.flat ? 0.0012 : 0.01), f);
+		else {
+			const Str sport = o.scenery && k.lines && c.osm.tags ? (*c.osm.tags)["sport"] : Str();      // nobody dribbles on turf
+			drape(ms.get(k.group, sport.contains("basketball") || sport == "tennis" || sport == "multi" ? "playground" : k.mat), c.outer, c.holes, G, lift, f);
+		}
+		if (k.lines && !(o.scenery && o.furniture && has_sport(c))) pitch_lines(ms.get("landcover", "marking_white"), c, G, lift + (G.flat ? 0.0012 : 0.01), f);
 	}
 
 	auto places_ = std::make_shared<Places>(g);
@@ -567,14 +600,19 @@ void emit_landscape(Gen &g, const HeightFn &surface) {
 	}
 
 	// ---------- barriers ----------
+	std::vector<V2> gates;
+	if (o.scenery) for (auto &[id, n] : osm.nodes) if (Str(n.tags["barrier"]).in({ "gate", "entrance", "lift_gate", "swing_gate", "sliding_gate", "kissing_gate" }) || (n.tags["entrance"] && n.tags["barrier"])) gates.push_back(net.proj.forward(n.lat, n.lon));
 	if (o.furniture) for (const Way &w : osm.ways) {
 		const Str cls = w.tags["barrier"];
 		if (!cls) continue;
 		const BarrierLook *def = nullptr;
 		for (const BarrierLook &b : BARRIER) if (cls == b.cls) def = &b;
+		const bool jersey = o.scenery && cls == "jersey_barrier";
+		if (jersey) def = &BARRIER[5];
 		if (!def || (def->group == std::string_view("vegetation") && !o.trees)) continue;
 		const double W = parse_length(w.tags["width"]).value_or(def->w), Hh = parse_length(w.tags["height"]).value_or(def->h);
-		const int f = g.feat("barrier", std::string(cls), w.id, &w.tags);
+		const bool panels = o.scenery && cls == "fence";
+		const int f = panels || jersey ? -1 : g.feat("barrier", std::string(cls), w.id, &w.tags);
 		Pts all;
 		Pt q;
 		bool whole = true;
@@ -598,6 +636,8 @@ void emit_landscape(Gen &g, const HeightFn &surface) {
 			Pts pts = densify_line(piece, G.flat ? 1e9 : 4);
 			for (Pt &p : pts) p.h = G.sample(p.x, p.y);
 			if (pts.size() < 2) continue;
+			if (jersey) { emit_jersey(g, pl, surface, piece); continue; }
+			if (panels) { emit_fence(g, pl, surface, piece, w.tags, double(w.id), gates); continue; }
 			extrude(ms.get(def->group, def->mat), pts, W, def->h0, Hh, f);
 			Barrier b;
 			for (const Pt &p : pts) { b.pts.push_back(float(p.x)); b.pts.push_back(float(p.y)); }
@@ -709,6 +749,7 @@ void emit_landscape(Gen &g, const HeightFn &surface) {
 			}
 		}
 	}
+	if (o.scenery && o.furniture) emit_scenery(g, pl, surface);
 	if (o.props) emit_props(g, pl);
 	if (o.parked_vehicles) {
 		std::vector<Spot> avoid;

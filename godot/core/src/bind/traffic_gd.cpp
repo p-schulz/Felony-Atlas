@@ -279,8 +279,10 @@ void OsmAgentView::update(const Ref<OsmTraffic> &t, double alpha, const Ref<CarS
 		for (const Walker *w : t->sim->peds) v.person(*w, alpha, w->ox, w->oy);
 		v.lamps(*t->sim);
 	}
+	v.crew = false;
 	if (standing.is_valid()) for (const auto &c : standing->list) v.vehicle(*c->b, 1);
 	for (int64_t i = 0; i < extra.size(); i++) { const Ref<CarBody> c = extra[i]; if (c.is_valid()) v.vehicle(*c->b, 1); }
+	v.crew = true;
 	for (int64_t i = 0; i < peds.size(); i++) { const Ref<PedBody> p = peds[i]; if (p.is_valid() && p->rag) v.limp(*p->p, *p->rag); else if (p.is_valid()) v.person(*p->p, 1, p->get_ox(), p->get_oy()); }
 	if (due) {
 		due = false;

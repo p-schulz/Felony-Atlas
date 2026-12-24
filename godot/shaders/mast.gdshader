@@ -1,7 +1,7 @@
 // Masts and arms of the overhead line (core/src/view/overhead.cpp), and cameras
 // (scripts/game/cameras.gd). COLOR: linear colour.
 shader_type spatial;
-render_mode diffuse_lambert, ambient_light_disabled;
+render_mode diffuse_lambert;
 #include "light.gdshaderinc"
 #include "weather.gdshaderinc"
 uniform vec3 class_colour = vec3(0.2);
@@ -18,6 +18,6 @@ void fragment() {
 		wx_surface(albedo, rough, metal, n, v_pos, n.y, 0.4, 0.0, 0.0, 0.8, -1.0);
 		ALBEDO = to_output(albedo);
 		ROUGHNESS = rough;
-		EMISSION = to_output(albedo * hemisphere(n));
+		SKY_LIGHT(hemisphere(n)); EMISSION = to_output(albedo * hemisphere(n) * SKY_PART);
 	}
 }

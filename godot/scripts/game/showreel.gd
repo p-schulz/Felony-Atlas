@@ -1,0 +1,350 @@
+class_name Showreel
+extends RefCounted
+## The trailer: 54 seconds, cut to the bars of the game's own techno. Nothing in it is painted over or
+## sped up; it is the game with a script. Plays with `-- trailer` or from the menu, and
+## tools/record-trailer.sh makes a film of it.
+##
+## Everything happens on the large map of Stuttgart that comes with the game. Whoever wants another
+## cut: the order, the lengths (in bars) and the words are in shots(), what happens in the functions
+## below it.
+
+const SONG := "res://assets/radio/techno/song_1.ogg"
+const BAR := 240.0 / 128.0         # s
+const BEAT := BAR / 4.0
+const HERO := 0xa81f26
+## What the player had chosen, put back afterwards.
+const CHOSEN := { "xmas": false, "time": "dusk", "weather": "clear", "classic": true, "blood": false, "retro": false, "size": 100, "traffic_radius": 0, "radio": false, "fuel": false,
+	"style": "gritty", "comic": true, "outline": true, "glow": true, "contrast": 100, "saturation": 100, "shade": 170, "shadows": true, "camera": "above" }
+
+static var _rail: Cinema.Rail      # the way of the chase
+static var _cops: Array[Classic.Unit] = []
+static var _s := 0.0
+static var _v := 0.0
+
+static func possible() -> bool: return not Settings.light and MapPackage.find("stuttgart") != ""
+## Loads the city and plays; returns when it is over. The player's settings and worlds stay untouched.
+static func run() -> void:
+	var g: Node = Game.main
+	var w := Game.world
+	var was := Settings.values.duplicate()
+	var kept := Settings.volatile
+	Settings.volatile = true
+	Settings.values.merge(CHOSEN, true)
+	var reach := w.reach
+	w.reach = 4000.0
+	seed(7)
+	await g.play(MapPackage.find("stuttgart"), { "seed": 7, "film": true })
+	if Game.running:
+		# Every street at once: the film jumps from one end of the town to the other.
+		Game.running = false
+		var dark := ColorRect.new()
+		dark.color = Color.BLACK; dark.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); g.film.add_child(dark); g.film.visible = true
+		w.focus = Vector3.ZERO
+		g.get_viewport().disable_3d = true
+		while w.tiles_here() < w.package.manifest.tiles.size(): w.follow(0.3); await g.get_tree().process_frame
+		g.get_viewport().disable_3d = false
+		dark.queue_free()
+		Game.running = true
+		w.doy = 171
+		print("TRAILER BEGINS AT %.3f" % (Engine.get_process_frames() * g.get_process_delta_time()))
+		g.film.title = true
+		g.film.play(shots(), SONG, -2.0)
+		await g.film.over
+		g.film.title = false
+		print("TRAILER ENDS")
+	Rhythm.forced = -1.0
+	w.reach = reach
+	Settings.values.assign(was)
+	g.to_title()
+	w.set_xmas(was.xmas)
+	Settings.volatile = kept
+
+static func shots() -> Array[Dictionary]:
+	var out: Array[Dictionary] = [
+		_air(4),
+		_avenue(2),
+		_walker(2),
+		_chase_front(2), _chase_kerb(2), _chase_air(2),
+		_jump(3),
+		_bang(2),
+		_shootout(1), _boat(1), _bike(1), _stop(1), _sleigh(1),
+		_end(4),
+	]
+	for q in out: q.secs = q.bars * BAR + q.get("more", 0.0)
+	return out
+
+# ---------- tools ----------
+static func _sky(hour: float, rain := 0.0, wet := 0.0, snow := 0.0, cover := 0.0, fog := 0.0) -> void:
+	var w := Game.world
+	w.weather.set_preset("clear")
+	w.weather.rain = rain; w.weather.snow = snow; w.weather.fog = fog; w.weather.wet = wet; w.weather.cover = cover; w.weather.puddles = wet * 0.2
+	w.set_hour(hour)
+## The stage is cleared, the player stands somewhere, on foot.
+static func _clean(at: Vector2, yaw := 0.0) -> void:
+	var k := Game.classic
+	var p := Game.player
+	for u in _cops: k.police.erase(u)
+	_cops.clear()
+	Game.weapons.current = "fist"; k.aim = Vector2.INF; Game.places.wear(Places.JACKETS[0])
+	k.heat = 0.0; k.seen = 0.0; k._spawn_at = INF; Game.blocks._next = INF; k.health = 100.0
+	Game.helis.hunter = null
+	p.stand(at.x, at.y, 0.0, yaw); p.h = p.surface(at.x, at.y, 0.0, 50.0); p.ped.place(p.x, p.y, p.h, yaw)
+	Game.main.film.keys = Intent.new(); Game.main.film.alone = false
+	Rhythm.forced = 1.0
+static func _cop(at: Vector2, yaw: float) -> Classic.Unit:
+	var u := Game.classic.police_car(at.x, at.y, Game.player.surface(at.x, at.y, 0.0, 4.0), yaw)
+	u.post = true; _cops.append(u)
+	return u
+static func _hero(at: Vector2, yaw: float, type := "car", color := HERO) -> CarBody:
+	var c := Game.new_car(type, at.x, at.y, Game.player.surface(at.x, at.y, 0.0, 4.0), yaw, color, -90)
+	c.hp = 9999.0; Game.player.enter(c)
+	return c
+static func _v3(q: Vector2, h: float) -> Vector3: return Vector3(q.x, q.y, h)
+static func _dir(a: float) -> Vector2: return Vector2.from_angle(a)
+
+# ---------- the scenes ----------
+## Dusk falls over the whole town within four bars.
+static func _air(bars: int) -> Dictionary:
+	return { "bars": bars, "fade": [1.4, 0.0], "far": 700.0, "near": Vector2.ZERO,
+		"begin": func() -> void:
+			_clean(Vector2(-20, 40)); _sky(20.2); Game.main.film.alone = true
+			Game.world.animate_to(23.0, bars * BAR + 1.5),
+		"eye": func(k: float, _t: float) -> Array:
+			var from := Vector3(-430, -250, 118).lerp(Vector3(-150, -60, 74), smoothstep(-0.2, 1.2, k))
+			return [from, Vector3(60, 90, 0).lerp(Vector3(150, 170, 4), k), 38.0],
+		"words": [[1.5, 2.5, "line", Game.tr("This is a real town.")], [4.4, 3.1, "line", Game.tr("No street was invented for this game.")]] }
+## At night in the rain, a hand above the asphalt.
+static func _avenue(bars: int) -> Dictionary:
+	return { "bars": bars, "near": Vector2(-178, 12),
+		"begin": func() -> void: _clean(Vector2(-160, -10)); _sky(23.2, 0.7, 1.0); Game.main.film.alone = true,
+		"eye": func(k: float, _t: float) -> Array:
+			var l := Game.map.lane(Game.map.near_lane(-178.0, 12.0, 40.0, true))
+			var u := Vector2.from_angle(l.yaw)
+			var from := Vector2(l.x, l.y) + Vector2(u.y, -u.x) * 3.1 + u * (4.0 * k)
+			return [_v3(from, l.h + 0.55), _v3(from - u * 24.0 - Vector2(u.y, -u.x) * 3.0, l.h + 1.7), 36.0] }
+## Someone comes up the street under the signs.
+static func _walker(bars: int) -> Dictionary:
+	var a := 3.93
+	var from := Vector2(-276, -220)
+	return { "bars": bars, "near": from, "lamp": 1.6,
+		"begin": func() -> void: _clean(from, a); _sky(23.4, 0.55, 1.0); Rhythm.forced = 0.6,
+		"each": func(dt: float, _t: float) -> void:
+			var p := Game.player
+			for c: CarBody in Game.traffic.vehicles_near(p.x, p.y, 24.0): Game.traffic.remove_vehicle(c)
+			p.x += cos(a) * 1.7 * dt; p.y += sin(a) * 1.7 * dt; p.yaw = a
+			p.h = p.surface(p.x, p.y, p.h)
+			p.ped.place(p.x, p.y, p.h, a); p.ped.state = 0; p.ped.pace = 0.0; p.ped.gait += 1.7 * dt * 4.6,
+		"eye": func(k: float, _t: float) -> Array:
+			var p := Game.player
+			var d := _dir(a + 0.28) * lerpf(5.4, 3.4, k)
+			return [Vector3(p.x + d.x, p.y + d.y, p.h + 0.75), Vector3(p.x, p.y, p.h + 1.25), 40.0],
+		"words": [[0.3, 3.2, "line", Game.tr("You are what is wrong with it.")]] }
+
+## The whole chase is one drive over the avenue, seen from three sides.
+static func _chase(dt: float) -> void:
+	var p := Game.player
+	_s += _v * dt
+	if p.car: _rail.put(p.car, _s, _v, sin(_s * 0.045) * 1.1, cos(_s * 0.045) * 0.05)
+	for i in _cops.size():
+		var c := _cops[i].car
+		_rail.put(c, _s - 11.0 - i * 8.5 + sin(_s * 0.03 + i) * 1.6, _v, sin(_s * 0.05 + i * 2.1) * 1.3)
+		_cops[i].driver.x = c.x; _cops[i].driver.y = c.y; _cops[i].driver.h = c.h; _cops[i].driver.yaw = c.yaw
+	_rail.sweep(_s + 20.0, _s + 60.0)
+	var h := Game.helis.hunter
+	if h:
+		var q := _rail.at(_s + 2.0, 8.0 + 2.0 * sin(_s * 0.02))
+		h.car.place(q.x, q.y, p.h + 15.0, _rail.yaw(_s) - 0.25, 0.0); h.v = _dir(_rail.yaw(_s)) * _v; h.car.v = _v; h.saw = true; h.last = Vector2(p.x, p.y); h.light = Vector3(p.x, p.y, p.h); h.cool = 9.0
+		Helis.lean(h.car, h.v, dt)
+	Game.classic.health = 100.0; Game.classic.heat = 4.0; Game.classic.seen = 0.0
+static func _chase_begin() -> void:
+	_rail = Cinema.Rail.new(Game.map.street_route(-420.0, -330.0, 330.0, 470.0))
+	_s = 60.0; _v = 21.0
+	var q := _rail.at(_s)
+	_clean(q, _rail.yaw(_s)); _sky(23.4, 0.45, 1.0)
+	Rhythm.forced = 0.5
+	_hero(q, _rail.yaw(_s))
+	for i in 3: var at := _rail.at(_s - 11.0 - i * 8.5); _cop(at, _rail.yaw(_s))
+	_rail.sweep(0.0, 200.0)
+	Game.main.film.keys.up = true
+	Game.helis._send()
+	_chase(0.0)
+static func _chase_front(bars: int) -> Dictionary:
+	return { "bars": bars, "begin": _chase_begin, "each": func(dt: float, _t: float) -> void: _chase(dt), "shake": 1.0,
+		"eye": func(k: float, _t: float) -> Array:
+			var from := _rail.at(_s + lerpf(8.5, 6.5, k), lerpf(-1.6, 1.4, k))
+			return [_v3(from, Game.player.h + 0.7), _v3(_rail.at(_s - 5.0), Game.player.h + 1.0), 44.0] }
+static func _chase_kerb(bars: int) -> Dictionary:
+	var spot := [0.0]
+	return { "bars": bars, "begin": func() -> void: spot[0] = _s + 42.0,
+		"each": func(dt: float, _t: float) -> void: _chase(dt),
+		"eye": func(_k: float, _t: float) -> Array:
+			var from := _rail.at(spot[0], -4.4)
+			var p := Game.player
+			var to := Vector2(p.x, p.y).lerp(Vector2(_cops[1].car.x, _cops[1].car.y), 0.35 + 0.4 * smoothstep(spot[0] - 6.0, spot[0] + 14.0, _s))
+			return [_v3(from, Game.player.surface(from.x, from.y, p.h) + 0.6), _v3(to, p.h + 0.9), lerpf(30.0, 46.0, smoothstep(spot[0] - 40.0, spot[0], _s))] }
+static func _chase_air(bars: int) -> Dictionary:
+	return { "bars": bars, "each": func(dt: float, _t: float) -> void: _chase(dt), "far": 220.0,
+		"eye": func(k: float, _t: float) -> Array:
+			var p := Game.player
+			return [_v3(_rail.at(_s - lerpf(34.0, 28.0, k), 2.0), p.h + lerpf(34.0, 29.0, k)), _v3(_rail.at(_s + 9.0, 2.0), p.h + 3.0), 46.0] }
+
+## The song holds its breath, and so does the car.
+static func _jump(bars: int) -> Dictionary:
+	var ramp := [{}]
+	return { "bars": bars,
+		"begin": func() -> void:
+			var q: Dictionary = Game.stunts.ramps[2]
+			ramp[0] = q
+			var at := Vector2(q.x, q.y) - _dir(q.yaw) * 15.0
+			_clean(at, q.yaw); _sky(19.7, 0.0, 0.25); _hero(at, q.yaw)
+			Game.player.vx = cos(q.yaw) * 21.0; Game.player.vy = sin(q.yaw) * 21.0
+			for c: CarBody in Game.traffic.vehicles_near(q.x, q.y, 60.0): Game.traffic.remove_vehicle(c)
+			for i in 2: _cop(at - _dir(q.yaw) * (12.0 + i * 8.0), q.yaw)
+			Game.main.film.keys.up = true,
+		"each": func(dt: float, t: float) -> void:
+			var q: Dictionary = ramp[0]
+			var p := Game.player
+			Game.main.film.pace = 1.0 if t < 0.45 else 0.24
+			for i in _cops.size():
+				var c := _cops[i].car
+				var d := minf(18.0, maxf(0.0, (Vector2(q.x, q.y) - Vector2(c.x, c.y)).dot(_dir(q.yaw)) - 6.0))
+				c.place(c.x + cos(q.yaw) * d * dt, c.y + sin(q.yaw) * d * dt, c.h, q.yaw); c.v = d
+			p.car.hp = 9999.0; Game.classic.health = 100.0,
+		"eye": func(k: float, _t: float) -> Array:
+			var q: Dictionary = ramp[0]
+			var p := Game.player
+			var u := _dir(q.yaw)
+			var from := Vector2(q.x, q.y) + u * lerpf(15.0, 19.0, k) - Vector2(u.y, -u.x) * 6.5
+			return [_v3(from, Game.player.surface(from.x, from.y, q.h) + 0.7), Vector3(p.x, p.y, p.h + 0.8), 46.0],
+		"words": [[1.2, 3.9, "line", Game.tr("Drive carefully.")]] }
+## The drop. On the first, second and third beat, and once more.
+static func _bang(bars: int) -> Dictionary:
+	var row: Array[CarBody] = []
+	var gone := [0]
+	return { "bars": bars, "shake": 2.0,
+		"begin": func() -> void:
+			var l := Game.map.lane(Game.map.near_lane(-150.0, 60.0, 40.0, true))
+			var u := _dir(l.yaw)
+			var at := Vector2(l.x, l.y)
+			_clean(at + u * 24.0, l.yaw); _sky(23.0, 0.0, 0.8)
+			Rhythm.forced = 0.4; Game.main.film.alone = true
+			for c: CarBody in Game.traffic.vehicles_near(at.x, at.y, 40.0): Game.traffic.remove_vehicle(c)
+			for i in 4:
+				var q := at - u * (i * 6.2) + Vector2(u.y, -u.x) * (0.5 if i % 2 else -0.6)
+				var c := Game.new_car(["car", "van", "car", "car"][i], q.x, q.y, Game.player.surface(q.x, q.y, l.h, 3.0), l.yaw + 0.12 * (i - 1), Game.CAR_COLORS[i * 2 + 1], -300 - i)
+				Game.parked.add(c); row.append(c),
+		"each": func(_dt: float, t: float) -> void:
+			while gone[0] < 4 and t >= [0.0, 1.0, 2.0, 4.0][gone[0]] * BEAT: Game.classic._wreck(row[3 - gone[0]]); gone[0] += 1
+			Game.classic.heat = 0.0; Game.classic.police.clear(),
+		"eye": func(k: float, _t: float) -> Array:
+			if row.is_empty(): return [Vector3.UP, Vector3.ZERO]
+			var c := row[0]
+			var u := _dir(c.yaw - 0.12 * -1.0)
+			var from := Vector2(c.x, c.y) + u * lerpf(10.0, 12.5, k) + Vector2(u.y, -u.x) * 2.4
+			return [_v3(from, c.h + 0.8), _v3(Vector2(c.x, c.y) - u * 7.0, c.h + 1.9), 48.0],
+		"words": [[0.9, 2.6, "line", Game.tr("Several were damaged.")]] }
+static func _shootout(bars: int) -> Dictionary:
+	var at := Vector2(-285, -131)
+	var a := 0.91
+	var left := _dir(a + PI / 2.0)
+	return { "bars": bars, "shake": 0.6,
+		"begin": func() -> void:
+			_clean(at, a); _sky(23.4, 0.4, 1.0)
+			for c: CarBody in Game.traffic.vehicles_near(at.x + 12.0, at.y + 15.0, 40.0): Game.traffic.remove_vehicle(c)
+			for i in 2:
+				var u := _cop(at + _dir(a) * (13.0 + i * 5.0) + left * (2.4 - i * 4.8), a + 1.2 - i * 2.4)
+				Game.classic._get_out(u)
+				var o := u.officer
+				var q := at + _dir(a) * 11.5 + left * (1.5 - i * 3.0)
+				o.place(q.x, q.y, Game.player.surface(q.x, q.y, 0.0, 3.0), a + PI)
+			Game.weapons.give("smg", 200); Game.weapons.current = "smg",
+		"each": func(dt: float, t: float) -> void:
+			var k := Game.classic
+			var p := Game.player
+			k.health = 100.0; k.heat = 3.0; k.seen = 0.0; p.yaw = a
+			var o: PedBody = _cops[0 if t < 0.9 else 1].officer if _cops else null
+			k.aim = Vector2(o.x, o.y) + _dir(t * 40.0) * 0.7 if o else at + _dir(a) * 12.0
+			for u in _cops: if u.officer: k._shoot_back(u, dt)
+			if k.cool <= 0.0: Game.weapons.fire(),
+		"eye": func(k: float, _t: float) -> Array:
+			var p := Game.player
+			var d := _dir(a + 0.62) * lerpf(4.2, 3.5, k)
+			return [Vector3(p.x + d.x, p.y + d.y, p.h + 1.15), Vector3(p.x, p.y, p.h + 1.2) + _v3(_dir(a) * 0.5, 0.0), 42.0] }
+static func _boat(bars: int) -> Dictionary:
+	return { "bars": bars,
+		"begin": func() -> void:
+			_clean(Vector2(352, 120)); _sky(19.9)
+			for i in Game.parked.size():
+				var c := Game.parked.at(i)
+				if c.type == "speedboat" and c.x > 300.0: Game.parked.erase(c); Game.player.enter(c); break
+			var p := Game.player
+			if p.car: p.x = 351.0; p.y = 112.0; p.yaw = 1.05; p.vx = cos(p.yaw) * 15.0; p.vy = sin(p.yaw) * 15.0; p.car.place(p.x, p.y, p.h, p.yaw)
+			Game.main.film.keys.up = true,
+		"eye": func(k: float, _t: float) -> Array:
+			var p := Game.player
+			var d := _dir(p.yaw + 0.55 + 0.3 * k) * 8.0
+			return [Vector3(p.x + d.x, p.y + d.y, p.h + 1.5), Vector3(p.x, p.y, p.h + 0.7), 44.0] }
+static func _bike(bars: int) -> Dictionary:
+	return { "bars": bars,
+		"begin": func() -> void:
+			_rail = Cinema.Rail.new(Game.map.street_route(-91.0, 170.0, 5.0, 545.0))
+			_s = 30.0; _v = 17.0
+			_clean(_rail.at(_s), _rail.yaw(_s)); _sky(12.5, 0.0, 0.0, 0.7, 1.0, 0.1)
+			_hero(_rail.at(_s), _rail.yaw(_s), "motorcycle", 0x1d1f22)
+			_rail.sweep(20.0, 120.0, 2.4); Game.main.film.keys.up = true,
+		"each": func(dt: float, _t: float) -> void: _s += _v * dt; _rail.put(Game.player.car, _s, _v, sin(_s * 0.12) * 0.7),
+		"eye": func(k: float, _t: float) -> Array:
+			var p := Game.player
+			return [_v3(_rail.at(_s + lerpf(6.0, 4.0, k), lerpf(-1.9, -1.5, k)), p.h + 0.7), _v3(_rail.at(_s), p.h + 0.9), 46.0] }
+## The other side of the law, with paperwork.
+static func _stop(bars: int) -> Dictionary:
+	var who: Array[CarBody] = []
+	return { "bars": bars,
+		"begin": func() -> void:
+			var l := Game.map.lane(Game.map.near_lane(-78.0, 270.0, 40.0, true))
+			var u := _dir(l.yaw)
+			var at := Vector2(l.x, l.y) 
+			var left := Vector2(-u.y, u.x)
+			_clean(at + left * 1.9, l.yaw - PI / 2.0); _sky(9.0)
+			for c: CarBody in Game.traffic.vehicles_near(at.x, at.y, 26.0): Game.traffic.remove_vehicle(c)
+			var c := Game.new_car("car", at.x, at.y, Game.player.h, l.yaw, 0xc88a2a, 21)
+			c.rider = 2; Game.parked.add(c); who.append(c)
+			_cop(at - u * 9.0, l.yaw)
+			Game.places.wear(0x22345e),
+		"eye": func(k: float, _t: float) -> Array:
+			var c := who[0] if who else CarBody.new()
+			var u := _dir(c.yaw)
+			var from := Vector2(c.x, c.y) + u * lerpf(6.6, 5.6, k) + Vector2(-u.y, u.x) * 3.0
+			return [_v3(from, c.h + 1.35), _v3(Vector2(c.x, c.y) - u * 1.5 + Vector2(-u.y, u.x) * 1.0, c.h + 1.05), 40.0],
+		"words": [[0.12, 1.7, "line", Game.tr("Or join the police.")]] }
+static func _sleigh(bars: int) -> Dictionary:
+	var a := 0.7
+	return { "bars": bars, "far": 420.0,
+		"begin": func() -> void:
+			_clean(Vector2(-60, -20), a); _sky(17.6, 0.0, 0.0, 0.8, 1.0, 0.05)
+			Game.world.doy = 358; Game.world.set_xmas(true); Game.world.set_hour(17.2)
+			var c := Game.helis.spawn(-60.0, -20.0, 40.0, a, 0xb01414)
+			Magic.dress(c); Game.parked.erase(c); c.lights_off = false; Game.player.enter(c); Game.player.aloft = true; Game.player.spool = 1.0,
+		"each": func(_dt: float, t: float) -> void:
+			var p := Game.player
+			var q := Vector2(-60, -20) + _dir(a) * t * 19.0
+			p.x = q.x; p.y = q.y; p.h = 40.0 + sin(t * 2.0) * 0.8; p.yaw = a; p.vx = cos(a) * 19.0; p.vy = sin(a) * 19.0
+			p.car.place(p.x, p.y, p.h, a, 0.06); p.car.v = 19.0,
+		"eye": func(k: float, _t: float) -> Array:
+			var p := Game.player
+			var d := _dir(a + 0.55 + 0.2 * k) * 15.0
+			return [Vector3(p.x + d.x, p.y + d.y, p.h + 6.0), Vector3(p.x, p.y, p.h - 0.5), 44.0],
+		"words": [[0.12, 1.7, "line", Game.tr("Christmas is covered.")]] }
+static func _end(bars: int) -> Dictionary:
+	var at := Vector2(-116, -297)
+	var a := 2.36
+	var left := _dir(a + PI / 2.0)
+	return { "bars": bars, "more": 1.5, "fade": [0.0, 1.4], "near": at,
+		"begin": func() -> void:
+			Game.world.set_xmas(false); Game.world.doy = 171
+			_clean(at + _dir(a) * 1.5, a); _sky(23.5, 0.8, 1.0)
+			_cop(at - _dir(a) * 1.5 + left * 3.4, a + 0.7),
+		"eye": func(k: float, _t: float) -> Array:
+			var e := smoothstep(-0.1, 1.1, k)
+			return [_v3(at + _dir(a) * lerpf(8.0, 11.0, e) + left, lerpf(1.3, 3.6, e)), _v3(at - _dir(a) * 10.0, lerpf(2.6, 3.4, e)), 42.0],
+		"words": [[0.5, 6.4, "logo", "FELONY ATLAS", Game.tr("Any town on the map. Yours, for example.")], [2.2, 4.6, "print", "MACOS  ·  WINDOWS  ·  LINUX  ·  ANDROID  ·  WEB        MAP DATA © OPENSTREETMAP CONTRIBUTORS"]] }

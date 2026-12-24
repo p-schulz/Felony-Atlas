@@ -33,7 +33,7 @@ struct FrontMesh {
 	std::vector<float> pos, nrm, uv;
 	std::vector<uint8_t> col;
 	std::vector<int32_t> idx;
-	int balconies = 0, boxes = 0;
+	int balconies = 0, boxes = 0, escapes = 0, gates = 0;
 };
 enum Stuff { PLAIN_STUFF, BARS, GLASS, SLATS, FAN, CLOTH, PLANTS, BOARDS, METAL };
 

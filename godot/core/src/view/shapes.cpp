@@ -174,10 +174,10 @@ const VehicleModel MODELS[] = {
 };
 int car_model(const Body &v) {
 	if (v.police) return 0;
-	static const int KINDS[] = { 0, 1, 1, 2, 3, 0, 3, 4, 1, 2 };                  // saloon, hatchback, estate, SUV, coupe
+	static const int KINDS[] = { 0, 1, 9, 2, 3, 12, 0, 4, 10, 1, 11, 2, 9, 3, 12, 1, 9, 11, 0, 10 };       // saloon, hatchback, estate, SUV, coupe; from 9 on the old ones
 	uint32_t h = uint32_t(v.id) * 2654435761u;
 	h = (h ^ (h >> 15)) * 2246822519u;
-	return KINDS[(h ^ (h >> 13)) % 10];
+	return KINDS[(h ^ (h >> 13)) % 20];
 }
 
 void vehicle_shape(const Body &v, std::vector<VehiclePart> &out) {
@@ -228,7 +228,7 @@ void vehicle_shape(const Body &v, std::vector<VehiclePart> &out) {
 		for (int s : { -1, 1 }) b.box(DARK, NONE, -0.6, H + 0.2, s * 0.38, L - 1.6, 0.12, 0.08, bu, bu, bu, bu);
 		for (int i = 0; i < 9; i++) b.box(DARK, NONE, -L / 2 + 0.6 + i * (L - 2.0) / 9, H + 0.2, 0, 0.07, 0.07, 0.76, bu, bu, bu, bu);
 	}
-	const auto rim = t == VType::Car ? VehiclePart::Alloy : WHEEL;
+	const auto rim = t == VType::Car && (v.police || car_model(v) < 9) ? VehiclePart::Alloy : WHEEL;
 	for (int s : { -1, 1 }) {
 		b.box(rim, NONE, front, r, s * track, 2 * r, 2 * r, wide); out.back().role = VehiclePart::Steers;
 		b.box(rim, NONE, back, r, s * track, 2 * r, 2 * r, wide * (t == VType::Bus || t == VType::Truck ? 1.5 : 1)); out.back().role = VehiclePart::Rolls;

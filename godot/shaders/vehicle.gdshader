@@ -3,7 +3,7 @@
 // Per instance: CUSTOM the atlas cell of each face (index + 128 * columns spanned, -1 none),
 // COLOR.rgb the paint, COLOR.a the wear (twentieths of dirt . rust; 40 and up: burnt out).
 shader_type spatial;
-render_mode diffuse_lambert, ambient_light_disabled;
+render_mode diffuse_lambert;
 #include "light.gdshaderinc"
 #include "weather.gdshaderinc"
 #include "scaled.gdshaderinc"
@@ -52,6 +52,6 @@ void fragment() {
 		ALBEDO = to_output(albedo); ROUGHNESS = r; METALLIC = m;
 		vec3 view = normalize((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz);
 		float clean = v_wear.x > 1.5 ? 0.0 : 1.0 - max(dirt, rust), dark = 1.0 - smoothstep(0.02, 0.12, max(det.r, max(det.g, det.b)));
-		EMISSION = to_output(albedo * (1.0 - m) * light_in(n, (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz) + wx_reflect(pw, n, view, v_pos.xyz) + sky_in(clean * (v_wear.z > 0.5 ? mix(dark, 1.0, msk.r) : 0.15), n, view));
+		SKY_LIGHT(light_in(n, (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz)); EMISSION = to_output(albedo * (1.0 - m) * light_in(n, (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz) * SKY_PART + wx_reflect(pw, n, view, v_pos.xyz) + sky_in(clean * (v_wear.z > 0.5 ? mix(dark, 1.0, msk.r) : 0.15), n, view));
 	}
 }

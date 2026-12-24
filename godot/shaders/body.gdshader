@@ -1,9 +1,9 @@
 // Sculpted vehicles (assets/models/vehicles.glb) with their painted sheets (tools/build-models.py).
 // UV: the place on the sheet, UV2.x: 0 painted, 1 the underside. Per instance: COLOR.rgb the paint,
-// COLOR.a the wear as in vehicle.gdshader; CUSTOM the layer, how bright the tail lamps are (1: brakes),
+// COLOR.a the wear as in vehicle.gdshader; CUSTOM the layer (a quarter more: with a driver), how bright the tail lamps are (1: brakes),
 // the headlamps (-1: the vehicle is turned round, its front lamps are red), indicator (-1 left, 1 right).
 shader_type spatial;
-render_mode diffuse_lambert, ambient_light_disabled;
+render_mode diffuse_lambert;
 #include "light.gdshaderinc"
 #include "weather.gdshaderinc"
 #include "scaled.gdshaderinc"
@@ -15,6 +15,8 @@ varying flat vec3 v_wear;
 varying flat vec4 v_trim;      // extra paint: 0 none, 1 stripes, 2 lower half, 3 roof; its colour
 varying vec3 v_own;            // place on the vehicle
 varying vec4 v_pos;
+varying flat float v_dice;     // who sits in it
+varying vec3 v_eye;            // the camera as the vehicle sees it
 
 float hash1(float n) { return fract(sin(n * 91.3458) * 47453.5453); }
 
@@ -24,9 +26,60 @@ void vertex() {
 	v_own = VERTEX;
 	float h = hash1(dot(COLOR, vec4(3.1, 5.7, 9.3, 1.7))), hi = max(COLOR.r, max(COLOR.g, COLOR.b)), lo = min(COLOR.r, min(COLOR.g, COLOR.b));
 	v_trim = vec4(0.0);
-	if (v_inst.x < 4.5 && hi - lo > 0.12 * hi && h < 0.3) v_trim = vec4(floor(h * 10.0) + 1.0, hash1(h * 77.0) < 0.55 ? vec3(0.8, 0.78, 0.72) : vec3(0.025, 0.026, 0.03));
+	if ((v_inst.x < 4.5 || v_inst.x > 10.5) && hi - lo > 0.12 * hi && h < 0.3) v_trim = vec4(floor(h * 10.0) + 1.0, hash1(h * 77.0) < 0.55 ? vec3(0.8, 0.78, 0.72) : vec3(0.025, 0.026, 0.03));
+	v_dice = hash1(dot(COLOR.rgb, vec3(3.1, 5.7, 9.3)) + floor(COLOR.a) * 0.37 + INSTANCE_CUSTOM.x);
+	v_eye = (inverse(MODEL_MATRIX) * vec4(CAMERA_POSITION_WORLD, 1.0)).xyz;
 	NORMAL = unstretched(NORMAL, MODEL_MATRIX);
 	v_pos = vec4((MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz, normalize(MODEL_NORMAL_MATRIX * NORMAL).y);
+}
+
+// How far a ray from o along d is to a lump round c, 9 where it misses; n: which way that looks.
+float lump(vec3 o, vec3 d, vec3 c, vec3 r, float best, inout vec3 n) {
+	vec3 p = (o - c) / r, q = d / r;
+	float a = dot(q, q), b = dot(p, q), k = b * b - a * (dot(p, p) - 1.0);
+	if (k < 0.0) return best;
+	float t = (-b - sqrt(k)) / a;
+	if (t < 0.0 || t > best) return best;
+	n = normalize((p + q * t) / r);
+	return t;
+}
+float crate(vec3 o, vec3 d, vec3 c, vec3 r, float best, inout vec3 n) {
+	vec3 i = 1.0 / d, a = (c - o) * i, b = abs(r * i), lo = a - b, hi = a + b;
+	float t = max(lo.x, max(lo.y, lo.z)), u = min(hi.x, min(hi.y, hi.z));
+	if (t > u || t < 0.0 || t > best) return best;
+	n = -sign(d) * step(lo.yzx, lo.xyz) * step(lo.zxy, lo.xyz);
+	return t;
+}
+// What is behind the glass: seats, dashboard, wheel and who sits there. o, d: in metres on the vehicle; rgb, a: its share.
+vec4 cabin(vec3 o, vec3 d, int layer, bool manned, float dice) {
+	bool van = layer == 6 || layer == 10;
+	if (layer > 6 && layer < 11 && !van) return vec4(0.0);
+	d = mix(d, vec3(1e-3), lessThan(abs(d), vec3(1e-3)));
+	vec3 s = van ? vec3(0.62, 0.98, 0.42) : layer == 3 ? vec3(-0.1, 0.74, 0.37) : layer == 13 ? vec3(-0.32, 0.5, 0.36) : vec3(-0.16, 0.6, 0.36);        // front seat
+	float t = 9.0; vec3 n = vec3(0.0, 1.0, 0.0), col = vec3(0.0), leather = dice < 0.4 ? vec3(0.03) : dice < 0.7 ? vec3(0.16, 0.1, 0.06) : vec3(0.12, 0.125, 0.13);
+	vec3 m = vec3(o.xy, -o.z), e = vec3(d.xy, -d.z);        // the right half is the left one mirrored
+	float u = min(crate(o, d, s + vec3(0.0, -0.05, 0.0), vec3(0.26, 0.07, 0.24), t, n), t);
+	u = crate(m, e, s + vec3(0.0, -0.05, 0.0), vec3(0.26, 0.07, 0.24), u, n);
+	vec3 b = s + vec3(-0.27, 0.24, 0.0);
+	u = lump(o, d, b, vec3(0.1, 0.34, 0.27), u, n); u = lump(m, e, b, vec3(0.1, 0.34, 0.27), u, n);
+	u = lump(o, d, b + vec3(-0.02, 0.4, 0.0), vec3(0.06, 0.1, 0.13), u, n); u = lump(m, e, b + vec3(-0.02, 0.4, 0.0), vec3(0.06, 0.1, 0.13), u, n);
+	if (!van) { u = crate(o, d, vec3(s.x - 0.78, s.y - 0.04, 0.0), vec3(0.24, 0.08, 0.6), u, n); u = crate(o, d, vec3(s.x - 1.02, s.y + 0.2, 0.0), vec3(0.06, 0.24, 0.6), u, n); }
+	if (u < t) { t = u; col = leather; }
+	u = crate(o, d, vec3(s.x + 0.95, s.y + 0.16, 0.0), vec3(0.2, 0.12, 0.7), t, n);
+	if (u < t) { t = u; col = vec3(0.025); }
+	if (manned) {
+		vec3 z = s * vec3(1.0, 1.0, -1.0);         // at the left; whose car it is decides about the passenger
+		bool two = fract(dice * 17.0) < 0.3;
+		vec3 shirt = 0.03 + 0.2 * vec3(fract(dice * 31.0), fract(dice * 47.0), fract(dice * 59.0)), tone = mix(vec3(0.5, 0.3, 0.2), vec3(0.13, 0.07, 0.045), step(0.75, fract(dice * 71.0)));
+		if (layer == 5) shirt = vec3(0.016, 0.034, 0.112);
+		u = lump(o, d, z + vec3(-0.1, 0.27, 0.0), vec3(0.14, 0.32, 0.22), t, n); if (two) u = lump(m, e, z + vec3(-0.1, 0.27, 0.0), vec3(0.14, 0.32, 0.22), u, n);
+		u = lump(o, d, z + vec3(0.18, 0.22, -0.17), vec3(0.3, 0.06, 0.06), u, n); u = lump(o, d, z + vec3(0.18, 0.22, 0.17), vec3(0.3, 0.06, 0.06), u, n);
+		if (u < t) { t = u; col = shirt; }
+		u = lump(o, d, z + vec3(-0.04, 0.67, 0.0), vec3(0.1, 0.13, 0.085), t, n); if (two) u = lump(m, e, z + vec3(-0.04, 0.67, 0.0), vec3(0.1, 0.13, 0.085), u, n);
+		if (u < t) { t = u; vec3 p = o + d * t; col = p.y > z.y + 0.71 || p.x < z.x - 0.08 ? vec3(0.03, 0.02, 0.014) : tone; }
+	}
+	if (t > 8.0) return vec4(0.012, 0.013, 0.014, 0.75);
+	return vec4(col * (0.45 + 0.55 * max(n.y, 0.0) + 0.2 * max(n.x, 0.0)), 1.0);
 }
 
 void fragment() {
@@ -49,13 +102,18 @@ void fragment() {
 		float clean = v_wear.x > 1.5 ? 0.0 : 1.0 - max(dirt, rust);
 		float pane = (1.0 - msk.r) * smoothstep(0.4, 0.9, msk.b);
 		if (v_wear.z > 0.5) { albedo = vec3(0.012); clean = 0.0; lamp = 0.0; pane = 0.0; }
+		if (pane > 0.01 && v_wear.x < 1.5) {
+			vec4 c = cabin(v_own, normalize(v_own - v_eye), int(uv.z + 0.5), fract(v_inst.x) > 0.1, v_dice);
+			albedo = mix(albedo, c.rgb * 1.3 + albedo * 0.2, c.a * pane * (1.0 - dirt));
+		}
 		r = mix(mix(0.75, r, msk.r), 0.08, pane);
 		r = mix(r, 0.95, max(dirt * 0.8, rust));
 		m *= clean;
 		vec2 pw = wx_surface(albedo, r, m, n, v_pos.xyz, v_pos.w, 0.5, 0.0, 0.0, 0.9, -1.0);
 		NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 		ALBEDO = to_output(albedo); ROUGHNESS = r; METALLIC = m; SPECULAR = mix(0.5, 0.8, pane);
-		vec3 e = albedo * (1.0 - m) * light_in(n, (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz) + wx_reflect(pw, n, view, v_pos.xyz) + sky_in(clean * mix(0.12, 1.0, max(msk.r, pane)) * (1.0 + 1.4 * pane), n, view);
+		SKY_LIGHT(light_in(n, (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz));
+		vec3 e = albedo * (1.0 - m) * light_in(n, (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz) * SKY_PART + wx_reflect(pw, n, view, v_pos.xyz) + sky_in(clean * mix(0.12, 1.0, max(msk.r, pane)) * (1.0 + 1.4 * pane), n, view);
 		if (lamp > 0.02) {
 			// White, red or orange glass: each has its own switch.
 			float red = step(det.g * 4.0, det.r), orange = (1.0 - red) * step(det.b * 3.0, det.r), white = 1.0 - max(red, orange);

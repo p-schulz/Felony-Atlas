@@ -1,6 +1,6 @@
 // Wheels of vehicles.glb: UV2.x 0 rubber, 1 rim, 2 what is dark behind it. CUSTOM.x: the finish of the rim.
 shader_type spatial;
-render_mode diffuse_lambert, ambient_light_disabled;
+render_mode diffuse_lambert;
 #include "light.gdshaderinc"
 #include "scaled.gdshaderinc"
 varying flat vec3 v_rim;
@@ -25,6 +25,6 @@ void fragment() {
 		else albedo = vec3(0.012);
 		albedo *= COLOR.rgb;
 		ALBEDO = to_output(albedo); ROUGHNESS = r; METALLIC = metal;
-		EMISSION = to_output(albedo * light_in(n, (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz) * (1.0 + metal));
+		SKY_LIGHT(light_in(n, (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz)); EMISSION = to_output(albedo * light_in(n, (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz) * (1.0 + metal) * SKY_PART);
 	}
 }
