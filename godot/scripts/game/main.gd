@@ -20,6 +20,7 @@ const ZOOM_MAX := 3.0
 var city := CityMap.new()
 var paper := Paper.new()
 var photo := PhotoMode.new()
+var film := Cinema.new()
 var _rhythm := 0.0
 var view: TrafficView
 var zoom := 1.0
@@ -120,6 +121,9 @@ func _ready() -> void:
 	paper.closed.connect(_city_closed)
 	$Ui.add_child(photo); $Ui.move_child(photo, menu.get_index())
 	photo.closed.connect(_city_closed)
+	$Ui.add_child(film); $Ui.move_child(film, menu.get_index())
+	film.over.connect(_film_over)
+	menu.trailer.connect(Showreel.run)
 	menu.photo.connect(func() -> void: menu.visible = false; take_photos())
 	menu.read.connect(func() -> void: menu.visible = false; read_paper())
 	world.progress.connect(menu.progress)
@@ -150,8 +154,15 @@ func _ready() -> void:
 		JavaScriptBridge.eval("window.felony = () => { const o = {}; window.felonyState(o); return o.text; }", true)
 	print("Felony Atlas ready")
 	for a in args:
+		if a == "trailer": _only_trailer.call_deferred()
 		if a.begins_with("map="): play.call_deferred(MapPackage.find(a.substr(4)))
 		if a.begins_with("place="): menu.get_place.call_deferred(a.substr(6).uri_decode())
+
+## For a recording: the trailer and nothing else (tools/record-trailer.sh).
+func _only_trailer() -> void:
+	menu.visible = false; Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
+	await Showreel.run()
+	get_tree().quit()
 
 ## For the browser smoke test (tools/web-smoke.mjs).
 var _state: JavaScriptObject
@@ -175,8 +186,12 @@ func play_world(id: String) -> void:
 	if q.is_empty(): menu.failed("This world cannot be read."); return
 	var file := MapPackage.find(q[0].map)
 	if file == "": menu.failed(tr("The city of this world is missing: %s") % q[0].place); return
-	await play(file, { "seed": q[0].seed, "head": q[0], "state": q[1] })
+	var first: bool = not q[1].has("player") and Settings.get_value("intro")
+	await play(file, { "seed": q[0].seed, "head": q[0], "state": q[1], "film": first })
+	if not Game.running: return
 	Game.save.write()
+	if first: film.play(Intro.shots(), Intro.SONG if Settings.get_value("music") else ""); await film.over
+	if not Game.running: return
 	get_tree().create_timer(9.0).timeout.connect(func() -> void: if Game.running: Game.daily.greet())
 ## Into a city; without options nothing of it is kept.
 func play(file: String, options := {}) -> void:
@@ -211,6 +226,7 @@ func _menu_shown() -> void:
 func to_title() -> void:
 	Game.save.write()
 	Game.running = false
+	film.stop()
 	Game.save = SaveGame.new()
 	for o: Control in [hud, touch]: o.visible = false
 	screen.visible = false
@@ -330,7 +346,7 @@ func start(options := {}) -> void:
 	_district = -2; _district_new = -2
 	spawn_car_near()
 	hud.dialog.clear()
-	Game.jobs.announce(s.get_value("classic") and not state.has("player"))
+	if not options.get("film", false): Game.jobs.announce(s.get_value("classic") and not state.has("player"))
 	if s.get_value("classic") and not state.has("player"): Game.classic.set_enabled(true)
 	Game.save.restore(state)
 	hud.toast.clear()
@@ -444,7 +460,8 @@ func _notification(what: int) -> void:
 	elif what == NOTIFICATION_APPLICATION_FOCUS_OUT: _aim_firing = false
 ## Escape, Start or Android's back button: into the menu, a page back, out of the game.
 func _escape() -> void:
-	if menu.visible: menu.back()
+	if Cinema.on: film.skip()
+	elif menu.visible: menu.back()
 	elif city.visible: city.close()
 	elif paper.visible: paper.close()
 	elif photo.visible: photo.close()
@@ -807,6 +824,9 @@ func spawn_car_near() -> CarBody:
 # ---------- frame ----------
 func _process(delta: float) -> void:
 	if not Game.running or menu.visible or city.visible or paper.visible or photo.visible: return
+	if Cinema.on:
+		film.tick(minf(0.1, delta))
+		if Cinema.on: advance(minf(0.1, delta) * film.pace, film.keys); return
 	var t0 := Time.get_ticks_usec()
 	advance(minf(0.1, delta) * Game.classic.pace(), null)
 	frame_ms = (Time.get_ticks_usec() - t0) / 1000.0
@@ -929,7 +949,7 @@ func _draw_agents() -> void:
 	if p.rides: pass
 	elif p.mode == PlayerBody.CAR: cars.append(p.car)
 	elif Game.tumble.active: peds.append(Game.tumble.ped)
-	elif not k.frozen(): peds.append(p.ped)
+	elif not k.frozen() and not (Cinema.on and film.alone): peds.append(p.ped)
 	view.view.set_rain(world.weather.rain)
 	view.view.set_look(world.night, world.clock, world.semantic)
 	var lamps := world.lights
@@ -937,10 +957,23 @@ func _draw_agents() -> void:
 	if not photo.visible: view.view.watch(Game.now, Vector3(p.x, p.y, p.h), Settings.get_value("replay"))
 	view.view.update(Game.traffic, 1.0 if Game.paused or not Game.traffic else Game.traffic.alpha(), Game.parked, cars, peds)
 	lamps.show_vehicles(view.view.lights())
-	_ring.visible = p.mode == PlayerBody.FOOT and not world.semantic and not k.frozen() and not Game.tumble.active
+	_ring.visible = not Cinema.on and p.mode == PlayerBody.FOOT and not world.semantic and not k.frozen() and not Game.tumble.active
 	_ring.position = World.to_godot(p.x, p.y, p.h + 0.04)
 
 func _camera(dt: float) -> void:
+	if Cinema.on: film.frame(dt)
+	else: follow_player(dt)
+## A film is over. After the first one the phone may say why it rings.
+func _film_over() -> void:
+	if not Game.running or film.title: return
+	snap_camera()
+	# The phone first, then what others wanted to say meanwhile.
+	var d := hud.dialog
+	var later: Array = ([d._cur] if d._cur else []) + d._queue.duplicate()
+	d.clear()
+	Game.jobs.announce(Settings.get_value("classic") and Game.classic.on)
+	if later: d.say(later)
+func follow_player(dt: float) -> void:
 	var p := Game.player
 	var driving := p.mode == PlayerBody.CAR
 	cam_h += ((52.0 + p.speed() * 0.6 if flying() else 46.0 + p.speed() * 1.7 if driving else 32.0) * zoom * (1.3 if Game.helis.hunter and Game.helis.hunter.saw else 1.0) - cam_h) * minf(1.0, dt * 1.5)

@@ -224,6 +224,7 @@ Sorted, because the old list wasn't.
 - **A task of the day.** The same one for everybody. Days in a row pay more. Yes, we know how that works.
 - **Achievements.** 52 of them. Each one unlocks a cheat, so crime does pay, eventually. [The list](docs/achievements.md), if you like spoilers.
 - **Cheats.** 52 as well. Never wanted, super punch, a fire engine out of nowhere.
+- **An opening film for every new world.** Your town from above, one of its streets, a ringing phone, you. Shot on location, because it is your town. Any key skips it, we know you.
 - **Photo mode and replay.** The last twelve seconds, from the angle where it looked intended.
 
 #### Christmas

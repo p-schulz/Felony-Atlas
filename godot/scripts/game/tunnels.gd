@@ -8,6 +8,8 @@ var lines: Array[PackedVector2Array] = []       # for the map
 var _warm := 0.0                   # s: the other shaders are used at the start already, so that the first tunnel does not stutter
 var _wide := 0.0                   # how far the window is open, 0 to 1
 var _dark := MeshInstance3D.new()
+var _hole: StandardMaterial3D
+var _soil: StandardMaterial3D      # the same in the open: far off it lies in the haze like everything else
 
 func _ready() -> void:
 	# What shows where there is neither street nor tunnel: soil.
@@ -16,6 +18,8 @@ func _ready() -> void:
 	var m := StandardMaterial3D.new()
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.disable_fog = true
 	m.albedo_color = Color(0.016, 0.013, 0.011)
+	_soil = m.duplicate(); _soil.disable_fog = false
+	_hole = m
 	_dark.mesh = q; _dark.material_override = m; _dark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; _dark.visible = false
 	add_child(_dark)
 func clear() -> void: on = false; _wide = 0.0; _warm = 0.0; lines = []; _show()
@@ -40,6 +44,9 @@ func _show() -> void:
 	Game.world.mats.set_open(_wide > 0.0 or _warm > 0.0)
 	# Always there: here and there a ramp leaves a gap beside the street.
 	_dark.visible = not lines.is_empty()
+	# Under the city only: past its edge a camera up high would see a black land.
+	_dark.material_override = _hole if _wide > 0.0 else _soil
+	_dark.scale = Vector3.ONE * (Game.world.half * 2.0 / 9000.0 if _wide <= 0.0 else 1.0)
 	if _wide <= 0.0: _dark.position = Vector3(0, -30, 0); RenderingServer.global_shader_parameter_set("lx_cut", Vector4.ZERO)
 ## Once the camera stands. half: m from the middle of the picture to its upper edge.
 func view(eye: Vector3, half: float) -> void:

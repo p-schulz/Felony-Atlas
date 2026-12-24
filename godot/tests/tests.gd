@@ -23,12 +23,12 @@ func _ready() -> void:
 	for a in OS.get_cmdline_user_args(): if a.begins_with("only="): only = a.substr(5)
 	Brigade.odds = 0.0
 	Medics.chance = 0.0            # they come when a test calls them
-	Settings.values.merge({ "xmas": false, "time": "day", "weather": "clear", "classic": true, "blood": true, "controls": "standard", "camera": "above", "traffic_radius": 150, "language": "en" }, true)
+	Settings.values.merge({ "intro": false, "xmas": false, "time": "day", "weather": "clear", "classic": true, "blood": true, "controls": "standard", "camera": "above", "traffic_radius": 150, "language": "en" }, true)
 	Lang.apply("en")
 	main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	main.set_process(false)
-	for t: String in ["live"] if only == "live" else ["packages", "textures", "daylight", "weather", "drive", "small", "start", "enter", "jobs", "combat", "medics", "police", "search", "duty", "beat", "stream", "finds", "tank", "heli", "water", "poles", "props", "bikes", "places", "trade", "rules", "rails", "news", "money", "extras", "streets", "power", "load", "below", "tunnels", "santa", "race", "feats", "plants", "fire", "fronts", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "editor", "traffic", "input", "look", "signs", "size", "ui", "worlds", "sound", "maker"]:
+	for t: String in ["live"] if only == "live" else ["packages", "textures", "daylight", "weather", "drive", "small", "start", "enter", "jobs", "combat", "medics", "police", "search", "duty", "beat", "stream", "finds", "tank", "heli", "water", "poles", "props", "bikes", "places", "trade", "rules", "rails", "news", "money", "extras", "streets", "power", "load", "below", "tunnels", "santa", "race", "feats", "plants", "fire", "fronts", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "editor", "traffic", "input", "look", "signs", "size", "ui", "film", "worlds", "sound", "maker"]:
 		if only and t not in only.split(",") and t != "start": continue
 		var t0 := Time.get_ticks_msec()
 		var f := failed
@@ -2246,6 +2246,33 @@ func t_ui() -> void:
 	Settings.put("weather", "clear")
 	m.leave.emit()
 	ok(not Game.running and m.visible and m._rows[0].label == "NEW WORLD", "to the title")
+## The film before a new world: from the first shot to the player's own camera, and gone at a key.
+func t_film() -> void:
+	await fresh({ "film": true })
+	var f: Cinema = main.film
+	ok("phone" not in main.hud.dialog.current() and not Cinema.on, "the phone waits for the film", main.hud.dialog.current())
+	f.play(Intro.shots())
+	ok(Cinema.on and not main.hud.visible and f._shots.size() >= 4, "it runs", f._shots.size())
+	var most := 0.0
+	var low := INF
+	for i in 1200:
+		f.tick(1.0 / 30.0)
+		if not Cinema.on: break
+		main.advance(1.0 / 30.0, f.keys)
+		var c: Vector3 = main.camera.position
+		most = maxf(most, c.y); low = minf(low, c.y - Cinema.roof(c.x, -c.z))
+	ok(not Cinema.on and main.hud.visible and f.time > 15.0 and f.time < 30.0, "it ends by itself", f.time)
+	ok(most > 40.0 and low > 0.1, "over the roofs, never in a house", [most, low])
+	ok("phone" in main.hud.dialog.current(), "then it is explained", main.hud.dialog.current())
+	var at: Vector3 = main.camera.position
+	run(0.1)
+	ok(at.distance_to(main.camera.position) < 2.0, "the last shot ends where the game's camera is", [at, main.camera.position])
+	f.play(Intro.shots())
+	for i in 30: f.tick(1.0 / 30.0); main.advance(1.0 / 30.0, f.keys)
+	var e := InputEventKey.new()
+	e.physical_keycode = KEY_SPACE; e.pressed = true
+	f._input(e)
+	ok(not Cinema.on and not f.visible and main.camera.fov == 42.0, "any key ends it")
 ## What was done in a world is still done after leaving and coming back.
 func t_worlds() -> void:
 	var m: StartMenu = main.menu

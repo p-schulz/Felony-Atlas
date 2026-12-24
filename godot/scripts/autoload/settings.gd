@@ -46,6 +46,7 @@ var values := {
 	"ui_scale": 1.0,
 	"sound": true,
 	"radio": true,
+	"intro": true,                                  # a new world begins with a short film
 	"music": true,                                  # on the title screen
 	"volume": 80,                                   # percent
 }

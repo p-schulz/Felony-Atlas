@@ -3,6 +3,7 @@ shader_type canvas_item;
 render_mode unshaded;
 uniform float h = 60.0;            // height of the letters in pixels
 uniform float t = 0.0;
+uniform float use = 1.0;           // how much of it the years took
 varying vec2 at;
 float hash(vec2 p) { p = mod(p, 289.0); return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 float noise(vec2 p) {
@@ -19,5 +20,5 @@ void fragment() {
 	c = mix(c, vec3(0.62, 0.2, 0.11), smoothstep(0.55, 0.85, run) * 0.55);
 	// Now and then the light behind it flickers.
 	c *= 1.0 - 0.18 * step(0.985, hash(vec2(floor(t * 14.0), 5.0)));
-	COLOR = vec4(c, a * (1.0 - 0.85 * max(worn, scratch * 0.8)));
+	COLOR = vec4(c, a * (1.0 - 0.85 * use * max(worn, scratch * 0.8)));
 }

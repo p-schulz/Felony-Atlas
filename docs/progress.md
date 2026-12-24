@@ -512,6 +512,26 @@ Options > Picture > Style: Gritty is the new picture, Clean the one before. Refl
 The box of drops around the camera changed its size with the zoom, and the fall was speed times clock. So every change of either moved all drops at once: rain
 seemed to jump when the player did. Drops now have places in the world, the box only wraps round, and the way fallen is added up from frame to frame.
 
+## Films
+
+Two films run in the game itself, both played by `scripts/game/cinema.gd`: a list of shots (length, camera path, who
+moves, words), black bars, a song. The camera, tile loading, traffic and lamps follow the shot, not the player.
+
+- **Intro** (`intro.gd`, about 23 s): once, before the first day of a new world. Roofs, the street with the best view and
+  the most traffic, the phone booth, the player with the name of the world, then up to the game's own camera. The places are
+  looked for in whatever town it is; a street without a view is left out. Any key, click or tap skips. Options > Opening film.
+- **Trailer** (`showreel.gd`, 54 s): title menu > Trailer, desktop only, on the large Stuttgart map. Cut to the bars of the
+  game's techno song (128 bpm). Order, lengths and words are in `shots()`. Settings, achievements and worlds stay as they were.
+
+To record the trailer, on any computer with Godot 4.8 (with ffmpeg it becomes an .mp4):
+
+```bash
+tools/record-trailer.sh 1920x1080 60
+```
+
+It takes as long as it takes: no frame is dropped. The result is `build/trailer.mp4`. Stills of either film:
+`godot --path godot res://tests/film.tscn -- film=trailer every=2 out=/tmp/still`.
+
 ## Not verified: needs a real machine
 
 Everything so far ran in a container without a graphics card. In this order:

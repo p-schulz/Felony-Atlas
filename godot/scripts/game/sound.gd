@@ -177,7 +177,7 @@ func update(dt: float, keys: Intent, menu: bool) -> void:
 var _listener: AudioListener3D
 func _ear(p: PlayerBody) -> void:
 	if _listener == null: _listener = AudioListener3D.new(); add_child(_listener); _listener.make_current()
-	_listener.position = World.to_godot(p.x, p.y, p.h + EAR)
+	_listener.position = Game.main.camera.position if Cinema.on else World.to_godot(p.x, p.y, p.h + EAR)
 
 func _player(dt: float, p: PlayerBody, keys: Intent) -> void:
 	var driving := p.mode == PlayerBody.CAR and not Game.classic.frozen()

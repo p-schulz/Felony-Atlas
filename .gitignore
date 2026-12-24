@@ -20,3 +20,4 @@ build/
 *.keystore
 *.jks
 __pycache__/
+godot/override.cfg

@@ -37,6 +37,7 @@ static func sheet(edge := RUST, pad := 12.0) -> StyleBoxFlat:
 	return b
 ## A stroke of a dry brush from the left: ragged at its end, a little uneven above and below.
 static func stroke(on: CanvasItem, r: Rect2, c: Color, id := 0) -> void:
+	if r.size.x < 1.0: return
 	var top := PackedVector2Array()
 	var low := PackedVector2Array()
 	var n := 14
