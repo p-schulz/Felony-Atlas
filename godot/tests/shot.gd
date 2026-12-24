@@ -237,6 +237,7 @@ func _ready() -> void:
 		var c: Comic = main.hud.comic
 		c.set_process(false)
 		for i in 10: c._process(0.05)
+	if a.has("dice"): seed(int(a.dice))
 	# fire=secs: a fire 6 m north of the player that long ago; brigade: with the fire brigade at work.
 	if a.has("fire"):
 		var p2 := Game.player
@@ -270,6 +271,7 @@ func _ready() -> void:
 		Game.fx.fountains.burst(Game.player.x + 4.0, Game.player.y + 2.0, Game.player.h)
 		for i in int(float(a.fountain) * 30.0): Game.fx.update(1.0 / 30.0); if i % 10 == 0: await get_tree().process_frame
 	# city[=zoom]: the city map, marker=x,y with a way to there.
+	if a.has("noring"): main._ring.visible = false
 	if a.has("marker"): Game.route.set_marker(Vector2(float(a.marker.get_slice(",", 0)), float(a.marker.get_slice(",", 1)))); print("way %d m, %d points" % [Game.route.length, Game.route.path.size()])
 	if stage == "paper":
 		await RenderingServer.frame_post_draw
