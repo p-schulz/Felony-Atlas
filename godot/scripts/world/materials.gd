@@ -112,7 +112,7 @@ func _init() -> void:
 		pal.set_pixel(n, 0, Color(sem[g][0], sem[g][1], sem[g][2]))
 		n += 1
 	groups["tunnel"] = groups.road; groups["tunnel_marking"] = groups.marking; groups["tunnel_wall"] = groups.bridge; groups["tunnel_skin"] = groups.bridge; groups["ramp_base"] = groups.bridge
-	var common := { "looks": ImageTexture.create_from_image(img), "classes": ImageTexture.create_from_image(pal), "signs": texture("signs") }
+	var common := { "looks": ImageTexture.create_from_image(img), "classes": ImageTexture.create_from_image(pal), "signs": texture("signs"), "tag_layer": float(painted.tags) }
 	for p: String in PASSES:
 		surface[p] = wet(shader({ "solid": "surface", "cut": "surface_cut", "blend": "surface_blend" }[p], common))
 	set_detail()

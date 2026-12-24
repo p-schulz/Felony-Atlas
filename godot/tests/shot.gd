@@ -202,6 +202,14 @@ func _ready() -> void:
 		p.stand(q.x + 1.6, q.y, q.z, PI)
 	var keys := Intent.new()
 	keys.up = a.has("drive"); keys.left = a.get("drive", "") == "left"
+	# sign=4: in front of the first sign of that style (ShopSigns: 4 down the front, 5 canopy, 6 roof); nth=2 the third.
+	if a.has("sign"):
+		var some: Array = main.world.shops.list.filter(func(q: Dictionary) -> bool: return q.style == int(a.sign) and q.ny < -0.6)
+		print("signs ", some.size(), " of ", main.world.shops.list.size())
+		var q: Dictionary = some[int(a.get("nth", "0"))]
+		var off := float(a.get("off", "9"))
+		Game.player.stand(q.x + q.nx * off, q.y + q.ny * off, q.h, 1.0); Game.player.h = Game.player.surface(Game.player.x, Game.player.y, q.h, 3)
+		print(q.text, " ", q.x, ",", q.y)
 	# patrol: a police car with its siren on, next to the player.
 	if a.has("patrol"):
 		Game.classic.police_car(Game.player.x + 5.0, Game.player.y + 4.0, Game.player.h, float(a.patrol)).post = true

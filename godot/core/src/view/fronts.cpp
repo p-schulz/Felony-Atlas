@@ -142,6 +142,39 @@ struct Builder {
 		for (float dir : { 1.f, -1.f }) quad({ { 0, y0, D }, { 3, y0, D }, { 3, y0 - 0.2f, D }, { 0, y0 - 0.2f, D } }, { 0, 0, dir }, rgb, CLOTH, { { 0, 1 }, { 3, 1 }, { 3, 1.2f }, { 0, 1.2f } });
 	}
 
+	// Iron stairs down the front, one bay wide, from the first floor up; a ladder that nobody ever lowers.
+	void escape(float base, float storey, int column, int to, uint32_t rgb) {
+		x_ = column * sx * 3; mirror = false; y_ = base + storey;
+		if (!open(0.05f, 2.95f, 0, 3.f * (to - 1) - 0.5f, 0.9f, 0.9f)) return;
+		o.escapes++;
+		for (int y = 1; y < to; y++) {
+			y_ = base + y * storey; mirror = y & 1;
+			box(0.05f, 2.95f, -0.07f, 0, 0, 0.95f, rgb, METAL);
+			for (float dir : { 1.f, -1.f }) { upright(0.05f, 2.95f, 0, 1.05f, 0.93f, dir, rgb, BARS); cheek(0.07f, 0, 1.05f, 0, 0.93f, dir, rgb, BARS); cheek(2.93f, 0, 1.05f, 0, 0.93f, dir, rgb, BARS); }
+			box(0.03f, 2.97f, 1.05f, 1.1f, 0.9f, 0.96f, rgb, METAL);
+			for (float x : { 0.1f, 2.8f }) box(x, x + 0.08f, -0.55f, -0.07f, 0, 0.12f, rgb, METAL);
+			if (y + 1 == to) continue;
+			for (int k = 1; k < 11; k++) { const float x = 0.45f + 0.19f * k; box(x, x + 0.21f, k * 0.27f, k * 0.27f + 0.03f, 0.42f, 0.86f, rgb, METAL); }
+			for (float z : { 0.42f, 0.86f }) for (float dir : { 1.f, -1.f }) {
+				quad({ { 0.45f, 0, z }, { 2.55f, 2.93f, z }, { 2.55f, 3.12f, z }, { 0.45f, 0.19f, z } }, { 0, 0, dir }, rgb, METAL, { { 0, 0 }, { 1, 0 }, { 1, 1 }, { 0, 1 } });
+				if (z > 0.5f) quad({ { 0.45f, 0.95f, z }, { 2.55f, 3.88f, z }, { 2.55f, 3.94f, z }, { 0.45f, 1.01f, z } }, { 0, 0, dir }, rgb, METAL, { { 0, 0 }, { 1, 0 }, { 1, 1 }, { 0, 1 } });
+			}
+		}
+		y_ = base + storey; mirror = false;
+		for (float x : { 0.3f, 0.72f }) box(x, x + 0.05f, -1.0f, 0.9f, 0.84f, 0.89f, rgb, METAL);
+		for (int k = 0; k < 6; k++) box(0.35f, 0.72f, -0.92f + k * 0.3f, -0.88f + k * 0.3f, 0.85f, 0.88f, rgb, METAL, false, false);
+	}
+	// A shed's gate: frame, slats, posts someone has already driven into, a lamp over it.
+	void gate(uint32_t rgb, const Dice &d) {
+		o.gates++;
+		box(0.25f, 2.75f, 0.12f, 2.55f, 0, 0.05f, rgb, SLATS, false);
+		for (float x : { 0.13f, 2.75f }) box(x, x + 0.12f, 0, 2.7f, 0, 0.14f, STEEL, METAL, false);
+		box(0.13f, 2.87f, 2.55f, 2.82f, 0, 0.3f, 0x6f7376, SLATS);
+		for (float x : { 0.02f, 2.84f }) { box(x, x + 0.14f, 0, 0.5f, 0.35f, 0.49f, 0xd6a31c); box(x, x + 0.14f, 0.5f, 0.75f, 0.35f, 0.49f, 0x1c1c1c); box(x, x + 0.14f, 0.75f, 1.0f, 0.35f, 0.49f, 0xd6a31c); }
+		if (d.u() < 0.5) box(0.2f, 2.8f, -0.1f, 0.12f, 0, 0.9f, CONCRETE);
+		box(1.35f, 1.65f, 2.95f, 3.03f, 0, 0.42f, 0xc9ccc4, METAL);
+	}
+
 	void wall(const Front &q);
 	void bay(const Front &q, int pic, int cx, int cy, int cz, int per, int off, int style, uint32_t rgb, bool top);
 };
@@ -191,6 +224,9 @@ void Builder::wall(const Front &q) {
 			bay(q, now, x, y, cz, y == 0 && !q.raised ? 0 : per, off, style, rgb, y + 1 == to);
 		}
 	}
+	const Dice iron = dice(q.hash, 79, cz);
+	if (!q.shop && !q.raised && q.many_v && per == 0 && to >= 3 && wide >= 3 && (pic == BRICK_RED || pic == DARK_LOFT || pic == RES_PLAIN || pic == CONC_PANEL || pic == DARK_STRIP) && iron.u() < (q.home ? 0.18 : 0.45))
+		escape(base, storey, 1 + int(iron.v() * (wide - 2)), to, iron.w() < 0.5 ? 0x33302e : 0x5a3a2c);
 	mirror = false; y_ = 0; x_ = 0;
 	const float W = w / sx, H = q.tall / sy;
 	// A cornice under the eaves of old houses.
@@ -198,8 +234,14 @@ void Builder::wall(const Front &q) {
 	// Piers between the big windows, and the bars of glass fronts.
 	const float lift = base / sy + std::max(from, pic == DARK_LOFT || q.raised ? 0 : 1) * 3;
 	if (H - lift > 2 && to > 0) {
-		if (pic == DARK_LOFT) for (int x = 0; x <= wide; x++) { const float m = std::clamp(x * 3.f, 0.2f, W - 0.2f); box(m - 0.2f, m + 0.2f, lift, H - 0.2f, 0, 0.14f, 0x6d4436, PLAIN_STUFF, false); }
+		if (pic == DARK_LOFT || (pic == BRICK_RED && !q.home && to >= 2)) for (int x = 0; x <= wide; x++) { const float m = std::clamp(x * 3.f, 0.2f, W - 0.2f); box(m - 0.2f, m + 0.2f, lift, H - 0.2f, 0, 0.14f, 0x6d4436, PLAIN_STUFF, false); }
 		else if (pic == OFFICE_GLASS) for (int x = 0; x <= wide * 3; x += own.w() < 0.5 ? 3 : 1) { const float m = std::clamp(float(x), 0.03f, W - 0.03f); box(m - 0.03f, m + 0.03f, lift, H - 0.15f, 0, 0.12f, 0x757b80, METAL, false); }
+	}
+	// Sheds: a plinth of concrete, steel columns, a gutter.
+	if (q.wall == 2 && !q.raised && H > 2.5f) {
+		box(0, W, 0, 0.45f, 0, 0.09f, CONCRETE);
+		for (int x = 0; x <= wide; x += 2) { const float m = std::clamp(x * 3.f, 0.1f, W - 0.1f); box(m - 0.09f, m + 0.09f, 0.45f, H - 0.15f, 0, 0.12f, 0x6d7376, METAL, false); }
+		box(0, W, H - 0.2f, H - 0.04f, 0, 0.2f, ZINC, METAL);
 	}
 	// Rain pipes, where two bays meet.
 	if (q.many_v && w > 6 && q.wall < 2 && pic != CONC_RIBBON && pic != RES_BALCONY && to >= 2) for (int x = wide > 7 ? 1 : 0; x <= wide; x += 7) {
@@ -211,6 +253,13 @@ void Builder::wall(const Front &q) {
 void Builder::bay(const Front &q, int pic, int cx, int cy, int cz, int per, int off, int style, uint32_t rgb, bool top) {
 	const Dice r = dice(cx, cy, cz), s = dice(cx + 13 * 131, cy + 13 * 17, cz);
 	const bool shop = cy == 0 && q.shop;
+	if (q.wall == 2) {
+		mirror = false;
+		static const uint32_t DOOR[5] = { 0x5d7f95, 0x8a8f8d, 0x9a4a33, 0x4f6a52, 0xb59a52 };
+		if (cy == 0 && !q.raised && s.u() < 0.24 && open(0, 3, 0.2f, 2.4f, 0.9f, 1.8f)) gate(DOOR[int(s.v() * 5)], r);
+		else if (s.w() < 0.12) box(1.0f, 2.0f, 1.9f, 2.5f, 0, 0.12f, 0x9aa0a2, SLATS);
+		return;
+	}
 	const int n = (r.u() >= 0.5) + 2 * (r.v() >= 0.5);
 	mirror = r.w() < 0.5 && !shop;
 	const bool old = pic == RES_OLD || pic == BRICK_YELLOW;
@@ -246,10 +295,13 @@ void Builder::bay(const Front &q, int pic, int cx, int cy, int cz, int per, int 
 	} else if (pic == GROUND_SHOP_A || pic == GROUND_SHOP_B) {
 		static const uint32_t A[2][4] = { { 0x8e322c, 0x35608a, 0x3f6846, 0xa27c2e }, { 0x3a3d42, 0x8d867a, 0x7a4a36, 0x3c6670 } };
 		if (s.u() < 0.42 && !signed_here() && open(0, 3, 2.0f, 2.6f, 0.9f, 1.4f)) awning(A[pic == GROUND_SHOP_B][n], s.v());
+		else if (s.u() > 0.6) box(0.12f, 2.88f, 2.5f, 2.74f, 0, 0.2f, 0x74797b, SLATS);       // the box of a roller shutter
 	}
 	// The painted air conditioner of plain houses, and others under the windows here and there.
 	if (pic == RES_PLAIN && n == 3 && !below && !(per && (cx % per + 1) % per == off % per && per < 3)) cooler(2.22f, 0.48f, 0.66f);
 	else if (!below && cy > 0 && k > 0 && w[0].y0 >= 0.7f && s.w() < (q.home == 2 ? 0.1 : q.home ? 0.06 : 0.04)) cooler((w[0].x0 + w[0].x1) / 2 - 0.36f, 0.12f, 0.72f);
+	// Meters, and the pipe up to whoever pays.
+	if (cy == 0 && !shop && !q.raised && s.v() < 0.09) { box(0.12f, 0.5f, 0.9f, 1.5f, 0, 0.16f, 0x8d918c, METAL); box(0.28f, 0.33f, 1.5f, 3.6f, 0, 0.05f, 0x6b6f70, METAL, false); }
 	mirror = false;
 }
 

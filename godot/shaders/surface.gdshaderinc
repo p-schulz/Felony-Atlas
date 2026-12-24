@@ -14,6 +14,7 @@ uniform sampler2DArray fine : source_color, filter_linear_mipmap_anisotropic, re
 uniform sampler2DArray mid : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D signs : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform float relief = 1.0;
+uniform float tag_layer = -1.0;         // graffiti and posters: four layers of `mid`, four pictures each
 uniform vec3 verge_box = vec3(0.0);     // x0, z0, 1 / size of it
 uniform sampler2D verges : filter_linear, repeat_disable, hint_default_white;    // 5 m to the border of the grass = 1
 
@@ -129,6 +130,7 @@ void fragment() {
 	vec3 n = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz), pos = v_pos.xyz;
 	vec2 uv = UV, uv2;
 	float layer = v_mode.y, layer2 = -1.0;
+	vec2 wall_at = vec2(0.0), wall_dx = vec2(0.0), wall_dy = vec2(0.0);       // m along and up the ground floor
 	ivec3 cell = ivec3(0); vec2 bay = vec2(0.0); bool shop = false; float high = 9.0;
 	if (kind == TILES) {
 		// Rows across the slope, whichever way the roof faces.
@@ -153,6 +155,7 @@ void fragment() {
 		if (many.x > 0.5) fit.x = max(1.0, round(many.x / lx_size)) / many.x;
 		if (many.y > 0.5) fit.y = max(1.0, round(many.y / lx_size)) / many.y;
 		vec2 q = vec2(uv.x - 64.0 * many.x, max(-uv.y - 64.0 * many.y - 0.1, 0.004)) * fit, c = floor(q), f = q - c;
+		wall_at = vec2(q.x * 3.0, max(-uv.y - 64.0 * many.y - 0.1, 0.0) * 3.0); wall_dx = dx * 3.0 * vec2(fit.x, -1.0); wall_dy = dy * 3.0 * vec2(fit.x, -1.0);
 		dx *= fit; dy *= fit; high = max(-uv.y - 64.0 * many.y - 0.1, 0.0) * 3.0;
 		// The wall: its building, which way it looks and how far out it stands.
 		cell = ivec3(ivec2(c), int(v_misc.z * 255.0 + 0.5) + 256 * int(floor(n.x * 3.0 + 3.5) + 7.0 * floor(n.z * 3.0 + 3.5) + 49.0 * (200.0 + floor(dot(pos, n) / 1.7 + 0.37))));
@@ -256,6 +259,26 @@ void fragment() {
 				albedo = mix(albedo, slats(cell, bay.y, fwidth(bay.y)), shut); glass -= shut;
 			}
 			albedo *= mix(vec3(1.0), v_more.rgb, smoothstep(0.42, 0.47, h) * (1.0 - smoothstep(0.74, 0.8, h)));
+			// What people leave on walls: names, and posters over posters.
+			if (wx_grit > 0.5 && tag_layer >= 0.0 && high < 2.6 && glass < 1.0) {
+				float w = 2.7 * lx_size, c = floor(wall_at.x / w), r = hash3(vec3(c, float(cell.z % 4096), 3.0));
+				if (r < 0.19) {
+					int k = r < 0.12 ? int(r / 0.12 * 10.0) : 10 + int((r - 0.12) / 0.07 * 6.0);
+					float lift = (r < 0.12 ? 0.05 + 0.25 * fract(r * 977.0) : 0.1) * lx_size, s = r < 0.12 ? w : w * 0.8;
+					vec2 f = vec2(fract(wall_at.x / w) * w / s, 1.0 - (wall_at.y - lift) / s);
+					vec3 side = normalize(vec3(-n.z, 0.0, n.x));
+					bool back = dot(dFdx(pos), side) * wall_dx.x + dot(dFdy(pos), side) * wall_dy.x > 0.0;
+					if (f.x < 1.0 && f.y > 0.0 && f.y < 1.0) {
+						if (back) f.x = 1.0 - f.x;
+						vec2 g = vec2(back ? -1.0 : 1.0, -1.0) * 0.5 / s;
+						// The sheet is 4 x 4, a layer has 2 x 2 of them.
+						vec4 q = textureGrad(mid, vec3((vec2(float(k % 2), float((k / 4) % 2)) + clamp(f, 0.01, 0.99)) * 0.5, tag_layer + float((k % 4) / 2 + 2 * (k / 8))), wall_dx * g, wall_dy * g);
+						vec3 ink = to_linear(min(q.rgb / max(q.a, 0.2), vec3(1.0)));
+						q.a *= (1.0 - glass) * (0.82 + 0.18 * smoothstep(0.2, 0.6, h));
+						albedo = mix(albedo, ink * (0.7 + 0.3 * h), q.a * 0.9);
+					}
+				}
+			}
 			rough = mix(max(rough, 0.75), 0.12, glass); metal *= 0.3 * (1.0 - glass);
 		} else if (kind == ROOF || kind == TILES) albedo *= v_more.rgb;
 		else if (kind == LOOSE && v_more.x > 1.5 && v_more.x < 2.5) {

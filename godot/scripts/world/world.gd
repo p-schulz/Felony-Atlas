@@ -173,7 +173,7 @@ func load_map(file: String, at := Vector2.ZERO) -> bool:
 	if shops == null: shops = ShopSigns.new(mats); add_child(shops)
 	if fronts == null: fronts = Fronts.new(mats); add_child(fronts)
 	if herbs == null: herbs = Undergrowth.new(plants); add_child(herbs)
-	shops.build(map.signs(), city.get("shops", []))
+	shops.build(map.signs(), city.get("shops", []), map)
 	progress.emit("Lights and signs", 0.9)
 	await get_tree().process_frame
 	_build_lamps()
@@ -403,7 +403,8 @@ func _build_lamps() -> void:
 		_neon_pool = _pool(n, Color.WHITE, 3, 0.05)
 		for i in n:
 			_neon_pool.multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3(7, 1, 7)), to_godot(neon[i * 4], neon[i * 4 + 1], neon[i * 4 + 2] + 0.25)))
-			_neon_pool.multimesh.set_instance_color(i, shops.light_of(neon[i * 4], neon[i * 4 + 1], mats.neon_colors[int(neon[i * 4 + 3]) % mats.neon_colors.size()]))
+			_neon_pool.multimesh.set_instance_color(i, shops.light_of(neon[i * 4], neon[i * 4 + 1], mats.neon_colors[int(neon[i * 4 + 3]) % mats.neon_colors.size()], i))
+	if shops: shops.pool = _neon_pool.multimesh if n else null
 	if weather.xmas: _build_tree_lights()
 
 ## Christmas lights: coloured bulbs on a spiral round the crowns of street trees.
@@ -484,11 +485,11 @@ func step(dt: float) -> void:
 	_update_drops(dt)
 	_mirror.visible = mirrors and not semantic and not compat and (grit or weather.wet > 0.05)
 	if _mirror.visible: (_mirror.material_override as ShaderMaterial).set_shader_parameter("strength", 1.0 if weather.wet > 0.05 else 0.7)
-	if shops: shops.step(dt, focus)
+	if shops: shops.night = 0.0 if semantic or below else night; shops.step(dt, focus)
 	if fronts and map: fronts.step(dt, map, _nodes, func(i: int) -> float: return _far_to(i, Vector2(focus.x, -focus.z)))
 	if herbs and map: herbs.step(dt, map, _nodes, func(i: int) -> float: return _far_to(i, Vector2(focus.x, -focus.z)))
 	if _lamp_pool: (_lamp_pool.material_override as ShaderMaterial).set_shader_parameter("strength", minf(1.0, night * 0.95 * (1.0 + 0.7 * weather.wet)))
-	if _neon_pool: (_neon_pool.material_override as ShaderMaterial).set_shader_parameter("strength", minf(1.0, night * 0.6 * (1.0 + 0.7 * weather.wet)))
+	if _neon_pool: (_neon_pool.material_override as ShaderMaterial).set_shader_parameter("strength", minf(1.0, night * (0.34 if grit else 0.6) * (1.0 + 0.7 * weather.wet)))
 
 func apply_lighting() -> void:
 	var w := weather
@@ -533,6 +534,7 @@ func apply_lighting() -> void:
 	env.background_color = Color.BLACK if semantic else l.fog.linear_to_srgb()
 	# The original multiplies by exposure / 0.6; the ACES curve here by 1.8.
 	env.tonemap_mode = Environment.TONE_MAPPER_LINEAR if semantic else Environment.TONE_MAPPER_ACES
+	if grit: l.exposure *= 1.0 - 0.32 * w.cover * (1.0 - night)
 	env.tonemap_exposure = 1.0 if semantic else l.exposure / 0.6 / 1.8 * (1.18 - 0.18 * night if glow and not retro else 1.0)
 	env.glow_enabled = glow and not semantic and not retro
 	env.glow_strength = 0.9
@@ -619,6 +621,7 @@ func set_lights(mode: String) -> void:
 	if _lamp_pool: for i in _lamp_pool.multimesh.instance_count: _lamp_pool.multimesh.set_instance_color(i, Color.WHITE)
 	lights.painted = _lamp_pool.multimesh if _lamp_pool else null
 	lights.setup(_lamps, mode == "full" and RenderingServer.get_current_rendering_method() == "forward_plus")
+	if shops: shops.real = lights.full
 	for i: int in _broken: lights.lamp_off(i)
 	_key = ""
 	apply_lighting()

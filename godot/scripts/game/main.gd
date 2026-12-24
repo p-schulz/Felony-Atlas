@@ -563,7 +563,7 @@ func _apply_screen() -> void:
 	m.set_shader_parameter("night", world.night)
 	m.set_shader_parameter("veil", 0.08 if world.compat else 0.05)
 	m.set_shader_parameter("grade", 1.0 if world.glow else 0.0)
-	m.set_shader_parameter("grit", 1.0 if world.grit else 0.0)
+	m.set_shader_parameter("grit", 1.0 if world.grit else 0.0); m.set_shader_parameter("snow", world.weather.cover)
 	m.set_shader_parameter("retro", 3.0 * maxf(1.0, get_window().content_scale_factor) if world.retro else 0.0)
 
 func aim_on() -> bool: return Game.running and Settings.get_value("controls") == "standard" and not Game.touch and not pad.active

@@ -32,7 +32,19 @@ const KINDS := {
 const INKS: Array[Color] = [Color("f6f1e2"), Color("f0c04a"), Color("15161c"), Color("c1281f")]
 const NEON: Array[Color] = [Color("ff5fb4"), Color("4fe9ff"), Color("8dff8f"), Color("ffd75a"), Color("ff9550"), Color("c58cff"), Color("ff6b62")]
 
+## Who hangs letters down the front, builds a canopy over the door, puts the name on the roof.
+const TALL: Array[String] = ["BAR", "PUB", "CLUB", "CINEMA", "CASINO", "THEATRE", "HOTEL", "HOSTEL", "PIZZA", "KEBAB", "SUSHI", "NOODLES", "BURGER", "CHICKEN", "24/7", "TATTOO", "LIQUOR", "GYM", "FOOD", "GAMES", "PAWN"]
+const CANOPY: Array[String] = ["CINEMA", "THEATRE", "CASINO", "CLUB", "HOTEL"]
+const ROOF: Array[String] = ["HOTEL", "BANK", "CASINO", "CINEMA", "MARKET", "THEATRE", "ELECTRO", "FASHION"]
+enum { BOARD, BOX, NEON_BOARD, BLADE, DOWN, OVER_DOOR, ON_ROOF }        # shop_sign.gdshader knows them
+const LAMPS := 10                  # signs next to the player whose light is a light of the engine
+
+var real := false                  # they are allowed (Forward+)
+var night := 0.0
+var pool: MultiMesh                # the light on the ground of all signs
 var list: Array[Dictionary] = []
+var _lamps: Array[OmniLight3D] = []
+var _lit := {}                     # pool index -> its colour, where a real light replaces it
 var _boards := MultiMeshInstance3D.new()
 var _blades := MultiMeshInstance3D.new()
 var _sheet: SubViewport
@@ -83,7 +95,9 @@ static func _shifted(b: BoxMesh) -> ArrayMesh:
 	return m
 
 ## signs: OsmMap.signs(), shops: what places.json knows about them.
-func build(signs: Array, shops: Array) -> void:
+func build(signs: Array, shops: Array, map: OsmMap = null) -> void:
+	pool = null; _lit.clear()
+	for l in _lamps: l.visible = false
 	list.clear(); _cells.clear(); _slots.fill(-1); _wait = 0.0
 	var cells := {}
 	var known := {}
@@ -125,12 +139,35 @@ func build(signs: Array, shops: Array) -> void:
 				if is_same(q, it) or q.nx * it.nx + q.ny * it.ny < 0.9: continue
 				var d := Vector2(q.x - it.x, q.y - it.y)
 				if absf(d.dot(Vector2(it.nx, it.ny))) < 0.6: it.W = clampf(minf(it.W, d.length() - 0.15), 0.8, it.W)
+	if map: _grow(map)
 	_place()
+## More of them, where the house is high enough: down the front, over the door, on the roof.
+func _grow(map: OsmMap) -> void:
+	var more: Array[Dictionary] = []
+	for it in list:
+		var dice := hash([it.text, roundi(it.x * 3.0), roundi(it.y * 3.0), "more"])
+		var up := 0.0                      # m of wall above the board
+		while up < 34.0 and map.shot_blocked(it.x - it.nx * 0.9, it.y - it.ny * 0.9, it.h + 4.4 + up): up += 1.0
+		var at := { "x": it.x, "y": it.y, "h": it.h, "nx": it.nx, "ny": it.ny, "word": it.word, "slot": -1, "icon": it.icon, "line": it.line, "under": "", "side": it.side, "board": it.board, "ink": it.ink, "neon": NEON[(dice >> 3) % NEON.size()], "font": it.font, "of": it }
+		if it.word in CANOPY and it.W > 2.4 and (dice >> 8) % 4 and not map.shot_blocked(it.x + it.nx * 1.3, it.y + it.ny * 1.3, it.h + 3.6): it.style = OVER_DOOR
+		if it.word in TALL and up >= 4.0 and (dice >> 12) % 100 < 62:
+			var t: String = tr(it.line).to_upper()
+			if t.length() > 8 or " " in t: t = str(it.word)
+			var q := at.duplicate()
+			q.text = t; q.style = DOWN; q.H = clampf(t.length() * 0.74 + 0.5, 2.6, minf(up - 0.6, 7.0)); q.W = q.H / 5.2; q.icon = it.icon
+			more.append(q)
+		if it.word in ROOF and up >= 6.0 and up < 34.0 and (dice >> 20) % 100 < 45:
+			var q := at.duplicate()
+			q.text = it.text if it.text.length() < 15 else tr(it.line); q.style = ON_ROOF; q.H = 2.1; q.up = up + 4.4
+			q.W = clampf(q.H * (0.5 + 0.5 * str(q.text).length()), 3.5, 8.4)
+			more.append(q)
+	list.append_array(more)
 
 ## What the sign over (x, y) throws on the pavement, `else_` where there is none.
-func light_of(x: float, y: float, else_: Color) -> Color:
+func light_of(x: float, y: float, else_: Color, index := -1) -> Color:
 	for it: Dictionary in _cells.get(Vector2i(floori(x / 10.0), floori(y / 10.0)), []):
 		if Vector2(it.x + it.nx * 2.08 - x, it.y + it.ny * 2.08 - y).length() > 0.4: continue
+		it.pool = index
 		if it.style == 2: return it.neon.srgb_to_linear()
 		var c: Color = it.board if it.board.get_luminance() > INKS[it.ink].get_luminance() else INKS[it.ink]
 		return c.srgb_to_linear().lerp(Color(1.0, 0.75, 0.45), 0.5) * 0.55
@@ -147,6 +184,17 @@ func _place() -> void:
 		var out := Vector3(it.nx, 0, -it.ny)
 		var side := Vector3.UP.cross(out)
 		var at := World.to_godot(it.x, it.y, it.h + 3.12 * _size) - out * 0.11
+		var paint := Color(it.board.srgb_to_linear(), [0.1, 0.4, 0.6, 0.9][it.ink])
+		if it.style >= DOWN:
+			var deep := 1.75 if it.style == OVER_DOOR else 0.2
+			_blades.multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * 1e-4), Vector3(0, -500, 0)))
+			if it.style == OVER_DOOR: _boards.multimesh.set_instance_transform(i, Transform3D(Basis(side * it.W * _size, Vector3.UP * it.H * _size, out * deep * _size), at))
+			elif it.style == ON_ROOF: _boards.multimesh.set_instance_transform(i, Transform3D(Basis(side * it.W, Vector3.UP * it.H, out * deep), World.to_godot(it.x, it.y, it.h + it.up + 0.5) - out * 0.7))
+			else:
+				var from: float = it.side * (it.of.W * 0.5 - 0.1) * _size
+				_boards.multimesh.set_instance_transform(i, Transform3D(Basis(side * 0.2, Vector3.UP * it.H, out * it.W), at + side * from + Vector3.UP * 1.15 + out * 0.25))
+			_boards.multimesh.set_instance_color(i, paint if it.style == OVER_DOOR else Color(it.neon.srgb_to_linear(), 0.1)); _blades.multimesh.set_instance_color(i, paint)
+			_tell(i); continue
 		_boards.multimesh.set_instance_transform(i, Transform3D(Basis(side * it.W * _size, Vector3.UP * it.H * _size, out * 0.17 * _size), at))
 		var b: float = 0.72 * _size
 		_blades.multimesh.set_instance_transform(i, Transform3D(Basis(side * 0.12 * _size, Vector3.UP * b, out * b), at + side * it.side * (it.W * 0.5 - 0.1) * _size + Vector3.UP * (it.H + 0.1) * _size + out * 0.1 * _size))
@@ -164,8 +212,10 @@ func step(dt: float, focus: Vector3) -> void:
 	var near: Array[Vector2] = []
 	for i in list.size():
 		var d := Vector2(list[i].x - focus.x, -list[i].y - focus.z).length()
+		if list[i].style == ON_ROOF: d *= 0.6
 		if d < REACH: near.append(Vector2(d - (8.0 if list[i].slot >= 0 else 0.0), i))       # who has a place keeps it for a while
 	near.sort()
+	_shine(near)
 	if near.size() > _slots.size(): near.resize(_slots.size())
 	var want := {}
 	for q in near: want[int(q.y)] = true
@@ -185,20 +235,78 @@ func step(dt: float, focus: Vector3) -> void:
 	await RenderingServer.frame_post_draw
 	for i: int in want: if i < list.size(): _tell(i)
 
+## The nearest signs light their street for real; their painted light on the ground steps back.
+func _shine(near: Array[Vector2]) -> void:
+	var used := {}
+	var n := 0
+	if real and night > 0.05:
+		while _lamps.size() < LAMPS:
+			var l := OmniLight3D.new()
+			l.omni_attenuation = 0.9; l.light_specular = 1.0; l.visible = false
+			_lamps.append(l); add_child(l)
+		var taken: Array[Vector3] = []
+		for q in near:
+			if n >= LAMPS: break
+			var it := list[int(q.y)]
+			if it.style == ON_ROOF: continue
+			var out := Vector3(it.nx, 0, -it.ny)
+			var at := World.to_godot(it.x, it.y, it.h + (4.2 if it.style == DOWN else 2.7)) + out * (2.4 if it.style == OVER_DOOR else 1.5)
+			if taken.any(func(p: Vector3) -> bool: return p.distance_to(at) < 3.2): continue
+			taken.append(at)
+			var bright: bool = it.style in [NEON_BOARD, DOWN]
+			var c: Color = it.neon if bright else Color("ffd9a0").lerp(it.board.lightened(0.4), 0.35)
+			var l := _lamps[n]
+			l.position = at; l.light_color = c; l.omni_range = 10.0 if bright else 8.0
+			l.light_energy = night * (9.0 if bright else 6.0 if it.style == OVER_DOOR else 3.2) / PI * smoothstep(70.0, 45.0, q.x)
+			l.visible = true; n += 1
+			if it.get("pool", -1) >= 0: used[it.pool] = true
+	for i in range(n, _lamps.size()): _lamps[i].visible = false
+	if pool == null: return
+	for k: int in _lit.keys(): if not used.has(k): pool.set_instance_color(k, _lit[k]); _lit.erase(k)
+	for k: int in used: if not _lit.has(k): _lit[k] = pool.get_instance_color(k); pool.set_instance_color(k, _lit[k] * 0.12)
+
 func _paint() -> void:
 	for k in _slots.size():
 		if _slots[k] < 0 or _slots[k] >= list.size(): continue
 		@warning_ignore("integer_division")
 		var at := Vector2(k % COLS, k / COLS) * SLOT
 		var it := list[_slots[k]]
+		if it.style == DOWN:           # lies on its side
+			_painter.draw_set_transform_matrix(Transform2D(Vector2(0, -1), Vector2(SLOT.x / (SLOT.y * it.H / it.W), 0), at + Vector2(0, SLOT.y)))
+			_down(it, SLOT.y, SLOT.y * it.H / it.W); continue
 		# Painted as wide as it will be, squeezed into its place on the sheet.
 		var W: float = SLOT.y * it.W / it.H
 		_painter.draw_set_transform(at, 0.0, Vector2(SLOT.x / W, 1.0))
 		_sign(it, W, SLOT.y)
 	_painter.draw_set_transform(Vector2.ZERO)
 
+## Letters one below the other in a frame of tubes.
+func _down(it: Dictionary, W: float, H: float) -> void:
+	var c := _painter
+	var ink: Color = it.neon
+	c.draw_rect(Rect2(0, 0, W, H), Color("100e16"))
+	for r in 3: c.draw_rect(Rect2(9 - r * 2, 9 - r * 2, W - 18 + r * 4, H - 18 + r * 4), Color(ink, 0.26 - 0.07 * r), false, 4.0 + 4.0 * r)
+	c.draw_rect(Rect2(9, 9, W - 18, H - 18), ink.lightened(0.4), false, 4.0)
+	var f: FontFile = _fonts.tall
+	var step: float = (H - 50.0) / str(it.text).length()
+	var size := int(minf(step * 1.12, W * 1.05))
+	for i in str(it.text).length():
+		var ch: String = it.text[i]
+		var at := Vector2((W - f.get_string_size(ch, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x) / 2.0, 25.0 + step * (i + 0.5) + size * 0.35)
+		c.draw_string_outline(f, at, ch, HORIZONTAL_ALIGNMENT_LEFT, -1, size, 14, Color(ink, 0.18)); c.draw_string_outline(f, at, ch, HORIZONTAL_ALIGNMENT_LEFT, -1, size, 7, Color(ink, 0.45))
+		c.draw_string(f, at, ch, HORIZONTAL_ALIGNMENT_LEFT, -1, size, ink.lightened(0.5))
+
 func _sign(it: Dictionary, W: float, H: float) -> void:
 	var c := _painter
+	if it.style == ON_ROOF:            # nothing but letters; black is cut away
+		var f: FontFile = _fonts[it.font]
+		var size := int(H * 0.8)
+		size = int(size * minf(1.0, (W - 16.0) / f.get_string_size(it.text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x))
+		var at := Vector2((W - f.get_string_size(it.text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x) / 2.0, H - 18.0)
+		c.draw_rect(Rect2(0, 0, W, H), Color.BLACK)
+		c.draw_string_outline(f, at, it.text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, 6, it.neon.darkened(0.25))
+		c.draw_string(f, at, it.text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, it.neon.lightened(0.45))
+		return
 	var neon: bool = it.style == 2
 	var board: Color = it.board
 	if neon: board = board.darkened(0.55) if board.get_luminance() < 0.3 else Color("17151c")

@@ -20,9 +20,9 @@ const GRIT := [
 	{ "e": -7.0, "sun": "8f9cf0", "hs": "6a63a6", "hg": "392c44", "hi": 1.55, "sky": ["0d0c22", "2b2352", "5a3f70"], "fog": "2a2348" },
 	{ "e": -2.0, "ex": 1.4, "sun": "ff7040", "hs": "9a78b8", "hg": "463440", "hi": 1.6, "sky": ["1f2250", "7d5f92", "e0825c"], "fog": "5e4a66" },
 	{ "e": 2.0, "ex": 1.5, "sun": "ff8240", "hs": "c79ca4", "hg": "4e3c3a", "hi": 1.75, "sky": ["30345e", "b06c78", "ee9450"], "fog": "8f6c66" },
-	{ "e": 8.0, "ex": 1.45, "sun": "ffac70", "hs": "dcb89c", "hg": "5a483a", "hi": 1.95, "sky": ["66708e", "d9a284", "eec692"], "fog": "b8957c" },
-	{ "e": 20.0, "ex": 1.28, "sun": "ffdcae", "hs": "d8d0c6", "hg": "5c4e3e", "hi": 2.2, "sky": ["7088a6", "adb2b4", "d6cab4"], "fog": "aa9c8a" },
-	{ "e": 45.0, "ex": 1.1, "sun": "ffe9c8", "hs": "d6d4cc", "hg": "5c4e3e", "hi": 2.3, "sky": ["6a86ac", "a8b4bc", "cfc8b8"], "fog": "a89c8c" },
+	{ "e": 8.0, "ex": 1.8, "sun": "ffac70", "hs": "dcb89c", "hg": "5a483a", "hi": 1.95, "sky": ["66708e", "d9a284", "eec692"], "fog": "b8957c" },
+	{ "e": 20.0, "ex": 1.55, "sun": "ffdcae", "hs": "d8d0c6", "hg": "5c4e3e", "hi": 2.2, "sky": ["7088a6", "adb2b4", "d6cab4"], "fog": "aa9c8a" },
+	{ "e": 45.0, "ex": 1.18, "sun": "ffe9c8", "hs": "d6d4cc", "hg": "5c4e3e", "hi": 2.3, "sky": ["6a86ac", "a8b4bc", "cfc8b8"], "fog": "a89c8c" },
 ]
 
 var sun_color: Color

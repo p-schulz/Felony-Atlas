@@ -139,6 +139,10 @@ def main():
     street = Image.open(HERE / "paint/street.png").convert("RGBA")
     for k in range(7):
         t = street.crop((k % 4 * 512, k // 4 * 512, k % 4 * 512 + 512, k // 4 * 512 + 512)); t.putalpha(140); sheets["mid"].append(t)
+    # Graffiti and posters for the walls, tools/make-graffiti.mjs: four to a layer, alpha is where they are.
+    tags = len(sheets["mid"])
+    walls = Image.open(HERE / "paint/graffiti.png").convert("RGBA")
+    for k in range(4): sheets["mid"].append(walls.crop((k % 2 * 512, k // 2 * 512, k % 2 * 512 + 512, k // 2 * 512 + 512)))
 
     jobs = []
     for name, cols, rows_, size in (("fine", 8, 9, 1024), ("mid", 8, 12, 512)):
@@ -169,7 +173,7 @@ def main():
         tile = 3 if kind == FACADE else next((v for k, v in TILE.items() if key.startswith(k)), used[0][3])
         table[key] = {"kind": kind, "sheet": used[0][0], "layers": [u[1] for u in used], "tile": tile, "relief": relief, "macro": macro, "wall": wall[0] if wall else 0,
                       "color": [round(a / b, 4) for a, b in zip(linear(colour), mean)] if colour else [1, 1, 1]}
-    (OUT / "surfaces.json").write_text(json.dumps({"first_prop": first_prop, "prop_kind": PROP, "materials": table}).replace('}, "', '},\n"') + "\n")
+    (OUT / "surfaces.json").write_text(json.dumps({"first_prop": first_prop, "prop_kind": PROP, "tags": tags, "materials": table}).replace('}, "', '},\n"') + "\n")
 
 
 main()

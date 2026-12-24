@@ -1,4 +1,4 @@
-{"first_prop": 28, "prop_kind": 7, "materials": {"road": {"kind": 8, "sheet": "fine", "layers": [0, 1], "tile": 11.0, "relief": 0.01, "macro": 0.25, "wall": 0, "color": [1.0397, 1.0695, 1.1088]},
+{"first_prop": 28, "prop_kind": 7, "tags": 83, "materials": {"road": {"kind": 8, "sheet": "fine", "layers": [0, 1], "tile": 11.0, "relief": 0.01, "macro": 0.25, "wall": 0, "color": [1.0397, 1.0695, 1.1088]},
 "road_residential": {"kind": 8, "sheet": "fine", "layers": [2, 3], "tile": 11.0, "relief": 0.012, "macro": 0.3, "wall": 0, "color": [0.8669, 0.9132, 0.8262]},
 "road_commercial": {"kind": 8, "sheet": "fine", "layers": [0, 1], "tile": 11.0, "relief": 0.01, "macro": 0.25, "wall": 0, "color": [0.8728, 0.9375, 1.0321]},
 "road_industrial": {"kind": 1, "sheet": "fine", "layers": [4, 5], "tile": 11.0, "relief": 0.012, "macro": 0.3, "wall": 0, "color": [1.2316, 1.1102, 0.9332]},

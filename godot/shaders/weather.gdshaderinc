@@ -108,8 +108,11 @@ void wx_street(inout vec3 albedo, inout float rough, vec2 p, bool road) {
 				albedo = mix(albedo, vec3(0.018), 0.75 * seam); rough = mix(rough, 0.45, 0.7 * seam);
 			}
 		}
-		float n = textureLod(wx_noise, p / 23.0, 3.0).r, slope = max(length(vec2(dFdx(n), dFdy(n))) / max(px, 1e-4), 0.004);
-		float tar = (1.0 - smoothstep(0.03, 0.03 + max(px, 0.015), abs(n - 0.5) / slope)) * smoothstep(0.5, 0.62, far.r);
+		// Two families of wandering lines, there only in some streets.
+		vec2 u = vec2(p.x * 0.8 - p.y * 0.6, p.x * 0.6 + p.y * 0.8);
+		vec2 w = vec2(u.x + 2.3 * sin(u.y * 0.23) + 0.8 * sin(u.y * 0.61 + 1.7) + 0.2 * sin(u.y * 2.3), u.y + 1.9 * sin(u.x * 0.27 + 0.6) + 0.7 * sin(u.x * 0.73) + 0.2 * sin(u.x * 2.1 + 0.4));
+		vec2 off = abs(mod(w, vec2(23.0, 31.0)) - vec2(11.5, 15.5)) * 0.8 + 0.03 * near.b;
+		float tar = (1.0 - smoothstep(0.045, 0.045 + max(px, 0.015), min(off.x, off.y))) * smoothstep(0.55, 0.62, far.r + 0.15 * (near.r - 0.5));
 		albedo = mix(albedo, vec3(0.016, 0.016, 0.018), 0.85 * tar); rough = mix(rough, 0.35, tar);
 	}
 	// Paper, cups, whatever was in someone's hand.
