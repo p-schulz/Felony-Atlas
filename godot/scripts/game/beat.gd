@@ -309,6 +309,7 @@ func _follow(dt: float) -> void:
 var _late_on := 0.0
 func _bolt() -> void:
 	kind = "wanted"; phase = "chase"; _t = 0.0; _flight()
+	_shout = randi() % SHOUTS.size()
 	Bus.say("scanner", "It does not stop. Now it is a chase. Everybody likes those.", true)
 func _window() -> void:
 	var p := Game.player
@@ -326,6 +327,7 @@ func _window() -> void:
 	var o := OPTIONS.keys()
 	Game.story.ask(t("%d too fast. What now?") % (_over - roundi(maxf(30.0, Game.map.speed_limit(c.x, c.y)))), o.map(func(k: String) -> String: return OPTIONS[k]), func(i: int) -> void: _judge(o[i]))
 	Game.story.asking.sub = "\"%s\"\n%s" % [t(q[0]), t(q[1])]
+	Game.story.asking.ring = true
 	_asked = Game.story.asking
 var _hush := -9.0
 func _judge(what: String) -> void:
@@ -429,6 +431,27 @@ func target() -> Dictionary:
 				var d := Vector2(u.officer.x - Game.player.x, u.officer.y - Game.player.y).length()
 				if d < best: best = d; out.x = u.officer.x; out.y = u.officer.y; out.h = u.officer.h
 		_: out.hidden = true
+	return out
+
+## What people shout who would rather not be caught.
+const SHOUTS: Array[String] = ["It wasn't me!", "I have a very good lawyer!", "You never saw me!", "My mother is a judge!", "This is a misunderstanding!", "I was holding it for a friend!", "I am jogging!", "Not again!"]
+var _shout := 0
+## Signs over whoever the officer deals with: the car, its speed and the limit; what a thief calls out.
+func tags() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	if not on or one == null or _asked: return out
+	if phase in ["follow", "pull", "chase", "window"] and one.car:
+		var c := one.car
+		var lines: Array[String] = [Lang.vehicle("{Car}" if Lang.german() else "{car}", c.color, c.type).to_upper()]
+		var limit := roundi(maxf(30.0, Game.map.speed_limit(c.x, c.y)))
+		if phase == "chase": lines.append(t("Wanted")); lines.append("%d km/h" % roundi(one.driver.speed() * 3.6))
+		elif phase == "window": lines.append(t("Stopped"))
+		else: lines.append(t("Measured %d, allowed %d") % [_over, limit]); lines.append("%d km/h" % roundi(one.driver.speed() * 3.6))
+		out.append({ "pos": Vector3(c.x, c.y, c.h + c.H + 0.4), "lines": lines, "color": Color("ff6a4a") if phase == "chase" else Grit.AMBER })
+	elif phase == "run" and one.officer:
+		var o := one.officer
+		out.append({ "pos": Vector3(o.x, o.y, o.h + 2.0), "lines": [t(SHOUTS[(_shout + int(_t / 6.0)) % SHOUTS.size()])], "color": Grit.AMBER, "shout": fposmod(_t, 6.0) < 2.6 })
+		if not out[0].shout: out[0].lines = [t("Suspect"), "%d m" % roundi(Vector2(o.x - Game.player.x, o.y - Game.player.y).length())]
 	return out
 
 func capture() -> Dictionary: return { "sworn": sworn, "merit": merit, "cases": cases, "favour": _favour, "civvies": _civvies }

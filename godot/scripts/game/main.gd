@@ -1043,6 +1043,20 @@ func _arrow() -> void:
 	if (t.is_empty() or t.booth) and k.tank_hint > 0.0 and k.tank: t = { "x": k.tank.x, "y": k.tank.y, "h": k.tank.h, "color": 0x9bb06a }
 	if (t.is_empty() or t.get("booth", false)) and Game.route.marker != Vector2.INF: t = { "x": Game.route.marker.x, "y": Game.route.marker.y, "h": Game.player.h, "color": 0xff4fd8, "booth": false }
 	hud.arrow = {}
+	hud.tags.clear()
+	var signs := Game.beat.tags()
+	var job: Dictionary = Game.jobs.job
+	if Game.jobs.state == "active" and job.steps and job.i < job.steps.size():
+		# In a story `car` lists the kinds that will do, and the one that was chosen is the `target`.
+		var step: Dictionary = job.steps[job.i]
+		var it: Variant = step.get("target") if job.kind == "story" else step.get("car")
+		var c: CarBody = it if it is CarBody else null
+		if c and c != Game.player.car and not c.wreck: signs.append({ "pos": Vector3(c.x, c.y, c.h + c.H + 0.4), "lines": [Lang.vehicle("{Car}" if Lang.german() else "{car}", c.color, c.type).to_upper(), "%d m" % roundi(Vector2(c.x - Game.player.x, c.y - Game.player.y).length())], "color": Game.hex(t.get("color", 0xeaa53c)) })
+	for q in signs:
+		var top := World.to_godot(q.pos.x, q.pos.y, q.pos.z)
+		if camera.is_position_behind(top): continue
+		q.at = camera.unproject_position(top)
+		if Rect2(Vector2.ZERO, hud.size).has_point(q.at): hud.tags.append(q)
 	if t.is_empty() or t.has("hidden"): return
 	var s := hud.size
 	var at := World.to_godot(t.x, t.y, t.h + 1.0)

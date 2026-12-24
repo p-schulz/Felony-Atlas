@@ -35,13 +35,11 @@ class Face extends Control:
 			draw_colored_polygon(pts, ink)
 			draw_string(get_theme_default_font(), Vector2(size.x - 16, size.y - 6), str(c[0]).substr(0, 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 15)
 		for y in range(2, int(size.y), 3): draw_rect(Rect2(0, y, size.x, 1), Color(0, 0, 0, 0.1))
-		draw_rect(r.grow(-1), Color.BLACK, false, 2.0)
-		draw_rect(r.grow(-3), Color(1, 1, 1, 0.22), false, 2.0)
+		draw_rect(r.grow(-1), Color(0, 0, 0, 0.8), false, 2.0)
 
 func _ready() -> void:
-	var box := StyleBoxFlat.new()
-	box.bg_color = Color(0.09, 0.1, 0.115, 0.94); box.border_color = Color("8a8f98")
-	box.set_border_width_all(2); box.set_corner_radius_all(3); box.set_content_margin_all(10)
+	var box := Grit.sheet(Grit.AMBER, 10.0)
+	box.bg_color.a = 0.92
 	add_theme_stylebox_override("panel", box)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)
@@ -57,7 +55,7 @@ func _ready() -> void:
 	_name.add_theme_font_size_override("font_size", 13)
 	_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_text.add_theme_font_size_override("font_size", 16)
-	_text.add_theme_color_override("font_color", Color("f3efe4"))
+	_text.add_theme_color_override("font_color", Grit.BONE)
 	_text.custom_minimum_size = Vector2(0, 46)
 	col.add_child(_name); col.add_child(_text)
 	for c: Control in [row, col, _face, _name, _text]: c.mouse_filter = MOUSE_FILTER_IGNORE

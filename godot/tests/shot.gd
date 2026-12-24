@@ -107,6 +107,11 @@ func _ready() -> void:
 		var c := Game.new_car("car", o.x - cos(o.yaw) * 8.0, o.y - sin(o.yaw) * 8.0, o.h, o.yaw, 0xeef0f2, -91)
 		c.police = true; c.siren = true; c.hp = 340.0; Game.parked.add(c)
 		p.stand(o.x - sin(o.yaw) * 1.8, o.y + cos(o.yaw) * 1.8, o.h, o.yaw - PI / 2)
+	if stage == "chase" or stage == "thief":
+		var b := Game.beat
+		b.sworn = true; b.merit = 8; b.start(); hud_quiet(main)
+		if stage == "thief": b._suspect(p.x + 5.0, p.y + 4.0, p.h); b.kind = "thief"; b.phase = "run"
+		else: b.next("stop"); b._tale = 8; var o := b.one.car; p.stand(o.x - 7.0, o.y - 5.0, o.h, 0.0)
 	if stage == "rob":
 		var q := Game.places.nearest(a.get("shop", "food"))
 		p.stand(q.x + cos(q.yaw) * 2.5, q.y + sin(q.yaw) * 2.5, q.h, q.yaw + PI); Game.holdup.luck = 0.0; Game.holdup.start(q)
@@ -298,6 +303,10 @@ func _ready() -> void:
 	if stage == "photo":
 		main.take_photos()
 		main.photo.back = float(a.get("back", "2.0")); main.photo._look = int(a.get("look", "0")); main.photo._far = float(a.get("far", "11")); main.photo._tilt = float(a.get("rise", "0.25")); main.photo._turn = float(a.get("turn", "0.6"))
+	if a.has("ring"):
+		var o: CarBody = Game.beat.one.car
+		Game.player.stand(o.x - sin(o.yaw) * 1.6, o.y + cos(o.yaw) * 1.6, o.h, o.yaw - PI / 2)
+		Game.beat._hush = -9.0; Game.beat._window(); Game.story.asking.at = 2
 	if a.has("city"):
 		main._action("map")
 		if a.city != "1": main.city.k *= float(a.city)
@@ -312,6 +321,7 @@ func _ready() -> void:
 		if a.menu != "1": main.menu._go(a.menu)
 	await _save(a.get("out", "/tmp/shot.png"))
 
+func hud_quiet(main: Node) -> void: main.hud.dialog.clear()
 func _save(out: String) -> void:
 	for i in 4: await RenderingServer.frame_post_draw
 	var t := Time.get_ticks_usec()

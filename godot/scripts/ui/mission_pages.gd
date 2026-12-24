@@ -3,7 +3,7 @@ extends RefCounted
 ## The mission editor: three pages of the menu. A list, one mission, one step of it. Every change
 ## is written at once. Places are a distance, the nearest shop of a kind, or a point on the city map.
 
-const GREEN := Color("8ef0a0")
+const GREEN := Grit.GREEN
 const WHERE: Array[Array] = [["CLOSE BY", [40, 120]], ["A FEW STREETS", [150, 400]], ["FAR", [400, 900]], ["VERY FAR", [900, 2500]]]
 const PLACES: Array[String] = ["garage", "guns", "food", "medic", "clothes", "house", "station", "clinic", "bank", "stop", "fuel"]
 const LIMITS: Array[int] = [0, 30, 45, 60, 90, 120, 180, 300, 600]

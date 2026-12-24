@@ -57,6 +57,8 @@ Already on par: the tilted camera, ink lines, round map with route, wet weather,
 
 Light first: it changes every pixel, and textures judged in bad light get made twice.
 
+All eight stages are built (24 December 2026).
+
 | Stage | Features | How | Needs |
 |---|---|---|---|
 | **1 Light and grade** | 1, 2, 3, 6, 7 | `daylight.gd`: a floor for the light from the sky at night. `city_lights.gd`: lower peak, wider falloff. `screen.gdshader`: a new grade. Siren as two turning spots, streak and mist as additive faces | |
