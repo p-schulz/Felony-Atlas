@@ -40,9 +40,9 @@ German streets stay German: no yellow centre lines, no yellow cabs, unless a tow
 | 22 | Yards: parked trailers, crates, pallets, rubbish bags, police barriers | W | Some of these, evenly spread |
 | | **Vehicles and people** | | |
 | 23 | Angular cars of the 1970s and 80s: chrome bumpers, vinyl roofs, wood panels, roof racks | A | Modern, rounded bodies |
-| 24 | Visible drivers and seats behind the glass | A | Dark glass |
+| 24 | Visible drivers and seats behind the glass | A | Opaque, reflecting glass |
 | 25 | Patrol cars with a roof number and lettering | W | Paint and light bar |
-| 26 | More clothes: denim, leather, checks, vests, dresses | W | Eight shirt colours, one cut |
+| 26 | More clothes: denim, leather, checks, vests, dresses | W | Plain colours in several cuts; no patterns or materials |
 | | **Interface** | | |
 | 27 | Mission card in the corner: heading, place, steps, time | W | One line in the middle |
 | 28 | Tags in the world: what a car is, its speed, the limit; what a suspect shouts | A | |
