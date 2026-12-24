@@ -434,6 +434,10 @@ func damage(c: CarBody, amount: float, cause := "shot") -> void:
 		c.siren = false
 		burning.append(c)
 		if mine: Bus.say("self", "It's on fire. Get out, now.", true)
+## Water puts it out before it blows up.
+func douse(c: CarBody) -> void:
+	burning.erase(c); c.burn = 0.0; c.hp = max_hp(c) * 0.12
+	for i in 6: Game.fx.smoke(c.x, c.y, c.h + 1.0, 1.2, 2.0, Effects.STEAM, 0.5, Vector3(0, 0, 1.5))
 ## Nothing in it burns: it is just bent.
 func _scrap(c: CarBody) -> void:
 	c.hp = 0.0; c.wreck = true; c.lights_off = true; c.loose = true; c.curb = false

@@ -439,6 +439,21 @@ The plan with the reasons is in [mechanics-plan.md](mechanics-plan.md); all of i
 - Generator options `curbstones` and `adverts` (on in the game, off in the comparison with the web edition; `bake-map.mjs --curbs 0 --adverts 0`).
   **Maps from before get kerbstones, edging and posters only when they are generated again.** Everything else works at once.
 
+## Facades with depth, and hydrants
+
+- **What stands out from the walls** (`core/src/view/fronts.cpp`): window sills, lintels, ledges, cornices, shutters, rain pipes, air conditioners, flower
+  boxes, awnings, door canopies, fins and sun shades of offices, and balconies with bars, boards, glass or a wall around them, some furnished.
+  Flats have the most balconies, houses fewer, offices only where the picture has a balcony door.
+- The windows are painted and picked by the shader. The C++ side works out the same bays, storeys and dice, and puts solid parts where the pictures
+  have them. **Whoever moves a window in `tools/paint/paint.cpp` moves it in `windows()` too.**
+- Made while playing, for tiles within 150 m, in a worker thread (`fronts.gd`), so nothing is stored, loading takes no longer and **worlds from before
+  have it at once**. When Options > Size changes they are made anew: half as tall people, twice as many balconies.
+- Balconies, awnings and air conditioners stay away from other walls, stairs, bridges, billboards and shop signs. They open over the player like tree crowns.
+  Nobody can stand on them, and bullets pass through: collision knows the wall only.
+- **Hydrants** along the pavements, about one every 75 m of street (generator option `hydrants`; `bake-map.mjs --hydrants 0`). Run over or blown up, one
+  spouts 7 m high for 40 s, with mist, a puddle and a hiss (`fountains.gd`). It puts out burning vehicles beside it, and people make way.
+  **Older maps have only the hydrants of OpenStreetMap until they are generated again;** those spout as well.
+
 ## Not verified: needs a real machine
 
 Everything so far ran in a container without a graphics card. In this order:

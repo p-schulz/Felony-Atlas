@@ -100,6 +100,8 @@ func _init() -> void:
 		img.set_pixel(4, i, Color(m.emit_color[0], m.emit_color[1], m.emit_color[2], flags))
 		table[names[i]] = { "index": i, "pass": PASSES[m.pass], "su": m.su, "sv": m.sv, "unit": m.unit }
 		if m.has("rect"): table[names[i]].rect = m.rect
+		# For what stands out from the walls (core/src/view/fronts.h, Pic): the first picture of a facade is number 0.
+		if P.has(names[i]) and P[names[i]].kind == 2: table[names[i]].layers = P[names[i]].layers.map(func(k: float) -> int: return int(k) - int(P.facade_residential.layers[0])) + [int(P[names[i]].wall)]
 	var sem: Dictionary = data.semantic
 	var pal := Image.create_empty(sem.size() + 1, 1, false, Image.FORMAT_RGBAF)
 	pal.set_pixel(0, 0, Color(0.2, 0.2, 0.2))

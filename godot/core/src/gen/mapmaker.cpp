@@ -99,6 +99,7 @@ struct MapJob::Work {
 		if (m.joined_buildings >= 0) o.joined_buildings = m.joined_buildings > 0;
 		if (m.curbstones >= 0) o.curbstones = m.curbstones > 0;
 		if (m.adverts >= 0) o.adverts = m.adverts > 0;
+		if (m.hydrants >= 0) o.hydrants = m.hydrants > 0;
 		if (m.road_tunnels >= 0) o.road_tunnels = m.road_tunnels > 0;
 		if (tile && !terrain) terrain = load_terrain(Projection(m.lat, m.lon), m.half, tile, grid);
 		return "";

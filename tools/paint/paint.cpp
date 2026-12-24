@@ -331,7 +331,7 @@ static void define() {
 		window(p, x, y, { 1.0f, 0.8f, 2.0f, 2.35f, 0.06f, 2, 2, white }, 30 + n);
 		for (int k = 0; k < 2; k++) { const float x0 = shut ? 1 + 0.5f * k : k ? 2.02f : 0.48f, d = inside(x, y, x0, 0.8f, x0 + 0.5f, 2.35f); if (d > 0) { const float l = std::fmod(y * 16, 1.f); p.c = g * (d < 0.05f ? 1.f : 0.62f + 0.5f * l); p.h = d < 0.05f ? 0.95f : 0.8f + 0.12f * l; } } return p; });
 	facade("res_balcony", [=](float x, float y, float X, float Y, int n) { Px p = plaster(X, Y, hex(0xc4c0b8), 0.8f, 5300); ledge(p, y, 0, 0.16f, hex(0xa29e96), 0.97f); window(p, x, y, { 0.35f, 1.0f, 1.55f, 2.35f, 0.06f, 1, 1, white }, 40 + n); window(p, x, y, { 1.6f, 0.2f, 2.5f, 2.35f, 0.07f, 1, 1, white, 0, false }, 50 + n);
-		if (n & 1) rail(p, x, y, 0.1f, 2.9f, 0.16f, 1.12f, steel, 0.11f); else if (inside(x, y, 0.1f, 0.16f, 2.9f, 1.08f) > 0) { p.c = mix(hex(0x8b9a9c), hex(0xa8743c), n / 2.f) * (0.92f + 0.1f * std::fmod(x * 2, 1.f)); p.h = 0.95f; } return p; });
+		return p; });      // the balcony itself: godot/core/src/view/fronts.cpp
 	const V3 red = hex(0x8f4a36), mortar = hex(0x9c9387);
 	facade("brick_red", [=](float x, float y, float X, float Y, int n) { Px p = bricks(X, Y, red, mortar, 0.42f, 5400); if (inside(x, y, 0.8f, 2.3f, 2.2f, 2.5f) > 0) { p.c = stone; p.h = 0.9f; } window(p, x, y, { 0.92f, 0.8f, 2.08f, 2.3f, 0.06f, 2, 2, white }, 60 + n); return p; });
 	facade("brick_yellow", [=](float x, float y, float X, float Y, int n) { Px p = bricks(X, Y, hex(0xb0905c), hex(0xa59c8c), 0.34f, 5500); if (y < 0.225f) { const Px q = bricks(X, Y, red * 0.8f, mortar, 0.3f, 5510); p = q; p.h = 0.88f; }

@@ -59,6 +59,18 @@ void poster(MeshSet &ms, const char *group, const char *mat, double x, double y,
 	buf.v(x + rx, y + ry, z0, hi, 0.003); buf.v(x + rx, y + ry, z1, hi, 0.997); buf.v(x - rx, y - ry, z1, lo, 0.997);
 	buf.t(a, a + 1, a + 2, f); buf.t(a, a + 2, a + 3, f);
 }
+// A fire hydrant with its bonnet, two side outlets and a flange.
+void hydrant(MeshSet &ms, const char *group, double x, double y, double h, int f) {
+	MeshBuf &b = ms.get(group, "hydrant");
+	const auto tube = [&](double r, double z0, double z1, int n) { Pts ring; for (int k = 0; k < n; k++) { const double a = double(k) / n * PI * 2; ring.push_back(pt(x + fd::cos(a) * r, y + fd::sin(a) * r)); }
+		for (int k = 0; k < n; k++) { const Pt &p = ring[k], &q = ring[(k + 1) % n]; b.face({ at_h(p, z0), at_h(q, z0), at_h(q, z1), at_h(p, z1) }, pt((p.x + q.x) / 2 - x, (p.y + q.y) / 2 - y, 0), f); }
+		for (Pt &q : ring) q.h = z1;
+		b.face(ring, pt(0, 0, 1), f);
+	};
+	tube(0.2, h - 0.05, h + 0.06, 10); tube(0.135, h + 0.06, h + 0.62, 10); tube(0.18, h + 0.56, h + 0.63, 10);
+	tube(0.13, h + 0.63, h + 0.72, 10); tube(0.05, h + 0.72, h + 0.8, 6);
+	b.box(corners(x, y, { 1, 0 }, 0.46, 0.13), h + 0.38, h + 0.51, f); b.box(corners(x, y, { 0, 1 }, 0.4, 0.15), h + 0.3, h + 0.45, f);
+}
 // A billboard in its frame.
 void billboard(Gen &g, double x, double y, V2 n, double W, double z0, int f, int at) {
 	const V2 u{ -n.y, n.x };

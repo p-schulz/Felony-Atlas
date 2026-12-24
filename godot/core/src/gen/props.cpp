@@ -452,6 +452,28 @@ struct Props {
 			}
 		}
 	}
+	// Hydrants, now on this side of the street, now on that.
+	void hydrants() {
+		for (const Edge &e : g.net.road.edges) {
+			if (e.pts.size() < 2) continue;
+			Stream r(double(e.way_ids[0]), 5, 43);
+			double acc = 0, next = 12 + r() * 50;
+			int side = r() < 0.5 ? 1 : -1;
+			for (size_t k = 0; k + 1 < e.pts.size(); k++) {
+				const Pt &a = e.pts[k], &b = e.pts[k + 1];
+				const double L = jhypot(b.x - a.x, b.y - a.y);
+				if (L < 1e-6) continue;
+				const V2 t{ (b.x - a.x) / L, (b.y - a.y) / L };
+				while (next <= acc + L) {
+					const Walk &sw = side > 0 ? e.prof.left : e.prof.right;
+					const V2 n{ -t.y * side, t.x * side };
+					if (sw.has) place({ "fire_hydrant", 0.5, 0.5, [](Maker &m, C2 c, V2, V2, double h) { hydrant(m.g.ms, "furniture", c.x, c.y, h, m.f); }, {} }, at(at(C2{ a.x, a.y }, t, next - acc), n, (side > 0 ? e.prof.hwL : e.prof.hwR) + sw.width + 0.6), t, { -n.x, -n.y }, 0.2);
+					next += 60 + 30 * r(); side = -side;
+				}
+				acc += L;
+			}
+		}
+	}
 	void lots() {
 		const double cell = jmax(12, half / 80);
 		for (double gx = -half; gx < half && !stopped(); gx += cell) for (double gy = -half; gy < half; gy += cell) {
@@ -523,6 +545,7 @@ void emit_props(Gen &g, Places &places) {
 	p.walls();
 	p.paths();
 	p.curbs();
+	if (g.o.hydrants) p.hydrants();
 	p.lots();
 	p.ground_decals();
 }

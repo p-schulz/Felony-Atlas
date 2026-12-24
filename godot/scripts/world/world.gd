@@ -43,6 +43,7 @@ var clock := 0.0                   # for shaders, wraps
 var _tiles := Node3D.new()
 var plants: Plants
 var shops: ShopSigns
+var fronts: Fronts
 var _broken := {}                  # lamps that were run over
 var _tween := { }
 var _key := ""
@@ -163,6 +164,7 @@ func load_map(file: String, at := Vector2.ZERO) -> bool:
 	plants.build(objects.get("trees", []), map.take_shrubs(), map.take_planters())
 	_hang_wires(map.take_overhead())
 	if shops == null: shops = ShopSigns.new(mats); add_child(shops)
+	if fronts == null: fronts = Fronts.new(mats); add_child(fronts)
 	shops.build(map.signs(), city.get("shops", []))
 	progress.emit("Lights and signs", 0.9)
 	await get_tree().process_frame
@@ -338,6 +340,7 @@ func _bring(to: Dictionary, key: String, v: Variant) -> void: _got_lock.lock(); 
 static func _texture(img: Image) -> Texture2D: return ImageTexture.create_from_image(img) if img else null
 ## Waits for what the other threads are doing.
 func _settle() -> void:
+	if fronts: fronts.clear()
 	for i: int in _loads: WorkerThreadPool.wait_for_task_completion(_loads[i])
 	_loads.clear()
 	if _track_task >= 0: WorkerThreadPool.wait_for_task_completion(_track_task); _track_task = -1
@@ -471,6 +474,7 @@ func step(dt: float) -> void:
 	rs.global_shader_parameter_set("wx_time", clock)
 	_update_drops()
 	if shops: shops.step(dt, focus)
+	if fronts and map: fronts.step(dt, map, _nodes, func(i: int) -> float: return _far_to(i, Vector2(focus.x, -focus.z)))
 	if _lamp_pool: (_lamp_pool.material_override as ShaderMaterial).set_shader_parameter("strength", minf(1.0, night * 0.95 * (1.0 + 0.7 * weather.wet)))
 	if _neon_pool: (_neon_pool.material_override as ShaderMaterial).set_shader_parameter("strength", minf(1.0, night * 0.6 * (1.0 + 0.7 * weather.wet)))
 

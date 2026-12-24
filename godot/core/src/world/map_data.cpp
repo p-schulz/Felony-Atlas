@@ -7,9 +7,14 @@ void MapData::set_features(const Json &j) {
 	features.assign(j["kind"].size(), {});
 	for (const Json &u : j["under"].items) if (u.nums.size() == 2 && size_t(u.nums[0]) < features.size()) features[size_t(u.nums[0])].under = u.nums[1];
 	std::vector<int> prop;
-	for (const Json &k : j["kinds"].items) prop.push_back(prop_kind(k.str));
+	std::vector<uint8_t> home;
+	for (const Json &k : j["kinds"].items) {
+		prop.push_back(prop_kind(k.str));
+		const std::string t = k.str.compare(0, 9, "building:") == 0 ? k.str.substr(9) : "";
+		home.push_back(t == "apartments" || t == "residential" || t == "dormitory" || t == "hotel" ? 2 : t == "yes" || t == "house" || t == "detached" || t == "terrace" || t == "semidetached_house" ? 1 : 0);
+	}
 	const auto &K = j["kind"].numbers();
-	for (size_t i = 0; i < K.size() && i < features.size(); i++) if (K[i] >= 0 && size_t(K[i]) < prop.size()) features[i].prop = prop[size_t(K[i])];
+	for (size_t i = 0; i < K.size() && i < features.size(); i++) if (K[i] >= 0 && size_t(K[i]) < prop.size()) { features[i].prop = prop[size_t(K[i])]; features[i].home = home[size_t(K[i])]; }
 	for (double i : j["passage"].numbers()) if (size_t(i) < features.size()) features[size_t(i)].passage = true;
 }
 

@@ -26,6 +26,7 @@ var _beds := {}                    # name -> AudioStreamPlayer: rain, birds ...
 var _voices: Array[Voice] = []     # vehicles and trains around
 var _own_nodes := {}
 var _phone := AudioStreamPlayer3D.new()
+var _jet := AudioStreamPlayer3D.new()      # the nearest broken hydrant
 var _scan := 0.0
 var _rev := 0.3                    # of the player's engine, 0 .. 1
 var _speed := 0.0
@@ -64,7 +65,7 @@ func _ready() -> void:
 	for n: String in ["engine", "roll", "skid", "siren", "fire"]:
 		var p := AudioStreamPlayer.new()
 		p.bus = "World"; add_child(p); _own_nodes[n] = p
-	_place(_phone); _phone.stream = _streams.get("phone")
+	_place(_jet); _place(_phone); _phone.stream = _streams.get("phone")
 	Bus.banner.connect(func(_t: String, _s: String, kind: String) -> void: ui({ "good": "good", "bad": "bad", "wasted": "bad", "busted": "bad" }.get(kind, "title"), -6.0))
 	Settings.changed.connect(func(key: String) -> void: if key == "sound" or key == "volume": _volume(); if Settings.get_value("sound"): ui("click", -8.0))
 	_volume()
@@ -126,7 +127,7 @@ func stop() -> void:
 	for v in _voices: v.node.stop(); v.car = null; v.name = ""
 	for p in _shots: p.stop()
 	for p: AudioStreamPlayer in _beds.values() + _own_nodes.values(): p.stop()
-	_phone.stop()
+	_phone.stop(); _jet.stop()
 	_wait.clear(); _hit_at.clear(); _bell_at.clear()
 	_speed = 0.0; _honk_at = -9.0; _scan = 0.0
 func _process(_dt: float) -> void:
@@ -142,6 +143,9 @@ static func revs(type: String, v: float) -> float:
 		if v <= top: return clampf((0.12 if from == 0.0 else 0.38) + (v - from) / (top - from) * (0.75 if from == 0.0 else 0.5), 0.0, 1.0)
 		from = top
 	return 1.0
+func flow(at: Vector3, force: float) -> void:
+	if force > 0.0: _jet.position = World.to_godot(at.x, at.y, at.z + 1.0)
+	_loop(_jet, _streams.get("water"), -80.0 if force <= 0.0 else -4.0 + _db(force), 1.35)
 static func _loop(p: Node, stream: AudioStream, db: float, pitch := 1.0) -> void:
 	if db < -55.0 or stream == null:
 		if p.playing: p.stop()

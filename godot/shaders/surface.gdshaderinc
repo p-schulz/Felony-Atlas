@@ -61,7 +61,7 @@ void vertex() {
 	int kind = int(v_kind.x + 0.5);
 	if (kind != PROP) {
 		vec4 l0 = texelFetch(looks, ivec2(6, m), 0), l1 = texelFetch(looks, ivec2(7, m), 0);
-		int h = int(hash1(CUSTOM0.a * 255.0) * 8.0);
+		int h = int((uint(CUSTOM0.a * 255.0 + 0.5) * 2654435761u) >> 29u);       // core/src/view/fronts.cpp counts on this and on the bays below
 		if (v_mode.x > 0.5 && v_mode.x < 2.5) v_mode.y = l0.x;
 		if (kind == GROUND || kind == LOOSE) { v_more.w = l0.y; if ((flags & 8) != 0) v_more.x = 2.0; }
 		else if (kind == LEAVES) {

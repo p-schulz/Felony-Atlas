@@ -936,6 +936,7 @@ func _camera(dt: float) -> void:
 		camera.look_at_from_position(at + Vector3(back.x, sin(a), -back.y) * cam_h * 0.987, at, Vector3.UP)
 	else: camera.look_at_from_position(at + Vector3(0, cam_h, 0.01), at, Vector3.FORWARD)
 	if world.plants: world.plants.show_player(World.to_godot(p.x, p.y, p.h + 0.8), true)
+	if world.fronts: world.fronts.show_player(World.to_godot(p.x, p.y, p.h + 0.8), true)
 	var j := hud.comic.shake * cam_h / 40.0
 	if j > 0.0: camera.position += Vector3(sin(Time.get_ticks_msec() * 0.071), 0.0, cos(Time.get_ticks_msec() * 0.053)) * j
 	world.focus = at

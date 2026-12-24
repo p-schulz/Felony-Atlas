@@ -12,7 +12,7 @@ const PropKind PROP_KINDS[] = {
 	{ "prop:vending_machine", 280, 1.5, 0, PROP_UNITS, 3 }, { "prop:food_stand", 650, 3, 8, PROP_PLAIN, 0 }, { "prop:food_cart", 160, 0, 8, PROP_PLAIN, 1 },
 	{ "furniture:bollard", 45, 4, 0, PROP_PLAIN, 1 }, { "furniture:fire_hydrant", 70, 3, 0, PROP_PLAIN, 1 }, { "furniture:post_box", 90, 1.5, 0, PROP_PLAIN, 1 },
 	{ "furniture:street_cabinet", 160, 2, 0, PROP_PLAIN, 2 }, { "furniture:advertising_column", 650, 4, 0, PROP_PLAIN, 2 }, { "furniture:telephone", 220, 3, 0, PROP_PLAIN, 3 },
-	{ "furniture:bus_stop", 35, 3, 0, PROP_PLAIN, 1 }, { "shelter", 400, 3, 0.1, PROP_GLASS, 3 }, { "prop:city_light", 240, 2.5, 0, PROP_PLAIN, 3 },
+	{ "furniture:bus_stop", 35, 3, 0, PROP_PLAIN, 1 }, { "shelter", 400, 3, 0.1, PROP_GLASS, 3 }, { "prop:city_light", 240, 2.5, 0, PROP_PLAIN, 3 }, { "prop:fire_hydrant", 70, 3, 0, PROP_PLAIN, 1 },
 };
 int prop_kind(const std::string &f) {
 	int i = 0;

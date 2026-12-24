@@ -262,6 +262,7 @@ struct Places {
 inline std::vector<double> heights(const Pts &P, double dh = 0) { std::vector<double> h; for (const Pt &q : P) h.push_back(q.h + dh); return h; }
 void kerb(MeshSet &ms, const Pts &edge, double hc, int side, int f, double foot = 0, bool closed = false);
 void edging(MeshSet &ms, const Pts &edge, int side, int f, bool closed = false);
+void hydrant(MeshSet &ms, const char *group, double x, double y, double h, int f);
 void poster(MeshSet &ms, const char *group, const char *mat, double x, double y, V2 n, double W, double z0, double z1, int f, int at = 0);
 void billboard(Gen &g, double x, double y, V2 n, double W, double z0, int f, int at = 0);
 double cover_z(std::string_view cls);           // draw order of a land cover or land use class, 0 if none

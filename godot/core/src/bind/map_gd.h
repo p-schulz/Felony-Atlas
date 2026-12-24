@@ -6,6 +6,8 @@
 #include <godot_cpp/classes/mutex.hpp>
 #include "../world/map_data.h"
 #include "../world/loose.h"
+#include "../view/fronts.h"
+#include <memory>
 #include <functional>
 #include <godot_cpp/classes/array_mesh.hpp>
 #include <godot_cpp/classes/image.hpp>
@@ -68,6 +70,11 @@ public:
 	// facades (b) and a hash of the feature (a), UVs are in tiles.
 	// What was run over while the tile was away is missing in it.
 	godot::Dictionary take_tile(int index);
+	// What stands out from the facades of a tile (view/fronts.h), for people of this size. Ask
+	// fronts() for the walls in the game's own thread, build it on any: a mesh or null.
+	int fronts(int index);
+	godot::Ref<godot::ArrayMesh> build_fronts(int ticket, double size);
+	int balconies() const { return balcony_count; }
 	void build_nav(const godot::PackedFloat64Array &parked);        // x, y, yaw, L, W per car
 
 	// Ground and collisions (world frame: x east, y north, h up).
@@ -141,7 +148,7 @@ protected:
 	static void _bind_methods();
 
 private:
-	struct Look { int index = 0, pass = 0; float su = 1, sv = 1; bool unit = false; float rect[4] = { 0, 0, 1, 1 }; };
+	struct Look { int index = 0, pass = 0; float su = 1, sv = 1; bool unit = false; float rect[4] = { 0, 0, 1, 1 }; int layer[8] = { -1, -1, -1, -1, -1, -1, -1, 0 }; };
 	std::unordered_map<std::string, Look> looks;
 	std::unordered_map<std::string, int> groups;
 	// Poles in the static meshes: a copy of their triangles, so they can be taken out.
@@ -149,8 +156,11 @@ private:
 	std::unordered_map<int, std::vector<std::pair<int, int>>> pole_of;      // feature -> tile and place there
 	struct Cut { godot::Vector3 hole; std::function<bool(double, double)> take; };
 	std::unordered_map<int, std::vector<Cut>> cuts;                  // all so far, for tiles that come later
-	struct Tile { std::vector<MeshPart> parts; double south = 0; godot::Dictionary meshes; std::vector<Pole> poles; std::vector<int> pole_feature; bool ready = false, seen = false, here = false; };
+	struct Tile { std::vector<MeshPart> parts; double south = 0; godot::Dictionary meshes; std::vector<Pole> poles; std::vector<int> pole_feature; std::shared_ptr<Fronts> fronts; bool ready = false, seen = false, here = false; };
 	std::vector<Tile> tiles;
+	std::unordered_map<int, std::pair<std::shared_ptr<Fronts>, std::vector<float>>> tickets;
+	int next_ticket = 0;
+	std::atomic<int> balcony_count{ 0 };
 	std::atomic<int> merged{ 0 };                                   // tiles 0 .. merged - 1 are in the map
 	godot::Ref<godot::CoreBind::Mutex> lock;
 	Json json_objects, json_traffic;

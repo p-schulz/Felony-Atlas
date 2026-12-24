@@ -10,6 +10,7 @@ const FALLEN_MAX := 80
 var marker := Marker.new()
 var booth := Booth.new()
 var loose := Loose.new()
+var fountains := Fountains.new()
 var _items: Array[Dictionary] = [] # { node, mat, life, t, fn }
 var _fallen: Array[Dictionary] = []
 var _ball: SphereMesh
@@ -33,7 +34,7 @@ static func _tint(m: ShaderMaterial, tint: Color) -> void:
 func _ready() -> void:
 	_ball = SphereMesh.new()
 	_ball.radius = 1.0; _ball.height = 2.0; _ball.radial_segments = 14; _ball.rings = 8
-	add_child(marker); add_child(booth); add_child(loose); add_child(particles)
+	add_child(marker); add_child(booth); add_child(loose); add_child(particles); add_child(fountains)
 	_blast.light_color = Color("ffa040"); _blast.omni_attenuation = 1.6; _blast.visible = false
 	add_child(_blast)
 	for i in 4:
@@ -193,6 +194,7 @@ func topple(k: Dictionary) -> void:
 	if k.kind == "prop":
 		Game.save.poles.append(Vector2(k.x, k.y))
 		loose.take(k)
+		if str(k.get("what", "")).ends_with("fire_hydrant"): fountains.burst(k.x, k.y, k.h)
 		return
 	var lamp: bool = k.kind == "lamp"
 	var light: bool = k.kind == "signal"
@@ -255,6 +257,7 @@ func update(dt: float) -> void:
 		if k >= 1.0: it.node.queue_free(); _items.erase(it)
 	_update_fallen(dt)
 	loose.update(dt)
+	fountains.update(dt)
 	for q: Dictionary in _later.duplicate():
 		q.t -= dt
 		if q.t <= 0.0: _later.erase(q); _pop(q.x, q.y, q.h, q.size)
@@ -286,7 +289,7 @@ func clear() -> void:
 	for f in _fallen: f.node.queue_free()
 	_items.clear(); _fallen.clear(); _later.clear(); _trails.clear(); _fires.clear(); _blast_light = 0.0
 	particles.clear()
-	loose.clear()
+	loose.clear(); fountains.clear()
 
 ## A column of light over a pulsing ring on the ground.
 class Marker extends Node3D:

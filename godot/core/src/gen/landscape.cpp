@@ -258,6 +258,7 @@ double furniture(Gen &g, std::string_view kind, double px, double py, double h, 
 	}
 	if (kind == "waste_basket") { cyl("furniture", "bin", px, py, 0.25, h - 0.05, h + 0.9); return 0.3; }
 	if (kind == "bollard") { cyl("furniture", "bollard", px, py, 0.1, h - 0.05, h + 0.9, 6); return 0.15; }
+	if (kind == "fire_hydrant" && g.o.hydrants) { hydrant(g.ms, "furniture", px, py, h, f); return 0.25; }
 	if (kind == "fire_hydrant") { cyl("furniture", "hydrant", px, py, 0.14, h - 0.05, h + 0.65); cyl("furniture", "hydrant", px, py, 0.09, h + 0.65, h + 0.8); return 0.25; }
 	if (kind == "post_box") { box("furniture", "post_box", px, py, ux, uy, 0.5, 0.4, h - 0.05, h + 1.2); return 0.35; }
 	if (kind == "street_cabinet") { box("furniture", "cabinet", px, py, ux, uy, 0.9, 0.4, h - 0.05, h + 1.3); return 0.5; }

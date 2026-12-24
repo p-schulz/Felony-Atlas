@@ -26,7 +26,7 @@ func _ready() -> void:
 	main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	main.set_process(false)
-	for t: String in ["live"] if only == "live" else ["packages", "textures", "daylight", "weather", "drive", "small", "start", "enter", "jobs", "combat", "medics", "police", "search", "duty", "beat", "stream", "finds", "tank", "heli", "water", "poles", "props", "bikes", "places", "trade", "rules", "rails", "news", "money", "extras", "streets", "power", "load", "below", "tunnels", "santa", "race", "feats", "plants", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "editor", "traffic", "input", "look", "signs", "size", "ui", "worlds", "sound", "maker"]:
+	for t: String in ["live"] if only == "live" else ["packages", "textures", "daylight", "weather", "drive", "small", "start", "enter", "jobs", "combat", "medics", "police", "search", "duty", "beat", "stream", "finds", "tank", "heli", "water", "poles", "props", "bikes", "places", "trade", "rules", "rails", "news", "money", "extras", "streets", "power", "load", "below", "tunnels", "santa", "race", "feats", "plants", "fronts", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "editor", "traffic", "input", "look", "signs", "size", "ui", "worlds", "sound", "maker"]:
 		if only and t not in only.split(",") and t != "start": continue
 		var t0 := Time.get_ticks_msec()
 		var f := failed
@@ -133,7 +133,7 @@ func t_drive() -> void: await _replay("res://tests/player-test-town.json")
 func t_small() -> void:
 	var raw := FileAccess.get_file_as_bytes(ProjectSettings.globalize_path("res://").path_join("../web/osm-files/map.osm.gz")).decompress_dynamic(-1, FileAccess.COMPRESSION_GZIP)
 	var gen: RefCounted = ClassDB.instantiate("OsmGenerator")
-	var place := { "lat": 48.778625000000005, "lon": 9.17824, "half": 500, "country": "de", "name": "stuttgart-straight", "title": "Stuttgart", "smooth": 0.0, "more_stairs": 0, "earthworks": 0, "ridged_roofs": 0, "road_tunnels": 0, "joined_buildings": 0, "curbstones": 0, "adverts": 0 }
+	var place := { "lat": 48.778625000000005, "lon": 9.17824, "half": 500, "country": "de", "name": "stuttgart-straight", "title": "Stuttgart", "smooth": 0.0, "more_stairs": 0, "earthworks": 0, "ridged_roofs": 0, "road_tunnels": 0, "joined_buildings": 0, "curbstones": 0, "adverts": 0, "hydrants": 0 }
 	gen.begin(place, raw, {})
 	while gen.step(): pass
 	var path := MapMaker.DIR + "stuttgart-straight.fmap"
@@ -1893,6 +1893,36 @@ func t_stream() -> void:
 	await visit.call(Vector2(p.x, p.y))
 	ok(w.tiles_here() == w._boxes.size(), "and come back", w.tiles_here())
 	Game.running = false
+## What stands out from the facades, and hydrants.
+func t_fronts() -> void:
+	await fresh()
+	var w: World = main.world
+	var f := w.fronts
+	var settle := func() -> void: for i in 900: f.step(1.0, w.map, w._nodes, func(_i: int) -> float: return 0.0); if i % 3 == 0: await get_tree().process_frame
+	await settle.call()
+	var points := func() -> int: return f._tiles.values().reduce(func(n: int, o: Variant) -> int: return n + (o.mesh.surface_get_array_len(0) if o else 0), 0)
+	var full: int = points.call()
+	ok(f.count() > 0 and full > 1000 and w.map.balconies() > 0, "facades have depth", [f.count(), full, w.map.balconies()])
+	f.fit(0.5)
+	await settle.call()
+	ok(points.call() > full * 2, "smaller people, more storeys and balconies", [full, points.call()])
+	f.fit(1.0)
+	var p := Game.player
+	var car := Game.new_car("car", p.x + 3.0, p.y, p.h, 0.0, 0xffffff, -91)
+	var J := Game.fx.fountains
+	var some: Dictionary = Game.map.props()[0]
+	Game.map.knock_near(some.x, some.y, 0.5, 5.0)
+	for k: Dictionary in Game.map.take_fallen().filter(func(k: Dictionary) -> bool: return k.kind == "prop").slice(0, 1):
+		ok(k.what != "", "a thing that falls says what it is", k)
+		k.what = "prop:fire_hydrant"; Game.fx.topple(k)
+		car.x = k.x + 3.0; car.y = k.y; car.h = k.h
+	ok(J.list.size() == 1, "a broken hydrant spouts")
+	Game.classic.damage(car, 9999.0, "self")
+	ok(car in Game.classic.burning, "a car burns")
+	for i in 20: J.update(0.05)
+	ok(car not in Game.classic.burning and not car.wreck, "and puts out what burns beside it")
+	for i in 800: J.update(0.1)
+	ok(J.list.is_empty(), "until someone turns it off")
 func t_traffic() -> void:
 	await fresh()
 	var worst := 0.0
