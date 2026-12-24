@@ -20,13 +20,14 @@ func _ready() -> void:
 	for w in SaveGame.list(): SaveGame.remove(w.id)
 	var only := ""
 	for a in OS.get_cmdline_user_args(): if a.begins_with("only="): only = a.substr(5)
+	Brigade.odds = 0.0
 	Medics.chance = 0.0            # they come when a test calls them
 	Settings.values.merge({ "xmas": false, "time": "day", "weather": "clear", "classic": true, "blood": true, "controls": "standard", "camera": "above", "traffic_radius": 150, "language": "en" }, true)
 	Lang.apply("en")
 	main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	main.set_process(false)
-	for t: String in ["live"] if only == "live" else ["packages", "textures", "daylight", "weather", "drive", "small", "start", "enter", "jobs", "combat", "medics", "police", "search", "duty", "beat", "stream", "finds", "tank", "heli", "water", "poles", "props", "bikes", "places", "trade", "rules", "rails", "news", "money", "extras", "streets", "power", "load", "below", "tunnels", "santa", "race", "feats", "plants", "fronts", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "editor", "traffic", "input", "look", "signs", "size", "ui", "worlds", "sound", "maker"]:
+	for t: String in ["live"] if only == "live" else ["packages", "textures", "daylight", "weather", "drive", "small", "start", "enter", "jobs", "combat", "medics", "police", "search", "duty", "beat", "stream", "finds", "tank", "heli", "water", "poles", "props", "bikes", "places", "trade", "rules", "rails", "news", "money", "extras", "streets", "power", "load", "below", "tunnels", "santa", "race", "feats", "plants", "fire", "fronts", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "editor", "traffic", "input", "look", "signs", "size", "ui", "worlds", "sound", "maker"]:
 		if only and t not in only.split(",") and t != "start": continue
 		var t0 := Time.get_ticks_msec()
 		var f := failed
@@ -133,7 +134,7 @@ func t_drive() -> void: await _replay("res://tests/player-test-town.json")
 func t_small() -> void:
 	var raw := FileAccess.get_file_as_bytes(ProjectSettings.globalize_path("res://").path_join("../web/osm-files/map.osm.gz")).decompress_dynamic(-1, FileAccess.COMPRESSION_GZIP)
 	var gen: RefCounted = ClassDB.instantiate("OsmGenerator")
-	var place := { "lat": 48.778625000000005, "lon": 9.17824, "half": 500, "country": "de", "name": "stuttgart-straight", "title": "Stuttgart", "smooth": 0.0, "more_stairs": 0, "earthworks": 0, "ridged_roofs": 0, "road_tunnels": 0, "joined_buildings": 0, "curbstones": 0, "adverts": 0, "hydrants": 0 }
+	var place := { "lat": 48.778625000000005, "lon": 9.17824, "half": 500, "country": "de", "name": "stuttgart-straight", "title": "Stuttgart", "smooth": 0.0, "more_stairs": 0, "earthworks": 0, "ridged_roofs": 0, "road_tunnels": 0, "joined_buildings": 0, "curbstones": 0, "adverts": 0, "hydrants": 0, "street_objects": 0 }
 	gen.begin(place, raw, {})
 	while gen.step(): pass
 	var path := MapMaker.DIR + "stuttgart-straight.fmap"
@@ -1422,7 +1423,7 @@ func t_plants() -> void:
 	var n := 0
 	for o: MultiMeshInstance3D in g.get_children(): n += o.multimesh.instance_count
 	ok(n >= main.world.objects.trees.size() / 7 * 2 and n > 0, "a tree at every place", [n / 2, main.world.objects.trees.size() / 7])
-	for k in 9:
+	for k in 13:
 		var m := OsmPlants.mesh(k, 0, false)
 		var far := OsmPlants.mesh(k, 0, true)
 		var box := m.get_aabb()
@@ -1568,7 +1569,7 @@ func t_german() -> void:
 				if "emit(" in line or "tr(" in line: for m in other.search_all(line): want[m.get_string(1).c_unescape()] = 1
 			if f == "start_menu.gd": for m in caps.search_all(code): want[m.get_string(1)] = 1
 	const SAME: Array[String] = ["FELONY ATLAS", "FELONY", "ATLAS", "GODOT", "DEUTSCH", "ENGLISH", "L STICK", "R STICK", "LB RB", "RT", "START", "D-PAD", "TAB", "ESC", "ALT ENTER", "PRESS START 2P, CODEMAN38", "BANGERS, VERNON ADAMS", "SIL OPEN FONT LICENSE",
-		"OPENSTREETMAP.ORG/COPYRIGHT", "150 M", "250 M", "400 M", "600 M", "wasted", "bad", "E", "%d m", "  %d", "%s · %s", "Radio: ", "siren_hilo", "%d X %d M", "%.1f X %.1f KM"]
+		"OPENSTREETMAP.ORG/COPYRIGHT", "150 M", "250 M", "400 M", "600 M", "wasted", "bad", "E", "Y", "%d m", "  %d", "%s · %s", "Radio: ", "siren_hilo", "%d X %d M", "%.1f X %.1f KM"]
 	var lack := want.keys().filter(func(t: String) -> bool: return not de.has(t) and t not in SAME and t.to_lower() != t.to_upper())
 	if OS.has_environment("LACK"): FileAccess.open(OS.get_environment("LACK"), FileAccess.WRITE).store_string(JSON.stringify(lack, " "))
 	ok(lack.is_empty(), "everything is translated", [lack.size(), lack.slice(0, 8)])
@@ -1894,6 +1895,76 @@ func t_stream() -> void:
 	ok(w.tiles_here() == w._boxes.size(), "and come back", w.tiles_here())
 	Game.running = false
 ## What stands out from the facades, and hydrants.
+func t_fire() -> void:
+	await fresh()
+	var w: World = main.world
+	var p := Game.player
+	var b := Game.blaze
+	var k := Game.classic
+	# Something green to burn, and what grows there.
+	var sum := 0
+	var bad := 0
+	for i in w._boxes.size():
+		for q: Dictionary in w.map.greens(i): sum += q.count
+	var spot := Vector2.INF
+	var best := -1.0
+	for x in range(-200, 201, 3): for y in range(-200, 201, 3):
+		var n := w.map.plants_near(x, y, 4.0, true).size() / 9.0 + w.map.lawn(x, y)
+		if w.map.lawn(x, y) > 2.0 and n - 0.01 * Vector2(x - p.x, y - p.y).length() > best: best = n - 0.01 * Vector2(x - p.x, y - p.y).length(); spot = Vector2(x, y)
+	var a := w.map.plants_near(0.0, 0.0, 200.0, false)
+	for i in range(0, a.size(), 9): if w.map.lawn(a[i + 4], a[i + 5]) < 0.2: bad += 1
+	ok(sum > 100 and bad == 0 and spot != Vector2.INF, "bushes and flowers on the green, none on paving", [sum, bad, spot])
+	if spot == Vector2.INF: return
+	var h := w.map.height(spot.x, spot.y, 0.0, 5.0)
+	ok(not b.catch_fire(p.x, p.y, p.h, true) or w.map.lawn(p.x, p.y) > 0.0, "paving does not burn")
+	b.clear()
+	var light := func() -> void: for i in 8: b.catch_fire(spot.x + randf_range(-2, 2), spot.y + randf_range(-2, 2), h, true)
+	var dry := func(rain: float) -> void: w.weather.rain = rain; w.weather.wet = rain; w.weather.snow = 0.0; w.weather.cover = 0.0
+	dry.call(0.0); light.call()
+	var first := b.spots.size()
+	for i in 200: b.update(0.05)
+	ok(first > 0 and b._count > first, "fire spreads over grass", [first, b._count])
+	ok(w.herbs._state.values().has(2) or w.map.plants_near(spot.x, spot.y, 3.0, false).is_empty(), "and chars what grows there")
+	for i in 3000: b.update(0.1)
+	ok(b.spots.is_empty() and b.since == 0.0, "until nothing is left to burn", b.spots.size())
+	b.clear(); light.call()
+	for i in 60: b.wet(spot.x, spot.y, 6.0, 0.1)
+	ok(b.spots.is_empty(), "water puts it out")
+	b.clear(); dry.call(1.0); seed(7); light.call(); first = b.spots.size()
+	for i in 400: b.update(0.05)
+	ok(b._count <= first + 1, "it does not get far in the rain", [first, b._count])
+	# Someone catches fire: runs for five seconds, falls, is black.
+	b.clear(); k.torches.clear(); k.downed.clear()
+	var q0: PedBody = Game.traffic.peds_near(p.x, p.y, 400.0)[0]
+	var at0 := Vector2(q0.x + q0.ox, q0.y + q0.oy)
+	ok(k.knockdown(q0, at0.x + 1.0, at0.y, false, 0.3, 1.0, true) and k.torches.size() == 1 and k.downed.is_empty(), "who catches fire runs")
+	var far := 0.0
+	for i in 48:
+		k._update_torches(0.1)
+		if k.torches: far = maxf(far, at0.distance_to(Vector2(k.torches[0].ped.x, k.torches[0].ped.y)))
+	ok(k.torches.size() == 1 and far > 4.0, "for a few seconds", far)
+	for i in 4: k._update_torches(0.1)
+	ok(k.torches.is_empty() and k.downed.size() == 1 and k.downed[0].ped.is_limp(), "and falls")
+	for i in 40: k._update_downed(0.1)
+	ok(k.downed[0].ped.burnt == 1.0, "burnt black", k.downed[0].ped.burnt)
+	# The brigade.
+	b.clear(); dry.call(0.0); light.call()
+	var o := Game.brigade
+	ok(o.call_out() and o.teams[0].van.car.service == 2, "an engine sets off")
+	if o.teams.is_empty(): return
+	var team: Brigade.Hoses = o.teams[0]
+	var engine := team.van.car
+	var seen := {}
+	var crew := 0
+	for i in 200:
+		if team.phase == "drive": b.clear(); light.call()
+		run(1.0); k.health = 100.0
+		seen[team.phase] = true; crew = maxi(crew, team.crew.size())
+		if o.teams.is_empty(): break
+	ok(crew == 3 and seen.has("fight") and b.spots.is_empty(), "three of them put it out", [crew, seen.keys(), b.spots.size()])
+	ok(o.teams.is_empty() and (engine.wreck or not Game.parked.has(engine)) and team.hoses.is_empty(), "and drive home", [team.phase, team.t])
+	b.clear()
+	await main.world.load_map("res://maps/test-town.fmap")
 func t_fronts() -> void:
 	await fresh()
 	var w: World = main.world
@@ -2094,6 +2165,19 @@ func t_input() -> void:
 	ok(absf(angle_difference(r.face, fwd.angle())) < 0.05 and r.move.distance_to(fwd.rotated(-PI / 2)) < 0.01, "looks up the screen, D goes right on it", [r.face, r.move])
 	var a := main.camera.unproject_position(World.to_godot(p.x, p.y, p.h)) as Vector2
 	ok(main.camera.unproject_position(World.to_godot(p.x + r.move.x, p.y + r.move.y, p.h)).x > a.x + 1.0, "as seen by the camera")
+	# The right stick turns and tilts the tilted camera, whether it turns along or not.
+	for mode: String in ["tilt", "follow"]:
+		Settings.put("camera", mode); main._turn_to = 0.0; main.cam_turn = 0.0; main.pitch = deg_to_rad(55.0)
+		main.pad.active = true; main.pad.look = 1.0; main.pad.tip = 1.0
+		for i in 10: main._camera(0.03)
+		main.pad.look = 0.0; main.pad.tip = 0.0
+		for i in 20: main._camera(0.03)
+		ok(absf(main.cam_turn + 0.84) < 0.03 and absf(main.pitch - deg_to_rad(55.0) + 0.33) < 0.02, "right stick, camera: " + mode, [main.cam_turn, rad_to_deg(main.pitch)])
+		for i in 40: main._camera(0.03)
+		ok(Settings.get_value("pitch") == 36, "the angle is kept", Settings.get_value("pitch"))
+		main.pad.active = false
+	Settings.put("pitch", 55)
+	ok(absf(main.pitch - deg_to_rad(55.0)) < 0.001, "the menu sets it too")
 	# Against a house wall behind the player the camera rises until nothing is in between.
 	var hidden := 0; var walls := 0; var half := int(main.world.half) - 40
 	for n in 4000:

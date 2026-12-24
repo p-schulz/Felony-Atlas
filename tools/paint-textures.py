@@ -52,6 +52,7 @@ RECIPES = {
     "ad_poster": (POSTER, ["ad_4", "ad_5", "ad_6"], None, 0, 0),
     "ad_board": (POSTER, ["ad_0", "ad_1", "ad_2", "ad_3"], None, 0, 0),
     "path_paved": (PLAIN, ["pavers"], "#978c84", 0.012, 0.25),
+    "footpath": (PLAIN, ["arcs"], "#a5a29b", 0.022, 0.25),
     "path_unpaved": (PLAIN, ["gravel"], "#a08b69", 0.02, 0.35),
     "cycleway": (LOOSE, two("road"), "#8a4a43", 0.008, 0.2),
     "bus_lane": (LOOSE, two("road"), "#7a3c34", 0.008, 0.2),
@@ -132,6 +133,12 @@ def main():
     P = Image.open(props).convert("RGBA")
     for k in range(P.width // 512 * (P.height // 512)):
         sheets["mid"].append(P.crop((k % 8 * 512, k // 8 * 512, k % 8 * 512 + 512, k // 8 * 512 + 512)))
+
+    # The fronts of the street furniture, tools/make-street.mjs; materials.json knows them as layers 48 and up.
+    assert len(sheets["mid"]) - first_prop == 48
+    street = Image.open(HERE / "paint/street.png").convert("RGBA")
+    for k in range(7):
+        t = street.crop((k % 4 * 512, k // 4 * 512, k % 4 * 512 + 512, k // 4 * 512 + 512)); t.putalpha(140); sheets["mid"].append(t)
 
     jobs = []
     for name, cols, rows_, size in (("fine", 8, 9, 1024), ("mid", 8, 12, 512)):

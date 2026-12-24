@@ -330,7 +330,7 @@ func _water(dt: float) -> void:
 		f.left -= dt * 0.75
 		Game.fx.smoke(f.x, f.y, f.h + 0.4, 0.8, 1.6, Effects.STEAM, 0.25)
 		if f.left <= 0.0: fires.erase(f); Game.sound.play("good", f.x, f.y, f.h, -16.0)
-	for f: Dictionary in Game.weapons.fires: if Vector2(f.x, f.y).distance_to(end) < 3.0: f.t -= dt * 8.0
+	Game.blaze.wet(end.x, end.y, 2.6, dt, 1.6)
 	for c: CarBody in Game.classic.burning.duplicate():
 		if not c.wreck and Vector2(c.x, c.y).distance_to(end) < 3.5: c.burn = 0.0; c.hp = maxf(c.hp, Classic.max_hp(c) * 0.2); Game.classic.burning.erase(c)
 	if Game.traffic: Game.traffic.scare(end.x, end.y, 4.0, 3.0)

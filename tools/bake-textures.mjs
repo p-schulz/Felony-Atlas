@@ -43,6 +43,10 @@ try {
   const T = table.materials;
   T.roof_red = { ...T.roof_tiles }; T.chimney = { ...T.roof_tiles, rough: 0.9 }; T.soot = { ...T.roof_tiles, mode: 'flat', color: [0.012, 0.011, 0.01], rough: 1 }; T.canopy = { ...T.roof_tiles, mode: 'flat', color: [0.62, 0.66, 0.67], rough: 0.5 };
   T.curbstone = { ...T.curb, su: 1, sv: 1 }; T.edging = { ...T.curbstone };
+  // Fronts of tools/make-street.mjs: they lie behind the 48 props.
+  T.phone_pink = { ...T.post_box, color: [0.76, 0.0, 0.17] };
+  ['a', 'b', 'c', 'lit_a', 'lit_b', 'lit_c', 'lit_d'].forEach((k, i) => { T['street_' + k] = { ...T.vending_front, layer: 48 + i, rough: 0.45, ...(i < 3 ? { emit: 'none', emit_layer: 0, emit_color: [1, 1, 1], emit_day: 0, emit_night: 0 } : { emit: 'self', emit_layer: 0, emit_color: [1, 1, 1], emit_day: 0.05, emit_night: 0.6 }) }; });
+  T.footpath = { ...T.path_paved };
   for (const k of ['ad_poster', 'ad_board']) T[k] = { ...T.curb, rough: 0.45, wet: [0.4, 0, 0, 0.6, 0], unit: false, emit: 'self', emit_color: [1, 1, 1], emit_day: 0.04, emit_night: 0.75 };
   writeFileSync(join(out, 'materials.json'), JSON.stringify(table, null, 1).replace(/\[\s+([^\]{]*?)\s+\]/g, (_, s) => `[${s.replace(/\s+/g, ' ')}]`) + '\n');
   console.log(Object.keys(table.materials).length, 'materials');

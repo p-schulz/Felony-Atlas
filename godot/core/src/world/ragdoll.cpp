@@ -175,6 +175,7 @@ Skeleton pose_of(const Person &p, double pace, double time, bool umbrella) {
 		if (p.aim == 5) hold(top + V3{ 0.33, y * 0.06, 0.1 }, { 0, y * 0.5, -1 });
 		if (p.aim == 6) hold(top + V3{ 0.1, y * 0.32, 0.36 + 0.01 * std::sin(time * 13 + k) }, { 0, y * 1.0, 0.1 });
 		if (p.aim == 7 && k) hold(top + V3{ 0.06, -0.3 + 0.12 * std::sin(time * 7), 0.44 }, { 0, -1.0, 0 });
+		if (p.aim == 8) hold(top + V3{ 0.12 + 0.2 * std::sin(time * 17 + 2.1 * k), y * (0.3 + 0.12 * std::sin(time * 13 + k)), 0.3 + 0.16 * std::cos(time * 19 + 1.7 * k) }, { -0.2, y * 1.0, 0.1 });
 		if (p.aim == 2) hold(k ? top + V3{ 0.2, -0.13, -0.1 } : top + V3{ 0.42, -0.03, -0.06 }, { 0, y * 0.6, -1 });
 		s.at[ELBOW_L + k] = el; s.at[HAND_L + k] = hand;
 	}

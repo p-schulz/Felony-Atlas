@@ -17,6 +17,8 @@ var parked: CarSet                 # everything standing around
 var jobs: Jobs
 var classic: Classic
 var medics := Medics.new()
+var blaze := Blaze.new()
+var brigade := Brigade.new()
 var fx: Effects
 var blood: Blood
 var sound: Sound
@@ -107,6 +109,7 @@ func resize(k: float) -> void:
 	for u in classic.police + classic.others:
 		if u.car: cars[u.car] = true
 		if u.officer: people.append(u.officer)
+	for m in classic.torches: people.append(m.ped)
 	for c: CarBody in cars: c.L *= f; c.W *= f; c.H *= f
 	for q in people: if not q.is_limp(): q.size *= f
 

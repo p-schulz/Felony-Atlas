@@ -224,14 +224,19 @@ Sorted, because the old list wasn't.
 
 - **Car radio.** Five stations, your own music, and a police band that gets more nervous the worse you behave.
 - **Comic words.** With an off switch.
-- **Ink outlines.** Off by default. Turn them on and every car, person and bin gets a black line. Pairs well with the comic words.
+- **Ink outlines.** Every car, person and bin gets a black line. Pairs well with the comic words. There is a switch if you hate it.
 - **Facades with things on them.** Balconies, sills, shutters, awnings, air conditioners. Somebody left a chair out.
 - **Hydrants.** Drive over one and it does exactly what films promised. It also puts out your car, if you park well.
+- **Bushes, ferns, wild flowers.** In parks, meadows and woods. Please do not drive through them. You will drive through them.
+- **Fire that spreads.** Grass, bushes, trees, cars, house fronts. One Molotov is now a landscaping decision. Rain helps.
+- **A fire brigade.** Shows up about half the time. With helmets, hoses and no questions.
+- **People catch fire.** They scream, run five seconds in no useful direction and fall over well done. Stop, drop and roll is not implemented.
+- **Street furniture from the actual street.** Yellow post boxes, cigarette machines, bottle banks, parking meters, that one grey cabinet. Mapped by volunteers, flattened by you.
 - **Shop signs with the real names.** The kebab place around the corner has its sign. The adverts are for companies that legally do not exist.
-- **Three cameras.** Straight down, tilted, or tilted and turning with you (F). You can see yourself between tall houses now. So can the police.
+- **Three cameras.** Straight down, tilted, or tilted and turning with you (F). Right stick, a finger or Page Up / Down sets the angle. You can see yourself between tall houses now. So can the police.
 - **Contrast, saturation, shade, glow, retro pixels, blood.** Sliders and switches. Knock yourself out.
 - **Roads too narrow?** Shrink all cars and people to as little as half their size. The houses add floors to match. We don't judge.
-- **Keyboard, mouse, gamepad, touch.** The whole game, menus included.
+- **Keyboard, mouse, gamepad, touch.** The whole game, menus included. Gamepads work on Android too, so your handheld finally has a purpose.
 - **English and German.** Es gibt keine Ausrede.
 
 ## The story

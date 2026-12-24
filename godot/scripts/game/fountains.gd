@@ -43,8 +43,7 @@ func update(dt: float) -> void:
 		var force := clampf(minf(j.t / 0.25, (LIFE - j.t) / FADE), 0.0, 1.0)
 		j.mat.set_shader_parameter("grown", clampf(sqrt(j.t / 22.0), 0.0, 1.0) * clampf((LIFE + 30.0 - j.t) / 26.0, 0.0, 1.0))
 		if force <= 0.0: continue
-		for c: CarBody in Game.classic.burning.duplicate():
-			if Vector2(c.x - j.at.x, c.y - j.at.y).length() < 4.5 and not c.wreck: Game.classic.douse(c)
+		Game.blaze.wet(j.at.x, j.at.y, 2.8, dt)
 		var d := Vector2(j.at.x, j.at.y).distance_to(me)
 		if d > SEEN: continue
 		if near == null or d < Vector2(near.at.x, near.at.y).distance_to(me): near = j

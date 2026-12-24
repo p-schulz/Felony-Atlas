@@ -13,6 +13,15 @@ const PropKind PROP_KINDS[] = {
 	{ "furniture:bollard", 45, 4, 0, PROP_PLAIN, 1 }, { "furniture:fire_hydrant", 70, 3, 0, PROP_PLAIN, 1 }, { "furniture:post_box", 90, 1.5, 0, PROP_PLAIN, 1 },
 	{ "furniture:street_cabinet", 160, 2, 0, PROP_PLAIN, 2 }, { "furniture:advertising_column", 650, 4, 0, PROP_PLAIN, 2 }, { "furniture:telephone", 220, 3, 0, PROP_PLAIN, 3 },
 	{ "furniture:bus_stop", 35, 3, 0, PROP_PLAIN, 1 }, { "shelter", 400, 3, 0.1, PROP_GLASS, 3 }, { "prop:city_light", 240, 2.5, 0, PROP_PLAIN, 3 }, { "prop:fire_hydrant", 70, 3, 0, PROP_PLAIN, 1 },
+	// gen/street_objects.cpp
+	{ "prop:street_cabinet", 160, 2, 0, PROP_PLAIN, 2 }, { "furniture:ticket_machine", 260, 2, 0, PROP_PLAIN, 2 }, { "furniture:parking_meter", 110, 2, 0, PROP_PLAIN, 2 },
+	{ "furniture:cigarette_machine", 120, 1.5, 0, PROP_PLAIN, 2 }, { "furniture:vending_machine", 280, 1.5, 0, PROP_PLAIN, 3 }, { "furniture:dispenser", 18, 1, 0, PROP_PLAIN, 1 },
+	{ "furniture:parcel_locker", 900, 4, 0, PROP_PLAIN, 2 }, { "furniture:recycling", 350, 2, 0, PROP_PLAIN, 2 }, { "furniture:grit_bin", 70, 0, 0, PROP_PLAIN, 4 },
+	{ "furniture:charging_station", 140, 2, 0, PROP_PLAIN, 2 }, { "furniture:guidepost", 40, 2, 0, PROP_PLAIN, 1 }, { "furniture:info_board", 80, 2, 9, PROP_PLAIN, 0 },
+	{ "furniture:clock", 160, 3, 0, PROP_PLAIN, 3 }, { "furniture:atm", 600, 4, 0, PROP_PLAIN, 2 }, { "furniture:drinking_water", 150, 2.5, 0, PROP_PLAIN, 2 },
+	{ "furniture:sos_phone", 70, 2, 0, PROP_PLAIN, 1 }, { "furniture:repair_station", 60, 2, 0, PROP_PLAIN, 1 }, { "furniture:ticket_validator", 15, 1, 0, PROP_PLAIN, 1 },
+	{ "furniture:flagpole", 60, 2.5, 0, PROP_PLAIN, 1 }, { "furniture:block", 420, 2.5, 0, PROP_PLAIN, 2 }, { "furniture:city_light", 240, 2.5, 0, PROP_PLAIN, 3 },
+	{ "furniture:billboard", 300, 3, 9, PROP_PLAIN, 0 },
 };
 int prop_kind(const std::string &f) {
 	int i = 0;

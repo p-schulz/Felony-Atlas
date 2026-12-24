@@ -608,9 +608,16 @@ void emit_landscape(Gen &g, const HeightFn &surface) {
 
 	// ---------- street furniture ----------
 	if (o.furniture) {
+		std::vector<std::pair<V2, int64_t>> bins;          // mapped containers for recycling
+		std::vector<V2> stand;                         // ... and where they stand
+		if (o.street_objects) for (auto &[id, n] : osm.nodes) if (const char *k = n.tags.v.empty() ? nullptr : street_object_kind(n.tags); k && Str(k) == "recycling") bins.push_back({ net.proj.forward(n.lat, n.lon), int64_t(id) });
 		for (auto &[id, n] : osm.nodes) {
 			const Tags &t = n.tags;
 			const char *kind = t.v.empty() ? nullptr : furniture_kind(t);
+			// What the plain ones look like is the web edition's; street_objects.cpp knows better, and more.
+			const char *more = o.street_objects && !t.v.empty() ? street_object_kind(t) : nullptr;
+			if (more) kind = more;
+			else if (o.street_objects && kind && Str(kind).in({ "post_box", "street_cabinet", "telephone" })) kind = nullptr;       // it is indoors
 			if (!kind) continue;
 			const V2 p0 = net.proj.forward(n.lat, n.lon);
 			double x = p0.x, y = p0.y;
@@ -631,11 +638,27 @@ void emit_landscape(Gen &g, const HeightFn &surface) {
 				const double side = Str(o.country).in({ "gb", "ie", "jp", "au", "nz", "in", "za" }) ? 1 : -1, hw = side > 0 ? ref.road->prof.hwL : ref.road->prof.hwR;
 				x = x + -dir.y * side * (hw + 0.6); y = y + dir.x * side * (hw + 0.6);
 			} else if (!pl.to_curb(x, y)) continue;
+			if (more && pl.in_building(x, y, 0.15)) continue;
+			Tags one;
+			if (more && Str(more) == "recycling") {
+				// Often every container is a point of its own: then each is one, and they keep apart.
+				bool alone = true, taken = false;
+				for (auto &b : bins) alone = alone && (b.second == int64_t(id) || jhypot(b.first.x - p0.x, b.first.y - p0.y) > 8);
+				for (const V2 &q : stand) taken = taken || jhypot(q.x - x, q.y - y) < 1.75;
+				if (taken) continue;
+				if (!alone) { one = t; one.set("one", "yes"); }
+				stand.push_back({ x, y });
+			}
 			const double h = surface(x, y), yaw = near ? fd::atan2(dir.y, dir.x) : hash2(double(id)) * PI;
 			const V2 to_way = near && bd > 0.01 ? norm(c.x - x, c.y - y) : V2{ fd::cos(yaw + PI / 2), fd::sin(yaw + PI / 2) };
 			const int f = g.feat("furniture", kind, 0, &t);
 			Barrier row;
-			const double r = furniture(g, kind, x, y, h, yaw, to_way, t, f, double(id), row);
+			double r;
+			if (more) {
+				V2 n = to_way;
+				if (const double deg = parse_float(t["direction"]); t["direction"] && !std::isnan(deg)) n = { fd::sin(deg * PI / 180), fd::cos(deg * PI / 180) };
+				r = street_object(g, kind, x, y, h, { -n.y, n.x }, n, one.v.empty() ? t : one, f, double(id), row);
+			} else r = furniture(g, kind, x, y, h, yaw, to_way, t, f, double(id), row);
 			if (!row.pts.empty()) out.lines.push_back(std::move(row));
 			else if (r > 0) out.points.insert(out.points.end(), { x, y, r });
 			if (std::string_view(kind) == "street_lamp") {

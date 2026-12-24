@@ -416,6 +416,23 @@ static void define() {
 		return p; };
 	small("kerb", 4, [=](float u, float v) { return kerb(u, v, 4, 0.42f, hex(0xc2beb6), 9500); });
 	small("edging", 4, [=](float u, float v) { return kerb(u, v, 8, 0, hex(0xa5a29b), 9600); });
+	// Small granite setts laid in arcs, side by side, as on old footpaths.
+	small("arcs", 4, [](float u, float v) {
+		const int s = 9650, cols = 3, rows = 29, n = 9; const float M = 4, W = M / cols, R = W * 1.25f, H = M / rows;
+		const float x = u * M + 0.010f * (noise(u, v, 40, s) - 0.5f), y = v * M + 0.010f * (noise(u, v, 40, s + 1) - 0.5f);
+		const int c = int(std::floor(x / W)); const float dx = x - (c + 0.5f) * W, t = std::asin(clampf(dx / R, -0.99f, 0.99f)), m = std::asin(0.5f * W / R);
+		const float Y = (y - std::sqrt(std::max(0.0f, R * R - dx * dx))) / H; const int j = int(std::floor(Y)), J = wrap(j, rows);
+		const float X = (t / m * 0.5f + 0.5f) * (n - 0.5f) + (J % 2 ? 0.5f : 0.0f) + 0.22f * (hash(wrap(c, cols), J, s + 2) - 0.5f); const int i = int(std::floor(X));
+		const float fx = X - i, fy = Y - j, w = 2 * m * R / (n - 0.5f), h = H * std::cos(t);
+		const int I = wrap(c, cols) * 32 + i + 2; const float id = hash(I, J, s + 5), id2 = hash(I, J, s + 6), id3 = hash(I, J, s + 7);
+		const float ax = std::min(fx, 1 - fx) * w, ay = std::min(fy, 1 - fy) * h, side = std::max(0.0f, W * 0.5f - std::fabs(dx));
+		const float r = 0.030f, qx = std::max(0.0f, r - ax), qy = std::max(0.0f, r - ay), d = std::min(std::min(ax, ay) < r ? r - std::sqrt(qx * qx + qy * qy) : r, side + 0.002f) + 0.010f * (noise(u, v, 90, s + 3) - 0.5f);
+		const float lo = fbm(u, v, 3, 4, s + 10), gr = noise(u, v, 240, s + 11), gm = fbm(u, v, 24, 3, s + 12);
+		Px p; p.c = mix(hex(0xa9a69e), id3 < 0.18f ? hex(0x908c87) : id3 > 0.88f ? hex(0xb5a792) : hex(0xa9a69e), 0.8f) * ((1 + 0.17f * (id - 0.5f)) * (0.82f + 0.22f * lo + 0.16f * (gr - 0.5f) + 0.12f * (gm - 0.5f)));
+		const float dome = step(0.004f, 0.030f, d), joint = step(0.011f, 0.005f, d), green = step(0.62f, 0.74f, fbm(u, v, 7, 3, s + 13));
+		p.c = p.c * mix(0.80f, 1.04f, dome); p.c = mix(p.c, mix(hex(0x4a453d), hex(0x55602f), green), 0.88f * joint);
+		p.h = clampf(mix((0.66f + 0.16f * (id2 - 0.5f) + 0.10f * (gr - 0.5f)) * mix(0.7f, 1, dome), 0.14f, joint), 0, 1);
+		return p; });
 	// Not a surface: r large patches, g stains and spills, b fine grit, a where paint flakes off (tools/paint-textures.py evens them out).
 	small("macro", 1, [](float u, float v) {
 		const float wx = u + 0.09f * (fbm(u, v, 3, 4, 9700) - 0.5f), wy = v + 0.09f * (fbm(u, v, 3, 4, 9710) - 0.5f); Px p;

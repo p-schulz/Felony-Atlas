@@ -38,6 +38,7 @@ func _ready() -> void:
 	main.set_process(false)
 	if a.has("doy"): main.world.doy = int(a.doy); main.world.set_hour(float(a.get("hour", "11")))
 	main.zoom = float(a.get("zoom", "1")); main.tilt = a.has("tilt")
+	if a.has("pitch"): main.pitch = deg_to_rad(float(a.pitch))
 	if a.has("semantic"): main.world.set_semantic(true); main._apply_screen()
 	if a.has("at"): Game.player.stand(float(a.at.get_slice(",", 0)), float(a.at.get_slice(",", 1)), 0.0, 1.0); Game.player.h = Game.player.surface(Game.player.x, Game.player.y, 0, 50)
 	if a.has("h"):
@@ -236,6 +237,34 @@ func _ready() -> void:
 		var c: Comic = main.hud.comic
 		c.set_process(false)
 		for i in 10: c._process(0.05)
+	# fire=secs: a fire 6 m north of the player that long ago; brigade: with the fire brigade at work.
+	if a.has("fire"):
+		var p2 := Game.player
+		Medics.chance = 0.0; Brigade.odds = 0.0
+		for i in 12: Game.blaze.catch_fire(p2.x + randf_range(-3, 3), p2.y + randf_range(4, 9), p2.h, true)
+		RenderingServer.render_loop_enabled = false
+		if a.has("brigade"): print("engine: ", Game.brigade.call_out())
+		for i in int(float(a.fire) * 30.0):
+			Game.classic.health = 100.0
+			main.advance(1.0 / 30.0, Intent.parked())
+			if i % 10 == 0: await get_tree().process_frame
+			if a.has("brigade") and Game.brigade.teams and Game.brigade.teams[0].phase == "fight" and Game.brigade.teams[0].t > float(a.brigade): break
+		RenderingServer.render_loop_enabled = true
+		print("spots %d, plants %d" % [Game.blaze.spots.size(), Game.world.herbs.count()])
+		for m: Brigade.Hoses in Game.brigade.teams: print("engine: ", [m.phase, m.t, m.van.car.x if m.van else 0.0, m.van.car.y if m.van else 0.0, m.crew.map(func(u: Classic.Unit) -> Vector2: return Vector2(u.officer.x, u.officer.y)), m.aims])
+	# torch=secs: people beside the player that caught fire so long ago.
+	if a.has("torch"):
+		for i in 4:
+			var q := PedBody.new()
+			q.id = 20 + i * 7; q.shirt = i; q.size = Game.size; q.place(Game.player.x + i * 1.6 - 2.4, Game.player.y + 3.0, Game.player.h, i)
+			Game.classic._torch(q, Vector2.from_angle(PI / 2 + i - 1.5))
+		for i in int(float(a.torch) * 30.0):
+			Game.classic._update_torches(1.0 / 30.0); Game.classic._update_downed(1.0 / 30.0); Game.fx.update(1.0 / 30.0)
+			if i % 10 == 0: await get_tree().process_frame
+		var one: PedBody = (Game.classic.torches + Game.classic.downed)[0].ped
+		Game.player.stand(one.x + 1.6, one.y - 1.0, one.h, 1.0); main.snap_camera()
+		main.advance(0.02, Intent.parked()); main.snap_camera()
+		print("torches ", Game.classic.torches.map(func(m: Dictionary) -> Vector2: return Vector2(m.ped.x, m.ped.y)))
 	# fountain=secs: a broken hydrant beside the player, so many seconds later.
 	if a.has("fountain"):
 		Game.fx.fountains.burst(Game.player.x + 4.0, Game.player.y + 2.0, Game.player.h)

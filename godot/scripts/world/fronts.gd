@@ -17,7 +17,10 @@ var _wait := 0.0
 func _init(mats: Materials) -> void:
 	material = mats.wet(Materials.shader("front", { "class_colour": mats.class_colour("building") }))
 func fit(size: float) -> void: _size = size; _wait = 0.0
-func show_player(at: Vector3, on: bool) -> void: material.set_shader_parameter("you", Vector4(at.x, at.y, at.z, 2.6 if on else 0.0))
+## inside: how far in front of the camera nothing is drawn.
+func show_player(at: Vector3, on: bool, inside := 0.0) -> void:
+	material.set_shader_parameter("inside", inside)
+	material.set_shader_parameter("you", Vector4(at.x, at.y, at.z, 2.6 if on else 0.0))
 
 ## here: the tiles whose meshes are there; far(i): m from the view to tile i.
 func step(dt: float, map: OsmMap, here: Dictionary, far: Callable) -> void:

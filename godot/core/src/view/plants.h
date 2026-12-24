@@ -6,7 +6,7 @@
 
 namespace osmcore {
 
-enum PlantKind { LINDEN, PLANE, BIRCH, POPLAR, OAK, CHERRY, SPRUCE, PINE, SHRUB, PLANT_KINDS };
+enum PlantKind { LINDEN, PLANE, BIRCH, POPLAR, OAK, CHERRY, SPRUCE, PINE, SHRUB, BLOOM, FERN, TUFT, WILD, PLANT_KINDS };
 struct PlantMesh {
 	std::vector<float> pos, nrm, uv, col;      // y up; col: number of the twig, how far out in the crown, cell of the sheet (wood: 1), sway
 	std::vector<int> idx;

@@ -3,7 +3,8 @@ class_name Gamepad
 ## stick or button is used and hands back when the mouse or keyboard is.
 ##
 ## On foot: the left stick walks where it points (a full push or L3 runs), the right stick aims,
-##   A jumps, X or RT fires. Driving: left stick steers, RT accelerates, LT or B brakes and
+##   A jumps, X or RT fires. With a tilted camera the right stick turns and tilts that instead, and LT
+##   held looks where the camera does and walks sideways. Driving: left stick steers, RT accelerates, LT or B brakes and
 ##   reverses, A is the handbrake, X fires the tank's gun, LB / RB or the right stick turn the
 ##   turret. Always: Y enters, leaves and answers, D-pad up / down zoom, right changes the camera, left
 ##   opens the city map, Start opens the game menu (main.gd), B skips dialog on foot. In a vehicle R3 is the
@@ -18,8 +19,9 @@ var turret := 0.0
 var fire := false
 var pressed: Array[String] = []    # actions since the last read: use, jump, zoom_in, ...
 var view_turn := 0.0               # how far the camera is turned from north up
-var follow := false                # it turns with the player: the right stick turns both
-var look := 0.0                    # ... this way, -1 .. 1
+var orbit := false                 # it is tilted: the right stick turns it
+var look := 0.0                    # ... to the right, -1 .. 1
+var tip := 0.0                     # ... and up, toward the horizon
 var _device := -1
 var _was := {}
 
@@ -32,14 +34,20 @@ func _edge(b: JoyButton, action: String) -> void:
 	if now and not _was.get(b, false) and active: pressed.append(action)
 	_was[b] = now
 
+static func _firm(d: int) -> bool:
+	for a in [JOY_AXIS_LEFT_X, JOY_AXIS_LEFT_Y, JOY_AXIS_RIGHT_X, JOY_AXIS_RIGHT_Y, JOY_AXIS_TRIGGER_LEFT, JOY_AXIS_TRIGGER_RIGHT]: if absf(Input.get_joy_axis(d, a)) > 0.5: return true
+	return range(JOY_BUTTON_A, JOY_BUTTON_DPAD_RIGHT + 1).any(func(b: int) -> bool: return Input.is_joy_button_pressed(d, b))
+
 ## Whatever is pressed now was meant for something else.
 func hold() -> void: for b in range(JOY_BUTTON_A, JOY_BUTTON_DPAD_RIGHT + 1): _was[b] = true
 ## This frame's input, or null while no controller is in use.
 func read(p: PlayerBody) -> Intent:
-	pressed.clear(); fire = false; aim = Vector2.INF; turret = 0.0; look = 0.0
+	pressed.clear(); fire = false; aim = Vector2.INF; turret = 0.0; look = 0.0; tip = 0.0
 	var pads := Input.get_connected_joypads()
 	if pads.is_empty(): active = false; return null
 	if _device not in pads: _device = pads[0]
+	# Handhelds list more than one, and not all of them are the one in your hands: whichever is used counts.
+	if pads.size() > 1 and not _firm(_device): for d in pads: if d != _device and _firm(d): _device = d; _was.clear(); break
 	var l := Vector2(_axis(JOY_AXIS_LEFT_X), -_axis(JOY_AXIS_LEFT_Y))
 	var r := Vector2(_axis(JOY_AXIS_RIGHT_X), -_axis(JOY_AXIS_RIGHT_Y))
 	var gas := Input.get_joy_axis(_device, JOY_AXIS_TRIGGER_RIGHT)
@@ -57,11 +65,12 @@ func read(p: PlayerBody) -> Intent:
 	if not active or p == null: return null
 	var k := Intent.new()
 	var mag := minf(1.0, l.length())
+	if orbit: look = r.x; tip = r.y
 	if p.mode == PlayerBody.FOOT:
 		fire = _down(JOY_BUTTON_X) or gas > 0.5
 		k.run = mag > 0.85 or _down(JOY_BUTTON_LEFT_STICK)
-		if follow and r.length() > 0.35: look = r.x; k.face = view_turn + PI / 2.0; k.snap = true; k.move = l.rotated(view_turn)
-		elif r.length() > 0.35: k.face = r.angle() + view_turn; k.snap = true; k.move = l.rotated(view_turn)
+		if orbit and brk > 0.3: k.face = view_turn + PI / 2.0; k.snap = true; k.move = l.rotated(view_turn)
+		elif not orbit and r.length() > 0.35: k.face = r.angle() + view_turn; k.snap = true; k.move = l.rotated(view_turn)
 		elif mag > 0.0: k.face = l.angle() + view_turn; k.up = true
 		return k
 	if p.car.type == "heli":
@@ -69,7 +78,8 @@ func read(p: PlayerBody) -> Intent:
 		fire = _down(JOY_BUTTON_X)
 		k.move = l.rotated(view_turn)
 		k.lift = clampf(gas, 0.0, 1.0) - clampf(maxf(brk, float(_down(JOY_BUTTON_B))), 0.0, 1.0)
-		if follow and r.length() > 0.35: look = r.x; k.face = view_turn + PI / 2.0
+		if orbit:
+			if absf(r.x) > 0.1: k.face = view_turn + PI / 2.0
 		elif r.length() > 0.35: k.face = r.angle() + view_turn; aim = Vector2(p.x, p.y) + r.rotated(view_turn) * 30.0
 		return k
 	k.steer = -l.x
@@ -78,6 +88,6 @@ func read(p: PlayerBody) -> Intent:
 	elif brk > 0.05: k.down = true; k.gas_down = brk
 	k.brake = _down(JOY_BUTTON_A)
 	fire = _down(JOY_BUTTON_X)
-	if r.length() > 0.35: aim = Vector2(p.x, p.y) + r.rotated(view_turn) * 30.0
+	if r.length() > 0.35: aim = Vector2(p.x, p.y) + (Vector2(0, 1) if orbit else r).rotated(view_turn) * 30.0
 	else: turret = float(_down(JOY_BUTTON_LEFT_SHOULDER)) - float(_down(JOY_BUTTON_RIGHT_SHOULDER))
 	return k

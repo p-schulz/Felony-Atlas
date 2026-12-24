@@ -25,6 +25,8 @@ var brake := false
 var sinking := false               # the button that takes a helicopter down
 var tilt_on := false
 var view_turn := 0.0
+var turned := Vector2.ZERO         # how far a finger beside the buttons was dragged since the last look: turns and tilts the camera
+var _eye := -1
 var _knobs: Dictionary = {}
 var _finger := -1
 var _base := Vector2.ZERO
@@ -75,7 +77,7 @@ func _layout() -> void:
 	queue_redraw()
 
 func release() -> void:
-	_finger = -1; _off = Vector2.ZERO; firing = false; brake = false; sinking = false; turret = 0.0
+	_eye = -1; turned = Vector2.ZERO; _finger = -1; _off = Vector2.ZERO; firing = false; brake = false; sinking = false; turret = 0.0
 	for k: Knob in _knobs.values(): k.finger = -1
 	queue_redraw()
 func _notification(what: int) -> void:
@@ -83,6 +85,7 @@ func _notification(what: int) -> void:
 
 func _input(e: InputEvent) -> void:
 	if e is InputEventScreenTouch: _touch(e.index, e.position, e.pressed)
+	elif e is InputEventScreenDrag and e.index == _eye: turned += e.relative
 	elif e is InputEventScreenDrag and e.index == _finger:
 		_off = e.position - _base
 		if _off.length() > TRAVEL: _base += _off * (1.0 - TRAVEL / _off.length()); _off = e.position - _base     # the base follows the thumb
@@ -96,8 +99,11 @@ func _touch(i: int, at: Vector2, down: bool) -> void:
 			get_viewport().set_input_as_handled()
 			queue_redraw()
 			return
-		if _finger < 0 and at.x < size.x * 0.58: _finger = i; _base = at; _off = Vector2.ZERO
+		if at.x >= size.x * 0.58:
+			if _eye < 0: _eye = i
+		elif _finger < 0: _finger = i; _base = at; _off = Vector2.ZERO
 	else:
+		if i == _eye: _eye = -1
 		if i == _finger: _finger = -1; _off = Vector2.ZERO
 		for k: Knob in _knobs.values(): if k.finger == i: k.finger = -1; _press(k.name, false)
 	queue_redraw()

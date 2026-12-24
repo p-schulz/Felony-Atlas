@@ -434,7 +434,7 @@ The plan with the reasons is in [mechanics-plan.md](mechanics-plan.md); all of i
 - **Shop signs** (`shop_signs.gd`): a board over the windows with the name from OpenStreetMap, and a blade with a pictogram. 46 lines of business have their own
   fonts, colours and styles (board, light box, neon). The nearest 64 are lettered on one sheet; from 95 m on the pictogram has to do. A sign colours the light
   below it.
-- **Outlines** (Options > Picture, off by default): the object once more, slightly larger, black and inside out. Vehicles, people, animals, street furniture.
+- **Outlines** (Options > Picture, on by default): the object once more, slightly larger, black and inside out. Vehicles, people, animals, street furniture.
   Not houses, roads or trees (`outline*.gdshader`). Costs about one more pass for what it draws.
 - Generator options `curbstones` and `adverts` (on in the game, off in the comparison with the web edition; `bake-map.mjs --curbs 0 --adverts 0`).
   **Maps from before get kerbstones, edging and posters only when they are generated again.** Everything else works at once.
@@ -454,6 +454,40 @@ The plan with the reasons is in [mechanics-plan.md](mechanics-plan.md); all of i
   spouts 7 m high for 40 s, with mist, a puddle and a hiss (`fountains.gd`). It puts out burning vehicles beside it, and people make way.
   **Older maps have only the hydrants of OpenStreetMap until they are generated again;** those spout as well.
 
+## Undergrowth, fire that spreads, the fire brigade, setts
+
+- **Bushes, ferns, tall grass, wild flowers** (`core/src/view/greens.cpp`, `undergrowth.gd`): worked out from the ground meshes when a tile is loaded, so
+  nothing is stored and **worlds from before have them at once**. Parks get bushes in groups along the edges, each group with one colour of blossom; meadows
+  more grass and flowers; woods ferns. They keep off paths, stairs, seats, trees and street furniture. Bushes are drawn to 260 m, the small stuff to 95 m, half
+  of that on phones. Blossoms go in autumn and winter. The meshes are four more kinds in `plants.cpp`, the twigs four more cells in `tools/paint-leaves.py`.
+- Nothing there stops anybody. The player's vehicle flattens it until the next game; fire chars it, and trees.
+- **Fire spreads** (`blaze.gd`): cells of 1.5 m, from Molotovs, flamethrowers, explosions and burning wrecks to grass, bushes, trees, wooden things, vehicles
+  and house fronts, which it climbs. Paving stops it, rain and snow nearly do. What has burnt does not burn again; at most 44 places at a time (22 on
+  phones) and 150 per outbreak. House fronts only burn on the outside: the walls look the same afterwards.
+- Water: hydrants, the player's fire engine, and
+- **the fire brigade** (`brigade.gd`, built on `medics.gd`): after 7 s of fire an engine comes in 55 of 100 cases (`Brigade.odds`), once per fire and at most
+  once a minute. Three people with helmets and hoses put out what is within 60 m and drive home.
+- **Footpaths have their own paving**: arcs of small granite setts (`arcs` in `tools/paint/paint.cpp`, material `footpath`). `map_gd.cpp` picks it for
+  paved paths when a tile is loaded; the maps still say `path_paved`, as in the web edition.
+
+## Things on the street, people on fire, a camera you can tilt
+
+- **Things on the street** (`core/src/gen/street_objects.cpp`, generator option `street_objects`, `bake-map.mjs --objects 0`): post boxes (yellow, blue in the
+  US, red elsewhere), parcel lockers, machines for tickets, parking, cigarettes, drinks, snacks, coffee and dog bags, containers for glass, paper and clothes,
+  grit bins, charging stations, signposts, maps and notice boards, clocks, cash machines, taps, phone booths, emergency phones, flagpoles, concrete blocks,
+  poster cases, billboards, repair stands, ticket stampers. What is indoors, underground, upstairs or on a wall is left out. Clocks always say the same time.
+- Hardly anyone maps street cabinets, so there is one about every 130 m of street besides those on the map.
+- All of it can be run over: masses and what it takes are in `PROP_KINDS` (`core/src/world/loose.cpp`). The fronts are drawn by `tools/make-street.mjs`.
+- **Older maps have none of this until they are generated again.** The query to OpenStreetMap asks for more now.
+- **People who catch fire** (`Classic._torch`) scream and run wherever, for 5 s (`TORCH`), then fall as ragdolls and turn black (`PedBody.burnt`). At most twelve
+  at a time. A hit or a vehicle ends it earlier. Now and then they light the grass they fall on.
+- **The angle of the tilted camera** goes from 35 to 85 degrees (setting `pitch`, Options > Game > Camera angle): right stick up and down, a finger on the right half of the
+  screen, Page Up / Page Down, Alt + wheel. Left and right turn it, also in the tilted view that does not follow. The view that follows waits 1.6 s
+  before it swings back. In a tilted view the right stick no longer aims; LT held on foot does, straight ahead. From above it aims as before.
+- **Controllers on Android:** the touch buttons go when a controller is used and come back with a touch. Devices that list several
+  controllers: whichever is used counts. Hints name the button of the controller.
+- While the camera stands in a house, balconies and sills between it and the player are not drawn: the walls never were, from behind.
+
 ## Not verified: needs a real machine
 
 Everything so far ran in a container without a graphics card. In this order:
@@ -467,7 +501,8 @@ Everything so far ran in a container without a graphics card. In this order:
    Drive through a tunnel as well: does the picture stutter at the portal?
 2. **Balance of the open world:** what things pay and cost, how fast heat rises in a robbery, how often roadblocks come. Then the older ones: crash strength and spin, how far bodies fly, weapon damage, mission difficulty and time limits. All
    numbers are first guesses (`crash.gd`, `weapons.gd` `LIST`, `story.json`). Then mouse aim, turning circle, camera. The numbers equal the original; only a person can say more.
-3. **Gamepad:** `godot/scripts/player/gamepad.gd` was only checked for its logic.
+3. **Gamepad:** `godot/scripts/player/gamepad.gd` was only checked for its logic. **On Android** (handhelds such as the AYN Thor) as well: are sticks, triggers and
+   D-pad where they should be? Godot maps them, nobody has held one yet.
 4. **A phone:** install the APK, look at frame rate, memory, touch layout, the back button, the time to build a 600 m map.
 5. **Windows and macOS builds** were exported, never seen on a screen. CI starts the Windows one without a window. macOS builds are not notarised, so the first start needs a right click and Open.
 

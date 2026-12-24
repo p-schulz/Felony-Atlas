@@ -15,8 +15,9 @@ float grid(vec2 px) {
 	int a = int(px.x) & 3, b = int(px.y) & 3, x = a ^ b;
 	return (float(((x & 1) << 3) | ((b & 1) << 2) | (x & 2) | ((b & 2) >> 1)) + 0.5) / 16.0;
 }
+uniform float inside = 0.0;        // m: the camera stands in a house, whose walls are not drawn from behind; nor is what hangs on them
 void fragment() {
-	if (!IN_SHADOW_PASS && cut_away(v_pos, FRAGCOORD.xy, 2.6)) discard;
+	if (!IN_SHADOW_PASS && (cut_away(v_pos, FRAGCOORD.xy, 2.6) || -VERTEX.z < inside)) discard;
 	float dots = grid(FRAGCOORD.xy);
 	if (you.w > 0.0 && !IN_SHADOW_PASS) {
 		vec3 p = (VIEW_MATRIX * vec4(you.xyz, 1.0)).xyz;

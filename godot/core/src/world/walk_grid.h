@@ -22,7 +22,7 @@ struct MeshPart {
 	std::vector<float> pos, nrm, uv;
 	std::vector<uint32_t> idx, feat;       // feat: per vertex; a triangle's is its first vertex's
 };
-struct FeatureInfo { double under = NAN; bool passage = false; int prop = -1; uint8_t home = 0; };       // prop: index into PROP_KINDS; home: see Front
+struct FeatureInfo { double under = NAN; bool passage = false; int prop = -1; uint8_t home = 0, green = 0; };       // prop: index into PROP_KINDS; home: see Front, green: see Greens
 
 // What a vehicle can run over: lamp posts, sign posts, traffic lights, props. need: the speed it
 // takes. Props also have their box (yaw along the length, half length and width) and may take

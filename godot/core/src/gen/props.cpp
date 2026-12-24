@@ -474,6 +474,29 @@ struct Props {
 			}
 		}
 	}
+	// Cabinets of the power and telephone companies: hardly anyone maps them, every street has them.
+	void cabinets() {
+		for (const Edge &e : g.net.road.edges) {
+			if (e.pts.size() < 2) continue;
+			Stream r(double(e.way_ids[0]), 7, 47);
+			double acc = 0, next = 25 + r() * 90;
+			for (size_t k = 0; k + 1 < e.pts.size(); k++) {
+				const Pt &a = e.pts[k], &b = e.pts[k + 1];
+				const double L = jhypot(b.x - a.x, b.y - a.y);
+				if (L < 1e-6) continue;
+				const V2 t{ (b.x - a.x) / L, (b.y - a.y) / L };
+				while (next <= acc + L) {
+					const int side = r() < 0.5 ? 1 : -1;
+					const double id = std::floor(r() * 1e6);
+					const Walk &sw = side > 0 ? e.prof.left : e.prof.right;
+					const V2 n{ -t.y * side, t.x * side };
+					if (sw.has) place({ "street_cabinet", 1.4, 0.5, [=](Maker &m, C2 c, V2 u, V2 n, double h) { Barrier row; street_object(m.g, "street_cabinet", c.x, c.y, h, u, n, Tags(), m.f, id, row); }, {} }, at(at(C2{ a.x, a.y }, t, next - acc), n, (side > 0 ? e.prof.hwL : e.prof.hwR) + sw.width + 0.45), t, { -n.x, -n.y }, 0.1);
+					next += 90 + 80 * r();
+				}
+				acc += L;
+			}
+		}
+	}
 	void lots() {
 		const double cell = jmax(12, half / 80);
 		for (double gx = -half; gx < half && !stopped(); gx += cell) for (double gy = -half; gy < half; gy += cell) {
@@ -546,6 +569,7 @@ void emit_props(Gen &g, Places &places) {
 	p.paths();
 	p.curbs();
 	if (g.o.hydrants) p.hydrants();
+	if (g.o.street_objects) p.cabinets();
 	p.lots();
 	p.ground_decals();
 }

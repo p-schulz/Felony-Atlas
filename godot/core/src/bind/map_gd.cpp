@@ -1,5 +1,6 @@
 #include "map_gd.h"
 #include "../view/overhead.h"
+#include "../view/plants.h"
 #include <godot_cpp/core/class_db.hpp>
 #include <array>
 #include <algorithm>
@@ -111,7 +112,7 @@ void OsmMap::load_tile(int i, const PackedByteArray &glb) {
 	Tile t = decode(glb);
 	lock->lock();
 	Tile &o = tiles[size_t(i)];
-	o.meshes = t.meshes; o.poles = std::move(t.poles); o.pole_feature = std::move(t.pole_feature); o.fronts = std::move(t.fronts); o.ready = true;
+	o.meshes = t.meshes; o.poles = std::move(t.poles); o.pole_feature = std::move(t.pole_feature); o.fronts = std::move(t.fronts); o.greens = std::move(t.greens); o.ready = true;
 	lock->unlock();
 }
 Dictionary OsmMap::take_tile(int i) {
@@ -433,11 +434,24 @@ void OsmMap::find_overhead() {
 	overhead["solid"] = solid; overhead["wire"] = wire; overhead["metres"] = O.metres;
 	overhead["masts"] = int64_t(O.masts.size() / 4); overhead["arms"] = O.arms; overhead["spans"] = O.spans; overhead["walls"] = O.walls; overhead["bare"] = O.bare;
 }
+// Where no bush can stand: things, seats, trees, and the lines people walk along.
+void OsmMap::find_busy() {
+	busy.clear();
+	const auto put = [&](double x, double y) { busy.insert(Lawn::metre(x, y)); };
+	const auto line = [&](double ax, double ay, double bx, double by) { const int n = std::max(1, int(std::hypot(bx - ax, by - ay) / 0.7)); for (int i = 0; i <= n; i++) put(ax + (bx - ax) * i / n, ay + (by - ay) * i / n); };
+	const auto &T = json_objects["trees"].numbers();
+	for (size_t i = 0; i + 6 < T.size(); i += 7) put(T[i], T[i + 1]);
+	for (const Json &k : json_objects["knock"].items) put(k["x"].number(), k["y"].number());
+	for (const Json &s : json_objects["stairs"].items) { const auto &p = s["path"].items; for (size_t i = 0; i + 1 < p.size(); i++) line(p[i]["x"].number(), p[i]["y"].number(), p[i + 1]["x"].number(), p[i + 1]["y"].number()); }
+	for (const SeatSpot &s : d.graph.seats) put(s.x, s.y);
+	for (const WalkLink &w : d.graph.ped_links) for (size_t i = 0; i + 5 < w.pts.size(); i += 3) line(w.pts[i], w.pts[i + 1], w.pts[i + 3], w.pts[i + 4]);
+}
 void OsmMap::finish() {
 	if (!d.surveyed) { release(INFINITY); for (std::vector<float> *l : { &d.grid.top, &d.grid.low, &d.grid.block, &d.grid.over_low, &d.grid.over_top }) put_heights(*l); }
 	else { size_t k = 0; for (float &l : d.grid.low) if (l == INFINITY) l = k < deep.size() ? deep[k++] : 0; deep = {}; }
 	find_planters();
 	d.finish(json_objects, json_traffic);
+	find_busy();
 	find_overhead(); json_objects = Json(); json_traffic = Json();
 }
 void OsmMap::navigation(int band, int of) { const int n = d.nav.n; d.nav.rows(d.grid, int(int64_t(n) * band / of), int(int64_t(n) * (band + 1) / of)); }
@@ -474,6 +488,46 @@ int OsmMap::fronts(int i) {
 	for (int64_t k = 0; k < shop_signs.size(); k++) { const Dictionary s = shop_signs[k]; at.push_back(float(double(s["x"]))); at.push_back(-float(double(s["y"]))); }
 	lock->lock(); tickets[next_ticket] = { t.fronts, std::move(at) }; lock->unlock();
 	return next_ticket++;
+}
+Array OsmMap::greens(int i) const {
+	Array a;
+	ERR_FAIL_INDEX_V(i, int(tiles.size()), a);
+	const Greens &g = tiles[size_t(i)].greens;
+	size_t at = 0;
+	for (const Greens::Block &b : g.blocks) {
+		double H, R;
+		plant_size(b.kind, H, R);
+		PackedFloat32Array buf;
+		buf.resize(int64_t(b.count) * 20);
+		float *q = buf.ptrw();
+		for (int k = 0; k < b.count; k++, q += 20) {
+			const Sprout &s = g.list[at++];
+			const float r = s.R / float(R), t = s.H / float(H), c = std::cos(s.yaw), n = std::sin(s.yaw);
+			const float v[20] = { c * r, 0, n * r, s.x - b.x, 0, t, 0, s.h, -n * r, 0, c * r, b.y - s.y, 1, 1, 1, 1, s.n, b.kind / 16.f, 0, 0 };
+			std::copy(v, v + 20, q);
+		}
+		Dictionary o;
+		o["kind"] = b.kind; o["shape"] = b.shape; o["count"] = b.count; o["at"] = Vector3(b.x, 0, -b.y); o["buffer"] = buf;
+		a.push_back(o);
+	}
+	return a;
+}
+PackedFloat32Array OsmMap::plants_near(double x, double y, double r, bool bushes) const {
+	PackedFloat32Array out;
+	for (size_t t = 0; t < tiles.size(); t++) {
+		const Greens &g = tiles[t].greens;
+		if (g.list.empty()) continue;
+		for (double u = std::floor((x - r) / 2) * 2; u <= x + r; u += 2) for (double v = std::floor((y - r) / 2) * 2; v <= y + r; v += 2) {
+			const auto it = g.cells.find(Greens::cell(u + 0.5, v + 0.5));
+			if (it == g.cells.end()) continue;
+			for (int k : it->second) {
+				const Sprout &s = g.list[size_t(k)];
+				if (bushes && s.kind > BLOOM || std::hypot(s.x - x, s.y - y) > r) continue;
+				for (float q : { float(t), float(s.block), float(s.index), float(s.kind), s.x, s.y, s.h, s.H, s.R }) out.push_back(q);
+			}
+		}
+	}
+	return out;
 }
 Ref<ArrayMesh> OsmMap::build_fronts(int ticket, double size) {
 	lock->lock();
@@ -533,6 +587,15 @@ OsmMap::Tile OsmMap::decode(const PackedByteArray &glb) const {
 			if (k > 0 && k < 1 && std::hypot(a[0] + dx * k - s[0], a[2] + dz * k - s[1]) < 0.8f) { shops.insert(p.feat[p.idx[t]]); break; }
 		}
 	}
+	if (!verge.empty()) {
+		const Lawn lawn{ verge, verge_n, d.grid.half, busy };
+		std::unordered_set<int64_t> seen;
+		for (const MeshPart &p : parts) if (p.group == "landcover" && p.feat.size() * 3 == p.pos.size()) for (uint32_t t = 0; t + 2 < p.idx.size(); t += 3) {
+			const uint32_t f = p.feat[p.idx[t]];
+			if (f < d.features.size() && d.features[f].green) sprout(p, t, Green(d.features[f].green), lawn, seen, T.greens);
+		}
+		T.greens.sort();
+	}
 	T.fronts = std::make_shared<Fronts>();
 	// What is in the way of balconies.
 	for (const MeshPart &p : parts) {
@@ -574,7 +637,8 @@ OsmMap::Tile OsmMap::decode(const PackedByteArray &glb) const {
 				const MeshPart &p = *pp;
 				const size_t n = p.pos.size() / 3;
 				Look l;
-				auto li = looks.find(p.material);
+				// A path across a square of the same pavers would not be seen: it has setts of its own.
+				auto li = looks.find(p.group == "path" && p.material == "path_paved" ? "footpath" : p.material);
 				if (li == looks.end()) li = looks.find("road");
 				if (li != looks.end()) l = li->second;
 				const auto gi = groups.find(p.group);
@@ -1008,6 +1072,9 @@ void OsmMap::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("take_tile", "index"), &OsmMap::take_tile);
 	ClassDB::bind_method(D_METHOD("fronts", "index"), &OsmMap::fronts);
 	ClassDB::bind_method(D_METHOD("build_fronts", "ticket", "size"), &OsmMap::build_fronts);
+	ClassDB::bind_method(D_METHOD("greens", "index"), &OsmMap::greens);
+	ClassDB::bind_method(D_METHOD("plants_near", "x", "y", "r", "bushes"), &OsmMap::plants_near);
+	ClassDB::bind_method(D_METHOD("lawn", "x", "y"), &OsmMap::lawn);
 	ClassDB::bind_method(D_METHOD("balconies"), &OsmMap::balconies);
 	ClassDB::bind_method(D_METHOD("load_json", "json", "traffic"), &OsmMap::load_json);
 	ClassDB::bind_method(D_METHOD("finish"), &OsmMap::finish);

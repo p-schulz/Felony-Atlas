@@ -264,6 +264,8 @@ void kerb(MeshSet &ms, const Pts &edge, double hc, int side, int f, double foot 
 void edging(MeshSet &ms, const Pts &edge, int side, int f, bool closed = false);
 void hydrant(MeshSet &ms, const char *group, double x, double y, double h, int f);
 void poster(MeshSet &ms, const char *group, const char *mat, double x, double y, V2 n, double W, double z0, double z1, int f, int at = 0);
+const char *street_object_kind(const Tags &t);       // street_objects.cpp; null: none
+double street_object(Gen &g, std::string_view kind, double x, double y, double h, V2 u, V2 n, const Tags &t, int f, double id, Barrier &row);
 void billboard(Gen &g, double x, double y, V2 n, double W, double z0, int f, int at = 0);
 double cover_z(std::string_view cls);           // draw order of a land cover or land use class, 0 if none
 double use_z(std::string_view cls);
