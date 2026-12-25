@@ -113,7 +113,8 @@ float lattice(vec2 q, int what) {
 	if (what == 0) { a = wires(q.x + q.y, 0.085, 0.011); b = wires(q.x - q.y, 0.085, 0.011); }
 	else if (what == 1) { a = wires(q.x, 0.05, 0.009); b = wires(q.y, 0.2, 0.016); }
 	else if (what == 2) { a = wires(q.x, 0.12, 0.022); b = 0.0; }
-	else { a = wires(q.x, 0.12, 0.009); b = wires(q.y, 0.12, 0.009); }
+	else if (what == 3) { a = wires(q.x, 0.12, 0.009); b = wires(q.y, 0.12, 0.009); }
+	else { a = 0.72; b = wires(q.y, 0.5, 0.05); }                       // dust sheets of a scaffold
 	return 1.0 - (1.0 - a) * (1.0 - b);
 }
 #endif

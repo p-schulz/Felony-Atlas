@@ -178,7 +178,7 @@ std::string objects_json(const Gen &g, const std::vector<std::vector<float>> &po
 	w.close(']').key("lamps").floats(O.lamps).key("neon").floats(O.neon).key("trees").floats(O.trees).key("parked").open('[');
 	for (const ParkedCar &c : O.parked) w.open('{').kn("x", c.x).kn("y", c.y).kn("h", c.h).kn("yaw", c.yaw).kt("type", c.van ? "van" : "car").kn("L", c.L).kn("W", c.W).kn("H", c.H).kn("color", c.colour).close('}');
 	w.close(']').key("stairs").open('[');
-	for (const RoofPath &s : O.stairs) w.open('{').key("path").points(s.path).kn("top", s.top).close('}');
+	for (const RoofPath &s : O.stairs) { w.open('{'); if (!s.kind.empty()) w.kt("kind", s.kind); w.key("path").points(s.path).kn("top", s.top).close('}'); }
 	w.close(']').key("roof_links").open('[');
 	for (const RoofPath &s : O.roof_links) w.open('{').kt("kind", s.kind).key("path").points(s.path).close('}');
 	w.close(']');

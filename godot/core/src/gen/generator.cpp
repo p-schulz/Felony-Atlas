@@ -978,6 +978,7 @@ struct Main {
 		// Land use around each road decides its asphalt and sidewalk paving.
 		parse_areas(net, g.covers, g.uses);
 		if (o.works) airport_covers(net, g.covers);
+		if (o.sites) for (Cover &c : g.covers) if (c.osm.tags && Str((*c.osm.tags)["landuse"]).in({ "construction", "brownfield", "landfill", "quarry" })) c.cls = "site";
 		for (Edge &e : road.edges) {
 			const PtS mid = point_at(e.pts, e.cum, e.L / 2);
 			e.district = g.uses.empty() ? "" : district_of(land_use(g.uses, mid.x, mid.y));
@@ -1048,6 +1049,7 @@ struct Main {
 		case 4:
 		if (o.subways && o.ground) { Places pl(g); emit_wells(g, pl, top); }
 		if (o.works) { Places pl(g); emit_works(g, pl, top); emit_airport(g, pl, top); }
+		if (o.sites) { Places pl(g); emit_sites(g, pl, top); }
 		if (stopped()) return true;
 		if (o.landcover || o.trees || o.furniture || o.landuse || o.props || o.parked_vehicles) emit_landscape(g, top);
 		g.out.neon.insert(g.out.neon.begin(), neon.begin(), neon.end());

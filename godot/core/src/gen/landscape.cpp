@@ -24,7 +24,7 @@ namespace {
 struct Look { const char *cls, *group, *mat; double z, trees = 0, shrubs = 0; bool lines = false; };
 const Look COVER[] = {
 	{ "farmland", "landcover", "farmland", 1 }, { "grass", "landcover", "grass", 2 }, { "park", "landcover", "grass", 2, 26 }, { "wood", "landcover", "forest_floor", 3, 6.5 },
-	{ "scrub", "landcover", "forest_floor", 3, 0, 4.5 }, { "sand", "landcover", "sand", 4 }, { "pitch", "landcover", "pitch", 5, 0, 0, true }, { "playground", "landcover", "playground", 5 },
+	{ "scrub", "landcover", "forest_floor", 3, 0, 4.5 }, { "site", "landcover", "path_unpaved", 1.2 }, { "sand", "landcover", "sand", 4 }, { "pitch", "landcover", "pitch", 5, 0, 0, true }, { "playground", "landcover", "playground", 5 },
 	{ "parking", "parking_lot", "road", 6 }, { "water", "water", "water", 7 }, { "sea", "water", "sea", 7 },
 	{ "airfield", "landcover", "grass", 0.8 }, { "apron", "parking_lot", "apron", 8 }, { "taxiway", "parking_lot", "taxiway", 9 }, { "runway", "parking_lot", "runway", 10 },      // airport.cpp
 };

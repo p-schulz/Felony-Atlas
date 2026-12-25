@@ -684,4 +684,16 @@ void emit_works(Gen &g, Places &pl, const HeightFn &surface) {
 	for (const Hall &H : g.halls) { s.hall(H); if (stopped()) return; }
 	for (const Cover *c : yards) s.container_yard(*c, stacks);
 }
+
+void tower_crane(Gen &g, Places &pl, const HeightFn &surface, double x, double y, double h, double H, V2 u, int f) { Site{ g, pl, surface }.tower_crane(x, y, h, H, u, f); }
+void site_container(Gen &g, double x, double y, V2 u, double L, double z0, int f, double dice) {
+	const Kit k{ g.ms, "building", f }, p{ g.ms, "pole", f };
+	const char *c = dice < 0.5 ? "steel_white" : dice < 0.75 ? "container_blue" : "container_grey";
+	k.box(c, x, y, u, L, 2.44, z0, z0 + 2.55);
+	const V2 n{ -u.y, u.x };
+	for (int s : { -1, 1 }) {                       // windows and a door
+		auto on = [&](double a) { return pt(x + u.x * a + n.x * s * 1.24, y + u.y * a + n.y * s * 1.24); };
+		p.box("glass_dim", on(-1.4).x, on(-1.4).y, u, 1.3, 0.06, z0 + 1.0, z0 + 2.0); p.box("steel", on(1.6).x, on(1.6).y, u, 0.95, 0.06, z0 + 0.1, z0 + 2.15);
+	}
+}
 } // namespace osmcore::gen

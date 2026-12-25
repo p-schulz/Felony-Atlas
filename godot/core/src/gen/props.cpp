@@ -311,6 +311,28 @@ Item planks(Stream &r) {
 		for (int i = 0; i < k; i++) m.box("prop", i % 2 ? "pallet" : "bench_wood", at(at(c, u, 0.06 * ((i * 5) % 3 - 1)), n, 0.03 * ((i * 7) % 3 - 1)), u, 3.0, 0.7, h + 0.1 + i * 0.07, h + 0.165 + i * 0.07);
 	}, {} };
 }
+Item bricks(Stream &r) {
+	const int k = 2 + r.below(3);
+	return { "bricks", 1.2, 0.95, [=](Maker &m, C2 c, V2 u, V2 n, double h) {
+		m.box("prop", "pallet", c, u, 1.2, 0.8, h, h + 0.14);
+		for (int i = 0; i < k; i++) m.box("prop", "chimney", at(at(c, u, i % 2 * 0.02), n, i % 2 * -0.02), u, 1.06 - 0.02 * i, 0.72, h + 0.14 + i * 0.24, h + 0.375 + i * 0.24);
+	}, {} };
+}
+Item mixer(Stream &r) {                         // for concrete, orange, on two wheels
+	const char *col = r() < 0.6 ? "paint_orange" : "paint_yellow";
+	return { "mixer", 1.3, 0.9, [=](Maker &m, C2 c, V2 u, V2 n, double h) {
+		for (int s : { -1, 1 }) { m.box("prop", "steel", at(at(c, u, 0.1), n, s * 0.36), u, 1.0, 0.05, h + 0.25, h + 0.31); m.box("prop", "steel", at(at(c, u, 0.1), n, s * 0.36), u, 0.06, 0.06, h + 0.05, h + 0.95); m.box("prop", "rubber", at(at(c, u, -0.35), n, s * 0.42), u, 0.42, 0.09, h, h + 0.42); m.box("prop", "steel", at(at(c, u, 0.55), n, s * 0.3), u, 0.05, 0.05, h, h + 0.3); }
+		m.cyl("prop", col, at(c, u, 0.1), 0.2, h + 0.42, h + 0.66, 10, 0.4); m.cyl("prop", col, at(c, u, 0.1), 0.4, h + 0.66, h + 0.98, 10); m.cyl("prop", col, at(c, u, 0.1), 0.4, h + 0.98, h + 1.3, 10, 0.22);
+		m.cyl("prop", "soot", at(c, u, 0.1), 0.19, h + 1.27, h + 1.305, 10); m.box("prop", "steel_blue", at(c, u, -0.42), u, 0.3, 0.4, h + 0.45, h + 0.85);
+	}, {} };
+}
+Item toilet(Stream &r) {
+	const char *col = r() < 0.6 ? "paint_blue" : "paint_green";
+	return { "toilet", 1.15, 1.15, [=](Maker &m, C2 c, V2 u, V2 n, double h) {
+		m.box("prop", "steel", c, u, 1.12, 1.12, h, h + 0.12); m.box("prop", col, c, u, 1.06, 1.06, h + 0.12, h + 2.1); m.box("prop", "steel_white", c, u, 1.14, 1.14, h + 2.1, h + 2.2);
+		m.box("prop", "steel_white", at(c, n, 0.53), u, 0.72, 0.04, h + 0.18, h + 1.98); m.box("prop", col, at(c, n, 0.555), u, 0.6, 0.03, h + 0.3, h + 1.7); m.box("prop", "paint_red", at(at(c, n, 0.565), u, 0.24), u, 0.08, 0.04, h + 1.0, h + 1.08);
+	}, {} };
+}
 Item wreck(Stream &r) {                         // a car that goes nowhere: on blocks, without wheels and glass
 	const char *col = r() < 0.5 ? "barrel_rust" : r() < 0.5 ? "car_paint_2" : "car_paint_5";
 	return { "wreck", 4.3, 1.8, [=](Maker &m, C2 c, V2 u, V2 n, double h) {
@@ -685,6 +707,18 @@ struct Props {
 };
 
 } // namespace
+
+void put_things(Gen &g, Places &pl, const std::vector<Thing> &list) {
+	if (list.empty() || !g.o.props) return;
+	Props p(g, pl);
+	for (const Thing &t : list) {
+		Stream r(mround(t.x * 10), mround(t.y * 10), 71);
+		const std::string_view k(t.kind);
+		const V2 u{ fd::cos(t.yaw), fd::sin(t.yaw) };
+		const Item item = k == "cable_drum" ? cable_drum(r) : k == "skip" ? skip(r) : k == "gas_bottles" ? gas_bottles(r) : k == "planks" ? planks(r) : k == "bricks" ? bricks(r) : k == "mixer" ? mixer(r) : k == "toilet" ? toilet(r) : p.make(t.kind, r);
+		p.place(item, { t.x, t.y }, u, { -u.y, u.x });
+	}
+}
 
 void emit_props(Gen &g, Places &places) {
 	Props p(g, places);

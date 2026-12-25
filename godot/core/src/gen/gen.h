@@ -92,6 +92,7 @@ struct Gen {
 	Objects out;
 	std::vector<Cover> covers, uses, urban;
 	std::vector<Pts> stair_footprints;
+	std::deque<Footprint> shells;               // houses the map does not have yet (sites.cpp)
 	std::deque<Pts> work_footprints;            // likewise, of what works.cpp and airport.cpp put up
 	std::vector<Hall> halls;
 	// Moves a point off the carriageway; false: no room beside the road.
@@ -295,6 +296,17 @@ void bike_mesh(MeshSet &ms, double x, double y, double yaw, double h, int colour
 void emit_landscape(Gen &g, const HeightFn &surface);
 const char *work_kind(const Tags &t);           // works.cpp: chimney, silo ...; null: a house or nothing
 void emit_works(Gen &g, Places &pl, const HeightFn &surface);
+void tower_crane(Gen &g, Places &pl, const HeightFn &surface, double x, double y, double h, double H, V2 u, int f);
+void site_container(Gen &g, double x, double y, V2 u, double L, double z0, int f, double dice);
+struct Thing { const char *kind; double x, y, yaw; };
+void put_things(Gen &g, Places &pl, const std::vector<Thing> &list);      // props.cpp: those that have room there
+struct StairPlan;
+bool is_shell(const Tags &t);                   // sites.cpp
+std::deque<Footprint> plan_shells(const Gen &g, const std::function<bool(const Pt &)> &taken);
+double emit_shell(Gen &g, const Footprint &fp, const HeightFn &ground, int &f);
+void dress_scaffold(Gen &g, const StairPlan &plan, const HeightFn &foot, int f);
+void wrap_scaffold(Gen &g, const Pts &ring, double top, const HeightFn &foot, int f, double id, const std::function<bool(const Pt &)> &free);
+void emit_sites(Gen &g, Places &pl, const HeightFn &surface);
 void airport_covers(const Net &net, std::vector<Cover> &covers);      // airport.cpp
 void emit_airport(Gen &g, Places &pl, const HeightFn &surface);
 void control_tower(Gen &g, Places &pl, double x, double y, double h, double H, double r, int f);

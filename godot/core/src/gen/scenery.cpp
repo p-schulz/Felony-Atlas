@@ -327,7 +327,7 @@ void emit_fence(Gen &g, Places &pl, const HeightFn &surface, const Pts &line, co
 	Scene s{ g, pl, surface };
 	const Str k = t["fence_type"], m = t["material"];
 	const int dice = int(hash2(id, 21) * 100);
-	const Scene::Kind kind = k.in({ "chain_link", "wire", "electric", "barbed_wire" }) ? Scene::Chain : k.in({ "railing", "metal", "pole", "bars", "handrail" }) || m == "metal" ? Scene::Railing :
+	const Scene::Kind kind = k == "site" ? Scene::Rods : k.in({ "chain_link", "wire", "electric", "barbed_wire" }) ? Scene::Chain : k.in({ "railing", "metal", "pole", "bars", "handrail" }) || m == "metal" ? Scene::Railing :
 		k.in({ "wood", "split_rail", "slatted", "plastic" }) || m == "wood" ? Scene::Planks : dice < 45 ? Scene::Rods : dice < 75 ? Scene::Chain : Scene::Railing;
 	const double H = parse_length(t["height"]).value_or(kind == Scene::Railing ? 1.2 : kind == Scene::Planks ? 1.4 : dice % 2 ? 1.6 : 2.0);
 	s.fence(line, kind, std::clamp(H, 0.7, 5.), [&](const Pt &q) { for (const V2 &o : gates) if (jhypot(o.x - q.x, o.y - q.y) < 1.4) return true; return false; });

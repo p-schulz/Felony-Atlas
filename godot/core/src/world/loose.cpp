@@ -30,6 +30,8 @@ const PropKind PROP_KINDS[] = {
 	// the yards of gen/props.cpp
 	{ "prop:tyres", 36, 0, 0, PROP_UNITS, 4 }, { "prop:cable_drum", 90, 0, 9, PROP_PLAIN, 0 }, { "prop:skip", 700, 4, 0, PROP_PLAIN, 2 }, { "prop:junk", 40, 0, 6, PROP_BOARDS, 0 }, { "prop:gas_bottles", 55, 0, 0, PROP_UNITS, 1 },
 	{ "prop:wreck", 800, 2, 0, PROP_PLAIN, 2 }, { "prop:planks", 120, 0, 7, PROP_BOARDS, 0 },
+	// gen/sites.cpp
+	{ "prop:bricks", 380, 1.5, 8, PROP_BOARDS, 2 }, { "prop:mixer", 120, 1, 0, PROP_PLAIN, 2 }, { "prop:toilet", 90, 0, 0, PROP_PLAIN, 4 },
 };
 int prop_kind(const std::string &f) {
 	int i = 0;

@@ -107,7 +107,7 @@ box(-228, 58, 88, 26, { building: 'office', height: '14', 'roof:shape': 'flat' }
 box(134, 14, 90, 30, { building: 'public', amenity: 'police', name: 'Polizeirevier Mitte', height: '13', 'roof:shape': 'flat' });
 box(134, 56, 90, 28, { building: 'fire_station', amenity: 'fire_station', name: 'Feuerwache 1', height: '10', 'roof:shape': 'flat' });
 box(134, -52, 40, 40, { building: 'office', name: 'Kontor Ost', height: '46', 'roof:shape': 'flat' });
-box(184, -52, 40, 40, { building: 'office', height: '32', 'roof:shape': 'flat' });
+box(180, -56, 50, 48, { landuse: 'construction', name: 'Kontor Ost II' });
 box(134, -88, 90, 26, { amenity: 'parking', surface: 'asphalt' });
 way([[120, -75], [134, -75], [224, -75], [240, -75]], { highway: 'service', service: 'parking_aisle' });
 for (const x of X) for (const y of [-150, -60, 60, 150]) if (x) for (const s of [-1, 1]) node(x + s * 6.5, y + s * 9, s < 0 ? { highway: 'street_lamp' } : { natural: 'tree', leaf_type: 'broadleaved', height: '7' });

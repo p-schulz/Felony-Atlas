@@ -8,7 +8,7 @@ namespace osmcore::gen {
 struct StairPlaces {
 	struct Way { double n, w; };                // half width of the carriageway, and with the sidewalks
 	struct Solid { Pts outer; double top; const Footprint *fp; };
-	struct Cand { Pts outer; double top, parapet; const Footprint *fp; int f; std::vector<Spot> units; };
+	struct Cand { Pts outer; double top, parapet; const Footprint *fp; int f; std::vector<Spot> units; bool scaffold = false; };
 	double half = 0;
 	Buckets<const Footprint *> footprints{ 25 };
 	SegmentGrid<Way> ways{ 30 };
@@ -714,15 +714,33 @@ void emit_buildings(Gen &g, const HeightFn &ground_at) {
 	Pts parts;
 	for (const Footprint &fp : net.footprints) if (fp.part) { Pt c; for (const Pt &q : fp.outer) { c.x += q.x / double(fp.outer.size()); c.y += q.y / double(fp.outer.size()); } parts.push_back(c); }
 	std::vector<House> houses;
+	std::vector<const Footprint *> shells;
 	for (const Footprint &fp : net.footprints) {
 		bool replaced = false;
 		if (!fp.part) for (const Pt &c : parts) if (inside_ring(c, fp.outer)) { replaced = true; break; }
 		if (g.o.works && work_kind(*fp.tags)) replaced = true;      // works.cpp and airport.cpp put it up
+		if (g.o.sites && is_shell(*fp.tags)) { if (!replaced) shells.push_back(&fp); replaced = true; }
 		if (!replaced) houses.push_back(shape_house(g, fp, ground_at));
 		if (stopped()) return;
 	}
 	if (g.o.joined_buildings) lay_masonry(g, houses);
 	for (const House &H : houses) { emit_one(g, H, ground_at); if (stopped()) return; }
+	if (!g.o.sites) return;
+	StairPlaces *S = g.stairs.get();
+	if (S) {
+		g.shells = plan_shells(g, [&](const Pt &p) { return S->in_other(p, nullptr) || S->near_road(p, true); });
+		for (const Footprint &fp : g.shells) { S->footprints.add(bounds(fp.outer), &fp); g.work_footprints.push_back(fp.outer); shells.push_back(&fp); }
+	}
+	for (const Footprint *fp : shells) {
+		if (fp->outer.size() < 3 || std::fabs(polygon_area(fp->outer)) < 20) continue;
+		int f;
+		const double top = emit_shell(g, *fp, ground_at, f);
+		if (!S) continue;
+		Pts outer = fp->outer;
+		if (!(polygon_area(outer) >= 0)) std::reverse(outer.begin(), outer.end());
+		S->solids.push_back({ outer, top, fp });
+		if (fp->holes.empty()) S->cand.push_back({ outer, top, 0, fp, f, {}, true });
+	}
 }
 
 // Billboards on the walls and the edges of flat roofs that look at a street, where no stairs are.
@@ -808,9 +826,12 @@ void emit_roof_stairs(Gen &g, const HeightFn &ground_at, const HeightFn &foot_at
 			if (!plan_stairs(c.outer, c.top, c.parapet, ask, plan)) continue;
 		}
 		emit_stairs(g.ms.get("stairs", "stair_steel"), plan, foot_at, c.f);
+		// Shells always have a scaffold, one house in twelve is being painted.
+		const bool scaffold = g.o.sites && (c.scaffold || (c.top - plan.base < 22 && hash(double(c.fp->osm.id) * 17 + 3) < 0.085));
+		if (scaffold) dress_scaffold(g, plan, foot_at, c.f);
 		const Pts path = stair_path(plan);
 		for (size_t i = 0; i + 1 < path.size(); i++) for (double t = 0; t <= 1; t += 0.25) S->mark(pt(path[i].x + (path[i + 1].x - path[i].x) * t, path[i].y + (path[i + 1].y - path[i].y) * t));
-		g.out.stairs.push_back({ "", path, c.top });
+		g.out.stairs.push_back({ scaffold ? "scaffold" : "", path, c.top });
 		// Their outlines keep trees, props and parked cars away.
 		for (const Flight &F : plan.flights) {
 			const Pt &a = F.from, &b = F.to;
@@ -818,6 +839,7 @@ void emit_roof_stairs(Gen &g, const HeightFn &ground_at, const HeightFn &foot_at
 			g.stair_footprints.push_back({ pt(a.x + nx, a.y + ny), pt(b.x + nx, b.y + ny), pt(b.x - nx, b.y - ny), pt(a.x - nx, a.y - ny) });
 		}
 		for (const Landing &l : plan.landings) g.stair_footprints.push_back(landing_poly(l));
+		if (c.scaffold) wrap_scaffold(g, c.outer, c.top, foot_at, c.f, double(c.fp->osm.id), [&](const Pt &p) { return std::fabs(p.x) < S->half - 3 && std::fabs(p.y) < S->half - 3 && !S->in_other(p, c.fp) && !S->near_road(p, true) && !S->near_stairs(p); });
 	}
 	if (S->roofs.empty()) return;
 	Buckets<const StairPlaces::Solid *> solids(20);

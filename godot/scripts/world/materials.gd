@@ -11,7 +11,7 @@ const MORE := {
 	"runway": ["road", [0.62, 0.64, 0.68]], "taxiway": ["road", [0.8, 0.8, 0.82]], "apron": ["road_industrial", [1.5, 1.5, 1.48]], "marking_rubber": ["marking_yellow", [0.012, 0.012, 0.013]],
 	"hall_white": ["pole_metal", [0.6, 0.6, 0.58], 0.55, 0.1], "hall_grey": ["pole_metal", [0.3, 0.32, 0.34], 0.5, 0.2], "hall_blue": ["pole_metal", [0.13, 0.22, 0.33], 0.5, 0.2],
 	"concrete": ["soot", [0.36, 0.35, 0.33], 0.9], "steel": ["pole_metal", [0.09, 0.1, 0.11]], "steel_light": ["pole_metal", [0.36, 0.38, 0.4], 0.45, 0.4], "steel_white": ["pole_metal", [0.68, 0.69, 0.69], 0.5, 0.1], "steel_blue": ["pole_metal", [0.1, 0.2, 0.3], 0.5, 0.3],
-	"plane_white": ["pole_metal", [0.78, 0.79, 0.8], 0.22, 0.05], "rubber": ["soot", [0.02, 0.02, 0.022], 0.9], "roof_sheet": ["pole_metal", [0.08, 0.16, 0.13], 0.6, 0.2],
+	"heap_sand": ["soot", [0.47, 0.34, 0.17], 0.95], "heap_earth": ["soot", [0.15, 0.1, 0.065], 0.95], "scaffold_net": ["net", [0.03, 0.17, 0.09]], "plane_white": ["pole_metal", [0.78, 0.79, 0.8], 0.22, 0.05], "rubber": ["soot", [0.02, 0.02, 0.022], 0.9], "roof_sheet": ["pole_metal", [0.08, 0.16, 0.13], 0.6, 0.2],
 	"paint_white": ["pole_metal", [0.72, 0.72, 0.7], 0.55, 0.0], "paint_red": ["pole_metal", [0.5, 0.028, 0.02], 0.5, 0.0], "paint_yellow": ["pole_metal", [0.72, 0.36, 0.015], 0.5, 0.0], "paint_blue": ["pole_metal", [0.02, 0.09, 0.32], 0.45, 0.0],
 	"paint_black": ["pole_metal", [0.015, 0.016, 0.02], 0.5, 0.0], "paint_green": ["pole_metal", [0.02, 0.22, 0.1], 0.5, 0.0], "paint_orange": ["pole_metal", [0.75, 0.16, 0.01], 0.5, 0.0], "paint_purple": ["pole_metal", [0.14, 0.03, 0.26], 0.5, 0.0],
 	"road_motorway": ["road", [1.0, 1.0, 0.98], 0.9], "road_concrete": ["road", [1.0, 1.0, 0.98], 0.9], "road_shoulder": ["road", [1.25, 1.27, 1.32]], "road_country": ["road", [1.5, 1.5, 1.52]],
@@ -87,6 +87,7 @@ func _init() -> void:
 		if from.size() > 3: m.metal = from[3]
 		if from.size() > 5: m.emit_day = from[4]; m.emit_night = from[5]
 		if from.size() > 6: m.emit_color = from[6]
+		if k == "scaffold_net": m.layer = 4
 		mats[k] = m
 		if P.has(from[0]):
 			P[k] = P[from[0]].duplicate(true)
