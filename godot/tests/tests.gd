@@ -28,7 +28,7 @@ func _ready() -> void:
 	main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	main.set_process(false)
-	for t: String in ["live"] if only == "live" else ["packages", "textures", "daylight", "weather", "drive", "small", "start", "enter", "jobs", "combat", "medics", "police", "search", "duty", "beat", "stream", "finds", "tank", "heli", "water", "poles", "props", "bikes", "places", "trade", "rules", "rails", "news", "money", "extras", "streets", "power", "load", "below", "tunnels", "santa", "race", "feats", "plants", "fire", "fronts", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "editor", "traffic", "input", "look", "choices", "signs", "works", "size", "ui", "film", "worlds", "sound", "maker"]:
+	for t: String in ["live"] if only == "live" else ["packages", "textures", "daylight", "weather", "drive", "small", "start", "enter", "jobs", "combat", "medics", "police", "search", "duty", "beat", "stream", "finds", "tank", "heli", "water", "poles", "props", "bikes", "places", "trade", "rules", "rails", "news", "money", "extras", "streets", "power", "load", "below", "indoors", "tunnels", "santa", "race", "feats", "plants", "fire", "fronts", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "editor", "traffic", "input", "look", "choices", "signs", "works", "size", "ui", "film", "worlds", "sound", "maker"]:
 		if only and t not in only.split(",") and t != "start": continue
 		var t0 := Time.get_ticks_msec()
 		var f := failed
@@ -1361,11 +1361,66 @@ func t_trade() -> void:
 	ok(Game.story.rep[f] == rep - 1 and t._group.all(func(u: Classic.Unit) -> bool: return u.side_of == f), "and do not forgive", [Game.story.rep[f], rep])
 	t.clear(); k.heat = 0.0
 ## Garages, shops and safe houses.
+func t_indoors() -> void:
+	await fresh()
+	var p := Game.player
+	var u := Game.indoors
+	var k := Game.classic
+	Settings.values.interiors = true
+	# Every kind of house: all rooms connected, one place where one is served.
+	Rooms.open()
+	var shut: Array[String] = []
+	for name: String in Rooms.data.houses:
+		for salt in 6:
+			var h := House.make(name, Vector2.ZERO, salt * 1.1, salt)
+			if h.desk().is_empty() or h.links.size() != h.rooms.size() - 1: shut.append("%s %d" % [name, salt])
+			for r in h.rooms.size(): if h.spot(r) == Vector2.INF and r == 0: shut.append("%s %d entrance" % [name, salt])
+	ok(shut.is_empty(), "houses to walk through", shut)
+	ok(Places.KINDS.keys().all(func(q: String) -> bool: return q in ["fuel", "race", "garage"] or not Indoors.HOUSES.has(q) or Rooms.data.houses.has(Indoors.HOUSES[q])), "every door has its house")
+	var q := Game.places.nearest("food")
+	Game.world.hour = 12.0; Game.money = 500; k.health = 40.0
+	p.stand(q.x, q.y, q.h, 0.0); run(0.1)
+	ok(Game.places.use() and u.on() and p.h < Below.EDGE and not Game.map.blocked(p.x, p.y, p.h), "in", p.h)
+	ok(not Game.world._tiles.visible, "the city is not drawn")
+	ok(u._clerk != null and u._folk.size() > 0, "somebody is there", u._folk.size())
+	ok(Game.save.capture().player.h > -5.0, "the save is in front of the door")
+	var way := u.house.path(pt(p), u._desk.serve)
+	ok(way.size() > 1, "a way to the counter", way.size())
+	p.stand(u._desk.serve.x, u._desk.serve.y, House.DEPTH, 0.0); run(0.1)
+	ok(u.near() == "desk" and u.use() and _pick_option("Meal") and k.health == 100.0, "a meal at the counter", k.health)
+	# The police in the street above does not reach through the ceiling.
+	k.heat = 2.0
+	var o := k.add_gang("nightshift", p.x + 0.5, p.y, q.h, 0xffffff, "pistol"); o.awake = true
+	run(2.0)
+	ok(u.on() and k.health == 100.0 and not k.frozen(), "nobody shoots through the ceiling", k.health)
+	k.others.erase(o); k.heat = 0.0
+	# A robbery, and out.
+	var clerk := u._clerk
+	Game.holdup.start(Game.places._at if Game.places._at else q); run(0.2)
+	ok(Game.holdup.on() and Game.holdup.owner == clerk and u._clerk == null, "the one behind the counter is robbed")
+	Game.holdup._end(); k.heat = 0.0
+	p.stand(u.house.at.x, u.house.at.y, House.DEPTH, 0.0)
+	ok(u.near() == "door" and u.use() and not u.on() and p.h > -5.0 and Game.world._tiles.visible, "out")
+	ok(k.others.filter(func(v: Classic.Unit) -> bool: return v.officer and v.officer.h < Below.EDGE).is_empty(), "and nobody is left below")
+	# Something to fetch, with guards.
+	u.goal = { "id": q.id, "guards": 2, "faction": "nightshift", "guns": ["pistol"], "taken": false }
+	Settings.values.interiors = false
+	p.stand(q.x, q.y, q.h, 0.0); run(0.1); Game.places.use()
+	ok(u.on() and u._loot != null and u.goal.foes.size() > 0, "a mission opens the door anyway", u.goal.get("foes", []).size())
+	p.stand(u._loot_at.x, u._loot_at.y, House.DEPTH, 0.0); u.update(0.05)
+	ok(u.goal.taken, "the case")
+	u.leave(); u.goal = {}
+	Settings.values.interiors = true
+	var job := Game.endless.make("inside")
+	ok(job.steps[0].type == "fetch" and Game.story._begin(job.steps[0]) and u.goal.has("id"), "a job behind a door", job.steps[0])
+	u.goal = {}
+	for kind: String in ["office", "depot"]: ok(Game.places.list.any(func(v: Dictionary) -> bool: return v.kind == kind), "there is a door to: " + kind)
 func t_places() -> void:
 	await fresh({ "head": { "id": "places-1", "name": "P", "map": "test-town", "place": "T", "half": 300.0, "seed": 5, "secs": 0.0, "day": 1, "money": 0, "missions": 0, "played": 0.0, "format": 1, "picture": PackedByteArray() } })
 	var p := Game.player
 	var k := Game.classic
 	var pl := Game.places
+	Settings.values.interiors = false          # the counters alone; the rooms have a test of their own (indoors)
 	var n := {}
 	for q in pl.list: n[q.kind] = n.get(q.kind, 0) + 1
 	ok((Places.KINDS.keys().filter(func(k: String) -> bool: return k != "fuel")).all(func(kind: String) -> bool: return n.get(kind, 0) >= Places.KINDS[kind].n[0]), "every city has them all", n)
@@ -1592,6 +1647,10 @@ func t_german() -> void:
 	for id: String in Weapons.LIST: want[Weapons.LIST[id].name] = 1
 	for id: String in Weapons.EXTRAS: want[Weapons.EXTRAS[id]] = 1
 	for id: String in Places.KINDS: want[Places.KINDS[id].name] = 1
+	for t: String in Endless.TITLES.values(): want[t] = 1
+	for v: Array in Endless.ASK.values(): for w: Array in v: for t: String in w: want[t] = 1
+	for v: Dictionary in Custom.TYPES.values(): want[v.name] = 1
+	for t: String in ["Get the case from inside", "Get out", "ANY DOOR", "Bring it in"]: want[t] = 1
 	for id: String in Atlas.DAYS: want[id] = 1
 	for q: Array in Keys.LIST + Keys.PAD: want[q[1]] = 1
 	for q: String in Keys.MOUSE.values(): want[q] = 1

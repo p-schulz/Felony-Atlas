@@ -226,7 +226,7 @@ func _build() -> void:
 # ---------- in and out ----------
 func near() -> Dictionary:
 	var p := Game.player
-	if p.mode != PlayerBody.FOOT: return {}
+	if p.mode != PlayerBody.FOOT or Game.indoors.on(): return {}
 	var down := on()
 	for d in doors:
 		if metro:
@@ -298,6 +298,8 @@ func _step() -> void:
 		if down: _last = d
 		else: _entered(d)
 		return
+## Dark for a moment.
+func blink() -> void: _dark.color.a = 1.0
 func _show(yes: bool) -> void:
 	_hidden = yes; _root.visible = yes
 	if Game.world: Game.world.below = yes; Game.world.inside = yes and metro != null; Game.world.veil(yes); Game.world.apply_lighting()
@@ -334,7 +336,7 @@ func _loot() -> void:
 
 # ---------- frame ----------
 func update(dt: float) -> void:
-	if metro: _step()
+	if metro and not Game.indoors.on(): _step()
 	if _dark.color.a > 0.0: _dark.color.a = maxf(0.0, _dark.color.a - dt * 2.4)
 	var down := on() and not Game.indoors.on()
 	if down != _hidden: _show(down)

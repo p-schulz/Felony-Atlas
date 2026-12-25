@@ -4,7 +4,7 @@ class_name Holdup
 
 const STEP := 1.0                  # s
 const MOST := 14                   # steps
-const CASH := { "food": 22, "medic": 35, "clothes": 40, "guns": 60, "firm": 70 }
+const CASH := { "food": 22, "medic": 35, "clothes": 40, "guns": 60, "firm": 70, "office": 55, "depot": 80 }
 const SHUT := 300.0                # s until it opens again
 
 var at := {}                       # the shop
@@ -35,7 +35,9 @@ func start(q: Dictionary, broken := false) -> void:
 	_armed = randf() < luck
 	var spot := Vector2(q.x, q.y) + Vector2.from_angle(q.yaw + PI / 2) * 1.1
 	if Game.map.blocked(spot.x, spot.y, q.h) or Game.map.near_lane(spot.x, spot.y, 1.5, false) >= 0: spot = Vector2(q.x, q.y)
-	owner = Game.witness.person(null, Vector3(spot.x, spot.y, q.h), (Vector2(p.x, p.y) - spot).angle())
+	owner = Game.indoors.give_clerk() if Game.indoors.on() else null
+	if owner: owner.officer.state = 1
+	else: owner = Game.witness.person(null, Vector3(spot.x, spot.y, q.h), (Vector2(p.x, p.y) - spot).angle())
 	_label = Game.witness.tag("", Color("8ef0a0"))
 	Game.classic.crime("robbery", q.x, q.y)
 	if Game.traffic: Game.traffic.scare(q.x, q.y, 25.0, 8.0)
@@ -90,7 +92,8 @@ func _fight(d: float) -> void:
 	_label.visible = false
 	if d > 45.0: _end()
 func _end(dead := false) -> void:
-	if owner and owner in Game.classic.others:
+	if owner and owner in Game.classic.others and Game.indoors.on(): owner.side_of = "civil"; Game.indoors.take(owner)
+	elif owner and owner in Game.classic.others:
 		var q := Witness.Person.new()
 		owner.side_of = "civil"; owner.officer.aim = 0
 		q.unit = owner

@@ -139,12 +139,20 @@ func _step() -> Array[Dictionary]:
 		var now: int = roundi(s.get(key, list[0]))
 		return u._own(label, show.call(now), tip, func(by: int) -> void: s[key] = _cycle(list, now, by) if now in list else list[1]; _keep())
 	var plain := func(n: int) -> String: return str(n)
+	if s.type == "fetch":
+		r.append(u._own("WHERE", t("ANY DOOR") if not s.has("place") else t(Places.KINDS[s.place].name).to_upper(), "", func(by: int) -> void:
+			var doors: Array = [""] + Indoors.HOUSES.keys()
+			var d: String = _cycle(doors, s.get("place", ""), by)
+			if d: s.place = d
+			else: s.erase("place")
+			_keep()))
 	if s.type in ["go", "deliver", "take_out", "hold"]:
 		r.append(u._own("WHERE", _where(s), "", func(by: int) -> void: _place(s, by)))
 		r.append(u._item("PICK IT ON THE MAP", func() -> void: u.locate.emit(func(q: Vector2) -> void: _fix(s, q)), "" if Game.running else "IN A RUNNING CITY ONLY", not Game.running))
 		r.append(u._item("WHERE I STAND", func() -> void: _fix(s, Vector2(Game.player.x, Game.player.y)), "" if Game.running else "IN A RUNNING CITY ONLY", not Game.running))
 	match s.type:
 		"go": r.append(u._own("BY CAR", t("ON") if s.get("drive", false) else t("OFF"), "ON: IT COUNTS ON WHEELS ONLY", func(_by: int) -> void: s.drive = not s.get("drive", false); s.road = s.drive; s.r = 6.0 if s.drive else 3.5; _keep()))
+		"fetch": r.append(num.call("GUARDS", "guards", [0, 1, 2, 3, 4, 6, 8], plain))
 		"steal", "wreck":
 			var i := maxi(0, CARS.find_custom(func(q: Array) -> bool: return q[1] == s.get("car", [])))
 			r.append(u._own("VEHICLE", t(CARS[i][0]), "", func(by: int) -> void: s.car = CARS[posmod(i + by, CARS.size())][1].duplicate(); _keep()))

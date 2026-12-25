@@ -43,7 +43,7 @@ func _show() -> void:
 	if Game.world == null: return
 	Game.world.mats.set_open(_wide > 0.0 or _warm > 0.0)
 	# Always there: here and there a ramp leaves a gap beside the street.
-	_dark.visible = not lines.is_empty()
+	_dark.visible = not lines.is_empty() and Game.player.h > Below.EDGE
 	# Under the city only: past its edge a camera up high would see a black land.
 	_dark.material_override = _hole if _wide > 0.0 else _soil
 	_dark.scale = Vector3.ONE * (Game.world.half * 2.0 / 9000.0 if _wide <= 0.0 else 1.0)

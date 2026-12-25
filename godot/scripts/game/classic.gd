@@ -272,7 +272,12 @@ func _step_officer(u: Unit, to: Vector2, dt: float, speed := 5.3) -> void:
 	var o := u.officer
 	var m := Game.map
 	var here := Vector2(o.x, o.y)
-	if not Game.tunnels.covered(o.x, o.y, o.h) and not m.nav_clear(o.x, o.y, to.x, to.y):
+	if o.h < Below.EDGE:
+		if Game.indoors.on() and not Game.indoors.house.clear(here, to):
+			if u.foot_path.is_empty() or _t - u.foot_path_at > 0.8: u.foot_path = Game.indoors.house.path(here, to); u.foot_path_at = _t
+			while u.foot_path.size() > 1 and here.distance_to(u.foot_path[0]) < 0.35: u.foot_path.remove_at(0)
+			if u.foot_path: to = u.foot_path[0]
+	elif not Game.tunnels.covered(o.x, o.y, o.h) and not m.nav_clear(o.x, o.y, to.x, to.y):
 		if u.foot_path.is_empty() or _t - u.foot_path_at > 0.8:
 			u.foot_path = m.nav_path(o.x, o.y, to.x, to.y)
 			if u.foot_path.is_empty(): u.foot_path = PackedVector2Array([to])
@@ -333,6 +338,7 @@ func _sees(x: float, y: float, h: float) -> bool:
 	var p := Game.player
 	if Game.tunnels.apart(x, y, h): return false
 	if Game.tunnels.on: return Game.map.sight(x, y, p.x, p.y, p.h + 1.3)
+	if Game.indoors.on(): return h < Below.EDGE and Game.indoors.house.clear(Vector2(x, y), Vector2(p.x, p.y))
 	if Game.below.on(): return false
 	return Game.map.sight(x, y, p.x, p.y, p.h + 1.3) if Game.boats.at_sea() else Game.map.nav_clear(x, y, p.x, p.y)
 ## From heat 3 officers shoot, gang members always: `chance` falls with the distance.
@@ -371,7 +377,7 @@ func _update_others(dt: float) -> void:
 			u.awake = d < 20.0 and _sees(o.x, o.y, o.h) or fired < 0.2 and d < 40.0
 			if u.awake: u.cool = randf_range(0.4, 1.4)
 			continue
-		if d > 9.0 or not Game.map.nav_clear(o.x, o.y, p.x, p.y): _step_officer(u, Vector2(p.x, p.y), dt)
+		if d > 9.0 or not (Game.indoors.house.clear(Vector2(o.x, o.y), Vector2(p.x, p.y)) if Game.indoors.on() else Game.map.nav_clear(o.x, o.y, p.x, p.y)): _step_officer(u, Vector2(p.x, p.y), dt)
 		else: o.state = 1; o.yaw = (Vector2(p.x, p.y) - Vector2(o.x, o.y)).angle(); o.place(o.x, o.y, o.h, o.yaw)
 		_shoot_back(u, dt)
 ## The player drives into someone who is not part of the traffic.
@@ -836,7 +842,7 @@ func update(dt: float) -> void:
 	if saw: spotted()
 	else: seen += dt
 	# Out of the area they search it goes faster, unrecognised faster still.
-	var out := Game.below.on() or known != Vector2.INF and known.distance_to(Vector2(p.x, p.y)) > 90.0
+	var out := Game.below.on() and not Game.indoors.on() or known != Vector2.INF and known.distance_to(Vector2(p.x, p.y)) > 90.0
 	if heat > 0.0 and (heat < 1.0 or seen > (12.0 if out or reach() == CLOSE else 25.0)): heat = maxf(0.0, heat - dt * (0.05 if heat < 1.0 else 0.12) * (2.0 if reach() == CLOSE else 1.0))
 	if heat <= 0.0: known = Vector2.INF; known_car = null; known_jacket = -1; _changed = 0
 	Game.witness.update(dt)

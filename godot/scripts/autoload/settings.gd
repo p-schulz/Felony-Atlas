@@ -19,6 +19,7 @@ var values := {
 	"language": "auto",                             # or "en", "de"
 	"traffic_radius": 150 if light else 250,        # m simulated around the view, 0 the whole map
 	"fuel": false,
+	"interiors": true,                              # doors lead into rooms; false: everything is settled at the door
 	"replay": true,                                 # keep the last seconds for the photo mode
 	"size": 100,                                    # percent: vehicles and people against the city
 	"time": "day",

@@ -189,6 +189,16 @@ func _begin(s: Dictionary) -> bool:
 		"do":
 			s.count = 0
 			if s.has("place") and not _at_place(s): return false
+		"fetch":
+			var q := {}
+			for o in Places.shuffled(Game.places.list, Game.rng.randi()):
+				if Indoors.kind_of(o) == "" or o.id == "house:home" or s.has("place") and o.kind != s.place: continue
+				var d := Vector2(o.x - p.x, o.y - p.y).length()
+				if d > near[0] and d < near[1]: q = o; break
+				if q.is_empty() or d < Vector2(q.x - p.x, q.y - p.y).length(): q = o
+			if q.is_empty(): return false
+			s.x = q.x; s.y = q.y; s.h = q.h
+			Game.indoors.goal = { "id": q.id, "guards": int(s.get("guards", 0)), "faction": s.get("faction", "nightshift"), "guns": s.get("guns", ["pistol"]), "taken": false }
 		"hold":
 			if s.has("fixed"): s.x = s.fixed.x; s.y = s.fixed.y; s.h = s.fixed.h
 			elif s.has("place"):
@@ -287,6 +297,9 @@ func target() -> Dictionary:
 	match s.type:
 		"steal", "wreck", "chase": out.x = s.target.x; out.y = s.target.y; out.h = s.target.h; out.color = COLORS.car if s.type == "steal" else COLORS.foe
 		"deliver": out.color = COLORS.drop
+		"fetch":
+			if Game.indoors.goal.get("taken", false): out.label = tr("Get out")
+			elif Game.indoors.on() and Game.indoors.wants(Game.indoors.door): out.x = Game.indoors._loot_at.x; out.y = Game.indoors._loot_at.y; out.h = House.DEPTH
 		"take_out", "survive":
 			out.color = COLORS.foe
 			var n := _alive()
@@ -303,7 +316,7 @@ func target() -> Dictionary:
 			if s.what == "speed": out.label += " · %d km/h" % roundi(Game.player.speed() * 3.6)
 			elif s.get("n", 1) > 1: out.label += " · %d/%d" % [s.count, s.n]
 		"lose_heat", "choice": out.x = Game.player.x; out.y = Game.player.y; out.h = Game.player.h; out.hidden = true
-	if s.type in ["go", "deliver", "steal"] or s.type == "do" and not out.has("hidden"): out.label += " · " + Game.jobs.place_name(out.x, out.y)
+	if s.type in ["go", "deliver", "steal", "fetch"] or s.type == "do" and not out.has("hidden"): out.label += " · " + Game.jobs.place_name(out.x, out.y)
 	return out
 func _alive() -> int:
 	_foes = _foes.filter(func(u: Classic.Unit) -> bool: return u in Game.classic.others)
@@ -339,6 +352,7 @@ func update(dt: float) -> void:
 			if ok: j.car_delivered.emit(s.target)
 		"wreck": ok = s.target.wreck
 		"take_out": ok = _alive() == 0
+		"fetch": ok = Game.indoors.goal.get("taken", false) and not Game.indoors.on()
 		"survive":
 			if s.left > 0 and _alive() < 3 and s.t > 1.5 + (int(s.n) - s.left) * 5.0:
 				var q := j._pick(j._walks, p.x, p.y, 18.0, 42.0)

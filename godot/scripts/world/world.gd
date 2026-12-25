@@ -581,7 +581,7 @@ func apply_lighting() -> void:
 		# No sky down there: lamps, all day.
 		sun.visible = false; env.fog_enabled = false; env.background_color = Color.BLACK
 		env.tonemap_exposure = 1.0; env.glow_intensity = 0.5
-		rs.global_shader_parameter_set("lx_sky", Vector3(0.95, 1.0, 0.9) if inside else Vector3(0.62, 0.55, 0.42)); rs.global_shader_parameter_set("lx_ground", Vector3(0.26, 0.28, 0.26) if inside else Vector3(0.16, 0.14, 0.12))
+		rs.global_shader_parameter_set("lx_sky", Vector3(1.9, 1.95, 1.75) if inside else Vector3(0.62, 0.55, 0.42)); rs.global_shader_parameter_set("lx_ground", Vector3(0.5, 0.52, 0.48) if inside else Vector3(0.16, 0.14, 0.12))
 	rs.global_shader_parameter_set("lx_lamp", Vector3(0.62, 0.52, 0.36) * (0.7 + 0.3 * night) / maxf(0.2, env.tonemap_exposure))
 	lighting_changed.emit()
 

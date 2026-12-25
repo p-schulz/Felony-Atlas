@@ -233,6 +233,27 @@ func _ready() -> void:
 				stages = "%s %s" % [down, up]
 			if not stages in ["true true", "cut"] or not down: print("frame stairs ", d.name, " ", [roundi(d.x), roundi(d.y)], " ", stages, " low ", low, " h ", p.h, " want ", d.bh)
 		print("frame stairs that work: ", good, " of ", all.size())
+	if stage == "inside":        # house=cafe salt=3
+		var want: String = a.get("house", "cafe")
+		var u := Vector2.from_angle(float(a.get("yaw", "0.6")))
+		var fake := { "id": "x%s" % a.get("salt", "1"), "kind": "firm", "word": "", "x": p.x, "y": p.y, "h": p.h, "yaw": u.angle(), "price": 0, "name": "" }
+		for key: String in Indoors.HOUSES: if Indoors.HOUSES[key] == want: fake.kind = key
+		for key: String in Indoors.WORDS: if Indoors.WORDS[key] == want: fake.word = key; fake.kind = "food" if want == "market" else "firm"
+		if a.has("guards"): Game.indoors.goal = { "id": fake.id, "guards": int(a.guards), "faction": "nightshift", "guns": ["pistol"] }
+		var tb := Time.get_ticks_msec()
+		print("frame inside ", Game.indoors.enter(fake), " ", Time.get_ticks_msec() - tb, " ms, rooms ", Game.indoors.house.rooms.size(), " doors ", Game.indoors.house.links.size(), " props ", Game.indoors.house.plan.props.keys())
+		if a.has("mid"): var q := Game.indoors.house.spot(int(a.mid)); p.stand(q.x, q.y, House.DEPTH, 0.0)
+	if stage == "houses":        # can every room be reached
+		Rooms.open()
+		for name: String in Rooms.data.houses:
+			var bad := 0; var none := 0; var most := 0; var empty := {}
+			for salt in 25:
+				var tb := Time.get_ticks_msec()
+				var h := House.make(name, Vector2(p.x, p.y), salt * 0.7, salt)
+				most = maxi(most, Time.get_ticks_msec() - tb)
+				for i in h.rooms.size(): if h.spot(i) == Vector2.INF: bad += 1; empty[h.rooms[i].kind] = 1
+				if h.desk().is_empty(): none += 1
+			print("frame house ", name, " rooms out of reach ", bad, " ", empty.keys(), " without a desk ", none, " of 25, ms ", most)
 	if stage == "door":
 		var q: Dictionary = Game.below.doors[int(a.get("i", 0))]
 		p.stand(q.x + cos(q.yaw + 2.6) * 3.0, q.y + sin(q.yaw + 2.6) * 3.0, q.h, q.yaw)
@@ -320,7 +341,7 @@ func _ready() -> void:
 		w._stream(0.3); await get_tree().process_frame
 	main.cam_h = (52.0 if main.flying() else 46.0 if Game.player.mode == 1 else 32.0) * main.zoom * (1.3 if Game.helis.hunter and Game.helis.hunter.saw else 1.0)
 	main.advance(0.001, Intent.new())
-	print("frame tiles ", main.world._nodes.size(), " of ", main.world._boxes.size(), " loading ", main.world._loads.size(), " visible ", main.world._tiles.visible, " focus ", main.world.focus, " under ", main.world.under, " below ", main.world.below, " sun ", main.world.sun.visible, " night ", main.world.night, " cam ", get_viewport().get_camera_3d().global_position)
+	print("frame tiles ", main.world._nodes.size(), " of ", main.world._boxes.size(), " loading ", main.world._loads.size(), " visible ", main.world._tiles.visible, " focus ", main.world.focus, " dark ", Game.below._dark.color.a, " p ", Vector3(p.x, p.y, p.h), " on ", Game.indoors.on(), " kids ", Game.indoors._root.get_child_count(), " under ", main.world.under, " below ", main.world.below, " sun ", main.world.sun.visible, " night ", main.world.night, " cam ", get_viewport().get_camera_3d().global_position)
 	print("load %d ms, start %d ms, frame script %.2f ms, vehicles %d people %d" % [t1 - t0, t2 - t1, step / maxf(1, n), Game.traffic.vehicle_count() if Game.traffic else 0, Game.traffic.ped_count() if Game.traffic else 0])
 	var wheels := {}
 	for i in Game.parked.size(): if Game.parked.at(i).is_two_wheeled(): wheels[Game.parked.at(i).type] = wheels.get(Game.parked.at(i).type, 0) + 1

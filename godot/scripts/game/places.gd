@@ -20,9 +20,12 @@ const KINDS := {
 	"bank": { "name": "Bank", "color": 0x6fd3a0, "n": [1, 6], "gap": 160.0, "signs": ["BANK"], "real": ["bank"] },
 	"trader": { "name": "Trader", "color": 0xc88aff, "n": [4, 6], "gap": 220.0, "signs": [], "real": ["market"] },
 	"fuel": { "name": "Filling station", "color": 0x9be022, "drive": true, "n": [3, 12], "gap": 180.0, "signs": ["GAS"], "real": ["fuel", "charge"] },
+	"office": { "name": "Office", "color": 0x9fc4ff, "n": [2, 4], "gap": 160.0, "signs": [], "real": ["office"], "wall": true },
+	"depot": { "name": "Warehouse", "color": 0xe0b070, "n": [2, 4], "gap": 200.0, "signs": [], "real": ["warehouse"], "wall": true },
 	"race": { "name": "Street race", "color": 0xf2f2f2, "drive": true, "n": [4, 4], "gap": 120.0, "signs": [] },
 	"buyer": { "name": "Car buyer", "color": 0x35c4b4, "drive": true, "n": [1, 1], "gap": 200.0, "signs": [] },
 }
+const FIRMS: Array[String] = ["firm", "office", "depot"]           # what one can buy to earn from it
 const TIMED: Array[String] = ["food", "medic", "clothes"]          # keep hours; gun shops do not
 const REACH := 1.9
 const RING := 4.0                  # m around the middle of a place for vehicles
@@ -86,6 +89,7 @@ func setup() -> void:
 			spots.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.rank < b.rank or a.rank == b.rank and a.dice < b.dice)
 		_take(kind, spots, k.n[1], k.gap)
 		if _count(kind) >= k.n[0]: continue
+		if k.has("wall"): _take(kind, _walls(kind), k.n[0], k.gap); if _count(kind) >= k.n[0]: continue
 		var rest: Array[Dictionary] = []
 		for q: Dictionary in shuffled(Game.jobs.lanes() if drive else Game.jobs._walks, kind): rest.append({ "x": q.x, "y": q.y, "h": q.h, "yaw": q.get("yaw", 0.0), "word": "" })
 		for gap: float in [k.gap, k.gap / 3.0, 12.0]: _take(kind, rest, k.n[0], gap)
@@ -99,6 +103,20 @@ static func shuffled(from: Array, salt: Variant) -> Array:
 	out.resize(from.size())
 	for i in from.size(): out[i] = from[dice[i] & 0xffffff]
 	return out
+## Pavement with the wall of a building beside it, deep enough for rooms behind.
+func _walls(kind: String) -> Array[Dictionary]:
+	var o: Array[Dictionary] = []
+	var m := Game.map
+	for q: Dictionary in shuffled(Game.jobs._walks, kind).slice(0, 700):
+		if o.size() >= 60: break
+		for i in 8:
+			var u := Vector2.from_angle(i * PI / 4.0)
+			var d := 0.0
+			for l: float in [1.0, 1.5, 2.0, 2.5, 3.0, 3.5]: if m.blocked(q.x + u.x * l, q.y + u.y * l, q.h): d = l; break
+			if d < 1.4 or not [1.5, 4.0, 7.0, 10.0].all(func(l: float) -> bool: return m.blocked(q.x + u.x * (d + l), q.y + u.y * (d + l), q.h + 2.0)): continue
+			o.append({ "x": q.x + u.x * (d - 0.9), "y": q.y + u.y * (d - 0.9), "h": q.h, "yaw": u.angle() + PI, "word": "" })
+			break
+	return o
 static func _dice(q: Dictionary, kind: String) -> int: return hash([roundi(q.x), roundi(q.y), kind])
 func _count(kind: String) -> int: return list.filter(func(q: Dictionary) -> bool: return q.kind == kind).size()
 func _take(kind: String, spots: Array[Dictionary], most: int, gap: float) -> void:
@@ -198,7 +216,7 @@ func title(q: Dictionary) -> String:
 	if q.kind == "firm" and q.word: t = tr(q.word.capitalize())
 	if q.get("name", ""): t += " · " + q.name
 	if not is_open(q): t += " · " + tr("closed")
-	if q.kind == "firm": t += " · " + (tr("yours") if Game.trade.firms.has(q.id) else price(Trade.cost(q)))
+	if q.kind in FIRMS: t += " · " + (tr("yours") if Game.trade.firms.has(q.id) else price(Trade.cost(q)))
 	if q.kind == "house": t += " · " + (tr("yours") if owned.has(q.id) else price(q.price))
 	return t
 func _sign(q: Dictionary) -> Node3D:
@@ -254,9 +272,16 @@ func _ask(text: String, options: Array[Array], sub := "") -> void:
 func _enter(q: Dictionary) -> void:
 	_at = q
 	if Game.holdup.on(): return
+	if Game.indoors.wants(q) and Game.indoors.enter(q): return
 	if Game.holdup.closed(q): Bus.note.emit(tr("Closed. They remember you.")); return
 	Game.sound.ui("click", -8.0)
 	if not is_open(q): _shut(q); return
+	if q.kind == "station" and Game.classic.heat > 0.0: _station(q); return
+	if Game.indoors.enter(q): return
+	counter(q)
+## What is offered inside, or at the door where there are no rooms.
+func counter(q: Dictionary) -> void:
+	_at = q
 	match q.kind:
 		"garage": _garage(q)
 		"guns": _guns(q)
@@ -265,7 +290,7 @@ func _enter(q: Dictionary) -> void:
 		"clothes": _clothes(q)
 		"house": _house(q)
 		"race": Game.race.offer(q)
-		"firm": Game.trade.firm(q)
+		"firm", "office", "depot": Game.trade.firm(q)
 		"clinic": _ask(title(q), [[tr("Patch me up") + " · " + price(120), func() -> void: _eat(120, 100.0)]] as Array[Array], tr("Health") + " %d %%" % roundi(Game.classic.health))
 		"station": _station(q)
 		"stop": Game.ride.timetable(q)

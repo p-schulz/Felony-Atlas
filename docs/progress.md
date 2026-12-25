@@ -612,6 +612,19 @@ It takes as long as it takes: no frame is dropped. The result is `build/trailer.
 - The larger part were people: their pools span the city, so each lamp with shadows drew everybody. Lamps now leave out who is far away, and hair, beards and collars cast nothing.
 - Triangles in shadow passes, busiest street of Stuttgart: by day 1257 k -> 857 k, at night 1673 k -> 982 k. Measured without a graphics card, so not in frames per second.
 
+## Rooms behind doors
+
+- 13 ground floors: market, café, boutique, pharmacy, gun shop, bar, office, police precinct, clinic, bank, warehouse, workshop hall, flat. Each is a floor plan in `godot/assets/rooms.json`: a rectangle cut into rooms, and cut again (`scripts/world/house.gd`). Doors follow by themselves, to the corridor first. The place seeds the dice, so a door always leads to the same rooms.
+- A new kind of house is an entry under `houses`; a new kind of room one under `kinds`: floor, wall, lamp, rules for furniture. No code.
+- **What it costs:** nothing while nobody is inside. Rooms are made on entry (5-120 ms with software rendering in the way) and freed on leaving. Meanwhile streets, houses, plants and signs are not drawn.
+- They lie 46 m under their own door, so map, route and save game stay what they were. A save made inside starts in front of the door.
+- The clerk stands behind the counter, guests walk about, office people sit at desks. Shots make them run. A robbery is now that of the clerk one sees.
+- **To buy:** offices (9,000-14,000) and warehouses (12,000-22,000) pay like the other firms. A warehouse of one's own within 400 m gives room for as many goods as a truck.
+- **Missions:** a new step "get it from inside" (`fetch`), with guards and a case in the furthest room. In the endless jobs as "House Call", and in the mission editor.
+- **Options > Rooms behind doors** turns it off; then everything is settled at the door as before. Missions open their door regardless.
+- Rooms may be larger than the building around them. Only the door is taken from the map.
+- Floors above the ground floor do not exist. Police wait outside.
+
 ## Not verified: needs a real machine
 
 Everything so far ran in a container without a graphics card. In this order:

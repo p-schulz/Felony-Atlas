@@ -239,7 +239,7 @@ func start(options := {}) -> void:
 	Game.fx.clear()
 	coasting.clear(); Game.fading.clear(); Game.helis.clear(); Game.boats.clear()
 	if Game.classic: Game.witness.clear(); Game.blocks.clear(); Game.duty.clear()
-	Game.stunts.clear(); Game.finds.clear(); Game.cameras.clear(); Game.animals.clear(); Game.vans.clear(); Game.sights.clear(); Game.events.clear(); Game.crew.clear(); Game.trailers.clear(); Game.below.clear(); Game.tunnels.clear(); Game.magic.clear()
+	Game.indoors.clear(); Game.stunts.clear(); Game.finds.clear(); Game.cameras.clear(); Game.animals.clear(); Game.vans.clear(); Game.sights.clear(); Game.events.clear(); Game.crew.clear(); Game.trailers.clear(); Game.below.clear(); Game.tunnels.clear(); Game.magic.clear()
 	Game.holdup.clear(); Game.holdup = Holdup.new(); Game.trade = Trade.new()
 	if Game.turf: Game.turf.clear()
 	Game.turf = null
@@ -692,6 +692,7 @@ func use() -> void:
 	if Game.story.asking: Game.story.choose(Game.story.asking.at); return
 	if Game.jobs.state == "ringing" and Game.jobs.near_booth(): Game.story.pick_up(); return
 	var p := Game.player
+	if Game.indoors.on(): Game.indoors.use(); return
 	if Game.below.use(): return
 	if Game.below.on(): Bus.note.emit("Nothing here. Way out: the green signs."); return
 	if not p.aloft and Game.places.use(): return
@@ -886,6 +887,7 @@ func advance(dt: float, input: Intent) -> void:
 	Game.helis.update(dt)
 	Game.boats.update(dt)
 	Game.trailers.update(dt)
+	Game.indoors.update(dt)
 	Game.below.update(dt)
 	Game.tunnels.update(dt)
 	k.update(dt)
@@ -937,7 +939,7 @@ func advance(dt: float, input: Intent) -> void:
 		if Game.touch:
 			var phone := Game.jobs.state == "ringing" and Game.jobs.near_booth()
 			var car := p.mode == PlayerBody.CAR
-			var door := not Game.places.here().is_empty()
+			var door := not Game.places.here().is_empty() or Game.indoors.near() != ""
 			touch.sync(car, "Exit" if car else ("Answer" if phone else "Enter"), car or phone or door or nearest_vehicle() != null or Game.ride.near() != 0 or not Game.sights.here().is_empty() or not Game.below.near().is_empty() or Game.below.on() and Game.below.can_board(), k.on, car and p.car.type == "tank", flying(), Duty.of(p.car) != "" or Game.duty.on() or Game.beat.on or Game.magic.on() and not car)
 	_arrow()
 
@@ -987,7 +989,8 @@ func follow_player(dt: float) -> void:
 	# Look ahead in the direction of travel.
 	var ahead := Vector2(clampf(p.vx * 0.7, -25, 25), clampf(p.vy * 0.7, -25, 25)) if driving else Vector2.ZERO
 	_look += (ahead - _look) * minf(1.0, dt * 2.0)
-	if Game.below.on(): cam_h = minf(cam_h, 30.0)          # not up through the city
+	if Game.indoors.on(): cam_h = minf(cam_h, 24.0 * maxf(0.75, Game.size))
+	elif Game.below.on(): cam_h = minf(cam_h, 30.0)          # not up through the city
 	var x := p.x + _look.x
 	var y := p.y + _look.y
 	var at := World.to_godot(x, y, p.h)
