@@ -399,6 +399,8 @@ func _ready() -> void:
 		var c := str(a.cam).split_floats(",")
 		main.camera.fov = c[6] if c.size() > 6 else 50.0; main.camera.projection = Camera3D.PROJECTION_PERSPECTIVE; main.camera.near = 0.3; main.camera.far = 3000.0
 		main.camera.look_at_from_position(World.to_godot(c[0], c[1], c[2]), World.to_godot(c[3], c[4], c[5]))
+	if a.has("clean"): get_tree().set_group("tags", "visible", false); Game.fx.booth.halo.visible = false
+	if a.has("logo"): _logo(float(a.logo))          # the banner of the README: logo=height of the letters
 	if a.has("nohud"): main.hud.visible = false
 	elif a.has("quiet"): main.hud.dialog.visible = false; main.hud.dialog.process_mode = PROCESS_MODE_DISABLED
 	# say=who:text puts a line in the dialog box.
@@ -509,3 +511,19 @@ func _save(out: String) -> void:
 	print("frame %.0f ms, %d draw calls, %d k triangles" % [(Time.get_ticks_usec() - t) / 3000.0, Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME) / 1000])
 	get_viewport().get_texture().get_image().save_png(out)
 	get_tree().quit()
+## The name as in the main menu, in the middle of the picture.
+func _logo(px: float) -> void:
+	var layer := CanvasLayer.new(); layer.layer = 90; add_child(layer)
+	var size := Vector2(get_window().size)
+	var shade := TextureRect.new(); var g := GradientTexture2D.new()
+	g.gradient = Gradient.new(); g.gradient.colors = PackedColorArray([Color(0, 0, 0, 0.8), Color(0, 0, 0, 0.15)]); g.fill = GradientTexture2D.FILL_RADIAL; g.fill_from = Vector2(0.5, 0.5); g.fill_to = Vector2(1.0, 0.5)
+	shade.texture = g; shade.size = size; layer.add_child(shade)
+	var line := Control.new(); line.size = size; layer.add_child(line)
+	line.draw.connect(func() -> void:
+		var w := Grit.wide(Grit.head(), "FELONY ATLAS", px)
+		Grit.stroke(line, Rect2((size.x - w) / 2.0, size.y / 2.0 + px * 0.46, w * 0.94, px * 0.055), Color("c8452c"), 5))
+	var c := Control.new(); c.size = size
+	var m := ShaderMaterial.new(); m.shader = load("res://shaders/menu_logo.gdshader"); m.set_shader_parameter("h", px); m.set_shader_parameter("flicker", 0.0)
+	c.material = m; layer.add_child(c)
+	c.draw.connect(func() -> void:
+		c.draw_string(Grit.head(), Vector2(0, size.y / 2.0 + px * 0.34), "FELONY ATLAS", HORIZONTAL_ALIGNMENT_CENTER, size.x, roundi(px), Color.WHITE))

@@ -14,7 +14,7 @@ Top-down sandbox. Real cities. Poor judgement.</p>
 <a href="#faq">FAQ</a>
 </p>
 
-<p align="center"><img src="docs/images/city.jpg" alt="Cars, a cyclist and people on a morning street in Stuttgart" width="100%"></p>
+<p align="center"><img src="docs/images/city.jpg" alt="The player on a zebra crossing in Stuttgart, a driver who has to wait, and a dog" width="100%"></p>
 
 **TL;DR:** Type in the name of a town. The game builds it from map data. You steal a car there.
 
