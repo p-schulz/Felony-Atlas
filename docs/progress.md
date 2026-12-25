@@ -623,6 +623,7 @@ It takes as long as it takes: no frame is dropped. The result is `build/trailer.
 - **Missions:** a new step "get it from inside" (`fetch`), with guards and a case in the furthest room. In the endless jobs as "House Call", and in the mission editor.
 - **Options > Rooms behind doors** turns it off; then everything is settled at the door as before. Missions open their door regardless.
 - Rooms may be larger than the building around them. Only the door is taken from the map.
+- **Surfaces** (`interior.gdshader`, `worn` per look in `rooms.json`: grain, blotches, scratches, relief): grain per board, chipped tiles, dirt in the joints, runs and bare spots on walls, bumps from the height. Lamps inside are dimmer in Forward+, or the bloom washes it out.
 - Floors above the ground floor do not exist. Police wait outside.
 
 ## Not verified: needs a real machine

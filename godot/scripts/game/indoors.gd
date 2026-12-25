@@ -38,7 +38,7 @@ func enter(q: Dictionary) -> bool:
 	house = House.make(name, Vector2(q.x, q.y), float(q.yaw) + PI, hash([q.id, 31]))
 	house.plan.rooms.give(Game.map, 2)
 	if _mat == null: _mat = Rooms.material(); _mat.set_shader_parameter("dim", Vector3(0.075, 0.075, 0.085))
-	_mat.set_shader_parameter("lamp", _light(1.0))
+	_mat.set_shader_parameter("lamp", _light(0.66))
 	house.plan.stand(_root, _mat)
 	_posts = house.posts()
 	_people(); _goal()
@@ -200,7 +200,7 @@ func update(dt: float) -> void:
 	# Out is through the door, as in.
 	var o := (Vector2(p.x, p.y) - house.at).rotated(-house.inward)
 	if o.x < -0.08 and not Game.tumble.active and not Game.classic.frozen(): leave(); return
-	_lights.step(dt, house.plan.lamps, Color(str(house.data.light)), 1.7)
+	_lights.step(dt, house.plan.lamps, Color(str(house.data.light)), 0.95 if Game.world.lights.full else 1.35)
 	_walk(dt)
 	if _loot and Vector2(p.x, p.y).distance_to(_loot_at) < 1.1 * maxf(0.7, house.k):
 		goal.taken = true; _loot.queue_free(); _loot = null

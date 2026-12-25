@@ -18,8 +18,8 @@ static func look(name: String) -> int: return _index.get(name, 0)
 static func _lin(hex: String) -> Color: return Color(hex).srgb_to_linear()
 static func material() -> ShaderMaterial:
 	open()
-	var a := PackedVector4Array(); var b := PackedVector4Array(); var c := PackedVector4Array(); var d := PackedVector4Array()
-	for l: PackedVector4Array in [a, b, c, d]: l.resize(64)
+	var a := PackedVector4Array(); var b := PackedVector4Array(); var c := PackedVector4Array(); var d := PackedVector4Array(); var e2 := PackedVector4Array()
+	for l: PackedVector4Array in [a, b, c, d, e2]: l.resize(64)
 	for k: String in data.looks:
 		var m: Dictionary = data.looks[k]
 		var i := look(k)
@@ -30,8 +30,10 @@ static func material() -> ShaderMaterial:
 		a[i] = Vector4(q.r, q.g, q.b, m.rough)
 		b[i] = Vector4(t[0], t[1], m.get("joint", 0.0), { "bond": 2.0, "herringbone": 3.0, "ribs": 4.0 }.get(m.get("pattern", ""), 1.0 if m.has("tile") else 0.0))
 		c[i] = Vector4(e.r, e.g, e.b, w[1])
+		var worn: Array = m.get("worn", [0.0, 0.3, 0.2, 0.6] if m.rough > 0.0 else [0.0, 0.0, 0.0, 0.0])
+		e2[i] = Vector4(worn[0], worn[1], worn[2], worn[3])
 		d[i] = Vector4(m.get("layer", -1.0), m.get("size", 4.0), m.get("vary", 0.0), m.get("dirt", 0.0))
-	return Materials.shader("interior", { "m_a": a, "m_b": b, "m_c": c, "m_d": d, "fine": Materials.sheet("fine"), "noise": load("res://assets/textures/noise.png") })
+	return Materials.shader("interior", { "m_a": a, "m_b": b, "m_c": c, "m_d": d, "m_e": e2, "fine": Materials.sheet("fine"), "noise": load("res://assets/textures/noise.png") })
 
 ## A piece of furniture as one mesh. x: away from the wall, y: along it.
 static func mesh_of(name: String) -> ArrayMesh:
