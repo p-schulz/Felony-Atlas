@@ -2,8 +2,7 @@ class_name Sound
 extends Node3D
 ## Everything one hears. Sounds have a place on the map; the ear is at the player, facing up the
 ## screen, so left on the screen is left in the headphones. Files: assets/sounds/<name>.ogg or
-## .wav (tools/bake-sounds.mjs makes the .wav). Only plain players and bus volumes are used:
-## the web build has no effects on its buses.
+## .wav (tools/bake-sounds.mjs makes the .wav). Only plain players and bus volumes are used.
 
 const DIR := "res://assets/sounds/"
 const EAR := 6.0                   # m above the player: what is next to you is not all on one side

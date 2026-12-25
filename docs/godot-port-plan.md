@@ -1,5 +1,7 @@
 # Plan: the free-roam game in Godot (desktop, web, Android)
 
+> The web target was dropped with 0.9.0. The plan below is kept as it was written.
+
 Status: proposal. Scope: the free-roam game (`play.html`, `src/play/`) together with what it
 needs from the generator and the traffic simulation. The generator page (`index.html`, mesh
 export for research use) stays on the web stack; it remains the reference implementation and the

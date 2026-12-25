@@ -6,6 +6,8 @@ var view := OsmAgentView.new()
 var _glow := {}                    # pool -> [material, strength at full night]
 var _shadow: ShaderMaterial
 var _body: ShaderMaterial
+var _boxes: ShaderMaterial
+var _look := ""                    # Livery: the country whose services drive here
 
 func _ready() -> void:
 	var box := round_box()
@@ -26,7 +28,8 @@ func _ready() -> void:
 	var ped := func(name: String, rough := 0.9, cloth := 0.0) -> ShaderMaterial: return Materials.shader("ped", { "map": Materials.texture("ped_" + name), "rough": rough, "cloth": cloth })
 	_shadow = Materials.shader("contact_shadow", { "map": Materials.texture("vehicle_shadow") })
 	_shadow.render_priority = 1
-	_pool("paint", box, skin.call(Color.WHITE, 0.5, 0.12))
+	_boxes = skin.call(Color.WHITE, 0.5, 0.12)
+	_pool("paint", box, _boxes)
 	_pool("dark", box, skin.call(Color("222222"), 0.8, 0.0))
 	_pool("glass", box, part.call(Color("1b2530"), 0.12, 0.3, true))
 	_pool("tail", box, lamp_box, false)
@@ -57,7 +60,7 @@ func _ready() -> void:
 	_pool("umbrella", loft([[-0.5, 0.5, 0.5, 0.5, 1.0], [0.0, 0.4, 0.4, 0.4, 0.6], [0.32, 0.22, 0.22, 0.22, 0.3], [0.5, 0.01, 0.01, 0.01, 0.0]], [0, 0, 0], 1, 2, 0.0), part.call(Color.WHITE, 0.55))
 	_pool("lamp", _sphere(8, 6), lamp, false)
 	_light("beam", quad, "glow_beam", Color(1.0, 0.88, 0.62), 1.1, 0.06, 4)
-	_light("glare", quad, "glow_spot", Color.WHITE, 1.2, 0.0, 6)
+	_light("glare", quad, "glow_spot", Color.WHITE, 0.75, 0.0, 6)
 	_light("glow", quad, "glow_spot", Color.WHITE, 1.1, 0.06, 4)
 	_pool("shadow", quad, _shadow, false)
 	var pole := CylinderMesh.new()
@@ -69,6 +72,13 @@ func _ready() -> void:
 func set_detail() -> void:
 	_body.set_shader_parameter("skin", Materials.sheet("bodies"))
 	_body.set_shader_parameter("mask", Materials.sheet("bodies_mask"))
+	if _look: for m: ShaderMaterial in [_body, _boxes]: m.set_shader_parameter("livery", Materials.sheet("livery_" + _look))
+## Police, ambulances and fire engines as in this country.
+func set_country(code: String) -> void:
+	if not view.has_method("set_livery"): return      # a library from before
+	_look = Livery.of(code)
+	view.set_livery(Livery.numbers(_look))
+	set_detail()
 
 func _pool(pool: String, mesh: Mesh, mat: Material, cast := true) -> void:
 	var mm := MultiMesh.new()

@@ -1,8 +1,7 @@
 class_name MapMaker
 extends Node
 ## Makes map packages in the game: any place from the internet, or a file of OpenStreetMap data.
-## OsmGenerator (godot/core/src/gen) does the work: on a thread, or step by step between two
-## frames on the web, which has none here. Results land in user://maps/ and are ordinary packages from then on.
+## OsmGenerator (godot/core/src/gen) does the work on a thread. Results land in user://maps/ and are ordinary packages from then on.
 
 signal progress(text: String)
 
@@ -157,24 +156,13 @@ func _generate(o: Dictionary, osm: PackedByteArray, tiles := {}) -> String:
 	_gen = ClassDB.instantiate("OsmGenerator")
 	_gen.begin(o, osm, tiles)
 	var r := {}
-	if OS.has_feature("web"):
-		var more := true
-		while more:
-			progress.emit(_gen.stage())
-			for i in 2: await get_tree().process_frame     # the text has to be on the screen first
-			if _cancelled: break
-			more = _gen.step()
-		progress.emit("Saving")
-		for i in 2: await get_tree().process_frame
-		r = _store(_gen.take(), path) if not _cancelled else { "error": "cancelled" }
-	else:
-		_thread = Thread.new()
-		_thread.start(_work.bind(_gen, path))
-		while _thread.is_alive():
-			progress.emit(_gen.stage())
-			await get_tree().process_frame
-		r = _thread.wait_to_finish()
-		_thread = null
+	_thread = Thread.new()
+	_thread.start(_work.bind(_gen, path))
+	while _thread.is_alive():
+		progress.emit(_gen.stage())
+		await get_tree().process_frame
+	r = _thread.wait_to_finish()
+	_thread = null
 	_gen = null
 	if r.has("error"): error = _plain(r.error); return ""
 	return path
@@ -204,13 +192,13 @@ static func _store(r: Dictionary, path: String) -> Dictionary:
 func _fetch(url: String, body: String, timeout: float, headers: Array = []) -> Dictionary:
 	if _cancelled: return { "ok": false, "why": "cancelled" }
 	var r := HTTPRequest.new()
-	r.timeout = timeout; r.use_threads = not OS.has_feature("web")
+	r.timeout = timeout; r.use_threads = true
 	r.accept_gzip = true
 	var proxy := RegEx.create_from_string("^(?:http://)?([^:/@]+):(\\d+)/?$").search(OS.get_environment("HTTPS_PROXY"))
 	if proxy: r.set_https_proxy(proxy.get_string(1), int(proxy.get_string(2)))
 	add_child(r); _requests.append(r)
 	var h := PackedStringArray(headers)
-	if not OS.has_feature("web"): h.append(AGENT)
+	h.append(AGENT)
 	var out := { "ok": false, "why": "no connection", "body": PackedByteArray() }
 	if r.request(url, h, HTTPClient.METHOD_POST if body else HTTPClient.METHOD_GET, body) == OK:
 		var tick := Timer.new()

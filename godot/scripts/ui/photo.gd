@@ -180,7 +180,6 @@ func snap() -> void:
 	Game.sights.taken(true)
 	if img == null or img.is_empty(): return
 	var file := "felony-atlas-%s.jpg" % Time.get_datetime_string_from_system().replace(":", "-")
-	if OS.has_feature("web"): JavaScriptBridge.download_buffer(img.save_jpg_to_buffer(0.92), file, "image/jpeg"); _say(tr("In your downloads: %s") % file); return
 	var dir := OS.get_system_dir(OS.SYSTEM_DIR_PICTURES) if not OS.has_feature("mobile") else ""
 	if dir == "" or img.save_jpg(dir.path_join(file), 0.92) != OK:
 		dir = "user://photos"; DirAccess.make_dir_recursive_absolute(dir)

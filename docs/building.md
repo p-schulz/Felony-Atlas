@@ -1,6 +1,6 @@
 # Building and testing
 
-Prebuilt libraries for Linux, Windows and the web are in `godot/bin/`. With Godot **4.8 stable** you can open
+Prebuilt libraries for Linux and Windows are in `godot/bin/`. With Godot **4.8 stable** you can open
 `godot/project.godot` on Linux, Windows or macOS and press F5; nothing needs compiling.
 The macOS library there was built by CI (artifact `core-macos`); the Android one comes from CI as well (`core-android`; put the files in `godot/bin/`)
 or from the commands below.
@@ -40,7 +40,6 @@ scons platform=linux target=template_debug
 | Windows | `platform=windows` (`use_mingw=yes` without Visual Studio) | |
 | macOS | `platform=macos arch=universal` | Xcode tools |
 | Android | `platform=android arch=arm64 ndk_version=29.0.14206865` | `ANDROID_HOME` with that NDK |
-| Web | `platform=web threads=no` | Emscripten 6.0.12 on the path |
 
 The editor uses `template_debug`, exports use `template_release`. The Visual Studio compiler has not been tried;
 CI and the prebuilt files use MinGW.
@@ -68,6 +67,7 @@ measures changed. To use a model of your own, replace the mesh of the same name 
 
 ```bash
 python3 tools/build-models.py
+python3 tools/build-liveries.py    # police, ambulances, fire engines by country
 ```
 
 Story: edit `godot/story/story.json`, then `node tools/story-doc.mjs` writes `docs/story.md`.
@@ -102,7 +102,6 @@ generator in `web/` instead; the test town is baked that way, as the reference f
 | Traffic, C++ against JavaScript | `node tools/parity-sim.mjs <sim_runner> monaco 60 1` |
 | Walk grid, collisions, paths | `node tools/parity-grid.mjs <grid_runner> synthetic godot/maps/test-town.fmap` |
 | Player reference runs (rewrites them) | `node tools/parity-player.mjs synthetic godot/maps/test-town.fmap` |
-| Web export in Chromium | `node tools/web-smoke.mjs build/web shot.png` (`--phone`, `--make`) |
 | Pictures of the game | `godot --path godot res://tests/shot.tscn -- map=test-town out=a.png time=night weather=rain` |
 
 The two runners are plain C++:
@@ -115,10 +114,9 @@ cd godot/core && g++ -std=c++17 -O2 -ffp-contract=off -Isrc -o /tmp/sim_runner t
 
 ## Exports and releases
 
-Presets are in `godot/export_presets.cfg`, output goes to `build/<platform>/`. The web build needs no special
-server headers, so GitHub Pages can host it.
+Presets are in `godot/export_presets.cfg`, output goes to `build/<platform>/`.
 `.github/workflows/build.yml` builds, tests and exports everything on each push. A tag `v*` makes a GitHub
-release and publishes the web build to Pages (choose "GitHub Actions" as the Pages source once).
+release of all of them.
 
 **A release** for Android, Linux and Windows: raise the number in `VERSION` and merge that to `main`. Once the tests have passed there, the build makes the tags
 `android-v…`, `linux-v…` and `windows-v…` and the three releases. A number that has its tags already releases nothing, so other merges change nothing. If a build fails, the next

@@ -161,7 +161,7 @@ func _build() -> void:
 				if _worlds:
 					r = [_item("CONTINUE", func() -> void: play_world.emit(_worlds[0].id), tr("%s: DAY %d IN %s") % [_worlds[0].name, _worlds[0].day, _worlds[0].place]), _item("WORLDS", _go.bind("worlds"), tr("%d SAVED") % _worlds.size())]
 				r.append_array([_item("NEW WORLD", _new_world, "A CITY, A SEED, AND ALL YOU DO THERE", _maps.is_empty()), _item("MISSIONS", _go.bind("missions"), "WRITE YOUR OWN AND PLAY THEM"), _achievements(), _item("OPTIONS", _go.bind("options")), _item("CONTROLS", _go.bind("keys")), _item("TRAILER", func() -> void: trailer.emit(), "54 SECONDS. ESC ENDS IT", not Showreel.possible()), _item("CREDITS", _go.bind("credits"))])
-				if not OS.has_feature("web"): r.append(_item("QUIT", func() -> void: get_tree().quit()))
+				r.append(_item("QUIT", func() -> void: get_tree().quit()))
 		"worlds":
 			for w in _worlds: r.append(_item(w.name, _look.bind(w), tr("%s, DAY %d, %s") % [w.place, w.day, Game.money_text(w.money)]))
 			r.append(_item("NEW WORLD", _new_world)); r[-1].color = Grit.GREEN
@@ -196,7 +196,7 @@ func _build() -> void:
 				_own("SIZE", _km(_half), "LARGE AREAS TAKE MINUTES, ONCE", func(by: int) -> void: _half = sizes[posmod(sizes.find(_half) + by, sizes.size())]),
 				_own("HILLS", "ON" if _hills else "OFF", "REAL ELEVATION", func(_by: int) -> void: _hills = not _hills),
 				_item("BUILD IT", _get_place)]
-			if not OS.has_feature("web"): r.append(_item("OPEN A FILE", _pick_file, ".OSM, OVERPASS JSON OR .FMAP. DROPPING IT HERE WORKS TOO"))
+			r.append(_item("OPEN A FILE", _pick_file, ".OSM, OVERPASS JSON OR .FMAP. DROPPING IT HERE WORKS TOO"))
 			r.append(_return())
 		"options":
 			r = [_head("GAME"),

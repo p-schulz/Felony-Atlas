@@ -163,6 +163,8 @@ void AgentView::vehicle(const Body &body, double alpha) {
 		sprung = mul(base, mul(box_at(0, up, 0, 1, 1, 1), mul(Mat34{ { 1, 0, 0, 0, 0, c, -s, 0, 0, s, c, 0 } }, rot_z(0, 0, 0, d, 1, 1, 1))));
 		sprung = mul(sprung, box_at(0, -up, 0, 1, 1, 1));
 	}
+	const bool duty = painted && (v.police || v.ambulance || v.service == 2);
+	const int tone = v.police ? tone_police : tone_others;
 	const bool lamps_on = night > 0.3 && !v.lights_off && !v.wreck;
 	const float tail = v.wreck ? 0.f : v.brake ? 1.f : lamps_on ? 0.45f : 0.f, head = lamps_on ? 1.f : 0.f, blink = !v.wreck && m.blinks && std::fmod(time * 1.5, 1.0) < 0.5 ? float(m.blinks) : 0.f;
 	parts.clear();
@@ -174,7 +176,7 @@ void AgentView::vehicle(const Body &body, double alpha) {
 			// A last tram car is the first one turned round: its lamps are red.
 			// A quarter more: there is a driver, body.gdshader shows them behind the glass.
 			const bool manned = !v.wreck && !v.rail && (crew || &v == own || v.siren || std::fabs(v.v) > 0.3);
-			const float cells[4] = { (v.police ? 5.f : v.ambulance ? 10.f : float(M.layer)) + (manned ? 0.25f : 0.f), v.rail ? 0.f : tail, v.rail && p.sx < 0 ? -1.f : head, blink };
+			const float cells[4] = { (v.police ? 5.f : v.ambulance ? 10.f : float(M.layer)) + (duty ? 16.f : 0.f) + (manned ? 0.25f : 0.f), v.rail ? 0.f : tail, v.rail && p.sx < 0 ? -1.f : head, blink };
 			push(Pool(P_BODY + p.model), mul(sprung, box_at(p.x, p.y, p.z, p.sx, p.sy, p.sz)), semantic ? sem.c : hex(v.type == VType::Truck && v.service != 2 ? 0xd0d0d0 : v.color).c, wear, cells);
 			continue;
 		}
@@ -195,12 +197,17 @@ void AgentView::vehicle(const Body &body, double alpha) {
 		else if (pool == P_PAINT) {
 			if (p.slot == VehiclePart::Cargo) c = hex(v.type == VType::Tank ? 0x84915f : v.type == VType::Truck ? v.color : v.rail ? 0xa9aeb3 : 0xe8e8e8);
 			else c = hex(v.type == VType::Truck && v.service != 2 ? 0xd0d0d0 : v.color);
-		} else if (p.slot == VehiclePart::SirenL) c = hex(v.siren && phase ? 0x3060ff : 0x10183a);
-		else if (p.slot == VehiclePart::SirenR) c = v.ambulance || v.service == 2 ? hex(v.siren && !phase ? 0x3060ff : 0x10183a) : hex(v.siren && !phase ? 0xff3030 : 0x3a1010);
+		} else if (p.slot == VehiclePart::SirenL || p.slot == VehiclePart::SirenR) {
+			const bool left = p.slot == VehiclePart::SirenL, on = v.siren && phase == left;
+			c = tone == Red || (tone == RedBlue && !left) ? hex(on ? 0xff3030 : 0x3a1010) : hex(on ? 0x3060ff : 0x10183a);
+		}
 		else if (p.slot == VehiclePart::Sign) c = hex(night > 0.3 && !v.lights_off ? 0xffd040 : 0xf2c81e);
 		else if (pool == P_TAIL) c = hex(v.brake ? (night > 0.3 ? 0xff5040 : 0xff1a10) : night > 0.3 && !v.lights_off ? 0xc8140c : 0x5a0f0c);
 		else if (pool == P_HEAD) c = hex(0xfff4d6);
-		push(pool, mul(p.turret && v.turret_yaw != 0 ? turret : sprung, p.tilt != 0 ? rot_z(p.x, p.y, p.z, p.tilt, p.sx, p.sy, p.sz) : box_at(p.x, p.y, p.z, p.sx, p.sy, p.sz)), c.c, skinned ? wear : 1, p.cells);
+		// The body of a fire engine: past the atlas, the sheet of the country.
+		static const float ENGINE[4] = { 8192, 8192, 8192, 8192 };
+		const bool engine = duty && v.service == 2 && p.slot == VehiclePart::Cargo;
+		push(pool, mul(p.turret && v.turret_yaw != 0 ? turret : sprung, p.tilt != 0 ? rot_z(p.x, p.y, p.z, p.tilt, p.sx, p.sy, p.sz) : box_at(p.x, p.y, p.z, p.sx, p.sy, p.sz)), c.c, skinned ? wear : 1, engine ? ENGINE : p.cells);
 	}
 	if (slim && v.rider) {
 		Person q;
@@ -247,12 +254,11 @@ void AgentView::vehicle(const Body &body, double alpha) {
 		l.wail = true;
 		l.siren = mul(base, box_at(0, 0.06f, phase ? -1.2f : 1.2f, 13, 1, 13));
 		const float c[2][3] = { { 1.6f * k, 0.12f * k, 0.12f * k }, { 0.25f * k, 0.4f * k, 1.6f * k } };
-		const bool blue = phase || v.ambulance || v.service == 2;
+		const bool blue = tone == Blue || (tone == RedBlue && phase);
 		std::copy(c[blue], c[blue] + 3, l.siren_rgb);
 		put(l.wailing, real(blue ? L_BLUE : L_RED, 0, body.H + 0.7, 17));
-		if (phase) { light(P_GLARE, 0, H + 0.15f, -0.35f, 2.2f, 2.2f, 0.6f, 0.9f, 3); }
-		else if (blue) { light(P_GLARE, 0, H + 0.15f, 0.35f, 2.2f, 2.2f, 0.6f, 0.9f, 3); }
-		else { light(P_GLARE, 0, H + 0.15f, 0.35f, 2.2f, 2.2f, 3, 0.3f, 0.3f); }
+		if (blue) light(P_GLARE, 0, H + 0.15f, phase ? -0.35f : 0.35f, 2.2f, 2.2f, 0.6f, 0.9f, 3);
+		else light(P_GLARE, 0, H + 0.15f, phase ? -0.35f : 0.35f, 2.2f, 2.2f, 3, 0.3f, 0.3f);
 	}
 	if (l.head || l.wail) lit.push_back(l);
 }
@@ -317,7 +323,8 @@ void AgentView::dress(const Person &p, const V3 *at, const V3 *sole, const V3 &f
 	const Rgb one = hex(p.ride ? 0xff0000 : 0xdc143c);        // riders are a class of their own
 	const uint32_t h = looks_of(p);
 	// The player always wears the orange jacket, officers uniform and cap.
-	const bool you = p.id == -1, uniform = p.id < 0 && p.shirt_hex == 0x22345e, claus = santa(p), fireman = p.id < 0 && p.shirt_hex == 0x2a2c33;
+	const bool you = p.id == -1, uniform = p.id < 0 && p.shirt_hex == 0x22345e, claus = santa(p), fireman = p.id < 0 && p.shirt_hex == 0x2a2c33, medical = p.id < 0 && p.shirt_hex == 0xe0561f;
+	const Outfit *out = uniform ? &police : fireman ? &fire : medical ? &medic : nullptr;
 	const int top = claus || fireman ? 6 : you || uniform ? 5 : h % 8, legs = you || claus || fireman ? 0 : (h >> 8) % 8, face = claus || fireman ? 4 : you ? 1 : (uniform ? 6 : (h >> 16) % 8);
 	static const uint32_t HAIR[] = { 0x2a1d14, 0x6b4426, 0xc9a15a, 0x9c9a96, 0, 0x121212, 0x2e4f86, 0x7a3a1c }, BAGS[] = { 0x3b2a1e, 0x1d1f24, 0x8a2f2f, 0xc9b48a }, BROLLY[] = { 0x16181c, 0x20304e, 0x7a1f24, 0x3c5a48, 0xc8b23a, 0x5a5d63 };
 	// Who burnt is black, whatever they wore.
@@ -330,11 +337,11 @@ void AgentView::dress(const Person &p, const V3 *at, const V3 *sole, const V3 &f
 		return q;
 	};
 	Rgb hair = col(HAIR[face]), trousers = col(pick(TROUSERS, p.id));
-	if (uniform) { hair = col(0x22345e); trousers = col(0x1b2233); }
+	if (uniform) hair = col(out->cap);
+	if (out) trousers = col(out->legs);
 	if (claus) trousers = col(0xb3141a);
-	if (fireman) trousers = col(0x24262c);
-	const Rgb shirt = col(claus ? 0xb3141a : p.shirt_hex >= 0 ? uint32_t(p.shirt_hex) : pick(SHIRTS, p.shirt)), skin = col(pick(SKIN, p.id));
-	const float vt[4] = { float(top), 0, 0, p.id <= -6000 ? 1.f : 0.f }, vl[4] = { float(legs), 0, 0, 0 }, vf[4] = { float(face), 0, 0, 0 };
+	const Rgb shirt = col(claus ? 0xb3141a : out ? out->top : p.shirt_hex >= 0 ? uint32_t(p.shirt_hex) : pick(SHIRTS, p.shirt)), skin = col(pick(SKIN, p.id));
+	const float vt[4] = { float(top), 0, 0, p.id <= -6000 || out ? 1.f : 0.f }, vl[4] = { float(legs), 0, 0, 0 }, vf[4] = { float(face), 0, 0, 0 };
 	// Build: slim to broad; what is short-sleeved, who wears a skirt.
 	const double k = p.size * p.scale, wide = 0.9 + 0.22 * ((h >> 20) % 16) / 15.0, deep = 0.88 + 0.3 * ((h >> 24) % 16) / 15.0;
 	const bool bare = p.id >= 0 && (top == 0 || top == 4) && (h >> 13) % 3, skirt = p.id >= 0 && !claus && (face == 2 || face == 5 || face == 7) && (h >> 11) % 3 == 0;
@@ -376,7 +383,7 @@ void AgentView::dress(const Person &p, const V3 *at, const V3 *sole, const V3 &f
 	}
 	if (fireman) {
 		// Helmet with a brim and a neck guard, bright bands on the coat, an air bottle.
-		const Rgb shell = col(0xd8dc3a), band = col(0xe6e04a), grey = col(0xc4c8c8);
+		const Rgb shell = col(out->cap), band = col(out->band), grey = col(0xc4c8c8);
 		const double z = p.size;
 		put(P_BALL, shell, head + nod * (0.05 * z), hf, nod, hr, 0.3, 0.27, 0.27, nullptr);
 		put(P_BALL, shell, head + (nod * 0.05 - hf * 0.03) * z, hf, nod, hr, 0.37, 0.05, 0.31, nullptr);
@@ -384,6 +391,14 @@ void AgentView::dress(const Person &p, const V3 *at, const V3 *sole, const V3 &f
 		put(P_BALL, band, hp + (sh - hp) * 0.62, fwd, up, right, 0.285 * deep, 0.07, 0.455 * wide, nullptr);
 		put(P_BALL, grey, hp + (sh - hp) * 0.18, fwd, up, right, 0.29 * deep, 0.06, 0.45 * wide, nullptr);
 		put(P_BALL, col(0xb8a21e), hp + (sh - hp) * 0.55 - fwd * (0.17 * z), fwd, up, right, 0.16, 0.5, 0.16, nullptr);
+	}
+	if (out && !fireman) {
+		// A bright band round the chest; on the back a cross or the bar with the word.
+		const double z = p.size;
+		if (out->band) put(P_BALL, col(out->band), hp + (sh - hp) * 0.3, fwd, up, right, 0.285 * deep, 0.06, 0.45 * wide, nullptr);
+		const V3 back = hp + (sh - hp) * 0.68 - fwd * (0.118 * deep * z);
+		if (out->badge && medical) { put(P_BALL, col(out->badge), back, fwd, up, right, 0.05, 0.24, 0.075, nullptr); put(P_BALL, col(out->badge), back, fwd, up, right, 0.05, 0.075, 0.24, nullptr); }
+		else if (out->badge) put(P_BALL, col(out->badge), back, fwd, up, right, 0.05, 0.08, 0.3, nullptr);
 	}
 	put(P_BALL, skin, sh + (head - sh) * 0.38, ahead, neck, right, 0.115, 0.2, 0.11, nullptr);
 	put(P_SKIN, skin, head, hf, nod, hr, 0.205, 0.255, 0.172, vf);

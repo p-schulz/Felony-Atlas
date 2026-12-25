@@ -107,7 +107,7 @@ static func flat_quad() -> PlaneMesh:
 	return m
 
 ## Loads a package, with the streets around `at` first: x east, y north. The work is done by all cores
-## while the menu goes on; without threads (web) in slices between the frames. The ground of the whole
+## while the menu goes on; without threads in slices between the frames. The ground of the whole
 ## city is worked out the first time and kept; its meshes come and go with the player (_stream).
 ## Returns false when the package cannot be read.
 func load_map(file: String, at := Vector2.ZERO) -> bool:
@@ -542,7 +542,9 @@ func apply_lighting() -> void:
 	env.glow_enabled = glow and not semantic and not retro
 	env.glow_strength = 0.9
 	env.ssao_enabled = contact and not semantic and not compat
-	env.glow_intensity = 0.3 + 1.0 * night
+	env.glow_intensity = 0.3 + 0.65 * night
+	# A headlight mirrored in a wet road is hundreds of times brighter than white; uncapped, its bloom fills the picture.
+	env.glow_hdr_luminance_cap = 1.8
 	env.glow_hdr_threshold = 1.3 - 0.35 * night
 	lights.set_air(0.0 if semantic or below else (0.16 if grit else 0.0) + 0.9 * maxf(w.fog, maxf(w.rain * 0.45, w.snow * 0.35)), grit)
 	var lit := night > 0.15 and not semantic

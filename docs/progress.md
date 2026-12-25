@@ -10,7 +10,7 @@ Last updated: 2026-12-22.
 
 | Phase | State |
 |---|---|
-| 0 Spike | done. The extension runs in the single-threaded web export without special server headers |
+| 0 Spike | done. The web export worked too and was dropped with 0.9.0 |
 | 1 Content pipeline | done |
 | 2 World and rendering | done, compared with the original in software rendering only |
 | 3 Core logic in C++ | done, parity checks pass |
@@ -27,7 +27,7 @@ These were open. They are defaults, not verdicts; change them if you disagree.
 2. **Smallest Android device:** Android 7, arm64, 3 GB RAM, Vulkan or OpenGL ES 3; 30 frames a second is the target. Not measured.
 3. **Web edition:** the three.js version stays in `web/` as light edition and as the reference for the parity checks.
 4. **Godot:** 4.8 stable, pinned in CI.
-5. **Distribution:** GitHub releases and Pages. No store.
+5. **Distribution:** GitHub releases. No store.
 
 ## Where the port leaves the plan
 
@@ -37,7 +37,6 @@ These were open. They are defaults, not verdicts; change them if you disagree.
   other mapped nodes stay where they are, the curve leaves the chord by about 1.5 m at most, long straights stay
   straight. Sharp bends become arcs if nothing else uses the node. Corners tighter than the road is wide, and
   chains of segments shorter than the threshold, stay as mapped.
-- On the web the generator runs in ten steps on the page's only thread; the page stands still during a step.
 - Tiles are read by a C++ glTF reader and merged into one surface per render pass, instead of `GLTFDocument`.
 - Vehicles and people are built in C++ (`godot/core/src/view`), so there is no `vehicles.glb`.
 - Textures are arrays with a look table instead of one material each.
@@ -55,7 +54,6 @@ These were open. They are defaults, not verdicts; change them if you disagree.
   one kerb vertex of 174 files is 0.2 mm off (a rounding tie).
 - Generator speed in the development container, 1 km around Stuttgart: 2.3 s, the original in Node 11 s.
 - 101 headless checks of the game.
-- Web export in headless Chromium: start, walk, touch on an emulated phone, generating a map.
 - The real services: search, download, elevation, generating and playing the market square of Tübingen
   (`-- only=live`). Two of the three Overpass servers did not answer that day; the game went on to the third.
 - Night away from street lamps is nearly black in both editions. Next to lamps, dark areas are somewhat darker than
@@ -74,7 +72,7 @@ These were open. They are defaults, not verdicts; change them if you disagree.
   then sightings, lost contact, arrest, stand-down. The music gets quieter meanwhile.
 - Keys: H horn, I next station (the last step is off), J sound on or off. Gamepad: R3 horn, L3 station. Touch: two buttons
   while driving. Volume and both switches are in the start menu.
-- The web build has one thread, so there are no bus effects and no generated streams; all sounds are plain files.
+- No bus effects and no generated streams; all sounds are plain files.
 
 ## Beyond the original: people, ragdolls, weapons, crashes, story
 
@@ -531,6 +529,23 @@ tools/record-trailer.sh 1920x1080 60
 
 It takes as long as it takes: no frame is dropped. The result is `build/trailer.mp4`. Stills of either film:
 `godot --path godot res://tests/film.tscn -- film=trailer every=2 out=/tmp/still`.
+
+## Flat camera, services by country, less glare
+
+- **Camera angle** goes down to 10 degrees (Options, right stick, Page Up / Down, Alt + wheel, a finger). Below 34 degrees the tilted camera moves closer and is tied to the
+  player instead of the road ahead (`_flat()` in `main.gd`). `_clear_way()` walks back from the player and stops in front of roofs, walls and hills; nearer than 5 m it rises instead.
+  Below ground it never goes under 34 degrees. Vehicles and people are drawn up to 260 m away, not to the horizon. A mouse aimed at the sky aims at the horizon.
+- **Liveries.** `tools/build-liveries.py` paints one sheet per country: police saloon, ambulance, cab and body of the fire engine. 14 countries and one for everywhere else;
+  neighbours share (`scripts/game/livery.gd`, which also holds the lamps on the roof and the clothes of officers, medics and fire fighters). The country is the one in the map's manifest.
+  Only the sheet of the map's country is loaded. Words, stripes and colours follow the country, crests and exact patterns of real services do not: on purpose.
+- The scripts still give their people the jacket colours that say who they are; `OsmAgentView.set_livery()` turns them into the clothes. Libraries from before do not know it: then everything looks as it did.
+- **Headlights.** In the rain the trailer's head-on shot was a white picture: headlights mirrored in the wet road are hundreds of times brighter than white, and the bloom spread that over everything.
+  Now the bloom is capped (`glow_hdr_luminance_cap`), headlights shine about 40 % weaker, hardly mirror, and the halos are smaller. Only seen with Forward+, which is why the film made with the Compatibility renderer did not show it.
+
+## No web build any more
+
+- Dropped with 0.9.0, on request: export preset, library, CI job, publishing to Pages, the smoke test in Chromium and the code only a browser needed. Earlier sections still mention it.
+- The three.js prototype in `web/` stays. The parity checks compare against it, and `tools/bake-textures.mjs` uses its painters.
 
 ## Not verified: needs a real machine
 

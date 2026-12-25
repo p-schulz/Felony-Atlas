@@ -338,7 +338,14 @@ Vector3 OsmAgentView::replay(double back) {
 	for (int p = 0; p < AgentView::P_SIG_POLE; p++) upload(p);
 	return a.at.lerp(b.at, real_t(k));
 }
+void OsmAgentView::set_livery(const PackedInt32Array &a) {
+	if (a.size() != 18) return;
+	v.painted = a[0] != 0; v.tone_police = a[1]; v.tone_others = a[2];
+	AgentView::Outfit *const to[] = { &v.police, &v.medic, &v.fire };
+	for (int i = 0; i < 3; i++) *to[i] = { uint32_t(a[3 + i * 5]), uint32_t(a[4 + i * 5]), uint32_t(a[5 + i * 5]), uint32_t(a[6 + i * 5]), uint32_t(a[7 + i * 5]) };
+}
 void OsmAgentView::_bind_methods() {
+	ClassDB::bind_method(D_METHOD("set_livery", "numbers"), &OsmAgentView::set_livery);
 	ClassDB::bind_static_method("OsmAgentView", D_METHOD("pool_names"), &OsmAgentView::pool_names);
 	ClassDB::bind_method(D_METHOD("attach", "pool", "multimesh"), &OsmAgentView::attach);
 	ClassDB::bind_method(D_METHOD("set_cull", "x", "y", "r"), &OsmAgentView::set_cull);

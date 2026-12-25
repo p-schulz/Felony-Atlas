@@ -91,6 +91,15 @@ func _ready() -> void:
 		var g := Game.duty.goal
 		if g: p.x = g.x - cos(g.yaw) * 5.0; p.y = g.y - sin(g.yaw) * 5.0; p.h = g.h; p.yaw = g.yaw; p.car.place(p.x, p.y, p.h, p.yaw)
 		if stage == "fire": Game.classic.aim = Vector2(Game.duty.fires[0].x, Game.duty.fires[0].y)
+	if stage == "duty":          # the services in a row, as in country=xx
+		main.view.set_country(a.get("country", "de"))
+		for i in 3:
+			var c := Game.new_car(["car", "van", "truck"][i], p.x + 5.5 * i, p.y + 7.0, p.h, PI / 2 + (PI if a.has("back") else 0.0) + (0.9 if a.has("turn") else 0.0), 0xb01c14, -90 - i)
+			c.police = i == 0; c.ambulance = i == 1; c.service = 2 if i == 2 else 0; c.siren = a.has("siren"); Game.parked.add(c)
+			var o := PedBody.new()
+			o.id = -6500 - i; o.size = Game.size; o.shirt_hex = [0x22345e, 0xe0561f, 0x2a2c33][i]; o.state = 1
+			o.place(p.x + 5.5 * i + 1.9, p.y + 2.5, p.h, -PI / 2 + (PI if a.has("back") else 0.0) + i * 0.3)
+			var u := Classic.Unit.new(); u.officer = o; u.hp = 2; Game.classic.others.append(u)
 	if stage == "block":
 		for q in Game.jobs.lanes():
 			p.enter(Game.new_car("car", q.x, q.y, q.h, q.yaw, 0xb3202a, -90)); Game.classic.heat = 4.0

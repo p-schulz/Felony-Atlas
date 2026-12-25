@@ -1,6 +1,7 @@
 // Sculpted vehicles (assets/models/vehicles.glb) with their painted sheets (tools/build-models.py).
 // UV: the place on the sheet, UV2.x: 0 painted, 1 the underside. Per instance: COLOR.rgb the paint,
 // COLOR.a the wear as in vehicle.gdshader; CUSTOM the layer (a quarter more: with a driver), how bright the tail lamps are (1: brakes),
+// (16 more: police, ambulance or fire engine in the paint of the country, tools/build-liveries.py),
 // the headlamps (-1: the vehicle is turned round, its front lamps are red), indicator (-1 left, 1 right).
 shader_type spatial;
 render_mode diffuse_lambert;
@@ -9,6 +10,7 @@ render_mode diffuse_lambert;
 #include "scaled.gdshaderinc"
 #include "lacquer.gdshaderinc"
 uniform sampler2DArray skin : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
+uniform sampler2DArray livery : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2DArray mask : filter_linear_mipmap_anisotropic, repeat_disable;
 varying flat vec4 v_inst;
 varying flat vec3 v_wear;
@@ -26,13 +28,21 @@ void vertex() {
 	v_own = VERTEX;
 	float h = hash1(dot(COLOR, vec4(3.1, 5.7, 9.3, 1.7))), hi = max(COLOR.r, max(COLOR.g, COLOR.b)), lo = min(COLOR.r, min(COLOR.g, COLOR.b));
 	v_trim = vec4(0.0);
-	if ((v_inst.x < 4.5 || v_inst.x > 10.5) && hi - lo > 0.12 * hi && h < 0.3) v_trim = vec4(floor(h * 10.0) + 1.0, hash1(h * 77.0) < 0.55 ? vec3(0.8, 0.78, 0.72) : vec3(0.025, 0.026, 0.03));
+	if ((v_inst.x < 4.5 || v_inst.x > 10.5 && v_inst.x < 15.5) && hi - lo > 0.12 * hi && h < 0.3) v_trim = vec4(floor(h * 10.0) + 1.0, hash1(h * 77.0) < 0.55 ? vec3(0.8, 0.78, 0.72) : vec3(0.025, 0.026, 0.03));
 	v_dice = hash1(dot(COLOR.rgb, vec3(3.1, 5.7, 9.3)) + floor(COLOR.a) * 0.37 + INSTANCE_CUSTOM.x);
 	v_eye = (inverse(MODEL_MATRIX) * vec4(CAMERA_POSITION_WORLD, 1.0)).xyz;
 	NORMAL = unstretched(NORMAL, MODEL_MATRIX);
 	v_pos = vec4((MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz, normalize(MODEL_NORMAL_MATRIX * NORMAL).y);
 }
 
+// The paint of a vehicle on duty. The left side shows the sheet mirrored: where the word is, turn it round.
+vec3 duty_paint(int layer, vec2 uv, vec3 own, vec2 dx, vec2 dy) {
+	// Middle and half length of the word, from and up to which height (WORDS in the tool), length of the vehicle.
+	vec4 w = layer == 5 ? vec4(0.0, 0.92, 0.55, 0.78) : layer == 10 ? vec4(-1.3, 1.2, 1.18, 1.92) : vec4(0.15, 0.43, 1.05, 1.36);
+	float len = layer == 5 ? 4.6 : layer == 10 ? 5.35 : 2.3;
+	if (own.z < 0.0 && uv.y < 0.334 && abs(own.x - w.x) < w.y && own.y > w.z && own.y < w.w) uv.x = 2.0 * (5.0 + (w.x / len + 0.5) * 1014.0) / 1024.0 - uv.x;
+	return to_linear(textureGrad(livery, vec3(uv, layer == 5 ? 0.0 : layer == 10 ? 1.0 : 2.0), dx, dy).rgb);
+}
 // How far a ray from o along d is to a lump round c, 9 where it misses; n: which way that looks.
 float lump(vec3 o, vec3 d, vec3 c, vec3 r, float best, inout vec3 n) {
 	vec3 p = (o - c) / r, q = d / r;
@@ -86,7 +96,9 @@ void fragment() {
 	if (!IN_SHADOW_PASS && cut_away((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, FRAGCOORD.xy, 4.6)) discard;
 	if (lx_semantic > 0.5) { ALBEDO = vec3(0.0); SPECULAR = 0.0; EMISSION = to_output(COLOR.rgb); }
 	else {
-		vec3 uv = vec3(UV, floor(v_inst.x + 0.5));
+		bool duty = v_inst.x > 15.5;
+		int kind = int(v_inst.x + 0.5) % 16;
+		vec3 uv = vec3(UV, duty ? (kind == 5 ? 0.0 : kind == 10 ? 6.0 : 8.0) : float(kind));
 		vec3 det = to_linear(texture(skin, uv).rgb);
 		vec4 msk = texture(mask, uv);
 		vec3 n = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz), view = normalize((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz);
@@ -95,7 +107,7 @@ void fragment() {
 		if (v_trim.x > 2.5) trim = smoothstep(1.12, 1.14, v_own.y);
 		else if (v_trim.x > 1.5) trim = 1.0 - smoothstep(0.56, 0.57, v_own.y);
 		else if (v_trim.x > 0.5) { float a = abs(v_own.z); trim = smoothstep(0.05, 0.06, a) * (1.0 - smoothstep(0.24, 0.25, a)) * smoothstep(0.35, 0.6, n.y + 0.4 * abs(n.x)); }
-		paint = mix(paint, v_trim.yzw, trim);
+		paint = duty ? duty_paint(kind, UV, v_own, dFdx(UV), dFdy(UV)) * 1.2 : mix(paint, v_trim.yzw, trim);
 		float dirt, rust, r = 0.42, m = 0.12;
 		vec3 albedo = worn_paint(det, vec3(msk.rg, msk.b * smoothstep(0.7, 1.0, msk.r)), paint, v_wear.xy, dirt, rust);
 		float lamp = v_wear.x > 1.5 ? 0.0 : 1.0 - msk.a;
@@ -103,7 +115,7 @@ void fragment() {
 		float pane = (1.0 - msk.r) * smoothstep(0.4, 0.9, msk.b);
 		if (v_wear.z > 0.5) { albedo = vec3(0.012); clean = 0.0; lamp = 0.0; pane = 0.0; }
 		if (pane > 0.01 && v_wear.x < 1.5) {
-			vec4 c = cabin(v_own, normalize(v_own - v_eye), int(uv.z + 0.5), fract(v_inst.x) > 0.1, v_dice);
+			vec4 c = cabin(v_own, normalize(v_own - v_eye), kind, fract(v_inst.x) > 0.1, v_dice);
 			albedo = mix(albedo, c.rgb * 1.3 + albedo * 0.2, c.a * pane * (1.0 - dirt));
 		}
 		r = mix(mix(0.75, r, msk.r), 0.08, pane);
