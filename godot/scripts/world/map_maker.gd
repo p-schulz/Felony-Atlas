@@ -13,7 +13,7 @@ const KEEP_DAYS := 30
 const KEEP_MB := 200
 const CITIES := "res://cities/"      # map data that came with the game
 ## Which of server/queries/ the generator's question is. A new one gets the next number.
-const QUERY := 2
+const QUERY := 3
 ## Road segments longer than this many metres are bent into curves; 0 keeps them straight.
 const SMOOTH := 10.0
 const FILES: Array[String] = ["osm", "xml", "json", "gz", "fmap"]

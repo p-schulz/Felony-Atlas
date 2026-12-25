@@ -384,7 +384,7 @@ func t_sites() -> void:
 	var p := Game.player
 	ok(Game.world.objects.stairs.any(func(q: Dictionary) -> bool: return q.get("kind", "") == "scaffold"), "a scaffold with stairs")
 	# Up the car park, as a driver would.
-	p.stand(221.0, -57.0, 0.0, 0.0); p.enter(Game.new_car("car", 221.0, -57.0, 0.0, -PI / 2, 0xffffff, -78))
+	p.stand(221.0, -60.0, 0.0, 0.0); p.enter(Game.new_car("car", 221.0, -60.0, 0.0, -PI / 2, 0xffffff, -78))
 	var go := Intent.new()
 	var top := 0.0
 	for q: Vector2 in [Vector2(221, -80), Vector2(218.5, -86.5), Vector2(210, -88), Vector2(160, -88), Vector2(150, -80), Vector2(156, -77)]:
@@ -401,6 +401,38 @@ func t_sites() -> void:
 	ok(run(100.0, null, func() -> bool: return x.shut and x.a == 0.0), "a barrier that shuts", [x.shut, x.a])
 	var far := func() -> bool: return Game.traffic.rail_near(251.0, 100.0, 30.0).any(func(c: CarBody) -> bool: return c.type != "tram")
 	ok(run(15.0, null, far), "and a train")
+	# Terraces, barriers, plots, a wash, a rank.
+	var o: Dictionary = Game.world.objects
+	ok(o.get("huts", []).size() > 40 and o.get("washes", []).size() == 1 and o.get("ranks", []).size() == 2, "sheds, a wash, two ranks", [o.get("huts", []).size(), o.get("washes", []).size(), o.get("ranks", []).size()])
+	var hut: Dictionary = o.huts[0]
+	Game.classic.set_enabled(true)
+	p.stand(hut.x, hut.y, hut.h, 0.0)
+	Game.classic.heat = 1.6; Game.classic.seen = 40.0
+	main.use()
+	ok(Game.town.hidden(), "into the shed")
+	var before := Game.classic.heat
+	run(4.0)
+	ok(Game.town.hidden() and Game.classic.heat < before - 0.5, "nobody finds them there", Game.classic.heat)
+	main.use(); run(0.2)
+	ok(not Game.town.hidden() and not Game.map.blocked(p.x, p.y, p.h), "and out again")
+	Game.classic.heat = 1.6; Game.classic.seen = 40.0; Game.money = 100
+	var w := Game.places.nearest("wash")
+	p.enter(Game.new_car("car", w.x, w.y, w.h, w.yaw, 0xffffff, -79))
+	Game.places.counter(w); Game.story.choose(0); run(Town.SOAP + 0.5)
+	ok(Game.classic.heat < 0.2 and Game.money == 100 - Town.PRICE and not Game.town.washing(), "washed", [Game.classic.heat, Game.money])
+	p.exit(true)
+	var r := Game.places.nearest("rank")
+	p.stand(r.x, r.y, r.h, 0.0)
+	Game.town.go(r, Vector2(-60.0, 210.0), 10)
+	ok(pt(p).distance_to(Vector2(-60.0, 210.0)) < 40.0 and Game.money == 90 - Town.PRICE, "driven for once", pt(p))
+	# Up without a step.
+	Game.below._build()
+	var e: Array = Game.below.metro.escalators[0]
+	var c: Vector3 = (e[0] as Vector3).lerp(e[1], 0.7)
+	var side := Vector2(e[1].x - e[0].x, e[1].y - e[0].y).normalized().orthogonal() * -0.6
+	p.stand(c.x + side.x, c.y + side.y, c.z, 0.0)
+	run(3.0)
+	ok(p.h > c.z + 0.7, "the escalator goes up", p.h - c.z)
 
 ## The town for learning: everything its missions send one to is there, and a jeweller can be emptied.
 func t_town() -> void:
@@ -2871,7 +2903,7 @@ func t_maker() -> void:
 	# A map server of one's own: nobody else is asked, also when it fails.
 	Settings.values.map_server = base + "/"
 	path = await m.make_online(place, 300, false)
-	ok(path != "" and net.log.size() == 1 and net.log[0].begins_with("/v1/map?lat=48.137000&lon=11.575000&half=300&q=2"), "the game's own map server", net.log)
+	ok(path != "" and net.log.size() == 1 and net.log[0].begins_with("/v1/map?lat=48.137000&lon=11.575000&half=300&q=3"), "the game's own map server", net.log)
 	if path: DirAccess.remove_absolute(path)
 	net.log.clear(); net.refuse = 9
 	ok(await m.make_online(place, 500, false) == "" and net.log.size() == 1 and m.error != "", "no falling back on the public ones", net.log)

@@ -750,6 +750,23 @@ It takes as long as it takes: no frame is dropped. The result is `build/trailer.
   `height`, `gold`, `fence`. "Go" no longer counts from underground.
 - Test `town`: every place the missions name exists, each of them can be started and ended. Nobody has played them yet.
 
+## Construction sites, crossings, car parks and seven more
+
+One switch for all of it: option `sites` (`--sites 0` of the bake tool). An example of each stands in Musterstadt.
+
+- `gen/sites.cpp`: scaffolding with stairs one can climb, shells, diggers; level crossings (`gates` in `objects.json`, `crossings.gd`). Trains
+  do not brake for road traffic, trams do. `gen/carpark.cpp`: multi-storey car parks with ramps, for `building=parking` that is a rectangle.
+- `gen/town.cpp`: café terraces (at most 260 per map, chairs are seats for the guests, all of it loose), taxi ranks (`amenity=taxi`,
+  otherwise at stations), car washes (`amenity=car_wash`, otherwise beside filling stations), allotments, campsites, pools.
+- Noise barriers in `gen/guardrails.cpp`: along motorways where houses stand within 80 m, and where mapped (`wall=noise_barrier`).
+  Found on the way: edges stored against the traffic had their hard shoulder treated as the median, so rails there were wrong.
+- `scripts/game/town.gd`: hiding (`huts`; the heat cools as if unseen, one officer in three looks inside, all of them if they saw the player go
+  in), washing (one star, not more often than every 90 s), rides from a rank to the marker, the job, home or a garage.
+- `scripts/world/escalator.gd`: the first flight of every platform is a pair of escalators (`Metro.escalators`), the second one stays stairs.
+- Bundled cities other than Musterstadt were not baked again, so they have none of this yet. The question to
+  OpenStreetMap has changed: a map server needs `server/queries/3.txt`.
+- Test `sites`. Not played by anybody.
+
 ## Not verified: needs a real machine
 
 Everything so far ran in a container without a graphics card. In this order:

@@ -135,6 +135,13 @@ Sorted, because the old list wasn't.
 - **Breakable street furniture.** Benches, bins, food stands, bus shelters, yellow post boxes, bottle banks, parking meters, that one grey cabinet. Mapped by volunteers, optional to you.
 - **Pavements with kerbstones, footpaths with setts.** Somebody laid every stone in little arcs. You will notice this once and never again.
 - **Industry.** Chimneys that smoke, cooling towers, silos, tank farms, warehouses with lorries at the dock, ports with cranes and more containers than sense. All the places crime films end in.
+- **Construction sites.** Scaffolding you can climb, a digger, a mixer, a toilet cabin. Nobody is working. It's authentic.
+- **Level crossings.** With barriers. The train does not brake. This is not a bug, it's a train.
+- **Multi-storey car parks.** You can drive up. All the way. The way down is shorter if you're in a hurry.
+- **Café terraces.** Tables, chairs, parasols, guests. Everything is loose except the guests' opinion of you.
+- **Taxi ranks.** Get driven for once. Or take the taxi. They leave the keys in.
+- **Noise barriers.** Along motorways where people live. They keep the noise out and, up to a point, you.
+- **Allotments, campsites, open-air pools.** Sheds, beans, tents, caravans, a five metre board. German summer, minus the rain. Plus the rain.
 - **Airports.** Runways with lights, terminals, jet bridges, a radar that turns. Every flight is delayed. Permanently.
 - **Autobahn signs.** Blue ones, with the real exits and the real destinations. You will still miss yours.
 - **Concrete motorways.** Slabs, tar joints, hard shoulder. You can almost hear the ka-thunk.
@@ -174,7 +181,7 @@ Sorted, because the old list wasn't.
 - **Trams and trains.** Buy a ticket, don't buy a ticket, or take the lever. The replacement bus will be along shortly.
 - **Road tunnels.** Where the real ones are, with ramps, lamps and a traffic jam. The helicopter loses you in there. So does the radio. The patrol cars don't.
 - **Overhead wires.** On real masts, along the real lines. The first car has a pantograph. Someone will notice.
-- **The underground.** The actual tunnels and stations, down actual stairs. Tiles, benches, people staring at phones. The trains stop now. You can ride them. The police still don't follow you down.
+- **The underground.** The actual tunnels and stations, down actual stairs. Tiles, benches, escalators that work, people staring at phones. The trains stop now. You can ride them. The police still don't follow you down.
 - **Sewers.** For towns without tunnels. Sorry.
 
 #### Weapons and damage
@@ -190,6 +197,8 @@ Sorted, because the old list wasn't.
 - **Roadblocks and a helicopter.** From heat four. With a searchlight. And, at five, a rifle.
 - **Speed cameras.** At the real spots. With the real speed limits. You wanted realism.
 - **Surveillance cameras.** They saw that. They can also be shot, which they see too.
+- **Car washes.** Fifteen dollars, six seconds, one star less. Not while they're watching.
+- **Sheds and tents.** Garden plots and campsites. Get in, stay quiet, hope the officer doesn't like gardening.
 - **Witnesses.** Pedestrians call it in, film it, or hit back. Nobody saw it? Didn't happen.
 - **Or join them.** Walk into a station and sign up. Five ranks, from Cadet to Commissioner. Traffic stops at the window, with excuses. Stolen cars, foot chases, armed calls. Three complaints and you are suspended. Three is generous.
 - **Real stations and hospitals.** That's where you wake up after "Busted" and "Wasted".
