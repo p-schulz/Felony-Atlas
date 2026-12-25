@@ -998,6 +998,7 @@ func _pick_option(part: String) -> bool:
 	return false
 ## What the real map says: limits, cameras, stations, opening hours.
 func t_rules() -> void:
+	Settings.values.interiors = false          # the counters alone
 	ok(Atlas.open_at([[600, 1200], [], [], [], [], [1320, 1560], []], 0, 660.0) and not Atlas.open_at([[600, 1200], [], [], [], [], [], []], 1, 660.0), "open by day")
 	ok(Atlas.open_at([[], [], [], [], [], [1320, 1560], []], 6, 60.0), "and past midnight")
 	await fresh()
