@@ -1021,9 +1021,16 @@ func t_below() -> void:
 	var q := u._spot(hall)
 	ok(q != Vector3.INF and absf(Game.map.height(q.x, q.y, q.z + 0.3, 0.5) - q.z) < 0.05, "a platform to stand on")
 	ok(not Game.map.height(st.at.x, st.at.y, st.z + Metro.UP + 0.2, 0.5) < st.z + Metro.UP - 0.1, "and a level above it")
-	p.stand(q.x, q.y, q.z, 0.0); u._hidden = true
+	# At the middle and at both ends: long platforms reach far beyond the middle of the station.
+	var fewest := 99
+	for w: float in [-0.48, 0.0, 0.48]:
+		var e := hall.point(w * hall.long, 0.0)
+		u._home(); p.stand(e.x, e.y, hall.z, 0.0); u._hidden = true
+		for n in 20: u.update(0.05)
+		fewest = mini(fewest, u._guests.size())
+	ok(fewest > 4, "people wait, whichever end one stands at", [fewest, hall.long])
+	p.stand(q.x, q.y, q.z, 0.0)
 	for n in 20: u.update(0.05)
-	ok(u._guests.size() > 4, "people wait", u._guests.size())
 	u._train.clear(); u._next = 0.0
 	Game.classic.on = false
 	var halted := false
