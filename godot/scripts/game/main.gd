@@ -63,7 +63,9 @@ func _ready() -> void:
 	add_child(view)
 	Game.view = view.view
 	Game.boats = Boats.new()
+	Game.crossings = Crossings.new()
 	add_child(Game.boats)
+	add_child(Game.crossings)
 	Game.helis = Helis.new()
 	add_child(Game.helis)
 	Game.places = Places.new()
@@ -243,7 +245,7 @@ func start(options := {}) -> void:
 	Game.left_hand = world.package.manifest.get("left_hand", false)
 	Game.fx.clear()
 	Game.sandbox.clear(); Game.sandbox.on = options.get("sandbox", false)
-	coasting.clear(); Game.fading.clear(); Game.helis.clear(); Game.boats.clear()
+	coasting.clear(); Game.fading.clear(); Game.helis.clear(); Game.boats.clear(); Game.crossings.clear()
 	if Game.classic: Game.witness.clear(); Game.marks.clear(); Game.blocks.clear(); Game.duty.clear()
 	Game.indoors.clear(); Game.stunts.clear(); Game.finds.clear(); Game.cameras.clear(); Game.animals.clear(); Game.vans.clear(); Game.sights.clear(); Game.events.clear(); Game.crew.clear(); Game.trailers.clear(); Game.below.clear(); Game.tunnels.clear(); Game.magic.clear()
 	Game.holdup.clear(); Game.holdup = Holdup.new(); Game.trade = Trade.new()
@@ -327,6 +329,7 @@ func start(options := {}) -> void:
 	Game.stunts.setup()
 	Game.helis.setup()
 	Game.boats.setup()
+	Game.crossings.setup()
 	Game.finds.setup()
 	Game.cameras.setup()
 	Game.sights.setup()
@@ -866,7 +869,9 @@ func advance(dt: float, input: Intent) -> void:
 	# Substeps keep collisions solid at low frame rates.
 	var near := Game.boxes_near(p.x, p.y, 25.0, p.car)
 	if p.mode == PlayerBody.FOOT: near = near.filter(func(c: CarBody) -> bool: return not (c.solid_only and c != Game.jobs.booth_box)) + Game.events.stalls_near(p.x, p.y, 12.0)
-	else: near.append_array(Game.stunts.boxes(p.x, p.y))
+	else:
+		if Game.feats.on("ghost"): near = near.filter(func(c: CarBody) -> bool: return c.rail or c.solid_only)
+		near.append_array(Game.stunts.boxes(p.x, p.y))
 	p.wet = world.weather.wet
 	var seats := {}
 	if p.car and not p.rides: seats[p.car] = p
@@ -927,6 +932,7 @@ func advance(dt: float, input: Intent) -> void:
 	Game.sights.update(dt)
 	Game.events.update(dt)
 	Game.fuel.update(dt, input)
+	Game.crossings.update(dt)
 	Game.news.update(dt)
 	_rhythm -= dt
 	if _rhythm <= 0.0 and Game.traffic: _rhythm = 3.0; Game.traffic.set_density(Rhythm.cars(), Rhythm.people())

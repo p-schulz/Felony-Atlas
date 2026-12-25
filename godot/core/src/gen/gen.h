@@ -75,6 +75,8 @@ struct Objects {
 	std::vector<double> work_lights, stacks;    // x, y, h, kind (works.cpp, Light); x, y, h, r, steam
 	std::vector<Mover> movers;
 	std::vector<Board> boards;
+	struct Gate { double x, y, h, yaw, len; std::vector<int> nodes; };      // a barrier at a level crossing: its post, where the arm points
+	std::vector<Gate> gates;
 	std::vector<double> points, lamps, trees, neon;
 	std::vector<Barrier> lines;
 	std::vector<Seat> seats;
@@ -305,6 +307,7 @@ bool is_shell(const Tags &t);                   // sites.cpp
 std::deque<Footprint> plan_shells(const Gen &g, const std::function<bool(const Pt &)> &taken);
 double emit_shell(Gen &g, const Footprint &fp, const HeightFn &ground, int &f);
 void dress_scaffold(Gen &g, const StairPlan &plan, const HeightFn &foot, int f);
+void emit_gates(Gen &g);                        // after build_rail_graph
 void wrap_scaffold(Gen &g, const Pts &ring, double top, const HeightFn &foot, int f, double id, const std::function<bool(const Pt &)> &free);
 void emit_sites(Gen &g, Places &pl, const HeightFn &surface);
 void airport_covers(const Net &net, std::vector<Cover> &covers);      // airport.cpp
@@ -359,7 +362,7 @@ struct Crosswalk {
 struct PedLink { int a, b; Pts pts; double len; int cw, kind; };
 struct RailLink { std::vector<double> pts, cum; double len; int a, b; std::string cls; bool embedded; std::vector<double> offsets, stops; bool cross_a, cross_b; int64_t way; int pref; bool has_pref; };
 struct RailEnd { int link; bool at_a, border; };
-struct RailCrossing { double x, y, h, yaw; int node; };
+struct RailCrossing { double x, y, h, yaw; int node; int64_t id = 0; bool tram = false; };
 struct RailGraph { std::vector<RailLink> links; std::vector<std::vector<int>> adj; std::vector<RailEnd> ends; std::vector<RailCrossing> crossings; };
 struct Traffic {
 	std::vector<TrafficPath> paths;

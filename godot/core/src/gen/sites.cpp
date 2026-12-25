@@ -290,4 +290,56 @@ void emit_sites(Gen &g, Places &pl, const HeightFn &surface) {
 	}
 	put_things(g, pl, things);
 }
+
+// ---------- level crossings ----------
+// Half barriers on the side one drives on, with a cross and a red light. The arms move
+// (scripts/game/crossings.gd), the rest stands. Tracks side by side have one pair of them.
+void emit_gates(Gen &g) {
+	const std::vector<RailCrossing> &C = g.traffic->rail.crossings;
+	std::vector<char> done(C.size());
+	for (size_t i = 0; i < C.size(); i++) {
+		const RoadInfo *R = g.net.road_info.find(C[i].id);
+		if (done[i] || C[i].tram || !R) continue;
+		const V2 t{ R->tx, R->ty };
+		double lo = 0, hi = 0;
+		std::vector<int> nodes{ C[i].node };
+		done[i] = 1;
+		for (bool more = true; more;) {
+			more = false;
+			for (size_t j = 0; j < C.size(); j++) {
+				const double dx = C[j].x - C[i].x, dy = C[j].y - C[i].y, s = dx * t.x + dy * t.y;
+				if (done[j] || C[j].tram || std::fabs(dx * t.y - dy * t.x) > 5 || s < lo - 13 || s > hi + 13) continue;
+				lo = jmin(lo, s); hi = jmax(hi, s); nodes.push_back(C[j].node); done[j] = 1; more = true;
+			}
+		}
+		const Node *q = g.net.osm->nodes.find(C[i].id);
+		const Str kind = q ? q->tags["crossing:barrier"] : Str();
+		const double skew = jmax(0.45, std::fabs(t.x * fd::sin(C[i].yaw) - t.y * fd::cos(C[i].yaw))), away = 4.4 / skew, hw = R->hw;
+		for (int s : { -1, 1 }) {
+			const double along = (s > 0 ? hi : lo) + s * away;
+			// Looking at the tracks, the right hand side (or the left, where one drives there).
+			V2 r{ -t.y * s, t.x * s };
+			if (g.style.left_hand) r = { -r.x, -r.y };
+			const double x = C[i].x + t.x * along + r.x * (hw + 0.75), y = C[i].y + t.y * along + r.y * (hw + 0.75), h = R->h;
+			if (std::fabs(x) > g.net.half - 2 || std::fabs(y) > g.net.half - 2) continue;
+			const int f = g.feat("pole", "level_crossing", C[i].id);
+			const Kit k{ g.ms, "pole", f };
+			const V2 face{ t.x * s, t.y * s };          // toward whoever comes
+			k.box("concrete", x, y, t, 0.6, 0.6, h - 0.3, h + 0.1); k.box("steel_light", x, y, t, 0.4, 0.34, h + 0.1, h + 1.15);
+			const double px = x + r.x * 0.55, py = y + r.y * 0.55;
+			k.tube("steel_light", px, py, 0.06, 0.06, h - 0.1, h + 3.1, true, 6);
+			auto on = [&](double a, double z, double d) { return pt(px + r.x * a + face.x * d, py + r.y * a + face.y * d, h + z); };
+			for (int m : { -1, 1 }) {               // the cross, red at its ends
+				k.rod("paint_white", on(-0.42, 2.7 - m * 0.3, 0.1), on(0.42, 2.7 + m * 0.3, 0.1), 0.15);
+				for (int e : { -1, 1 }) k.rod("paint_red", on(e * 0.42, 2.7 + m * e * 0.3, 0.1), on(e * 0.6, 2.7 + m * e * 0.43, 0.1), 0.152);
+			}
+			const Pt b = on(0, 0, 0.08);
+			k.box("paint_black", b.x, b.y, r, 0.36, 0.16, h + 1.65, h + 2.25);
+			g.out.points.insert(g.out.points.end(), { x, y, 0.35 });
+			if (!kind.in({ "no", "none" })) g.out.gates.push_back({ x, y, h, fd::atan2(-r.y, -r.x), kind == "full" || hw < 2.4 ? hw * 2 + 0.9 : hw + 0.6, nodes });
+			// Where to wait.
+			rect(g.ms.get("marking", "marking_white"), C[i].x + t.x * (along + s * 1.3) + r.x * hw / 2, C[i].y + t.y * (along + s * 1.3) + r.y * hw / 2, t, 0.4, hw - 0.3, h + MARK_DH, f);
+		}
+	}
+}
 } // namespace osmcore::gen

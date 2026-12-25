@@ -159,7 +159,7 @@ for (const [s, name, nr, to] of [[1, 'Musterstadt-Ost', '1', 'Industriegebiet;Ze
   node(o, -s * FAR, exit); node(i, s * FAR, exit);
   // The road into town crosses above.
   const R = street('secondary', s > 0 ? 'Industriestraße' : 'Parkallee', { lanes: '2', maxspeed: '50' });
-  way([[s * 240, 0], [s * 340, 0], [ii, 0]], R);
+  way(s > 0 ? [[240, 0], [251, 0], [340, 0], [ii, 0]] : [[-240, 0], [-340, 0], [ii, 0]], R);
   way([[ii, 0], [oo, 0]], { ...R, bridge: 'yes', layer: '1' });
   way([[oo, 0], [s * 535, 0]], R);
   way([[s * 535, 0], [s * 535, 60]], { ...R, highway: 'residential' });
@@ -204,8 +204,8 @@ way([[-128, 250], [-72, 250]], { barrier: 'hedge' }); way([[-128, 250], [-128, 2
 // ---------- east: industry ----------
 area([[256, 190], [432, 190], [432, 10], [256, 10]], { landuse: 'industrial', name: 'Industriepark Ost' });
 area([[256, -10], [432, -10], [432, -190], [256, -190]], { landuse: 'industrial', name: 'Gewerbepark Ost' });
-way([[340, 0], [340, 100], [340, 180]], { highway: 'service', name: 'Werkstraße', width: '7' }); way([[240, 100], [340, 100], [420, 100]], { highway: 'service', width: '7' });
-way([[340, 0], [340, -100], [340, -180]], { highway: 'service', width: '7' }); way([[240, -100], [340, -100], [420, -100]], { highway: 'service', width: '7' });
+way([[340, 0], [340, 100], [340, 180]], { highway: 'service', name: 'Werkstraße', width: '7' }); way([[240, 100], [251, 100], [340, 100], [420, 100]], { highway: 'service', width: '7' });
+way([[340, 0], [340, -100], [340, -180]], { highway: 'service', width: '7' }); way([[240, -100], [251, -100], [340, -100], [420, -100]], { highway: 'service', width: '7' });
 box(262, 112, 66, 60, { building: 'industrial', man_made: 'works', name: 'Schraubenwerk Musterstadt', height: '13', 'roof:shape': 'sawtooth' });
 box(352, 112, 70, 34, { building: 'warehouse', name: 'Lager Nord', height: '10', 'roof:shape': 'flat' });
 box(352, 34, 68, 50, { building: 'warehouse', name: 'Halle 7', height: '11', 'roof:shape': 'flat' });
@@ -222,6 +222,9 @@ box(262, -172, 64, 56, { building: 'warehouse', name: 'Spedition Umweg', height:
 box(354, -176, 30, 30, { power: 'substation', name: 'Umspannwerk' });
 box(392, -170, 34, 54, { building: 'industrial', height: '9', 'roof:shape': 'flat' });
 way([[256, 192], [432, 192]], { barrier: 'fence' });
+// The works' own railway, down to the harbour. Four roads cross it, on the level.
+way([[251, 196], [251, 100], [251, 0], [251, -100], [251, -270], [251, -322]], { railway: 'rail', gauge: '1435', usage: 'industrial', name: 'Industriegleis', electrified: 'no' });
+for (const y of [100, 0, -100, -270]) node(251, y, { railway: 'level_crossing', 'crossing:barrier': 'half', 'crossing:light': 'yes' });
 
 // ---------- south: the lake, a pier and a harbour ----------
 area([[-250, -226], [140, -226], [175, -250], [178, -380], [60, -420], [-160, -418], [-290, -380], [-300, -270]], { natural: 'water', water: 'lake', name: 'Mustersee' });
@@ -230,7 +233,7 @@ way([[0, -200], [0, -214]], { highway: 'footway' });
 way([[0, -214], [0, -262]], { man_made: 'pier', highway: 'footway', width: '4' });
 way([[-120, -214], [-120, -244]], { man_made: 'pier', highway: 'footway', width: '3' });
 area([[180, -214], [420, -214], [420, -330], [180, -330]], { landuse: 'port', industrial: 'port', name: 'Hafen Musterstadt' });
-way([[240, -200], [240, -270], [330, -270], [400, -270]], { highway: 'service', name: 'Hafenstraße', width: '7' });
+way([[240, -200], [240, -270], [251, -270], [330, -270], [400, -270]], { highway: 'service', name: 'Hafenstraße', width: '7' });
 way([[177, -250], [178, -330]], { man_made: 'quay' });
 box(262, -256, 60, 30, { building: 'warehouse', name: 'Kaischuppen', height: '9', 'roof:shape': 'gabled' });
 box(344, -256, 60, 34, { building: 'warehouse', name: 'Zolllager', height: '10', 'roof:shape': 'flat' });

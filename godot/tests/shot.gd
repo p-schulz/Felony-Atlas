@@ -354,6 +354,12 @@ func _ready() -> void:
 		if stage == "fire": Game.duty.hose()
 		main.advance(1.0 / 30.0, keys)
 		step += (Time.get_ticks_usec() - b) / 1000.0
+	# wait=metres: until a train comes along that near.
+	if a.has("wait"):
+		for i in 5400:
+			var some: Array = Game.traffic.rail_near(Game.player.x, Game.player.y, float(a.wait))
+			if some.any(func(c: CarBody) -> bool: return c.type != "tram" and c.v > 2.0): print("frame train after ", i / 30, " s, v ", some[0].v, " shut ", Game.traffic.crossings_shut(), Game.crossings._gates.map(func(g: Dictionary) -> Array: return [g.nodes, g.shut, g.a, g.broken])); break
+			main.advance(1.0 / 30.0, keys)
 	# The tiles come in their own time, not in that of the game.
 	var due := Time.get_ticks_msec() + 9000
 	while not Game.below.on() and Time.get_ticks_msec() < due:

@@ -195,6 +195,11 @@ std::string objects_json(const Gen &g, const std::vector<std::vector<float>> &po
 		for (const Board &b : O.boards) w.open('{').kn("x", b.x).kn("y", b.y).kn("h", b.h).kn("yaw", b.yaw).kn("w", b.w).kn("tall", b.tall).kt("text", b.text).close('}');
 		w.close(']');
 	}
+	if (!O.gates.empty()) {
+		w.key("gates").open('[');
+		for (const Objects::Gate &b : O.gates) { w.open('{').kn("x", b.x).kn("y", b.y).kn("h", b.h).kn("yaw", b.yaw).kn("len", b.len).key("nodes").open('['); for (int n : b.nodes) w.n(double(n)); w.close(']').close('}'); }
+		w.close(']');
+	}
 	w.key("spots").open('{').key("military").nums(spots[0]).key("industrial").nums(spots[1]).key("lot").nums(spots[2]).key("open").nums(spots[3]);
 	return w.close('}').close('}').s;
 }

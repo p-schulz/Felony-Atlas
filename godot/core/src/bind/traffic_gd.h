@@ -41,6 +41,7 @@ public:
 	// empty when it is gone.
 	godot::Dictionary train(int id);
 	int train_of(double x, double y, double h, double reach) const;               // 0: none
+	godot::PackedInt32Array crossings_shut() const;      // nodes of the rail graph
 	void drive_train(int id, bool hand, double lever, int turn, bool glued);
 	bool turn_train(int id) { Train *T = sim && sim->rail ? sim->rail->find(id) : nullptr; return T && sim->rail->turn_round(*T); }
 	void retire_train(int id) { if (Train *T = sim && sim->rail ? sim->rail->find(id) : nullptr) { T->hand = false; T->dying = true; T->fade = 12; } }

@@ -57,6 +57,7 @@ public:
 
 	RailSim(const RailGraph &R, int seed, double density);
 	void step(double dt, const std::vector<Obstacle> &road);
+	const std::set<int> &shut() const { return closed; }      // crossings
 	void update_cars();
 	Train *find(int id) { for (auto &T : trains) if (T->id == id) return T.get(); return nullptr; }
 	bool turn_round(Train &T);                  // the driver walks to the other end

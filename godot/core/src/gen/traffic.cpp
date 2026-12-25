@@ -1086,6 +1086,7 @@ void build_traffic(Gen &g, Traffic &out) { Builder{ g, out }.run(); }
 
 void build_rail_graph(const Net &net, bool lh, RailGraph &R) {
 	OrderedMap<int64_t, int> nodes;
+	std::vector<std::pair<int64_t, int64_t>> ends;
 	auto node = [&](int64_t id) { if (!nodes.has(id)) { const int n = int(nodes.size()); nodes[id] = n; } return nodes[id]; };
 	for (const Edge &e : net.rail.edges) {
 		const Str cls(e.prof.cls);
@@ -1112,7 +1113,7 @@ void build_rail_graph(const Net &net, bool lh, RailGraph &R) {
 		// Street track with one running line: run with the road lane it lies in.
 		if (pd == "forward" || pd == "backward") l.pref = (pd == "forward") == e.segs[0].fwd ? 1 : -1;
 		else l.pref = pd != "both" && l.embedded && l.offsets.size() == 1 ? lane_pref(l, net.road, lh) : 0;
-		R.links.push_back(std::move(l));
+		R.links.push_back(std::move(l)); ends.push_back({ e.a, e.b });
 	}
 	R.adj.resize(nodes.size());
 	for (size_t i = 0; i < R.links.size(); i++) { const RailLink &l = R.links[i]; R.adj[l.a].push_back(int(i)); if (l.b != l.a) R.adj[l.b].push_back(int(i)); }
@@ -1124,7 +1125,7 @@ void build_rail_graph(const Net &net, bool lh, RailGraph &R) {
 			const int n = at_a ? l.a : l.b;
 			// Dead ends: entries at the border, buffer stops inside.
 			if (R.adj[n].size() == 1) R.ends.push_back({ int(i), at_a, jmax(std::fabs(p[0]), std::fabs(p[1])) > net.half - 12 });
-			if ((at_a ? l.cross_a : l.cross_b) && seen.insert(n).second) R.crossings.push_back({ p[0], p[1], p[2], fd::atan2(q[1] - p[1], q[0] - p[0]), n });
+			if ((at_a ? l.cross_a : l.cross_b) && seen.insert(n).second) R.crossings.push_back({ p[0], p[1], p[2], fd::atan2(q[1] - p[1], q[0] - p[0]), n, at_a ? ends[i].first : ends[i].second, l.cls == "tram" || l.cls == "subway" });
 		}
 	}
 }

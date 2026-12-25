@@ -87,6 +87,7 @@ Dictionary OsmTraffic::train(int id) {
 	T->struck = 0;
 	return o;
 }
+PackedInt32Array OsmTraffic::crossings_shut() const { PackedInt32Array a; if (sim && sim->rail) for (int n : sim->rail->shut()) a.push_back(n); return a; }
 void OsmTraffic::drive_train(int id, bool hand, double lever, int turn, bool glued) {
 	if (Train *T = sim && sim->rail ? sim->rail->find(id) : nullptr) { if (T->hand != hand) T->route.clear(); T->hand = hand; T->lever = lever; T->turn = turn; T->glued = glued; }
 }
@@ -239,6 +240,7 @@ void OsmTraffic::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("scare", "x", "y", "r", "secs"), &OsmTraffic::scare);
 	ClassDB::bind_method(D_METHOD("set_external", "player", "standing", "others"), &OsmTraffic::set_external);
 	ClassDB::bind_method(D_METHOD("dodge", "dt", "car", "vx", "vy"), &OsmTraffic::dodge);
+	ClassDB::bind_method(D_METHOD("crossings_shut"), &OsmTraffic::crossings_shut);
 	ClassDB::bind_method(D_METHOD("dots", "x", "y", "r", "rail"), &OsmTraffic::dots);
 	ClassDB::bind_method(D_METHOD("metrics"), &OsmTraffic::metrics);
 }

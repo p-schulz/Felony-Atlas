@@ -37,6 +37,7 @@ var finds: Finds
 var cameras: Cameras
 var atlas: Atlas
 var ride := Ride.new()
+var crossings: Crossings          # barriers, and what trains do to cars
 var news := News.new()
 var animals: Animals
 var main: Node

@@ -115,17 +115,7 @@ func _drive(t: Dictionary, dt: float, keys: Intent) -> void:
 		Game.classic.hurt_player(t.struck * 2.0); Game.classic.crime("ram", p.x, p.y)
 	# What stands on the track does not stand there for long.
 	if t.v < 0.8: return
-	var fwd := Vector2.from_angle(p.yaw)
-	var nose := Vector2(p.x, p.y) + fwd * p.car.L / 2
-	for c: CarBody in Game.boxes_near(nose.x, nose.y, 9.0, p.car):
-		if c.rail or c.solid_only or absf(c.h - p.h) > 2.0 or Game.now - _hit.get(c, -9.0) < 0.5: continue
-		if CarBody.push_apart(p.x, p.y, p.yaw, p.car.L + 0.6, p.car.W, c).is_empty(): continue
-		_hit[c] = Game.now
-		var off := signf((Vector2(c.x, c.y) - Vector2(p.x, p.y)).cross(fwd)) * -1.0
-		Game.crash.kick(c, fwd * float(t.v) * 1.15 + fwd.orthogonal() * -off * minf(5.0, t.v * 0.5), randf_range(-2.0, 2.0))
-		if t.v > 3.0:
-			Game.classic.damage(c, t.v * 9.0, "impact"); Game.classic.crime("ram", c.x, c.y)
-			Game.sound.play("hit_metal", nose.x, nose.y, p.h + 1.0, -1.0); Game.fx.flash(nose.x, nose.y, p.h + 0.8, 0.25)
+	Crossings.plough(p.x, p.y, p.yaw, p.h, p.car.L, p.car.W, t.v, p.car, _hit)
 	if _hit.size() > 40: _hit.clear()
 func _sit(t: Dictionary, _dt: float) -> void:
 	var p := Game.player

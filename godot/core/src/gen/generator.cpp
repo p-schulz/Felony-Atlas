@@ -1063,7 +1063,7 @@ struct Main {
 			break;
 		case 6:
 		build_traffic(g, *g.traffic);
-		if (!net.rail.edges.empty()) { build_rail_graph(net, g.style.left_hand, g.traffic->rail); g.traffic->has_rail = true; }
+		if (!net.rail.edges.empty()) { build_rail_graph(net, g.style.left_hand, g.traffic->rail); g.traffic->has_rail = true; if (o.sites) emit_gates(g); }
 			break;
 		default: return false;
 		}
