@@ -2834,6 +2834,7 @@ func t_marks() -> void:
 	Game.story.start(Game.endless.make("manners"), true); money = Game.money; pay = j.job.reward
 	k.shot(a.man, at.x, at.y, 0.9); Game.story.update(0.05)
 	ok(j.state == "idle" and Game.money == money + pay, "with a gun: none", [money, pay, Game.money])
+	ok(range(60).all(func(_i: int) -> bool: return Game.endless.make("smash").steps[0].what != "showcase"), "showcases stay with the jeweller")
 	Game.story.start(Game.endless.make("smash"), true)
 	var n := a.wares.size()
 	ok(n == int(j.job.steps[0].n) and Game.boxes_near(a.wares[0].x, a.wares[0].y, 1.0, null).has(a.wares[0].box), "goods in the street", n)
