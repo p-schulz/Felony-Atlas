@@ -19,6 +19,7 @@ func _ready() -> void:
 	if a.has("outline"): Settings.values.outline = true
 	Settings.values.style = a.get("style", "gritty"); Settings.values.contact = not a.has("nocontact"); Settings.values.mirrors = not a.has("nomirrors")
 	if a.has("noglow"): Settings.values.glow = false
+	if a.has("traffic_shadows"): Settings.values.traffic_shadows = true
 	if a.has("noshadow"): Settings.values.shadows = false
 	if a.has("touch"): Settings.touch = true
 	if a.has("size"): get_window().size = Vector2i(int(a.size.get_slice("x", 0)), int(a.size.get_slice("x", 1)))
@@ -91,6 +92,18 @@ func _ready() -> void:
 		var g := Game.duty.goal
 		if g: p.x = g.x - cos(g.yaw) * 5.0; p.y = g.y - sin(g.yaw) * 5.0; p.h = g.h; p.yaw = g.yaw; p.car.place(p.x, p.y, p.h, p.yaw)
 		if stage == "fire": Game.classic.aim = Vector2(Game.duty.fires[0].x, Game.duty.fires[0].y)
+	if stage == "people":        # a row of them: ids=1,2,3 pose=walk|run|stand|sit|aim.. strip (one person, eight phases) face=degrees
+		var ids := str(a.get("ids", "1,2,3,4,5,6,7,8")).split(",")
+		for i in (8 if a.has("strip") else ids.size()):
+			var o := PedBody.new()
+			o.id = int(ids[0 if a.has("strip") else i]); o.size = Game.size; o.shirt = o.id & 7; o.gait = i * TAU / 8 if a.has("strip") else o.id * 1.7
+			if o.id < -6000: o.shirt_hex = [0x22345e, 0xe0561f, 0x2a2c33][(-o.id) % 3]
+			elif o.id < 0: o.shirt_hex = 0xff7a1a
+			var pose := str(a.get("pose", "stand"))
+			o.state = 0 if pose in ["walk", "run"] else {"sit": 3, "kneel": 7}.get(pose, 1); o.pace = 1.0 if pose == "run" else 0.0
+			o.aim = int(a.get("aim", "0")); o.air = pose == "air"; o.course = deg_to_rad(float(a.get("course", "0")))
+			o.place(p.x + float(a.get("gap", "0.8")) * (i - 3.5), p.y + 3.0, p.h, -PI / 2 + deg_to_rad(float(a.get("face", "0"))))
+			var u := Classic.Unit.new(); u.officer = o; u.hp = 2; Game.classic.others.append(u); _row.append(o)
 	if stage == "duty":          # the services in a row, as in country=xx
 		main.view.set_country(a.get("country", "de"))
 		for i in 3:
@@ -175,6 +188,72 @@ func _ready() -> void:
 		if a.has("train"):
 			Game.below._next = 0.0; Game.below._send(); Game.below._s = float(a.train)
 			if a.has("ride"): var w := Game.below._along(float(a.train) + 13.0 * float(a.get("secs", 1))); var v := Game.below._along(float(a.train) + 13.0 * float(a.get("secs", 1)) + 2.0); var o := (v - w).orthogonal() * 1.0; p.stand(w.x + o.x, w.y + o.y, Below.DEPTH, 0.0)
+	if stage == "metro":
+		# scene=metro i=station: on its platform; up: on the level above; train: one stands there.
+		var m := Game.below.metro
+		Game.below._build()
+		var st: Dictionary = m.stations[int(a.get("i", 0))]
+		var r: Rooms.Room = st.room if a.has("up") else st.platforms[0].room
+		var q := r.point(float(a.get("l", 0)) * r.long / 2.0, float(a.get("w", 0.3)) * r.wide / 2.0)
+		p.stand(q.x, q.y, r.z, r.yaw)
+		if a.has("train"):
+			Game.below._start(); Game.below._s = Game.below._stops[0] - 0.02 if Game.below._stops else 0.0; Game.below._v = 0.1
+		var most := 0
+		for o in m.stations: print("frame station ", o.name, " z ", o.z, " platforms ", o.platforms.size(), " doors ", o.get("doors", 0)); most += 1
+		print("frame doors ", Game.below.doors.size(), " by stairs ", Game.below.doors.filter(func(d: Dictionary) -> bool: return d.well and not d.get("cut", false)).size(), " lamps ", m.plan.lamps.size() / 4)
+	if stage == "walk":          # down every stairwell on foot, as far as the platform's level, and up again
+		var u := Game.below
+		var good := 0
+		var all := u.doors.filter(func(d: Dictionary) -> bool: return d.well != null)
+		for d: Dictionary in all:
+			var v := Vector2.from_angle(d.yaw)
+			var stages := ""
+			p.stand(d.x - v.x * 1.2, d.y - v.y * 1.2, Game.map.height(d.x - v.x * 1.2, d.y - v.y * 1.2, d.h + 1.0), d.yaw)
+			var k := Intent.new(); k.move = v
+			for n in 330:
+				p.update(0.02, k, []); u.update(0.02)
+				if u.on() and not d.get("cut", false) and absf(p.h - d.bh) < 0.05: break
+				if u.on() and d.get("cut", false): break
+			var down := u.on()
+			var low := p.h
+			if not down:
+				var line := ""
+				for l: float in [-1.2, -0.8, -0.4, -0.1, 0.2, 0.6, 1.0, 2.0, 3.0, 4.0, 5.0]:
+					var c := Vector2(d.x, d.y) + v * l
+					var g := Game.map.height(c.x, c.y, d.h - maxf(0.0, l) * 0.57 + 0.3)
+					line += " %.1f:%.2f%s%s" % [l, g, "B" if Game.map.blocked(c.x, c.y, g, 1.9, 0.8, 0.25) else "", "b" if Game.map.blocked(c.x, c.y, g, 1.9, 0.8, 0.02) else ""]
+				print("frame stairs at", line, " stuck ", (Vector2(p.x, p.y) - Vector2(d.x, d.y)).rotated(-float(d.yaw)))
+			if d.get("cut", false): good += 1 if down else 0; stages = "cut"
+			else:
+				k.move = -v
+				for n in 420:
+					p.update(0.02, k, []); u.update(0.02)
+				var up := not u.on() and absf(p.h - d.h) < 0.6
+				good += 1 if down and up else 0
+				stages = "%s %s" % [down, up]
+			if not stages in ["true true", "cut"] or not down: print("frame stairs ", d.name, " ", [roundi(d.x), roundi(d.y)], " ", stages, " low ", low, " h ", p.h, " want ", d.bh)
+		print("frame stairs that work: ", good, " of ", all.size())
+	if stage == "inside":        # house=cafe salt=3
+		var want: String = a.get("house", "cafe")
+		var u := Vector2.from_angle(float(a.get("yaw", "0.6")))
+		var fake := { "id": "x%s" % a.get("salt", "1"), "kind": "firm", "word": "", "x": p.x, "y": p.y, "h": p.h, "yaw": u.angle(), "price": 0, "name": "" }
+		for key: String in Indoors.HOUSES: if Indoors.HOUSES[key] == want: fake.kind = key
+		for key: String in Indoors.WORDS: if Indoors.WORDS[key] == want: fake.word = key; fake.kind = "food" if want == "market" else "firm"
+		if a.has("guards"): Game.indoors.goal = { "id": fake.id, "guards": int(a.guards), "faction": "nightshift", "guns": ["pistol"] }
+		var tb := Time.get_ticks_msec()
+		print("frame inside ", Game.indoors.enter(fake), " ", Time.get_ticks_msec() - tb, " ms, rooms ", Game.indoors.house.rooms.size(), " doors ", Game.indoors.house.links.size(), " props ", Game.indoors.house.plan.props.keys())
+		if a.has("mid"): var q := Game.indoors.house.spot(int(a.mid)); p.stand(q.x, q.y, House.DEPTH, 0.0)
+	if stage == "houses":        # can every room be reached
+		Rooms.open()
+		for name: String in Rooms.data.houses:
+			var bad := 0; var none := 0; var most := 0; var empty := {}
+			for salt in 25:
+				var tb := Time.get_ticks_msec()
+				var h := House.make(name, Vector2(p.x, p.y), salt * 0.7, salt)
+				most = maxi(most, Time.get_ticks_msec() - tb)
+				for i in h.rooms.size(): if h.spot(i) == Vector2.INF: bad += 1; empty[h.rooms[i].kind] = 1
+				if h.desk().is_empty(): none += 1
+			print("frame house ", name, " rooms out of reach ", bad, " ", empty.keys(), " without a desk ", none, " of 25, ms ", most)
 	if stage == "door":
 		var q: Dictionary = Game.below.doors[int(a.get("i", 0))]
 		p.stand(q.x + cos(q.yaw + 2.6) * 3.0, q.y + sin(q.yaw + 2.6) * 3.0, q.h, q.yaw)
@@ -219,6 +298,19 @@ func _ready() -> void:
 	if stage in ["package", "skull"]:
 		var q: Vector3 = (Game.finds.packages if stage == "package" else Game.finds.skulls)[int(a.get("n", "0"))]
 		p.stand(q.x + 1.6, q.y, q.z, PI)
+	if stage == "busy":          # in a car in the busiest street
+		var all: PackedVector2Array = []
+		var dots: Variant = Game.traffic.dots(p.x, p.y, 600.0, false)
+		for d: Variant in dots: all.append(Vector2(d.x, d.y))
+		var best := Vector2(p.x, p.y)
+		var many := 0
+		for q in all:
+			var n2 := 0
+			for r in all: n2 += 1 if r.distance_squared_to(q) < 1600.0 else 0
+			if n2 > many: many = n2; best = q
+		var l := Game.jobs.near_lane(best.x, best.y, 12.0)
+		print("frame busy ", many, " of ", all.size(), " ", best)
+		p.enter(Game.new_car("car", l.x + sin(l.yaw) * 3.4, l.y - cos(l.yaw) * 3.4, l.h, l.yaw, 0xb3202a, -90))
 	var keys := Intent.new()
 	keys.up = a.has("drive"); keys.left = a.get("drive", "") == "left"
 	# sign=4: in front of the first sign of that style (ShopSigns: 4 down the front, 5 canopy, 6 roof); nth=2 the third.
@@ -240,13 +332,33 @@ func _ready() -> void:
 		if stage == "fire": Game.duty.hose()
 		main.advance(1.0 / 30.0, keys)
 		step += (Time.get_ticks_usec() - b) / 1000.0
+	# The tiles come in their own time, not in that of the game.
+	var due := Time.get_ticks_msec() + 9000
+	while not Game.below.on() and Time.get_ticks_msec() < due:
+		var w: World = main.world
+		var here := Vector2(w.focus.x, -w.focus.z)
+		if not range(w._boxes.size()).any(func(i: int) -> bool: return not w._nodes.has(i) and w._far_to(i, here) < 130.0): break
+		w._stream(0.3); await get_tree().process_frame
 	main.cam_h = (52.0 if main.flying() else 46.0 if Game.player.mode == 1 else 32.0) * main.zoom * (1.3 if Game.helis.hunter and Game.helis.hunter.saw else 1.0)
 	main.advance(0.001, Intent.new())
+	print("frame tiles ", main.world._nodes.size(), " of ", main.world._boxes.size(), " loading ", main.world._loads.size(), " visible ", main.world._tiles.visible, " focus ", main.world.focus, " dark ", Game.below._dark.color.a, " p ", Vector3(p.x, p.y, p.h), " on ", Game.indoors.on(), " kids ", Game.indoors._root.get_child_count(), " under ", main.world.under, " below ", main.world.below, " sun ", main.world.sun.visible, " night ", main.world.night, " cam ", get_viewport().get_camera_3d().global_position)
 	print("load %d ms, start %d ms, frame script %.2f ms, vehicles %d people %d" % [t1 - t0, t2 - t1, step / maxf(1, n), Game.traffic.vehicle_count() if Game.traffic else 0, Game.traffic.ped_count() if Game.traffic else 0])
 	var wheels := {}
 	for i in Game.parked.size(): if Game.parked.at(i).is_two_wheeled(): wheels[Game.parked.at(i).type] = wheels.get(Game.parked.at(i).type, 0) + 1
 	print("parked ", wheels, ", ridden ", Game.traffic.peds_near(0, 0, 1e4).filter(func(q: PedBody) -> bool: return q.ride == 3).size() if Game.traffic else 0)
+	if a.has("eye"):             # eye=ahead,side,up,look up,angle of view: the camera, from the player
+		var e := str(a.eye).split_floats(",")
+		for o in _row: o.state = 0 if a.get("pose", "") in ["walk", "run"] else 3 if a.get("pose", "") == "sit" else 7 if a.get("pose", "") == "kneel" else o.state; o.burnt = float(a.get("burnt", "0")); o.ride = int(a.get("ride", "0")); o.aim = int(a.get("aim", "0")); o.move = int(a.get("move", "0")); o.strike = o.gait / TAU + 0.06 if o.move else 0.0; o.pace = 1.0 if a.get("pose", "") == "run" else 0.0; o.air = a.get("pose", "") == "air"
+		main.view.set_eye(World.to_godot(p.x + e[1], p.y + 3.0 - e[0], p.h + e[2]), false)
+		main.view.view.set_look(Game.world.night, Game.world.clock + 5.0, false)
+		p.x -= 400.0; main.view.view.update(Game.traffic, 1.0, null, [], _row); p.x += 400.0
+		main.camera.fov = e[4]; main.camera.projection = Camera3D.PROJECTION_PERSPECTIVE; main.camera.near = 0.05
+		main.camera.look_at_from_position(World.to_godot(p.x + e[1], p.y + 3.0 - e[0], p.h + e[2]), World.to_godot(p.x + e[1] + float(a.get("aside", "0")), p.y + 3.0, p.h + e[3]))
 	if a.has("heat"): Game.classic.heat = float(a.heat)
+	if a.has("cam"):             # cam=x,y,h,x,y,h[,angle]: from there to there
+		var c := str(a.cam).split_floats(",")
+		main.camera.fov = c[6] if c.size() > 6 else 50.0; main.camera.projection = Camera3D.PROJECTION_PERSPECTIVE; main.camera.near = 0.3; main.camera.far = 3000.0
+		main.camera.look_at_from_position(World.to_godot(c[0], c[1], c[2]), World.to_godot(c[3], c[4], c[5]))
 	if a.has("nohud"): main.hud.visible = false
 	elif a.has("quiet"): main.hud.dialog.visible = false; main.hud.dialog.process_mode = PROCESS_MODE_DISABLED
 	# say=who:text puts a line in the dialog box.
@@ -330,11 +442,19 @@ func _ready() -> void:
 		if a.menu != "1": main.menu._go(a.menu)
 	await _save(a.get("out", "/tmp/shot.png"))
 
+var _row: Array[PedBody] = []
 func hud_quiet(main: Node) -> void: main.hud.dialog.clear()
 func _save(out: String) -> void:
-	for i in 4: await RenderingServer.frame_post_draw
+	for i in (1 if _row else 4): await RenderingServer.frame_post_draw
 	var t := Time.get_ticks_usec()
-	for i in 3: await RenderingServer.frame_post_draw
+	for i in (1 if _row else 3): await RenderingServer.frame_post_draw
+	var vp := get_viewport().get_viewport_rid()
+	if Game.view:
+		var ly: PackedFloat32Array = Game.view.lights()
+		var tl := Time.get_ticks_usec()
+		for i in 20: Game.world.lights.show_vehicles(ly)
+		print("frame lights of vehicles ", ly.size() / 8.0, " in ", (Time.get_ticks_usec() - tl) / 20, " us")
+	print("frame parts: seen ", RenderingServer.viewport_get_render_info(vp, 0, 1) / 1000, " k in ", RenderingServer.viewport_get_render_info(vp, 0, 2), " calls, shadows ", RenderingServer.viewport_get_render_info(vp, 1, 1) / 1000, " k in ", RenderingServer.viewport_get_render_info(vp, 1, 2))
 	print("frame %.0f ms, %d draw calls, %d k triangles" % [(Time.get_ticks_usec() - t) / 3000.0, Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME) / 1000])
 	get_viewport().get_texture().get_image().save_png(out)
 	get_tree().quit()

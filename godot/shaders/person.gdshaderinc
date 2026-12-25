@@ -1,0 +1,56 @@
+// People: one skin that follows 22 bones. OsmAgentView (core/src/view/agent_view.cpp) writes a row of the
+// texture `people` per person: three texels per bone (a 3 x 4 matrix), then what they look like.
+// INSTANCE_CUSTOM.x is the row. The meshes come from tools/build-people.py: CUSTOM0 the bones
+// and the kind (0 body, 1 skirt or tails, 2 head, 3 hand), UV how much of the second and third, UV2.x corners in the shade.
+uniform sampler2D people : filter_nearest, repeat_disable;
+const int LOOKS = 66;
+const float SHOULDER = 1.425;
+vec4 look_up(int at, int row) { return texelFetch(people, ivec2(at, row), 0); }
+float hump(float x, float w) { return exp(-x * x / (w * w)); }
+
+// p, n: the point and its normal in the pose of the mesh; become those of this person. arm: how far it belongs to an arm.
+void embody(inout vec3 p, inout vec3 n, vec4 bones, vec2 uv, int row, out float arm) {
+	ivec4 b = ivec4(round(bones * 255.0));
+	vec3 w = vec3(1.0 - uv.x - uv.y, uv);
+	vec3 trunk = w * vec3(lessThan(b.xyz, ivec3(3)));
+	float t = trunk.x + trunk.y + trunk.z;
+	bvec3 is_arm = bvec3((b.x >= 4 && b.x < 9) || (b.x >= 13 && b.x < 18), (b.y >= 4 && b.y < 9) || (b.y >= 13 && b.y < 18), (b.z >= 4 && b.z < 9) || (b.z >= 13 && b.z < 18));
+	arm = dot(w, vec3(is_arm));
+	if (b.w == 2) {
+		// A woman's face: a small pointed chin, a narrow jaw, soft cheekbones and brows, less nose, a slim neck.
+		float s = look_up(LOOKS + 7, row).y;
+		vec3 q = p - vec3(0.03, 1.63, 0.0);
+		float ahead = smoothstep(0.0, 0.05, q.x), low = smoothstep(-0.005, -0.085, q.y), jaw = low * smoothstep(-0.135, -0.10, q.y);
+		p.z *= 1.0 - s * (0.30 * jaw * (0.45 + 0.55 * ahead) + 0.07 * hump(q.y + 0.022, 0.024) + 0.13 * smoothstep(-0.095, -0.13, q.y));
+		p.y += s * 0.019 * ahead * smoothstep(-0.045, -0.10, q.y);
+		p.x -= s * ahead * (0.012 * smoothstep(-0.075, -0.10, q.y) + 0.006 * hump(q.y - 0.030, 0.013) + 0.007 * hump(abs(q.z) - 0.043, 0.018) * hump(q.y + 0.022, 0.022) + 0.007 * hump(q.y + 0.022, 0.022) * hump(q.z, 0.013));
+	}
+	if (b.w < 2) {
+		// Build: fat, woman, how much narrower the shoulders are, muscles; how thick the clothes are.
+		vec4 s = look_up(LOOKS + 7, row), c = look_up(LOOKS + 8, row), k = look_up(LOOKS + 6, row);
+		float side = sign(p.z), out_ = abs(p.z), front = smoothstep(-0.02, 0.06, p.x);
+		p += n * t * s.x * (0.042 * hump(p.y - 1.08, 0.17) * (0.45 + 0.75 * front) + 0.012);
+		p.z *= 1.0 + t * s.y * (0.05 * hump(p.y - 0.93, 0.09) - 0.10 * hump(p.y - 1.12, 0.10));
+		p.x += t * s.y * front * 0.034 * hump(p.y - 1.315, 0.055) * hump(out_ - 0.068, 0.052);
+		p.x -= t * (1.0 - s.y) * front * 0.017 * hump(p.y - 1.31, 0.05) * hump(out_ - 0.075, 0.05);
+		p.x -= t * s.y * (1.0 - front) * 0.016 * hump(p.y - 0.93, 0.08);
+		p.z *= 1.0 - t * s.y * 0.13 * smoothstep(1.46, 1.52, p.y);
+		p.z -= side * s.z * t * smoothstep(0.04, 0.19, out_) * smoothstep(1.2, 1.36, p.y);
+		p += n * s.w * (0.010 * arm + 0.007 * t * smoothstep(1.2, 1.35, p.y));
+		if (b.w == 0) {
+			float reach = dot(vec2(out_ - 0.19, p.y - SHOULDER), vec2(0.643, -0.766));
+			float leg = (1.0 - arm) * (1.0 - smoothstep(k.y - 0.012, k.y + 0.004, p.y)) * smoothstep(k.x - 0.004, k.x + 0.01, p.y) * step(0.1, p.y);
+			float shirt = (1.0 - arm) * smoothstep(k.y - 0.008, k.y + 0.010, p.y) * smoothstep(1.51, 1.47, p.y) + arm * step(reach, look_up(LOOKS + 3, row).w - 0.004);
+			p += n * (c.x * shirt + c.y * leg * (0.35 + 0.65 * smoothstep(0.55, 0.12, p.y) + 0.35 * hump(p.y - 0.93, 0.1)));
+		} else p += n * s.x * 0.03;
+	}
+	vec4 r[3];
+	for (int i = 0; i < 3; i++) {
+		r[i] = look_up(b.x * 3 + i, row) * w.x;
+		if (w.y > 0.0) r[i] += look_up(b.y * 3 + i, row) * w.y;
+		if (w.z > 0.0) r[i] += look_up(b.z * 3 + i, row) * w.z;
+	}
+	p = vec3(dot(r[0], vec4(p, 1.0)), dot(r[1], vec4(p, 1.0)), dot(r[2], vec4(p, 1.0)));
+	n = vec3(dot(r[0].xyz, n), dot(r[1].xyz, n), dot(r[2].xyz, n));
+	n /= max(length(n), 1e-6);
+}

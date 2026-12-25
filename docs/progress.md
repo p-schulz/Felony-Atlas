@@ -151,7 +151,7 @@ These were open. They are defaults, not verdicts; change them if you disagree.
 
 ## Beyond the original: contrast and colour
 
-- Options > Picture > Contrast and colour (page `look`), in a running game with the city visible above it. Contrast and saturation
+- Options > Graphics > Contrast and colour (page `look`), in a running game with the city visible above it. Contrast and saturation
   work on the finished picture (`tone()` in `shaders/screen.gdshader`), also with Glow off.
 - "Sun and shade" (`shade`) takes light from the sky and gives a little more to the sun, by day only. 100 is the original; the default
   is 170, because the colour grade by day adds haze and hid the shadows.
@@ -191,7 +191,7 @@ These were open. They are defaults, not verdicts; change them if you disagree.
   hash of each building in the vertex colour channel `CUSTOM0.a`: facade, wall colour, roof, lit rooms, shop windows where a shop sign hangs. Walls hold
   whole bays, so no window is cut at a corner. Ground blends a clean and a worn layer over the city. Maps did not change, old worlds get the new look.
   Desktop sheets are S3TC compressed: about 120 MB of graphics memory and as much on disk. Phones and browsers use half the size, uncompressed
-  (about 105 MB), without relief; Options > Picture > Textures switches. Not solved: parts of a building that stand inside another one keep their own look.
+  (about 105 MB), without relief; Options > Graphics > Textures switches. Not solved: parts of a building that stand inside another one keep their own look.
 
 ## Models, animations, paramedics, particles
 
@@ -431,7 +431,7 @@ The plan with the reasons is in [mechanics-plan.md](mechanics-plan.md); all of i
 - **Shop signs** (`shop_signs.gd`): a board over the windows with the name from OpenStreetMap, and a blade with a pictogram. 46 lines of business have their own
   fonts, colours and styles (board, light box, neon). The nearest 64 are lettered on one sheet; from 95 m on the pictogram has to do. A sign colours the light
   below it.
-- **Outlines** (Options > Picture, on by default): the object once more, slightly larger, black and inside out. Vehicles, people, animals, street furniture.
+- **Outlines** (Options > Graphics, on by default): the object once more, slightly larger, black and inside out. Vehicles, people, animals, street furniture.
   Not houses, roads or trees (`outline*.gdshader`). Costs about one more pass for what it draws.
 - Generator options `curbstones` and `adverts` (on in the game, off in the comparison with the web edition; `bake-map.mjs --curbs 0 --adverts 0`).
   **Maps from before get kerbstones, edging and posters only when they are generated again.** Everything else works at once.
@@ -487,7 +487,7 @@ The plan with the reasons is in [mechanics-plan.md](mechanics-plan.md); all of i
 
 ## The gritty look (look-plan.md, stages 1 to 8)
 
-Options > Picture > Style: Gritty is the new picture, Clean the one before. Reflections and soft corners have switches of their own.
+Options > Graphics > Style: Gritty is the new picture, Clean the one before. Reflections and soft corners have switches of their own.
 
 - **Light and grade:** nights are violet instead of black, lamps have a lower peak and a wider reach, days are dusty, sirens turn and leave a streak.
 - **Contact:** a pass of our own reads the depth and darkens corners and the feet of things, also under emission, which the engine's SSAO leaves alone.
@@ -547,16 +547,95 @@ It takes as long as it takes: no frame is dropped. The result is `build/trailer.
 - Dropped with 0.9.0, on request: export preset, library, CI job, publishing to Pages, the smoke test in Chromium and the code only a browser needed. Earlier sections still mention it.
 - The three.js prototype in `web/` stays. The parity checks compare against it, and `tools/bake-textures.mjs` uses its painters.
 
+## Map data of our own, invented shops, keys, sizes, lights, graphics
+
+- **Map server** (`server/map-server.mjs`, Node, no packages; set-up in `docs/map-server.md`): the game knows one address (`felony/map_server` in `project.godot`, or the field on the page NEW CITY).
+  The server asks Overpass and Nominatim, public or its own, and keeps the answers. With an address set, the game never asks the public servers itself; without one it does, as before.
+  The question lives in `server/queries/<n>.txt`; `t_maker` compares it with what the generator wants. Changed the query in C++? New file, new number in `MapMaker.QUERY`; old games keep theirs.
+- The third public server (maps.mail.ru) is no longer asked.
+- **Kept answers**: `user://cache/`, 30 days, 200 MB. The same place twice costs one request.
+- **15 cities come with the game** (`godot/cities/`, 13 MB, raw OSM extracts of 1 x 1 km without names of mappers or contact data). Built on the player's machine in seconds. `tools/fetch-cities.mjs` makes them.
+- **Shop names** (`names.gd`): invented for shops, banks, filling stations, hospitals, stadiums and markets, the same at every visit. Real ones on request. The map packages keep the real names, so old worlds follow the setting.
+  Streets, stations, stops, sights and police stations keep their names.
+- **Keys** (`keys.gd`): every key and pad button can be changed, whoever had it gets the old one. Digits, Esc, sticks and triggers are fixed. Texts name the key in use. F no longer enters vehicles; it had two jobs.
+- **Sizes**: interface 75 to 150 %, text 100 to 200 %.
+- **Flashing lights off**: sirens shine steadily, no muzzle flash, dim explosions, slow blinking on the map. This lowers the risk, it is not a medical promise. Shaking camera has its own switch.
+- **Graphics page** with LOW to ULTRA. Rain and snow are in none of the sets.
+
+## People, third version
+
+- **One skin instead of 16 parts.** `tools/build-people.py` shapes a body by smooth unions of solids (a distance field) and meshes it, three times: 18,000, 6,200 and 2,800 triangles.
+  `OsmAgentView` writes 22 bones per person into a float texture, `shaders/person.gdshaderinc` bends the skin. One draw call per level of detail; the finest up to 11 m (5 m on phones), the middle up to 44 m.
+- **Build**: fat, muscles, shoulders, men and women. Women's faces have a smaller chin and jaw and softer cheekbones. All of it in the vertex shader, from one mesh.
+- **Faces**: 16 painted ones (`tools/paint-people.py`), 1536 px in all: lids, lashes, brows hair by hair, stubble, freckles, wrinkles, make-up. The iris is drawn in the shader, so people look around and blink.
+- **Clothes**: 8 tops, 4 trousers, 4 sleeves with seams, folds, zips, buttons, knitting; skirts, coats, shorts, collars, hoods, backpacks; 7 hair cuts, beards, 5 kinds of hats; woollen hats when snow lies. Patterns still come from the shader.
+- **Walking**: heel first, the foot stays where it is while the body passes over it, then rolls over the toes. Strides are longer at a run. Everyone swings their arms and stoops a little differently.
+  Between two steps of the simulation (10 per second) the legs now move on as well.
+- **Weight**: people lean into a start, a stop and a bend; knees give after a jump.
+- **Hands**: fingers that close. Punches left and right, a bat held on the shoulder and swung with both hands, throwing, recoil. Weapons sit in the fist the picture shows.
+- **Waiting**: pockets, a look at the watch, hands behind the back, scratching the head.
+- A library from before this version draws no people: rebuild it. `tests/shot.tscn scene=people` lines them up.
+- Not done: feet do not adapt to stairs and slopes.
+
+## Industry, airports, motorway signs
+
+- **Generator option `works`** (`core/src/gen/works.cpp`, `kit.h` with the basic solids). From OSM: chimneys, cooling towers, silos, tanks, gasometers, water towers, masts, cranes, pipelines, conveyors, substations, wind turbines, quays.
+  Around them it adds what nobody maps: containers, quay cranes and barges on port areas, loading docks with trailers at warehouses, a glazed entrance, trolleys and a sign at supermarkets, saw-tooth roofs on factories. Halls get walls of steel sheets.
+- **Airports** (`core/src/gen/airport.cpp`): runways with numbers, threshold, touchdown marks, edge, approach and glide path lights; taxiways with yellow lines and blue lights; aprons with stands, airliners and jet bridges; terminals, hangars, control tower, turning radar, windsock.
+  Aircraft are scenery: they neither fly nor open. Runway numbers come from the mapped `ref` or the direction.
+- **Motorway signs** (`core/src/gen/roadboards.cpp`, option `road_boards`; faces in `scripts/world/road_boards.gd`): announcements at 1000 and 500 m, beacons at 300, 200, 100 m, a board with arrows, a gantry over the lanes and the exit sign at the nose. Text from `destination`, `destination:ref`, `motorway_junction`;
+  without them the first named street behind the exit. Colours and the word for exit per country. Only where one road splits into a road and a link. A board that would stand on a road or under a bridge is left out.
+- **Guard rails** (`core/src/gen/guardrails.cpp`, option `guard_rails`): steel rails on posts along motorways and at slopes and outer bends of slip roads and fast country roads, ends lowered to the ground; between the carriageways a concrete wall if it is narrower than 3.2 m, else a rail for each side; marker posts every 50 m.
+  A rail holds up to 75 km/h, the wall up to 120. First guesses. Pieces of 4 m, torn off one by one. Rails mapped in OSM look the same now. The flower troughs in the median of motorways are gone.
+- **Motorways and country roads** (option `highways`): motorways are concrete slabs, 5 m to a lane, with tar in the joints, an asphalt hard shoulder of 2.75 m and wide edge lines. Roads outside of towns (`maxspeed` or `zone:traffic` say so) and slip roads get lighter, cleaner asphalt without the dirt of the city. Slip roads have rails on both sides.
+- **Turning lanes** (option `turn_lanes`): where two roads part at an acute angle, the ground between them used to be cut in half, which took a piece out of the lane next to the exit. Now that road widens until the other one has left (`flare_profile`), and the tip between them is asphalt up to 4 m of width (`fork_tip`). Works the same in towns: in the middle of Stuttgart the spots where a lane has no road under its edge went from 745 to about 500, and most of the rest are bends and dead ends. The two Stuttgart maps are baked anew; worlds generated earlier keep the old corners until they are generated again.
+- `scripts/world/works.gd`: lamps, smoke and turning parts. Warning lights shine steadily when flashing lights are off.
+- **The question to OpenStreetMap has changed: `server/queries/2.txt`.** A map server needs the new file. The 15 cities that come with the game were fetched with the old one: motorway signs yes, chimneys and masts as far as they are mapped as buildings.
+- Only worlds made from now on have any of this. `tests/works.osm` is a made-up town with a bit of everything; the airport was looked at with Stuttgart's.
+
+## Stations and a kit for rooms
+
+- **The kit** (`core/src/world/rooms.{h,cpp}`, `core/src/bind/rooms_gd.cpp`, `scripts/world/rooms.gd`): a plan is a list of slabs, floors with an outline, a height and a ceiling. Later slabs of a storey are painted over earlier ones. Where a slab meets nothing there is a wall, where it meets another there is an opening as high as both have in common, so doors, steps, platform edges and lintels are never modelled. Walls have one side: a camera above looks in.
+- **What things look like** is in `assets/rooms.json`: looks (tiles, boards, herringbone, slabs, dirt), furniture (boxes and cylinders, what is solid, what gives light) and kinds of rooms (what stands along the walls, down the middle, in a grid). A new kind of room is an entry there, not code.
+- **Light**: the lamps are worked out per corner when the rooms are built; the nearest 12 (4 without Forward+) are real spot lights, 4 of them with shadows.
+- **Stations** (`scripts/world/metro.gd`): every mapped platform below ground gets a hall with its tracks, a level above with stairs down, and passages to the entrances. Layers lie 8 m apart. A platform takes the layer of the track beside it, because the map often disagrees with itself. Entrances and tracks without a platform get one.
+- **Stairs in the street** (`core/src/gen/wells.cpp`): real holes, where a mapped entrance finds 6 x 3 m without road, house, tree or lamp. Below 2.2 m the same step goes on underground. Elsewhere the painted door and the button stay. Maps baked before have only doors.
+- **Trains** stop at every platform for nine seconds. Get on with the button, get off at any station.
+- **People** wait, stroll, get on, get off, and run when somebody shoots.
+- While the player is below, nothing of the city is drawn.
+- The plan is made and built on a thread while the map loads (1.5 s for central Stuttgart, 10 stations).
+
+## Shadows of other cars
+
+- Of all vehicles only the player's casts a real shadow now; the others keep the soft one under them, darker than before. **Options > Graphics > Shadows of traffic** brings them back; the set "ultra" has it on.
+- Headlights of other cars never cast shadows. 48 of their lights cost 0.1 ms a frame on the processor.
+- The larger part were people: their pools span the city, so each lamp with shadows drew everybody. Lamps now leave out who is far away, and hair, beards and collars cast nothing.
+- Triangles in shadow passes, busiest street of Stuttgart: by day 1257 k -> 857 k, at night 1673 k -> 982 k. Measured without a graphics card, so not in frames per second.
+
+## Rooms behind doors
+
+- 13 ground floors: market, café, boutique, pharmacy, gun shop, bar, office, police precinct, clinic, bank, warehouse, workshop hall, flat. Each is a floor plan in `godot/assets/rooms.json`: a rectangle cut into rooms, and cut again (`scripts/world/house.gd`). Doors follow by themselves, to the corridor first. The place seeds the dice, so a door always leads to the same rooms.
+- A new kind of house is an entry under `houses`; a new kind of room one under `kinds`: floor, wall, lamp, rules for furniture. No code.
+- **What it costs:** nothing while nobody is inside. Rooms are made on entry (5-120 ms with software rendering in the way) and freed on leaving. Meanwhile streets, houses, plants and signs are not drawn.
+- They lie 46 m under their own door, so map, route and save game stay what they were. A save made inside starts in front of the door.
+- The clerk stands behind the counter, guests walk about, office people sit at desks. Shots make them run. A robbery is now that of the clerk one sees.
+- **To buy:** offices (9,000-14,000) and warehouses (12,000-22,000) pay like the other firms. A warehouse of one's own within 400 m gives room for as many goods as a truck.
+- **Missions:** a new step "get it from inside" (`fetch`), with guards and a case in the furthest room. In the endless jobs as "House Call", and in the mission editor.
+- **Options > Rooms behind doors** turns it off; then everything is settled at the door as before. Missions open their door regardless.
+- Rooms may be larger than the building around them. Only the door is taken from the map.
+- **Surfaces** (`interior.gdshader`, `worn` per look in `rooms.json`: grain, blotches, scratches, relief): grain per board, chipped tiles, dirt in the joints, runs and bare spots on walls, bumps from the height. Lamps inside are dimmer in Forward+, or the bloom washes it out.
+- Floors above the ground floor do not exist. Police wait outside.
+
 ## Not verified: needs a real machine
 
 Everything so far ran in a container without a graphics card. In this order:
 
 0. **Cost of the gritty look.** Contact shadows, mirrors on wet streets and the view into cars were only seen in software rendering. If the frame rate drops:
-   Options > Picture > Soft corners, Reflections, Style, in this order.
-   **Cost of the older surfaces.** Up to six texture reads per pixel instead of one or two. Options > Picture > Textures > Plain takes the relief off.
+   Options > Graphics > Soft corners, Reflections, Style, in this order.
+   **Cost of the older surfaces.** Up to six texture reads per pixel instead of one or two. Options > Graphics > Textures > Plain takes the relief off.
    The sculpted bodies have about 3,000 triangles each, and big smoke covers a lot of the screen; neither was measured on a GPU.
 1. **Frame rate and look on a real GPU**, Forward+ on `stuttgart`, day, night, rain and snow. Night first: with all lamps real it costs the most
-   (Options > Picture > Lamps > Nearest is the way out). Compare side by side with
+   (Options > Graphics > Lamps > Nearest is the way out). Compare side by side with
    `web/play.html` (serve `web/` with any static server). The colour grade of the Compatibility renderer was
    matched by eye in software rendering.
    Drive through a tunnel as well: does the picture stutter at the portal?

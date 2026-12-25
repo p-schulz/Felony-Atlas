@@ -24,7 +24,7 @@ func _process(_dt: float) -> void:
 		for c in _col.get_children(): _col.remove_child(c); c.queue_free()
 		var t := Label.new()
 		t.text = tr(q.text); t.uppercase = true
-		t.add_theme_color_override("font_color", Grit.AMBER); t.add_theme_font_override("font", Grit.head()); t.add_theme_font_size_override("font_size", 22)
+		t.add_theme_color_override("font_color", Grit.AMBER); t.add_theme_font_override("font", Grit.head()); t.add_theme_font_size_override("font_size", Settings.letters(22))
 		_col.add_child(t)
 		for i in q.options.size():
 			var b := Button.new()
@@ -33,14 +33,14 @@ func _process(_dt: float) -> void:
 				var s := StyleBoxFlat.new()
 				s.bg_color = Color(Grit.RUST, 0.85) if "pressed" in k else Color(1, 1, 1, 0.12 if k == "hover" else 0.05)
 				s.set_content_margin_all(4); s.content_margin_left = 10; b.add_theme_stylebox_override(k, s)
-			b.alignment = HORIZONTAL_ALIGNMENT_LEFT; b.focus_mode = FOCUS_NONE; b.toggle_mode = true
+			b.alignment = HORIZONTAL_ALIGNMENT_LEFT; b.focus_mode = FOCUS_NONE; b.add_theme_font_size_override("font_size", Settings.letters(16)); b.toggle_mode = true
 			b.custom_minimum_size = Vector2(w, 44 if Game.touch else 32); b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			b.pressed.connect(func() -> void: Game.story.choose(i))
 			_col.add_child(b)
 		if q.has("sub"):
 			var l := Label.new()
 			l.text = tr(q.sub); l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; l.custom_minimum_size.x = w
-			l.add_theme_color_override("font_color", Hud.MUTED); l.add_theme_font_size_override("font_size", 12)
+			l.add_theme_color_override("font_color", Hud.MUTED); l.add_theme_font_size_override("font_size", Settings.letters(12))
 			_col.add_child(l)
 	for i in q.options.size(): (_col.get_child(i + 1) as Button).set_pressed_no_signal(i == q.at)
 	reset_size()

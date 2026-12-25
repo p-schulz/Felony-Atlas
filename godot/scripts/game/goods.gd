@@ -29,6 +29,8 @@ func room() -> int:
 	var extra := 0
 	var most: int = HOLDS["van" if Game.feats.on("pockets") else ""]
 	for c: CarBody in Game.parked.near(p.x, p.y, 16.0): if c.used and not c.wreck: most = maxi(most, HOLDS.get(c.type, 8)); extra = maxi(extra, HOLDS[c.type] if Trailers.is_trailer(c.type) else 0)
+	# A warehouse of one's own nearby is the largest pocket of all.
+	for q in Game.places.list: if q.kind == "depot" and Game.trade.firms.has(q.id) and Vector2(q.x - p.x, q.y - p.y).length() < 400.0: most = maxi(most, HOLDS.truck); break
 	return maxi(0, most + (extra if most > extra else 0) - count())
 func trader(q: Dictionary) -> void:
 	var o: Array[Array] = []

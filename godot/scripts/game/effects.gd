@@ -179,7 +179,7 @@ func tracer(from: Vector3, to: Vector3) -> void:
 	var o := _add(box, additive(Color("fff2b0"), 0.9), (a + b) / 2.0, 0.08, func(_o: Node3D, m: ShaderMaterial, k: float, _dt: float) -> void: m.set_shader_parameter("strength", 0.9 * (1.0 - k)))
 	o.look_at_from_position((a + b) / 2.0, b, Vector3.UP if absf((b - a).normalized().y) < 0.99 else Vector3.RIGHT)
 func flash(x: float, y: float, h: float, size := 0.35) -> void:
-	particles.add(Particles.FLASH, Vector3(x, y, h), Vector3.ZERO, Vector2(2.6, 3.4) * size, 0.07, Color(4.0, 2.7, 1.2, 1.0))
+	if Settings.get_value("flashes"): particles.add(Particles.FLASH, Vector3(x, y, h), Vector3.ZERO, Vector2(2.6, 3.4) * size, 0.07, Color(4.0, 2.7, 1.2, 1.0))
 	particles.add(Particles.SMOKE, Vector3(x, y, h), Vector3(0, 0, 0.3), Vector2(0.6, 2.4) * size, 0.7, _with(STEAM, 0.2), 1.5, 0.4)
 ## A glowing slug the caller moves and frees.
 func shell() -> MeshInstance3D:
@@ -271,7 +271,7 @@ func update(dt: float) -> void:
 func _lights(dt: float) -> void:
 	_blast.visible = _blast_light > 0.02
 	if _blast.visible:
-		_blast.position = _blast_at; _blast.omni_range = 16.0 + 18.0 * _blast_light; _blast.light_energy = 26.0 * _blast_light
+		_blast.position = _blast_at; _blast.omni_range = 16.0 + 18.0 * _blast_light; _blast.light_energy = (26.0 if Settings.get_value("flashes") else 5.0) * _blast_light
 		_blast_light *= exp(-6.0 * dt)
 	var p := Game.player
 	_fires.sort_custom(func(a: Vector4, b: Vector4) -> bool: return Vector2(a.x - p.x, a.y - p.y).length_squared() < Vector2(b.x - p.x, b.y - p.y).length_squared())
@@ -370,7 +370,7 @@ class Booth extends Node3D:
 		rotation.y = atan2(front.x, -front.y)
 		visible = true
 	func ring(on: bool, t: float) -> void:
-		var blink := on and int(t * 4.0) % 2 == 0
+		var blink := on and Settings.blink(2.0)
 		Effects._tint(_lamp_mat, Color("ffd040") if blink else (Color("8a5a00") if on else Color("3a3020")))
 		_glow.set_shader_parameter("strength", 0.35 if blink else 0.0)
-		_lamp.scale = Vector3.ONE * (1.0 + 0.25 * sin(t * 25.0) if on else 1.0)
+		_lamp.scale = Vector3.ONE * (1.0 + 0.25 * sin(t * 25.0) if on and Settings.get_value("flashes") else 1.0)

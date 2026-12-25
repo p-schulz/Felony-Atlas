@@ -22,7 +22,11 @@ enum Joint { HEAD, SHOULDER_L, SHOULDER_R, HIP_L, HIP_R, ELBOW_L, ELBOW_R, HAND_
 // Where the joints of a person of size 1 are, in x forward, y left, z up from the ground: walking
 // or running (gait, pace), waiting, sitting, aiming. sole: which way the feet's upper sides face.
 // look: how far the head is turned to the left, nod: down. key: which posture this is (a change is blended).
-struct Skeleton { V3 at[JOINTS], sole[2]; double look = 0, nod = 0; int key = 0; };
+// curl: how far the fingers are bent, toe: how far the toes are (up from the sole), twist: the palm turned inward;
+// tool: where something in the right hand points to.
+struct Skeleton { V3 at[JOINTS], sole[2]; double look = 0, nod = 0; int key = 0; double curl[2] = { 0.35, 0.35 }, toe[2] = { 0, 0 }, twist[2] = { 0, 0 }; V3 tool{ 1, 0, 0 }; };
+// Two bones from a to b, the joint between them bent toward `out`; b comes nearer if it is too far away.
+V3 bend(const V3 &a, V3 &b, double l1, double l2, const V3 &out);
 Skeleton pose_of(const Person &p, double pace, double time, bool umbrella = false);
 
 class Ragdoll {

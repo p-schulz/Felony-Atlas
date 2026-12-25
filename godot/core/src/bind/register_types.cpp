@@ -1,6 +1,7 @@
 #include "plants_gd.h"
 #include "generator_gd.h"
 #include "loose_gd.h"
+#include "rooms_gd.h"
 #include "traffic_gd.h"
 #include <gdextension_interface.h>
 #include <godot_cpp/core/class_db.hpp>
@@ -19,6 +20,7 @@ static void init(ModuleInitializationLevel level) {
 	GDREGISTER_CLASS(osmcore::OsmAgentView);
 	GDREGISTER_CLASS(osmcore::OsmLoose);
 	GDREGISTER_CLASS(osmcore::OsmPlants);
+	GDREGISTER_CLASS(osmcore::OsmRooms);
 	GDREGISTER_CLASS(osmcore::OsmGenerator);
 }
 static void done(ModuleInitializationLevel) {}

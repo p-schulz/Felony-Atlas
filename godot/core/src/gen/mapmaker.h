@@ -19,7 +19,7 @@ struct MapSpec {
 	int earthworks = -1;                        // likewise: 1 slopes beside ramps, and roofs clear of the trains below
 	int ridged_roofs = -1;                      // likewise: 0 only where mapped, 1 on old apartment houses
 	int joined_buildings = -1;                  // likewise: 1 buildings are united where they touch or overlap, 0 each stands for itself
-	int curbstones = -1, adverts = -1, hydrants = -1, street_objects = -1, scenery = -1;          // likewise: kerb stones and edgings, posters and billboards, hydrants along the streets, street_objects.cpp, scenery.cpp
+	int curbstones = -1, adverts = -1, hydrants = -1, street_objects = -1, scenery = -1, works = -1, road_boards = -1, guard_rails = -1, turn_lanes = -1, highways = -1, subways = -1;          // likewise: kerb stones and edgings, posters and billboards, hydrants along the streets, street_objects.cpp, scenery.cpp
 	int road_tunnels = -1;                      // likewise: 1 roads go on underground, 0 they end at the portal
 };
 struct MapFile { std::string name, data; };

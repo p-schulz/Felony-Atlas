@@ -18,6 +18,7 @@ const TYPES := {
 	"take_out": { "name": "FIGHT", "new": { "label": "Clear the corner", "near": [40, 120], "n": 4, "faction": "cartographers", "guns": ["pistol", "bat"] } },
 	"survive": { "name": "HOLD OUT", "new": { "label": "Stay alive", "n": 5, "secs": 60, "faction": "cartographers", "guns": ["pistol", "bat"] } },
 	"hold": { "name": "BREAK IN", "new": { "label": "Open the safe", "near": [40, 120], "secs": 25, "r": 5.0, "least": 8.0, "alarm": 0.3, "peak": 3.4, "pay": 40.0 } },
+	"fetch": { "name": "GET IT FROM INSIDE", "new": { "label": "Get the case from inside", "near": [80, 300], "guards": 3, "faction": "nightshift", "guns": ["pistol", "bat"] } },
 	"lose_heat": { "name": "LOSE THE POLICE", "new": { "label": "Lose the police", "min": 2.5 } },
 	"do": { "name": "DO SOMETHING", "new": { "label": "Get into a vehicle", "what": "enter" } },
 	"choice": { "name": "DECIDE", "new": { "text": "And now?", "options": [] } },

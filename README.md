@@ -10,6 +10,7 @@ Top-down sandbox. Real cities. Poor judgement.</p>
 <a href="#the-story">Story</a> ·
 <a href="#controls">Controls</a> ·
 <a href="#play-it">Play it</a> ·
+<a href="docs/devlog.md">Devlog</a> ·
 <a href="#faq">FAQ</a>
 </p>
 
@@ -54,14 +55,18 @@ it. The streets, houses, trams and trees are the real ones. It starts in Stuttga
 <b>Withdrawals without a card</b><br>Stay longer, get more. The police work on the same principle.</td>
 </tr>
 <tr>
-<td><img src="docs/images/underground.jpg" alt="A yellow tram in a tunnel, the player next to the track"><br>
-<b>What is under it</b><br>The real tunnels, with the real entrances. Good for losing the police. Less good for standing on the track.</td>
+<td><img src="docs/images/underground.jpg" alt="An underground station cut open from above: platform, stairs, a yellow tram"><br>
+<b>What is under it</b><br>The real stations, down real stairs. The trams stop here now. Good for losing the police. Less good for standing on the track.</td>
 <td><img src="docs/images/paper.jpg" alt="A newspaper with a headline about a stolen tram"><br>
 <b>The press</b><br>Every morning, about what you did yesterday. They get the numbers right, which is annoying.</td>
 </tr>
 <tr>
 <td colspan="2"><img src="docs/images/tunnel.jpg" alt="A red car in a road tunnel at night, the city above it cut open"><br>
 <b>Road tunnels</b><br>The city opens up so you can see where you are going. The helicopter does not get this service.</td>
+</tr>
+<tr>
+<td colspan="2"><img src="docs/images/rooms.jpg" alt="A café from above with its roof off: counter, tables, booths and the kitchen behind"><br>
+<b>Rooms behind doors</b><br>Shops, offices, banks, a police station. You can walk in now. They would prefer you didn't.</td>
 </tr>
 <tr>
 <td><img src="docs/images/festival.jpg" alt="A street closed for a festival, with striped stalls, from above"><br>
@@ -124,10 +129,16 @@ Sorted, because the old list wasn't.
 - **Worlds are saved.** The lamp post you flattened on Tuesday is still flat on Friday.
 - **Real shops, real opening hours.** It's Germany. On Sundays you rob nobody.
 - **Red tiled roofs, stairs to the top, bridges between them.** Over a thousand stairs in Stuttgart alone. Fire safety finally paid off.
-- **Lit windows have rooms behind them.** With tenants who go to bed at some point. You can't go in. It's just nice to know.
+- **Lit windows have rooms behind them.** With tenants who go to bed at some point. You can't go up there. It's just nice to know.
+- **Walk-in ground floors.** 13 kinds: supermarkets, cafés, bars, banks, a clinic, a police station and more. With clerks, guests and furniture. The floors are dirty on purpose.
 - **Trees with leaves.** And branches. Nine kinds, some in planters. They lose the leaves in autumn if you tell them to.
 - **Breakable street furniture.** Benches, bins, food stands, bus shelters, yellow post boxes, bottle banks, parking meters, that one grey cabinet. Mapped by volunteers, optional to you.
 - **Pavements with kerbstones, footpaths with setts.** Somebody laid every stone in little arcs. You will notice this once and never again.
+- **Industry.** Chimneys that smoke, cooling towers, silos, tank farms, warehouses with lorries at the dock, ports with cranes and more containers than sense. All the places crime films end in.
+- **Airports.** Runways with lights, terminals, jet bridges, a radar that turns. Every flight is delayed. Permanently.
+- **Autobahn signs.** Blue ones, with the real exits and the real destinations. You will still miss yours.
+- **Concrete motorways.** Slabs, tar joints, hard shoulder. You can almost hear the ka-thunk.
+- **Guard rails.** They hold. Up to a point. The point is 75 km/h.
 - **A city map with navigation.** Press M, click somewhere, and the way there follows the actual streets. In a crime game.
 - **Sights.** The real ones. Photograph them for money. Technically this is education.
 
@@ -161,7 +172,7 @@ Sorted, because the old list wasn't.
 - **Trams and trains.** Buy a ticket, don't buy a ticket, or take the lever. The replacement bus will be along shortly.
 - **Road tunnels.** Where the real ones are, with ramps, lamps and a traffic jam. The helicopter loses you in there. So does the radio. The patrol cars don't.
 - **Overhead wires.** On real masts, along the real lines. The first car has a pantograph. Someone will notice.
-- **The underground.** The actual tunnels, with the actual entrances. The police don't follow you down. The trains don't stop for you either.
+- **The underground.** The actual tunnels and stations, down actual stairs. Tiles, benches, people staring at phones. The trains stop now. You can ride them. The police still don't follow you down.
 - **Sewers.** For towns without tunnels. Sorry.
 
 #### Weapons and damage
@@ -193,6 +204,7 @@ Sorted, because the old list wasn't.
 
 - **Taxi, ambulance, police, fire engine.** Get in, press Caps Lock, do the job. It pays worse than crime. Also realistic.
 - **Businesses.** Buy a bar. It pays every night, until someone from another faction comes to redecorate.
+- **Offices and warehouses.** Also for sale. A warehouse holds as much as a lorry, and nobody asks what.
 - **Garages.** Repair, and paint in a colour the police haven't met yet.
 - **Gun shops, clothes, food, pharmacies.** At least one pharmacy is always open. As in real life, it's the other one.
 - **Safe houses with a wardrobe** and room for two cars. More than most flats in Stuttgart.
@@ -205,13 +217,14 @@ Sorted, because the old list wasn't.
 - **Turf.** They share the real districts. Be nice and they wave. Be yourself and they shoot.
 - **Gang wars.** Streets change owners. Also yours, while you're away buying a sandwich.
 - **A crew.** Two people who shoot at what you shoot at. They want to be paid.
-- **A mission editor.** In the main menu. Eleven kinds of steps, your own dialogue, on any map. Missions are small files, so you can send them to people. Sorry, people.
-- **Missions that don't end.** The phone keeps ringing. Forever. Sounds like a job.
+- **A mission editor.** In the main menu. Twelve kinds of steps, your own dialogue, on any map. Missions are small files, so you can send them to people. Sorry, people.
+- **Missions that don't end.** The phone keeps ringing. Forever. Sounds like a job. Some lead indoors, to a case in the furthest room. It's always the furthest room.
 
 #### People and street life
 
 - **Traffic with rules.** Lights, right of way, bus stops, cyclists who stop at red. I know. Suspend your disbelief.
 - **Traffic jams.** They spread. They have causes. You are usually one of them.
+- **Pedestrians with faces.** They blink, look around, check their watch and put their hands in their pockets. They have fingers now. You will still only see them for four seconds.
 - **Pedestrians on e-scooters.** On the pavement. At you.
 - **Local services.** Police, ambulances and fire engines look like the country you are in, down to the uniforms. You get arrested in the right colours.
 - **Paramedics.** One time in four. If the ambulance is stuck, they run.
@@ -250,11 +263,15 @@ Sorted, because the old list wasn't.
 - **Fire that spreads.** Grass, bushes, trees, cars, house fronts. One Molotov is now a landscaping decision. Rain helps.
 - **A fire brigade.** Shows up about half the time. With helmets, hoses and no questions.
 - **People catch fire.** They scream, run five seconds in no useful direction and fall over well done. Stop, drop and roll is not implemented.
-- **Shop signs with the real names.** The kebab place around the corner has its sign. The adverts are for companies that legally do not exist.
+- **Shop signs.** The kebab place around the corner has its sign, under a name nobody can sue us for. Prefer the real ones? There is a switch. The adverts are for companies that legally do not exist.
 - **Three cameras.** Straight down, tilted, or tilted and turning with you (F). Right stick, a finger or Page Up / Down sets the angle, down to nearly level. You can see yourself between tall houses now. So can the police.
 - **Contrast, saturation, shade, glow, retro pixels, blood.** Sliders and switches. Knock yourself out.
 - **Roads too narrow?** Shrink all cars and people to as little as half their size. The houses add floors to match. We don't judge.
 - **Keyboard, mouse, gamepad, touch.** The whole game, menus included. Gamepads on Android too, so your handheld may finally have a purpose.
+- **Change every key.** Keyboard, mouse, gamepad. The game will call the key by its new name and never mention the old one again.
+- **Graphics from toaster to space heater.** Four presets, resolution, view distance, frame limit, the usual suspects.
+- **Bigger text, bigger interface, no flashing lights, no shaking.** For eyes with opinions.
+- **15 cities in the box.** Amsterdam to Zurich. Built in seconds, no internet needed.
 - **English and German.** Es gibt keine Ausrede.
 
 ## The story
@@ -320,7 +337,7 @@ Could be the map, could be the game. [Open an issue](https://github.com/p-schulz
 we'll find out whose fault it is.
 
 **Can I help?**
-Yes. Start with [building and testing](docs/building.md) and [where things stand](docs/progress.md).
+Yes. Start with [building and testing](docs/building.md) and [where things stand](docs/progress.md). The [devlog](docs/devlog.md) shows how it looked before, if you need encouragement.
 
 ## Credits
 

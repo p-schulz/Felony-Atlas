@@ -272,7 +272,12 @@ func _step_officer(u: Unit, to: Vector2, dt: float, speed := 5.3) -> void:
 	var o := u.officer
 	var m := Game.map
 	var here := Vector2(o.x, o.y)
-	if not Game.tunnels.covered(o.x, o.y, o.h) and not m.nav_clear(o.x, o.y, to.x, to.y):
+	if o.h < Below.EDGE:
+		if Game.indoors.on() and not Game.indoors.house.clear(here, to):
+			if u.foot_path.is_empty() or _t - u.foot_path_at > 0.8: u.foot_path = Game.indoors.house.path(here, to); u.foot_path_at = _t
+			while u.foot_path.size() > 1 and here.distance_to(u.foot_path[0]) < 0.35: u.foot_path.remove_at(0)
+			if u.foot_path: to = u.foot_path[0]
+	elif not Game.tunnels.covered(o.x, o.y, o.h) and not m.nav_clear(o.x, o.y, to.x, to.y):
 		if u.foot_path.is_empty() or _t - u.foot_path_at > 0.8:
 			u.foot_path = m.nav_path(o.x, o.y, to.x, to.y)
 			if u.foot_path.is_empty(): u.foot_path = PackedVector2Array([to])
@@ -289,7 +294,7 @@ func _step_officer(u: Unit, to: Vector2, dt: float, speed := 5.3) -> void:
 	var g := m.height(here.x, here.y, o.h, 1.0)
 	o.place(here.x, here.y, o.h if is_nan(g) else g, yaw)
 	o.state = 0; o.pace = clampf((speed - 1.6) / 3.0, 0.0, 1.0)
-	o.gait += speed * dt * lerpf(4.6, 3.6, o.pace)
+	o.gait += speed * dt * lerpf(4.6, 2.9, o.pace) / Game.size
 static func _nearest_on_box(x: float, y: float, c: CarBody) -> Vector2:
 	var q := Vector2(x - c.x, y - c.y).rotated(-c.yaw)
 	return Vector2(clampf(q.x, -c.L / 2 - 0.4, c.L / 2 + 0.4), clampf(q.y, -c.W / 2 - 0.4, c.W / 2 + 0.4)).rotated(c.yaw) + Vector2(c.x, c.y)
@@ -333,6 +338,7 @@ func _sees(x: float, y: float, h: float) -> bool:
 	var p := Game.player
 	if Game.tunnels.apart(x, y, h): return false
 	if Game.tunnels.on: return Game.map.sight(x, y, p.x, p.y, p.h + 1.3)
+	if Game.indoors.on(): return h < Below.EDGE and Game.indoors.house.clear(Vector2(x, y), Vector2(p.x, p.y))
 	if Game.below.on(): return false
 	return Game.map.sight(x, y, p.x, p.y, p.h + 1.3) if Game.boats.at_sea() else Game.map.nav_clear(x, y, p.x, p.y)
 ## From heat 3 officers shoot, gang members always: `chance` falls with the distance.
@@ -371,7 +377,7 @@ func _update_others(dt: float) -> void:
 			u.awake = d < 20.0 and _sees(o.x, o.y, o.h) or fired < 0.2 and d < 40.0
 			if u.awake: u.cool = randf_range(0.4, 1.4)
 			continue
-		if d > 9.0 or not Game.map.nav_clear(o.x, o.y, p.x, p.y): _step_officer(u, Vector2(p.x, p.y), dt)
+		if d > 9.0 or not (Game.indoors.house.clear(Vector2(o.x, o.y), Vector2(p.x, p.y)) if Game.indoors.on() else Game.map.nav_clear(o.x, o.y, p.x, p.y)): _step_officer(u, Vector2(p.x, p.y), dt)
 		else: o.state = 1; o.yaw = (Vector2(p.x, p.y) - Vector2(o.x, o.y)).angle(); o.place(o.x, o.y, o.h, o.yaw)
 		_shoot_back(u, dt)
 ## The player drives into someone who is not part of the traffic.
@@ -578,7 +584,7 @@ func _update_torches(dt: float) -> void:
 			if near.any(func(c: CarBody) -> bool: return absf(c.h - o.h) < 1.5 and c.distance_to_point(to.x, to.y) < minf(0.3, c.distance_to_point(o.x, o.y))): continue
 			m.yaw = a
 			o.place(to.x, to.y, g, lerp_angle(o.yaw, a, minf(1.0, dt * 10.0)))
-			o.gait += speed / Game.size * dt * 3.6
+			o.gait += speed / Game.size * dt * 2.9
 			break
 		o.burnt = 0.55 * m.t / TORCH
 		Game.fx.fire(o.x, o.y, o.h + (0.5 + 0.7 * randf()) * o.size, 0.17 * o.size, 0.4, dt)
@@ -739,7 +745,8 @@ func bust(kind: String) -> void:
 func _respawn() -> void:
 	var p := Game.player
 	Game.tumble.give()
-	if p.rides: Game.ride.leave(true)
+	if p.rides < 0: Game.below.alight()
+	elif p.rides: Game.ride.leave(true)
 	if p.mode == PlayerBody.CAR and p.soak > 0.0: Game.parked.erase(p.car)      # it stays down there
 	elif p.mode == PlayerBody.CAR:
 		var c := p.car
@@ -835,7 +842,7 @@ func update(dt: float) -> void:
 	if saw: spotted()
 	else: seen += dt
 	# Out of the area they search it goes faster, unrecognised faster still.
-	var out := Game.below.on() or known != Vector2.INF and known.distance_to(Vector2(p.x, p.y)) > 90.0
+	var out := Game.below.on() and not Game.indoors.on() or known != Vector2.INF and known.distance_to(Vector2(p.x, p.y)) > 90.0
 	if heat > 0.0 and (heat < 1.0 or seen > (12.0 if out or reach() == CLOSE else 25.0)): heat = maxf(0.0, heat - dt * (0.05 if heat < 1.0 else 0.12) * (2.0 if reach() == CLOSE else 1.0))
 	if heat <= 0.0: known = Vector2.INF; known_car = null; known_jacket = -1; _changed = 0
 	Game.witness.update(dt)

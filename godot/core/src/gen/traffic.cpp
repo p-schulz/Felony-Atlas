@@ -820,6 +820,11 @@ struct Builder {
 				const double lat = (side ? -1 : 1) * ((side ? p.hwR : p.hwL) + track_w(side ? p.cycR : p.cycL) + sw.width / 2);
 				Pts O = offset_pts(T.P, T.fr, lat);
 				const int n = int(T.P.size());
+				if (!(side ? e.flareR : e.flareL).empty()) {
+					std::vector<double> v;
+					for (int i = 0; i < n; i++) v.push_back(lat + (side ? -1 : 1) * jmax(0, (side ? T.bR : T.bL)[i] - (side ? p.hwR : p.hwL)));
+					O = offset_pts(T.P, T.fr, v);
+				}
 				for (int i = 0; i < n; i++) O[i] = pt(O[i].x, O[i].y, T.P[i].h + hc);
 				for (int i = 0, i0 = -1; i <= n; i++) {         // runs where the sidewalk exists
 					if (i < n && ok[i]) { if (i0 < 0) i0 = i; continue; }

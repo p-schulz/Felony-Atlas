@@ -219,7 +219,7 @@ func _walk(dt: float, keys: Intent, others: Array[CarBody]) -> void:
 	ped.air = air
 	# Which way the legs go, seen from where the eyes look.
 	ped.course = lerp_angle(ped.course, wrapf(dir - yaw, -PI, PI), minf(1.0, dt * 14.0)) if absf(v) > 0.05 else 0.0
-	if not air: ped.gait += absf(v) * dt * 3.6
+	if not air: ped.gait += absf(v) * dt * lerpf(4.6, 2.9, ped.pace) / Game.size
 
 ## At the surface. It takes breath, the fast stroke most; ashore it comes back. Whoever has none
 ## left goes under as before.

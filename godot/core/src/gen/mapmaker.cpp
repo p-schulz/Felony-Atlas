@@ -102,6 +102,12 @@ struct MapJob::Work {
 		if (m.hydrants >= 0) o.hydrants = m.hydrants > 0;
 		if (m.street_objects >= 0) o.street_objects = m.street_objects > 0;
 		if (m.scenery >= 0) o.scenery = m.scenery > 0;
+		if (m.works >= 0) o.works = m.works > 0;
+		if (m.road_boards >= 0) o.road_boards = m.road_boards > 0;
+		if (m.guard_rails >= 0) o.guard_rails = m.guard_rails > 0;
+		if (m.subways >= 0) o.subways = m.subways > 0;
+		if (m.highways >= 0) o.highways = m.highways > 0;
+		if (m.turn_lanes >= 0) o.turn_lanes = m.turn_lanes > 0;
 		if (m.road_tunnels >= 0) o.road_tunnels = m.road_tunnels > 0;
 		if (tile && !terrain) terrain = load_terrain(Projection(m.lat, m.lon), m.half, tile, grid);
 		return "";

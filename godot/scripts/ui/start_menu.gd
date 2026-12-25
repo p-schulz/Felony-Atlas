@@ -17,11 +17,10 @@ const FIRE := Grit.RUST
 const RED := Color("e2583f")
 const PX := 9.0                    # letters, in units
 const SONG := "res://assets/radio/techno"
+## What cannot be changed; the rest is in Keys.
 const KEYS := {
-	"KEYBOARD": [["W A S D", "WALK, DRIVE"], ["MOUSE", "AIM, FIRE"], ["E", "ENTER, LEAVE, ANSWER"], ["SHIFT", "RUN, FLY DOWN"], ["SPACE", "JUMP, CLIMB, HANDBRAKE, FLY UP"], ["Q", "FIRE"], ["1 - 0", "CHOOSE WEAPON"], ["WHEEL BTN", "NEXT WEAPON"], ["WHEEL", "ZOOM"], ["PG UP DN", "CAMERA ANGLE, ALSO ALT + WHEEL"], ["TAB", "SKIP DIALOG"],
-		["CAPS LOCK", "TAXI, AMBULANCE ... : WORK"], ["H", "HORN, TOW ROPE"], ["I", "RADIO STATION"], ["J", "SOUND"], ["Z X", "TANK TURRET"], ["T", "TILT THE CAMERA"], ["F", "CAMERA TURNS WITH YOU"], ["M", "CITY MAP"], ["F2", "PHOTO AND REPLAY"], ["P", "STOP THE TRAFFIC"], ["N , .", "TIME OF DAY"], ["G", "WEATHER"], ["K", "CLASSIC MODE"], ["L", "MOUSE AIM OR TURN"],
-		["Y", "TRAFFIC RANGE"], ["R", "PIXELS"], ["B", "GLOW"], ["O", "SHADOWS"], ["U", "BLOOD"], ["V", "TREES"], ["C", "SEMANTIC VIEW"], ["ALT ENTER", "FULL SCREEN"], ["ESC", "THIS MENU"]],
-	"GAMEPAD": [["L STICK", "WALK, STEER"], ["R STICK", "TURN AND TILT THE CAMERA"], ["R STICK", "AIM, SEEN FROM ABOVE"], ["RT", "FIRE, THROTTLE"], ["LT", "AIM AHEAD, BRAKE"], ["B", "BRAKE, REVERSE"], ["A", "JUMP, CLIMB, HANDBRAKE"], ["X", "FIRE"], ["Y", "ENTER, LEAVE, ANSWER"], ["LB RB", "WEAPON, TURRET"], ["RB", "TAXI, AMBULANCE ... : WORK"], ["L3", "RUN, RADIO"], ["R3", "HORN"], ["D-PAD", "ZOOM, CAMERA, MAP"], ["B", "SKIP DIALOG"], ["START", "THIS MENU"]],
+	"KEYBOARD": [["MOUSE", "AIM, FIRE"], ["1 - 0", "CHOOSE WEAPON"], ["WHEEL", "ZOOM"], ["ALT WHEEL", "CAMERA ANGLE"], ["ALT ENTER", "FULL SCREEN"], ["ESC", "THIS MENU"]],
+	"GAMEPAD": [["L STICK", "WALK, STEER"], ["R STICK", "TURN AND TILT THE CAMERA"], ["R STICK", "AIM, SEEN FROM ABOVE"], ["RT", "FIRE, THROTTLE"], ["LT", "AIM AHEAD, BRAKE"], ["START", "THIS MENU"]],
 	"TOUCH": [["LEFT", "STICK: WALK, STEER"], ["RIGHT", "DRAG: TURN AND TILT THE CAMERA"], ["ENTER", "ENTER, LEAVE, ANSWER"], ["FIRE", "FIRE"], ["ARMS", "NEXT WEAPON"], ["WORK", "TAXI, AMBULANCE ... : WORK"], ["JUMP", "JUMP, CLIMB A WALL"], ["3D", "TILTED, TURNING CAMERA"], ["MAP", "CITY MAP"], ["+ -", "ZOOM"], ["MENU", "THIS MENU"]],
 }
 
@@ -118,6 +117,7 @@ func field(i: int, label: String, now: String, put: Callable, tip := "", most :=
 	var e := _pool[i]
 	e.max_length = most
 	if e.text != now: e.text = now
+	e.placeholder_text = ""
 	_puts[i] = put
 	return _field(label, e, tip)
 func _item(label: String, act: Callable, tip := "", off := false) -> Dictionary: return { "k": "item", "label": label, "act": act, "tip": tip, "off": off }
@@ -187,6 +187,9 @@ func _build() -> void:
 				var q := _item(m.title, func() -> void: Settings.put("map", m.id); _go_back(), _km(m.half))
 				q.mark = m.id == Settings.get_value("map")
 				r.append(q)
+			for c: Dictionary in MapMaker.cities():
+				if _maps.any(func(m: Dictionary) -> bool: return m.title == c.title and m.half >= c.half - 1.0): continue
+				r.append(_item(c.title, _get_city.bind(c), "CAME WITH THE GAME. BUILT IN SECONDS, NO INTERNET")); r[-1].color = DIM
 			r.append(_item("BUILD A NEW CITY", _go.bind("new"), "ANY PLACE ON OPENSTREETMAP")); r[-1].color = Grit.GREEN
 			r.append(_return())
 		"new":
@@ -196,11 +199,17 @@ func _build() -> void:
 				_own("SIZE", _km(_half), "LARGE AREAS TAKE MINUTES, ONCE", func(by: int) -> void: _half = sizes[posmod(sizes.find(_half) + by, sizes.size())]),
 				_own("HILLS", "ON" if _hills else "OFF", "REAL ELEVATION", func(_by: int) -> void: _hills = not _hills),
 				_item("BUILD IT", _get_place)]
+			r.append(field(0, "MAP SERVER", Settings.get_value("map_server"), func(t: String) -> void: Settings.put("map_server", t.strip_edges()), "LEAVE EMPTY UNLESS YOU RUN YOUR OWN"))
+			_pool[0].placeholder_text = "AS PUBLISHED" if ProjectSettings.get_setting("felony/map_server", "") else "OPENSTREETMAP'S PUBLIC ONES"
 			r.append(_item("OPEN A FILE", _pick_file, ".OSM, OVERPASS JSON OR .FMAP. DROPPING IT HERE WORKS TOO"))
 			r.append(_return())
 		"options":
-			r = [_head("GAME"),
-				_choice("LANGUAGE", "language", [["auto", "AUTOMATIC"], ["en", "ENGLISH"], ["de", "DEUTSCH"]], "AUTOMATIC: AS THE SYSTEM"),
+			r = [_item("GAME", _go.bind("game"), "LANGUAGE, WEATHER, TRAFFIC, CAMERA, NAMES"), _item("GRAPHICS", _go.bind("graphics"), "QUALITY, WINDOW, STYLE, LIGHT"), _item("SOUND", _go.bind("sound"), "VOLUME, RADIO, MUSIC"),
+				_item("CONTROLS", _go.bind("keys"), "WHICH KEY OR BUTTON DOES WHAT"), _item("SEEING AND READING", _go.bind("ease"), "SIZE OF TEXT, FLASHING LIGHTS, SHAKING")]
+			if Game.running: r.append(_item("FORGET MISSIONS", _ask.bind("START THE STORY OVER?", func() -> void: Game.story.forget(); _go_back(); _say("THE STORY BEGINS ANEW", GOLD)), "THE STORY STARTS FROM THE FIRST CALL"))
+			r.append(_return())
+		"game":
+			r = [_choice("LANGUAGE", "language", [["auto", "AUTOMATIC"], ["en", "ENGLISH"], ["de", "DEUTSCH"]], "AUTOMATIC: AS THE SYSTEM"),
 				_switch("CLASSIC MODE", "classic", "STORY, POLICE, WEAPONS AND A TANK"),
 				_choice("TIME OF DAY", "time", [["dawn", "DAWN"], ["day", "DAY"], ["dusk", "DUSK"], ["night", "NIGHT"]]),
 				_choice("WEATHER", "weather", [["cycle", "CHANGING"], ["clear", "CLEAR"], ["fog", "FOG"], ["rain", "RAIN"], ["storm", "STORM"], ["snow", "SNOW"], ["blizzard", "BLIZZARD"]]),
@@ -212,22 +221,28 @@ func _build() -> void:
 				_switch("OPENING FILM", "intro", "BEFORE THE FIRST DAY OF A NEW WORLD"),
 				_switch("MINIMAP", "minimap"),
 				_switch("BLOOD", "blood"),
-				_switch("CHRISTMAS", "xmas", tr("24 DECEMBER, SNOW AND LIGHTS") + (tr(". FROM THE NEXT START") if Game.running else ""))]
-			if not Settings.touch: r.insert(7, _choice("CONTROLS", "controls", [["standard", "MOUSE"], ["turn", "TURN"]], "MOUSE: FACE THE CROSSHAIR. TURN: A AND D TURN, W AND S WALK"))
-			r.append_array([_head("PICTURE"), _choice("STYLE", "style", [["gritty", "GRITTY"], ["clean", "CLEAN"]], "GRITTY: DUST BY DAY, VIOLET NIGHTS. CLEAN: AS IT WAS"), _switch("SHADOWS", "shadows"), _switch("REFLECTIONS", "mirrors", "LAMPS AND SIGNS IN WET STREETS. DESKTOP ONLY"), _switch("SOFT CORNERS", "contact", "DARKER WHERE THINGS MEET. DESKTOP ONLY"), _choice("TEXTURES", "textures", [["fine", "FINE"], ["plain", "PLAIN"]], "FINE: RELIEF AND FULL SIZE, TAKES MORE GRAPHICS MEMORY"), _choice("LEAVES", "leaves", [["green", "EVERGREEN"], ["season", "BY SEASON"]], "BY SEASON: BLOSSOM, AUTUMN, BARE IN WINTER"), _item("CONTRAST AND COLOUR", _go.bind("look"), "SUN AND SHADE, CONTRAST, SATURATION"), _switch("GLOW", "glow", "BLOOM AND COLOUR GRADE")] + ([_choice("LAMPS", "lighting", [["full", "ALL REAL"], ["near", "NEAREST"]], "NEAREST: FASTER, LIGHT FURTHER AWAY IS PAINTED")] if RenderingServer.get_current_rendering_method() == "forward_plus" else []) + [ _switch("PIXELS", "retro", "THE WHOLE GAME LIKE THIS MENU"), _switch("COMIC EFFECTS", "comic", "POW! INK, BIG WORDS AND A SHAKY CAMERA"), _switch("OUTLINES", "outline", "INK LINES AROUND CARS, PEOPLE AND THINGS. LOOKS LIKE A COMIC"),
-				_head("SOUND"), _choice("VOLUME", "volume", [[0, "0"], [25, "25"], [50, "50"], [80, "80"], [100, "100"]]), _switch("SOUND", "sound"), _switch("CAR RADIO", "radio"), _switch("MENU MUSIC", "music"),
-				_return()])
-			if Game.running:
-				r.insert(-1, _head("STORY")); r.insert(-1, _item("FORGET MISSIONS", _ask.bind("START THE STORY OVER?", func() -> void: Game.story.forget(); _go_back(); _say("THE STORY BEGINS ANEW", GOLD)), "THE STORY STARTS FROM THE FIRST CALL"))
-			else: for q in r: if q.label in ["CLASSIC MODE", "TIME OF DAY", "WEATHER"]: q.tip = "FOR NEW WORLDS. SAVED ONES KEEP THEIR OWN"
-		"look": r = [_slide("SUN AND SHADE", "shade", "HOW MUCH DARKER SHADE IS THAN SUNLIGHT, BY DAY"), _slide("CONTRAST", "contrast", "OF THE WHOLE PICTURE"), _slide("SATURATION", "saturation", "0 %: BLACK AND WHITE"),
+				_switch("CHRISTMAS", "xmas", tr("24 DECEMBER, SNOW AND LIGHTS") + (tr(". FROM THE NEXT START") if Game.running else "")),
+				_switch("ROOMS BEHIND DOORS", "interiors", "SHOPS, OFFICES, WAREHOUSES. OFF: EVERYTHING IS SETTLED AT THE DOOR"),
+				_choice("SHOP NAMES", "names", [["invented", "INVENTED"], ["real", "AS ON THE MAP"]], tr("OF SHOPS, BANKS AND OTHER FIRMS. STREETS AND SIGHTS ARE ALWAYS REAL") + (tr(". FROM THE NEXT START") if Game.running else "")),
+				_return()]
+			if not Settings.touch: r.insert(6, _choice("CONTROLS", "controls", [["standard", "MOUSE"], ["turn", "TURN"]], "MOUSE: FACE THE CROSSHAIR. TURN: A AND D TURN, W AND S WALK"))
+			if not Game.running: for q in r: if q.label in ["CLASSIC MODE", "TIME OF DAY", "WEATHER"]: q.tip = "FOR NEW WORLDS. SAVED ONES KEEP THEIR OWN"
+		"graphics": r = _graphics_rows()
+		"sound": r = [_choice("VOLUME", "volume", [[0, "0"], [25, "25"], [50, "50"], [80, "80"], [100, "100"]]), _switch("SOUND", "sound"), _switch("CAR RADIO", "radio"), _switch("MENU MUSIC", "music"), _return()]
+		"ease":
+			var share := func(l: Array) -> Array: return l.map(func(v: Variant) -> Array: return [v, "%d %%" % (roundi(v * 100.0) if v is float else v)])
+			r = [_choice("SIZE OF TEXT", "text_size", share.call(Settings.CHOICES.text_size), "WHAT PEOPLE SAY, MESSAGES, ORDERS"),
+				_choice("SIZE OF THE INTERFACE", "ui_scale", share.call(Settings.CHOICES.ui_scale), "MAP, WEAPONS, MONEY AND ALL THE REST IN THE GAME"),
+				_switch("FLASHING LIGHTS", "flashes", "OFF: SIRENS SHINE STEADILY, NO MUZZLE FLASH, NOTHING FLICKERS"),
+				_switch("SHAKING CAMERA", "shake", "WHEN SOMETHING BLOWS UP"),
+				_switch("COMIC EFFECTS", "comic", "POW! INK, BIG WORDS AND A SHAKY CAMERA"),
+				_switch("BLOOD", "blood"), _return()]
+		"look": r = [_slide("SUN AND SHADE", "shade", "HOW MUCH DARKER SHADE IS THAN SUNLIGHT, BY DAY"), _slide("CONTRAST", "contrast", "OF THE WHOLE PICTURE"), _slide("SATURATION", "saturation", "0 %: BLACK AND WHITE"), _slide("BRIGHTNESS", "brightness", "FOR SCREENS THAT SWALLOW THE NIGHT"),
 			_item("AS IT WAS", func() -> void: _reset_look(), "BACK TO THE DEFAULTS"), _return()]
 		"status": r = _status_rows()
 		"feats": r = _feat_rows()
 		"cheats": r = _cheat_rows()
-		"keys":
-			r.append(_own("DEVICE", _device, "", func(by: int) -> void: _device = KEYS.keys()[posmod(KEYS.keys().find(_device) + by, KEYS.size())]))
-			for q: Array in KEYS[_device]: r.append(_fact(q[0], q[1], GOLD))
+		"keys": r = _key_rows()
 		"credits":
 			for s: String in ["FELONY ATLAS", "", "MAP DATA", "(C) OPENSTREETMAP CONTRIBUTORS", "OPEN DATABASE LICENSE", "OPENSTREETMAP.ORG/COPYRIGHT", "", "ELEVATION", "TERRAIN TILES, AWS OPEN DATA", "", "ENGINE", "GODOT", "", "LETTERS", "BEBAS NEUE, DHARMA TYPE", "OSWALD, BANGERS, VERNON ADAMS", "SIL OPEN FONT LICENSE", "", "SOUND, MUSIC AND VOICES", "SYNTHESISED", "", "NO CARTOGRAPHERS WERE HARMED"]:
 				r.append({ "k": "text", "label": s, "color": GOLD if s in ["FELONY ATLAS", "MAP DATA", "ELEVATION", "ENGINE", "LETTERS", "SOUND, MUSIC AND VOICES"] else INK })
@@ -240,6 +255,60 @@ func _build() -> void:
 	_sel = clampi(_sel, 0, maxi(0, _rows.size() - 1))
 	if _rows and not _can(_sel): _step(1)
 	_place_rows()
+func _graphics_rows() -> Array[Dictionary]:
+	var plus := RenderingServer.get_current_rendering_method() == "forward_plus"
+	var sets := Graphics.PRESETS.keys()
+	var now := Graphics.preset()
+	var r: Array[Dictionary] = [_own("QUALITY", { "low": "LOW", "medium": "MEDIUM", "high": "HIGH", "ultra": "ULTRA" }.get(now, "YOUR OWN"), "SETS WHAT COSTS TIME, FURTHER DOWN. RAIN AND SNOW STAY AS THEY ARE",
+		func(by: int) -> void: Graphics.choose(sets[posmod(sets.find(now) + by, sets.size())] if now else ("medium" if by > 0 else "low")))]
+	r.append(_head("SCREEN"))
+	if not OS.has_feature("mobile"): r.append(_switch("FULL SCREEN", "fullscreen", "ALSO ALT + ENTER"))
+	r.append_array([_switch("VSYNC", "vsync", "OFF: MORE FRAMES, SOME OF THEM TORN"),
+		_choice("FRAME LIMIT", "fps", Settings.CHOICES.fps.map(func(n: int) -> Array: return [n, "%d" % n if n else "NO LIMIT"]), "FEWER: COOLER, QUIETER, LONGER ON BATTERY"),
+		_choice("RESOLUTION", "scale3d", Settings.CHOICES.scale3d.map(func(n: int) -> Array: return [n, "%d %%" % n]), "OF THE CITY. THE INTERFACE STAYS SHARP. THE FIRST THING TO LOWER"),
+		_choice("ANTIALIASING", "msaa", [[0, "OFF"], [1, "2 X"], [2, "4 X"], [3, "8 X"]]),
+		_switch("SHOW FRAME RATE", "show_fps"),
+		_head("CITY"),
+		_choice("VIEW DISTANCE", "view", Settings.CHOICES.view.map(func(n: int) -> Array: return [n, "%d M" % roundi((4.5 if Settings.light else 9.0) * n)]), "HOW FAR AWAY STREETS ARE STILL THERE"),
+		_switch("SHADOWS", "shadows"), _switch("SHADOWS OF TRAFFIC", "traffic_shadows", "OFF: ONLY YOUR OWN CAR CASTS A REAL ONE, THE OTHERS A SOFT SPOT. FASTER"), _choice("SHADOW DETAIL", "shadow_size", [[2048, "COARSE"], [4096, "FINE"], [8192, "FINEST"]]),
+		_choice("TEXTURES", "textures", [["fine", "FINE"], ["plain", "PLAIN"]], "FINE: RELIEF AND FULL SIZE, TAKES MORE GRAPHICS MEMORY")])
+	if plus: r.append_array([_choice("LAMPS", "lighting", [["full", "ALL REAL"], ["near", "NEAREST"]], "NEAREST: FASTER, LIGHT FURTHER AWAY IS PAINTED"), _switch("REFLECTIONS", "mirrors", "LAMPS AND SIGNS IN WET STREETS. DESKTOP ONLY"), _switch("SOFT CORNERS", "contact", "DARKER WHERE THINGS MEET. DESKTOP ONLY")])
+	r.append_array([_switch("GLOW", "glow", "BLOOM AND COLOUR GRADE"), _head("LOOK"), _choice("STYLE", "style", [["gritty", "GRITTY"], ["clean", "CLEAN"]], "GRITTY: DUST BY DAY, VIOLET NIGHTS. CLEAN: AS IT WAS"), _item("CONTRAST AND COLOUR", _go.bind("look"), "SUN AND SHADE, CONTRAST, SATURATION"),
+		_choice("LEAVES", "leaves", [["green", "EVERGREEN"], ["season", "BY SEASON"]], "BY SEASON: BLOSSOM, AUTUMN, BARE IN WINTER"), _switch("OUTLINES", "outline", "INK LINES AROUND CARS, PEOPLE AND THINGS. LOOKS LIKE A COMIC"), _switch("PIXELS", "retro", "THE WHOLE GAME LIKE THIS MENU"), _return()])
+	return r
+
+# ---------- keys ----------
+var _asked: Variant = null         # the action (String) or button (int) that waits for its key
+func _key_rows() -> Array[Dictionary]:
+	var r: Array[Dictionary] = [_own("DEVICE", _device, "", func(by: int) -> void: _device = KEYS.keys()[posmod(KEYS.keys().find(_device) + by, KEYS.size())])]
+	if _device == "TOUCH": for q: Array in KEYS.TOUCH: r.append(_fact(q[0], q[1], GOLD))
+	else:
+		var pad := _device == "GAMEPAD"
+		for q: Array in (Keys.PAD if pad else Keys.LIST):
+			var key := Keys.pad(q[0]) if pad else Keys.label(q[0])
+			r.append({ "k": "value", "label": q[1], "value": ("PRESS A BUTTON" if pad else "PRESS A KEY") if is_same(_asked, q[0]) else key.to_upper(), "tip": "ENTER OR CLICK, THEN PRESS WHAT YOU WANT. WHOEVER HAD IT GETS THE OLD ONE", "off": false, "act": _ask_key.bind(q[0]) })
+		r.append(_item("AS IT WAS", func() -> void: Keys.reset(); _build(); _say("DONE", GOLD), "BACK TO THE DEFAULTS"))
+		r.append(_head("ALWAYS"))
+		for q: Array in KEYS[_device]: r.append(_fact(q[0], q[1], GOLD))
+	r.append(_return())
+	return r
+func _ask_key(what: Variant) -> void: _asked = what; _note = ""; _build()
+## The next key, mouse button or button of a controller is the answer. True if this was one.
+func _answer(e: InputEvent) -> bool:
+	if _asked == null: return false
+	if not e.is_pressed() or e.is_echo(): return true
+	var pad := _asked is int
+	if e is InputEventKey and e.physical_keycode == KEY_ESCAPE or e is InputEventJoypadButton and (not pad or e.button_index == JOY_BUTTON_START) or e is InputEventMouseButton and (pad or e.button_index == MOUSE_BUTTON_LEFT): pass
+	elif pad:
+		if not e is InputEventJoypadButton or not Keys.PAD_NAMES.has(e.button_index): return true
+		Keys.bind_pad(_asked, e.button_index)
+	else:
+		var code := Keys.taken_from(e)
+		if code == 0: _say("THIS ONE IS TAKEN FOR GOOD"); return true
+		Keys.bind(_asked, code)
+	_asked = null; _note = ""
+	_beep("menu_ok"); _build()
+	return true
 func _achievements() -> Dictionary: return _item("ACHIEVEMENTS", _go.bind("feats"), tr("%d OF %d. EACH UNLOCKS A CHEAT") % [Game.feats.done.size(), Feats.LIST.size()])
 func _feat_rows() -> Array[Dictionary]:
 	var f := Game.feats
@@ -297,8 +366,8 @@ func _map() -> Dictionary:
 	for m in _maps: if m.id == Settings.get_value("map"): return m
 	return _maps[0] if _maps else {}
 ## Pages to read: up and down scroll.
-func _reading() -> bool: return _page in ["status", "keys", "credits"]
-func _title() -> String: return tr({ "worlds": "WORLDS", "world": "WORLD", "create": "NEW WORLD", "city": "SELECT CITY", "new": "NEW CITY", "options": "OPTIONS", "look": "LOOK", "status": "STATUS", "feats": "ACHIEVEMENTS", "cheats": "CHEATS", "keys": "CONTROLS", "credits": "CREDITS", "ask": "SURE?", "load": "PLEASE WAIT", "missions": "MISSIONS", "mission": "MISSION", "step": "STEP" }.get(_page, ""))
+func _reading() -> bool: return _page in ["status", "credits"] or _page == "keys" and _device == "TOUCH"
+func _title() -> String: return tr({ "worlds": "WORLDS", "world": "WORLD", "create": "NEW WORLD", "city": "SELECT CITY", "new": "NEW CITY", "options": "OPTIONS", "game": "GAME", "graphics": "GRAPHICS", "sound": "SOUND", "ease": "SEEING AND READING", "look": "LOOK", "status": "STATUS", "feats": "ACHIEVEMENTS", "cheats": "CHEATS", "keys": "CONTROLS", "credits": "CREDITS", "ask": "SURE?", "load": "PLEASE WAIT", "missions": "MISSIONS", "mission": "MISSION", "step": "STEP" }.get(_page, ""))
 
 # ---------- moving around ----------
 signal leave
@@ -310,6 +379,7 @@ func _go(page: String) -> void:
 	_page = page; _sel = 0; _scroll = 0.0; _note = ""
 	_build()
 func _go_back() -> void:
+	_asked = null
 	if _page == "load" and maker.busy: maker.cancel(); return
 	_beep("menu_back")
 	_leave_edit()
@@ -393,17 +463,18 @@ func _step(by: int) -> void:
 const GAUGE := 60.0
 func _gauge_x() -> float: return _view.end.x - 4.0 - 8.0 * 8.0 - GAUGE
 func _shift(by: int) -> void:
-	if not _can(_sel) or _rows[_sel].k != "value": return
+	if not _can(_sel) or not _rows[_sel].has("step"): return
 	_rows[_sel].step.call(by)
 	_note = ""
 	_beep("menu_move"); _build()
 func _enter() -> void:
 	if not _can(_sel): return
-	if _rows[_sel].k == "value": _shift(1)
+	if _rows[_sel].has("step"): _shift(1)
 	else: _rows[_sel].act.call()
 ## Ahead of the game's own keys, as this node is deeper in the tree.
 func _unhandled_input(e: InputEvent) -> void:
 	if not visible: return
+	if _answer(e) if not e is InputEventMouse and not e is InputEventJoypadMotion else false: get_viewport().set_input_as_handled(); return
 	if e is InputEventKey and e.alt_pressed: return
 	if e is InputEventJoypadMotion:
 		if e.axis == JOY_AXIS_LEFT_Y or e.axis == JOY_AXIS_LEFT_X:
@@ -432,6 +503,7 @@ func _row_at(q: Vector2) -> int:
 	return -1
 func _gui_input(e: InputEvent) -> void:
 	if not (e is InputEventMouse): return
+	if e is InputEventMouseButton and _asked != null: _answer(e); accept_event(); return
 	var q: Vector2 = e.position / _u
 	if e is InputEventMouseMotion:
 		if _press != Vector2.INF and e.button_mask & MOUSE_BUTTON_MASK_LEFT:
@@ -459,7 +531,7 @@ func _gui_input(e: InputEvent) -> void:
 			if _rows[i].has("gauge") and absf(q.x - _gauge_x() - GAUGE / 2.0) < GAUGE / 2.0 + 4.0:
 				_rows[i].set.call(clampf((q.x - _gauge_x()) / GAUGE, 0.0, 1.0)); _note = ""
 				_beep("menu_move"); _build()
-			elif _rows[i].k == "value": _shift(-1 if q.x < _view.end.x - _len("‹ %s ›" % _rows[i].value) - 6.0 and q.x > _view.get_center().x else 1)
+			elif _rows[i].has("step"): _shift(-1 if q.x < _view.end.x - _len("‹ %s ›" % _rows[i].value) - 6.0 and q.x > _view.get_center().x else 1)
 			else: _enter()
 		elif e.button_index == MOUSE_BUTTON_RIGHT and e.pressed: _go_back()
 	accept_event()
@@ -475,6 +547,10 @@ func _get_place() -> void:
 	var p := await maker.search(_place.text)
 	_wait("ASKING OPENSTREETMAP" if p else "")
 	_made(await maker.make_online(p, _half, _hills) if p else "")
+func _get_city(c: Dictionary) -> void:
+	if maker.busy: return
+	_wait.call_deferred("BUILDING")
+	_made(await maker.make_city(c))
 ## From the command line or the page's address.
 func get_place(text: String) -> void: _place.text = text; _at_once = true; _get_place()
 func _open_file(f: String) -> void:
@@ -673,7 +749,7 @@ func _draw_logo() -> void:
 	var at := Vector2(_margin(), 14.0 + _logo_scale() * 0.72) * _u
 	_logo.draw_string(Grit.head(), at, s, HORIZONTAL_ALIGNMENT_LEFT, -1, roundi(px * _u), Color.WHITE)
 	var m: ShaderMaterial = _logo.material
-	m.set_shader_parameter("h", px * _u); m.set_shader_parameter("t", _t)
+	m.set_shader_parameter("flicker", 1.0 if Settings.get_value("flashes") else 0.0); m.set_shader_parameter("h", px * _u); m.set_shader_parameter("t", _t)
 func _draw_panel() -> void:
 	var top := _view.position.y - 30.0
 	_panel(Rect2(_view.position.x - 11, top, _view.size.x + 22, _view.end.y + 6.0 - top))
@@ -706,7 +782,7 @@ func _draw_row(q: Dictionary, y: float, on: bool) -> void:
 				_box(_gauge_x(), ty + 3, GAUGE, 2, Color(1, 1, 1, 0.14))
 				_box(_gauge_x(), ty + 3, GAUGE * q.gauge, 2, c if on else Color("cdbb94"))
 				_box(_gauge_x() + roundf((GAUGE - 3) * q.gauge), ty, 3, 8, INK)
-			_tx(Vector2(b - 4, ty), "‹ %s ›" % q.value if on else q.value, GOLD if on else Color("cdbb94"), 1.0, 1.0)
+			_tx(Vector2(b - 4, ty), "‹ %s ›" % q.value if on and q.has("step") else q.value, GOLD if on else Color("cdbb94"), 1.0, 1.0)
 		"field":
 			_tx(Vector2(a + 10, y + _tall(q) - 26.0), q.label, c)
 			_field_box(Rect2(a + 8, y + _tall(q) - 16.0, b - a - (116.0 if q.get("narrow", false) else 12.0), 14))

@@ -28,7 +28,7 @@ var _was := {}
 func _axis(i: JoyAxis) -> float:
 	var v := Input.get_joy_axis(_device, i)
 	return 0.0 if absf(v) < DEAD else signf(v) * (absf(v) - DEAD) / (1.0 - DEAD)
-func _down(b: JoyButton) -> bool: return Input.is_joy_button_pressed(_device, b)
+func _down(b: JoyButton) -> bool: return Input.is_joy_button_pressed(_device, Keys.button(b) as JoyButton)      # b: as in the list above
 func _edge(b: JoyButton, action: String) -> void:
 	var now := _down(b)
 	if now and not _was.get(b, false) and active: pressed.append(action)

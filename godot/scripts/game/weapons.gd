@@ -7,7 +7,7 @@ extends Node3D
 ## load: rounds in a find, hands: how it is held (PedBody.aim).
 const LIST := {
 	"fist": { "name": "Fists", "kind": "melee", "cool": 0.42, "dmg": 5.0, "range": 1.5, "power": 0.45, "hands": 0, "load": -1, "sound": "swing" },
-	"bat": { "name": "Baseball bat", "kind": "melee", "cool": 0.6, "dmg": 26.0, "range": 2.0, "power": 1.1, "hands": 1, "load": -1, "sound": "swing" },
+	"bat": { "name": "Baseball bat", "kind": "melee", "cool": 0.6, "dmg": 26.0, "range": 2.0, "power": 1.1, "hands": 9, "load": -1, "sound": "swing" },
 	"pistol": { "name": "Pistol", "kind": "gun", "cool": 0.32, "dmg": 22.0, "range": 30.0, "spread": 0.0, "power": 0.5, "hands": 1, "load": -1, "sound": "shot" },
 	"smg": { "name": "Submachine gun", "kind": "gun", "cool": 0.085, "dmg": 10.0, "range": 28.0, "spread": 0.055, "power": 0.4, "hands": 1, "load": 90, "sound": "smg" },
 	"shotgun": { "name": "Shotgun", "kind": "gun", "cool": 0.85, "dmg": 13.0, "range": 17.0, "spread": 0.15, "pellets": 7, "power": 1.3, "hands": 2, "load": 16, "sound": "shotgun" },
@@ -47,7 +47,9 @@ var fires: Array[Dictionary] = []  # burning ground: { x, y, h, t, r }
 var _thrown: Array[Dictionary] = []
 var _held: Node3D
 var _held_id := ""
-var _swing := 0.0
+var _swing := 0.0                  # s left of the punch, the throw, the recoil, and how long all of it takes
+var _whole := 1.0
+var _left := false
 var _flick := 0.0
 var _burn := 0.0
 var _mats := {}
@@ -218,7 +220,7 @@ func fire() -> void:
 	if w.kind != "flame" or _flick <= 0.0: Game.sound.play(w.sound, p.x, p.y, p.h + 1.3, -3.0); _flick = 0.22
 	match w.kind:
 		"melee": _hit(w)
-		"gun": _shoot(w, driving)
+		"gun": _shoot(w, driving); _move(5, minf(0.2, w.cool))
 		"throw": _throw()
 		"rocket":
 			var dir := _dir()
@@ -235,6 +237,10 @@ func fire() -> void:
 		"gift": _lob(w)
 	if w.kind == "gun": k.stats.shots += 1; Game.feats.note("shots")
 	_spend()
+## What the arms do now (Person.move in core/src/traffic/agents.h). It starts where it can already be seen.
+func _move(kind: int, time: float) -> void:
+	if "move" in Game.player.ped: Game.player.ped.move = kind
+	_whole = time; _swing = time * 0.86
 func _dir() -> Vector2:
 	var p := Game.player
 	var a := Game.classic.aim
@@ -272,7 +278,8 @@ func _shoot(w: Dictionary, driving: bool) -> void:
 		strike(t, w.dmg * hits[t], w.power * (0.6 + 0.4 * minf(3.0, hits[t])))
 func _hit(w: Dictionary) -> void:
 	var p := Game.player
-	_swing = 0.25
+	_left = not _left
+	_move(3 if current == "bat" else 2 if _left else 1, 0.45 if current == "bat" else 0.32)
 	var me := Vector2(p.x, p.y)
 	for t in targets(p.x, p.y, 8.0):
 		var d: float = (t.o as CarBody).distance_to_point(p.x, p.y) if t.kind == "vehicle" else me.distance_to(t.at)
@@ -295,7 +302,7 @@ func _throw() -> void:
 	var node := model(current)
 	node.scale = Vector3.ONE * 1.6
 	add_child(node)
-	_swing = 0.25
+	_move(4, 0.4)
 	_thrown.append({ "id": current, "x": p.x + dir.x * 0.6, "y": p.y + dir.y * 0.6, "h": p.h + 1.6, "vx": dir.x * far / t, "vy": dir.y * far / t, "vz": 4.9 * t - 1.5 / t, "t": 0.0, "node": node })
 ## A present in a high arc, onto what is aimed at; from the sleigh down to the street.
 func _lob(w: Dictionary) -> void:
@@ -422,20 +429,21 @@ func _hold() -> void:
 	var k := Game.classic
 	var shown := k.on and p.mode == PlayerBody.FOOT and not k.frozen() and not Game.tumble.active
 	var hands: int = LIST[current].hands if shown else 0
-	p.ped.aim = 1 if shown and _swing > 0.0 else hands
+	p.ped.aim = hands
+	if "move" in p.ped:
+		if not shown or _swing <= 0.0: p.ped.move = 0
+		p.ped.strike = 1.0 - _swing / _whole if p.ped.move else 0.0
 	if _held_id != current:
 		if _held: _held.queue_free()
 		_held = model(current); _held_id = current
 		add_child(_held)
 	_held.visible = shown and not Game.world.semantic
 	if not _held.visible: return
-	# Where PedBody's pose has the right hand (core/src/world/ragdoll.cpp).
-	var s := p.ped.size
-	var f := (0.24 if hands == 2 else 0.57) * s
-	var r := (0.13 if hands == 2 else 0.1) * s
-	var up := (1.36 if hands == 2 else 1.42) * s
-	if p.ped.aim == 0: f = 0.08 * Game.size; r = 0.25 * Game.size; up = 0.86 * Game.size
 	_held.scale = Vector3.ONE * Game.size
-	var fwd := Vector2.from_angle(p.yaw)
-	_held.position = World.to_godot(p.x + fwd.x * f + fwd.y * r, p.y + fwd.y * f - fwd.x * r, p.h + up)
-	_held.rotation = Vector3(0, p.yaw + (_swing / 0.25 * 2.4 - 1.2 if _swing > 0.0 else 0.0), (0.9 if current == "bat" and _swing <= 0.0 else 0.0))
+	# In the right fist, as the last picture had it.
+	var view: Object = TrafficView.one.view if TrafficView.one else null
+	if view == null or not view.has_method("grip"): _held.visible = false; return
+	var g: Array = view.grip()
+	var way: Vector3 = g[1] if p.ped.aim or p.ped.move else Vector3(cos(p.yaw), 0.0, -sin(p.yaw))
+	var side := way.cross(Vector3.UP).normalized()
+	_held.transform = Transform3D(Basis(way, side.cross(way), side) * Game.size, World.to_godot(p.x, p.y, p.h) + g[0])

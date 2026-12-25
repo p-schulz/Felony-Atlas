@@ -1,0 +1,398 @@
+# Devlog
+
+How a browser prototype became this, in the order it happened. Most pictures are test shots taken while the work was going on,
+which is why the early ones look like evidence. Where a "now" picture was taken again later from the same spot, it says so.
+
+Nobody planned to show the first ones to anybody.
+
+For the technical version there is [progress.md](progress.md).
+
+1. [The port](#1-the-port)
+2. [People](#2-people)
+3. [Vehicles](#3-vehicles)
+4. [The menu](#4-the-menu)
+5. [Comic words](#5-comic-words)
+6. [One street, three times](#6-one-street-three-times)
+7. [Night](#7-night)
+8. [Snow and rain](#8-snow-and-rain)
+9. [Explosions](#9-explosions)
+10. [Roofs and stairs](#10-roofs-and-stairs)
+11. [Trees](#11-trees)
+12. [Things that fly, things that float](#12-things-that-fly-things-that-float)
+13. [The underground](#13-the-underground)
+14. [Road tunnels](#14-road-tunnels)
+15. [Buildings as one solid](#15-buildings-as-one-solid)
+16. [Outlines and paving](#16-outlines-and-paving)
+17. [Parks, on fire](#17-parks-on-fire)
+18. [The gritty look](#18-the-gritty-look)
+19. [Liveries](#19-liveries)
+20. [Blinded by the light](#20-blinded-by-the-light)
+21. [Industry and the Autobahn](#21-industry-and-the-autobahn)
+22. [Shadows nobody saw](#22-shadows-nobody-saw)
+23. [Rooms behind doors](#23-rooms-behind-doors)
+
+## 1. The port
+
+*22 December*
+
+The original is a three.js page that turns OpenStreetMap into a city and lets you steal its cars. The simulation of traffic, people and
+trams went to C++ as a Godot extension, and was compared with the JavaScript until 60 seconds of traffic differed by less than a
+millionth of a millimetre. Then the map generator went to C++ too, which made it about five times as fast. After that the port was allowed to
+have opinions of its own. The first was that roads have curves: mappers draw them as straight pieces, so the generator
+now lays a curve through the points.
+
+<table><tr>
+<td width="100%"><img src="devlog/port.jpg" alt="The first day: curved roads, flat everything else. The portrait of the caller is a grey circle."><br><sub>The first day: curved roads, flat everything else. The portrait of the caller is a grey circle.</sub></td>
+</tr></table>
+
+<table><tr>
+<td width="100%"><img src="devlog/portraits.jpg" alt="Ten drawn portraits"><br><sub>A day later the callers had faces. One is a telephone.</sub></td>
+</tr></table>
+
+## 2. People
+
+*22 to 25 December*
+
+**First version:** a head, a jacket and two trouser legs, taken over from the prototype. From above, fine. From anywhere else, a chess piece.
+
+**Second version:** sixteen rounded parts with knees, elbows and ragdoll physics, later with coats, skirts, hair and patterned clothes. They could
+fall down convincingly. Standing next to each other they looked like a shop window.
+
+**Now:** one skin over 22 bones. The body is shaped as a distance field and meshed in three levels of detail. Faces are painted, eyes move and blink,
+and feet stay where they were put down. The first women of this version had the chin of a boxer, which was pointed out and corrected.
+
+<table><tr>
+<td width="50%"><img src="devlog/people-1.jpg" alt="First version. The legs are on loan."><br><sub>First version. The legs are on loan.</sub></td>
+<td width="50%"><img src="devlog/people-2.jpg" alt="Second version: joints, coats, the same three pullovers."><br><sub>Second version: joints, coats, the same three pullovers.</sub></td>
+</tr></table>
+
+<table><tr>
+<td width="50%"><img src="devlog/people-3.jpg" alt="Now: seams, zips, boots, hands that close."><br><sub>Now: seams, zips, boots, hands that close.</sub></td>
+<td width="50%"><img src="devlog/faces.jpg" alt="The faces. They have seen things."><br><sub>The faces. They have seen things.</sub></td>
+</tr></table>
+
+## 3. Vehicles
+
+*22 to 24 December*
+
+**First version:** boxes with a car painted on them. The paint did the work.
+
+Then a Python script learned to sculpt: bodies are shaped from curves, with wheel arches, pillars and bumpers, before the paint goes on.
+That gave smooth cars from no particular decade. So four angular ones from the seventies and eighties followed, and every second car is one of them.
+Seats and driver behind the glass are not modelled. The shader follows your view through the window and works out what it would hit.
+
+<table><tr>
+<td width="50%"><img src="devlog/cars-1.jpg" alt="First version: painted boxes."><br><sub>First version: painted boxes.</sub></td>
+<td width="50%"><img src="devlog/cars-2.jpg" alt="The sculpted bodies, before paint."><br><sub>The sculpted bodies, before paint.</sub></td>
+</tr></table>
+
+<table><tr>
+<td width="100%"><img src="devlog/cars-3.jpg" alt="Now, retaken on the same kind of car park."><br><sub>Now, retaken on the same kind of car park.</sub></td>
+</tr></table>
+
+## 4. The menu
+
+*22 to 24 December*
+
+**First version:** a form. It had everything, like a form.
+
+**Second version:** a menu from the nineties, with fat pixels and bevelled steel, because somebody asked for it.
+
+**Now:** a wet street at night with a patrol car waiting. No pixels, because the same somebody asked for that.
+
+<table><tr>
+<td width="50%"><img src="devlog/menu-1.jpg" alt="First version: tax return."><br><sub>First version: tax return.</sub></td>
+<td width="50%"><img src="devlog/menu-2.jpg" alt="Second version: 1994."><br><sub>Second version: 1994.</sub></td>
+</tr></table>
+
+<table><tr>
+<td width="100%"><img src="devlog/menu-3.jpg" alt="Now: it rains."><br><sub>Now: it rains.</sub></td>
+</tr></table>
+
+## 5. Comic words
+
+*22 December*
+
+Every sound near the player is reported to a table, and the table turns some of them into words. BOOM is one line in it, so is KLONK.
+"Wasted" and "Busted" print the whole picture in ink dots. This one hardly changed since the first evening. Some things are right at once.
+
+<table><tr>
+<td width="50%"><img src="devlog/comic-1.jpg" alt="All words at the same time. Does not happen in the game. Usually."><br><sub>All words at the same time. Does not happen in the game. Usually.</sub></td>
+<td width="50%"><img src="devlog/comic-2.jpg" alt="Busted."><br><sub>Busted.</sub></td>
+</tr></table>
+
+## 6. One street, three times
+
+*23 to 25 December*
+
+The same junction in Stuttgart, the same camera.
+
+**First version:** one concrete front, one pavement, one roof, repeated until the city was full.
+
+**Second version:** all surfaces painted anew by a script, with relief. Fronts are put together from bays, with doors and shop windows at street level.
+
+**Now:** kerbstones, window sills, worn paint on the road, patched asphalt, floors as high as the people need them, and light with a colour.
+
+<table><tr>
+<td width="50%"><img src="devlog/street-1.jpg" alt="First version, on 23 December."><br><sub>First version, on 23 December.</sub></td>
+<td width="50%"><img src="devlog/street-2.jpg" alt="Fifteen minutes later."><br><sub>Fifteen minutes later.</sub></td>
+</tr></table>
+
+<table><tr>
+<td width="100%"><img src="devlog/street-3.jpg" alt="Now, retaken from the same spot."><br><sub>Now, retaken from the same spot.</sub></td>
+</tr></table>
+
+## 7. Night
+
+*22 to 24 December*
+
+**First version:** light was a picture of light, painted on the ground. Cheap and pretty, and it shone through walls. The office block on the right shows
+the other problem: every window was the same window.
+
+**Second version:** real light sources for lamps, headlights, tail lights and sirens. Correct, and everything between the lamps was black.
+
+**Now:** the lamps peak lower and reach further, and the night is violet instead of black. Windows have rooms behind them, with tenants, blinds and different bedtimes.
+
+<table><tr>
+<td width="50%"><img src="devlog/night-1.jpg" alt="First version: painted light, one window for all."><br><sub>First version: painted light, one window for all.</sub></td>
+<td width="50%"><img src="devlog/night-2.jpg" alt="Second version: real light, real darkness."><br><sub>Second version: real light, real darkness.</sub></td>
+</tr></table>
+
+<table><tr>
+<td width="50%"><img src="devlog/grit-3.jpg" alt="Before the change of light. Same street, same lamp."><br><sub>Before the change of light. Same street, same lamp.</sub></td>
+<td width="50%"><img src="devlog/grit-4.jpg" alt="After it."><br><sub>After it.</sub></td>
+</tr></table>
+
+## 8. Snow and rain
+
+*22 to 24 December*
+
+**First version:** the ground was white, evenly, like in a catalogue. Now snow lies in drifts, wheels press ruts into it, boots leave prints, and rain collects in puddles
+where the road is low.
+
+Flakes and drops used to be tied to the player, so in a fast car the weather came along. Now they are fixed to the world and you drive through them.
+
+<table><tr>
+<td width="100%"><img src="devlog/snow-1.jpg" alt="First version: evenly white."><br><sub>First version: evenly white.</sub></td>
+</tr></table>
+
+## 9. Explosions
+
+*23 December*
+
+**First version:** orange balls. No picture survives, which is for the best. The new particles are moved by the graphics card alone, so there can be many of them: flash, fire that turns into smoke, sparks, bits that land somewhere. The first attempt was mostly white and had to be talked down.
+
+<table><tr>
+<td width="50%"><img src="devlog/blast-1.jpg" alt="First attempt with the new particles: overexposed."><br><sub>First attempt with the new particles: overexposed.</sub></td>
+<td width="50%"><img src="devlog/blast-2.jpg" alt="A quarter of an hour later: a car, formerly."><br><sub>A quarter of an hour later: a car, formerly.</sub></td>
+</tr></table>
+
+## 10. Roofs and stairs
+
+*23 December*
+
+**First version:** all roofs were flat, because hardly anyone maps their shape. Stuttgart objected.
+
+Now old apartment houses get red tiles, chimneys and a ridge along the street they belong to. The address decides which street that is.
+Flat roofs got stairs up from the street, and bridges between them. Fewer stairs than before, though: they don't go up a roof with tiles.
+
+<table><tr>
+<td width="50%"><img src="devlog/roofs-1.jpg" alt="First version: flat, everywhere."><br><sub>First version: flat, everywhere.</sub></td>
+<td width="50%"><img src="devlog/roofs-2.jpg" alt="After: 809 red roofs in the centre alone."><br><sub>After: 809 red roofs in the centre alone.</sub></td>
+</tr></table>
+
+## 11. Trees
+
+*23 December*
+
+**First version:** green lumps on sticks. Good enough from a helicopter, and there were no helicopters.
+
+Now there are nine kinds that grow in C++ when a map loads: trunk, limbs, twigs, leaves, three shapes each. A street mostly has one kind, a park has a mix.
+Trees on pavement stand in planters. In the options they can have seasons.
+
+<table><tr>
+<td width="50%"><img src="devlog/trees-1.jpg" alt="First version, seen from inside the problem."><br><sub>First version, seen from inside the problem.</sub></td>
+<td width="50%"><img src="devlog/trees-2.jpg" alt="After: spruce, pine, linden, birch."><br><sub>After: spruce, pine, linden, birch.</sub></td>
+</tr></table>
+
+## 12. Things that fly, things that float
+
+*23 December*
+
+Helicopters stand on flat roofs one can reach by stairs. The police have one too, with a searchlight. The first boats came half an hour after that, and with them the discovery that
+the player could drive a car into a lake without any consequences. There are consequences now, and an achievement.
+
+<table><tr>
+<td width="50%"><img src="devlog/heli.jpg" alt="A helicopter on a roof with stairs."><br><sub>A helicopter on a roof with stairs.</sub></td>
+<td width="50%"><img src="devlog/boat.jpg" alt="A speedboat, with wake."><br><sub>A speedboat, with wake.</sub></td>
+</tr></table>
+
+## 13. The underground
+
+*23 to 25 December*
+
+**First version:** the real tunnels, as bare tubes with a track in them. You got in by pressing a button at a painted door. Trams passed through and never stopped,
+because there was nothing to stop at.
+
+**Then stairs:** real holes in the pavement, where the map has an entrance and there is room for one. The step you take on the street goes on underground.
+
+**Now:** a hall for every mapped platform, with tiles, benches, lamps, stairs, a level above and passages to the exits. Nobody models doors or platform edges.
+A plan is a list of floors with a height, and a wall appears wherever a floor ends at nothing. Trains stop, people get off.
+
+<table><tr>
+<td width="50%"><img src="devlog/metro-1.jpg" alt="First version: a tube, a tram, darkness."><br><sub>First version: a tube, a tram, darkness.</sub></td>
+<td width="50%"><img src="devlog/metro-2.jpg" alt="The stairs. No button needed."><br><sub>The stairs. No button needed.</sub></td>
+</tr></table>
+
+<table><tr>
+<td width="100%"><img src="devlog/metro-3.jpg" alt="Now: a station."><br><sub>Now: a station.</sub></td>
+</tr></table>
+
+## 14. Road tunnels
+
+*23 December*
+
+The generator used to leave them out, so main roads ended at a wall. Now they run from portal to portal with ramps, lamps and traffic.
+The hard part was seeing anything: the city is above you. So it is cut open in a round window around the player, streets, houses and all.
+
+<table><tr>
+<td width="50%"><img src="devlog/tunnel-1.jpg" alt="The first cut through the road above."><br><sub>The first cut through the road above.</sub></td>
+<td width="50%"><img src="devlog/tunnel-2.jpg" alt="The same thing at night, with lamps in it."><br><sub>The same thing at night, with lamps in it.</sub></td>
+</tr></table>
+
+## 15. Buildings as one solid
+
+*23 December*
+
+**First version:** every house was a box of its own. Where two touched, two walls stood in the same place and flickered, and roofs lay on roofs.
+
+Now houses are joined like solids: what is inside a neighbour goes. In one square kilometre of Stuttgart, 6,605 m² of walls stood twice. Now it's 3.
+
+<table><tr>
+<td width="50%"><img src="devlog/union-1.jpg" alt="Before: two roofs, both of the opinion that they are on top."><br><sub>Before: two roofs, both of the opinion that they are on top.</sub></td>
+<td width="50%"><img src="devlog/union-2.jpg" alt="After: one roof."><br><sub>After: one roof.</sub></td>
+</tr></table>
+
+## 16. Outlines and paving
+
+*24 December*
+
+Vehicles, people and small things got an ink line, streets and houses did not. Everything with a line is drawn a second time, a little larger, black and inside out, so only the rim shows. The herringbone paving was accurate
+and far too busy, so the stones got larger.
+
+<table><tr>
+<td width="50%"><img src="devlog/paving-1.jpg" alt="Before."><br><sub>Before.</sub></td>
+<td width="50%"><img src="devlog/paving-2.jpg" alt="After, slightly further away: ink lines, larger stones."><br><sub>After, slightly further away: ink lines, larger stones.</sub></td>
+</tr></table>
+
+<table><tr>
+<td width="100%"><img src="devlog/paving-3.jpg" alt="A day later, with shop signs, an awning and an invented café."><br><sub>A day later, with shop signs, an awning and an invented café.</sub></td>
+</tr></table>
+
+## 17. Parks, on fire
+
+*24 December*
+
+Parks were lawns with trees. Now bushes, ferns, flowers and tall grass grow along their edges, worked out when the map loads. They burn, and so does the grass, and the fire moves on.
+That called for a fire brigade. It comes about half the time.
+
+<table><tr>
+<td width="50%"><img src="devlog/fire-1.jpg" alt="First version: one kind of bush, already in trouble."><br><sub>First version: one kind of bush, already in trouble.</sub></td>
+<td width="50%"><img src="devlog/fire-2.jpg" alt="After: flowers, and the same trouble."><br><sub>After: flowers, and the same trouble.</sub></td>
+</tr></table>
+
+## 18. The gritty look
+
+*24 December*
+
+The game was clean and a bit grey. The new look has warm, dusty days and violet nights, dirt in the corners, cracks, tar seams, litter and posters, and streets that stay damp for a while and mirror the neon.
+The old one is still there under Options > Graphics > Style, for people with tidy flats.
+
+<table><tr>
+<td width="50%"><img src="devlog/grit-1.jpg" alt="Before."><br><sub>Before.</sub></td>
+<td width="50%"><img src="devlog/grit-2.jpg" alt="After, a little closer."><br><sub>After, a little closer.</sub></td>
+</tr></table>
+
+## 19. Liveries
+
+*24 December*
+
+**First version:** one ambulance for the whole planet. Now police, medics and fire brigade wear what is usual in the country of the map: fourteen of them, and one for everywhere else. Words and colours follow the country, crests are left out on purpose.
+
+<table><tr>
+<td width="100%"><img src="devlog/livery-1.jpg" alt="First version: international."><br><sub>First version: international.</sub></td>
+</tr></table>
+
+<table><tr>
+<td width="50%"><img src="devlog/livery-2.jpg" alt="After: Germany."><br><sub>After: Germany.</sub></td>
+<td width="50%"><img src="devlog/livery-3.jpg" alt="The United Kingdom."><br><sub>The United Kingdom.</sub></td>
+</tr></table>
+
+## 20. Blinded by the light
+
+*24 December*
+
+The trailer had a shot of a car coming towards the camera in the rain. It came out white. All of it. Headlights mirrored in a wet road are hundreds of times brighter than white, and the glow spread that over the whole picture.
+Now there is a limit.
+
+<table><tr>
+<td width="50%"><img src="devlog/glare-1.jpg" alt="Before. There is a car in this picture."><br><sub>Before. There is a car in this picture.</sub></td>
+<td width="50%"><img src="devlog/glare-2.jpg" alt="After. There it is."><br><sub>After. There it is.</sub></td>
+</tr></table>
+
+## 21. Industry and the Autobahn
+
+*25 December*
+
+Everything outside the centre was a house or a lawn. Now there are factories, tank farms, ports, power plants and airports, built from what the map says and from what nobody bothers to map, such as containers.
+
+The motorway got concrete slabs, blue signs with real exits, guard rails and a wall in the middle. A test picture of it had grass growing in a lane right before an exit: the ground between two parting roads was cut in half, which took a piece out of the lane beside it.
+Now the road stays wide until the other one has left. That helped in town as well.
+
+<table><tr>
+<td width="50%"><img src="devlog/works.jpg" alt="A factory with a saw-tooth roof, and containers."><br><sub>A factory with a saw-tooth roof, and containers.</sub></td>
+<td width="50%"><img src="devlog/motorway.jpg" alt="A concrete motorway with rails on both sides."><br><sub>A concrete motorway with rails on both sides.</sub></td>
+</tr></table>
+
+## 22. Shadows nobody saw
+
+*25 December*
+
+All cars used to cast real shadows. Now only yours does, the others keep the soft one underneath. The surprise was that most of the cost were people: every lamp drew everybody in town. Lamps now ignore whoever is far away, which saves a third of the triangles in shadow by day and two fifths at night.
+
+<table><tr>
+<td width="50%"><img src="devlog/shadow-1.jpg" alt="Before."><br><sub>Before.</sub></td>
+<td width="50%"><img src="devlog/shadow-2.jpg" alt="After. That is the point."><br><sub>After. That is the point.</sub></td>
+</tr></table>
+
+## 23. Rooms behind doors
+
+*25 December*
+
+Shops used to be a menu at a door. Now 13 kinds of ground floors lie behind the doors: a rectangle is cut into rooms, the rooms are cut again, and every room fills itself by rules. The address seeds the dice, so a door always leads to the same place.
+They exist only while you are inside, and the city is not drawn meanwhile.
+
+**First version:** black. The rooms were all there, but so was the soil that belongs to the road tunnels, a black sheet nine kilometres wide, right between camera and floor.
+
+**Second version:** visible, and suspiciously clean. All floors looked freshly delivered.
+
+**Now:** wood has grain, tiles are chipped, dirt sits in the joints, plaster has scratches and stains, and the lamps are dimmed enough to see it.
+
+<table><tr>
+<td width="50%"><img src="devlog/rooms-1.jpg" alt="First version. A police station."><br><sub>First version. A police station.</sub></td>
+<td width="50%"><img src="devlog/rooms-2.jpg" alt="Second version. The same police station, professionally cleaned."><br><sub>Second version. The same police station, professionally cleaned.</sub></td>
+</tr></table>
+
+<table><tr>
+<td width="50%"><img src="devlog/rooms-3.jpg" alt="Now. The cleaners have been let go."><br><sub>Now. The cleaners have been let go.</sub></td>
+<td width="50%"><img src="devlog/rooms-4.jpg" alt="A café with its kitchen."><br><sub>A café with its kitchen.</sub></td>
+</tr></table>
+
+<table><tr>
+<td width="50%"><img src="devlog/rooms-5.jpg" alt="A warehouse. It can be yours."><br><sub>A warehouse. It can be yours.</sub></td>
+<td width="50%"><img src="devlog/rooms-6.jpg" alt="A supermarket."><br><sub>A supermarket.</sub></td>
+</tr></table>
+
+---
+
+Map data in all pictures © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL. Back to the [README](../README.md).

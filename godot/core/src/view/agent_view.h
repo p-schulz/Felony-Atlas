@@ -13,18 +13,30 @@ struct Mat34 { float m[12]; };                  // row major, translation in the
 
 class AgentView {
 public:
-	enum Pool { P_PAINT, P_GLASS, P_DARK, P_WHEEL, P_TAIL, P_HEAD, P_HOOP, P_ALLOY, P_BODY, P_TORSO = P_BODY + MODEL_COUNT, P_THIGH, P_SHIN, P_FOOT, P_UPPER, P_FORE, P_SKIN, P_BALL, P_HAND,
-		P_HAIR, P_HAIR_LONG, P_HAT, P_BAG, P_SKIRT, P_UMBRELLA, P_LAMP,
+	enum Pool { P_PAINT, P_GLASS, P_DARK, P_WHEEL, P_TAIL, P_HEAD, P_HOOP, P_ALLOY, P_BODY, P_PERSON = P_BODY + MODEL_COUNT, P_PERSON_MID, P_PERSON_FAR, P_SKIRT, P_COAT,
+		P_HAIR_CROP, P_HAIR_PARTED, P_HAIR_LONG, P_HAIR_BOB, P_HAIR_BUN, P_HAIR_TAIL, P_HAIR_CURLS, P_BEARD, P_HAT_BEANIE, P_HAT_CAP, P_HAT_FELT, P_HAT_PEAKED, P_HELMET, P_HOOD, P_COLLAR, P_BACKPACK, P_BALL, P_BAG, P_UMBRELLA, P_LAMP,
 		P_BEAM, P_GLARE, P_GLOW, P_SHADOW, P_SIG_POLE, P_SIG_HEAD, POOLS };
 	static const char *const POOL_NAMES[POOLS];
 	static const int STRIDE = 20;
 	struct Buffer { std::vector<float> data; int count() const { return int(data.size() / STRIDE); } };
 	Buffer pools[POOLS];
+	// The player's vehicle once more, for its shadow alone, when no other vehicle casts one.
+	static const int CASTERS = P_BODY + MODEL_COUNT;
+	Buffer cast[CASTERS];
+	int casters = 2;                            // vehicles that throw shadows: 0 none, 1 the player's, 2 all
 
 	double cull_x = 0, cull_y = 0, cull_r = 0;  // r 0: draw everything
 	double night = 0, time = 0, rain = 0;
 	double size = 1;                            // of road vehicles: their L, W, H already have it, their details follow
+	bool steady = false;                        // sirens shine instead of flashing
 	bool semantic = false;
+	// People: a row of texels each, 22 bones of three and then what they look like (shaders/person.gdshaderinc).
+	static const int LOOKS_AT = 66, ROW = 77;
+	std::vector<float> rows;
+	V3 eye;                                     // where the camera is
+	double fine = 9;                            // m: up to here people have all their triangles, up to four times that half of them
+	bool cold = false;                          // woollen hats
+	V3 grip[2];                                 // the player's right fist and where it points, from the feet
 	bool crew = true;                           // somebody sits at the wheel of what comes next
 	// Headlights, tail lights and sirens of the nearest `native` vehicles become real lights of the
 	// engine (LIGHT_STRIDE floats each: kind, x, y, h, yaw, half width, range, own); the others
@@ -56,15 +68,16 @@ private:
 	std::vector<Lit> lit;
 	// What the pictures of a vehicle or a person have to remember from one frame to the next.
 	struct Motion { double x, y, yaw, t; double spin = 0, v = 0, acc = 0, rate = 0, steer = 0, dive = 0, dive_v = 0, lean = 0, lean_v = 0, blink = 0; int blinks = 0; uint32_t seen = 0; };
-	struct Posture { double x, y, t, since = 9; int key = -1; Skeleton shown, from; uint32_t seen = 0; };
+	struct Posture { double x, y, t, since = 9; int key = -1; Skeleton shown, from; double vx = 0, vy = 0, ax = 0, ay = 0, yaw = 0, rate = 0, land = 0; bool air = false; uint32_t seen = 0; };
 	std::unordered_map<const Body *, Motion> motions;
 	std::unordered_map<const Person *, Posture> postures;
 	uint32_t frame = 0;
 	const Motion &follow(const Body &v, double x, double y, double yaw, double base);
-	void blend(const Person &p, double x, double y, Skeleton &s);
+	void blend(const Person &p, double x, double y, double yaw, Skeleton &s);
 	std::vector<VehiclePart> parts;
+	bool casting = false;                       // what comes next goes to `cast` too
 	void mounted(const Person &p, const Mat34 &base, double k);
-	void dress(const Person &p, const V3 *at, const V3 *sole, const V3 &foot, bool umbrella, double look = 0, double nod = 0);
+	void dress(const Person &p, const V3 *at, const V3 *sole, const V3 &foot, bool umbrella, const Skeleton &q);
 	bool near(double x, double y, double pad) const;
 	void push(Pool p, const Mat34 &m, const float *rgb, float a = 1, const float *custom = nullptr);
 };

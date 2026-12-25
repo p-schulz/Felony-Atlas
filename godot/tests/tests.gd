@@ -28,7 +28,7 @@ func _ready() -> void:
 	main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	main.set_process(false)
-	for t: String in ["live"] if only == "live" else ["packages", "textures", "daylight", "weather", "drive", "small", "start", "enter", "jobs", "combat", "medics", "police", "search", "duty", "beat", "stream", "finds", "tank", "heli", "water", "poles", "props", "bikes", "places", "trade", "rules", "rails", "news", "money", "extras", "streets", "power", "load", "below", "tunnels", "santa", "race", "feats", "plants", "fire", "fronts", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "editor", "traffic", "input", "look", "signs", "size", "ui", "film", "worlds", "sound", "maker"]:
+	for t: String in ["live"] if only == "live" else ["packages", "textures", "daylight", "weather", "drive", "small", "start", "enter", "jobs", "combat", "medics", "police", "search", "duty", "beat", "stream", "finds", "tank", "heli", "water", "poles", "props", "bikes", "places", "trade", "rules", "rails", "news", "money", "extras", "streets", "power", "load", "below", "indoors", "tunnels", "santa", "race", "feats", "plants", "fire", "fronts", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "editor", "traffic", "input", "look", "choices", "signs", "works", "size", "ui", "film", "worlds", "sound", "maker"]:
 		if only and t not in only.split(",") and t != "start": continue
 		var t0 := Time.get_ticks_msec()
 		var f := failed
@@ -138,7 +138,7 @@ func t_drive() -> void: await _replay("res://tests/player-test-town.json")
 func t_small() -> void:
 	var raw := FileAccess.get_file_as_bytes(ProjectSettings.globalize_path("res://").path_join("../web/osm-files/map.osm.gz")).decompress_dynamic(-1, FileAccess.COMPRESSION_GZIP)
 	var gen: RefCounted = ClassDB.instantiate("OsmGenerator")
-	var place := { "lat": 48.778625000000005, "lon": 9.17824, "half": 500, "country": "de", "name": "stuttgart-straight", "title": "Stuttgart", "smooth": 0.0, "more_stairs": 0, "earthworks": 0, "ridged_roofs": 0, "road_tunnels": 0, "joined_buildings": 0, "curbstones": 0, "adverts": 0, "hydrants": 0, "street_objects": 0, "scenery": 0 }
+	var place := { "lat": 48.778625000000005, "lon": 9.17824, "half": 500, "country": "de", "name": "stuttgart-straight", "title": "Stuttgart", "smooth": 0.0, "more_stairs": 0, "earthworks": 0, "ridged_roofs": 0, "road_tunnels": 0, "joined_buildings": 0, "curbstones": 0, "adverts": 0, "hydrants": 0, "street_objects": 0, "scenery": 0, "works": 0, "road_boards": 0, "guard_rails": 0, "turn_lanes": 0, "highways": 0, "subways": 0 }
 	gen.begin(place, raw, {})
 	while gen.step(): pass
 	var path := MapMaker.DIR + "stuttgart-straight.fmap"
@@ -1011,21 +1011,60 @@ func t_below() -> void:
 	p.stand(d.bx, d.by, Below.DEPTH, 0.0)
 	ok(u.use() and not u.on() and not Game.map.blocked(p.x, p.y, p.h), "and up")
 	await main.world.load_map("res://maps/stuttgart-small.fmap"); main.start({ "seed": 5 })
-	ok(not u.sewer and u.doors.size() > 5, "the real one in Stuttgart", u.doors.size())
+	ok(not u.sewer and u.metro != null and u.doors.size() > 5, "the real one in Stuttgart", u.doors.size())
 	u.dive()
 	p = Game.player
-	ok(u.on(), "down by cheat")
-	var ways := u._rails.filter(func(l: PackedVector2Array) -> bool: return l.size() > 2)
-	ways.sort_custom(func(a: PackedVector2Array, b: PackedVector2Array) -> bool: return a.size() > b.size())
-	var l: PackedVector2Array = ways[0]
-	u._rails = [l] as Array[PackedVector2Array]
-	p.stand(l[1].x, l[1].y, Below.DEPTH, 0.0); u._next = 0.0
-	Game.classic.on = true
-	var h := Game.classic.health
-	for n in 1500:
+	ok(u.on() and not Game.map.blocked(p.x, p.y, p.h), "down by cheat", p.h)
+	# From the upper level one walks to a platform by the stairs.
+	var st: Dictionary = u.metro.stations.filter(func(o: Dictionary) -> bool: return o.platforms.size() > 0)[0]
+	var hall: Rooms.Room = st.platforms[0].room
+	var q := u._spot(hall)
+	ok(q != Vector3.INF and absf(Game.map.height(q.x, q.y, q.z + 0.3, 0.5) - q.z) < 0.05, "a platform to stand on")
+	ok(not Game.map.height(st.at.x, st.at.y, st.z + Metro.UP + 0.2, 0.5) < st.z + Metro.UP - 0.1, "and a level above it")
+	p.stand(q.x, q.y, q.z, 0.0); u._hidden = true
+	for n in 20: u.update(0.05)
+	ok(u._guests.size() > 4, "people wait", u._guests.size())
+	u._train.clear(); u._next = 0.0
+	Game.classic.on = false
+	var halted := false
+	for n in 2400:
 		u.update(0.05)
-		if Game.classic.health < h: break
-	ok(Game.classic.health < h, "trains run, and one should not stand there")
+		if u._halt > 0.0 and Vector2(u._train[0].x - p.x, u._train[0].y - p.y).length() < 90.0: halted = true; break
+	ok(halted, "a train stops at the platform")
+	if halted:
+		var c := u._train[0]
+		var e := u._edge(hall, Vector2(c.x, c.y))
+		if e != Vector3.INF: p.stand(e.x, e.y, e.z, 0.0)
+		if e != Vector3.INF and u._stops.any(func(o: float) -> bool: return o > u._s + 1.0):
+			ok(u.use() and p.rides < 0, "one gets on")
+			for n in 3000:
+				u.update(0.05)
+				if u._halt > 0.0 and u._v == 0.0 and n > 100: break
+			ok(u.use() and p.rides == 0 and p.mode == PlayerBody.FOOT and not Game.map.blocked(p.x, p.y, p.h), "and off at the next station", p.h)
+	# On the tracks one should not stand there.
+	u._train.clear(); u._next = 0.0; u._start()
+	ok(not u._train.is_empty(), "the next one comes")
+	if u._train:
+		var t := u._at(u._s + 40.0)
+		p.stand(t.x, t.y, t.z - Metro.BED, 0.0); u._stops.clear()
+		Game.classic.on = true
+		var h := Game.classic.health
+		for n in 300:
+			u.update(0.05)
+			if Game.classic.health < h: break
+		ok(Game.classic.health < h, "trains run, and one should not stand there")
+	# Stairs in the street: down and up on foot, where this map has them.
+	for w: Dictionary in u.doors:
+		if not w.well or w.get("cut", false): continue
+		var v := Vector2.from_angle(w.yaw)
+		p.stand(w.x + v.x * 0.5, w.y + v.y * 0.5, w.h - 0.3, w.yaw); p.h = Game.map.height(p.x, p.y, w.h, 0.2)
+		var k := Intent.new(); k.move = v
+		for n in 300: p.update(0.02, k, []); u.update(0.02)
+		var down := u.on()
+		k.move = -v
+		for n in 400: p.update(0.02, k, []); u.update(0.02)
+		ok(down and not u.on(), "down the stairs and up again", [down, u.on(), p.h])
+		break
 ## Trailers, the rope, and walls.
 func t_load() -> void:
 	await fresh()
@@ -1322,11 +1361,66 @@ func t_trade() -> void:
 	ok(Game.story.rep[f] == rep - 1 and t._group.all(func(u: Classic.Unit) -> bool: return u.side_of == f), "and do not forgive", [Game.story.rep[f], rep])
 	t.clear(); k.heat = 0.0
 ## Garages, shops and safe houses.
+func t_indoors() -> void:
+	await fresh()
+	var p := Game.player
+	var u := Game.indoors
+	var k := Game.classic
+	Settings.values.interiors = true
+	# Every kind of house: all rooms connected, one place where one is served.
+	Rooms.open()
+	var shut: Array[String] = []
+	for name: String in Rooms.data.houses:
+		for salt in 6:
+			var h := House.make(name, Vector2.ZERO, salt * 1.1, salt)
+			if h.desk().is_empty() or h.links.size() != h.rooms.size() - 1: shut.append("%s %d" % [name, salt])
+			for r in h.rooms.size(): if h.spot(r) == Vector2.INF and r == 0: shut.append("%s %d entrance" % [name, salt])
+	ok(shut.is_empty(), "houses to walk through", shut)
+	ok(Places.KINDS.keys().all(func(q: String) -> bool: return q in ["fuel", "race", "garage"] or not Indoors.HOUSES.has(q) or Rooms.data.houses.has(Indoors.HOUSES[q])), "every door has its house")
+	var q := Game.places.nearest("food")
+	Game.world.hour = 12.0; Game.money = 500; k.health = 40.0
+	p.stand(q.x, q.y, q.h, 0.0); run(0.1)
+	ok(Game.places.use() and u.on() and p.h < Below.EDGE and not Game.map.blocked(p.x, p.y, p.h), "in", p.h)
+	ok(not Game.world._tiles.visible, "the city is not drawn")
+	ok(u._clerk != null and u._folk.size() > 0, "somebody is there", u._folk.size())
+	ok(Game.save.capture().player.h > -5.0, "the save is in front of the door")
+	var way := u.house.path(pt(p), u._desk.serve)
+	ok(way.size() > 1, "a way to the counter", way.size())
+	p.stand(u._desk.serve.x, u._desk.serve.y, House.DEPTH, 0.0); run(0.1)
+	ok(u.near() == "desk" and u.use() and _pick_option("Meal") and k.health == 100.0, "a meal at the counter", k.health)
+	# The police in the street above does not reach through the ceiling.
+	k.heat = 2.0
+	var o := k.add_gang("nightshift", p.x + 0.5, p.y, q.h, 0xffffff, "pistol"); o.awake = true
+	run(2.0)
+	ok(u.on() and k.health == 100.0 and not k.frozen(), "nobody shoots through the ceiling", k.health)
+	k.others.erase(o); k.heat = 0.0
+	# A robbery, and out.
+	var clerk := u._clerk
+	Game.holdup.start(Game.places._at if Game.places._at else q); run(0.2)
+	ok(Game.holdup.on() and Game.holdup.owner == clerk and u._clerk == null, "the one behind the counter is robbed")
+	Game.holdup._end(); k.heat = 0.0
+	p.stand(u.house.at.x, u.house.at.y, House.DEPTH, 0.0)
+	ok(u.near() == "door" and u.use() and not u.on() and p.h > -5.0 and Game.world._tiles.visible, "out")
+	ok(k.others.filter(func(v: Classic.Unit) -> bool: return v.officer and v.officer.h < Below.EDGE).is_empty(), "and nobody is left below")
+	# Something to fetch, with guards.
+	u.goal = { "id": q.id, "guards": 2, "faction": "nightshift", "guns": ["pistol"], "taken": false }
+	Settings.values.interiors = false
+	p.stand(q.x, q.y, q.h, 0.0); run(0.1); Game.places.use()
+	ok(u.on() and u._loot != null and u.goal.foes.size() > 0, "a mission opens the door anyway", u.goal.get("foes", []).size())
+	p.stand(u._loot_at.x, u._loot_at.y, House.DEPTH, 0.0); u.update(0.05)
+	ok(u.goal.taken, "the case")
+	u.leave(); u.goal = {}
+	Settings.values.interiors = true
+	var job := Game.endless.make("inside")
+	ok(job.steps[0].type == "fetch" and Game.story._begin(job.steps[0]) and u.goal.has("id"), "a job behind a door", job.steps[0])
+	u.goal = {}
+	for kind: String in ["office", "depot"]: ok(Game.places.list.any(func(v: Dictionary) -> bool: return v.kind == kind), "there is a door to: " + kind)
 func t_places() -> void:
 	await fresh({ "head": { "id": "places-1", "name": "P", "map": "test-town", "place": "T", "half": 300.0, "seed": 5, "secs": 0.0, "day": 1, "money": 0, "missions": 0, "played": 0.0, "format": 1, "picture": PackedByteArray() } })
 	var p := Game.player
 	var k := Game.classic
 	var pl := Game.places
+	Settings.values.interiors = false          # the counters alone; the rooms have a test of their own (indoors)
 	var n := {}
 	for q in pl.list: n[q.kind] = n.get(q.kind, 0) + 1
 	ok((Places.KINDS.keys().filter(func(k: String) -> bool: return k != "fuel")).all(func(kind: String) -> bool: return n.get(kind, 0) >= Places.KINDS[kind].n[0]), "every city has them all", n)
@@ -1553,7 +1647,13 @@ func t_german() -> void:
 	for id: String in Weapons.LIST: want[Weapons.LIST[id].name] = 1
 	for id: String in Weapons.EXTRAS: want[Weapons.EXTRAS[id]] = 1
 	for id: String in Places.KINDS: want[Places.KINDS[id].name] = 1
+	for t: String in Endless.TITLES.values(): want[t] = 1
+	for v: Array in Endless.ASK.values(): for w: Array in v: for t: String in w: want[t] = 1
+	for v: Dictionary in Custom.TYPES.values(): want[v.name] = 1
+	for t: String in ["Get the case from inside", "Get out", "ANY DOOR", "Bring it in"]: want[t] = 1
 	for id: String in Atlas.DAYS: want[id] = 1
+	for q: Array in Keys.LIST + Keys.PAD: want[q[1]] = 1
+	for q: String in Keys.MOUSE.values(): want[q] = 1
 	for q: Array in News.STORIES.values() + News.QUIET: want[q[-2]] = 1; want[q[-1]] = 1
 	for q: String in News.FILL: want[q] = 1
 	for id: String in Feats.LIST: want[Feats.LIST[id].name] = 1; want[Feats.LIST[id].how] = 1
@@ -1573,7 +1673,7 @@ func t_german() -> void:
 				if "emit(" in line or "tr(" in line: for m in other.search_all(line): want[m.get_string(1).c_unescape()] = 1
 			if f == "start_menu.gd": for m in caps.search_all(code): want[m.get_string(1)] = 1
 	const SAME: Array[String] = ["FELONY ATLAS", "FELONY", "ATLAS", "GODOT", "DEUTSCH", "ENGLISH", "L STICK", "R STICK", "LB RB", "RT", "START", "D-PAD", "TAB", "ESC", "ALT ENTER", "PRESS START 2P, CODEMAN38", "BANGERS, VERNON ADAMS", "SIL OPEN FONT LICENSE",
-		"OPENSTREETMAP.ORG/COPYRIGHT", "150 M", "250 M", "400 M", "600 M", "wasted", "bad", "E", "Y", "%d m", "  %d", "%s · %s", "Radio: ", "siren_hilo", "%d X %d M", "%.1f X %.1f KM"]
+		"OPENSTREETMAP.ORG/COPYRIGHT", "150 M", "250 M", "400 M", "600 M", "wasted", "bad", "E", "Y", "%d m", "  %d", "%s · %s", "Radio: ", "siren_hilo", "%d X %d M", "%d M", "%d %%", "2 X", "4 X", "8 X", "%.1f X %.1f KM"]
 	var lack := want.keys().filter(func(t: String) -> bool: return not de.has(t) and t not in SAME and t.to_lower() != t.to_upper())
 	if OS.has_environment("LACK"): FileAccess.open(OS.get_environment("LACK"), FileAccess.WRITE).store_string(JSON.stringify(lack, " "))
 	ok(lack.is_empty(), "everything is translated", [lack.size(), lack.slice(0, 8)])
@@ -1998,6 +2098,33 @@ func t_fronts() -> void:
 	ok(car not in Game.classic.burning and not car.wreck, "and puts out what burns beside it")
 	for i in 800: J.update(0.1)
 	ok(J.list.is_empty(), "until someone turns it off")
+## Industry, port, airport parts and motorway signs, from a made-up town (tests/works.osm).
+func t_works() -> void:
+	var raw := FileAccess.get_file_as_bytes("res://tests/works.osm")
+	var rails := func(o: Dictionary) -> int: return o.lines.filter(func(l: Dictionary) -> bool: return absf(l.get("h", 0.0) - 0.75) < 0.001).size()
+	for on: int in [1, 0]:
+		var gen: RefCounted = ClassDB.instantiate("OsmGenerator")
+		gen.begin({ "lat": 48.7, "lon": 9.2, "half": 400, "country": "de", "name": "works", "title": "Works", "works": on, "road_boards": on, "guard_rails": on }, raw, {})
+		while gen.step(): pass
+		var path := MapMaker.DIR + "works-test.fmap"
+		ok(not MapMaker._store(gen.take(), path).has("error"), "a town of factories")
+		var pack := MapPackage.new()
+		pack.open(path)
+		var o: Dictionary = pack.json("objects.json")
+		DirAccess.remove_absolute(path)
+		if not on:
+			ok(rails.call(o) == 0 and not o.has("boards") and not o.has("stacks") and not o.has("movers"), "nothing of it when switched off")
+			continue
+		ok(o.stacks.size() >= 3 and o.movers.size() >= 1 and o.work_lights.size() > 40, "smoke, turning parts, lamps", [o.stacks.size(), o.movers.size(), o.work_lights.size()])
+		var kinds: Array = o.boards.map(func(b: Dictionary) -> String: return b.text.get_slice("|", 0))
+		ok(["beacon", "ahead", "exit", "through"].all(func(k: String) -> bool: return k in kinds), "signs before the exit", kinds)
+		var signs := RoadBoards.new(main.world.mats)
+		signs.build(o.boards, "de")
+		var ahead: Dictionary = signs.list.filter(func(b: Dictionary) -> bool: return b.kind == "ahead")[0]
+		ok(ahead.ref == "A 8" and ahead.number == "53a" and "Osthafen" in ahead.off and "Stuttgart" in ahead.names, "they say where it goes", ahead)
+		ok(o.boards.all(func(b: Dictionary) -> bool: return b.y > -270.0), "beside the right carriageway")
+		signs.free()
+		ok(rails.call(o) > 300, "guard rails beside the motorway", rails.call(o))
 func t_traffic() -> void:
 	await fresh()
 	var worst := 0.0
@@ -2019,13 +2146,41 @@ func t_traffic() -> void:
 
 # ---------- input and interface ----------
 ## The sliders for shade, contrast and saturation.
+## Names, keys, sizes, lights, graphics.
+func t_choices() -> void:
+	await fresh()
+	var shop := { "word": "BAKERY", "x": 10.0, "y": 20.0, "name": "Real Bakery Ltd" }
+	var c := { "shops": [shop.duplicate()], "list": [{ "kind": "bank", "x": 1.0, "y": 2.0, "name": "Real Bank" }, { "kind": "sight", "x": 3.0, "y": 4.0, "name": "Tower" }] }
+	Names.apply(c, "de")
+	ok(c.shops[0].name != shop.name and c.list[0].name != "Real Bank" and c.list[1].name == "Tower" and c.shops[0].name == Names.invented("BAKERY", "de", 10.0, 20.0), "invented firms, real sights", c)
+	Settings.values.names = "real"; c.shops[0].name = shop.name; Names.apply(c, "de")
+	ok(c.shops[0].name == shop.name, "or the real ones"); Settings.values.names = "invented"
+	var key := func(code: int) -> InputEventKey: var e := InputEventKey.new(); e.physical_keycode = code as Key; e.pressed = true; return e
+	Keys.bind("use", KEY_G)
+	ok(key.call(KEY_G).is_action("use") and not key.call(KEY_E).is_action("use") and key.call(KEY_ENTER).is_action("use") and key.call(KEY_E).is_action("weather") and Keys.label("use") == "G", "keys change places")
+	ok(Story._key("{use}") == "G", "and texts know")
+	var m: StartMenu = main.menu
+	m.open(); m._go("options"); m._go("keys")
+	m._sel = m._rows.find_custom(func(q: Dictionary) -> bool: return q.label == tr("HORN, TOW ROPE")); m._enter()
+	m._unhandled_input(key.call(KEY_5)); ok(m._asked == "horn", "digits are taken")
+	m._unhandled_input(key.call(KEY_F7)); ok(m._asked == null and Keys.code("horn") == KEY_F7 and m._page == "keys", "asked for in the menu")
+	Keys.bind_pad(JOY_BUTTON_Y, JOY_BUTTON_X)
+	ok(Keys.button(JOY_BUTTON_Y) == JOY_BUTTON_X and Keys.button(JOY_BUTTON_X) == JOY_BUTTON_Y, "buttons too")
+	Keys.reset(); ok(key.call(KEY_E).is_action("use") and Keys.label("horn") == "H", "as it was")
+	for p: String in Graphics.PRESETS: Graphics.choose(p); ok(Graphics.preset() == p and get_window().msaa_3d == Graphics.PRESETS[p].msaa, "graphics: " + p)
+	ok(main.world.reach > 900.0, "a longer view", main.world.reach)
+	Graphics.choose("high")
+	Settings.put("text_size", 200); ok(main.hud._note.get_theme_font_size("font_size") == 28, "large text")
+	Settings.put("text_size", 100)
+	Settings.put("flashes", false); ok(Settings.blink(4.0) == Settings.blink(0.5), "nothing flashes"); Settings.put("flashes", true)
+	m._resume()
 func t_look() -> void:
 	await fresh()
 	Game.world.set_hour(12.0)
 	var m: StartMenu = main.menu
 	m.open(); m._go("options"); m._go("look"); m._layout()
 	await get_tree().process_frame
-	ok(m._rows.size() == 5 and not m._back.visible and m._view.position.y > m._h * 0.4, "low, with the game above", m._view)
+	ok(m._rows.size() == 6 and not m._back.visible and m._view.position.y > m._h * 0.4, "low, with the game above", m._view)
 	var sun: float = Game.world.sun.light_energy
 	m._sel = 0; m._shift(1); m._shift(1)
 	ok(Settings.values.shade == Settings.LOOK.shade + 20 and Game.world.sun.light_energy > sun, "deeper shade")
@@ -2253,12 +2408,12 @@ func t_ui() -> void:
 	# Every page has rows and leads back.
 	var m: StartMenu = main.menu
 	m.open()
-	for page: String in ["status", "options", "keys"]:
+	for page: String in ["status", "options", "game", "graphics", "ease", "keys"]:
 		m._go(page)
 		ok(m._rows.size() > 3, "menu page " + page)
 		m.back()
 		ok(m._page == "main", "back from " + page)
-	m._go("options")
+	m._go("game")
 	var at := m._rows.find_custom(func(q: Dictionary) -> bool: return q.label == "WEATHER")
 	m._sel = at; m._shift(1)
 	ok(Settings.get_value("weather") != "clear" and Game.world.weather.preset == Settings.get_value("weather"), "the weather changes from the menu")
@@ -2364,6 +2519,8 @@ func t_maker() -> void:
 	add_child(net)
 	var base := "http://127.0.0.1:%d" % net.port
 	MapMaker.nominatim = base + "/search"; MapMaker.overpass = [base + "/a", base + "/b"] as Array[String]; MapMaker.tile_host = base
+	MapMaker.kept = "user://test-cache/"
+	for f in DirAccess.get_files_at(MapMaker.kept): DirAccess.remove_absolute(MapMaker.kept + f)
 	var menu: StartMenu = main.menu
 	var m := menu.maker
 	ok(MapMaker.parse_lat_lon(" 48.1, 11.5 ") == [48.1, 11.5] and MapMaker.parse_lat_lon("Main St 5").is_empty(), "coordinates")
@@ -2384,6 +2541,28 @@ func t_maker() -> void:
 		run(3.0)
 		ok(Game.traffic != null and Game.traffic.vehicle_count() > 3, "traffic on it")
 		DirAccess.remove_absolute(path)
+	net.log.clear()
+	path = await m.make_online(place, 200, false)
+	ok(path != "" and net.log.is_empty(), "asked once, kept", net.log)
+	if path: DirAccess.remove_absolute(path)
+	# A map server of one's own: nobody else is asked, also when it fails.
+	Settings.values.map_server = base + "/"
+	path = await m.make_online(place, 300, false)
+	ok(path != "" and net.log.size() == 1 and net.log[0].begins_with("/v1/map?lat=48.137000&lon=11.575000&half=300&q=2"), "the game's own map server", net.log)
+	if path: DirAccess.remove_absolute(path)
+	net.log.clear(); net.refuse = 9
+	ok(await m.make_online(place, 500, false) == "" and net.log.size() == 1 and m.error != "", "no falling back on the public ones", net.log)
+	net.refuse = 0; Settings.values.map_server = ""
+	# What that server asks for is what the generator would.
+	var plan: Dictionary = ClassDB.instantiate("OsmGenerator").plan({ "lat": 48.0, "lon": 11.0, "half": 300.0, "country": null, "title": "" })
+	var form := FileAccess.get_file_as_string(ProjectSettings.globalize_path("res://").path_join("../server/queries/%d.txt" % MapMaker.QUERY))
+	var boxes := RegEx.create_from_string("\\(-?[0-9.]+,-?[0-9.]+,-?[0-9.]+,-?[0-9.]+\\)")
+	ok(form != "" and boxes.sub(str(plan.query), "()", true).strip_edges() == form.replace("{bbox}", "").replace("{wide}", "").strip_edges(), "server/queries asks what the generator needs: a changed question needs a new number")
+	var there := MapMaker.cities()
+	ok(there.size() >= 10, "cities that came with the game", there.size())
+	path = await m.make_city(there.filter(func(c: Dictionary) -> bool: return c.id == "tuebingen")[0])
+	ok(path != "", "one of them is built without a network", m.error)
+	if path: DirAccess.remove_absolute(path)
 	path = await m.make_file("res://tests/overpass-test-town.json")
 	ok(path != "" and MapPackage.find(path.get_file().get_basename()) == path, "map from a file", m.error)
 	if path: DirAccess.remove_absolute(path)

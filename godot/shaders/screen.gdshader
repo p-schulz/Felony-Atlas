@@ -11,9 +11,11 @@ uniform float veil = 0.03;     // stands in for the widest rings of the original
 uniform float retro = 0.0;     // pixel size, 0 off
 uniform float contrast = 1.0;  // the player's own choice, after the grade
 uniform float saturation = 1.0;
+uniform float brightness = 1.0; // lifts the dark more than the light
 const float LEVELS = 14.0;
 
 vec3 tone(vec3 s) {
+	s = pow(max(s, 0.0), vec3(1.0 / brightness));
 	s = clamp((s - 0.42) * contrast + 0.42, 0.0, 1.0);
 	return max(mix(vec3(dot(s, vec3(0.2126, 0.7152, 0.0722))), s, saturation), 0.0);
 }

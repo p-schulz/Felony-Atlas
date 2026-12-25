@@ -6,6 +6,8 @@
 #include "agents_gd.h"
 #include "map_gd.h"
 #include <godot_cpp/classes/multi_mesh.hpp>
+#include <godot_cpp/classes/image.hpp>
+#include <godot_cpp/classes/image_texture.hpp>
 
 namespace osmcore {
 
@@ -72,8 +74,16 @@ public:
 	static godot::PackedStringArray pool_names();
 	void attach(const godot::String &pool, const godot::Ref<godot::MultiMesh> &mm);
 	void set_cull(double x, double y, double r) { v.cull_x = x; v.cull_y = y; v.cull_r = r; }
+	// people: the texture with everyone's bones (shaders/person.gdshaderinc), filled by update().
+	void set_people(const godot::Ref<godot::ImageTexture> &t) { people = t; }
+	void set_eye(const godot::Vector3 &at, double fine) { v.eye = { at.x, -at.z, at.y }; v.fine = fine; }
+	void set_cold(bool on) { v.cold = on; }
+	// The player's right fist and where what it holds points to, from their feet, in the axes of the engine.
+	godot::Array grip() const { godot::Array a; for (const V3 &q : v.grip) a.push_back(godot::Vector3(float(q.x), float(q.z), float(-q.y))); return a; }
 	void set_rain(double k) { v.rain = k; }
 	void set_size(double k) { v.size = k > 0 ? k : 1; }
+	void set_casters(int n) { v.casters = n; }       // whose shadows: 0 no vehicle's, 1 the player's, 2 all
+	void set_steady(bool on) { v.steady = on; }      // sirens shine, they do not flash
 	void set_jacket(int64_t rgb) { v.jacket = rgb; }
 	// 1 or 0: vehicles painted for the country; lamps of the police, of the others (0 red and blue, 1 blue,
 	// 2 red); then jacket, trousers, cap, band, badge of police, medics, fire fighters.
@@ -98,12 +108,18 @@ protected:
 private:
 	godot::Ref<godot::MultiMesh> mesh[AgentView::POOLS];
 	int cap[AgentView::POOLS] = {};
+	godot::Ref<godot::MultiMesh> cast[AgentView::CASTERS];
+	int cast_cap[AgentView::CASTERS] = {};
+	static void give(const AgentView::Buffer &from, const godot::Ref<godot::MultiMesh> &to, int &room);
 	struct Limp { Person p; Ragdoll r; };
 	struct Shot { double t = 0; godot::Vector3 at; std::vector<Body> cars; std::vector<Person> people; std::vector<Limp> limp; };
 	std::deque<Shot> tape;
 	bool due = false;                           // this frame goes on the tape
 	godot::Ref<CarBody> mine;
 	void upload(int p);
+	void upload_people();
+	godot::Ref<godot::ImageTexture> people;
+	int people_cap = 0;
 };
 
 } // namespace osmcore

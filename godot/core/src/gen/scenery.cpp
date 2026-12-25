@@ -288,7 +288,7 @@ void reservations(Scene &s) {
 		const Profile &p = e.prof;
 		const Str cls(p.cls);
 		if (!p.oneway || !e.tp.on || p.bridge || p.tunnel || p.layer < 0 || !(cls.starts("trunk") || cls.starts("primary") || cls.starts("secondary") || cls.starts("tertiary") || cls.starts("motorway"))) continue;
-		if (cls.contains("_link")) continue;
+		if (cls.contains("_link") || (g.o.guard_rails && guarded(p))) continue;
 		const int side = g.style.left_hand ? -1 : 1;           // where the other way lies
 		const double hw = side > 0 ? p.hwL : p.hwR, total = e.tp.cum.back();
 		for (double sl = 5; sl < total - 5; sl += 3.1) {

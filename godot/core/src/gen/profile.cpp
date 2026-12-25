@@ -313,6 +313,11 @@ Profile road_profile(const Way &way, const std::string &cls, const Options &o) {
 	p.hwL = p.travel / 2 + cL + pL;
 	p.hwR = p.travel / 2 + cR + pR;
 	p.width = p.travel + cL + cR + pL + pR;
+	if (o.highways && cls == "motorway" && p.oneway && !is_tunnel(t)) {
+		const bool left = (o.driving_side == "left" || (o.driving_side == "auto" && left_hand_country(o.country))) != reverse;
+		(left ? p.shoulderL : p.shoulderR) = 2.75; (left ? p.shoulderR : p.shoulderL) = 0.5;
+		p.hwL += p.shoulderL; p.hwR += p.shoulderR; p.width += p.shoulderL + p.shoulderR;
+	}
 	bus_lanes(t, p.oneway, reverse, lf, lb, p.bus_fwd, p.bus_bwd);
 	p.urban = urban_hint(t);
 	p.lanes = lanes; p.lanes_fwd = lf; p.lanes_bwd = lb;
@@ -392,7 +397,7 @@ void Options::apply(const Json &s) {
 	auto t = [&](const char *k, std::string &v) { if (s.has(k)) v = s[k].str; };
 	b("inferSidewalks", infer_sidewalks); b("builtUpOnly", built_up_only); b("includePaths", include_paths); b("includeAreas", include_areas); b("includeTunnels", include_tunnels);
 	b("elevateBridges", elevate_bridges); b("markings", markings); b("parking", parking); b("inferParking", infer_parking); b("controls", controls); b("crossings", crossings);
-	b("ground", ground); b("railways", railways); b("railDetail", rail_detail); b("bridgeStructures", bridge_structures); b("buildings", buildings); b("roofStairs", roof_stairs); b("moreStairs", more_stairs); b("earthworks", earthworks); b("joinedBuildings", joined_buildings); b("curbstones", curbstones); b("adverts", adverts); b("hydrants", hydrants); b("streetObjects", street_objects); b("scenery", scenery); b("ridgedRoofs", ridged_roofs); b("roadTunnels", road_tunnels);
+	b("ground", ground); b("railways", railways); b("railDetail", rail_detail); b("bridgeStructures", bridge_structures); b("buildings", buildings); b("roofStairs", roof_stairs); b("moreStairs", more_stairs); b("earthworks", earthworks); b("joinedBuildings", joined_buildings); b("curbstones", curbstones); b("adverts", adverts); b("hydrants", hydrants); b("streetObjects", street_objects); b("scenery", scenery); b("works", works); b("roadBoards", road_boards); b("guardRails", guard_rails); b("turnLanes", turn_lanes); b("highways", highways); b("subways", subways); b("ridgedRoofs", ridged_roofs); b("roadTunnels", road_tunnels);
 	b("landcover", landcover); b("trees", trees); b("furniture", furniture); b("inferLamps", infer_lamps); b("landuse", landuse); b("signs", signs); b("decals", decals);
 	b("shopSigns", shop_signs); b("urbanGround", urban_ground); b("props", props); b("parkedVehicles", parked_vehicles); b("districts", districts);
 	d("sidewalkWidth", sidewalk_width); d("curbHeight", curb_height); d("bridgeHeight", bridge_height); d("rampGrade", ramp_grade); d("railRampGrade", rail_ramp_grade);

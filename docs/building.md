@@ -67,7 +67,18 @@ measures changed. To use a model of your own, replace the mesh of the same name 
 
 ```bash
 python3 tools/build-models.py
+python3 tools/paint-people.py      # faces and clothes
 python3 tools/build-liveries.py    # police, ambulances, fire engines by country
+```
+
+The people are built in two steps:
+
+```bash
+python3 tools/build-people.py people-raw
+```
+
+```bash
+godot --headless --path godot --script res://tests/pack_people.gd -- "$PWD/people-raw"
 ```
 
 Story: edit `godot/story/story.json`, then `node tools/story-doc.mjs` writes `docs/story.md`.
@@ -134,3 +145,8 @@ in the repository's secrets every build gets a throwaway one, and the release is
 Use one password for the store and the key. Then add three secrets (Settings > Secrets and variables > Actions):
 `ANDROID_KEYSTORE_BASE64` (the file in base64), `ANDROID_KEY_ALIAS` (`felony-atlas`) and `ANDROID_KEY_PASSWORD`. Keep a copy of the file and
 the password outside the repository: without them there are no more updates, only a new app.
+
+## Map data
+
+- `docs/map-server.md`: running the game's own map server. Its address goes into `project.godot`, `[felony] map_server="https://..."`.
+- The bundled cities: `node tools/fetch-cities.mjs --server http://127.0.0.1:8790` with a running map server.

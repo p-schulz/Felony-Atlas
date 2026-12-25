@@ -11,10 +11,11 @@ const ASK := {
 	"tail": [["They are leaving right now, with my money on the back seat. {at}.", "Stop the car. Any speed, any angle."], ["Someone is driving round with a list. You are on it, by the way. {at}.", "I want that car to stop. The list burns by itself."]],
 	"clear": [["A few people are standing {at} who should be standing somewhere else.", "Explain it to them. Use short words. Bring something loud."], ["My people cannot go to work because of those people {at}.", "I counted them twice. Take enough with you."]],
 	"stand": [["Meet someone {at}. It is a trap. I would like to know whose.", "Stay alive until they run out of people. That is the whole plan."], ["Go {at} and look valuable.", "They will come. Then they will stop coming. Then you go home."]],
-	"relay": [["Three stops, no questions, one clock. First one {at}.", "The clock is real. The other parts are flexible."], ["Everything today is late, so you are not. Start {at}.", "Three signatures. I do not care whose."]] }
+	"relay": [["Three stops, no questions, one clock. First one {at}.", "The clock is real. The other parts are flexible."], ["Everything today is late, so you are not. Start {at}.", "Three signatures. I do not care whose."]],
+	"inside": [["There is a case behind a door {at}. It is on the wrong side of it.", "They leave the lights on for it. And three men."], ["Somebody {at} keeps my papers in a warm room. Fetch them.", "Knocking is optional. The people inside are not."]] }
 const DONE: Array[String] = ["Good. I would say thank you, but I pay instead.", "That was quicker than the last one. The last one is still there.", "Clean enough. Take the money and the short way home.", "Nobody called me. That is the best review you get."]
 const GRIPE: Array[String] = ["Then somebody else does it. They always say that, and then I call you again.", "I have already forgotten it. I am writing down that I have forgotten it.", "It happens. It does not happen for money."]
-const TITLES := { "collect": "Lost Property", "repo": "Repossession", "debt": "Final Reminder", "tail": "Moving Target", "clear": "Eviction Notice", "stand": "Sitting Duck", "relay": "Three Signatures" }
+const TITLES := { "collect": "Lost Property", "repo": "Repossession", "debt": "Final Reminder", "tail": "Moving Target", "clear": "Eviction Notice", "stand": "Sitting Duck", "relay": "Three Signatures", "inside": "House Call" }
 
 var level := 0
 var _last := ""
@@ -40,6 +41,7 @@ func make(kind := "", r: RandomNumberGenerator = null) -> Dictionary:
 		"debt": steps = [{ "type": "wreck", "label": "Destroy the {car}", "guards": n - 1, "faction": foe, "guns": guns }, { "type": "lose_heat", "min": heat, "label": "Lose the police" }]
 		"tail": steps = [{ "type": "chase", "label": "Stop the car", "near": [70, 180], "hp": 80 + mini(level * 8, 140), "color_car": Game.story.data.factions[foe].color }]
 		"clear": steps = [{ "type": "take_out", "n": n + 1, "faction": foe, "guns": guns, "label": "Clear the corner", "near": far }]
+		"inside": steps = [{ "type": "fetch", "label": "Get the case from inside", "guards": n, "faction": foe, "guns": guns, "near": far }, _go("Bring it in", far, { "color": "drop", "heat": heat - 0.3 })]
 		"stand": steps = [_go("Go to the meeting", far), { "type": "survive", "n": n + 3, "secs": 50 + mini(level * 3, 50), "faction": foe, "guns": guns, "label": "Stay alive" }]
 		"relay": for i in 3: steps.append(_go("Stop %d of 3" % (i + 1), [130, 300], { "road": true, "r": 5.0, "pace": 9.0 + minf(level * 0.25, 4.0), "extra": 26 }))
 	# Now and then it does not end there.

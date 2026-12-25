@@ -55,7 +55,7 @@ const Levels TYPE[] = {
 	{ "container", 1, 1 }, { "toilets", 1, 1 }, { "parking", 3, 5 }, { "transformer_tower", 2, 2 }, { "roof", 1, 1 },
 };
 bool pitched(Str t) { return t.in({ "house", "detached", "semidetached_house", "terrace", "bungalow", "farm", "cabin", "church", "chapel", "barn", "farm_auxiliary" }); }
-bool industrial(Str t) { return t.in({ "industrial", "warehouse", "manufacture", "hangar", "garage", "garages", "shed", "service", "barn", "farm_auxiliary", "container", "transformer_tower" }); }
+bool industrial(Str t) { return t.in({ "industrial", "warehouse", "manufacture", "factory", "logistics", "hangar", "garage", "garages", "shed", "service", "barn", "farm_auxiliary", "container", "transformer_tower" }); }
 bool no_stairs(Str t) { return t.in({ "garage", "garages", "carport", "shed", "hut", "kiosk", "container", "toilets", "roof", "transformer_tower", "service", "cabin", "church", "cathedral", "chapel", "mosque", "temple", "synagogue" }); }
 bool commercial(Str t) { return t.in({ "commercial", "retail", "office", "supermarket", "hotel", "school", "university", "college", "hospital", "public", "civic", "government", "train_station", "parking" }); }
 
@@ -105,8 +105,14 @@ std::vector<Plane> roof_planes(Str shape, const OBB &box, bool across) {
 	return {};
 }
 
-struct Spec { std::string type, shape; double height, minH; std::optional<double> roofH, levels; bool includes_roof, canopy; };
-Spec building_spec(const Footprint &fp) {
+struct Spec {
+	bool sheet = false;                         // a hall of steel sheets
+	std::string type, shape;
+	double height, minH;
+	std::optional<double> roofH, levels;
+	bool includes_roof, canopy;
+};
+Spec building_spec(const Footprint &fp, bool works) {
 	const Tags &t = *fp.tags;
 	Spec s;
 	const Str b = t["building"], bp = t["building:part"], lu(fp.landuse);
@@ -118,6 +124,15 @@ Spec building_spec(const Footprint &fp) {
 		else if (lu == "civic") s.type = "public";
 	}
 	const double area = std::fabs(polygon_area(fp.outer));
+	double hall = 0;                            // m; how high the big ones are if the map does not say
+	if (works && !fp.part) {
+		const Str ae = t["aeroway"];
+		if (ae == "terminal" && area > 250) { s.type = "terminal"; hall = area > 6000 ? 18 : area > 1500 ? 13 : 8; }
+		else if (ae == "hangar" || s.type == "hangar") { s.type = "hangar"; hall = std::clamp(5 + std::sqrt(area) * 0.17, 6., 20.); }
+		else if (s.type == "supermarket" || (area > 500 && t["shop"].in({ "supermarket", "wholesale", "doityourself", "hardware", "furniture", "garden_centre" }))) { s.type = "supermarket"; hall = area > 2500 ? 8 : 6.2; }
+		else if (Str(s.type).in({ "industrial", "warehouse", "manufacture", "factory", "logistics" })) hall = area > 5000 ? 13 : area > 2000 ? 10.5 : 8.5;
+	}
+	s.sheet = hall > 0 && (s.type == "supermarket" || (Str(s.type).in({ "warehouse", "logistics", "industrial" }) && hash(double(fp.osm.id) * 23 + 11) < (s.type == "industrial" ? 0.35 : 0.7)));
 	s.levels = num(t["building:levels"]);
 	const auto roof_levels = num(t["roof:levels"]), min_level = num(t["building:min_level"]);
 	Str sh = t["roof:shape"];
@@ -133,6 +148,7 @@ Spec building_spec(const Footprint &fp) {
 	if (!s.roofH && roof_levels) s.roofH = *roof_levels * LEVEL_H;
 	s.minH = parse_length(t["min_height"]).value_or(min_level ? *min_level * LEVEL_H : 0);
 	s.includes_roof = true;
+	if (!height && hall > 0 && s.levels.value_or(0) * LEVEL_H + 1 < hall) height = hall;
 	if (!height) {
 		double lv;
 		const double id = double(fp.osm.id);
@@ -250,7 +266,10 @@ Pts clip_half(const Pts &poly, double nx, double ny, double c) {
 }
 const char *facade_for(const Spec &s, const Footprint &fp, bool old) {
 	const double h = hash(double(fp.osm.id) * 7 + 3);
+	if (s.sheet) return h < 0.5 ? "hall_white" : h < 0.8 ? "hall_grey" : "hall_blue";
 	if (old) return h < 0.75 ? "facade_residential" : "facade_brick";
+	if (s.type == "terminal") return "concrete";
+	if (s.type == "hangar") return "facade_industrial";
 	if (industrial(s.type)) return h < 0.6 ? "facade_industrial" : "facade_brick_dark";
 	if (commercial(s.type)) return h < 0.55 ? "facade_commercial" : h < 0.85 ? "facade_concrete" : "facade_brick";
 	if (s.levels.value_or(s.height / LEVEL_H) >= 5) return h < 0.45 ? "facade_concrete" : h < 0.75 ? "facade_brick" : "facade_residential";
@@ -479,7 +498,7 @@ House shape_house(const Gen &g, const Footprint &fp, const HeightFn &ground_at) 
 	const Options &o = g.o;
 	House H;
 	H.fp = &fp;
-	Spec &spec = H.spec = building_spec(fp);
+	Spec &spec = H.spec = building_spec(fp, g.o.works);
 	// Rings: outer counter-clockwise, holes clockwise.
 	Pts &outer = H.outer = fp.outer;
 	H.holes = fp.holes;
@@ -631,11 +650,14 @@ void emit_one(Gen &g, const House &H, const HeightFn &ground_at) {
 	const Str type(spec.type);
 	if (o.decals && !fp.part && type.in({ "garage", "garages", "industrial", "warehouse", "manufacture", "hangar" })) door(g, outer, top, ground_at, !type.in({ "garage", "garages" }), f);
 	std::vector<Spot> units;
-	const double parapet = flat && o.decals && holes.empty() ? rooftop(g, fp, outer, top, top - gmin, walls, f, units, H.body, H.rim) : 0;
+	const bool hall = o.works && !fp.part && !(spec.minH > 0) && area > 180 && type.in({ "industrial", "warehouse", "manufacture", "factory", "logistics", "hangar", "terminal", "supermarket" });
+	const bool saw = hall && flat && holes.empty() && area > 700 && type.in({ "industrial", "manufacture", "factory" }) && hash(double(fp.osm.id) * 41 + 9) < 0.55;
+	if (hall) g.halls.push_back({ &fp, spec.type, outer, top, gmin, area, flat, f, saw });
+	const double parapet = flat && !saw && o.decals && holes.empty() ? rooftop(g, fp, outer, top, top - gmin, walls, f, units, H.body, H.rim) : 0;
 	if (StairPlaces *S = g.stairs.get()) {
-		if (flat && holes.empty() && !fp.part && !no_stairs(type) && top - gmin <= 40 && area >= 40 && (g.o.more_stairs || area >= 1000 || hash(double(fp.osm.id) * 13 + 5) < 0.75)) S->cand.push_back({ outer, top, parapet, &fp, f, units });
+		if (flat && !saw && holes.empty() && !fp.part && !no_stairs(type) && top - gmin <= 40 && area >= 40 && (g.o.more_stairs || area >= 1000 || hash(double(fp.osm.id) * 13 + 5) < 0.75)) S->cand.push_back({ outer, top, parapet, &fp, f, units });
 		S->solids.push_back({ outer, flat ? top : top + roofH, &fp });
-		if (flat && !(spec.minH > 0) && top - gmin <= 60 && area >= 25) { FlatRoof r; r.outer = outer; r.holes = holes; r.top = top; r.parapet = parapet; r.fp = &fp; r.f = f; r.units = units; S->roofs.push_back(std::move(r)); }
+		if (flat && !saw && !(spec.minH > 0) && top - gmin <= 60 && area >= 25) { FlatRoof r; r.outer = outer; r.holes = holes; r.top = top; r.parapet = parapet; r.fp = &fp; r.f = f; r.units = units; S->roofs.push_back(std::move(r)); }
 	}
 	if (flat) {
 		Pts pts;
@@ -695,6 +717,7 @@ void emit_buildings(Gen &g, const HeightFn &ground_at) {
 	for (const Footprint &fp : net.footprints) {
 		bool replaced = false;
 		if (!fp.part) for (const Pt &c : parts) if (inside_ring(c, fp.outer)) { replaced = true; break; }
+		if (g.o.works && work_kind(*fp.tags)) replaced = true;      // works.cpp and airport.cpp put it up
 		if (!replaced) houses.push_back(shape_house(g, fp, ground_at));
 		if (stopped()) return;
 	}

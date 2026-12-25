@@ -272,7 +272,8 @@ double WalkGrid::cell_h(int k, double ref, double climb) const {
 // neighbours on the same level as the nearest cell take part, so narrow stairs and roof edges
 // keep their height instead of blending with the ground beside them.
 double WalkGrid::height(double x, double y, double ref, double climb) const {
-	if (ref < Below::EDGE) return below.wall(x, y) > 0 ? Below::DEPTH : NAN;
+	if (ref < Below::EDGE) { const double r = rooms.height(x, y, ref, climb); return !std::isnan(r) ? r : below.wall(x, y) > 0 ? Below::DEPTH : NAN; }
+	if (rooms.pits) if (const double p = rooms.pit(x, y); !std::isnan(p)) return p;
 	const double fx = (x + half) / cell, fy = (y + half) / cell;
 	const double fi = std::floor(fx), fj = std::floor(fy), u = fx - fi, v = fy - fj;
 	// Stairs rise about 0.8 m per cell: between stair cells the surface is interpolated across
@@ -342,7 +343,21 @@ bool WalkGrid::object_at(double x, double y, double h, double rad, double clear)
 // Inside a building or against a wall, or within rad of an object. head: the height the body
 // reaches above h; step: what can be stepped over on foot.
 bool WalkGrid::blocked(double x, double y, double h, double head, double step, double rad, bool over) {
-	if (h < Below::EDGE) return below.wall(x, y) < rad;
+	if (h < Below::EDGE) { const int r = rooms.blocked(x, y, h, head, step, rad); return r >= 0 ? r > 0 : below.wall(x, y) < rad; }
+	if (rooms.pits) {
+		// In a stairwell its own walls count, and the edge of the street above.
+		bool in = !std::isnan(rooms.pit(x, y));
+		for (int k = 0; k < 4 && !in; k++) in = !std::isnan(rooms.pit(x + (k == 0 ? rad : k == 1 ? -rad : 0), y + (k == 2 ? rad : k == 3 ? -rad : 0)));
+		if (in) {
+			for (int k = 0; k < 9; k++) {
+				const double a = k * 0.785398163, r = k == 8 ? 0 : rad, px = x + std::cos(a) * r, py = y + std::sin(a) * r, p = rooms.pit(px, py);
+				if (!std::isnan(p)) { if (p > h + step) return true; continue; }
+				if (cell_blocked(px, py, h, head, step, over)) return true;
+				if (const double g = height(px, py, h + 6, 0); g > h + step) return true;
+			}
+			return object_at(x, y, h, rad);
+		}
+	}
 	return cell_blocked(x, y, h, head, step, over) || object_at(x, y, h, rad);
 }
 bool WalkGrid::cell_blocked(double x, double y, double h, double head, double step, bool over) const {
@@ -355,9 +370,11 @@ bool WalkGrid::cell_blocked(double x, double y, double h, double head, double st
 	return k >= 0 && ((block[k] > h + step && !(over && wet[k] == 1)) || (ov_top[k] > h + step && ov_low[k] < h + head));
 }
 bool WalkGrid::blocked_car(double x, double y, double h, double H, double rad) {
+	if (rooms.pits && !std::isnan(rooms.pit(x, y))) return true;
 	return cell_blocked_car(x, y, h, H) || object_at(x, y, h, rad, CAR_CLEAR);
 }
 bool WalkGrid::cell_blocked_car(double x, double y, double h, double H, bool over) const {
+	if (rooms.pits && h > Below::EDGE && !std::isnan(rooms.pit(x, y))) return true;
 	if (cell_blocked(x, y, h, H + 0.2, 0.8, over)) return true;
 	const int k = idx(x, y);
 	// Stairs and catwalks block between the wheels' top and the roof (high catwalks span over).

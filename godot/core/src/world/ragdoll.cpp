@@ -5,8 +5,7 @@ namespace {
 const double R = 0.09, TICK = 1.0 / 90, G = 9.81;
 } // namespace
 
-// Two bones from a to b, the joint between them bent toward `out`.
-static V3 bend(const V3 &a, V3 &b, double l1, double l2, const V3 &out) {
+V3 bend(const V3 &a, V3 &b, double l1, double l2, const V3 &out) {
 	V3 d = b - a;
 	double l = d.len();
 	const double most = (l1 + l2) * 0.999;
@@ -53,7 +52,7 @@ Skeleton pose_of(const Person &p, double pace, double time, bool umbrella) {
 			V3 hand = row ? V3{ 0.44 + 0.2 * std::cos(p.gait), y * 0.2, 0.62 - 0.07 * std::sin(p.gait) } : V3{ 0.42, y * 0.15, 0.86 };
 			s.at[KNEE_L + k] = bend(s.at[HIP_L + k], foot, thigh, shin, { 0.2, y * 0.15, 1 });
 			s.at[ELBOW_L + k] = bend(s.at[SHOULDER_L + k], hand, upper, fore, { -0.3, y * 0.7, -0.6 });
-			s.at[FOOT_L + k] = foot; s.at[HAND_L + k] = hand;
+			s.at[FOOT_L + k] = foot; s.at[HAND_L + k] = hand; s.curl[k] = 0.95; s.twist[k] = 1.2;
 		}
 		return s;
 	}
@@ -69,7 +68,7 @@ Skeleton pose_of(const Person &p, double pace, double time, bool umbrella) {
 			V3 hand = moto ? V3{ 0.34, y * 0.32, 1.08 } : bike ? V3{ 0.32, y * 0.24, 1.04 } : V3{ 0.25, y * 0.2, 1.13 };
 			s.at[KNEE_L + k] = bend(s.at[HIP_L + k], foot, thigh, shin, { 1, y * (moto ? 0.35 : 0.08), 0.2 });
 			s.at[ELBOW_L + k] = bend(s.at[SHOULDER_L + k], hand, upper, fore, { -0.3, y * 0.7, -0.6 });
-			s.at[FOOT_L + k] = foot; s.at[HAND_L + k] = hand;
+			s.at[FOOT_L + k] = foot; s.at[HAND_L + k] = hand; s.curl[k] = 0.95; s.twist[k] = 1.2;
 		}
 		return s;
 	}
@@ -122,61 +121,116 @@ Skeleton pose_of(const Person &p, double pace, double time, bool umbrella) {
 		return s;
 	}
 	const double go = walking ? 1 : 0, ph = p.gait;
+	// Everyone has a way to walk: how far the arms swing, how much spring is in it, how upright.
+	const uint32_t own = (hsh ^ (hsh >> 13)) * 0x5bd1e995u;
+	const bool she = woman(p), plain = p.id < 0;
+	const double vigour = plain ? 1 : 0.65 + 0.6 * ((own >> 8) & 31) / 31.0, spring = plain ? 1 : 0.7 + 0.7 * ((own >> 14) & 31) / 31.0, stoop = plain ? 0 : std::max(0.0, ((own >> 20) & 31) / 31.0 - 0.55);
 	// The legs go where the body goes, which need not be where it looks: ahead, sideways, backwards.
-	const double cc = std::cos(p.course), cs = std::sin(p.course), aside = go * std::fabs(cs), reach = (0.36 + 0.16 * pace) * (1 - 0.35 * aside);
-	const double lean = go * (0.03 + 0.2 * pace);
-	// Highest when the legs pass each other; a runner sinks into the step and is in the air between two.
-	const double hip = 0.925 - go * (0.035 + 0.055 * pace) + go * (0.018 + 0.034 * pace) * std::cos(2 * ph);
+	const double cc = std::cos(p.course), cs = std::sin(p.course), aside = go * std::fabs(cs), reach = (0.355 + 0.075 * pace) * (1 - 0.35 * aside);
+	const double lean = go * (0.02 + 0.2 * pace) + 0.12 * stoop, stance = 0.60 - 0.24 * pace;
+	// Walking, the hip is highest when the legs pass each other. A runner sinks into the step and is in the air between two.
+	const double walk_hip = 0.888 + 0.017 * spring * std::cos(2 * ph), run_hip = 0.875 - 0.034 * std::cos(2 * (ph - PI / 2 - PI * stance));
+	const double hip = go ? walk_hip + (run_hip - walk_hip) * pace : 0.922;
 	// Waiting: the weight on one leg, then on the other; shoulders the other way round.
-	const double rest = go ? 0 : std::tanh(3 * wave(11, 3)), sway = go * 0.02 * std::cos(ph) + rest * 0.035;
-	const double tilt_hip = go * (0.012 + 0.012 * pace) * std::cos(ph) + rest * 0.018;         // the hip over the leg that carries is the higher one
-	const V3 mid{ 0, sway, hip - std::fabs(rest) * 0.008 }, top{ std::sin(lean) * 0.5 * cc, sway * 0.4 + std::sin(lean) * 0.5 * cs, mid.z + std::cos(lean) * 0.5 + breath };
-	s.at[HEAD] = top + V3{ 0.03 + std::sin(lean) * 0.12 * cc, -rest * 0.012 + std::sin(lean) * 0.08 * cs, 0.205 };
-	s.key = 3 + int(go) + 2 * p.aim + (umbrella ? 8 : 0);
+	auto pulse = [&](double every, int salt) { const double k = std::max(0.0, std::min(1.0, (wave(every, salt) - 0.72) / 0.2)); return k * k * (3 - 2 * k); };      // now and then, for a while
+	const double rest = go ? 0 : std::tanh(3 * wave(11, 3)), sway = -go * (0.018 + 0.010 * she) * std::cos(ph) * (1 - 0.5 * pace) + rest * 0.035;
+	const double tilt_hip = go * (0.010 + 0.010 * she + 0.008 * pace) * std::cos(ph) - rest * 0.018;         // the hip over the leg that carries is the higher one
+	const double hit = p.strike > 0 ? std::sin(PI * std::min(1.0, p.strike)) : 0, swing_ = p.move == 3 ? p.strike : 0;
+	const V3 mid{ hit * (p.move && p.move < 3 ? 0.05 : 0), sway, hip - std::fabs(rest) * 0.008 - hit * 0.03 }, top{ mid.x + std::sin(lean) * 0.5 * cc + hit * (p.move == 5 ? -0.025 : 0.06), sway * 0.4 + std::sin(lean) * 0.5 * cs, mid.z + std::cos(lean) * 0.5 + breath };
+	s.at[HEAD] = top + V3{ 0.03 + std::sin(lean) * 0.12 * cc + 0.05 * stoop, -rest * 0.012 + std::sin(lean) * 0.08 * cs, 0.205 - 0.03 * stoop };
+	s.key = 3 + int(go) + 2 * p.aim + (umbrella ? 100 : 0);
 	if (!go && !p.aim) s.look = 0.75 * std::pow(wave(7.3, 5), 3) + 0.25 * std::pow(wave(3.1, 9), 5);
 	else if (go && !p.aim && p.id >= 0) s.look = 0.3 * std::pow(wave(12, 7), 5);
-	s.nod = 0.12 * pace * go;
-	const double twist = go * (0.13 + 0.2 * pace) * std::sin(ph) * (1 - 0.6 * aside);         // shoulders turn against the hips
+	s.nod = 0.12 * pace * go + 0.35 * stoop;
+	double twist = go * (0.11 * vigour + 0.2 * pace) * std::sin(ph) * (1 - 0.6 * aside);         // shoulders turn against the hips
+	if (p.strike > 0) twist += p.move == 1 ? 0.6 * hit : p.move == 2 ? -0.6 * hit : p.move == 3 ? -0.7 + 1.5 * std::min(1.0, swing_ * 1.3) : p.move == 4 ? -0.5 + 1.1 * p.strike : 0;
 	const double hc = std::cos(-twist * 0.6), hs = std::sin(-twist * 0.6), tc = std::cos(twist), ts = std::sin(twist);
-	const bool crossed_arms = !walking && !p.aim && !umbrella && habit == 2, akimbo = !walking && !p.aim && !umbrella && habit == 3, phone = !walking && !p.aim && p.id >= 0 && habit < 2;
+	const bool idle = !walking && !p.aim && !umbrella && !p.move, crossed_arms = idle && habit == 2, akimbo = idle && habit == 3, phone = !walking && !p.aim && p.id >= 0 && habit < 2;
+	const double watch = idle && habit == 5 ? pulse(9, 6) : 0, scratch = idle && (habit == 6 || plain) ? pulse(plain ? 23 : 13, 7) : 0;
 	if (phone) { s.nod = 0.42; s.look *= 0.2; }
+	if (watch > 0) { s.nod += 0.4 * watch; s.look = s.look * (1 - watch) + 0.25 * watch; }
 	for (int k = 0; k < 2; k++) {
-		const double y = k ? -1 : 1, f = ph + (k ? PI : 0), swing = std::sin(f), air = std::max(0.0, std::cos(f));
+		const double y = k ? -1 : 1, f = ph + (k ? PI : 0);
 		s.at[HIP_L + k] = mid + V3{ -hs * y * hw, hc * y * hw, -y * tilt_hip };
 		s.at[SHOULDER_L + k] = top + V3{ -ts * y * sw, tc * y * sw, y * tilt_hip * 0.8 };
-		V3 foot{ -0.02, y * (0.1 - 0.035 * go * (0.4 + 0.6 * pace) * (1 - aside)), 0.075 };
+		V3 foot{ -0.02, y * (0.1 - (she ? 0.050 : 0.035) * go * (0.55 + 0.45 * pace) * (1 - aside)), 0.075 };
 		if (walking) {
-			const double step = swing * reach - 0.03;
-			foot.x = step * cc; foot.y += step * cs;
-			foot.z += air * (0.06 + 0.24 * pace) + pace * std::max(0.0, -swing) * 0.16;
-			// The heel comes up behind, the toes in front.
-			const double tilt = swing > 0 ? -0.38 * swing * (0.4 + air) : 0.85 * -swing * (0.35 + 0.65 * std::max(air, pace));
-			s.sole[k] = V3{ std::sin(tilt) * cc, std::sin(tilt) * cs * 0.4, std::cos(tilt) }.unit();
-			if (tilt * cc > 0) foot.z += std::sin(tilt * cc) * 0.07;
+			// The foot lands on the heel, stays where it is while the body passes over it, rolls over the
+			// ball, and is carried forward again. tilt: heel up.
+			double u = (f - PI / 2) / (2 * PI), along, lift = 0, tilt, toes = 0;
+			u -= std::floor(u);
+			const double land = -(0.30 - 0.22 * pace) * (cc < 0 ? 0.2 : 1), leave = 0.80 + 0.25 * pace;
+			auto ease = [](double q) { q = std::max(0.0, std::min(1.0, q)); return q * q * (3 - 2 * q); };
+			if (u < stance) {
+				const double q = u / stance;
+				along = reach * (1 - 2 * q);
+				tilt = land * (1 - ease(q / 0.2)) + leave * std::pow(std::max(0.0, (q - 0.5) / 0.5), 1.7);
+				toes = std::max(0.0, tilt);
+			} else {
+				const double q = (u - stance) / (1 - stance);
+				along = reach * (2 * ease(q) - 1); lift = std::sin(PI * std::pow(q, 0.85)) * (0.035 * spring + 0.13 * pace) + pace * 0.25 * std::sin(PI * std::min(1.0, q * 1.5)) * (q < 0.67);
+				tilt = leave + (land - leave) * ease(q * 1.15) + 0.3 * pace * std::sin(PI * q);
+				toes = std::max(0.0, tilt) * (1 - ease(q * 3));
+			}
+			tilt *= cc < 0 ? 0.6 : 1 - 0.5 * aside;
+			const double st = std::sin(tilt), ct = std::cos(tilt);
+			// Turned about the ball of the foot or about the heel.
+			V3 roll = tilt > 0 ? V3{ 0.10 * (1 - ct) + 0.055 * st, 0, 0.10 * st - 0.055 * (1 - ct) } : V3{ -0.05 * (1 - ct), 0, -0.05 * st };
+			foot.x += along * cc + roll.x; foot.y += along * cs; foot.z += lift + roll.z;
+			s.sole[k] = { st, 0, ct }; s.toe[k] = toes * 0.95;
 		} else {
 			const bool free = rest * y < 0;                          // the leg without weight stands out, its knee bent
 			foot.x += ((hsh >> (6 + k)) & 1 ? 0.05 : -0.02) + (free ? 0.05 * std::fabs(rest) : 0); foot.y += y * (free ? 0.03 * std::fabs(rest) : 0) + sway * 0.3;
+			if (p.move || (p.aim && p.aim != 4 && p.aim != 5 && p.aim != 9)) { foot.x = k ? -0.16 : 0.14; foot.y = y * 0.13; }      // stands firm
 		}
-		s.at[FOOT_L + k] = foot;
-		s.at[KNEE_L + k] = bend(s.at[HIP_L + k], s.at[FOOT_L + k], thigh, shin, { 1, y * 0.08 + cs * 0.4, 0 });
+		s.at[KNEE_L + k] = bend(s.at[HIP_L + k], foot, thigh, shin, { 1, y * 0.08 + cs * 0.4, 0 });
 		s.at[FOOT_L + k] = foot;
 		const V3 sh = s.at[SHOULDER_L + k];
-		const double a = -swing * go * (0.42 + 0.4 * pace) * (1 - 0.5 * aside) * (cc < 0 ? -0.7 : 1), e = 0.18 + 1.4 * pace * go + go * 0.28 * std::max(0.0, -swing), out = 0.055 + 0.05 * aside;
-		V3 el = sh + V3{ std::sin(a) * upper, y * out, -std::cos(a) * upper }, hand = el + V3{ std::sin(a + e) * fore, -y * 0.02 * (1 + 3 * pace), -std::cos(a + e) * fore };
+		// Arms swing against the legs, the forearm a little behind.
+		const double sw1 = std::sin(f), sw2 = std::sin(f - 0.45), amp = go * (0.36 * vigour + (0.72 - 0.36 * vigour) * pace) * (1 - 0.5 * aside) * (cc < 0 ? -0.7 : 1);
+		const double a = -sw1 * amp + 0.02 - 0.12 * pace * go, e = 0.20 + 1.35 * pace * go + go * (0.30 + 0.15 * pace) * std::max(0.0, -sw2), out = 0.055 + 0.05 * aside + 0.02 * pace + (she ? 0 : 0.012);
+		V3 el = sh + V3{ std::sin(a) * upper, y * out, -std::cos(a) * upper };
+		V3 hand = el + V3{ std::sin(a + e) * fore, -y * 0.02 * (1 + 3 * pace), -std::cos(a + e) * fore };
+		s.curl[k] = 0.35 + 0.45 * pace * go;
 		auto hold = [&](V3 at, V3 way) { hand = at; el = bend(sh, hand, upper, fore, way); };
+		auto toward = [&](double w, V3 at, V3 way) { if (w <= 0) return; hand = hand + (at - hand) * w; el = bend(sh, hand, upper, fore, way * w + (el - sh) * (1 - w)); };
 		if (crossed_arms) hold(top + V3{ k ? 0.19 : 0.16, y * -0.09, k ? -0.2 : -0.25 }, { 0.3, y * 1.0, -0.8 });
-		if (akimbo) hold(mid + V3{ 0.03, y * 0.17, 0.09 }, { -0.4, y * 1.0, 0 });
+		if (akimbo) { hold(mid + V3{ 0.03, y * 0.17, 0.09 }, { -0.4, y * 1.0, 0 }); s.twist[k] = 0.9; }
+		if (idle && habit == 4) { hold(mid + V3{ 0.075, y * 0.165, -0.03 }, { -1, y * 0.6, 0 }); s.curl[k] = 0.6; }                // hands in the pockets
+		if (idle && habit == 7) { hold(mid + V3{ -0.15, y * 0.02, 0.05 }, { -0.5, y * 1.0, 0 }); s.twist[k] = -1.2; }             // behind the back
+		if (!k) { toward(watch, top + V3{ 0.27, 0.05, -0.13 }, { 0.1, 1.0, -0.6 }); if (watch > 0) s.twist[0] = 1.2 * watch; }
+		else toward(scratch, top + V3{ 0.05, -0.12, 0.27 + 0.012 * std::sin(time * 14) }, { 0.3, -1.0, 0.1 });
 		// Some wait with a phone in the hand.
-		if (phone && k) hold(top + V3{ 0.25, -0.06, -0.14 + 0.004 * wave(0.9, 2) }, { -0.2, -0.5, -1 });
-		if (umbrella && k) hold(top + V3{ 0.2, -0.1, -0.05 }, { -0.2, -0.5, -1 });
+		if (phone && k) { hold(top + V3{ 0.25, -0.06, -0.14 + 0.004 * wave(0.9, 2) }, { -0.2, -0.5, -1 }); s.curl[1] = 0.65; }
+		if (umbrella && k) { hold(top + V3{ 0.2, -0.1, -0.05 }, { -0.2, -0.5, -1 }); s.curl[1] = 1; }
 		if (p.aim == 1 && k) hold(top + V3{ 0.53, -0.1, 0.0 }, { 0, -0.5, -1 });
-		if (p.aim == 3) hold(mid + V3{ 0.12, y * 0.27, -0.13 }, { -1, y * 0.2, 0 });
-		if (p.aim == 4 && k) hold(top + V3{ 0.09, -0.13, 0.17 }, { 0.2, -1.0, -0.4 });
-		if (p.aim == 5) hold(top + V3{ 0.33, y * 0.06, 0.1 }, { 0, y * 0.5, -1 });
-		if (p.aim == 6) hold(top + V3{ 0.1, y * 0.32, 0.36 + 0.01 * std::sin(time * 13 + k) }, { 0, y * 1.0, 0.1 });
-		if (p.aim == 7 && k) hold(top + V3{ 0.06, -0.3 + 0.12 * std::sin(time * 7), 0.44 }, { 0, -1.0, 0 });
+		if (p.aim == 3) { hold(mid + V3{ 0.12, y * 0.27, -0.13 }, { -1, y * 0.2, 0 }); s.curl[k] = 1; }
+		if (p.aim == 4 && k) { hold(top + V3{ 0.09, -0.13, 0.17 }, { 0.2, -1.0, -0.4 }); s.curl[1] = 0.8; }
+		if (p.aim == 5) { hold(top + V3{ 0.33, y * 0.06, 0.1 }, { 0, y * 0.5, -1 }); s.curl[k] = 0.7; }
+		if (p.aim == 6) { hold(top + V3{ 0.1, y * 0.32, 0.36 + 0.01 * std::sin(time * 13 + k) }, { 0, y * 1.0, 0.1 }); s.curl[k] = 0; s.twist[k] = 1.4; }
+		if (p.aim == 7 && k) { hold(top + V3{ 0.06, -0.3 + 0.12 * std::sin(time * 7), 0.44 }, { 0, -1.0, 0 }); s.curl[1] = 0; s.twist[1] = 1.4; }
 		if (p.aim == 8) hold(top + V3{ 0.12 + 0.2 * std::sin(time * 17 + 2.1 * k), y * (0.3 + 0.12 * std::sin(time * 13 + k)), 0.3 + 0.16 * std::cos(time * 19 + 1.7 * k) }, { -0.2, y * 1.0, 0.1 });
 		if (p.aim == 2) hold(k ? top + V3{ 0.2, -0.13, -0.1 } : top + V3{ 0.42, -0.03, -0.06 }, { 0, y * 0.6, -1 });
+		if (p.aim == 9 && k) { hold(top + V3{ 0.17, -0.20 + 0.01 * sw1 * go, -0.14 + 0.008 * go * std::cos(2 * ph) }, { -0.6, -0.7, -1 }); s.tool = V3{ -0.62, -0.10, 0.78 }.unit(); }
+		if ((p.aim == 1 && k) || p.aim == 2 || (p.aim == 9 && k)) s.curl[k] = 1;
+		// Recoil goes up the arms.
+		if (p.move == 5 && (p.aim == 2 || k)) hold(hand + V3{ -0.05 * hit, 0, 0.035 * hit }, { 0, y * 0.6, -1 });
+		if (p.move == 1 || p.move == 2) {
+			// The fist goes out from the chin and comes back; the other one stays up.
+			const bool hits = (p.move == 1) == (k == 1);
+			const double go_ = hits ? std::pow(hit, 0.7) : 0;
+			hold(top + V3{ 0.24 + 0.30 * go_, y * (0.13 - 0.09 * go_), -0.02 + 0.03 * go_ }, { 0, y * 0.7, -1 }); s.curl[k] = 1.1; s.twist[k] = 1.3 * go_;
+		}
+		if (p.move == 3) {
+			// Both hands, from behind the right shoulder all the way round.
+			const double w = std::max(0.0, std::min(1.0, swing_ * 1.25)), q = w * w * (3 - 2 * w), at = -1.7 + 2.9 * q;
+			hold(top + V3{ 0.12 + 0.28 * std::cos(at * 0.8), 0.24 * std::sin(at) + (k ? -0.015 : 0.025), -0.10 - 0.08 * std::sin(PI * q) + (k ? 0.03 : -0.05) }, { -0.1, y * 0.9, -0.7 });
+			s.tool = V3{ std::cos(at + 0.35), std::sin(at + 0.35), 0.75 * (1 - q) * (1 - q) + 0.05 }.unit(); s.curl[k] = 1.1;
+		}
+		if (p.move == 4 && k) {
+			const double q = p.strike; const V3 from{ -0.10, -0.30, 0.22 }, over{ 0.20, -0.18, 0.38 }, to{ 0.44, -0.02, -0.02 };
+			hold(top + (q < 0.5 ? from + (over - from) * (q * 2) : over + (to - over) * (q * 2 - 1)), { -0.3, -1, 0 }); s.curl[1] = q < 0.5 ? 1 : 0.1;
+		}
 		s.at[ELBOW_L + k] = el; s.at[HAND_L + k] = hand;
 	}
 	return s;

@@ -19,7 +19,7 @@ var _stood := false
 var _hit := {}                     # car -> when, so that nobody is struck every frame
 var _way := 0.0
 
-func on() -> bool: return Game.player != null and Game.player.rides != 0
+func on() -> bool: return Game.player != null and Game.player.rides > 0
 ## A train within reach that lets people in.
 func near() -> int:
 	var p := Game.player

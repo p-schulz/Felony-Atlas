@@ -57,6 +57,33 @@ Squeeze squeeze_profile(const Pts &PA, const Pts &PB, int side, double wA, doubl
 	q.s_free_sw = jmax(q.s_free_sw, q.s_free);
 	return q;
 }
+// The other side of such a corner. A turning lane starts on the centre line of the street it leaves and
+// takes half of the ground between them with it, but it is narrow: until it has really left, it reaches
+// as far as the edge of that street did. PX: the narrow one, leaving; PY: the wide one, `reach` wide
+// towards X; hw: half of X on the far side; side: where Y lies (+1 left).
+Squeeze flare_profile(const Pts &PX, const Pts &PY, int side, double hw, double reach) {
+	const Cum cum = cumulative(PX);
+	const double most = jmin(70, cum.back() - 0.5), fade = jmin(18, most / 2);
+	Squeeze q{ false, {}, {}, 0, 0 };
+	for (double sl = 0; sl <= most; sl += 1) {
+		const PtS p = point_at(PX, cum, jmax(sl, 0.25));
+		const Pt &a = PX[p.seg], &b = PX[p.seg + 1];
+		const V2 t = norm(b.x - a.x, b.y - a.y), n{ -t.y * side, t.x * side };
+		double d = INF, cs = 1;
+		if (sl == 0) d = 0;
+		else for (size_t k = 0; k + 1 < PY.size(); k++) {
+			const Pt &c = PY[k], &e = PY[k + 1];
+			const double ex = e.x - c.x, ey = e.y - c.y, den = n.x * ey - n.y * ex;
+			if (std::fabs(den) < 1e-12) continue;
+			const double qx = c.x - p.x, qy = c.y - p.y, tau = (qx * ey - qy * ex) / den, u = (qx * n.y - qy * n.x) / den;
+			if (tau > 0 && u >= -1e-9 && u <= 1 + 1e-9 && tau < d) { d = tau; cs = jmax(0.45, std::fabs(ex * t.x + ey * t.y) / jmax(jhypot(ex, ey), 1e-9)); }
+		}
+		const double need = jmin(reach / cs - d, hw + 14), off = hw + jmax(0, need - hw) * jmin(1, (most - sl) / jmax(fade, 1));
+		q.s.push_back(sl); q.off.push_back(off);
+		if (off <= hw + 1e-6) break;
+	}
+	return q;
+}
 Pts with_heights(const Pts &arc, double h0, double h1) {
 	Pts out;
 	const int n = int(arc.size());
@@ -149,6 +176,57 @@ struct Main {
 		return j.ends[0];
 	}
 
+	// Junctions have no direction for the joints between slabs to follow.
+	static std::string between_slabs(const std::string &m) { return m == "road_motorway" ? "road_concrete" : m; }
+	// Where two streets part: j leaves to the left of i, seen from their junction.
+	struct Fork { End i, j; };
+	std::vector<Fork> forks;
+	// The tip between them is asphalt, until there is room for something else.
+	void fork_tip(const Fork &k) {
+		const Edge &ei = *k.i.edge, &ej = *k.j.edge;
+		const Trimmed &A = ei.tp, &B = ej.tp;
+		if (!A.on || !B.on) return;
+		const bool wi = (k.i.at_start ? ei.prof.left : ei.prof.right).has, wj = (k.j.at_start ? ej.prof.right : ej.prof.left).has;
+		const std::vector<uint8_t> &oi = k.i.at_start ? A.swL : A.swR, &oj = k.j.at_start ? B.swR : B.swL;
+		auto paved = [](const std::vector<uint8_t> &ok, const Cum &cum, bool start, double s) {
+			const double at = start ? s : cum.back() - s;
+			size_t i = 0;
+			while (i + 1 < cum.size() && cum[i + 1] < at) i++;
+			return ok[i] || ok[std::min(i + 1, ok.size() - 1)];
+		};
+		const std::vector<double> &a = k.i.at_start ? A.bL : A.bR, &b = k.j.at_start ? B.bR : B.bL;
+		auto leaving = [](const Trimmed &T, const std::vector<double> &w, double side) {
+			std::vector<double> v;
+			for (double x : w) v.push_back(side * x);
+			return offset_pts(T.P, T.fr, v);
+		};
+		Pts P = leaving(A, a, k.i.at_start ? 1 : -1), Q = leaving(B, b, k.j.at_start ? -1 : 1);
+		if (!k.i.at_start) std::reverse(P.begin(), P.end());
+		if (!k.j.at_start) std::reverse(Q.begin(), Q.end());
+		Pts L, R;
+		const Cum cp = cumulative(P);
+		for (double s = 0; s <= jmin(cp.back(), 60); s += 1) {
+			if (wi && paved(oi, A.cum, k.i.at_start, s)) break;
+			if (wj && paved(oj, B.cum, k.j.at_start, s)) break;
+			const PtS p = point_at(P, cp, s);
+			double best = 6;
+			Pt q;
+			for (size_t m = 0; m + 1 < Q.size(); m++) {
+				const Near c = closest_on_segment(p.x, p.y, Q[m], Q[m + 1]);
+				const double d = jhypot(c.x - p.x, c.y - p.y);
+				if (d < best) { best = d; q = pt(c.x, c.y, Q[m].h + (Q[m + 1].h - Q[m].h) * c.t); }
+			}
+			const Pt &u = P[size_t(p.seg)], &w = P[size_t(std::min(p.seg + 1, int(P.size()) - 1))];
+			const bool apart = best < 6 && (w.x - u.x) * (q.y - p.y) - (w.y - u.y) * (q.x - p.x) > 0;       // Q lies to the left
+			if (best > 4 || std::fabs(q.h - p.h) > 0.4) break;
+			if (!apart) { if (best < 0.3) { L.clear(); R.clear(); L.push_back(pt(p.x, p.y, p.h)); R.push_back(pt(p.x, p.y, p.h)); } continue; }
+			R.push_back(pt(p.x, p.y, p.h)); L.push_back(q);
+		}
+		if (L.size() < 2) return;
+		const int f = g.feat("junction", "", ei.way_ids[0]);
+		ms.get("junction", between_slabs(ei.road_mat)).strip(L, R, f, [&](int i) { return Span(L[i].x, L[i].y); }, [&](int i) { return Span(R[i].x, R[i].y); });
+	}
+
 	// ---------- junction solving ----------
 	static V2 dir_at(const Edge &e, bool at_start, double s0) {
 		const double s = jmin(e.L * 0.5, s0);
@@ -188,6 +266,8 @@ struct Main {
 			j.desc = desc;
 			j.solved = true;
 			for (size_t i = 0; i < n; i++) { End &x = j.ends[i]; x.trim = j.sol.trims[i]; x.contL = x.contR = false; x.dir = desc[i].dir; x.solved = true; }
+			// Nearly straight on is no fork, however short the pieces are.
+			if (o.turn_lanes && !is_path) for (Corner &c : j.sol.corners) if (c.type == Corner::Median && c.phi > 2.3) { c.type = Corner::Direct; if (desc[c.i].swL > 0 && desc[c.j].swR > 0) { c.joint = true; c.wa = desc[c.i].swL; c.wb = desc[c.j].swR; } }
 			for (const Corner &c : j.sol.corners) {
 				End &ei = j.ends[c.i], &ej = j.ends[c.j];
 				if (c.sidewalk || c.joint) { ei.contL = true; ej.contR = true; }
@@ -200,6 +280,27 @@ struct Main {
 				qi.from_start = ei.at_start; qj.from_start = ej.at_start;
 				(ei.at_start ? ei.edge->squeezeL : ei.edge->squeezeR).push_back(std::move(qi));
 				(ej.at_start ? ej.edge->squeezeR : ej.edge->squeezeL).push_back(std::move(qj));
+				if (o.turn_lanes && !is_path && !ei.edge->prof.tunnel && !ej.edge->prof.tunnel) forks.push_back({ ei, ej });
+				if (!o.turn_lanes || is_path || n < 3 || ei.edge->prof.tunnel || ej.edge->prof.tunnel) continue;
+				// Which one is the turning lane, and does the street go on straight across from it?
+				for (int narrow : { c.j, c.i }) {
+					const bool right = narrow == c.j;                // Y lies on its right, seen leaving
+					const int wide = right ? c.i : c.j;
+					const EndDesc &X = desc[size_t(narrow)], &Y = desc[size_t(wide)];
+					for (Corner &k : j.sol.corners) {
+						if ((right ? k.i : k.j) != narrow || k.type == Corner::Median || k.phi + c.phi < 2.6 || k.phi + c.phi > 3.8 || k.phi < 1.9) continue;
+						const int next = right ? k.j : k.i;
+						if (next == wide || j.ends[size_t(next)].edge->prof.tunnel) continue;
+						const double far = right ? X.hwL : X.hwR, reach = jmax(right ? Y.hwL : Y.hwR, right ? desc[size_t(next)].hwR : desc[size_t(next)].hwL);
+						Squeeze q = flare_profile(right ? B : A, right ? A : B, right ? -1 : 1, far, reach);
+						const size_t cut = size_t(j.sol.trims[size_t(narrow)]);
+						if (q.s.size() < 3 || cut + 1 >= q.s.size() || q.off[cut] < far + 0.05) continue;
+						End &x = j.ends[size_t(narrow)];
+						q.from_start = x.at_start;
+						(right == x.at_start ? x.edge->flareL : x.edge->flareR).push_back(std::move(q));
+						if (k.type == Corner::Fillet) { k.type = Corner::Direct; k.arc.clear(); k.outer.clear(); k.has_outer = false; if (k.sidewalk) { k.sidewalk = false; k.joint = true; } }
+					}
+				}
 			}
 		}
 	}
@@ -211,7 +312,7 @@ struct Main {
 		Prepared G;
 		Pts P = slice(e.pts, e.cum, tA, e.L - tB);
 		std::vector<double> extra;
-		for (auto *side : { &e.squeezeL, &e.squeezeR }) for (const Squeeze &q : *side) for (double sl : q.s) {
+		for (auto *side : { &e.squeezeL, &e.squeezeR, &e.flareL, &e.flareR }) for (const Squeeze &q : *side) for (double sl : q.s) {
 			const double s = q.from_start ? sl : e.L - sl;
 			if (s > tA + 0.05 && s < e.L - tB - 0.05) extra.push_back(s - tA);
 		}
@@ -245,11 +346,18 @@ struct Main {
 			return out;
 		};
 		G.bL = limit(e.squeezeL, e.prof.hwL); G.bR = limit(e.squeezeR, e.prof.hwR);
+		for (auto [side, b] : { std::pair(&e.flareL, &G.bL), std::pair(&e.flareR, &G.bR) }) for (const Squeeze &q : *side) for (size_t i = 0; i < b->size(); i++) {
+			const double sl = q.from_start ? tA + G.cum[i] : e.L - tA - G.cum[i];
+			if (sl >= q.s.back()) continue;
+			const int k = int(jmin(std::floor(jmax(sl, 0)), double(q.s.size()) - 2));
+			(*b)[i] = jmax((*b)[i], q.off[k] + (q.off[k + 1] - q.off[k]) * jmax(0, jmin(1, sl - q.s[k])));
+		}
 		// Window where both sides are at full width (markings live here).
 		double w0 = tA, w1 = e.L - tB;
 		for (auto *side : { &e.squeezeL, &e.squeezeR }) for (const Squeeze &q : *side) {
 			if (q.from_start) w0 = jmax(w0, jmin(q.s_free, e.L)); else w1 = jmin(w1, e.L - jmin(q.s_free, e.L));
 		}
+		for (auto *side : { &e.flareL, &e.flareR }) for (const Squeeze &q : *side) if (q.from_start) w0 = jmax(w0, q.s.back()); else w1 = jmin(w1, e.L - q.s.back());
 		G.w0 = w0 - tA; G.w1 = w1 - tA;
 		auto sw_ok = [&](const std::vector<Squeeze> &side) {
 			std::vector<uint8_t> out;
@@ -287,11 +395,34 @@ struct Main {
 		std::vector<double> depth;
 		for (const Pt &q : P) depth.push_back(is_deck(q) ? BRIDGE_ROAD.depth : jmax(q.lift, foot));
 		auto uv = [&](const std::vector<double> &lat, int sign) { return [&lat, sign, tA, &cum](int i) { return Span(sign * lat[i], tA + cum[i]); }; };
-		ms.get("road", e.road_mat).strip(Tl, Tr, f, uv(tL, 1), uv(tR, -1));
+		if (e.road_mat == "road_motorway") {
+			// Slabs: u counts lanes, 3.75 to each, whatever their width.
+			auto slab = [&](const std::vector<double> &lat, int sign) { return [&, sign](int i) { return Span((sign * lat[i] + half) * 3.75 * p.lanes / p.travel, tA + cum[i]); }; };
+			ms.get("road", e.road_mat).strip(Tl, Tr, f, slab(tL, 1), slab(tR, -1));
+		} else ms.get("road", e.road_mat).strip(Tl, Tr, f, uv(tL, 1), uv(tR, -1));
+		for (int s : { 1, -1 }) {                       // hard shoulders are asphalt
+			const std::vector<double> &b = s > 0 ? bL : bR, &k = s > 0 ? kL : kR;
+			if (!((s > 0 ? p.shoulderL : p.shoulderR) > 0) || p.tunnel) continue;
+			for (int i = 0; i < last; i++) if (jmax(b[i] - k[i], b[i + 1] - k[i + 1]) > 1e-6) {
+				const Pts A{ s > 0 ? Ol[i] : Kr[i], s > 0 ? Ol[i + 1] : Kr[i + 1] }, B{ s > 0 ? Kl[i] : Or[i], s > 0 ? Kl[i + 1] : Or[i + 1] };
+				const std::vector<double> &a = s > 0 ? b : k, &d = s > 0 ? k : b;
+				ms.get("road", "road_shoulder").strip(A, B, f, [&](int m) { return Span(s * a[i + m], tA + cum[i + m]); }, [&](int m) { return Span(s * d[i + m], tA + cum[i + m]); });
+			}
+		}
 		const std::string cyc_mat = g.style.coloured_cycle ? "cycleway" : e.road_mat;
 		if (cLw != 0) ms.get("cycleway", cyc_mat).strip(Kl, Tl, f, uv(kL, 1), uv(tL, 1));
 		if (cRw != 0) ms.get("cycleway", cyc_mat).strip(Tr, Kr, f, uv(tR, -1), uv(kR, -1));
 		if (p.tunnel) { ms.get("road", e.road_mat).strip(Ol, Kl, f, uv(bL, 1), uv(kL, 1)); ms.get("road", e.road_mat).strip(Kr, Or, f, uv(kR, -1), uv(bR, -1)); }
+		// What it is wider than its lanes where it leaves a street.
+		for (int s : { 1, -1 }) {
+			const std::vector<double> &b = s > 0 ? bL : bR;
+			if ((s > 0 ? e.flareL : e.flareR).empty() || (s > 0 ? p.parkL : p.parkR).on || p.tunnel || (s > 0 ? p.shoulderL : p.shoulderR) > 0) continue;
+			for (int i = 0; i < last; i++) if (jmax(b[i], b[i + 1]) > (s > 0 ? p.hwL : p.hwR) + 1e-6) {
+				const Pts A{ s > 0 ? Ol[i] : Kr[i], s > 0 ? Ol[i + 1] : Kr[i + 1] }, B{ s > 0 ? Kl[i] : Or[i], s > 0 ? Kl[i + 1] : Or[i + 1] };
+				const std::vector<double> &a = s > 0 ? b : kR, &d = s > 0 ? kL : b;
+				ms.get("road", e.road_mat).strip(A, B, f, [&](int m) { return Span(s * a[i + m], tA + cum[i + m]); }, [&](int m) { return Span(s * d[i + m], tA + cum[i + m]); });
+			}
+		}
 		if (p.parkL.on) ms.get("parking", e.road_mat).strip(Ol, Kl, f, uv(bL, 1), uv(kL, 1));
 		if (p.parkR.on) ms.get("parking", e.road_mat).strip(Kr, Or, f, uv(kR, -1), uv(bR, -1));
 
@@ -326,7 +457,15 @@ struct Main {
 			for (auto [i0, i1] : runs) {
 				const Pts Pi(P.begin() + i0, P.begin() + i1 + 1), curb(edge.begin() + i0, edge.begin() + i1 + 1);
 				const Frames Fi(fr.begin() + i0, fr.begin() + i1 + 1);
-				const Pts outer = offset_pts(Pi, Fi, s * (full + zone));
+				const std::vector<double> &wide = L ? bL : bR;
+				const bool flared = !(L ? e.flareL : e.flareR).empty();
+				auto beside = [&, i0 = i0, i1 = i1](double w) {
+					if (!flared) return offset_pts(Pi, Fi, s * (full + w));
+					std::vector<double> v;
+					for (int i = i0; i <= i1; i++) v.push_back(s * (jmax(full, wide[i]) + w));
+					return offset_pts(Pi, Fi, v);
+				};
+				const Pts outer = beside(zone);
 				auto raised = [&](const Pts &q) { Pts r; for (const Pt &x : q) r.push_back(up(x, hc)); return r; };
 				const Pts cT = raised(curb), oT = raised(outer);
 				// Paving: u = distance from the curb, v = along the street.
@@ -335,11 +474,16 @@ struct Main {
 					if (L) b.strip(B, A, fs, at(uB), at(uA)); else b.strip(A, B, fs, at(uA), at(uB));
 				};
 				if (tw != 0) {
-					const Pts mid = raised(offset_pts(Pi, Fi, s * (full + tw)));
+					const Pts mid = raised(beside(tw));
 					band(ms.get("cycleway", "cycleway"), cT, mid, 0, tw);
 					if (zone > tw) band(buf, mid, oT, 0, zone - tw);
 				} else band(buf, cT, oT, 0, zone);
-				if (o.decals) curb_shadow_along(ms.get("curb_shadow"), P, fr, i0, i1, s * full, s * 0.45, f);
+				if (o.decals) {
+					int a = i0, b = i1;
+					while (flared && a < b && wide[a] > full + 0.02) a++;
+					while (flared && b > a && wide[b] > full + 0.02) b--;
+					if (a < b) curb_shadow_along(ms.get("curb_shadow"), P, fr, a, b, s * full, s * 0.45, f);
+				}
 				if (o.curbstones) {
 					kerb(ms, curb, hc, -s, fs);
 					edging(ms, oT, -s, fs);
@@ -424,7 +568,7 @@ struct Main {
 	// Manholes in the lanes, potholes by district and class, expansion joints at deck ends.
 	void decals(const Edge &e, double m0, double m1, int f) {
 		const Profile &p = e.prof;
-		if (e.road_mat.compare(0, 4, "road") != 0) return;
+		if (e.road_mat.compare(0, 4, "road") != 0 || e.road_mat == "road_motorway" || e.road_mat == "road_country") return;
 		const Pts &P = e.tp.P;
 		const Cum &cum = e.tp.cum;
 		const double lw = p.travel / p.lanes;
@@ -549,7 +693,7 @@ struct Main {
 		if (j.ends.size() < 2 || !j.solved) return;
 		const End *widest = &j.ends[0];
 		for (const End &x : j.ends) if (x.edge->prof.width > widest->edge->prof.width) widest = &x;
-		const std::string &mat = widest->edge->road_mat;
+		const std::string mat = between_slabs(widest->edge->road_mat);
 		const int64_t way = j.ends[0].edge->way_ids[0];
 		const int f = g.feat("junction", "", way, j.tags);
 		std::vector<Corner> &corners = j.sol.corners;
@@ -833,15 +977,23 @@ struct Main {
 		solve(path, true);
 		// Land use around each road decides its asphalt and sidewalk paving.
 		parse_areas(net, g.covers, g.uses);
+		if (o.works) airport_covers(net, g.covers);
 		for (Edge &e : road.edges) {
 			const PtS mid = point_at(e.pts, e.cum, e.L / 2);
 			e.district = g.uses.empty() ? "" : district_of(land_use(g.uses, mid.x, mid.y));
 			e.road_mat = e.prof.material == "road" && !e.district.empty() ? "road_" + e.district : e.prof.material;
+			if (o.highways && e.prof.material == "road") {
+				const Str cls(e.prof.cls);
+				if (cls == "motorway") e.road_mat = "road_motorway";
+				else if (cls == "motorway_link" || (e.prof.urban == "rural" && (cls.starts("trunk") || cls.starts("primary") || cls.starts("secondary") || cls.starts("tertiary") || cls == "unclassified"))) e.road_mat = "road_country";
+			}
 			e.sw_mat = e.district.empty() ? "sidewalk" : "sidewalk_" + e.district;
 		}
 		for (const Crossing &c : net.crossings) if (c.style == "zebra") for (const Pt &q : c.pts) zebra.insert(q.id);
 		for (const CrossingNode &c : net.crossing_nodes) if (c.style == "zebra") zebra.insert(c.id);
 		for (Edge &e : road.edges) { if (stopped()) return true; ms.under = e.prof.tunnel; road_edge(e); }
+		ms.under = false;
+		for (const Fork &k : forks) fork_tip(k);
 		for (auto &[id, j] : road.junctions) { ms.under = roofed(j); road_junction(j); }
 		ms.under = false;
 		}
@@ -894,12 +1046,17 @@ struct Main {
 		}
 			break;
 		case 4:
+		if (o.subways && o.ground) { Places pl(g); emit_wells(g, pl, top); }
+		if (o.works) { Places pl(g); emit_works(g, pl, top); emit_airport(g, pl, top); }
+		if (stopped()) return true;
 		if (o.landcover || o.trees || o.furniture || o.landuse || o.props || o.parked_vehicles) emit_landscape(g, top);
 		g.out.neon.insert(g.out.neon.begin(), neon.begin(), neon.end());
 		if (stopped()) return true;
 			break;
 		case 5:
 		if (o.signs) emit_signs(g, top);
+		if (o.signs && o.road_boards) emit_road_boards(g, top);
+		if (o.furniture && o.guard_rails) { Places pl(g); emit_guard_rails(g, pl, top); }
 		carve_cuts(g);
 			break;
 		case 6:

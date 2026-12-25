@@ -1,0 +1,170 @@
+// Skin and clothes of people, see person.gdshaderinc. What the sheets show and where on the body it
+// is: tools/paint-people.py. The alpha of a sheet says where the colour of this person applies.
+shader_type spatial;
+render_mode diffuse_lambert;
+#include "light.gdshaderinc"
+#include "person.gdshaderinc"
+uniform sampler2D faces : source_color, filter_linear_mipmap, repeat_disable;
+uniform sampler2D tops : source_color, filter_linear_mipmap, repeat_disable;
+uniform sampler2D limbs : source_color, filter_linear_mipmap, repeat_disable;
+const vec3 IRIS[6] = { vec3(0.10, 0.045, 0.018), vec3(0.055, 0.024, 0.012), vec3(0.13, 0.24, 0.36), vec3(0.10, 0.19, 0.10), vec3(0.17, 0.11, 0.035), vec3(0.20, 0.25, 0.27) };
+varying flat int v_row;
+varying flat int v_kind;
+varying vec3 v_rest;               // the place on the body, m
+varying vec3 v_out;                // the normal there
+varying vec2 v_part;               // arm, corners in the shade
+
+void vertex() {
+	v_row = int(INSTANCE_CUSTOM.x + 0.5); v_kind = int(round(CUSTOM0.w * 255.0));
+	if (v_kind == 1 && INSTANCE_CUSTOM.y > 0.5) v_kind = 4;                                // tails of a coat
+	v_rest = VERTEX; v_out = NORMAL;
+	float arm;
+	embody(VERTEX, NORMAL, CUSTOM0, UV, v_row, arm);
+	v_part = vec2(arm, UV2.x);
+}
+
+float dice(vec2 p) { return fract(sin(dot(floor(p), vec2(12.9, 78.2))) * 4375.5); }
+// A picture on a sheet; the gradients of what runs through it without a break, as cells must not bleed at their borders.
+vec4 cell(sampler2D s, vec2 uv, vec2 at, vec2 n, vec2 inset) { vec2 dx = dFdx(uv) / n, dy = dFdy(uv) / n; vec4 t = textureGrad(s, (at + clamp(uv, inset, 1.0 - inset)) / n, dx, dy); t.rgb = to_linear(t.rgb); return t; }
+// Woven, printed and knitted patterns. p: place on the piece, h: what the person likes.
+vec3 pattern(vec3 dye, vec2 p, float h, int top, inout float gloss) {
+	vec3 other = h * 7.0 - floor(h * 7.0) < 0.5 ? dye * 0.35 : mix(dye, vec3(0.75), 0.6);
+	if (top == 5) { if (h < 0.4) { gloss = 0.40; dye *= 0.55 + 0.25 * dice(p * vec2(90.0, 60.0)); } else if (h < 0.55) dye = mix(dye, other, step(0.60, 1.0 - p.y) * 0.85); return dye; }
+	if (top == 6) { if (h < 0.4) { vec2 q = abs(fract(p * vec2(10.0, 6.0)) - 0.5); dye = mix(dye * (1.0 - 0.30 * step(0.36, q.x)), other, 0.45 * max(step(0.46, q.x), step(0.46, q.y))); } return dye; }
+	if (top == 4 || top == 7) return dye;
+	if (h < 0.14) { vec2 q = step(vec2(0.5), fract(p * vec2(16.0, 9.0))); dye = mix(dye, other, 0.4 * (q.x + q.y)); }                 // checked
+	else if (h < 0.24 && top == 0) dye = mix(dye, other, step(0.6, fract(p.y * 8.0)));                                               // hoops
+	else if (h < 0.32) dye = mix(dye, other, step(0.8, fract(p.x * 24.0)) * 0.8);                                                    // pinstripes
+	else if (h < 0.40 && top != 1) dye = mix(dye, other, step(0.62, p.y) * 0.9);                                                     // two halves
+	else if (h < 0.46) { float k = dice(p * vec2(9.0, 6.0) + 0.35 * sin(p.yx * 23.0)); dye = mix(dye, other, step(0.6, k)); dye *= 1.0 - 0.45 * step(0.85, k); }      // camouflage
+	else if (h < 0.56) { vec2 q = abs(fract(p * vec2(10.0, 6.0)) - 0.5); dye = mix(dye * (1.0 - 0.35 * step(0.36, q.x)), other, 0.75 * max(step(0.45, q.x), step(0.45, q.y))); }      // tartan
+	return dye;
+}
+void fragment() {
+	vec3 at = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	if (!IN_SHADOW_PASS && cut_away(at, FRAGCOORD.xy, 4.6)) discard;
+	if (lx_semantic > 0.5) { ALBEDO = vec3(0.0); SPECULAR = 0.0; EMISSION = to_output(COLOR.rgb); }
+	else {
+		vec4 shirt = look_up(LOOKS, v_row), legs = look_up(LOOKS + 1, v_row), skin = look_up(LOOKS + 2, v_row), hair = look_up(LOOKS + 3, v_row), shoe = look_up(LOOKS + 4, v_row), mood = look_up(LOOKS + 5, v_row), cut = look_up(LOOKS + 6, v_row);
+		vec3 p = v_rest, albedo = skin.rgb;
+		float gloss = 0.9, shine = 0.25, side = p.z > 0.0 ? 1.0 : -1.0, h = fract(mood.y);
+		int top = int(shirt.w + 0.5);
+		bool bare = false;
+		float thread = 0.0;
+		// All sheets are looked up here, outside of branches, for their gradients.
+		vec3 q = p - vec3(0.03, 1.63, 0.0);                                                  // from the middle of the head
+		vec2 fu = vec2(0.5 - q.z / 0.2, (0.10 - q.y) / 0.22);
+		vec4 face = cell(faces, fu, vec2(mod(skin.w, 4.0), floor(skin.w / 4.0 + 0.01)), vec2(4.0), vec2(0.004));
+		float out_ = abs(p.z), reach = dot(vec2(out_ - 0.19, p.y - SHOULDER), vec2(0.643, -0.766)), across = dot(vec2(out_ - 0.19, p.y - SHOULDER), vec2(0.766, 0.643));
+		float turn = atan(across, p.x) / TAU + 0.25;                                         // round the arm, 0.25 is ahead
+		vec2 tu = vec2(0.5 - p.z / 0.42, (1.54 - p.y) / 0.70), lu = vec2((out_ + 0.018) / 0.22, (1.04 - p.y) / 1.0), su = vec2((reach + 0.08) / 0.64, clamp(turn, 0.0, 1.0));
+		vec4 torso = cell(tops, tu, vec2(shirt.w, v_out.x > 0.0 ? 0.0 : 1.0), vec2(8.0, 2.0), vec2(0.004));
+		float sleeve_kind = top == 1 || top == 2 ? 1.0 : top == 3 || top == 5 ? 2.0 : top == 7 ? 3.0 : 0.0;
+		vec4 arm = cell(limbs, su, vec2(sleeve_kind, 1.0), vec2(4.0, 2.0), vec2(0.004)), leg = cell(limbs, lu, vec2(legs.w * 2.0 + (v_out.x > 0.0 ? 0.0 : 1.0), 0.0), vec2(8.0, 2.0), vec2(0.008, 0.002));
+		if (v_kind == 2) {
+			bare = true;
+			vec3 t = mix(face.rgb, face.rgb * skin.rgb, face.a);
+			float front = smoothstep(0.012, 0.035, q.x);
+			albedo = mix(skin.rgb * vec3(0.94, 0.90, 0.89), t, front);
+			// Eyes: the iris looks around, the lid comes down over it.
+			vec2 e = vec2(abs(q.z) - 0.0315, q.y - 0.004); float hand = q.z > 0.0 ? -1.0 : 1.0;
+			if (front > 0.5 && abs(e.x) < 0.021 && abs(e.y) < 0.013) {
+				float white = smoothstep(0.75, 0.35, face.a), px = max(fwidth(q.y), 2e-4);
+				vec2 g = e - vec2(mood.w * hand * 0.0050, 0.0010 + 0.0003);
+				float d = length(g), ring = smoothstep(0.0061 + px, 0.0061 - px, d) * white;
+				vec3 tone = IRIS[int(cut.w + 0.5)];
+				tone = tone * (0.55 + 0.9 * smoothstep(0.0022, 0.0055, d)) * (0.8 + 0.4 * sin(atan(g.y, g.x) * 23.0) * smoothstep(0.0015, 0.004, d));
+				tone *= 1.0 - 0.75 * smoothstep(0.0046, 0.0061, d); tone *= smoothstep(0.0024 - px, 0.0024 + px, d);
+				tone *= 1.0 - 0.45 * smoothstep(0.0015, 0.006, e.y);
+				albedo = mix(albedo, tone, ring);
+				float lid = 0.0085 - 0.0135 * mood.z - 0.10 * abs(e.x) * mood.z, in_ = 1.0 - smoothstep(0.9, 1.08, length(e / vec2(0.0158, 0.0088)));
+				float shut = in_ * smoothstep(lid - px, lid + px, e.y) * step(0.02, mood.z);
+				albedo = mix(albedo, skin.rgb * vec3(0.86, 0.76, 0.74), shut);
+				albedo = mix(albedo, vec3(0.02, 0.013, 0.01), in_ * smoothstep(0.0012 + px, 0.0003, abs(e.y - lid)) * step(0.02, mood.z) * 0.9);
+				float glint = smoothstep(0.0013 + px, 0.0007, length(q.yz - vec2(0.0070, sign(q.z) * 0.0315 - 0.0022))) * white * (1.0 - shut);
+				albedo += glint * 0.8; gloss = mix(gloss, 0.15, white * (1.0 - shut)); shine = 0.5;
+			}
+			// Under the hair the skin has its colour; who has none keeps a shadow of it.
+			float line = smoothstep(-0.004, 0.006, q.y - (q.x > 0.02 ? 0.045 + 0.35 * (q.x - 0.03) + 0.016 * smoothstep(0.02, 0.07, q.x) * (1.0 - min(q.z * q.z / 0.0049, 1.0)) : q.x > -0.02 ? 0.03 : -0.045 - 0.3 * (q.x + 0.02)));
+			albedo = mix(albedo, hair.rgb * (0.7 + 0.5 * dice(q.yz * 900.0)), line * look_up(LOOKS + 8, v_row).w);
+		} else if (v_kind == 3) { bare = true; albedo = skin.rgb * vec3(0.98, 0.91, 0.89); }
+		else if (v_kind == 1 || v_kind == 4) {
+			bool coat = v_kind == 4;
+			vec3 dye = coat ? shirt.rgb : legs.rgb;
+			if (mood.x < 0.99 && mood.y < 1.0) { float dull = 0.9; dye = pattern(dye, vec2(0.5 - p.z / 0.42, (1.54 - p.y) / 0.7), coat ? h : fract(h * 3.7), coat ? 6 : 1, dull); }
+			float round_ = atan(p.z, p.x);
+			albedo = dye * (0.84 + 0.16 * sin(round_ * 11.0 + 1.57) * smoothstep(1.0, 0.7, p.y));
+			if (coat) albedo *= 1.0 - 0.7 * hump(p.z + 0.012, 0.0022) * step(0.0, p.x) - 0.6 * hump(p.z, 0.0022) * step(p.x, 0.0);
+			albedo *= 1.0 - 0.4 * hump(p.y - (coat ? 0.485 : 0.515), 0.002);
+			thread = 1.0;
+		} else {
+			// Neck of the shirt: a ring that dips in front.
+			float ring = p.y > 1.40 ? 0.069 + 0.010 * smoothstep(-0.05, 0.02, p.x) - length(p.xz + vec2(0.024, 0.0)) : -1.0, vee = p.x > 0.0 && out_ < 0.062 ? (p.y - (1.462 - cut.z * (1.0 - min(out_ / 0.062, 1.0)))) * 0.6 : -1.0, collar = max(min(ring, p.y - mix(1.482, 1.44, smoothstep(-0.05, 0.03, p.x))), vee);
+			bool sleeve = v_part.x > 0.5;
+			if (sleeve) {
+				if (reach > hair.w) { bare = true; albedo = skin.rgb; }
+				else {
+					vec3 dye = shirt.rgb;
+					if (mood.y < 1.0 && top != 0) dye = pattern(dye, vec2(turn * 1.1, 0.2 + reach * 1.4), h, top, gloss);
+					else if (mood.y < 1.0) dye = pattern(dye, vec2(turn * 1.1, 0.13 + reach), h, top, gloss);
+					albedo = mix(arm.rgb, arm.rgb * dye, arm.a);
+					albedo *= 1.0 - 0.55 * hump(reach - hair.w + 0.006, 0.0025) - 0.3 * smoothstep(hair.w - 0.004, hair.w, reach);
+					thread = 1.0;
+				}
+			} else if (collar > 0.0) { bare = true; albedo = skin.rgb * (1.0 - 0.35 * smoothstep(0.012, 0.0, collar)); }
+			else if (p.y > cut.y) {
+				vec3 dye = shirt.rgb;
+				if (mood.y < 1.0) dye = pattern(dye, tu, h, top, gloss);
+				albedo = mix(torso.rgb, torso.rgb * dye, torso.a);
+				if (top != 1 && top != 6 && top != 2) albedo *= 1.0 - 0.35 * step(-0.013, collar) * (0.6 + 0.4 * sin(atan(p.z, p.x + 0.022) * 90.0)) - 0.4 * hump(collar + 0.014, 0.0015);
+				albedo *= 1.0 - 0.45 * smoothstep(cut.y + 0.006, cut.y, p.y);
+				// On the back a cross, or the bar with the word.
+				vec4 badge = look_up(LOOKS + 10, v_row);
+				if (badge.w > 0.5 && p.x < 0.0) {
+					vec2 b = abs(vec2(p.z, p.y - 1.33));
+					bool on_ = badge.w < 1.5 ? (max(b.x, b.y) < 0.075 && min(b.x, b.y) < 0.025) : (b.x < 0.115 && b.y < 0.028 && !(b.x < 0.095 && b.y < 0.014 && fract(p.z * 42.0) > 0.3 && dice(vec2(p.z * 42.0, 3.0 + step(0.0, p.y - 1.33))) > 0.25));
+					if (on_) { albedo = badge.rgb; gloss = 0.5; }
+				}
+				thread = 1.0;
+			} else if (p.y < shoe.w && p.y > -0.1) {
+				// Shoes: a sole, laces, a toecap.
+				float white = step(0.35, max(shoe.r, shoe.g)), ankle = p.x;
+				albedo = shoe.rgb; gloss = shoe.w > 0.13 ? 0.45 : 0.6; shine = 0.4;
+				albedo *= 1.0 - 0.55 * hump(p.y - 0.021, 0.0022);
+				if (p.y < 0.020) albedo = shoe.w > 0.13 ? vec3(0.02) : mix(vec3(0.55, 0.53, 0.50), vec3(0.03), step(shoe.r + shoe.g, 0.12) * (1.0 - white));
+				float f = out_ - 0.092 - 0.3 * max(p.x - 0.02, 0.0) * 0.06;
+				if (p.x > 0.025 && p.x < 0.095 && abs(f) < 0.017 && v_out.y > 0.35) albedo = mix(albedo * 0.6, mix(vec3(0.75), vec3(0.06), white), smoothstep(0.3, 0.6, abs(fract(p.x * 75.0 + f * 9.0 * sign(f)) - 0.5) * 2.0));
+				albedo *= 1.0 - 0.4 * hump(p.x - 0.115 - 1.8 * f * f * 9.0, 0.0016) * step(0.02, p.y);
+			} else if (p.y < cut.x) { bare = true; albedo = skin.rgb * (legs.w > 7.5 ? 0.8 : 1.0); }
+			else {
+				vec3 dye = legs.rgb;
+				if (mood.y < 1.0 && legs.w > 1.5 && legs.w < 2.5 && h > 0.5) dye = mix(dye, vec3(0.75), step(abs(p.x + 0.004), 0.008) * step(0.092, out_));        // stripe down the side
+				albedo = mix(leg.rgb, leg.rgb * dye, leg.a);
+				float belt = step(cut.y - 0.0, p.y + 0.045);
+				albedo *= 1.0 - 0.45 * smoothstep(0.02, 0.0, cut.y - p.y);
+				albedo *= 1.0 - 0.5 * hump(p.y - cut.x - 0.008, 0.002);
+				thread = 1.0;
+			}
+			// Bright bands of the services: round the chest, the sleeves and below the knees.
+			vec4 band = look_up(LOOKS + 9, v_row);
+			if (band.w > 0.0 && !bare) {
+				float k = sleeve ? hump(reach - 0.42, 0.017) : p.y > cut.y ? hump(p.y - 1.13, 0.021) : p.y > shoe.w ? hump(p.y - 0.30, 0.021) : 0.0;
+				k = smoothstep(0.32, 0.40, k); albedo = mix(albedo, k > 0.0 ? mix(band.rgb, vec3(0.72, 0.74, 0.75), smoothstep(0.62, 0.72, sleeve ? hump(reach - 0.42, 0.017) : p.y > cut.y ? hump(p.y - 1.13, 0.021) : hump(p.y - 0.30, 0.021))) : albedo, k);
+				gloss = mix(gloss, 0.35, k);
+			}
+		}
+		if (thread > 0.0) albedo *= 0.94 + 0.12 * dice(vec2(p.x + p.z * 1.3, p.y + p.z * 0.3) * 420.0);
+		if (bare && v_kind != 2) { albedo *= 0.96 + 0.08 * dice(p.yz * 300.0 + p.x * 90.0); gloss = 0.6; }
+		else if (v_kind == 2 && gloss > 0.5) gloss = 0.58;
+		if (mood.x > 0.0) {
+			float ash = dice(vec2(p.x + p.z, p.y) * 60.0);
+			albedo = mix(albedo, vec3(0.009, 0.008, 0.0075) * (0.6 + 1.6 * ash * ash), clamp(mood.x * 1.5 - 0.5 * ash, 0.0, 1.0));
+		}
+		ALBEDO = to_output(albedo * mix(1.0, v_part.y, 0.45));
+		ROUGHNESS = gloss; SPECULAR = shine;
+		vec3 n = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz), sky = light_in(n, at) * v_part.y;
+		// Light that goes under the skin comes out red around the edges.
+		if (bare && mood.x < 0.5) sky *= vec3(1.10, 0.99, 0.96);
+		SKY_LIGHT(sky); EMISSION = to_output(albedo * sky * SKY_PART);
+	}
+}

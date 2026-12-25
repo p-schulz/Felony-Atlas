@@ -53,14 +53,14 @@ func update(dt: float) -> void:
 	visible = not Game.world.semantic
 	if p.mode != PlayerBody.FOOT: _near = {}
 	if _near.is_empty(): _told = ""
-	elif _told != _near.id: _told = _near.id; Bus.note.emit("%s · %s" % [_near.name, Lang.t("Enter: photograph") if Game.touch else Lang.t("Y: photograph") if Game.pad_active else Lang.t("E: photograph")])
+	elif _told != _near.id: _told = _near.id; Bus.note.emit("%s · %s" % [_near.name, Lang.t("Enter: photograph") if Game.touch else Lang.t("%s: photograph") % (Keys.pad(JOY_BUTTON_Y) if Game.pad_active else Keys.label("use"))])
 ## use() with nothing else at hand.
 func use() -> bool:
 	if _near.is_empty() or Game.player.mode != PlayerBody.FOOT: return false
 	var p := Game.player
 	p.yaw = Vector2(_near.x - p.x, _near.y - p.y).angle() if Vector2(_near.x - p.x, _near.y - p.y).length() > 0.5 else p.yaw
 	if _flash == null: _flash = OmniLight3D.new(); _flash.omni_range = 12.0; add_child(_flash)
-	_flash.position = World.to_godot(p.x, p.y, p.h + 1.7); _flash.light_energy = 11.0; _flash.visible = true
+	_flash.position = World.to_godot(p.x, p.y, p.h + 1.7); _flash.light_energy = 11.0 if Settings.get_value("flashes") else 0.0; _flash.visible = true
 	Game.sound.ui("shutter", -2.0)
 	return taken()
 ## A picture was taken. With the camera of the photo mode it also counts from further off.

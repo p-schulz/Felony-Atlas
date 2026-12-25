@@ -15,7 +15,7 @@ var _day := -1
 var _hour := -1
 
 # ---------- businesses ----------
-static func cost(q: Dictionary) -> int: return [3000, 4500, 7000][hash([q.id, 5]) % 3]
+static func cost(q: Dictionary) -> int: return ([12000, 16000, 22000] if q.kind == "depot" else [9000, 11000, 14000] if q.kind == "office" else [3000, 4500, 7000])[hash([q.id, 5]) % 3]
 static func income(q: Dictionary) -> int: return roundi(cost(q) * PAYS / 10.0) * 10
 func firm(q: Dictionary) -> void:
 	var pl := Game.places

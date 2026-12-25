@@ -1,0 +1,18 @@
+{
+  "port": 8790,
+  "host": "127.0.0.1",
+  "cache": "./cache",
+  "cacheDays": 30,
+  "cacheGB": 20,
+  "behindProxy": true,
+  "mapsPerHour": 30,
+  "searchesPerHour": 120,
+  "contact": "",
+  "overpass": [
+    { "url": "https://overpass-api.de/api/interpreter", "perDay": 100 },
+    { "url": "https://overpass.private.coffee/api/interpreter", "perDay": 100 }
+  ],
+  "nominatim": [
+    { "url": "https://nominatim.openstreetmap.org/search", "perDay": 1000, "gapMs": 1100 }
+  ]
+}

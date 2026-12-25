@@ -1,0 +1,210 @@
+class_name Indoors
+extends Node3D
+## Behind the doors: the ground floors of shops, offices, stations and halls (scripts/world/house.gd).
+## Rooms are made when somebody goes in and are gone when they leave; meanwhile nothing of the city is
+## drawn. They lie under their own door, 46 m deep, so map, height and routes stay what they were.
+
+## Which house belongs to a door; for some it depends on the sign.
+const HOUSES := { "food": "cafe", "medic": "pharmacy", "clothes": "boutique", "guns": "gunshop", "house": "flat", "firm": "bar", "bank": "bank", "station": "precinct", "clinic": "clinic", "office": "office", "depot": "depot" }
+const WORDS := { "MARKET": "market", "24/7": "market", "KIOSK": "market", "FRUIT": "market", "LIQUOR": "market", "LAUNDRY": "works", "GYM": "works" }
+const REACH := 1.5
+
+var door := {}                     # the place whose rooms these are, {}: outside
+var house: House
+var goal := {}                     # what a mission wants from here: { id, guards, faction, guns, taken, foes }
+var _root := Node3D.new()
+var _lights := Rooms.Lights.new()
+var _mat: ShaderMaterial
+var _posts: Array[Dictionary] = []
+var _desk := {}                    # where one is served
+var _clerk: Classic.Unit
+var _folk: Array[Dictionary] = []  # { unit, room, path, wait, v, seat }
+var _loot: Node3D
+var _loot_at := Vector2.ZERO
+var _told := false
+
+func _ready() -> void: add_child(_root); add_child(_lights)
+func on() -> bool: return house != null
+static func kind_of(q: Dictionary) -> String: return WORDS.get(q.get("word", ""), HOUSES.get(q.kind, ""))
+func wants(q: Dictionary) -> bool: return goal.get("id", "") == q.id and not goal.get("taken", false)
+
+# ---------- in and out ----------
+## False: this door leads nowhere, or interiors are off.
+func enter(q: Dictionary) -> bool:
+	var name := kind_of(q)
+	var p := Game.player
+	if on() or name == "" or p.mode != PlayerBody.FOOT or not (Settings.get_value("interiors") or wants(q)): return false
+	door = q
+	house = House.make(name, Vector2(q.x, q.y), float(q.yaw) + PI, hash([q.id, 31]))
+	house.plan.rooms.give(Game.map, 2)
+	if _mat == null: _mat = Rooms.material(); _mat.set_shader_parameter("dim", Vector3(0.075, 0.075, 0.085))
+	_mat.set_shader_parameter("lamp", _light(0.66))
+	house.plan.stand(_root, _mat)
+	_posts = house.posts()
+	_people(); _goal()
+	var at := house.point(1.0, 0.0)
+	p.stand(at.x, at.y, House.DEPTH, house.inward)
+	_told = false
+	_city(true)
+	Game.below.blink()
+	Game.main.snap_camera()
+	Game.sound.play("door_shut", p.x, p.y, p.h + 1.0, -6.0, 0.9)
+	Game.feats.note("inside")
+	return true
+func leave() -> void:
+	if not on(): return
+	var p := Game.player
+	if p.h < Below.EDGE: p.stand(door.x, door.y, door.h, float(door.yaw)); Game.below.blink(); Game.main.snap_camera(); Game.sound.play("door_shut", p.x, p.y, p.h + 1.0, -6.0, 0.8)
+	_close()
+func _close() -> void:
+	if Game.holdup.on(): Game.holdup._end()
+	for g in _folk: Game.classic.others.erase(g.unit)
+	for u: Classic.Unit in goal.get("foes", []): Game.classic.others.erase(u)
+	if _clerk: Game.classic.others.erase(_clerk)
+	_folk.clear(); _clerk = null; _desk = {}; _posts.clear(); _loot = null
+	for c in _root.get_children(): c.queue_free()
+	_lights.off()
+	if Game.map: OsmRooms.new().give(Game.map, 2)
+	house = null; door = {}
+	_city(false)
+func clear() -> void: goal = {}; if on(): _close()
+func _city(hidden: bool) -> void:
+	var w := Game.world
+	if w: w.below = hidden; w.inside = hidden; w.veil(hidden); w.apply_lighting()
+func _light(by: float) -> Vector3: var c := Color(str(house.data.light)).srgb_to_linear(); return Vector3(c.r, c.g, c.b) * 1.05 * by
+## Where the player counts as being for the save.
+func surface() -> Vector3: return Vector3(door.x, door.y, door.h)
+
+# ---------- people ----------
+func _goal() -> void:
+	if not wants(door): return
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash([door.id, 7])
+	# As far from the door as there is a room.
+	var best := 0
+	for i in house.rooms.size(): if house.rooms[i].at.distance_to(house.at) > house.rooms[best].at.distance_to(house.at): best = i
+	_loot_at = house.spot(best, rng)
+	if _loot_at == Vector2.INF: _loot_at = house.spot(0, rng)
+	_loot = MeshInstance3D.new()
+	_loot.mesh = Rooms.mesh_of("loot"); _loot.material_override = _mat; _loot.scale = Vector3.ONE * house.k
+	_loot.position = World.to_godot(_loot_at.x, _loot_at.y, House.DEPTH); _root.add_child(_loot)
+	_root.add_child(_ring(_loot_at, Color("ffd040")))
+	goal.foes = [] as Array[Classic.Unit]
+	var color: int = ("0x" + str(Game.story.data.factions[goal.get("faction", "nightshift")].color)).hex_to_int()
+	for i in int(goal.get("guards", 0)):
+		var at := house.spot(best if i % 2 == 0 else randi() % house.rooms.size())
+		# Not at the door. In a small place as far from it as it goes.
+		for tries in 12:
+			var other := house.spot(best if tries % 2 == 0 else randi() % house.rooms.size())
+			if at != Vector2.INF and at.distance_to(house.at) > 5.0 * house.k: break
+			if other != Vector2.INF and (at == Vector2.INF or other.distance_to(house.at) > at.distance_to(house.at)): at = other
+		if at == Vector2.INF: continue
+		var guns: Array = goal.get("guns", ["pistol"])
+		goal.foes.append(Game.classic.add_gang(goal.get("faction", "nightshift"), at.x, at.y, House.DEPTH, color, guns[i % guns.size()]))
+func _ring(at: Vector2, c: Color) -> Node3D:
+	var o := MeshInstance3D.new()
+	var t := TorusMesh.new()
+	t.inner_radius = 0.58; t.outer_radius = 0.68; t.rings = 32; t.ring_segments = 4
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(c, 0.9); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.disable_fog = true
+	o.mesh = t; o.material_override = m; o.scale = Vector3(house.k, 0.3 * house.k, house.k); o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	o.position = World.to_godot(at.x, at.y, House.DEPTH + 0.05)
+	return o
+func _people() -> void:
+	_desk = house.desk()
+	if _desk:
+		_root.add_child(_ring(_desk.serve, Game.hex(Places.KINDS[door.kind].color)))
+		if _desk.staff != Vector2.INF and door.kind != "house":
+			_clerk = _person(_desk.staff, float(_desk.yaw))
+			if _desk.desk: _clerk.officer.state = 3
+	var jail: bool = goal.get("guards", 0) > 0 and wants(door)       # those who work here have gone home
+	if jail: return
+	for q in _posts:
+		if q.at == _desk.get("at", Vector2.INF) or not q.desk or randf() < 0.45: continue
+		_folk.append({ "unit": _person(q.staff, float(q.yaw), true), "room": q.room, "path": PackedVector2Array(), "wait": 0.0, "v": 1.2, "seat": true })
+	for i in int(house.data.guests):
+		var r := 0 if randf() < 0.6 else randi() % house.rooms.size()
+		var at := house.spot(r)
+		if at == Vector2.INF: continue
+		_folk.append({ "unit": _person(at, randf() * TAU, r != 0), "room": r, "path": PackedVector2Array(), "wait": randf_range(0.0, 8.0), "v": randf_range(0.9, 1.3), "seat": false })
+	for g in _folk: if g.seat: g.unit.officer.state = 3
+func _person(at: Vector2, yaw: float, staff := false) -> Classic.Unit:
+	var u := Game.witness.person(null, Vector3(at.x, at.y, House.DEPTH), yaw)
+	if house.data.get("uniform", false) and (staff or at == _desk.get("staff", Vector2.INF)): u.officer.shirt_hex = 0x22345e
+	return u
+## The one behind the counter, for a robbery; from then on they are its business.
+func give_clerk() -> Classic.Unit: var u := _clerk; _clerk = null; return u
+## And back again, with nerves.
+func take(u: Classic.Unit) -> void: u.officer.aim = 0; _folk.append({ "unit": u, "room": 0, "path": PackedVector2Array(), "wait": 2.0, "v": 4.2, "seat": false })
+func _walk(dt: float) -> void:
+	var p := Game.player
+	var me := Vector2(p.x, p.y)
+	var fled: bool = Game.classic.fired < 0.4
+	for g in _folk.duplicate():
+		var u: Classic.Unit = g.unit
+		if u not in Game.classic.others: _folk.erase(g); continue
+		var o := u.officer
+		var at := Vector2(o.x, o.y)
+		if fled and g.v < 4.0:
+			g.v = 4.4; g.seat = false; g.wait = 0.0; g.path = PackedVector2Array()
+		if g.seat: continue
+		if g.path.is_empty():
+			o.state = 1; g.wait -= dt
+			if g.wait > 0.0: continue
+			g.wait = randf_range(3.0, 14.0) if g.v < 4.0 else randf_range(0.5, 2.0)
+			var to := Vector2.INF
+			for i in 6 if g.v > 4.0 else 1:
+				var q := house.spot(g.room if randf() < 0.75 and g.v < 4.0 else randi() % house.rooms.size())
+				if q != Vector2.INF and (to == Vector2.INF or q.distance_to(me) > to.distance_to(me)): to = q
+			if to != Vector2.INF: g.path = house.path(at, to)
+			continue
+		var next: Vector2 = g.path[0]
+		var d := at.distance_to(next)
+		if d < 0.12: g.path.remove_at(0); continue
+		var dir := (next - at).angle()
+		var m: float = minf(d, g.v * house.k * dt)
+		if g.v < 4.0 and (at + Vector2.from_angle(dir) * 0.5).distance_to(me) < 0.6 * house.k: o.state = 1; continue
+		o.state = 0; o.pace = clampf((g.v - 2.0) / 2.5, 0.0, 1.0); o.gait += m * 4.4 / house.k
+		o.place(o.x + cos(dir) * m, o.y + sin(dir) * m, House.DEPTH, lerp_angle(o.yaw, dir, minf(1.0, dt * 9.0)))
+	if _clerk:
+		if _clerk not in Game.classic.others: _clerk = null
+		elif not _desk.desk: var o := _clerk.officer; o.state = 1; o.place(o.x, o.y, o.h, lerp_angle(o.yaw, (me - Vector2(o.x, o.y)).angle() if me.distance_to(Vector2(o.x, o.y)) < 5.0 else float(_desk.yaw), minf(1.0, dt * 5.0)))
+
+# ---------- frame ----------
+## What the button does here: "desk", "door" or "".
+func near() -> String:
+	if not on(): return ""
+	var me := Vector2(Game.player.x, Game.player.y)
+	if _desk and me.distance_to(_desk.serve) < REACH * maxf(0.7, house.k): return "desk"
+	return "door" if me.distance_to(house.at) < REACH * maxf(0.7, house.k) else ""
+func use() -> bool:
+	match near():
+		"desk": serve()
+		"door": leave()
+		_: Bus.note.emit(Lang.t("Nothing here. The way out has a green sign."))
+	return true
+func serve() -> void:
+	if Game.holdup.on(): return
+	var q := door.duplicate()
+	q.x = _desk.serve.x; q.y = _desk.serve.y; q.h = House.DEPTH; q.yaw = _desk.yaw
+	if Game.holdup.closed(q): Bus.note.emit(Lang.t("Closed. They remember you.")); return
+	if _clerk == null and door.kind in Holdup.CASH and not Game.trade.firms.has(door.id):
+		Game.places._at = q
+		Game.places._ask(Game.places.title(door), [[Lang.t("Empty the till"), func() -> void: Game.holdup.start(q, true)]] as Array[Array], Lang.t("Nobody at the counter."))
+		return
+	Game.places.counter(q)
+func update(dt: float) -> void:
+	if not on(): return
+	var p := Game.player
+	if p.h > Below.EDGE or p.mode != PlayerBody.FOOT: _close(); return
+	# Out is through the door, as in.
+	var o := (Vector2(p.x, p.y) - house.at).rotated(-house.inward)
+	if o.x < -0.08 and not Game.tumble.active and not Game.classic.frozen(): leave(); return
+	_lights.step(dt, house.plan.lamps, Color(str(house.data.light)), 0.95 if Game.world.lights.full else 1.35)
+	_walk(dt)
+	if _loot and Vector2(p.x, p.y).distance_to(_loot_at) < 1.1 * maxf(0.7, house.k):
+		goal.taken = true; _loot.queue_free(); _loot = null
+		Game.sound.play("pickup", p.x, p.y, p.h + 1.0, -4.0)
+	if not _told and near() == "desk":
+		_told = true
+		Bus.note.emit("%s · %s" % [Game.places.title(door), Lang.t("press %s") % (Keys.pad(JOY_BUTTON_Y) if Game.pad_active else Keys.label("use")) if not Game.touch else Lang.t("Enter")])

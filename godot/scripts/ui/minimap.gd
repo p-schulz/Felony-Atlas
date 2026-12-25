@@ -38,7 +38,12 @@ func _draw() -> void:
 		draw_colored_polygon(poly, Color.WHITE, uv, Game.world.minimap)
 	if Game.below.on() or Game.tunnels.on:
 		draw_circle(c, R, Color(0.03, 0.03, 0.04, 0.78 if Game.below.on() else 0.5))
-		for l in Game.below.lines if Game.below.on() else Game.tunnels.lines:
+		if Game.indoors.on():
+			for r: Rooms.Room in Game.indoors.house.rooms:
+				var e := PackedVector2Array()
+				for q in r.corners(): e.append(c + (Vector2(q.x - p.x, p.y - q.y) * s).rotated(turn))
+				if Array(e).all(func(q: Vector2) -> bool: return q.distance_to(c) < R - 2.0): draw_colored_polygon(e, Color("7d97b8"))
+		else: for l in Game.below.lines if Game.below.on() else Game.tunnels.lines:
 			for i in l.size() - 1:
 				var a := (Vector2(l[i].x - p.x, p.y - l[i].y) * s).rotated(turn)
 				var b := (Vector2(l[i + 1].x - p.x, p.y - l[i + 1].y) * s).rotated(turn)
@@ -63,7 +68,7 @@ func _draw() -> void:
 	var dot := func(x: float, y: float, col: Color, r: float) -> void:
 		var d := (Vector2(x - p.x, p.y - y) * s).rotated(turn)
 		if d.length() < R - 2: draw_circle(c + d, r, col)
-	var blink := (Time.get_ticks_msec() / 250) % 2 == 1
+	var blink := Settings.blink(2.0)
 	if Game.traffic:
 		for q in Game.traffic.dots(p.x, p.y, 140.0, false): dot.call(q.x, q.y, Color("5aa0ff"), 2.2)
 		for q in Game.traffic.dots(p.x, p.y, 140.0, true): dot.call(q.x, q.y, Color("3ad1c0"), 2.6)
