@@ -307,6 +307,9 @@ bool is_shell(const Tags &t);                   // sites.cpp
 std::deque<Footprint> plan_shells(const Gen &g, const std::function<bool(const Pt &)> &taken);
 double emit_shell(Gen &g, const Footprint &fp, const HeightFn &ground, int &f);
 void dress_scaffold(Gen &g, const StairPlan &plan, const HeightFn &foot, int f);
+struct CarPark { Pt o; V2 e1, e2; double L1 = 0, L2 = 0, w = 5, z0 = 0, lo = 0, H = 0; };      // corner of the way in, along the first ramp, inwards
+bool plan_car_park(const Gen &g, const Footprint &fp, const HeightFn &ground, CarPark &c);      // carpark.cpp
+void emit_car_park(Gen &g, const Footprint &fp, const CarPark &c);
 void emit_gates(Gen &g);                        // after build_rail_graph
 void wrap_scaffold(Gen &g, const Pts &ring, double top, const HeightFn &foot, int f, double id, const std::function<bool(const Pt &)> &free);
 void emit_sites(Gen &g, Places &pl, const HeightFn &surface);

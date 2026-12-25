@@ -28,7 +28,7 @@ func _ready() -> void:
 	main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	main.set_process(false)
-	for t: String in ["live"] if only == "live" else ["packages", "textures", "daylight", "weather", "drive", "small", "start", "enter", "jobs", "combat", "medics", "bumps", "reel", "sandbox", "town", "police", "search", "duty", "beat", "stream", "finds", "tank", "heli", "water", "poles", "props", "bikes", "places", "trade", "rules", "rails", "news", "money", "extras", "streets", "power", "load", "below", "indoors", "tunnels", "santa", "race", "feats", "plants", "fire", "fronts", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "editor", "traffic", "input", "look", "choices", "signs", "works", "size", "ui", "film", "worlds", "sound", "maker"]:
+	for t: String in ["live"] if only == "live" else ["packages", "textures", "daylight", "weather", "drive", "small", "start", "enter", "jobs", "combat", "medics", "bumps", "reel", "sandbox", "town", "sites", "police", "search", "duty", "beat", "stream", "finds", "tank", "heli", "water", "poles", "props", "bikes", "places", "trade", "rules", "rails", "news", "money", "extras", "streets", "power", "load", "below", "indoors", "tunnels", "santa", "race", "feats", "plants", "fire", "fronts", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "editor", "traffic", "input", "look", "choices", "signs", "works", "size", "ui", "film", "worlds", "sound", "maker"]:
 		if only and t not in only.split(",") and t != "start": continue
 		var t0 := Time.get_ticks_msec()
 		var f := failed
@@ -376,6 +376,31 @@ func t_reel() -> void:
 	ok(u in k.others and u.officer.on_feet(), "a hit that is not the last one")
 	k._update_others(0.03); ok(u.officer.is_limp(), "keeps them busy")
 	k.others.erase(u); k._update_reeling(0.03); ok(k.reeling.is_empty(), "nobody left")
+
+## Building sites, level crossings, car parks and the rest of what stands around in a town.
+func t_sites() -> void:
+	await main.world.load_map(MapPackage.find("musterstadt"))
+	main.start({ "seed": 3 })
+	var p := Game.player
+	ok(Game.world.objects.stairs.any(func(q: Dictionary) -> bool: return q.get("kind", "") == "scaffold"), "a scaffold with stairs")
+	# Up the car park, as a driver would.
+	p.stand(221.0, -57.0, 0.0, 0.0); p.enter(Game.new_car("car", 221.0, -57.0, 0.0, -PI / 2, 0xffffff, -78))
+	var go := Intent.new()
+	var top := 0.0
+	for q: Vector2 in [Vector2(221, -80), Vector2(218.5, -86.5), Vector2(210, -88), Vector2(160, -88), Vector2(150, -80), Vector2(156, -77)]:
+		run(20.0, go, func() -> bool:
+			var to := q - pt(p)
+			go.up = p.forward_speed() < 6.0; go.down = p.forward_speed() > 7.5
+			go.steer = clampf(wrapf(to.angle() - p.yaw, -PI, PI) * 2.5, -1.0, 1.0)
+			return to.length() < 3.0)
+		top = maxf(top, p.h)
+	ok(top > 8.0 and p.h > 8.0 and pt(p).distance_to(Vector2(156, -77)) < 4.0, "onto the top deck", [pt(p), p.h])
+	p.exit(true); p.stand(246.0, 90.0, 0.0, 0.0)
+	# The barrier comes down before the train does.
+	var x: Dictionary = Game.crossings._gates[0]
+	ok(run(100.0, null, func() -> bool: return x.shut and x.a == 0.0), "a barrier that shuts", [x.shut, x.a])
+	var far := func() -> bool: return Game.traffic.rail_near(251.0, 100.0, 30.0).any(func(c: CarBody) -> bool: return c.type != "tram")
+	ok(run(15.0, null, far), "and a train")
 
 ## The town for learning: everything its missions send one to is there, and a jeweller can be emptied.
 func t_town() -> void:

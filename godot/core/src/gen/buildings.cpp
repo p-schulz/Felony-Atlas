@@ -720,6 +720,10 @@ void emit_buildings(Gen &g, const HeightFn &ground_at) {
 		if (!fp.part) for (const Pt &c : parts) if (inside_ring(c, fp.outer)) { replaced = true; break; }
 		if (g.o.works && work_kind(*fp.tags)) replaced = true;      // works.cpp and airport.cpp put it up
 		if (g.o.sites && is_shell(*fp.tags)) { if (!replaced) shells.push_back(&fp); replaced = true; }
+		if (CarPark c; g.o.sites && !replaced && plan_car_park(g, fp, ground_at, c)) {
+			emit_car_park(g, fp, c); replaced = true;
+			if (g.stairs) g.stairs->solids.push_back({ fp.outer, c.H, &fp });
+		}
 		if (!replaced) houses.push_back(shape_house(g, fp, ground_at));
 		if (stopped()) return;
 	}
