@@ -67,6 +67,7 @@ measures changed. To use a model of your own, replace the mesh of the same name 
 
 ```bash
 python3 tools/build-models.py
+godot --headless --path godot --script res://tests/pack_lods.gd   # simpler meshes for the distance; also after build-people.py
 python3 tools/paint-people.py      # faces and clothes
 python3 tools/build-liveries.py    # police, ambulances, fire engines by country
 ```

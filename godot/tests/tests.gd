@@ -1178,6 +1178,7 @@ func t_power() -> void:
 			if got: Game.jobs.target(); Game.jobs.fail("x")
 			k.others.clear()
 	Game.jobs.state = "idle"
+	t_marks()
 	ok(Game.story.start(Game.endless.make("clear"), true), "one of them")
 	var lvl := Game.endless.level
 	while Game.jobs.state == "active" and Game.jobs.job.steps.size() > 1: Game.jobs.job.steps.pop_back()
@@ -1661,7 +1662,9 @@ func t_german() -> void:
 	for id: String in Weapons.LIST: want[Weapons.LIST[id].name] = 1
 	for id: String in Weapons.EXTRAS: want[Weapons.EXTRAS[id]] = 1
 	for id: String in Places.KINDS: want[Places.KINDS[id].name] = 1
-	for t: String in Endless.TITLES.values(): want[t] = 1
+	for t: String in Endless.TITLES.values() + Marks.LOOKS.keys() + MissionPages.WAYS.map(func(q: Array) -> String: return q[1]) + MissionPages.GOODS.map(func(q: Array) -> String: return q[1]): want[t] = 1
+	for q: Dictionary in Endless.TRADES.values(): want[q.name] = 1
+	for kind: String in Endless.ASK: for s: Dictionary in Endless.new().make(kind).steps: want[s.label] = 1
 	for v: Array in Endless.ASK.values(): for w: Array in v: for t: String in w: want[t] = 1
 	for v: Dictionary in Custom.TYPES.values(): want[v.name] = 1
 	for t: String in ["Get the case from inside", "Get out", "ANY DOOR", "Bring it in"]: want[t] = 1
@@ -2184,6 +2187,22 @@ func t_choices() -> void:
 	for p: String in Graphics.PRESETS: Graphics.choose(p); ok(Graphics.preset() == p and get_window().msaa_3d == Graphics.PRESETS[p].msaa, "graphics: " + p)
 	ok(main.world.reach > 900.0, "a longer view", main.world.reach)
 	Graphics.choose("high")
+	# Far away: simpler meshes; behind the camera: none.
+	var q := OsmAgentView.new()
+	for n: String in ["body_sedan", "body_sedan@1", "body_sedan@2", "body_sedan@3"]:
+		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = TrafficView.plain_box(); q.attach(n, mm); q.set_meta(n.replace("@", "_"), mm)
+	var set_ := CarSet.new()
+	for i in 4: set_.add(Game.new_car("car", i * 30.0, 0.0, 0.0, 0.0, 0, 0))
+	q.set_eye(Vector3(0, 2, 0), 11.0); q.update(null, 1.0, set_, [], [])
+	var had := range(4).map(func(i: int) -> int: return (q.get_meta("body_sedan" + ("_%d" % i if i else "")) as MultiMesh).visible_instance_count)
+	ok(q.count("body_sedan") == 0 or had == [1, 1, 1, 1], "a level for every distance", had)
+	var all := 0
+	for n: String in OsmAgentView.pool_names(): if n.begins_with("body_"): all += q.count(n)
+	q.set_frustum([Plane(Vector3.LEFT, -45.0)], Vector3.ZERO, 0.0); q.update(null, 1.0, set_, [], [])
+	var left := 0
+	for n: String in OsmAgentView.pool_names(): if n.begins_with("body_"): left += q.count(n)
+	ok(all == 4 and left == 2, "nothing behind the camera", [all, left])
+	Settings.put("objects", 30); ok(is_equal_approx(Settings.object_reach(), 48.0 if Settings.light else 78.0) and Graphics.preset() == "", "things end sooner"); Settings.put("objects", 100)
 	Settings.put("text_size", 200); ok(main.hud._note.get_theme_font_size("font_size") == 28, "large text")
 	Settings.put("text_size", 100)
 	Settings.put("flashes", false); ok(Settings.blink(4.0) == Settings.blink(0.5), "nothing flashes"); Settings.put("flashes", true)
@@ -2528,6 +2547,65 @@ func t_sound() -> void:
 	ok(r._queue.size() >= 4 and r._queue[0] == "level_1", "the police talk when heat rises", r._queue)
 	Game.classic.heat = 0.0
 	r.stop()
+## Contracts: someone in the street, goods, a counter behind a door.
+func t_marks() -> void:
+	var j := Game.jobs
+	var k := Game.classic
+	var a := Game.marks
+	var u := Game.indoors
+	var at := Vector3(Game.player.x, Game.player.y, Game.player.h)
+	Game.endless.level = 0
+	Game.weapons.select("fist")
+	Game.story.start(Game.endless.make("manners"), true)
+	var pay: int = j.job.reward
+	var was := Vector2(a.man.officer.x, a.man.officer.y)
+	for i in 200: a.update(0.1)
+	ok(a.man != null and Vector2(a.man.officer.x, a.man.officer.y).distance_to(was) > 0.5 and not a._runs, "somebody strolls about", was)
+	ok(a.man.officer.shirt_hex == Marks.LOOKS[j.job.steps[0].look] and "{" not in Game.story.target().label, "as described", Game.story.target().label)
+	var money := Game.money
+	for i in 2: k.shot(a.man, at.x, at.y, 0.5)
+	Game.story.update(0.05)
+	ok(j.state == "idle" and Game.money > money + pay, "with fists: the bonus", [money, pay, Game.money])
+	k.heat = 0.0; Game.weapons.select("pistol")
+	Game.story.start(Game.endless.make("manners"), true); money = Game.money; pay = j.job.reward
+	k.shot(a.man, at.x, at.y, 0.9); Game.story.update(0.05)
+	ok(j.state == "idle" and Game.money == money + pay, "with a gun: none", [money, pay, Game.money])
+	Game.story.start(Game.endless.make("smash"), true)
+	var n := a.wares.size()
+	ok(n == int(j.job.steps[0].n) and Game.boxes_near(a.wares[0].x, a.wares[0].y, 1.0, null).has(a.wares[0].box), "goods in the street", n)
+	a.strike(a.wares[0], 20.0); ok(a.wares.size() == n, "it takes more than one blow")
+	var far := a.wares.back() as Marks.Ware
+	k.blast(far.x, far.y, far.h, 5.0, 300.0, null)
+	ok(a.wares.size() < n, "or one explosion")
+	while a.wares: a.strike(a.wares[0], 500.0)
+	Game.story.update(0.05)
+	ok(j.job.i == 1, "all of it broken"); j.fail("x"); k.heat = 0.0
+	var enter := func() -> bool:
+		Game.player.stand(j.job.steps[j.job.i].x, j.job.steps[j.job.i].y, j.job.steps[j.job.i].h, 0.0); Game.places.update()
+		return u.enter(Game.places.list.filter(func(q: Dictionary) -> bool: return q.id == u.goal.id)[0])
+	Game.story.start(Game.endless.make("raid"), true)
+	ok(enter.call() and a.wares.size() == int(j.job.steps[0].n), "goods behind a door", a.wares.size())
+	a.strike(a.wares[0], 500.0); u.update(0.05); u.leave()
+	ok(enter.call() and a.wares.size() == int(j.job.steps[0].n) - 1, "what is broken stays broken", a.wares.size())
+	while a.wares: a.strike(a.wares[0], 500.0)
+	u.update(0.05); ok(u.goal.taken, "none left"); u.leave(); Game.story.update(0.05)
+	ok(j.state == "idle", "out, and done"); k.heat = 0.0
+	Game.story.start(Game.endless.make("visit"), true)
+	ok(enter.call() and a.man != null and a.man.officer.h < Below.EDGE, "somebody behind a door")
+	k.shot(a.man, at.x, at.y, 1.0); u.update(0.05); u.leave(); Game.story.update(0.05)
+	ok(j.job.i == 1, "and no more"); j.fail("x"); k.heat = 0.0
+	Game.story.start(Game.endless.make("parcels"), true)
+	ok(enter.call() and j.job.limit < 1000.0, "a parcel", j.job.limit)
+	Game.player.stand(u._loot_at.x, u._loot_at.y, House.DEPTH, 0.0); u.update(0.05); Game.story.update(0.05)
+	ok(j.job.i == 1, "on the counter"); u.leave(); j.fail("x")
+	j.near_booth(1.0)
+	j.state = "ringing"; Game.story._work()
+	ok(Game.story.asking.options.size() == Endless.TRADES.size(), "four kinds of work", Game.story.asking); Game.story.asking = {}; j.state = "idle"
+	var m := Custom.fresh()
+	for t: String in ["hit", "smash", "hand_in"]: m.steps.append(Custom.step(t))
+	var back := Custom.parse(Custom.text(m))
+	ok(back.steps.size() == 4 and back.steps[1].way == "any" and back.steps[2].what == "crates" and not back.steps[2].inside, "the editor has them", back.steps)
+	a.clear(); k.others.clear(); k.heat = 0.0; Game.player.stand(at.x, at.y, at.z, 0.0)
 func t_maker() -> void:
 	var net := FakeNet.new()
 	add_child(net)

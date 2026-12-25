@@ -269,7 +269,9 @@ func _graphics_rows() -> Array[Dictionary]:
 		_choice("ANTIALIASING", "msaa", [[0, "OFF"], [1, "2 X"], [2, "4 X"], [3, "8 X"]]),
 		_switch("SHOW FRAME RATE", "show_fps"),
 		_head("CITY"),
-		_choice("VIEW DISTANCE", "view", Settings.CHOICES.view.map(func(n: int) -> Array: return [n, "%d M" % roundi((4.5 if Settings.light else 9.0) * n)]), "HOW FAR AWAY STREETS ARE STILL THERE"),
+		_choice("DRAW DISTANCE", "view", Settings.CHOICES.view.map(func(n: int) -> Array: return [n, "%d M" % roundi((4.5 if Settings.light else 9.0) * n)]), "HOW FAR AWAY STREETS AND HOUSES ARE STILL THERE"),
+		_choice("TRAFFIC AND THINGS", "objects", Settings.CHOICES.objects.map(func(n: int) -> Array: return [n, "%d M" % roundi((1.6 if Settings.light else 2.6) * n)]), "HOW FAR AWAY CARS, PEOPLE, BUSHES, LAMPS AND BENCHES ARE DRAWN. SAVES MOST IN A TILTED VIEW"),
+		_choice("LEVEL OF DETAIL", "detail", [["low", "LOW"], ["medium", "MEDIUM"], ["high", "HIGH"], ["ultra", "ULTRA"]], "HOW SOON THEY ARE DRAWN WITH FEWER TRIANGLES. LOW: FASTER, SIMPLER FROM CLOSE BY"),
 		_switch("SHADOWS", "shadows"), _switch("SHADOWS OF TRAFFIC", "traffic_shadows", "OFF: ONLY YOUR OWN CAR CASTS A REAL ONE, THE OTHERS A SOFT SPOT. FASTER"), _choice("SHADOW DETAIL", "shadow_size", [[2048, "COARSE"], [4096, "FINE"], [8192, "FINEST"]]),
 		_choice("TEXTURES", "textures", [["fine", "FINE"], ["plain", "PLAIN"]], "FINE: RELIEF AND FULL SIZE, TAKES MORE GRAPHICS MEMORY")])
 	if plus: r.append_array([_choice("LAMPS", "lighting", [["full", "ALL REAL"], ["near", "NEAREST"]], "NEAREST: FASTER, LIGHT FURTHER AWAY IS PAINTED"), _switch("REFLECTIONS", "mirrors", "LAMPS AND SIGNS IN WET STREETS. DESKTOP ONLY"), _switch("SOFT CORNERS", "contact", "DARKER WHERE THINGS MEET. DESKTOP ONLY")])

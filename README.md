@@ -217,8 +217,12 @@ Sorted, because the old list wasn't.
 - **Turf.** They share the real districts. Be nice and they wave. Be yourself and they shoot.
 - **Gang wars.** Streets change owners. Also yours, while you're away buying a sandwich.
 - **A crew.** Two people who shoot at what you shoot at. They want to be paid.
-- **A mission editor.** In the main menu. Twelve kinds of steps, your own dialogue, on any map. Missions are small files, so you can send them to people. Sorry, people.
-- **Missions that don't end.** The phone keeps ringing. Forever. Sounds like a job. Some lead indoors, to a case in the furthest room. It's always the furthest room.
+- **A mission editor.** In the main menu. Fifteen kinds of steps, your own dialogue, on any map. Missions are small files, so you can send them to people. Sorry, people.
+- **Missions that don't end.** The phone keeps ringing. Forever. Sounds like a job. Pick a trade:
+  - **Contracts.** A name, a jacket colour, a street. Quiet pays extra. Sometimes they sit in an office, in the furthest room. It's always the furthest room.
+  - **Beatings.** Fists or a bat only. The client wants his money back, not a funeral.
+  - **Wrecking.** Crates, slot machines, printing presses, barrels. One of these explodes, guess.
+  - **Carrying.** Into a building, out of it, across town, into the next one. Onto the counter, not the doorstep.
 
 #### People and street life
 
@@ -269,7 +273,7 @@ Sorted, because the old list wasn't.
 - **Roads too narrow?** Shrink all cars and people to as little as half their size. The houses add floors to match. We don't judge.
 - **Keyboard, mouse, gamepad, touch.** The whole game, menus included. Gamepads on Android too, so your handheld may finally have a purpose.
 - **Change every key.** Keyboard, mouse, gamepad. The game will call the key by its new name and never mention the old one again.
-- **Graphics from toaster to space heater.** Four presets, resolution, view distance, frame limit, the usual suspects.
+- **Graphics from toaster to space heater.** Four presets, resolution, draw distance, level of detail, frame limit, the usual suspects.
 - **Bigger text, bigger interface, no flashing lights, no shaking.** For eyes with opinions.
 - **15 cities in the box.** Amsterdam to Zurich. Built in seconds, no internet needed.
 - **English and German.** Es gibt keine Ausrede.

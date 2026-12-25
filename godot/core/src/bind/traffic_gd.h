@@ -77,6 +77,9 @@ public:
 	// people: the texture with everyone's bones (shaders/person.gdshaderinc), filled by update().
 	void set_people(const godot::Ref<godot::ImageTexture> &t) { people = t; }
 	void set_eye(const godot::Vector3 &at, double fine) { v.eye = { at.x, -at.z, at.y }; v.fine = fine; }
+	// The planes of Camera3D.get_frustum() without the far one, or none: everything around is drawn. shade: how the
+	// shadow of 1 m falls (axes of the engine); slack: m around the picture that are drawn as well.
+	void set_frustum(const godot::TypedArray<godot::Plane> &planes, const godot::Vector3 &shade, double slack);
 	void set_cold(bool on) { v.cold = on; }
 	// The player's right fist and where what it holds points to, from their feet, in the axes of the engine.
 	godot::Array grip() const { godot::Array a; for (const V3 &q : v.grip) a.push_back(godot::Vector3(float(q.x), float(q.z), float(-q.y))); return a; }
@@ -110,6 +113,8 @@ private:
 	int cap[AgentView::POOLS] = {};
 	godot::Ref<godot::MultiMesh> cast[AgentView::CASTERS];
 	int cast_cap[AgentView::CASTERS] = {};
+	godot::Ref<godot::MultiMesh> more[AgentView::LEVELS - 1][AgentView::POOLS];
+	int more_cap[AgentView::LEVELS - 1][AgentView::POOLS] = {};
 	static void give(const AgentView::Buffer &from, const godot::Ref<godot::MultiMesh> &to, int &room);
 	struct Limp { Person p; Ragdoll r; };
 	struct Shot { double t = 0; godot::Vector3 at; std::vector<Body> cars; std::vector<Person> people; std::vector<Limp> limp; };

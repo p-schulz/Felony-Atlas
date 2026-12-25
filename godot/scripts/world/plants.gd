@@ -64,8 +64,8 @@ func build(trees: Array, shrubs: PackedFloat32Array, planters := PackedFloat32Ar
 		o.multimesh = _instances(_pot(key.z == 1), list, at, 0.0)
 		o.material_override = _pots
 		o.position = at
-		o.visibility_range_end = 2.0 * NEAR
 		add_child(o)
+		_ranges.append([o, 2])
 ## A box or a bowl without a bottom: outside, rim, inside, soil (COLOR.r 1). 1 m from the middle to a side.
 func _pot(bowl: bool) -> ArrayMesh:
 	const HIGH := 0.42
@@ -107,7 +107,7 @@ func _instances(mesh: Mesh, list: Array, at: Vector3, kind: float) -> MultiMesh:
 func plant(blocks: Dictionary) -> void:
 	_drawn.clear()
 	for c in get_children(): c.queue_free(); remove_child(c)
-	var near := NEAR * (0.6 if Settings.light else 1.0)
+	_ranges.clear()
 	for key: Vector4i in blocks:
 		var list: Array = blocks[key]
 		var at := Vector3((key.x + 0.5) * BLOCK, 0.0, -(key.y + 0.5) * BLOCK)
@@ -117,9 +117,18 @@ func plant(blocks: Dictionary) -> void:
 			o.multimesh = _instances(_mesh(key.z, key.w, far == 1), list, at, key.z / 16.0)
 			o.material_override = material
 			o.position = at
-			if far: o.visibility_range_begin = near
-			else: o.visibility_range_end = near
+			_ranges.append([o, far])
 			add_child(o); _drawn[key].append(o.multimesh)
+## DRAW DISTANCE and LEVEL OF DETAIL in the options. reach: m to which there are streets.
+var _ranges: Array[Array] = []     # [node, 0 all leaves, 1 simpler, 2 a planter]
+var _reach := 900.0
+func set_ranges(reach := _reach) -> void:
+	_reach = reach
+	var near := NEAR * (0.6 if Settings.light else 1.0) * Settings.detail_scale()
+	for q in _ranges:
+		var o: MultiMeshInstance3D = q[0]
+		o.visibility_range_begin = near if q[1] == 1 else 0.0
+		o.visibility_range_end = near if q[1] == 0 else maxf(near + BLOCK, reach) if q[1] == 1 else minf(Settings.object_reach(), 2.0 * NEAR)
 func _add(blocks: Dictionary, x: float, y: float, h: float, tall: float, r: float, kind: int) -> Vector4i:
 	var n := _hash(x * 3.1, y * 1.7)
 	var key := Vector4i(floori(x / BLOCK), floori(y / BLOCK), kind, int(n * 97.0) % SHAPES)

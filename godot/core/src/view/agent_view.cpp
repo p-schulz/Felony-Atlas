@@ -60,7 +60,7 @@ const char *const AgentView::POOL_NAMES[POOLS] = { "paint", "glass", "dark", "wh
 	"hair_crop", "hair_parted", "hair_long", "hair_bob", "hair_bun", "hair_tail", "hair_curls", "beard", "hat_beanie", "hat_cap", "hat_felt", "hat_peaked", "helmet", "hood", "collar", "backpack", "ball", "bag", "umbrella", "lamp",
 	"beam", "glare", "glow", "shadow", "sig_pole", "sig_head" };
 
-void AgentView::begin() { for (int p = 0; p < P_SIG_POLE; p++) pools[p].data.clear(); for (Buffer &b : cast) b.data.clear(); casting = false; rows.clear(); lit.clear(); lights.clear(); frame++; }
+void AgentView::begin() { for (int p = 0; p < P_SIG_POLE; p++) pools[p].data.clear(); for (auto &l : more) for (Buffer &b : l) b.data.clear(); for (Buffer &b : cast) b.data.clear(); casting = false; rows.clear(); lit.clear(); lights.clear(); frame++; }
 // How a vehicle moves, told by where it is: wheels turn and steer, the body dips under the brakes and
 // leans out of the curve on its springs.
 const AgentView::Motion &AgentView::follow(const Body &v, double x, double y, double yaw, double base) {
@@ -133,8 +133,19 @@ void AgentView::blend(const Person &p, double x, double y, double yaw, Skeleton 
 	if (dip > 0.002) for (int i = 0; i < 2; i++) { V3 f = s.at[FOOT_L + i]; s.at[KNEE_L + i] = bend(s.at[HIP_L + i], f, 0.43, 0.43, { 1, i ? -0.25 : 0.25, 0 }); }
 }
 bool AgentView::near(double x, double y, double pad) const { return cull_r <= 0 || sq(x - cull_x) + sq(y - cull_y) <= sq(cull_r + pad); }
+// Something with its feet at h, so tall: in the picture, or its shadow is.
+bool AgentView::seen(double x, double y, double h, double tall, double pad) const {
+	const double r = pad + slack, up = h + tall / 2, X = x + shade.x * tall, Y = up + shade.z * tall, Z = -y - shade.y * tall;
+	for (const auto &q : frustum) if (q[0] * x + q[1] * up - q[2] * y > q[3] + r && q[0] * X + q[1] * Y + q[2] * Z > q[3] + r) return false;
+	return true;
+}
+int AgentView::level_at(double x, double y, double h) const {
+	const double d2 = sq(x - eye.x) + sq(y - eye.y) + sq(h - eye.z), f2 = sq(fine * std::max(0.3, size));
+	return d2 < f2 ? 0 : d2 < f2 * 9 ? 1 : d2 < f2 * 64 ? 2 : 3;
+}
 void AgentView::push(Pool p, const Mat34 &m, const float *c, float a, const float *custom) {
-	auto &d = pools[p].data;
+	const int l = std::min(level, levels[p]);
+	auto &d = (l ? more[l - 1] : pools)[p].data;
 	const size_t at = d.size();
 	d.resize(at + STRIDE);
 	float *o = &d[at];
@@ -146,6 +157,10 @@ void AgentView::push(Pool p, const Mat34 &m, const float *c, float a, const floa
 
 void AgentView::vehicle(const Body &body, double alpha) {
 	casting = casters == 1 && &body == own;
+	// The lamps of a car that is not in the picture may still shine into it.
+	const bool shines = (night > 0.15 && !body.lights_off && !body.wreck) || body.siren;
+	if (&body != own && !seen(body.x, body.y, body.h, body.H, body.L / 2 + 1 + (shines ? 40 : 0))) return;
+	level = &body == own ? 0 : level_at(body.x, body.y, body.h + 0.7);
 	if (body.type == VType::Trailer || body.type == VType::Caravan) return;      // scripts/game/trailers.gd
 	const bool sleigh = body.type == VType::Heli && body.service == 9;          // scripts/game/magic.gd
 	if ((body.type == VType::Heli && !sleigh) || !near(body.x, body.y, body.L)) return;      // helicopters: scripts/game/helis.gd
@@ -314,7 +329,7 @@ void AgentView::mounted(const Person &p, const Mat34 &base, double k) {
 }
 void AgentView::person(const Person &p, double alpha, double ox, double oy) {
 	casting = false;
-	if (!near(p.x, p.y, 0)) return;
+	if (!near(p.x, p.y, 0) || (p.id != -1 && !seen(p.x + ox, p.y + oy, p.h, 1.9 * p.size, 1.2))) return;
 	if (p.ride == 3) {
 		Body b;
 		b.type = VType::Scooter; b.id = -2000000 - (p.id & 1023); b.color = scooter_colour(p.id);
@@ -350,7 +365,7 @@ void AgentView::person(const Person &p, double alpha, double ox, double oy) {
 }
 void AgentView::limp(const Person &p, const Ragdoll &r) {
 	const V3 mid = r.centre();
-	if (!near(mid.x, mid.y, 1)) return;
+	if (!near(mid.x, mid.y, 1) || (p.id != -1 && !seen(mid.x, mid.y, mid.z - 0.5, 1, 1.5))) return;
 	const V3 sole[2] = { (r.at[KNEE_L] - r.at[FOOT_L]).unit(), (r.at[KNEE_R] - r.at[FOOT_R]).unit() };
 	Skeleton q;
 	q.toe[0] = q.toe[1] = 0.1;
@@ -501,12 +516,14 @@ void AgentView::dress(const Person &p, const V3 *at, const V3 *sole, const V3 &f
 	four(10, hex(out ? out->badge : 0), out && !fireman && out->badge ? (medical ? 1 : 2) : 0);
 	const int row = int(rows.size() / (ROW * 4));
 	rows.insert(rows.end(), bone, bone + ROW * 4);
-	const V3 to_eye = eye - (sh - V3{ 0, 0, 0.3 });
-	const double far_ = to_eye.len() / std::max(0.3, p.size);
-	const Pool lod = far_ < fine ? P_PERSON : far_ < fine * 4 ? P_PERSON_MID : P_PERSON_FAR;
+	const int seen_as = p.id == -1 ? std::min(1, level_at(sh.x, sh.y, sh.z - 0.3)) : level_at(sh.x, sh.y, sh.z - 0.3);
+	const bool close = seen_as < 2;
+	const Pool lod = seen_as == 0 ? P_PERSON : close ? P_PERSON_MID : P_PERSON_FAR;
 	const float own[4] = { float(row), 0, 0, 0 }, tails[4] = { float(row), 1, 0, 0 };
 	const Mat34 here = box_at(float(base.x), float(base.z), float(-base.y), 1, 1, 1);
+	level = std::max(0, seen_as - 1);                         // the third mesh goes on with its own two
 	push(lod, here, one.c, 1, own);
+	level = seen_as;
 	if (skirt) push(P_SKIRT, here, one.c, 1, own);
 	if (coat) push(P_COAT, here, one.c, 1, tails);
 
@@ -514,11 +531,11 @@ void AgentView::dress(const Person &p, const V3 *at, const V3 *sole, const V3 &f
 	const V3 hr = hf.l * -1;
 	auto on_head = [&](Pool pool, const Rgb &c, double s = 1) { put(pool, c, head, hf.f, hf.u, hr, s * big, s * big, s * big); };
 	if (cut >= 0) on_head(Pool(P_HAIR_CROP + cut), hair);
-	if (beard && far_ < fine * 4) on_head(P_BEARD, claus ? hex(0xf2f0ea) : hair);
+	if (beard && close) on_head(P_BEARD, claus ? hex(0xf2f0ea) : hair);
 	if (cap) on_head(Pool(P_HAT_BEANIE + cap - 1), cap == 5 ? hex(pick(BROLLY, int(h >> 9)) + 0x202020) : uniform ? hex(out->cap) : hex(pick(CAPS, some(h2, 4, 6))));
 	const V3 nape = sh + (up * 0.058 - fwd * 0.004) * p.size;
 	auto on_chest = [&](Pool pool, const Rgb &c) { put(pool, c, nape, fwd, up, right, 1, 1, 1); };
-	if (far_ < fine * 4) {
+	if (close) {
 		if (top == 3) on_chest(P_HOOD, shirt);
 		if (top == 1 || top == 2 || top == 5 || top == 6) on_chest(P_COLLAR, claus ? hex(0xf2f0ea) : shirt);
 	}
@@ -565,6 +582,7 @@ void AgentView::finish() {
 		for (auto i = motions.begin(); i != motions.end();) i = frame - i->second.seen > 64 ? motions.erase(i) : std::next(i);
 		for (auto i = postures.begin(); i != postures.end();) i = frame - i->second.seen > 64 ? postures.erase(i) : std::next(i);
 	}
+	level = 0;
 	std::sort(lit.begin(), lit.end(), [](const Lit &a, const Lit &b) { return a.d2 < b.d2; });
 	const float white[3] = { 1, 1, 1 };
 	for (size_t i = 0; i < lit.size(); i++) {
@@ -579,9 +597,10 @@ void AgentView::finish() {
 	}
 }
 void AgentView::lamps(const TrafficSim &sim) {
+	level = 0;
 	const Rgb off = hex(0x1d1d1d), red = hex(0xff2a1a), amber = hex(0xffb000), green = hex(0x2bff6a), sem = hex(0xfaaa1e);
 	for (const SignalHead &h : sim.T.heads) {
-		if (h.down || !near(h.x, h.y, 2)) continue;
+		if (h.down || !near(h.x, h.y, 2) || !seen(h.x, h.y, h.h, 3.5, 1)) continue;
 		const int st = sim.head_state(h);
 		const float x = float(h.x + std::cos(h.yaw) * 0.16), z = float(-(h.y + std::sin(h.yaw) * 0.16)), cy = float(h.h + (h.ped ? 2.45 : 3.1)), r = h.ped ? 0.17f : 0.2f;
 		auto lamp = [&](float o, bool on, const Rgb &c) { push(P_LAMP, box_at(x, cy + o, z, r, r, r), semantic ? sem.c : on ? c.c : off.c); };
@@ -591,6 +610,7 @@ void AgentView::lamps(const TrafficSim &sim) {
 }
 void AgentView::signals(const TrafficGraph &T) {
 	const float white[3] = { 1, 1, 1 };
+	level = 0;
 	pools[P_SIG_POLE].data.clear(); pools[P_SIG_HEAD].data.clear();
 	for (const SignalHead &h : T.heads) {
 		if (h.down) continue;

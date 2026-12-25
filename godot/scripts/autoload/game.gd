@@ -29,6 +29,7 @@ var places: Places
 var race := Race.new()
 var route := Route.new()
 var witness: Witness
+var marks: Marks
 var blocks: Blocks
 var duty: Duty
 var stunts: Stunts
@@ -125,6 +126,7 @@ func boxes_near(x: float, y: float, r: float, exclude: CarBody) -> Array[CarBody
 	if (exclude != player.car or exclude == null and player.car) and absf(player.x - x) < r and absf(player.y - y) < r: out.append(player.body())
 	if trailers and trailers.on and absf(trailers.on.x - x) < r and absf(trailers.on.y - y) < r and exclude != player.car: out.append(trailers.on)
 	if helis: for c in helis.aloft(): if absf(c.x - x) < r and absf(c.y - y) < r: out.append(c)
+	if marks: for w in marks.near(x, y, r): out.append(w.box)
 	if jobs and absf(jobs.booth_at.x - x) < r and absf(jobs.booth_at.y - y) < r: out.append(jobs.booth_box)
 	return out.filter(func(c: CarBody) -> bool: return c != exclude and c.out < 1.2)
 

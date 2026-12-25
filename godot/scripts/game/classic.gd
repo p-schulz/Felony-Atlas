@@ -488,6 +488,7 @@ func blast(x: float, y: float, h: float, r: float, dmg: float, source: CarBody) 
 	Game.map.knock_near(x, y, r * 0.8, 10.0)
 	Game.fx.loose.sim.blast(x, y, h, r, 11.0)
 	Game.cameras.blast(x, y, r)
+	Game.marks.blast(x, y, h, r)
 	Game.blaze.burst(x, y, h, r)
 	if Game.traffic:
 		Game.traffic.scare(x, y, 60.0, 14.0)

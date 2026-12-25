@@ -1,6 +1,7 @@
 class_name Story
 ## Plays story/story.json: characters call at the booth, their missions run as jobs with steps of
-## the types go, steal, deliver, wreck, chase, take_out, survive, hold, lose_heat, do and choice. Places are
+## the types go, steal, deliver, wreck, chase, take_out, survive, hold, lose_heat, do, choice, hit (someone who has
+## to go), smash (goods) and hand_in (behind a door; the last three: Marks). Places are
 ## picked in whatever city is loaded. What a mission needs: `needs` and `unless` (missions, flags),
 ## `min` and `max` (standing with factions, -10 to 10; odd jobs raise it). Progress is kept with the world.
 
@@ -94,19 +95,20 @@ func pick_up() -> void:
 	# The lesson, then the main story, so that side missions cannot crowd it out.
 	var main := list.filter(func(m: Dictionary) -> bool: return not m.get("optional", false))
 	list = (list.filter(func(m: Dictionary) -> bool: return m.get("lesson", false)) + main + list.filter(func(m: Dictionary) -> bool: return m.get("optional", false) and not m.get("lesson", false))).slice(0, 2 if own else 3)
-	var names: Array = list.map(func(m: Dictionary) -> String: return "%s: %s" % [tr(character(m.giver)[0]), tr(m.title)] + (" · " + tr("first steps") if m.get("lesson", false) else ""))
-	if wish: names.append(tr("Odd job for %s · standing %d of %d for \"%s\"") % [tr(data.factions[wish.f].name), rep[wish.f], int(wish.m.min[wish.f]), tr(wish.m.title)])
-	var m := {}
-	if more: m = Game.endless.make(); names.append("%s: %s" % [tr(character(m.giver)[0]), tr(m.title)] + " · " + Game.money_text(m.reward))
-	var at_own := names.size() if own else -1
-	if own: names.append(tr("Your missions (%d)") % own.size() if own.size() > 1 else tr("Yours: %s") % own[0].title)
-	names.append("Odd jobs")
-	ask("Who is calling?", names, func(i: int) -> void:
-		if i < list.size(): start(list[i])
-		elif i == at_own: _own(own)
-		elif more and i == names.size() - (3 if own else 2): start(m)
-		else: Game.jobs.answer(wish.kind if wish and i == list.size() else ""), true)
+	var names: Array = []
+	var acts: Array[Callable] = []
+	for m in list: names.append("%s: %s" % [tr(character(m.giver)[0]), tr(m.title)] + (" · " + tr("first steps") if m.get("lesson", false) else "")); acts.append(start.bind(m))
+	if wish: names.append(tr("Odd job for %s · standing %d of %d for \"%s\"") % [tr(data.factions[wish.f].name), rep[wish.f], int(wish.m.min[wish.f]), tr(wish.m.title)]); acts.append(func() -> void: Game.jobs.answer(wish.kind))
+	if more: names.append(tr("Contracts and other work") + " · " + Game.money_text(300 + Game.endless.level * 45) + "+"); acts.append(_work)
+	if own: names.append(tr("Your missions (%d)") % own.size() if own.size() > 1 else tr("Yours: %s") % own[0].title); acts.append(_own.bind(own))
+	names.append("Odd jobs"); acts.append(func() -> void: Game.jobs.answer())
+	ask("Who is calling?", names, func(i: int) -> void: acts[i].call(), true)
 	asking.sub = standing()
+## One offer of every trade.
+func _work() -> void:
+	var list: Array[Dictionary] = []
+	for t: String in Endless.TRADES: list.append(Game.endless.make(Game.endless.pick(t)))
+	ask("What kind of work?", list.map(func(m: Dictionary) -> String: return "%s: %s · %s" % [tr(Endless.TRADES[m.trade].name), tr(m.title), Game.money_text(m.reward)]), func(i: int) -> void: start(list[i]), true)
 func _own(list: Array[Dictionary]) -> void:
 	if list.size() == 1: start(list[0]); return
 	list = list.slice(0, 6)
@@ -136,8 +138,13 @@ func start(m: Dictionary, now := false) -> bool:
 	return true
 func _fill(t: String, s: Dictionary) -> String:
 	var out := tr(t)
-	if "{at}" in out: out = out.replace("{at}", Game.jobs.on(s.x, s.y))
+	if "{at}" in out:
+		var at: String = Game.jobs.on(s.x, s.y)
+		var big := at.left(1).to_upper() + at.substr(1)
+		if out.begins_with("{at}"): out = big + out.substr(4)
+		out = out.replace(". {at}", ". " + big).replace("{at}", at)
 	if "{" in out: for k: String in KEYS: out = out.replace(k, _key(k))
+	for k: String in ["who", "look"]: if s.has(k): out = out.replace("{%s}" % k, tr(s[k]))
 	if s.get("target"): out = Lang.vehicle(out, s.target.color, s.target.type)
 	return out
 ## What a key is called here, and after the player changed it.
@@ -189,16 +196,11 @@ func _begin(s: Dictionary) -> bool:
 		"do":
 			s.count = 0
 			if s.has("place") and not _at_place(s): return false
-		"fetch":
-			var q := {}
-			for o in Places.shuffled(Game.places.list, Game.rng.randi()):
-				if Indoors.kind_of(o) == "" or o.id == "house:home" or s.has("place") and o.kind != s.place: continue
-				var d := Vector2(o.x - p.x, o.y - p.y).length()
-				if d > near[0] and d < near[1]: q = o; break
-				if q.is_empty() or d < Vector2(q.x - p.x, q.y - p.y).length(): q = o
-			if q.is_empty(): return false
-			s.x = q.x; s.y = q.y; s.h = q.h
-			Game.indoors.goal = { "id": q.id, "guards": int(s.get("guards", 0)), "faction": s.get("faction", "nightshift"), "guns": s.get("guns", ["pistol"]), "taken": false }
+		"fetch", "hand_in":
+			if not _behind(s, near): return false
+		"hit", "smash":
+			if s.type == "hit": Marks.name_one(s, Game.rng)
+			if not (_behind(s, near) if s.get("inside", false) else _outside(s, near)): return false
 		"hold":
 			if s.has("fixed"): s.x = s.fixed.x; s.y = s.fixed.y; s.h = s.fixed.h
 			elif s.has("place"):
@@ -226,6 +228,46 @@ func _begin(s: Dictionary) -> bool:
 	s.time = s.get("time", 0.0)
 	j.job.time = 0.0
 	j.job.limit = s.time if s.time > 0.0 else INF
+	return true
+## A door that leads into rooms, as far away as asked for if there is one.
+func _behind(s: Dictionary, near: Array) -> bool:
+	var p := Game.player
+	var q := {}
+	var least := INF
+	for o in Places.shuffled(Game.places.list, Game.rng.randi()):
+		if Indoors.kind_of(o) == "" or o.id == "house:home" or o.id == Game.indoors.goal.get("id", "") or s.has("place") and o.kind != s.place: continue
+		if s.type == "hand_in" and o.kind == "house": continue
+		var d := Vector2(o.x - p.x, o.y - p.y).length()
+		var off := maxf(0.0, maxf(near[0] - d, d - near[1]))
+		if off < least: least = off; q = o
+		if off == 0.0: break
+	if q.is_empty(): return false
+	s.x = q.x; s.y = q.y; s.h = q.h
+	if s.has("pace"): s.time = roundi(Vector2(s.x - p.x, s.y - p.y).length() / s.pace + s.get("extra", 60))
+	Game.indoors.goal = { "id": q.id, "kind": s.type, "step": s, "broken": [], "guards": int(s.get("guards", 0)), "faction": s.get("faction", "nightshift"), "guns": s.get("guns", ["pistol"]), "taken": false }
+	return true
+## Someone on a pavement, or goods stacked up there.
+func _outside(s: Dictionary, near: Array) -> bool:
+	var p := Game.player
+	if s.has("fixed"): s.x = s.fixed.x; s.y = s.fixed.y; s.h = s.fixed.h
+	elif s.has("place"):
+		if not _at_place(s): return false
+	else:
+		var q := Game.jobs._pick(Game.jobs._walks, p.x, p.y, near[0], near[1])
+		if q.is_empty(): return false
+		s.x = q.x; s.y = q.y; s.h = q.h
+	Game.marks.clear()
+	var at := Jobs.clear_spot(Vector3(s.x, s.y, s.h))
+	if s.type == "hit": Game.marks.put_man(s, at, Game.rng.randf() * TAU)
+	else:
+		for i in int(s.n):
+			var spot := at
+			for tries in 16:
+				var q := Vector2(at.x, at.y) + Vector2.from_angle(Game.rng.randf() * TAU) * Game.rng.randf_range(1.2, 3.0 + s.n)
+				if not Jobs.roomy(Game.map, q.x, q.y, at.z) or Game.marks.wares.any(func(w: Marks.Ware) -> bool: return Vector2(w.x, w.y).distance_to(q) < 1.5): continue
+				spot = Vector3(q.x, q.y, Game.map.height(q.x, q.y, at.z, 1.0)); break
+			Game.marks.put_ware(s.what, spot, Game.rng.randf() * TAU, i)
+	if s.get("guards", 0) > 0: _gang(s, int(s.guards), at.x, at.y, at.z, 7.0)
 	return true
 ## The nearest place of a kind; "shop" is any that can be robbed right now.
 func _at_place(s: Dictionary, road := false) -> bool:
@@ -297,9 +339,26 @@ func target() -> Dictionary:
 	match s.type:
 		"steal", "wreck", "chase": out.x = s.target.x; out.y = s.target.y; out.h = s.target.h; out.color = COLORS.car if s.type == "steal" else COLORS.foe
 		"deliver": out.color = COLORS.drop
-		"fetch":
+		"hit" when not s.get("inside", false):
+			out.color = COLORS.foe
+			# From afar only the corner is known.
+			var man := Game.marks.man
+			if man and Vector2(man.officer.x - Game.player.x, man.officer.y - Game.player.y).length() < 40.0 or Game.marks._runs: if man: out.slim = true; out.x = man.officer.x; out.y = man.officer.y; out.h = man.officer.h
+		"smash" when not s.get("inside", false):
+			out.color = COLORS.foe
+			out.label += " · " + tr("%d left") % Game.marks.wares.size()
+			var best := INF
+			for w in Game.marks.wares:
+				var d := Vector2(w.x - Game.player.x, w.y - Game.player.y).length()
+				if d < best: best = d; out.x = w.x; out.y = w.y; out.h = w.h; out.slim = d < 15.0
+		"fetch", "hit", "smash", "hand_in":
+			if s.type != "fetch": out.color = COLORS.drop if s.type == "hand_in" else COLORS.foe
 			if Game.indoors.goal.get("taken", false): out.label = tr("Get out")
-			elif Game.indoors.on() and Game.indoors.wants(Game.indoors.door): out.x = Game.indoors._loot_at.x; out.y = Game.indoors._loot_at.y; out.h = House.DEPTH
+			elif Game.indoors.on() and Game.indoors.wants(Game.indoors.door):
+				out.slim = true
+				out.x = Game.indoors._loot_at.x; out.y = Game.indoors._loot_at.y; out.h = House.DEPTH
+				if s.type == "hit" and Game.marks.man: out.x = Game.marks.man.officer.x; out.y = Game.marks.man.officer.y
+				if s.type == "smash" and Game.marks.wares: out.x = Game.marks.wares[0].x; out.y = Game.marks.wares[0].y; out.label += " · " + tr("%d left") % Game.marks.wares.size()
 		"take_out", "survive":
 			out.color = COLORS.foe
 			var n := _alive()
@@ -316,7 +375,7 @@ func target() -> Dictionary:
 			if s.what == "speed": out.label += " · %d km/h" % roundi(Game.player.speed() * 3.6)
 			elif s.get("n", 1) > 1: out.label += " · %d/%d" % [s.count, s.n]
 		"lose_heat", "choice": out.x = Game.player.x; out.y = Game.player.y; out.h = Game.player.h; out.hidden = true
-	if s.type in ["go", "deliver", "steal", "fetch"] or s.type == "do" and not out.has("hidden"): out.label += " · " + Game.jobs.place_name(out.x, out.y)
+	if s.type in ["go", "deliver", "steal", "fetch", "hit", "smash", "hand_in"] or s.type == "do" and not out.has("hidden"): out.label += " · " + Game.jobs.place_name(out.x, out.y)
 	return out
 func _alive() -> int:
 	_foes = _foes.filter(func(u: Classic.Unit) -> bool: return u in Game.classic.others)
@@ -353,6 +412,19 @@ func update(dt: float) -> void:
 		"wreck": ok = s.target.wreck
 		"take_out": ok = _alive() == 0
 		"fetch": ok = Game.indoors.goal.get("taken", false) and not Game.indoors.on()
+		"hand_in": ok = Game.indoors.goal.get("taken", false)
+		"smash": ok = Game.indoors.goal.get("taken", false) and not Game.indoors.on() if s.get("inside", false) else Game.marks.wares.is_empty()
+		"hit":
+			var f: String
+			if s.get("inside", false): f = Game.indoors.goal.get("fate", "") if Game.indoors.goal.get("taken", false) else ""
+			else: f = Game.marks.fate()
+			if f == "lost": j.fail("They got away."); return
+			if f and not s.has("fate"):
+				s.fate = f
+				if s.get("bonus", 0) > 0 and s.get("way", "any") != "any":
+					if f == "good": j.job.reward += int(s.bonus); Bus.note.emit(tr("As ordered: %s more.") % Game.money_text(int(s.bonus)))
+					else: Bus.note.emit("Not as ordered. No bonus.")
+			ok = f != "" and not Game.indoors.on()
 		"survive":
 			if s.left > 0 and _alive() < 3 and s.t > 1.5 + (int(s.n) - s.left) * 5.0:
 				var q := j._pick(j._walks, p.x, p.y, 18.0, 42.0)
@@ -448,7 +520,7 @@ func _chosen(o: Dictionary) -> void:
 	_next(job.steps[job.i])
 func _next(s: Dictionary) -> void:
 	var j := Game.jobs
-	if s.type in ["take_out", "chase", "wreck"]: _drop = Vector3(s.x, s.y, s.h) if s.type != "chase" else Vector3(s.target.x + 4.0, s.target.y, s.target.h)
+	if s.type in ["take_out", "chase", "wreck", "hit", "smash"]: _drop = Vector3(s.x, s.y, s.h) if s.type != "chase" else Vector3(s.target.x + 4.0, s.target.y, s.target.h)
 	if _drop != Vector3.ZERO and Game.map.blocked(_drop.x, _drop.y, _drop.z): _drop = Vector3.ZERO
 	_say(s.get("done", []), s)
 	if j.job.i >= j.job.steps.size() - 1: _complete(); return
@@ -486,5 +558,6 @@ func _complete() -> void:
 func clear() -> void:
 	for u in _foes: Game.classic.others.erase(u)
 	_foes.clear(); asking = {}; _held = {}
+	Game.marks.clear()
 	var job := Game.jobs.job
 	for s: Dictionary in job.get("steps", []): if s.get("unit"): Game.classic.others.erase(s.unit)

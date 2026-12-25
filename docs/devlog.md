@@ -30,6 +30,8 @@ For the technical version there is [progress.md](progress.md).
 21. [Industry and the Autobahn](#21-industry-and-the-autobahn)
 22. [Shadows nobody saw](#22-shadows-nobody-saw)
 23. [Rooms behind doors](#23-rooms-behind-doors)
+24. [Hair at 200 metres](#24-hair-at-200-metres)
+25. [Cancelled appointments](#25-cancelled-appointments)
 
 ## 1. The port
 
@@ -391,6 +393,38 @@ They exist only while you are inside, and the city is not drawn meanwhile.
 <table><tr>
 <td width="50%"><img src="devlog/rooms-5.jpg" alt="A warehouse. It can be yours."><br><sub>A warehouse. It can be yours.</sub></td>
 <td width="50%"><img src="devlog/rooms-6.jpg" alt="A supermarket."><br><sub>A supermarket.</sub></td>
+</tr></table>
+
+## 24. Hair at 200 metres
+
+*25 December*
+
+Somebody asked for a draw distance slider. So I counted what a frame consists of. 94 percent of all triangles were people and cars, most of the people stood behind the camera, and each of them had a haircut of up to 3,000 triangles.
+
+**Before:** 7.3 million triangles a frame in a busy street.
+
+**Now:** 1.0 million. Cars, wheels, people, hair and benches have simpler versions for the distance, and nobody behind the camera gets drawn. There are three sliders for the rest.
+
+One of these is the lowest level of detail, the other the highest. Good luck.
+
+<table><tr>
+<td width="50%"><img src="devlog/detail-1.jpg" alt="Parked cars in one level of detail."><br><sub>One of them.</sub></td>
+<td width="50%"><img src="devlog/detail-2.jpg" alt="The same cars in the other level of detail."><br><sub>The other one.</sub></td>
+</tr></table>
+
+## 25. Cancelled appointments
+
+*25 December*
+
+The phone could already make up missions, but most came down to "drive there, shoot, drive back". Now it offers trades: contracts, wrecking, carrying, muscle.
+
+**First version:** a pillar of light on the target. Very easy to find. The description of the jacket was pointless, because everything inside the pillar was pink.
+
+**Now:** up close only a thin ring is left. Targets stroll about, and run when they see a gun. Behind doors there are things to break, papers to fetch and counters to put them on.
+
+<table><tr>
+<td width="50%"><img src="devlog/work-1.jpg" alt="A target in a blue jacket on a square."><br><sub>Blue jacket. Has an appointment, does not know it yet.</sub></td>
+<td width="50%"><img src="devlog/work-2.jpg" alt="Printing presses in an office, seen from above."><br><sub>An office with three printing presses. Nobody asked questions so far.</sub></td>
 </tr></table>
 
 ---

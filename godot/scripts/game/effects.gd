@@ -317,9 +317,12 @@ class Marker extends Node3D:
 		var ring := TorusMesh.new()
 		ring.inner_radius = 2.2; ring.outer_radius = 2.7; ring.rings = 48; ring.ring_segments = 4
 		_ring_node.mesh = ring; _ring_node.material_override = _ring; _ring_node.position.y = 0.06
+		_shaft = beam
 		_beam.render_priority = 6; _ring.render_priority = 6
 		for o: MeshInstance3D in [beam, _ring_node]: o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(o)
 		visible = false
+	var _shaft: MeshInstance3D
+	## slim: a ring at the feet, so that one still sees who or what it is.
 	func show_at(target: Dictionary, dt: float) -> void:
 		visible = not target.is_empty()
 		if not visible: return
@@ -328,6 +331,8 @@ class Marker extends Node3D:
 		var c := Game.hex(target.color)
 		Effects._tint(_beam, c); Effects._tint(_ring, c)
 		var k := 1.0 + 0.15 * sin(_t * 5.0)
+		if target.get("slim", false): k *= 0.42 * Game.size
+		_shaft.visible = not target.get("slim", false)
 		_ring_node.scale = Vector3(k, 0.2, k)
 		_beam.set_shader_parameter("strength", 0.45 + 0.15 * sin(_t * 3.0))
 

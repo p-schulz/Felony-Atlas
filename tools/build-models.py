@@ -146,6 +146,38 @@ def wheel(spokes):
             ring = [(c[0] + .032 * np.cos(q), c[1] + .032 * np.sin(q), .228) for q in a]
             add([np.array(((c[0], c[1], .228), ring[k], ring[k + 1])) for k in range(5)], HOLE)
     return m
+def wheel_far(spokes, level):
+    """The same from a distance: 1 with fewer corners, 2 a tyre with a painted rim, 3 a disc with an edge."""
+    m = glb.Mesh()
+    def add(t, kind, crease=40):
+        N, _ = glb.soften(t, crease); m.add(np.array(t), N, np.array(t)[..., :2] + .5, kind)
+    n = (0, 14, 10, 8)[level]
+    add(lathe([[], [(.345, .40), (.42, .5), (.5, .2), (.5, -.2), (.42, -.5)], [(.345, .40), (.42, .5), (.5, .2), (.5, -.3)], [(.345, .42), (.5, .34), (.5, -.3)]][level], n), RUBBER)
+    fan = lambda r, z, k: [np.array(((0, 0, z), (r * np.cos(a), r * np.sin(a), z), (r * np.cos(b), r * np.sin(b), z))) for a, b in zip(np.linspace(0, 2 * np.pi, k + 1), np.linspace(0, 2 * np.pi, k + 1)[1:])]
+    if level == 1: add([t[::-1] for t in fan(.42, -.45, 8)], HOLE)
+    if level == 3: add(fan(.345, .40, n), RIM)
+    elif spokes:
+        add(fan(.345, .10, n), HOLE)
+        if level == 1: add(lathe([(.30, -.1), (.345, .40)], n), RIM)
+        for i in range(5):
+            a = i * 2 * np.pi / 5
+            c, s = np.cos(a), np.sin(a)
+            at = lambda r, w, z: (r * c - w * s, r * s + w * c, z)
+            add(grid([[at(0, -.055, .42), at(0, .055, .42)], [at(.345, -.055, .35), at(.345, .055, .35)]]), RIM)
+    else:
+        add(lathe([(.345, .40), (.27, .20), (.12, .30), (0, .38)] if level == 1 else [(.345, .40), (.24, .22), (0, .36)], n), RIM)
+    return m
+def hoop_far(level):
+    m = glb.Mesh()
+    def add(t, kind):
+        N, _ = glb.soften(t, 70); m.add(np.array(t), N, np.array(t)[..., :2] + .5, kind)
+    n = (0, 16, 12, 8)[level]
+    add(lathe([(.455 + .045 * np.cos(a), .135 * np.sin(a)) for a in np.linspace(0, 2 * np.pi, 4)], n), RUBBER)
+    if level < 3:
+        for i in range((0, 8, 6)[level]):
+            a = i * 2 * np.pi / (0, 8, 6)[level]
+            add(bar((0, 0, 0), (.42 * np.cos(a), .42 * np.sin(a), 0), .008, 3), RIM)
+    return m
 def hoop():
     """A thin wheel with spokes: diameter 1, tyre 0.09 thick, scaled in z by the view."""
     m = glb.Mesh()
@@ -171,6 +203,8 @@ def outward(mesh):
 def main():
     meshes = {n: outward(body(n)) for n in MODELS}
     meshes |= {"wheel_alloy": wheel(True), "wheel_steel": wheel(False), "hoop": hoop()}
+    # What is far away: TrafficView draws these instead (assets/models/lods.res has the bodies, tests/pack_lods.gd).
+    for k in (1, 2, 3): meshes |= {f"wheel_alloy_{k}": wheel_far(True, k), f"wheel_steel_{k}": wheel_far(False, k), f"hoop_{k}": hoop_far(k)}
     (GAME / "assets/models").mkdir(exist_ok=True)
     glb.save(GAME / "assets/models/vehicles.glb", meshes)
     layers = [f() for _, f in sheets.LAYERS]

@@ -11,7 +11,7 @@ const REACH := 1.5
 
 var door := {}                     # the place whose rooms these are, {}: outside
 var house: House
-var goal := {}                     # what a mission wants from here: { id, guards, faction, guns, taken, foes }
+var goal := {}                     # what a mission wants from here: { id, kind, guards, faction, guns, taken, foes }; kind: fetch, hit, smash, hand_in
 var _root := Node3D.new()
 var _lights := Rooms.Lights.new()
 var _mat: ShaderMaterial
@@ -61,6 +61,7 @@ func _close() -> void:
 	for g in _folk: Game.classic.others.erase(g.unit)
 	for u: Classic.Unit in goal.get("foes", []): Game.classic.others.erase(u)
 	if _clerk: Game.classic.others.erase(_clerk)
+	if goal.get("kind", "fetch") in ["hit", "smash"] and not goal.get("taken", false): Game.marks.clear()
 	_folk.clear(); _clerk = null; _desk = {}; _posts.clear(); _loot = null
 	for c in _root.get_children(): c.queue_free()
 	_lights.off()
@@ -85,10 +86,27 @@ func _goal() -> void:
 	for i in house.rooms.size(): if house.rooms[i].at.distance_to(house.at) > house.rooms[best].at.distance_to(house.at): best = i
 	_loot_at = house.spot(best, rng)
 	if _loot_at == Vector2.INF: _loot_at = house.spot(0, rng)
-	_loot = MeshInstance3D.new()
-	_loot.mesh = Rooms.mesh_of("loot"); _loot.material_override = _mat; _loot.scale = Vector3.ONE * house.k
-	_loot.position = World.to_godot(_loot_at.x, _loot_at.y, House.DEPTH); _root.add_child(_loot)
-	_root.add_child(_ring(_loot_at, Color("ffd040")))
+	match goal.get("kind", "fetch"):
+		"hit":
+			var u := Game.marks.put_man(goal.step, Vector3(_loot_at.x, _loot_at.y, House.DEPTH), randf() * TAU)
+			_folk.append({ "unit": u, "room": best, "path": PackedVector2Array(), "wait": 5.0, "v": 1.1, "seat": false })
+		"smash":
+			Game.marks.clear()
+			for i in int(goal.step.n):
+				if i in goal.broken: continue
+				var at := _loot_at
+				for tries in 14:
+					var o := house.spot(best if tries < 8 else rng.randi() % house.rooms.size(), rng)
+					if o != Vector2.INF and o.distance_to(house.at) > 2.5 * house.k and Game.marks.wares.all(func(w: Marks.Ware) -> bool: return o.distance_to(Vector2(w.x, w.y)) > 1.5 * house.k): at = o; break
+				Game.marks.put_ware(goal.step.what, Vector3(at.x, at.y, House.DEPTH), rng.randf() * TAU, i, house.k)
+		"hand_in":
+			if _desk: _loot_at = _desk.serve
+			_root.add_child(_ring(_loot_at, Game.hex(Jobs.DROP)))
+		_:
+			_loot = MeshInstance3D.new()
+			_loot.mesh = Rooms.mesh_of("loot"); _loot.material_override = _mat; _loot.scale = Vector3.ONE * house.k
+			_loot.position = World.to_godot(_loot_at.x, _loot_at.y, House.DEPTH); _root.add_child(_loot)
+			_root.add_child(_ring(_loot_at, Color("ffd040")))
 	goal.foes = [] as Array[Classic.Unit]
 	var color: int = ("0x" + str(Game.story.data.factions[goal.get("faction", "nightshift")].color)).hex_to_int()
 	for i in int(goal.get("guards", 0)):
@@ -205,6 +223,13 @@ func update(dt: float) -> void:
 	if _loot and Vector2(p.x, p.y).distance_to(_loot_at) < 1.1 * maxf(0.7, house.k):
 		goal.taken = true; _loot.queue_free(); _loot = null
 		Game.sound.play("pickup", p.x, p.y, p.h + 1.0, -4.0)
+	elif wants(door):
+		match goal.get("kind", "fetch"):
+			"hand_in": if Vector2(p.x, p.y).distance_to(_loot_at) < 1.2 * maxf(0.7, house.k): goal.taken = true; Game.sound.play("pickup", p.x, p.y, p.h + 1.0, -4.0, 0.8)
+			"smash":
+				for i in int(goal.step.n): if i not in goal.broken and not Game.marks.wares.any(func(w: Marks.Ware) -> bool: return w.i == i): goal.broken.append(i)
+				goal.taken = goal.broken.size() >= int(goal.step.n)
+			"hit": goal.fate = Game.marks.fate(); goal.taken = goal.fate in ["good", "bad"]
 	if not _told and near() == "desk":
 		_told = true
 		Bus.note.emit("%s · %s" % [Game.places.title(door), Lang.t("press %s") % (Keys.pad(JOY_BUTTON_Y) if Game.pad_active else Keys.label("use")) if not Game.touch else Lang.t("Enter")])
