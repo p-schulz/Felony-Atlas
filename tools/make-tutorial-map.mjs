@@ -19,9 +19,9 @@ const node = (x, y, tags) => {
   elements.push(n); known.set(k, n);
   return n.id;
 };
-const way = (pts, tags) => { const nodes = pts.map(([x, y]) => node(x, y)); elements.push({ type: 'way', id: elements.length + 1, nodes, tags }); };
-const area = (pts, tags) => way([...pts, pts[0]], tags);
-const box = (x, y, l, b, tags) => area([[x, y], [x + l, y], [x + l, y + b], [x, y + b]], tags);
+const way = (pts, tags, id) => { const nodes = pts.map(([x, y]) => node(x, y)); elements.push({ type: 'way', id: id ?? elements.length + 1, nodes, tags }); };
+const area = (pts, tags, id) => way([...pts, pts[0]], tags, id);
+const box = (x, y, l, b, tags, id) => area([[x, y], [x + l, y], [x + l, y + b], [x, y + b]], tags, id);
 const round = (x, y, r, tags, n = 16) => area(Array.from({ length: n }, (_, i) => [x + r * Math.cos(i / n * 2 * Math.PI), y + r * Math.sin(i / n * 2 * Math.PI)]), tags);
 const many = (n, f) => { for (let i = 0; i < n; i++) f(i); };
 
@@ -29,18 +29,27 @@ const many = (n, f) => { for (let i = 0; i < n; i++) f(i); };
 const X = [-240, -120, 0, 120, 240], Y = [-200, -100, 100, 200];
 const NS = ['Westring', 'Uhrmachergasse', 'Hauptstraße', 'Bäckergasse', 'Ostring'], EW = ['Seestraße', 'Marktstraße', 'Rathausstraße', 'Gartenstraße'];
 const street = (cls, name, more) => ({ highway: cls, name, sidewalk: 'both', surface: 'asphalt', lit: 'yes', ...more });
-Y.forEach((y, i) => way(X.map(x => [x, y]), street(i === 0 || i === 3 ? 'secondary' : 'residential', EW[i], { lanes: '2', maxspeed: i === 0 || i === 3 ? '50' : '30' })));
+/** The corners of the grid, and those of the lanes between them. */
+const cuts = (l, at) => [...l, ...at].sort((a, b) => a - b);
+Y.forEach((y, i) => way(cuts(X, i === 3 ? [-180, -60, 60] : [-60, 60]).map(x => [x, y]), street(i === 0 || i === 3 ? 'secondary' : 'residential', EW[i], { lanes: '2', maxspeed: i === 0 || i === 3 ? '50' : '30' })));
 X.forEach((x, i) => {
   const t = street(i === 0 || i === 4 ? 'secondary' : 'residential', NS[i], { lanes: '2', maxspeed: i === 0 || i === 4 ? '50' : '30' });
-  if (x) way([[x, -200], [x, -100], [x, 0], [x, 100], [x, 200]], t);
+  if (x) way(cuts([-200, -100, 0, 100, 200], [-150, 150]).map(y => [x, y]), t);
 });
 // The main street goes under the square: a road tunnel.
 way([[0, -200], [0, -170]], street('secondary', 'Hauptstraße', { lanes: '2' }));
 way([[0, 170], [0, 200]], street('secondary', 'Hauptstraße', { lanes: '2' }));
+// Lanes through the blocks: across the outer ones, along the inner ones.
+const LANE = name => street('residential', name, { lanes: '2', maxspeed: '30' });
+way([[-240, 150], [-120, 150]], LANE('Lindengasse')); way([[120, 150], [240, 150]], LANE('Spritzengasse'));
+way([[-240, -150], [-120, -150]], LANE('Fischergasse')); way([[120, -150], [240, -150]], LANE('Ankergasse'));
+way([[-60, 100], [-60, 200]], LANE('Färbergasse')); way([[60, 100], [60, 200]], LANE('Theatergasse'));
+way([[-60, -200], [-60, -100]], LANE('Kellergasse')); way([[60, -200], [60, -100]], LANE('Netzgasse'));
+way([[-240, 0], [-120, 0]], LANE('Amtsstraße')); way([[120, 0], [240, 0]], LANE('Wachtstraße'));
 way([[0, -170], [0, 170]], { highway: 'secondary', name: 'Markttunnel', lanes: '2', tunnel: 'yes', layer: '-1', maxspeed: '50', lit: 'yes' });
 for (const y of [-100, 100]) for (const x of X) node(x, y, { highway: 'crossing' });
 for (const y of [-200, 200]) for (const x of [-240, 0, 240]) node(x, y, { highway: 'traffic_signals' });
-node(60, -200, { highway: 'speed_camera', direction: '90' });
+node(90, -200, { highway: 'speed_camera', direction: '90' });
 for (const [x, y] of [[-30, 48], [48, -30], [-118, 60]]) node(x, y, { man_made: 'surveillance', surveillance: 'public', 'camera:direction': '180' });
 
 // ---------- the square ----------
@@ -62,60 +71,106 @@ node(-52, 18, { advertising: 'column' }); node(52, -18, { amenity: 'post_box' })
 node(42, 38, { emergency: 'fire_hydrant' }); node(-38, 38, { tourism: 'information', information: 'map' }); node(38, 14, { amenity: 'clock' }); node(-30, -38, { amenity: 'bicycle_parking' });
 
 // ---------- houses in a row: every one a shop, or not ----------
-const RENDER = ['#d9c7a3', '#c9a27e', '#e3dccb', '#b9816a', '#cfd2c4', '#d8b98f', '#a9b4b8', '#e6cfa6'];
-const TOWN = () => ({ building: 'apartments', 'building:levels': String(3 + Math.floor(rnd() * 3)), 'roof:shape': 'gabled', 'roof:colour': pick(['#8f3f2c', '#a04a30', '#7c3a2c']), 'building:colour': pick(RENDER) });
-/** From (x, y) along l to the east or, with up, to the north; b deep. what: tags for each house, null: homes. */
-const row = (x, y, l, b, what, up = false, base = TOWN) => what.forEach((t, i) => {
-  const s = l / what.length, tags = { ...base(), ...(t ?? {}) };
-  if (up) box(x, y + s * i, b, s, tags); else box(x + s * i, y, s, b, tags);
-});
-const H = 'Mo-Fr 08:00-19:00; Sa 08:00-16:00', shop = (kind, name, more) => ({ shop: kind, name, opening_hours: H, ...more }), am = (kind, name, more) => ({ amenity: kind, name, ...more });
-const gold = name => ({ ...shop('jewelry', name), building: 'retail' });
-// Around the square: north side with the town hall, south side with the museum.
-row(-108, 58, 66, 28, [shop('bakery', 'Bäckerei Krume'), am('bank', 'Sparbuchbank', { building: 'office' }), am('cafe', 'Café Pause')]);
-box(-28, 58, 56, 26, { building: 'civic', amenity: 'townhall', name: 'Rathaus', height: '19', 'roof:shape': 'hipped', 'roof:colour': '#8f3f2c', 'building:colour': '#d8c9a8' });
-row(42, 58, 66, 28, [am('pharmacy', 'Eulen-Apotheke'), shop('clothes', 'Zweite Reihe'), am('restaurant', 'Zum letzten Heller')]);
-row(-108, -86, 66, 28, [shop('books', 'Buchhandlung Eselsohr'), shop('electronics', 'Elektro Funke'), shop('kiosk', 'Kiosk am Eck')]);
-box(-26, -86, 52, 28, { building: 'public', tourism: 'museum', name: 'Museum für verlegte Straßen', height: '15', 'building:colour': '#cbbfa8' });
-row(42, -86, 66, 28, [shop('shoes', 'Schuh Schnell'), shop('hairdresser', 'Haarscharf'), am('bar', 'Bar Null')]);
-// The lanes west and east of it: the goldsmiths, and the rest.
-row(-110, 8, 44, 32, [gold('Juwelier Karat'), gold('Goldschmiede Feingehalt')]);
-row(-110, -40, 44, 32, [shop('jewelry', 'Uhren Unruh', { building: 'retail' }), shop('optician', 'Optik Durchblick')]);
-row(66, 8, 44, 32, [shop('pawnbroker', 'Pfandhaus Notnagel'), shop('florist', 'Blumen Welk')]);
-row(66, -40, 44, 32, [am('fast_food', 'Dreh dich um', { cuisine: 'kebab' }), shop('convenience', 'Spätkauf')]);
-// The blocks around: two rows with a yard between them.
-const BLOCKS = [
-  [-228, 112, [null, shop('butcher', 'Metzgerei Hieb'), null, null], [null, null, shop('laundry', 'Waschsalon'), null]],
-  [-108, 112, [null, { tourism: 'hotel', name: 'Hotel Musterhof' }, null, shop('tattoo', 'Tinte')], [null, null, null, null]],
-  [12, 112, [am('theatre', 'Kammerspiele'), null, null, null], [null, am('cinema', 'Lichtspiele'), null, null]],
-  [132, 112, [null, null, shop('beauty', 'Schönheitssalon'), null], [null, null, null, { tourism: 'hostel', name: 'Herberge' }]],
-  [-228, -188, [null, null, null, shop('bakery', 'Backstube')], [null, null, shop('alcohol', 'Getränke Pegel'), null]],
-  [-108, -188, [null, am('nightclub', 'Keller'), null, null], [null, null, null, shop('mobile_phone', 'Funkloch')]],
-  [12, -188, [null, null, am('restaurant', 'Ristorante Prova', { cuisine: 'pizza' }), null], [null, null, null, null]],
-  [132, -188, [null, null, null, null], [null, am('pub', 'Zum Anker'), null, null]],
+// What a front looks like comes from the kind of house, its storeys and a hash of its number (facade_for in
+// core/src/gen/buildings.cpp). The kind is dealt out here and the number is one that gives the front wanted.
+const hash = id => { let x = Math.abs(id | 0) * 2654435761 >>> 0; x = (x ^ x >>> 15) >>> 0; return x / 4294967296; };
+let number = 100000;
+const numbered = ([lo, hi]) => { for (;;) { const h = hash(++number * 7 + 3); if (h >= lo && h < hi) return number; } };
+const LOOKS = [
+  { front: 'plaster', roof: 'red', storeys: [3, 5], of: [0, 0.75], tags: { building: 'apartments', 'roof:shape': 'gabled', 'roof:colour': 'red' } },
+  { front: 'brick', roof: 'flat', storeys: [3, 4], of: [0, 0.45], tags: { building: 'apartments', 'roof:shape': 'flat' } },
+  { front: 'office', roof: 'flat', storeys: [4, 6], of: [0, 0.55], tags: { building: 'commercial', 'roof:shape': 'flat' } },
+  { front: 'plaster', roof: 'flat', storeys: [5, 6], of: [0.75, 1], tags: { building: 'apartments', 'roof:shape': 'flat' } },
+  { front: 'brick', roof: 'red', storeys: [3, 4], of: [0.75, 1], tags: { building: 'apartments', 'roof:shape': 'gabled', 'roof:colour': 'red' } },
+  { front: 'concrete', roof: 'flat', storeys: [5, 7], of: [0, 0.45], tags: { building: 'apartments', 'roof:shape': 'flat' } },
+  { front: 'stone', roof: 'flat', storeys: [3, 5], of: [0.55, 0.85], tags: { building: 'commercial', 'roof:shape': 'flat' } },
+  { front: 'dark', roof: 'flat', storeys: [3, 4], of: [0.6, 1], tags: { building: 'manufacture', 'roof:shape': 'flat' } },
 ];
-for (const [x, y, south, north] of BLOCKS) {
-  const cut = x === 12 || x === -108 ? 12 : 0, X0 = x === 12 ? x + cut : x, L = 96 - cut;
-  row(X0, y, L, 14, south); row(X0, y + 62, L, 14, north);
-  const yard = X0 + L / 2;
-  node(yard - 14, y + 38, { natural: 'tree', leaf_type: 'broadleaved', height: '8' }); node(yard + 14, y + 38, { natural: 'tree', leaf_type: 'broadleaved', height: '7' });
+/** The next house: never the front or the height of the one before, and none that turned up a moment ago. */
+const last = [];
+const next = () => {
+  const l = LOOKS.filter(q => !last.slice(-3).includes(q) && q.front !== last.at(-1)?.front), q = pick(l);
+  last.push(q);
+  let n; do n = q.storeys[0] + Math.floor(rnd() * (q.storeys[1] - q.storeys[0] + 1)); while (n === last.storeys);
+  last.storeys = n;
+  return [{ ...q.tags, 'building:levels': String(n) }, numbered(q.of)];
+};
+/** From (x, y) along l to the east or, with up, to the north; b deep. what: tags for each house, null: homes, 0: a gap. No two are equally wide. */
+const row = (x, y, l, b, what, up = false) => {
+  const wide = what.map(() => 0.82 + rnd() * 0.36), all = wide.reduce((p, q) => p + q, 0);
+  let at = 0;
+  what.forEach((t, i) => {
+    const s = i === what.length - 1 ? l - at : Math.round(wide[i] / all * l * 10) / 10, from = +at.toFixed(2);
+    at += s;
+    if (t === 0) { if (rnd() < 0.7) node(+(up ? x + b / 2 : x + from + s / 2).toFixed(1), +(up ? y + from + s / 2 : y + b / 2).toFixed(1), { natural: 'tree', leaf_type: 'broadleaved', height: String(5 + Math.floor(rnd() * 4)) }); return; }
+    const [look, id] = next(), tags = { ...look, ...(t ?? {}) };
+    if (up) box(x, y + from, b, +s.toFixed(2), tags, id); else box(x + from, y, +s.toFixed(2), b, tags, id);
+  });
+};
+const H = 'Mo-Fr 08:00-19:00; Sa 08:00-16:00', shop = (kind, name, more) => ({ shop: kind, name, opening_hours: H, ...more }), am = (kind, name, more) => ({ amenity: kind, name, ...more });
+const RETAIL = { building: 'retail' };
+// Around the square: north side with the town hall, south side with the museum.
+row(-108, 58, 66, 28, [shop('bakery', 'Bäckerei Krume'), null, am('bank', 'Sparbuchbank', { building: 'office' }), null, am('cafe', 'Café Pause')]);
+box(-28, 58, 56, 26, { building: 'civic', amenity: 'townhall', name: 'Rathaus', height: '19', 'roof:shape': 'hipped', 'roof:colour': '#8f3f2c', 'building:colour': '#d8c9a8' });
+row(42, 58, 66, 28, [am('pharmacy', 'Eulen-Apotheke'), null, shop('clothes', 'Zweite Reihe'), null, am('restaurant', 'Zum letzten Heller')]);
+row(-108, -86, 66, 28, [shop('books', 'Buchhandlung Eselsohr'), null, shop('electronics', 'Elektro Funke'), null, shop('kiosk', 'Kiosk am Eck')]);
+box(-26, -86, 52, 28, { building: 'public', tourism: 'museum', name: 'Museum für verlegte Straßen', height: '15', 'building:colour': '#cbbfa8' });
+row(42, -86, 66, 28, [shop('shoes', 'Schuh Schnell'), null, shop('hairdresser', 'Haarscharf'), null, am('bar', 'Bar Null')]);
+// The lanes west and east of it: the goldsmiths, and the rest.
+row(-110, 8, 44, 32, [RETAIL, null, RETAIL]);
+row(-110, -40, 44, 32, [shop('optician', 'Optik Durchblick'), RETAIL, null]);
+// As points behind their windows: the doors are on the lane then, not on the next road.
+for (const [x, y, name] of [[-103, 8.6, 'Juwelier Karat'], [-73, 8.6, 'Goldschmiede Feingehalt'], [-88, -8.6, 'Uhren Unruh']]) node(x, y, shop('jewelry', name));
+row(66, 8, 44, 32, [shop('pawnbroker', 'Pfandhaus Notnagel'), null, shop('florist', 'Blumen Welk')]);
+row(66, -40, 44, 32, [am('fast_food', 'Dreh dich um', { cuisine: 'kebab' }), null, shop('convenience', 'Spätkauf')]);
+// The outer blocks, a lane across: a row on the street, gardens, a row on the lane, and the same again.
+const OUTER = [
+  [-228, 112, [null, shop('butcher', 'Metzgerei Hieb'), null, null, null, null], [null, 0, null, null, 0, null], [null, null, 0, null, null, null], [null, null, shop('laundry', 'Waschsalon'), null, null, null]],
+  [132, 112, [null, null, null, shop('beauty', 'Schönheitssalon'), null, null], [null, null, 0, null, null, 0], [0, null, null, null, 0, null], [null, null, null, null, { tourism: 'hostel', name: 'Herberge' }, null]],
+  [-228, -188, [null, null, null, null, shop('bakery', 'Backstube'), null], [null, null, null, 0, null, null], [0, null, null, null, null, 0], [null, null, null, shop('alcohol', 'Getränke Pegel'), null, null]],
+  [132, -188, [null, null, null, null, null, null], [null, 0, null, null, null, 0], [null, null, 0, null, null, null], [null, am('pub', 'Zum Anker'), null, null, null, null]],
+];
+for (const [x, y, a, b, c, d] of OUTER) {
+  row(x, y, 96, 13, a); row(x, y + 18.5, 96, 11, b);
+  row(x, y + 46.5, 96, 11, c); row(x, y + 63, 96, 13, d);
+}
+// The inner ones, a lane along: houses on all four sides of a yard, twice. [x, y, south, north, west, east]
+const INNER = [
+  [-108, 112, [null, { tourism: 'hotel', name: 'Hotel Musterhof' }, null], [null, null, null], [null, null, null], [null, 0, null]],
+  [-52, 112, [shop('tattoo', 'Tinte'), null, null], [null, null], [null, null, null], [null, null]],
+  [12, 112, [am('theatre', 'Kammerspiele'), null, null], [null, null], [null, null], [null, null, null]],
+  [68, 112, [null, null, null], [null, am('cinema', 'Lichtspiele'), null], [null, 0, null], [null, null, null]],
+  [-108, -188, [null, am('nightclub', 'Keller'), null], [null, null, null], [null, null, null], [null, null, 0]],
+  [-52, -188, [null, null], [null, null, shop('mobile_phone', 'Funkloch')], [null, null, null], [null, null]],
+  [12, -188, [am('restaurant', 'Ristorante Prova', { cuisine: 'pizza' }), null], [null, null, null], [null, null], [null, null, null]],
+  [68, -188, [null, null, null], [null, null, null], [0, null, null], [null, null, null]],
+];
+for (const [x, y, south, north, west, east] of INNER) {
+  // Beside the ramps of the tunnel the houses stand back.
+  const back = x === -52 || x === 12 ? 6 : 0, X0 = x === 12 ? x + back : x, l = 40 - back;
+  row(X0, y, l, 13, south); row(X0, y + 63, l, 13, north);
+  row(X0, y + 16, 44, 12, west, true); row(X0 + l - 12, y + 16, 44, 12, east, true);
+  node(X0 + l / 2, y + 38, { natural: 'tree', leaf_type: 'broadleaved', height: '8' });
 }
 // Office blocks and services on the outer sides of the centre.
-row(-228, -88, 176 / 2, 96, [{ building: 'office', name: 'Katasteramt', office: 'government', height: '24', 'roof:shape': 'flat' }]);
+box(-228, -88, 42, 36, { building: 'office', name: 'Katasteramt', office: 'government', height: '24', 'roof:shape': 'flat' }, numbered([0, 0.55]));
+row(-182, -88, 50, 14, [null, null, null]); row(-228, -23, 96, 14, [null, null, null, null, null, null]);
+row(-146, -70, 44, 14, [null, null, null], true);
 box(-228, 14, 88, 34, { building: 'hospital', amenity: 'hospital', name: 'Klinikum Musterstadt', height: '22', 'roof:shape': 'flat', emergency: 'yes' });
-box(-228, 58, 88, 26, { building: 'office', height: '14', 'roof:shape': 'flat' });
+row(-228, 74, 96, 14, [null, null, null, null, null, null]);
 box(134, 14, 90, 30, { building: 'public', amenity: 'police', name: 'Polizeirevier Mitte', height: '13', 'roof:shape': 'flat' });
-box(134, 56, 90, 28, { building: 'fire_station', amenity: 'fire_station', name: 'Feuerwache 1', height: '10', 'roof:shape': 'flat' });
+box(134, 56, 58, 28, { building: 'fire_station', amenity: 'fire_station', name: 'Feuerwache 1', height: '10', 'roof:shape': 'flat' });
+row(198, 56, 28, 28, [null, null]);
 box(134, -52, 40, 40, { building: 'office', name: 'Kontor Ost', height: '46', 'roof:shape': 'flat' });
 box(180, -56, 50, 48, { landuse: 'construction', name: 'Kontor Ost II' });
-box(134, -91, 90, 28, { building: 'parking', amenity: 'parking', parking: 'multi-storey', 'building:levels': '3', name: 'Parkhaus Ost' });
+box(134, -91, 90, 28, { building: 'parking', amenity: 'parking', parking: 'multi-storey', 'building:levels': '3', name: 'Parkhaus Ost' }, 484);        // the number decides who parks where
 way([[120, -59.5], [240, -59.5]], { highway: 'service', service: 'parking_aisle' });
 for (const x of X) for (const y of [-150, -60, 60, 150]) if (x) for (const s of [-1, 1]) node(x + s * 6.5, y + s * 9, s < 0 ? { highway: 'street_lamp' } : { natural: 'tree', leaf_type: 'broadleaved', height: '7' });
 for (const y of Y) for (const x of [-180, -60, 60, 180]) { node(x + 12, y + 6.5, { highway: 'street_lamp' }); node(x - 12, y - 6.5, { amenity: 'waste_basket' }); }
 
 // ---------- trams on two streets ----------
 for (const s of [-1.6, 1.6]) way([[-240, 200 + s], [0, 200 + s], [240, 200 + s]], { railway: 'tram', gauge: '1435', electrified: 'contact_line' });
-for (const [x, name] of [[-180, 'Klinikum'], [-60, 'Gartenstraße'], [180, 'Feuerwache']]) node(x, 201.6, { railway: 'tram_stop', name });
+for (const [x, name] of [[-180, 'Klinikum'], [-90, 'Gartenstraße'], [190, 'Feuerwache']]) node(x, 201.6, { railway: 'tram_stop', name });
 
 // ---------- the underground ----------
 const LINE = 24;                   // m north of the middle
@@ -185,12 +240,14 @@ many(70, () => { const x = -420 + rnd() * 160, y = (rnd() < 0.5 ? 20 : -170) + r
 
 // ---------- north: houses with gardens ----------
 area([[-250, 214], [250, 214], [250, 425], [-250, 425]], { landuse: 'residential', name: 'Gartenstadt' });
-const LANES = [-180, -60, 60, 180];
-way([[-240, 200], [-240, 310], [-180, 310], [-60, 310], [60, 310], [180, 310], [240, 310], [240, 200]], street('residential', 'Am Anger', { maxspeed: '30' }));
-way([[0, 200], [0, 310], [0, 400]], street('residential', 'Kirchweg', { maxspeed: '30' }));
+way([[-240, 200], [-240, 310], [-180, 310], [-60, 310], [0, 310], [60, 310], [120, 310], [180, 310], [240, 310], [240, 258], [240, 200]], street('residential', 'Am Anger', { maxspeed: '30' }));
+way([[0, 200], [0, 258], [0, 310], [0, 400]], street('residential', 'Kirchweg', { maxspeed: '30' }));
 way([[-180, 310], [-180, 400], [0, 400], [180, 400], [180, 310]], street('living_street', 'Rosenweg', { maxspeed: '10' }));
-const HOUSE = () => ({ building: 'house', 'building:levels': pick(['1', '2', '2']), 'roof:shape': pick(['gabled', 'gabled', 'hipped']), 'roof:colour': pick(['#8f3f2c', '#4a4440', '#a04a30']), 'building:colour': pick(RENDER) });
+way([[-180, 200], [-180, 310]], street('residential', 'Nelkenweg', { maxspeed: '30' }));
+way([[0, 258], [120, 258], [240, 258]], street('residential', 'Tulpenweg', { maxspeed: '30' })); way([[120, 258], [120, 310]], street('residential', 'Asterngasse', { maxspeed: '30' }));
+const HOUSE = () => ({ building: 'house', 'building:levels': pick(['1', '2', '2']), 'roof:shape': pick(['gabled', 'gabled', 'hipped']), ...(rnd() < 0.6 && { 'roof:colour': 'red' }) });
 for (const y of [226, 286, 322, 376, 410]) for (let x = -222; x < 215; x += 27) {
+  if ((y < 300 && Math.abs(x + 186) < 14) || (y === 286 && Math.abs(x - 114) < 14)) continue;
   if (Math.abs(x + 6) < 22 || (y === 226 && Math.abs(x) < 20) || (y >= 322 && (Math.abs(Math.abs(x + 6) - 180) < 20 || (x > 10 && x < 110))) || (y > 400 && Math.abs(x + 6) > 190)) continue;
   box(x, y, 12, 10, HOUSE());
   if (rnd() < 0.6) node(x + 17, y + 6, { natural: 'tree', leaf_type: 'broadleaved', height: String(4 + Math.floor(rnd() * 4)) });
@@ -251,7 +308,7 @@ way([[-240, -214], [-310, -210], [-330, -300], [-390, -310], [-400, -220], [-310
 way([[-300, -245], [-268, -245]], { man_made: 'pier', highway: 'footway', width: '3' });
 
 // Taxis, a car wash, garden plots, a pool in the park, and a campsite for people who like motorways.
-node(66, -106, { amenity: 'taxi', name: 'Taxistand Marktplatz' }); node(-170, 94, { amenity: 'taxi', name: 'Taxistand Klinikum' });
+node(84, -106, { amenity: 'taxi', name: 'Taxistand Marktplatz' }); node(-170, 94, { amenity: 'taxi', name: 'Taxistand Klinikum' });
 box(392, -34, 14, 6, { building: 'retail', amenity: 'car_wash', name: 'Waschstraße Glanz & Gloria' });
 way([[330, -270], [330, -338], [196, -338]], { highway: 'service', width: '5' });
 area([[190, -344], [345, -344], [345, -426], [190, -426]], { landuse: 'allotments', name: 'Kleingartenverein Harmonie' });

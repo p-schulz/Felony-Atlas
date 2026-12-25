@@ -74,6 +74,7 @@ func _next() -> void:
 	var s := _shots[_i]
 	_from = Game.main.camera.transform
 	pace = s.get("pace", 1.0)
+	if s.has("song") and _song.playing: _song.seek(s.song)        # the cut goes on elsewhere in the song
 	if s.has("begin"): s.begin.call()
 
 ## Before the game moves.

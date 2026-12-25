@@ -1,6 +1,6 @@
 class_name Showreel
 extends RefCounted
-## The trailer: 54 seconds, cut to the bars of the game's own techno. Nothing in it is painted over or
+## The trailer: 76 seconds, cut to the bars of the game's own techno. Nothing in it is painted over or
 ## sped up; it is the game with a script. Plays with `-- trailer` or from the menu, and
 ## tools/record-trailer.sh makes a film of it.
 ##
@@ -14,9 +14,10 @@ const BEAT := BAR / 4.0
 const HERO := 0xa81f26
 ## What the player had chosen, put back afterwards.
 const CHOSEN := { "xmas": false, "time": "dusk", "weather": "clear", "classic": true, "blood": false, "retro": false, "size": 100, "traffic_radius": 0, "radio": false, "fuel": false,
-	"style": "gritty", "comic": true, "outline": true, "glow": true, "contrast": 100, "saturation": 100, "shade": 170, "shadows": true, "camera": "above" }
+	"style": "gritty", "comic": true, "outline": true, "glow": true, "contrast": 100, "saturation": 100, "shade": 170, "shadows": true, "camera": "above", "interiors": true }
 
 static var _rail: Cinema.Rail      # the way of the chase
+static var _props: Array[CarBody] = []        # cars left standing by a shot
 static var _cops: Array[Classic.Unit] = []
 static var _s := 0.0
 static var _v := 0.0
@@ -46,9 +47,11 @@ static func run() -> void:
 		dark.queue_free()
 		Game.running = true
 		w.doy = 171
+		var l := shots()
+		print("TRAILER LASTS %.2f" % l.reduce(func(n: float, q: Dictionary) -> float: return n + q.secs, 0.0))
 		print("TRAILER BEGINS AT %.3f" % (Engine.get_process_frames() * g.get_process_delta_time()))
 		g.film.title = true
-		g.film.play(shots(), SONG, -2.0)
+		g.film.play(l, SONG, -2.0)
 		await g.film.over
 		g.film.title = false
 		print("TRAILER ENDS")
@@ -67,7 +70,12 @@ static func shots() -> Array[Dictionary]:
 		_chase_front(2), _chase_kerb(2), _chase_air(2),
 		_jump(3),
 		_bang(2),
-		_shootout(1), _boat(1), _bike(1), _stop(1), _sleigh(1),
+		_shootout(1), _medics(2), _robbery(2), _boat(1), _bike(1),
+		# From here on the song once more from its 13th bar: another breath, another drop.
+		_metro(2),
+		_flight(3),
+		_tank(3),
+		_stop(1), _sleigh(1),
 		_end(4),
 	]
 	for q in out: q.secs = q.bars * BAR + q.get("more", 0.0)
@@ -85,6 +93,12 @@ static func _clean(at: Vector2, yaw := 0.0) -> void:
 	var p := Game.player
 	for u in _cops: k.police.erase(u)
 	_cops.clear()
+	Game.indoors.clear(); Game.below._dark.color.a = 0.0
+	for m in Game.medics.teams: if m.van: Game.parked.erase(m.van.car)
+	for c in _props: Game.parked.erase(c)
+	_props.clear(); k.others.clear(); k.downed.clear(); Game.medics.teams.clear(); Game.medics._calls.clear()
+	Game.brigade.quiet_until = Game.now + 60.0
+	Game.witness.clear(); Game.witness._quiet = 60.0        # nobody films the filming
 	Game.weapons.current = "fist"; k.aim = Vector2.INF; Game.places.wear(Places.JACKETS[0])
 	k.heat = 0.0; k.seen = 0.0; k._spawn_at = INF; Game.blocks._next = INF; k.health = 100.0
 	Game.helis.hunter = null
@@ -99,6 +113,27 @@ static func _hero(at: Vector2, yaw: float, type := "car", color := HERO) -> CarB
 	var c := Game.new_car(type, at.x, at.y, Game.player.surface(at.x, at.y, 0.0, 4.0), yaw, color, -90)
 	c.hp = 9999.0; Game.player.enter(c)
 	return c
+## The middle of the widest place without houses, streets or trees near the start.
+static func _square(r_: float) -> Vector2:
+	var best := Vector2(-20, 40)
+	var most := -1
+	for i in 900:
+		var q := Vector2(i % 30 - 15, i / 30 - 15) * 9.0
+		var h := Game.map.height(q.x, q.y, 0.0, 4.0)
+		if is_nan(h) or Game.map.near_lane(q.x, q.y, 9.0, false) >= 0: continue
+		var n := 0
+		for j in 60:
+			var e := q + _dir(j * 2.4) * r_ * sqrt((j + 1) / 60.0)
+			var g := Game.map.height(e.x, e.y, h, 1.0)
+			if not is_nan(g) and absf(g - h) < 0.35 and not Game.map.blocked(e.x, e.y, h): n += 1
+		if n > most: most = n; best = q
+	return best
+## Someone who is not from here, standing there.
+static func _extra(at: Vector2, yaw: float, shirt: int, id: int) -> Classic.Unit:
+	var p := Game.player
+	var u := Game.classic.add_gang("civil", at.x, at.y, p.surface(at.x, at.y, p.h, 3.0), shirt, "")
+	u.officer.id = id; u.officer.place(at.x, at.y, u.officer.h, yaw)
+	return u
 static func _v3(q: Vector2, h: float) -> Vector3: return Vector3(q.x, q.y, h)
 static func _dir(a: float) -> Vector2: return Vector2.from_angle(a)
 
@@ -235,7 +270,7 @@ static func _bang(bars: int) -> Dictionary:
 			for i in 4:
 				var q := at - u * (i * 6.2) + Vector2(u.y, -u.x) * (0.5 if i % 2 else -0.6)
 				var c := Game.new_car(["car", "van", "car", "car"][i], q.x, q.y, Game.player.surface(q.x, q.y, l.h, 3.0), l.yaw + 0.12 * (i - 1), Game.CAR_COLORS[i * 2 + 1], -300 - i)
-				Game.parked.add(c); row.append(c),
+				Game.parked.add(c); _props.append(c); row.append(c),
 		"each": func(_dt: float, t: float) -> void:
 			while gone[0] < 4 and t >= [0.0, 1.0, 2.0, 4.0][gone[0]] * BEAT: Game.classic._wreck(row[3 - gone[0]]); gone[0] += 1
 			Game.classic.heat = 0.0; Game.classic.police.clear(),
@@ -285,6 +320,182 @@ static func _shootout(bars: int) -> Dictionary:
 				return [_v3(b, p.h + 1.75), _v3(at + _dir(a) * 8.0, p.h + 0.95), 44.0]
 			var d := _dir(a + 0.62) * lerpf(4.2, 3.5, k)
 			return [Vector3(p.x + d.x, p.y + d.y, p.h + 1.15), Vector3(p.x, p.y, p.h + 1.2) + _v3(_dir(a) * 0.5, 0.0), 42.0] }
+## They carry one away. The odds are the game's own (Medics.chance).
+static func _medics(bars: int) -> Dictionary:
+	var team: Array[Medics.Team] = []
+	var set_ := [Vector2.ZERO, 0.0]
+	return { "bars": bars,
+		"begin": func() -> void:
+			var l := Game.map.lane(Game.map.near_lane(-78.0, 270.0, 40.0, true))
+			var u := _dir(l.yaw)
+			var at := Vector2(l.x, l.y)
+			_clean(at - u * 30.0, l.yaw); _sky(8.2); Game.main.film.alone = true
+			for c: CarBody in Game.traffic.vehicles_near(at.x, at.y, 40.0): Game.traffic.remove_vehicle(c)
+			var m := Medics.Team.new()
+			var van := Game.new_car("van", at.x + u.x * 5.0, at.y + u.y * 5.0, l.h, l.yaw, 0xf4f3ee, -6900)
+			van.ambulance = true; van.siren = true
+			m.van = Game.medics._drives(van)
+			var body := at - u * 6.5
+			Game.classic.knockdown(_extra(body, l.yaw, 0x35506b, 41).officer, body.x - u.y, body.y + u.x, true, 0.3)
+			Game.classic.others.erase(Game.classic.others.back())
+			m.victim = Game.classic.downed.back()
+			for i in 90: m.victim.ped.step_limp(0.03, Game.map, [])
+			Game.medics.teams.append(m); Game.medics._arrive(m)
+			body = Vector2(m.victim.ped.x, m.victim.ped.y)
+			for i in 2: var q := body + Vector2(-u.y, u.x) * (0.62 - 1.24 * i); m.crew[i].officer.place(q.x, q.y, l.h, l.yaw)
+			Game.medics._to(m, "help"); m.t = Medics.HELP - BAR * 0.8
+			team.append(m); set_[0] = at; set_[1] = l.yaw,
+		"eye": func(k: float, t: float) -> Array:
+			var u := _dir(set_[1])
+			var side := Vector2(u.y, -u.x)
+			var at: Vector2 = set_[0]
+			var h := Game.player.h
+			if t < BAR: return [_v3(at - u * lerpf(10.6, 10.0, k) + side * 1.9, h + 0.8), _v3(at - u * 5.0, h + 0.9), 40.0]
+			var a := team[0].crew[0].officer if team and team[0].crew else Game.player.ped
+			return [_v3(at - u * 3.4 + side * lerpf(5.4, 4.6, k), h + 1.2), _v3(Vector2(a.x, a.y) - u * 0.6, h + 1.0), 42.0],
+		"words": [[0.25, 3.2, "line", Game.tr("Help is on its way. One time in four.")]] }
+## Behind a shop window: first the clerk, then the glass.
+static func _robbery(bars: int) -> Dictionary:
+	var gone := [0]
+	return { "bars": bars, "far": 60.0,
+		"begin": func() -> void:
+			var at := Vector2(-20, 40)
+			_clean(at); _sky(16.0)
+			Game.holdup.luck = 0.0
+			Game.indoors.enter({ "id": "film", "kind": "jewel", "word": "", "x": at.x, "y": at.y, "h": Game.player.h, "yaw": 0.6, "price": 0, "name": "" })
+			Game.below._dark.color.a = 0.0
+			var i := Game.indoors
+			var u := _dir(i.house.inward)
+			var p := Game.player
+			var clerk: Vector2 = i._desk.staff
+			var q: Vector2 = i._desk.serve
+			p.stand(q.x, q.y, House.DEPTH, (clerk - q).angle())
+			if i._clerk: i._clerk.officer.aim = 6; i._clerk.officer.state = 1; i._clerk.officer.place(clerk.x, clerk.y, House.DEPTH, (q - clerk).angle())
+			Game.weapons.give("pistol", 50); Game.weapons.current = "pistol"; Game.classic.aim = clerk,
+		"each": func(_dt: float, t: float) -> void:
+			var i := Game.indoors
+			if not i.on(): return
+			Game.classic.heat = 0.0; Game.classic.police.clear()
+			if i._clerk: i._clerk.officer.aim = 6
+			if t < BAR: return
+			# The bat, a case with every beat.
+			var p := Game.player
+			var l := Game.marks.cases
+			Game.weapons.current = "bat"; Game.classic.aim = Vector2.INF
+			var n := mini(gone[0], 2)
+			var w: Marks.Ware = l[n]
+			var mid: Vector2 = i.house.rooms[0].point(0.0, 0.0)
+			var stand := Vector2(w.x, w.y) + (mid - Vector2(w.x, w.y)).project(_dir(i.house.inward + PI / 2.0)).normalized() * 1.15
+			p.stand(stand.x, stand.y, House.DEPTH, (Vector2(w.x, w.y) - stand).angle())
+			if gone[0] < 3 and t >= BAR + (gone[0] + 0.45) * BEAT: Game.weapons._move(3, 0.4); Game.marks.strike(w, 99.0); gone[0] += 1,
+		"eye": func(k: float, t: float) -> Array:
+			var i := Game.indoors
+			var p := Game.player
+			if not i.on(): return [Vector3.UP, Vector3.ZERO]
+			var u := _dir(i.house.inward)
+			var side := Vector2(-u.y, u.x)
+			if t < BAR:
+				var a := _dir(p.yaw)
+				var b := Vector2(p.x, p.y) - a * lerpf(1.7, 1.4, k) + Vector2(-a.y, a.x) * 0.75
+				return [_v3(b, p.h + 1.65), _v3(i._desk.staff, p.h + 1.2), 50.0]
+			var w: Marks.Ware = Game.marks.cases[1]
+			return [_v3(Vector2(w.x, w.y) - u * lerpf(3.4, 3.0, k) + (i.house.rooms[0].point(0.0, 0.0) - Vector2(w.x, w.y)).project(side) * 0.9, p.h + 1.5), _v3(Vector2(w.x, w.y) + u * 0.8, p.h + 0.9), 56.0],
+		"words": [[0.3, 3.1, "line", Game.tr("Support your local shops.")]] }
+## A train comes in. On time: it is only a game.
+static func _metro(bars: int) -> Dictionary:
+	var way := [Vector3.ZERO, Vector3.ZERO, Vector2.ZERO]        # the eye, the middle of the track far off, towards the platform
+	return { "bars": bars, "song": 12.0 * BAR, "far": 90.0,
+		"begin": func() -> void:
+			var b := Game.below
+			_clean(Vector2(-20, 40)); _sky(12.0); b._build()
+			var best := {}
+			for s in b.metro.stations: for pad: Dictionary in s.platforms: if best.is_empty() or pad.len > best.pad.len: best = { "pad": pad, "z": s.z }
+			var at: Vector2 = best.pad.at
+			Game.player.stand(at.x, at.y, best.z, 0.0)
+			b._show(true); b._dark.color.a = 0.0; b._start()
+			var goal := INF
+			for s in b._stops: if goal == INF or Vector2(b._at(s).x, b._at(s).y).distance_to(at) < Vector2(b._at(goal).x, b._at(goal).y).distance_to(at): goal = s
+			b._stops = [goal]; b._s = goal - 34.0
+			var nose := b._at(goal - 9.0)
+			var back := b._at(goal - 40.0)
+			var u := Vector2(nose.x - back.x, nose.y - back.y).normalized()
+			var side := Vector2(-u.y, u.x)
+			if side.dot(at - Vector2(nose.x, nose.y)) < 0.0: side = -side
+			var z := Game.map.height(nose.x + side.x * 2.6, nose.y + side.y * 2.6, best.z + 1.0, 1.5)
+			if is_nan(z): z = best.z
+			way[0] = Vector3(nose.x + side.x * 2.5, nose.y + side.y * 2.5, z + 1.25)
+			way[1] = Vector3(back.x, back.y, z + 1.5); way[2] = side
+			var q := Vector2(nose.x, nose.y) - u * 5.0 + side * 3.3
+			Game.player.stand(q.x, q.y, z, (-side - u * 0.5).angle()),
+		"eye": func(k: float, _t: float) -> Array:
+			var e: Vector3 = way[0]
+			var to: Vector3 = way[1]
+			return [e + _v3(way[2] * lerpf(0.0, 0.5, k), lerpf(0.0, 0.15, k)), to, 50.0],
+		"words": [[0.3, 3.1, "line", Game.tr("Public transport works. It is a game.")]] }
+## The song holds its breath a second time. So do six people.
+static func _flight(bars: int) -> Dictionary:
+	var at := _square(20.0)
+	var a := 0.75
+	var side := _dir(a + PI / 2.0)
+	var hit := [-1.0]
+	return { "bars": bars, "shake": 0.4,
+		"begin": func() -> void:
+			_clean(at - _dir(a) * 14.0, a); _sky(18.6)
+			for c: CarBody in Game.traffic.vehicles_near(at.x, at.y, 30.0): Game.traffic.remove_vehicle(c)
+			for i in 7:
+				var q := at + _dir(i * TAU / 7.0) * (1.3 + 0.8 * (i % 2))
+				_extra(q, (at - q).angle(), [0x2f6d8c, 0x9c3b2e, 0x5b7a3a, 0xc9a13a][i % 4], 60 + i * 3)
+			Game.weapons.give("rocket", 2); Game.weapons.current = "rocket"; Game.classic.aim = at,
+		"each": func(_dt: float, t: float) -> void:
+			var k := Game.classic
+			k.heat = 0.0; k.police.clear(); k.health = 100.0
+			Game.player.yaw = a
+			if hit[0] == -1.0 and t > BEAT: hit[0] = -2.0; Game.weapons.fire()
+			if hit[0] == -2.0 and k.shells.is_empty(): hit[0] = t
+			Game.main.film.pace = 1.0 if hit[0] < 0.0 else 0.2,
+		"eye": func(k: float, _t: float) -> Array:
+			var from := at + _dir(a) * lerpf(9.0, 10.6, k) + side * lerpf(5.0, 3.4, k)
+			return [_v3(from, Game.player.h + 0.7), _v3(at - _dir(a) * 1.0, Game.player.h + lerpf(1.1, 2.9, smoothstep(0.1, 0.6, k))), lerpf(52.0, 66.0, smoothstep(0.15, 0.7, k))],
+		"words": [[2.0, 3.3, "line", Game.tr("Everybody falls differently.")]] }
+## The second drop.
+static func _tank(bars: int) -> Dictionary:
+	var row: Array[CarBody] = []
+	var shots_ := [0]
+	return { "bars": bars, "shake": 2.0, "lamp": 5.0,
+		"lamp_at": func(_t: float) -> Vector3: return _v3(Vector2(Game.player.x, Game.player.y) + _dir(Game.player.yaw + 0.5) * 7.0, Game.player.h + 3.2),
+		"begin": func() -> void:
+			var l := Game.map.lane(Game.map.near_lane(-150.0, 60.0, 40.0, true))
+			var u := _dir(l.yaw)
+			var at := Vector2(l.x, l.y)
+			_clean(at - u * 30.0, l.yaw); _sky(12.5)
+			for c: CarBody in Game.traffic.vehicles_near(at.x, at.y, 60.0): Game.traffic.remove_vehicle(c)
+			_hero(at - u * 30.0, l.yaw, "tank", 0x66744a)
+			Game.player.vx = u.x * 8.0; Game.player.vy = u.y * 8.0
+			for i in 5:
+				var q := at + u * (i * 6.4 - 12.0 if i < 4 else 34.0) + Vector2(u.y, -u.x) * (1.1 if i % 2 else -0.9)
+				var c := Game.new_car(["car", "car", "van", "car", "car"][i], q.x, q.y, Game.player.surface(q.x, q.y, l.h, 3.0), l.yaw + 0.5 * (i % 3 - 1), Game.CAR_COLORS[i * 2], -320 - i)
+				Game.parked.add(c); _props.append(c); row.append(c)
+			Game.main.film.keys.up = true,
+		"each": func(_dt: float, t: float) -> void:
+			var k := Game.classic
+			k.heat = 0.0; k.police.clear(); k.health = 100.0
+			for o: CarBody in Game.traffic.vehicles_near(Game.player.x, Game.player.y, 75.0): Game.traffic.remove_vehicle(o)
+			var c := row[4]
+			k.aim = Vector2(c.x, c.y)
+			if Game.player.car: Game.player.car.hp = 9999.0
+			while shots_[0] < 2 and t >= [0.0, 9.6][shots_[0]] * BEAT + 0.02:
+				k.cool = 0.0
+				k._cannon(); shots_[0] += 1
+				# The first one is for the ears: its smoke would hide all that follows.
+				if shots_[0] == 1: k.shells.back().mesh.queue_free(); k.shells.pop_back(),
+		"eye": func(k: float, t: float) -> Array:
+			var p := Game.player
+			var u := _dir(p.yaw)
+			var side := Vector2(u.y, -u.x)
+			if t < BAR: return [_v3(Vector2(p.x, p.y) + u * lerpf(9.5, 8.0, k * 3.0) + side * 3.4, p.h + 0.9), _v3(Vector2(p.x, p.y) + u * 1.0, p.h + 1.7), 46.0]
+			# Over its shoulder, at what stands in the way.
+			return [_v3(Vector2(p.x, p.y) - u * lerpf(8.0, 9.5, k) + side * lerpf(5.6, 4.6, k), p.h + 3.9), _v3(Vector2(p.x, p.y) + u * 9.0, p.h + 0.9), 50.0],
+		"words": [[1.0, 3.4, "line", Game.tr("Parking is no longer a problem.")]] }
 static func _boat(bars: int) -> Dictionary:
 	return { "bars": bars,
 		"begin": func() -> void:
