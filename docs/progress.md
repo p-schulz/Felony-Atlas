@@ -650,6 +650,12 @@ It takes as long as it takes: no frame is dropped. The result is `build/trailer.
 - Every value has a button back and one on, always in the same place and as tall as the row; larger on touch screens. Before, the arrows showed on the chosen row only, and a click on the left one went forward.
 - Held down, a button goes on by itself. Gauges fill the space between the buttons and can be pulled.
 
+## Tougher vehicles
+
+- Collisions do 40 % of the damage they did (`SOFT`, `DENT` and `bump()` in `scripts/game/classic.gd`), knocks below 5 m/s (18 km/h) none. Your car survives five head-on crashes at 100 km/h, before one, and a dozen at 50.
+- One crash counts once. Before, scraping along a wall or being wedged cost damage in every step.
+- Unchanged: shots, fire, explosions, trains, the tank, and how much ramming hurts someone who has to be stopped (chases, wanted drivers, armoured vans, "destroy the car").
+
 ## Not verified: needs a real machine
 
 Everything so far ran in a container without a graphics card. In this order:

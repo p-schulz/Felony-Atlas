@@ -5,6 +5,9 @@ class_name Classic
 
 const HP := { "car": 260.0, "van": 320.0, "bus": 520.0, "truck": 520.0, "tank": 2500.0, "heli": 420.0, "speedboat": 220.0, "rowboat": 70.0, "trailer": 120.0, "caravan": 150.0, "motorcycle": 110.0, "bicycle": 45.0, "scooter": 45.0 }
 const POLICE_HP := 340.0
+## Collisions: slower than this (m/s) they are free, above it each m/s costs this much of the HP above.
+const SOFT := 5.0
+const DENT := 2.8
 const WITNESS := 45.0              # police within this distance see a crime
 const TANK_HINT := 45.0            # seconds the arrow points to the tank
 const SCANNER: Array[String] = ["", "All units: suspect wanted for questioning in the area.", "All units: suspect is armed. Approach with care.",
@@ -429,6 +432,26 @@ func _run_car(u: Unit, dt: float, keys: Intent) -> void:
 
 # ---------- damage ----------
 ## cause: "shot", "blast", "impact" or "self". Shooting or blowing up police is a crime.
+## A collision at `speed` m/s; k: how much of it c takes. Scraping along a wall or two cars wedged into each other
+## report a hit every step: within a moment only what is worse than before counts.
+func bump(c: CarBody, speed: float, k := 1.0, cause := "impact") -> void:
+	if c == null: return
+	var amount := maxf(0.0, speed - SOFT) * DENT * k
+	# Whoever has to be stopped still can be, by ramming.
+	if amount > 0.0 and c != Game.player.car and _hunted(c): amount *= 2.5
+	if amount <= 0.0: return
+	var last: Array = _bumps.get(c, [-9.0, 0.0])
+	if _t - last[0] > 0.35: last = [_t, 0.0]
+	_bumps[c] = [last[0], maxf(last[1], amount)]
+	damage(c, amount - last[1], cause)
+	if _bumps.size() > 60: for o: CarBody in _bumps.keys(): if _t - _bumps[o][0] > 1.0: _bumps.erase(o)
+var _bumps := {}                   # CarBody -> [when, how much]
+func _hunted(c: CarBody) -> bool:
+	if others.any(func(u: Unit) -> bool: return u.car == c and u.side_of in ["target", "guards"]): return true
+	var job := Game.jobs.job
+	if Game.jobs.state != "active" or not job.has("steps"): return false
+	var s: Dictionary = job.steps[job.i]
+	return s.type == "wreck" and s.get("target") == c
 func damage(c: CarBody, amount: float, cause := "shot") -> void:
 	if c == null or c.wreck or c.rail or amount <= 0.0: return
 	if c == Game.player.car and Game.feats.on("cover") or Game.magic.safe(c): return
@@ -817,13 +840,13 @@ func update(dt: float) -> void:
 		if im.foot:
 			if ref and _t - ref.hit_at > 0.6: ref.hit_at = _t; hurt_player((im.speed - 3.0) * 9.0, Vector2(ref.x, ref.y), im.speed / 7.0)
 			continue
-		# Bumps under 4 m/s are free; the player's own vehicle takes a bit less.
-		var dmg := maxf(0.0, im.speed - 4.0) * 7.0
+		# The player's own vehicle takes a bit less.
 		if Game.duty.on(): Game.duty.bumped(im.speed)
 		var in_tank := p.car != null and p.car.type == "tank"
-		if p.car: damage(p.car, dmg * (0.03 if in_tank else 0.3 if Boats.is_boat(p.car.type) else 0.8), "self")
+		if p.car: bump(p.car, im.speed, 0.03 if in_tank else 0.3 if Boats.is_boat(p.car.type) else 0.8, "self")
 		if ref and not ref.rail:
-			damage(ref, maxf(60.0, dmg * 4.0) if in_tank else dmg, "impact")
+			if in_tank: damage(ref, maxf(60.0, (im.speed - 4.0) * 28.0), "impact")
+			else: bump(ref, im.speed)
 			if im.speed > 6.0 and p.speed() > 5.0: crime("ram", ref.x, ref.y)
 	if p.aloft and p.car.type == "heli" and not Magic.is_sleigh(p.car) and Game.feats: Game.feats.note("heli")
 	if p.landed > 4.0 and not Game.feats.on("jump"): hurt_player((p.landed - 4.0) * 11.0)

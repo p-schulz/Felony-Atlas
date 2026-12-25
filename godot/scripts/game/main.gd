@@ -768,7 +768,7 @@ func _coast(dt: float) -> void:
 		var n := ceili(dt / 0.02)
 		for i in n: d.update(dt / n, Intent.new(), near)
 		c.brake = 0
-		if Game.classic.on: for im in d.impacts: if im.ref and im.speed > 4.0: Game.classic.damage(im.ref, (im.speed - 4.0) * 7.0, "impact")
+		if Game.classic.on: for im in d.impacts: if im.ref: Game.classic.bump(im.ref, im.speed)
 		Game.sound.impacts(d)
 		d.impacts.clear()
 		if Game.traffic and d.speed() > 4.0:

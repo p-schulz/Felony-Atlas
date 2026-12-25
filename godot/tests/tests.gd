@@ -28,7 +28,7 @@ func _ready() -> void:
 	main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	main.set_process(false)
-	for t: String in ["live"] if only == "live" else ["packages", "textures", "daylight", "weather", "drive", "small", "start", "enter", "jobs", "combat", "medics", "police", "search", "duty", "beat", "stream", "finds", "tank", "heli", "water", "poles", "props", "bikes", "places", "trade", "rules", "rails", "news", "money", "extras", "streets", "power", "load", "below", "indoors", "tunnels", "santa", "race", "feats", "plants", "fire", "fronts", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "editor", "traffic", "input", "look", "choices", "signs", "works", "size", "ui", "film", "worlds", "sound", "maker"]:
+	for t: String in ["live"] if only == "live" else ["packages", "textures", "daylight", "weather", "drive", "small", "start", "enter", "jobs", "combat", "medics", "bumps", "police", "search", "duty", "beat", "stream", "finds", "tank", "heli", "water", "poles", "props", "bikes", "places", "trade", "rules", "rails", "news", "money", "extras", "streets", "power", "load", "below", "indoors", "tunnels", "santa", "race", "feats", "plants", "fire", "fronts", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "editor", "traffic", "input", "look", "choices", "signs", "works", "size", "ui", "film", "worlds", "sound", "maker"]:
 		if only and t not in only.split(",") and t != "start": continue
 		var t0 := Time.get_ticks_msec()
 		var f := failed
@@ -335,6 +335,21 @@ func t_medics() -> void:
 	Medics.chance = 0.0
 	# On its way the ambulance may have knocked over what other tests look for.
 	await main.world.load_map("res://maps/test-town.fmap")
+func t_bumps() -> void:
+	await fresh()
+	var k := Game.classic
+	var c := Game.new_car("car", 0.0, 0.0, 0.0, 0.0, 0x808080, -88)
+	var full := Classic.max_hp(c)
+	k.bump(c, 4.5); ok(k.hp_of(c) == full, "a knock while parking is free")
+	k.bump(c, 28.0); var once := full - k.hp_of(c)
+	ok(once > full * 0.15 and once < full * 0.3, "a crash at 100 km/h: it takes several until it burns", once)
+	for i in 20: k.bump(c, 20.0)
+	ok(full - c.hp == once, "one crash counts once")
+	k._t += 1.0; k.bump(c, 28.0); ok(absf(full - c.hp - 2.0 * once) < 0.01, "the next one counts again")
+	var u := Classic.Unit.new()
+	u.car = Game.new_car("car", 0.0, 0.0, 0.0, 0.0, 0x808080, -89); u.side_of = "target"; k.others.append(u)
+	k.bump(u.car, 28.0); ok(full - u.car.hp > once * 2.0, "who has to be stopped gives in sooner", full - u.car.hp)
+	k.others.erase(u)
 func t_police() -> void:
 	await fresh()
 	var k := Game.classic
