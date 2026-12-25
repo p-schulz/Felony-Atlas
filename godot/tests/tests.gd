@@ -1029,15 +1029,22 @@ func t_below() -> void:
 		for n in 20: u.update(0.05)
 		fewest = mini(fewest, u._guests.size())
 	ok(fewest > 4, "people wait, whichever end one stands at", [fewest, hall.long])
-	p.stand(q.x, q.y, q.z, 0.0)
-	for n in 20: u.update(0.05)
-	u._train.clear(); u._next = 0.0
 	Game.classic.on = false
+	# Trains stop at the middle of the platform, so ask where the platform is, not where the player is.
 	var halted := false
-	for n in 2400:
-		u.update(0.05)
-		if u._halt > 0.0 and Vector2(u._train[0].x - p.x, u._train[0].y - p.y).length() < 90.0: halted = true; break
-	ok(halted, "a train stops at the platform")
+	var beside := []
+	for w: float in [-0.48, 0.48, 0.0]:
+		var e := hall.point(w * hall.long, 0.0)
+		p.stand(e.x, e.y, hall.z, 0.0)
+		u._train.clear(); u._next = 0.0; halted = false
+		for n in 2400:
+			u.update(0.05)
+			if u._halt <= 0.0: continue
+			var c := u._train[0]
+			var near := Geometry2D.get_closest_point_to_segment(Vector2(c.x, c.y), hall.point(-hall.long / 2.0, 0.0), hall.point(hall.long / 2.0, 0.0))
+			if near.distance_to(Vector2(c.x, c.y)) < hall.wide / 2.0 + 4.0 and absf(c.h - hall.z) < 2.0: halted = true; break
+		beside.append(halted)
+	ok(false not in beside, "a train stops at the platform, whichever end one stands at", beside)
 	if halted:
 		var c := u._train[0]
 		var e := u._edge(hall, Vector2(c.x, c.y))
