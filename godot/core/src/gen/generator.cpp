@@ -979,6 +979,14 @@ struct Main {
 		parse_areas(net, g.covers, g.uses);
 		if (o.works) airport_covers(net, g.covers);
 		if (o.sites) for (Cover &c : g.covers) if (c.osm.tags && Str((*c.osm.tags)["landuse"]).in({ "construction", "brownfield", "landfill", "quarry" })) c.cls = "site";
+		if (o.sites) for (Cover &c : g.covers) if (c.osm.tags && c.cls == "water" && (*c.osm.tags)["leisure"] == "swimming_pool") c.cls = "pool";
+		if (o.sites) for (const Way &w : net.osm->ways) if (w.tags["tourism"].in({ "camp_site", "caravan_site" }) && !w.tags["landuse"] && !w.tags["leisure"] && w.nodes.size() > 3 && w.nodes.front() == w.nodes.back()) {
+			Cover c;
+			for (size_t i = 0; i + 1 < w.nodes.size(); i++) if (const Node *n = net.osm->nodes.find(w.nodes[i])) { const V2 q = net.proj.forward(n->lat, n->lon); c.outer.push_back(pt(q.x, q.y)); }
+			if (c.outer.size() + 1 != w.nodes.size()) continue;
+			c.cls = "grass"; c.osm = { 'w', w.id, &w.tags }; c.area = std::fabs(polygon_area(c.outer));
+			g.covers.push_back(std::move(c));
+		}
 		for (Edge &e : road.edges) {
 			const PtS mid = point_at(e.pts, e.cum, e.L / 2);
 			e.district = g.uses.empty() ? "" : district_of(land_use(g.uses, mid.x, mid.y));

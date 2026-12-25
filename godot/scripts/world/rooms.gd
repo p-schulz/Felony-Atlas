@@ -38,10 +38,14 @@ static func material() -> ShaderMaterial:
 ## A piece of furniture as one mesh. x: away from the wall, y: along it.
 static func mesh_of(name: String) -> ArrayMesh:
 	open()
-	if _meshes.has(name): return _meshes[name]
+	if not _meshes.has(name): _meshes[name] = mesh_from(data.props[name].parts)
+	return _meshes[name]
+## parts: [x, y, z of the underside, size x, y, z, look, tint, round]
+static func mesh_from(parts: Array) -> ArrayMesh:
+	open()
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for q: Array in data.props[name].parts:
+	for q: Array in parts:
 		var size := Vector3(q[3], q[5], q[4])
 		var at := Vector3(q[0], q[2] + q[5] / 2.0, -q[1])
 		var m: PrimitiveMesh
@@ -60,8 +64,7 @@ static func mesh_of(name: String) -> ArrayMesh:
 			st.set_color(tint); st.set_normal(n); st.set_uv2(Vector2(1, 0))
 			st.set_uv(Vector2(v.x, v.z) if absf(n.y) > 0.5 else Vector2(v.z if absf(n.x) > 0.5 else v.x, v.y + at.y))
 			st.add_vertex(at + v)
-	_meshes[name] = st.commit()
-	return _meshes[name]
+	return st.commit()
 
 ## What it takes up: [away from the wall, along it].
 static var _reach := {}

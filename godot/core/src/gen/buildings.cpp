@@ -724,6 +724,7 @@ void emit_buildings(Gen &g, const HeightFn &ground_at) {
 			emit_car_park(g, fp, c); replaced = true;
 			if (g.stairs) g.stairs->solids.push_back({ fp.outer, c.H, &fp });
 		}
+		if (double x, y, L, W; g.o.sites && !replaced) if (V2 u; is_wash(fp, x, y, u, L, W)) { emit_wash(g, x, y, ground_at(x, y), u, L, W); replaced = true; }
 		if (!replaced) houses.push_back(shape_house(g, fp, ground_at));
 		if (stopped()) return;
 	}

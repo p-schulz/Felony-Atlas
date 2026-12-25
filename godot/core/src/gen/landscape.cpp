@@ -25,7 +25,7 @@ struct Look { const char *cls, *group, *mat; double z, trees = 0, shrubs = 0; bo
 const Look COVER[] = {
 	{ "farmland", "landcover", "farmland", 1 }, { "grass", "landcover", "grass", 2 }, { "park", "landcover", "grass", 2, 26 }, { "wood", "landcover", "forest_floor", 3, 6.5 },
 	{ "scrub", "landcover", "forest_floor", 3, 0, 4.5 }, { "site", "landcover", "path_unpaved", 1.2 }, { "sand", "landcover", "sand", 4 }, { "pitch", "landcover", "pitch", 5, 0, 0, true }, { "playground", "landcover", "playground", 5 },
-	{ "parking", "parking_lot", "road", 6 }, { "water", "water", "water", 7 }, { "sea", "water", "sea", 7 },
+	{ "parking", "parking_lot", "road", 6 }, { "water", "water", "water", 7 }, { "pool", "water", "pool", 7 }, { "sea", "water", "sea", 7 },
 	{ "airfield", "landcover", "grass", 0.8 }, { "apron", "parking_lot", "apron", 8 }, { "taxiway", "parking_lot", "taxiway", 9 }, { "runway", "parking_lot", "runway", 10 },      // airport.cpp
 };
 const Look LANDUSE[] = {
@@ -460,7 +460,7 @@ Places::Places(Gen &g) : net(g.net) {
 	for (const Footprint &fp : net.footprints) buildings.add(bounds(fp.outer), &fp.outer);
 	for (const Pts &p : g.stair_footprints) buildings.add(bounds(p), &p);
 	for (const Pts &p : g.work_footprints) buildings.add(bounds(p), &p);
-	for (const Cover &c : g.covers) if (c.area > 1 && Str(c.cls).in({ "water", "sea", "parking", "pitch", "playground", "sand", "apron", "taxiway", "runway" })) bare.push_back(&c);
+	for (const Cover &c : g.covers) if (c.area > 1 && Str(c.cls).in({ "water", "sea", "pool", "parking", "pitch", "playground", "sand", "apron", "taxiway", "runway" })) bare.push_back(&c);
 }
 bool Places::near_way(double x, double y, double extra) {
 	for (auto *it : ways.query(x, y, 30)) { const Near c = closest_on_segment(x, y, it->a, it->b); if (jhypot(c.x - x, c.y - y) < it->data.w + extra) return true; }
@@ -615,7 +615,8 @@ void emit_landscape(Gen &g, const HeightFn &surface) {
 		const double W = parse_length(w.tags["width"]).value_or(def->w), Hh = parse_length(w.tags["height"]).value_or(def->h);
 		const bool panels = o.scenery && cls == "fence";
 		const bool rail = o.guard_rails && cls == "guard_rail";
-		const int f = panels || jersey || rail ? -1 : g.feat("barrier", std::string(cls), w.id, &w.tags);
+		const bool noise = o.sites && w.tags["wall"] == "noise_barrier";
+		const int f = panels || jersey || rail || noise ? -1 : g.feat("barrier", std::string(cls), w.id, &w.tags);
 		Pts all;
 		Pt q;
 		bool whole = true;
@@ -639,6 +640,7 @@ void emit_landscape(Gen &g, const HeightFn &surface) {
 			Pts pts = densify_line(piece, G.flat ? 1e9 : 4);
 			for (Pt &p : pts) p.h = G.sample(p.x, p.y);
 			if (pts.size() < 2) continue;
+			if (noise) { emit_mapped_noise(g, pl, surface, piece); continue; }
 			if (rail) { emit_mapped_rail(g, pl, surface, piece); continue; }
 			if (jersey) { emit_jersey(g, pl, surface, piece); continue; }
 			if (panels) { emit_fence(g, pl, surface, piece, w.tags, double(w.id), gates); continue; }
@@ -754,9 +756,10 @@ void emit_landscape(Gen &g, const HeightFn &surface) {
 		}
 	}
 	if (o.scenery && o.furniture) emit_scenery(g, pl, surface);
+	std::vector<Spot> avoid;
+	if (o.sites) emit_town(g, pl, surface, avoid);
 	if (o.props) emit_props(g, pl);
 	if (o.parked_vehicles) {
-		std::vector<Spot> avoid;
 		for (const CrossingNode &c : net.crossing_nodes) avoid.push_back({ c.x, c.y, 5 });
 		for (const Crossing &c : net.crossings) for (const Pt &q : c.pts) avoid.push_back({ q.x, q.y, 5 });
 		for (auto &[id, n] : osm.nodes) {
@@ -769,4 +772,5 @@ void emit_landscape(Gen &g, const HeightFn &surface) {
 	}
 }
 
+void sweep(MeshBuf &buf, const Pts &pts, double W, double h0, double Hh, int f) { extrude(buf, pts, W, h0, Hh, f); }
 } // namespace osmcore::gen

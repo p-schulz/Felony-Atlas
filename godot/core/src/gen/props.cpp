@@ -1,7 +1,7 @@
 // Procedural props and ground detail for open spaces (props.js): nothing here comes from the
 // map; things are chosen by context (plaza, park, industrial, ...) and keep clear of roads,
 // buildings, water, trees and each other. The same data gives the same city.
-#include "gen.h"
+#include "kit.h"
 
 namespace osmcore::gen {
 namespace {
@@ -333,6 +333,106 @@ Item toilet(Stream &r) {
 		m.box("prop", "steel_white", at(c, n, 0.53), u, 0.72, 0.04, h + 0.18, h + 1.98); m.box("prop", col, at(c, n, 0.555), u, 0.6, 0.03, h + 0.3, h + 1.7); m.box("prop", "paint_red", at(at(c, n, 0.565), u, 0.24), u, 0.08, 0.04, h + 1.0, h + 1.08);
 	}, {} };
 }
+// ---------- town.cpp: terraces, camps, pools ----------
+const char *const CLOTH[] = { "awning_red", "awning_green", "awning_blue", "paint_white", "paint_orange", "paint_yellow" };
+Item cafe_table(int tone) {
+	return { "cafe_table", 0.72, 0.72, [=](Maker &m, C2 c, V2 u, V2 n, double h) {
+		m.cyl("prop", "steel", c, 0.22, h, h + 0.03, 8); m.cyl("prop", "steel", c, 0.035, h + 0.03, h + 0.71, 5);
+		m.cyl("prop", tone % 3 == 0 ? "steel_white" : tone % 3 == 1 ? "bench_wood" : "steel_light", c, 0.36, h + 0.71, h + 0.745, 12);
+		m.cyl("prop", "paint_white", at(at(c, u, 0.17), n, 0.06), 0.04, h + 0.745, h + 0.83, 6); m.cyl("prop", "paint_white", at(at(c, u, -0.15), n, -0.09), 0.04, h + 0.745, h + 0.83, 6);
+		m.box("prop", "sign", at(c, n, 0.18), u, 0.1, 0.05, h + 0.745, h + 0.9);
+	}, {} };
+}
+Item cafe_chair(int tone) {
+	return { "cafe_chair", 0.5, 0.5, [=](Maker &m, C2 c, V2 u, V2 n, double h) {
+		const char *seat = tone % 3 == 0 ? CLOTH[tone % 6] : "bench_wood";
+		m.box("prop", seat, c, u, 0.44, 0.42, h + 0.43, h + 0.47); m.box("prop", seat, at(c, n, -0.21), u, 0.42, 0.035, h + 0.56, h + 0.86);
+		for (int a : { -1, 1 }) { m.box("prop", "steel", at(at(c, u, a * 0.2), n, 0.18), u, 0.035, 0.035, h, h + 0.43); m.box("prop", "steel", at(at(c, u, a * 0.2), n, -0.2), u, 0.035, 0.035, h, h + 0.86); }
+	}, [](C2 c, V2, V2 n, double h, std::vector<Seat> &out) { const C2 q = at(c, n, 0.04); out.push_back({ q.x, q.y, h, fd::atan2(n.y, n.x), "bench", true }); } };
+}
+Item parasol(int tone) {
+	return { "parasol", 0.5, 0.5, [=](Maker &m, C2 c, V2 u, V2, double h) {
+		const char *a = CLOTH[tone % 6], *b = tone % 2 ? a : "paint_white";
+		m.box("prop", "parapet", c, u, 0.48, 0.48, h, h + 0.1); m.cyl("prop", "bench_wood", c, 0.03, h + 0.1, h + 2.6, 5);
+		// Eight fields, and what one sees from below.
+		const double R = 1.45;
+		for (int k = 0; k < 8; k++) {
+			const double s = PI / 4 * k + 0.3, e = s + PI / 4;
+			const Pt p = pt(c.x + fd::cos(s) * R, c.y + fd::sin(s) * R, h + 2.08), q = pt(c.x + fd::cos(e) * R, c.y + fd::sin(e) * R, h + 2.08), t = pt(c.x, c.y, h + 2.58);
+			const V2 d{ fd::cos((s + e) / 2), fd::sin((s + e) / 2) };
+			MeshBuf &f = m.g.ms.get("prop", k % 2 ? a : b);
+			f.face({ p, q, t }, pt(d.x, d.y, 2), m.f); f.face({ p, q, t }, pt(-d.x, -d.y, -2), m.f);
+			f.face({ pt(p.x, p.y, p.h - 0.16), pt(q.x, q.y, q.h - 0.16), q, p }, pt(d.x, d.y, 0), m.f);
+		}
+	}, {} };
+}
+Item menu_board(int) {
+	return { "menu_board", 0.62, 0.5, [](Maker &m, C2 c, V2 u, V2 n, double h) {
+		for (int s : { -1, 1 }) { m.box("prop", "bench_wood", at(c, n, s * 0.14), u, 0.6, 0.04, h, h + 1.0); m.box("prop", "paint_black", at(c, n, s * 0.165), u, 0.5, 0.012, h + 0.12, h + 0.92);
+			for (int i = 0; i < 4; i++) m.box("prop", "paint_white", at(at(c, n, s * 0.172), u, (i % 2 ? 0.03 : -0.04)), u, i ? 0.3 : 0.38, 0.008, h + 0.76 - i * 0.14, h + (i ? 0.785 : 0.81) - i * 0.14); }
+	}, {} };
+}
+Item tent(int tone) {
+	return { "tent", 2.6, 1.9, [=](Maker &m, C2 c, V2 u, V2 n, double h) {
+		static const char *const SKIN[] = { "paint_orange", "paint_green", "paint_blue", "heap_sand", "paint_red" };
+		const char *a = SKIN[tone % 5];
+		const double L = 1.3, W = 0.95, H = 1.35;
+		auto P = [&](double x, double y, double z) { return pt(c.x + u.x * x + n.x * y, c.y + u.y * x + n.y * y, h + z); };
+		MeshBuf &f = m.g.ms.get("prop", a);
+		for (int s : { -1, 1 }) f.face({ P(-L, s * W, 0), P(L, s * W, 0), P(L * 0.92, 0, H), P(-L * 0.8, 0, H * 0.86) }, pt(n.x * s, n.y * s, 0.7), m.f);
+		f.face({ P(-L, -W, 0), P(-L, W, 0), P(-L * 0.8, 0, H * 0.86) }, pt(-u.x, -u.y, 0.2), m.f);
+		f.face({ P(L, -W, 0), P(L, W, 0), P(L * 0.92, 0, H) }, pt(u.x, u.y, 0.1), m.f);
+		m.g.ms.get("prop", "paint_black").face({ P(L + 0.02, -0.34, 0.02), P(L + 0.02, 0.34, 0.02), P(L * 0.94 + 0.02, 0, H * 0.86) }, pt(u.x, u.y, 0.1), m.f);
+		const Kit k{ m.g.ms, "prop", m.f };
+		k.rod("steel_light", P(L * 0.92, 0, H), P(L + 0.75, 0, 0), 0.02, 3); k.rod("steel_light", P(-L * 0.8, 0, H * 0.86), P(-L - 0.6, 0, 0), 0.02, 3);
+	}, {} };
+}
+Item caravan(int tone) {
+	return { "caravan", 4.6, 2.1, [=](Maker &m, C2 c, V2 u, V2 n, double h) {
+		static const char *const BAND[] = { "paint_orange", "paint_blue", "bench_wood", "paint_green" };
+		const double L = 2.15, W = 1.03;
+		auto P = [&](double x, double y, double z) { return pt(c.x + u.x * x + n.x * y, c.y + u.y * x + n.y * y, h + z); };
+		// Its side, back to front; swept across.
+		const double X[] = { -L, -L, -L + 0.25, L - 0.6, L - 0.12, L, L - 0.1 }, Z[] = { 0.42, 1.95, 2.42, 2.42, 1.75, 1.05, 0.42 };
+		MeshBuf &f = m.g.ms.get("prop", "steel_white");
+		Pts a, b;
+		for (int i = 0; i < 7; i++) { a.push_back(P(X[i], W, Z[i])); b.push_back(P(X[i], -W, Z[i])); }
+		f.face(a, pt(n.x, n.y, 0), m.f); f.face(b, pt(-n.x, -n.y, 0), m.f);
+		for (int i = 0; i < 6; i++) { const double dx = X[i + 1] - X[i], dz = Z[i + 1] - Z[i]; f.face({ a[size_t(i)], a[size_t(i) + 1], b[size_t(i) + 1], b[size_t(i)] }, pt(-u.x * dz, -u.y * dz, dx), m.f); }
+		for (int s : { -1, 1 }) {
+			m.box("prop", BAND[tone % 4], at(c, n, s * (W + 0.005)), u, L * 2 - 0.06, 0.02, h + 0.86, h + 1.02);
+			for (double x : { -1.35, 0.95 }) if (s < 0 || x < 0) { m.box("prop", "steel", at(at(c, u, x), n, s * (W + 0.01)), u, 0.98, 0.03, h + 1.2, h + 1.84); m.box("prop", "glass_dark", at(at(c, u, x), n, s * (W + 0.02)), u, 0.88, 0.03, h + 1.25, h + 1.79); }
+			for (int i = 0; i < 10; i++) { const double t = PI / 5 * i, e = t + PI / 5; m.g.ms.get("prop", "rubber").face({ P(-0.15, s * (W + 0.03), 0.31), P(-0.15 + fd::cos(t) * 0.31, s * (W + 0.03), 0.31 + fd::sin(t) * 0.31), P(-0.15 + fd::cos(e) * 0.31, s * (W + 0.03), 0.31 + fd::sin(e) * 0.31) }, pt(n.x * s, n.y * s, 0), m.f); }
+			m.box("prop", "steel_light", at(at(c, u, -0.15), n, s * (W + 0.04)), u, 0.22, 0.03, h + 0.2, h + 0.42);
+		}
+		m.box("prop", "steel", at(at(c, u, 0.75), n, W + 0.01), u, 0.68, 0.03, h + 0.46, h + 2.1); m.box("prop", "steel_light", at(at(c, u, 0.75), n, W + 0.02), u, 0.6, 0.03, h + 0.5, h + 2.06);
+		m.box("prop", "rubber", at(c, u, -0.15), u, 0.6, W * 1.9, h + 0.12, h + 0.42); m.box("prop", "steel", at(c, u, L + 0.45), u, 1.1, 0.09, h + 0.4, h + 0.49); m.box("prop", "steel", at(c, u, L + 0.8), u, 0.09, 0.09, h, h + 0.4);
+	}, {} };
+}
+Item lounger(int tone) {
+	return { "lounger", 1.9, 0.68, [=](Maker &m, C2 c, V2 u, V2 n, double h) {
+		m.box("prop", "steel_white", at(c, u, -0.25), u, 1.35, 0.62, h + 0.26, h + 0.3); m.box("prop", CLOTH[tone % 6], at(c, u, -0.25), u, 1.33, 0.5, h + 0.3, h + 0.345);
+		const Kit k{ m.g.ms, "prop", m.f };
+		for (int s : { -1, 1 }) { const C2 a = at(at(c, u, 0.42), n, s * 0.26), b = at(at(c, u, 0.92), n, s * 0.26); k.rod("steel_white", pt(a.x, a.y, h + 0.28), pt(b.x, b.y, h + 0.72), 0.05, 4); for (double e : { -0.85, 0.35 }) m.box("prop", "steel_white", at(at(c, u, e), n, s * 0.27), u, 0.05, 0.05, h, h + 0.28); }
+		const C2 a = at(c, u, 0.42), b = at(c, u, 0.92);
+		const Pts q{ pt(a.x - n.x * 0.25, a.y - n.y * 0.25, h + 0.33), pt(a.x + n.x * 0.25, a.y + n.y * 0.25, h + 0.33), pt(b.x + n.x * 0.25, b.y + n.y * 0.25, h + 0.76), pt(b.x - n.x * 0.25, b.y - n.y * 0.25, h + 0.76) };
+		for (int s : { -1, 1 }) m.g.ms.get("prop", CLOTH[tone % 6]).face(q, pt(-u.x * s, -u.y * s, s), m.f);
+	}, {} };
+}
+Item taxi_sign() {
+	return { "taxi_sign", 0.4, 0.4, [](Maker &m, C2 c, V2 u, V2 n, double h) {
+		m.cyl("prop", "steel_light", c, 0.045, h - 0.1, h + 2.3, 6); m.box("prop", "paint_yellow", c, u, 1.0, 0.16, h + 2.3, h + 2.72);
+		const Kit k{ m.g.ms, "prop", m.f };
+		for (int s : { -1, 1 }) {
+			const V2 r{ u.x * -s, u.y * -s };          // the reader's right
+			auto line = [&](double a, double b, double d, double e) { auto P = [&](double x, double z) { return pt(c.x + n.x * s * 0.085 + r.x * -x, c.y + n.y * s * 0.085 + r.y * -x, h + 2.38 + z); }; k.rod("paint_black", P(a, b), P(d, e), 0.045, 4); };
+			line(-0.42, 0.26, -0.22, 0.26); line(-0.32, 0, -0.32, 0.26);
+			line(-0.16, 0, -0.07, 0.26); line(-0.07, 0.26, 0.02, 0); line(-0.12, 0.09, -0.02, 0.09);
+			line(0.08, 0, 0.26, 0.26); line(0.08, 0.26, 0.26, 0);
+			line(0.38, 0, 0.38, 0.26);
+		}
+	}, {} };
+}
 Item wreck(Stream &r) {                         // a car that goes nowhere: on blocks, without wheels and glass
 	const char *col = r() < 0.5 ? "barrel_rust" : r() < 0.5 ? "car_paint_2" : "car_paint_5";
 	return { "wreck", 4.3, 1.8, [=](Maker &m, C2 c, V2 u, V2 n, double h) {
@@ -462,9 +562,10 @@ struct Props {
 		const double step = item.len / m, r = jhypot(step, item.wid) / 2;
 		std::vector<Spot> cs;
 		for (int i = 0; i < m; i++) { const C2 q = at(c, u, (i - (m - 1) / 2.0) * step); cs.push_back({ q.x, q.y, r }); }
+		const bool tight = clear <= -100;                // chairs at a table
 		for (const Spot &q : cs) {
 			if (std::fabs(q.x) > half - q.r - 1 || std::fabs(q.y) > half - q.r - 1) return false;
-			if (pl.in_building(q.x, q.y, q.r + 0.2) || pl.near_way(q.x, q.y, clear < 0 ? q.r + 0.4 : clear) || pl.on_bare(q.x, q.y) || occupied(q.x, q.y, q.r)) return false;
+			if (pl.in_building(q.x, q.y, q.r + 0.2) || pl.near_way(q.x, q.y, clear < 0 ? q.r + 0.4 : clear) || pl.on_bare(q.x, q.y) || occupied(q.x, q.y, tight ? item.wid * 0.4 : q.r)) return false;
 		}
 		for (int a : { -1, 1 }) for (int b : { -1, 1 }) { const C2 q = at(at(c, u, a * item.len / 2), n, b * item.wid / 2); if (pl.near_way(q.x, q.y, clear < 0 ? 0.4 : clear)) return false; }
 		// Flat enough, and all on the same kind of surface.
@@ -474,7 +575,7 @@ struct Props {
 		Maker mk{ g, g.feat("prop", item.kind) };
 		item.build(mk, c, u, n, lo);
 		if (item.seats) item.seats(c, u, n, lo, g.out.seats);
-		for (const Spot &q : cs) occ.put(q.x, q.y, q);
+		for (Spot q : cs) { if (tight) q.r = item.wid * 0.45; occ.put(q.x, q.y, q); }
 		if (item.len > 1.25 * item.wid) {       // a capsule along the long side; round things a circle
 			const C2 a = at(c, u, -item.len / 2 + item.wid / 2), b = at(c, u, item.len / 2 - item.wid / 2);
 			g.out.lines.push_back({ { float(a.x), float(a.y), float(b.x), float(b.y) }, item.wid, -1 });
@@ -715,8 +816,10 @@ void put_things(Gen &g, Places &pl, const std::vector<Thing> &list) {
 		Stream r(mround(t.x * 10), mround(t.y * 10), 71);
 		const std::string_view k(t.kind);
 		const V2 u{ fd::cos(t.yaw), fd::sin(t.yaw) };
-		const Item item = k == "cable_drum" ? cable_drum(r) : k == "skip" ? skip(r) : k == "gas_bottles" ? gas_bottles(r) : k == "planks" ? planks(r) : k == "bricks" ? bricks(r) : k == "mixer" ? mixer(r) : k == "toilet" ? toilet(r) : p.make(t.kind, r);
-		p.place(item, { t.x, t.y }, u, { -u.y, u.x });
+		const int tone = t.tone < 0 ? r.below(1000) : t.tone;
+		const Item item = k == "cafe_table" ? cafe_table(tone) : k == "cafe_chair" ? cafe_chair(tone) : k == "parasol" ? parasol(tone) : k == "menu_board" ? menu_board(tone) : k == "caravan" ? caravan(tone) : k == "tent" ? tent(tone) : k == "lounger" ? lounger(tone) : k == "taxi_sign" ? taxi_sign() : k == "picnic" ? picnic() :
+			k == "cable_drum" ? cable_drum(r) : k == "skip" ? skip(r) : k == "gas_bottles" ? gas_bottles(r) : k == "planks" ? planks(r) : k == "bricks" ? bricks(r) : k == "mixer" ? mixer(r) : k == "toilet" ? toilet(r) : p.make(t.kind, r);
+		p.place(item, { t.x, t.y }, u, { -u.y, u.x }, t.clear);
 	}
 }
 

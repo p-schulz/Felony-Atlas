@@ -21,6 +21,7 @@ var tracks: Array[PackedVector3Array] = []      # joined, with their height
 var doors: Array[Dictionary] = []  # { x, y, h, bx, by, bh, yaw, name, well }: well: { x, y, h, yaw, len, deep } or null
 var lines: Array[PackedVector2Array] = []
 var spots := PackedVector3Array()  # where something may lie
+var escalators: Array[Array] = []  # [top, end, width]: each a pair, with traffic on the usual side
 var _blocks: Array = []            # stairs and flights: [middle, yaw, half length, half width, storey]
 
 static func _layer(q: Dictionary) -> int: return clampi(-int(q.get("layer", -1.0)), 1, 4)
@@ -290,8 +291,9 @@ func _build(s: Dictionary) -> void:
 			var ok := true
 			for l: float in [0.0, 4.0, 8.8]: for q: float in [-2.0, 2.0]: ok = ok and Geometry2D.is_point_in_polygon(top + u * side * l + w * q, rest)
 			if not ok and (side > 0.0 or done): continue
+			_stairs(top, end, 2.4, z + UP, z, st, LOOK_HALL, not done)
+			if not done: escalators.append([Vector3(top.x, top.y, z + UP), Vector3(end.x, end.y, z), 2.4])
 			done = true
-			_stairs(top, end, 2.4, z + UP, z, st, LOOK_HALL)
 			hall.keep.append([(top + end) / 2.0 + u * side * 0.6, u.angle(), 5.0, 1.3])
 			room.keep.append([top - u * side * 0.6, u.angle(), 1.4, 1.3])
 		s.stops.append(p.at)
@@ -321,12 +323,12 @@ static func _near(q: Vector2, poly: PackedVector2Array) -> float:
 	for i in poly.size(): d = minf(d, Geometry2D.get_closest_point_to_segment(q, poly[i], poly[(i + 1) % poly.size()]).distance_to(q))
 	return d
 ## From top to end, as a flight that is open to the level above.
-func _stairs(top: Vector2, end: Vector2, wide: float, z0: float, z1: float, storey: int, looks: Array) -> void:
+func _stairs(top: Vector2, end: Vector2, wide: float, z0: float, z1: float, storey: int, looks: Array, moving := false) -> void:
 	var u := (end - top).normalized()
 	var w := u.orthogonal() * wide / 2.0
 	var poly := PackedVector2Array([top - w, end - w, end + w, top + w])
 	var line := PackedVector3Array([Vector3(top.x, top.y, z0), Vector3(end.x, end.y, z1)])
-	plan.slab(poly, line, looks, { "tall": 3.6, "storey": storey, "link": true, "rail": true, "steps": true, "bare": true })
+	plan.slab(poly, line, looks, { "tall": 3.6, "storey": storey, "link": true, "rail": true, "steps": true, "bare": true, "ghost": moving })
 	plan.slab(poly, line, looks, { "tall": 3.6, "storey": storey + 1, "link": true, "rail": true, "steps": true, "ghost": true })
 	_blocks.append([(top + end) / 2.0, u.angle(), top.distance_to(end) / 2.0, wide / 2.0, storey + 1])
 

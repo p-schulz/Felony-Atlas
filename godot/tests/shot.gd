@@ -193,6 +193,12 @@ func _ready() -> void:
 			var c := Game.magic.sleigh
 			if p.car != c: Game.parked.erase(c); p.enter(c)
 			p.h += float(a.get("up", 14)); p.aloft = true; p.spool = 1.0
+	# scene=wash: in the first car wash; hide: at a shed.
+	if stage == "wash":
+		var q: Dictionary = Game.places.nearest("wash")
+		var c := Game.new_car("car", q.x, q.y, q.h, q.yaw, 0x2a4fb0, -9000)
+		p.enter(c); Game.classic.heat = 1.5; Game.classic.seen = 50.0
+		Game.town.bath = { "q": q, "car": c, "t": 0.0 }
 	if stage == "below":
 		Game.below.dive()
 		var q: Dictionary = Game.below._last
@@ -208,6 +214,12 @@ func _ready() -> void:
 		var r: Rooms.Room = st.room if a.has("up") else st.platforms[0].room
 		var q := r.point(float(a.get("l", 0)) * r.long / 2.0, float(a.get("w", 0.3)) * r.wide / 2.0)
 		p.stand(q.x, q.y, r.z, r.yaw)
+		# esc=0.4: that far down the first escalator, on the lane that goes up.
+		if a.has("esc"):
+			var e: Array = m.escalators[0]
+			var c: Vector3 = (e[0] as Vector3).lerp(e[1], float(a.esc))
+			var side := Vector2(e[1].x - e[0].x, e[1].y - e[0].y).normalized().orthogonal() * -0.6
+			p.stand(c.x + side.x, c.y + side.y, c.z, 0.0)
 		if a.has("train"):
 			Game.below._start(); Game.below._s = Game.below._stops[0] - 0.02 if Game.below._stops else 0.0; Game.below._v = 0.1
 		var most := 0

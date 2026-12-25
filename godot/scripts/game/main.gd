@@ -64,6 +64,7 @@ func _ready() -> void:
 	Game.view = view.view
 	Game.boats = Boats.new()
 	Game.crossings = Crossings.new()
+	Game.town = Town.new(); add_child(Game.town)
 	add_child(Game.boats)
 	add_child(Game.crossings)
 	Game.helis = Helis.new()
@@ -245,7 +246,7 @@ func start(options := {}) -> void:
 	Game.left_hand = world.package.manifest.get("left_hand", false)
 	Game.fx.clear()
 	Game.sandbox.clear(); Game.sandbox.on = options.get("sandbox", false)
-	coasting.clear(); Game.fading.clear(); Game.helis.clear(); Game.boats.clear(); Game.crossings.clear()
+	coasting.clear(); Game.fading.clear(); Game.helis.clear(); Game.boats.clear(); Game.crossings.clear(); Game.town.clear()
 	if Game.classic: Game.witness.clear(); Game.marks.clear(); Game.blocks.clear(); Game.duty.clear()
 	Game.indoors.clear(); Game.stunts.clear(); Game.finds.clear(); Game.cameras.clear(); Game.animals.clear(); Game.vans.clear(); Game.sights.clear(); Game.events.clear(); Game.crew.clear(); Game.trailers.clear(); Game.below.clear(); Game.tunnels.clear(); Game.magic.clear()
 	Game.holdup.clear(); Game.holdup = Holdup.new(); Game.trade = Trade.new()
@@ -310,6 +311,7 @@ func start(options := {}) -> void:
 		id -= 1
 		c.L = q.L * Game.size; c.W = q.W * Game.size; c.H = q.H * Game.size
 		c.lights_off = true; c.curb = true; c.loose = true
+		if q.get("kind", "") == "taxi": c.service = 1
 		Game.parked.add(c)
 		Game.save.track(c)
 		nav.append_array([c.x, c.y, c.yaw, c.L, c.W])
@@ -330,6 +332,7 @@ func start(options := {}) -> void:
 	Game.helis.setup()
 	Game.boats.setup()
 	Game.crossings.setup()
+	Game.town.setup()
 	Game.finds.setup()
 	Game.cameras.setup()
 	Game.sights.setup()
@@ -709,6 +712,7 @@ func use() -> void:
 	if Game.indoors.on(): Game.indoors.use(); return
 	if Game.below.use(): return
 	if Game.below.on(): Bus.note.emit("Nothing here. Way out: the green signs."); return
+	if Game.town.holds(): Game.town.use(); return
 	if not p.aloft and Game.places.use(): return
 	if Game.ride.on(): Game.ride.leave(); return
 	if p.mode == PlayerBody.FOOT:
@@ -717,6 +721,7 @@ func use() -> void:
 		if c == null and _caravan(): return
 		if c == null and Game.ride.near(): Game.ride.ask(Game.ride.near()); return
 		if c == null and Game.sights.use(): return
+		if c == null and Game.town.use(): return
 		if c == null: Bus.note.emit("No vehicle within reach."); return
 		if c.type == "heli": Bus.note.emit("Left stick flies. RT up, LT down." if pad.active else "Stick flies. Buttons go up and down." if Game.touch else "Space up, Shift down.")
 		var from_traffic := c.is_simulated()
@@ -862,7 +867,7 @@ func advance(dt: float, input: Intent) -> void:
 	Game.now += dt
 	if input == null: input = _read_input(dt)
 	if k.frozen() or menu.visible or Game.tumble.active: input = Intent.new()
-	elif Game.race.holding(): input = Intent.parked()
+	elif Game.race.holding() or Game.town.holds(): input = Intent.parked()
 	if p.car and Game.fuel.empty(p.car): input.up = false; if p.forward_speed() < 0.5: input.down = false
 	p.before = Vector2(p.vx, p.vy)
 	if p.car: p.car.rider = 2
@@ -933,6 +938,7 @@ func advance(dt: float, input: Intent) -> void:
 	Game.events.update(dt)
 	Game.fuel.update(dt, input)
 	Game.crossings.update(dt)
+	Game.town.update(dt)
 	Game.news.update(dt)
 	_rhythm -= dt
 	if _rhythm <= 0.0 and Game.traffic: _rhythm = 3.0; Game.traffic.set_density(Rhythm.cars(), Rhythm.people())
@@ -959,7 +965,7 @@ func advance(dt: float, input: Intent) -> void:
 			var phone := Game.jobs.state == "ringing" and Game.jobs.near_booth()
 			var car := p.mode == PlayerBody.CAR
 			var door := not Game.places.here().is_empty() or Game.indoors.near() != ""
-			touch.sync(car, "Exit" if car else ("Answer" if phone else "Enter"), car or phone or door or nearest_vehicle() != null or Game.ride.near() != 0 or not Game.sights.here().is_empty() or not Game.below.near().is_empty() or Game.below.on() and Game.below.can_board(), k.on, car and p.car.type == "tank", flying(), Duty.of(p.car) != "" or Game.duty.on() or Game.beat.on or Game.magic.on() and not car)
+			touch.sync(car, "Exit" if car else ("Answer" if phone else "Enter"), car or phone or door or nearest_vehicle() != null or Game.ride.near() != 0 or Game.town.hidden() or not Game.town.near().is_empty() or not Game.sights.here().is_empty() or not Game.below.near().is_empty() or Game.below.on() and Game.below.can_board(), k.on, car and p.car.type == "tank", flying(), Duty.of(p.car) != "" or Game.duty.on() or Game.beat.on or Game.magic.on() and not car)
 	_arrow()
 
 func _draw_agents() -> void:
@@ -977,6 +983,7 @@ func _draw_agents() -> void:
 	if p.rides: pass
 	elif p.mode == PlayerBody.CAR: cars.append(p.car)
 	elif Game.tumble.active: peds.append(Game.tumble.ped)
+	elif Game.town.hidden(): pass
 	elif not k.frozen() and not (Cinema.on and film.alone): peds.append(p.ped)
 	view.view.set_rain(world.weather.rain)
 	view.set_eye(get_viewport().get_camera_3d().global_position, world.weather.cover > 0.25)

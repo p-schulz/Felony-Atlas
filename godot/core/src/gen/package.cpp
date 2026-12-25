@@ -176,7 +176,7 @@ std::string objects_json(const Gen &g, const std::vector<std::vector<float>> &po
 	w.close(']').key("knock").open('[');
 	for (const Knock &k : O.knock) { w.open('{').kn("x", k.x).kn("y", k.y).kn("h", k.h).kn("H", k.H).kt("kind", k.kind).kn("f", k.f); if (k.lamp >= 0) w.kn("lamp", k.lamp); w.close('}'); }
 	w.close(']').key("lamps").floats(O.lamps).key("neon").floats(O.neon).key("trees").floats(O.trees).key("parked").open('[');
-	for (const ParkedCar &c : O.parked) w.open('{').kn("x", c.x).kn("y", c.y).kn("h", c.h).kn("yaw", c.yaw).kt("type", c.van ? "van" : "car").kn("L", c.L).kn("W", c.W).kn("H", c.H).kn("color", c.colour).close('}');
+	for (const ParkedCar &c : O.parked) { w.open('{').kn("x", c.x).kn("y", c.y).kn("h", c.h).kn("yaw", c.yaw).kt("type", c.van ? "van" : "car").kn("L", c.L).kn("W", c.W).kn("H", c.H).kn("color", c.colour); if (!c.kind.empty()) w.kt("kind", c.kind); w.close('}'); }
 	w.close(']').key("stairs").open('[');
 	for (const RoofPath &s : O.stairs) { w.open('{'); if (!s.kind.empty()) w.kt("kind", s.kind); w.key("path").points(s.path).kn("top", s.top).close('}'); }
 	w.close(']').key("roof_links").open('[');
@@ -193,6 +193,11 @@ std::string objects_json(const Gen &g, const std::vector<std::vector<float>> &po
 	if (!O.boards.empty()) {
 		w.key("boards").open('[');
 		for (const Board &b : O.boards) w.open('{').kn("x", b.x).kn("y", b.y).kn("h", b.h).kn("yaw", b.yaw).kn("w", b.w).kn("tall", b.tall).kt("text", b.text).close('}');
+		w.close(']');
+	}
+	for (const auto &[key, list] : { std::pair{ "ranks", &O.ranks }, { "washes", &O.washes }, { "huts", &O.huts } }) if (!list->empty()) {
+		w.key(key).open('[');
+		for (const Objects::Stand &b : *list) { w.open('{').kn("x", b.x).kn("y", b.y).kn("h", b.h).kn("yaw", b.yaw); if (!b.kind.empty()) w.kt("kind", b.kind); w.close('}'); }
 		w.close(']');
 	}
 	if (!O.gates.empty()) {

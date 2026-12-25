@@ -32,6 +32,9 @@ const PropKind PROP_KINDS[] = {
 	{ "prop:wreck", 800, 2, 0, PROP_PLAIN, 2 }, { "prop:planks", 120, 0, 7, PROP_BOARDS, 0 },
 	// gen/sites.cpp
 	{ "prop:bricks", 380, 1.5, 8, PROP_BOARDS, 2 }, { "prop:mixer", 120, 1, 0, PROP_PLAIN, 2 }, { "prop:toilet", 90, 0, 0, PROP_PLAIN, 4 },
+	// gen/town.cpp
+	{ "prop:cafe_table", 11, 0, 7, PROP_PLAIN, 1 }, { "prop:cafe_chair", 5, 0, 8, PROP_PLAIN, 0 }, { "prop:parasol", 24, 0, 0, PROP_PLAIN, 1 }, { "prop:menu_board", 9, 0, 6, PROP_BOARDS, 0 },
+	{ "prop:caravan", 780, 0, 0, PROP_PLAIN, 2 }, { "prop:tent", 7, 0, 0, PROP_PLAIN, 4 }, { "prop:lounger", 9, 0, 7, PROP_PLAIN, 4 }, { "prop:taxi_sign", 45, 2, 0, PROP_PLAIN, 1 }, { "furniture:noise_barrier", 520, 24, 0, PROP_PLAIN, 2 },
 };
 int prop_kind(const std::string &f) {
 	int i = 0;

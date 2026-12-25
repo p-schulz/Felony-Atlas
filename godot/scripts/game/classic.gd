@@ -169,6 +169,7 @@ func reported(q: Dictionary) -> void:
 ## From how far an officer knows who this is.
 func reach() -> float:
 	var p := Game.player
+	if Game.town.hidden(): return 0.0
 	if p.aloft or Game.boats.at_sea(): return FAR
 	if Game.feats.on("mask"): return CLOSE
 	if p.car: return FAR if p.car == known_car or p.car.police or p.car.type == "tank" else CLOSE
@@ -953,7 +954,7 @@ func update(dt: float) -> void:
 	else: seen += dt
 	# Out of the area they search it goes faster, unrecognised faster still.
 	var out := Game.below.on() and not Game.indoors.on() or known != Vector2.INF and known.distance_to(Vector2(p.x, p.y)) > 90.0
-	if heat > 0.0 and (heat < 1.0 or seen > (12.0 if out or reach() == CLOSE else 25.0)): heat = maxf(0.0, heat - dt * (0.05 if heat < 1.0 else 0.12) * (2.0 if reach() == CLOSE else 1.0))
+	if heat > 0.0 and (heat < 1.0 or seen > (12.0 if out or reach() <= CLOSE else 25.0)): heat = maxf(0.0, heat - dt * (0.05 if heat < 1.0 else 0.12) * (2.0 if reach() <= CLOSE else 1.0))
 	if heat <= 0.0: known = Vector2.INF; known_car = null; known_jacket = -1; _changed = 0
 	Game.witness.update(dt)
 	Game.blocks.update(dt)

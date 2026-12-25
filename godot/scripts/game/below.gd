@@ -190,6 +190,7 @@ func _build(ms := INF) -> void:
 			if ms < INF: return
 		if not metro.plan.stand(_root, _mat, ms): return
 		_stood = true
+		for e: Array in metro.escalators: _root.add_child(Escalator.new(e, _mat))
 		var font: Font = load("res://assets/fonts/signs/oswald.woff2")
 		for s in metro.stations: for g: Array in s.get("signs", []): for side: int in [1, -1]:
 			var l := Label3D.new()
@@ -353,6 +354,7 @@ func update(dt: float) -> void:
 		return
 	for i: int in _bags.keys(): if _bags[i] not in Game.vans.bags: _took[i] = true; _bags.erase(i)
 	_hit -= dt
+	if metro: for o: Node in _root.get_children(): if o is Escalator and o.visible: o.step(dt)
 	if metro: _storeys(); _lights.step(dt, metro.plan.lamps, Color(0.86, 1.0, 0.9)); _people(dt); _line(dt); return
 	if _train.is_empty():
 		_next -= dt

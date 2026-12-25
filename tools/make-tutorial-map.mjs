@@ -181,7 +181,7 @@ node(-360, 60, { tourism: 'viewpoint', name: 'Teichblick' });
 round(-272, -140, 8, { building: 'tower', height: '26', historic: 'ruins', name: 'Alter Eulenturm', 'building:colour': '#9a8f7c', 'roof:shape': 'conical' }, 12);
 for (const [x, y] of [[-300, 128], [-392, 120], [-330, 58], [-320, -140], [-352, -64]]) { node(x, y, { amenity: 'bench' }); node(x + 2.5, y, { amenity: 'waste_basket' }); }
 node(-335, 64, { leisure: 'picnic_table' }); node(-331, 66, { leisure: 'picnic_table' });
-many(70, () => { const x = -420 + rnd() * 160, y = (rnd() < 0.5 ? 20 : -170) + rnd() * 150; if (Math.hypot(x + 345, y - 98) > 48 && Math.hypot(x + 355, y + 108) > 48 && Math.abs(y) > 18) node(+x.toFixed(1), +y.toFixed(1), { natural: 'tree', leaf_type: rnd() < 0.75 ? 'broadleaved' : 'needleleaved', height: String(7 + Math.floor(rnd() * 9)) }); });
+many(70, () => { const x = -420 + rnd() * 160, y = (rnd() < 0.5 ? 20 : -170) + rnd() * 150; if (Math.hypot(x + 345, y - 98) > 48 && Math.hypot(x + 355, y + 108) > 48 && Math.abs(y) > 18 && !(x < -348 && y < -10 && y > -62)) node(+x.toFixed(1), +y.toFixed(1), { natural: 'tree', leaf_type: rnd() < 0.75 ? 'broadleaved' : 'needleleaved', height: String(7 + Math.floor(rnd() * 9)) }); });
 
 // ---------- north: houses with gardens ----------
 area([[-250, 214], [250, 214], [250, 425], [-250, 425]], { landuse: 'residential', name: 'Gartenstadt' });
@@ -250,9 +250,20 @@ area([[-440, -200], [-320, -200], [-315, -330], [-350, -400], [-440, -330]], { l
 way([[-240, -214], [-310, -210], [-330, -300], [-390, -310], [-400, -220], [-310, -210]], { highway: 'path', surface: 'dirt' });
 way([[-300, -245], [-268, -245]], { man_made: 'pier', highway: 'footway', width: '3' });
 
+// Taxis, a car wash, garden plots, a pool in the park, and a campsite for people who like motorways.
+node(66, -106, { amenity: 'taxi', name: 'Taxistand Marktplatz' }); node(-170, 94, { amenity: 'taxi', name: 'Taxistand Klinikum' });
+box(392, -34, 14, 6, { building: 'retail', amenity: 'car_wash', name: 'Waschstraße Glanz & Gloria' });
+way([[330, -270], [330, -338], [196, -338]], { highway: 'service', width: '5' });
+area([[190, -344], [345, -344], [345, -426], [190, -426]], { landuse: 'allotments', name: 'Kleingartenverein Harmonie' });
+way([[330, -338], [330, -375], [196, -375]], { highway: 'footway', surface: 'gravel' }); way([[330, -375], [330, -407], [196, -407]], { highway: 'footway', surface: 'gravel' });
+box(-414, -44, 25, 12.5, { leisure: 'swimming_pool', name: 'Freibad Eulenwiese' }); box(-376, -40, 8, 6, { leisure: 'swimming_pool', name: 'Nichtschwimmer' });
+way([[-424, -60], [-350, -60]], { barrier: 'hedge' }); way([[-350, -60], [-350, -32]], { barrier: 'hedge' }); way([[-424, -60], [-424, -14]], { barrier: 'hedge' });
+way([[535, 60], [535, 190]], { highway: 'service', width: '5' });
+box(499, 72, 58, 122, { tourism: 'camp_site', name: 'Camping Autobahnblick' });
+
 // ---------- outside the ring ----------
 for (const [x, y] of [[-535, 515], [535, 515], [-535, -515]]) node(x, y, { power: 'generator', 'generator:source': 'wind', height: '80' });
-box(-558, 100, 60, 380, { landuse: 'farmland' }); box(498, 100, 60, 380, { landuse: 'farmland' });
+box(-558, 100, 60, 380, { landuse: 'farmland' }); box(498, 200, 60, 280, { landuse: 'farmland' });
 box(-558, -480, 60, 380, { landuse: 'forest' }); box(498, -480, 60, 380, { landuse: 'meadow' });
 box(-440, 498, 880, 60, { landuse: 'forest' }); box(-440, -558, 880, 60, { landuse: 'meadow' });
 box(500, 30, 26, 14, { building: 'roof', amenity: 'fuel', name: 'Rasthof Ost', height: '5' });
