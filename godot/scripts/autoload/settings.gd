@@ -10,7 +10,7 @@ const SIZES: Array[int] = [100, 90, 80, 70, 60, 50]
 const LOOK := { "shade": 170, "brightness": 100, "contrast": 100, "saturation": 100 }
 const RANGES := { "brightness": [60, 180], "contrast": [50, 160], "saturation": [0, 200], "shade": [50, 300], "pitch": [10, 85] }   # sliders, in steps of 10 (pitch: 5)
 
-const CHOICES := { "ui_scale": [0.75, 0.9, 1.0, 1.15, 1.3, 1.5], "text_size": [100, 125, 150, 175, 200], "names": ["invented", "real"], "fps": [0, 30, 60, 90, 120, 144], "scale3d": [50, 60, 75, 85, 100], "msaa": [0, 1, 2, 3], "shadow_size": [2048, 4096, 8192], "view": [50, 75, 100, 150] }
+const CHOICES := { "ui_scale": [0.75, 0.9, 1.0, 1.15, 1.3, 1.5], "text_size": [100, 125, 150, 175, 200], "names": ["invented", "real"], "fps": [0, 30, 60, 90, 120, 144], "scale3d": [50, 60, 75, 85, 100], "msaa": [0, 1, 2, 3], "shadow_size": [2048, 4096, 8192], "view": [25, 35, 50, 75, 100, 125, 150], "objects": [30, 50, 75, 100, 150, 200], "detail": ["low", "medium", "high", "ultra"] }
 
 var light: bool = OS.has_feature("mobile")
 var touch: bool = OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios")
@@ -62,6 +62,8 @@ var values := {
 	"msaa": 1 if light else 2,                      # smooth edges: 0 off, then 2, 4, 8 samples
 	"shadow_size": 2048 if light else 4096,
 	"view": 100,                                    # percent of the distance at which streets are there
+	"objects": 100,                                 # percent of the distance at which vehicles, people, plants and things are drawn
+	"detail": "medium" if light else "high",        # how soon they get simpler meshes, see detail_scale()
 	"show_fps": false,
 	"sound": true,
 	"radio": true,
@@ -107,6 +109,12 @@ func _ready() -> void: Lang.apply(values.language)
 func blink(hz: float) -> bool: return fmod(Time.get_ticks_msec() / 1000.0 * (hz if values.flashes else minf(hz, 0.5)), 1.0) < 0.5
 ## Letters of text one has to read in time.
 func letters(px: float) -> int: return roundi(px * values.text_size / 100.0)
+
+## LEVEL OF DETAIL in the options: how much further away than usual meshes stay fine.
+const DETAIL := { "low": 0.5, "medium": 0.75, "high": 1.0, "ultra": 1.6 }
+func detail_scale() -> float: return DETAIL[values.detail]
+## m to which vehicles, people and street furniture are drawn.
+func object_reach() -> float: return (160.0 if light else 260.0) * values.objects / 100.0
 
 func get_value(key: String) -> Variant: return values[key]
 

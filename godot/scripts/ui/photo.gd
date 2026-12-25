@@ -152,7 +152,7 @@ func _place() -> void:
 	var g: Node = Game.main
 	var p := Game.player
 	var at := Vector3(p.x, p.y, p.h)
-	if back > 0.0: at = g.view.view.replay(back)
+	if back > 0.0: at = g.view.view.replay(back); g.view.hide_empty()
 	else: g._draw_agents()
 	var mid := World.to_godot(at.x, at.y, at.z + 0.9) + _off
 	var way := Vector2.from_angle(_turn - PI / 2.0) * cos(_tilt)

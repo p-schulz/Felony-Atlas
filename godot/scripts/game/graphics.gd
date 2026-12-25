@@ -3,11 +3,11 @@ class_name Graphics
 ## shadow maps. And sets of settings that go together (PRESETS); rain and snow are in none of them.
 
 const PRESETS := {
-	"low": { "shadows": false, "traffic_shadows": false, "mirrors": false, "contact": false, "glow": false, "textures": "plain", "lighting": "near", "msaa": 0, "scale3d": 75, "view": 50, "shadow_size": 2048 },
-	"medium": { "shadows": true, "traffic_shadows": false, "mirrors": false, "contact": false, "glow": true, "textures": "plain", "lighting": "near", "msaa": 1, "scale3d": 100, "view": 75, "shadow_size": 2048 },
-	"high": { "shadows": true, "traffic_shadows": false, "mirrors": true, "contact": true, "glow": true, "textures": "fine", "lighting": "full", "msaa": 2, "scale3d": 100, "view": 100, "shadow_size": 4096 },
-	"ultra": { "shadows": true, "traffic_shadows": true, "mirrors": true, "contact": true, "glow": true, "textures": "fine", "lighting": "full", "msaa": 3, "scale3d": 100, "view": 150, "shadow_size": 8192 } }
-const KEYS: Array[String] = ["vsync", "fps", "scale3d", "msaa", "shadow_size", "fullscreen"]
+	"low": { "shadows": false, "traffic_shadows": false, "mirrors": false, "contact": false, "glow": false, "textures": "plain", "lighting": "near", "msaa": 0, "scale3d": 75, "view": 50, "objects": 50, "detail": "low", "shadow_size": 2048 },
+	"medium": { "shadows": true, "traffic_shadows": false, "mirrors": false, "contact": false, "glow": true, "textures": "plain", "lighting": "near", "msaa": 1, "scale3d": 100, "view": 75, "objects": 75, "detail": "medium", "shadow_size": 2048 },
+	"high": { "shadows": true, "traffic_shadows": false, "mirrors": true, "contact": true, "glow": true, "textures": "fine", "lighting": "full", "msaa": 2, "scale3d": 100, "view": 100, "objects": 100, "detail": "high", "shadow_size": 4096 },
+	"ultra": { "shadows": true, "traffic_shadows": true, "mirrors": true, "contact": true, "glow": true, "textures": "fine", "lighting": "full", "msaa": 3, "scale3d": 100, "view": 150, "objects": 150, "detail": "ultra", "shadow_size": 8192 } }
+const KEYS: Array[String] = ["detail", "vsync", "fps", "scale3d", "msaa", "shadow_size", "fullscreen"]
 
 ## The set in use, "" for a mixture of one's own.
 static func preset() -> String:
@@ -22,6 +22,7 @@ static func apply(w: Window, key := "") -> void:
 		var s: float = Settings.get_value("scale3d") / 100.0
 		w.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if s < 1.0 and not plain else Viewport.SCALING_3D_MODE_BILINEAR
 		w.scaling_3d_scale = s
+	if on.call("detail"): w.mesh_lod_threshold = 1.5 / Settings.detail_scale()      # pixels a tile's things may be off
 	if on.call("msaa"): w.msaa_3d = Settings.get_value("msaa") as Viewport.MSAA
 	if on.call("shadow_size"):
 		var n: int = Settings.get_value("shadow_size")

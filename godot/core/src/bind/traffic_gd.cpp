@@ -243,12 +243,19 @@ void OsmTraffic::_bind_methods() {
 PackedStringArray OsmAgentView::pool_names() { PackedStringArray a; for (const char *n : AgentView::POOL_NAMES) a.push_back(n); return a; }
 void OsmAgentView::attach(const String &pool, const Ref<MultiMesh> &mm) {
 	for (int p = 0; p < AgentView::POOLS; p++) if (pool == AgentView::POOL_NAMES[p]) { mesh[p] = mm; cap[p] = 0; return; }
+	// "<pool>@<level>": attached in this order, 1 first.
+	for (int p = 0; p < AgentView::POOLS; p++) for (int l = 1; l < AgentView::LEVELS; l++) if (pool == String(AgentView::POOL_NAMES[p]) + "@" + itos(l)) {
+		ERR_FAIL_COND_MSG(v.levels[p] != l - 1, "Levels in order: " + pool);
+		more[l - 1][p] = mm; more_cap[l - 1][p] = 0; v.levels[p] = l;
+		return;
+	}
 	for (int p = 0; p < AgentView::CASTERS; p++) if (pool == String("cast_") + AgentView::POOL_NAMES[p]) { cast[p] = mm; cast_cap[p] = 0; return; }
 	ERR_FAIL_MSG("No such pool: " + pool);
 }
-int OsmAgentView::count(const String &pool) const { for (int p = 0; p < AgentView::POOLS; p++) if (pool == AgentView::POOL_NAMES[p]) return v.pools[p].count(); return 0; }
+int OsmAgentView::count(const String &pool) const { for (int p = 0; p < AgentView::POOLS; p++) if (pool == AgentView::POOL_NAMES[p]) { int n = v.pools[p].count(); for (const auto &l : v.more) n += l[p].count(); return n; } return 0; }
 void OsmAgentView::upload(int p) {
 	give(v.pools[p], mesh[p], cap[p]);
+	for (int l = 0; l < v.levels[p]; l++) give(v.more[l][p], more[l][p], more_cap[l][p]);
 	if (p < AgentView::CASTERS) give(v.cast[p], cast[p], cast_cap[p]);
 }
 void OsmAgentView::give(const AgentView::Buffer &from, const Ref<MultiMesh> &to, int &room) {
@@ -269,6 +276,12 @@ void OsmAgentView::give(const AgentView::Buffer &from, const Ref<MultiMesh> &to,
 	std::memcpy(b.ptrw(), from.data.data(), from.data.size() * 4);
 	std::memset(b.ptrw() + from.data.size(), 0, (size_t(b.size()) - from.data.size()) * 4);
 	to->set_buffer(b);
+}
+void OsmAgentView::set_frustum(const TypedArray<Plane> &planes, const Vector3 &shade, double slack) {
+	v.frustum.clear();
+	for (int64_t i = 0; i < planes.size(); i++) { const Plane q = planes[i]; v.frustum.push_back({ q.normal.x, q.normal.y, q.normal.z, q.d }); }
+	v.shade = { shade.x, -shade.z, shade.y };
+	v.slack = slack;
 }
 void OsmAgentView::upload_people() {
 	if (people.is_null()) return;
@@ -369,6 +382,7 @@ void OsmAgentView::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("set_look", "night", "time", "semantic"), &OsmAgentView::set_look);
 	ClassDB::bind_method(D_METHOD("set_people", "texture"), &OsmAgentView::set_people);
 	ClassDB::bind_method(D_METHOD("set_eye", "at", "fine"), &OsmAgentView::set_eye);
+	ClassDB::bind_method(D_METHOD("set_frustum", "planes", "shade", "slack"), &OsmAgentView::set_frustum);
 	ClassDB::bind_method(D_METHOD("set_cold", "on"), &OsmAgentView::set_cold);
 	ClassDB::bind_method(D_METHOD("grip"), &OsmAgentView::grip);
 	ClassDB::bind_method(D_METHOD("set_rain", "rain"), &OsmAgentView::set_rain);

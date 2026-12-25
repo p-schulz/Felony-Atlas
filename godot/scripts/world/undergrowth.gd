@@ -19,9 +19,9 @@ func step(dt: float, map: OsmMap, here: Dictionary, far: Callable) -> void:
 	_wait -= dt; _rustle -= dt
 	if _wait > 0.0: return
 	_wait = 0.1
-	for i: int in _tiles.keys(): if not here.has(i) or far.call(i) > BUSHES + 60.0: _drop(i)
+	for i: int in _tiles.keys(): if not here.has(i) or far.call(i) > _bushes() + 60.0: _drop(i)
 	var best := -1
-	var least := BUSHES * (0.6 if Settings.light else 1.0)
+	var least := _bushes()
 	for i: int in here:
 		if _tiles.has(i): continue
 		var d: float = far.call(i)
@@ -42,11 +42,11 @@ func _put(i: int, blocks: Array) -> void:
 			var o := MultiMeshInstance3D.new()
 			o.multimesh = mm; o.material_override = plants.material; o.position = b.at
 			if not bush:
-				o.visibility_range_end = HERBS * (0.7 if Settings.light else 1.0)
+				o.set_meta("part", 0)
 				o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				if Settings.light: mm.visible_instance_count = ceili(b.count * 0.5)
-			elif lod == 0: o.visibility_range_end = PLAIN
-			else: o.visibility_range_begin = PLAIN; o.visibility_range_end = BUSHES
+			else: o.set_meta("part", 1 + lod)
+			_range(o)
 			add_child(o); pair.append(o)
 		list.append(pair)
 	_tiles[i] = list
@@ -55,6 +55,15 @@ func _put(i: int, blocks: Array) -> void:
 	for k: Vector2i in _state:
 		var at := Vector2(k) / 10.0
 		if box.grow(1.0).has_point(Vector2(at.x, -at.y)): for q in near(at.x, at.y, 0.15): if q.tile == i: _show(q, _state[k])
+## DRAW DISTANCE and LEVEL OF DETAIL in the options.
+func _bushes() -> float: return minf(BUSHES, Settings.object_reach())
+func set_ranges() -> void: for t: Array in _tiles.values(): for pair: Array in t: for o: MultiMeshInstance3D in pair: _range(o)
+func _range(o: MultiMeshInstance3D) -> void:
+	var plain := minf(PLAIN * Settings.detail_scale(), _bushes() - 10.0)
+	match o.get_meta("part"):
+		0: o.visibility_range_end = HERBS * (0.7 if Settings.light else 1.0) * clampf(Settings.values.objects / 100.0, 0.3, 1.25)
+		1: o.visibility_range_end = plain
+		2: o.visibility_range_begin = plain; o.visibility_range_end = _bushes()
 func _drop(i: int) -> void:
 	for pair: Array in _tiles[i]: for o: Node in pair: o.queue_free()
 	_tiles.erase(i)

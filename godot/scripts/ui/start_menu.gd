@@ -47,6 +47,11 @@ var _tops: Array[float] = []       # of the rows, on the sheet without scrolling
 var _view := Rect2()               # where the rows are
 var _press := Vector2.INF
 var _dragged := false
+var _sliding := false              # a gauge follows the finger
+var _hold := 0                     # the button held down: -1 back, 1 on
+var _held := 0.0                   # s until it goes on by itself
+var _again := false                # it did
+var _over_at := Vector2.INF        # the mouse
 var _stick := false
 var _place := LineEdit.new()
 var _addr := LineEdit.new()          # where a new world begins
@@ -269,7 +274,9 @@ func _graphics_rows() -> Array[Dictionary]:
 		_choice("ANTIALIASING", "msaa", [[0, "OFF"], [1, "2 X"], [2, "4 X"], [3, "8 X"]]),
 		_switch("SHOW FRAME RATE", "show_fps"),
 		_head("CITY"),
-		_choice("VIEW DISTANCE", "view", Settings.CHOICES.view.map(func(n: int) -> Array: return [n, "%d M" % roundi((4.5 if Settings.light else 9.0) * n)]), "HOW FAR AWAY STREETS ARE STILL THERE"),
+		_choice("DRAW DISTANCE", "view", Settings.CHOICES.view.map(func(n: int) -> Array: return [n, "%d M" % roundi((4.5 if Settings.light else 9.0) * n)]), "HOW FAR AWAY STREETS AND HOUSES ARE STILL THERE"),
+		_choice("TRAFFIC AND THINGS", "objects", Settings.CHOICES.objects.map(func(n: int) -> Array: return [n, "%d M" % roundi((1.6 if Settings.light else 2.6) * n)]), "HOW FAR AWAY CARS, PEOPLE, BUSHES, LAMPS AND BENCHES ARE DRAWN. SAVES MOST IN A TILTED VIEW"),
+		_choice("LEVEL OF DETAIL", "detail", [["low", "LOW"], ["medium", "MEDIUM"], ["high", "HIGH"], ["ultra", "ULTRA"]], "HOW SOON THEY ARE DRAWN WITH FEWER TRIANGLES. LOW: FASTER, SIMPLER FROM CLOSE BY"),
 		_switch("SHADOWS", "shadows"), _switch("SHADOWS OF TRAFFIC", "traffic_shadows", "OFF: ONLY YOUR OWN CAR CASTS A REAL ONE, THE OTHERS A SOFT SPOT. FASTER"), _choice("SHADOW DETAIL", "shadow_size", [[2048, "COARSE"], [4096, "FINE"], [8192, "FINEST"]]),
 		_choice("TEXTURES", "textures", [["fine", "FINE"], ["plain", "PLAIN"]], "FINE: RELIEF AND FULL SIZE, TAKES MORE GRAPHICS MEMORY")])
 	if plus: r.append_array([_choice("LAMPS", "lighting", [["full", "ALL REAL"], ["near", "NEAREST"]], "NEAREST: FASTER, LIGHT FURTHER AWAY IS PAINTED"), _switch("REFLECTIONS", "mirrors", "LAMPS AND SIGNS IN WET STREETS. DESKTOP ONLY"), _switch("SOFT CORNERS", "contact", "DARKER WHERE THINGS MEET. DESKTOP ONLY")])
@@ -460,8 +467,25 @@ func _step(by: int) -> void:
 		_sel = posmod(_sel + by, _rows.size())
 		if _can(_sel): break
 	_follow()
-const GAUGE := 60.0
-func _gauge_x() -> float: return _view.end.x - 4.0 - 8.0 * 8.0 - GAUGE
+## What a value is changed with, always in the same place: a button back, the value (or its gauge), a
+## button on. part: -1, 0, 1. The row is as tall as the finger needs; `y` is its top.
+func _knob(part: int, y: float, tall: float) -> Rect2:
+	var b := 28.0 if Settings.touch or Game.touch else 16.0
+	var mid := 72.0 if _upright() else 96.0
+	var x := _view.end.x - 4.0 - 2.0 * b - mid
+	return Rect2(x + (0.0 if part < 0 else b if part == 0 else b + mid), y + 1.0, mid if part == 0 else b, tall - 2.0)
+## Which of them is at a point of row i; 9: none.
+func _part_at(i: int, q: Vector2) -> int:
+	if i < 0 or not _rows[i].has("step"): return 9
+	for part: int in [-1, 0, 1]:
+		var r := _knob(part, _tops[i] - _scroll, _tall(_rows[i])).grow_individual(0, 1, 0, 1)
+		if r.has_point(q): return part
+	return 9
+func _slide_to(x: float) -> void:
+	var r := _knob(0, 0.0, 10.0)
+	var was: String = _rows[_sel].value
+	_rows[_sel].set.call(clampf((x - r.position.x) / r.size.x, 0.0, 1.0)); _note = ""; _build()
+	if _rows[_sel].value != was: _beep("menu_move")
 func _shift(by: int) -> void:
 	if not _can(_sel) or not _rows[_sel].has("step"): return
 	_rows[_sel].step.call(by)
@@ -505,9 +529,13 @@ func _gui_input(e: InputEvent) -> void:
 	if not (e is InputEventMouse): return
 	if e is InputEventMouseButton and _asked != null: _answer(e); accept_event(); return
 	var q: Vector2 = e.position / _u
+	_over_at = q
 	if e is InputEventMouseMotion:
+		if _sliding: _slide_to(q.x); return
 		if _press != Vector2.INF and e.button_mask & MOUSE_BUTTON_MASK_LEFT:
-			if absf(q.y - _press.y) > (maxf(5.0, 14.0 / _u) if Game.touch else 5.0): _dragged = true
+			var far := maxf(5.0, 14.0 / _u) if Game.touch else 5.0
+			if absf(q.y - _press.y) > far: _dragged = true; _hold = 0
+			elif not _dragged and absf(q.x - _press.x) > 2.0 and _can(_sel) and _rows[_sel].has("gauge") and _part_at(_sel, _press) == 0: _sliding = true; _slide_to(q.x); return
 			if _dragged: _scroll = clampf(_scroll - e.relative.y / _u, 0.0, _over())
 			return
 		var i := _row_at(q)
@@ -519,19 +547,25 @@ func _gui_input(e: InputEvent) -> void:
 			if e.pressed:
 				_press = q; _dragged = false
 				if _row_at(q) >= 0: _sel = _row_at(q)
+				var part := _part_at(_row_at(q), q)
+				_hold = part if absi(part) == 1 else 0; _held = 0.45; _again = false
 				return
 			var stray := _press == Vector2.INF     # the finger that opened the menu lets go
-			_press = Vector2.INF
-			if _dragged or stray: return
+			var from := _press
+			var done := _sliding or _again
+			_press = Vector2.INF; _sliding = false; _hold = 0; _again = false
+			if _dragged or stray or done: return
 			_leave_edit()
 			if _title() and _page != "ask" and q.y < _view.position.y - 6.0 and q.y > _view.position.y - 30.0 and q.x > _view.end.x - 60.0: _go_back(); return
 			var i := _row_at(q)
 			if i < 0: return
 			_sel = i
-			if _rows[i].has("gauge") and absf(q.x - _gauge_x() - GAUGE / 2.0) < GAUGE / 2.0 + 4.0:
-				_rows[i].set.call(clampf((q.x - _gauge_x()) / GAUGE, 0.0, 1.0)); _note = ""
-				_beep("menu_move"); _build()
-			elif _rows[i].has("step"): _shift(-1 if q.x < _view.end.x - _len("‹ %s ›" % _rows[i].value) - 6.0 and q.x > _view.get_center().x else 1)
+			var part := _part_at(i, q)
+			if absi(part) == 1:
+				if _part_at(i, from) == part: _shift(part)
+			elif _rows[i].has("gauge"):
+				if part == 0: _slide_to(q.x)
+			elif _rows[i].has("step"): _shift(1)
 			else: _enter()
 		elif e.button_index == MOUSE_BUTTON_RIGHT and e.pressed: _go_back()
 	accept_event()
@@ -652,6 +686,10 @@ func _process(dt: float) -> void:
 	elif not on and _music.playing: _music.stop()
 	if not visible: return
 	_t += minf(dt, 0.1)
+	if _hold:
+		# Held down, it goes on, but only while the finger stays on it.
+		_held -= dt
+		if _held <= 0.0 and _part_at(_sel, _over_at) == _hold: _held = 0.14; _again = true; _shift(_hold)
 	_place_edits()
 	_back.visible = not (_page == "look" and Game.running); _tube.visible = _back.visible
 	var m: ShaderMaterial = _back.material
@@ -668,6 +706,9 @@ func _tx(at: Vector2, s: String, color: Color, k := 1.0, align := 0.0, font: Fon
 	_sheet.draw_string(font, p + Vector2.ONE * maxf(1.0, _u * 0.5), s, HORIZONTAL_ALIGNMENT_LEFT, -1, roundi(px * _u), Color(0, 0, 0, 0.75 * color.a))
 	_sheet.draw_string(font, p, s, HORIZONTAL_ALIGNMENT_LEFT, -1, roundi(px * _u), color)
 	_sheet.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE * _u)
+## Smaller letters where it would not fit.
+func _fit(at: Vector2, s: String, color: Color, w: float, align: float) -> void:
+	_tx(at, s, color, clampf(w / maxf(1.0, _len(s.to_upper())), 0.6, 1.0), align)
 static func _len(s: String) -> float: return Grit.wide(Grit.text(), s, PX)
 static func _cut(s: String, w: float) -> String:
 	if _len(s) <= w: return s
@@ -777,12 +818,26 @@ func _draw_row(q: Dictionary, y: float, on: bool) -> void:
 				if q.get("mark", false): _tx(Vector2(b - 4, ty), "✓", GOLD, 1.0, 1.0)
 		"value":
 			if on: _mark(a, y, b - a, _tall(q))
-			_tx(Vector2(a + 10, ty), q.label, c)
+			var ink := GOLD if on else Color("cdbb94")
+			if not q.has("step"): _tx(Vector2(a + 10, ty), q.label, c); _tx(Vector2(b - 4, ty), q.value, ink, 1.0, 1.0); return
+			var mid := _knob(0, y, _tall(q))
+			var left := _knob(-1, y, _tall(q))
+			_fit(Vector2(a + 10, ty), q.label, c, left.position.x - a - 16.0, 0.0)
+			_box(mid.position.x, mid.position.y, mid.size.x, mid.size.y, Color(0, 0, 0, 0.34))
 			if q.has("gauge"):
-				_box(_gauge_x(), ty + 3, GAUGE, 2, Color(1, 1, 1, 0.14))
-				_box(_gauge_x(), ty + 3, GAUGE * q.gauge, 2, c if on else Color("cdbb94"))
-				_box(_gauge_x() + roundf((GAUGE - 3) * q.gauge), ty, 3, 8, INK)
-			_tx(Vector2(b - 4, ty), "‹ %s ›" % q.value if on and q.has("step") else q.value, GOLD if on else Color("cdbb94"), 1.0, 1.0)
+				_box(mid.position.x, mid.position.y, mid.size.x * q.gauge, mid.size.y, Color(FIRE, 0.85 if on else 0.5))
+				# A mark above and below, clear of the letters.
+				for end: float in [mid.position.y, mid.end.y - mid.size.y * 0.18]: _box(mid.position.x + (mid.size.x - 1.5) * q.gauge, end, 1.5, mid.size.y * 0.18, INK)
+				if on: ink = INK
+			_fit(Vector2(mid.get_center().x, ty), q.value, ink, mid.size.x - 6.0, 0.5)
+			for part: int in [-1, 1]:
+				var r := _knob(part, y, _tall(q))
+				var end: bool = q.has("gauge") and (q.gauge <= 0.0 if part < 0 else q.gauge >= 1.0)
+				var lit: bool = on and not end and (_hold == part or not Game.touch and _press == Vector2.INF and r.has_point(_over_at))
+				_box(r.position.x, r.position.y, r.size.x, r.size.y, GOLD if lit else Color(INK, 0.2 if on else 0.1))
+				var m := r.get_center()
+				var s := minf(r.size.y * 0.27, 5.0)
+				_sheet.draw_colored_polygon(PackedVector2Array([m + Vector2(s * 0.8 * part, 0), m + Vector2(-s * 0.7 * part, -s), m + Vector2(-s * 0.7 * part, s)]), Color("1a1410") if lit else (OFF if end else ink))
 		"field":
 			_tx(Vector2(a + 10, y + _tall(q) - 26.0), q.label, c)
 			_field_box(Rect2(a + 8, y + _tall(q) - 16.0, b - a - (116.0 if q.get("narrow", false) else 12.0), 14))

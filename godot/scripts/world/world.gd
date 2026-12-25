@@ -176,6 +176,7 @@ func load_map(file: String, at := Vector2.ZERO) -> bool:
 	districts = got.districts if got.get("districts") is Dictionary else {}
 	if plants == null: plants = Plants.new(mats); add_child(plants)
 	plants.build(objects.get("trees", []), map.take_shrubs(), map.take_planters())
+	plants.set_ranges(reach)
 	_hang_wires(map.take_overhead())
 	if shops == null: shops = ShopSigns.new(mats); add_child(shops)
 	if fronts == null: fronts = Fronts.new(mats); add_child(fronts)
@@ -262,6 +263,7 @@ func _show_tile(i: int) -> void:
 		o.name = "%s_%d_%d" % [kind, t.i, t.j]
 		o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if kind == "flat" else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		if kind == "trees" and plants: o.visible = plants.visible
+		if kind == "things": o.visible = _far_to(i, Vector2(focus.x, -focus.z)) < Settings.object_reach()
 		_tiles.add_child(o); list.append(o)
 	_nodes[i] = list; _state[i] = HERE
 ## Brings the tiles around the view, nearest first, and lets go of the far ones. One comes in per frame.
@@ -279,7 +281,7 @@ func _stream(dt: float) -> void:
 	var threads := OS.has_feature("threads")
 	var most := maxi(1, OS.get_processor_count() / 2) if threads else 1
 	var best: Array[Vector2] = []  # distance, tile
-	if Materials.outline: for i: int in _nodes: _line_tile(i)
+	for i: int in _nodes: _line_tile(i)
 	for i in _boxes.size():
 		if _state[i] == COMING: continue
 		var d := _far_to(i, at)
@@ -621,8 +623,16 @@ func set_outline(on: bool) -> void:
 	for i: int in _nodes: _line_tile(i)
 func _line_tile(i: int) -> void:
 	var on := Materials.outline and _far_to(i, Vector2(focus.x, -focus.z)) < 140.0
+	var near := _far_to(i, Vector2(focus.x, -focus.z)) < Settings.object_reach()
 	for o: MeshInstance3D in _nodes[i]:
-		if o.name.begins_with("cast") and (o.material_overlay != null) != on: o.material_overlay = mats.city_line() if on else null
+		if not o.name.begins_with("things"): continue
+		o.visible = near
+		if (o.material_overlay != null) != on: o.material_overlay = mats.city_line() if on else null
+## DRAW DISTANCE, TRAFFIC AND THINGS, LEVEL OF DETAIL in the options.
+func set_ranges() -> void:
+	if plants: plants.set_ranges(reach)
+	if herbs: herbs.set_ranges()
+	for i: int in _nodes: _line_tile(i)
 ## The sign of a food stand that is gone lights nothing any more.
 func neon_off(x: float, y: float) -> void:
 	var neon: Array = objects.get("neon", [])

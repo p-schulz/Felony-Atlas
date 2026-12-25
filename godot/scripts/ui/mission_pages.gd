@@ -11,6 +11,9 @@ const PAY: Array[int] = [0, 50, 100, 200, 300, 500, 800, 1200, 2000, 3000, 5000]
 const CARS: Array[Array] = [["ANY", ["car", "van"]], ["CAR", ["car"]], ["VAN", ["van"]], ["LORRY", ["truck"]], ["BUS", ["bus"]], ["MOTORCYCLE", ["motorcycle"]], ["TAXI", ["taxi"]]]
 const ARMS: Array[Array] = [["BATS", ["bat"]], ["PISTOLS", ["pistol", "bat"]], ["SUBMACHINE GUNS", ["smg", "pistol"]], ["SHOTGUNS", ["shotgun", "pistol"]], ["RIFLES", ["rifle", "smg"]]]
 const DOING: Array[Array] = [["enter", "GET IN", "Get into a vehicle"], ["leave", "GET OUT", "Get out"], ["speed", "DRIVE FAST", "Drive this fast"], ["work", "PAID WORK", "Earn an honest fare"], ["rob", "ROB A SHOP", "Rob a shop"], ["photo", "TAKE A PHOTO", "Take a photo"], ["sight", "PHOTOGRAPH A SIGHT", "Photograph a sight"], ["stunt", "STUNT JUMP", "Land a stunt jump"], ["package", "FIND A PACKAGE", "Find a hidden package"]]
+const OUT: Array[String] = ["go", "deliver", "take_out", "hold", "hit", "smash"]      # steps that end at a point of the map
+const WAYS: Array[Array] = [["any", "ANY WAY"], ["quiet", "WITHOUT POLICE"], ["melee", "FISTS OR A BAT"]]
+const GOODS: Array[Array] = [["crates", "CRATES"], ["machines", "SLOT MACHINES"], ["presses", "PRINTING PRESSES"], ["barrels", "BARRELS"]]
 
 var _menu: WeakRef
 var m := {}                        # the open mission
@@ -72,7 +75,7 @@ func _mission() -> Array[Dictionary]:
 	r[0].color = GREEN
 	for i: int in m.steps.size():
 		var s: Dictionary = m.steps[i]
-		r.append(u._item("%d. %s" % [i + 1, s.get("label", s.get("text", ""))], func() -> void: at = i; u._go("step"), t(Custom.TYPES[s.type].name) + (": " + _where(s) if s.type in ["go", "deliver", "take_out", "hold"] else "")))
+		r.append(u._item("%d. %s" % [i + 1, s.get("label", s.get("text", ""))], func() -> void: at = i; u._go("step"), t(Custom.TYPES[s.type].name) + (": " + _where(s) if s.type in ["go", "deliver", "take_out", "hold", "hit", "smash"] and not s.get("inside", false) else "")))
 	r.append(u._item("ADD A STEP", func() -> void: m.steps.append(Custom.step("go")); at = m.steps.size() - 1; _keep(); u._go("step"), "", m.steps.size() >= Custom.STEPS)); r[-1].color = GREEN
 	r.append_array([u._head("WHAT IS SAID"), u.field(1, "THE CALL", _said(m.intro, 0), func(s: String) -> void: _say("intro", 0, s), "{AT} BECOMES THE PLACE, {CAR} THE VEHICLE OF THE FIRST STEP"),
 		u.field(2, "AND THEN", _said(m.intro, 1), func(s: String) -> void: _say("intro", 1, s)),
@@ -139,20 +142,42 @@ func _step() -> Array[Dictionary]:
 		var now: int = roundi(s.get(key, list[0]))
 		return u._own(label, show.call(now), tip, func(by: int) -> void: s[key] = _cycle(list, now, by) if now in list else list[1]; _keep())
 	var plain := func(n: int) -> String: return str(n)
-	if s.type == "fetch":
+	if s.type in ["hit", "smash"]:
+		r.append(u._own("BEHIND A DOOR", t("ON") if s.get("inside", false) else t("OFF"), "", func(_by: int) -> void: s.inside = not s.get("inside", false); s.erase("place"); s.erase("fixed"); _keep()))
+	if s.type in ["fetch", "hand_in"] or s.get("inside", false):
 		r.append(u._own("WHERE", t("ANY DOOR") if not s.has("place") else t(Places.KINDS[s.place].name).to_upper(), "", func(by: int) -> void:
 			var doors: Array = [""] + Indoors.HOUSES.keys()
 			var d: String = _cycle(doors, s.get("place", ""), by)
 			if d: s.place = d
 			else: s.erase("place")
 			_keep()))
-	if s.type in ["go", "deliver", "take_out", "hold"]:
+	if s.type in ["go", "deliver", "take_out", "hold"] or s.type in ["hit", "smash"] and not s.get("inside", false):
 		r.append(u._own("WHERE", _where(s), "", func(by: int) -> void: _place(s, by)))
 		r.append(u._item("PICK IT ON THE MAP", func() -> void: u.locate.emit(func(q: Vector2) -> void: _fix(s, q)), "" if Game.running else "IN A RUNNING CITY ONLY", not Game.running))
 		r.append(u._item("WHERE I STAND", func() -> void: _fix(s, Vector2(Game.player.x, Game.player.y)), "" if Game.running else "IN A RUNNING CITY ONLY", not Game.running))
 	match s.type:
 		"go": r.append(u._own("BY CAR", t("ON") if s.get("drive", false) else t("OFF"), "ON: IT COUNTS ON WHEELS ONLY", func(_by: int) -> void: s.drive = not s.get("drive", false); s.road = s.drive; s.r = 6.0 if s.drive else 3.5; _keep()))
 		"fetch": r.append(num.call("GUARDS", "guards", [0, 1, 2, 3, 4, 6, 8], plain))
+		"hit":
+			r.append(u.field(3, "NAME", s.get("who", ""), func(x: String) -> void:
+				if x.strip_edges(): s.who = x
+				else: s.erase("who")
+				_keep(), "EMPTY: SOMEBODY NEW EVERY TIME", 40))
+			var looks: Array = [""] + Marks.LOOKS.keys()
+			r.append(u._own("WEARS", t(s.look).to_upper() if s.has("look") else t("ANY"), "", func(by: int) -> void:
+				var x: String = _cycle(looks, s.get("look", ""), by)
+				if x: s.look = x
+				else: s.erase("look")
+				_keep()))
+			var i := maxi(0, WAYS.find_custom(func(q: Array) -> bool: return q[0] == s.get("way", "any")))
+			r.append(u._own("HOW", t(WAYS[i][1]), "THE BONUS IS PAID IF IT IS DONE LIKE THIS", func(by: int) -> void: s.way = WAYS[posmod(i + by, WAYS.size())][0]; _keep()))
+			if i: r.append(num.call("BONUS", "bonus", [0, 50, 100, 200, 300, 500, 1000], func(n: int) -> String: return Game.money_text(n)))
+			r.append(num.call("GUARDS", "guards", [0, 1, 2, 3, 4, 6, 8], plain))
+		"smash":
+			var i := maxi(0, GOODS.find_custom(func(q: Array) -> bool: return q[0] == s.get("what", "crates")))
+			r.append(u._own("WHAT", t(GOODS[i][1]), "", func(by: int) -> void: s.what = GOODS[posmod(i + by, GOODS.size())][0]; _keep()))
+			r.append(num.call("HOW MANY", "n", [4, 5, 6, 8, 10, 1, 2, 3], plain))
+			r.append(num.call("GUARDS", "guards", [0, 1, 2, 3, 4, 6, 8], plain))
 		"steal", "wreck":
 			var i := maxi(0, CARS.find_custom(func(q: Array) -> bool: return q[1] == s.get("car", [])))
 			r.append(u._own("VEHICLE", t(CARS[i][0]), "", func(by: int) -> void: s.car = CARS[posmod(i + by, CARS.size())][1].duplicate(); _keep()))
@@ -193,5 +218,5 @@ func _turn_into(type: String) -> void:
 	var q := Custom.step(type)
 	if s.get("label", "") != Lang.t(Custom.TYPES[s.type].new.get("label", "")) and s.type != "do": q.label = s.label
 	for k: String in ["say", "done", "time", "heat", "fixed", "place", "near"]:
-		if s.has(k) and (k not in ["fixed", "place", "near"] or type in ["go", "deliver", "take_out", "hold"] and s.type in ["go", "deliver", "take_out", "hold"]): q[k] = s[k]
+		if s.has(k) and (k not in ["fixed", "place", "near"] or type in OUT and s.type in OUT and not s.get("inside", false)): q[k] = s[k]
 	m.steps[at] = q; _keep()

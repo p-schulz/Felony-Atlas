@@ -1,6 +1,7 @@
 #include "map_gd.h"
 #include "../view/overhead.h"
 #include "../view/plants.h"
+#include <godot_cpp/classes/importer_mesh.hpp>
 #include <godot_cpp/core/class_db.hpp>
 #include <array>
 #include <algorithm>
@@ -569,10 +570,11 @@ OsmMap::Tile OsmMap::decode(const PackedByteArray &glb) const {
 		if (p.feat.size() * 3 == p.pos.size()) for (size_t t = 0; t + 2 < p.idx.size(); t += 3) { const uint32_t f = p.feat[p.idx[t]]; if (f < d.features.size() && d.features[f].prop >= 0) keep.insert(keep.end(), { p.idx[t], p.idx[t + 1], p.idx[t + 2] }); }
 		p.idx = std::move(keep);
 	}
-	struct Batch { std::vector<const MeshPart *> parts; size_t verts = 0, idx = 0; } batch[3][3];
+	struct Batch { std::vector<const MeshPart *> parts; size_t verts = 0, idx = 0; } batch[4][3];
 	for (const MeshPart &p : parts) {
 		if (plain_tree(p) || p.idx.empty()) continue;
-		const int cls = p.group == "vegetation" ? 2 : one_of(p.group, { "building", "stairs", "bridge", "tunnel_wall", "tunnel_skin", "wall", "fence", "guard_rail", "pole", "street_light", "traffic_sign", "furniture", "signage", "car", "bicycle", "prop" }) ? 0 : 1;
+		// Things in the streets are a mesh of their own: not there from far away, and with fewer triangles on the way.
+		const int cls = p.group == "vegetation" ? 2 : one_of(p.group, { "pole", "furniture", "street_light", "traffic_sign", "traffic_light", "bicycle", "prop", "guard_rail" }) ? 3 : one_of(p.group, { "building", "stairs", "bridge", "tunnel_wall", "tunnel_skin", "wall", "fence", "guard_rail", "pole", "street_light", "traffic_sign", "furniture", "signage", "car", "bicycle", "prop" }) ? 0 : 1;
 		const auto it = looks.find(p.material);
 		Batch &b = batch[cls][it == looks.end() ? 0 : it->second.pass];
 		b.parts.push_back(&p); b.verts += p.pos.size() / 3; b.idx += p.idx.size();
@@ -616,8 +618,8 @@ OsmMap::Tile OsmMap::decode(const PackedByteArray &glb) const {
 			}
 		}
 	}
-	static const char *const MESH[3] = { "cast", "flat", "trees" }, *const PASS[3] = { "solid", "cut", "blend" };
-	for (int c = 0; c < 3; c++) {
+	static const char *const MESH[4] = { "cast", "flat", "trees", "things" }, *const PASS[3] = { "solid", "cut", "blend" };
+	for (int c = 0; c < 4; c++) {
 		Ref<ArrayMesh> mesh;
 		for (int s = 0; s < 3; s++) {
 			const Batch &b = batch[c][s];
@@ -734,7 +736,16 @@ OsmMap::Tile OsmMap::decode(const PackedByteArray &glb) const {
 			Array a;
 			a.resize(Mesh::ARRAY_MAX);
 			a[Mesh::ARRAY_VERTEX] = pos; a[Mesh::ARRAY_NORMAL] = nrm; a[Mesh::ARRAY_TEX_UV] = uv; a[Mesh::ARRAY_CUSTOM0] = custom; a[Mesh::ARRAY_INDEX] = idx;
-			mesh->add_surface_from_arrays(Mesh::PRIMITIVE_TRIANGLES, a, TypedArray<Array>(), Dictionary(), BitField<Mesh::ArrayFormat>(int64_t(Mesh::ARRAY_CUSTOM_RGBA8_UNORM) << Mesh::ARRAY_FORMAT_CUSTOM0_SHIFT));
+			Dictionary less;
+			if (c == 3 && b.idx > 1500) {
+				Ref<ImporterMesh> im;
+				im.instantiate();
+				im->add_surface(Mesh::PRIMITIVE_TRIANGLES, a);
+				im->generate_lods(180, 60, Array());
+				// Not further than to where a post would fall apart.
+				for (int l = 0; l < im->get_surface_lod_count(0); l++) if (const float off = im->get_surface_lod_size(0, l); off < 0.25f) less[off] = im->get_surface_lod_indices(0, l);
+			}
+			mesh->add_surface_from_arrays(Mesh::PRIMITIVE_TRIANGLES, a, TypedArray<Array>(), less, BitField<Mesh::ArrayFormat>(int64_t(Mesh::ARRAY_CUSTOM_RGBA8_UNORM) << Mesh::ARRAY_FORMAT_CUSTOM0_SHIFT));
 			mesh->surface_set_name(surface, PASS[s]);
 		}
 		if (mesh.is_valid()) out[MESH[c]] = mesh;

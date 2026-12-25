@@ -19,11 +19,14 @@ const TYPES := {
 	"survive": { "name": "HOLD OUT", "new": { "label": "Stay alive", "n": 5, "secs": 60, "faction": "cartographers", "guns": ["pistol", "bat"] } },
 	"hold": { "name": "BREAK IN", "new": { "label": "Open the safe", "near": [40, 120], "secs": 25, "r": 5.0, "least": 8.0, "alarm": 0.3, "peak": 3.4, "pay": 40.0 } },
 	"fetch": { "name": "GET IT FROM INSIDE", "new": { "label": "Get the case from inside", "near": [80, 300], "guards": 3, "faction": "nightshift", "guns": ["pistol", "bat"] } },
+	"hit": { "name": "A CONTRACT", "new": { "label": "Get rid of {who}", "near": [80, 300], "inside": false, "way": "any", "bonus": 0, "guards": 0, "faction": "nightshift", "guns": ["pistol", "bat"] } },
+	"smash": { "name": "BREAK THINGS", "new": { "label": "Break everything", "near": [80, 300], "inside": false, "what": "crates", "n": 4, "guards": 0, "faction": "nightshift", "guns": ["pistol", "bat"] } },
+	"hand_in": { "name": "BRING IT INSIDE", "new": { "label": "Put it on the counter", "near": [80, 300] } },
 	"lose_heat": { "name": "LOSE THE POLICE", "new": { "label": "Lose the police", "min": 2.5 } },
 	"do": { "name": "DO SOMETHING", "new": { "label": "Get into a vehicle", "what": "enter" } },
 	"choice": { "name": "DECIDE", "new": { "text": "And now?", "options": [] } },
 }
-const NUM := { "r": [1.5, 30.0], "pace": [1.0, 40.0], "extra": [0.0, 600.0], "time": [0.0, 3600.0], "heat": [0.0, 5.0], "min": [1.0, 5.0], "n": [1.0, 200.0], "secs": [5.0, 600.0], "guards": [0.0, 10.0], "hp": [20.0, 2000.0], "least": [1.0, 300.0], "alarm": [0.0, 1.0], "peak": [0.0, 5.0], "pay": [0.0, 200.0] }
+const NUM := { "r": [1.5, 30.0], "pace": [1.0, 40.0], "extra": [0.0, 600.0], "time": [0.0, 3600.0], "heat": [0.0, 5.0], "min": [1.0, 5.0], "n": [1.0, 200.0], "secs": [5.0, 600.0], "guards": [0.0, 10.0], "hp": [20.0, 2000.0], "least": [1.0, 300.0], "alarm": [0.0, 1.0], "peak": [0.0, 5.0], "pay": [0.0, 200.0], "bonus": [0.0, 2000.0] }
 const GUNS: Array[String] = ["bat", "pistol", "smg", "shotgun", "rifle"]
 const CARS: Array[String] = ["car", "van", "truck", "bus", "motorcycle", "bicycle", "scooter", "taxi"]
 
@@ -95,7 +98,7 @@ static func _fixed(s: Dictionary) -> bool: return s.has("fixed")
 static func _word(v: Variant, most := 200) -> String:
 	if not v is String: return ""
 	var s: String = v.left(most).replace("\n", " ").strip_edges(true, false)
-	for k: String in ["{AT}", "{CAR}", "{DER}", "{DEN}", "{DEM}", "{EIN}", "{EINEN}"]: s = s.replace(k, k.to_lower())     # as the menu shows them
+	for k: String in ["{AT}", "{CAR}", "{DER}", "{DEN}", "{DEM}", "{EIN}", "{EINEN}", "{WHO}", "{LOOK}"]: s = s.replace(k, k.to_lower())     # as the menu shows them
 	return s
 static func _num(v: Variant, a: float, b: float, other: float) -> float: return clampf(v, a, b) if (v is float or v is int) and is_finite(v) else other
 static func _lines(v: Variant, giver: String) -> Array:
@@ -123,7 +126,7 @@ static func _step(d: Dictionary, giver: String, deep: int) -> Dictionary:
 	var s := { "type": type }
 	for k: String in ["label", "text"]: if d.has(k): s[k] = _word(d[k], 80)
 	for k: String in NUM: if d.has(k): s[k] = _num(d[k], NUM[k][0], NUM[k][1], base.get(k, NUM[k][0]))
-	for k: String in ["road", "drive", "clean", "here"]: if d.get(k) is bool: s[k] = d[k]
+	for k: String in ["road", "drive", "clean", "here", "inside"]: if d.get(k) is bool: s[k] = d[k]
 	for k: String in ["say", "done"]: if d.has(k): s[k] = _lines(d[k], giver)
 	if d.get("near") is Array and d.near.size() == 2: var a := _num(d.near[0], 0, 5000, 100); s.near = [a, maxf(a, _num(d.near[1], 0, 5000, 300))]
 	if d.get("fixed") is Dictionary: s.fixed = { "x": _num(d.fixed.get("x"), -2e4, 2e4, 0), "y": _num(d.fixed.get("y"), -2e4, 2e4, 0), "h": _num(d.fixed.get("h"), -500, 5000, 0) }
@@ -133,7 +136,12 @@ static func _step(d: Dictionary, giver: String, deep: int) -> Dictionary:
 		if d.get(q[0]) is Array: var l: Array = d[q[0]].filter(func(g: Variant) -> bool: return g is String and g in q[1]).slice(0, 8); if l: s[q[0]] = l
 	if type == "do": s.what = d.what if d.get("what") is String and Story.DO.has(d.what) else "enter"
 	if d.get("color") is String and Story.COLORS.has(d.color): s.color = d.color
-	if type in ["take_out", "survive"]: s.n = minf(s.get("n", 4), 12.0)
+	if type == "hit":
+		s.way = d.way if d.get("way") is String and d.way in ["any", "quiet", "melee"] else "any"
+		if _word(d.get("who"), 40): s.who = _word(d.who, 40)
+		if d.get("look") is String and Marks.LOOKS.has(d.look): s.look = d.look
+	if type == "smash": s.what = d.what if d.get("what") is String and Marks.WARES.has(d.what) else "crates"
+	if type in ["take_out", "survive", "smash"]: s.n = minf(s.get("n", 4), 12.0)
 	if s.get("guards", 0) > 0 and not s.has("faction"): s.faction = "cartographers"
 	if type == "choice":
 		s.options = []

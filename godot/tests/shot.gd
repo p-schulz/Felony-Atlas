@@ -18,6 +18,8 @@ func _ready() -> void:
 	if a.has("people"): Settings.values.size = int(a.people)
 	if a.has("outline"): Settings.values.outline = true
 	Settings.values.style = a.get("style", "gritty"); Settings.values.contact = not a.has("nocontact"); Settings.values.mirrors = not a.has("nomirrors")
+	for k: String in ["view", "objects"]: if a.has(k): Settings.values[k] = int(a[k])
+	if a.has("detail"): Settings.values.detail = a.detail
 	if a.has("noglow"): Settings.values.glow = false
 	if a.has("traffic_shadows"): Settings.values.traffic_shadows = true
 	if a.has("noshadow"): Settings.values.shadows = false
@@ -233,6 +235,15 @@ func _ready() -> void:
 				stages = "%s %s" % [down, up]
 			if not stages in ["true true", "cut"] or not down: print("frame stairs ", d.name, " ", [roundi(d.x), roundi(d.y)], " ", stages, " low ", low, " h ", p.h, " want ", d.bh)
 		print("frame stairs that work: ", good, " of ", all.size())
+	if stage == "work":          # kind=contract | raid ...: a made-up mission, the player beside what it is about; what=crates
+		var m := Game.endless.make(a.get("kind", "contract"))
+		if a.has("what"): m.steps[0].what = a.what
+		if a.has("guards"): m.steps[0].guards = int(a.guards)
+		m.steps[0].near = [10, 200]
+		print("frame work ", Game.story.start(m, true), " ", m.title)
+		var s: Dictionary = Game.jobs.job.steps[0]
+		p.stand(s.x + 2.5, s.y + 1.5, s.h, 3.6)
+		if Game.indoors.goal: Game.indoors.enter(Game.places.list.filter(func(q: Dictionary) -> bool: return q.id == Game.indoors.goal.id)[0]); var q := Game.indoors.house.spot(Game.indoors._folk.back().room if Game.marks.man else 0) if a.has("mid") else Vector2(p.x, p.y); if Game.marks.wares: q = Vector2(Game.marks.wares[0].x, Game.marks.wares[0].y) + Vector2(0.0, 1.5) * Game.size; p.stand(q.x, q.y, House.DEPTH, 0.0)
 	if stage == "inside":        # house=cafe salt=3
 		var want: String = a.get("house", "cafe")
 		var u := Vector2.from_angle(float(a.get("yaw", "0.6")))
@@ -443,6 +454,16 @@ func _ready() -> void:
 	await _save(a.get("out", "/tmp/shot.png"))
 
 var _row: Array[PedBody] = []
+static func _corners(m: Mesh) -> int: return m.surface_get_array_index_len(0) if m is ArrayMesh else (m.surface_get_arrays(0)[Mesh.ARRAY_INDEX] as PackedInt32Array).size()
+## What weighs most: triangles (thousands, without shadows) of what TrafficView draws.
+func _groups() -> String:
+	var l: Array[Array] = []
+	for o: Node in TrafficView.one.get_children(): if o is MultiMeshInstance3D and not o.name.begins_with("cast_"):
+		var mm: MultiMesh = o.multimesh
+		var n := maxi(0, mm.visible_instance_count) if mm.instance_count else 0
+		if n: l.append([n * _corners(mm.mesh) / 3000.0, "%s %d x %d" % [o.name, n, _corners(mm.mesh) / 3]])
+	l.sort_custom(func(x: Array, y: Array) -> bool: return x[0] > y[0])
+	return "%.0f k: " % l.reduce(func(k: float, x: Array) -> float: return k + x[0], 0.0) + ", ".join(l.slice(0, 16).map(func(x: Array) -> String: return "%.0f k %s" % x))
 func hud_quiet(main: Node) -> void: main.hud.dialog.clear()
 func _save(out: String) -> void:
 	for i in (1 if _row else 4): await RenderingServer.frame_post_draw
@@ -453,6 +474,7 @@ func _save(out: String) -> void:
 		var ly: PackedFloat32Array = Game.view.lights()
 		var tl := Time.get_ticks_usec()
 		for i in 20: Game.world.lights.show_vehicles(ly)
+		print("frame groups ", _groups())
 		print("frame lights of vehicles ", ly.size() / 8.0, " in ", (Time.get_ticks_usec() - tl) / 20, " us")
 	print("frame parts: seen ", RenderingServer.viewport_get_render_info(vp, 0, 1) / 1000, " k in ", RenderingServer.viewport_get_render_info(vp, 0, 2), " calls, shadows ", RenderingServer.viewport_get_render_info(vp, 1, 1) / 1000, " k in ", RenderingServer.viewport_get_render_info(vp, 1, 2))
 	print("frame %.0f ms, %d draw calls, %d k triangles" % [(Time.get_ticks_usec() - t) / 3000.0, Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME) / 1000])

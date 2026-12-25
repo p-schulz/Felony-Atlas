@@ -142,6 +142,7 @@ func targets(x: float, y: float, r: float) -> Array[Dictionary]:
 		if u.car: add.call(u.car, u, "vehicle", u.car.x, u.car.y, 1.2)
 	for c in Game.helis.aloft(): add.call(c, null, "vehicle", c.x, c.y, 2.0)
 	for c: CarBody in Game.parked.near(x, y, r): if not c.wreck and c != own: add.call(c, null, "vehicle", c.x, c.y, c.W / 2 + 0.3)
+	for w in Game.marks.near(x, y, r): add.call(w, null, "ware", w.x, w.y, 0.6)
 	for e: Cameras.Eye in Game.cameras.near(x, y, r): add.call(e, null, "camera", e.x, e.y, 0.5)
 	return out
 func strike(t: Dictionary, dmg: float, power: float, burning := false) -> void:
@@ -155,6 +156,7 @@ func strike(t: Dictionary, dmg: float, power: float, burning := false) -> void:
 		"officer": k.shot(t.unit, p.x, p.y, power, burning)
 		"vehicle": k.damage(t.o, dmg, "shot")
 		"camera": Game.cameras.smash(t.o)
+		"ware": Game.marks.strike(t.o, dmg)
 ## How far a shot goes along `dir`, and what it hits: { d, t } (t null: a wall or nothing). Someone
 ## well above or below is only hit when aimed at (want).
 func _ray(from: Vector2, h: float, dir: Vector2, most: float, list: Array[Dictionary], want := {}) -> Dictionary:
@@ -178,7 +180,7 @@ func _ray(from: Vector2, h: float, dir: Vector2, most: float, list: Array[Dictio
 			if a > 0.0 and a <= b and a < best.d: best = { "d": a, "t": t }
 		else:
 			var along := q.dot(dir)
-			if along > 0.0 and along < best.d and absf(q.cross(dir)) < 0.45: best = { "d": along, "t": t }
+			if along > 0.0 and along < best.d and absf(q.cross(dir)) < (0.6 if t.kind == "ware" else 0.45): best = { "d": along, "t": t }
 	var s := 0.5
 	var slope: float = (want.o.h - h) / maxf(1.0, from.distance_to(want.at)) if want and absf(want.o.h - h) > 1.0 else 0.0
 	while s < best.d:
@@ -202,7 +204,7 @@ func _aim_at(list: Array[Dictionary], most: float) -> Dictionary:
 		var s := a * 30.0 + d * 0.05
 		if free:
 			if absf(t.o.h - p.h) > 4.0 and not (t.kind == "vehicle" and t.o.police): continue
-			if t.kind in ["ped", "camera"] or t.kind == "vehicle" and not (t.o as CarBody).police: continue
+			if t.kind in ["ped", "camera", "ware"] or t.kind == "vehicle" and not (t.o as CarBody).police: continue
 			s = d
 		elif a > maxf(0.21, atan2(t.r, d)): continue
 		if t.kind == "camera": s += 12.0       # after everyone else

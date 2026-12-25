@@ -626,6 +626,30 @@ It takes as long as it takes: no frame is dropped. The result is `build/trailer.
 - **Surfaces** (`interior.gdshader`, `worn` per look in `rooms.json`: grain, blotches, scratches, relief): grain per board, chipped tiles, dirt in the joints, runs and bare spots on walls, bumps from the height. Lamps inside are dimmer in Forward+, or the bloom washes it out.
 - Floors above the ground floor do not exist. Police wait outside.
 
+## Draw distance and levels of detail
+
+- **Options > Graphics:** draw distance (25-150 %, how far the city goes), traffic and things (30-200 %, how far people, vehicles, street furniture and plants are drawn), level of detail (low to ultra). The four presets set them; phones start with medium detail.
+- **Vehicles, wheels, people, hair, clothes and bags** have up to four levels, chosen per object and frame by distance (`core/src/view/agent_view.cpp`). The levels are made by `godot/tests/pack_lods.gd` into `assets/models/lods.res`; run it again after `build-models.py` or `build-people.py`.
+- **Street furniture** (benches, bins, lamps, signs, rails) is a mesh of its own per tile now, with levels made while the tile loads. Plants already had levels; they end at the set distance.
+- People and vehicles outside the picture, whose shadow is outside too, are no longer sent to the graphics card. Before, everybody behind the camera was drawn in full.
+- Triangles, busiest street of Stuttgart, tilted camera: 7,298 k -> 997 k a frame. From above: 1,339 k -> 657 k. Draw calls 410 -> 428 and 332 -> 261. Measured without a graphics card, so not in frames per second.
+
+## Contracts and other made-up work
+
+- The phone offers "Contracts and other work" after the first job: one of each trade, newly made up every time (`scripts/game/endless.gd`, `TRADES`). Every finished one makes the next harder and better paid.
+- **Contract:** a named person in a jacket of a given colour, in the street (bonus without police) or in the furthest room of a house with guards, or one to be knocked down with fists or a bat only (bonus). Whoever sees a gun or hears a shot runs.
+- **Wrecking:** crates, slot machines, printing presses or barrels, in the street or behind a door. Bat, bullets, fire, explosions and cars all work. Barrels answer. What is broken inside stays broken when one leaves and comes back.
+- **Carrying:** papers out of one house and onto a counter in another; parcels to three to five counters against the clock; and the older kinds.
+- **Muscle:** the older kinds with people who shoot.
+- New steps `hit`, `smash` and `hand_in` (`scripts/game/marks.gd`), all in the mission editor too.
+- Close to a target the marker is a slim ring, indoors always.
+- Bodyguards are the same as in other missions. The target carries nothing and never shoots back.
+
+## Buttons for values in the menus
+
+- Every value has a button back and one on, always in the same place and as tall as the row; larger on touch screens. Before, the arrows showed on the chosen row only, and a click on the left one went forward.
+- Held down, a button goes on by itself. Gauges fill the space between the buttons and can be pulled.
+
 ## Not verified: needs a real machine
 
 Everything so far ran in a container without a graphics card. In this order:

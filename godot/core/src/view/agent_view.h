@@ -5,6 +5,7 @@
 #include "../traffic/traffic_sim.h"
 #include "../world/ragdoll.h"
 #include "shapes.h"
+#include <array>
 #include <unordered_map>
 
 namespace osmcore {
@@ -20,6 +21,10 @@ public:
 	static const int STRIDE = 20;
 	struct Buffer { std::vector<float> data; int count() const { return int(data.size() / STRIDE); } };
 	Buffer pools[POOLS];
+	// Simpler meshes for the distance, as many levels per pool as the scripts attached ("<pool>@<level>").
+	static const int LEVELS = 4;
+	Buffer more[LEVELS - 1][POOLS];
+	int levels[POOLS] = {};
 	// The player's vehicle once more, for its shadow alone, when no other vehicle casts one.
 	static const int CASTERS = P_BODY + MODEL_COUNT;
 	Buffer cast[CASTERS];
@@ -34,7 +39,12 @@ public:
 	static const int LOOKS_AT = 66, ROW = 77;
 	std::vector<float> rows;
 	V3 eye;                                     // where the camera is
-	double fine = 9;                            // m: up to here people have all their triangles, up to four times that half of them
+	double fine = 9;                            // m: up to here everything has all its triangles, then level by level fewer (level_at)
+	// What the camera sees: five planes that point outward (nx, ny, nz, d in the axes of the engine) or none.
+	// shade: where the shadow of something 1 m tall ends, from its top; slack: m around the picture.
+	std::vector<std::array<double, 4>> frustum;
+	V3 shade;
+	double slack = 0;
 	bool cold = false;                          // woollen hats
 	V3 grip[2];                                 // the player's right fist and where it points, from the feet
 	bool crew = true;                           // somebody sits at the wheel of what comes next
@@ -79,6 +89,9 @@ private:
 	void mounted(const Person &p, const Mat34 &base, double k);
 	void dress(const Person &p, const V3 *at, const V3 *sole, const V3 &foot, bool umbrella, const Skeleton &q);
 	bool near(double x, double y, double pad) const;
+	bool seen(double x, double y, double h, double tall, double pad) const;
+	int level_at(double x, double y, double h) const;
+	int level = 0;                              // of what comes next
 	void push(Pool p, const Mat34 &m, const float *rgb, float a = 1, const float *custom = nullptr);
 };
 

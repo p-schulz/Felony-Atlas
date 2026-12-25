@@ -17,6 +17,7 @@ func _ready() -> void:
 	var file: Node = load("res://assets/models/vehicles.glb").instantiate()
 	for q: MeshInstance3D in file.find_children("*", "MeshInstance3D"): models[str(q.name)] = q.mesh
 	file.free()
+	_wheels = models
 	var quad := World.flat_quad()
 	var mats: Materials = Game.world.mats
 	var lamp := Materials.shader("lamp")
@@ -85,6 +86,12 @@ func set_country(code: String) -> void:
 	view.set_livery(Livery.numbers(_look))
 	set_detail()
 
+## A mesh of which there is none at the moment still costs a draw call: after OsmAgentView.update().
+var _drawn: Array[MultiMeshInstance3D] = []
+func hide_empty() -> void:
+	for o in _drawn:
+		var on := o.multimesh.instance_count > 0 and o.multimesh.visible_instance_count != 0
+		if o.visible != on: o.visible = on
 func _pool(pool: String, mesh: Mesh, mat: Material, cast := true) -> void:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
@@ -96,8 +103,18 @@ func _pool(pool: String, mesh: Mesh, mat: Material, cast := true) -> void:
 	o.custom_aabb = AABB(Vector3(-1e4, -1e3, -1e4), Vector3(2e4, 2e3, 2e4))
 	o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if cast else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(o)
+	_drawn.append(o)
 	view.attach(pool, mm)
-	if not cast or not view.has_method("set_casters") or not (pool in ["paint", "dark", "glass", "wheel", "alloy", "hoop"] or pool.begins_with("body_")): return
+	var car := cast and view.has_method("set_casters") and (pool.get_slice("@", 0) in ["paint", "dark", "glass", "wheel", "alloy", "hoop"] or pool.begins_with("body_"))
+	if "@" in pool:
+		if car: _casts.append([o, null])
+		if not pool.ends_with("@1"): o.layers = CityLights.AFAR
+		return
+	for level in range(1, 4):
+		var far := _far_mesh(pool, level)
+		if not far: break
+		_pool("%s@%d" % [pool, level], far, mat, cast)
+	if not car: return
 	# The player's vehicle once more, seen by lights only: the others need not cast a shadow then.
 	var own: MultiMeshInstance3D = o.duplicate()
 	own.name = "cast_" + pool
@@ -106,6 +123,17 @@ func _pool(pool: String, mesh: Mesh, mat: Material, cast := true) -> void:
 	add_child(own)
 	view.attach("cast_" + pool, own.multimesh)
 	_casts.append([o, own])
+## The mesh of this pool for the distance, or null: assets/models/lods.res (tests/pack_lods.gd) and vehicles.glb.
+var _lods: MeshLibrary = load("res://assets/models/lods.res")
+var _wheels := {}
+func _far_mesh(pool: String, level: int) -> Mesh:
+	if not OsmAgentView.pool_names().has(pool) or not view.has_method("set_frustum"): return null
+	if pool in ["paint", "dark", "glass"]:
+		if not _wheels.has("box"): _wheels.box = plain_box()
+		return _wheels.box if level == 1 else null
+	if pool in ["wheel", "alloy", "hoop"]: return _wheels["%s_%d" % [{ "wheel": "wheel_steel", "alloy": "wheel_alloy" }.get(pool, pool), level]]
+	var i := _lods.find_item_by_name("%s@%d" % [pool, level])
+	return _lods.get_item_mesh(i) if i >= 0 else null
 func _light(pool: String, mesh: Mesh, tex: String, tint: Color, strength: float, lift: float, priority: int) -> void:
 	var m := Materials.shader("glow", { "map": Materials.texture(tex), "tint": Vector3(tint.r, tint.g, tint.b), "lift": lift })
 	m.render_priority = priority
@@ -114,7 +142,13 @@ func _light(pool: String, mesh: Mesh, tex: String, tint: Color, strength: float,
 
 ## Where the camera is: who is near gets the finer mesh. In winter they wear woollen hats.
 func set_eye(at: Vector3, cold: bool) -> void:
-	if view.has_method("set_eye"): view.set_eye(at, 5.0 if OS.has_feature("mobile") else 11.0); view.set_cold(cold)
+	if view.has_method("set_eye"): view.set_eye(at, (5.0 if OS.has_feature("mobile") else 11.0) * Settings.detail_scale()); view.set_cold(cold)
+## Only what is in the picture is drawn, and what throws a shadow into it. sun: where its light goes, or zero.
+func set_frustum(cam: Camera3D, sun: Vector3) -> void:
+	if not view.has_method("set_frustum"): return
+	var p := cam.get_frustum()
+	p.remove_at(1)                 # the far one
+	view.set_frustum(p, sun / maxf(0.12, -sun.y) if sun != Vector3.ZERO else Vector3.ZERO, 4.0)
 ## Sirens that shine instead of flashing.
 func set_steady(on: bool) -> void: if view.has_method("set_steady"): view.set_steady(on)
 func set_night(k: float) -> void:
@@ -123,13 +157,13 @@ func set_night(k: float) -> void:
 	for n: String in _glow: _glow[n][0].set_shader_parameter("strength", minf(1.0, k * _glow[n][1]) * (1.0 if n == "beam" else k2))
 ## Whose shadows are real: no vehicle's (0), the player's (1) or all of them (2). The others keep the
 ## soft one under them, darker where it is the only one.
-var _casts: Array[Array] = []      # vehicles, the player's once more
+var _casts: Array[Array] = []      # vehicles, the player's once more (or null)
 func set_casters(n: int) -> void:
 	if not view.has_method("set_casters"): _shadow.set_shader_parameter("strength", 0.42 if n else 0.7); return
 	view.set_casters(n)
 	for q in _casts:
 		q[0].cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if n == 2 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		q[1].visible = n == 1
+		if q[1]: q[1].visible = n == 1
 
 # ---------- meshes ----------
 static func _turned(m: PrimitiveMesh, b: Basis, shift := Vector3.ZERO) -> ArrayMesh:
@@ -197,6 +231,33 @@ static func round_box() -> ArrayMesh:
 			var out := u.cross(v).dot(n) > 0.0
 			for k: int in ([a, a + 4, a + 1, a + 1, a + 4, a + 5] if out else [a, a + 1, a + 4, a + 1, a + 5, a + 4]): st.add_index(k)
 		base += 16
+	return st.commit()
+## The same for the distance: its edges are cut off instead of rounded, 44 triangles for 108.
+static func plain_box() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var ids := { Vector3.BACK: 0, Vector3.FORWARD: 0, Vector3.RIGHT: 1, Vector3.LEFT: 2, Vector3.UP: 3, Vector3.DOWN: 4 }
+	var tri := func(face: int, q: Array) -> void:         # [corner, normal] three times
+		var mid: Vector3 = q[0][1] + q[1][1] + q[2][1]
+		var at := q.map(func(p: Array) -> Vector3: return p[0] - (p[0] * 2.0 - p[1]) * 0.1)      # as if the edge were cut
+		if (at[1] - at[0]).cross(at[2] - at[0]).dot(mid) > 0.0: q = [q[0], q[2], q[1]]
+		for p: Array in q: st.set_normal(p[1]); st.set_uv(Vector2.ZERO); st.set_uv2(Vector2(face, 0)); st.add_vertex(p[0])
+	for n: Vector3 in ids:
+		var u := Vector3.UP if n.x != 0.0 else Vector3.RIGHT
+		var v := Vector3.UP if n.z != 0.0 else Vector3.BACK
+		var c := func(su: float, sv: float, m: Vector3) -> Array: return [(n + u * su + v * sv) * 0.5, m]
+		tri.call(ids[n], [c.call(-1, -1, n), c.call(1, -1, n), c.call(1, 1, n)]); tri.call(ids[n], [c.call(-1, -1, n), c.call(1, 1, n), c.call(-1, 1, n)])
+	for i in 8:
+		var s := Vector3(1 if i & 1 else -1, 1 if i & 2 else -1, 1 if i & 4 else -1)
+		tri.call(ids[Vector3(0, s.y, 0)], [[s * 0.5, Vector3(s.x, 0, 0)], [s * 0.5, Vector3(0, s.y, 0)], [s * 0.5, Vector3(0, 0, s.z)]])
+	for e: Array in [[Vector3.UP, Vector3.RIGHT], [Vector3.UP, Vector3.BACK], [Vector3.RIGHT, Vector3.BACK]]: for i in 4:
+		var p: Vector3 = e[0] if i & 1 else -e[0]
+		var q: Vector3 = e[1] if i & 2 else -e[1]
+		var w := p.cross(q).abs()
+		var a := (p + q - w) * 0.5
+		var b := (p + q + w) * 0.5
+		tri.call(ids[p], [[a, p], [b, p], [b, q]]); tri.call(ids[p], [[a, p], [b, q], [a, q]])
+	st.index()
 	return st.commit()
 ## A closed body through rings around the y axis: [y, front, back, half width, v]. cols: the
 ## texture columns (of n) for front, back and sides; seg: quads per quarter; square 0 gives an
