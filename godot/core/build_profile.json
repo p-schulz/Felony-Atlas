@@ -1,1 +1,1 @@
-{ "enabled_classes": ["ArrayMesh", "MultiMesh", "RefCounted", "OS", "Geometry2D", "Mesh"] }
+{ "enabled_classes": ["ArrayMesh", "Geometry2D", "Image", "ImageTexture", "ImporterMesh", "Material", "Mesh", "MultiMesh", "Mutex", "OS", "RefCounted"] }

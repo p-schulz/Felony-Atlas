@@ -1,34 +1,53 @@
 # Building and testing
 
-Prebuilt libraries for Linux and Windows are in `godot/bin/`. With Godot **4.8 stable** you can open
-`godot/project.godot` on Linux, Windows or macOS and press F5; nothing needs compiling.
-The macOS library there was built by CI (artifact `core-macos`); the Android one comes from CI as well (`core-android`; put the files in `godot/bin/`)
-or from the commands below.
-
-## On a Mac
-
-The library in `godot/bin/` must match the C++ sources. If the editor reports unknown types such as `CarBody`, it does not. This
-builds it; it needs only the command line tools of Xcode (`xcode-select --install`). Close Godot first:
+Prebuilt libraries for Linux, Windows and macOS are in `godot/bin/`. With Godot **4.8 stable** you can open
+`godot/project.godot` and press F5; nothing needs compiling as long as they match the C++ sources. This tells:
 
 ```bash
-tools/build-macos.sh
+python3 tools/build.py status
 ```
 
-`tools/build-macos.sh editor` builds only what the editor needs. `tools/build-macos.sh app` also exports the game to `build/macos/`.
+## On your own computer
 
-## The extension (C++)
+`tools/build.py` does everything without GitHub, on a Mac, Linux or Windows. It needs Python 3.9 or newer and git, and
 
-Needs Python with SCons, a C++17 compiler and godot-cpp:
+- on a Mac the command line tools of Xcode: `xcode-select --install`
+- on Debian and Ubuntu: `sudo apt install python3-venv curl`
+- on Windows write `python` or `py` instead of `python3`. Visual Studio is not needed.
+
+Everything else it fetches into `.toolchain/`: Godot with its export templates, godot-cpp, SCons and a compiler. The
+templates are 1.3 GB, once. A Godot of yours stays as it is. Close it before you build: it holds the library.
+
+| What | Command |
+|---|---|
+| The libraries in `godot/bin/` | `python3 tools/build.py libs` |
+| Only the one for the editor, half the work | `python3 tools/build.py libs --editor` |
+| The headless tests | `python3 tools/build.py test` |
+| A test build of the game, in `build/<platform>/` | `python3 tools/build.py app` |
+| Tests, then the packed game with its text for GitHub, in `build/release/` | `python3 tools/build.py release` |
+| The same, and tag and release on GitHub | `python3 tools/build.py release --publish` |
+
+All of them build for the computer they run on. Android goes from any of the three:
 
 ```bash
-git clone https://github.com/godotengine/godot-cpp godot/core/godot-cpp
+python3 tools/build.py app android
 ```
 
-```bash
-git -C godot/core/godot-cpp checkout 7d69bf214ce5f4bd2a75ce9047f606bdd536e679
-```
+That fetches Java and the Android SDK (or takes yours from `JAVA_HOME` and `ANDROID_HOME`); Google asks to accept its licence once.
+`linux` and `windows` work from any computer as well, only `macos` needs a Mac. What is built for this computer is
+started once without a window as a check, the rest is not.
 
-Then in `godot/core`, for example:
+`--publish` needs the [GitHub command line](https://cli.github.com) (`gh auth login`) and a commit that is pushed. The number comes from `VERSION`,
+the tags are the usual ones, `macos-v…` included. The build on GitHub sees that the release exists and leaves it alone. It does race you for a
+new number merged to `main`, though: publish before the merge, or switch it off under Actions > build > Disable workflow.
+
+`tools/build-macos.sh`, the older script for the Mac, still works.
+
+## The extension by hand
+
+Linux and Windows are built with the compiler in Zig, a Python package, so every computer makes the same thing and the
+game runs on Ubuntu 22.04 even if it was built on something newer. SCons also takes other compilers, in `godot/core`,
+with [godot-cpp](https://github.com/godotengine/godot-cpp) at the commit in `.github/workflows/build.yml` next to it:
 
 ```bash
 scons platform=linux target=template_debug
@@ -37,12 +56,11 @@ scons platform=linux target=template_debug
 | Platform | Options | Needs |
 |---|---|---|
 | Linux | `platform=linux` | g++ or clang |
-| Windows | `platform=windows` (`use_mingw=yes` without Visual Studio) | |
+| Windows | `platform=windows use_mingw=yes` | MinGW; Visual Studio has not been tried |
 | macOS | `platform=macos arch=universal` | Xcode tools |
 | Android | `platform=android arch=arm64 ndk_version=29.0.14206865` | `ANDROID_HOME` with that NDK |
 
-The editor uses `template_debug`, exports use `template_release`. The Visual Studio compiler has not been tried;
-CI and the prebuilt files use MinGW.
+The editor uses `template_debug`, exports use `template_release`.
 
 ## Content
 
@@ -109,7 +127,7 @@ generator in `web/` instead; the test town is baked that way, as the reference f
 
 | What | Command |
 |---|---|
-| Game logic, headless | `godot --headless --path godot res://tests/tests.tscn` (`-- only=drive` for one group) |
+| Game logic, headless | `python3 tools/build.py test`, or `godot --headless --path godot res://tests/tests.tscn` (`-- only=drive` for one group) |
 | Generator, C++ against JavaScript, byte for byte | `node tools/parity-generator.mjs <godot> synthetic` (`oakland`, `monaco`, or a file: `<file> <half> <lat,lon> <country>`) |
 | Traffic, C++ against JavaScript | `node tools/parity-sim.mjs <sim_runner> monaco 60 1` |
 | Walk grid, collisions, paths | `node tools/parity-grid.mjs <grid_runner> synthetic godot/maps/test-town.fmap` |
@@ -146,6 +164,12 @@ in the repository's secrets every build gets a throwaway one, and the release is
 Use one password for the store and the key. Then add three secrets (Settings > Secrets and variables > Actions):
 `ANDROID_KEYSTORE_BASE64` (the file in base64), `ANDROID_KEY_ALIAS` (`felony-atlas`) and `ANDROID_KEY_PASSWORD`. Keep a copy of the file and
 the password outside the repository: without them there are no more updates, only a new app.
+
+The local build signs with the same key if it is told where it is; it asks for the password if that is not set:
+
+```bash
+export GODOT_ANDROID_KEYSTORE_RELEASE_PATH=~/felony-atlas.keystore GODOT_ANDROID_KEYSTORE_RELEASE_USER=felony-atlas
+```
 
 ## Map data
 

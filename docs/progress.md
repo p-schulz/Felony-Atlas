@@ -726,6 +726,17 @@ It takes as long as it takes: no frame is dropped. The result is `build/trailer.
 - The kept ground of a map is recognised by the size of the package too: a map baked anew kept its old heights.
 - Pictures: `tests/people.tscn -- moves|rise out=...`.
 
+## Building without GitHub
+
+- `tools/build.py` (libs, test, app, release, status): the same steps as `.github/workflows/build.yml`, on a computer of
+  one's own; reads the versions of Godot, godot-cpp and the NDK from there. Commands in `building.md`.
+- Every library carries a number of the C++ sources (`godot/core/source_id.py`), so a stale one is found and not shipped.
+- `build_profile.json` had no effect so far: godot-cpp takes it from the environment only and says nothing. All 1069 classes
+  were compiled for the eleven in use. If a class or method of godot-cpp is missing now, its name (or that of a
+  class in its arguments) belongs into that file.
+- Linux and Windows are built with Zig, on GitHub too. It leaves out what GCC does when a Linux library is unloaded; `SConstruct`
+  adds that, or the program crashes at its end.
+
 ## Not verified: needs a real machine
 
 Everything so far ran in a container without a graphics card. In this order:
