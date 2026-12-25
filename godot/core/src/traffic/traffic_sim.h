@@ -68,6 +68,7 @@ struct SimOptions {
 	double motorcycles = 0, scooters = 0;
 	double bicycles = 0;                        // cyclists per km of road side
 	bool jams = false;                          // jams spread and drivers avoid them
+	bool barriers = false;                      // half barriers at level crossings, and trains that do not brake for the road
 	double size = 1;                            // of road vehicles and people; what runs on rails keeps its own
 };
 

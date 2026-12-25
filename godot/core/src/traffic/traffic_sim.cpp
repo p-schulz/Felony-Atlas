@@ -80,7 +80,7 @@ void TrafficSim::reset() {
 	}
 	// Trams and trains (own random stream, so road traffic stays as it was for a seed).
 	rail.reset();
-	if (o.vehicles && !T.rail.links.empty()) rail = std::make_unique<RailSim>(T.rail, o.seed, o.vehicle_density);
+	if (o.vehicles && !T.rail.links.empty()) rail = std::make_unique<RailSim>(T.rail, o.seed, o.vehicle_density, o.barriers);
 	ext_all = external;
 	if (o.vehicles) { seed_vehicles(); refill_bikes(true); }
 	// Seeded road vehicles standing where a seeded train is (on a level crossing) go.

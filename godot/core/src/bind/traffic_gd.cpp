@@ -21,6 +21,7 @@ bool OsmTraffic::setup(const Ref<OsmMap> &m, const Dictionary &op) {
 	o.motorcycles = op.get("motorcycles", 0.0); o.scooters = op.get("scooters", 0.0);
 	o.bicycles = op.get("bicycles", 0.0);
 	o.jams = op.get("jams", false);
+	o.barriers = op.get("barriers", true);
 	if (!(o.size > 0)) o.size = 1;
 	// parked: x, y, yaw, L, W of what stands beside the lanes.
 	std::unordered_map<int64_t, std::vector<ParkedBox>> stands;
