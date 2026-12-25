@@ -549,7 +549,7 @@ It takes as long as it takes: no frame is dropped. The result is `build/trailer.
 
 ## Map data of our own, invented shops, keys, sizes, lights, graphics
 
-- **Map server** (`server/map-server.mjs`, Node, no packages; set-up in `docs/map-server.md`): the game knows one address (`felony/map_server` in `project.godot`, or Options of the page NEW CITY).
+- **Map server** (`server/map-server.mjs`, Node, no packages; set-up in `docs/map-server.md`): the game knows one address (`felony/map_server` in `project.godot`, or the field on the page NEW CITY).
   The server asks Overpass and Nominatim, public or its own, and keeps the answers. With an address set, the game never asks the public servers itself; without one it does, as before.
   The question lives in `server/queries/<n>.txt`; `t_maker` compares it with what the generator wants. Changed the query in C++? New file, new number in `MapMaker.QUERY`; old games keep theirs.
 - The third public server (maps.mail.ru) is no longer asked.
