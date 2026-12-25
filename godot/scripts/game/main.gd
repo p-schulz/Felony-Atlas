@@ -954,6 +954,7 @@ func _draw_agents() -> void:
 	elif Game.tumble.active: peds.append(Game.tumble.ped)
 	elif not k.frozen() and not (Cinema.on and film.alone): peds.append(p.ped)
 	view.view.set_rain(world.weather.rain)
+	view.set_eye(get_viewport().get_camera_3d().global_position, world.weather.cover > 0.25)
 	view.view.set_look(world.night, world.clock, world.semantic)
 	var lamps := world.lights
 	view.view.set_native(lamps.vehicles(), p.car if p.mode == PlayerBody.CAR else null)

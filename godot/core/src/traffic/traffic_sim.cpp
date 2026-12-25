@@ -1209,7 +1209,7 @@ void TrafficSim::step_idler(Walker *p) {
 			return;
 		}
 		p->x += (dx / d) * step; p->y += (dy / d) * step; p->h += (th - p->h) * std::min(1.0, step / d);
-		p->yaw = std::atan2(dy, dx); p->gait += p->v * DT * 3.6;
+		p->yaw = std::atan2(dy, dx); p->gait += p->v * DT * stride_rate(0) / p->size;
 		return;
 	}
 	p->stay -= DT;
@@ -1390,7 +1390,7 @@ void TrafficSim::step_peds() {
 		if (p->fear > 0) p->fear -= DT;
 		const double sp = p->v * (p->state == P_CROSS && !p->ride ? 1.15 : 1) * (p->fear > 0 ? (p->ride ? 1.2 : RUN) : 1);
 		p->q += p->dir * sp * DT;
-		p->gait += sp * DT * 3.6;
+		p->gait += sp * DT * stride_rate(std::min(1.0, std::max(0.0, sp - 2) / 2.5)) / p->size;
 		if (p->q >= 0 && p->q <= l.len) { ped_pose(p); continue; }
 		// Reached a node.
 		if (p->state == P_CROSS) { drop_from(ped_on, p); p->state = P_WALK; p->last_cw = l.cw; p->last_cw_t = t; }

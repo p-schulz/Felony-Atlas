@@ -266,6 +266,17 @@ void OsmAgentView::upload(int p) {
 	std::memset(b.ptrw() + d.size(), 0, (size_t(b.size()) - d.size()) * 4);
 	mesh[p]->set_buffer(b);
 }
+void OsmAgentView::upload_people() {
+	if (people.is_null()) return;
+	const int n = int(v.rows.size() / (AgentView::ROW * 4));
+	const bool more = n > people_cap || !people_cap;
+	if (more) people_cap = std::max(64, std::max(n, people_cap * 2));
+	PackedByteArray b;
+	b.resize(int64_t(people_cap) * AgentView::ROW * 16);
+	std::memcpy(b.ptrw(), v.rows.data(), v.rows.size() * 4);
+	const Ref<Image> i = Image::create_from_data(AgentView::ROW, people_cap, false, Image::FORMAT_RGBAF, b);
+	if (more) people->set_image(i); else if (n) people->update(i);
+}
 void OsmAgentView::build_signals(const Ref<OsmMap> &map) {
 	if (map.is_null()) return;
 	v.signals(map->d.graph);
@@ -301,6 +312,7 @@ void OsmAgentView::update(const Ref<OsmTraffic> &t, double alpha, const Ref<CarS
 	}
 	v.finish();
 	for (int p = 0; p < AgentView::P_SIG_POLE; p++) upload(p);
+	upload_people();
 }
 void OsmAgentView::watch(double now, const Vector3 &at, bool on) {
 	if (!on || (!tape.empty() && now < tape.back().t)) { tape.clear(); due = false; if (!on) return; }
@@ -336,6 +348,7 @@ Vector3 OsmAgentView::replay(double back) {
 	for (const Limp &q : b.limp) v.limp(q.p, q.r);
 	v.finish();
 	for (int p = 0; p < AgentView::P_SIG_POLE; p++) upload(p);
+	upload_people();
 	return a.at.lerp(b.at, real_t(k));
 }
 void OsmAgentView::set_livery(const PackedInt32Array &a) {
@@ -350,6 +363,10 @@ void OsmAgentView::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("attach", "pool", "multimesh"), &OsmAgentView::attach);
 	ClassDB::bind_method(D_METHOD("set_cull", "x", "y", "r"), &OsmAgentView::set_cull);
 	ClassDB::bind_method(D_METHOD("set_look", "night", "time", "semantic"), &OsmAgentView::set_look);
+	ClassDB::bind_method(D_METHOD("set_people", "texture"), &OsmAgentView::set_people);
+	ClassDB::bind_method(D_METHOD("set_eye", "at", "fine"), &OsmAgentView::set_eye);
+	ClassDB::bind_method(D_METHOD("set_cold", "on"), &OsmAgentView::set_cold);
+	ClassDB::bind_method(D_METHOD("grip"), &OsmAgentView::grip);
 	ClassDB::bind_method(D_METHOD("set_rain", "rain"), &OsmAgentView::set_rain);
 	ClassDB::bind_method(D_METHOD("set_size", "size"), &OsmAgentView::set_size);
 	ClassDB::bind_method(D_METHOD("set_steady", "on"), &OsmAgentView::set_steady);

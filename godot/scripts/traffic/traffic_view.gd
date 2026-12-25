@@ -2,6 +2,7 @@ class_name TrafficView
 extends Node3D
 ## Draws everything that moves: one MultiMesh per kind of part, filled by OsmAgentView (C++).
 
+static var one: TrafficView
 var view := OsmAgentView.new()
 var _glow := {}                    # pool -> [material, strength at full night]
 var _shadow: ShaderMaterial
@@ -10,6 +11,7 @@ var _boxes: ShaderMaterial
 var _look := ""                    # Livery: the country whose services drive here
 
 func _ready() -> void:
+	one = self
 	var box := round_box()
 	var models := {}
 	var file: Node = load("res://assets/models/vehicles.glb").instantiate()
@@ -25,7 +27,6 @@ func _ready() -> void:
 	var part := func(tint: Color, rough: float, metal := 0.0, boxed := false) -> ShaderMaterial:
 		var t := tint.srgb_to_linear()
 		return Materials.shader("part", { "tint": Vector3(t.r, t.g, t.b), "rough": rough, "metal": metal, "boxed": boxed })
-	var ped := func(name: String, rough := 0.9, cloth := 0.0) -> ShaderMaterial: return Materials.shader("ped", { "map": Materials.texture("ped_" + name), "rough": rough, "cloth": cloth })
 	_shadow = Materials.shader("contact_shadow", { "map": Materials.texture("vehicle_shadow") })
 	_shadow.render_priority = 1
 	_boxes = skin.call(Color.WHITE, 0.5, 0.12)
@@ -41,22 +42,24 @@ func _ready() -> void:
 	_body = mats.wet(Materials.shader("body"))
 	set_detail()
 	for n: String in ["sedan", "hatch", "estate", "suv", "coupe", "van", "bus", "cab", "tram", "saloon80", "wagon80", "coupe70", "compact70"]: _pool("body_" + n, models[n], _body)
-	# People, from parts lofted through rings: [height, front, back, half width, v of the texture].
-	_pool("torso", loft([[-0.5, 0.3, 0.33, 0.33, 1.0], [-0.485, 0.39, 0.42, 0.4, 0.985], [-0.42, 0.43, 0.46, 0.415, 0.94], [-0.28, 0.43, 0.43, 0.4, 0.8], [-0.12, 0.42, 0.4, 0.385, 0.62], [0.02, 0.46, 0.42, 0.405, 0.48], [0.14, 0.5, 0.46, 0.44, 0.36], [0.22, 0.49, 0.48, 0.47, 0.26], [0.29, 0.46, 0.47, 0.475, 0.18], [0.35, 0.41, 0.44, 0.44, 0.1], [0.4, 0.33, 0.39, 0.365, 0.06], [0.44, 0.26, 0.33, 0.27, 0.03], [0.48, 0.2, 0.27, 0.19, 0.01], [0.5, 0.15, 0.2, 0.14, 0.0]], [0, 1, 2], 4, 4), ped.call("torso", 0.9, 1.0))
-	_pool("thigh", loft([[-0.5, 0.039, 0.039, 0.039, 0.5], [-0.485, 0.226, 0.226, 0.226, 0.5], [-0.45, 0.328, 0.328, 0.328, 0.5], [-0.36, 0.385, 0.36, 0.385, 0.44], [-0.1, 0.42, 0.41, 0.42, 0.31], [0.14, 0.465, 0.47, 0.455, 0.18], [0.34, 0.49, 0.5, 0.485, 0.09], [0.45, 0.413, 0.413, 0.413, 0.06], [0.485, 0.278, 0.278, 0.278, 0.06], [0.5, 0.048, 0.048, 0.048, 0.06]], [0, 1, 2], 4, 3), ped.call("leg", 0.9, 2.0))
-	_pool("shin", loft([[-0.5, 0.036, 0.036, 0.036, 0.85], [-0.485, 0.209, 0.209, 0.209, 0.85], [-0.45, 0.302, 0.302, 0.302, 0.85], [-0.36, 0.36, 0.38, 0.36, 0.8], [-0.12, 0.38, 0.44, 0.41, 0.71], [0.12, 0.42, 0.55, 0.475, 0.63], [0.28, 0.45, 0.54, 0.485, 0.57], [0.38, 0.48, 0.48, 0.48, 0.53], [0.45, 0.404, 0.404, 0.404, 0.5], [0.485, 0.273, 0.273, 0.273, 0.5], [0.5, 0.047, 0.047, 0.047, 0.5]], [0, 1, 2], 4, 3), ped.call("leg", 0.9, 2.0))
-	_pool("foot", loft([[-0.5, 0.49, 0.44, 0.47, 0.995], [-0.4, 0.5, 0.45, 0.5, 0.98], [-0.28, 0.49, 0.45, 0.495, 0.965], [-0.05, 0.45, 0.44, 0.47, 0.93], [0.12, 0.36, 0.43, 0.44, 0.915], [0.28, 0.16, 0.42, 0.41, 0.9], [0.5, 0.02, 0.37, 0.36, 0.885]], [2, 2, 2], 4, 4, 0.5), ped.call("leg", 0.6))
-	_pool("upper", loft([[-0.5, 0.038, 0.038, 0.038, 0.5], [-0.485, 0.22, 0.22, 0.22, 0.5], [-0.45, 0.319, 0.319, 0.319, 0.5], [-0.35, 0.385, 0.375, 0.38, 0.44], [-0.08, 0.42, 0.41, 0.41, 0.28], [0.18, 0.46, 0.45, 0.45, 0.15], [0.34, 0.48, 0.48, 0.47, 0.09], [0.45, 0.404, 0.404, 0.404, 0.06], [0.485, 0.273, 0.273, 0.273, 0.06], [0.5, 0.047, 0.047, 0.047, 0.06]], [0, 0, 0.06], 2, 3), ped.call("arm", 0.9, 1.0))
-	_pool("fore", loft([[-0.5, 0.28, 0.28, 0.3, 1.0], [-0.47, 0.34, 0.34, 0.37, 0.97], [-0.4, 0.36, 0.35, 0.38, 0.93], [-0.1, 0.42, 0.41, 0.42, 0.78], [0.15, 0.48, 0.46, 0.46, 0.65], [0.32, 0.47, 0.47, 0.47, 0.56], [0.43, 0.41, 0.41, 0.41, 0.52], [0.48, 0.27, 0.27, 0.27, 0.5], [0.5, 0.06, 0.06, 0.06, 0.5]], [0, 0, 0], 2, 3), ped.call("arm"))
-	_pool("hand", _hand(), part.call(Color.WHITE, 0.75))
-	_pool("skin", _head(28, 22), ped.call("head", 0.65))
+	# People: one skin per person that follows their bones (shaders/person.gdshaderinc), and what is stiff.
+	var people := ImageTexture.create_from_image(Image.create_empty(76, 64, false, Image.FORMAT_RGBAF))
+	if view.has_method("set_people"): view.set_people(people)
+	else: push_warning("The library in godot/bin is older than the people: build it again (docs/building.md)")
+	Materials.people = people
+	var lib: MeshLibrary = load("res://assets/models/people.res")
+	var mesh := func(name: String) -> Mesh: return lib.get_item_mesh(lib.find_item_by_name(name))
+	var body := Materials.shader("person", { "people": people, "faces": _people("people_faces"), "tops": _people("people_tops"), "limbs": _people("people_limbs") })
+	for q: Array in [["person", "body"], ["person_mid", "body_mid"], ["person_far", "body_far"], ["skirt", "skirt"], ["coat", "coat"]]: _pool(q[0], mesh.call(q[1]), body)
+	var stiff := func(rough: float, strands: float) -> ShaderMaterial: return Materials.shader("part", { "tint": Vector3.ONE, "rough": rough, "strands": strands })
+	var hair: ShaderMaterial = stiff.call(0.55, 1.0)
+	for n: String in ["crop", "parted", "long", "bob", "bun", "tail", "curls"]: _pool("hair_" + n, mesh.call("hair_" + n), hair)
+	_pool("beard", mesh.call("beard"), stiff.call(0.8, 1.0))
+	var felt: ShaderMaterial = stiff.call(0.9, -1.0)
+	for n: String in ["hat_beanie", "hat_cap", "hat_felt", "hat_peaked", "hood", "collar", "backpack"]: _pool(n, mesh.call(n), felt)
+	_pool("helmet", mesh.call("helmet"), stiff.call(0.25, -1.0))
 	_pool("ball", _sphere(14, 10), part.call(Color.WHITE, 0.75))
-	var hair: ShaderMaterial = part.call(Color.WHITE, 0.6)
-	_pool("hair", _hair(0.0), hair)
-	_pool("hair_long", _hair(1.0), hair)
-	_pool("hat", _hair(-1.0), part.call(Color.WHITE, 0.85))
 	_pool("bag", loft([[-0.5, 0.42, 0.42, 0.42, 1.0], [-0.42, 0.5, 0.5, 0.5, 0.9], [0.3, 0.48, 0.48, 0.48, 0.2], [0.44, 0.36, 0.42, 0.42, 0.05], [0.5, 0.2, 0.2, 0.3, 0.0]], [0, 0, 0], 1, 2, 0.3), part.call(Color.WHITE, 0.7))
-	_pool("skirt", loft([[-0.5, 0.52, 0.52, 0.55, 1.0], [-0.44, 0.53, 0.53, 0.56, 0.95], [-0.1, 0.46, 0.47, 0.53, 0.6], [0.25, 0.36, 0.37, 0.48, 0.25], [0.5, 0.27, 0.28, 0.42, 0.0]], [0, 0, 0], 1, 4), part.call(Color.WHITE, 0.9))
 	_pool("umbrella", loft([[-0.5, 0.5, 0.5, 0.5, 1.0], [0.0, 0.4, 0.4, 0.4, 0.6], [0.32, 0.22, 0.22, 0.22, 0.3], [0.5, 0.01, 0.01, 0.01, 0.0]], [0, 0, 0], 1, 2, 0.0), part.call(Color.WHITE, 0.55))
 	_pool("lamp", _sphere(8, 6), lamp, false)
 	_light("beam", quad, "glow_beam", Color(1.0, 0.88, 0.62), 1.1, 0.06, 4)
@@ -73,6 +76,7 @@ func set_detail() -> void:
 	_body.set_shader_parameter("skin", Materials.sheet("bodies"))
 	_body.set_shader_parameter("mask", Materials.sheet("bodies_mask"))
 	if _look: for m: ShaderMaterial in [_body, _boxes]: m.set_shader_parameter("livery", Materials.sheet("livery_" + _look))
+static func _people(n: String) -> Texture2D: return load(Materials.DIR + n + ".webp")
 ## Police, ambulances and fire engines as in this country.
 func set_country(code: String) -> void:
 	if not view.has_method("set_livery"): return      # a library from before
@@ -98,6 +102,9 @@ func _light(pool: String, mesh: Mesh, tex: String, tint: Color, strength: float,
 	_glow[pool] = [m, strength]
 	_pool(pool, mesh, m, false)
 
+## Where the camera is: who is near gets the finer mesh. In winter they wear woollen hats.
+func set_eye(at: Vector3, cold: bool) -> void:
+	if view.has_method("set_eye"): view.set_eye(at, 5.0 if OS.has_feature("mobile") else 11.0); view.set_cold(cold)
 ## Sirens that shine instead of flashing.
 func set_steady(on: bool) -> void: if view.has_method("set_steady"): view.set_steady(on)
 func set_night(k: float) -> void:
@@ -119,7 +126,7 @@ static func _turned(m: PrimitiveMesh, b: Basis, shift := Vector3.ZERO) -> ArrayM
 	var out := ArrayMesh.new()
 	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, o)
 	return out
-## Head or hand: u runs round the vertical axis with the face (u 0.5) toward +x, v down.
+## A ball: u runs round the vertical axis, v down.
 static func _sphere(around: int, down: int) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -209,58 +216,3 @@ static func loft(rings: Array, cols: Array, n: int, seg: int, square := 0.15) ->
 		for k in 4 * seg: for j: int in [base, base + k + 1, base + k + 2]: st.add_index(j)
 		base += 4 * seg + 2
 	return _wound(st)
-## Moves the points of a unit sphere (as _sphere, with its UVs) and works out the normals again.
-static func _moulded(around: int, down: int, fn: Callable) -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var at := func(u: float, v: float) -> Vector3: return fn.call(Vector3(-cos(u * TAU) * sin(v * PI), cos(v * PI), sin(u * TAU) * sin(v * PI)))
-	for j in down + 1: for i in around + 1:
-		var u := float(i) / around
-		var v := clampf(float(j) / down, 0.004, 0.996)
-		var n: Vector3 = (at.call(u, v + 0.004) - at.call(u, v - 0.004)).cross(at.call(u + 0.004, v) - at.call(u - 0.004, v)).normalized()
-		var p: Vector3 = at.call(u, v)
-		st.set_normal(n if n.dot(p) > 0.0 or n == Vector3.ZERO else -n); st.set_uv(Vector2(u, float(j) / down)); st.add_vertex(p)
-	for j in down: for i in around:
-		var a := j * (around + 1) + i
-		var b := a + around + 1
-		for k: int in [a, b, a + 1, b, b + 1, a + 1]: st.add_index(k)
-	return _wound(st)
-## A skull that narrows to the jaw, with brow, eye sockets, nose, lips, chin and ears; the face looks along +x.
-static func _head(around: int, down: int) -> ArrayMesh:
-	return _moulded(around, down, func(n: Vector3) -> Vector3:
-		var low := clampf(-n.y, 0.0, 1.0)
-		var bump := func(y: float, z: float, wy: float, wz: float) -> float: return exp(-pow((n.y - y) / wy, 2.0) - pow((absf(n.z) - z) / wz, 2.0))
-		var p := Vector3(n.x * (1.0 - 0.2 * low), n.y, n.z * (1.0 - 0.36 * low * low - 0.06 * low))
-		if n.x > 0.0:
-			p.x += 0.1 * low * n.x
-			p.x += 0.055 * bump.call(0.2, 0.18, 0.09, 0.25) - 0.075 * bump.call(0.04, 0.27, 0.1, 0.13)      # brow, sockets
-			p.x += 0.21 * bump.call(-0.17, 0.0, 0.1, 0.09) + 0.09 * bump.call(0.0, 0.0, 0.14, 0.07)         # tip and bridge of the nose
-			p.x += 0.05 * bump.call(-0.47, 0.0, 0.05, 0.16) - 0.03 * bump.call(-0.6, 0.0, 0.05, 0.2) + 0.07 * bump.call(-0.78, 0.0, 0.12, 0.2)
-			p.z += signf(n.z) * 0.04 * bump.call(-0.12, 0.55, 0.16, 0.2)                                     # cheekbones
-		else: p.x *= 1.0 - 0.18 * low
-		var ear := exp(-pow((n.y + 0.06) / 0.17, 2.0) - pow((n.x + 0.08) / 0.11, 2.0))
-		p.z += signf(n.z) * 0.17 * ear * float(absf(n.z) > 0.5); p.x -= 0.05 * ear
-		return p * 0.5)
-## A hand hanging down, a little closed: palm, bent fingers, the thumb in front (+x).
-static func _hand() -> ArrayMesh:
-	return _moulded(14, 12, func(n: Vector3) -> Vector3:
-		var down_ := clampf(0.5 - n.y * 0.5, 0.0, 1.0)
-		var p := Vector3(n.x * (0.72 + 0.28 * sin(down_ * PI)), n.y, n.z * lerpf(0.85, 0.5, down_))
-		p.x -= 0.25 * down_ * down_                                                                         # the fingers curl back
-		p.x += 0.75 * exp(-pow((n.y - 0.05) / 0.3, 2.0) - pow(n.z / 0.55, 2.0)) * smoothstep(0.55, 0.95, n.x)   # thumb
-		p.y -= 0.35 * exp(-pow((n.y - 0.05) / 0.3, 2.0)) * smoothstep(0.7, 1.0, n.x)
-		return p * 0.5)
-## What sits on the head, the same size as it: 0 short hair, 1 long hair, -1 a peaked cap.
-static func _hair(kind: float) -> ArrayMesh:
-	return _moulded(24 if kind >= 0.0 else 16, 16 if kind >= 0.0 else 10, func(n: Vector3) -> Vector3:
-		var back := smoothstep(0.25, -0.35, n.x)
-		# Below the hairline the shell goes inside the head.
-		var line := lerpf(0.5, -0.45, back) if kind >= 0.0 else 0.16
-		var over := smoothstep(line - 0.12, line + 0.1, n.y)
-		var p := n * lerpf(0.4, 0.545, over)
-		if kind > 0.0 and back > 0.0: p = p.lerp(Vector3(n.x * 0.5 - 0.1, n.y * 0.95 - 0.12, n.z * 0.56), back * smoothstep(0.5, -0.1, n.y))
-		if kind < 0.0:
-			if n.y > 0.5: p.y = lerpf(p.y, 0.5, 0.5)
-			# The peak.
-			if n.x > 0.3: p += Vector3(0.42 * smoothstep(0.3, 0.9, n.x), 0.0, 0.0) * exp(-pow((n.y - 0.2) / 0.13, 2.0))
-		return p)

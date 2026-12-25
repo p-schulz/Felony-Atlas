@@ -8,7 +8,6 @@ import { neonKey, signWord } from '/src/neon.js';
 import { STAND_WORDS } from '/src/props.js';
 import { spec, noiseData, coverageTable } from '/src/weather.js';
 import { vehicleAtlas, vehicleShadowTexture } from '/src/traffic/skins.js';
-import { pedTexture } from '/src/traffic/peds.js';
 import { bloodTexture } from '/src/play/fx.js';
 
 const b64 = u8 => { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); };
@@ -113,12 +112,6 @@ window.bakeTextures = () => {
   images.vehicles = raw(A.canvas.width, A.canvas.height, px(A.canvas).data);
   images.vehicles_mask = raw(A.maskCanvas.width, A.maskCanvas.height, px(A.maskCanvas).data);
   { const c = vehicleShadowTexture().image, d = px(c).data; for (let i = 0; i < d.length; i += 4) { d[i + 3] = d[i + 1]; d[i] = d[i + 1] = d[i + 2] = 0; } images.vehicle_shadow = raw(c.width, c.height, d); }
-  // People: rows top-down (style 0 first).
-  for (const part of ['torso', 'leg', 'arm', 'head']) {
-    const t = pedTexture(part).image, d = new Uint8Array(t.data.length), row = t.width * 4;
-    for (let y = 0; y < t.height; y++) d.set(t.data.subarray(y * row, (y + 1) * row), (t.height - 1 - y) * row);
-    images['ped_' + part] = raw(t.width, t.height, d);
-  }
   // Light spots: white with the shape in alpha.
   {
     const c = glowTexture('spot').image, d = px(c).data;

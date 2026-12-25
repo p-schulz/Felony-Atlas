@@ -26,14 +26,15 @@ static func shader(name: String, params := {}) -> ShaderMaterial:
 
 ## Ink lines around things. What is made of parts has a second pass; the furniture of the streets
 ## shares its meshes with the houses, so its tiles are drawn again by world.gd (city_line).
-const OUTLINED := { "vehicle": 1, "wheel": 0, "ped": 0, "body": 0, "part": 0, "heli": 0, "animal": 2, "mast": 0, "lamp": 0, "planter": 0 }      # shape, see outline.gdshader
+const OUTLINED := { "vehicle": 1, "wheel": 0, "person": 3, "body": 0, "part": 0, "heli": 0, "animal": 2, "mast": 0, "lamp": 0, "planter": 0 }      # shape, see outline.gdshader
 const LINED := ["pole", "furniture", "street_light", "traffic_sign", "traffic_light", "car", "vehicle", "bicycle", "prop", "guard_rail"]
 static var outline := false
 static var _outlined: Array[WeakRef] = []
 static var _lines := {}            # shape -> ShaderMaterial
+static var people: ImageTexture    # the bones of everyone (TrafficView)
 static func _ink(m: ShaderMaterial) -> void:
 	var k: int = m.get_meta("shape")
-	if outline and not _lines.has(k): _lines[k] = shader("outline", { "shape": k })
+	if outline and not _lines.has(k): _lines[k] = shader("outline", { "shape": k, "people": people })
 	m.next_pass = _lines[k] if outline else null
 static func set_outline(on: bool) -> void:
 	if on == outline: return

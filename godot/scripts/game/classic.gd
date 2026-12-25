@@ -289,7 +289,7 @@ func _step_officer(u: Unit, to: Vector2, dt: float, speed := 5.3) -> void:
 	var g := m.height(here.x, here.y, o.h, 1.0)
 	o.place(here.x, here.y, o.h if is_nan(g) else g, yaw)
 	o.state = 0; o.pace = clampf((speed - 1.6) / 3.0, 0.0, 1.0)
-	o.gait += speed * dt * lerpf(4.6, 3.6, o.pace)
+	o.gait += speed * dt * lerpf(4.6, 2.9, o.pace) / Game.size
 static func _nearest_on_box(x: float, y: float, c: CarBody) -> Vector2:
 	var q := Vector2(x - c.x, y - c.y).rotated(-c.yaw)
 	return Vector2(clampf(q.x, -c.L / 2 - 0.4, c.L / 2 + 0.4), clampf(q.y, -c.W / 2 - 0.4, c.W / 2 + 0.4)).rotated(c.yaw) + Vector2(c.x, c.y)
@@ -578,7 +578,7 @@ func _update_torches(dt: float) -> void:
 			if near.any(func(c: CarBody) -> bool: return absf(c.h - o.h) < 1.5 and c.distance_to_point(to.x, to.y) < minf(0.3, c.distance_to_point(o.x, o.y))): continue
 			m.yaw = a
 			o.place(to.x, to.y, g, lerp_angle(o.yaw, a, minf(1.0, dt * 10.0)))
-			o.gait += speed / Game.size * dt * 3.6
+			o.gait += speed / Game.size * dt * 2.9
 			break
 		o.burnt = 0.55 * m.t / TORCH
 		Game.fx.fire(o.x, o.y, o.h + (0.5 + 0.7 * randf()) * o.size, 0.17 * o.size, 0.4, dt)

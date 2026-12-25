@@ -67,7 +67,18 @@ measures changed. To use a model of your own, replace the mesh of the same name 
 
 ```bash
 python3 tools/build-models.py
+python3 tools/paint-people.py      # faces and clothes
 python3 tools/build-liveries.py    # police, ambulances, fire engines by country
+```
+
+The people are built in two steps:
+
+```bash
+python3 tools/build-people.py people-raw
+```
+
+```bash
+godot --headless --path godot --script res://tests/pack_people.gd -- "$PWD/people-raw"
 ```
 
 Story: edit `godot/story/story.json`, then `node tools/story-doc.mjs` writes `docs/story.md`.

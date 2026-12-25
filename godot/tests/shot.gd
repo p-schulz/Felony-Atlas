@@ -91,6 +91,18 @@ func _ready() -> void:
 		var g := Game.duty.goal
 		if g: p.x = g.x - cos(g.yaw) * 5.0; p.y = g.y - sin(g.yaw) * 5.0; p.h = g.h; p.yaw = g.yaw; p.car.place(p.x, p.y, p.h, p.yaw)
 		if stage == "fire": Game.classic.aim = Vector2(Game.duty.fires[0].x, Game.duty.fires[0].y)
+	if stage == "people":        # a row of them: ids=1,2,3 pose=walk|run|stand|sit|aim.. strip (one person, eight phases) face=degrees
+		var ids := str(a.get("ids", "1,2,3,4,5,6,7,8")).split(",")
+		for i in (8 if a.has("strip") else ids.size()):
+			var o := PedBody.new()
+			o.id = int(ids[0 if a.has("strip") else i]); o.size = Game.size; o.shirt = o.id & 7; o.gait = i * TAU / 8 if a.has("strip") else o.id * 1.7
+			if o.id < -6000: o.shirt_hex = [0x22345e, 0xe0561f, 0x2a2c33][(-o.id) % 3]
+			elif o.id < 0: o.shirt_hex = 0xff7a1a
+			var pose := str(a.get("pose", "stand"))
+			o.state = 0 if pose in ["walk", "run"] else {"sit": 3, "kneel": 7}.get(pose, 1); o.pace = 1.0 if pose == "run" else 0.0
+			o.aim = int(a.get("aim", "0")); o.air = pose == "air"; o.course = deg_to_rad(float(a.get("course", "0")))
+			o.place(p.x + float(a.get("gap", "0.8")) * (i - 3.5), p.y + 3.0, p.h, -PI / 2 + deg_to_rad(float(a.get("face", "0"))))
+			var u := Classic.Unit.new(); u.officer = o; u.hp = 2; Game.classic.others.append(u); _row.append(o)
 	if stage == "duty":          # the services in a row, as in country=xx
 		main.view.set_country(a.get("country", "de"))
 		for i in 3:
@@ -246,6 +258,14 @@ func _ready() -> void:
 	var wheels := {}
 	for i in Game.parked.size(): if Game.parked.at(i).is_two_wheeled(): wheels[Game.parked.at(i).type] = wheels.get(Game.parked.at(i).type, 0) + 1
 	print("parked ", wheels, ", ridden ", Game.traffic.peds_near(0, 0, 1e4).filter(func(q: PedBody) -> bool: return q.ride == 3).size() if Game.traffic else 0)
+	if a.has("eye"):             # eye=ahead,side,up,look up,angle of view: the camera, from the player
+		var e := str(a.eye).split_floats(",")
+		for o in _row: o.state = 0 if a.get("pose", "") in ["walk", "run"] else 3 if a.get("pose", "") == "sit" else 7 if a.get("pose", "") == "kneel" else o.state; o.burnt = float(a.get("burnt", "0")); o.ride = int(a.get("ride", "0")); o.aim = int(a.get("aim", "0")); o.move = int(a.get("move", "0")); o.strike = o.gait / TAU + 0.06 if o.move else 0.0; o.pace = 1.0 if a.get("pose", "") == "run" else 0.0; o.air = a.get("pose", "") == "air"
+		main.view.set_eye(World.to_godot(p.x + e[1], p.y + 3.0 - e[0], p.h + e[2]), false)
+		main.view.view.set_look(Game.world.night, Game.world.clock + 5.0, false)
+		p.x -= 400.0; main.view.view.update(Game.traffic, 1.0, null, [], _row); p.x += 400.0
+		main.camera.fov = e[4]; main.camera.projection = Camera3D.PROJECTION_PERSPECTIVE; main.camera.near = 0.05
+		main.camera.look_at_from_position(World.to_godot(p.x + e[1], p.y + 3.0 - e[0], p.h + e[2]), World.to_godot(p.x + e[1] + float(a.get("aside", "0")), p.y + 3.0, p.h + e[3]))
 	if a.has("heat"): Game.classic.heat = float(a.heat)
 	if a.has("nohud"): main.hud.visible = false
 	elif a.has("quiet"): main.hud.dialog.visible = false; main.hud.dialog.process_mode = PROCESS_MODE_DISABLED
@@ -330,11 +350,12 @@ func _ready() -> void:
 		if a.menu != "1": main.menu._go(a.menu)
 	await _save(a.get("out", "/tmp/shot.png"))
 
+var _row: Array[PedBody] = []
 func hud_quiet(main: Node) -> void: main.hud.dialog.clear()
 func _save(out: String) -> void:
-	for i in 4: await RenderingServer.frame_post_draw
+	for i in (1 if _row else 4): await RenderingServer.frame_post_draw
 	var t := Time.get_ticks_usec()
-	for i in 3: await RenderingServer.frame_post_draw
+	for i in (1 if _row else 3): await RenderingServer.frame_post_draw
 	print("frame %.0f ms, %d draw calls, %d k triangles" % [(Time.get_ticks_usec() - t) / 3000.0, Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME) / 1000])
 	get_viewport().get_texture().get_image().save_png(out)
 	get_tree().quit()

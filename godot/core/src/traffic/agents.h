@@ -46,10 +46,12 @@ enum PState { P_WALK = 0, P_WAITING = 1, P_CROSS = 2, P_SIT = 3, P_STAND = 4, P_
 struct Person {
 	int id = 0, state = P_WALK, shirt = 0;
 	int64_t shirt_hex = -1;                                 // >= 0: a fixed shirt colour
-	int aim = 0;                                            // holds something: 1 in one hand, 2 in both, 3 carries a stretcher, 4 a phone at the ear, 5 films, 6 hands up, 7 waves, 8 beats the air, on fire
+	int aim = 0;                                            // holds something: 1 in one hand, 2 in both, 9 a bat on the shoulder, 3 carries a stretcher, 4 a phone at the ear, 5 films, 6 hands up, 7 waves, 8 beats the air, on fire
 	double pace = 0;                                        // 0 walking .. 1 running
 	int ride = 0;                                           // on a 1 motorcycle, 2 bicycle, 3 e-scooter; 4, 5 in a boat; 6 swims
 	double course = 0;                                      // walks this way, seen from where it looks (left positive)
+	int move = 0;                                           // 1 a punch with the right, 2 with the left, 3 swings a bat, 4 throws, 5 recoil
+	double strike = 0;                                      // how far that is, 0 .. 1
 	bool air = false;                                       // jumping or falling
 	double burnt = 0;                                       // charred, 0 .. 1
 	double size = 1, gait = 0, scale = 1, fall = 0;
@@ -59,6 +61,11 @@ struct Person {
 // At Christmas two in a hundred on foot (or on a scooter) are dressed up as Santa Claus.
 inline bool christmas = false;
 inline bool santa(const Person &p) { return christmas && p.id >= 0 && (!p.ride || p.ride == 3) && (uint32_t(p.id + 7) * 2654435761u >> 9) % 50 == 0; }
+
+// Half of the passers-by are women. What the scripts bring along: by id too, except for the player.
+inline bool woman(const Person &p) { return (p.id >= 0 || p.id < -6000) && !santa(p) && (uint32_t(p.id + 7) * 2654435761u >> 16) & 1; }
+// How fast the legs go round, radians per metre at size 1: long strides at a run.
+inline double stride_rate(double pace) { return 4.6 - 1.7 * pace; }
 
 // Rental e-scooters come in a few colours.
 inline uint32_t scooter_colour(int id) { static const uint32_t C[] = { 0x9be022, 0x19c7c1, 0xff5a1f }; return C[uint32_t(id) % 3]; }

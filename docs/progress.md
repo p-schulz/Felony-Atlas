@@ -562,6 +562,21 @@ It takes as long as it takes: no frame is dropped. The result is `build/trailer.
 - **Flashing lights off**: sirens shine steadily, no muzzle flash, dim explosions, slow blinking on the map. This lowers the risk, it is not a medical promise. Shaking camera has its own switch.
 - **Graphics page** with LOW to ULTRA. Rain and snow are in none of the sets.
 
+## People, third version
+
+- **One skin instead of 16 parts.** `tools/build-people.py` shapes a body by smooth unions of solids (a distance field) and meshes it, three times: 18,000, 6,200 and 2,800 triangles.
+  `OsmAgentView` writes 22 bones per person into a float texture, `shaders/person.gdshaderinc` bends the skin. One draw call per level of detail; the finest up to 11 m (5 m on phones), the middle up to 44 m.
+- **Build**: fat, muscles, shoulders, men and women. Women's faces have a smaller chin and jaw and softer cheekbones. All of it in the vertex shader, from one mesh.
+- **Faces**: 16 painted ones (`tools/paint-people.py`), 1536 px in all: lids, lashes, brows hair by hair, stubble, freckles, wrinkles, make-up. The iris is drawn in the shader, so people look around and blink.
+- **Clothes**: 8 tops, 4 trousers, 4 sleeves with seams, folds, zips, buttons, knitting; skirts, coats, shorts, collars, hoods, backpacks; 7 hair cuts, beards, 5 kinds of hats; woollen hats when snow lies. Patterns still come from the shader.
+- **Walking**: heel first, the foot stays where it is while the body passes over it, then rolls over the toes. Strides are longer at a run. Everyone swings their arms and stoops a little differently.
+  Between two steps of the simulation (10 per second) the legs now move on as well.
+- **Weight**: people lean into a start, a stop and a bend; knees give after a jump.
+- **Hands**: fingers that close. Punches left and right, a bat held on the shoulder and swung with both hands, throwing, recoil. Weapons sit in the fist the picture shows.
+- **Waiting**: pockets, a look at the watch, hands behind the back, scratching the head.
+- A library from before this version draws no people: rebuild it. `tests/shot.tscn scene=people` lines them up.
+- Not done: feet do not adapt to stairs and slopes.
+
 ## Not verified: needs a real machine
 
 Everything so far ran in a container without a graphics card. In this order:
