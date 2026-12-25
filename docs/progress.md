@@ -584,7 +584,6 @@ Everything so far ran in a container without a graphics card. In this order:
 
 ## Known gaps
 
-- With libraries from before this change (macOS until CI has built new ones) sirens flash even when flashing lights are off.
 - Limbs of ragdolls do not collide with each other or with other bodies.
 - No selection of a rectangle on a map; places are squares around a point.
 - Engines, voices and music are synthesised; no one with ears has judged the mix yet. Real recordings can replace any file (`docs/building.md`).
