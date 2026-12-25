@@ -269,7 +269,7 @@ func _graphics_rows() -> Array[Dictionary]:
 		_switch("SHOW FRAME RATE", "show_fps"),
 		_head("CITY"),
 		_choice("VIEW DISTANCE", "view", Settings.CHOICES.view.map(func(n: int) -> Array: return [n, "%d M" % roundi((4.5 if Settings.light else 9.0) * n)]), "HOW FAR AWAY STREETS ARE STILL THERE"),
-		_switch("SHADOWS", "shadows"), _choice("SHADOW DETAIL", "shadow_size", [[2048, "COARSE"], [4096, "FINE"], [8192, "FINEST"]]),
+		_switch("SHADOWS", "shadows"), _switch("SHADOWS OF TRAFFIC", "traffic_shadows", "OFF: ONLY YOUR OWN CAR CASTS A REAL ONE, THE OTHERS A SOFT SPOT. FASTER"), _choice("SHADOW DETAIL", "shadow_size", [[2048, "COARSE"], [4096, "FINE"], [8192, "FINEST"]]),
 		_choice("TEXTURES", "textures", [["fine", "FINE"], ["plain", "PLAIN"]], "FINE: RELIEF AND FULL SIZE, TAKES MORE GRAPHICS MEMORY")])
 	if plus: r.append_array([_choice("LAMPS", "lighting", [["full", "ALL REAL"], ["near", "NEAREST"]], "NEAREST: FASTER, LIGHT FURTHER AWAY IS PAINTED"), _switch("REFLECTIONS", "mirrors", "LAMPS AND SIGNS IN WET STREETS. DESKTOP ONLY"), _switch("SOFT CORNERS", "contact", "DARKER WHERE THINGS MEET. DESKTOP ONLY")])
 	r.append_array([_switch("GLOW", "glow", "BLOOM AND COLOUR GRADE"), _head("LOOK"), _choice("STYLE", "style", [["gritty", "GRITTY"], ["clean", "CLEAN"]], "GRITTY: DUST BY DAY, VIOLET NIGHTS. CLEAN: AS IT WAS"), _item("CONTRAST AND COLOUR", _go.bind("look"), "SUN AND SHADE, CONTRAST, SATURATION"),

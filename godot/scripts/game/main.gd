@@ -266,7 +266,7 @@ func start(options := {}) -> void:
 	if s.get_value("xmas") and world._tree_lights == null: world._build_tree_lights()
 	world.set_hour(world.preset_hour(s.get_value("time")))
 	Game.blood.visible = s.get_value("blood")
-	view.set_contact_shadow(0.42 if s.get_value("shadows") else 0.7)
+	view.set_casters(_casters())
 	# On the sidewalk closest to the middle, or to the player's own front door.
 	var home: Array = options.get("head", {}).get("home", [])
 	var mid := Vector2(home[0], home[1]) if home else Vector2.ZERO
@@ -549,7 +549,8 @@ func _setting_changed(key: String) -> void:
 	if not Game.running: return
 	var v: Variant = Settings.get_value(key)
 	match key:
-		"shadows": world.set_shadows(v); view.set_contact_shadow(0.42 if v else 0.7)
+		"shadows": world.set_shadows(v); view.set_casters(_casters())
+		"traffic_shadows": view.set_casters(_casters())
 		"retro": world.retro = v; world.apply_lighting(); _apply_screen()
 		"glow": world.glow = v; world.apply_lighting(); _apply_screen()
 		"mirrors": world.mirrors = v; world._key = ""; world.apply_lighting()
@@ -575,6 +576,7 @@ func _setting_changed(key: String) -> void:
 		"traffic_radius":
 			if Game.traffic and v == 0: Game.traffic.set_focus(0, 0, 0, 0); Game.traffic.reseed()
 			Bus.note.emit(tr("Traffic simulated %d m around you") % v if v else "Traffic simulated on the whole map")
+func _casters() -> int: return (2 if Settings.get_value("traffic_shadows") else 1) if Settings.get_value("shadows") else 0
 func _apply_screen() -> void:
 	var m: ShaderMaterial = screen.material
 	screen.visible = not world.semantic and (world.glow or world.retro or Settings.get_value("contrast") != 100 or Settings.get_value("brightness") != 100 or Settings.get_value("saturation") != 100)

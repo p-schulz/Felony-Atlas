@@ -51,12 +51,13 @@ func _ready() -> void:
 	var mesh := func(name: String) -> Mesh: return lib.get_item_mesh(lib.find_item_by_name(name))
 	var body := Materials.shader("person", { "people": people, "faces": _people("people_faces"), "tops": _people("people_tops"), "limbs": _people("people_limbs") })
 	for q: Array in [["person", "body"], ["person_mid", "body_mid"], ["person_far", "body_far"], ["skirt", "skirt"], ["coat", "coat"]]: _pool(q[0], mesh.call(q[1]), body)
+	get_node("person_far").layers = CityLights.AFAR
 	var stiff := func(rough: float, strands: float) -> ShaderMaterial: return Materials.shader("part", { "tint": Vector3.ONE, "rough": rough, "strands": strands })
 	var hair: ShaderMaterial = stiff.call(0.55, 1.0)
-	for n: String in ["crop", "parted", "long", "bob", "bun", "tail", "curls"]: _pool("hair_" + n, mesh.call("hair_" + n), hair)
-	_pool("beard", mesh.call("beard"), stiff.call(0.8, 1.0))
+	for n: String in ["crop", "parted", "long", "bob", "bun", "tail", "curls"]: _pool("hair_" + n, mesh.call("hair_" + n), hair, false)      # the head casts the shadow
+	_pool("beard", mesh.call("beard"), stiff.call(0.8, 1.0), false)
 	var felt: ShaderMaterial = stiff.call(0.9, -1.0)
-	for n: String in ["hat_beanie", "hat_cap", "hat_felt", "hat_peaked", "hood", "collar", "backpack"]: _pool(n, mesh.call(n), felt)
+	for n: String in ["hat_beanie", "hat_cap", "hat_felt", "hat_peaked", "hood", "collar", "backpack"]: _pool(n, mesh.call(n), felt, n in ["hat_felt", "hat_peaked", "backpack"])
 	_pool("helmet", mesh.call("helmet"), stiff.call(0.25, -1.0))
 	_pool("ball", _sphere(14, 10), part.call(Color.WHITE, 0.75))
 	_pool("bag", loft([[-0.5, 0.42, 0.42, 0.42, 1.0], [-0.42, 0.5, 0.5, 0.5, 0.9], [0.3, 0.48, 0.48, 0.48, 0.2], [0.44, 0.36, 0.42, 0.42, 0.05], [0.5, 0.2, 0.2, 0.3, 0.0]], [0, 0, 0], 1, 2, 0.3), part.call(Color.WHITE, 0.7))
@@ -96,6 +97,15 @@ func _pool(pool: String, mesh: Mesh, mat: Material, cast := true) -> void:
 	o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if cast else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(o)
 	view.attach(pool, mm)
+	if not cast or not view.has_method("set_casters") or not (pool in ["paint", "dark", "glass", "wheel", "alloy", "hoop"] or pool.begins_with("body_")): return
+	# The player's vehicle once more, seen by lights only: the others need not cast a shadow then.
+	var own: MultiMeshInstance3D = o.duplicate()
+	own.name = "cast_" + pool
+	own.multimesh = MultiMesh.new(); own.multimesh.transform_format = MultiMesh.TRANSFORM_3D; own.multimesh.mesh = mesh
+	own.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	add_child(own)
+	view.attach("cast_" + pool, own.multimesh)
+	_casts.append([o, own])
 func _light(pool: String, mesh: Mesh, tex: String, tint: Color, strength: float, lift: float, priority: int) -> void:
 	var m := Materials.shader("glow", { "map": Materials.texture(tex), "tint": Vector3(tint.r, tint.g, tint.b), "lift": lift })
 	m.render_priority = priority
@@ -111,8 +121,15 @@ func set_night(k: float) -> void:
 	# The gritty style exposes nights for longer: what shines by itself must not burn out.
 	var k2 := 0.45 if Settings.get_value("style") == "gritty" else 1.0
 	for n: String in _glow: _glow[n][0].set_shader_parameter("strength", minf(1.0, k * _glow[n][1]) * (1.0 if n == "beam" else k2))
-## How dark the soft shadow under vehicles is (lighter with real sun shadows).
-func set_contact_shadow(k: float) -> void: _shadow.set_shader_parameter("strength", k)
+## Whose shadows are real: no vehicle's (0), the player's (1) or all of them (2). The others keep the
+## soft one under them, darker where it is the only one.
+var _casts: Array[Array] = []      # vehicles, the player's once more
+func set_casters(n: int) -> void:
+	if not view.has_method("set_casters"): _shadow.set_shader_parameter("strength", 0.42 if n else 0.7); return
+	view.set_casters(n)
+	for q in _casts:
+		q[0].cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if n == 2 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		q[1].visible = n == 1
 
 # ---------- meshes ----------
 static func _turned(m: PrimitiveMesh, b: Basis, shift := Vector3.ZERO) -> ArrayMesh:

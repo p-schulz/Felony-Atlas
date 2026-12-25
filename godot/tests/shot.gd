@@ -19,6 +19,7 @@ func _ready() -> void:
 	if a.has("outline"): Settings.values.outline = true
 	Settings.values.style = a.get("style", "gritty"); Settings.values.contact = not a.has("nocontact"); Settings.values.mirrors = not a.has("nomirrors")
 	if a.has("noglow"): Settings.values.glow = false
+	if a.has("traffic_shadows"): Settings.values.traffic_shadows = true
 	if a.has("noshadow"): Settings.values.shadows = false
 	if a.has("touch"): Settings.touch = true
 	if a.has("size"): get_window().size = Vector2i(int(a.size.get_slice("x", 0)), int(a.size.get_slice("x", 1)))
@@ -276,6 +277,19 @@ func _ready() -> void:
 	if stage in ["package", "skull"]:
 		var q: Vector3 = (Game.finds.packages if stage == "package" else Game.finds.skulls)[int(a.get("n", "0"))]
 		p.stand(q.x + 1.6, q.y, q.z, PI)
+	if stage == "busy":          # in a car in the busiest street
+		var all: PackedVector2Array = []
+		var dots: Variant = Game.traffic.dots(p.x, p.y, 600.0, false)
+		for d: Variant in dots: all.append(Vector2(d.x, d.y))
+		var best := Vector2(p.x, p.y)
+		var many := 0
+		for q in all:
+			var n2 := 0
+			for r in all: n2 += 1 if r.distance_squared_to(q) < 1600.0 else 0
+			if n2 > many: many = n2; best = q
+		var l := Game.jobs.near_lane(best.x, best.y, 12.0)
+		print("frame busy ", many, " of ", all.size(), " ", best)
+		p.enter(Game.new_car("car", l.x + sin(l.yaw) * 3.4, l.y - cos(l.yaw) * 3.4, l.h, l.yaw, 0xb3202a, -90))
 	var keys := Intent.new()
 	keys.up = a.has("drive"); keys.left = a.get("drive", "") == "left"
 	# sign=4: in front of the first sign of that style (ShopSigns: 4 down the front, 5 canopy, 6 roof); nth=2 the third.
@@ -413,6 +427,13 @@ func _save(out: String) -> void:
 	for i in (1 if _row else 4): await RenderingServer.frame_post_draw
 	var t := Time.get_ticks_usec()
 	for i in (1 if _row else 3): await RenderingServer.frame_post_draw
+	var vp := get_viewport().get_viewport_rid()
+	if Game.view:
+		var ly: PackedFloat32Array = Game.view.lights()
+		var tl := Time.get_ticks_usec()
+		for i in 20: Game.world.lights.show_vehicles(ly)
+		print("frame lights of vehicles ", ly.size() / 8.0, " in ", (Time.get_ticks_usec() - tl) / 20, " us")
+	print("frame parts: seen ", RenderingServer.viewport_get_render_info(vp, 0, 1) / 1000, " k in ", RenderingServer.viewport_get_render_info(vp, 0, 2), " calls, shadows ", RenderingServer.viewport_get_render_info(vp, 1, 1) / 1000, " k in ", RenderingServer.viewport_get_render_info(vp, 1, 2))
 	print("frame %.0f ms, %d draw calls, %d k triangles" % [(Time.get_ticks_usec() - t) / 3000.0, Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME) / 1000])
 	get_viewport().get_texture().get_image().save_png(out)
 	get_tree().quit()

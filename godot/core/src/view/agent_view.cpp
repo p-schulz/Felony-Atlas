@@ -60,7 +60,7 @@ const char *const AgentView::POOL_NAMES[POOLS] = { "paint", "glass", "dark", "wh
 	"hair_crop", "hair_parted", "hair_long", "hair_bob", "hair_bun", "hair_tail", "hair_curls", "beard", "hat_beanie", "hat_cap", "hat_felt", "hat_peaked", "helmet", "hood", "collar", "backpack", "ball", "bag", "umbrella", "lamp",
 	"beam", "glare", "glow", "shadow", "sig_pole", "sig_head" };
 
-void AgentView::begin() { for (int p = 0; p < P_SIG_POLE; p++) pools[p].data.clear(); rows.clear(); lit.clear(); lights.clear(); frame++; }
+void AgentView::begin() { for (int p = 0; p < P_SIG_POLE; p++) pools[p].data.clear(); for (Buffer &b : cast) b.data.clear(); casting = false; rows.clear(); lit.clear(); lights.clear(); frame++; }
 // How a vehicle moves, told by where it is: wheels turn and steer, the body dips under the brakes and
 // leans out of the curve on its springs.
 const AgentView::Motion &AgentView::follow(const Body &v, double x, double y, double yaw, double base) {
@@ -141,9 +141,11 @@ void AgentView::push(Pool p, const Mat34 &m, const float *c, float a, const floa
 	for (int i = 0; i < 12; i++) o[i] = m.m[i];
 	o[12] = c[0]; o[13] = c[1]; o[14] = c[2]; o[15] = a;
 	for (int i = 0; i < 4; i++) o[16 + i] = custom ? custom[i] : 0;
+	if (casting && int(p) < CASTERS) { auto &c2 = cast[p].data; const size_t e = c2.size(); c2.resize(e + STRIDE); std::copy_n(&d[at], size_t(STRIDE), &c2[e]); }
 }
 
 void AgentView::vehicle(const Body &body, double alpha) {
+	casting = casters == 1 && &body == own;
 	if (body.type == VType::Trailer || body.type == VType::Caravan) return;      // scripts/game/trailers.gd
 	const bool sleigh = body.type == VType::Heli && body.service == 9;          // scripts/game/magic.gd
 	if ((body.type == VType::Heli && !sleigh) || !near(body.x, body.y, body.L)) return;      // helicopters: scripts/game/helis.gd
@@ -243,7 +245,7 @@ void AgentView::vehicle(const Body &body, double alpha) {
 	const float L = float(v.L), W = float(v.W);
 	Mat34 sm = mul(base, box_at(0, 0.08f, 0, L + 1.1f, 1, W + 1.1f));
 	sm.m[3] += SHADOW_SHIFT; sm.m[11] += SHADOW_SHIFT;
-	push(P_SHADOW, sm, white.c);
+	push(P_SHADOW, sm, white.c, casters + (&body == own) >= 2 && casters ? 0.6f : 1.f);      // darker where there is no other
 	const float hw = slim ? 0.f : W / 2 - 0.3f;
 	auto light = [&](Pool p, float x, float y, float z, float sx, float sz, float r, float g, float b) { const float c[3] = { r, g, b }; push(p, mul(base, box_at(x, y, z, sx, 1, sz)), c); };
 	Lit l{};
@@ -311,6 +313,7 @@ void AgentView::mounted(const Person &p, const Mat34 &base, double k) {
 	dress(r, at, sole, o, false, q);
 }
 void AgentView::person(const Person &p, double alpha, double ox, double oy) {
+	casting = false;
 	if (!near(p.x, p.y, 0)) return;
 	if (p.ride == 3) {
 		Body b;

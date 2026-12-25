@@ -39,6 +39,7 @@ var values := {
 	"glow": not touch,
 	"classic": true,
 	"shadows": not light,
+	"traffic_shadows": false,                       # false: of all vehicles only the player's casts one
 	"brightness": LOOK.brightness,
 	"contrast": LOOK.contrast,                                # percent, of the finished picture
 	"saturation": LOOK.saturation,

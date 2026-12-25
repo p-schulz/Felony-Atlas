@@ -11,6 +11,7 @@ const AMBER := Color("ffb055")     # lamps of the gritty style
 const HEAD := Color("ffe9c0")
 const SHADOWS := 4                 # lamps next to the player that cast shadows
 const NEAR_LAMPS := 4
+const AFAR := 2                    # layer of what is too far from the camera for the shadows of lamps
 
 var full := false
 var shadows := false
@@ -44,7 +45,7 @@ func setup(lamps: PackedFloat32Array, everything: bool) -> void:
 		l.light_color = LAMP; l.spot_angle = 69.0; l.spot_angle_attenuation = 0.7; l.spot_attenuation = 0.9
 		_shape(l)
 		l.rotation.x = -PI / 2; l.visible = false; l.light_specular = 1.0
-		l.shadow_bias = 0.06; l.shadow_blur = 1.5
+		l.shadow_bias = 0.06; l.shadow_blur = 1.5; l.shadow_caster_mask = 0xffffffff & ~AFAR
 		if full:
 			l.distance_fade_enabled = true; l.distance_fade_begin = 260.0; l.distance_fade_length = 60.0
 			_place(l, i)
@@ -223,7 +224,7 @@ func _sweep(i: int) -> SpotLight3D:
 func _head(i: int) -> SpotLight3D:
 	if i == _heads.size():
 		var l := SpotLight3D.new()
-		l.light_color = HEAD; l.spot_attenuation = 0.7; l.spot_angle_attenuation = 1.3; l.light_specular = 0.015; l.shadow_bias = 0.05
+		l.light_color = HEAD; l.spot_attenuation = 0.7; l.spot_angle_attenuation = 1.3; l.light_specular = 0.015; l.shadow_bias = 0.05; l.shadow_caster_mask = 0xffffffff & ~AFAR
 		_heads.append(l); add_child(l)
 	_heads[i].visible = true
 	return _heads[i]

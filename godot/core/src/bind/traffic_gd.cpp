@@ -243,28 +243,32 @@ void OsmTraffic::_bind_methods() {
 PackedStringArray OsmAgentView::pool_names() { PackedStringArray a; for (const char *n : AgentView::POOL_NAMES) a.push_back(n); return a; }
 void OsmAgentView::attach(const String &pool, const Ref<MultiMesh> &mm) {
 	for (int p = 0; p < AgentView::POOLS; p++) if (pool == AgentView::POOL_NAMES[p]) { mesh[p] = mm; cap[p] = 0; return; }
+	for (int p = 0; p < AgentView::CASTERS; p++) if (pool == String("cast_") + AgentView::POOL_NAMES[p]) { cast[p] = mm; cast_cap[p] = 0; return; }
 	ERR_FAIL_MSG("No such pool: " + pool);
 }
 int OsmAgentView::count(const String &pool) const { for (int p = 0; p < AgentView::POOLS; p++) if (pool == AgentView::POOL_NAMES[p]) return v.pools[p].count(); return 0; }
 void OsmAgentView::upload(int p) {
-	if (mesh[p].is_null()) return;
-	const auto &d = v.pools[p].data;
-	const int n = v.pools[p].count();
-	if (n > cap[p]) {
-		cap[p] = std::max(64, std::max(n, cap[p] * 2));
-		mesh[p]->set_instance_count(0);
-		mesh[p]->set_transform_format(MultiMesh::TRANSFORM_3D);
-		mesh[p]->set_use_colors(true);
-		mesh[p]->set_use_custom_data(true);
-		mesh[p]->set_instance_count(cap[p]);
+	give(v.pools[p], mesh[p], cap[p]);
+	if (p < AgentView::CASTERS) give(v.cast[p], cast[p], cast_cap[p]);
+}
+void OsmAgentView::give(const AgentView::Buffer &from, const Ref<MultiMesh> &to, int &room) {
+	if (to.is_null()) return;
+	const int n = from.count();
+	if (n > room) {
+		room = std::max(16, std::max(n, room * 2));
+		to->set_instance_count(0);
+		to->set_transform_format(MultiMesh::TRANSFORM_3D);
+		to->set_use_colors(true);
+		to->set_use_custom_data(true);
+		to->set_instance_count(room);
 	}
-	mesh[p]->set_visible_instance_count(n);
+	to->set_visible_instance_count(n);
 	if (!n) return;
 	PackedFloat32Array b;
-	b.resize(int64_t(cap[p]) * AgentView::STRIDE);
-	std::memcpy(b.ptrw(), d.data(), d.size() * 4);
-	std::memset(b.ptrw() + d.size(), 0, (size_t(b.size()) - d.size()) * 4);
-	mesh[p]->set_buffer(b);
+	b.resize(int64_t(room) * AgentView::STRIDE);
+	std::memcpy(b.ptrw(), from.data.data(), from.data.size() * 4);
+	std::memset(b.ptrw() + from.data.size(), 0, (size_t(b.size()) - from.data.size()) * 4);
+	to->set_buffer(b);
 }
 void OsmAgentView::upload_people() {
 	if (people.is_null()) return;
@@ -369,6 +373,7 @@ void OsmAgentView::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("grip"), &OsmAgentView::grip);
 	ClassDB::bind_method(D_METHOD("set_rain", "rain"), &OsmAgentView::set_rain);
 	ClassDB::bind_method(D_METHOD("set_size", "size"), &OsmAgentView::set_size);
+	ClassDB::bind_method(D_METHOD("set_casters", "n"), &OsmAgentView::set_casters);
 	ClassDB::bind_method(D_METHOD("set_steady", "on"), &OsmAgentView::set_steady);
 	ClassDB::bind_method(D_METHOD("set_jacket", "rgb"), &OsmAgentView::set_jacket);
 	ClassDB::bind_method(D_METHOD("build_signals", "map"), &OsmAgentView::build_signals);

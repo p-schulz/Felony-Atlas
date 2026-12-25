@@ -20,6 +20,10 @@ public:
 	static const int STRIDE = 20;
 	struct Buffer { std::vector<float> data; int count() const { return int(data.size() / STRIDE); } };
 	Buffer pools[POOLS];
+	// The player's vehicle once more, for its shadow alone, when no other vehicle casts one.
+	static const int CASTERS = P_BODY + MODEL_COUNT;
+	Buffer cast[CASTERS];
+	int casters = 2;                            // vehicles that throw shadows: 0 none, 1 the player's, 2 all
 
 	double cull_x = 0, cull_y = 0, cull_r = 0;  // r 0: draw everything
 	double night = 0, time = 0, rain = 0;
@@ -71,6 +75,7 @@ private:
 	const Motion &follow(const Body &v, double x, double y, double yaw, double base);
 	void blend(const Person &p, double x, double y, double yaw, Skeleton &s);
 	std::vector<VehiclePart> parts;
+	bool casting = false;                       // what comes next goes to `cast` too
 	void mounted(const Person &p, const Mat34 &base, double k);
 	void dress(const Person &p, const V3 *at, const V3 *sole, const V3 &foot, bool umbrella, const Skeleton &q);
 	bool near(double x, double y, double pad) const;

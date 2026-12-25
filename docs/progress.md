@@ -605,6 +605,13 @@ It takes as long as it takes: no frame is dropped. The result is `build/trailer.
 - While the player is below, nothing of the city is drawn.
 - The plan is made and built on a thread while the map loads (1.5 s for central Stuttgart, 10 stations).
 
+## Shadows of other cars
+
+- Of all vehicles only the player's casts a real shadow now; the others keep the soft one under them, darker than before. **Options > Graphics > Shadows of traffic** brings them back; the set "ultra" has it on.
+- Headlights of other cars never cast shadows. 48 of their lights cost 0.1 ms a frame on the processor.
+- The larger part were people: their pools span the city, so each lamp with shadows drew everybody. Lamps now leave out who is far away, and hair, beards and collars cast nothing.
+- Triangles in shadow passes, busiest street of Stuttgart: by day 1257 k -> 857 k, at night 1673 k -> 982 k. Measured without a graphics card, so not in frames per second.
+
 ## Not verified: needs a real machine
 
 Everything so far ran in a container without a graphics card. In this order:

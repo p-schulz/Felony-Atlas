@@ -3,10 +3,10 @@ class_name Graphics
 ## shadow maps. And sets of settings that go together (PRESETS); rain and snow are in none of them.
 
 const PRESETS := {
-	"low": { "shadows": false, "mirrors": false, "contact": false, "glow": false, "textures": "plain", "lighting": "near", "msaa": 0, "scale3d": 75, "view": 50, "shadow_size": 2048 },
-	"medium": { "shadows": true, "mirrors": false, "contact": false, "glow": true, "textures": "plain", "lighting": "near", "msaa": 1, "scale3d": 100, "view": 75, "shadow_size": 2048 },
-	"high": { "shadows": true, "mirrors": true, "contact": true, "glow": true, "textures": "fine", "lighting": "full", "msaa": 2, "scale3d": 100, "view": 100, "shadow_size": 4096 },
-	"ultra": { "shadows": true, "mirrors": true, "contact": true, "glow": true, "textures": "fine", "lighting": "full", "msaa": 3, "scale3d": 100, "view": 150, "shadow_size": 8192 } }
+	"low": { "shadows": false, "traffic_shadows": false, "mirrors": false, "contact": false, "glow": false, "textures": "plain", "lighting": "near", "msaa": 0, "scale3d": 75, "view": 50, "shadow_size": 2048 },
+	"medium": { "shadows": true, "traffic_shadows": false, "mirrors": false, "contact": false, "glow": true, "textures": "plain", "lighting": "near", "msaa": 1, "scale3d": 100, "view": 75, "shadow_size": 2048 },
+	"high": { "shadows": true, "traffic_shadows": false, "mirrors": true, "contact": true, "glow": true, "textures": "fine", "lighting": "full", "msaa": 2, "scale3d": 100, "view": 100, "shadow_size": 4096 },
+	"ultra": { "shadows": true, "traffic_shadows": true, "mirrors": true, "contact": true, "glow": true, "textures": "fine", "lighting": "full", "msaa": 3, "scale3d": 100, "view": 150, "shadow_size": 8192 } }
 const KEYS: Array[String] = ["vsync", "fps", "scale3d", "msaa", "shadow_size", "fullscreen"]
 
 ## The set in use, "" for a mixture of one's own.

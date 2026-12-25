@@ -82,6 +82,7 @@ public:
 	godot::Array grip() const { godot::Array a; for (const V3 &q : v.grip) a.push_back(godot::Vector3(float(q.x), float(q.z), float(-q.y))); return a; }
 	void set_rain(double k) { v.rain = k; }
 	void set_size(double k) { v.size = k > 0 ? k : 1; }
+	void set_casters(int n) { v.casters = n; }       // whose shadows: 0 no vehicle's, 1 the player's, 2 all
 	void set_steady(bool on) { v.steady = on; }      // sirens shine, they do not flash
 	void set_jacket(int64_t rgb) { v.jacket = rgb; }
 	// 1 or 0: vehicles painted for the country; lamps of the police, of the others (0 red and blue, 1 blue,
@@ -107,6 +108,9 @@ protected:
 private:
 	godot::Ref<godot::MultiMesh> mesh[AgentView::POOLS];
 	int cap[AgentView::POOLS] = {};
+	godot::Ref<godot::MultiMesh> cast[AgentView::CASTERS];
+	int cast_cap[AgentView::CASTERS] = {};
+	static void give(const AgentView::Buffer &from, const godot::Ref<godot::MultiMesh> &to, int &room);
 	struct Limp { Person p; Ragdoll r; };
 	struct Shot { double t = 0; godot::Vector3 at; std::vector<Body> cars; std::vector<Person> people; std::vector<Limp> limp; };
 	std::deque<Shot> tape;
