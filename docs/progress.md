@@ -518,8 +518,9 @@ moves, words), black bars, a song. The camera, tile loading, traffic and lamps f
 - **Intro** (`intro.gd`, about 23 s): once, before the first day of a new world. Roofs, the street with the best view and
   the most traffic, the phone booth, the player with the name of the world, then up to the game's own camera. The places are
   looked for in whatever town it is; a street without a view is left out. Any key, click or tap skips. Options > Opening film.
-- **Trailer** (`showreel.gd`, 54 s): title menu > Trailer, desktop only, on the large Stuttgart map. Cut to the bars of the
-  game's techno song (128 bpm). Order, lengths and words are in `shots()`. Settings, achievements and worlds stay as they were.
+- **Trailer** (`showreel.gd`, 76 s): title menu > Trailer, desktop only, on the large Stuttgart map. Cut to the bars of the
+  game's techno song (128 bpm). Order, lengths and words are in `shots()`. The song is 54 s long: at the underground the cut jumps back to its
+  13th bar (`"song"` of a shot, in seconds), which gives a second breakdown (ragdolls) and a second drop (the tank). Settings, achievements and worlds stay as they were.
 
 To record the trailer, on any computer with Godot 4.8 (with ffmpeg it becomes an .mp4):
 
@@ -744,6 +745,10 @@ It takes as long as it takes: no frame is dropped. The result is `build/trailer.
   pieces of jewellery each into `Goods`, heat from 2.4 up to 4.4. The third one may be too much for the clerk (`Holdup.luck`). At night
   one breaks in: nobody there, alarm at once. After it the shop is shut like after a robbery. Traders buy jewellery and never sell it.
 - `maps/musterstadt.fmap` comes from `tools/make-tutorial-map.mjs` (writes OSM data) and `bake-map.mjs`; the commands are at its head.
+  The centre is a grid with a lane through every block; `row` deals out single houses of uneven width, and `LOOKS` their kinds.
+  A front comes from the kind of house, its storeys and a hash of its number, so the script picks numbers that give the front
+  wanted (never the same twice in a row). `building:colour` is not read; only colour names like `red` give the ridged red roofs.
+  Shops tagged on a building open towards the next road, shops as points towards the wall nearest to them (the jewellers).
   To change the town, change the script. Title screen > Tutorial town goes on with the world there or makes one.
 - Missions with `"map": "musterstadt"` exist only there, steps with `"spot": [x, y]` name a point of the map. Five of them stand between
   Rosa's lessons: underground, motorway, harbour, jeweller, helicopter. New for steps of the type `do`: `below`, `metro`, `boat`, `fly`,

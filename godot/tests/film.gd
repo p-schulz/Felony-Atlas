@@ -1,6 +1,6 @@
 extends Node
 ## Stills from the films: godot --path . res://tests/film.tscn -- film=intro|trailer map=stuttgart every=1.5
-## out=/tmp/f size=960x540 from=0 to=99 fps=24, shot=3 for one alone. One picture every so many seconds, named after the time.
+## out=/tmp/f size=960x540 from=0 to=99 fps=24, shot=3 for one alone. sound=1 with --write-movie x.avi --fixed-fps 24: the sound, nothing drawn. One picture every so many seconds, named after the time.
 
 func _ready() -> void:
 	Settings.volatile = true
@@ -26,7 +26,8 @@ func _ready() -> void:
 	var shots := Showreel.shots() if trailer else Intro.shots()
 	if a.has("shot"): shots = shots.slice(int(a.shot), int(a.shot) + 1)
 	main.film.title = trailer
-	main.film.play(shots)
+	main.film.play(shots, Showreel.SONG if a.has("sound") else "", -2.0)
+	if a.has("sound"): print("frame: begins at %d" % Engine.get_process_frames())
 	var step := 1.0 / float(a.get("fps", "24"))
 	var next := float(a.get("from", "0"))
 	var every := float(a.get("every", "1.5"))
@@ -37,8 +38,8 @@ func _ready() -> void:
 		if not Cinema.on: break
 		main.advance(step * main.film.pace, main.film.keys)
 		time += step
-		if int(time / step) % 12 == 0: await get_tree().process_frame
-		if time < next or DisplayServer.get_name() == "headless": continue
+		if a.has("sound") or int(time / step) % 12 == 0: await get_tree().process_frame
+		if a.has("sound") or time < next or DisplayServer.get_name() == "headless": continue
 		next += every
 		RenderingServer.render_loop_enabled = true
 		for i in 2: await RenderingServer.frame_post_draw
