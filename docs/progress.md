@@ -645,6 +645,11 @@ It takes as long as it takes: no frame is dropped. The result is `build/trailer.
 - Close to a target the marker is a slim ring, indoors always.
 - Bodyguards are the same as in other missions. The target carries nothing and never shoots back.
 
+## Buttons for values in the menus
+
+- Every value has a button back and one on, always in the same place and as tall as the row; larger on touch screens. Before, the arrows showed on the chosen row only, and a click on the left one went forward.
+- Held down, a button goes on by itself. Gauges fill the space between the buttons and can be pulled.
+
 ## Not verified: needs a real machine
 
 Everything so far ran in a container without a graphics card. In this order:

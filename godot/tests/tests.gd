@@ -2220,6 +2220,35 @@ func t_look() -> void:
 	m._rows[1].set.call(1.0); m._build(); m._sel = 1; m._shift(1)
 	m._rows[2].set.call(0.0)
 	ok(Settings.values.contrast == 160 and main.screen.material.get_shader_parameter("contrast") == 1.6 and main.screen.material.get_shader_parameter("saturation") == 0.0, "to the ends, not round", Settings.values.contrast)
+	# The buttons beside a value, with the mouse or a finger.
+	var send := func(at: Vector2, down: bool, moved := false) -> void:
+		var e: InputEventMouse = InputEventMouseMotion.new() if moved else InputEventMouseButton.new()
+		e.position = at * m._u
+		if moved: e.button_mask = MOUSE_BUTTON_MASK_LEFT
+		else: e.button_index = MOUSE_BUTTON_LEFT; e.pressed = down
+		m._gui_input(e)
+	var knob := func(i: int, part: int) -> Vector2: return m._knob(part, m._tops[i] - m._scroll, m._tall(m._rows[i])).get_center()
+	var click := func(at: Vector2) -> void: send.call(at, true); send.call(at, false)
+	m._reset_look()
+	for hand: bool in [false, true]:
+		Settings.touch = hand; m._layout()
+		click.call(knob.call(0, -1)); var less: int = Settings.values.shade
+		click.call(knob.call(0, 1)); click.call(knob.call(0, 1))
+		ok(less == Settings.LOOK.shade - 10 and Settings.values.shade == less + 20, "back is back, on is on", [hand, less, Settings.values.shade])
+		send.call(knob.call(0, 0), true); send.call(knob.call(0, 0) + Vector2(500, 0), true, true); send.call(knob.call(0, 0) + Vector2(500, 0), false)
+		ok(Settings.values.shade == Settings.RANGES.shade[1], "a gauge can be pulled", Settings.values.shade)
+		send.call(knob.call(0, -1), true)
+		for i in 12: m._process(0.1)
+		send.call(knob.call(0, -1), false)
+		ok(Settings.values.shade <= Settings.RANGES.shade[1] - 40, "held down it goes on", Settings.values.shade)
+		m._reset_look()
+	m._go("game"); m._layout()
+	var at := m._rows.find_custom(func(q: Dictionary) -> bool: return q.label == tr("WEATHER"))
+	var sky: String = Settings.values.weather
+	click.call(knob.call(at, 1)); var other: String = Settings.values.weather
+	click.call(knob.call(at, -1))
+	ok(other != sky and Settings.values.weather == sky, "one on, one back", [sky, other, Settings.values.weather])
+	m._go_back(); Settings.touch = false; m._layout()
 	m._reset_look()
 	ok(Settings.values.shade == Settings.LOOK.shade and Settings.values.saturation == 100 and absf(Game.world.sun.light_energy - sun) < 0.001, "and back")
 	m._resume()
