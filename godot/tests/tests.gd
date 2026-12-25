@@ -311,6 +311,7 @@ func t_medics() -> void:
 	var team := m.teams[0]
 	var van := team.van.car
 	var seen := {}
+	var lost := 0
 	# All their time limits together: in a traffic jam the way out alone may take the full 90 s.
 	for i in 200:
 		run(1.0); k.health = 100.0
@@ -320,9 +321,15 @@ func t_medics() -> void:
 			# Another death right after they arrived. Only this one calls: later accidents may rightly bring a team.
 			fell.call(); Medics.chance = 0.0
 			ok(not m._calls.is_empty() and m.quiet_until > Game.now + Medics.WAIT, "the next death falls into the quiet time")
+		# A crash on the way there: nobody arrived, so the next death brings another one.
+		if m.teams.is_empty() and van.wreck and not seen.has("walk") and lost < 3:
+			lost += 1; seen.clear(); fell.call(); run(5.5)
+			if m.teams.is_empty(): break
+			team = m.teams[0]; van = team.van.car
+			continue
 		if m.teams.is_empty(): break
 	ok(seen.has("walk") and seen.has("help") and seen.has("carry") and seen.has("leave"), "they help and take the body along", seen.keys())
-	ok(m._next == 3, "nobody else is sent within half a minute", m._next)
+	ok(m._next == 3 + lost, "nobody else is sent within half a minute", m._next)
 	# Now and then the traffic makes a wreck of the ambulance; that ends their visit too.
 	ok(m.teams.is_empty() and (van.wreck or not Game.parked.has(van)) and k.others.all(func(u: Classic.Unit) -> bool: return u.side_of != "medic"), "and drive off", [team.phase, team.t, van.wreck])
 	Medics.chance = 0.0
