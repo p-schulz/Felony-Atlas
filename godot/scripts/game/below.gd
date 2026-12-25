@@ -541,6 +541,7 @@ func _board() -> bool:
 	if c == null: return false
 	if _stops.filter(func(s: float) -> bool: return s > _s + 1.0).is_empty(): Bus.note.emit("End of the line."); return true
 	p.enter(c); p.rides = -1; _halt = minf(_halt, 2.5)
+	Game.feats.note("metro")
 	Bus.note.emit("On board. Get off at any station.")
 	return true
 ## To the nearest platform.

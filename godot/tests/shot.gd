@@ -263,6 +263,7 @@ func _ready() -> void:
 		if a.has("guards"): Game.indoors.goal = { "id": fake.id, "guards": int(a.guards), "faction": "nightshift", "guns": ["pistol"] }
 		var tb := Time.get_ticks_msec()
 		print("frame inside ", Game.indoors.enter(fake), " ", Time.get_ticks_msec() - tb, " ms, rooms ", Game.indoors.house.rooms.size(), " doors ", Game.indoors.house.links.size(), " props ", Game.indoors.house.plan.props.keys())
+		if a.has("broken"): for w: Marks.Ware in Game.marks.cases.slice(0, 3): Game.marks.strike(w, 99.0)
 		if a.has("mid"): var q := Game.indoors.house.spot(int(a.mid)); p.stand(q.x, q.y, House.DEPTH, 0.0)
 	if stage == "houses":        # can every room be reached
 		Rooms.open()

@@ -11,7 +11,7 @@ const RANKS: Array[Array] = [["Cadet", 0, ""], ["Officer", 6, "Armed calls. The 
 const PULL := 24.0                 # m behind someone, siren on, before they notice
 const LOST := 260.0
 const STRIKES := 3
-const ROBBED: Array[String] = ["food", "medic", "clothes", "guns", "firm"]
+const ROBBED: Array[String] = ["food", "medic", "clothes", "guns", "firm", "jewel"]
 ## What a stopped driver says, what the officer sees, what would be right: fine, let, search or keys.
 const TALES: Array[Array] = [
 	["I was only going with the traffic.", "There is no traffic.", "fine"],

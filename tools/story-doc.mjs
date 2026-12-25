@@ -7,12 +7,12 @@ const face = k => `<img src="../godot/assets/faces/${k}.png" width="72" align="m
 const title = id => s.missions.find(m => m.id === id)?.title;
 const lines = (l, q = '') => (l ?? []).map(([w, t]) => `${q}> **${who(w)}:** ${t}  `).join('\n');
 const FLAG = { badge: 'took the deal with Brandt', clean: 'hung up on Brandt', brandt_done: '"Paid in Full" or "Internal Affairs"' };
-const WHAT = { go: 'Go', steal: 'Steal', deliver: 'Deliver', wreck: 'Destroy', chase: 'Chase', take_out: 'Fight', survive: 'Hold out', lose_heat: 'Escape', hold: 'Break in', do: 'Do', choice: 'Decide' };
+const WHAT = { go: 'Go', steal: 'Steal', deliver: 'Deliver', wreck: 'Destroy', chase: 'Chase', take_out: 'Fight', survive: 'Hold out', lose_heat: 'Escape', hold: 'Break in', do: 'Do', choice: 'Decide', smash: 'Smash' };
 const rep = r => Object.entries(r ?? {}).map(([f, n]) => `${s.factions[f].name} ${n > 0 ? '+' : ''}${n}`).join(', ');
 const gate = m => [...Object.entries(m.min ?? {}).map(([f, n]) => `${s.factions[f].name} at ${n} or more`), ...Object.entries(m.max ?? {}).map(([f, n]) => `${s.factions[f].name} at ${n} or less`)].join(', ');
 const KEY = { use: 'E', fire: 'the left mouse button', map: 'M', work: 'Caps Lock', arms: 'the middle mouse button', walk: 'W, A, S and D', run: 'Shift', jump: 'Space' };
 const steps = (list, p = '') => list.map((q, i) => {
-  const extra = [q.n && `${q.n} opponents`, q.secs && `${q.secs} s`, q.pace && 'against the clock', q.heat && `heat ${Math.floor(q.heat)}`, q.min && `heat ${Math.floor(q.min)}`, q.guards && `${q.guards} guards`].filter(Boolean).join(', ');
+  const extra = [q.n && ['take_out', 'survive'].includes(q.type) && `${q.n} opponents`, q.secs && `${q.secs} s`, q.pace && 'against the clock', q.heat && `heat ${Math.floor(q.heat)}`, q.min && `heat ${Math.floor(q.min)}`, q.guards && `${q.guards} guards`].filter(Boolean).join(', ');
   let o = `${p}${i + 1}. **${WHAT[q.type]}:** ${q.label ?? q.text}${extra ? ` (${extra})` : ''}\n`;
   for (const l of [q.say, q.done]) if (l) o += '\n' + lines(l, p + '   ') + '\n\n';
   for (const c of q.options ?? []) o += `\n${p}   **"${c.text}"** (${rep(c.rep)})\n\n${lines(c.say, p + '   ')}\n\n${steps(c.steps, p + '   ')}\n${lines(c.outro, p + '   ')}\n`;
@@ -27,7 +27,7 @@ s.acts.forEach((a, i) => {
   o += `\n## Act ${i + 1}: ${a}\n`;
   for (const m of s.missions.filter(m => m.act === i + 1)) {
     const needs = m.needs.map(n => title(n) ? `"${title(n)}"` : FLAG[n] ?? n).join(', ');
-    o += `\n### ${m.title}${m.lesson ? ' (lesson)' : m.optional ? ' (optional)' : ''}\n\n${m.summary}\n\nFrom ${who(m.giver)}. ${needs ? `After: ${needs}. ` : ''}${gate(m) ? `Standing: ${gate(m)}. ` : ''}Pays $${m.reward}. ${rep(m.rep) || (m.lesson ? 'No standing' : 'Standing depends on the decision')}.${m.give ? ` Also: ${Object.keys(m.give).join(', ')}.` : ''}\n\n${lines(m.intro)}\n\n${steps(m.steps)}\n${m.outro ? 'Done:\n\n' + lines(m.outro) + '\n\n' : ''}Failed:\n\n${lines(m.gripe)}\n`;
+    o += `\n### ${m.title}${m.map ? ' (lesson, only in the tutorial town)' : m.lesson ? ' (lesson)' : m.optional ? ' (optional)' : ''}\n\n${m.summary}\n\nFrom ${who(m.giver)}. ${needs ? `After: ${needs}. ` : ''}${gate(m) ? `Standing: ${gate(m)}. ` : ''}Pays $${m.reward}. ${rep(m.rep) || (m.lesson ? 'No standing' : 'Standing depends on the decision')}.${m.give ? ` Also: ${Object.keys(m.give).join(', ')}.` : ''}\n\n${lines(m.intro)}\n\n${steps(m.steps)}\n${m.outro ? 'Done:\n\n' + lines(m.outro) + '\n\n' : ''}Failed:\n\n${lines(m.gripe)}\n`;
   }
 });
 o += `\n## Endings\n\n- **Published.** The city gets its streets back; Mira's name is in print; Rosa's street is misspelled for good.\n- **Kept.** More money, colder voices on the phone. Mika is the new Surveyor.\n`;

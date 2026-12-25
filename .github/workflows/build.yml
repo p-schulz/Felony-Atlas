@@ -68,7 +68,7 @@ jobs:
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;$NDK" > /dev/null
           echo "MORE=ndk_version=$NDK" >> "$GITHUB_ENV"
       - uses: actions/cache@v4
-        with: { path: .scons_cache, key: 'scons-${{ matrix.name }}-${{ hashFiles(''godot/core/**'') }}', restore-keys: 'scons-${{ matrix.name }}-' }
+        with: { path: .scons_cache, key: 'scons-${{ matrix.name }}-${{ hashFiles(''godot/core/src/**'', ''godot/core/SConstruct'', ''godot/core/build_profile.json'') }}', restore-keys: 'scons-${{ matrix.name }}-' }
       - name: Build
         env: { SCONS_CACHE: '${{ github.workspace }}/.scons_cache' }
         working-directory: godot/core

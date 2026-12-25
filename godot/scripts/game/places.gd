@@ -12,6 +12,7 @@ const KINDS := {
 	"food": { "name": "Food", "color": 0xffc23a, "n": [1, 60], "gap": 25.0, "signs": ["FOOD", "PIZZA", "BURGER", "KEBAB", "NOODLES", "CHICKEN", "SUSHI", "CAFE", "BAKERY", "MEAT", "ICE", "MARKET", "24/7", "KIOSK"] },
 	"medic": { "name": "Pharmacy", "color": 0x3aff8a, "n": [1, 12], "gap": 60.0, "signs": ["+"] },
 	"clothes": { "name": "Clothes", "color": 0xd07aff, "n": [1, 12], "gap": 80.0, "signs": ["FASHION", "SHOES"] },
+	"jewel": { "name": "Jeweller", "color": 0x8fe8ff, "n": [1, 6], "gap": 18.0, "signs": ["GOLD"], "wall": true },
 	"house": { "name": "Safe house", "color": 0x8ef0a0, "n": [3, 6], "gap": 120.0, "signs": ["ROOMS", "HOSTEL", "MOTEL", "HOTEL"] },
 	"firm": { "name": "Business", "color": 0xffe08a, "n": [3, 6], "gap": 120.0, "signs": ["CLUB", "BAR", "CINEMA", "CASINO", "GYM", "PUB", "LAUNDRY", "THEATRE", "HAIR", "TATTOO"] },
 	"station": { "name": "Police station", "color": 0x5a8cff, "n": [1, 3], "gap": 150.0, "signs": [], "real": ["police"] },
@@ -26,7 +27,7 @@ const KINDS := {
 	"buyer": { "name": "Car buyer", "color": 0x35c4b4, "drive": true, "n": [1, 1], "gap": 200.0, "signs": [] },
 }
 const FIRMS: Array[String] = ["firm", "office", "depot"]           # what one can buy to earn from it
-const TIMED: Array[String] = ["food", "medic", "clothes"]          # keep hours; gun shops do not
+const TIMED: Array[String] = ["food", "medic", "clothes", "jewel"]          # keep hours; gun shops do not
 const REACH := 1.9
 const RING := 4.0                  # m around the middle of a place for vehicles
 const SPACES := 4                  # vehicles kept in garages
@@ -288,6 +289,7 @@ func counter(q: Dictionary) -> void:
 		"food": _ask(title(q), ([[tr("Snack") + " · " + price(10), func() -> void: _eat(10, 25.0)], [tr("Meal") + " · " + price(30), func() -> void: _eat(30, 70.0)]] as Array[Array]) + _paper() + _robbery(q), tr("Health") + " %d %%" % roundi(Game.classic.health))
 		"medic": _ask(title(q), ([[tr("Patch me up") + " · " + price(80), func() -> void: _eat(80, 100.0)]] as Array[Array]) + _robbery(q), tr("Health") + " %d %%" % roundi(Game.classic.health))
 		"clothes": _clothes(q)
+		"jewel": _ask(title(q), _robbery(q), tr("The clerk looks at your shoes, then at your hands, then at the button under the counter."))
 		"house": _house(q)
 		"race": Game.race.offer(q)
 		"firm", "office", "depot": Game.trade.firm(q)
@@ -308,7 +310,9 @@ func _paper() -> Array[Array]:
 	return [[tr("Newspaper") + " · " + price(1), func() -> void: if pay(1): Game.main.read_paper()]]
 func _shut(q: Dictionary) -> void:
 	var o: Array[Array] = []
-	if Game.classic.on and (Game.jobs.state != "active" or Game.story.wants("rob")): o.append([tr("Break in"), func() -> void: Game.holdup.start(q, true)])
+	if q.kind == "jewel":
+		if Game.classic.on: o.append([tr("Break in"), func() -> void: if Game.indoors.enter(q): Game.sound.play("glass", q.x, q.y, q.h + 1.0, 0.0); Game.indoors.alarm()])
+	elif Game.classic.on and (Game.jobs.state != "active" or Game.story.wants("rob")): o.append([tr("Break in"), func() -> void: Game.holdup.start(q, true)])
 	var when := Atlas.opens(q.hours)
 	_ask(title(q), o, tr("Opens %s.") % when if when else tr("It does not look as if this will open again."))
 func _station(q: Dictionary) -> void:

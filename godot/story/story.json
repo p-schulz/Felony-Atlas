@@ -67,6 +67,48 @@
       ]
     },
     {
+      "id": "tour_tube", "act": 1, "title": "Under the Square", "giver": "dispatch", "needs": ["lesson_map"], "unless": ["three_lights"], "map": "musterstadt", "optional": true, "lesson": true, "reward": 80, "rep": {},
+      "summary": "Three stations, one line, and the way to the other end of town without a car.",
+      "intro": [
+        ["dispatch", "Musterstadt has an underground. One line, three stations. The council calls that a network."],
+        ["dispatch", "The stairs are on the square, {at}. Walk down. Nobody checks tickets, that is why there is no money for a second line."]
+      ],
+      "steps": [
+        {"type": "go", "spot": [-44, 14], "r": 4.0, "label": "Go to the stairs on the square"},
+        {"type": "do", "what": "below", "label": "Go down to the platform", "say": [["dispatch", "Down you go. The police lose interest in people below ground. Remember that for later, for no reason."]]},
+        {"type": "do", "what": "metro", "label": "Get on a train: {use}", "say": [["dispatch", "Wait for the train and press {use} when it stands. It stops for nine seconds. That is generous."]]},
+        {"type": "go", "spot": [300, 12], "r": 24.0, "label": "Get off at Industriepark and come up", "say": [["dispatch", "Take it to Industriepark, the last one in the east, and come up to daylight. If you end up in the park, you went the wrong way. Everybody does once."]]}
+      ],
+      "outro": [
+        ["dispatch", "That was public transport. It works better in this town than in any other, because this town is made up."]
+      ],
+      "gripe": [
+        ["dispatch", "Three stations, Falk. You had a chance of one in two."]
+      ]
+    },
+    {
+      "id": "tour_ring", "act": 1, "title": "Once Around", "giver": "dispatch", "needs": ["tour_tube"], "unless": ["three_lights"], "map": "musterstadt", "optional": true, "lesson": true, "reward": 150, "rep": {},
+      "summary": "The motorway around the town: on, once around at a speed nobody asked for, and off again at the right exit.",
+      "intro": [
+        ["dispatch", "Now the A 999. It goes round the town and nowhere else. Somebody was very proud of it."],
+        ["dispatch", "You need a car for this. A fast one, or one you do not like."]
+      ],
+      "steps": [
+        {"type": "do", "what": "enter", "label": "Get into a vehicle"},
+        {"type": "go", "spot": [452, -100], "drive": true, "r": 12.0, "label": "Take the slip road onto the A 999", "color": "check", "say": [["dispatch", "Out east past the factories, then the slip road {at}. Keep right. It is Germany, they notice."]]},
+        {"type": "do", "what": "speed", "n": 110, "label": "Drive at 110", "say": [["dispatch", "There is no traffic light for three kilometres. Show me a hundred and ten."]]},
+        {"type": "go", "spot": [-300, -463], "drive": true, "r": 14.0, "label": "Follow the motorway", "color": "check"},
+        {"type": "go", "spot": [300, 463], "drive": true, "r": 14.0, "label": "Follow the motorway", "color": "check"},
+        {"type": "go", "spot": [440, 20], "drive": true, "r": 12.0, "label": "Leave at exit 1, Musterstadt-Ost", "color": "check", "say": [["dispatch", "Exit one, Ost, where you came from. The blue boards announce it three times, for the slow ones."]]}
+      ],
+      "outro": [
+        ["dispatch", "You left at the right exit. Half of my drivers are still going round."]
+      ],
+      "gripe": [
+        ["dispatch", "It is a circle, Falk. One cannot get lost in a circle."]
+      ]
+    },
+    {
       "id": "lesson_work", "act": 1, "title": "Honest Work", "giver": "dispatch", "needs": ["lesson_map"], "unless": ["three_lights"], "optional": true, "lesson": true, "reward": 80, "rep": {},
       "summary": "A taxi, one passenger, one fare. It is legal, except for the taxi.",
       "intro": [
@@ -102,6 +144,25 @@
       ]
     },
     {
+      "id": "tour_port", "act": 1, "title": "Quayside", "giver": "dispatch", "needs": ["lesson_corner"], "unless": ["three_lights"], "map": "musterstadt", "optional": true, "lesson": true, "reward": 200, "rep": {},
+      "summary": "Goods at the harbour that must not exist any more, people who disagree, and a boat for the way home.",
+      "intro": [
+        ["dispatch", "At the harbour stand some crates {at}. They are full of road signs for roads that never existed. I want them gone."],
+        ["dispatch", "Two gentlemen watch them. Stand still and use your fists, then your feet. Come running and you only push them, which is rude and does nothing."]
+      ],
+      "steps": [
+        {"type": "smash", "spot": [290, -296], "what": "crates", "n": 4, "guards": 2, "guns": ["bat"], "faction": "cartographers", "label": "Break the crates", "done": [["dispatch", "Good. Firewood does not testify."]]},
+        {"type": "do", "what": "boat", "label": "Take a boat on the lake", "say": [["dispatch", "Now leave over the water. There are boats at the shore, {use} as always. Do not fall in. You swim like a filing cabinet."]]},
+        {"type": "go", "spot": [-290, -245], "r": 45.0, "label": "Cross the lake to the west", "color": "check"}
+      ],
+      "outro": [
+        ["dispatch", "The harbour master saw nothing. He is very good at it."]
+      ],
+      "gripe": [
+        ["dispatch", "Four crates. They do not even move."]
+      ]
+    },
+    {
       "id": "lesson_till", "act": 1, "title": "Dishonest Work", "giver": "dispatch", "needs": ["lesson_corner"], "unless": ["three_lights"], "optional": true, "lesson": true, "reward": 150, "rep": {},
       "summary": "A shop, a till, and how to make the police lose interest.",
       "intro": [
@@ -118,6 +179,45 @@
       ],
       "gripe": [
         ["dispatch", "We were talking about the weather, Falk. It got worse."]
+      ]
+    },
+    {
+      "id": "tour_gold", "act": 1, "title": "Fine Gold", "giver": "dispatch", "needs": ["lesson_till"], "unless": ["three_lights"], "map": "musterstadt", "optional": true, "lesson": true, "reward": 400, "rep": {},
+      "summary": "Goldschmiedgasse has more jewellers than customers. A showcase is glass, and glass is a matter of opinion.",
+      "intro": [
+        ["dispatch", "Goldschmiedgasse, {at}. Three jewellers side by side. Competition is healthy."],
+        ["dispatch", "Go in and break the showcases. A bat does it, a shot does it louder. What is inside goes into your pockets."]
+      ],
+      "steps": [
+        {"type": "do", "what": "gold", "n": 3, "place": "jewel", "label": "Empty three showcases", "done": [["dispatch", "I hear the alarm through the telephone. Out."]]},
+        {"type": "lose_heat", "min": 2.0, "label": "Lose the police", "say": [["dispatch", "The stairs on the square are a minute away. I mention it only because it is a nice station."]]},
+        {"type": "do", "what": "fence", "place": "trader", "label": "Sell it to a trader", "say": [["dispatch", "Now somebody has to want it. Traders take gold and ask no questions, but every one pays something else. Watch the price."]]}
+      ],
+      "outro": [
+        ["dispatch", "You smell of money. It suits you less than I thought."]
+      ],
+      "gripe": [
+        ["dispatch", "It is glass, Falk. My grandmother could have done it. She has, once."]
+      ]
+    },
+    {
+      "id": "tour_air", "act": 1, "title": "The Whole Picture", "giver": "dispatch", "needs": ["tour_gold"], "unless": ["three_lights"], "map": "musterstadt", "optional": true, "lesson": true, "reward": 300, "rep": {},
+      "summary": "A helicopter, borrowed, and the town from above. It ends where it begins: with a telephone.",
+      "intro": [
+        ["dispatch", "Last one. I want you to see the town from above once, so that you know what you are going to ruin."],
+        ["dispatch", "On a flat roof stands a helicopter. The map shows it. Take the stairs, not the lift, there is no lift."]
+      ],
+      "steps": [
+        {"type": "do", "what": "fly", "label": "Take off in a helicopter"},
+        {"type": "do", "what": "height", "n": 45, "label": "Climb to 45 metres", "say": [["dispatch", "Higher. {jump} goes up. Everything goes down by itself."]]},
+        {"type": "do", "what": "leave", "label": "Land and get out", "say": [["dispatch", "See? A square, a park, a lake, a ring around it. Whoever drew that had an afternoon. Now put it down somewhere flat. Preferably on the ground."]]}
+      ],
+      "outro": [
+        ["dispatch", "That was Musterstadt. The real cities are bigger, uglier, and nobody planned them for you."],
+        ["dispatch", "Pick one from the menu when you are ready. I am everywhere. That is what telephones are for."]
+      ],
+      "gripe": [
+        ["dispatch", "Birds do it, Falk. Birds have a brain like a pea."]
       ]
     },
     {

@@ -47,7 +47,7 @@ From Rosa Lindt. Pays $50. No standing.
 
    > **Rosa Lindt:** Now borrow something with wheels. Stand next to it and press E. The parked ones complain less.  
 
-3. **Do:** Drive at 50 (50 opponents)
+3. **Do:** Drive at 50
 
    > **Rosa Lindt:** Get it to fifty. On the road, Falk. The grey part.  
 
@@ -99,6 +99,70 @@ Failed:
 
 > **Rosa Lindt:** It is a map. North is up. It has been up for a while.  
 
+### Under the Square (lesson, only in the tutorial town)
+
+Three stations, one line, and the way to the other end of town without a car.
+
+From Rosa Lindt. After: "Where Things Are". Pays $80. No standing.
+
+> **Rosa Lindt:** Musterstadt has an underground. One line, three stations. The council calls that a network.  
+> **Rosa Lindt:** The stairs are on the square, {at}. Walk down. Nobody checks tickets, that is why there is no money for a second line.  
+
+1. **Go:** Go to the stairs on the square
+2. **Do:** Go down to the platform
+
+   > **Rosa Lindt:** Down you go. The police lose interest in people below ground. Remember that for later, for no reason.  
+
+3. **Do:** Get on a train: E
+
+   > **Rosa Lindt:** Wait for the train and press E when it stands. It stops for nine seconds. That is generous.  
+
+4. **Go:** Get off at Industriepark and come up
+
+   > **Rosa Lindt:** Take it to Industriepark, the last one in the east, and come up to daylight. If you end up in the park, you went the wrong way. Everybody does once.  
+
+
+Done:
+
+> **Rosa Lindt:** That was public transport. It works better in this town than in any other, because this town is made up.  
+
+Failed:
+
+> **Rosa Lindt:** Three stations, Falk. You had a chance of one in two.  
+
+### Once Around (lesson, only in the tutorial town)
+
+The motorway around the town: on, once around at a speed nobody asked for, and off again at the right exit.
+
+From Rosa Lindt. After: "Under the Square". Pays $150. No standing.
+
+> **Rosa Lindt:** Now the A 999. It goes round the town and nowhere else. Somebody was very proud of it.  
+> **Rosa Lindt:** You need a car for this. A fast one, or one you do not like.  
+
+1. **Do:** Get into a vehicle
+2. **Go:** Take the slip road onto the A 999
+
+   > **Rosa Lindt:** Out east past the factories, then the slip road {at}. Keep right. It is Germany, they notice.  
+
+3. **Do:** Drive at 110
+
+   > **Rosa Lindt:** There is no traffic light for three kilometres. Show me a hundred and ten.  
+
+4. **Go:** Follow the motorway
+5. **Go:** Follow the motorway
+6. **Go:** Leave at exit 1, Musterstadt-Ost
+
+   > **Rosa Lindt:** Exit one, Ost, where you came from. The blue boards announce it three times, for the slow ones.  
+
+
+Done:
+
+> **Rosa Lindt:** You left at the right exit. Half of my drivers are still going round.  
+
+Failed:
+
+> **Rosa Lindt:** It is a circle, Falk. One cannot get lost in a circle.  
+
 ### Honest Work (lesson)
 
 A taxi, one passenger, one fare. It is legal, except for the taxi.
@@ -145,6 +209,33 @@ Failed:
 
 > **Rosa Lindt:** There were two of them. With bats. I will tell people it was five.  
 
+### Quayside (lesson, only in the tutorial town)
+
+Goods at the harbour that must not exist any more, people who disagree, and a boat for the way home.
+
+From Rosa Lindt. After: "Difficult Customers". Pays $200. No standing.
+
+> **Rosa Lindt:** At the harbour stand some crates {at}. They are full of road signs for roads that never existed. I want them gone.  
+> **Rosa Lindt:** Two gentlemen watch them. Stand still and use your fists, then your feet. Come running and you only push them, which is rude and does nothing.  
+
+1. **Smash:** Break the crates (2 guards)
+
+   > **Rosa Lindt:** Good. Firewood does not testify.  
+
+2. **Do:** Take a boat on the lake
+
+   > **Rosa Lindt:** Now leave over the water. There are boats at the shore, E as always. Do not fall in. You swim like a filing cabinet.  
+
+3. **Go:** Cross the lake to the west
+
+Done:
+
+> **Rosa Lindt:** The harbour master saw nothing. He is very good at it.  
+
+Failed:
+
+> **Rosa Lindt:** Four crates. They do not even move.  
+
 ### Dishonest Work (lesson)
 
 A shop, a till, and how to make the police lose interest.
@@ -172,6 +263,64 @@ Done:
 Failed:
 
 > **Rosa Lindt:** We were talking about the weather, Falk. It got worse.  
+
+### Fine Gold (lesson, only in the tutorial town)
+
+Goldschmiedgasse has more jewellers than customers. A showcase is glass, and glass is a matter of opinion.
+
+From Rosa Lindt. After: "Dishonest Work". Pays $400. No standing.
+
+> **Rosa Lindt:** Goldschmiedgasse, {at}. Three jewellers side by side. Competition is healthy.  
+> **Rosa Lindt:** Go in and break the showcases. A bat does it, a shot does it louder. What is inside goes into your pockets.  
+
+1. **Do:** Empty three showcases
+
+   > **Rosa Lindt:** I hear the alarm through the telephone. Out.  
+
+2. **Escape:** Lose the police (heat 2)
+
+   > **Rosa Lindt:** The stairs on the square are a minute away. I mention it only because it is a nice station.  
+
+3. **Do:** Sell it to a trader
+
+   > **Rosa Lindt:** Now somebody has to want it. Traders take gold and ask no questions, but every one pays something else. Watch the price.  
+
+
+Done:
+
+> **Rosa Lindt:** You smell of money. It suits you less than I thought.  
+
+Failed:
+
+> **Rosa Lindt:** It is glass, Falk. My grandmother could have done it. She has, once.  
+
+### The Whole Picture (lesson, only in the tutorial town)
+
+A helicopter, borrowed, and the town from above. It ends where it begins: with a telephone.
+
+From Rosa Lindt. After: "Fine Gold". Pays $300. No standing.
+
+> **Rosa Lindt:** Last one. I want you to see the town from above once, so that you know what you are going to ruin.  
+> **Rosa Lindt:** On a flat roof stands a helicopter. The map shows it. Take the stairs, not the lift, there is no lift.  
+
+1. **Do:** Take off in a helicopter
+2. **Do:** Climb to 45 metres
+
+   > **Rosa Lindt:** Higher. Space goes up. Everything goes down by itself.  
+
+3. **Do:** Land and get out
+
+   > **Rosa Lindt:** See? A square, a park, a lake, a ring around it. Whoever drew that had an afternoon. Now put it down somewhere flat. Preferably on the ground.  
+
+
+Done:
+
+> **Rosa Lindt:** That was Musterstadt. The real cities are bigger, uglier, and nobody planned them for you.  
+> **Rosa Lindt:** Pick one from the menu when you are ready. I am everywhere. That is what telephones are for.  
+
+Failed:
+
+> **Rosa Lindt:** Birds do it, Falk. Birds have a brain like a pea.  
 
 ### First Fare
 

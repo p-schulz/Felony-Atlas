@@ -9,6 +9,8 @@ signal play(path: String)            # a city that is not kept
 signal play_world(id: String)
 signal trailer
 
+const TOWN := "musterstadt"
+
 const INK := Grit.BONE
 const DIM := Grit.DUST
 const OFF := Grit.ASH
@@ -166,7 +168,7 @@ func _build() -> void:
 			else:
 				if _worlds:
 					r = [_item("CONTINUE", func() -> void: play_world.emit(_worlds[0].id), tr("%s: DAY %d IN %s") % [_worlds[0].name, _worlds[0].day, _worlds[0].place]), _item("WORLDS", _go.bind("worlds"), tr("%d SAVED") % _worlds.size())]
-				r.append_array([_item("NEW WORLD", _new_world, "A CITY, A SEED, AND ALL YOU DO THERE", _maps.is_empty()), _item("MISSIONS", _go.bind("missions"), "WRITE YOUR OWN AND PLAY THEM"), _item("RAGDOLL TEST SITE", func() -> void: sandbox.emit(), "DUMMIES, TOOLS AND NO CONSEQUENCES", MapPackage.find(Sandbox.MAP) == ""), _achievements(), _item("OPTIONS", _go.bind("options")), _item("CONTROLS", _go.bind("keys")), _item("TRAILER", func() -> void: trailer.emit(), "54 SECONDS. ESC ENDS IT", not Showreel.possible()), _item("CREDITS", _go.bind("credits"))])
+				r.append_array([_item("NEW WORLD", _new_world, "A CITY, A SEED, AND ALL YOU DO THERE", _maps.is_empty()), _item("TUTORIAL TOWN", _learn, "EVERYTHING ON ONE SQUARE KILOMETRE, WITH ROSA ON THE PHONE", MapPackage.find(TOWN) == ""), _item("MISSIONS", _go.bind("missions"), "WRITE YOUR OWN AND PLAY THEM"), _item("RAGDOLL TEST SITE", func() -> void: sandbox.emit(), "DUMMIES, TOOLS AND NO CONSEQUENCES", MapPackage.find(Sandbox.MAP) == ""), _achievements(), _item("OPTIONS", _go.bind("options")), _item("CONTROLS", _go.bind("keys")), _item("TRAILER", func() -> void: trailer.emit(), "54 SECONDS. ESC ENDS IT", not Showreel.possible()), _item("CREDITS", _go.bind("credits"))])
 				r.append(_item("QUIT", func() -> void: get_tree().quit()))
 		"worlds":
 			for w in _worlds: r.append(_item(w.name, _look.bind(w), tr("%s, DAY %d, %s") % [w.place, w.day, Game.money_text(w.money)]))
@@ -465,6 +467,14 @@ func _create() -> void:
 	var id := SaveGame.create(_name.text if _name.text.strip_edges() else m.title, m, _seed.text, home)
 	if id == "": _say("THIS WORLD CANNOT BE SAVED HERE"); return
 	play_world.emit(id)
+## The town made for learning: the world there goes on if there is one.
+func _learn() -> void:
+	for w in _worlds: if w.map == TOWN: play_world.emit(w.id); return
+	for m in _maps:
+		if m.id != TOWN: continue
+		var id := SaveGame.create(m.title, m)
+		if id: play_world.emit(id)
+		else: play.emit(m.path)
 func _look(w: Dictionary) -> void:
 	_world = w; _name.text = w.name; _name.placeholder_text = ""
 	_picture = null

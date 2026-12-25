@@ -197,6 +197,7 @@ Sorted, because the old list wasn't.
 #### Crime
 
 - **Shop robberies.** Walk up with a gun. The money comes slowly, the police don't. One owner in four has a gun as well.
+- **Jewellers.** The till is the boring part. The showcases are glass, a bat is a bat, and what lay inside goes into your pockets. Then somebody has to buy it, and every trader pays something else.
 - **Banks, in stages.** Look around, find a crew, a car, a way in and a way out. The way out is the part people forget.
 - **Armoured vans.** They drive around with money. You see where this is going.
 - **Goods.** Buy cheap in one district, sell in another. Prices change daily. It's an MBA, but honest.
@@ -213,6 +214,7 @@ Sorted, because the old list wasn't.
 
 #### Factions and story
 
+- **Musterstadt.** A tutorial town, on the title screen, no download. One square kilometre with a square, an underground, a motorway ring, factories, a harbour, a lake and three jewellers in one street. Rosa has five extra jobs there, one for each thing you would otherwise find out by accident. No such place exists, which is why the underground is on time.
 - **Rosa's lessons.** Five small jobs for the first ten minutes. A tutorial, but she pays, and nobody says "press X to look at the sky".
 - **Three acts, 19 missions, two endings.** [More below](#the-story).
 - **Standing.** Five factions remember what you did. It decides who still calls.
@@ -343,7 +345,7 @@ Could be the map, could be the game. [Open an issue](https://github.com/p-schulz
 we'll find out whose fault it is.
 
 **Can I help?**
-Yes. Start with [building and testing](docs/building.md) and [where things stand](docs/progress.md). The [devlog](docs/devlog.md) shows how it looked before, if you need encouragement.
+Yes. One script, `tools/build.py`, builds everything on your own computer, see [building and testing](docs/building.md). Then look at [where things stand](docs/progress.md). The [devlog](docs/devlog.md) shows how it looked before, if you need encouragement.
 
 ## Credits
 

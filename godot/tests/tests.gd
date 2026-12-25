@@ -28,7 +28,7 @@ func _ready() -> void:
 	main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	main.set_process(false)
-	for t: String in ["live"] if only == "live" else ["packages", "textures", "daylight", "weather", "drive", "small", "start", "enter", "jobs", "combat", "medics", "bumps", "reel", "sandbox", "police", "search", "duty", "beat", "stream", "finds", "tank", "heli", "water", "poles", "props", "bikes", "places", "trade", "rules", "rails", "news", "money", "extras", "streets", "power", "load", "below", "indoors", "tunnels", "santa", "race", "feats", "plants", "fire", "fronts", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "editor", "traffic", "input", "look", "choices", "signs", "works", "size", "ui", "film", "worlds", "sound", "maker"]:
+	for t: String in ["live"] if only == "live" else ["packages", "textures", "daylight", "weather", "drive", "small", "start", "enter", "jobs", "combat", "medics", "bumps", "reel", "sandbox", "town", "police", "search", "duty", "beat", "stream", "finds", "tank", "heli", "water", "poles", "props", "bikes", "places", "trade", "rules", "rails", "news", "money", "extras", "streets", "power", "load", "below", "indoors", "tunnels", "santa", "race", "feats", "plants", "fire", "fronts", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "editor", "traffic", "input", "look", "choices", "signs", "works", "size", "ui", "film", "worlds", "sound", "maker"]:
 		if only and t not in only.split(",") and t != "start": continue
 		var t0 := Time.get_ticks_msec()
 		var f := failed
@@ -377,6 +377,55 @@ func t_reel() -> void:
 	k._update_others(0.03); ok(u.officer.is_limp(), "keeps them busy")
 	k.others.erase(u); k._update_reeling(0.03); ok(k.reeling.is_empty(), "nobody left")
 
+## The town for learning: everything its missions send one to is there, and a jeweller can be emptied.
+func t_town() -> void:
+	await main.world.load_map(MapPackage.find("musterstadt"))
+	main.start({ "seed": 3 })
+	var p := Game.player
+	var count := func(kind: String) -> int: return Game.places.list.filter(func(q: Dictionary) -> bool: return q.kind == kind).size()
+	ok(count.call("jewel") >= 3 and count.call("trader") >= 1 and Game.below.metro and Game.helis.pads.size() > 0, "three jewellers, a trader, an underground, a helicopter", [count.call("jewel"), count.call("trader"), Game.helis.pads.size()])
+	var boats := Game.parked.near(0.0, -330.0, 420.0).filter(func(c: CarBody) -> bool: return Boats.is_boat(c.type))
+	ok(boats.size() >= 2, "boats on the lake", boats.size())
+	var order: Array[String] = []
+	while Game.story.lesson():
+		var m := Game.story.lesson()
+		order.append(m.id); Game.story.done[m.id] = true
+		for st: Dictionary in m.steps:
+			if not st.has("spot"): continue
+			var at := Vector2(st.spot[0], st.spot[1])
+			var h := Game.map.height(at.x, at.y, 1e4)
+			var lane := Game.jobs.near_lane(at.x, at.y, st.get("r", 3.5))
+			ok(not is_nan(h) and (not st.get("drive", false) or not lane.is_empty()), "%s: %s" % [m.id, st.label], [at, h, lane])
+	ok(order.size() == 10 and order[2] == "tour_tube" and order[-1] == "tour_air", "Rosa's order", order)
+	Game.story.done.clear()
+	Game.classic.set_enabled(true)
+	for m: Dictionary in Story.data.missions:
+		if not m.has("map"): continue
+		Game.goods.grab("gold", 1)
+		var got: bool = Game.story.start(m, true)
+		var n := 0
+		while got and Game.jobs.state == "active" and n < 9: Game.story.target(); Game.story.update(0.03); if Game.jobs.state == "active": n += 1; Game.story.cut()
+		ok(got and Game.story.done.has(m.id) and n >= m.steps.size() - 1, "%s can be played to its end" % m.id, [got, n])
+		Game.classic.heat = 0.0; Game.jobs.state = "idle"
+	Game.story.done.clear(); Game.goods.have.clear()
+	# Three cases of glass.
+	var shop := Game.places.nearest("jewel")
+	Game.classic.set_enabled(true); Game.holdup.luck = 0.0
+	ok(Game.indoors.enter(shop) and Game.marks.cases.size() >= 6 and not Game.indoors.house.desk().is_empty(), "showcases, and somebody behind the counter", Game.marks.cases.size())
+	ok(Game.indoors.house.links.all(func(q: Vector2) -> bool: return not Game.indoors.house.path(Game.indoors.house.at, q).is_empty()), "the way to the back is free")
+	for w: Marks.Ware in Game.marks.cases.slice(0, 3): Game.marks.strike(w, 26.0); Game.marks.strike(w, 26.0)
+	var n: int = Game.goods.have.get("gold", {}).get("n", 0)
+	ok(n >= 3 and n <= 6 and Game.classic.heat > 2.2, "jewellery in the pockets, the police on their way", [n, Game.classic.heat])
+	Game.indoors.leave()
+	ok(Game.marks.cases.is_empty() and Game.holdup.closed(shop) and not Game.indoors.on(), "closed after that")
+	var had := Game.money
+	Game.goods.sell(Game.places.nearest("trader"), "gold")
+	ok(Game.money - had > n * 150, "a trader pays", Game.money - had)
+	# At night there is nobody.
+	Game.holdup.shut.clear(); Game.world.set_hour(2.0)
+	Game.indoors.enter(shop); Game.indoors.alarm()
+	ok(Game.indoors._clerk == null and Game.indoors._folk.is_empty() and Game.indoors._rang, "at night only the alarm")
+	Game.indoors.leave(); Game.places.setup()
 func t_sandbox() -> void:
 	var caught := func(s: Sandbox, n: float) -> Array:
 		# How many of nine stay up after a push of n m/s, and how many got it.

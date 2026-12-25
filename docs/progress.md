@@ -737,6 +737,19 @@ It takes as long as it takes: no frame is dropped. The result is `build/trailer.
 - Linux and Windows are built with Zig, on GitHub too. It leaves out what GCC does when a Linux library is unloaded; `SConstruct`
   adds that, or the program crashes at its end.
 
+## Jewellers and the tutorial town
+
+- Kind of place `jewel` (`places.gd`), at shops mapped as `shop=jewelry`; a city without gets one. Rooms `jeweller` in `rooms.json`.
+- The showcases are not furniture but goods that break (`Marks.put_case`, kept apart from those of missions). `Indoors.looted()`: 1 or 2
+  pieces of jewellery each into `Goods`, heat from 2.4 up to 4.4. The third one may be too much for the clerk (`Holdup.luck`). At night
+  one breaks in: nobody there, alarm at once. After it the shop is shut like after a robbery. Traders buy jewellery and never sell it.
+- `maps/musterstadt.fmap` comes from `tools/make-tutorial-map.mjs` (writes OSM data) and `bake-map.mjs`; the commands are at its head.
+  To change the town, change the script. Title screen > Tutorial town goes on with the world there or makes one.
+- Missions with `"map": "musterstadt"` exist only there, steps with `"spot": [x, y]` name a point of the map. Five of them stand between
+  Rosa's lessons: underground, motorway, harbour, jeweller, helicopter. New for steps of the type `do`: `below`, `metro`, `boat`, `fly`,
+  `height`, `gold`, `fence`. "Go" no longer counts from underground.
+- Test `town`: every place the missions name exists, each of them can be started and ended. Nobody has played them yet.
+
 ## Not verified: needs a real machine
 
 Everything so far ran in a container without a graphics card. In this order:

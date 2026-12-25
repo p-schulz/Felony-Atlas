@@ -6,7 +6,7 @@ extends Control
 const INK := Color("f4f1ea")
 const PAPER := Color(0.063, 0.071, 0.082, 0.9)
 const MARK := Color("ff4fd8")
-const LETTER := { "garage": "G", "guns": "W", "food": "F", "medic": "+", "clothes": "C", "house": "H", "race": "R", "firm": "$", "office": "$", "depot": "$", "buyer": "B", "station": "P", "clinic": "+", "stop": "U", "trader": "%", "bank": "$", "fuel": "L" }
+const LETTER := { "garage": "G", "guns": "W", "food": "F", "medic": "+", "clothes": "C", "jewel": "J", "house": "H", "race": "R", "firm": "$", "office": "$", "depot": "$", "buyer": "B", "station": "P", "clinic": "+", "stop": "U", "trader": "%", "bank": "$", "fuel": "L" }
 const SMALL: Array[String] = ["food", "medic", "clothes"]      # shown from closer up only
 
 signal closed

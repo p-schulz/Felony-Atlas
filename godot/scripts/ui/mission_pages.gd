@@ -5,12 +5,12 @@ extends RefCounted
 
 const GREEN := Grit.GREEN
 const WHERE: Array[Array] = [["CLOSE BY", [40, 120]], ["A FEW STREETS", [150, 400]], ["FAR", [400, 900]], ["VERY FAR", [900, 2500]]]
-const PLACES: Array[String] = ["garage", "guns", "food", "medic", "clothes", "house", "station", "clinic", "bank", "stop", "fuel"]
+const PLACES: Array[String] = ["garage", "guns", "food", "medic", "clothes", "jewel", "house", "station", "clinic", "bank", "stop", "fuel"]
 const LIMITS: Array[int] = [0, 30, 45, 60, 90, 120, 180, 300, 600]
 const PAY: Array[int] = [0, 50, 100, 200, 300, 500, 800, 1200, 2000, 3000, 5000]
 const CARS: Array[Array] = [["ANY", ["car", "van"]], ["CAR", ["car"]], ["VAN", ["van"]], ["LORRY", ["truck"]], ["BUS", ["bus"]], ["MOTORCYCLE", ["motorcycle"]], ["TAXI", ["taxi"]]]
 const ARMS: Array[Array] = [["BATS", ["bat"]], ["PISTOLS", ["pistol", "bat"]], ["SUBMACHINE GUNS", ["smg", "pistol"]], ["SHOTGUNS", ["shotgun", "pistol"]], ["RIFLES", ["rifle", "smg"]]]
-const DOING: Array[Array] = [["enter", "GET IN", "Get into a vehicle"], ["leave", "GET OUT", "Get out"], ["speed", "DRIVE FAST", "Drive this fast"], ["work", "PAID WORK", "Earn an honest fare"], ["rob", "ROB A SHOP", "Rob a shop"], ["photo", "TAKE A PHOTO", "Take a photo"], ["sight", "PHOTOGRAPH A SIGHT", "Photograph a sight"], ["stunt", "STUNT JUMP", "Land a stunt jump"], ["package", "FIND A PACKAGE", "Find a hidden package"]]
+const DOING: Array[Array] = [["enter", "GET IN", "Get into a vehicle"], ["leave", "GET OUT", "Get out"], ["speed", "DRIVE FAST", "Drive this fast"], ["work", "PAID WORK", "Earn an honest fare"], ["rob", "ROB A SHOP", "Rob a shop"], ["gold", "BREAK SHOWCASES", "Break the showcases of a jeweller"], ["metro", "TAKE THE UNDERGROUND", "Get on an underground train"], ["boat", "TAKE A BOAT", "Get into a boat"], ["fly", "FLY", "Take off in a helicopter"], ["photo", "TAKE A PHOTO", "Take a photo"], ["sight", "PHOTOGRAPH A SIGHT", "Photograph a sight"], ["stunt", "STUNT JUMP", "Land a stunt jump"], ["package", "FIND A PACKAGE", "Find a hidden package"]]
 const OUT: Array[String] = ["go", "deliver", "take_out", "hold", "hit", "smash"]      # steps that end at a point of the map
 const WAYS: Array[Array] = [["any", "ANY WAY"], ["quiet", "WITHOUT POLICE"], ["melee", "FISTS OR A BAT"]]
 const GOODS: Array[Array] = [["crates", "CRATES"], ["machines", "SLOT MACHINES"], ["presses", "PRINTING PRESSES"], ["barrels", "BARRELS"]]

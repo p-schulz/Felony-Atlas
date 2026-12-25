@@ -4,7 +4,7 @@ class_name Holdup
 
 const STEP := 1.0                  # s
 const MOST := 14                   # steps
-const CASH := { "food": 22, "medic": 35, "clothes": 40, "guns": 60, "firm": 70, "office": 55, "depot": 80 }
+const CASH := { "food": 22, "medic": 35, "clothes": 40, "jewel": 90, "guns": 60, "firm": 70, "office": 55, "depot": 80 }
 const SHUT := 300.0                # s until it opens again
 
 var at := {}                       # the shop

@@ -146,7 +146,7 @@ func targets(x: float, y: float, r: float) -> Array[Dictionary]:
 		if u.car: add.call(u.car, u, "vehicle", u.car.x, u.car.y, 1.2)
 	for c in Game.helis.aloft(): add.call(c, null, "vehicle", c.x, c.y, 2.0)
 	for c: CarBody in Game.parked.near(x, y, r): if not c.wreck and c != own: add.call(c, null, "vehicle", c.x, c.y, c.W / 2 + 0.3)
-	for w in Game.marks.near(x, y, r): add.call(w, null, "ware", w.x, w.y, 0.6)
+	for w in Game.marks.near(x, y, r): if w.hp > 0.0: add.call(w, null, "ware", w.x, w.y, 0.6)
 	for e: Cameras.Eye in Game.cameras.near(x, y, r): add.call(e, null, "camera", e.x, e.y, 0.5)
 	return out
 func strike(t: Dictionary, dmg: float, power: float, burning := false) -> void:
