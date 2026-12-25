@@ -165,7 +165,7 @@ Sorted, because the old list wasn't.
 
 - **Climbing.** Up to 21 metres, by drainpipe. Health and safety has left the project.
 - **Swimming.** About 60 metres of it. After that you drown. There is an achievement for it, of course.
-- **Falling over.** Proper ragdolls, including yours.
+- **Falling over.** Proper ragdolls, including yours. Knees now bend in one direction only, which took longer than we like to admit. A light hit makes people stumble instead, and some of them even catch themselves.
 
 #### Public transport and below
 

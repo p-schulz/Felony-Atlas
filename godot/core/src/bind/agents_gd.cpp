@@ -65,8 +65,22 @@ void CarBody::_bind_methods() {
 	ClassDB::bind_static_method("CarBody", D_METHOD("push_apart", "x", "y", "yaw", "length", "width", "other"), &CarBody::push_apart);
 }
 
-void PedBody::go_limp(const Vector3 &v, const Vector3 &push, double hit_h) {
-	rag = std::make_unique<Ragdoll>(*p, get_ox(), get_oy(), V3{ v.x, v.y, v.z }, V3{ push.x, push.y, push.z }, hit_h);
+void PedBody::go_limp(const Vector3 &v, const Vector3 &push, double hit_h, double feet) {
+	rag = std::make_unique<Ragdoll>(*p, get_ox(), get_oy(), V3{ v.x, v.y, v.z }, V3{ push.x, push.y, push.z }, hit_h, feet);
+}
+int PedBody::step_reel(double dt, const Ref<OsmMap> &map, const TypedArray<CarBody> &cars) {
+	if (!rag || map.is_null()) return 1;
+	std::vector<const Body *> list;
+	for (int64_t i = 0; i < cars.size(); i++) { const Ref<CarBody> c = cars[i]; if (c.is_valid()) list.push_back(c->b); }
+	rag->step(dt, map->d.grid, list);
+	const V3 at = rag->stands();
+	// Someone of the traffic keeps their place in it and stands beside it.
+	if (sim) { sim->ox = at.x - sim->x; sim->oy = at.y - sim->y; sim->hold = 0.25; }
+	else place(at.x, at.y, at.z, p->yaw);
+	if (!rag->up) return 2;
+	if (!rag->steady()) return 0;
+	rag.reset();
+	return 1;
 }
 bool PedBody::step_limp(double dt, const Ref<OsmMap> &map, const TypedArray<CarBody> &cars) {
 	if (!rag || map.is_null()) return false;
@@ -80,7 +94,11 @@ bool PedBody::step_limp(double dt, const Ref<OsmMap> &map, const TypedArray<CarB
 void PedBody::_bind_methods() {
 	OC_BIND(PedBody, INT, ride)
 	ClassDB::bind_method(D_METHOD("going"), &PedBody::going);
-	ClassDB::bind_method(D_METHOD("go_limp", "velocity", "push", "height"), &PedBody::go_limp);
+	ClassDB::bind_method(D_METHOD("go_limp", "velocity", "push", "height", "feet"), &PedBody::go_limp, DEFVAL(0.0));
+	ClassDB::bind_method(D_METHOD("hit", "push", "height", "feet"), &PedBody::hit, DEFVAL(0.0));
+	ClassDB::bind_method(D_METHOD("step_reel", "dt", "map", "cars"), &PedBody::step_reel);
+	ClassDB::bind_method(D_METHOD("take", "from"), &PedBody::take);
+	ClassDB::bind_method(D_METHOD("on_feet"), &PedBody::on_feet);
 	ClassDB::bind_method(D_METHOD("step_limp", "dt", "map", "cars"), &PedBody::step_limp);
 	ClassDB::bind_method(D_METHOD("shove", "velocity", "x", "y", "h", "r"), &PedBody::shove);
 	ClassDB::bind_method(D_METHOD("is_limp"), &PedBody::is_limp);

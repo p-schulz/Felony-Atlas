@@ -82,7 +82,14 @@ public:
 	void set_oy(double v) { (sim ? sim->oy : own_oy) = v; }
 	// Limp: from then on a ragdoll moves the body. v: how it moved, push: the blow, hit_h: its height.
 	std::unique_ptr<Ragdoll> rag;
-	void go_limp(const godot::Vector3 &v, const godot::Vector3 &push, double hit_h);
+	// feet: how long the legs still carry them, s (INF: they reel until they stand again or fall).
+	void go_limp(const godot::Vector3 &v, const godot::Vector3 &push, double hit_h, double feet = 0);
+	void hit(const godot::Vector3 &push, double hit_h, double feet = 0) { if (rag) rag->hit({ push.x, push.y, push.z }, hit_h, feet); }
+	// Someone reeling: 0 still, 1 stands again (and is no longer limp), 2 fell.
+	int step_reel(double dt, const godot::Ref<class OsmMap> &map, const godot::TypedArray<CarBody> &cars);
+	// Goes on as the ragdoll of someone else.
+	void take(const godot::Ref<PedBody> &o) { if (o.is_valid()) rag = std::move(o->rag); }
+	bool on_feet() const { return rag && rag->up; }
 	bool step_limp(double dt, const godot::Ref<class OsmMap> &map, const godot::TypedArray<CarBody> &cars);
 	void shove(const godot::Vector3 &v, double x, double y, double h, double r) { if (rag) rag->shove({ v.x, v.y, v.z }, x, y, h, r); }
 	bool is_limp() const { return rag != nullptr; }

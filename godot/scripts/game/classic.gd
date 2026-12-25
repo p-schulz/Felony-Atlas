@@ -19,6 +19,8 @@ const FAR := 55.0                  # m from which police recognise what they kno
 const CLOSE := 11.0                # and a face
 const BODY_LIFE := 24.0            # seconds someone lies there
 const BODY_MAX := 28
+const REELING := 16                # at a time
+const SHAKEN := 7.0                # s in which one more punch is enough
 const WRECK_BURNS := 24.0          # seconds; the last 8 it only smokes
 
 class Unit:
@@ -61,6 +63,8 @@ var others: Array[Unit] = []       # gang members (officer) and drivers of the s
 var armour := 0.0
 var fired := 99.0                  # seconds since the last shot
 var downed: Array[Dictionary] = [] # { ped, t }
+var reeling: Array[Dictionary] = [] # { ped, unit, from }: off balance, still on their feet
+var shaken := {}                   # id -> when they found their balance again
 var shells: Array[Dictionary] = []
 var burning: Array[CarBody] = []
 var torches: Array[Dictionary] = []  # people on fire who still run: { ped, t, yaw, turn, cry }
@@ -374,6 +378,7 @@ func _update_others(dt: float) -> void:
 			_run_car(u, dt, Intent.parked() if u.halt or u.side_of == "race" and Game.race.holding() else _drive(u, dt))
 			continue
 		var o := u.officer
+		if o.is_limp(): continue
 		var d := Vector2(o.x - p.x, o.y - p.y).length()
 		if not u.awake:
 			o.state = 1
@@ -408,7 +413,10 @@ func shot(u: Unit, fx: float, fy: float, power: float, burning := false) -> void
 	if u.side_of != "":
 		u.awake = true
 		u.hp -= 2 if power >= 0.7 or burning else 1
-		if u.hp > 0: Game.sound.play("punch", o.x, o.y, o.h + 1.0, -8.0); return
+		if u.hp > 0:
+			Game.sound.play("punch", o.x, o.y, o.h + 1.0, -8.0)
+			if u.side_of != "crew" and u.side_of not in CIVIL and not u.car: stagger(o, fx, fy, 1.3, 1.2, u)
+			return
 		others.erase(u)
 		knockdown(o, fx, fy, true, power, 1.2, burning)
 		if u.side_of == "crew": return
@@ -517,6 +525,8 @@ func blast(x: float, y: float, h: float, r: float, dmg: float, source: CarBody) 
 		Game.traffic.scare(x, y, 60.0, 14.0)
 		for q: PedBody in Game.traffic.peds_near(x, y, r):
 			if Vector2(q.x - x, q.y - y).length() < r: knockdown(q, x, y, false, 1.4); crime("knockdown", q.x, q.y)
+		# A little further away the wave only shakes them.
+		for q: PedBody in Game.traffic.peds_near(x, y, r * 1.6): stagger(q, x, y, 1.2)
 	for u in police:
 		if u.officer and Vector2(u.officer.x - x, u.officer.y - y).length() < r: knockdown(u.officer, x, y, true, 1.3); u.officer = null; crime("police", x, y)
 	for u: Unit in others.duplicate():
@@ -562,11 +572,13 @@ func knockdown(q: PedBody, fx: float, fy: float, officer := false, power := 1.0,
 	if Settings.get_value("blood") and not burning: Game.blood.hit(x, y, q.h, u.x, u.y, power, false)
 	if not officer and q.is_santa(): Game.magic.give(x, y, q.h)
 	var o := PedBody.new()
+	if not burning: o.take(q)
 	o.id = q.id; o.size = q.size; o.state = q.state if q.state != 3 else 1; o.gait = q.gait; o.pace = q.pace; o.shirt = q.shirt; o.shirt_hex = q.shirt_hex; o.scale = q.scale; o.ride = q.ride
 	o.place(x, y, q.h, q.yaw)
 	if q.ride == 3: Game.leave_scooter(q, x, y, u * minf(power, 2.0) * 3.0)
 	if burning and power < 1.3 and torches.size() < TORCHES: _torch(o, u)
 	else: _limp(o, u, power, at_h, burning)
+	shaken.erase(q.id)
 	stats.knockdowns += 1; Game.feats.note("people")
 	if o.aim == 8: return true
 	if not officer: Game.medics.died(downed.back())
@@ -617,9 +629,49 @@ func _update_torches(dt: float) -> void:
 func _limp(o: PedBody, u: Vector2, power: float, at_h: float, burning := false, player := false) -> void:
 	var walk := Vector2.from_angle(o.yaw) * (1.3 if o.state == 0 else 0.0)
 	var k := minf(power, 3.2)
-	o.go_limp(Vector3(walk.x, walk.y, 0.0), Vector3(u.x * k * 5.5, u.y * k * 5.5, 0.6 + k * 1.7), at_h)
+	if o.is_limp(): o.hit(Vector3(u.x * k * 5.5, u.y * k * 5.5, k * 1.7), at_h)
+	elif power < 0.8 and at_h > 1.0 and not player and randf() < 0.65:
+		# Not thrown off their feet: a few steps, then the legs give in.
+		o.go_limp(Vector3(walk.x, walk.y, 0.0), Vector3(u.x * k * 3.0, u.y * k * 3.0, 0.0), at_h, randf_range(0.5, 1.7))
+	else: o.go_limp(Vector3(walk.x, walk.y, 0.0), Vector3(u.x * k * 5.5, u.y * k * 5.5, 0.6 + k * 1.7), at_h)
 	downed.append({ "ped": o, "t": 0.0, "power": power, "pool": false, "fire": 4.0 if burning else 0.0, "player": player })
 	while downed.size() > BODY_MAX: downed.pop_front()
+## Knocked off balance, not down: they catch themselves with a few steps, or fall after all. push:
+## m/s, away from (fx, fy). False: not someone on their feet.
+func stagger(q: PedBody, fx: float, fy: float, push: float, at_h := 1.2, unit: Unit = null) -> bool:
+	if q == null or q.ride or q.state in [3, 7]: return false        # (sitting, kneeling)
+	var u := Vector2(q.x + q.ox - fx, q.y + q.oy - fy).normalized() * push
+	if q.is_limp(): q.hit(Vector3(u.x, u.y, 0.0), at_h, INF); return true
+	if reeling.size() >= REELING: return false
+	var v := q.going() if q.is_simulated() else Vector2.ZERO
+	q.go_limp(Vector3(v.x, v.y, 0.0), Vector3(u.x, u.y, 0.0), at_h, INF)
+	reeling.append({ "ped": q, "unit": unit, "from": Vector2(fx, fy) })
+	return true
+## A punch: the first one shakes someone, one more soon after puts them down. False: down it is.
+func punch(q: PedBody, fx: float, fy: float) -> bool:
+	if q.is_limp() or q.is_santa() or _t - shaken.get(q.id, -99.0) < SHAKEN: return false
+	return stagger(q, fx, fy, 1.1, 1.35)
+## A vehicle at walking pace runs into someone.
+func nudge(q: PedBody, v: Vector2) -> void:
+	if v.length() < 1.2 or q.is_limp(): return
+	var at := Vector2(q.x + q.ox, q.y + q.oy) - v
+	if stagger(q, at.x, at.y, minf(0.9, v.length() * 0.3), 0.7): Game.sound.play("body", q.x, q.y, q.h + 0.5, -12.0)
+func _update_reeling(dt: float) -> void:
+	for m: Dictionary in reeling.duplicate():
+		var q: PedBody = m.ped
+		var u: Unit = m.unit
+		if not q.is_limp() or (u.officer != q or u not in others if u else not q.is_simulated()): reeling.erase(m); continue
+		var x := q.x + q.ox
+		var y := q.y + q.oy
+		var state := q.step_reel(dt, Game.map, Game.boxes_near(x, y, 7.0, null))
+		if state == 0: continue
+		reeling.erase(m)
+		if state == 1:
+			if shaken.size() > 40: shaken.clear()
+			shaken[q.id] = _t
+			if not u and Game.traffic: Game.traffic.scare(x, y, 1.0, 8.0)
+		elif u: u.hp = 1; shot(u, m.from.x, m.from.y, 0.05)
+		elif knockdown(q, m.from.x, m.from.y, false, 0.05): crime("knockdown", x, y)
 func _update_downed(dt: float) -> void:
 	var i := 0
 	for d: Dictionary in downed.duplicate():
@@ -800,6 +852,7 @@ func update(dt: float) -> void:
 		if not on or not tank or p.car == tank or Vector2(tank.x - p.x, tank.y - p.y).length() < 20.0: tank_hint = 0.0
 	fired += dt
 	_update_torches(dt)
+	_update_reeling(dt)
 	_update_downed(dt)
 	Game.weapons.update(dt)
 	# Burning vehicles explode; wrecks smoke for a while.

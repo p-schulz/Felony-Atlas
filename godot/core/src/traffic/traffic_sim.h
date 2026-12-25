@@ -47,6 +47,7 @@ struct Seat : SeatSpot { Walker *occ = nullptr; int node = -1; bool band = false
 struct Walker : Person {
 	int link = -1, dir = 1, last_cw = -1;
 	double q = 0, v = 1.3, off = 0, wait = 0, life = INF, age = 0, out = 0, last_cw_t = -99, stay = 0, fear = 0, fx = 0, fy = 0;
+	double hold = 0;                            // s for which they stay where they are (reeling: the game moves them)
 	bool jay = false;
 	Seat *seat = nullptr;
 	double ox = 0, oy = 0;                      // stepping aside for the player's vehicle (set by the game)

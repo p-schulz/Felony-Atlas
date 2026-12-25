@@ -885,7 +885,7 @@ func advance(dt: float, input: Intent) -> void:
 				k.knockdown(q, q.x - p.vx, q.y - p.vy, false, p.speed() / 7.0)
 				k.crime("knockdown", q.x, q.y)
 				p.vx *= 0.85; p.vy *= 0.85
-			else: p.vx *= 0.4; p.vy *= 0.4; p.bump = 0.0
+			else: k.nudge(q, Vector2(p.vx, p.vy)); p.vx *= 0.4; p.vy *= 0.4; p.bump = 0.0
 	Game.tumble.scooters()
 	Game.helis.update(dt)
 	Game.boats.update(dt)

@@ -1358,6 +1358,7 @@ void TrafficSim::step_peds() {
 		if (rng() < seat_rate(s.kind) * o.ped_density * DT) spawn_idler(s, false);
 	}
 	for (Walker *p : std::vector<Walker *>(peds)) {
+		if (p->hold > 0) { p->hold -= DT; p->px = p->x; p->py = p->y; p->ph = p->h; p->pyaw = p->yaw; continue; }
 		if (p->seat) { step_idler(p); continue; }
 		p->age += DT;
 		if (p->age > p->life && p->state == P_WALK) p->out += DT;

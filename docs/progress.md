@@ -672,6 +672,27 @@ It takes as long as it takes: no frame is dropped. The result is `build/trailer.
 - Longest frame while the stations go up: 34 ms, before 2.0 to 2.8 s.
 - Not measured: frames per second, as there is no graphics card here.
 
+## Ragdolls with weight and joints, and reeling
+
+`core/src/world/ragdoll.cpp`, still 13 points and sticks, now at 180 Hz with 4 rounds each.
+
+- **Weight** (`MASS`): each point is as heavy as its part of the body, so a hand no longer pulls a hip along. `THICK`: how far each point stays off the ground. Both follow Options > Size.
+- **Joint limits** (`limit`): knees and elbows bend one way only, hips open about 30 degrees outward and 22 back, arms do not go through the back, hands not through the belly, the head stays on. The trunk gives a little. A broken limit is pushed back along its gradient, weighted by mass, so that no push or turn comes from nowhere.
+- 3000 simulated falls (shot, hit at 30 and at 60 km/h): poses no person can lie in, before 79 to 99 %, now none. 17 instead of 5 to 8 microseconds per body and frame.
+- **Reeling** (`balance`): someone hit may stay on their feet. The body is a pendulum over the supporting foot; when the point where it would come to a stop leaves the feet, a foot goes there. Muscles (`FIRM`) pull the points toward that pose and let go for a moment where it hurt. Out of reach, over an edge, after seven steps or when `feet` runs out, the legs give in and the ragdoll takes over from the very same points.
+
+| Push against the body | Stay up |
+|---|---|
+| 0.5 m/s | 98 % |
+| 1.0 m/s | 90 % |
+| 1.5 m/s | 58 % |
+| 2.0 m/s | 26 % |
+| 5.0 m/s | 0 % |
+
+- **Who reels** (`Classic.stagger`): pedestrians after the first punch (a second one within 7 s puts them down; the bat still needs only one), people nudged by a car below 4 m/s, those just outside of a blast, gang members who survive a hit. Someone hit by a light shot often takes a step or two before they drop (`_limp`); that does not change who gets up, which is nobody.
+- A pedestrian keeps their place in the traffic meanwhile (`Walker.hold`) and walks on, faster than before. Replays show it too.
+- `tests/people.tscn -- reel=1.0 [feet=0.7]` draws three blows, every column a sixth of a second later. Test: `reel`.
+
 ## Not verified: needs a real machine
 
 Everything so far ran in a container without a graphics card. In this order:
@@ -694,7 +715,7 @@ Everything so far ran in a container without a graphics card. In this order:
 
 ## Known gaps
 
-- Limbs of ragdolls do not collide with each other or with other bodies.
+- Ragdolls do not collide with other bodies, and only hands with their own trunk. Nobody gets up again: who falls stays down (the player excepted).
 - No selection of a rectangle on a map; places are squares around a point.
 - Engines, voices and music are synthesised; no one with ears has judged the mix yet. Real recordings can replace any file (`docs/building.md`).
 - The macOS library in `godot/bin/` comes from CI (artifact `core-macos`): replace it when the C++ has changed.

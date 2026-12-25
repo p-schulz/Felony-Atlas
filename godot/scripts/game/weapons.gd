@@ -291,6 +291,7 @@ func _hit(w: Dictionary) -> void:
 		Game.sound.play("hit_metal" if t.kind == "vehicle" else "punch", t.at.x, t.at.y, p.h + 1.0, -3.0)
 		var far: bool = t.kind != "vehicle" and Game.feats.on("punch")
 		var last: Variant = Game.classic.downed.back() if far and Game.classic.downed else null
+		if t.kind == "ped" and current == "fist" and not far and not Game.feats.on("triple") and Game.classic.punch(t.o, p.x, p.y): Game.classic.crime("brawl", p.x, p.y); return
 		strike(t, w.dmg, 1.5 if far else w.power)
 		if far and Game.classic.downed and not is_same(Game.classic.downed.back(), last): Game.feats.launch(me)
 		Game.classic.crime("brawl", p.x, p.y)

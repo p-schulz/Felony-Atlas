@@ -28,7 +28,7 @@ func _ready() -> void:
 	main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	main.set_process(false)
-	for t: String in ["live"] if only == "live" else ["packages", "textures", "daylight", "weather", "drive", "small", "start", "enter", "jobs", "combat", "medics", "bumps", "police", "search", "duty", "beat", "stream", "finds", "tank", "heli", "water", "poles", "props", "bikes", "places", "trade", "rules", "rails", "news", "money", "extras", "streets", "power", "load", "below", "indoors", "tunnels", "santa", "race", "feats", "plants", "fire", "fronts", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "editor", "traffic", "input", "look", "choices", "signs", "works", "size", "ui", "film", "worlds", "sound", "maker"]:
+	for t: String in ["live"] if only == "live" else ["packages", "textures", "daylight", "weather", "drive", "small", "start", "enter", "jobs", "combat", "medics", "bumps", "reel", "police", "search", "duty", "beat", "stream", "finds", "tank", "heli", "water", "poles", "props", "bikes", "places", "trade", "rules", "rails", "news", "money", "extras", "streets", "power", "load", "below", "indoors", "tunnels", "santa", "race", "feats", "plants", "fire", "fronts", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "editor", "traffic", "input", "look", "choices", "signs", "works", "size", "ui", "film", "worlds", "sound", "maker"]:
 		if only and t not in only.split(",") and t != "start": continue
 		var t0 := Time.get_ticks_msec()
 		var f := failed
@@ -335,6 +335,36 @@ func t_medics() -> void:
 	Medics.chance = 0.0
 	# On its way the ambulance may have knocked over what other tests look for.
 	await main.world.load_map("res://maps/test-town.fmap")
+func t_reel() -> void:
+	await fresh()
+	var k := Game.classic
+	var p := Game.player
+	var walkers: Array = Game.traffic.peds_near(p.x, p.y, 200.0).filter(func(o: PedBody) -> bool: return o.state == 0 and not o.ride and not o.is_santa())
+	var q: PedBody = walkers[0]
+	var n := Game.traffic.ped_count()
+	ok(k.punch(q, q.x - 1.0, q.y) and q.on_feet() and k.downed.is_empty(), "the first punch shakes someone")
+	var at := Vector2(q.x + q.ox, q.y + q.oy)
+	var most := 0.0
+	for i in 200:
+		k._t += 0.03; k._update_reeling(0.03)
+		most = maxf(most, Vector2(q.x + q.ox, q.y + q.oy).distance_to(at))
+		if k.reeling.is_empty(): break
+	ok(k.reeling.is_empty() and most > 0.1 and most < 3.0, "a few steps, one way or the other", most)
+	if k.downed.is_empty():
+		ok(q.is_simulated() and not q.is_limp() and Game.traffic.ped_count() == n, "and on they walk")
+		ok(not k.punch(q, q.x - 1.0, q.y), "the second one is enough")
+	var o: PedBody = walkers[1]
+	k.stagger(o, o.x - 1.0, o.y, 9.0)
+	for i in 100: k._update_reeling(0.03)
+	ok(k.reeling.is_empty() and k.downed.size() >= 1 and not o.is_simulated(), "too hard a blow and they are down")
+	k._update_downed(0.03); ok(k.downed.back().ped.is_limp(), "as the same body")
+	# Someone armed who takes a hit and stays up does not walk while they reel.
+	var u := k.add_gang("harbour", p.x + 6.0, p.y, p.h, 0x333333)
+	u.awake = true; k.shot(u, p.x, p.y, 0.5)
+	ok(u in k.others and u.officer.on_feet(), "a hit that is not the last one")
+	k._update_others(0.03); ok(u.officer.is_limp(), "keeps them busy")
+	k.others.erase(u); k._update_reeling(0.03); ok(k.reeling.is_empty(), "nobody left")
+
 func t_bumps() -> void:
 	await fresh()
 	var k := Game.classic

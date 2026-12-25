@@ -103,6 +103,8 @@ void OsmTraffic::set_external(const Ref<CarBody> &player, const Ref<CarSet> &sta
 	if (standing.is_valid()) for (const auto &c : standing->list) if (!c->curb) add(*c->b);
 	for (int64_t i = 0; i < others.size(); i++) { const Ref<CarBody> c = others[i]; if (c.is_valid()) add(*c->b); }
 }
+// The ragdoll of someone in the traffic who is trying to keep their balance.
+static const Ragdoll *reeling(const Walker *w) { return w->handle ? static_cast<const PedBody *>(w->handle)->rag.get() : nullptr; }
 TypedArray<PedBody> OsmTraffic::dodge(double dt, const Ref<CarBody> &car, double vx, double vy) {
 	TypedArray<PedBody> touched;
 	if (!sim) return touched;
@@ -124,6 +126,7 @@ TypedArray<PedBody> OsmTraffic::dodge(double dt, const Ref<CarBody> &car, double
 			}
 			if (car->distance_to_point(q->x + q->ox, q->y + q->oy) < 0.25) touched.push_back(person(q));
 		}
+		if (reeling(q)) continue;                 // they move by themselves
 		const double k = std::min(1.0, dt * (tx != 0 || ty != 0 ? 6 : 1.2));
 		q->ox += (tx - q->ox) * k;
 		q->oy += (ty - q->oy) * k;
@@ -309,7 +312,7 @@ void OsmAgentView::update(const Ref<OsmTraffic> &t, double alpha, const Ref<CarS
 	if (t.is_valid() && t->sim) {
 		for (const Vehicle *q : t->sim->vehicles) v.vehicle(*q, alpha);
 		if (t->sim->rail) for (const RailCar *c : t->sim->rail->cars) v.vehicle(*c, alpha);
-		for (const Walker *w : t->sim->peds) v.person(*w, alpha, w->ox, w->oy);
+		for (const Walker *w : t->sim->peds) if (const Ragdoll *r = reeling(w)) v.limp(*w, *r); else v.person(*w, alpha, w->ox, w->oy);
 		v.lamps(*t->sim);
 	}
 	v.crew = false;
@@ -326,7 +329,7 @@ void OsmAgentView::update(const Ref<OsmTraffic> &t, double alpha, const Ref<CarS
 		if (t.is_valid() && t->sim) {
 			for (const Vehicle *q : t->sim->vehicles) car(*q);
 			if (t->sim->rail) for (const RailCar *c : t->sim->rail->cars) car(*c);
-			for (const Walker *w : t->sim->peds) man(*w, w->ox, w->oy);
+			for (const Walker *w : t->sim->peds) if (const Ragdoll *r = reeling(w)) s.limp.push_back({ *w, *r }); else man(*w, w->ox, w->oy);
 		}
 		if (standing.is_valid()) for (const auto &c : standing->list) car(*c->b);
 		for (int64_t i = 0; i < extra.size(); i++) { const Ref<CarBody> c = extra[i]; if (c.is_valid()) car(*c->b); }

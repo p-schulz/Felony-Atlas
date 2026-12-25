@@ -366,9 +366,18 @@ void AgentView::person(const Person &p, double alpha, double ox, double oy) {
 void AgentView::limp(const Person &p, const Ragdoll &r) {
 	const V3 mid = r.centre();
 	if (!near(mid.x, mid.y, 1) || (p.id != -1 && !seen(mid.x, mid.y, mid.z - 0.5, 1, 1.5))) return;
-	const V3 sole[2] = { (r.at[KNEE_L] - r.at[FOOT_L]).unit(), (r.at[KNEE_R] - r.at[FOOT_R]).unit() };
+	const V3 sole[2] = { r.sole(0), r.sole(1) };
 	Skeleton q;
-	q.toe[0] = q.toe[1] = 0.1;
+	q.toe[0] = q.toe[1] = r.up ? 0 : 0.1;
+	if (r.up) {
+		// Who finds their balance goes on from here, not from the pose before.
+		const V3 o = r.stands();
+		const double c = std::cos(p.yaw), s = std::sin(p.yaw), k = 1 / std::max(0.1, p.size);
+		Posture &w = postures[&p];
+		for (int i = 0; i < JOINTS; i++) { const V3 d = (r.at[i] - o) * k; w.shown.at[i] = V3{ d.x * c + d.y * s, d.y * c - d.x * s, d.z }; }
+		w.shown.sole[0] = w.shown.sole[1] = { 0, 0, 1 };
+		w.x = o.x; w.y = o.y; w.t = time; w.yaw = p.yaw; w.key = -5; w.seen = frame; w.vx = w.vy = w.ax = w.ay = w.rate = 0;
+	}
 	dress(p, r.at, sole, mid - V3{ 0, 0, 0.12 }, false, q);
 }
 
