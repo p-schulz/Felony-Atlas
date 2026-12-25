@@ -28,7 +28,7 @@ func _ready() -> void:
 	main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	main.set_process(false)
-	for t: String in ["live"] if only == "live" else ["packages", "textures", "daylight", "weather", "drive", "small", "start", "enter", "jobs", "combat", "medics", "bumps", "reel", "police", "search", "duty", "beat", "stream", "finds", "tank", "heli", "water", "poles", "props", "bikes", "places", "trade", "rules", "rails", "news", "money", "extras", "streets", "power", "load", "below", "indoors", "tunnels", "santa", "race", "feats", "plants", "fire", "fronts", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "editor", "traffic", "input", "look", "choices", "signs", "works", "size", "ui", "film", "worlds", "sound", "maker"]:
+	for t: String in ["live"] if only == "live" else ["packages", "textures", "daylight", "weather", "drive", "small", "start", "enter", "jobs", "combat", "medics", "bumps", "reel", "sandbox", "police", "search", "duty", "beat", "stream", "finds", "tank", "heli", "water", "poles", "props", "bikes", "places", "trade", "rules", "rails", "news", "money", "extras", "streets", "power", "load", "below", "indoors", "tunnels", "santa", "race", "feats", "plants", "fire", "fronts", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "editor", "traffic", "input", "look", "choices", "signs", "works", "size", "ui", "film", "worlds", "sound", "maker"]:
 		if only and t not in only.split(",") and t != "start": continue
 		var t0 := Time.get_ticks_msec()
 		var f := failed
@@ -364,6 +364,50 @@ func t_reel() -> void:
 	ok(u in k.others and u.officer.on_feet(), "a hit that is not the last one")
 	k._update_others(0.03); ok(u.officer.is_limp(), "keeps them busy")
 	k.others.erase(u); k._update_reeling(0.03); ok(k.reeling.is_empty(), "nobody left")
+
+func t_sandbox() -> void:
+	var caught := func(s: Sandbox, n: float) -> Array:
+		# How many of nine stay up after a push of n m/s, and how many got it.
+		s.place()
+		for d in s.dummies: s.shove(d, Vector2.RIGHT, n)
+		for i in 120: s.update(0.03)
+		return [s.dummies.filter(func(d: Sandbox.Dummy) -> bool: return not d.ped.is_limp()).size(), s.dummies.size()]
+	await main.world.load_map(MapPackage.find(Sandbox.MAP))
+	main.start({ "seed": 3, "sandbox": true })
+	var s := Game.sandbox
+	var p := Game.player
+	ok(s.on and s.dummies.size() == 11 and Game.traffic.ped_count() == 0 and Game.traffic.vehicle_count() == 0, "nine on the square, two on the bridge, nobody else", [s.dummies.size(), Game.traffic.ped_count()])
+	ok(s.dummies[-1].home.z > 3.0 and s.dummies[-2].home.z > 3.0, "at the top of the stairs", [s.dummies[-1].home, s.dummies[-2].home])
+	s.v.again = 0
+	var soft: Array = caught.call(s, 0.6)
+	var hard: Array = caught.call(s, 6.0)
+	ok(soft[0] >= 9 and hard[0] == 0, "a nudge and a blow", [soft, hard])
+	s.put("balance", 0); ok(caught.call(s, 0.6)[0] == 0, "without balance"); s.put("balance", 100)
+	s.place(); s.v.again = 2
+	s.shove(s.dummies[0], Vector2.RIGHT, 6.0)
+	for i in 300: s.update(0.03)
+	ok(not s.dummies[0].ped.is_limp() and absf(s.dummies[0].ped.x - s.dummies[0].home.x) < 0.01, "up again, where they were")
+	# Carried by a joint.
+	var d := s.dummies[4]
+	p.yaw = (Vector2(d.ped.x, d.ped.y) - Vector2(p.x, p.y)).angle(); Game.main.hud.cross = Vector2.INF; Game.classic.aim = Vector2.INF
+	for i in 60: s.fire(); s.update(0.02)
+	ok(s._held != null and s._held.ped.bones()[s._joint].z > 1.4 * Game.size, "held up", s._held)
+	for i in 10: s.update(0.05)
+	ok(s._held == null, "let go")
+	s.place(); s.tool = "car"; s.v.car = 50
+	Game.classic.aim = Vector2(s.dummies[4].ped.x, s.dummies[4].ped.y); s.fire()
+	for i in 60: Game.crash.update(0.03); s.update(0.03)
+	ok(s.dummies.any(func(q: Sandbox.Dummy) -> bool: return q.ped.is_limp()), "a car")
+	s.place(); s.tool = "blast"; s.fire(); ok(s.dummies.filter(func(q: Sandbox.Dummy) -> bool: return q.ped.is_limp()).size() >= 5, "a blast")
+	s.tool = "drop"; s.fire(); s.v.again = 2
+	for i in 260: s.update(0.03)
+	ok(s.dummies.size() == 11, "who fell from above goes away again", s.dummies.size())
+	ok(Game.classic.heat == 0.0 and Game.classic.health == 100.0 and Game.save.head.is_empty(), "no consequences")
+	for id: String in Sandbox.TOOLS: s.next(1)
+	ok(s.tool == "weapon", "the weapons come after the tools", s.tool)
+	main.menu._go("sandbox"); ok(main.menu._rows.size() > 12, "a page of knobs"); main.menu._root()
+	main.to_title(); await fresh()
+	ok(not s.on and s.dummies.is_empty(), "and the city is itself again")
 
 func t_bumps() -> void:
 	await fresh()

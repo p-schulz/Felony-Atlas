@@ -2,7 +2,7 @@
 
 namespace osmcore {
 namespace {
-const double TICK = 1.0 / 180, G = 9.81;
+const double TICK = 1.0 / 180;
 const int TURNS = 4;
 // Per cent of the body at each point (parts of the body after Dempster and Winter, each shared by its
 // ends), and how thick it is there, m.
@@ -11,6 +11,8 @@ const double THICK[JOINTS] = { 0.10, 0.11, 0.11, 0.12, 0.12, 0.05, 0.05, 0.04, 0
 // How firmly the muscles hold each point, rad/s: legs carry, arms swing after.
 const double FIRM[JOINTS] = { 16, 22, 22, 40, 40, 14, 14, 11, 11, 45, 45, 60, 60 };
 const double ANKLE = 0.075, HALF_HIP = 0.092, HALF_SHOULDER = 0.19, LEG = 0.43;
+inline double weigh(int i) { return Ragdoll::tune.weight ? MASS[i] : 7.7; }
+inline double pull_down() { return 9.81 * Ragdoll::tune.gravity; }
 // The joint limits and the points each of them moves.
 enum { KNEE_TURN, HIP_BACK, HIP_OUT, HIP_IN, ELBOW_TURN, ARM_BACK, HAND_OUT, NECK, LIMITS };
 struct Moved { int n; int p[2][6]; };
@@ -279,7 +281,7 @@ Ragdoll::Ragdoll(const Person &p, double ox, double oy, V3 v, V3 push, double hi
 	if (feet <= 0 || p.ride || p.air || p.state == P_SIT || p.state == P_KNEEL) return;
 	up = true; legs = feet;
 	double all = 0;
-	for (int i = 0; i < JOINTS; i++) { mass = mass + at[i] * MASS[i]; vel = vel + (at[i] - old[i]) * (MASS[i] / TICK); all += MASS[i]; }
+	for (int i = 0; i < JOINTS; i++) { mass = mass + at[i] * weigh(i); vel = vel + (at[i] - old[i]) * (weigh(i) / TICK); all += weigh(i); }
 	mass = mass * (1 / all); vel = vel * (1 / all); vel.z = 0;
 	tall = (at[HIP_L].z + at[HIP_R].z) * 0.5 - p.h;
 	for (int k = 0; k < 2; k++) { plant[k] = at[FOOT_L + k]; plant[k].z = p.h + ANKLE * size; }
@@ -333,6 +335,7 @@ double Ragdoll::limit(int kind, int k) const {
 	return (q - up_ * h).len() - 0.14 * size;
 }
 void Ragdoll::limits() {
+	if (!tune.joints) return;
 	for (int kind = 0; kind < LIMITS; kind++) for (int k = 0; k < (kind == NECK ? 1 : 2); k++) {
 		const double c = limit(kind, k);
 		if (c >= 0) continue;
@@ -347,18 +350,18 @@ void Ragdoll::limits() {
 			q.x += e; g[i].x = (limit(kind, k) - c) / e; q = q0;
 			q.y += e; g[i].y = (limit(kind, k) - c) / e; q = q0;
 			q.z += e; g[i].z = (limit(kind, k) - c) / e; q = q0;
-			sum += g[i].dot(g[i]) / MASS[m.p[k][i]];
+			sum += g[i].dot(g[i]) / weigh(m.p[k][i]);
 		}
 		if (sum < 1e-9) continue;
 		const double by = std::min(-c, 0.04 * size) * 0.6 / sum;
-		for (int i = 0; i < m.n; i++) at[m.p[k][i]] = at[m.p[k][i]] + g[i] * (by / MASS[m.p[k][i]]);
+		for (int i = 0; i < m.n; i++) at[m.p[k][i]] = at[m.p[k][i]] + g[i] * (by / weigh(m.p[k][i]));
 	}
 }
 
 // Reeling. The body is a pendulum over its feet: where it would come to a stop (`stop`) has to be
 // stood on. Ankles do what they can; if that is not enough a foot goes there.
 void Ragdoll::balance(double dt, WalkGrid &grid) {
-	const double H = 0.95 * size, om = std::sqrt(G / H), T = 0.19;
+	const double G = std::max(0.05, tune.gravity) * 9.81, H = 0.95 * size, om = std::sqrt(G / H), T = 0.19 / std::max(0.1, tune.balance);
 	feet_t += dt; legs -= dt;
 	const V3 f{ std::cos(yaw), std::sin(yaw), 0 }, l{ -f.y, f.x, 0 };
 	auto flat = [](V3 v) { v.z = 0; return v; };
@@ -407,7 +410,7 @@ void Ragdoll::balance(double dt, WalkGrid &grid) {
 		if (q >= 1) { plant[moves] = to; last = moves; moves = -1; }
 	}
 	const double far = std::max(moves == 0 ? 0 : flat(plant[0] - go).len(), moves == 1 ? 0 : flat(plant[1] - go).len());
-	if (legs <= 0 || off > 0.95 * size || far > 0.72 * size || steps > 7) { up = false; return; }
+	if (legs <= 0 || off > 0.95 * size || far > 0.72 * size || steps > 7 * std::max(1.0, tune.balance) || tune.balance <= 0) { up = false; return; }
 	found = moves < 0 && vel.len() < 0.12 && off < 0.03 * size && feet_t > 0.5 ? found + dt : 0;
 	// How unsteady: the arms go out, the knees give.
 	const double shaky = std::min(1.0, off / (0.3 * size) + vel.len() * 0.55 + tip.len() * 0.15 + (legs < 0.6 ? 0.6 - legs : 0));
@@ -439,7 +442,7 @@ void Ragdoll::balance(double dt, WalkGrid &grid) {
 	for (int i = 0; i < JOINTS; i++) {
 		hurt[i] = std::max(0.0, hurt[i] - dt * 1.5);
 		const V3 v = (at[i] - old[i]) * (1 / dt), u = aimed ? (aim[i] - aims[i]) * (1 / dt) : vel;
-		const double w = FIRM[i] * (1 - hurt[i]) * std::min(1.0, 0.25 + feet_t * 5);       // (takes over softly from the pose before)
+		const double w = std::min(75.0, FIRM[i] * tune.muscle) * (1 - hurt[i]) * std::min(1.0, 0.25 + feet_t * 5);       // (takes over softly from the pose before)
 		at[i] = at[i] + ((aim[i] - at[i]) * (w * w) + (u - v) * (2 * w) + V3{ 0, 0, G * (1 - hurt[i]) }) * (dt * dt);
 		aims[i] = aim[i];
 	}
@@ -468,6 +471,7 @@ bool Ragdoll::step(double dt, WalkGrid &grid, const std::vector<const Body *> &c
 		if (rest) return false;
 		still = 0; age = 0;
 	}
+	if (held >= 0) still = age = 0;
 	left = std::min(left + dt, 0.1);
 	const V3 before = centre();
 	double t = 0;
@@ -480,7 +484,13 @@ bool Ragdoll::step(double dt, WalkGrid &grid, const std::vector<const Body *> &c
 }
 
 void Ragdoll::tick(double dt, WalkGrid &grid, const std::vector<const Body *> &cars) {
+	const double G = pull_down();
 	double floor[JOINTS];
+	if (held >= 0) {
+		const V3 d = goal - grip;
+		const double l = d.len(), most = std::min(l, std::min(12.0, 9 * l + 0.3) * dt);
+		if (l > 1e-6) grip = grip + d * (most / l);
+	}
 	if (up) balance(dt, grid);
 	for (int i = 0; i < JOINTS; i++) {
 		V3 v = (at[i] - old[i]) * 0.999;
@@ -498,11 +508,12 @@ void Ragdoll::tick(double dt, WalkGrid &grid, const std::vector<const Body *> &c
 			const V3 d = at[s.b] - at[s.a];
 			const double l = d.len();
 			if (l < 1e-6 || (s.kind == 1 && l >= s.len) || (s.kind == 2 && l <= s.len)) continue;
-			const double ma = MASS[s.a], mb = MASS[s.b];
+			const double ma = weigh(s.a), mb = weigh(s.b);
 			const V3 m = d * ((l - s.len) / l / (ma + mb));
 			at[s.a] = at[s.a] + m * mb; at[s.b] = at[s.b] - m * ma;
 		}
 		limits();
+		if (held >= 0) at[held] = grip;
 		for (int i = 0; i < JOINTS; i++) if (at[i].z < floor[i] + THICK[i] * size) at[i].z = floor[i] + THICK[i] * size;
 	}
 	for (int i = 0; i < JOINTS; i++) if (at[i].z <= floor[i] + THICK[i] * size + 1e-4) {

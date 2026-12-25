@@ -91,7 +91,23 @@ bool PedBody::step_limp(double dt, const Ref<OsmMap> &map, const TypedArray<CarB
 	p->x = p->px = c.x; p->y = p->py = c.y; p->h = p->ph = c.z - 0.1;
 	return moving;
 }
+PackedVector3Array PedBody::bones() const {
+	PackedVector3Array a;
+	if (!rag) return a;
+	auto add = [&](const V3 &v) { a.push_back(Vector3(real_t(v.x), real_t(v.y), real_t(v.z))); };
+	for (const V3 &v : rag->at) add(v);
+	if (rag->up) { V3 w = rag->weight(), s = rag->stops(); s.z = rag->stands().z; add(w); add(s); add(rag->foot(0)); add(rag->foot(1)); }
+	return a;
+}
+void PedBody::tune(const Dictionary &o) {
+	Tuning t;
+	t.gravity = o.get("gravity", 1.0); t.muscle = o.get("muscle", 1.0); t.balance = o.get("balance", 1.0); t.joints = o.get("joints", true); t.weight = o.get("weight", true);
+	Ragdoll::tune = t;
+}
 void PedBody::_bind_methods() {
+	ClassDB::bind_method(D_METHOD("pull", "joint", "to"), &PedBody::pull);
+	ClassDB::bind_method(D_METHOD("bones"), &PedBody::bones);
+	ClassDB::bind_static_method("PedBody", D_METHOD("tune", "options"), &PedBody::tune);
 	OC_BIND(PedBody, INT, ride)
 	ClassDB::bind_method(D_METHOD("going"), &PedBody::going);
 	ClassDB::bind_method(D_METHOD("go_limp", "velocity", "push", "height", "feet"), &PedBody::go_limp, DEFVAL(0.0));

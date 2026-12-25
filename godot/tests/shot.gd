@@ -36,7 +36,7 @@ func _ready() -> void:
 	var t0 := Time.get_ticks_msec()
 	await main.world.load_map(MapPackage.find(a.get("map", "test-town")))
 	var t1 := Time.get_ticks_msec()
-	main.start({ "seed": 7 })
+	main.start({ "seed": 7, "sandbox": a.has("sandbox") })
 	main.menu.visible = false
 	var t2 := Time.get_ticks_msec()
 	main.set_process(false)
@@ -84,6 +84,16 @@ func _ready() -> void:
 		if a.swim == "car": Game.player.enter(Game.new_car("car", q.x - cos(q.z) * 9.0, q.y - sin(q.z) * 9.0, 0.0, q.z, 0xb3202a, -90)); Game.player.vx = cos(q.z) * 14.0; Game.player.vy = sin(q.z) * 14.0; Game.player.yaw = q.z
 	# scene=taxi | medic | police | fire: at that work; block: a roadblock ahead; ramp: over one;
 	# package, skull: next to one; rob, turf: see there.
+	if a.has("sandbox"):         # what happens to the dummies: sandbox=shove|car|blast|drop|grab after=<s> speed=<of it> bones
+		var w := Game.sandbox
+		w.tool = a.sandbox; w.v.bones = a.has("bones"); w.v.again = 0
+		if a.has("speed"): w.v[a.sandbox] = float(a.speed)
+		main.hud.dialog.clear()
+		if a.sandbox == "shove": for i in w.dummies.size(): w.shove(w.dummies[i], Vector2.from_angle(i * 2.4), w.v.shove)
+		Game.classic.aim = Vector2(-22.0, 9.5)
+		for i in int(float(a.get("after", "0.5")) * 60.0):
+			if a.sandbox == "grab" or i == 0 and a.sandbox != "shove": w.fire()
+			main.advance(1.0 / 60.0, Intent.new()); Game.classic.aim = Vector2(-22.0, 9.5)
 	var stage: String = a.get("scene", "")
 	var p := Game.player
 	if stage in ["taxi", "medic", "police", "fire"]:

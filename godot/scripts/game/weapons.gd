@@ -117,7 +117,7 @@ func label() -> String:
 	var n: int = ammo.get(current, 0)
 	return tr(LIST[current].name) + ("" if n < 0 else "  %d" % n)
 func _spend() -> void:
-	if ammo[current] < 0 or Game.feats.on("ammo"): return
+	if ammo[current] < 0 or Game.feats.on("ammo") or Game.sandbox.on: return
 	ammo[current] -= 1
 	if ammo[current] > 0: return
 	ammo.erase(current)
@@ -136,6 +136,7 @@ func targets(x: float, y: float, r: float) -> Array[Dictionary]:
 	if Game.traffic:
 		for q: PedBody in Game.traffic.peds_near(x, y, r): add.call(q, null, "ped", q.x + q.ox, q.y + q.oy, 0.4)
 		for c: CarBody in Game.traffic.vehicles_near(x, y, r): add.call(c, null, "vehicle", c.x, c.y, c.W / 2 + 0.3)
+	for d in Game.sandbox.dummies: add.call(d.ped, d, "dummy", d.ped.x, d.ped.y, 0.4)
 	for m in k.torches: add.call(m.ped, null, "ped", m.ped.x, m.ped.y, 0.4)
 	for u in k.police + k.others:
 		if u.officer: add.call(u.officer, u, "officer", u.officer.x, u.officer.y, 0.4)
@@ -154,6 +155,7 @@ func strike(t: Dictionary, dmg: float, power: float, burning := false) -> void:
 			if not k.knockdown(t.o, p.x, p.y, false, power, 1.2, burning): return
 			k.crime("knockdown", t.at.x, t.at.y)
 		"officer": k.shot(t.unit, p.x, p.y, power, burning)
+		"dummy": Game.sandbox.hit(t.unit, p.x, p.y, power)
 		"vehicle": k.damage(t.o, dmg, "shot")
 		"camera": Game.cameras.smash(t.o)
 		"ware": Game.marks.strike(t.o, dmg)

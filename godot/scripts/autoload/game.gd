@@ -40,6 +40,7 @@ var ride := Ride.new()
 var news := News.new()
 var animals: Animals
 var main: Node
+var sandbox: Sandbox
 var vans: Vans
 var sights: Sights
 var trailers: Trailers

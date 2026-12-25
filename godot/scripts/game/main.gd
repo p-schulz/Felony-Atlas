@@ -111,6 +111,8 @@ func _ready() -> void:
 	add_child(Game.radio)
 	Game.weapons = Weapons.new()
 	add_child(Game.weapons)
+	Game.sandbox = Sandbox.new()
+	add_child(Game.sandbox)
 	var ring := TorusMesh.new()
 	ring.inner_radius = 0.75; ring.outer_radius = 0.95; ring.rings = 40; ring.ring_segments = 4
 	var m := StandardMaterial3D.new()
@@ -137,6 +139,7 @@ func _ready() -> void:
 	Game.feats.restore()
 	menu.play.connect(play)
 	menu.play_world.connect(play_world)
+	menu.sandbox.connect(func() -> void: play(MapPackage.find(Sandbox.MAP), { "seed": 1, "sandbox": true }))
 	menu.leave.connect(to_title)
 	menu.locate.connect(func(done: Callable) -> void:
 		menu.visible = false
@@ -239,6 +242,7 @@ func start(options := {}) -> void:
 	Game.money = 0; Game.now = 0.0; Game.paused = false
 	Game.left_hand = world.package.manifest.get("left_hand", false)
 	Game.fx.clear()
+	Game.sandbox.clear(); Game.sandbox.on = options.get("sandbox", false)
 	coasting.clear(); Game.fading.clear(); Game.helis.clear(); Game.boats.clear()
 	if Game.classic: Game.witness.clear(); Game.marks.clear(); Game.blocks.clear(); Game.duty.clear()
 	Game.indoors.clear(); Game.stunts.clear(); Game.finds.clear(); Game.cameras.clear(); Game.animals.clear(); Game.vans.clear(); Game.sights.clear(); Game.events.clear(); Game.crew.clear(); Game.trailers.clear(); Game.below.clear(); Game.tunnels.clear(); Game.magic.clear()
@@ -288,7 +292,7 @@ func start(options := {}) -> void:
 	Game.traffic = OsmTraffic.new()
 	var stands := PackedFloat64Array()
 	for q: Dictionary in world.objects.get("parked", []): stands.append_array([q.x, q.y, q.yaw, q.L, q.W])
-	var ok := Game.traffic.setup(map, { "seed": seed_ if seed_ else 1, "vehicle_density": Rhythm.cars(), "ped_density": Rhythm.people(), "jaywalk": true, "jams": true, "warmup": 20.0, "motorcycles": 0.07, "scooters": 0.09, "bicycles": 5.0, "parked": stands, "focus_x": state.player.x if state.has("player") else at.x, "focus_y": state.player.y if state.has("player") else at.y, "focus_r": float(s.get_value("traffic_radius")), "size": Game.size })
+	var ok := Game.traffic.setup(map, { "seed": seed_ if seed_ else 1, "vehicle_density": Rhythm.cars(), "ped_density": Rhythm.people(), "jaywalk": true, "jams": true, "warmup": 20.0, "motorcycles": 0.07, "scooters": 0.09, "bicycles": 0.0 if Game.sandbox.on else 5.0, "parked": stands, "focus_x": state.player.x if state.has("player") else at.x, "focus_y": state.player.y if state.has("player") else at.y, "focus_r": float(s.get_value("traffic_radius")), "size": Game.size })
 	if not ok: Game.traffic = null
 	view.view.build_signals(map)
 	Game.player = PlayerBody.new(map, at.x, at.y, PI / 2)
@@ -326,7 +330,7 @@ func start(options := {}) -> void:
 	Game.finds.setup()
 	Game.cameras.setup()
 	Game.sights.setup()
-	Game.weapons.scatter()
+	if not Game.sandbox.on: Game.weapons.scatter()
 	Game.classic = Classic.new()
 	Game.medics = Medics.new()
 	Game.blaze = Blaze.new(); Game.brigade = Brigade.new()
@@ -339,8 +343,8 @@ func start(options := {}) -> void:
 	_district = -2; _district_new = -2
 	spawn_car_near()
 	hud.dialog.clear()
-	if not options.get("film", false): Game.jobs.announce(s.get_value("classic") and not state.has("player"))
-	if s.get_value("classic") and not state.has("player"): Game.classic.set_enabled(true)
+	if not options.get("film", false) and not Game.sandbox.on: Game.jobs.announce(s.get_value("classic") and not state.has("player"))
+	if s.get_value("classic") and not state.has("player") and not Game.sandbox.on: Game.classic.set_enabled(true)
 	Game.save.restore(state)
 	hud.toast.clear()
 	Game.feats.credit()
@@ -352,6 +356,7 @@ func start(options := {}) -> void:
 	hud.comic.clear()
 	get_viewport().disable_3d = false
 	Game.running = true
+	if Game.sandbox.on: Game.sandbox.begin()
 
 ## Motorcycles, bicycles and rental e-scooters on the pavement next to parked cars and along the
 ## walkways, at most one group in 50 m. The same ones every time: what happens to them is saved.
@@ -443,6 +448,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		if _by_key(e): return
 		var digit: int = e.physical_keycode - KEY_0
 		if digit > 0 and digit <= 9 and Game.story.asking: Game.story.choose(digit - 1)
+		elif digit >= 0 and digit <= 9 and Game.sandbox.on: Game.sandbox.choose(Weapons.LIST.keys()[(digit + 9) % 10])
 		elif digit >= 0 and digit <= 9: Game.weapons.select(Weapons.LIST.keys()[(digit + 9) % 10])
 ## What happens once when a key goes down; what is held is asked for elsewhere.
 func _by_key(e: InputEvent) -> bool:
@@ -507,6 +513,7 @@ func _action(a: String) -> void:
 		"camera": Settings.put("camera", "follow" if tilt and not follow else ("above" if tilt else "tilt"))        # one button for all three
 		"semantic": world.set_semantic(not world.semantic); _apply_screen()
 		"duty":
+			if Game.sandbox.on: Game.sandbox.place(); return
 			if Game.magic.on() and Game.player.mode == PlayerBody.FOOT and not Game.duty.on() and not Game.beat.on: Game.magic.call_sleigh()
 			elif Game.beat.on: Game.beat.end()
 			elif Game.beat.sworn and Game.player.car and Game.player.car.police and Duty.of(Game.player.car) == "police" and Game.classic.on: Game.beat.start()
@@ -534,6 +541,7 @@ func _action(a: String) -> void:
 		"weapon_next", "weapon_prev":
 			var by := 1 if a == "weapon_next" else -1
 			if Game.story.asking: Game.story.move(by)
+			elif Game.sandbox.on: Game.sandbox.next(by)
 			elif Game.classic.on: Game.weapons.next(by)
 		"shadows", "retro", "blood", "glow", "sound": _toggle(a)
 		"trees": world.set_trees_visible(not world.trees_visible())
@@ -894,6 +902,7 @@ func advance(dt: float, input: Intent) -> void:
 	Game.below.update(dt)
 	Game.tunnels.update(dt)
 	k.update(dt)
+	Game.sandbox.update(dt)
 	Game.medics.update(dt)
 	Game.blaze.update(dt)
 	Game.brigade.update(dt)
@@ -956,6 +965,7 @@ func _draw_agents() -> void:
 		if u.car: cars.append(u.car)
 		if u.officer: peds.append(u.officer)
 	for d in k.torches + k.downed: peds.append(d.ped)
+	for d in Game.sandbox.dummies: peds.append(d.ped)
 	if Game.trailers.on: cars.append(Game.trailers.on)
 	cars.append_array(Game.below.cars())
 	if p.rides: pass

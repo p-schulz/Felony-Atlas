@@ -96,7 +96,7 @@ static func hp_of(c: CarBody) -> float:
 func level() -> int: return clampi(floori(heat), 0, 5)
 func frozen() -> bool: return down != ""
 ## The clock slows down at the moment of a wasted or busted.
-func pace() -> float: return 0.4 if Game.stunts.slow and not frozen() else minf(1.0, 0.3 + 0.7 * _down_t) if frozen() and Comic.enabled() else (0.45 if Game.feats.on("slow") else 1.0)
+func pace() -> float: return Game.sandbox.v.slow / 100.0 if Game.sandbox.on else 0.4 if Game.stunts.slow and not frozen() else minf(1.0, 0.3 + 0.7 * _down_t) if frozen() and Comic.enabled() else (0.45 if Game.feats.on("slow") else 1.0)
 
 func set_enabled(value: bool) -> bool:
 	var p := Game.player
@@ -126,7 +126,7 @@ func _witnessed(x: float, y: float) -> bool:
 		if Vector2(u.car.x - x, u.car.y - y).length() < WITNESS or (u.officer and Vector2(u.officer.x - x, u.officer.y - y).length() < WITNESS): return true
 	return false
 func crime(kind: String, x: float, y: float) -> void:
-	if not on or Game.feats.on("police"): return
+	if not on or Game.feats.on("police") or Game.sandbox.on: return
 	var base: float = CRIMES.get(kind, 0.3)
 	if Game.finds.run: return
 	if Game.beat.crime(kind, x, y): return
@@ -521,6 +521,7 @@ func blast(x: float, y: float, h: float, r: float, dmg: float, source: CarBody) 
 	Game.cameras.blast(x, y, r)
 	Game.marks.blast(x, y, h, r)
 	Game.blaze.burst(x, y, h, r)
+	Game.sandbox.blast(x, y, h, r)
 	if Game.traffic:
 		Game.traffic.scare(x, y, 60.0, 14.0)
 		for q: PedBody in Game.traffic.peds_near(x, y, r):
@@ -547,7 +548,7 @@ func blast(x: float, y: float, h: float, r: float, dmg: float, source: CarBody) 
 		if d < r and absf(p.h - h) < r: hurt_player(75.0 * (1.0 - d / r), Vector2(x, y), 1.4)
 var _blow := Vector3.ZERO          # what knocked the player over: from x, y, power
 func hurt_player(n: float, from := Vector2.INF, power := 0.6) -> void:
-	if not on or frozen() or n <= 0.0 or Game.feats.on("skin") or Game.magic.shield(): return
+	if not on or Game.sandbox.on or frozen() or n <= 0.0 or Game.feats.on("skin") or Game.magic.shield(): return
 	_blow = Vector3(from.x, from.y, power) if from != Vector2.INF else Vector3(Game.player.x - 1.0, Game.player.y, 0.3)
 	var soak := minf(armour, n * 0.7)
 	armour -= soak; n -= soak
@@ -695,6 +696,7 @@ func _update_downed(dt: float) -> void:
 func fire() -> void:
 	if not on or frozen() or cool > 0.0 or Game.player.swim: return
 	var p := Game.player
+	if Game.sandbox.on and Game.sandbox.fire(): return
 	if p.mode == PlayerBody.CAR and p.car.type == "tank": _cannon(); return
 	if p.mode == PlayerBody.CAR and p.car.service == 2: Game.duty.hose(); return
 	Game.weapons.fire()

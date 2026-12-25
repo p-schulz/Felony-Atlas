@@ -160,12 +160,13 @@ func _build() -> void:
 				r.insert(1, _item("PHOTO AND REPLAY", func() -> void: photo.emit(), "THE LAST 12 SECONDS, FROM ANY SIDE"))
 				if Game.news.paper: r.insert(1, _item("NEWSPAPER", func() -> void: read.emit(), "WHAT YOU DID, ACCORDING TO OTHERS"))
 				r.insert(-2, _item("MISSIONS", _go.bind("missions"), "WRITE YOUR OWN AND PLAY THEM"))
+				if Game.sandbox.on: r.insert(1, _item("TEST SITE", _go.bind("sandbox"), "TOOLS, GRAVITY, MUSCLES, SLOW MOTION")); r[1].color = Grit.GREEN
 				if kept: r.insert(2, _item("SAVE A COPY", _copy_running, "THE WORLD SAVES ITSELF. A COPY IS A WAY BACK"))
 				r.append(_item("SAVE AND QUIT", func() -> void: leave.emit()) if kept else _item("QUIT TO TITLE", _ask.bind("LEAVE THIS CITY?", func() -> void: leave.emit())))
 			else:
 				if _worlds:
 					r = [_item("CONTINUE", func() -> void: play_world.emit(_worlds[0].id), tr("%s: DAY %d IN %s") % [_worlds[0].name, _worlds[0].day, _worlds[0].place]), _item("WORLDS", _go.bind("worlds"), tr("%d SAVED") % _worlds.size())]
-				r.append_array([_item("NEW WORLD", _new_world, "A CITY, A SEED, AND ALL YOU DO THERE", _maps.is_empty()), _item("MISSIONS", _go.bind("missions"), "WRITE YOUR OWN AND PLAY THEM"), _achievements(), _item("OPTIONS", _go.bind("options")), _item("CONTROLS", _go.bind("keys")), _item("TRAILER", func() -> void: trailer.emit(), "54 SECONDS. ESC ENDS IT", not Showreel.possible()), _item("CREDITS", _go.bind("credits"))])
+				r.append_array([_item("NEW WORLD", _new_world, "A CITY, A SEED, AND ALL YOU DO THERE", _maps.is_empty()), _item("MISSIONS", _go.bind("missions"), "WRITE YOUR OWN AND PLAY THEM"), _item("RAGDOLL TEST SITE", func() -> void: sandbox.emit(), "DUMMIES, TOOLS AND NO CONSEQUENCES", MapPackage.find(Sandbox.MAP) == ""), _achievements(), _item("OPTIONS", _go.bind("options")), _item("CONTROLS", _go.bind("keys")), _item("TRAILER", func() -> void: trailer.emit(), "54 SECONDS. ESC ENDS IT", not Showreel.possible()), _item("CREDITS", _go.bind("credits"))])
 				r.append(_item("QUIT", func() -> void: get_tree().quit()))
 		"worlds":
 			for w in _worlds: r.append(_item(w.name, _look.bind(w), tr("%s, DAY %d, %s") % [w.place, w.day, Game.money_text(w.money)]))
@@ -233,6 +234,7 @@ func _build() -> void:
 			if not Settings.touch: r.insert(6, _choice("CONTROLS", "controls", [["standard", "MOUSE"], ["turn", "TURN"]], "MOUSE: FACE THE CROSSHAIR. TURN: A AND D TURN, W AND S WALK"))
 			if not Game.running: for q in r: if q.label in ["CLASSIC MODE", "TIME OF DAY", "WEATHER"]: q.tip = "FOR NEW WORLDS. SAVED ONES KEEP THEIR OWN"
 		"graphics": r = _graphics_rows()
+		"sandbox": r = _sandbox_rows()
 		"sound": r = [_choice("VOLUME", "volume", [[0, "0"], [25, "25"], [50, "50"], [80, "80"], [100, "100"]]), _switch("SOUND", "sound"), _switch("CAR RADIO", "radio"), _switch("MENU MUSIC", "music"), _return()]
 		"ease":
 			var share := func(l: Array) -> Array: return l.map(func(v: Variant) -> Array: return [v, "%d %%" % (roundi(v * 100.0) if v is float else v)])
@@ -260,6 +262,31 @@ func _build() -> void:
 	_sel = clampi(_sel, 0, maxi(0, _rows.size() - 1))
 	if _rows and not _can(_sel): _step(1)
 	_place_rows()
+## The test site's knobs (scripts/game/sandbox.gd).
+func _sandbox_rows() -> Array[Dictionary]:
+	var s := Game.sandbox
+	var knob := func(label: String, key: String, options: Array, tip := "") -> Dictionary:
+		var at := 0
+		for i in options.size(): if options[i][0] == s.v[key]: at = i
+		return _own(label, options[at][1], tip, func(by: int) -> void: s.put(key, options[posmod(at + by, options.size())][0]))
+	var share := func(l: Array) -> Array: return l.map(func(q: int) -> Array: return [q, "%d %%" % q])
+	var tools: Array = Sandbox.TOOLS.keys()
+	return [_item("EVERYONE BACK ON THEIR FEET", func() -> void: s.place(); _resume()),
+		_own("TOOL", Sandbox.TOOLS[s.tool], "GRAB: HOLD FIRE AND CARRY SOMEONE AROUND. LET GO TO THROW", func(by: int) -> void: s.tool = tools[posmod(tools.find(s.tool) + by, tools.size())]),
+		knob.call("SHOVE", "shove", [0.5, 1.0, 1.5, 2.0, 3.0, 5.0, 8.0].map(func(q: float) -> Array: return [q, "%s M/S" % q]), "UP TO ABOUT 1.5 M/S MOST CATCH THEMSELVES"),
+		knob.call("CAR", "car", [5, 10, 15, 30, 50, 70, 100].map(func(q: int) -> Array: return [q, "%d KM/H" % q])),
+		knob.call("DUMMIES", "dummies", [1, 4, 9, 16, 25].map(func(q: int) -> Array: return [q, str(q)])),
+		knob.call("GET UP AGAIN", "again", [[0, "NEVER"], [2, "2 S"], [4, "4 S"], [10, "10 S"]], "AFTER LYING STILL FOR SO LONG"),
+		_head("BODY"),
+		knob.call("BALANCE", "balance", share.call([0, 50, 100, 200]), "HOW QUICKLY A FOOT GOES WHERE IT IS NEEDED. 0 %: NOT AT ALL"),
+		knob.call("MUSCLES", "muscle", share.call([25, 50, 100, 200]), "HOW FIRMLY THEY HOLD THEMSELVES WHILE STAGGERING"),
+		knob.call("JOINT LIMITS", "joints", [[true, "ON"], [false, "OFF"]], "OFF: KNEES BEND ANY WAY, AS THEY USED TO"),
+		knob.call("WEIGHT", "weight", [[true, "REAL"], [false, "EVEN"]], "EVEN: A HAND WEIGHS AS MUCH AS A HIP"),
+		_head("WORLD"),
+		knob.call("GRAVITY", "gravity", [[17, "MOON"], [38, "MARS"], [100, "EARTH"], [250, "JUPITER"]], "FOR BODIES ONLY"),
+		knob.call("SPEED", "slow", share.call([100, 50, 25, 10])),
+		knob.call("SKELETON", "bones", [[false, "OFF"], [true, "ON"]], "JOINTS, WEIGHT, AND THE CIRCLE WHERE IT WOULD COME TO REST"),
+		_item("AS IT WAS", func() -> void: s.v = Sandbox.USUAL.duplicate(); s.tuned(); s.place(); _build(), "BACK TO THE DEFAULTS"), _return()]
 func _graphics_rows() -> Array[Dictionary]:
 	var plus := RenderingServer.get_current_rendering_method() == "forward_plus"
 	var sets := Graphics.PRESETS.keys()
@@ -374,10 +401,11 @@ func _map() -> Dictionary:
 	return _maps[0] if _maps else {}
 ## Pages to read: up and down scroll.
 func _reading() -> bool: return _page in ["status", "credits"] or _page == "keys" and _device == "TOUCH"
-func _title() -> String: return tr({ "worlds": "WORLDS", "world": "WORLD", "create": "NEW WORLD", "city": "SELECT CITY", "new": "NEW CITY", "options": "OPTIONS", "game": "GAME", "graphics": "GRAPHICS", "sound": "SOUND", "ease": "SEEING AND READING", "look": "LOOK", "status": "STATUS", "feats": "ACHIEVEMENTS", "cheats": "CHEATS", "keys": "CONTROLS", "credits": "CREDITS", "ask": "SURE?", "load": "PLEASE WAIT", "missions": "MISSIONS", "mission": "MISSION", "step": "STEP" }.get(_page, ""))
+func _title() -> String: return tr({ "worlds": "WORLDS", "world": "WORLD", "create": "NEW WORLD", "city": "SELECT CITY", "new": "NEW CITY", "options": "OPTIONS", "game": "GAME", "graphics": "GRAPHICS", "sandbox": "TEST SITE", "sound": "SOUND", "ease": "SEEING AND READING", "look": "LOOK", "status": "STATUS", "feats": "ACHIEVEMENTS", "cheats": "CHEATS", "keys": "CONTROLS", "credits": "CREDITS", "ask": "SURE?", "load": "PLEASE WAIT", "missions": "MISSIONS", "mission": "MISSION", "step": "STEP" }.get(_page, ""))
 
 # ---------- moving around ----------
 signal leave
+signal sandbox                     # the ragdoll test site
 signal photo
 signal read                        # the newspaper
 signal locate(done: Callable)      # a place on the city map
@@ -610,7 +638,7 @@ func _pick_file() -> void:
 	add_child(d)
 	d.popup_centered_ratio(0.7)
 func refresh_maps() -> void:
-	_maps = MapPackage.list()
+	_maps = MapPackage.list().filter(func(m: Dictionary) -> bool: return m.id != Sandbox.MAP)
 	_build()
 func progress(text: String, share: float) -> void:
 	if _page != "load": _wait(text)

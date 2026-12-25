@@ -693,6 +693,21 @@ It takes as long as it takes: no frame is dropped. The result is `build/trailer.
 - A pedestrian keeps their place in the traffic meanwhile (`Walker.hold`) and walks on, faster than before. Replays show it too.
 - `tests/people.tscn -- reel=1.0 [feet=0.7]` draws three blows, every column a sixth of a second later. Test: `reel`.
 
+## Ragdoll test site
+
+- Title screen > Ragdoll test site. `scripts/game/sandbox.gd` (`Game.sandbox`), started with `main.start({ "sandbox": true })`:
+  no traffic, police, damage, jobs or achievements, nothing saved. In a city nothing of it runs.
+- Ground: `maps/test-site.fmap`, made by `tools/make-test-site.mjs` (OSM file) and `tools/bake-map.mjs`; the two command
+  lines stand at the top of the first one. Hidden from the list of cities.
+- Dummies are `PedBody` like everyone, hit through the same ragdoll and balance; weapons know them as kind `dummy`.
+- Tools (weapon keys, then fire): grab, shove (m/s), a car without a driver (km/h), blast, drop from 9 m, then all weapons.
+  The duty key puts everyone back.
+- Game menu > Test site: `PedBody.tune()` sets gravity, muscles, balance, joint limits and weights for all ragdolls
+  (`Ragdoll::tune`); it is reset on leaving. Slow motion, and a skeleton view: joints, weight, and the circle where the
+  weight would come to rest (green: the feet are near enough, red: a step is due).
+- `PedBody.pull(joint, to)` carries someone by a joint, `bones()` returns the joints.
+- Pictures: `tests/shot.tscn -- map=test-site sandbox=shove|car|blast|drop|grab speed=1.6 after=0.5 bones out=...`; test `sandbox`.
+
 ## Not verified: needs a real machine
 
 Everything so far ran in a container without a graphics card. In this order:

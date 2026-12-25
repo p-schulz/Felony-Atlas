@@ -31,8 +31,12 @@ struct Skeleton { V3 at[JOINTS], sole[2]; double look = 0, nod = 0; int key = 0;
 V3 bend(const V3 &a, V3 &b, double l1, double l2, const V3 &out);
 Skeleton pose_of(const Person &p, double pace, double time, bool umbrella = false);
 
+// For playing around with (the test site): the same for everyone.
+struct Tuning { double gravity = 1, muscle = 1, balance = 1; bool joints = true, weight = true; };
+
 class Ragdoll {
 public:
+	static inline Tuning tune;
 	V3 at[JOINTS];
 	bool rest = false;
 	bool up = false;                            // reeling, still on their feet
@@ -50,6 +54,11 @@ public:
 	V3 centre() const { return (at[HIP_L] + at[HIP_R] + at[SHOULDER_L] + at[SHOULDER_R]) * 0.25; }
 	bool steady() const { return up && found > 0.15; }          // the balance is back
 	V3 stands() const { return up ? V3{ mass.x, mass.y, (plant[0].z + plant[1].z) * 0.5 - 0.075 * size } : centre(); }
+	// Someone holds a point and carries it to `to`; the rest hangs on it (-1: lets go).
+	void pull(int joint, V3 to) { if (joint >= 0 && held < 0) grip = at[joint]; held = joint; goal = to; if (joint >= 0) { up = rest = false; still = age = 0; } }
+	V3 weight() const { return mass; }
+	V3 stops() const { return mass + vel * std::sqrt(0.95 * size / (9.81 * std::max(0.05, tune.gravity))); }       // where the balance would come to rest
+	V3 foot(int k) const { return plant[k]; }
 	V3 sole(int k) const;                       // where the upper side of a foot faces
 
 private:
@@ -61,6 +70,8 @@ private:
 	// On their feet: the centre of mass as a pendulum over the supporting foot.
 	V3 mass, vel, plant[2], from, to, lean, tip, aims[JOINTS];
 	double legs = 0, feet_t = 0, swing = 0, flail = 0, tall = 0, found = 0, hurt[JOINTS] = {};
+	int held = -1;
+	V3 grip, goal;
 	int moves = -1, last = -1;                  // which foot is in the air, which was
 	bool aimed = false;
 	void tick(double dt, WalkGrid &grid, const std::vector<const Body *> &cars);

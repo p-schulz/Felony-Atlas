@@ -142,7 +142,7 @@ func _reach(id: String, n: int) -> void:
 	Bus.achieved.emit(id)
 	if done.size() == LIST.size() - 1: _reach("all", 1)
 func note(id: String, n := 1) -> void:
-	if Cinema.on: return           # acting does not count
+	if Cinema.on or Game.sandbox.on: return           # acting does not count
 	Game.news.note(id, n); Game.daily.note(id, n)
 	if Game.story: Game.story.heard(id)
 	if not LIST.has(id): return

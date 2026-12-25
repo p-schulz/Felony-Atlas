@@ -305,18 +305,19 @@ func _draw_overlay() -> void:
 		if Game.player.swim or Game.player.breath < 0.99: _bar(y, tr("BREATH"), Game.player.breath, Color("5ad0ff") if Game.player.breath > 0.3 or Settings.blink(2.0) else Color("ff5a4a")); y += 16
 		if c == null or c.type != "tank":
 			var id := Game.weapons.current
+			var bare: bool = Game.sandbox.on and Game.sandbox.tool != "weapon"
 			var n: int = Game.weapons.ammo.get(id, -1)
 			var big := Grit.head()
 			var left := r
-			if n >= 0:
+			if n >= 0 and not bare:
 				var few: bool = n <= maxi(1, Weapons.LIST[id].load / 5)
 				var tall := 34
 				left -= big.get_string_size(str(n), HORIZONTAL_ALIGNMENT_LEFT, -1, tall).x
 				_overlay.draw_string_outline(big, Vector2(left, y + 32), str(n), HORIZONTAL_ALIGNMENT_LEFT, -1, tall, 5, Color(0, 0, 0, 0.6))
 				_overlay.draw_string(big, Vector2(left, y + 32), str(n), HORIZONTAL_ALIGNMENT_LEFT, -1, tall, Color("ff5a4a") if few else Grit.BONE)
 				left -= 10.0
-			Grit.weapon(_overlay, id, Rect2(left - 92, y + 4, 92, 32), Grit.BONE)
-			var arms := tr(Weapons.LIST[id].name)
+			if not bare: Grit.weapon(_overlay, id, Rect2(left - 92, y + 4, 92, 32), Grit.BONE)
+			var arms := Game.sandbox.label() if bare else tr(Weapons.LIST[id].name)
 			var at := Vector2(r - f.get_string_size(arms, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x, y + 52)
 			_overlay.draw_string_outline(f, at, arms, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, 4, Color(0, 0, 0, 0.6))
 			_overlay.draw_string(f, at, arms, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, ACCENT)

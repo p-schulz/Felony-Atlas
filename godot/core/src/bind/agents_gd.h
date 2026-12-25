@@ -90,6 +90,12 @@ public:
 	// Goes on as the ragdoll of someone else.
 	void take(const godot::Ref<PedBody> &o) { if (o.is_valid()) rag = std::move(o->rag); }
 	bool on_feet() const { return rag && rag->up; }
+	// Held at a joint (Joint in world/ragdoll.h) and carried to a place; -1 lets go.
+	void pull(int joint, const godot::Vector3 &to) { if (rag && joint < JOINTS) rag->pull(joint, { to.x, to.y, to.z }); }
+	// The joints in the frame of the map; of someone who reels also their weight, where that would come to rest, and both feet.
+	godot::PackedVector3Array bones() const;
+	// gravity, muscle, balance (1: as usual), joints, weight: for every ragdoll. What is missing is as usual.
+	static void tune(const godot::Dictionary &o);
 	bool step_limp(double dt, const godot::Ref<class OsmMap> &map, const godot::TypedArray<CarBody> &cars);
 	void shove(const godot::Vector3 &v, double x, double y, double h, double r) { if (rag) rag->shove({ v.x, v.y, v.z }, x, y, h, r); }
 	bool is_limp() const { return rag != nullptr; }
