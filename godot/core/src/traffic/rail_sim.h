@@ -55,7 +55,7 @@ public:
 	std::vector<const RailCar *> cars;            // visible cars, for rendering and collisions
 	std::vector<Obstacle> obstacles;              // for road traffic: cars and closed gates
 
-	RailSim(const RailGraph &R, int seed, double density);
+	RailSim(const RailGraph &R, int seed, double density, bool barriers = false);
 	void step(double dt, const std::vector<Obstacle> &road);
 	const std::set<int> &shut() const { return closed; }      // crossings
 	void update_cars();
@@ -69,6 +69,7 @@ private:
 
 	const RailGraph &R;
 	Mulberry32 rng;
+	const bool barriers;                          // see SimOptions
 	double t = 0;
 	int next_id = 1;
 	std::set<int> closed;

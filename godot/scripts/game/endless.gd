@@ -29,6 +29,8 @@ const TRADES := {
 	"wrecking": { "name": "Wrecking", "kinds": ["smash", "raid", "debt"] },
 	"carrying": { "name": "Carrying", "kinds": ["errand", "parcels", "inside", "collect", "relay"] },
 	"muscle": { "name": "Muscle", "kinds": ["clear", "stand", "tail", "repo"] } }
+## What stands in the street to be broken. Not the showcases: those are the jewellers' own.
+const GOODS: Array[String] = ["crates", "machines", "presses", "barrels"]
 ## Where goods stand behind a door.
 const LAIRS := { "machines": "firm", "crates": "depot", "presses": "office" }
 
@@ -68,7 +70,7 @@ func make(kind := "", r: RandomNumberGenerator = null) -> Dictionary:
 			steps = [{ "type": "hit", "label": "Get rid of {who}", "near": far, "guards": 0 if alone else mini(4, n - 2), "faction": foe, "guns": guns, "way": "quiet", "bonus": 120 + level * 15 }, _go("Get away from there", [180, 380], { "r": 8.0 })]
 		"visit": steps = [{ "type": "hit", "inside": true, "place": ["office", "firm", "office", "depot"][r.randi() % 4], "label": "Get rid of {who}", "near": far, "guards": n - 1, "faction": foe, "guns": guns }, { "type": "lose_heat", "min": heat, "label": "Lose the police" }]
 		"manners": steps = [{ "type": "hit", "label": "Knock {who} down", "near": far, "guards": 0 if level < 3 else mini(3, n - 2), "faction": foe, "guns": ["bat"], "way": "melee", "bonus": 100 + level * 10 }]
-		"smash": steps = [{ "type": "smash", "what": Marks.WARES.keys()[r.randi() % Marks.WARES.size()], "n": 3 + mini(4, level / 3), "label": "Break everything", "near": far, "guards": n - 2, "faction": foe, "guns": guns }, { "type": "lose_heat", "min": heat, "label": "Lose the police" }]
+		"smash": steps = [{ "type": "smash", "what": GOODS[r.randi() % GOODS.size()], "n": 3 + mini(4, level / 3), "label": "Break everything", "near": far, "guards": n - 2, "faction": foe, "guns": guns }, { "type": "lose_heat", "min": heat, "label": "Lose the police" }]
 		"raid":
 			var what: String = LAIRS.keys()[r.randi() % LAIRS.size()]
 			steps = [{ "type": "smash", "inside": true, "what": what, "place": LAIRS[what], "n": 3 + mini(3, level / 4), "label": "Break everything", "near": far, "guards": n - 1, "faction": foe, "guns": guns }]

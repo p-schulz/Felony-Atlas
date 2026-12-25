@@ -998,6 +998,7 @@ func _pick_option(part: String) -> bool:
 	return false
 ## What the real map says: limits, cameras, stations, opening hours.
 func t_rules() -> void:
+	Settings.values.interiors = false          # the counters alone
 	ok(Atlas.open_at([[600, 1200], [], [], [], [], [1320, 1560], []], 0, 660.0) and not Atlas.open_at([[600, 1200], [], [], [], [], [], []], 1, 660.0), "open by day")
 	ok(Atlas.open_at([[], [], [], [], [], [1320, 1560], []], 6, 60.0), "and past midnight")
 	await fresh()
@@ -2833,6 +2834,7 @@ func t_marks() -> void:
 	Game.story.start(Game.endless.make("manners"), true); money = Game.money; pay = j.job.reward
 	k.shot(a.man, at.x, at.y, 0.9); Game.story.update(0.05)
 	ok(j.state == "idle" and Game.money == money + pay, "with a gun: none", [money, pay, Game.money])
+	ok(range(60).all(func(_i: int) -> bool: return Game.endless.make("smash").steps[0].what != "showcase"), "showcases stay with the jeweller")
 	Game.story.start(Game.endless.make("smash"), true)
 	var n := a.wares.size()
 	ok(n == int(j.job.steps[0].n) and Game.boxes_near(a.wares[0].x, a.wares[0].y, 1.0, null).has(a.wares[0].box), "goods in the street", n)
