@@ -568,12 +568,24 @@ func _guest(r: Rooms.Room, at: Vector3) -> void:
 	if at == Vector3.INF: return
 	var u := Game.witness.person(null, at, randf() * TAU)
 	_guests.append({ "unit": u, "room": r, "to": at, "wait": randf_range(0.0, 9.0), "v": randf_range(1.0, 1.4), "leave": false })
+## How far the player is from a station: from its middle or the line along a platform, whichever is nearer.
+static func _far(s: Dictionary, p: PlayerBody) -> float:
+	var at := Vector2(p.x, p.y)
+	var d: float = at.distance_to(s.at)
+	for pad: Dictionary in s.platforms:
+		var r: Rooms.Room = pad.room
+		d = minf(d, at.distance_to(Geometry2D.get_closest_point_to_segment(at, r.point(-r.long / 2.0, 0.0), r.point(r.long / 2.0, 0.0))))
+	return d
 func _people(dt: float) -> void:
 	var p := Game.player
 	var here := {}
-	for s in metro.stations: if absf(s.z + 2.0 - p.h) < 6.0 and Vector2(p.x, p.y).distance_to(s.at) < 75.0 and (here.is_empty() or Vector2(p.x, p.y).distance_to(s.at) < Vector2(p.x, p.y).distance_to(here.at)): here = s
+	var best := 45.0
+	for s: Dictionary in metro.stations:
+		if absf(s.z + 2.0 - p.h) >= 6.0: continue
+		var d := _far(s, p)
+		if d < best: best = d; here = s
 	if here.is_empty():
-		if _crowd and Vector2(p.x, p.y).distance_to(_crowd.at) > 95.0: _home()
+		if _crowd and _far(_crowd, p) > 65.0: _home()
 	elif here != _crowd:
 		_home(); _crowd = here
 		for pad: Dictionary in here.platforms: for i in 6: _guest(pad.room, _spot(pad.room))
