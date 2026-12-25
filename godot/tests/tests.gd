@@ -2230,7 +2230,9 @@ func t_stream() -> void:
 		w.focus = Vector3(at.x, 0, -at.y)
 		# Between two batches nothing is on the way for a moment.
 		var idle := 0
-		for i in 900:
+		# Seconds, not frames: on a busy machine the frames are quicker than the threads.
+		var end := Time.get_ticks_msec() + 30000
+		while Time.get_ticks_msec() < end:
 			w._stream(0.1); await get_tree().process_frame
 			idle = idle + 1 if w._loads.is_empty() else 0
 			if idle > 8: break
