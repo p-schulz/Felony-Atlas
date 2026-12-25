@@ -28,6 +28,13 @@ func update(dt: float) -> void:
 		var v := Game.crash.motion(c)
 		cars.append(c)
 		data.append_array([c.x, c.y, c.yaw, c.L, c.W, c.h, c.H, v.x, v.y, v.z, Crash.mass(c)])
+	# Whoever walks into it pushes it along, and people fall over it.
+	var p := Game.player
+	if p.mode == PlayerBody.FOOT and not p.swim: data.append_array([p.x, p.y, p.yaw, 0.45 * Game.size, 0.5 * Game.size, p.h, 1.75 * Game.size, p.vx, p.vy, 0.0, 0.0])
+	var fall: Array[PedBody] = []
+	for d in Game.classic.downed + Game.classic.reeling: if d.ped.is_limp(): fall.append(d.ped)
+	for d in Game.sandbox.dummies: if d.ped.is_limp(): fall.append(d.ped)
+	sim.people(fall)
 	var back := sim.step(dt, Game.map, Game.traffic, data)
 	for i in cars.size():
 		var dv := Vector2(back[i * 3], back[i * 3 + 1])
@@ -44,6 +51,45 @@ func update(dt: float) -> void:
 			if absf(q.h + 0.8 - f[i + 2]) < 1.3: Game.classic.knockdown(q, q.x - f[i + 3], q.y - f[i + 4], false, minf(1.2, f[i + 5] * 0.012 + 0.3))
 	_tidy += dt
 	if _tidy > 1.0: _tidy = 0.0; sim.trim(Game.player.x, Game.player.y, FAR, LIFE, _most)
+
+## A wooden box: size along, across, up; it can be stacked. Returns its id.
+func put_box(at: Vector3, yaw: float, size: Vector3, kg: float) -> int:
+	var id := sim.put_box(at, yaw, size, kg)
+	var o := MeshInstance3D.new()
+	o.mesh = _box(Vector3(size.x, size.z, size.y), kg)
+	o.transform = sim.transform(id)
+	if Materials.outline: o.material_overlay = Game.world.mats.city_line()
+	_nodes[id] = o
+	add_child(o)
+	return id
+## Boards with a frame around the edges; the heavier, the darker.
+static func _box(size: Vector3, kg: float) -> Mesh:
+	var out := ArrayMesh.new()
+	var wood := Color("c08a4c").lerp(Color("6f4a2a"), clampf(kg / 60.0, 0.0, 1.0))
+	var t := minf(0.07, size[size.min_axis_index()] * 0.16)
+	for part in 2:
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var add := func(at: Vector3, s: Vector3) -> void:
+			var b := BoxMesh.new()
+			b.size = s
+			st.append_from(b, 0, Transform3D(Basis.IDENTITY, at))
+		if part == 0:
+			# Boards with gaps, all around.
+			var n := maxi(2, roundi(size.y / 0.16))
+			for i in n: add.call(Vector3(0.0, size.y * ((i + 0.5) / n - 0.5), 0.0), Vector3(size.x - t * 0.6, size.y / n - 0.012, size.z - t * 0.6))
+			add.call(Vector3.ZERO, size - Vector3.ONE * t * 1.4)
+		else:
+			for a in 3: for i in 4:
+				var s := Vector3.ONE * t
+				s[a] = size[a]
+				var at := Vector3.ZERO
+				at[(a + 1) % 3] = (size[(a + 1) % 3] - t) * (0.5 if i & 1 else -0.5); at[(a + 2) % 3] = (size[(a + 2) % 3] - t) * (0.5 if i & 2 else -0.5)
+				add.call(at, s)
+		st.commit(out)
+		var c := (wood if part == 0 else wood.darkened(0.28)).srgb_to_linear()
+		out.surface_set_material(part, Materials.shader("part", { "tint": Vector3(c.r, c.g, c.b), "rough": 0.8 }))
+	return out
 
 func set_outline(on: bool) -> void: for id: int in _nodes: _nodes[id].material_overlay = Game.world.mats.city_line() if on else null
 func _show() -> void:

@@ -1,11 +1,12 @@
 class_name Sandbox extends Node3D
 ## The ragdoll test site: crash test dummies on a square of their own, tools to knock them over,
 ## and knobs for what holds a body together. No police, no damage, nothing is saved or counted.
+## Those who fall get up by themselves, and there are boxes and stairs to fall over.
 ## The ground: tools/make-test-site.mjs. The menu page: StartMenu._sandbox_rows.
 
 const MAP := "test-site"
 const TOOLS := { "grab": "GRAB", "shove": "SHOVE", "car": "CAR", "blast": "BLAST", "drop": "DROP", "weapon": "WEAPONS" }
-const USUAL := { "shove": 1.5, "car": 30, "dummies": 9, "again": 4, "slow": 100, "balance": 100, "muscle": 100, "gravity": 100, "joints": true, "weight": true, "bones": false }
+const USUAL := { "shove": 1.5, "car": 30, "dummies": 9, "again": 1, "slow": 100, "balance": 100, "muscle": 100, "gravity": 100, "boxes": true, "joints": true, "weight": true, "bones": false }
 const YELLOW := 0xe8b91c
 const BONES: Array[int] = [0, 1, 0, 2, 1, 2, 3, 4, 1, 3, 2, 4, 1, 5, 2, 6, 5, 7, 6, 8, 3, 9, 4, 10, 9, 11, 10, 12]      # pairs of joints (Joint in ragdoll.h)
 const EXTRAS := 12                 # dropped from above, at a time
@@ -18,13 +19,24 @@ class Dummy extends RefCounted:
 	var extra := false             # has no place of its own
 	var reels := false
 	var t := 0.0                   # s lying still
+	var back := false              # gets up
+
+## A wooden box; OsmLoose moves it.
+class Box extends RefCounted:
+	var id := 0
+	var x := 0.0
+	var y := 0.0
+	var h := 0.0
+	var kg := 0.0
 
 var on := false
 var tool := "grab"
 var v := USUAL.duplicate()
 var dummies: Array[Dummy] = []
+var boxes: Array[Box] = []
 var _cars: Array[Dictionary] = []  # { car, t }
 var _held: Dummy = null
+var _box: Box = null               # the box in the hand
 var _joint := 0
 var _grip := 0.0                   # s until the hand opens, unless fire is still pressed
 var _id := 70000
@@ -52,13 +64,13 @@ func begin() -> void:
 func clear() -> void:
 	if on: PedBody.tune({})
 	on = false; v = USUAL.duplicate()
-	dummies.clear(); _cars.clear(); _held = null; _grip = 0.0
+	dummies.clear(); boxes.clear(); _cars.clear(); _held = null; _box = null; _grip = 0.0
 	_mesh.clear_surfaces()
 func tuned() -> void: PedBody.tune({ "gravity": v.gravity / 100.0, "muscle": v.muscle / 100.0, "balance": v.balance / 100.0, "joints": v.joints, "weight": v.weight })
 func put(key: String, value: Variant) -> void:
 	v[key] = value
 	tuned()
-	if key == "dummies": place()
+	if key in ["dummies", "boxes"]: place()
 
 func _dummy(at: Vector4) -> Dummy:
 	var d := Dummy.new()
@@ -71,10 +83,13 @@ func _stand(d: Dummy) -> void:
 	_id += 1
 	o.id = _id; o.size = Game.size; o.scale = 1.0; o.shirt_hex = YELLOW; o.state = 1
 	o.place(d.home.x, d.home.y, d.home.z, d.home.w)
-	d.ped = o; d.t = 0.0; d.reels = false
+	d.ped = o; d.t = 0.0; d.reels = false; d.back = false
 ## Everyone where they belong.
 func place() -> void:
-	dummies.clear(); _held = null
+	dummies.clear(); _held = null; _box = null
+	Game.classic.worn.clear()
+	Game.fx.loose.clear(); boxes.clear()
+	if v.boxes: _put_boxes()
 	for q in _cars: Game.parked.erase(q.car)
 	_cars.clear()
 	var n: int = v.dummies
@@ -83,8 +98,8 @@ func place() -> void:
 		var row := i / cols
 		var in_row := mini(cols, n - row * cols)
 		_at(AT.x + (i % cols - (in_row - 1) / 2.0) * 2.4, AT.y + 7.0 + row * 2.4, 0.0, -PI / 2)
-	# Two who look down the stairs of the bridge.
-	for q: Array in [[16.5, -43.4, PI], [16.5, -74.6, PI]]: _at(q[0], q[1], 7.0, q[2])
+	# Two at the top of the stairs, one on each side.
+	for q: Array in [[-31.4, 26.0, PI], [-14.6, 26.0, 0.0]]: _at(q[0], q[1], 7.0, q[2])
 func _at(x: float, y: float, from: float, yaw: float) -> void:
 	var h := Game.map.height(x, y, from, 1.0)
 	if not is_nan(h): _dummy(Vector4(x, y, h, yaw))
@@ -114,7 +129,7 @@ func fire() -> bool:
 	var aim := _aim()
 	if tool == "grab":
 		_grip = 0.12
-		if _held == null: _take()
+		if _held == null and _box == null: _take()
 		return true
 	Game.classic.cool = 0.4
 	match tool:
@@ -140,7 +155,7 @@ func _ground(at: Vector2, near: float) -> float:
 	return near if is_nan(h) else h
 ## Who is under the crosshair, and which joint: [Dummy, joint], or nothing. Without a crosshair the
 ## nearest one ahead.
-func _pick() -> Array:
+func _pick(with_boxes := false) -> Array:
 	var p := Game.player
 	var camera: Camera3D = Game.main.camera
 	var cross: Vector2 = Game.main.hud.cross
@@ -161,17 +176,54 @@ func _pick() -> Array:
 			if camera.is_position_behind(s): continue
 			var far := camera.unproject_position(s).distance_to(cross)
 			if far < best: best = far; out = [d, i]
+	if with_boxes: for b in boxes:
+		var near := best
+		if cross == Vector2.INF:
+			var to := Vector2(b.x - p.x, b.y - p.y)
+			if absf(b.h - p.h) > 3.0 or absf(angle_difference(p.yaw, to.angle())) > 0.8: continue
+			near = to.length()
+		else:
+			var s := World.to_godot(b.x, b.y, b.h)
+			if camera.is_position_behind(s): continue
+			near = camera.unproject_position(s).distance_to(cross)
+		if near < best: best = near; out = [b, 0]
 	return out
 func _take() -> void:
-	var got := _pick()
+	var got := _pick(true)
 	if got.is_empty(): return
+	if got[0] is Box: _box = got[0]; Game.sound.ui("click", -10.0); return
 	_held = got[0]; _joint = got[1]
 	if not _held.ped.is_limp(): _held.ped.go_limp(Vector3.ZERO, Vector3.ZERO, 1.0)
 	_held.reels = false; _held.t = 0.0
 	Game.sound.ui("click", -10.0)
 func _let_go() -> void:
 	if _held: _held.ped.pull(-1, Vector3.ZERO)
-	_held = null
+	_held = null; _box = null
+
+## By hand: as in the city, but nobody is ever down for good.
+func blow(d: Dummy, kind: String, fx: float, fy: float) -> void:
+	var b: Array = Classic.BLOWS[kind]
+	var k := Game.classic
+	var had := k.weariness(d.ped)
+	k.worn[d.ped.id] = [had + b[0], k._t]
+	if b[0] > 0.0 and had + b[0] >= Classic.stamina(d.ped): k.worn.erase(d.ped.id); hit(d, fx, fy, 1.0, b[2]); return
+	shove(d, Vector2(d.ped.x - fx, d.ped.y - fy), b[1] * randf_range(0.85, 1.15), b[2])
+## A stack, a wall and a few to fall over: x, y, h, size, kg.
+func _put_boxes() -> void:
+	var s := Game.size
+	var l: Array = []
+	for row in 3: for i in 3 - row: l.append([-32.0 + (i + row * 0.5) * 0.86, 8.0, row * 0.8, 0.8, 18.0])
+	for row in 4: for i in 4: l.append([-13.0, 5.5 + i * 0.64, row * 0.6, 0.6, 8.0])
+	for i in 4: l.append([-25.0 + i * 2.0, 15.4, 0.0, 0.42, 14.0])
+	for q: Array in [[-29.5, 3.5, 0.0, 1.1, 45.0], [-16.0, 2.5, 0.0, 1.1, 45.0], [-34.5, 23.8, 0.0, 0.6, 8.0], [-24.0, 26.8, 6.0, 0.6, 8.0], [-22.0, 25.6, 6.0, 0.8, 18.0]]: l.append(q)
+	for q: Array in l:
+		var g := Game.map.height(q[0], q[1], q[2] + 0.5 if q[2] > 5.0 else 0.0, 1.2)
+		if is_nan(g): continue
+		var b := Box.new()
+		b.kg = q[4]; b.x = q[0]; b.y = q[1]; b.h = g + ((q[2] if q[2] < 5.0 else 0.0) + q[3] * 0.5) * s
+		b.id = Game.fx.loose.put_box(Vector3(b.x, b.y, b.h - q[3] * 0.5 * s), 0.0, Vector3.ONE * q[3] * s, q[4])
+		boxes.append(b)
+func knock(b: Box, v: Vector2, h: float) -> void: Game.fx.loose.sim.hit(b.id, Vector3(b.x - v.normalized().x * 0.2, b.y - v.normalized().y * 0.2, minf(h, b.h + 0.2)), Vector3(v.x, v.y, v.length() * 0.25), 40.0)
 
 ## A push of so many m/s: they keep their balance or they do not.
 func shove(d: Dummy, away: Vector2, speed: float, at_h := 1.2, up := 0.0) -> void:
@@ -221,7 +273,18 @@ func update(dt: float) -> void:
 	var p := Game.player
 	Game.classic.health = 100.0
 	_grip -= dt / maxf(0.05, v.slow / 100.0)
-	if _held and _grip <= 0.0: _let_go()
+	if (_held or _box) and _grip <= 0.0: _let_go()
+	for b in boxes:
+		var at := Game.fx.loose.sim.transform(b.id).origin
+		b.x = at.x; b.y = -at.z; b.h = at.y
+	if _box:
+		var to := _aim() if Game.classic.aim != Vector2.INF else Vector2(p.x, p.y) + Vector2.from_angle(p.yaw) * 1.8
+		Game.fx.loose.sim.pull(_box.id, Vector3(to.x, to.y, _ground(to, p.h) + 1.5 * Game.size))
+	# A box that comes flying.
+	var f := Game.fx.loose.sim.flying(2.0)
+	for i in range(0, f.size(), 6): for d in dummies:
+		if d.ped.is_limp() or absf(d.ped.x - f[i]) > 0.7 or absf(d.ped.y - f[i + 1]) > 0.7 or f[i + 2] < d.ped.h or f[i + 2] > d.ped.h + 1.9: continue
+		shove(d, Vector2(f[i + 3], f[i + 4]), Vector2(f[i + 3], f[i + 4]).length() * f[i + 5] / (f[i + 5] + 40.0) + 0.3, clampf(f[i + 2] - d.ped.h, 0.4, 1.5))
 	if _held:
 		var at := _aim() if Game.classic.aim != Vector2.INF else Vector2(p.x, p.y) + Vector2.from_angle(p.yaw) * 1.6
 		_held.ped.pull(_joint, Vector3(at.x, at.y, _ground(at, p.h) + 1.75 * Game.size))
@@ -243,15 +306,17 @@ func _step(d: Dummy, dt: float, fast: Array) -> void:
 			return
 		return
 	var near := Game.boxes_near(o.x, o.y, 9.0, null)
-	if d.reels:
-		if o.step_reel(dt, Game.map, near): d.reels = false
+	if d.reels or d.back:
+		var state := o.step_reel(dt, Game.map, near)
+		if state == 1 or state == 2: d.reels = false; d.back = false; d.t = 0.0
 		return
 	if o.step_limp(dt, Game.map, near) or v.again == 0 or d == _held: return
 	d.t += dt
-	if d.extra: o.scale = clampf(v.again + 1.0 - d.t, 0.0, 1.0)
-	if d.t < v.again + (1.0 if d.extra else 0.0): return
-	if d.extra: dummies.erase(d)
-	else: _stand(d)
+	if d.extra:
+		o.scale = clampf(v.again + 1.0 - d.t, 0.0, 1.0)
+		if d.t > v.again + 1.0: dummies.erase(d)
+	# Where they lie, by themselves.
+	elif d.t > v.again: d.back = o.rise(Game.map)
 
 ## What the solver sees: joints and sticks; of someone who reels the weight (white) and where it
 ## would come to rest: green as long as the feet are near, red when a step is due.

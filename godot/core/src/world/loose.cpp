@@ -160,7 +160,8 @@ void LooseSim::tick(LooseBody &b, double dt, WalkGrid &grid) {
 	V3 a[3];
 	b.axes(a);
 	double deep = 0;
-	bool touch = false;
+	bool touch = b.on;
+	b.on = false;
 	const double hard = b.v.z;
 	for (const V3 &p : b.pts) {
 		const V3 r = a[0] * p.x + a[1] * p.y + a[2] * p.z;
@@ -188,7 +189,105 @@ void LooseSim::tick(LooseBody &b, double dt, WalkGrid &grid) {
 void LooseSim::step(double dt, WalkGrid &grid, std::vector<Pusher> &cars) {
 	for (LooseBody &b : bodies) { b.age += dt; if (b.rest) b.still = 0; for (Pusher &c : cars) push(c, b); }
 	const int n = std::min(6, std::max(1, int(std::ceil(dt / 0.009))));
-	for (LooseBody &b : bodies) for (int i = 0; i < n && !b.rest; i++) tick(b, std::min(dt / n, 0.015), grid);
+	for (int i = 0; i < n; i++) {
+		for (LooseBody &b : bodies) if (!b.rest) tick(b, std::min(dt / n, 0.015), grid);
+		for (size_t j = 1; j < bodies.size(); j++) if (bodies[j].stacks) for (size_t k = 0; k < j; k++) if (bodies[k].stacks && !(bodies[j].rest && bodies[k].rest)) meet(bodies[j], bodies[k]);
+	}
+	for (Ragdoll *r : people) for (LooseBody &b : bodies) trip(b, *r);
+	people.clear();
+}
+// Two boxes: along the one direction in which they overlap least, at the corners that are furthest in.
+void LooseSim::meet(LooseBody &a, LooseBody &b) {
+	const V3 d = a.p - b.p;
+	if (d.len() > a.half.len() + b.half.len()) return;
+	// What moves wakes its neighbours: they may have stood on it.
+	for (int i = 0; i < 2; i++) { LooseBody &q = i ? a : b, &o = i ? b : a; if (o.rest && q.v.len() + 0.3 * q.w.len() > 0.35) { o.rest = false; o.still = 0; } }
+	V3 ax[2][3], n;
+	a.axes(ax[0]); b.axes(ax[1]);
+	const double ha[3] = { a.half.x, a.half.y, a.half.z }, hb[3] = { b.half.x, b.half.y, b.half.z };
+	double over = INFINITY;
+	for (int i = 0; i < 6; i++) {
+		const V3 &u = ax[i / 3][i % 3];
+		double e = -std::fabs(d.dot(u));
+		for (int k = 0; k < 3; k++) e += ha[k] * std::fabs(ax[0][k].dot(u)) + hb[k] * std::fabs(ax[1][k].dot(u));
+		if (e < -0.004) return;
+		if (e < over - 0.002) { over = e; n = u * (d.dot(u) < 0 ? -1 : 1); }
+	}
+	if (n.z > 0.7) a.on = true;
+	if (n.z < -0.7) b.on = true;
+	V3 at[16];
+	double in[16], most = -INFINITY;
+	int count = 0;
+	for (int i = 0; i < 2; i++) {
+		const LooseBody &q = i ? b : a, &o = i ? a : b;
+		const double *h = i ? ha : hb;
+		for (const V3 &c : q.pts) {
+			const V3 w = q.p + ax[i][0] * c.x + ax[i][1] * c.y + ax[i][2] * c.z, l = w - o.p;
+			if (std::fabs(l.dot(ax[1 - i][0])) > h[0] + 0.01 || std::fabs(l.dot(ax[1 - i][1])) > h[1] + 0.01 || std::fabs(l.dot(ax[1 - i][2])) > h[2] + 0.01) continue;
+			at[count] = w; in[count] = i ? w.dot(n) : -w.dot(n);
+			// (a corner of a reaches in against n, one of b along it: made comparable by the face it goes through)
+			double face = i ? -a.p.dot(n) : b.p.dot(n);
+			for (int k = 0; k < 3; k++) face += (i ? ha[k] : hb[k]) * std::fabs(ax[1 - i][k].dot(n));
+			in[count] += face; most = std::max(most, in[count]); count++;
+		}
+	}
+	if (!count) {                                  // edge against edge
+		at[0] = (a.p + b.p) * 0.5; in[0] = most = over; count = 1;
+	}
+	// All of them at once, by going round: one after the other would tip it over.
+	double sum[16] = {};
+	for (int t = 0; t < 6 * count; t++) {
+		const int i = t % count;
+		if (in[i] < most - 0.02) continue;
+		const V3 ra = at[i] - a.p, rb = at[i] - b.p, u = a.v + a.w.cross(ra) - b.v - b.w.cross(rb);
+		const double vn = u.dot(n);
+		const double im = b.rest ? 0 : 1 / b.mass + n.dot(b.spin_of(rb.cross(n)).cross(rb)), ia = a.rest ? 0 : 1 / a.mass + n.dot(a.spin_of(ra.cross(n)).cross(ra));
+		const double j = std::max(-sum[i], -vn * (t < count && vn < -1.5 ? 1.15 : 1) / (im + ia));
+		if (std::fabs(j) < 1e-9) continue;
+		sum[i] += j;
+		const V3 slip = u - n * vn;
+		const double sl = slip.len();
+		const V3 J = n * j - (sl > 1e-4 ? slip * (std::min(MU * std::max(0.0, j), 0.4 * sl / (im + ia)) / sl) : V3{});
+		if (!a.rest || j > 0.4 * a.mass) a.kick(J, ra);
+		if (!b.rest || j > 0.4 * b.mass) b.kick(J * -1, rb);
+		if (t < count && vn < -1.5) hits.push_back({ at[i].x, at[i].y, at[i].z, -vn, a.kind, false });
+	}
+	if (over > 0.004) {
+		const V3 by = n * (std::min(0.05, over - 0.004) * 0.4);
+		const double share = a.rest ? 0 : b.rest ? 1 : b.mass / (a.mass + b.mass);
+		a.p = a.p + by * share; b.p = b.p - by * (1 - share);
+	}
+}
+// A body falls against it, over it, onto it.
+void LooseSim::trip(LooseBody &b, Ragdoll &r) {
+	if (std::min(b.half.x, std::min(b.half.y, b.half.z)) < 0.06 || (r.centre() - b.p).len() > b.half.len() + 1.3) return;
+	V3 ax[3];
+	b.axes(ax);
+	const double h[3] = { b.half.x, b.half.y, b.half.z };
+	for (int i = 0; i < JOINTS; i++) {
+		const V3 d = r.at[i] - b.p;
+		const double R = r.girth(i), l[3] = { d.dot(ax[0]), d.dot(ax[1]), d.dot(ax[2]) };
+		int k = -1;
+		double pen = INFINITY;
+		for (int m = 0; m < 3 && pen > 0; m++) { const double e = h[m] + R - std::fabs(l[m]); if (e < pen) { pen = e; k = m; } }
+		if (pen <= 0) continue;
+		const V3 n = ax[k] * (l[k] > 0 ? 1 : -1), at = d - n * R, u = r.speed(i) - b.v - b.w.cross(at);
+		const double vn = u.dot(n), m = Ragdoll::kilos(i);
+		// Legs that run into something do not carry any more.
+		if (r.up && i >= KNEE_L && vn < -0.5 && b.mass > 6) r.up = false;
+		const bool lies = b.rest && vn > -0.6;
+		if (r.rest && b.rest) continue;
+		const double turn = n.dot(b.spin_of(at.cross(n)).cross(at)), give = lies ? 0 : 1 / b.mass + turn, j = vn < 0 ? -vn / (1 / m + give) : 0;
+		const V3 slip = u - n * vn;
+		const double sl = slip.len();
+		const V3 J = n * j - (sl > 1e-4 ? slip * (std::min(0.5 * j, sl * m * 0.5) / sl) : V3{});
+		const double share = lies ? 1 : b.mass / (b.mass + 4 * m);
+		r.bump(i, n * (std::min(pen, 0.10) * share), J * (1 / m));
+		if (lies) continue;
+		b.p = b.p - n * (std::min(pen, 0.05) * (1 - share));
+		if (j > 0) b.kick(J * -1, at);
+		if (vn < -2.5) hits.push_back({ b.p.x, b.p.y, b.p.z, -vn * 0.5, b.kind, false });
+	}
 }
 void LooseSim::blast(double x, double y, double h, double r, double speed) {
 	for (LooseBody &b : bodies) {

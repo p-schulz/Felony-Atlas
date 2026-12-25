@@ -34,6 +34,27 @@ func _ready() -> void:
 			o.go_limp(Vector3(0.0, -0.8, 0.0), [Vector3(1.6, 0, 0), Vector3(0, 1.8, 0), Vector3(0, -2.2, 0)][r] * float(a.reel), 1.2, INF if not a.has("feet") else float(a.feet))
 			for n in i * 5 + 1: o.step_limp(1.0 / 30, Game.map, none)
 			peds.append(o)
+	if a.has("rise"):
+		# Getting up, from the front, the back and the side; a column every third of a second.
+		peds.clear()
+		for r in 3: for i in 8:
+			var o := PedBody.new()
+			o.id = r * 7 + 3; o.shirt = r; o.size = 1.0; o.scale = 1.0; o.state = 1
+			o.place(p.x + (i - 3.5) * 1.5, p.y - r * 2.2 + 2.0, p.h, 0.3)
+			o.go_limp(Vector3.ZERO, [Vector3(2.5, 0, 0), Vector3(-2.5, 0, 0), Vector3(0, -2.5, 0)][r], 1.3)
+			while o.step_limp(1.0 / 30, Game.map, none): pass
+			if i: o.rise(Game.map)
+			for n in i * 10: o.step_reel(1.0 / 30, Game.map, none)
+			peds.append(o)
+	if a.has("moves"):
+		# A push, a kick, two punches in eight phases.
+		peds.clear()
+		for r in 3: for i in 8:
+			var o := PedBody.new()
+			o.id = r * 7 + 3; o.shirt = r; o.size = 1.0; o.scale = 1.0; o.state = 0 if r == 0 else 1; o.gait = i * 0.7
+			o.place(p.x + (i - 3.5) * 1.5, p.y - r * 2.2 + 2.0, p.h, -0.5)
+			o.move = [6, 7, 1 + i / 4][r]; o.strike = (i + 0.5) / 8.0 if r < 2 else (i % 4 + 0.5) / 4.0
+			peds.append(o)
 	for k in int(a.get("limp", "0")): for o in peds: o.step_limp(1.0 / 30, Game.map, none)
 	if a.has("armed"):
 		# The player with each weapon in turn, and the choice box.
@@ -80,7 +101,7 @@ func _ready() -> void:
 	v.set_cull(p.x, p.y, 60.0)
 	v.update(null, 1.0, CarSet.new(), none, peds)
 	var at := World.to_godot(p.x, p.y + 0.4, p.h + 0.7)
-	main.camera.look_at_from_position(at + (Vector3(0, 9, 0.01) if a.has("top") else Vector3(0, 4.2, 6.4) if a.has("reel") else Vector3(0, 2.6, 4.4)), at, Vector3.FORWARD if a.has("top") else Vector3.UP)
+	main.camera.look_at_from_position(at + (Vector3(0, 9, 0.01) if a.has("top") else Vector3(0, 4.2, 6.4) if a.has("reel") or a.has("rise") or a.has("moves") else Vector3(0, 2.6, 4.4)), at, Vector3.FORWARD if a.has("top") else Vector3.UP)
 	for i in 4: await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png(a.get("out", "/tmp/people.png"))
 	get_tree().quit()

@@ -20,7 +20,9 @@ const CLOSE := 11.0                # and a face
 const BODY_LIFE := 24.0            # seconds someone lies there
 const BODY_MAX := 28
 const REELING := 16                # at a time
-const SHAKEN := 7.0                # s in which one more punch is enough
+## By hand: how much it wears someone out (they take about five, see stamina), m/s, and at which height.
+const BLOWS := { "push": [0.0, 1.45, 1.25], "run": [0.0, 2.3, 1.25], "punch": [1.0, 0.95, 1.4], "kick": [1.5, 2.0, 0.95], "bat": [2.0, 3.2, 1.2] }
+const RECOVERS := 40.0             # s without a blow, and they are as good as new
 const WRECK_BURNS := 24.0          # seconds; the last 8 it only smokes
 
 class Unit:
@@ -64,7 +66,7 @@ var armour := 0.0
 var fired := 99.0                  # seconds since the last shot
 var downed: Array[Dictionary] = [] # { ped, t }
 var reeling: Array[Dictionary] = [] # { ped, unit, from }: off balance, still on their feet
-var shaken := {}                   # id -> when they found their balance again
+var worn := {}                     # id -> [how much they have taken, when last]
 var shells: Array[Dictionary] = []
 var burning: Array[CarBody] = []
 var torches: Array[Dictionary] = []  # people on fire who still run: { ped, t, yaw, turn, cry }
@@ -277,6 +279,7 @@ func _drive(u: Unit, dt: float) -> Intent:
 	return k
 func _step_officer(u: Unit, to: Vector2, dt: float, speed := 5.3) -> void:
 	var o := u.officer
+	if o.is_limp(): return
 	var m := Game.map
 	var here := Vector2(o.x, o.y)
 	if o.h < Below.EDGE:
@@ -325,6 +328,7 @@ func _update_police(dt: float) -> void:
 				if c.distance_to_point(o.x, o.y) < 1.0: u.officer = null
 			else:
 				_step_officer(u, Game.boats.landing if Game.boats.landing != Vector2.INF else known if seen > 1.5 and known != Vector2.INF else _nearest_on_box(o.x, o.y, p.car) if driving else Vector2(p.x, p.y), dt)
+				if o.is_limp(): _run_car(u, dt, Intent.parked()); continue
 				var got := absf(o.h - p.h) < 1.5 and (p.car.distance_to_point(o.x, o.y) < 0.9 and p.speed() < 1.5 if driving else Vector2(o.x - p.x, o.y - p.y).length() < 1.0)
 				u.grab = u.grab + dt if got else 0.0
 				_shoot_back(u, dt)
@@ -579,7 +583,7 @@ func knockdown(q: PedBody, fx: float, fy: float, officer := false, power := 1.0,
 	if q.ride == 3: Game.leave_scooter(q, x, y, u * minf(power, 2.0) * 3.0)
 	if burning and power < 1.3 and torches.size() < TORCHES: _torch(o, u)
 	else: _limp(o, u, power, at_h, burning)
-	shaken.erase(q.id)
+	worn.erase(q.id)
 	stats.knockdowns += 1; Game.feats.note("people")
 	if o.aim == 8: return true
 	if not officer: Game.medics.died(downed.back())
@@ -640,18 +644,45 @@ func _limp(o: PedBody, u: Vector2, power: float, at_h: float, burning := false, 
 ## Knocked off balance, not down: they catch themselves with a few steps, or fall after all. push:
 ## m/s, away from (fx, fy). False: not someone on their feet.
 func stagger(q: PedBody, fx: float, fy: float, push: float, at_h := 1.2, unit: Unit = null) -> bool:
-	if q == null or q.ride or q.state in [3, 7]: return false        # (sitting, kneeling)
+	if q == null or q.ride or q.state in [3, 7] and not q.is_limp(): return false        # (sitting, kneeling)
 	var u := Vector2(q.x + q.ox - fx, q.y + q.oy - fy).normalized() * push
-	if q.is_limp(): q.hit(Vector3(u.x, u.y, 0.0), at_h, INF); return true
+	if q.is_limp():
+		q.hit(Vector3(u.x, u.y, 0.0), at_h, INF)
+		for m in reeling: if m.ped == q: m.down = 0.0
+		return true
 	if reeling.size() >= REELING: return false
 	var v := q.going() if q.is_simulated() else Vector2.ZERO
 	q.go_limp(Vector3(v.x, v.y, 0.0), Vector3(u.x, u.y, 0.0), at_h, INF)
-	reeling.append({ "ped": q, "unit": unit, "from": Vector2(fx, fy) })
+	reeling.append({ "ped": q, "unit": unit, "from": Vector2(fx, fy), "down": 0.0 })
 	return true
-## A punch: the first one shakes someone, one more soon after puts them down. False: down it is.
-func punch(q: PedBody, fx: float, fy: float) -> bool:
-	if q.is_limp() or q.is_santa() or _t - shaken.get(q.id, -99.0) < SHAKEN: return false
-	return stagger(q, fx, fy, 1.1, 1.35)
+## A blow by hand. It wears someone out (hurt); until that is too much for them they stagger, or go
+## down and get up again. unit: whose officer it is, if anyone's. True: that was the last one they
+## could take, and the caller puts them down.
+func blow(q: PedBody, unit: Unit, kind: String, fx: float, fy: float, times := 1.0) -> bool:
+	var b: Array = BLOWS[kind]
+	var hurt: float = b[0] * times
+	if hurt > 0.0:
+		if worn.size() > 60: worn.clear()
+		worn[q.id] = [weariness(q) + hurt, _t]
+		if unit: unit.awake = true; if weariness(q) > stamina(q) * 0.5: unit.hp = mini(unit.hp, 1)
+	var over := hurt > 0.0 and weariness(q) >= stamina(q)
+	# Who has wheels under them comes off at once; nobody dies of being pushed.
+	if q.ride: return hurt > 0.0
+	if over: return true
+	if not _staggers(q, unit): return false
+	if q.state in [3, 7]:                                  # off the bench
+		var u := Vector2(q.x + q.ox - fx, q.y + q.oy - fy).normalized() * float(b[1])
+		if q.is_limp(): q.hit(Vector3(u.x, u.y, 0.0), b[2])
+		elif reeling.size() < REELING: q.go_limp(Vector3.ZERO, Vector3(u.x, u.y, 0.5), b[2]); reeling.append({ "ped": q, "unit": unit, "from": Vector2(fx, fy), "down": 0.0 })
+	else: stagger(q, fx, fy, b[1] * randf_range(0.85, 1.15), b[2], unit)
+	return false
+func _staggers(q: PedBody, unit: Unit) -> bool: return unit == null or unit.side_of != "crew" and q.aim != 3
+## How much someone has taken; it wears off after a while.
+func weariness(q: PedBody) -> float:
+	var w: Array = worn.get(q.id, [0.0, -INF])
+	return w[0] if _t - w[1] < RECOVERS else 0.0
+## How much they can take: some more than others.
+static func stamina(q: PedBody) -> float: return 4.2 + 1.6 * (absi(q.id * 7919) % 100) / 100.0
 ## A vehicle at walking pace runs into someone.
 func nudge(q: PedBody, v: Vector2) -> void:
 	if v.length() < 1.2 or q.is_limp(): return
@@ -661,18 +692,18 @@ func _update_reeling(dt: float) -> void:
 	for m: Dictionary in reeling.duplicate():
 		var q: PedBody = m.ped
 		var u: Unit = m.unit
-		if not q.is_limp() or (u.officer != q or u not in others if u else not q.is_simulated()): reeling.erase(m); continue
+		if not q.is_limp() or (u.officer != q or u not in others and u not in police if u else not q.is_simulated()): reeling.erase(m); continue
 		var x := q.x + q.ox
 		var y := q.y + q.oy
 		var state := q.step_reel(dt, Game.map, Game.boxes_near(x, y, 7.0, null))
-		if state == 0: continue
+		if state == 0 or state == 3: continue
+		if state == 2:
+			# Down, but not out: a moment on the ground, longer the more they have taken.
+			m.down += dt
+			if m.down > 0.3 + 0.35 * weariness(q): q.rise(Game.map)
+			continue
 		reeling.erase(m)
-		if state == 1:
-			if shaken.size() > 40: shaken.clear()
-			shaken[q.id] = _t
-			if not u and Game.traffic: Game.traffic.scare(x, y, 1.0, 8.0)
-		elif u: u.hp = 1; shot(u, m.from.x, m.from.y, 0.05)
-		elif knockdown(q, m.from.x, m.from.y, false, 0.05): crime("knockdown", x, y)
+		if not u and Game.traffic: Game.traffic.scare(q.x, q.y, 1.5, 8.0)
 func _update_downed(dt: float) -> void:
 	var i := 0
 	for d: Dictionary in downed.duplicate():

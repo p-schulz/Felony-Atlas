@@ -159,14 +159,15 @@ Skeleton pose_of(const Person &p, double pace, double time, bool umbrella) {
 	const double rest = go ? 0 : std::tanh(3 * wave(11, 3)), sway = -go * (0.018 + 0.010 * she) * std::cos(ph) * (1 - 0.5 * pace) + rest * 0.035;
 	const double tilt_hip = go * (0.010 + 0.010 * she + 0.008 * pace) * std::cos(ph) - rest * 0.018;         // the hip over the leg that carries is the higher one
 	const double hit = p.strike > 0 ? std::sin(PI * std::min(1.0, p.strike)) : 0, swing_ = p.move == 3 ? p.strike : 0;
-	const V3 mid{ hit * (p.move && p.move < 3 ? 0.05 : 0), sway, hip - std::fabs(rest) * 0.008 - hit * 0.03 }, top{ mid.x + std::sin(lean) * 0.5 * cc + hit * (p.move == 5 ? -0.025 : 0.06), sway * 0.4 + std::sin(lean) * 0.5 * cs, mid.z + std::cos(lean) * 0.5 + breath };
+	const bool kicks = p.move == 7 && !walking;
+	const V3 mid{ hit * (p.move && p.move < 3 ? 0.05 : p.move == 6 ? 0.07 : kicks ? 0.06 : 0), sway, hip - std::fabs(rest) * 0.008 - hit * 0.03 }, top{ mid.x + std::sin(lean) * 0.5 * cc + hit * (p.move == 5 ? -0.025 : p.move == 6 ? 0.13 : kicks ? -0.20 : 0.06), sway * 0.4 + std::sin(lean) * 0.5 * cs, mid.z + std::cos(lean) * 0.5 + breath };
 	s.at[HEAD] = top + V3{ 0.03 + std::sin(lean) * 0.12 * cc + 0.05 * stoop, -rest * 0.012 + std::sin(lean) * 0.08 * cs, 0.205 - 0.03 * stoop };
 	s.key = 3 + int(go) + 2 * p.aim + (umbrella ? 100 : 0);
 	if (!go && !p.aim) s.look = 0.75 * std::pow(wave(7.3, 5), 3) + 0.25 * std::pow(wave(3.1, 9), 5);
 	else if (go && !p.aim && p.id >= 0) s.look = 0.3 * std::pow(wave(12, 7), 5);
 	s.nod = 0.12 * pace * go + 0.35 * stoop;
 	double twist = go * (0.11 * vigour + 0.2 * pace) * std::sin(ph) * (1 - 0.6 * aside);         // shoulders turn against the hips
-	if (p.strike > 0) twist += p.move == 1 ? 0.6 * hit : p.move == 2 ? -0.6 * hit : p.move == 3 ? -0.7 + 1.5 * std::min(1.0, swing_ * 1.3) : p.move == 4 ? -0.5 + 1.1 * p.strike : 0;
+	if (p.strike > 0) twist += p.move == 1 ? 0.6 * hit : p.move == 2 ? -0.6 * hit : p.move == 3 ? -0.7 + 1.5 * std::min(1.0, swing_ * 1.3) : p.move == 4 ? -0.5 + 1.1 * p.strike : kicks ? 0.35 * hit : 0;
 	const double hc = std::cos(-twist * 0.6), hs = std::sin(-twist * 0.6), tc = std::cos(twist), ts = std::sin(twist);
 	const bool idle = !walking && !p.aim && !umbrella && !p.move, crossed_arms = idle && habit == 2, akimbo = idle && habit == 3, phone = !walking && !p.aim && p.id >= 0 && habit < 2;
 	const double watch = idle && habit == 5 ? pulse(9, 6) : 0, scratch = idle && (habit == 6 || plain) ? pulse(plain ? 23 : 13, 7) : 0;
@@ -205,6 +206,16 @@ Skeleton pose_of(const Person &p, double pace, double time, bool umbrella) {
 			const bool free = rest * y < 0;                          // the leg without weight stands out, its knee bent
 			foot.x += ((hsh >> (6 + k)) & 1 ? 0.05 : -0.02) + (free ? 0.05 * std::fabs(rest) : 0); foot.y += y * (free ? 0.03 * std::fabs(rest) : 0) + sway * 0.3;
 			if (p.move || (p.aim && p.aim != 4 && p.aim != 5 && p.aim != 9)) { foot.x = k ? -0.16 : 0.14; foot.y = y * 0.13; }      // stands firm
+			if (kicks && k) {
+				// The knee comes up, the sole goes out at the height of the belt, and back.
+				static const double AT[5] = { 0, 0.28, 0.5, 0.75, 1 };
+				static const V3 WAY[5] = { { -0.16, -0.13, 0.075 }, { 0.16, -0.10, 0.48 }, { 0.80, -0.03, 0.80 }, { 0.20, -0.10, 0.45 }, { -0.16, -0.13, 0.075 } };
+				int j = 0;
+				while (j < 3 && p.strike > AT[j + 1]) j++;
+				const double q = std::max(0.0, std::min(1.0, (p.strike - AT[j]) / (AT[j + 1] - AT[j]))), e = j == 1 ? q * (2 - q) : q * q * (3 - 2 * q);
+				foot = WAY[j] + (WAY[j + 1] - WAY[j]) * e;
+				s.sole[1] = V3{ -1.3 * hit, 0, 1 - 0.6 * hit }.unit();
+			} else if (kicks) { foot.x = 0.03; foot.y = 0.08; }
 		}
 		s.at[KNEE_L + k] = bend(s.at[HIP_L + k], foot, thigh, shin, { 1, y * 0.08 + cs * 0.4, 0 });
 		s.at[FOOT_L + k] = foot;
@@ -238,6 +249,12 @@ Skeleton pose_of(const Person &p, double pace, double time, bool umbrella) {
 		if ((p.aim == 1 && k) || p.aim == 2 || (p.aim == 9 && k)) s.curl[k] = 1;
 		// Recoil goes up the arms.
 		if (p.move == 5 && (p.aim == 2 || k)) hold(hand + V3{ -0.05 * hit, 0, 0.035 * hit }, { 0, y * 0.6, -1 });
+		if (p.move == 6) {
+			// Both hands flat against a chest.
+			const double go_ = std::pow(hit, 0.6);
+			hold(top + V3{ 0.20 + 0.34 * go_, y * 0.13, -0.10 + 0.05 * go_ }, { 0, y * 0.8, -0.8 }); s.curl[k] = 0.05; s.twist[k] = 1.3;
+		}
+		if (kicks) { hold(top + V3{ 0.22 - 0.06 * hit, y * (0.15 + 0.12 * hit), -0.06 }, { 0, y * 0.8, -0.9 }); s.curl[k] = 1.1; }
 		if (p.move == 1 || p.move == 2) {
 			// The fist goes out from the chin and comes back; the other one stays up.
 			const bool hits = (p.move == 1) == (k == 1);
@@ -300,7 +317,7 @@ void Ragdoll::blow(V3 push, double hit_h, double ground) {
 void Ragdoll::hit(V3 push, double hit_h, double feet) {
 	const V3 was = vel;
 	blow(push, hit_h, up ? stands().z : at[HIP_L].z - 0.9 * size);
-	rest = false; still = 0; age = 0;
+	rest = rising = false; still = 0; age = 0;
 	if (feet <= 0) { up = false; return; }
 	if (!up) return;
 	vel = was + V3{ push.x, push.y, 0 } * 0.6; tip = tip + V3{ push.x, push.y, 0 } * 0.4; legs = feet; feet_t = 0; found = 0;
@@ -439,18 +456,93 @@ void Ragdoll::balance(double dt, WalkGrid &grid) {
 		V3 hand = aim[SHOULDER_L + k] + ((down + f * 0.05 + l * (y * 0.05)) * (1 - flail) + out * flail) * size;
 		aim[ELBOW_L + k] = bend(aim[SHOULDER_L + k], hand, 0.29 * size, 0.26 * size, f * -0.5 + l * (y * 0.7) + V3{ 0, 0, -0.5 }); aim[HAND_L + k] = hand;
 	}
+	muscles(aim, vel, dt, std::min(1.0, 0.25 + feet_t * 5));       // (takes over softly from the pose before)
+}
+void Ragdoll::muscles(const V3 *aim, const V3 &drift, double dt, double soft) {
 	for (int i = 0; i < JOINTS; i++) {
 		hurt[i] = std::max(0.0, hurt[i] - dt * 1.5);
-		const V3 v = (at[i] - old[i]) * (1 / dt), u = aimed ? (aim[i] - aims[i]) * (1 / dt) : vel;
-		const double w = std::min(75.0, FIRM[i] * tune.muscle) * (1 - hurt[i]) * std::min(1.0, 0.25 + feet_t * 5);       // (takes over softly from the pose before)
-		at[i] = at[i] + ((aim[i] - at[i]) * (w * w) + (u - v) * (2 * w) + V3{ 0, 0, G * (1 - hurt[i]) }) * (dt * dt);
+		const V3 v = (at[i] - old[i]) * (1 / dt), u = aimed ? (aim[i] - aims[i]) * (1 / dt) : drift;
+		const double w = std::min(75.0, FIRM[i] * tune.muscle) * (1 - hurt[i]) * soft;
+		at[i] = at[i] + ((aim[i] - at[i]) * (w * w) + (u - v) * (2 * w) + V3{ 0, 0, pull_down() * (1 - hurt[i]) }) * (dt * dt);
 		aims[i] = aim[i];
 	}
 	aimed = true;
 }
+
+// Getting up: postures one after the other, x forward from where the hips lie, y left, z up.
+namespace {
+struct Stage { double t; V3 hip, shoulder, head, hand[2], foot[2]; };
+// From the back: sits up on one hand, draws the feet in, stands up over them.
+const Stage SUPINE[] = {
+	{ 0.8, { 0, 0, 0.13 }, { -0.16, 0, 0.60 }, { -0.06, 0, 0.80 }, { { 0.16, 0.24, 0.42 }, { -0.38, -0.30, 0.06 } }, { { 0.44, 0.12, ANKLE }, { 0.40, -0.13, ANKLE } } },
+	{ 1.5, { 0.24, 0, 0.36 }, { 0.50, 0, 0.77 }, { 0.62, 0, 0.93 }, { { 0.60, 0.17, 0.42 }, { 0.22, -0.34, 0.24 } }, { { 0.44, 0.12, ANKLE }, { 0.40, -0.13, ANKLE } } },
+	{ 2.2, { 0.42, 0, 0.90 }, { 0.44, 0, 1.40 }, { 0.47, 0, 1.60 }, { { 0.50, 0.25, 0.87 }, { 0.50, -0.25, 0.87 } }, { { 0.42, 0.10, ANKLE }, { 0.42, -0.10, ANKLE } } },
+};
+// From the front: pushes up onto all fours, one foot forward, hand on the knee, up.
+const Stage PRONE[] = {
+	{ 0.8, { 0.02, 0, 0.50 }, { 0.48, 0, 0.60 }, { 0.68, 0, 0.66 }, { { 0.52, 0.19, 0.05 }, { 0.52, -0.19, 0.05 } }, { { -0.42, 0.12, 0.09 }, { -0.42, -0.12, 0.09 } } },
+	{ 1.5, { 0.08, 0, 0.50 }, { 0.30, 0, 0.95 }, { 0.42, 0, 1.12 }, { { 0.42, 0.15, 0.53 }, { 0.36, -0.30, 0.48 } }, { { 0.40, 0.12, ANKLE }, { -0.32, -0.12, 0.10 } } },
+	{ 2.0, { 0.28, 0, 0.66 }, { 0.48, 0, 1.12 }, { 0.58, 0, 1.30 }, { { 0.48, 0.17, 0.62 }, { 0.46, -0.27, 0.62 } }, { { 0.42, 0.11, ANKLE }, { 0.30, -0.11, ANKLE } } },
+	{ 2.5, { 0.42, 0, 0.90 }, { 0.44, 0, 1.40 }, { 0.47, 0, 1.60 }, { { 0.50, 0.25, 0.87 }, { 0.50, -0.25, 0.87 } }, { { 0.42, 0.10, ANKLE }, { 0.42, -0.10, ANKLE } } },
+};
+const double STAND = 0.42;
+double soft_step(double q) { q = std::max(0.0, std::min(1.0, q)); return q * q * (3 - 2 * q); }
+} // namespace
+double Ragdoll::kilos(int i) { return weigh(i) * 0.75; }
+double Ragdoll::girth(int i) const { return THICK[i] * size; }
+bool Ragdoll::rise(double look, WalkGrid &grid) {
+	if (up || rising || !rest || held >= 0) return false;
+	const V3 hip = (at[HIP_L] + at[HIP_R]) * 0.5, top = (at[SHOULDER_L] + at[SHOULDER_R]) * 0.5, along = top - hip;
+	const V3 front = (at[SHOULDER_L] - at[SHOULDER_R] + at[HIP_L] - at[HIP_R]).cross(along);
+	prone = front.z < 0;
+	facing = std::atan2(along.y, along.x) + (prone ? 0 : PI);
+	const double g = grid.height(hip.x, hip.y, hip.z + 0.2, 0.6);
+	spot = V3{ hip.x + std::cos(facing) * STAND * size, hip.y + std::sin(facing) * STAND * size, 0 };
+	double h = grid.height(spot.x, spot.y, hip.z + 0.2, 0.6);
+	if (grid.blocked(spot.x, spot.y, hip.z) || std::isnan(h) || (!std::isnan(g) && std::fabs(h - g) > 0.6)) { spot.x = hip.x; spot.y = hip.y; h = g; }       // no room there
+	spot.z = std::isnan(h) ? hip.z - 0.12 * size : h;
+	turn = std::isnan(look) ? 0 : look - facing;
+	turn -= 2 * PI * std::floor(turn / (2 * PI) + 0.5);
+	for (int i = 0; i < JOINTS; i++) { lay[i] = at[i]; hurt[i] = 0; }
+	rising = true; rest = aimed = false; rose = 0;
+	return true;
+}
+void Ragdoll::get_up(double dt, WalkGrid &grid) {
+	const Stage *S = prone ? PRONE : SUPINE;
+	const int n = prone ? 4 : 3;
+	const double all = S[n - 1].t + 0.25, t = (rose += dt / all) * all;
+	int k = 0;
+	while (k < n - 1 && t > S[k].t) k++;
+	const double t0 = k ? S[k - 1].t : 0, q = soft_step((t - t0) / (S[k].t - t0)), spun = turn * soft_step((t - S[n - 2].t + 0.3) / (S[n - 1].t - S[n - 2].t + 0.3));
+	const double c = std::cos(facing + spun), s = std::sin(facing + spun);
+	auto put = [&](const V3 &p) { const double x = p.x - STAND; return spot + V3{ x * c - p.y * s, x * s + p.y * c, p.z } * size; };
+	auto mix = [&](int joint, V3 Stage::*m, double y) {
+		const V3 b = put(S[k].*m + V3{ 0, y, 0 });
+		return k ? put(S[k - 1].*m + V3{ 0, y, 0 }) * (1 - q) + b * q : lay[joint] * (1 - q) + b * q;
+	};
+	const V3 f{ c, s, 0 }, l{ -s, c, 0 };
+	V3 aim[JOINTS];
+	aim[HEAD] = mix(HEAD, &Stage::head, 0);
+	for (int i = 0; i < 2; i++) {
+		const double y = i ? -1 : 1;
+		aim[HIP_L + i] = mix(HIP_L + i, &Stage::hip, y * HALF_HIP); aim[SHOULDER_L + i] = mix(SHOULDER_L + i, &Stage::shoulder, y * HALF_SHOULDER);
+		auto end = [&](int joint, const V3 *a, const V3 *b) { return (a ? put(a[i]) : lay[joint]) * (1 - q) + put(b[i]) * q; };
+		V3 hand = end(HAND_L + i, k ? S[k - 1].hand : nullptr, S[k].hand), foot = end(FOOT_L + i, k ? S[k - 1].foot : nullptr, S[k].foot);
+		if (k && (S[k - 1].foot[i] - S[k].foot[i]).len() > 0.1) foot.z += 0.10 * size * std::sin(PI * q);        // a step, not a slide
+		// Steps and curbs: the foot stands on what is there.
+		const double g = grid.height(foot.x, foot.y, spot.z + 0.3, 0.6);
+		if (!std::isnan(g) && std::fabs(g - spot.z) < 0.5) foot.z += (g - spot.z) * (k ? 1 : q);
+		aim[KNEE_L + i] = bend(aim[HIP_L + i], foot, LEG * size, LEG * size, f + l * (y * 0.15) + V3{ 0, 0, prone && k < 1 ? -0.4 : 0.3 });
+		aim[ELBOW_L + i] = bend(aim[SHOULDER_L + i], hand, 0.29 * size, 0.26 * size, f * -0.6 + l * (y * 0.6) + V3{ 0, 0, -0.2 });
+		// The limbs come out of the way they lie in little by little.
+		if (!k) { aim[KNEE_L + i] = lay[KNEE_L + i] * (1 - q) + aim[KNEE_L + i] * q; aim[ELBOW_L + i] = lay[ELBOW_L + i] * (1 - q) + aim[ELBOW_L + i] * q; }
+		aim[FOOT_L + i] = foot; aim[HAND_L + i] = hand;
+	}
+	muscles(aim, {}, dt, std::min(1.0, 0.15 + t * 1.4));
+}
 V3 Ragdoll::sole(int k) const {
 	const V3 shin = (at[KNEE_L + k] - at[FOOT_L + k]).unit();
-	if (up) return V3{ 0, 0, 1 };
+	if (up || (rising && rose > (prone && k ? 0.75 : 0.45))) return V3{ 0, 0, 1 };
 	return shin;
 }
 
@@ -458,7 +550,7 @@ void Ragdoll::shove(V3 v, double x, double y, double h, double r) {
 	const V3 c = centre();
 	const double d = (c - V3{ x, y, h }).len();
 	if (d > r) return;
-	up = false;
+	up = rising = false;
 	for (int i = 0; i < JOINTS; i++) old[i] = old[i] - v * ((1 - d / r) * (0.7 + 0.05 * i) * TICK);
 	rest = false; still = 0; age = 0;
 }
@@ -477,9 +569,9 @@ bool Ragdoll::step(double dt, WalkGrid &grid, const std::vector<const Body *> &c
 	double t = 0;
 	while (left >= TICK) { tick(TICK, grid, cars); left -= TICK; t += TICK; }
 	age += t;
-	if (up) still = age = 0;
+	if (up || rising) still = age = 0;
 	else if (t > 0) still = (centre() - before).len() / t < 0.12 ? still + t : 0;
-	if (!up && (still > 0.6 || age > 8)) { rest = true; for (int i = 0; i < JOINTS; i++) old[i] = at[i]; }
+	if (!up && !rising && (still > 0.6 || age > 8)) { rest = true; for (int i = 0; i < JOINTS; i++) old[i] = at[i]; }
 	return !rest;
 }
 
@@ -492,6 +584,7 @@ void Ragdoll::tick(double dt, WalkGrid &grid, const std::vector<const Body *> &c
 		if (l > 1e-6) grip = grip + d * (most / l);
 	}
 	if (up) balance(dt, grid);
+	else if (rising) get_up(dt, grid);
 	for (int i = 0; i < JOINTS; i++) {
 		V3 v = (at[i] - old[i]) * 0.999;
 		const double l = v.len(), most = 30 * dt;

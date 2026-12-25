@@ -50,7 +50,7 @@ struct Person {
 	double pace = 0;                                        // 0 walking .. 1 running
 	int ride = 0;                                           // on a 1 motorcycle, 2 bicycle, 3 e-scooter; 4, 5 in a boat; 6 swims
 	double course = 0;                                      // walks this way, seen from where it looks (left positive)
-	int move = 0;                                           // 1 a punch with the right, 2 with the left, 3 swings a bat, 4 throws, 5 recoil
+	int move = 0;                                           // 1 a punch with the right, 2 with the left, 3 swings a bat, 4 throws, 5 recoil, 6 pushes with both hands, 7 kicks (standing)
 	double strike = 0;                                      // how far that is, 0 .. 1
 	bool air = false;                                       // jumping or falling
 	double burnt = 0;                                       // charred, 0 .. 1

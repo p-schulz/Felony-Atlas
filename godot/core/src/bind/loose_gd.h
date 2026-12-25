@@ -14,6 +14,13 @@ public:
 	// cars: x, y, yaw, L, W, h, H, vx, vy, spin, mass per vehicle; returns dvx, dvy, dspin for
 	// each. The simulated traffic pushes too, but nothing stops it.
 	godot::PackedFloat64Array step(double dt, const godot::Ref<OsmMap> &map, const godot::Ref<OsmTraffic> &traffic, const godot::PackedFloat64Array &cars);
+	// People who may fall over what lies there, for the next step.
+	void people(const godot::TypedArray<PedBody> &list) { sim.people.clear(); for (int64_t i = 0; i < list.size(); i++) { const godot::Ref<PedBody> o = list[i]; if (o.is_valid() && o->rag) sim.people.push_back(o->rag.get()); } }
+	// A wooden box: size along, across, up. The scripts draw it. Returns its id.
+	int put_box(const godot::Vector3 &foot, double yaw, const godot::Vector3 &size, double mass);
+	// Changes the speed at a point (map frame) by dv as far as `kilos` behind it can.
+	void hit(int id, const godot::Vector3 &at, const godot::Vector3 &dv, double kilos);
+	void pull(int id, const godot::Vector3 &to);              // carried there; call it every frame
 	void blast(double x, double y, double h, double r, double speed) { sim.blast(x, y, h, r, speed); }
 	// Pieces that appeared since the last call: [id, ArrayMesh, ...]; and ids of those that broke or were cleared.
 	godot::Array take_new();
@@ -37,6 +44,7 @@ private:
 	std::vector<int> fresh;
 	godot::PackedInt32Array gone;
 	int next = 1;
+	LooseBody *find(int id) { for (LooseBody &b : sim.bodies) if (b.id == id) return &b; return nullptr; }
 	LooseBody &add(Soup &&s, int kind, double mass, const V3 &p, double yaw);
 	void split(size_t index, bool units);
 	void drop(size_t index);

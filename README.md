@@ -165,8 +165,9 @@ Sorted, because the old list wasn't.
 
 - **Climbing.** Up to 21 metres, by drainpipe. Health and safety has left the project.
 - **Swimming.** About 60 metres of it. After that you drown. There is an achievement for it, of course.
-- **Falling over.** Proper ragdolls, including yours. Knees now bend in one direction only, which took longer than we like to admit. A light hit makes people stumble instead, and some of them even catch themselves.
-- **Ragdoll test site.** A square full of volunteers in yellow, on the title screen. Grab them, throw them, send a car, switch gravity to Moon. No police, no achievements, no paperwork.
+- **Falling over.** Proper ragdolls, including yours. Knees now bend in one direction only, which took longer than we like to admit. A light hit makes people stumble instead, and some of them even catch themselves. Those who don't get up again on their own, which used to be a problem.
+- **Fist fights.** Standing still: punch, punch, kick. On the move: a shove. People take about five of those before they've had enough, three with the bat, and they can be shoved until you get bored.
+- **Ragdoll test site.** A square full of volunteers in yellow, on the title screen. Grab them, throw them, send a car, push them down the stairs or into a wall of crates, switch gravity to Moon. No police, no achievements, no paperwork.
 
 #### Public transport and below
 

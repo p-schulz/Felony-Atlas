@@ -85,10 +85,12 @@ public:
 	// feet: how long the legs still carry them, s (INF: they reel until they stand again or fall).
 	void go_limp(const godot::Vector3 &v, const godot::Vector3 &push, double hit_h, double feet = 0);
 	void hit(const godot::Vector3 &push, double hit_h, double feet = 0) { if (rag) rag->hit({ push.x, push.y, push.z }, hit_h, feet); }
-	// Someone reeling: 0 still, 1 stands again (and is no longer limp), 2 fell.
+	// Someone reeling: 0 still, 1 stands again (and is no longer limp), 2 fell, 3 gets up.
 	int step_reel(double dt, const godot::Ref<class OsmMap> &map, const godot::TypedArray<CarBody> &cars);
 	// Goes on as the ragdoll of someone else.
 	void take(const godot::Ref<PedBody> &o) { if (o.is_valid()) rag = std::move(o->rag); }
+	// Whoever fell and lies still begins to get up; goes on in step_reel. False: they do not lie still yet.
+	bool rise(const godot::Ref<class OsmMap> &map);
 	bool on_feet() const { return rag && rag->up; }
 	// Held at a joint (Joint in world/ragdoll.h) and carried to a place; -1 lets go.
 	void pull(int joint, const godot::Vector3 &to) { if (rag && joint < JOINTS) rag->pull(joint, { to.x, to.y, to.z }); }

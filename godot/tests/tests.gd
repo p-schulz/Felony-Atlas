@@ -342,22 +342,34 @@ func t_reel() -> void:
 	var walkers: Array = Game.traffic.peds_near(p.x, p.y, 200.0).filter(func(o: PedBody) -> bool: return o.state == 0 and not o.ride and not o.is_santa())
 	var q: PedBody = walkers[0]
 	var n := Game.traffic.ped_count()
-	ok(k.punch(q, q.x - 1.0, q.y) and q.on_feet() and k.downed.is_empty(), "the first punch shakes someone")
-	var at := Vector2(q.x + q.ox, q.y + q.oy)
-	var most := 0.0
-	for i in 200:
-		k._t += 0.03; k._update_reeling(0.03)
-		most = maxf(most, Vector2(q.x + q.ox, q.y + q.oy).distance_to(at))
-		if k.reeling.is_empty(): break
-	ok(k.reeling.is_empty() and most > 0.1 and most < 3.0, "a few steps, one way or the other", most)
-	if k.downed.is_empty():
-		ok(q.is_simulated() and not q.is_limp() and Game.traffic.ped_count() == n, "and on they walk")
-		ok(not k.punch(q, q.x - 1.0, q.y), "the second one is enough")
-	var o: PedBody = walkers[1]
+	Game.traffic.set_density(0.0, 0.0)
+	# How many blows of a kind someone takes; after each of them they stand again.
+	var takes := func(o: PedBody, kind: String, most: int) -> int:
+		for i in most:
+			if k.blow(o, null, kind, o.x + o.ox - 1.0, o.y + o.oy): return i + 1
+			for j in 500:
+				k._t += 0.03; k._update_reeling(0.03)
+				if k.reeling.is_empty(): break
+			if o.is_limp() or not o.is_simulated() or not k.downed.is_empty(): return -i - 1
+		return most + 1
+	var got: Array = [takes.call(q, "push", 12), takes.call(walkers[1], "punch", 9), takes.call(walkers[2], "bat", 9)]
+	print("  pushes, punches, bat: ", got)
+	ok(got[0] == 13 and got[1] in [5, 6] and got[2] == 3, "many pushes, a few punches, and twice up again after the bat", got)
+	var o: PedBody = walkers[3]
 	k.stagger(o, o.x - 1.0, o.y, 9.0)
-	for i in 100: k._update_reeling(0.03)
-	ok(k.reeling.is_empty() and k.downed.size() >= 1 and not o.is_simulated(), "too hard a blow and they are down")
-	k._update_downed(0.03); ok(k.downed.back().ped.is_limp(), "as the same body")
+	var lay := false
+	for i in 400:
+		k._update_reeling(0.03); lay = lay or not o.on_feet() and o.is_limp()
+		if k.reeling.is_empty(): break
+	ok(lay and not o.is_limp() and o.is_simulated() and k.downed.is_empty(), "who falls gets up again")
+	# Standing it is fists and a kick, on the move a push.
+	Game.weapons.current = "fist"
+	var ways: Array[int] = []
+	for i in 4:
+		p.v = 0.0 if i < 3 else 2.0; k._t += 0.5
+		Game.weapons._hit(Weapons.LIST.fist); ways.append(p.ped.move)
+	p.vx = 0.0
+	ok(ways == [1, 2, 7, 6], "right, left, kick, push", ways)
 	# Someone armed who takes a hit and stays up does not walk while they reel.
 	var u := k.add_gang("harbour", p.x + 6.0, p.y, p.h, 0x333333)
 	u.awake = true; k.shot(u, p.x, p.y, 0.5)
@@ -386,7 +398,15 @@ func t_sandbox() -> void:
 	s.place(); s.v.again = 2
 	s.shove(s.dummies[0], Vector2.RIGHT, 6.0)
 	for i in 300: s.update(0.03)
-	ok(not s.dummies[0].ped.is_limp() and absf(s.dummies[0].ped.x - s.dummies[0].home.x) < 0.01, "up again, where they were")
+	ok(not s.dummies[0].ped.is_limp() and absf(s.dummies[0].ped.x - s.dummies[0].home.x) > 0.2, "up again, by themselves", s.dummies[0].ped.x - s.dummies[0].home.x)
+	# The stack stands until something runs into it.
+	for i in 60: Game.fx.loose.update(0.03)
+	s.update(0.03)
+	var top: float = s.boxes[5].h
+	ok(s.boxes.size() > 25 and top > 1.9 * Game.size and s.boxes.all(func(b: Sandbox.Box) -> bool: return b.h > -0.1), "boxes stay where they were put", top)
+	s.knock(s.boxes[1], Vector2(0.0, 9.0), 0.4)
+	for i in 90: Game.fx.loose.update(0.03); s.update(0.03)
+	ok(s.boxes[5].h < top - 0.2 or absf(s.boxes[1].y - 8.0) > 0.5, "until they are kicked", [s.boxes[5].h, s.boxes[1].y])
 	# Carried by a joint.
 	var d := s.dummies[4]
 	p.yaw = (Vector2(d.ped.x, d.ped.y) - Vector2(p.x, p.y)).angle(); Game.main.hud.cross = Vector2.INF; Game.classic.aim = Vector2.INF
@@ -1682,7 +1702,7 @@ func t_feats() -> void:
 	for i in 2:
 		if i == 1: f.use("punch")
 		var u := k.add_gang("harbour", p.x + 1.0, p.y, p.h, 0x333333)
-		u.hp = 1
+		u.hp = 1; k.worn[u.officer.id] = [9.0, k._t]
 		k.cool = 0.0; k.aim = Vector2.INF; p.yaw = 0.0
 		# Down a line that is free for as long as possible.
 		var best := -1.0

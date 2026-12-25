@@ -53,9 +53,20 @@ public:
 	void shove(V3 v, double x, double y, double h, double r);   // a blast
 	V3 centre() const { return (at[HIP_L] + at[HIP_R] + at[SHOULDER_L] + at[SHOULDER_R]) * 0.25; }
 	bool steady() const { return up && found > 0.15; }          // the balance is back
-	V3 stands() const { return up ? V3{ mass.x, mass.y, (plant[0].z + plant[1].z) * 0.5 - 0.075 * size } : centre(); }
+	V3 stands() const { return up ? V3{ mass.x, mass.y, (plant[0].z + plant[1].z) * 0.5 - 0.075 * size } : rising ? spot : centre(); }
+	// Whoever lies still gets up again: onto hands and knees or by sitting up, whichever way they
+	// lie. look: where they face in the end (NAN: wherever that leaves them). False: not lying still.
+	bool rise(double look, WalkGrid &grid);
+	bool rising = false;
+	double facing = 0;
+	bool risen() const { return rising && rose >= 1; }
+	V3 speed(int i) const { return (at[i] - old[i]) * 180; }
+	static double kilos(int joint);             // of someone who weighs 75 kg
+	// Something hard at a joint: moved by `by`, its speed changed by `dv`.
+	void bump(int i, V3 by, V3 dv) { at[i] = at[i] + by; old[i] = old[i] + by - dv * (1.0 / 180); if (rest) { rest = false; still = age = 0; } }
+	double girth(int joint) const;              // how thick the body is there
 	// Someone holds a point and carries it to `to`; the rest hangs on it (-1: lets go).
-	void pull(int joint, V3 to) { if (joint >= 0 && held < 0) grip = at[joint]; held = joint; goal = to; if (joint >= 0) { up = rest = false; still = age = 0; } }
+	void pull(int joint, V3 to) { if (joint >= 0 && held < 0) grip = at[joint]; held = joint; goal = to; if (joint >= 0) { up = rest = rising = false; still = age = 0; } }
 	V3 weight() const { return mass; }
 	V3 stops() const { return mass + vel * std::sqrt(0.95 * size / (9.81 * std::max(0.05, tune.gravity))); }       // where the balance would come to rest
 	V3 foot(int k) const { return plant[k]; }
@@ -74,6 +85,12 @@ private:
 	V3 grip, goal;
 	int moves = -1, last = -1;                  // which foot is in the air, which was
 	bool aimed = false;
+	// Getting up.
+	V3 spot, lay[JOINTS];
+	double rose = 0, turn = 0;
+	bool prone = false;
+	void get_up(double dt, WalkGrid &grid);
+	void muscles(const V3 *aim, const V3 &drift, double dt, double soft);
 	void tick(double dt, WalkGrid &grid, const std::vector<const Body *> &cars);
 	void balance(double dt, WalkGrid &grid);
 	void blow(V3 push, double hit_h, double ground);

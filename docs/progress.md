@@ -708,6 +708,24 @@ It takes as long as it takes: no frame is dropped. The result is `build/trailer.
 - `PedBody.pull(joint, to)` carries someone by a joint, `bones()` returns the joints.
 - Pictures: `tests/shot.tscn -- map=test-site sandbox=shove|car|blast|drop|grab speed=1.6 after=0.5 bones out=...`; test `sandbox`.
 
+## Fist fights, getting up, boxes
+
+- `weapons.gd` `_hit`: standing it is right, left, kick (`Person.move` 1, 2, 7), walking or running a push (6). The bat
+  swings either way. `Classic.BLOWS`: how much a blow wears someone out, m/s, height. `Classic.stamina`: 4.2 to 5.8, by id;
+  a punch is 1, a kick 1.5, the bat 2 (so the third one is the last), a push nothing. Worn off after `RECOVERS` s.
+- Until then everyone who staggers and falls gets up again, also after a nudge by a slow car, the edge of a blast or a
+  light shot at someone armed. Police on foot too: the last blow is the crime, those before are a brawl.
+- `Ragdoll::rise()`: from the front onto hands and knees, from the back by sitting up; stages in `ragdoll.cpp` (`PRONE`,
+  `SUPINE`), pulled there by the same muscles as when reeling, so a blow in between throws them down again.
+  `PedBody.rise(map)`, then `step_reel` returns 3 until it returns 1.
+- Boxes: `OsmLoose.put_box()`; `LooseSim::meet` lets them stack, `LooseSim::trip` lets bodies fall over and onto anything
+  loose (benches in the city too). On foot the player pushes loose things along. Nobody can climb the boxes.
+- Test site: a stack, a wall and low ones to trip over, stairs on the square (long and steep), dummies get up by themselves.
+- Generator: stairs to a bridge fell with 6 % like a ramp and often ended in a wall. Now 50 % (`STAIRS` in `network.cpp`, with
+  the option `earthworks`, so the comparison with the web edition still holds). Only maps made from now on have it.
+- The kept ground of a map is recognised by the size of the package too: a map baked anew kept its old heights.
+- Pictures: `tests/people.tscn -- moves|rise out=...`.
+
 ## Not verified: needs a real machine
 
 Everything so far ran in a container without a graphics card. In this order:

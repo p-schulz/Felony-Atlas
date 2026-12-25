@@ -199,6 +199,30 @@ void OsmLoose::take(const Ref<OsmMap> &map, const Dictionary &f) {
 	}
 }
 
+int OsmLoose::put_box(const Vector3 &foot, double yaw, const Vector3 &size, double mass) {
+	LooseBody b;
+	b.id = next++; b.kind = std::max(0, prop_kind("prop:crates")); b.stacks = true;
+	b.set_yaw(yaw);
+	b.set_box(V3{ size.x * 0.5, size.y * 0.5, size.z * 0.5 }, std::max(1.0, mass));
+	b.rest = true; b.floor = foot.z; b.p = { foot.x, foot.y, foot.z + size.z * 0.5 };
+	for (int i = 0; i < 8; i++) b.pts.push_back({ b.half.x * (i & 1 ? 1 : -1), b.half.y * (i & 2 ? 1 : -1), b.half.z * (i & 4 ? 1 : -1) });
+	sim.bodies.push_back(b);
+	return b.id;
+}
+void OsmLoose::hit(int id, const Vector3 &at, const Vector3 &dv, double kilos) {
+	LooseBody *b = find(id);
+	if (!b) return;
+	b->still = 0;
+	b->kick(V3{ dv.x, dv.y, dv.z } * (b->mass * kilos / (b->mass + kilos)), V3{ at.x, at.y, at.z } - b->p);
+}
+void OsmLoose::pull(int id, const Vector3 &to) {
+	LooseBody *b = find(id);
+	if (!b) return;
+	V3 v = (V3{ to.x, to.y, to.z } - b->p) * 9;
+	if (v.len() > 12) v = v.unit() * 12;
+	b->v = v; b->w = b->w * 0.9; b->rest = false; b->still = 0;
+}
+
 PackedFloat64Array OsmLoose::step(double dt, const Ref<OsmMap> &map, const Ref<OsmTraffic> &traffic, const PackedFloat64Array &cars) {
 	PackedFloat64Array out;
 	const int64_t n = cars.size() / 11;
@@ -260,6 +284,10 @@ void OsmLoose::clear() { while (!sim.bodies.empty()) drop(sim.bodies.size() - 1)
 void OsmLoose::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("take", "map", "fallen"), &OsmLoose::take);
 	ClassDB::bind_method(D_METHOD("step", "dt", "map", "traffic", "cars"), &OsmLoose::step);
+	ClassDB::bind_method(D_METHOD("people", "list"), &OsmLoose::people);
+	ClassDB::bind_method(D_METHOD("put_box", "foot", "yaw", "size", "mass"), &OsmLoose::put_box);
+	ClassDB::bind_method(D_METHOD("hit", "id", "at", "dv", "kilos"), &OsmLoose::hit);
+	ClassDB::bind_method(D_METHOD("pull", "id", "to"), &OsmLoose::pull);
 	ClassDB::bind_method(D_METHOD("blast", "x", "y", "h", "r", "speed"), &OsmLoose::blast);
 	ClassDB::bind_method(D_METHOD("take_new"), &OsmLoose::take_new);
 	ClassDB::bind_method(D_METHOD("take_gone"), &OsmLoose::take_gone);

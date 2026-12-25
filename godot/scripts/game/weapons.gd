@@ -50,6 +50,8 @@ var _held_id := ""
 var _swing := 0.0                  # s left of the punch, the throw, the recoil, and how long all of it takes
 var _whole := 1.0
 var _left := false
+var _combo := 0                    # punch, punch, kick
+var _combo_at := -9.0
 var _flick := 0.0
 var _burn := 0.0
 var _mats := {}
@@ -137,6 +139,7 @@ func targets(x: float, y: float, r: float) -> Array[Dictionary]:
 		for q: PedBody in Game.traffic.peds_near(x, y, r): add.call(q, null, "ped", q.x + q.ox, q.y + q.oy, 0.4)
 		for c: CarBody in Game.traffic.vehicles_near(x, y, r): add.call(c, null, "vehicle", c.x, c.y, c.W / 2 + 0.3)
 	for d in Game.sandbox.dummies: add.call(d.ped, d, "dummy", d.ped.x, d.ped.y, 0.4)
+	for b in Game.sandbox.boxes: add.call(b, null, "box", b.x, b.y, 0.5)
 	for m in k.torches: add.call(m.ped, null, "ped", m.ped.x, m.ped.y, 0.4)
 	for u in k.police + k.others:
 		if u.officer: add.call(u.officer, u, "officer", u.officer.x, u.officer.y, 0.4)
@@ -157,6 +160,7 @@ func strike(t: Dictionary, dmg: float, power: float, burning := false) -> void:
 		"officer": k.shot(t.unit, p.x, p.y, power, burning)
 		"dummy": Game.sandbox.hit(t.unit, p.x, p.y, power)
 		"vehicle": k.damage(t.o, dmg, "shot")
+		"box": Game.sandbox.knock(t.o, _dir() * (4.0 + power * 5.0), p.h + 1.0)
 		"camera": Game.cameras.smash(t.o)
 		"ware": Game.marks.strike(t.o, dmg)
 ## How far a shot goes along `dir`, and what it hits: { d, t } (t null: a wall or nothing). Someone
@@ -280,24 +284,54 @@ func _shoot(w: Dictionary, driving: bool) -> void:
 	for t: Dictionary in hits:
 		if t.kind == "vehicle": Game.sound.play("hit_metal", t.at.x, t.at.y, p.h + 1.0, -6.0)
 		strike(t, w.dmg * hits[t], w.power * (0.6 + 0.4 * minf(3.0, hits[t])))
+## By hand. Standing: right, left, and a kick; whoever walks or runs pushes instead.
 func _hit(w: Dictionary) -> void:
 	var p := Game.player
-	_left = not _left
-	_move(3 if current == "bat" else 2 if _left else 1, 0.45 if current == "bat" else 0.32)
+	var k := Game.classic
+	var way := "bat"
+	if current == "fist":
+		if p.speed() > 0.6: way = "run" if p.speed() > 3.2 else "push"
+		else:
+			_combo = (_combo + 1) % 3 if k._t - _combo_at < 1.4 else 0
+			_combo_at = k._t
+			way = "kick" if _combo == 2 else "punch"
+	match way:
+		"bat": _move(3, 0.45)
+		"kick": _move(7, 0.52); k.cool = 0.62
+		"punch": _left = _combo == 1; _move(2 if _left else 1, 0.32); k.cool = 0.36
+		_: _move(6, 0.42); k.cool = 0.5
 	var me := Vector2(p.x, p.y)
+	var reach: float = w.range + (0.25 if way == "kick" else 0.0)
+	var best := {}
+	var near := INF
 	for t in targets(p.x, p.y, 8.0):
 		var d: float = (t.o as CarBody).distance_to_point(p.x, p.y) if t.kind == "vehicle" else me.distance_to(t.at)
-		if d > w.range or absf(t.o.h - p.h) > 1.5: continue
+		if d > reach or d > near or absf(t.o.h - p.h) > 1.5: continue
 		if t.kind != "vehicle" and absf(angle_difference(p.yaw, (t.at - me).angle())) > 0.9: continue
 		if t.kind == "vehicle" and (t.o as CarBody).distance_to_point(p.x + cos(p.yaw) * w.range, p.y + sin(p.yaw) * w.range) > 0.3: continue
-		Game.sound.play("hit_metal" if t.kind == "vehicle" else "punch", t.at.x, t.at.y, p.h + 1.0, -3.0)
-		var far: bool = t.kind != "vehicle" and Game.feats.on("punch")
-		var last: Variant = Game.classic.downed.back() if far and Game.classic.downed else null
-		if t.kind == "ped" and current == "fist" and not far and not Game.feats.on("triple") and Game.classic.punch(t.o, p.x, p.y): Game.classic.crime("brawl", p.x, p.y); return
-		strike(t, w.dmg, 1.5 if far else w.power)
-		if far and Game.classic.downed and not is_same(Game.classic.downed.back(), last): Game.feats.launch(me)
-		Game.classic.crime("brawl", p.x, p.y)
-		return
+		if way in ["push", "run"] and (t.kind == "ped" and t.o.ride or t.kind not in ["ped", "officer", "dummy", "box"]): continue
+		best = t; near = d
+	if best.is_empty(): return
+	var pushes := way in ["push", "run"]
+	Game.sound.play("hit_metal" if best.kind == "vehicle" else "body" if pushes else "punch", best.at.x, best.at.y, p.h + 1.0, -8.0 if pushes else -3.0)
+	if best.kind == "box": Game.sandbox.knock(best.o, Vector2.from_angle(p.yaw) * { "push": 2.0, "run": 3.5, "punch": 1.5, "kick": 4.0, "bat": 5.0 }[way], p.h + 0.7); return
+	if best.kind in ["ped", "officer", "dummy"]:
+		var far: bool = Game.feats.on("punch")
+		var last: Variant = k.downed.back() if far and k.downed else null
+		if best.kind == "dummy":
+			if far: Game.sandbox.hit(best.unit, p.x, p.y, 1.5)
+			else: Game.sandbox.blow(best.unit, way, p.x, p.y)
+			return
+		# Santa has a word with whoever does this, at once.
+		var santa: bool = best.kind == "ped" and best.o.is_santa() and not pushes
+		if not far and not santa and not k.blow(best.o, best.unit, way, p.x, p.y, 3.0 if Game.feats.on("triple") else 1.0):
+			if not pushes: k.crime("brawl", p.x, p.y)
+			return
+		if best.unit: best.unit.hp = 1
+		strike(best, w.dmg, 1.5 if far else maxf(w.power, 0.8 if way == "kick" else 0.0))
+		if far and k.downed and not is_same(k.downed.back(), last): Game.feats.launch(me)
+	else: strike(best, w.dmg, w.power)
+	k.crime("brawl", p.x, p.y)
 func _throw() -> void:
 	var p := Game.player
 	var a := Game.classic.aim

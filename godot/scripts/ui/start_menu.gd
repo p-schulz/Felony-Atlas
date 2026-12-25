@@ -272,11 +272,12 @@ func _sandbox_rows() -> Array[Dictionary]:
 	var share := func(l: Array) -> Array: return l.map(func(q: int) -> Array: return [q, "%d %%" % q])
 	var tools: Array = Sandbox.TOOLS.keys()
 	return [_item("EVERYONE BACK ON THEIR FEET", func() -> void: s.place(); _resume()),
-		_own("TOOL", Sandbox.TOOLS[s.tool], "GRAB: HOLD FIRE AND CARRY SOMEONE AROUND. LET GO TO THROW", func(by: int) -> void: s.tool = tools[posmod(tools.find(s.tool) + by, tools.size())]),
+		_own("TOOL", Sandbox.TOOLS[s.tool], "GRAB: HOLD FIRE AND CARRY SOMEONE OR A BOX AROUND. LET GO TO THROW", func(by: int) -> void: s.tool = tools[posmod(tools.find(s.tool) + by, tools.size())]),
 		knob.call("SHOVE", "shove", [0.5, 1.0, 1.5, 2.0, 3.0, 5.0, 8.0].map(func(q: float) -> Array: return [q, "%s M/S" % q]), "UP TO ABOUT 1.5 M/S MOST CATCH THEMSELVES"),
 		knob.call("CAR", "car", [5, 10, 15, 30, 50, 70, 100].map(func(q: int) -> Array: return [q, "%d KM/H" % q])),
 		knob.call("DUMMIES", "dummies", [1, 4, 9, 16, 25].map(func(q: int) -> Array: return [q, str(q)])),
-		knob.call("GET UP AGAIN", "again", [[0, "NEVER"], [2, "2 S"], [4, "4 S"], [10, "10 S"]], "AFTER LYING STILL FOR SO LONG"),
+		knob.call("BOXES", "boxes", [[true, "ON"], [false, "OFF"]], "A STACK, A WALL, AND A FEW TO FALL OVER"),
+		knob.call("GET UP AGAIN", "again", [[0, "NEVER"], [1, "1 S"], [2, "2 S"], [4, "4 S"], [10, "10 S"]], "AFTER LYING STILL FOR SO LONG"),
 		_head("BODY"),
 		knob.call("BALANCE", "balance", share.call([0, 50, 100, 200]), "HOW QUICKLY A FOOT GOES WHERE IT IS NEEDED. 0 %: NOT AT ALL"),
 		knob.call("MUSCLES", "muscle", share.call([25, 50, 100, 200]), "HOW FIRMLY THEY HOLD THEMSELVES WHILE STAGGERING"),

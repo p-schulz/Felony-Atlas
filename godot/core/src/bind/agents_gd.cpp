@@ -73,15 +73,16 @@ int PedBody::step_reel(double dt, const Ref<OsmMap> &map, const TypedArray<CarBo
 	std::vector<const Body *> list;
 	for (int64_t i = 0; i < cars.size(); i++) { const Ref<CarBody> c = cars[i]; if (c.is_valid()) list.push_back(c->b); }
 	rag->step(dt, map->d.grid, list);
-	const V3 at = rag->stands();
+	V3 at = rag->stands();
+	if (!rag->up && !rag->rising) at.z -= 0.12 * p->size;
 	// Someone of the traffic keeps their place in it and stands beside it.
 	if (sim) { sim->ox = at.x - sim->x; sim->oy = at.y - sim->y; sim->hold = 0.25; }
-	else place(at.x, at.y, at.z, p->yaw);
-	if (!rag->up) return 2;
-	if (!rag->steady()) return 0;
+	else place(at.x, at.y, at.z, rag->rising ? rag->facing : p->yaw);
+	if (rag->rising ? !rag->risen() : !rag->up || !rag->steady()) return rag->rising ? 3 : rag->up ? 0 : 2;
 	rag.reset();
 	return 1;
 }
+bool PedBody::rise(const Ref<OsmMap> &map) { return rag && map.is_valid() && rag->rise(sim ? p->yaw : NAN, map->d.grid); }
 bool PedBody::step_limp(double dt, const Ref<OsmMap> &map, const TypedArray<CarBody> &cars) {
 	if (!rag || map.is_null()) return false;
 	std::vector<const Body *> list;
@@ -114,6 +115,7 @@ void PedBody::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("hit", "push", "height", "feet"), &PedBody::hit, DEFVAL(0.0));
 	ClassDB::bind_method(D_METHOD("step_reel", "dt", "map", "cars"), &PedBody::step_reel);
 	ClassDB::bind_method(D_METHOD("take", "from"), &PedBody::take);
+	ClassDB::bind_method(D_METHOD("rise", "map"), &PedBody::rise);
 	ClassDB::bind_method(D_METHOD("on_feet"), &PedBody::on_feet);
 	ClassDB::bind_method(D_METHOD("step_limp", "dt", "map", "cars"), &PedBody::step_limp);
 	ClassDB::bind_method(D_METHOD("shove", "velocity", "x", "y", "h", "r"), &PedBody::shove);
