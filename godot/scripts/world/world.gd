@@ -46,6 +46,8 @@ var clock := 0.0                   # for shaders, wraps
 var _tiles := Node3D.new()
 var plants: Plants
 var shops: ShopSigns
+var road_boards: RoadBoards        # motorway signs
+var works := Works.new()            # what turns, blinks and smokes
 var fronts: Fronts
 var herbs: Undergrowth
 var _broken := {}                  # lamps that were run over
@@ -178,6 +180,10 @@ func load_map(file: String, at := Vector2.ZERO) -> bool:
 	if fronts == null: fronts = Fronts.new(mats); add_child(fronts)
 	if herbs == null: herbs = Undergrowth.new(plants); add_child(herbs)
 	shops.build(map.signs(), city.get("shops", []), map)
+	if not works.is_inside_tree(): add_child(works)
+	works.build(mats, objects)
+	if road_boards == null: road_boards = RoadBoards.new(mats); add_child(road_boards)
+	road_boards.build(objects.get("boards", []), str(m.get("country")))
 	progress.emit("Lights and signs", 0.9)
 	await get_tree().process_frame
 	_build_lamps()
@@ -493,6 +499,9 @@ func step(dt: float) -> void:
 	_mirror.visible = mirrors and not semantic and not compat and (grit or weather.wet > 0.05)
 	if _mirror.visible: (_mirror.material_override as ShaderMaterial).set_shader_parameter("strength", 1.0 if weather.wet > 0.05 else 0.7)
 	if shops: shops.night = 0.0 if semantic or below else night; shops.step(dt, focus)
+	works.visible = not semantic
+	if road_boards: road_boards.step(dt, focus)
+	if light: works.step(dt, night, Vector3(light.hemi_sky.r, light.hemi_sky.g, light.hemi_sky.b) * light.hemi_intensity * 0.3 + Vector3.ONE * light.sun_intensity * 0.22 + Vector3.ONE * 0.05)
 	if fronts and map: fronts.step(dt, map, _nodes, func(i: int) -> float: return _far_to(i, Vector2(focus.x, -focus.z)))
 	if herbs and map: herbs.step(dt, map, _nodes, func(i: int) -> float: return _far_to(i, Vector2(focus.x, -focus.z)))
 	if _lamp_pool: (_lamp_pool.material_override as ShaderMaterial).set_shader_parameter("strength", minf(1.0, night * 0.95 * (1.0 + 0.7 * weather.wet)))

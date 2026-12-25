@@ -6,6 +6,19 @@ const DIR := "res://assets/textures/"
 const PASSES := { "solid": 0, "cut": 1, "blend": 2 }
 const SHEETS := { "flat": 0, "fine": 1, "mid": 2, "atlas": 3 }
 
+## Made from others: which, and a colour (linear), roughness, metal, light by day and at night.
+const MORE := {
+	"runway": ["road", [0.62, 0.64, 0.68]], "taxiway": ["road", [0.8, 0.8, 0.82]], "apron": ["road_industrial", [1.5, 1.5, 1.48]], "marking_rubber": ["marking_yellow", [0.012, 0.012, 0.013]],
+	"hall_white": ["pole_metal", [0.6, 0.6, 0.58], 0.55, 0.1], "hall_grey": ["pole_metal", [0.3, 0.32, 0.34], 0.5, 0.2], "hall_blue": ["pole_metal", [0.13, 0.22, 0.33], 0.5, 0.2],
+	"concrete": ["soot", [0.36, 0.35, 0.33], 0.9], "steel": ["pole_metal", [0.09, 0.1, 0.11]], "steel_light": ["pole_metal", [0.36, 0.38, 0.4], 0.45, 0.4], "steel_white": ["pole_metal", [0.68, 0.69, 0.69], 0.5, 0.1], "steel_blue": ["pole_metal", [0.1, 0.2, 0.3], 0.5, 0.3],
+	"plane_white": ["pole_metal", [0.78, 0.79, 0.8], 0.22, 0.05], "rubber": ["soot", [0.02, 0.02, 0.022], 0.9], "roof_sheet": ["pole_metal", [0.08, 0.16, 0.13], 0.6, 0.2],
+	"paint_white": ["pole_metal", [0.72, 0.72, 0.7], 0.55, 0.0], "paint_red": ["pole_metal", [0.5, 0.028, 0.02], 0.5, 0.0], "paint_yellow": ["pole_metal", [0.72, 0.36, 0.015], 0.5, 0.0], "paint_blue": ["pole_metal", [0.02, 0.09, 0.32], 0.45, 0.0],
+	"paint_black": ["pole_metal", [0.015, 0.016, 0.02], 0.5, 0.0], "paint_green": ["pole_metal", [0.02, 0.22, 0.1], 0.5, 0.0], "paint_orange": ["pole_metal", [0.75, 0.16, 0.01], 0.5, 0.0], "paint_purple": ["pole_metal", [0.14, 0.03, 0.26], 0.5, 0.0],
+	"road_motorway": ["road", [1.0, 1.0, 0.98], 0.9], "road_concrete": ["road", [1.0, 1.0, 0.98], 0.9], "road_shoulder": ["road", [1.25, 1.27, 1.32]], "road_country": ["road", [1.5, 1.5, 1.52]],
+	"concrete_wall": ["soot", [0.62, 0.61, 0.58], 0.85], "zinc": ["pole_metal", [0.42, 0.45, 0.47], 0.38, 0.55], "reflector": ["shelter_glass", [0.7, 0.7, 0.68], 0.2, 0.2, 0.0, 0.8, [1.0, 0.97, 0.9]],
+	"glass_dim": ["shelter_glass", [0.06, 0.1, 0.13], 0.08, 0.4, 0.0, 0.4, [1.0, 0.76, 0.5]], "glass_dark": ["shelter_glass", [0.02, 0.035, 0.05], 0.08, 0.5, 0.0, 0.03], "glass_cab": ["shelter_glass", [0.06, 0.13, 0.15], 0.08, 0.5, 0.0, 0.25], "glass_lit": ["shelter_glass", [0.09, 0.15, 0.19], 0.08, 0.4, 0.0, 1.3, [1.0, 0.8, 0.52]],
+}
+
 var table: Dictionary              # what OsmMap.set_materials wants
 var groups: Dictionary
 var surface: Dictionary            # pass name -> ShaderMaterial
@@ -66,6 +79,21 @@ func _init() -> void:
 	var mats: Dictionary = data.materials
 	var painted: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(DIR + "surfaces.json"))
 	var P: Dictionary = painted.materials
+	for k: String in MORE:
+		var from: Array = MORE[k]
+		var m: Dictionary = mats[from[0]].duplicate(true)
+		m.color = from[1]
+		if from.size() > 2: m.rough = from[2]
+		if from.size() > 3: m.metal = from[3]
+		if from.size() > 5: m.emit_day = from[4]; m.emit_night = from[5]
+		if from.size() > 6: m.emit_color = from[6]
+		mats[k] = m
+		if P.has(from[0]):
+			P[k] = P[from[0]].duplicate(true)
+			for i in 3: P[k].color[i] = from[1][i] * (P[k].color[i] if k not in ["road_motorway", "road_concrete"] else 1.0)
+			P[k].macro = 0.05
+			if k.begins_with("road_"):
+				P[k].kind = { "road_motorway": 12, "road_concrete": 14 }.get(k, 13); P[k].macro = 0.1
 	var names := mats.keys()
 	puddle_levels = data.puddle_levels
 	for c: String in data.neon_colours: neon_colors.append(Color(c).srgb_to_linear())
@@ -91,6 +119,7 @@ func _init() -> void:
 			if q.layers.size() < 8: layers[7] = q.wall
 			if q.layers.size() == 4 and q.kind == 9: m.emit_layer = 1        # billboards: two to a sheet
 		elif m.mode == "prop": m.mode = "mid"; m.layer += painted.first_prop; a = Color(painted.prop_kind, 0.02, 1.0 if m.unit else 1.0 / m.su, 0.0)
+		elif names[i].begins_with("hall_"): a = Color(11, 0, 1, 0.12)
 		elif m.mode == "net": m.mode = "flat"; a = Color(10, 0, 1, 0)
 		img.set_pixel(5, i, a)
 		img.set_pixel(6, i, Color(layers[0], layers[1], layers[2], layers[3]))

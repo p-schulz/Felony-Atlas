@@ -125,7 +125,7 @@ Both databases for the whole world on a dedicated machine with fast SSDs. Look u
 
 | Route | Answer |
 |---|---|
-| `/v1/map?lat=&lon=&half=&q=1` | Overpass JSON, gzip. `half` in metres, up to 2000. `q`: which file in `queries/` |
+| `/v1/map?lat=&lon=&half=&q=2` | Overpass JSON, gzip. `half` in metres, up to 2000. `q`: which file in `queries/` |
 | `/v1/search?text=&lang=` | `{ lat, lon, title, country }`, or `{}` |
 | `/v1/health` | that it lives |
 

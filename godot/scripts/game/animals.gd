@@ -133,7 +133,7 @@ func _find(p: PlayerBody) -> void:
 			foxes.append(f)
 	# Pigeons by day, where there is room.
 	flocks = flocks.filter(func(f: Flock) -> bool: return f.at.distance_to(Vector2(p.x, p.y)) < 95.0 and f.up < 4.5)
-	if hour < 6.5 or hour > 20.5 or Game.world.weather.rain > 0.3 or flocks.size() >= 3: return
+	if hour < 6.5 or hour > 20.5 or Game.world.weather.rain > 0.3 or flocks.size() >= 3 or Game.jobs._walks.is_empty(): return
 	for i in 12:
 		var q: Dictionary = Game.jobs._walks[randi() % Game.jobs._walks.size()]
 		var at := Vector2(q.x, q.y)

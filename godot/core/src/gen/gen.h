@@ -2,6 +2,7 @@
 #pragma once
 #include <algorithm>
 #include <array>
+#include <deque>
 #include <map>
 #include <memory>
 #include "model.h"
@@ -63,8 +64,15 @@ struct Spot { double x, y, r; };                // a circle to keep clear
 struct ShopSign { double x, y; std::string word, name, hours; double room = 0; };     // room: how wide its sign may get
 using Hours = std::array<std::vector<std::array<int, 2>>, 7>;      // from, to in minutes, Monday first
 
+struct Mover { std::string kind; double x, y, h, yaw, r; };         // what turns: radar, windsock, turbine
+// A sign over or beside the motorway: x, y, h is the middle of its lower edge, yaw where it faces.
+struct Board { double x, y, h, yaw, w, tall; std::string text; };     // text: see roadboards.cpp
+struct Hall { const Footprint *fp; std::string type; Pts outer; double top, gmin, area; bool flat; int f; bool saw = false; };       // saw: works.cpp makes its roof
 struct Objects {
 	std::vector<ShopSign> shops;
+	std::vector<double> work_lights, stacks;    // x, y, h, kind (works.cpp, Light); x, y, h, r, steam
+	std::vector<Mover> movers;
+	std::vector<Board> boards;
 	std::vector<double> points, lamps, trees, neon;
 	std::vector<Barrier> lines;
 	std::vector<Seat> seats;
@@ -82,6 +90,8 @@ struct Gen {
 	Objects out;
 	std::vector<Cover> covers, uses, urban;
 	std::vector<Pts> stair_footprints;
+	std::deque<Pts> work_footprints;            // likewise, of what works.cpp and airport.cpp put up
+	std::vector<Hall> halls;
 	// Moves a point off the carriageway; false: no room beside the road.
 	std::function<bool(double &, double &, double)> to_curb;
 	// Nearest road point within 60 m.
@@ -279,6 +289,16 @@ std::string neon_key(const std::string &word, int colour);
 constexpr int NEON_COLOURS = 7, BIKE_COLOURS = 6;
 void bike_mesh(MeshSet &ms, double x, double y, double yaw, double h, int colour, int f);
 void emit_landscape(Gen &g, const HeightFn &surface);
+const char *work_kind(const Tags &t);           // works.cpp: chimney, silo ...; null: a house or nothing
+void emit_works(Gen &g, Places &pl, const HeightFn &surface);
+void airport_covers(const Net &net, std::vector<Cover> &covers);      // airport.cpp
+void emit_airport(Gen &g, Places &pl, const HeightFn &surface);
+void control_tower(Gen &g, Places &pl, double x, double y, double h, double H, double r, int f);
+void radar(Gen &g, Places &pl, double x, double y, double h, double H, int f);
+void emit_road_boards(Gen &g, const HeightFn &surface);               // roadboards.cpp
+void emit_guard_rails(Gen &g, Places &pl, const HeightFn &surface);   // guardrails.cpp
+void emit_mapped_rail(Gen &g, Places &pl, const HeightFn &surface, const Pts &line);
+bool guarded(const Profile &p);                                       // gets guard rails
 void emit_props(Gen &g, Places &places);
 void emit_parked(Gen &g, Places &places, const std::vector<Spot> &avoid);
 void emit_neon(Gen &g, const HeightFn &ground_at, std::vector<double> &out);

@@ -128,6 +128,11 @@ Sorted, because the old list wasn't.
 - **Trees with leaves.** And branches. Nine kinds, some in planters. They lose the leaves in autumn if you tell them to.
 - **Breakable street furniture.** Benches, bins, food stands, bus shelters, yellow post boxes, bottle banks, parking meters, that one grey cabinet. Mapped by volunteers, optional to you.
 - **Pavements with kerbstones, footpaths with setts.** Somebody laid every stone in little arcs. You will notice this once and never again.
+- **Industry.** Chimneys that smoke, cooling towers, silos, tank farms, warehouses with lorries at the dock, ports with cranes and more containers than sense. All the places crime films end in.
+- **Airports.** Runways with lights, terminals, jet bridges, a radar that turns. Every flight is delayed. Permanently.
+- **Autobahn signs.** Blue ones, with the real exits and the real destinations. You will still miss yours.
+- **Concrete motorways.** Slabs, tar joints, hard shoulder. You can almost hear the ka-thunk.
+- **Guard rails.** They hold. Up to a point. The point is 75 km/h.
 - **A city map with navigation.** Press M, click somewhere, and the way there follows the actual streets. In a crime game.
 - **Sights.** The real ones. Photograph them for money. Technically this is education.
 

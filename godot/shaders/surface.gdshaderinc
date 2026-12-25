@@ -18,7 +18,7 @@ uniform float tag_layer = -1.0;         // graffiti and posters: four layers of 
 uniform vec3 verge_box = vec3(0.0);     // x0, z0, 1 / size of it
 uniform sampler2D verges : filter_linear, repeat_disable, hint_default_white;    // 5 m to the border of the grass = 1
 
-const int PLAIN = 0, GROUND = 1, FACADE = 2, ROOF = 3, TILES = 4, LEAVES = 5, WATER = 6, PROP = 7, LOOSE = 8, POSTER = 9, NET = 10;
+const int PLAIN = 0, GROUND = 1, FACADE = 2, ROOF = 3, TILES = 4, LEAVES = 5, WATER = 6, PROP = 7, LOOSE = 8, POSTER = 9, NET = 10, PANEL = 11, SLABS = 12, SMOOTH = 13, SCREED = 14;    // SLABS (between junctions), SCREED: motorways of concrete, SMOOTH: country roads
 global uniform float lx_size;     // how large people are: storeys, doors and shop windows go with them
 
 varying flat vec4 v_mode;     // map (0 none, 1 fine, 2 mid, 3 atlas), layer, glow (0 none, 1 map, 2 windows, 3 mid, 4 flat), glow layer (facades: the kind of wall)
@@ -64,7 +64,7 @@ void vertex() {
 		vec4 l0 = texelFetch(looks, ivec2(6, m), 0), l1 = texelFetch(looks, ivec2(7, m), 0);
 		int h = int((uint(CUSTOM0.a * 255.0 + 0.5) * 2654435761u) >> 29u);       // core/src/view/fronts.cpp counts on this and on the bays below
 		if (v_mode.x > 0.5 && v_mode.x < 2.5) v_mode.y = l0.x;
-		if (kind == GROUND || kind == LOOSE) { v_more.w = l0.y; if ((flags & 8) != 0) v_more.x = 2.0; }
+		if (kind == GROUND || kind == LOOSE || kind >= SLABS) { v_more.w = l0.y; if ((flags & 8) != 0) v_more.x = 2.0; }
 		else if (kind == LEAVES) {
 			if (l0.y + l0.z > 0.5) v_mode.y = pick(l0, h & 3);
 			v_albedo.rgb *= mix(vec3(0.8, 0.86, 0.85), vec3(1.2, 1.08, 0.95), hash1(CUSTOM0.a * 255.0 + 5.0)) ;
@@ -197,7 +197,7 @@ void fragment() {
 		vec2 part = vec2(wide ? 1.0 : 0.5, 0.5);
 		uv = (f * 0.994 + 0.003 + vec2(wide ? 0.0 : floor(b * 2.0), floor(fract(b * 7.0) * 2.0))) * part; dx *= part; dy *= part;
 	} else if (kind == GROUND) { uv2 = uv; layer2 = v_more.w; }
-	else if (kind == LOOSE) {        // turned, so that the pattern does not repeat
+	else if (kind == LOOSE || kind >= SLABS) {        // turned, so that the pattern does not repeat
 		const mat2 R = mat2(vec2(0.62, 0.55), vec2(-0.55, 0.62));
 		uv2 = R * uv + 0.37; dx2 = R * dx; dy2 = R * dy; layer2 = v_more.w;
 	}
@@ -244,6 +244,7 @@ void fragment() {
 		ALBEDO = vec3(0.0); SPECULAR = 0.0; ROUGHNESS = 1.0;
 		EMISSION = to_output(v_albedo.rgb);
 	} else {
+		if (kind == SLABS || kind == SCREED) t.rgb = vec3(0.25) + (dot(t.rgb, vec3(0.333)) - 0.07) * 0.5;       // only the grain of the asphalt
 		vec3 albedo = v_albedo.rgb * t.rgb;
 		float rough = v_albedo.a, metal = v_misc.x, glass = 0.0, bias = v_wet.z;
 		if (v_kind.w > 0.0) {
@@ -296,6 +297,15 @@ void fragment() {
 				}
 			}
 			rough = mix(max(rough, 0.75), 0.12, glass); metal *= 0.3 * (1.0 - glass);
+		} else if (kind == PANEL) {
+			// Halls of ribbed sheets: UV in metres. Ribs as light and shade, the joints of the sheets, dirt from the street.
+			float px = max(fwidth(UV.x), 1e-4), rib = sin(UV.x * 6.28318 / 0.25), py = max(fwidth(UV.y), 1e-4);
+			albedo *= 1.0 + 0.2 * rib * (1.0 - smoothstep(0.05, 0.16, px));
+			vec2 j = abs(fract(UV / vec2(6.0, 3.2)) - 0.5) * vec2(6.0, 3.2);
+			albedo *= 1.0 - 0.45 * max(smoothstep(3.0 - 0.035 - px, 3.0 - 0.03, j.x), smoothstep(1.6 - 0.035 - py, 1.6 - 0.03, j.y));
+			vec4 m3 = texture(wx_macro, UV / vec2(7.0, 45.0)), m4 = texture(wx_macro, UV / 6.0);
+			albedo *= 1.0 - 0.28 * smoothstep(0.5, 1.0, m3.g * 0.7 + m4.r * 0.3);
+			albedo = mix(albedo, albedo * vec3(0.45, 0.42, 0.36), 0.7 * exp(-max(UV.y, 0.0) / 0.6) * (0.4 + 0.6 * m4.g));
 		} else if (kind == ROOF || kind == TILES) albedo *= v_more.rgb;
 		else if (kind == LOOSE && v_more.x > 1.5 && v_more.x < 2.5) {
 			// Towards its border grass thins out: pale, then straw, then trodden soil, in ragged tufts.
@@ -310,8 +320,20 @@ void fragment() {
 		}
 		if (!prop && v_mode.x > 0.5) { bias += (0.55 - h) * 0.05; if (kind != WATER) rough = clamp(rough + (0.5 - h) * 0.15, 0.05, 1.0); }
 		if (v_more.x > 4.5) stairs(albedo, rough, uv * v_kind.z, t.rgb);
-		else if (v_more.x > 2.5 && v_pos.w > 0.8 && !covered) wx_wear(albedo, rough, pos.xz, h, v_glow.a, v_more.x > 3.5);
-		if (wx_grit > 0.5 && v_pos.w > 0.8 && !covered && (v_more.x == 3.0 || kind == GROUND && v_more.x < 1.5)) wx_street(albedo, rough, pos.xz, v_more.x == 3.0);
+		else if ((kind >= SLABS) && v_pos.w > 0.8) {
+			vec3 clean = albedo; float r0 = rough;
+			if (!covered) wx_wear(albedo, rough, pos.xz, h, v_glow.a, false);
+			albedo = mix(clean, albedo, kind == SMOOTH ? 0.5 : 0.25); rough = mix(r0, rough, 0.6);
+			if (kind == SLABS) {
+				// 5 m of concrete to a lane, no two poured on the same day; tar in the joints, brushed across.
+				vec2 m = UV * v_kind.z, size = vec2(3.75, 5.0), id = floor(m / size), e = (0.5 - abs(fract(m / size) - 0.5)) * size, px = max(fwidth(m), vec2(1e-4));
+				albedo *= 0.93 + 0.14 * hash3(vec3(id, 3.0));
+				vec2 on = (1.0 - smoothstep(vec2(0.012), vec2(0.012) + px, e)) * min(vec2(1.0), 0.03 / px);
+				albedo *= 1.0 - 0.7 * max(on.x, on.y); albedo *= 1.0 - 0.10 * (1.0 - smoothstep(0.0, 0.35, e.y)) * hash3(vec3(id.yx, 5.0));
+				albedo *= 1.0 + 0.05 * sin(m.y * 120.0 + 3.0 * sin(m.x * 2.0)) * (1.0 - smoothstep(0.004, 0.02, px.y));
+			}
+		} else if (v_more.x > 2.5 && v_pos.w > 0.8 && !covered) wx_wear(albedo, rough, pos.xz, h, v_glow.a, v_more.x > 3.5);
+		if (wx_grit > 0.5 && v_pos.w > 0.8 && !covered && kind != SLABS && kind != SMOOTH && (v_more.x == 3.0 || kind == GROUND && v_more.x < 1.5)) wx_street(albedo, rough, pos.xz, v_more.x == 3.0);
 		vec2 pw = covered ? vec2(0.0) : wx_surface(albedo, rough, metal, n, pos, v_pos.w, v_wet.x, v_wet.y, bias, v_wet.w * (1.0 - glass), v_glow.a);
 		NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 		ALBEDO = to_output(albedo);

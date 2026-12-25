@@ -52,7 +52,7 @@ struct Options {
 	double lat = 0, lon = 0, half = 300;
 	std::string country, marking_style = "auto", driving_side = "auto";
 	bool infer_sidewalks = true, built_up_only = true, include_paths = true, include_areas = true, include_tunnels = false, elevate_bridges = true, markings = true, parking = true,
-		infer_parking = true, controls = true, crossings = true, ground = true, railways = true, rail_detail = true, bridge_structures = true, buildings = true, roof_stairs = true, more_stairs = true, earthworks = true, ridged_roofs = true, road_tunnels = true, joined_buildings = true, curbstones = true, adverts = true, hydrants = true, street_objects = true, scenery = true,     // these nine: beyond what the web edition does
+		infer_parking = true, controls = true, crossings = true, ground = true, railways = true, rail_detail = true, bridge_structures = true, buildings = true, roof_stairs = true, more_stairs = true, earthworks = true, ridged_roofs = true, road_tunnels = true, joined_buildings = true, curbstones = true, adverts = true, hydrants = true, street_objects = true, scenery = true, works = true, road_boards = true, guard_rails = true, turn_lanes = true, highways = true,     // these twelve: beyond what the web edition does
 		landcover = true, trees = true, furniture = true, infer_lamps = true, landuse = true, signs = true, decals = true, shop_signs = true, urban_ground = true, props = true,
 		parked_vehicles = true, districts = true;
 	double sidewalk_width = 2.0, curb_height = 0.15, bridge_height = 5.5, ramp_grade = 0.06, rail_ramp_grade = 0.025, crossing_width = 3.0, prop_density = 1, max_trees = 12000,
@@ -72,6 +72,7 @@ struct BusDir { std::vector<int> idx; int outer = 0; };
 struct Profile {
 	std::string cls, material, urban, group, service;
 	double travel = 0, hwL = 0, hwR = 0, width = 0, curb_radius = 0, raise = 0, gauge = 0;
+	double shoulderL = 0, shoulderR = 0;        // hard shoulder of a motorway, part of hwL, hwR
 	Park parkL, parkR;
 	Cyc cycL, cycR;
 	BusDir bus_fwd, bus_bwd;
@@ -128,6 +129,7 @@ struct Edge {
 	Cum cum;
 	double L = 0;
 	std::vector<Squeeze> squeezeL, squeezeR;
+	std::vector<Squeeze> flareL, flareR;        // wider here than it is: where a turning lane leaves (off: from the centre line)
 	std::string district, road_mat, sw_mat;
 	Trimmed tp;
 	bool has_ctl = false;

@@ -28,7 +28,7 @@ func _ready() -> void:
 	main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	main.set_process(false)
-	for t: String in ["live"] if only == "live" else ["packages", "textures", "daylight", "weather", "drive", "small", "start", "enter", "jobs", "combat", "medics", "police", "search", "duty", "beat", "stream", "finds", "tank", "heli", "water", "poles", "props", "bikes", "places", "trade", "rules", "rails", "news", "money", "extras", "streets", "power", "load", "below", "tunnels", "santa", "race", "feats", "plants", "fire", "fronts", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "editor", "traffic", "input", "look", "choices", "signs", "size", "ui", "film", "worlds", "sound", "maker"]:
+	for t: String in ["live"] if only == "live" else ["packages", "textures", "daylight", "weather", "drive", "small", "start", "enter", "jobs", "combat", "medics", "police", "search", "duty", "beat", "stream", "finds", "tank", "heli", "water", "poles", "props", "bikes", "places", "trade", "rules", "rails", "news", "money", "extras", "streets", "power", "load", "below", "tunnels", "santa", "race", "feats", "plants", "fire", "fronts", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "editor", "traffic", "input", "look", "choices", "signs", "works", "size", "ui", "film", "worlds", "sound", "maker"]:
 		if only and t not in only.split(",") and t != "start": continue
 		var t0 := Time.get_ticks_msec()
 		var f := failed
@@ -138,7 +138,7 @@ func t_drive() -> void: await _replay("res://tests/player-test-town.json")
 func t_small() -> void:
 	var raw := FileAccess.get_file_as_bytes(ProjectSettings.globalize_path("res://").path_join("../web/osm-files/map.osm.gz")).decompress_dynamic(-1, FileAccess.COMPRESSION_GZIP)
 	var gen: RefCounted = ClassDB.instantiate("OsmGenerator")
-	var place := { "lat": 48.778625000000005, "lon": 9.17824, "half": 500, "country": "de", "name": "stuttgart-straight", "title": "Stuttgart", "smooth": 0.0, "more_stairs": 0, "earthworks": 0, "ridged_roofs": 0, "road_tunnels": 0, "joined_buildings": 0, "curbstones": 0, "adverts": 0, "hydrants": 0, "street_objects": 0, "scenery": 0 }
+	var place := { "lat": 48.778625000000005, "lon": 9.17824, "half": 500, "country": "de", "name": "stuttgart-straight", "title": "Stuttgart", "smooth": 0.0, "more_stairs": 0, "earthworks": 0, "ridged_roofs": 0, "road_tunnels": 0, "joined_buildings": 0, "curbstones": 0, "adverts": 0, "hydrants": 0, "street_objects": 0, "scenery": 0, "works": 0, "road_boards": 0, "guard_rails": 0, "turn_lanes": 0, "highways": 0 }
 	gen.begin(place, raw, {})
 	while gen.step(): pass
 	var path := MapMaker.DIR + "stuttgart-straight.fmap"
@@ -2000,6 +2000,33 @@ func t_fronts() -> void:
 	ok(car not in Game.classic.burning and not car.wreck, "and puts out what burns beside it")
 	for i in 800: J.update(0.1)
 	ok(J.list.is_empty(), "until someone turns it off")
+## Industry, port, airport parts and motorway signs, from a made-up town (tests/works.osm).
+func t_works() -> void:
+	var raw := FileAccess.get_file_as_bytes("res://tests/works.osm")
+	var rails := func(o: Dictionary) -> int: return o.lines.filter(func(l: Dictionary) -> bool: return absf(l.get("h", 0.0) - 0.75) < 0.001).size()
+	for on: int in [1, 0]:
+		var gen: RefCounted = ClassDB.instantiate("OsmGenerator")
+		gen.begin({ "lat": 48.7, "lon": 9.2, "half": 400, "country": "de", "name": "works", "title": "Works", "works": on, "road_boards": on, "guard_rails": on }, raw, {})
+		while gen.step(): pass
+		var path := MapMaker.DIR + "works-test.fmap"
+		ok(not MapMaker._store(gen.take(), path).has("error"), "a town of factories")
+		var pack := MapPackage.new()
+		pack.open(path)
+		var o: Dictionary = pack.json("objects.json")
+		DirAccess.remove_absolute(path)
+		if not on:
+			ok(rails.call(o) == 0 and o.boards.is_empty() and o.stacks.is_empty() and o.movers.is_empty(), "nothing of it when switched off")
+			continue
+		ok(o.stacks.size() >= 3 and o.movers.size() >= 1 and o.work_lights.size() > 40, "smoke, turning parts, lamps", [o.stacks.size(), o.movers.size(), o.work_lights.size()])
+		var kinds: Array = o.boards.map(func(b: Dictionary) -> String: return b.text.get_slice("|", 0))
+		ok(["beacon", "ahead", "exit", "through"].all(func(k: String) -> bool: return k in kinds), "signs before the exit", kinds)
+		var signs := RoadBoards.new(main.world.mats)
+		signs.build(o.boards, "de")
+		var ahead: Dictionary = signs.list.filter(func(b: Dictionary) -> bool: return b.kind == "ahead")[0]
+		ok(ahead.ref == "A 8" and ahead.number == "53a" and "Osthafen" in ahead.off and "Stuttgart" in ahead.names, "they say where it goes", ahead)
+		ok(o.boards.all(func(b: Dictionary) -> bool: return b.y > -270.0), "beside the right carriageway")
+		signs.free()
+		ok(rails.call(o) > 300, "guard rails beside the motorway", rails.call(o))
 func t_traffic() -> void:
 	await fresh()
 	var worst := 0.0
@@ -2423,7 +2450,7 @@ func t_maker() -> void:
 	# A map server of one's own: nobody else is asked, also when it fails.
 	Settings.values.map_server = base + "/"
 	path = await m.make_online(place, 300, false)
-	ok(path != "" and net.log.size() == 1 and net.log[0].begins_with("/v1/map?lat=48.137000&lon=11.575000&half=300&q=1"), "the game's own map server", net.log)
+	ok(path != "" and net.log.size() == 1 and net.log[0].begins_with("/v1/map?lat=48.137000&lon=11.575000&half=300&q=2"), "the game's own map server", net.log)
 	if path: DirAccess.remove_absolute(path)
 	net.log.clear(); net.refuse = 9
 	ok(await m.make_online(place, 500, false) == "" and net.log.size() == 1 and m.error != "", "no falling back on the public ones", net.log)

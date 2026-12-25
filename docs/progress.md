@@ -577,6 +577,22 @@ It takes as long as it takes: no frame is dropped. The result is `build/trailer.
 - A library from before this version draws no people: rebuild it. `tests/shot.tscn scene=people` lines them up.
 - Not done: feet do not adapt to stairs and slopes.
 
+## Industry, airports, motorway signs
+
+- **Generator option `works`** (`core/src/gen/works.cpp`, `kit.h` with the basic solids). From OSM: chimneys, cooling towers, silos, tanks, gasometers, water towers, masts, cranes, pipelines, conveyors, substations, wind turbines, quays.
+  Around them it adds what nobody maps: containers, quay cranes and barges on port areas, loading docks with trailers at warehouses, a glazed entrance, trolleys and a sign at supermarkets, saw-tooth roofs on factories. Halls get walls of steel sheets.
+- **Airports** (`core/src/gen/airport.cpp`): runways with numbers, threshold, touchdown marks, edge, approach and glide path lights; taxiways with yellow lines and blue lights; aprons with stands, airliners and jet bridges; terminals, hangars, control tower, turning radar, windsock.
+  Aircraft are scenery: they neither fly nor open. Runway numbers come from the mapped `ref` or the direction.
+- **Motorway signs** (`core/src/gen/roadboards.cpp`, option `road_boards`; faces in `scripts/world/road_boards.gd`): announcements at 1000 and 500 m, beacons at 300, 200, 100 m, a board with arrows, a gantry over the lanes and the exit sign at the nose. Text from `destination`, `destination:ref`, `motorway_junction`;
+  without them the first named street behind the exit. Colours and the word for exit per country. Only where one road splits into a road and a link. A board that would stand on a road or under a bridge is left out.
+- **Guard rails** (`core/src/gen/guardrails.cpp`, option `guard_rails`): steel rails on posts along motorways and at slopes and outer bends of slip roads and fast country roads, ends lowered to the ground; between the carriageways a concrete wall if it is narrower than 3.2 m, else a rail for each side; marker posts every 50 m.
+  A rail holds up to 75 km/h, the wall up to 120. First guesses. Pieces of 4 m, torn off one by one. Rails mapped in OSM look the same now. The flower troughs in the median of motorways are gone.
+- **Motorways and country roads** (option `highways`): motorways are concrete slabs, 5 m to a lane, with tar in the joints, an asphalt hard shoulder of 2.75 m and wide edge lines. Roads outside of towns (`maxspeed` or `zone:traffic` say so) and slip roads get lighter, cleaner asphalt without the dirt of the city. Slip roads have rails on both sides.
+- **Turning lanes** (option `turn_lanes`): where two roads part at an acute angle, the ground between them used to be cut in half, which took a piece out of the lane next to the exit. Now that road widens until the other one has left (`flare_profile`), and the tip between them is asphalt up to 4 m of width (`fork_tip`). Works the same in towns: in the middle of Stuttgart the spots where a lane has no road under its edge went from 745 to about 500, and most of the rest are bends and dead ends. The two Stuttgart maps are baked anew; worlds generated earlier keep the old corners until they are generated again.
+- `scripts/world/works.gd`: lamps, smoke and turning parts. Warning lights shine steadily when flashing lights are off.
+- **The question to OpenStreetMap has changed: `server/queries/2.txt`.** A map server needs the new file. The 15 cities that come with the game were fetched with the old one: motorway signs yes, chimneys and masts as far as they are mapped as buildings.
+- Only worlds made from now on have any of this. `tests/works.osm` is a made-up town with a bit of everything; the airport was looked at with Stuttgart's.
+
 ## Not verified: needs a real machine
 
 Everything so far ran in a container without a graphics card. In this order:

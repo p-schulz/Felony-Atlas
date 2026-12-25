@@ -1,4 +1,5 @@
 // Road markings and decals (markings.js, decals.js).
+#include <cstring>
 #include "gen.h"
 
 namespace osmcore::gen {
@@ -94,6 +95,7 @@ void lane_markings(Gen &g, const Pts &P, const Frames &fr, const Profile &p, int
 			if (pk.on && pk.marked) line(white, offset_pts(P, fr, s * (tw / 2 + cyc.width)), 0.12, 0, 0, MARK_DH, f, margin * 0.5);
 			continue;
 		}
+		if (const double sh = s > 0 ? p.shoulderL : p.shoulderR; sh > 0) { line(white, offset_pts(P, fr, s * (tw / 2 + 0.1)), sh > 1 ? 0.3 : 0.2, 0, 0, MARK_DH, f, margin * 0.5); continue; }
 		if (!pk.on) {
 			if (c.edge_lines && tw >= 5.5 && !bus_edge(s * tw / 2)) line(white, offset_pts(P, fr, s * (tw / 2 - 0.3)), 0.15, 0, 0, MARK_DH, f, margin * 0.5);
 			continue;
@@ -204,9 +206,15 @@ void rect(MeshBuf &buf, double x, double y, V2 a, double L, double W, double h, 
 	buf.t_up(b, b + 1, b + 2, f); buf.t_up(b, b + 2, b + 3, f);
 }
 // 5 x 7 pixel letters, one byte per row (bit 4 = left column).
-static const uint8_t *glyph(char c) {
+const uint8_t *glyph(char c) {
 	static const uint8_t S[] = { 15, 16, 16, 14, 1, 1, 30 }, T[] = { 31, 4, 4, 4, 4, 4, 4 }, O[] = { 14, 17, 17, 17, 17, 17, 14 }, P[] = { 30, 17, 17, 30, 16, 16, 16 }, L[] = { 16, 16, 16, 16, 16, 16, 31 },
 		W[] = { 17, 17, 17, 21, 21, 21, 10 }, B[] = { 30, 17, 17, 30, 17, 17, 30 }, U[] = { 17, 17, 17, 17, 17, 17, 14 };
+	static const uint8_t REST[][7] = { { 14, 17, 19, 21, 25, 17, 14 }, { 4, 12, 4, 4, 4, 4, 14 }, { 14, 17, 1, 2, 4, 8, 31 }, { 30, 1, 1, 14, 1, 1, 30 }, { 2, 6, 10, 18, 31, 2, 2 }, { 31, 16, 30, 1, 1, 17, 14 }, { 6, 8, 16, 30, 17, 17, 14 },
+		{ 31, 1, 2, 4, 8, 8, 8 }, { 14, 17, 17, 14, 17, 17, 14 }, { 14, 17, 17, 15, 1, 2, 12 }, { 14, 17, 17, 31, 17, 17, 17 }, { 14, 17, 16, 16, 16, 17, 14 }, { 30, 17, 17, 17, 17, 17, 30 }, { 31, 16, 16, 30, 16, 16, 31 }, { 31, 16, 16, 30, 16, 16, 16 },
+		{ 30, 17, 17, 30, 20, 18, 17 }, { 14, 17, 16, 23, 17, 17, 15 }, { 17, 17, 17, 31, 17, 17, 17 } };
+	static const char KNOWN[] = "ACDEFRGH";
+	if (c >= '0' && c <= '9') return REST[c - '0'];
+	if (const char *p = std::strchr(KNOWN, c); p && c) return REST[10 + (p - KNOWN)];
 	switch (c) { case 'S': return S; case 'T': return T; case 'O': return O; case 'P': return P; case 'L': return L; case 'W': return W; case 'B': return B; case 'U': return U; }
 	return nullptr;
 }

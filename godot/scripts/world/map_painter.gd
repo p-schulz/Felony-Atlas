@@ -4,7 +4,7 @@ class_name MapPainter
 
 const AREA := { "lu_urban": "#42423f", "lu_residential": "#4a4944", "lu_military": "#46473e", "lu_education": "#4b4a45", "lu_civic": "#4d4b46", "lu_industrial": "#4d4a46",
 	"lu_railway": "#4b4540", "lu_commercial": "#55504a", "lu_retail": "#58504b", "grass": "#35532c", "forest_floor": "#24401f", "farmland": "#4a4330",
-	"sand": "#6f6648", "pitch": "#2f5f2a", "playground": "#5d5240", "road": "#4a4d52", "water": "#2c5f86", "sea": "#1f4f78" }
+	"sand": "#6f6648", "pitch": "#2f5f2a", "playground": "#5d5240", "road": "#4a4d52", "road_motorway": "#7a7a76", "road_concrete": "#7a7a76", "road_shoulder": "#55585d", "road_country": "#5c5f64", "runway": "#63666c", "taxiway": "#5b5e63", "apron": "#595b5e", "water": "#2c5f86", "sea": "#1f4f78" }
 
 ## Renders what paint(canvas item) draws to a square texture; null without a renderer.
 static func _shot(host: Node, side: int, layers: Array[Callable], add := false) -> Image:

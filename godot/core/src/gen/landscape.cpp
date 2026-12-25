@@ -26,6 +26,7 @@ const Look COVER[] = {
 	{ "farmland", "landcover", "farmland", 1 }, { "grass", "landcover", "grass", 2 }, { "park", "landcover", "grass", 2, 26 }, { "wood", "landcover", "forest_floor", 3, 6.5 },
 	{ "scrub", "landcover", "forest_floor", 3, 0, 4.5 }, { "sand", "landcover", "sand", 4 }, { "pitch", "landcover", "pitch", 5, 0, 0, true }, { "playground", "landcover", "playground", 5 },
 	{ "parking", "parking_lot", "road", 6 }, { "water", "water", "water", 7 }, { "sea", "water", "sea", 7 },
+	{ "airfield", "landcover", "grass", 0.8 }, { "apron", "parking_lot", "apron", 8 }, { "taxiway", "parking_lot", "taxiway", 9 }, { "runway", "parking_lot", "runway", 10 },      // airport.cpp
 };
 const Look LANDUSE[] = {
 	{ "residential", "landuse_paved", "lu_residential", 0.3 }, { "military", "landuse_paved", "lu_military", 0.35 }, { "industrial", "landuse_paved", "lu_industrial", 0.4 }, { "railway", "landuse_paved", "lu_railway", 0.45 },
@@ -458,7 +459,8 @@ Places::Places(Gen &g) : net(g.net) {
 	add(net.rail.edges, [](const Edge &e) { return WayRef{ e.prof.width / 2 + 0.5, nullptr, nullptr }; });
 	for (const Footprint &fp : net.footprints) buildings.add(bounds(fp.outer), &fp.outer);
 	for (const Pts &p : g.stair_footprints) buildings.add(bounds(p), &p);
-	for (const Cover &c : g.covers) if (c.area > 1 && Str(c.cls).in({ "water", "sea", "parking", "pitch", "playground", "sand" })) bare.push_back(&c);
+	for (const Pts &p : g.work_footprints) buildings.add(bounds(p), &p);
+	for (const Cover &c : g.covers) if (c.area > 1 && Str(c.cls).in({ "water", "sea", "parking", "pitch", "playground", "sand", "apron", "taxiway", "runway" })) bare.push_back(&c);
 }
 bool Places::near_way(double x, double y, double extra) {
 	for (auto *it : ways.query(x, y, 30)) { const Near c = closest_on_segment(x, y, it->a, it->b); if (jhypot(c.x - x, c.y - y) < it->data.w + extra) return true; }
@@ -612,7 +614,8 @@ void emit_landscape(Gen &g, const HeightFn &surface) {
 		if (!def || (def->group == std::string_view("vegetation") && !o.trees)) continue;
 		const double W = parse_length(w.tags["width"]).value_or(def->w), Hh = parse_length(w.tags["height"]).value_or(def->h);
 		const bool panels = o.scenery && cls == "fence";
-		const int f = panels || jersey ? -1 : g.feat("barrier", std::string(cls), w.id, &w.tags);
+		const bool rail = o.guard_rails && cls == "guard_rail";
+		const int f = panels || jersey || rail ? -1 : g.feat("barrier", std::string(cls), w.id, &w.tags);
 		Pts all;
 		Pt q;
 		bool whole = true;
@@ -636,6 +639,7 @@ void emit_landscape(Gen &g, const HeightFn &surface) {
 			Pts pts = densify_line(piece, G.flat ? 1e9 : 4);
 			for (Pt &p : pts) p.h = G.sample(p.x, p.y);
 			if (pts.size() < 2) continue;
+			if (rail) { emit_mapped_rail(g, pl, surface, piece); continue; }
 			if (jersey) { emit_jersey(g, pl, surface, piece); continue; }
 			if (panels) { emit_fence(g, pl, surface, piece, w.tags, double(w.id), gates); continue; }
 			extrude(ms.get(def->group, def->mat), pts, W, def->h0, Hh, f);
