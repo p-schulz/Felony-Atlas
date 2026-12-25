@@ -656,6 +656,22 @@ It takes as long as it takes: no frame is dropped. The result is `build/trailer.
 - One crash counts once. Before, scraping along a wall or being wedged cost damage in every step.
 - Unchanged: shots, fire, explosions, trains, the tank, and how much ramming hurts someone who has to be stopped (chases, wanted drivers, armoured vans, "destroy the car").
 
+## Less to draw, and no freeze after the start
+
+- **Stations** are worked out in a thread (`Rooms.Plan.work`) and put up for 1.5 ms per frame (`Below._build`, `Plan.stand`). Before, all of them came in one frame, 2 to 3 s after the start of a city with an underground.
+- **Tunnels**: both versions of the street shaders stay loaded (`Materials._kept`). Each way in and out of a tunnel read and compiled them again, 70 ms.
+- **Shadows**: about half the triangles. What casts one has a twin that only lights see (`TrafficView._shade`, `shade_*` in the tiles), without the ink lines, which were worked on for every light and never seen. People cast theirs with a plain body of 1400 triangles, 350 from 33 m on, instead of up to 6200.
+- **Traffic lights** are only drawn where the camera looks.
+- **Distant buildings**: parapets, chimneys, air conditioning, steel stairs and fences are a mesh of their own (`trim`), whose faces are left out once they are narrower than two or three pixels (`thin_out` in `map_gd.cpp`). Walls and roofs were cheap already.
+- Triangles in a busy street in Stuttgart, measured at 320 x 180:
+
+  | Camera | Picture before | now | Shadows before | now |
+  |---|---|---|---|---|
+  | from above | 280 k | 208 k | 383 k | 173 k |
+  | flat, 12 degrees | 587 k | 484 k | 497 k | 247 k |
+- Longest frame while the stations go up: 34 ms, before 2.0 to 2.8 s.
+- Not measured: frames per second, as there is no graphics card here.
+
 ## Not verified: needs a real machine
 
 Everything so far ran in a container without a graphics card. In this order:

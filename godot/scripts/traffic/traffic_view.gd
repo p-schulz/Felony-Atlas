@@ -53,6 +53,7 @@ func _ready() -> void:
 	var body := Materials.shader("person", { "people": people, "faces": _people("people_faces"), "tops": _people("people_tops"), "limbs": _people("people_limbs") })
 	for q: Array in [["person", "body"], ["person_mid", "body_mid"], ["person_far", "body_far"], ["skirt", "skirt"], ["coat", "coat"]]: _pool(q[0], mesh.call(q[1]), body)
 	get_node("person_far").layers = CityLights.AFAR
+	_shades(mesh.call("body_far"), _lods.get_item_mesh(_lods.find_item_by_name("person_far@1")), body)
 	var stiff := func(rough: float, strands: float) -> ShaderMaterial: return Materials.shader("part", { "tint": Vector3.ONE, "rough": rough, "strands": strands })
 	var hair: ShaderMaterial = stiff.call(0.55, 1.0)
 	for n: String in ["crop", "parted", "long", "bob", "bun", "tail", "curls"]: _pool("hair_" + n, mesh.call("hair_" + n), hair, false)      # the head casts the shadow
@@ -90,7 +91,7 @@ func set_country(code: String) -> void:
 var _drawn: Array[MultiMeshInstance3D] = []
 func hide_empty() -> void:
 	for o in _drawn:
-		var on := o.multimesh.instance_count > 0 and o.multimesh.visible_instance_count != 0
+		var on: bool = not _off.get(o, false) and o.multimesh.instance_count > 0 and o.multimesh.visible_instance_count != 0
 		if o.visible != on: o.visible = on
 func _pool(pool: String, mesh: Mesh, mat: Material, cast := true) -> void:
 	var mm := MultiMesh.new()
@@ -101,14 +102,15 @@ func _pool(pool: String, mesh: Mesh, mat: Material, cast := true) -> void:
 	o.multimesh = mm
 	o.material_override = mat
 	o.custom_aabb = AABB(Vector3(-1e4, -1e3, -1e4), Vector3(2e4, 2e3, 2e4))
-	o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if cast else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(o)
+	if "@" in pool and not pool.ends_with("@1"): o.layers = CityLights.AFAR
+	var shade: MultiMeshInstance3D = _shade(o) if cast and not (pool in PEOPLE and view.has_method("has_shades")) else null
 	_drawn.append(o)
 	view.attach(pool, mm)
 	var car := cast and view.has_method("set_casters") and (pool.get_slice("@", 0) in ["paint", "dark", "glass", "wheel", "alloy", "hoop"] or pool.begins_with("body_"))
 	if "@" in pool:
-		if car: _casts.append([o, null])
-		if not pool.ends_with("@1"): o.layers = CityLights.AFAR
+		if car: _casts.append([shade, null])
 		return
 	for level in range(1, 4):
 		var far := _far_mesh(pool, level)
@@ -116,19 +118,37 @@ func _pool(pool: String, mesh: Mesh, mat: Material, cast := true) -> void:
 		_pool("%s@%d" % [pool, level], far, mat, cast)
 	if not car: return
 	# The player's vehicle once more, seen by lights only: the others need not cast a shadow then.
-	var own: MultiMeshInstance3D = o.duplicate()
+	var own := _shade(o)
 	own.name = "cast_" + pool
 	own.multimesh = MultiMesh.new(); own.multimesh.transform_format = MultiMesh.TRANSFORM_3D; own.multimesh.mesh = mesh
-	own.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
-	add_child(own)
 	view.attach("cast_" + pool, own.multimesh)
-	_casts.append([o, own])
+	_casts.append([shade, own])
+## The same once more for lights only. With the ink lines of the first, every shadow would be drawn twice.
+const PEOPLE := ["person", "person_mid", "person_far", "person_far@1", "person_far@2"]
+func _shade(of: MultiMeshInstance3D) -> MultiMeshInstance3D:
+	var o: MultiMeshInstance3D = of.duplicate()
+	o.name = "shade_" + of.name
+	o.material_override = of.material_override.duplicate(); o.material_override.next_pass = null
+	o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	add_child(o); _drawn.append(o)
+	return o
+## People throw their shadows with a plain body, a plainer one from 33 m on.
+func _shades(near: Mesh, far: Mesh, mat: ShaderMaterial) -> void:
+	if not view.has_method("has_shades"): return
+	for k in 2:
+		var o: MultiMeshInstance3D = get_node("person").duplicate()
+		o.multimesh = MultiMesh.new(); o.multimesh.transform_format = MultiMesh.TRANSFORM_3D; o.multimesh.mesh = [near, far][k]
+		o.material_override = mat.duplicate(); o.material_override.next_pass = null
+		o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY; o.layers = CityLights.AFAR if k else 1
+		o.name = "shade_person_far" if k else "shade_person"
+		add_child(o); _drawn.append(o)
+		view.attach("shade_person@1" if k else "shade_person", o.multimesh)
 ## The mesh of this pool for the distance, or null: assets/models/lods.res (tests/pack_lods.gd) and vehicles.glb.
 var _lods: MeshLibrary = load("res://assets/models/lods.res")
 var _wheels := {}
 func _far_mesh(pool: String, level: int) -> Mesh:
 	if not OsmAgentView.pool_names().has(pool) or not view.has_method("set_frustum"): return null
-	if pool in ["paint", "dark", "glass"]:
+	if pool in ["paint", "dark", "glass", "sig_head"]:
 		if not _wheels.has("box"): _wheels.box = plain_box()
 		return _wheels.box if level == 1 else null
 	if pool in ["wheel", "alloy", "hoop"]: return _wheels["%s_%d" % [{ "wheel": "wheel_steel", "alloy": "wheel_alloy" }.get(pool, pool), level]]
@@ -162,8 +182,9 @@ func set_casters(n: int) -> void:
 	if not view.has_method("set_casters"): _shadow.set_shader_parameter("strength", 0.42 if n else 0.7); return
 	view.set_casters(n)
 	for q in _casts:
-		q[0].cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if n == 2 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		if q[1]: q[1].visible = n == 1
+		_off[q[0]] = n != 2
+		if q[1]: _off[q[1]] = n != 1
+var _off := {}                     # shadows nobody wants
 
 # ---------- meshes ----------
 static func _turned(m: PrimitiveMesh, b: Basis, shift := Vector3.ZERO) -> ArrayMesh:

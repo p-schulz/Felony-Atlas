@@ -1034,6 +1034,13 @@ func t_below() -> void:
 	ok(u.use() and not u.on() and not Game.map.blocked(p.x, p.y, p.h), "and up")
 	await main.world.load_map("res://maps/stuttgart-small.fmap"); main.start({ "seed": 5 })
 	ok(not u.sewer and u.metro != null and u.doors.size() > 5, "the real one in Stuttgart", u.doors.size())
+	WorkerThreadPool.wait_for_task_completion(u._task); u._task = -1
+	u._build(0.0); u._build(0.0)
+	ok(u._begun and not u._stood, "the stations are not put up all at once")
+	for n in 20000: if not u._stood: u._build(0.0)
+	ok(u._stood and u._root.get_child_count() > 100, "but bit by bit", u._root.get_child_count())
+	var view: TrafficView = main.view
+	ok(view.get_children().all(func(o: GeometryInstance3D) -> bool: return o.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF or o.material_override.next_pass == null), "no ink lines in the shadows")
 	u.dive()
 	p = Game.player
 	ok(u.on() and not Game.map.blocked(p.x, p.y, p.h), "down by cheat", p.h)
@@ -2020,7 +2027,12 @@ func t_stream() -> void:
 	ok(w.tiles_here() > 3 and w.tiles_here() < w._boxes.size(), "the streets around the player first", w.tiles_here())
 	var visit := func(at: Vector2) -> void:
 		w.focus = Vector3(at.x, 0, -at.y)
-		for i in 600: w._stream(0.1); await get_tree().process_frame; if w._loads.is_empty() and i > 5: break
+		# Between two batches nothing is on the way for a moment.
+		var idle := 0
+		for i in 900:
+			w._stream(0.1); await get_tree().process_frame
+			idle = idle + 1 if w._loads.is_empty() else 0
+			if idle > 8: break
 	await visit.call(Vector2.ZERO)
 	ok(w.tiles_here() == w._boxes.size(), "then all of them", [w.tiles_here(), w._boxes.size()])
 	main.start({ "seed": 3 })

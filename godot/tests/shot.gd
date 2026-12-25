@@ -458,7 +458,7 @@ static func _corners(m: Mesh) -> int: return m.surface_get_array_index_len(0) if
 ## What weighs most: triangles (thousands, without shadows) of what TrafficView draws.
 func _groups() -> String:
 	var l: Array[Array] = []
-	for o: Node in TrafficView.one.get_children(): if o is MultiMeshInstance3D and not o.name.begins_with("cast_"):
+	for o: Node in TrafficView.one.get_children(): if o is MultiMeshInstance3D and not o.name.begins_with("cast_") and not o.name.begins_with("shade_"):
 		var mm: MultiMesh = o.multimesh
 		var n := maxi(0, mm.visible_instance_count) if mm.instance_count else 0
 		if n: l.append([n * _corners(mm.mesh) / 3000.0, "%s %d x %d" % [o.name, n, _corners(mm.mesh) / 3]])

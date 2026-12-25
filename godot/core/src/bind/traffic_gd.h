@@ -92,6 +92,7 @@ public:
 	// 2 red); then jacket, trousers, cap, band, badge of police, medics, fire fighters.
 	void set_livery(const godot::PackedInt32Array &a);
 	void set_look(double night, double time, bool semantic) { v.night = night; v.time = time; v.semantic = semantic; }
+	bool has_shades() const { return true; }
 	void build_signals(const godot::Ref<OsmMap> &map);
 	void update(const godot::Ref<OsmTraffic> &traffic, double alpha, const godot::Ref<CarSet> &standing, const godot::TypedArray<CarBody> &extra_cars, const godot::TypedArray<PedBody> &extra_peds);
 	int count(const godot::String &pool) const;
@@ -113,6 +114,9 @@ private:
 	int cap[AgentView::POOLS] = {};
 	godot::Ref<godot::MultiMesh> cast[AgentView::CASTERS];
 	int cast_cap[AgentView::CASTERS] = {};
+	godot::Ref<godot::MultiMesh> shade[2];        // "shade_person", "shade_person@1"
+	int shade_cap[2] = {};
+	godot::Ref<OsmMap> lights_of;                 // whose traffic lights are drawn
 	godot::Ref<godot::MultiMesh> more[AgentView::LEVELS - 1][AgentView::POOLS];
 	int more_cap[AgentView::LEVELS - 1][AgentView::POOLS] = {};
 	static void give(const AgentView::Buffer &from, const godot::Ref<godot::MultiMesh> &to, int &room);
@@ -122,6 +126,7 @@ private:
 	bool due = false;                           // this frame goes on the tape
 	godot::Ref<CarBody> mine;
 	void upload(int p);
+	void upload_all();
 	void upload_people();
 	godot::Ref<godot::ImageTexture> people;
 	int people_cap = 0;

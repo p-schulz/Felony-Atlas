@@ -60,7 +60,7 @@ const char *const AgentView::POOL_NAMES[POOLS] = { "paint", "glass", "dark", "wh
 	"hair_crop", "hair_parted", "hair_long", "hair_bob", "hair_bun", "hair_tail", "hair_curls", "beard", "hat_beanie", "hat_cap", "hat_felt", "hat_peaked", "helmet", "hood", "collar", "backpack", "ball", "bag", "umbrella", "lamp",
 	"beam", "glare", "glow", "shadow", "sig_pole", "sig_head" };
 
-void AgentView::begin() { for (int p = 0; p < P_SIG_POLE; p++) pools[p].data.clear(); for (auto &l : more) for (Buffer &b : l) b.data.clear(); for (Buffer &b : cast) b.data.clear(); casting = false; rows.clear(); lit.clear(); lights.clear(); frame++; }
+void AgentView::begin() { for (Buffer &b : pools) b.data.clear(); for (Buffer &b : plain) b.data.clear(); for (auto &l : more) for (Buffer &b : l) b.data.clear(); for (Buffer &b : cast) b.data.clear(); casting = false; rows.clear(); lit.clear(); lights.clear(); frame++; }
 // How a vehicle moves, told by where it is: wheels turn and steer, the body dips under the brakes and
 // leans out of the curve on its springs.
 const AgentView::Motion &AgentView::follow(const Body &v, double x, double y, double yaw, double base) {
@@ -524,6 +524,11 @@ void AgentView::dress(const Person &p, const V3 *at, const V3 *sole, const V3 &f
 	level = std::max(0, seen_as - 1);                         // the third mesh goes on with its own two
 	push(lod, here, one.c, 1, own);
 	level = seen_as;
+	{
+		auto &d = plain[close ? 0 : 1].data;
+		d.insert(d.end(), here.m, here.m + 12);
+		d.insert(d.end(), { 1, 1, 1, 1, float(row), 0, 0, 0 });
+	}
 	if (skirt) push(P_SKIRT, here, one.c, 1, own);
 	if (coat) push(P_COAT, here, one.c, 1, tails);
 
@@ -610,13 +615,14 @@ void AgentView::lamps(const TrafficSim &sim) {
 }
 void AgentView::signals(const TrafficGraph &T) {
 	const float white[3] = { 1, 1, 1 };
-	level = 0;
-	pools[P_SIG_POLE].data.clear(); pools[P_SIG_HEAD].data.clear();
+	casting = false;
 	for (const SignalHead &h : T.heads) {
-		if (h.down) continue;
+		if (h.down || !near(h.x, h.y, 2) || !seen(h.x, h.y, h.h, 3.6, 1)) continue;
+		level = level_at(h.x, h.y, h.h + 2);
 		push(P_SIG_POLE, box_at(float(h.x), float(h.h), float(-h.y), 1, h.ped ? 2.75f : 3.6f, 1), white);
 		push(P_SIG_HEAD, mul(pose(h.x, h.y, h.h + (h.ped ? 2.45 : 3.1), h.yaw, 0, 1), h.ped ? box_at(0, 0, 0, 0.24f, 0.62f, 0.32f) : box_at(0, 0, 0, 0.28f, 0.9f, 0.34f)), white);
 	}
+	level = 0;
 }
 
 } // namespace osmcore

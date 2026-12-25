@@ -250,6 +250,7 @@ void OsmAgentView::attach(const String &pool, const Ref<MultiMesh> &mm) {
 		return;
 	}
 	for (int p = 0; p < AgentView::CASTERS; p++) if (pool == String("cast_") + AgentView::POOL_NAMES[p]) { cast[p] = mm; cast_cap[p] = 0; return; }
+	for (int k = 0; k < 2; k++) if (pool == (k ? "shade_person@1" : "shade_person")) { shade[k] = mm; shade_cap[k] = 0; return; }
 	ERR_FAIL_MSG("No such pool: " + pool);
 }
 int OsmAgentView::count(const String &pool) const { for (int p = 0; p < AgentView::POOLS; p++) if (pool == AgentView::POOL_NAMES[p]) { int n = v.pools[p].count(); for (const auto &l : v.more) n += l[p].count(); return n; } return 0; }
@@ -294,10 +295,14 @@ void OsmAgentView::upload_people() {
 	const Ref<Image> i = Image::create_from_data(AgentView::ROW, people_cap, false, Image::FORMAT_RGBAF, b);
 	if (more) people->set_image(i); else if (n) people->update(i);
 }
+void OsmAgentView::upload_all() {
+	if (lights_of.is_valid()) v.signals(lights_of->d.graph);
+	for (int p = 0; p < AgentView::POOLS; p++) upload(p);
+	for (int k = 0; k < 2; k++) give(v.plain[k], shade[k], shade_cap[k]);
+}
 void OsmAgentView::build_signals(const Ref<OsmMap> &map) {
 	if (map.is_null()) return;
-	v.signals(map->d.graph);
-	upload(AgentView::P_SIG_POLE); upload(AgentView::P_SIG_HEAD);
+	lights_of = map;
 }
 void OsmAgentView::update(const Ref<OsmTraffic> &t, double alpha, const Ref<CarSet> &standing, const TypedArray<CarBody> &extra, const TypedArray<PedBody> &peds) {
 	v.begin();
@@ -328,7 +333,7 @@ void OsmAgentView::update(const Ref<OsmTraffic> &t, double alpha, const Ref<CarS
 		for (int64_t i = 0; i < peds.size(); i++) { const Ref<PedBody> p = peds[i]; if (p.is_valid() && p->rag) s.limp.push_back({ *p->p, *p->rag }); else if (p.is_valid()) man(*p->p, p->get_ox(), p->get_oy()); }
 	}
 	v.finish();
-	for (int p = 0; p < AgentView::P_SIG_POLE; p++) upload(p);
+	upload_all();
 	upload_people();
 }
 void OsmAgentView::watch(double now, const Vector3 &at, bool on) {
@@ -364,7 +369,7 @@ Vector3 OsmAgentView::replay(double back) {
 	}
 	for (const Limp &q : b.limp) v.limp(q.p, q.r);
 	v.finish();
-	for (int p = 0; p < AgentView::P_SIG_POLE; p++) upload(p);
+	upload_all();
 	upload_people();
 	return a.at.lerp(b.at, real_t(k));
 }
@@ -393,6 +398,7 @@ void OsmAgentView::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("build_signals", "map"), &OsmAgentView::build_signals);
 	ClassDB::bind_method(D_METHOD("update", "traffic", "alpha", "standing", "extra_cars", "extra_peds"), &OsmAgentView::update);
 	ClassDB::bind_method(D_METHOD("count", "pool"), &OsmAgentView::count);
+	ClassDB::bind_method(D_METHOD("has_shades"), &OsmAgentView::has_shades);
 	ClassDB::bind_method(D_METHOD("watch", "now", "at", "on"), &OsmAgentView::watch);
 	ClassDB::bind_method(D_METHOD("replay_length"), &OsmAgentView::replay_length);
 	ClassDB::bind_method(D_METHOD("replay", "back"), &OsmAgentView::replay);

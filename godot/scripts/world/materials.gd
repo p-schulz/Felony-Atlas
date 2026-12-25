@@ -146,14 +146,20 @@ func _init() -> void:
 	var common := { "looks": ImageTexture.create_from_image(img), "classes": ImageTexture.create_from_image(pal), "signs": texture("signs"), "tag_layer": float(painted.tags) }
 	for p: String in PASSES:
 		surface[p] = wet(shader({ "solid": "surface", "cut": "surface_cut", "blend": "surface_blend" }[p], common))
+		_kept("res://shaders/%s.gdshader" % { "solid": "surface", "cut": "surface_cut", "blend": "surface_blend" }[p])
 	set_detail()
 
 ## Surfaces that can be cut open over a tunnel cost more to draw: only while the player is in one.
 var open := false
+## Both stay loaded: to read and compile one again took 70 ms at every tunnel.
+static var _shaders := {}
+static func _kept(path: String) -> Shader:
+	if not _shaders.has(path): _shaders[path] = load(path)
+	return _shaders[path]
 func set_open(on: bool) -> void:
 	if on == open: return
 	open = on
-	for p: String in surface: surface[p].shader = load("res://shaders/%s%s.gdshader" % [{ "solid": "surface", "cut": "surface_cut", "blend": "surface_blend" }[p], "_open" if on else ""])
+	for p: String in surface: surface[p].shader = _kept("res://shaders/%s%s.gdshader" % [{ "solid": "surface", "cut": "surface_cut", "blend": "surface_blend" }[p], "_open" if on else ""])
 func class_colour(g: String) -> Vector3: return _classes.get(g, Vector3.ONE * 0.2)
 ## Registers a material whose shader includes the weather.
 func wet(m: ShaderMaterial) -> ShaderMaterial:

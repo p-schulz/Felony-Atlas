@@ -554,6 +554,32 @@ Ref<ArrayMesh> OsmMap::build_fronts(int ticket, double size) {
 	return mesh;
 }
 
+// Trim is made of loose faces, which do not get simpler: from afar those are left out that are narrower than two or three pixels.
+static Dictionary thin_out(const float *V, size_t verts, const PackedInt32Array &idx) {
+	std::vector<int32_t> root(verts);
+	for (size_t k = 0; k < verts; k++) root[k] = int32_t(k);
+	auto find = [&](int32_t k) { while (root[size_t(k)] != k) k = root[size_t(k)] = root[size_t(root[size_t(k)])]; return k; };
+	const int32_t *I = idx.ptr();
+	const size_t n = size_t(idx.size());
+	for (size_t t = 0; t + 2 < n; t += 3) for (int k = 1; k < 3; k++) root[size_t(find(I[t + k]))] = find(I[t]);
+	std::vector<std::array<float, 6>> box(verts, { INFINITY, INFINITY, INFINITY, -INFINITY, -INFINITY, -INFINITY });
+	for (size_t t = 0; t < n; t++) { auto &b = box[size_t(find(I[t]))]; const float *v = V + size_t(I[t]) * 3; for (int k = 0; k < 3; k++) { b[k] = std::min(b[k], v[k]); b[3 + k] = std::max(b[3 + k], v[k]); } }
+	Dictionary out;
+	size_t before = n;
+	for (const float off : { 0.12f, 0.25f, 0.5f, 1.f, 2.f }) {
+		PackedInt32Array keep;
+		for (size_t t = 0; t + 2 < n; t += 3) {
+			const auto &b = box[size_t(find(I[t]))];
+			float d[3] = { b[3] - b[0], b[4] - b[1], b[5] - b[2] };
+			std::sort(d, d + 3);
+			if (d[1] >= off) for (int k = 0; k < 3; k++) keep.push_back(I[t + k]);
+		}
+		if (keep.is_empty()) { keep.push_back(I[0]); keep.push_back(I[0]); keep.push_back(I[0]); }
+		if (size_t(keep.size()) * 10 < before * 9) { before = size_t(keep.size()); out[off * 0.5f] = keep; }
+	}
+	return out;
+}
+
 // Reads a tile and makes its meshes. Changes nothing in the map: several threads may do this.
 OsmMap::Tile OsmMap::decode(const PackedByteArray &glb) const {
 	Tile T;
@@ -570,11 +596,13 @@ OsmMap::Tile OsmMap::decode(const PackedByteArray &glb) const {
 		if (p.feat.size() * 3 == p.pos.size()) for (size_t t = 0; t + 2 < p.idx.size(); t += 3) { const uint32_t f = p.feat[p.idx[t]]; if (f < d.features.size() && d.features[f].prop >= 0) keep.insert(keep.end(), { p.idx[t], p.idx[t + 1], p.idx[t + 2] }); }
 		p.idx = std::move(keep);
 	}
-	struct Batch { std::vector<const MeshPart *> parts; size_t verts = 0, idx = 0; } batch[4][3];
+	struct Batch { std::vector<const MeshPart *> parts; size_t verts = 0, idx = 0; } batch[5][3];
 	for (const MeshPart &p : parts) {
 		if (plain_tree(p) || p.idx.empty()) continue;
 		// Things in the streets are a mesh of their own: not there from far away, and with fewer triangles on the way.
-		const int cls = p.group == "vegetation" ? 2 : one_of(p.group, { "pole", "furniture", "street_light", "traffic_sign", "traffic_light", "bicycle", "prop", "guard_rail" }) ? 3 : one_of(p.group, { "building", "stairs", "bridge", "tunnel_wall", "tunnel_skin", "wall", "fence", "guard_rail", "pole", "street_light", "traffic_sign", "furniture", "signage", "car", "bicycle", "prop" }) ? 0 : 1;
+		// What sits on the houses has most of their triangles, and little of it can be seen from afar.
+		const bool trim = (p.group == "building" && one_of(p.material, { "parapet", "chimney", "soot", "roof_hvac", "roof_fan" })) || p.material == "stair_steel" || p.group == "fence";
+		const int cls = trim ? 4 : p.group == "vegetation" ? 2 : one_of(p.group, { "pole", "furniture", "street_light", "traffic_sign", "traffic_light", "bicycle", "prop", "guard_rail" }) ? 3 : one_of(p.group, { "building", "stairs", "bridge", "tunnel_wall", "tunnel_skin", "wall", "fence", "guard_rail", "pole", "street_light", "traffic_sign", "furniture", "signage", "car", "bicycle", "prop" }) ? 0 : 1;
 		const auto it = looks.find(p.material);
 		Batch &b = batch[cls][it == looks.end() ? 0 : it->second.pass];
 		b.parts.push_back(&p); b.verts += p.pos.size() / 3; b.idx += p.idx.size();
@@ -618,8 +646,8 @@ OsmMap::Tile OsmMap::decode(const PackedByteArray &glb) const {
 			}
 		}
 	}
-	static const char *const MESH[4] = { "cast", "flat", "trees", "things" }, *const PASS[3] = { "solid", "cut", "blend" };
-	for (int c = 0; c < 4; c++) {
+	static const char *const MESH[5] = { "cast", "flat", "trees", "things", "trim" }, *const PASS[3] = { "solid", "cut", "blend" };
+	for (int c = 0; c < 5; c++) {
 		Ref<ArrayMesh> mesh;
 		for (int s = 0; s < 3; s++) {
 			const Batch &b = batch[c][s];
@@ -737,7 +765,8 @@ OsmMap::Tile OsmMap::decode(const PackedByteArray &glb) const {
 			a.resize(Mesh::ARRAY_MAX);
 			a[Mesh::ARRAY_VERTEX] = pos; a[Mesh::ARRAY_NORMAL] = nrm; a[Mesh::ARRAY_TEX_UV] = uv; a[Mesh::ARRAY_CUSTOM0] = custom; a[Mesh::ARRAY_INDEX] = idx;
 			Dictionary less;
-			if (c == 3 && b.idx > 1500) {
+			if (c == 4) less = thin_out(V, b.verts, idx);
+			else if (c == 3 && b.idx > 1500) {
 				Ref<ImporterMesh> im;
 				im.instantiate();
 				im->add_surface(Mesh::PRIMITIVE_TRIANGLES, a);

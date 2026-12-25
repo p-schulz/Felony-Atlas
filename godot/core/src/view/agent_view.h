@@ -28,6 +28,8 @@ public:
 	// The player's vehicle once more, for its shadow alone, when no other vehicle casts one.
 	static const int CASTERS = P_BODY + MODEL_COUNT;
 	Buffer cast[CASTERS];
+	// People throw their shadows with a plain body: near the camera, and further away.
+	Buffer plain[2];
 	int casters = 2;                            // vehicles that throw shadows: 0 none, 1 the player's, 2 all
 
 	double cull_x = 0, cull_y = 0, cull_r = 0;  // r 0: draw everything
@@ -62,7 +64,7 @@ public:
 	void person(const Person &p, double alpha, double ox, double oy);
 	void limp(const Person &p, const Ragdoll &r);
 	void lamps(const TrafficSim &sim);
-	void signals(const TrafficGraph &T);        // poles and housings, once
+	void signals(const TrafficGraph &T);        // poles and housings of those in the picture
 	void finish();                              // after everyone: hands out the lights
 
 	int64_t jacket = 0xff7a1a;                  // of the player
