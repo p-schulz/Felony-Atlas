@@ -58,7 +58,7 @@ struct Barrier { std::vector<float> pts; double w = 0; double h = -1; };
 struct Seat { double x, y, h, yaw; std::string kind; bool sit; };
 struct Knock { double x, y, h, H; std::string kind; int f; int lamp = -1; double extra = 0; };
 struct RoofPath { std::string kind; Pts path; double top = 0; };
-struct ParkedCar { double x, y, h, yaw; bool van; double L, W, H; uint32_t colour; };
+struct ParkedCar { double x, y, h, yaw; bool van; double L, W, H; uint32_t colour; std::string kind = {}; };      // kind: taxi, caravan
 struct Spot { double x, y, r; };                // a circle to keep clear
 
 struct ShopSign { double x, y; std::string word, name, hours; double room = 0; };     // room: how wide its sign may get
@@ -75,6 +75,10 @@ struct Objects {
 	std::vector<double> work_lights, stacks;    // x, y, h, kind (works.cpp, Light); x, y, h, r, steam
 	std::vector<Mover> movers;
 	std::vector<Board> boards;
+	struct Gate { double x, y, h, yaw, len; std::vector<int> nodes; };      // a barrier at a level crossing: its post, where the arm points
+	std::vector<Gate> gates;
+	struct Stand { double x, y, h, yaw; std::string kind; };
+	std::vector<Stand> ranks, washes, huts;      // town.cpp: where one asks for a taxi, drives in, hides
 	std::vector<double> points, lamps, trees, neon;
 	std::vector<Barrier> lines;
 	std::vector<Seat> seats;
@@ -92,6 +96,7 @@ struct Gen {
 	Objects out;
 	std::vector<Cover> covers, uses, urban;
 	std::vector<Pts> stair_footprints;
+	std::deque<Footprint> shells;               // houses the map does not have yet (sites.cpp)
 	std::deque<Pts> work_footprints;            // likewise, of what works.cpp and airport.cpp put up
 	std::vector<Hall> halls;
 	// Moves a point off the carriageway; false: no room beside the road.
@@ -295,6 +300,28 @@ void bike_mesh(MeshSet &ms, double x, double y, double yaw, double h, int colour
 void emit_landscape(Gen &g, const HeightFn &surface);
 const char *work_kind(const Tags &t);           // works.cpp: chimney, silo ...; null: a house or nothing
 void emit_works(Gen &g, Places &pl, const HeightFn &surface);
+void tower_crane(Gen &g, Places &pl, const HeightFn &surface, double x, double y, double h, double H, V2 u, int f);
+void site_container(Gen &g, double x, double y, V2 u, double L, double z0, int f, double dice);
+// clear: m to the nearest way (-1: as usual, -100: anywhere but in a wall); tone: things of one tone have one colour.
+struct Thing { const char *kind; double x, y, yaw; double clear = -1; int tone = -1; };
+void sweep(MeshBuf &buf, const Pts &pts, double W, double h0, double Hh, int f);      // a box along a line
+// ---------- town.cpp ----------
+void emit_town(Gen &g, Places &pl, const HeightFn &surface, std::vector<Spot> &avoid);      // avoid: gets places where no car may stand
+void emit_wash(Gen &g, double x, double y, double h, V2 u, double L, double W);
+bool is_wash(const Footprint &fp, double &x, double &y, V2 &u, double &L, double &W);
+void emit_mapped_noise(Gen &g, Places &pl, const HeightFn &surface, const Pts &line);      // guardrails.cpp
+void put_things(Gen &g, Places &pl, const std::vector<Thing> &list);      // props.cpp: those that have room there
+struct StairPlan;
+bool is_shell(const Tags &t);                   // sites.cpp
+std::deque<Footprint> plan_shells(const Gen &g, const std::function<bool(const Pt &)> &taken);
+double emit_shell(Gen &g, const Footprint &fp, const HeightFn &ground, int &f);
+void dress_scaffold(Gen &g, const StairPlan &plan, const HeightFn &foot, int f);
+struct CarPark { Pt o; V2 e1, e2; double L1 = 0, L2 = 0, w = 5, z0 = 0, lo = 0, H = 0; };      // corner of the way in, along the first ramp, inwards
+bool plan_car_park(const Gen &g, const Footprint &fp, const HeightFn &ground, CarPark &c);      // carpark.cpp
+void emit_car_park(Gen &g, const Footprint &fp, const CarPark &c);
+void emit_gates(Gen &g);                        // after build_rail_graph
+void wrap_scaffold(Gen &g, const Pts &ring, double top, const HeightFn &foot, int f, double id, const std::function<bool(const Pt &)> &free);
+void emit_sites(Gen &g, Places &pl, const HeightFn &surface);
 void airport_covers(const Net &net, std::vector<Cover> &covers);      // airport.cpp
 void emit_airport(Gen &g, Places &pl, const HeightFn &surface);
 void control_tower(Gen &g, Places &pl, double x, double y, double h, double H, double r, int f);
@@ -347,7 +374,7 @@ struct Crosswalk {
 struct PedLink { int a, b; Pts pts; double len; int cw, kind; };
 struct RailLink { std::vector<double> pts, cum; double len; int a, b; std::string cls; bool embedded; std::vector<double> offsets, stops; bool cross_a, cross_b; int64_t way; int pref; bool has_pref; };
 struct RailEnd { int link; bool at_a, border; };
-struct RailCrossing { double x, y, h, yaw; int node; };
+struct RailCrossing { double x, y, h, yaw; int node; int64_t id = 0; bool tram = false; };
 struct RailGraph { std::vector<RailLink> links; std::vector<std::vector<int>> adj; std::vector<RailEnd> ends; std::vector<RailCrossing> crossings; };
 struct Traffic {
 	std::vector<TrafficPath> paths;

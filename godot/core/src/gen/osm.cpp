@@ -219,7 +219,7 @@ std::string overpass_query(const Box &b) {
 		"node[\"amenity\"~\"^(police|hospital|clinic|fire_station|charging_station|marketplace)$\"]", "nwr[\"tourism\"~\"^(attraction|museum|viewpoint|gallery|artwork)$\"][\"name\"]",
 		"nwr[\"historic\"~\"^(castle|monument|memorial|ruins|citywalls|city_gate|railway_station)$\"][\"name\"]",
 		"rel[\"boundary\"=\"administrative\"][\"admin_level\"~\"^(7|8|9|10|11)$\"]", "way[\"place\"~\"" + place + "\"]", "rel[\"place\"~\"" + place + "\"]",
-		"way[\"aeroway\"]", "rel[\"aeroway\"~\"^(aerodrome|apron)$\"]", "node[\"aeroway\"~\"^(parking_position|holding_position|windsock|helipad|tower|control_tower)$\"]",
+		"nwr[\"amenity\"~\"^(taxi|car_wash)$\"]", "way[\"tourism\"~\"^(camp_site|caravan_site)$\"]", "node[\"railway\"=\"level_crossing\"]", "way[\"aeroway\"]", "rel[\"aeroway\"~\"^(aerodrome|apron)$\"]", "node[\"aeroway\"~\"^(parking_position|holding_position|windsock|helipad|tower|control_tower)$\"]",
 		"nwr[\"man_made\"~\"^(chimney|silo|storage_tank|gasometer|water_tower|cooling_tower|crane|tower|mast|communications_tower|antenna|pipeline|goods_conveyor|works|pier|quay)$\"]",
 		"nwr[\"power\"~\"^(plant|substation)$\"]", "node[\"power\"=\"generator\"][\"generator:source\"=\"wind\"]", "node[\"highway\"=\"motorway_junction\"]" }) add(w, bb);
 	add("node[\"place\"~\"^(city|town|village|hamlet|borough|suburb|quarter|neighbourhood)$\"]", bb3);

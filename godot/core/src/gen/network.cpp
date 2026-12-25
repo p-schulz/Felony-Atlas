@@ -27,7 +27,8 @@ bool touches(const Pt &a, const Pt &b, const Pt &c, const Pt &d) {
 	return t >= -1e-9 && t <= 1 + 1e-9 && u >= -1e-9 && u <= 1 + 1e-9;
 }
 
-struct Link { int j; double L; bool r; };
+struct Link { int j; double L; bool r, stairs = false; };
+const double STAIRS = 0.5;                     // how steep stairs may be on their way up to a bridge
 
 // How far tunnels lie below the street level: at least a storey and a slab under the ground and
 // the streets above them, one more where they pass below another tunnel. Outside their portals the
@@ -138,7 +139,8 @@ void compute_heights(const std::vector<Piece *> &pieces, Pool &pool, const Heigh
 			if (!i) continue;
 			const int a = pc->n[i - 1], b = pc->n[i];
 			const double L = dist(pool[pc->at[i - 1]], pool[pc->at[i]]);
-			links[a].push_back({ b, L, pc->rail }); links[b].push_back({ a, L, pc->rail });
+			const bool stairs = o.earthworks && !pc->bridge && pc->way->tags["highway"] == "steps";
+			links[a].push_back({ b, L, pc->rail, stairs }); links[b].push_back({ a, L, pc->rail, stairs });
 		}
 	}
 	const int n = int(pts.size());
@@ -268,7 +270,7 @@ void compute_heights(const std::vector<Piece *> &pieces, Pool &pool, const Heigh
 			if (v < lift[i]) continue;
 			for (int k = first[i]; k < first[i + 1]; k++) {
 				const Link &l = adj[k];
-				const double c = v - (l.r ? o.rail_ramp_grade : o.ramp_grade) * l.L;
+				const double c = v - (l.r ? o.rail_ramp_grade : l.stairs ? STAIRS : o.ramp_grade) * l.L;
 				if (c > 0.02 && c > lift[l.j]) { lift[l.j] = c; heap.push({ c, l.j }); }
 			}
 		}

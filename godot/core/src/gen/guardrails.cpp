@@ -41,6 +41,7 @@ struct Guard {
 		if (std::fabs(p.x) > g.net.half - 1 || std::fabs(p.y) > g.net.half - 1 || std::fabs(p.h - h) > 1.3) return false;
 		return !on_road(p.x, p.y, h, 0.2) && !pl.in_building(p.x, p.y, 0.3) && !taken(p.x, p.y);
 	}
+	bool inside(const Pt &p) const { return std::fabs(p.x) < g.net.half - 1 && std::fabs(p.y) < g.net.half - 1; }
 	// A strip between two cross sections, seen from one side.
 	static void side(MeshBuf &m, const Pt &a, const Pt &b, V2 na, V2 nb, const Profile2 &p, const Profile2 &q, double da, double db, bool back, int f) {
 		auto on = [](const Pt &c, V2 n, const Profile2 &k, double drop) { return pt(c.x + n.x * k.out, c.y + n.y * k.out, c.h + k.z - drop); };
@@ -92,8 +93,33 @@ struct Guard {
 		k.box("reflector", p.x, p.y, n, 0.055, 0.112, p.h + 0.75, p.h + 0.91);
 		g.out.points.insert(g.out.points.end(), { p.x, p.y, 0.08 });
 	}
+	// A field of a noise barrier: posts, a plinth, ribbed sheet, here and there a pane; n: towards the road.
+	void noise(const Pt &a, const Pt &b, V2 n, int k, bool last) {
+		const int f = g.feat("furniture", "noise_barrier");
+		const Kit q{ g.ms, "furniture", f };
+		const V2 u = norm(b.x - a.x, b.y - a.y);
+		const double L = jhypot(b.x - a.x, b.y - a.y), x = (a.x + b.x) / 2, y = (a.y + b.y) / 2, lo = jmin(a.h, b.h), hi = jmax(a.h, b.h), H = 3.7;
+		q.box("steel", a.x, a.y, u, 0.18, 0.24, a.h - 0.3, hi + H + 0.06);
+		if (last) q.box("steel", b.x, b.y, u, 0.18, 0.24, b.h - 0.3, hi + H + 0.06);
+		q.box("concrete_wall", x, y, u, L - 0.1, 0.16, lo - 0.3, hi + 0.55);
+		const bool pane = k % 9 >= 6;
+		const char *sheet = k / 9 % 3 == 1 ? "zinc" : "scaffold_plate";
+		const double z0 = hi + 0.55, top = pane ? hi + 1.5 : hi + H;
+		q.box(sheet, x, y, u, L - 0.1, 0.1, z0, top);
+		for (double z = z0 + 0.16; z < top - 0.05; z += 0.32) q.box(sheet, x, y, u, L - 0.14, 0.15, z, z + 0.14);
+		if (pane) { q.box("glass_dim", x, y, u, L - 0.1, 0.05, top, hi + H); q.box("steel", x, y, u, L - 0.1, 0.09, hi + H - 0.06, hi + H); }
+		g.out.lines.push_back({ { float(a.x), float(a.y), float(b.x), float(b.y) }, 0.25, H });
+	}
+	// Somebody lives there, on the side the way points to.
+	bool lived(const Pt &c, V2 out) {
+		int n = 0;
+		for (double d : { 24.0, 34.0, 45.0, 56.0, 68.0, 80.0 }) for (double s : { -14.0, 0.0, 14.0 }) n += pl.in_building(c.x + out.x * d - out.y * s, c.y + out.y * d + out.x * s);
+		const std::string use = land_use(g.uses, c.x + out.x * 40, c.y + out.y * 40);
+		return n >= 2 && use != "industrial" && use != "railway" && use != "military";
+	}
 	struct Step { Pt c, p; V2 n; bool rail = false, wall = false; };           // the edge, the place of the rail, n: towards the road
 
+	static int way(const Profile &p) { return p.oneway && !p.lanes_fwd && p.lanes_bwd ? -1 : 1; }           // edges may be stored against the traffic
 	// The other way: how much ground lies between the edges, and whose it is.
 	const Edge *opposite(const Edge &e, const Pt &c, V2 t, V2 out, double &gap) {
 		const Edge *best = nullptr;
@@ -102,9 +128,9 @@ struct Guard {
 			const Edge *o = it->data;
 			if (o == &e || !o->prof.oneway || link(o->prof)) continue;
 			const V2 d = norm(it->b.x - it->a.x, it->b.y - it->a.y);
-			if (d.x * t.x + d.y * t.y > -0.9) continue;
+			if ((d.x * t.x + d.y * t.y) * way(e.prof) * way(o->prof) > -0.9) continue;
 			const Near q = closest_on_segment(c.x, c.y, it->a, it->b);
-			const double x = (q.x - c.x) * out.x + (q.y - c.y) * out.y, w = x - (g.style.left_hand ? o->prof.hwR : o->prof.hwL);
+			const double x = (q.x - c.x) * out.x + (q.y - c.y) * out.y, w = x - (g.style.left_hand == (way(o->prof) > 0) ? o->prof.hwR : o->prof.hwL);
 			if (x > 0 && w < gap && w < 20) { gap = w; best = o; }
 		}
 		return best;
@@ -112,7 +138,7 @@ struct Guard {
 	void along_side(const Edge &e, int s) {                   // s 1: left of its direction
 		const Profile &p = e.prof;
 		const double hw = s > 0 ? p.hwL : p.hwR;
-		const bool median = p.oneway && !link(p) && (s > 0) != g.style.left_hand, main = motor(p);           // the slip roads, too
+		const bool median = p.oneway && !link(p) && (s * way(p) > 0) != g.style.left_hand, main = motor(p);           // the slip roads, too
 		const int n = int(jmax(1, mround(e.L / 4)));
 		std::vector<Step> v(size_t(n) + 1);
 		auto dir = [&](double at) { const PtS a = point_at(e.pts, e.cum, jmax(0, at - 2)), b = point_at(e.pts, e.cum, jmin(e.L, at + 2)); return norm(b.x - a.x, b.y - a.y); };
@@ -165,6 +191,24 @@ struct Guard {
 			for (int i = a; i < b; i++) { const Step &q = v[size_t(i)], &r = v[size_t(i) + 1]; wall(q.p, r.p, q.n, r.n, i == a, i + 1 == b); }
 		});
 		if (median) return;
+		if (g.o.sites && motor(p)) {
+			std::vector<Pt> w(size_t(n) + 1);
+			std::vector<uint8_t> on(size_t(n) + 1, 0), home(size_t(n) + 1, 0);
+			for (int i = 0; i <= n; i += 2) if (lived(v[size_t(i)].c, { -v[size_t(i)].n.x, -v[size_t(i)].n.y })) for (int j = std::max(0, i - 6); j <= std::min(n, i + 6); j++) home[size_t(j)] = 1;
+			for (int i = 0; i <= n; i++) {
+				const Step &q = v[size_t(i)];
+				const V2 out{ -q.n.x, -q.n.y };
+				w[size_t(i)] = place(q.c, out, OFF + 2.1);
+				on[size_t(i)] = home[size_t(i)] && std::fabs(w[size_t(i)].h - q.c.h) < 3 && inside(w[size_t(i)]) && !on_road(w[size_t(i)].x, w[size_t(i)].y, q.c.h, 1.2) && !pl.near_way(w[size_t(i)].x, w[size_t(i)].y, 0.4) && !pl.in_building(w[size_t(i)].x, w[size_t(i)].y, 1) && !pl.on_bare(w[size_t(i)].x, w[size_t(i)].y) && !taken(w[size_t(i)].x, w[size_t(i)].y);
+			}
+			for (int i = 0; i <= n;) {
+				if (!on[size_t(i)]) { i++; continue; }
+				int j = i;
+				while (j < n && on[size_t(j) + 1]) j++;
+				if (j - i >= 8) for (int k = i; k < j; k++) noise(w[size_t(k)], w[size_t(k) + 1], v[size_t(k)].n, k, k + 1 == j);
+				i = j + 1;
+			}
+		}
 		for (double at = 12; at < e.L - 6; at += 50) {
 			const PtS c = point_at(e.pts, e.cum, at);
 			const V2 t = dir(at), out{ -t.y * s, t.x * s };
@@ -203,6 +247,17 @@ void emit_mapped_rail(Gen &g, Places &pl, const HeightFn &surface, const Pts &li
 	std::vector<V2> n;
 	for (size_t i = 0; i < D.size(); i++) { const V2 t = norm(D[std::min(i + 1, D.size() - 1)].x - D[i ? i - 1 : 0].x, D[std::min(i + 1, D.size() - 1)].y - D[i ? i - 1 : 0].y); n.push_back(left ? V2{ -t.y, t.x } : V2{ t.y, -t.x }); }
 	for (size_t i = 0; i + 1 < D.size(); i++) { Pt a = D[i], b = D[i + 1]; a.h = surface(a.x, a.y); b.h = surface(b.x, b.y); k.rail(a, b, n[i], n[i + 1], i ? 0 : 0.68, i + 2 < D.size() ? 0 : 0.68); }
+}
+void emit_mapped_noise(Gen &g, Places &pl, const HeightFn &surface, const Pts &line) {
+	Guard k(g, pl, surface, false);
+	int m = 0;
+	for (size_t i = 0; i + 1 < line.size(); i++) {
+		const Pt &a = line[i], &b = line[i + 1];
+		const int n = int(jmax(1, mround(jhypot(b.x - a.x, b.y - a.y) / 4)));
+		const V2 u = norm(b.x - a.x, b.y - a.y);
+		auto at = [&](int j) { Pt q = pt(a.x + (b.x - a.x) * j / n, a.y + (b.y - a.y) * j / n); q.h = surface(q.x, q.y); return q; };
+		for (int j = 0; j < n; j++, m++) k.noise(at(j), at(j + 1), { -u.y, u.x }, m, i + 2 == line.size() && j + 1 == n);
+	}
 }
 bool guarded(const Profile &p) { return Guard::fast(p); }
 void emit_guard_rails(Gen &g, Places &pl, const HeightFn &surface) { Guard(g, pl, surface).run(); }

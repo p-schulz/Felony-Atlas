@@ -2,7 +2,30 @@
 
 namespace osmcore {
 namespace {
-const double R = 0.09, TICK = 1.0 / 90, G = 9.81;
+const double TICK = 1.0 / 180;
+const int TURNS = 4;
+// Per cent of the body at each point (parts of the body after Dempster and Winter, each shared by its
+// ends), and how thick it is there, m.
+const double MASS[JOINTS] = { 8.1, 14.4, 14.4, 17, 17, 2.2, 2.2, 1.4, 1.4, 7.3, 7.3, 3.8, 3.8 };
+const double THICK[JOINTS] = { 0.10, 0.11, 0.11, 0.12, 0.12, 0.05, 0.05, 0.04, 0.04, 0.065, 0.065, 0.07, 0.07 };
+// How firmly the muscles hold each point, rad/s: legs carry, arms swing after.
+const double FIRM[JOINTS] = { 16, 22, 22, 40, 40, 14, 14, 11, 11, 45, 45, 60, 60 };
+const double ANKLE = 0.075, HALF_HIP = 0.092, HALF_SHOULDER = 0.19, LEG = 0.43;
+inline double weigh(int i) { return Ragdoll::tune.weight ? MASS[i] : 7.7; }
+inline double pull_down() { return 9.81 * Ragdoll::tune.gravity; }
+// The joint limits and the points each of them moves.
+enum { KNEE_TURN, HIP_BACK, HIP_OUT, HIP_IN, ELBOW_TURN, ARM_BACK, HAND_OUT, NECK, LIMITS };
+struct Moved { int n; int p[2][6]; };
+const Moved MOVED[LIMITS] = {
+	{ 4, { { HIP_L, HIP_R, KNEE_L, FOOT_L }, { HIP_L, HIP_R, KNEE_R, FOOT_R } } },
+	{ 5, { { HIP_L, HIP_R, SHOULDER_L, SHOULDER_R, KNEE_L }, { HIP_L, HIP_R, SHOULDER_L, SHOULDER_R, KNEE_R } } },
+	{ 3, { { HIP_L, HIP_R, KNEE_L }, { HIP_L, HIP_R, KNEE_R } } },
+	{ 3, { { HIP_L, HIP_R, KNEE_L }, { HIP_L, HIP_R, KNEE_R } } },
+	{ 4, { { SHOULDER_L, SHOULDER_R, ELBOW_L, HAND_L }, { SHOULDER_L, SHOULDER_R, ELBOW_R, HAND_R } } },
+	{ 5, { { SHOULDER_L, SHOULDER_R, HIP_L, HIP_R, ELBOW_L }, { SHOULDER_L, SHOULDER_R, HIP_L, HIP_R, ELBOW_R } } },
+	{ 5, { { SHOULDER_L, SHOULDER_R, HIP_L, HIP_R, HAND_L }, { SHOULDER_L, SHOULDER_R, HIP_L, HIP_R, HAND_R } } },
+	{ 5, { { SHOULDER_L, SHOULDER_R, HIP_L, HIP_R, HEAD }, {} } },
+};
 } // namespace
 
 V3 bend(const V3 &a, V3 &b, double l1, double l2, const V3 &out) {
@@ -136,14 +159,15 @@ Skeleton pose_of(const Person &p, double pace, double time, bool umbrella) {
 	const double rest = go ? 0 : std::tanh(3 * wave(11, 3)), sway = -go * (0.018 + 0.010 * she) * std::cos(ph) * (1 - 0.5 * pace) + rest * 0.035;
 	const double tilt_hip = go * (0.010 + 0.010 * she + 0.008 * pace) * std::cos(ph) - rest * 0.018;         // the hip over the leg that carries is the higher one
 	const double hit = p.strike > 0 ? std::sin(PI * std::min(1.0, p.strike)) : 0, swing_ = p.move == 3 ? p.strike : 0;
-	const V3 mid{ hit * (p.move && p.move < 3 ? 0.05 : 0), sway, hip - std::fabs(rest) * 0.008 - hit * 0.03 }, top{ mid.x + std::sin(lean) * 0.5 * cc + hit * (p.move == 5 ? -0.025 : 0.06), sway * 0.4 + std::sin(lean) * 0.5 * cs, mid.z + std::cos(lean) * 0.5 + breath };
+	const bool kicks = p.move == 7 && !walking;
+	const V3 mid{ hit * (p.move && p.move < 3 ? 0.05 : p.move == 6 ? 0.07 : kicks ? 0.06 : 0), sway, hip - std::fabs(rest) * 0.008 - hit * 0.03 }, top{ mid.x + std::sin(lean) * 0.5 * cc + hit * (p.move == 5 ? -0.025 : p.move == 6 ? 0.13 : kicks ? -0.20 : 0.06), sway * 0.4 + std::sin(lean) * 0.5 * cs, mid.z + std::cos(lean) * 0.5 + breath };
 	s.at[HEAD] = top + V3{ 0.03 + std::sin(lean) * 0.12 * cc + 0.05 * stoop, -rest * 0.012 + std::sin(lean) * 0.08 * cs, 0.205 - 0.03 * stoop };
 	s.key = 3 + int(go) + 2 * p.aim + (umbrella ? 100 : 0);
 	if (!go && !p.aim) s.look = 0.75 * std::pow(wave(7.3, 5), 3) + 0.25 * std::pow(wave(3.1, 9), 5);
 	else if (go && !p.aim && p.id >= 0) s.look = 0.3 * std::pow(wave(12, 7), 5);
 	s.nod = 0.12 * pace * go + 0.35 * stoop;
 	double twist = go * (0.11 * vigour + 0.2 * pace) * std::sin(ph) * (1 - 0.6 * aside);         // shoulders turn against the hips
-	if (p.strike > 0) twist += p.move == 1 ? 0.6 * hit : p.move == 2 ? -0.6 * hit : p.move == 3 ? -0.7 + 1.5 * std::min(1.0, swing_ * 1.3) : p.move == 4 ? -0.5 + 1.1 * p.strike : 0;
+	if (p.strike > 0) twist += p.move == 1 ? 0.6 * hit : p.move == 2 ? -0.6 * hit : p.move == 3 ? -0.7 + 1.5 * std::min(1.0, swing_ * 1.3) : p.move == 4 ? -0.5 + 1.1 * p.strike : kicks ? 0.35 * hit : 0;
 	const double hc = std::cos(-twist * 0.6), hs = std::sin(-twist * 0.6), tc = std::cos(twist), ts = std::sin(twist);
 	const bool idle = !walking && !p.aim && !umbrella && !p.move, crossed_arms = idle && habit == 2, akimbo = idle && habit == 3, phone = !walking && !p.aim && p.id >= 0 && habit < 2;
 	const double watch = idle && habit == 5 ? pulse(9, 6) : 0, scratch = idle && (habit == 6 || plain) ? pulse(plain ? 23 : 13, 7) : 0;
@@ -182,6 +206,16 @@ Skeleton pose_of(const Person &p, double pace, double time, bool umbrella) {
 			const bool free = rest * y < 0;                          // the leg without weight stands out, its knee bent
 			foot.x += ((hsh >> (6 + k)) & 1 ? 0.05 : -0.02) + (free ? 0.05 * std::fabs(rest) : 0); foot.y += y * (free ? 0.03 * std::fabs(rest) : 0) + sway * 0.3;
 			if (p.move || (p.aim && p.aim != 4 && p.aim != 5 && p.aim != 9)) { foot.x = k ? -0.16 : 0.14; foot.y = y * 0.13; }      // stands firm
+			if (kicks && k) {
+				// The knee comes up, the sole goes out at the height of the belt, and back.
+				static const double AT[5] = { 0, 0.28, 0.5, 0.75, 1 };
+				static const V3 WAY[5] = { { -0.16, -0.13, 0.075 }, { 0.16, -0.10, 0.48 }, { 0.80, -0.03, 0.80 }, { 0.20, -0.10, 0.45 }, { -0.16, -0.13, 0.075 } };
+				int j = 0;
+				while (j < 3 && p.strike > AT[j + 1]) j++;
+				const double q = std::max(0.0, std::min(1.0, (p.strike - AT[j]) / (AT[j + 1] - AT[j]))), e = j == 1 ? q * (2 - q) : q * q * (3 - 2 * q);
+				foot = WAY[j] + (WAY[j + 1] - WAY[j]) * e;
+				s.sole[1] = V3{ -1.3 * hit, 0, 1 - 0.6 * hit }.unit();
+			} else if (kicks) { foot.x = 0.03; foot.y = 0.08; }
 		}
 		s.at[KNEE_L + k] = bend(s.at[HIP_L + k], foot, thigh, shin, { 1, y * 0.08 + cs * 0.4, 0 });
 		s.at[FOOT_L + k] = foot;
@@ -215,6 +249,12 @@ Skeleton pose_of(const Person &p, double pace, double time, bool umbrella) {
 		if ((p.aim == 1 && k) || p.aim == 2 || (p.aim == 9 && k)) s.curl[k] = 1;
 		// Recoil goes up the arms.
 		if (p.move == 5 && (p.aim == 2 || k)) hold(hand + V3{ -0.05 * hit, 0, 0.035 * hit }, { 0, y * 0.6, -1 });
+		if (p.move == 6) {
+			// Both hands flat against a chest.
+			const double go_ = std::pow(hit, 0.6);
+			hold(top + V3{ 0.20 + 0.34 * go_, y * 0.13, -0.10 + 0.05 * go_ }, { 0, y * 0.8, -0.8 }); s.curl[k] = 0.05; s.twist[k] = 1.3;
+		}
+		if (kicks) { hold(top + V3{ 0.22 - 0.06 * hit, y * (0.15 + 0.12 * hit), -0.06 }, { 0, y * 0.8, -0.9 }); s.curl[k] = 1.1; }
 		if (p.move == 1 || p.move == 2) {
 			// The fist goes out from the chin and comes back; the other one stays up.
 			const bool hits = (p.move == 1) == (k == 1);
@@ -236,34 +276,281 @@ Skeleton pose_of(const Person &p, double pace, double time, bool umbrella) {
 	return s;
 }
 
-Ragdoll::Ragdoll(const Person &p, double ox, double oy, V3 v, V3 push, double hit_h) : size(p.size) {
+Ragdoll::Ragdoll(const Person &p, double ox, double oy, V3 v, V3 push, double hit_h, double feet) : size(p.size), yaw(p.yaw), id(p.id) {
 	const double c = std::cos(p.yaw), s = std::sin(p.yaw);
 	const Skeleton k0 = pose_of(p, p.pace, 0);
 	for (int i = 0; i < JOINTS; i++) { const V3 q = k0.at[i]; at[i] = V3{ p.x + ox + (q.x * c - q.y * s) * size, p.y + oy + (q.x * s + q.y * c) * size, p.h + q.z * size }; }
 	// (lengths of limbs come from the pose, which keeps them)
 	auto add = [&](int a, int b, int kind = 0, double len = 0) { sticks.push_back({ a, b, len > 0 ? len * size : (at[a] - at[b]).len(), kind }); };
-	// The trunk is one stiff piece, the head sits on it, limbs have two parts.
-	for (int a = SHOULDER_L; a <= HIP_R; a++) for (int b = a + 1; b <= HIP_R; b++) add(a, b);
-	add(HEAD, SHOULDER_L); add(HEAD, SHOULDER_R); add(HEAD, HIP_L, 1, 0.55); add(HEAD, HIP_R, 1, 0.55);
+	// The trunk bends and turns a little, the head sits on it, limbs have two parts.
+	add(SHOULDER_L, SHOULDER_R); add(HIP_L, HIP_R);
+	for (int a = SHOULDER_L; a <= SHOULDER_R; a++) for (int b = HIP_L; b <= HIP_R; b++) { const double l = (at[a] - at[b]).len() / size, give = b - a == 2 ? 0.93 : 0.90; add(a, b, 1, l * give); add(a, b, 2, l * 1.02); }
 	for (int k = 0; k < 2; k++) {
+		const double l = (at[HEAD] - at[SHOULDER_L + k]).len() / size;
+		add(HEAD, SHOULDER_L + k, 1, l * 0.86); add(HEAD, SHOULDER_L + k, 2, l * 1.06);
 		add(SHOULDER_L + k, ELBOW_L + k); add(ELBOW_L + k, HAND_L + k); add(HIP_L + k, KNEE_L + k); add(KNEE_L + k, FOOT_L + k);
-		add(SHOULDER_L + k, HAND_L + k, 1, 0.25); add(HIP_L + k, FOOT_L + k, 1, 0.4);
-		add(KNEE_L + k, SHOULDER_L + k, 1, 0.5); add(ELBOW_L + k, HIP_L + 1 - k, 1, 0.3);
+		add(SHOULDER_L + k, HAND_L + k, 1, 0.19); add(HIP_L + k, FOOT_L + k, 1, 0.28);
+		add(KNEE_L + k, SHOULDER_L + k, 1, 0.42); add(ELBOW_L + k, HIP_L + 1 - k, 1, 0.3); add(HEAD, HAND_L + k, 1, 0.13);
 	}
-	add(KNEE_L, KNEE_R, 1, 0.16); add(KNEE_L, KNEE_R, 2, 0.75); add(FOOT_L, FOOT_R, 1, 0.14);
+	add(KNEE_L, KNEE_R, 1, 0.13); add(KNEE_L, KNEE_R, 2, 0.58); add(FOOT_L, FOOT_R, 1, 0.11); add(KNEE_L, FOOT_R, 1, 0.11); add(KNEE_R, FOOT_L, 1, 0.11);
+	for (int i = 0; i < JOINTS; i++) old[i] = at[i] - v * TICK;
+	blow(push, hit_h, p.h);
+	if (feet <= 0 || p.ride || p.air || p.state == P_SIT || p.state == P_KNEEL) return;
+	up = true; legs = feet;
+	double all = 0;
+	for (int i = 0; i < JOINTS; i++) { mass = mass + at[i] * weigh(i); vel = vel + (at[i] - old[i]) * (weigh(i) / TICK); all += weigh(i); }
+	mass = mass * (1 / all); vel = vel * (1 / all); vel.z = 0;
+	tall = (at[HIP_L].z + at[HIP_R].z) * 0.5 - p.h;
+	for (int k = 0; k < 2; k++) { plant[k] = at[FOOT_L + k]; plant[k].z = p.h + ANKLE * size; }
+	tip = ((at[SHOULDER_L] - old[SHOULDER_L]) + (at[SHOULDER_R] - old[SHOULDER_R]) - (at[HIP_L] - old[HIP_L]) - (at[HIP_R] - old[HIP_R])) * (0.5 / TICK); tip.z = 0;
+}
+void Ragdoll::blow(V3 push, double hit_h, double ground) {
 	for (int i = 0; i < JOINTS; i++) {
-		const double d = (at[i].z - p.h - hit_h) / 0.7, k = 0.35 + 0.65 * std::exp(-d * d);
+		const double d = (at[i].z - ground - hit_h * size) / (0.7 * size), k = 0.35 + 0.65 * std::exp(-d * d);
 		// No two falls alike; the same person falls the same way.
-		const double n = ((uint32_t(p.id * 13 + i + 7) * 2654435761u) >> 20) / 4096.0 - 0.5;
-		const V3 u = v + push * (k * (1 + 0.3 * n)) + V3{ -push.y, push.x, 0 } * (0.12 * n);
-		old[i] = at[i] - u * TICK;
+		const double n = ((uint32_t(id * 13 + i + 7) * 2654435761u) >> 20) / 4096.0 - 0.5;
+		old[i] = old[i] - (push * (k * (1 + 0.3 * n)) + V3{ -push.y, push.x, 0 } * (0.12 * n)) * TICK;
+		// Where it hurts, the muscles let go for a moment.
+		if (i < HIP_L || (i >= ELBOW_L && i <= HAND_R)) hurt[i] = std::min(0.92, hurt[i] + 0.9 * std::exp(-4 * d * d) * std::min(1.0, push.len() / 2));
 	}
+}
+void Ragdoll::hit(V3 push, double hit_h, double feet) {
+	const V3 was = vel;
+	blow(push, hit_h, up ? stands().z : at[HIP_L].z - 0.9 * size);
+	rest = rising = false; still = 0; age = 0;
+	if (feet <= 0) { up = false; return; }
+	if (!up) return;
+	vel = was + V3{ push.x, push.y, 0 } * 0.6; tip = tip + V3{ push.x, push.y, 0 } * 0.4; legs = feet; feet_t = 0; found = 0;
+}
+
+// Below 0: how far a joint is past what a person can do, as a distance.
+double Ragdoll::limit(int kind, int k) const {
+	const double y = k ? -1 : 1;
+	if (kind == ELBOW_TURN) {
+		// The forearm does not go behind the upper arm (how far that counts depends on how much the arm lies along the shoulders).
+		const V3 u = (at[ELBOW_L + k] - at[SHOULDER_L + k]).unit(), a = (at[SHOULDER_L] - at[SHOULDER_R]).unit();
+		return 0.05 * size - (at[HAND_L + k] - at[ELBOW_L + k]).dot((a - u * u.dot(a)).cross(u));
+	}
+	const V3 a = (at[HIP_L] - at[HIP_R]).unit();
+	if (kind == KNEE_TURN) {
+		// The shin goes back, and to the side only as far as the thigh turns in the hip.
+		const V3 u = (at[KNEE_L + k] - at[HIP_L + k]).unit(), l = (a - u * u.dot(a)).unit(), s = at[FOOT_L + k] - at[KNEE_L + k];
+		return s.dot(l.cross(u)) * 0.85 + 0.04 * size - std::fabs(s.dot(l));
+	}
+	const V3 t = at[KNEE_L + k] - at[HIP_L + k];
+	if (kind == HIP_OUT) return 0.5 * t.len() - y * t.dot(a);
+	if (kind == HIP_IN) return 0.36 * t.len() + y * t.dot(a);
+	const V3 mid = (at[SHOULDER_L] + at[SHOULDER_R]) * 0.5, hip = (at[HIP_L] + at[HIP_R]) * 0.5, up_ = (mid - hip).unit();
+	if (kind == NECK) { const V3 n = at[HEAD] - mid; return n.dot(up_) - 0.62 * n.len(); }
+	if (kind == HIP_BACK) return t.dot(a.cross(up_).unit()) + 0.38 * t.len();
+	const V3 front = (at[SHOULDER_L] - at[SHOULDER_R]).unit().cross(up_).unit();
+	if (kind == ARM_BACK) { const V3 q = at[ELBOW_L + k] - at[SHOULDER_L + k]; return q.dot(front) + 0.8 * q.len(); }
+	// The hand stays outside of the trunk.
+	const V3 q = at[HAND_L + k] - hip;
+	const double h = q.dot(up_);
+	if (h < -0.05 * size || h > 0.5 * size) return 1;
+	return (q - up_ * h).len() - 0.14 * size;
+}
+void Ragdoll::limits() {
+	if (!tune.joints) return;
+	for (int kind = 0; kind < LIMITS; kind++) for (int k = 0; k < (kind == NECK ? 1 : 2); k++) {
+		const double c = limit(kind, k);
+		if (c >= 0) continue;
+		// Which way the points have to go, the light ones further: neither a push nor a turn comes from nowhere.
+		const Moved &m = MOVED[kind];
+		const double e = 1e-5;
+		V3 g[6];
+		double sum = 0;
+		for (int i = 0; i < m.n; i++) {
+			V3 &q = at[m.p[k][i]];
+			const V3 q0 = q;
+			q.x += e; g[i].x = (limit(kind, k) - c) / e; q = q0;
+			q.y += e; g[i].y = (limit(kind, k) - c) / e; q = q0;
+			q.z += e; g[i].z = (limit(kind, k) - c) / e; q = q0;
+			sum += g[i].dot(g[i]) / weigh(m.p[k][i]);
+		}
+		if (sum < 1e-9) continue;
+		const double by = std::min(-c, 0.04 * size) * 0.6 / sum;
+		for (int i = 0; i < m.n; i++) at[m.p[k][i]] = at[m.p[k][i]] + g[i] * (by / weigh(m.p[k][i]));
+	}
+}
+
+// Reeling. The body is a pendulum over its feet: where it would come to a stop (`stop`) has to be
+// stood on. Ankles do what they can; if that is not enough a foot goes there.
+void Ragdoll::balance(double dt, WalkGrid &grid) {
+	const double G = std::max(0.05, tune.gravity) * 9.81, H = 0.95 * size, om = std::sqrt(G / H), T = 0.19 / std::max(0.1, tune.balance);
+	feet_t += dt; legs -= dt;
+	const V3 f{ std::cos(yaw), std::sin(yaw), 0 }, l{ -f.y, f.x, 0 };
+	auto flat = [](V3 v) { v.z = 0; return v; };
+	auto on = [&](const V3 &q, double extra) {
+		// The nearest spot to q that the feet on the ground cover.
+		const V3 a = flat(moves == 0 ? plant[1] : plant[0]), b = flat(moves == 1 ? plant[0] : plant[1]), d = b - a, w = flat(q);
+		const double n = d.dot(d);
+		const V3 p = a + d * (n > 1e-9 ? std::max(0.0, std::min(1.0, (w - a).dot(d) / n)) : 0), r = w - p;
+		return r.len() <= extra ? w : p + r.unit() * extra;
+	};
+	const V3 c = flat(mass);
+	V3 stop = c + vel * (1 / om);
+	const V3 mid = moves < 0 ? flat(plant[0] + plant[1]) * 0.5 : flat(plant[1 - moves]), push = on(stop + (stop - mid) * 0.7, 0.07 * size);
+	vel = vel + (c - push) * (om * om * dt);
+	V3 go = c + vel * dt;
+	const double ground = std::min(plant[0].z, plant[1].z) - ANKLE * size;
+	if (grid.blocked(go.x, go.y, ground + 0.05)) { go = c; vel = vel * -0.15; tip = tip * -0.3; }
+	mass.x = go.x; mass.y = go.y;
+	stop = go + vel * (1 / om);
+	const double off = (stop - on(stop, 0)).len();
+	if (moves < 0) {
+		const bool wide = flat(plant[0] - plant[1]).len() > 0.34 * size || flat(plant[0] - plant[1]).len() < 0.12 * size || (flat(plant[0] + plant[1]) * 0.5 - go).len() > 0.1 * size;
+		const bool calm = off < 0.02 * size && vel.len() < 0.25;
+		if (off > 0.07 * size || (calm && wide)) {
+			const V3 ahead = calm ? go : on(stop, 0.07 * size) + (stop - on(stop, 0.07 * size)) * std::exp(om * T), way = calm ? V3{} : flat(ahead - go).unit() * (0.05 * size);
+			auto place = [&](int k) { return calm ? go + l * ((k ? -0.1 : 0.1) * size) : ahead + way; };
+			int k = flat(plant[0] - place(0)).len() > flat(plant[1] - place(1)).len() ? 0 : 1;
+			if (last == k && !calm && flat(plant[1 - k] - place(1 - k)).len() > 0.12 * size) k = 1 - k;       // one after the other
+			V3 q = place(k);
+			const V3 other = flat(plant[1 - k]);
+			// Legs do not cross.
+			const double y = k ? -1 : 1, side = (q - other).dot(l) * y;
+			if (side < 0.12 * size) q = q + l * (y * (0.12 * size - side));
+			const V3 d = q - other;
+			if (d.len() > 0.95 * size) q = other + d * (0.95 * size / d.len());
+			if (grid.blocked(q.x, q.y, ground + 0.05)) q = other + (q - other) * 0.35;
+			const double h = grid.height(q.x, q.y, ground + 0.3, 0.6);
+			if (std::isnan(h) || h < ground - 0.45) { up = false; return; }       // no ground there
+			moves = k; swing = 0; from = plant[k]; to = V3{ q.x, q.y, h + ANKLE * size };
+			if (!calm) steps++;
+		}
+	} else {
+		swing += dt / T;
+		const double q = std::min(1.0, swing), e = q * q * (3 - 2 * q);
+		plant[moves] = from + (to - from) * e + V3{ 0, 0, std::sin(PI * q) * std::min(0.11 * size, 0.03 + 0.2 * flat(to - from).len()) };
+		if (q >= 1) { plant[moves] = to; last = moves; moves = -1; }
+	}
+	const double far = std::max(moves == 0 ? 0 : flat(plant[0] - go).len(), moves == 1 ? 0 : flat(plant[1] - go).len());
+	if (legs <= 0 || off > 0.95 * size || far > 0.72 * size || steps > 7 * std::max(1.0, tune.balance) || tune.balance <= 0) { up = false; return; }
+	found = moves < 0 && vel.len() < 0.12 && off < 0.03 * size && feet_t > 0.5 ? found + dt : 0;
+	// How unsteady: the arms go out, the knees give.
+	const double shaky = std::min(1.0, off / (0.3 * size) + vel.len() * 0.55 + tip.len() * 0.15 + (legs < 0.6 ? 0.6 - legs : 0));
+	flail += (shaky - flail) * std::min(1.0, dt * (shaky > flail ? 9 : 2.2));
+	// The trunk is thrown over and bends back against the fall.
+	const V3 want = (stop - mid) * -0.35;
+	tip = tip + ((want - lean) * 60 - tip * 8.5) * dt; lean = lean + tip * dt;
+	if (lean.len() > 0.75) lean = lean.unit() * 0.75;
+	double most = 0.92 * size - 0.07 * size * flail - (legs < 0.5 ? (0.5 - legs) * 0.5 * size : 0), low = INFINITY;
+	for (int k = 0; k < 2; k++) if (moves != k) {
+		const double d = flat(plant[k] - go).len();
+		low = std::min(low, plant[k].z - ANKLE * size);
+		most = std::min(most, std::sqrt(std::max(0.09 * size * size, sq(2 * LEG * size * 0.99) - d * d)) + ANKLE * size);
+	}
+	tall += (most - tall) * std::min(1.0, dt * 14);
+	// The pose that goes with it.
+	V3 aim[JOINTS];
+	const V3 hip = go + V3{ 0, 0, low + tall } - lean * (0.22 * size), spine = V3{ lean.x, lean.y, 1 }.unit(), top = hip + spine * (0.5 * size);
+	aim[HEAD] = top + spine * (0.19 * size) + f * (0.03 * size) - lean * (0.05 * size);
+	for (int k = 0; k < 2; k++) {
+		const double y = k ? -1 : 1, t = feet_t * 8 + k * 2.4 + id % 7;
+		aim[HIP_L + k] = hip + l * (y * HALF_HIP * size); aim[SHOULDER_L + k] = top + l * (y * HALF_SHOULDER * size);
+		V3 foot = plant[k];
+		aim[KNEE_L + k] = bend(aim[HIP_L + k], foot, LEG * size, LEG * size, f + l * (y * 0.12)); aim[FOOT_L + k] = foot;
+		const V3 down{ 0, 0, -0.54 }, out = f * (0.16 + 0.12 * std::sin(t)) + l * (y * (0.40 + 0.05 * std::cos(t * 1.3))) + V3{ 0, 0, -0.10 + 0.17 * std::sin(t * 1.17) };
+		V3 hand = aim[SHOULDER_L + k] + ((down + f * 0.05 + l * (y * 0.05)) * (1 - flail) + out * flail) * size;
+		aim[ELBOW_L + k] = bend(aim[SHOULDER_L + k], hand, 0.29 * size, 0.26 * size, f * -0.5 + l * (y * 0.7) + V3{ 0, 0, -0.5 }); aim[HAND_L + k] = hand;
+	}
+	muscles(aim, vel, dt, std::min(1.0, 0.25 + feet_t * 5));       // (takes over softly from the pose before)
+}
+void Ragdoll::muscles(const V3 *aim, const V3 &drift, double dt, double soft) {
+	for (int i = 0; i < JOINTS; i++) {
+		hurt[i] = std::max(0.0, hurt[i] - dt * 1.5);
+		const V3 v = (at[i] - old[i]) * (1 / dt), u = aimed ? (aim[i] - aims[i]) * (1 / dt) : drift;
+		const double w = std::min(75.0, FIRM[i] * tune.muscle) * (1 - hurt[i]) * soft;
+		at[i] = at[i] + ((aim[i] - at[i]) * (w * w) + (u - v) * (2 * w) + V3{ 0, 0, pull_down() * (1 - hurt[i]) }) * (dt * dt);
+		aims[i] = aim[i];
+	}
+	aimed = true;
+}
+
+// Getting up: postures one after the other, x forward from where the hips lie, y left, z up.
+namespace {
+struct Stage { double t; V3 hip, shoulder, head, hand[2], foot[2]; };
+// From the back: sits up on one hand, draws the feet in, stands up over them.
+const Stage SUPINE[] = {
+	{ 0.8, { 0, 0, 0.13 }, { -0.16, 0, 0.60 }, { -0.06, 0, 0.80 }, { { 0.16, 0.24, 0.42 }, { -0.38, -0.30, 0.06 } }, { { 0.44, 0.12, ANKLE }, { 0.40, -0.13, ANKLE } } },
+	{ 1.5, { 0.24, 0, 0.36 }, { 0.50, 0, 0.77 }, { 0.62, 0, 0.93 }, { { 0.60, 0.17, 0.42 }, { 0.22, -0.34, 0.24 } }, { { 0.44, 0.12, ANKLE }, { 0.40, -0.13, ANKLE } } },
+	{ 2.2, { 0.42, 0, 0.90 }, { 0.44, 0, 1.40 }, { 0.47, 0, 1.60 }, { { 0.50, 0.25, 0.87 }, { 0.50, -0.25, 0.87 } }, { { 0.42, 0.10, ANKLE }, { 0.42, -0.10, ANKLE } } },
+};
+// From the front: pushes up onto all fours, one foot forward, hand on the knee, up.
+const Stage PRONE[] = {
+	{ 0.8, { 0.02, 0, 0.50 }, { 0.48, 0, 0.60 }, { 0.68, 0, 0.66 }, { { 0.52, 0.19, 0.05 }, { 0.52, -0.19, 0.05 } }, { { -0.42, 0.12, 0.09 }, { -0.42, -0.12, 0.09 } } },
+	{ 1.5, { 0.08, 0, 0.50 }, { 0.30, 0, 0.95 }, { 0.42, 0, 1.12 }, { { 0.42, 0.15, 0.53 }, { 0.36, -0.30, 0.48 } }, { { 0.40, 0.12, ANKLE }, { -0.32, -0.12, 0.10 } } },
+	{ 2.0, { 0.28, 0, 0.66 }, { 0.48, 0, 1.12 }, { 0.58, 0, 1.30 }, { { 0.48, 0.17, 0.62 }, { 0.46, -0.27, 0.62 } }, { { 0.42, 0.11, ANKLE }, { 0.30, -0.11, ANKLE } } },
+	{ 2.5, { 0.42, 0, 0.90 }, { 0.44, 0, 1.40 }, { 0.47, 0, 1.60 }, { { 0.50, 0.25, 0.87 }, { 0.50, -0.25, 0.87 } }, { { 0.42, 0.10, ANKLE }, { 0.42, -0.10, ANKLE } } },
+};
+const double STAND = 0.42;
+double soft_step(double q) { q = std::max(0.0, std::min(1.0, q)); return q * q * (3 - 2 * q); }
+} // namespace
+double Ragdoll::kilos(int i) { return weigh(i) * 0.75; }
+double Ragdoll::girth(int i) const { return THICK[i] * size; }
+bool Ragdoll::rise(double look, WalkGrid &grid) {
+	if (up || rising || !rest || held >= 0) return false;
+	const V3 hip = (at[HIP_L] + at[HIP_R]) * 0.5, top = (at[SHOULDER_L] + at[SHOULDER_R]) * 0.5, along = top - hip;
+	const V3 front = (at[SHOULDER_L] - at[SHOULDER_R] + at[HIP_L] - at[HIP_R]).cross(along);
+	prone = front.z < 0;
+	facing = std::atan2(along.y, along.x) + (prone ? 0 : PI);
+	const double g = grid.height(hip.x, hip.y, hip.z + 0.2, 0.6);
+	spot = V3{ hip.x + std::cos(facing) * STAND * size, hip.y + std::sin(facing) * STAND * size, 0 };
+	double h = grid.height(spot.x, spot.y, hip.z + 0.2, 0.6);
+	if (grid.blocked(spot.x, spot.y, hip.z) || std::isnan(h) || (!std::isnan(g) && std::fabs(h - g) > 0.6)) { spot.x = hip.x; spot.y = hip.y; h = g; }       // no room there
+	spot.z = std::isnan(h) ? hip.z - 0.12 * size : h;
+	turn = std::isnan(look) ? 0 : look - facing;
+	turn -= 2 * PI * std::floor(turn / (2 * PI) + 0.5);
+	for (int i = 0; i < JOINTS; i++) { lay[i] = at[i]; hurt[i] = 0; }
+	rising = true; rest = aimed = false; rose = 0;
+	return true;
+}
+void Ragdoll::get_up(double dt, WalkGrid &grid) {
+	const Stage *S = prone ? PRONE : SUPINE;
+	const int n = prone ? 4 : 3;
+	const double all = S[n - 1].t + 0.25, t = (rose += dt / all) * all;
+	int k = 0;
+	while (k < n - 1 && t > S[k].t) k++;
+	const double t0 = k ? S[k - 1].t : 0, q = soft_step((t - t0) / (S[k].t - t0)), spun = turn * soft_step((t - S[n - 2].t + 0.3) / (S[n - 1].t - S[n - 2].t + 0.3));
+	const double c = std::cos(facing + spun), s = std::sin(facing + spun);
+	auto put = [&](const V3 &p) { const double x = p.x - STAND; return spot + V3{ x * c - p.y * s, x * s + p.y * c, p.z } * size; };
+	auto mix = [&](int joint, V3 Stage::*m, double y) {
+		const V3 b = put(S[k].*m + V3{ 0, y, 0 });
+		return k ? put(S[k - 1].*m + V3{ 0, y, 0 }) * (1 - q) + b * q : lay[joint] * (1 - q) + b * q;
+	};
+	const V3 f{ c, s, 0 }, l{ -s, c, 0 };
+	V3 aim[JOINTS];
+	aim[HEAD] = mix(HEAD, &Stage::head, 0);
+	for (int i = 0; i < 2; i++) {
+		const double y = i ? -1 : 1;
+		aim[HIP_L + i] = mix(HIP_L + i, &Stage::hip, y * HALF_HIP); aim[SHOULDER_L + i] = mix(SHOULDER_L + i, &Stage::shoulder, y * HALF_SHOULDER);
+		auto end = [&](int joint, const V3 *a, const V3 *b) { return (a ? put(a[i]) : lay[joint]) * (1 - q) + put(b[i]) * q; };
+		V3 hand = end(HAND_L + i, k ? S[k - 1].hand : nullptr, S[k].hand), foot = end(FOOT_L + i, k ? S[k - 1].foot : nullptr, S[k].foot);
+		if (k && (S[k - 1].foot[i] - S[k].foot[i]).len() > 0.1) foot.z += 0.10 * size * std::sin(PI * q);        // a step, not a slide
+		// Steps and curbs: the foot stands on what is there.
+		const double g = grid.height(foot.x, foot.y, spot.z + 0.3, 0.6);
+		if (!std::isnan(g) && std::fabs(g - spot.z) < 0.5) foot.z += (g - spot.z) * (k ? 1 : q);
+		aim[KNEE_L + i] = bend(aim[HIP_L + i], foot, LEG * size, LEG * size, f + l * (y * 0.15) + V3{ 0, 0, prone && k < 1 ? -0.4 : 0.3 });
+		aim[ELBOW_L + i] = bend(aim[SHOULDER_L + i], hand, 0.29 * size, 0.26 * size, f * -0.6 + l * (y * 0.6) + V3{ 0, 0, -0.2 });
+		// The limbs come out of the way they lie in little by little.
+		if (!k) { aim[KNEE_L + i] = lay[KNEE_L + i] * (1 - q) + aim[KNEE_L + i] * q; aim[ELBOW_L + i] = lay[ELBOW_L + i] * (1 - q) + aim[ELBOW_L + i] * q; }
+		aim[FOOT_L + i] = foot; aim[HAND_L + i] = hand;
+	}
+	muscles(aim, {}, dt, std::min(1.0, 0.15 + t * 1.4));
+}
+V3 Ragdoll::sole(int k) const {
+	const V3 shin = (at[KNEE_L + k] - at[FOOT_L + k]).unit();
+	if (up || (rising && rose > (prone && k ? 0.75 : 0.45))) return V3{ 0, 0, 1 };
+	return shin;
 }
 
 void Ragdoll::shove(V3 v, double x, double y, double h, double r) {
 	const V3 c = centre();
 	const double d = (c - V3{ x, y, h }).len();
 	if (d > r) return;
+	up = rising = false;
 	for (int i = 0; i < JOINTS; i++) old[i] = old[i] - v * ((1 - d / r) * (0.7 + 0.05 * i) * TICK);
 	rest = false; still = 0; age = 0;
 }
@@ -276,20 +563,30 @@ bool Ragdoll::step(double dt, WalkGrid &grid, const std::vector<const Body *> &c
 		if (rest) return false;
 		still = 0; age = 0;
 	}
+	if (held >= 0) still = age = 0;
 	left = std::min(left + dt, 0.1);
 	const V3 before = centre();
 	double t = 0;
 	while (left >= TICK) { tick(TICK, grid, cars); left -= TICK; t += TICK; }
 	age += t;
-	if (t > 0) still = (centre() - before).len() / t < 0.12 ? still + t : 0;
-	if (still > 0.6 || age > 8) { rest = true; for (int i = 0; i < JOINTS; i++) old[i] = at[i]; }
+	if (up || rising) still = age = 0;
+	else if (t > 0) still = (centre() - before).len() / t < 0.12 ? still + t : 0;
+	if (!up && !rising && (still > 0.6 || age > 8)) { rest = true; for (int i = 0; i < JOINTS; i++) old[i] = at[i]; }
 	return !rest;
 }
 
 void Ragdoll::tick(double dt, WalkGrid &grid, const std::vector<const Body *> &cars) {
+	const double G = pull_down();
 	double floor[JOINTS];
+	if (held >= 0) {
+		const V3 d = goal - grip;
+		const double l = d.len(), most = std::min(l, std::min(12.0, 9 * l + 0.3) * dt);
+		if (l > 1e-6) grip = grip + d * (most / l);
+	}
+	if (up) balance(dt, grid);
+	else if (rising) get_up(dt, grid);
 	for (int i = 0; i < JOINTS; i++) {
-		V3 v = (at[i] - old[i]) * 0.998;
+		V3 v = (at[i] - old[i]) * 0.999;
 		const double l = v.len(), most = 30 * dt;
 		if (l > most) v = v * (most / l);
 		old[i] = at[i];
@@ -299,17 +596,20 @@ void Ragdoll::tick(double dt, WalkGrid &grid, const std::vector<const Body *> &c
 		const double g = grid.height(at[i].x, at[i].y, std::max(old[i].z, at[i].z), 0.5);
 		floor[i] = std::isnan(g) ? -INFINITY : g;
 	}
-	for (int k = 0; k < 6; k++) {
+	for (int k = 0; k < TURNS; k++) {
 		for (const Stick &s : sticks) {
 			const V3 d = at[s.b] - at[s.a];
 			const double l = d.len();
 			if (l < 1e-6 || (s.kind == 1 && l >= s.len) || (s.kind == 2 && l <= s.len)) continue;
-			const V3 m = d * ((l - s.len) / l * 0.5);
-			at[s.a] = at[s.a] + m; at[s.b] = at[s.b] - m;
+			const double ma = weigh(s.a), mb = weigh(s.b);
+			const V3 m = d * ((l - s.len) / l / (ma + mb));
+			at[s.a] = at[s.a] + m * mb; at[s.b] = at[s.b] - m * ma;
 		}
-		for (int i = 0; i < JOINTS; i++) if (at[i].z < floor[i] + R) at[i].z = floor[i] + R;
+		limits();
+		if (held >= 0) at[held] = grip;
+		for (int i = 0; i < JOINTS; i++) if (at[i].z < floor[i] + THICK[i] * size) at[i].z = floor[i] + THICK[i] * size;
 	}
-	for (int i = 0; i < JOINTS; i++) if (at[i].z <= floor[i] + R + 1e-4) {
+	for (int i = 0; i < JOINTS; i++) if (at[i].z <= floor[i] + THICK[i] * size + 1e-4) {
 		// Ground: rubs, hardly bounces.
 		const V3 v = at[i] - old[i];
 		const double l = jhypot(v.x, v.y), keep = l > 1e-9 ? std::max(0.0, l - 6.5 * dt * dt - l * 2.5 * dt) / l : 0;
@@ -317,18 +617,26 @@ void Ragdoll::tick(double dt, WalkGrid &grid, const std::vector<const Body *> &c
 	}
 	// Vehicles: over the bonnet and the roof, or pushed aside with their speed.
 	for (const Body *b : cars) {
-		const double c = std::cos(b->yaw), s = std::sin(b->yaw), hx = b->L / 2 + R, hy = b->W / 2 + R;
+		const double c = std::cos(b->yaw), s = std::sin(b->yaw), R = 0.09 * size, hx = b->L / 2 + R, hy = b->W / 2 + R;
 		for (int i = 0; i < JOINTS; i++) {
 			const double dx = at[i].x - b->x, dy = at[i].y - b->y, f = dx * c + dy * s, l = -dx * s + dy * c, z = at[i].z - b->h;
 			if (std::fabs(f) >= hx || std::fabs(l) >= hy || z < -0.3) continue;
 			const double nose = b->type == VType::Car ? 0.24 * b->L : 0.05, top = (f > b->L / 2 - nose ? 0.62 : 1) * b->H + R;
 			if (z >= top) continue;
+			if (up && std::fabs(b->v) > 4.2) up = false;
 			const double px = hx - std::fabs(f), py = hy - std::fabs(l), pz = top - z;
 			const V3 bv{ c * b->v * dt, s * b->v * dt, 0 };
 			if (pz < 0.55 && pz < std::max(px, py) + 0.3) { at[i].z += pz; const V3 v = at[i] - old[i]; old[i].x = at[i].x - (v.x * 0.94 + bv.x * 0.06); old[i].y = at[i].y - (v.y * 0.94 + bv.y * 0.06); old[i].z = at[i].z - std::max(0.0, v.z) * 0.3; }
 			else {
 				const double kx = px < py ? (f > 0 ? px : -px) : 0, ky = px < py ? 0 : (l > 0 ? py : -py);
 				at[i].x += kx * c - ky * s; at[i].y += kx * s + ky * c;
+				if (up && (i == HIP_L || i == HIP_R)) {
+					// Nudged by a slow car: moved along with it.
+					const V3 n = V3{ kx * c - ky * s, kx * s + ky * c, 0 }.unit();
+					mass = mass + n * (std::fabs(kx + ky) * 0.5);
+					const double lack = (c * b->v * n.x + s * b->v * n.y) - vel.dot(n);
+					if (lack > 0) vel = vel + n * lack;
+				}
 				old[i] = at[i] - (bv + V3{ 0, 0, b->v * 0.12 * dt });
 			}
 		}

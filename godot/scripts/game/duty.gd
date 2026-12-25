@@ -42,7 +42,7 @@ func setup() -> void:
 	var vans: Array[CarBody] = []
 	for i in Game.parked.size():
 		var c := Game.parked.at(i)
-		if not c.curb or c.starter: continue
+		if not c.curb or c.starter or c.service: continue
 		if c.type == "car": cars.append(c)
 		elif c.type == "van": vans.append(c)
 	var dice := func(a: CarBody, b: CarBody) -> bool: return hash([roundi(a.x), roundi(a.y), 7]) < hash([roundi(b.x), roundi(b.y), 7])

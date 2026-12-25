@@ -1,19 +1,61 @@
 #!/usr/bin/env python
-# Builds the osmcore extension into godot/bin. Needs godot-cpp next to this file or at
-# GODOT_CPP (see docs/building.md), then for example:
+# Builds the osmcore extension into godot/bin. tools/build.py calls this and fetches what it needs.
+# By hand: godot-cpp next to this file or at GODOT_CPP (see docs/building.md), then for example:
 #   scons platform=linux target=template_debug
 #   scons platform=android arch=arm64 target=template_release
+# zig=<path of the zig program> builds for Linux and Windows on any system with the compiler in Zig.
 import os
+import sys
+
+sys.path.insert(0, Dir(".").abspath)
+from source_id import MARK, source_id
 
 cpp = ARGUMENTS.pop("godot_cpp", os.environ.get("GODOT_CPP", "godot-cpp"))
-env = SConscript(cpp + "/SConstruct", {"api_version": "4.8", "build_profile": os.path.abspath("build_profile.json")})
+zig = ARGUMENTS.pop("zig", "")
+if zig:
+    # The plain GNU tools, whatever this computer has: on a Mac the default would link the Mac way.
+    env = Environment(tools=["gcc", "g++", "gnulink", "ar"], LIBPREFIX="lib", LIBSUFFIX=".a", OBJSUFFIX=".o", SHOBJSUFFIX=".o", SHLIBPREFIX="lib", PROGSUFFIX="")
+else:
+    env = Environment(tools=["default"], PLATFORM="")
+# Only the classes the sources use, not all thousand. It has to be in the environment: godot-cpp does not
+# look for it anywhere else, and does not complain.
+env["build_profile"] = os.path.abspath("build_profile.json")
+env = SConscript(cpp + "/SConstruct", {"env": env, "api_version": "4.8"})
+if zig:
+    # The glibc of Ubuntu 22.04, so that the game runs there too, however new this computer is.
+    windows = env["platform"] == "windows"
+    to = " -target " + ("x86_64-windows-gnu" if windows else "x86_64-linux-gnu.2.35")
+    q = '"%s"' % zig
+    link = "$SHLINK -o $TARGET $SHLINKFLAGS $SOURCES $_LIBDIRFLAGS $_LIBFLAGS"
+    env.Replace(CC=q + " cc" + to, CXX=q + " c++" + to, LINK=q + " c++" + to, SHLINK="$LINK", AR=q + " ar", RANLIB=q + " ranlib")
+    env.Replace(SHLIBSUFFIX=".dll" if windows else ".so", SHLINKFLAGS=["$LINKFLAGS", "-shared"], SHLINKCOM="${TEMPFILE('%s', '$SHLINKCOMSTR')}" % link)
+    # Zig links its own C++ library in anyway, and checks undefined behaviour unless told not to.
+    env.Replace(LINKFLAGS=[f for f in env["LINKFLAGS"] if not str(f).startswith(("-static", "-Wl,--exclude-libs", "-march", "-Wl,--no-undefined"))])
+    env.Replace(CCFLAGS=[f for f in env["CCFLAGS"] if not str(f).startswith("-march")] + ["-fno-sanitize=undefined", "-mcpu=x86_64", "-Wno-c++20-extensions"])
+    env["ENV"]["ZIG_GLOBAL_CACHE_DIR"] = env["ENV"]["ZIG_LOCAL_CACHE_DIR"] = os.path.abspath("build/zig-cache")
 env.Append(CPPPATH=["src/"])
 # The simulation must give the same numbers everywhere: no fused multiply-add behind our back.
 if not env.get("is_msvc", False):
     env.Append(CCFLAGS=["-ffp-contract=off"])
-build = "build/%s" % env["suffix"].strip(".")
+build = "build/%s%s" % (env["suffix"].strip("."), ".zig" if zig else "")
 env.VariantDir(build, "src", duplicate=False)
 sources = [f for d in ("util", "traffic", "world", "view", "gen", "bind") for f in Glob("%s/%s/*.cpp" % (build, d))]
+
+
+# Exported, or the linker would throw it away as unused.
+ID = '#include <godot_cpp/core/defs.hpp>\nextern "C" { extern GDE_EXPORT const char osmcore_source[]; const char osmcore_source[] = "%s"; }\n' % (MARK.decode() + source_id())
+if zig and env["platform"] == "linux":
+    # What crtbeginS.o of GCC does and Zig leaves out: run the destructors when the library is unloaded.
+    # Without it the program runs them at its end, when they are gone, and crashes.
+    ID += 'extern "C" { extern void *__dso_handle __attribute__((visibility("hidden"))); void __cxa_finalize(void *); }\n__attribute__((destructor)) static void unload() { __cxa_finalize(&__dso_handle); }\n'
+
+
+def write_id(target, source, env):
+    with open(str(target[0]), "w") as f:
+        f.write(env["ID"])
+
+
+sources += env.Command(build + "_id.cpp", [], Action(write_id, varlist=["ID"]), ID=ID)
 lib = env.SharedLibrary("../bin/libosmcore%s%s" % (env["suffix"], env["SHLIBSUFFIX"]), source=sources)
 env.NoCache(lib)
 Default(lib)

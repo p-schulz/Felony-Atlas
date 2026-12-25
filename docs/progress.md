@@ -650,6 +650,123 @@ It takes as long as it takes: no frame is dropped. The result is `build/trailer.
 - Every value has a button back and one on, always in the same place and as tall as the row; larger on touch screens. Before, the arrows showed on the chosen row only, and a click on the left one went forward.
 - Held down, a button goes on by itself. Gauges fill the space between the buttons and can be pulled.
 
+## Tougher vehicles
+
+- Collisions do 40 % of the damage they did (`SOFT`, `DENT` and `bump()` in `scripts/game/classic.gd`), knocks below 5 m/s (18 km/h) none. Your car survives five head-on crashes at 100 km/h, before one, and a dozen at 50.
+- One crash counts once. Before, scraping along a wall or being wedged cost damage in every step.
+- Unchanged: shots, fire, explosions, trains, the tank, and how much ramming hurts someone who has to be stopped (chases, wanted drivers, armoured vans, "destroy the car").
+
+## Less to draw, and no freeze after the start
+
+- **Stations** are worked out in a thread (`Rooms.Plan.work`) and put up for 1.5 ms per frame (`Below._build`, `Plan.stand`). Before, all of them came in one frame, 2 to 3 s after the start of a city with an underground.
+- **Tunnels**: both versions of the street shaders stay loaded (`Materials._kept`). Each way in and out of a tunnel read and compiled them again, 70 ms.
+- **Shadows**: about half the triangles. What casts one has a twin that only lights see (`TrafficView._shade`, `shade_*` in the tiles), without the ink lines, which were worked on for every light and never seen. People cast theirs with a plain body of 1400 triangles, 350 from 33 m on, instead of up to 6200.
+- **Traffic lights** are only drawn where the camera looks.
+- **Distant buildings**: parapets, chimneys, air conditioning, steel stairs and fences are a mesh of their own (`trim`), whose faces are left out once they are narrower than two or three pixels (`thin_out` in `map_gd.cpp`). Walls and roofs were cheap already.
+- Triangles in a busy street in Stuttgart, measured at 320 x 180:
+
+  | Camera | Picture before | now | Shadows before | now |
+  |---|---|---|---|---|
+  | from above | 280 k | 208 k | 383 k | 173 k |
+  | flat, 12 degrees | 587 k | 484 k | 497 k | 247 k |
+- Longest frame while the stations go up: 34 ms, before 2.0 to 2.8 s.
+- Not measured: frames per second, as there is no graphics card here.
+
+## Ragdolls with weight and joints, and reeling
+
+`core/src/world/ragdoll.cpp`, still 13 points and sticks, now at 180 Hz with 4 rounds each.
+
+- **Weight** (`MASS`): each point is as heavy as its part of the body, so a hand no longer pulls a hip along. `THICK`: how far each point stays off the ground. Both follow Options > Size.
+- **Joint limits** (`limit`): knees and elbows bend one way only, hips open about 30 degrees outward and 22 back, arms do not go through the back, hands not through the belly, the head stays on. The trunk gives a little. A broken limit is pushed back along its gradient, weighted by mass, so that no push or turn comes from nowhere.
+- 3000 simulated falls (shot, hit at 30 and at 60 km/h): poses no person can lie in, before 79 to 99 %, now none. 17 instead of 5 to 8 microseconds per body and frame.
+- **Reeling** (`balance`): someone hit may stay on their feet. The body is a pendulum over the supporting foot; when the point where it would come to a stop leaves the feet, a foot goes there. Muscles (`FIRM`) pull the points toward that pose and let go for a moment where it hurt. Out of reach, over an edge, after seven steps or when `feet` runs out, the legs give in and the ragdoll takes over from the very same points.
+
+| Push against the body | Stay up |
+|---|---|
+| 0.5 m/s | 98 % |
+| 1.0 m/s | 90 % |
+| 1.5 m/s | 58 % |
+| 2.0 m/s | 26 % |
+| 5.0 m/s | 0 % |
+
+- **Who reels** (`Classic.stagger`): pedestrians after the first punch (a second one within 7 s puts them down; the bat still needs only one), people nudged by a car below 4 m/s, those just outside of a blast, gang members who survive a hit. Someone hit by a light shot often takes a step or two before they drop (`_limp`); that does not change who gets up, which is nobody.
+- A pedestrian keeps their place in the traffic meanwhile (`Walker.hold`) and walks on, faster than before. Replays show it too.
+- `tests/people.tscn -- reel=1.0 [feet=0.7]` draws three blows, every column a sixth of a second later. Test: `reel`.
+
+## Ragdoll test site
+
+- Title screen > Ragdoll test site. `scripts/game/sandbox.gd` (`Game.sandbox`), started with `main.start({ "sandbox": true })`:
+  no traffic, police, damage, jobs or achievements, nothing saved. In a city nothing of it runs.
+- Ground: `maps/test-site.fmap`, made by `tools/make-test-site.mjs` (OSM file) and `tools/bake-map.mjs`; the two command
+  lines stand at the top of the first one. Hidden from the list of cities.
+- Dummies are `PedBody` like everyone, hit through the same ragdoll and balance; weapons know them as kind `dummy`.
+- Tools (weapon keys, then fire): grab, shove (m/s), a car without a driver (km/h), blast, drop from 9 m, then all weapons.
+  The duty key puts everyone back.
+- Game menu > Test site: `PedBody.tune()` sets gravity, muscles, balance, joint limits and weights for all ragdolls
+  (`Ragdoll::tune`); it is reset on leaving. Slow motion, and a skeleton view: joints, weight, and the circle where the
+  weight would come to rest (green: the feet are near enough, red: a step is due).
+- `PedBody.pull(joint, to)` carries someone by a joint, `bones()` returns the joints.
+- Pictures: `tests/shot.tscn -- map=test-site sandbox=shove|car|blast|drop|grab speed=1.6 after=0.5 bones out=...`; test `sandbox`.
+
+## Fist fights, getting up, boxes
+
+- `weapons.gd` `_hit`: standing it is right, left, kick (`Person.move` 1, 2, 7), walking or running a push (6). The bat
+  swings either way. `Classic.BLOWS`: how much a blow wears someone out, m/s, height. `Classic.stamina`: 4.2 to 5.8, by id;
+  a punch is 1, a kick 1.5, the bat 2 (so the third one is the last), a push nothing. Worn off after `RECOVERS` s.
+- Until then everyone who staggers and falls gets up again, also after a nudge by a slow car, the edge of a blast or a
+  light shot at someone armed. Police on foot too: the last blow is the crime, those before are a brawl.
+- `Ragdoll::rise()`: from the front onto hands and knees, from the back by sitting up; stages in `ragdoll.cpp` (`PRONE`,
+  `SUPINE`), pulled there by the same muscles as when reeling, so a blow in between throws them down again.
+  `PedBody.rise(map)`, then `step_reel` returns 3 until it returns 1.
+- Boxes: `OsmLoose.put_box()`; `LooseSim::meet` lets them stack, `LooseSim::trip` lets bodies fall over and onto anything
+  loose (benches in the city too). On foot the player pushes loose things along. Nobody can climb the boxes.
+- Test site: a stack, a wall and low ones to trip over, stairs on the square (long and steep), dummies get up by themselves.
+- Generator: stairs to a bridge fell with 6 % like a ramp and often ended in a wall. Now 50 % (`STAIRS` in `network.cpp`, with
+  the option `earthworks`, so the comparison with the web edition still holds). Only maps made from now on have it.
+- The kept ground of a map is recognised by the size of the package too: a map baked anew kept its old heights.
+- Pictures: `tests/people.tscn -- moves|rise out=...`.
+
+## Building without GitHub
+
+- `tools/build.py` (libs, test, app, release, status): the same steps as `.github/workflows/build.yml`, on a computer of
+  one's own; reads the versions of Godot, godot-cpp and the NDK from there. Commands in `building.md`.
+- Every library carries a number of the C++ sources (`godot/core/source_id.py`), so a stale one is found and not shipped.
+- `build_profile.json` had no effect so far: godot-cpp takes it from the environment only and says nothing. All 1069 classes
+  were compiled for the eleven in use. If a class or method of godot-cpp is missing now, its name (or that of a
+  class in its arguments) belongs into that file.
+- Linux and Windows are built with Zig, on GitHub too. It leaves out what GCC does when a Linux library is unloaded; `SConstruct`
+  adds that, or the program crashes at its end.
+
+## Jewellers and the tutorial town
+
+- Kind of place `jewel` (`places.gd`), at shops mapped as `shop=jewelry`; a city without gets one. Rooms `jeweller` in `rooms.json`.
+- The showcases are not furniture but goods that break (`Marks.put_case`, kept apart from those of missions). `Indoors.looted()`: 1 or 2
+  pieces of jewellery each into `Goods`, heat from 2.4 up to 4.4. The third one may be too much for the clerk (`Holdup.luck`). At night
+  one breaks in: nobody there, alarm at once. After it the shop is shut like after a robbery. Traders buy jewellery and never sell it.
+- `maps/musterstadt.fmap` comes from `tools/make-tutorial-map.mjs` (writes OSM data) and `bake-map.mjs`; the commands are at its head.
+  To change the town, change the script. Title screen > Tutorial town goes on with the world there or makes one.
+- Missions with `"map": "musterstadt"` exist only there, steps with `"spot": [x, y]` name a point of the map. Five of them stand between
+  Rosa's lessons: underground, motorway, harbour, jeweller, helicopter. New for steps of the type `do`: `below`, `metro`, `boat`, `fly`,
+  `height`, `gold`, `fence`. "Go" no longer counts from underground.
+- Test `town`: every place the missions name exists, each of them can be started and ended. Nobody has played them yet.
+
+## Construction sites, crossings, car parks and seven more
+
+One switch for all of it: option `sites` (`--sites 0` of the bake tool). An example of each stands in Musterstadt.
+
+- `gen/sites.cpp`: scaffolding with stairs one can climb, shells, diggers; level crossings (`gates` in `objects.json`, `crossings.gd`). Trains
+  do not brake for road traffic, trams do. `gen/carpark.cpp`: multi-storey car parks with ramps, for `building=parking` that is a rectangle.
+- `gen/town.cpp`: café terraces (at most 260 per map, chairs are seats for the guests, all of it loose), taxi ranks (`amenity=taxi`,
+  otherwise at stations), car washes (`amenity=car_wash`, otherwise beside filling stations), allotments, campsites, pools.
+- Noise barriers in `gen/guardrails.cpp`: along motorways where houses stand within 80 m, and where mapped (`wall=noise_barrier`).
+  Found on the way: edges stored against the traffic had their hard shoulder treated as the median, so rails there were wrong.
+- `scripts/game/town.gd`: hiding (`huts`; the heat cools as if unseen, one officer in three looks inside, all of them if they saw the player go
+  in), washing (one star, not more often than every 90 s), rides from a rank to the marker, the job, home or a garage.
+- `scripts/world/escalator.gd`: the first flight of every platform is a pair of escalators (`Metro.escalators`), the second one stays stairs.
+- Bundled cities other than Musterstadt were not baked again, so they have none of this yet. The question to
+  OpenStreetMap has changed: a map server needs `server/queries/3.txt`.
+- Test `sites`. Not played by anybody.
+
 ## Not verified: needs a real machine
 
 Everything so far ran in a container without a graphics card. In this order:
@@ -672,7 +789,7 @@ Everything so far ran in a container without a graphics card. In this order:
 
 ## Known gaps
 
-- Limbs of ragdolls do not collide with each other or with other bodies.
+- Ragdolls do not collide with other bodies, and only hands with their own trunk. Nobody gets up again: who falls stays down (the player excepted).
 - No selection of a rectangle on a map; places are squares around a point.
 - Engines, voices and music are synthesised; no one with ears has judged the mix yet. Real recordings can replace any file (`docs/building.md`).
 - The macOS library in `godot/bin/` comes from CI (artifact `core-macos`): replace it when the C++ has changed.

@@ -11,7 +11,7 @@ const COLORS := { "pickup": Jobs.PICKUP, "drop": Jobs.DROP, "check": Jobs.CHECK,
 const ODD := { "parcel": "couriers", "car": "garage", "run": "ring" }   # whom an odd job pleases
 
 ## What a step of the type "do" waits for: the events (Feats.note) that count. The empty ones are looked at directly.
-const DO := { "enter": [], "leave": [], "speed": [], "marker": [], "arrive": [], "work": ["taxi", "service"], "rob": ["robber"], "photo": ["photo"], "stunt": ["stunt"], "package": ["package"], "sight": ["sight"] }
+const DO := { "enter": [], "leave": [], "speed": [], "marker": [], "arrive": [], "work": ["taxi", "service"], "rob": ["robber"], "below": ["below"], "metro": ["metro"], "gold": ["gold"], "fence": ["fence"], "boat": [], "fly": [], "height": [], "photo": ["photo"], "stunt": ["stunt"], "package": ["package"], "sight": ["sight"] }
 ## Keys in texts, as they are called on the keyboard, on the touch screen and on a controller.
 const KEYS := { "{use}": ["E", "Enter", "Y"], "{fire}": ["the left mouse button", "Fire", "RT"], "{map}": ["M", "Map", "D-pad left"], "{work}": ["Caps Lock", "Work", "RB"], "{arms}": ["the middle mouse button", "Arms", "LB"],
 	"{walk}": ["W, A, S and D", "the left half of the screen", "the left stick"], "{run}": ["Shift", "the stick pushed all the way", "the stick pushed all the way"], "{jump}": ["Space", "Jump", "A"] }
@@ -51,7 +51,9 @@ func available() -> Array[Dictionary]:
 		if _due(m) and lacks(m).is_empty(): out.append(m)
 	return out
 func _due(m: Dictionary) -> bool:
-	return not done.has(m.id) and m.needs.all(func(n: String) -> bool: return done.has(n)) and not m.get("unless", []).any(func(n: String) -> bool: return done.has(n))
+	return not done.has(m.id) and _here(m) and m.needs.all(func(n: String) -> bool: return done.has(n)) and not m.get("unless", []).any(func(n: String) -> bool: return done.has(n))
+## Some missions belong to one map (tools/make-tutorial-map.mjs).
+func _here(m: Dictionary) -> bool: return not m.has("map") or Game.world and Game.world.package and Game.world.package.manifest.get("name", "") == m.map
 ## Rosa's lessons come one after the other and stop when the story is well under way.
 func lesson() -> Dictionary:
 	for m in available(): if m.get("lesson", false): return m
@@ -163,6 +165,8 @@ func _begin(s: Dictionary) -> bool:
 	var j := Game.jobs
 	s.x = p.x; s.y = p.y; s.h = p.h; s.t = 0.0
 	var near: Array = s.get("near", [120, 280])
+	# "spot": a point of the one map a mission is made for.
+	if s.has("spot"): var h := Game.map.height(s.spot[0], s.spot[1], 1e4); s.fixed = { "x": float(s.spot[0]), "y": float(s.spot[1]), "h": 0.0 if is_nan(h) else h }
 	match s.type:
 		"go", "deliver":
 			var road: bool = s.type == "deliver" or s.get("road", false)
@@ -372,7 +376,8 @@ func target() -> Dictionary:
 		"do":
 			if s.has("place") and Game.classic.level() == 0: out.color = COLORS.check
 			else: out.x = Game.player.x; out.y = Game.player.y; out.h = Game.player.h; out.hidden = true
-			if s.what == "speed": out.label += " · %d km/h" % roundi(Game.player.speed() * 3.6)
+			if s.what == "height": out.label += " · %d m" % maxi(0, roundi(Game.player.h - s.h))
+			elif s.what == "speed": out.label += " · %d km/h" % roundi(Game.player.speed() * 3.6)
 			elif s.get("n", 1) > 1: out.label += " · %d/%d" % [s.count, s.n]
 		"lose_heat", "choice": out.x = Game.player.x; out.y = Game.player.y; out.h = Game.player.h; out.hidden = true
 	if s.type in ["go", "deliver", "steal", "fetch", "hit", "smash", "hand_in"] or s.type == "do" and not out.has("hidden"): out.label += " · " + Game.jobs.place_name(out.x, out.y)
@@ -399,7 +404,7 @@ func update(dt: float) -> void:
 	var here := Vector2(p.x, p.y).distance_to(Vector2(s.x, s.y))
 	var ok := false
 	match s.type:
-		"go": ok = here < s.get("r", 3.5) and not p.aloft and (p.mode == PlayerBody.CAR or not s.get("drive", false))
+		"go": ok = here < s.get("r", 3.5) and (p.h > Below.EDGE or s.h < Below.EDGE) and not p.aloft and (p.mode == PlayerBody.CAR or not s.get("drive", false))
 		"do": ok = _did(s)
 		"steal":
 			if s.target.wreck: j.fail("The car is scrap."); return
@@ -462,6 +467,10 @@ func _did(s: Dictionary) -> bool:
 	match s.what:
 		"enter": return p.mode == PlayerBody.CAR
 		"leave": return p.mode == PlayerBody.FOOT
+		"boat": return Game.boats.aboard()
+		"fly": return p.aloft
+		"fence": if s.count < 1 and not Game.goods.have.has("gold"): Game.jobs.fail("Nothing left to sell."); return false
+		"height": return p.aloft and p.h - s.h >= s.get("n", 40)
 		"speed": return p.mode == PlayerBody.CAR and p.speed() * 3.6 >= s.get("n", 50)
 		"marker": return Game.route.marker != Vector2.INF
 		"arrive":

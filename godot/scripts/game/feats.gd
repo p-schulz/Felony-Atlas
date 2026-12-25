@@ -57,6 +57,8 @@ const LIST := {
 	"school": { "name": "Learner's permit", "how": "Finish Rosa's lessons.", "cheat": "petrol" },
 	"author": { "name": "Written and directed by", "how": "Finish a mission you wrote yourself.", "cheat": "cut" },
 	"cop": { "name": "Changed sides", "how": "Reach the rank of Sergeant with the police.", "cheat": "bluelight" },
+	"barrier": { "name": "It was still going down", "how": "Drive through a closed level crossing barrier.", "cheat": "ghost" },
+	"train": { "name": "It had right of way", "how": "Get your car hit by a train.", "cheat": "mend" },
 	"all": { "name": "Nothing left to do", "how": "Get all the other achievements.", "cheat": "quake" },
 }
 ## once: does something at the press of a button instead of being on or off.
@@ -113,6 +115,8 @@ const CHEATS := {
 	"petrol": { "name": "Rosa pays the petrol", "what": "Your tank never runs dry." },
 	"cut": { "name": "Cut. Next scene", "what": "The current step of a mission counts as done.", "once": true, "armed": true },
 	"bluelight": { "name": "Blue light", "what": "The horn switches a siren on. In anything with wheels." },
+	"ghost": { "name": "Ghost driver", "what": "Other vehicles go right through yours. Walls do not. Neither do trains." },
+	"mend": { "name": "Panel beater on board", "what": "Your vehicle repairs itself on the way." },
 	"quake": { "name": "Earthquake", "what": "Everyone around you falls over.", "once": true, "armed": true },
 }
 const HIGH := 15.0                 # m
@@ -142,7 +146,7 @@ func _reach(id: String, n: int) -> void:
 	Bus.achieved.emit(id)
 	if done.size() == LIST.size() - 1: _reach("all", 1)
 func note(id: String, n := 1) -> void:
-	if Cinema.on: return           # acting does not count
+	if Cinema.on or Game.sandbox.on: return           # acting does not count
 	Game.news.note(id, n); Game.daily.note(id, n)
 	if Game.story: Game.story.heard(id)
 	if not LIST.has(id): return
@@ -208,6 +212,7 @@ func update(dt: float) -> void:
 	if on("paint") and p.car: p.car.color = Color.from_hsv(fmod(_t * 0.12, 1.0), 0.75, 0.9).to_rgba32() >> 8
 	if p.mode == PlayerBody.CAR and not p.aloft:
 		_metres += p.speed() * dt
+		if on("mend") and p.car.hp > 0.0 and p.car.burn <= 0.0: p.car.hp = minf(Game.classic.max_hp(p.car), p.car.hp + 4.0 * dt)
 		if _metres >= 1000.0: _metres -= 1000.0; note("road")
 		if p.speed() * 3.6 >= 120.0: note("speed")
 	_look -= dt

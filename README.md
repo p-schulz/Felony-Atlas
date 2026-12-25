@@ -135,6 +135,13 @@ Sorted, because the old list wasn't.
 - **Breakable street furniture.** Benches, bins, food stands, bus shelters, yellow post boxes, bottle banks, parking meters, that one grey cabinet. Mapped by volunteers, optional to you.
 - **Pavements with kerbstones, footpaths with setts.** Somebody laid every stone in little arcs. You will notice this once and never again.
 - **Industry.** Chimneys that smoke, cooling towers, silos, tank farms, warehouses with lorries at the dock, ports with cranes and more containers than sense. All the places crime films end in.
+- **Construction sites.** Scaffolding you can climb, a digger, a mixer, a toilet cabin. Nobody is working. It's authentic.
+- **Level crossings.** With barriers. The train does not brake. This is not a bug, it's a train.
+- **Multi-storey car parks.** You can drive up. All the way. The way down is shorter if you're in a hurry.
+- **Café terraces.** Tables, chairs, parasols, guests. Everything is loose except the guests' opinion of you.
+- **Taxi ranks.** Get driven for once. Or take the taxi. They leave the keys in.
+- **Noise barriers.** Along motorways where people live. They keep the noise out and, up to a point, you.
+- **Allotments, campsites, open-air pools.** Sheds, beans, tents, caravans, a five metre board. German summer, minus the rain. Plus the rain.
 - **Airports.** Runways with lights, terminals, jet bridges, a radar that turns. Every flight is delayed. Permanently.
 - **Autobahn signs.** Blue ones, with the real exits and the real destinations. You will still miss yours.
 - **Concrete motorways.** Slabs, tar joints, hard shoulder. You can almost hear the ka-thunk.
@@ -165,14 +172,16 @@ Sorted, because the old list wasn't.
 
 - **Climbing.** Up to 21 metres, by drainpipe. Health and safety has left the project.
 - **Swimming.** About 60 metres of it. After that you drown. There is an achievement for it, of course.
-- **Falling over.** Proper ragdolls, including yours.
+- **Falling over.** Proper ragdolls, including yours. Knees now bend in one direction only, which took longer than we like to admit. A light hit makes people stumble instead, and some of them even catch themselves. Those who don't get up again on their own, which used to be a problem.
+- **Fist fights.** Standing still: punch, punch, kick. On the move: a shove. People take about five of those before they've had enough, three with the bat, and they can be shoved until you get bored.
+- **Ragdoll test site.** A square full of volunteers in yellow, on the title screen. Grab them, throw them, send a car, push them down the stairs or into a wall of crates, switch gravity to Moon. No police, no achievements, no paperwork.
 
 #### Public transport and below
 
 - **Trams and trains.** Buy a ticket, don't buy a ticket, or take the lever. The replacement bus will be along shortly.
 - **Road tunnels.** Where the real ones are, with ramps, lamps and a traffic jam. The helicopter loses you in there. So does the radio. The patrol cars don't.
 - **Overhead wires.** On real masts, along the real lines. The first car has a pantograph. Someone will notice.
-- **The underground.** The actual tunnels and stations, down actual stairs. Tiles, benches, people staring at phones. The trains stop now. You can ride them. The police still don't follow you down.
+- **The underground.** The actual tunnels and stations, down actual stairs. Tiles, benches, escalators that work, people staring at phones. The trains stop now. You can ride them. The police still don't follow you down.
 - **Sewers.** For towns without tunnels. Sorry.
 
 #### Weapons and damage
@@ -188,6 +197,8 @@ Sorted, because the old list wasn't.
 - **Roadblocks and a helicopter.** From heat four. With a searchlight. And, at five, a rifle.
 - **Speed cameras.** At the real spots. With the real speed limits. You wanted realism.
 - **Surveillance cameras.** They saw that. They can also be shot, which they see too.
+- **Car washes.** Fifteen dollars, six seconds, one star less. Not while they're watching.
+- **Sheds and tents.** Garden plots and campsites. Get in, stay quiet, hope the officer doesn't like gardening.
 - **Witnesses.** Pedestrians call it in, film it, or hit back. Nobody saw it? Didn't happen.
 - **Or join them.** Walk into a station and sign up. Five ranks, from Cadet to Commissioner. Traffic stops at the window, with excuses. Stolen cars, foot chases, armed calls. Three complaints and you are suspended. Three is generous.
 - **Real stations and hospitals.** That's where you wake up after "Busted" and "Wasted".
@@ -195,6 +206,7 @@ Sorted, because the old list wasn't.
 #### Crime
 
 - **Shop robberies.** Walk up with a gun. The money comes slowly, the police don't. One owner in four has a gun as well.
+- **Jewellers.** The till is the boring part. The showcases are glass, a bat is a bat, and what lay inside goes into your pockets. Then somebody has to buy it, and every trader pays something else.
 - **Banks, in stages.** Look around, find a crew, a car, a way in and a way out. The way out is the part people forget.
 - **Armoured vans.** They drive around with money. You see where this is going.
 - **Goods.** Buy cheap in one district, sell in another. Prices change daily. It's an MBA, but honest.
@@ -211,6 +223,7 @@ Sorted, because the old list wasn't.
 
 #### Factions and story
 
+- **Musterstadt.** A tutorial town, on the title screen, no download. One square kilometre with a square, an underground, a motorway ring, factories, a harbour, a lake and three jewellers in one street. Rosa has five extra jobs there, one for each thing you would otherwise find out by accident. No such place exists, which is why the underground is on time.
 - **Rosa's lessons.** Five small jobs for the first ten minutes. A tutorial, but she pays, and nobody says "press X to look at the sky".
 - **Three acts, 19 missions, two endings.** [More below](#the-story).
 - **Standing.** Five factions remember what you did. It decides who still calls.
@@ -341,7 +354,7 @@ Could be the map, could be the game. [Open an issue](https://github.com/p-schulz
 we'll find out whose fault it is.
 
 **Can I help?**
-Yes. Start with [building and testing](docs/building.md) and [where things stand](docs/progress.md). The [devlog](docs/devlog.md) shows how it looked before, if you need encouragement.
+Yes. One script, `tools/build.py`, builds everything on your own computer, see [building and testing](docs/building.md). Then look at [where things stand](docs/progress.md). The [devlog](docs/devlog.md) shows how it looked before, if you need encouragement.
 
 ## Credits
 

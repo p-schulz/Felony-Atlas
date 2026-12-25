@@ -6,7 +6,9 @@ godot/export/
 godot/bin/*.a
 godot/bin/*.exp
 godot/bin/*.lib
+godot/bin/libosmcore.android.*
 # Native build
+.toolchain/
 godot/core/build/
 godot-cpp/
 .sconsign.dblite

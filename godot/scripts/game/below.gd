@@ -12,6 +12,7 @@ const LINK := 90.0                 # m from an entrance to a tunnel
 const LOOT := 9
 const TRAIN_V := 13.0
 const AHEAD := 130.0
+const BIT := 1.5                   # ms per frame for putting up the stations
 
 var doors: Array[Dictionary] = []  # { x, y, h: on the surface; bx, by: below; name, yaw }
 var sewer := false
@@ -38,7 +39,8 @@ var _last: Dictionary = {}
 # The underground as mapped, see world/metro.gd: with stations, and trains that stop there.
 var metro: Metro = null
 var _task := -1
-var _stood := false
+var _stood := false               # all of it is there
+var _begun := false
 var _lights := Rooms.Lights.new()
 var _dark := ColorRect.new()
 var _v := 0.0                      # of the train
@@ -58,7 +60,7 @@ func clear() -> void:
 	doors.clear(); lines.clear(); _rails.clear(); _segs = PackedFloat64Array(); _starts = PackedFloat64Array(); _built = false; sewer = false
 	_train.clear(); _next = 12.0; _bags.clear(); _took.clear(); _day = 0; _last = {}
 	if _task >= 0: WorkerThreadPool.wait_for_task_completion(_task); _task = -1
-	metro = null; _stood = false; _home(); _dark.color.a = 0.0; _halt = 0.0; _stops.clear()
+	metro = null; _stood = false; _begun = false; _home(); _dark.color.a = 0.0; _halt = 0.0; _stops.clear()
 	for r: Node in [_root, _signs]: for c in r.get_children(): c.queue_free()
 	_show(false)
 func capture() -> Dictionary: return { "day": _day, "took": _took.keys() }
@@ -175,16 +177,20 @@ func _foot(at: Vector2) -> Vector3:
 	if not is_nan(s.z) and Game.map.nav_free(s.x, s.y) and not Game.map.blocked(s.x, s.y, s.z, 1.9, 0.8, 0.9): return s
 	var q := Game.atlas.door(at.x, at.y)
 	return Vector3.INF if q.is_empty() or Vector2(q.x, q.y).distance_to(at) > 30.0 else Vector3(q.x, q.y, q.h)
-## The first time somebody goes down.
-func _build() -> void:
+## Stations are put up a little per frame, from the first minute on; at once when somebody goes down before that.
+func _build(ms := INF) -> void:
 	if metro:
 		if _stood: return
-		if _task >= 0: WorkerThreadPool.wait_for_task_completion(_task); _task = -1
+		if not _begun:
+			_begun = true
+			if _task >= 0: WorkerThreadPool.wait_for_task_completion(_task); _task = -1
+			metro.plan.rooms.give(Game.map, 1)
+			_mat = Rooms.material()
+			_mat.set_shader_parameter("lamp", Vector3(0.95, 1.08, 0.98)); _mat.set_shader_parameter("dim", Vector3(0.05, 0.06, 0.06))
+			if ms < INF: return
+		if not metro.plan.stand(_root, _mat, ms): return
 		_stood = true
-		metro.plan.rooms.give(Game.map, 1)
-		_mat = Rooms.material()
-		_mat.set_shader_parameter("lamp", Vector3(0.95, 1.08, 0.98)); _mat.set_shader_parameter("dim", Vector3(0.05, 0.06, 0.06))
-		metro.plan.stand(_root, _mat)
+		for e: Array in metro.escalators: _root.add_child(Escalator.new(e, _mat))
 		var font: Font = load("res://assets/fonts/signs/oswald.woff2")
 		for s in metro.stations: for g: Array in s.get("signs", []): for side: int in [1, -1]:
 			var l := Label3D.new()
@@ -340,7 +346,7 @@ func update(dt: float) -> void:
 	if _dark.color.a > 0.0: _dark.color.a = maxf(0.0, _dark.color.a - dt * 2.4)
 	var down := on() and not Game.indoors.on()
 	if down != _hidden: _show(down)
-	if metro and not _stood and _task >= 0 and WorkerThreadPool.is_task_completed(_task): _build()
+	if metro and not _stood and (_begun or _task >= 0 and WorkerThreadPool.is_task_completed(_task)): _build(BIT)
 	if not down:
 		_train.clear()
 		if not _guests.is_empty(): _home()
@@ -348,6 +354,7 @@ func update(dt: float) -> void:
 		return
 	for i: int in _bags.keys(): if _bags[i] not in Game.vans.bags: _took[i] = true; _bags.erase(i)
 	_hit -= dt
+	if metro: for o: Node in _root.get_children(): if o is Escalator and o.visible: o.step(dt)
 	if metro: _storeys(); _lights.step(dt, metro.plan.lamps, Color(0.86, 1.0, 0.9)); _people(dt); _line(dt); return
 	if _train.is_empty():
 		_next -= dt
@@ -536,6 +543,7 @@ func _board() -> bool:
 	if c == null: return false
 	if _stops.filter(func(s: float) -> bool: return s > _s + 1.0).is_empty(): Bus.note.emit("End of the line."); return true
 	p.enter(c); p.rides = -1; _halt = minf(_halt, 2.5)
+	Game.feats.note("metro")
 	Bus.note.emit("On board. Get off at any station.")
 	return true
 ## To the nearest platform.

@@ -38,10 +38,14 @@ static func material() -> ShaderMaterial:
 ## A piece of furniture as one mesh. x: away from the wall, y: along it.
 static func mesh_of(name: String) -> ArrayMesh:
 	open()
-	if _meshes.has(name): return _meshes[name]
+	if not _meshes.has(name): _meshes[name] = mesh_from(data.props[name].parts)
+	return _meshes[name]
+## parts: [x, y, z of the underside, size x, y, z, look, tint, round]
+static func mesh_from(parts: Array) -> ArrayMesh:
+	open()
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for q: Array in data.props[name].parts:
+	for q: Array in parts:
 		var size := Vector3(q[3], q[5], q[4])
 		var at := Vector3(q[0], q[2] + q[5] / 2.0, -q[1])
 		var m: PrimitiveMesh
@@ -60,8 +64,7 @@ static func mesh_of(name: String) -> ArrayMesh:
 			st.set_color(tint); st.set_normal(n); st.set_uv2(Vector2(1, 0))
 			st.set_uv(Vector2(v.x, v.z) if absf(n.y) > 0.5 else Vector2(v.z if absf(n.x) > 0.5 else v.x, v.y + at.y))
 			st.add_vertex(at + v)
-	_meshes[name] = st.commit()
-	return _meshes[name]
+	return st.commit()
 
 ## What it takes up: [away from the wall, along it].
 static var _reach := {}
@@ -226,44 +229,61 @@ class Plan:
 	# ---------- building ----------
 	var rooms: OsmRooms
 	var parts: Array
-	## May run on any thread.
+	var _sets: Array[Dictionary] = []  # furniture of one kind in one place, ready to be shown
+	var _shown := 0
+	## May run on any thread, and does all that can be done there.
 	func work() -> void:
 		rooms = OsmRooms.new()
 		parts = rooms.build(slabs, lamps)
 		rooms.add_boxes(solid)
-	## In the game's own. The nodes carry "low": the lowest floor a piece belongs to.
-	func stand(root: Node3D, mat: ShaderMaterial) -> void:
-		for p: Dictionary in parts:
-			var m := ArrayMesh.new()
-			m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, p.arrays)
-			var o := MeshInstance3D.new()
-			o.mesh = m; o.material_override = mat; o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			o.set_meta("storey", p.storey)
-			root.add_child(o)
-		parts = []
+		_sets.clear(); _shown = 0
 		for name: String in props:
+			var solid_ := bool(Rooms.data.props[name].has("solid"))
+			var scale := size if solid_ or unit != 1.0 else 1.0
 			var cells := {}
 			for q: Array in props[name]:
 				var k := Vector3i(floori(q[0].x / PIECE), floori(q[0].y / PIECE), roundi(q[0].z))
 				if not cells.has(k): cells[k] = []
 				cells[k].append(q)
 			for k: Vector3i in cells:
-				var mm := MultiMesh.new()
-				mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; mm.use_custom_data = true; mm.mesh = Rooms.mesh_of(name)
-				mm.instance_count = cells[k].size()
+				var buf := PackedFloat32Array()
 				var low := INF
-				for i in cells[k].size():
-					var q: Array = cells[k][i]
+				for q: Array in cells[k]:
 					var at: Vector3 = q[0]
 					var under := rooms.floor_at(at.x, at.y, at.z, 0.1); low = minf(low, at.z if is_nan(under) else under)
-					mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, q[1]).scaled(Vector3.ONE * (size if Rooms.data.props[name].has("solid") or unit != 1.0 else 1.0)), World.to_godot(at.x, at.y, at.z)))
-					mm.set_instance_color(i, Color.WHITE)
-					mm.set_instance_custom_data(i, Color(maxf(0.02, rooms.light(lamps, at.x, at.y, at.z + 0.6)), q[2].r, q[2].g, q[2].b))
-				var o := MultiMeshInstance3D.new()
-				o.multimesh = mm; o.material_override = mat
-				o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if Rooms.data.props[name].has("solid") else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-				o.set_meta("low", low)
-				root.add_child(o)
+					var b := Basis(Vector3.UP, q[1]).scaled(Vector3.ONE * scale)
+					var o := World.to_godot(at.x, at.y, at.z)
+					# As a MultiMesh keeps it: three rows of the transform, the colour, the custom data.
+					buf.append_array([b.x.x, b.y.x, b.z.x, o.x, b.x.y, b.y.y, b.z.y, o.y, b.x.z, b.y.z, b.z.z, o.z, 1.0, 1.0, 1.0, 1.0,
+						maxf(0.02, rooms.light(lamps, at.x, at.y, at.z + 0.6)), q[2].r, q[2].g, q[2].b])
+				_sets.append({ "name": name, "n": cells[k].size(), "buffer": buf, "low": low, "solid": solid_ })
+	## In the game's own. The nodes carry "low": the lowest floor a piece belongs to. ms: how long it may take;
+	## true when all of it stands, else it wants to be called again.
+	func stand(root: Node3D, mat: ShaderMaterial, ms := INF) -> bool:
+		var t := Time.get_ticks_usec()
+		while _shown < parts.size() + _sets.size():
+			if (Time.get_ticks_usec() - t) / 1000.0 > ms: return false
+			if _shown < parts.size(): root.add_child(_part(parts[_shown], mat))
+			else: root.add_child(_group(_sets[_shown - parts.size()], mat))
+			_shown += 1
+		parts = []; _sets = []; _shown = 0
+		return true
+	func _part(p: Dictionary, mat: ShaderMaterial) -> MeshInstance3D:
+		var m := ArrayMesh.new()
+		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, p.arrays)
+		var o := MeshInstance3D.new()
+		o.mesh = m; o.material_override = mat; o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		o.set_meta("storey", p.storey)
+		return o
+	func _group(q: Dictionary, mat: ShaderMaterial) -> MultiMeshInstance3D:
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; mm.use_custom_data = true; mm.mesh = Rooms.mesh_of(q.name)
+		mm.instance_count = q.n; mm.buffer = q.buffer
+		var o := MultiMeshInstance3D.new()
+		o.multimesh = mm; o.material_override = mat
+		o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if q.solid else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		o.set_meta("low", q.low)
+		return o
 
 ## The lamps next to the player as lights of the engine.
 class Lights extends Node3D:

@@ -65,9 +65,24 @@ void CarBody::_bind_methods() {
 	ClassDB::bind_static_method("CarBody", D_METHOD("push_apart", "x", "y", "yaw", "length", "width", "other"), &CarBody::push_apart);
 }
 
-void PedBody::go_limp(const Vector3 &v, const Vector3 &push, double hit_h) {
-	rag = std::make_unique<Ragdoll>(*p, get_ox(), get_oy(), V3{ v.x, v.y, v.z }, V3{ push.x, push.y, push.z }, hit_h);
+void PedBody::go_limp(const Vector3 &v, const Vector3 &push, double hit_h, double feet) {
+	rag = std::make_unique<Ragdoll>(*p, get_ox(), get_oy(), V3{ v.x, v.y, v.z }, V3{ push.x, push.y, push.z }, hit_h, feet);
 }
+int PedBody::step_reel(double dt, const Ref<OsmMap> &map, const TypedArray<CarBody> &cars) {
+	if (!rag || map.is_null()) return 1;
+	std::vector<const Body *> list;
+	for (int64_t i = 0; i < cars.size(); i++) { const Ref<CarBody> c = cars[i]; if (c.is_valid()) list.push_back(c->b); }
+	rag->step(dt, map->d.grid, list);
+	V3 at = rag->stands();
+	if (!rag->up && !rag->rising) at.z -= 0.12 * p->size;
+	// Someone of the traffic keeps their place in it and stands beside it.
+	if (sim) { sim->ox = at.x - sim->x; sim->oy = at.y - sim->y; sim->hold = 0.25; }
+	else place(at.x, at.y, at.z, rag->rising ? rag->facing : p->yaw);
+	if (rag->rising ? !rag->risen() : !rag->up || !rag->steady()) return rag->rising ? 3 : rag->up ? 0 : 2;
+	rag.reset();
+	return 1;
+}
+bool PedBody::rise(const Ref<OsmMap> &map) { return rag && map.is_valid() && rag->rise(sim ? p->yaw : NAN, map->d.grid); }
 bool PedBody::step_limp(double dt, const Ref<OsmMap> &map, const TypedArray<CarBody> &cars) {
 	if (!rag || map.is_null()) return false;
 	std::vector<const Body *> list;
@@ -77,10 +92,31 @@ bool PedBody::step_limp(double dt, const Ref<OsmMap> &map, const TypedArray<CarB
 	p->x = p->px = c.x; p->y = p->py = c.y; p->h = p->ph = c.z - 0.1;
 	return moving;
 }
+PackedVector3Array PedBody::bones() const {
+	PackedVector3Array a;
+	if (!rag) return a;
+	auto add = [&](const V3 &v) { a.push_back(Vector3(real_t(v.x), real_t(v.y), real_t(v.z))); };
+	for (const V3 &v : rag->at) add(v);
+	if (rag->up) { V3 w = rag->weight(), s = rag->stops(); s.z = rag->stands().z; add(w); add(s); add(rag->foot(0)); add(rag->foot(1)); }
+	return a;
+}
+void PedBody::tune(const Dictionary &o) {
+	Tuning t;
+	t.gravity = o.get("gravity", 1.0); t.muscle = o.get("muscle", 1.0); t.balance = o.get("balance", 1.0); t.joints = o.get("joints", true); t.weight = o.get("weight", true);
+	Ragdoll::tune = t;
+}
 void PedBody::_bind_methods() {
+	ClassDB::bind_method(D_METHOD("pull", "joint", "to"), &PedBody::pull);
+	ClassDB::bind_method(D_METHOD("bones"), &PedBody::bones);
+	ClassDB::bind_static_method("PedBody", D_METHOD("tune", "options"), &PedBody::tune);
 	OC_BIND(PedBody, INT, ride)
 	ClassDB::bind_method(D_METHOD("going"), &PedBody::going);
-	ClassDB::bind_method(D_METHOD("go_limp", "velocity", "push", "height"), &PedBody::go_limp);
+	ClassDB::bind_method(D_METHOD("go_limp", "velocity", "push", "height", "feet"), &PedBody::go_limp, DEFVAL(0.0));
+	ClassDB::bind_method(D_METHOD("hit", "push", "height", "feet"), &PedBody::hit, DEFVAL(0.0));
+	ClassDB::bind_method(D_METHOD("step_reel", "dt", "map", "cars"), &PedBody::step_reel);
+	ClassDB::bind_method(D_METHOD("take", "from"), &PedBody::take);
+	ClassDB::bind_method(D_METHOD("rise", "map"), &PedBody::rise);
+	ClassDB::bind_method(D_METHOD("on_feet"), &PedBody::on_feet);
 	ClassDB::bind_method(D_METHOD("step_limp", "dt", "map", "cars"), &PedBody::step_limp);
 	ClassDB::bind_method(D_METHOD("shove", "velocity", "x", "y", "h", "r"), &PedBody::shove);
 	ClassDB::bind_method(D_METHOD("is_limp"), &PedBody::is_limp);

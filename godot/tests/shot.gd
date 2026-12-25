@@ -36,7 +36,7 @@ func _ready() -> void:
 	var t0 := Time.get_ticks_msec()
 	await main.world.load_map(MapPackage.find(a.get("map", "test-town")))
 	var t1 := Time.get_ticks_msec()
-	main.start({ "seed": 7 })
+	main.start({ "seed": 7, "sandbox": a.has("sandbox") })
 	main.menu.visible = false
 	var t2 := Time.get_ticks_msec()
 	main.set_process(false)
@@ -84,6 +84,16 @@ func _ready() -> void:
 		if a.swim == "car": Game.player.enter(Game.new_car("car", q.x - cos(q.z) * 9.0, q.y - sin(q.z) * 9.0, 0.0, q.z, 0xb3202a, -90)); Game.player.vx = cos(q.z) * 14.0; Game.player.vy = sin(q.z) * 14.0; Game.player.yaw = q.z
 	# scene=taxi | medic | police | fire: at that work; block: a roadblock ahead; ramp: over one;
 	# package, skull: next to one; rob, turf: see there.
+	if a.has("sandbox"):         # what happens to the dummies: sandbox=shove|car|blast|drop|grab after=<s> speed=<of it> bones
+		var w := Game.sandbox
+		w.tool = a.sandbox; w.v.bones = a.has("bones"); w.v.again = 0
+		if a.has("speed"): w.v[a.sandbox] = float(a.speed)
+		main.hud.dialog.clear()
+		if a.sandbox == "shove": for i in w.dummies.size(): w.shove(w.dummies[i], Vector2.from_angle(i * 2.4), w.v.shove)
+		Game.classic.aim = Vector2(-22.0, 9.5)
+		for i in int(float(a.get("after", "0.5")) * 60.0):
+			if a.sandbox == "grab" or i == 0 and a.sandbox != "shove": w.fire()
+			main.advance(1.0 / 60.0, Intent.new()); Game.classic.aim = Vector2(-22.0, 9.5)
 	var stage: String = a.get("scene", "")
 	var p := Game.player
 	if stage in ["taxi", "medic", "police", "fire"]:
@@ -183,6 +193,12 @@ func _ready() -> void:
 			var c := Game.magic.sleigh
 			if p.car != c: Game.parked.erase(c); p.enter(c)
 			p.h += float(a.get("up", 14)); p.aloft = true; p.spool = 1.0
+	# scene=wash: in the first car wash; hide: at a shed.
+	if stage == "wash":
+		var q: Dictionary = Game.places.nearest("wash")
+		var c := Game.new_car("car", q.x, q.y, q.h, q.yaw, 0x2a4fb0, -9000)
+		p.enter(c); Game.classic.heat = 1.5; Game.classic.seen = 50.0
+		Game.town.bath = { "q": q, "car": c, "t": 0.0 }
 	if stage == "below":
 		Game.below.dive()
 		var q: Dictionary = Game.below._last
@@ -198,6 +214,12 @@ func _ready() -> void:
 		var r: Rooms.Room = st.room if a.has("up") else st.platforms[0].room
 		var q := r.point(float(a.get("l", 0)) * r.long / 2.0, float(a.get("w", 0.3)) * r.wide / 2.0)
 		p.stand(q.x, q.y, r.z, r.yaw)
+		# esc=0.4: that far down the first escalator, on the lane that goes up.
+		if a.has("esc"):
+			var e: Array = m.escalators[0]
+			var c: Vector3 = (e[0] as Vector3).lerp(e[1], float(a.esc))
+			var side := Vector2(e[1].x - e[0].x, e[1].y - e[0].y).normalized().orthogonal() * -0.6
+			p.stand(c.x + side.x, c.y + side.y, c.z, 0.0)
 		if a.has("train"):
 			Game.below._start(); Game.below._s = Game.below._stops[0] - 0.02 if Game.below._stops else 0.0; Game.below._v = 0.1
 		var most := 0
@@ -253,6 +275,7 @@ func _ready() -> void:
 		if a.has("guards"): Game.indoors.goal = { "id": fake.id, "guards": int(a.guards), "faction": "nightshift", "guns": ["pistol"] }
 		var tb := Time.get_ticks_msec()
 		print("frame inside ", Game.indoors.enter(fake), " ", Time.get_ticks_msec() - tb, " ms, rooms ", Game.indoors.house.rooms.size(), " doors ", Game.indoors.house.links.size(), " props ", Game.indoors.house.plan.props.keys())
+		if a.has("broken"): for w: Marks.Ware in Game.marks.cases.slice(0, 3): Game.marks.strike(w, 99.0)
 		if a.has("mid"): var q := Game.indoors.house.spot(int(a.mid)); p.stand(q.x, q.y, House.DEPTH, 0.0)
 	if stage == "houses":        # can every room be reached
 		Rooms.open()
@@ -343,6 +366,12 @@ func _ready() -> void:
 		if stage == "fire": Game.duty.hose()
 		main.advance(1.0 / 30.0, keys)
 		step += (Time.get_ticks_usec() - b) / 1000.0
+	# wait=metres: until a train comes along that near.
+	if a.has("wait"):
+		for i in 5400:
+			var some: Array = Game.traffic.rail_near(Game.player.x, Game.player.y, float(a.wait))
+			if some.any(func(c: CarBody) -> bool: return c.type != "tram" and c.v > 2.0): print("frame train after ", i / 30, " s, v ", some[0].v, " shut ", Game.traffic.crossings_shut(), Game.crossings._gates.map(func(g: Dictionary) -> Array: return [g.nodes, g.shut, g.a, g.broken])); break
+			main.advance(1.0 / 30.0, keys)
 	# The tiles come in their own time, not in that of the game.
 	var due := Time.get_ticks_msec() + 9000
 	while not Game.below.on() and Time.get_ticks_msec() < due:
@@ -458,7 +487,7 @@ static func _corners(m: Mesh) -> int: return m.surface_get_array_index_len(0) if
 ## What weighs most: triangles (thousands, without shadows) of what TrafficView draws.
 func _groups() -> String:
 	var l: Array[Array] = []
-	for o: Node in TrafficView.one.get_children(): if o is MultiMeshInstance3D and not o.name.begins_with("cast_"):
+	for o: Node in TrafficView.one.get_children(): if o is MultiMeshInstance3D and not o.name.begins_with("cast_") and not o.name.begins_with("shade_"):
 		var mm: MultiMesh = o.multimesh
 		var n := maxi(0, mm.visible_instance_count) if mm.instance_count else 0
 		if n: l.append([n * _corners(mm.mesh) / 3000.0, "%s %d x %d" % [o.name, n, _corners(mm.mesh) / 3]])

@@ -333,7 +333,7 @@ void RailSim::step(double dt, const std::vector<Obstacle> &road) {
 		const double end_at = line.has_end && (line.held || !border_ahead(T)) ? line.end - 0.5 : INF;
 		double dist = INF; T.why = "free";
 		auto lim = [&](double d, const char *w) { if (d < dist) { dist = d; T.why = w; } };
-		lim(hit_train - 6, "train ahead"); lim(hit_road - 3, "road traffic on the track");
+		lim(hit_train - 6, "train ahead"); if (T.cls == "tram") lim(hit_road - 3, "road traffic on the track");      // a train takes far too long to stop, so it does not try
 		lim(stop ? stop->at : INF, "stop"); lim(end_at, line.held ? "single track occupied" : "end of the line");
 		// Speed: the most that still stops in time.
 		const double vT = std::min(K.vmax, std::sqrt(2 * K.b * std::max(0.0, dist)));
@@ -468,7 +468,9 @@ void RailSim::update_gates() {
 		if (shut && !closed.count(X.node)) metrics.crossing_closures++;
 		if (shut) {
 			closed.insert(X.node);
-			Obstacle o; o.x = X.x; o.y = X.y; o.h = X.h - 0.6; o.yaw = X.yaw; o.L = 10; o.W = 4.5; o.gate = true;
+			Obstacle o; o.x = X.x; o.y = X.y; o.h = X.h - 0.6; o.yaw = X.yaw; o.L = 10; o.gate = true;
+			o.W = 4.5;
+			for (int l : R.adj[X.node]) if (R.links[l].cls != "tram") o.W = 9.6;          // the barriers stand there (gen/sites.cpp)
 			obstacles.push_back(o);
 		} else closed.erase(X.node);
 	}

@@ -1,7 +1,8 @@
 # Builds osmcore for every platform, runs the tests, exports the game. A tag v* also makes a
 # release of everything; tags
 # android-v*, linux-v* and windows-v* make a release for that platform alone. On main the number in VERSION does
-# it: as long as it lacks one of these tags, the build makes tag and release itself.
+# it: as long as it lacks one of these tags, the build makes tag and release itself. A tag that has its release
+# already comes from tools/build.py release --publish: nothing to do. That script reads the versions below.
 name: build
 on:
   push: { branches: ['**'], tags: ['v*', 'android-v*', 'linux-v*', 'windows-v*'] }
@@ -13,12 +14,14 @@ env:
   GODOT: 4.8-stable
   GODOT_CPP: 7d69bf214ce5f4bd2a75ce9047f606bdd536e679
   NDK: 29.0.14206865
+  SCONS: 4.9.1
+  ZIG: 0.14.1
 
 jobs:
   # What this run is to release: v is the number, android, linux and windows the tags; empty: nothing.
   version:
     runs-on: ubuntu-24.04
-    outputs: { v: '${{ steps.v.outputs.v }}', android: '${{ steps.v.outputs.android }}', linux: '${{ steps.v.outputs.linux }}', windows: '${{ steps.v.outputs.windows }}' }
+    outputs: { v: '${{ steps.v.outputs.v }}', android: '${{ steps.v.outputs.android }}', linux: '${{ steps.v.outputs.linux }}', windows: '${{ steps.v.outputs.windows }}', done: '${{ steps.v.outputs.done }}' }
     steps:
       - uses: actions/checkout@v4
       - id: v
@@ -26,7 +29,9 @@ jobs:
         run: |
           v="$(cat VERSION)"; android=; linux=; windows=; due=
           case "$GITHUB_REF" in
-            refs/tags/*) v="${GITHUB_REF_NAME##*v}"; due=1
+            refs/tags/*)
+              if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then echo done=true >> "$GITHUB_OUTPUT"; echo "::notice::released already"; exit 0; fi
+              v="${GITHUB_REF_NAME##*v}"; due=1
               case "$GITHUB_REF_NAME" in android-v*) android="$GITHUB_REF_NAME" ;; linux-v*) linux="$GITHUB_REF_NAME" ;; windows-v*) windows="$GITHUB_REF_NAME" ;; esac ;;
           esac
           [[ "$v" =~ ^[0-9]+\.[0-9]{1,2}\.[0-9]{1,2}$ ]] || { echo "::error::a version looks like 1.2.3, in VERSION and at the end of a tag"; exit 1; }
@@ -39,12 +44,14 @@ jobs:
           { echo "v=${due:+$v}"; echo "android=$android"; echo "linux=$linux"; echo "windows=$windows"; } | tee -a "$GITHUB_OUTPUT"
 
   core:
+    needs: version
+    if: needs.version.outputs.done != 'true'
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { name: linux, os: ubuntu-22.04, args: platform=linux, targets: template_debug template_release }
-          - { name: windows, os: ubuntu-24.04, args: platform=windows use_mingw=yes, targets: template_debug template_release }
+          - { name: linux, os: ubuntu-22.04, args: platform=linux, zig: true, targets: template_debug template_release }
+          - { name: windows, os: ubuntu-24.04, args: platform=windows use_mingw=yes, zig: true, targets: template_debug template_release }
           - { name: android, os: ubuntu-24.04, args: platform=android arch=arm64, targets: template_debug template_release }
     runs-on: ${{ matrix.os }}
     steps:
@@ -53,15 +60,15 @@ jobs:
         with: { repository: godotengine/godot-cpp, ref: '${{ env.GODOT_CPP }}', path: godot-cpp }
       - uses: actions/setup-python@v5
         with: { python-version: '3.12' }
-      - run: pip install scons==4.9.1
-      - if: matrix.name == 'windows'
-        run: sudo apt-get update && sudo apt-get install -y g++-mingw-w64-x86-64-posix
+      - run: pip install scons==$SCONS ziglang==$ZIG
+      - if: matrix.zig
+        run: echo "MORE=zig=$(python -c 'import ziglang, os; print(os.path.join(os.path.dirname(ziglang.__file__), "zig"))')" >> "$GITHUB_ENV"
       - if: matrix.name == 'android'
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;$NDK" > /dev/null
           echo "MORE=ndk_version=$NDK" >> "$GITHUB_ENV"
       - uses: actions/cache@v4
-        with: { path: .scons_cache, key: 'scons-${{ matrix.name }}-${{ hashFiles(''godot/core/**'') }}', restore-keys: 'scons-${{ matrix.name }}-' }
+        with: { path: .scons_cache, key: 'scons-${{ matrix.name }}-${{ hashFiles(''godot/core/src/**'', ''godot/core/SConstruct'', ''godot/core/build_profile.json'') }}', restore-keys: 'scons-${{ matrix.name }}-' }
       - name: Build
         env: { SCONS_CACHE: '${{ github.workspace }}/.scons_cache' }
         working-directory: godot/core
@@ -185,6 +192,8 @@ jobs:
 
   # On its own: Mac runners can take long to come.
   macos:
+    needs: version
+    if: needs.version.outputs.done != 'true'
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
@@ -195,7 +204,7 @@ jobs:
       - name: Build
         working-directory: godot/core
         run: |
-          pip install scons==4.9.1
+          pip install scons==$SCONS
           for t in template_debug template_release; do scons platform=macos arch=universal target=$t godot_cpp="$GITHUB_WORKSPACE/godot-cpp" -j4; done
           rm -f ../bin/*.a
       - uses: actions/upload-artifact@v4

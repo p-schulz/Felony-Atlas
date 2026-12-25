@@ -265,6 +265,12 @@ func _show_tile(i: int) -> void:
 		if kind == "trees" and plants: o.visible = plants.visible
 		if kind == "things": o.visible = _far_to(i, Vector2(focus.x, -focus.z)) < Settings.object_reach()
 		_tiles.add_child(o); list.append(o)
+		if kind == "things":
+			# Its shadow comes from a second one, as the ink lines around the first would be drawn for every light.
+			var q: MeshInstance3D = o.duplicate()
+			q.name = "shade_%d_%d" % [t.i, t.j]; q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+			o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			_tiles.add_child(q); list.append(q)
 	_nodes[i] = list; _state[i] = HERE
 ## Brings the tiles around the view, nearest first, and lets go of the far ones. One comes in per frame.
 func _stream(dt: float) -> void:
@@ -625,6 +631,7 @@ func _line_tile(i: int) -> void:
 	var on := Materials.outline and _far_to(i, Vector2(focus.x, -focus.z)) < 140.0
 	var near := _far_to(i, Vector2(focus.x, -focus.z)) < Settings.object_reach()
 	for o: MeshInstance3D in _nodes[i]:
+		if o.name.begins_with("shade"): o.visible = near
 		if not o.name.begins_with("things"): continue
 		o.visible = near
 		if (o.material_overlay != null) != on: o.material_overlay = mats.city_line() if on else null

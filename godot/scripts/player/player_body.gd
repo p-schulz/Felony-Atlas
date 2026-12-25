@@ -382,7 +382,7 @@ func _drive(dt: float, keys: Intent, others: Array[CarBody]) -> void:
 			if not _hit(nx + p[0] * free, ny + p[1] * free, yaw, force): nx += p[0] * free; ny += p[1] * free
 			if got.x != 0.0 or got.y != 0.0: bump = 0.0
 			# Rammed: the player's vehicle takes its share.
-			if crash.drivers.get(o) == Game.player and rel < -3.0: Game.classic.damage(o, maxf(0.0, -rel - 4.0) * 5.6, "self")
+			if crash.drivers.get(o) == Game.player and rel < -3.0: Game.classic.bump(o, -rel, 0.8, "self")
 			continue
 		# A heavy vehicle shoves loose ones (parked, wrecks) out of its way.
 		if s.heavy and o.loose and not map.blocked(o.x - p[0], o.y - p[1], h):

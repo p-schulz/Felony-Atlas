@@ -74,7 +74,10 @@ func picture(name: String, inside: bool) -> Image:
 ## for the maps that came with the game).
 const GROUND := 5                  # counts up when what is in it changes
 func _ground_file() -> String: return path + ".ground" if not path.begins_with("res://") else "user://ground/%s.ground" % path.get_file()
-func _ground_key() -> PackedByteArray: return ("%d %s" % [GROUND, text("manifest.json").md5_text()]).to_utf8_buffer()
+## (The size too: a map baked anew may have the same manifest.)
+func _ground_key() -> PackedByteArray:
+	var f := FileAccess.open(path, FileAccess.READ)
+	return ("%d %s %d" % [GROUND, text("manifest.json").md5_text(), f.get_length() if f else 0]).to_utf8_buffer()
 func ground() -> MapPackage:                # null: not yet
 	var p := MapPackage.new()
 	p.path = _ground_file()

@@ -44,7 +44,7 @@ func build(mats: Materials, objects: Dictionary) -> void:
 	for m: Dictionary in objects.get("movers", []):
 		var o := MeshInstance3D.new()
 		var k: String = m.kind
-		o.mesh = _blades(m.r) if k == "turbine" else _dish(m.r) if k == "radar" else _sock(m.r)
+		o.mesh = _blades(m.r) if k == "turbine" else _dish(m.r) if k == "radar" else _brush(m.r) if k == "brush" else _sock(m.r)
 		o.material_override = mats.wet(Materials.shader("part", { "tint": Vector3.ONE, "rough": 0.5 }))
 		o.position = World.to_godot(m.x, m.y, m.h)
 		if k == "turbine": o.position += Vector3(cos(m.yaw), 0, -sin(m.yaw)) * (m.r * 0.05 + 2.0); o.rotation.y = m.yaw
@@ -73,12 +73,32 @@ func step(dt: float, night: float, light: Vector3) -> void:
 		var o: Node3D = m.o
 		match m.kind:
 			"turbine": o.basis = Basis(Vector3.UP, m.yaw) * Basis(Vector3.RIGHT, _t * 1.15 + m.at)
+			"brush": o.rotation.y = _t * 2.6 * (1.0 if m.at > 0 else -1.0)
 			"radar": o.rotation.y = -_t * 1.4 + m.at
 			"windsock":
 				var gust := 0.5 * sin(_t * 0.9 + m.at) + 0.3 * sin(_t * 2.3)
 				o.rotation = Vector3(0, -atan2(WIND.y, WIND.x) + 0.25 * gust, -0.35 + 0.16 * gust)
 
 # ---------- meshes ----------
+## An upright brush of a car wash: strips around a shaft, two colours.
+static func _brush(r: float) -> Mesh:
+	var s := _tool()
+	for i in 18:
+		var a := TAU * i / 18.0
+		var u := Vector3(cos(a), 0, sin(a))
+		var w := Vector3(-u.z, 0, u.x) * 0.075
+		for k in 3:
+			var c := Color(0.02, 0.09, 0.4) if (i + k) % 2 else Color(0.5, 0.03, 0.03)
+			var y0 := 0.1 + 0.8 * k
+			var q: Array[Vector3] = [u * 0.06 - w * 0.4, u * r * (0.92 + 0.08 * (i % 2)) - w, u * r * (0.92 + 0.08 * (i % 2)) + w, u * 0.06 + w * 0.4]
+			for side in 2:
+				var p0 := q[1 if side == 0 else 3]; var p1 := q[0 if side == 0 else 2]
+				var up := Vector3.UP * 0.8; var at := Vector3.UP * y0
+				for v: Vector3 in [p0 + at, p1 + at, p1 + at + up, p0 + at, p1 + at + up, p0 + at + up]: s.set_color(c); s.add_vertex(v)
+				if side == 0:
+					for v: Vector3 in [q[1] + at, q[1] + at + up, q[2] + at + up, q[1] + at, q[2] + at + up, q[2] + at]: s.set_color(c); s.add_vertex(v)
+	s.generate_normals()
+	return s.commit()
 static func _tool() -> SurfaceTool:
 	var s := SurfaceTool.new()
 	s.begin(Mesh.PRIMITIVE_TRIANGLES); s.set_smooth_group(-1)

@@ -27,6 +27,7 @@ struct LooseBody {
 	std::vector<V3> pts;                       // contact points in its own frame
 	double age = 0, still = 0, pin = 0, floor = 0;
 	bool rest = false, broke = false;
+	bool stacks = false, on = false;           // a box that others can lie on; lies on one
 	void axes(V3 (&a)[3]) const;
 	void set_yaw(double yaw);
 	void set_box(const V3 &half, double mass);
@@ -46,6 +47,7 @@ class LooseSim {
 public:
 	std::vector<LooseBody> bodies;
 	std::vector<Knocked> hits;                 // blows since the game last looked
+	std::vector<Ragdoll *> people;             // whoever may fall over something, for the next step
 
 	void step(double dt, WalkGrid &grid, std::vector<Pusher> &cars);
 	void blast(double x, double y, double h, double r, double speed);
@@ -55,6 +57,8 @@ private:
 	uint32_t seed = 12345;
 	void push(Pusher &c, LooseBody &b);
 	void tick(LooseBody &b, double dt, WalkGrid &grid);
+	void meet(LooseBody &a, LooseBody &b);
+	void trip(LooseBody &b, Ragdoll &r);
 };
 
 } // namespace osmcore

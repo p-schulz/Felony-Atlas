@@ -177,7 +177,7 @@ func _slide(m: Moving, dt: float, near: Array[CarBody]) -> void:
 		var hit := (m.v - before).length() * (1.0 + mass(c) / mass(o) if not o.rail else 1.0)
 		if hit > 3.0:
 			_bang(m, hit)
-			if not o.rail and not o.solid_only: Game.classic.damage(o, maxf(0.0, hit - 4.0) * 5.0, "impact")
+			if not o.rail and not o.solid_only: Game.classic.bump(o, hit, 0.7)
 	if boat: return
 	# The ground under the axles; over an edge it falls.
 	var a := Vector2.from_angle(c.yaw) * c.L * 0.3
@@ -196,4 +196,4 @@ func _bang(m: Moving, speed: float) -> void:
 	if speed < 2.5 or Game.now - m.hurt < 0.25: return
 	m.hurt = Game.now
 	Game.sound.play("crash_1" if speed < 7.0 else "crash_2", m.car.x, m.car.y, m.car.h, clampf(speed - 12.0, -9.0, 0.0))
-	Game.classic.damage(m.car, maxf(0.0, speed - 4.0) * 5.0, "impact")
+	Game.classic.bump(m.car, speed, 0.7)

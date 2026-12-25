@@ -37,9 +37,12 @@ var finds: Finds
 var cameras: Cameras
 var atlas: Atlas
 var ride := Ride.new()
+var town: Town                     # washes, hiding places, taxi ranks
+var crossings: Crossings          # barriers, and what trains do to cars
 var news := News.new()
 var animals: Animals
 var main: Node
+var sandbox: Sandbox
 var vans: Vans
 var sights: Sights
 var trailers: Trailers

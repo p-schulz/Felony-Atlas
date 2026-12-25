@@ -103,6 +103,7 @@ struct MapJob::Work {
 		if (m.street_objects >= 0) o.street_objects = m.street_objects > 0;
 		if (m.scenery >= 0) o.scenery = m.scenery > 0;
 		if (m.works >= 0) o.works = m.works > 0;
+		if (m.sites >= 0) o.sites = m.sites > 0;
 		if (m.road_boards >= 0) o.road_boards = m.road_boards > 0;
 		if (m.guard_rails >= 0) o.guard_rails = m.guard_rails > 0;
 		if (m.subways >= 0) o.subways = m.subways > 0;

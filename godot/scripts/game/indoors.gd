@@ -5,7 +5,7 @@ extends Node3D
 ## drawn. They lie under their own door, 46 m deep, so map, height and routes stay what they were.
 
 ## Which house belongs to a door; for some it depends on the sign.
-const HOUSES := { "food": "cafe", "medic": "pharmacy", "clothes": "boutique", "guns": "gunshop", "house": "flat", "firm": "bar", "bank": "bank", "station": "precinct", "clinic": "clinic", "office": "office", "depot": "depot" }
+const HOUSES := { "food": "cafe", "medic": "pharmacy", "clothes": "boutique", "jewel": "jeweller", "guns": "gunshop", "house": "flat", "firm": "bar", "bank": "bank", "station": "precinct", "clinic": "clinic", "office": "office", "depot": "depot" }
 const WORDS := { "MARKET": "market", "24/7": "market", "KIOSK": "market", "FRUIT": "market", "LIQUOR": "market", "LAUNDRY": "works", "GYM": "works" }
 const REACH := 1.5
 
@@ -22,6 +22,8 @@ var _folk: Array[Dictionary] = []  # { unit, room, path, wait, v, seat }
 var _loot: Node3D
 var _loot_at := Vector2.ZERO
 var _told := false
+var _rang := false                 # a jeweller's alarm
+var _grim := false                 # the one behind the counter has had enough
 
 func _ready() -> void: add_child(_root); add_child(_lights)
 func on() -> bool: return house != null
@@ -41,6 +43,8 @@ func enter(q: Dictionary) -> bool:
 	_mat.set_shader_parameter("lamp", _light(0.66))
 	house.plan.stand(_root, _mat)
 	_posts = house.posts()
+	_rang = false; _grim = false
+	if q.kind == "jewel": _cases()
 	_people(); _goal()
 	var at := house.point(1.0, 0.0)
 	p.stand(at.x, at.y, House.DEPTH, house.inward)
@@ -57,6 +61,8 @@ func leave() -> void:
 	if p.h < Below.EDGE: p.stand(door.x, door.y, door.h, float(door.yaw)); Game.below.blink(); Game.main.snap_camera(); Game.sound.play("door_shut", p.x, p.y, p.h + 1.0, -6.0, 0.8)
 	_close()
 func _close() -> void:
+	if _rang: Game.holdup.shut[door.id] = Game.now + Holdup.SHUT; Game.feats.note("robber")
+	_rang = false; Game.marks.clear_cases()
 	if Game.holdup.on(): Game.holdup._end()
 	for g in _folk: Game.classic.others.erase(g.unit)
 	for u: Classic.Unit in goal.get("foes", []): Game.classic.others.erase(u)
@@ -75,6 +81,43 @@ func _city(hidden: bool) -> void:
 func _light(by: float) -> Vector3: var c := Color(str(house.data.light)).srgb_to_linear(); return Vector3(c.r, c.g, c.b) * 1.05 * by
 ## Where the player counts as being for the save.
 func surface() -> Vector3: return Vector3(door.x, door.y, door.h)
+
+# ---------- a jeweller ----------
+## Glass cases along the walls and in the middle. Whoever breaks one has what lay in it.
+func _cases() -> void:
+	var r := house.rooms[0]
+	var k := house.k
+	var end := r.long / 2.0 - 3.0 * k
+	for side: float in [-1.0, 1.0, 0.0]:
+		if side == 0.0 and r.wide < 5.6 * k: continue
+		var u := -r.long / 2.0 + (2.0 if side else 2.6) * k
+		while u < end:
+			var at := r.point(u, side * (r.wide / 2.0 - 0.4 * k))
+			var yaw := r.yaw - side * PI / 2.0 if side else r.yaw + PI
+			Game.marks.put_case(Vector3(at.x, at.y, House.DEPTH), yaw, k)
+			var way := house.way
+			for i in way.region.size.x: for j in way.region.size.y:
+				var o := (way.get_point_position(Vector2i(i, j)) - at).rotated(-yaw)
+				if absf(o.x) < 0.55 * k and absf(o.y) < 0.95 * k: way.set_point_solid(Vector2i(i, j))
+			u += (1.9 if side else 2.2) * k
+## A case is empty now. The first one also wakes the police.
+func looted() -> void:
+	if not on(): return
+	alarm()
+	var c := Game.classic
+	c.heat = minf(maxf(c.heat, 2.2) + 0.2, 4.4)
+	var n := Game.goods.grab("gold", 1 + randi() % 2)
+	Bus.note.emit(Lang.t("Jewellery: %d. A trader takes it.") % Game.goods.have.gold.n if n else Lang.t("Your pockets are full. A vehicle nearby holds more."))
+	Game.sound.play("pickup", Game.player.x, Game.player.y, Game.player.h + 1.0, -6.0)
+	Game.feats.note("gold")
+	if _clerk and not _grim and Game.marks.cases.filter(func(w: Marks.Ware) -> bool: return w.hp <= 0.0).size() == 3:
+		_grim = true
+		if randf() < Game.holdup.luck: _clerk.side_of = "shop"; _clerk.gun = "pistol"; _clerk.hp = 2; _clerk.awake = true; _clerk.cool = 0.9; Bus.note.emit(Lang.t("Not today!"))
+func alarm() -> void:
+	if _rang or not on(): return
+	_rang = true
+	Game.classic.crime("robbery", door.x, door.y)
+	Bus.banner.emit(Lang.t("Robbery"), Lang.t("The alarm runs. Take what fits and leave"), "")
 
 # ---------- people ----------
 func _goal() -> void:
@@ -135,6 +178,7 @@ func _people() -> void:
 		if _desk.staff != Vector2.INF and door.kind != "house":
 			_clerk = _person(_desk.staff, float(_desk.yaw))
 			if _desk.desk: _clerk.officer.state = 3
+	if door.kind == "jewel" and not Game.places.is_open(door): Game.classic.others.erase(_clerk); _clerk = null; return
 	var jail: bool = goal.get("guards", 0) > 0 and wants(door)       # those who work here have gone home
 	if jail: return
 	for q in _posts:
@@ -157,7 +201,7 @@ func take(u: Classic.Unit) -> void: u.officer.aim = 0; _folk.append({ "unit": u,
 func _walk(dt: float) -> void:
 	var p := Game.player
 	var me := Vector2(p.x, p.y)
-	var fled: bool = Game.classic.fired < 0.4
+	var fled: bool = Game.classic.fired < 0.4 or _rang
 	for g in _folk.duplicate():
 		var u: Classic.Unit = g.unit
 		if u not in Game.classic.others: _folk.erase(g); continue
@@ -186,6 +230,7 @@ func _walk(dt: float) -> void:
 		o.place(o.x + cos(dir) * m, o.y + sin(dir) * m, House.DEPTH, lerp_angle(o.yaw, dir, minf(1.0, dt * 9.0)))
 	if _clerk:
 		if _clerk not in Game.classic.others: _clerk = null
+		elif _clerk.side_of != "civil": pass
 		elif not _desk.desk: var o := _clerk.officer; o.state = 1; o.place(o.x, o.y, o.h, lerp_angle(o.yaw, (me - Vector2(o.x, o.y)).angle() if me.distance_to(Vector2(o.x, o.y)) < 5.0 else float(_desk.yaw), minf(1.0, dt * 5.0)))
 
 # ---------- frame ----------
@@ -220,6 +265,7 @@ func update(dt: float) -> void:
 	if o.x < -0.08 and not Game.tumble.active and not Game.classic.frozen(): leave(); return
 	_lights.step(dt, house.plan.lamps, Color(str(house.data.light)), 0.95 if Game.world.lights.full else 1.35)
 	_walk(dt)
+	if _rang: Game.classic.seen = minf(Game.classic.seen, 5.0)
 	if _loot and Vector2(p.x, p.y).distance_to(_loot_at) < 1.1 * maxf(0.7, house.k):
 		goal.taken = true; _loot.queue_free(); _loot = null
 		Game.sound.play("pickup", p.x, p.y, p.h + 1.0, -4.0)
