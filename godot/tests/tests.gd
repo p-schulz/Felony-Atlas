@@ -2113,7 +2113,7 @@ func t_works() -> void:
 		var o: Dictionary = pack.json("objects.json")
 		DirAccess.remove_absolute(path)
 		if not on:
-			ok(rails.call(o) == 0 and o.boards.is_empty() and o.stacks.is_empty() and o.movers.is_empty(), "nothing of it when switched off")
+			ok(rails.call(o) == 0 and not o.has("boards") and not o.has("stacks") and not o.has("movers"), "nothing of it when switched off")
 			continue
 		ok(o.stacks.size() >= 3 and o.movers.size() >= 1 and o.work_lights.size() > 40, "smoke, turning parts, lamps", [o.stacks.size(), o.movers.size(), o.work_lights.size()])
 		var kinds: Array = o.boards.map(func(b: Dictionary) -> String: return b.text.get_slice("|", 0))

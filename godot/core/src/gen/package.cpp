@@ -181,11 +181,21 @@ std::string objects_json(const Gen &g, const std::vector<std::vector<float>> &po
 	for (const RoofPath &s : O.stairs) w.open('{').key("path").points(s.path).kn("top", s.top).close('}');
 	w.close(']').key("roof_links").open('[');
 	for (const RoofPath &s : O.roof_links) w.open('{').kt("kind", s.kind).key("path").points(s.path).close('}');
-	w.close(']').key("work_lights").floats(O.work_lights).key("stacks").floats(O.stacks).key("movers").open('[');
-	for (const Mover &m : O.movers) w.open('{').kt("kind", m.kind).kn("x", m.x).kn("y", m.y).kn("h", m.h).kn("yaw", m.yaw).kn("r", m.r).close('}');
-	w.close(']').key("boards").open('[');
-	for (const Board &b : O.boards) w.open('{').kn("x", b.x).kn("y", b.y).kn("h", b.h).kn("yaw", b.yaw).kn("w", b.w).kn("tall", b.tall).kt("text", b.text).close('}');
-	w.close(']').key("spots").open('{').key("military").nums(spots[0]).key("industrial").nums(spots[1]).key("lot").nums(spots[2]).key("open").nums(spots[3]);
+	w.close(']');
+	// Only where there are any: without them the file is that of the web edition, byte for byte.
+	if (!O.work_lights.empty()) w.key("work_lights").floats(O.work_lights);
+	if (!O.stacks.empty()) w.key("stacks").floats(O.stacks);
+	if (!O.movers.empty()) {
+		w.key("movers").open('[');
+		for (const Mover &m : O.movers) w.open('{').kt("kind", m.kind).kn("x", m.x).kn("y", m.y).kn("h", m.h).kn("yaw", m.yaw).kn("r", m.r).close('}');
+		w.close(']');
+	}
+	if (!O.boards.empty()) {
+		w.key("boards").open('[');
+		for (const Board &b : O.boards) w.open('{').kn("x", b.x).kn("y", b.y).kn("h", b.h).kn("yaw", b.yaw).kn("w", b.w).kn("tall", b.tall).kt("text", b.text).close('}');
+		w.close(']');
+	}
+	w.key("spots").open('{').key("military").nums(spots[0]).key("industrial").nums(spots[1]).key("lot").nums(spots[2]).key("open").nums(spots[3]);
 	return w.close('}').close('}').s;
 }
 std::string traffic_json(const Gen &g, const Traffic &T) {

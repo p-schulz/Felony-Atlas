@@ -45,6 +45,10 @@ now lays a curve through the points.
 <td width="100%"><img src="devlog/port.jpg" alt="The first day: curved roads, flat everything else. The portrait of the caller is a grey circle."><br><sub>The first day: curved roads, flat everything else. The portrait of the caller is a grey circle.</sub></td>
 </tr></table>
 
+<table><tr>
+<td width="100%"><img src="devlog/portraits.jpg" alt="Ten drawn portraits"><br><sub>A day later the callers had faces. One is a telephone.</sub></td>
+</tr></table>
+
 ## 2. People
 
 *22 to 25 December*
@@ -176,11 +180,11 @@ Flakes and drops used to be tied to the player, so in a fast car the weather cam
 
 *23 December*
 
-**First version:** a white flash and good intentions. The second one, a few minutes later, has a flash that ends, fire that turns into smoke, sparks and bits that land somewhere.
+**First version:** orange balls. No picture survives, which is for the best. The new particles are moved by the graphics card alone, so there can be many of them: flash, fire that turns into smoke, sparks, bits that land somewhere. The first attempt was mostly white and had to be talked down.
 
 <table><tr>
-<td width="50%"><img src="devlog/blast-1.jpg" alt="First version: overexposed."><br><sub>First version: overexposed.</sub></td>
-<td width="50%"><img src="devlog/blast-2.jpg" alt="After: a car, formerly."><br><sub>After: a car, formerly.</sub></td>
+<td width="50%"><img src="devlog/blast-1.jpg" alt="First attempt with the new particles: overexposed."><br><sub>First attempt with the new particles: overexposed.</sub></td>
+<td width="50%"><img src="devlog/blast-2.jpg" alt="A quarter of an hour later: a car, formerly."><br><sub>A quarter of an hour later: a car, formerly.</sub></td>
 </tr></table>
 
 ## 10. Roofs and stairs
@@ -215,7 +219,7 @@ Trees on pavement stand in planters. In the options they can have seasons.
 
 *23 December*
 
-Helicopters stand on flat roofs one can reach by stairs. The police have one too, with a searchlight. The first boats came an hour after that, and with them the discovery that
+Helicopters stand on flat roofs one can reach by stairs. The police have one too, with a searchlight. The first boats came half an hour after that, and with them the discovery that
 the player could drive a car into a lake without any consequences. There are consequences now, and an achievement.
 
 <table><tr>
@@ -273,7 +277,7 @@ Now houses are joined like solids: what is inside a neighbour goes. In one squar
 
 *24 December*
 
-Vehicles, people and small things got an ink line, streets and houses did not. It is found in the depth of the picture, so nothing needed a second mesh. The herringbone paving was accurate
+Vehicles, people and small things got an ink line, streets and houses did not. Everything with a line is drawn a second time, a little larger, black and inside out, so only the rim shows. The herringbone paving was accurate
 and far too busy, so the stones got larger.
 
 <table><tr>
