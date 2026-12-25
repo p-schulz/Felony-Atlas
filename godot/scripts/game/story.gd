@@ -15,6 +15,9 @@ const DO := { "enter": [], "leave": [], "speed": [], "marker": [], "arrive": [],
 const KEYS := { "{use}": ["E", "Enter", "Y"], "{fire}": ["the left mouse button", "Fire", "RT"], "{map}": ["M", "Map", "D-pad left"], "{work}": ["Caps Lock", "Work", "RB"], "{arms}": ["the middle mouse button", "Arms", "LB"],
 	"{walk}": ["W, A, S and D", "the left half of the screen", "the left stick"], "{run}": ["Shift", "the stick pushed all the way", "the stick pushed all the way"], "{jump}": ["Space", "Jump", "A"] }
 
+const PADS := { "{use}": JOY_BUTTON_Y, "{map}": JOY_BUTTON_DPAD_LEFT, "{work}": JOY_BUTTON_RIGHT_SHOULDER, "{arms}": JOY_BUTTON_LEFT_SHOULDER, "{jump}": JOY_BUTTON_A }
+const ACTIONS := { "{use}": ["use"], "{map}": ["map"], "{work}": ["duty"], "{arms}": ["weapon_next"], "{walk}": ["up", "left", "down", "right"], "{run}": ["run"], "{jump}": ["brake"] }
+
 static var data := {}
 var done := {}                     # missions and flags
 var rep := {}
@@ -134,9 +137,16 @@ func start(m: Dictionary, now := false) -> bool:
 func _fill(t: String, s: Dictionary) -> String:
 	var out := tr(t)
 	if "{at}" in out: out = out.replace("{at}", Game.jobs.on(s.x, s.y))
-	if "{" in out: for k: String in KEYS: out = out.replace(k, tr(KEYS[k][1 if Game.touch else 2 if Game.main and Game.main.pad.active else 0]))
+	if "{" in out: for k: String in KEYS: out = out.replace(k, _key(k))
 	if s.get("target"): out = Lang.vehicle(out, s.target.color, s.target.type)
 	return out
+## What a key is called here, and after the player changed it.
+static func _key(k: String) -> String:
+	if Game.touch: return Lang.t(KEYS[k][1])
+	if Game.main and Game.main.pad.active: return Keys.pad(PADS[k]) if PADS.has(k) else Lang.t(KEYS[k][2])
+	var a: Array = ACTIONS.get(k, [])
+	if not a.any(Keys.own): return Lang.t(KEYS[k][0])
+	return ", ".join(a.map(Keys.label))
 func _say(lines: Array, s: Dictionary, replace := false) -> void:
 	if lines: Bus.said.emit(lines.map(func(l: Array) -> Dictionary: return { "who": l[0], "text": _fill(l[1], s) }), replace)
 

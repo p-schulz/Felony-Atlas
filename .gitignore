@@ -21,3 +21,5 @@ build/
 *.jks
 __pycache__/
 godot/override.cfg
+server/config.json
+server/cache/

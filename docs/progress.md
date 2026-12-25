@@ -151,7 +151,7 @@ These were open. They are defaults, not verdicts; change them if you disagree.
 
 ## Beyond the original: contrast and colour
 
-- Options > Picture > Contrast and colour (page `look`), in a running game with the city visible above it. Contrast and saturation
+- Options > Graphics > Contrast and colour (page `look`), in a running game with the city visible above it. Contrast and saturation
   work on the finished picture (`tone()` in `shaders/screen.gdshader`), also with Glow off.
 - "Sun and shade" (`shade`) takes light from the sky and gives a little more to the sun, by day only. 100 is the original; the default
   is 170, because the colour grade by day adds haze and hid the shadows.
@@ -191,7 +191,7 @@ These were open. They are defaults, not verdicts; change them if you disagree.
   hash of each building in the vertex colour channel `CUSTOM0.a`: facade, wall colour, roof, lit rooms, shop windows where a shop sign hangs. Walls hold
   whole bays, so no window is cut at a corner. Ground blends a clean and a worn layer over the city. Maps did not change, old worlds get the new look.
   Desktop sheets are S3TC compressed: about 120 MB of graphics memory and as much on disk. Phones and browsers use half the size, uncompressed
-  (about 105 MB), without relief; Options > Picture > Textures switches. Not solved: parts of a building that stand inside another one keep their own look.
+  (about 105 MB), without relief; Options > Graphics > Textures switches. Not solved: parts of a building that stand inside another one keep their own look.
 
 ## Models, animations, paramedics, particles
 
@@ -431,7 +431,7 @@ The plan with the reasons is in [mechanics-plan.md](mechanics-plan.md); all of i
 - **Shop signs** (`shop_signs.gd`): a board over the windows with the name from OpenStreetMap, and a blade with a pictogram. 46 lines of business have their own
   fonts, colours and styles (board, light box, neon). The nearest 64 are lettered on one sheet; from 95 m on the pictogram has to do. A sign colours the light
   below it.
-- **Outlines** (Options > Picture, on by default): the object once more, slightly larger, black and inside out. Vehicles, people, animals, street furniture.
+- **Outlines** (Options > Graphics, on by default): the object once more, slightly larger, black and inside out. Vehicles, people, animals, street furniture.
   Not houses, roads or trees (`outline*.gdshader`). Costs about one more pass for what it draws.
 - Generator options `curbstones` and `adverts` (on in the game, off in the comparison with the web edition; `bake-map.mjs --curbs 0 --adverts 0`).
   **Maps from before get kerbstones, edging and posters only when they are generated again.** Everything else works at once.
@@ -487,7 +487,7 @@ The plan with the reasons is in [mechanics-plan.md](mechanics-plan.md); all of i
 
 ## The gritty look (look-plan.md, stages 1 to 8)
 
-Options > Picture > Style: Gritty is the new picture, Clean the one before. Reflections and soft corners have switches of their own.
+Options > Graphics > Style: Gritty is the new picture, Clean the one before. Reflections and soft corners have switches of their own.
 
 - **Light and grade:** nights are violet instead of black, lamps have a lower peak and a wider reach, days are dusty, sirens turn and leave a streak.
 - **Contact:** a pass of our own reads the depth and darkens corners and the feet of things, also under emission, which the engine's SSAO leaves alone.
@@ -547,16 +547,31 @@ It takes as long as it takes: no frame is dropped. The result is `build/trailer.
 - Dropped with 0.9.0, on request: export preset, library, CI job, publishing to Pages, the smoke test in Chromium and the code only a browser needed. Earlier sections still mention it.
 - The three.js prototype in `web/` stays. The parity checks compare against it, and `tools/bake-textures.mjs` uses its painters.
 
+## Map data of our own, invented shops, keys, sizes, lights, graphics
+
+- **Map server** (`server/map-server.mjs`, Node, no packages; set-up in `docs/map-server.md`): the game knows one address (`felony/map_server` in `project.godot`, or Options of the page NEW CITY).
+  The server asks Overpass and Nominatim, public or its own, and keeps the answers. With an address set, the game never asks the public servers itself; without one it does, as before.
+  The question lives in `server/queries/<n>.txt`; `t_maker` compares it with what the generator wants. Changed the query in C++? New file, new number in `MapMaker.QUERY`; old games keep theirs.
+- The third public server (maps.mail.ru) is no longer asked.
+- **Kept answers**: `user://cache/`, 30 days, 200 MB. The same place twice costs one request.
+- **15 cities come with the game** (`godot/cities/`, 13 MB, raw OSM extracts of 1 x 1 km without names of mappers or contact data). Built on the player's machine in seconds. `tools/fetch-cities.mjs` makes them.
+- **Shop names** (`names.gd`): invented for shops, banks, filling stations, hospitals, stadiums and markets, the same at every visit. Real ones on request. The map packages keep the real names, so old worlds follow the setting.
+  Streets, stations, stops, sights and police stations keep their names.
+- **Keys** (`keys.gd`): every key and pad button can be changed, whoever had it gets the old one. Digits, Esc, sticks and triggers are fixed. Texts name the key in use. F no longer enters vehicles; it had two jobs.
+- **Sizes**: interface 75 to 150 %, text 100 to 200 %.
+- **Flashing lights off**: sirens shine steadily, no muzzle flash, dim explosions, slow blinking on the map. This lowers the risk, it is not a medical promise. Shaking camera has its own switch.
+- **Graphics page** with LOW to ULTRA. Rain and snow are in none of the sets.
+
 ## Not verified: needs a real machine
 
 Everything so far ran in a container without a graphics card. In this order:
 
 0. **Cost of the gritty look.** Contact shadows, mirrors on wet streets and the view into cars were only seen in software rendering. If the frame rate drops:
-   Options > Picture > Soft corners, Reflections, Style, in this order.
-   **Cost of the older surfaces.** Up to six texture reads per pixel instead of one or two. Options > Picture > Textures > Plain takes the relief off.
+   Options > Graphics > Soft corners, Reflections, Style, in this order.
+   **Cost of the older surfaces.** Up to six texture reads per pixel instead of one or two. Options > Graphics > Textures > Plain takes the relief off.
    The sculpted bodies have about 3,000 triangles each, and big smoke covers a lot of the screen; neither was measured on a GPU.
 1. **Frame rate and look on a real GPU**, Forward+ on `stuttgart`, day, night, rain and snow. Night first: with all lamps real it costs the most
-   (Options > Picture > Lamps > Nearest is the way out). Compare side by side with
+   (Options > Graphics > Lamps > Nearest is the way out). Compare side by side with
    `web/play.html` (serve `web/` with any static server). The colour grade of the Compatibility renderer was
    matched by eye in software rendering.
    Drive through a tunnel as well: does the picture stutter at the portal?
@@ -569,6 +584,7 @@ Everything so far ran in a container without a graphics card. In this order:
 
 ## Known gaps
 
+- With libraries from before this change (macOS until CI has built new ones) sirens flash even when flashing lights are off.
 - Limbs of ragdolls do not collide with each other or with other bodies.
 - No selection of a rectangle on a map; places are squares around a point.
 - Engines, voices and music are synthesised; no one with ears has judged the mix yet. Real recordings can replace any file (`docs/building.md`).

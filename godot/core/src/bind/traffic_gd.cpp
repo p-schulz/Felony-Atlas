@@ -352,6 +352,7 @@ void OsmAgentView::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("set_look", "night", "time", "semantic"), &OsmAgentView::set_look);
 	ClassDB::bind_method(D_METHOD("set_rain", "rain"), &OsmAgentView::set_rain);
 	ClassDB::bind_method(D_METHOD("set_size", "size"), &OsmAgentView::set_size);
+	ClassDB::bind_method(D_METHOD("set_steady", "on"), &OsmAgentView::set_steady);
 	ClassDB::bind_method(D_METHOD("set_jacket", "rgb"), &OsmAgentView::set_jacket);
 	ClassDB::bind_method(D_METHOD("build_signals", "map"), &OsmAgentView::build_signals);
 	ClassDB::bind_method(D_METHOD("update", "traffic", "alpha", "standing", "extra_cars", "extra_peds"), &OsmAgentView::update);

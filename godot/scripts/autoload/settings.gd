@@ -1,14 +1,16 @@
 extends Node
 ## What the player chose, kept in user://settings.cfg. Defaults depend on the platform:
-## phones and browsers start with the small map, no shadows and fewer lights.
+## phones start with the small map, no shadows and fewer lights.
 
 signal changed(key: String)
 
 const PATH := "user://settings.cfg"
 const RADII: Array[int] = [150, 250, 400, 600, 0]
 const SIZES: Array[int] = [100, 90, 80, 70, 60, 50]
-const LOOK := { "shade": 170, "contrast": 100, "saturation": 100 }
-const RANGES := { "contrast": [50, 160], "saturation": [0, 200], "shade": [50, 300], "pitch": [10, 85] }   # sliders, in steps of 10 (pitch: 5)
+const LOOK := { "shade": 170, "brightness": 100, "contrast": 100, "saturation": 100 }
+const RANGES := { "brightness": [60, 180], "contrast": [50, 160], "saturation": [0, 200], "shade": [50, 300], "pitch": [10, 85] }   # sliders, in steps of 10 (pitch: 5)
+
+const CHOICES := { "ui_scale": [0.75, 0.9, 1.0, 1.15, 1.3, 1.5], "text_size": [100, 125, 150, 175, 200], "names": ["invented", "real"], "fps": [0, 30, 60, 90, 120, 144], "scale3d": [50, 60, 75, 85, 100], "msaa": [0, 1, 2, 3], "shadow_size": [2048, 4096, 8192], "view": [50, 75, 100, 150] }
 
 var light: bool = OS.has_feature("mobile")
 var touch: bool = OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios")
@@ -37,6 +39,7 @@ var values := {
 	"glow": not touch,
 	"classic": true,
 	"shadows": not light,
+	"brightness": LOOK.brightness,
 	"contrast": LOOK.contrast,                                # percent, of the finished picture
 	"saturation": LOOK.saturation,
 	"shade": LOOK.shade,                                   # percent: how dark shade is against sunlight
@@ -44,6 +47,20 @@ var values := {
 	"textures": "plain" if light else "fine",       # fine: relief, and full size on the desktop
 	"lighting": "near" if light else "full",        # which lamps and headlights are real lights
 	"ui_scale": 1.0,
+	"text_size": 100,                               # percent: dialog, messages, orders
+	"flashes": true,                                # false: nothing flickers or strobes
+	"shake": true,                                  # the camera, at a bang
+	"names": "invented",                            # of shops and firms, or "real" as on the map
+	"map_server": "",                               # instead of the one the game was published with
+	"keys": {}, "pad": {},                          # see Keys
+	"fullscreen": false,
+	"vsync": true,
+	"fps": 0,                                       # at most so many pictures a second, 0: as many as there are
+	"scale3d": 100,                                 # percent of the resolution the city is drawn in
+	"msaa": 1 if light else 2,                      # smooth edges: 0 off, then 2, 4, 8 samples
+	"shadow_size": 2048 if light else 4096,
+	"view": 100,                                    # percent of the distance at which streets are there
+	"show_fps": false,
 	"sound": true,
 	"radio": true,
 	"intro": true,                                  # a new world begins with a short film
@@ -56,6 +73,7 @@ var volatile := false
 func _init() -> void:
 	var d := Time.get_date_dict_from_system()
 	var season: int = d.year if d.month == 12 else d.year - 1
+	var born := values.duplicate()
 	var cfg := ConfigFile.new()
 	if cfg.load(PATH) == OK:
 		for k: String in values:
@@ -68,6 +86,8 @@ func _init() -> void:
 		values.xmas_season = season
 	elif not advent and values.xmas_season != season and values.xmas:
 		values.xmas = false
+	values.keys = _ints(values.keys); values.pad = _ints(values.pad)
+	for k: String in CHOICES: if not values[k] in CHOICES[k]: values[k] = born[k]
 	if not values.traffic_radius in RADII: values.traffic_radius = 250
 	if not values.size in SIZES: values.size = 100
 	for k: String in RANGES: values[k] = clampi(values[k], RANGES[k][0], RANGES[k][1])
@@ -75,7 +95,16 @@ func _init() -> void:
 	if not values.lighting in ["near", "full"]: values.lighting = "near"
 	if not values.camera in ["above", "tilt", "follow"]: values.camera = "above"
 	if not values.language in ["auto", "en", "de"]: values.language = "auto"
+static func _ints(d: Dictionary) -> Dictionary:
+	var out := {}
+	for k: Variant in d: if (k is String or k is int) and d[k] is int: out[k] = d[k]
+	return out
 func _ready() -> void: Lang.apply(values.language)
+
+## On and off so many times a second; slowly for whoever wants nothing to flash.
+func blink(hz: float) -> bool: return fmod(Time.get_ticks_msec() / 1000.0 * (hz if values.flashes else minf(hz, 0.5)), 1.0) < 0.5
+## Letters of text one has to read in time.
+func letters(px: float) -> int: return roundi(px * values.text_size / 100.0)
 
 func get_value(key: String) -> Variant: return values[key]
 

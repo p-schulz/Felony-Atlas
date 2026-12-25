@@ -31,6 +31,7 @@ var _street := ""                  # the name on the plate
 var _street_left := 0.0
 var _street_look := 0.0
 var _clock: Label
+var _frames := Label.new()
 var toast := Toast.new()
 var _banner: VBoxContainer
 var _banner_title: Label
@@ -128,6 +129,7 @@ func _ready() -> void:
 	_note = _label(self, 14, Color("eef0f2"), HORIZONTAL_ALIGNMENT_CENTER)
 	_overlay.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	_overlay.mouse_filter = MOUSE_FILTER_IGNORE
+	_frames.position = Vector2(6, 2); _frames.add_theme_font_size_override("font_size", 14); _frames.add_theme_color_override("font_outline_color", Color.BLACK); _frames.add_theme_constant_override("outline_size", 4); add_child(_frames)
 	_overlay.draw.connect(_draw_overlay)
 	add_child(_overlay)
 	add_child(comic)
@@ -150,6 +152,7 @@ func _ready() -> void:
 	_layout.call_deferred()
 
 func _layout() -> void:
+	for q: Array in [[_obj_label, 15], [_obj_place, 12], [_note, 14], [_banner_sub, 17], [_place_sub, 14]]: (q[0] as Label).add_theme_font_size_override("font_size", Settings.letters(q[1]))
 	var s := size
 	var m := safe_margins(self)
 	var touch := Game.touch
@@ -233,6 +236,8 @@ func _process(dt: float) -> void:
 	_place.modulate.a = clampf(_place_left / 0.8, 0.0, 1.0)
 	if not Game.touch: $Left.position.y = size.y - 24.0 - $Left.get_combined_minimum_size().y - (dialog.size.y + 6.0 if dialog.visible else 0.0)
 	_overlay.queue_redraw()
+	_frames.visible = Settings.get_value("show_fps")
+	if _frames.visible: _frames.text = "%d" % Engine.get_frames_per_second()
 
 ## The enamel sign at the corner.
 func _plate(f: Font) -> void:
@@ -251,10 +256,11 @@ func _plate(f: Font) -> void:
 	_overlay.draw_string(f, r.position + Vector2(15, 21.5), _street, HORIZONTAL_ALIGNMENT_LEFT, -1, px, Color(0.96, 0.96, 0.93, a))
 func _tags(f: Font) -> void:
 	for t in tags:
-		var px := 13
+		var px := Settings.letters(13)
+		var line := px + 4.0
 		var w := 0.0
 		for l: String in t.lines: w = maxf(w, f.get_string_size(l, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x)
-		var r := Rect2(t.at + Vector2(-w / 2 - 9, -26.0 - t.lines.size() * 17.0), Vector2(w + 18, t.lines.size() * 17.0 + 8))
+		var r := Rect2(t.at + Vector2(-w / 2 - 9, -26.0 - t.lines.size() * line), Vector2(w + 18, t.lines.size() * line + 8))
 		r.position = r.position.clamp(Vector2(8, 60), (size - r.size - Vector2(8, 8)).max(Vector2(8, 60)))
 		var shout: bool = t.get("shout", false)
 		var paper := Color(Grit.BONE, 0.96) if shout else Color(Grit.SOOT, 0.82)
@@ -263,7 +269,7 @@ func _tags(f: Font) -> void:
 		if not shout: _overlay.draw_rect(Rect2(r.position, Vector2(r.size.x, 2)), t.color)
 		for i in t.lines.size():
 			var c: Color = Grit.SOOT if shout else (Grit.BONE if i == 0 else t.color if i == t.lines.size() - 1 else Grit.DUST)
-			_overlay.draw_string(f, r.position + Vector2(9, 18 + i * 17), t.lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, px, c)
+			_overlay.draw_string(f, r.position + Vector2(9, px + 5 + i * line), t.lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, px, c)
 func _word(f: Font, at: Vector2, text: String, c: Color) -> void:
 	_overlay.draw_string_outline(f, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, 4, Color(0, 0, 0, 0.55))
 	_overlay.draw_string(f, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, c)
@@ -284,7 +290,7 @@ func _draw_overlay() -> void:
 		for i in 5:
 			var x := r - (5 - i) * 19
 			var col := Color(1, 1, 1, 0.14)
-			if i < k.level(): col = Color("3a6bff") if hot and (Time.get_ticks_msec() / 250) % 2 == 1 else Color("ff4a3a")
+			if i < k.level(): col = Color("3a6bff") if hot and Settings.blink(2.0) else Color("ff4a3a")
 			var pts := PackedVector2Array()
 			for q: Vector2 in [Vector2(0.5, 0), Vector2(1, 0.18), Vector2(0.92, 0.7), Vector2(0.5, 1), Vector2(0.08, 0.7), Vector2(0, 0.18)]: pts.append(Vector2(x, y) + q * Vector2(15, 17))
 			_overlay.draw_colored_polygon(pts, col)
@@ -295,8 +301,8 @@ func _draw_overlay() -> void:
 		y += 41
 		if k.armour > 0.0: _bar(y, tr("ARMOUR"), k.armour / 100.0, Color("7fb2e8")); y += 16
 		if c: _bar(y, tr("VEHICLE"), Classic.hp_of(c) / Classic.max_hp(c), Color("e2b04a")); y += 16
-		if c and Fuel.on() and Fuel.needs(c): _bar(y, tr("TANK"), Game.fuel.left(c), Color("9be022") if Game.fuel.left(c) > 0.12 or int(Game.now * 3.0) % 2 else Color("ff5a4a")); y += 16
-		if Game.player.swim or Game.player.breath < 0.99: _bar(y, tr("BREATH"), Game.player.breath, Color("5ad0ff") if Game.player.breath > 0.3 or int(Game.now * 4.0) % 2 else Color("ff5a4a")); y += 16
+		if c and Fuel.on() and Fuel.needs(c): _bar(y, tr("TANK"), Game.fuel.left(c), Color("9be022") if Game.fuel.left(c) > 0.12 or Settings.blink(1.5) else Color("ff5a4a")); y += 16
+		if Game.player.swim or Game.player.breath < 0.99: _bar(y, tr("BREATH"), Game.player.breath, Color("5ad0ff") if Game.player.breath > 0.3 or Settings.blink(2.0) else Color("ff5a4a")); y += 16
 		if c == null or c.type != "tank":
 			var id := Game.weapons.current
 			var n: int = Game.weapons.ammo.get(id, -1)

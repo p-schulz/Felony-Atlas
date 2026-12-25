@@ -74,6 +74,7 @@ public:
 	void set_cull(double x, double y, double r) { v.cull_x = x; v.cull_y = y; v.cull_r = r; }
 	void set_rain(double k) { v.rain = k; }
 	void set_size(double k) { v.size = k > 0 ? k : 1; }
+	void set_steady(bool on) { v.steady = on; }      // sirens shine, they do not flash
 	void set_jacket(int64_t rgb) { v.jacket = rgb; }
 	// 1 or 0: vehicles painted for the country; lamps of the police, of the others (0 red and blue, 1 blue,
 	// 2 red); then jacket, trousers, cap, band, badge of police, medics, fire fighters.

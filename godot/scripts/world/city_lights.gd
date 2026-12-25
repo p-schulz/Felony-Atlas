@@ -204,7 +204,7 @@ func show_vehicles(v: PackedFloat32Array) -> void:
 					# Two mirrors that turn: the light runs over road and fronts.
 					for side in 2:
 						var l := _sweep(ns * 2 + side)
-						var turn := _clock * 7.5 + side * PI + i
+						var turn := (_clock * 7.5 if Settings.get_value("flashes") else v[i + 4]) + side * PI + i
 						l.look_at_from_position(at + Vector3(cos(turn) * 1.6, 0.6, sin(turn) * 1.6), at + Vector3(cos(turn) * 2.6, 0.25, sin(turn) * 2.6))
 						l.light_color = tint; l.light_energy = (6.0 + 30.0 * _night) / PI
 				ns += 1

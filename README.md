@@ -250,11 +250,15 @@ Sorted, because the old list wasn't.
 - **Fire that spreads.** Grass, bushes, trees, cars, house fronts. One Molotov is now a landscaping decision. Rain helps.
 - **A fire brigade.** Shows up about half the time. With helmets, hoses and no questions.
 - **People catch fire.** They scream, run five seconds in no useful direction and fall over well done. Stop, drop and roll is not implemented.
-- **Shop signs with the real names.** The kebab place around the corner has its sign. The adverts are for companies that legally do not exist.
+- **Shop signs.** The kebab place around the corner has its sign, under a name nobody can sue us for. Prefer the real ones? There is a switch. The adverts are for companies that legally do not exist.
 - **Three cameras.** Straight down, tilted, or tilted and turning with you (F). Right stick, a finger or Page Up / Down sets the angle, down to nearly level. You can see yourself between tall houses now. So can the police.
 - **Contrast, saturation, shade, glow, retro pixels, blood.** Sliders and switches. Knock yourself out.
 - **Roads too narrow?** Shrink all cars and people to as little as half their size. The houses add floors to match. We don't judge.
 - **Keyboard, mouse, gamepad, touch.** The whole game, menus included. Gamepads on Android too, so your handheld may finally have a purpose.
+- **Change every key.** Keyboard, mouse, gamepad. The game will call the key by its new name and never mention the old one again.
+- **Graphics from toaster to space heater.** Four presets, resolution, view distance, frame limit, the usual suspects.
+- **Bigger text, bigger interface, no flashing lights, no shaking.** For eyes with opinions.
+- **15 cities in the box.** Amsterdam to Zurich. Built in seconds, no internet needed.
 - **English and German.** Es gibt keine Ausrede.
 
 ## The story

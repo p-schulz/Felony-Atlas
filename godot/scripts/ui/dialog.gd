@@ -65,7 +65,7 @@ func _ready() -> void:
 ## On the bottom edge of the parent, `up` above it; longer lines make the box grow upward.
 func place(x: float, width: float, up: float, small := false) -> void:
 	_face.custom_minimum_size = Vector2.ONE * (56 if small else 72)
-	_text.add_theme_font_size_override("font_size", 14 if small else 16)
+	_text.add_theme_font_size_override("font_size", Settings.letters(14 if small else 16)); _name.add_theme_font_size_override("font_size", Settings.letters(13))
 	_text.add_theme_constant_override("line_spacing", 0 if small else 3)
 	_text.custom_minimum_size.y = 40 if small else 46
 	grow_vertical = GROW_DIRECTION_BEGIN

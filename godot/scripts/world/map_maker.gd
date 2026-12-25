@@ -1,12 +1,19 @@
 class_name MapMaker
 extends Node
 ## Makes map packages in the game: any place from the internet, or a file of OpenStreetMap data.
-## OsmGenerator (godot/core/src/gen) does the work on a thread. Results land in user://maps/ and are ordinary packages from then on.
+## The data comes from the game's own map server (docs/map-server.md) once one is named, before that from
+## the public ones, and from a cache when the place was asked for lately. OsmGenerator
+## (godot/core/src/gen) does the work on a thread. Results land in user://maps/ and are ordinary packages from then on.
 
 signal progress(text: String)
 
 const DIR := "user://maps/"
-const AGENT := "User-Agent: FelonyAtlas/0.1 (Godot game)"
+static var kept := "user://cache/"   # answers of the servers
+const KEEP_DAYS := 30
+const KEEP_MB := 200
+const CITIES := "res://cities/"      # map data that came with the game
+## Which of server/queries/ the generator's question is. A new one gets the next number.
+const QUERY := 1
 ## Road segments longer than this many metres are bent into curves; 0 keeps them straight.
 const SMOOTH := 10.0
 const FILES: Array[String] = ["osm", "xml", "json", "gz", "fmap"]
@@ -14,7 +21,7 @@ const FILES: Array[String] = ["osm", "xml", "json", "gz", "fmap"]
 ## Replaced by the tests.
 static var tile_host := ""         # instead of the one the generator names
 static var nominatim := "https://nominatim.openstreetmap.org/search"
-static var overpass: Array[String] = ["https://overpass-api.de/api/interpreter", "https://overpass.private.coffee/api/interpreter", "https://maps.mail.ru/osm/tools/overpass/api/interpreter"]
+static var overpass: Array[String] = ["https://overpass-api.de/api/interpreter", "https://overpass.private.coffee/api/interpreter"]
 
 var error := ""                    # why the last call gave nothing
 var busy := false
@@ -52,17 +59,32 @@ func search(q: String) -> Dictionary:
 	var ll := parse_lat_lon(q)
 	if ll: return { "lat": ll[0], "lon": ll[1], "title": "%.4f, %.4f" % ll, "country": null }
 	if q.strip_edges() == "": error = "Type a place or coordinates."; return {}
+	var lang := OS.get_locale_language()
+	var key := "place-%s.json" % (lang + "|" + q.strip_edges().to_lower()).md5_text()
+	var had := _recall(key)
+	var known: Variant = JSON.parse_string(had.get_string_from_utf8()) if had else null
+	if known is Dictionary and known: return known
+	if server():
+		progress.emit("Searching")
+		var s := await _fetch("%s/v1/search?lang=%s&text=%s" % [server(), lang, q.strip_edges().uri_encode()], "", 30)
+		if not s.ok: error = Lang.t("The place search does not answer (%s).") % s.why; return {}
+		var d: Variant = JSON.parse_string(s.body.get_string_from_utf8())
+		if not d is Dictionary or not d.has("lat"): error = "No place of that name."; return {}
+		_remember(key, s.body)
+		return d
 	# At most one question a second, as the service asks.
 	var wait := _asked + 1100 - Time.get_ticks_msec()
 	if wait > 0: await get_tree().create_timer(wait / 1000.0).timeout
 	_asked = Time.get_ticks_msec()
 	progress.emit("Searching")
-	var r := await _fetch(nominatim + "?format=jsonv2&limit=1&addressdetails=1&q=" + q.strip_edges().uri_encode(), "", 20, ["Accept-Language: " + OS.get_locale_language()])
+	var r := await _fetch(nominatim + "?format=jsonv2&limit=1&addressdetails=1&q=" + q.strip_edges().uri_encode(), "", 20, ["Accept-Language: " + lang])
 	if not r.ok: error = Lang.t("The place search does not answer (%s).") % r.why; return {}
 	var l: Variant = JSON.parse_string(r.body.get_string_from_utf8())
 	if not l is Array or l.is_empty(): error = "No place of that name."; return {}
 	var a: Variant = l[0].get("address")
-	return { "lat": str(l[0].lat).to_float(), "lon": str(l[0].lon).to_float(), "title": str(l[0].display_name).get_slice(",", 0), "country": a.get("country_code") if a is Dictionary else null }
+	var r2 := { "lat": str(l[0].lat).to_float(), "lon": str(l[0].lon).to_float(), "title": str(l[0].display_name).get_slice(",", 0), "country": a.get("country_code") if a is Dictionary else null }
+	_remember(key, JSON.stringify(r2).to_utf8_buffer())
+	return r2
 
 ## Downloads and builds the square around a place. Returns the package's path, or "".
 func make_online(place: Dictionary, half: int, terrain: bool) -> String:
@@ -75,9 +97,19 @@ func _online(place: Dictionary, half: int, terrain: bool) -> String:
 	var o := { "lat": place.lat, "lon": place.lon, "half": half, "country": place.get("country"), "title": place.title }
 	var plan: Dictionary = ClassDB.instantiate("OsmGenerator").plan(o)
 	if plan.has("error"): error = _plain(plan.error); return ""
-	var osm := PackedByteArray()
+	var key := "map-%d-%.4f_%.4f_%d.osm" % [QUERY, place.lat, place.lon, half]
+	var osm := _recall(key)
+	var had := not osm.is_empty()
 	var why := ""
+	if not had and server():
+		var host := server().get_slice("/", 2)
+		progress.emit(Lang.t("Asking %s") % host)
+		var r := await _fetch("%s/v1/map?lat=%.6f&lon=%.6f&half=%d&q=%d" % [server(), place.lat, place.lon, half, QUERY], "", 230)
+		if _cancelled: return ""
+		if r.ok: osm = r.body
+		else: error = Lang.t("The map server does not answer (%s). The cities that came with the game need none.") % r.why; return ""
 	for url in overpass:
+		if osm: break
 		var host := url.get_slice("/", 2)
 		progress.emit(Lang.t("Asking %s") % host)
 		var r := await _fetch(url, "data=" + str(plan.query).uri_encode(), 200, ["Content-Type: application/x-www-form-urlencoded"])
@@ -89,6 +121,7 @@ func _online(place: Dictionary, half: int, terrain: bool) -> String:
 			r.why = "server overloaded"
 		why = "%s: %s" % [host, r.why]
 	if osm.is_empty(): error = Lang.t("No map data (%s).") % why; return ""
+	if not had: _remember(key, osm)
 	var tiles := {}
 	if terrain:
 		tiles = await _tiles(plan.tiles)
@@ -96,6 +129,52 @@ func _online(place: Dictionary, half: int, terrain: bool) -> String:
 		if tiles.is_empty(): progress.emit("No elevation data, flat ground")
 	o.has_buildings = true
 	return await _generate(o, osm, tiles)
+
+## The cities that came with the game and are not built yet: [{ id, title, country, lat, lon, half }].
+static func cities() -> Array:
+	var l: Variant = JSON.parse_string(FileAccess.get_file_as_string(CITIES + "cities.json"))
+	return l.filter(func(c: Dictionary) -> bool: return FileAccess.file_exists(CITIES + c.id + ".osm.gz")) if l is Array else []
+## Builds one of them, without any network.
+func make_city(c: Dictionary) -> String:
+	if not _begin(): return ""
+	progress.emit(Lang.t("Reading %s") % c.title)
+	await get_tree().process_frame
+	var osm := FileAccess.get_file_as_bytes(CITIES + c.id + ".osm.gz").decompress_dynamic(-1, FileAccess.COMPRESSION_GZIP)
+	var path := ""
+	if osm.is_empty(): error = "The file cannot be read."
+	else: path = await _generate({ "lat": c.lat, "lon": c.lon, "half": mini(int(c.half), max_half()), "country": c.country, "title": c.title, "has_buildings": true }, osm)
+	busy = false
+	if _cancelled and path == "": error = "Cancelled."
+	return path
+
+## The map server: the player's choice, else the one the game was published with; "" for none.
+static func server() -> String:
+	var s: String = Settings.get_value("map_server").strip_edges()
+	if s == "": s = ProjectSettings.get_setting("felony/map_server", "")
+	if s and not "://" in s: s = "https://" + s
+	return s.trim_suffix("/")
+
+# ---------- what was asked before ----------
+static func _recall(name: String) -> PackedByteArray:
+	var f := kept + name + ".gz"
+	if not FileAccess.file_exists(f) or Time.get_unix_time_from_system() - FileAccess.get_modified_time(f) > KEEP_DAYS * 86400.0: return PackedByteArray()
+	return FileAccess.get_file_as_bytes(f).decompress_dynamic(-1, FileAccess.COMPRESSION_GZIP)
+static func _remember(name: String, data: PackedByteArray) -> void:
+	DirAccess.make_dir_recursive_absolute(kept)
+	var o := FileAccess.open(kept + name + ".gz", FileAccess.WRITE)
+	if o == null: return
+	o.store_buffer(data.compress(FileAccess.COMPRESSION_GZIP)); o.close()
+	# The oldest go when it gets too much.
+	var l: Array[Array] = []
+	var sum := 0
+	for n in DirAccess.get_files_at(kept):
+		if not (n.begins_with("map-") or n.begins_with("place-")): continue
+		var size := FileAccess.get_size(kept + n)
+		l.append([FileAccess.get_modified_time(kept + n), n, size]); sum += size
+	l.sort()
+	for q in l:
+		if sum <= KEEP_MB * 1000000: break
+		DirAccess.remove_absolute(kept + q[1]); sum -= q[2]
 
 ## Elevation tiles as RGB bytes, or nothing when one is missing.
 func _tiles(urls: PackedStringArray) -> Dictionary:
@@ -198,7 +277,7 @@ func _fetch(url: String, body: String, timeout: float, headers: Array = []) -> D
 	if proxy: r.set_https_proxy(proxy.get_string(1), int(proxy.get_string(2)))
 	add_child(r); _requests.append(r)
 	var h := PackedStringArray(headers)
-	h.append(AGENT)
+	h.append("User-Agent: FelonyAtlas/%s (Godot game)" % ProjectSettings.get_setting("application/config/version", "0"))
 	var out := { "ok": false, "why": "no connection", "body": PackedByteArray() }
 	if r.request(url, h, HTTPClient.METHOD_POST if body else HTTPClient.METHOD_GET, body) == OK:
 		var tick := Timer.new()

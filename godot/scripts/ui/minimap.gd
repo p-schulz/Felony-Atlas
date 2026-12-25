@@ -63,7 +63,7 @@ func _draw() -> void:
 	var dot := func(x: float, y: float, col: Color, r: float) -> void:
 		var d := (Vector2(x - p.x, p.y - y) * s).rotated(turn)
 		if d.length() < R - 2: draw_circle(c + d, r, col)
-	var blink := (Time.get_ticks_msec() / 250) % 2 == 1
+	var blink := Settings.blink(2.0)
 	if Game.traffic:
 		for q in Game.traffic.dots(p.x, p.y, 140.0, false): dot.call(q.x, q.y, Color("5aa0ff"), 2.2)
 		for q in Game.traffic.dots(p.x, p.y, 140.0, true): dot.call(q.x, q.y, Color("3ad1c0"), 2.6)

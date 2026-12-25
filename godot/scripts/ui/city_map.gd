@@ -130,7 +130,7 @@ func _input(e: InputEvent) -> void:
 	elif e is InputEventKey:
 		if e.pressed and not e.echo:
 			if e.is_action("map") or e.is_action("ui_cancel"): close()
-			elif e.physical_keycode in [KEY_E, KEY_ENTER, KEY_SPACE]: _mark(_mouse if _mouse != Vector2.INF else size / 2)
+			elif e.is_action("use") or e.physical_keycode in [KEY_ENTER, KEY_SPACE]: _mark(_mouse if _mouse != Vector2.INF else size / 2)
 			elif e.physical_keycode in [KEY_X, KEY_DELETE, KEY_BACKSPACE]: Game.route.forget(); Game.route.update(); queue_redraw()
 	elif not e is InputEventJoypadButton: return
 	if is_inside_tree(): get_viewport().set_input_as_handled()
@@ -263,7 +263,7 @@ func _draw() -> void:
 		draw_rect(box, PAPER); draw_rect(box, Color("303741"), false, 1.0)
 		for i in lines.size(): draw_string(f, box.position + Vector2(14, 21 + i * 20), lines[i], HORIZONTAL_ALIGNMENT_LEFT, wide, 15, INK if i == 0 else Hud.MUTED)
 	_text(f, Vector2(16 + m.x, 34 + m.y), tr("Where?" if _pick.is_valid() else "City map").to_upper(), 22, Hud.ACCENT)
-	if not Game.touch: _text(f, Vector2(16 + m.x, 54 + m.y), (tr("A picks the place. B cancels.") if Game.pad_active else tr("Click the place. M cancels.")) if _pick.is_valid() else tr("A sets a marker. B closes.") if Game.pad_active else tr("Click sets a marker. M closes."), 13, Hud.MUTED)
+	if not Game.touch: _text(f, Vector2(16 + m.x, 54 + m.y), (tr("A picks the place. B cancels.") if Game.pad_active else tr("Click the place. %s cancels.") % Keys.label("map")) if _pick.is_valid() else tr("A sets a marker. B closes.") if Game.pad_active else tr("Click sets a marker. %s closes.") % Keys.label("map"), 13, Hud.MUTED)
 	_legend(f, m)
 	_buttons(f, s, m)
 func _letter(f: Font, c: Vector2, t: String, px: int) -> void:

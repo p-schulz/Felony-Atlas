@@ -96,8 +96,9 @@ func _play(v: float) -> void:
 
 func _input(e: InputEvent) -> void:
 	if e is InputEventKey and e.pressed and not e.echo:
+		if e.is_action("photo"): close(); accept_event(); return
 		match e.physical_keycode:
-			KEY_ESCAPE, KEY_F2: close()
+			KEY_ESCAPE: close()
 			KEY_ENTER, KEY_E: snap()
 			KEY_SPACE: _play(1.0)
 			KEY_R: _buttons.look.pressed.emit()

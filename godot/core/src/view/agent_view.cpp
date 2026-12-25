@@ -149,7 +149,7 @@ void AgentView::vehicle(const Body &body, double alpha) {
 	// Both in one number: twentieths of dirt before the point, rust after it.
 	const float wear = float(std::floor(dirt * 20) + std::min(rust, 0.99));
 	const Rgb white{ { 1, 1, 1 } }, sem = hex(semantic_of(v.type));
-	const bool phase = int(std::floor(time * 3.5 + (v.id & 3) * 0.25)) % 2 == 0;
+	const bool phase = steady || int(std::floor(time * 3.5 + (v.id & 3) * 0.25)) % 2 == 0;
 	Mat34 turret{};
 	if (v.turret_yaw != 0) turret = mul(base, mul(mul(box_at(-0.4f, 0, 0, 1, 1, 1), pose(0, 0, 0, v.turret_yaw, 0, 1)), box_at(0.4f, 0, 0, 1, 1, 1)));
 	double dyaw = v.yaw - v.pyaw;
@@ -198,7 +198,7 @@ void AgentView::vehicle(const Body &body, double alpha) {
 			if (p.slot == VehiclePart::Cargo) c = hex(v.type == VType::Tank ? 0x84915f : v.type == VType::Truck ? v.color : v.rail ? 0xa9aeb3 : 0xe8e8e8);
 			else c = hex(v.type == VType::Truck && v.service != 2 ? 0xd0d0d0 : v.color);
 		} else if (p.slot == VehiclePart::SirenL || p.slot == VehiclePart::SirenR) {
-			const bool left = p.slot == VehiclePart::SirenL, on = v.siren && phase == left;
+			const bool left = p.slot == VehiclePart::SirenL, on = v.siren && (steady || phase == left);
 			c = tone == Red || (tone == RedBlue && !left) ? hex(on ? 0xff3030 : 0x3a1010) : hex(on ? 0x3060ff : 0x10183a);
 		}
 		else if (p.slot == VehiclePart::Sign) c = hex(night > 0.3 && !v.lights_off ? 0xffd040 : 0xf2c81e);

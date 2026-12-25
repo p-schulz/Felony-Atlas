@@ -95,10 +95,8 @@ func _ready() -> void:
 	add_child(Game.tunnels)
 	Game.events = Events.new()
 	add_child(Game.events)
-	if not InputMap.has_action("photo"):
-		InputMap.add_action("photo")
-		var e := InputEventKey.new()
-		e.physical_keycode = KEY_F2; InputMap.action_add_event("photo", e)
+	Keys.apply()
+	Graphics.apply(get_window())
 	var fx := Effects.new()
 	add_child(fx)
 	Game.fx = fx
@@ -282,6 +280,7 @@ func start(options := {}) -> void:
 	else: Game.rng.randomize()
 	Game.size = s.get_value("size") / 100.0; Game.fit_houses()
 	view.view.set_size(Game.size)
+	view.set_steady(not Settings.get_value("flashes"))
 	view.set_country(str(world.package.manifest.get("country")))
 	Game.traffic = OsmTraffic.new()
 	var stands := PackedFloat64Array()
@@ -433,17 +432,21 @@ func _unhandled_input(e: InputEvent) -> void:
 				var up: bool = e.button_index == MOUSE_BUTTON_WHEEL_UP
 				if e.alt_pressed: _tip(-0.05 if up else 0.05)
 				else: _zoom(1.0 / 1.1 if up else 1.1)
-			MOUSE_BUTTON_MIDDLE: _action("weapon_next")
 			MOUSE_BUTTON_LEFT: if aim_on(): _aim_firing = true
+			_: _by_key(e)
 	elif e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT: _aim_firing = false
 	elif e is InputEventMagnifyGesture: _zoom(1.0 / e.factor)
 	elif e is InputEventKey and e.pressed and not e.echo and not e.alt_pressed:
-		for a: String in ["use", "fire", "classic", "shadows", "tilt", "follow", "semantic", "map", "pause", "controls", "radius", "next_time", "hour_back", "hour_forward", "weather", "retro", "blood", "glow", "trees", "zoom_in", "zoom_out", "skip", "horn", "radio", "sound", "weapon_next", "duty", "photo"]:
-			if e.is_action(a): _action(a); get_viewport().set_input_as_handled(); return
-		if e.is_action("brake"): _action("jump")
+		if _by_key(e): return
 		var digit: int = e.physical_keycode - KEY_0
 		if digit > 0 and digit <= 9 and Game.story.asking: Game.story.choose(digit - 1)
 		elif digit >= 0 and digit <= 9: Game.weapons.select(Weapons.LIST.keys()[(digit + 9) % 10])
+## What happens once when a key goes down; what is held is asked for elsewhere.
+func _by_key(e: InputEvent) -> bool:
+	for a: String in ["use", "fire", "classic", "shadows", "tilt", "follow", "semantic", "map", "pause", "controls", "radius", "next_time", "hour_back", "hour_forward", "weather", "retro", "blood", "glow", "trees", "zoom_in", "zoom_out", "skip", "horn", "radio", "sound", "weapon_next", "duty", "photo"]:
+		if e.is_action(a): _action(a); get_viewport().set_input_as_handled(); return true
+	if e.is_action("brake"): _action("jump"); return true
+	return false
 func _notification(what: int) -> void:
 	if what in [NOTIFICATION_WM_CLOSE_REQUEST, NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT] and Game.save: Game.save.write(); Game.feats.store_later()
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST and is_node_ready(): _escape()
@@ -460,7 +463,8 @@ func _escape() -> void:
 		menu.open()
 func _fullscreen() -> void:
 	var w := get_window()
-	w.mode = Window.MODE_WINDOWED if w.mode == Window.MODE_FULLSCREEN else Window.MODE_FULLSCREEN
+	Settings.values.fullscreen = w.mode == Window.MODE_FULLSCREEN      # the green button of a Mac may have been quicker
+	Settings.put("fullscreen", not Settings.values.fullscreen)
 ## Steeper (positive) or flatter; kept once it rests.
 func _tip(by: float) -> void:
 	if not tilt or by == 0.0: return
@@ -535,6 +539,12 @@ func _action(a: String) -> void:
 		"skip": hud.dialog.skip()
 		"menu": _escape()
 func _setting_changed(key: String) -> void:
+	if key in Graphics.KEYS: Graphics.apply(get_window(), key)
+	match key:
+		"ui_scale": _fit()
+		"text_size": hud._layout()
+		"keys": Keys.apply()
+		"flashes": view.set_steady(not Settings.get_value("flashes"))
 	if not Game.running: return
 	var v: Variant = Settings.get_value(key)
 	match key:
@@ -546,7 +556,8 @@ func _setting_changed(key: String) -> void:
 		"style": world.grit = v == "gritty"; world.apply_lighting(); _apply_screen()
 		"minimap": hud._layout()
 		"outline": world.set_outline(v); Game.fx.loose.set_outline(v)
-		"contrast", "saturation": _apply_screen()
+		"brightness", "contrast", "saturation": _apply_screen()
+		"view": world.reach = 0.0; world._key = ""; world.apply_lighting()
 		"shade": world.apply_lighting()
 		"blood": Game.blood.visible = v
 		"sound": Bus.note.emit("Sound on" if v else "Sound off")
@@ -565,8 +576,8 @@ func _setting_changed(key: String) -> void:
 			Bus.note.emit(tr("Traffic simulated %d m around you") % v if v else "Traffic simulated on the whole map")
 func _apply_screen() -> void:
 	var m: ShaderMaterial = screen.material
-	screen.visible = not world.semantic and (world.glow or world.retro or Settings.get_value("contrast") != 100 or Settings.get_value("saturation") != 100)
-	for k: String in ["contrast", "saturation"]: m.set_shader_parameter(k, Settings.get_value(k) / 100.0)
+	screen.visible = not world.semantic and (world.glow or world.retro or Settings.get_value("contrast") != 100 or Settings.get_value("brightness") != 100 or Settings.get_value("saturation") != 100)
+	for k: String in ["brightness", "contrast", "saturation"]: m.set_shader_parameter(k, Settings.get_value(k) / 100.0)
 	m.set_shader_parameter("night", world.night)
 	m.set_shader_parameter("veil", 0.08 if world.compat else 0.05)
 	m.set_shader_parameter("grade", 1.0 if world.glow else 0.0)
@@ -991,7 +1002,7 @@ func follow_player(dt: float) -> void:
 	else: camera.look_at_from_position(at + Vector3(0, cam_h, 0.01), at, Vector3.FORWARD)
 	if world.plants: world.plants.show_player(World.to_godot(p.x, p.y, p.h + 0.8), true)
 	if world.fronts: world.fronts.show_player(World.to_godot(p.x, p.y, p.h + 0.8), true, cam_h * 0.97 if tilt and Game.map.height(camera.position.x, -camera.position.z, 1e4) > camera.position.y else 0.0)
-	var j := hud.comic.shake * cam_h / 40.0
+	var j := hud.comic.shake * cam_h / 40.0 if Settings.get_value("shake") else 0.0
 	if j > 0.0: camera.position += Vector3(sin(Time.get_ticks_msec() * 0.071), 0.0, cos(Time.get_ticks_msec() * 0.053)) * j
 	world.focus = at
 	world.view_height = cam_h
@@ -1022,7 +1033,7 @@ func _turn_camera(dt: float) -> void:
 	var on := tilt and follow
 	# By hand: the right stick, a finger on the right half of the screen, or the keys.
 	var by := -(pad.look * 2.8 * dt if pad.active else 0.0) - touch.turned.x * 0.006
-	_tip((-pad.tip * 1.1 * dt if pad.active else 0.0) + touch.turned.y * 0.004 + (float(Input.is_physical_key_pressed(KEY_PAGEDOWN)) - float(Input.is_physical_key_pressed(KEY_PAGEUP))) * 0.8 * dt if not menu.visible else 0.0)
+	_tip((-pad.tip * 1.1 * dt if pad.active else 0.0) + touch.turned.y * 0.004 + (float(Input.is_action_pressed("tip_down")) - float(Input.is_action_pressed("tip_up"))) * 0.8 * dt if not menu.visible else 0.0)
 	touch.turned = Vector2.ZERO
 	_free = 1.6 if by != 0.0 else maxf(0.0, _free - dt)
 	if not on:

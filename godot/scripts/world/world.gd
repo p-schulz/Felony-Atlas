@@ -169,6 +169,7 @@ func load_map(file: String, at := Vector2.ZERO) -> bool:
 	for i in first: _show_tile(i)
 	objects = got.get("objects", {})
 	city = got.city if got.get("city") is Dictionary else {}
+	Names.apply(city, str(m.get("country")))
 	districts = got.districts if got.get("districts") is Dictionary else {}
 	if plants == null: plants = Plants.new(mats); add_child(plants)
 	plants.build(objects.get("trees", []), map.take_shrubs(), map.take_planters())
@@ -228,7 +229,10 @@ func _keep_ground() -> void:
 
 # ---------- meshes around the player ----------
 const START := 260.0               # m around the player that have to be there before the game starts
-var reach := 450.0 if Settings.light else 900.0      # m around the player that are there
+var reach: float:                                  # m around the player that are there; 0: as in the settings
+	get: return _reach if _reach > 0.0 else (450.0 if Settings.light else 900.0) * Settings.get_value("view") / 100.0
+	set(v): _reach = v
+var _reach := 0.0
 enum { AWAY, COMING, HERE }
 var _boxes: Array[Rect2] = []      # x and z of every tile
 var _state := PackedByteArray()

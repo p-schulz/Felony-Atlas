@@ -138,8 +138,8 @@ func _process(dt: float) -> void:
 	_ink.visible = _down > 0.0
 	if _ink.visible:
 		var m: ShaderMaterial = _ink.material
-		if out: m.set_shader_parameter("paper", (BLUE if fmod(_t, 0.9) < 0.45 else RED).lightened(0.25) if k.down == "arrest" else Color("ff5a3c"))
-		m.set_shader_parameter("amount", _down); m.set_shader_parameter("beat", floorf(_t * 8.0)); m.set_shader_parameter("dot_px", maxf(5.0, 7.0 * _unit() * get_window().content_scale_factor))
+		if out: m.set_shader_parameter("paper", (BLUE if fmod(_t, 0.9) < 0.45 or not Settings.get_value("flashes") else RED).lightened(0.25) if k.down == "arrest" else Color("ff5a3c"))
+		m.set_shader_parameter("amount", _down); m.set_shader_parameter("beat", floorf(_t * (8.0 if Settings.get_value("flashes") else 1.0))); m.set_shader_parameter("dot_px", maxf(5.0, 7.0 * _unit() * get_window().content_scale_factor))
 	_page.queue_redraw()
 
 func _unit() -> float: return clampf(minf(size.x / 900.0, size.y / 640.0), 0.5, 2.0)

@@ -98,6 +98,8 @@ func _light(pool: String, mesh: Mesh, tex: String, tint: Color, strength: float,
 	_glow[pool] = [m, strength]
 	_pool(pool, mesh, m, false)
 
+## Sirens that shine instead of flashing.
+func set_steady(on: bool) -> void: if view.has_method("set_steady"): view.set_steady(on)
 func set_night(k: float) -> void:
 	# The gritty style exposes nights for longer: what shines by itself must not burn out.
 	var k2 := 0.45 if Settings.get_value("style") == "gritty" else 1.0
