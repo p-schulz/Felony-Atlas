@@ -70,6 +70,8 @@ struct Board { double x, y, h, yaw, w, tall; std::string text; };     // text: s
 struct Hall { const Footprint *fp; std::string type; Pts outer; double top, gmin, area; bool flat; int f; bool saw = false; };       // saw: works.cpp makes its roof
 struct Objects {
 	std::vector<ShopSign> shops;
+	struct Well { double x, y, h, yaw, len, wide, deep; std::string name; };
+	std::vector<Well> wells;                    // stairs of underground stations: the first step, and which way down
 	std::vector<double> work_lights, stacks;    // x, y, h, kind (works.cpp, Light); x, y, h, r, steam
 	std::vector<Mover> movers;
 	std::vector<Board> boards;
@@ -156,6 +158,8 @@ bool roofed(const Junction &j);                 // all its roads are tunnels
 Pts bezier(const Pt &p0, V2 t0, const Pt &p1, V2 t1, double early = INF);
 void emit_tunnels(Gen &g);
 void carve_cuts(Gen &g);
+void add_open_cut(Gen &g, const Pts &quad, double floor);          // a hole in all that lies on the ground there
+void emit_wells(Gen &g, struct Places &pl, const HeightFn &surface);  // wells.cpp
 
 // ---------- earthworks.cpp ----------
 std::shared_ptr<Mounds> add_mounds(Gen &g);

@@ -187,6 +187,51 @@ func _ready() -> void:
 		if a.has("train"):
 			Game.below._next = 0.0; Game.below._send(); Game.below._s = float(a.train)
 			if a.has("ride"): var w := Game.below._along(float(a.train) + 13.0 * float(a.get("secs", 1))); var v := Game.below._along(float(a.train) + 13.0 * float(a.get("secs", 1)) + 2.0); var o := (v - w).orthogonal() * 1.0; p.stand(w.x + o.x, w.y + o.y, Below.DEPTH, 0.0)
+	if stage == "metro":
+		# scene=metro i=station: on its platform; up: on the level above; train: one stands there.
+		var m := Game.below.metro
+		Game.below._build()
+		var st: Dictionary = m.stations[int(a.get("i", 0))]
+		var r: Rooms.Room = st.room if a.has("up") else st.platforms[0].room
+		var q := r.point(float(a.get("l", 0)) * r.long / 2.0, float(a.get("w", 0.3)) * r.wide / 2.0)
+		p.stand(q.x, q.y, r.z, r.yaw)
+		if a.has("train"):
+			Game.below._start(); Game.below._s = Game.below._stops[0] - 0.02 if Game.below._stops else 0.0; Game.below._v = 0.1
+		var most := 0
+		for o in m.stations: print("frame station ", o.name, " z ", o.z, " platforms ", o.platforms.size(), " doors ", o.get("doors", 0)); most += 1
+		print("frame doors ", Game.below.doors.size(), " by stairs ", Game.below.doors.filter(func(d: Dictionary) -> bool: return d.well and not d.get("cut", false)).size(), " lamps ", m.plan.lamps.size() / 4)
+	if stage == "walk":          # down every stairwell on foot, as far as the platform's level, and up again
+		var u := Game.below
+		var good := 0
+		var all := u.doors.filter(func(d: Dictionary) -> bool: return d.well != null)
+		for d: Dictionary in all:
+			var v := Vector2.from_angle(d.yaw)
+			var stages := ""
+			p.stand(d.x - v.x * 1.2, d.y - v.y * 1.2, Game.map.height(d.x - v.x * 1.2, d.y - v.y * 1.2, d.h + 1.0), d.yaw)
+			var k := Intent.new(); k.move = v
+			for n in 330:
+				p.update(0.02, k, []); u.update(0.02)
+				if u.on() and not d.get("cut", false) and absf(p.h - d.bh) < 0.05: break
+				if u.on() and d.get("cut", false): break
+			var down := u.on()
+			var low := p.h
+			if not down:
+				var line := ""
+				for l: float in [-1.2, -0.8, -0.4, -0.1, 0.2, 0.6, 1.0, 2.0, 3.0, 4.0, 5.0]:
+					var c := Vector2(d.x, d.y) + v * l
+					var g := Game.map.height(c.x, c.y, d.h - maxf(0.0, l) * 0.57 + 0.3)
+					line += " %.1f:%.2f%s%s" % [l, g, "B" if Game.map.blocked(c.x, c.y, g, 1.9, 0.8, 0.25) else "", "b" if Game.map.blocked(c.x, c.y, g, 1.9, 0.8, 0.02) else ""]
+				print("frame stairs at", line, " stuck ", (Vector2(p.x, p.y) - Vector2(d.x, d.y)).rotated(-float(d.yaw)))
+			if d.get("cut", false): good += 1 if down else 0; stages = "cut"
+			else:
+				k.move = -v
+				for n in 420:
+					p.update(0.02, k, []); u.update(0.02)
+				var up := not u.on() and absf(p.h - d.h) < 0.6
+				good += 1 if down and up else 0
+				stages = "%s %s" % [down, up]
+			if not stages in ["true true", "cut"] or not down: print("frame stairs ", d.name, " ", [roundi(d.x), roundi(d.y)], " ", stages, " low ", low, " h ", p.h, " want ", d.bh)
+		print("frame stairs that work: ", good, " of ", all.size())
 	if stage == "door":
 		var q: Dictionary = Game.below.doors[int(a.get("i", 0))]
 		p.stand(q.x + cos(q.yaw + 2.6) * 3.0, q.y + sin(q.yaw + 2.6) * 3.0, q.h, q.yaw)
@@ -252,8 +297,16 @@ func _ready() -> void:
 		if stage == "fire": Game.duty.hose()
 		main.advance(1.0 / 30.0, keys)
 		step += (Time.get_ticks_usec() - b) / 1000.0
+	# The tiles come in their own time, not in that of the game.
+	var due := Time.get_ticks_msec() + 9000
+	while not Game.below.on() and Time.get_ticks_msec() < due:
+		var w: World = main.world
+		var here := Vector2(w.focus.x, -w.focus.z)
+		if not range(w._boxes.size()).any(func(i: int) -> bool: return not w._nodes.has(i) and w._far_to(i, here) < 130.0): break
+		w._stream(0.3); await get_tree().process_frame
 	main.cam_h = (52.0 if main.flying() else 46.0 if Game.player.mode == 1 else 32.0) * main.zoom * (1.3 if Game.helis.hunter and Game.helis.hunter.saw else 1.0)
 	main.advance(0.001, Intent.new())
+	print("frame tiles ", main.world._nodes.size(), " of ", main.world._boxes.size(), " loading ", main.world._loads.size(), " visible ", main.world._tiles.visible, " focus ", main.world.focus, " under ", main.world.under, " below ", main.world.below, " sun ", main.world.sun.visible, " night ", main.world.night, " cam ", get_viewport().get_camera_3d().global_position)
 	print("load %d ms, start %d ms, frame script %.2f ms, vehicles %d people %d" % [t1 - t0, t2 - t1, step / maxf(1, n), Game.traffic.vehicle_count() if Game.traffic else 0, Game.traffic.ped_count() if Game.traffic else 0])
 	var wheels := {}
 	for i in Game.parked.size(): if Game.parked.at(i).is_two_wheeled(): wheels[Game.parked.at(i).type] = wheels.get(Game.parked.at(i).type, 0) + 1

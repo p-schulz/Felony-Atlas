@@ -166,7 +166,7 @@ Sorted, because the old list wasn't.
 - **Trams and trains.** Buy a ticket, don't buy a ticket, or take the lever. The replacement bus will be along shortly.
 - **Road tunnels.** Where the real ones are, with ramps, lamps and a traffic jam. The helicopter loses you in there. So does the radio. The patrol cars don't.
 - **Overhead wires.** On real masts, along the real lines. The first car has a pantograph. Someone will notice.
-- **The underground.** The actual tunnels, with the actual entrances. The police don't follow you down. The trains don't stop for you either.
+- **The underground.** The actual tunnels and stations, down actual stairs. Tiles, benches, people staring at phones. The trains stop now. You can ride them. The police still don't follow you down.
 - **Sewers.** For towns without tunnels. Sorry.
 
 #### Weapons and damage

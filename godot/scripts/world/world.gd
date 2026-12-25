@@ -19,6 +19,7 @@ var mats := Materials.new()
 var objects: Dictionary
 var districts: Dictionary
 var below := false                  # the player is under the streets
+var inside := false                 # .. in rooms: a station, a building
 var under := false                  # .. in a road tunnel
 var city: Dictionary                # places.json, see Atlas
 var minimap: Texture2D
@@ -499,7 +500,7 @@ func step(dt: float) -> void:
 	_mirror.visible = mirrors and not semantic and not compat and (grit or weather.wet > 0.05)
 	if _mirror.visible: (_mirror.material_override as ShaderMaterial).set_shader_parameter("strength", 1.0 if weather.wet > 0.05 else 0.7)
 	if shops: shops.night = 0.0 if semantic or below else night; shops.step(dt, focus)
-	works.visible = not semantic
+	works.visible = not semantic and not below
 	if road_boards: road_boards.step(dt, focus)
 	if light: works.step(dt, night, Vector3(light.hemi_sky.r, light.hemi_sky.g, light.hemi_sky.b) * light.hemi_intensity * 0.3 + Vector3.ONE * light.sun_intensity * 0.22 + Vector3.ONE * 0.05)
 	if fronts and map: fronts.step(dt, map, _nodes, func(i: int) -> float: return _far_to(i, Vector2(focus.x, -focus.z)))
@@ -507,6 +508,15 @@ func step(dt: float) -> void:
 	if _lamp_pool: (_lamp_pool.material_override as ShaderMaterial).set_shader_parameter("strength", minf(1.0, night * 0.95 * (1.0 + 0.7 * weather.wet)))
 	if _neon_pool: (_neon_pool.material_override as ShaderMaterial).set_shader_parameter("strength", minf(1.0, night * (0.34 if grit else 0.6) * (1.0 + 0.7 * weather.wet)))
 
+## Nothing of the city is drawn while the player is below it or in a building.
+var _veiled := {}
+func veil(yes: bool) -> void:
+	if yes != _veiled.is_empty(): return
+	if yes:
+		for o: Node3D in [_tiles, plants, shops, fronts, herbs, works, road_boards]: if o: _veiled[o] = o.visible; o.visible = false
+	else:
+		for o: Node3D in _veiled: if is_instance_valid(o): o.visible = _veiled[o]
+		_veiled.clear()
 func apply_lighting() -> void:
 	var w := weather
 	var key := "%s|%d|%d|%.3f|%.3f|%.3f|%.2f|%s|%s|%d|%s|%s" % [grit, roundi(hour * 240.0), doy, w.rain, w.fog, w.snow, w.cover, glow, semantic, Settings.get_value("shade"), below, under]
@@ -571,7 +581,7 @@ func apply_lighting() -> void:
 		# No sky down there: lamps, all day.
 		sun.visible = false; env.fog_enabled = false; env.background_color = Color.BLACK
 		env.tonemap_exposure = 1.0; env.glow_intensity = 0.5
-		rs.global_shader_parameter_set("lx_sky", Vector3(0.62, 0.55, 0.42)); rs.global_shader_parameter_set("lx_ground", Vector3(0.16, 0.14, 0.12))
+		rs.global_shader_parameter_set("lx_sky", Vector3(0.95, 1.0, 0.9) if inside else Vector3(0.62, 0.55, 0.42)); rs.global_shader_parameter_set("lx_ground", Vector3(0.26, 0.28, 0.26) if inside else Vector3(0.16, 0.14, 0.12))
 	rs.global_shader_parameter_set("lx_lamp", Vector3(0.62, 0.52, 0.36) * (0.7 + 0.3 * night) / maxf(0.2, env.tonemap_exposure))
 	lighting_changed.emit()
 

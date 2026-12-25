@@ -593,6 +593,18 @@ It takes as long as it takes: no frame is dropped. The result is `build/trailer.
 - **The question to OpenStreetMap has changed: `server/queries/2.txt`.** A map server needs the new file. The 15 cities that come with the game were fetched with the old one: motorway signs yes, chimneys and masts as far as they are mapped as buildings.
 - Only worlds made from now on have any of this. `tests/works.osm` is a made-up town with a bit of everything; the airport was looked at with Stuttgart's.
 
+## Stations and a kit for rooms
+
+- **The kit** (`core/src/world/rooms.{h,cpp}`, `core/src/bind/rooms_gd.cpp`, `scripts/world/rooms.gd`): a plan is a list of slabs, floors with an outline, a height and a ceiling. Later slabs of a storey are painted over earlier ones. Where a slab meets nothing there is a wall, where it meets another there is an opening as high as both have in common, so doors, steps, platform edges and lintels are never modelled. Walls have one side: a camera above looks in.
+- **What things look like** is in `assets/rooms.json`: looks (tiles, boards, herringbone, slabs, dirt), furniture (boxes and cylinders, what is solid, what gives light) and kinds of rooms (what stands along the walls, down the middle, in a grid). A new kind of room is an entry there, not code.
+- **Light**: the lamps are worked out per corner when the rooms are built; the nearest 12 (4 without Forward+) are real spot lights, 4 of them with shadows.
+- **Stations** (`scripts/world/metro.gd`): every mapped platform below ground gets a hall with its tracks, a level above with stairs down, and passages to the entrances. Layers lie 8 m apart. A platform takes the layer of the track beside it, because the map often disagrees with itself. Entrances and tracks without a platform get one.
+- **Stairs in the street** (`core/src/gen/wells.cpp`): real holes, where a mapped entrance finds 6 x 3 m without road, house, tree or lamp. Below 2.2 m the same step goes on underground. Elsewhere the painted door and the button stay. Maps baked before have only doors.
+- **Trains** stop at every platform for nine seconds. Get on with the button, get off at any station.
+- **People** wait, stroll, get on, get off, and run when somebody shoots.
+- While the player is below, nothing of the city is drawn.
+- The plan is made and built on a thread while the map loads (1.5 s for central Stuttgart, 10 stations).
+
 ## Not verified: needs a real machine
 
 Everything so far ran in a container without a graphics card. In this order:

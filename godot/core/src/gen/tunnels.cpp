@@ -7,7 +7,7 @@ namespace osmcore::gen {
 namespace {
 constexpr double SHELL = 0.5, PARAPET = 0.95, THICK = 0.3, LAMP_EVERY = 10;
 
-struct Quad { V2 p[4]; double floor[4], top; bool roofed; };       // convex, counter-clockwise
+struct Quad { V2 p[4]; double floor[4], top; bool roofed, all = false; };       // convex, counter-clockwise
 
 struct Work {
 	Gen &g;
@@ -278,6 +278,15 @@ void emit_tunnels(Gen &g) {
 	for (const Edge &e : g.net.path.edges) w.footpath(e);
 	if (!cuts->empty()) g.open_cuts = cuts;
 }
+void add_open_cut(Gen &g, const Pts &quad, double floor) {
+	if (!g.open_cuts) g.open_cuts = std::make_shared<std::vector<Quad>>();
+	double area = 0;
+	for (int i = 0; i < 4; i++) { const Pt &a = quad[i], &b = quad[(i + 1) % 4]; area += a.x * b.y - b.x * a.y; }
+	Quad q;
+	for (int i = 0; i < 4; i++) { const Pt &p = quad[area > 0 ? i : 3 - i]; q.p[i] = { p.x, p.y }; q.floor[i] = floor; }
+	q.top = floor + 40; q.roofed = false; q.all = true;
+	std::static_pointer_cast<std::vector<Quad>>(g.open_cuts)->push_back(q);
+}
 
 // Takes what lies over the ramps out of the ground and all that is draped on it.
 void carve_cuts(Gen &g) {
@@ -293,7 +302,8 @@ void carve_cuts(Gen &g) {
 	}
 	for (MeshBuf &m : g.ms.all) {
 		const Str gr(m.group);
-		if (!gr.in({ "ground", "landcover", "landuse", "landuse_paved", "pedestrian_area", "parking_lot", "island" })) continue;
+		const bool ground = gr.in({ "ground", "landcover", "landuse", "landuse_paved", "pedestrian_area", "parking_lot", "island" });
+		if (!ground && !gr.in({ "path", "sidewalk", "marking", "curb_shadow", "crossing", "cycleway" })) continue;
 		std::vector<uint32_t> idx;
 		std::vector<int> tri;
 		const size_t count = m.idx.size();
@@ -315,6 +325,7 @@ void carve_cuts(Gen &g) {
 			bool changed = false;
 			for (int k : hit) {
 				const Quad &Q = cuts[k];
+				if (!ground && !Q.all) continue;
 				const double lowest = std::min({ Q.floor[0], Q.floor[1], Q.floor[2], Q.floor[3] });
 				std::vector<Poly> rest;
 				for (Poly &p : parts) {

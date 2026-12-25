@@ -1897,5 +1897,8 @@
 	"Left": "Links",
 	"Right": "Rechts",
 	"Ctrl": "Strg",
-	"Tab": "Tab"
+	"Tab": "Tab",
+	"End of the line.": "Endstation.",
+	"Not while it moves.": "Nicht während der Fahrt.",
+	"On board. Get off at any station.": "Eingestiegen. Aussteigen geht an jeder Station."
 }

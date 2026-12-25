@@ -31,6 +31,7 @@ class OsmMap : public godot::RefCounted {
 	GDCLASS(OsmMap, godot::RefCounted)
 public:
 	MapData d;
+	WalkGrid &walk() { return d.grid; }
 
 	void begin(double half) { d.begin(half); pole_of.clear(); cuts.clear(); areas.clear(); want_areas = false; tiles.clear(); merged = 0; lock.instantiate(); shop_signs = godot::Array(); shrubs.clear(); planters.clear(); probes.clear(); }
 	// The look table of assets/textures/materials.json: name -> { index, pass (0 solid, 1 cut,

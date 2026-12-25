@@ -9,6 +9,7 @@
 #pragma once
 #include "../util/jsmath.h"
 #include "below.h"
+#include "rooms.h"
 #include <cstdint>
 #include <string>
 #include <unordered_map>
@@ -64,6 +65,7 @@ public:
 class WalkGrid {
 public:
 	double half = 0, cell = 1;
+	Rooms rooms;                           // stations and the insides of buildings, and the stairwells in the street
 	Below below;                           // answers for everything under Below::EDGE
 	int n = 0;
 	std::vector<float> top, low, block;

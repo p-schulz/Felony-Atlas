@@ -1,0 +1,266 @@
+class_name Rooms
+## A kit for everything that has rooms: stations, shops, offices, halls. A Plan is a list of slabs
+## (floors with a height; walls come where two do not meet, see core/src/world/rooms.h), lamps and
+## furniture. What things look like, how furniture is built and which room gets which is all in
+## assets/rooms.json: a new kind of room is an entry there.
+
+const FILE := "res://assets/rooms.json"
+const PIECE := 24.0
+static var data: Dictionary
+static var _index := {}
+static var _meshes := {}
+
+static func open() -> void:
+	if data: return
+	data = JSON.parse_string(FileAccess.get_file_as_string(FILE))
+	for k: String in data.looks: _index[k] = _index.size()
+static func look(name: String) -> int: return _index.get(name, 0)
+static func _lin(hex: String) -> Color: return Color(hex).srgb_to_linear()
+static func material() -> ShaderMaterial:
+	open()
+	var a := PackedVector4Array(); var b := PackedVector4Array(); var c := PackedVector4Array(); var d := PackedVector4Array()
+	for l: PackedVector4Array in [a, b, c, d]: l.resize(64)
+	for k: String in data.looks:
+		var m: Dictionary = data.looks[k]
+		var i := look(k)
+		var q := _lin(m.color)
+		var t: Array = m.get("tile", [1.0, 1.0])
+		var w: Array = m.get("low", ["#000000", -1.0])
+		var e := _lin(w[0])
+		a[i] = Vector4(q.r, q.g, q.b, m.rough)
+		b[i] = Vector4(t[0], t[1], m.get("joint", 0.0), { "bond": 2.0, "herringbone": 3.0, "ribs": 4.0 }.get(m.get("pattern", ""), 1.0 if m.has("tile") else 0.0))
+		c[i] = Vector4(e.r, e.g, e.b, w[1])
+		d[i] = Vector4(m.get("layer", -1.0), m.get("size", 4.0), m.get("vary", 0.0), m.get("dirt", 0.0))
+	return Materials.shader("interior", { "m_a": a, "m_b": b, "m_c": c, "m_d": d, "fine": Materials.sheet("fine"), "noise": load("res://assets/textures/noise.png") })
+
+## A piece of furniture as one mesh. x: away from the wall, y: along it.
+static func mesh_of(name: String) -> ArrayMesh:
+	open()
+	if _meshes.has(name): return _meshes[name]
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for q: Array in data.props[name].parts:
+		var size := Vector3(q[3], q[5], q[4])
+		var at := Vector3(q[0], q[2] + q[5] / 2.0, -q[1])
+		var m: PrimitiveMesh
+		if q.size() > 8:
+			var r := CylinderMesh.new()
+			r.top_radius = 0.5; r.bottom_radius = 0.5; r.height = 1.0; r.radial_segments = 12; r.rings = 1
+			m = r
+		else: m = BoxMesh.new()
+		var a := m.get_mesh_arrays()
+		var tint := _lin(q[7]) if q.size() > 7 and q[7] else Color.WHITE
+		tint.a = look(q[6]) / 63.0
+		for i: int in a[Mesh.ARRAY_INDEX]:
+			var v: Vector3 = a[Mesh.ARRAY_VERTEX][i] * size
+			var n: Vector3 = (a[Mesh.ARRAY_NORMAL][i] / size).normalized()
+			if n.y < -0.9 and at.y - size.y / 2.0 < 0.01: continue
+			st.set_color(tint); st.set_normal(n); st.set_uv2(Vector2(1, 0))
+			st.set_uv(Vector2(v.x, v.z) if absf(n.y) > 0.5 else Vector2(v.z if absf(n.x) > 0.5 else v.x, v.y + at.y))
+			st.add_vertex(at + v)
+	_meshes[name] = st.commit()
+	return _meshes[name]
+
+## A room for furniture: a rectangle, and whatever it is cut by.
+class Room:
+	var kind := ""
+	var at := Vector2.ZERO             # its middle
+	var yaw := 0.0                     # along its long side
+	var long := 0.0
+	var wide := 0.0
+	var z := 0.0
+	var poly := PackedVector2Array()   # where it is not the whole rectangle
+	var keep: Array = []               # [middle, yaw, half length, half width] nothing stands there
+	func dir() -> Vector2: return Vector2.from_angle(yaw)
+	func point(l: float, w: float) -> Vector2: return at + dir() * l + dir().orthogonal() * -w
+	func corners(grow := 0.0) -> PackedVector2Array:
+		var l := long / 2.0 + grow
+		var w := wide / 2.0 + grow
+		return PackedVector2Array([point(-l, -w), point(l, -w), point(l, w), point(-l, w)])
+
+class Plan:
+	var slabs: Array = []
+	var lamps := PackedFloat64Array()  # x, y, z, power
+	var props := {}                    # name -> [Vector3, yaw, colour]
+	var solid := PackedFloat64Array()  # x, y, yaw, half length, half width, from, to
+	var _taken: Array = []             # [middle, yaw, half length, half width, z]
+	var rng := RandomNumberGenerator.new()
+	var size := 1.0                    # of furniture and people
+	func _init() -> void: Rooms.open(); size = Game.size
+
+	## look: [floor, wall, cap]. more: tall, ceil, storey, link, rail, steps, ghost, tint.
+	func slab(poly: PackedVector2Array, line: PackedVector3Array, looks: Array, more := {}) -> Dictionary:
+		var d := { "poly": poly, "line": line, "floor": Rooms.look(looks[0]), "wall": Rooms.look(looks[1]), "cap": Rooms.look(looks[2]) if looks[2] else 0, "top": Rooms.look("concrete") }
+		d.merge(more)
+		slabs.append(d)
+		return d
+	func level(poly: PackedVector2Array, z: float, looks: Array, more := {}) -> Dictionary: return slab(poly, PackedVector3Array([Vector3(0, 0, z)]), looks, more)
+	func lamp(name: String, x: float, y: float, z: float, yaw := 0.0, power := 1.0) -> void:
+		lamps.append_array(PackedFloat64Array([x, y, z, power * float(Rooms.data.props[name].get("lamp", 1.0))]))
+		prop(name, x, y, z, yaw)
+	func prop(name: String, x: float, y: float, z: float, yaw := 0.0, tint := Color.WHITE) -> void:
+		if not props.has(name): props[name] = []
+		props[name].append([Vector3(x, y, z), yaw, tint])
+		var s: Array = Rooms.data.props[name].get("solid", [])
+		if s: solid.append_array(PackedFloat64Array([x, y, yaw, s[0] * size / 2.0, s[1] * size / 2.0, z, z + s[2] * size]))
+	static func _apart(a: Array, b: Array) -> bool:
+		for q: float in [a[1], a[1] + PI / 2, b[1], b[1] + PI / 2]:
+			var n := Vector2.from_angle(q)
+			var r := 0.0
+			for o: Array in [a, b]: r += absf(cos(o[1] - q)) * o[2] + absf(sin(o[1] - q)) * o[3]
+			if absf((b[0] - a[0]).dot(n)) >= r: return true
+		return false
+	## Puts it there if there is room.
+	func try_prop(r: Room, name: String, at: Vector2, yaw: float, tint := Color.WHITE, z := NAN) -> bool:
+		var s: Array = Rooms.data.props[name].get("solid", [0.1, 0.8, 0.1])
+		var me := [at, yaw, s[0] * size / 2.0 + 0.02, s[1] * size / 2.0 + 0.02, r.z]
+		var dir := Vector2.from_angle(yaw)
+		for i in 4:
+			var q: Vector2 = at + dir * me[2] * (1 if i & 1 else -1) + dir.orthogonal() * me[3] * (1 if i & 2 else -1)
+			var o: Vector2 = (q - r.at).rotated(-r.yaw)
+			if absf(o.x) > r.long / 2.0 + 0.04 or absf(o.y) > r.wide / 2.0 + 0.04 or r.poly and not Geometry2D.is_point_in_polygon(q, r.poly): return false
+		for k: Array in r.keep: if not _apart(k, me): return false
+		for k: Array in _taken: if absf(k[4] - r.z) < 1.0 and not _apart(k, me): return false
+		_taken.append(me)
+		prop(name, at.x, at.y, r.z if is_nan(z) else z, yaw, tint)
+		return true
+	const TINTS: Array[String] = ["#a8322a", "#2f5f9e", "#d8b23a", "#3d7a4c", "#c9c2b0", "#5b4a7a", "#c8662a", "#2b3338", "#7a9aa0", "#8a5a3a"]
+	func tint() -> Color: return Color(TINTS[rng.randi() % TINTS.size()]).srgb_to_linear()
+
+	## Lamps and furniture as assets/rooms.json has it for this kind of room.
+	func furnish(r: Room) -> void:
+		var k: Dictionary = Rooms.data.kinds[r.kind]
+		for p: Dictionary in k.get("put", []): _put(r, p)
+		if not k.has("lamp"): return
+		var gap: float = k.lamp_gap
+		var n := maxi(1, roundi(r.long / gap))
+		var m := maxi(1, roundi(r.wide / (gap * 1.3)))
+		for i in n: for j in m:
+			var q := r.point((i + 0.5) / n * r.long - r.long / 2.0, (j + 0.5) / m * r.wide - r.wide / 2.0)
+			if r.poly and not Geometry2D.is_point_in_polygon(q, r.poly): continue
+			lamp(k.lamp, q.x, q.y, r.z + float(k.get("lamp_at", 2.75)), r.yaw + PI / 2 * float(k.get("lamp_turn", 1.0)))
+	func _put(r: Room, p: Dictionary) -> void:
+		var names: Array = p.prop if p.prop is Array else [p.prop]
+		var most := int(p.get("most", 999))
+		var from: float = p.get("from", 0.0)
+		var chance: float = p.get("chance", 1.0)
+		var n := 0
+		var name := func() -> String: return names[rng.randi() % names.size()]
+		if p.get("at", "") == "any":
+			for i in ceili(r.long * r.wide / float(p.per)):
+				var what: String = name.call()
+				for t in 8: if try_prop(r, what, r.point((rng.randf() - 0.5) * r.long, (rng.randf() - 0.5) * r.wide), rng.randf() * TAU, tint()): break
+			return
+		if p.get("along", "") == "middle":
+			var every: float = p.every
+			var room := r.long - 2.0 * float(p.get("margin", 1.0))
+			var c := maxi(1, floori((room - from) / every) + 1)
+			for i in c:
+				if n >= most: return
+				var l := -room / 2.0 + from + i * every
+				if l > room / 2.0 or rng.randf() > chance: continue
+				if try_prop(r, name.call(), r.point(l, float(p.get("side", 0.0))), r.yaw - PI / 2 * (1.0 if p.get("turn", "") != "swap" or i % 2 == 0 else -1.0), tint()): n += 1
+			return
+		if p.get("along", "") == "walls":
+			# The long sides first, then the ends. Their backs to the wall.
+			for side in 4:
+				if p.has("sides") and side not in p.sides.map(func(q: float) -> int: return int(q)): continue
+				var end := side >= 2
+				var len_ := r.wide if end else r.long
+				var sgn := 1.0 if side % 2 == 0 else -1.0
+				var yaw := r.yaw + (PI if sgn > 0.0 else 0.0) if end else r.yaw + PI / 2 * (-1.0 if sgn < 0.0 else 1.0) * -1.0
+				var l := 0.6 + from
+				while l < len_ - 0.5:
+					if n >= most: return
+					var what: String = name.call()
+					var s: Array = Rooms.data.props[what].get("solid", [0.1, 0.8, 0.1])
+					var off: float = (r.long if end else r.wide) / 2.0 - s[0] * size / 2.0 - float(p.get("gap", 0.03)) if Rooms.data.props[what].has("solid") else (r.long if end else r.wide) / 2.0
+					var q := r.point(off * sgn, l - len_ / 2.0) if end else r.point(l - len_ / 2.0, off * sgn)
+					if rng.randf() <= chance and try_prop(r, what, q - (Vector2.from_angle(yaw) * -0.055 if not Rooms.data.props[what].has("solid") else Vector2.ZERO), yaw, tint()): n += 1
+					l += maxf(float(p.every), 0.3)
+			return
+		if p.get("at", "") == "grid":
+			var ex: float = p.every[0]
+			var ey: float = p.every[1]
+			var m: float = p.get("margin", 1.0)
+			var c := maxi(1, floori((r.long - 2.0 * m) / ex) + 1)
+			var e := maxi(1, floori((r.wide - 2.0 * m) / ey) + 1)
+			for i in c: for j in e:
+				if n >= most or rng.randf() > chance: continue
+				if try_prop(r, name.call(), r.point((i - (c - 1) / 2.0) * ex, (j - (e - 1) / 2.0) * ey), r.yaw + deg_to_rad(p.get("yaw", 0.0)) + (PI if p.get("turn", "") == "swap" and (i + j) % 2 else 0.0), tint()): n += 1
+
+	# ---------- building ----------
+	var rooms: OsmRooms
+	var parts: Array
+	## May run on any thread.
+	func work() -> void:
+		rooms = OsmRooms.new()
+		parts = rooms.build(slabs, lamps)
+		rooms.add_boxes(solid)
+	## In the game's own. The nodes carry "low": the lowest floor a piece belongs to.
+	func stand(root: Node3D, mat: ShaderMaterial) -> void:
+		for p: Dictionary in parts:
+			var m := ArrayMesh.new()
+			m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, p.arrays)
+			var o := MeshInstance3D.new()
+			o.mesh = m; o.material_override = mat; o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			o.set_meta("storey", p.storey)
+			root.add_child(o)
+		parts = []
+		for name: String in props:
+			var cells := {}
+			for q: Array in props[name]:
+				var k := Vector3i(floori(q[0].x / PIECE), floori(q[0].y / PIECE), roundi(q[0].z))
+				if not cells.has(k): cells[k] = []
+				cells[k].append(q)
+			for k: Vector3i in cells:
+				var mm := MultiMesh.new()
+				mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; mm.use_custom_data = true; mm.mesh = Rooms.mesh_of(name)
+				mm.instance_count = cells[k].size()
+				var low := INF
+				for i in cells[k].size():
+					var q: Array = cells[k][i]
+					var at: Vector3 = q[0]
+					var under := rooms.floor_at(at.x, at.y, at.z, 0.1); low = minf(low, at.z if is_nan(under) else under)
+					mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, q[1]).scaled(Vector3.ONE * (size if Rooms.data.props[name].has("solid") else 1.0)), World.to_godot(at.x, at.y, at.z)))
+					mm.set_instance_color(i, Color.WHITE)
+					mm.set_instance_custom_data(i, Color(maxf(0.02, rooms.light(lamps, at.x, at.y, at.z + 0.6)), q[2].r, q[2].g, q[2].b))
+				var o := MultiMeshInstance3D.new()
+				o.multimesh = mm; o.material_override = mat
+				o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if Rooms.data.props[name].has("solid") else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				o.set_meta("low", low)
+				root.add_child(o)
+
+## The lamps next to the player as lights of the engine.
+class Lights extends Node3D:
+	var _spots: Array[SpotLight3D] = []
+	var _wait := 0.0
+	func step(dt: float, lamps: PackedFloat64Array, tint: Color, energy := 2.2) -> void:
+		var full: bool = Game.world.lights.full
+		if _spots.size() != (12 if full else 4):
+			for l in _spots: l.queue_free()
+			_spots.clear()
+			for i in 12 if full else 4:
+				var l := SpotLight3D.new()
+				l.spot_angle = 68.0; l.spot_angle_attenuation = 0.6; l.spot_attenuation = 0.8; l.rotation.x = -PI / 2
+				l.shadow_enabled = full and i < 4; l.shadow_bias = 0.05; l.shadow_blur = 0.8; l.light_specular = 0.7
+				_spots.append(l); add_child(l)
+		_wait -= dt
+		if _wait > 0.0: return
+		_wait = 0.12
+		var p := Game.player
+		var best: Array[Vector2] = []
+		for i in range(0, lamps.size(), 4):
+			var h := lamps[i + 2] - p.h
+			if h < 0.5 or h > 5.5: continue
+			var d := Vector2(lamps[i] - p.x, lamps[i + 1] - p.y).length_squared()
+			if d < 700.0: best.append(Vector2(d, i))
+		best.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.x < b.x)
+		for j in _spots.size():
+			var l := _spots[j]
+			l.visible = j < best.size()
+			if not l.visible: continue
+			var i := int(best[j].y)
+			l.position = World.to_godot(lamps[i], lamps[i + 1], lamps[i + 2] - 0.12)
+			l.spot_range = 7.5; l.light_color = tint; l.light_energy = energy * lamps[i + 3]
+	func off() -> void: for l in _spots: l.visible = false

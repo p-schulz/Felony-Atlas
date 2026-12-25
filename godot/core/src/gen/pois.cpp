@@ -107,10 +107,15 @@ void write_below(Writer &w, const Gen &g) {
 	const Net &net = g.net;
 	const double lim = net.half - 3;
 	w.key("below").open('[');
-	auto put = [&](const char *kind, const std::vector<V2> &p, double r) {
-		w.open('{').kt("kind", kind).kn("r", r).key("p").open('[');
+	auto layer = [](const Tags &t) { double v = parse_float(t["layer"]); if (std::isnan(v)) v = parse_float(t["level"]); return std::isnan(v) || v >= 0 ? -1. : v; };
+	auto put = [&](const char *kind, const std::vector<V2> &p, double r, const Tags &t, const std::vector<V2> *outline = nullptr) {
+		w.open('{').kt("kind", kind).kn("r", r).kn("layer", layer(t)).key("p").open('[');
 		for (const V2 &q : p) w.n(q.x).n(q.y);
-		w.close(']').close('}');
+		w.close(']');
+		if (const Str n = t["name"]) w.kt("name", std::string(n));
+		if (const Str n = t["railway"]) w.kt("cls", std::string(n));
+		if (outline) { w.key("outline").open('['); for (const V2 &q : *outline) w.n(q.x).n(q.y); w.close(']'); }
+		w.close('}');
 	};
 	for (const Way &q : net.osm->ways) {
 		const Tags &t = q.tags;
@@ -132,14 +137,17 @@ void write_below(Writer &w, const Gen &g) {
 			}
 			if (best < 4 || std::fabs(a.x) > lim || std::fabs(a.y) > lim || std::fabs(b.x) > lim || std::fabs(b.y) > lim) continue;
 			const bool ring = q.nodes.front() == q.nodes.back();
-			put(platform ? "platform" : "foot", { a, b }, ring ? std::clamp(std::fabs(area) / 2 / best / 2 + 0.6, 1.6, 7.0) : 2.2);
+			put(platform ? "platform" : "foot", { a, b }, ring ? std::clamp(std::fabs(area) / 2 / best / 2 + 0.6, 1.6, 7.0) : 2.2, t, &p);
 			continue;
 		}
 		std::vector<V2> run;
-		auto flush = [&]() { if (run.size() > 1) put(track ? "rail" : "foot", run, track ? 2.7 : 1.7); run.clear(); };
+		auto flush = [&]() { if (run.size() > 1) put(track ? "rail" : "foot", run, track ? 2.7 : 1.7, t); run.clear(); };
 		for (const V2 &c : p) { if (std::fabs(c.x) < lim && std::fabs(c.y) < lim) run.push_back(c); else flush(); }
 		flush();
 	}
+	w.close(']');
+	w.key("wells").open('[');
+	for (const auto &q : g.out.wells) { w.open('{').kn("x", q.x).kn("y", q.y).kn("h", q.h).kn("yaw", q.yaw).kn("len", q.len).kn("wide", q.wide).kn("deep", q.deep); if (!q.name.empty()) w.kt("name", q.name); w.close('}'); }
 	w.close(']');
 }
 } // namespace

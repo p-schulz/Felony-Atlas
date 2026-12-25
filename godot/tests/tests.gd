@@ -138,7 +138,7 @@ func t_drive() -> void: await _replay("res://tests/player-test-town.json")
 func t_small() -> void:
 	var raw := FileAccess.get_file_as_bytes(ProjectSettings.globalize_path("res://").path_join("../web/osm-files/map.osm.gz")).decompress_dynamic(-1, FileAccess.COMPRESSION_GZIP)
 	var gen: RefCounted = ClassDB.instantiate("OsmGenerator")
-	var place := { "lat": 48.778625000000005, "lon": 9.17824, "half": 500, "country": "de", "name": "stuttgart-straight", "title": "Stuttgart", "smooth": 0.0, "more_stairs": 0, "earthworks": 0, "ridged_roofs": 0, "road_tunnels": 0, "joined_buildings": 0, "curbstones": 0, "adverts": 0, "hydrants": 0, "street_objects": 0, "scenery": 0, "works": 0, "road_boards": 0, "guard_rails": 0, "turn_lanes": 0, "highways": 0 }
+	var place := { "lat": 48.778625000000005, "lon": 9.17824, "half": 500, "country": "de", "name": "stuttgart-straight", "title": "Stuttgart", "smooth": 0.0, "more_stairs": 0, "earthworks": 0, "ridged_roofs": 0, "road_tunnels": 0, "joined_buildings": 0, "curbstones": 0, "adverts": 0, "hydrants": 0, "street_objects": 0, "scenery": 0, "works": 0, "road_boards": 0, "guard_rails": 0, "turn_lanes": 0, "highways": 0, "subways": 0 }
 	gen.begin(place, raw, {})
 	while gen.step(): pass
 	var path := MapMaker.DIR + "stuttgart-straight.fmap"
@@ -1011,21 +1011,60 @@ func t_below() -> void:
 	p.stand(d.bx, d.by, Below.DEPTH, 0.0)
 	ok(u.use() and not u.on() and not Game.map.blocked(p.x, p.y, p.h), "and up")
 	await main.world.load_map("res://maps/stuttgart-small.fmap"); main.start({ "seed": 5 })
-	ok(not u.sewer and u.doors.size() > 5, "the real one in Stuttgart", u.doors.size())
+	ok(not u.sewer and u.metro != null and u.doors.size() > 5, "the real one in Stuttgart", u.doors.size())
 	u.dive()
 	p = Game.player
-	ok(u.on(), "down by cheat")
-	var ways := u._rails.filter(func(l: PackedVector2Array) -> bool: return l.size() > 2)
-	ways.sort_custom(func(a: PackedVector2Array, b: PackedVector2Array) -> bool: return a.size() > b.size())
-	var l: PackedVector2Array = ways[0]
-	u._rails = [l] as Array[PackedVector2Array]
-	p.stand(l[1].x, l[1].y, Below.DEPTH, 0.0); u._next = 0.0
-	Game.classic.on = true
-	var h := Game.classic.health
-	for n in 1500:
+	ok(u.on() and not Game.map.blocked(p.x, p.y, p.h), "down by cheat", p.h)
+	# From the upper level one walks to a platform by the stairs.
+	var st: Dictionary = u.metro.stations.filter(func(o: Dictionary) -> bool: return o.platforms.size() > 0)[0]
+	var hall: Rooms.Room = st.platforms[0].room
+	var q := u._spot(hall)
+	ok(q != Vector3.INF and absf(Game.map.height(q.x, q.y, q.z + 0.3, 0.5) - q.z) < 0.05, "a platform to stand on")
+	ok(not Game.map.height(st.at.x, st.at.y, st.z + Metro.UP + 0.2, 0.5) < st.z + Metro.UP - 0.1, "and a level above it")
+	p.stand(q.x, q.y, q.z, 0.0); u._hidden = true
+	for n in 20: u.update(0.05)
+	ok(u._guests.size() > 4, "people wait", u._guests.size())
+	u._train.clear(); u._next = 0.0
+	Game.classic.on = false
+	var halted := false
+	for n in 2400:
 		u.update(0.05)
-		if Game.classic.health < h: break
-	ok(Game.classic.health < h, "trains run, and one should not stand there")
+		if u._halt > 0.0 and Vector2(u._train[0].x - p.x, u._train[0].y - p.y).length() < 90.0: halted = true; break
+	ok(halted, "a train stops at the platform")
+	if halted:
+		var c := u._train[0]
+		var e := u._edge(hall, Vector2(c.x, c.y))
+		if e != Vector3.INF: p.stand(e.x, e.y, e.z, 0.0)
+		if e != Vector3.INF and u._stops.any(func(o: float) -> bool: return o > u._s + 1.0):
+			ok(u.use() and p.rides < 0, "one gets on")
+			for n in 3000:
+				u.update(0.05)
+				if u._halt > 0.0 and u._v == 0.0 and n > 100: break
+			ok(u.use() and p.rides == 0 and p.mode == PlayerBody.FOOT and not Game.map.blocked(p.x, p.y, p.h), "and off at the next station", p.h)
+	# On the tracks one should not stand there.
+	u._train.clear(); u._next = 0.0; u._start()
+	ok(not u._train.is_empty(), "the next one comes")
+	if u._train:
+		var t := u._at(u._s + 40.0)
+		p.stand(t.x, t.y, t.z - Metro.BED, 0.0); u._stops.clear()
+		Game.classic.on = true
+		var h := Game.classic.health
+		for n in 300:
+			u.update(0.05)
+			if Game.classic.health < h: break
+		ok(Game.classic.health < h, "trains run, and one should not stand there")
+	# Stairs in the street: down and up on foot, where this map has them.
+	for w: Dictionary in u.doors:
+		if not w.well or w.get("cut", false): continue
+		var v := Vector2.from_angle(w.yaw)
+		p.stand(w.x + v.x * 0.5, w.y + v.y * 0.5, w.h - 0.3, w.yaw); p.h = Game.map.height(p.x, p.y, w.h, 0.2)
+		var k := Intent.new(); k.move = v
+		for n in 300: p.update(0.02, k, []); u.update(0.02)
+		var down := u.on()
+		k.move = -v
+		for n in 400: p.update(0.02, k, []); u.update(0.02)
+		ok(down and not u.on(), "down the stairs and up again", [down, u.on(), p.h])
+		break
 ## Trailers, the rope, and walls.
 func t_load() -> void:
 	await fresh()
