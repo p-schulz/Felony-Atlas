@@ -28,7 +28,7 @@ func _ready() -> void:
 	main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	main.set_process(false)
-	for t: String in ["live"] if only == "live" else ["packages", "textures", "daylight", "weather", "drive", "small", "bench", "start", "enter", "jobs", "combat", "medics", "bumps", "reel", "sandbox", "town", "sites", "police", "search", "duty", "beat", "stream", "finds", "tank", "heli", "water", "poles", "props", "bikes", "places", "trade", "rules", "rails", "news", "money", "extras", "streets", "power", "load", "below", "indoors", "tunnels", "santa", "race", "feats", "plants", "fire", "fronts", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "editor", "traffic", "input", "look", "choices", "signs", "works", "size", "ui", "film", "worlds", "sound", "maker", "boarding", "damage"]:
+	for t: String in ["live"] if only == "live" else ["packages", "textures", "daylight", "weather", "drive", "small", "bench", "start", "enter", "jobs", "combat", "medics", "bumps", "reel", "sandbox", "town", "sites", "police", "search", "duty", "beat", "stream", "finds", "tank", "heli", "water", "poles", "props", "bikes", "places", "trade", "rules", "rails", "news", "money", "extras", "streets", "power", "load", "below", "indoors", "tunnels", "santa", "race", "feats", "plants", "fire", "fronts", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "editor", "traffic", "input", "look", "choices", "signs", "works", "size", "ui", "film", "worlds", "sound", "maker", "boarding", "damage", "churches", "tracks"]:
 		if only and t not in only.split(",") and t != "start": continue
 		var t0 := Time.get_ticks_msec()
 		var f := failed
@@ -138,7 +138,7 @@ func t_drive() -> void: await _replay("res://tests/player-test-town.json")
 func t_small() -> void:
 	var raw := FileAccess.get_file_as_bytes(ProjectSettings.globalize_path("res://").path_join("../web/osm-files/map.osm.gz")).decompress_dynamic(-1, FileAccess.COMPRESSION_GZIP)
 	var gen: RefCounted = ClassDB.instantiate("OsmGenerator")
-	var place := { "lat": 48.778625000000005, "lon": 9.17824, "half": 500, "country": "de", "name": "stuttgart-straight", "title": "Stuttgart", "smooth": 0.0, "more_stairs": 0, "earthworks": 0, "ridged_roofs": 0, "road_tunnels": 0, "joined_buildings": 0, "curbstones": 0, "adverts": 0, "hydrants": 0, "street_objects": 0, "scenery": 0, "works": 0, "road_boards": 0, "guard_rails": 0, "turn_lanes": 0, "highways": 0, "subways": 0 }
+	var place := { "lat": 48.778625000000005, "lon": 9.17824, "half": 500, "country": "de", "name": "stuttgart-straight", "title": "Stuttgart", "smooth": 0.0, "more_stairs": 0, "earthworks": 0, "ridged_roofs": 0, "road_tunnels": 0, "joined_buildings": 0, "curbstones": 0, "adverts": 0, "hydrants": 0, "street_objects": 0, "scenery": 0, "works": 0, "road_boards": 0, "guard_rails": 0, "turn_lanes": 0, "highways": 0, "churches": 0, "subways": 0 }
 	gen.begin(place, raw, {})
 	while gen.step(): pass
 	var path := MapMaker.DIR + "stuttgart-straight.fmap"
@@ -2380,6 +2380,45 @@ func t_works() -> void:
 		ok(o.boards.all(func(b: Dictionary) -> bool: return b.y > -270.0), "beside the right carriageway")
 		signs.free()
 		ok(rails.call(o) > 300, "guard rails beside the motorway", rails.call(o))
+## A church, its bell tower and a square tower, with and without what makes them that.
+func t_churches() -> void:
+	var els := []
+	var put := func(x: float, y: float, w: float, d: float, tags: Dictionary) -> void:
+		var ids := []
+		for q: Vector2 in [Vector2(x, y), Vector2(x + w, y), Vector2(x + w, y + d), Vector2(x, y + d)]:
+			els.append({ "type": "node", "id": els.size() + 1, "lat": 48.4 + q.y / 111200.0, "lon": 10.2 + q.x / 73900.0 }); ids.append(els.size())
+		els.append({ "type": "way", "id": els.size() + 1, "nodes": ids + [ids[0]], "tags": tags })
+	put.call(-40, 0, 34, 12, { "building": "church" }); put.call(20, 0, 7, 7, { "building": "bell_tower", "height": "30" }); put.call(50, 0, 8, 8, { "building": "tower", "height": "24" })
+	els.append({ "type": "node", "id": 9001, "lat": 48.4 - 0.0002, "lon": 10.1995 }); els.append({ "type": "node", "id": 9002, "lat": 48.4 - 0.0002, "lon": 10.2005 }); els.append({ "type": "way", "id": 9003, "nodes": [9001, 9002], "tags": { "highway": "residential", "name": "Kirchweg" } })
+	var tris := []
+	for on: int in [1, 0]:
+		var gen: RefCounted = ClassDB.instantiate("OsmGenerator")
+		gen.begin({ "lat": 48.4, "lon": 10.2, "half": 100, "country": "de", "name": "churches", "title": "Churches", "churches": on }, JSON.stringify({ "version": 0.6, "elements": els }).to_utf8_buffer(), {})
+		while gen.step(): pass
+		var path := MapMaker.DIR + "churches-test.fmap"
+		var stored := MapMaker._store(gen.take(), path)
+		ok(not stored.has("error"), "a parish", stored.get("error", ""))
+		var pack := MapPackage.new()
+		pack.open(path)
+		var names: Array = pack.json("manifest.json").materials
+		DirAccess.remove_absolute(path)
+		var has := names.filter(func(n: String) -> bool: return n.begins_with("church_"))
+		tris.append(has.size())
+		if on: ok(["church_glass", "church_door", "church_louvre", "church_clock", "church_gold", "church_trim"].all(func(n: String) -> bool: return n in has) and has.all(func(n: String) -> bool: return main.world.mats.table.has(n)), "windows, a door, a belfry, a clock, something golden on top", has)
+	ok(tris[1] == 0, "plain houses when switched off", tris)
+## Tracks in the snow: only where it lies, and gone when wiped.
+func t_tracks() -> void:
+	await fresh()
+	var T: SnowTracks = main.world.snow_tracks
+	main.world.weather.cover = 0.0
+	run(0.3)
+	ok(not T.on, "none on bare ground")
+	main.world.weather.cover = 1.0
+	run(0.1)
+	T.blast(Game.player.x, Game.player.y, 3.0)
+	ok(T.on and T._list.any(func(q: Dictionary) -> bool: return q.kind == SnowTracks.CRATER), "a crater in the snow")
+	main.world.weather.cover = 0.0; run(0.1)
+	ok(not T.on, "and gone with it")
 func t_traffic() -> void:
 	await fresh()
 	var worst := 0.0

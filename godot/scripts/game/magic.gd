@@ -18,7 +18,7 @@ func clear() -> void: has = false; sleigh = null
 func on() -> bool: return has and Game.world.weather.xmas
 ## Nothing hurts the player.
 func shield() -> bool: return on() or is_sleigh(Game.player.car)
-func safe(c: CarBody) -> bool: return is_sleigh(c) or c == Game.player.car and shield()
+func safe(c: CarBody) -> bool: return is_sleigh(c) or Game.player != null and c == Game.player.car and shield()
 func give(x: float, y: float, h: float) -> void:
 	sparkle(x, y, h + 1.0, 60)
 	Game.sound.play("sleigh_bells", x, y, h + 1.5, 2.0)

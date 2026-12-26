@@ -827,6 +827,17 @@ calls it off. What follows (crime, engine, the player's car) is settled at the e
 - **Tracks**: `SnowTracks` (`scripts/world/snow_tracks.gd`). Screen space was the first idea; it forgets what leaves the picture and what a lamp post hides. So it is a map seen from above, 64 m round the player (48 m on phones), a `SubViewport` that is never cleared: only new stamps are drawn (`snow_stamp.gdshader`: shoe, tyre with tread, body, crater), red is how deep, green what was pushed up. The map wraps at its edges, squares are wiped as they come into reach. It costs one small draw per frame and one texture read per pixel of snow.
 - Everybody within 34 m leaves them: walkers, police, cyclists, cars, tanks, whoever falls over. They fade in about four minutes, faster while it snows. Not kept in the saved game. One map for all levels, so prints under a bridge also show on it.
 
+## Churches and pyramid roofs
+
+- `core/src/gen/churches.cpp`, option `churches` (off for the comparison with the web edition; `bake-map.mjs --churches 0`). It needs `joined_buildings`.
+- **An outline becomes a church.** Most maps know one polygon. `plan_church` measures how wide it is along its length and takes it apart: nave, transept, aisles with a clerestory above 15.5 m of width, a tower at the front (two for a cathedral), a turret on the ridge for a chapel. The front is the end away from the narrow one, else the west. The parts are houses like all others, `masonry.cpp` unites them.
+- **On the walls**: what is left to see of them (`WallBit`) gets arched windows with tracery and leaded glass that glows at night, buttresses, flying buttresses over aisles, portals with steps, a rose, friezes, copings, pinnacles, belfries with louvres, clocks, and a cross or a cock on top. Three styles: Gothic, Romanesque, Baroque, from `building:architecture`, else from the id. Brick only in the north.
+- **Mapped parts** (`building:part`) keep their shapes and heights and are dressed as well. If they cover less than 60 % of the outline, the rest is built too: the Stiftskirche used to be two towers without a church.
+- **Roofs**: onions, domes, cones and spires are real ones now (they were flat-sided pyramids). Pyramids have as many sides as the house. Square houses and towers get one now and then where the map says nothing (`Spec.tent`).
+- Stone, brick, slates, copper, doors and glass are drawn by the shader from metres (`masonry()` in `surface.gdshaderinc`); no new textures. They add 1 MB to the 47 MB of Stuttgart.
+- Not done: interiors, mosques, synagogues and temples (still plain houses), apses that the outline does not have. Worlds generated earlier keep their old churches until they are made again.
+- The three maps that ship with the game are baked anew, so Stuttgart also has the building sites, car parks and so on that came after its last bake.
+
 ## Not verified: needs a real machine
 
 Everything so far ran in a container without a graphics card. In this order:

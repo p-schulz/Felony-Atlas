@@ -11,7 +11,7 @@ func _init() -> void:
 	if not place.has("earthworks"): place.earthworks = 0
 	if not place.has("ridged_roofs"): place.ridged_roofs = 0
 	if not place.has("road_tunnels"): place.road_tunnels = 0
-	for k: String in ["joined_buildings", "curbstones", "adverts", "hydrants", "street_objects", "scenery", "works", "sites", "road_boards", "guard_rails", "turn_lanes", "highways", "subways"]: if not place.has(k): place[k] = 0
+	for k: String in ["joined_buildings", "curbstones", "adverts", "hydrants", "street_objects", "scenery", "works", "sites", "road_boards", "guard_rails", "turn_lanes", "highways", "subways", "churches"]: if not place.has(k): place[k] = 0
 	gen.begin(place, FileAccess.get_file_as_bytes(a[0]), {})
 	while gen.step(): pass
 	var r: Dictionary = gen.take()

@@ -72,7 +72,7 @@ std::optional<double> num(Str v) {
 	return std::isfinite(n) ? std::optional<double>(n) : std::nullopt;
 }
 
-struct OBB { bool ok = false; double cx, cy; V2 u, v; double A, B; };
+using OBB = HouseBox;
 OBB obb(const Pts &pts) {
 	const Pts hull = convex_hull(pts);
 	OBB o;
@@ -111,8 +111,9 @@ struct Spec {
 	double height, minH;
 	std::optional<double> roofH, levels;
 	bool includes_roof, canopy;
+	bool tent = false;                          // a pyramid roof nobody mapped
 };
-Spec building_spec(const Footprint &fp, bool works) {
+Spec building_spec(const Footprint &fp, bool works, bool tents) {
 	const Tags &t = *fp.tags;
 	Spec s;
 	const Str b = t["building"], bp = t["building:part"], lu(fp.landuse);
@@ -142,9 +143,18 @@ Spec building_spec(const Footprint &fp, bool works) {
 	if (!sh) sh = Str(pitched(s.type) && fp.outer.size() <= 8 && fp.holes.empty() ? "gabled" : "flat");
 	if (!fp.holes.empty()) sh = Str("flat");
 	s.shape = std::string(sh);
+	if (tents && !t["roof:shape"] && fp.holes.empty() && fp.outer.size() >= 4 && fp.outer.size() <= 8 && area > 30 && area < 330) {
+		// Square houses and towers may have a pyramid.
+		const OBB q = obb(fp.outer);
+		const bool square = q.ok && q.A < q.B * 1.28 && area > 0.8 * 4 * q.A * q.B;
+		const double tall = parse_length(t["height"]).value_or(0), lv = num(t["building:levels"]).value_or(0);
+		const bool tower = Str(s.type).in({ "tower", "gatehouse", "water_tower" }) || t["man_made"] == "tower" || t["historic"].in({ "tower", "city_gate" }) || t["tower:type"] == "defensive";
+		const bool home = Str(s.type).in({ "house", "detached", "villa", "yes", "residential", "apartments", "pavilion", "summer_house" }) && lv <= 4 && tall < 14 && (s.type != "yes" || area < 200);
+		if (square && (tower || (home && hash(double(fp.osm.id) * 31 + 17) < (s.type == "yes" ? 0.22 : 0.4)))) { s.shape = "pyramidal"; s.tent = true; if (tower) s.roofH = jmin(q.B * 1.7, tall > 0 ? tall * 0.4 : 12); }
+	}
 	auto height = parse_length(t["height"]);
 	if (!height) height = parse_length(t["est_height"]);
-	s.roofH = parse_length(t["roof:height"]);
+	if (const auto r = parse_length(t["roof:height"])) s.roofH = r;
 	if (!s.roofH && roof_levels) s.roofH = *roof_levels * LEVEL_H;
 	s.minH = parse_length(t["min_height"]).value_or(min_level ? *min_level * LEVEL_H : 0);
 	s.includes_roof = true;
@@ -172,7 +182,7 @@ Ridge old_roof(const Gen &g, const Footprint &fp, const Pts &outer, const Spec &
 	Ridge R;
 	const OldTown *T = g.old_town.get();
 	const Tags &t = *fp.tags;
-	if (!T || fp.part || !fp.holes.empty() || spec.canopy || spec.minH > 0) return R;
+	if (!T || fp.part || !fp.holes.empty() || spec.canopy || spec.minH > 0 || spec.tent) return R;
 	if (!Str(g.o.country).in({ "", "de", "at", "ch", "li", "lu", "be", "nl", "dk", "fr", "mc", "it", "sm", "cz", "sk", "pl", "hu", "si", "hr", "ba", "rs", "ro", "bg", "es", "pt", "se", "no", "fi", "ee", "lv", "lt", "gb", "ie" })) return R;
 	const bool mapped = bool(t["roof:shape"]);
 	const Str type(spec.type), mat = t["roof:material"], col = t["roof:colour"];
@@ -266,6 +276,7 @@ Pts clip_half(const Pts &poly, double nx, double ny, double c) {
 }
 const char *facade_for(const Spec &s, const Footprint &fp, bool old) {
 	const double h = hash(double(fp.osm.id) * 7 + 3);
+	if (s.tent && s.type == "tower") return "facade_brick";
 	if (s.sheet) return h < 0.5 ? "hall_white" : h < 0.8 ? "hall_grey" : "hall_blue";
 	if (old) return h < 0.75 ? "facade_residential" : "facade_brick";
 	if (s.type == "terminal") return "concrete";
@@ -410,6 +421,24 @@ void door(Gen &g, const Pts &outer, double wall_top, const HeightFn &ground_at, 
 	buf.t(k, k + 1, k + 2, f); buf.t(k, k + 2, k + 3, f);
 }
 
+// The roof reaches over the walls it slopes down to, not over the neighbour.
+template <class Z>
+void eaves(Gen &g, const Footprint &fp, const Pts &outer, double top, double slope, const Z &roof_z, const char *mat, int f) {
+	const double out = 0.4;
+	MeshBuf &roof = g.ms.get("building", mat);
+	for (size_t i = 0; i < outer.size(); i++) {
+		const Pt &a = outer[i], &b = outer[(i + 1) % outer.size()];
+		const double l = jhypot(b.x - a.x, b.y - a.y), za = roof_z(a), zb = roof_z(b);
+		if (l < 1 || za > 0.6 || zb > 0.6) continue;
+		const V2 n{ (b.y - a.y) / l, -(b.x - a.x) / l };
+		const Pt m = pt((a.x + b.x) / 2, (a.y + b.y) / 2);
+		if (roof_z(m) > 0.6 || g.old_town->other(pt(m.x + n.x * 0.6, m.y + n.y * 0.6), &fp)) continue;        // a gable has none
+		const double drop = out * slope;
+		const Pt a1 = pt(a.x + n.x * out, a.y + n.y * out, top + za - drop), b1 = pt(b.x + n.x * out, b.y + n.y * out, top + zb - drop);
+		roof.face({ pt(a.x, a.y, top + za), pt(b.x, b.y, top + zb), b1, a1 }, pt(n.x, n.y, 1), f);
+		g.ms.get("building", "parapet").face({ a1, b1, pt(b1.x, b1.y, b1.h - 0.14), pt(a1.x, a1.y, a1.h - 0.14) }, pt(n.x, n.y, 0), f);        // the gutter
+	}
+}
 // Ridge tiles, eaves and chimneys.
 template <class Z>
 void trim_roof(Gen &g, const Footprint &fp, const Pts &outer, const OBB &box, const Ridge &R, double top, double roofH, const Z &roof_z, int f) {
@@ -429,20 +458,7 @@ void trim_roof(Gen &g, const Footprint &fp, const Pts &outer, const OBB &box, co
 	if (R.hip[1]) hi = jmin(hi, box.A - e);
 	const double z = top + roofH;
 	if (hi - lo > 1) for (int s : { -1, 1 }) roof.face({ P(lo, 0, z + 0.1), P(hi, 0, z + 0.1), P(hi, s * 0.22, z - 0.04), P(lo, s * 0.22, z - 0.04) }, pt(box.v.x * s, box.v.y * s, 1), f);
-	// The roof reaches over the walls it slopes down to, not over the neighbour.
-	const double out = 0.4;
-	for (size_t i = 0; i < outer.size(); i++) {
-		const Pt &a = outer[i], &b = outer[(i + 1) % outer.size()];
-		const double l = jhypot(b.x - a.x, b.y - a.y), za = roof_z(a), zb = roof_z(b);
-		if (l < 1 || za > 0.6 || zb > 0.6) continue;
-		const V2 n{ (b.y - a.y) / l, -(b.x - a.x) / l };
-		const Pt m = pt((a.x + b.x) / 2, (a.y + b.y) / 2);
-		if (g.old_town->other(pt(m.x + n.x * 0.6, m.y + n.y * 0.6), &fp)) continue;
-		const double drop = out * roofH / box.B;
-		const Pt a1 = pt(a.x + n.x * out, a.y + n.y * out, top + za - drop), b1 = pt(b.x + n.x * out, b.y + n.y * out, top + zb - drop);
-		roof.face({ pt(a.x, a.y, top + za), pt(b.x, b.y, top + zb), b1, a1 }, pt(n.x, n.y, 1), f);
-		g.ms.get("building", "parapet").face({ a1, b1, pt(b1.x, b1.y, b1.h - 0.14), pt(a1.x, a1.y, a1.h - 0.14) }, pt(n.x, n.y, 0), f);        // the gutter
-	}
+	eaves(g, fp, outer, top, roofH / box.B, roof_z, "roof_red", f);
 	// Chimneys: at the fire walls and, in a long house, between them.
 	const double id = double(fp.osm.id), L = hi - lo;
 	if (L < 3) return;
@@ -469,6 +485,8 @@ void trim_roof(Gen &g, const Footprint &fp, const Pts &outer, const OBB &box, co
 // The shape of a house, before anything is built.
 struct House {
 	const Footprint *fp = nullptr;
+	Holy holy;                                  // a part of a church
+	std::string loft;                           // a roof that is no planes (churches.cpp)
 	bool ok = false, across = false, flat = true;
 	Spec spec;
 	Pts outer;
@@ -494,24 +512,43 @@ struct House {
 		return { roofH * a, roofH * b, top + roofH * (c - a * o.x - b * o.y) };
 	}
 };
-House shape_house(const Gen &g, const Footprint &fp, const HeightFn &ground_at) {
+OBB box_along(const Pts &outer, V2 u) {
+	Bounds q;
+	for (const Pt &p : outer) q.add(p.x * u.x + p.y * u.y, -p.x * u.y + p.y * u.x);
+	const double cu = (q.x0 + q.x1) / 2, cv = (q.y0 + q.y1) / 2;
+	OBB f;
+	f.ok = true; f.cx = cu * u.x - cv * u.y; f.cy = cu * u.y + cv * u.x; f.u = u; f.v = { -u.y, u.x }; f.A = (q.x1 - q.x0) / 2; f.B = (q.y1 - q.y0) / 2;
+	return f;
+}
+House shape_house(const Gen &g, const Footprint &fp, const HeightFn &ground_at, const Holy *holy = nullptr) {
 	const Options &o = g.o;
 	House H;
 	H.fp = &fp;
-	Spec &spec = H.spec = building_spec(fp, g.o.works);
+	Spec &spec = H.spec = building_spec(fp, g.o.works, g.o.churches && g.o.ridged_roofs);
+	if (holy) {
+		H.holy = *holy;
+		if (!holy->shape.empty()) spec.shape = holy->shape;
+		if (holy->roofH > 0) spec.roofH = holy->roofH;
+		if (holy->eave > 0) { spec.height = holy->eave; spec.includes_roof = false; }
+	}
 	// Rings: outer counter-clockwise, holes clockwise.
 	Pts &outer = H.outer = fp.outer;
 	H.holes = fp.holes;
 	if (!(polygon_area(outer) >= 0)) std::reverse(outer.begin(), outer.end());
 	for (Pts &h : H.holes) if (!(polygon_area(h) < 0)) std::reverse(h.begin(), h.end());
+	if (holy) for (size_t i = 0; i < outer.size() && outer.size() > 3;) {      // corners that are none would cut its walls into slices
+		const Pt &a = outer[(i + outer.size() - 1) % outer.size()], &b = outer[(i + 1) % outer.size()];
+		const Near q = closest_on_segment(outer[i], a, b);
+		if (jhypot(q.x - outer[i].x, q.y - outer[i].y) < 0.12) outer.erase(outer.begin() + long(i)); else i++;
+	}
 	H.area = std::fabs(polygon_area(outer));
 	if (outer.size() < 3 || H.area < 2) return H;
 	H.ok = true;
 	for (const Pt &q : outer) { const double h = ground_at(q.x, q.y); H.gmin = jmin(H.gmin, h); H.gmax = jmax(H.gmax, h); }
 	if (spec.canopy && o.earthworks) if (const double need = track_clearance(g.net, outer) + 0.3; need > H.gmax + spec.height) spec.height = need - H.gmax;
 	H.base = spec.minH > 0 ? H.gmax + spec.minH : H.gmin - 0.3;
-	const Ridge &ridge = H.ridge = old_roof(g, fp, outer, spec, H.area);
-	const OBB &box = H.box = ridge.ok ? ridge.box : obb(outer);
+	const Ridge &ridge = H.ridge = holy ? Ridge() : old_roof(g, fp, outer, spec, H.area);
+	const OBB &box = H.box = ridge.ok ? ridge.box : holy && holy->eave > 0 && holy->role != Tower ? box_along(outer, holy->u) : obb(outer);
 	H.across = !ridge.ok && (*fp.tags)["roof:orientation"] == "across";
 	std::vector<Plane> &planes = H.planes;
 	if (ridge.ok) {
@@ -524,6 +561,34 @@ House shape_house(const Gen &g, const Footprint &fp, const HeightFn &ground_at) 
 		const double B = H.across ? box.A : box.B;
 		H.roofH = spec.roofH.value_or(jmin(8, ridge.ok ? B * 0.85 : spec.shape == "skillion" ? 2 * B * 0.21 : B * 0.7));
 		if (H.roofH < 0.3) planes.clear();
+	}
+	if (g.o.churches && !ridge.ok && box.ok && H.holes.empty()) {
+		const Str mapped = (*fp.tags)["roof:shape"];
+		bool convex = true;
+		for (size_t i = 0; i < outer.size() && convex; i++) { const Pt &a = outer[i], &b = outer[(i + 1) % outer.size()], &c = outer[(i + 2) % outer.size()]; convex = (b.x - a.x) * (c.y - b.y) - (b.y - a.y) * (c.x - b.x) > -0.02; }
+		const std::string want = holy && !holy->shape.empty() ? holy->shape : mapped.in({ "dome", "onion", "cone" }) ? std::string(mapped) : "";
+		if (convex && loft_shape(want)) {
+			H.loft = want; planes.clear();
+			H.roofH = spec.roofH.value_or(jmin(box.B * (want == "onion" ? 3 : want == "cone" ? 2 : 1), jmax(2, spec.height * 0.6)));
+			if (spec.includes_roof) spec.height = jmax(2, spec.height - H.roofH);
+		} else if (loft_shape(want) && planes.empty()) { planes = roof_planes("pyramidal", box, false); H.roofH = spec.roofH.value_or(jmin(8, box.B * 0.9)); }
+		else if (convex && spec.shape == "pyramidal" && outer.size() != 4 && outer.size() < 14 && !planes.empty()) {
+			// As many sides as the house has, all meeting in one point.
+			Pt c;
+			for (const Pt &q : outer) { c.x += q.x / double(outer.size()); c.y += q.y / double(outer.size()); }
+			std::vector<Plane> own;
+			for (size_t i = 0; i < outer.size(); i++) {
+				const Pt &a = outer[i], &b = outer[(i + 1) % outer.size()];
+				const double l = dist(a, b);
+				if (l < 0.3) continue;
+				const V2 n{ -(b.y - a.y) / l, (b.x - a.x) / l };
+				const double d = (c.x - a.x) * n.x + (c.y - a.y) * n.y;
+				if (d < 0.3) continue;
+				own.push_back({ (n.x * box.u.x + n.y * box.u.y) / d, (n.x * box.v.x + n.y * box.v.y) / d, ((box.cx - a.x) * n.x + (box.cy - a.y) * n.y) / d });
+			}
+			if (own.size() > 2) { planes = own; H.across = false; }
+		}
+		if (holy && holy->apse && planes.size() == 2) planes.push_back({ 1 / (0.8 * box.B), 0, box.A / (0.8 * box.B) });
 	}
 	H.flat = planes.empty();
 	const double eave = H.gmax + spec.height - (spec.includes_roof && !H.flat ? H.roofH : 0);
@@ -546,7 +611,7 @@ void lay_masonry(Gen &g, std::vector<House> &houses) {
 	}
 	std::vector<std::pair<House *, Solid>> rims;
 	for (House &H : houses) {
-		if (H.body < 0 || !H.flat || !g.o.decals || !H.holes.empty() || H.area < 40) continue;
+		if (H.body < 0 || !H.flat || !H.loft.empty() || !g.o.decals || !H.holes.empty() || H.area < 40) continue;
 		Pts ring = H.outer;
 		ring.push_back(ring[0]);
 		const Pts inner = offset_pts(ring, frames(ring), 0.3);
@@ -584,7 +649,7 @@ void emit_one(Gen &g, const House &H, const HeightFn &ground_at) {
 	const int f = g.feat("building", spec.type, fp.osm);
 	if (!spec.canopy && !(spec.minH > 0) && top - H.gmin > 3.4) g.walled.insert(&fp);
 	if (spec.canopy || spec.minH > 0) { g.features[f].has_under = true; g.features[f].under = js_number(to_fixed(spec.canopy ? top - 0.3 : base, 2)); }
-	MeshBuf &walls = g.ms.get("building", facade_for(spec, fp, ridge.ok)), &roof = g.ms.get("building", spec.canopy && o.earthworks ? "canopy" : flat ? "roof_flat" : ridge.ok ? "roof_red" : "roof_tiles");
+	MeshBuf &walls = g.ms.get("building", H.holy.role ? H.holy.wall : facade_for(spec, fp, ridge.ok)), &roof = g.ms.get("building", spec.canopy && o.earthworks ? "canopy" : flat ? "roof_flat" : H.holy.role ? (H.holy.role == Tower ? H.holy.spire : H.holy.roof) : ridge.ok || (spec.tent && hash(double(fp.osm.id) * 3 + 8) < 0.6) ? "roof_red" : "roof_tiles");
 	auto cover = [&](const Pts &pts, const std::vector<int> &hole_at, auto height, bool down = false, const Lin *plane = nullptr) {
 		std::vector<double> xy;
 		for (const Pt &q : pts) { xy.push_back(q.x); xy.push_back(q.y); }
@@ -611,11 +676,14 @@ void emit_one(Gen &g, const House &H, const HeightFn &ground_at) {
 	// Walls, with extra points where roof creases cross the outline, so gables are exact.
 	std::vector<const Pts *> all{ &outer };
 	for (const Pts &h : holes) all.push_back(&h);
+	std::vector<WallBit> bits;
 	for (const Pts *ring : all) {
 		Pts pts;
+		std::vector<std::pair<int, double>> where;
 		for (size_t i = 0; i < ring->size(); i++) {
 			const Pt &a = (*ring)[i], &b = (*ring)[(i + 1) % ring->size()];
-			pts.push_back(a);
+			const double al = dist(a, b);
+			pts.push_back(a); where.push_back({ int(i), 0 });
 			if (planes.size() < 2) continue;
 			std::vector<double> ts;
 			for (size_t k = 0; k < planes.size(); k++) for (size_t j = k + 1; j < planes.size(); j++) {
@@ -623,7 +691,7 @@ void emit_one(Gen &g, const House &H, const HeightFn &ground_at) {
 				if (fa * fb < 0) ts.push_back(fa / (fa - fb));
 			}
 			std::sort(ts.begin(), ts.end());
-			for (double t : ts) pts.push_back(pt(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t));
+			for (double t : ts) { pts.push_back(pt(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t)); where.push_back({ int(i), t * al }); }
 		}
 		double s = 0;
 		for (size_t i = 0; i < pts.size(); i++) {
@@ -636,6 +704,7 @@ void emit_one(Gen &g, const House &H, const HeightFn &ground_at) {
 					const int v = walls.v(p.x, p.y, lo0, s + l * t0, lo0 - base);
 					walls.v(q.x, q.y, lo1, s + l * t1, lo1 - base); walls.v(q.x, q.y, hi1, s + l * t1, hi1 - base); walls.v(p.x, p.y, hi0, s + l * t0, hi0 - base);
 					walls.t(v, v + 1, v + 2, f); walls.t(v, v + 2, v + 3, f);
+					if (H.holy.role && ring == &outer) bits.push_back({ where[i].first, where[i].second + l * t0, where[i].second + l * t1, lo0, lo1, hi0, hi1 });
 				});
 				s += l;
 				continue;
@@ -644,6 +713,7 @@ void emit_one(Gen &g, const House &H, const HeightFn &ground_at) {
 			const int v = walls.v(a.x, a.y, base, s, 0);
 			walls.v(b.x, b.y, base, s + l, 0); walls.v(b.x, b.y, tb, s + l, tb - base); walls.v(a.x, a.y, ta, s, ta - base);
 			walls.t(v, v + 1, v + 2, f); walls.t(v, v + 2, v + 3, f);
+			if (H.holy.role && ring == &outer) bits.push_back({ where[i].first, where[i].second, where[i].second + l, base, base, ta, tb });
 			s += l;
 		}
 	}
@@ -653,12 +723,18 @@ void emit_one(Gen &g, const House &H, const HeightFn &ground_at) {
 	const bool hall = o.works && !fp.part && !(spec.minH > 0) && area > 180 && type.in({ "industrial", "warehouse", "manufacture", "factory", "logistics", "hangar", "terminal", "supermarket" });
 	const bool saw = hall && flat && holes.empty() && area > 700 && type.in({ "industrial", "manufacture", "factory" }) && hash(double(fp.osm.id) * 41 + 9) < 0.55;
 	if (hall) g.halls.push_back({ &fp, spec.type, outer, top, gmin, area, flat, f, saw });
-	const double parapet = flat && !saw && o.decals && holes.empty() ? rooftop(g, fp, outer, top, top - gmin, walls, f, units, H.body, H.rim) : 0;
+	if (H.holy.role && o.decals) {
+		Holy look = H.holy;
+		if (look.role == Tower && (!H.loft.empty() || !flat)) look.roofH_done = roofH;
+		dress_church(g, look, bits, outer, base, top, flat ? 0 : roofH, roof_z, box, ground_at, f);
+	}
+	const double parapet = flat && !saw && !H.holy.role && H.loft.empty() && o.decals && holes.empty() ? rooftop(g, fp, outer, top, top - gmin, walls, f, units, H.body, H.rim) : 0;
 	if (StairPlaces *S = g.stairs.get()) {
 		if (flat && !saw && holes.empty() && !fp.part && !no_stairs(type) && top - gmin <= 40 && area >= 40 && (g.o.more_stairs || area >= 1000 || hash(double(fp.osm.id) * 13 + 5) < 0.75)) S->cand.push_back({ outer, top, parapet, &fp, f, units });
-		S->solids.push_back({ outer, flat ? top : top + roofH, &fp });
-		if (flat && !saw && !(spec.minH > 0) && top - gmin <= 60 && area >= 25) { FlatRoof r; r.outer = outer; r.holes = holes; r.top = top; r.parapet = parapet; r.fp = &fp; r.f = f; r.units = units; S->roofs.push_back(std::move(r)); }
+		S->solids.push_back({ outer, flat && H.loft.empty() ? top : top + roofH, H.holy.of ? H.holy.of : &fp });
+		if (flat && !saw && !H.holy.role && H.loft.empty() && !(spec.minH > 0) && top - gmin <= 60 && area >= 25) { FlatRoof r; r.outer = outer; r.holes = holes; r.top = top; r.parapet = parapet; r.fp = &fp; r.f = f; r.units = units; S->roofs.push_back(std::move(r)); }
 	}
+	if (!H.loft.empty()) { emit_loft(g, H.loft, H.holy.role ? H.holy.spire : "church_copper", outer, box, top, roofH, f); return; }
 	if (flat) {
 		Pts pts;
 		std::vector<int> hole_at;
@@ -679,9 +755,11 @@ void emit_one(Gen &g, const House &H, const HeightFn &ground_at) {
 		const Lin z = H.roof_plane(planes[k]);
 		if (piece.size() >= 3) cover(piece, {}, [&](const Pt &q) { return top + roof_z(q); }, false, &z);
 	}
+	if (g.old_town && (spec.tent || (H.holy.role && H.holy.role != Tower))) eaves(g, H.holy.of ? *H.holy.of : fp, outer, top, roofH / (across ? box.A : box.B), roof_z, spec.tent ? (roof.material.c_str()) : H.holy.roof, f);
 	if (ridge.ok) trim_roof(g, fp, outer, box, ridge, top, roofH, roof_z, f);
 }
 } // namespace
+HouseBox house_box(const Pts &pts) { return obb(pts); }
 
 void emit_buildings(Gen &g, const HeightFn &ground_at) {
 	const Net &net = g.net;
@@ -700,6 +778,7 @@ void emit_buildings(Gen &g, const HeightFn &ground_at) {
 		auto add = [&](const Edge &e) { for (size_t k = 0; k + 1 < e.pts.size(); k++) g.old_town->streets.insert(e.pts[k], e.pts[k + 1], &e); };
 		for (const Edge &e : net.road.edges) if (!e.prof.tunnel) add(e);
 		for (const Edge &e : net.path.edges) if (e.prof.cls == "pedestrian") add(e);
+		g.old_town_other = [T = g.old_town](const Pt &p, const Footprint *own) { return T->other(p, own); };
 	}
 	if (g.o.roof_stairs) {
 		g.stairs = std::make_shared<StairPlaces>();
@@ -712,12 +791,21 @@ void emit_buildings(Gen &g, const HeightFn &ground_at) {
 	}
 	// Outlines with parts inside are replaced by their parts.
 	Pts parts;
-	for (const Footprint &fp : net.footprints) if (fp.part) { Pt c; for (const Pt &q : fp.outer) { c.x += q.x / double(fp.outer.size()); c.y += q.y / double(fp.outer.size()); } parts.push_back(c); }
+	std::vector<double> part_area;
+	for (const Footprint &fp : net.footprints) if (fp.part) { Pt c; for (const Pt &q : fp.outer) { c.x += q.x / double(fp.outer.size()); c.y += q.y / double(fp.outer.size()); } parts.push_back(c); part_area.push_back(parse_length((*fp.tags)["min_height"]).value_or(0) > 0 ? 0 : std::fabs(polygon_area(fp.outer))); }
+	auto middle = [](const Footprint &fp) { Pt c; for (const Pt &q : fp.outer) { c.x += q.x / double(fp.outer.size()); c.y += q.y / double(fp.outer.size()); } return c; };
+	std::vector<const Footprint *> shrines;     // churches whose parts are on the map
+	if (g.o.churches && g.o.joined_buildings) for (const Footprint &fp : net.footprints) if (!fp.part && is_church(*fp.tags)) shrines.push_back(&fp);
+	std::deque<HolyPart> holy;
 	std::vector<House> houses;
 	std::vector<const Footprint *> shells;
 	for (const Footprint &fp : net.footprints) {
 		bool replaced = false;
-		if (!fp.part) for (const Pt &c : parts) if (inside_ring(c, fp.outer)) { replaced = true; break; }
+		Pts mapped;
+		double covered = 0;
+		if (!fp.part) for (size_t i = 0; i < parts.size(); i++) if (inside_ring(parts[i], fp.outer)) { replaced = true; mapped.push_back(parts[i]); covered += part_area[i]; }
+		// Often only the towers of a church are mapped: the rest of it is there all the same.
+		if (replaced && covered < 0.6 * std::fabs(polygon_area(fp.outer)) && g.o.churches && g.o.joined_buildings && is_church(*fp.tags)) replaced = false;
 		if (g.o.works && work_kind(*fp.tags)) replaced = true;      // works.cpp and airport.cpp put it up
 		if (g.o.sites && is_shell(*fp.tags)) { if (!replaced) shells.push_back(&fp); replaced = true; }
 		if (CarPark c; g.o.sites && !replaced && plan_car_park(g, fp, ground_at, c)) {
@@ -725,6 +813,27 @@ void emit_buildings(Gen &g, const HeightFn &ground_at) {
 			if (g.stairs) g.stairs->solids.push_back({ fp.outer, c.H, &fp });
 		}
 		if (double x, y, L, W; g.o.sites && !replaced) if (V2 u; is_wash(fp, x, y, u, L, W)) { emit_wash(g, x, y, ground_at(x, y), u, L, W); replaced = true; }
+		if (!replaced && g.o.churches && g.o.joined_buildings && !fp.part && is_church(*fp.tags)) {
+			std::vector<HolyPart *> made;
+			if (plan_church(g, fp, mapped, holy, made)) { for (const HolyPart *p : made) houses.push_back(shape_house(g, p->fp, ground_at, &p->look)); }
+			else { Holy h = church_style(g, fp); h.role = Nave; h.of = &fp; h.mapped = h.portal = true; houses.push_back(shape_house(g, fp, ground_at, &h)); }
+			replaced = true;
+		}
+		if (!replaced && fp.part && !shrines.empty()) {
+			const Pt c = middle(fp);
+			for (const Footprint *w : shrines) if (inside_ring(c, w->outer)) {
+				auto num = [](const Footprint &q, const char *k) { return parse_length((*q.tags)[k]).value_or(0); };
+				bool topped = false, under = false;
+				const double H = num(fp, "height"), area = std::fabs(polygon_area(fp.outer));
+				for (const Footprint &q : net.footprints) if (q.part && &q != &fp) {
+					if (num(q, "min_height") > 0 && std::fabs(num(q, "min_height") - H) < 1.5 && inside_ring(middle(q), fp.outer)) topped = true;
+					if (num(q, "height") > H + 0.5 && std::fabs(polygon_area(q.outer)) < area && inside_ring(middle(q), fp.outer)) under = true;
+				}
+				const Holy h = part_of_church(g, *w, fp, under, topped);
+				houses.push_back(shape_house(g, fp, ground_at, &h)); replaced = true;
+				break;
+			}
+		}
 		if (!replaced) houses.push_back(shape_house(g, fp, ground_at));
 		if (stopped()) return;
 	}

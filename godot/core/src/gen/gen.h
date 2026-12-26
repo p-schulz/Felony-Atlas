@@ -105,6 +105,7 @@ struct Gen {
 	std::function<bool(double, double, V2 &)> road_near;
 	std::shared_ptr<struct StairPlaces> stairs;
 	std::shared_ptr<struct OldTown> old_town;
+	std::function<bool(const Pt &, const Footprint *)> old_town_other;       // is p in a house other than this?
 	std::unordered_set<const Footprint *> walled;       // houses with walls that stand on the ground
 	std::shared_ptr<class Masonry> masonry;
 	std::vector<Tri> plaza;                     // triangles of pedestrian squares
@@ -305,6 +306,30 @@ void site_container(Gen &g, double x, double y, V2 u, double L, double z0, int f
 // clear: m to the nearest way (-1: as usual, -100: anywhere but in a wall); tone: things of one tone have one colour.
 struct Thing { const char *kind; double x, y, yaw; double clear = -1; int tone = -1; };
 void sweep(MeshBuf &buf, const Pts &pts, double W, double h0, double Hh, int f);      // a box along a line
+// ---------- churches.cpp ----------
+enum HolyRole { NoChurch, Nave, Aisle, Arm, Tower };
+enum HolyStyle { Gothic, Romanesque, Baroque };
+struct HouseBox { bool ok = false; double cx = 0, cy = 0; V2 u, v; double A = 0, B = 0; };       // the box around a house, u along its longer side
+HouseBox house_box(const Pts &pts);
+// How a part of a church looks. eave, roofH: heights (0: as the map says); u: towards the front.
+struct Holy {
+	int role = NoChurch, style = Gothic;
+	bool rich = false, small = false, mapped = false, portal = false, clock = false, turret = false, fleche = false, apse = false, west = false, rose = false;
+	const char *wall = "church_stone", *roof = "church_slate", *spire = "church_slate";
+	double id = 0, eave = 0, roofH = 0, reach = 0, over = 0, upper = 0, inner = 0, roofH_done = 0;      // reach, over: from the aisle to the wall of the nave and how high that is; upper: how high the aisles beside it are
+	std::string shape;
+	V2 u{ 1, 0 };
+	const Footprint *of = nullptr;
+};
+struct HolyPart { Footprint fp; Holy look; };
+struct WallBit { int edge; double s0, s1, lo0, lo1, hi0, hi1; };       // what is left to see of a wall
+bool is_church(const Tags &t);
+bool plan_church(const Gen &g, const Footprint &fp, const Pts &mapped, std::deque<HolyPart> &store, std::vector<HolyPart *> &out);      // mapped: the parts of it that are on the map
+Holy church_style(const Gen &g, const Footprint &fp);
+Holy part_of_church(const Gen &g, const Footprint &whole, const Footprint &part, bool under, bool topped);
+void dress_church(Gen &g, const Holy &h, const std::vector<WallBit> &bits, const Pts &ring, double base, double top, double roofH, const std::function<double(const Pt &)> &roof, const HouseBox &box, const HeightFn &ground, int f);
+bool loft_shape(const std::string &s);
+void emit_loft(Gen &g, const std::string &shape, const char *mat, const Pts &ring, const HouseBox &box, double top, double H, int f);
 // ---------- town.cpp ----------
 void emit_town(Gen &g, Places &pl, const HeightFn &surface, std::vector<Spot> &avoid);      // avoid: gets places where no car may stand
 void emit_wash(Gen &g, double x, double y, double h, V2 u, double L, double W);

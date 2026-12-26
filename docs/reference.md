@@ -212,7 +212,7 @@ Key steps:
     per OSM id, so the same data gives the same city; estimated heights are flagged in the
     inspector and the instance export.
   - **Roofs:** `roof:shape` flat, gabled, hipped, pyramidal or skillion (half-hipped and
-    mansard map to hipped, dome and onion to pyramidal), oriented along the footprint's
+    mansard map to hipped, dome and onion to pyramidal; the game builds real ones, see `progress.md`), oriented along the footprint's
     minimum-area bounding box, or across it with `roof:orientation=across`. Untagged houses,
     farms and churches get gabled roofs. A roof is the minimum of a few planes. The footprint
     is cut into one piece per plane, and wall tops follow the roof at every vertex, so gables
