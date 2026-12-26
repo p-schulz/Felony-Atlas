@@ -394,7 +394,7 @@ void OsmAgentView::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("set_people", "texture"), &OsmAgentView::set_people);
 	ClassDB::bind_method(D_METHOD("set_eye", "at", "fine"), &OsmAgentView::set_eye);
 	ClassDB::bind_method(D_METHOD("set_frustum", "planes", "shade", "slack"), &OsmAgentView::set_frustum);
-	ClassDB::bind_method(D_METHOD("set_cold", "on"), &OsmAgentView::set_cold);
+	ClassDB::bind_method(D_METHOD("set_air", "celsius"), &OsmAgentView::set_air);
 	ClassDB::bind_method(D_METHOD("grip"), &OsmAgentView::grip);
 	ClassDB::bind_method(D_METHOD("set_rain", "rain"), &OsmAgentView::set_rain);
 	ClassDB::bind_method(D_METHOD("set_size", "size"), &OsmAgentView::set_size);

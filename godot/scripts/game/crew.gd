@@ -125,7 +125,7 @@ func _shoot(m: Mate, at: Vector2, h: float, _dt: float) -> bool:
 	Game.sound.play("smg", at.x, at.y, h + 1.3, -7.0)
 	if hit:
 		if foe.officer: k.shot(foe, at.x, at.y, 0.5)
-		else: k.damage(foe.car, 10.0, "crew")
+		else: k.damage(foe.car, 10.0, "crew"); Game.damage.shot(foe.car, at)
 	return true
 ## Some of what is meant for the player hits those beside them.
 func shield() -> bool:

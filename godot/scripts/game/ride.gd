@@ -37,6 +37,13 @@ func board(id: int, lever: bool, paid: bool) -> void:
 	var p := Game.player
 	var t := Game.traffic.train(id)
 	if t.is_empty() or Game.traffic.train_of(p.x, p.y, p.h, 6.0) != id: Bus.note.emit("It left without you."); return
+	var c: CarBody = t.cars[0]
+	for o: CarBody in t.cars: if not lever and o.distance_to_point(p.x, p.y) < c.distance_to_point(p.x, p.y): c = o
+	if not Game.boarding.enter_train(c, true, _aboard.bind(id, lever, paid)): _aboard(id, lever, paid)
+func _aboard(id: int, lever: bool, paid: bool) -> void:
+	var p := Game.player
+	var t := Game.traffic.train(id)
+	if t.is_empty(): Bus.note.emit("It left without you."); return
 	driving = lever; ticket = paid; _still = 0.0; _turn = 0; _stood = true; _way = 0.0
 	_seat = 0
 	var d := INF
@@ -67,6 +74,7 @@ func leave(force := false) -> void:
 			if is_nan(h) or Game.map.blocked(q.x, q.y, h) or absf(h - c.h) >= best: continue
 			best = absf(h - c.h); at = Vector3(q.x, q.y, h)
 	p.stand(at.x, at.y, at.z, c.yaw)
+	if v < 1.5 and not force: Game.boarding.leave(c)
 	Game.sound.play("door_open", p.x, p.y, p.h + 1.0, -3.0)
 	if v > 2.5 and not force: Game.tumble.start(dir * 0.8, Vector3(0, 0, 1.2), 0.9, 1.0)
 

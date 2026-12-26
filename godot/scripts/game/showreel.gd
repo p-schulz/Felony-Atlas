@@ -26,17 +26,30 @@ static func possible() -> bool: return not Settings.light and MapPackage.find("s
 ## Loads the city and plays; returns when it is over. The player's settings and worlds stay untouched.
 static func run() -> void:
 	var g: Node = Game.main
+	var state := await open(MapPackage.find("stuttgart"), CHOSEN, true)
+	if state.ok:
+		Game.world.doy = 171
+		var l := shots()
+		print("TRAILER LASTS %.2f" % l.reduce(func(n: float, q: Dictionary) -> float: return n + q.secs, 0.0))
+		print("TRAILER BEGINS AT %.3f" % (Engine.get_process_frames() * g.get_process_delta_time()))
+		g.film.title = true
+		g.film.play(l, SONG, -2.0)
+		await g.film.over
+		g.film.title = false
+		print("TRAILER ENDS")
+	close(state)
+## Loads a city as a stage, with settings of its own. everywhere: all its streets at once, for a film
+## that jumps from one end of the town to the other.
+static func open(file: String, chosen: Dictionary, everywhere := false) -> Dictionary:
+	var g: Node = Game.main
 	var w := Game.world
-	var was := Settings.values.duplicate()
-	var kept := Settings.volatile
+	var state := { "was": Settings.values.duplicate(), "kept": Settings.volatile, "reach": w._reach, "ok": false }
 	Settings.volatile = true
-	Settings.values.merge(CHOSEN, true)
-	var reach := w.reach
-	w.reach = 4000.0
+	Settings.values.merge(chosen, true)
+	if everywhere: w.reach = 4000.0
 	seed(7)
-	await g.play(MapPackage.find("stuttgart"), { "seed": 7, "film": true })
-	if Game.running:
-		# Every street at once: the film jumps from one end of the town to the other.
+	await g.play(file, { "seed": 7, "film": true })
+	if Game.running and everywhere:
 		Game.running = false
 		var dark := ColorRect.new()
 		dark.color = Color.BLACK; dark.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); g.film.add_child(dark); g.film.visible = true
@@ -46,21 +59,17 @@ static func run() -> void:
 		g.get_viewport().disable_3d = false
 		dark.queue_free()
 		Game.running = true
-		w.doy = 171
-		var l := shots()
-		print("TRAILER LASTS %.2f" % l.reduce(func(n: float, q: Dictionary) -> float: return n + q.secs, 0.0))
-		print("TRAILER BEGINS AT %.3f" % (Engine.get_process_frames() * g.get_process_delta_time()))
-		g.film.title = true
-		g.film.play(l, SONG, -2.0)
-		await g.film.over
-		g.film.title = false
-		print("TRAILER ENDS")
+	state.ok = Game.running
+	return state
+static func close(state: Dictionary) -> void:
+	var g: Node = Game.main
 	Rhythm.forced = -1.0
-	w.reach = reach
-	Settings.values.assign(was)
+	Game.world.reach = state.reach
+	# The city is left first: what belongs to the window is all that has to hear of it.
 	g.to_title()
-	w.set_xmas(was.xmas)
-	Settings.volatile = kept
+	for k: String in state.was: Settings.put(k, state.was[k])
+	Game.world.set_xmas(state.was.xmas)
+	Settings.volatile = state.kept
 
 static func shots() -> Array[Dictionary]:
 	var out: Array[Dictionary] = [

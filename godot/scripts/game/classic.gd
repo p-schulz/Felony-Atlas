@@ -372,7 +372,7 @@ func _shoot_back(u: Unit, dt: float) -> void:
 	Game.fx.tracer(Vector3(o.x + dir.x * 0.6, o.y + dir.y * 0.6, o.h + 1.3), Vector3(end.x, end.y, p.h + 1.1))
 	Game.sound.play("shot", o.x, o.y, o.h + 1.3, -6.0, 1.1)
 	if not hit: return
-	if p.mode == PlayerBody.CAR: damage(p.car, 9.0, "self"); Game.sound.play("hit_metal", p.x, p.y, p.h + 1.0, -8.0)
+	if p.mode == PlayerBody.CAR: damage(p.car, 9.0, "self"); Game.damage.shot(p.car, at); Game.sound.play("hit_metal", p.x, p.y, p.h + 1.0, -8.0)
 	elif not Game.crew.shield(): hurt_player(7.0, at)
 func _update_others(dt: float) -> void:
 	var p := Game.player
@@ -462,7 +462,7 @@ var _bumps := {}                   # CarBody -> [when, how much]
 func _hunted(c: CarBody) -> bool:
 	if others.any(func(u: Unit) -> bool: return u.car == c and u.side_of in ["target", "guards"]): return true
 	var job := Game.jobs.job
-	if Game.jobs.state != "active" or not job.has("steps"): return false
+	if Game.jobs.state != "active" or job.get("i", 0) >= job.get("steps", []).size(): return false
 	var s: Dictionary = job.steps[job.i]
 	return s.type == "wreck" and s.get("target") == c
 func damage(c: CarBody, amount: float, cause := "shot") -> void:
@@ -500,7 +500,7 @@ func unseat(c: CarBody, v: Vector2, dv: Vector2) -> void:
 	Game.sound.play("body", c.x, c.y, c.h + 0.5, -4.0)
 func _wreck(c: CarBody) -> void:
 	if c.rider == 1: c.rider = 0; unseat(c, Vector2.from_angle(c.yaw) * c.v, Vector2.from_angle(randf() * TAU) * 6.0)
-	c.wreck = true; c.lights_off = true; c.siren = false; c.brake = 0; c.v = 0.0; c.burn = 0.0
+	c.wreck = true; c.lights_off = true; c.siren = false; c.brake = 0; c.v = 0.0; c.burn = 0.0; Game.damage.wreck(c)
 	if c.is_simulated():
 		# It leaves the simulation and stays where it is.
 		Game.traffic.remove_vehicle(c)
@@ -547,7 +547,7 @@ func blast(x: float, y: float, h: float, r: float, dmg: float, source: CarBody) 
 			# The pressure wave moves light vehicles.
 			var away := Vector2(c.x - x, c.y - y).normalized() * 9.0 * (1.0 - d / r) * minf(1.0, 1400.0 / Crash.mass(c))
 			Game.crash.kick(c, away, randf_range(-1.5, 1.5) * minf(1.0, 1400.0 / Crash.mass(c)))
-		if d < r: damage(c, dmg * (1.0 - d / r) * (0.1 if c.type == "tank" else 1.0), "blast")
+		if d < r: Game.damage.blast(c, Vector2(x, y), 1.0 - d / r); damage(c, dmg * (1.0 - d / r) * (0.1 if c.type == "tank" else 1.0), "blast")
 	if p.mode == PlayerBody.FOOT:
 		var d := Vector2(p.x - x, p.y - y).length()
 		if d < r and absf(p.h - h) < r: hurt_player(75.0 * (1.0 - d / r), Vector2(x, y), 1.4)
@@ -726,7 +726,7 @@ func _update_downed(dt: float) -> void:
 
 # ---------- weapons ----------
 func fire() -> void:
-	if not on or frozen() or cool > 0.0 or Game.player.swim: return
+	if not on or frozen() or cool > 0.0 or Game.player.swim or Game.boarding.active or Game.shutter.busy(): return
 	var p := Game.player
 	if Game.sandbox.on and Game.sandbox.fire(): return
 	if p.mode == PlayerBody.CAR and p.car.type == "tank": _cannon(); return

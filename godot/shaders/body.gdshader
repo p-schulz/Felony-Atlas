@@ -18,18 +18,31 @@ varying flat vec4 v_trim;      // extra paint: 0 none, 1 stripes, 2 lower half, 
 varying vec3 v_own;            // place on the vehicle
 varying vec4 v_pos;
 varying flat float v_dice;     // who sits in it
+#include "doors.gdshaderinc"
+varying flat int v_door;       // see not_here
+varying flat int v_glass;      // Body::glass: windscreen 1 cracked, 2 gone; 4 rear, 8 left, 16 right gone
+varying vec4 v_face;           // which way this looks on the vehicle; how dented it is
+varying flat vec4 v_dead;      // dents at the four lamps: front left, right, rear right, left
 varying vec3 v_eye;            // the camera as the vehicle sees it
 
 float hash1(float n) { return fract(sin(n * 91.3458) * 47453.5453); }
 
 void vertex() {
 	v_inst = INSTANCE_CUSTOM;
+	int zones, glass;
+	v_door = unpack_damage(v_inst, zones, glass); v_glass = glass;
 	v_wear = vec3(floor(COLOR.a) / 20.0, fract(COLOR.a), UV2.x);
 	v_own = VERTEX;
+	int layer = int(v_inst.x + 0.5) % 16;
+	float amount;
+	v_face = vec4(NORMAL, 0.0);
+	VERTEX = crumple(VERTEX, layer, zones, fract(dot(COLOR.rgb, vec3(3.1, 5.7, 9.3))), amount);
+	v_face.w = amount;
+	v_dead = vec4(zone(zones, 0), zone(zones, 1), zone(zones, 4), zone(zones, 5));
 	float h = hash1(dot(COLOR, vec4(3.1, 5.7, 9.3, 1.7))), hi = max(COLOR.r, max(COLOR.g, COLOR.b)), lo = min(COLOR.r, min(COLOR.g, COLOR.b));
 	v_trim = vec4(0.0);
 	if ((v_inst.x < 4.5 || v_inst.x > 10.5 && v_inst.x < 15.5) && hi - lo > 0.12 * hi && h < 0.3) v_trim = vec4(floor(h * 10.0) + 1.0, hash1(h * 77.0) < 0.55 ? vec3(0.8, 0.78, 0.72) : vec3(0.025, 0.026, 0.03));
-	v_dice = hash1(dot(COLOR.rgb, vec3(3.1, 5.7, 9.3)) + floor(COLOR.a) * 0.37 + INSTANCE_CUSTOM.x);
+	v_dice = hash1(dot(COLOR.rgb, vec3(3.1, 5.7, 9.3)) + floor(COLOR.a) * 0.37 + v_inst.x);
 	v_eye = (inverse(MODEL_MATRIX) * vec4(CAMERA_POSITION_WORLD, 1.0)).xyz;
 	NORMAL = unstretched(NORMAL, MODEL_MATRIX);
 	v_pos = vec4((MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz, normalize(MODEL_NORMAL_MATRIX * NORMAL).y);
@@ -93,6 +106,7 @@ vec4 cabin(vec3 o, vec3 d, int layer, bool manned, float dice) {
 }
 
 void fragment() {
+	if (v_door > 0 && not_here(v_own, int(v_inst.x + 0.5) % 16, v_door)) discard;
 	if (!IN_SHADOW_PASS && cut_away((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, FRAGCOORD.xy, 4.6)) discard;
 	if (lx_semantic > 0.5) { ALBEDO = vec3(0.0); SPECULAR = 0.0; EMISSION = to_output(COLOR.rgb); }
 	else {
@@ -108,17 +122,52 @@ void fragment() {
 		else if (v_trim.x > 1.5) trim = 1.0 - smoothstep(0.56, 0.57, v_own.y);
 		else if (v_trim.x > 0.5) { float a = abs(v_own.z); trim = smoothstep(0.05, 0.06, a) * (1.0 - smoothstep(0.24, 0.25, a)) * smoothstep(0.35, 0.6, n.y + 0.4 * abs(n.x)); }
 		paint = duty ? duty_paint(kind, UV, v_own, dFdx(UV), dFdy(UV)) * 1.2 : mix(paint, v_trim.yzw, trim);
+		// Bent metal has edges, and the paint does not stay on them.
+		float bent = v_face.w, scar = 0.0;
+		if (bent > 0.03) {
+			vec3 k = cross(dFdx(v_pos.xyz), dFdy(v_pos.xyz));
+			k = normalize(k) * (dot(k, n) < 0.0 ? -1.0 : 1.0);
+			n = normalize(mix(n, k, min(0.85, bent * 1.6)));
+			vec2 q = abs(v_face.z) > 0.6 ? v_own.xy : v_own.zy + v_own.x;
+			scar = smoothstep(0.66, 0.74, texture(wx_noise, q * vec2(0.45, 3.1)).r * 0.6 + texture(wx_noise, q * 0.8).r * 0.2 + min(bent, 0.75) * 0.36) * msk.r;
+		}
 		float dirt, rust, r = 0.42, m = 0.12;
 		vec3 albedo = worn_paint(det, vec3(msk.rg, msk.b * smoothstep(0.7, 1.0, msk.r)), paint, v_wear.xy, dirt, rust);
 		float lamp = v_wear.x > 1.5 ? 0.0 : 1.0 - msk.a;
 		float clean = v_wear.x > 1.5 ? 0.0 : 1.0 - max(dirt, rust);
 		float pane = (1.0 - msk.r) * smoothstep(0.4, 0.9, msk.b);
+		albedo = mix(albedo, vec3(0.2, 0.2, 0.21), scar * 0.8); clean *= 1.0 - scar;
+		float dead = v_own.x > 0.0 ? (v_own.z < 0.0 ? v_dead.x : v_dead.y) : (v_own.z > 0.0 ? v_dead.z : v_dead.w);
+		if (dead > 0.5 && lamp > 0.0) { albedo *= 0.25; lamp = 0.0; clean = 0.0; }
 		if (v_wear.z > 0.5) { albedo = vec3(0.012); clean = 0.0; lamp = 0.0; pane = 0.0; }
-		if (pane > 0.01 && v_wear.x < 1.5) {
+		// Broken glass: a web round where a head was, or nothing but splinters in the frame.
+		float web = 0.0;
+		if (v_glass > 0 && pane > 0.01) {
+			bool flank = abs(v_face.z) > 0.6;
+			int state = flank ? ((v_glass >> (v_face.z < 0.0 ? 3 : 4) & 1) * 2) : v_face.x > 0.0 ? v_glass & 3 : (v_glass >> 2 & 1) * 2;
+			if (state == 1) {
+				vec2 q = vec2(v_own.z + 0.34, v_own.y - (kind == 3 ? 1.34 : kind == 6 || kind == 10 ? 1.5 : kind == 7 ? 1.9 : kind == 8 ? 2.1 : 1.16)) * vec2(1.0, 1.5);
+				float a = atan(q.y, q.x) / TAU, d = length(q), w = texture(wx_noise, q * 0.13).r;
+				float ray = abs(fract(a * 13.0 + (w - 0.5) * 1.3) - 0.5) * d * TAU / 13.0, ring = abs(fract(d * 8.0 + 0.45 * hash1(floor(a * 13.0 + (w - 0.5) * 1.3))) - 0.5) / 8.0;
+				float px = fwidth(d) * 0.6 + 0.0012;
+				web = max(1.0 - smoothstep(px, px * 2.0, ray), (1.0 - smoothstep(px, px * 2.0, ring)) * (1.0 - smoothstep(0.35, 0.6, d))) * (1.0 - 0.6 * smoothstep(0.3, 1.0, d));
+				web = max(web, 1.0 - smoothstep(0.03, 0.1, d)) * 0.85;
+			} else if (state >= 2) {
+				float left = texture(wx_noise, (flank ? v_own.xy : v_own.zy) * 1.9).r;
+				if (left < 0.66) {
+					if (v_door >= 128) discard;
+					vec4 c = v_wear.x < 1.5 ? cabin(v_own, normalize(v_own - v_eye), kind, fract(v_inst.x) > 0.1, v_dice) : vec4(0.0);
+					albedo = mix(albedo, c.a > 0.0 ? c.rgb : vec3(0.008), pane); clean *= 1.0 - pane; pane = 0.0; r = 0.9;
+				} else web = 0.5;
+			}
+		}
+		if (v_door >= 128) albedo = mix(albedo, vec3(0.02), pane);
+		else if (pane > 0.01 && v_wear.x < 1.5) {
 			vec4 c = cabin(v_own, normalize(v_own - v_eye), kind, fract(v_inst.x) > 0.1, v_dice);
 			albedo = mix(albedo, c.rgb * 1.3 + albedo * 0.2, c.a * pane * (1.0 - dirt));
 		}
-		r = mix(mix(0.75, r, msk.r), 0.08, pane);
+		albedo = mix(albedo, vec3(0.62, 0.68, 0.68), web * 0.75 * pane);
+		r = mix(mix(0.75, r, msk.r), 0.08 + 0.5 * web, pane);
 		r = mix(r, 0.95, max(dirt * 0.8, rust));
 		m *= clean;
 		vec2 pw = wx_surface(albedo, r, m, n, v_pos.xyz, v_pos.w, 0.5, 0.0, 0.0, 0.9, -1.0);

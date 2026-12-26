@@ -161,8 +161,9 @@ func _light(pool: String, mesh: Mesh, tex: String, tint: Color, strength: float,
 	_pool(pool, mesh, m, false)
 
 ## Where the camera is: who is near gets the finer mesh. In winter they wear woollen hats.
-func set_eye(at: Vector3, cold: bool) -> void:
-	if view.has_method("set_eye"): view.set_eye(at, (5.0 if OS.has_feature("mobile") else 11.0) * Settings.detail_scale()); view.set_cold(cold)
+func set_eye(at: Vector3, air: float) -> void:
+	if view.has_method("set_eye"): view.set_eye(at, (5.0 if OS.has_feature("mobile") else 11.0) * Settings.detail_scale())
+	if view.has_method("set_air"): view.set_air(air)
 ## Only what is in the picture is drawn, and what throws a shadow into it. sun: where its light goes, or zero.
 func set_frustum(cam: Camera3D, sun: Vector3) -> void:
 	if not view.has_method("set_frustum"): return

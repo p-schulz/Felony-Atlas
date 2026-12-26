@@ -47,7 +47,7 @@ public:
 	std::vector<std::array<double, 4>> frustum;
 	V3 shade;
 	double slack = 0;
-	bool cold = false;                          // woollen hats
+	double air = 18;                            // degrees C: what people put on when they come into view (dress)
 	V3 grip[2];                                 // the player's right fist and where it points, from the feet
 	bool crew = true;                           // somebody sits at the wheel of what comes next
 	// Headlights, tail lights and sirens of the nearest `native` vehicles become real lights of the
@@ -83,12 +83,16 @@ private:
 	struct Posture { double x, y, t, since = 9; int key = -1; Skeleton shown, from; double vx = 0, vy = 0, ax = 0, ay = 0, yaw = 0, rate = 0, land = 0; bool air = false; uint32_t seen = 0; };
 	std::unordered_map<const Body *, Motion> motions;
 	std::unordered_map<const Person *, Posture> postures;
+	struct Felt { double air; uint32_t seen; };
+	std::unordered_map<int, Felt> felt;         // per person: nobody changes in front of us
 	uint32_t frame = 0;
 	const Motion &follow(const Body &v, double x, double y, double yaw, double base);
 	void blend(const Person &p, double x, double y, double yaw, Skeleton &s);
 	std::vector<VehiclePart> parts;
 	bool casting = false;                       // what comes next goes to `cast` too
 	void mounted(const Person &p, const Mat34 &base, double k);
+	void bay(const Body &v, const DoorShape &D, int layer, int i, const Mat34 &frame);      // and what is under a bonnet that is not there
+	void inside(const Body &v, const DoorShape &D, const Mat34 &frame, int side);      // what an open door shows
 	void dress(const Person &p, const V3 *at, const V3 *sole, const V3 &foot, bool umbrella, const Skeleton &q);
 	bool near(double x, double y, double pad) const;
 	bool seen(double x, double y, double h, double tall, double pad) const;

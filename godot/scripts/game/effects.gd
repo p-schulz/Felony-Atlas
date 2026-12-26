@@ -50,6 +50,7 @@ func _add(mesh: Mesh, mat: ShaderMaterial, at: Vector3, life: float, fn: Callabl
 	if life > 0.0: _items.append({ "node": o, "mat": mat, "life": life, "t": 0.0, "fn": fn })
 	return o
 const SOOT := Color(0.02, 0.019, 0.018)
+const ASH := Color(0.13, 0.115, 0.1)
 const STEAM := Color(0.55, 0.55, 0.56)
 const DUST := Color(0.3, 0.26, 0.2)
 static func _with(c: Color, a: float) -> Color: return Color(c.r, c.g, c.b, a)
@@ -61,30 +62,42 @@ func explosion(x: float, y: float, h: float, size := 1.0) -> void:
 	Game.sound.play("explosion", x, y, h, 0.0, 1.1 - 0.15 * size)
 	var at := Vector3(x, y, h + 0.9 * size)
 	var P := particles
-	P.add(Particles.FLASH, at, Vector3.ZERO, Vector2(5.0, 8.0) * size, 0.12, Color(6.0, 4.2, 2.2, 1.0))
+	Game.world.snow_tracks.blast(x, y, 2.6 * size)
+	# A short white point, the wave in the air and the one along the ground.
+	if Settings.get_value("flashes"): P.add(Particles.FLASH, at, Vector3.ZERO, Vector2(2.2, 4.2) * size, 0.09, Color(2.4, 1.7, 0.95, 0.9))
+	P.add(Particles.SHOCK, at, Vector3.ZERO, Vector2(1.0, 7.5) * size, 0.22, Color(1.0, 0.86, 0.66, 0.24))
 	P.add(Particles.RING, Vector3(x, y, h + 0.15), Vector3.ZERO, Vector2(1.0, 11.0) * size, 0.55, _with(DUST, 0.5), 1.0, 0.0, 0.15, 1.0)
 	P.add(Particles.BURN, Vector3(x, y, h + 0.04), Vector3.ZERO, Vector2(3.4, 3.6) * size, 75.0, Color(0.012, 0.011, 0.01, 0.85), 1.0, 0.0, 0.04, 1.0)
-	# The smoke first: it lies behind the fire.
-	for i in P.many(34.0 * size):
-		var d := _around() * 6.0 * size
-		P.add(Particles.SMOKE, at + d * 0.12, d + Vector3(0, 0, randf_range(0.5, 6.0) * size), Vector2(1.0, randf_range(2.6, 4.4)) * size, randf_range(2.5, 6.5), _with(SOOT, randf_range(0.75, 0.95)), 2.2, randf_range(0.5, 1.3), 1.0, 1.0)
-	for i in P.many(14.0 * size):
+	# The smoke first: it lies behind the fire. A cap that rolls upward, a stem under it, dust along the ground.
+	for i in P.many(22.0 * size):
+		var d := _around() * 5.5 * size
+		P.add(Particles.SMOKE, at + d * 0.12, d + Vector3(0, 0, randf_range(2.0, 6.5) * size), Vector2(0.8, randf_range(2.0, 3.6)) * size, randf_range(2.8, 6.5), _with(SOOT.lerp(ASH, randf() * randf()), randf_range(0.6, 0.9)), 1.7, randf_range(0.4, 1.0), 1.0, 1.0)
+	for i in P.many(10.0 * size):
+		P.add(Particles.SMOKE, at + _around(0.8 * size), Vector3(0, 0, randf_range(1.0, 5.0) * size), Vector2(0.7, randf_range(1.3, 2.1)) * size, randf_range(2.0, 4.0), _with(SOOT.lerp(ASH, randf_range(0.2, 0.6)), 0.75), 1.5, randf_range(0.4, 0.9), 1.0, 0.8)
+	var ground := Color(0.62, 0.66, 0.74) if Game.world.weather.cover > 0.4 else DUST
+	for i in P.many(18.0 * size):
 		var a := randf() * TAU
-		P.add(Particles.SMOKE, Vector3(x, y, h + 0.3), Vector3(cos(a), sin(a), 0.06) * randf_range(9.0, 15.0) * size, Vector2(0.6, 2.2) * size, randf_range(1.0, 2.0), _with(DUST, 0.4), 3.0, 0.25, 0.3)
-	for i in P.many(26.0 * size):
-		var d := _around() * 9.0 * size
-		P.add(Particles.FIRE, at + d * 0.06, d + Vector3(0, 0, randf_range(0.0, 9.0) * size), Vector2(0.8, randf_range(1.6, 2.8)) * size, randf_range(0.35, 0.9), Color.WHITE, 3.6, 1.5, 1.0)
-	sparks(x, y, h + 0.8, 46.0 * size, 13.0 * sqrt(size))
+		P.add(Particles.SMOKE, Vector3(x, y, h + 0.3), Vector3(cos(a), sin(a), 0.05) * randf_range(8.0, 17.0) * size, Vector2(0.5, 2.0) * size, randf_range(0.9, 2.4), _with(ground, 0.4), 3.0, 0.25, 0.3)
+	# Clods thrown up in a fan.
+	for i in P.many(16.0 * size):
+		var d := _around(5.0) + Vector3(0, 0, randf_range(6.0, 13.0))
+		P.add(Particles.SMOKE, Vector3(x, y, h + 0.3), d * sqrt(size), Vector2(0.18, 0.7) * size, randf_range(0.7, 1.3), _with(ground.darkened(0.3), 0.7), 2.4, -3.5, 0.3)
+	for i in P.many(30.0 * size):
+		var d := _around() * 8.0 * size
+		P.add(Particles.FIRE, at + d * 0.06, d + Vector3(0, 0, randf_range(0.0, 11.0) * size), Vector2(0.6, randf_range(1.2, 2.5)) * size, randf_range(0.35, 1.05), Color.WHITE, 3.4, 2.2, 1.0)
+	sparks(x, y, h + 0.8, 60.0 * size, 15.0 * sqrt(size))
+	# Glowing bits that stay in the air.
+	for i in P.many(34.0 * size): P.add(Particles.EMBER, at + _around(1.5 * size), _around(4.0 * size) + Vector3(0, 0, randf_range(2.0, 8.0) * size), Vector2(0.05, 0.03), randf_range(1.5, 4.5), Color.WHITE, 1.6, randf_range(0.3, 1.2), 1.0)
 	for i in P.many(20.0 * size):
 		var d := _around() * 10.0 + Vector3(0, 0, randf_range(4.0, 11.0))
-		P.add(Particles.SCRAP, at, d, Vector2.ONE * randf_range(0.05, 0.2) * size, randf_range(3.0, 9.0), Color(0.03, 0.03, 0.032), 0.0, 0.0, 0.9 * size, 1.0)
+		P.add(Particles.SCRAP, at, d, Vector2.ONE * randf_range(0.05, 0.16) * size, randf_range(3.0, 9.0), Color(0.03, 0.03, 0.032), 0.0, 0.0, 0.9 * size, 0.6)
 		if i % 4 == 0: _trails.append({ "p": at, "v": d, "t": randf_range(0.5, 0.9) })
 	_blast_light = maxf(_blast_light, size); _blast_at = World.to_godot(x, y, h + 3.0)
 	# Something in it goes off a little later.
 	for i in 2: _later.append({ "t": randf_range(0.18, 0.75), "x": x + randf_range(-1.6, 1.6) * size, "y": y + randf_range(-1.6, 1.6) * size, "h": h, "size": size * randf_range(0.35, 0.6) })
 func _pop(x: float, y: float, h: float, size: float) -> void:
 	var at := Vector3(x, y, h + 0.8)
-	particles.add(Particles.FLASH, at, Vector3.ZERO, Vector2(4.0, 6.0) * size, 0.1, Color(4.0, 2.6, 1.2, 0.9))
+	particles.add(Particles.FLASH, at, Vector3.ZERO, Vector2(1.8, 3.2) * size, 0.08, Color(1.9, 1.3, 0.7, 0.8))
 	for i in particles.many(12.0): particles.add(Particles.FIRE, at, _around(5.0 * size) + Vector3(0, 0, randf_range(1.0, 7.0) * size), Vector2(0.8, 2.2) * size, randf_range(0.35, 0.8), Color.WHITE, 3.0, 1.8, 0.8)
 	for i in particles.many(4.0): particles.add(Particles.SMOKE, at, _around(2.0) + Vector3(0, 0, 3.0), Vector2(0.8, 2.6) * size, randf_range(1.5, 3.0), _with(SOOT, 0.7), 2.0, 1.4, 0.8, 0.8)
 	sparks(x, y, h + 0.8, 10.0, 8.0)
@@ -102,6 +115,10 @@ func sparks(x: float, y: float, h: float, n: float, v: float, dir := Vector2.ZER
 	for i in particles.many(n):
 		var d := _around(v) + Vector3(dir.x, dir.y, 0.0) * v * randf_range(0.2, 0.9)
 		particles.add(Particles.SPARK, Vector3(x, y, h), d + Vector3(0, 0, randf_range(0.1, 0.8) * v), Vector2(0.035, 0.02), randf_range(0.3, 1.1), Color.WHITE, 0.0, 0.0, 0.7)
+## Window glass.
+func splinters(at: Vector3, n: float, v: Vector3) -> void:
+	for i in particles.many(n):
+		particles.add(Particles.SMOKE, at + _around(0.3), v * 0.6 + _around(2.2) + Vector3(0, 0, randf_range(0.2, 1.6)), Vector2(0.05, 0.03), randf_range(0.5, 1.0), Color(0.78, 0.9, 0.9, 0.9), 0.0, 0.0, 1.0)
 # ---------- water ----------
 const WATER := Color(0.62, 0.74, 0.8)
 ## Something falls or drives into the water. power: 0.1 a bullet, 1 a person, 3 a car.
@@ -179,7 +196,7 @@ func tracer(from: Vector3, to: Vector3) -> void:
 	var o := _add(box, additive(Color("fff2b0"), 0.9), (a + b) / 2.0, 0.08, func(_o: Node3D, m: ShaderMaterial, k: float, _dt: float) -> void: m.set_shader_parameter("strength", 0.9 * (1.0 - k)))
 	o.look_at_from_position((a + b) / 2.0, b, Vector3.UP if absf((b - a).normalized().y) < 0.99 else Vector3.RIGHT)
 func flash(x: float, y: float, h: float, size := 0.35) -> void:
-	if Settings.get_value("flashes"): particles.add(Particles.FLASH, Vector3(x, y, h), Vector3.ZERO, Vector2(2.6, 3.4) * size, 0.07, Color(4.0, 2.7, 1.2, 1.0))
+	if Settings.get_value("flashes"): particles.add(Particles.FLASH, Vector3(x, y, h), Vector3.ZERO, Vector2(1.3, 1.9) * size, 0.05, Color(1.15, 0.8, 0.4, 0.75))
 	particles.add(Particles.SMOKE, Vector3(x, y, h), Vector3(0, 0, 0.3), Vector2(0.6, 2.4) * size, 0.7, _with(STEAM, 0.2), 1.5, 0.4)
 ## A glowing slug the caller moves and frees.
 func shell() -> MeshInstance3D:

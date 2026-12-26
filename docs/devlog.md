@@ -32,6 +32,17 @@ For the technical version there is [progress.md](progress.md).
 23. [Rooms behind doors](#23-rooms-behind-doors)
 24. [Hair at 200 metres](#24-hair-at-200-metres)
 25. [Cancelled appointments](#25-cancelled-appointments)
+26. [Falling over, properly](#26-falling-over-properly)
+27. [Ten places you drive past](#27-ten-places-you-drive-past)
+28. [A town that does not exist](#28-a-town-that-does-not-exist)
+29. [Measuring instead of guessing](#29-measuring-instead-of-guessing)
+30. [Doors](#30-doors)
+31. [Dents](#31-dents)
+32. [Snow, again](#32-snow-again)
+33. [Explosions, again](#33-explosions-again)
+34. [Churches](#34-churches)
+35. [The end of the world](#35-the-end-of-the-world)
+36. [Dressed for the weather](#36-dressed-for-the-weather)
 
 ## 1. The port
 
@@ -425,6 +436,168 @@ The phone could already make up missions, but most came down to "drive there, sh
 <table><tr>
 <td width="50%"><img src="devlog/work-1.jpg" alt="A target in a blue jacket on a square."><br><sub>Blue jacket. Has an appointment, does not know it yet.</sub></td>
 <td width="50%"><img src="devlog/work-2.jpg" alt="Printing presses in an office, seen from above."><br><sub>An office with three printing presses. Nobody asked questions so far.</sub></td>
+</tr></table>
+
+## 26. Falling over, properly
+
+*25 December*
+
+**First version:** 13 points held together by sticks. People fell, but like wet towels, and knees bent whichever way was convenient.
+
+**Now:** a torso weighs more than a hand, joints have limits, and a light hit does not end in a fall. Whoever gets pushed reels, puts a foot where the balance is about to leave, and sometimes makes it. The others get up again, on all fours first. Getting knees to bend in one direction took longer than it should have.
+
+There is a test site for all this on the title screen, with volunteers.
+
+<table><tr>
+<td width="50%"><img src="devlog/fall-1.jpg" alt="Two dozen people, one pavement. Every pose is computed, none was planned."><br><sub>Two dozen people, one pavement. Every pose is computed, none was planned.</sub></td>
+<td width="50%"><img src="devlog/fall-2.jpg" alt="Getting up, in eight steps. From the front and from the back."><br><sub>Getting up, in eight steps. From the front and from the back.</sub></td>
+</tr></table>
+
+<table><tr>
+<td width="100%"><img src="devlog/fall-3.jpg" alt="The test site. They wear yellow so you feel less bad about it."><br><sub>The test site. They wear yellow so you feel less bad about it.</sub></td>
+</tr></table>
+
+## 27. Ten places you drive past
+
+*25 December*
+
+A city is mostly things nobody looks at. So: construction sites, level crossings, multi-storey car parks, café terraces, taxi ranks, noise barriers, car washes, escalators, allotments, campsites and open-air pools.
+
+**First version:** flat areas with the right name in the map data.
+
+**Now:** you can climb the scaffolding, drive up the car park, and hide from the police between somebody's beans.
+
+<table><tr>
+<td width="100%"><img src="devlog/places.jpg" alt="Site and car park, crossing, terrace, noise barrier, taxi rank, car wash."><br><sub>Site and car park, crossing, terrace, noise barrier, taxi rank, car wash.</sub></td>
+</tr></table>
+
+## 28. A town that does not exist
+
+*25 December*
+
+Musterstadt is one square kilometre that has everything the generator can do, plus five missions that explain it. It is the only map here that was not drawn by volunteers, and it shows: everything is where you need it.
+
+**First version:** a few big blocks, each one long facade.
+
+**Now:** more streets, smaller plots, and houses that disagree with each other.
+
+<table><tr>
+<td width="100%"><img src="devlog/town.jpg" alt="Musterstadt. No download, no real residents, no complaints."><br><sub>Musterstadt. No download, no real residents, no complaints.</sub></td>
+</tr></table>
+
+## 29. Measuring instead of guessing
+
+*25 December*
+
+A benchmark with five views of Stuttgart, a profiler, and a button that looks for the best settings for your machine.
+
+**First version:** measured while the shaders were still being made, so mostly it measured that.
+
+**Now:** it warms up first. The pictures are from the machine that builds this, which has no graphics card. It suggested "Low". Fair.
+
+<table><tr>
+<td width="50%"><img src="devlog/bench-1.jpg" alt="202 milliseconds a frame. The suggestion is polite."><br><sub>202 milliseconds a frame. The suggestion is polite.</sub></td>
+<td width="50%"><img src="devlog/bench-2.jpg" alt="Where the milliseconds went."><br><sub>Where the milliseconds went.</sub></td>
+</tr></table>
+
+## 30. Doors
+
+*26 December*
+
+**First version:** press a key, be inside.
+
+**Now:** the door opens, you get in, it closes. If somebody is sitting there, you show them a gun, take them by the collar and put them on the street. Trains get the same courtesy, minus the collar. Stations and shops have a cut between outside and inside, like in the films.
+
+<table><tr>
+<td width="100%"><img src="devlog/doors-1.jpg" alt="A change of ownership in six pictures."><br><sub>A change of ownership in six pictures.</sub></td>
+</tr></table>
+
+<table><tr>
+<td width="100%"><img src="devlog/doors-2.jpg" alt="The underground. This one stops for you."><br><sub>The underground. This one stops for you.</sub></td>
+</tr></table>
+
+## 31. Dents
+
+*26 December*
+
+**First version:** a car had health points and looked new until it exploded.
+
+**Now:** the sheet metal gives way where it was hit. Bonnets come up, doors hang and then leave, bumpers drag, windscreens crack before they go. It stays that way until somebody pays for it.
+
+<table><tr>
+<td width="100%"><img src="devlog/dents-1.jpg" alt="One estate car, seen from all sides after a difficult morning."><br><sub>One estate car, seen from all sides after a difficult morning.</sub></td>
+</tr></table>
+
+## 32. Snow, again
+
+*26 December*
+
+Chapter 8 ended with ruts that were painted where cars usually drive. Nobody had been there.
+
+**First attempt to do better:** doing it in screen space, as in many articles. It works until you look away, because a picture does not remember what is outside of it.
+
+**Now:** a small map of trails, seen from above, travels with the player. Boots, tyres, falling people and explosions press into it, and it fades after a few minutes. The snow itself has drifts, crust and bare patches where the wind took it.
+
+<table><tr>
+<td width="50%"><img src="devlog/snow-2.jpg" alt="Drifts, crust, and the usual phone box."><br><sub>Drifts, crust, and the usual phone box.</sub></td>
+<td width="50%"><img src="devlog/snow-3.jpg" alt="Left: a grenade. Right: where it was."><br><sub>Left: a grenade. Right: where it was.</sub></td>
+</tr></table>
+
+## 33. Explosions, again
+
+*26 December*
+
+**First version:** see chapter 9. It had been talked down so far that it looked like a barbecue.
+
+**Now:** a flash, a ring of pressure, a fireball that rolls up and turns to smoke, debris on arcs of its own, and dust along the ground. In return the muzzle flashes got a lot dimmer. They used to light up the whole street, which is not what a pistol is for.
+
+<table><tr>
+<td width="100%"><img src="devlog/blast-3.jpg" alt="Two seconds, six pictures."><br><sub>Two seconds, six pictures.</sub></td>
+</tr></table>
+
+## 34. Churches
+
+*26 December*
+
+**First version:** the generator knew what a church is and built an office block with a pointy hat. In Stuttgart's Stiftskirche it built the two towers and forgot the church.
+
+**Now:** nave, aisles, choir, buttresses, tracery, portals, clocks and bells. Where the map has only an outline, the generator works out where the front is. It is brick here because that is what the map says. Take it up with the mapper.
+
+<table><tr>
+<td width="50%"><img src="devlog/church-1.jpg" alt="Stiftskirche, before. Twenty storeys of open-plan office."><br><sub>Stiftskirche, before. Twenty storeys of open-plan office.</sub></td>
+<td width="50%"><img src="devlog/church-2.jpg" alt="Stiftskirche, now. Same data."><br><sub>Stiftskirche, now. Same data.</sub></td>
+</tr></table>
+
+## 35. The end of the world
+
+*26 December*
+
+**First version:** beige. The city stopped at a straight line, and behind it was the colour of fog. Flying there was a philosophical experience.
+
+**Now:** land. It takes over the height of the ground at the border, and the streets and rivers that arrive there go on. Where the city was dense there are suburbs, where it was not there are fields, woods and hills. At night there is light in the windows. None of it is real and you cannot go there. The game tells you so, once, and then you just stop.
+
+<table><tr>
+<td width="50%"><img src="devlog/edge-1.jpg" alt="Before: a hard edge, and then nothing."><br><sub>Before: a hard edge, and then nothing.</sub></td>
+<td width="50%"><img src="devlog/edge-2.jpg" alt="Now, from the same spot."><br><sub>Now, from the same spot.</sub></td>
+</tr></table>
+
+<table><tr>
+<td width="50%"><img src="devlog/edge-3.jpg" alt="At night somebody lives there."><br><sub>At night somebody lives there.</sub></td>
+<td width="50%"><img src="devlog/edge-4.jpg" alt="The edge of Musterstadt, in the first snow."><br><sub>The edge of Musterstadt, in the first snow.</sub></td>
+</tr></table>
+
+## 36. Dressed for the weather
+
+*26 December*
+
+**First version:** everybody chose their clothes at random. T-shirts in a blizzard. Some wore a woollen hat with it, as a compromise.
+
+**Now:** there is a temperature. It comes from the latitude, the date, the hour and the weather, and people dress for it: quilted jackets, coats, scarves, gloves and boots in the frost, shorts and short sleeves in July. Some feel the cold more than others. They decide before you see them, so nobody changes in the middle of the street. The player takes off the jacket at 24 degrees. The police roll up their sleeves. Father Christmas suffers in silence.
+
+<table><tr>
+<td width="33%"><img src="devlog/coats-1.jpg" alt="-8 °C."><br><sub>-8 °C.</sub></td>
+<td width="33%"><img src="devlog/coats-2.jpg" alt="11 °C. Same people."><br><sub>11 °C. Same people.</sub></td>
+<td width="33%"><img src="devlog/coats-3.jpg" alt="30 °C. Still the same people."><br><sub>30 °C. Still the same people.</sub></td>
 </tr></table>
 
 ---

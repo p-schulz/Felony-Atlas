@@ -118,6 +118,72 @@ float lattice(vec2 q, int what) {
 	return 1.0 - (1.0 - a) * (1.0 - b);
 }
 #endif
+// What churches are built of, from nothing but UV in metres. v_kind.y: 1 ashlar, 2 plaster, 3 brick, 4 slates,
+// 5 leaded glass, 6 a door of planks, 7 copper sheets.
+float joint(float x, float half_width, float px) { return (1.0 - smoothstep(half_width, half_width + px, x)) * min(1.0, 2.0 * half_width / px + 0.15); }
+void masonry(inout vec3 albedo, inout float rough, inout float glass, vec2 q) {
+	int what = int(v_kind.y + 0.5);
+	vec2 px = max(fwidth(q), vec2(1e-4));
+	float seed = v_misc.z * 255.0;
+	vec4 a = texture(wx_macro, q / 5.0 + seed * 0.13), b = texture(wx_macro, vec2(q.x / 7.0, q.y / 45.0));
+	float grain = texture(wx_noise, q * 1.3).r;
+	if (what == 1 || what == 3 || what == 4) {
+		vec2 size = what == 1 ? vec2(0.92, 0.42) : what == 3 ? vec2(0.26, 0.085) : vec2(0.3, 0.24);
+		float row = floor(q.y / size.y);
+		if (what == 1) size.x *= 0.75 + 0.55 * hash1(row + seed);
+		float x = q.x / size.x + 0.5 * mod(row, 2.0) + (what == 1 ? hash1(row * 1.7) * 0.3 : 0.0);
+		vec2 cell = vec2(floor(x), row), e = (0.5 - abs(fract(vec2(x, q.y / size.y)) - 0.5)) * size;
+		float far = smoothstep(0.35, 0.9, max(px.x / size.x, px.y / size.y)), r = mix(hash3(vec3(cell, 5.0)), 0.5, far);
+		if (what == 4) {
+			float lit = fract(q.y / size.y);
+			albedo *= mix(0.75 + 0.5 * r, 1.0, far) * mix(0.7 + 0.5 * lit, 0.95, far);
+			rough = clamp(rough + 0.2 * (r - 0.5), 0.3, 1.0);
+		} else {
+			albedo *= 0.84 + 0.32 * r;
+			albedo = mix(albedo, albedo * vec3(1.12, 0.94, 0.8), what == 1 ? step(0.72, fract(r * 7.0)) * (1.0 - far) * 0.45 : 0.0);
+			float w = what == 1 ? 0.011 : 0.005, j = max(joint(e.x, w, px.x), joint(e.y, w, px.y));
+			albedo = mix(albedo, what == 3 ? vec3(0.34, 0.31, 0.27) : albedo * 0.42, j * (what == 3 ? 0.65 : 0.8) * (1.0 - 0.5 * far));
+			// The light catches the upper edge of every block.
+			if (what == 1) albedo *= 1.0 + 0.16 * (1.0 - far) * smoothstep(0.06, 0.02, (1.0 - fract(q.y / size.y)) * size.y) * (1.0 - j);
+		}
+		albedo *= 0.82 + 0.36 * grain;
+	} else if (what == 2) {
+		albedo *= mix(vec3(1.0), mix(vec3(1.12, 1.1, 1.06), vec3(1.08, 0.86, 0.55), hash1(seed + 2.0)), 0.8) * (0.9 + 0.2 * grain);
+		albedo *= 1.0 - 0.22 * smoothstep(0.62, 0.9, a.r);
+	} else if (what == 5) {
+		// Diamonds in lead, a border of small panes, and what the glazier had left over.
+		vec2 d = vec2(q.x + q.y * 0.62, q.x - q.y * 0.62) / 0.3, c = floor(d), e = (0.5 - abs(fract(d) - 0.5)) * 0.3;
+		float p = max(px.x, px.y), far = smoothstep(0.1, 0.4, p);
+		float r = hash3(vec3(c, seed)), field = hash3(vec3(floor(q.y / 1.1), step(0.0, q.x), seed + 3.0)), lead = max(joint(e.x, 0.012, p), joint(e.y, 0.012, p));
+		vec3 one = field < 0.3 ? vec3(0.05, 0.12, 0.5) : field < 0.55 ? vec3(0.5, 0.035, 0.03) : field < 0.75 ? vec3(0.6, 0.32, 0.04) : vec3(0.05, 0.3, 0.14);
+		vec3 two = r < 0.25 ? vec3(0.62, 0.5, 0.22) : r < 0.5 ? vec3(0.08, 0.2, 0.55) : r < 0.7 ? vec3(0.45, 0.05, 0.08) : r < 0.85 ? vec3(0.2, 0.42, 0.3) : vec3(0.5, 0.5, 0.45);
+		float plain = step(0.62, hash1(seed + 11.0));          // some never had the money
+		vec3 pane = mix(mix(one, two, 0.35 + 0.65 * step(0.45, fract(r * 9.0))), vec3(0.3, 0.28, 0.17) * (0.75 + 0.5 * r), plain);
+		albedo = mix(pane * 0.75, mix(one, vec3(0.3, 0.25, 0.2), 0.35) * 0.6, far * (1.0 - plain));
+		albedo *= mix(1.0 - 0.9 * lead, 0.8, far);
+		float bars = joint(abs(fract(q.y / 0.9) - 0.5) * 0.9, 0.015, px.y);
+		albedo *= 1.0 - 0.8 * bars * (1.0 - far);
+		// By day they are dark from outside: what they are painted with needs light behind it.
+		albedo *= mix(0.3, 1.0, lx_night);
+		glass = 0.55 * (1.0 - lead); rough = 0.2 + 0.25 * r;
+	} else if (what == 6) {
+		float x = q.x / 0.22, e = (0.5 - abs(fract(x) - 0.5)) * 0.22, gap = joint(abs(q.x), 0.02, px.x);
+		albedo *= (0.7 + 0.6 * hash1(floor(x) + seed)) * (0.75 + 0.5 * texture(wx_noise, vec2(q.x * 3.0, q.y * 0.35)).r);
+		albedo *= 1.0 - 0.75 * max(joint(e, 0.006, px.x), gap);
+		float iron = joint(abs(abs(q.y - 1.25) - 0.75), 0.035, px.y) * step(0.12, abs(q.x));
+		albedo = mix(albedo, vec3(0.02), iron); rough = mix(rough, 0.4, iron);
+	} else if (what == 7) {
+		// Sheets with standing seams; green where the rain runs, brown where it does not.
+		float e = (0.5 - abs(fract(q.x / 0.6) - 0.5)) * 0.6;
+		albedo = mix(albedo, vec3(0.13, 0.1, 0.06), 0.55 * smoothstep(0.5, 0.85, a.g)) * (0.8 + 0.4 * grain);
+		albedo *= 1.0 - 0.45 * joint(e, 0.02, px.x);
+		albedo *= 1.0 - 0.2 * joint(abs(fract(q.y / 1.8) - 0.5) * 1.8, 0.012, px.y);
+	}
+	if (what < 4) {              // rain from the eaves and sills, splashes from the street
+		albedo *= 1.0 - 0.3 * smoothstep(0.52, 1.0, b.g * 0.7 + a.r * 0.3);
+		albedo = mix(albedo, albedo * vec3(0.45, 0.42, 0.36), 0.65 * exp(-max(q.y, 0.0) / 0.7) * (0.4 + 0.6 * a.g));
+	}
+}
 // Stairs have to be told from the ground at a glance. q: metres on the face; treads of steel
 // stairs and mapped steps know where their front edge is.
 void stairs(inout vec3 albedo, inout float rough, vec2 q, vec3 tex) {
@@ -298,7 +364,8 @@ void fragment() {
 				}
 			}
 			rough = mix(max(rough, 0.75), 0.12, glass); metal *= 0.3 * (1.0 - glass);
-		} else if (kind == PANEL) {
+		} else if (kind == PANEL && v_kind.y > 0.5) masonry(albedo, rough, glass, UV);
+		else if (kind == PANEL) {
 			// Halls of ribbed sheets: UV in metres. Ribs as light and shade, the joints of the sheets, dirt from the street.
 			float px = max(fwidth(UV.x), 1e-4), rib = sin(UV.x * 6.28318 / 0.25), py = max(fwidth(UV.y), 1e-4);
 			albedo *= 1.0 + 0.2 * rib * (1.0 - smoothstep(0.05, 0.16, px));
@@ -362,6 +429,7 @@ void fragment() {
 					g = v_glow.r * glass * (0.4 + 2.4 * t.rgb) * room(cell, bay, int(v_mode.w + 0.5), shop, vec3(-dot(view, side), -view.y, max(dot(view, n), 0.05)));
 				} else g = vec3(0.0);
 			}
+			else if (kind == PANEL && v_kind.y > 4.5) g *= albedo * 1.6 * (0.75 + 0.5 * hash1(v_misc.z * 255.0 + 1.0));
 			else if (v_mode.z < 3.5) g *= to_linear(look_up(2.0, v_mode.w, uv, dx, dy).rgb);
 			glow += g;
 		}

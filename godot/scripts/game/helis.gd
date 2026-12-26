@@ -267,7 +267,7 @@ func _shoot(u: Hunter, dt: float, d: float) -> void:
 	Game.fx.tracer(from, Vector3(p.x + off.x, p.y + off.y, p.h + (0.9 if hit else 0.05)))
 	Game.sound.play("rifle", c.x, c.y, c.h, -4.0)
 	if not hit: Game.fx.sparks(p.x + off.x, p.y + off.y, p.h + 0.05, 3.0, 3.0); return
-	if p.mode == PlayerBody.CAR: k.damage(p.car, 9.0, "self"); Game.sound.play("hit_metal", p.x, p.y, p.h + 1.0, -8.0)
+	if p.mode == PlayerBody.CAR: k.damage(p.car, 9.0, "self"); Game.damage.shot(p.car, Vector2(c.x, c.y)); Game.sound.play("hit_metal", p.x, p.y, p.h + 1.0, -8.0)
 	else: k.hurt_player(6.0, Vector2(c.x, c.y))
 
 # ---------- in the air ----------

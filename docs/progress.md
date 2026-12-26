@@ -510,6 +510,20 @@ Options > Graphics > Style: Gritty is the new picture, Clean the one before. Ref
 The box of drops around the camera changed its size with the zoom, and the fall was speed times clock. So every change of either moved all drops at once: rain
 seemed to jump when the player did. Drops now have places in the world, the box only wraps round, and the way fallen is added up from frame to frame.
 
+## Measuring
+
+- **Benchmark** (`benchmark.gd`; Options > Graphics, from the title screen): five views of Stuttgart, 8 s each, the camera turning once round (and once before, so that streets are loaded and shaders made):
+  from above, down the street, night and rain, over the roofs, explosions. Frames a second, the slowest hundredth, scripts, drawing thread,
+  graphics card, and what held it back. Points are ten times the geometric mean of the frame rates. Kept in `user://benchmarks/`, compared with the last one.
+- **Best settings**: `Hardware.guess()` names a preset from the graphics card, cores, memory and screen. `Benchmark.search` measures it in the two
+  heaviest views, goes up or down, then adds single settings of the next preset while there is time. Aim: 60 pictures a second, 30 where that is out of reach.
+  Nothing changes before the player says so. Rain and snow are not touched. Where the system insists on the screen's rhythm (phones, some Macs) the work of
+  processor and graphics card counts, not the time between two pictures. The very first start on a desktop uses the guess alone.
+- **Tools** (Options > Graphics > Tools): profiler on the screen (F3: graph, then everything), recording into a CSV table (F4, `user://profiles/`), what every
+  setting costs on this machine, and views of the renderer (light alone, overdraw, shadow map ...; Forward+ only).
+  The parts of a frame are the `Prof.mark("...")` lines in `Main.advance`; a new system gets one after it. Without anybody looking they cost one comparison each.
+- **Command line**: `godot --path godot -- benchmark preset=high out=/tmp/a.json` measures, writes and ends; also `benchmark=tune` and `benchmark=costs`.
+
 ## Films
 
 Two films run in the game itself, both played by `scripts/game/cinema.gd`: a list of shots (length, camera path, who
@@ -771,6 +785,76 @@ One switch for all of it: option `sites` (`--sites 0` of the bake tool). An exam
 - Bundled cities other than Musterstadt were not baked again, so they have none of this yet. The question to
   OpenStreetMap has changed: a map server needs `server/queries/3.txt`.
 - Test `sites`. Not played by anybody.
+
+## Getting in and out
+
+`E` no longer swaps a person for a car within one frame. `Boarding` (`scripts/player/boarding.gd`) takes the player over for
+one to three seconds, step by step: round the vehicle to the door, open, sit down, shut. Who pushes a direction meanwhile
+calls it off. What follows (crime, engine, the player's car) is settled at the end by `main._get_in`, as before.
+
+- **Somebody in there:** the car leaves the traffic at once and brakes. With a gun in hand the player aims, shouts, opens the
+  door, and the driver sits there with their hands up; without one it goes straight to the collar. Then they are pulled out,
+  stumble, and run (`Witness.runs`). Nobody dies of it. Interrupted (hit, arrested, changed their mind), the driver gets away.
+- **Doors** are cut out of the sculpted bodies in the shader, no new models: `doors.gdshaderinc` drops the piece, the same body
+  is drawn once more with only that piece, turned on its hinge. The numbers stand twice, there and in `DOORS` in
+  `core/src/view/shapes.cpp`. The code travels in the instance value of the indicator. An open door shows floor, seats and
+  dashboard as plain boxes. Buses and trams have leaves that slide.
+- **Two wheels:** a leg over the saddle. **Tanks, boats, helicopters:** a jump over the edge; they have no doors.
+- **Underground:** the doors open on the side of the platform, one walks in and out. Trams in the street wait with open doors.
+  Coaches of long trains have no sculpted body and therefore no opening.
+- **The cut** (`scripts/ui/shutter.gd`): a circle closes round the player and opens on the other side, for doors into
+  buildings, lifts and sewers. On open stairs it gets darker towards the step where the level changes, and light again behind it.
+- Tests go through all of this at once unless they set `Game.boarding.live` or `Game.shutter.live`. Test `boarding`; pictures:
+  `tests/steps.tscn` (`do=in|gun|pull|out|shove|metro|alight|cut`).
+- **The macOS library in `godot/bin` is older than this.** Until it is built again one gets in as before, at once.
+
+## Vehicle damage
+
+- `Damage` (`scripts/game/damage.gd`) decides what breaks, `CarBody.dents`, `glass` and `torn` (three packed integers in `agents.h`) keep it, `AgentView::vehicle` and `shaders/doors.gdshaderinc` draw it. It is looks only: hit points stay with `Classic`.
+- **Dents**: eight places round the body, three levels each. The vertex shader pushes the sheet metal in with noise, the outline pass does the same, the fragment shader gives it edges and scratches the paint. A smashed corner has no headlamp.
+- **Panels**: bonnet, both front doors, boot or tailgate, both bumpers. Each is shut, loose or gone. A loose one is cut out of the body and drawn again on its hinge, as with the opening doors; it flutters with speed. A lost one flies off as a body with `only` set and lies in the road for a while.
+- **Glass**: the windscreen cracks, then goes; rear and side windows go at once, by crash, bullet or blast.
+- Contact points come from `Crash.strike`; for walls and poles, the point of the outline that goes ahead. One crash counts once: only its hardest blow within 0.6 s.
+- The garage repairs it, the "mend" cheat does so once the vehicle is whole, the saved game keeps it, the buyer of stolen cars pays up to 30 % less.
+- A library from before has none of it; the scripts check for `CarBody.panel`.
+- `tests/steps.tscn do=dent dents= glass= torn=` takes pictures all round.
+
+## Explosions, muzzle flashes, snow
+
+- **Explosion**: a short flash instead of a white picture (it was cut off at the ground, too), a wave in the air, a fireball that rises, smoke with ash in it that frays as it thins, clods, embers that stay in the air. New particle kinds `SHOCK` and `EMBER`; still one draw call.
+- **Guns**: the muzzle flash is half the size and stays below what the bloom picks up by day.
+- **Snow on the ground**: three kinds take turns, namely powder, ridges laid by the wind and an icy crust in plates; blue in the hollows, bare patches where the wind took it. All in `weather.gdshaderinc`.
+- **Tracks**: `SnowTracks` (`scripts/world/snow_tracks.gd`). Screen space was the first idea; it forgets what leaves the picture and what a lamp post hides. So it is a map seen from above, 64 m round the player (48 m on phones), a `SubViewport` that is never cleared: only new stamps are drawn (`snow_stamp.gdshader`: shoe, tyre with tread, body, crater), red is how deep, green what was pushed up. The map wraps at its edges, squares are wiped as they come into reach. It costs one small draw per frame and one texture read per pixel of snow.
+- Everybody within 34 m leaves them: walkers, police, cyclists, cars, tanks, whoever falls over. They fade in about four minutes, faster while it snows. Not kept in the saved game. One map for all levels, so prints under a bridge also show on it.
+
+## Churches and pyramid roofs
+
+- `core/src/gen/churches.cpp`, option `churches` (off for the comparison with the web edition; `bake-map.mjs --churches 0`). It needs `joined_buildings`.
+- **An outline becomes a church.** Most maps know one polygon. `plan_church` measures how wide it is along its length and takes it apart: nave, transept, aisles with a clerestory above 15.5 m of width, a tower at the front (two for a cathedral), a turret on the ridge for a chapel. The front is the end away from the narrow one, else the west. The parts are houses like all others, `masonry.cpp` unites them.
+- **On the walls**: what is left to see of them (`WallBit`) gets arched windows with tracery and leaded glass that glows at night, buttresses, flying buttresses over aisles, portals with steps, a rose, friezes, copings, pinnacles, belfries with louvres, clocks, and a cross or a cock on top. Three styles: Gothic, Romanesque, Baroque, from `building:architecture`, else from the id. Brick only in the north.
+- **Mapped parts** (`building:part`) keep their shapes and heights and are dressed as well. If they cover less than 60 % of the outline, the rest is built too: the Stiftskirche used to be two towers without a church.
+- **Roofs**: onions, domes, cones and spires are real ones now (they were flat-sided pyramids). Pyramids have as many sides as the house. Square houses and towers get one now and then where the map says nothing (`Spec.tent`).
+- Stone, brick, slates, copper, doors and glass are drawn by the shader from metres (`masonry()` in `surface.gdshaderinc`); no new textures. They add 1 MB to the 47 MB of Stuttgart.
+- Not done: interiors, mosques, synagogues and temples (still plain houses), apses that the outline does not have. Worlds generated earlier keep their old churches until they are made again.
+- The three maps that ship with the game are baked anew, so Stuttgart also has the building sites, car parks and so on that came after its last bake.
+
+## Land beyond the edge
+
+- `scripts/world/outskirts.gd` (`World.outskirts`): a ring of 1.9 km around the map, four strips and four corners. The border is measured at load (height, water, streets that leave, how built-up the last 70 m are); a thread makes meshes and instances while the game starts. Nothing is stored in the map package, so every map has it, old ones too.
+- Next to the border the land has the height of the ground there, further out an evened-out one plus noise hills (`HILLS`). Streets run on for 760 m, water to the horizon. Suburbs in blocks of 60 m where the city was dense, otherwise fields and woods (`outskirts.gdshader`, `outskirts_things.gdshader`). Trees up to 150 m out are those of the town in their simple shape, the rest are blobs of 48 triangles.
+- At most 40 draw calls, frustum-culled per side, hidden when the border is behind the haze, below ground, in rooms and in the semantic view. No shadows. Whatever is closer than 34 m to the camera dissolves, so nothing out there hides the player.
+- **The border** (`PlayerBody.keep_in`, 4 m before the end) holds the player on foot, in vehicles, in the air and after a fall; a note says why, at most every 45 s. Without ground right at the edge one stays at one's height instead of falling 60 m.
+- Traffic still appears and leaves at the border, as before.
+- Pictures: `tests/shot.tscn` with `noland` leaves it out.
+
+## Clothes for the weather
+
+- `World.air()`: degrees C from latitude, day, hour, rain and snow. `AgentView::air` takes it, `AgentView::dress` decides per person, who feels up to 4 degrees more or less than that: hot from 23, mild from 15, cool, cold below 7.
+- The decision is kept per person (`felt`) while they are in sight and for a second after, so that nobody changes in view.
+- New looks without new meshes or textures: quilted jackets (seams in `person.gdshader`), gloves, tights, scarves, boots, winter colours. Flags in the third number of the texel `LOOKS + 8`.
+- The player keeps the colour of their jacket: a T-shirt from 24 degrees, gloves below 4, a scarf below 6, a hat below 2. Services have short sleeves in the heat.
+- `tests/people.tscn -- air=-8` and `tests/shot.tscn -- air=-8` fix the temperature.
+- Libraries without `set_air` (macOS until they are built again) dress people as before.
 
 ## Not verified: needs a real machine
 

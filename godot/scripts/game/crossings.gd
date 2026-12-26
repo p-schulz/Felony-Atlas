@@ -119,6 +119,7 @@ static func plough(x: float, y: float, yaw: float, h: float, l: float, w: float,
 		var off := signf((Vector2(c.x, c.y) - Vector2(x, y)).cross(fwd)) * -1.0
 		Game.crash.kick(c, fwd * v * 1.15 + fwd.orthogonal() * -off * minf(5.0, v * 0.5), randf_range(-2.0, 2.0))
 		if v <= 3.0: continue
+		Game.damage.hit(c, nose, v * 1.6)
 		Game.classic.damage(c, v * 9.0, "impact")
 		if own == Game.player.car: Game.classic.crime("ram", c.x, c.y)
 		if c == Game.player.car: Game.feats.note("train")

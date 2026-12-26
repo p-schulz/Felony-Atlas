@@ -159,7 +159,7 @@ func strike(t: Dictionary, dmg: float, power: float, burning := false) -> void:
 			k.crime("knockdown", t.at.x, t.at.y)
 		"officer": k.shot(t.unit, p.x, p.y, power, burning)
 		"dummy": Game.sandbox.hit(t.unit, p.x, p.y, power)
-		"vehicle": k.damage(t.o, dmg, "shot")
+		"vehicle": k.damage(t.o, dmg, "shot"); Game.damage.shot(t.o, Vector2(p.x, p.y))
 		"box": Game.sandbox.knock(t.o, _dir() * (4.0 + power * 5.0), p.h + 1.0)
 		"camera": Game.cameras.smash(t.o)
 		"ware": Game.marks.strike(t.o, dmg)
@@ -466,7 +466,7 @@ func update(dt: float) -> void:
 func _hold() -> void:
 	var p := Game.player
 	var k := Game.classic
-	var shown := k.on and p.mode == PlayerBody.FOOT and not k.frozen() and not Game.tumble.active
+	var shown := k.on and p.mode == PlayerBody.FOOT and not k.frozen() and not Game.tumble.active and (not Game.boarding.active or Game.boarding.aims)
 	var hands: int = LIST[current].hands if shown else 0
 	p.ped.aim = hands
 	if "move" in p.ped:

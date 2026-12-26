@@ -126,8 +126,10 @@ Sorted, because the old list wasn't.
 - **Any town.** Yours too, built from OpenStreetMap. Results depend on how bored your local mappers were.
 - **Your address.** Type it in, start there. The commute is gone at last.
 - **Up to 4 × 4 kilometres of it.** On a PC. The streets load around you as you go, so there is no loading screen to rob you of the moment.
+- **The world does not end at the edge.** Hills, fields and suburbs go on behind it, with lights on at night. You can't go there. It's the countryside, you'd be back in ten minutes.
 - **Worlds are saved.** The lamp post you flattened on Tuesday is still flat on Friday.
 - **Real shops, real opening hours.** It's Germany. On Sundays you rob nobody.
+- **Churches.** Spires, onion domes, flying buttresses, stained glass that glows at night. The clocks are right twice a day.
 - **Red tiled roofs, stairs to the top, bridges between them.** Over a thousand stairs in Stuttgart alone. Fire safety finally paid off.
 - **Lit windows have rooms behind them.** With tenants who go to bed at some point. You can't go up there. It's just nice to know.
 - **Walk-in ground floors.** 13 kinds: supermarkets, cafés, bars, banks, a clinic, a police station and more. With clerks, guests and furniture. The floors are dirty on purpose.
@@ -154,6 +156,7 @@ Sorted, because the old list wasn't.
 - **Rain, fog, storm and snow.** Puddles collect, wheels leave ruts, boots leave prints.
 - **Day and night.** With neon, headlights, street lamps, and rush hours at the hours you'd expect.
 - **Seasons for the trees.** Blossom, autumn colours, sticks.
+- **People dress for it.** Coats, scarves and gloves in January, shorts in July. There is an actual temperature. The city now has better sense than half of its real residents.
 
 #### Getting around
 
@@ -188,6 +191,9 @@ Sorted, because the old list wasn't.
 
 - **Ten of them.** Fists, baseball bat, pistol, submachine gun, shotgun, assault rifle, Molotov, grenade, rocket launcher, flamethrower. Alphabetical order was not considered.
 - **Body armour and first aid.** Lying around the city, as in no city ever.
+- **Snow remembers.** Footprints, tyre tracks, the spot where you fell over. They are real tracks by real idiots, and they fade after a few minutes.
+- **Cars remember.** Dents where you hit something, a bonnet that comes up, doors that hang, a bumper that drags, a windscreen with a spider in it. At some point parts of it stay behind. The garage fixes all of that and has opinions.
+- **Taking a car with somebody in it.** Doors open now. Show the driver a gun, take them by the collar, take the seat. Without a gun you skip the first part.
 - **Shooting from the wheel.** Pistol and submachine gun. The rocket launcher didn't fit through the window.
 
 #### Police
@@ -286,7 +292,7 @@ Sorted, because the old list wasn't.
 - **Roads too narrow?** Shrink all cars and people to as little as half their size. The houses add floors to match. We don't judge.
 - **Keyboard, mouse, gamepad, touch.** The whole game, menus included. Gamepads on Android too, so your handheld may finally have a purpose.
 - **Change every key.** Keyboard, mouse, gamepad. The game will call the key by its new name and never mention the old one again.
-- **Graphics from toaster to space heater.** Four presets, resolution, draw distance, level of detail, frame limit, the usual suspects.
+- **Graphics from toaster to space heater.** Four presets, resolution, draw distance, level of detail, frame limit, the usual suspects. Or let it benchmark your machine and pick for you. F3 shows whose fault the stutter is.
 - **Bigger text, bigger interface, no flashing lights, no shaking.** For eyes with opinions.
 - **15 cities in the box.** Amsterdam to Zurich. Built in seconds, no internet needed.
 - **English and German.** Es gibt keine Ausrede.

@@ -28,7 +28,7 @@ func _ready() -> void:
 	main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	main.set_process(false)
-	for t: String in ["live"] if only == "live" else ["packages", "textures", "daylight", "weather", "drive", "small", "start", "enter", "jobs", "combat", "medics", "bumps", "reel", "sandbox", "town", "sites", "police", "search", "duty", "beat", "stream", "finds", "tank", "heli", "water", "poles", "props", "bikes", "places", "trade", "rules", "rails", "news", "money", "extras", "streets", "power", "load", "below", "indoors", "tunnels", "santa", "race", "feats", "plants", "fire", "fronts", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "editor", "traffic", "input", "look", "choices", "signs", "works", "size", "ui", "film", "worlds", "sound", "maker"]:
+	for t: String in ["live"] if only == "live" else ["packages", "textures", "daylight", "weather", "drive", "small", "bench", "start", "enter", "jobs", "combat", "medics", "bumps", "reel", "sandbox", "town", "sites", "police", "search", "duty", "beat", "stream", "finds", "tank", "heli", "water", "poles", "props", "bikes", "places", "trade", "rules", "rails", "news", "money", "extras", "streets", "power", "load", "below", "indoors", "tunnels", "santa", "race", "feats", "plants", "fire", "fronts", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "editor", "traffic", "input", "look", "choices", "signs", "works", "size", "ui", "film", "worlds", "sound", "maker", "boarding", "damage", "churches", "tracks", "outskirts", "clothes"]:
 		if only and t not in only.split(",") and t != "start": continue
 		var t0 := Time.get_ticks_msec()
 		var f := failed
@@ -138,7 +138,7 @@ func t_drive() -> void: await _replay("res://tests/player-test-town.json")
 func t_small() -> void:
 	var raw := FileAccess.get_file_as_bytes(ProjectSettings.globalize_path("res://").path_join("../web/osm-files/map.osm.gz")).decompress_dynamic(-1, FileAccess.COMPRESSION_GZIP)
 	var gen: RefCounted = ClassDB.instantiate("OsmGenerator")
-	var place := { "lat": 48.778625000000005, "lon": 9.17824, "half": 500, "country": "de", "name": "stuttgart-straight", "title": "Stuttgart", "smooth": 0.0, "more_stairs": 0, "earthworks": 0, "ridged_roofs": 0, "road_tunnels": 0, "joined_buildings": 0, "curbstones": 0, "adverts": 0, "hydrants": 0, "street_objects": 0, "scenery": 0, "works": 0, "road_boards": 0, "guard_rails": 0, "turn_lanes": 0, "highways": 0, "subways": 0 }
+	var place := { "lat": 48.778625000000005, "lon": 9.17824, "half": 500, "country": "de", "name": "stuttgart-straight", "title": "Stuttgart", "smooth": 0.0, "more_stairs": 0, "earthworks": 0, "ridged_roofs": 0, "road_tunnels": 0, "joined_buildings": 0, "curbstones": 0, "adverts": 0, "hydrants": 0, "street_objects": 0, "scenery": 0, "works": 0, "road_boards": 0, "guard_rails": 0, "turn_lanes": 0, "highways": 0, "churches": 0, "subways": 0 }
 	gen.begin(place, raw, {})
 	while gen.step(): pass
 	var path := MapMaker.DIR + "stuttgart-straight.fmap"
@@ -1903,6 +1903,7 @@ func t_german() -> void:
 	for q: String in Keys.MOUSE.values(): want[q] = 1
 	for q: Array in News.STORIES.values() + News.QUIET: want[q[-2]] = 1; want[q[-1]] = 1
 	for q: String in News.FILL: want[q] = 1
+	for t: String in Benchmark.SCENES + Benchmark.NAMES.values() + ["THE SCREEN", "PROCESSOR", "GRAPHICS CARD", "NOT KNOWN"]: want[t] = 1
 	for id: String in Feats.LIST: want[Feats.LIST[id].name] = 1; want[Feats.LIST[id].how] = 1
 	for id: String in Feats.CHEATS: want[Feats.CHEATS[id].name] = 1; want[Feats.CHEATS[id].what] = 1
 	for q: Array in [Jobs.COMPASS, Jobs.THANKS.values(), Jobs.GRIPE.values(), Classic.SCANNER.slice(1), Lang.HUES.keys(), Lang.NOUNS.keys()]: for t: String in q: want[t] = 1
@@ -2379,6 +2380,93 @@ func t_works() -> void:
 		ok(o.boards.all(func(b: Dictionary) -> bool: return b.y > -270.0), "beside the right carriageway")
 		signs.free()
 		ok(rails.call(o) > 300, "guard rails beside the motorway", rails.call(o))
+## A church, its bell tower and a square tower, with and without what makes them that.
+func t_churches() -> void:
+	var els := []
+	var put := func(x: float, y: float, w: float, d: float, tags: Dictionary) -> void:
+		var ids := []
+		for q: Vector2 in [Vector2(x, y), Vector2(x + w, y), Vector2(x + w, y + d), Vector2(x, y + d)]:
+			els.append({ "type": "node", "id": els.size() + 1, "lat": 48.4 + q.y / 111200.0, "lon": 10.2 + q.x / 73900.0 }); ids.append(els.size())
+		els.append({ "type": "way", "id": els.size() + 1, "nodes": ids + [ids[0]], "tags": tags })
+	put.call(-40, 0, 34, 12, { "building": "church" }); put.call(20, 0, 7, 7, { "building": "bell_tower", "height": "30" }); put.call(50, 0, 8, 8, { "building": "tower", "height": "24" })
+	els.append({ "type": "node", "id": 9001, "lat": 48.4 - 0.0002, "lon": 10.1995 }); els.append({ "type": "node", "id": 9002, "lat": 48.4 - 0.0002, "lon": 10.2005 }); els.append({ "type": "way", "id": 9003, "nodes": [9001, 9002], "tags": { "highway": "residential", "name": "Kirchweg" } })
+	var tris := []
+	for on: int in [1, 0]:
+		var gen: RefCounted = ClassDB.instantiate("OsmGenerator")
+		gen.begin({ "lat": 48.4, "lon": 10.2, "half": 100, "country": "de", "name": "churches", "title": "Churches", "churches": on }, JSON.stringify({ "version": 0.6, "elements": els }).to_utf8_buffer(), {})
+		while gen.step(): pass
+		var path := MapMaker.DIR + "churches-test.fmap"
+		var stored := MapMaker._store(gen.take(), path)
+		ok(not stored.has("error"), "a parish", stored.get("error", ""))
+		var pack := MapPackage.new()
+		pack.open(path)
+		var names: Array = pack.json("manifest.json").materials
+		DirAccess.remove_absolute(path)
+		var has := names.filter(func(n: String) -> bool: return n.begins_with("church_"))
+		tris.append(has.size())
+		if on: ok(["church_glass", "church_door", "church_louvre", "church_clock", "church_gold", "church_trim"].all(func(n: String) -> bool: return n in has) and has.all(func(n: String) -> bool: return main.world.mats.table.has(n)), "windows, a door, a belfry, a clock, something golden on top", has)
+	ok(tris[1] == 0, "plain houses when switched off", tris)
+## Tracks in the snow: only where it lies, and gone when wiped.
+func t_tracks() -> void:
+	await fresh()
+	var T: SnowTracks = main.world.snow_tracks
+	main.world.weather.cover = 0.0
+	run(0.3)
+	ok(not T.on, "none on bare ground")
+	main.world.weather.cover = 1.0
+	run(0.1)
+	T.blast(Game.player.x, Game.player.y, 3.0)
+	ok(T.on and T._list.any(func(q: Dictionary) -> bool: return q.kind == SnowTracks.CRATER), "a crater in the snow")
+	main.world.weather.cover = 0.0; run(0.1)
+	ok(not T.on, "and gone with it")
+## The border holds whoever comes along, and there is land behind it.
+func t_outskirts() -> void:
+	await fresh()
+	var p := Game.player
+	var O: Outskirts = main.world.outskirts
+	var lim: float = main.world.half - PlayerBody.BORDER
+	while not O.is_ready(): await get_tree().process_frame; main.world._process(0.0)
+	ok(O.get_child_count() > 8, "land beyond the edge", O.get_child_count())
+	var worst := 0.0
+	for side in 4: for k: float in [-0.7, -0.2, 0.3, 0.8]:
+		var q := O._at(side, k * main.world.half, -0.8)
+		var g: float = main.world.map.height(q.x, q.y, 0.0, 60.0)
+		worst = maxf(worst, absf(O.land_at(O._at(side, k * main.world.half, 0.0)).x - g))
+	ok(worst < 1.2, "it begins at the height of the ground", worst)
+	for side in 4:
+		var q := O._at(side, 0.0, -9.0); var out := O._at(side, 0.0, 1.0) - O._at(side, 0.0, 0.0)
+		p.stand(q.x, q.y, p.surface(q.x, q.y, 0.0, 60.0), out.angle())
+		var h0 := p.h
+		for i in 240: p.update(1.0 / 30.0, _towards(out), [] as Array[CarBody])
+		ok(maxf(absf(p.x), absf(p.y)) <= lim + 0.01 and p.h > h0 - 3.0, "on foot no further, side %d" % side, [p.x, p.y, p.h])
+	var c := Game.new_car("car", lim - 25.0, 0.0, p.surface(lim - 25.0, 0.0, 0.0, 60.0), 0.0, 0xffffff, -50)
+	p.enter(c); p.vx = 40.0; p.vy = 0.0
+	var gas := Intent.new(); gas.up = true
+	for i in 150: p.update(1.0 / 30.0, gas, [] as Array[CarBody])
+	ok(p.x <= lim + 0.01 and p.h > -5.0, "nor in a car", [p.x, p.h])
+	# Thrown over it.
+	p.stand(lim - 1.0, 40.0, p.surface(lim - 1.0, 40.0, 0.0, 60.0), 0.0)
+	var h1 := p.h
+	Game.tumble.start(Vector2(14.0, 0.0), Vector3(6.0, 0.0, 4.0), 1.0, 1.5)
+	var least := 1e4
+	for i in 240: main.advance(1.0 / 30.0, none); least = minf(least, p.h)
+	ok(not Game.tumble.active and p.x <= lim + 0.01 and least > h1 - 4.0, "nor flying", [p.x, least, h1])
+func _towards(d: Vector2) -> Intent:
+	var i := Intent.new(); i.move = d; i.run = true
+	return i
+## Warm at noon in July, cold in January, and never a thaw under snow.
+func t_clothes() -> void:
+	await fresh()
+	var w: World = main.world
+	var was := [w.doy, w.hour, w.lat, w.weather.cover]
+	w.lat = 48.8; w.weather.cover = 0.0; w.doy = 200; w.hour = 15.0
+	var july := w.air()
+	w.doy = 15; w.hour = 4.0
+	var january := w.air()
+	ok(july > 22.0 and july < 30.0 and january < 0.0 and january > -10.0, "a German year", [july, january])
+	w.doy = 200; w.weather.cover = 1.0
+	ok(w.air() <= 0.0, "snow means cold")
+	w.doy = was[0]; w.hour = was[1]; w.lat = was[2]; w.weather.cover = was[3]
 func t_traffic() -> void:
 	await fresh()
 	var worst := 0.0
@@ -2400,6 +2488,64 @@ func t_traffic() -> void:
 
 # ---------- input and interface ----------
 ## The sliders for shade, contrast and saturation.
+## The search for the best settings, on machines that do not exist, and the profiler.
+func t_bench() -> void:
+	# A machine: what each thing costs in ms, on top of `base`, scaled with the resolution.
+	var asked := [0]
+	var machine := func(base: float, k: float) -> Callable: return func(v: Dictionary) -> float:
+		asked[0] += 1
+		var ms := base
+		for q: Array in [["shadows", true, 2.5], ["contact", true, 2.0], ["mirrors", true, 1.5], ["traffic_shadows", true, 2.0], ["lighting", "full", 2.0]]: if v[q[0]] == q[1]: ms += q[2]
+		ms += v.msaa * 0.6 + v.view / 50.0 + v.objects / 100.0 + v.shadow_size / 4096.0
+		return ms * k * pow(v.scale3d / 100.0, 1.4)
+	var best := func(k: float, from: String, goal := 60.0) -> Dictionary:
+		var out: Dictionary = await Benchmark.search(machine.call(2.0, k), from, goal)
+		return out
+	var q: Dictionary = await best.call(0.3, "medium")
+	ok(q.preset == "ultra" and q.goal == 60.0 and not q.values.has("fps"), "a fast machine gets everything", q)
+	q = await best.call(1.0, "ultra")
+	ok(q.preset == "high" and q.ms <= 15.4, "down to what fits", q)
+	q = await best.call(1.6, "high")
+	ok(q.preset == "medium" and q.ms <= 15.4 and Benchmark.LESS.keys().any(func(k: String) -> bool: return Graphics.PRESETS.medium.has(k) and q.values[k] != Graphics.PRESETS.medium[k]), "something of the next one is added", q)
+	q = await best.call(6.0, "medium")
+	ok(q.goal == 30.0 and q.values.fps == 30 and q.ms <= 30.7, "thirty where sixty are out of reach", q)
+	q = await best.call(60.0, "low")
+	ok(q.values.scale3d == 50 and q.values.view == 25, "less than low for the slowest", q)
+	ok(asked[0] < 60, "without asking too often", asked[0])
+	for v: Array in [["llvmpipe (LLVM 20)", 4, 8, 16.0, 2.0, false, "low"], ["Apple M2", 1, 8, 16.0, 5.0, false, "high"], ["Intel(R) UHD Graphics 620", 1, 8, 16.0, 2.0, false, "medium"], ["NVIDIA GeForce RTX 4080", 2, 16, 32.0, 8.3, false, "ultra"], ["NVIDIA GeForce RTX 3060", 2, 12, 16.0, 2.0, false, "high"], ["Adreno (TM) 740", 1, 8, 11.5, 2.0, true, "medium"], ["Mali-G52", 1, 8, 3.7, 2.0, true, "low"]]:
+		var got := Hardware.rate(v[0], v[1], v[2], v[3], v[4], v[5])
+		ok(got == v[6], "%s: %s" % [v[0], v[6]], got)
+	var held := { "mid": 16.7, "p95": 17.2, "ms": 16.7, "gpu": 6.0, "script": 2.0, "draw": 1.0 }
+	ok(Benchmark.held(held, 60.0) and Benchmark.load_of(held, 60.0) < 8.0 and Benchmark.brake(held, 60.0) == "THE SCREEN", "held back by the screen, not by the work")
+	ok(Benchmark.points([{ "fps": 60.0 }, { "fps": 60.0 }]) == 600, "points")
+	Benchmark.last = { "mode": "tune", "preset": "low", "goal": 60.0, "ms": 12.0, "values": { "view": 75 }, "before": { "view": 50 } }
+	var had: int = Settings.get_value("view")
+	main.menu.show_results()
+	ok(main.menu._rows.any(func(r: Dictionary) -> bool: return r.label == "USE THESE SETTINGS"), "a suggestion to take or leave")
+	main.menu._use_these()
+	ok(Settings.get_value("view") == 75 and main.menu._page == "graphics", "taken", main.menu._page)
+	Settings.put("view", had); main.menu.title(); main.menu.visible = false; Benchmark.last = {}
+	# The profiler: every part of a frame has its mark, and a recording is a table.
+	await fresh()
+	Settings.put("perf", "full")
+	ok(Prof.on, "somebody looks")
+	Prof.record()
+	for i in 5: Prof.start(); main.advance(0.02, Intent.new()); Prof.finish()
+	ok(Prof.parts.size() >= 12 and Prof.frames.size() == 4, "the parts of a frame", [Prof.parts.keys(), Prof.frames.size()])
+	var path := Prof.record()
+	var rows := FileAccess.get_file_as_string(path).strip_edges().split("\n")
+	ok(rows.size() == 5 and rows[0].split(",").size() == rows[1].split(",").size(), "a table", [path, rows.size()])
+	DirAccess.remove_absolute(path)
+	Settings.put("perf", "off")
+	ok(not Prof.on, "and nobody any more")
+	# Ramming someone on a job that has no steps: a taxi, a patrol, a race.
+	Game.jobs.state = "active"; Game.jobs.job = { "kind": "duty", "steps": [], "i": 0 }
+	var c := Game.new_car("car", 0.0, 0.0, 0.0, 0.0, 0xffffff, -77)
+	Game.classic.hp_of(c); var hp: float = c.hp
+	Game.classic.bump(c, 20.0)
+	ok(c.hp < hp, "a taxi can dent others", [hp, c.hp])
+	Game.jobs.state = "idle"; Game.jobs.job = {}
+
 ## Names, keys, sizes, lights, graphics.
 func t_choices() -> void:
 	await fresh()
@@ -2707,7 +2853,7 @@ func t_ui() -> void:
 	# Every page has rows and leads back.
 	var m: StartMenu = main.menu
 	m.open()
-	for page: String in ["status", "options", "game", "graphics", "ease", "keys"]:
+	for page: String in ["status", "options", "game", "graphics", "ease", "keys", "dev"]:
 		m._go(page)
 		ok(m._rows.size() > 3, "menu page " + page)
 		m.back()
@@ -2945,3 +3091,108 @@ func t_live() -> void:
 	run(5.0)
 	ok(Game.traffic != null and Game.traffic.vehicle_count() > 3, "traffic")
 	print("      ", path)
+
+## Doors, step by step: getting in, throwing somebody out, trains, and the cut in between.
+func t_boarding() -> void:
+	await fresh()
+	var p := Game.player
+	var b := Game.boarding
+	var k := Game.classic
+	Medics.chance = 0.0
+	var l := Game.jobs.near_lane(p.x, p.y, 60.0)
+	Game.traffic = null
+	for i in Game.parked.size(): if Game.parked.at(i).distance_to_point(l.x, l.y) < 14.0: Game.parked.at(i).place(9e4, 9e4, 0, 0, 0)
+	b.live = true
+	var put := func(type: String, driven: bool, side: float) -> CarBody:
+		var c := Game.new_car(type, l.x, l.y, l.h, l.yaw, 0xb3202a, -90)
+		c.rider = 1 if driven else 0
+		Game.parked.add(c)
+		var q := Vector2(c.x, c.y) + Vector2(-0.6, side * (c.W / 2.0 + 1.2)).rotated(c.yaw)
+		p.stand(q.x, q.y, c.h, c.yaw)
+		return c
+	var away := func(c: CarBody) -> void: Game.parked.erase(c); p.stand(l.x, l.y, l.h, 0.0); run(0.6)
+	for type: String in ["car", "van", "bus", "truck", "motorcycle", "bicycle", "scooter", "tank"]:
+		var c: CarBody = put.call(type, false, 1.0)
+		main.use()
+		ok(b.active and p.car == null, "%s: a way in" % type)
+		var wide := 0.0
+		for i in 240:
+			main.advance(1.0 / 60.0, Intent.new()); wide = maxf(wide, absf(c.door))
+			if p.car: break
+		ok(p.car == c and not b.active and (wide > 0.9) == (type in ["car", "van", "bus", "truck"]), "%s: in" % type, wide)
+		p.vx = 0.0; p.vy = 0.0
+		main.use(); run(2.0)
+		ok(p.mode == PlayerBody.FOOT and not b.active and c.door == 0.0 and c.distance_to_point(p.x, p.y) < 2.0 and p.ped.act == 0, "%s: out" % type, [c.door, p.ped.act])
+		away.call(c)
+	# Somebody sits in there. The gun is only for show, and they come out alive.
+	for gun: bool in [false, true]:
+		var c: CarBody = put.call("car", true, 1.0)
+		if gun: Game.weapons.give("pistol", 30)
+		Game.weapons.current = "pistol" if gun else "fist"
+		k.others.clear(); Game.witness.people.clear()
+		main.use()
+		var hands := false; var aimed := false
+		for i in 400:
+			main.advance(1.0 / 60.0, Intent.new())
+			if b.people(): hands = hands or b.people()[0].aim == 6
+			aimed = aimed or (b.active and p.ped.aim in [1, 2])
+			if p.car: break
+		ok(p.car == c and c.rider == 0 and hands == gun and aimed == gun, "a driver is pulled out %s" % ("at gunpoint" if gun else "by hand"), [hands, aimed])
+		ok(Game.witness.people.size() == 1 and k.others.size() == 1, "and runs", Game.witness.people.size())
+		run(3.0)
+		p.vx = 0.0; p.vy = 0.0
+		main.use(); run(1.5); away.call(c)
+	# Knocked over in the middle of it: the driver gets away, the player is on the ground.
+	var c: CarBody = put.call("car", true, 1.0)
+	main.use(); run(0.7)
+	Game.tumble.start(Vector2(3, 0), Vector3(0, 0, 1.0), 0.9, 1.0); run(0.1)
+	ok(not b.active and b.people().is_empty() and c.rider == 0 and p.car == null, "interrupted")
+	b.live = false
+	# The cut: dark first, then the other side.
+	run(4.0)
+	var s := Game.shutter
+	var gone := [0]
+	s.live = true
+	s.through(func() -> void: gone[0] += 1)
+	s.through(func() -> void: gone[0] += 10)
+	ok(s.busy() and gone[0] == 0, "it closes first")
+	for i in 30: s._process(0.02)
+	ok(gone[0] == 1 and not s.busy(), "then one is through, once", gone[0])
+	for i in 60: s._process(0.02)
+	ok(not s._rect.visible, "and it is open again")
+	s.live = false
+
+## What a crash leaves on a car, and what the garage takes away again.
+func t_damage() -> void:
+	await fresh()
+	var p := Game.player
+	var d := Game.damage
+	Medics.chance = 0.0
+	var l := Game.jobs.near_lane(p.x, p.y, 60.0)
+	Game.traffic = null
+	for i in Game.parked.size(): if Game.parked.at(i).distance_to_point(l.x, l.y) < 40.0: Game.parked.at(i).place(9e4, 9e4, 0, 0, 0)
+	var u := Vector2.from_angle(l.yaw)
+	var a := Game.new_car("car", l.x, l.y, l.h, l.yaw, 0xb3202a, -90)
+	var b := Game.new_car("car", l.x + u.x * 8.0, l.y + u.y * 8.0, l.h, l.yaw, 0x2040a0, -93)
+	Game.parked.add(a); Game.parked.add(b)
+	p.enter(a); p.vx = u.x * 22.0; p.vy = u.y * 22.0
+	run(1.0)
+	ok(a.dents & 15 and not a.dents & 0xf00 and a.glass & 3, "into the back of somebody: the front is bent, the windscreen cracked", [a.dents, a.glass])
+	ok(b.dents & 0xf00 and not b.dents & 15, "the other one got it in the back", b.dents)
+	ok(a.hp > 0.0 and not a.wreck, "it still drives", a.hp)
+	var c := Game.new_car("car", 0.0, 0.0, l.h, 0.0, 0, -95)
+	d.hit(c, Vector2(0.2, 0.9), 4.0); ok(Damage.sound(c), "a tap leaves nothing")
+	d.hit(c, Vector2(0.2, 0.9), 12.0)
+	ok(c.dents == (2 << 14 | 2 << 12) and c.glass == 8, "the left side", [c.dents, c.glass])
+	d.hit(c, Vector2(0.2, 0.9), 12.0); ok(c.dents == (2 << 14 | 2 << 12), "one crash counts once", c.dents)
+	c.place(l.x, l.y, l.h, l.yaw)
+	d._tear(c, Damage.LEFT, 1.0); d._tear(c, Damage.BONNET, 0.7 + 0.3); while Damage.state(c, Damage.BONNET) < 2: d._tear(c, Damage.BONNET, 1.0)
+	var n := d.pieces.size()
+	ok(n > 0, "what comes off lies about", n)
+	for i in 200: d.update(1.0 / 30.0)
+	ok(d.pieces.all(func(q: Damage.Piece) -> bool: return q.still and absf(q.body.h - l.h) < 1.0), "and lies still")
+	var o := SaveGame.unpack(JSON.parse_string(JSON.stringify(SaveGame._pack(c))), -97)
+	ok(o.dents == c.dents and o.torn == c.torn and o.glass == c.glass, "kept in the saved game")
+	Damage.mend(c); ok(Damage.sound(c) and Damage.worst(c) == 0.0, "as new")
+	var t := Game.new_car("tank", 0.0, 0.0, 0.0, 0.0, 0, -96)
+	d.hit(t, Vector2(4.0, 0.0), 20.0); ok(Damage.sound(t), "not a tank")

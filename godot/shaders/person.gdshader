@@ -50,7 +50,7 @@ void fragment() {
 		float gloss = 0.9, shine = 0.25, side = p.z > 0.0 ? 1.0 : -1.0, h = fract(mood.y);
 		int top = int(shirt.w + 0.5);
 		bool bare = false;
-		float thread = 0.0;
+		float thread = 0.0, worn = floor(look_up(LOOKS + 8, v_row).z + 0.5);                 // 1 a quilted jacket, 2 gloves, 4 tights
 		// All sheets are looked up here, outside of branches, for their gradients.
 		vec3 q = p - vec3(0.03, 1.63, 0.0);                                                  // from the middle of the head
 		vec2 fu = vec2(0.5 - q.z / 0.2, (0.10 - q.y) / 0.22);
@@ -87,7 +87,10 @@ void fragment() {
 			// Under the hair the skin has its colour; who has none keeps a shadow of it.
 			float line = smoothstep(-0.004, 0.006, q.y - (q.x > 0.02 ? 0.045 + 0.35 * (q.x - 0.03) + 0.016 * smoothstep(0.02, 0.07, q.x) * (1.0 - min(q.z * q.z / 0.0049, 1.0)) : q.x > -0.02 ? 0.03 : -0.045 - 0.3 * (q.x + 0.02)));
 			albedo = mix(albedo, hair.rgb * (0.7 + 0.5 * dice(q.yz * 900.0)), line * look_up(LOOKS + 8, v_row).w);
-		} else if (v_kind == 3) { bare = true; albedo = skin.rgb * vec3(0.98, 0.91, 0.89); }
+		} else if (v_kind == 3) {
+			if (mod(worn, 4.0) > 1.5) { albedo = shoe.rgb * 0.45 + 0.006; thread = 1.0; }                  // gloves
+			else { bare = true; albedo = skin.rgb * vec3(0.98, 0.91, 0.89); }
+		}
 		else if (v_kind == 1 || v_kind == 4) {
 			bool coat = v_kind == 4;
 			vec3 dye = coat ? shirt.rgb : legs.rgb;
@@ -135,7 +138,8 @@ void fragment() {
 				float f = out_ - 0.092 - 0.3 * max(p.x - 0.02, 0.0) * 0.06;
 				if (p.x > 0.025 && p.x < 0.095 && abs(f) < 0.017 && v_out.y > 0.35) albedo = mix(albedo * 0.6, mix(vec3(0.75), vec3(0.06), white), smoothstep(0.3, 0.6, abs(fract(p.x * 75.0 + f * 9.0 * sign(f)) - 0.5) * 2.0));
 				albedo *= 1.0 - 0.4 * hump(p.x - 0.115 - 1.8 * f * f * 9.0, 0.0016) * step(0.02, p.y);
-			} else if (p.y < cut.x) { bare = true; albedo = skin.rgb * (legs.w > 7.5 ? 0.8 : 1.0); }
+			} else if (p.y < cut.x && worn > 3.5) { albedo = mix(skin.rgb, vec3(0.012, 0.012, 0.016), 0.93); gloss = 0.8; }
+			else if (p.y < cut.x) { bare = true; albedo = skin.rgb * (legs.w > 7.5 ? 0.8 : 1.0); }
 			else {
 				vec3 dye = legs.rgb;
 				if (mood.y < 1.0 && legs.w > 1.5 && legs.w < 2.5 && h > 0.5) dye = mix(dye, vec3(0.75), step(abs(p.x + 0.004), 0.008) * step(0.092, out_));        // stripe down the side
@@ -144,6 +148,12 @@ void fragment() {
 				albedo *= 1.0 - 0.45 * smoothstep(0.02, 0.0, cut.y - p.y);
 				albedo *= 1.0 - 0.5 * hump(p.y - cut.x - 0.008, 0.002);
 				thread = 1.0;
+			}
+			// Seams of a quilted jacket: fat rolls of down between them.
+			if (mod(worn, 2.0) > 0.5 && !bare && (sleeve || p.y > cut.y)) {
+				float roll = fract(sleeve ? reach / 0.075 : p.y / 0.078), fine = 1.0 - smoothstep(0.35, 0.8, fwidth(sleeve ? reach / 0.075 : p.y / 0.078));
+				albedo = mix(albedo, shirt.rgb * mix(0.85, mix(1.18, 0.62, smoothstep(0.15, 1.0, sleeve ? roll : 1.0 - roll)) * (1.0 - 0.65 * smoothstep(0.90, 0.97, roll) - 0.65 * smoothstep(0.10, 0.03, roll)), fine), 0.85);
+				gloss = 0.42; shine = 0.45; thread = 0.0;
 			}
 			// Bright bands of the services: round the chest, the sleeves and below the knees.
 			vec4 band = look_up(LOOKS + 9, v_row);

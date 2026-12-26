@@ -44,6 +44,15 @@ func person(from: PedBody, at := Vector3.ZERO, yaw := 0.0) -> Classic.Unit:
 	u.officer = o; u.side_of = "civil"; u.hp = 1
 	Game.classic.others.append(u)
 	return u
+## Someone the game already has, as one who runs: role "go", or "caught" with their hands up first.
+func runs(o: PedBody, role: String) -> Classic.Unit:
+	var u := Classic.Unit.new()
+	u.officer = o; u.side_of = "civil"; u.hp = 1
+	Game.classic.others.append(u)
+	var q := Person.new()
+	q.unit = u; q.role = role; q.t = 2.0 if role == "caught" else 0.0
+	people.append(q)
+	return u
 func tag(text: String, color: Color) -> Label3D:
 	var l := Label3D.new()
 	l.text = text; l.modulate = color; l.outline_modulate = Color(0, 0, 0, 0.9)

@@ -31,11 +31,18 @@ static func kind_of(q: Dictionary) -> String: return WORDS.get(q.get("word", "")
 func wants(q: Dictionary) -> bool: return goal.get("id", "") == q.id and not goal.get("taken", false)
 
 # ---------- in and out ----------
+func can(q: Dictionary) -> bool: return not on() and kind_of(q) != "" and Game.player.mode == PlayerBody.FOOT and (Settings.get_value("interiors") or wants(q))
+## With the cut. False: as enter().
+func go_in(q: Dictionary, then := Callable()) -> bool:
+	if not can(q): return false
+	Game.shutter.through(func() -> void: if enter(q) and then.is_valid(): then.call())
+	return true
+func go_out() -> void: Game.shutter.through(leave)
 ## False: this door leads nowhere, or interiors are off.
 func enter(q: Dictionary) -> bool:
 	var name := kind_of(q)
 	var p := Game.player
-	if on() or name == "" or p.mode != PlayerBody.FOOT or not (Settings.get_value("interiors") or wants(q)): return false
+	if not can(q): return false
 	door = q
 	house = House.make(name, Vector2(q.x, q.y), float(q.yaw) + PI, hash([q.id, 31]))
 	house.plan.rooms.give(Game.map, 2)
@@ -243,7 +250,7 @@ func near() -> String:
 func use() -> bool:
 	match near():
 		"desk": serve()
-		"door": leave()
+		"door": go_out()
 		_: Bus.note.emit(Lang.t("Nothing here. The way out has a green sign."))
 	return true
 func serve() -> void:
@@ -262,7 +269,7 @@ func update(dt: float) -> void:
 	if p.h > Below.EDGE or p.mode != PlayerBody.FOOT: _close(); return
 	# Out is through the door, as in.
 	var o := (Vector2(p.x, p.y) - house.at).rotated(-house.inward)
-	if o.x < -0.08 and not Game.tumble.active and not Game.classic.frozen(): leave(); return
+	if o.x < -0.08 and not Game.tumble.active and not Game.classic.frozen(): go_out(); return
 	_lights.step(dt, house.plan.lamps, Color(str(house.data.light)), 0.95 if Game.world.lights.full else 1.35)
 	_walk(dt)
 	if _rang: Game.classic.seen = minf(Game.classic.seen, 5.0)

@@ -25,6 +25,9 @@ var sound: Sound
 var radio: Radio
 var crash: Crash
 var tumble := Tumble.new()
+var boarding := Boarding.new()
+var damage := Damage.new()
+var shutter: Shutter
 var places: Places
 var race := Race.new()
 var route := Route.new()
@@ -133,7 +136,7 @@ func boxes_near(x: float, y: float, r: float, exclude: CarBody) -> Array[CarBody
 	if jobs and absf(jobs.booth_at.x - x) < r and absf(jobs.booth_at.y - y) < r: out.append(jobs.booth_box)
 	return out.filter(func(c: CarBody) -> bool: return c != exclude and c.out < 1.2)
 
-func fire_allowed() -> bool: return running and classic != null and not classic.frozen() and not tumble.active
+func fire_allowed() -> bool: return running and classic != null and not classic.frozen() and not tumble.active and not boarding.active and not shutter.busy()
 
 const SCOOTER_COLORS: Array[int] = [0x9be022, 0x19c7c1, 0xff5a1f]      # as scooter_colour() in core/src/traffic/agents.h
 ## What a particular vehicle is called.

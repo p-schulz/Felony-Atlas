@@ -3,6 +3,8 @@ class_name Materials
 ## (assets/textures, written by tools/paint-textures.py and tools/bake-textures.mjs).
 
 const DIR := "res://assets/textures/"
+## Drawn by the shader (surface.gdshaderinc, PANEL): which kind of wall.
+const MASONRY := { "church_stone": 1, "church_stone_grey": 1, "church_plaster": 2, "church_trim": 2, "church_brick": 3, "church_slate": 4, "church_glass": 5, "church_door": 6, "church_copper": 7 }
 const PASSES := { "solid": 0, "cut": 1, "blend": 2 }
 const SHEETS := { "flat": 0, "fine": 1, "mid": 2, "atlas": 3 }
 
@@ -16,6 +18,9 @@ const MORE := {
 	"paint_black": ["pole_metal", [0.015, 0.016, 0.02], 0.5, 0.0], "paint_green": ["pole_metal", [0.02, 0.22, 0.1], 0.5, 0.0], "paint_orange": ["pole_metal", [0.75, 0.16, 0.01], 0.5, 0.0], "paint_purple": ["pole_metal", [0.14, 0.03, 0.26], 0.5, 0.0],
 	"road_motorway": ["road", [1.0, 1.0, 0.98], 0.9], "road_concrete": ["road", [1.0, 1.0, 0.98], 0.9], "road_shoulder": ["road", [1.25, 1.27, 1.32]], "road_country": ["road", [1.5, 1.5, 1.52]],
 	"concrete_wall": ["soot", [0.62, 0.61, 0.58], 0.85], "zinc": ["pole_metal", [0.42, 0.45, 0.47], 0.38, 0.55], "reflector": ["shelter_glass", [0.7, 0.7, 0.68], 0.2, 0.2, 0.0, 0.8, [1.0, 0.97, 0.9]],
+	"church_stone": ["soot", [0.53, 0.455, 0.35], 0.9], "church_stone_grey": ["soot", [0.47, 0.45, 0.4], 0.9], "church_brick": ["soot", [0.29, 0.092, 0.05], 0.9], "church_plaster": ["soot", [0.72, 0.66, 0.52], 0.9],
+	"church_trim": ["soot", [0.62, 0.57, 0.48], 0.85], "church_slate": ["soot", [0.055, 0.062, 0.075], 0.6], "church_copper": ["soot", [0.16, 0.34, 0.28], 0.6], "church_door": ["soot", [0.1, 0.045, 0.018], 0.6], "church_louvre": ["soot", [0.02, 0.018, 0.016], 0.9],
+	"church_gold": ["pole_metal", [0.75, 0.47, 0.1], 0.3, 0.6], "church_clock": ["shelter_glass", [0.75, 0.73, 0.66], 0.5, 0.0, 0.0, 0.2, [1.0, 0.85, 0.6]], "church_glass": ["shelter_glass", [1.0, 1.0, 1.0], 0.25, 0.0, 0.0, 0.5, [1.0, 0.9, 0.75]],
 	"glass_dim": ["shelter_glass", [0.06, 0.1, 0.13], 0.08, 0.4, 0.0, 0.4, [1.0, 0.76, 0.5]], "glass_dark": ["shelter_glass", [0.02, 0.035, 0.05], 0.08, 0.5, 0.0, 0.03], "glass_cab": ["shelter_glass", [0.06, 0.13, 0.15], 0.08, 0.5, 0.0, 0.25], "glass_lit": ["shelter_glass", [0.09, 0.15, 0.19], 0.08, 0.4, 0.0, 1.3, [1.0, 0.8, 0.52]],
 }
 
@@ -39,7 +44,7 @@ static func shader(name: String, params := {}) -> ShaderMaterial:
 
 ## Ink lines around things. What is made of parts has a second pass; the furniture of the streets
 ## shares its meshes with the houses, so its tiles are drawn again by world.gd (city_line).
-const OUTLINED := { "vehicle": 1, "wheel": 0, "person": 3, "body": 0, "part": 0, "heli": 0, "animal": 2, "mast": 0, "lamp": 0, "planter": 0 }      # shape, see outline.gdshader
+const OUTLINED := { "vehicle": 1, "wheel": 0, "person": 3, "body": 4, "part": 0, "heli": 0, "animal": 2, "mast": 0, "lamp": 0, "planter": 0 }      # shape, see outline.gdshader
 const LINED := ["pole", "furniture", "street_light", "traffic_sign", "traffic_light", "car", "vehicle", "bicycle", "prop", "guard_rail"]
 static var outline := false
 static var _outlined: Array[WeakRef] = []
@@ -121,6 +126,7 @@ func _init() -> void:
 			if q.layers.size() == 4 and q.kind == 9: m.emit_layer = 1        # billboards: two to a sheet
 		elif m.mode == "prop": m.mode = "mid"; m.layer += painted.first_prop; a = Color(painted.prop_kind, 0.02, 1.0 if m.unit else 1.0 / m.su, 0.0)
 		elif names[i].begins_with("hall_"): a = Color(11, 0, 1, 0.12)
+		elif MASONRY.has(names[i]): m.su = 1.0; m.sv = 1.0; a = Color(11, MASONRY[names[i]], 1, 0.0 if names[i] in ["church_glass", "church_door"] else 0.06)
 		elif m.mode == "net": m.mode = "flat"; a = Color(10, 0, 1, 0)
 		img.set_pixel(5, i, a)
 		img.set_pixel(6, i, Color(layers[0], layers[1], layers[2], layers[3]))
@@ -165,8 +171,14 @@ func class_colour(g: String) -> Vector3: return _classes.get(g, Vector3.ONE * 0.
 ## Registers a material whose shader includes the weather.
 func wet(m: ShaderMaterial) -> ShaderMaterial:
 	m.set_shader_parameter("wx_noise", texture("noise")); m.set_shader_parameter("wx_macro", texture("macro"))
+	if _trails: m.set_shader_parameter("wx_trail", _trails)
 	_wet.append(m)
 	return m
+## Who walked and drove through the snow (SnowTracks).
+var _trails: Texture2D
+func set_trails(t: Texture2D) -> void:
+	_trails = t
+	for m in _wet: m.set_shader_parameter("wx_trail", t)
 
 ## Where traffic drives and people walk, `half` metres around `at`.
 func set_tracks(t: Texture2D, at: Vector2, half: float) -> void:

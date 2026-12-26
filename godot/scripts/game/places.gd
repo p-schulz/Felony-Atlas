@@ -276,12 +276,12 @@ func _ask(text: String, options: Array[Array], sub := "") -> void:
 func _enter(q: Dictionary) -> void:
 	_at = q
 	if Game.holdup.on(): return
-	if Game.indoors.wants(q) and Game.indoors.enter(q): return
+	if Game.indoors.wants(q) and Game.indoors.go_in(q): return
 	if Game.holdup.closed(q): Bus.note.emit(tr("Closed. They remember you.")); return
 	Game.sound.ui("click", -8.0)
 	if not is_open(q): _shut(q); return
 	if q.kind == "station" and Game.classic.heat > 0.0: _station(q); return
-	if Game.indoors.enter(q): return
+	if Game.indoors.go_in(q): return
 	counter(q)
 ## What is offered inside, or at the door where there are no rooms.
 func counter(q: Dictionary) -> void:
@@ -316,7 +316,7 @@ func _paper() -> Array[Array]:
 func _shut(q: Dictionary) -> void:
 	var o: Array[Array] = []
 	if q.kind == "jewel":
-		if Game.classic.on: o.append([tr("Break in"), func() -> void: if Game.indoors.enter(q): Game.sound.play("glass", q.x, q.y, q.h + 1.0, 0.0); Game.indoors.alarm()])
+		if Game.classic.on: o.append([tr("Break in"), func() -> void: Game.indoors.go_in(q, func() -> void: Game.sound.play("glass", q.x, q.y, q.h + 1.0, 0.0); Game.indoors.alarm())])
 	elif Game.classic.on and (Game.jobs.state != "active" or Game.story.wants("rob")): o.append([tr("Break in"), func() -> void: Game.holdup.start(q, true)])
 	var when := Atlas.opens(q.hours)
 	_ask(title(q), o, tr("Opens %s.") % when if when else tr("It does not look as if this will open again."))
@@ -394,9 +394,10 @@ func _garage(q: Dictionary) -> void:
 	var most := Classic.max_hp(c)
 	var lack := 1.0 - Classic.hp_of(c) / most
 	if c.flat: lack = maxf(lack, 0.1)
+	lack = maxf(lack, 0.03 + Damage.worst(c) * 0.5 if not Damage.sound(c) else 0.0)
 	if lack > 0.02:
 		var cost := maxi(10, roundi(lack * most * 1.5 / 10.0) * 10)
-		o.append([tr("Repair") + " · " + price(cost), func() -> void: if pay(cost): c.hp = most; c.flat = false; Game.classic.smoking.erase(c); c.smoke = 0.0; _garage(q)])
+		o.append([tr("Repair") + " · " + price(cost), func() -> void: if pay(cost): c.hp = most; c.flat = false; Damage.mend(c); Game.classic.smoking.erase(c); c.smoke = 0.0; _garage(q)])
 	o.append([tr("New paint") + " · " + price(200), func() -> void:
 		if not pay(200): return
 		var was := c.color

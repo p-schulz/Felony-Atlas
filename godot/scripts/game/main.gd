@@ -33,6 +33,7 @@ var _climb := 0.0                  # how far the camera rises to see over roofs,
 var _cross := 0.3                  # the crosshair's height on the screen while the mouse turns the camera
 var cam_h := 40.0
 var pad := Gamepad.new()
+var _told := 0.0                   # when they may be told again that the map ends here
 var coasting: Array[Dictionary] = []
 var pitch := deg_to_rad(Settings.get_value("pitch"))      # the tilted view, radians below the horizon
 var _pitched := 0.0                # seconds until a new angle is kept
@@ -101,6 +102,8 @@ func _ready() -> void:
 	add_child(Game.tunnels)
 	Game.events = Events.new()
 	add_child(Game.events)
+	Game.shutter = Shutter.new()
+	add_child(Game.shutter)
 	Keys.apply()
 	Graphics.apply(get_window())
 	var fx := Effects.new()
@@ -155,11 +158,22 @@ func _ready() -> void:
 	Settings.changed.connect(_setting_changed)
 	for o: Control in [hud, touch]: o.visible = false
 	if Settings.touch: _enable_touch()
+	$Ui.add_child(PerfView.new())
+	menu.bench.connect(func(mode: String) -> void:
+		menu.visible = false
+		await Benchmark.start(mode)
+		if Benchmark.last: menu.show_results())
 	if get_tree().current_scene != self: return       # under test
+	Game.boarding.live = true; Game.shutter.live = true
+	# The first start of all: what this machine will probably manage.
+	# Not for a trailer or a benchmark, which are the same everywhere.
+	if Settings.fresh and not Settings.light and OS.get_cmdline_user_args().is_empty(): Graphics.choose(Hardware.first())
+	Prof.refresh()
 	var args := OS.get_cmdline_user_args()
 	print("Felony Atlas ready")
 	for a in args:
 		if a == "trailer": _only_trailer.call_deferred()
+		if a.begins_with("benchmark"): _only_benchmark.call_deferred(a.get_slice("=", 1) if "=" in a else "run", args)
 		if a.begins_with("map="): play.call_deferred(MapPackage.find(a.substr(4)))
 		if a.begins_with("place="): menu.get_place.call_deferred(a.substr(6).uri_decode())
 
@@ -168,6 +182,19 @@ func _only_trailer() -> void:
 	menu.visible = false; Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
 	await Showreel.run()
 	get_tree().quit()
+
+## Measures, says what came of it, and ends: `-- benchmark[=tune|costs] [preset=low] [out=file]`.
+func _only_benchmark(mode: String, args: PackedStringArray) -> void:
+	menu.visible = false; Settings.volatile = true
+	var file := ""
+	for a in args:
+		if a.begins_with("preset=") and Graphics.PRESETS.has(a.substr(7)): Graphics.choose(a.substr(7))
+		if a.begins_with("out="): file = a.substr(4)
+	var out := await Benchmark.start(mode)
+	var text := JSON.stringify(out, "\t")
+	if file: var f := FileAccess.open(file, FileAccess.WRITE); f.store_string(text)
+	print("BENCHMARK ", text)
+	get_tree().quit(0 if out else 1)
 
 ## Interface size: a phone's shorter side counts as about 390 pixels, a desktop window's height
 ## as 800.
@@ -223,6 +250,7 @@ func _menu_shown() -> void:
 func to_title() -> void:
 	Game.save.write()
 	Game.running = false
+	Game.boarding.clear(); Game.shutter.clear()
 	film.stop()
 	Game.save = SaveGame.new()
 	for o: Control in [hud, touch]: o.visible = false
@@ -254,7 +282,9 @@ func start(options := {}) -> void:
 	Game.turf = null
 	Game.classic = null; Game.jobs = null
 	Game.crash = Crash.new()
+	Game.damage.clear(); world.snow_tracks.clear()
 	Game.tumble = Tumble.new()
+	Game.boarding.clear(); Game.shutter.clear()
 	Game.race = Race.new()
 	Game.route = Route.new()
 	Game.ride = Ride.new()
@@ -458,7 +488,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		elif digit >= 0 and digit <= 9: Game.weapons.select(Weapons.LIST.keys()[(digit + 9) % 10])
 ## What happens once when a key goes down; what is held is asked for elsewhere.
 func _by_key(e: InputEvent) -> bool:
-	for a: String in ["use", "fire", "classic", "shadows", "tilt", "follow", "semantic", "map", "pause", "controls", "radius", "next_time", "hour_back", "hour_forward", "weather", "retro", "blood", "glow", "trees", "zoom_in", "zoom_out", "skip", "horn", "radio", "sound", "weapon_next", "duty", "photo"]:
+	for a: String in ["use", "fire", "classic", "shadows", "tilt", "follow", "semantic", "map", "pause", "controls", "radius", "next_time", "hour_back", "hour_forward", "weather", "retro", "blood", "glow", "trees", "zoom_in", "zoom_out", "skip", "horn", "radio", "sound", "weapon_next", "duty", "photo", "perf", "profile"]:
 		if e.is_action(a): _action(a); get_viewport().set_input_as_handled(); return true
 	if e.is_action("brake"): _action("jump"); return true
 	return false
@@ -468,7 +498,8 @@ func _notification(what: int) -> void:
 	elif what == NOTIFICATION_APPLICATION_FOCUS_OUT: _aim_firing = false
 ## Escape, Start or Android's back button: into the menu, a page back, out of the game.
 func _escape() -> void:
-	if Cinema.on: film.skip()
+	if Benchmark.on: film.stop()
+	elif Cinema.on: film.skip()
 	elif menu.visible: menu.back()
 	elif city.visible: city.close()
 	elif paper.visible: paper.close()
@@ -511,7 +542,7 @@ func _action(a: String) -> void:
 	if not Game.running: return
 	match a:
 		"use": use()
-		"jump": if not Game.classic.frozen() and not Game.tumble.active: Game.player.jump()
+		"jump": if not Game.classic.frozen() and not Game.tumble.active and not Game.boarding.active and not Game.shutter.busy(): Game.player.jump()
 		"fire": Game.classic.fire()
 		"classic": Game.classic.set_enabled(not Game.classic.on)
 		"tilt": Settings.put("camera", "above" if tilt else "tilt")
@@ -530,6 +561,8 @@ func _action(a: String) -> void:
 			Game.pad_active = pad.active
 			city.open()
 		"photo": take_photos()
+		"perf": Settings.put("perf", { "off": "short", "short": "full", "full": "off" }[Settings.get_value("perf")])
+		"profile": record_profile()
 		"pause": Game.paused = not Game.paused; Bus.note.emit("Traffic paused" if Game.paused else "Traffic running")
 		"controls": Settings.put("controls", "turn" if Settings.get_value("controls") == "standard" else "standard")
 		"radius": Settings.put("traffic_radius", Settings.RADII[(Settings.RADII.find(Settings.get_value("traffic_radius")) + 1) % Settings.RADII.size()])
@@ -555,7 +588,12 @@ func _action(a: String) -> void:
 		"zoom_out": _zoom(1.2)
 		"skip": hud.dialog.skip()
 		"menu": _escape()
+## F4, once to begin and once to end.
+func record_profile() -> void:
+	var path := Prof.record()
+	Bus.note.emit(tr("Profile kept: %s") % path.get_file() if path else tr("Recording a profile"))
 func _setting_changed(key: String) -> void:
+	if key == "perf": Prof.refresh()
 	if key in Graphics.KEYS: Graphics.apply(get_window(), key)
 	match key:
 		"ui_scale": _fit()
@@ -589,7 +627,7 @@ func _setting_changed(key: String) -> void:
 		"size": Game.resize(v / 100.0); view.view.set_size(Game.size)
 		"lighting": world.set_lights(v)
 		"textures": world.mats.set_detail(); view.set_detail()
-		"leaves": if world.plants: world.plants.set_season(world.doy)
+		"leaves": if world.plants: world.plants.set_season(world.doy); world.outskirts.set_season(world.doy)
 		"traffic_radius":
 			if Game.traffic and v == 0: Game.traffic.set_focus(0, 0, 0, 0); Game.traffic.reseed()
 			Bus.note.emit(tr("Traffic simulated %d m around you") % v if v else "Traffic simulated on the whole map")
@@ -705,7 +743,7 @@ func nearest_vehicle(reach := 2.2) -> CarBody:
 	return best
 ## E or the Use button: answer a ringing phone, else enter or leave a vehicle.
 func use() -> void:
-	if not Game.running or Game.classic.frozen() or Game.tumble.active: return
+	if not Game.running or Game.classic.frozen() or Game.tumble.active or Game.boarding.active or Game.shutter.busy(): return
 	if Game.story.asking: Game.story.choose(Game.story.asking.at); return
 	if Game.jobs.state == "ringing" and Game.jobs.near_booth(): Game.story.pick_up(); return
 	var p := Game.player
@@ -725,16 +763,30 @@ func use() -> void:
 		if c == null: Bus.note.emit("No vehicle within reach."); return
 		if c.type == "heli": Bus.note.emit("Left stick flies. RT up, LT down." if pad.active else "Stick flies. Buttons go up and down." if Game.touch else "Space up, Shift down.")
 		var from_traffic := c.is_simulated()
-		if from_traffic: Game.traffic.remove_vehicle(c)
-		if c.rider: c.rider = 0; Game.classic.unseat(c, Vector2.ZERO, Vector2.from_angle(atan2(c.y - p.y, c.x - p.x)) * 3.0)
-		else: Game.parked.erase(c)
-		coasting = coasting.filter(func(q: Dictionary) -> bool: return q.car != c)    # still rolling: take it over moving
-		c.out = 0.0; c.brake = 0; c.lights_off = false; c.used = true
-		p.enter(c)
-		if not c.is_two_wheeled() and not Boats.is_boat(c.type): Game.sound.play("door_shut", c.x, c.y, c.h + 1.0, -5.0)
-		if not from_traffic and not c.type in ["bicycle", "scooter", "rowboat"]: Game.sound.play("starter", c.x, c.y, c.h + 1.0, -7.0, 1.0 if c.type == "car" else (1.4 if c.type == "motorcycle" else 0.75))
-		Game.classic.entered(c, from_traffic)
+		if from_traffic: Game.traffic.remove_vehicle(c); c.out = 0.0
+		var manned := from_traffic or c.rider == 1
+		if manned and not c.is_two_wheeled(): c.rider = 1
+		if Game.boarding.enter(c, manned, _get_in.bind(c, from_traffic)):
+			coasting = coasting.filter(func(q: Dictionary) -> bool: return q.car != c)
+			c.curb = false; c.used = true
+			if from_traffic: c.settle(); Game.parked.add(c)
+			return
+		_get_in(c, from_traffic)
 		return
+	_get_out()
+## The end of it: whoever was in there is gone, and the vehicle is the player's.
+func _get_in(c: CarBody, from_traffic: bool) -> void:
+	var p := Game.player
+	if c.rider and c.is_two_wheeled(): c.rider = 0; Game.classic.unseat(c, Vector2.ZERO, Vector2.from_angle(atan2(c.y - p.y, c.x - p.x)) * 3.0)
+	Game.parked.erase(c); c.rider = 0
+	coasting = coasting.filter(func(q: Dictionary) -> bool: return q.car != c)    # still rolling: take it over moving
+	c.out = 0.0; c.brake = 0; c.lights_off = false; c.used = true
+	p.enter(c)
+	if not c.is_two_wheeled() and not Boats.is_boat(c.type): Game.sound.play("door_shut", c.x, c.y, c.h + 1.0, -5.0)
+	if not from_traffic and not c.type in ["bicycle", "scooter", "rowboat"]: Game.sound.play("starter", c.x, c.y, c.h + 1.0, -7.0, 1.0 if c.type == "car" else (1.4 if c.type == "motorcycle" else 0.75))
+	Game.classic.entered(c, from_traffic)
+func _get_out() -> void:
+	var p := Game.player
 	if p.aloft and p.car.burn <= 0.0 and p.h - Helis.top_below(p.x, p.y, p.h) > 1.5: Bus.note.emit("Land first."); return
 	var up := p.aloft
 	var vx := p.vx
@@ -755,6 +807,7 @@ func use() -> void:
 		Game.helis.drop(c, Vector2(vx, vy))
 		return
 	Game.parked.add(c)
+	if sp <= BAIL_V and under <= 0.0: Game.boarding.leave(c)
 	if not c.is_two_wheeled() and not Boats.is_boat(c.type): Game.sound.play("door_open", c.x, c.y, c.h + 1.0, -5.0)
 	if (sp > BAIL_V or under > 0.0) and c.type != "heli":
 		var d := PlayerBody.new(Game.map, c.x, c.y, c.yaw)
@@ -850,12 +903,14 @@ func spawn_car_near() -> CarBody:
 # ---------- frame ----------
 func _process(delta: float) -> void:
 	if not Game.running or menu.visible or city.visible or paper.visible or photo.visible: return
+	Prof.start()
 	if Cinema.on:
 		film.tick(minf(0.1, delta))
-		if Cinema.on: advance(minf(0.1, delta) * film.pace, film.keys); return
+		if Cinema.on: advance(minf(0.1, delta) * film.pace, film.keys); Prof.finish(); return
 	var t0 := Time.get_ticks_usec()
 	advance(minf(0.1, delta) * Game.classic.pace(), null)
 	frame_ms = (Time.get_ticks_usec() - t0) / 1000.0
+	Prof.finish()
 	# The world saves itself: now and then, and when something was achieved.
 	_save_in -= delta
 	if _save_in <= 0.0 or Game.save.due: _save_in = SAVE_EVERY; Game.save.write(); Game.feats.store_later()
@@ -866,7 +921,8 @@ func advance(dt: float, input: Intent) -> void:
 	var k := Game.classic
 	Game.now += dt
 	if input == null: input = _read_input(dt)
-	if k.frozen() or menu.visible or Game.tumble.active: input = Intent.new()
+	if Game.boarding.active: Game.boarding.wants(input)
+	if k.frozen() or menu.visible or Game.tumble.active or Game.boarding.active or Game.shutter.busy(): input = Intent.new()
 	elif Game.race.holding() or Game.town.holds(): input = Intent.parked()
 	if p.car and Game.fuel.empty(p.car): input.up = false; if p.forward_speed() < 0.5: input.down = false
 	p.before = Vector2(p.vx, p.vy)
@@ -884,11 +940,17 @@ func advance(dt: float, input: Intent) -> void:
 	for q in coasting: seats[q.car] = q.driver
 	Game.crash.seats(seats)
 	var steps := ceili(dt / 0.02)
-	if Game.tumble.active: pass
+	if Game.tumble.active or Game.boarding.active: pass
 	else: for i in steps: p.update(dt / steps, input, near)
+	if p.held >= 0.5 and world.clock > _told: _told = world.clock + 45.0; Bus.note.emit("The map ends here. The rest is scenery.")
 	Game.tumble.update(dt)
+	Game.boarding.update(dt)
 	_coast(dt)
+	Prof.mark("player")
 	Game.crash.update(dt)
+	Game.damage.update(dt)
+	world.snow_tracks.update(dt, world.mats)
+	Prof.mark("collisions")
 	if Game.traffic:
 		var others: Array[CarBody] = []
 		for u in k.police + k.others: if u.car: others.append(u.car)
@@ -905,13 +967,16 @@ func advance(dt: float, input: Intent) -> void:
 				p.vx *= 0.85; p.vy *= 0.85
 			else: k.nudge(q, Vector2(p.vx, p.vy)); p.vx *= 0.4; p.vy *= 0.4; p.bump = 0.0
 	Game.tumble.scooters()
+	Prof.mark("traffic")
 	Game.helis.update(dt)
 	Game.boats.update(dt)
 	Game.trailers.update(dt)
 	Game.indoors.update(dt)
 	Game.below.update(dt)
 	Game.tunnels.update(dt)
+	Prof.mark("boats, rooms, tunnels")
 	k.update(dt)
+	Prof.mark("police, fallen people")
 	Game.sandbox.update(dt)
 	Game.medics.update(dt)
 	Game.blaze.update(dt)
@@ -921,7 +986,9 @@ func advance(dt: float, input: Intent) -> void:
 	var dark := false
 	for f: Dictionary in Game.map.take_fallen(): Game.fx.topple(f); Game.feats.note("props"); dark = dark or f.kind == "signal"
 	if dark: view.view.build_signals(Game.map)
+	Prof.mark("fire, medics, things")
 	Game.fx.update(dt)
+	Prof.mark("effects")
 	Game.sound.impacts(p)
 	Game.feats.update(dt)
 	for im: Dictionary in p.impacts: Game.fx.crash(im, p)
@@ -940,11 +1007,13 @@ func advance(dt: float, input: Intent) -> void:
 	Game.crossings.update(dt)
 	Game.town.update(dt)
 	Game.news.update(dt)
+	Prof.mark("jobs and town life")
 	_rhythm -= dt
 	if _rhythm <= 0.0 and Game.traffic: _rhythm = 3.0; Game.traffic.set_density(Rhythm.cars(), Rhythm.people())
 	Game.route.update()
 	Game.sound.update(dt, input, menu.visible)
 	Game.radio.update(dt, menu.visible)
+	Prof.mark("route and sound")
 	p.landed = 0.0
 	Game.blood.update(dt)
 	if Settings.get_value("blood"): Game.blood.tyres(dt)
@@ -952,8 +1021,11 @@ func advance(dt: float, input: Intent) -> void:
 		c.out += dt
 		if c.out >= 1.2: Game.fading.erase(c)
 	world.step(dt)
+	Prof.mark("sky and city")
 	_camera(dt)
+	Prof.mark("camera and streaming")
 	_draw_agents()
+	Prof.mark("drawing traffic")
 	Game.helis.draw(dt)
 	Game.boats.draw(dt)
 	Game.trailers.draw()
@@ -967,6 +1039,7 @@ func advance(dt: float, input: Intent) -> void:
 			var door := not Game.places.here().is_empty() or Game.indoors.near() != ""
 			touch.sync(car, "Exit" if car else ("Answer" if phone else "Enter"), car or phone or door or nearest_vehicle() != null or Game.ride.near() != 0 or Game.town.hidden() or not Game.town.near().is_empty() or not Game.sights.here().is_empty() or not Game.below.near().is_empty() or Game.below.on() and Game.below.can_board(), k.on, car and p.car.type == "tank", flying(), Duty.of(p.car) != "" or Game.duty.on() or Game.beat.on or Game.magic.on() and not car)
 	_arrow()
+	Prof.mark("interface")
 
 func _draw_agents() -> void:
 	var p := Game.player
@@ -978,15 +1051,17 @@ func _draw_agents() -> void:
 		if u.officer: peds.append(u.officer)
 	for d in k.torches + k.downed: peds.append(d.ped)
 	for d in Game.sandbox.dummies: peds.append(d.ped)
+	peds.append_array(Game.boarding.people())
 	if Game.trailers.on: cars.append(Game.trailers.on)
 	cars.append_array(Game.below.cars())
+	cars.append_array(Game.damage.bodies())
 	if p.rides: pass
 	elif p.mode == PlayerBody.CAR: cars.append(p.car)
 	elif Game.tumble.active: peds.append(Game.tumble.ped)
 	elif Game.town.hidden(): pass
 	elif not k.frozen() and not (Cinema.on and film.alone): peds.append(p.ped)
 	view.view.set_rain(world.weather.rain)
-	view.set_eye(get_viewport().get_camera_3d().global_position, world.weather.cover > 0.25)
+	view.set_eye(get_viewport().get_camera_3d().global_position, world.air())
 	view.set_frustum(get_viewport().get_camera_3d(), -world.sun.global_basis.z if world.sun.visible and world.sun.shadow_enabled else Vector3.ZERO)
 	view.view.set_look(world.night, world.clock, world.semantic)
 	var lamps := world.lights

@@ -172,6 +172,37 @@ void rail(const Body &v, Builder &b) {
 const VehicleModel MODELS[] = {
 #include "models.inc"
 };
+const DoorShape DOORS[15] = {
+	{ -0.01f, 0.98f, 0.30f, 1.35f, 0.93f, 1.45f, { -0.16f, 0.60f, 0.36f }, 0 }, { 0.02f, 1.04f, 0.30f, 1.37f, 0.93f, 1.5f, { -0.16f, 0.60f, 0.36f }, 0 }, { -0.01f, 0.98f, 0.30f, 1.37f, 0.93f, 1.45f, { -0.16f, 0.60f, 0.36f }, 0 },
+	{ -0.01f, 1.00f, 0.52f, 1.56f, 1.12f, 1.35f, { -0.10f, 0.74f, 0.37f }, 0 }, { -0.66f, 0.86f, 0.28f, 1.20f, 0.90f, 1.9f, { -0.16f, 0.60f, 0.36f }, 0 }, { -0.01f, 0.98f, 0.30f, 1.35f, 0.93f, 1.45f, { -0.16f, 0.60f, 0.36f }, 0 },
+	{ 0.01f, 1.02f, 0.42f, 1.92f, 3, 0, { 0.62f, 0.98f, 0.42f }, 0 }, { 4.95f, -0.20f, 0.40f, 2.62f, 3, 0, { 4.6f, 0.9f, 0.6f }, 0.6f }, { -0.35f, 0.95f, 1.12f, 2.62f, 3, 0, { 0.05f, 1.45f, 0.62f }, 0 },
+	{ 1.10f, -2.90f, 0.42f, 2.60f, 3, 0, { 1.1f, 0.9f, 0.0f }, 0.65f }, { 0.01f, 1.02f, 0.42f, 1.92f, 3, 0, { 0.62f, 0.98f, 0.42f }, 0 }, { 0, 0.92f, 0.34f, 1.36f, 0.95f, 1.3f, { -0.16f, 0.60f, 0.36f }, 0 },
+	{ 0, 0.92f, 0.34f, 1.36f, 0.95f, 1.3f, { -0.16f, 0.60f, 0.36f }, 0 }, { -0.62f, 0.62f, 0.32f, 1.22f, 0.90f, 1.6f, { -0.32f, 0.50f, 0.36f }, 0 }, { -0.60f, 1.00f, 0.34f, 1.35f, 0.93f, 1.4f, { -0.16f, 0.60f, 0.36f }, 0 },
+};
+// The same numbers as in shaders/doors.gdshaderinc: LID (bonnet: x from, to, height at both ends), BOOT (as LID, or for
+// a tailgate: hinge x, y, where the slope ends, from what height), BUMPER (front x, rear x, up to what height).
+static const float LID[15][4] = { { 1.18f, 2.1f, 0.83f, 0.69f }, { 1.24f, 2.1f, 0.83f, 0.69f }, { 1.17f, 2.1f, 0.83f, 0.69f }, { 1.2f, 2.1f, 0.97f, 0.83f }, { 1.08f, 2.05f, 0.78f, 0.61f }, { 1.18f, 2.1f, 0.83f, 0.69f },
+	{ 2.05f, 2.5f, 0.95f, 0.84f }, { 99, 99, 0, 0 }, { 99, 99, 0, 0 }, { 99, 99, 0, 0 }, { 2.05f, 2.5f, 0.95f, 0.84f }, { 1.07f, 2.23f, 0.885f, 0.83f }, { 1.07f, 2.23f, 0.885f, 0.83f }, { 0.75f, 2.23f, 0.83f, 0.78f }, { 1.14f, 2.23f, 0.865f, 0.8f } };
+static const float BOOT[15][4] = { { -2.2f, -1.63f, 0.86f, 0.91f }, { -1.72f, 1.36f, 1.0f, 0.62f }, { -1.98f, 1.36f, 1.05f, 0.62f }, { -1.96f, 1.54f, 1.17f, 0.7f }, { -2.2f, -1.9f, 0.86f, 0.87f }, { -2.2f, -1.63f, 0.86f, 0.91f },
+	{ -2.5f, 2.0f, 1.9f, 0.5f }, { 99, 99, 0, 0 }, { 99, 99, 0, 0 }, { 99, 99, 0, 0 }, { -2.5f, 2.0f, 1.9f, 0.5f }, { -2.2f, -1.38f, 0.88f, 0.91f }, { -2.1f, 1.38f, 1.02f, 0.62f }, { -2.2f, -1.68f, 0.825f, 0.875f }, { -1.62f, 1.36f, 0.99f, 0.62f } };
+bool panel_of(int l, int i, Panel &p) {
+	if (i < 0 || i > 5 || l < 0 || l > 14 || l == 7 || l == 9) return false;
+	const bool van = l == 6 || l == 10;
+	p.gate = l == 1 || l == 2 || l == 3 || l == 12 || l == 14 || van;
+	auto set = [&](float x, float y, float z, float hx, float hy, float hz) { const float m[3] = { x, y, z }, h[3] = { hx, hy, hz }; for (int k = 0; k < 3; k++) { p.mid[k] = m[k]; p.hinge[k] = h[k]; } return true; };
+	if (i == 1 || i == 2) {
+		const DoorShape &D = DOORS[l];
+		const float z = (i == 2 ? 1.f : -1.f) * (l == 8 ? 1.25f : van ? 1.f : 0.9f) * 0.95f;
+		return set((D.x0 + D.x1) / 2, (D.y0 + D.y1) / 2, z, D.x1, D.y0, z);
+	}
+	if (l == 8) return false;
+	if (i == 0) return set((LID[l][0] + LID[l][1]) / 2, (LID[l][2] + LID[l][3]) / 2 + 0.06f, 0, LID[l][0], LID[l][2] + 0.08f, 0);
+	if (i == 3) {
+		const float *b = BOOT[l], back = van ? -2.6f : -2.2f;
+		return p.gate ? set((b[0] + back) / 2, (b[1] + b[3]) / 2, 0, b[0], b[1], 0) : set((b[0] + b[1]) / 2, b[2] + 0.06f, 0, b[1], b[3] + 0.05f, 0);
+	}
+	return set((i == 4 ? 1.f : -1.f) * (van ? 2.5f : 2.15f), l == 3 ? 0.52f : 0.42f, 0, (i == 4 ? 1.f : -1.f) * (van ? 2.5f : 2.15f), 0.45f, 0.75f);
+}
 int car_model(const Body &v) {
 	if (v.police) return 0;
 	static const int KINDS[] = { 0, 1, 9, 2, 3, 12, 0, 4, 10, 1, 11, 2, 9, 3, 12, 1, 9, 11, 0, 10 };       // saloon, hatchback, estate, SUV, coupe; from 9 on the old ones

@@ -145,11 +145,30 @@ func _climb_on(dt: float) -> void:
 	ped.place(x, y, h, yaw)
 
 func update(dt: float, keys: Intent, others: Array[CarBody]) -> void:
-	bump += dt
+	bump += dt; held = maxf(0.0, held - dt)
 	if rides: return
 	if mode == FOOT: _walk(dt, keys, others)
 	elif car.type == "heli": _fly(dt, keys, others)
 	else: _drive(dt, keys, others)
+	keep_in()
+
+## The land goes on beyond the map, the player does not: whatever they walk, drive, fly or are thrown
+## with ends here. True when it held them back.
+const BORDER := 4.0                # m before the end of the map
+func keep_in() -> bool:
+	if not Game.world or not Game.world.map: return false
+	var lim := Game.world.half - BORDER
+	if h < Below.EDGE or absf(x) <= lim and absf(y) <= lim: return false
+	var out := Vector2(signf(x) if absf(x) > lim else 0.0, signf(y) if absf(y) > lim else 0.0)
+	x = clampf(x, -lim, lim); y = clampf(y, -lim, lim)
+	if mode == CAR:
+		if out.x * vx > 0.0: vx = 0.0
+		if out.y * vy > 0.0: vy = 0.0
+		if car: car.place(x, y, h, yaw, car.pitch)
+	else: ped.place(x, y, h, yaw)
+	held = 0.5
+	return true
+var held := 0.0                    # s since the border held them, counted down
 
 func _can_stand(px: float, py: float) -> bool:
 	# Steps up to 1 m are climbed; any drop is allowed; in the air only walls stop you.
@@ -208,7 +227,8 @@ func _walk(dt: float, keys: Intent, others: Array[CarBody]) -> void:
 		# Look down from where this step started: a fast fall crosses a roof within one step.
 		var g := map.height(x, y, maxf(h0, h), 0.6)
 		if open: g = map.water_level()
-		if is_nan(g): g = fall_top - 60.0
+		# No ground at all: by the border they stay where they were, elsewhere it is a long way down.
+		if is_nan(g): g = h0 if maxf(absf(x), absf(y)) > Game.world.half - BORDER - 4.0 else fall_top - 60.0
 		if vz <= 0.0 and h <= g: 
 			h = g; air = false; vz = 0.0
 			if open and not _cheats("water"): _plunge(1.0 + clampf((fall_top - g) * 0.12, 0.0, 1.5)); return
@@ -351,6 +371,8 @@ func _drive(dt: float, keys: Intent, others: Array[CarBody]) -> void:
 			var ang := atan2(absf(glance), maxf(m, 1e-3))
 			var into := sqrt(vx * vx + vy * vy) * sin(ang)
 			if into > 3.0: impacts.append({ "ref": null, "speed": into, "foot": false, "pole": false })
+			# The corner on the side it turns away from.
+			Game.damage.hit(c, Vector2(x, y) + Vector2(c.L * 0.4 * signf(fwd), -signf(glance) * c.W / 2.0).rotated(yaw), into)
 			nx += sx * glance; ny += sy * glance
 			var k := 1.0 - 0.7 * sin(ang)
 			vx *= k; vy *= k
@@ -363,6 +385,7 @@ func _drive(dt: float, keys: Intent, others: Array[CarBody]) -> void:
 				vx = ox * cs - vy * sn; vy = ox * sn + vy * cs
 		else:
 			if absf(fwd) > 3.0: impacts.append({ "ref": null, "speed": absf(fwd), "foot": false, "pole": false })
+			Game.damage.hit(c, Vector2(x, y) + Crash.edge(c, Vector2(vx, vy)), sqrt(vx * vx + vy * vy))
 			if not _hit(nx, y, yaw, force): ny = y; vy *= -0.2
 			elif not _hit(x, ny, yaw, force): nx = x; vx *= -0.2
 			else: nx = x; ny = y; vx *= -0.25; vy *= -0.25
@@ -402,7 +425,7 @@ func _drive(dt: float, keys: Intent, others: Array[CarBody]) -> void:
 		var sp := sqrt(vx * vx + vy * vy)
 		var k := map.drag(shape)
 		if not map.knock_down(shape, vx, vy, sp) or k == 1.0: continue
-		if not s.heavy: impacts.append({ "ref": null, "speed": sp * (0.6 if k < 0.8 else 0.35), "foot": false, "pole": true })
+		if not s.heavy: impacts.append({ "ref": null, "speed": sp * (0.6 if k < 0.8 else 0.35), "foot": false, "pole": true }); Game.damage.hit(c, Vector2(x, y) + Crash.edge(c, Vector2(vx, vy)), sp * (0.6 if k < 0.8 else 0.35))
 		else: k = 0.98
 		vx *= k; vy *= k
 		bump = 0.0
