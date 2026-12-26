@@ -285,4 +285,4 @@ func update(dt: float) -> void:
 			"hit": goal.fate = Game.marks.fate(); goal.taken = goal.fate in ["good", "bad"]
 	if not _told and near() == "desk":
 		_told = true
-		Bus.note.emit("%s · %s" % [Game.places.title(door), Lang.t("press %s") % (Keys.pad(JOY_BUTTON_Y) if Game.pad_active else Keys.label("use")) if not Game.touch else Lang.t("Enter")])
+		Bus.note.emit("%s · %s" % [Game.places.title(door), Lang.t("press %s") % Signs.hint("use", JOY_BUTTON_Y) if not Game.touch else Lang.t("Enter")])

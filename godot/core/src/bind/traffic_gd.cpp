@@ -107,12 +107,18 @@ void OsmTraffic::set_external(const Ref<CarBody> &player, const Ref<CarSet> &sta
 }
 // The ragdoll of someone in the traffic who is trying to keep their balance.
 static const Ragdoll *reeling(const Walker *w) { return w->handle ? static_cast<const PedBody *>(w->handle)->rag.get() : nullptr; }
+TypedArray<PedBody> OsmTraffic::missed() {
+	TypedArray<PedBody> a;
+	if (sim) for (Walker *w : sim->peds) if (w->missed) { w->missed = false; a.push_back(person(w)); }
+	return a;
+}
 TypedArray<PedBody> OsmTraffic::dodge(double dt, const Ref<CarBody> &car, double vx, double vy) {
 	TypedArray<PedBody> touched;
 	if (!sim) return touched;
 	const Body *c = car.is_valid() ? car->b : nullptr;
 	const double sp = jhypot(vx, vy);
 	for (Walker *q : sim->peds) {
+		if (q->leap > 0) { q->leap = std::max(0.0, q->leap - dt / 0.6); if (q->leap == 0) q->missed = true; }
 		if (q->seat && (q->state == P_SIT || q->state == P_STAND)) continue;       // sitting or waiting at a stop
 		double tx = 0, ty = 0;
 		if (c && std::fabs(q->h - c->h) < 3 && std::fabs(q->x - c->x) < 16 && std::fabs(q->y - c->y) < 16) {
@@ -124,12 +130,18 @@ TypedArray<PedBody> OsmTraffic::dodge(double dt, const Ref<CarBody> &car, double
 				if (along > -c->L / 2 && along < sp * 1.3 + c->L && std::fabs(side) < clear) {
 					const double s = side >= 0 ? 1 : -1, push = clear - std::fabs(side) + 0.2;
 					tx = q->ox - uy * s * push; ty = q->oy + ux * s * push;
+					// At speed, close and late: that is a jump.
+					if (sp > 5 && q->leap == 0 && !q->ride && push > 0.5 && along < sp * 0.9 + c->L) {
+						const double a = std::cos(q->yaw), b = std::sin(q->yaw), wx = -uy * s, wy = ux * s;
+						q->leap = 1; q->leap_x = wx * a + wy * b; q->leap_y = wy * a - wx * b;
+						q->halt = false; q->aim = 0; q->hold = 0;
+					}
 				}
 			}
 			if (car->distance_to_point(q->x + q->ox, q->y + q->oy) < 0.25) touched.push_back(person(q));
 		}
 		if (reeling(q)) continue;                 // they move by themselves
-		const double k = std::min(1.0, dt * (tx != 0 || ty != 0 ? 6 : 1.2));
+		const double k = std::min(1.0, dt * (q->leap > 0 ? 9 : tx != 0 || ty != 0 ? 6 : q->halt ? 0 : 1.2));
 		q->ox += (tx - q->ox) * k;
 		q->oy += (ty - q->oy) * k;
 	}
@@ -240,6 +252,7 @@ void OsmTraffic::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("remove_ped", "ped"), &OsmTraffic::remove_ped);
 	ClassDB::bind_method(D_METHOD("scare", "x", "y", "r", "secs"), &OsmTraffic::scare);
 	ClassDB::bind_method(D_METHOD("set_external", "player", "standing", "others"), &OsmTraffic::set_external);
+	ClassDB::bind_method(D_METHOD("missed"), &OsmTraffic::missed);
 	ClassDB::bind_method(D_METHOD("dodge", "dt", "car", "vx", "vy"), &OsmTraffic::dodge);
 	ClassDB::bind_method(D_METHOD("crossings_shut"), &OsmTraffic::crossings_shut);
 	ClassDB::bind_method(D_METHOD("dots", "x", "y", "r", "rail"), &OsmTraffic::dots);

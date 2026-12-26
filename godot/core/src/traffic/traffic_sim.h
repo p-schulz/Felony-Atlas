@@ -48,7 +48,8 @@ struct Walker : Person {
 	int link = -1, dir = 1, last_cw = -1;
 	double q = 0, v = 1.3, off = 0, wait = 0, life = INF, age = 0, out = 0, last_cw_t = -99, stay = 0, fear = 0, fx = 0, fy = 0;
 	double hold = 0;                            // s for which they stay where they are (reeling: the game moves them)
-	bool jay = false;
+	double face = 0, back = 0;                  // halted: where they turn to, where they looked before
+	bool jay = false, missed = false;           // missed: just jumped out of the way of the player
 	Seat *seat = nullptr;
 	double ox = 0, oy = 0;                      // stepping aside for the player's vehicle (set by the game)
 	AgentHandle *handle = nullptr;

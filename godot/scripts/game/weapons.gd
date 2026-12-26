@@ -153,6 +153,7 @@ func strike(t: Dictionary, dmg: float, power: float, burning := false) -> void:
 	if Game.feats.on("triple"): dmg *= 3.0; power = maxf(power, 0.75)
 	var p := Game.player
 	var k := Game.classic
+	if LIST[current].kind == "gun": Game.tally.hit()
 	match t.kind:
 		"ped":
 			if not k.knockdown(t.o, p.x, p.y, false, power, 1.2, burning): return

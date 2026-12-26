@@ -35,6 +35,7 @@ const WORDS := {
 	"horn_car": [["HONK!", "BEEP!"], 24, Color.TRANSPARENT, PAPER, 5.0, 0.5],
 	"horn_big": [["HOOONK!"], 30, Color.TRANSPARENT, PAPER, 5.0, 0.7],
 	"tram_bell": [["DING DING!"], 24, Color.TRANSPARENT, PAPER, 6.0, 0.7],
+	"hey": [["HEY!", "OI!", "HALLO?!", "WATCH IT!"], 30, Color.TRANSPARENT, Color("ffe08a"), 0.6, 1.0],
 }
 
 static var _type: FontFile
@@ -55,7 +56,7 @@ var _page := Control.new()
 static func face() -> FontFile:
 	if _type == null:
 		_type = load("res://assets/fonts/bangers.woff2")
-		_type.fallbacks = [ThemeDB.fallback_font] as Array[Font]
+		_type.fallbacks = [Signs.font(), ThemeDB.fallback_font] as Array[Font]
 	return _type
 static func enabled() -> bool: return Settings.get_value("comic")
 

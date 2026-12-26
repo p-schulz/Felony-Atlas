@@ -35,7 +35,9 @@ var witness: Witness
 var marks: Marks
 var blocks: Blocks
 var duty: Duty
+var habits: Habits               # what passers-by do besides walking
 var impact: Impact                 # how a blow feels, a child of the Hud
+var tally: Tally                    # counts what the player does during a job
 var gifts: Gifts
 var stunts: Stunts
 var finds: Finds

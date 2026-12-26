@@ -53,6 +53,8 @@ public:
 	void set_external(const godot::Ref<CarBody> &player, const godot::Ref<CarSet> &standing, const godot::TypedArray<CarBody> &others);
 	// People step aside for the player's vehicle (null: they come back to their way); returns
 	// the ones it touches.
+	// Who jumped out of the way since this was last asked.
+	godot::TypedArray<PedBody> missed();
 	godot::TypedArray<PedBody> dodge(double dt, const godot::Ref<CarBody> &car, double vx, double vy);
 	godot::PackedVector2Array dots(double x, double y, double r, bool rail) const;     // for the minimap
 	godot::Dictionary metrics() const;

@@ -12,11 +12,9 @@ const ODD := { "parcel": "couriers", "car": "garage", "run": "ring" }   # whom a
 
 ## What a step of the type "do" waits for: the events (Feats.note) that count. The empty ones are looked at directly.
 const DO := { "enter": [], "leave": [], "speed": [], "marker": [], "arrive": [], "work": ["taxi", "service"], "rob": ["robber"], "below": ["below"], "metro": ["metro"], "gold": ["gold"], "fence": ["fence"], "boat": [], "fly": [], "height": [], "photo": ["photo"], "stunt": ["stunt"], "package": ["package"], "sight": ["sight"] }
-## Keys in texts, as they are called on the keyboard, on the touch screen and on a controller.
-const KEYS := { "{use}": ["E", "Enter", "Y"], "{fire}": ["the left mouse button", "Fire", "RT"], "{map}": ["M", "Map", "D-pad left"], "{work}": ["Caps Lock", "Work", "RB"], "{arms}": ["the middle mouse button", "Arms", "LB"],
-	"{walk}": ["W, A, S and D", "the left half of the screen", "the left stick"], "{run}": ["Shift", "the stick pushed all the way", "the stick pushed all the way"], "{jump}": ["Space", "Jump", "A"] }
-
-const PADS := { "{use}": JOY_BUTTON_Y, "{map}": JOY_BUTTON_DPAD_LEFT, "{work}": JOY_BUTTON_RIGHT_SHOULDER, "{arms}": JOY_BUTTON_LEFT_SHOULDER, "{jump}": JOY_BUTTON_A }
+## Keys in texts, as they are called on the touch screen. Elsewhere there are pictures (Signs).
+const KEYS := { "{use}": "Enter", "{fire}": "Fire", "{map}": "Map", "{work}": "Work", "{arms}": "Arms", "{walk}": "the left half of the screen", "{run}": "the stick pushed all the way", "{jump}": "Jump" }
+const PADS := { "{use}": JOY_BUTTON_Y, "{map}": JOY_BUTTON_DPAD_LEFT, "{work}": JOY_BUTTON_RIGHT_SHOULDER, "{arms}": JOY_BUTTON_LEFT_SHOULDER, "{jump}": JOY_BUTTON_A, "{fire}": Signs.RT, "{walk}": Signs.LEFT, "{run}": Signs.PUSH }
 const ACTIONS := { "{use}": ["use"], "{map}": ["map"], "{work}": ["duty"], "{arms}": ["weapon_next"], "{walk}": ["up", "left", "down", "right"], "{run}": ["run"], "{jump}": ["brake"] }
 
 static var data := {}
@@ -151,11 +149,11 @@ func _fill(t: String, s: Dictionary) -> String:
 	return out
 ## What a key is called here, and after the player changed it.
 static func _key(k: String) -> String:
-	if Game.touch: return Lang.t(KEYS[k][1])
-	if Game.main and Game.main.pad.active: return Keys.pad(PADS[k]) if PADS.has(k) else Lang.t(KEYS[k][2])
-	var a: Array = ACTIONS.get(k, [])
-	if not a.any(Keys.own): return Lang.t(KEYS[k][0])
-	return ", ".join(a.map(Keys.label))
+	if Game.touch: return Lang.t(KEYS[k])
+	if Game.main and Game.main.pad.active: return Signs.pad(PADS[k])
+	if k == "{fire}": return Signs.mouse(MOUSE_BUTTON_LEFT)
+	if k == "{arms}" and not Keys.own("weapon_next"): return Signs.mouse(MOUSE_BUTTON_MIDDLE)
+	return " ".join(ACTIONS[k].map(Signs.key))
 func _say(lines: Array, s: Dictionary, replace := false) -> void:
 	if lines: Bus.said.emit(lines.map(func(l: Array) -> Dictionary: return { "who": l[0], "text": _fill(l[1], s) }), replace)
 
@@ -557,6 +555,7 @@ func _complete() -> void:
 	Game.money += job.reward; j.done += 1
 	if m.has("own"): Game.feats.note("author")
 	else: Game.feats.note("job"); if not m.has("lesson"): Game.feats.note("mission")
+	Game.tally.close(job, 0 if m.has("lesson") else job.reward)
 	Bus.banner.emit("Mission complete", "+%s   %s" % [Game.money_text(job.reward), " · ".join(words)], "good")
 	_say(job.outro, job.steps[job.i], true)
 	if m.has("then"): (m.then as Callable).call()

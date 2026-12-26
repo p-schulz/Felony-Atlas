@@ -30,7 +30,14 @@ func _ready() -> void:
 	if a.has("feats"): for id in str(a.feats).split(","): Game.feats.note(id, 99)      # achievements for the picture of their page
 	if a.has("bench"): Benchmark.last = JSON.parse_string(FileAccess.get_file_as_string(a.bench))       # results for the picture of their page
 	if a.has("menu") and not a.has("map"):
-		if a.menu != "1": main.menu._go(a.menu)
+		if a.menu == "worlds":   # three that were played
+			var l: Array[Dictionary] = []
+			for q: Array in [["Late Shift", "Stuttgart", 12, 48210, "night"], ["Winter Job", "Oakland", 4, 3150, "snow"], ["Sunday Driver", "Monaco", 1, 0, "city"]]:
+				l.append({ "id": q[0], "name": q[0], "place": q[1], "day": q[2], "money": q[3], "picture": PackedByteArray() })
+				main.menu._looks[q[0]] = load("res://assets/loading/%s.webp" % q[4])
+			main.menu._worlds = l
+		if a.menu == "load": main.menu._scene = load("res://assets/loading/%s.webp" % a.get("scene", "city")); main.menu._where = a.get("where", "Stuttgart"); main.menu.progress("Streets and traffic", 0.7)
+		elif a.menu != "1": main.menu._go(a.menu)
 		if a.has("sel"): for i in int(a.sel): main.menu._step(1)
 		main.menu._t = 7.0
 		await _save(a.out); return
@@ -181,6 +188,12 @@ func _ready() -> void:
 						p.climbs = 0.0
 				if p.climbs > 0.0: break
 		print("climb ", p.climbs, " from ", p.h)
+	if stage == "cars":          # with drivers: wipers in the rain, an elbow out of the window in summer (air=26)
+		for i in 5:
+			var c := Game.new_car("car" if i < 4 else "van", 8.0 + (i - 2) * 2.7, -9.0, p.h, -PI / 2 - float(a.get("yaw", "0")), [0xb3202a, 0x2a4fb0, 0xd8d4c8, 0x2f6b4a, 0xc8c8c8][i], -9200 - i)
+			var id := 100 + i * 50
+			while (((id + 5) * 2654435761) & 0xffffffff) >> 11 & 3: id += 1
+			c.id = id; c.rider = 1; Game.parked.add(c)
 	if stage == "hurt":          # badly beaten, from the left, and one blow returned
 		Game.classic.health = 7.0; Game.impact.low = 0.77; Settings.values.impact = true
 		Game.impact._arcs = [{ "from": Vector2(p.x - 5.0, p.y + 1.0), "t": -99.0, "n": 14.0 }] as Array[Dictionary]
@@ -483,6 +496,14 @@ func _ready() -> void:
 		var o: CarBody = Game.beat.one.car
 		Game.player.stand(o.x - sin(o.yaw) * 1.6, o.y + cos(o.yaw) * 1.6, o.h, o.yaw - PI / 2)
 		Game.beat._hush = -9.0; Game.beat._window(); Game.story.asking.at = 2
+	if a.has("wheel"):           # the ring of weapons, wheel=shotgun pointed at
+		for id: String in ["bat", "smg", "shotgun", "grenade", "rocket"]: Game.weapons.give(id, int(Weapons.LIST[id].load) if Weapons.LIST[id].load > 0 else 1)
+		main.hud.wheel.press(1, true); main.hud.wheel.tick(0.3, true); main.hud.wheel.at = a.wheel; main.hud.wheel.tick(1.0, true)
+	if a.has("tally"):           # the sum after a job, and a line with buttons in it
+		Game.jobs.state = "active"; Game.jobs.job = { "kind": "parcel", "i": 0, "steps": [{}], "title": "x", "who": "phone", "reward": 400 }
+		Game.tally.update(94.0); Game.classic.stats.shots += 14; Game.tally.hits = 11; Game.tally.par = 200.0; Game.tally.close(Game.jobs.job, 400); Game.tally._left = 6.0; Game.jobs.job = {}; Game.jobs.state = "idle"
+		Game.pad_active = a.tally == "pad"; main.pad.active = Game.pad_active
+		main.hud.dialog.say([{ "who": "rosa", "text": Game.story._fill("Walk with {walk}, run with {run}, and press {use} next to a car. {fire} fires, {arms} held shows what you own, {map} opens the map.", {}) }], true); main.hud.dialog.skip()
 	if a.has("city"):
 		main._action("map")
 		if a.city != "1": main.city.k *= float(a.city)

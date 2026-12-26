@@ -21,14 +21,14 @@ Later, perhaps: shadows of the clouds drifting over the city.
 
 ## 3. Habits
 
-- [ ] People phone, smoke, carry shopping, talk in pairs, look at shop windows
-- [ ] They film accidents, jump aside and shake a fist
-- [ ] Wipers in the rain, an arm out of the window in summer, breath in the frost
+- [x] People phone, smoke, carry shopping, talk in pairs, look at shop windows
+- [x] They film accidents, jump aside and shake a fist
+- [x] Wipers in the rain, an arm out of the window in summer, breath in the frost
 
 ## 4. Interface
 
-- [ ] Button symbols instead of names, in the look of the controller
-- [ ] Weapon wheel, with keyboard, controller and touch
-- [ ] Pictures of saved worlds
-- [ ] Loading screen with a picture and tips
-- [ ] Summary after a mission: time, hits, damage, bonus
+- [x] Button symbols instead of names, in the look of the controller
+- [x] Weapon wheel, with keyboard, controller and touch
+- [x] Pictures of saved worlds
+- [x] Loading screen with a picture and tips
+- [x] Summary after a mission: time, hits, damage, bonus

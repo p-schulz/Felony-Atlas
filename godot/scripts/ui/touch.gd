@@ -31,6 +31,7 @@ var _knobs: Dictionary = {}
 var _finger := -1
 var _base := Vector2.ZERO
 var _off := Vector2.ZERO           # stick deflection in pixels, y down
+var pulled := Vector2.ZERO          # what the finger on the weapon button moved since the last frame
 var _prev_yaw := NAN
 var _ready_hint := false
 
@@ -76,6 +77,8 @@ func _layout() -> void:
 	_knobs.menu.rect = Rect2(Vector2(10 + safe.x, top) if tall else Vector2(s.x / 2 - 192, 8 + safe.y), Vector2(50, 40))
 	queue_redraw()
 
+## A finger rests on that button.
+func holds(what: String) -> bool: return visible and _knobs[what].finger >= 0
 func release() -> void:
 	_eye = -1; turned = Vector2.ZERO; _finger = -1; _off = Vector2.ZERO; firing = false; brake = false; sinking = false; turret = 0.0
 	for k: Knob in _knobs.values(): k.finger = -1
@@ -86,6 +89,7 @@ func _notification(what: int) -> void:
 func _input(e: InputEvent) -> void:
 	if e is InputEventScreenTouch: _touch(e.index, e.position, e.pressed)
 	elif e is InputEventScreenDrag and e.index == _eye: turned += e.relative
+	elif e is InputEventScreenDrag and e.index == _knobs.weapon_next.finger: pulled += e.relative
 	elif e is InputEventScreenDrag and e.index == _finger:
 		_off = e.position - _base
 		if _off.length() > TRAVEL: _base += _off * (1.0 - TRAVEL / _off.length()); _off = e.position - _base     # the base follows the thumb

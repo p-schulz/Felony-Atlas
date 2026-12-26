@@ -878,6 +878,22 @@ calls it off. What follows (crime, engine, the player's car) is settled at the e
 - Low sun: `Environment.fog_sun_scatter`, and shafts in `screen.gdshader` (18 samples, only while the sun is near the picture).
 - Options > Graphics: SKY. Shadows of the clouds are left out for now.
 
+## Polish, stage 3: habits
+
+- `errand()` in `agents.h` gives a person something to do while walking, from the id: phone, cigarette, shopping bags, coffee. The arms are posed in `pose_of` (ragdoll.cpp), the things in the hand drawn by `agent_view.cpp`.
+- `PedBody.stop_for(secs, aim, yaw)` holds a walker where they are, turned to something, and lets them go on afterwards. `scripts/game/habits.gd` (`Game.habits`) uses it: a crowd that films, pairs that talk, a look into a shop window. A scare ends it. Older libraries without `stop_for` simply skip all that.
+- A near miss over 5 m/s: `dodge()` starts a leap to the side, `OsmTraffic.missed()` tells who, and they shake a fist.
+- Wipers and drops live in `body.gdshader`, the elbow out of the window in `agent_view.cpp` (above 21 degrees, dry), breath in `Effects.breath()` (below 5).
+- Pictures: `people.tscn habits=1`, `shot.tscn scene=cars` with `weather=storm` or `air=27`.
+
+## Polish, stage 4: interface
+
+- `scripts/ui/signs.gd` (`Signs`): button and key symbols as letters of a font drawn at run time (private use, from U+F0000), so they work in any label, note or dialog. Xbox, PlayStation and Nintendo faces by the controller's name; keys show what is printed on this keyboard. Every font with its own `fallbacks` must list `Signs.font()`, the shop signs and road boards included: they share the files. All of them on one sheet: `tests/signs.tscn`.
+- `scripts/ui/wheel.gd` (`hud.wheel`): the button for the next weapon held for 0.22 s opens it, a short press works as before. Mouse, right stick or finger points; the game runs at 12 % meanwhile.
+- `scripts/ui/tally.gd` (`Game.tally`): time, hits and damage of a job, and a bonus of 15 % (quick), 10 % (at least 5 shots, 60 % of them hits) and 10 % (no damage). Not for lessons, shifts, races, rampages and turf wars.
+- Loading: `StartMenu._draw_load`, the world's own picture or one of `assets/loading`, and `TIPS`. The picture of a world is 480 x 300 now, taken without the edges where the display is; old small ones are still read.
+- Pictures: `shot.tscn` with `menu=load`, `menu=worlds`, `wheel=shotgun`, `tally=pad|key`.
+
 ## Not verified: needs a real machine
 
 Everything so far ran in a container without a graphics card. In this order:

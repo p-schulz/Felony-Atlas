@@ -19,7 +19,7 @@ static func head() -> Font: return _font("bebas-neue")
 static func _font(id: String) -> Font:
 	if not _faces.has(id):
 		var f: FontFile = load("res://assets/fonts/signs/%s.woff2" % id)
-		f.fallbacks = [ThemeDB.fallback_font] as Array[Font]
+		f.fallbacks = [Signs.font(), ThemeDB.fallback_font] as Array[Font]
 		_faces[id] = f
 	return _faces[id]
 static func wide(f: Font, s: String, px: float) -> float: return f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 64).x * px / 64.0

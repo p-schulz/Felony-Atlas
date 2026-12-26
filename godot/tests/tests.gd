@@ -28,7 +28,7 @@ func _ready() -> void:
 	main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	main.set_process(false)
-	for t: String in ["live"] if only == "live" else ["packages", "textures", "daylight", "weather", "drive", "small", "bench", "start", "enter", "jobs", "combat", "medics", "bumps", "reel", "sandbox", "town", "sites", "police", "search", "duty", "beat", "stream", "finds", "tank", "heli", "water", "poles", "props", "bikes", "places", "trade", "rules", "rails", "news", "money", "extras", "streets", "power", "load", "below", "indoors", "tunnels", "santa", "gifts", "race", "feats", "plants", "fire", "fronts", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "editor", "traffic", "input", "look", "choices", "signs", "works", "size", "ui", "film", "worlds", "sound", "maker", "boarding", "damage", "churches", "tracks", "outskirts", "clothes", "impact"]:
+	for t: String in ["live"] if only == "live" else ["packages", "textures", "daylight", "weather", "drive", "small", "bench", "start", "enter", "jobs", "combat", "medics", "bumps", "reel", "sandbox", "town", "sites", "police", "search", "duty", "beat", "stream", "finds", "tank", "heli", "water", "poles", "props", "bikes", "places", "trade", "rules", "rails", "news", "money", "extras", "streets", "power", "load", "below", "indoors", "tunnels", "santa", "gifts", "race", "feats", "plants", "fire", "fronts", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "editor", "traffic", "input", "look", "choices", "signs", "works", "size", "ui", "film", "worlds", "sound", "maker", "boarding", "damage", "churches", "tracks", "outskirts", "clothes", "impact", "habits", "interface"]:
 		if only and t not in only.split(",") and t != "start": continue
 		var t0 := Time.get_ticks_msec()
 		var f := failed
@@ -245,7 +245,7 @@ func t_jobs() -> void:
 			else: p.stand(s.x, s.y, s.h, 0.0)
 			run(0.2)
 		ok(Game.story.rep[Story.ODD[kind]] == 1, "standing rises after " + kind)
-		ok(j.done == 1 and Game.money == pay and j.state == "idle", kind + " pays", [j.done, Game.money, pay, j.state])
+		ok(j.done == 1 and Game.money == pay + Game.tally.paid and j.state == "idle", kind + " pays", [j.done, Game.money, pay, j.state])
 		ok(p.mode == PlayerBody.FOOT, "on foot after " + kind)
 		run(7.0)
 		ok(j.state == "ringing", "the phone rings again")
@@ -1952,7 +1952,7 @@ func t_german() -> void:
 	for q: Array in Keys.LIST + Keys.PAD: want[q[1]] = 1
 	for q: String in Keys.MOUSE.values(): want[q] = 1
 	for q: Array in News.STORIES.values() + News.QUIET: want[q[-2]] = 1; want[q[-1]] = 1
-	for q: String in News.FILL: want[q] = 1
+	for q: String in News.FILL + StartMenu.TIPS: want[q] = 1
 	for t: String in Benchmark.SCENES + Benchmark.NAMES.values() + ["THE SCREEN", "PROCESSOR", "GRAPHICS CARD", "NOT KNOWN"]: want[t] = 1
 	for id: String in Feats.LIST: want[Feats.LIST[id].name] = 1; want[Feats.LIST[id].how] = 1
 	for id: String in Feats.CHEATS: want[Feats.CHEATS[id].name] = 1; want[Feats.CHEATS[id].what] = 1
@@ -2200,7 +2200,7 @@ func t_editor() -> void:
 		if q.get("drive", false): Game.player.enter(Game.new_car("car", q.x, q.y, q.h, 0, 0, -77))
 		Game.player.x = q.x; Game.player.y = q.y; Game.player.h = q.h
 		run(0.1)
-	ok(j.state == "idle" and Game.money == had + 300 and Game.story.done.is_empty(), "and paid, without a trace in the story", [j.state, Game.money - had])
+	ok(j.state == "idle" and Game.money == had + 300 + Game.tally.paid and Game.story.done.is_empty(), "and paid, without a trace in the story", [j.state, Game.money - had])
 	ok(Custom.offered().size() == 1, "the phone has it")
 	ok(Custom.parse("[1]").is_empty() and Custom.parse('{"felony_atlas_mission":1}').steps.is_empty(), "no mission at all")
 	var odd := Custom.parse('{"felony_atlas_mission":1,"title":7,"giver":"nobody","reward":1e99,"steps":[{"type":"take_out","n":9000,"guns":["nuke"],"near":["a",null]},{"type":"rm"},4,{"type":"do","what":"x"},{"type":"deliver","fixed":{"x":"a"}},{"type":"choice","options":[]}]}')
@@ -2608,7 +2608,7 @@ func t_choices() -> void:
 	var key := func(code: int) -> InputEventKey: var e := InputEventKey.new(); e.physical_keycode = code as Key; e.pressed = true; return e
 	Keys.bind("use", KEY_G)
 	ok(key.call(KEY_G).is_action("use") and not key.call(KEY_E).is_action("use") and key.call(KEY_ENTER).is_action("use") and key.call(KEY_E).is_action("weather") and Keys.label("use") == "G", "keys change places")
-	ok(Story._key("{use}") == "G", "and texts know")
+	ok(Signs.plain(Story._key("{use}")) == "G", "and texts know")
 	var m: StartMenu = main.menu
 	m.open(); m._go("options"); m._go("keys")
 	m._sel = m._rows.find_custom(func(q: Dictionary) -> bool: return q.label == tr("HORN, TOW ROPE")); m._enter()
@@ -3270,3 +3270,62 @@ func t_impact() -> void:
 	for n in 60: i._process(0.05)
 	ok(i.low == 0.0, "and passes")
 	Settings.values.impact = false; i.landed(Vector3(p.x, p.y, p.h), true, 0.05); ok(i.pace() == 1.0, "switched off"); Settings.values.impact = true; i.clear()
+
+func t_interface() -> void:
+	await fresh()
+	# Letters that are pictures.
+	var a := Signs.pad(JOY_BUTTON_A)
+	ok(a.length() == 1 and Signs.pad(JOY_BUTTON_A) == a and Signs.plain(a) == "0" and Signs.key("use") != a, "one letter each", Signs.plain(a))
+	ok(Grit.text().get_string_size(a, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x > 12.0 and Grit.text().has_char(a.unicode_at(0)), "with a width, also after the shop signs were painted")
+	ok(Signs.kin("PS5 Controller") == "sony" and Signs.kin("Nintendo Switch Pro Controller") == "nintendo" and Signs.kin("Xbox Series") == "xbox", "three kinds of controller")
+	# The wheel: short takes the next, long opens it.
+	var w: Wheel = main.hud.wheel
+	Game.classic.set_enabled(true); Game.weapons.give("smg", 50); Game.weapons.give("shotgun", 8); Game.weapons.current = "pistol"
+	w.press(1, true); w.tick(0.1, true); w.tick(0.05, false)
+	ok(Game.weapons.current == "smg" and not w.open, "a short press", Game.weapons.current)
+	w.press(1, true); w.tick(0.3, true)
+	ok(w.open and w.pace() < 0.2, "a long one opens it")
+	w.pull(Vector2.from_angle(w._slots.find("rocket") * TAU / w._slots.size() - PI / 2.0) * 60.0); ok(w.at == "smg", "what one does not have cannot be taken", w.at)
+	w.tick(0.1, true, Vector2.from_angle(w._slots.find("shotgun") * TAU / w._slots.size() - PI / 2.0)); w.tick(0.1, false)
+	ok(Game.weapons.current == "shotgun" and not w.open and w.pace() == 1.0, "pointing and letting go", Game.weapons.current)
+	# The sum after a job.
+	var j := Game.jobs
+	j.state = "active"; j.job = { "kind": "parcel", "i": 0, "steps": [{}], "title": "x", "who": "phone", "reward": 200 }
+	var t := Game.tally
+	t.update(1.0); Game.classic.stats.shots += 10
+	for i in 7: t._last = -1; t.hit()
+	var before := Game.money
+	ok(t.close(j.job, 200) == 70 and Game.money == before + 70 and t.visible == false and t._left > 0.0, "quick, steady and unhurt", [t.hits, t.secs, t.par, Game.money - before])
+	t.update(1.0); t.wound(20.0); t.secs = 999.0; ok(t.close(j.job, 200) == 0, "or none of it")
+	j.job = {}; j.state = "idle"
+func t_habits() -> void:
+	await fresh()
+	var p := Game.player
+	var h := Game.habits
+	var far := Game.traffic.peds_near(p.x, p.y, 400.0)
+	var q: PedBody = null
+	for o: PedBody in far: if o.state == 0 and o.ride == 0: q = o; break
+	ok(q != null, "someone walks there")
+	if q == null: return
+	var at := Vector2(q.x, q.y)
+	ok(q.stop_for(1.0, Habits.TALKS, 1.0) and q.is_stopped(), "stops for a chat")
+	for i in 8: Game.traffic.step(0.1)
+	ok(Vector2(q.x, q.y).distance_to(at) < 0.01 and absf(angle_difference(q.yaw, 1.0)) < 0.05 and q.aim == Habits.TALKS, "stands and looks there", [q.x - at.x, q.yaw, q.aim])
+	for i in 20: Game.traffic.step(0.1)
+	ok(not q.is_stopped() and q.aim == 0 and Vector2(q.x, q.y).distance_to(at) > 0.3, "and walks on")
+	q.stop_for(9.0, Habits.TALKS, 1.0); Game.traffic.scare(q.x, q.y, 5.0, 8.0)
+	ok(not q.is_stopped() and not q.stop_for(9.0, 5, 0.0), "fright comes first")
+	# A car at speed: they jump, or are among those who freeze.
+	var jumped := 0
+	for o: PedBody in far:
+		if o.ride or not o.state in [0, 4] or not o.is_simulated(): continue
+		var c := Game.new_car("car", o.x - 9.0, o.y, o.h, 0.0, 0xffffff, -9100)
+		for i in 60: Game.traffic.dodge(0.02, c, 14.0, 0.0)
+		jumped += Game.traffic.missed().size()
+		if jumped > 2: break
+	ok(jumped > 0, "some jump out of the way", [jumped])
+	var kinds := {}
+	for o: PedBody in far: kinds[o.errand()] = true
+	ok(kinds.size() > 2, "people are busy with different things", [kinds.keys()])
+	h._heard("crash_3", p.x, p.y, 0.0); h._heard("crash_3", p.x + 1.0, p.y, 0.0)
+	ok(h.scenes.size() == 1, "one accident, one crowd")

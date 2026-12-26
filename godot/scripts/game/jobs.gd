@@ -192,7 +192,7 @@ func announce(new_here := false) -> void:
 	elif not _rung:
 		_rung = true
 		if new_here and Game.story.lesson(): Bus.said.emit([{ "who": "phone", "text": Game.story._fill("Walk with {walk}. The arrow points to a phone booth, and the phone in it is ringing.", {}) }, { "who": "phone", "text": Game.story._fill("Stand next to it and press {use}. Rosa has a few first steps for you. Skip them if you know how this goes.", {}) }], false); return
-		Bus.say("phone", tr("The phone at the booth is ringing. Pick up there (%s).") % (tr("Answer") if Game.touch else Keys.pad(JOY_BUTTON_Y) if Game.pad_active else Keys.label("use")))
+		Bus.say("phone", tr("The phone at the booth is ringing. Pick up there (%s).") % (tr("Answer") if Game.touch else Signs.hint("use", JOY_BUTTON_Y)))
 func update(dt: float) -> void:
 	_t += dt
 	Game.fx.booth.ring(state == "ringing", _t)
@@ -232,6 +232,7 @@ func complete() -> void:
 	Game.money += job.reward
 	done += 1
 	Game.feats.note("job")
+	Game.tally.close(job, job.reward)
 	Bus.banner.emit("Job done", "+" + Game.money_text(job.reward), "good")
 	Game.story.odd_job(job.kind, true)
 	Bus.say(job.who, tr("%s %s is yours.") % [tr(THANKS[job.who]), Game.money_text(job.reward)], true)

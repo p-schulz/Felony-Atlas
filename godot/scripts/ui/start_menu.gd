@@ -21,6 +21,34 @@ const RED := Color("e2583f")
 const PX := 9.0                    # letters, in units
 const SONG := "res://assets/radio/techno"
 ## What cannot be changed; the rest is in Keys.
+const SCENES: Array[String] = ["city", "night", "chase", "rain", "snow", "fire"]
+## Said while it loads.
+const TIPS: Array[String] = [
+	"The police remember the car, not the driver. Cars can be swapped.",
+	"A new jacket helps when they are looking for the old one.",
+	"Out of sight for a while and the heat goes down. Tunnels are out of sight.",
+	"Hold the button for the next weapon and all of them appear.",
+	"A quick job pays more. So does one without a scratch.",
+	"Hydrants put out burning cars. Park well.",
+	"Ambulances and police cars come with work. So do taxis.",
+	"Snow keeps your tracks for a while. Drive something with style.",
+	"Achievements unlock cheats. Cheating has to be earned here.",
+	"Trains keep to their timetable. That is how you know it is not real.",
+	"The longer you rob a till, the more you get. The more you get, the more come.",
+	"Speed cameras can be shot. They photograph that as well.",
+	"Pedestrians film accidents. Be somewhere else.",
+	"Photograph the sights. Someone pays for it.",
+	"The handbrake is for corners.",
+	"A flat roof that stairs lead to may have a helicopter on it.",
+	"The tank is slow. Nobody has ever told it so.",
+	"Safe houses save time. They also save you.",
+	"Every street here exists. You were not there.",
+	"Fire spreads over dry grass. Rain is on your side.",
+	"Pressing the attack while running pushes. Standing still, it punches.",
+	"Bicycles fit where police cars do not.",
+	"The map shows shops, garages and people with work.",
+	"Boats lie at the shore of larger waters. You swim like a filing cabinet.",
+]
 const KEYS := {
 	"KEYBOARD": [["MOUSE", "AIM, FIRE"], ["1 - 0", "CHOOSE WEAPON"], ["WHEEL", "ZOOM"], ["ALT WHEEL", "CAMERA ANGLE"], ["ALT ENTER", "FULL SCREEN"], ["ESC", "THIS MENU"]],
 	"GAMEPAD": [["L STICK", "WALK, STEER"], ["R STICK", "TURN AND TILT THE CAMERA"], ["R STICK", "AIM, SEEN FROM ABOVE"], ["RT", "FIRE, THROTTLE"], ["LT", "AIM AHEAD, BRAKE"], ["START", "THIS MENU"]],
@@ -38,6 +66,7 @@ var _note := ""
 var _note_color := RED
 var _share := 0.0
 var _busy_text := ""
+var _tip_at := 0.0
 var _question := {}                # { text, yes }
 var _half := 300
 var _hills := false
@@ -66,8 +95,12 @@ var _edits: Array[LineEdit] = [_place, _name, _seed, _addr]
 var missions := MissionPages.new(self)
 var _worlds: Array[Dictionary] = []
 var _world := {}                   # the one looked at
-var _picture: ImageTexture
-var _last: ImageTexture            # what the last world looked like
+var _picture: Texture2D
+var _looks := {}                   # id of a world -> its picture
+var _scene: Texture2D              # what one looks at while it loads
+var _where := ""
+var _tip := ""
+var _last: Texture2D            # what the last world looked like
 var _at_once := false              # play a city as soon as it is built, without a world
 var _back := ColorRect.new()
 var _sheet := Control.new()
@@ -103,7 +136,7 @@ func _ready() -> void:
 	add_child(_music)
 	refresh_maps(); refresh_worlds()
 	get_window().files_dropped.connect(func(f: PackedStringArray) -> void: if is_visible_in_tree() and not f.is_empty(): _open_file(f[0]))
-	visibility_changed.connect(func() -> void: if not visible: _leave_edit())
+	visibility_changed.connect(func() -> void: if not visible: _leave_edit(); _scene = null; _where = "")
 	resized.connect(_layout)
 	_layout.call_deferred()
 	_go("main")
@@ -172,7 +205,7 @@ func _build() -> void:
 				r.append_array([_item("NEW WORLD", _new_world, "A CITY, A SEED, AND ALL YOU DO THERE", _maps.is_empty()), _item("TUTORIAL TOWN", _learn, "EVERYTHING ON ONE SQUARE KILOMETRE, WITH ROSA ON THE PHONE", MapPackage.find(TOWN) == ""), _item("MISSIONS", _go.bind("missions"), "WRITE YOUR OWN AND PLAY THEM"), _item("RAGDOLL TEST SITE", func() -> void: sandbox.emit(), "DUMMIES, TOOLS AND NO CONSEQUENCES", MapPackage.find(Sandbox.MAP) == ""), _achievements(), _item("OPTIONS", _go.bind("options")), _item("CONTROLS", _go.bind("keys")), _item("TRAILER", func() -> void: trailer.emit(), "54 SECONDS. ESC ENDS IT", not Showreel.possible()), _item("CREDITS", _go.bind("credits"))])
 				r.append(_item("QUIT", func() -> void: get_tree().quit()))
 		"worlds":
-			for w in _worlds: r.append(_item(w.name, _look.bind(w), tr("%s, DAY %d, %s") % [w.place, w.day, Game.money_text(w.money)]))
+			for w in _worlds: r.append(_item(w.name, _look.bind(w), "")); r[-1].world = w
 			r.append(_item("NEW WORLD", _new_world)); r[-1].color = Grit.GREEN
 			r.append(_return())
 		"world":
@@ -403,7 +436,7 @@ func _key_rows() -> Array[Dictionary]:
 	else:
 		var pad := _device == "GAMEPAD"
 		for q: Array in (Keys.PAD if pad else Keys.LIST):
-			var key := Keys.pad(q[0]) if pad else Keys.label(q[0])
+			var key := Signs.pad(q[0]) if pad else Signs.key(q[0])
 			r.append({ "k": "value", "label": q[1], "value": ("PRESS A BUTTON" if pad else "PRESS A KEY") if is_same(_asked, q[0]) else key.to_upper(), "tip": "ENTER OR CLICK, THEN PRESS WHAT YOU WANT. WHOEVER HAD IT GETS THE OLD ONE", "off": false, "act": _ask_key.bind(q[0]) })
 		r.append(_item("AS IT WAS", func() -> void: Keys.reset(); _build(); _say("DONE", GOLD), "BACK TO THE DEFAULTS"))
 		r.append(_head("ALWAYS"))
@@ -524,10 +557,13 @@ func _resume() -> void: visible = false
 
 # ---------- worlds ----------
 func refresh_worlds() -> void:
-	_worlds = SaveGame.list(); _last = null
-	var img := Image.new()
-	if _worlds and _worlds[0].picture and img.load_png_from_buffer(_worlds[0].picture) == OK: _last = ImageTexture.create_from_image(img)
+	_worlds = SaveGame.list(); _last = null; _looks.clear()
+	if _worlds: _last = _look_of(_worlds[0])
 	_build()
+## What a world looked like when it was left; null if nobody ever was there.
+func _look_of(w: Dictionary) -> Texture2D:
+	if not _looks.has(w.id): _looks[w.id] = SaveGame.picture(w)
+	return _looks[w.id]
 func _new_world() -> void:
 	_name.text = ""; _seed.text = ""
 	_go("create"); _sel = 3
@@ -558,9 +594,7 @@ func _learn() -> void:
 		else: play.emit(m.path)
 func _look(w: Dictionary) -> void:
 	_world = w; _name.text = w.name; _name.placeholder_text = ""
-	_picture = null
-	var img := Image.new()
-	if w.picture and img.load_png_from_buffer(w.picture) == OK: _picture = ImageTexture.create_from_image(img)
+	_picture = _look_of(w)
 	_go("world")
 func _name_done() -> void:
 	if _page != "world" or _name.text.strip_edges() in ["", _world.name]: return
@@ -693,8 +727,13 @@ func _gui_input(e: InputEvent) -> void:
 # ---------- making and loading maps ----------
 func _wait(text: String) -> void:
 	_busy_text = tr(text); _share = 0.0
+	if _page != "load" or _scene == null:
+		if _scene == null: _scene = load("res://assets/loading/%s.webp" % SCENES[randi() % SCENES.size()])
+		_tip = TIPS[randi() % TIPS.size()]; _tip_at = _t
 	_page = "load"; _sel = 0; _scroll = 0.0; _note = ""
 	_build()
+## The world that is about to load: its own picture, if it has one.
+func show_world(w: Dictionary) -> void: _scene = _look_of(w); _where = str(w.name)
 func _get_place() -> void:
 	if maker.busy: return
 	_wait.call_deferred("SEARCHING")
@@ -733,12 +772,13 @@ func refresh_maps() -> void:
 	_maps = MapPackage.list().filter(func(m: Dictionary) -> bool: return m.id != Sandbox.MAP)
 	_build()
 func progress(text: String, share: float) -> void:
+	if _where == "" and share > 0.0: _where = str(Game.world.package.manifest.title) if Game.world and Game.world.package else ""
 	if _page != "load": _wait(text)
 	_busy_text = tr(text); _share = share
 	_sheet.queue_redraw()
-func failed(text: String) -> void: refresh_worlds(); _root(); _say(text)
+func failed(text: String) -> void: _scene = null; _where = ""; refresh_worlds(); _root(); _say(text)
 ## Back at the title: no city is running.
-func title() -> void: refresh_worlds(); _root(); visible = true
+func title() -> void: _scene = null; _where = ""; refresh_worlds(); _root(); visible = true
 
 # ---------- drawing ----------
 ## Height of a row: for a finger about 40 interface units (7 mm on a phone), on the first page
@@ -748,6 +788,7 @@ func _rh() -> float:
 	var want := clampf(floorf(40.0 / _u), 20.0, 40.0)
 	return clampf((_h - 92.0) / maxi(1, _rows.size()) - 2.0, 14.0, want) if _page == "main" else want
 func _tall(q: Dictionary) -> float:
+	if q.has("world"): return maxf(36.0, _rh())
 	match q.k:
 		"field": return maxf(28.0, _rh() + 10.0)
 		"head": return 22.0
@@ -782,7 +823,8 @@ func _place_rows() -> void:
 	elif _page == "look":          # low, so that the game shows above it
 		var w := minf(_w - 24.0, 320.0)
 		_view = Rect2((_w - w) / 2 + 6.0, maxf(36.0, _h - 40.0 - tall), w - 12.0, minf(tall, _h - 76.0))
-	elif _page in ["ask", "load"]: _view = Rect2(_w / 2 - 110, _h / 2 + 12.0, 220, tall)
+	elif _page == "load": _view = Rect2(_w - _margin() - 110.0, _h - 26.0 - tall, 110.0, tall)
+	elif _page == "ask": _view = Rect2(_w / 2 - 110, _h / 2 + 12.0, 220, tall)
 	else:
 		var w := minf(_w - 24.0, 380.0)
 		_view = Rect2((_w - w) / 2 + 6.0, 36.0, w - 12.0, _h - 76.0)
@@ -846,16 +888,10 @@ func _field_box(r: Rect2) -> void:
 func _draw_sheet() -> void:
 	_sheet.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE * _u)
 	if _page == "main": _draw_front()
-	elif _page in ["ask", "load"]:
+	elif _page == "ask":
 		_panel(Rect2(_w / 2 - 128, _h / 2 - 36, 256, 60.0 + _view.size.y), 0.92)
-		if _page == "ask": _tx(Vector2(_w / 2, _h / 2 - 16), _question.text, INK, 1.5, 0.5, Grit.head())
-		else:
-			_tx(Vector2(_w / 2, _h / 2 - 24), _cut(_busy_text.to_upper(), 232), INK, 1.0, 0.5)
-			var bar := Rect2(_w / 2 - 105, _h / 2 - 5, 210, 5)
-			_sheet.draw_rect(bar, Color(1, 1, 1, 0.1))
-			# It fills up, or runs to and fro while nobody knows how long it takes.
-			if _share > 0.0: _box(bar.position.x, bar.position.y, bar.size.x * _share, 5, GOLD)
-			else: _box(bar.position.x + 85.0 * (1.0 + sin(_t * 2.5)), bar.position.y, 40, 5, GOLD)
+		_tx(Vector2(_w / 2, _h / 2 - 16), _question.text, INK, 1.5, 0.5, Grit.head())
+	elif _page == "load": _draw_load()
 	else: _draw_panel()
 	for i in _rows.size():
 		var y := _tops[i] - _scroll
@@ -878,6 +914,30 @@ func _draw_sheet() -> void:
 	if lines and not front: _box(0, _h - 34, _w + 1, 35, Color(0, 0, 0, 0.6))
 	for i in mini(2, lines.size()): _tx(Vector2(_margin() if front else _w / 2, _h - 31 + i * 11 + (5 if lines.size() == 1 else 0)), lines[i], _note_color if _note else Color(INK, 0.85), 0.9, 0.0 if front else 0.5)
 	if front and not Game.running: _tx(Vector2(_w - 8, _h - 11 if not _upright() else _h - 10), "© OPENSTREETMAP CONTRIBUTORS", Color(DIM, 0.8), 0.62, 1.0)
+## While it loads: a picture that drifts, where it goes, something worth knowing, and how far it is.
+func _draw_load() -> void:
+	var m := _margin()
+	if _scene:
+		var s := _scene.get_size()
+		var k := maxf(_w / s.x, _h / s.y) * 1.08
+		var room := s * k - Vector2(_w, _h)
+		_sheet.draw_texture_rect(_scene, Rect2(-room * Vector2(0.5 + 0.5 * sin(_t * 0.09), 0.5), s * k), false, Color(0.92, 0.9, 0.88))
+	else: _box(0, 0, _w + 1, _h + 1, Grit.SOOT)
+	var top := _h - 118.0
+	_sheet.draw_polygon([Vector2(0, top - 40.0), Vector2(_w + 1, top - 40.0), Vector2(_w + 1, _h + 1), Vector2(0, _h + 1)], [Color(0, 0, 0, 0), Color(0, 0, 0, 0), Color(0, 0, 0, 0.92), Color(0, 0, 0, 0.92)])
+	if _where:
+		var long := Grit.wide(Grit.head(), _where.to_upper(), PX * 4.0)
+		_tx(Vector2(m, top + 12.0), _where, INK, 4.0 * minf(1.0, (_w - 2.0 * m) / long), 0.0, Grit.head())
+		Grit.stroke(_sheet, Rect2(m, top + 35.0, minf(130.0, long), 2.4), FIRE, 5)
+	if _t - _tip_at > 9.0: _tip_at = _t; _tip = TIPS[(TIPS.find(_tip) + 1 + randi() % (TIPS.size() - 1)) % TIPS.size()]
+	var lines := _wrap(tr(_tip), minf(_w - 2.0 * m, 330.0))
+	for i in mini(3, lines.size()): _tx(Vector2(m, top + 46.0 + i * 11.0), lines[i], Color(INK, 0.9 * clampf((_t - _tip_at) * 3.0, 0.0, 1.0)), 0.95)
+	_tx(Vector2(m, _h - 32.0), _cut(_busy_text.to_upper(), _w - 2.0 * m - (120.0 if _rows else 0.0)), DIM, 0.8)
+	var bar := Rect2(m, _h - 18.0, _w - 2.0 * m, 3.0)
+	_sheet.draw_rect(bar, Color(1, 1, 1, 0.14))
+	# It fills up, or runs to and fro while nobody knows how long it takes.
+	if _share > 0.0: _box(bar.position.x, bar.position.y, bar.size.x * _share, 3.0, GOLD)
+	else: _box(bar.position.x + (bar.size.x - 50.0) * (0.5 + 0.5 * sin(_t * 2.5)), bar.position.y, 50.0, 3.0, GOLD)
 ## The front page: a shadow for the letters to stand on, the title, and to the right of it a
 ## photograph of the last world or, in a stopped game, how things stand.
 func _draw_front() -> void:
@@ -929,11 +989,20 @@ func _draw_row(q: Dictionary, y: float, on: bool) -> void:
 				var k := clampf((_tall(q) - 1.0) / PX, 1.4, 2.0) if front else 1.5
 				var w := Grit.wide(Grit.head(), q.label.to_upper(), PX * k)
 				if front and w > _view.size.x: k *= _view.size.x / w; w = _view.size.x
-				var x := a if front else _w / 2 - w / 2
+				var x := a if front else b - w - 8.0 if _page == "load" else _w / 2 - w / 2
 				if on: Grit.stroke(_sheet, Rect2(x - 7.0, y + 1.0, w + 16.0, _tall(q) - 2.0), FIRE, _sel * 7)
 				_tx(Vector2(x + (3.0 if on and front else 0.0), ty), q.label, c, k, 0.0, Grit.head())
 			else:
 				if on: _mark(a, y, b - a, _tall(q))
+				if q.has("world"):
+					var tall := _tall(q)
+					var shot := Rect2(a + 6, y + 2.0, (tall - 4.0) * 1.6, tall - 4.0)
+					var tex := _look_of(q.world)
+					_sheet.draw_rect(shot, Color(0, 0, 0, 0.6))
+					if tex: _sheet.draw_texture_rect(tex, shot, false, Color.WHITE if on else Color(0.8, 0.8, 0.8))
+					_tx(Vector2(shot.end.x + 10, y + tall / 2.0 - 11.0), _cut(q.label.to_upper(), b - shot.end.x - 20), c, 1.15)
+					_tx(Vector2(shot.end.x + 10, y + tall / 2.0 + 3.0), _cut((tr("%s, DAY %d, %s") % [q.world.place, q.world.day, Game.money_text(q.world.money)]).to_upper(), (b - shot.end.x - 20) / 0.8), INK if on else DIM, 0.8)
+					return
 				_tx(Vector2(a + 10, ty), _cut(q.label.to_upper(), b - a - 40), c)
 				if q.get("mark", false): _tx(Vector2(b - 4, ty), "✓", GOLD, 1.0, 1.0)
 		"value":

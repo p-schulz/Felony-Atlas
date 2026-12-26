@@ -1304,6 +1304,7 @@ int TrafficSim::scare(double x, double y, double r, double secs) {
 		if (d > r || p->out > 0) continue;
 		p->fear = std::max(p->fear, secs * (1 - 0.5 * d / r));
 		p->fx = x; p->fy = y; n++;
+		if (p->halt) { p->halt = false; p->aim = 0; p->hold = 0; }
 		if (p->seat) {
 			if (p->state == P_SIT || p->state == P_STAND || p->state == P_TO_SEAT) {
 				const int node = p->seat->node;
@@ -1358,7 +1359,15 @@ void TrafficSim::step_peds() {
 		if (rng() < seat_rate(s.kind) * o.ped_density * DT) spawn_idler(s, false);
 	}
 	for (Walker *p : std::vector<Walker *>(peds)) {
-		if (p->hold > 0) { p->hold -= DT; p->px = p->x; p->py = p->y; p->ph = p->h; p->pyaw = p->yaw; continue; }
+		if (p->hold > 0) {
+			p->hold -= DT; p->px = p->x; p->py = p->y; p->ph = p->h; p->pyaw = p->yaw;
+			if (p->halt) {
+				const double turn = std::remainder(p->face - p->yaw, 2 * PI);
+				p->yaw += std::max(-0.5, std::min(0.5, turn));
+				if (p->hold <= 0) { p->halt = false; p->aim = 0; if (p->seat) p->yaw = p->back; }
+			}
+			continue;
+		}
 		if (p->seat) { step_idler(p); continue; }
 		p->age += DT;
 		if (p->age > p->life && p->state == P_WALK) p->out += DT;

@@ -282,6 +282,11 @@ Sorted, because the old list wasn't.
 - **Comic words.** With an off switch.
 - **Blows with weight.** The clock stops for a blink when something lands, the controller shakes, an arc tells you who did it. Low on health, the world loses its colour. So would you.
 - **A sky.** Tilt the camera down and there is one. Clouds, stars, a moon with the right phase, sunsets nobody asked for. From above you still only see roofs.
+- **People with habits.** They phone, smoke, carry shopping, stop to chat. Crash and they film it. Nearly hit them and they jump, then shake a fist. Fair.
+- **Small weather.** Wipers in the rain, elbows out of car windows in summer, breath in the frost. Nobody asked, everybody notices.
+- **A weapon wheel.** Hold the button, time crawls, pick your bad idea in peace. Works with mouse, stick and thumb.
+- **Buttons that look like buttons.** Xbox, PlayStation, Nintendo or keycaps, whatever you are holding.
+- **An invoice after every job.** Time, hits, damage, bonus. Being fast, accurate and unhurt pays. Pick two.
 - **Ink outlines.** Every car, person and bin gets a black line. Pairs well with the comic words. There is a switch if you hate it.
 - **Facades with things on them.** Balconies, sills, shutters, awnings, air conditioners. Somebody left a chair out.
 - **Hydrants.** Drive over one and it does exactly what films promised. It also puts out your car, if you park well.

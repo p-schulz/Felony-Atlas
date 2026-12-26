@@ -554,7 +554,7 @@ func blast(x: float, y: float, h: float, r: float, dmg: float, source: CarBody) 
 var _blow := Vector3.ZERO          # what knocked the player over: from x, y, power
 func hurt_player(n: float, from := Vector2.INF, power := 0.6) -> void:
 	if not on or Game.sandbox.on or frozen() or n <= 0.0 or Game.feats.on("skin") or Game.magic.shield(): return
-	Game.impact.hurt(n, from)
+	Game.impact.hurt(n, from); Game.tally.wound(n)
 	_blow = Vector3(from.x, from.y, power) if from != Vector2.INF else Vector3(Game.player.x - 1.0, Game.player.y, 0.3)
 	var soak := minf(armour, n * 0.7)
 	armour -= soak; n -= soak
@@ -727,7 +727,7 @@ func _update_downed(dt: float) -> void:
 
 # ---------- weapons ----------
 func fire() -> void:
-	if not on or frozen() or cool > 0.0 or Game.player.swim or Game.boarding.active or Game.shutter.busy(): return
+	if not on or frozen() or cool > 0.0 or Game.main and Game.main.hud.wheel.open or Game.player.swim or Game.boarding.active or Game.shutter.busy(): return
 	var p := Game.player
 	if Game.sandbox.on and Game.sandbox.fire(): return
 	if p.mode == PlayerBody.CAR and p.car.type == "tank": _cannon(); return

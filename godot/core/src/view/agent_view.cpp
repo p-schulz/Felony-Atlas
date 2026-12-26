@@ -313,6 +313,15 @@ void AgentView::vehicle(const Body &body, double alpha) {
 			else if (holes) cells[3] += 4.f * float(64 + holes);
 			push(body_pool, whole, coat.c, wear, cells);
 			if (D.half > 0) { if (ajar) inside(v, D, whole, hand ? 1 : -1); continue; }
+			// Warm and dry: the window is down and an elbow rests on it.
+			if (manned && !semantic && !v.police && !v.ambulance && !v.wreck && v.type == VType::Car && air > 21 && rain < 0.05 && !(holes & 2) && (uint32_t(v.id + 5) * 2654435761u >> 11) % 4 == 0) {
+				static const uint32_t TONES[] = { 0xe0b08c, 0xc98f68, 0x8a5a3c, 0xd9a684, 0x5a3a28 };
+				const Rgb skin = hex(TONES[(uint32_t(v.id) * 2246822519u >> 9) % 5]);
+				const float side = -0.90f * (layer == 3 ? 1.02f : 1.f), sill = D.belt + 0.045f, x = D.seat[0] + 0.02f, tap = 0.012f * std::max(0.f, std::sin(float(time) * 9.f + v.id));
+				push(P_BALL, mul(whole, mul(box_at(x + 0.02f, sill + 0.02f, side + 0.09f, 1, 1, 1), box_at(0, 0, 0, 0.10f, 0.10f, 0.30f))), skin.c);
+				push(P_BALL, mul(whole, rot_z(x + 0.16f, sill + 0.005f, side - 0.045f, -0.10f, 0.33f, 0.082f, 0.082f)), skin.c);
+				push(P_BALL, mul(whole, rot_z(x + 0.34f, sill - 0.02f + tap, side - 0.05f, -0.25f, 0.13f, 0.04f, 0.09f)), skin.c);
+			}
 			const float speed = float(std::fabs(m.v)), shake = std::min(1.f, speed / 9);
 			for (int i = 0; i < 6; i++) {
 				if (!(holes >> i & 1)) continue;
@@ -712,12 +721,31 @@ void AgentView::dress(const Person &p, const V3 *at, const V3 *sole, const V3 &f
 		put(P_BAG, hex(0xb8a21e), hp + (sh - hp) * 0.55 - fwd * (0.19 * z), fwd, up, right, 0.14, 0.46, 0.14);
 	}
 	if (p.id >= 0 && !claus && !p.ride && p.state != P_SIT) {
-		const int bag = some(h, 26, 9);
+		const int busy = p.aim || p.act || p.pace > 0.45 ? 0 : errand(p), bag = busy == 3 ? 9 : some(h, 26, 9);
+		// What they are busy with. The hands know it by the way they close (pose_of).
+		if (busy == 3) {
+			static const uint32_t PAPER[] = { 0xb48a5a, 0xe8e6e0, 0x9c2733, 0x2f6b4a, 0x1c1d22, 0xd9b23a, 0xc98a9c, 0x2d4f86 };
+			for (int s = 0; s < 2; s++) if (std::fabs(q.curl[s] - 1.05) < 0.02) {
+				const V3 u_{ 0, 0, 1 }, f = V3{ fwd.x, fwd.y, 0 }.unit(), &hand = s ? hand_r : hand_l;
+				const double w = 0.26 + 0.10 * part(h2, 4 + 5 * s), tall = 0.30 + 0.10 * part(h2, 14 - 5 * s);
+				put(P_BAG, hex(pick(PAPER, some(h2, 3 + 7 * s, 8))), hand - u_ * ((tall * 0.5 + 0.10) * z), f, u_, f.cross(u_), w, tall, 0.12);
+				if (close) for (int j = -1; j < 2; j += 2) ball(hex(0x2a2420), hand - u_ * (0.05 * z) + f * (j * 0.035 * z), (f + u_ * (0.7 * j)).unit(), (u_ - f * (0.7 * j)).unit(), f.cross(u_), 0.012, 0.13, 0.012);
+			}
+		} else if (busy && !umbrella && close) {
+			const V3 a = (hand_r - at[HAND_R]).unit(), r = across(right, a).unit(), f = r.cross(a) * -1;
+			if (busy == 2) {
+				ball(hex(0xf0eee8), hand_r + (a * 0.02 + f * 0.05) * z, f, a, r, 0.085, 0.011, 0.011);
+				ball(hex(0xff5a1c), hand_r + (a * 0.02 + f * 0.095) * z, f, a, r, 0.014, 0.014, 0.014);
+			} else if (busy == 4) {
+				ball(hex(0xeae6dc), hand_r + V3{ 0, 0, 0.02 * z } + f * (0.02 * z), fwd, V3{ 0, 0, 1 }, right, 0.085, 0.15, 0.085);
+				ball(hex(0x4a2f1c), hand_r + V3{ 0, 0, 0.078 * z } + f * (0.02 * z), fwd, V3{ 0, 0, 1 }, right, 0.082, 0.035, 0.082);
+			}
+		}
 		if (bag == 0) put(P_BACKPACK, hex(pick(CAPS, some(h2, 6, 6))), nape, fwd, up, right, 1, 1, 1);
 		else if (bag == 1) { const V3 u_{ 0, 0, 1 }, f = V3{ fwd.x, fwd.y, 0 }.unit(); put(P_BAG, hex(BAGS[(h >> 9) % 4]), hand_l - u_ * (0.17 * z), f, u_, f.cross(u_), 0.28, 0.25, 0.09); }
 	}
 	// A phone in the hand of who looks at one, films or calls.
-	if ((q.curl[1] == 0.65 && !p.aim) || p.aim == 4 || p.aim == 5) { const V3 a = (hand_r - at[HAND_R]).unit(), r = across(right, a).unit(); put(P_BAG, hex(0x101216), hand_r + a * (0.02 * z), r.cross(a) * -1, a, r, 0.012, 0.15, 0.075); }
+	if ((std::fabs(q.curl[1] - 0.65) < 0.01 && !p.aim) || (std::fabs(q.curl[1] - 0.8) < 0.01 && !p.aim && !p.ride) || p.aim == 4 || p.aim == 5) { const V3 a = (hand_r - at[HAND_R]).unit(), r = across(right, a).unit(); put(P_BAG, hex(0x101216), hand_r + a * (0.02 * z), r.cross(a) * -1, a, r, 0.012, 0.15, 0.075); }
 	if (umbrella) {
 		const V3 u_{ 0, 0, 1 }, f = V3{ fwd.x, fwd.y, 0 }.unit(), tip = hand_r + u_ * (0.74 * z) - f * (0.1 * z), d = tip - hand_r, u = d.unit(), r = across(right, u).unit();
 		put(P_UMBRELLA, hex(pick(BROLLY, int(h >> 7))), tip, f, u_, f.cross(u_), 1.12, 0.26, 1.12);
