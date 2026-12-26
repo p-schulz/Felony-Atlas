@@ -909,6 +909,7 @@ calls it off. What follows (crime, engine, the player's car) is settled at the e
 - `PlayerBody._corner()`: the player's vehicle has a budget of grip (`HOLD` times `grip` of `SPECS`, less on wet or snowy roads). What the wheels ask for beyond it widens the curve: about 9 m of radius at 30 km/h, 30 m at 75, 60 m at 115. Before, a car took 6 g.
 - `swing`: braking in a curve (foot or hand, from 22 km/h on, fully from 60) unloads the rear, which comes round, up to about 37 degrees. Steering against it or leaving the brake catches it. Riders of two wheels get a third of it. `SWING` is the one number to turn.
 - Police, rivals and medics still drive by the old rules: their driving knows its speeds.
+- Pictures: `shot.tscn` with `skid=30 secs=1` brakes hard to the left at 30 m/s; `nosky` switches the sky off.
 
 ## Not verified: needs a real machine
 

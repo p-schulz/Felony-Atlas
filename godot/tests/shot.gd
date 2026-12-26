@@ -21,6 +21,7 @@ func _ready() -> void:
 	for k: String in ["view", "objects"]: if a.has(k): Settings.values[k] = int(a[k])
 	if a.has("detail"): Settings.values.detail = a.detail
 	if a.has("noglow"): Settings.values.glow = false
+	if a.has("nosky"): Settings.values.sky = false
 	if a.has("traffic_shadows"): Settings.values.traffic_shadows = true
 	if a.has("noshadow"): Settings.values.shadows = false
 	if a.has("touch"): Settings.touch = true
@@ -384,6 +385,9 @@ func _ready() -> void:
 	# patrol: a police car with its siren on, next to the player.
 	if a.has("patrol"):
 		Game.classic.police_car(Game.player.x + 5.0, Game.player.y + 4.0, Game.player.h, float(a.patrol)).post = true
+	# skid=speed: on the brakes and hard left at that speed, for as long as secs says.
+	if a.has("skid"):
+		p_skid(float(a.skid), float(a.get("yaw", "0"))); keys.down = true; keys.left = true
 	if a.has("heat"): Game.classic.heat = float(a.heat)
 	var step := 0.0
 	var n := int(float(a.get("secs", "3")) * 30)
@@ -580,3 +584,7 @@ func _logo(px: float) -> void:
 	c.material = m; layer.add_child(c)
 	c.draw.connect(func() -> void:
 		c.draw_string(Grit.head(), Vector2(0, size.y / 2.0 + px * 0.34), "FELONY ATLAS", HORIZONTAL_ALIGNMENT_CENTER, size.x, roundi(px), Color.WHITE))
+func p_skid(speed: float, yaw: float) -> void:
+	var p := Game.player
+	p.enter(Game.new_car("car", p.x, p.y, p.h, deg_to_rad(yaw), 0xb3202a, -90))
+	p.vx = speed * cos(p.yaw); p.vy = speed * sin(p.yaw)

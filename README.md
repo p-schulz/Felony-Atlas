@@ -75,6 +75,18 @@ it. The streets, houses, trams and trees are the real ones. It starts in Stuttga
 <b>Somebody else's holiday</b><br>Couple a caravan, drive off, sleep in it. Reversing is left to you.</td>
 </tr>
 <tr>
+<td><img src="docs/images/christmas.jpg" alt="A shopping street at Christmas: fir garlands with bows and stars across it, wrapped lamp posts, snow"><br>
+<b>Christmas, municipal edition</b><br>Garlands, stars, a ten-metre tree on the square. The council clearly had budget left. The tree wins against cars.</td>
+<td><img src="docs/images/roofs.jpg" alt="A red and white radio tower on a flat roof, other masts and hills behind it"><br>
+<b>Reception</b><br>Aerials, dishes and radio towers on the roofs. Still no signal in the subway.</td>
+</tr>
+<tr>
+<td><img src="docs/images/sky.jpg" alt="Evening sky with clouds, stars and a half moon over a square with old brick houses"><br>
+<b>A sky</b><br>Tilt the camera and look up. The moon has the right phase. Somebody checked, nobody asked.</td>
+<td><img src="docs/images/habits.jpg" alt="Pedestrians in winter coats with shopping bags and phones"><br>
+<b>People with things to do</b><br>They phone, shop, smoke and chat. Crash next to them and they film it. For the insurance, surely.</td>
+</tr>
+<tr>
 <td><img src="docs/images/santa.jpg" alt="Pedestrians dressed up as Santa Claus next to the player"><br>
 <b>Santa, repeatedly</b><br>Two pedestrians in a hundred, at Christmas. You know what you have to do. You shouldn't, but you know.</td>
 <td><img src="docs/images/sleigh.jpg" alt="The player flies a red sleigh with four reindeer over the snowy city"><br>
@@ -156,7 +168,7 @@ Sorted, because the old list wasn't.
 
 - **Rain, fog, storm and snow.** Puddles collect, wheels leave ruts, boots leave prints.
 - **Day and night.** With neon, headlights, street lamps, and rush hours at the hours you'd expect.
-- **Seasons for the trees.** Blossom, autumn colours, sticks.
+- **Seasons for the trees.** Blossom, autumn colours, sticks. Firs and pines sit winter out in green, with snow on top.
 - **People dress for it.** Coats, scarves and gloves in January, shorts in July. There is an actual temperature. The city now has better sense than half of its real residents.
 
 #### Getting around
@@ -329,7 +341,7 @@ the phone stops ringing. This is considered realistic.
 | Aim and fire | Mouse | Fire |
 | Jump, handbrake | Space | Jump, Brake |
 | Helicopter up, down | Space, Shift | Up, Down |
-| Choose a weapon | 1 to 0 | Arms |
+| Choose a weapon | 1 to 0, or hold the key for the next one | Arms |
 | Camera: tilt it, turn it with you | T, F | 3D |
 | Camera angle | Page Up / Down, Alt + wheel | Drag on the right |
 | City map | M | Map |

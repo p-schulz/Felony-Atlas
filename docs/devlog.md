@@ -43,6 +43,14 @@ For the technical version there is [progress.md](progress.md).
 34. [Churches](#34-churches)
 35. [The end of the world](#35-the-end-of-the-world)
 36. [Dressed for the weather](#36-dressed-for-the-weather)
+37. [Impact](#37-impact)
+38. [Something to look up at](#38-something-to-look-up-at)
+39. [Habits](#39-habits)
+40. [Interface, again](#40-interface-again)
+41. [Christmas, municipal edition](#41-christmas-municipal-edition)
+42. [Trees in winter](#42-trees-in-winter)
+43. [Reception](#43-reception)
+44. [Corners](#44-corners)
 
 ## 1. The port
 
@@ -598,6 +606,111 @@ Chapter 8 ended with ruts that were painted where cars usually drive. Nobody had
 <td width="33%"><img src="devlog/coats-1.jpg" alt="-8 °C."><br><sub>-8 °C.</sub></td>
 <td width="33%"><img src="devlog/coats-2.jpg" alt="11 °C. Same people."><br><sub>11 °C. Same people.</sub></td>
 <td width="33%"><img src="devlog/coats-3.jpg" alt="30 °C. Still the same people."><br><sub>30 °C. Still the same people.</sub></td>
+</tr></table>
+
+## 37. Impact
+
+*26 December*
+
+**First version:** you shot somebody, and a number went down. You got shot, and your number went down. Accounting.
+
+**Now:** the clock stops for a blink when something lands. The controller shakes, a cross marks the hit, and a red arc shows where the other one came from. A big crash gets a moment of slow motion. When there is not much health left the world loses its colour and the sound goes dull. All of it can be switched off, by people who prefer accounting.
+
+<table><tr>
+<td width="100%"><img src="devlog/impact.jpg" alt="Nearly dead. The arc says it came from the left."><br><sub>Nearly dead. The arc says it came from the left.</sub></td>
+</tr></table>
+
+## 38. Something to look up at
+
+*26 December*
+
+**First version:** a colour. The camera was meant to look down, so nobody painted a ceiling. Then the camera learned to tilt, and there it was, the colour.
+
+**Now:** clouds that follow the weather, stars, a sun with shafts, a moon with the right phase. From straight above none of it is drawn and none of it costs anything. The moon hangs lower than its own light would allow. Otherwise nobody would have seen it.
+
+<table><tr>
+<td width="50%"><img src="devlog/sky-1.jpg" alt="Without. Taken today, with the sky switched off."><br><sub>Without. Taken today, with the sky switched off.</sub></td>
+<td width="50%"><img src="devlog/sky-2.jpg" alt="With. Same evening, same trees."><br><sub>With. Same evening, same trees.</sub></td>
+</tr></table>
+
+## 39. Habits
+
+*26 December*
+
+**First version:** people walked from A to B with empty hands, like people in a simulation.
+
+**Now:** they phone, smoke, carry coffee and shopping, stop to talk, look into windows. Crash and they film it. Miss them by a metre and they jump, and then you get the fist. Cars got wipers for the rain, and elbows in the window for the summer. In the first version of the elbow the window was still up. The elbow did not mind. Somebody else did.
+
+<table><tr>
+<td width="50%"><img src="devlog/habits-1.jpg" alt="Shopping, phone calls, one headache."><br><sub>Shopping, phone calls, one headache.</sub></td>
+<td width="50%"><img src="devlog/habits-2.jpg" alt="27 °C. Windows down, this time."><br><sub>27 °C. Windows down, this time.</sub></td>
+</tr></table>
+
+## 40. Interface, again
+
+*26 December*
+
+**First version:** weapons were on the keys 1 to 0, and hints said "press E" to people holding a controller.
+
+**Now:** hold the button for the next weapon and there is a wheel, while time crawls. The hints show the button that is really in your hand, for Xbox, PlayStation, Nintendo and keyboard. The symbols are letters of a font the game draws for itself at the start. After a job there is an invoice. Loading shows a picture and a tip instead of a bar and silence.
+
+<table><tr>
+<td width="50%"><img src="devlog/wheel.jpg" alt="The wheel. The shotgun is the wrong choice here. There is no right one."><br><sub>The wheel. The shotgun is the wrong choice here. There is no right one.</sub></td>
+<td width="50%"><img src="devlog/keys.jpg" alt="The test sheet for the buttons. Yes, it has an Ü."><br><sub>The test sheet for the buttons. Yes, it has an Ü.</sub></td>
+</tr></table>
+
+## 41. Christmas, municipal edition
+
+*26 December*
+
+**First version:** a switch that made it snow, put bulbs into the trees and sent two Santas in a hundred through the streets. Festive, in the way of a car park.
+
+**Now:** garlands of fir across the streets and alleys, with bows and stars. Wrapped lamp posts, wreaths, lit shop fronts, candles on the café tables, ribbons in the parks. Most larger squares get one tree of ten metres, which is solid. The first version of it vanished whenever a square lay across the border of two tiles. The one after that left its collision behind when Christmas was over, so you could drive into the memory of a tree.
+
+<table><tr>
+<td width="100%"><img src="devlog/xmas-1.jpg" alt="A shopping street. The garlands hang from wall to wall, whatever the walls think."><br><sub>A shopping street. The garlands hang from wall to wall, whatever the walls think.</sub></td>
+</tr></table>
+
+<table><tr>
+<td width="50%"><img src="devlog/xmas-2.jpg" alt="The tree. It has won against every car so far."><br><sub>The tree. It has won against every car so far.</sub></td>
+<td width="50%"><img src="devlog/xmas-3.jpg" alt="Outdoor seating, in December. It's Stuttgart, they pay for the chair."><br><sub>Outdoor seating, in December. It's Stuttgart, they pay for the chair.</sub></td>
+</tr></table>
+
+## 42. Trees in winter
+
+*26 December*
+
+**First version:** it snowed, and the lime trees stood there in full leaf. The bark was one blurred picture, wrapped round the trunk until it met itself.
+
+**Now:** only firs and pines stay green in winter, and they carry snow. The others are bare, down to the twigs. Every kind has its own bark: ridges, plates, the black marks of the birch. For a while the lower twigs came out black, and the outline shader was the suspect. It had an alibi. The shading of the twigs did it.
+
+<table><tr>
+<td width="50%"><img src="devlog/winter-1.jpg" alt="Before: 24 December, light jacket weather for trees."><br><sub>Before: 24 December, light jacket weather for trees.</sub></td>
+<td width="50%"><img src="devlog/winter-2.jpg" alt="Now. Same trees, taken from the same spot."><br><sub>Now. Same trees, taken from the same spot.</sub></td>
+</tr></table>
+
+## 43. Reception
+
+*26 December*
+
+**First version:** roofs. Some air conditioners. Nobody could have phoned anybody, in a game that starts with a ringing phone.
+
+**Now:** television aerials on the ridges, dishes, cell masts on the flat roofs, and here and there a red and white tower with a lamp on top. They are put up while the game runs, so old worlds get them as well. They keep away from the helicopters. The helicopters are flown by you, so that was necessary.
+
+<table><tr>
+<td width="100%"><img src="devlog/masts.jpg" alt="A radio tower. Reception in the subway is still bad."><br><sub>A radio tower. Reception in the subway is still bad.</sub></td>
+</tr></table>
+
+## 44. Corners
+
+*26 December*
+
+**First version:** a car went round a bend at 108 km/h with more than six times its own weight pulling sideways. Fighter pilots wear special trousers for that.
+
+**Now:** tyres have only so much grip to give. At walking-street speed a car turns within 9 metres, at 75 km/h it needs 29, at 115 it needs 62. Brake in the bend and the rear comes round, a little at 43 km/h, by 37 degrees at 115. Steering against it helps. So does not braking in the bend, but nobody has ever listened to that. The police still drive by the old rules. They have a better union.
+
+<table><tr>
+<td width="100%"><img src="devlog/corner.jpg" alt="Full brakes, full lock. The rear has its own plans."><br><sub>Full brakes, full lock. The rear has its own plans.</sub></td>
 </tr></table>
 
 ---
