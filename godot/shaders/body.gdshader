@@ -1,6 +1,7 @@
 // Sculpted vehicles (assets/models/vehicles.glb) with their painted sheets (tools/build-models.py).
 // UV: the place on the sheet, UV2.x: 0 painted, 1 the underside. Per instance: COLOR.rgb the paint,
 // COLOR.a the wear as in vehicle.gdshader; CUSTOM the layer (a quarter more: with a driver), how bright the tail lamps are (1: brakes),
+// (an eighth more: the front windows are down),
 // (16 more: police, ambulance or fire engine in the paint of the country, tools/build-liveries.py),
 // the headlamps (-1: the vehicle is turned round, its front lamps are red), indicator (-1 left, 1 right).
 shader_type spatial;
@@ -21,6 +22,7 @@ varying flat float v_dice;     // who sits in it
 #include "doors.gdshaderinc"
 varying flat int v_door;       // see not_here
 varying flat int v_glass;      // Body::glass: windscreen 1 cracked, 2 gone; 4 rear, 8 left, 16 right gone
+varying flat float v_down;     // 1: the front windows are wound down
 varying vec4 v_face;           // which way this looks on the vehicle; how dented it is
 varying flat vec4 v_dead;      // dents at the four lamps: front left, right, rear right, left
 varying vec3 v_eye;            // the camera as the vehicle sees it
@@ -31,6 +33,7 @@ void vertex() {
 	v_inst = INSTANCE_CUSTOM;
 	int zones, glass;
 	v_door = unpack_damage(v_inst, zones, glass); v_glass = glass;
+	v_down = step(0.3, fract(v_inst.x)); v_inst.x -= 0.125 * v_down;
 	v_wear = vec3(floor(COLOR.a) / 20.0, fract(COLOR.a), UV2.x);
 	v_own = VERTEX;
 	int layer = int(v_inst.x + 0.5) % 16;
@@ -142,6 +145,18 @@ void fragment() {
 		if (v_wear.z > 0.5) { albedo = vec3(0.012); clean = 0.0; lamp = 0.0; pane = 0.0; }
 		// Broken glass: a web round where a head was, or nothing but splinters in the frame.
 		float web = 0.0;
+		if (v_down > 0.5 && pane > 0.01 && abs(v_face.z) > 0.5 && v_wear.x < 1.5 && in_panel(v_own, kind, v_own.z < 0.0 ? 1 : 2)) {
+			// Wound down: nothing between the street and who sits there.
+			if (v_door >= 128) discard;
+			vec3 d = normalize(v_own - v_eye);
+			vec4 c = cabin(v_own, d, kind, true, v_dice);
+			if (c.a < 0.9) {       // past everybody: the far door, and daylight in its window
+				vec3 q = v_own + d * (1.5 / max(abs(d.z), 0.05));
+				float sill = RAKE[kind].x;
+				c.rgb = mix(vec3(0.02), vec3(0.17, 0.19, 0.2), smoothstep(sill, sill + 0.02, q.y) * (1.0 - smoothstep(DOOR[kind].w - 0.1, DOOR[kind].w - 0.07, q.y)) * step(DOOR[kind].x + 0.05, q.x));
+			}
+			albedo = mix(albedo, c.rgb, pane); clean *= 1.0 - pane; pane = 0.0; r = 0.9;
+		}
 		if (v_glass > 0 && pane > 0.01) {
 			bool flank = abs(v_face.z) > 0.6;
 			int state = flank ? ((v_glass >> (v_face.z < 0.0 ? 3 : 4) & 1) * 2) : v_face.x > 0.0 ? v_glass & 3 : (v_glass >> 2 & 1) * 2;

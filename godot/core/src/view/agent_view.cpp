@@ -280,7 +280,10 @@ void AgentView::vehicle(const Body &body, double alpha) {
 			int dents = v.rail ? 0 : v.dents, glass = v.rail ? 0 : v.glass, torn = v.rail || D.half > 0 ? 0 : v.torn;
 			if (v.wreck) { for (int i = 0; i < 16; i += 2) if ((dents >> i & 3) < 2) dents = (dents & ~(3 << i)) | (1 + ((v.id >> (i / 2)) & 1)) << i; glass = 30; }
 			const float lamp_t = v.rail ? 0.f : tail == 0.45f ? 0.5f : tail;
-			float cells[4] = { (v.police ? 5.f : v.ambulance ? 10.f : float(M.layer)) + (duty ? 16.f : 0.f) + (manned && !v.only ? 0.25f : 0.f) + 32.f * (glass & 15),
+			// Warm and dry: the front windows are down and an elbow rests on the driver's. An eighth more tells the shader;
+			// where the left one is broken there is nothing to wind down (and no such precision left in half a float).
+			const bool lean = manned && !v.only && !semantic && !v.police && !v.ambulance && !v.wreck && v.type == VType::Car && air > 21 && rain < 0.05 && !(torn >> 2 & 3) && !(ajar && !hand) && (uint32_t(v.id + 5) * 2654435761u >> 11) % 4 == 0;
+			float cells[4] = { (lean && !(glass & 8) ? 0.125f : 0.f) + (v.police ? 5.f : v.ambulance ? 10.f : float(M.layer)) + (duty ? 16.f : 0.f) + (manned && !v.only ? 0.25f : 0.f) + 32.f * (glass & 15),
 				lamp_t + 2.f * ((dents >> 8 & 255) | (glass >> 4 & 1) << 8), (v.rail && p.sx < 0 ? -1.f : head) + 4.f * (dents & 255), blink };
 			const int layer = v.police ? 5 : v.ambulance ? 10 : M.layer;
 			const Rgb coat = semantic ? sem : hex(v.type == VType::Truck && v.service != 2 ? 0xd0d0d0 : v.color);
@@ -313,11 +316,10 @@ void AgentView::vehicle(const Body &body, double alpha) {
 			else if (holes) cells[3] += 4.f * float(64 + holes);
 			push(body_pool, whole, coat.c, wear, cells);
 			if (D.half > 0) { if (ajar) inside(v, D, whole, hand ? 1 : -1); continue; }
-			// Warm and dry: the window is down and an elbow rests on it.
-			if (manned && !semantic && !v.police && !v.ambulance && !v.wreck && v.type == VType::Car && air > 21 && rain < 0.05 && !(holes & 2) && (uint32_t(v.id + 5) * 2654435761u >> 11) % 4 == 0) {
+			if (lean) {
 				static const uint32_t TONES[] = { 0xe0b08c, 0xc98f68, 0x8a5a3c, 0xd9a684, 0x5a3a28 };
 				const Rgb skin = hex(TONES[(uint32_t(v.id) * 2246822519u >> 9) % 5]);
-				const float side = -0.90f * (layer == 3 ? 1.02f : 1.f), sill = D.belt + 0.045f, x = D.seat[0] + 0.02f, tap = 0.012f * std::max(0.f, std::sin(float(time) * 9.f + v.id));
+				const float side = -0.90f * (layer == 3 ? 1.02f : 1.f), sill = D.belt + 0.045f, x = std::max(D.seat[0] + 0.02f, D.x0 + 0.12f), tap = 0.012f * std::max(0.f, std::sin(float(time) * 9.f + v.id));
 				push(P_BALL, mul(whole, mul(box_at(x + 0.02f, sill + 0.02f, side + 0.09f, 1, 1, 1), box_at(0, 0, 0, 0.10f, 0.10f, 0.30f))), skin.c);
 				push(P_BALL, mul(whole, rot_z(x + 0.16f, sill + 0.005f, side - 0.045f, -0.10f, 0.33f, 0.082f, 0.082f)), skin.c);
 				push(P_BALL, mul(whole, rot_z(x + 0.34f, sill - 0.02f + tap, side - 0.05f, -0.25f, 0.13f, 0.04f, 0.09f)), skin.c);
