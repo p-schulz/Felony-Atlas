@@ -138,7 +138,7 @@ func t_drive() -> void: await _replay("res://tests/player-test-town.json")
 func t_small() -> void:
 	var raw := FileAccess.get_file_as_bytes(ProjectSettings.globalize_path("res://").path_join("../web/osm-files/map.osm.gz")).decompress_dynamic(-1, FileAccess.COMPRESSION_GZIP)
 	var gen: RefCounted = ClassDB.instantiate("OsmGenerator")
-	var place := { "lat": 48.778625000000005, "lon": 9.17824, "half": 500, "country": "de", "name": "stuttgart-straight", "title": "Stuttgart", "smooth": 0.0, "merged_junctions": 0, "more_stairs": 0, "earthworks": 0, "ridged_roofs": 0, "road_tunnels": 0, "joined_buildings": 0, "curbstones": 0, "adverts": 0, "hydrants": 0, "street_objects": 0, "scenery": 0, "works": 0, "road_boards": 0, "guard_rails": 0, "turn_lanes": 0, "highways": 0, "churches": 0, "subways": 0 }
+	var place := { "lat": 48.778625000000005, "lon": 9.17824, "half": 500, "country": "de", "name": "stuttgart-straight", "title": "Stuttgart", "smooth": 0.0, "merged_junctions": 0, "clean_streets": 0, "more_stairs": 0, "earthworks": 0, "ridged_roofs": 0, "road_tunnels": 0, "joined_buildings": 0, "curbstones": 0, "adverts": 0, "hydrants": 0, "street_objects": 0, "scenery": 0, "works": 0, "road_boards": 0, "guard_rails": 0, "turn_lanes": 0, "highways": 0, "churches": 0, "subways": 0 }
 	gen.begin(place, raw, {})
 	while gen.step(): pass
 	var path := MapMaker.DIR + "stuttgart-straight.fmap"
@@ -179,6 +179,24 @@ func t_small() -> void:
 		return [at.size(), stuck]
 	var one: Array = turns.call(1); var four: Array = turns.call(0)
 	ok(one[0] == 1 and four[0] == 4 and one[1] == 0, "four nodes make one crossing", [one, four])
+	# A crossing: the kerb is lowered there, and the footpath reaches the street.
+	el = []
+	var spots: Array = [[-90, 0], [0, 0], [90, 0], [0, -14], [0, 14], [0, -40], [0, 40]]
+	for i in spots.size(): el.append({ "type": "node", "id": i + 1, "lat": 48.137 + spots[i][1] * 8.99337e-6, "lon": 11.575 + spots[i][0] * 1.343588e-5 })
+	el.append({ "type": "way", "id": 100, "nodes": [1, 2, 3], "tags": { "highway": "secondary", "sidewalk": "both", "name": "Test" } })
+	el.append({ "type": "way", "id": 101, "nodes": [4, 2, 5], "tags": { "highway": "footway", "footway": "crossing", "crossing": "zebra" } })
+	for w: Array in [[102, 4, 6], [103, 5, 7]]: el.append({ "type": "way", "id": w[0], "nodes": [w[1], w[2]], "tags": { "highway": "footway", "footway": "sidewalk" } })
+	gen = ClassDB.instantiate("OsmGenerator")
+	gen.begin({ "lat": 48.137, "lon": 11.575, "half": 150, "country": "de", "name": "kerbs", "title": "Kerbs" }, JSON.stringify({ "elements": el }).to_utf8_buffer(), {})
+	while gen.step(): pass
+	path = MapMaker.DIR + "kerbs.fmap"
+	ok(not MapMaker._store(gen.take(), path).has("error"), "a map with a crossing")
+	await main.world.load_map(path)
+	m = main.world.map
+	var kerb := [0.0, 25.0].map(func(x: float) -> float: return m.height(x, 4.0, 5.0, 1.0))
+	ok(kerb[1] > 0.12 and kerb[0] < kerb[1] - 0.02, "the kerb is lowered at a crossing", kerb)
+	ok(m.height(0.0, 9.0, 5.0, 1.0) > 0.05 and m.height(25.0, 9.0, 5.0, 1.0) < 0.02, "paving from the crossing to the footpath", [m.height(0.0, 9.0, 5.0, 1.0), m.height(25.0, 9.0, 5.0, 1.0)])
+	DirAccess.remove_absolute(path)
 	# Waking up in front of a hospital, not in the wall beside the phone.
 	await main.world.load_map("res://maps/stuttgart-small.fmap")
 	main.start({ "seed": 5 }); main.menu.visible = false

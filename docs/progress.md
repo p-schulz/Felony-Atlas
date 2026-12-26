@@ -951,6 +951,21 @@ calls it off. What follows (crime, engine, the player's car) is settled at the e
   follow leave the asphalt a little more often than before (0.2 to 0.4 % of their points instead of 0.1 to 0.2 %).
 - Worlds that exist already keep their old junctions; generate them again to get the new ones. The shipped maps were baked again.
 
+## Where streets, pavements and crossings meet
+
+- Streets, footpaths and crossings are made one by one and knew little of each other. `core/src/gen/pavements.cpp` goes over them once all exist
+  (generator option `clean_streets`, on in the game, off in the comparison with the web edition; `bake-map.mjs --clean 0`):
+  - **Pavements, paths and kerbs end at the asphalt,** with a new kerb along the cut.
+  - **Crossings** are painted on asphalt only. Between two carriageways there is paving to wait on, and the piece from the street to the footpath is paved.
+  - **Kerbs are lowered** at crossings, from about 12 cm to 2 cm over 1.3 m.
+- `network.cpp`: mapped pavements that would lie on a street step aside, by 3 m at most.
+- `generator.cpp`: a change of width takes about five times its size instead of twice (12 m at most, less on short pieces). What is left of a street between two
+  junctions (under 5 m) gets their surface, without lines.
+- **Roundabouts** are round: the ring follows a circle through the mapped nodes. Guessed pavements go all around the outside or not at all, never into the middle
+  or on the islands of the arms. None of the four test cities has one that is tagged as such, so this was checked on made-up ones.
+- **Cost:** 0.2 to 0.6 s for all of the Stuttgart map (1.9 km across), of about 30 s.
+- **Not done:** the ten self-crossing outlines at big interchanges, guide lines across big junctions, fewer tyre marks on them, lowered kerbs at driveways.
+
 ## Not verified: needs a real machine
 
 Everything so far ran in a container without a graphics card. In this order:
