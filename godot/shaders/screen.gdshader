@@ -11,6 +11,9 @@ uniform float veil = 0.03;     // stands in for the widest rings of the original
 uniform float retro = 0.0;     // pixel size, 0 off
 uniform float contrast = 1.0;  // the player's own choice, after the grade
 uniform float saturation = 1.0;
+uniform float rays = 0.0;      // light shafts of a low sun, which is at sun_at in the picture
+uniform vec2 sun_at = vec2(0.5);
+uniform float drain = 0.0;     // low health: the colour goes, red last
 uniform float brightness = 1.0; // lifts the dark more than the light
 const float LEVELS = 14.0;
 
@@ -55,6 +58,21 @@ void fragment() {
 		s = mix(vec3(l), s, 1.0 - 0.14 * d + 0.22 * n);
 		s *= 1.0 - (0.05 * d + 0.42 * n) * smoothstep(0.32, 0.82, distance(uv, vec2(0.5)));
 	}
+	if (rays > 0.01) {
+		// What is bright toward the sun reaches this far, unless a house is in between.
+		vec2 way = (sun_at - uv) / 18.0 * 0.85;
+		float sum = 0.0, w = 1.0, at = fract(sin(dot(px, vec2(12.9898, 78.233))) * 43758.5453);
+		for (int i = 0; i < 18; i++) {
+			vec2 q = uv + way * (float(i) + at);
+			if (q == clamp(q, vec2(0.0), vec2(1.0))) sum += w * smoothstep(0.62, 1.0, dot(textureLod(screen, q, 0.0).rgb, vec3(0.45, 0.45, 0.1)));
+			w *= 0.94;
+		}
+		s += vec3(1.0, 0.72, 0.42) * sum * 0.045 * rays * (1.0 - s);
+	}
 	if (retro < 0.5) s = tone(s);
+	if (drain > 0.0) {
+		float l = dot(s, vec3(0.2126, 0.7152, 0.0722)), red = clamp((s.r - max(s.g, s.b)) * 3.0, 0.0, 1.0);
+		s = mix(s, vec3(l) * vec3(1.03, 0.99, 0.98), drain * 0.85 * (1.0 - 0.6 * red));
+	}
 	COLOR = vec4(clamp(s, 0.0, 1.0), 1.0);
 }

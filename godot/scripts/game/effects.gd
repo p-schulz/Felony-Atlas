@@ -106,6 +106,9 @@ func _pop(x: float, y: float, h: float, size: float) -> void:
 func smoke(x: float, y: float, h: float, size := 1.0, life := 2.5, tint := SOOT, opacity := 0.6, v := Vector3.ZERO) -> void:
 	for i in maxi(1, particles.many(1.4)):
 		particles.add(Particles.SMOKE, Vector3(x, y, h) + _around(0.25 * size), v + _around(0.5) + Vector3(0, 0, 0.5), Vector2(0.5, randf_range(1.5, 2.2)) * size, life * randf_range(0.8, 1.2), _with(tint, opacity * randf_range(0.8, 1.1)), 1.2, randf_range(0.8, 1.5), 1.0)
+## What someone breathes out in the cold, or smokes.
+func breath(x: float, y: float, h: float, v: Vector3, much: float, size: float) -> void:
+	for i in 2: particles.add(Particles.SMOKE, Vector3(x, y, h), v * (0.7 + 0.5 * i), Vector2(0.13, 0.62) * size, randf_range(1.7, 2.4), Color(0.95, 0.97, 1.0, 0.95 * minf(1.0, much)), 1.8, 0.16, 1.5)
 ## A tongue of fire that rises or flies along v (x, y, h per second).
 func flame(x: float, y: float, h: float, size: float, v: Vector3, life: float) -> void:
 	for i in maxi(1, particles.many(2.0)):
@@ -208,6 +211,7 @@ func shell() -> MeshInstance3D:
 ## triangles leave the city's meshes and topple as one piece, slide a little and lie there for two
 ## minutes. Props come loose instead.
 func topple(k: Dictionary) -> void:
+	Game.world.festive.fell(k.x, k.y)
 	if k.kind == "prop":
 		Game.save.poles.append(Vector2(k.x, k.y))
 		loose.take(k)

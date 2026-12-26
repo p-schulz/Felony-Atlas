@@ -59,7 +59,7 @@ func begin() -> void:
 	tuned(); place()
 	Game.player.stand(AT.x, AT.y, _ground(AT, 0.0), PI / 2)
 	Game.main.snap_camera()
-	Bus.said.emit([{ "who": "phone", "text": tr("Welcome to the test site. The people in yellow are paid for this. %s: the next tool. %s: everyone back on their feet.") % [Keys.label("weapon_next"), Keys.label("duty")] },
+	Bus.said.emit([{ "who": "phone", "text": tr("Welcome to the test site. The people in yellow are paid for this. %s: the next tool. %s: everyone back on their feet.") % [Signs.hint("weapon_next", JOY_BUTTON_RIGHT_SHOULDER), Signs.hint("duty", JOY_BUTTON_RIGHT_SHOULDER)] },
 		{ "who": "phone", "text": "Gravity, muscles, joints and slow motion are in the menu." }], true)
 func clear() -> void:
 	if on: PedBody.tune({})

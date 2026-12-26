@@ -95,7 +95,8 @@ public:
 	void add_post(double x, double y, double r) { posts.push_back({ x, y, r }); }
 	void add_barrier(const std::vector<double> &pts, double w, double h);      // h NaN: a wall
 	void finish_objects();
-	void add_late_post(double x, double y, double r) { add_shape(x, y, x, y, r, NAN); }      // after finish_objects()
+	void add_late_post(double x, double y, double r) { late.push_back(shp.size()); add_shape(x, y, x, y, r, NAN); }      // after finish_objects()
+	void drop_late_posts() { for (size_t i : late) shp[i].gone = true; late.clear(); }
 	void add_knock(const Knock &k, double reach);       // finds its shape within `reach`, or makes a soft one
 
 	int idx(double x, double y) const {
@@ -137,6 +138,7 @@ private:
 	std::vector<Post> posts;
 	std::vector<Barrier> bars;
 	std::vector<Shape> shp;
+	std::vector<size_t> late;
 	std::unordered_map<int64_t, std::vector<int>> obs;
 	uint32_t stamp = 0;
 	std::vector<int> found;

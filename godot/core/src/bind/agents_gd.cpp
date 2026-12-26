@@ -113,6 +113,12 @@ int PedBody::step_reel(double dt, const Ref<OsmMap> &map, const TypedArray<CarBo
 	rag.reset();
 	return 1;
 }
+bool PedBody::stop_for(double secs, int aim, double yaw) {
+	if (!sim || rag || sim->ride || sim->fear > 0.3 || sim->out > 0 || sim->leap > 0 || (sim->state != P_WALK && sim->state != P_STAND)) return false;
+	if (!sim->halt) sim->back = sim->yaw;
+	sim->halt = true; sim->hold = secs; sim->aim = aim; sim->face = yaw;
+	return true;
+}
 bool PedBody::rise(const Ref<OsmMap> &map) { return rag && map.is_valid() && rag->rise(sim ? p->yaw : NAN, map->d.grid); }
 bool PedBody::step_limp(double dt, const Ref<OsmMap> &map, const TypedArray<CarBody> &cars) {
 	if (!rag || map.is_null()) return false;
@@ -140,7 +146,7 @@ void PedBody::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("pull", "joint", "to"), &PedBody::pull);
 	ClassDB::bind_method(D_METHOD("bones"), &PedBody::bones);
 	ClassDB::bind_static_method("PedBody", D_METHOD("tune", "options"), &PedBody::tune);
-	OC_BIND(PedBody, INT, ride) OC_BIND(PedBody, INT, act) OC_BIND(PedBody, FLOAT, into)
+	OC_BIND(PedBody, INT, ride) OC_BIND(PedBody, INT, act) OC_BIND(PedBody, FLOAT, leap) OC_BIND(PedBody, FLOAT, into)
 	ClassDB::bind_method(D_METHOD("going"), &PedBody::going);
 	ClassDB::bind_method(D_METHOD("go_limp", "velocity", "push", "height", "feet"), &PedBody::go_limp, DEFVAL(0.0));
 	ClassDB::bind_method(D_METHOD("hit", "push", "height", "feet"), &PedBody::hit, DEFVAL(0.0));
@@ -152,6 +158,9 @@ void PedBody::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("shove", "velocity", "x", "y", "h", "r"), &PedBody::shove);
 	ClassDB::bind_method(D_METHOD("is_limp"), &PedBody::is_limp);
 	ClassDB::bind_method(D_METHOD("is_santa"), &PedBody::is_santa);
+	ClassDB::bind_method(D_METHOD("errand"), &PedBody::get_errand);
+	ClassDB::bind_method(D_METHOD("stop_for", "seconds", "aim", "yaw"), &PedBody::stop_for);
+	ClassDB::bind_method(D_METHOD("is_stopped"), &PedBody::is_stopped);
 	ClassDB::bind_static_method("PedBody", D_METHOD("set_christmas", "on"), &PedBody::set_christmas);
 	OC_BIND(PedBody, INT, aim) OC_BIND(PedBody, FLOAT, pace) OC_BIND(PedBody, FLOAT, course) OC_BIND(PedBody, BOOL, air) OC_BIND(PedBody, INT, move) OC_BIND(PedBody, FLOAT, strike)
 	OC_BIND(PedBody, FLOAT, burnt) OC_BIND(PedBody, INT, id) OC_BIND(PedBody, INT, state) OC_BIND(PedBody, INT, shirt) OC_BIND(PedBody, INT, shirt_hex)

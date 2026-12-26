@@ -63,6 +63,7 @@ func _ready() -> void:
 	_pool("helmet", mesh.call("helmet"), stiff.call(0.25, -1.0))
 	_pool("ball", _sphere(14, 10), part.call(Color.WHITE, 0.75))
 	_pool("bag", loft([[-0.5, 0.42, 0.42, 0.42, 1.0], [-0.42, 0.5, 0.5, 0.5, 0.9], [0.3, 0.48, 0.48, 0.48, 0.2], [0.44, 0.36, 0.42, 0.42, 0.05], [0.5, 0.2, 0.2, 0.3, 0.0]], [0, 0, 0], 1, 2, 0.3), part.call(Color.WHITE, 0.7))
+	if OsmAgentView.pool_names().has("carrier"): _pool("carrier", BoxMesh.new(), part.call(Color.WHITE, 0.85))      # paper bags
 	_pool("umbrella", loft([[-0.5, 0.5, 0.5, 0.5, 1.0], [0.0, 0.4, 0.4, 0.4, 0.6], [0.32, 0.22, 0.22, 0.22, 0.3], [0.5, 0.01, 0.01, 0.01, 0.0]], [0, 0, 0], 1, 2, 0.0), part.call(Color.WHITE, 0.55))
 	_pool("lamp", _sphere(8, 6), lamp, false)
 	_light("beam", quad, "glow_beam", Color(1.0, 0.88, 0.62), 1.1, 0.06, 4)

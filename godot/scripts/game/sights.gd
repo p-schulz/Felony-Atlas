@@ -53,7 +53,7 @@ func update(dt: float) -> void:
 	visible = not Game.world.semantic
 	if p.mode != PlayerBody.FOOT: _near = {}
 	if _near.is_empty(): _told = ""
-	elif _told != _near.id: _told = _near.id; Bus.note.emit("%s · %s" % [_near.name, Lang.t("Enter: photograph") if Game.touch else Lang.t("%s: photograph") % (Keys.pad(JOY_BUTTON_Y) if Game.pad_active else Keys.label("use"))])
+	elif _told != _near.id: _told = _near.id; Bus.note.emit("%s · %s" % [_near.name, Lang.t("Enter: photograph") if Game.touch else Lang.t("%s: photograph") % Signs.hint("use", JOY_BUTTON_Y)])
 ## use() with nothing else at hand.
 func use() -> bool:
 	if _near.is_empty() or Game.player.mode != PlayerBody.FOOT: return false

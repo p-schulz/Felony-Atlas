@@ -59,7 +59,7 @@ var _size := 1.0
 func _init(mats: Materials) -> void:
 	for k: String in FONTS:
 		var f: FontFile = load("res://assets/fonts/signs/%s.woff2" % FONTS[k])
-		f.fallbacks = [ThemeDB.fallback_font]
+		f.fallbacks = [Signs.font(), ThemeDB.fallback_font] as Array[Font]
 		_fonts[k] = f
 	_icons = Materials.texture("shop_icons")
 	_sheet = SubViewport.new()

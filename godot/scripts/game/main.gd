@@ -80,6 +80,7 @@ func _ready() -> void:
 	add_child(Game.blocks)
 	Game.duty = Duty.new()
 	add_child(Game.duty)
+	Game.habits = Habits.new()
 	Game.gifts = Gifts.new()
 	add_child(Game.gifts)
 	Game.stunts = Stunts.new()
@@ -204,6 +205,7 @@ func _fit() -> void:
 	var s := Vector2(get_window().size)
 	var k := minf(s.x, s.y) / 390.0 if Game.touch or Settings.touch else maxf(1.0, s.y / 800.0)
 	get_window().content_scale_factor = clampf(k * Settings.get_value("ui_scale"), 0.75, 5.0)
+	Signs.fit(get_window().content_scale_factor)
 	hud._layout.call_deferred()
 
 ## Into a world that is kept.
@@ -214,6 +216,7 @@ func play_world(id: String) -> void:
 	var file := MapPackage.find(q[0].map)
 	if file == "": menu.failed(tr("The city of this world is missing: %s") % q[0].place); return
 	var first: bool = not q[1].has("player") and Settings.get_value("intro")
+	menu.show_world(q[0])
 	await play(file, { "seed": q[0].seed, "head": q[0], "state": q[1], "film": first })
 	if not Game.running: return
 	Game.save.write()
@@ -277,7 +280,7 @@ func start(options := {}) -> void:
 	Game.fx.clear()
 	Game.sandbox.clear(); Game.sandbox.on = options.get("sandbox", false)
 	coasting.clear(); Game.fading.clear(); Game.helis.clear(); Game.boats.clear(); Game.crossings.clear(); Game.town.clear()
-	if Game.classic: Game.witness.clear(); Game.marks.clear(); Game.blocks.clear(); Game.duty.clear(); Game.gifts.clear()
+	if Game.classic: Game.witness.clear(); Game.marks.clear(); Game.blocks.clear(); Game.duty.clear(); Game.gifts.clear(); Game.habits.clear()
 	Game.indoors.clear(); Game.stunts.clear(); Game.finds.clear(); Game.cameras.clear(); Game.animals.clear(); Game.vans.clear(); Game.sights.clear(); Game.events.clear(); Game.crew.clear(); Game.trailers.clear(); Game.below.clear(); Game.tunnels.clear(); Game.magic.clear()
 	Game.holdup.clear(); Game.holdup = Holdup.new(); Game.trade = Trade.new()
 	if Game.turf: Game.turf.clear()
@@ -304,7 +307,6 @@ func start(options := {}) -> void:
 	world.weather.rng.seed = options.get("seed", randi())
 	world.weather.set_preset("cycle" if s.get_value("xmas") else s.get_value("weather"))
 	world.set_xmas(s.get_value("xmas"))
-	if s.get_value("xmas") and world._tree_lights == null: world._build_tree_lights()
 	world.set_hour(world.preset_hour(s.get_value("time")))
 	Game.blood.visible = s.get_value("blood")
 	view.set_casters(_casters())
@@ -391,7 +393,7 @@ func start(options := {}) -> void:
 	for o: Control in [hud]: o.visible = true
 	touch.set_active(Game.touch)
 	hud._layout()
-	hud.comic.clear()
+	hud.comic.clear(); hud.impact.clear(); hud.tally.clear(); hud.wheel.clear()
 	get_viewport().disable_3d = false
 	Game.running = true
 	if Game.sandbox.on: Game.sandbox.begin()
@@ -464,7 +466,7 @@ func _input(e: InputEvent) -> void:
 		if e.device != InputEvent.DEVICE_ID_EMULATION: pad.active = false
 	if e is InputEventMouseMotion and e.relative != Vector2.ZERO:
 		_mouse = true
-		if e.device != InputEvent.DEVICE_ID_EMULATION and mouse_turns() and not menu.visible:
+		if e.device != InputEvent.DEVICE_ID_EMULATION and mouse_turns() and not menu.visible and not hud.wheel.open:
 			_turn_to = wrapf(_turn_to - e.screen_relative.x * 0.0035, -PI, PI)
 			_cross = clampf(_cross + e.relative.y / maxf(1.0, get_viewport().get_visible_rect().size.y), 0.08, 0.46)
 func _unhandled_input(e: InputEvent) -> void:
@@ -478,7 +480,7 @@ func _unhandled_input(e: InputEvent) -> void:
 				var up: bool = e.button_index == MOUSE_BUTTON_WHEEL_UP
 				if e.alt_pressed: _tip(-0.05 if up else 0.05)
 				else: _zoom(1.0 / 1.1 if up else 1.1)
-			MOUSE_BUTTON_LEFT: if aim_on(): _aim_firing = true
+			MOUSE_BUTTON_LEFT: if aim_on() and not hud.wheel.open: _aim_firing = true
 			_: _by_key(e)
 	elif e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT: _aim_firing = false
 	elif e is InputEventMagnifyGesture: _zoom(1.0 / e.factor)
@@ -584,13 +586,17 @@ func _action(a: String) -> void:
 			var by := 1 if a == "weapon_next" else -1
 			if Game.story.asking: Game.story.move(by)
 			elif Game.sandbox.on: Game.sandbox.next(by)
-			elif Game.classic.on: Game.weapons.next(by)
+			elif Game.classic.on: hud.wheel.press(by, _arms_held())
 		"shadows", "retro", "blood", "glow", "sound": _toggle(a)
 		"trees": world.set_trees_visible(not world.trees_visible())
 		"zoom_in": _zoom(1.0 / 1.2)
 		"zoom_out": _zoom(1.2)
 		"skip": hud.dialog.skip()
 		"menu": _escape()
+## Whether the button for the next weapon is still down, wherever it is.
+func _arms_held() -> bool:
+	if Input.is_action_pressed("weapon_next") or touch.holds("weapon_next"): return true
+	return pad.active and Game.player.mode == PlayerBody.FOOT and (pad.down(JOY_BUTTON_LEFT_SHOULDER) or pad.down(JOY_BUTTON_RIGHT_SHOULDER))
 ## F4, once to begin and once to end.
 func record_profile() -> void:
 	var path := Prof.record()
@@ -611,6 +617,7 @@ func _setting_changed(key: String) -> void:
 		"retro": world.retro = v; world.apply_lighting(); _apply_screen()
 		"glow": world.glow = v; world.apply_lighting(); _apply_screen()
 		"mirrors": world.mirrors = v; world._key = ""; world.apply_lighting()
+		"sky": world._key = ""; world.apply_lighting()
 		"contact": world.contact = v; world._key = ""; world.apply_lighting()
 		"style": world.grit = v == "gritty"; world.apply_lighting(); _apply_screen()
 		"minimap": hud._layout()
@@ -630,15 +637,27 @@ func _setting_changed(key: String) -> void:
 		"size": Game.resize(v / 100.0); view.view.set_size(Game.size)
 		"lighting": world.set_lights(v)
 		"textures": world.mats.set_detail(); view.set_detail()
-		"leaves": if world.plants: world.plants.set_season(world.doy); world.outskirts.set_season(world.doy)
+		"leaves": world._key = ""
 		"traffic_radius":
 			if Game.traffic and v == 0: Game.traffic.set_focus(0, 0, 0, 0); Game.traffic.reseed()
 			Bus.note.emit(tr("Traffic simulated %d m around you") % v if v else "Traffic simulated on the whole map")
+## Light shafts from a low sun, while it is in the picture or just outside.
+func _rays() -> void:
+	var s := world.sky
+	var k := 0.0
+	if s and s.visible and s.low_sun > 0.02 and world.glow and not world.retro and s.sun.dot(-camera.global_basis.z) > 0.3:
+		var at := camera.unproject_position(camera.global_position + s.sun * 1000.0) / get_viewport().get_visible_rect().size
+		k = s.low_sun * (1.0 - smoothstep(0.55, 1.1, at.distance_to(Vector2(0.5, 0.5))))
+		(screen.material as ShaderMaterial).set_shader_parameter("sun_at", at)
+	if k != _shine: _shine = k; (screen.material as ShaderMaterial).set_shader_parameter("rays", k)
+var _shine := 0.0
 func _casters() -> int: return (2 if Settings.get_value("traffic_shadows") else 1) if Settings.get_value("shadows") else 0
+var _drained := 0.0                # of colour, at low health
 func _apply_screen() -> void:
 	var m: ShaderMaterial = screen.material
-	screen.visible = not world.semantic and (world.glow or world.retro or Settings.get_value("contrast") != 100 or Settings.get_value("brightness") != 100 or Settings.get_value("saturation") != 100)
+	screen.visible = not world.semantic and (world.glow or world.retro or Settings.get_value("contrast") != 100 or Settings.get_value("brightness") != 100 or Settings.get_value("saturation") != 100 or _drained > 0.0)
 	for k: String in ["brightness", "contrast", "saturation"]: m.set_shader_parameter(k, Settings.get_value(k) / 100.0)
+	m.set_shader_parameter("drain", _drained)
 	m.set_shader_parameter("night", world.night)
 	m.set_shader_parameter("veil", 0.08 if world.compat else 0.05)
 	m.set_shader_parameter("grade", 1.0 if world.glow else 0.0)
@@ -911,12 +930,18 @@ func _process(delta: float) -> void:
 		film.tick(minf(0.1, delta))
 		if Cinema.on: advance(minf(0.1, delta) * film.pace, film.keys); Prof.finish(); return
 	var t0 := Time.get_ticks_usec()
-	advance(minf(0.1, delta) * Game.classic.pace(), null)
+	hud.wheel.tick(delta, _arms_held(), pad.right() if pad.active else Vector2.ZERO)
+	if hud.wheel.open: hud.wheel.pull(touch.pulled); _aim_firing = false
+	touch.pulled = Vector2.ZERO
+	advance(minf(0.1, delta) * Game.classic.pace() * hud.impact.pace() * hud.wheel.pace(), null)
 	frame_ms = (Time.get_ticks_usec() - t0) / 1000.0
 	Prof.finish()
 	# The world saves itself: now and then, and when something was achieved.
 	_save_in -= delta
-	if _save_in <= 0.0 or Game.save.due: _save_in = SAVE_EVERY; Game.save.write(); Game.feats.store_later()
+	if _save_in <= 0.0 or Game.save.due:
+		_save_in = SAVE_EVERY
+		if Game.save.head and not Game.save.head.get("picture"): Game.save.take_picture(get_viewport())
+		Game.save.write(); Game.feats.store_later()
 
 ## One frame of the game. input: null reads the devices (tests pass their own).
 func advance(dt: float, input: Intent) -> void:
@@ -970,6 +995,8 @@ func advance(dt: float, input: Intent) -> void:
 				p.vx *= 0.85; p.vy *= 0.85
 			else: k.nudge(q, Vector2(p.vx, p.vy)); p.vx *= 0.4; p.vy *= 0.4; p.bump = 0.0
 	Game.tumble.scooters()
+	Game.habits.update(dt)
+	Game.tally.update(dt)
 	Prof.mark("traffic")
 	Game.helis.update(dt)
 	Game.boats.update(dt)
@@ -1116,8 +1143,10 @@ func follow_player(dt: float) -> void:
 	else: camera.look_at_from_position(at + Vector3(0, cam_h, 0.01), at, Vector3.FORWARD)
 	if world.plants: world.plants.show_player(World.to_godot(p.x, p.y, p.h + 0.8), true)
 	if world.fronts: world.fronts.show_player(World.to_godot(p.x, p.y, p.h + 0.8), true, cam_h * 0.97 if tilt and Game.map.height(camera.position.x, -camera.position.z, 1e4) > camera.position.y else 0.0)
+	if hud.impact.low != _drained: _drained = hud.impact.low; _apply_screen()
 	var j := hud.comic.shake * cam_h / 40.0 if Settings.get_value("shake") else 0.0
 	if j > 0.0: camera.position += Vector3(sin(Time.get_ticks_msec() * 0.071), 0.0, cos(Time.get_ticks_msec() * 0.053)) * j
+	_rays()
 	world.focus = at
 	world.view_height = cam_h
 	# Traffic and people are drawn only around the view, with a margin for their shadows.
@@ -1147,6 +1176,7 @@ func _turn_camera(dt: float) -> void:
 	var p := Game.player
 	var on := tilt and follow
 	# By hand: the right stick, a finger on the right half of the screen, or the keys.
+	if hud.wheel.open: pad.look = 0.0; pad.tip = 0.0
 	var by := -(pad.look * 2.8 * dt if pad.active else 0.0) - touch.turned.x * 0.006
 	_tip((-pad.tip * 1.1 * dt if pad.active else 0.0) + touch.turned.y * 0.004 + (float(Input.is_action_pressed("tip_down")) - float(Input.is_action_pressed("tip_up"))) * 0.8 * dt if not menu.visible else 0.0)
 	touch.turned = Vector2.ZERO

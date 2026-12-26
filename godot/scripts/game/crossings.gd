@@ -88,8 +88,8 @@ func _try(g: Dictionary) -> void:
 			if c.distance_to_point(q.x, q.y) > 0.05: continue
 			g.broken = REPAIR; g.arm.visible = false
 			var m: Vector2 = g.at + g.u * g.len * 0.5
-			var id: int = Game.loose.put_box(Vector3(m.x, m.y, g.h + 0.9), g.u.angle(), Vector3(g.len, 0.12, 0.12), 12.0)
-			Game.loose.sim.hit(id, Vector3(q.x, q.y, g.h + 1.0), Vector3(cos(c.yaw), sin(c.yaw), 0.25) * v * 1.2, 40.0)
+			var id: int = Game.fx.loose.put_box(Vector3(m.x, m.y, g.h + 0.9), g.u.angle(), Vector3(g.len, 0.12, 0.12), 12.0)
+			Game.fx.loose.sim.hit(id, Vector3(q.x, q.y, g.h + 1.0), Vector3(cos(c.yaw), sin(c.yaw), 0.25) * v * 1.2, 40.0)
 			Game.sound.play("hit_metal", q.x, q.y, g.h + 1.0, -2.0)
 			if c == Game.player.car: Game.feats.note("barrier")
 			return

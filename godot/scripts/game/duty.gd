@@ -8,6 +8,8 @@ const NAMES := { "taxi": "Taxi", "medic": "Ambulance", "police": "Vigilante", "f
 const COLOR := { "taxi": 0xffd23a, "medic": 0x3aff8a, "police": 0x5a9bff, "fire": 0xff6a3a }
 const STOP := 7.5                  # m to the kerb
 const LEFT := 15.0                 # s out of the vehicle
+const BONUS := 15.0                # s for every wanted driver stopped, every patient delivered
+const SPARE := 90.0                # s of it at most
 const HOSE := 24.0                 # m
 const FARES: Array[String] = ["Good evening. Or whatever it is.", "Take the direct way. I know the direct way.", "I'm late. That is not your fault yet.", "Drive as if my mother were in here.", "No talking, please. The last one talked.", "Is that blood on the seat? Never mind.", "They built this street for my grandfather. He walked."]
 const PAID: Array[String] = ["Keep the rest.", "Alive. That was not a given.", "I'll recommend you. To my enemies.", "Here. And here is something for your nerves. For mine, actually."]
@@ -23,6 +25,7 @@ var fires: Array[Dictionary] = []  # { x, y, h, left }
 var _t := 0.0
 var _limit := 0.0
 var _off := 0.0
+var _spare := 0.0                  # s won so far, on top of every limit until they are used up
 var _calm := 1.0                   # of a passenger
 var _stop := 0.0
 var _jet := 0.0
@@ -118,7 +121,7 @@ func toggle() -> void:
 	if Game.jobs.state == "active" and not Game.story.wants("work"): Bus.note.emit("One job at a time."); return
 	if Game.classic.level() > 0: Bus.note.emit("Not with the police behind you."); return
 	Game.story.lend()
-	kind = what; car = p.car; streak = 0; _off = 0.0
+	kind = what; car = p.car; streak = 0; _off = 0.0; _spare = 0.0
 	if not _next(): kind = ""; car = null; Bus.note.emit("Nothing to do right now."); return
 	Bus.banner.emit(tr(NAMES[kind]), tr({ "taxi": "Pick them up, bring them there, spare the lamp posts", "medic": "To the hospital before it is too late", "police": "Stop the wanted driver", "fire": "Fire button: water" }[kind]), "")
 ## The next one. False: there is no place for it.
@@ -131,6 +134,7 @@ func _next() -> bool:
 		"police": ok = _wanted()
 		"fire": ok = _blaze()
 	if not ok: return false
+	_limit += _spare
 	Game.jobs.state = "active"
 	Game.jobs.job = { "kind": "duty", "title": NAMES[kind], "who": "dispatch", "steps": [], "i": 0, "time": 0.0, "limit": _limit, "reward": 0 }
 	return true
@@ -144,10 +148,16 @@ func _paid(n: int, text: String) -> void:
 	best[kind] = maxi(best.get(kind, 0), streak)
 	Game.money += n
 	Game.feats.note("taxi" if kind == "taxi" else "service")
-	Bus.banner.emit("+" + Game.money_text(n), text + " · " + tr("%d in a row") % streak, "good")
+	var won := ""
+	if kind in ["police", "medic"]:
+		_spare = minf(SPARE, _saved() + BONUS)
+		won = " · " + tr("+%d s") % roundi(BONUS)
+	Bus.banner.emit("+" + Game.money_text(n), text + " · " + tr("%d in a row") % streak + won, "good")
 	Game.sound.ui("good", -6.0)
 	Game.save.due = true
 	if not _next(): Game.jobs._end(); clear()
+## What is left of the seconds won: the regular time goes first.
+func _saved() -> float: return clampf(_limit - _t, 0.0, _spare)
 func _miles(ax: float, ay: float, bx: float, by: float) -> float:
 	var l := 0.0
 	var way := Game.map.street_route(ax, ay, bx, by)
@@ -188,9 +198,10 @@ func _on_board() -> void:
 		goal = l if l else p
 	else: goal = _kerb(180.0, 650.0)
 	if goal.is_empty(): Game.jobs.fail(tr("End of shift.")); return
+	_spare = _saved()
 	phase = "bring"; _t = 0.0
 	goal.way = _miles(from.x, from.y, goal.x, goal.y)
-	_limit = goal.way / (8.5 if kind == "taxi" else 9.5) + 22.0
+	_limit = goal.way / (8.5 if kind == "taxi" else 9.5) + 22.0 + _spare
 	Game.jobs.job.limit = _limit
 	if kind == "taxi": Bus.said.emit([{ "who": "fare", "text": FARES[randi() % FARES.size()] }, { "who": "fare", "text": tr("To %s, please.") % Game.jobs.place_name(goal.x, goal.y) }], true)
 	else: Bus.say("fare", "It only hurts when we stop.")

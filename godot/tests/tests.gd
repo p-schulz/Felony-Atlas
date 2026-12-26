@@ -28,7 +28,7 @@ func _ready() -> void:
 	main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	main.set_process(false)
-	for t: String in ["live"] if only == "live" else ["packages", "textures", "daylight", "weather", "drive", "small", "bench", "start", "enter", "jobs", "combat", "medics", "bumps", "reel", "sandbox", "town", "sites", "police", "search", "duty", "beat", "stream", "finds", "tank", "heli", "water", "poles", "props", "bikes", "places", "trade", "rules", "rails", "news", "money", "extras", "streets", "power", "load", "below", "indoors", "tunnels", "santa", "gifts", "race", "feats", "plants", "fire", "fronts", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "editor", "traffic", "input", "look", "choices", "signs", "works", "size", "ui", "film", "worlds", "sound", "maker", "boarding", "damage", "churches", "tracks", "outskirts", "clothes"]:
+	for t: String in ["live"] if only == "live" else ["packages", "textures", "daylight", "weather", "drive", "small", "bench", "start", "enter", "jobs", "combat", "medics", "bumps", "corners", "reel", "sandbox", "town", "sites", "police", "search", "duty", "beat", "stream", "finds", "tank", "heli", "water", "poles", "props", "bikes", "places", "trade", "rules", "rails", "news", "money", "extras", "streets", "power", "load", "below", "indoors", "tunnels", "santa", "festive", "gifts", "race", "feats", "plants", "fire", "fronts", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "editor", "traffic", "input", "look", "choices", "signs", "works", "size", "ui", "film", "worlds", "sound", "maker", "boarding", "damage", "churches", "tracks", "outskirts", "clothes", "impact", "habits", "interface"]:
 		if only and t not in only.split(",") and t != "start": continue
 		var t0 := Time.get_ticks_msec()
 		var f := failed
@@ -245,7 +245,7 @@ func t_jobs() -> void:
 			else: p.stand(s.x, s.y, s.h, 0.0)
 			run(0.2)
 		ok(Game.story.rep[Story.ODD[kind]] == 1, "standing rises after " + kind)
-		ok(j.done == 1 and Game.money == pay and j.state == "idle", kind + " pays", [j.done, Game.money, pay, j.state])
+		ok(j.done == 1 and Game.money == pay + Game.tally.paid and j.state == "idle", kind + " pays", [j.done, Game.money, pay, j.state])
 		ok(p.mode == PlayerBody.FOOT, "on foot after " + kind)
 		run(7.0)
 		ok(j.state == "ringing", "the phone rings again")
@@ -639,6 +639,8 @@ func t_duty() -> void:
 				if d.fires: k.aim = Vector2(d.fires[0].x, d.fires[0].y)
 				run(0.5, Intent.parked(), func() -> bool: d.hose(); return d.streak == 1)
 			k.aim = Vector2.INF
+		if what in ["medic", "police"]: ok(d._spare == Duty.BONUS and d.on() and d._limit > d._spare + 20.0 and Game.jobs.job.limit == d._limit, "seconds won: " + what, [d._spare, d._limit])
+		else: ok(d._spare == 0.0, "none won: " + what)
 		ok(d.streak == 1 and Game.money > had, "paid: " + what, [d.streak, Game.money - had, k.heat, d.fires, pt(p), d._jet])
 		if d.on(): d.toggle()
 		ok(not d.on() and Game.jobs.state == "idle", "off duty: " + what)
@@ -920,6 +922,43 @@ func t_props() -> void:
 	ok(lost.is_empty() and Game.map.props().is_empty(), "found again by its place", [lost.size(), lost.slice(0, 3)])
 	await main.world.load_map("res://maps/test-town.fmap")
 ## Motorcycles, bicycles, e-scooters: riding, falling off, and being run over by one.
+## The faster, the wider the curve; brakes in one bring the rear round, and the wheel catches it.
+func t_corners() -> void:
+	await fresh()
+	Game.world.weather.cover = 0.0
+	var p := Game.player
+	var at := Vector2.INF
+	for q in Game.jobs.lanes():
+		if at == Vector2.INF and range(8).all(func(i: int) -> bool: return not Game.map.car_blocked(q.x, q.y, i * PI / 8.0, 7.0, 3.0, q.h, 2.0)): at = Vector2(q.x, q.y); p.stand(q.x, q.y, 0.0, 0.0)
+	# How far it turns, how wide it slides, how tight the way it takes, how fast it still is.
+	var curve := func(speed: float, how: String, secs: float, type := "car") -> Array:
+		if p.car: p.exit(true)
+		p.stand(at.x, at.y, 0.0, 0.0); p.enter(Game.new_car(type, at.x, at.y, p.h, 0.0, 0xffffff, -79))
+		p.vx = speed; p.vy = 0.0; p.wet = 0.0
+		var k := Intent.new()
+		var got := [0.0, 0.0, 0.0, 0.0]
+		var bent := 0.0
+		var path := 0.0
+		for i in int(secs * 50.0):
+			var catch_it: bool = how == "catch" and i > 40
+			k.down = how in ["brake", "straight"] or how == "catch" and not catch_it; k.up = how == "gas"
+			k.left = how != "straight" and not catch_it; k.right = catch_it and p.swing > 0.03
+			p.x = at.x; p.y = at.y      # as on an endless square
+			var was := Vector2(p.vx, p.vy)
+			var yaw := p.yaw
+			p._drive(0.02, k, [] as Array[CarBody])
+			var now := Vector2(p.vx, p.vy)
+			got[0] += wrapf(p.yaw - yaw, -PI, PI); bent += absf(was.angle_to(now)); path += now.length() * 0.02
+			if now.length() > 2.0: got[1] = maxf(got[1], absf(wrapf(p.yaw - now.angle(), -PI, PI)))
+			if i == int(secs * 50.0) - 1: got[2] = path / maxf(bent, 1e-3); got[3] = now.length()
+		return got
+	ok(at != Vector2.INF, "room", at)
+	var wide := [6.0, 12.0, 20.0, 32.0].map(func(v: float) -> float: return curve.call(v, "gas", 1.6)[2])
+	ok(wide[0] < 11.0 and wide[1] > wide[0] * 1.4 and wide[2] > wide[1] * 1.5 and wide[3] > wide[2] * 1.6, "the faster, the wider", wide)
+	var out := [curve.call(12.0, "brake", 1.0), curve.call(20.0, "brake", 1.6), curve.call(32.0, "brake", 1.6)].map(func(q: Array) -> float: return q[1])
+	ok(out[0] < 0.12 and out[1] > 0.2 and out[2] > out[1] + 0.15 and out[2] < 1.1, "the brakes bring the rear round, not in town", out)
+	ok(curve.call(32.0, "gas", 1.6)[1] < 0.1 and curve.call(32.0, "straight", 1.6)[1] < 0.01, "not without them, and not straight ahead")
+	ok(curve.call(32.0, "catch", 1.6)[0] < curve.call(32.0, "brake", 1.6)[0] * 0.65 and absf(p.swing) < 1.0, "the wheel catches it")
 func t_bikes() -> void:
 	await fresh()
 	Game.classic.set_enabled(true)
@@ -1132,6 +1171,37 @@ func t_news() -> void:
 	run(3.0)
 	ok(Game.classic.health < 100.0, "an angry dog bites", Game.classic.health)
 ## Christmas: Santas, and what they leave.
+## What is put up at Christmas, and what stands on the roofs all year.
+func t_festive() -> void:
+	await main.world.load_map("res://maps/stuttgart-small.fmap")
+	var w: World = main.world
+	var f := w.festive
+	w.set_xmas(false)
+	for i in 30: f.step(0.1, w)
+	ok(not f.visible, "nothing out of season")
+	w.set_xmas(true)
+	for i in 250: f.step(0.1, w)
+	var none := ["fir", "bow", "star", "ball", "pot", "wrap", "candle", "tree", "glow"].filter(func(k: String) -> bool: return f.count(k) == 0)
+	ok(w.winter() == 1.0, "only firs and pines keep their leaves")
+	ok(f.visible and none.is_empty(), "fir, bows, stars, trees and candles", none)
+	var before := f.count("wrap")
+	var c: Array = f._poles.values()[0]
+	for l: Array in f._poles.values(): if f._cells.has(Vector2i((Vector2(l[0][0], l[0][1]) / Festive.CELL).floor())): c = l
+	for l: Array in c: w._broken[l[5]] = true; f.fell(l[0], l[1])
+	for i in 250: f.step(0.1, w)
+	ok(f.count("wrap") < before, "a lamp that falls takes its ribbon along", [before, f.count("wrap")])
+	var at := Vector3.INF
+	for q: Variant in f._squares.values(): if q is Vector3 and f._cells.has(Vector2i((Vector2(q.x, q.y) / Festive.CELL).floor())): at = q
+	ok(at != Vector3.INF and w.map.blocked(at.x, at.y, at.z), "one does not walk through the big tree", at)
+	w.set_xmas(false); f.step(0.1, w)
+	ok(not f.visible and not w.map.blocked(at.x, at.y, at.z), "and all of it is gone after")
+	for i in 80: w.fronts._later = 0.0; w.fronts._aerials(w.map, w._nodes, func(_i: int) -> float: return 0.0)
+	var n := w.map.aerial_count()
+	var masts := w.map.masts()
+	ok(n[0] + n[1] > 20 and n[2] > 0 and n[3] > 0, "aerials, dishes, masts and towers on the roofs", n)
+	ok(Array(masts).all(func(q: Vector3) -> bool: return w.map.blocked(q.x, q.y, q.z - 3.0)), "masts are solid", masts.size())
+	ok(Array(masts).all(func(q: Vector3) -> bool: return Game.helis.pads.all(func(o: Dictionary) -> bool: return Vector2(o.x - q.x, o.y - q.y).length() > 10.0)), "and clear of the helicopters")
+	await main.world.load_map("res://maps/test-town.fmap")
 func t_santa() -> void:
 	await fresh()
 	var p := Game.player
@@ -1202,7 +1272,10 @@ func t_gifts() -> void:
 		if not g.on: break
 		var to: Dictionary = g.goal
 		if i % 2 == 0:
-			p.aloft = true; p.x = to.x - 10.0 * cos(to.face); p.y = to.y - 10.0 * sin(to.face); p.h = to.h + 12.0
+			p.aloft = true; p.x = to.x - 10.0 * cos(to.face); p.y = to.y - 10.0 * sin(to.face); p.h = to.h
+			# Above the neighbours: a taller house on the way would catch it.
+			for k in 13: p.h = maxf(p.h, Helis.top_below(to.x - k * cos(to.face), to.y - k * sin(to.face), 200.0))
+			p.h += 12.0
 			Game.classic.aim = Vector2(to.x, to.y); Game.classic.cool = 0.0; Game.weapons.current = "gift"
 			Game.classic.fire()
 			for k in 400: if Game.weapons._thrown: Game.weapons._fly(0.02)
@@ -1950,7 +2023,7 @@ func t_german() -> void:
 	for q: Array in Keys.LIST + Keys.PAD: want[q[1]] = 1
 	for q: String in Keys.MOUSE.values(): want[q] = 1
 	for q: Array in News.STORIES.values() + News.QUIET: want[q[-2]] = 1; want[q[-1]] = 1
-	for q: String in News.FILL: want[q] = 1
+	for q: String in News.FILL + StartMenu.TIPS: want[q] = 1
 	for t: String in Benchmark.SCENES + Benchmark.NAMES.values() + ["THE SCREEN", "PROCESSOR", "GRAPHICS CARD", "NOT KNOWN"]: want[t] = 1
 	for id: String in Feats.LIST: want[Feats.LIST[id].name] = 1; want[Feats.LIST[id].how] = 1
 	for id: String in Feats.CHEATS: want[Feats.CHEATS[id].name] = 1; want[Feats.CHEATS[id].what] = 1
@@ -2198,7 +2271,7 @@ func t_editor() -> void:
 		if q.get("drive", false): Game.player.enter(Game.new_car("car", q.x, q.y, q.h, 0, 0, -77))
 		Game.player.x = q.x; Game.player.y = q.y; Game.player.h = q.h
 		run(0.1)
-	ok(j.state == "idle" and Game.money == had + 300 and Game.story.done.is_empty(), "and paid, without a trace in the story", [j.state, Game.money - had])
+	ok(j.state == "idle" and Game.money == had + 300 + Game.tally.paid and Game.story.done.is_empty(), "and paid, without a trace in the story", [j.state, Game.money - had])
 	ok(Custom.offered().size() == 1, "the phone has it")
 	ok(Custom.parse("[1]").is_empty() and Custom.parse('{"felony_atlas_mission":1}').steps.is_empty(), "no mission at all")
 	var odd := Custom.parse('{"felony_atlas_mission":1,"title":7,"giver":"nobody","reward":1e99,"steps":[{"type":"take_out","n":9000,"guns":["nuke"],"near":["a",null]},{"type":"rm"},4,{"type":"do","what":"x"},{"type":"deliver","fixed":{"x":"a"}},{"type":"choice","options":[]}]}')
@@ -2606,7 +2679,7 @@ func t_choices() -> void:
 	var key := func(code: int) -> InputEventKey: var e := InputEventKey.new(); e.physical_keycode = code as Key; e.pressed = true; return e
 	Keys.bind("use", KEY_G)
 	ok(key.call(KEY_G).is_action("use") and not key.call(KEY_E).is_action("use") and key.call(KEY_ENTER).is_action("use") and key.call(KEY_E).is_action("weather") and Keys.label("use") == "G", "keys change places")
-	ok(Story._key("{use}") == "G", "and texts know")
+	ok(Signs.plain(Story._key("{use}")) == "G", "and texts know")
 	var m: StartMenu = main.menu
 	m.open(); m._go("options"); m._go("keys")
 	m._sel = m._rows.find_custom(func(q: Dictionary) -> bool: return q.label == tr("HORN, TOW ROPE")); m._enter()
@@ -3244,3 +3317,86 @@ func t_damage() -> void:
 	Damage.mend(c); ok(Damage.sound(c) and Damage.worst(c) == 0.0, "as new")
 	var t := Game.new_car("tank", 0.0, 0.0, 0.0, 0.0, 0, -96)
 	d.hit(t, Vector2(4.0, 0.0), 20.0); ok(Damage.sound(t), "not a tank")
+
+func t_impact() -> void:
+	await fresh()
+	var p := Game.player
+	var k := Game.classic
+	var i := Game.impact
+	i.clear(); k.on = true; k.health = 100.0
+	i.landed(Vector3(p.x + 1.0, p.y, p.h + 1.0), false, 0.05)
+	ok(i.pace() < 0.1, "a hit holds the clock")
+	i.landed(Vector3(p.x + 1.0, p.y, p.h + 1.0), true, 0.05)
+	ok(i._marks.size() == 1 and i._marks[0].down, "one mark for one opponent")
+	i._process(0.2)
+	ok(i.pace() == 1.0, "and lets it go")
+	k.hurt_player(10.0, Vector2(p.x + 5.0, p.y)); k.hurt_player(0.2, Vector2(p.x, p.y + 9.0))
+	ok(i._arcs.size() == 1, "an arc for a blow, none for a scratch")
+	i.clear(); i.last()
+	ok(i.pace() < 0.5, "slow motion for the last one")
+	k.health = 6.0
+	for n in 60: i._process(0.05)
+	ok(i.low > 0.7 and i.pace() == 1.0, "low health shows", [i.low])
+	k.health = 100.0
+	for n in 60: i._process(0.05)
+	ok(i.low == 0.0, "and passes")
+	Settings.values.impact = false; i.landed(Vector3(p.x, p.y, p.h), true, 0.05); ok(i.pace() == 1.0, "switched off"); Settings.values.impact = true; i.clear()
+
+func t_interface() -> void:
+	await fresh()
+	# Letters that are pictures.
+	var a := Signs.pad(JOY_BUTTON_A)
+	ok(a.length() == 1 and Signs.pad(JOY_BUTTON_A) == a and Signs.plain(a) == "0" and Signs.key("use") != a, "one letter each", Signs.plain(a))
+	ok(Grit.text().get_string_size(a, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x > 12.0 and Grit.text().has_char(a.unicode_at(0)), "with a width, also after the shop signs were painted")
+	ok(Signs.kin("PS5 Controller") == "sony" and Signs.kin("Nintendo Switch Pro Controller") == "nintendo" and Signs.kin("Xbox Series") == "xbox", "three kinds of controller")
+	# The wheel: short takes the next, long opens it.
+	var w: Wheel = main.hud.wheel
+	Game.classic.set_enabled(true); Game.weapons.give("smg", 50); Game.weapons.give("shotgun", 8); Game.weapons.current = "pistol"
+	w.press(1, true); w.tick(0.1, true); w.tick(0.05, false)
+	ok(Game.weapons.current == "smg" and not w.open, "a short press", Game.weapons.current)
+	w.press(1, true); w.tick(0.3, true)
+	ok(w.open and w.pace() < 0.2, "a long one opens it")
+	w.pull(Vector2.from_angle(w._slots.find("rocket") * TAU / w._slots.size() - PI / 2.0) * 60.0); ok(w.at == "smg", "what one does not have cannot be taken", w.at)
+	w.tick(0.1, true, Vector2.from_angle(w._slots.find("shotgun") * TAU / w._slots.size() - PI / 2.0)); w.tick(0.1, false)
+	ok(Game.weapons.current == "shotgun" and not w.open and w.pace() == 1.0, "pointing and letting go", Game.weapons.current)
+	# The sum after a job.
+	var j := Game.jobs
+	j.state = "active"; j.job = { "kind": "parcel", "i": 0, "steps": [{}], "title": "x", "who": "phone", "reward": 200 }
+	var t := Game.tally
+	t.update(1.0); Game.classic.stats.shots += 10
+	for i in 7: t._last = -1; t.hit()
+	var before := Game.money
+	ok(t.close(j.job, 200) == 70 and Game.money == before + 70 and t.visible == false and t._left > 0.0, "quick, steady and unhurt", [t.hits, t.secs, t.par, Game.money - before])
+	t.update(1.0); t.wound(20.0); t.secs = 999.0; ok(t.close(j.job, 200) == 0, "or none of it")
+	j.job = {}; j.state = "idle"
+func t_habits() -> void:
+	await fresh()
+	var p := Game.player
+	var h := Game.habits
+	var far := Game.traffic.peds_near(p.x, p.y, 400.0)
+	var q: PedBody = null
+	for o: PedBody in far: if o.state == 0 and o.ride == 0: q = o; break
+	ok(q != null, "someone walks there")
+	if q == null: return
+	var at := Vector2(q.x, q.y)
+	ok(q.stop_for(1.0, Habits.TALKS, 1.0) and q.is_stopped(), "stops for a chat")
+	for i in 8: Game.traffic.step(0.1)
+	ok(Vector2(q.x, q.y).distance_to(at) < 0.01 and absf(angle_difference(q.yaw, 1.0)) < 0.05 and q.aim == Habits.TALKS, "stands and looks there", [q.x - at.x, q.yaw, q.aim])
+	for i in 20: Game.traffic.step(0.1)
+	ok(not q.is_stopped() and q.aim == 0 and Vector2(q.x, q.y).distance_to(at) > 0.3, "and walks on")
+	q.stop_for(9.0, Habits.TALKS, 1.0); Game.traffic.scare(q.x, q.y, 5.0, 8.0)
+	ok(not q.is_stopped() and not q.stop_for(9.0, 5, 0.0), "fright comes first")
+	# A car at speed: they jump, or are among those who freeze.
+	var jumped := 0
+	for o: PedBody in far:
+		if o.ride or not o.state in [0, 4] or not o.is_simulated(): continue
+		var c := Game.new_car("car", o.x - 9.0, o.y, o.h, 0.0, 0xffffff, -9100)
+		for i in 60: Game.traffic.dodge(0.02, c, 14.0, 0.0)
+		jumped += Game.traffic.missed().size()
+		if jumped > 2: break
+	ok(jumped > 0, "some jump out of the way", [jumped])
+	var kinds := {}
+	for o: PedBody in far: kinds[o.errand()] = true
+	ok(kinds.size() > 2, "people are busy with different things", [kinds.keys()])
+	h._heard("crash_3", p.x, p.y, 0.0); h._heard("crash_3", p.x + 1.0, p.y, 0.0)
+	ok(h.scenes.size() == 1, "one accident, one crowd")

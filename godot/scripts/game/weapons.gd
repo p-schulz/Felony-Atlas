@@ -153,13 +153,19 @@ func strike(t: Dictionary, dmg: float, power: float, burning := false) -> void:
 	if Game.feats.on("triple"): dmg *= 3.0; power = maxf(power, 0.75)
 	var p := Game.player
 	var k := Game.classic
+	if LIST[current].kind == "gun": Game.tally.hit()
 	match t.kind:
 		"ped":
 			if not k.knockdown(t.o, p.x, p.y, false, power, 1.2, burning): return
+			Game.impact.landed(Vector3(t.at.x, t.at.y, t.o.h + 1.0), true, 0.0)
 			k.crime("knockdown", t.at.x, t.at.y)
-		"officer": k.shot(t.unit, p.x, p.y, power, burning)
+		"officer":
+			k.shot(t.unit, p.x, p.y, power, burning)
+			Game.impact.landed(Vector3(t.at.x, t.at.y, t.o.h + 1.0), t.unit not in k.others and t.unit not in k.police, 0.0)
 		"dummy": Game.sandbox.hit(t.unit, p.x, p.y, power)
-		"vehicle": k.damage(t.o, dmg, "shot"); Game.damage.shot(t.o, Vector2(p.x, p.y))
+		"vehicle":
+			var was: float = t.o.burn
+			k.damage(t.o, dmg, "shot"); Game.impact.landed(Vector3(t.at.x, t.at.y, t.o.h + 1.0), was <= 0.0 and t.o.burn > 0.0, 0.0); Game.damage.shot(t.o, Vector2(p.x, p.y))
 		"box": Game.sandbox.knock(t.o, _dir() * (4.0 + power * 5.0), p.h + 1.0)
 		"camera": Game.cameras.smash(t.o)
 		"ware": Game.marks.strike(t.o, dmg)
@@ -314,6 +320,7 @@ func _hit(w: Dictionary) -> void:
 	if best.is_empty(): return
 	var pushes := way in ["push", "run"]
 	Game.sound.play("hit_metal" if best.kind == "vehicle" else "body" if pushes else "punch", best.at.x, best.at.y, p.h + 1.0, -8.0 if pushes else -3.0)
+	if not pushes: Game.impact.landed(Vector3(best.at.x, best.at.y, best.o.h + 1.2), false, { "punch": 0.045, "kick": 0.06, "bat": 0.075 }[way])
 	if best.kind == "box": Game.sandbox.knock(best.o, Vector2.from_angle(p.yaw) * { "push": 2.0, "run": 3.5, "punch": 1.5, "kick": 4.0, "bat": 5.0 }[way], p.h + 0.7); return
 	if best.kind in ["ped", "officer", "dummy"]:
 		var far: bool = Game.feats.on("punch")

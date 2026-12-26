@@ -21,6 +21,7 @@ func _ready() -> void:
 	for k: String in ["view", "objects"]: if a.has(k): Settings.values[k] = int(a[k])
 	if a.has("detail"): Settings.values.detail = a.detail
 	if a.has("noglow"): Settings.values.glow = false
+	if a.has("nosky"): Settings.values.sky = false
 	if a.has("traffic_shadows"): Settings.values.traffic_shadows = true
 	if a.has("noshadow"): Settings.values.shadows = false
 	if a.has("touch"): Settings.touch = true
@@ -30,7 +31,14 @@ func _ready() -> void:
 	if a.has("feats"): for id in str(a.feats).split(","): Game.feats.note(id, 99)      # achievements for the picture of their page
 	if a.has("bench"): Benchmark.last = JSON.parse_string(FileAccess.get_file_as_string(a.bench))       # results for the picture of their page
 	if a.has("menu") and not a.has("map"):
-		if a.menu != "1": main.menu._go(a.menu)
+		if a.menu == "worlds":   # three that were played
+			var l: Array[Dictionary] = []
+			for q: Array in [["Late Shift", "Stuttgart", 12, 48210, "night"], ["Winter Job", "Oakland", 4, 3150, "snow"], ["Sunday Driver", "Monaco", 1, 0, "city"]]:
+				l.append({ "id": q[0], "name": q[0], "place": q[1], "day": q[2], "money": q[3], "picture": PackedByteArray() })
+				main.menu._looks[q[0]] = load("res://assets/loading/%s.webp" % q[4])
+			main.menu._worlds = l
+		if a.menu == "load": main.menu._scene = load("res://assets/loading/%s.webp" % a.get("scene", "city")); main.menu._where = a.get("where", "Stuttgart"); main.menu.progress("Streets and traffic", 0.7)
+		elif a.menu != "1": main.menu._go(a.menu)
 		if a.has("sel"): for i in int(a.sel): main.menu._step(1)
 		main.menu._t = 7.0
 		await _save(a.out); return
@@ -181,6 +189,17 @@ func _ready() -> void:
 						p.climbs = 0.0
 				if p.climbs > 0.0: break
 		print("climb ", p.climbs, " from ", p.h)
+	if stage == "cars":          # with drivers: wipers in the rain, an elbow out of the window in summer (air=26)
+		for i in 5:
+			var c := Game.new_car("car" if i < 4 else "van", 8.0 + (i - 2) * 2.7, -9.0, p.h, -PI / 2 - float(a.get("yaw", "0")), [0xb3202a, 0x2a4fb0, 0xd8d4c8, 0x2f6b4a, 0xc8c8c8][i], -9200 - i)
+			var id := 100 + i * 50
+			while (((id + 5) * 2654435761) & 0xffffffff) >> 11 & 3: id += 1
+			c.id = id; c.rider = 1; Game.parked.add(c)
+	if stage == "hurt":          # badly beaten, from the left, and one blow returned
+		Game.classic.health = 7.0; Game.impact.low = 0.77; Settings.values.impact = true
+		Game.impact._arcs = [{ "from": Vector2(p.x - 5.0, p.y + 1.0), "t": -99.0, "n": 14.0 }] as Array[Dictionary]
+		Game.impact._marks = [{ "at": Vector3(p.x + 1.6, p.y + 0.6, p.h + 1.2), "t": 0.02, "down": false }, { "at": Vector3(p.x + 3.6, p.y - 1.6, p.h + 1.2), "t": 0.02, "down": true }] as Array[Dictionary]
+		Game.impact.set_process(false); Game.impact.queue_redraw()
 	if stage in ["santa", "sleigh", "gifts"]:
 		main.world.set_xmas(true); Game.magic.has = true; Game.weapons.give("gift", 1); Game.weapons.current = "gift"
 		if stage == "santa":
@@ -366,6 +385,9 @@ func _ready() -> void:
 	# patrol: a police car with its siren on, next to the player.
 	if a.has("patrol"):
 		Game.classic.police_car(Game.player.x + 5.0, Game.player.y + 4.0, Game.player.h, float(a.patrol)).post = true
+	# skid=speed: on the brakes and hard left at that speed, for as long as secs says.
+	if a.has("skid"):
+		p_skid(float(a.skid), float(a.get("yaw", "0"))); keys.down = true; keys.left = true
 	if a.has("heat"): Game.classic.heat = float(a.heat)
 	var step := 0.0
 	var n := int(float(a.get("secs", "3")) * 30)
@@ -388,6 +410,22 @@ func _ready() -> void:
 		if not range(w._boxes.size()).any(func(i: int) -> bool: return not w._nodes.has(i) and w._far_to(i, here) < 130.0): break
 		w._stream(0.3); await get_tree().process_frame
 	main.cam_h = (52.0 if main.flying() else 46.0 if Game.player.mode == 1 else 32.0) * main.zoom * (1.3 if Game.helis.hunter and Game.helis.hunter.saw else 1.0)
+	if a.has("roofs"):
+		for i in 80: main.world.fronts._later = 0.0; main.world.fronts._aerials(main.world.map, main.world._nodes, func(k: int) -> float: return main.world._far_to(k, Vector2(main.world.focus.x, -main.world.focus.z)))
+		print("frame aerials (homes, dishes, cells, towers) ", main.world.map.aerial_count(), " masts ", Array(main.world.map.masts()).slice(0, 14), " triangles ", main.world.fronts._roofs.values().map(func(o: Variant) -> int: return o.mesh.surface_get_array_index_len(0) / 3 if o else 0))
+	if a.has("xmas") and not Game.below.on():
+		for i in 160: main.world.festive.step(0.05, main.world)
+		var trees: Array = main.world.objects.get("trees", [])
+		print("frame conifers ", range(5, trees.size(), 7).filter(func(k: int) -> bool: return trees[k]).slice(0, 8).map(func(k: int) -> Vector3: return Vector3(trees[k - 5], trees[k - 4], trees[k - 2])))
+		var f: Festive = main.world.festive
+		if a.has("spans"):
+			for l: Array in f._shops.values(): for it: Dictionary in l: f._out = {}; f._garland(it, main.world)
+			for l: Array in f._ways.values(): for q: Vector4 in l: f._out = {}; f._alley(q, main.world)
+			var most := {}
+			for q: Array in f._spans.values(): if q: var c := Vector2i(((q[0] + q[1]) * 0.5 / 60.0).floor()); most[c] = most.get(c, 0) + 1
+			var top := most.keys(); top.sort_custom(func(x: Vector2i, y: Vector2i) -> bool: return most[x] > most[y])
+			print("frame spans of ", f._spans.size(), ": ", f._spans.values().filter(func(q: Array) -> bool: return not q.is_empty()).size(), " ", top.slice(0, 5).map(func(c: Vector2i) -> String: return "%s %d" % [(Vector2(c) + Vector2(0.5, 0.5)) * 60.0, most[c]]))
+		print("frame festive ", f._pools.keys().map(func(k: String) -> String: return "%s %d" % [k, f.count(k)]), " squares ", f._squares, " spans ", f._spans.values().filter(func(q: Array) -> bool: return not q.is_empty()).slice(0, 12), " walks ", f._ways.size())
 	main.advance(0.001, Intent.new())
 	print("frame tiles ", main.world._nodes.size(), " of ", main.world._boxes.size(), " loading ", main.world._loads.size(), " visible ", main.world._tiles.visible, " focus ", main.world.focus, " dark ", Game.below._dark.color.a, " p ", Vector3(p.x, p.y, p.h), " on ", Game.indoors.on(), " kids ", Game.indoors._root.get_child_count(), " under ", main.world.under, " below ", main.world.below, " sun ", main.world.sun.visible, " night ", main.world.night, " cam ", get_viewport().get_camera_3d().global_position)
 	print("load %d ms, start %d ms, frame script %.2f ms, vehicles %d people %d" % [t1 - t0, t2 - t1, step / maxf(1, n), Game.traffic.vehicle_count() if Game.traffic else 0, Game.traffic.ped_count() if Game.traffic else 0])
@@ -399,7 +437,7 @@ func _ready() -> void:
 		for o in _row: o.state = 0 if a.get("pose", "") in ["walk", "run"] else 3 if a.get("pose", "") == "sit" else 7 if a.get("pose", "") == "kneel" else o.state; o.burnt = float(a.get("burnt", "0")); o.ride = int(a.get("ride", "0")); o.aim = int(a.get("aim", "0")); o.move = int(a.get("move", "0")); o.strike = o.gait / TAU + 0.06 if o.move else 0.0; o.pace = 1.0 if a.get("pose", "") == "run" else 0.0; o.air = a.get("pose", "") == "air"
 		main.view.set_eye(World.to_godot(p.x + e[1], p.y + 3.0 - e[0], p.h + e[2]), main.world.air())
 		main.view.view.set_look(Game.world.night, Game.world.clock + 5.0, false)
-		p.x -= 400.0; main.view.view.update(Game.traffic, 1.0, null, [], _row); p.x += 400.0
+		p.x -= 400.0; main.view.view.update(Game.traffic, 1.0, null, [], _row); p.x += 400.0; main.view.hide_empty()
 		main.camera.fov = e[4]; main.camera.projection = Camera3D.PROJECTION_PERSPECTIVE; main.camera.near = 0.05
 		main.camera.look_at_from_position(World.to_godot(p.x + e[1], p.y + 3.0 - e[0], p.h + e[2]), World.to_godot(p.x + e[1] + float(a.get("aside", "0")), p.y + 3.0, p.h + e[3]))
 	if a.has("heat"): Game.classic.heat = float(a.heat)
@@ -478,6 +516,14 @@ func _ready() -> void:
 		var o: CarBody = Game.beat.one.car
 		Game.player.stand(o.x - sin(o.yaw) * 1.6, o.y + cos(o.yaw) * 1.6, o.h, o.yaw - PI / 2)
 		Game.beat._hush = -9.0; Game.beat._window(); Game.story.asking.at = 2
+	if a.has("wheel"):           # the ring of weapons, wheel=shotgun pointed at
+		for id: String in ["bat", "smg", "shotgun", "grenade", "rocket"]: Game.weapons.give(id, int(Weapons.LIST[id].load) if Weapons.LIST[id].load > 0 else 1)
+		main.hud.wheel.press(1, true); main.hud.wheel.tick(0.3, true); main.hud.wheel.at = a.wheel; main.hud.wheel.tick(1.0, true)
+	if a.has("tally"):           # the sum after a job, and a line with buttons in it
+		Game.jobs.state = "active"; Game.jobs.job = { "kind": "parcel", "i": 0, "steps": [{}], "title": "x", "who": "phone", "reward": 400 }
+		Game.tally.update(94.0); Game.classic.stats.shots += 14; Game.tally.hits = 11; Game.tally.par = 200.0; Game.tally.close(Game.jobs.job, 400); Game.tally._left = 6.0; Game.jobs.job = {}; Game.jobs.state = "idle"
+		Game.pad_active = a.tally == "pad"; main.pad.active = Game.pad_active
+		main.hud.dialog.say([{ "who": "rosa", "text": Game.story._fill("Walk with {walk}, run with {run}, and press {use} next to a car. {fire} fires, {arms} held shows what you own, {map} opens the map.", {}) }], true); main.hud.dialog.skip()
 	if a.has("city"):
 		main._action("map")
 		if a.city != "1": main.city.k *= float(a.city)
@@ -538,3 +584,7 @@ func _logo(px: float) -> void:
 	c.material = m; layer.add_child(c)
 	c.draw.connect(func() -> void:
 		c.draw_string(Grit.head(), Vector2(0, size.y / 2.0 + px * 0.34), "FELONY ATLAS", HORIZONTAL_ALIGNMENT_CENTER, size.x, roundi(px), Color.WHITE))
+func p_skid(speed: float, yaw: float) -> void:
+	var p := Game.player
+	p.enter(Game.new_car("car", p.x, p.y, p.h, deg_to_rad(yaw), 0xb3202a, -90))
+	p.vx = speed * cos(p.yaw); p.vy = speed * sin(p.yaw)

@@ -52,7 +52,7 @@ enum PState { P_WALK = 0, P_WAITING = 1, P_CROSS = 2, P_SIT = 3, P_STAND = 4, P_
 struct Person {
 	int id = 0, state = P_WALK, shirt = 0;
 	int64_t shirt_hex = -1;                                 // >= 0: a fixed shirt colour
-	int aim = 0;                                            // holds something: 1 in one hand, 2 in both, 9 a bat on the shoulder, 3 carries a stretcher, 4 a phone at the ear, 5 films, 6 hands up, 7 waves, 8 beats the air, on fire
+	int aim = 0;                                            // holds something: 1 in one hand, 2 in both, 9 a bat on the shoulder, 3 carries a stretcher, 4 a phone at the ear, 5 films, 6 hands up, 7 waves, 8 beats the air, on fire, 10 shakes a fist, 11 talks, 12 points
 	double pace = 0;                                        // 0 walking .. 1 running
 	int ride = 0;                                           // on a 1 motorcycle, 2 bicycle, 3 e-scooter; 4, 5 in a boat; 6 swims
 	double course = 0;                                      // walks this way, seen from where it looks (left positive)
@@ -63,6 +63,8 @@ struct Person {
 	int act = 0;
 	double into = 0;
 	bool air = false;                                       // jumping or falling
+	bool halt = false;                                      // stopped on the way: stands, whatever the state says
+	double leap = 0, leap_x = 0, leap_y = 0;                // jumps aside: 1 .. 0 while it lasts; which way, seen from where they look
 	double burnt = 0;                                       // charred, 0 .. 1
 	double size = 1, gait = 0, scale = 1, fall = 0;
 	double x = 0, y = 0, h = 0, yaw = 0, px = 0, py = 0, ph = 0, pyaw = 0;
@@ -74,6 +76,13 @@ inline bool santa(const Person &p) { return christmas && p.id >= 0 && (!p.ride |
 
 // Half of the passers-by are women. What the scripts bring along: by id too, except for the player.
 inline bool woman(const Person &p) { return (p.id >= 0 || p.id < -6000) && !santa(p) && (uint32_t(p.id + 7) * 2654435761u >> 16) & 1; }
+// What passers-by are busy with, all day: 0 nothing, 1 on the phone, 2 smoking, 3 shopping bags, 4 a cup of coffee.
+inline int errand(const Person &p) {
+	if (p.id < 0 || p.ride || p.state == P_SIT || p.state == P_KNEEL || santa(p)) return 0;
+	uint32_t h = uint32_t(p.id + 31) * 2246822519u;
+	h = (h ^ (h >> 13)) * 3266489917u; h = (h ^ (h >> 16)) % 100;
+	return h < 9 ? 1 : h < 15 ? 2 : h < 32 ? 3 : h < 37 ? 4 : 0;
+}
 // How fast the legs go round, radians per metre at size 1: long strides at a run.
 inline double stride_rate(double pace) { return 4.6 - 1.7 * pace; }
 

@@ -9,6 +9,9 @@ const MUTED := Color("cfc6b5")
 @onready var minimap: Minimap = $Minimap
 @onready var dialog: DialogBox = $Dialog
 var comic := Comic.new()
+var impact := Impact.new()
+var tally := Tally.new()
+var wheel := Wheel.new()
 var arrow := { }                   # { at, angle, color, text } or empty
 var tags: Array[Dictionary] = []   # signs that hang in the air: { at, lines, color, shout }
 var cross := Vector2.INF
@@ -132,10 +135,13 @@ func _ready() -> void:
 	_frames.position = Vector2(6, 2); _frames.add_theme_font_size_override("font_size", 14); _frames.add_theme_color_override("font_outline_color", Color.BLACK); _frames.add_theme_constant_override("outline_size", 4); add_child(_frames)
 	_overlay.draw.connect(_draw_overlay)
 	add_child(_overlay)
+	add_child(impact); Game.impact = impact
 	add_child(comic)
 	add_child(toast)
 	add_child(ChoiceBox.new())
 	add_child(RingBox.new())
+	add_child(tally); Game.tally = tally
+	add_child(wheel)
 	_place.modulate.a = 0.0; _banner.visible = false; _objective.visible = false; _note.visible = false
 	Bus.banner.connect(func(title: String, sub: String, kind: String) -> void:
 		if Comic.enabled(): comic.splash(title, sub, kind); _banner_left = 0.0; return
@@ -182,6 +188,7 @@ func _layout() -> void:
 	_objective.position = Vector2(at.x + d + 10 if touch and portrait else (s.x - w) / 2, (152.0 if portrait else 56.0) + m.y)
 	if touch and not portrait: _objective.size.x = minf(w, 330.0); _objective.position.x = (s.x - _objective.size.x) / 2
 	elif not touch: _objective.size.x = 330.0; _objective.position = Vector2(16, 16)
+	tally.position = _objective.position; tally.custom_minimum_size.x = minf(w, 240.0)
 	_place.position.y = s.y * 0.22
 	_banner.position.y = s.y * 0.30
 	_note.size = Vector2(s.x, 20); _note.position = Vector2(0, s.y * 0.62)

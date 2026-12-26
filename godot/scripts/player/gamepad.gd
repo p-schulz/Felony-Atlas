@@ -4,7 +4,7 @@ class_name Gamepad
 ##
 ## On foot: the left stick walks where it points (a full push or L3 runs), the right stick aims,
 ##   A jumps, X or RT fires. With a tilted camera the right stick turns and tilts that instead, and LT
-##   held looks where the camera does and walks sideways. Driving: left stick steers, RT accelerates, LT or B brakes and
+##   held looks where the camera does and walks sideways. LB or RB held opens the wheel of weapons. Driving: left stick steers, RT accelerates, LT or B brakes and
 ##   reverses, A is the handbrake, X fires the tank's gun, LB / RB or the right stick turn the
 ##   turret. Always: Y enters, leaves and answers, D-pad up / down zoom, right changes the camera, left
 ##   opens the city map, Start opens the game menu (main.gd), B skips dialog on foot. In a vehicle R3 is the
@@ -25,10 +25,14 @@ var tip := 0.0                     # ... and up, toward the horizon
 var _device := -1
 var _was := {}
 
+func device() -> int: return maxi(0, _device)
 func _axis(i: JoyAxis) -> float:
 	var v := Input.get_joy_axis(_device, i)
 	return 0.0 if absf(v) < DEAD else signf(v) * (absf(v) - DEAD) / (1.0 - DEAD)
 func _down(b: JoyButton) -> bool: return Input.is_joy_button_pressed(_device, Keys.button(b) as JoyButton)      # b: as in the list above
+func down(b: JoyButton) -> bool: return _device >= 0 and _down(b)
+## Where the right stick points, y down as on the screen.
+func right() -> Vector2: return Vector2(_axis(JOY_AXIS_RIGHT_X), _axis(JOY_AXIS_RIGHT_Y))
 func _edge(b: JoyButton, action: String) -> void:
 	var now := _down(b)
 	if now and not _was.get(b, false) and active: pressed.append(action)

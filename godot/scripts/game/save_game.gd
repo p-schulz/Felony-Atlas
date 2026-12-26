@@ -124,16 +124,25 @@ func write() -> bool:
 	var fine := _write(head, capture())
 	if not fine: Bus.note.emit("This world cannot be saved.")
 	return fine
-## A small picture of the city for the list of worlds; call before the menu is drawn over it.
+## A picture of the city for the list of worlds and for loading it; call before the menu is drawn over it.
 func take_picture(v: Viewport) -> void:
 	if head.is_empty() or DisplayServer.get_name() == "headless": return
 	var img := v.get_texture().get_image()
 	if img == null or img.is_empty(): return
-	var w := mini(img.get_width(), img.get_height() * 8 / 5)
-	img = img.get_region(Rect2i((img.get_width() - w) / 2, (img.get_height() - w * 5 / 8) / 2, w, w * 5 / 8))
-	img.resize(96, 60, Image.INTERPOLATE_TRILINEAR)
+	# The middle of it: what is written stands along the edges.
+	var h := mini(img.get_height() * 3 / 4, img.get_width() * 5 / 8)
+	var w := h * 8 / 5
+	img = img.get_region(Rect2i((img.get_width() - w) / 2, (img.get_height() - h) / 2, w, h))
+	img.resize(480, 300, Image.INTERPOLATE_LANCZOS)
 	img.convert(Image.FORMAT_RGB8)
-	head.picture = img.save_png_to_buffer()
+	head.picture = img.save_jpg_to_buffer(0.8)
+## null: it has none yet. Older worlds have a small PNG.
+static func picture(of: Dictionary) -> ImageTexture:
+	var raw: PackedByteArray = of.get("picture", PackedByteArray())
+	if raw.size() < 4: return null
+	var img := Image.new()
+	if (img.load_png_from_buffer(raw) if raw[0] == 0x89 else img.load_jpg_from_buffer(raw)) != OK: return null
+	return ImageTexture.create_from_image(img)
 
 func capture() -> Dictionary:
 	var p := Game.player
@@ -190,6 +199,7 @@ func restore(s: Dictionary) -> void:
 	for i in range(Game.parked.size() - 1, -1, -1): if Game.parked.at(i).starter: Game.parked.erase(Game.parked.at(i))
 	for at: Vector2 in s.poles: Game.map.knock_near(at.x, at.y, 0.1, 0.0)
 	for f: Dictionary in Game.map.take_fallen():
+		world.festive.fell(f.x, f.y)
 		if f.kind == "prop":
 			Game.map.erase_prop(f.knock)
 			world.neon_off(f.x, f.y)

@@ -75,6 +75,18 @@ it. The streets, houses, trams and trees are the real ones. It starts in Stuttga
 <b>Somebody else's holiday</b><br>Couple a caravan, drive off, sleep in it. Reversing is left to you.</td>
 </tr>
 <tr>
+<td><img src="docs/images/christmas.jpg" alt="A shopping street at Christmas: fir garlands with bows and stars across it, wrapped lamp posts, snow"><br>
+<b>Christmas, municipal edition</b><br>Garlands, stars, a ten-metre tree on the square. The council clearly had budget left. The tree wins against cars.</td>
+<td><img src="docs/images/roofs.jpg" alt="A red and white radio tower on a flat roof, other masts and hills behind it"><br>
+<b>Reception</b><br>Aerials, dishes and radio towers on the roofs. Still no signal in the subway.</td>
+</tr>
+<tr>
+<td><img src="docs/images/sky.jpg" alt="Evening sky with clouds, stars and a half moon over a square with old brick houses"><br>
+<b>A sky</b><br>Tilt the camera and look up. The moon has the right phase. Somebody checked, nobody asked.</td>
+<td><img src="docs/images/habits.jpg" alt="Pedestrians in winter coats with shopping bags and phones"><br>
+<b>People with things to do</b><br>They phone, shop, smoke and chat. Crash next to them and they film it. For the insurance, surely.</td>
+</tr>
+<tr>
 <td><img src="docs/images/santa.jpg" alt="Pedestrians dressed up as Santa Claus next to the player"><br>
 <b>Santa, repeatedly</b><br>Two pedestrians in a hundred, at Christmas. You know what you have to do. You shouldn't, but you know.</td>
 <td><img src="docs/images/sleigh.jpg" alt="The player flies a red sleigh with four reindeer over the snowy city"><br>
@@ -130,10 +142,11 @@ Sorted, because the old list wasn't.
 - **Worlds are saved.** The lamp post you flattened on Tuesday is still flat on Friday.
 - **Real shops, real opening hours.** It's Germany. On Sundays you rob nobody.
 - **Churches.** Spires, onion domes, flying buttresses, stained glass that glows at night. The clocks are right twice a day.
+- **Aerials, dishes, cell masts, radio towers.** On the roofs, with a red light on top at night. Reception is still bad in the subway.
 - **Red tiled roofs, stairs to the top, bridges between them.** Over a thousand stairs in Stuttgart alone. Fire safety finally paid off.
 - **Lit windows have rooms behind them.** With tenants who go to bed at some point. You can't go up there. It's just nice to know.
 - **Walk-in ground floors.** 13 kinds: supermarkets, cafés, bars, banks, a clinic, a police station and more. With clerks, guests and furniture. The floors are dirty on purpose.
-- **Trees with leaves.** And branches. Nine kinds, some in planters. They lose the leaves in autumn if you tell them to.
+- **Trees with leaves.** And branches. Nine kinds, some in planters. In winter only the firs and pines keep theirs. We looked out of the window.
 - **Breakable street furniture.** Benches, bins, food stands, bus shelters, yellow post boxes, bottle banks, parking meters, that one grey cabinet. Mapped by volunteers, optional to you.
 - **Pavements with kerbstones, footpaths with setts.** Somebody laid every stone in little arcs. You will notice this once and never again.
 - **Industry.** Chimneys that smoke, cooling towers, silos, tank farms, warehouses with lorries at the dock, ports with cranes and more containers than sense. All the places crime films end in.
@@ -155,11 +168,12 @@ Sorted, because the old list wasn't.
 
 - **Rain, fog, storm and snow.** Puddles collect, wheels leave ruts, boots leave prints.
 - **Day and night.** With neon, headlights, street lamps, and rush hours at the hours you'd expect.
-- **Seasons for the trees.** Blossom, autumn colours, sticks.
+- **Seasons for the trees.** Blossom, autumn colours, sticks. Firs and pines sit winter out in green, with snow on top.
 - **People dress for it.** Coats, scarves and gloves in January, shorts in July. There is an actual temperature. The city now has better sense than half of its real residents.
 
 #### Getting around
 
+- **Corners are physics now.** The faster you go, the less the wheel has to say. Brake in the middle of one and the rear overtakes you. Steer against it, look like it was planned.
 - **Cars, vans, lorries, buses.** They have gears, they dent, they catch fire. Any of them can be yours. That's the premise.
 - **Motorcycles, bicycles, e-scooters.** You fall off. It hurts your dignity only.
 - **Helicopters.** On flat roofs you can actually reach, by stairs or over a bridge.
@@ -220,7 +234,7 @@ Sorted, because the old list wasn't.
 
 #### Honest work and money
 
-- **Taxi, ambulance, police, fire engine.** Get in, press Caps Lock, do the job. It pays worse than crime. Also realistic.
+- **Taxi, ambulance, police, fire engine.** Get in, press Caps Lock, do the job. It pays worse than crime. Also realistic. Every police or ambulance job you finish buys 15 seconds for the next one.
 - **Businesses.** Buy a bar. It pays every night, until someone from another faction comes to redecorate.
 - **Offices and warehouses.** Also for sale. A warehouse holds as much as a lorry, and nobody asks what.
 - **Garages.** Repair, and paint in a colour the police haven't met yet.
@@ -266,6 +280,8 @@ Sorted, because the old list wasn't.
 
 #### Christmas
 
+- **The whole town is decorated.** Fir garlands across the shopping streets, bows, stars, lights in the shop windows, wrapped lamp posts, candles on the café tables, strings of bulbs in the park. The council clearly had budget left.
+- **One big tree per square.** Ten metres, with presents. It wins against any car. The snowmen do not.
 - **Two pedestrians in a hundred are Santa.** While the Christmas switch is on. Hit one, by whatever means, and you get his magic.
 - **A sleigh with four reindeer.** Caps Lock on foot, or the Sleigh button. It flies.
 - **A present cannon.** Endless. Gift-wrapped. It explodes.
@@ -280,6 +296,13 @@ Sorted, because the old list wasn't.
 - **Cars from before airbags.** Angular saloons, estates with fake wood, a coupe with stripes. There are people in them now, with seats. They saw what you did.
 - **Car radio.** Five stations, your own music, and a police band that gets more nervous the worse you behave.
 - **Comic words.** With an off switch.
+- **Blows with weight.** The clock stops for a blink when something lands, the controller shakes, an arc tells you who did it. Low on health, the world loses its colour. So would you.
+- **A sky.** Tilt the camera down and there is one. Clouds, stars, a moon with the right phase, sunsets nobody asked for. From above you still only see roofs.
+- **People with habits.** They phone, smoke, carry shopping, stop to chat. Crash and they film it. Nearly hit them and they jump, then shake a fist. Fair.
+- **Small weather.** Wipers in the rain, windows down and elbows out in summer, breath in the frost. Nobody asked, everybody notices.
+- **A weapon wheel.** Hold the button, time crawls, pick your bad idea in peace. Works with mouse, stick and thumb.
+- **Buttons that look like buttons.** Xbox, PlayStation, Nintendo or keycaps, whatever you are holding.
+- **An invoice after every job.** Time, hits, damage, bonus. Being fast, accurate and unhurt pays. Pick two.
 - **Ink outlines.** Every car, person and bin gets a black line. Pairs well with the comic words. There is a switch if you hate it.
 - **Facades with things on them.** Balconies, sills, shutters, awnings, air conditioners. Somebody left a chair out.
 - **Hydrants.** Drive over one and it does exactly what films promised. It also puts out your car, if you park well.
@@ -318,7 +341,7 @@ the phone stops ringing. This is considered realistic.
 | Aim and fire | Mouse | Fire |
 | Jump, handbrake | Space | Jump, Brake |
 | Helicopter up, down | Space, Shift | Up, Down |
-| Choose a weapon | 1 to 0 | Arms |
+| Choose a weapon | 1 to 0, or hold the key for the next one | Arms |
 | Camera: tilt it, turn it with you | T, F | 3D |
 | Camera angle | Page Up / Down, Alt + wheel | Drag on the right |
 | City map | M | Map |

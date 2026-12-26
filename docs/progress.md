@@ -259,7 +259,7 @@ These were open. They are defaults, not verdicts; change them if you disagree.
   width and place: a street has mostly one kind, a park a mix. The species tag of OpenStreetMap is not in the package and not used.
 - **Planters**: a tree on level paving stands in one: wood, brick, rusty steel or concrete, or a round stone bowl; one style per street, some with greenery. `OsmMap::find_planters` picks the places
   when the map loads (old worlds too) and keeps room for footpaths, parked cars, stairs, seats and posts: 1029 of the 1324 paved trees in Stuttgart. They are solid, as the trunk is.
-- A crown opens where it would hide the player. LEAVES in the options: evergreen (default), or by season with blossom, autumn colours and bare branches.
+- A crown opens where it would hide the player. LEAVES in the options: green till winter (default), or by season with blossom and autumn colours. Bare in winter, at Christmas and under snow either way (`World.winter()`), but for firs and pines.
 
 ## Overhead lines
 
@@ -862,6 +862,54 @@ calls it off. What follows (crime, engine, the player's car) is settled at the e
 - The player keeps the colour of their jacket: a T-shirt from 24 degrees, gloves below 4, a scarf below 6, a hat below 2. Services have short sleeves in the heat.
 - `tests/people.tscn -- air=-8` and `tests/shot.tscn -- air=-8` fix the temperature.
 - Libraries without `set_air` (macOS until they are built again) dress people as before.
+
+## Polish, stage 1: impact
+
+- `scripts/ui/impact.gd` (`Game.impact`): hit-stop and slow motion scale the time that `main._process` hands to `advance()`; the tests call that directly and see neither. The physics is untouched, only its clock.
+- Marks come from `Weapons.strike` and `_hit`, arcs from `Classic.hurt_player` when it is told where the blow came from. Damage per frame (fire, drowning) is ignored below 1.5.
+- Rumble listens to `Bus.heard`, so every new loud sound can be added to one table. Phones need `permissions/vibrate`.
+- Low health: `drain` in `screen.gdshader`, a low-pass filter on the bus "World". Options > Comfort: WEIGHT OF BLOWS, RUMBLE.
+- Vigilante and ambulance: every job done adds 15 s to the next ones, at most 90 s.
+
+## Polish, stage 2: sky
+
+- `scripts/world/sky.gd` (`SkyDome`) and `shaders/sky.gdshader`: a ball round the camera, drawn only while the upper edge of the picture is above the horizon. From straight above it costs nothing. At the horizon it is exactly the fog colour, so the city still fades into it.
+- Clouds by day of the year, thicker in rain and snow. The moon has the phase of the day; it hangs lower than its light comes from, or nobody would see it.
+- Low sun: `Environment.fog_sun_scatter`, and shafts in `screen.gdshader` (18 samples, only while the sun is near the picture).
+- Options > Graphics: SKY. Shadows of the clouds are left out for now.
+
+## Polish, stage 3: habits
+
+- `errand()` in `agents.h` gives a person something to do while walking, from the id: phone, cigarette, shopping bags, coffee. The arms are posed in `pose_of` (ragdoll.cpp), the things in the hand drawn by `agent_view.cpp`.
+- `PedBody.stop_for(secs, aim, yaw)` holds a walker where they are, turned to something, and lets them go on afterwards. `scripts/game/habits.gd` (`Game.habits`) uses it: a crowd that films, pairs that talk, a look into a shop window. A scare ends it. Older libraries without `stop_for` simply skip all that.
+- A near miss over 5 m/s: `dodge()` starts a leap to the side, `OsmTraffic.missed()` tells who, and they shake a fist.
+- Wipers and drops live in `body.gdshader`, the elbow out of the window in `agent_view.cpp` (above 21 degrees, dry); those cars have both front windows down, told by an eighth more in CUSTOM.x (`v_down`), breath in `Effects.breath()` (below 5).
+- The paper bags have a mesh of their own, the pool "carrier" (older libraries do not know it and draw none).
+- Pictures: `people.tscn habits=1`, `shot.tscn scene=people eye=3.4,-0.8,1.5,0.85,45`, `shot.tscn scene=cars` with `weather=storm` or `air=27`.
+
+## Polish, stage 4: interface
+
+- `scripts/ui/signs.gd` (`Signs`): button and key symbols as letters of a font drawn at run time (private use, from U+F0000), so they work in any label, note or dialog. Xbox, PlayStation and Nintendo faces by the controller's name; keys show what is printed on this keyboard. Every font with its own `fallbacks` must list `Signs.font()`, the shop signs and road boards included: they share the files. All of them on one sheet: `tests/signs.tscn`.
+- `scripts/ui/wheel.gd` (`hud.wheel`): the button for the next weapon held for 0.22 s opens it, a short press works as before. Mouse, right stick or finger points; the game runs at 12 % meanwhile.
+- `scripts/ui/tally.gd` (`Game.tally`): time, hits and damage of a job, and a bonus of 15 % (quick), 10 % (at least 5 shots, 60 % of them hits) and 10 % (no damage). Not for lessons, shifts, races, rampages and turf wars.
+- Loading: `StartMenu._draw_load`, the world's own picture or one of `assets/loading`, and `TIPS`. The picture of a world is 480 x 300 now, taken without the edges where the display is; old small ones are still read.
+- Pictures: `shot.tscn` with `menu=load`, `menu=worlds`, `wheel=shotgun`, `tally=pad|key`.
+
+## Christmas decorations, winter trees, aerials
+
+- `scripts/world/festive.gd` (`Festive`): cells of 48 m around the view, one planned per frame, a MultiMesh per kind of thing (`festive_meshes.gd`), halos in `festive_glow.gdshader`. Shops, lamps, cafés, benches, parks, garlands over streets and footways from wall to wall, one big tree per square of 150 m. What is knocked down takes its decoration along (`fell`). Only while the Christmas switch is on.
+- `OsmMap.add_post()` makes the big tree solid, `near_rail()` keeps it off the tracks. With older libraries it has no collision.
+- Bare crowns: `brush()` in `plant.gdshader` draws thin twigs where the leaves were, fewer with the distance.
+- Bark (`bark()` in the same shader): ridges, plates of the plane, marks and scars of the birch, bands of the cherry. It closes round the trunk; COLOR.r of the wood says how many units that is (`plants.cpp`).
+- `core/src/view/aerials.cpp`: what stands on the roofs, made at run time from the walls of a tile and the walking grid, so existing worlds have it too. Television aerials on the ridges of homes, dishes, cell masts on flat roofs from 11 m, at most one lattice tower per tile from 15 m. Masts and towers are solid, and stay 15 m away from parked helicopters. Shown by `Fronts` up to 420 m. Older libraries show none.
+- Pictures: `shot.tscn` with `xmas doy=358 hour=17`, and `roofs` (prints where the masts are).
+
+## Handling
+
+- `PlayerBody._corner()`: the player's vehicle has a budget of grip (`HOLD` times `grip` of `SPECS`, less on wet or snowy roads). What the wheels ask for beyond it widens the curve: about 9 m of radius at 30 km/h, 30 m at 75, 60 m at 115. Before, a car took 6 g.
+- `swing`: braking in a curve (foot or hand, from 22 km/h on, fully from 60) unloads the rear, which comes round, up to about 37 degrees. Steering against it or leaving the brake catches it. Riders of two wheels get a third of it. `SWING` is the one number to turn.
+- Police, rivals and medics still drive by the old rules: their driving knows its speeds.
+- Pictures: `shot.tscn` with `skid=30 secs=1` brakes hard to the left at 30 m/s; `nosky` switches the sky off.
 
 ## Not verified: needs a real machine
 

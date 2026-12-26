@@ -28,7 +28,7 @@ var _wait := 0.0
 
 func _init(mats: Materials) -> void:
 	_font = load("res://assets/fonts/signs/oswald.woff2")
-	_font.fallbacks = [ThemeDB.fallback_font]
+	_font.fallbacks = [Signs.font(), ThemeDB.fallback_font] as Array[Font]
 	_sheet.size = Vector2i(2048, 2048) if not Settings.light else Vector2i(1024, 1024)
 	_sheet.size_2d_override = Vector2i(2048, 2048); _sheet.size_2d_override_stretch = true
 	_sheet.disable_3d = true; _sheet.render_target_update_mode = SubViewport.UPDATE_DISABLED

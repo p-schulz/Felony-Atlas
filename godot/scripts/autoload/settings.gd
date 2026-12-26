@@ -32,6 +32,7 @@ var values := {
 	"blood": false,
 	"retro": false,
 	"contact": not light,                           # soft dark where things meet; Forward+ only
+	"sky": true,                                    # clouds, stars and moon behind the tilted camera
 	"mirrors": not light,                           # wet ground reflects the street; Forward+ only
 	"style": "gritty",                              # or "clean": light and colours as they were
 	"outline": true,                                # ink lines around cars, people and things
@@ -45,12 +46,14 @@ var values := {
 	"contrast": LOOK.contrast,                                # percent, of the finished picture
 	"saturation": LOOK.saturation,
 	"shade": LOOK.shade,                                   # percent: how dark shade is against sunlight
-	"leaves": "green",                              # season: blossom, autumn and bare branches
+	"leaves": "green",                              # until winter; season: blossom and autumn too
 	"textures": "plain" if light else "fine",       # fine: relief, and full size on the desktop
 	"lighting": "near" if light else "full",        # which lamps and headlights are real lights
 	"ui_scale": 1.0,
 	"text_size": 100,                               # percent: dialog, messages, orders
 	"flashes": true,                                # false: nothing flickers or strobes
+	"impact": true,                                 # the clock halts at a blow, colours drain at low health
+	"rumble": true,                                 # controllers and phones
 	"shake": true,                                  # the camera, at a bang
 	"names": "invented",                            # of shops and firms, or "real" as on the map
 	"map_server": "",                               # instead of the one the game was published with

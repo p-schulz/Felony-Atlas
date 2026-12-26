@@ -61,7 +61,7 @@ func update(dt: float) -> void:
 	fight.units = fight.units.filter(func(u: Classic.Unit) -> bool: return u in k.others)
 	for u: Classic.Unit in fight.units: u.awake = true
 	if fight.units: return
-	if fight.n >= fight.waves: _won(); return
+	if fight.n >= fight.waves: Game.impact.last(); _won(); return
 	fight.wait -= dt
 	if fight.wait > 0.0: return
 	fight.n += 1; fight.wait = 5.0

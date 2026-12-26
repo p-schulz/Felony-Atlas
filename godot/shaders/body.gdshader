@@ -1,6 +1,7 @@
 // Sculpted vehicles (assets/models/vehicles.glb) with their painted sheets (tools/build-models.py).
 // UV: the place on the sheet, UV2.x: 0 painted, 1 the underside. Per instance: COLOR.rgb the paint,
 // COLOR.a the wear as in vehicle.gdshader; CUSTOM the layer (a quarter more: with a driver), how bright the tail lamps are (1: brakes),
+// (an eighth more: the front windows are down),
 // (16 more: police, ambulance or fire engine in the paint of the country, tools/build-liveries.py),
 // the headlamps (-1: the vehicle is turned round, its front lamps are red), indicator (-1 left, 1 right).
 shader_type spatial;
@@ -21,6 +22,7 @@ varying flat float v_dice;     // who sits in it
 #include "doors.gdshaderinc"
 varying flat int v_door;       // see not_here
 varying flat int v_glass;      // Body::glass: windscreen 1 cracked, 2 gone; 4 rear, 8 left, 16 right gone
+varying flat float v_down;     // 1: the front windows are wound down
 varying vec4 v_face;           // which way this looks on the vehicle; how dented it is
 varying flat vec4 v_dead;      // dents at the four lamps: front left, right, rear right, left
 varying vec3 v_eye;            // the camera as the vehicle sees it
@@ -31,6 +33,7 @@ void vertex() {
 	v_inst = INSTANCE_CUSTOM;
 	int zones, glass;
 	v_door = unpack_damage(v_inst, zones, glass); v_glass = glass;
+	v_down = step(0.3, fract(v_inst.x)); v_inst.x -= 0.125 * v_down;
 	v_wear = vec3(floor(COLOR.a) / 20.0, fract(COLOR.a), UV2.x);
 	v_own = VERTEX;
 	int layer = int(v_inst.x + 0.5) % 16;
@@ -142,6 +145,18 @@ void fragment() {
 		if (v_wear.z > 0.5) { albedo = vec3(0.012); clean = 0.0; lamp = 0.0; pane = 0.0; }
 		// Broken glass: a web round where a head was, or nothing but splinters in the frame.
 		float web = 0.0;
+		if (v_down > 0.5 && pane > 0.01 && abs(v_face.z) > 0.5 && v_wear.x < 1.5 && in_panel(v_own, kind, v_own.z < 0.0 ? 1 : 2)) {
+			// Wound down: nothing between the street and who sits there.
+			if (v_door >= 128) discard;
+			vec3 d = normalize(v_own - v_eye);
+			vec4 c = cabin(v_own, d, kind, true, v_dice);
+			if (c.a < 0.9) {       // past everybody: the far door, and daylight in its window
+				vec3 q = v_own + d * (1.5 / max(abs(d.z), 0.05));
+				float sill = RAKE[kind].x;
+				c.rgb = mix(vec3(0.02), vec3(0.17, 0.19, 0.2), smoothstep(sill, sill + 0.02, q.y) * (1.0 - smoothstep(DOOR[kind].w - 0.1, DOOR[kind].w - 0.07, q.y)) * step(DOOR[kind].x + 0.05, q.x));
+			}
+			albedo = mix(albedo, c.rgb, pane); clean *= 1.0 - pane; pane = 0.0; r = 0.9;
+		}
 		if (v_glass > 0 && pane > 0.01) {
 			bool flank = abs(v_face.z) > 0.6;
 			int state = flank ? ((v_glass >> (v_face.z < 0.0 ? 3 : 4) & 1) * 2) : v_face.x > 0.0 ? v_glass & 3 : (v_glass >> 2 & 1) * 2;
@@ -165,6 +180,22 @@ void fragment() {
 		else if (pane > 0.01 && v_wear.x < 1.5) {
 			vec4 c = cabin(v_own, normalize(v_own - v_eye), kind, fract(v_inst.x) > 0.1, v_dice);
 			albedo = mix(albedo, c.rgb * 1.3 + albedo * 0.2, c.a * pane * (1.0 - dirt));
+		}
+		// Wipers, two side by side, and the drops they have not reached. Rail cars have none.
+		if (wx_rain > 0.05 && pane > 0.01 && v_face.x > 0.2 && abs(v_face.z) < 0.6 && fract(v_inst.x) > 0.1 && (v_glass & 3) < 2 && v_wear.x < 1.5) {
+			bool big = kind > 5 && kind < 11;
+			float yc = kind == 3 ? 1.34 : kind == 6 || kind == 10 ? 1.5 : kind == 7 ? 1.9 : kind == 8 ? 2.1 : 1.16, len = big ? 0.85 : 0.56;
+			vec2 q = vec2(v_own.z, (v_own.y - yc) * 1.5 + (big ? 0.45 : 0.36));
+			float a = mix(0.06, 1.75, 0.5 - 0.5 * cos(wx_time * (2.2 + 3.0 * wx_rain) + v_dice * 6.0)), swept = 0.0, blade = 0.0;
+			for (int i = 0; i < 2; i++) {
+				vec2 p = q - vec2(big ? (i == 0 ? -0.9 : 0.02) : (i == 0 ? -0.62 : -0.02), 0.0);
+				float along = dot(p, vec2(cos(a), sin(a))), off = abs(p.y * cos(a) - p.x * sin(a)), d = length(p), t = atan(p.y, p.x), w = max(fwidth(off), 0.004);
+				blade = max(blade, (1.0 - smoothstep(0.008, 0.008 + w, off)) * step(0.0, along) * step(along, len));
+				swept = max(swept, step(d, len) * step(0.12, d) * smoothstep(0.0, 0.05, t) * (1.0 - smoothstep(1.75, 1.8, t)));
+			}
+			float drops = smoothstep(0.52, 0.72, texture(wx_noise, q * 2.3 + vec2(0.0, 0.03) * wx_time).r) * wx_rain;
+			albedo = mix(albedo, vec3(0.34, 0.37, 0.39), pane * drops * mix(0.55, 0.10, swept));
+			albedo = mix(albedo, vec3(0.008), blade * pane);
 		}
 		albedo = mix(albedo, vec3(0.62, 0.68, 0.68), web * 0.75 * pane);
 		r = mix(mix(0.75, r, msk.r), 0.08 + 0.5 * web, pane);

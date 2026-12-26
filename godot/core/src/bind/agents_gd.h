@@ -74,11 +74,11 @@ public:
 
 	~PedBody() { if (sim) sim->handle = nullptr; }
 	void bind_to(Walker *w) { sim = w; p = w; w->handle = this; }
-	void agent_gone() override { if (sim) { own = *p; own_ox = sim->ox; own_oy = sim->oy; sim = nullptr; p = &own; } }
+	void agent_gone() override { if (sim) { own = *p; own.halt = false; own.leap = 0; own_ox = sim->ox; own_oy = sim->oy; sim = nullptr; p = &own; } }
 
 	OC_PROP(int, id, p->id) OC_PROP(int, state, p->state) OC_PROP(int, shirt, p->shirt) OC_PROP(int64_t, shirt_hex, p->shirt_hex)
 	OC_PROP(double, x, p->x) OC_PROP(double, y, p->y) OC_PROP(double, h, p->h) OC_PROP(double, yaw, p->yaw)
-	OC_PROP(double, size, p->size) OC_PROP(double, gait, p->gait) OC_PROP(double, scale, p->scale) OC_PROP(double, burnt, p->burnt) OC_PROP(double, fall, p->fall) OC_PROP(int, aim, p->aim) OC_PROP(double, pace, p->pace) OC_PROP(double, course, p->course) OC_PROP(bool, air, p->air) OC_PROP(int, move, p->move) OC_PROP(double, strike, p->strike) OC_PROP(int, ride, p->ride) OC_PROP(int, act, p->act) OC_PROP(double, into, p->into)
+	OC_PROP(double, size, p->size) OC_PROP(double, gait, p->gait) OC_PROP(double, scale, p->scale) OC_PROP(double, burnt, p->burnt) OC_PROP(double, fall, p->fall) OC_PROP(int, aim, p->aim) OC_PROP(double, pace, p->pace) OC_PROP(double, course, p->course) OC_PROP(bool, air, p->air) OC_PROP(int, move, p->move) OC_PROP(double, strike, p->strike) OC_PROP(int, ride, p->ride) OC_PROP(int, act, p->act) OC_PROP(double, leap, p->leap) OC_PROP(double, into, p->into)
 	// How it moves in the simulation, m/s.
 	godot::Vector2 going() const { return godot::Vector2(float((p->x - p->px) / DT), float((p->y - p->py) / DT)); }
 	double get_ox() const { return sim ? sim->ox : own_ox; }
@@ -107,6 +107,10 @@ public:
 	void shove(const godot::Vector3 &v, double x, double y, double h, double r) { if (rag) rag->shove({ v.x, v.y, v.z }, x, y, h, r); }
 	bool is_limp() const { return rag != nullptr; }
 	bool is_santa() const { return santa(*p); }
+	int get_errand() const { return errand(*p); }
+	// Someone of the traffic stops for so long, turns to yaw and does something with their hands (aim). False: not now.
+	bool stop_for(double secs, int aim, double yaw);
+	bool is_stopped() const { return p->halt; }
 	static void set_christmas(bool on) { christmas = on; }
 	bool is_simulated() const { return sim != nullptr; }
 	void place(double x, double y, double h, double yaw) { p->x = p->px = x; p->y = p->py = y; p->h = p->ph = h; p->yaw = p->pyaw = yaw; }

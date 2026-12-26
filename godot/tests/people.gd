@@ -19,13 +19,24 @@ func _ready() -> void:
 	for i in 24:
 		var o := PedBody.new()
 		o.id = i * 7 + 1; o.shirt = i; o.shirt_hex = -1; o.size = 0.94 + (i * 5 % 12) / 100.0; o.scale = 1.0
-		o.place(p.x + (i % 8 - 3.5) * 0.95, p.y - (i / 8) * 1.7 + 2.0, p.h, -PI / 2 + (i % 3 - 1) * 0.6)
+		o.place(p.x + (i % 8 - (3.5 if not a.has("habits") else 1.8)) * (0.95 if not a.has("habits") else 1.25), p.y - (i / 8) * 1.7 + 2.0, p.h, -PI / 2 + (i % 3 - 1) * 0.6)
 		o.state = 0 if i < 16 else [1, 1, 3, 4, 1, 1, 1, 1][i % 8]; o.gait = i * 0.8; o.pace = 1.0 if i >= 8 and i < 16 else 0.0
 		if i >= 22: o.aim = i - 21
 		if a.has("limp"): o.go_limp(Vector3.ZERO, Vector3(randf_range(-4, 4), randf_range(-4, 4), 1.5), 1.0)
 		peds.append(o)
 	if a.has("air"): peds[3].id = -1; peds[3].shirt_hex = 0xff7a1a; peds[11].id = -9; peds[11].shirt_hex = 0x22345e; peds[12].id = -10; peds[12].shirt_hex = 0xe0561f      # the player, police, a medic
 	var none: Array[CarBody] = []
+	if a.has("habits"):          # two rows: errands standing and walking; fist, talk, talk, point, film, a jump in three steps
+		for i in peds.size():
+			var o := peds[i]
+			o.aim = 0; o.state = 1; o.pace = 0.0; o.ride = 0
+			if i < 8:
+				o.id = 100 + i * 100
+				while o.errand() != [3, 1, 2, 4][i % 4]: o.id += 1
+				o.state = 1 if i < 4 else 0
+			else:
+				o.id = 1000 + i * 37; o.aim = [10, 11, 11, 12, 5, 0, 0, 0][(i - 8) % 8]
+				if i > 12: o.leap = [0.8, 0.55, 0.25][(i - 13) % 3]
 	if a.has("reel"):
 		# One row per person: hit from the left, the front, behind; every column a moment later.
 		peds.clear()
