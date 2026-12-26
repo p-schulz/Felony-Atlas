@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Builds the vehicles of the Godot game:  python3 tools/build-models.py  (needs numpy and Pillow)
+"""Builds the vehicles of the Godot game:  python3 tools/build-models.py [--shapes]  (needs numpy and Pillow)
 
-The shapes are in tools/models/shapes.py, the paint in tools/models/sheets.py. Writes
+The shapes are in tools/models/shapes.py, the paint in tools/models/sheets.py, the tank in tools/models/tank.py. Writes
   godot/assets/models/vehicles.glb            one mesh per body, two wheels, a spoked hoop. In metres; UV is
                                               the place on the sheet, UV2.x the material (see KIND)
   godot/assets/textures/bodies.webp, bodies_mask.webp     a layer of 1024 px per vehicle (2 x 8), and
@@ -15,7 +15,7 @@ from PIL import Image
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE / "models"))
-import glb, sheets
+import glb, sheets, tank
 from shapes import MODELS, PATCH, SHEET, Shape, to_view, view_of
 
 GAME = HERE.parent / "godot"
@@ -202,11 +202,13 @@ def outward(mesh):
 
 def main():
     meshes = {n: outward(body(n)) for n in MODELS}
+    meshes |= {"tank_hull": outward(tank.hull()), "tank_turret": outward(tank.turret())}
     meshes |= {"wheel_alloy": wheel(True), "wheel_steel": wheel(False), "hoop": hoop()}
     # What is far away: TrafficView draws these instead (assets/models/lods.res has the bodies, tests/pack_lods.gd).
     for k in (1, 2, 3): meshes |= {f"wheel_alloy_{k}": wheel_far(True, k), f"wheel_steel_{k}": wheel_far(False, k), f"hoop_{k}": hoop_far(k)}
     (GAME / "assets/models").mkdir(exist_ok=True)
     glb.save(GAME / "assets/models/vehicles.glb", meshes)
+    if "--shapes" in sys.argv: return                    # the paint stays as it is
     layers = [f() for _, f in sheets.LAYERS]
     for name, k in (("bodies", 0), ("bodies_mask", 1)):
         im = Image.new(layers[0][k].mode, (2 * SHEET, ROWS * SHEET))

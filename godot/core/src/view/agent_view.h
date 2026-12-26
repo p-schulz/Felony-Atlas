@@ -14,7 +14,7 @@ struct Mat34 { float m[12]; };                  // row major, translation in the
 
 class AgentView {
 public:
-	enum Pool { P_PAINT, P_GLASS, P_DARK, P_WHEEL, P_TAIL, P_HEAD, P_HOOP, P_ALLOY, P_BODY, P_PERSON = P_BODY + MODEL_COUNT, P_PERSON_MID, P_PERSON_FAR, P_SKIRT, P_COAT,
+	enum Pool { P_PAINT, P_GLASS, P_DARK, P_WHEEL, P_TAIL, P_HEAD, P_HOOP, P_ALLOY, P_BODY, P_TANK_HULL = P_BODY + MODEL_COUNT, P_TANK_TURRET, P_PERSON, P_PERSON_MID, P_PERSON_FAR, P_SKIRT, P_COAT,
 		P_HAIR_CROP, P_HAIR_PARTED, P_HAIR_LONG, P_HAIR_BOB, P_HAIR_BUN, P_HAIR_TAIL, P_HAIR_CURLS, P_BEARD, P_HAT_BEANIE, P_HAT_CAP, P_HAT_FELT, P_HAT_PEAKED, P_HELMET, P_HOOD, P_COLLAR, P_BACKPACK, P_BALL, P_BAG, P_UMBRELLA, P_LAMP,
 		P_BEAM, P_GLARE, P_GLOW, P_SHADOW, P_SIG_POLE, P_SIG_HEAD, P_CARRIER, POOLS };
 	static const char *const POOL_NAMES[POOLS];
@@ -26,7 +26,7 @@ public:
 	Buffer more[LEVELS - 1][POOLS];
 	int levels[POOLS] = {};
 	// The player's vehicle once more, for its shadow alone, when no other vehicle casts one.
-	static const int CASTERS = P_BODY + MODEL_COUNT;
+	static const int CASTERS = P_PERSON;
 	Buffer cast[CASTERS];
 	// People throw their shadows with a plain body: near the camera, and further away.
 	Buffer plain[2];
