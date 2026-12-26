@@ -5,14 +5,17 @@ extends Node3D
 
 const NEAR := 150.0                # m: tiles closer than this have them
 const FAR := 210.0                 # from here on they are let go
+const ROOFS := 420.0               # aerials and masts are seen from further away
 
 var material: ShaderMaterial
 var _tiles := {}                   # tile -> MeshInstance3D, null: has none
+var _roofs := {}                   # tile -> MeshInstance3D or null: what stands on the roofs
 var _task := -1
 var _made: ArrayMesh
 var _what := Vector2.ZERO          # tile and size of the task
 var _size := 1.0
 var _wait := 0.0
+var _later := 0.0
 
 func _init(mats: Materials) -> void:
 	material = mats.wet(Materials.shader("front", { "class_colour": mats.class_colour("building") }))
@@ -22,8 +25,33 @@ func show_player(at: Vector3, on: bool, inside := 0.0) -> void:
 	material.set_shader_parameter("inside", inside)
 	material.set_shader_parameter("you", Vector4(at.x, at.y, at.z, 2.6 if on else 0.0))
 
+## Aerials and masts, a tile at a time.
+func _aerials(map: OsmMap, here: Dictionary, far: Callable) -> void:
+	if not map.has_method("aerials"): return      # an older library
+	var reach := ROOFS * (0.6 if Settings.light else 1.0)
+	for i: int in _roofs.keys():
+		if here.has(i) and far.call(i) < reach + 60.0: continue
+		if _roofs[i]: _roofs[i].queue_free()
+		_roofs.erase(i)
+	var best := -1
+	var least := reach
+	for i: int in here:
+		var d: float = least if _roofs.has(i) else far.call(i)
+		if d < least: least = d; best = i
+	if best < 0: return
+	var keep := PackedVector2Array()
+	if Game.helis: for q: Dictionary in Game.helis.pads: keep.append(Vector2(q.x, q.y))
+	var m := map.aerials(best, keep)
+	_roofs[best] = null
+	if m == null: return
+	var o := MeshInstance3D.new()
+	o.mesh = m; o.material_override = material
+	o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if Settings.light else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	add_child(o); _roofs[best] = o
 ## here: the tiles whose meshes are there; far(i): m from the view to tile i.
 func step(dt: float, map: OsmMap, here: Dictionary, far: Callable) -> void:
+	_later -= dt
+	if _later <= 0.0: _later = 0.1; _aerials(map, here, far)
 	if _task >= 0:
 		if not WorkerThreadPool.is_task_completed(_task): return
 		WorkerThreadPool.wait_for_task_completion(_task); _task = -1
@@ -62,3 +90,5 @@ func clear() -> void:
 	if _task >= 0: WorkerThreadPool.wait_for_task_completion(_task); _task = -1
 	_made = null
 	for i: int in _tiles.keys(): _drop(i)
+	for o: Variant in _roofs.values(): if o: o.queue_free()
+	_roofs.clear()

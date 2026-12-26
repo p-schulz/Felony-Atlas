@@ -46,7 +46,7 @@ var values := {
 	"contrast": LOOK.contrast,                                # percent, of the finished picture
 	"saturation": LOOK.saturation,
 	"shade": LOOK.shade,                                   # percent: how dark shade is against sunlight
-	"leaves": "green",                              # season: blossom, autumn and bare branches
+	"leaves": "green",                              # until winter; season: blossom and autumn too
 	"textures": "plain" if light else "fine",       # fine: relief, and full size on the desktop
 	"lighting": "near" if light else "full",        # which lamps and headlights are real lights
 	"ui_scale": 1.0,

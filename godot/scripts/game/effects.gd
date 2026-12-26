@@ -211,6 +211,7 @@ func shell() -> MeshInstance3D:
 ## triangles leave the city's meshes and topple as one piece, slide a little and lie there for two
 ## minutes. Props come loose instead.
 func topple(k: Dictionary) -> void:
+	Game.world.festive.fell(k.x, k.y)
 	if k.kind == "prop":
 		Game.save.poles.append(Vector2(k.x, k.y))
 		loose.take(k)

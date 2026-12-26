@@ -28,7 +28,7 @@ func _ready() -> void:
 	main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	main.set_process(false)
-	for t: String in ["live"] if only == "live" else ["packages", "textures", "daylight", "weather", "drive", "small", "bench", "start", "enter", "jobs", "combat", "medics", "bumps", "reel", "sandbox", "town", "sites", "police", "search", "duty", "beat", "stream", "finds", "tank", "heli", "water", "poles", "props", "bikes", "places", "trade", "rules", "rails", "news", "money", "extras", "streets", "power", "load", "below", "indoors", "tunnels", "santa", "gifts", "race", "feats", "plants", "fire", "fronts", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "editor", "traffic", "input", "look", "choices", "signs", "works", "size", "ui", "film", "worlds", "sound", "maker", "boarding", "damage", "churches", "tracks", "outskirts", "clothes", "impact", "habits", "interface"]:
+	for t: String in ["live"] if only == "live" else ["packages", "textures", "daylight", "weather", "drive", "small", "bench", "start", "enter", "jobs", "combat", "medics", "bumps", "reel", "sandbox", "town", "sites", "police", "search", "duty", "beat", "stream", "finds", "tank", "heli", "water", "poles", "props", "bikes", "places", "trade", "rules", "rails", "news", "money", "extras", "streets", "power", "load", "below", "indoors", "tunnels", "santa", "festive", "gifts", "race", "feats", "plants", "fire", "fronts", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "editor", "traffic", "input", "look", "choices", "signs", "works", "size", "ui", "film", "worlds", "sound", "maker", "boarding", "damage", "churches", "tracks", "outskirts", "clothes", "impact", "habits", "interface"]:
 		if only and t not in only.split(",") and t != "start": continue
 		var t0 := Time.get_ticks_msec()
 		var f := failed
@@ -1134,6 +1134,37 @@ func t_news() -> void:
 	run(3.0)
 	ok(Game.classic.health < 100.0, "an angry dog bites", Game.classic.health)
 ## Christmas: Santas, and what they leave.
+## What is put up at Christmas, and what stands on the roofs all year.
+func t_festive() -> void:
+	await main.world.load_map("res://maps/stuttgart-small.fmap")
+	var w: World = main.world
+	var f := w.festive
+	w.set_xmas(false)
+	for i in 30: f.step(0.1, w)
+	ok(not f.visible, "nothing out of season")
+	w.set_xmas(true)
+	for i in 250: f.step(0.1, w)
+	var none := ["fir", "bow", "star", "ball", "pot", "wrap", "candle", "tree", "glow"].filter(func(k: String) -> bool: return f.count(k) == 0)
+	ok(w.winter() == 1.0, "only firs and pines keep their leaves")
+	ok(f.visible and none.is_empty(), "fir, bows, stars, trees and candles", none)
+	var before := f.count("wrap")
+	var c: Array = f._poles.values()[0]
+	for l: Array in f._poles.values(): if f._cells.has(Vector2i((Vector2(l[0][0], l[0][1]) / Festive.CELL).floor())): c = l
+	for l: Array in c: w._broken[l[5]] = true; f.fell(l[0], l[1])
+	for i in 250: f.step(0.1, w)
+	ok(f.count("wrap") < before, "a lamp that falls takes its ribbon along", [before, f.count("wrap")])
+	var at := Vector3.INF
+	for q: Variant in f._squares.values(): if q is Vector3 and f._cells.has(Vector2i((Vector2(q.x, q.y) / Festive.CELL).floor())): at = q
+	ok(at != Vector3.INF and w.map.blocked(at.x, at.y, at.z), "one does not walk through the big tree", at)
+	w.set_xmas(false); f.step(0.1, w)
+	ok(not f.visible and not w.map.blocked(at.x, at.y, at.z), "and all of it is gone after")
+	for i in 80: w.fronts._later = 0.0; w.fronts._aerials(w.map, w._nodes, func(_i: int) -> float: return 0.0)
+	var n := w.map.aerial_count()
+	var masts := w.map.masts()
+	ok(n[0] + n[1] > 20 and n[2] > 0 and n[3] > 0, "aerials, dishes, masts and towers on the roofs", n)
+	ok(Array(masts).all(func(q: Vector3) -> bool: return w.map.blocked(q.x, q.y, q.z - 3.0)), "masts are solid", masts.size())
+	ok(Array(masts).all(func(q: Vector3) -> bool: return Game.helis.pads.all(func(o: Dictionary) -> bool: return Vector2(o.x - q.x, o.y - q.y).length() > 10.0)), "and clear of the helicopters")
+	await main.world.load_map("res://maps/test-town.fmap")
 func t_santa() -> void:
 	await fresh()
 	var p := Game.player

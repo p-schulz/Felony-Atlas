@@ -6,7 +6,7 @@ render_mode diffuse_lambert;
 #include "weather.gdshaderinc"
 uniform vec3 class_colour = vec3(0.06);
 uniform vec4 you = vec4(0.0);      // the player (w: how wide what is above them opens)
-const int PLAIN = 0, BARS = 1, GLASS = 2, SLATS = 3, FAN = 4, CLOTH = 5, PLANTS = 6, BOARDS = 7, METAL = 8;
+const int PLAIN = 0, BARS = 1, GLASS = 2, SLATS = 3, FAN = 4, CLOTH = 5, PLANTS = 6, BOARDS = 7, METAL = 8, LAMP = 9;
 varying vec3 v_pos;
 varying vec3 v_n;
 varying flat int v_stuff;
@@ -44,6 +44,7 @@ void fragment() {
 		albedo = mix(vec3(0.05, 0.12, 0.03), albedo, step(0.56, fract(a * 5.1 + dot(floor(v_pos * 14.0), vec3(0.37, 0.71, 0.53))))) * (0.6 + 0.8 * a);
 	} else if (v_stuff == BOARDS) albedo *= (0.94 + 0.1 * step(0.5, fract(UV.x))) * (1.0 - 0.45 * (1.0 - smoothstep(0.0, 0.012 + w.x, abs(fract(UV.x + 0.5) - 0.5))));
 	else if (v_stuff == METAL) { rough = 0.4; }
+	float lit = v_stuff == LAMP ? smoothstep(0.2, 0.6, sin(wx_time * 3.1)) * mix(0.8, 5.0, lx_night) : 0.0;      // the red light of a tower
 	if (lx_semantic > 0.5) { ALBEDO = vec3(0.0); SPECULAR = 0.0; ROUGHNESS = 1.0; EMISSION = to_output(class_colour); }
 	else {
 		vec2 at = vec2(v_pos.x + v_pos.z, v_pos.y);
@@ -54,6 +55,6 @@ void fragment() {
 		wx_surface(albedo, rough, metal, n, v_pos, n.y, 0.4, 0.0, 0.0, 0.8, -1.0);
 		ALBEDO = to_output(albedo); ROUGHNESS = rough;
 		vec3 view = normalize((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz), r = reflect(-view, n);
-		SKY_LIGHT(hemisphere(n)); EMISSION = to_output(albedo * hemisphere(n) * SKY_PART + sky * mix(wx_sky_h, wx_sky_m, clamp(r.y * 1.5, 0.0, 1.0)) * (0.12 + 0.5 * pow(1.0 - clamp(dot(n, view), 0.0, 1.0), 4.0)));
+		SKY_LIGHT(hemisphere(n)); EMISSION = to_output(lit * vec3(1.0, 0.05, 0.02) + albedo * hemisphere(n) * SKY_PART + sky * mix(wx_sky_h, wx_sky_m, clamp(r.y * 1.5, 0.0, 1.0)) * (0.12 + 0.5 * pow(1.0 - clamp(dot(n, view), 0.0, 1.0), 4.0)));
 	}
 }

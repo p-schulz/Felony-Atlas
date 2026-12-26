@@ -43,12 +43,13 @@ struct Builder {
 	void tube(const std::vector<Knot> &k, int sides) {
 		double along = 0;
 		int before = -1;
+		const double round_ = std::max(1.0, std::round(k[0].r * 12));      // units of u once round it; the shader needs to know (COLOR.r)
 		for (size_t i = 0; i < k.size(); i++) {
 			const V3 t = (k[std::min(i + 1, k.size() - 1)].p - k[i ? i - 1 : 0].p).unit();
 			const V3 a = t.cross(std::fabs(t.z) > 0.9 ? V3{ 1, 0, 0 } : V3{ 0, 0, 1 }).unit(), b = t.cross(a);
 			if (i) along += (k[i].p - k[i - 1].p).len();
 			const int first = int(m.pos.size() / 3);
-			for (int s = 0; s <= sides; s++) { const double w = s * 6.283185 / sides; const V3 n = a * std::cos(w) + b * std::sin(w); put(k[i].p + n * k[i].r, n, double(s) / sides * std::max(1.0, std::round(k[0].r * 12)), along, 0, 1, 1); }
+			for (int s = 0; s <= sides; s++) { const double w = s * 6.283185 / sides; const V3 n = a * std::cos(w) + b * std::sin(w); put(k[i].p + n * k[i].r, n, double(s) / sides * round_, along, round_ / 32, 1, 1); }
 			if (before >= 0) for (int s = 0; s < sides; s++) m.idx.insert(m.idx.end(), { before + s, first + s, before + s + 1, before + s + 1, first + s, first + s + 1 });
 			before = first;
 		}

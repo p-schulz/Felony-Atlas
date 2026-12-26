@@ -353,7 +353,7 @@ func _graphics_rows() -> Array[Dictionary]:
 	r.append(_switch("SKY", "sky", "CLOUDS, STARS, MOON AND LOW SUN IN THE TILTED VIEW. OFF: PLAIN HAZE"))
 	if plus: r.append_array([_choice("LAMPS", "lighting", [["full", "ALL REAL"], ["near", "NEAREST"]], "NEAREST: FASTER, LIGHT FURTHER AWAY IS PAINTED"), _switch("REFLECTIONS", "mirrors", "LAMPS AND SIGNS IN WET STREETS. DESKTOP ONLY"), _switch("SOFT CORNERS", "contact", "DARKER WHERE THINGS MEET. DESKTOP ONLY")])
 	r.append_array([_switch("GLOW", "glow", "BLOOM AND COLOUR GRADE"), _head("LOOK"), _choice("STYLE", "style", [["gritty", "GRITTY"], ["clean", "CLEAN"]], "GRITTY: DUST BY DAY, VIOLET NIGHTS. CLEAN: AS IT WAS"), _item("CONTRAST AND COLOUR", _go.bind("look"), "SUN AND SHADE, CONTRAST, SATURATION"),
-		_choice("LEAVES", "leaves", [["green", "EVERGREEN"], ["season", "BY SEASON"]], "BY SEASON: BLOSSOM, AUTUMN, BARE IN WINTER"), _switch("OUTLINES", "outline", "INK LINES AROUND CARS, PEOPLE AND THINGS. LOOKS LIKE A COMIC"), _switch("PIXELS", "retro", "THE WHOLE GAME LIKE THIS MENU"), _head("DEVELOPERS"), _item("TOOLS", _go.bind("dev"), "PROFILER, RECORDINGS, WHAT COSTS WHAT"), _return()])
+		_choice("LEAVES", "leaves", [["green", "GREEN TILL WINTER"], ["season", "BY SEASON"]], "BY SEASON: BLOSSOM, AUTUMN, BARE IN WINTER"), _switch("OUTLINES", "outline", "INK LINES AROUND CARS, PEOPLE AND THINGS. LOOKS LIKE A COMIC"), _switch("PIXELS", "retro", "THE WHOLE GAME LIKE THIS MENU"), _head("DEVELOPERS"), _item("TOOLS", _go.bind("dev"), "PROFILER, RECORDINGS, WHAT COSTS WHAT"), _return()])
 	return r
 
 # ---------- measuring ----------

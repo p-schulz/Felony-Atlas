@@ -52,6 +52,7 @@ var road_boards: RoadBoards        # motorway signs
 var works := Works.new()            # what turns, blinks and smokes
 var fronts: Fronts
 var herbs: Undergrowth
+var festive := Festive.new()          # what is put up for Christmas
 var _broken := {}                  # lamps that were run over
 var _tween := { }
 var _key := ""
@@ -59,7 +60,6 @@ var _lamps := PackedFloat32Array() # x, y, h, H per street lamp
 var _lamp_pool: MultiMeshInstance3D
 var _lamp_halo: MultiMeshInstance3D
 var _neon_pool: MultiMeshInstance3D
-var _tree_lights: MeshInstance3D
 var _rain: MeshInstance3D
 var _snow: MeshInstance3D
 var snow_tracks := SnowTracks.new()
@@ -189,6 +189,7 @@ func load_map(file: String, at := Vector2.ZERO) -> bool:
 	if herbs == null: herbs = Undergrowth.new(plants); add_child(herbs)
 	shops.build(map.signs(), city.get("shops", []), map)
 	if not works.is_inside_tree(): add_child(works)
+	if not festive.is_inside_tree(): add_child(festive)
 	works.build(mats, objects)
 	if road_boards == null: road_boards = RoadBoards.new(mats); add_child(road_boards)
 	road_boards.build(objects.get("boards", []), str(m.get("country")))
@@ -393,8 +394,9 @@ func clear() -> void:
 	_boxes.clear(); _state.clear(); _nodes.clear(); _next = 0.0
 	if package: package.close()
 	_broken.clear(); lights.setup(PackedFloat32Array(), false)
-	for o: Node in [_lamp_pool, _lamp_halo, _neon_pool, _tree_lights]: if o: o.queue_free()
-	_lamp_pool = null; _lamp_halo = null; _neon_pool = null; _tree_lights = null
+	festive.clear()
+	for o: Node in [_lamp_pool, _lamp_halo, _neon_pool]: if o: o.queue_free()
+	_lamp_pool = null; _lamp_halo = null; _neon_pool = null
 	map = null; objects = {}; districts = {}; city = {}
 
 func _pool(n: int, tint: Color, priority: int, lift: float) -> MultiMeshInstance3D:
@@ -435,37 +437,6 @@ func _build_lamps() -> void:
 			_neon_pool.multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3(7, 1, 7)), to_godot(neon[i * 4], neon[i * 4 + 1], neon[i * 4 + 2] + 0.25)))
 			_neon_pool.multimesh.set_instance_color(i, shops.light_of(neon[i * 4], neon[i * 4 + 1], mats.neon_colors[int(neon[i * 4 + 3]) % mats.neon_colors.size()], i))
 	if shops: shops.pool = _neon_pool.multimesh if n else null
-	if weather.xmas: _build_tree_lights()
-
-## Christmas lights: coloured bulbs on a spiral round the crowns of street trees.
-func _build_tree_lights() -> void:
-	const BULBS := [Color(2.6, 0.35, 0.25), Color(2.4, 1.7, 0.5), Color(0.4, 2.2, 0.6), Color(0.5, 0.9, 2.6), Color(2.3, 2.0, 1.6)]
-	var trees: Array = objects.get("trees", [])
-	var xf: Array[Vector3] = []
-	var col: Array[Color] = []
-	var n := 0
-	for i in range(0, trees.size(), 7):
-		if not trees[i + 6]: continue
-		var x: float = trees[i]; var y: float = trees[i + 1]; var tall: float = trees[i + 3]; var r0: float = trees[i + 4]
-		var conifer: bool = trees[i + 5] != 0
-		var ph := fmod(x * 0.37 + y * 0.71, TAU)
-		for k in 16:
-			var t := (k + 0.5) / 16.0
-			var a := ph + t * 3.2 * TAU
-			var r := r0 * 1.04 * (1.0 - 0.85 * t if conifer else sin(PI * (0.18 + 0.75 * t)))
-			xf.append(to_godot(x + cos(a) * r, y + sin(a) * r, trees[i + 2] + tall * (0.25 + 0.7 * t if conifer else 0.42 + 0.5 * t)))
-			col.append(BULBS[(k + n) % 5])
-		n += 1
-	if xf.is_empty(): return
-	# Small crossed quads would do; seen from above, flat ones are enough.
-	var o := _pool(xf.size(), Color.WHITE, 6, 0.0)
-	for i in xf.size():
-		o.multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3(0.85, 1, 0.85)), xf[i]))
-		o.multimesh.set_instance_color(i, col[i])
-	_tree_lights = MeshInstance3D.new()
-	_tree_lights.add_child(o.duplicate())
-	add_child(_tree_lights)
-	o.queue_free()
 
 # ---------- clock, weather, light ----------
 func set_hour(h: float) -> void:
@@ -531,6 +502,7 @@ func step(dt: float) -> void:
 	if light: works.step(dt, night, Vector3(light.hemi_sky.r, light.hemi_sky.g, light.hemi_sky.b) * light.hemi_intensity * 0.3 + Vector3.ONE * light.sun_intensity * 0.22 + Vector3.ONE * 0.05)
 	if fronts and map: fronts.step(dt, map, _nodes, func(i: int) -> float: return _far_to(i, Vector2(focus.x, -focus.z)))
 	if herbs and map: herbs.step(dt, map, _nodes, func(i: int) -> float: return _far_to(i, Vector2(focus.x, -focus.z)))
+	if festive.is_inside_tree(): festive.step(dt, self)
 	if _lamp_pool: (_lamp_pool.material_override as ShaderMaterial).set_shader_parameter("strength", minf(1.0, night * 0.95 * (1.0 + 0.7 * weather.wet)))
 	if _neon_pool: (_neon_pool.material_override as ShaderMaterial).set_shader_parameter("strength", minf(1.0, night * (0.34 if grit else 0.6) * (1.0 + 0.7 * weather.wet)))
 
@@ -539,17 +511,21 @@ var _veiled := {}
 func veil(yes: bool) -> void:
 	if yes != _veiled.is_empty(): return
 	if yes:
-		for o: Node3D in [_tiles, plants, shops, fronts, herbs, works, road_boards, outskirts]: if o: _veiled[o] = o.visible; o.visible = false
+		for o: Node3D in [_tiles, plants, shops, fronts, herbs, works, road_boards, outskirts, festive]: if o: _veiled[o] = o.visible; o.visible = false
 	else:
 		for o: Node3D in _veiled: if is_instance_valid(o): o.visible = _veiled[o]
 		_veiled.clear()
+## How bare the trees are whatever the setting says: in winter, at Christmas, and when it snows.
+func winter() -> float:
+	var d := float(doy)
+	return maxf(1.0 if weather.xmas else smoothstep(0.08, 0.35, weather.snow), maxf(1.0 - smoothstep(55.0, 70.0, d), smoothstep(328.0, 342.0, d)))
 func apply_lighting() -> void:
 	var w := weather
-	var key := "%s|%d|%d|%.3f|%.3f|%.3f|%.2f|%s|%s|%d|%s|%s" % [grit, roundi(hour * 240.0), doy, w.rain, w.fog, w.snow, w.cover, glow, semantic, Settings.get_value("shade"), below, under]
+	var key := "%s|%s|%d|%d|%.3f|%.3f|%.3f|%.2f|%s|%s|%d|%s|%s" % [w.xmas, grit, roundi(hour * 240.0), doy, w.rain, w.fog, w.snow, w.cover, glow, semantic, Settings.get_value("shade"), below, under]
 	if key == _key: return
 	_key = key
-	if plants: plants.set_season(doy)
-	if outskirts: outskirts.set_season(doy)
+	if plants: plants.set_season(doy, winter())
+	if outskirts: outskirts.set_season(doy, winter())
 	var high := Daylight.sun_position(lat, hour, doy)
 	light = Daylight.at(high, w.rain, w.fog, w.snow, w.cover, grit)
 	var l := light
@@ -604,7 +580,6 @@ func apply_lighting() -> void:
 	var lit := night > 0.15 and not semantic
 	for o: Node3D in [_lamp_pool, _lamp_halo, _neon_pool]: if o: o.visible = lit
 	if _lamp_pool and lights.full: _lamp_pool.visible = false      # painted light, where there is no real one
-	if _tree_lights: _tree_lights.visible = night > 0.12 and not semantic
 	if _lamp_halo: (_lamp_halo.material_override as ShaderMaterial).set_shader_parameter("strength", minf(1.0, night))
 	# Without shadows the sun would shine through the street.
 	if under and not sun.shadow_enabled: sun.visible = false

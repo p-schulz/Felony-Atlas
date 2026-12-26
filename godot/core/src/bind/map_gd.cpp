@@ -530,15 +530,8 @@ PackedFloat32Array OsmMap::plants_near(double x, double y, double r, bool bushes
 	}
 	return out;
 }
-Ref<ArrayMesh> OsmMap::build_fronts(int ticket, double size) {
-	lock->lock();
-	std::pair<std::shared_ptr<Fronts>, std::vector<float>> f;
-	if (const auto it = tickets.find(ticket); it != tickets.end()) { f = std::move(it->second); tickets.erase(it); }
-	lock->unlock();
-	FrontMesh m;
-	if (f.first) osmcore::build_fronts(*f.first, f.second, float(size), m);
+static Ref<ArrayMesh> mesh_of(const FrontMesh &m) {
 	if (m.idx.empty()) return Ref<ArrayMesh>();
-	balcony_count += m.balconies;
 	const size_t n = m.pos.size() / 3;
 	PackedVector3Array p, nr; PackedVector2Array u; PackedColorArray c; PackedInt32Array I;
 	p.resize(n); nr.resize(n); u.resize(n); c.resize(n); I.resize(m.idx.size());
@@ -552,6 +545,44 @@ Ref<ArrayMesh> OsmMap::build_fronts(int ticket, double size) {
 	mesh.instantiate();
 	mesh->add_surface_from_arrays(Mesh::PRIMITIVE_TRIANGLES, a);
 	return mesh;
+}
+Ref<ArrayMesh> OsmMap::build_fronts(int ticket, double size) {
+	lock->lock();
+	std::pair<std::shared_ptr<Fronts>, std::vector<float>> f;
+	if (const auto it = tickets.find(ticket); it != tickets.end()) { f = std::move(it->second); tickets.erase(it); }
+	lock->unlock();
+	FrontMesh m;
+	if (f.first) osmcore::build_fronts(*f.first, f.second, float(size), m);
+	balcony_count += m.balconies;
+	return mesh_of(m);
+}
+
+Ref<ArrayMesh> OsmMap::aerials(int i, const PackedVector2Array &keep) {
+	ERR_FAIL_INDEX_V(i, int(tiles.size()), Ref<ArrayMesh>());
+	const Tile &t = tiles[size_t(i)];
+	if (!t.ready || !t.fronts || t.fronts->list.empty()) return Ref<ArrayMesh>();
+	WalkGrid &g = d.grid;
+	FrontMesh m;
+	std::vector<float> K;
+	for (const Vector2 &q : keep) { K.push_back(q.x); K.push_back(-q.y); }
+	const size_t before = aerial.solid.size();
+	osmcore::build_aerials(*t.fronts,
+		[&](double x, double z) { const int k = g.idx(x, -z); if (const auto it = bare_roof.find(k); it != bare_roof.end()) return double(it->second); return k >= 0 && std::isfinite(g.block[size_t(k)]) && g.block[size_t(k)] < 1e5 ? double(g.block[size_t(k)]) : double(NAN); },
+		[&](double x, double z) { return g.ground(x, -z); }, K, m, aerial);
+	size_t end = before;
+	for (size_t q = before; q + 2 < aerial.solid.size(); q += 3) {
+		const int k = g.idx(aerial.solid[q], -aerial.solid[q + 1]);
+		if (k < 0 || !bare_roof.emplace(k, g.block[size_t(k)]).second) continue;      // the tile was here before
+		g.block[size_t(k)] = aerial.solid[q + 2];
+		for (int e = 0; e < 3; e++) aerial.solid[end++] = aerial.solid[q + size_t(e)];
+	}
+	aerial.solid.resize(end);
+	return mesh_of(m);
+}
+PackedVector3Array OsmMap::masts() const {
+	PackedVector3Array o;
+	for (size_t q = 0; q + 2 < aerial.solid.size(); q += 3) o.push_back(Vector3(aerial.solid[q], -aerial.solid[q + 1], aerial.solid[q + 2]));
+	return o;
 }
 
 // Trim is made of loose faces, which do not get simpler: from afar those are left out that are narrower than two or three pixels.
@@ -930,6 +961,14 @@ PackedVector2Array OsmMap::nav_path(double ax, double ay, double bx, double by) 
 	for (const NavPoint &p : d.nav.path(ax, ay, bx, by)) o.push_back(Vector2(real_t(p.x), real_t(p.y)));
 	return o;
 }
+bool OsmMap::near_rail(double x, double y, double r) const {
+	for (const RailLink &l : d.graph.rail.links) for (size_t i = 0; i + 5 < l.pts.size(); i += 3) {
+		const double ax = l.pts[i], ay = l.pts[i + 1], dx = l.pts[i + 3] - ax, dy = l.pts[i + 4] - ay, L = dx * dx + dy * dy;
+		const double t = L > 0 ? std::min(1.0, std::max(0.0, ((x - ax) * dx + (y - ay) * dy) / L)) : 0;
+		if (jhypot(ax + dx * t - x, ay + dy * t - y) < r) return true;
+	}
+	return false;
+}
 Dictionary OsmMap::lane(int i) const {
 	Dictionary o;
 	if (i < 0 || i >= int(d.lanes.size())) return o;
@@ -1112,6 +1151,9 @@ void OsmMap::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("take_tile", "index"), &OsmMap::take_tile);
 	ClassDB::bind_method(D_METHOD("fronts", "index"), &OsmMap::fronts);
 	ClassDB::bind_method(D_METHOD("build_fronts", "ticket", "size"), &OsmMap::build_fronts);
+	ClassDB::bind_method(D_METHOD("aerials", "index", "keep"), &OsmMap::aerials);
+	ClassDB::bind_method(D_METHOD("masts"), &OsmMap::masts);
+	ClassDB::bind_method(D_METHOD("aerial_count"), &OsmMap::aerial_count);
 	ClassDB::bind_method(D_METHOD("greens", "index"), &OsmMap::greens);
 	ClassDB::bind_method(D_METHOD("plants_near", "x", "y", "r", "bushes"), &OsmMap::plants_near);
 	ClassDB::bind_method(D_METHOD("lawn", "x", "y"), &OsmMap::lawn);
@@ -1126,6 +1168,9 @@ void OsmMap::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("water_level"), &OsmMap::water_level);
 	ClassDB::bind_method(D_METHOD("afloat", "x", "y", "yaw", "length", "width", "height"), &OsmMap::afloat);
 	ClassDB::bind_method(D_METHOD("sight", "ax", "ay", "bx", "by", "h"), &OsmMap::sight);
+	ClassDB::bind_method(D_METHOD("drop_posts"), &OsmMap::drop_posts);
+	ClassDB::bind_method(D_METHOD("add_post", "x", "y", "r"), &OsmMap::add_post);
+	ClassDB::bind_method(D_METHOD("near_rail", "x", "y", "r"), &OsmMap::near_rail);
 	ClassDB::bind_method(D_METHOD("lakes", "least"), &OsmMap::lakes);
 	ClassDB::bind_method(D_METHOD("car_blocked", "x", "y", "yaw", "length", "width", "h", "height", "force", "over_water"), &OsmMap::car_blocked, DEFVAL(-1.0), DEFVAL(false));
 	ClassDB::bind_method(D_METHOD("smashed"), &OsmMap::smashed);

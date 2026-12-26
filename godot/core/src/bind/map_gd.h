@@ -7,6 +7,7 @@
 #include "../world/map_data.h"
 #include "../world/loose.h"
 #include "../view/fronts.h"
+#include "../view/aerials.h"
 #include "../view/greens.h"
 #include <memory>
 #include <functional>
@@ -76,6 +77,10 @@ public:
 	// fronts() for the walls in the game's own thread, build it on any: a mesh or null.
 	int fronts(int index);
 	godot::Ref<godot::ArrayMesh> build_fronts(int ticket, double size);
+	// Aerials, dishes and masts on the roofs of a tile (view/aerials.h): a mesh or null.
+	godot::Ref<godot::ArrayMesh> aerials(int index, const godot::PackedVector2Array &keep);      // keep: helicopters, x and y
+	godot::PackedVector3Array masts() const;       // x, y, top
+	godot::PackedInt32Array aerial_count() const { return { aerial.homes, aerial.dishes, aerial.cells, aerial.towers }; }
 	// What grows on the grass of a tile (view/greens.h), once it is here: { kind, shape, at, count, buffer
 	// for a MultiMesh } per block, and those near a place: tile, block, index, kind, x, y, h, H, R each.
 	godot::Array greens(int index) const;
@@ -92,6 +97,9 @@ public:
 	int wet(double x, double y) const { return d.grid.wet_at(x, y); }
 	double water_level() const { return d.grid.level; }
 	bool afloat(double x, double y, double yaw, double L, double W, double H) { hit.clear(); return d.grid.afloat(x, y, yaw, L, W, H); }
+	void add_post(double x, double y, double r) { d.grid.add_late_post(x, y, r); }      // something round that stands there from now on
+	void drop_posts() { d.grid.drop_late_posts(); }
+	bool near_rail(double x, double y, double r) const;
 	bool sight(double ax, double ay, double bx, double by, double h) { return d.grid.sight(ax, ay, bx, by, h); }
 	godot::Array lakes(double least) const;
 	// With force (m/s), what gives way at that speed does not block; take it with smashed().
@@ -168,6 +176,8 @@ private:
 	std::unordered_map<int, std::pair<std::shared_ptr<Fronts>, std::vector<float>>> tickets;
 	int next_ticket = 0;
 	std::atomic<int> balcony_count{ 0 };
+	AerialCount aerial;
+	std::unordered_map<int, float> bare_roof;      // cells with a mast in them -> the roof there
 	std::atomic<int> merged{ 0 };                                   // tiles 0 .. merged - 1 are in the map
 	godot::Ref<godot::CoreBind::Mutex> lock;
 	Json json_objects, json_traffic;

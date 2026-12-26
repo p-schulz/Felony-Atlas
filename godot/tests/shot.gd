@@ -406,6 +406,22 @@ func _ready() -> void:
 		if not range(w._boxes.size()).any(func(i: int) -> bool: return not w._nodes.has(i) and w._far_to(i, here) < 130.0): break
 		w._stream(0.3); await get_tree().process_frame
 	main.cam_h = (52.0 if main.flying() else 46.0 if Game.player.mode == 1 else 32.0) * main.zoom * (1.3 if Game.helis.hunter and Game.helis.hunter.saw else 1.0)
+	if a.has("roofs"):
+		for i in 80: main.world.fronts._later = 0.0; main.world.fronts._aerials(main.world.map, main.world._nodes, func(k: int) -> float: return main.world._far_to(k, Vector2(main.world.focus.x, -main.world.focus.z)))
+		print("frame aerials (homes, dishes, cells, towers) ", main.world.map.aerial_count(), " masts ", Array(main.world.map.masts()).slice(0, 14), " triangles ", main.world.fronts._roofs.values().map(func(o: Variant) -> int: return o.mesh.surface_get_array_index_len(0) / 3 if o else 0))
+	if a.has("xmas") and not Game.below.on():
+		for i in 160: main.world.festive.step(0.05, main.world)
+		var trees: Array = main.world.objects.get("trees", [])
+		print("frame conifers ", range(5, trees.size(), 7).filter(func(k: int) -> bool: return trees[k]).slice(0, 8).map(func(k: int) -> Vector3: return Vector3(trees[k - 5], trees[k - 4], trees[k - 2])))
+		var f: Festive = main.world.festive
+		if a.has("spans"):
+			for l: Array in f._shops.values(): for it: Dictionary in l: f._out = {}; f._garland(it, main.world)
+			for l: Array in f._ways.values(): for q: Vector4 in l: f._out = {}; f._alley(q, main.world)
+			var most := {}
+			for q: Array in f._spans.values(): if q: var c := Vector2i(((q[0] + q[1]) * 0.5 / 60.0).floor()); most[c] = most.get(c, 0) + 1
+			var top := most.keys(); top.sort_custom(func(x: Vector2i, y: Vector2i) -> bool: return most[x] > most[y])
+			print("frame spans of ", f._spans.size(), ": ", f._spans.values().filter(func(q: Array) -> bool: return not q.is_empty()).size(), " ", top.slice(0, 5).map(func(c: Vector2i) -> String: return "%s %d" % [(Vector2(c) + Vector2(0.5, 0.5)) * 60.0, most[c]]))
+		print("frame festive ", f._pools.keys().map(func(k: String) -> String: return "%s %d" % [k, f.count(k)]), " squares ", f._squares, " spans ", f._spans.values().filter(func(q: Array) -> bool: return not q.is_empty()).slice(0, 12), " walks ", f._ways.size())
 	main.advance(0.001, Intent.new())
 	print("frame tiles ", main.world._nodes.size(), " of ", main.world._boxes.size(), " loading ", main.world._loads.size(), " visible ", main.world._tiles.visible, " focus ", main.world.focus, " dark ", Game.below._dark.color.a, " p ", Vector3(p.x, p.y, p.h), " on ", Game.indoors.on(), " kids ", Game.indoors._root.get_child_count(), " under ", main.world.under, " below ", main.world.below, " sun ", main.world.sun.visible, " night ", main.world.night, " cam ", get_viewport().get_camera_3d().global_position)
 	print("load %d ms, start %d ms, frame script %.2f ms, vehicles %d people %d" % [t1 - t0, t2 - t1, step / maxf(1, n), Game.traffic.vehicle_count() if Game.traffic else 0, Game.traffic.ped_count() if Game.traffic else 0])

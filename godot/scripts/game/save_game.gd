@@ -199,6 +199,7 @@ func restore(s: Dictionary) -> void:
 	for i in range(Game.parked.size() - 1, -1, -1): if Game.parked.at(i).starter: Game.parked.erase(Game.parked.at(i))
 	for at: Vector2 in s.poles: Game.map.knock_near(at.x, at.y, 0.1, 0.0)
 	for f: Dictionary in Game.map.take_fallen():
+		world.festive.fell(f.x, f.y)
 		if f.kind == "prop":
 			Game.map.erase_prop(f.knock)
 			world.neon_off(f.x, f.y)

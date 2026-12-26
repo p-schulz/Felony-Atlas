@@ -259,7 +259,7 @@ These were open. They are defaults, not verdicts; change them if you disagree.
   width and place: a street has mostly one kind, a park a mix. The species tag of OpenStreetMap is not in the package and not used.
 - **Planters**: a tree on level paving stands in one: wood, brick, rusty steel or concrete, or a round stone bowl; one style per street, some with greenery. `OsmMap::find_planters` picks the places
   when the map loads (old worlds too) and keeps room for footpaths, parked cars, stairs, seats and posts: 1029 of the 1324 paved trees in Stuttgart. They are solid, as the trunk is.
-- A crown opens where it would hide the player. LEAVES in the options: evergreen (default), or by season with blossom, autumn colours and bare branches.
+- A crown opens where it would hide the player. LEAVES in the options: green till winter (default), or by season with blossom and autumn colours. Bare in winter, at Christmas and under snow either way (`World.winter()`), but for firs and pines.
 
 ## Overhead lines
 
@@ -894,6 +894,15 @@ calls it off. What follows (crime, engine, the player's car) is settled at the e
 - `scripts/ui/tally.gd` (`Game.tally`): time, hits and damage of a job, and a bonus of 15 % (quick), 10 % (at least 5 shots, 60 % of them hits) and 10 % (no damage). Not for lessons, shifts, races, rampages and turf wars.
 - Loading: `StartMenu._draw_load`, the world's own picture or one of `assets/loading`, and `TIPS`. The picture of a world is 480 x 300 now, taken without the edges where the display is; old small ones are still read.
 - Pictures: `shot.tscn` with `menu=load`, `menu=worlds`, `wheel=shotgun`, `tally=pad|key`.
+
+## Christmas decorations, winter trees, aerials
+
+- `scripts/world/festive.gd` (`Festive`): cells of 48 m around the view, one planned per frame, a MultiMesh per kind of thing (`festive_meshes.gd`), halos in `festive_glow.gdshader`. Shops, lamps, cafés, benches, parks, garlands over streets and footways from wall to wall, one big tree per square of 150 m. What is knocked down takes its decoration along (`fell`). Only while the Christmas switch is on.
+- `OsmMap.add_post()` makes the big tree solid, `near_rail()` keeps it off the tracks. With older libraries it has no collision.
+- Bare crowns: `brush()` in `plant.gdshader` draws thin twigs where the leaves were, fewer with the distance.
+- Bark (`bark()` in the same shader): ridges, plates of the plane, marks and scars of the birch, bands of the cherry. It closes round the trunk; COLOR.r of the wood says how many units that is (`plants.cpp`).
+- `core/src/view/aerials.cpp`: what stands on the roofs, made at run time from the walls of a tile and the walking grid, so existing worlds have it too. Television aerials on the ridges of homes, dishes, cell masts on flat roofs from 11 m, at most one lattice tower per tile from 15 m. Masts and towers are solid, and stay 15 m away from parked helicopters. Shown by `Fronts` up to 420 m. Older libraries show none.
+- Pictures: `shot.tscn` with `xmas doy=358 hour=17`, and `roofs` (prints where the masts are).
 
 ## Not verified: needs a real machine
 

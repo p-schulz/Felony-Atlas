@@ -59,10 +59,11 @@ func step(at: Vector2, sees: float) -> void:
 	var near := half - maxf(absf(at.x), absf(at.y)) < sees
 	for c: Node3D in get_children(): c.visible = near
 func is_ready() -> bool: return _job < 0 and _made.is_empty() and get_child_count() > 0
-func set_season(doy: int) -> void:
+func set_season(doy: int, winter := 0.0) -> void:
 	var d := float(doy)
 	var on: bool = Settings.get_value("leaves") == "season"
-	_things.set_shader_parameter("season", Vector2(smoothstep(258.0, 312.0, d), maxf(1.0 - smoothstep(82.0, 118.0, d), smoothstep(292.0, 332.0, d))) if on else Vector2.ZERO)
+	var s := Vector2(smoothstep(258.0, 312.0, d), maxf(1.0 - smoothstep(82.0, 118.0, d), smoothstep(292.0, 332.0, d))) if on else Vector2.ZERO
+	_things.set_shader_parameter("season", Vector2(s.x, maxf(s.y, winter)))
 
 # ---------- the border ----------
 ## Along the border and out from it: x east, y north.

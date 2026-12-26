@@ -156,12 +156,14 @@ func _mesh(kind: int, shape: int, far: bool) -> ArrayMesh:
 	return _meshes[key]
 
 ## The time of the year, unless they stay green (LEAVES in the options).
-func set_season(doy: int) -> void:
+## winter: 0 to 1, nothing but firs and pines keeps its leaves then.
+func set_season(doy: int, winter := 0.0) -> void:
 	var s := Vector4.ZERO
 	if Settings.get_value("leaves") == "season":
 		var d := float(doy)
 		var bare := maxf(1.0 - smoothstep(82.0, 118.0, d), smoothstep(292.0, 332.0, d))
 		s = Vector4(smoothstep(92.0, 100.0, d) * (1.0 - smoothstep(118.0, 128.0, d)), smoothstep(80.0, 100.0, d) * (1.0 - smoothstep(125.0, 160.0, d)), smoothstep(258.0, 312.0, d), bare)
+	s.w = maxf(s.w, winter)
 	material.set_shader_parameter("season", s)
 ## Where the crowns open.
 func show_player(at: Vector3, on: bool) -> void: material.set_shader_parameter("you", Vector4(at.x, at.y, at.z, 3.4 if on else 0.0))

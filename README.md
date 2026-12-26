@@ -130,10 +130,11 @@ Sorted, because the old list wasn't.
 - **Worlds are saved.** The lamp post you flattened on Tuesday is still flat on Friday.
 - **Real shops, real opening hours.** It's Germany. On Sundays you rob nobody.
 - **Churches.** Spires, onion domes, flying buttresses, stained glass that glows at night. The clocks are right twice a day.
+- **Aerials, dishes, cell masts, radio towers.** On the roofs, with a red light on top at night. Reception is still bad in the subway.
 - **Red tiled roofs, stairs to the top, bridges between them.** Over a thousand stairs in Stuttgart alone. Fire safety finally paid off.
 - **Lit windows have rooms behind them.** With tenants who go to bed at some point. You can't go up there. It's just nice to know.
 - **Walk-in ground floors.** 13 kinds: supermarkets, cafés, bars, banks, a clinic, a police station and more. With clerks, guests and furniture. The floors are dirty on purpose.
-- **Trees with leaves.** And branches. Nine kinds, some in planters. They lose the leaves in autumn if you tell them to.
+- **Trees with leaves.** And branches. Nine kinds, some in planters. In winter only the firs and pines keep theirs. We looked out of the window.
 - **Breakable street furniture.** Benches, bins, food stands, bus shelters, yellow post boxes, bottle banks, parking meters, that one grey cabinet. Mapped by volunteers, optional to you.
 - **Pavements with kerbstones, footpaths with setts.** Somebody laid every stone in little arcs. You will notice this once and never again.
 - **Industry.** Chimneys that smoke, cooling towers, silos, tank farms, warehouses with lorries at the dock, ports with cranes and more containers than sense. All the places crime films end in.
@@ -266,6 +267,8 @@ Sorted, because the old list wasn't.
 
 #### Christmas
 
+- **The whole town is decorated.** Fir garlands across the shopping streets, bows, stars, lights in the shop windows, wrapped lamp posts, candles on the café tables, strings of bulbs in the park. The council clearly had budget left.
+- **One big tree per square.** Ten metres, with presents. It wins against any car. The snowmen do not.
 - **Two pedestrians in a hundred are Santa.** While the Christmas switch is on. Hit one, by whatever means, and you get his magic.
 - **A sleigh with four reindeer.** Caps Lock on foot, or the Sleigh button. It flies.
 - **A present cannon.** Endless. Gift-wrapped. It explodes.

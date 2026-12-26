@@ -307,7 +307,6 @@ func start(options := {}) -> void:
 	world.weather.rng.seed = options.get("seed", randi())
 	world.weather.set_preset("cycle" if s.get_value("xmas") else s.get_value("weather"))
 	world.set_xmas(s.get_value("xmas"))
-	if s.get_value("xmas") and world._tree_lights == null: world._build_tree_lights()
 	world.set_hour(world.preset_hour(s.get_value("time")))
 	Game.blood.visible = s.get_value("blood")
 	view.set_casters(_casters())
@@ -638,7 +637,7 @@ func _setting_changed(key: String) -> void:
 		"size": Game.resize(v / 100.0); view.view.set_size(Game.size)
 		"lighting": world.set_lights(v)
 		"textures": world.mats.set_detail(); view.set_detail()
-		"leaves": if world.plants: world.plants.set_season(world.doy); world.outskirts.set_season(world.doy)
+		"leaves": world._key = ""
 		"traffic_radius":
 			if Game.traffic and v == 0: Game.traffic.set_focus(0, 0, 0, 0); Game.traffic.reseed()
 			Bus.note.emit(tr("Traffic simulated %d m around you") % v if v else "Traffic simulated on the whole map")
