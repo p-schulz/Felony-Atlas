@@ -1204,7 +1204,10 @@ func t_gifts() -> void:
 		if not g.on: break
 		var to: Dictionary = g.goal
 		if i % 2 == 0:
-			p.aloft = true; p.x = to.x - 10.0 * cos(to.face); p.y = to.y - 10.0 * sin(to.face); p.h = to.h + 12.0
+			p.aloft = true; p.x = to.x - 10.0 * cos(to.face); p.y = to.y - 10.0 * sin(to.face); p.h = to.h
+			# Above the neighbours: a taller house on the way would catch it.
+			for k in 13: p.h = maxf(p.h, Helis.top_below(to.x - k * cos(to.face), to.y - k * sin(to.face), 200.0))
+			p.h += 12.0
 			Game.classic.aim = Vector2(to.x, to.y); Game.classic.cool = 0.0; Game.weapons.current = "gift"
 			Game.classic.fire()
 			for k in 400: if Game.weapons._thrown: Game.weapons._fly(0.02)
