@@ -177,7 +177,7 @@ func show_vehicles(v: PackedFloat32Array) -> void:
 				l.look_at_from_position(from, from + Vector3(cos(yaw), -0.27, -sin(yaw)))
 				l.spot_angle = 27.0 if side else 33.0
 				l.spot_range = v[i + 6] * (1.15 if own else 1.0)
-				l.light_energy = (24.0 if side else 32.0) * _night / PI
+				l.light_energy = (24.0 if side else 32.0 if full else 9.0) * _night / PI        # not full: the painted beam lies there as well
 				l.shadow_enabled = shadows and own and full
 				if _rays and _rays.visible and nr < RAYS:
 					var far := v[i + 6] * 0.55

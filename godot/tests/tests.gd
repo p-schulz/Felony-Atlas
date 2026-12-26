@@ -138,7 +138,7 @@ func t_drive() -> void: await _replay("res://tests/player-test-town.json")
 func t_small() -> void:
 	var raw := FileAccess.get_file_as_bytes(ProjectSettings.globalize_path("res://").path_join("../web/osm-files/map.osm.gz")).decompress_dynamic(-1, FileAccess.COMPRESSION_GZIP)
 	var gen: RefCounted = ClassDB.instantiate("OsmGenerator")
-	var place := { "lat": 48.778625000000005, "lon": 9.17824, "half": 500, "country": "de", "name": "stuttgart-straight", "title": "Stuttgart", "smooth": 0.0, "merged_junctions": 0, "more_stairs": 0, "earthworks": 0, "ridged_roofs": 0, "road_tunnels": 0, "joined_buildings": 0, "curbstones": 0, "adverts": 0, "hydrants": 0, "street_objects": 0, "scenery": 0, "works": 0, "road_boards": 0, "guard_rails": 0, "turn_lanes": 0, "highways": 0, "churches": 0, "subways": 0 }
+	var place := { "lat": 48.778625000000005, "lon": 9.17824, "half": 500, "country": "de", "name": "stuttgart-straight", "title": "Stuttgart", "smooth": 0.0, "merged_junctions": 0, "clean_streets": 0, "more_stairs": 0, "earthworks": 0, "ridged_roofs": 0, "road_tunnels": 0, "joined_buildings": 0, "curbstones": 0, "adverts": 0, "hydrants": 0, "street_objects": 0, "scenery": 0, "works": 0, "road_boards": 0, "guard_rails": 0, "turn_lanes": 0, "highways": 0, "churches": 0, "subways": 0 }
 	gen.begin(place, raw, {})
 	while gen.step(): pass
 	var path := MapMaker.DIR + "stuttgart-straight.fmap"
@@ -179,6 +179,24 @@ func t_small() -> void:
 		return [at.size(), stuck]
 	var one: Array = turns.call(1); var four: Array = turns.call(0)
 	ok(one[0] == 1 and four[0] == 4 and one[1] == 0, "four nodes make one crossing", [one, four])
+	# A crossing: the kerb is lowered there, and the footpath reaches the street.
+	el = []
+	var spots: Array = [[-90, 0], [0, 0], [90, 0], [0, -14], [0, 14], [0, -40], [0, 40]]
+	for i in spots.size(): el.append({ "type": "node", "id": i + 1, "lat": 48.137 + spots[i][1] * 8.99337e-6, "lon": 11.575 + spots[i][0] * 1.343588e-5 })
+	el.append({ "type": "way", "id": 100, "nodes": [1, 2, 3], "tags": { "highway": "secondary", "sidewalk": "both", "name": "Test" } })
+	el.append({ "type": "way", "id": 101, "nodes": [4, 2, 5], "tags": { "highway": "footway", "footway": "crossing", "crossing": "zebra" } })
+	for w: Array in [[102, 4, 6], [103, 5, 7]]: el.append({ "type": "way", "id": w[0], "nodes": [w[1], w[2]], "tags": { "highway": "footway", "footway": "sidewalk" } })
+	gen = ClassDB.instantiate("OsmGenerator")
+	gen.begin({ "lat": 48.137, "lon": 11.575, "half": 150, "country": "de", "name": "kerbs", "title": "Kerbs" }, JSON.stringify({ "elements": el }).to_utf8_buffer(), {})
+	while gen.step(): pass
+	path = MapMaker.DIR + "kerbs.fmap"
+	ok(not MapMaker._store(gen.take(), path).has("error"), "a map with a crossing")
+	await main.world.load_map(path)
+	m = main.world.map
+	var kerb := [0.0, 25.0].map(func(x: float) -> float: return m.height(x, 4.0, 5.0, 1.0))
+	ok(kerb[1] > 0.12 and kerb[0] < kerb[1] - 0.02, "the kerb is lowered at a crossing", kerb)
+	ok(m.height(0.0, 9.0, 5.0, 1.0) > 0.05 and m.height(25.0, 9.0, 5.0, 1.0) < 0.02, "paving from the crossing to the footpath", [m.height(0.0, 9.0, 5.0, 1.0), m.height(25.0, 9.0, 5.0, 1.0)])
+	DirAccess.remove_absolute(path)
 	# Waking up in front of a hospital, not in the wall beside the phone.
 	await main.world.load_map("res://maps/stuttgart-small.fmap")
 	main.start({ "seed": 5 }); main.menu.visible = false
@@ -414,9 +432,10 @@ func t_sites() -> void:
 	p.exit(true); p.stand(246.0, 90.0, 0.0, 0.0)
 	# The barrier comes down before the train does.
 	var x: Dictionary = Game.crossings._gates[0]
-	ok(run(100.0, null, func() -> bool: return x.shut and x.a == 0.0), "a barrier that shuts", [x.shut, x.a])
+	# (The next train is 10 to 180 s away, as it happens.)
+	ok(run(500.0, null, func() -> bool: return x.shut and x.a == 0.0), "a barrier that shuts", [x.shut, x.a])
 	var far := func() -> bool: return Game.traffic.rail_near(251.0, 100.0, 30.0).any(func(c: CarBody) -> bool: return c.type != "tram")
-	ok(run(15.0, null, far), "and a train")
+	ok(run(40.0, null, far), "and a train")
 	# Terraces, barriers, plots, a wash, a rank.
 	var o: Dictionary = Game.world.objects
 	ok(o.get("huts", []).size() > 40 and o.get("washes", []).size() == 1 and o.get("ranks", []).size() == 2, "sheds, a wash, two ranks", [o.get("huts", []).size(), o.get("washes", []).size(), o.get("ranks", []).size()])
@@ -2591,6 +2610,13 @@ func t_outskirts() -> void:
 	var least := 1e4
 	for i in 240: main.advance(1.0 / 30.0, none); least = minf(least, p.h)
 	ok(not Game.tumble.active and p.x <= lim + 0.01 and least > h1 - 4.0, "nor flying", [p.x, least, h1])
+	# From the middle of the town it is there as well while the haze lets something through.
+	var style: Variant = Settings.values.style
+	Settings.values.style = "gritty"; main.world._key = ""; main.world.apply_lighting()
+	main.world.outskirts.step(Vector2.ZERO, INF if main.world.env.fog_density < 1.0 else main.world.env.fog_depth_end + 60.0)
+	ok(main.world.env.fog_density < 1.0 and main.world.outskirts.get_children().all(func(c: Node3D) -> bool: return c.visible), "thin haze hides nothing", main.world.env.fog_density)
+	Settings.values.style = style; main.world._key = ""; main.world.apply_lighting()
+
 func _towards(d: Vector2) -> Intent:
 	var i := Intent.new(); i.move = d; i.run = true
 	return i
@@ -3248,7 +3274,7 @@ func t_maker() -> void:
 	ok(form != "" and boxes.sub(str(plan.query), "()", true).strip_edges() == form.replace("{bbox}", "").replace("{wide}", "").strip_edges(), "server/queries asks what the generator needs: a changed question needs a new number")
 	var there := MapMaker.cities()
 	ok(there.size() >= 10, "cities that came with the game", there.size())
-	path = await m.make_city(there.filter(func(c: Dictionary) -> bool: return c.id == "tuebingen")[0])
+	path = await m.make_city(there.filter(func(c: Dictionary) -> bool: return c.id == "karlsruhe")[0])
 	ok(path != "", "one of them is built without a network", m.error)
 	if path: DirAccess.remove_absolute(path)
 	path = await m.make_file("res://tests/overpass-test-town.json")
@@ -3331,8 +3357,8 @@ func t_boarding() -> void:
 	Game.tumble.start(Vector2(3, 0), Vector3(0, 0, 1.0), 0.9, 1.0); run(0.1)
 	ok(not b.active and b.people().is_empty() and c.rider == 0 and p.car == null, "interrupted")
 	b.live = false
-	# The cut: dark first, then the other side.
-	run(4.0)
+	# The cut: dark first, then the other side. Nobody goes through a door lying down.
+	run(4.0); run(30.0, null, func() -> bool: return not Game.tumble.active and not k.frozen())
 	var s := Game.shutter
 	var gone := [0]
 	s.live = true

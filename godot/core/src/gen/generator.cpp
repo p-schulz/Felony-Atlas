@@ -262,7 +262,9 @@ struct Main {
 			}
 			if (n == 2) {
 				const double dw = jmax(std::fabs(desc[0].hwL - desc[1].hwR), std::fabs(desc[0].hwR - desc[1].hwL));
-				desc[0].min_trim = desc[1].min_trim = jmin(jmin(0.3 + dw * 2, desc[0].max_trim), desc[1].max_trim);
+				// Beyond the web edition the change takes longer.
+				const bool slow = o.clean_streets && !is_path && dw > 0.4 && !j.ends[0].edge->prof.tunnel && !j.ends[1].edge->prof.tunnel;
+				desc[0].min_trim = desc[1].min_trim = jmin(jmin(slow ? jmax(0.3 + dw * 2, jmin(jmin(12, 0.3 + dw * 5), 0.2 * jmin(j.ends[0].edge->L, j.ends[1].edge->L))) : 0.3 + dw * 2, desc[0].max_trim), desc[1].max_trim);
 			} else for (EndDesc &d : desc) d.min_trim = jmin(0.5, d.max_trim);
 			// A street that went into the junction needs its width there, such as a gap in a median.
 			if (j.merged) for (EndDesc &d : desc) for (const Edge *e : inner) for (bool start : { true, false }) {
@@ -281,6 +283,8 @@ struct Main {
 			for (size_t i = 0; i < n; i++) { End &x = j.ends[i]; x.trim = j.sol.trims[i]; x.contL = x.contR = false; x.dir = desc[i].dir; x.solved = true; }
 			// Nearly straight on is no fork, however short the pieces are.
 			if (o.turn_lanes && !is_path) for (Corner &c : j.sol.corners) if (c.type == Corner::Median && c.phi > 2.3) { c.type = Corner::Direct; if (desc[c.i].swL > 0 && desc[c.j].swR > 0) { c.joint = true; c.wa = desc[c.i].swL; c.wb = desc[c.j].swR; } }
+			// No room for a round outer edge: the pavement still goes round the corner.
+			if (o.clean_streets && !is_path) for (Corner &c : j.sol.corners) if (c.type == Corner::Fillet && !c.sidewalk && !c.joint && desc[c.i].swL > 0 && desc[c.j].swR > 0) { c.joint = true; c.wa = desc[c.i].swL; c.wb = desc[c.j].swR; }
 			for (const Corner &c : j.sol.corners) {
 				End &ei = j.ends[c.i], &ej = j.ends[c.j];
 				if (c.sidewalk || c.joint) { ei.contL = true; ej.contR = true; }
@@ -408,14 +412,18 @@ struct Main {
 		std::vector<double> depth;
 		for (const Pt &q : P) depth.push_back(is_deck(q) ? BRIDGE_ROAD.depth : jmax(q.lift, foot));
 		auto uv = [&](const std::vector<double> &lat, int sign) { return [&lat, sign, tA, &cum](int i) { return Span(sign * lat[i], tA + cum[i]); }; };
-		if (e.road_mat == "road_motorway") {
+		// What little is left between two junctions belongs to their surface.
+		auto arms = [&](int64_t id) { const Junction *J = road.junctions.find(id); return J ? J->ends.size() : 0; };
+		const bool joined = o.clean_streets && cum[last] < 5 && !p.tunnel && arms(e.a) > 2 && arms(e.b) > 2;
+		if (joined) ms.get("junction", between_slabs(e.road_mat)).strip(Ol, Or, f, [&](int i) { return Span(Ol[i].x, Ol[i].y); }, [&](int i) { return Span(Or[i].x, Or[i].y); });
+		else if (e.road_mat == "road_motorway") {
 			// Slabs: u counts lanes, 3.75 to each, whatever their width.
 			auto slab = [&](const std::vector<double> &lat, int sign) { return [&, sign](int i) { return Span((sign * lat[i] + half) * 3.75 * p.lanes / p.travel, tA + cum[i]); }; };
 			ms.get("road", e.road_mat).strip(Tl, Tr, f, slab(tL, 1), slab(tR, -1));
 		} else ms.get("road", e.road_mat).strip(Tl, Tr, f, uv(tL, 1), uv(tR, -1));
 		for (int s : { 1, -1 }) {                       // hard shoulders are asphalt
 			const std::vector<double> &b = s > 0 ? bL : bR, &k = s > 0 ? kL : kR;
-			if (!((s > 0 ? p.shoulderL : p.shoulderR) > 0) || p.tunnel) continue;
+			if (!((s > 0 ? p.shoulderL : p.shoulderR) > 0) || p.tunnel || joined) continue;
 			for (int i = 0; i < last; i++) if (jmax(b[i] - k[i], b[i + 1] - k[i + 1]) > 1e-6) {
 				const Pts A{ s > 0 ? Ol[i] : Kr[i], s > 0 ? Ol[i + 1] : Kr[i + 1] }, B{ s > 0 ? Kl[i] : Or[i], s > 0 ? Kl[i + 1] : Or[i + 1] };
 				const std::vector<double> &a = s > 0 ? b : k, &d = s > 0 ? k : b;
@@ -423,21 +431,21 @@ struct Main {
 			}
 		}
 		const std::string cyc_mat = g.style.coloured_cycle ? "cycleway" : e.road_mat;
-		if (cLw != 0) ms.get("cycleway", cyc_mat).strip(Kl, Tl, f, uv(kL, 1), uv(tL, 1));
-		if (cRw != 0) ms.get("cycleway", cyc_mat).strip(Tr, Kr, f, uv(tR, -1), uv(kR, -1));
+		if (cLw != 0 && !joined) ms.get("cycleway", cyc_mat).strip(Kl, Tl, f, uv(kL, 1), uv(tL, 1));
+		if (cRw != 0 && !joined) ms.get("cycleway", cyc_mat).strip(Tr, Kr, f, uv(tR, -1), uv(kR, -1));
 		if (p.tunnel) { ms.get("road", e.road_mat).strip(Ol, Kl, f, uv(bL, 1), uv(kL, 1)); ms.get("road", e.road_mat).strip(Kr, Or, f, uv(kR, -1), uv(bR, -1)); }
 		// What it is wider than its lanes where it leaves a street.
 		for (int s : { 1, -1 }) {
 			const std::vector<double> &b = s > 0 ? bL : bR;
-			if ((s > 0 ? e.flareL : e.flareR).empty() || (s > 0 ? p.parkL : p.parkR).on || p.tunnel || (s > 0 ? p.shoulderL : p.shoulderR) > 0) continue;
+			if ((s > 0 ? e.flareL : e.flareR).empty() || joined || (s > 0 ? p.parkL : p.parkR).on || p.tunnel || (s > 0 ? p.shoulderL : p.shoulderR) > 0) continue;
 			for (int i = 0; i < last; i++) if (jmax(b[i], b[i + 1]) > (s > 0 ? p.hwL : p.hwR) + 1e-6) {
 				const Pts A{ s > 0 ? Ol[i] : Kr[i], s > 0 ? Ol[i + 1] : Kr[i + 1] }, B{ s > 0 ? Kl[i] : Or[i], s > 0 ? Kl[i + 1] : Or[i + 1] };
 				const std::vector<double> &a = s > 0 ? b : kR, &d = s > 0 ? kL : b;
 				ms.get("road", e.road_mat).strip(A, B, f, [&](int m) { return Span(s * a[i + m], tA + cum[i + m]); }, [&](int m) { return Span(s * d[i + m], tA + cum[i + m]); });
 			}
 		}
-		if (p.parkL.on) ms.get("parking", e.road_mat).strip(Ol, Kl, f, uv(bL, 1), uv(kL, 1));
-		if (p.parkR.on) ms.get("parking", e.road_mat).strip(Kr, Or, f, uv(kR, -1), uv(bR, -1));
+		if (p.parkL.on && !joined) ms.get("parking", e.road_mat).strip(Ol, Kl, f, uv(bL, 1), uv(kL, 1));
+		if (p.parkR.on && !joined) ms.get("parking", e.road_mat).strip(Kr, Or, f, uv(kR, -1), uv(bR, -1));
 
 		const Frame &F0 = fr[0], &F1 = fr[last];
 		endA.cap = { true, Ol[0], Or[0], { F0.nx, F0.ny }, { F0.tx, F0.ty }, P[0].h, P[0].sink };
@@ -451,7 +459,9 @@ struct Main {
 		// full width.
 		for (int s : { 1, -1 }) {
 			const bool L = s > 0;
-			const Walk &sw = L ? p.left : p.right;
+			Walk sw = L ? p.left : p.right;
+			// A short piece between two corners with pavement has some as well.
+			if (o.clean_streets && !sw.has && !p.tunnel && cum[last] < 6 && (L ? endA.contL && endB.contR : endA.contR && endB.contL)) sw = { true, o.sidewalk_width, "between" };
 			const double full = L ? p.hwL : p.hwR, tw = track_w(L ? p.cycL : p.cycR), zone = tw + (sw.has ? sw.width : 0);
 			const std::vector<uint8_t> &ok = L ? T.swL : T.swR;
 			const Pts &edge = L ? Ol : Or;
@@ -526,7 +536,7 @@ struct Main {
 		// graph uses them); drawn only if enabled.
 		const double m0 = T.w0, m1 = T.w1;
 		approach_controls(e, endA, endB);
-		if (o.markings && m1 - m0 > 2) {
+		if (o.markings && m1 - m0 > 2 && !joined) {
 			const Pts Pm = slice(P, cum, m0, m1);
 			const Frames frm = frames(Pm);
 			const double Lm = m1 - m0;
@@ -537,7 +547,7 @@ struct Main {
 			if (p.parkL.on || p.parkR.on) parking_marks(g, P, cum, p, f, bL, bR);
 			stencils(e, m0, m1, f);
 		}
-		if (o.decals) decals(e, m0, m1, f);
+		if (o.decals && !joined) decals(e, m0, m1, f);
 		if (!o.controls) return;
 		for (const ControlLine &c : e.ctl.lines) {
 			const double s = c.s - tA;
@@ -727,6 +737,24 @@ struct Main {
 			if (c.nose) { const double r = jmin(1.5, dist(a, b) / 2); for (int i = 1; i < 8; i++) { const double t = i / 8.0, w = 4 * r * t * (1 - t); c.arc.push_back(pt(a.x + (b.x - a.x) * t - d.x * w, a.y + (b.y - a.y) * t - d.y * w)); } }
 			else if (dist(a, b) > 1) { c.arc = bezier(a, { -ei.dir.x, -ei.dir.y }, b, ej.dir); c.arc.erase(c.arc.begin()); c.arc.pop_back(); }
 		}
+		// Between two arms of a roundabout it goes round.
+		bool round = false;
+		if (auto it = net.ring.find(j.id); it != net.ring.end() && !j.merged) for (Corner &c : corners) {
+			const End &ei = j.ends[c.i], &ej = j.ends[c.j];
+			auto on_ring = [](const End &x) { return x.cap.on && x.edge->ring; };
+			if (!on_ring(ei) || !on_ring(ej) || c.type == Corner::Median) continue;
+			const V2 C = it->second;
+			const Pt &a = ei.cap.L, &b = ej.cap.R;
+			const double a0 = fd::atan2(a.y - C.y, a.x - C.x), r0 = jhypot(a.x - C.x, a.y - C.y), r1 = jhypot(b.x - C.x, b.y - C.y);
+			double turn = fd::atan2(b.y - C.y, b.x - C.x) - a0;
+			while (turn > PI) turn -= 2 * PI;
+			while (turn < -PI) turn += 2 * PI;
+			if (std::fabs(turn) > 2.2) continue;
+			c.arc.clear(); c.outer.clear(); c.has_outer = false; c.type = Corner::Direct; round = true;
+			if (c.sidewalk) { c.sidewalk = false; c.joint = true; }
+			const int n = int(jmax(2, std::fabs(turn) * 180 / PI / 8));
+			for (int k = 1; k < n; k++) { const double t = double(k) / n, w = a0 + turn * t, r = r0 + (r1 - r0) * t; c.arc.push_back(pt(C.x + fd::cos(w) * r, C.y + fd::sin(w) * r)); }
+		}
 		// Corner arcs take their heights from the two adjacent caps (sloped junctions).
 		for (Corner &c : corners) {
 			const Cap &ci = j.ends[c.i].cap, &cj = j.ends[c.j].cap;
@@ -805,7 +833,7 @@ struct Main {
 				while (a1 - a0 > PI) a1 -= 2 * PI;
 				while (a0 - a1 > PI) a1 += 2 * PI;
 				Pts curb, outer, cT, oT;
-				if (j.merged && !c.arc.empty()) {
+				if ((j.merged || round || c.type == Corner::Fillet) && !c.arc.empty()) {
 					curb = between(ci.L, c.arc, cj.R);
 					const Frames fr = frames(curb);
 					const Cum cum = cumulative(curb);
@@ -1040,6 +1068,7 @@ struct Main {
 		case 1:
 		paths();
 		if (o.crossings) crossings();
+		if (o.clean_streets) clean_streets(g);
 		if (stopped()) return true;
 		// Area heights follow the graded network nearby, far from it the terrain.
 		surface = surface_lookup({ &road, &path }, net.terrain);

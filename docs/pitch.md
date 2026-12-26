@@ -26,7 +26,7 @@ Other crime games offer one city, built by hand at great expense. Felony Atlas o
 
 1. **The place is personal.** Everybody has a home town, a school, an office. The game turns them into a stage, and nobody has to explain why that is funny.
 2. **The city is more than a backdrop.** Traffic lights, one-way streets, speed limits, tram lines, underground stations and opening hours come from the map, and the game's rules use them.
-3. **The world costs no level design.** A new town takes seconds to minutes to build. 15 cities come with the game and work offline.
+3. **The world costs no level design.** A new town takes seconds to minutes to build. 16 cities come with the game and work offline.
 4. **It has a tone.** Dry, deadpan, slightly municipal. The fire brigade comes about half the time.
 
 ## What you do
@@ -120,7 +120,7 @@ Three acts, 19 missions, two endings. The missions are written for no particular
 
 | Risk | Answer |
 |---|---|
-| Map quality differs from town to town | The generator fills gaps with plausible houses and details. 15 cities and a tutorial town come with the game. |
+| Map quality differs from town to town | The generator fills gaps with plausible houses and details. 16 cities and a tutorial town come with the game. |
 | Map data has a licence (ODbL) | Attribution is built in. Duties for stored and shared maps get a legal check before the release. |
 | Real places, real names | Shops carry invented names by default, adverts are for companies that do not exist, and uniforms avoid real crests. |
 | Violence in a recognisable town | A stylised comic look, a switch for blood, and no real people. Age rating before the release. |

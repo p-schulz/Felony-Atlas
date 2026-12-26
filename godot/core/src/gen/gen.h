@@ -166,6 +166,7 @@ Pts bezier(const Pt &p0, V2 t0, const Pt &p1, V2 t1, double early = INF);
 void emit_tunnels(Gen &g);
 void carve_cuts(Gen &g);
 void add_open_cut(Gen &g, const Pts &quad, double floor);          // a hole in all that lies on the ground there
+void clean_streets(Gen &g);                    // pavements.cpp: where streets, pavements and crossings meet
 void emit_wells(Gen &g, struct Places &pl, const HeightFn &surface);  // wells.cpp
 
 // ---------- earthworks.cpp ----------

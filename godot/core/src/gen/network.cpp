@@ -1,6 +1,7 @@
 // Builds the road, path and rail networks from map data (network.js): classify, project,
 // clip, densify, set heights, split into edges between junctions.
 #include <queue>
+#include <set>
 
 #include "model.h"
 
@@ -376,6 +377,132 @@ void mark_embedded(Graph &rail, Graph &road) {
 
 // Inferred sidewalks go outside built-up areas, where a mapped footway runs parallel, and
 // where a parallel carriageway leaves no room.
+// Roundabouts nobody tagged: closed loops of one-way streets that are as good as round, without a
+// corner and without a street through the middle.
+struct OneWay { int64_t a, b; V2 p, q; };
+std::vector<std::vector<int64_t>> untagged_rings(const std::vector<OneWay> &one, const std::vector<std::pair<V2, V2>> &all) {
+	const double LONGEST = 330, SMALLEST = 150, ROUND = 0.85, CORNER = 60 * PI / 180;      // m, m2, circle = 1
+	std::unordered_map<int64_t, std::vector<const OneWay *>> from;
+	for (const OneWay &s : one) from[s.a].push_back(&s);
+	std::vector<std::vector<int64_t>> out;
+	std::set<std::vector<int64_t>> known;
+	for (const OneWay &first : one) for (int side : { 1, -1 }) {        // right-hand traffic goes round to the left
+		std::vector<int64_t> ids{ first.a };
+		Pts at{ pt(first.p.x, first.p.y) };
+		const OneWay *s = &first;
+		double L = 0;
+		while (true) {
+			L += jhypot(s->q.x - s->p.x, s->q.y - s->p.y);
+			if (s->b == first.a || L > LONGEST || ids.size() > 200) break;
+			ids.push_back(s->b); at.push_back(pt(s->q.x, s->q.y));
+			const OneWay *next = nullptr;
+			double best = -CORNER;
+			for (const OneWay *n : from[s->b]) {
+				const V2 d{ s->q.x - s->p.x, s->q.y - s->p.y }, e{ n->q.x - n->p.x, n->q.y - n->p.y };
+				const double turn = side * fd::atan2(d.x * e.y - d.y * e.x, d.x * e.x + d.y * e.y);
+				if (turn > best && turn < CORNER) { best = turn; next = n; }
+			}
+			if (!next) break;
+			s = next;
+		}
+		if (s->b != first.a || L > LONGEST || ids.size() < 6) continue;
+		const double A = polygon_area(at) * side;
+		if (std::fabs(A) < SMALLEST || 4 * PI * std::fabs(A) < ROUND * L * L) continue;
+		std::vector<int64_t> key = ids;
+		std::sort(key.begin(), key.end());
+		if (std::adjacent_find(key.begin(), key.end()) != key.end() || !known.insert(key).second) continue;
+		double x = 0, y = 0;
+		for (const Pt &q : at) { x += q.x / double(at.size()); y += q.y / double(at.size()); }
+		Pts inner = at;
+		for (Pt &q : inner) { q.x = x + (q.x - x) * 0.8; q.y = y + (q.y - y) * 0.8; }
+		bool through = false;
+		for (auto &[p, q] : all) for (double t : { 0.0, 0.5, 1.0 }) through = through || (std::fabs(p.x - x) < LONGEST && std::fabs(p.y - y) < LONGEST && point_in_ring(p.x + (q.x - p.x) * t, p.y + (q.y - p.y) * t, inner));
+		if (through) continue;
+		ids.push_back(ids.front());
+		out.push_back(std::move(ids));
+	}
+	return out;
+}
+
+// Guessed pavements at a roundabout: all around it or not at all, none in the middle or on the islands
+// between the way in and the way out.
+void ring_pavements(Net &net, const Options &o) {
+	if (net.ring.empty()) return;
+	struct Arm { Edge *e; V2 mid; };
+	std::map<std::pair<double, double>, std::vector<Arm>> rings;
+	std::map<std::pair<int64_t, std::pair<double, double>>, std::vector<Arm>> arms;
+	auto left_of = [](const Edge &e, V2 q) {
+		double best = INF, side = 0;
+		for (size_t i = 0; i + 1 < e.pts.size(); i++) { const Near c = closest_on_segment(q.x, q.y, e.pts[i], e.pts[i + 1]); const double d = jhypot(c.x - q.x, c.y - q.y); if (d < best) { best = d; side = (e.pts[i + 1].x - e.pts[i].x) * (q.y - e.pts[i].y) - (e.pts[i + 1].y - e.pts[i].y) * (q.x - e.pts[i].x); } }
+		return side > 0;
+	};
+	auto guessed = [](const Walk &w) { return w.src != "tag"; };
+	for (Edge &e : net.road.edges) {
+		if (e.prof.tunnel) continue;
+		const Cum cum = cumulative(e.pts);
+		const PtS m = point_at(e.pts, cum, cum.back() / 2);
+		auto a = net.ring.find(e.a), b = net.ring.find(e.b);
+		if (e.ring) { if (auto r = a != net.ring.end() ? a : b; r != net.ring.end()) rings[{ r->second.x, r->second.y }].push_back({ &e, { m.x, m.y } }); continue; }
+		if ((a == net.ring.end()) == (b == net.ring.end()) || !e.prof.oneway || cum.back() > 45) continue;
+		const V2 c = (a != net.ring.end() ? a : b)->second;
+		arms[{ a != net.ring.end() ? e.b : e.a, { c.x, c.y } }].push_back({ &e, { m.x, m.y } });
+	}
+	for (auto &[c, l] : rings) {
+		int yes = 0, no = 0;
+		for (Arm &r : l) { const Walk &w = left_of(*r.e, { c.first, c.second }) ? r.e->prof.right : r.e->prof.left; (w.has ? yes : no)++; }
+		for (Arm &r : l) {
+			const bool left = left_of(*r.e, { c.first, c.second });
+			Walk &in = left ? r.e->prof.left : r.e->prof.right, &out = left ? r.e->prof.right : r.e->prof.left;
+			if (guessed(in)) in = { false, 0, "ring" };
+			if (guessed(out) && out.has != (yes >= no)) out = yes >= no ? Walk{ true, o.sidewalk_width, "ring" } : Walk{ false, 0, "ring" };
+		}
+	}
+	for (auto &[k, l] : arms) if (l.size() == 2) {
+		// The bit of the ring that closes the island.
+		auto on_ring = [&](const Edge &e) { return e.a == k.first ? e.b : e.a; };
+		const int64_t p = on_ring(*l[0].e), q = on_ring(*l[1].e);
+		for (Arm &r : rings[k.second]) if ((r.e->a == p && r.e->b == q) || (r.e->a == q && r.e->b == p)) { Walk &w = left_of(*r.e, { k.second.first, k.second.second }) ? r.e->prof.right : r.e->prof.left; if (guessed(w)) w = { false, 0, "ring" }; }
+	}
+	for (auto &[k, l] : arms) if (l.size() == 2) for (int i = 0; i < 2; i++) { Walk &w = left_of(*l[size_t(i)].e, l[size_t(1 - i)].mid) ? l[size_t(i)].e->prof.left : l[size_t(i)].e->prof.right; if (guessed(w)) w = { false, 0, "ring" }; }
+}
+
+// Pavements drawn beside a street that is wider here than on the map step aside instead of lying on it.
+void step_aside(const std::vector<Piece> &roads, const std::vector<Piece> &paths, const std::vector<Piece> &rails, Pool &pool, const Net &net) {
+	const double MOST = 3;
+	struct Ref { const Piece *p; };
+	SegmentGrid<Ref> grid(20);
+	for (const Piece &p : roads) if (!p.tunnel && !p.bridge) for (size_t i = 0; i + 1 < p.at.size(); i++) grid.insert(pool[p.at[i]], pool[p.at[i + 1]], { &p });
+	std::unordered_set<int> held;
+	for (const Piece &p : rails) held.insert(p.at.begin(), p.at.end());
+	std::unordered_map<int, V2> move;
+	for (const Piece &p : paths) {
+		if (p.tunnel || p.bridge || p.prof.cls == "steps") continue;
+		for (size_t i = 0; i < p.at.size(); i++) {
+			const Pt &q = pool[p.at[i]], &a = pool[p.at[i ? i - 1 : 0]], &b = pool[p.at[std::min(i + 1, p.at.size() - 1)]];
+			if (net.road_info.has(q.id) || held.count(p.at[i])) continue;
+			const V2 t = norm(b.x - a.x, b.y - a.y);
+			V2 best{ 0, 0 };
+			bool torn = false;
+			for (auto *it : grid.query(q, 16)) {
+				const Piece &r = *it->data.p;
+				if (r.layer != p.layer) continue;
+				const Near c = closest_on_segment(q, it->a, it->b);
+				const V2 d = norm(it->b.x - it->a.x, it->b.y - it->a.y), n{ q.x - c.x, q.y - c.y };
+				const double away = jhypot(n.x, n.y), hw = d.x * n.y - d.y * n.x > 0 ? r.prof.hwL : r.prof.hwR, want = hw + p.prof.width / 2;
+				if (std::fabs(d.x * t.x + d.y * t.y) < 0.9 || c.t < 1e-6 || c.t > 1 - 1e-6 || away < hw * 0.5 || away > want - 0.05) continue;
+				const double s = jmin(MOST, want - away) / away;
+				const V2 m{ n.x * s, n.y * s };
+				if (m.x * best.x + m.y * best.y < 0) torn = true;
+				if (jhypot(m.x, m.y) > jhypot(best.x, best.y)) best = m;
+			}
+			if (torn || (best.x == 0 && best.y == 0)) continue;
+			V2 &m = move[p.at[i]];
+			if (jhypot(best.x, best.y) > jhypot(m.x, m.y)) m = best;
+		}
+	}
+	for (auto &[i, m] : move) { pool[i].x += m.x; pool[i].y += m.y; }
+}
+
 void resolve_sidewalks(Graph &road, const std::vector<Piece> &paths, const Pool &pool, const std::vector<Pt> *buildings, const Options &o) {
 	SegmentGrid<const Edge *> grid(25), road_grid(25);
 	for (const Piece &p : paths) {
@@ -619,6 +746,51 @@ void build_network(const Osm &osm, const Options &o, const HeightGrid *terrain, 
 			items.push_back(std::move(it));
 		}
 		curves.build(items, o.smooth_segment);
+		// Roundabouts are round, not as many-sided as they were drawn.
+		if (o.clean_streets) {
+			std::vector<std::vector<int64_t>> parts;
+			for (const Way &w : osm.ways) if (w.tags["highway"] && w.tags["junction"].in({ "roundabout", "circular" }) && !is_tunnel(w.tags)) parts.push_back(w.nodes);
+			std::vector<std::vector<int64_t>> rings = assemble_ids(parts);
+			std::vector<OneWay> one;
+			std::vector<std::pair<V2, V2>> all;
+			for (auto &[w, c] : classified) if (c.kind == WayKind::Road && !is_tunnel(w->tags)) {
+				const Str ow = w->tags["oneway"];
+				const bool along = ow.in({ "yes", "true", "1" }), round = w->tags["junction"].in({ "roundabout", "circular" });
+				for (size_t i = 1; i < w->nodes.size(); i++) {
+					const int64_t a = w->nodes[i - 1], b = w->nodes[i];
+					const V2 p{ pool[P(a)].x, pool[P(a)].y }, q{ pool[P(b)].x, pool[P(b)].y };
+					all.push_back({ p, q });
+					if (a == b || round || c.cls == "service") continue;
+					if (along) one.push_back({ a, b, p, q });
+					else if (ow == "-1") one.push_back({ b, a, q, p });
+				}
+			}
+			for (std::vector<int64_t> &r : untagged_rings(one, all)) rings.push_back(std::move(r));
+			for (const std::vector<int64_t> &ids : rings) {
+				std::vector<std::pair<int64_t, V2>> q;
+				for (int64_t id : ids) if (osm.nodes.find(id) && (q.empty() || q.back().first != id)) { const Pt &p = pool[P(id)]; q.push_back({ id, V2{ p.x, p.y } }); }
+				if (q.size() > 1 && q.front().first == q.back().first) q.pop_back();
+				if (q.size() < 4) continue;
+				double A = 0, x = 0, y = 0;
+				for (size_t i = 0; i < q.size(); i++) { const V2 &a = q[i].second, &b = q[(i + 1) % q.size()].second; const double k = a.x * b.y - b.x * a.y; A += k; x += (a.x + b.x) * k; y += (a.y + b.y) * k; }
+				if (std::fabs(A) < 40) continue;
+				const V2 C{ x / (3 * A), y / (3 * A) };
+				for (size_t i = 0; i < q.size(); i++) {
+					net.ring[q[i].first] = C;
+					const auto *a = &q[i], *b = &q[(i + 1) % q.size()];
+					if (a->first > b->first) std::swap(a, b);
+					const double a0 = fd::atan2(a->second.y - C.y, a->second.x - C.x), r0 = jhypot(a->second.x - C.x, a->second.y - C.y), r1 = jhypot(b->second.x - C.x, b->second.y - C.y);
+					double turn = fd::atan2(b->second.y - C.y, b->second.x - C.x) - a0;
+					while (turn > PI) turn -= 2 * PI;
+					while (turn < -PI) turn += 2 * PI;
+					const int n = int(jmin(std::fabs(turn) * 180 / PI / 8, std::fabs(turn) * jmin(r0, r1) / 1.5));
+					if (std::fabs(turn) > 2.2 || n < 2) continue;
+					std::vector<V2> &out = curves.points[0][{ a->first, b->first }];
+					out.clear();
+					for (int k = 1; k < n; k++) { const double t = double(k) / n, w = a0 + turn * t, r = r0 + (r1 - r0) * t; out.push_back({ C.x + fd::cos(w) * r, C.y + fd::sin(w) * r }); }
+				}
+			}
+		}
 		for (auto &[id, at] : curves.moved) { Pt &q = pool[P(id)]; q.x = at.x; q.y = at.y; }
 	}
 
@@ -755,10 +927,24 @@ void build_network(const Osm &osm, const Options &o, const HeightGrid *terrain, 
 	}
 	auto on_road = [&](int64_t id) { return net.road_info.has(id); };
 	build_graph(roads, pool, [](int64_t) { return false; }, net.road);
+	if (o.clean_streets) step_aside(roads, paths, rails, pool, net);
 	build_graph(paths, pool, on_road, net.path);
 	build_graph(rails, pool, on_road, net.rail);
 	mark_embedded(net.rail, net.road);
 	resolve_sidewalks(net.road, paths, pool, has_buildings ? &net.building_centres : nullptr, o);
+	if (o.clean_streets) {
+		for (Edge &e : net.road.edges) {
+			auto a = net.ring.find(e.a), b = net.ring.find(e.b);
+			e.ring = e.way->tags["junction"].in({ "roundabout", "circular" });
+			if (e.ring || a == net.ring.end() || b == net.ring.end() || a->second.x != b->second.x || a->second.y != b->second.y || !e.prof.oneway) continue;
+			const Cum cum = cumulative(e.pts);
+			const PtS m = point_at(e.pts, cum, cum.back() / 2);
+			const V2 C = a->second;
+			const double r0 = jhypot(e.pts.front().x - C.x, e.pts.front().y - C.y), r1 = jhypot(e.pts.back().x - C.x, e.pts.back().y - C.y), r = jhypot(m.x - C.x, m.y - C.y);
+			e.ring = r > 0.75 * jmin(r0, r1) && r < 1.35 * jmax(r0, r1);
+		}
+		ring_pavements(net, o);
+	}
 	if (o.merged_junctions) merge_junctions(net.road);
 
 	for (const Piece &c : crossings) {

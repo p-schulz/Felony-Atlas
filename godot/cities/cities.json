@@ -3,6 +3,7 @@
   {"id":"barcelona","title":"Barcelona","country":"es","lat":41.39,"lon":2.165,"half":500},
   {"id":"berlin","title":"Berlin","country":"de","lat":52.5215,"lon":13.411,"half":500},
   {"id":"hamburg","title":"Hamburg","country":"de","lat":53.5462,"lon":9.988,"half":500},
+  {"id":"karlsruhe","title":"Karlsruhe","country":"de","lat":49.0073,"lon":8.419,"half":500},
   {"id":"london","title":"London","country":"gb","lat":51.5115,"lon":-0.126,"half":500},
   {"id":"munich","title":"Munich","country":"de","lat":48.1374,"lon":11.5755,"half":500},
   {"id":"new-york","title":"New York","country":"us","lat":40.7075,"lon":-74.009,"half":500},

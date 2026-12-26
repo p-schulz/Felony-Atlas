@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 
 const HALF = 500;      // m; phones build no more than that
 const CITIES = [       // id, title, country, latitude, longitude
-  ['amsterdam', 'Amsterdam', 'nl', 52.3731, 4.8926], ['barcelona', 'Barcelona', 'es', 41.3900, 2.1650], ['berlin', 'Berlin', 'de', 52.5215, 13.4110], ['hamburg', 'Hamburg', 'de', 53.5462, 9.9880],
+  ['amsterdam', 'Amsterdam', 'nl', 52.3731, 4.8926], ['barcelona', 'Barcelona', 'es', 41.3900, 2.1650], ['berlin', 'Berlin', 'de', 52.5215, 13.4110], ['hamburg', 'Hamburg', 'de', 53.5462, 9.9880], ['karlsruhe', 'Karlsruhe', 'de', 49.0073, 8.4190],
   ['london', 'London', 'gb', 51.5115, -0.1260], ['munich', 'Munich', 'de', 48.1374, 11.5755], ['new-york', 'New York', 'us', 40.7075, -74.0090], ['paris', 'Paris', 'fr', 48.8650, 2.3300],
   ['rome', 'Rome', 'it', 41.8955, 12.4823], ['san-francisco', 'San Francisco', 'us', 37.7950, -122.4050], ['sydney', 'Sydney', 'au', -33.8650, 151.2090], ['tokyo', 'Tokyo', 'jp', 35.6595, 139.7005],
   ['tuebingen', 'Tübingen', 'de', 48.5203, 9.0553], ['vienna', 'Vienna', 'at', 48.2085, 16.3721], ['zurich', 'Zurich', 'ch', 47.3725, 8.5410]];

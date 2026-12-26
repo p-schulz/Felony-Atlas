@@ -59,6 +59,7 @@ func skip() -> void: if on and not title: stop()
 func stop() -> void:
 	if not on: return
 	on = false; visible = false; set_process_input(false)
+	Game.world.clear_air = 1.0
 	_shots = []; _lamp.visible = false; _song.stop(); pace = 1.0; alone = false; keys = Intent.new()
 	var g: Node = Game.main
 	g.camera.fov = _fov; g.camera.h_offset = 0.0
@@ -74,6 +75,7 @@ func _next() -> void:
 	var s := _shots[_i]
 	_from = Game.main.camera.transform
 	pace = s.get("pace", 1.0)
+	Game.world.clear_air = s.get("clear", 1.0)
 	if s.has("song") and _song.playing: _song.seek(s.song)        # the cut goes on elsewhere in the song
 	if s.has("begin"): s.begin.call()
 
@@ -140,6 +142,10 @@ func frame(dt: float) -> void:
 		for o: PedBody in Game.traffic.peds_near(q[0].x, q[0].y, 7.0):
 			var d := Vector2(o.x - q[0].x, o.y - q[0].y).length()
 			if t < 0.05 or d < 1.6 or not cam.is_position_in_frustum(World.to_godot(o.x, o.y, o.h + 1.0)): Game.traffic.remove_ped(o)
+		# Nor does anybody drive through it.
+		for c: CarBody in Game.traffic.vehicles_near(q[0].x, q[0].y, 9.0):
+			var d := (Vector2(q[0].x, q[0].y) - Vector2(c.x, c.y)).rotated(-c.yaw).abs() - Vector2(c.L, c.W) / 2.0
+			if maxf(d.x, d.y) < 0.35 and absf(q[0].z - c.h - 1.0) < 1.8: Game.traffic.remove_vehicle(c)
 static func w_low(q: Vector3) -> float: var g := Game.map.height(q.x, q.y, q.z, 0.3); return q.z if is_nan(g) else g
 
 # ---------- skipping ----------

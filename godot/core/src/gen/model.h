@@ -52,7 +52,7 @@ struct Options {
 	double lat = 0, lon = 0, half = 300;
 	std::string country, marking_style = "auto", driving_side = "auto";
 	bool infer_sidewalks = true, built_up_only = true, include_paths = true, include_areas = true, include_tunnels = false, elevate_bridges = true, markings = true, parking = true,
-		infer_parking = true, controls = true, crossings = true, ground = true, railways = true, rail_detail = true, bridge_structures = true, buildings = true, roof_stairs = true, more_stairs = true, earthworks = true, ridged_roofs = true, road_tunnels = true, joined_buildings = true, curbstones = true, adverts = true, hydrants = true, street_objects = true, scenery = true, works = true, sites = true, road_boards = true, guard_rails = true, turn_lanes = true, highways = true, subways = true, churches = true, merged_junctions = true,     // these fourteen: beyond what the web edition does
+		infer_parking = true, controls = true, crossings = true, ground = true, railways = true, rail_detail = true, bridge_structures = true, buildings = true, roof_stairs = true, more_stairs = true, earthworks = true, ridged_roofs = true, road_tunnels = true, joined_buildings = true, curbstones = true, adverts = true, hydrants = true, street_objects = true, scenery = true, works = true, sites = true, road_boards = true, guard_rails = true, turn_lanes = true, highways = true, subways = true, churches = true, merged_junctions = true, clean_streets = true,     // these fifteen: beyond what the web edition does
 		landcover = true, trees = true, furniture = true, infer_lamps = true, landuse = true, signs = true, decals = true, shop_signs = true, urban_ground = true, props = true,
 		parked_vehicles = true, districts = true;
 	double sidewalk_width = 2.0, curb_height = 0.15, bridge_height = 5.5, ramp_grade = 0.06, rail_ramp_grade = 0.025, crossing_width = 3.0, prop_density = 1, max_trees = 12000,
@@ -119,6 +119,7 @@ struct Controls { std::vector<ControlLine> lines; std::vector<Arrow> arrows; boo
 // Trimmed centreline of an edge, as drawn.
 struct Trimmed { bool on = false; Pts P; Frames fr; Cum cum; double tA = 0, tB = 0, w0 = 0, w1 = 0; std::vector<double> bL, bR; std::vector<uint8_t> swL, swR; };
 struct Edge {
+	bool ring = false;                          // part of a roundabout, tagged as one or not
 	Pts pts;
 	std::vector<EdgeSeg> segs;
 	Profile prof;
@@ -189,6 +190,7 @@ struct Net {
 	std::vector<Footprint> footprints;
 	std::vector<Pt> building_centres;
 	OrderedMap<int64_t, RoadInfo> road_info;
+	std::unordered_map<int64_t, V2> ring;       // nodes of roundabouts: the middle of it
 	std::deque<Way> cut_ways;                   // ways with missing nodes dropped
 };
 Rings assemble_rings(const std::vector<std::vector<int64_t>> &ways, const std::function<Pts(const std::vector<int64_t> &)> &points);
