@@ -133,7 +133,7 @@ func _fly(c: CarBody, i: int) -> void:
 	o.place(c.x + q.x, c.y + q.y, c.h + at[2], c.yaw)
 	var p := Piece.new()
 	p.body = o
-	var m := Game.crash.motion(c)
+	var m := Game.crash.motion(c) if Game.crash else Vector3(cos(c.yaw), sin(c.yaw), 0.0) * c.v
 	var out := q.normalized() * randf_range(1.0, 2.6)
 	p.v = Vector3(m.x * 0.6 + out.x, m.y * 0.6 + out.y, randf_range(2.0, 4.5))
 	p.turn = Vector3(randf_range(-4.0, 4.0), randf_range(-7.0, 7.0), randf_range(-7.0, 7.0))

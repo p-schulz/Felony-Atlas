@@ -432,9 +432,10 @@ func t_sites() -> void:
 	p.exit(true); p.stand(246.0, 90.0, 0.0, 0.0)
 	# The barrier comes down before the train does.
 	var x: Dictionary = Game.crossings._gates[0]
-	ok(run(100.0, null, func() -> bool: return x.shut and x.a == 0.0), "a barrier that shuts", [x.shut, x.a])
+	# (The next train is 10 to 180 s away, as it happens.)
+	ok(run(500.0, null, func() -> bool: return x.shut and x.a == 0.0), "a barrier that shuts", [x.shut, x.a])
 	var far := func() -> bool: return Game.traffic.rail_near(251.0, 100.0, 30.0).any(func(c: CarBody) -> bool: return c.type != "tram")
-	ok(run(15.0, null, far), "and a train")
+	ok(run(40.0, null, far), "and a train")
 	# Terraces, barriers, plots, a wash, a rank.
 	var o: Dictionary = Game.world.objects
 	ok(o.get("huts", []).size() > 40 and o.get("washes", []).size() == 1 and o.get("ranks", []).size() == 2, "sheds, a wash, two ranks", [o.get("huts", []).size(), o.get("washes", []).size(), o.get("ranks", []).size()])
@@ -3356,8 +3357,8 @@ func t_boarding() -> void:
 	Game.tumble.start(Vector2(3, 0), Vector3(0, 0, 1.0), 0.9, 1.0); run(0.1)
 	ok(not b.active and b.people().is_empty() and c.rider == 0 and p.car == null, "interrupted")
 	b.live = false
-	# The cut: dark first, then the other side.
-	run(4.0)
+	# The cut: dark first, then the other side. Nobody goes through a door lying down.
+	run(4.0); run(30.0, null, func() -> bool: return not Game.tumble.active and not k.frozen())
 	var s := Game.shutter
 	var gone := [0]
 	s.live = true
