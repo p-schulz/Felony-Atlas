@@ -28,6 +28,7 @@ func _ready() -> void:
 	var main: Node = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	if a.has("feats"): for id in str(a.feats).split(","): Game.feats.note(id, 99)      # achievements for the picture of their page
+	if a.has("bench"): Benchmark.last = JSON.parse_string(FileAccess.get_file_as_string(a.bench))       # results for the picture of their page
 	if a.has("menu") and not a.has("map"):
 		if a.menu != "1": main.menu._go(a.menu)
 		if a.has("sel"): for i in int(a.sel): main.menu._step(1)
@@ -482,6 +483,9 @@ func _ready() -> void:
 			m.steps[2].place = "bank"; m.intro = [["dispatch", "He left it {at}. It is raining."]]
 			Custom.write(m); main.menu.missions.m = m; main.menu.missions.at = int(a.get("n", "3"))
 		if a.menu != "1": main.menu._go(a.menu)
+	if a.has("perf"):
+		Settings.put("perf", a.perf)
+		for i in 45: Prof.start(); main.advance(0.03, Intent.new()); Prof.finish(); await get_tree().process_frame
 	await _save(a.get("out", "/tmp/shot.png"))
 
 var _row: Array[PedBody] = []

@@ -28,7 +28,7 @@ func _ready() -> void:
 	main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	main.set_process(false)
-	for t: String in ["live"] if only == "live" else ["packages", "textures", "daylight", "weather", "drive", "small", "start", "enter", "jobs", "combat", "medics", "bumps", "reel", "sandbox", "town", "sites", "police", "search", "duty", "beat", "stream", "finds", "tank", "heli", "water", "poles", "props", "bikes", "places", "trade", "rules", "rails", "news", "money", "extras", "streets", "power", "load", "below", "indoors", "tunnels", "santa", "race", "feats", "plants", "fire", "fronts", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "editor", "traffic", "input", "look", "choices", "signs", "works", "size", "ui", "film", "worlds", "sound", "maker"]:
+	for t: String in ["live"] if only == "live" else ["packages", "textures", "daylight", "weather", "drive", "small", "bench", "start", "enter", "jobs", "combat", "medics", "bumps", "reel", "sandbox", "town", "sites", "police", "search", "duty", "beat", "stream", "finds", "tank", "heli", "water", "poles", "props", "bikes", "places", "trade", "rules", "rails", "news", "money", "extras", "streets", "power", "load", "below", "indoors", "tunnels", "santa", "race", "feats", "plants", "fire", "fronts", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "editor", "traffic", "input", "look", "choices", "signs", "works", "size", "ui", "film", "worlds", "sound", "maker"]:
 		if only and t not in only.split(",") and t != "start": continue
 		var t0 := Time.get_ticks_msec()
 		var f := failed
@@ -1903,6 +1903,7 @@ func t_german() -> void:
 	for q: String in Keys.MOUSE.values(): want[q] = 1
 	for q: Array in News.STORIES.values() + News.QUIET: want[q[-2]] = 1; want[q[-1]] = 1
 	for q: String in News.FILL: want[q] = 1
+	for t: String in Benchmark.SCENES + Benchmark.NAMES.values() + ["THE SCREEN", "PROCESSOR", "GRAPHICS CARD", "NOT KNOWN"]: want[t] = 1
 	for id: String in Feats.LIST: want[Feats.LIST[id].name] = 1; want[Feats.LIST[id].how] = 1
 	for id: String in Feats.CHEATS: want[Feats.CHEATS[id].name] = 1; want[Feats.CHEATS[id].what] = 1
 	for q: Array in [Jobs.COMPASS, Jobs.THANKS.values(), Jobs.GRIPE.values(), Classic.SCANNER.slice(1), Lang.HUES.keys(), Lang.NOUNS.keys()]: for t: String in q: want[t] = 1
@@ -2400,6 +2401,64 @@ func t_traffic() -> void:
 
 # ---------- input and interface ----------
 ## The sliders for shade, contrast and saturation.
+## The search for the best settings, on machines that do not exist, and the profiler.
+func t_bench() -> void:
+	# A machine: what each thing costs in ms, on top of `base`, scaled with the resolution.
+	var asked := [0]
+	var machine := func(base: float, k: float) -> Callable: return func(v: Dictionary) -> float:
+		asked[0] += 1
+		var ms := base
+		for q: Array in [["shadows", true, 2.5], ["contact", true, 2.0], ["mirrors", true, 1.5], ["traffic_shadows", true, 2.0], ["lighting", "full", 2.0]]: if v[q[0]] == q[1]: ms += q[2]
+		ms += v.msaa * 0.6 + v.view / 50.0 + v.objects / 100.0 + v.shadow_size / 4096.0
+		return ms * k * pow(v.scale3d / 100.0, 1.4)
+	var best := func(k: float, from: String, goal := 60.0) -> Dictionary:
+		var out: Dictionary = await Benchmark.search(machine.call(2.0, k), from, goal)
+		return out
+	var q: Dictionary = await best.call(0.3, "medium")
+	ok(q.preset == "ultra" and q.goal == 60.0 and not q.values.has("fps"), "a fast machine gets everything", q)
+	q = await best.call(1.0, "ultra")
+	ok(q.preset == "high" and q.ms <= 15.4, "down to what fits", q)
+	q = await best.call(1.6, "high")
+	ok(q.preset == "medium" and q.ms <= 15.4 and Benchmark.LESS.keys().any(func(k: String) -> bool: return Graphics.PRESETS.medium.has(k) and q.values[k] != Graphics.PRESETS.medium[k]), "something of the next one is added", q)
+	q = await best.call(6.0, "medium")
+	ok(q.goal == 30.0 and q.values.fps == 30 and q.ms <= 30.7, "thirty where sixty are out of reach", q)
+	q = await best.call(60.0, "low")
+	ok(q.values.scale3d == 50 and q.values.view == 25, "less than low for the slowest", q)
+	ok(asked[0] < 60, "without asking too often", asked[0])
+	for v: Array in [["llvmpipe (LLVM 20)", 4, 8, 16.0, 2.0, false, "low"], ["Apple M2", 1, 8, 16.0, 5.0, false, "high"], ["Intel(R) UHD Graphics 620", 1, 8, 16.0, 2.0, false, "medium"], ["NVIDIA GeForce RTX 4080", 2, 16, 32.0, 8.3, false, "ultra"], ["NVIDIA GeForce RTX 3060", 2, 12, 16.0, 2.0, false, "high"], ["Adreno (TM) 740", 1, 8, 11.5, 2.0, true, "medium"], ["Mali-G52", 1, 8, 3.7, 2.0, true, "low"]]:
+		var got := Hardware.rate(v[0], v[1], v[2], v[3], v[4], v[5])
+		ok(got == v[6], "%s: %s" % [v[0], v[6]], got)
+	var held := { "mid": 16.7, "p95": 17.2, "ms": 16.7, "gpu": 6.0, "script": 2.0, "draw": 1.0 }
+	ok(Benchmark.held(held, 60.0) and Benchmark.load_of(held, 60.0) < 8.0 and Benchmark.brake(held, 60.0) == "THE SCREEN", "held back by the screen, not by the work")
+	ok(Benchmark.points([{ "fps": 60.0 }, { "fps": 60.0 }]) == 600, "points")
+	Benchmark.last = { "mode": "tune", "preset": "low", "goal": 60.0, "ms": 12.0, "values": { "view": 75 }, "before": { "view": 50 } }
+	var had: int = Settings.get_value("view")
+	main.menu.show_results()
+	ok(main.menu._rows.any(func(r: Dictionary) -> bool: return r.label == "USE THESE SETTINGS"), "a suggestion to take or leave")
+	main.menu._use_these()
+	ok(Settings.get_value("view") == 75 and main.menu._page == "graphics", "taken", main.menu._page)
+	Settings.put("view", had); main.menu.title(); main.menu.visible = false; Benchmark.last = {}
+	# The profiler: every part of a frame has its mark, and a recording is a table.
+	await fresh()
+	Settings.put("perf", "full")
+	ok(Prof.on, "somebody looks")
+	Prof.record()
+	for i in 5: Prof.start(); main.advance(0.02, Intent.new()); Prof.finish()
+	ok(Prof.parts.size() >= 12 and Prof.frames.size() == 4, "the parts of a frame", [Prof.parts.keys(), Prof.frames.size()])
+	var path := Prof.record()
+	var rows := FileAccess.get_file_as_string(path).strip_edges().split("\n")
+	ok(rows.size() == 5 and rows[0].split(",").size() == rows[1].split(",").size(), "a table", [path, rows.size()])
+	DirAccess.remove_absolute(path)
+	Settings.put("perf", "off")
+	ok(not Prof.on, "and nobody any more")
+	# Ramming someone on a job that has no steps: a taxi, a patrol, a race.
+	Game.jobs.state = "active"; Game.jobs.job = { "kind": "duty", "steps": [], "i": 0 }
+	var c := Game.new_car("car", 0.0, 0.0, 0.0, 0.0, 0xffffff, -77)
+	Game.classic.hp_of(c); var hp: float = c.hp
+	Game.classic.bump(c, 20.0)
+	ok(c.hp < hp, "a taxi can dent others", [hp, c.hp])
+	Game.jobs.state = "idle"; Game.jobs.job = {}
+
 ## Names, keys, sizes, lights, graphics.
 func t_choices() -> void:
 	await fresh()
@@ -2707,7 +2766,7 @@ func t_ui() -> void:
 	# Every page has rows and leads back.
 	var m: StartMenu = main.menu
 	m.open()
-	for page: String in ["status", "options", "game", "graphics", "ease", "keys"]:
+	for page: String in ["status", "options", "game", "graphics", "ease", "keys", "dev"]:
 		m._go(page)
 		ok(m._rows.size() > 3, "menu page " + page)
 		m.back()

@@ -286,7 +286,7 @@ Sorted, because the old list wasn't.
 - **Roads too narrow?** Shrink all cars and people to as little as half their size. The houses add floors to match. We don't judge.
 - **Keyboard, mouse, gamepad, touch.** The whole game, menus included. Gamepads on Android too, so your handheld may finally have a purpose.
 - **Change every key.** Keyboard, mouse, gamepad. The game will call the key by its new name and never mention the old one again.
-- **Graphics from toaster to space heater.** Four presets, resolution, draw distance, level of detail, frame limit, the usual suspects.
+- **Graphics from toaster to space heater.** Four presets, resolution, draw distance, level of detail, frame limit, the usual suspects. Or let it benchmark your machine and pick for you. F3 shows whose fault the stutter is.
 - **Bigger text, bigger interface, no flashing lights, no shaking.** For eyes with opinions.
 - **15 cities in the box.** Amsterdam to Zurich. Built in seconds, no internet needed.
 - **English and German.** Es gibt keine Ausrede.

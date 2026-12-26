@@ -65,6 +65,7 @@ var values := {
 	"objects": 100,                                 # percent of the distance at which vehicles, people, plants and things are drawn
 	"detail": "medium" if light else "high",        # how soon they get simpler meshes, see detail_scale()
 	"show_fps": false,
+	"perf": "off",                                  # the profiler on the screen: off, short, full
 	"sound": true,
 	"radio": true,
 	"intro": true,                                  # a new world begins with a short film
@@ -73,6 +74,8 @@ var values := {
 }
 ## Tests and command line runs change settings without keeping them.
 var volatile := false
+## Nothing was kept yet: the very first start.
+var fresh := true
 
 func _init() -> void:
 	var d := Time.get_date_dict_from_system()
@@ -80,6 +83,7 @@ func _init() -> void:
 	var born := values.duplicate()
 	var cfg := ConfigFile.new()
 	if cfg.load(PATH) == OK:
+		fresh = false
 		for k: String in values:
 			var v: Variant = cfg.get_value("game", k, values[k])
 			if typeof(v) == typeof(values[k]): values[k] = v
@@ -95,6 +99,7 @@ func _init() -> void:
 	if not values.traffic_radius in RADII: values.traffic_radius = 250
 	if not values.size in SIZES: values.size = 100
 	for k: String in RANGES: values[k] = clampi(values[k], RANGES[k][0], RANGES[k][1])
+	if not values.perf in ["off", "short", "full"]: values.perf = "off"
 	if not values.textures in ["plain", "fine"]: values.textures = "plain"
 	if not values.lighting in ["near", "full"]: values.lighting = "near"
 	if not values.camera in ["above", "tilt", "follow"]: values.camera = "above"

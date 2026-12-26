@@ -8,6 +8,7 @@ extends Control
 signal play(path: String)            # a city that is not kept
 signal play_world(id: String)
 signal trailer
+signal bench(mode: String)          # run, tune, costs: Benchmark
 
 const TOWN := "musterstadt"
 
@@ -236,6 +237,8 @@ func _build() -> void:
 			if not Settings.touch: r.insert(6, _choice("CONTROLS", "controls", [["standard", "MOUSE"], ["turn", "TURN"]], "MOUSE: FACE THE CROSSHAIR. TURN: A AND D TURN, W AND S WALK"))
 			if not Game.running: for q in r: if q.label in ["CLASSIC MODE", "TIME OF DAY", "WEATHER"]: q.tip = "FOR NEW WORLDS. SAVED ONES KEEP THEIR OWN"
 		"graphics": r = _graphics_rows()
+		"dev": r = _dev_rows()
+		"bench": r = _bench_rows()
 		"sandbox": r = _sandbox_rows()
 		"sound": r = [_choice("VOLUME", "volume", [[0, "0"], [25, "25"], [50, "50"], [80, "80"], [100, "100"]]), _switch("SOUND", "sound"), _switch("CAR RADIO", "radio"), _switch("MENU MUSIC", "music"), _return()]
 		"ease":
@@ -296,6 +299,9 @@ func _graphics_rows() -> Array[Dictionary]:
 	var now := Graphics.preset()
 	var r: Array[Dictionary] = [_own("QUALITY", { "low": "LOW", "medium": "MEDIUM", "high": "HIGH", "ultra": "ULTRA" }.get(now, "YOUR OWN"), "SETS WHAT COSTS TIME, FURTHER DOWN. RAIN AND SNOW STAY AS THEY ARE",
 		func(by: int) -> void: Graphics.choose(sets[posmod(sets.find(now) + by, sets.size())] if now else ("medium" if by > 0 else "low")))]
+	var here := Game.running or not Benchmark.possible()
+	r.append_array([_item("FIND THE BEST SETTINGS", func() -> void: bench.emit("tune"), "FROM THE TITLE SCREEN ONLY" if here else "TRIES THEM OUT ON THIS MACHINE FOR A MINUTE OR TWO. YOU DECIDE AFTERWARDS", here),
+		_item("BENCHMARK", func() -> void: bench.emit("run"), "FROM THE TITLE SCREEN ONLY" if here else "FIVE VIEWS OF THE CITY WITH THE SETTINGS AS THEY ARE", here)])
 	r.append(_head("SCREEN"))
 	if not OS.has_feature("mobile"): r.append(_switch("FULL SCREEN", "fullscreen", "ALSO ALT + ENTER"))
 	r.append_array([_switch("VSYNC", "vsync", "OFF: MORE FRAMES, SOME OF THEM TORN"),
@@ -311,7 +317,79 @@ func _graphics_rows() -> Array[Dictionary]:
 		_choice("TEXTURES", "textures", [["fine", "FINE"], ["plain", "PLAIN"]], "FINE: RELIEF AND FULL SIZE, TAKES MORE GRAPHICS MEMORY")])
 	if plus: r.append_array([_choice("LAMPS", "lighting", [["full", "ALL REAL"], ["near", "NEAREST"]], "NEAREST: FASTER, LIGHT FURTHER AWAY IS PAINTED"), _switch("REFLECTIONS", "mirrors", "LAMPS AND SIGNS IN WET STREETS. DESKTOP ONLY"), _switch("SOFT CORNERS", "contact", "DARKER WHERE THINGS MEET. DESKTOP ONLY")])
 	r.append_array([_switch("GLOW", "glow", "BLOOM AND COLOUR GRADE"), _head("LOOK"), _choice("STYLE", "style", [["gritty", "GRITTY"], ["clean", "CLEAN"]], "GRITTY: DUST BY DAY, VIOLET NIGHTS. CLEAN: AS IT WAS"), _item("CONTRAST AND COLOUR", _go.bind("look"), "SUN AND SHADE, CONTRAST, SATURATION"),
-		_choice("LEAVES", "leaves", [["green", "EVERGREEN"], ["season", "BY SEASON"]], "BY SEASON: BLOSSOM, AUTUMN, BARE IN WINTER"), _switch("OUTLINES", "outline", "INK LINES AROUND CARS, PEOPLE AND THINGS. LOOKS LIKE A COMIC"), _switch("PIXELS", "retro", "THE WHOLE GAME LIKE THIS MENU"), _return()])
+		_choice("LEAVES", "leaves", [["green", "EVERGREEN"], ["season", "BY SEASON"]], "BY SEASON: BLOSSOM, AUTUMN, BARE IN WINTER"), _switch("OUTLINES", "outline", "INK LINES AROUND CARS, PEOPLE AND THINGS. LOOKS LIKE A COMIC"), _switch("PIXELS", "retro", "THE WHOLE GAME LIKE THIS MENU"), _head("DEVELOPERS"), _item("TOOLS", _go.bind("dev"), "PROFILER, RECORDINGS, WHAT COSTS WHAT"), _return()])
+	return r
+
+# ---------- measuring ----------
+const VIEWS: Array[Array] = [[Viewport.DEBUG_DRAW_DISABLED, "NORMAL"], [Viewport.DEBUG_DRAW_UNSHADED, "WITHOUT LIGHT"], [Viewport.DEBUG_DRAW_LIGHTING, "LIGHT ALONE"], [Viewport.DEBUG_DRAW_OVERDRAW, "OVERDRAW"], [Viewport.DEBUG_DRAW_DIRECTIONAL_SHADOW_ATLAS, "SHADOW MAP"], [Viewport.DEBUG_DRAW_PSSM_SPLITS, "SHADOW STEPS"], [Viewport.DEBUG_DRAW_DISABLE_LOD, "ALWAYS FINE MESHES"]]
+func _dev_rows() -> Array[Dictionary]:
+	var v := get_viewport()
+	var at := maxi(0, VIEWS.map(func(q: Array) -> int: return q[0]).find(v.debug_draw))
+	var here := Game.running or not Benchmark.possible()
+	var r: Array[Dictionary] = [_choice("PROFILER", "perf", [["off", "OFF"], ["short", "GRAPH"], ["full", "ALL"]], "FRAME TIMES, SCRIPTS, GRAPHICS CARD, STUTTERS. ALSO F3"),
+		_item("STOP RECORDING" if Prof.recording else "RECORD A PROFILE", _record, "EVERY FRAME INTO A TABLE, TWO MINUTES AT MOST. ALSO F4" if Game.running else "WHILE YOU PLAY", not Game.running),
+		_item("WHAT COSTS WHAT", func() -> void: bench.emit("costs"), "FROM THE TITLE SCREEN ONLY" if here else "TURNS EVERY SETTING DOWN ONCE AND MEASURES WHAT IT SAVES", here)]
+	if RenderingServer.get_current_rendering_method() == "forward_plus":
+		r.append(_own("PICTURE", VIEWS[at][1], "WHAT THE GRAPHICS CARD IS BUSY WITH. NOT KEPT", func(by: int) -> void: v.debug_draw = VIEWS[posmod(at + by, VIEWS.size())][0]))
+	if not OS.has_feature("mobile"): r.append(_item("OPEN THE FOLDER", func() -> void: OS.shell_show_in_file_manager(ProjectSettings.globalize_path("user://")), "BENCHMARKS AND PROFILES ARE IN THERE"))
+	r.append(_head("THIS MACHINE"))
+	r.append_array(_machine()); r.append(_return())
+	return r
+func _machine() -> Array[Dictionary]:
+	var h := Hardware.facts()
+	return [_fact("SYSTEM", h.system), _fact("PROCESSOR", "%s, %d" % [h.processor, h.cores]), _fact("MEMORY", "%.0f GB" % h.memory_gb), _fact("GRAPHICS CARD", h.graphics), _fact("DRAWN WITH", "%s, %s" % [h.driver, h.renderer]), _fact("SCREEN", "%s, %d HZ" % [h.screen, h.refresh])]
+## After a benchmark: straight to what came of it.
+func show_results() -> void:
+	_trail = [["main", 0], ["options", 0], ["graphics", 0]]
+	_page = "bench"; _sel = 0; _scroll = 0.0; _note = ""
+	_build()
+	for i in _rows.size(): if _rows[i].k == "item": _sel = i; break
+const QUALITY := { "low": "LOW", "medium": "MEDIUM", "high": "HIGH", "ultra": "ULTRA" }
+func _said(key: String, v: Variant) -> String:
+	if v is bool: return tr("ON") if v else tr("OFF")
+	match key:
+		"msaa": return "%d X" % [0, 2, 4, 8][v] if v else tr("OFF")
+		"detail": return tr(QUALITY[v])
+		"textures": return tr(str(v).to_upper())
+		"lighting": return tr("ALL REAL" if v == "full" else "NEAREST")
+		"shadow_size": return tr({ 2048: "COARSE", 4096: "FINE", 8192: "FINEST" }[v])
+		"scale3d": return "%d %%" % v
+		"view": return "%d M" % roundi((4.5 if Settings.light else 9.0) * v)
+		"objects": return "%d M" % roundi((1.6 if Settings.light else 2.6) * v)
+		"fps": return str(v) if v else tr("NO LIMIT")
+		"traffic_radius": return "%d M" % v if v else tr("ALL")
+	return str(v)
+func _use_these() -> void:
+	for k: String in Benchmark.last.values: Settings.put(k, Benchmark.last.values[k])
+	_go_back(); _say("SETTINGS CHANGED", GOLD)
+func _record() -> void:
+	Game.main.record_profile()
+	if Prof.recording: _resume()
+	else: _build()
+func _bench_rows() -> Array[Dictionary]:
+	var b := Benchmark.last
+	var r: Array[Dictionary] = []
+	match b.get("mode", ""):
+		"run":
+			r = [_fact("POINTS", str(b.points), GOLD)]
+			if b.has("before"): r.append(_fact("LAST TIME", "%d  (%+d %%)" % [b.before, roundi((float(b.points) / b.before - 1.0) * 100.0)]))
+			r.append_array([_fact("QUALITY", tr(QUALITY.get(b.preset, "YOUR OWN"))), _fact("PICTURE", "%d x %d" % b.pixels), _head("FRAMES A SECOND, SLOWEST IN BRACKETS")])
+			for m: Dictionary in b.scenes: r.append(_fact(m.name, "%.0f  (%.0f)" % [m.fps, m.low], Grit.GREEN if m.low >= 55.0 else (INK if m.low >= 28.0 else RED)))
+			r.append(_head("HELD BACK BY"))
+			for m: Dictionary in b.scenes: r.append(_fact(m.name, tr(m.brake)))
+			r.append_array([_item("FIND THE BEST SETTINGS", func() -> void: bench.emit("tune")), _item("AGAIN", func() -> void: bench.emit("run"))])
+		"tune":
+			r = [_fact("AIM", tr("%d FRAMES A SECOND") % b.goal), _fact("SUGGESTION", tr(QUALITY[b.preset]), GOLD), _fact("A FRAME TAKES", "%.1f MS" % b.ms, INK if b.ms <= 1000.0 / b.goal else RED)]
+			var new: Array = b.values.keys().filter(func(k: String) -> bool: return b.values[k] != b.before[k])
+			if new.is_empty(): r.append({ "k": "text", "label": "YOU HAVE THE BEST ONES ALREADY", "color": Grit.GREEN })
+			else:
+				r.append(_item("USE THESE SETTINGS", _use_these))
+				r.append(_head("WHAT WOULD CHANGE"))
+				for k: String in new: r.append(_fact(Benchmark.NAMES[k], "%s > %s" % [_said(k, b.before[k]), _said(k, b.values[k])]))
+		"costs":
+			r = [_fact("A FRAME TAKES", "%.2f MS" % b.ms, GOLD), _fact("UNCERTAIN BY", "%.2f MS" % b.drift), _head("TURNED DOWN, IT SAVES")]
+			for q: Dictionary in b.costs: r.append(_fact(Benchmark.NAMES[q.key], "%.2f MS  (%s)" % [q.saves, _said(q.key, Benchmark.LESS[q.key])], INK if q.saves > maxf(0.1, b.drift) else OFF))
+	r.append(_return())
 	return r
 
 # ---------- keys ----------
@@ -404,7 +482,7 @@ func _map() -> Dictionary:
 	return _maps[0] if _maps else {}
 ## Pages to read: up and down scroll.
 func _reading() -> bool: return _page in ["status", "credits"] or _page == "keys" and _device == "TOUCH"
-func _title() -> String: return tr({ "worlds": "WORLDS", "world": "WORLD", "create": "NEW WORLD", "city": "SELECT CITY", "new": "NEW CITY", "options": "OPTIONS", "game": "GAME", "graphics": "GRAPHICS", "sandbox": "TEST SITE", "sound": "SOUND", "ease": "SEEING AND READING", "look": "LOOK", "status": "STATUS", "feats": "ACHIEVEMENTS", "cheats": "CHEATS", "keys": "CONTROLS", "credits": "CREDITS", "ask": "SURE?", "load": "PLEASE WAIT", "missions": "MISSIONS", "mission": "MISSION", "step": "STEP" }.get(_page, ""))
+func _title() -> String: return tr({ "worlds": "WORLDS", "world": "WORLD", "create": "NEW WORLD", "city": "SELECT CITY", "new": "NEW CITY", "options": "OPTIONS", "game": "GAME", "graphics": "GRAPHICS", "dev": "TOOLS", "bench": "RESULT", "sandbox": "TEST SITE", "sound": "SOUND", "ease": "SEEING AND READING", "look": "LOOK", "status": "STATUS", "feats": "ACHIEVEMENTS", "cheats": "CHEATS", "keys": "CONTROLS", "credits": "CREDITS", "ask": "SURE?", "load": "PLEASE WAIT", "missions": "MISSIONS", "mission": "MISSION", "step": "STEP" }.get(_page, ""))
 
 # ---------- moving around ----------
 signal leave

@@ -462,7 +462,7 @@ var _bumps := {}                   # CarBody -> [when, how much]
 func _hunted(c: CarBody) -> bool:
 	if others.any(func(u: Unit) -> bool: return u.car == c and u.side_of in ["target", "guards"]): return true
 	var job := Game.jobs.job
-	if Game.jobs.state != "active" or not job.has("steps"): return false
+	if Game.jobs.state != "active" or job.get("i", 0) >= job.get("steps", []).size(): return false
 	var s: Dictionary = job.steps[job.i]
 	return s.type == "wreck" and s.get("target") == c
 func damage(c: CarBody, amount: float, cause := "shot") -> void:

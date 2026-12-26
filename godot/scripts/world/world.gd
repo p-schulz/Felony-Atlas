@@ -252,6 +252,7 @@ func _far_to(i: int, at: Vector2) -> float:
 	var b := _boxes[i]
 	return Vector2(maxf(maxf(b.position.x - at.x, at.x - b.end.x), 0.0), maxf(maxf(b.position.y + at.y, -at.y - b.end.y), 0.0)).length()
 func _show_tile(i: int) -> void:
+	Prof.tiles += 1
 	var parts := map.take_tile(i)
 	var t: Dictionary = package.manifest.tiles[i]
 	var list: Array[MeshInstance3D] = []

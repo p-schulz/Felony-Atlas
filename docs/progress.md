@@ -510,6 +510,20 @@ Options > Graphics > Style: Gritty is the new picture, Clean the one before. Ref
 The box of drops around the camera changed its size with the zoom, and the fall was speed times clock. So every change of either moved all drops at once: rain
 seemed to jump when the player did. Drops now have places in the world, the box only wraps round, and the way fallen is added up from frame to frame.
 
+## Measuring
+
+- **Benchmark** (`benchmark.gd`; Options > Graphics, from the title screen): five views of Stuttgart, 8 s each, the camera turning once round:
+  from above, down the street, night and rain, over the roofs, explosions. Frames a second, the slowest hundredth, scripts, drawing thread,
+  graphics card, and what held it back. Points are ten times the geometric mean of the frame rates. Kept in `user://benchmarks/`, compared with the last one.
+- **Best settings**: `Hardware.guess()` names a preset from the graphics card, cores, memory and screen. `Benchmark.search` measures it in the two
+  heaviest views, goes up or down, then adds single settings of the next preset while there is time. Aim: 60 pictures a second, 30 where that is out of reach.
+  Nothing changes before the player says so. Rain and snow are not touched. Where the system insists on the screen's rhythm (phones, some Macs) the work of
+  processor and graphics card counts, not the time between two pictures. The very first start on a desktop uses the guess alone.
+- **Tools** (Options > Graphics > Tools): profiler on the screen (F3: graph, then everything), recording into a CSV table (F4, `user://profiles/`), what every
+  setting costs on this machine, and views of the renderer (light alone, overdraw, shadow map ...; Forward+ only).
+  The parts of a frame are the `Prof.mark("...")` lines in `Main.advance`; a new system gets one after it. Without anybody looking they cost one comparison each.
+- **Command line**: `godot --path godot -- benchmark preset=high out=/tmp/a.json` measures, writes and ends; also `benchmark=tune` and `benchmark=costs`.
+
 ## Films
 
 Two films run in the game itself, both played by `scripts/game/cinema.gd`: a list of shots (length, camera path, who
