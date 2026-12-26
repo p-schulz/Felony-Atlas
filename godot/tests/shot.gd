@@ -181,6 +181,11 @@ func _ready() -> void:
 						p.climbs = 0.0
 				if p.climbs > 0.0: break
 		print("climb ", p.climbs, " from ", p.h)
+	if stage == "hurt":          # badly beaten, from the left, and one blow returned
+		Game.classic.health = 7.0; Game.impact.low = 0.77; Settings.values.impact = true
+		Game.impact._arcs = [{ "from": Vector2(p.x - 5.0, p.y + 1.0), "t": -99.0, "n": 14.0 }] as Array[Dictionary]
+		Game.impact._marks = [{ "at": Vector3(p.x + 1.6, p.y + 0.6, p.h + 1.2), "t": 0.02, "down": false }, { "at": Vector3(p.x + 3.6, p.y - 1.6, p.h + 1.2), "t": 0.02, "down": true }] as Array[Dictionary]
+		Game.impact.set_process(false); Game.impact.queue_redraw()
 	if stage in ["santa", "sleigh", "gifts"]:
 		main.world.set_xmas(true); Game.magic.has = true; Game.weapons.give("gift", 1); Game.weapons.current = "gift"
 		if stage == "santa":

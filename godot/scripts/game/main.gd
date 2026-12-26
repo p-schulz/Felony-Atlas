@@ -391,7 +391,7 @@ func start(options := {}) -> void:
 	for o: Control in [hud]: o.visible = true
 	touch.set_active(Game.touch)
 	hud._layout()
-	hud.comic.clear()
+	hud.comic.clear(); hud.impact.clear()
 	get_viewport().disable_3d = false
 	Game.running = true
 	if Game.sandbox.on: Game.sandbox.begin()
@@ -635,10 +635,12 @@ func _setting_changed(key: String) -> void:
 			if Game.traffic and v == 0: Game.traffic.set_focus(0, 0, 0, 0); Game.traffic.reseed()
 			Bus.note.emit(tr("Traffic simulated %d m around you") % v if v else "Traffic simulated on the whole map")
 func _casters() -> int: return (2 if Settings.get_value("traffic_shadows") else 1) if Settings.get_value("shadows") else 0
+var _drained := 0.0                # of colour, at low health
 func _apply_screen() -> void:
 	var m: ShaderMaterial = screen.material
-	screen.visible = not world.semantic and (world.glow or world.retro or Settings.get_value("contrast") != 100 or Settings.get_value("brightness") != 100 or Settings.get_value("saturation") != 100)
+	screen.visible = not world.semantic and (world.glow or world.retro or Settings.get_value("contrast") != 100 or Settings.get_value("brightness") != 100 or Settings.get_value("saturation") != 100 or _drained > 0.0)
 	for k: String in ["brightness", "contrast", "saturation"]: m.set_shader_parameter(k, Settings.get_value(k) / 100.0)
+	m.set_shader_parameter("drain", _drained)
 	m.set_shader_parameter("night", world.night)
 	m.set_shader_parameter("veil", 0.08 if world.compat else 0.05)
 	m.set_shader_parameter("grade", 1.0 if world.glow else 0.0)
@@ -911,7 +913,7 @@ func _process(delta: float) -> void:
 		film.tick(minf(0.1, delta))
 		if Cinema.on: advance(minf(0.1, delta) * film.pace, film.keys); Prof.finish(); return
 	var t0 := Time.get_ticks_usec()
-	advance(minf(0.1, delta) * Game.classic.pace(), null)
+	advance(minf(0.1, delta) * Game.classic.pace() * hud.impact.pace(), null)
 	frame_ms = (Time.get_ticks_usec() - t0) / 1000.0
 	Prof.finish()
 	# The world saves itself: now and then, and when something was achieved.
@@ -1116,6 +1118,7 @@ func follow_player(dt: float) -> void:
 	else: camera.look_at_from_position(at + Vector3(0, cam_h, 0.01), at, Vector3.FORWARD)
 	if world.plants: world.plants.show_player(World.to_godot(p.x, p.y, p.h + 0.8), true)
 	if world.fronts: world.fronts.show_player(World.to_godot(p.x, p.y, p.h + 0.8), true, cam_h * 0.97 if tilt and Game.map.height(camera.position.x, -camera.position.z, 1e4) > camera.position.y else 0.0)
+	if hud.impact.low != _drained: _drained = hud.impact.low; _apply_screen()
 	var j := hud.comic.shake * cam_h / 40.0 if Settings.get_value("shake") else 0.0
 	if j > 0.0: camera.position += Vector3(sin(Time.get_ticks_msec() * 0.071), 0.0, cos(Time.get_ticks_msec() * 0.053)) * j
 	world.focus = at

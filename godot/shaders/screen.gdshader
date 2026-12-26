@@ -11,6 +11,7 @@ uniform float veil = 0.03;     // stands in for the widest rings of the original
 uniform float retro = 0.0;     // pixel size, 0 off
 uniform float contrast = 1.0;  // the player's own choice, after the grade
 uniform float saturation = 1.0;
+uniform float drain = 0.0;     // low health: the colour goes, red last
 uniform float brightness = 1.0; // lifts the dark more than the light
 const float LEVELS = 14.0;
 
@@ -56,5 +57,9 @@ void fragment() {
 		s *= 1.0 - (0.05 * d + 0.42 * n) * smoothstep(0.32, 0.82, distance(uv, vec2(0.5)));
 	}
 	if (retro < 0.5) s = tone(s);
+	if (drain > 0.0) {
+		float l = dot(s, vec3(0.2126, 0.7152, 0.0722)), red = clamp((s.r - max(s.g, s.b)) * 3.0, 0.0, 1.0);
+		s = mix(s, vec3(l) * vec3(1.03, 0.99, 0.98), drain * 0.85 * (1.0 - 0.6 * red));
+	}
 	COLOR = vec4(clamp(s, 0.0, 1.0), 1.0);
 }

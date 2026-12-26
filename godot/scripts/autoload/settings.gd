@@ -51,6 +51,8 @@ var values := {
 	"ui_scale": 1.0,
 	"text_size": 100,                               # percent: dialog, messages, orders
 	"flashes": true,                                # false: nothing flickers or strobes
+	"impact": true,                                 # the clock halts at a blow, colours drain at low health
+	"rumble": true,                                 # controllers and phones
 	"shake": true,                                  # the camera, at a bang
 	"names": "invented",                            # of shops and firms, or "real" as on the map
 	"map_server": "",                               # instead of the one the game was published with

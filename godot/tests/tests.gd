@@ -28,7 +28,7 @@ func _ready() -> void:
 	main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	main.set_process(false)
-	for t: String in ["live"] if only == "live" else ["packages", "textures", "daylight", "weather", "drive", "small", "bench", "start", "enter", "jobs", "combat", "medics", "bumps", "reel", "sandbox", "town", "sites", "police", "search", "duty", "beat", "stream", "finds", "tank", "heli", "water", "poles", "props", "bikes", "places", "trade", "rules", "rails", "news", "money", "extras", "streets", "power", "load", "below", "indoors", "tunnels", "santa", "gifts", "race", "feats", "plants", "fire", "fronts", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "editor", "traffic", "input", "look", "choices", "signs", "works", "size", "ui", "film", "worlds", "sound", "maker", "boarding", "damage", "churches", "tracks", "outskirts", "clothes"]:
+	for t: String in ["live"] if only == "live" else ["packages", "textures", "daylight", "weather", "drive", "small", "bench", "start", "enter", "jobs", "combat", "medics", "bumps", "reel", "sandbox", "town", "sites", "police", "search", "duty", "beat", "stream", "finds", "tank", "heli", "water", "poles", "props", "bikes", "places", "trade", "rules", "rails", "news", "money", "extras", "streets", "power", "load", "below", "indoors", "tunnels", "santa", "gifts", "race", "feats", "plants", "fire", "fronts", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "editor", "traffic", "input", "look", "choices", "signs", "works", "size", "ui", "film", "worlds", "sound", "maker", "boarding", "damage", "churches", "tracks", "outskirts", "clothes", "impact"]:
 		if only and t not in only.split(",") and t != "start": continue
 		var t0 := Time.get_ticks_msec()
 		var f := failed
@@ -639,6 +639,8 @@ func t_duty() -> void:
 				if d.fires: k.aim = Vector2(d.fires[0].x, d.fires[0].y)
 				run(0.5, Intent.parked(), func() -> bool: d.hose(); return d.streak == 1)
 			k.aim = Vector2.INF
+		if what in ["medic", "police"]: ok(d._spare == Duty.BONUS and d.on() and d._limit > d._spare + 20.0 and Game.jobs.job.limit == d._limit, "seconds won: " + what, [d._spare, d._limit])
+		else: ok(d._spare == 0.0, "none won: " + what)
 		ok(d.streak == 1 and Game.money > had, "paid: " + what, [d.streak, Game.money - had, k.heat, d.fires, pt(p), d._jet])
 		if d.on(): d.toggle()
 		ok(not d.on() and Game.jobs.state == "idle", "off duty: " + what)
@@ -3244,3 +3246,27 @@ func t_damage() -> void:
 	Damage.mend(c); ok(Damage.sound(c) and Damage.worst(c) == 0.0, "as new")
 	var t := Game.new_car("tank", 0.0, 0.0, 0.0, 0.0, 0, -96)
 	d.hit(t, Vector2(4.0, 0.0), 20.0); ok(Damage.sound(t), "not a tank")
+
+func t_impact() -> void:
+	await fresh()
+	var p := Game.player
+	var k := Game.classic
+	var i := Game.impact
+	i.clear(); k.on = true; k.health = 100.0
+	i.landed(Vector3(p.x + 1.0, p.y, p.h + 1.0), false, 0.05)
+	ok(i.pace() < 0.1, "a hit holds the clock")
+	i.landed(Vector3(p.x + 1.0, p.y, p.h + 1.0), true, 0.05)
+	ok(i._marks.size() == 1 and i._marks[0].down, "one mark for one opponent")
+	i._process(0.2)
+	ok(i.pace() == 1.0, "and lets it go")
+	k.hurt_player(10.0, Vector2(p.x + 5.0, p.y)); k.hurt_player(0.2, Vector2(p.x, p.y + 9.0))
+	ok(i._arcs.size() == 1, "an arc for a blow, none for a scratch")
+	i.clear(); i.last()
+	ok(i.pace() < 0.5, "slow motion for the last one")
+	k.health = 6.0
+	for n in 60: i._process(0.05)
+	ok(i.low > 0.7 and i.pace() == 1.0, "low health shows", [i.low])
+	k.health = 100.0
+	for n in 60: i._process(0.05)
+	ok(i.low == 0.0, "and passes")
+	Settings.values.impact = false; i.landed(Vector3(p.x, p.y, p.h), true, 0.05); ok(i.pace() == 1.0, "switched off"); Settings.values.impact = true; i.clear()

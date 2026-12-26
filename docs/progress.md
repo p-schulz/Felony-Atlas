@@ -863,6 +863,14 @@ calls it off. What follows (crime, engine, the player's car) is settled at the e
 - `tests/people.tscn -- air=-8` and `tests/shot.tscn -- air=-8` fix the temperature.
 - Libraries without `set_air` (macOS until they are built again) dress people as before.
 
+## Polish, stage 1: impact
+
+- `scripts/ui/impact.gd` (`Game.impact`): hit-stop and slow motion scale the time that `main._process` hands to `advance()`; the tests call that directly and see neither. The physics is untouched, only its clock.
+- Marks come from `Weapons.strike` and `_hit`, arcs from `Classic.hurt_player` when it is told where the blow came from. Damage per frame (fire, drowning) is ignored below 1.5.
+- Rumble listens to `Bus.heard`, so every new loud sound can be added to one table. Phones need `permissions/vibrate`.
+- Low health: `drain` in `screen.gdshader`, a low-pass filter on the bus "World". Options > Comfort: WEIGHT OF BLOWS, RUMBLE.
+- Vigilante and ambulance: every job done adds 15 s to the next ones, at most 90 s.
+
 ## Not verified: needs a real machine
 
 Everything so far ran in a container without a graphics card. In this order:

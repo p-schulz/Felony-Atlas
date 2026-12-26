@@ -220,7 +220,7 @@ Sorted, because the old list wasn't.
 
 #### Honest work and money
 
-- **Taxi, ambulance, police, fire engine.** Get in, press Caps Lock, do the job. It pays worse than crime. Also realistic.
+- **Taxi, ambulance, police, fire engine.** Get in, press Caps Lock, do the job. It pays worse than crime. Also realistic. Every police or ambulance job you finish buys 15 seconds for the next one.
 - **Businesses.** Buy a bar. It pays every night, until someone from another faction comes to redecorate.
 - **Offices and warehouses.** Also for sale. A warehouse holds as much as a lorry, and nobody asks what.
 - **Garages.** Repair, and paint in a colour the police haven't met yet.
@@ -280,6 +280,7 @@ Sorted, because the old list wasn't.
 - **Cars from before airbags.** Angular saloons, estates with fake wood, a coupe with stripes. There are people in them now, with seats. They saw what you did.
 - **Car radio.** Five stations, your own music, and a police band that gets more nervous the worse you behave.
 - **Comic words.** With an off switch.
+- **Blows with weight.** The clock stops for a blink when something lands, the controller shakes, an arc tells you who did it. Low on health, the world loses its colour. So would you.
 - **Ink outlines.** Every car, person and bin gets a black line. Pairs well with the comic words. There is a switch if you hate it.
 - **Facades with things on them.** Balconies, sills, shutters, awnings, air conditioners. Somebody left a chair out.
 - **Hydrants.** Drive over one and it does exactly what films promised. It also puts out your car, if you park well.

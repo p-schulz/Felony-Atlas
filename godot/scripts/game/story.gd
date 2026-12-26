@@ -415,7 +415,9 @@ func update(dt: float) -> void:
 			ok = here < s.get("r", 6.0) and p.mode == PlayerBody.CAR and p.car == s.target and p.speed() < 2.5
 			if ok: j.car_delivered.emit(s.target)
 		"wreck": ok = s.target.wreck
-		"take_out": ok = _alive() == 0
+		"take_out":
+			ok = _alive() == 0
+			if ok: Game.impact.last()
 		"fetch": ok = Game.indoors.goal.get("taken", false) and not Game.indoors.on()
 		"hand_in": ok = Game.indoors.goal.get("taken", false)
 		"smash": ok = Game.indoors.goal.get("taken", false) and not Game.indoors.on() if s.get("inside", false) else Game.marks.wares.is_empty()

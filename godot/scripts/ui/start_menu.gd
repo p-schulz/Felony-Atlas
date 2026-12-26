@@ -246,6 +246,8 @@ func _build() -> void:
 			r = [_choice("SIZE OF TEXT", "text_size", share.call(Settings.CHOICES.text_size), "WHAT PEOPLE SAY, MESSAGES, ORDERS"),
 				_choice("SIZE OF THE INTERFACE", "ui_scale", share.call(Settings.CHOICES.ui_scale), "MAP, WEAPONS, MONEY AND ALL THE REST IN THE GAME"),
 				_switch("FLASHING LIGHTS", "flashes", "OFF: SIRENS SHINE STEADILY, NO MUZZLE FLASH, NOTHING FLICKERS"),
+				_switch("WEIGHT OF BLOWS", "impact", "A SHORT HALT WHEN SOMETHING HITS, SLOW MOTION FOR THE LAST ONE, NO COLOUR AT LOW HEALTH"),
+				_switch("RUMBLE", "rumble", "CONTROLLERS AND PHONES"),
 				_switch("SHAKING CAMERA", "shake", "WHEN SOMETHING BLOWS UP"),
 				_switch("COMIC EFFECTS", "comic", "POW! INK, BIG WORDS AND A SHAKY CAMERA"),
 				_switch("BLOOD", "blood"), _return()]

@@ -9,6 +9,7 @@ const MUTED := Color("cfc6b5")
 @onready var minimap: Minimap = $Minimap
 @onready var dialog: DialogBox = $Dialog
 var comic := Comic.new()
+var impact := Impact.new()
 var arrow := { }                   # { at, angle, color, text } or empty
 var tags: Array[Dictionary] = []   # signs that hang in the air: { at, lines, color, shout }
 var cross := Vector2.INF
@@ -132,6 +133,7 @@ func _ready() -> void:
 	_frames.position = Vector2(6, 2); _frames.add_theme_font_size_override("font_size", 14); _frames.add_theme_color_override("font_outline_color", Color.BLACK); _frames.add_theme_constant_override("outline_size", 4); add_child(_frames)
 	_overlay.draw.connect(_draw_overlay)
 	add_child(_overlay)
+	add_child(impact); Game.impact = impact
 	add_child(comic)
 	add_child(toast)
 	add_child(ChoiceBox.new())
