@@ -2,7 +2,7 @@ class_name Sound
 extends Node3D
 ## Everything one hears. Sounds have a place on the map; the ear is at the player, facing up the
 ## screen, so left on the screen is left in the headphones. Files: assets/sounds/<name>.ogg or
-## .wav (tools/bake-sounds.mjs makes the .wav). Only plain players and bus volumes are used.
+## .wav (tools/bake-sounds.mjs makes the .wav). Echo, walls and water: Acoustics.
 
 const DIR := "res://assets/sounds/"
 const EAR := 6.0                   # m above the player: what is next to you is not all on one side
@@ -39,6 +39,10 @@ var _wait := {}                    # CarBody id -> seconds it stands behind the 
 var _honk_at := -9.0
 var _bell_at := {}
 var _master := 0.0
+var space := Acoustics.new()
+var chase := ChaseMusic.new()
+var _hushed := false
+var _around: Array[CarBody] = []
 
 static func loops() -> Array[String]: return ["engine_car", "engine_diesel", "engine_tank", "rotor", "water", "roll", "skid", "siren_hilo", "siren_wail", "rail", "tram", "fire", "rain", "wind", "city", "birds", "crickets", "phone", "sleigh"]
 static func names() -> Array[String]:
@@ -46,10 +50,8 @@ static func names() -> Array[String]:
 		"hit_metal", "splash", "oar", "body", "horn_car", "horn_big", "tram_bell", "sleigh_bells", "bark", "scream", "flutter", "shutter", "paper", "thunder", "menu_move", "menu_ok", "menu_back", "type", "click", "good", "bad", "title"] as Array[String])
 
 func _ready() -> void:
-	for n: String in ["World", "Interface"]:
-		if AudioServer.get_bus_index(n) < 0:
-			AudioServer.add_bus()
-			AudioServer.set_bus_name(AudioServer.bus_count - 1, n)
+	Acoustics.bus("Interface")
+	add_child(space); add_child(chase)
 	for n in names():
 		for ext: String in ["ogg", "wav"]: if not _streams.has(n) and ResourceLoader.exists(DIR + n + "." + ext): _streams[n] = load(DIR + n + "." + ext)
 	for i in 10 if Settings.light else 16: _shots.append(_place(AudioStreamPlayer3D.new()))
@@ -58,16 +60,17 @@ func _ready() -> void:
 		p.bus = "Interface"; add_child(p); _ui.append(p)
 	for i in 5 if Settings.light else 10:
 		var v := Voice.new()
-		_place(v.node); _voices.append(v)
+		_place(v.node); v.node.bus = "Outside"; _voices.append(v)
 	for n: String in ["rain", "wind", "city", "birds", "crickets"]:
 		var p := AudioStreamPlayer.new()
-		p.bus = "World"; p.stream = _streams.get(n); add_child(p); _beds[n] = p
+		p.bus = "Outside"; p.stream = _streams.get(n); add_child(p); _beds[n] = p
 	for n: String in ["engine", "roll", "skid", "siren", "fire"]:
 		var p := AudioStreamPlayer.new()
 		p.bus = "World"; add_child(p); _own_nodes[n] = p
 	_place(_jet); _place(_blaze); _place(_phone); _phone.stream = _streams.get("phone")
+	for q: AudioStreamPlayer3D in [_jet, _blaze, _phone]: q.bus = "Outside"
 	Bus.banner.connect(func(_t: String, _s: String, kind: String) -> void: ui({ "good": "good", "bad": "bad", "wasted": "bad", "busted": "bad" }.get(kind, "title"), -6.0))
-	Settings.changed.connect(func(key: String) -> void: if key == "sound" or key == "volume": _volume(); if Settings.get_value("sound"): ui("click", -8.0))
+	Settings.changed.connect(func(key: String) -> void: if key in ["sound", "volume", "effects"]: _volume(); if Settings.get_value("sound"): ui("click", -8.0))
 	_volume()
 func _place(p: AudioStreamPlayer3D) -> AudioStreamPlayer3D:
 	p.bus = "World"
@@ -78,9 +81,12 @@ func _volume() -> void:
 	var v: int = Settings.get_value("volume")
 	AudioServer.set_bus_mute(0, not Settings.get_value("sound") or v == 0)
 	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(0.01, v / 100.0)))
+	hush(_hushed)
 
 ## The city goes quiet: the menu is open.
-func hush(on: bool) -> void: AudioServer.set_bus_mute(AudioServer.get_bus_index("World"), on)
+func hush(on: bool) -> void:
+	_hushed = on
+	AudioServer.set_bus_mute(AudioServer.get_bus_index("World"), on or not Settings.get_value("effects"))
 
 ## One sound at a place in the map frame.
 func play(n: String, x: float, y: float, h: float, db := 0.0, pitch := 1.0) -> void:
@@ -97,7 +103,10 @@ func play(n: String, x: float, y: float, h: float, db := 0.0, pitch := 1.0) -> v
 	_next = (_next + 1) % _shots.size()
 	o.stream = _streams[n]; o.unit_size = 9.0 * carry; o.max_distance = FAR * carry
 	o.volume_db = db; o.pitch_scale = pitch * randf_range(0.94, 1.06)
-	o.position = World.to_godot(x, y, h)
+	# From inside a house the street is behind a wall.
+	var out: bool = Game.indoors.on() and p and absf(h - p.h) > 8.0
+	o.bus = "Outside" if out else "World"
+	o.position = World.to_godot(x, y, h + (Acoustics.lift() if out else 0.0))
 	o.play()
 func ui(n: String, db := 0.0) -> void:
 	if not _streams.has(n): return
@@ -127,7 +136,7 @@ func stop() -> void:
 	for v in _voices: v.node.stop(); v.car = null; v.name = ""
 	for p in _shots: p.stop()
 	for p: AudioStreamPlayer in _beds.values() + _own_nodes.values(): p.stop()
-	_phone.stop(); _jet.stop(); _blaze.stop()
+	_phone.stop(); _jet.stop(); _blaze.stop(); space.stop(); chase.stop()
 	_wait.clear(); _hit_at.clear(); _bell_at.clear()
 	_speed = 0.0; _honk_at = -9.0; _scan = 0.0
 func _process(_dt: float) -> void:
@@ -144,10 +153,10 @@ static func revs(type: String, v: float) -> float:
 		from = top
 	return 1.0
 func flow(at: Vector3, force: float) -> void:
-	if force > 0.0: _jet.position = World.to_godot(at.x, at.y, at.z + 1.0)
+	if force > 0.0: _jet.position = World.to_godot(at.x, at.y, at.z + 1.0 + Acoustics.lift())
 	_loop(_jet, _streams.get("water"), -80.0 if force <= 0.0 else -4.0 + _db(force), 1.35)
 func crackle(at: Vector3, force: float) -> void:
-	if force > 0.0: _blaze.position = World.to_godot(at.x, at.y, at.z + 0.5)
+	if force > 0.0: _blaze.position = World.to_godot(at.x, at.y, at.z + 0.5 + Acoustics.lift())
 	_loop(_blaze, _streams.get("fire"), -80.0 if force <= 0.0 else -2.0 + _db(force), 0.95)
 static func _loop(p: Node, stream: AudioStream, db: float, pitch := 1.0) -> void:
 	if db < -55.0 or stream == null:
@@ -164,14 +173,16 @@ func update(dt: float, keys: Intent, menu: bool) -> void:
 	var p := Game.player
 	position = Vector3.ZERO
 	_ear(p)
+	space.update(dt); chase.update(dt, menu)
 	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("World"), -12.0 if menu else 0.0)
 	_player(dt, p, keys)
 	_scan -= dt
 	if _scan <= 0.0: _scan = 0.15; _assign(p); _impatient(p, 0.15)
 	_vehicles(p)
+	space.pass_by(_around, _streams.get("roll"))
 	_ambience(dt, p)
 	var j := Game.jobs
-	if j.state == "ringing": _phone.position = World.to_godot(j.booth_at.x, j.booth_at.y, j.booth_h + 1.5)
+	if j.state == "ringing": _phone.position = World.to_godot(j.booth_at.x, j.booth_at.y, j.booth_h + 1.5 + Acoustics.lift())
 	_loop(_phone, _streams.get("phone"), -7.0 if j.state == "ringing" else -80.0)
 var _listener: AudioListener3D
 func _ear(p: PlayerBody) -> void:
@@ -235,7 +246,10 @@ func _assign(p: PlayerBody) -> void:
 	if Game.helis.hunter: want.append([_dist(p, Game.helis.hunter.car) - 260.0, "rotor", Game.helis.hunter.car])
 	for m in Game.medics.teams + Game.brigade.teams: if m.van.car.siren and m.phase == "drive": want.append([_dist(p, m.van.car) - 150.0, _siren(), m.van.car])
 	for c in Game.classic.burning + Game.classic.smoking: if c != p.car: want.append([_dist(p, c) - 40.0, "fire", c])
+	_around.clear()
 	if Game.traffic:
+		_around.assign(Game.traffic.vehicles_near(p.x, p.y, 40.0))
+		for c in Game.classic.police: _around.append(c.car)
 		for c: CarBody in Game.traffic.vehicles_near(p.x, p.y, 60.0): if c.type != "bicycle": want.append([_dist(p, c), engine_of(c.type), c])
 		for c: CarBody in Game.traffic.rail_near(p.x, p.y, 90.0):
 			var d := _dist(p, c)
@@ -276,9 +290,9 @@ func _vehicles(p: PlayerBody) -> void:
 		var d := Vector2(p.x - c.x, p.y - c.y)
 		if d.length() > 2.0:
 			var near := (Vector2.from_angle(c.yaw) * c.v - Vector2(p.vx, p.vy)).dot(d.normalized())
-			pitch *= 343.0 / (343.0 - clampf(near, -60.0, 60.0))
+			pitch *= Acoustics.shift(near)
 		v.db += clampf(db - v.db, -2.5, 2.5)       # no clicks when a voice changes hands
-		v.node.position = World.to_godot(c.x, c.y, c.h + 0.8)
+		v.node.position = World.to_godot(c.x, c.y, c.h + 0.8 + Acoustics.lift())
 		v.node.unit_size = 22.0 if v.name.begins_with("siren") or v.name == "rotor" else 9.0
 		_loop(v.node, _streams.get(v.name), v.db, pitch)
 ## Drivers held up by the player lose patience.
@@ -298,7 +312,8 @@ func _ambience(dt: float, p: PlayerBody) -> void:
 	var night := Game.world.night
 	var doy := Game.world.doy
 	var inside := 0.6 if p.mode == PlayerBody.CAR else 1.0
-	if Game.below.on() or Game.tunnels.on:
+	if Game.indoors.on(): inside = 0.8
+	elif Game.below.on() or Game.tunnels.on:
 		for n: String in ["rain", "city", "birds", "crickets"]: _loop(_beds[n], _streams.get(n), -60.0)
 		_loop(_beds.wind, _streams.get("wind"), _db(0.1), 0.55); return
 	var calm := (1.0 - minf(1.0, w.rain * 2.5)) * (1.0 - minf(1.0, w.snow * 1.5)) * (1.0 - minf(1.0, w.cover * 2.0)) * inside
@@ -312,4 +327,4 @@ func _ambience(dt: float, p: PlayerBody) -> void:
 		_thunder -= dt
 		if _thunder <= 0.0:
 			_thunder = randf_range(14.0, 45.0)
-			ui("thunder", randf_range(-14.0, -5.0))
+			if Settings.get_value("effects"): ui("thunder", randf_range(-14.0, -5.0) - 8.0 * space.walls)

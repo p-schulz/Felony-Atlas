@@ -273,7 +273,10 @@ func _build() -> void:
 		"dev": r = _dev_rows()
 		"bench": r = _bench_rows()
 		"sandbox": r = _sandbox_rows()
-		"sound": r = [_choice("VOLUME", "volume", [[0, "0"], [25, "25"], [50, "50"], [80, "80"], [100, "100"]]), _switch("SOUND", "sound"), _switch("CAR RADIO", "radio"), _switch("MENU MUSIC", "music"), _return()]
+		"sound": r = [_choice("VOLUME", "volume", [[0, "0"], [25, "25"], [50, "50"], [80, "80"], [100, "100"]]), _switch("SOUND", "sound", "ALL OF IT"), _switch("CAR RADIO", "radio"), _switch("MENU MUSIC", "music"), _switch("CHASE MUSIC", "chase", "FROM TWO STARS ON, LOUDER WITH EACH. NOT WHILE THE CAR RADIO PLAYS"),
+			_head("SOUND EFFECTS"), _switch("ALL EFFECTS", "effects", "OFF: ONLY RADIO, MUSIC AND THE MENU"), _switch("ECHO", "echo", "IN TUNNELS, STATIONS AND LARGE ROOMS"), _switch("MUFFLED SOUND", "muffle", "THE STREET FROM INDOORS, EVERYTHING UNDER WATER"),
+			_switch("PASSING CARS", "passing", "HIGHER WHEN THEY COME, LOWER WHEN THEY LEAVE, AND THE AIR THEY MOVE"), _return()]
+		"first": r = _first_rows()
 		"ease":
 			var share := func(l: Array) -> Array: return l.map(func(v: Variant) -> Array: return [v, "%d %%" % (roundi(v * 100.0) if v is float else v)])
 			r = [_choice("SIZE OF TEXT", "text_size", share.call(Settings.CHOICES.text_size), "WHAT PEOPLE SAY, MESSAGES, ORDERS"),
@@ -302,6 +305,30 @@ func _build() -> void:
 	_sel = clampi(_sel, 0, maxi(0, _rows.size() - 1))
 	if _rows and not _can(_sel): _step(1)
 	_place_rows()
+## Asked once, before the first game: what one would otherwise look for in the options.
+func ask_first() -> void:
+	_device = "TOUCH" if Settings.touch or Game.touch else ("GAMEPAD" if Input.get_connected_joypads() else "KEYBOARD")
+	_root("first")
+func _first_rows() -> Array[Dictionary]:
+	var r: Array[Dictionary] = [_choice("LANGUAGE", "language", [["auto", "AUTOMATIC"], ["en", "ENGLISH"], ["de", "DEUTSCH"]], "AUTOMATIC: AS THE SYSTEM"),
+		_slide("BRIGHTNESS", "brightness", "UNTIL THE FIRST CAR IS HARD TO SEE AND THE SECOND IS NOT"), { "k": "dark" },
+		_choice("SIZE OF TEXT", "text_size", Settings.CHOICES.text_size.map(func(v: int) -> Array: return [v, "%d %%" % v]), "WHAT PEOPLE SAY, MESSAGES, ORDERS"), { "k": "sample" }]
+	if _device == "KEYBOARD": r.append(_choice("CONTROLS", "controls", [["standard", "MOUSE"], ["turn", "TURN"]], "MOUSE: FACE THE CROSSHAIR. TURN: A AND D TURN, W AND S WALK"))
+	r.append(_item({ "KEYBOARD": "ALL KEYS", "GAMEPAD": "ALL BUTTONS", "TOUCH": "WHAT THE BUTTONS DO" }[_device], _go.bind("keys"), "TO LOOK AT" if _device == "TOUCH" else "TO LOOK AT OR TO CHANGE"))
+	r.append(_item("READY", _answered, "ALL OF THIS IS IN THE OPTIONS AS WELL")); r[-1].color = Grit.GREEN
+	return r
+func _answered() -> void: Settings.put("setup", true); _beep("menu_ok"); _root()
+## Pixels of a line of dialog.
+func _sample_px() -> int: return Settings.letters(16)
+## Three parked cars at night, as dark as the game would draw them (brightness in shaders/screen.gdshader).
+func _draw_dark(r: Rect2) -> void:
+	_sheet.draw_rect(r, Color.BLACK)
+	for i in 3:
+		var v := pow([0.028, 0.085, 0.24][i], 100.0 / Settings.get_value("brightness"))
+		var c := Color(v, v, v * 1.15)
+		var m := Vector2(r.position.x + r.size.x * (i + 0.5) / 3.0, r.end.y - 7.0)
+		_sheet.draw_colored_polygon(PackedVector2Array([m + Vector2(-26, 0), m + Vector2(-26, -8), m + Vector2(-14, -9.5), m + Vector2(-8, -17), m + Vector2(8, -17), m + Vector2(15, -9.5), m + Vector2(26, -7), m + Vector2(26, 0)]), c)
+		for x: float in [-15.0, 15.0]: _sheet.draw_circle(m + Vector2(x, 0), 4.6, Color.BLACK); _sheet.draw_circle(m + Vector2(x, 0), 3.4, c)
 ## The test site's knobs (scripts/game/sandbox.gd).
 func _sandbox_rows() -> Array[Dictionary]:
 	var s := Game.sandbox
@@ -518,7 +545,7 @@ func _map() -> Dictionary:
 	return _maps[0] if _maps else {}
 ## Pages to read: up and down scroll.
 func _reading() -> bool: return _page in ["status", "credits"] or _page == "keys" and _device == "TOUCH"
-func _title() -> String: return tr({ "worlds": "WORLDS", "world": "WORLD", "create": "NEW WORLD", "city": "SELECT CITY", "new": "NEW CITY", "options": "OPTIONS", "game": "GAME", "graphics": "GRAPHICS", "dev": "TOOLS", "bench": "RESULT", "sandbox": "TEST SITE", "sound": "SOUND", "ease": "SEEING AND READING", "look": "LOOK", "status": "STATUS", "feats": "ACHIEVEMENTS", "cheats": "CHEATS", "keys": "CONTROLS", "credits": "CREDITS", "ask": "SURE?", "load": "PLEASE WAIT", "missions": "MISSIONS", "mission": "MISSION", "step": "STEP" }.get(_page, ""))
+func _title() -> String: return tr({ "worlds": "WORLDS", "world": "WORLD", "create": "NEW WORLD", "city": "SELECT CITY", "new": "NEW CITY", "options": "OPTIONS", "game": "GAME", "graphics": "GRAPHICS", "dev": "TOOLS", "bench": "RESULT", "sandbox": "TEST SITE", "sound": "SOUND", "first": "BEFORE YOU START", "ease": "SEEING AND READING", "look": "LOOK", "status": "STATUS", "feats": "ACHIEVEMENTS", "cheats": "CHEATS", "keys": "CONTROLS", "credits": "CREDITS", "ask": "SURE?", "load": "PLEASE WAIT", "missions": "MISSIONS", "mission": "MISSION", "step": "STEP" }.get(_page, ""))
 
 # ---------- moving around ----------
 signal leave
@@ -536,6 +563,7 @@ func _go_back() -> void:
 	_beep("menu_back")
 	_leave_edit()
 	if _trail.is_empty():
+		if _page == "first": _answered(); return
 		if Game.running: _resume()
 		elif OS.has_feature("mobile"): get_tree().quit()
 		return
@@ -710,7 +738,7 @@ func _gui_input(e: InputEvent) -> void:
 			_press = Vector2.INF; _sliding = false; _hold = 0; _again = false
 			if _dragged or stray or done: return
 			_leave_edit()
-			if _title() and _page != "ask" and q.y < _view.position.y - 6.0 and q.y > _view.position.y - 30.0 and q.x > _view.end.x - 60.0: _go_back(); return
+			if _title() and not _page in ["ask", "first"] and q.y < _view.position.y - 6.0 and q.y > _view.position.y - 30.0 and q.x > _view.end.x - 60.0: _go_back(); return
 			var i := _row_at(q)
 			if i < 0: return
 			_sel = i
@@ -794,6 +822,8 @@ func _tall(q: Dictionary) -> float:
 		"head": return 22.0
 		"text": return 12.0
 		"fact", "bar": return 13.0
+		"dark": return 34.0
+		"sample": return _sample_px() / _u * 1.5 + 6.0
 	if _page == "main": return clampf((_h - _head_h() - 40.0) / maxi(1, _rows.size()), _rh(), maxf(_rh(), 21.0))
 	return _rh() + (2.0 if _page == "ask" else 0.0)
 func _over() -> float: return maxf(0.0, ceilf(_tops[-1] + _tall(_rows[-1]) - _view.end.y - 0.1) if _rows else 0.0)
@@ -976,7 +1006,7 @@ func _draw_panel() -> void:
 	_panel(Rect2(_view.position.x - 11, top, _view.size.x + 22, _view.end.y + 6.0 - top))
 	_tx(Vector2(_view.position.x + 4, top + 9), _title(), INK, 2.5, 0.0, Grit.head())
 	_box(_view.position.x + 4, _view.position.y - 3.0, _view.size.x - 8, 0.6, Color(FIRE, 0.8))
-	_tx(Vector2(_view.end.x - 4, top + 11), tr("BACK"), GOLD if fmod(_t, 1.6) < 1.2 else DIM, 1.0, 1.0)
+	if _page != "first": _tx(Vector2(_view.end.x - 4, top + 11), tr("BACK"), GOLD if fmod(_t, 1.6) < 1.2 else DIM, 1.0, 1.0)
 func _draw_row(q: Dictionary, y: float, on: bool) -> void:
 	var a := _view.position.x
 	var b := _view.end.x
@@ -1045,6 +1075,12 @@ func _draw_row(q: Dictionary, y: float, on: bool) -> void:
 				var n := i - 10
 				var lit: bool = n == 0 or n > 0 and n <= q.value or n < 0 and n >= q.value
 				_box(b - 108 + i * 5, ty, 4, 7, (INK if n == 0 else (q.color if n > 0 else RED)) if lit else Color(1, 1, 1, 0.12))
+		"dark": _draw_dark(Rect2(a + 10, y + 2.0, b - a - 14, 30.0))
+		"sample":
+			_sheet.draw_rect(Rect2(a + 10, y + 1.0, b - a - 14, _tall(q) - 4.0), Color(0, 0, 0, 0.6))
+			_sheet.draw_set_transform(Vector2.ZERO)
+			_sheet.draw_string(Grit.text(), Vector2(a + 18, y + _tall(q) / 2.0 - 1.0) * _u + Vector2(0, _sample_px() * 0.36), tr("Falk. Can you read this?"), HORIZONTAL_ALIGNMENT_LEFT, (b - a - 28) * _u, _sample_px(), INK)
+			_sheet.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE * _u)
 		"text": _tx(Vector2(_w / 2, ty), _cut(q.label, b - a), q.color, 1.0, 0.5)
 ## The chosen row: a wash of rust that thins out to the right.
 func _mark(x: float, y: float, w: float, h: float) -> void:

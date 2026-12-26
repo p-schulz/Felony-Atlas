@@ -3083,6 +3083,49 @@ func t_sound() -> void:
 	ok(r._queue.size() >= 4 and r._queue[0] == "level_1", "the police talk when heat rises", r._queue)
 	Game.classic.heat = 0.0
 	r.stop()
+	await t_acoustics()
+	t_first()
+func t_acoustics() -> void:
+	await fresh()
+	var u := Game.sound.space
+	var bus := func(n: String) -> int: return AudioServer.get_bus_index(n)
+	var hear := func() -> void: for i in 40: u.update(0.05)
+	hear.call()
+	ok(u.place == "" and not AudioServer.is_bus_effect_enabled(bus.call("Space"), 0) and not AudioServer.is_bus_effect_enabled(bus.call("Outside"), 0), "in the open nothing is added")
+	Game.tunnels.on = true; hear.call()
+	ok(u.place == "tunnel" and u._echo.wet > 0.3 and AudioServer.is_bus_effect_enabled(bus.call("Space"), 0), "a tunnel echoes", u._echo.wet)
+	Settings.put("echo", false); hear.call(); ok(u._echo.wet == 0.0, "unless switched off"); Settings.put("echo", true)
+	Game.tunnels.on = false
+	var shop: Dictionary = {}
+	for q: Dictionary in Game.places.list: if shop.is_empty() and Game.indoors.can(q): shop = q
+	if Game.indoors.enter(shop):
+		hear.call()
+		ok(u.place in ["room", "hall"] and u._wall.cutoff_hz < 700.0 and Acoustics.lift() < -40.0, "the street is behind a wall", [u.place, u._wall.cutoff_hz, Acoustics.lift()])
+		Settings.put("muffle", false); hear.call(); ok(u.walls == 0.0, "unless switched off"); Settings.put("muffle", true)
+		Game.indoors.leave()
+	else: ok(false, "a shop to go into")
+	Game.player.soak = 0.5; hear.call(); ok(u._water.cutoff_hz < 450.0, "under water", u._water.cutoff_hz); Game.player.soak = 0.0; hear.call()
+	ok(u._water.cutoff_hz > 20000.0, "and up again")
+	ok(Acoustics.shift(20.0) > 1.1 and Acoustics.shift(-20.0) < 0.92 and Acoustics.rush(25.0, 3.0) > 0.4 and Acoustics.rush(25.0, 17.0) == 0.0, "cars rush past")
+	Settings.put("passing", false); ok(Acoustics.shift(20.0) == 1.0, "unless switched off"); Settings.put("passing", true)
+	var m := Game.sound.chase
+	var k := Game.classic
+	var play := func(n: float) -> void: k.seen = 0.0; for i in roundi(n / 0.05): m.update(0.05, false)
+	Game.radio._tune("")
+	k.heat = 1.5; play.call(3.0); ok(not m._live, "no music for one star")
+	k.heat = 2.5; play.call(3.0); var soft := m.force; k.heat = 5.0; play.call(3.0)
+	ok(m._live and soft > 0.2 and m.force == 1.0, "more of it with every star", [soft, m.force])
+	Settings.put("chase", false); play.call(6.0); ok(not m._live and not m._out.playing, "unless switched off"); Settings.put("chase", true)
+	k.heat = 0.0; m.stop()
+	Settings.put("effects", false); ok(AudioServer.is_bus_mute(bus.call("World")), "all effects off")
+	Settings.put("effects", true); ok(not AudioServer.is_bus_mute(bus.call("World")), "and on")
+## The questions of the first start.
+func t_first() -> void:
+	var m: StartMenu = main.menu
+	m.ask_first()
+	ok(m._page == "first" and m._rows.any(func(q: Dictionary) -> bool: return q.has("gauge")) and m._rows[-1].label in ["READY", tr("READY")], "questions at the first start")
+	Settings.values.setup = false; m._go_back()
+	ok(Settings.get_value("setup") and m._page == "main", "leaving them is an answer too")
 ## Contracts: someone in the street, goods, a counter behind a door.
 func t_marks() -> void:
 	var j := Game.jobs

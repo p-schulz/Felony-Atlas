@@ -187,7 +187,7 @@ func update(dt: float, menu: bool) -> void:
 	# In a tunnel the station comes and goes, and mostly goes.
 	_weak = move_toward(_weak, 1.0 if Game.tunnels.on else 0.0, dt * 0.7)
 	if randf() < dt * 7.0: _dip = randf()
-	var loss := _weak * lerpf(8.0, 34.0, _dip)
+	var loss := _weak * lerpf(8.0, 34.0, _dip) + 40.0 * Game.sound.space.deep
 	var heard := _tuned != "" or _band.playing
 	if heard and _weak > 0.0 and not _hiss.playing: _hiss.play()
 	elif _hiss.playing and (_weak <= 0.0 or not heard): _hiss.stop()

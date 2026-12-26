@@ -69,7 +69,13 @@ var values := {
 	"detail": "medium" if light else "high",        # how soon they get simpler meshes, see detail_scale()
 	"show_fps": false,
 	"perf": "off",                                  # the profiler on the screen: off, short, full
+	"setup": false,                                 # the questions of the first start are answered
 	"sound": true,
+	"effects": true,                                # everything but radio, music and the menu
+	"echo": true,                                   # in tunnels, stations and halls
+	"muffle": true,                                 # the street from indoors, everything under water
+	"passing": true,                                # vehicles rush past: pitch and air
+	"chase": true,                                  # music while the police are after the player
 	"radio": true,
 	"intro": true,                                  # a new world begins with a short film
 	"music": true,                                  # on the title screen
@@ -87,6 +93,7 @@ func _init() -> void:
 	var cfg := ConfigFile.new()
 	if cfg.load(PATH) == OK:
 		fresh = false
+		values.setup = true                      # unless the file says otherwise: from before there were questions
 		for k: String in values:
 			var v: Variant = cfg.get_value("game", k, values[k])
 			if typeof(v) == typeof(values[k]): values[k] = v
