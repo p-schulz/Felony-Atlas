@@ -245,6 +245,9 @@ func use() -> bool:
 	if _board(): return true
 	var d := near()
 	if d.is_empty(): return false
+	Game.shutter.through(_pass.bind(d))
+	return true
+func _pass(d: Dictionary) -> void:
 	var p := Game.player
 	if metro:
 		if on(): _up(d)
@@ -252,7 +255,7 @@ func use() -> bool:
 	elif on(): p.stand(d.x, d.y, d.h, d.yaw + PI); _last = d
 	else:
 		_build()
-		if Game.map.below_wall(d.bx, d.by) < 0.4: Bus.note.emit("Walled up."); return true
+		if Game.map.below_wall(d.bx, d.by) < 0.4: Bus.note.emit("Walled up."); return
 		p.stand(d.bx + cos(d.yaw) * 1.2, d.by + sin(d.yaw) * 1.2, DEPTH, d.yaw); _last = d
 		_next = minf(_next, 12.0)
 		_loot()
@@ -260,7 +263,6 @@ func use() -> bool:
 		Game.feats.note("below")
 	Game.main.snap_camera()
 	Game.sound.play("door_shut", p.x, p.y, p.h + 1.0, -3.0, 0.6)
-	return true
 ## The cheat: to the nearest door, and down.
 func dive() -> bool:
 	var p := Game.player
@@ -285,7 +287,19 @@ func _entered(d: Dictionary) -> void:
 	Bus.banner.emit(d.name if d.name else Lang.t("Underground"), Lang.t("Nobody up there sees you"), "")
 	Game.feats.note("below")
 ## On the stairs: below 2.2 m the street is out of sight, and the same step goes on underground.
-func _step() -> void:
+## The nearer that step, the darker; behind it the light comes back.
+func _step(dt: float) -> void:
+	var p := Game.player
+	_to_dark = INF
+	_cross()
+	var by := clampf(1.0 - _to_dark / 1.0, 0.0, 1.0)
+	if _to_dark < _was_dark - 0.0005 and _to_dark < INF and p.mode == PlayerBody.FOOT: _dark.color.a = maxf(_dark.color.a, by * by * (3.0 - 2.0 * by)); _held_dark = 0.12
+	_held_dark -= dt
+	_was_dark = _to_dark
+var _to_dark := INF                # m of height to the step
+var _was_dark := INF
+var _held_dark := 0.0
+func _cross() -> void:
 	var p := Game.player
 	if p.mode != PlayerBody.FOOT: return
 	var down := on()
@@ -294,18 +308,21 @@ func _step() -> void:
 		var q := (Vector2(p.x, p.y) - Vector2(d.x, d.y)).rotated(-float(d.yaw))
 		if q.x < 0.0 or q.x > float(d.well.len) + 0.1 or absf(q.y) > float(d.well.wide) / 2.0: continue
 		if d.get("cut", false):
-			if not down and d.h - p.h > 2.2: _down(d); Game.main.snap_camera()
+			if not down: _to_dark = 2.2 - (d.h - p.h)
+			if not down and d.h - p.h > 2.2: _down(d); Game.main.snap_camera(); _to_dark = INF
 			continue
 		var by := 0.0
+		_to_dark = maxf(0.0, d.high - 1.4 - p.h if down else 2.2 - (d.h - p.h))
 		if not down and d.h - p.h > 2.2: _build(); by = d.high - d.h
 		elif down and p.h > d.high - 1.4 and p.h < d.high + 1.5: by = d.h - d.high
 		if by == 0.0: continue
-		p.h += by; p.fall_top += by; p.ped.place(p.x, p.y, p.h, p.yaw); _dark.color.a = 0.8
+		p.h += by; p.fall_top += by; p.ped.place(p.x, p.y, p.h, p.yaw); _dark.color.a = 1.0; _to_dark = INF
 		if down: _last = d
 		else: _entered(d)
 		return
 ## Dark for a moment.
 func blink() -> void: _dark.color.a = 1.0
+func lift() -> void: _dark.color.a = 0.0
 func _show(yes: bool) -> void:
 	_hidden = yes; _root.visible = yes
 	if Game.world: Game.world.below = yes; Game.world.inside = yes and metro != null; Game.world.veil(yes); Game.world.apply_lighting()
@@ -342,8 +359,8 @@ func _loot() -> void:
 
 # ---------- frame ----------
 func update(dt: float) -> void:
-	if metro and not Game.indoors.on(): _step()
-	if _dark.color.a > 0.0: _dark.color.a = maxf(0.0, _dark.color.a - dt * 2.4)
+	if metro and not Game.indoors.on(): _step(dt)
+	if _dark.color.a > 0.0 and _held_dark <= 0.0: _dark.color.a = maxf(0.0, _dark.color.a - dt * 2.4)
 	var down := on() and not Game.indoors.on()
 	if down != _hidden: _show(down)
 	if metro and not _stood and (_begun or _task >= 0 and WorkerThreadPool.is_task_completed(_task)): _build(BIT)
@@ -411,6 +428,7 @@ func _send() -> void:
 	for i in 2:
 		var c := Game.new_car("tram", 1e5, 1e5, DEPTH, 0.0, 0xf0c419, -7900 - i)
 		c.lights_off = i == 1; c.rail = true
+		if "last" in c: c.last = i == 1          # it ends with a cab, too
 		_train.append(c)
 func _along(s: float) -> Vector2:
 	s = clampf(s, 0.0, _len)
@@ -452,8 +470,10 @@ func _line(dt: float) -> void:
 		var left := goal - _s
 		_v = minf(_v + 1.1 * dt, minf(TRAIN_V, sqrt(maxf(0.0, 2.0 * 1.2 * left)) + 0.05))
 		_s += _v * dt
-		if goal < _len + 1.0 and goal - _s < 0.08: _halt = 9.0; _s = goal; _change()
+		if goal < _len + 1.0 and goal - _s < 0.08: _halt = 9.0; _s = goal; _sides(); _change()
 	if not aboard and (_s > _len + 40.0 or _halt <= 0.0 and Vector2(p.x, p.y).distance_to(_along(_s)) > AHEAD * 1.7): _train.clear(); _next = randf_range(6.0, 16.0); return
+	# The doors slide while it stands, on the side of the platform.
+	_leaves = move_toward(_leaves, 1.0 if _halt > 0.7 and _halt < 8.8 else 0.0, dt * 1.8)
 	var gap := 0.0
 	for c in _train:
 		var s := _s - gap - c.L / 2.0
@@ -464,6 +484,7 @@ func _line(dt: float) -> void:
 		var b := _at(s + c.L * 0.35)
 		c.place((a.x + b.x) / 2.0, (a.y + b.y) / 2.0, (a.z + b.z) / 2.0 - Metro.BED + 0.28, Vector2(b.x - a.x, b.y - a.y).angle(), atan2(b.z - a.z, c.L * 0.7))
 		c.v = _v; c.brake = 1 if _halt > 0.0 else 0
+		if "door" in c: c.door = _leaves * float(_edges.get(c, 0.0))
 		if p.mode != PlayerBody.FOOT or Game.classic.frozen() or p.h > c.h + 2.4 or p.h < c.h - 2.0: continue
 		var o := CarBody.push_apart(p.x, p.y, p.yaw, 0.5, 0.5, c)
 		if o.is_empty(): continue
@@ -482,6 +503,16 @@ func _line(dt: float) -> void:
 		p.x = c.x; p.y = c.y; p.h = c.h + 0.9; p.yaw = c.yaw; p.vx = cos(c.yaw) * _v; p.vy = sin(c.yaw) * _v
 	var nose := _along(minf(_s + 6.0, _len))
 	_mat.set_shader_parameter("beam", Vector4(nose.x, -nose.y, 0.8 if _s < _len else 0.0, 0.0))
+var _leaves := 0.0                 # how far the doors are open
+var _edges := {}                   # carriage -> 1 platform on its left, -1 on its right
+func _sides() -> void:
+	_edges.clear()
+	for c in _train:
+		if c.out > 0.0: continue
+		for side: float in [1.0, -1.0]:
+			var q := Vector2(c.x, c.y) + Vector2.from_angle(c.yaw + PI / 2 * side) * (c.W / 2.0 + 0.8)
+			var h := Game.map.height(q.x, q.y, c.h + 1.2, 0.6)
+			if not is_nan(h) and h > c.h + 0.3: _edges[c] = side; break
 func _at(s: float) -> Vector3:
 	s = clampf(s, 0.0, _len)
 	for i in _way.size() - 1:
@@ -520,6 +551,7 @@ func _start() -> void:
 	for i in 2:
 		var c := Game.new_car("tram", 1e5, 1e5, DEPTH, 0.0, 0xf0c419, -7900 - i)
 		c.lights_off = i == 1; c.rail = true
+		if "last" in c: c.last = i == 1          # it ends with a cab, too
 		_train.append(c); long += c.L + 0.6
 	for k: Vector2 in marks:
 		var s := clampf(marks[k][1] + long / 2.0, minf(long, _len), maxf(long, _len - 1.0))
@@ -542,10 +574,14 @@ func _board() -> bool:
 	var c := _doors()
 	if c == null: return false
 	if _stops.filter(func(s: float) -> bool: return s > _s + 1.0).is_empty(): Bus.note.emit("End of the line."); return true
-	p.enter(c); p.rides = -1; _halt = minf(_halt, 2.5)
+	_halt = maxf(_halt, 3.5)
+	if not Game.boarding.enter_train(c, false, _aboard.bind(c)): _aboard(c)
+	return true
+func _aboard(c: CarBody) -> void:
+	if c not in _train or _halt <= 0.0: return
+	Game.player.enter(c); Game.player.rides = -1; _halt = minf(_halt, 2.5)
 	Game.feats.note("metro")
 	Bus.note.emit("On board. Get off at any station.")
-	return true
 ## To the nearest platform.
 func alight() -> void:
 	var p := Game.player
@@ -556,7 +592,7 @@ func alight() -> void:
 		var q := Vector2(c.x, c.y) + u * l + u.orthogonal() * side * d
 		var h := Game.map.height(q.x, q.y, c.h + 1.2, 0.6)
 		if is_nan(h) or h < c.h + 0.3 or Game.map.blocked(q.x, q.y, h): continue
-		p.stand(q.x, q.y, h, (u.orthogonal() * side).angle()); return
+		p.stand(q.x, q.y, h, (u.orthogonal() * side).angle()); Game.boarding.leave(c, false); return
 	p.stand(c.x + u.y * 1.8, c.y - u.x * 1.8, c.h - 0.2, c.yaw)
 
 # Those who wait there.

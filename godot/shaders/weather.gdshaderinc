@@ -161,7 +161,7 @@ vec2 wx_surface(inout vec3 albedo, inout float rough, inout float metal, inout v
 		}
 		res = vec2(pud, w);
 	}
-	if (wx_snow > 0.001 && snow > 0.0) {
+	if (wx_snow > 0.001 && snow > 0.0 && pos.y > -40.0) {      // none in the stations (Below.EDGE)
 		float v = 0.6 * texture(wx_noise, p * 0.09).r + 0.4 * texture(wx_noise, p * 0.41).r;
 		float c = clamp(wx_snow * 1.45 - v * 0.6 + bias * 1.5, 0.0, 1.0);
 		// Ragged where a face gets too steep to hold it.

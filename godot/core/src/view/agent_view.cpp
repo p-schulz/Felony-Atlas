@@ -111,7 +111,7 @@ void AgentView::blend(const Person &p, double x, double y, double yaw, Skeleton 
 		s.tool = (q.from.tool + (s.tool - q.from.tool) * b).unit();
 	}
 	q.shown = s;
-	if (p.state == P_SIT || p.state == P_KNEEL || p.ride) return;
+	if (p.state == P_SIT || p.state == P_KNEEL || p.ride || (p.act && std::abs(p.act) < 5)) return;
 	// Who starts leans into it, who stops leans back, in a bend inward; the head turns first. After a jump the knees give.
 	if (!jump && dt > 1e-4) {
 		const double a = 1 - std::exp(-dt * 9), vx = q.vx + ((x - lx) / dt - q.vx) * a, vy = q.vy + ((y - ly) / dt - q.vy) * a;
@@ -155,6 +155,31 @@ void AgentView::push(Pool p, const Mat34 &m, const float *c, float a, const floa
 	if (casting && int(p) < CASTERS) { auto &c2 = cast[p].data; const size_t e = c2.size(); c2.resize(e + STRIDE); std::copy_n(&d[at], size_t(STRIDE), &c2[e]); }
 }
 
+// Floor, seats, dashboard and the far side, as shaders/body.gdshader imagines them behind the glass.
+static const float BARE[4] = { -1, -1, -1, -1 };
+void AgentView::inside(const Body &v, const DoorShape &D, const Mat34 &frame, int side) {
+	const float s = float(side), grey[3] = { 1, 1, 1 }, leather[3] = { 2.6f, 2.3f, 2.0f }, light[3] = { 0.62f, 0.64f, 0.62f }, floor[3] = { 0.2f, 0.21f, 0.22f };
+	auto box = [&](const float *c, float x, float y, float z, float sx, float sy, float sz) { push(P_DARK, mul(frame, box_at(x, y, z, sx, sy, sz)), c, 25, BARE); };
+	if (D.half > 0) {
+		// A lit room to stand in.
+		auto wall = [&](const float *c, float x, float y, float z, float sx, float sy, float sz) { push(P_PAINT, mul(frame, box_at(x, y, z, sx, sy, sz)), c, 25, BARE); };
+		const float end = (v.type == VType::Bus ? 5.35f : 4.4f);        // the nose is round
+		for (float x : { D.x0, D.x1 }) {
+			const float a = std::max(-end, x - D.half - 0.42f), b = std::min(end, x + D.half + 0.42f), m = (a + b) / 2;
+			wall(floor, m, D.y0 - 0.02f, 0, b - a, 0.05f, 2.2f); wall(light, m, 1.5f, -s * 1.02f, b - a, 2.2f, 0.05f);
+			for (float e : { a, b }) wall(light, e, 1.5f, -s * 0.1f, 0.05f, 2.2f, 1.9f);
+			box(leather, x, 1.35f, s * 0.35f, 0.045f, 1.9f, 0.045f);
+		}
+		return;
+	}
+	const float X = D.seat[0], Y = D.seat[1], w = D.seat[2] + 0.38f, low = D.y0 - 0.02f, top = std::min(D.belt, D.y1 - 0.75f);
+	const bool cab = v.type == VType::Truck;                    // short, upright in front
+	const float m = cab ? X : X + 0.35f, len = cab ? 1.7f : 1.9f;
+	box(grey, m, low, 0, len, 0.05f, 2 * w); box(grey, m, (low + top) / 2, -s * w, len, top - low, 0.05f);
+	for (int e : { -1, 1 }) { box(leather, X, Y - 0.08f, e * D.seat[2], 0.52f, 0.16f, 0.48f); box(leather, X - 0.3f, Y + 0.26f, e * D.seat[2], 0.15f, 0.62f, 0.46f); }
+	box(grey, X + (cab ? 0.7f : 0.95f), Y + (cab ? -0.1f : 0.1f), 0, 0.34f, 0.3f, 1.4f); box(grey, X - 0.5f, (low + top) / 2, 0, 0.08f, top - low, 2 * w);
+	if (!cab) { box(leather, X + 0.62f, Y + 0.22f, -D.seat[2], 0.03f, 0.34f, 0.34f); }
+}
 void AgentView::vehicle(const Body &body, double alpha) {
 	casting = casters == 1 && &body == own;
 	// The lamps of a car that is not in the picture may still shine into it.
@@ -216,9 +241,30 @@ void AgentView::vehicle(const Body &body, double alpha) {
 			const VehicleModel &M = MODELS[p.model];
 			// A last tram car is the first one turned round: its lamps are red.
 			// A quarter more: there is a driver, body.gdshader shows them behind the glass.
-			const bool manned = !v.wreck && !v.rail && (crew || &v == own || v.siren || std::fabs(v.v) > 0.3);
-			const float cells[4] = { (v.police ? 5.f : v.ambulance ? 10.f : float(M.layer)) + (duty ? 16.f : 0.f) + (manned ? 0.25f : 0.f), v.rail ? 0.f : tail, v.rail && p.sx < 0 ? -1.f : head, blink };
-			push(Pool(P_BODY + p.model), mul(sprung, box_at(p.x, p.y, p.z, p.sx, p.sy, p.sz)), semantic ? sem.c : hex(v.type == VType::Truck && v.service != 2 ? 0xd0d0d0 : v.color).c, wear, cells);
+			const bool manned = !v.wreck && !v.rail && (crew || &v == own || v.siren || std::fabs(v.v) > 0.3 || v.rider);
+			// An open door is cut out of the body; that piece comes again, turned on its hinge. The code rides on the
+			// indicator, in fours: 1, 2 a hole on the left, right; 3, 4 the door itself; 10-30, 40-60 leaves so far apart.
+			const DoorShape &D = DOORS[M.layer];
+			const bool ajar = std::fabs(v.door) > 0.01 && !v.wreck;
+			const int hand = !ajar ? 0 : (v.door > 0) != (p.sz < 0) ? 0 : 1;      // the tram that is turned round has its left on the right
+			const float way = std::min(1.f, float(std::fabs(v.door)));
+			float cells[4] = { (v.police ? 5.f : v.ambulance ? 10.f : float(M.layer)) + (duty ? 16.f : 0.f) + (manned ? 0.25f : 0.f), v.rail ? 0.f : tail, v.rail && p.sx < 0 ? -1.f : head, blink };
+			const Rgb coat = semantic ? sem : hex(v.type == VType::Truck && v.service != 2 ? 0xd0d0d0 : v.color);
+			const Mat34 there = box_at(p.x, p.y, p.z, p.sx, p.sy, p.sz);
+			if (ajar) cells[3] += 4.f * (D.half > 0 ? (hand ? 40.f : 10.f) + std::round(way * 20.f) : float(1 + hand));
+			push(Pool(P_BODY + p.model), mul(sprung, there), coat.c, wear, cells);
+			if (ajar) {
+				inside(v, D, mul(sprung, there), hand ? 1 : -1);
+				if (D.half == 0) {
+					const float z = (hand ? 1.f : -1.f) * M.W / 2 * 0.95f, a = way * (hand ? 1.15f : -1.15f);
+					const Mat34 leaf = mul(sprung, mul(there, mul(mul(box_at(D.x1, 0, z, 1, 1, 1), pose(0, 0, 0, a, 0, 1)), box_at(-D.x1, 0, -z, 1, 1, 1))));
+					cells[3] = 4.f * (3 + hand);
+					push(Pool(P_BODY + p.model), leaf, coat.c, wear, cells);
+					// Its lining.
+					const float top = std::min(D.belt, D.y1 - 0.75f) - 0.04f;
+					push(P_DARK, mul(leaf, box_at((D.x0 + D.x1) / 2, (D.y0 + top) / 2, z * 0.94f, D.x1 - D.x0 - 0.06f, top - D.y0 - 0.04f, 0.05f)), white.c, 25, BARE);
+				}
+			}
 			continue;
 		}
 		if (p.role != VehiclePart::Still) {

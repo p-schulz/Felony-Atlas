@@ -22,6 +22,7 @@ struct Body {
 	bool rail = false, lights_off = false, last = false, metro = false, electric = false;
 	// Game vehicles only.
 	bool police = false, ambulance = false, siren = false, wreck = false;
+	double door = 0;                                        // the front door (buses, trams: the leaves) on the left (> 0) or right (< 0), how far open: 0 .. 1
 	bool flat = false;                                      // the tyres are gone
 	int service = 0;                                        // 1 taxi, 2 fire engine
 	double turret_yaw = 0, ox = 0, oy = 0, roll = 0;       // roll: leaning on its springs
@@ -52,6 +53,10 @@ struct Person {
 	double course = 0;                                      // walks this way, seen from where it looks (left positive)
 	int move = 0;                                           // 1 a punch with the right, 2 with the left, 3 swings a bat, 4 throws, 5 recoil, 6 pushes with both hands, 7 kicks (standing)
 	double strike = 0;                                      // how far that is, 0 .. 1
+	// Between the street and a vehicle. 1 sitting down in a seat, 2-4 getting on two wheels (as ride 1-3), 5 a hand on
+	// the handle, 6 pulls someone out. into: how far, 0 .. 1. 1-4: negative when the vehicle is on their right.
+	int act = 0;
+	double into = 0;
 	bool air = false;                                       // jumping or falling
 	double burnt = 0;                                       // charred, 0 .. 1
 	double size = 1, gait = 0, scale = 1, fall = 0;

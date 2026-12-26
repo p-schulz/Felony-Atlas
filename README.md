@@ -188,6 +188,7 @@ Sorted, because the old list wasn't.
 
 - **Ten of them.** Fists, baseball bat, pistol, submachine gun, shotgun, assault rifle, Molotov, grenade, rocket launcher, flamethrower. Alphabetical order was not considered.
 - **Body armour and first aid.** Lying around the city, as in no city ever.
+- **Taking a car with somebody in it.** Doors open now. Show the driver a gun, take them by the collar, take the seat. Without a gun you skip the first part.
 - **Shooting from the wheel.** Pistol and submachine gun. The rocket launcher didn't fit through the window.
 
 #### Police

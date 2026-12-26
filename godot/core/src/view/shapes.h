@@ -20,6 +20,11 @@ struct VehiclePart {
 
 struct VehicleModel { const char *name; int layer; float L, W, front, back, wheel; };
 extern const VehicleModel MODELS[];
+// The front door of a body, by layer, in its own metres (x forward, y up): from x0 to x1, y0 to y1; above the belt
+// its front edge leans back with the windscreen. leaves: two that slide apart, round x0 and x1, half: their half
+// width. shaders/body.gdshader has the same numbers. seat: where the driver sits, half way across.
+struct DoorShape { float x0, x1, y0, y1, belt, rake; float seat[3]; float half; };
+extern const DoorShape DOORS[15];
 const int MODEL_COUNT = 13;
 // Which body a car has: the police a saloon, the others by their number.
 int car_model(const Body &v);

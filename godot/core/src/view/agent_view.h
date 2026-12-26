@@ -89,6 +89,7 @@ private:
 	std::vector<VehiclePart> parts;
 	bool casting = false;                       // what comes next goes to `cast` too
 	void mounted(const Person &p, const Mat34 &base, double k);
+	void inside(const Body &v, const DoorShape &D, const Mat34 &frame, int side);      // what an open door shows
 	void dress(const Person &p, const V3 *at, const V3 *sole, const V3 &foot, bool umbrella, const Skeleton &q);
 	bool near(double x, double y, double pad) const;
 	bool seen(double x, double y, double h, double tall, double pad) const;

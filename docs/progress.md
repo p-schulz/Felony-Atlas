@@ -786,6 +786,28 @@ One switch for all of it: option `sites` (`--sites 0` of the bake tool). An exam
   OpenStreetMap has changed: a map server needs `server/queries/3.txt`.
 - Test `sites`. Not played by anybody.
 
+## Getting in and out
+
+`E` no longer swaps a person for a car within one frame. `Boarding` (`scripts/player/boarding.gd`) takes the player over for
+one to three seconds, step by step: round the vehicle to the door, open, sit down, shut. Who pushes a direction meanwhile
+calls it off. What follows (crime, engine, the player's car) is settled at the end by `main._get_in`, as before.
+
+- **Somebody in there:** the car leaves the traffic at once and brakes. With a gun in hand the player aims, shouts, opens the
+  door, and the driver sits there with their hands up; without one it goes straight to the collar. Then they are pulled out,
+  stumble, and run (`Witness.runs`). Nobody dies of it. Interrupted (hit, arrested, changed their mind), the driver gets away.
+- **Doors** are cut out of the sculpted bodies in the shader, no new models: `doors.gdshaderinc` drops the piece, the same body
+  is drawn once more with only that piece, turned on its hinge. The numbers stand twice, there and in `DOORS` in
+  `core/src/view/shapes.cpp`. The code travels in the instance value of the indicator. An open door shows floor, seats and
+  dashboard as plain boxes. Buses and trams have leaves that slide.
+- **Two wheels:** a leg over the saddle. **Tanks, boats, helicopters:** a jump over the edge; they have no doors.
+- **Underground:** the doors open on the side of the platform, one walks in and out. Trams in the street wait with open doors.
+  Coaches of long trains have no sculpted body and therefore no opening.
+- **The cut** (`scripts/ui/shutter.gd`): a circle closes round the player and opens on the other side, for doors into
+  buildings, lifts and sewers. On open stairs it gets darker towards the step where the level changes, and light again behind it.
+- Tests go through all of this at once unless they set `Game.boarding.live` or `Game.shutter.live`. Test `boarding`; pictures:
+  `tests/steps.tscn` (`do=in|gun|pull|out|shove|metro|alight|cut`).
+- **The macOS library in `godot/bin` is older than this.** Until it is built again one gets in as before, at once.
+
 ## Not verified: needs a real machine
 
 Everything so far ran in a container without a graphics card. In this order:

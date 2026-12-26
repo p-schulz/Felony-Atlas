@@ -39,7 +39,7 @@ static func shader(name: String, params := {}) -> ShaderMaterial:
 
 ## Ink lines around things. What is made of parts has a second pass; the furniture of the streets
 ## shares its meshes with the houses, so its tiles are drawn again by world.gd (city_line).
-const OUTLINED := { "vehicle": 1, "wheel": 0, "person": 3, "body": 0, "part": 0, "heli": 0, "animal": 2, "mast": 0, "lamp": 0, "planter": 0 }      # shape, see outline.gdshader
+const OUTLINED := { "vehicle": 1, "wheel": 0, "person": 3, "body": 4, "part": 0, "heli": 0, "animal": 2, "mast": 0, "lamp": 0, "planter": 0 }      # shape, see outline.gdshader
 const LINED := ["pole", "furniture", "street_light", "traffic_sign", "traffic_light", "car", "vehicle", "bicycle", "prop", "guard_rail"]
 static var outline := false
 static var _outlined: Array[WeakRef] = []

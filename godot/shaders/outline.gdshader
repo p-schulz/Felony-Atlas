@@ -1,10 +1,14 @@
 // Lines around vehicles, people, animals and all that is made of parts. See outline.gdshaderinc.
 shader_type spatial;
 #include "outline.gdshaderinc"
-uniform int shape = 0;             // 0 as it is, 1 TrafficView.round_box, 2 animals, which move their legs here, 3 people
+uniform int shape = 0;             // 0 as it is, 1 TrafficView.round_box, 2 animals, which move their legs here, 3 people, 4 vehicle bodies
 #include "animal.gdshaderinc"
 #include "person.gdshaderinc"
+#include "doors.gdshaderinc"
+varying flat ivec2 v_door;         // code, layer
+varying vec3 v_own;
 void vertex() {
+	v_own = VERTEX; v_door = shape == 4 ? ivec2(door_code(INSTANCE_CUSTOM.w), int(INSTANCE_CUSTOM.x + 0.5) % 16) : ivec2(0);
 	if (shape == 3) { float arm; embody(VERTEX, NORMAL, CUSTOM0, UV, int(INSTANCE_CUSTOM.x + 0.5), arm); }
 	else if (shape == 1) round_box(VERTEX, NORMAL, MODEL_MATRIX);
 	else { NORMAL = unstretched(NORMAL, MODEL_MATRIX); if (shape == 2) walk(VERTEX, UV, INSTANCE_CUSTOM); }
@@ -12,4 +16,4 @@ void vertex() {
 	VERTEX = grown(v_at, mat3(MODEL_MATRIX) * NORMAL, VIEW_MATRIX, PROJECTION_MATRIX, VIEWPORT_SIZE);
 	if (IN_SHADOW_PASS || lx_semantic > 0.5) VERTEX = vec3(0.0);
 }
-void fragment() { if (cut_away(v_at, FRAGCOORD.xy, 4.6)) discard; ALBEDO = INK; }
+void fragment() { if (v_door.x > 0 && not_here(v_own, v_door.y, v_door.x)) discard; if (cut_away(v_at, FRAGCOORD.xy, 4.6)) discard; ALBEDO = INK; }

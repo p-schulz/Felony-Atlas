@@ -101,6 +101,8 @@ func _ready() -> void:
 	add_child(Game.tunnels)
 	Game.events = Events.new()
 	add_child(Game.events)
+	Game.shutter = Shutter.new()
+	add_child(Game.shutter)
 	Keys.apply()
 	Graphics.apply(get_window())
 	var fx := Effects.new()
@@ -161,6 +163,7 @@ func _ready() -> void:
 		await Benchmark.start(mode)
 		if Benchmark.last: menu.show_results())
 	if get_tree().current_scene != self: return       # under test
+	Game.boarding.live = true; Game.shutter.live = true
 	# The first start of all: what this machine will probably manage.
 	# Not for a trailer or a benchmark, which are the same everywhere.
 	if Settings.fresh and not Settings.light and OS.get_cmdline_user_args().is_empty(): Graphics.choose(Hardware.first())
@@ -246,6 +249,7 @@ func _menu_shown() -> void:
 func to_title() -> void:
 	Game.save.write()
 	Game.running = false
+	Game.boarding.clear(); Game.shutter.clear()
 	film.stop()
 	Game.save = SaveGame.new()
 	for o: Control in [hud, touch]: o.visible = false
@@ -278,6 +282,7 @@ func start(options := {}) -> void:
 	Game.classic = null; Game.jobs = null
 	Game.crash = Crash.new()
 	Game.tumble = Tumble.new()
+	Game.boarding.clear(); Game.shutter.clear()
 	Game.race = Race.new()
 	Game.route = Route.new()
 	Game.ride = Ride.new()
@@ -535,7 +540,7 @@ func _action(a: String) -> void:
 	if not Game.running: return
 	match a:
 		"use": use()
-		"jump": if not Game.classic.frozen() and not Game.tumble.active: Game.player.jump()
+		"jump": if not Game.classic.frozen() and not Game.tumble.active and not Game.boarding.active and not Game.shutter.busy(): Game.player.jump()
 		"fire": Game.classic.fire()
 		"classic": Game.classic.set_enabled(not Game.classic.on)
 		"tilt": Settings.put("camera", "above" if tilt else "tilt")
@@ -736,7 +741,7 @@ func nearest_vehicle(reach := 2.2) -> CarBody:
 	return best
 ## E or the Use button: answer a ringing phone, else enter or leave a vehicle.
 func use() -> void:
-	if not Game.running or Game.classic.frozen() or Game.tumble.active: return
+	if not Game.running or Game.classic.frozen() or Game.tumble.active or Game.boarding.active or Game.shutter.busy(): return
 	if Game.story.asking: Game.story.choose(Game.story.asking.at); return
 	if Game.jobs.state == "ringing" and Game.jobs.near_booth(): Game.story.pick_up(); return
 	var p := Game.player
@@ -756,16 +761,30 @@ func use() -> void:
 		if c == null: Bus.note.emit("No vehicle within reach."); return
 		if c.type == "heli": Bus.note.emit("Left stick flies. RT up, LT down." if pad.active else "Stick flies. Buttons go up and down." if Game.touch else "Space up, Shift down.")
 		var from_traffic := c.is_simulated()
-		if from_traffic: Game.traffic.remove_vehicle(c)
-		if c.rider: c.rider = 0; Game.classic.unseat(c, Vector2.ZERO, Vector2.from_angle(atan2(c.y - p.y, c.x - p.x)) * 3.0)
-		else: Game.parked.erase(c)
-		coasting = coasting.filter(func(q: Dictionary) -> bool: return q.car != c)    # still rolling: take it over moving
-		c.out = 0.0; c.brake = 0; c.lights_off = false; c.used = true
-		p.enter(c)
-		if not c.is_two_wheeled() and not Boats.is_boat(c.type): Game.sound.play("door_shut", c.x, c.y, c.h + 1.0, -5.0)
-		if not from_traffic and not c.type in ["bicycle", "scooter", "rowboat"]: Game.sound.play("starter", c.x, c.y, c.h + 1.0, -7.0, 1.0 if c.type == "car" else (1.4 if c.type == "motorcycle" else 0.75))
-		Game.classic.entered(c, from_traffic)
+		if from_traffic: Game.traffic.remove_vehicle(c); c.out = 0.0
+		var manned := from_traffic or c.rider == 1
+		if manned and not c.is_two_wheeled(): c.rider = 1
+		if Game.boarding.enter(c, manned, _get_in.bind(c, from_traffic)):
+			coasting = coasting.filter(func(q: Dictionary) -> bool: return q.car != c)
+			c.curb = false; c.used = true
+			if from_traffic: c.settle(); Game.parked.add(c)
+			return
+		_get_in(c, from_traffic)
 		return
+	_get_out()
+## The end of it: whoever was in there is gone, and the vehicle is the player's.
+func _get_in(c: CarBody, from_traffic: bool) -> void:
+	var p := Game.player
+	if c.rider and c.is_two_wheeled(): c.rider = 0; Game.classic.unseat(c, Vector2.ZERO, Vector2.from_angle(atan2(c.y - p.y, c.x - p.x)) * 3.0)
+	Game.parked.erase(c); c.rider = 0
+	coasting = coasting.filter(func(q: Dictionary) -> bool: return q.car != c)    # still rolling: take it over moving
+	c.out = 0.0; c.brake = 0; c.lights_off = false; c.used = true
+	p.enter(c)
+	if not c.is_two_wheeled() and not Boats.is_boat(c.type): Game.sound.play("door_shut", c.x, c.y, c.h + 1.0, -5.0)
+	if not from_traffic and not c.type in ["bicycle", "scooter", "rowboat"]: Game.sound.play("starter", c.x, c.y, c.h + 1.0, -7.0, 1.0 if c.type == "car" else (1.4 if c.type == "motorcycle" else 0.75))
+	Game.classic.entered(c, from_traffic)
+func _get_out() -> void:
+	var p := Game.player
 	if p.aloft and p.car.burn <= 0.0 and p.h - Helis.top_below(p.x, p.y, p.h) > 1.5: Bus.note.emit("Land first."); return
 	var up := p.aloft
 	var vx := p.vx
@@ -786,6 +805,7 @@ func use() -> void:
 		Game.helis.drop(c, Vector2(vx, vy))
 		return
 	Game.parked.add(c)
+	if sp <= BAIL_V and under <= 0.0: Game.boarding.leave(c)
 	if not c.is_two_wheeled() and not Boats.is_boat(c.type): Game.sound.play("door_open", c.x, c.y, c.h + 1.0, -5.0)
 	if (sp > BAIL_V or under > 0.0) and c.type != "heli":
 		var d := PlayerBody.new(Game.map, c.x, c.y, c.yaw)
@@ -899,7 +919,8 @@ func advance(dt: float, input: Intent) -> void:
 	var k := Game.classic
 	Game.now += dt
 	if input == null: input = _read_input(dt)
-	if k.frozen() or menu.visible or Game.tumble.active: input = Intent.new()
+	if Game.boarding.active: Game.boarding.wants(input)
+	if k.frozen() or menu.visible or Game.tumble.active or Game.boarding.active or Game.shutter.busy(): input = Intent.new()
 	elif Game.race.holding() or Game.town.holds(): input = Intent.parked()
 	if p.car and Game.fuel.empty(p.car): input.up = false; if p.forward_speed() < 0.5: input.down = false
 	p.before = Vector2(p.vx, p.vy)
@@ -917,9 +938,10 @@ func advance(dt: float, input: Intent) -> void:
 	for q in coasting: seats[q.car] = q.driver
 	Game.crash.seats(seats)
 	var steps := ceili(dt / 0.02)
-	if Game.tumble.active: pass
+	if Game.tumble.active or Game.boarding.active: pass
 	else: for i in steps: p.update(dt / steps, input, near)
 	Game.tumble.update(dt)
+	Game.boarding.update(dt)
 	_coast(dt)
 	Prof.mark("player")
 	Game.crash.update(dt)
@@ -1024,6 +1046,7 @@ func _draw_agents() -> void:
 		if u.officer: peds.append(u.officer)
 	for d in k.torches + k.downed: peds.append(d.ped)
 	for d in Game.sandbox.dummies: peds.append(d.ped)
+	peds.append_array(Game.boarding.people())
 	if Game.trailers.on: cars.append(Game.trailers.on)
 	cars.append_array(Game.below.cars())
 	if p.rides: pass

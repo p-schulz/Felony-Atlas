@@ -18,12 +18,15 @@ varying flat vec4 v_trim;      // extra paint: 0 none, 1 stripes, 2 lower half, 
 varying vec3 v_own;            // place on the vehicle
 varying vec4 v_pos;
 varying flat float v_dice;     // who sits in it
+#include "doors.gdshaderinc"
+varying flat int v_door;       // 0 shut; 1, 2 a hole on the left, right; 3, 4 only the door; 10-30, 40-60 leaves so far apart
 varying vec3 v_eye;            // the camera as the vehicle sees it
 
 float hash1(float n) { return fract(sin(n * 91.3458) * 47453.5453); }
 
 void vertex() {
 	v_inst = INSTANCE_CUSTOM;
+	v_door = door_code(v_inst.w); v_inst.w -= 4.0 * float(v_door);
 	v_wear = vec3(floor(COLOR.a) / 20.0, fract(COLOR.a), UV2.x);
 	v_own = VERTEX;
 	float h = hash1(dot(COLOR, vec4(3.1, 5.7, 9.3, 1.7))), hi = max(COLOR.r, max(COLOR.g, COLOR.b)), lo = min(COLOR.r, min(COLOR.g, COLOR.b));
@@ -93,6 +96,7 @@ vec4 cabin(vec3 o, vec3 d, int layer, bool manned, float dice) {
 }
 
 void fragment() {
+	if (v_door > 0 && not_here(v_own, int(v_inst.x + 0.5) % 16, v_door)) discard;
 	if (!IN_SHADOW_PASS && cut_away((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, FRAGCOORD.xy, 4.6)) discard;
 	if (lx_semantic > 0.5) { ALBEDO = vec3(0.0); SPECULAR = 0.0; EMISSION = to_output(COLOR.rgb); }
 	else {
@@ -114,7 +118,8 @@ void fragment() {
 		float clean = v_wear.x > 1.5 ? 0.0 : 1.0 - max(dirt, rust);
 		float pane = (1.0 - msk.r) * smoothstep(0.4, 0.9, msk.b);
 		if (v_wear.z > 0.5) { albedo = vec3(0.012); clean = 0.0; lamp = 0.0; pane = 0.0; }
-		if (pane > 0.01 && v_wear.x < 1.5) {
+		if (v_door == 3 || v_door == 4) albedo = mix(albedo, vec3(0.02), pane);
+		else if (pane > 0.01 && v_wear.x < 1.5) {
 			vec4 c = cabin(v_own, normalize(v_own - v_eye), kind, fract(v_inst.x) > 0.1, v_dice);
 			albedo = mix(albedo, c.rgb * 1.3 + albedo * 0.2, c.a * pane * (1.0 - dirt));
 		}

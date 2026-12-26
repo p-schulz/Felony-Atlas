@@ -2,7 +2,7 @@
 // UV runs over a face, UV2.x says which one (0 sides, 1 front, 2 back, 3 top, 4 underside).
 // Per instance: CUSTOM the atlas cell of each face (index + 128 * columns spanned, -1 none),
 // 8192: the body of a fire engine, page 3 of the sheet of the country (tools/build-liveries.py),
-// COLOR.rgb the paint, COLOR.a the wear (twentieths of dirt . rust; 40 and up: burnt out).
+// COLOR.rgb the paint, COLOR.a the wear (twentieths of dirt . rust; 25: inside, dry; 40 and up: burnt out).
 shader_type spatial;
 render_mode diffuse_lambert;
 #include "light.gdshaderinc"
@@ -62,7 +62,8 @@ void fragment() {
 		r = mix(r, 0.95, max(dirt * 0.8, rust));
 		m *= 1.0 - max(dirt * 0.7, rust);
 		vec3 n = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
-		vec2 pw = wx_surface(albedo, r, m, n, v_pos.xyz, v_pos.w, 0.5, 0.0, 0.0, 0.9, -1.0);
+		bool inside = v_wear.x > 1.2 && v_wear.x < 1.4;          // behind an open door it is dry
+		vec2 pw = inside ? vec2(0.0) : wx_surface(albedo, r, m, n, v_pos.xyz, v_pos.w, 0.5, 0.0, 0.0, 0.9, -1.0);
 		NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 		ALBEDO = to_output(albedo); ROUGHNESS = r; METALLIC = m;
 		vec3 view = normalize((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz);

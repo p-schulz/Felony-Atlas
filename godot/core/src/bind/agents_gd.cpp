@@ -1,4 +1,5 @@
 #include "agents_gd.h"
+#include "../view/shapes.h"
 #include "map_gd.h"
 #include <godot_cpp/core/class_db.hpp>
 
@@ -15,6 +16,25 @@ double CarBody::distance_to_point(double x, double y) const {
 	const double c = std::cos(b->yaw), s = std::sin(b->yaw), dx = x - b->x, dy = y - b->y;
 	const double a = dx * c + dy * s, q = -dx * s + dy * c;
 	return jhypot(std::max(0.0, std::fabs(a) - b->L / 2), std::max(0.0, std::fabs(q) - b->W / 2));
+}
+PackedFloat64Array CarBody::way_in() const {
+	PackedFloat64Array a;
+	int m = -1;
+	switch (b->type) {
+		case VType::Car: m = car_model(*b); break;
+		case VType::Van: m = 5; break;
+		case VType::Bus: m = 6; break;
+		case VType::Truck: m = 7; break;
+		case VType::Tram: m = 8; break;
+		default: break;
+	}
+	if (m < 0) { for (double v : { 0.0, 0.0, 0.0, b->H * 0.4, 0.0, 0.0, 0.0 }) a.push_back(v); return a; }
+	const VehicleModel &M = MODELS[m];
+	const DoorShape &D = DOORS[M.layer];
+	const double k = b->W / M.W, off = m == 7 ? b->L / 2 - 1.15 * k : 0, kx = (m == 7 ? k : b->L / M.L) * (m == 8 && b->lights_off ? -1 : 1);
+	const bool leaves = D.half > 0;
+	for (double v : { off + kx * (leaves ? D.x0 : (D.x0 + D.x1) / 2), off + kx * D.seat[0], k * D.seat[2], k * D.seat[1], k * D.y0, leaves ? 2.0 : 1.0, leaves ? off + kx * D.x1 : 0.0 }) a.push_back(v);
+	return a;
 }
 PackedFloat64Array CarBody::push_apart(double x, double y, double yaw, double L, double W, const Ref<CarBody> &oc) {
 	PackedFloat64Array out;
@@ -50,7 +70,8 @@ void CarBody::_bind_methods() {
 	OC_BIND(CarBody, INT, id) OC_BIND(CarBody, STRING, type)
 	OC_BIND(CarBody, FLOAT, x) OC_BIND(CarBody, FLOAT, y) OC_BIND(CarBody, FLOAT, h) OC_BIND(CarBody, FLOAT, yaw) OC_BIND(CarBody, FLOAT, pitch)
 	OC_BIND(CarBody, FLOAT, L) OC_BIND(CarBody, FLOAT, W) OC_BIND(CarBody, FLOAT, H) OC_BIND(CarBody, FLOAT, v) OC_BIND(CarBody, FLOAT, out) OC_BIND(CarBody, FLOAT, turret_yaw) OC_BIND(CarBody, FLOAT, roll)
-	OC_BIND(CarBody, INT, rider) OC_BIND(CarBody, FLOAT, gait)
+	OC_BIND(CarBody, INT, rider) OC_BIND(CarBody, FLOAT, gait) OC_BIND(CarBody, FLOAT, door) OC_BIND(CarBody, BOOL, last)
+	ClassDB::bind_method(D_METHOD("way_in"), &CarBody::way_in);
 	ClassDB::bind_method(D_METHOD("is_two_wheeled"), &CarBody::is_two_wheeled);
 	OC_BIND(CarBody, INT, brake) OC_BIND(CarBody, INT, color)
 	OC_BIND(CarBody, BOOL, lights_off) OC_BIND(CarBody, BOOL, police) OC_BIND(CarBody, BOOL, ambulance) OC_BIND(CarBody, BOOL, siren) OC_BIND(CarBody, BOOL, flat) OC_BIND(CarBody, INT, service) OC_BIND(CarBody, BOOL, wreck) OC_BIND(CarBody, BOOL, rail)
@@ -109,7 +130,7 @@ void PedBody::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("pull", "joint", "to"), &PedBody::pull);
 	ClassDB::bind_method(D_METHOD("bones"), &PedBody::bones);
 	ClassDB::bind_static_method("PedBody", D_METHOD("tune", "options"), &PedBody::tune);
-	OC_BIND(PedBody, INT, ride)
+	OC_BIND(PedBody, INT, ride) OC_BIND(PedBody, INT, act) OC_BIND(PedBody, FLOAT, into)
 	ClassDB::bind_method(D_METHOD("going"), &PedBody::going);
 	ClassDB::bind_method(D_METHOD("go_limp", "velocity", "push", "height", "feet"), &PedBody::go_limp, DEFVAL(0.0));
 	ClassDB::bind_method(D_METHOD("hit", "push", "height", "feet"), &PedBody::hit, DEFVAL(0.0));

@@ -726,7 +726,7 @@ func _update_downed(dt: float) -> void:
 
 # ---------- weapons ----------
 func fire() -> void:
-	if not on or frozen() or cool > 0.0 or Game.player.swim: return
+	if not on or frozen() or cool > 0.0 or Game.player.swim or Game.boarding.active or Game.shutter.busy(): return
 	var p := Game.player
 	if Game.sandbox.on and Game.sandbox.fire(): return
 	if p.mode == PlayerBody.CAR and p.car.type == "tank": _cannon(); return

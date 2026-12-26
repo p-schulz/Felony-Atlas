@@ -28,7 +28,7 @@ func _ready() -> void:
 	main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	main.set_process(false)
-	for t: String in ["live"] if only == "live" else ["packages", "textures", "daylight", "weather", "drive", "small", "bench", "start", "enter", "jobs", "combat", "medics", "bumps", "reel", "sandbox", "town", "sites", "police", "search", "duty", "beat", "stream", "finds", "tank", "heli", "water", "poles", "props", "bikes", "places", "trade", "rules", "rails", "news", "money", "extras", "streets", "power", "load", "below", "indoors", "tunnels", "santa", "race", "feats", "plants", "fire", "fronts", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "editor", "traffic", "input", "look", "choices", "signs", "works", "size", "ui", "film", "worlds", "sound", "maker"]:
+	for t: String in ["live"] if only == "live" else ["packages", "textures", "daylight", "weather", "drive", "small", "bench", "start", "enter", "jobs", "combat", "medics", "bumps", "reel", "sandbox", "town", "sites", "police", "search", "duty", "beat", "stream", "finds", "tank", "heli", "water", "poles", "props", "bikes", "places", "trade", "rules", "rails", "news", "money", "extras", "streets", "power", "load", "below", "indoors", "tunnels", "santa", "race", "feats", "plants", "fire", "fronts", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "editor", "traffic", "input", "look", "choices", "signs", "works", "size", "ui", "film", "worlds", "sound", "maker", "boarding"]:
 		if only and t not in only.split(",") and t != "start": continue
 		var t0 := Time.get_ticks_msec()
 		var f := failed
@@ -3004,3 +3004,73 @@ func t_live() -> void:
 	run(5.0)
 	ok(Game.traffic != null and Game.traffic.vehicle_count() > 3, "traffic")
 	print("      ", path)
+
+## Doors, step by step: getting in, throwing somebody out, trains, and the cut in between.
+func t_boarding() -> void:
+	await fresh()
+	var p := Game.player
+	var b := Game.boarding
+	var k := Game.classic
+	Medics.chance = 0.0
+	var l := Game.jobs.near_lane(p.x, p.y, 60.0)
+	Game.traffic = null
+	for i in Game.parked.size(): if Game.parked.at(i).distance_to_point(l.x, l.y) < 14.0: Game.parked.at(i).place(9e4, 9e4, 0, 0, 0)
+	b.live = true
+	var put := func(type: String, driven: bool, side: float) -> CarBody:
+		var c := Game.new_car(type, l.x, l.y, l.h, l.yaw, 0xb3202a, -90)
+		c.rider = 1 if driven else 0
+		Game.parked.add(c)
+		var q := Vector2(c.x, c.y) + Vector2(-0.6, side * (c.W / 2.0 + 1.2)).rotated(c.yaw)
+		p.stand(q.x, q.y, c.h, c.yaw)
+		return c
+	var away := func(c: CarBody) -> void: Game.parked.erase(c); p.stand(l.x, l.y, l.h, 0.0); run(0.6)
+	for type: String in ["car", "van", "bus", "truck", "motorcycle", "bicycle", "scooter", "tank"]:
+		var c: CarBody = put.call(type, false, 1.0)
+		main.use()
+		ok(b.active and p.car == null, "%s: a way in" % type)
+		var wide := 0.0
+		for i in 240:
+			main.advance(1.0 / 60.0, Intent.new()); wide = maxf(wide, absf(c.door))
+			if p.car: break
+		ok(p.car == c and not b.active and (wide > 0.9) == (type in ["car", "van", "bus", "truck"]), "%s: in" % type, wide)
+		p.vx = 0.0; p.vy = 0.0
+		main.use(); run(2.0)
+		ok(p.mode == PlayerBody.FOOT and not b.active and c.door == 0.0 and c.distance_to_point(p.x, p.y) < 2.0 and p.ped.act == 0, "%s: out" % type, [c.door, p.ped.act])
+		away.call(c)
+	# Somebody sits in there. The gun is only for show, and they come out alive.
+	for gun: bool in [false, true]:
+		var c: CarBody = put.call("car", true, 1.0)
+		if gun: Game.weapons.give("pistol", 30)
+		Game.weapons.current = "pistol" if gun else "fist"
+		k.others.clear(); Game.witness.people.clear()
+		main.use()
+		var hands := false; var aimed := false
+		for i in 400:
+			main.advance(1.0 / 60.0, Intent.new())
+			if b.people(): hands = hands or b.people()[0].aim == 6
+			aimed = aimed or (b.active and p.ped.aim in [1, 2])
+			if p.car: break
+		ok(p.car == c and c.rider == 0 and hands == gun and aimed == gun, "a driver is pulled out %s" % ("at gunpoint" if gun else "by hand"), [hands, aimed])
+		ok(Game.witness.people.size() == 1 and k.others.size() == 1, "and runs", Game.witness.people.size())
+		run(3.0)
+		p.vx = 0.0; p.vy = 0.0
+		main.use(); run(1.5); away.call(c)
+	# Knocked over in the middle of it: the driver gets away, the player is on the ground.
+	var c: CarBody = put.call("car", true, 1.0)
+	main.use(); run(0.7)
+	Game.tumble.start(Vector2(3, 0), Vector3(0, 0, 1.0), 0.9, 1.0); run(0.1)
+	ok(not b.active and b.people().is_empty() and c.rider == 0 and p.car == null, "interrupted")
+	b.live = false
+	# The cut: dark first, then the other side.
+	run(4.0)
+	var s := Game.shutter
+	var gone := [0]
+	s.live = true
+	s.through(func() -> void: gone[0] += 1)
+	s.through(func() -> void: gone[0] += 10)
+	ok(s.busy() and gone[0] == 0, "it closes first")
+	for i in 30: s._process(0.02)
+	ok(gone[0] == 1 and not s.busy(), "then one is through, once", gone[0])
+	for i in 60: s._process(0.02)
+	ok(not s._rect.visible, "and it is open again")
+	s.live = false
