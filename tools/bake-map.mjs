@@ -13,6 +13,7 @@
 //            --scenery 0 (plain fences, pitches without goals, tidy yards),
 //            --works 0 (no chimneys, docks, airports ...), --sites 0 (no building sites, car parks to drive up ...), --boards 0 (no motorway signs), --rails 0 (no guard rails), --turns 0 (turning lanes as the web edition cuts them),
 //            --highways 0 (motorways and country roads look like streets), --subways 0 (no stairs down to the underground),
+//            --junctions 0 (a junction for every node on the map),
 //            --churches 0 (churches are houses like all others, pyramid roofs only where mapped)
 //
 // A package is a zip: manifest.json, tiles/t_<i>_<j>.glb, features.json, objects.json,
@@ -61,7 +62,7 @@ if (!args.web) {
   const dir = mkdtempSync(join(tmpdir(), 'felony-')), h = terrain;
   writeFileSync(join(dir, 'map'), !h ? m.text : JSON.stringify({ format: 'osm-mesh-bundle', origin: { lat: m.lat, lon: m.lon }, half, countryCode: m.countryCode, settings: {}, hasBuildings: false, osm: { text: m.text },
     terrain: { x0: h.x0, step: h.step, n: h.n, data: Buffer.from(h.data.buffer, h.data.byteOffset, h.data.byteLength).toString('base64'), originElevation: h.originElevation } }));
-  writeFileSync(join(dir, 'opts'), JSON.stringify({ name, title, lat: m.lat, lon: m.lon, half, country: m.countryCode, smooth: +(args.smooth ?? 10), more_stairs: +(args.stairs ?? 1), earthworks: +(args.earthworks ?? 1), ridged_roofs: +(args.ridges ?? 1), road_tunnels: +(args.tunnels ?? 1), joined_buildings: +(args.joined ?? 1), curbstones: +(args.curbs ?? 1), adverts: +(args.adverts ?? 1), hydrants: +(args.hydrants ?? 1), street_objects: +(args.objects ?? 1), scenery: +(args.scenery ?? 1), works: +(args.works ?? 1), sites: +(args.sites ?? 1), road_boards: +(args.boards ?? 1), guard_rails: +(args.rails ?? 1), turn_lanes: +(args.turns ?? 1), highways: +(args.highways ?? 1), subways: +(args.subways ?? 1), churches: +(args.churches ?? 1) }));
+  writeFileSync(join(dir, 'opts'), JSON.stringify({ name, title, lat: m.lat, lon: m.lon, half, country: m.countryCode, smooth: +(args.smooth ?? 10), more_stairs: +(args.stairs ?? 1), earthworks: +(args.earthworks ?? 1), ridged_roofs: +(args.ridges ?? 1), road_tunnels: +(args.tunnels ?? 1), joined_buildings: +(args.joined ?? 1), curbstones: +(args.curbs ?? 1), adverts: +(args.adverts ?? 1), hydrants: +(args.hydrants ?? 1), street_objects: +(args.objects ?? 1), scenery: +(args.scenery ?? 1), works: +(args.works ?? 1), sites: +(args.sites ?? 1), road_boards: +(args.boards ?? 1), guard_rails: +(args.rails ?? 1), turn_lanes: +(args.turns ?? 1), highways: +(args.highways ?? 1), subways: +(args.subways ?? 1), churches: +(args.churches ?? 1), merged_junctions: +(args.junctions ?? 1) }));
   execFileSync(godot, ['--headless', '--path', fileURLToPath(new URL('../godot', import.meta.url)), '-s', 'res://tests/generate.gd', '--', join(dir, 'map'), join(dir, 'opts'), join(dir, 'out')]);
   const get = n => ({ name: n, data: readFileSync(join(dir, 'out', n)) }), manifest = get('manifest.json');
   files = [manifest, ...JSON.parse(manifest.data).tiles.map(t => get(t.file)), ...['features', 'objects', 'traffic', 'districts', 'places'].map(n => get(n + '.json'))];

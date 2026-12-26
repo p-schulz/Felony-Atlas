@@ -153,6 +153,7 @@ inline bool any_deck(const Pts &P) { for (const Pt &q : P) if (is_deck(q)) retur
 using PierGrid = SegmentGrid<double>;
 PierGrid &pier_obstacles(Gen &g, std::unique_ptr<PierGrid> &grid);
 struct Extent2 { double l, r; };
+Extent2 zone_widths(const Profile &p);     // cycle track and sidewalk
 void bridge_structure(MeshSet &ms, const Pts &P, const Frames &fr, const std::vector<Extent2> &ext, const std::vector<Extent2> &top, const BridgeKind &c, int f, const HeightFn &ground, PierGrid &obstacles);
 void emit_rails(Gen &g, const HeightFn &surface, const HeightFn &ground_at, const std::function<PierGrid &()> &obstacles);
 constexpr double GROUND_DROP = 0.08, WALL_FOOT = 0.12;

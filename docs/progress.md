@@ -935,6 +935,22 @@ calls it off. What follows (crime, engine, the player's car) is settled at the e
   whoever has settings already is not asked. Leaving the page with Escape counts as an answer.
 - Measured at the mixer: the tail of a bang is 10 to 13 dB louder in tunnels and stations, the street 10 dB quieter through a wall. How it sounds, only ears can tell.
 
+## Junctions as one meets them
+
+- OpenStreetMap has a node wherever two centre lines meet. Two streets with separate carriageways make four nodes, turning lanes and gaps in a median more. The
+  generator built a junction for each, so patches overlapped, scraps of paving stayed in the middle and corners cut into each other. `core/src/gen/junctions.cpp`
+  now puts nodes together when nothing would be left of the street between them (less than 3 m, at most 28 m long, the whole at most 48 m wide), before heights
+  and surfaces are made. Generator option `merged_junctions`, on in the game, off in the comparison with the web edition; `bake-map.mjs --junctions 0`.
+- **Not touched:** tunnels, bridges, motorways, roundabouts, steep pieces, islands with a street on each side, long pieces with a crossing.
+- The swallowed pieces stay in the graph as `inner` edges: they still count as street for trees, lamps and pavements, and say which arm leads to which
+  (`Junction::reach`), so nobody turns into a one-way street.
+- `solve_merged()` gives the arms their order and corners: round kerbs, a nose where a median ends, a bend from cut to cut elsewhere. Pavements follow round the bend.
+- Dead ends of driveways that would hardly stick out of the pavement are left out.
+- Measured on Stuttgart, Berlin, Munich and Tuebingen: 1,211 junctions became 885, the time to generate did not change, lanes that lead nowhere fell from 300 to 162.
+- **Known:** 10 of 194 merged junctions still have an outline that crosses itself, nearly all at big interchanges. They are filled, but edges can look odd. The lines that cars
+  follow leave the asphalt a little more often than before (0.2 to 0.4 % of their points instead of 0.1 to 0.2 %).
+- Worlds that exist already keep their old junctions; generate them again to get the new ones. The shipped maps were baked again.
+
 ## Not verified: needs a real machine
 
 Everything so far ran in a container without a graphics card. In this order:

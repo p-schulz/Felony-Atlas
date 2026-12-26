@@ -719,6 +719,24 @@ void build_network(const Osm &osm, const Options &o, const HeightGrid *terrain, 
 
 	if (o.joined_buildings) weld_outlines(net.footprints);
 
+	// Drives that end before they have crossed the pavement would only cut it in pieces.
+	if (o.merged_junctions) {
+		struct Use { int roads = 0, others = 0; double wide = 0; };
+		std::unordered_map<int, Use> use;
+		for (const Piece &p : roads) for (size_t i = 0; i < p.at.size(); i++) { Use &u = use[p.at[i]]; u.roads += i && i + 1 < p.at.size() ? 2 : 1; u.wide = jmax(u.wide, jmax(p.prof.hwL, p.prof.hwR)); }
+		for (auto *l : { &paths, &crossings }) for (const Piece &p : *l) for (int i : p.at) use[i].others++;
+		roads.erase(std::remove_if(roads.begin(), roads.end(), [&](const Piece &p) {
+			if (p.prof.cls != "service" || p.at.size() > 12) return false;
+			double L = 0;
+			for (size_t i = 0; i + 1 < p.at.size(); i++) { L += dist(pool[p.at[i]], pool[p.at[i + 1]]); if (i && use[p.at[i]].roads > 2) return false; }
+			for (auto [a, b] : { std::pair(p.at.front(), p.at.back()), std::pair(p.at.back(), p.at.front()) }) {
+				const Pt &q = pool[b];
+				if (use[a].roads > 2 && use[b].roads == 1 && !use[b].others && jmax(std::fabs(q.x), std::fabs(q.y)) < half - 1 && L < use[a].wide + o.sidewalk_width + 5) return true;
+			}
+			return false;
+		}), roads.end());
+	}
+
 	std::vector<Piece *> all;
 	for (auto *l : { &roads, &paths, &rails, &crossings }) for (Piece &p : *l) all.push_back(&p);
 	compute_heights(all, pool, terrain, o);
@@ -741,6 +759,7 @@ void build_network(const Osm &osm, const Options &o, const HeightGrid *terrain, 
 	build_graph(rails, pool, on_road, net.rail);
 	mark_embedded(net.rail, net.road);
 	resolve_sidewalks(net.road, paths, pool, has_buildings ? &net.building_centres : nullptr, o);
+	if (o.merged_junctions) merge_junctions(net.road);
 
 	for (const Piece &c : crossings) {
 		Crossing x{ {}, c.way, c.style, c.width, c.bridge, c.layer };
@@ -780,6 +799,7 @@ double arc_points(const Pt &C, V2 di, V2 dj, double phi, double r, Pts &out) {
 }
 } // namespace
 
+double corner_arc(V2 c, V2 di, V2 dj, double phi, double r, Pts &out) { return arc_points(pt(c.x, c.y), di, dj, phi, r, out); }
 Solution solve_junction(double jx, double jy, const std::vector<EndDesc> &ends) {
 	const int n = int(ends.size());
 	Solution s;
