@@ -7,7 +7,7 @@ render_mode unshaded, blend_premul_alpha, depth_draw_never, cull_disabled, shado
 #include "light.gdshaderinc"
 uniform sampler2D noise : filter_linear_mipmap, repeat_enable;
 uniform float clock = 0.0;
-const int SMOKE = 0, FIRE = 1, SPARK = 2, SCRAP = 3, RING = 4, BURN = 5, FLASH = 6, DROP = 7, FOAM = 8;
+const int SMOKE = 0, FIRE = 1, SPARK = 2, SCRAP = 3, RING = 4, BURN = 5, FLASH = 6, DROP = 7, FOAM = 8, SHOCK = 9, EMBER = 10;
 varying flat vec4 v_what;      // kind, seed, age 0..1, heat
 varying flat float v_t;
 varying vec2 v_at;             // place on the particle, unturned
@@ -34,12 +34,13 @@ void vertex() {
 			p += v0 * (1.0 - exp(-d * t)) / d;
 			// Rising, and carried off by a light wind the higher it gets.
 			p += vec3(0.35, 1.0, 0.2) * mv.y * t * vec3(k, 1.0, k);
+			if (kind == EMBER) p += 0.5 * k * vec3(sin(t * 3.1 + par.y * 40.0), 0.6 * sin(t * 2.3 + par.y * 71.0), cos(t * 2.7 + par.y * 55.0));
 			p.y = max(p.y, p0.y - par.z + 0.05);
 		}
-		float size = mix(sz.x, sz.y, kind == RING || kind == FOAM ? 1.0 - pow(1.0 - k, 3.0) : 1.0 - (1.0 - k) * (1.0 - k));
+		float size = mix(sz.x, sz.y, kind == RING || kind == FOAM || kind == SHOCK ? 1.0 - pow(1.0 - k, 3.0) : 1.0 - (1.0 - k) * (1.0 - k));
 		vec3 right = INV_VIEW_MATRIX[0].xyz, up = INV_VIEW_MATRIX[1].xyz, eye = normalize(CAMERA_POSITION_WORLD - p);
 		vec2 c = VERTEX.xy * size;
-		float lift = size * 0.7;
+		float lift = size * (kind == FLASH || kind == SHOCK ? 2.5 : 0.7);        // not cut off by the ground it lights
 		if (kind == SPARK || kind == DROP) {
 			float fast = length(v);
 			up = fast > 0.1 ? v / fast : vec3(1.0, 0.0, 0.0);
@@ -74,13 +75,13 @@ void fragment() {
 	n = (n - 0.5) * 1.7;
 	if (kind == SMOKE) {
 		float curl = texture(noise, q * 1.3 + vec2(seed * 11.0, seed * 6.0 - v_t * 0.08)).r - 0.5;
-		float body = 0.95 - r + n * 1.0 + curl * 0.55 - 0.3 * k;
+		float body = 0.95 - r + n * (1.0 + 0.5 * k) + curl * (0.55 + 0.9 * k) - 0.42 * k;        // it frays as it thins
 		n += curl * 0.6;
 		a = smoothstep(0.0, 0.7, body) * smoothstep(1.0, 0.75, r) * smoothstep(0.0, 0.06, k) * pow(1.0 - k, 0.8) * COLOR.a;
 		// A round, lumpy body, bright on top.
 		vec3 m = normalize((INV_VIEW_MATRIX * vec4(v_at + n * 0.5, 0.75, 0.0)).xyz);
-		c = COLOR.rgb * (hemisphere(m) * 1.1 + lx_sky * 1.3 * max(0.0, dot(m, normalize(vec3(-0.4, 0.8, 0.3))))) * (0.8 + 0.5 * n);
-		add = burning(0.25 + 0.6 * body) * v_what.w * exp(-v_t * 3.2) * smoothstep(0.15, 0.8, body);
+		c = COLOR.rgb * (hemisphere(m) * 1.1 + lx_sky * 1.3 * max(0.0, dot(m, normalize(vec3(-0.4, 0.8, 0.3))))) * (0.75 + 0.9 * n);
+		add = burning(0.25 + 0.6 * body - 0.35 * k) * v_what.w * exp(-v_t * 3.2) * smoothstep(0.15, 0.8, body);
 	} else if (kind == FIRE) {
 		// Licking tongues: a finer noise that runs upward eats into the edge.
 		float lick = texture(noise, q * 0.95 + vec2(seed * 9.0, seed * 2.0 - v_t * 0.5)).r - 0.5;
@@ -91,9 +92,9 @@ void fragment() {
 		a = smoothstep(1.0, 0.2, abs(v_at.x)) * smoothstep(1.0, 0.3, abs(v_at.y)) * (1.0 - k * k) * COLOR.a;
 		c = mix(vec3(4.0, 2.6, 1.0), vec3(1.8, 0.25, 0.02), k);
 	} else if (kind == SCRAP) {
-		a = step(max(abs(v_at.x), abs(v_at.y)), 0.75) * smoothstep(1.0, 0.85, k);
+		a = step(max(abs(v_at.x) * (0.8 + seed * 0.7), abs(v_at.y + v_at.x * (seed - 0.5))) + 0.35 * n, 0.68) * smoothstep(1.0, 0.85, k);
 		c = COLOR.rgb * hemisphere(vec3(0.0, 1.0, 0.0)) * 1.6;
-		add = burning(0.35) * v_what.w * exp(-v_t * 1.6);
+		add = burning(0.3 + 0.3 * n) * v_what.w * exp(-v_t * 2.2);
 	} else if (kind == DROP) {
 		a = smoothstep(1.0, 0.3, abs(v_at.x)) * smoothstep(1.0, 0.4, abs(v_at.y)) * COLOR.a;
 		c = COLOR.rgb * (hemisphere(vec3(0.0, 1.0, 0.0)) + 0.35 * lx_sky);
@@ -105,6 +106,13 @@ void fragment() {
 	} else if (kind == RING) {
 		a = smoothstep(0.62, 0.9, r) * smoothstep(1.0, 0.92, r) * (1.0 - k) * (0.7 + 0.6 * n) * COLOR.a;
 		c = COLOR.rgb * (hemisphere(vec3(0.0, 1.0, 0.0)) + v_what.w * vec3(1.6, 0.7, 0.2) * (1.0 - k));
+	} else if (kind == SHOCK) {
+		// Only a shimmer: brighter where its edge is thin.
+		a = smoothstep(0.8, 0.96, r) * smoothstep(1.0, 0.97, r) * (1.0 - k) * (1.0 - k) * COLOR.a;
+		c = COLOR.rgb;
+	} else if (kind == EMBER) {
+		a = smoothstep(1.0, 0.1, r) * (1.0 - k) * (0.6 + 0.4 * sin(v_t * 17.0 + seed * 90.0)) * COLOR.a;
+		c = burning(0.75 - 0.5 * k);
 	} else if (kind == BURN) {
 		a = smoothstep(0.0, 0.55, 1.0 - r + n * 0.6) * smoothstep(1.0, 0.8, r) * smoothstep(1.0, 0.8, k) * COLOR.a;
 		c = COLOR.rgb * hemisphere(vec3(0.0, 1.0, 0.0));
@@ -116,7 +124,7 @@ void fragment() {
 	}
 	a = clamp(a, 0.0, 1.0);
 	// Colours are multiplied by the coverage already; what glows covers less than it adds.
-	float glow = kind == FIRE ? 0.8 : kind == SPARK || kind == FLASH ? 0.0 : 1.0;
+	float glow = kind == FIRE ? 0.8 : kind == SPARK || kind == FLASH || kind == SHOCK || kind == EMBER ? 0.0 : 1.0;
 	ALBEDO = to_output(c + add) * a;
 	ALPHA = a * glow;
 }

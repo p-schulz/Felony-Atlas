@@ -188,6 +188,7 @@ Sorted, because the old list wasn't.
 
 - **Ten of them.** Fists, baseball bat, pistol, submachine gun, shotgun, assault rifle, Molotov, grenade, rocket launcher, flamethrower. Alphabetical order was not considered.
 - **Body armour and first aid.** Lying around the city, as in no city ever.
+- **Snow remembers.** Footprints, tyre tracks, the spot where you fell over. They are real tracks by real idiots, and they fade after a few minutes.
 - **Cars remember.** Dents where you hit something, a bonnet that comes up, doors that hang, a bumper that drags, a windscreen with a spider in it. At some point parts of it stay behind. The garage fixes all of that and has opinions.
 - **Taking a car with somebody in it.** Doors open now. Show the driver a gun, take them by the collar, take the seat. Without a gun you skip the first part.
 - **Shooting from the wheel.** Pistol and submachine gun. The rocket launcher didn't fit through the window.

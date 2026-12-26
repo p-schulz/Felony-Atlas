@@ -165,8 +165,14 @@ func class_colour(g: String) -> Vector3: return _classes.get(g, Vector3.ONE * 0.
 ## Registers a material whose shader includes the weather.
 func wet(m: ShaderMaterial) -> ShaderMaterial:
 	m.set_shader_parameter("wx_noise", texture("noise")); m.set_shader_parameter("wx_macro", texture("macro"))
+	if _trails: m.set_shader_parameter("wx_trail", _trails)
 	_wet.append(m)
 	return m
+## Who walked and drove through the snow (SnowTracks).
+var _trails: Texture2D
+func set_trails(t: Texture2D) -> void:
+	_trails = t
+	for m in _wet: m.set_shader_parameter("wx_trail", t)
 
 ## Where traffic drives and people walk, `half` metres around `at`.
 func set_tracks(t: Texture2D, at: Vector2, half: float) -> void:

@@ -11,9 +11,11 @@ global uniform vec3 wx_sky_z;
 global uniform vec3 wx_sky_m;
 global uniform vec3 wx_sky_h;
 global uniform vec3 wx_glow;
+global uniform vec4 wx_trail_box;          // middle x, z, 1 / span, half of what is valid (0: none) of the map of tracks
 global uniform vec3 wx_track_box;          // x0, z0, 1 / size of the track mask
 uniform sampler2D wx_noise : filter_linear_mipmap, repeat_enable;
 uniform sampler2D wx_macro : filter_linear_mipmap_anisotropic, repeat_enable;     // shares of large patches, stains, grit, flaking paint
+uniform sampler2D wx_trail : filter_linear, repeat_enable, hint_default_black;     // pressed down, pushed up, blown away
 uniform sampler2D wx_track : filter_linear_mipmap, repeat_disable, hint_default_black;
 
 float wx_hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -37,8 +39,26 @@ vec3 wx_ripple(vec2 p, float t) {
 
 // The snow as it lies: drifts, ruts where wheels run, banks beside them, footprints where people
 // walk. Returns its height (m); path: how deep in a rut, how close to the lane, how trodden.
-float wx_bed(vec2 p, float track, out vec3 path) {
-	float a = texture(wx_noise, p / 9.3).r, b = texture(wx_noise, p.yx / 2.1 + 0.3).r, c = texture(wx_noise, p / 0.55).r, h = 0.16 * a + 0.045 * b + 0.007 * c;
+// kind: windblown ripples, powder (x) and an icy crust (y) take turns.
+vec2 wx_kind(vec2 p) {
+	float a = texture(wx_noise, p.yx / 37.0 + 0.4).r, b = texture(wx_noise, p / 23.0 + 0.7).r;
+	return vec2(smoothstep(0.50, 0.62, a), smoothstep(0.54, 0.66, b));
+}
+vec3 wx_steps(vec2 p) {
+	vec2 d = abs(p - wx_trail_box.xy);
+	return wx_trail_box.w > 0.0 && max(d.x, d.y) < wx_trail_box.w ? texture(wx_trail, p * wx_trail_box.z).rgb : vec3(0.0);
+}
+float wx_bed(vec2 p, float track, vec2 kind, out vec3 path) {
+	float a = texture(wx_noise, p / 9.3).r, b = texture(wx_noise, p.yx / 2.1 + 0.3).r, c = texture(wx_noise, p / 0.55).r;
+	float h = 0.16 * a + mix(0.045, 0.02, kind.y) * b + mix(0.011, 0.002, kind.y) * c;
+	// The wind lays it in ridges, steep on one side.
+	vec2 w = vec2(p.x * 0.88 + p.y * 0.47, p.y * 0.88 - p.x * 0.47);
+	float r1 = fract(w.x * 1.15 + 2.6 * a + 1.1 * b + 0.25 * sin(w.y * 0.9));
+	h += 0.034 * kind.x * smoothstep(0.0, 0.72, r1) * (1.0 - smoothstep(0.72, 1.0, r1)) * smoothstep(0.25, 0.6, b);
+	// The crust breaks into plates.
+	h += 0.014 * kind.y * smoothstep(0.47, 0.51, texture(wx_noise, p / 3.7 + 0.15).r);
+	vec3 steps = wx_steps(p);
+	h += 0.03 * steps.g - 0.075 * steps.r;
 	path = vec3(0.0);
 	if (track > 0.0) {
 		vec2 t = texture(wx_track, (p - wx_track_box.xy) * wx_track_box.z).rg;
@@ -53,7 +73,7 @@ float wx_bed(vec2 p, float track, out vec3 path) {
 			vec2 f = fract(q) - 0.5 - 0.5 * (vec2(wx_hash(id + 1.3), wx_hash(id + 8.1)) - 0.5);
 			float w = 6.28 * wx_hash(id + 4.4);
 			f = vec2(f.x * cos(w) - f.y * sin(w), f.x * sin(w) + f.y * cos(w));
-			h -= 0.035 * (1.0 - smoothstep(0.6, 1.0, length(f / vec2(0.27, 0.12)))) * path.z + 0.012 * path.z;
+			h -= 0.012 * (1.0 - smoothstep(0.4, 1.1, length(f / vec2(0.32, 0.2)))) * path.z + 0.012 * path.z;       // many feet, long ago: only trodden
 		}
 	}
 	return h;
@@ -166,9 +186,24 @@ vec2 wx_surface(inout vec3 albedo, inout float rough, inout float metal, inout v
 		float c = clamp(wx_snow * 1.45 - v * 0.6 + bias * 1.5, 0.0, 1.0);
 		// Ragged where a face gets too steep to hold it.
 		float s = smoothstep(0.04, 0.32, c) * smoothstep(0.3, 0.72, up + (v - 0.5) * 0.7 * (1.0 - smoothstep(0.8, 0.97, up))) * snow;
-		vec3 path = vec3(0.0);
-		float h = track < 0.0 ? 0.1 : wx_bed(p, track, path), fresh = smoothstep(0.8, 1.0, wx_snow);
+		vec3 path = vec3(0.0), steps = vec3(0.0);
+		vec2 kind = vec2(0.0);
+		if (track >= 0.0) { kind = wx_kind(p); steps = wx_steps(p); }
+		float h = track < 0.0 ? 0.1 : wx_bed(p, track, kind, path), fresh = smoothstep(0.8, 1.0, wx_snow);
 		vec3 white = mix(vec3(0.62, 0.70, 0.84), vec3(0.90, 0.92, 0.95), smoothstep(0.03, 0.17, h));
+		if (track >= 0.0) {
+			// Blue in the hollows, bright on the crests, a glassy crust here, grit and old leaves there.
+			vec4 m = texture(wx_macro, p / 13.0), g = texture(wx_macro, p.yx / 3.1 + 0.3);
+			white = mix(vec3(0.50, 0.60, 0.79), vec3(0.93, 0.95, 0.98), smoothstep(0.045, 0.165, h));
+			white = mix(white, vec3(0.60, 0.73, 0.86), 0.45 * kind.y);
+			white *= 1.0 - 0.16 * smoothstep(0.55, 0.95, m.g) - 0.22 * smoothstep(0.86, 0.97, g.b) * (1.0 - kind.x);
+			// Where the wind took it, the ground shows.
+			float bare = smoothstep(0.70, 0.88, 0.6 * m.r + 0.4 * g.a) * (1.0 - smoothstep(0.05, 0.13, h)) * (1.0 - 0.45 * fresh);
+			s *= 1.0 - 0.8 * bare;
+			// Pressed snow is dense and blue; under a wheel or a blast it is down to the ground.
+			white = mix(white, vec3(0.40, 0.50, 0.68), 0.75 * steps.r);
+			s *= 1.0 - max(0.9 * steps.b, 0.35 * steps.r * (1.0 - 0.6 * fresh));
+		}
 		if (path.y > 0.0) {
 			float some = smoothstep(0.02, 0.25, wx_snow);
 			vec3 slush = albedo * 0.5 + vec3(0.055, 0.057, 0.06);
@@ -184,15 +219,15 @@ vec2 wx_surface(inout vec3 albedo, inout float rough, inout float metal, inout v
 		if (track >= 0.0 && px < 0.35) {
 			float e = max(0.05, px * 1.5), near = 1.0 - smoothstep(0.12, 0.35, px);
 			vec3 other;
-			vec2 g = vec2(wx_bed(p + vec2(e, 0.0), track, other), wx_bed(p + vec2(0.0, e), track, other)) - h;
-			n = normalize(n - vec3(g.x, 0.0, g.y) / e * 1.3 * s * near * smoothstep(0.5, 0.9, up));
+			vec2 g = vec2(wx_bed(p + vec2(e, 0.0), track, kind, other), wx_bed(p + vec2(0.0, e), track, kind, other)) - h;
+			n = normalize(n - vec3(g.x, 0.0, g.y) / e * 1.6 * s * near * smoothstep(0.5, 0.9, up));
 			// Crystals that catch the light.
 			vec2 id = floor(p * 38.0);
 			float r = wx_hash(id), spark = step(0.988, r) * (1.0 - smoothstep(0.012, 0.03, px)) * (0.5 + 0.5 * sin(wx_time * 1.3 + r * 9000.0));
 			white += spark * 0.9;
 		}
 		albedo = mix(albedo, white, s);
-		rough = mix(rough, 0.86, s);
+		rough = mix(rough, mix(0.88, 0.42, kind.y * (1.0 - path.y)), s);
 		metal *= 1.0 - s;
 		res *= 1.0 - s;
 	}

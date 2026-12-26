@@ -61,6 +61,7 @@ var _neon_pool: MultiMeshInstance3D
 var _tree_lights: MeshInstance3D
 var _rain: MeshInstance3D
 var _snow: MeshInstance3D
+var snow_tracks := SnowTracks.new()
 var _mirror: MeshInstance3D          # what wet streets reflect (mirror.gdshader)
 
 static func to_godot(x: float, y: float, h: float) -> Vector3: return Vector3(x, h, -y)
@@ -70,6 +71,7 @@ func _ready() -> void:
 	_mirror = _instance(flat_quad(), Materials.shader("mirror"), -20)
 	_mirror.visible = false
 	_rain = _drops(26000 if Settings.light else 72000, true)
+	add_child(snow_tracks)
 	_snow = _drops(15000 if Settings.light else 42000, false)
 	add_child(lights)
 

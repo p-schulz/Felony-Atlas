@@ -21,6 +21,7 @@ func _ready() -> void:
 	var p := Game.player
 	var side := float(a.side)
 	var c: CarBody
+	var l_at := Vector2(p.x, p.y)
 	Game.boarding.live = true
 	if a.do in ["metro", "alight"]:
 		var u := Game.below
@@ -56,7 +57,8 @@ func _ready() -> void:
 		if a.do == "gun": Game.weapons.give("pistol", 30); Game.weapons.current = "pistol"
 		if a.do == "out": Game.boarding.live = false; main.use(); Game.boarding.live = true
 		Game.traffic = null
-		if a.do == "boom": side = 0.0; c.place(9e4, 9e4, 0.0, 0.0, 0.0); p.stand(l.x + 12.0, l.y, l.h, 0.0); Game.fx.explosion(l.x, l.y, l.h, 1.5)
+		if a.do == "tracks": side = 0.0
+		elif a.do == "boom": side = 0.0; c.place(9e4, 9e4, 0.0, 0.0, 0.0); p.stand(l.x + 12.0, l.y, l.h, 0.0); Game.fx.explosion(l.x, l.y, l.h, 1.5)
 		elif a.do == "dent":
 			side = 0.0; p.stand(c.x + 12.0, c.y, c.h, 0.0); c.dents = int(a.dents); c.glass = int(a.glass); c.torn = int(a.torn)
 			if a.has("wreck"): c.wreck = true
@@ -65,6 +67,16 @@ func _ready() -> void:
 		elif a.do != "cut": main.use()
 	if a.has("cover"): main.world.weather.cover = float(a.cover); main.world.weather.preset = "clear"
 	if a.do == "boom": c = Game.new_car("car", p.x - 12.0, p.y, p.h, 0.0, 0, -90)
+	if a.do == "tracks":
+		# Walk a bow, then a car comes by in a bend.
+		Game.damage._last.clear(); c.place(l_at.x - 14.0, l_at.y - 9.0, p.h, 0.0)
+		for i in 260:
+			var k := i / 260.0
+			p.stand(l_at.x - 6.0 + 12.0 * k, l_at.y + 3.0 + 1.5 * sin(k * 6.0), p.h, 0.0)
+			c.place(l_at.x - 9.0 + 18.0 * k, l_at.y - 2.0 + 5.0 * k * k, p.h, atan2(10.0 * k, 18.0))
+			main.world.snow_tracks.update(0.03, main.world.mats)
+			if i % 6 == 0: await RenderingServer.frame_post_draw
+		Game.fx.explosion(l_at.x + 5.0, l_at.y - 6.0, p.h, 1.0)
 	var times := str(a.at).split_floats(",")
 	var sheet := Image.create(720 * mini(3, times.size()), 480 * ceili(times.size() / 3.0), false, Image.FORMAT_RGB8)
 	var t := 0.0

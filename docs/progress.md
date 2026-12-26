@@ -819,6 +819,14 @@ calls it off. What follows (crime, engine, the player's car) is settled at the e
 - A library from before has none of it; the scripts check for `CarBody.panel`.
 - `tests/steps.tscn do=dent dents= glass= torn=` takes pictures all round.
 
+## Explosions, muzzle flashes, snow
+
+- **Explosion**: a short flash instead of a white picture (it was cut off at the ground, too), a wave in the air, a fireball that rises, smoke with ash in it that frays as it thins, clods, embers that stay in the air. New particle kinds `SHOCK` and `EMBER`; still one draw call.
+- **Guns**: the muzzle flash is half the size and stays below what the bloom picks up by day.
+- **Snow on the ground**: three kinds take turns, namely powder, ridges laid by the wind and an icy crust in plates; blue in the hollows, bare patches where the wind took it. All in `weather.gdshaderinc`.
+- **Tracks**: `SnowTracks` (`scripts/world/snow_tracks.gd`). Screen space was the first idea; it forgets what leaves the picture and what a lamp post hides. So it is a map seen from above, 64 m round the player (48 m on phones), a `SubViewport` that is never cleared: only new stamps are drawn (`snow_stamp.gdshader`: shoe, tyre with tread, body, crater), red is how deep, green what was pushed up. The map wraps at its edges, squares are wiped as they come into reach. It costs one small draw per frame and one texture read per pixel of snow.
+- Everybody within 34 m leaves them: walkers, police, cyclists, cars, tanks, whoever falls over. They fade in about four minutes, faster while it snows. Not kept in the saved game. One map for all levels, so prints under a bridge also show on it.
+
 ## Not verified: needs a real machine
 
 Everything so far ran in a container without a graphics card. In this order:
