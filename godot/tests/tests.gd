@@ -1367,7 +1367,8 @@ func t_tunnels() -> void:
 		k.seen = 0.0; k.heat = 2.5; k.health = 100.0
 		if k.down: return true
 		return k.police.any(func(u: Classic.Unit) -> bool: return m.covered(u.car.x, u.car.y, u.car.h))
-	ok(run(60.0, null, came), "the police follow into the tunnel", k.police.map(func(u: Classic.Unit) -> Array: return [roundi(u.car.x), roundi(u.car.y), u.car.h]))
+	# (23 to 72 s in 24 runs, as the traffic lets them.)
+	ok(run(180.0, null, came), "the police follow into the tunnel", k.police.map(func(u: Classic.Unit) -> Array: return [roundi(u.car.x), roundi(u.car.y), u.car.h]))
 	var o := Game.jobs.lanes()[0]
 	p.stand(o.x, o.y, o.h, 0.0); run(1.0)
 	ok(not Game.tunnels.on and not main.world.under, "and out again")
