@@ -808,6 +808,17 @@ calls it off. What follows (crime, engine, the player's car) is settled at the e
   `tests/steps.tscn` (`do=in|gun|pull|out|shove|metro|alight|cut`).
 - **The macOS library in `godot/bin` is older than this.** Until it is built again one gets in as before, at once.
 
+## Vehicle damage
+
+- `Damage` (`scripts/game/damage.gd`) decides what breaks, `CarBody.dents`, `glass` and `torn` (three packed integers in `agents.h`) keep it, `AgentView::vehicle` and `shaders/doors.gdshaderinc` draw it. It is looks only: hit points stay with `Classic`.
+- **Dents**: eight places round the body, three levels each. The vertex shader pushes the sheet metal in with noise, the outline pass does the same, the fragment shader gives it edges and scratches the paint. A smashed corner has no headlamp.
+- **Panels**: bonnet, both front doors, boot or tailgate, both bumpers. Each is shut, loose or gone. A loose one is cut out of the body and drawn again on its hinge, as with the opening doors; it flutters with speed. A lost one flies off as a body with `only` set and lies in the road for a while.
+- **Glass**: the windscreen cracks, then goes; rear and side windows go at once, by crash, bullet or blast.
+- Contact points come from `Crash.strike`; for walls and poles, the point of the outline that goes ahead. One crash counts once: only its hardest blow within 0.6 s.
+- The garage repairs it, the "mend" cheat does so once the vehicle is whole, the saved game keeps it, the buyer of stolen cars pays up to 30 % less.
+- A library from before has none of it; the scripts check for `CarBody.panel`.
+- `tests/steps.tscn do=dent dents= glass= torn=` takes pictures all round.
+
 ## Not verified: needs a real machine
 
 Everything so far ran in a container without a graphics card. In this order:

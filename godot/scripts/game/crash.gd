@@ -26,6 +26,10 @@ static func mass(c: CarBody) -> float: return MASS.tank if c == Game.player.car 
 static func stuck(c: CarBody, x: float, y: float, yaw: float, push := -1.0) -> bool:
 	if Boats.is_boat(c.type): return not Game.map.afloat(x, y, yaw, c.L, c.W, maxf(c.H, 1.0))
 	return Game.map.car_blocked(x, y, yaw, c.L, c.W, c.h, c.H, push)
+## The point of the outline that goes ahead when c moves along `v`, from its middle.
+static func edge(c: CarBody, v: Vector2) -> Vector2:
+	var q := v.rotated(-c.yaw) / Vector2(c.L, c.W)
+	return (q / maxf(1e-4, maxf(absf(q.x), absf(q.y))) * Vector2(c.L, c.W) / 2.0).rotated(c.yaw)
 static func inertia(c: CarBody) -> float: return mass(c) * (c.L * c.L + c.W * c.W) / 12.0
 ## x, y: velocity, z: spin.
 func motion(c: CarBody) -> Vector3:
@@ -90,6 +94,9 @@ func strike(a: CarBody, va: Vector3, b: CarBody, p: PackedFloat64Array) -> Vecto
 		if drivers.has(b): var d: PlayerBody = drivers[b]; d.x = b.x; d.y = b.y
 	else: share = 0.0
 	if into <= 0.0: return Vector4(0, 0, 0, share)
+	# The heavier one gets off lightly.
+	Game.damage.hit(a, at, into * clampf(2.0 * mb / (ma + mb), 0.3, 1.15))
+	Game.damage.hit(b, at, into * clampf(2.0 * ma / (ma + mb), 0.3, 1.15))
 	var ia := 1.0 / ma
 	var ib := 1.0 / mb if give else 0.0
 	var ja := 1.0 / inertia(a)
@@ -157,6 +164,7 @@ func _slide(m: Moving, dt: float, near: Array[CarBody]) -> void:
 			if not stuck(c, x, c.y, yaw, push): y = c.y; m.v = Vector2(m.v.x * 0.8, m.v.y * -0.25)
 			elif not stuck(c, c.x, y, yaw, push): x = c.x; m.v = Vector2(m.v.x * -0.25, m.v.y * 0.8)
 			else: x = c.x; y = c.y; m.v *= -0.25
+			Game.damage.hit(c, Vector2(c.x, c.y) + edge(c, u * fwd - u.orthogonal() * lat), sp)
 			m.spin += randf_range(-0.6, 0.6) * minf(1.0, sp / 8.0)
 			_bang(m, sp - m.v.length())
 	stuck(c, x, y, yaw, push)

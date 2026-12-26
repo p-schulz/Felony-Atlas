@@ -159,7 +159,7 @@ func strike(t: Dictionary, dmg: float, power: float, burning := false) -> void:
 			k.crime("knockdown", t.at.x, t.at.y)
 		"officer": k.shot(t.unit, p.x, p.y, power, burning)
 		"dummy": Game.sandbox.hit(t.unit, p.x, p.y, power)
-		"vehicle": k.damage(t.o, dmg, "shot")
+		"vehicle": k.damage(t.o, dmg, "shot"); Game.damage.shot(t.o, Vector2(p.x, p.y))
 		"box": Game.sandbox.knock(t.o, _dir() * (4.0 + power * 5.0), p.h + 1.0)
 		"camera": Game.cameras.smash(t.o)
 		"ware": Game.marks.strike(t.o, dmg)

@@ -25,6 +25,9 @@ extern const VehicleModel MODELS[];
 // width. shaders/body.gdshader has the same numbers. seat: where the driver sits, half way across.
 struct DoorShape { float x0, x1, y0, y1, belt, rake; float seat[3]; float half; };
 extern const DoorShape DOORS[15];
+// What can come off: 0 bonnet, 1, 2 doors, 3 boot or tailgate, 4, 5 bumpers. Where it is, and where it hangs.
+struct Panel { float mid[3], hinge[3]; bool gate; };
+bool panel_of(int layer, int i, Panel &p);
 const int MODEL_COUNT = 13;
 // Which body a car has: the police a saloon, the others by their number.
 int car_model(const Body &v);

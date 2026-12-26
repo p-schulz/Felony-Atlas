@@ -212,7 +212,9 @@ func update(dt: float) -> void:
 	if on("paint") and p.car: p.car.color = Color.from_hsv(fmod(_t * 0.12, 1.0), 0.75, 0.9).to_rgba32() >> 8
 	if p.mode == PlayerBody.CAR and not p.aloft:
 		_metres += p.speed() * dt
-		if on("mend") and p.car.hp > 0.0 and p.car.burn <= 0.0: p.car.hp = minf(Game.classic.max_hp(p.car), p.car.hp + 4.0 * dt)
+		if on("mend") and p.car.hp > 0.0 and p.car.burn <= 0.0: 
+			p.car.hp = minf(Game.classic.max_hp(p.car), p.car.hp + 4.0 * dt)
+			if p.car.hp >= Game.classic.max_hp(p.car): Damage.mend(p.car)
 		if _metres >= 1000.0: _metres -= 1000.0; note("road")
 		if p.speed() * 3.6 >= 120.0: note("speed")
 	_look -= dt

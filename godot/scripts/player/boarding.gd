@@ -67,7 +67,7 @@ func enter(c: CarBody, manned: bool, then: Callable) -> bool:
 			_add(0.3, _pull_rider)
 		_add(0.42, _mount.bind(1.0))
 		return true
-	_add(0.24, _open, func() -> void: Game.sound.play("door_open", c.x, c.y, c.h + 1.0, -5.0))
+	_add(0.24, _open, func() -> void: if _there(c): Game.sound.play("door_open", c.x, c.y, c.h + 1.0, -5.0))
 	if manned:
 		if gun: _add(0.4, func(_k: float, dt: float) -> bool: return _threaten(dt), func() -> void: aims = true)
 		_add(0.22, _grab)
@@ -134,7 +134,7 @@ func update(dt: float) -> void:
 		c.door = move_toward(c.door, 0.0, dt * 5.0)
 		if c.door == 0.0:
 			_doors.erase(c)
-			if not c.wreck: Game.sound.play("door_shut", c.x, c.y, c.h + 1.0, -5.0)
+			if not c.wreck and _there(c): Game.sound.play("door_shut", c.x, c.y, c.h + 1.0, -5.0)
 	if _tag: _tag.position = World.to_godot(Game.player.x, Game.player.y, Game.player.h + 2.4 * Game.size)
 	if not active: return
 	var p := Game.player
@@ -209,6 +209,8 @@ func _spot() -> Vector2: return Vector2(_way[0] if not _car.is_two_wheeled() els
 func _ground(q: Vector2) -> float:
 	var at := _world(q)
 	return Game.player.surface(at.x, at.y, _car.h, 1.0) - _car.h
+## Has it still got a door on this side?
+func _there(c: CarBody) -> bool: return Damage.state(c, Damage.LEFT if _side > 0.0 else Damage.RIGHT) < 2
 ## The way round the vehicle to the door on _side. False: something stands in the way.
 func _route(here: Vector2) -> bool:
 	var c := _car

@@ -17,6 +17,15 @@ double CarBody::distance_to_point(double x, double y) const {
 	const double a = dx * c + dy * s, q = -dx * s + dy * c;
 	return jhypot(std::max(0.0, std::fabs(a) - b->L / 2), std::max(0.0, std::fabs(q) - b->W / 2));
 }
+PackedFloat64Array CarBody::panel(int i) const {
+	PackedFloat64Array a;
+	const int m = b->type == VType::Car ? car_model(*b) : b->type == VType::Van ? 5 : b->type == VType::Truck ? 7 : -1;
+	Panel p;
+	if (m < 0 || !panel_of(b->police ? 5 : b->ambulance ? 10 : MODELS[m].layer, i, p)) return a;
+	const double k = b->W / MODELS[m].W;
+	a.push_back((m == 7 ? b->L / 2 - 1.15 * k : 0) + k * p.mid[0]); a.push_back(-k * p.mid[2]); a.push_back(k * p.mid[1]);
+	return a;
+}
 PackedFloat64Array CarBody::way_in() const {
 	PackedFloat64Array a;
 	int m = -1;
@@ -70,8 +79,9 @@ void CarBody::_bind_methods() {
 	OC_BIND(CarBody, INT, id) OC_BIND(CarBody, STRING, type)
 	OC_BIND(CarBody, FLOAT, x) OC_BIND(CarBody, FLOAT, y) OC_BIND(CarBody, FLOAT, h) OC_BIND(CarBody, FLOAT, yaw) OC_BIND(CarBody, FLOAT, pitch)
 	OC_BIND(CarBody, FLOAT, L) OC_BIND(CarBody, FLOAT, W) OC_BIND(CarBody, FLOAT, H) OC_BIND(CarBody, FLOAT, v) OC_BIND(CarBody, FLOAT, out) OC_BIND(CarBody, FLOAT, turret_yaw) OC_BIND(CarBody, FLOAT, roll)
-	OC_BIND(CarBody, INT, rider) OC_BIND(CarBody, FLOAT, gait) OC_BIND(CarBody, FLOAT, door) OC_BIND(CarBody, BOOL, last)
+	OC_BIND(CarBody, INT, rider) OC_BIND(CarBody, FLOAT, gait) OC_BIND(CarBody, FLOAT, door) OC_BIND(CarBody, INT, dents) OC_BIND(CarBody, INT, glass) OC_BIND(CarBody, INT, torn) OC_BIND(CarBody, INT, only) OC_BIND(CarBody, BOOL, last)
 	ClassDB::bind_method(D_METHOD("way_in"), &CarBody::way_in);
+	ClassDB::bind_method(D_METHOD("panel", "i"), &CarBody::panel);
 	ClassDB::bind_method(D_METHOD("is_two_wheeled"), &CarBody::is_two_wheeled);
 	OC_BIND(CarBody, INT, brake) OC_BIND(CarBody, INT, color)
 	OC_BIND(CarBody, BOOL, lights_off) OC_BIND(CarBody, BOOL, police) OC_BIND(CarBody, BOOL, ambulance) OC_BIND(CarBody, BOOL, siren) OC_BIND(CarBody, BOOL, flat) OC_BIND(CarBody, INT, service) OC_BIND(CarBody, BOOL, wreck) OC_BIND(CarBody, BOOL, rail)

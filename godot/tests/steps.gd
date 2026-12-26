@@ -6,7 +6,7 @@ func _ready() -> void:
 	Settings.volatile = true
 	SaveGame.dir = "user://test-worlds/"
 	Custom.dir = "user://test-missions/"
-	var a := { "do": "in", "map": "test-town", "type": "car", "at": "0.2,0.5,0.7,0.9,1.1,1.4", "out": "/tmp/a.png", "side": "1", "far": "4.6", "night": "", "turn": "0.6", "up": "2.2", "id": "-90" }
+	var a := { "do": "in", "map": "test-town", "type": "car", "at": "0.2,0.5,0.7,0.9,1.1,1.4", "out": "/tmp/a.png", "side": "1", "far": "4.6", "night": "", "turn": "0.6", "up": "2.2", "id": "-90", "dents": "0", "glass": "0", "torn": "0" }
 	for s in OS.get_cmdline_user_args(): a[s.get_slice("=", 0)] = s.get_slice("=", 1) if "=" in s else "1"
 	Settings.values.time = "night" if a.night else "day"; Settings.values.weather = "clear"; Settings.values.xmas = false; Settings.values.outline = true
 	Settings.values.style = "gritty"
@@ -56,7 +56,15 @@ func _ready() -> void:
 		if a.do == "gun": Game.weapons.give("pistol", 30); Game.weapons.current = "pistol"
 		if a.do == "out": Game.boarding.live = false; main.use(); Game.boarding.live = true
 		Game.traffic = null
-		if a.do != "cut": main.use()
+		if a.do == "boom": side = 0.0; c.place(9e4, 9e4, 0.0, 0.0, 0.0); p.stand(l.x + 12.0, l.y, l.h, 0.0); Game.fx.explosion(l.x, l.y, l.h, 1.5)
+		elif a.do == "dent":
+			side = 0.0; p.stand(c.x + 12.0, c.y, c.h, 0.0); c.dents = int(a.dents); c.glass = int(a.glass); c.torn = int(a.torn)
+			if a.has("wreck"): c.wreck = true
+			if a.has("fly"):
+				for k in 6: if not c.panel(k).is_empty(): Game.damage._lose(c, k)
+		elif a.do != "cut": main.use()
+	if a.has("cover"): main.world.weather.cover = float(a.cover); main.world.weather.preset = "clear"
+	if a.do == "boom": c = Game.new_car("car", p.x - 12.0, p.y, p.h, 0.0, 0, -90)
 	var times := str(a.at).split_floats(",")
 	var sheet := Image.create(720 * mini(3, times.size()), 480 * ceili(times.size() / 3.0), false, Image.FORMAT_RGB8)
 	var t := 0.0
@@ -64,7 +72,7 @@ func _ready() -> void:
 		while t < times[i]: main.advance(1.0 / 60.0, Intent.new()); t += 1.0 / 60.0
 		main._ring.visible = false; get_tree().set_group("tags", "visible", false)
 		main.camera.fov = 45.0; main.camera.projection = Camera3D.PROJECTION_PERSPECTIVE; main.camera.near = 0.05; main.camera.far = 2000.0
-		var way := Vector2.from_angle(c.yaw + side * PI / 2 - side * float(a.turn)) * float(a.far)
+		var way := Vector2.from_angle(c.yaw + (side * PI / 2 - side * float(a.turn) if side else float(a.turn) + (0.0 if a.has("still") else i * TAU / times.size()))) * float(a.far)
 		main.camera.look_at_from_position(World.to_godot(c.x + way.x, c.y + way.y, c.h + float(a.up)), World.to_godot(c.x, c.y, c.h + 0.9))
 		for k in (12 if i == 0 else 3): await RenderingServer.frame_post_draw
 		var pic := get_viewport().get_texture().get_image(); pic.convert(Image.FORMAT_RGB8)
@@ -74,6 +82,7 @@ func _ready() -> void:
 			for k in 3: await RenderingServer.frame_post_draw
 			pic = get_viewport().get_texture().get_image(); pic.convert(Image.FORMAT_RGB8)
 		sheet.blit_rect(pic, Rect2i(0, 0, 720, 480), Vector2i(720 * (i % 3), 480 * (i / 3)))
+		print("frame car ", [c.x, c.y, c.h, c.yaw, Game.parked.has(c), c.torn, way])
 		print("frame %.2f mode %d active %s act %d into %.2f door %.2f others %d" % [t, p.mode, Game.boarding.active, p.ped.act, p.ped.into, c.door, Game.classic.others.size()])
 	sheet.save_png(a.out)
 	get_tree().quit()

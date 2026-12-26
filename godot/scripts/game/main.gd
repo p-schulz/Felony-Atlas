@@ -281,6 +281,7 @@ func start(options := {}) -> void:
 	Game.turf = null
 	Game.classic = null; Game.jobs = null
 	Game.crash = Crash.new()
+	Game.damage.clear()
 	Game.tumble = Tumble.new()
 	Game.boarding.clear(); Game.shutter.clear()
 	Game.race = Race.new()
@@ -945,6 +946,7 @@ func advance(dt: float, input: Intent) -> void:
 	_coast(dt)
 	Prof.mark("player")
 	Game.crash.update(dt)
+	Game.damage.update(dt)
 	Prof.mark("collisions")
 	if Game.traffic:
 		var others: Array[CarBody] = []
@@ -1049,6 +1051,7 @@ func _draw_agents() -> void:
 	peds.append_array(Game.boarding.people())
 	if Game.trailers.on: cars.append(Game.trailers.on)
 	cars.append_array(Game.below.cars())
+	cars.append_array(Game.damage.bodies())
 	if p.rides: pass
 	elif p.mode == PlayerBody.CAR: cars.append(p.car)
 	elif Game.tumble.active: peds.append(Game.tumble.ped)

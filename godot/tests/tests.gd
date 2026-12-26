@@ -28,7 +28,7 @@ func _ready() -> void:
 	main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	main.set_process(false)
-	for t: String in ["live"] if only == "live" else ["packages", "textures", "daylight", "weather", "drive", "small", "bench", "start", "enter", "jobs", "combat", "medics", "bumps", "reel", "sandbox", "town", "sites", "police", "search", "duty", "beat", "stream", "finds", "tank", "heli", "water", "poles", "props", "bikes", "places", "trade", "rules", "rails", "news", "money", "extras", "streets", "power", "load", "below", "indoors", "tunnels", "santa", "race", "feats", "plants", "fire", "fronts", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "editor", "traffic", "input", "look", "choices", "signs", "works", "size", "ui", "film", "worlds", "sound", "maker", "boarding"]:
+	for t: String in ["live"] if only == "live" else ["packages", "textures", "daylight", "weather", "drive", "small", "bench", "start", "enter", "jobs", "combat", "medics", "bumps", "reel", "sandbox", "town", "sites", "police", "search", "duty", "beat", "stream", "finds", "tank", "heli", "water", "poles", "props", "bikes", "places", "trade", "rules", "rails", "news", "money", "extras", "streets", "power", "load", "below", "indoors", "tunnels", "santa", "race", "feats", "plants", "fire", "fronts", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "editor", "traffic", "input", "look", "choices", "signs", "works", "size", "ui", "film", "worlds", "sound", "maker", "boarding", "damage"]:
 		if only and t not in only.split(",") and t != "start": continue
 		var t0 := Time.get_ticks_msec()
 		var f := failed
@@ -3074,3 +3074,38 @@ func t_boarding() -> void:
 	for i in 60: s._process(0.02)
 	ok(not s._rect.visible, "and it is open again")
 	s.live = false
+
+## What a crash leaves on a car, and what the garage takes away again.
+func t_damage() -> void:
+	await fresh()
+	var p := Game.player
+	var d := Game.damage
+	Medics.chance = 0.0
+	var l := Game.jobs.near_lane(p.x, p.y, 60.0)
+	Game.traffic = null
+	for i in Game.parked.size(): if Game.parked.at(i).distance_to_point(l.x, l.y) < 40.0: Game.parked.at(i).place(9e4, 9e4, 0, 0, 0)
+	var u := Vector2.from_angle(l.yaw)
+	var a := Game.new_car("car", l.x, l.y, l.h, l.yaw, 0xb3202a, -90)
+	var b := Game.new_car("car", l.x + u.x * 8.0, l.y + u.y * 8.0, l.h, l.yaw, 0x2040a0, -93)
+	Game.parked.add(a); Game.parked.add(b)
+	p.enter(a); p.vx = u.x * 22.0; p.vy = u.y * 22.0
+	run(1.0)
+	ok(a.dents & 15 and not a.dents & 0xf00 and a.glass & 3, "into the back of somebody: the front is bent, the windscreen cracked", [a.dents, a.glass])
+	ok(b.dents & 0xf00 and not b.dents & 15, "the other one got it in the back", b.dents)
+	ok(a.hp > 0.0 and not a.wreck, "it still drives", a.hp)
+	var c := Game.new_car("car", 0.0, 0.0, l.h, 0.0, 0, -95)
+	d.hit(c, Vector2(0.2, 0.9), 4.0); ok(Damage.sound(c), "a tap leaves nothing")
+	d.hit(c, Vector2(0.2, 0.9), 12.0)
+	ok(c.dents == (2 << 14 | 2 << 12) and c.glass == 8, "the left side", [c.dents, c.glass])
+	d.hit(c, Vector2(0.2, 0.9), 12.0); ok(c.dents == (2 << 14 | 2 << 12), "one crash counts once", c.dents)
+	c.place(l.x, l.y, l.h, l.yaw)
+	d._tear(c, Damage.LEFT, 1.0); d._tear(c, Damage.BONNET, 0.7 + 0.3); while Damage.state(c, Damage.BONNET) < 2: d._tear(c, Damage.BONNET, 1.0)
+	var n := d.pieces.size()
+	ok(n > 0, "what comes off lies about", n)
+	for i in 200: d.update(1.0 / 30.0)
+	ok(d.pieces.all(func(q: Damage.Piece) -> bool: return q.still and absf(q.body.h - l.h) < 1.0), "and lies still")
+	var o := SaveGame.unpack(JSON.parse_string(JSON.stringify(SaveGame._pack(c))), -97)
+	ok(o.dents == c.dents and o.torn == c.torn and o.glass == c.glass, "kept in the saved game")
+	Damage.mend(c); ok(Damage.sound(c) and Damage.worst(c) == 0.0, "as new")
+	var t := Game.new_car("tank", 0.0, 0.0, 0.0, 0.0, 0, -96)
+	d.hit(t, Vector2(4.0, 0.0), 20.0); ok(Damage.sound(t), "not a tank")

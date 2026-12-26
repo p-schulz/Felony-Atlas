@@ -32,10 +32,12 @@ public:
 	OC_PROP(double, x, b->x) OC_PROP(double, y, b->y) OC_PROP(double, h, b->h) OC_PROP(double, yaw, b->yaw) OC_PROP(double, pitch, b->pitch)
 	OC_PROP(double, L, b->L) OC_PROP(double, W, b->W) OC_PROP(double, H, b->H)
 	OC_PROP(double, v, b->v) OC_PROP(double, out, b->out) OC_PROP(double, turret_yaw, b->turret_yaw) OC_PROP(double, roll, b->roll)
-	OC_PROP(int, rider, b->rider) OC_PROP(double, gait, b->gait) OC_PROP(double, door, b->door) OC_PROP(bool, last, b->last)
+	OC_PROP(int, rider, b->rider) OC_PROP(double, gait, b->gait) OC_PROP(double, door, b->door) OC_PROP(int, dents, b->dents) OC_PROP(int, glass, b->glass) OC_PROP(int, torn, b->torn) OC_PROP(int, only, b->only) OC_PROP(bool, last, b->last)
 	// How one gets in, in metres from its middle: the front door's x, the seat's x, how far it is from the middle,
 	// its height, the sill, and 1 for a door on a hinge, 2 for leaves (then also the x of the second door), 0 for none.
 	godot::PackedFloat64Array way_in() const;
+	// Where a panel sits (0 bonnet, 1, 2 doors, 3 boot, 4, 5 bumpers): forward, to the left, up. Empty: it has none.
+	godot::PackedFloat64Array panel(int i) const;
 	bool is_two_wheeled() const { return two_wheeled(b->type); }
 	OC_PROP(int, brake, b->brake) OC_PROP(int64_t, color, b->color)
 	OC_PROP(bool, lights_off, b->lights_off) OC_PROP(bool, police, b->police) OC_PROP(bool, ambulance, b->ambulance) OC_PROP(bool, siren, b->siren) OC_PROP(bool, flat, b->flat) OC_PROP(int, service, b->service) OC_PROP(bool, wreck, b->wreck) OC_PROP(bool, rail, b->rail)

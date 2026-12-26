@@ -8,7 +8,12 @@ uniform int shape = 0;             // 0 as it is, 1 TrafficView.round_box, 2 ani
 varying flat ivec2 v_door;         // code, layer
 varying vec3 v_own;
 void vertex() {
-	v_own = VERTEX; v_door = shape == 4 ? ivec2(door_code(INSTANCE_CUSTOM.w), int(INSTANCE_CUSTOM.x + 0.5) % 16) : ivec2(0);
+	v_own = VERTEX; v_door = ivec2(0);
+	if (shape == 4) {
+		vec4 c = INSTANCE_CUSTOM; int zones, glass; float amount;
+		v_door.x = unpack_damage(c, zones, glass); v_door.y = int(c.x + 0.5) % 16;
+		VERTEX = crumple(VERTEX, v_door.y, zones, fract(dot(COLOR.rgb, vec3(3.1, 5.7, 9.3))), amount);
+	}
 	if (shape == 3) { float arm; embody(VERTEX, NORMAL, CUSTOM0, UV, int(INSTANCE_CUSTOM.x + 0.5), arm); }
 	else if (shape == 1) round_box(VERTEX, NORMAL, MODEL_MATRIX);
 	else { NORMAL = unstretched(NORMAL, MODEL_MATRIX); if (shape == 2) walk(VERTEX, UV, INSTANCE_CUSTOM); }

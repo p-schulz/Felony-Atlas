@@ -26,6 +26,7 @@ var radio: Radio
 var crash: Crash
 var tumble := Tumble.new()
 var boarding := Boarding.new()
+var damage := Damage.new()
 var shutter: Shutter
 var places: Places
 var race := Race.new()

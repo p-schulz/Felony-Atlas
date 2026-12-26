@@ -124,7 +124,7 @@ func buyer(_q: Dictionary) -> void:
 		for w: Dictionary in open:
 			if not _match(c, w) or not fair(c): continue
 			if c.job: Bus.note.emit(Lang.t("Somebody is waiting for this one.")); return
-			var state := clampf(Classic.hp_of(c) / Classic.max_hp(c), 0.1, 1.0) * (0.8 if c.flat else 1.0)
+			var state := clampf(Classic.hp_of(c) / Classic.max_hp(c), 0.1, 1.0) * (0.8 if c.flat else 1.0) * (1.0 - 0.3 * Damage.worst(c))
 			var n := roundi(WORTH[c.type] * state * (1.0 + 0.1 * mini(lists, 10)) / 10.0) * 10
 			w.done = true
 			if p.exit(Game.left_hand) == null: p.stand(p.x, p.y, p.h, p.yaw)

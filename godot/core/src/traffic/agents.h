@@ -23,6 +23,11 @@ struct Body {
 	// Game vehicles only.
 	bool police = false, ambulance = false, siren = false, wreck = false;
 	double door = 0;                                        // the front door (buses, trams: the leaves) on the left (> 0) or right (< 0), how far open: 0 .. 1
+	// What crashes did to it. dents: eight places round the body, two bits each: front left, front right, right
+	// front, right rear, rear right, rear left, left rear, left front. glass: windscreen 0-3 (1 cracked, 2 gone),
+	// 4 rear, 8 left, 16 right. torn: two bits (1 loose, 2 gone) for bonnet, left door, right door, boot, bumpers.
+	int dents = 0, glass = 0, torn = 0;
+	int only = 0;                                           // not a vehicle, but its panel only - 1 lying about
 	bool flat = false;                                      // the tyres are gone
 	int service = 0;                                        // 1 taxi, 2 fire engine
 	double turret_yaw = 0, ox = 0, oy = 0, roll = 0;       // roll: leaning on its springs

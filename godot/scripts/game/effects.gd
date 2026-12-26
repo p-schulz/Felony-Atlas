@@ -102,6 +102,10 @@ func sparks(x: float, y: float, h: float, n: float, v: float, dir := Vector2.ZER
 	for i in particles.many(n):
 		var d := _around(v) + Vector3(dir.x, dir.y, 0.0) * v * randf_range(0.2, 0.9)
 		particles.add(Particles.SPARK, Vector3(x, y, h), d + Vector3(0, 0, randf_range(0.1, 0.8) * v), Vector2(0.035, 0.02), randf_range(0.3, 1.1), Color.WHITE, 0.0, 0.0, 0.7)
+## Window glass.
+func splinters(at: Vector3, n: float, v: Vector3) -> void:
+	for i in particles.many(n):
+		particles.add(Particles.SMOKE, at + _around(0.3), v * 0.6 + _around(2.2) + Vector3(0, 0, randf_range(0.2, 1.6)), Vector2(0.05, 0.03), randf_range(0.5, 1.0), Color(0.78, 0.9, 0.9, 0.9), 0.0, 0.0, 1.0)
 # ---------- water ----------
 const WATER := Color(0.62, 0.74, 0.8)
 ## Something falls or drives into the water. power: 0.1 a bullet, 1 a person, 3 a car.

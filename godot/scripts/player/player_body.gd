@@ -351,6 +351,8 @@ func _drive(dt: float, keys: Intent, others: Array[CarBody]) -> void:
 			var ang := atan2(absf(glance), maxf(m, 1e-3))
 			var into := sqrt(vx * vx + vy * vy) * sin(ang)
 			if into > 3.0: impacts.append({ "ref": null, "speed": into, "foot": false, "pole": false })
+			# The corner on the side it turns away from.
+			Game.damage.hit(c, Vector2(x, y) + Vector2(c.L * 0.4 * signf(fwd), -signf(glance) * c.W / 2.0).rotated(yaw), into)
 			nx += sx * glance; ny += sy * glance
 			var k := 1.0 - 0.7 * sin(ang)
 			vx *= k; vy *= k
@@ -363,6 +365,7 @@ func _drive(dt: float, keys: Intent, others: Array[CarBody]) -> void:
 				vx = ox * cs - vy * sn; vy = ox * sn + vy * cs
 		else:
 			if absf(fwd) > 3.0: impacts.append({ "ref": null, "speed": absf(fwd), "foot": false, "pole": false })
+			Game.damage.hit(c, Vector2(x, y) + Crash.edge(c, Vector2(vx, vy)), sqrt(vx * vx + vy * vy))
 			if not _hit(nx, y, yaw, force): ny = y; vy *= -0.2
 			elif not _hit(x, ny, yaw, force): nx = x; vx *= -0.2
 			else: nx = x; ny = y; vx *= -0.25; vy *= -0.25
@@ -402,7 +405,7 @@ func _drive(dt: float, keys: Intent, others: Array[CarBody]) -> void:
 		var sp := sqrt(vx * vx + vy * vy)
 		var k := map.drag(shape)
 		if not map.knock_down(shape, vx, vy, sp) or k == 1.0: continue
-		if not s.heavy: impacts.append({ "ref": null, "speed": sp * (0.6 if k < 0.8 else 0.35), "foot": false, "pole": true })
+		if not s.heavy: impacts.append({ "ref": null, "speed": sp * (0.6 if k < 0.8 else 0.35), "foot": false, "pole": true }); Game.damage.hit(c, Vector2(x, y) + Crash.edge(c, Vector2(vx, vy)), sp * (0.6 if k < 0.8 else 0.35))
 		else: k = 0.98
 		vx *= k; vy *= k
 		bump = 0.0

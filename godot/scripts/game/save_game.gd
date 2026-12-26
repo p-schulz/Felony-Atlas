@@ -7,7 +7,7 @@ class_name SaveGame
 
 const FORMAT := 1
 const OLD_STORY := "user://story.cfg"   # the progress from before there were worlds
-const CAR: Array[String] = ["type", "x", "y", "h", "yaw", "pitch", "color", "L", "W", "H", "hp", "wreck", "burn", "police", "ambulance", "service", "flat", "loose", "starter", "used", "turret_yaw", "where"]
+const CAR: Array[String] = ["type", "x", "y", "h", "yaw", "pitch", "color", "L", "W", "H", "hp", "wreck", "burn", "police", "ambulance", "service", "flat", "loose", "starter", "used", "turret_yaw", "where", "dents", "glass", "torn"]
 const SIZED: Array[String] = ["L", "W", "H"]
 
 static var dir := "user://worlds/"
@@ -113,7 +113,7 @@ static func _pack(c: CarBody) -> Dictionary:
 
 static func unpack(o: Dictionary, id: int) -> CarBody:
 	var c := Game.new_car(o.type, o.x, o.y, o.h, o.yaw, o.color, id)
-	for q in CAR: if o.has(q): c.set(q, o[q] * Game.size if q in SIZED else o[q])
+	for q in CAR: if o.get(q) != null: c.set(q, o[q] * Game.size if q in SIZED else o[q])
 	c.lights_off = true
 	return c
 

@@ -180,6 +180,30 @@ void AgentView::inside(const Body &v, const DoorShape &D, const Mat34 &frame, in
 	box(grey, X + (cab ? 0.7f : 0.95f), Y + (cab ? -0.1f : 0.1f), 0, 0.34f, 0.3f, 1.4f); box(grey, X - 0.5f, (low + top) / 2, 0, 0.08f, top - low, 2 * w);
 	if (!cab) { box(leather, X + 0.62f, Y + 0.22f, -D.seat[2], 0.03f, 0.34f, 0.34f); }
 }
+// Behind the other panels: the engine, the boot, the beam that the bumper sat on.
+void AgentView::bay(const Body &v, const DoorShape &D, int layer, int i, const Mat34 &frame) {
+	const float iron[3] = { 5, 5, 5.2f }, black[3] = { 1, 1, 1 }, oil[3] = { 2.2f, 2.1f, 1.9f }, red[3] = { 5, 0.8f, 0.5f };
+	auto box = [&](const float *c, float x, float y, float z, float sx, float sy, float sz) { push(P_DARK, mul(frame, box_at(x, y, z, sx, sy, sz)), c, 25, BARE); };
+	Panel q;
+	if (!panel_of(layer, i, q)) return;
+	const int hit = i == 0 || i == 4 ? (v.dents & 3) + (v.dents >> 2 & 3) : (v.dents >> 8 & 3) + (v.dents >> 10 & 3);
+	const float crush = 0.11f * hit;
+	if (i == 0) {
+		const float a = q.hinge[0] - 0.04f, b = std::max(a + 0.3f, 2 * q.mid[0] - q.hinge[0] - crush), m = (a + b) / 2, l = b - a, y = q.mid[1] - 0.32f;
+		box(black, m, y - 0.06f, 0, l, 0.05f, 1.45f);
+		box(iron, m - 0.05f, y + 0.08f, 0, l * 0.55f, 0.24f, 0.44f); box(oil, m - 0.05f, y + 0.22f, 0, l * 0.42f, 0.05f, 0.2f);
+		box(black, a, y + 0.1f, 0, 0.05f, 0.36f, 1.45f); box(oil, b - 0.05f, y + 0.06f, 0, 0.07f, 0.28f, 1.0f);
+		box(oil, m + 0.12f, y + 0.09f, -0.52f, 0.2f, 0.2f, 0.26f); box(red, m + 0.12f, y + 0.2f, -0.58f, 0.04f, 0.03f, 0.04f);
+		for (int e : { -1, 1 }) box(black, m, y + 0.08f, e * 0.72f, l, 0.3f, 0.04f);
+	} else if (i == 3) {
+		const float back = (layer == 6 || layer == 10 ? -2.6f : -2.2f) + crush, front = q.gate ? back + 0.75f : q.hinge[0] + 0.02f, m = (front + back) / 2, l = front - back, y = q.gate ? 0.6f : 0.56f, top = q.gate ? D.belt < 2 ? D.belt : 1.7f : 0.86f;
+		box(oil, m, y, 0, l, 0.04f, 1.4f); box(black, front, (y + top) / 2, 0, 0.05f, top - y, 1.4f);
+		for (int e : { -1, 1 }) box(black, m, (y + top) / 2, e * 0.7f, l, top - y, 0.04f);
+	} else if (i > 3) {
+		const float s = i == 4 ? 1.f : -1.f, x = q.mid[0] - s * (0.14f + crush);
+		box(oil, x, q.mid[1], 0, 0.08f, 0.13f, 1.4f); box(black, x - s * 0.12f, q.mid[1] + 0.02f, 0, 0.06f, 0.32f, 1.5f);
+	}
+}
 void AgentView::vehicle(const Body &body, double alpha) {
 	casting = casters == 1 && &body == own;
 	// The lamps of a car that is not in the picture may still shine into it.
@@ -208,8 +232,8 @@ void AgentView::vehicle(const Body &body, double alpha) {
 	if (v.flat && !v.wreck) { v.h -= 0.06; v.ph -= 0.06; }
 	const double pitch = v.ppitch + (v.pitch - v.ppitch) * alpha, scale = (1 - std::min(1.0, v.out / 1.2)) * k;
 	Mat34 base = basis(v.px, v.x, v.py, v.y, v.ph, v.h, v.pyaw, v.yaw, alpha, pitch, scale);
-	const bool slim = two_wheeled(v.type), springs = !slim && !v.rail && !v.wreck && v.type != VType::Tank;
-	if (v.roll != 0 && !springs) { const float c = float(std::cos(v.roll)), s = float(std::sin(v.roll)); base = mul(base, Mat34{ { 1, 0, 0, 0, 0, c, -s, 0, 0, s, c, 0 } }); }
+	const bool slim = two_wheeled(v.type), springs = !slim && !v.only && !v.rail && !v.wreck && v.type != VType::Tank;
+	if (v.roll != 0 && !springs && !v.only) { const float c = float(std::cos(v.roll)), s = float(std::sin(v.roll)); base = mul(base, Mat34{ { 1, 0, 0, 0, 0, c, -s, 0, 0, s, c, 0 } }); }
 	double dirt, rust;
 	wear_of(v, dirt, rust);
 	// Both in one number: twentieths of dirt before the point, rust after it.
@@ -221,7 +245,8 @@ void AgentView::vehicle(const Body &body, double alpha) {
 	double dyaw = v.yaw - v.pyaw;
 	if (dyaw > PI) dyaw -= 2 * PI; else if (dyaw < -PI) dyaw += 2 * PI;
 	static const Motion STILL{};
-	const Motion &m = v.id < -1000000 || semantic ? STILL : follow(body, base.m[3], -base.m[11], v.pyaw + dyaw * alpha, v.L * 0.6);
+	if (v.only) { const float c = float(std::cos(v.roll)), q = float(std::sin(v.roll)); base = mul(base, Mat34{ { 1, 0, 0, 0, 0, c, -q, 0, 0, q, c, 0 } }); }
+	const Motion &m = v.only || v.id < -1000000 || semantic ? STILL : follow(body, base.m[3], -base.m[11], v.pyaw + dyaw * alpha, v.L * 0.6);
 	// What sits on the springs.
 	Mat34 sprung = base;
 	if (springs) {
@@ -231,39 +256,92 @@ void AgentView::vehicle(const Body &body, double alpha) {
 	}
 	const bool duty = painted && (v.police || v.ambulance || v.service == 2);
 	const int tone = v.police ? tone_police : tone_others;
+	const bool blind[2] = { (v.dents & 3) > 1, (v.dents >> 2 & 3) > 1 };              // headlamps, left and right
 	const bool lamps_on = night > 0.3 && !v.lights_off && !v.wreck;
 	const float tail = v.wreck ? 0.f : v.brake ? 1.f : lamps_on ? 0.45f : 0.f, head = lamps_on ? 1.f : 0.f, blink = !v.wreck && m.blinks && std::fmod(time * 1.5, 1.0) < 0.5 ? float(m.blinks) : 0.f;
 	parts.clear();
 	vehicle_shape(v, parts);
 	static const Pool POOL[] = { P_PAINT, P_GLASS, P_DARK, P_WHEEL, P_TAIL, P_HEAD, P_HOOP, P_ALLOY, P_BODY };
 	for (const VehiclePart &p : parts) {
+		if (v.only && p.model < 0) continue;
 		if (p.model >= 0) {
 			const VehicleModel &M = MODELS[p.model];
 			// A last tram car is the first one turned round: its lamps are red.
 			// A quarter more: there is a driver, body.gdshader shows them behind the glass.
 			const bool manned = !v.wreck && !v.rail && (crew || &v == own || v.siren || std::fabs(v.v) > 0.3 || v.rider);
-			// An open door is cut out of the body; that piece comes again, turned on its hinge. The code rides on the
-			// indicator, in fours: 1, 2 a hole on the left, right; 3, 4 the door itself; 10-30, 40-60 leaves so far apart.
+			// What stands open or came off is cut out of the body; a panel that still hangs there comes again by itself,
+			// turned on its hinge. The code for that rides on the indicator, in fours: 10-30, 40-60 leaves so far apart on
+			// the left, right; 64 and a bit per panel that is missing; 128 only this panel. The dents and the broken glass
+			// ride on the lamps and the layer. shaders/doors.gdshaderinc takes all that apart again.
 			const DoorShape &D = DOORS[M.layer];
 			const bool ajar = std::fabs(v.door) > 0.01 && !v.wreck;
 			const int hand = !ajar ? 0 : (v.door > 0) != (p.sz < 0) ? 0 : 1;      // the tram that is turned round has its left on the right
 			const float way = std::min(1.f, float(std::fabs(v.door)));
-			float cells[4] = { (v.police ? 5.f : v.ambulance ? 10.f : float(M.layer)) + (duty ? 16.f : 0.f) + (manned ? 0.25f : 0.f), v.rail ? 0.f : tail, v.rail && p.sx < 0 ? -1.f : head, blink };
+			int dents = v.rail ? 0 : v.dents, glass = v.rail ? 0 : v.glass, torn = v.rail || D.half > 0 ? 0 : v.torn;
+			if (v.wreck) { for (int i = 0; i < 16; i += 2) if ((dents >> i & 3) < 2) dents = (dents & ~(3 << i)) | (1 + ((v.id >> (i / 2)) & 1)) << i; glass = 30; }
+			const float lamp_t = v.rail ? 0.f : tail == 0.45f ? 0.5f : tail;
+			float cells[4] = { (v.police ? 5.f : v.ambulance ? 10.f : float(M.layer)) + (duty ? 16.f : 0.f) + (manned && !v.only ? 0.25f : 0.f) + 32.f * (glass & 15),
+				lamp_t + 2.f * ((dents >> 8 & 255) | (glass >> 4 & 1) << 8), (v.rail && p.sx < 0 ? -1.f : head) + 4.f * (dents & 255), blink };
+			const int layer = v.police ? 5 : v.ambulance ? 10 : M.layer;
 			const Rgb coat = semantic ? sem : hex(v.type == VType::Truck && v.service != 2 ? 0xd0d0d0 : v.color);
-			const Mat34 there = box_at(p.x, p.y, p.z, p.sx, p.sy, p.sz);
-			if (ajar) cells[3] += 4.f * (D.half > 0 ? (hand ? 40.f : 10.f) + std::round(way * 20.f) : float(1 + hand));
-			push(Pool(P_BODY + p.model), mul(sprung, there), coat.c, wear, cells);
-			if (ajar) {
-				inside(v, D, mul(sprung, there), hand ? 1 : -1);
-				if (D.half == 0) {
-					const float z = (hand ? 1.f : -1.f) * M.W / 2 * 0.95f, a = way * (hand ? 1.15f : -1.15f);
-					const Mat34 leaf = mul(sprung, mul(there, mul(mul(box_at(D.x1, 0, z, 1, 1, 1), pose(0, 0, 0, a, 0, 1)), box_at(-D.x1, 0, -z, 1, 1, 1))));
-					cells[3] = 4.f * (3 + hand);
-					push(Pool(P_BODY + p.model), leaf, coat.c, wear, cells);
-					// Its lining.
+			const Mat34 there = box_at(p.x, p.y, p.z, p.sx, p.sy, p.sz), whole = mul(sprung, there);
+			const Pool body_pool = Pool(P_BODY + p.model);
+			// The lining of a panel, on the side that looks in.
+			auto lining = [&](int i, const Mat34 &at) {
+				Panel q;
+				if (!panel_of(layer, i, q)) return;
+				const float crush = 0.1f * (i == 0 ? (dents & 3) + (dents >> 2 & 3) : (dents >> 8 & 3) + (dents >> 10 & 3));      // the box does not bend along
+				if (i == 1 || i == 2) {
 					const float top = std::min(D.belt, D.y1 - 0.75f) - 0.04f;
-					push(P_DARK, mul(leaf, box_at((D.x0 + D.x1) / 2, (D.y0 + top) / 2, z * 0.94f, D.x1 - D.x0 - 0.06f, top - D.y0 - 0.04f, 0.05f)), white.c, 25, BARE);
+					push(P_DARK, mul(at, box_at((D.x0 + D.x1) / 2, (D.y0 + top) / 2, q.mid[2] * 0.94f, D.x1 - D.x0 - 0.06f, top - D.y0 - 0.04f, 0.05f)), white.c, 25, BARE);
+				} else if (i == 0) push(P_DARK, mul(at, box_at(q.mid[0] - crush / 2, q.mid[1] - 0.05f, 0, std::fabs(q.mid[0] - q.hinge[0]) * 1.7f - crush, 0.03f, 1.2f)), white.c, 25, BARE);
+				else if (i == 3 && !q.gate) push(P_DARK, mul(at, box_at(q.mid[0] + crush / 2, q.mid[1] - 0.04f, 0, std::max(0.05f, std::fabs(q.mid[0] - q.hinge[0]) * 1.7f - crush), 0.03f, 1.2f)), white.c, 25, BARE);
+				else if (i == 3) push(P_DARK, mul(at, box_at((layer == 6 || layer == 10 ? -2.5f : -2.08f) + crush, 0.82f, 0, 0.04f, 0.3f, 1.2f)), white.c, 25, BARE);
+			};
+			if (v.only) {
+				Panel q;
+				if (!panel_of(layer, v.only - 1, q)) return;
+				const Mat34 alone = mul(base, mul(box_at(p.x, 0, p.z, p.sx, p.sy, p.sz), box_at(-q.mid[0], -q.mid[1], -q.mid[2], 1, 1, 1)));
+				cells[1] -= lamp_t; cells[2] = 4.f * (dents & 255); cells[3] = 4.f * float(128 + v.only - 1);
+				push(body_pool, alone, coat.c, wear, cells);
+				lining(v.only - 1, alone);
+				return;
+			}
+			int holes = 0;
+			for (int i = 0; i < 6; i++) { Panel q; if ((torn >> 2 * i & 3 || (ajar && i == 1 + hand)) && panel_of(layer, i, q)) holes |= 1 << i; }
+			if (D.half > 0 && ajar) cells[3] += 4.f * ((hand ? 40.f : 10.f) + std::round(way * 20.f));
+			else if (holes) cells[3] += 4.f * float(64 + holes);
+			push(body_pool, whole, coat.c, wear, cells);
+			if (D.half > 0) { if (ajar) inside(v, D, whole, hand ? 1 : -1); continue; }
+			const float speed = float(std::fabs(m.v)), shake = std::min(1.f, speed / 9);
+			for (int i = 0; i < 6; i++) {
+				if (!(holes >> i & 1)) continue;
+				Panel q;
+				panel_of(layer, i, q);
+				if (i == 1 || i == 2) inside(v, D, whole, i == 2 ? 1 : -1); else bay(v, D, layer, i, whole);
+				const int state = torn >> 2 * i & 3;
+				if (state >= 2) continue;
+				Mat34 turn;
+				const float flutter = std::sin(float(time) * (13.f + i) + float(v.id % 7));
+				if (i == 0) turn = rot_z(0, 0, 0, 0.1f + std::min(0.75f, std::max(0.f, float(m.v) - 5) * 0.034f) + 0.035f * shake * flutter, 1, 1, 1);
+				else if (i == 3) turn = rot_z(0, 0, 0, -(0.24f + float(m.dive) * 3 + 0.05f * shake * flutter), 1, 1, 1);
+				else if (i < 3) {
+					const float s = i == 2 ? 1.f : -1.f;
+					// It swings out in bends and when braking, and hangs a little.
+					float a = ajar && i == 1 + hand ? way * 1.15f : 0;
+					if (state) a = std::max(a, std::min(1.15f, std::max(0.12f, 0.36f + float(m.acc) * -0.04f + s * float(m.rate) * 0.45f + 0.07f * shake * flutter)));
+					turn = mul(pose(0, 0, 0, s * a, 0, 1), rot_z(0, 0, 0, state ? 0.06f : 0, 1, 1, 1));
+				} else {
+					const float s = v.id & 1 ? 1.f : -1.f, a = s * (0.2f + 0.03f * shake * flutter);
+					q.hinge[2] *= s;
+					turn = Mat34{ { 1, 0, 0, 0, 0, std::cos(a), -std::sin(a), 0, 0, std::sin(a), std::cos(a), 0 } };
 				}
+				const Mat34 leaf = mul(whole, mul(mul(box_at(q.hinge[0], q.hinge[1], q.hinge[2], 1, 1, 1), turn), box_at(-q.hinge[0], -q.hinge[1], -q.hinge[2], 1, 1, 1)));
+				const float keep = cells[3];
+				cells[3] = blink + 4.f * float(128 + i);
+				push(body_pool, leaf, coat.c, wear, cells);
+				cells[3] = keep;
+				lining(i, leaf);
 			}
 			continue;
 		}
@@ -315,7 +393,7 @@ void AgentView::vehicle(const Body &body, double alpha) {
 	const float mine = &body == own ? 1.f : 0.f;
 	auto real = [&](LightKind kind, double fwd, double up, double range) { return std::array<float, LIGHT_STRIDE>{ float(kind), float(body.x + cy * fwd), float(body.y + sy * fwd), float(body.h + std::sin(body.pitch) * fwd + up), float(body.yaw), float(slim ? 0.04 * k : body.W / 2 - 0.3 * k), float(range), mine }; };
 	auto put = [](float *to, const std::array<float, LIGHT_STRIDE> &a) { std::copy(a.begin(), a.end(), to); };
-	if (night > 0.15 && !v.lights_off && !v.wreck) {
+	if (night > 0.15 && !v.lights_off && !v.wreck && !(blind[0] && blind[1])) {
 		// The little lamps of bicycles and e-scooters light nothing but themselves.
 		const bool little = v.type >= VType::Bicycle && &body != own;
 		l.head = !little;
@@ -326,7 +404,7 @@ void AgentView::vehicle(const Body &body, double alpha) {
 		if (little) { light(P_GLARE, L / 2, 0.9f, 0, 0.7f, 0.7f, 1.6f, 1.5f, 1.3f); light(P_GLARE, -L / 2, 0.5f, 0, 0.5f, 0.5f, 1.4f, 0.1f, 0.05f); }
 		else for (int sd : { -1, 1 }) {
 			if (slim && sd < 0) continue;
-			light(P_GLARE, L / 2 + 0.25f, 0.75f, sd * hw, 1.5f, 1.5f, 2.2f, 2.0f, 1.6f);
+			if (!blind[sd > 0]) light(P_GLARE, L / 2 + 0.25f, 0.75f, sd * hw, 1.5f, 1.5f, 2.2f, 2.0f, 1.6f);
 			if (v.brake) light(P_GLARE, -L / 2 - 0.1f, 0.85f, sd * hw, 0.8f, 0.8f, 2.6f, 0.18f, 0.08f);
 			else light(P_GLARE, -L / 2 - 0.1f, 0.85f, sd * hw, 0.8f, 0.8f, 1.2f, 0.08f, 0.04f);
 		}
