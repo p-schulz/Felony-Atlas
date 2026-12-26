@@ -107,7 +107,7 @@ func _breath(dt: float) -> void:
 		var smokes: bool = _can and q.errand() == 2
 		if q.ride or n >= 5 or not (smokes and randf() < 0.035 or cold > 0.0 and fmod(_t + absi(q.id) % 34 * 0.1, 3.4) < 0.2): continue
 		n += 1
-		_puff(q.x + q.ox, q.y + q.oy, q.h, q.yaw, 1.3 if smokes else cold, q.size)
+		_puff(q.x + q.ox, q.y + q.oy, q.h, q.yaw, 1.2 if smokes else cold, q.size)
 func _puff(x: float, y: float, h: float, yaw: float, much: float, size: float) -> void:
 	var u := Vector2.from_angle(yaw)
 	Game.fx.breath(x + u.x * 0.2 * size, y + u.y * 0.2 * size, h + 1.6 * size, Vector3(u.x * 0.5, u.y * 0.5, 0.12), much, size)

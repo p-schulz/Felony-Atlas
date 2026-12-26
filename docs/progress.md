@@ -884,7 +884,8 @@ calls it off. What follows (crime, engine, the player's car) is settled at the e
 - `PedBody.stop_for(secs, aim, yaw)` holds a walker where they are, turned to something, and lets them go on afterwards. `scripts/game/habits.gd` (`Game.habits`) uses it: a crowd that films, pairs that talk, a look into a shop window. A scare ends it. Older libraries without `stop_for` simply skip all that.
 - A near miss over 5 m/s: `dodge()` starts a leap to the side, `OsmTraffic.missed()` tells who, and they shake a fist.
 - Wipers and drops live in `body.gdshader`, the elbow out of the window in `agent_view.cpp` (above 21 degrees, dry), breath in `Effects.breath()` (below 5).
-- Pictures: `people.tscn habits=1`, `shot.tscn scene=cars` with `weather=storm` or `air=27`.
+- The paper bags have a mesh of their own, the pool "carrier" (older libraries do not know it and draw none).
+- Pictures: `people.tscn habits=1`, `shot.tscn scene=people eye=3.4,-0.8,1.5,0.85,45`, `shot.tscn scene=cars` with `weather=storm` or `air=27`.
 
 ## Polish, stage 4: interface
 

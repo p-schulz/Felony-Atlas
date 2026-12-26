@@ -58,7 +58,7 @@ void wear_of(const Body &v, double &dirt, double &rust) {
 const char *const AgentView::POOL_NAMES[POOLS] = { "paint", "glass", "dark", "wheel", "tail", "head", "hoop", "alloy",
 	"body_sedan", "body_hatch", "body_estate", "body_suv", "body_coupe", "body_van", "body_bus", "body_cab", "body_tram", "body_saloon80", "body_wagon80", "body_coupe70", "body_compact70", "person", "person_mid", "person_far", "skirt", "coat",
 	"hair_crop", "hair_parted", "hair_long", "hair_bob", "hair_bun", "hair_tail", "hair_curls", "beard", "hat_beanie", "hat_cap", "hat_felt", "hat_peaked", "helmet", "hood", "collar", "backpack", "ball", "bag", "umbrella", "lamp",
-	"beam", "glare", "glow", "shadow", "sig_pole", "sig_head" };
+	"beam", "glare", "glow", "shadow", "sig_pole", "sig_head", "carrier" };
 
 void AgentView::begin() { for (Buffer &b : pools) b.data.clear(); for (Buffer &b : plain) b.data.clear(); for (auto &l : more) for (Buffer &b : l) b.data.clear(); for (Buffer &b : cast) b.data.clear(); casting = false; rows.clear(); lit.clear(); lights.clear(); frame++; }
 // How a vehicle moves, told by where it is: wheels turn and steer, the body dips under the brakes and
@@ -724,12 +724,28 @@ void AgentView::dress(const Person &p, const V3 *at, const V3 *sole, const V3 &f
 		const int busy = p.aim || p.act || p.pace > 0.45 ? 0 : errand(p), bag = busy == 3 ? 9 : some(h, 26, 9);
 		// What they are busy with. The hands know it by the way they close (pose_of).
 		if (busy == 3) {
-			static const uint32_t PAPER[] = { 0xb48a5a, 0xe8e6e0, 0x9c2733, 0x2f6b4a, 0x1c1d22, 0xd9b23a, 0xc98a9c, 0x2d4f86 };
+			static const uint32_t PAPER[] = { 0xb48a5a, 0xe8e6e0, 0x9c2733, 0x2f6b4a, 0xc79a63, 0xd9b23a, 0xc98a9c, 0x2d4f86 };
 			for (int s = 0; s < 2; s++) if (std::fabs(q.curl[s] - 1.05) < 0.02) {
 				const V3 u_{ 0, 0, 1 }, f = V3{ fwd.x, fwd.y, 0 }.unit(), &hand = s ? hand_r : hand_l;
 				const double w = 0.26 + 0.10 * part(h2, 4 + 5 * s), tall = 0.30 + 0.10 * part(h2, 14 - 5 * s);
-				put(P_BAG, hex(pick(PAPER, some(h2, 3 + 7 * s, 8))), hand - u_ * ((tall * 0.5 + 0.10) * z), f, u_, f.cross(u_), w, tall, 0.12);
-				if (close) for (int j = -1; j < 2; j += 2) ball(hex(0x2a2420), hand - u_ * (0.05 * z) + f * (j * 0.035 * z), (f + u_ * (0.7 * j)).unit(), (u_ - f * (0.7 * j)).unit(), f.cross(u_), 0.012, 0.13, 0.012);
+				// A paper bag: crisp edges, a dark mouth with something in it, cords up to the fist.
+				const V3 side = f.cross(u_), mid = hand - u_ * ((tall * 0.5 + 0.13) * z);
+				const Rgb paper = hex(pick(PAPER, some(h2, 3 + 7 * s, 8)));
+				auto crate = [&](const Rgb &c, const V3 &o, double sx, double sy, double sz) {
+					const V3 q_ = foot + (o - foot) * p.scale; const Rgb own = semantic ? one : c;
+					const double a_ = sx * k, b_ = sy * k, d_ = sz * k;
+					push(P_CARRIER, { { float(f.x * a_), float(u_.x * b_), float(side.x * d_), float(q_.x), float(f.z * a_), float(u_.z * b_), float(side.z * d_), float(q_.z), float(-f.y * a_), float(-u_.y * b_), float(-side.y * d_), float(-q_.y) } }, own.c);
+				};
+				crate(paper, mid, w, tall, 0.12);
+				if (close) {
+					crate(hex(0x241d18), mid + u_ * (tall * 0.5 * z), w - 0.02, 0.004, 0.10);
+					crate(hex(pick(PAPER, some(h2, 9 + 5 * s, 8))), mid + u_ * ((tall * 0.5 + 0.012) * z) + f * (0.03 * z), w * 0.45, 0.03, 0.07);
+					crate(hex(0xf2eee4), mid + side * (0.0605 * z), w * 0.5, w * 0.3, 0.002); crate(hex(0xf2eee4), mid - side * (0.0605 * z), w * 0.5, w * 0.3, 0.002);
+					for (int j = -1; j < 2; j += 2) for (int i = -1; i < 2; i += 2) {
+						const V3 low = mid + u_ * (tall * 0.5 * z) + f * (i * w * 0.24 * z) + side * (j * 0.05 * z), d = hand - low, up_ = d.unit(), r_ = across(side, up_).unit();
+						ball(hex(0xcfc3a8), low + d * 0.5, up_.cross(r_) * -1, up_, r_, 0.010, d.len() / z, 0.010);
+					}
+				}
 			}
 		} else if (busy && !umbrella && close) {
 			const V3 a = (hand_r - at[HAND_R]).unit(), r = across(right, a).unit(), f = r.cross(a) * -1;

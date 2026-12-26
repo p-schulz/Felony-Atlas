@@ -417,7 +417,7 @@ func _ready() -> void:
 		for o in _row: o.state = 0 if a.get("pose", "") in ["walk", "run"] else 3 if a.get("pose", "") == "sit" else 7 if a.get("pose", "") == "kneel" else o.state; o.burnt = float(a.get("burnt", "0")); o.ride = int(a.get("ride", "0")); o.aim = int(a.get("aim", "0")); o.move = int(a.get("move", "0")); o.strike = o.gait / TAU + 0.06 if o.move else 0.0; o.pace = 1.0 if a.get("pose", "") == "run" else 0.0; o.air = a.get("pose", "") == "air"
 		main.view.set_eye(World.to_godot(p.x + e[1], p.y + 3.0 - e[0], p.h + e[2]), main.world.air())
 		main.view.view.set_look(Game.world.night, Game.world.clock + 5.0, false)
-		p.x -= 400.0; main.view.view.update(Game.traffic, 1.0, null, [], _row); p.x += 400.0
+		p.x -= 400.0; main.view.view.update(Game.traffic, 1.0, null, [], _row); p.x += 400.0; main.view.hide_empty()
 		main.camera.fov = e[4]; main.camera.projection = Camera3D.PROJECTION_PERSPECTIVE; main.camera.near = 0.05
 		main.camera.look_at_from_position(World.to_godot(p.x + e[1], p.y + 3.0 - e[0], p.h + e[2]), World.to_godot(p.x + e[1] + float(a.get("aside", "0")), p.y + 3.0, p.h + e[3]))
 	if a.has("heat"): Game.classic.heat = float(a.heat)

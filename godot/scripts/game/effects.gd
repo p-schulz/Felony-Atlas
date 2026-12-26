@@ -108,7 +108,7 @@ func smoke(x: float, y: float, h: float, size := 1.0, life := 2.5, tint := SOOT,
 		particles.add(Particles.SMOKE, Vector3(x, y, h) + _around(0.25 * size), v + _around(0.5) + Vector3(0, 0, 0.5), Vector2(0.5, randf_range(1.5, 2.2)) * size, life * randf_range(0.8, 1.2), _with(tint, opacity * randf_range(0.8, 1.1)), 1.2, randf_range(0.8, 1.5), 1.0)
 ## What someone breathes out in the cold, or smokes.
 func breath(x: float, y: float, h: float, v: Vector3, much: float, size: float) -> void:
-	particles.add(Particles.SMOKE, Vector3(x, y, h), v, Vector2(0.10, 0.42) * size, randf_range(0.9, 1.4), _with(STEAM, 0.20 * much), 2.0, 0.25, 1.0)
+	for i in 2: particles.add(Particles.SMOKE, Vector3(x, y, h), v * (0.7 + 0.5 * i), Vector2(0.13, 0.62) * size, randf_range(1.7, 2.4), Color(0.95, 0.97, 1.0, 0.95 * minf(1.0, much)), 1.8, 0.16, 1.5)
 ## A tongue of fire that rises or flies along v (x, y, h per second).
 func flame(x: float, y: float, h: float, size: float, v: Vector3, life: float) -> void:
 	for i in maxi(1, particles.many(2.0)):
