@@ -36,8 +36,10 @@ static func fit(scale: float) -> void:
 	font()
 	if absf(want - _px) < _px * 0.3: return
 	_px = want
-	_font.clear_cache(); _measure()
+	# Not clear_cache(): the font would go on asking for the one that it has just thrown away.
+	_font.clear_size_cache(0); _measure()     # with the sizes that outlined text has added
 	for id: String in _codes: _put(_codes[id], _paint(id))
+	_font.emit_changed()
 
 # ---------- what others ask for ----------
 ## A button of the controller, as the player has them arranged.

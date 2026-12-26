@@ -570,16 +570,20 @@ static func _sleigh(bars: int) -> Dictionary:
 			var d := _dir(a + 0.55 + 0.2 * k) * 15.0
 			return [Vector3(p.x + d.x, p.y + d.y, p.h + 6.0), Vector3(p.x, p.y, p.h - 0.5), 44.0],
 		"words": [[0.12, 1.7, "line", Game.tr("Christmas is covered.")]] }
+## A level street with signs on both sides. Everything stands on the ground that is there, whatever it is.
 static func _end(bars: int) -> Dictionary:
-	var at := Vector2(-116, -297)
-	var a := 2.36
+	var at := Vector2(-108, -531)
+	var a := PI / 4.0
 	var left := _dir(a + PI / 2.0)
 	return { "bars": bars, "more": 1.5, "fade": [0.0, 1.4], "near": at,
 		"begin": func() -> void:
 			Game.world.set_xmas(false); Game.world.doy = 171
 			_clean(at + _dir(a) * 1.5, a); _sky(23.5, 0.8, 1.0)
-			_cop(at - _dir(a) * 1.5 + left * 3.4, a + 0.7),
+			_cop(at - _dir(a) * 4.0 + left * 2.9, a + 0.55),
+		"each": func(_dt: float, _t: float) -> void:
+			for c: CarBody in Game.traffic.vehicles_near(at.x, at.y, 24.0): Game.traffic.remove_vehicle(c),
 		"eye": func(k: float, _t: float) -> Array:
 			var e := smoothstep(-0.1, 1.1, k)
-			return [_v3(at + _dir(a) * lerpf(8.0, 11.0, e) + left, lerpf(1.3, 3.6, e)), _v3(at - _dir(a) * 10.0, lerpf(2.6, 3.4, e)), 42.0],
+			var h := Game.player.h
+			return [_v3(at + _dir(a) * lerpf(8.0, 11.0, e) + left, h + lerpf(1.3, 3.6, e)), _v3(at - _dir(a) * 10.0, h + lerpf(2.6, 3.4, e)), 42.0],
 		"words": [[0.5, 6.4, "logo", "FELONY ATLAS", Game.tr("Any town on the map. Yours, for example.")], [2.2, 4.6, "print", "MACOS  ·  WINDOWS  ·  LINUX  ·  ANDROID        MAP DATA © OPENSTREETMAP CONTRIBUTORS"]] }

@@ -56,7 +56,7 @@ void wear_of(const Body &v, double &dirt, double &rust) {
 } // namespace
 
 const char *const AgentView::POOL_NAMES[POOLS] = { "paint", "glass", "dark", "wheel", "tail", "head", "hoop", "alloy",
-	"body_sedan", "body_hatch", "body_estate", "body_suv", "body_coupe", "body_van", "body_bus", "body_cab", "body_tram", "body_saloon80", "body_wagon80", "body_coupe70", "body_compact70", "person", "person_mid", "person_far", "skirt", "coat",
+	"body_sedan", "body_hatch", "body_estate", "body_suv", "body_coupe", "body_van", "body_bus", "body_cab", "body_tram", "body_saloon80", "body_wagon80", "body_coupe70", "body_compact70", "body_tank_hull", "body_tank_turret", "person", "person_mid", "person_far", "skirt", "coat",
 	"hair_crop", "hair_parted", "hair_long", "hair_bob", "hair_bun", "hair_tail", "hair_curls", "beard", "hat_beanie", "hat_cap", "hat_felt", "hat_peaked", "helmet", "hood", "collar", "backpack", "ball", "bag", "umbrella", "lamp",
 	"beam", "glare", "glow", "shadow", "sig_pole", "sig_head", "carrier" };
 
@@ -261,7 +261,7 @@ void AgentView::vehicle(const Body &body, double alpha) {
 	const float tail = v.wreck ? 0.f : v.brake ? 1.f : lamps_on ? 0.45f : 0.f, head = lamps_on ? 1.f : 0.f, blink = !v.wreck && m.blinks && std::fmod(time * 1.5, 1.0) < 0.5 ? float(m.blinks) : 0.f;
 	parts.clear();
 	vehicle_shape(v, parts);
-	static const Pool POOL[] = { P_PAINT, P_GLASS, P_DARK, P_WHEEL, P_TAIL, P_HEAD, P_HOOP, P_ALLOY, P_BODY };
+	static const Pool POOL[] = { P_PAINT, P_GLASS, P_DARK, P_WHEEL, P_TAIL, P_HEAD, P_HOOP, P_ALLOY, P_BODY, P_TANK_HULL, P_TANK_TURRET };
 	for (const VehiclePart &p : parts) {
 		if (v.only && p.model < 0) continue;
 		if (p.model >= 0) {
@@ -366,12 +366,19 @@ void AgentView::vehicle(const Body &body, double alpha) {
 			continue;
 		}
 		const Pool pool = POOL[p.mat];
+		if (pool == P_TANK_HULL || pool == P_TANK_TURRET) {
+			// How far its tracks have run, and its lamps (shaders/tank.gdshader).
+			const float say[4] = { float(std::fmod(m.spin, 170.0)), head, tail == 0.45f ? 0.5f : tail, 0 };
+			const Mat34 there = box_at(p.x, p.y, p.z, p.sx, p.sy, p.sz);
+			push(pool, mul(p.turret && v.turret_yaw != 0 ? turret : sprung, there), (semantic ? sem : hex(v.color)).c, wear, say);
+			continue;
+		}
 		const bool skinned = pool == P_PAINT || pool == P_DARK;
 		Rgb c = white;
 		if (semantic) c = sem;
 		else if (v.wreck && pool != P_WHEEL && pool != P_HOOP && !skinned) c = hex(0x141414);
 		else if (pool == P_PAINT) {
-			if (p.slot == VehiclePart::Cargo) c = hex(v.type == VType::Tank ? 0x84915f : v.type == VType::Truck ? v.color : v.rail ? 0xa9aeb3 : 0xe8e8e8);
+			if (p.slot == VehiclePart::Cargo) c = hex(v.type == VType::Truck ? v.color : v.rail ? 0xa9aeb3 : 0xe8e8e8);
 			else c = hex(v.type == VType::Truck && v.service != 2 ? 0xd0d0d0 : v.color);
 		} else if (p.slot == VehiclePart::SirenL || p.slot == VehiclePart::SirenR) {
 			const bool left = p.slot == VehiclePart::SirenL, on = v.siren && (steady || phase == left);

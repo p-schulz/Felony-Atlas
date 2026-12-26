@@ -911,6 +911,17 @@ calls it off. What follows (crime, engine, the player's car) is settled at the e
 - Police, rivals and medics still drive by the old rules: their driving knows its speeds.
 - Pictures: `shot.tscn` with `skid=30 secs=1` brakes hard to the left at 30 m/s; `nosky` switches the sky off.
 
+## A better tank, and the trailer's last scene
+
+- **Tank** (`tools/models/tank.py`, `shaders/tank.gdshader`): modelled hull and turret (4,860 and 3,216 triangles) in place of stacked boxes,
+  nine rolling wheels a side, track links that run with the distance driven, camouflage from noise, worn edges, mud, rust, lamps, wreck,
+  snow and rain like every other vehicle. Two new pools, `body_tank_hull` and `body_tank_turret`. Collision, cannon and handling are as
+  before. A library without the pools goes on drawing the boxes. `python3 tools/build-models.py --shapes` rebuilds only the meshes.
+- **Trailer, last scene** (`showreel.gd`, `_end`): the old spot had become the foot of a bridge ramp when ramps got their embankments. It
+  now plays on a level street, takes its height from the ground, and keeps traffic away. The other scenes were looked through: all level.
+- **Pictures of buttons in texts** (`signs.gd`): after a change of the window's size the font still held a handle that the engine had
+  freed (`FontFile.clear_cache`). Only its sizes are dropped now, those of outlined text included. The pictures were drawn all the same, but this is what stopped the CI build of 0.14.0 on `main`.
+
 ## Not verified: needs a real machine
 
 Everything so far ran in a container without a graphics card. In this order:
