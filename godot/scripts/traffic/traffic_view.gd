@@ -43,6 +43,9 @@ func _ready() -> void:
 	_body = mats.wet(Materials.shader("body"))
 	set_detail()
 	for n: String in ["sedan", "hatch", "estate", "suv", "coupe", "van", "bus", "cab", "tram", "saloon80", "wagon80", "coupe70", "compact70"]: _pool("body_" + n, models[n], _body)
+	if OsmAgentView.pool_names().has("body_tank_hull"):      # older libraries stack boxes instead
+		var steel := mats.wet(Materials.shader("tank"))
+		for n: String in ["tank_hull", "tank_turret"]: _pool("body_" + n, models[n], steel)
 	# People: one skin per person that follows their bones (shaders/person.gdshaderinc), and what is stiff.
 	var people := ImageTexture.create_from_image(Image.create_empty(76, 64, false, Image.FORMAT_RGBAF))
 	if view.has_method("set_people"): view.set_people(people)

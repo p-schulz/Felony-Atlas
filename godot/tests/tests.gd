@@ -694,6 +694,9 @@ func t_tank() -> void:
 	run(1.0)
 	k.turret = 0.0
 	ok(p.car.turret_yaw > 1.0, "turret", p.car.turret_yaw)
+	if OsmAgentView.pool_names().has("body_tank_hull"):
+		main._process(0.016)
+		ok(main.view.view.count("body_tank_hull") == 1 and main.view.view.count("body_tank_turret") == 1, "drawn as a hull and a turret")
 	k.fire()
 	ok(k.shells.size() == 1, "fires")
 	run(4.0)
@@ -3347,7 +3350,11 @@ func t_interface() -> void:
 	# Letters that are pictures.
 	var a := Signs.pad(JOY_BUTTON_A)
 	ok(a.length() == 1 and Signs.pad(JOY_BUTTON_A) == a and Signs.plain(a) == "0" and Signs.key("use") != a, "one letter each", Signs.plain(a))
-	ok(Grit.text().get_string_size(a, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x > 12.0 and Grit.text().has_char(a.unicode_at(0)), "with a width, also after the shop signs were painted")
+	var drawn := func() -> bool: return Grit.text().get_string_size(a, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x > 12.0 and Grit.text().has_char(a.unicode_at(0))
+	ok(drawn.call(), "with a width, also after the shop signs were painted")
+	for scale: float in [3.0, 1.0]:
+		Signs.fit(scale)
+		ok(drawn.call() and Signs.font().get_size_cache_list(0).size() == 1, "and at another size of the window", [scale, Signs._px])
 	ok(Signs.kin("PS5 Controller") == "sony" and Signs.kin("Nintendo Switch Pro Controller") == "nintendo" and Signs.kin("Xbox Series") == "xbox", "three kinds of controller")
 	# The wheel: short takes the next, long opens it.
 	var w: Wheel = main.hud.wheel

@@ -99,22 +99,18 @@ void two_wheeler(const Body &v, Builder &b) {
 	}
 }
 
+// Hull and turret are sculpted (tools/models/tank.py), in the same frame; the wheels turn by themselves.
 void tank(const Body &v, Builder &b) {
-	const double L = v.L, W = v.W;
-	const std::string d = "plain_dark";
-	for (int s : { -1, 1 }) {
-		b.box(DARK, NONE, 0, 0.5, s * (W / 2 - 0.4), L, 0.95, 0.8, "track_side", "track_end", "track_end", "track_top");
-		for (int i = 0; i < 6; i++) b.box(WHEEL, NONE, -L / 2 + 0.9 + i * (L - 1.8) / 5, 0.42, s * (W / 2 + 0.01), 0.62, 0.62, 0.06), b.out.back().role = VehiclePart::Rolls;
-	}
-	b.box(PAINT, BODY, 0.1, 1.2, 0, L * 0.94, 0.55, W * 0.98, "hull_side", "hull_front", "hull_back", "hull_top");
-	b.box(PAINT, BODY, L / 2 - 0.55, 0.85, 0, 0.9, 0.55, W * 0.6, "hull_side", "hull_front", "hull_front", "hull_front");
+	const double fx = v.L / 7.4, fz = v.W / 3.6;
+	b.box(VehiclePart::TankHull, BODY, 0, 0, 0, fx, 1, fz);
 	b.turret = true;
-	b.box(PAINT, CARGO, -0.5, 1.82, 0, 3.0, 0.72, 2.5, "turret_side", "turret_front", "turret_side", "turret_top");
-	b.box(DARK, NONE, -1.3, 2.23, 0.55, 0.7, 0.12, 0.7, d, d, d, "hatch");
-	b.box(DARK, NONE, 3.1, 1.86, 0, 4.2, 0.22, 0.22, d, d, d, d);
-	b.box(DARK, NONE, 1.15, 1.86, 0, 0.5, 0.42, 0.5, d, d, d, d);
+	b.box(VehiclePart::TankTurret, BODY, 0, 0, 0, fx, 1, fz);
 	b.turret = false;
-	for (int s : { -1, 1 }) b.box(HEAD, NONE, L / 2 + 0.01, 1.1, s * (W / 2 - 0.5), 0.03, 0.12, 0.22);
+	auto wheel = [&](double x, double y, double r) {
+		for (int s : { -1, 1 }) b.box(WHEEL, NONE, x * fx, y, s * 1.45 * fz, 2 * r, 2 * r, 0.5), b.out.back().role = VehiclePart::Rolls;
+	};
+	for (int i = 0; i < 7; i++) wheel(-2.42 + i * 4.84 / 6, 0.39, 0.34);
+	wheel(-3.12, 0.60, 0.31); wheel(3.14, 0.62, 0.29);
 }
 
 void rail(const Body &v, Builder &b) {

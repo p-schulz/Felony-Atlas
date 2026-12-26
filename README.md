@@ -11,6 +11,7 @@ Top-down sandbox. Real cities. Poor judgement.</p>
 <a href="#controls">Controls</a> ·
 <a href="#play-it">Play it</a> ·
 <a href="docs/devlog.md">Devlog</a> ·
+<a href="docs/pitch.md">Pitch</a> ·
 <a href="#faq">FAQ</a>
 </p>
 
