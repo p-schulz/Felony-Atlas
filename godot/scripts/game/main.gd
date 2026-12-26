@@ -33,6 +33,7 @@ var _climb := 0.0                  # how far the camera rises to see over roofs,
 var _cross := 0.3                  # the crosshair's height on the screen while the mouse turns the camera
 var cam_h := 40.0
 var pad := Gamepad.new()
+var _told := 0.0                   # when they may be told again that the map ends here
 var coasting: Array[Dictionary] = []
 var pitch := deg_to_rad(Settings.get_value("pitch"))      # the tilted view, radians below the horizon
 var _pitched := 0.0                # seconds until a new angle is kept
@@ -626,7 +627,7 @@ func _setting_changed(key: String) -> void:
 		"size": Game.resize(v / 100.0); view.view.set_size(Game.size)
 		"lighting": world.set_lights(v)
 		"textures": world.mats.set_detail(); view.set_detail()
-		"leaves": if world.plants: world.plants.set_season(world.doy)
+		"leaves": if world.plants: world.plants.set_season(world.doy); world.outskirts.set_season(world.doy)
 		"traffic_radius":
 			if Game.traffic and v == 0: Game.traffic.set_focus(0, 0, 0, 0); Game.traffic.reseed()
 			Bus.note.emit(tr("Traffic simulated %d m around you") % v if v else "Traffic simulated on the whole map")
@@ -941,6 +942,7 @@ func advance(dt: float, input: Intent) -> void:
 	var steps := ceili(dt / 0.02)
 	if Game.tumble.active or Game.boarding.active: pass
 	else: for i in steps: p.update(dt / steps, input, near)
+	if p.held >= 0.5 and world.clock > _told: _told = world.clock + 45.0; Bus.note.emit("The map ends here. The rest is scenery.")
 	Game.tumble.update(dt)
 	Game.boarding.update(dt)
 	_coast(dt)
@@ -1059,7 +1061,7 @@ func _draw_agents() -> void:
 	elif Game.town.hidden(): pass
 	elif not k.frozen() and not (Cinema.on and film.alone): peds.append(p.ped)
 	view.view.set_rain(world.weather.rain)
-	view.set_eye(get_viewport().get_camera_3d().global_position, world.weather.cover > 0.25)
+	view.set_eye(get_viewport().get_camera_3d().global_position, world.air())
 	view.set_frustum(get_viewport().get_camera_3d(), -world.sun.global_basis.z if world.sun.visible and world.sun.shadow_enabled else Vector3.ZERO)
 	view.view.set_look(world.night, world.clock, world.semantic)
 	var lamps := world.lights

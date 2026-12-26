@@ -35,7 +35,7 @@ func _ready() -> void:
 		main.menu._t = 7.0
 		await _save(a.out); return
 	var t0 := Time.get_ticks_msec()
-	await main.world.load_map(MapPackage.find(a.get("map", "test-town")))
+	await main.world.load_map(a.file if a.has("file") else MapPackage.find(a.get("map", "test-town")))
 	var t1 := Time.get_ticks_msec()
 	main.start({ "seed": 7, "sandbox": a.has("sandbox") })
 	main.menu.visible = false
@@ -105,6 +105,8 @@ func _ready() -> void:
 		var g := Game.duty.goal
 		if g: p.x = g.x - cos(g.yaw) * 5.0; p.y = g.y - sin(g.yaw) * 5.0; p.h = g.h; p.yaw = g.yaw; p.car.place(p.x, p.y, p.h, p.yaw)
 		if stage == "fire": Game.classic.aim = Vector2(Game.duty.fires[0].x, Game.duty.fires[0].y)
+	if a.has("noland"): main.world.outskirts.clear()      # the world ends at the edge of the map
+	if a.has("air"): main.world.air_fixed = float(a.air)      # air=-5: degrees C
 	if stage == "people":        # a row of them: ids=1,2,3 pose=walk|run|stand|sit|aim.. strip (one person, eight phases) face=degrees
 		var ids := str(a.get("ids", "1,2,3,4,5,6,7,8")).split(",")
 		for i in (8 if a.has("strip") else ids.size()):
@@ -390,7 +392,7 @@ func _ready() -> void:
 	if a.has("eye"):             # eye=ahead,side,up,look up,angle of view: the camera, from the player
 		var e := str(a.eye).split_floats(",")
 		for o in _row: o.state = 0 if a.get("pose", "") in ["walk", "run"] else 3 if a.get("pose", "") == "sit" else 7 if a.get("pose", "") == "kneel" else o.state; o.burnt = float(a.get("burnt", "0")); o.ride = int(a.get("ride", "0")); o.aim = int(a.get("aim", "0")); o.move = int(a.get("move", "0")); o.strike = o.gait / TAU + 0.06 if o.move else 0.0; o.pace = 1.0 if a.get("pose", "") == "run" else 0.0; o.air = a.get("pose", "") == "air"
-		main.view.set_eye(World.to_godot(p.x + e[1], p.y + 3.0 - e[0], p.h + e[2]), false)
+		main.view.set_eye(World.to_godot(p.x + e[1], p.y + 3.0 - e[0], p.h + e[2]), main.world.air())
 		main.view.view.set_look(Game.world.night, Game.world.clock + 5.0, false)
 		p.x -= 400.0; main.view.view.update(Game.traffic, 1.0, null, [], _row); p.x += 400.0
 		main.camera.fov = e[4]; main.camera.projection = Camera3D.PROJECTION_PERSPECTIVE; main.camera.near = 0.05

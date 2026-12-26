@@ -126,6 +126,7 @@ Sorted, because the old list wasn't.
 - **Any town.** Yours too, built from OpenStreetMap. Results depend on how bored your local mappers were.
 - **Your address.** Type it in, start there. The commute is gone at last.
 - **Up to 4 × 4 kilometres of it.** On a PC. The streets load around you as you go, so there is no loading screen to rob you of the moment.
+- **The world does not end at the edge.** Hills, fields and suburbs go on behind it, with lights on at night. You can't go there. It's the countryside, you'd be back in ten minutes.
 - **Worlds are saved.** The lamp post you flattened on Tuesday is still flat on Friday.
 - **Real shops, real opening hours.** It's Germany. On Sundays you rob nobody.
 - **Churches.** Spires, onion domes, flying buttresses, stained glass that glows at night. The clocks are right twice a day.
@@ -155,6 +156,7 @@ Sorted, because the old list wasn't.
 - **Rain, fog, storm and snow.** Puddles collect, wheels leave ruts, boots leave prints.
 - **Day and night.** With neon, headlights, street lamps, and rush hours at the hours you'd expect.
 - **Seasons for the trees.** Blossom, autumn colours, sticks.
+- **People dress for it.** Coats, scarves and gloves in January, shorts in July. There is an actual temperature. The city now has better sense than half of its real residents.
 
 #### Getting around
 

@@ -62,6 +62,7 @@ var _tree_lights: MeshInstance3D
 var _rain: MeshInstance3D
 var _snow: MeshInstance3D
 var snow_tracks := SnowTracks.new()
+var outskirts: Outskirts             # the land beyond the edge
 var _mirror: MeshInstance3D          # what wet streets reflect (mirror.gdshader)
 
 static func to_godot(x: float, y: float, h: float) -> Vector3: return Vector3(x, h, -y)
@@ -179,6 +180,8 @@ func load_map(file: String, at := Vector2.ZERO) -> bool:
 	if plants == null: plants = Plants.new(mats); add_child(plants)
 	plants.build(objects.get("trees", []), map.take_shrubs(), map.take_planters())
 	plants.set_ranges(reach)
+	if outskirts == null: outskirts = Outskirts.new(mats, plants); add_child(outskirts)
+	outskirts.build(map, half)
 	_hang_wires(map.take_overhead())
 	if shops == null: shops = ShopSigns.new(mats); add_child(shops)
 	if fronts == null: fronts = Fronts.new(mats); add_child(fronts)
@@ -384,6 +387,7 @@ func _exit_tree() -> void: _settle()
 
 func clear() -> void:
 	_settle()
+	if outskirts: outskirts.clear()
 	for c in _tiles.get_children(): c.queue_free()
 	_boxes.clear(); _state.clear(); _nodes.clear(); _next = 0.0
 	if package: package.close()
@@ -471,6 +475,15 @@ func animate_to(h: float, dur := 2.5, shortest := false) -> void:
 	var d := fposmod(h - hour, 24.0)
 	if shortest and d > 12.0: d -= 24.0
 	if absf(d) > 1.0 / 120.0: _tween = { "from": hour, "d": d, "t": 0.0, "dur": dur }
+## Degrees C outside: the year and the day where the city lies, and the weather. People dress for it.
+var air_fixed := NAN                 # for tests and pictures
+func air() -> float:
+	if not is_nan(air_fixed): return air_fixed
+	var a := absf(lat)
+	var year := cos((doy - (201 if lat >= 0.0 else 18)) * TAU / 365.0)
+	var dull := clampf(maxf(weather.rain * 2.0, maxf(weather.fog, weather.snow * 2.0)), 0.0, 1.0)
+	var t := 27.5 - 0.0072 * a * a + 0.195 * a * year + (5.0 - 3.5 * dull) * cos((hour - 15.0) * TAU / 24.0) - 3.0 * weather.rain
+	return minf(t, 3.0 - 5.0 * maxf(weather.snow, weather.cover)) if weather.snow > 0.05 or weather.cover > 0.2 else t
 func preset_hour(name: String) -> float: return Daylight.preset_hour(name, lat, doy)
 ## Runs the clock forward to the next of dawn, day, dusk and night.
 func next_time() -> void:
@@ -512,6 +525,7 @@ func step(dt: float) -> void:
 	if _mirror.visible: (_mirror.material_override as ShaderMaterial).set_shader_parameter("strength", 1.0 if weather.wet > 0.05 else 0.7)
 	if shops: shops.night = 0.0 if semantic or below else night; shops.step(dt, focus)
 	works.visible = not semantic and not below
+	if outskirts: outskirts.visible = not semantic and not below; outskirts.step(Vector2(focus.x, -focus.z), env.fog_depth_end + 60.0)
 	if road_boards: road_boards.step(dt, focus)
 	if light: works.step(dt, night, Vector3(light.hemi_sky.r, light.hemi_sky.g, light.hemi_sky.b) * light.hemi_intensity * 0.3 + Vector3.ONE * light.sun_intensity * 0.22 + Vector3.ONE * 0.05)
 	if fronts and map: fronts.step(dt, map, _nodes, func(i: int) -> float: return _far_to(i, Vector2(focus.x, -focus.z)))
@@ -524,7 +538,7 @@ var _veiled := {}
 func veil(yes: bool) -> void:
 	if yes != _veiled.is_empty(): return
 	if yes:
-		for o: Node3D in [_tiles, plants, shops, fronts, herbs, works, road_boards]: if o: _veiled[o] = o.visible; o.visible = false
+		for o: Node3D in [_tiles, plants, shops, fronts, herbs, works, road_boards, outskirts]: if o: _veiled[o] = o.visible; o.visible = false
 	else:
 		for o: Node3D in _veiled: if is_instance_valid(o): o.visible = _veiled[o]
 		_veiled.clear()
@@ -534,6 +548,7 @@ func apply_lighting() -> void:
 	if key == _key: return
 	_key = key
 	if plants: plants.set_season(doy)
+	if outskirts: outskirts.set_season(doy)
 	light = Daylight.at(Daylight.sun_position(lat, hour, doy), w.rain, w.fog, w.snow, w.cover, grit)
 	var l := light
 	night = l.dark

@@ -838,6 +838,24 @@ calls it off. What follows (crime, engine, the player's car) is settled at the e
 - Not done: interiors, mosques, synagogues and temples (still plain houses), apses that the outline does not have. Worlds generated earlier keep their old churches until they are made again.
 - The three maps that ship with the game are baked anew, so Stuttgart also has the building sites, car parks and so on that came after its last bake.
 
+## Land beyond the edge
+
+- `scripts/world/outskirts.gd` (`World.outskirts`): a ring of 1.9 km around the map, four strips and four corners. The border is measured at load (height, water, streets that leave, how built-up the last 70 m are); a thread makes meshes and instances while the game starts. Nothing is stored in the map package, so every map has it, old ones too.
+- Next to the border the land has the height of the ground there, further out an evened-out one plus noise hills (`HILLS`). Streets run on for 760 m, water to the horizon. Suburbs in blocks of 60 m where the city was dense, otherwise fields and woods (`outskirts.gdshader`, `outskirts_things.gdshader`). Trees up to 150 m out are those of the town in their simple shape, the rest are blobs of 48 triangles.
+- At most 40 draw calls, frustum-culled per side, hidden when the border is behind the haze, below ground, in rooms and in the semantic view. No shadows. Whatever is closer than 34 m to the camera dissolves, so nothing out there hides the player.
+- **The border** (`PlayerBody.keep_in`, 4 m before the end) holds the player on foot, in vehicles, in the air and after a fall; a note says why, at most every 45 s. Without ground right at the edge one stays at one's height instead of falling 60 m.
+- Traffic still appears and leaves at the border, as before.
+- Pictures: `tests/shot.tscn` with `noland` leaves it out.
+
+## Clothes for the weather
+
+- `World.air()`: degrees C from latitude, day, hour, rain and snow. `AgentView::air` takes it, `AgentView::dress` decides per person, who feels up to 4 degrees more or less than that: hot from 23, mild from 15, cool, cold below 7.
+- The decision is kept per person (`felt`) while they are in sight and for a second after, so that nobody changes in view.
+- New looks without new meshes or textures: quilted jackets (seams in `person.gdshader`), gloves, tights, scarves, boots, winter colours. Flags in the third number of the texel `LOOKS + 8`.
+- The player keeps the colour of their jacket: a T-shirt from 24 degrees, gloves below 4, a scarf below 6, a hat below 2. Services have short sleeves in the heat.
+- `tests/people.tscn -- air=-8` and `tests/shot.tscn -- air=-8` fix the temperature.
+- Libraries without `set_air` (macOS until they are built again) dress people as before.
+
 ## Not verified: needs a real machine
 
 Everything so far ran in a container without a graphics card. In this order:

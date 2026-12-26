@@ -28,7 +28,7 @@ func _ready() -> void:
 	main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	main.set_process(false)
-	for t: String in ["live"] if only == "live" else ["packages", "textures", "daylight", "weather", "drive", "small", "bench", "start", "enter", "jobs", "combat", "medics", "bumps", "reel", "sandbox", "town", "sites", "police", "search", "duty", "beat", "stream", "finds", "tank", "heli", "water", "poles", "props", "bikes", "places", "trade", "rules", "rails", "news", "money", "extras", "streets", "power", "load", "below", "indoors", "tunnels", "santa", "race", "feats", "plants", "fire", "fronts", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "editor", "traffic", "input", "look", "choices", "signs", "works", "size", "ui", "film", "worlds", "sound", "maker", "boarding", "damage", "churches", "tracks"]:
+	for t: String in ["live"] if only == "live" else ["packages", "textures", "daylight", "weather", "drive", "small", "bench", "start", "enter", "jobs", "combat", "medics", "bumps", "reel", "sandbox", "town", "sites", "police", "search", "duty", "beat", "stream", "finds", "tank", "heli", "water", "poles", "props", "bikes", "places", "trade", "rules", "rails", "news", "money", "extras", "streets", "power", "load", "below", "indoors", "tunnels", "santa", "race", "feats", "plants", "fire", "fronts", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "editor", "traffic", "input", "look", "choices", "signs", "works", "size", "ui", "film", "worlds", "sound", "maker", "boarding", "damage", "churches", "tracks", "outskirts", "clothes"]:
 		if only and t not in only.split(",") and t != "start": continue
 		var t0 := Time.get_ticks_msec()
 		var f := failed
@@ -2419,6 +2419,54 @@ func t_tracks() -> void:
 	ok(T.on and T._list.any(func(q: Dictionary) -> bool: return q.kind == SnowTracks.CRATER), "a crater in the snow")
 	main.world.weather.cover = 0.0; run(0.1)
 	ok(not T.on, "and gone with it")
+## The border holds whoever comes along, and there is land behind it.
+func t_outskirts() -> void:
+	await fresh()
+	var p := Game.player
+	var O: Outskirts = main.world.outskirts
+	var lim: float = main.world.half - PlayerBody.BORDER
+	while not O.is_ready(): await get_tree().process_frame; main.world._process(0.0)
+	ok(O.get_child_count() > 8, "land beyond the edge", O.get_child_count())
+	var worst := 0.0
+	for side in 4: for k: float in [-0.7, -0.2, 0.3, 0.8]:
+		var q := O._at(side, k * main.world.half, -0.8)
+		var g: float = main.world.map.height(q.x, q.y, 0.0, 60.0)
+		worst = maxf(worst, absf(O.land_at(O._at(side, k * main.world.half, 0.0)).x - g))
+	ok(worst < 1.2, "it begins at the height of the ground", worst)
+	for side in 4:
+		var q := O._at(side, 0.0, -9.0); var out := O._at(side, 0.0, 1.0) - O._at(side, 0.0, 0.0)
+		p.stand(q.x, q.y, p.surface(q.x, q.y, 0.0, 60.0), out.angle())
+		var h0 := p.h
+		for i in 240: p.update(1.0 / 30.0, _towards(out), [] as Array[CarBody])
+		ok(maxf(absf(p.x), absf(p.y)) <= lim + 0.01 and p.h > h0 - 3.0, "on foot no further, side %d" % side, [p.x, p.y, p.h])
+	var c := Game.new_car("car", lim - 25.0, 0.0, p.surface(lim - 25.0, 0.0, 0.0, 60.0), 0.0, 0xffffff, -50)
+	p.enter(c); p.vx = 40.0; p.vy = 0.0
+	var gas := Intent.new(); gas.up = true
+	for i in 150: p.update(1.0 / 30.0, gas, [] as Array[CarBody])
+	ok(p.x <= lim + 0.01 and p.h > -5.0, "nor in a car", [p.x, p.h])
+	# Thrown over it.
+	p.stand(lim - 1.0, 40.0, p.surface(lim - 1.0, 40.0, 0.0, 60.0), 0.0)
+	var h1 := p.h
+	Game.tumble.start(Vector2(14.0, 0.0), Vector3(6.0, 0.0, 4.0), 1.0, 1.5)
+	var least := 1e4
+	for i in 240: main.advance(1.0 / 30.0, none); least = minf(least, p.h)
+	ok(not Game.tumble.active and p.x <= lim + 0.01 and least > h1 - 4.0, "nor flying", [p.x, least, h1])
+func _towards(d: Vector2) -> Intent:
+	var i := Intent.new(); i.move = d; i.run = true
+	return i
+## Warm at noon in July, cold in January, and never a thaw under snow.
+func t_clothes() -> void:
+	await fresh()
+	var w: World = main.world
+	var was := [w.doy, w.hour, w.lat, w.weather.cover]
+	w.lat = 48.8; w.weather.cover = 0.0; w.doy = 200; w.hour = 15.0
+	var july := w.air()
+	w.doy = 15; w.hour = 4.0
+	var january := w.air()
+	ok(july > 22.0 and july < 30.0 and january < 0.0 and january > -10.0, "a German year", [july, january])
+	w.doy = 200; w.weather.cover = 1.0
+	ok(w.air() <= 0.0, "snow means cold")
+	w.doy = was[0]; w.hour = was[1]; w.lat = was[2]; w.weather.cover = was[3]
 func t_traffic() -> void:
 	await fresh()
 	var worst := 0.0

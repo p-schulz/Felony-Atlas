@@ -10,6 +10,7 @@ func _ready() -> void:
 	var main: Node = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	await main.world.load_map(MapPackage.find("test-town"))
+	if a.has("air"): main.world.air_fixed = float(a.air)
 	main.start({ "seed": 7 }); main.menu.visible = false; main.set_process(false); main.hud.visible = false
 	main.advance(0.001, Intent.new())
 	main._ring.visible = false
@@ -23,6 +24,7 @@ func _ready() -> void:
 		if i >= 22: o.aim = i - 21
 		if a.has("limp"): o.go_limp(Vector3.ZERO, Vector3(randf_range(-4, 4), randf_range(-4, 4), 1.5), 1.0)
 		peds.append(o)
+	if a.has("air"): peds[3].id = -1; peds[3].shirt_hex = 0xff7a1a; peds[11].id = -9; peds[11].shirt_hex = 0x22345e; peds[12].id = -10; peds[12].shirt_hex = 0xe0561f      # the player, police, a medic
 	var none: Array[CarBody] = []
 	if a.has("reel"):
 		# One row per person: hit from the left, the front, behind; every column a moment later.
@@ -99,6 +101,10 @@ func _ready() -> void:
 	var v: OsmAgentView = main.view.view
 	v.set_rain(1.0 if a.has("rain") else 0.0)
 	v.set_cull(p.x, p.y, 60.0)
+	v.set_eye(World.to_godot(p.x, p.y - 11.0, p.h + 7.0), 11.0)
+	v.update(null, 1.0, CarSet.new(), none, peds)
+	# Once more: the first time the buffers were made.
+	await RenderingServer.frame_post_draw
 	v.update(null, 1.0, CarSet.new(), none, peds)
 	var at := World.to_godot(p.x, p.y + 0.4, p.h + 0.7)
 	main.camera.look_at_from_position(at + (Vector3(0, 9, 0.01) if a.has("top") else Vector3(0, 4.2, 6.4) if a.has("reel") or a.has("rise") or a.has("moves") else Vector3(0, 2.6, 4.4)), at, Vector3.FORWARD if a.has("top") else Vector3.UP)
