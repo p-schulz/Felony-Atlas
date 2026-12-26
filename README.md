@@ -281,6 +281,7 @@ Sorted, because the old list wasn't.
 - **Car radio.** Five stations, your own music, and a police band that gets more nervous the worse you behave.
 - **Comic words.** With an off switch.
 - **Blows with weight.** The clock stops for a blink when something lands, the controller shakes, an arc tells you who did it. Low on health, the world loses its colour. So would you.
+- **A sky.** Tilt the camera down and there is one. Clouds, stars, a moon with the right phase, sunsets nobody asked for. From above you still only see roofs.
 - **Ink outlines.** Every car, person and bin gets a black line. Pairs well with the comic words. There is a switch if you hate it.
 - **Facades with things on them.** Balconies, sills, shutters, awnings, air conditioners. Somebody left a chair out.
 - **Hydrants.** Drive over one and it does exactly what films promised. It also puts out your car, if you park well.

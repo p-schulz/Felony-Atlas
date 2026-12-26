@@ -871,6 +871,13 @@ calls it off. What follows (crime, engine, the player's car) is settled at the e
 - Low health: `drain` in `screen.gdshader`, a low-pass filter on the bus "World". Options > Comfort: WEIGHT OF BLOWS, RUMBLE.
 - Vigilante and ambulance: every job done adds 15 s to the next ones, at most 90 s.
 
+## Polish, stage 2: sky
+
+- `scripts/world/sky.gd` (`SkyDome`) and `shaders/sky.gdshader`: a ball round the camera, drawn only while the upper edge of the picture is above the horizon. From straight above it costs nothing. At the horizon it is exactly the fog colour, so the city still fades into it.
+- Clouds by day of the year, thicker in rain and snow. The moon has the phase of the day; it hangs lower than its light comes from, or nobody would see it.
+- Low sun: `Environment.fog_sun_scatter`, and shafts in `screen.gdshader` (18 samples, only while the sun is near the picture).
+- Options > Graphics: SKY. Shadows of the clouds are left out for now.
+
 ## Not verified: needs a real machine
 
 Everything so far ran in a container without a graphics card. In this order:

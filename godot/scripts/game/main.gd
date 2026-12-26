@@ -611,6 +611,7 @@ func _setting_changed(key: String) -> void:
 		"retro": world.retro = v; world.apply_lighting(); _apply_screen()
 		"glow": world.glow = v; world.apply_lighting(); _apply_screen()
 		"mirrors": world.mirrors = v; world._key = ""; world.apply_lighting()
+		"sky": world._key = ""; world.apply_lighting()
 		"contact": world.contact = v; world._key = ""; world.apply_lighting()
 		"style": world.grit = v == "gritty"; world.apply_lighting(); _apply_screen()
 		"minimap": hud._layout()
@@ -634,6 +635,16 @@ func _setting_changed(key: String) -> void:
 		"traffic_radius":
 			if Game.traffic and v == 0: Game.traffic.set_focus(0, 0, 0, 0); Game.traffic.reseed()
 			Bus.note.emit(tr("Traffic simulated %d m around you") % v if v else "Traffic simulated on the whole map")
+## Light shafts from a low sun, while it is in the picture or just outside.
+func _rays() -> void:
+	var s := world.sky
+	var k := 0.0
+	if s and s.visible and s.low_sun > 0.02 and world.glow and not world.retro and s.sun.dot(-camera.global_basis.z) > 0.3:
+		var at := camera.unproject_position(camera.global_position + s.sun * 1000.0) / get_viewport().get_visible_rect().size
+		k = s.low_sun * (1.0 - smoothstep(0.55, 1.1, at.distance_to(Vector2(0.5, 0.5))))
+		(screen.material as ShaderMaterial).set_shader_parameter("sun_at", at)
+	if k != _shine: _shine = k; (screen.material as ShaderMaterial).set_shader_parameter("rays", k)
+var _shine := 0.0
 func _casters() -> int: return (2 if Settings.get_value("traffic_shadows") else 1) if Settings.get_value("shadows") else 0
 var _drained := 0.0                # of colour, at low health
 func _apply_screen() -> void:
@@ -1121,6 +1132,7 @@ func follow_player(dt: float) -> void:
 	if hud.impact.low != _drained: _drained = hud.impact.low; _apply_screen()
 	var j := hud.comic.shake * cam_h / 40.0 if Settings.get_value("shake") else 0.0
 	if j > 0.0: camera.position += Vector3(sin(Time.get_ticks_msec() * 0.071), 0.0, cos(Time.get_ticks_msec() * 0.053)) * j
+	_rays()
 	world.focus = at
 	world.view_height = cam_h
 	# Traffic and people are drawn only around the view, with a margin for their shadows.

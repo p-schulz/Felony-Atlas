@@ -39,6 +39,7 @@ var contact := true                # corners and the feet of things are darker (
 var mirrors := true                # wet ground shows lamps, signs and fronts (Forward+)
 var grit := true                   # the style: gritty, or clean as before
 var semantic := false
+var sky: SkyDome
 var compat := RenderingServer.get_current_rendering_method() == "gl_compatibility"
 var focus := Vector3.ZERO          # what the camera looks at
 var view_height := 40.0
@@ -549,7 +550,8 @@ func apply_lighting() -> void:
 	_key = key
 	if plants: plants.set_season(doy)
 	if outskirts: outskirts.set_season(doy)
-	light = Daylight.at(Daylight.sun_position(lat, hour, doy), w.rain, w.fog, w.snow, w.cover, grit)
+	var high := Daylight.sun_position(lat, hour, doy)
+	light = Daylight.at(high, w.rain, w.fog, w.snow, w.cover, grit)
 	var l := light
 	night = l.dark
 	sun.light_color = l.sun_color.linear_to_srgb()
@@ -584,6 +586,9 @@ func apply_lighting() -> void:
 	env.fog_density = 1.0
 	if grit and amt < 0.25: env.fog_depth_begin = 45.0; env.fog_depth_end = minf(far, 520.0); env.fog_density = lerpf(0.75, 1.0, amt * 4.0)
 	env.background_color = Color.BLACK if semantic else l.fog.linear_to_srgb()
+	if sky == null: sky = SkyDome.new(); add_child(sky)
+	sky.off = semantic or below or under or not Settings.get_value("sky")
+	env.fog_sun_scatter = sky.light(l, w, high, doy, hour, l.fog) if not semantic and not below else 0.0
 	# The original multiplies by exposure / 0.6; the ACES curve here by 1.8.
 	env.tonemap_mode = Environment.TONE_MAPPER_LINEAR if semantic else Environment.TONE_MAPPER_ACES
 	if grit: l.exposure *= 1.0 - 0.32 * w.cover * (1.0 - night)
