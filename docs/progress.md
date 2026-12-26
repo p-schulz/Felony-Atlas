@@ -922,6 +922,19 @@ calls it off. What follows (crime, engine, the player's car) is settled at the e
 - **Pictures of buttons in texts** (`signs.gd`): after a change of the window's size the font still held a handle that the engine had
   freed (`FontFile.clear_cache`). Only its sizes are dropped now, those of outlined text included. The pictures were drawn all the same, but this is what stopped the CI build of 0.14.0 on `main`.
 
+## Sound space and the first start
+
+- **Acoustics** (`scripts/game/acoustics.gd`): buses Outside (vehicles, weather, phone) -> World -> Space -> Master. Reverb by place: tunnel, station, sewer,
+  small and large rooms. Indoors the street stays audible behind a low-pass filter; rooms lie 46 m under the map, so what is up there is moved down for the ear.
+  Under water everything goes dull, the radio too. Effects that do nothing are switched off.
+- **Passing cars:** the pitch shift was there before; it is twice as strong now, and the vehicle that rushes past closest and fastest gets the sound of its air (the recording `roll`).
+- **Chase music** (`chase_music.gd`): from two stars on, louder and brighter with each, held back when the police have lost sight. Silent while the car radio plays
+  music and in films. Until there are songs in `assets/radio/chase` it borrows those of Warehouse Radio.
+- **Switches:** Options > Sound: chase music, all effects, echo, muffled sound, passing cars.
+- **First start** (`StartMenu.ask_first`): language, brightness with three cars to judge it by, size of text with a sample, controls. Setting `setup`;
+  whoever has settings already is not asked. Leaving the page with Escape counts as an answer.
+- Measured at the mixer: the tail of a bang is 10 to 13 dB louder in tunnels and stations, the street 10 dB quieter through a wall. How it sounds, only ears can tell.
+
 ## Not verified: needs a real machine
 
 Everything so far ran in a container without a graphics card. In this order:

@@ -296,6 +296,8 @@ Sorted, because the old list wasn't.
 - **Pitches, fences, barriers.** Football, basketball, tennis, with nets one can see through and goals one can drive into. No referee.
 - **Cars from before airbags.** Angular saloons, estates with fake wood, a coupe with stripes. There are people in them now, with seats. They saw what you did.
 - **Car radio.** Five stations, your own music, and a police band that gets more nervous the worse you behave.
+- **Echo where there should be one.** Tunnels, stations, large rooms. Indoors the street gets dull, under water everything does. Under water you have other problems.
+- **Chase music.** Starts at two stars and gets louder with each. It is not a reward.
 - **Comic words.** With an off switch.
 - **Blows with weight.** The clock stops for a blink when something lands, the controller shakes, an arc tells you who did it. Low on health, the world loses its colour. So would you.
 - **A sky.** Tilt the camera down and there is one. Clouds, stars, a moon with the right phase, sunsets nobody asked for. From above you still only see roofs.
@@ -318,6 +320,7 @@ Sorted, because the old list wasn't.
 - **Keyboard, mouse, gamepad, touch.** The whole game, menus included. Gamepads on Android too, so your handheld may finally have a purpose.
 - **Change every key.** Keyboard, mouse, gamepad. The game will call the key by its new name and never mention the old one again.
 - **Graphics from toaster to space heater.** Four presets, resolution, draw distance, level of detail, frame limit, the usual suspects. Or let it benchmark your machine and pick for you. F3 shows whose fault the stutter is.
+- **Four questions before you start.** Language, brightness, text size, controls. Then it leaves you alone.
 - **Bigger text, bigger interface, no flashing lights, no shaking.** For eyes with opinions.
 - **15 cities in the box.** Amsterdam to Zurich. Built in seconds, no internet needed.
 - **English and German.** Es gibt keine Ausrede.
