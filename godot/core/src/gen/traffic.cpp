@@ -410,7 +410,7 @@ struct Builder {
 				std::vector<Move> moves;
 				bool has_s = false;
 				for (const Arm &B : arms) {
-					if (&B == &A || B.dep.empty()) continue;
+					if (&B == &A || B.dep.empty() || (in.j->merged && !in.j->reach[size_t(A.k) * in.j->ends.size() + size_t(B.k)])) continue;
 					const double delta = signed_angle({ -A.dir.x, -A.dir.y }, B.dir);
 					char kind = 'S';
 					if (real) { if (std::fabs(delta) > (155 * PI) / 180) continue; kind = delta > (40 * PI) / 180 ? 'L' : delta < (-40 * PI) / 180 ? 'R' : 'S'; }
@@ -891,9 +891,11 @@ struct Builder {
 			struct At { int k; const OnRoad *sp; };
 			std::vector<At> spots;
 			for (size_t k = 0; k < c.pts.size(); k++) if (net.road_info.has(c.pts[k].id)) if (const OnRoad *sp = road_spot(c.pts[k].id)) spots.push_back({ int(k), sp });
-			if (spots.empty()) continue;
+			if (spots.empty() && !o.merged_junctions) continue;
 			auto endpoint = [&](const Pt &q) -> Att * { auto it = path_node.find(q.id); return it == path_node.end() ? nullptr : attach(it->second.ch, it->second.s); };
 			Att *first = endpoint(c.pts.front()), *last = endpoint(c.pts.back()), *prev = nullptr;
+			// All of it within a junction: across, when there is a gap.
+			if (spots.empty()) { if (first && last) link(first, last); continue; }
 			for (size_t i = 0; i < spots.size(); i++) {
 				if (no_peds(spots[i].sp->e->prof.cls)) continue;
 				const int cw = crosswalk(*spots[i].sp->e, spots[i].sp->s, kind_of(&c.way->tags), c.width, c.pts[spots[i].k].id);

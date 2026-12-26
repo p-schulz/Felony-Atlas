@@ -137,6 +137,7 @@ Sorted, because the old list wasn't.
 #### The city
 
 - **Any town.** Yours too, built from OpenStreetMap. Results depend on how bored your local mappers were.
+- **Junctions.** Mappers draw a big crossing as four small ones. The generator now notices that it is one crossing. The drivers still don't.
 - **Your address.** Type it in, start there. The commute is gone at last.
 - **Up to 4 × 4 kilometres of it.** On a PC. The streets load around you as you go, so there is no loading screen to rob you of the moment.
 - **The world does not end at the edge.** Hills, fields and suburbs go on behind it, with lights on at night. You can't go there. It's the countryside, you'd be back in ten minutes.

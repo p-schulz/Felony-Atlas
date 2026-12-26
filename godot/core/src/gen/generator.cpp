@@ -20,7 +20,6 @@ constexpr double CONTROL_RANGE = 40;            // stop and signal nodes this cl
 double rank_lift(const Profile &p) { return road_rank(p.cls) * 0.0005; }
 double track_w(const Cyc &q) { return q.on && !q.lane ? q.width : 0; }
 double lane_w(const Cyc &q) { return q.on && q.lane ? q.width : 0; }
-Extent2 zone_widths(const Profile &p) { return { (p.left.has ? p.left.width : 0) + track_w(p.cycL), (p.right.has ? p.right.width : 0) + track_w(p.cycR) }; }
 bool lifted(const Pt &q) { return q.lift > 0.3 || is_deck(q); }
 template <class F>
 bool some(const Pts &P, F f) { for (const Pt &q : P) if (f(q)) return true; return false; }
@@ -29,7 +28,7 @@ std::vector<double> neg(const std::vector<double> &v) { std::vector<double> o; f
 
 // Median split for acute corners: along the leaving polyline PA, the boundary on one side
 // (+1 left, -1 right) is limited to its share of the distance to PB's centreline.
-Squeeze squeeze_profile(const Pts &PA, const Pts &PB, int side, double wA, double wB, double swA, double swB) {
+Squeeze squeeze_profile(const Pts &PA, const Pts &PB, int side, double wA, double wB, double swA, double swB, bool apart = false) {
 	const Cum cum = cumulative(PA);
 	const double LA = cum.back();
 	Squeeze q{ false, {}, {}, INF, INF };
@@ -39,7 +38,7 @@ Squeeze squeeze_profile(const Pts &PA, const Pts &PB, int side, double wA, doubl
 		const Pt &a = PA[p.seg], &b = PA[p.seg + 1];
 		const V2 t = norm(b.x - a.x, b.y - a.y), n{ -t.y * side, t.x * side };
 		double d = INF;
-		if (sl == 0) d = 0;
+		if (sl == 0 && !apart) d = 0;
 		else for (size_t k = 0; k + 1 < PB.size(); k++) {
 			const Pt &c = PB[k], &e = PB[k + 1];
 			const double ex = e.x - c.x, ey = e.y - c.y, den = n.x * ey - n.y * ex;
@@ -152,6 +151,9 @@ HeightFn top_surface(const Net &net, const Ground &ground, double hc) {
 	};
 }
 
+} // namespace
+Extent2 zone_widths(const Profile &p) { return { (p.left.has ? p.left.width : 0) + track_w(p.cycL), (p.right.has ? p.right.width : 0) + track_w(p.cycR) }; }
+namespace {
 struct Main {
 	Gen &g;
 	Net &net = g.net;
@@ -235,6 +237,8 @@ struct Main {
 		return norm(q.x - J.x, q.y - J.y);
 	}
 	void solve(Graph &gr, bool is_path) {
+		std::vector<const Edge *> inner;
+		for (const Edge &e : gr.edges) if (e.inner) inner.push_back(&e);
 		for (auto &[id, j] : gr.junctions) {
 			const size_t n = j.ends.size();
 			if (n < 2 || (is_path && net.road_info.has(id))) continue;
@@ -252,17 +256,26 @@ struct Main {
 				d.r = is_path ? jmin(1.0, p.width * 0.4) : p.curb_radius;
 				d.swL = is_path ? 0 : end.at_start ? z.l : z.r; d.swR = is_path ? 0 : end.at_start ? z.r : z.l;
 				d.max_trim = jmin(MAX_TRIM, e.L * (e.a == e.b ? 0.45 : other_j ? 0.48 : 0.9));
-				d.min_trim = 0;
+				d.min_trim = 0; d.len = e.L;
+				d.at = { (end.at_start ? e.pts.front() : e.pts.back()).x, (end.at_start ? e.pts.front() : e.pts.back()).y };
 				desc.push_back(d);
 			}
 			if (n == 2) {
 				const double dw = jmax(std::fabs(desc[0].hwL - desc[1].hwR), std::fabs(desc[0].hwR - desc[1].hwL));
 				desc[0].min_trim = desc[1].min_trim = jmin(jmin(0.3 + dw * 2, desc[0].max_trim), desc[1].max_trim);
 			} else for (EndDesc &d : desc) d.min_trim = jmin(0.5, d.max_trim);
+			// A street that went into the junction needs its width there, such as a gap in a median.
+			if (j.merged) for (EndDesc &d : desc) for (const Edge *e : inner) for (bool start : { true, false }) {
+				const Pt &q = start ? e->pts.front() : e->pts.back();
+				if (jhypot(q.x - d.at.x, q.y - d.at.y) > 0.5) continue;
+				const V2 u = dir_at(*e, start, 6);
+				d.min_trim = jmax(d.min_trim, jmin(d.max_trim, e->prof.width / 2 / jmax(0.5, std::fabs(u.x * d.dir.y - u.y * d.dir.x)) + 1));
+			}
 			// Second pass: re-aim each end at the point where it will actually be cut.
-			const Solution s0 = solve_junction(j.x, j.y, desc);
+			auto solved = [&] { return j.merged ? solve_merged(j.x, j.y, desc) : solve_junction(j.x, j.y, desc); };
+			const Solution s0 = solved();
 			for (size_t i = 0; i < n; i++) desc[i].dir = dir_at(*j.ends[i].edge, j.ends[i].at_start, jmax(3, s0.trims[i]));
-			j.sol = solve_junction(j.x, j.y, desc);
+			j.sol = solved();
 			j.desc = desc;
 			j.solved = true;
 			for (size_t i = 0; i < n; i++) { End &x = j.ends[i]; x.trim = j.sol.trims[i]; x.contL = x.contR = false; x.dir = desc[i].dir; x.solved = true; }
@@ -276,12 +289,12 @@ struct Main {
 				auto leaving = [](const End &x) { Pts p = x.edge->pts; if (!x.at_start) std::reverse(p.begin(), p.end()); return p; };
 				const EndDesc &di = desc[c.i], &dj = desc[c.j];
 				const Pts A = leaving(ei), B = leaving(ej);
-				Squeeze qi = squeeze_profile(A, B, 1, di.hwL, dj.hwR, di.swL, dj.swR), qj = squeeze_profile(B, A, -1, dj.hwR, di.hwL, dj.swR, di.swL);
+				Squeeze qi = squeeze_profile(A, B, 1, di.hwL, dj.hwR, di.swL, dj.swR, j.merged), qj = squeeze_profile(B, A, -1, dj.hwR, di.hwL, dj.swR, di.swL, j.merged);
 				qi.from_start = ei.at_start; qj.from_start = ej.at_start;
 				(ei.at_start ? ei.edge->squeezeL : ei.edge->squeezeR).push_back(std::move(qi));
 				(ej.at_start ? ej.edge->squeezeR : ej.edge->squeezeL).push_back(std::move(qj));
 				if (o.turn_lanes && !is_path && !ei.edge->prof.tunnel && !ej.edge->prof.tunnel) forks.push_back({ ei, ej });
-				if (!o.turn_lanes || is_path || n < 3 || ei.edge->prof.tunnel || ej.edge->prof.tunnel) continue;
+				if (!o.turn_lanes || is_path || n < 3 || j.merged || ei.edge->prof.tunnel || ej.edge->prof.tunnel) continue;
 				// Which one is the turning lane, and does the street go on straight across from it?
 				for (int narrow : { c.j, c.i }) {
 					const bool right = narrow == c.j;                // Y lies on its right, seen leaving
@@ -705,6 +718,15 @@ struct Main {
 			if (!c.arc.empty()) c.arc = trim_arc(j, c.arc, ci.L, ei.dir, cj.R, ej.dir);
 			if (!c.outer.empty()) c.outer = trim_arc(j, c.outer, pt(ci.L.x + ci.nL.x * c.wa, ci.L.y + ci.nL.y * c.wa), ei.dir, pt(cj.R.x - cj.nL.x * c.wb, cj.R.y - cj.nL.y * c.wb), ej.dir);
 		}
+		for (Corner &c : corners) {
+			const End &ei = j.ends[c.i], &ej = j.ends[c.j];
+			if (!c.curve || !ei.cap.on || !ej.cap.on) continue;
+			const Pt &a = ei.cap.L, &b = ej.cap.R;
+			const V2 d = norm(ei.dir.x + ej.dir.x, ei.dir.y + ej.dir.y);
+			c.arc.clear();
+			if (c.nose) { const double r = jmin(1.5, dist(a, b) / 2); for (int i = 1; i < 8; i++) { const double t = i / 8.0, w = 4 * r * t * (1 - t); c.arc.push_back(pt(a.x + (b.x - a.x) * t - d.x * w, a.y + (b.y - a.y) * t - d.y * w)); } }
+			else if (dist(a, b) > 1) { c.arc = bezier(a, { -ei.dir.x, -ei.dir.y }, b, ej.dir); c.arc.erase(c.arc.begin()); c.arc.pop_back(); }
+		}
 		// Corner arcs take their heights from the two adjacent caps (sloped junctions).
 		for (Corner &c : corners) {
 			const Cap &ci = j.ends[c.i].cap, &cj = j.ends[c.j].cap;
@@ -783,7 +805,15 @@ struct Main {
 				while (a1 - a0 > PI) a1 -= 2 * PI;
 				while (a0 - a1 > PI) a1 += 2 * PI;
 				Pts curb, outer, cT, oT;
-				for (int k = 0; k <= K; k++) {
+				if (j.merged && !c.arc.empty()) {
+					curb = between(ci.L, c.arc, cj.R);
+					const Frames fr = frames(curb);
+					const Cum cum = cumulative(curb);
+					std::vector<double> w;
+					for (double s : cum) w.push_back(-(c.wa + (c.wb - c.wa) * s / jmax(cum.back(), 1e-6)));
+					outer = offset_pts(curb, fr, w);
+					for (size_t k = 0; k < curb.size(); k++) { outer[k].h = curb[k].h; cT.push_back(up(curb[k], hc)); oT.push_back(up(outer[k], hc)); }
+				} else for (int k = 0; k <= K; k++) {
 					const double t = double(k) / K, a = a0 + (a1 - a0) * t, w = c.wa + (c.wb - c.wa) * t;
 					const Pt q = pt(ci.L.x + (cj.R.x - ci.L.x) * t, ci.L.y + (cj.R.y - ci.L.y) * t, ci.L.h + (cj.R.h - ci.L.h) * t);
 					curb.push_back(q); outer.push_back(pt(q.x + fd::cos(a) * w, q.y + fd::sin(a) * w, q.h));
@@ -1000,7 +1030,7 @@ struct Main {
 		}
 		for (const Crossing &c : net.crossings) if (c.style == "zebra") for (const Pt &q : c.pts) zebra.insert(q.id);
 		for (const CrossingNode &c : net.crossing_nodes) if (c.style == "zebra") zebra.insert(c.id);
-		for (Edge &e : road.edges) { if (stopped()) return true; ms.under = e.prof.tunnel; road_edge(e); }
+		for (Edge &e : road.edges) { if (stopped()) return true; if (e.inner) continue; ms.under = e.prof.tunnel; road_edge(e); }
 		ms.under = false;
 		for (const Fork &k : forks) fork_tip(k);
 		for (auto &[id, j] : road.junctions) { ms.under = roofed(j); road_junction(j); }

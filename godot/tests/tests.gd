@@ -138,7 +138,7 @@ func t_drive() -> void: await _replay("res://tests/player-test-town.json")
 func t_small() -> void:
 	var raw := FileAccess.get_file_as_bytes(ProjectSettings.globalize_path("res://").path_join("../web/osm-files/map.osm.gz")).decompress_dynamic(-1, FileAccess.COMPRESSION_GZIP)
 	var gen: RefCounted = ClassDB.instantiate("OsmGenerator")
-	var place := { "lat": 48.778625000000005, "lon": 9.17824, "half": 500, "country": "de", "name": "stuttgart-straight", "title": "Stuttgart", "smooth": 0.0, "more_stairs": 0, "earthworks": 0, "ridged_roofs": 0, "road_tunnels": 0, "joined_buildings": 0, "curbstones": 0, "adverts": 0, "hydrants": 0, "street_objects": 0, "scenery": 0, "works": 0, "road_boards": 0, "guard_rails": 0, "turn_lanes": 0, "highways": 0, "churches": 0, "subways": 0 }
+	var place := { "lat": 48.778625000000005, "lon": 9.17824, "half": 500, "country": "de", "name": "stuttgart-straight", "title": "Stuttgart", "smooth": 0.0, "merged_junctions": 0, "more_stairs": 0, "earthworks": 0, "ridged_roofs": 0, "road_tunnels": 0, "joined_buildings": 0, "curbstones": 0, "adverts": 0, "hydrants": 0, "street_objects": 0, "scenery": 0, "works": 0, "road_boards": 0, "guard_rails": 0, "turn_lanes": 0, "highways": 0, "churches": 0, "subways": 0 }
 	gen.begin(place, raw, {})
 	while gen.step(): pass
 	var path := MapMaker.DIR + "stuttgart-straight.fmap"
@@ -163,6 +163,22 @@ func t_small() -> void:
 	ok(side[0] > 3.0 and side[1] > side[2] and side[2] > side[3] and side[3] > 0.5 and side[5] < 0.1, "a slope beside the ramp", side)
 	ok(absf(m.height(-190.0, -256.0, 50.0, 1.0) - 8.0) < 0.4, "the roof is clear of the wire", m.height(-190.0, -256.0, 50.0, 1.0))
 	DirAccess.remove_absolute(path)
+	# Two streets with two carriageways each: four nodes on the map, one crossing in the game.
+	var cross: Array = [[-90, -6, {}], [-6, -6, {}], [6, -6, {}], [90, -6, {}], [-90, 6, {}], [-6, 6, {}], [6, 6, {}], [90, 6, {}], [-6, -90, {}], [6, -90, {}], [-6, 90, {}], [6, 90, {}]]
+	var el: Array = []
+	for i in cross.size(): el.append({ "type": "node", "id": i + 1, "lat": 48.137 + cross[i][1] * 8.99337e-6, "lon": 11.575 + cross[i][0] * 1.343588e-5 })
+	var ways := [[1, 2, 3, 4], [8, 7, 6, 5], [11, 6, 2, 9], [10, 3, 7, 12]]
+	for i in 4: el.append({ "type": "way", "id": 100 + i, "nodes": ways[i], "tags": { "highway": "secondary", "oneway": "yes", "lanes": "2", "name": "Test" } })
+	var turns := func(merged: int) -> Array:
+		var gg: RefCounted = ClassDB.instantiate("OsmGenerator")
+		gg.begin({ "lat": 48.137, "lon": 11.575, "half": 150, "country": "de", "name": "cross", "title": "Cross", "merged_junctions": merged }, JSON.stringify({ "elements": el }).to_utf8_buffer(), {})
+		while gg.step(): pass
+		var paths: Array = JSON.parse_string((gg.take().files["traffic.json"] as PackedByteArray).get_string_from_utf8()).paths
+		var at := {}; var stuck := 0
+		for q: Dictionary in paths: if q.kind != "lane": at[int(q.junction)] = 1; stuck += int((q.next as Array).is_empty())
+		return [at.size(), stuck]
+	var one: Array = turns.call(1); var four: Array = turns.call(0)
+	ok(one[0] == 1 and four[0] == 4 and one[1] == 0, "four nodes make one crossing", [one, four])
 	# Waking up in front of a hospital, not in the wall beside the phone.
 	await main.world.load_map("res://maps/stuttgart-small.fmap")
 	main.start({ "seed": 5 }); main.menu.visible = false
