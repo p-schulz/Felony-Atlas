@@ -259,7 +259,7 @@ Sorted, because the old list wasn't.
 
 - **Hidden packages, stunt ramps, rampages.** 20, some, and 5 per city. You know the drill. It's 2001 somewhere.
 - **A task of the day.** The same one for everybody. Days in a row pay more. Yes, we know how that works.
-- **Achievements.** 52 of them. Each one unlocks a cheat, so crime does pay, eventually. [The list](docs/achievements.md), if you like spoilers.
+- **Achievements.** 55 of them. Each one unlocks a cheat, so crime does pay, eventually. [The list](docs/achievements.md), if you like spoilers.
 - **Cheats.** 52 as well. Never wanted, super punch, a fire engine out of nowhere.
 - **An opening film for every new world.** Your town from above, one of its streets, a ringing phone, you. Shot on location, because it is your town. Any key skips it, we know you.
 - **Photo mode and replay.** The last twelve seconds, from the angle where it looked intended.
@@ -269,6 +269,7 @@ Sorted, because the old list wasn't.
 - **Two pedestrians in a hundred are Santa.** While the Christmas switch is on. Hit one, by whatever means, and you get his magic.
 - **A sleigh with four reindeer.** Caps Lock on foot, or the Sleigh button. It flies.
 - **A present cannon.** Endless. Gift-wrapped. It explodes.
+- **The costume comes with a job.** Work button in the sleigh. Presents go down chimneys, parcels go to doors, by cannon or by hand. What lands on target is a gift. What misses is still an explosive.
 - **Nothing hurts you or the sleigh** until Christmas is switched off. The police can still arrest you. They have no sense of occasion.
 
 #### Looks, sound and settings
@@ -323,6 +324,7 @@ the phone stops ringing. This is considered realistic.
 | City map | M | Map |
 | Work: taxi, ambulance, police, fire | Caps Lock | Work |
 | Call the sleigh, on foot | Caps Lock | Sleigh |
+| Deliver presents, in the sleigh | Caps Lock | Presents |
 | Radio, horn | I, H | Radio, Horn |
 | Menu | Escape | Menu |
 

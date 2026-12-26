@@ -245,7 +245,7 @@ These were open. They are defaults, not verdicts; change them if you disagree.
 
 ## Achievements and cheats
 
-- 52 achievements, each unlocks a cheat: the whole list is in [achievements.md](achievements.md). `scripts/game/feats.gd` holds both tables, the counts and the switches; the game calls
+- 55 achievements, each unlocks a cheat: the whole list is in [achievements.md](achievements.md). `scripts/game/feats.gd` holds both tables, the counts and the switches; the game calls
   `Game.feats.note(id)` where something happens and asks `Game.feats.on(cheat)` where it matters. Kept in `user://achievements.cfg`, for all worlds together.
 - The card that slides in (`scripts/ui/toast.gd`) waits its turn and does not cover "Job done" or "Wasted". Menu pages ACHIEVEMENTS and CHEATS; what is still locked says how to get it.
 - Super punch goes past the usual limit of a blow (`Feats.launch`): 68 m down a free street in the test, against 3 m.
@@ -362,6 +362,13 @@ The plan with the reasons is in [mechanics-plan.md](mechanics-plan.md); all of i
 - The sleigh is a "heli" with `service` 9: same flight, own model (`sleigh_model.gd`), bells for a rotor. Called with the work button on foot. No room beside
   the player: it appears in the air with them in it. Left in the air it flies home.
 - The present cannon is endless, throws in an arc onto what is aimed at and works from the sleigh. The "all weapons" cheat leaves it out.
+- **The costume:** `AgentView::costume` dresses the player like the Santas (`set_costume`, `Magic.update`), on foot and in vehicles, not on duty with the police.
+  Libraries from before leave them in the jacket; everything else works.
+- **The Christmas round** (`scripts/game/gifts.gd`, a job of the kind "gifts"): the work button in the sleigh. Six deliveries, two more every round, at most twelve.
+  `Gifts.house` looks from a lane sideways for a wall with something at least 3 m high behind it: the roof is a chimney, the last free metre before the wall a door.
+  A present that comes down within 6 m (door: 4 m) is delivered and does not explode; hovering over the roof or standing on the doorstep counts, too. One clock,
+  every delivery adds to it. Without a pointer the cannon aims at the address when it is in range. Rounds in a row are kept as `Duty.best.gifts`.
+- The cheat "Twelve months of Christmas" makes `Magic.on()` true without Christmas mode.
 
 ## Mission editor and Rosa's lessons
 

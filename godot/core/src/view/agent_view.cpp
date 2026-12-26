@@ -513,7 +513,7 @@ void AgentView::dress(const Person &p, const V3 *at, const V3 *sole, const V3 &f
 	auto some = [](uint32_t v, int from, int n) { return int((v >> from) % uint32_t(n)); };
 	auto part = [](uint32_t v, int from) { return ((v >> from) & 31) / 31.0; };
 	// The player always wears their own jacket, officers uniform and cap.
-	const bool you = p.id == -1, uniform = p.id < 0 && p.shirt_hex == 0x22345e, claus = santa(p), fireman = p.id < 0 && p.shirt_hex == 0x2a2c33, medical = p.id < 0 && p.shirt_hex == 0xe0561f;
+	const bool you = p.id == -1, uniform = p.id < 0 && p.shirt_hex == 0x22345e, claus = santa(p) || (you && costume), fireman = p.id < 0 && p.shirt_hex == 0x2a2c33, medical = p.id < 0 && p.shirt_hex == 0xe0561f;
 	const Outfit *out = uniform ? &police : fireman ? &fire : medical ? &medic : nullptr;
 	const bool she = woman(p);
 	const double age = you || out ? 0.2 : part(h3, 3);       // over 0.8: grey
@@ -535,19 +535,19 @@ void AgentView::dress(const Person &p, const V3 *at, const V3 *sole, const V3 &f
 	const bool puffer = cold && top == 5 && !you && !out, gloves = !claus && feels < 4 && (you || out || some(h2, 11, 4)), scarf = !out && !claus && feels < 6 && (you || some(h3, 12, 5) < 3) && p.ride != 1;
 	const bool light = !claus && !fireman && (top == 0 || top == 4 || top == 1);
 	const bool skirt = she && p.id >= 0 && !p.ride && some(h, 11, 12) % (cold ? 6 : 3) < (hot ? 2 : 1), tights = skirt && feels < 13, coat = (top == 6 && !claus && !fireman) || claus, shorts = !skirt && light && p.id >= 0 && feels > 17 && some(h2, 5, 5) < (hot ? 3 : 1);
-	const int legs = you ? 0 : out ? 3 : claus ? 1 : some(h, 8, 4);
+	const int legs = claus ? 1 : you ? 0 : out ? 3 : some(h, 8, 4);
 	const double sleeve = light && (you || out || hot || ((top != 1 || some(h2, 9, 2)) && (top == 1 || some(h2, 12, 4) > 0))) ? (top == 1 ? 0.30 : she ? 0.13 : 0.19) : 0.545;
 	Rgb shirt = hex(claus ? 0xb3141a : out ? out->top : p.shirt_hex >= 0 ? uint32_t(p.shirt_hex) : top == 6 || puffer ? pick(COATS, p.shirt + some(h2, 22, 3) * 4) : pick(SHIRTS, p.shirt)), trousers = hex(claus ? 0xb3141a : out ? out->legs : you ? 0x2c3a55 : pick(TROUSERS, some(h2, 2, 10)));
-	const Rgb skin = hex(you ? 0xd9a684 : pick(SKIN, some(h3, 9, 10))), shoe = hex(you ? 0xe4e2dc : out || claus ? 0x141416 : pick(SHOES, cold ? 1 + some(h2, 15, 8) % 4 : some(h2, 15, 8)));
+	const Rgb skin = hex(you ? 0xd9a684 : pick(SKIN, some(h3, 9, 10))), shoe = hex(claus ? 0x141416 : you ? 0xe4e2dc : out ? 0x141416 : pick(SHOES, cold ? 1 + some(h2, 15, 8) % 4 : some(h2, 15, 8)));
 	const int tone = some(h3, 9, 10);
-	Rgb hair = hex(you ? 0x3d2817 : grey ? pick(GREY, some(h2, 18, 4)) : some(h2, 21, 24) == 0 ? pick(ODD, some(h2, 27, 3)) : tone == 2 || tone >= 6 ? pick(HAIR, some(h2, 18, 2) * 6) : pick(HAIR, some(h2, 18, 10)));
+	Rgb hair = hex(you && !claus ? 0x3d2817 : grey ? pick(GREY, some(h2, 18, 4)) : some(h2, 21, 24) == 0 ? pick(ODD, some(h2, 27, 3)) : tone == 2 || tone >= 6 ? pick(HAIR, some(h2, 18, 2) * 6) : pick(HAIR, some(h2, 18, 10)));
 	// Faces: 0-7 men, 8-15 women; the old ones are 2, 4 and 12, 15 (tools/paint-people.py).
 	static const int YOUNG[2][6] = { { 0, 1, 3, 5, 6, 7 }, { 8, 9, 10, 11, 13, 14 } }, OLD[2][2] = { { 2, 4 }, { 12, 15 } };
-	const int face = you ? 5 : claus ? 4 : age > 0.7 ? OLD[she][some(h3, 20, 2)] : YOUNG[she][some(h3, 20, 6)];
+	const int face = claus ? 4 : you ? 5 : age > 0.7 ? OLD[she][some(h3, 20, 2)] : YOUNG[she][some(h3, 20, 6)];
 	// Hair: 0 short, 1 parted, 2 long, 3 bob, 4 bun, 5 pony tail, 6 curls, -1 none.
 	static const int MEN[] = { 0, 0, 1, 1, 6, -1, 0, 1 }, WOMEN[] = { 2, 2, 3, 4, 5, 5, 6, 3 };
 	int cut = you ? 0 : she ? WOMEN[some(h3, 24, 8)] : MEN[some(h3, 24, 8)];
-	const bool beard = !she && !you && !uniform && (claus || some(h3, 27, 4) == 0);
+	const bool beard = !she && !uniform && (claus || (!you && some(h3, 27, 4) == 0));
 	// 0 none, 1 beanie, 2 cap, 3 hat, 4 peaked, 5 helmet
 	int cap = fireman ? 0 : uniform ? 4 : out || claus ? 0 : you ? (feels < 2 ? 1 : 0) : cold ? (some(h2, 24, 5) < 3 ? 1 : 0) : hot ? (some(h2, 24, 5) == 0 ? 2 : 0) : some(h2, 24, 16) == 0 ? 1 : some(h2, 24, 16) == 1 || some(h2, 24, 16) == 2 ? 2 : grey && !she && some(h2, 24, 4) == 3 ? 3 : 0;
 	if (p.ride == 1 && !you) cap = 5;
