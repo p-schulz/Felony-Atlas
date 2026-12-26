@@ -133,6 +133,16 @@ const PEOPLE = {
     lines: line('M99 136 Q102 146 97 154 M157 136 Q154 146 160 154', 2.2),
     front: fill('M82 92 C82 72 94 66 128 66 C162 66 174 72 175 92 C166 80 150 76 128 76 C106 76 92 80 82 92 Z', '#4a3628') + fill('M84 70 C80 26 100 16 128 18 C158 16 178 28 173 70 Z', '#33343c') + fill('M84 58 H174 V72 H84 Z', '#8c6a2c') + fill('M58 74 C86 62 170 62 200 74 C196 86 164 80 128 80 C92 80 62 86 58 74 Z', '#26272e'),
   }) },
+  // The head elf: a green cap with a bell, ears, no patience.
+  elf: { bg: ['#d9483a', '#5c1512'], art: person({
+    head: [44, 34, 11, 170], skin: ['#efc4a0', '#c48c6a', '#8c5a44'], hair: '#b5562a', nose: 7,
+    behind: fill('M88 100 L40 74 Q46 116 90 128 Z', '#efc4a0') + fill('M168 100 L216 74 Q210 116 166 128 Z', '#c48c6a'),
+    clothes: fill(chest(82), '#2f8f4a') + fill('M158 206 L196 222 L210 262 L136 262 Z', '#1c5c30', 0) + fill('M80 206 L104 194 L116 214 L128 200 L140 214 L152 194 L176 206 L164 232 L146 218 L128 238 L110 218 L92 232 Z', '#f2ead8') + '<circle cx="128" cy="248" r="6" fill="#e6b93a" stroke="#15110f" stroke-width="3"/>',
+    eyes: { open: 6, iris: '#3f7a4a' }, brow: { c: '#9c4520', w: 8, d: [6, -5, -2] },
+    mouth: line('M112 152 Q128 147 146 152', 4) + line('M120 160 Q128 163 137 160', 2.2),
+    lines: line('M100 134 Q102 144 98 150 M156 134 Q154 144 159 150', 2.2) + line('M124 84 l3 8 M133 84 l-2 8', 2.6),
+    front: fill('M82 86 C78 40 104 12 150 18 C190 22 214 48 220 92 C204 70 192 64 176 66 L174 86 Z', '#2f8f4a') + fill('M150 18 C190 22 214 48 220 92 C204 70 192 64 176 66 L174 86 L156 86 C164 60 160 36 150 18 Z', '#1c5c30', 0) + fill('M76 72 C100 60 156 60 180 72 L178 94 C156 82 100 82 78 94 Z', '#f2ead8') + '<circle cx="220" cy="98" r="10" fill="#e6b93a" stroke="#15110f" stroke-width="4"/>',
+  }) },
   // The buyer: silver hair, tinted glasses, a list.
   buyer: { bg: ['#4fb0a8', '#123f3c'], art: person({
     head: [46, 40, 18, 174], skin: ['#c98f6c', '#9c6546', '#744630'], hair: '#d8d5cf', nose: 6,

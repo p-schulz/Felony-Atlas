@@ -29,6 +29,7 @@ const STORIES := {
 	"heist": [60, "BANK ROBBED", "{where}: vault empty, coffee machine untouched."],
 	"van": [32, "Armoured van opened", "The company calls it armoured in the wider sense."],
 	"service": [10, "Unknown helper on duty", "Took patients, fares and fires. Left no name."],
+	"gifts": [14, "{n} presents delivered", "Nobody ordered them. Several chimneys are blocked."],
 	"package": [4, "{n} parcels found in odd places", "The courier says they were delivered."] }
 const QUIET := [["Nothing happened", "The editors cannot explain it either."], ["Pigeon count finished", "There are many."], ["Construction site turns ten", "The mayor cut the ribbon again."], ["Bus on time", "Passengers were not prepared."], ["Survey: people like parks", "Dogs agree."], ["Phone booth to stay", "Someone keeps calling it."]]
 const FILL := ["Lost: grey cat. Answers to nothing.", "The city will plant trees where the lamp posts were.", "Parking fees rise. Parking does not.", "Reader's letter: in my day the trams derailed properly.", "Chess club looks for someone who can lose.", "The fire brigade asks to keep hydrants free. And upright.", "Weather: some.", "For sale: getaway car, one owner, several drivers.", "Pigeons on the square: experts advise against bread.", "Speed cameras earn more than the opera."]

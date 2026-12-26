@@ -181,7 +181,7 @@ func _ready() -> void:
 						p.climbs = 0.0
 				if p.climbs > 0.0: break
 		print("climb ", p.climbs, " from ", p.h)
-	if stage in ["santa", "sleigh"]:
+	if stage in ["santa", "sleigh", "gifts"]:
 		main.world.set_xmas(true); Game.magic.has = true; Game.weapons.give("gift", 1); Game.weapons.current = "gift"
 		if stage == "santa":
 			p.stand(p.x + float(a.get("dx", 0)), p.y + float(a.get("dy", 0)), p.h, p.yaw)
@@ -196,6 +196,11 @@ func _ready() -> void:
 			var c := Game.magic.sleigh
 			if p.car != c: Game.parked.erase(c); p.enter(c)
 			p.h += float(a.get("up", 14)); p.aloft = true; p.spool = 1.0
+			if stage == "gifts":       # on the way to the next chimney
+				Game.gifts.start()
+				while not Game.gifts.goal.roof: Game.gifts._next(Vector2(p.x, p.y))
+				p.x = Game.gifts.goal.x - 14.0; p.y = Game.gifts.goal.y - 6.0; p.h = Game.gifts.goal.h + 9.0
+	# scene=gifts: the Christmas round, over a roof.
 	# scene=wash: in the first car wash; hide: at a shed.
 	if stage == "wash":
 		var q: Dictionary = Game.places.nearest("wash")

@@ -35,6 +35,7 @@ public:
 	double cull_x = 0, cull_y = 0, cull_r = 0;  // r 0: draw everything
 	double night = 0, time = 0, rain = 0;
 	double size = 1;                            // of road vehicles: their L, W, H already have it, their details follow
+	bool costume = false;                       // the player as Santa Claus
 	bool steady = false;                        // sirens shine instead of flashing
 	bool semantic = false;
 	// People: a row of texels each, 22 bones of three and then what they look like (shaders/person.gdshaderinc).

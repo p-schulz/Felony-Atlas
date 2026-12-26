@@ -14,8 +14,18 @@ var sleigh: CarBody
 
 static func is_sleigh(c: CarBody) -> bool: return c != null and c.service == SLEIGH
 func clear() -> void: has = false; sleigh = null
-## Whether it works now.
-func on() -> bool: return has and Game.world.weather.xmas
+## Whether it works now: at Christmas, or all year with the cheat.
+func on() -> bool: return has and Game.world.weather.xmas or Game.feats.on("yule")
+## The present cannon, if it got lost.
+func kit() -> void:
+	if not Game.weapons.ammo.has("gift"): Game.weapons.give("gift", 1)
+	Game.weapons.current = "gift"
+## The coat belongs to it, except on duty with the police. A library from before has none.
+var _worn := false
+func update() -> void:
+	var now := on() and not Game.beat.on
+	if now == _worn or not Game.view.has_method("set_costume"): return
+	_worn = now; Game.view.set_costume(now)
 ## Nothing hurts the player.
 func shield() -> bool: return on() or is_sleigh(Game.player.car)
 func safe(c: CarBody) -> bool: return is_sleigh(c) or Game.player != null and c == Game.player.car and shield()
@@ -27,7 +37,7 @@ func give(x: float, y: float, h: float) -> void:
 	if has: return
 	has = true; Game.save.due = true
 	Bus.banner.emit(Lang.t("Christmas magic"), Lang.t("Santa is down. You are Santa now"), "")
-	Bus.note.emit("Present cannon in hand. Work button or Caps Lock on foot: the sleigh.")
+	Bus.note.emit("Present cannon in hand. Work button or Caps Lock on foot: the sleigh. Again in the sleigh: deliveries.")
 
 ## The sleigh, next to the player if there is room, else right under them in the air.
 func call_sleigh() -> bool:
@@ -42,6 +52,7 @@ func call_sleigh() -> bool:
 		p.h += 7.0; p.enter(sleigh); p.aloft = true; p.spool = 1.0; p.air = false; p.vz = 0.0
 		sleigh.lights_off = false; sleigh.used = true
 	sleigh.curb = false
+	if not Game.gifts.on: Bus.note.emit("Work button in the sleigh: deliver presents.")
 	sparkle(sleigh.x, sleigh.y, sleigh.h + 1.0, 80)
 	Game.sound.play("sleigh_bells", sleigh.x, sleigh.y, sleigh.h + 1.5, 0.0)
 	return true
@@ -58,6 +69,12 @@ static func sparkle(x: float, y: float, h: float, n: int) -> void:
 		var tint: Color = [Color(1.0, 0.75, 0.2), Color(0.9, 0.06, 0.05), Color(0.1, 0.6, 0.15), Color(1, 1, 1)][randi() % 4]
 		Game.fx.particles.add(Particles.SCRAP, Vector3(x, y, h), Vector3(cos(a) * v, sin(a) * v, randf_range(2.0, 7.5)), Vector2(0.09, 0.09), randf_range(1.2, 2.6), tint, 0.8, -9.0, 0.05)
 
+## The cheat went on or off.
+func changed() -> void:
+	if on(): kit(); return
+	Game.weapons.ammo.erase("gift")
+	if Game.weapons.current == "gift": Game.weapons.current = "fist"
+
 # ---------- the cannon ----------
 ## A present on its way: { vx, vy, vz } so that it comes down at `to` (h: its height).
 static func lob(from: Vector3, to: Vector3) -> Vector3:
@@ -65,6 +82,7 @@ static func lob(from: Vector3, to: Vector3) -> Vector3:
 	var t := maxf(0.25, d.length() / V)
 	return Vector3(d.x / t, d.y / t, (to.z - from.z + 4.9 * t * t) / t)
 func burst(x: float, y: float, h: float) -> void:
+	if Game.gifts.takes(x, y, h): return
 	Game.fx.explosion(x, y, h, 0.55)
 	sparkle(x, y, h + 0.5, 50)
 	Game.classic.blast(x, y, h + 0.4, R, DMG, Game.player.car)

@@ -161,7 +161,7 @@ func sync(driving: bool, use_text: String, use_ready: bool, classic: bool, tank:
 	_ready_hint = use_ready
 	_knobs.fire.visible = classic; _knobs.weapon_next.visible = classic and not tank
 	_knobs.duty.visible = duty
-	_knobs.duty.text = "Sleigh" if not driving and Game.magic.on() and not Game.duty.on() and not Game.beat.on else "Work"
+	_knobs.duty.text = "Presents" if driving and Magic.is_sleigh(Game.player.car) else "Sleigh" if not driving and Game.magic.on() and not Game.duty.on() and not Game.beat.on else "Work"
 	_knobs.horn.visible = driving and not heli; _knobs.radio.visible = driving
 	_knobs.turret_l.visible = tank; _knobs.turret_r.visible = tank
 	if before != [_knobs.use.text, _knobs.jump.text, _ready_hint, _knobs.horn.visible, _knobs.fire.visible, _knobs.turret_l.visible, _knobs.duty.visible, _knobs.duty.text]: queue_redraw()

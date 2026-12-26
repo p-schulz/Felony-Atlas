@@ -46,6 +46,7 @@ Each achievement unlocks one cheat. They belong to the player, not to a world
 | Reliable | Finish 10 missions that are not in the story. | **Tougher clients** | Missions outside the story: five steps harder and dearer. | once per press |
 | Withdrawal | Rob a bank. | **The key to the vault** | Van and tools for the next bank, at no cost. | once per press |
 | Naughty list | Knock over a Santa Claus at Christmas. | **Santa's sleigh** | Four reindeer, one sleigh, right next to you. | once per press |
+| Overtime at the North Pole | Deliver 12 presents at Christmas. | **Twelve months of Christmas** | Costume, cannon and sleigh, whatever the date. | on / off |
 | Mind the gap | Go down into the underground or the sewers. | **The mole** | Straight down to the nearest tunnel, wherever you are. | once per press |
 | In tow | Couple a trailer, or take a vehicle on the rope. | **On holiday** | A caravan, right next to you. | once per press |
 | Long vehicle | Tow something for 5 km. | **Heavy duty** | Whatever you tow weighs nothing. | on / off |
@@ -57,6 +58,8 @@ Each achievement unlocks one cheat. They belong to the player, not to a world
 | Learner's permit | Finish Rosa's lessons. | **Rosa pays the petrol** | Your tank never runs dry. | on / off |
 | Written and directed by | Finish a mission you wrote yourself. | **Cut. Next scene** | The current step of a mission counts as done. | once per press |
 | Changed sides | Reach the rank of Sergeant with the police. | **Blue light** | The horn switches a siren on. In anything with wheels. | on / off |
+| It was still going down | Drive through a closed level crossing barrier. | **Ghost driver** | Other vehicles go right through yours. Walls do not. Neither do trains. | on / off |
+| It had right of way | Get your car hit by a train. | **Panel beater on board** | Your vehicle repairs itself on the way. | on / off |
 | Nothing left to do | Get all the other achievements. | **Earthquake** | Everyone around you falls over. | once per press |
 
 Notes:

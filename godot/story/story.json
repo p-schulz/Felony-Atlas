@@ -20,6 +20,7 @@
     "viktor": { "name": "Viktor Aurel", "full": "Viktor Aurel, 'the Surveyor'", "faction": "cartographers", "color": "c9a227", "about": "Former head of the land registry. Never raises his voice; moves a line on paper and a street loses its houses. Convinced that he is tidying up." },
     "fare": { "name": "Passenger", "color": "a08a2c" },
     "buyer": { "name": "The buyer", "color": "2f8f86" },
+    "elf": { "name": "The head elf", "full": "Name withheld", "color": "2f8f4a" },
     "scanner": { "name": "Police scanner", "color": "3b5bd6" },
     "self": { "name": "You", "full": "Mika Falk", "color": "ff7a1a" }
   },

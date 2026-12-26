@@ -80,6 +80,8 @@ func _ready() -> void:
 	add_child(Game.blocks)
 	Game.duty = Duty.new()
 	add_child(Game.duty)
+	Game.gifts = Gifts.new()
+	add_child(Game.gifts)
 	Game.stunts = Stunts.new()
 	add_child(Game.stunts)
 	Game.finds = Finds.new()
@@ -275,7 +277,7 @@ func start(options := {}) -> void:
 	Game.fx.clear()
 	Game.sandbox.clear(); Game.sandbox.on = options.get("sandbox", false)
 	coasting.clear(); Game.fading.clear(); Game.helis.clear(); Game.boats.clear(); Game.crossings.clear(); Game.town.clear()
-	if Game.classic: Game.witness.clear(); Game.marks.clear(); Game.blocks.clear(); Game.duty.clear()
+	if Game.classic: Game.witness.clear(); Game.marks.clear(); Game.blocks.clear(); Game.duty.clear(); Game.gifts.clear()
 	Game.indoors.clear(); Game.stunts.clear(); Game.finds.clear(); Game.cameras.clear(); Game.animals.clear(); Game.vans.clear(); Game.sights.clear(); Game.events.clear(); Game.crew.clear(); Game.trailers.clear(); Game.below.clear(); Game.tunnels.clear(); Game.magic.clear()
 	Game.holdup.clear(); Game.holdup = Holdup.new(); Game.trade = Trade.new()
 	if Game.turf: Game.turf.clear()
@@ -552,6 +554,7 @@ func _action(a: String) -> void:
 		"duty":
 			if Game.sandbox.on: Game.sandbox.place(); return
 			if Game.magic.on() and Game.player.mode == PlayerBody.FOOT and not Game.duty.on() and not Game.beat.on: Game.magic.call_sleigh()
+			elif Magic.is_sleigh(Game.player.car) and not Game.beat.on and not Game.duty.on(): Game.gifts.toggle()
 			elif Game.beat.on: Game.beat.end()
 			elif Game.beat.sworn and Game.player.car and Game.player.car.police and Duty.of(Game.player.car) == "police" and Game.classic.on: Game.beat.start()
 			else: Game.duty.toggle()
@@ -1037,7 +1040,7 @@ func advance(dt: float, input: Intent) -> void:
 			var phone := Game.jobs.state == "ringing" and Game.jobs.near_booth()
 			var car := p.mode == PlayerBody.CAR
 			var door := not Game.places.here().is_empty() or Game.indoors.near() != ""
-			touch.sync(car, "Exit" if car else ("Answer" if phone else "Enter"), car or phone or door or nearest_vehicle() != null or Game.ride.near() != 0 or Game.town.hidden() or not Game.town.near().is_empty() or not Game.sights.here().is_empty() or not Game.below.near().is_empty() or Game.below.on() and Game.below.can_board(), k.on, car and p.car.type == "tank", flying(), Duty.of(p.car) != "" or Game.duty.on() or Game.beat.on or Game.magic.on() and not car)
+			touch.sync(car, "Exit" if car else ("Answer" if phone else "Enter"), car or phone or door or nearest_vehicle() != null or Game.ride.near() != 0 or Game.town.hidden() or not Game.town.near().is_empty() or not Game.sights.here().is_empty() or not Game.below.near().is_empty() or Game.below.on() and Game.below.can_board(), k.on, car and p.car.type == "tank", flying(), Duty.of(p.car) != "" or Game.duty.on() or Game.beat.on or Game.magic.on() and (not car or Magic.is_sleigh(p.car)))
 	_arrow()
 	Prof.mark("interface")
 

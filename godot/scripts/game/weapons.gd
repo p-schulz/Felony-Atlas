@@ -349,10 +349,16 @@ func _lob(w: Dictionary) -> void:
 	var me := Vector2(p.x, p.y)
 	var a := Game.classic.aim
 	var best := _aim_at(targets(p.x, p.y, w.range), w.range) if a == Vector2.INF else {}
-	var dir := (best.at - me).normalized() as Vector2 if best else _dir()
+	# Without a pointer the next address comes before passers-by.
+	if a == Vector2.INF and Game.gifts.on:
+		var home := Vector2(Game.gifts.goal.x, Game.gifts.goal.y)
+		if home.distance_to(me) < w.range: a = home; best = {}
+	var dir := (a - me).normalized() if a != Vector2.INF and Game.gifts.aimed(a) else (best.at - me).normalized() as Vector2 if best else _dir()
 	var far := clampf(me.distance_to(best.at if best else a), 2.0, w.range) if best or a != Vector2.INF else 18.0
 	var to := me + dir * far
 	var g := Helis.top_below(to.x, to.y, p.h + 3.0)
+	var post := Game.gifts.aimed(to)
+	if post and not best: g = Game.gifts.goal.h
 	var from := Vector3(p.x + dir.x, p.y + dir.y, p.h + 1.5)
 	var v := Magic.lob(from, Vector3(to.x, to.y, best.o.h + 0.5 if best else g))
 	var node := model("present%d" % (randi() % 3))
@@ -360,6 +366,7 @@ func _lob(w: Dictionary) -> void:
 	add_child(node)
 	Game.fx.flash(from.x, from.y, from.z, 0.4); Magic.sparkle(from.x, from.y, from.z, 6)
 	_thrown.append({ "id": "gift", "x": from.x, "y": from.y, "h": from.z, "vx": v.x, "vy": v.y, "vz": v.z, "t": 0.0, "node": node })
+	if post: return
 	Game.classic.crime("shot", p.x, p.y)
 	_scare(30.0)
 func _fly(dt: float) -> void:

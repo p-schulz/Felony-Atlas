@@ -28,7 +28,7 @@ func _ready() -> void:
 	main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	main.set_process(false)
-	for t: String in ["live"] if only == "live" else ["packages", "textures", "daylight", "weather", "drive", "small", "bench", "start", "enter", "jobs", "combat", "medics", "bumps", "reel", "sandbox", "town", "sites", "police", "search", "duty", "beat", "stream", "finds", "tank", "heli", "water", "poles", "props", "bikes", "places", "trade", "rules", "rails", "news", "money", "extras", "streets", "power", "load", "below", "indoors", "tunnels", "santa", "race", "feats", "plants", "fire", "fronts", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "editor", "traffic", "input", "look", "choices", "signs", "works", "size", "ui", "film", "worlds", "sound", "maker", "boarding", "damage", "churches", "tracks", "outskirts", "clothes"]:
+	for t: String in ["live"] if only == "live" else ["packages", "textures", "daylight", "weather", "drive", "small", "bench", "start", "enter", "jobs", "combat", "medics", "bumps", "reel", "sandbox", "town", "sites", "police", "search", "duty", "beat", "stream", "finds", "tank", "heli", "water", "poles", "props", "bikes", "places", "trade", "rules", "rails", "news", "money", "extras", "streets", "power", "load", "below", "indoors", "tunnels", "santa", "gifts", "race", "feats", "plants", "fire", "fronts", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "editor", "traffic", "input", "look", "choices", "signs", "works", "size", "ui", "film", "worlds", "sound", "maker", "boarding", "damage", "churches", "tracks", "outskirts", "clothes"]:
 		if only and t not in only.split(",") and t != "start": continue
 		var t0 := Time.get_ticks_msec()
 		var f := failed
@@ -1170,7 +1170,55 @@ func t_santa() -> void:
 	ok(Game.weapons._thrown.is_empty(), "and arrives")
 	k.aim = Vector2.INF
 	ok(Game.save.capture().magic, "kept with the world")
+	p.exit(false)
 	Game.world.set_xmas(false)
+	Game.magic.clear()
+## The Christmas round, from the sleigh and on foot.
+func t_gifts() -> void:
+	await main.world.load_map("res://maps/stuttgart-small.fmap"); main.start({ "seed": 5 }); main.menu.visible = false
+	var p := Game.player
+	var g := Game.gifts
+	Game.classic.on = true
+	Game.jobs._end()
+	ok(not g.start(), "only with the costume")
+	Game.world.set_xmas(true)
+	Game.magic.has = true; Game.magic.update()
+	ok(Game.magic._worn, "the costume is on")
+	var roofs := 0
+	var doors := 0
+	for i in 40:
+		if not g._next(Vector2(p.x, p.y)): continue
+		if g.goal.roof: roofs += int(g.goal.h > 2.0)
+		else: doors += 1
+	ok(roofs > 5 and doors > 5, "chimneys and doors", [roofs, doors])
+	ok(Game.magic.call_sleigh(), "a sleigh")
+	if not Magic.is_sleigh(p.car): Game.parked.erase(Game.magic.sleigh); p.enter(Game.magic.sleigh)
+	var had := Game.money
+	main._action("duty")
+	ok(g.on and Game.jobs.state == "active" and g.n == Gifts.FIRST, "the round begins", [g.on, g.n])
+	# Off target it explodes, on target it does not.
+	ok(not g.takes(g.goal.x + 40.0, g.goal.y, 0.0), "not on the list")
+	for i in Gifts.FIRST:
+		if not g.on: break
+		var to: Dictionary = g.goal
+		if i % 2 == 0:
+			p.aloft = true; p.x = to.x - 10.0 * cos(to.face); p.y = to.y - 10.0 * sin(to.face); p.h = to.h + 12.0
+			Game.classic.aim = Vector2(to.x, to.y); Game.classic.cool = 0.0; Game.weapons.current = "gift"
+			Game.classic.fire()
+			for k in 400: if Game.weapons._thrown: Game.weapons._fly(0.02)
+		elif to.roof: p.x = to.x; p.y = to.y; p.h = to.h + 2.0; g.update(0.02)
+		else:
+			p.exit(false); p.stand(to.x, to.y, to.h, 0.0); g.update(0.02)
+			p.enter(Game.magic.sleigh)
+		ok(g.i == i + 1 or not g.on, "delivered %d, %s" % [i + 1, "chimney" if to.roof else "door"], [g.i, to, p.h])
+	Game.classic.aim = Vector2.INF
+	ok(not g.on and g.rounds == 1 and Game.money > had + 700 and Game.jobs.state != "active", "sack empty, paid", [g.rounds, Game.money - had])
+	ok(g.start() and g.n == Gifts.FIRST + 2, "the next sack is bigger", g.n)
+	g._t = 1e4; g.update(0.02)
+	ok(not g.on and Game.jobs.state != "active" and g.rounds == 0, "out of time")
+	g.start(); Game.world.set_xmas(false); g.update(0.02); Game.magic.update()
+	ok(not g.on and not Game.magic._worn, "Christmas is over, and the costume is off")
+	Game.magic.clear()
 ## Under the streets.
 func t_tunnels() -> void:
 	await main.world.load_map("res://maps/stuttgart-small.fmap"); main.start({ "seed": 5 }); main.menu.visible = false

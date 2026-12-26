@@ -87,6 +87,7 @@ public:
 	void set_rain(double k) { v.rain = k; }
 	void set_size(double k) { v.size = k > 0 ? k : 1; }
 	void set_casters(int n) { v.casters = n; }       // whose shadows: 0 no vehicle's, 1 the player's, 2 all
+	void set_costume(bool on) { v.costume = on; }
 	void set_steady(bool on) { v.steady = on; }      // sirens shine, they do not flash
 	void set_jacket(int64_t rgb) { v.jacket = rgb; }
 	// 1 or 0: vehicles painted for the country; lamps of the police, of the others (0 red and blue, 1 blue,

@@ -205,6 +205,8 @@ func update(dt: float) -> void:
 	Game.story.update(dt)
 	Game.race.update(dt)
 	Game.duty.update(dt)
+	Game.gifts.update(dt)
+	Game.magic.update()
 	if state != "active" or job.kind in ["story", "race", "duty", "rampage", "defend"] or job.has("owner"): return
 	var s: Dictionary = job.steps[job.i]
 	var p := Game.player
