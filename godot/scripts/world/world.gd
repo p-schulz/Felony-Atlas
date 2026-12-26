@@ -248,6 +248,9 @@ var reach: float:                                  # m around the player that ar
 	get: return _reach if _reach > 0.0 else (450.0 if Settings.light else 900.0) * Settings.get_value("view") / 100.0
 	set(v): _reach = v
 var _reach := 0.0
+## How far one sees through the dust of the gritty look, 1: as in the game. For films.
+var clear_air := 1.0:
+	set(v): if v != clear_air: clear_air = v; _key = ""; apply_lighting()
 enum { AWAY, COMING, HERE }
 var _boxes: Array[Rect2] = []      # x and z of every tile
 var _state := PackedByteArray()
@@ -497,7 +500,7 @@ func step(dt: float) -> void:
 	if _mirror.visible: (_mirror.material_override as ShaderMaterial).set_shader_parameter("strength", 1.0 if weather.wet > 0.05 else 0.7)
 	if shops: shops.night = 0.0 if semantic or below else night; shops.step(dt, focus)
 	works.visible = not semantic and not below
-	if outskirts: outskirts.visible = not semantic and not below; outskirts.step(Vector2(focus.x, -focus.z), env.fog_depth_end + 60.0)
+	if outskirts: outskirts.visible = not semantic and not below; outskirts.step(Vector2(focus.x, -focus.z), INF if env.fog_density < 1.0 else env.fog_depth_end + 60.0)      # thin haze hides nothing, however far
 	if road_boards: road_boards.step(dt, focus)
 	if light: works.step(dt, night, Vector3(light.hemi_sky.r, light.hemi_sky.g, light.hemi_sky.b) * light.hemi_intensity * 0.3 + Vector3.ONE * light.sun_intensity * 0.22 + Vector3.ONE * 0.05)
 	if fronts and map: fronts.step(dt, map, _nodes, func(i: int) -> float: return _far_to(i, Vector2(focus.x, -focus.z)))
@@ -560,7 +563,7 @@ func apply_lighting() -> void:
 	env.fog_light_color = l.fog.linear_to_srgb()
 	# Dust and smoke in the air, thin near the player.
 	env.fog_density = 1.0
-	if grit and amt < 0.25: env.fog_depth_begin = 45.0; env.fog_depth_end = minf(far, 520.0); env.fog_density = lerpf(0.75, 1.0, amt * 4.0)
+	if grit and amt < 0.25: env.fog_depth_begin = 45.0 * clear_air; env.fog_depth_end = minf(far, 520.0 * clear_air); env.fog_density = lerpf(0.75, 1.0, amt * 4.0)
 	env.background_color = Color.BLACK if semantic else l.fog.linear_to_srgb()
 	if sky == null: sky = SkyDome.new(); add_child(sky)
 	sky.off = semantic or below or under or not Settings.get_value("sky")

@@ -969,6 +969,15 @@ calls it off. What follows (crime, engine, the player's car) is settled at the e
 - **Cost:** 0.2 to 0.6 s for all of the Stuttgart map (1.9 km across), of about 30 s.
 - **Not done:** the ten self-crossing outlines at big interchanges, guide lines across big junctions, fewer tyre marks on them, lowered kerbs at driveways.
 
+## Trailer: the land behind the town, a lane of its own for the camera
+
+- **The land beyond the map was missing in the opening shot.** It was only shown near the border, as far as the haze reaches. The haze of the gritty look ends at 520 m but lets a
+  quarter through, so the bare edge of the town stood against the sky; in a helicopter as well. Now the land is always there when the haze is thin. A shot of a film can also
+  ask for clearer air (`"clear"`, `World.clear_air`); the opening does.
+- **A taxi drove into the camera** at 11 s: the camera stood in the next lane. It is on the line between the two now, and no traffic vehicle touches the lens in any film.
+- **Less glare** where not all headlights are real lights (Compatibility and Mobile renderers): painted beams and headlights are weaker, the road stays readable.
+- `tests/film.gd every=0` with `--fixed-fps` renders a range of the film picture by picture, so that a trailer can be made in pieces side by side.
+
 ## Not verified: needs a real machine
 
 Everything so far ran in a container without a graphics card. In this order:

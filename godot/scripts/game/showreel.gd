@@ -149,7 +149,7 @@ static func _dir(a: float) -> Vector2: return Vector2.from_angle(a)
 # ---------- the scenes ----------
 ## Dusk falls over the whole town within four bars.
 static func _air(bars: int) -> Dictionary:
-	return { "bars": bars, "fade": [0.8, 0.0], "far": 700.0, "near": Vector2.ZERO,
+	return { "bars": bars, "fade": [0.8, 0.0], "far": 700.0, "clear": 4.0, "near": Vector2.ZERO,
 		"begin": func() -> void:
 			_clean(Vector2(-20, 40)); _sky(19.2); Game.main.film.alone = true
 			Game.world.animate_to(20.7, bars * BAR + 0.5),
@@ -157,15 +157,15 @@ static func _air(bars: int) -> Dictionary:
 			var from := Vector3(-430, -250, 118).lerp(Vector3(-150, -60, 74), smoothstep(-0.2, 1.2, k))
 			return [from, Vector3(60, 90, 0).lerp(Vector3(150, 170, 4), k), 38.0],
 		"words": [[1.5, 2.5, "line", Game.tr("This is a real town.")], [4.4, 3.1, "line", Game.tr("No street was invented for this game.")]] }
-## At night in the rain, a hand above the asphalt.
+## At night in the rain, a hand above the asphalt, on the line between two lanes.
 static func _avenue(bars: int) -> Dictionary:
 	return { "bars": bars, "near": Vector2(-178, 12),
 		"begin": func() -> void: _clean(Vector2(-160, -10)); _sky(23.2, 0.7, 1.0); Game.main.film.alone = true,
 		"eye": func(k: float, _t: float) -> Array:
 			var l := Game.map.lane(Game.map.near_lane(-178.0, 12.0, 40.0, true))
 			var u := Vector2.from_angle(l.yaw)
-			var from := Vector2(l.x, l.y) + Vector2(u.y, -u.x) * 3.1 + u * (4.0 * k)
-			return [_v3(from, l.h + 0.55), _v3(from - u * 24.0 - Vector2(u.y, -u.x) * 3.0, l.h + 1.7), 36.0] }
+			var from := Vector2(l.x, l.y) + Vector2(u.y, -u.x) * 1.75 + u * (4.0 * k)
+			return [_v3(from, l.h + 0.55), _v3(from - u * 24.0 - Vector2(u.y, -u.x) * 1.0, l.h + 1.7), 36.0] }
 ## Someone comes up the street under the signs.
 static func _walker(bars: int) -> Dictionary:
 	var a := 3.93

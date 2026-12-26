@@ -2609,6 +2609,13 @@ func t_outskirts() -> void:
 	var least := 1e4
 	for i in 240: main.advance(1.0 / 30.0, none); least = minf(least, p.h)
 	ok(not Game.tumble.active and p.x <= lim + 0.01 and least > h1 - 4.0, "nor flying", [p.x, least, h1])
+	# From the middle of the town it is there as well while the haze lets something through.
+	var style: Variant = Settings.values.style
+	Settings.values.style = "gritty"; main.world._key = ""; main.world.apply_lighting()
+	main.world.outskirts.step(Vector2.ZERO, INF if main.world.env.fog_density < 1.0 else main.world.env.fog_depth_end + 60.0)
+	ok(main.world.env.fog_density < 1.0 and main.world.outskirts.get_children().all(func(c: Node3D) -> bool: return c.visible), "thin haze hides nothing", main.world.env.fog_density)
+	Settings.values.style = style; main.world._key = ""; main.world.apply_lighting()
+
 func _towards(d: Vector2) -> Intent:
 	var i := Intent.new(); i.move = d; i.run = true
 	return i

@@ -1,6 +1,6 @@
 extends Node
 ## Stills from the films: godot --path . res://tests/film.tscn -- film=intro|trailer map=stuttgart every=1.5
-## out=/tmp/f size=960x540 from=0 to=99 fps=24, shot=3 for one alone. sound=1 with --write-movie x.avi --fixed-fps 24: the sound, nothing drawn. One picture every so many seconds, named after the time.
+## out=/tmp/f size=960x540 from=0 to=99 fps=24, shot=3 for one alone. every=0 with --fixed-fps 24: every picture, to render a film in pieces. sound=1 with --write-movie x.avi --fixed-fps 24: the sound, nothing drawn. One picture every so many seconds, named after the time.
 
 func _ready() -> void:
 	Settings.volatile = true
@@ -32,6 +32,7 @@ func _ready() -> void:
 	var next := float(a.get("from", "0"))
 	var every := float(a.get("every", "1.5"))
 	var time := 0.0
+	seed(7)
 	RenderingServer.render_loop_enabled = false
 	while Cinema.on and time < float(a.get("to", "99")):
 		main.film.tick(step)
@@ -42,8 +43,8 @@ func _ready() -> void:
 		if a.has("sound") or time < next or DisplayServer.get_name() == "headless": continue
 		next += every
 		RenderingServer.render_loop_enabled = true
-		for i in 2: await RenderingServer.frame_post_draw
-		get_viewport().get_texture().get_image().save_jpg("%s-%05.2f.jpg" % [a.get("out", "/tmp/film"), time], 0.9)
+		for i in 1 if every == 0.0 else 2: await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_jpg("%s-%05.2f.jpg" % [a.get("out", "/tmp/film"), time], 0.97 if every == 0.0 else 0.9)
 		RenderingServer.render_loop_enabled = false
 	print("frame: over after %.2f s, %d vehicles" % [time, Game.traffic.vehicle_count() if Game.traffic else 0])
 	get_tree().quit()
