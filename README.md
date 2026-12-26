@@ -161,6 +161,7 @@ Sorted, because the old list wasn't.
 
 #### Getting around
 
+- **Corners are physics now.** The faster you go, the less the wheel has to say. Brake in the middle of one and the rear overtakes you. Steer against it, look like it was planned.
 - **Cars, vans, lorries, buses.** They have gears, they dent, they catch fire. Any of them can be yours. That's the premise.
 - **Motorcycles, bicycles, e-scooters.** You fall off. It hurts your dignity only.
 - **Helicopters.** On flat roofs you can actually reach, by stairs or over a bridge.

@@ -28,7 +28,7 @@ func _ready() -> void:
 	main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	main.set_process(false)
-	for t: String in ["live"] if only == "live" else ["packages", "textures", "daylight", "weather", "drive", "small", "bench", "start", "enter", "jobs", "combat", "medics", "bumps", "reel", "sandbox", "town", "sites", "police", "search", "duty", "beat", "stream", "finds", "tank", "heli", "water", "poles", "props", "bikes", "places", "trade", "rules", "rails", "news", "money", "extras", "streets", "power", "load", "below", "indoors", "tunnels", "santa", "festive", "gifts", "race", "feats", "plants", "fire", "fronts", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "editor", "traffic", "input", "look", "choices", "signs", "works", "size", "ui", "film", "worlds", "sound", "maker", "boarding", "damage", "churches", "tracks", "outskirts", "clothes", "impact", "habits", "interface"]:
+	for t: String in ["live"] if only == "live" else ["packages", "textures", "daylight", "weather", "drive", "small", "bench", "start", "enter", "jobs", "combat", "medics", "bumps", "corners", "reel", "sandbox", "town", "sites", "police", "search", "duty", "beat", "stream", "finds", "tank", "heli", "water", "poles", "props", "bikes", "places", "trade", "rules", "rails", "news", "money", "extras", "streets", "power", "load", "below", "indoors", "tunnels", "santa", "festive", "gifts", "race", "feats", "plants", "fire", "fronts", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "editor", "traffic", "input", "look", "choices", "signs", "works", "size", "ui", "film", "worlds", "sound", "maker", "boarding", "damage", "churches", "tracks", "outskirts", "clothes", "impact", "habits", "interface"]:
 		if only and t not in only.split(",") and t != "start": continue
 		var t0 := Time.get_ticks_msec()
 		var f := failed
@@ -922,6 +922,43 @@ func t_props() -> void:
 	ok(lost.is_empty() and Game.map.props().is_empty(), "found again by its place", [lost.size(), lost.slice(0, 3)])
 	await main.world.load_map("res://maps/test-town.fmap")
 ## Motorcycles, bicycles, e-scooters: riding, falling off, and being run over by one.
+## The faster, the wider the curve; brakes in one bring the rear round, and the wheel catches it.
+func t_corners() -> void:
+	await fresh()
+	Game.world.weather.cover = 0.0
+	var p := Game.player
+	var at := Vector2.INF
+	for q in Game.jobs.lanes():
+		if at == Vector2.INF and range(8).all(func(i: int) -> bool: return not Game.map.car_blocked(q.x, q.y, i * PI / 8.0, 7.0, 3.0, q.h, 2.0)): at = Vector2(q.x, q.y); p.stand(q.x, q.y, 0.0, 0.0)
+	# How far it turns, how wide it slides, how tight the way it takes, how fast it still is.
+	var curve := func(speed: float, how: String, secs: float, type := "car") -> Array:
+		if p.car: p.exit(true)
+		p.stand(at.x, at.y, 0.0, 0.0); p.enter(Game.new_car(type, at.x, at.y, p.h, 0.0, 0xffffff, -79))
+		p.vx = speed; p.vy = 0.0; p.wet = 0.0
+		var k := Intent.new()
+		var got := [0.0, 0.0, 0.0, 0.0]
+		var bent := 0.0
+		var path := 0.0
+		for i in int(secs * 50.0):
+			var catch_it: bool = how == "catch" and i > 40
+			k.down = how in ["brake", "straight"] or how == "catch" and not catch_it; k.up = how == "gas"
+			k.left = how != "straight" and not catch_it; k.right = catch_it and p.swing > 0.03
+			p.x = at.x; p.y = at.y      # as on an endless square
+			var was := Vector2(p.vx, p.vy)
+			var yaw := p.yaw
+			p._drive(0.02, k, [] as Array[CarBody])
+			var now := Vector2(p.vx, p.vy)
+			got[0] += wrapf(p.yaw - yaw, -PI, PI); bent += absf(was.angle_to(now)); path += now.length() * 0.02
+			if now.length() > 2.0: got[1] = maxf(got[1], absf(wrapf(p.yaw - now.angle(), -PI, PI)))
+			if i == int(secs * 50.0) - 1: got[2] = path / maxf(bent, 1e-3); got[3] = now.length()
+		return got
+	ok(at != Vector2.INF, "room", at)
+	var wide := [6.0, 12.0, 20.0, 32.0].map(func(v: float) -> float: return curve.call(v, "gas", 1.6)[2])
+	ok(wide[0] < 11.0 and wide[1] > wide[0] * 1.4 and wide[2] > wide[1] * 1.5 and wide[3] > wide[2] * 1.6, "the faster, the wider", wide)
+	var out := [curve.call(12.0, "brake", 1.0), curve.call(20.0, "brake", 1.6), curve.call(32.0, "brake", 1.6)].map(func(q: Array) -> float: return q[1])
+	ok(out[0] < 0.12 and out[1] > 0.2 and out[2] > out[1] + 0.15 and out[2] < 1.1, "the brakes bring the rear round, not in town", out)
+	ok(curve.call(32.0, "gas", 1.6)[1] < 0.1 and curve.call(32.0, "straight", 1.6)[1] < 0.01, "not without them, and not straight ahead")
+	ok(curve.call(32.0, "catch", 1.6)[0] < curve.call(32.0, "brake", 1.6)[0] * 0.65 and absf(p.swing) < 1.0, "the wheel catches it")
 func t_bikes() -> void:
 	await fresh()
 	Game.classic.set_enabled(true)

@@ -13,6 +13,9 @@ const RADIUS := 0.32
 const CLIMB := 1.0
 const JUMP := 8.8                  # up to 2.4 m high, 1.1 s in the air
 const GRAVITY := 16.0
+# The player's cars, see _corner. Everybody else drives like the prototype, whose speeds they know.
+const HOLD := 1.9                  # m/s2 across per unit of grip that the tyres take in a curve
+const SWING := 1.15                # rad/s that a rear without grip adds
 const SPECS := {
 	"car": { "vmax": 38.0, "acc": 5.0, "brake": 10.0, "rev": 7.0, "wheelbase": 2.7, "steer": 0.62, "grip": 9.0, "skid": 0.0, "heavy": false },
 	"van": { "vmax": 32.0, "acc": 3.8, "brake": 9.0, "rev": 6.0, "wheelbase": 3.2, "steer": 0.58, "grip": 8.0, "skid": 0.0, "heavy": false },
@@ -44,6 +47,7 @@ var rides := 0                     # the train the player is in, see Ride
 var vx := 0.0                      # velocity while driving
 var vy := 0.0
 var steer := 0.0
+var swing := 0.0                   # -1..1, how far the rear has let go, and to which side the nose turns
 var spin := 0.0                    # rad/s from a blow, on top of the steering
 var crash: Crash                   # shares collisions between both; null: only this one moves
 var jolt := 0.0                    # hardest knock by another vehicle since the last look
@@ -285,11 +289,30 @@ func _hit(px: float, py: float, a: float, force: float) -> bool:
 	if SPECS.get(car.type, SPECS.car).has("boat"): return not map.afloat(px, py, a, car.L, car.W, maxf(car.H, 1.7 * Game.size))
 	return map.car_blocked(px, py, a, car.L, car.W, h, car.H, force, wades and h < 1.0)
 
+## Curves cost grip: the faster, the wider, however far the wheel is turned. Braking in one takes the
+## load off the rear, which then comes round; steering against it or letting go of the brake catches it.
+## rate: rad/s the wheels ask for. Returns what the car makes of it.
+func _corner(rate: float, fwd: float, s: Dictionary, keys: Intent, dt: float) -> float:
+	var road := (1.0 - 0.3 * wet) * (1.0 - 0.35 * Game.world.weather.cover) * (0.35 if _cheats("ice") else 3.0 if _cheats("rails") else 1.0) * (0.6 if car.flat else 1.0)
+	var most: float = s.grip * HOLD * road
+	var asked := rate * fwd / most                  # 1: as much as the tyres have
+	rate /= sqrt(1.0 + asked * asked)
+	var foot := keys.gas_down if keys.down and not keys.up and fwd > 0.5 else 0.0
+	var pull := maxf(foot, 1.0 if keys.brake else 0.0) * smoothstep(6.0, 17.0, fwd) * clampf(asked * 1.3, -1.0, 1.0)
+	if _cheats("rails"): pull = 0.0
+	if s.has("lean"): pull *= 0.35                   # a rider would be on the ground
+	# It goes slowly and comes back by itself; against it, at once.
+	swing = move_toward(swing, pull, (6.0 if swing * asked < 0.0 else 3.2 if absf(pull) > absf(swing) else 1.5) * dt)
+	if fwd < 3.0: swing = move_toward(swing, 0.0, 4.0 * dt)
+	# Once it stands across the road it turns no further.
+	var across := absf(-vx * sin(yaw) + vy * cos(yaw)) / maxf(fwd, 1.0)
+	return rate * (1.35 if keys.brake else 1.0) + swing * SWING * (1.0 - smoothstep(0.5, 1.1, across))
 func _drive(dt: float, keys: Intent, others: Array[CarBody]) -> void:
 	var c := car
 	var s: Dictionary = SPECS.get(c.type, SPECS.car)
 	var boat: bool = s.has("boat")
 	var row: bool = s.has("row")
+	var own: bool = self == Game.player and not boat and s.skid == 0.0
 	if soak > 0.0 or boat and c.wreck: _sink(dt); return
 	if spin != 0.0:
 		if not _hit(x, y, yaw + spin * dt, 1e6): yaw += spin * dt
@@ -331,7 +354,9 @@ func _drive(dt: float, keys: Intent, others: Array[CarBody]) -> void:
 	else:
 		# A smaller car turns in less room, but is not more nervous at speed.
 		var base: float = s.wheelbase * lerpf(Game.size, 1.0, minf(1.0, absf(fwd) / 15.0))
-		yaw_rate = fwd * tan(steer) / base * (1.5 if keys.brake else 1.0)
+		yaw_rate = fwd * tan(steer) / base
+		if own: yaw_rate = _corner(yaw_rate, fwd, s, keys, dt)
+		elif keys.brake: yaw_rate *= 1.5
 	if boat:
 		# A propeller steers when it pushes or the hull moves; oars do so on the spot.
 		steer = move_toward(steer, steer_in, 3.5 * dt)
@@ -339,8 +364,9 @@ func _drive(dt: float, keys: Intent, others: Array[CarBody]) -> void:
 		yaw_rate = steer * float(s.boat) * way
 	if hang: yaw_rate = steer_in * 0.25      # a touch, for the show
 	yaw += yaw_rate * dt
-	if not hang: lat *= exp(-(1.2 if keys.brake else grip * (1.0 - 0.45 * wet)) * dt)
-	lat += -yaw_rate * fwd * dt * (1.0 if hang else 0.0) if hang else -yaw_rate * fwd * dt * (0.6 if boat else 0.35 if keys.brake else 0.05 + 0.07 * wet)   # a little slide out of the curve
+	if not hang: lat *= exp(-(1.2 if keys.brake else grip * (1.0 - 0.45 * wet) * (1.0 - 0.82 * absf(swing))) * dt)
+	lat += -yaw_rate * fwd * dt * (1.0 if hang else 0.0) if hang else -yaw_rate * fwd * dt * (0.6 if boat else maxf(0.35 if keys.brake else 0.05 + 0.07 * wet, 0.62 * absf(swing)))   # a little slide out of the curve
+	if own: fwd = move_toward(fwd, 0.0, absf(lat) * 0.55 * dt)      # tyres that slide brake
 	hx = cos(yaw); hy = sin(yaw)
 	vx = fwd * hx - lat * hy
 	vy = fwd * hy + lat * hx
@@ -564,7 +590,7 @@ func enter(c: CarBody) -> void:
 	swim = false; hang = false; ped.ride = 0; _climb_v = 0.0
 	x = c.x; y = c.y; h = c.h; yaw = c.yaw
 	vx = cos(yaw) * c.v; vy = sin(yaw) * c.v
-	steer = 0.0; spin = 0.0; _dive = 0.0; vz = 0.0; soak = 0.0
+	steer = 0.0; spin = 0.0; swing = 0.0; _dive = 0.0; vz = 0.0; soak = 0.0
 	aloft = c.type == "heli" and h > Helis.top_below(x, y, h) + 0.5
 	spool = 1.0 if aloft else 0.0
 

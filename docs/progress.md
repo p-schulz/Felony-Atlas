@@ -904,6 +904,12 @@ calls it off. What follows (crime, engine, the player's car) is settled at the e
 - `core/src/view/aerials.cpp`: what stands on the roofs, made at run time from the walls of a tile and the walking grid, so existing worlds have it too. Television aerials on the ridges of homes, dishes, cell masts on flat roofs from 11 m, at most one lattice tower per tile from 15 m. Masts and towers are solid, and stay 15 m away from parked helicopters. Shown by `Fronts` up to 420 m. Older libraries show none.
 - Pictures: `shot.tscn` with `xmas doy=358 hour=17`, and `roofs` (prints where the masts are).
 
+## Handling
+
+- `PlayerBody._corner()`: the player's vehicle has a budget of grip (`HOLD` times `grip` of `SPECS`, less on wet or snowy roads). What the wheels ask for beyond it widens the curve: about 9 m of radius at 30 km/h, 30 m at 75, 60 m at 115. Before, a car took 6 g.
+- `swing`: braking in a curve (foot or hand, from 22 km/h on, fully from 60) unloads the rear, which comes round, up to about 37 degrees. Steering against it or leaving the brake catches it. Riders of two wheels get a third of it. `SWING` is the one number to turn.
+- Police, rivals and medics still drive by the old rules: their driving knows its speeds.
+
 ## Not verified: needs a real machine
 
 Everything so far ran in a container without a graphics card. In this order:
