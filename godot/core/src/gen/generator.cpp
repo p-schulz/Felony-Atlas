@@ -741,7 +741,7 @@ struct Main {
 		bool round = false;
 		if (auto it = net.ring.find(j.id); it != net.ring.end() && !j.merged) for (Corner &c : corners) {
 			const End &ei = j.ends[c.i], &ej = j.ends[c.j];
-			auto on_ring = [](const End &x) { return x.cap.on && x.edge->way->tags["junction"].in({ "roundabout", "circular" }); };
+			auto on_ring = [](const End &x) { return x.cap.on && x.edge->ring; };
 			if (!on_ring(ei) || !on_ring(ej) || c.type == Corner::Median) continue;
 			const V2 C = it->second;
 			const Pt &a = ei.cap.L, &b = ej.cap.R;

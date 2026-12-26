@@ -21,7 +21,7 @@ V2 leaving(const Edge &e, bool at_start, double s0) {
 	const PtS q = point_at(e.pts, e.cum, at_start ? s : e.L - s);
 	return norm(q.x - J.x, q.y - J.y);
 }
-bool rounded(const Edge &e) { return e.way->tags["junction"].in({ "roundabout", "circular" }); }
+bool rounded(const Edge &e) { return e.ring || e.way->tags["junction"].in({ "roundabout", "circular" }); }
 bool minor(const Edge &e) { return Str(e.prof.cls).in({ "service", "track" }); }
 } // namespace
 

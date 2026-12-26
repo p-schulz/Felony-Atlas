@@ -3266,7 +3266,7 @@ func t_maker() -> void:
 	ok(form != "" and boxes.sub(str(plan.query), "()", true).strip_edges() == form.replace("{bbox}", "").replace("{wide}", "").strip_edges(), "server/queries asks what the generator needs: a changed question needs a new number")
 	var there := MapMaker.cities()
 	ok(there.size() >= 10, "cities that came with the game", there.size())
-	path = await m.make_city(there.filter(func(c: Dictionary) -> bool: return c.id == "tuebingen")[0])
+	path = await m.make_city(there.filter(func(c: Dictionary) -> bool: return c.id == "karlsruhe")[0])
 	ok(path != "", "one of them is built without a network", m.error)
 	if path: DirAccess.remove_absolute(path)
 	path = await m.make_file("res://tests/overpass-test-town.json")

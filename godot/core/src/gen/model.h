@@ -119,6 +119,7 @@ struct Controls { std::vector<ControlLine> lines; std::vector<Arrow> arrows; boo
 // Trimmed centreline of an edge, as drawn.
 struct Trimmed { bool on = false; Pts P; Frames fr; Cum cum; double tA = 0, tB = 0, w0 = 0, w1 = 0; std::vector<double> bL, bR; std::vector<uint8_t> swL, swR; };
 struct Edge {
+	bool ring = false;                          // part of a roundabout, tagged as one or not
 	Pts pts;
 	std::vector<EdgeSeg> segs;
 	Profile prof;

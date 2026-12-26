@@ -576,7 +576,7 @@ It takes as long as it takes: no frame is dropped. The result is `build/trailer.
   The question lives in `server/queries/<n>.txt`; `t_maker` compares it with what the generator wants. Changed the query in C++? New file, new number in `MapMaker.QUERY`; old games keep theirs.
 - The third public server (maps.mail.ru) is no longer asked.
 - **Kept answers**: `user://cache/`, 30 days, 200 MB. The same place twice costs one request.
-- **15 cities come with the game** (`godot/cities/`, 13 MB, raw OSM extracts of 1 x 1 km without names of mappers or contact data). Built on the player's machine in seconds. `tools/fetch-cities.mjs` makes them.
+- **16 cities come with the game** (`godot/cities/`, 14 MB, raw OSM extracts of 1 x 1 km without names of mappers or contact data). Built on the player's machine in seconds. `tools/fetch-cities.mjs` makes them.
 - **Shop names** (`names.gd`): invented for shops, banks, filling stations, hospitals, stadiums and markets, the same at every visit. Real ones on request. The map packages keep the real names, so old worlds follow the setting.
   Streets, stations, stops, sights and police stations keep their names.
 - **Keys** (`keys.gd`): every key and pad button can be changed, whoever had it gets the old one. Digits, Esc, sticks and triggers are fixed. Texts name the key in use. F no longer enters vehicles; it had two jobs.
@@ -612,7 +612,7 @@ It takes as long as it takes: no frame is dropped. The result is `build/trailer.
 - **Motorways and country roads** (option `highways`): motorways are concrete slabs, 5 m to a lane, with tar in the joints, an asphalt hard shoulder of 2.75 m and wide edge lines. Roads outside of towns (`maxspeed` or `zone:traffic` say so) and slip roads get lighter, cleaner asphalt without the dirt of the city. Slip roads have rails on both sides.
 - **Turning lanes** (option `turn_lanes`): where two roads part at an acute angle, the ground between them used to be cut in half, which took a piece out of the lane next to the exit. Now that road widens until the other one has left (`flare_profile`), and the tip between them is asphalt up to 4 m of width (`fork_tip`). Works the same in towns: in the middle of Stuttgart the spots where a lane has no road under its edge went from 745 to about 500, and most of the rest are bends and dead ends. The two Stuttgart maps are baked anew; worlds generated earlier keep the old corners until they are generated again.
 - `scripts/world/works.gd`: lamps, smoke and turning parts. Warning lights shine steadily when flashing lights are off.
-- **The question to OpenStreetMap has changed: `server/queries/2.txt`.** A map server needs the new file. The 15 cities that come with the game were fetched with the old one: motorway signs yes, chimneys and masts as far as they are mapped as buildings.
+- **The question to OpenStreetMap has changed: `server/queries/2.txt`.** A map server needs the new file. The 16 cities that come with the game were fetched with the old one: motorway signs yes, chimneys and masts as far as they are mapped as buildings.
 - Only worlds made from now on have any of this. `tests/works.osm` is a made-up town with a bit of everything; the airport was looked at with Stuttgart's.
 
 ## Stations and a kit for rooms
@@ -962,7 +962,10 @@ calls it off. What follows (crime, engine, the player's car) is settled at the e
 - `generator.cpp`: a change of width takes about five times its size instead of twice (12 m at most, less on short pieces). What is left of a street between two
   junctions (under 5 m) gets their surface, without lines.
 - **Roundabouts** are round: the ring follows a circle through the mapped nodes. Guessed pavements go all around the outside or not at all, never into the middle
-  or on the islands of the arms. None of the four test cities has one that is tagged as such, so this was checked on made-up ones.
+  or on the islands of the arms. Rings that nobody tagged are found by their shape (`untagged_rings`): a closed loop of one-way streets, nearly a circle, no sharp
+  corner, no street through the middle. Who gives way still depends on the tag, as such rings often have traffic lights. Looked at in Karlsruhe: the ring at
+  Ludwig-Erhard-Allee (untagged), Maybachstrasse, Fiduciastrasse and Rondellplatz (tagged).
+- **Karlsruhe** is one of the cities that come with the game: Oststadt and part of the Suedstadt, 1 x 1 km around 49.0073, 8.4190.
 - **Cost:** 0.2 to 0.6 s for all of the Stuttgart map (1.9 km across), of about 30 s.
 - **Not done:** the ten self-crossing outlines at big interchanges, guide lines across big junctions, fewer tyre marks on them, lowered kerbs at driveways.
 
