@@ -47,7 +47,7 @@ static func finish() -> void:
 	var gap := (t - _last) / 1000.0
 	var first := _last == 0 or gap > 2000.0          # the menu was open
 	_last = t
-	var pipes := int(Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_DRAW) + Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_SURFACE) + Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_MESH))
+	var pipes := pipelines()
 	var made := pipes - _pipes
 	_pipes = pipes
 	if first: return
@@ -61,6 +61,8 @@ static func finish() -> void:
 		hitches.append({ "at": Game.now, "ms": gap, "why": why })
 		if hitches.size() > 6: hitches.pop_front()
 	if recording: _write(q, why)
+## Shaders put together so far.
+static func pipelines() -> int: return int(Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_DRAW) + Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_SURFACE) + Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_MESH))
 static func _why(q: Dictionary, made: int) -> String:
 	if made > 0: return "%d shaders made" % made
 	if tiles > 0: return "%d tiles shown" % tiles

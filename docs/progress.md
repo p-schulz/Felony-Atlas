@@ -512,7 +512,7 @@ seemed to jump when the player did. Drops now have places in the world, the box 
 
 ## Measuring
 
-- **Benchmark** (`benchmark.gd`; Options > Graphics, from the title screen): five views of Stuttgart, 8 s each, the camera turning once round:
+- **Benchmark** (`benchmark.gd`; Options > Graphics, from the title screen): five views of Stuttgart, 8 s each, the camera turning once round (and once before, so that streets are loaded and shaders made):
   from above, down the street, night and rain, over the roofs, explosions. Frames a second, the slowest hundredth, scripts, drawing thread,
   graphics card, and what held it back. Points are ten times the geometric mean of the frame rates. Kept in `user://benchmarks/`, compared with the last one.
 - **Best settings**: `Hardware.guess()` names a preset from the graphics card, cores, memory and screen. `Benchmark.search` measures it in the two

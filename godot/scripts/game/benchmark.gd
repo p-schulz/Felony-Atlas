@@ -11,6 +11,7 @@ const DIR := "user://benchmarks/"
 const CHOSEN := { "xmas": false, "time": "day", "weather": "clear", "classic": true, "blood": false, "size": 100, "radio": false, "fuel": false, "camera": "above", "interiors": true }
 const SECS := 8.0                  # of a view in a run
 const SCENES: Array[String] = ["FROM ABOVE", "DOWN THE STREET", "NIGHT AND RAIN", "OVER THE ROOFS", "EXPLOSIONS"]
+const SHORT := 3.0                 # ... in a search
 const HARD: Array[int] = [1, 2]    # what settings are judged by
 ## What a setting is set to when it should cost less, dearest looks last. In this order they are tried
 ## one by one when a whole preset is too much.
@@ -23,7 +24,9 @@ const LAST: Array[Dictionary] = [{ "scale3d": 60, "view": 35 }, { "scale3d": 50,
 static var on := false
 static var last := {}              # the result the menu shows
 static var _scene := 0
-static var _t := 0.0
+static var _t := 0.0               # where in the turn, 0 to SECS
+static var _pace := 1.0            # how fast: every measurement sees the whole circle
+static var _warm := false          # not measured yet
 static var _wrecks: Array[CarBody] = []
 
 static func map() -> String:
@@ -41,7 +44,7 @@ static func start(mode: String) -> Dictionary:
 	Prof.refresh()
 	var out := {}
 	if state.ok:
-		var shot := { "secs": 1e6, "words": [], "eye": func(_k: float, _t2: float) -> Array: return _eye(), "each": func(dt: float, _t2: float) -> void: _t += dt; _act(), "far": 260.0 }
+		var shot := { "secs": 1e6, "words": [], "eye": func(_k: float, _t2: float) -> Array: return _eye(), "each": func(dt: float, _t2: float) -> void: _t += dt * _pace; _act(), "far": 260.0 }
 		var film: Cinema = g.film
 		film.title = true
 		var list: Array[Dictionary] = [shot]
@@ -102,7 +105,7 @@ static func _act() -> void:
 	k.heat = 0.0; k.police.clear(); k.health = 100.0
 	if _scene != 4: return
 	var p := Game.player
-	if _wrecks.size() < 8 and _t > _wrecks.size() * 1.0:
+	if _wrecks.size() < (1 if _warm else 8) and _t > _wrecks.size() * 1.0:
 		var i := _wrecks.size()
 		var q := Vector2(p.x, p.y) + Vector2.from_angle(i * 2.4) * (4.0 + i * 0.4)
 		var c := Game.new_car("car", q.x, q.y, p.surface(q.x, q.y, p.h, 3.0), i * 0.8, Game.CAR_COLORS[i % Game.CAR_COLORS.size()], -700 - i)
@@ -114,18 +117,25 @@ static func _act() -> void:
 
 # ---------- measuring ----------
 static func _frame() -> void: await Game.main.get_tree().process_frame
-## Until every street around is there and the last change has gone through. No longer than 20 s.
+## Until every street around is there, every shader is made and the last change has gone through, while
+## the camera turns once. No longer than 20 s.
 static func _settle(secs: float) -> void:
+	_warm = true; _pace = SECS / secs
 	var w := Game.world
 	var end := Time.get_ticks_msec() + 20000
 	var calm := 0
+	var made := -1
 	while Cinema.on and calm < 12 and Time.get_ticks_msec() < end:
 		var had := w.tiles_here()
 		await _frame()
-		calm = calm + 1 if w._loads.is_empty() and w.tiles_here() == had else 0
+		var now := Prof.pipelines()
+		calm = calm + 1 if w._loads.is_empty() and w.tiles_here() == had and made == now else 0
+		made = now
 	var till := Time.get_ticks_msec() + int(secs * 1000.0)
 	while Cinema.on and Time.get_ticks_msec() < till: await _frame()
+	_warm = false; _pace = 1.0
 static func _measure(secs: float) -> Dictionary:
+	_pace = SECS / secs
 	var l: Array[Dictionary] = []
 	var began := Time.get_ticks_usec()
 	var was := began
@@ -187,7 +197,7 @@ static func _tuning(shot: Dictionary, was: Dictionary) -> Dictionary:
 			_go(i, shot, Lang.t("Looking for the best settings") + "   %d" % n[0])
 			await _settle(0.8)
 			_t = 0.0
-			var m: Dictionary = await _measure(1.6)
+			var m: Dictionary = await _measure(SHORT)
 			if not Cinema.on: return INF
 			worst = maxf(worst, load_of(m, refresh))
 		return worst
@@ -250,7 +260,7 @@ static func _costs(shot: Dictionary) -> Dictionary:
 			_go(i, shot, text)
 			await _settle(0.8)
 			_t = 0.0
-			var m: Dictionary = await _measure(1.6)
+			var m: Dictionary = await _measure(SHORT)
 			if not Cinema.on: return 0.0
 			sum += (maxf(m.gpu, m.script + m.draw) if held(m, refresh) else float(m.mid)) / HARD.size()
 		return sum
