@@ -138,7 +138,7 @@ var _bangs: Array[float] = []      # when vehicles exploded
 var _metres := 0.0
 var _worst := 0                    # the most heat since the police lost the player
 
-func on(cheat: String) -> bool: return active.has(cheat)
+func on(cheat: String) -> bool: return active.has(cheat) and Game.session == null       # not in company
 func goal(id: String) -> int: return LIST[id].get("goal", 1)
 func unlocked(cheat: String) -> bool:
 	for id: String in LIST: if LIST[id].cheat == cheat: return done.has(id)

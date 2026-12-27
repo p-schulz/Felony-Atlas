@@ -39,6 +39,8 @@ func open(file: String) -> bool:
 	manifest = m
 	_key_now = _ground_key()
 	return true
+## The same city, whoever has it: what the players of a session compare.
+func mark() -> String: return (text("manifest.json").md5_text() + bytes("objects.json").get_string_from_utf8().md5_text() + text("traffic.json").md5_text()).md5_text()
 func has(name: String) -> bool: return _zip.file_exists(name)
 func bytes(name: String) -> PackedByteArray: return _zip.read_file(name) if _zip.file_exists(name) else PackedByteArray()
 func text(name: String) -> String: return bytes(name).get_string_from_utf8()

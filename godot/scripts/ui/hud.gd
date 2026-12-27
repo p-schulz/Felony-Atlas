@@ -12,6 +12,7 @@ var comic := Comic.new()
 var impact := Impact.new()
 var tally := Tally.new()
 var wheel := Wheel.new()
+var chat := Chat.new()
 var arrow := { }                   # { at, angle, color, text } or empty
 var tags: Array[Dictionary] = []   # signs that hang in the air: { at, lines, color, shout }
 var cross := Vector2.INF
@@ -142,6 +143,7 @@ func _ready() -> void:
 	add_child(RingBox.new())
 	add_child(tally); Game.tally = tally
 	add_child(wheel)
+	add_child(chat)
 	_place.modulate.a = 0.0; _banner.visible = false; _objective.visible = false; _note.visible = false
 	Bus.banner.connect(func(title: String, sub: String, kind: String) -> void:
 		if Comic.enabled(): comic.splash(title, sub, kind); _banner_left = 0.0; return

@@ -1,11 +1,11 @@
 # Plan: multiplayer
 
-Status: a plan. Nothing of it is built. Numbers marked *est.* are calculated, not measured.
+Status: **stages 0 and 1 are built**, the rest is a plan. Numbers marked *est.* are calculated, not measured.
 
-One player opens a session: a city, a seed, a festival, some rules. Others join by address, on the same network, or through Steam.
+One player opens a session: a city, a seed, a festival, some rules. Others join through Steam.
 Everybody plays in the same town. Whoever wants to forms a squad, and squads do jobs that one person cannot.
 
-**Target:** 2 to 8 players, squads of up to 4, friends rather than strangers. Not in this plan: public servers, ranked play, voice chat (Steam and Discord have it).
+**Target:** 2 to 8 players, squads of up to 4, friends rather than strangers. Desktop only. Not in this plan: any connection other than Steam's, Android, public servers, ranked play, voice chat (Steam and Discord have it).
 
 ## 1. What the code gives us, and what it does not
 
@@ -62,12 +62,12 @@ What it costs:
   │  + Others                     │ ◄───────────── │                              │
   └──────────────┬────────────────┘  own state,    └──────────────┬───────────────┘
                  │                   20 per s                     │
-                 └─────────────  Wire: ENet │ Steam  ─────────────┘
+                 └─────────────  Wire: Steam  ────────────────────┘
 ```
 
 | New | What it does |
 |---|---|
-| `scripts/net/wire.gd` | One interface: open, connect, send (reliable or not), receive, close. `wire_enet.gd`, `wire_steam.gd`. The host may hold both at once, so that a Steam player and a phone meet in one session. |
+| `scripts/net/wire.gd` | The connection through Steam: open, enter, send (reliable or not), receive, leave. The only file that knows Steam. The tests put a stand-in under it (`tests/fake_steam.gd`) that is not part of an exported game. |
 | `scripts/net/session.gd` | `Game.session`. Lobby, list of players, rules, rights, joining and leaving. `null` when playing alone. |
 | `scripts/net/packets.gd` | Every message with its number, layout and limits. Written and read in one place. |
 | `scripts/net/others.gd` | The other players and what they own: smoothing, drawing, collisions, names above heads. |
@@ -76,7 +76,9 @@ What it costs:
 | `scripts/ui/chat.gd` | Section 5. |
 | `core/src/traffic/` | Several circles (`set_foci`), `pack(x, y, r)` writes a snapshot, `unpack(bytes)` fills a copy that does not think for itself. `vehicles_near`, `peds_near` and the drawing work on the copy unchanged. |
 
-**Not Godot's own `@rpc` and `MultiplayerSynchronizer`:** they are made for scenes with nodes. Here 700 people are entries in one C++ array, and only one transport can be active at a time. Godot's ENet connection is used, its scene layer is not.
+**Not Godot's own `@rpc` and `MultiplayerSynchronizer`:** they are made for scenes with nodes. Here 700 people are entries in one C++ array.
+
+**A star, not a web:** guests talk to the host only. The host checks what it passes on, and nobody can speak for anyone else.
 
 **One player alone** goes through none of this. `Game.session == null`, no copy, no delay.
 
@@ -99,36 +101,28 @@ Smoothing: others are drawn 100 to 150 ms in the past, between two known places.
 ## 4. Opening and joining a session
 
 **Host:** `MULTIPLAYER` in the title menu, then `OPEN A SESSION`.
-City and seed as for a new world, or an existing world. Festival. Players (2 to 8). Who may join: friends, anyone with the address, with a password. Rules: section 8. A running world can be opened as well, from the game menu.
+City and seed as for a new world, or an existing world. Players (2 to 8). Who may join: friends, or only who is invited. Rules: section 8. A running world can be opened as well, from the game menu.
 
-**Guest:** `JOIN`: sessions on this network, friends on Steam, or an address.
+**Guest:** picks a friend who has a session open, in the same menu, or accepts an invitation in Steam.
 
 **What happens then**
 
-1. **Greeting.** Version of the game, version of the protocol, name, password. Does not fit: a sentence that says what is wrong, not "connection failed".
-2. **The city.** The host names map, checksum and half size. Same file here: done. Otherwise the guest loads it, from the map server if there is one, else from the host. *Between 13 and 50 MB for the three that ship; with those nothing is sent.* The ground is worked out by the guest, as at any first visit.
+1. **Greeting.** Version of the game, version of the protocol. The name comes from Steam. Does not fit: a sentence that says what is wrong, not "connection failed".
+2. **The city.** The host names map, checksum and half size. Same file here: done. Otherwise the guest is told which one is missing. From stage 3 on the game fetches it, from the map server if there is one, else from the host. *Between 13 and 50 MB for the three that ship; with those nothing is sent.* The ground is worked out by the guest, as at any first visit.
 3. **The state.** Seed, day, hour, weather, festival, ledger, players. *Est.* below 200 KB.
 4. **On the street** near the host or the own squad, while the others go on playing.
 
 Lost connection: the place is kept for two minutes with money, weapons and squad. The game tries again by itself.
 **The host leaves: the session ends**, everybody keeps what they earned. Handing over to another machine is possible later, because the ledger is everywhere, but it is the most fragile part of any such game and not worth starting with.
 
-### Ways to connect
+### Steam, and nothing else
 
-| Way | For | Notes |
-|---|---|---|
-| **Same network** | all platforms | The host calls out every second, guests see a list. Android needs a permission for it. |
-| **Address (IP)** | all platforms | ENet over UDP, one port. The game asks the router to open it (UPnP) and says whether that worked. IPv4 **and** IPv6. Encrypted (DTLS). |
-| **Steam** | Windows, Linux, macOS | Lobby with invitation, "Join game" in the friends list. Steam's relay connects both sides, so no port, and no player sees another's address. |
-| **Own relay** (later) | Android and the rest without Steam | A small program on a rented server with session codes such as `KESSEL-42`. |
+Playing together goes through Steam on Windows, Linux and macOS. There is no joining by address, no search in the local network, no relay of our own, and no multiplayer on Android.
 
-Said plainly: **joining by address will fail for a good part of private connections.** Many cable and nearly all mobile connections share one IPv4 address among many customers, and no router setting helps. IPv6 helps when both sides have it. So Steam or a relay is not a luxury. It is the way most people will actually use.
-
-**Steam** needs an own App ID for release (a paid registration; Valve's test ID does for development) and a binding.
-[GodotSteam](https://github.com/GodotSteam/GodotSteam) exists as a GDExtension and gives access to lobbies and Steam's sockets, which fits `wire_steam.gd`. A second one,
-[steam-multiplayer-peer](https://github.com/expressobits/steam-multiplayer-peer), plugs into Godot's own multiplayer layer, which is not used here.
-**To check before stage 6:** a build for Godot 4.8, and the licence terms of Steam's own library files. They must not end up in this public repository unexamined. The game has to start without them.
-Accepting an invitation starts the game with `+connect_lobby <number>`, or arrives as an event when it already runs ([Steamworks](https://partner.steamgames.com/doc/api/ISteamMatchmaking)).
+- **Lobby:** for friends (they see it and can join by themselves) or by invitation only. Steam's relay connects both sides, so no port has to be opened and no player sees the address of another.
+- **Invitations** from the game menu or Steam's friends list. Accepting one starts the game with `+connect_lobby <number>`, or arrives as an event when it already runs ([Steamworks](https://partner.steamgames.com/doc/api/ISteamMatchmaking)).
+- **Binding:** [GodotSteam](https://github.com/GodotSteam/GodotSteam) 4.24, a GDExtension under the MIT licence. Checked: it loads in Godot 4.8. `python3 tools/build.py steam` fetches it. It brings Valve's own library files, which are not in this public repository. The game starts and passes its tests without it, and the menu then says why there is no multiplayer.
+- **App ID:** `felony/steam_app` in `project.godot`. 0 means Valve's test number 480, which everybody may use for trying things out; a lobby carries the name of the game so that one does not end up in somebody else's. **A release needs a number of its own** (a paid registration), also because Steam starts "Spacewar" on invitations under 480 when the game does not already run.
 
 ### Strangers' data
 
@@ -143,9 +137,9 @@ From the moment others can send us bytes, this is a program that reads bytes fro
 
 **Key: Enter opens, Enter sends, Escape closes.** Every letter key is taken. Enter is a second key for "use" today; during a session it belongs to the chat, and E stays "use". It can be changed like all keys (`keys.gd`).
 
-- **Shift+Enter** writes to the squad only. In the open line, Tab switches between ALL and SQUAD. The colour says which one it is.
-- **Bottom left, above the minimap.** The last six lines, fading after eight seconds, back when the line is open. Gritty style, no window. The game goes on; the character stands still or the vehicle rolls.
-- **Controller and touch:** a wheel with ready sentences ("Over here", "Need a car", "Police", "Wait", "Go", "Sorry"). They arrive translated, in the language of whoever reads them. On phones a button opens the keyboard.
+- **Shift+Enter** writes to the squad only (stage 4). In the open line, Tab switches between ALL and SQUAD. The colour says which one it is.
+- **Bottom left, above the speed.** The last six lines, fading after eight seconds, back when the line is open. Gritty style, no window. The game goes on; the character stands still or the vehicle rolls.
+- **Controller** (stage 4)**:** a wheel with ready sentences ("Over here", "Need a car", "Police", "Wait", "Go", "Sorry"). They arrive translated, in the language of whoever reads them.
 - **A marker** on the city map or the street is a message as well: "Alex: here".
 - **Things the game says** in the same place, in grey: who came, who left, who was arrested. Public shame is a feature.
 
@@ -158,12 +152,12 @@ From the moment others can send us bytes, this is a program that reads bytes fro
 | `/kick name`, `/ban name` | host only |
 | `/help` | the list |
 
-Rules: 160 characters, five lines in ten seconds, control characters out, and text is always shown as text: no BBCode, no links to click. A word filter that is on at first and can be switched off; through Steam its own one.
+Rules: 160 characters, five lines in ten seconds, control characters out, and text is always shown as text: no BBCode, no links to click. Steam's own word filter, as each reader has set it there.
 Every player can mute. The host can remove. **Nothing is stored**, neither on disk nor on a server. Chat can be switched off as a whole, also by the host.
 
 ## 6. Squads
 
-**Making one:** the list of players (hold Tab, or the game menu) has INVITE next to each name, as does the chat. The other one sees it for 30 seconds and accepts with one key.
+**Making one:** the list of players (game menu) has INVITE next to each name, as does the chat. The other one sees it for 30 seconds and accepts with one key.
 Whoever invites first is the leader. Up to four. A player is in one squad or in none; several squads in one session are fine, which is where it gets interesting.
 
 **What belongs to a squad**
@@ -276,18 +270,26 @@ Each one runs on its own, playing alone stays as it is, and each ends with somet
 
 | # | Stage | Contents | Size | Done when |
 |---|---|---|---|---|
-| **0** | **Foundation** | `Wire` with ENet, `packets`, `session`, greeting, version check. Two games on one machine from the tests, with delay and loss made artificially. | S | two instances know each other's names, at 150 ms and 5 % loss too |
-| **1** | **Seeing each other** | Guests load city and seed; others on foot and in vehicles, smooth, with name and collision. **Chat**, list of players. Traffic only at the host's. | M | walking and driving through one city together, and talking |
+| **0** | **Foundation** | **Built.** `Wire` with Steam: lobby, invitations, relay. `packets`, `session`, greeting, version check. Two games on one machine from the tests, over a stand-in for Steam, with delay and loss made artificially. | S | two instances know each other's names, at 150 ms and 5 % loss too |
+| **1** | **Seeing each other** | **Built.** Guests load city and seed; others on foot and in vehicles, smooth, with name and collision. **Chat**, list of players. Traffic only at the host's. | M | walking and driving through one city together, and talking |
 | **2** | **One city** | C++: several circles, snapshots, copy. Getting into vehicles, parked cars, trams. Clock, weather, signals. | **L** | both see the same bus, and only one of them can steal it |
 | **3** | **Consequences** | Shots, hits, explosions, fire, ragdolls, police per player, ledger, joining late, reconnecting, saving guests. Hardened map reader. | **L** | a chase with a spectator who arrives in the middle of it |
 | **4** | **Squads** | Invitations, shared heat, passengers, helping up, markers, rules between squads. | M | four in one car, one of them driving |
 | **5** | **Group missions** | New fields, roles, READY, bags. The bank first, then two more, then the editor. | L | the bank with two, three and four players |
-| **6** | **Steam** | Binding, lobby, invitations, relay, filter. | M | invitation from the friends list to the street |
-| **7** | **For everybody** | Relay with session codes, Android, handling of bad connections, menus, German, touch. | M | a phone and a PC in one squad |
+| **6** | **Ready to sell** | Own App ID, the build through Steam, what the friends list shows, handling of bad connections, a round of play tests. | M | strangers' computers, one evening, no list of excuses |
 
-Order: 0 to 3 are fixed. Steam can come after 1 if friends are to try it early; it does not depend on the rest. **Stage 2 is the one that decides.** If the snapshots do not hold what the calculation says, it shows there, before missions and squads are built on it.
+Order: 0 to 3 are fixed. **Stage 2 is the one that decides.** If the snapshots do not hold what the calculation says, it shows there, before missions and squads are built on it.
 
 A first version worth releasing: **0 to 4**. The bank follows as the reason to come back.
+
+### What stage 1 does not do yet
+
+- Guests see an empty city: the host's traffic and people come with stage 2. The bigger the city, the sadder this is.
+- Shots, fists and explosions hurt nobody but passers-by at the host's. Weapons are not seen in the hands of others, and neither are the police after them.
+- What breaks, breaks on one's own machine only. Vehicles taken and left are the exception: those everybody knows, latecomers too.
+- Indoors, underground and in trains one is not seen by the others.
+- A guest's money and weapons last as long as the session.
+- Both need the same city file. The game compares contents, not names.
 
 **macOS** needs newly built libraries from stage 2 on, all players the same version. The game says so at the greeting instead of behaving strangely.
 
@@ -304,11 +306,11 @@ A first version worth releasing: **0 to 4**. The bank follows as the reason to c
 | Risk | How likely | What then |
 |---|---|---|
 | The assumption "there is one player" sits in more places than expected | certain | Stages 1 and 3 are where it shows. Owning things locally keeps most of it harmless. |
-| Host's processor with several busy circles, on a phone above all | likely | Overlapping circles are merged; smaller circles; phones join but do not host |
+| Host's processor with several busy circles | likely | Overlapping circles are merged; smaller circles |
 | Ramming each other feels soft | likely | The heavier one decides; more often sent when close; accept the rest |
-| Address joining fails at home | about every third or second try, *est.* | Steam, IPv6, relay. Say it in the menu. |
-| Steam binding late for a new Godot | possible | `wire_steam.gd` is one file; Steam's interface can be bound in our own C++ library |
-| Somebody spoils the session | certain with strangers | Mute, remove, password, friends as default |
+| Steam is down, or somebody does not have it | rare | They play alone. That is the price of having one way only. |
+| Steam binding late for a new Godot | possible | `wire.gd` is one file; Steam's interface can be bound in our own C++ library |
+| Somebody spoils the session | certain with strangers | Mute, remove, invited only, friends as default |
 
 ## 12. Decisions wanted
 
@@ -317,5 +319,5 @@ A first version worth releasing: **0 to 4**. The bank follows as the reason to c
 | How many players? | 8, squads of 4 |
 | Cooperative or against each other? | Cooperative first; damage between squads as a rule, off by default |
 | Whose story? | The host's |
-| When Steam? | After stage 4, unless friends should test through it earlier |
-| Who may host? | Desktop. Phones join. |
+| Which connection? | **Decided:** Steam only, desktop only |
+| Valve's libraries in the releases on GitHub? | Not before the licence terms are read; until then who builds the game fetches them |

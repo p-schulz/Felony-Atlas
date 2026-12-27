@@ -8,6 +8,8 @@ extends Control
 signal play(path: String)            # a city that is not kept
 signal play_world(id: String)
 signal trailer
+signal open_party                  # let others into this city
+signal join_party(lobby: int)
 signal bench(mode: String)          # run, tune, costs: Benchmark
 
 const TOWN := "musterstadt"
@@ -93,6 +95,8 @@ var _pool: Array[LineEdit] = [LineEdit.new(), LineEdit.new(), LineEdit.new(), Li
 var _puts: Array[Callable] = []    # what happens to their text
 var _edits: Array[LineEdit] = [_place, _name, _seed, _addr]
 var missions := MissionPages.new(self)
+var party := false                 # the next world is opened for others
+var _look_again := 0.0             # s until the page with the players is made anew
 var _worlds: Array[Dictionary] = []
 var _world := {}                   # the one looked at
 var _picture: Texture2D
@@ -192,6 +196,7 @@ func _head(label: String) -> Dictionary: return { "k": "head", "label": label }
 func _return() -> Dictionary: return _item("BACK", _go_back)
 
 func _build() -> void:
+	if _page in ["main", "party", "worlds"]: party = false        # whoever turned back wants to play alone
 	_rows.clear()
 	var r: Array[Dictionary] = []
 	match _page:
@@ -203,6 +208,7 @@ func _build() -> void:
 				if Game.news.paper: r.insert(1, _item("NEWSPAPER", func() -> void: read.emit(), "WHAT YOU DID, ACCORDING TO OTHERS"))
 				r.insert(-2, _feasts())
 				r.insert(-2, _item("MISSIONS", _go.bind("missions"), "WRITE YOUR OWN AND PLAY THEM"))
+				if _company() and not Game.sandbox.on: r.insert(1, _item("MULTIPLAYER", _go.bind("party"), tr("%d PLAYERS IN THIS CITY") % (Game.session.others.peers.size() + 1) if Game.session else "LET FRIENDS INTO THIS CITY, THROUGH STEAM"))
 				if Game.sandbox.on: r.insert(1, _item("TEST SITE", _go.bind("sandbox"), "TOOLS, GRAVITY, MUSCLES, SLOW MOTION")); r[1].color = Grit.GREEN
 				if kept: r.insert(2, _item("SAVE A COPY", _copy_running, "THE WORLD SAVES ITSELF. A COPY IS A WAY BACK"))
 				r.append(_item("SAVE AND QUIT", func() -> void: leave.emit()) if kept else _item("QUIT TO TITLE", _ask.bind("LEAVE THIS CITY?", func() -> void: leave.emit())))
@@ -210,6 +216,7 @@ func _build() -> void:
 				if _worlds:
 					r = [_item("CONTINUE", func() -> void: play_world.emit(_worlds[0].id), tr("%s: DAY %d IN %s") % [_worlds[0].name, _worlds[0].day, _worlds[0].place]), _item("WORLDS", _go.bind("worlds"), tr("%d SAVED") % _worlds.size())]
 				r.append_array([_item("NEW WORLD", _new_world, "A CITY, A SEED, AND ALL YOU DO THERE", _maps.is_empty()), _item("TUTORIAL TOWN", _learn, "EVERYTHING ON ONE SQUARE KILOMETRE, WITH ROSA ON THE PHONE", MapPackage.find(TOWN) == ""), _feasts(), _item("MISSIONS", _go.bind("missions"), "WRITE YOUR OWN AND PLAY THEM"), _item("RAGDOLL TEST SITE", func() -> void: sandbox.emit(), "DUMMIES, TOOLS AND NO CONSEQUENCES", MapPackage.find(Sandbox.MAP) == ""), _achievements(), _item("OPTIONS", _go.bind("options")), _item("CONTROLS", _go.bind("keys")), _item("TRAILER", func() -> void: trailer.emit(), "54 SECONDS. ESC ENDS IT", not Showreel.possible()), _item("CREDITS", _go.bind("credits"))])
+				if _company(): r.insert(2 if _worlds else 1, _item("MULTIPLAYER", _go.bind("party"), "ONE CITY, UP TO EIGHT PLAYERS, THROUGH STEAM"))
 				r.append(_item("QUIT", func() -> void: get_tree().quit()))
 		"worlds":
 			for w in _worlds: r.append(_item(w.name, _look.bind(w), "")); r[-1].world = w
@@ -280,6 +287,7 @@ func _build() -> void:
 			if Settings.get_value("real_time"): for q in r: if q.label in ["TIME OF DAY", "LENGTH OF A DAY"]: q.off = true; q.tip = "REAL TIME IS ON"
 		"graphics": r = _graphics_rows()
 		"feasts": r = _feast_rows()
+		"party": r = _party_rows()
 		"dev": r = _dev_rows()
 		"bench": r = _bench_rows()
 		"sandbox": r = _sandbox_rows()
@@ -515,6 +523,39 @@ func _feast_rows() -> Array[Dictionary]:
 		for q: Array in [["DAY", "day"], ["DUSK", "dusk"], ["NIGHT", "night"]]: r.append(_item(q[0], func() -> void: Game.world.set_hour(Game.world.preset_hour(q[1])); _say(tr("IT IS %s") % Daylight.clock_text(Game.world.hour), GOLD)))
 	r.append(_return())
 	return r
+static func _company() -> bool: return not OS.has_feature("mobile")
+func _party_rows() -> Array[Dictionary]:
+	var s := Game.session
+	if s:
+		var l: Array[Dictionary] = [_item("INVITE", func() -> void: s.wire.invite(), "OPENS STEAM'S LIST OF YOUR FRIENDS")]
+		l[0].color = Grit.GREEN
+		l.append(_head("IN THIS CITY"))
+		l.append(_fact(s.name_of(s.slot).to_upper(), "HOST" if s.host else "YOU", s.color_of(s.slot)))
+		for q: Others.Peer in s.others.peers.values():
+			var state := ("HOST" if q.slot == 0 else tr("%d MS") % q.ping) if q.here else "LOADING"
+			if not s.host: l.append(_fact(q.name.to_upper(), state, s.color_of(q.slot))); continue
+			var id := q.slot
+			l.append(_item(q.name.to_upper(), _ask.bind(tr("SEND %s AWAY?") % q.name.to_upper(), func() -> void: s.kick(id); _go_back()), tr(state) + ". " + tr("CHOOSE TO SEND THEM AWAY"))); l[-1].color = s.color_of(id)
+		if s.host: l.append(_item("END THE SESSION", _ask.bind("THE OTHERS HAVE TO LEAVE. YOUR CITY GOES ON", func() -> void: s.end(); _go_back())))
+		l.append(_return())
+		return l
+	if Game.main.steam() == null:
+		return [_item("TRY AGAIN", _build, Wire.trouble), _return()]
+	var r: Array[Dictionary] = []
+	if not Game.running:
+		r.append(_head("FRIENDS IN A SESSION"))
+		var l := Wire.friends()
+		for q in l: r.append(_item(q.name.to_upper(), func() -> void: join_party.emit(q.lobby), "JOIN THEM")); r[-1].color = Grit.GREEN
+		if l.is_empty(): r.append({ "k": "text", "label": "NOBODY YET. AN INVITATION IN STEAM WORKS TOO", "color": DIM })
+		r.append(_head("OPEN ONE YOURSELF"))
+	r.append(_choice("PLAYERS", "party_size", range(2, Session.MOST + 1).map(func(n: int) -> Array: return [n, str(n)]), "AT MOST, YOU INCLUDED"))
+	r.append(_choice("WHO MAY COME", "party_who", [["friends", "FRIENDS"], ["invited", "INVITED ONLY"]], "FRIENDS: THEY SEE THE SESSION AND CAN JOIN BY THEMSELVES"))
+	if Game.running: r.append(_item("OPEN THIS CITY", func() -> void: open_party.emit(); _resume(), "IT GOES ON WHILE THE MENU IS OPEN, AND CHEATS ARE OFF")); r[-1].color = Grit.GREEN
+	else:
+		for w in _worlds.slice(0, 5): r.append(_item(w.name, func() -> void: party = true; play_world.emit(w.id), tr("DAY %d IN %s") % [w.day, w.place]))
+		r.append(_item("NEW WORLD", func() -> void: _new_world(); party = true)); r[-1].color = Grit.GREEN
+	r.append(_return())
+	return r
 func _feat_rows() -> Array[Dictionary]:
 	var f := Game.feats
 	var r: Array[Dictionary] = [_item("CHEATS", _go.bind("cheats"), "AS MANY AS YOU EARNED", f.done.is_empty())]
@@ -572,7 +613,7 @@ func _map() -> Dictionary:
 	return _maps[0] if _maps else {}
 ## Pages to read: up and down scroll.
 func _reading() -> bool: return _page in ["status", "credits"] or _page == "keys" and _device == "TOUCH"
-func _title() -> String: return tr({ "worlds": "WORLDS", "world": "WORLD", "create": "NEW WORLD", "city": "SELECT CITY", "new": "NEW CITY", "options": "OPTIONS", "game": "GAME", "feasts": "FESTIVALS", "graphics": "GRAPHICS", "dev": "TOOLS", "bench": "RESULT", "sandbox": "TEST SITE", "sound": "SOUND", "first": "BEFORE YOU START", "ease": "SEEING AND READING", "look": "LOOK", "status": "STATUS", "feats": "ACHIEVEMENTS", "cheats": "CHEATS", "keys": "CONTROLS", "credits": "CREDITS", "ask": "SURE?", "load": "PLEASE WAIT", "missions": "MISSIONS", "mission": "MISSION", "step": "STEP" }.get(_page, ""))
+func _title() -> String: return tr({ "worlds": "WORLDS", "world": "WORLD", "create": "NEW WORLD", "city": "SELECT CITY", "new": "NEW CITY", "options": "OPTIONS", "game": "GAME", "feasts": "FESTIVALS", "party": "MULTIPLAYER", "graphics": "GRAPHICS", "dev": "TOOLS", "bench": "RESULT", "sandbox": "TEST SITE", "sound": "SOUND", "first": "BEFORE YOU START", "ease": "SEEING AND READING", "look": "LOOK", "status": "STATUS", "feats": "ACHIEVEMENTS", "cheats": "CHEATS", "keys": "CONTROLS", "credits": "CREDITS", "ask": "SURE?", "load": "PLEASE WAIT", "missions": "MISSIONS", "mission": "MISSION", "step": "STEP" }.get(_page, ""))
 
 # ---------- moving around ----------
 signal leave
@@ -787,6 +828,7 @@ func _wait(text: String) -> void:
 		_tip = TIPS[randi() % TIPS.size()]; _tip_at = _t
 	_page = "load"; _sel = 0; _scroll = 0.0; _note = ""
 	_build()
+func wait_for(text: String) -> void: _wait(text)
 ## The world that is about to load: its own picture, if it has one.
 func show_world(w: Dictionary) -> void: _scene = _look_of(w); _where = str(w.name)
 func _get_place() -> void:
@@ -905,6 +947,9 @@ func _process(dt: float) -> void:
 	elif not on and _music.playing: _music.stop()
 	if not visible: return
 	_t += minf(dt, 0.1)
+	# Who is there changes by itself.
+	_look_again -= dt
+	if _page == "party" and _look_again <= 0.0 and not _hold and Wire.trouble == "": _look_again = 2.0; _build()
 	if _hold:
 		# Held down, it goes on, but only while the finger stays on it.
 		_held -= dt

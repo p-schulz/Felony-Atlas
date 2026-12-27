@@ -1018,7 +1018,13 @@ Options > Game. `day_minutes`: how long a day takes in minutes (24: a second is 
 
 ## Multiplayer
 
-Planned, not begun: [multiplayer-plan.md](multiplayer-plan.md).
+Stages 0 and 1 of [multiplayer-plan.md](multiplayer-plan.md) are built: opening a session through Steam, joining, seeing each other on foot and in vehicles, ramming, chat, list of players. Steam is the only way in; Android has no multiplayer.
+
+- `scripts/net/wire.gd` is Steam, `packets.gd` every message, `session.gd` who is here and what they may do (`Game.session`, null when alone), `others.gd` the other players on this screen. `scripts/ui/chat.gd` is the chat.
+- `python3 tools/build.py steam` fetches GodotSteam 4.24 into `godot/addons/godotsteam` (not in the repository). Without it everything else works and the menu says why. App ID: `felony/steam_app` in `project.godot`, 0 for Valve's test number.
+- The tests `net` and `company` do without Steam. `company` starts two whole games (`tests/two.tscn`) with 60 ms delay each way and 5 % loss.
+- Parked vehicles are known by where the city put them, not by counting: a slow computer may find fewer berths for boats.
+- **Not verified:** real Steam. It takes two computers with two accounts that are friends. Both need the plugin and the same version of the game.
 
 ## Not verified: needs a real machine
 

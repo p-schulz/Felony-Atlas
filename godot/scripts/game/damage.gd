@@ -42,7 +42,7 @@ func bodies() -> Array[CarBody]:
 func _spared(c: CarBody) -> bool: return not takes(c) or Game.magic.safe(c) or Game.player != null and c == Game.player.car and Game.feats.on("cover")
 ## c was hit at `at` with `speed` m/s.
 func hit(c: CarBody, at: Vector2, speed: float) -> void:
-	if speed < FLOOR or _spared(c): return
+	if speed < FLOOR or _spared(c) or Game.session and Game.session.others.owner(c): return
 	var q := (at - Vector2(c.x, c.y)).rotated(-c.yaw) / Vector2(c.L / 2.0, c.W / 2.0)       # ahead, to the left
 	# Of one crash only the hardest blow counts.
 	var l: Array = _last.get(c, [-9.0, 0, 0.0])

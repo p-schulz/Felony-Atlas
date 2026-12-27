@@ -34,6 +34,9 @@ static func inertia(c: CarBody) -> float: return mass(c) * (c.L * c.L + c.W * c.
 ## x, y: velocity, z: spin.
 func motion(c: CarBody) -> Vector3:
 	if drivers.has(c): var d: PlayerBody = drivers[c]; return Vector3(d.vx, d.vy, d.spin)
+	if Game.session:
+		var q := Game.session.others.owner(c)
+		if q: return Vector3(q.v.x, q.v.y, 0.0)
 	if _of.has(c): var m: Moving = _of[c]; return Vector3(m.v.x, m.v.y, m.spin)
 	return Vector3(cos(c.yaw) * c.v, sin(c.yaw) * c.v, 0.0)
 static func movable(c: CarBody, speed: float) -> bool: return not c.rail and not c.solid_only and (speed > TAP or not c.is_simulated())
@@ -44,6 +47,7 @@ func kick(c: CarBody, dv: Vector2, dspin: float) -> void:
 		d.vx += dv.x; d.vy += dv.y; d.spin = clampf(d.spin + dspin, -5.0, 5.0); d.bump = 0.0
 		d.jolt = maxf(d.jolt, dv.length())
 		return
+	if Game.session and Game.session.others.owner(c): Game.session.strike(c, dv, dspin); return
 	var m: Moving = _of.get(c)
 	if m == null:
 		if dv.length() < 0.05 and absf(dspin) < 0.05: return

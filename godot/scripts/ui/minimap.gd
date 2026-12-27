@@ -106,6 +106,7 @@ func _draw() -> void:
 	var t := j.target()
 	if t and not t.booth and not t.has("hidden"): _pin(Vector2(t.x - p.x, p.y - t.y) * s, Game.hex(t.color), 6.0, false)
 	if Game.route.marker != Vector2.INF: _pin(Vector2(Game.route.marker.x - p.x, p.y - Game.route.marker.y) * s, CityMap.MARK, 5.0, false)
+	if Game.session: for q: Others.Peer in Game.session.others.shown(): _pin(Vector2(q.x - p.x, p.y - q.y) * s, Game.hex(Others.color(q.slot)), 4.5, false)
 	var arrow := PackedVector2Array()
 	for q: Vector2 in [Vector2(10, 0), Vector2(-6, 6), Vector2(-3, 0), Vector2(-6, -6)]: arrow.append(c + q.rotated(turn - p.yaw))
 	draw_colored_polygon(arrow, Color("ff7a1a"))

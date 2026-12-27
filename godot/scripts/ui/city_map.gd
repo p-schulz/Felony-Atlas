@@ -234,6 +234,11 @@ func _draw() -> void:
 		draw_line(c, c + Vector2(0, -26), Color.BLACK, 5.0); draw_line(c, c + Vector2(0, -26), INK, 2.0)
 		draw_colored_polygon([c + Vector2(1, -27), c + Vector2(20, -20), c + Vector2(1, -13)], MARK)
 		draw_circle(c, 3.5, MARK)
+	if Game.session:
+		for q: Others.Peer in Game.session.others.shown():
+			var c := to_screen(Vector2(q.x, q.y))
+			draw_circle(c, 8.5, Color.BLACK); draw_circle(c, 7.0, Game.hex(Others.color(q.slot)))
+			_text(f, c + Vector2(12, 5), q.name, 13)
 	# The player.
 	var p := Game.player
 	var me := to_screen(Vector2(p.x, p.y))
