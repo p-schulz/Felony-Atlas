@@ -135,9 +135,9 @@ func _process(dt: float) -> void:
 			var now := Input.is_joy_button_pressed(j, b)
 			if now and not _held.get(b, false):
 				_held[b] = now
+				if b in [Keys.no(), JOY_BUTTON_START]: close(); return
+				if b == Keys.yes(): snap()
 				match b:
-					JOY_BUTTON_B, JOY_BUTTON_START: close(); return
-					JOY_BUTTON_A: snap()
 					JOY_BUTTON_X: _play(0.25)
 					JOY_BUTTON_Y: _buttons.look.pressed.emit()
 			_held[b] = now

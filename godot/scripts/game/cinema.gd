@@ -152,7 +152,7 @@ static func w_low(q: Vector3) -> float: var g := Game.map.height(q.x, q.y, q.z, 
 func _input(e: InputEvent) -> void:
 	if Benchmark.on:
 		if e.is_action("perf") or e.is_action("profile"): return
-		if e is InputEventJoypadButton and e.pressed and e.button_index in [JOY_BUTTON_START, JOY_BUTTON_B]: get_viewport().set_input_as_handled(); stop(); return
+		if e is InputEventJoypadButton and e.pressed and e.button_index in [JOY_BUTTON_START, Keys.no()]: get_viewport().set_input_as_handled(); stop(); return
 	if title:
 		if e is InputEventKey and e.pressed and e.physical_keycode == KEY_ESCAPE: get_viewport().set_input_as_handled(); stop()
 		return

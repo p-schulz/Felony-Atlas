@@ -70,7 +70,13 @@ static func bind_pad(role: int, to: int) -> void:
 	d[role] = to
 	Settings.put("pad", d)
 static func button(role: int) -> int: return Settings.get_value("pad").get(role, role)
-static func reset() -> void: Settings.put("keys", {}); Settings.put("pad", {})
+static func reset() -> void: Settings.put("keys", {}); Settings.put("pad", {}); Settings.put("swap_ab", false)
+
+# ---------- menus ----------
+## Godot has no button of a controller for "accept" and "cancel". These two stay where they are,
+## whatever the game uses them for.
+static func yes() -> JoyButton: return JOY_BUTTON_B if Settings.get_value("swap_ab") else JOY_BUTTON_A
+static func no() -> JoyButton: return JOY_BUTTON_A if Settings.get_value("swap_ab") else JOY_BUTTON_B
 
 # ---------- their names ----------
 static func label(action: String) -> String: return title(code(action))

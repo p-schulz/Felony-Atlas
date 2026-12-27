@@ -2434,5 +2434,10 @@
 	"/w name text: to one player. /mute name. /invite. /kick name: the host only.": "/w Name Text: an einen Spieler. /mute Name. /invite. /kick Name: nur der Gastgeber.",
 	"in the menu": "im Menü",
 	"Not while others are here.": "Nicht, solange andere da sind.",
-	"The host decides that.": "Das entscheidet der Gastgeber."
+	"The host decides that.": "Das entscheidet der Gastgeber.",
+	"IN MENUS": "IN MENÜS",
+	"SELECT": "AUSWÄHLEN",
+	"GO BACK": "ZURÜCK",
+	"SWAP THESE TWO": "DIESE BEIDEN TAUSCHEN",
+	"NINTENDO STYLE: THE RIGHT BUTTON SELECTS, THE LOWER ONE GOES BACK": "WIE BEI NINTENDO: DIE RECHTE TASTE WÄHLT AUS, DIE UNTERE GEHT ZURÜCK"
 }

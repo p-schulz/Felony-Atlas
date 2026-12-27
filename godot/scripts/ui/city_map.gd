@@ -144,8 +144,8 @@ func _process(dt: float) -> void:
 		for b in range(JOY_BUTTON_A, JOY_BUTTON_DPAD_RIGHT + 1):
 			var now := Input.is_joy_button_pressed(j, b)
 			if now and not _held.get(b, false):
-				if b in [JOY_BUTTON_B, JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_START]: close(); return
-				if b == JOY_BUTTON_A: _mouse = Vector2.INF; _mark(size / 2)
+				if b in [Keys.no(), JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_START]: close(); return
+				if b == Keys.yes(): _mouse = Vector2.INF; _mark(size / 2)
 				if b == JOY_BUTTON_X: Game.route.forget(); Game.route.update()
 			_held[b] = now
 	if d != Vector2.ZERO: _pan(-d.limit_length(1.0) * 620.0 * dt)
@@ -268,7 +268,7 @@ func _draw() -> void:
 		draw_rect(box, PAPER); draw_rect(box, Color("303741"), false, 1.0)
 		for i in lines.size(): draw_string(f, box.position + Vector2(14, 21 + i * 20), lines[i], HORIZONTAL_ALIGNMENT_LEFT, wide, 15, INK if i == 0 else Hud.MUTED)
 	_text(f, Vector2(16 + m.x, 34 + m.y), tr("Where?" if _pick.is_valid() else "City map").to_upper(), 22, Hud.ACCENT)
-	if not Game.touch: _text(f, Vector2(16 + m.x, 54 + m.y), (tr("%s picks the place. %s cancels.") % [Signs.pad(JOY_BUTTON_A), Signs.pad(JOY_BUTTON_B)] if Game.pad_active else tr("Click the place. %s cancels.") % Signs.key("map")) if _pick.is_valid() else tr("%s sets a marker. %s closes.") % [Signs.pad(JOY_BUTTON_A), Signs.pad(JOY_BUTTON_B)] if Game.pad_active else tr("Click sets a marker. %s closes.") % Signs.key("map"), 13, Hud.MUTED)
+	if not Game.touch: _text(f, Vector2(16 + m.x, 54 + m.y), (tr("%s picks the place. %s cancels.") % [Signs.plate(Keys.yes()), Signs.plate(Keys.no())] if Game.pad_active else tr("Click the place. %s cancels.") % Signs.key("map")) if _pick.is_valid() else tr("%s sets a marker. %s closes.") % [Signs.plate(Keys.yes()), Signs.plate(Keys.no())] if Game.pad_active else tr("Click sets a marker. %s closes.") % Signs.key("map"), 13, Hud.MUTED)
 	_legend(f, m)
 	_buttons(f, s, m)
 func _letter(f: Font, c: Vector2, t: String, px: int) -> void:

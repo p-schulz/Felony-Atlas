@@ -2890,6 +2890,13 @@ func t_choices() -> void:
 	m._sel = m._rows.find_custom(func(q: Dictionary) -> bool: return q.label == tr("HORN, TOW ROPE")); m._enter()
 	m._unhandled_input(key.call(KEY_5)); ok(m._asked == "horn", "digits are taken")
 	m._unhandled_input(key.call(KEY_F7)); ok(m._asked == null and Keys.code("horn") == KEY_F7 and m._page == "keys", "asked for in the menu")
+	var tap := func(b: int) -> void:
+		var e := InputEventJoypadButton.new(); e.button_index = b as JoyButton; e.pressed = true; m._unhandled_input(e)
+	m._root("options"); m._trail = [["main", 0]]; m._sel = m._rows.find_custom(func(q: Dictionary) -> bool: return q.k == "item" and q.label != "BACK")
+	tap.call(JOY_BUTTON_A); ok(m._page != "options", "A selects"); tap.call(JOY_BUTTON_B); ok(m._page == "options", "B goes back", m._page)
+	Settings.put("swap_ab", true)
+	tap.call(JOY_BUTTON_B); ok(m._page != "options", "or the other way round"); tap.call(JOY_BUTTON_A); ok(m._page == "options", "both of them")
+	Settings.put("swap_ab", false)
 	Keys.bind_pad(JOY_BUTTON_Y, JOY_BUTTON_X)
 	ok(Keys.button(JOY_BUTTON_Y) == JOY_BUTTON_X and Keys.button(JOY_BUTTON_X) == JOY_BUTTON_Y, "buttons too")
 	Keys.reset(); ok(key.call(KEY_E).is_action("use") and Keys.label("horn") == "H", "as it was")
