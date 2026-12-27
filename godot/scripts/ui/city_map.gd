@@ -103,7 +103,9 @@ func _input(e: InputEvent) -> void:
 			_fingers.erase(e.index)
 	elif e is InputEventScreenDrag:
 		if not _fingers.has(e.index): return
-		if _fingers.size() == 1: _moved += e.relative.length(); if _moved >= 12.0: _pan(e.relative)
+		if _fingers.size() == 1:
+			_moved += e.relative.length()
+			if _moved >= 12.0: _pan(e.relative)
 		elif _fingers.size() == 2:
 			var o: Vector2 = _fingers[_fingers.keys().filter(func(i: int) -> bool: return i != e.index)[0]]
 			_zoom(clampf(o.distance_to(e.position) / maxf(20.0, o.distance_to(_fingers[e.index])), 0.7, 1.4), (o + e.position) / 2)

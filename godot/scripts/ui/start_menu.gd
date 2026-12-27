@@ -284,6 +284,7 @@ func _build() -> void:
 				_switch("OPENING FILM", "intro", "BEFORE THE FIRST DAY OF A NEW WORLD"),
 				_switch("MINIMAP", "minimap"),
 				_switch("BLOOD", "blood"),
+				_switch("CUT SCENES", "scenes", "TALKS IN THE STORY AS SHORT FILMS. ANY KEY: THE NEXT LINE. ESCAPE: ALL OF IT"),
 				_switch("ROOMS BEHIND DOORS", "interiors", "SHOPS, OFFICES, WAREHOUSES. OFF: EVERYTHING IS SETTLED AT THE DOOR"),
 				_choice("SHOP NAMES", "names", [["invented", "INVENTED"], ["real", "AS ON THE MAP"]], tr("OF SHOPS, BANKS AND OTHER FIRMS. STREETS AND SIGHTS ARE ALWAYS REAL") + (tr(". FROM THE NEXT START") if Game.running else "")),
 				_return()]

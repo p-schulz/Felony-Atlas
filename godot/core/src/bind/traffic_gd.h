@@ -41,6 +41,8 @@ public:
 	// Closes the block at (x, y) to traffic: { line, gates: [{ x, y, h, yaw }] }, or {} if that
 	// would leave someone without a way.
 	godot::Dictionary close_street(double x, double y, double least, double most);
+	bool force_signals(double x, double y, double r, int state, double secs);
+	godot::PackedFloat32Array junctions();
 	void open_streets() { if (sim) sim->open_all(); }
 	godot::Array jams(double least) const;                                       // [{ level, line }]
 	void reseed() { if (sim && !sim->mirror) { sim->reseed(); prune(); } }

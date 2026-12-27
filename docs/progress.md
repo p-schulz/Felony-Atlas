@@ -1075,6 +1075,16 @@ Stages 0 and 1 of [multiplayer-plan.md](multiplayer-plan.md) are built: opening 
 - **Sirens** (`TrafficSim::give_way`, C++): vehicles ahead move to the kerb as far as there is room (`bike_lat` knows about parked cars) and stop, the inner lane moves the other way, oncoming traffic slows down, crossing traffic waits at its line. After 9 s they lose patience and drive on. A siren that stands counts as none. Works for police, ambulances, fire engines and the player's own.
 - **Drinks** (`Tipsy`): bars, pubs, clubs, restaurants, cafés. Two minutes from the last glass, up to four glasses. Walking and steering drift, the picture doubles (`screen.gdshader`), running ends on the ground now and then. Options > shaking camera off keeps the picture still. Sleep, hospital and cell sober up. Bars that are not for sale are a new kind of place, `bar`, placed last so that nothing else moved.
 
+## The long story and the scanner
+
+- `docs/story-script.md` is the script for people, `godot/story/story.json` what the game plays, `docs/story.md` its printout (`node tools/story-doc.mjs`). 60 missions, about 640 spoken lines, English and German.
+- `cast.gd`: people of the story in person (steps `meet`, `ride`, `scan`), their talks as films (`cinema.gd`); with police about or without room for a camera the same lines go to the dialog box. A passenger walks to the car; if that takes too long, they get in anyway.
+- `scanner.gd`: the survey view (key `scan`, C; picture: `survey` in `screen.gdshader`). `FROM` says which mission hands out what. After "Deleted" everything is gone and cameras ignore Mika; "Campaign Trail" brings it back; the ending `ending_law` takes it away for good. Not in multiplayer, everything at once in the sandbox.
+- Steps: `hack` (n control boxes, view on, use key), `scan` (somebody among passers-by), `blind: true` (no arrow, only directions), `wave: true` (lights ahead turn green), `kit: ["signals"]` lends a power for one step.
+- C++: `OsmTraffic.force_signals` and `junctions`. Libraries without them only lack the traffic lights; macOS and Android need a rebuild for those.
+- The key of the semantic view is F5 now, C is the survey view.
+- Not played by a person yet: lengths, difficulty, distances.
+
 ## Developer mode and the first other era
 
 - **Developer mode** (Options > Graphics > Tools, `Settings.dev`, off): whatever is not finished asks for it before it shows. Eras and multiplayer do so (`_company()` in `start_menu.gd`). Multiplayer comes out once it has worked over real Steam and the game has its own App ID.
@@ -1109,7 +1119,7 @@ Everything so far ran in a container without a graphics card. In this order:
 
 - Ragdolls do not collide with other bodies, and only hands with their own trunk.
 - No selection of a rectangle on a map; places are squares around a point.
-- Engines, voices and music are synthesised; no one with ears has judged the mix yet. Real recordings can replace any file (`docs/building.md`).
+- Engines, voices and music are synthesised; no one with ears has judged the mix yet. Real recordings can replace any file (`docs/building.md`). What is missing, where, and where to get it: `docs/audio-plan.md`, as a table with links and texts to speak: `docs/audio-cues.xlsx`. `Sound` plays `<name>_2`, `_3` ... at random, drops the synthetic version once there is a recording, and loops loops by itself.
 - The macOS library in `godot/bin/` is built on a Mac and committed with the Mac release; CI has nothing for macOS any more (`docs/build-and-release.md`).
 
 ## For the next session

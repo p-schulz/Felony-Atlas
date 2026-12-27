@@ -130,7 +130,8 @@ it. The streets, houses, trams and trees are the real ones. It starts in Stuttga
 | **Police** | Five levels of heat, a memory, roadblocks, a helicopter, cameras. Or join them and make a career of it. |
 | **Crime** | Robberies, jewellers, bank jobs in stages, armoured vans, smuggling, contracts. |
 | **Honest work** | Taxi, ambulance, fire engine, businesses, property. It pays worse. |
-| **Story** | 19 missions, two endings, five factions with districts and grudges. A tutorial town, endless side jobs and a mission editor. |
+| **Story** | 60 missions in six acts, two endings, cut scenes, five factions with districts and grudges. A tutorial town, endless side jobs and a mission editor. |
+| **Hacking** | A scanner that sees the city as its own map does: everybody's name, job and likelihood of a felony. Lights, barriers, lamps, cameras and engines do what you say. Streets can be deleted. |
 | **Street life** | Traffic with rules, pedestrians with habits, paramedics, a fire brigade, dogs you cannot hurt and a daily newspaper. |
 | **Festivals** | Eight, from New Year's Eve to Christmas, by the calendar or by menu. One comes with a flying sleigh. |
 | **Extras** | 57 achievements with 57 cheats, hidden packages, stunts, street races, photo mode, five radio stations. |
@@ -142,9 +143,13 @@ it. The streets, houses, trams and trees are the real ones. It starts in Stuttga
 ## The story
 
 Yes, there is one. You are **Mika Falk**, a courier. Eleven years of not asking questions, and then you deliver one wrong
-parcel. Meanwhile someone is redrawing the city map, and the houses on it change owners. Apparently you're involved now.
+parcel. The city runs on the **Atlas**, a live map that controls the lights, sends the ambulances and knows what you will
+probably do wrong next. When it deletes a street, nobody comes there any more, except the bulldozers. Your delivery scanner
+hangs on the same network, and somebody forgot to lock it. Apparently you're involved now.
 
-Three acts, 19 missions, two decisions, two endings. Five factions keep track of what you did for them, and to them: the
+Six acts, 60 missions, two endings, a dozen people with opinions. They wait on street corners, ride along and talk in cut
+scenes, which any key skips, because we have met players. One run has at most 56 of the missions; the rest is for people who
+made other mistakes. Five factions keep track of what you did for them, and to them: the
 **Couriers**, **Kessler & Daughters**, the **Ring**, the **Cartographers** and the **Night Shift**. Annoy one of them and
 the phone stops ringing. This is considered realistic.
 
@@ -163,6 +168,8 @@ the phone stops ringing. This is considered realistic.
 | Camera: tilt it, turn it with you | T, F | 3D |
 | Camera angle | Page Up / Down, Alt + wheel | Drag on the right |
 | City map | M | Map |
+| Survey view, once the story hands it out | C, held or pressed | Scan |
+| In survey view: switch it, delete the street | E, M | Enter, Map |
 | Work: taxi, ambulance, police, fire | Caps Lock | Work |
 | Call the sleigh, on foot | Caps Lock | Sleigh |
 | Deliver presents, in the sleigh | Caps Lock | Presents |
@@ -170,7 +177,7 @@ the phone stops ringing. This is considered realistic.
 | Menu | Escape | Menu |
 
 **Gamepad:** left stick walks and steers, right stick turns and tilts the camera (from above it aims), RT fires or accelerates, LT
-aims or brakes, Y gets you into cars. In menus A selects and B goes back; Controls > Gamepad swaps them, for people raised by Nintendo. Works on Android handhelds as well, in theory: tell us how it went. The full list is in the game under Controls, where nobody will look.
+aims or brakes, Y gets you into cars, pushing the right stick is the horn or, held, the survey view. In menus A selects and B goes back; Controls > Gamepad swaps them, for people raised by Nintendo. Works on Android handhelds as well, in theory: tell us how it went. The full list is in the game under Controls, where nobody will look.
 
 ## Play it
 

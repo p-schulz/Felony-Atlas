@@ -475,9 +475,11 @@ func _blaze(dt: float) -> void:
 		Game.fx.fire(f.x, f.y, f.h + 0.1, f.r, minf(1.0, f.t) * f.r * 0.7, dt)
 		if not tick: continue
 		# Someone else's: they see to who is hurt by it, except us.
-		if f.has("theirs"): if Game.session == null or Game.session.shared.rule != "open": continue
-		else: for t in targets(f.x, f.y, f.r + 3.0):
-			if (t.o as CarBody).distance_to_point(f.x, f.y) < f.r if t.kind == "vehicle" else t.at.distance_to(Vector2(f.x, f.y)) < f.r: strike(t, 16.0, 0.25, true)
+		if f.has("theirs"):
+			if Game.session == null or Game.session.shared.rule != "open": continue
+		else:
+			for t in targets(f.x, f.y, f.r + 3.0):
+				if (t.o as CarBody).distance_to_point(f.x, f.y) < f.r if t.kind == "vehicle" else t.at.distance_to(Vector2(f.x, f.y)) < f.r: strike(t, 16.0, 0.25, true)
 		var p := Game.player
 		if p.mode == PlayerBody.FOOT and Vector2(p.x - f.x, p.y - f.y).length() < f.r and absf(p.h - f.h) < 1.5: Game.classic.hurt_player(5.0)
 		elif p.car and p.car.distance_to_point(f.x, f.y) < f.r: Game.classic.damage(p.car, 10.0, "self")
@@ -517,7 +519,9 @@ func _hold() -> void:
 	var k := Game.classic
 	var shown := k.on and p.mode == PlayerBody.FOOT and not k.frozen() and not Game.tumble.active and (not Game.boarding.active or Game.boarding.aims)
 	var hands: int = LIST[current].hands if shown else 0
-	p.ped.aim = hands
+	# Nobody talks with a gun in their hand. Nobody one would like to talk to.
+	if Cinema.on and Game.main.film.has_meta("scene"): shown = false
+	else: p.ped.aim = hands
 	if "move" in p.ped:
 		if not shown or _swing <= 0.0: p.ped.move = 0
 		p.ped.strike = 1.0 - _swing / _whole if p.ped.move else 0.0

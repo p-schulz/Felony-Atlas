@@ -110,7 +110,20 @@ void TrafficSim::update_signals() {
 		ctrl[i] = { int(k), tc };
 	}
 }
+bool TrafficSim::force_signals(double x, double y, double r, int state, double secs) {
+	int best = -1;
+	double least = r * r;
+	for (const SignalHead &h : T.heads) {
+		const double d = sq(h.x - x) + sq(h.y - y);
+		if (!h.down && h.ref.ok() && d < least) { least = d; best = h.ref.c; }
+	}
+	if (best < 0) return false;
+	forced.resize(T.ctrls.size());
+	forced[size_t(best)] = { state, t + secs };
+	return true;
+}
 double TrafficSim::p_green_left(GroupRef r) const {
+	if (taken(r)) return 0;
 	const auto &ph = T.ctrls[r.c].phases;
 	const CtrlState &st = ctrl[r.c];
 	auto green = [&](size_t k) { return r.g < int(ph[k].p.size()) && ph[k].p[r.g] == 2; };

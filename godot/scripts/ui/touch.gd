@@ -38,10 +38,10 @@ var _ready_hint := false
 func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	mouse_filter = MOUSE_FILTER_IGNORE
-	for q: Array in [["use", "Enter"], ["jump", "Jump"], ["fire", "Fire"], ["down", "Down"], ["turret_l", "<"], ["turret_r", ">"], ["map", "Map"], ["tilt", "3D"], ["zoom_out", "–"], ["zoom_in", "+"], ["horn", "Horn"], ["radio", "Radio"], ["weapon_next", "Arms"], ["duty", "Work"], ["menu", "Menu"]]:
+	for q: Array in [["use", "Enter"], ["jump", "Jump"], ["fire", "Fire"], ["down", "Down"], ["turret_l", "<"], ["turret_r", ">"], ["map", "Map"], ["tilt", "3D"], ["zoom_out", "–"], ["zoom_in", "+"], ["horn", "Horn"], ["radio", "Radio"], ["scan", "Scan"], ["weapon_next", "Arms"], ["duty", "Work"], ["menu", "Menu"]]:
 		var k := Knob.new()
 		k.name = q[0]; k.text = q[1]
-		k.round_shape = q[0] not in ["map", "tilt", "zoom_out", "zoom_in", "horn", "radio", "weapon_next", "menu", "duty"]
+		k.round_shape = q[0] not in ["map", "tilt", "zoom_out", "zoom_in", "horn", "radio", "scan", "weapon_next", "menu", "duty"]
 		_knobs[q[0]] = k
 	_knobs.fire.border = Color(1, 0.42, 0.35, 0.7)
 	resized.connect(_layout)
@@ -67,14 +67,14 @@ func _layout() -> void:
 	for q: Array in [["use", 0, 0, 88], ["jump", 100, 4, 70], ["fire", 8, 100, 74], ["down", 172, 12, 62], ["turret_l", 150, 88, 52], ["turret_r", 92, 112, 52]]:
 		var d: float = q[3] * k
 		_knobs[q[0]].rect = Rect2(br - Vector2(q[1] * k + d, q[2] * k + d), Vector2(d, d))
-	var util := ["map", "tilt", "zoom_out", "zoom_in", "horn", "radio"]
+	var util := ["map", "tilt", "scan", "zoom_out", "zoom_in", "horn", "radio"]
 	_knobs.weapon_next.rect = Rect2(br - Vector2(96 * k + 48, 104 * k + 40), Vector2(48, 40))
 	_knobs.duty.rect = Rect2(br - Vector2(150 * k + 60, 92 * k + 44), Vector2(60, 44))
 	for i in util.size():
 		if tight: _knobs[util[i]].rect = Rect2(Vector2(10 + safe.x + (i + 1) % 2 * 56, top + (i + 1) / 2 * 48), Vector2(48, 40))
 		elif tall: _knobs[util[i]].rect = Rect2(Vector2(s.x - 58 - safe.z, top + i * 48), Vector2(48, 40))
-		else: _knobs[util[i]].rect = Rect2(Vector2(s.x / 2 - 136 + i * 56, 8 + safe.y), Vector2(48, 40))
-	_knobs.menu.rect = Rect2(Vector2(10 + safe.x, top) if tall else Vector2(s.x / 2 - 192, 8 + safe.y), Vector2(50, 40))
+		else: _knobs[util[i]].rect = Rect2(Vector2(s.x / 2 - 164 + i * 56, 8 + safe.y), Vector2(48, 40))
+	_knobs.menu.rect = Rect2(Vector2(10 + safe.x, top) if tall else Vector2(s.x / 2 - 220, 8 + safe.y), Vector2(50, 40))
 	queue_redraw()
 
 ## A finger rests on that button.

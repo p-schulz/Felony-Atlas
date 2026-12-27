@@ -2,7 +2,8 @@ class_name Sound
 extends Node3D
 ## Everything one hears. Sounds have a place on the map; the ear is at the player, facing up the
 ## screen, so left on the screen is left in the headphones. Files: assets/sounds/<name>.ogg or
-## .wav (tools/bake-sounds.mjs makes the .wav). Echo, walls and water: Acoustics.
+## .wav (tools/bake-sounds.mjs makes the .wav), and <name>_2.ogg, <name>_3.ogg ... for more of the
+## same, played at random. Echo, walls and water: Acoustics.
 
 const DIR := "res://assets/sounds/"
 const EAR := 6.0                   # m above the player: what is next to you is not all on one side
@@ -18,6 +19,8 @@ class Voice:                       # a loop that follows something
 	var node := AudioStreamPlayer3D.new()
 
 var _streams := {}
+var _pools := {}                   # name -> all its versions, if there are several
+var _last := {}                    # name -> the version played last
 var _shots: Array[AudioStreamPlayer3D] = []
 var _next := 0
 var _ui: Array[AudioStreamPlayer] = []
@@ -52,8 +55,11 @@ static func names() -> Array[String]:
 func _ready() -> void:
 	Acoustics.bus("Interface")
 	add_child(space); add_child(chase)
-	for n in names():
-		for ext: String in ["ogg", "wav"]: if not _streams.has(n) and ResourceLoader.exists(DIR + n + "." + ext): _streams[n] = load(DIR + n + "." + ext)
+	for n: String in names() + ["step"]:
+		var all: Array = files(n, func(f: String) -> bool: return ResourceLoader.exists(DIR + f)).map(func(f: String) -> AudioStream: return load(DIR + f))
+		if all.is_empty(): continue
+		_streams[n] = looped(all[0]) if n in loops() else all[0]
+		if all.size() > 1: _pools[n] = all
 	for i in 10 if Settings.light else 16: _shots.append(_place(AudioStreamPlayer3D.new()))
 	for i in 3:
 		var p := AudioStreamPlayer.new()
@@ -72,6 +78,31 @@ func _ready() -> void:
 	Bus.banner.connect(func(_t: String, _s: String, kind: String) -> void: ui({ "good": "good", "bad": "bad", "wasted": "bad", "busted": "bad" }.get(kind, "title"), -6.0))
 	Settings.changed.connect(func(key: String) -> void: if key in ["sound", "volume", "effects"]: _volume(); if Settings.get_value("sound"): ui("click", -8.0))
 	_volume()
+## The files of a sound: <name>, then <name>_1, _2, _3 ... up to the first gap. As soon as one of
+## them is a recording (.ogg), the synthetic ones (.wav) are silent.
+static func files(n: String, there: Callable) -> Array[String]:
+	var out: Array[String] = []
+	for k in 100:
+		var stem := n if k == 0 else "%s_%d" % [n, k]
+		var f := stem + ".ogg" if there.call(stem + ".ogg") else stem + ".wav" if there.call(stem + ".wav") else ""
+		if f != "": out.append(f)
+		elif k > 1: break
+	var real := out.filter(func(f: String) -> bool: return f.ends_with(".ogg"))
+	return out if real.is_empty() else real
+## A loop loops, whether or not somebody ticked the box in the import settings.
+static func looped(a: AudioStream) -> AudioStream:
+	if a is AudioStreamOggVorbis: a.loop = true
+	elif a is AudioStreamWAV and a.loop_mode == AudioStreamWAV.LOOP_DISABLED:
+		a.loop_begin = 0; a.loop_end = roundi(a.get_length() * a.mix_rate); a.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	return a
+## One version of a sound, never the same twice in a row.
+func _pick(n: String) -> AudioStream:
+	if not _pools.has(n): return _streams[n]
+	var all: Array = _pools[n]
+	var i := randi() % all.size()
+	if i == _last.get(n, -1): i = (i + 1 + randi() % (all.size() - 1)) % all.size()
+	_last[n] = i
+	return all[i]
 func _place(p: AudioStreamPlayer3D) -> AudioStreamPlayer3D:
 	p.bus = "World"
 	p.unit_size = 9.0; p.max_distance = FAR; p.panning_strength = 0.8; p.attenuation_filter_cutoff_hz = 20500.0
@@ -101,7 +132,7 @@ func play(n: String, x: float, y: float, h: float, db := 0.0, pitch := 1.0) -> v
 		var q := _shots[(_next + i) % _shots.size()]
 		if not q.playing: o = q; _next = (_next + i) % _shots.size(); break
 	_next = (_next + 1) % _shots.size()
-	o.stream = _streams[n]; o.unit_size = 9.0 * carry; o.max_distance = FAR * carry
+	o.stream = _pick(n); o.unit_size = 9.0 * carry; o.max_distance = FAR * carry
 	o.volume_db = db; o.pitch_scale = pitch * randf_range(0.94, 1.06)
 	# From inside a house the street is behind a wall.
 	var out: bool = Game.indoors.on() and p and absf(h - p.h) > 8.0
@@ -112,7 +143,7 @@ func ui(n: String, db := 0.0) -> void:
 	if not _streams.has(n): return
 	var o := _ui[0]
 	for p in _ui: if not p.playing: o = p
-	o.stream = _streams[n]; o.volume_db = db; o.play()
+	o.stream = _pick(n); o.volume_db = db; o.play()
 
 ## Collisions of a vehicle (PlayerBody.impacts). Scraping along a wall is one sound, not fifty.
 func impacts(who: PlayerBody) -> void:
@@ -199,7 +230,7 @@ func _player(dt: float, p: PlayerBody, keys: Intent) -> void:
 		var s := floori(p.ped.gait / PI)
 		if s != _steps and not p.air and not Game.tumble.active and not Game.classic.frozen():
 			var w := Game.world.weather
-			play("step_snow" if w.cover > 0.3 else "step_%d" % (1 + randi() % 3), p.x, p.y, p.h, -9.0 if v > 3.0 else -15.0, 1.12 if w.wet > 0.4 else 1.0)
+			play("step_snow" if w.cover > 0.3 else "step", p.x, p.y, p.h, -9.0 if v > 3.0 else -15.0, 1.12 if w.wet > 0.4 else 1.0)
 		_steps = s
 		if p.landed > 0.3: play("land", p.x, p.y, p.h, clampf(p.landed * 2.0 - 12.0, -12.0, 2.0))
 		_load = 0.0; _rev = 0.12

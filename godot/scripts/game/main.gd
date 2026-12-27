@@ -76,6 +76,10 @@ func _ready() -> void:
 	add_child(Game.witness)
 	Game.marks = Marks.new()
 	add_child(Game.marks)
+	Game.cast = Cast.new()
+	add_child(Game.cast)
+	Game.scanner = Scanner.new()
+	add_child(Game.scanner)
 	Game.blocks = Blocks.new()
 	add_child(Game.blocks)
 	Game.duty = Duty.new()
@@ -363,7 +367,7 @@ func start(options := {}) -> void:
 	Game.fx.clear()
 	Game.sandbox.clear(); Game.sandbox.on = options.get("sandbox", false)
 	coasting.clear(); Game.fading.clear(); Game.helis.clear(); Game.boats.clear(); Game.crossings.clear(); Game.town.clear()
-	if Game.classic: Game.witness.clear(); Game.marks.clear(); Game.blocks.clear(); Game.duty.clear(); Game.gifts.clear(); Game.feast.clear(); Game.habits.clear()
+	if Game.classic: Game.witness.clear(); Game.marks.clear(); Game.cast.clear(); Game.scanner.clear(); Game.blocks.clear(); Game.duty.clear(); Game.gifts.clear(); Game.feast.clear(); Game.habits.clear()
 	Game.indoors.clear(); Game.stunts.clear(); Game.finds.clear(); Game.cameras.clear(); Game.animals.clear(); Game.vans.clear(); Game.sights.clear(); Game.events.clear(); Game.crew.clear(); Game.trailers.clear(); Game.below.clear(); Game.tunnels.clear(); Game.magic.clear()
 	Game.holdup.clear(); Game.holdup = Holdup.new(); Game.trade = Trade.new()
 	if Game.turf: Game.turf.clear()
@@ -455,6 +459,7 @@ func start(options := {}) -> void:
 	Game.town.setup()
 	Game.finds.setup()
 	Game.cameras.setup()
+	Game.scanner.setup()
 	Game.sights.setup()
 	if not Game.sandbox.on: Game.weapons.scatter()
 	Game.classic = Classic.new()
@@ -574,6 +579,7 @@ func _unhandled_input(e: InputEvent) -> void:
 			_: _by_key(e)
 	elif e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT: _aim_firing = false
 	elif e is InputEventMagnifyGesture: _zoom(1.0 / e.factor)
+	elif e is InputEventKey and not e.pressed and e.is_action("scan"): Game.scanner.release()
 	elif e is InputEventKey and e.pressed and not e.echo and not e.alt_pressed:
 		if _by_key(e): return
 		var digit: int = e.physical_keycode - KEY_0
@@ -582,7 +588,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		elif digit >= 0 and digit <= 9: Game.weapons.select(Weapons.LIST.keys()[(digit + 9) % 10])
 ## What happens once when a key goes down; what is held is asked for elsewhere.
 func _by_key(e: InputEvent) -> bool:
-	for a: String in ["use", "fire", "classic", "shadows", "tilt", "follow", "semantic", "map", "pause", "controls", "radius", "next_time", "hour_back", "hour_forward", "weather", "retro", "blood", "glow", "trees", "zoom_in", "zoom_out", "skip", "horn", "radio", "sound", "weapon_next", "duty", "photo", "perf", "profile"]:
+	for a: String in ["use", "fire", "classic", "shadows", "tilt", "follow", "semantic", "map", "pause", "controls", "radius", "next_time", "hour_back", "hour_forward", "weather", "retro", "blood", "glow", "trees", "zoom_in", "zoom_out", "skip", "horn", "radio", "sound", "weapon_next", "duty", "photo", "perf", "profile", "scan"]:
 		if e.is_action(a): _action(a); get_viewport().set_input_as_handled(); return true
 	if e.is_action("brake"): _action("jump"); return true
 	return false
@@ -653,6 +659,8 @@ func _action(a: String) -> void:
 			elif Game.beat.on: Game.beat.end()
 			elif Game.beat.sworn and Game.player.car and Game.player.car.police and Duty.of(Game.player.car) == "police" and Game.classic.on: Game.beat.start()
 			else: Game.duty.toggle()
+		"scan": Game.scanner.press()
+		"map" when Game.scanner.on: Game.scanner.erase_street()
 		"map":
 			if menu.visible or Game.classic.frozen(): return
 			hud.visible = false; touch.set_active(false); _aim_firing = false
@@ -766,11 +774,12 @@ var _shine := 0.0
 func _casters() -> int: return (2 if Settings.get_value("traffic_shadows") else 1) if Settings.get_value("shadows") else 0
 var _drained := 0.0                # of colour, at low health
 var _drunk := 0.0
+var _survey := 0.0                 # the view of the scanner
 func _apply_screen() -> void:
 	var m: ShaderMaterial = screen.material
-	screen.visible = not world.semantic and (world.glow or world.retro or Settings.get_value("contrast") != 100 or Settings.get_value("brightness") != 100 or Settings.get_value("saturation") != 100 or _drained > 0.0 or _drunk > 0.0)
+	screen.visible = not world.semantic and (world.glow or world.retro or Settings.get_value("contrast") != 100 or Settings.get_value("brightness") != 100 or Settings.get_value("saturation") != 100 or _drained > 0.0 or _survey > 0.0 or _drunk > 0.0)
 	for k: String in ["brightness", "contrast", "saturation"]: m.set_shader_parameter(k, Settings.get_value(k) / 100.0)
-	m.set_shader_parameter("drain", _drained)
+	m.set_shader_parameter("drain", _drained); m.set_shader_parameter("survey", _survey)
 	m.set_shader_parameter("drunk", _drunk); m.set_shader_parameter("sway", 1.0 if Settings.get_value("shake") else 0.0)
 	m.set_shader_parameter("night", world.night)
 	m.set_shader_parameter("veil", 0.08 if world.compat else 0.05)
@@ -882,6 +891,7 @@ func use() -> void:
 	if not Game.running or Game.classic.frozen() or Game.tumble.active or Game.boarding.active or Game.shutter.busy(): return
 	if Game.story.asking: Game.story.choose(Game.story.asking.at); return
 	if Game.jobs.state == "ringing" and Game.jobs.near_booth(): Game.story.pick_up(); return
+	if Game.scanner.act(): return
 	var p := Game.player
 	if Game.indoors.on(): Game.indoors.use(); return
 	if Game.below.use(): return
@@ -1164,6 +1174,9 @@ func advance(dt: float, input: Intent) -> void:
 	for im: Dictionary in p.impacts: Game.fx.crash(im, p)
 	p.impacts.clear()
 	Game.marks.update(dt)
+	Game.cast.update(dt)
+	Game.scanner.update(dt)
+	if absf(Game.scanner.amount - _survey) > 0.001: _survey = Game.scanner.amount; _apply_screen()
 	Game.jobs.update(dt)
 	Game.places.update()
 	Game.stunts.update(dt)
@@ -1251,6 +1264,7 @@ func _camera(dt: float) -> void:
 ## A film is over. After the first one the phone may say why it rings.
 func _film_over() -> void:
 	if not Game.running or film.title: return
+	if film.has_meta("scene"): Game.cast.done(); return
 	snap_camera()
 	# The phone first, then what others wanted to say meanwhile.
 	var d := hud.dialog
@@ -1398,6 +1412,7 @@ func _arrow() -> void:
 	hud.arrow = {}
 	hud.tags.clear()
 	var signs := Game.beat.tags()
+	signs.append_array(Game.scanner.tags())
 	if Game.session: signs.append_array(Game.session.others.tags())
 	var job: Dictionary = Game.jobs.job
 	if Game.jobs.state == "active" and job.steps and job.i < job.steps.size():

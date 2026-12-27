@@ -216,6 +216,16 @@ static PackedVector2Array lane_line(const Path &L) {
 	for (size_t i = 0; i + 2 < L.pts.size(); i += 3) a.push_back(Vector2(L.pts[i], L.pts[i + 1]));
 	return a;
 }
+// x, y, h of every junction with lights: the middle of its heads.
+PackedFloat32Array OsmTraffic::junctions() {
+	PackedFloat32Array o;
+	if (!sim) return o;
+	std::vector<std::array<double, 4>> mid(sim->T.ctrls.size(), std::array<double, 4>{});
+	for (const SignalHead &h : sim->T.heads) if (h.ref.ok()) { auto &m = mid[size_t(h.ref.c)]; m[0] += h.x; m[1] += h.y; m[2] += h.h; m[3] += 1; }
+	for (const auto &m : mid) if (m[3] > 0) for (int k = 0; k < 3; k++) o.push_back(float(m[size_t(k)] / m[3]));
+	return o;
+}
+bool OsmTraffic::force_signals(double x, double y, double r, int state, double secs) { return sim && sim->force_signals(x, y, r, state, secs); }
 Dictionary OsmTraffic::close_street(double x, double y, double least, double most) {
 	Dictionary o;
 	if (!sim) return o;
@@ -298,6 +308,8 @@ void OsmTraffic::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("set_density", "cars", "walkers"), &OsmTraffic::set_density);
 	ClassDB::bind_method(D_METHOD("close_street", "x", "y", "least", "most"), &OsmTraffic::close_street);
 	ClassDB::bind_method(D_METHOD("open_streets"), &OsmTraffic::open_streets);
+	ClassDB::bind_method(D_METHOD("junctions"), &OsmTraffic::junctions);
+	ClassDB::bind_method(D_METHOD("force_signals", "x", "y", "r", "state", "secs"), &OsmTraffic::force_signals);
 	ClassDB::bind_method(D_METHOD("jams", "least"), &OsmTraffic::jams);
 	ClassDB::bind_method(D_METHOD("reseed"), &OsmTraffic::reseed);
 	ClassDB::bind_method(D_METHOD("set_size", "size"), &OsmTraffic::set_size);

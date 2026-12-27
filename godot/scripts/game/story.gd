@@ -1,7 +1,8 @@
 class_name Story
 ## Plays story/story.json: characters call at the booth, their missions run as jobs with steps of
 ## the types go, steal, deliver, wreck, chase, take_out, survive, hold, lose_heat, do, choice, hit (someone who has
-## to go), smash (goods) and hand_in (behind a door; the last three: Marks). Places are
+## to go), smash (goods), hand_in (behind a door; the last three: Marks), meet (someone in person), ride (they
+## come along; both: Cast) and tail (follow a car unseen). "chain": the mission that follows at once. Places are
 ## picked in whatever city is loaded. What a mission needs: `needs` and `unless` (missions, flags),
 ## `min` and `max` (standing with factions, -10 to 10; odd jobs raise it). Progress is kept with the world.
 
@@ -13,9 +14,9 @@ const ODD := { "parcel": "couriers", "car": "garage", "run": "ring" }   # whom a
 ## What a step of the type "do" waits for: the events (Feats.note) that count. The empty ones are looked at directly.
 const DO := { "enter": [], "leave": [], "speed": [], "marker": [], "arrive": [], "work": ["taxi", "service"], "rob": ["robber"], "below": ["below"], "metro": ["metro"], "gold": ["gold"], "fence": ["fence"], "boat": [], "fly": [], "height": [], "photo": ["photo"], "stunt": ["stunt"], "package": ["package"], "sight": ["sight"] }
 ## Keys in texts, as they are called on the touch screen. Elsewhere there are pictures (Signs).
-const KEYS := { "{use}": "Enter", "{fire}": "Fire", "{map}": "Map", "{work}": "Work", "{arms}": "Arms", "{walk}": "the left half of the screen", "{run}": "the stick pushed all the way", "{jump}": "Jump" }
-const PADS := { "{use}": JOY_BUTTON_Y, "{map}": JOY_BUTTON_DPAD_LEFT, "{work}": JOY_BUTTON_RIGHT_SHOULDER, "{arms}": JOY_BUTTON_LEFT_SHOULDER, "{jump}": JOY_BUTTON_A, "{fire}": Signs.RT, "{walk}": Signs.LEFT, "{run}": Signs.PUSH }
-const ACTIONS := { "{use}": ["use"], "{map}": ["map"], "{work}": ["duty"], "{arms}": ["weapon_next"], "{walk}": ["up", "left", "down", "right"], "{run}": ["run"], "{jump}": ["brake"] }
+const KEYS := { "{use}": "Enter", "{fire}": "Fire", "{map}": "Map", "{work}": "Work", "{arms}": "Arms", "{walk}": "the left half of the screen", "{run}": "the stick pushed all the way", "{jump}": "Jump", "{scan}": "Scan" }
+const PADS := { "{use}": JOY_BUTTON_Y, "{map}": JOY_BUTTON_DPAD_LEFT, "{work}": JOY_BUTTON_RIGHT_SHOULDER, "{arms}": JOY_BUTTON_LEFT_SHOULDER, "{jump}": JOY_BUTTON_A, "{fire}": Signs.RT, "{walk}": Signs.LEFT, "{run}": Signs.PUSH, "{scan}": JOY_BUTTON_RIGHT_STICK }
+const ACTIONS := { "{use}": ["use"], "{map}": ["map"], "{work}": ["duty"], "{arms}": ["weapon_next"], "{walk}": ["up", "left", "down", "right"], "{run}": ["run"], "{jump}": ["brake"], "{scan}": ["scan"] }
 
 static var data := {}
 var done := {}                     # missions and flags
@@ -26,6 +27,7 @@ var _drop := Vector3.ZERO          # where something was left to pick up
 var _tail := 0.0
 var _held := {}                    # the job that waits while the player works a shift for it
 var _next_lesson := 0.0            # s until the next one is offered
+var _chain := ""                   # the mission that follows on the last one
 var _points: Array[Dictionary] = []        # where the mission began, and the last place it can go on from: { job, at, yaw, drop, ammo }
 var _again := {}                   # what went wrong, and what to offer: { why, points, t }
 
@@ -232,19 +234,23 @@ func _begin(s: Dictionary) -> bool:
 	# "spot": a point of the one map a mission is made for.
 	if s.has("spot"): var h := Game.map.height(s.spot[0], s.spot[1], 1e4); s.fixed = { "x": float(s.spot[0]), "y": float(s.spot[1]), "h": 0.0 if is_nan(h) else h }
 	match s.type:
-		"go", "deliver":
-			var road: bool = s.type == "deliver" or s.get("road", false)
+		"meet" when s.get("here", false) and Game.cast.here(s.with): pass
+		"go", "deliver", "meet", "ride":
+			var road: bool = s.type in ["deliver", "ride"] or s.get("road", false)
 			if s.type == "deliver" and not j.job.has("car"): return false
 			if s.has("fixed"): s.x = s.fixed.x; s.y = s.fixed.y; s.h = s.fixed.h
 			elif s.has("place"):
 				if not _at_place(s, road): return false
-			elif near[0] == 0 and _drop != Vector3.ZERO: s.x = _drop.x; s.y = _drop.y; s.h = _drop.z
+			# Whoever was followed or stopped is met where it ended.
+			elif _drop != Vector3.ZERO and (near[0] == 0 or s.type == "meet" and near[0] < 12 and j.job.i > 0 and j.job.steps[j.job.i - 1].type in ["chase", "tail", "take_out"]): s.x = _drop.x; s.y = _drop.y; s.h = _drop.z
 			else:
 				var q := j._pick(j._lanes if road else j._walks, p.x, p.y, near[0], near[1])
 				if q.is_empty(): return false
 				s.x = q.x; s.y = q.y; s.h = q.h
 			if s.has("pace"): s.time = roundi(Vector2(s.x - p.x, s.y - p.y).length() / s.pace + s.get("extra", 60))
 			if s.type == "deliver": s.target = j.job.car
+			if s.type == "meet": Game.cast.wait_at(s)
+			if s.type == "ride": s.to_x = s.x; s.to_y = s.y; Game.cast.ride(s)
 		"steal", "wreck":
 			var c := _find_car(s.get("car", ["car", "van"]))
 			if c == null: return false
@@ -266,7 +272,10 @@ func _begin(s: Dictionary) -> bool:
 			if s.has("place") and not _at_place(s): return false
 		"fetch", "hand_in":
 			if not _behind(s, near): return false
-		"hit", "smash":
+		"scan":
+			if not _outside(s, near): return false
+		"hit", "smash", "hack":
+			if s.type == "hack": s.what = "cabinet"; s.kit = ["view"] + s.get("kit", [])
 			if s.type == "hit": Marks.name_one(s, Game.rng)
 			if not (_behind(s, near) if s.get("inside", false) else _outside(s, near)): return false
 		"hold":
@@ -279,17 +288,18 @@ func _begin(s: Dictionary) -> bool:
 				s.x = q.x; s.y = q.y; s.h = q.h
 			s.in = 0.0; s.off = 0.0; s.got = 0.0
 		"survive": s.time = 0.0; s.left = int(s.n)
-		"chase":
+		"chase", "tail":
 			var q := j._pick(j._lanes, p.x, p.y, near[0], near[1])
 			if q.is_empty(): return false
 			var u := Classic.Unit.new()
 			u.car = Game.new_car("car", q.x, q.y, q.h, q.yaw, ("0x" + str(s.get("color_car", "303030"))).hex_to_int(), -6000 - j.count)
-			u.car.hp = s.hp; u.car.used = true
+			u.car.hp = s.get("hp", 120); u.car.used = true
 			u.driver = PlayerBody.new(Game.map, q.x, q.y, q.yaw)
 			u.driver.enter(u.car); u.driver.crash = Game.crash
 			u.side_of = "target"; u.to = _flee(u.car)
 			Game.classic.others.append(u)
 			s.target = u.car; s.x = q.x; s.y = q.y; s.h = q.h; s.unit = u
+			if s.type == "tail": u.pace = s.get("pace_mps", 9.5); s.on = 0.0; s.close = 0.0; s.had = u.car.hp
 			_tail = 0.0
 	if s.has("heat"): Game.classic.heat = maxf(Game.classic.heat, s.heat); Game.classic.seen = 0.0
 	if s.type == "lose_heat": Game.classic.heat = maxf(Game.classic.heat, s.min); Game.classic.seen = 0.0
@@ -309,7 +319,10 @@ func _behind(s: Dictionary, near: Array) -> bool:
 		var off := maxf(0.0, maxf(near[0] - d, d - near[1]))
 		if off < least: least = off; q = o
 		if off == 0.0: break
-	if q.is_empty(): return false
+	if q.is_empty():
+		# A town without a clinic has something else behind a door.
+		if s.has("place"): s.erase("place"); return _behind(s, near)
+		return false
 	s.x = q.x; s.y = q.y; s.h = q.h
 	if s.has("pace"): s.time = roundi(Vector2(s.x - p.x, s.y - p.y).length() / s.pace + s.get("extra", 60))
 	Game.indoors.goal = { "id": q.id, "kind": s.type, "step": s, "broken": [], "guards": int(s.get("guards", 0)), "faction": s.get("faction", "nightshift"), "guns": s.get("guns", ["pistol"]), "taken": false }
@@ -327,6 +340,7 @@ func _outside(s: Dictionary, near: Array) -> bool:
 	Game.marks.clear()
 	var at := Jobs.clear_spot(Vector3(s.x, s.y, s.h))
 	if s.type == "hit": Game.marks.put_man(s, at, Game.rng.randf() * TAU)
+	elif s.type == "scan": Game.cast.crowd(s, at)
 	else:
 		for i in int(s.n):
 			var spot := at
@@ -405,14 +419,19 @@ func target() -> Dictionary:
 	var label: String = _fill(s.get("label", s.get("text", "")), s)
 	var out := { "x": s.x, "y": s.y, "h": s.h, "color": COLORS.get(s.get("color", ""), Jobs.PICKUP), "label": label, "booth": false }
 	match s.type:
-		"steal", "wreck", "chase": out.x = s.target.x; out.y = s.target.y; out.h = s.target.h; out.color = COLORS.car if s.type == "steal" else COLORS.foe
+		"meet": if not p_foot(): out.label += " · " + tr("on foot")
+		"ride":
+			if not s.get("aboard", false):
+				out.label = tr("Pick up %s") % tr(character(s.with)[0])
+				if Game.cast.here(s.with): var o: PedBody = Game.cast.units[s.with].officer; out.x = o.x; out.y = o.y; out.h = o.h; out.slim = true
+		"steal", "wreck", "chase", "tail": out.x = s.target.x; out.y = s.target.y; out.h = s.target.h; out.color = COLORS.car if s.type == "steal" else COLORS.foe
 		"deliver": out.color = COLORS.drop
 		"hit" when not s.get("inside", false):
 			out.color = COLORS.foe
 			# From afar only the corner is known.
 			var man := Game.marks.man
 			if man and Vector2(man.officer.x - Game.player.x, man.officer.y - Game.player.y).length() < 40.0 or Game.marks._runs: if man: out.slim = true; out.x = man.officer.x; out.y = man.officer.y; out.h = man.officer.h
-		"smash" when not s.get("inside", false):
+		"smash", "hack" when not s.get("inside", false):
 			out.color = COLORS.foe
 			out.label += " · " + tr("%d left") % Game.marks.wares.size()
 			var best := INF
@@ -444,8 +463,17 @@ func target() -> Dictionary:
 			elif s.what == "speed": out.label += " · %d km/h" % roundi(Game.player.speed() * 3.6)
 			elif s.get("n", 1) > 1: out.label += " · %d/%d" % [s.count, s.n]
 		"lose_heat", "choice": out.x = Game.player.x; out.y = Game.player.y; out.h = Game.player.h; out.hidden = true
-	if s.type in ["go", "deliver", "steal", "fetch", "hit", "smash", "hand_in"] or s.type == "do" and not out.has("hidden"): out.label += " · " + Game.jobs.place_name(out.x, out.y)
+	if s.type == "tail": out.label += " · %d %%" % roundi(100.0 * minf(1.0, s.on / s.get("secs", 45)))
+	# Without the Atlas there is no arrow: only what somebody on a street corner would say.
+	if s.get("blind", false) and Vector2(out.x - Game.player.x, out.y - Game.player.y).length() > 28.0: out.hidden = true; out.label += " · " + _way_there(out)
+	if s.type in ["go", "meet", "ride", "deliver", "steal", "fetch", "hack", "scan", "hit", "smash", "hand_in"] or s.type == "do" and not out.has("hidden"): out.label += " · " + Game.jobs.place_name(out.x, out.y)
 	return out
+## Which way, and how far, as people say it.
+func _way_there(o: Dictionary) -> String:
+	var d := Vector2(o.x - Game.player.x, o.y - Game.player.y)
+	var words: Array[String] = [tr("to the east"), tr("to the north-east"), tr("to the north"), tr("to the north-west"), tr("to the west"), tr("to the south-west"), tr("to the south"), tr("to the south-east")]
+	return tr("about %d m %s") % [snappedi(roundi(d.length()), 50) if d.length() > 75.0 else 50, words[posmod(roundi(d.angle() / (PI / 4.0)), 8)]]
+func p_foot() -> bool: return Game.player.mode == PlayerBody.FOOT
 func _alive() -> int:
 	_foes = _foes.filter(func(u: Classic.Unit) -> bool: return u in Game.classic.others)
 	return _foes.size()
@@ -470,6 +498,31 @@ func update(dt: float) -> void:
 	var ok := false
 	match s.type:
 		"go": ok = here < s.get("r", 3.5) and (p.h > Below.EDGE or s.h < Below.EDGE) and not p.aloft and (p.mode == PlayerBody.CAR or not s.get("drive", false))
+		"meet":
+			var m := Game.cast.met(s)
+			if m == "dead": j.fail("That was your contact."); return
+			ok = m == "there"
+		"ride":
+			if not Game.cast.boards(s, dt):
+				if not Game.cast.here(s.with): j.fail("That was your passenger."); return
+			else:
+				Game.cast.chat(s, dt)
+				ok = Vector2(p.x - s.to_x, p.y - s.to_y).length() < s.get("r", 6.0) and p.mode == PlayerBody.CAR and p.speed() < 2.5
+				if ok: Game.cast.arrives(s)
+		"tail":
+			var c: CarBody = s.target
+			if Vector2(c.x, c.y).distance_to(s.unit.to) < 14.0: s.unit.to = _flee(c)
+			var d := Vector2(c.x - p.x, c.y - p.y).length()
+			if c.wreck or c.hp < s.had - 1.0: j.fail("They noticed you."); return
+			_tail = _tail + dt if d > 160.0 else 0.0
+			if _tail > 10.0: j.fail("They got away."); return
+			s.close = maxf(0.0, s.close + (dt if d < 13.0 and p.mode == PlayerBody.CAR else -dt))
+			if s.close > 1.2 and not s.has("told"): s.told = true; Bus.note.emit("Too close. They are looking in the mirror.")
+			if s.close > 4.5: j.fail("They noticed you."); return
+			if d < 120.0 and s.close <= 1.2: s.on += dt
+			ok = s.on >= s.get("secs", 45)
+			# It parks there, and whoever drove it is gone when the player looks.
+			if ok: k.others.erase(s.unit); c.rider = 0; c.v = 0.0; c.lights_off = true; Game.parked.add(c)
 		"do": ok = _did(s)
 		"steal":
 			if s.target.wreck: j.fail("The car is scrap."); return
@@ -483,6 +536,11 @@ func update(dt: float) -> void:
 		"take_out":
 			ok = _alive() == 0
 			if ok: Game.impact.last()
+		"hack": ok = Game.marks.wares.is_empty()
+		"scan":
+			var r := Game.cast.found(s)
+			if r == "dead": j.fail("That was your contact."); return
+			ok = r == "found"
 		"fetch": ok = Game.indoors.goal.get("taken", false) and not Game.indoors.on()
 		"hand_in": ok = Game.indoors.goal.get("taken", false)
 		"smash": ok = Game.indoors.goal.get("taken", false) and not Game.indoors.on() if s.get("inside", false) else Game.marks.wares.is_empty()
@@ -570,8 +628,12 @@ func _hold_on() -> void:
 	j.job = _held; j.state = "active"; _held = {}
 func _offer() -> void:
 	var m := lesson()
+	if _chain:
+		m = {}
+		for q in available(): if q.id == _chain: m = q
+		_chain = ""
 	if m.is_empty() or asking or Game.classic.level() > 0 or not Game.classic.on: return
-	ask(tr("Next: %s") % tr(m.title), ["Go on", "Later. The phone knows where I am."], func(i: int) -> void:
+	ask(tr("Next: %s") % tr(m.title) if m.has("lesson") else tr(character(m.giver)[0]) + ": " + tr(m.title), ["Go on", "Later. The phone knows where I am."], func(i: int) -> void:
 		if i == 0: start(m, true))
 	_offered = Game.now; _offer_of = asking
 var _offered := 0.0
@@ -596,13 +658,14 @@ func _chosen(o: Dictionary) -> void:
 	_next(job.steps[job.i])
 func _next(s: Dictionary) -> void:
 	var j := Game.jobs
-	if s.type in ["take_out", "chase", "wreck", "hit", "smash"]: _drop = Vector3(s.x, s.y, s.h) if s.type != "chase" else Vector3(s.target.x + 4.0, s.target.y, s.target.h)
+	if s.type in ["take_out", "chase", "tail", "wreck", "hit", "smash", "hack"]: _drop = Vector3(s.x, s.y, s.h) if s.type not in ["chase", "tail"] else Vector3(s.target.x + 4.0, s.target.y, s.target.h)
 	if _drop != Vector3.ZERO and Game.map.blocked(_drop.x, _drop.y, _drop.z): _drop = Vector3.ZERO
 	_say(s.get("done", []), s)
 	if j.job.i >= j.job.steps.size() - 1: _complete(); return
 	j.job.i += 1
 	var n: Dictionary = j.job.steps[j.job.i]
 	_point()
+	if not Game.cast.here(n.get("with", "")): Game.cast.dismiss()
 	if not _begin(n): j.fail("The trail ends here."); return
 	Game.sound.ui("title", -12.0)
 	_say(n.get("say", []), n)
@@ -628,12 +691,15 @@ func _complete() -> void:
 	_say(job.outro, job.steps[job.i], true)
 	if m.has("then"): (m.then as Callable).call()
 	_save()
-	clear(); j._end()
+	Game.cast.dismiss(); clear(false); j._end()
+	if m.has("chain"): _chain = m.chain; _next_lesson = 9.0
 	if m.has("lesson"):
 		if lesson(): _next_lesson = 5.0
 		else: Game.feats.note("school")
 ## Called when a mission fails; what it brought into the city leaves again.
-func clear() -> void:
+## people: those of the story too; after a good end they walk away by themselves.
+func clear(people := true) -> void:
+	if people: Game.cast.clear()
 	for u in _foes: Game.classic.others.erase(u)
 	_foes.clear(); asking = {}; _held = {}
 	Game.marks.clear()
