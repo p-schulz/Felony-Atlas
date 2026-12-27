@@ -1028,6 +1028,22 @@ Options > Game. `day_minutes`: how long a day takes in minutes (24: a second is 
 It rolls where it points, and the nose swings round it (`pivot()`: how far behind the middle, `rear` in `SPECS` where it is not half the wheelbase). Tanks and boats still turn round the middle, and so does a car in the air.
 The camera holds on to the same axle, or it would look like the old way all the same. Police and other scripted drivers use the same code. Traffic in C++ has always had a front and a rear point. `rolls = false` is for the comparison with the web edition.
 
+## Tyres, clouds, feet
+
+- `scripts/game/skids.gd`: strips of rubber from wheel to wheel position, written once and faded in `skid.gdshader`. The player's when the car slides, on the handbrake and when braking hard; the police leave them when they brake hard. Less in the wet, none in snow, earth on lawns. Smoke and the sound `skid.wav` were there before; long slides smoke more now.
+- Cloud shadows: `sunlit()` in `shaders/light.gdshaderinc`, called by `SKY_LIGHT`, so every surface with sky light has them. It dims `ALBEDO`, which only the engine's own lights see, and gives the sky's share back. Needs `ALBEDO` set before `SKY_LIGHT`. Same drift and cover as the sky, not the same clouds. None at night, with a low sun, under a closed sky or underground. The setting `cloud_shadows` is off on phones and in the two lower presets.
+- Feet: `AgentView::plant` in C++ asks the walk grid for the height under each foot, lowers the hips to the lower one, bends the knees and tilts the shoes on slopes (not on steps, those are level). Near people only. **A library from before this has flat feet and nothing else wrong.**
+
+## Another try
+
+A mission that fails asks once whether to go on: from the last checkpoint, from the beginning, or not at all. `Story._point` keeps a copy of the job before each step, but not in the air, on a train, underground, or while the rest still needs a car won earlier (`deliver`) or gold. `retry` puts the player there, healthy and not wanted, with at least the ammunition of that moment. Odd jobs, races and shifts do not ask. Nothing of it is kept in the save.
+
+## Crash reports
+
+`scripts/game/black_box.gd`. While the game runs there is `user://running.json`, renewed every 15 s; ending properly removes it. If it is still there at the next start, the last log and what the file says become a text in `user://reports/` (five are kept) and the menu offers to open a filled-in issue on GitHub (`felony/report_page`), copy it or read it. **Nothing is sent by the game.** Home folder, user and computer name are taken out.
+A crash in C++ has its backtrace in the log, with addresses instead of names in exported games, and the GDScript lines below it. Ending the game with the task manager counts as well. Phones: going to the background removes the file, because the system ends such apps without a word.
+Options > Graphics > Tools > Report a problem does the same for a game that still runs. Not while testing, filming or measuring (any argument after `--`).
+
 ## Controllers in menus
 
 Godot 4.8 has no controller button for `ui_accept` and `ui_cancel`, so menus ask `Keys.yes()` and `Keys.no()` (A and B, or swapped by the setting `swap_ab`).

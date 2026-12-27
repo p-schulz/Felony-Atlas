@@ -10,6 +10,7 @@ run/main_scene="res://scenes/main.tscn"
 config/features=PackedStringArray("4.8", "Forward Plus")
 config/quit_on_go_back=false
 config/icon="res://assets/icon.png"
+run/flush_stdout_on_print=true
 boot_splash/bg_color=Color(0.063, 0.071, 0.082, 1)
 boot_splash/show_image=false
 
@@ -18,6 +19,13 @@ boot_splash/show_image=false
 Settings="*res://scripts/autoload/settings.gd"
 Bus="*res://scripts/autoload/bus.gd"
 Game="*res://scripts/autoload/game.gd"
+
+[debug]
+
+file_logging/enable_file_logging=true
+file_logging/enable_file_logging.pc=true
+file_logging/log_path="user://logs/felony-atlas.log"
+file_logging/max_log_files=5
 
 [display]
 
@@ -30,6 +38,7 @@ window/vsync/vsync_mode=1
 
 map_server=""
 steam_app=0
+report_page="https://github.com/p-schulz/felony-atlas/issues/new"
 
 [input]
 
@@ -277,6 +286,14 @@ lx_eye={
 lx_lamp={
 "type": "vec3",
 "value": Vector3(0.5, 0.42, 0.3)
+}
+lx_cloud={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+lx_slant={
+"type": "vec2",
+"value": Vector2(0, 0)
 }
 lx_ink={
 "type": "float",

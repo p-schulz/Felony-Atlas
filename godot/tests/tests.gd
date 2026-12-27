@@ -28,7 +28,7 @@ func _ready() -> void:
 	main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	main.set_process(false)
-	for t: String in ["live"] if only == "live" else ["packages", "textures", "daylight", "weather", "drive", "small", "bench", "start", "enter", "jobs", "combat", "medics", "bumps", "corners", "reel", "sandbox", "town", "sites", "police", "search", "duty", "beat", "stream", "finds", "tank", "heli", "water", "poles", "props", "bikes", "places", "trade", "rules", "rails", "news", "money", "extras", "streets", "power", "load", "below", "indoors", "tunnels", "santa", "festive", "feasts", "gifts", "race", "feats", "plants", "fire", "fronts", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "editor", "traffic", "input", "look", "choices", "signs", "works", "size", "ui", "film", "worlds", "sound", "maker", "boarding", "damage", "churches", "tracks", "outskirts", "clothes", "impact", "habits", "interface", "net", "company"]:
+	for t: String in ["live"] if only == "live" else ["packages", "textures", "daylight", "weather", "drive", "small", "bench", "start", "enter", "jobs", "combat", "medics", "bumps", "corners", "reel", "sandbox", "town", "sites", "police", "search", "duty", "beat", "stream", "finds", "tank", "heli", "water", "poles", "props", "bikes", "places", "trade", "rules", "rails", "news", "money", "extras", "streets", "power", "load", "below", "indoors", "tunnels", "santa", "festive", "feasts", "gifts", "race", "feats", "plants", "fire", "fronts", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "again", "editor", "traffic", "input", "look", "choices", "signs", "works", "size", "ui", "film", "worlds", "sound", "maker", "boarding", "damage", "churches", "tracks", "outskirts", "clothes", "impact", "habits", "interface", "net", "company"]:
 		if only and t not in only.split(",") and t != "start": continue
 		var t0 := Time.get_ticks_msec()
 		var f := failed
@@ -2367,6 +2367,48 @@ func t_rampage() -> void:
 	print("  rampage: %.2f ms per frame, %d cars out of the traffic, hit at up to %.0f m/s, %d down, %d wrecks" % [(Time.get_ticks_usec() - t0) / 1000.0 / 1800, Game.crash._shunted.size(), worst, k.downed.size(), k.stats.wrecks])
 ## Those a mission or a test brought in: without witnesses and the people of a district, who come and go by themselves.
 func _enemies() -> Array[Classic.Unit]: return Game.classic.others.filter(func(u: Classic.Unit) -> bool: return u.side_of != "civil" and u not in Game.turf._group)
+## Another try after a failure, marks of tyres, and what a crash leaves behind.
+func t_again() -> void:
+	await fresh({ "classic": true })
+	Game.classic.set_enabled(true)
+	var story := Game.story
+	var j := Game.jobs
+	var m: Dictionary = Story.data.missions.filter(func(q: Dictionary) -> bool: return q.id == "return_to_sender")[0]
+	ok(story.start(m, true) and story._points.size() == 1, "a mission remembers where it began")
+	var from := pt(Game.player)
+	Game.player.stand(from.x, from.y, Game.player.h, 0.0)
+	story.cut()
+	ok(j.job.i == 1 and story._points.size() == 2, "and its last checkpoint", story._points.size())
+	var foes: int = story._alive()
+	Game.classic.heat = 3.0
+	j.fail("Out of time.")
+	ok(j.state == "idle" and story._alive() == 0 and story.asking.is_empty(), "failed")
+	run(2.0)
+	ok(story.asking.get("options", []).size() == 3, "it offers another try", story.asking)
+	story.choose(0)
+	ok(j.state == "active" and j.job.i == 1 and story._alive() == foes and Game.classic.heat == 0.0, "from the checkpoint", [j.state, j.job.get("i"), story._alive(), foes])
+	j.fail("Out of time."); run(2.0); story.choose(1)
+	ok(j.state == "active" and j.job.i == 0 and pt(Game.player).distance_to(from) < 32.0, "from the beginning", j.job.get("i"))
+	j.fail("Cut."); run(2.0)
+	ok(story.asking.is_empty(), "not when the player ended it")
+	# Rubber.
+	var p := Game.player
+	var car := Game.new_car("car", p.x, p.y, p.h, 0.0, 0x336699, -77)
+	p.enter(car)
+	var s: Skids = Game.fx.skids
+	s.clear()
+	var hand := Intent.new(); hand.brake = true
+	for i in 20: car.x += 0.3; p.x = car.x; p.vx = 12.0; p.vy = 0.0; s.player(p, hand, 0.0)
+	ok(s.laid >= 10, "the handbrake leaves marks", s.laid)
+	var n := s.laid
+	for i in 20: car.x += 0.3; p.x = car.x; p.vx = 12.0; s.player(p, none, 0.0)
+	ok(s.laid <= n + 2, "rolling wheels do not", s.laid - n)
+	p.leave() if p.has_method("leave") else p.stand(p.x, p.y, p.h, 0.0)
+	# The report.
+	var home := OS.get_environment("HOME")
+	var text := BlackBox.compose({ "pid": 1, "doing": "x" }, "all well\nERROR: it broke\n   at: there (%s/a.gd:3)\nend" % home)
+	ok("ERRORS\nERROR: it broke\n   at: there" in text and "doing: x" in text and "pid" not in text and (home.length() < 4 or home not in text), "a report", text)
+
 func t_story() -> void:
 	await fresh()
 	var s := Game.story

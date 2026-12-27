@@ -16,8 +16,7 @@ snow keep their look, recorded sound stays with the people who make it.
 
 - [x] A sky behind the tilted camera: colours of the hour, sun, moon with its phase, stars, clouds that follow the weather
 - [x] Low sun: warm haze toward it, light shafts when it is in the picture
-
-Later, perhaps: shadows of the clouds drifting over the city.
+- [x] Shadows of the clouds drifting over the city
 
 ## 3. Habits
 

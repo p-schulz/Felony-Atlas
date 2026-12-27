@@ -314,6 +314,7 @@ func _build() -> void:
 		"credits":
 			for s: String in ["FELONY ATLAS", "", "MAP DATA", "(C) OPENSTREETMAP CONTRIBUTORS", "OPEN DATABASE LICENSE", "OPENSTREETMAP.ORG/COPYRIGHT", "", "ELEVATION", "TERRAIN TILES, AWS OPEN DATA", "", "ENGINE", "GODOT", "", "LETTERS", "BEBAS NEUE, DHARMA TYPE", "OSWALD, BANGERS, VERNON ADAMS", "SIL OPEN FONT LICENSE", "", "SOUND, MUSIC AND VOICES", "SYNTHESISED", "", "NO CARTOGRAPHERS WERE HARMED"]:
 				r.append({ "k": "text", "label": s, "color": GOLD if s in ["FELONY ATLAS", "MAP DATA", "ELEVATION", "ENGINE", "LETTERS", "SOUND, MUSIC AND VOICES"] else INK })
+		"crash": r = _crash_rows()
 		"ask": r = [_item("NO", _go_back), _item("YES", _question.yes)]
 		"load": if maker.busy: r = [_item("CANCEL", maker.cancel)]
 		"missions", "mission", "step": r = missions.rows(_page)
@@ -335,7 +336,24 @@ func _first_rows() -> Array[Dictionary]:
 	r.append(_item({ "KEYBOARD": "ALL KEYS", "GAMEPAD": "ALL BUTTONS", "TOUCH": "WHAT THE BUTTONS DO" }[_device], _go.bind("keys"), "TO LOOK AT" if _device == "TOUCH" else "TO LOOK AT OR TO CHANGE"))
 	r.append(_item("READY", _answered, "ALL OF THIS IS IN THE OPTIONS AS WELL")); r[-1].color = Grit.GREEN
 	return r
-func _answered() -> void: Settings.put("setup", true); _beep("menu_ok"); _root()
+## The last game did not end properly: what to do with the report. Nothing leaves this computer by itself.
+var _report := ""
+func ask_crash() -> void: _report = BlackBox.last; _root("crash")
+func _problem() -> void: _report = BlackBox.now(); _go("crash")
+func _crash_rows() -> Array[Dictionary]:
+	var text := func(s: String, c := INK) -> Dictionary: return { "k": "text", "label": s, "color": c }
+	var r: Array[Dictionary] = []
+	if _report == BlackBox.last: r.append(text.call("LAST TIME THE GAME DID NOT END PROPERLY.", GOLD))
+	r.append_array([text.call("THERE IS A REPORT NOW: THIS MACHINE, THE GAME, AND THE LOG."), text.call("IT HAS NOT BEEN SENT TO ANYONE."), text.call("")])
+	if ProjectSettings.get_setting("felony/report_page", ""): r.append(_item("OPEN A REPORT ON GITHUB", func() -> void: OS.shell_open(BlackBox.form(_report)); _say("IN THE BROWSER. NOTHING IS SENT BEFORE YOU PRESS THE BUTTON THERE", Grit.GREEN), "FILLED IN, TO READ AND CHANGE. PUBLIC, AND IT TAKES AN ACCOUNT"))
+	r.append(_item("COPY AS TEXT", func() -> void: DisplayServer.clipboard_set(BlackBox._read(_report)); _say("COPIED. PASTE IT ANYWHERE", Grit.GREEN)))
+	if not OS.has_feature("mobile"): r.append(_item("READ IT", func() -> void: OS.shell_open(ProjectSettings.globalize_path(_report)), "AS A TEXT FILE"))
+	r.append(_item("CARRY ON", func() -> void: if _trail: _go_back() else: _root()))
+	return r
+func _answered() -> void: 
+	Settings.put("setup", true); _beep("menu_ok")
+	if BlackBox.last: ask_crash()
+	else: _root()
 ## Pixels of a line of dialog.
 func _sample_px() -> int: return Settings.letters(16)
 ## Three parked cars at night, as dark as the game would draw them (brightness in shaders/screen.gdshader).
@@ -396,6 +414,7 @@ func _graphics_rows() -> Array[Dictionary]:
 		_switch("SHADOWS", "shadows"), _switch("SHADOWS OF TRAFFIC", "traffic_shadows", "OFF: ONLY YOUR OWN CAR CASTS A REAL ONE, THE OTHERS A SOFT SPOT. FASTER"), _choice("SHADOW DETAIL", "shadow_size", [[2048, "COARSE"], [4096, "FINE"], [8192, "FINEST"]]),
 		_choice("TEXTURES", "textures", [["fine", "FINE"], ["plain", "PLAIN"]], "FINE: RELIEF AND FULL SIZE, TAKES MORE GRAPHICS MEMORY")])
 	r.append(_switch("SKY", "sky", "CLOUDS, STARS, MOON AND LOW SUN IN THE TILTED VIEW. OFF: PLAIN HAZE"))
+	r.append(_switch("CLOUD SHADOWS", "cloud_shadows", "CLOUDS KEEP THE SUN OFF WHOLE STREETS AND MOVE ON"))
 	if plus: r.append_array([_choice("LAMPS", "lighting", [["full", "ALL REAL"], ["near", "NEAREST"]], "NEAREST: FASTER, LIGHT FURTHER AWAY IS PAINTED"), _switch("REFLECTIONS", "mirrors", "LAMPS AND SIGNS IN WET STREETS. DESKTOP ONLY"), _switch("SOFT CORNERS", "contact", "DARKER WHERE THINGS MEET. DESKTOP ONLY")])
 	r.append_array([_switch("GLOW", "glow", "BLOOM AND COLOUR GRADE"), _head("LOOK"), _choice("STYLE", "style", [["gritty", "GRITTY"], ["clean", "CLEAN"]], "GRITTY: DUST BY DAY, VIOLET NIGHTS. CLEAN: AS IT WAS"), _item("CONTRAST AND COLOUR", _go.bind("look"), "SUN AND SHADE, CONTRAST, SATURATION"),
 		_choice("LEAVES", "leaves", [["green", "GREEN TILL WINTER"], ["season", "BY SEASON"]], "BY SEASON: BLOSSOM, AUTUMN, BARE IN WINTER"), _switch("OUTLINES", "outline", "INK LINES AROUND CARS, PEOPLE AND THINGS. LOOKS LIKE A COMIC")])
@@ -415,6 +434,7 @@ func _dev_rows() -> Array[Dictionary]:
 	if RenderingServer.get_current_rendering_method() == "forward_plus":
 		r.append(_own("PICTURE", VIEWS[at][1], "WHAT THE GRAPHICS CARD IS BUSY WITH. NOT KEPT", func(by: int) -> void: v.debug_draw = VIEWS[posmod(at + by, VIEWS.size())][0]))
 	if not OS.has_feature("mobile"): r.append(_item("OPEN THE FOLDER", func() -> void: OS.shell_show_in_file_manager(ProjectSettings.globalize_path("user://")), "BENCHMARKS AND PROFILES ARE IN THERE"))
+	r.append(_item("REPORT A PROBLEM", _problem, "WRITES DOWN WHAT THE GAME IS DOING. YOU DECIDE WHO GETS IT"))
 	r.append(_head("THIS MACHINE"))
 	r.append_array(_machine()); r.append(_return())
 	return r
@@ -619,7 +639,7 @@ func _map() -> Dictionary:
 	return _maps[0] if _maps else {}
 ## Pages to read: up and down scroll.
 func _reading() -> bool: return _page in ["status", "credits"] or _page == "keys" and _device == "TOUCH"
-func _title() -> String: return tr({ "worlds": "WORLDS", "world": "WORLD", "create": "NEW WORLD", "city": "SELECT CITY", "new": "NEW CITY", "options": "OPTIONS", "game": "GAME", "feasts": "FESTIVALS", "party": "MULTIPLAYER", "graphics": "GRAPHICS", "dev": "TOOLS", "bench": "RESULT", "sandbox": "TEST SITE", "sound": "SOUND", "first": "BEFORE YOU START", "ease": "SEEING AND READING", "look": "LOOK", "status": "STATUS", "feats": "ACHIEVEMENTS", "cheats": "CHEATS", "keys": "CONTROLS", "credits": "CREDITS", "ask": "SURE?", "load": "PLEASE WAIT", "missions": "MISSIONS", "mission": "MISSION", "step": "STEP" }.get(_page, ""))
+func _title() -> String: return tr({ "worlds": "WORLDS", "world": "WORLD", "create": "NEW WORLD", "city": "SELECT CITY", "new": "NEW CITY", "options": "OPTIONS", "game": "GAME", "feasts": "FESTIVALS", "party": "MULTIPLAYER", "graphics": "GRAPHICS", "dev": "TOOLS", "bench": "RESULT", "sandbox": "TEST SITE", "sound": "SOUND", "first": "BEFORE YOU START", "ease": "SEEING AND READING", "look": "LOOK", "status": "STATUS", "feats": "ACHIEVEMENTS", "cheats": "CHEATS", "keys": "CONTROLS", "credits": "CREDITS", "crash": "REPORT", "ask": "SURE?", "load": "PLEASE WAIT", "missions": "MISSIONS", "mission": "MISSION", "step": "STEP" }.get(_page, ""))
 
 # ---------- moving around ----------
 signal leave

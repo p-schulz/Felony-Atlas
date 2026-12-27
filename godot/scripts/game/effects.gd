@@ -11,6 +11,7 @@ var marker := Marker.new()
 var booth := Booth.new()
 var loose := Loose.new()
 var fountains := Fountains.new()
+var skids := Skids.new()
 var _items: Array[Dictionary] = [] # { node, mat, life, t, fn }
 var _fallen: Array[Dictionary] = []
 var _ball: SphereMesh
@@ -34,7 +35,7 @@ static func _tint(m: ShaderMaterial, tint: Color) -> void:
 func _ready() -> void:
 	_ball = SphereMesh.new()
 	_ball.radius = 1.0; _ball.height = 2.0; _ball.radial_segments = 14; _ball.rings = 8
-	add_child(marker); add_child(booth); add_child(loose); add_child(particles); add_child(fountains)
+	add_child(marker); add_child(booth); add_child(loose); add_child(particles); add_child(fountains); add_child(skids)
 	_blast.light_color = Color("ffa040"); _blast.omni_attenuation = 1.6; _blast.visible = false
 	add_child(_blast)
 	for i in 4:
@@ -172,8 +173,10 @@ func drive(p: PlayerBody, slip: float, load_: float, dt: float) -> void:
 	if slip > 0.2 and c.type != "tank":
 		for s: float in ([0.0] if c.is_two_wheeled() else [-1.0, 1.0]):
 			var q := Vector2(back.x, back.y * s).rotated(p.yaw) + Vector2(p.x, p.y)
-			for i in particles.many(dt * 34.0 * slip * (1.0 - 0.6 * wet)):
-				particles.add(Particles.SMOKE, Vector3(q.x, q.y, p.h + 0.2), Vector3(p.vx, p.vy, 0.0) * 0.3 + _around(0.7), Vector2(0.3, randf_range(1.3, 2.3)), randf_range(0.8, 2.0), _with(STEAM, 0.34 * slip + 0.1), 2.0, 0.6, 0.2)
+			for i in particles.many(dt * 44.0 * slip * (1.0 - 0.6 * wet)):
+				# A long slide leaves a wall of it.
+				var much := slip * slip * (1.0 - wet)
+				particles.add(Particles.SMOKE, Vector3(q.x, q.y, p.h + 0.2), Vector3(p.vx, p.vy, 0.0) * 0.3 + _around(0.7), Vector2(0.3, randf_range(1.3, 2.3) + 1.3 * much), randf_range(0.8, 2.0) + 1.3 * much, _with(STEAM, 0.36 * slip + 0.1), 2.0, 0.6, 0.2)
 	if load_ > 0.35 and p.speed() < 16.0:
 		var q := Vector2(-c.L / 2.0 - 0.1, c.W * 0.3).rotated(p.yaw) + Vector2(p.x, p.y)
 		var heavy := c.type in ["truck", "bus", "tank"]
@@ -279,6 +282,7 @@ func update(dt: float) -> void:
 	_update_fallen(dt)
 	loose.update(dt)
 	fountains.update(dt)
+	skids.update(dt)
 	for q: Dictionary in _later.duplicate():
 		q.t -= dt
 		if q.t <= 0.0: _later.erase(q); _pop(q.x, q.y, q.h, q.size)
@@ -310,7 +314,7 @@ func clear() -> void:
 	for f in _fallen: f.node.queue_free()
 	_items.clear(); _fallen.clear(); _later.clear(); _trails.clear(); _fires.clear(); _blast_light = 0.0
 	particles.clear()
-	loose.clear(); fountains.clear()
+	loose.clear(); fountains.clear(); skids.clear()
 	if Game.blaze: Game.blaze.clear()
 
 ## A column of light over a pulsing ring on the ground.

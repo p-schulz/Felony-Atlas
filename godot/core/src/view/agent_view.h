@@ -4,6 +4,7 @@
 #pragma once
 #include "../traffic/traffic_sim.h"
 #include "../world/ragdoll.h"
+#include "../world/walk_grid.h"
 #include "shapes.h"
 #include <array>
 #include <unordered_map>
@@ -50,6 +51,7 @@ public:
 	double slack = 0;
 	double air = 18;                            // degrees C: what people put on when they come into view (dress)
 	V3 grip[2];                                 // the player's right fist and where it points, from the feet
+	const WalkGrid *ground = nullptr;           // what feet stand on; none: it is level
 	bool crew = true;                           // somebody sits at the wheel of what comes next
 	// Headlights, tail lights and sirens of the nearest `native` vehicles become real lights of the
 	// engine (LIGHT_STRIDE floats each: kind, x, y, h, yaw, half width, range, own); the others
@@ -81,7 +83,7 @@ private:
 	std::vector<Lit> lit;
 	// What the pictures of a vehicle or a person have to remember from one frame to the next.
 	struct Motion { double x, y, yaw, t; double spin = 0, v = 0, acc = 0, rate = 0, steer = 0, dive = 0, dive_v = 0, lean = 0, lean_v = 0, blink = 0; int blinks = 0; uint32_t seen = 0; };
-	struct Posture { double x, y, t, since = 9; int key = -1; Skeleton shown, from; double vx = 0, vy = 0, ax = 0, ay = 0, yaw = 0, rate = 0, land = 0; bool air = false; uint32_t seen = 0; };
+	struct Posture { double x, y, t, since = 9; int key = -1; Skeleton shown, from; double vx = 0, vy = 0, ax = 0, ay = 0, yaw = 0, rate = 0, land = 0, lift[2] = { 0, 0 }, tilt[2][2] = {}, drop = 0; bool air = false; uint32_t seen = 0; };
 	std::unordered_map<const Body *, Motion> motions;
 	std::unordered_map<const Person *, Posture> postures;
 	struct Felt { double air; uint32_t seen; };
@@ -89,6 +91,7 @@ private:
 	uint32_t frame = 0;
 	const Motion &follow(const Body &v, double x, double y, double yaw, double base);
 	void blend(const Person &p, double x, double y, double yaw, Skeleton &s);
+	void plant(const Person &p, const V3 &o, double yaw, double k, double dt, Skeleton &s);
 	std::vector<VehiclePart> parts;
 	bool casting = false;                       // what comes next goes to `cast` too
 	void mounted(const Person &p, const Mat34 &base, double k);

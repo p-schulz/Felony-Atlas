@@ -64,6 +64,7 @@ Everything, sorted. The short version is in the [README](../README.md#the-short-
 
 - **Corners are physics now.** The faster you go, the less the wheel has to say. Brake in the middle of one and the rear overtakes you. Steer against it, look like it was planned.
 - **Cars, vans, lorries, buses.** They have gears, they dent, they catch fire. Any of them can be yours. That's the premise.
+- **Tyres that write things down.** Handbrake, slide, panic stop: black strips on the road and a wall of smoke. Evidence, basically.
 - **Motorcycles, bicycles, e-scooters.** You fall off. It hurts your dignity only.
 - **Helicopters.** On flat roofs you can actually reach, by stairs or over a bridge.
 - **Boats.** Speedboats and rowing boats, at every shore with enough water.
@@ -198,6 +199,10 @@ Everything, sorted. The short version is in the [README](../README.md#the-short-
 - **Blows with weight.** The clock stops for a blink when something lands, the controller shakes, an arc tells you who did it. Low on health, the world loses its colour. So would you.
 - **Your own clock.** A day takes six minutes, 24, a real one, or never ends. Or the game takes the time from your computer. Then the shops are shut when yours are.
 - **A sky.** Tilt the camera down and there is one. Clouds, stars, a moon with the right phase, sunsets nobody asked for. From above you still only see roofs.
+- **Cloud shadows.** They drift over whole streets and take the sun with them. Free of charge, with a switch.
+- **Feet that find the ground.** One shoe per step. It took this long because nobody looks at shoes until they float.
+- **Another try.** Mission failed? One button and you are back at the last checkpoint. The city pretends not to remember.
+- **Crash reports.** If the game falls over, it says so next time and hands you the report. It sends nothing. You decide who gets to laugh.
 - **People with habits.** They phone, smoke, carry shopping, stop to chat. Crash and they film it. Nearly hit them and they jump, then shake a fist. Fair.
 - **Small weather.** Wipers in the rain, windows down and elbows out in summer, breath in the frost. Nobody asked, everybody notices.
 - **A weapon wheel.** Hold the button, time crawls, pick your bad idea in peace. Works with mouse, stick and thumb.

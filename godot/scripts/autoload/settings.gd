@@ -34,6 +34,7 @@ var values := {
 	"retro": false,
 	"contact": not light,                           # soft dark where things meet; Forward+ only
 	"sky": true,                                    # clouds, stars and moon behind the tilted camera
+	"cloud_shadows": not light,                     # of the clouds, drifting over the city
 	"mirrors": not light,                           # wet ground reflects the street; Forward+ only
 	"style": "gritty",                              # or "clean": light and colours as they were
 	"outline": true,                                # ink lines around cars, people and things

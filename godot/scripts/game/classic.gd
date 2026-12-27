@@ -875,7 +875,8 @@ func bust(kind: String) -> void:
 	if drowned: Game.feats.note("drown")
 	Game.jobs.fail("You were arrested." if arrest else "You drowned." if drowned else "You were knocked out.")
 	Bus.banner.emit("Busted" if arrest else "Drowned" if drowned else "Wasted", ("%s %s" % [tr("Fine" if arrest else "Hospital bill"), Game.money_text(fine)]) if fine else "", "busted" if arrest else "wasted")
-func _respawn() -> void:
+## Whatever the player is in or on stays where it is.
+func set_down() -> void:
 	var p := Game.player
 	Game.tumble.give()
 	if p.rides < 0: Game.below.alight()
@@ -888,14 +889,20 @@ func _respawn() -> void:
 		if not c.wreck and c.burn > 0.0: c.burn = 0.01
 		if up: Game.helis.drop(c, Vector2(p.vx, p.vy), p.vz)
 		elif not Game.parked.has(c): Game.parked.add(c)
+## Rested, and nobody is looking for the player.
+func fresh() -> void:
+	heat = 0.0; health = maxf(health, 100.0); down = ""
+	police.clear(); Game.witness.clear()
+	known = Vector2.INF; known_car = null; known_jacket = -1; _changed = 0
+func _respawn() -> void:
+	var p := Game.player
+	set_down()
 	var home := Game.places.nearest("house", true)
 	if home.is_empty(): home = Game.places.nearest("station" if down == "arrest" else "clinic")
 	var at := Jobs.clear_spot(Vector3(home.x, home.y, home.h) if home else Game.jobs.start)
 	p.stand(at.x, at.y, at.z, home.yaw if home else PI / 2)
-	heat = 0.0; health = 100.0; armour = 0.0; down = ""
+	fresh(); health = 100.0; armour = 0.0
 	downed = downed.filter(func(d: Dictionary) -> bool: return not d.player)
-	police.clear(); Game.witness.clear()
-	known = Vector2.INF; known_car = null; known_jacket = -1; _changed = 0
 	respawned.emit()
 
 # ---------- frame ----------

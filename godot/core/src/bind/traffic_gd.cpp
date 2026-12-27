@@ -324,6 +324,7 @@ void OsmAgentView::build_signals(const Ref<OsmMap> &map) {
 	lights_of = map;
 }
 void OsmAgentView::update(const Ref<OsmTraffic> &t, double alpha, const Ref<CarSet> &standing, const TypedArray<CarBody> &extra, const TypedArray<PedBody> &peds) {
+	v.ground = lights_of.is_valid() ? &lights_of->walk() : nullptr;
 	v.begin();
 	if (t.is_valid() && t->sim) {
 		for (const Vehicle *q : t->sim->vehicles) v.vehicle(*q, alpha);

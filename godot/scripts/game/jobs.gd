@@ -245,7 +245,7 @@ func fail(reason: String) -> void:
 	elif job.kind == "duty": Game.duty.clear()
 	elif job.kind == "defend": Game.trade.lost()
 	elif job.kind == "rampage": Game.finds.end(false); return
-	elif job.kind == "story": Game.story._say(job.mission.gripe, job.steps[job.i], true); Game.story.clear()
+	elif job.kind == "story": Game.story._say(job.mission.gripe, job.steps[job.i], true); Game.story.clear(); Game.story.lost(reason)
 	else: Game.story.odd_job(job.kind, false); Bus.say(job.who, GRIPE[job.who], true)
 	_end()
 func _end() -> void:

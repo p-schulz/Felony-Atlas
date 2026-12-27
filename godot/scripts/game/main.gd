@@ -175,7 +175,10 @@ func _ready() -> void:
 	# The first start of all: what this machine will probably manage.
 	# Not for a trailer or a benchmark, which are the same everywhere.
 	if Settings.fresh and not Settings.light and OS.get_cmdline_user_args().is_empty(): Graphics.choose(Hardware.first())
-	if not Settings.get_value("setup") and OS.get_cmdline_user_args().is_empty(): menu.ask_first()
+	var plain := OS.get_cmdline_user_args().is_empty()
+	if plain: add_child(BlackBox.new())
+	if plain and not Settings.get_value("setup"): menu.ask_first()
+	elif BlackBox.last: menu.ask_crash()
 	Prof.refresh()
 	var args := OS.get_cmdline_user_args()
 	print("Felony Atlas ready")

@@ -132,6 +132,43 @@ void AgentView::blend(const Person &p, double x, double y, double yaw, Skeleton 
 	}
 	if (dip > 0.002) for (int i = 0; i < 2; i++) { V3 f = s.at[FOOT_L + i]; s.at[KNEE_L + i] = bend(s.at[HIP_L + i], f, 0.43, 0.43, { 1, i ? -0.25 : 0.25, 0 }); }
 }
+// On a slope and on stairs the ground is not level under both feet: each goes where its own piece of it is, the hips
+// come down until the lower one arrives, and a shoe that stands takes the slope. All in the frame of the pose.
+void AgentView::plant(const Person &p, const V3 &o, double yaw, double k, double dt, Skeleton &s) {
+	Posture &q = postures[&p];
+	double lift[2] = { 0, 0 }, tilt[2][2] = {};
+	const bool may = ground && k > 0.2 && !p.air && !p.ride && !p.act && p.state != P_SIT && p.state != P_KNEEL && level_at(o.x, o.y, o.z) < 2;
+	const double c = std::cos(yaw), n = std::sin(yaw);
+	if (may) for (int i = 0; i < 2; i++) {
+		const V3 &f = s.at[FOOT_L + i];
+		const double x = o.x + (f.x * c - f.y * n) * k, y = o.y + (f.x * n + f.y * c) * k;
+		const double g = ground->height(x, y, o.z, 0.8);
+		if (std::isnan(g) || std::fabs(g - o.z) > 0.42 * k) continue;
+		lift[i] = (g - o.z) / k;
+		const double d = 0.15 * k, a = ground->height(x + c * d, y + n * d, o.z, 0.8), b = ground->height(x - n * d, y + c * d, o.z, 0.8);
+		if (std::isnan(a) || std::isnan(b)) continue;
+		// Steps are level, and a kerb is no slope.
+		const double u = (a - g) / d, v = (b - g) / d;
+		if (std::fabs(u) + std::fabs(v) < 0.42) tilt[i][0] = u, tilt[i][1] = v;
+	}
+	const double b = dt > 0 && dt < 0.5 ? 1 - std::exp(-dt * 16) : 1;
+	double low = 0;
+	for (int i = 0; i < 2; i++) {
+		q.lift[i] += (lift[i] - q.lift[i]) * b; low = std::min(low, q.lift[i]);
+		for (int j = 0; j < 2; j++) q.tilt[i][j] += (tilt[i][j] - q.tilt[i][j]) * b;
+	}
+	q.drop += (low - q.drop) * b;
+	if (!may || std::fabs(q.lift[0]) + std::fabs(q.lift[1]) + std::fabs(q.drop) < 0.004) return;
+	for (int i = 0; i < JOINTS; i++) if (i != KNEE_L && i != KNEE_R && i != FOOT_L && i != FOOT_R) s.at[i].z += q.drop;
+	for (int i = 0; i < 2; i++) {
+		V3 f = s.at[FOOT_L + i];
+		const double down = 1 - std::max(0.0, std::min(1.0, (f.z - 0.09) / 0.1));
+		f.z += q.lift[i];
+		s.at[KNEE_L + i] = bend(s.at[HIP_L + i], f, 0.43, 0.43, { 1, i ? -0.25 : 0.25, 0 });
+		s.at[FOOT_L + i] = f;
+		s.sole[i] = (s.sole[i] + V3{ -q.tilt[i][0], -q.tilt[i][1], 0 } * down).unit();
+	}
+}
 bool AgentView::near(double x, double y, double pad) const { return cull_r <= 0 || sq(x - cull_x) + sq(y - cull_y) <= sq(cull_r + pad); }
 // Something with its feet at h, so tall: in the picture, or its shadow is.
 bool AgentView::seen(double x, double y, double h, double tall, double pad) const {
@@ -498,7 +535,10 @@ void AgentView::person(const Person &p, double alpha, double ox, double oy) {
 	Person now = p;
 	if (gone < 1) now.gait -= (1 - alpha) * gone * stride_rate(pace) / std::max(0.1, p.size);
 	Skeleton q = pose_of(now, pace, time, umbrella);
+	const auto before = postures.find(&p);
+	const double dt = before == postures.end() ? 0 : time - before->second.t;
 	blend(p, o.x, o.y, yaw, q);
+	plant(p, o, yaw, k, dt, q);
 	auto turn = [&](const V3 &v) { return V3{ v.x * c - v.y * s, v.x * s + v.y * c, v.z }; };
 	V3 at[JOINTS], sole[2] = { turn(q.sole[0]), turn(q.sole[1]) };
 	for (int i = 0; i < JOINTS; i++) at[i] = o + turn(q.at[i]) * k;
