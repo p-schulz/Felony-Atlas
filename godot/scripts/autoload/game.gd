@@ -35,6 +35,7 @@ var witness: Witness
 var marks: Marks
 var blocks: Blocks
 var duty: Duty
+var tipsy := Tipsy.new()           # what the player had to drink
 var habits: Habits               # what passers-by do besides walking
 var impact: Impact                 # how a blow feels, a child of the Hud
 var tally: Tally                    # counts what the player does during a job
@@ -137,7 +138,7 @@ func boxes_near(x: float, y: float, r: float, exclude: CarBody) -> Array[CarBody
 		for u in classic.police + classic.others: if u.car and absf(u.car.x - x) < r and absf(u.car.y - y) < r: out.append(u.car)
 	if (exclude != player.car or exclude == null and player.car) and absf(player.x - x) < r and absf(player.y - y) < r: out.append(player.body())
 	if trailers and trailers.on and absf(trailers.on.x - x) < r and absf(trailers.on.y - y) < r and exclude != player.car: out.append(trailers.on)
-	if session: for c in session.others.cars(): if absf(c.x - x) < r and absf(c.y - y) < r: out.append(c)
+	if session: for c: CarBody in session.others.cars() + session.shared.cars: if absf(c.x - x) < r and absf(c.y - y) < r: out.append(c)
 	if helis: for c in helis.aloft(): if absf(c.x - x) < r and absf(c.y - y) < r: out.append(c)
 	if marks: for w in marks.near(x, y, r): out.append(w.box)
 	if jobs and absf(jobs.booth_at.x - x) < r and absf(jobs.booth_at.y - y) < r: out.append(jobs.booth_box)

@@ -4,6 +4,7 @@
 #pragma once
 #include "../traffic/traffic_sim.h"
 #include "../world/ragdoll.h"
+#include "../world/walk_grid.h"
 #include "shapes.h"
 #include <array>
 #include <unordered_map>
@@ -50,6 +51,7 @@ public:
 	double slack = 0;
 	double air = 18;                            // degrees C: what people put on when they come into view (dress)
 	V3 grip[2];                                 // the player's right fist and where it points, from the feet
+	const WalkGrid *ground = nullptr;           // what feet stand on; none: it is level
 	bool crew = true;                           // somebody sits at the wheel of what comes next
 	// Headlights, tail lights and sirens of the nearest `native` vehicles become real lights of the
 	// engine (LIGHT_STRIDE floats each: kind, x, y, h, yaw, half width, range, own); the others
@@ -73,6 +75,8 @@ public:
 	// scripts give their people only say who they are; band and badge 0: none.
 	struct Outfit { uint32_t top, legs, cap, band, badge; };
 	Outfit police{ 0x22345e, 0x1b2233, 0x22345e, 0, 0 }, medic{ 0xe0561f, 0x34405a, 0, 0, 0 }, fire{ 0x2a2c33, 0x24262c, 0xd8dc3a, 0xe6e04a, 0 };
+	double hover = 0;                           // m; cars of another time have no wheels and float this high when they are used
+	float under[3] = { 0.12f, 0.68f, 1.f };       // the light below them
 	bool painted = false;                       // vehicles take the sheet of the country
 	enum Tone { RedBlue, Blue, Red };
 	int tone_police = RedBlue, tone_others = Blue;      // lamps on the roof
@@ -80,8 +84,8 @@ private:
 	struct Lit { double d2; Mat34 beam, glow, siren; float glow_rgb[3], siren_rgb[3]; bool head, wail; float real[2][LIGHT_STRIDE], wailing[LIGHT_STRIDE]; };
 	std::vector<Lit> lit;
 	// What the pictures of a vehicle or a person have to remember from one frame to the next.
-	struct Motion { double x, y, yaw, t; double spin = 0, v = 0, acc = 0, rate = 0, steer = 0, dive = 0, dive_v = 0, lean = 0, lean_v = 0, blink = 0; int blinks = 0; uint32_t seen = 0; };
-	struct Posture { double x, y, t, since = 9; int key = -1; Skeleton shown, from; double vx = 0, vy = 0, ax = 0, ay = 0, yaw = 0, rate = 0, land = 0; bool air = false; uint32_t seen = 0; };
+	struct Motion { double x, y, yaw, t; double rise = 0.12, risen = 0, spin = 0, v = 0, acc = 0, rate = 0, steer = 0, dive = 0, dive_v = 0, lean = 0, lean_v = 0, blink = 0; int blinks = 0; uint32_t seen = 0; };
+	struct Posture { double x, y, t, since = 9; int key = -1; Skeleton shown, from; double vx = 0, vy = 0, ax = 0, ay = 0, yaw = 0, rate = 0, land = 0, lift[2] = { 0, 0 }, tilt[2][2] = {}, drop = 0; bool air = false; uint32_t seen = 0; };
 	std::unordered_map<const Body *, Motion> motions;
 	std::unordered_map<const Person *, Posture> postures;
 	struct Felt { double air; uint32_t seen; };
@@ -89,6 +93,7 @@ private:
 	uint32_t frame = 0;
 	const Motion &follow(const Body &v, double x, double y, double yaw, double base);
 	void blend(const Person &p, double x, double y, double yaw, Skeleton &s);
+	void plant(const Person &p, const V3 &o, double yaw, double k, double dt, Skeleton &s);
 	std::vector<VehiclePart> parts;
 	bool casting = false;                       // what comes next goes to `cast` too
 	void mounted(const Person &p, const Mat34 &base, double k);

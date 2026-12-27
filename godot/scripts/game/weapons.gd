@@ -25,7 +25,8 @@ const FINDS := { "bat": 3, "smg": 4, "shotgun": 3, "rifle": 2, "molotov": 3, "gr
 const EXTRAS := { "medkit": "First aid", "vest": "Body armour" }
 ## Boxes: position and size (forward, up, right), colour.
 const MODELS := {
-	"bat": [[0.32, 0, 0, 0.78, 0.055, 0.055, 0xb98a4e], [-0.1, 0, 0, 0.14, 0.04, 0.04, 0x2a1d14]],
+	# Turned on a lathe: the eighth number is how thick it is at the rear end.
+	"bat": [[0.55, 0, 0, 0.34, 0.066, 0.066, 0xb98a4e, 0.056], [0.21, 0, 0, 0.34, 0.056, 0.056, 0xb98a4e, 0.032], [-0.07, 0, 0, 0.22, 0.034, 0.034, 0x2a1d14, 0.032], [-0.19, 0, 0, 0.025, 0.05, 0.05, 0x2a1d14, 0.05]],
 	"pistol": [[0.08, 0.03, 0, 0.2, 0.045, 0.035, 0x23262b], [0, -0.04, 0, 0.05, 0.12, 0.032, 0x15171a]],
 	"smg": [[0.1, 0.03, 0, 0.32, 0.07, 0.045, 0x2b2f35], [0.05, -0.1, 0, 0.04, 0.2, 0.03, 0x15171a], [0.3, 0.03, 0, 0.1, 0.03, 0.03, 0x15171a]],
 	"shotgun": [[0.36, 0.03, 0, 0.62, 0.035, 0.04, 0x23262b], [0.3, -0.015, 0, 0.2, 0.05, 0.05, 0x7a4e2a], [-0.12, -0.02, 0, 0.3, 0.09, 0.04, 0x7a4e2a]],
@@ -92,10 +93,15 @@ func drop(id: String, x: float, y: float, h: float, n := -1, once := true) -> vo
 func model(id: String) -> Node3D:
 	var o := Node3D.new()
 	for q: Array in MODELS.get(id, []):
-		var b := BoxMesh.new()
-		b.size = Vector3(q[3], q[4], q[5])
 		var part := MeshInstance3D.new()
-		part.mesh = b; part.position = Vector3(q[0], q[1], q[2])
+		if q.size() > 7:
+			var c := CylinderMesh.new()
+			c.height = q[3]; c.top_radius = q[4] / 2.0; c.bottom_radius = q[7] / 2.0; c.radial_segments = 12; c.rings = 1
+			part.mesh = c; part.rotation.z = -PI / 2.0
+		else:
+			var b := BoxMesh.new()
+			b.size = Vector3(q[3], q[4], q[5]); part.mesh = b
+		part.position = Vector3(q[0], q[1], q[2])
 		if not _mats.has(q[6]):
 			var l := Game.hex(q[6]).srgb_to_linear()
 			_mats[q[6]] = Materials.shader("part", { "tint": Vector3(l.r, l.g, l.b), "rough": 0.5 })
@@ -149,6 +155,14 @@ func targets(x: float, y: float, r: float) -> Array[Dictionary]:
 		if u.car: add.call(u.car, u, "vehicle", u.car.x, u.car.y, 1.2)
 	for c in Game.helis.aloft(): add.call(c, null, "vehicle", c.x, c.y, 2.0)
 	for c: CarBody in Game.parked.near(x, y, r): if not c.wreck and c != own: add.call(c, null, "vehicle", c.x, c.y, c.W / 2 + 0.3)
+	if Game.session:
+		# Other players only where that was agreed on, and who is after them or with them.
+		for q: Others.Peer in Game.session.others.shown():
+			if not Game.session.shared.hurts(q.slot): continue
+			if q.car: add.call(q.car, null, "vehicle", q.x, q.y, q.car.W / 2 + 0.3)
+			elif not q.flags & Others.DOWN: add.call(q.ped, null, "player", q.x, q.y, 0.4)
+		for o in Game.session.shared.peds: add.call(o, null, "theirs", o.x, o.y, 0.4)
+		for c in Game.session.shared.cars: if not c.wreck: add.call(c, null, "vehicle", c.x, c.y, c.W / 2 + 0.3)
 	for w in Game.marks.near(x, y, r): if w.hp > 0.0: add.call(w, null, "ware", w.x, w.y, 0.6)
 	for e: Cameras.Eye in Game.cameras.near(x, y, r): add.call(e, null, "camera", e.x, e.y, 0.5)
 	return out
@@ -165,6 +179,14 @@ func strike(t: Dictionary, dmg: float, power: float, burning := false) -> void:
 		"officer":
 			k.shot(t.unit, p.x, p.y, power, burning)
 			Game.impact.landed(Vector3(t.at.x, t.at.y, t.o.h + 1.0), t.unit not in k.others and t.unit not in k.police, 0.0)
+		"player", "theirs":
+			var s := Game.session.shared
+			if t.kind == "player": s.harm(-6100 - t.o.id, Shared.PLAYER, 0, dmg, power, burning)
+			else:
+				s.harm(s.owner(t.o), Shared.OFFICER, t.o.id, dmg, power, burning)
+				k.crime("police" if t.o.shirt_hex == 0x22345e else "knockdown", t.at.x, t.at.y)
+			Game.impact.landed(Vector3(t.at.x, t.at.y, t.o.h + 1.0), false, 0.0)
+			if Settings.get_value("blood") and not burning: var u := (t.at as Vector2 - Vector2(p.x, p.y)).normalized(); Game.blood.hit(t.at.x, t.at.y, t.o.h, u.x, u.y, minf(power, 1.0), false)
 		"dummy": Game.sandbox.hit(t.unit, p.x, p.y, power)
 		"vehicle":
 			var was: float = t.o.burn
@@ -280,6 +302,7 @@ func _shoot(w: Dictionary, driving: bool) -> void:
 	Game.fx.flash(muzzle.x, muzzle.y, h)
 	k.crime("shot", p.x, p.y)
 	var hits := {}
+	var ends: Array[Vector3] = []
 	for i in w.get("pellets", 1):
 		var spread: float = w.spread
 		var d := dir.rotated(randfn(0.0, spread * 0.5)) if spread > 0.0 else dir
@@ -288,12 +311,14 @@ func _shoot(w: Dictionary, driving: bool) -> void:
 		var low: float = p.h if not best or absf(best.o.h - p.h) < 1.0 else lerpf(p.h, best.o.h, clampf(hit.d / maxf(1.0, me.distance_to(best.at)), 0.0, 1.0))
 		if not best and p.aloft: low = Helis.top_below(end.x, end.y, p.h) - 1.0
 		Game.fx.tracer(Vector3(muzzle.x, muzzle.y, h), Vector3(end.x, end.y, low + 1.0))
+		ends.append(Vector3(end.x, end.y, low + 1.0))
 		if hit.t == null:
 			if Game.map.wet(end.x, end.y) == 1 and low < 1.0: Game.fx.splash(end.x, end.y, 0.12)
 			continue
 		if i == 0 and Game.feats.on("boom"): Game.fx.explosion(end.x, end.y, p.h, 0.4); k.blast(end.x, end.y, p.h + 0.6, 3.2, 170.0, p.car)
 		if hit.t.kind == "vehicle": Game.fx.flash(end.x, end.y, low + 0.9, 0.14)
 		hits[hit.t] = hits.get(hit.t, 0) + 1
+	if Game.session: Game.session.shared.shot(LIST.keys().find(current), Vector3(muzzle.x, muzzle.y, h), ends)
 	for t: Dictionary in hits:
 		if t.kind == "vehicle": Game.sound.play("hit_metal", t.at.x, t.at.y, p.h + 1.0, -6.0)
 		strike(t, w.dmg * hits[t], w.power * (0.6 + 0.4 * minf(3.0, hits[t])))
@@ -423,6 +448,7 @@ func _fly(dt: float) -> void:
 			Game.classic.crime("explosive", q.x, q.y)
 		if done: q.node.queue_free(); _thrown.erase(q)
 func ignite(x: float, y: float, h: float, r: float, secs: float) -> void:
+	if Game.session: Game.session.shared.fire(x, y, h, r, secs)
 	Game.fx.particles.add(Particles.BURN, Vector3(x, y, h + 0.04), Vector3.ZERO, Vector2(r * 0.8, r * 1.3), secs + 40.0, Color(0.012, 0.011, 0.01, 0.8), 1.0, 0.0, 0.04, 0.6)
 	fires.append({ "x": x, "y": y, "h": h, "r": r, "t": secs })
 	while fires.size() > 12: fires.pop_front()
@@ -448,7 +474,9 @@ func _blaze(dt: float) -> void:
 		if f.t <= 0.0: fires.erase(f); continue
 		Game.fx.fire(f.x, f.y, f.h + 0.1, f.r, minf(1.0, f.t) * f.r * 0.7, dt)
 		if not tick: continue
-		for t in targets(f.x, f.y, f.r + 3.0):
+		# Someone else's: they see to who is hurt by it, except us.
+		if f.has("theirs"): if Game.session == null or Game.session.shared.rule != "open": continue
+		else: for t in targets(f.x, f.y, f.r + 3.0):
 			if (t.o as CarBody).distance_to_point(f.x, f.y) < f.r if t.kind == "vehicle" else t.at.distance_to(Vector2(f.x, f.y)) < f.r: strike(t, 16.0, 0.25, true)
 		var p := Game.player
 		if p.mode == PlayerBody.FOOT and Vector2(p.x - f.x, p.y - f.y).length() < f.r and absf(p.h - f.h) < 1.5: Game.classic.hurt_player(5.0)

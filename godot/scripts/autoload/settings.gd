@@ -29,11 +29,13 @@ var values := {
 	"controls": "standard",                         # or "turn"
 	"camera": "above",                              # or "tilt", "follow": tilted and turning with the player
 	"pitch": 55,                                    # degrees below the horizon that the tilted camera looks
+	"dev": false,                                   # developer mode: what is not finished can be reached
 	"event": "auto",                                # the festival: by the calendar, "none", or one of Seasons.ORDER
 	"blood": false,
 	"retro": false,
 	"contact": not light,                           # soft dark where things meet; Forward+ only
 	"sky": true,                                    # clouds, stars and moon behind the tilted camera
+	"cloud_shadows": not light,                     # of the clouds, drifting over the city
 	"mirrors": not light,                           # wet ground reflects the street; Forward+ only
 	"style": "gritty",                              # or "clean": light and colours as they were
 	"outline": true,                                # ink lines around cars, people and things
@@ -72,7 +74,7 @@ var values := {
 	"detail": "medium" if light else "high",        # how soon they get simpler meshes, see detail_scale()
 	"show_fps": false,
 	"perf": "off",                                  # the profiler on the screen: off, short, full
-	"party_size": 4, "party_who": "friends",        # a session: how many, and "friends" or "invited"
+	"party_size": 4, "party_who": "friends", "party_rule": "friendly",      # a session: how many, "friends" or "invited", "friendly" or "open"
 	"setup": false,                                 # the questions of the first start are answered
 	"sound": true,
 	"effects": true,                                # everything but radio, music and the menu

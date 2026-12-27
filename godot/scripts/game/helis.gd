@@ -206,7 +206,7 @@ func _hunt(dt: float) -> void:
 	var k := Game.classic
 	var p := Game.player
 	if hunter == null:
-		if k.on and not k.frozen() and k.level() >= 4 and Game.now >= _next_at: _send()
+		if k.on and not k.frozen() and k.quota() >= 4 and Game.now >= _next_at: _send()
 		return
 	var u := hunter
 	var c := u.car

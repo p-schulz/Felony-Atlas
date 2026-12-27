@@ -97,6 +97,8 @@ static func hp_of(c: CarBody) -> float:
 	if c.hp < 0.0 and not c.wreck and c.burn <= 0.0: c.hp = max_hp(c)
 	return c.hp
 func level() -> int: return clampi(floori(heat), 0, 5)
+## Of the police that go with it, how many are ours to bring: a squad shares them.
+func quota() -> int: return Game.session.squad.share(level()) if Game.session else level()
 func frozen() -> bool: return down != ""
 ## The clock slows down at the moment of a wasted or busted.
 func pace() -> float: return Game.sandbox.v.slow / 100.0 if Game.sandbox.on else 0.4 if Game.stunts.slow and not frozen() else minf(1.0, 0.3 + 0.7 * _down_t) if frozen() and Comic.enabled() else (0.45 if Game.feats.on("slow") else 1.0)
@@ -333,8 +335,9 @@ func _update_police(dt: float) -> void:
 	var p := Game.player
 	var driving := p.mode == PlayerBody.CAR
 	var active: Array[Unit] = police.filter(func(u: Unit) -> bool: return not u.leaving and not u.post)
-	if active.size() < level() and _t > _spawn_at: _spawn_unit(); _spawn_at = _t + 2.5
-	for i in range(level(), active.size()): active[i].leaving = true; active[i].car.siren = false
+	var most := quota()
+	if active.size() < most and _t > _spawn_at: _spawn_unit(); _spawn_at = _t + 2.5
+	for i in range(most, active.size()): active[i].leaving = true; active[i].car.siren = false
 	for u: Unit in police.duplicate():
 		var c := u.car
 		if c.wreck: police.erase(u); continue
@@ -416,7 +419,7 @@ func _update_others(dt: float) -> void:
 ## The player drives into someone who is not part of the traffic.
 func _run_over() -> void:
 	var p := Game.player
-	if p.mode != PlayerBody.CAR or p.aloft or p.speed() < 4.0: return
+	if p.mode != PlayerBody.CAR or p.aloft or p.speed() < 4.0 or p.rides >= Squad.SEAT: return
 	for u: Unit in police + others:
 		var o := u.officer
 		if o and u.side_of not in ["medic", "crew"] and absf(o.h - p.h) < 2.0 and p.car.distance_to_point(o.x, o.y) < 0.2: shot(u, o.x - p.vx, o.y - p.vy, maxf(0.7, p.speed() / 7.0))
@@ -484,11 +487,11 @@ func _hunted(c: CarBody) -> bool:
 	var job := Game.jobs.job
 	if Game.jobs.state != "active" or job.get("i", 0) >= job.get("steps", []).size(): return false
 	var s: Dictionary = job.steps[job.i]
-	return s.type == "wreck" and s.get("target") == c
+	return s.get("type", "") == "wreck" and s.get("target") == c
 func damage(c: CarBody, amount: float, cause := "shot") -> void:
 	if c == null or c.wreck or c.rail or amount <= 0.0: return
 	if c == Game.player.car and Game.feats.on("cover") or Game.magic.safe(c): return
-	if Game.session and Game.session.others.owner(c): return      # their owner knows what it took
+	if Game.session and Game.session.shared.damaged(c, amount, cause): return      # its owner knows what it took
 	hp_of(c)
 	c.hp -= amount
 	if (cause == "shot" or cause == "blast") and c.police and _t - c.crime_at > 3.0: c.crime_at = _t; crime("police", c.x, c.y)
@@ -519,6 +522,7 @@ func unseat(c: CarBody, v: Vector2, dv: Vector2) -> void:
 	downed.append({ "ped": o, "t": 0.0, "power": minf(2.0, dv.length() / 7.0), "pool": false, "fire": 0.0, "player": false })
 	while downed.size() > BODY_MAX: downed.pop_front()
 	Game.sound.play("body", c.x, c.y, c.h + 0.5, -4.0)
+	if Game.session: Game.session.shared.fell(o, false, dv.normalized(), minf(2.0, dv.length() / 7.0), 0.9, false)
 func _wreck(c: CarBody) -> void:
 	if c.rider == 1: c.rider = 0; unseat(c, Vector2.from_angle(c.yaw) * c.v, Vector2.from_angle(randf() * TAU) * 6.0)
 	c.wreck = true; c.lights_off = true; c.siren = false; c.brake = 0; c.v = 0.0; c.burn = 0.0; Game.damage.wreck(c)
@@ -537,10 +541,12 @@ func _wreck(c: CarBody) -> void:
 			if u.officer: knockdown(u.officer, c.x, c.y, true)
 	c.curb = false; c.loose = c.type != "heli"; c.smoke = WRECK_BURNS
 	smoking.append(c)
+	if Game.session: Game.session.shared.touched(c)
 	stats.wrecks += 1; Game.feats.note("wrecks")
 	Game.fx.explosion(c.x, c.y, c.h, 1.6 if c.type == "tank" else 1.0)
 	blast(c.x, c.y, c.h, 6.0, 280.0, c)
-func blast(x: float, y: float, h: float, r: float, dmg: float, source: CarBody) -> void:
+func blast(x: float, y: float, h: float, r: float, dmg: float, source: CarBody, how := Shared.BOOM) -> void:
+	if Game.session: Game.session.shared.blast(x, y, h, r, dmg, how)
 	var p := Game.player
 	Game.map.knock_near(x, y, r * 0.8, 10.0)
 	Game.fx.loose.sim.blast(x, y, h, r, 11.0)
@@ -604,6 +610,7 @@ func knockdown(q: PedBody, fx: float, fy: float, officer := false, power := 1.0,
 	o.id = q.id; o.size = q.size; o.state = q.state if q.state != 3 else 1; o.gait = q.gait; o.pace = q.pace; o.shirt = q.shirt; o.shirt_hex = q.shirt_hex; o.scale = q.scale; o.ride = q.ride
 	o.place(x, y, q.h, q.yaw)
 	if q.ride == 3: Game.leave_scooter(q, x, y, u * minf(power, 2.0) * 3.0)
+	if Game.session: Game.session.shared.fell(o, not officer, u, power, at_h, burning)
 	if burning and power < 1.3 and torches.size() < TORCHES: _torch(o, u)
 	else: _limp(o, u, power, at_h, burning)
 	worn.erase(q.id)
@@ -791,7 +798,7 @@ func _update_shells(dt: float) -> void:
 		if hit:
 			if s.has("star"): Game.feast.burst(Vector3(s.x, s.y, s.h), 0.45)
 			else: Game.fx.explosion(s.x, s.y, s.h - 1.5, 1.3)
-			blast(s.x, s.y, s.h - 1.5, s.r, s.dmg, Game.player.car)
+			blast(s.x, s.y, s.h - 1.5, s.r, s.dmg, Game.player.car, Shared.STAR if s.has("star") else Shared.BOOM)
 			s.mesh.queue_free()
 			shells.erase(s)
 
@@ -851,11 +858,13 @@ func entered(c: CarBody, from_traffic: bool) -> void:
 	elif c.ambulance: crime("carjack", c.x, c.y)
 
 # ---------- arrest and knock-out ----------
-func bust(kind: String) -> void:
+func bust(kind: String, finally := false) -> void:
 	if frozen(): return
+	# In company somebody may still help.
+	var hope := Game.session != null and kind == "knockout" and not finally and Game.session.squad.falls()
 	var arrest := kind == "arrest"
 	var drowned := kind == "drowned"
-	if not arrest and not drowned:
+	if not arrest and not drowned and not finally:
 		var p := Game.player
 		if p.mode == PlayerBody.CAR and p.car.is_two_wheeled(): Game.tumble.start(p.before, Vector3(0, 0, 1.0), 1.0, 9.0)
 		if Game.tumble.active:
@@ -865,6 +874,11 @@ func bust(kind: String) -> void:
 			o.id = p.ped.id; o.size = p.ped.size; o.state = p.ped.state; o.gait = p.ped.gait; o.pace = p.ped.pace; o.shirt_hex = p.ped.shirt_hex; o.scale = 1.0
 			o.place(p.x, p.y, p.h, p.yaw)
 			_limp(o, (Vector2(p.x, p.y) - Vector2(_blow.x, _blow.y)).normalized(), _blow.z, 0.9, false, true)
+	if hope:
+		down = "help"; _down_t = 0.0
+		Bus.banner.emit("Down", Lang.t("Somebody can still help you up"), "wasted")
+		return
+	if Game.session: Game.session.shared.down(kind)
 	var fine := 0 if not on else mini(Game.money, maxi(100, roundi(Game.money * 0.1)) if arrest else 150 + roundi(Game.money * 0.05))
 	Game.money -= fine
 	if arrest: Game.goods.seized()
@@ -873,12 +887,14 @@ func bust(kind: String) -> void:
 	stats["arrests" if arrest else "knockouts"] += 1
 	Game.feats.note("arrest" if arrest else "hospital")
 	if drowned: Game.feats.note("drown")
-	Game.jobs.fail("You were arrested." if arrest else "You drowned." if drowned else "You were knocked out.")
+	if not Game.jobs.job.get("owner") is Together: Game.jobs.fail("You were arrested." if arrest else "You drowned." if drowned else "You were knocked out.")
 	Bus.banner.emit("Busted" if arrest else "Drowned" if drowned else "Wasted", ("%s %s" % [tr("Fine" if arrest else "Hospital bill"), Game.money_text(fine)]) if fine else "", "busted" if arrest else "wasted")
-func _respawn() -> void:
+## Whatever the player is in or on stays where it is.
+func set_down() -> void:
 	var p := Game.player
 	Game.tumble.give()
 	if p.rides < 0: Game.below.alight()
+	elif p.rides >= Squad.SEAT: Game.session.squad.alight(true)
 	elif p.rides: Game.ride.leave(true)
 	if p.mode == PlayerBody.CAR and p.soak > 0.0: Game.parked.erase(p.car)      # it stays down there
 	elif p.mode == PlayerBody.CAR:
@@ -888,14 +904,21 @@ func _respawn() -> void:
 		if not c.wreck and c.burn > 0.0: c.burn = 0.01
 		if up: Game.helis.drop(c, Vector2(p.vx, p.vy), p.vz)
 		elif not Game.parked.has(c): Game.parked.add(c)
-	var home := Game.places.nearest("house", true)
+## Rested, and nobody is looking for the player.
+func fresh() -> void:
+	heat = 0.0; health = maxf(health, 100.0); down = ""
+	police.clear(); Game.witness.clear()
+	known = Vector2.INF; known_car = null; known_jacket = -1; _changed = 0
+func _respawn() -> void:
+	var p := Game.player
+	set_down()
+	var mates := Game.session.squad.home() if Game.session and down != "arrest" else Vector3.INF
+	var home := Game.places.nearest("house", true) if mates == Vector3.INF else { "x": mates.x, "y": mates.y, "h": mates.z, "yaw": p.yaw }
 	if home.is_empty(): home = Game.places.nearest("station" if down == "arrest" else "clinic")
 	var at := Jobs.clear_spot(Vector3(home.x, home.y, home.h) if home else Game.jobs.start)
 	p.stand(at.x, at.y, at.z, home.yaw if home else PI / 2)
-	heat = 0.0; health = 100.0; armour = 0.0; down = ""
+	fresh(); health = 100.0; armour = 0.0
 	downed = downed.filter(func(d: Dictionary) -> bool: return not d.player)
-	police.clear(); Game.witness.clear()
-	known = Vector2.INF; known_car = null; known_jacket = -1; _changed = 0
 	respawned.emit()
 
 # ---------- frame ----------
@@ -937,6 +960,7 @@ func update(dt: float) -> void:
 	# Water does not care for modes or cheats. Only for magic: up again, without the vehicle.
 	if p.soak > 0.6 and Game.magic.shield(): p.stand(p.x, p.y, Game.map.water_level(), p.yaw); p.swim = true
 	if p.soak > (4.5 if driving else 0.6) and not frozen(): bust("drowned")
+	if down == "help": return          # Squad counts
 	if frozen():
 		_down_t += dt
 		if _down_t > 2.6: _respawn()

@@ -58,6 +58,10 @@ struct Options {
 	double sidewalk_width = 2.0, curb_height = 0.15, bridge_height = 5.5, ramp_grade = 0.06, rail_ramp_grade = 0.025, crossing_width = 3.0, prop_density = 1, max_trees = 12000,
 		grade_smoothing = 20, max_grade = 0.2, max_rail_grade = 0.035, densify_step = 8, built_up_density = 1.5, ground_cells = 300, ground_falloff = 12,
 		smooth_segment = 10;                    // m; road segments longer than this are curved (smooth.cpp), 0: none
+	// Of another time (era.cpp, eras/*.json); 0: nothing of it. raise: the share of houses that grew, by up to raise_by
+	// metres; pipes, screens, strips: the share of them with such on their walls; skyways: of pairs with a bridge between them.
+	double raise = 0, raise_by = 0, pipes = 0, screens = 0, strips = 0, skyways = 0;
+	bool other_time() const { return raise > 0 || pipes > 0 || screens > 0 || strips > 0 || skyways > 0; }
 	void apply(const Json &settings);
 };
 

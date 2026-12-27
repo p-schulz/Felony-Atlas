@@ -26,6 +26,8 @@ var _drop := Vector3.ZERO          # where something was left to pick up
 var _tail := 0.0
 var _held := {}                    # the job that waits while the player works a shift for it
 var _next_lesson := 0.0            # s until the next one is offered
+var _points: Array[Dictionary] = []        # where the mission began, and the last place it can go on from: { job, at, yaw, drop, ammo }
+var _again := {}                   # what went wrong, and what to offer: { why, points, t }
 
 func _init() -> void:
 	if data.is_empty(): data = JSON.parse_string(FileAccess.get_file_as_string(FILE))
@@ -135,12 +137,71 @@ func start(m: Dictionary, now := false) -> bool:
 	if j.state != "ringing" and not (now and j.state == "idle"): return false
 	j.job = { "kind": "story", "mission": m, "title": m.title, "who": m.giver, "steps": m.steps.duplicate(true), "i": 0, "time": 0.0, "limit": INF, "reward": int(m.reward), "outro": m.get("outro", []), "sets": m.get("sets", []).duplicate(), "rep": m.rep.duplicate() }
 	_drop = Vector3.ZERO
+	_points.clear(); _again = {}; _point()
 	var first: Dictionary = j.job.steps[0]
 	if not _begin(first): j.job = {}; Bus.note.emit("The line went dead. Try again."); return false
 	j.count += 1; j.state = "active"
 	Bus.banner.emit(m.title, tr(character(m.giver)[0]) if m.has("gen") else tr("First steps") if m.has("lesson") else tr("Act %d · %s") % [m.act, tr(data.acts[int(m.act) - 1])], "")
 	_say(m.intro, first, true)
 	return true
+
+# ---------- another try ----------
+## Remembers the job as it is before a step begins. Not in the air, on a train or under the ground, and not where the
+## rest still needs what was won before.
+func _point() -> void:
+	var p := Game.player
+	var job := Game.jobs.job
+	if job.i > 0:
+		if p.aloft or p.rides or p.h < Below.EDGE or Game.boats.aboard() or Game.map.wet(p.x, p.y) == 1 or Game.classic.frozen(): return
+		for i in range(job.i, job.steps.size()):
+			var s: Dictionary = job.steps[i]
+			if s.type == "deliver" or s.type == "do" and s.what == "fence": return
+			if s.type in ["steal", "wreck"]: break
+	var kept := job.duplicate()
+	for k: String in ["steps", "sets", "rep"]: kept[k] = job[k].duplicate(true)
+	kept.erase("car")
+	var q := { "job": kept, "at": Vector3(p.x, p.y, p.h), "yaw": p.yaw, "drop": _drop, "ammo": Game.weapons.ammo.duplicate() }
+	if _points.size() < 2: _points.append(q)
+	else: _points[1] = q
+## A mission failed. Once the player stands again, one press is enough to go on.
+func lost(why: String) -> void:
+	if _points and why != "Cut." and Game.classic.on: _again = { "why": why, "points": _points.duplicate(), "t": 1.5 }
+	_points.clear()
+func _offer_again(dt: float) -> void:
+	if Game.jobs.state == "active": _again = {}; return
+	if Game.classic.frozen() or Game.tumble.active or Game.boarding.active or Game.shutter.busy() or Cinema.on or asking: return
+	_again.t -= dt
+	if _again.t > 0.0: return
+	var list: Array = _again.points
+	var first: Dictionary = list[0]
+	var names: Array = ["From the last checkpoint", "From the beginning", "Leave it"] if list.size() > 1 else ["Try again", "Leave it"]
+	ask(tr("Again? %s") % tr(first.job.title), names, func(i: int) -> void:
+		if i < list.size(): Game.shutter.through(retry.bind(list.slice(0, list.size() - i))))
+	asking.sub = _again.why
+	_offered = Game.now; _offer_of = asking; _again = {}
+## list: the points up to the one to go on from.
+func retry(list: Array) -> void:
+	var q: Dictionary = list[-1]
+	var j := Game.jobs
+	var p := Game.player
+	var k := Game.classic
+	if j.state == "active" or not k.on: return
+	k.fresh()
+	if Vector2(p.x - q.at.x, p.y - q.at.y).length() > 30.0 or absf(p.h - q.at.z) > 5.0 or p.rides or p.aloft:
+		k.set_down()
+		var at := Jobs.clear_spot(q.at)
+		p.stand(at.x, at.y, at.z, q.yaw)
+		Game.main.spawn_car_near(); Game.main.snap_camera()
+	for id: String in q.ammo: if q.ammo[id] < 0 or q.ammo[id] > Game.weapons.ammo.get(id, 0) and Game.weapons.ammo.get(id, 0) >= 0: Game.weapons.ammo[id] = q.ammo[id]
+	j.job = q.job.duplicate()
+	for key: String in ["steps", "sets", "rep"]: j.job[key] = q.job[key].duplicate(true)
+	_drop = q.drop; _points.assign(list)
+	var s: Dictionary = j.job.steps[j.job.i]
+	if not _begin(s): j.job = {}; _points.clear(); Bus.note.emit("The line went dead. Try again."); return
+	j.state = "active"
+	Bus.banner.emit(j.job.title, tr("Checkpoint") if j.job.i > 0 else "", "")
+	_say(s.get("say", []), s, true)
+
 func _fill(t: String, s: Dictionary) -> String:
 	var out := tr(t)
 	if "{at}" in out:
@@ -394,6 +455,7 @@ func update(dt: float) -> void:
 	if asking and asking.phone and (not Game.jobs.near_booth(3.5) or Game.jobs.state != "ringing"): asking = {}
 	var j := Game.jobs
 	if _held: _hold_on()
+	if _again: _offer_again(dt)
 	if _next_lesson > 0.0 and j.state != "active":
 		_next_lesson -= dt
 		if _next_lesson <= 0.0: _offer()
@@ -540,6 +602,7 @@ func _next(s: Dictionary) -> void:
 	if j.job.i >= j.job.steps.size() - 1: _complete(); return
 	j.job.i += 1
 	var n: Dictionary = j.job.steps[j.job.i]
+	_point()
 	if not _begin(n): j.fail("The trail ends here."); return
 	Game.sound.ui("title", -12.0)
 	_say(n.get("say", []), n)

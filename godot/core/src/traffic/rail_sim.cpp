@@ -476,4 +476,38 @@ void RailSim::update_gates() {
 	}
 }
 
+RailCar *RailSim::mirror_car(int train, int index, const std::string &cls) {
+	Train *T = find(train);
+	if (!T) {
+		trains.push_back(std::make_unique<Train>());
+		T = trains.back().get();
+		T->id = train; T->K = &kind_of(cls); T->cls = cls;
+	}
+	if (index < 0 || index > 15) return nullptr;
+	// Those in front may still be on their way.
+	while (int(T->cars.size()) <= index) { T->cars.emplace_back(); T->cars.back().train = train; T->cars.back().out = 1.2; T->cars.back().age = 99; }
+	return &T->cars[size_t(index)];
+}
+void RailSim::step_mirror() {
+	cars.clear(); obstacles.clear();
+	for (size_t i = 0; i < trains.size();) {
+		Train &T = *trains[i];
+		bool any = false;
+		for (RailCar &c : T.cars) {
+			c.settle();
+			c.age += 0.1;
+			if (c.age > 2) { c.out = 1.2; continue; }
+			any = true;
+			const double k = std::cos(c.eyaw), s = std::sin(c.eyaw), go = c.age < 0.7 ? c.v * 0.1 : 0, ahead = std::min(c.age, 0.7) * c.v;
+			c.x += k * go; c.y += s * go;
+			const double dx = c.ex + k * ahead - c.x, dy = c.ey + s * ahead - c.y;
+			if (jhypot(dx, dy) > 12) { c.x += dx; c.y += dy; c.h = c.eh; c.yaw = c.eyaw; c.settle(); }
+			else { c.x += dx * 0.3; c.y += dy * 0.3; c.h += (c.eh - c.h) * 0.4; c.yaw += std::remainder(c.eyaw - c.yaw, 2 * PI) * 0.4; }
+			if (c.out < 1.2) cars.push_back(&c);
+		}
+		if (any) i++; else trains.erase(trains.begin() + long(i));
+	}
+	for (const RailCar *c : cars) { Obstacle o; o.x = c->x; o.y = c->y; o.h = c->h - 0.6; o.yaw = c->yaw; o.L = c->L; o.W = c->W; o.rail = true; obstacles.push_back(o); }
+}
+
 } // namespace osmcore

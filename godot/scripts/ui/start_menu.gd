@@ -58,7 +58,9 @@ const KEYS := {
 }
 
 var maker := MapMaker.new()
-var _maps: Array[Dictionary] = []
+var _maps: Array[Dictionary] = []     # of the time that is chosen
+var _era := Era.TODAY              # for a new world; only in developer mode another than today
+var _era_map := ""                 # and the city there
 var _page := "main"
 var _rows: Array[Dictionary] = []
 var _sel := 0
@@ -228,7 +230,7 @@ func _build() -> void:
 				_item("COPY", func() -> void: _copied(SaveGame.copy(_world.id)), "A SECOND WORLD, THE SAME SO FAR"),
 				_item("START OVER", _ask.bind("BACK TO DAY ONE?", func() -> void: SaveGame.reset(_world.id); _to_worlds(tr("%s STARTS ANEW") % _world.name)), "THE SAME CITY AND SEED, NOTHING DONE YET"),
 				_item("DELETE", _ask.bind("DELETE THIS WORLD?", func() -> void: SaveGame.remove(_world.id); _to_worlds(tr("%s IS GONE") % _world.name)), "FOR GOOD. THE CITY'S MAP STAYS"),
-				_return(), _head("SO FAR"), _fact("CITY", _world.place), _fact("SIZE", _km(_world.half)), _fact("SEED", str(_world.seed)), _fact("DAY", str(_world.day)), _fact("PLAYED", "%d:%02d H" % [secs / 3600, secs / 60 % 60]),
+				_return(), _head("SO FAR"), _fact("CITY", _world.place if not _world.has("era") else str(_world.place) + ", " + Era.of(_world.era).title()), _fact("SIZE", _km(_world.half)), _fact("SEED", str(_world.seed)), _fact("DAY", str(_world.day)), _fact("PLAYED", "%d:%02d H" % [secs / 3600, secs / 60 % 60]),
 				_fact("MONEY", Game.money_text(_world.money), Grit.GREEN), _fact("MISSIONS", str(_world.missions)), _fact("ODD JOBS", str(_world.get("odd_jobs", 0))), _fact("LAST VISIT", Time.get_datetime_string_from_unix_time(int(_world.played) + Time.get_time_zone_from_system().bias * 60, true).left(16))]
 			r[1].narrow = true
 		"create":
@@ -238,13 +240,16 @@ func _build() -> void:
 				_field("YOUR ADDRESS", _addr, "OPTIONAL: YOU LIVE AND START THERE. LOOKED UP ON OPENSTREETMAP"),
 				_item("CREATE", _create, "TIME, WEATHER AND CLASSIC MODE START AS IN OPTIONS", m.is_empty()), _return()]
 			r[4].color = Grit.GREEN
+			if Settings.get_value("dev"):
+				var e := Era.of(_era)
+				r.insert(4, _own("ERA", e.title(), "EXPERIMENTAL. %s" % tr(e.about()) if _era else "IN WHICH TIME THE CITY LIES. FOR GOOD", _step_era))
 		"city":
 			for m in _maps:
-				var q := _item(m.title, func() -> void: Settings.put("map", m.id); _go_back(), _km(m.half))
-				q.mark = m.id == Settings.get_value("map")
+				var q := _item(m.title, func() -> void: _choose(m.id); _go_back(), _km(m.half))
+				q.mark = m.id == _map().id
 				r.append(q)
 			for c: Dictionary in MapMaker.cities():
-				if _maps.any(func(m: Dictionary) -> bool: return m.title == c.title and m.half >= c.half - 1.0): continue
+				if _maps.any(func(m: Dictionary) -> bool: return m.title == c.title and m.half >= mini(int(c.half), MapMaker.max_half()) - 1.0): continue
 				r.append(_item(c.title, _get_city.bind(c), "CAME WITH THE GAME. BUILT IN SECONDS, NO INTERNET")); r[-1].color = DIM
 			r.append(_item("BUILD A NEW CITY", _go.bind("new"), "ANY PLACE ON OPENSTREETMAP")); r[-1].color = Grit.GREEN
 			r.append(_return())
@@ -288,6 +293,8 @@ func _build() -> void:
 		"graphics": r = _graphics_rows()
 		"feasts": r = _feast_rows()
 		"party": r = _party_rows()
+		"mate": r = _mate_rows()
+		"works": r = _work_rows()
 		"dev": r = _dev_rows()
 		"bench": r = _bench_rows()
 		"sandbox": r = _sandbox_rows()
@@ -314,6 +321,7 @@ func _build() -> void:
 		"credits":
 			for s: String in ["FELONY ATLAS", "", "MAP DATA", "(C) OPENSTREETMAP CONTRIBUTORS", "OPEN DATABASE LICENSE", "OPENSTREETMAP.ORG/COPYRIGHT", "", "ELEVATION", "TERRAIN TILES, AWS OPEN DATA", "", "ENGINE", "GODOT", "", "LETTERS", "BEBAS NEUE, DHARMA TYPE", "OSWALD, BANGERS, VERNON ADAMS", "SIL OPEN FONT LICENSE", "", "SOUND, MUSIC AND VOICES", "SYNTHESISED", "", "NO CARTOGRAPHERS WERE HARMED"]:
 				r.append({ "k": "text", "label": s, "color": GOLD if s in ["FELONY ATLAS", "MAP DATA", "ELEVATION", "ENGINE", "LETTERS", "SOUND, MUSIC AND VOICES"] else INK })
+		"crash": r = _crash_rows()
 		"ask": r = [_item("NO", _go_back), _item("YES", _question.yes)]
 		"load": if maker.busy: r = [_item("CANCEL", maker.cancel)]
 		"missions", "mission", "step": r = missions.rows(_page)
@@ -335,7 +343,24 @@ func _first_rows() -> Array[Dictionary]:
 	r.append(_item({ "KEYBOARD": "ALL KEYS", "GAMEPAD": "ALL BUTTONS", "TOUCH": "WHAT THE BUTTONS DO" }[_device], _go.bind("keys"), "TO LOOK AT" if _device == "TOUCH" else "TO LOOK AT OR TO CHANGE"))
 	r.append(_item("READY", _answered, "ALL OF THIS IS IN THE OPTIONS AS WELL")); r[-1].color = Grit.GREEN
 	return r
-func _answered() -> void: Settings.put("setup", true); _beep("menu_ok"); _root()
+## The last game did not end properly: what to do with the report. Nothing leaves this computer by itself.
+var _report := ""
+func ask_crash() -> void: _report = BlackBox.last; _root("crash")
+func _problem() -> void: _report = BlackBox.now(); _go("crash")
+func _crash_rows() -> Array[Dictionary]:
+	var text := func(s: String, c := INK) -> Dictionary: return { "k": "text", "label": s, "color": c }
+	var r: Array[Dictionary] = []
+	if _report == BlackBox.last: r.append(text.call("LAST TIME THE GAME DID NOT END PROPERLY.", GOLD))
+	r.append_array([text.call("THERE IS A REPORT NOW: THIS MACHINE, THE GAME, AND THE LOG."), text.call("IT HAS NOT BEEN SENT TO ANYONE."), text.call("")])
+	if ProjectSettings.get_setting("felony/report_page", ""): r.append(_item("OPEN A REPORT ON GITHUB", func() -> void: OS.shell_open(BlackBox.form(_report)); _say("IN THE BROWSER. NOTHING IS SENT BEFORE YOU PRESS THE BUTTON THERE", Grit.GREEN), "FILLED IN, TO READ AND CHANGE. PUBLIC, AND IT TAKES AN ACCOUNT"))
+	r.append(_item("COPY AS TEXT", func() -> void: DisplayServer.clipboard_set(BlackBox._read(_report)); _say("COPIED. PASTE IT ANYWHERE", Grit.GREEN)))
+	if not OS.has_feature("mobile"): r.append(_item("READ IT", func() -> void: OS.shell_open(ProjectSettings.globalize_path(_report)), "AS A TEXT FILE"))
+	r.append(_item("CARRY ON", func() -> void: if _trail: _go_back() else: _root()))
+	return r
+func _answered() -> void: 
+	Settings.put("setup", true); _beep("menu_ok")
+	if BlackBox.last: ask_crash()
+	else: _root()
 ## Pixels of a line of dialog.
 func _sample_px() -> int: return Settings.letters(16)
 ## Three parked cars at night, as dark as the game would draw them (brightness in shaders/screen.gdshader).
@@ -396,6 +421,7 @@ func _graphics_rows() -> Array[Dictionary]:
 		_switch("SHADOWS", "shadows"), _switch("SHADOWS OF TRAFFIC", "traffic_shadows", "OFF: ONLY YOUR OWN CAR CASTS A REAL ONE, THE OTHERS A SOFT SPOT. FASTER"), _choice("SHADOW DETAIL", "shadow_size", [[2048, "COARSE"], [4096, "FINE"], [8192, "FINEST"]]),
 		_choice("TEXTURES", "textures", [["fine", "FINE"], ["plain", "PLAIN"]], "FINE: RELIEF AND FULL SIZE, TAKES MORE GRAPHICS MEMORY")])
 	r.append(_switch("SKY", "sky", "CLOUDS, STARS, MOON AND LOW SUN IN THE TILTED VIEW. OFF: PLAIN HAZE"))
+	r.append(_switch("CLOUD SHADOWS", "cloud_shadows", "CLOUDS KEEP THE SUN OFF WHOLE STREETS AND MOVE ON"))
 	if plus: r.append_array([_choice("LAMPS", "lighting", [["full", "ALL REAL"], ["near", "NEAREST"]], "NEAREST: FASTER, LIGHT FURTHER AWAY IS PAINTED"), _switch("REFLECTIONS", "mirrors", "LAMPS AND SIGNS IN WET STREETS. DESKTOP ONLY"), _switch("SOFT CORNERS", "contact", "DARKER WHERE THINGS MEET. DESKTOP ONLY")])
 	r.append_array([_switch("GLOW", "glow", "BLOOM AND COLOUR GRADE"), _head("LOOK"), _choice("STYLE", "style", [["gritty", "GRITTY"], ["clean", "CLEAN"]], "GRITTY: DUST BY DAY, VIOLET NIGHTS. CLEAN: AS IT WAS"), _item("CONTRAST AND COLOUR", _go.bind("look"), "SUN AND SHADE, CONTRAST, SATURATION"),
 		_choice("LEAVES", "leaves", [["green", "GREEN TILL WINTER"], ["season", "BY SEASON"]], "BY SEASON: BLOSSOM, AUTUMN, BARE IN WINTER"), _switch("OUTLINES", "outline", "INK LINES AROUND CARS, PEOPLE AND THINGS. LOOKS LIKE A COMIC")])
@@ -409,12 +435,14 @@ func _dev_rows() -> Array[Dictionary]:
 	var v := get_viewport()
 	var at := maxi(0, VIEWS.map(func(q: Array) -> int: return q[0]).find(v.debug_draw))
 	var here := Game.running or not Benchmark.possible()
-	var r: Array[Dictionary] = [_choice("PROFILER", "perf", [["off", "OFF"], ["short", "GRAPH"], ["full", "ALL"]], "FRAME TIMES, SCRIPTS, GRAPHICS CARD, STUTTERS. ALSO F3"),
+	var r: Array[Dictionary] = [_switch("DEVELOPER MODE", "dev", "SHOWS WHAT IS NOT FINISHED: MULTIPLAYER, OTHER ERAS. MAY LOOK ODD OR BREAK"), _head("MEASURING"),
+		_choice("PROFILER", "perf", [["off", "OFF"], ["short", "GRAPH"], ["full", "ALL"]], "FRAME TIMES, SCRIPTS, GRAPHICS CARD, STUTTERS. ALSO F3"),
 		_item("STOP RECORDING" if Prof.recording else "RECORD A PROFILE", _record, "EVERY FRAME INTO A TABLE, TWO MINUTES AT MOST. ALSO F4" if Game.running else "WHILE YOU PLAY", not Game.running),
 		_item("WHAT COSTS WHAT", func() -> void: bench.emit("costs"), "FROM THE TITLE SCREEN ONLY" if here else "TURNS EVERY SETTING DOWN ONCE AND MEASURES WHAT IT SAVES", here)]
 	if RenderingServer.get_current_rendering_method() == "forward_plus":
 		r.append(_own("PICTURE", VIEWS[at][1], "WHAT THE GRAPHICS CARD IS BUSY WITH. NOT KEPT", func(by: int) -> void: v.debug_draw = VIEWS[posmod(at + by, VIEWS.size())][0]))
 	if not OS.has_feature("mobile"): r.append(_item("OPEN THE FOLDER", func() -> void: OS.shell_show_in_file_manager(ProjectSettings.globalize_path("user://")), "BENCHMARKS AND PROFILES ARE IN THERE"))
+	r.append(_item("REPORT A PROBLEM", _problem, "WRITES DOWN WHAT THE GAME IS DOING. YOU DECIDE WHO GETS IT"))
 	r.append(_head("THIS MACHINE"))
 	r.append_array(_machine()); r.append(_return())
 	return r
@@ -529,7 +557,8 @@ func _feast_rows() -> Array[Dictionary]:
 		for q: Array in [["DAY", "day"], ["DUSK", "dusk"], ["NIGHT", "night"]]: r.append(_item(q[0], func() -> void: Game.world.set_hour(Game.world.preset_hour(q[1])); _say(tr("IT IS %s") % Daylight.clock_text(Game.world.hour), GOLD)))
 	r.append(_return())
 	return r
-static func _company() -> bool: return not OS.has_feature("mobile")
+## Behind developer mode until it has met real Steam. A session that runs keeps its page.
+static func _company() -> bool: return not OS.has_feature("mobile") and (Game.session != null or Settings.get_value("dev"))
 func _party_rows() -> Array[Dictionary]:
 	var s := Game.session
 	if s:
@@ -539,16 +568,25 @@ func _party_rows() -> Array[Dictionary]:
 		l.append(_fact(s.name_of(s.slot).to_upper(), "HOST" if s.host else "YOU", s.color_of(s.slot)))
 		for q: Others.Peer in s.others.peers.values():
 			var state := ("HOST" if q.slot == 0 else tr("%d MS") % q.ping) if q.here else "LOADING"
-			if not s.host: l.append(_fact(q.name.to_upper(), state, s.color_of(q.slot))); continue
 			var id := q.slot
-			l.append(_item(q.name.to_upper(), _ask.bind(tr("SEND %s AWAY?") % q.name.to_upper(), func() -> void: s.kick(id); _go_back()), tr(state) + ". " + tr("CHOOSE TO SEND THEM AWAY"))); l[-1].color = s.color_of(id)
+			l.append(_item(q.name.to_upper(), func() -> void: _mate = id; _go("mate"), tr(state) + (". " + tr("IN YOUR SQUAD") if s.squad.with(id) else ""))); l[-1].color = s.color_of(id)
+		if s.squad.asked_by >= 0: l.insert(0, _item(tr("INTO THE SQUAD OF %s") % s.name_of(s.squad.asked_by).to_upper(), func() -> void: s.squad.accept(); _resume(), "SHARED POLICE, ONE CAR, JOBS TOGETHER")); l[0].color = Grit.GREEN
+		if s.squad.mine():
+			l.append(_head("SQUAD"))
+			l.append(_item("JOBS TOGETHER", _go.bind("works"), "THE ONE WHO LEADS CHOOSES" if not s.squad.leader() else "THE OTHERS ARE ASKED"))
+			if s.together.on(): l.append(_item("CALL IT OFF", func() -> void: s.together.stop(); _resume()))
+			l.append(_item("LEAVE THE SQUAD", func() -> void: s.squad.post(Squad.LEAVE); _resume()))
+		l.append(_head("SAY"))
+		for i in Squad.LINES.size(): l.append(_item(tr(Squad.LINES[i]).to_upper(), func() -> void: s.say("#%d" % (i + 1), true); _resume(), "EVERYBODY READS IT IN THEIR OWN LANGUAGE" if i == 0 else ""))
 		if s.host: l.append(_item("END THE SESSION", _ask.bind("THE OTHERS HAVE TO LEAVE. YOUR CITY GOES ON", func() -> void: s.end(); _go_back())))
 		l.append(_return())
 		return l
+	if not Shared.able(): return [{ "k": "text", "label": "THE LIBRARIES OF THIS COPY ARE TOO OLD FOR THAT", "color": DIM }, _return()]
 	if Game.main.steam() == null:
 		return [_item("TRY AGAIN", _build, Wire.trouble), _return()]
 	var r: Array[Dictionary] = []
 	if not Game.running:
+		if Time.get_ticks_msec() / 1000.0 - Game.main.cut_at < Shared.LASTS: r.append(_item("BACK INTO THE SESSION", func() -> void: join_party.emit(Game.main._last), "YOUR PLACE IS KEPT FOR TWO MINUTES")); r[-1].color = Grit.GREEN
 		r.append(_head("FRIENDS IN A SESSION"))
 		var l := Wire.friends()
 		for q in l: r.append(_item(q.name.to_upper(), func() -> void: join_party.emit(q.lobby), "JOIN THEM")); r[-1].color = Grit.GREEN
@@ -556,12 +594,37 @@ func _party_rows() -> Array[Dictionary]:
 		r.append(_head("OPEN ONE YOURSELF"))
 	r.append(_choice("PLAYERS", "party_size", range(2, Session.MOST + 1).map(func(n: int) -> Array: return [n, str(n)]), "AT MOST, YOU INCLUDED"))
 	r.append(_choice("WHO MAY COME", "party_who", [["friends", "FRIENDS"], ["invited", "INVITED ONLY"]], "FRIENDS: THEY SEE THE SESSION AND CAN JOIN BY THEMSELVES"))
+	r.append(_choice("EACH OTHER", "party_rule", [["friendly", "FRIENDLY"], ["open", "OPEN"]], "FRIENDLY: PLAYERS CANNOT HURT EACH OTHER. OPEN: THEY CAN, EXCEPT IN A SQUAD"))
 	if Game.running: r.append(_item("OPEN THIS CITY", func() -> void: open_party.emit(); _resume(), "IT GOES ON WHILE THE MENU IS OPEN, AND CHEATS ARE OFF")); r[-1].color = Grit.GREEN
 	else:
 		for w in _worlds.slice(0, 5): r.append(_item(w.name, func() -> void: party = true; play_world.emit(w.id), tr("DAY %d IN %s") % [w.day, w.place]))
 		r.append(_item("NEW WORLD", func() -> void: _new_world(); party = true)); r[-1].color = Grit.GREEN
 	r.append(_return())
 	return r
+var _mate := 0
+func _mate_rows() -> Array[Dictionary]:
+	var s := Game.session
+	if s == null or not s.others.peers.has(_mate): return [_return()]
+	var id := _mate
+	var name_ := s.name_of(id).to_upper()
+	var l: Array[Dictionary] = [_head(name_)]
+	if s.squad.with(id):
+		if s.squad.leader(): l.append(_item("LET THEM LEAD", func() -> void: s.squad.post(Squad.LEAD, id); _go_back())); l.append(_item("OUT OF THE SQUAD", func() -> void: s.squad.post(Squad.REMOVE, id); _go_back()))
+	else: l.append(_item("INVITE INTO MY SQUAD", func() -> void: s.squad.post(Squad.INVITE, id); _resume(), "SHARED POLICE, ONE CAR, JOBS TOGETHER", s.squad.of.get(id, 0) > 0 or s.squad.mine() > 0 and not s.squad.leader()))
+	for n: int in [100, 1000]: l.append(_item(tr("GIVE %s") % Game.money_text(n), func() -> void: s.squad.give(id, n); _resume(), "HAND TO HAND", Game.money < n))
+	l.append(_item("HEAR THEM AGAIN" if s.muted.has(id) else "MUTE", func() -> void: s.say("/mute " + s.name_of(id)); _build()))
+	if s.host: l.append(_item("SEND AWAY", _ask.bind(tr("SEND %s AWAY?") % name_, func() -> void: s.kick(id); _go_back(); _go_back())))
+	l.append(_return())
+	return l
+func _work_rows() -> Array[Dictionary]:
+	var s := Game.session
+	if s == null: return [_return()]
+	var l: Array[Dictionary] = []
+	for id: String in Together.JOBS:
+		var q: Dictionary = Together.JOBS[id]
+		l.append(_item(tr(q.name).to_upper(), func() -> void: s.together.offer(id); _resume(), tr(q.what) + " " + tr("%s each.") % Game.money_text(q.pay), not s.squad.leader() or s.squad.mates().size() + 1 < q.who[0] or s.together.on()))
+	l.append(_return())
+	return l
 func _feat_rows() -> Array[Dictionary]:
 	var f := Game.feats
 	var r: Array[Dictionary] = [_item("CHEATS", _go.bind("cheats"), "AS MANY AS YOU EARNED", f.done.is_empty())]
@@ -614,12 +677,16 @@ func _status_rows() -> Array[Dictionary]:
 	for q: Array in [["SHOTS", "shots"], ["KNOCKED DOWN", "knockdowns"], ["WRECKS", "wrecks"], ["ARRESTED", "arrests"], ["HOSPITAL", "knockouts"]]: r.append(_fact(q[0], str(k.stats[q[1]])))
 	return r
 static func _km(half: float) -> String: return "%.1f X %.1f KM" % [half / 500.0, half / 500.0] if half >= 500.0 else "%d X %d M" % [2 * half, 2 * half]
+func _chosen() -> String: return _era_map if _era else Settings.get_value("map")
+func _choose(id: String) -> void:
+	if _era: _era_map = id
+	else: Settings.put("map", id)
 func _map() -> Dictionary:
-	for m in _maps: if m.id == Settings.get_value("map"): return m
+	for m in _maps: if m.id == _chosen(): return m
 	return _maps[0] if _maps else {}
 ## Pages to read: up and down scroll.
 func _reading() -> bool: return _page in ["status", "credits"] or _page == "keys" and _device == "TOUCH"
-func _title() -> String: return tr({ "worlds": "WORLDS", "world": "WORLD", "create": "NEW WORLD", "city": "SELECT CITY", "new": "NEW CITY", "options": "OPTIONS", "game": "GAME", "feasts": "FESTIVALS", "party": "MULTIPLAYER", "graphics": "GRAPHICS", "dev": "TOOLS", "bench": "RESULT", "sandbox": "TEST SITE", "sound": "SOUND", "first": "BEFORE YOU START", "ease": "SEEING AND READING", "look": "LOOK", "status": "STATUS", "feats": "ACHIEVEMENTS", "cheats": "CHEATS", "keys": "CONTROLS", "credits": "CREDITS", "ask": "SURE?", "load": "PLEASE WAIT", "missions": "MISSIONS", "mission": "MISSION", "step": "STEP" }.get(_page, ""))
+func _title() -> String: return tr({ "worlds": "WORLDS", "world": "WORLD", "create": "NEW WORLD", "city": "SELECT CITY", "new": "NEW CITY", "options": "OPTIONS", "game": "GAME", "feasts": "FESTIVALS", "party": "MULTIPLAYER", "mate": "PLAYER", "works": "JOBS TOGETHER", "graphics": "GRAPHICS", "dev": "TOOLS", "bench": "RESULT", "sandbox": "TEST SITE", "sound": "SOUND", "first": "BEFORE YOU START", "ease": "SEEING AND READING", "look": "LOOK", "status": "STATUS", "feats": "ACHIEVEMENTS", "cheats": "CHEATS", "keys": "CONTROLS", "credits": "CREDITS", "crash": "REPORT", "ask": "SURE?", "load": "PLEASE WAIT", "missions": "MISSIONS", "mission": "MISSION", "step": "STEP" }.get(_page, ""))
 
 # ---------- moving around ----------
 signal leave
@@ -666,7 +733,12 @@ func refresh_worlds() -> void:
 func _look_of(w: Dictionary) -> Texture2D:
 	if not _looks.has(w.id): _looks[w.id] = SaveGame.picture(w)
 	return _looks[w.id]
+func _step_era(by: int) -> void:
+	var l := Era.all().map(func(e: Era) -> String: return e.id)
+	_era = l[posmod(l.find(_era) + by, l.size())]; _era_map = ""
+	refresh_maps()
 func _new_world() -> void:
+	if _era: _era = Era.TODAY; refresh_maps()
 	_name.text = ""; _seed.text = ""
 	_go("create"); _sel = 3
 func _create() -> void:
@@ -689,6 +761,7 @@ func _create() -> void:
 ## The town made for learning: the world there goes on if there is one.
 func _learn() -> void:
 	for w in _worlds: if w.map == TOWN: play_world.emit(w.id); return
+	if _era: _era = Era.TODAY; refresh_maps()
 	for m in _maps:
 		if m.id != TOWN: continue
 		var id := SaveGame.create(m.title, m)
@@ -848,12 +921,14 @@ func show_world(w: Dictionary) -> void: _scene = _look_of(w); _where = str(w.nam
 func _get_place() -> void:
 	if maker.busy: return
 	_wait.call_deferred("SEARCHING")
+	maker.era = _era
 	var p := await maker.search(_place.text)
 	_wait("ASKING OPENSTREETMAP" if p else "")
 	_made(await maker.make_online(p, _half, _hills) if p else "")
 func _get_city(c: Dictionary) -> void:
 	if maker.busy: return
 	_wait.call_deferred("BUILDING")
+	maker.era = _era
 	_made(await maker.make_city(c))
 ## From the command line or the page's address.
 func get_place(text: String) -> void: _place.text = text; _at_once = true; _get_place()
@@ -861,15 +936,16 @@ func _open_file(f: String) -> void:
 	if maker.busy: return
 	if f.get_extension().to_lower() == "json" and missions.take(FileAccess.get_file_as_string(f) if FileAccess.get_size(f) < Custom.BIGGEST else "", false): return
 	_wait.call_deferred("READING THE FILE")
+	maker.era = _era
 	_made(await maker.make_file(f))
 func _made(path: String) -> void:
 	var once := _at_once
 	_at_once = false
 	if path == "": _root("new"); _trail = [["main", 0], ["create", 1], ["city", 0]]; _say(maker.error); return
-	Settings.put("map", path.get_file().get_basename())
+	_choose(path.get_file().get_basename())
 	refresh_maps()
 	if once: play.emit(path); return
-	_root("create"); _trail = [["main", 0]]; _sel = 4
+	_root("create"); _trail = [["main", 0]]; _sel = 5 if Settings.get_value("dev") else 4
 	_say("THE CITY IS BUILT", GOLD)
 func _pick_file() -> void:
 	var d := FileDialog.new()
@@ -880,7 +956,7 @@ func _pick_file() -> void:
 	add_child(d)
 	d.popup_centered_ratio(0.7)
 func refresh_maps() -> void:
-	_maps = MapPackage.list().filter(func(m: Dictionary) -> bool: return m.id != Sandbox.MAP)
+	_maps = MapPackage.list().filter(func(m: Dictionary) -> bool: return m.id != Sandbox.MAP and m.era == _era)
 	_build()
 func progress(text: String, share: float) -> void:
 	if _where == "" and share > 0.0: _where = str(Game.world.package.manifest.title) if Game.world and Game.world.package else ""

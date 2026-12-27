@@ -22,7 +22,7 @@ struct RailKind {
 	std::vector<uint32_t> colours;
 };
 
-struct RailCar : Body { int train = 0; };
+struct RailCar : Body { int train = 0; double age = 0, ex = 0, ey = 0, eh = 0, eyaw = 0; };
 
 struct RailStep { int link, dir; double c = 0; };
 struct RailHist { int link, dir; double d0; };
@@ -60,6 +60,11 @@ public:
 	const std::set<int> &shut() const { return closed; }      // crossings
 	void update_cars();
 	Train *find(int id) { for (auto &T : trains) if (T->id == id) return T.get(); return nullptr; }
+	// Someone else's trains (TrafficSim::mirror).
+	void set_mirror(bool on) { trains.clear(); cars.clear(); obstacles.clear(); closed.clear(); mirror = on; if (!on) { for (auto &q : target) for (int i = 0; i < q.second; i++) seed(q.first); update_cars(); } }
+	void step_mirror();
+	RailCar *mirror_car(int train, int index, const std::string &cls);
+	void set_shut(std::set<int> nodes) { closed = std::move(nodes); }
 	bool turn_round(Train &T);                  // the driver walks to the other end
 
 private:
@@ -71,6 +76,7 @@ private:
 	Mulberry32 rng;
 	const bool barriers;                          // see SimOptions
 	double t = 0;
+	bool mirror = false;
 	int next_id = 1;
 	std::set<int> closed;
 	std::vector<std::pair<std::string, int>> target;

@@ -3,6 +3,7 @@
 #include "loose_gd.h"
 #include "rooms_gd.h"
 #include "traffic_gd.h"
+#include "feed_gd.h"
 #include <gdextension_interface.h>
 #include <godot_cpp/core/class_db.hpp>
 #include <godot_cpp/core/defs.hpp>
@@ -18,6 +19,8 @@ static void init(ModuleInitializationLevel level) {
 	GDREGISTER_CLASS(osmcore::OsmMap);
 	GDREGISTER_CLASS(osmcore::OsmTraffic);
 	GDREGISTER_CLASS(osmcore::OsmAgentView);
+	GDREGISTER_CLASS(osmcore::OsmFeed);
+	GDREGISTER_CLASS(osmcore::OsmGhosts);
 	GDREGISTER_CLASS(osmcore::OsmLoose);
 	GDREGISTER_CLASS(osmcore::OsmPlants);
 	GDREGISTER_CLASS(osmcore::OsmRooms);

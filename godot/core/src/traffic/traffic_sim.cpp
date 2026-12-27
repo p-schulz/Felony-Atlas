@@ -133,6 +133,7 @@ int TrafficSim::step(double dt_real) {
 void TrafficSim::tick() {
 	dead_v.clear(); dead_p.clear();
 	update_signals();
+	if (mirror) { step_mirror(); t += DT; return; }
 	if (has_focus) focus_step();
 	if (o.vehicles) {
 		if (rail) {
@@ -143,6 +144,8 @@ void TrafficSim::tick() {
 			rail->step(DT, road);
 		}
 		ext_all = external;
+		alarms.clear();
+		for (const Obstacle &b : external) if (b.siren > 0) alarms.push_back(b);
 		if (rail) ext_all.insert(ext_all.end(), rail->obstacles.begin(), rail->obstacles.end());
 		spawn_vehicles();
 		if (o.jams && (jam_acc += DT) >= 1) { jam_acc = 0; update_jams(); }
@@ -163,15 +166,38 @@ void TrafficSim::set_focus(double x, double y, double r, double r_in) {
 	const bool jump = has_focus && (jhypot(x - F.x, y - F.y) > std::max(60.0, r * 0.5) || F.r != r);
 	const double ri = std::max(0.0, std::min(std::ceil(r_in / 10) * 10, r - 30));
 	if (has_focus && !jump) { F.x = x; F.y = y; F.r_in = ri; return; }
-	F = { x, y, r, ri, 0 }; walk.ready = false;
+	F = { x, y, r, ri }; focus_acc = 0; walk.ready = false;
 	has_focus = true;
 	if (built) refocus = true;                 // not while constructing: reset() seeds the disc
 }
 void TrafficSim::reseed() { if (o.vehicles) { seed_vehicles(); refill_bikes(true); } if (o.peds) seed_peds(); }
+void TrafficSim::set_others(const std::vector<Focus> &list) {
+	if (!has_focus) { more.clear(); return; }
+	std::vector<Focus> was = std::move(more);
+	more.clear();
+	for (Focus q : list) {
+		q.r_in = std::max(0.0, std::min(std::ceil(q.r_in / 10) * 10, q.r - 30));
+		more.push_back(q);
+		bool known = jhypot(q.x - F.x, q.y - F.y) < 60;
+		for (const Focus &o : was) known = known || jhypot(q.x - o.x, q.y - o.y) < 60;
+		if (known || !built) continue;
+		lone = int(more.size()) - 1; walk.ready = false;
+		if (o.vehicles) seed_vehicles();
+		if (o.peds) seed_peds();
+		lone = -1; walk.ready = false;
+	}
+}
+// In sight of nobody (band) counts for all players: what is out of one's view may be in front of another.
 bool TrafficSim::in_focus(double x, double y, bool band) const {
 	if (!has_focus) return true;
-	const double d2 = sq(x - F.x) + sq(y - F.y);
-	return d2 <= F.r * F.r && (!band || d2 >= F.r_in * F.r_in);
+	if (!any_focus([&](const Focus &f) { return sq(x - f.x) + sq(y - f.y) <= f.r * f.r; })) return false;
+	if (lone >= 0) {
+		// Only what the others do not have yet.
+		if (sq(x - F.x) + sq(y - F.y) <= F.r * F.r) return false;
+		for (int i = 0; i < int(more.size()); i++) if (i != lone && sq(x - more[i].x) + sq(y - more[i].y) <= more[i].r * more[i].r) return false;
+		return true;
+	}
+	return !band || !any_focus([&](const Focus &f) { return sq(x - f.x) + sq(y - f.y) < f.r_in * f.r_in; });
 }
 template <class S> static void sample_line(S &out, const std::vector<float> &pts, const std::vector<float> &cum, double len, double every) {
 	const int n = std::max(1, int(jround(len / every)));
@@ -193,27 +219,28 @@ const TrafficSim::LaneSamples &TrafficSim::lane_samples(const Path &L) {
 	if (!S.ready) sample_line(S, L.pts, L.cum, L.len, 10);
 	return S;
 }
-bool TrafficSim::lane_near(const Path &L) { const LaneSamples &S = lane_samples(L); return jhypot(S.cx - F.x, S.cy - F.y) - S.rad <= F.r; }
+bool TrafficSim::lane_near(const Path &L) { const LaneSamples &S = lane_samples(L); return any_focus([&](const Focus &f) { return jhypot(S.cx - f.x, S.cy - f.y) - S.rad <= f.r; }); }
 // Walking links inside the disc and in the spawn band, as sample positions every ~5 m.
 const TrafficSim::FocusWalk &TrafficSim::focus_walk() {
-	if (walk.ready && jhypot(F.x - walk.x, F.y - walk.y) < 15 && walk.r_in == F.r_in) return walk;
+	auto same = [&](const Focus &a, const Focus &b) { return jhypot(a.x - b.x, a.y - b.y) < 15 && a.r_in == b.r_in; };
+	bool still = walk.ready && walk.of.size() == more.size() + 1 && same(walk.of[0], F);
+	for (size_t i = 0; still && i < more.size(); i++) still = same(walk.of[i + 1], more[i]);
+	if (still) return walk;
 	const auto &links = T.ped_links;
 	if (ped_smp.empty()) {
 		ped_smp.resize(links.size());
 		for (size_t i = 0; i < links.size(); i++) if (links[i].cw < 0) sample_line(ped_smp[i], links[i].pts, links[i].cum, links[i].len, 5);
 	}
-	const double r2 = F.r * F.r, ri2 = F.r_in * F.r_in;
 	walk = FocusWalk();
-	walk.x = F.x; walk.y = F.y; walk.r_in = F.r_in; walk.ready = true;
+	walk.of.push_back(F); walk.of.insert(walk.of.end(), more.begin(), more.end()); walk.ready = true;
 	for (size_t li = 0; li < ped_smp.size(); li++) {
 		const LaneSamples &S = ped_smp[li];
-		if (!S.ready || jhypot(S.cx - F.x, S.cy - F.y) - S.rad > F.r) continue;
+		if (!S.ready || !any_focus([&](const Focus &f) { return jhypot(S.cx - f.x, S.cy - f.y) - S.rad <= f.r; })) continue;
 		WalkSpan qd{ int(li), {} }, qb{ int(li), {} };
 		for (size_t i = 0; i < S.pts.size(); i += 3) {
-			const double d2 = sq(S.pts[i] - F.x) + sq(S.pts[i + 1] - F.y);
-			if (d2 > r2) continue;
+			if (!in_focus(S.pts[i], S.pts[i + 1])) continue;
 			qd.qs.push_back(S.pts[i + 2]);
-			if (d2 >= ri2) qb.qs.push_back(S.pts[i + 2]);
+			if (in_focus(S.pts[i], S.pts[i + 1], true)) qb.qs.push_back(S.pts[i + 2]);
 		}
 		if (!qd.qs.empty()) { walk.disc_n += qd.qs.size(); walk.len += qd.qs.size() * S.step; walk.disc.push_back(std::move(qd)); }
 		if (!qb.qs.empty()) { walk.band_n += qb.qs.size(); walk.band_len += qb.qs.size() * S.step; walk.band.push_back(std::move(qb)); }
@@ -227,9 +254,9 @@ void TrafficSim::focus_step() {
 		reseed();
 		return;
 	}
-	F.acc += DT;
-	if (F.acc < 0.5) return;
-	F.acc = 0;
+	focus_acc += DT;
+	if (focus_acc < 0.5) return;
+	focus_acc = 0;
 	drop_far(25);
 	if (o.vehicles) refill_vehicles();
 	if (o.peds) refill_peds();
@@ -238,38 +265,34 @@ void TrafficSim::focus_step() {
 // faster than the trickle of newcomers), and seats entering it get their sitters.
 void TrafficSim::refill_peds() {
 	const FocusWalk &W = focus_walk();
-	const double r2 = F.r * F.r, ri2 = F.r_in * F.r_in;
 	const double all = o.ped_density * walk_len / 30, cap = std::min(1.0, o.max_peds / std::max(all, 1.0));
 	int have = 0;
 	for (const Walker *p : peds) {
 		if (p->seat) continue;
-		const double d2 = sq(p->x - F.x) + sq(p->y - F.y);
-		if (d2 <= r2 && d2 >= ri2) have++;
+		if (in_focus(p->x, p->y, true)) have++;
 	}
 	const int want = int(jround((o.ped_density * W.band_len / 30) * cap));
 	for (int i = std::min(80, want - have); i > 0; i--) spawn_ped(false);
 	for (Seat &s : seats) {
-		const double d2 = sq(s.x - F.x) + sq(s.y - F.y);
-		const bool band = d2 <= r2 && d2 >= ri2;
+		const bool band = in_focus(s.x, s.y, true);
 		if (band && !s.band && !s.occ && !s.broken && rng() < std::min(0.9, seat_occ(s.kind) * o.ped_density)) spawn_idler(s, true);
 		s.band = band;
 	}
 }
 void TrafficSim::drop_far(double margin) {
-	const double R2 = sq(F.r + margin);
-	for (Vehicle *v : std::vector<Vehicle *>(vehicles)) if (sq(v->x - F.x) + sq(v->y - F.y) > R2) remove_vehicle(v);
-	for (Walker *p : std::vector<Walker *>(peds)) if (sq(p->x - F.x) + sq(p->y - F.y) > R2) remove_ped(p);
+	auto far = [&](double x, double y) { return !any_focus([&](const Focus &f) { return sq(x - f.x) + sq(y - f.y) <= sq(f.r + margin); }); };
+	for (Vehicle *v : std::vector<Vehicle *>(vehicles)) if (far(v->x, v->y)) remove_vehicle(v);
+	for (Walker *p : std::vector<Walker *>(peds)) if (far(p->x, p->y)) remove_ped(p);
 }
 // Lanes in the band below their seeding density get a vehicle now and then.
 void TrafficSim::refill_vehicles() {
 	if (o.vehicle_density <= 0 || int(vehicles.size()) >= o.max_vehicles) return;
-	const double r2 = F.r * F.r, ri2 = F.r_in * F.r_in;
 	PathPoint at;
 	for (const Path &L : P) {
 		if (L.kind != Path::Lane || L.bus || shut[L.id] || !lane_near(L)) continue;
 		const LaneSamples &S = lane_samples(L);
 		const auto &Q = S.pts;
-		auto in_band = [&](double x, double y) { const double d2 = sq(x - F.x) + sq(y - F.y); return d2 <= r2 && d2 >= ri2; };
+		auto in_band = [&](double x, double y) { return in_focus(x, y, true); };
 		int nb = 0;
 		for (size_t i = 0; i < Q.size(); i += 3) if (in_band(Q[i], Q[i + 1])) nb++;
 		if (!nb) continue;
@@ -340,7 +363,7 @@ void TrafficSim::set_size(double k) {
 void TrafficSim::remove_vehicle(Vehicle *v) {
 	for (const auto &h : v->held) unclaim(h, v);
 	v->held.clear();
-	drop(occ[v->link], v);
+	if (v->link >= 0) drop(occ[v->link], v);
 	drop(vehicles, v);
 	if (v->type == VType::Bicycle) drop(bikes, v);
 	bury(veh_store, dead_v, v);
@@ -806,6 +829,40 @@ bool TrafficSim::cw_blocked(const Vehicle *v, const LaneCrosswalk &c, double d, 
 	return false;
 }
 
+// A siren is coming: to the side and stop, or slow down if it comes from ahead, and not into the
+// junction it wants to cross. Returns the speed that is left (INF: nothing to do with us).
+double TrafficSim::give_way(Vehicle *v, double &stop) {
+	constexpr double PATIENCE = 9;              // s; then they drive on, whoever is behind them
+	double most = INF;
+	bool aside = false;
+	const Path &X = P[v->link];
+	for (const Obstacle &a : alarms) {
+		if (std::fabs(a.x - v->x) > 75 || std::fabs(a.y - v->y) > 75 || std::fabs(a.h - v->h) > 4) continue;
+		const double ux = std::cos(a.yaw), uy = std::sin(a.yaw), dx = v->x - a.x, dy = v->y - a.y;
+		const double along = dx * ux + dy * uy, off = dy * ux - dx * uy, same = std::cos(v->yaw - a.yaw);
+		if (along < -v->L / 2 - 3 || along > std::min(70.0, 22 + a.siren * 3)) continue;
+		if (std::fabs(same) > 0.6) {
+			if (std::fabs(off) > 8) continue;
+			aside = true;
+			most = std::min(most, same < 0 ? 5.0 : along < 12 + a.siren * 1.6 ? 0.0 : 4.0);
+		} else if (std::fabs(off) < 32 && off * std::sin(v->yaw - a.yaw) < 0 && X.kind == Path::Lane && X.has_junction()) {
+			const double d = X.stop_s - v->s;
+			if (d > v->v * v->v / 7 - 0.5 && v->gave < PATIENCE) { stop = std::min(stop, std::max(0.0, d)); v->gave += DT; }
+		}
+	}
+	if (!aside) { if (most == INF && alarms.empty()) v->gave = 0; return INF; }
+	if (X.kind != Path::Lane) return most == 0 ? INF : most;                   // out of the junction first
+	const double sign = T.left_hand ? -1 : 1;
+	double room = 0.45;                         // the lane further in goes the other way: a gap down the middle
+	if (X.outer) room = std::min(1.4, std::max(0.0, std::min(std::fabs(bike_lat(v, 0)), std::fabs(bike_lat(v, -std::min(v->s, v->L)))) + 0.4 - v->W / 2));
+	v->lat_to = (X.outer ? 1 : -1) * sign * room;
+	if (most > 0) return most;
+	// No room to stand aside, or at the end of the street: better to clear it.
+	if (room < 0.3 || X.len - v->s < 8 || v->gave > PATIENCE) return INF;
+	if (v->v < 0.5) v->gave += DT;
+	return std::fabs(v->lat - v->lat_to) > 0.3 ? 2.0 : 0.0;
+}
+
 void TrafficSim::decide(Vehicle *v) {
 	const VehicleType &ty = *v->ty;
 	if (v->reroute >= 0) {
@@ -906,6 +963,8 @@ void TrafficSim::decide(Vehicle *v) {
 			v->ent.erase(std::remove_if(v->ent.begin(), v->ent.end(), [&](const Vehicle::Entry &e) { return e.c == p; }), v->ent.end());
 		}
 	}
+	double calm = INF;
+	if (!alarms.empty()) calm = give_way(v, stop); else v->gave = 0;
 	v->why = gap < stop ? "leader" : why;
 	// IDM against the leader and the nearest stop point (a standing obstacle).
 	const double v0 = std::max(0.5, v_allow);
@@ -914,6 +973,7 @@ void TrafficSim::decide(Vehicle *v) {
 	double a = ty.a * free;
 	if (gap < INF) a = std::min(a, ty.a * (free - sq(s_star(ty.s0, v->v - vl) / std::max(gap, 0.05))));
 	if (stop < INF) a = std::min(a, ty.a * (free - sq(s_star(0.6, v->v) / std::max(stop + 0.6, 0.05))));
+	if (calm < INF) a = std::min(a, std::max(-3.5, (calm - v->v) / 0.6));
 	v->a = std::max(-9.0, std::min(a, ty.a));
 	v->gap_lead = gap;
 	v->brake = v->a < -0.6 || (v->v < 0.3 && stop < 6) ? 1 : 0;
@@ -1028,10 +1088,9 @@ void TrafficSim::refill_bikes(bool seeding) {
 		if (!has_focus && !seeding) { metres += L.len; if (L.source > 0) spots.push_back({ L.id, 2.5 }); continue; }
 		const LaneSamples &S = lane_samples(L);
 		for (size_t i = 0; i < S.pts.size(); i += 3) {
-			const double d2 = sq(S.pts[i] - F.x) + sq(S.pts[i + 1] - F.y);
-			if (has_focus && d2 > F.r * F.r) continue;
+			if (!in_focus(S.pts[i], S.pts[i + 1])) continue;
 			metres += S.step;
-			if (S.pts[i + 2] > 4 && S.pts[i + 2] < L.len - 6 && (seeding || d2 >= F.r_in * F.r_in)) spots.push_back({ L.id, S.pts[i + 2] });
+			if (S.pts[i + 2] > 4 && S.pts[i + 2] < L.len - 6 && (seeding || in_focus(S.pts[i], S.pts[i + 1], true))) spots.push_back({ L.id, S.pts[i + 2] });
 		}
 	}
 	const int want = std::min(150, int(jround(metres / 1000 * o.bicycles)));
@@ -1155,7 +1214,7 @@ void TrafficSim::pose(Vehicle *v) {
 
 // ---------- pedestrians ----------
 void TrafficSim::seed_peds() {
-	const int n = ped_target() - (int(peds.size()) - idle);
+	const int n = ped_target() - (lone >= 0 ? 0 : int(peds.size()) - idle);
 	for (int i = 0; i < n; i++) spawn_ped(true);
 	for (Seat &s : seats) {
 		if (s.occ || s.broken || (has_focus && !in_focus(s.x, s.y))) continue;
@@ -1285,6 +1344,7 @@ Walker *TrafficSim::spawn_ped(bool initial) {
 void TrafficSim::remove_ped(Walker *p) {
 	drop(peds, p);
 	if (p->seat) { p->seat->occ = nullptr; p->seat = nullptr; idle--; }
+	else if (p->link < 0) {}
 	else if (p->state == P_WAITING) drop_from(ped_wait, p);
 	else if (p->state == P_CROSS) drop_from(ped_on, p);
 	bury(ped_store, dead_p, p);
@@ -1298,6 +1358,7 @@ void TrafficSim::drop_from(std::vector<std::vector<Walker *>> &lists, Walker *p)
 // `secs` seconds. Returns how many took fright.
 int TrafficSim::scare(double x, double y, double r, double secs) {
 	int n = 0;
+	if (mirror) return 0;                       // the host is told, and they run there
 	const auto &N = T.ped_nodes;
 	for (Walker *p : peds) {
 		const double d = jhypot(p->x - x, p->y - y);
@@ -1527,6 +1588,65 @@ void TrafficSim::ped_pose(Walker *p) {
 	if (p->state != P_WAITING || l.cw >= 0) p->yaw = std::atan2(ty, tx);
 	p->scale = std::min(std::min(1.0, p->age / 0.8), 1 - std::min(1.0, p->out / 0.8));
 	if (p->age < DT * 1.5) { p->px = p->x; p->py = p->y; p->ph = p->h; p->pyaw = p->yaw; }
+}
+
+// ---------- someone else's simulation ----------
+void TrafficSim::set_mirror(bool on) {
+	if (on == mirror) return;
+	mirror = on;
+	for (Vehicle *v : std::vector<Vehicle *>(vehicles)) remove_vehicle(v);
+	for (Walker *p : std::vector<Walker *>(peds)) remove_ped(p);
+	if (rail) rail->set_mirror(on);
+	if (!on) reseed();
+}
+Vehicle *TrafficSim::mirror_vehicle(int id) {
+	if (Vehicle *v = find_vehicle(id)) return v;
+	veh_store.push_back(std::make_unique<Vehicle>());
+	Vehicle *v = veh_store.back().get();
+	v->id = id; v->link = -1; v->ty = &VEHICLE_TYPES[0];
+	vehicles.push_back(v);
+	return v;
+}
+Walker *TrafficSim::mirror_ped(int id) {
+	if (Walker *p = find_ped(id)) return p;
+	ped_store.push_back(std::make_unique<Walker>());
+	Walker *p = ped_store.back().get();
+	p->id = id; p->scale = 0;
+	peds.push_back(p);
+	return p;
+}
+// They go on as they went until there is news, and are led back to where the news says they are.
+// far: that is no way anyone goes; they are put there.
+template <class B> static void follow(B &b, Echo &e, double far, double turn) {
+	b.px = b.x; b.py = b.y; b.ph = b.h; b.pyaw = b.yaw;
+	e.age += DT;
+	const double ahead = std::min(e.age, 0.7) * e.v, c = std::cos(e.yaw), s = std::sin(e.yaw);
+	const double tx = e.x + c * ahead, ty = e.y + s * ahead, go = e.age < 0.7 ? e.v * DT : 0;
+	b.x += c * go; b.y += s * go;
+	if (jhypot(tx - b.x, ty - b.y) > far) { b.x = b.px = tx; b.y = b.py = ty; b.h = b.ph = e.h; b.yaw = b.pyaw = e.yaw; return; }
+	b.x += (tx - b.x) * 0.3; b.y += (ty - b.y) * 0.3; b.h += (e.h - b.h) * 0.4;
+	b.yaw += std::remainder(e.yaw - b.yaw, 2 * PI) * turn;
+}
+void TrafficSim::step_mirror() {
+	const double GONE = 2.0;                    // s without news
+	for (Vehicle *v : std::vector<Vehicle *>(vehicles)) {
+		v->ppitch = v->pitch;
+		follow(static_cast<Body &>(*v), v->echo, 9, 0.4);
+		if (v->x == v->px && v->y == v->py) v->pyaw = v->yaw;
+		v->v = v->echo.v; v->pitch += (v->echo.pitch - v->pitch) * 0.4; v->roll = v->echo.roll;
+		if (v->type == VType::Bicycle) v->gait += std::fabs(v->v) * DT * 3;
+		if (v->echo.age > GONE) remove_vehicle(v);
+	}
+	for (Walker *p : std::vector<Walker *>(peds)) {
+		if (p->handle && p->hold > 0) p->hold -= DT;
+		follow(static_cast<Person &>(*p), p->echo, 5, 0.5);
+		p->age += DT;
+		const double sp = std::fabs(p->echo.v);
+		if (sp > 0.05) p->gait += sp * DT * stride_rate(std::min(1.0, std::max(0.0, sp - 2) / 2.5)) / std::max(0.2, p->size);
+		p->scale = std::min(1.0, p->age / 0.8) * (p->echo.age > GONE - 0.8 ? std::max(0.0, (GONE - p->echo.age) / 0.8) : 1);
+		if (p->echo.age > GONE) remove_ped(p);
+	}
+	if (rail) rail->step_mirror();
 }
 
 } // namespace osmcore

@@ -25,6 +25,7 @@ static var overpass: Array[String] = ["https://overpass-api.de/api/interpreter",
 
 var error := ""                    # why the last call gave nothing
 var busy := false
+var era := Era.TODAY                # what is built is built for this time
 var _cancelled := false
 var _gen: RefCounted               # OsmGenerator, while it works
 var _thread: Thread
@@ -231,6 +232,7 @@ func _generate(o: Dictionary, osm: PackedByteArray, tiles := {}) -> String:
 	var slug: String = RegEx.create_from_string("[^a-z0-9]+").sub(str(o.title).to_lower(), "-", true).trim_prefix("-").trim_suffix("-")
 	o.name = "%s-%d-%s" % [slug if slug else "map", 2 * o.half, ("%.3f,%.3f" % [o.lat, o.lon]).md5_text().left(5)]
 	o.smooth = SMOOTH
+	if era: o.name += "-" + era; o.era = era; o.merge(Era.of(era).generator())
 	var path: String = DIR + o.name + ".fmap"
 	_gen = ClassDB.instantiate("OsmGenerator")
 	_gen.begin(o, osm, tiles)

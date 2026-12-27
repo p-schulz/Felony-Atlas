@@ -11,13 +11,14 @@ enum { FILMS = 5, FIST = 10, TALKS = 11, POINTS = 12 }
 var held: Array[Dictionary] = []   # { q, until, with }
 var scenes: Array[Dictionary] = [] # { at, from, until, n }
 var _cross: Array[Dictionary] = [] # { q, at }: about to shake a fist
+var _horn: Array[float] = []       # when it sounded near here, the last few times
 var _t := 0.0
 var _think := 0.0
 var _breathe := 0.0
 var _can := ClassDB.class_has_method("PedBody", "stop_for")   # libraries from before 0.14 do not know it
 
 func _init() -> void: Bus.heard.connect(_heard)
-func clear() -> void: held.clear(); scenes.clear(); _cross.clear()
+func clear() -> void: held.clear(); scenes.clear(); _cross.clear(); _horn.clear()
 
 ## Something worth a look. A body on the ground frightens first and draws people later.
 func _heard(n: String, x: float, y: float, _h: float) -> void:
@@ -32,7 +33,7 @@ func update(dt: float) -> void:
 	if not Game.traffic: return
 	_t += dt
 	_breath(dt)
-	if not _can: return
+	if not _can or Game.session and not Game.session.host: return        # the host's machine thinks for them
 	for q: PedBody in Game.traffic.missed(): _cross.append({ "q": q, "at": _t + randf_range(0.25, 0.6) })
 	for m: Dictionary in _cross.duplicate():
 		if _t < m.at: continue
@@ -53,6 +54,27 @@ func update(dt: float) -> void:
 	_gather(free)
 	if randf() < 0.30: _chat(free)
 	if randf() < 0.35: _window(free)
+
+## A horn. Whoever is in the way hurries out of it, others turn their heads; after the third time some
+## have an opinion.
+func honked(at: Vector2, h: float, yaw: float, wide: float) -> void:
+	if not _can or not Game.traffic or Cinema.on or Game.session and not Game.session.host: return
+	_horn = _horn.filter(func(t: float) -> bool: return _t - t < 8.0 and t <= _t)
+	_horn.append(_t)
+	var fed_up := _horn.size() >= 3
+	var u := Vector2.from_angle(yaw)
+	var said := false
+	for q: PedBody in Game.traffic.peds_near(at.x, at.y, 26.0):
+		if absf(q.h - h) > 3.0 or q.is_limp(): continue
+		var d := Vector2(q.x + q.ox, q.y + q.oy) - at
+		var ahead := d.dot(u)
+		if ahead > 0.0 and ahead < 26.0 and absf(d.cross(u)) < wide / 2.0 + 1.3 and q.state in [0, 2]:
+			# From where the car is, and nobody else: the fright reaches less than a metre.
+			Game.traffic.scare(q.x - u.x * 0.3, q.y - u.y * 0.3, 0.7, 3.0)
+		elif d.length() < 18.0 and q.ride == 0 and q.aim == 0 and not q.is_stopped() and held.size() < MOST and randf() < 0.55:
+			var angry := fed_up and randf() < 0.5
+			if _stop(q, randf_range(1.6, 2.6) if angry else randf_range(0.8, 1.7), FIST if angry else 0, at) and angry and not said:
+				said = true; Bus.heard.emit("hey", q.x + q.ox, q.y + q.oy, q.h + 1.4)
 
 func _stop(q: PedBody, secs: float, aim: int, at: Vector2, with: PedBody = null) -> bool:
 	if not q.stop_for(secs, aim, (at - Vector2(q.x + q.ox, q.y + q.oy)).angle()): return false

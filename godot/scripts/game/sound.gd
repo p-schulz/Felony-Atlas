@@ -128,6 +128,7 @@ func _hit(n: String, who: PlayerBody, speed: float, db: float) -> void:
 	if _hit_at.size() > 40: _hit_at.clear()
 	play(n, who.x, who.y, who.h, db)
 func horn(c: CarBody) -> void:
+	if Game.habits: Game.habits.honked(Vector2(c.x, c.y), c.h, c.yaw, c.W)
 	if c.type in ["bicycle", "scooter"]: play("tram_bell", c.x, c.y, c.h + 1.0, -8.0, 2.3); return
 	play("tram_bell" if c.type == "tram" else ("horn_big" if c.type in ["bus", "truck", "tank", "loco", "coach", "wagon"] else "horn_car"), c.x, c.y, c.h + 1.0, -5.0)
 
@@ -232,6 +233,7 @@ func _player(dt: float, p: PlayerBody, keys: Intent) -> void:
 	# Pulling away with the foot down: a moment of wheelspin.
 	if keys.up and keys.gas > 0.9 and _load < 0.75 and v < 5.0 and p.forward_speed() > -0.5: slip = maxf(slip, 0.4)
 	Game.fx.drive(p, slip, _load, dt)
+	Game.fx.skids.player(p, keys, 0.4 if keys.up and keys.gas > 0.9 and _load < 0.75 and v < 5.0 and p.forward_speed() > 0.3 else 0.0)
 	_loop(_own_nodes.skid, _streams.get("skid"), -80.0 if c.type in ["tank", "bicycle", "scooter"] else _db(slip * 0.35 * (1.0 - 0.7 * p.wet) * (1.0 - Game.world.weather.cover)), 0.85 + v / 90.0)
 	_loop(_own_nodes.siren, _streams.get(_siren()), -14.0 if c.siren else -80.0)
 	_loop(_own_nodes.fire, _streams.get("fire"), -6.0 if c.burn > 0.0 else -80.0)

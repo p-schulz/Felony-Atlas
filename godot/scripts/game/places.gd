@@ -27,9 +27,14 @@ const KINDS := {
 	"wash": { "name": "Car wash", "color": 0x7fd8ff, "drive": true, "n": [0, 6], "gap": 30.0, "signs": [], "things": "washes" },
 	"race": { "name": "Street race", "color": 0xf2f2f2, "drive": true, "n": [4, 4], "gap": 120.0, "signs": [] },
 	"buyer": { "name": "Car buyer", "color": 0x35c4b4, "drive": true, "n": [1, 1], "gap": 200.0, "signs": [] },
+	# Last, so that all the others stay where they were: the bars nobody can buy.
+	"bar": { "name": "Bar", "color": 0xe08a4a, "n": [0, 30], "gap": 25.0, "signs": ["PUB", "BAR", "CLUB"] },
 }
 const FIRMS: Array[String] = ["firm", "office", "depot"]           # what one can buy to earn from it
-const TIMED: Array[String] = ["food", "medic", "clothes", "jewel"]          # keep hours; gun shops do not
+const TIMED: Array[String] = ["food", "medic", "clothes", "jewel", "bar"]   # keep hours; gun shops do not
+## By sign: name, price, how many glasses it counts for. Other places that serve food have beer, shops do not.
+const DRINKS := { "BAR": [["Beer", 6, 1], ["Schnapps", 9, 2]], "PUB": [["Beer", 5, 1], ["Schnapps", 8, 2]], "CLUB": [["Long drink", 14, 2]], "CAFE": [["Coffee with a shot", 8, 1]] }
+const DRY: Array[String] = ["BAKERY", "MEAT", "ICE", "MARKET", "24/7", "KIOSK"]
 const REACH := 1.9
 const RING := 4.0                  # m around the middle of a place for vehicles
 const SPACES := 4                  # vehicles kept in garages
@@ -217,7 +222,7 @@ func update() -> void:
 		else: Bus.note.emit("%s · %s" % [title(on), tr("Enter") if Game.touch else tr("press %s") % Signs.hint("use", JOY_BUTTON_Y)])
 func title(q: Dictionary) -> String:
 	var t: String = tr(KINDS[q.kind].name)
-	if q.kind == "firm" and q.word: t = tr(q.word.capitalize())
+	if q.kind in ["firm", "bar"] and q.word: t = tr(q.word.capitalize())
 	if q.get("name", ""): t += " · " + q.name
 	if not is_open(q): t += " · " + tr("closed")
 	if q.kind in FIRMS: t += " · " + (tr("yours") if Game.trade.firms.has(q.id) else price(Trade.cost(q)))
@@ -289,7 +294,8 @@ func counter(q: Dictionary) -> void:
 	match q.kind:
 		"garage": _garage(q)
 		"guns": _guns(q)
-		"food": _ask(title(q), ([[tr("Snack") + " · " + price(10), func() -> void: _eat(10, 25.0)], [tr("Meal") + " · " + price(30), func() -> void: _eat(30, 70.0)]] as Array[Array]) + _paper() + _robbery(q), tr("Health") + " %d %%" % roundi(Game.classic.health))
+		"food": _ask(title(q), ([[tr("Snack") + " · " + price(10), func() -> void: _eat(10, 25.0)], [tr("Meal") + " · " + price(30), func() -> void: _eat(30, 70.0)]] as Array[Array]) + drinks(q) + _paper() + _robbery(q), tr("Health") + " %d %%" % roundi(Game.classic.health))
+		"bar": _ask(title(q), drinks(q) + _paper() + _robbery(q), Game.tipsy.state())
 		"medic": _ask(title(q), ([[tr("Patch me up") + " · " + price(80), func() -> void: _eat(80, 100.0)]] as Array[Array]) + _robbery(q), tr("Health") + " %d %%" % roundi(Game.classic.health))
 		"clothes": _clothes(q)
 		"jewel": _ask(title(q), _robbery(q), tr("The clerk looks at your shoes, then at your hands, then at the button under the counter."))
@@ -338,6 +344,11 @@ func _eat(n: int, gain: float) -> void:
 	var k := Game.classic
 	if k.health >= 100.0: Bus.note.emit(tr("You are fine.")); return
 	if pay(n): k.health = minf(100.0, k.health + gain); Bus.note.emit(tr("Better."))
+func drinks(q: Dictionary) -> Array[Array]:
+	var o: Array[Array] = []
+	if q.word in DRY or q.kind == "firm" and not DRINKS.has(q.word): return o
+	for d: Array in DRINKS.get(q.word, [["Beer", 6, 1]]): o.append([tr(d[0]) + " · " + price(d[1]), func() -> void: if Game.tipsy.takes() and pay(d[1]): Game.tipsy.drink(d[2])])
+	return o
 func _guns(q: Dictionary) -> void:
 	if not Game.classic.on: Bus.note.emit(tr("Closed. Classic mode is off.")); return
 	# Every shop has four of them, and vests.
@@ -487,7 +498,7 @@ func _sleep(hour: float) -> void:
 	var w := Game.world
 	if hour <= w.hour or w.real_time: w.day += 1
 	w.set_hour(hour)
-	k.heat = 0.0; k.health = 100.0
+	k.heat = 0.0; k.health = 100.0; Game.tipsy.clear()
 	Game.save.due = true
 	Bus.banner.emit(tr("Day %d") % w.day, tr("Slept well"), "good")
 	# It lies on the doormat.

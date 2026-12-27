@@ -8,6 +8,7 @@ uniform sampler2D faces : source_color, filter_linear_mipmap, repeat_disable;
 uniform sampler2D tops : source_color, filter_linear_mipmap, repeat_disable;
 uniform sampler2D limbs : source_color, filter_linear_mipmap, repeat_disable;
 const vec3 IRIS[6] = { vec3(0.10, 0.045, 0.018), vec3(0.055, 0.024, 0.012), vec3(0.13, 0.24, 0.36), vec3(0.10, 0.19, 0.10), vec3(0.17, 0.11, 0.035), vec3(0.20, 0.25, 0.27) };
+global uniform float lx_neon;      // share of people with light in their clothes (eras)
 varying flat int v_row;
 varying flat int v_kind;
 varying vec3 v_rest;               // the place on the body, m
@@ -175,6 +176,11 @@ void fragment() {
 		vec3 n = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz), sky = light_in(n, at) * v_part.y;
 		// Light that goes under the skin comes out red around the edges.
 		if (bare && mood.x < 0.5) sky *= vec3(1.10, 0.99, 0.96);
-		SKY_LIGHT(sky); EMISSION = to_output(albedo * sky * SKY_PART);
+		SKY_LIGHT(sky); vec3 neon = vec3(0.0);
+		if (lx_neon > 0.0 && !bare && mood.y < 1.0 && fract(mood.y * 13.7) < lx_neon) {
+			float c = fract(mood.y * 57.3), line = v_part.x > 0.5 ? hump(reach - 0.30, 0.007) + hump(reach - 0.10, 0.005) : hump(p.y - 1.20, 0.009) + hump(abs(p.z) - 0.13, 0.006) * step(1.20, p.y) + hump(p.y - 0.18, 0.009);
+			neon = (c < 0.3 ? vec3(0.1, 0.8, 1.0) : c < 0.6 ? vec3(1.0, 0.1, 0.45) : c < 0.8 ? vec3(1.0, 0.45, 0.08) : vec3(0.45, 0.2, 1.0)) * min(line, 1.0) * (0.5 + 2.2 * lx_night);
+		}
+		EMISSION = to_output(albedo * sky * SKY_PART + neon);
 	}
 }

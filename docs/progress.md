@@ -1028,6 +1028,22 @@ Options > Game. `day_minutes`: how long a day takes in minutes (24: a second is 
 It rolls where it points, and the nose swings round it (`pivot()`: how far behind the middle, `rear` in `SPECS` where it is not half the wheelbase). Tanks and boats still turn round the middle, and so does a car in the air.
 The camera holds on to the same axle, or it would look like the old way all the same. Police and other scripted drivers use the same code. Traffic in C++ has always had a front and a rear point. `rolls = false` is for the comparison with the web edition.
 
+## Tyres, clouds, feet
+
+- `scripts/game/skids.gd`: strips of rubber from wheel to wheel position, written once and faded in `skid.gdshader`. The player's when the car slides, on the handbrake and when braking hard; the police leave them when they brake hard. Less in the wet, none in snow, earth on lawns. Smoke and the sound `skid.wav` were there before; long slides smoke more now.
+- Cloud shadows: `sunlit()` in `shaders/light.gdshaderinc`, called by `SKY_LIGHT`, so every surface with sky light has them. It dims `ALBEDO`, which only the engine's own lights see, and gives the sky's share back. Needs `ALBEDO` set before `SKY_LIGHT`. Same drift and cover as the sky, not the same clouds. None at night, with a low sun, under a closed sky or underground. The setting `cloud_shadows` is off on phones and in the two lower presets.
+- Feet: `AgentView::plant` in C++ asks the walk grid for the height under each foot, lowers the hips to the lower one, bends the knees and tilts the shoes on slopes (not on steps, those are level). Near people only. **A library from before this has flat feet and nothing else wrong.**
+
+## Another try
+
+A mission that fails asks once whether to go on: from the last checkpoint, from the beginning, or not at all. `Story._point` keeps a copy of the job before each step, but not in the air, on a train, underground, or while the rest still needs a car won earlier (`deliver`) or gold. `retry` puts the player there, healthy and not wanted, with at least the ammunition of that moment. Odd jobs, races and shifts do not ask. Nothing of it is kept in the save.
+
+## Crash reports
+
+`scripts/game/black_box.gd`. While the game runs there is `user://running.json`, renewed every 15 s; ending properly removes it. If it is still there at the next start, the last log and what the file says become a text in `user://reports/` (five are kept) and the menu offers to open a filled-in issue on GitHub (`felony/report_page`), copy it or read it. **Nothing is sent by the game.** Home folder, user and computer name are taken out.
+A crash in C++ has its backtrace in the log, with addresses instead of names in exported games, and the GDScript lines below it. Ending the game with the task manager counts as well. Phones: going to the background removes the file, because the system ends such apps without a word.
+Options > Graphics > Tools > Report a problem does the same for a game that still runs. Not while testing, filming or measuring (any argument after `--`).
+
 ## Controllers in menus
 
 Godot 4.8 has no controller button for `ui_accept` and `ui_cancel`, so menus ask `Keys.yes()` and `Keys.no()` (A and B, or swapped by the setting `swap_ab`).
@@ -1039,9 +1055,35 @@ Stages 0 and 1 of [multiplayer-plan.md](multiplayer-plan.md) are built: opening 
 
 - `scripts/net/wire.gd` is Steam, `packets.gd` every message, `session.gd` who is here and what they may do (`Game.session`, null when alone), `others.gd` the other players on this screen. `scripts/ui/chat.gd` is the chat.
 - `python3 tools/build.py steam` fetches GodotSteam 4.24 into `godot/addons/godotsteam` (not in the repository). Without it everything else works and the menu says why. App ID: `felony/steam_app` in `project.godot`, 0 for Valve's test number.
+- **One city.** The host's traffic runs in circles round every player. `OsmFeed` (C++, `net_feed.cpp`) packs what is within 250 m of a guest ten times a second, near things more often than far ones; the guest's `OsmTraffic` is a mirror that thinks nothing and shows it. `OsmGhosts` holds what belongs to another player: their police, gangs, burning people.
+- **`shared.gd`** carries what happens: taken out of the traffic, fallen, shot, burst, burnt, broken. Whoever shoots decides whether it hit, the owner takes the damage off. The host checks and passes on.
+- **`squad.gd`**: the host's list decides who is with whom. Down is not out for 20 s if a mate is within reach. **`together.gd`**: the job runs on the leader's machine, the others get step, places and time.
+- **Friendly or open** is chosen before the session. Friendly is the default: players cannot hurt each other.
+- **Old libraries** (macOS until they are built again) say so in the menu and do everything else as before.
+- Measured: a guest's picture of the traffic is 0.8 m off on average, at 60 ms delay and 5 % loss.
 - The tests `net` and `company` do without Steam. `company` starts two whole games (`tests/two.tscn`) with 60 ms delay each way and 5 % loss.
 - Parked vehicles are known by where the city put them, not by counting: a slow computer may find fewer berths for boats.
 - **Not verified:** real Steam. It takes two computers with two accounts that are friends. Both need the plugin and the same version of the game.
+
+## Pictures for the shop
+
+`tools/make-store-art.py` takes them (`godot/tests/art.gd`, staged like the trailer) and puts the name on; results and sizes in [store](store/README.md). By the way: the bat is round now, and ramps are boards instead of a black hole (their plain material got no light from the sky).
+
+## Horns, sirens, drinks
+
+- **Horn** (`Habits.honked`, called by `Sound.horn`, so trams and impatient drivers count too): whoever is in the way within 26 m hurries out of it, half of the others within 18 m look, after the third time in 8 s some shake a fist.
+- **Sirens** (`TrafficSim::give_way`, C++): vehicles ahead move to the kerb as far as there is room (`bike_lat` knows about parked cars) and stop, the inner lane moves the other way, oncoming traffic slows down, crossing traffic waits at its line. After 9 s they lose patience and drive on. A siren that stands counts as none. Works for police, ambulances, fire engines and the player's own.
+- **Drinks** (`Tipsy`): bars, pubs, clubs, restaurants, cafés. Two minutes from the last glass, up to four glasses. Walking and steering drift, the picture doubles (`screen.gdshader`), running ends on the ground now and then. Options > shaking camera off keeps the picture still. Sleep, hospital and cell sober up. Bars that are not for sale are a new kind of place, `bar`, placed last so that nothing else moved.
+
+## Developer mode and the first other era
+
+- **Developer mode** (Options > Graphics > Tools, `Settings.dev`, off): whatever is not finished asks for it before it shows. Eras and multiplayer do so (`_company()` in `start_menu.gd`). Multiplayer comes out once it has worked over real Steam and the game has its own App ID.
+- **Eras**: a file `eras/<id>.json`, read by `Era`. The shape is made by the generator (`core/src/gen/era.cpp`: storeys on top, pipes, light strips, screens, bridges between houses above 12 m) and kept in its own package, whose name ends with the id. The skin is put on in `World.load_map()`. Table of the keys: [eras-plan.md](eras-plan.md).
+- **2089** is the first one. Cars float half a metre up when somebody is in them and sit on the ground otherwise; the wheels lie flat as rotors. Bicycles, motorcycles, trams and the tank stay as they are.
+- **Today is untouched.** 600 m of Karlsruhe and New York come out of the generator byte for byte as before; surfaces and daylight have a test.
+- What hangs on walls in `era.cpp` has no back and no outline: with the camera inside a house one looks out through its walls, and pipes would stand in the way.
+- Stuttgart's map data is in `cities/` now, because the ready-made package cannot be turned into another time.
+- Open: the story still speaks of phones and petrol, the sounds are today's, low hover cars drive like cars with wheels. Frame rate in 2089 was not measured on a real graphics card.
 
 ## Not verified: needs a real machine
 
@@ -1065,7 +1107,7 @@ Everything so far ran in a container without a graphics card. In this order:
 
 ## Known gaps
 
-- Ragdolls do not collide with other bodies, and only hands with their own trunk. Nobody gets up again: who falls stays down (the player excepted).
+- Ragdolls do not collide with other bodies, and only hands with their own trunk.
 - No selection of a rectangle on a map; places are squares around a point.
 - Engines, voices and music are synthesised; no one with ears has judged the mix yet. Real recordings can replace any file (`docs/building.md`).
 - The macOS library in `godot/bin/` is built on a Mac and committed with the Mac release; CI has nothing for macOS any more (`docs/build-and-release.md`).

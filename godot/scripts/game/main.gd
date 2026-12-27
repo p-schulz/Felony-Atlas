@@ -175,7 +175,10 @@ func _ready() -> void:
 	# The first start of all: what this machine will probably manage.
 	# Not for a trailer or a benchmark, which are the same everywhere.
 	if Settings.fresh and not Settings.light and OS.get_cmdline_user_args().is_empty(): Graphics.choose(Hardware.first())
-	if not Settings.get_value("setup") and OS.get_cmdline_user_args().is_empty(): menu.ask_first()
+	var plain := OS.get_cmdline_user_args().is_empty()
+	if plain: add_child(BlackBox.new())
+	if plain and not Settings.get_value("setup"): menu.ask_first()
+	elif BlackBox.last: menu.ask_crash()
 	Prof.refresh()
 	var args := OS.get_cmdline_user_args()
 	print("Felony Atlas ready")
@@ -220,6 +223,7 @@ func play_world(id: String) -> void:
 	Game.save.write()
 	var q := SaveGame.read(id)
 	if q.is_empty(): menu.failed("This world cannot be read."); return
+	if not Era.allowed(q[0].get("era", Era.TODAY)): menu.failed("THIS WORLD IS EXPERIMENTAL: IT NEEDS DEVELOPER MODE"); return
 	var file := MapPackage.find(q[0].map)
 	if file == "": menu.failed(tr("The city of this world is missing: %s") % q[0].place); return
 	var first: bool = not q[1].has("player") and Settings.get_value("intro")
@@ -278,6 +282,8 @@ func to_title() -> void:
 
 # ---------- with others ----------
 var wire: Wire                     # to Steam; made when it is first needed
+var _last := 0                     # the lobby of the session one was in
+var cut_at := -1e9                 # when it broke off, s
 var _lost := ""                    # why the last session ended
 ## Steam, if it is there. Under Valve's test number only when someone asks for it: Steam would show it to the friends.
 func steam() -> Wire:
@@ -294,12 +300,14 @@ func _begin_session() -> Session:
 	return s
 ## Lets friends into the city that is running.
 func open_session() -> void:
-	if not Game.running or Game.session or Game.sandbox.on or steam() == null: return
+	if not Game.running or Game.session or Game.sandbox.on or steam() == null or not Shared.able(): return
 	hud.chat.clear()
 	Game.paused = false
 	_begin_session().open(int(Settings.get_value("party_size")), Settings.get_value("party_who") == "invited")
 func join_session(lobby: int) -> void:
 	if lobby == 0 or steam() == null: return
+	if not Shared.able(): menu.failed("THE LIBRARIES OF THIS COPY ARE TOO OLD FOR THAT"); return
+	_last = lobby
 	if Game.running: to_title()
 	end_session()
 	menu.visible = true; menu.wait_for("CONNECTING")
@@ -314,6 +322,7 @@ func _travel(w: Dictionary) -> void:
 	if file == "" or not p.open(file) or p.mark() != w.mark:
 		p.close(); s.end(tr("YOU DO NOT HAVE THIS CITY, OR ANOTHER VERSION OF IT: %s") % w.title); return
 	p.close()
+	if not Era.allowed(p.manifest.get("era", Era.TODAY)): s.end("THIS CITY IS EXPERIMENTAL: IT NEEDS DEVELOPER MODE"); return
 	menu.show_world({ "id": "", "name": w.title })
 	var id := s.get_instance_id()
 	_lost = ""
@@ -335,6 +344,7 @@ func _session_over(why: String) -> void:
 		if why and Game.running: Bus.note.emit(why)
 	elif why:
 		_lost = why
+		if why == "THE CONNECTION TO THE HOST IS LOST": cut_at = Time.get_ticks_msec() / 1000.0
 		if Game.running: to_title()
 		menu.failed(why)
 
@@ -361,7 +371,7 @@ func start(options := {}) -> void:
 	Game.classic = null; Game.jobs = null
 	Game.crash = Crash.new()
 	Game.damage.clear(); world.snow_tracks.clear()
-	Game.tumble = Tumble.new()
+	Game.tumble = Tumble.new(); Game.tipsy.clear()
 	Game.boarding.clear(); Game.shutter.clear()
 	Game.race = Race.new()
 	Game.route = Route.new()
@@ -664,6 +674,7 @@ func _action(a: String) -> void:
 			if Game.player.mode == PlayerBody.CAR and not Game.classic.frozen() and not Game.player.car.wreck:
 				if Game.beat.siren(): return
 				Game.sound.horn(Game.player.car); Game.trailers.horn()
+				if Game.session: Game.session.shared.honk(Game.player.car)
 				if Game.feats.on("bluelight"): Game.player.car.siren = not Game.player.car.siren
 		"radio": Game.radio.switch()
 		"weapon_next", "weapon_prev":
@@ -754,11 +765,13 @@ func _rays() -> void:
 var _shine := 0.0
 func _casters() -> int: return (2 if Settings.get_value("traffic_shadows") else 1) if Settings.get_value("shadows") else 0
 var _drained := 0.0                # of colour, at low health
+var _drunk := 0.0
 func _apply_screen() -> void:
 	var m: ShaderMaterial = screen.material
-	screen.visible = not world.semantic and (world.glow or world.retro or Settings.get_value("contrast") != 100 or Settings.get_value("brightness") != 100 or Settings.get_value("saturation") != 100 or _drained > 0.0)
+	screen.visible = not world.semantic and (world.glow or world.retro or Settings.get_value("contrast") != 100 or Settings.get_value("brightness") != 100 or Settings.get_value("saturation") != 100 or _drained > 0.0 or _drunk > 0.0)
 	for k: String in ["brightness", "contrast", "saturation"]: m.set_shader_parameter(k, Settings.get_value(k) / 100.0)
 	m.set_shader_parameter("drain", _drained)
+	m.set_shader_parameter("drunk", _drunk); m.set_shader_parameter("sway", 1.0 if Settings.get_value("shake") else 0.0)
 	m.set_shader_parameter("night", world.night)
 	m.set_shader_parameter("veil", 0.08 if world.compat else 0.05)
 	m.set_shader_parameter("grade", 1.0 if world.glow else 0.0)
@@ -876,7 +889,11 @@ func use() -> void:
 	if Game.town.holds(): Game.town.use(); return
 	if not p.aloft and Game.places.use(): return
 	if Game.ride.on(): Game.ride.leave(); return
+	if Game.session and Game.session.squad.riding >= 0: Game.session.squad.alight(); return
+	if Game.session and Game.session.together.use(): return
 	if p.mode == PlayerBody.FOOT:
+		var seat := Game.session.squad.seat_near() if Game.session else -1
+		if seat >= 0: Game.session.squad.get_in(seat); return
 		var c := nearest_vehicle()
 		if c == null and Game.crew.use(): return
 		if c == null and _caravan(): return
@@ -1063,6 +1080,7 @@ func advance(dt: float, input: Intent) -> void:
 	if Game.boarding.active: Game.boarding.wants(input)
 	if k.frozen() or menu.visible or Game.tumble.active or Game.boarding.active or Game.shutter.busy(): input = Intent.new()
 	elif Game.race.holding() or Game.town.holds(): input = Intent.parked()
+	else: input = Game.tipsy.sway(input)
 	if p.car and Game.fuel.empty(p.car): input.up = false; if p.forward_speed() < 0.5: input.down = false
 	p.before = Vector2(p.vx, p.vy)
 	if p.car: p.car.rider = 2
@@ -1095,23 +1113,24 @@ func advance(dt: float, input: Intent) -> void:
 		for u in k.police + k.others: if u.car: others.append(u.car)
 		others.append_array(Game.events.bodies())
 		if Game.trailers.on: others.append(Game.trailers.on)
-		if Game.session: others.append_array(Game.session.others.bodies())
+		if Game.session: others.append_array(Game.session.others.bodies()); others.append_array(Game.session.shared.cars)
 		Game.traffic.set_external(null if p.aloft or p.rides or Game.below.on() else p.body(), Game.parked, others)
 		if not Game.paused: Game.traffic.step(dt)
 		Game.ride.update(dt, input)
-		for q: PedBody in Game.traffic.dodge(dt, null if p.aloft and p.h - Helis.top_below(p.x, p.y, p.h) > 2.2 else p.car, p.vx, p.vy):
+		for q: PedBody in Game.traffic.dodge(dt, null if p.rides >= Squad.SEAT or p.aloft and p.h - Helis.top_below(p.x, p.y, p.h) > 2.2 else p.car, p.vx, p.vy):
 			# At speed the pedestrian is run over (classic mode: a crime); slower, the car stops.
 			if p.speed() > 4.0:
 				k.knockdown(q, q.x - p.vx, q.y - p.vy, false, p.speed() / 7.0)
 				k.crime("knockdown", q.x, q.y)
 				p.vx *= 0.85; p.vy *= 0.85
 			else: k.nudge(q, Vector2(p.vx, p.vy)); p.vx *= 0.4; p.vy *= 0.4; p.bump = 0.0
-		# The others' vehicles do the same to people. What the police make of it is for later.
-		if Game.session:
+		# They jump aside for the others' vehicles too; who gets run over is known where those are driven.
+		if Game.session and Game.session.host:
 			for o: Others.Peer in Game.session.others.shown():
-				if o.car and o.car.type != "heli": for q: PedBody in Game.traffic.dodge(dt, o.car, o.v.x, o.v.y): if o.v.length() > 4.0: k.knockdown(q, q.x - o.v.x, q.y - o.v.y, false, o.v.length() / 7.0)
+				if o.car and o.car.type != "heli": Game.traffic.dodge(dt, o.car, o.v.x, o.v.y)
 	Game.tumble.scooters()
 	Game.habits.update(dt)
+	Game.tipsy.update(dt)
 	Game.tally.update(dt)
 	Prof.mark("traffic")
 	Game.helis.update(dt)
@@ -1130,7 +1149,12 @@ func advance(dt: float, input: Intent) -> void:
 	if p.mode == PlayerBody.CAR and Game.world.herbs: Game.world.herbs.drive(p.car, p.speed())
 	Game.tumble.check_fall()
 	var dark := false
-	for f: Dictionary in Game.map.take_fallen(): Game.fx.topple(f); Game.feats.note("props"); dark = dark or f.kind == "signal"
+	var broke: Array[Dictionary] = []
+	for f: Dictionary in Game.map.take_fallen():
+		Game.fx.topple(f); dark = dark or f.kind == "signal"
+		if Game.session and Game.session.shared.is_told(f): continue
+		Game.feats.note("props"); broke.append(f)
+	if Game.session: Game.session.shared.broke(broke)
 	if dark: view.view.build_signals(Game.map)
 	Prof.mark("fire, medics, things")
 	Game.fx.update(dt)
@@ -1199,7 +1223,7 @@ func _draw_agents() -> void:
 	for d in k.torches + k.downed: peds.append(d.ped)
 	for d in Game.sandbox.dummies: peds.append(d.ped)
 	peds.append_array(Game.boarding.people())
-	if Game.session: cars.append_array(Game.session.others.cars()); peds.append_array(Game.session.others.walkers())
+	if Game.session: cars.append_array(Game.session.others.cars()); peds.append_array(Game.session.others.walkers()); cars.append_array(Game.session.shared.cars); peds.append_array(Game.session.shared.peds)
 	if Game.trailers.on: cars.append(Game.trailers.on)
 	cars.append_array(Game.below.cars())
 	cars.append_array(Game.damage.bodies())
@@ -1264,7 +1288,9 @@ func follow_player(dt: float) -> void:
 	else: camera.look_at_from_position(at + Vector3(0, cam_h, 0.01), at, Vector3.FORWARD)
 	if world.plants: world.plants.show_player(World.to_godot(p.x, p.y, p.h + 0.8), true)
 	if world.fronts: world.fronts.show_player(World.to_godot(p.x, p.y, p.h + 0.8), true, cam_h * 0.97 if tilt and Game.map.height(camera.position.x, -camera.position.z, 1e4) > camera.position.y else 0.0)
-	if hud.impact.low != _drained: _drained = hud.impact.low; _apply_screen()
+	var drunk := Game.tipsy.amount
+	if hud.impact.low != _drained or drunk != _drunk: _drained = hud.impact.low; _drunk = drunk; _apply_screen()
+	if drunk > 0.0 and Settings.get_value("shake"): camera.rotate_object_local(Vector3.BACK, Game.tipsy.lean() * 0.07 * drunk)
 	var j := hud.comic.shake * cam_h / 40.0 if Settings.get_value("shake") else 0.0
 	if j > 0.0: camera.position += Vector3(sin(Time.get_ticks_msec() * 0.071), 0.0, cos(Time.get_ticks_msec() * 0.053)) * j
 	_rays()

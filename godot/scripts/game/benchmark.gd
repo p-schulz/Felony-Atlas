@@ -15,8 +15,8 @@ const SHORT := 3.0                 # ... in a search
 const HARD: Array[int] = [1, 2]    # what settings are judged by
 ## What a setting is set to when it should cost less, dearest looks last. In this order they are tried
 ## one by one when a whole preset is too much.
-const LESS := { "shadows": false, "contact": false, "mirrors": false, "lighting": "near", "msaa": 0, "view": 50, "objects": 50, "detail": "low", "shadow_size": 2048, "traffic_shadows": false, "glow": false, "scale3d": 75, "textures": "plain", "outline": false, "traffic_radius": 150 }
-const NAMES := { "shadows": "SHADOWS", "traffic_shadows": "SHADOWS OF TRAFFIC", "mirrors": "REFLECTIONS", "contact": "SOFT CORNERS", "glow": "GLOW", "textures": "TEXTURES", "lighting": "LAMPS", "msaa": "ANTIALIASING", "scale3d": "RESOLUTION",
+const LESS := { "shadows": false, "contact": false, "mirrors": false, "cloud_shadows": false, "lighting": "near", "msaa": 0, "view": 50, "objects": 50, "detail": "low", "shadow_size": 2048, "traffic_shadows": false, "glow": false, "scale3d": 75, "textures": "plain", "outline": false, "traffic_radius": 150 }
+const NAMES := { "shadows": "SHADOWS", "traffic_shadows": "SHADOWS OF TRAFFIC", "mirrors": "REFLECTIONS", "contact": "SOFT CORNERS", "cloud_shadows": "CLOUD SHADOWS", "glow": "GLOW", "textures": "TEXTURES", "lighting": "LAMPS", "msaa": "ANTIALIASING", "scale3d": "RESOLUTION",
 	"view": "DRAW DISTANCE", "objects": "TRAFFIC AND THINGS", "detail": "LEVEL OF DETAIL", "shadow_size": "SHADOW DETAIL", "outline": "OUTLINES", "traffic_radius": "TRAFFIC", "fps": "FRAME LIMIT" }
 ## Below the lowest preset.
 const LAST: Array[Dictionary] = [{ "scale3d": 60, "view": 35 }, { "scale3d": 50, "view": 25, "objects": 30, "traffic_radius": 150 }]

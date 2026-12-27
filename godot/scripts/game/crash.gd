@@ -47,7 +47,7 @@ func kick(c: CarBody, dv: Vector2, dspin: float) -> void:
 		d.vx += dv.x; d.vy += dv.y; d.spin = clampf(d.spin + dspin, -5.0, 5.0); d.bump = 0.0
 		d.jolt = maxf(d.jolt, dv.length())
 		return
-	if Game.session and Game.session.others.owner(c): Game.session.strike(c, dv, dspin); return
+	if Game.session and (Game.session.others.owner(c) or Game.session.shared.owner(c) >= 0): Game.session.strike(c, dv, dspin); return
 	var m: Moving = _of.get(c)
 	if m == null:
 		if dv.length() < 0.05 and absf(dspin) < 0.05: return
@@ -123,6 +123,7 @@ func seats(list: Dictionary) -> void:
 func _drop(m: Moving) -> void:
 	bodies.erase(m); _of.erase(m.car)
 	m.car.roll = 0.0 if m.lie == 0.0 else 1.35 * m.lie
+	if Game.session: Game.session.shared.touched(m.car)
 
 func update(dt: float) -> void:
 	for m: Moving in bodies.duplicate():

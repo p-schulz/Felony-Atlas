@@ -86,6 +86,7 @@ func set_detail() -> void:
 static func _people(n: String) -> Texture2D: return load(Materials.DIR + n + ".webp")
 ## Police, ambulances and fire engines as in this country.
 func set_country(code: String) -> void:
+	if view.has_method("set_hover"): view.set_hover(Era.now.cars().get("hover", 0.0), Color(Era.now.cars().get("glow", "58d8ff")).srgb_to_linear() * 1.3)
 	if not view.has_method("set_livery"): return      # a library from before
 	_look = Livery.of(code)
 	view.set_livery(Livery.numbers(_look))

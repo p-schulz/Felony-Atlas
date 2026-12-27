@@ -10,6 +10,7 @@
   {"id":"paris","title":"Paris","country":"fr","lat":48.865,"lon":2.33,"half":500},
   {"id":"rome","title":"Rome","country":"it","lat":41.8955,"lon":12.4823,"half":500},
   {"id":"san-francisco","title":"San Francisco","country":"us","lat":37.795,"lon":-122.405,"half":500},
+  {"id":"stuttgart","title":"Stuttgart","country":"de","lat":48.778625,"lon":9.17824,"half":950},
   {"id":"sydney","title":"Sydney","country":"au","lat":-33.865,"lon":151.209,"half":500},
   {"id":"tokyo","title":"Tokyo","country":"jp","lat":35.6595,"lon":139.7005,"half":500},
   {"id":"tuebingen","title":"Tübingen","country":"de","lat":48.5203,"lon":9.0553,"half":500},

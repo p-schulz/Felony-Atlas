@@ -42,6 +42,10 @@ func next_preset() -> String:
 
 ## Likely next states by season: snow in winter, rain otherwise, at Christmas never rain.
 func weights(doy: int) -> Dictionary:
+	var w := _weights(doy)
+	for k: String in Era.now.weather(): if w.has(k): w[k] *= Era.now.weather()[k]
+	return w
+func _weights(doy: int) -> Dictionary:
 	if xmas: return { "clear": 2.0, "overcast": 1.5, "fog": 0.5, "snow": 5.0, "blizzard": 1.2 }
 	if Seasons.LIST.get(event, {}).has("weather"): return Seasons.LIST[event].weather.duplicate()
 	var winter := doy < 60 or doy > 334
@@ -77,6 +81,9 @@ func step(dt: float, doy: int, sun_k: float) -> void:
 	else:
 		puddles = maxf(0.0, puddles - dt * (0.0008 + 0.0025 * sun_k))
 		wet = maxf(minf(wet, 0.3) if puddles > 0.005 else 0.0, wet - dt * (0.004 + 0.01 * sun_k))
+	# Where it never dries.
+	var damp := Era.now.number("damp", 0.0)
+	if damp > 0.0 and cover < 0.05: wet = maxf(wet, damp); puddles = maxf(puddles, damp * 0.2)
 
 func label() -> String:
 	if snow > 0.7: return "blizzard"

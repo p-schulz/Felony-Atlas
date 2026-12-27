@@ -13,7 +13,7 @@ func _ready() -> void:
 	Settings.values.event = a.get("event", "xmas" if a.has("xmas") else "none")
 	Settings.values.time = a.get("time", "day")
 	Settings.values.weather = a.get("weather", "clear")
-	for k: String in ["retro", "blood"]: Settings.values[k] = a.has(k)
+	for k: String in ["retro", "blood", "dev"]: Settings.values[k] = a.has(k)
 	for k: String in Settings.RANGES: if a.has(k): Settings.values[k] = int(a[k])
 	if a.has("people"): Settings.values.size = int(a.people)
 	if a.has("outline"): Settings.values.outline = true
@@ -59,6 +59,7 @@ func _ready() -> void:
 		if a.has("drive"): Game.player.enter(Game.new_car("car", Game.player.x, Game.player.y, float(a.h), float(a.get("yaw", "1")), 0xb3202a, -90))
 	if a.has("wet"): main.world.weather.wet = 1.0; main.world.weather.puddles = 0.2
 	if a.has("cover"): main.world.weather.cover = 1.0
+	if a.has("drunk"): Game.tipsy.drink(4); Game.tipsy.amount = 1.0
 	if a.has("car"): main.use(); main.use()
 	if a.has("lineup"):          # cars of many ids, so that every body turns up
 		var p0 := Game.player
@@ -432,6 +433,10 @@ func _ready() -> void:
 	var wheels := {}
 	for i in Game.parked.size(): if Game.parked.at(i).is_two_wheeled(): wheels[Game.parked.at(i).type] = wheels.get(Game.parked.at(i).type, 0) + 1
 	print("parked ", wheels, ", ridden ", Game.traffic.peds_near(0, 0, 1e4).filter(func(q: PedBody) -> bool: return q.ride == 3).size() if Game.traffic else 0)
+	if a.has("view"):            # view=x,y,up,x,y,up: the camera, from there to there
+		var e := str(a.view).split_floats(",")
+		main.camera.fov = 60.0; main.camera.projection = Camera3D.PROJECTION_PERSPECTIVE; main.camera.near = 0.05
+		main.camera.look_at_from_position(World.to_godot(e[0], e[1], e[2]), World.to_godot(e[3], e[4], e[5]))
 	if a.has("eye"):             # eye=ahead,side,up,look up,angle of view: the camera, from the player
 		var e := str(a.eye).split_floats(",")
 		for o in _row: o.state = 0 if a.get("pose", "") in ["walk", "run"] else 3 if a.get("pose", "") == "sit" else 7 if a.get("pose", "") == "kneel" else o.state; o.burnt = float(a.get("burnt", "0")); o.ride = int(a.get("ride", "0")); o.aim = int(a.get("aim", "0")); o.move = int(a.get("move", "0")); o.strike = o.gait / TAU + 0.06 if o.move else 0.0; o.pace = 1.0 if a.get("pose", "") == "run" else 0.0; o.air = a.get("pose", "") == "air"

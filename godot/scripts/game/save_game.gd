@@ -67,6 +67,7 @@ static func create(name: String, map: Dictionary, seed_text := "", home := []) -
 	var seed_ := absi(int(s) if s.is_valid_int() else (hash(s) if s else randi())) % 0x7fffffff
 	var h := { "format": FORMAT, "id": _new_id(name), "name": name.strip_edges(), "map": map.id, "place": map.title, "half": map.half, "seed": maxi(1, seed_), "created": Time.get_unix_time_from_system(), "played": Time.get_unix_time_from_system(),
 		"secs": 0.0, "day": 1, "money": 0, "missions": 0, "picture": PackedByteArray() }
+	if map.get("era", Era.TODAY): h.era = map.era
 	if home: h.home = home
 	var state := {}
 	# The first world takes over the story as far as it was told.
@@ -178,8 +179,23 @@ func capture() -> Dictionary:
 		"classic": { "on": k.on, "heat": 0.0 if out else k.heat, "health": 100.0 if out else k.health, "armour": 0.0 if out else k.armour, "stats": k.stats.duplicate() },
 		"weapons": { "ammo": a.ammo.duplicate(), "current": a.current, "finds": a.finds.map(func(f: Dictionary) -> Array: return [f.id, f.n, f.x, f.y, f.h, f.once, f.gone, f.t]) },
 		"jobs": { "count": Game.jobs.count, "done": Game.jobs.done, "missions": Game.story.count }, "places": Game.places.capture(), "races": Game.race.best.duplicate(), "duty": Game.duty.best.duplicate(), "trade": Game.trade.capture(), "cameras": Game.cameras.capture(), "news": Game.news.capture(), "goods": Game.goods.capture(), "sights": Game.sights.capture(), "event": Game.events.capture(), "war": Game.war.capture(), "beat": Game.beat.capture(), "crew": Game.crew.capture(), "endless": Game.endless.level, "heist": Game.heist.capture(), "below": Game.below.capture(), "magic": Game.magic.has, "packages": Game.finds.got.keys(), "rampages": Game.finds.won.keys(), "stunts": { "best": Game.stunts.best, "ramps": Game.stunts.done.keys() }, "story": { "done": Game.story.done.keys(), "rep": Game.story.rep.duplicate() },
-		"cars": cars, "gone": gone, "poles": poles.duplicate() }
+		"guests": guests, "cars": cars, "gone": gone, "poles": poles.duplicate() }
 
+var guests := {}                   # who played here through Steam, and what they had
+## Something that is broken already: no noise, no pieces.
+func break_at(at: Vector2) -> void: if Game.map.knock_near(at.x, at.y, 0.1, 0.0): _quietly()
+func _quietly() -> void:
+	var world := Game.world
+	for f: Dictionary in Game.map.take_fallen():
+		world.festive.fell(f.x, f.y)
+		if f.kind == "prop":
+			Game.map.erase_prop(f.knock)
+			world.neon_off(f.x, f.y)
+			if Game.traffic: Game.traffic.close_seats(f.x, f.y, f.r + 0.3)
+		elif f.kind == "signal": Game.map.signal(f.lamp)
+		else: Game.map.detach(f.feature, f.x, f.y, f.h, 2.0 if f.kind == "lamp" else 1.2)
+		if f.kind == "lamp": world.lamp_off(f.lamp)
+		poles.append(Vector2(f.x, f.y))
 ## Over a city that was just set up. A mission under way was not kept: its client calls again.
 func restore(s: Dictionary) -> void:
 	if s.has("story"):
@@ -199,17 +215,9 @@ func restore(s: Dictionary) -> void:
 	# The city as it was left.
 	for q in _origin: if s.gone.any(func(g: Vector2) -> bool: return absf(g.x - q[1]) < 0.02 and absf(g.y - q[2]) < 0.02): Game.parked.erase(q[0])
 	for i in range(Game.parked.size() - 1, -1, -1): if Game.parked.at(i).starter: Game.parked.erase(Game.parked.at(i))
+	guests = s.get("guests", {})
 	for at: Vector2 in s.poles: Game.map.knock_near(at.x, at.y, 0.1, 0.0)
-	for f: Dictionary in Game.map.take_fallen():
-		world.festive.fell(f.x, f.y)
-		if f.kind == "prop":
-			Game.map.erase_prop(f.knock)
-			world.neon_off(f.x, f.y)
-			if Game.traffic: Game.traffic.close_seats(f.x, f.y, f.r + 0.3)
-		elif f.kind == "signal": Game.map.signal(f.lamp)
-		else: Game.map.detach(f.feature, f.x, f.y, f.h, 2.0 if f.kind == "lamp" else 1.2)
-		if f.kind == "lamp": world.lamp_off(f.lamp)
-		poles.append(Vector2(f.x, f.y))
+	_quietly()
 	# Nobody stands or drives where the player returns.
 	if Game.traffic: for c: CarBody in Game.traffic.vehicles_near(s.player.x, s.player.y, 14.0): Game.traffic.remove_vehicle(c)
 	p.stand(s.player.x, s.player.y, s.player.h, s.player.yaw)

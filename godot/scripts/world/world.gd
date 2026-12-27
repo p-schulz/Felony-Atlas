@@ -127,6 +127,8 @@ func load_map(file: String, at := Vector2.ZERO) -> bool:
 	if not package.open(file): return false
 	var m := package.manifest
 	half = m.half; lat = m.lat
+	Era.now = Era.of(m.get("era", Era.TODAY)); mats.set_era(Era.now)
+	RenderingServer.global_shader_parameter_set("lx_neon", Era.now.data.get("people", {}).get("neon", 0.0))
 	map = OsmMap.new()
 	map.begin(half)
 	map.set_materials(mats.table, mats.groups)
@@ -418,6 +420,12 @@ func _pool(n: int, tint: Color, priority: int, lift: float) -> MultiMeshInstance
 	add_child(o)
 	return o
 
+## Painted light is amber by itself: how another colour is made of it.
+func _lamp_tint(i: int) -> Color:
+	var own := Era.now.lamps()
+	if own.is_empty(): return Color.WHITE
+	var c: Color = own[i % own.size()].srgb_to_linear()
+	return Color(c.r, c.g / 0.68, c.b / 0.36)
 func _build_lamps() -> void:
 	_lamps = PackedFloat32Array(objects.get("lamps", []))
 	@warning_ignore("integer_division")
@@ -430,8 +438,8 @@ func _build_lamps() -> void:
 			var tall := _lamps[i * 4 + 3]
 			_lamp_pool.multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3(3.6 * tall, 1, 3.6 * tall)), p + Vector3(0, 0.06, 0)))
 			_lamp_halo.multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3(1.7, 1, 1.7)), p + Vector3(0, tall + 0.1, 0)))
-			_lamp_pool.multimesh.set_instance_color(i, Color.WHITE)
-			_lamp_halo.multimesh.set_instance_color(i, Color.WHITE)
+			_lamp_pool.multimesh.set_instance_color(i, _lamp_tint(i))
+			_lamp_halo.multimesh.set_instance_color(i, _lamp_tint(i))
 	var neon: Array = objects.get("neon", [])
 	@warning_ignore("integer_division")
 	n = neon.size() / 4
@@ -551,15 +559,16 @@ func winter() -> float:
 	return maxf(1.0 if weather.xmas else smoothstep(0.08, 0.35, weather.snow), maxf(1.0 - smoothstep(55.0, 70.0, d), smoothstep(328.0, 342.0, d)))
 func apply_lighting() -> void:
 	var w := weather
-	var key := "%s|%s|%d|%d|%.3f|%.3f|%.3f|%.2f|%s|%s|%d|%s|%s" % [w.event, grit, roundi(hour * 240.0), doy, w.rain, w.fog, w.snow, w.cover, glow, semantic, Settings.get_value("shade"), below, under]
+	var key := Era.now.id + "%s|%s|%d|%d|%.3f|%.3f|%.3f|%.2f|%s|%s|%d|%s|%s" % [w.event, grit, roundi(hour * 240.0), doy, w.rain, w.fog, w.snow, w.cover, glow, semantic, Settings.get_value("shade"), below, under]
 	if key == _key: return
 	_key = key
 	var green: float = 1.0 if weather.event in ["", "xmas"] else Seasons.LIST[weather.event].get("bare", 1.0)
 	if plants: plants.set_season(doy, winter(), weather.event not in ["", "xmas"], green)
 	if outskirts: outskirts.set_season(doy, winter())
 	var high := Daylight.sun_position(lat, hour, doy)
-	light = Daylight.at(high, w.rain, w.fog, w.snow, w.cover, grit)
+	light = Daylight.at(high, w.rain, w.fog, w.snow, w.cover, grit, Era.now)
 	var l := light
+	l.dark = maxf(l.dark, Era.now.number("gloom", 0.0))      # lamps burn at noon
 	night = l.dark
 	sun.light_color = l.sun_color.linear_to_srgb()
 	# Shade: less light from the sky and a little more from the sun, by day.
@@ -591,7 +600,8 @@ func apply_lighting() -> void:
 	env.fog_light_color = l.fog.linear_to_srgb()
 	# Dust and smoke in the air, thin near the player.
 	env.fog_density = 1.0
-	if grit and amt < 0.25: env.fog_depth_begin = 45.0 * clear_air; env.fog_depth_end = minf(far, 520.0 * clear_air); env.fog_density = lerpf(0.75, 1.0, amt * 4.0)
+	var thin := clear_air * Era.now.number("air", 1.0)
+	if grit and amt < 0.25: env.fog_depth_begin = 45.0 * thin; env.fog_depth_end = minf(far, 520.0 * thin); env.fog_density = lerpf(0.75, 1.0, amt * 4.0)
 	env.background_color = Color.BLACK if semantic else l.fog.linear_to_srgb()
 	if sky == null: sky = SkyDome.new(); add_child(sky)
 	sky.off = semantic or below or under or not Settings.get_value("sky")
@@ -694,7 +704,7 @@ func update_lights() -> void:
 	lights.update(clock, focus)
 ## "full": all lamps and headlights are lights of the engine, "near": those next to the player.
 func set_lights(mode: String) -> void:
-	if _lamp_pool: for i in _lamp_pool.multimesh.instance_count: _lamp_pool.multimesh.set_instance_color(i, Color.WHITE)
+	if _lamp_pool: for i in _lamp_pool.multimesh.instance_count: _lamp_pool.multimesh.set_instance_color(i, _lamp_tint(i))
 	lights.painted = _lamp_pool.multimesh if _lamp_pool else null
 	lights.setup(_lamps, mode == "full" and RenderingServer.get_current_rendering_method() == "forward_plus")
 	if shops: shops.real = lights.full

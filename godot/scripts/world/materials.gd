@@ -22,6 +22,10 @@ const MORE := {
 	"church_trim": ["soot", [0.62, 0.57, 0.48], 0.85], "church_slate": ["soot", [0.055, 0.062, 0.075], 0.6], "church_copper": ["soot", [0.16, 0.34, 0.28], 0.6], "church_door": ["soot", [0.1, 0.045, 0.018], 0.6], "church_louvre": ["soot", [0.02, 0.018, 0.016], 0.9],
 	"church_gold": ["pole_metal", [0.75, 0.47, 0.1], 0.3, 0.6], "church_clock": ["shelter_glass", [0.75, 0.73, 0.66], 0.5, 0.0, 0.0, 0.2, [1.0, 0.85, 0.6]], "church_glass": ["shelter_glass", [1.0, 1.0, 1.0], 0.25, 0.0, 0.0, 0.5, [1.0, 0.9, 0.75]],
 	"glass_dim": ["shelter_glass", [0.06, 0.1, 0.13], 0.08, 0.4, 0.0, 0.4, [1.0, 0.76, 0.5]], "glass_dark": ["shelter_glass", [0.02, 0.035, 0.05], 0.08, 0.5, 0.0, 0.03], "glass_cab": ["shelter_glass", [0.06, 0.13, 0.15], 0.08, 0.5, 0.0, 0.25], "glass_lit": ["shelter_glass", [0.09, 0.15, 0.19], 0.08, 0.4, 0.0, 1.3, [1.0, 0.8, 0.52]],
+	# Of other times (core/src/gen/era.cpp).
+	"era_cyan": ["shelter_glass", [0.03, 0.1, 0.12], 0.3, 0.0, 0.45, 0.75, [0.02, 0.62, 1.0]], "era_pink": ["shelter_glass", [0.12, 0.03, 0.08], 0.3, 0.0, 0.45, 0.75, [1.0, 0.03, 0.36]],
+	"era_amber": ["shelter_glass", [0.12, 0.07, 0.02], 0.3, 0.0, 0.45, 0.75, [1.0, 0.3, 0.02]], "era_violet": ["shelter_glass", [0.06, 0.03, 0.12], 0.3, 0.0, 0.45, 0.75, [0.36, 0.08, 1.0]],
+	"era_pipe": ["pole_metal", [0.15, 0.13, 0.12], 0.55, 0.5], "era_pipe_2": ["pole_metal", [0.2, 0.09, 0.045], 0.75, 0.3], "era_deck": ["pole_metal", [0.075, 0.08, 0.095], 0.45, 0.5], "era_glass": ["shelter_glass", [0.02, 0.04, 0.055], 0.15, 0.5, 0.02, 0.45, [0.3, 0.75, 1.0]]
 }
 
 var table: Dictionary              # what OsmMap.set_materials wants
@@ -30,6 +34,9 @@ var surface: Dictionary            # pass name -> ShaderMaterial
 var puddle_levels: Array
 var neon_colors: Array[Color]
 var _wet: Array[ShaderMaterial] = []
+var _today: Image                  # one row per material, as the files say
+var _looks: ImageTexture
+var _rows := {}                    # material -> row
 var _classes := {}                 # class -> colour in the semantic view
 
 static func shader(name: String, params := {}) -> ShaderMaterial:
@@ -150,11 +157,37 @@ func _init() -> void:
 		pal.set_pixel(n, 0, Color(sem[g][0], sem[g][1], sem[g][2]))
 		n += 1
 	groups["tunnel"] = groups.road; groups["tunnel_marking"] = groups.marking; groups["tunnel_wall"] = groups.bridge; groups["tunnel_skin"] = groups.bridge; groups["ramp_base"] = groups.bridge
-	var common := { "looks": ImageTexture.create_from_image(img), "classes": ImageTexture.create_from_image(pal), "signs": texture("signs"), "tag_layer": float(painted.tags) }
+	_today = img; _looks = ImageTexture.create_from_image(img)
+	for i in names.size(): _rows[names[i]] = i
+	var common := { "looks": _looks, "classes": ImageTexture.create_from_image(pal), "signs": texture("signs"), "tag_layer": float(painted.tags) }
 	for p: String in PASSES:
 		surface[p] = wet(shader({ "solid": "surface", "cut": "surface_cut", "blend": "surface_blend" }[p], common))
 		_kept("res://shaders/%s.gdshader" % { "solid": "surface", "cut": "surface_cut", "blend": "surface_blend" }[p])
 	set_detail()
+
+## The skin of another time over what the files say: tint and lit are colours, rough, day and night numbers.
+var era := Era.TODAY
+func set_era(e: Era) -> void:
+	if e.id == era: return
+	era = e.id
+	_looks.update(looks_of(e))
+func looks_of(e: Era) -> Image:
+	if e.id == Era.TODAY: return _today
+	var img: Image = _today.duplicate()
+	for k: String in e.surfaces():
+		if not _rows.has(k): push_warning("Era %s: there is no material %s" % [e.id, k]); continue
+		var i: int = _rows[k]
+		var q: Dictionary = e.surfaces()[k]
+		var c := img.get_pixel(1, i)
+		var g := img.get_pixel(3, i)
+		var l := img.get_pixel(4, i)
+		if q.has("tint"): c.r *= q.tint[0]; c.g *= q.tint[1]; c.b *= q.tint[2]
+		if q.has("rough"): c.a = q.rough
+		if q.has("day"): g.r = q.day
+		if q.has("night"): g.g = q.night
+		if q.has("lit"): l.r = q.lit[0]; l.g = q.lit[1]; l.b = q.lit[2]
+		img.set_pixel(1, i, c); img.set_pixel(3, i, g); img.set_pixel(4, i, l)
+	return img
 
 ## Surfaces that can be cut open over a tunnel cost more to draw: only while the player is in one.
 var open := false

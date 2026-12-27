@@ -1,0 +1,39 @@
+{
+	"id": "2089",
+	"name": "2089",
+	"about": "NEON, RAIN AND CARS WITHOUT WHEELS",
+	"generator": { "raise": 0.55, "raise_by": 42, "pipes": 0.5, "screens": 0.75, "strips": 0.8, "skyways": 0.28 },
+	"surfaces": {
+		"facade_residential": { "tint": [0.5, 0.52, 0.6], "lit": [1.0, 0.42, 0.2] },
+		"facade_brick": { "tint": [0.5, 0.48, 0.55], "lit": [1.0, 0.3, 0.42] },
+		"facade_brick_dark": { "tint": [0.6, 0.6, 0.7], "lit": [0.2, 0.7, 1.0] },
+		"facade_concrete": { "tint": [0.42, 0.46, 0.53], "lit": [0.3, 0.75, 1.0], "night": 1.6 },
+		"facade_commercial": { "tint": [0.34, 0.4, 0.5], "rough": 0.22, "lit": [0.16, 0.7, 1.0], "night": 1.8 },
+		"facade_industrial": { "tint": [0.55, 0.5, 0.5] },
+		"roof_flat": { "tint": [0.55, 0.58, 0.64] },
+		"roof_red": { "tint": [0.42, 0.36, 0.38] },
+		"roof_tiles": { "tint": [0.45, 0.46, 0.52] },
+		"parapet": { "tint": [0.45, 0.48, 0.55] },
+		"grass": { "tint": [0.72, 0.68, 0.6] },
+		"ground": { "tint": [0.7, 0.68, 0.66] },
+		"ad_board": { "day": 0.55, "night": 1.3 },
+		"ad_poster": { "day": 0.35, "night": 1.5 },
+		"ad_column": { "day": 0.2 }
+	},
+	"light": {
+		"-14": { "sky": ["070613", "1c1436", "5a2a5c"], "hs": "5a5f9e", "hg": "3a2440", "fog": "241a3c", "hi": 2.3 },
+		"-7": { "sky": ["0b0a20", "2e2050", "7a3c66"], "hs": "6664a8", "hg": "402846", "fog": "35244c", "hi": 2.2 },
+		"-2": { "sky": ["1c1f45", "74507a", "d2704c"], "hs": "8c70ac", "hg": "4a3240", "fog": "63465e" },
+		"2": { "sky": ["2c2f50", "96606a", "dc8042"], "hs": "b08c94", "hg": "4e3a38", "fog": "84604e" },
+		"8": { "sky": ["55596a", "b88460", "dca068"], "hs": "c0a084", "hg": "54443a", "fog": "a07a56", "sun": "ff9c58", "sun_i": 1.5 },
+		"20": { "sky": ["6a6e78", "b09878", "d4b080"], "hs": "c4b49a", "hg": "56493c", "fog": "a48a68", "sun": "ffc890", "sun_i": 1.6 },
+		"45": { "sky": ["6e7884", "b0a288", "d0b890"], "hs": "c8bca4", "hg": "584c3e", "fog": "a8947a", "sun": "ffd8a8", "sun_i": 1.75 }
+	},
+	"air": 0.62,
+	"gloom": 0.25,
+	"damp": 0.55,
+	"weather": { "clear": 0.7, "overcast": 1.3, "fog": 1.6, "rain": 2.6, "storm": 1.6 },
+	"lamps": ["38c8ff", "ff4a9e", "ff9a3c", "38c8ff", "a86cff"],
+	"cars": { "hover": 0.5, "glow": "58d8ff" },
+	"people": { "neon": 0.35 }
+}

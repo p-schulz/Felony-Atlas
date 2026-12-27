@@ -3,10 +3,12 @@ extends MeshInstance3D
 ## What is above the horizon. Drawn only while the camera is tilted far enough to see it; from
 ## straight above it costs nothing. See sky.gdshader.
 
-const WIND := Vector2(0.0042, 0.0018)          # ceiling heights per second
+const WIND := Vector2(0.0084, 0.0036)          # ceiling heights per second
 var off := false                   # under the ground, semantic view
 var _m := ShaderMaterial.new()
 var _drift := Vector2.ZERO
+var _keeps := 0.0                  # of the sun, by a cloud
+var _edge := 0.5
 var sun := Vector3.UP              # toward it
 var low_sun := 0.0                 # 0 .. 1: how much the air glows
 
@@ -38,8 +40,13 @@ func light(l: Daylight, w: Weather, at: Vector2, doy: int, hour: float, haze: Co
 	var late := fposmod(hour + 12.0, 24.0) - 12.0
 	var moon := Daylight.sun_vector(200.0 + late * 3.0, 15.0 - 0.10 * late * late)
 	var scatter := 0.22 * low_sun
+	var cover := lerpf(clouds(doy), 0.95, oc)
+	# A closed sky has no holes to throw shadows with; a sun near the horizon would draw them out to stripes.
+	_keeps = 0.82 * (1.0 - smoothstep(0.0, 0.5, oc)) * smoothstep(5.0, 14.0, at.y) * (1.0 - l.night)
+	_edge = (1.0 - cover) * 0.62 + 0.13
+	RenderingServer.global_shader_parameter_set("lx_slant", Vector2(sun.x, sun.z) / maxf(sun.y, 0.2))
 	for p: Array in [["haze", _v(haze)], ["sun_dir", sun], ["sun_tint", _v(tint)], ["scatter", scatter], ["moon_dir", moon], ["phase", moon_phase(doy)],
-		["night", l.night], ["cover", lerpf(clouds(doy), 0.95, oc)], ["murk", oc * 0.9]]: _m.set_shader_parameter(p[0], p[1])
+		["night", l.night], ["cover", cover], ["murk", oc * 0.9]]: _m.set_shader_parameter(p[0], p[1])
 	return scatter
 static func _v(c: Color) -> Vector3: return Vector3(c.r, c.g, c.b)
 
@@ -50,7 +57,9 @@ func _process(dt: float) -> void:
 		var tops := maxf(cam.project_ray_normal(Vector2.ZERO).y, cam.project_ray_normal(Vector2(get_viewport().get_visible_rect().size.x / 2.0, 0.0)).y)
 		see = tops > -0.01 or cam.global_basis.z.y < 0.0
 	visible = see
-	if not see: return
 	_drift += WIND * dt * (1.0 + 2.0 * (Game.world.weather.rain if Game.world else 0.0))
+	var throws: bool = Settings.get_value("cloud_shadows") and not (Game.world and (Game.world.semantic or Game.world.below))
+	RenderingServer.global_shader_parameter_set("lx_cloud", Vector4(_drift.x, _drift.y, _keeps if throws else 0.0, _edge + 0.03))
+	if not see: return
 	_m.set_shader_parameter("drift", _drift)
 	_m.set_shader_parameter("twinkle", Time.get_ticks_msec() / 1000.0 if Settings.get_value("flashes") else 0.0)

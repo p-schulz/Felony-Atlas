@@ -24,12 +24,12 @@ func firm(q: Dictionary) -> void:
 			if not pl.pay(cost(q)): return
 			firms[q.id] = { "hurt": false }
 			Game.feats.note("firm")
-			Bus.banner.emit(Lang.t("Yours"), Lang.t("%s every day at midnight") % pl.price(income(q)), "good")]] as Array[Array]) + pl._robbery(q), Lang.t("Pays %s a day. Somebody will not like that.") % pl.price(income(q)))
+			Bus.banner.emit(Lang.t("Yours"), Lang.t("%s every day at midnight") % pl.price(income(q)), "good")]] as Array[Array]) + pl.drinks(q) + pl._robbery(q), Lang.t("Pays %s a day. Somebody will not like that.") % pl.price(income(q)))
 		return
 	if firms[q.id].hurt:
 		var n := roundi(cost(q) * 0.2 / 10.0) * 10
 		pl._ask(pl.title(q), [[Lang.t("Repair") + " · " + pl.price(n), func() -> void: if pl.pay(n): firms[q.id].hurt = false; Bus.note.emit("Open again.")]] as Array[Array], Lang.t("Wrecked. No income until it is repaired."))
-	else: pl._ask(pl.title(q), [] as Array[Array], Lang.t("Pays %s every day at midnight.") % pl.price(income(q)))
+	else: pl._ask(pl.title(q), pl.drinks(q), Lang.t("Pays %s every day at midnight.") % pl.price(income(q)))
 func update(dt: float) -> void:
 	var w := Game.world
 	var h := int(w.hour)

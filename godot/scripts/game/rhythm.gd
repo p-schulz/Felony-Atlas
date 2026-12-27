@@ -9,7 +9,7 @@ static var forced := -1.0           # a film orders its own crowd
 static func _at(l: Array, h: float) -> float:
 	for i in range(1, l.size()): if h <= l[i][0]: return lerpf(l[i - 1][1], l[i][1], (h - l[i - 1][0]) / float(l[i][0] - l[i - 1][0]))
 	return l[-1][1]
-## In a session the host has the traffic; a guest does not see it yet.
+## In a session the host has the traffic; a guest is shown it.
 static func _elsewhere() -> bool: return Game.session != null and not Game.session.host
 static func cars() -> float:
 	if Game.sandbox and Game.sandbox.on: return 0.0

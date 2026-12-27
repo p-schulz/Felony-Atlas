@@ -17,6 +17,7 @@ Everything, sorted. The short version is in the [README](../README.md#the-short-
 <a href="#things-to-find">Things to find</a> ·
 <a href="#festivals">Festivals</a> ·
 <a href="#christmas">Christmas</a> ·
+<a href="#multiplayer">Multiplayer</a> ·
 <a href="#looks-sound-and-settings">Settings</a>
 </p>
 
@@ -64,6 +65,7 @@ Everything, sorted. The short version is in the [README](../README.md#the-short-
 
 - **Corners are physics now.** The faster you go, the less the wheel has to say. Brake in the middle of one and the rear overtakes you. Steer against it, look like it was planned.
 - **Cars, vans, lorries, buses.** They have gears, they dent, they catch fire. Any of them can be yours. That's the premise.
+- **Tyres that write things down.** Handbrake, slide, panic stop: black strips on the road and a wall of smoke. Evidence, basically.
 - **Motorcycles, bicycles, e-scooters.** You fall off. It hurts your dignity only.
 - **Helicopters.** On flat roofs you can actually reach, by stairs or over a bridge.
 - **Boats.** Speedboats and rowing boats, at every shore with enough water.
@@ -153,6 +155,8 @@ Everything, sorted. The short version is in the [README](../README.md#the-short-
 - **Pedestrians with faces.** They blink, look around, check their watch and put their hands in their pockets. They have fingers now. You will still only see them for four seconds.
 - **Pedestrians on e-scooters.** On the pavement. At you.
 - **Local services.** Police, ambulances and fire engines look like the country you are in, down to the uniforms. You get arrested in the right colours.
+- **Horns and sirens.** Honk and people jump, stare or shake a fist, in that order. With a siren the traffic makes room. In Germany this is called a Rettungsgasse and is considered fiction.
+- **Drinks.** Bars, pubs, clubs, restaurants, cafés. Two minutes per glass in which the street moves. Yes, you can still drive. No, you cannot.
 - **Paramedics.** One time in four. If the ambulance is stuck, they run.
 - **Festivals, markets, demonstrations, roadworks.** Streets close, stalls go up. Guess which one lasts longest.
 - **Dogs, pigeons, foxes.** You cannot hurt them. We checked what the internet would say.
@@ -185,6 +189,18 @@ Everything, sorted. The short version is in the [README](../README.md#the-short-
 - **The costume comes with a job.** Work button in the sleigh. Presents go down chimneys, parcels go to doors, by cannon or by hand. What lands on target is a gift. What misses is still an explosive.
 - **Nothing hurts you or the sleigh** until Christmas is over. The police can still arrest you. They have no sense of occasion.
 
+## Multiplayer
+
+In testing, therefore hidden until developer mode is on. Through Steam, on Windows, Linux and macOS. [How to join](../README.md#multiplayer-test-phase).
+
+- **One city for up to eight.** The same traffic, clock, weather and festival. What is stolen is gone, what is broken is broken, for everybody.
+- **Consequences.** Shots, explosions and fires arrive at the others'. Everybody has their own police, and everybody can be run over by them.
+- **Friendly or open.** The host decides whether players can hurt each other.
+- **Squads of four.** Shared police, one car, shooting from the passenger seat, a marker from whoever leads, and 20 seconds to pick up a friend.
+- **Four jobs together:** the bank, Four Corners, Moving House, the Armoured One. The money is split, the blame is not.
+- **Chat**, with whispering, muting and ready sentences that arrive in the reader's language.
+- **Belongings are kept.** Guests who come back find their money and weapons.
+
 ## Looks, sound and settings
 
 - **Grit.** Violet nights, dusty days, wet asphalt that mirrors every lamp and siren. If you liked it clean, there is a switch. We are not hurt.
@@ -198,6 +214,10 @@ Everything, sorted. The short version is in the [README](../README.md#the-short-
 - **Blows with weight.** The clock stops for a blink when something lands, the controller shakes, an arc tells you who did it. Low on health, the world loses its colour. So would you.
 - **Your own clock.** A day takes six minutes, 24, a real one, or never ends. Or the game takes the time from your computer. Then the shops are shut when yours are.
 - **A sky.** Tilt the camera down and there is one. Clouds, stars, a moon with the right phase, sunsets nobody asked for. From above you still only see roofs.
+- **Cloud shadows.** They drift over whole streets and take the sun with them. Free of charge, with a switch.
+- **Feet that find the ground.** One shoe per step. It took this long because nobody looks at shoes until they float.
+- **Another try.** Mission failed? One button and you are back at the last checkpoint. The city pretends not to remember.
+- **Crash reports.** If the game falls over, it says so next time and hands you the report. It sends nothing. You decide who gets to laugh.
 - **People with habits.** They phone, smoke, carry shopping, stop to chat. Crash and they film it. Nearly hit them and they jump, then shake a fist. Fair.
 - **Small weather.** Wipers in the rain, windows down and elbows out in summer, breath in the frost. Nobody asked, everybody notices.
 - **A weapon wheel.** Hold the button, time crawls, pick your bad idea in peace. Works with mouse, stick and thumb.

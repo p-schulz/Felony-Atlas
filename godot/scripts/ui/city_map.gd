@@ -6,8 +6,8 @@ extends Control
 const INK := Color("f4f1ea")
 const PAPER := Color(0.063, 0.071, 0.082, 0.9)
 const MARK := Color("ff4fd8")
-const LETTER := { "garage": "G", "guns": "W", "food": "F", "medic": "+", "clothes": "C", "jewel": "J", "house": "H", "race": "R", "firm": "$", "office": "$", "depot": "$", "buyer": "B", "station": "P", "clinic": "+", "stop": "U", "trader": "%", "bank": "$", "fuel": "L", "rank": "T", "wash": "S" }
-const SMALL: Array[String] = ["food", "medic", "clothes"]      # shown from closer up only
+const LETTER := { "garage": "G", "guns": "W", "food": "F", "medic": "+", "clothes": "C", "jewel": "J", "house": "H", "race": "R", "firm": "$", "office": "$", "depot": "$", "buyer": "B", "station": "P", "clinic": "+", "stop": "U", "trader": "%", "bank": "$", "fuel": "L", "rank": "T", "wash": "S", "bar": "D" }
+const SMALL: Array[String] = ["food", "medic", "clothes", "bar"]      # shown from closer up only
 
 signal closed
 
@@ -157,7 +157,7 @@ func _process(dt: float) -> void:
 func pins() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for q in Game.places.list:
-		if q.kind in SMALL and k < 0.9 * minf(1.0, size.x / 700.0) or q.kind == "food" and k < 1.3: continue
+		if q.kind in SMALL and k < 0.9 * minf(1.0, size.x / 700.0) or q.kind in ["food", "bar"] and k < 1.3: continue
 		out.append({ "at": Vector2(q.x, q.y), "color": Game.hex(Places.KINDS[q.kind].color), "letter": LETTER.get(q.kind, "?"), "text": Game.places.title(q), "small": q.kind in SMALL })
 	for i in Game.parked.size():
 		var c := Game.parked.at(i)

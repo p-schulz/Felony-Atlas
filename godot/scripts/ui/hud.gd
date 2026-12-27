@@ -276,6 +276,8 @@ func _tags(f: Font) -> void:
 		if r.end.y < t.at.y: _overlay.draw_colored_polygon([Vector2(t.at.x - 6, r.end.y - 0.5), Vector2(t.at.x + 6, r.end.y - 0.5), t.at + Vector2(0, -8)], paper)
 		_overlay.draw_rect(r, paper)
 		if not shout: _overlay.draw_rect(Rect2(r.position, Vector2(r.size.x, 2)), t.color)
+		var well: float = t.get("health", -1.0)      # of someone in our squad
+		if well >= 0.0: _overlay.draw_rect(Rect2(r.position.x, r.end.y - 3, r.size.x * well, 3), Color("ff5a4a") if well < 0.3 else Color("6fd36f"))
 		for i in t.lines.size():
 			var c: Color = Grit.SOOT if shout else (Grit.BONE if i == 0 else t.color if i == t.lines.size() - 1 else Grit.DUST)
 			_overlay.draw_string(f, r.position + Vector2(9, px + 5 + i * line), t.lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, px, c)
@@ -332,6 +334,9 @@ func _draw_overlay() -> void:
 			_overlay.draw_string(f, at, arms, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, ACCENT)
 	_tags(f)
 	_plate(f)
+	if k and k.down == "help" and Game.session:
+		var t := tr("SOMEBODY CAN HELP YOU UP: %d") % Game.session.squad.left()
+		_word(f, Vector2((size.x - f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x) / 2, size.y * 0.42), t, ACCENT)
 	if arrow:
 		if dialog.visible and dialog.get_rect().grow(16).has_point(arrow.at): arrow.at.y = dialog.position.y - 48
 		var d := Vector2.from_angle(arrow.angle)

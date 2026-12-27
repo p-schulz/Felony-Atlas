@@ -22,6 +22,9 @@ extern const VehicleType VEHICLE_TYPES[6];
 inline const VehicleType &vehicle_type(VType t) { return VEHICLE_TYPES[t == VType::Motorcycle ? 4 : t == VType::Bicycle ? 5 : int(t)]; }
 extern const uint32_t CAR_COLOURS[10];
 
+// Where the host of a session last saw someone: the mirror moves them there (net_feed.h).
+struct Echo { double x = 0, y = 0, h = 0, yaw = 0, pitch = 0, roll = 0, v = 0, age = 0; };
+
 struct Vehicle : Body {
 	const VehicleType *ty = nullptr;
 	double f = 1, s = 0, a = 0, odo = 0, wait = 0, gap_lead = INF, age = 0, rerouted = -99;
@@ -33,7 +36,9 @@ struct Vehicle : Body {
 	std::vector<Claim> held;
 	std::vector<Entry> ent;
 	const char *why = "";
+	double gave = 0;                            // s it has stood aside for a siren
 	double lat = 0, lat_to = 0;                 // to the right of the lane's middle: cyclists, and who passes them
+	Echo echo;
 	AgentHandle *handle = nullptr;
 	Vehicle() = default;
 	Vehicle(const Vehicle &) = delete;
@@ -52,6 +57,7 @@ struct Walker : Person {
 	bool jay = false, missed = false;           // missed: just jumped out of the way of the player
 	Seat *seat = nullptr;
 	double ox = 0, oy = 0;                      // stepping aside for the player's vehicle (set by the game)
+	Echo echo;
 	AgentHandle *handle = nullptr;
 	Walker() = default;
 	Walker(const Walker &) = delete;
@@ -97,6 +103,14 @@ public:
 	void tick();
 	double alpha() const { return std::min(1.0, acc / DT); }
 	void set_focus(double x, double y, double r, double r_in = 0);
+	// More discs, round the other players of a session: { x, y, r, r_in }. A new one is filled at once.
+	struct Focus { double x, y, r, r_in; };
+	void set_others(const std::vector<Focus> &list);
+	// Someone else's simulation: what is here is where they say it is, and nothing decides for itself.
+	bool mirror = false;
+	void set_mirror(bool on);
+	Vehicle *mirror_vehicle(int id);             // the one with that number, a new one if there is none
+	Walker *mirror_ped(int id);
 	void close_seats(double x, double y, double r);        // a bench is gone: whoever sat there leaves
 	void set_size(double k);                    // resizes who is there and who comes
 	void reseed();                              // fill the network again (after the focus is lifted)
@@ -117,10 +131,9 @@ public:
 	const std::vector<Path> &paths() const { return P; }
 
 private:
-	struct Focus { double x, y, r, r_in, acc = 0; };
 	struct LaneSamples { std::vector<float> pts; double cx = 0, cy = 0, rad = 0, step = 0; bool ready = false; };
 	struct WalkSpan { int li; std::vector<double> qs; };
-	struct FocusWalk { double x, y, r_in; std::vector<WalkSpan> disc, band; size_t disc_n = 0, band_n = 0; double len = 0, band_len = 0; bool ready = false; };
+	struct FocusWalk { std::vector<Focus> of; std::vector<WalkSpan> disc, band; size_t disc_n = 0, band_n = 0; double len = 0, band_len = 0; bool ready = false; };
 	struct Decision { bool ok; double wait_s; const char *why; };
 
 	const std::vector<Path> &P;
@@ -144,6 +157,11 @@ private:
 	std::vector<Seat> seats;
 	std::vector<Obstacle> ext_all;
 	Focus F{};
+	std::vector<Focus> more;
+	int lone = -1;                              // only this one of them is being filled
+	double focus_acc = 0;
+	void step_mirror();
+	template <class Fn> bool any_focus(Fn f) const { if (lone >= 0) return f(more[size_t(lone)]); if (f(F)) return true; for (const Focus &q : more) if (f(q)) return true; return false; }
 	FocusWalk walk;
 	std::vector<LaneSamples> lane_smp, ped_smp;
 
@@ -185,6 +203,8 @@ private:
 	double exit_space(const Vehicle *v, const Path &C) const;
 	bool sig_stop(Vehicle *v, GroupRef r, double d, int key);
 	bool cw_blocked(const Vehicle *v, const LaneCrosswalk &c, double d, bool turned_in) const;
+	std::vector<Obstacle> alarms;               // of the external ones, those with a siren on their way
+	double give_way(Vehicle *v, double &stop);
 	void decide(Vehicle *v);
 	void move(Vehicle *v);
 	void pose(Vehicle *v);
