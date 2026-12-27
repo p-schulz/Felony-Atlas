@@ -440,6 +440,7 @@ The plan with the reasons is in [mechanics-plan.md](mechanics-plan.md); all of i
   below it.
 - **Outlines** (Options > Graphics, on by default): the object once more, slightly larger, black and inside out. Vehicles, people, animals, street furniture.
   Not houses, roads or trees (`outline*.gdshader`). Costs about one more pass for what it draws.
+  Thickness: setting `ink` in percent, shader global `lx_ink`; it scales the width on the screen and the 16 cm limit in the world alike.
 - Generator options `curbstones` and `adverts` (on in the game, off in the comparison with the web edition; `bake-map.mjs --curbs 0 --adverts 0`).
   **Maps from before get kerbstones, edging and posters only when they are generated again.** Everything else works at once.
 

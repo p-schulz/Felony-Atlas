@@ -3000,7 +3000,11 @@ func t_signs() -> void:
 	var body: ShaderMaterial = main.view._body
 	Settings.values.outline = true; main._setting_changed("outline"); await run(0.3)
 	ok(body.next_pass != null and main.world._nodes.values().any(func(l: Array) -> bool: return l.any(func(o: MeshInstance3D) -> bool: return o.material_overlay != null)), "outlines on")
+	var inked := func() -> bool: main.menu._go("graphics"); return main.menu._rows.any(func(q: Dictionary) -> bool: return q.label == "THICKNESS OF OUTLINES")
+	ok(inked.call(), "how thick can be set")
+	Settings.put("ink", 150); main.menu._go("graphics"); ok(main.menu._rows.any(func(q: Dictionary) -> bool: return q.get("value", "") == "150 %" and q.has("gauge")), "and is shown"); Settings.put("ink", 100)
 	Settings.values.outline = false; main._setting_changed("outline")
+	ok(not inked.call(), "without lines there is nothing to set")
 	ok(body.next_pass == null and main.world._nodes.values().all(func(l: Array) -> bool: return l.all(func(o: MeshInstance3D) -> bool: return o.material_overlay == null)), "outlines off")
 func t_size() -> void:
 	await fresh()

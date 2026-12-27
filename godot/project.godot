@@ -278,6 +278,10 @@ lx_lamp={
 "type": "vec3",
 "value": Vector3(0.5, 0.42, 0.3)
 }
+lx_ink={
+"type": "float",
+"value": 1.0
+}
 lx_semantic={
 "type": "float",
 "value": 0.0
