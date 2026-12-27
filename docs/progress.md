@@ -1016,6 +1016,12 @@ Options > Game. `day_minutes`: how long a day takes in minutes (24: a second is 
 - The number of the day keeps counting by itself; it goes up at midnight and by sleeping. A new date does not begin a festival while playing, only at the next start.
 - Films and the benchmark have their own clock.
 
+## What a car turns round
+
+`x`, `y` of a vehicle is its middle, and the middle used to follow the curve: the tail swung out like a forklift's. Now the speed in `PlayerBody._drive` is that of the rear axle.
+It rolls where it points, and the nose swings round it (`pivot()`: how far behind the middle, `rear` in `SPECS` where it is not half the wheelbase). Tanks and boats still turn round the middle, and so does a car in the air.
+The camera holds on to the same axle, or it would look like the old way all the same. Police and other scripted drivers use the same code. Traffic in C++ has always had a front and a rear point. `rolls = false` is for the comparison with the web edition.
+
 ## Controllers in menus
 
 Godot 4.8 has no controller button for `ui_accept` and `ui_cancel`, so menus ask `Keys.yes()` and `Keys.no()` (A and B, or swapped by the setting `swap_ab`).

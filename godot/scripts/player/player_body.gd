@@ -20,7 +20,7 @@ const SPECS := {
 	"car": { "vmax": 38.0, "acc": 5.0, "brake": 10.0, "rev": 7.0, "wheelbase": 2.7, "steer": 0.62, "grip": 9.0, "skid": 0.0, "heavy": false },
 	"van": { "vmax": 32.0, "acc": 3.8, "brake": 9.0, "rev": 6.0, "wheelbase": 3.2, "steer": 0.58, "grip": 8.0, "skid": 0.0, "heavy": false },
 	"bus": { "vmax": 22.0, "acc": 1.6, "brake": 6.0, "rev": 3.0, "wheelbase": 6.5, "steer": 0.62, "grip": 7.0, "skid": 0.0, "heavy": false },
-	"truck": { "vmax": 24.0, "acc": 1.7, "brake": 6.0, "rev": 3.0, "wheelbase": 5.0, "steer": 0.58, "grip": 7.0, "skid": 0.0, "heavy": false },
+	"truck": { "vmax": 24.0, "acc": 1.7, "brake": 6.0, "rev": 3.0, "wheelbase": 5.0, "rear": 3.0, "steer": 0.58, "grip": 7.0, "skid": 0.0, "heavy": false },
 	# Two wheels. lean: into the curve; hold: m/s of a knock that throws the rider; push: how much
 	# of the speed counts against posts and props.
 	"motorcycle": { "vmax": 46.0, "acc": 8.5, "brake": 10.5, "rev": 1.2, "wheelbase": 1.44, "steer": 0.42, "grip": 9.0, "skid": 0.0, "heavy": false, "lean": 1.0, "hold": 6.5, "push": 0.2 },
@@ -62,6 +62,7 @@ var fall_top := 0.0
 var landed := 0.0                  # height of the last landing
 var aloft := false                 # in a helicopter, off the ground
 var spool := 0.0                   # its rotor: 0 stands .. 1 turns fast enough
+var rolls := true                   # turns round its rear axle; the web edition turned round the middle
 var wades := false                 # goes into the water instead of stopping at it: the player
 var soak := 0.0                    # seconds in the water
 var swim := false                  # at the surface, by themselves
@@ -88,6 +89,11 @@ func surface(px: float, py: float, ref: float, climb := 1.2) -> float:
 func speed() -> float: return sqrt(vx * vx + vy * vy) if mode == CAR else absf(v)
 func forward_speed() -> float: return vx * cos(yaw) + vy * sin(yaw) if mode == CAR else v
 ## The shape traffic and police see.
+## How far behind the middle the axle is that does not steer: what a vehicle turns round. 0: the middle itself.
+func pivot() -> float:
+	if mode != CAR or not rolls: return 0.0
+	var s: Dictionary = SPECS.get(car.type, SPECS.car)
+	return 0.0 if s.get("skid", 1.0) > 0.0 or s.has("boat") else float(s.get("rear", s.wheelbase / 2.0)) * Game.size
 func body() -> CarBody:
 	if mode == CAR: return car
 	var b := CarBody.new()
@@ -370,13 +376,18 @@ func _drive(dt: float, keys: Intent, others: Array[CarBody]) -> void:
 	hx = cos(yaw); hy = sin(yaw)
 	vx = fwd * hx - lat * hy
 	vy = fwd * hy + lat * hx
-	var nx := x + vx * dt
-	var ny := y + vy * dt
+	# The speed is that of the rear axle: it rolls where it points, and the nose swings round it.
+	var arm := 0.0 if hang else pivot()
+	var swung := Vector2(hx - cos(yaw0), hy - sin(yaw0)) * arm
 	# Buildings, water and stairs along the outline; posts, trunks and barriers against the body.
 	# What gives way at this speed does not count: light things always, posts from 3 m/s on.
 	var force: float = 1e6 if s.heavy else sqrt(vx * vx + vy * vy) * float(s.get("push", 1.0))
 	var stuck := _hit(x, y, yaw0, force)            # already wedged: let it drive out
-	if not stuck and yaw != yaw0 and _hit(x, y, yaw, force):
+	if not stuck and arm > 0.0 and _hit(x + swung.x, y + swung.y, yaw, force): swung = Vector2.ZERO      # no room for the nose: on the spot, if that goes
+	x += swung.x; y += swung.y
+	var nx := x + vx * dt
+	var ny := y + vy * dt
+	if not stuck and yaw != yaw0 and swung == Vector2.ZERO and _hit(x, y, yaw, force):
 		# Turning into something: keep the old heading.
 		yaw = yaw0
 		hx = cos(yaw0); hy = sin(yaw0)

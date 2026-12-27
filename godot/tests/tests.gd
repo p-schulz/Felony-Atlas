@@ -200,7 +200,7 @@ func _replay(file: String) -> void:
 	var off: Array[String] = []
 	for r: Dictionary in d.runs:
 		var p := PlayerBody.new(map, r.x, r.y, r.yaw)
-		p.wet = r.wet
+		p.wet = r.wet; p.rolls = false
 		if r.type:
 			var c := CarBody.new()
 			c.type = r.type; c.id = -5
@@ -521,8 +521,9 @@ func t_sites() -> void:
 	for q: Vector2 in [Vector2(221, -80), Vector2(218.5, -86.5), Vector2(210, -88), Vector2(160, -88), Vector2(150, -80), Vector2(156, -77)]:
 		run(20.0, go, func() -> bool:
 			var to := q - pt(p)
-			go.up = p.forward_speed() < 6.0; go.down = p.forward_speed() > 7.5
 			go.steer = clampf(wrapf(to.angle() - p.yaw, -PI, PI) * 2.5, -1.0, 1.0)
+			var v := 3.0 if absf(go.steer) == 1.0 else 6.0      # slower where it is tight, or it circles the mark for good
+			go.up = p.forward_speed() < v; go.down = p.forward_speed() > v + 1.5
 			return to.length() < 3.0)
 		top = maxf(top, p.h)
 	ok(top > 8.0 and p.h > 8.0 and pt(p).distance_to(Vector2(156, -77)) < 4.0, "onto the top deck", [pt(p), p.h])
@@ -1103,6 +1104,19 @@ func t_corners() -> void:
 	ok(out[0] < 0.12 and out[1] > 0.2 and out[2] > out[1] + 0.15 and out[2] < 1.1, "the brakes bring the rear round, not in town", out)
 	ok(curve.call(32.0, "gas", 1.6)[1] < 0.1 and curve.call(32.0, "straight", 1.6)[1] < 0.01, "not without them, and not straight ahead")
 	ok(curve.call(32.0, "catch", 1.6)[0] < curve.call(32.0, "brake", 1.6)[0] * 0.65 and absf(p.swing) < 1.0, "the wheel catches it")
+	# Slowly round a corner: the rear axle goes where it points, the nose sweeps outside of it.
+	for type: String in ["car", "van", "motorcycle"]:
+		for back: bool in [false, true]:
+			if p.car: p.exit(true)
+			p.stand(at.x, at.y, 0.0, 0.0); p.enter(Game.new_car(type, at.x, at.y, p.h, 0.0, 0xffffff, -79))
+			var k := Intent.new(); k.left = true; k.up = not back; k.down = back
+			var slip := 0.0; var gone := 0.0
+			for i in 50:
+				var arm := p.pivot(); var was := Vector2(p.x, p.y) - Vector2.from_angle(p.yaw) * arm
+				p._drive(0.02, k, [] as Array[CarBody])
+				var step := Vector2(p.x, p.y) - Vector2.from_angle(p.yaw) * arm - was
+				slip += absf(step.dot(Vector2.from_angle(p.yaw).orthogonal())); gone += step.length()
+			ok(p.pivot() > 0.4 * Game.size and gone > 0.4 and slip < gone * 0.03 and absf(p.yaw) > 0.05, "round the rear axle", [type, back, slip, gone, p.yaw])
 func t_bikes() -> void:
 	await fresh()
 	Game.classic.set_enabled(true)
