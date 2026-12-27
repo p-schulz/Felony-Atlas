@@ -69,6 +69,24 @@ func t_daylight() -> void:
 	ok(Daylight.sun_position(48.8, 6.0, 172).x < 90.0, "sun in the east in the morning")
 	ok(Daylight.at(Vector2(180, -20), 0, 0, 0, 0).night == 1.0 and Daylight.at(Vector2(180, 40), 0, 0, 0, 0).night == 0.0, "night and day")
 	ok(Daylight.clock_text(23.999) == "00:00" and Daylight.clock_text(7.5) == "07:30", "clock text")
+	await fresh()
+	var w: World = main.world
+	for q: Array in [[24, 1.0], [6, 4.0], [120, 0.2], [0, 0.0]]:
+		Settings.put("day_minutes", q[0]); w.set_hour(10.0); run(6.0)
+		ok(absf((w.hour - 10.0) * 60.0 - 6.0 * q[1]) < 0.15, "a day of %d minutes" % q[0], w.hour)
+	Settings.put("day_minutes", 24)
+	var day := w.day
+	Settings.put("real_time", true)
+	ok(absf(angle_difference(w.hour / 24.0 * TAU, World.system_hour() / 24.0 * TAU)) < 0.01, "the clock of the computer", w.hour)
+	w.animate_to(w.hour + 5.0); w.pass_time(3.0); w.set_hour(4.0); run(0.2)
+	ok(absf(angle_difference(w.hour / 24.0 * TAU, World.system_hour() / 24.0 * TAU)) < 0.01, "nothing else turns it", w.hour)
+	Game.places._sleep(0.0)
+	ok(w.day > day and Game.places.beds().size() == 1, "sleep still ends the day", w.day)
+	main.menu._go("game")
+	ok(main.menu._rows.filter(func(r: Dictionary) -> bool: return r.get("off", false)).size() >= 2, "no other clock to set in the menu")
+	main.menu.visible = false
+	Settings.put("real_time", false); w.day = 1; w.set_hour(23.9); w.pass_time(0.5)
+	ok(w.day == 2 and absf(w.hour - 0.4) < 0.01, "a bus past midnight", [w.day, w.hour])
 func t_weather() -> void:
 	var w := Weather.new()
 	w.set_preset("storm")

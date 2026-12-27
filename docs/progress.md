@@ -1007,6 +1007,15 @@ Setting `event`: `auto` (by the calendar), `none`, or one of them. The page FEST
 - Not placed under roofs any more: the big tree of a square, and whatever stands there now.
 - Quitting right after a world was loaded crashed: the land behind the town was still being made. It waits now.
 
+## The clock
+
+Options > Game. `day_minutes`: how long a day takes in minutes (24: a second is a minute, as before; 0: the clock stands still). `real_time`: hour and weekday of the computer.
+
+- `World.set_clock`, `system_hour`, `pass_time`. With `real_time` nothing else turns the clock: `set_hour` and `animate_to` do nothing, bus and taxi take no time, sleeping only ends the day (one option instead of two).
+- The sun goes by the hour shown, as before, which is solar time: in summer time sunset in the game is about an hour early compared with the window.
+- The number of the day keeps counting by itself; it goes up at midnight and by sleeping. A new date does not begin a festival while playing, only at the next start.
+- Films and the benchmark have their own clock.
+
 ## Not verified: needs a real machine
 
 Everything so far ran in a container without a graphics card. In this order:

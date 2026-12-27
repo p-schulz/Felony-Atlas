@@ -315,6 +315,7 @@ Sorted, because the old list wasn't.
 - **Chase music.** Starts at two stars and gets louder with each. It is not a reward.
 - **Comic words.** With an off switch.
 - **Blows with weight.** The clock stops for a blink when something lands, the controller shakes, an arc tells you who did it. Low on health, the world loses its colour. So would you.
+- **Your own clock.** A day takes six minutes, 24, a real one, or never ends. Or the game takes the time from your computer. Then the shops are shut when yours are.
 - **A sky.** Tilt the camera down and there is one. Clouds, stars, a moon with the right phase, sunsets nobody asked for. From above you still only see roofs.
 - **People with habits.** They phone, smoke, carry shopping, stop to chat. Crash and they film it. Nearly hit them and they jump, then shake a fist. Fair.
 - **Small weather.** Wipers in the rain, windows down and elbows out in summer, breath in the frost. Nobody asked, everybody notices.

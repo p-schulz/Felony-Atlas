@@ -160,9 +160,7 @@ static func minutes(d: float) -> int: return 3 + ceili(d / 350.0)
 func travel(from: Dictionary, to: Dictionary) -> void:
 	var p := Game.player
 	if p.mode != PlayerBody.FOOT or not Game.places.pay(FARE): return
-	var hour: float = Game.world.hour + minutes(Vector2(from.x - to.x, from.y - to.y).length()) / 60.0
-	if hour >= 24.0: Game.world.day += 1
-	Game.world.set_hour(fmod(hour, 24.0))
+	Game.world.pass_time(minutes(Vector2(from.x - to.x, from.y - to.y).length()) / 60.0)
 	var at := Jobs.clear_spot(Vector3(to.x, to.y, to.h))
 	p.stand(at.x, at.y, at.z, to.yaw)
 	if Game.traffic: Game.traffic.set_focus(p.x, p.y, float(Settings.get_value("traffic_radius")), 0.0); Game.traffic.reseed()

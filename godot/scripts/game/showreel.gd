@@ -13,7 +13,7 @@ const BAR := 240.0 / 128.0         # s
 const BEAT := BAR / 4.0
 const HERO := 0xa81f26
 ## What the player had chosen, put back afterwards.
-const CHOSEN := { "event": "none", "time": "dusk", "weather": "clear", "classic": true, "blood": false, "retro": false, "size": 100, "traffic_radius": 0, "radio": false, "fuel": false,
+const CHOSEN := { "event": "none", "day_minutes": 24, "real_time": false, "time": "dusk", "weather": "clear", "classic": true, "blood": false, "retro": false, "size": 100, "traffic_radius": 0, "radio": false, "fuel": false,
 	"style": "gritty", "comic": true, "outline": true, "glow": true, "contrast": 100, "saturation": 100, "shade": 170, "shadows": true, "camera": "above", "interiors": true }
 
 static var _rail: Cinema.Rail      # the way of the chase

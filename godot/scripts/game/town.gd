@@ -128,9 +128,7 @@ func go(q: Dictionary, to: Vector2, price: int) -> void:
 	var spot := Game.atlas.door(to.x, to.y)
 	if spot.is_empty(): Bus.note.emit("No road leads there. Not for this money."); return
 	if not Game.places.pay(price): return
-	var hour: float = Game.world.hour + (2 + ceili(Vector2(q.x, q.y).distance_to(to) / 400.0)) / 60.0
-	if hour >= 24.0: Game.world.day += 1
-	Game.world.set_hour(fmod(hour, 24.0))
+	Game.world.pass_time((2 + ceili(Vector2(q.x, q.y).distance_to(to) / 400.0)) / 60.0)
 	var at := Jobs.clear_spot(Vector3(spot.x, spot.y, spot.h))
 	p.stand(at.x, at.y, at.z, spot.get("yaw", p.yaw))
 	if Game.traffic: Game.traffic.set_focus(p.x, p.y, float(Settings.get_value("traffic_radius")), 0.0); Game.traffic.reseed()

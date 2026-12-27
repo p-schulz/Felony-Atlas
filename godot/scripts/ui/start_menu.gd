@@ -179,6 +179,12 @@ func _slide(label: String, key: String, tip := "") -> Dictionary:
 func _reset_look() -> void:
 	for k: String in Settings.LOOK: Settings.put(k, Settings.LOOK[k])
 	_build()
+func _pace() -> String:
+	var m: int = Settings.get_value("day_minutes")
+	if m == 0: return "THE CLOCK STANDS STILL"
+	if m == 1440: return "AS FAST AS THE REAL ONE, BUT NOT THE SAME TIME"
+	if m == 24: return "1 SECOND IS 1 MINUTE IN THE GAME"
+	return tr("1 SECOND IS %d MINUTES IN THE GAME" if m < 24 else "1 SECOND IS %d SECONDS IN THE GAME") % (24.0 / m if m < 24 else 1440.0 / m)
 func _switch(label: String, key: String, tip := "") -> Dictionary: return _choice(label, key, [[false, "OFF"], [true, "ON"]], tip)
 func _own(label: String, value: String, tip: String, step: Callable) -> Dictionary: return { "k": "value", "label": label, "value": value, "tip": tip, "off": false, "step": step }
 func _fact(label: String, value: String, color := INK) -> Dictionary: return { "k": "fact", "label": label, "value": value, "color": color }
@@ -255,6 +261,8 @@ func _build() -> void:
 			r = [_choice("LANGUAGE", "language", [["auto", "AUTOMATIC"], ["en", "ENGLISH"], ["de", "DEUTSCH"]], "AUTOMATIC: AS THE SYSTEM"),
 				_switch("CLASSIC MODE", "classic", "STORY, POLICE, WEAPONS AND A TANK"),
 				_choice("TIME OF DAY", "time", [["dawn", "DAWN"], ["day", "DAY"], ["dusk", "DUSK"], ["night", "NIGHT"]]),
+				_choice("LENGTH OF A DAY", "day_minutes", [[6, "6 MIN"], [12, "12 MIN"], [24, "24 MIN"], [48, "48 MIN"], [120, "2 H"], [240, "4 H"], [480, "8 H"], [1440, "24 H"], [0, "STOPPED"]], _pace()),
+				_switch("REAL TIME", "real_time", "THE CLOCK OF YOUR DEVICE. SHOPS KEEP THEIR HOURS, SO DO YOU"),
 				_choice("WEATHER", "weather", [["cycle", "CHANGING"], ["clear", "CLEAR"], ["fog", "FOG"], ["rain", "RAIN"], ["storm", "STORM"], ["snow", "SNOW"], ["blizzard", "BLIZZARD"]]),
 				_choice("TRAFFIC", "traffic_radius", [[150, "150 M"], [250, "250 M"], [400, "400 M"], [600, "600 M"], [0, "ALL"]], "HOW FAR AROUND YOU THE CITY LIVES"),
 				_choice("CAMERA", "camera", [["above", "FROM ABOVE"], ["tilt", "TILTED"], ["follow", "TURNING"]], "TURNING: TILTED, WITH YOUR VIEW AHEAD ALWAYS UP"),
@@ -267,8 +275,9 @@ func _build() -> void:
 				_switch("ROOMS BEHIND DOORS", "interiors", "SHOPS, OFFICES, WAREHOUSES. OFF: EVERYTHING IS SETTLED AT THE DOOR"),
 				_choice("SHOP NAMES", "names", [["invented", "INVENTED"], ["real", "AS ON THE MAP"]], tr("OF SHOPS, BANKS AND OTHER FIRMS. STREETS AND SIGHTS ARE ALWAYS REAL") + (tr(". FROM THE NEXT START") if Game.running else "")),
 				_return()]
-			if not Settings.touch: r.insert(6, _choice("CONTROLS", "controls", [["standard", "MOUSE"], ["turn", "TURN"]], "MOUSE: FACE THE CROSSHAIR. TURN: A AND D TURN, W AND S WALK"))
+			if not Settings.touch: r.insert(8, _choice("CONTROLS", "controls", [["standard", "MOUSE"], ["turn", "TURN"]], "MOUSE: FACE THE CROSSHAIR. TURN: A AND D TURN, W AND S WALK"))
 			if not Game.running: for q in r: if q.label in ["CLASSIC MODE", "TIME OF DAY", "WEATHER"]: q.tip = "FOR NEW WORLDS. SAVED ONES KEEP THEIR OWN"
+			if Settings.get_value("real_time"): for q in r: if q.label in ["TIME OF DAY", "LENGTH OF A DAY"]: q.off = true; q.tip = "REAL TIME IS ON"
 		"graphics": r = _graphics_rows()
 		"feasts": r = _feast_rows()
 		"dev": r = _dev_rows()
@@ -501,7 +510,7 @@ func _feast_rows() -> Array[Dictionary]:
 			tr("TODAY: %s") % _feast_name(Seasons.today(_country())) if id == "auto" else "AN ORDINARY DAY. IT HAPPENS" if id == "none" else Seasons.LIST[id].tip)
 		q.mark = id == now
 		r.append(q)
-	if Game.running:
+	if Game.running and not Game.world.real_time:
 		r.append(_head("TIME OF DAY"))
 		for q: Array in [["DAY", "day"], ["DUSK", "dusk"], ["NIGHT", "night"]]: r.append(_item(q[0], func() -> void: Game.world.set_hour(Game.world.preset_hour(q[1])); _say(tr("IT IS %s") % Daylight.clock_text(Game.world.hour), GOLD)))
 	r.append(_return())

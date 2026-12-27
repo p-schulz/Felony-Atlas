@@ -32,6 +32,7 @@ var day := 1                       # counts the midnights
 var doy := 172
 var lat := 48.8
 var rate := 1.0 / 60.0             # game hours per second: a minute per second
+var real_time := false             # the clock of the computer; nothing else turns it then
 var night := 0.0
 var glow := true
 var retro := false
@@ -444,9 +445,23 @@ func _build_lamps() -> void:
 # ---------- clock, weather, light ----------
 func set_hour(h: float) -> void:
 	_tween = {}
-	hour = fposmod(h, 24.0)
+	hour = system_hour() if real_time else fposmod(h, 24.0)
 	apply_lighting()
+## From the settings: how long a day takes, and whose clock it is.
+func set_clock(minutes: int, real: bool) -> void:
+	rate = 24.0 / (minutes * 60.0) if minutes > 0 else 0.0
+	real_time = real
+	if real: set_hour(0.0)
+static func system_hour() -> float:
+	var t := Time.get_time_dict_from_system()
+	return t.hour + t.minute / 60.0 + t.second / 3600.0
+## Time that went by on a bus or in a taxi.
+func pass_time(hours: float) -> void:
+	if real_time: return
+	if hour + hours >= 24.0: day += 1
+	set_hour(hour + hours)
 func animate_to(h: float, dur := 2.5, shortest := false) -> void:
+	if real_time: return
 	var d := fposmod(h - hour, 24.0)
 	if shortest and d > 12.0: d -= 24.0
 	if absf(d) > 1.0 / 120.0: _tween = { "from": hour, "d": d, "t": 0.0, "dur": dur }
@@ -492,7 +507,11 @@ func step(dt: float) -> void:
 		hour = fposmod(_tween.from + _tween.d * e, 24.0)
 		if _tween.t >= 1.0: _tween = {}
 	else: hour = fposmod(hour + rate * dt, 24.0)
-	if was - hour > 12.0: day += 1
+	if real_time:
+		# Whatever happened in between, a pause of hours as well. An hour back is only the end of summer time.
+		hour = system_hour()
+		if was - hour > 1.5: day += 1
+	elif was - hour > 12.0: day += 1
 	elif hour - was > 12.0: day = maxi(1, day - 1)       # the clock was turned back
 	clock = fmod(clock + dt, 3600.0)
 	weather.step(dt, doy, clampf(light.sun_intensity / 2.0, 0.0, 1.0) if light else 0.5)

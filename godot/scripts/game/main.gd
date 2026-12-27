@@ -311,6 +311,7 @@ func start(options := {}) -> void:
 	world.weather.rng.seed = options.get("seed", randi())
 	world.weather.set_preset("cycle" if feast == "xmas" else s.get_value("weather"))
 	world.set_event(feast)
+	world.set_clock(s.get_value("day_minutes"), s.get_value("real_time"))
 	world.set_hour(world.preset_hour(s.get_value("time")))
 	Game.blood.visible = s.get_value("blood")
 	view.set_casters(_casters())
@@ -576,6 +577,7 @@ func _action(a: String) -> void:
 		"pause": Game.paused = not Game.paused; Bus.note.emit("Traffic paused" if Game.paused else "Traffic running")
 		"controls": Settings.put("controls", "turn" if Settings.get_value("controls") == "standard" else "standard")
 		"radius": Settings.put("traffic_radius", Settings.RADII[(Settings.RADII.find(Settings.get_value("traffic_radius")) + 1) % Settings.RADII.size()])
+		"next_time", "hour_back", "hour_forward" when world.real_time: Bus.note.emit("The clock is your computer's")
 		"next_time": world.next_time()
 		"hour_back": world.animate_to(world.hour - 1.0, 0.8, true)
 		"hour_forward": world.animate_to(world.hour + 1.0, 0.8, true)
@@ -636,6 +638,7 @@ func _setting_changed(key: String) -> void:
 		"controls": Game.classic.aim = Vector2.INF; Game.classic.turret = 0.0; Bus.note.emit("Controls: mouse aim" if v == "standard" else "Controls: turn and walk")
 		"pitch": if absf(rad_to_deg(pitch) - v) > 0.51: pitch = deg_to_rad(v)
 		"camera": set_camera(v); Bus.note.emit("Camera: turns with you" if v == "follow" else ("Camera: tilted" if v == "tilt" else "Camera: from above"))
+		"day_minutes", "real_time": world.set_clock(Settings.get_value("day_minutes"), Settings.get_value("real_time"))
 		"time": world.animate_to(world.preset_hour(v), 1.5, true)
 		"weather": if not world.weather.xmas: world.weather.set_preset(v)
 		"event": celebrate(Seasons.chosen(str(world.package.manifest.get("country"))))
@@ -864,7 +867,7 @@ func _caravan() -> bool:
 	for c: CarBody in Game.parked.near(p.x, p.y, 8.0):
 		if c.type != "caravan" or c.wreck or c.distance_to_point(p.x, p.y) > 1.6: continue
 		Game.places._at = { "x": p.x, "y": p.y, "kind": "caravan", "id": "caravan" }
-		Game.places._ask(tr("Caravan"), [[tr("Sleep until morning"), func() -> void: Game.places._sleep(8.0)], [tr("Sleep until evening"), func() -> void: Game.places._sleep(20.0)]] as Array[Array], tr("Somebody else's holiday. The bed is made."))
+		Game.places._ask(tr("Caravan"), Game.places.beds(), tr("Somebody else's holiday. The bed is made."))
 		return true
 	return false
 ## Cars left at speed roll on with no one at the wheel, hit what is in the way and stop.
