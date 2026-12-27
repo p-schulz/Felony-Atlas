@@ -35,6 +35,7 @@ class Unit:
 	var foot_path := PackedVector2Array()
 	var foot_path_at := -9.0
 	var stuck := 0.0
+	var stuck_at := -99.0          # when it last had to back up
 	var rev := 0.0
 	var side := 0.0
 	var side_aim := Vector2.ZERO
@@ -198,9 +199,10 @@ func _lead(u: Unit) -> Vector2:
 func _spawn_unit() -> void:
 	var p := Game.player
 	var far: Array[Dictionary] = []
+	var joins := Game.map.has_method("car_joined")          # not from a street that is cut off from here
 	for q in Game.jobs.lanes():
 		var d := Vector2(q.x - p.x, q.y - p.y).length()
-		if d > 90.0 and d < 170.0 and Game.map.nav_free(q.x, q.y): far.append(q)
+		if d > 90.0 and d < 170.0 and Game.map.nav_free(q.x, q.y) and (not joins or Game.map.car_joined(q.x, q.y, p.x, p.y)): far.append(q)
 	if far.is_empty(): return
 	var q := far[Game.rng.randi() % far.size()]
 	# The first ones come from the side of their station.
@@ -208,7 +210,10 @@ func _spawn_unit() -> void:
 	if home and police.size() < 2:
 		far.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return Vector2(a.x - home.x, a.y - home.y).length_squared() < Vector2(b.x - home.x, b.y - home.y).length_squared())
 		q = far[Game.rng.randi() % mini(5, far.size())]
-	police_car(q.x, q.y, q.h, q.yaw)
+	# On its way already, not with its back to the player.
+	var way := _way(Vector2(q.x, q.y), Vector2(p.x, p.y))
+	var turned := not way.is_empty() and absf(angle_difference(q.yaw, (way[0] - Vector2(q.x, q.y)).angle())) > PI / 2
+	police_car(q.x, q.y, q.h, q.yaw + PI if turned else q.yaw)
 func police_car(x: float, y: float, h: float, yaw: float) -> Unit:
 	var u := Unit.new()
 	u.car = Game.new_car("car", x, y, h, yaw, 0xeef0f2, -5000 - _next)
@@ -229,6 +234,9 @@ func _get_out(u: Unit) -> void:
 	o.place(c.x - sin(c.yaw) * d, c.y + cos(c.yaw) * d, c.h, c.yaw)
 	u.officer = o
 	u.foot_path_at = -9.0
+## A way for a car, with room on both sides. (Libraries from before 0.18 only know the way for people.)
+func _way(a: Vector2, b: Vector2) -> PackedVector2Array: return Game.map.car_path(a.x, a.y, b.x, b.y) if Game.map.has_method("car_path") else Game.map.nav_path(a.x, a.y, b.x, b.y)
+func _room(a: Vector2, b: Vector2) -> bool: return Game.map.car_clear(a.x, a.y, b.x, b.y) if Game.map.has_method("car_clear") else Game.map.nav_clear(a.x, a.y, b.x, b.y)
 ## Steers a police car toward the player over the streets.
 func _drive(u: Unit, dt: float) -> Intent:
 	var p := Game.player
@@ -244,19 +252,26 @@ func _drive(u: Unit, dt: float) -> Intent:
 	elif p.mode == PlayerBody.CAR: goal += Vector2(p.vx, p.vy) * 0.4
 	var d := here.distance_to(goal)
 	var deep := Game.tunnels.on or Game.tunnels.covered(c.x, c.y, c.h)
-	if not u.leaving and (u.path.is_empty() or _t - u.path_at > 1.0 or u.goal.distance_to(goal) > 8.0):
+	# Who changes the plan in the middle of turning round never gets away.
+	if not u.leaving and (u.path.is_empty() or u.goal.distance_to(goal) > 8.0 or _t - u.path_at > (1.0 if deep or not _room(here, u.path[0]) else 4.0)):
 		# Into a tunnel and through it only the lanes know the way.
-		u.path = Game.map.street_route(c.x, c.y, goal.x, goal.y, false, c.h, p.h if Game.tunnels.on and goal.distance_to(Vector2(p.x, p.y)) < 20.0 else 0.0) if deep else Game.map.nav_path(c.x, c.y, goal.x, goal.y)
+		u.path = Game.map.street_route(c.x, c.y, goal.x, goal.y, false, c.h, p.h if Game.tunnels.on and goal.distance_to(Vector2(p.x, p.y)) < 20.0 else 0.0) if deep else _way(here, goal)
 		if u.path.is_empty(): u.path = PackedVector2Array([goal])
 		u.path_at = _t; u.goal = goal
 	var to := goal
+	var slow := 99.0                # what the next bend allows from here
 	if u.side > 0.0: u.side -= dt; to = u.side_aim
-	elif not u.leaving and not (d < 20.0 and (not Game.tunnels.apart(c.x, c.y, c.h) if deep else Game.map.nav_clear(c.x, c.y, goal.x, goal.y))):
-		while u.path.size() > 1 and here.distance_to(u.path[0]) < 6.0: u.path.remove_at(0)
+	elif not u.leaving and not (d < 20.0 and (not Game.tunnels.apart(c.x, c.y, c.h) if deep else _room(here, goal))):
+		# A corner is cut only where there is room for it.
+		while u.path.size() > 1 and here.distance_to(u.path[0]) < (6.0 if deep or _room(here, u.path[1]) else 2.5): u.path.remove_at(0)
 		to = u.path[0]
+		if u.path.size() > 1:
+			var bend := absf(angle_difference((to - here).angle(), (u.path[1] - to).angle()))
+			slow = sqrt(pow(lerpf(22.0, 5.0, clampf(bend / 1.2, 0.0, 1.0)), 2.0) + 12.0 * maxf(0.0, here.distance_to(to) - 4.0))
 	var e := angle_difference(u.driver.yaw, (to - here).angle())
 	var fwd := u.driver.forward_speed()
 	var want := 5.0 if absf(e) > 1.2 else (9.0 if absf(e) > 0.5 else 22.0)
+	want = minf(want, slow)
 	# Close in on a driver; pull up short of someone on foot.
 	if u.to != Vector2.INF: want = minf(maxf(want, u.pace) if absf(e) < 0.35 else want, u.pace)
 	elif not u.leaving and d < 15.0: want = minf(want, 8.0 + p.speed())
@@ -265,18 +280,23 @@ func _drive(u: Unit, dt: float) -> Intent:
 	k.up = fwd < want and absf(e) < 2.3
 	k.down = fwd > want + 2.5
 	k.brake = absf(e) > 1.0 and fwd > 9.0
-	# Stuck: back up with the wheel the other way, then aim to the side for a moment.
+	# Stuck: back up with the wheel the other way. If that was not enough the last time, aim to the side for a moment.
 	if u.rev > 0.0:
-		u.rev -= dt
-		if u.rev <= 0.0: u.side = 1.6; u.side_aim = here + Vector2.from_angle(u.driver.yaw + (0.9 if Game.rng.randf() < 0.5 else -0.9)) * 10.0
+		u.rev -= dt * (3.0 if u.rev < 0.7 and absf(fwd) < 0.4 else 1.0)          # something behind it
+		if u.rev <= 0.0 and u.side < 0.0: u.side = 1.4; u.side_aim = here + Vector2.from_angle(u.driver.yaw + (0.9 if Game.rng.randf() < 0.5 else -0.9)) * 10.0
 		var back := Intent.new()
 		back.down = true; back.left = e < 0.0; back.right = e > 0.0
 		return back
 	if k.up and u.driver.speed() < 1.0:
 		u.stuck += dt
-		if u.stuck > 1.2: u.stuck = 0.0; u.rev = 1.2; u.path.clear()
+		if u.stuck > 0.9:
+			u.stuck = 0.0; u.rev = 1.2; u.path.clear()
+			u.side = -1.0 if _t - u.stuck_at < 6.0 else 0.0
+			u.stuck_at = _t
 	else: u.stuck = 0.0
 	if absf(e) >= 2.3 and absf(fwd) < 2.0: u.rev = 0.9
+	# Turning in a narrow street: back up before the wall, not after it.
+	elif absf(e) > 0.9 and absf(fwd) < 6.0 and Game.map.car_blocked(c.x + cos(c.yaw) * 1.8, c.y + sin(c.yaw) * 1.8, c.yaw, c.L, c.W, c.h, c.H): u.rev = 1.0
 	return k
 func _step_officer(u: Unit, to: Vector2, dt: float, speed := 5.3) -> void:
 	var o := u.officer

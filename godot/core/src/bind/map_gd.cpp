@@ -961,6 +961,11 @@ PackedVector2Array OsmMap::nav_path(double ax, double ay, double bx, double by) 
 	for (const NavPoint &p : d.nav.path(ax, ay, bx, by)) o.push_back(Vector2(real_t(p.x), real_t(p.y)));
 	return o;
 }
+PackedVector2Array OsmMap::car_path(double ax, double ay, double bx, double by) {
+	PackedVector2Array o;
+	for (const NavPoint &p : d.nav.car_path(ax, ay, bx, by)) o.push_back(Vector2(real_t(p.x), real_t(p.y)));
+	return o;
+}
 bool OsmMap::near_rail(double x, double y, double r) const {
 	for (const RailLink &l : d.graph.rail.links) for (size_t i = 0; i + 5 < l.pts.size(); i += 3) {
 		const double ax = l.pts[i], ay = l.pts[i + 1], dx = l.pts[i + 3] - ax, dy = l.pts[i + 4] - ay, L = dx * dx + dy * dy;
@@ -1186,6 +1191,9 @@ void OsmMap::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("detach", "feature", "x", "y", "h", "r"), &OsmMap::detach);
 	ClassDB::bind_method(D_METHOD("nav_path", "ax", "ay", "bx", "by"), &OsmMap::nav_path);
 	ClassDB::bind_method(D_METHOD("nav_clear", "ax", "ay", "bx", "by"), &OsmMap::nav_clear);
+	ClassDB::bind_method(D_METHOD("car_path", "ax", "ay", "bx", "by"), &OsmMap::car_path);
+	ClassDB::bind_method(D_METHOD("car_clear", "ax", "ay", "bx", "by"), &OsmMap::car_clear);
+	ClassDB::bind_method(D_METHOD("car_joined", "ax", "ay", "bx", "by"), &OsmMap::car_joined);
 	ClassDB::bind_method(D_METHOD("nav_free", "x", "y"), &OsmMap::nav_free);
 	ClassDB::bind_method(D_METHOD("lane_count"), &OsmMap::lane_count);
 	ClassDB::bind_method(D_METHOD("near_lane", "x", "y", "r", "named"), &OsmMap::near_lane, DEFVAL(false));

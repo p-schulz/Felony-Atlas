@@ -978,6 +978,21 @@ calls it off. What follows (crime, engine, the player's car) is settled at the e
 - **Less glare** where not all headlights are real lights (Compatibility and Mobile renderers): painted beams and headlights are weaker, the road stays readable.
 - `tests/film.gd every=0` with `--fixed-fps` renders a range of the film picture by picture, so that a trailer can be made in pieces side by side.
 
+## Police cars that arrive
+
+They stood or crept about half the time. The way was planned for a point: it squeezed past posts, gave up after 30,000 steps, and then
+the car drove straight at the player and into the house between them.
+
+- `NavGrid::car_path` (C++): a search for cars. Keeps clear of walls and posts, takes a longer way over a slalom, knows beforehand which
+  areas hang together, and leads to the nearest place a car can get to. 0.1 ms, 95 % under 3 ms. `car_clear`, `car_joined` go with it.
+  `path` stays as it was: people use it, and the parity check compares it.
+- `Classic._drive`: slows down for the next bend, cuts a corner only with room for it, backs up before the wall and not after it, keeps
+  a plan for 4 s while it still works. Gangs and other pursuers drive the same way.
+- Police cars start facing the way they have to go, and not in streets that are cut off from the player.
+- 16 chases of 40 s, before and after: slow or standing 55 % -> 25 % of the time in Stuttgart, 53 % -> 15 % in Musterstadt; about twice as many
+  cars get there. **The police are harder to lose now.** If it is too much: number of cars in `Classic.level()`, first distance in `_spawn_unit()`.
+- An older library (macOS, until it is built again) knows only the old way; the driving is better there too.
+
 ## Not verified: needs a real machine
 
 Everything so far ran in a container without a graphics card. In this order:

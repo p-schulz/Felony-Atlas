@@ -133,6 +133,9 @@ public:
 
 	// Navigation.
 	godot::PackedVector2Array nav_path(double ax, double ay, double bx, double by);
+	godot::PackedVector2Array car_path(double ax, double ay, double bx, double by);
+	bool car_clear(double ax, double ay, double bx, double by) { return d.nav.car_clear(ax, ay, bx, by); }
+	bool car_joined(double ax, double ay, double bx, double by) { return d.nav.car_joined(ax, ay, bx, by); }
 	bool nav_clear(double ax, double ay, double bx, double by) const { return d.nav.clear(ax, ay, bx, by); }
 	bool nav_free(double x, double y) const { const int k = d.nav.cell_of(x, y); return k >= 0 && d.nav.cost[k] > 0; }
 
