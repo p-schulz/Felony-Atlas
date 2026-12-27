@@ -198,7 +198,7 @@ func _take(i: int) -> void:
 			Game.weapons.give("firework", 5); launch(Vector3(q.x, q.y, q.z + 13.0), q.z)
 		"halloween":
 			for j in 40: Game.fx.particles.add(Particles.SCRAP, Vector3(q.x, q.y, q.z + 0.3), Vector3(randf_range(-5, 5), randf_range(-5, 5), randf_range(1.5, 6.5)), Vector2(0.11, 0.11) * randf_range(0.5, 1.3), randf_range(1.5, 3.5), Color(0.75, 0.2, 0.015) if j % 4 else Color(0.8, 0.5, 0.1), 0.8, 0.0, 0.3)
-			Game.sound.play("crash", q.x, q.y, q.z, -8.0, 1.3)
+			Game.sound.play("crash_1", q.x, q.y, q.z, -8.0, 1.3)
 			# One in five was waiting for this.
 			if hash([i, spots.size(), Game.world.day]) % 5 == 0:
 				Game.fx.explosion(q.x, q.y, q.z, 0.5); Game.classic.blast(q.x, q.y, q.z, 3.0, 18.0, null)
