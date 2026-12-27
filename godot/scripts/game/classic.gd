@@ -174,7 +174,7 @@ func reach() -> float:
 	var p := Game.player
 	if Game.town.hidden(): return 0.0
 	if p.aloft or Game.boats.at_sea(): return FAR
-	if Game.feats.on("mask"): return CLOSE
+	if Game.feats.on("mask") or Game.scanner.unseen(): return CLOSE
 	if p.car: return FAR if p.car == known_car or p.car.police or p.car.type == "tank" else CLOSE
 	return FAR if Game.places.jacket == known_jacket and not Game.events.hidden() else CLOSE
 ## The player changed the car (1) or the clothes (2) unseen: half the heat, after both none.
@@ -250,7 +250,7 @@ func _drive(u: Unit, dt: float) -> Intent:
 	if u.to != Vector2.INF: goal = u.to
 	elif u.leaving: goal = here * 2.0 - goal
 	elif Game.boats.landing != Vector2.INF: goal = Game.boats.landing
-	elif cop: goal = _lead(u)
+	elif cop: goal = Game.scanner.around(here, _lead(u))
 	elif p.mode == PlayerBody.CAR: goal += Vector2(p.vx, p.vy) * 0.4
 	var d := here.distance_to(goal)
 	var deep := Game.tunnels.on or Game.tunnels.covered(c.x, c.y, c.h)
@@ -336,6 +336,7 @@ func _update_police(dt: float) -> void:
 	var driving := p.mode == PlayerBody.CAR
 	var active: Array[Unit] = police.filter(func(u: Unit) -> bool: return not u.leaving and not u.post)
 	var most := quota()
+	if Game.scanner.holes and not Game.scanner.hole_at(Vector2(p.x, p.y)).is_empty(): _spawn_at = maxf(_spawn_at, _t + 1.0)          # nobody finds the way
 	if active.size() < most and _t > _spawn_at: _spawn_unit(); _spawn_at = _t + 2.5
 	for i in range(most, active.size()): active[i].leaving = true; active[i].car.siren = false
 	for u: Unit in police.duplicate():
@@ -363,7 +364,7 @@ func _update_police(dt: float) -> void:
 			c.out += dt
 			if c.out >= 1.2: police.erase(u)
 			continue
-		var keys := _drive(u, dt)
+		var keys := _drive(u, dt) if not Game.scanner.stalled(u) else Intent.parked()
 		# Close, and the player on foot or stopped: an officer gets out.
 		var wait := Game.boats.landing != Vector2.INF and Game.boats.landing.distance_to(Vector2(c.x, c.y)) < 16.0
 		if not u.leaving and (wait or seen < 1.5 and d < 14.0 and not Game.tunnels.apart(c.x, c.y, c.h) and (not driving or p.speed() < 2.0)) and u.driver.speed() < 3.0: _get_out(u); keys = Intent.parked()

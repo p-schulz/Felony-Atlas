@@ -22,6 +22,7 @@ class Eye:
 	var limit := 0.0
 	var broken := 0                # the day it was
 	var rest := 0.0
+	var blind := 0.0               # until then somebody else has it (Scanner)
 
 var eyes: Array[Eye] = []
 var owed := 0
@@ -136,14 +137,14 @@ static func _shape(radar: bool) -> ArrayMesh:
 ## A camera that has this spot in view, or null.
 func watching(x: float, y: float, h: float) -> Eye:
 	for e in eyes:
-		if e.radar or e.broken or absf(e.x - x) > SEES or absf(e.y - y) > SEES or absf(e.h - h) > 5.0: continue
+		if e.radar or e.broken or e.blind > Game.now or absf(e.x - x) > SEES or absf(e.y - y) > SEES or absf(e.h - h) > 5.0: continue
 		if Vector2(e.x - x, e.y - y).length() < SEES and Game.map.sight(e.x, e.y, x, y, h + 1.3): return e
 	return null
 ## A crime no officer has seen. True: a camera has, and someone will look at the picture.
 func recorded(kind: String, base: float, x: float, y: float) -> bool:
 	var p := Game.player
 	var e := watching(p.x, p.y, p.h)
-	if e == null or Game.feats.on("mask"): return false
+	if e == null or Game.feats.on("mask") or Game.scanner.nobody(): return false
 	if _reports.is_empty():
 		_reports.append({ "eye": e, "t": 2.5, "q": { "kind": kind, "base": base, "at": Vector2(x, y), "car": p.car, "jacket": Game.places.jacket } })
 		Bus.note.emit("A camera saw that.")
@@ -175,11 +176,11 @@ func update(dt: float) -> void:
 		limit = Game.map.speed_limit(p.x, p.y, p.h) if driving else 0.0
 		for e in eyes: if e.broken and Game.world.day - e.broken >= REPAIR: e.broken = 0; _place()
 		# On the run: every camera gives the place away.
-		if k.on and k.level() >= 3 and k.seen > 3.0 and not Game.feats.on("mask") and watching(p.x, p.y, p.h): k.known = Vector2(p.x, p.y); k.seen = 3.0
+		if k.on and k.level() >= 3 and k.seen > 3.0 and not Game.feats.on("mask") and not Game.scanner.nobody() and watching(p.x, p.y, p.h): k.known = Vector2(p.x, p.y); k.seen = 3.0
 	if not driving: return
 	var v := p.speed() * 3.6
 	for e in eyes:
-		if not e.radar or e.broken: continue
+		if not e.radar or e.broken or e.blind > Game.now or Game.scanner.nobody(): continue
 		e.rest -= dt
 		var d := Vector2(e.x - p.x, e.y - p.y).length()
 		if d > FLASH or absf(e.h - p.h) > 3.0: continue

@@ -697,6 +697,13 @@ func lamp_off(i: int) -> void:
 	lights.lamp_off(i)
 	for o: MultiMeshInstance3D in [_lamp_pool, _lamp_halo]: o.multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * 1e-4), Vector3(0, -500, 0)))
 
+## Lamps that somebody switched off for a while.
+func dim(list: Array, off: bool) -> void:
+	for i: int in list:
+		if _broken.has(i): continue
+		lights.dim(i, off)
+		for o: MultiMeshInstance3D in [_lamp_pool, _lamp_halo]: if o: o.multimesh.set_instance_color(i, Color.BLACK if off else _lamp_tint(i))
+
 ## Every frame, once the camera is where it belongs.
 func follow(dt: float) -> void: _stream(dt); _stream_tracks()
 func update_lights() -> void:

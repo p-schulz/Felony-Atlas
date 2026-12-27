@@ -120,6 +120,13 @@ func lamp_off(i: int) -> void:
 	_dead[i] = true; _at = -1.0
 	if full: _lamps[i].visible = false
 	if _shafts: _shafts.multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * 1e-4), Vector3(0, -500, 0)))
+## For a while only.
+func dim(i: int, off: bool) -> void:
+	_at = -1.0
+	if off: _dead[i] = true
+	else: _dead.erase(i)
+	if full: _lamps[i].visible = not off and _night > 0.05
+	if _shafts: _shafts.multimesh.set_instance_color(i, Color.BLACK if off else _beam(i))
 func set_night(k: float) -> void:
 	if absf(k - _night) < 0.004 and (k > 0.05) == (_night > 0.05): return
 	_night = k; _at = -1.0; _show_air()

@@ -114,6 +114,8 @@ public:
 	void close_seats(double x, double y, double r);        // a bench is gone: whoever sat there leaves
 	void set_size(double k);                    // resizes who is there and who comes
 	void reseed();                              // fill the network again (after the focus is lifted)
+	// Somebody else has the lights of the junction next to (x, y) for a while: 0 all red, 2 every road green and nobody may walk.
+	bool force_signals(double x, double y, double r, int state, double secs);
 	int head_state(const SignalHead &h) const { return h.ped ? p_state(h.ref) : v_state(h.ref); }
 	void remove_vehicle(Vehicle *v);
 	void remove_ped(Walker *p);
@@ -153,6 +155,9 @@ private:
 	std::vector<std::vector<std::vector<Vehicle *>>> claims;
 	std::vector<std::vector<Walker *>> ped_on, ped_wait;
 	struct CtrlState { int ph = 0; double into = 0; };
+	struct Forced { int state = 0; double until = -1; };
+	std::vector<Forced> forced;                 // empty as long as nobody does
+	bool taken(GroupRef r) const { return !forced.empty() && forced[size_t(r.c)].until > t; }
 	std::vector<CtrlState> ctrl;
 	std::vector<Seat> seats;
 	std::vector<Obstacle> ext_all;
@@ -167,8 +172,8 @@ private:
 
 	// signals
 	void update_signals();
-	int v_state(GroupRef r) const { const auto &v = T.ctrls[r.c].phases[ctrl[r.c].ph].v; return r.g < int(v.size()) ? v[r.g] : 0; }
-	int p_state(GroupRef r) const { const auto &v = T.ctrls[r.c].phases[ctrl[r.c].ph].p; return r.g < int(v.size()) ? v[r.g] : 0; }
+	int v_state(GroupRef r) const { if (taken(r)) return forced[size_t(r.c)].state; const auto &v = T.ctrls[r.c].phases[ctrl[r.c].ph].v; return r.g < int(v.size()) ? v[r.g] : 0; }
+	int p_state(GroupRef r) const { if (taken(r)) return 0; const auto &v = T.ctrls[r.c].phases[ctrl[r.c].ph].p; return r.g < int(v.size()) ? v[r.g] : 0; }
 	double p_green_left(GroupRef r) const;
 	// focus
 	bool in_focus(double x, double y, bool band = false) const;

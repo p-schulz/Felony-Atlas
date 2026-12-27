@@ -475,9 +475,11 @@ func _blaze(dt: float) -> void:
 		Game.fx.fire(f.x, f.y, f.h + 0.1, f.r, minf(1.0, f.t) * f.r * 0.7, dt)
 		if not tick: continue
 		# Someone else's: they see to who is hurt by it, except us.
-		if f.has("theirs"): if Game.session == null or Game.session.shared.rule != "open": continue
-		else: for t in targets(f.x, f.y, f.r + 3.0):
-			if (t.o as CarBody).distance_to_point(f.x, f.y) < f.r if t.kind == "vehicle" else t.at.distance_to(Vector2(f.x, f.y)) < f.r: strike(t, 16.0, 0.25, true)
+		if f.has("theirs"):
+			if Game.session == null or Game.session.shared.rule != "open": continue
+		else:
+			for t in targets(f.x, f.y, f.r + 3.0):
+				if (t.o as CarBody).distance_to_point(f.x, f.y) < f.r if t.kind == "vehicle" else t.at.distance_to(Vector2(f.x, f.y)) < f.r: strike(t, 16.0, 0.25, true)
 		var p := Game.player
 		if p.mode == PlayerBody.FOOT and Vector2(p.x - f.x, p.y - f.y).length() < f.r and absf(p.h - f.h) < 1.5: Game.classic.hurt_player(5.0)
 		elif p.car and p.car.distance_to_point(f.x, f.y) < f.r: Game.classic.damage(p.car, 10.0, "self")

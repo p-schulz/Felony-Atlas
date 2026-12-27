@@ -291,9 +291,21 @@ func _bar(y: float, name: String, share: float, col: Color) -> void:
 	_word(f, at, name, MUTED)
 	_overlay.draw_rect(Rect2(r - 120, y, 120, 9), Color(0, 0, 0, 0.35))
 	_overlay.draw_rect(Rect2(r - 120, y, 120 * clampf(share, 0, 1), 9), col)
+## The battery of the scanner, and the frame of its picture.
+func _cells() -> void:
+	var s := Game.scanner
+	var at := Vector2(size.x / 2.0 - 58.0, size.y - (170.0 if Game.touch else 96.0))
+	for i in int(Scanner.CELLS):
+		var r := Rect2(at + Vector2(i * 30, 0), Vector2(26, 8))
+		_overlay.draw_rect(r, Color(0, 0, 0, 0.5)); _overlay.draw_rect(Rect2(r.position, Vector2(26.0 * clampf(s.cells - i, 0.0, 1.0), 8)), Color("7fe0d8") if s.cells >= i + 1 else Color("4a7f80"))
+	for q: Vector2 in [Vector2.ZERO, Vector2(1, 0), Vector2(0, 1), Vector2.ONE]:
+		var c := Vector2(18, 18) + q * (size - Vector2(36, 36))
+		var u := Vector2.ONE - q * 2.0
+		_overlay.draw_line(c, c + Vector2(u.x * 34, 0), Color("7fe0d8", 0.8), 2.0); _overlay.draw_line(c, c + Vector2(0, u.y * 34), Color("7fe0d8", 0.8), 2.0)
 func _draw_overlay() -> void:
 	var f := get_theme_default_font()
 	var k := Game.classic
+	if Game.scanner and Game.scanner.on: _cells()
 	if k and k.on and Game.player:
 		var y := _money.position.y + (_money.get_theme_font_size("font_size") + 16)
 		var r := _money.position.x + _money.size.x

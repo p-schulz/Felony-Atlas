@@ -58,8 +58,8 @@ func play(shots: Array[Dictionary], song := "", db := -8.0) -> void:
 ## A line of a talk gives way to the next one; anything else is over.
 func skip() -> void:
 	if not on or title: return
-	if _shots[_i].get("skip", false): if t > 0.25: t = _shots[_i].secs
-	else: stop()
+	if not _shots[_i].get("skip", false): stop()
+	elif t > 0.25: t = _shots[_i].secs
 func stop() -> void:
 	if not on: return
 	on = false; visible = false; set_process_input(false)

@@ -1,6 +1,6 @@
 {
   "title": "Felony Atlas",
-  "premise": "Someone is redrawing the city. A line moved here, a courtyard gone there, and the house on it changes hands. The syndicate behind it calls itself the Cartographers. Its master copy, the Atlas, shows who really owns what and who was paid to look away. Mika Falk, a courier who asked no questions for eleven years, delivers the wrong parcel. Halfway through, the Atlas is complete, and Mika finds out whose signature is on it.",
+  "premise": "The city runs on the Atlas, a live map by a firm called Datum. It controls the lights, the barriers and the ambulances, and it knows what everybody will probably do wrong next. When it deletes a street, no help comes there any more, and then the bulldozers do. Mika Falk, a courier who asked no questions for eleven years, has a delivery scanner that hangs on the Atlas, and somebody forgot to lock it. Halfway through, Mika finds out what the scanner was really for.",
   "theme": "What does one owe for something one did because one never asked?",
   "player": {
     "name": "Mika Falk",
@@ -149,7 +149,7 @@
       "full": "Yasmin Kaya",
       "faction": "",
       "color": "c2487a",
-      "about": "Runs a pirate station from wherever there is a socket. Reads out the names of streets that have disappeared. Six years on the air, afraid of the day everybody listens.",
+      "about": "Runs a pirate station on medium wave, for which the Atlas has no ears. Reads out the names of streets that have disappeared. Six years on the air, afraid of the day everybody listens.",
       "body": [
         30007,
         "9c2f5c"
@@ -182,7 +182,7 @@
       "full": "Dr Quirin Pfeil",
       "faction": "cartographers",
       "color": "8a8f96",
-      "about": "Certifies that a paper is a paper. Never that it is true. Has begun to count.",
+      "about": "Certifies that a record is a record. Never that it is true. Has begun to count.",
       "body": [
         30032,
         "5b6068"
@@ -193,7 +193,7 @@
       "full": "Anton Krall",
       "faction": "cartographers",
       "color": "7d7467",
-      "about": "Bailiff, later something worse. Polite, punctual, announces everything in writing. Believes that a thing that has been written down has happened.",
+      "about": "Bailiff, later something worse. Polite, punctual, announces everything in writing. Believes that a thing that has been entered has happened.",
       "body": [
         30092,
         "3a3834"
@@ -204,7 +204,7 @@
       "full": "Helene Thal",
       "faction": "cartographers",
       "color": "d6dbe0",
-      "about": "Owner of Datum Holding and candidate for mayor. 'A city without mistakes.' Friendly to everyone, because everyone can be moved. Ordered the map; moved the point it is measured from.",
+      "about": "Owner of Datum and candidate for mayor. 'A city without mistakes.' Friendly to everyone, because everyone can be calculated. Ordered the Atlas and what it is measured from.",
       "body": [
         30644,
         "eef0f2"
@@ -226,7 +226,7 @@
       "full": "Edda Novak",
       "faction": "",
       "color": "b58a9c",
-      "about": "Lived in one street for forty-one years, until Mika delivered a letter and wished her a nice day.",
+      "about": "Lived in one street for forty-one years, until Mika asked whether she would be in tomorrow as well.",
       "body": [
         30117,
         "8e6a7c"
@@ -1073,7 +1073,7 @@
       "rep": {
         "couriers": 1
       },
-      "summary": "Rosa has a parcel for a notary. Mika delivers it. It is the last normal job.",
+      "summary": "Rosa has a box for a notary. Mika scans it, as always. It is the last normal job.",
       "intro": [
         [
           "dispatch",
@@ -1081,33 +1081,35 @@
         ],
         [
           "dispatch",
-          "A tube, cardboard, about a metre. It is waiting {at}. Do not bend it."
+          "A box, from a data centre. It is waiting {at}. Do not shake it, it is thinking."
         ]
       ],
       "steps": [
         {
           "type": "go",
-          "label": "Pick up the tube",
+          "label": "Pick up the box",
           "near": [
             60,
             180
           ],
+          "r": 4,
           "done": [
             [
               "self",
-              "Light. Paper. Someone wrote 'Sheet 14' on it."
+              "Scanned. It beeps. Eleven years, and I have never asked what the beep is for."
             ]
           ]
         },
         {
           "type": "go",
-          "label": "Take the tube to the notary",
+          "label": "Take the box to the notary",
           "near": [
             130,
             300
           ],
           "pace": 4.5,
           "color": "drop",
+          "r": 4,
           "say": [
             [
               "dispatch",
@@ -1125,7 +1127,7 @@
       "gripe": [
         [
           "dispatch",
-          "A tube, Falk. It does not even have moving parts."
+          "A box, Falk. It has corners. One can hold on to them."
         ]
       ]
     },
@@ -1141,10 +1143,7 @@
       "rep": {
         "garage": 1
       },
-      "give": {
-        "bat": 1
-      },
-      "summary": "Kessler tests Mika with a theft to order. The papers in the glove box carry the name Aurel.",
+      "summary": "Kessler tests Mika with a theft to order. In the glove box lies a folder: Aurel Surveying, layer 7.",
       "intro": [
         [
           "garage",
@@ -1162,7 +1161,7 @@
           "done": [
             [
               "self",
-              "Papers in the glove box. 'Aurel Surveying'. Beige folder. Even the folder is beige."
+              "A folder in the glove box. 'Aurel Surveying, layer 7.' A map has seven layers?"
             ]
           ]
         },
@@ -1184,7 +1183,7 @@
       "outro": [
         [
           "garage",
-          "Clean. Take the bat from the wall. The last owner has no more use for it."
+          "Folders? I read number plates, not folders. Take the bat from the wall. The last owner has no more use for it."
         ]
       ],
       "gripe": [
@@ -1192,7 +1191,10 @@
           "garage",
           "That was a car. Now it is a story about a car."
         ]
-      ]
+      ],
+      "give": {
+        "bat": 1
+      }
     },
     {
       "id": "three_lights",
@@ -1206,7 +1208,7 @@
       "rep": {
         "ring": 1
       },
-      "summary": "Dex wants to see whether the courier everybody talks about is quick. Four markers, one clock each.",
+      "summary": "Dex wants to see whether the courier everybody talks about is quick. Halfway through, every light in the city turns green.",
       "intro": [
         [
           "runner",
@@ -1220,8 +1222,8 @@
       "steps": [
         {
           "type": "go",
-          "road": true,
           "label": "Light 1 of 4",
+          "road": true,
           "near": [
             90,
             180
@@ -1233,8 +1235,8 @@
         },
         {
           "type": "go",
-          "road": true,
           "label": "Light 2 of 4",
+          "road": true,
           "near": [
             110,
             220
@@ -1243,17 +1245,18 @@
           "extra": 14,
           "color": "check",
           "r": 5.5,
+          "wave": true,
           "say": [
             [
-              "runner",
-              "One. My grandmother says hello."
+              "tipster",
+              "You are standing at a red light. That is touching. Try now."
             ]
           ]
         },
         {
           "type": "go",
-          "road": true,
           "label": "Light 3 of 4",
+          "road": true,
           "near": [
             110,
             220
@@ -1261,12 +1264,19 @@
           "pace": 9.5,
           "extra": 13,
           "color": "check",
-          "r": 5.5
+          "r": 5.5,
+          "wave": true,
+          "say": [
+            [
+              "self",
+              "Who is that? On my scanner?"
+            ]
+          ]
         },
         {
           "type": "go",
-          "road": true,
           "label": "Light 4 of 4",
+          "road": true,
           "near": [
             110,
             220
@@ -1275,6 +1285,7 @@
           "extra": 12,
           "color": "check",
           "r": 5.5,
+          "wave": true,
           "say": [
             [
               "runner",
@@ -1286,7 +1297,11 @@
       "outro": [
         [
           "runner",
-          "Huh. I was going to be rude. Call me when you need someone nearly as fast as me."
+          "All greens. In a row. In this town. Whom do you know?"
+        ],
+        [
+          "self",
+          "I deliver parcels."
         ]
       ],
       "gripe": [
@@ -1310,14 +1325,11 @@
         "couriers": 2,
         "cartographers": -2
       },
-      "give": {
-        "smg": 60
-      },
-      "summary": "The tube comes back. Whoever returns it brings friends. Inside is a map of the quarter on which Rosa's street does not exist.",
+      "summary": "The notary wants to return the box, with friends. Inside is a piece of the Atlas, the city's live map. Rosa's street is not on it.",
       "intro": [
         [
           "dispatch",
-          "Remember the tube? The notary wants to give it back. In person. To you."
+          "Remember the box? The notary wants to give it back. In person. To you."
         ],
         [
           "dispatch",
@@ -1342,6 +1354,7 @@
         },
         {
           "type": "take_out",
+          "label": "Deal with the surveyors",
           "here": true,
           "n": 3,
           "faction": "cartographers",
@@ -1349,36 +1362,51 @@
             "pistol",
             "pistol",
             "smg"
-          ],
-          "label": "Deal with the surveyors"
+          ]
         },
         {
-          "type": "go",
-          "label": "Pick up the tube",
+          "type": "hack",
+          "label": "Read the box: survey view ({scan}), then {use}",
+          "n": 1,
           "near": [
-            0,
-            25
+            4,
+            30
+          ],
+          "say": [
+            [
+              "tipster",
+              "Hold your scanner over it. Not to beep. To look."
+            ]
           ],
           "done": [
             [
               "self",
-              "Sheet 14. A map of our quarter. Rosa's street is missing. Not renamed. Missing."
+              "Houses are lines. People are names. And in the west a street is missing. In reality the lights are on there."
             ]
           ]
         },
         {
           "type": "go",
-          "label": "Bring the map to Rosa",
+          "label": "Bring the box to Rosa",
           "near": [
             150,
             320
           ],
           "color": "drop",
           "heat": 1.6,
+          "r": 4,
           "say": [
             [
+              "self",
+              "Rosa. What is your address?"
+            ],
+            [
               "dispatch",
-              "Bring it here. {at}. And Falk: use the back streets."
+              "You have been picking up parcels here for eleven years. {at}."
+            ],
+            [
+              "self",
+              "There is a park here now."
             ]
           ]
         }
@@ -1386,11 +1414,11 @@
       "outro": [
         [
           "dispatch",
-          "According to this I have been sitting in a park since March."
+          "Then I am sitting in a park. Bring me a rug."
         ],
         [
           "dispatch",
-          "They forge the map first. Then the register follows. Then the bulldozers. Find out who."
+          "First the map forgets a street. Then the ambulance does. Then come the bulldozers. Find out who."
         ]
       ],
       "gripe": [
@@ -1398,7 +1426,10 @@
           "dispatch",
           "Come home. We try again. Nobody shoots at my people for free."
         ]
-      ]
+      ],
+      "give": {
+        "smg": 60
+      }
     },
     {
       "id": "final_notice",
@@ -1441,7 +1472,7 @@
             ],
             [
               "krall",
-              "It is not about the eighty. It is about the letters. A thing that has been written down has happened."
+              "It is not about the eighty. It is about the record. A thing that has been entered has happened."
             ],
             [
               "krall",
@@ -1509,7 +1540,7 @@
         ],
         [
           "garage",
-          "Take her out. Show her how one borrows a car. She waits {at}."
+          "Take her out. She opens cars from the outside, with a laptop. In my day one needed a coat hanger. She waits {at}."
         ]
       ],
       "steps": [
@@ -1554,7 +1585,7 @@
           "say": [
             [
               "ama",
-              "Lesson one: which one? The {car}, {at}. It has been standing wrong for a week. Nobody loves it."
+              "The {car}, {at}. I have already unlocked it from here. It said hello."
             ]
           ]
         },
@@ -1633,7 +1664,7 @@
         ],
         [
           "yasmin",
-          "Last night I read out Rosa's. Today somebody has my tapes. They are {at}."
+          "On medium wave. The Atlas has no ears for that. Now somebody has my tapes. They are {at}."
         ]
       ],
       "steps": [
@@ -1713,14 +1744,11 @@
         "garage": 1,
         "cartographers": -1
       },
-      "give": {
-        "molotov": 5
-      },
-      "summary": "The Cartographers' measuring vehicle goes round every quarter that later disappears. Kessler wants it to stop.",
+      "summary": "Datum's survey car films every street that later disappears. Kessler wants it burned.",
       "intro": [
         [
           "garage",
-          "The beige people have a {car} full of instruments. Where it parks, houses vanish. It is parked {at}."
+          "The beige people have a {car} full of cameras. It films a street, and two weeks later the street is gone. It is parked {at}."
         ],
         [
           "garage",
@@ -1736,8 +1764,8 @@
         },
         {
           "type": "lose_heat",
-          "min": 2.2,
           "label": "Lose the police",
+          "min": 2.2,
           "say": [
             [
               "scanner",
@@ -1749,7 +1777,15 @@
       "outro": [
         [
           "garage",
-          "Forty thousand in instruments. I lit a candle. Smaller one."
+          "Forty thousand in lenses. I lit a candle. A small one."
+        ],
+        [
+          "self",
+          "Where did they get a car like that?"
+        ],
+        [
+          "garage",
+          "No idea. Drive on."
         ]
       ],
       "gripe": [
@@ -1757,13 +1793,13 @@
           "garage",
           "How does one fail to break a car? People do it every day by accident."
         ]
-      ]
+      ],
+      "give": {
+        "molotov": 5
+      }
     },
     {
       "id": "ringleader",
-      "min": {
-        "ring": 1
-      },
       "act": 2,
       "title": "Ringleader",
       "giver": "runner",
@@ -1775,11 +1811,11 @@
       "rep": {
         "ring": 2
       },
-      "summary": "One of the Ring drives for the Cartographers. Dex wants the car off the road, with their own rules about fairness suspended.",
+      "summary": "One of the Ring drives sensors around for Datum. Dex wants the car off the road, with their own rules about fairness suspended.",
       "intro": [
         [
           "runner",
-          "Somebody in my crew drives maps around for the beige people. Behind my back. In my colours."
+          "Somebody in my crew drives sensors around for the beige people. Behind my back. In my colours."
         ],
         [
           "runner",
@@ -1795,7 +1831,14 @@
             170
           ],
           "hp": 90,
-          "color_car": "4f9a52"
+          "color_car": "4f9a52",
+          "wave": true,
+          "say": [
+            [
+              "tipster",
+              "Green for you. Red for them. I cannot help it, I like tidy traffic."
+            ]
+          ]
         }
       ],
       "outro": [
@@ -1805,7 +1848,7 @@
         ],
         [
           "runner",
-          "They had a delivery list. Every address on it is a house that is not on the map any more."
+          "The sensors count who is at home. Every night. Why would anybody want to know who is at home?"
         ]
       ],
       "gripe": [
@@ -1813,7 +1856,10 @@
           "runner",
           "They got away. In a car I tuned. I am proud and furious."
         ]
-      ]
+      ],
+      "min": {
+        "ring": 1
+      }
     },
     {
       "id": "legend",
@@ -1827,45 +1873,60 @@
       "rep": {
         "couriers": 1
       },
-      "sets": [
-        "knows_mira"
-      ],
-      "summary": "The voice on the line gets a name: Mira Aurel, who drew the forgeries. They tell Mika about the Atlas. They were followed.",
+      "summary": "The voice on the scanner gets a name: Mira Aurel, who wrote the function that deletes streets.",
       "intro": [
         [
           "tipster",
-          "You burned the van. Good. I drew what was in it."
+          "You burned the van. Good. It was running my software."
         ],
         [
           "tipster",
-          "Come alone, {at}. I will explain the symbols. A map without a legend is only decoration."
+          "I am {at}, where two cameras do not quite meet. It is one step wide. Come alone."
         ]
       ],
       "steps": [
         {
-          "type": "go",
+          "type": "meet",
           "label": "Meet the voice",
+          "with": "mira",
           "near": [
             120,
             280
           ],
-          "done": [
+          "scene": [
             [
               "mira",
-              "My name is Mira. Aurel, yes. Viktor is my father. I forged forty sheets for him."
+              "Stand closer. Thirty centimetres to the left and we exist."
+            ],
+            [
+              "self",
+              "You did the lights."
             ],
             [
               "mira",
-              "There is one true copy. The Atlas. Every theft, every bribe, every name. He keeps it close."
+              "I did more than the lights. Mira Aurel. Viktor is my father. He drew the Atlas, I wrote what makes it obey."
             ],
             [
               "mira",
-              "And I was followed. I am so sorry."
+              "There is a function called 'tidy'. You give it a street and it asks: are you sure? I wrote that question. I thought that was the ethical part."
+            ],
+            [
+              "self",
+              "Who clicks yes?"
+            ],
+            [
+              "mira",
+              "At first people did. Then it was quicker without."
+            ],
+            [
+              "mira",
+              "And now somebody has seen us. I am so sorry."
             ]
           ]
         },
         {
           "type": "survive",
+          "label": "Hold out until Mira is away",
           "secs": 45,
           "n": 5,
           "faction": "cartographers",
@@ -1873,14 +1934,13 @@
             "pistol",
             "pistol",
             "smg"
-          ],
-          "label": "Hold out until Mira is away"
+          ]
         }
       ],
       "outro": [
         [
           "mira",
-          "I am out. The Atlas is in three parts, in three houses that do not exist. I will find them."
+          "I am out. I have opened your scanner a little. Cameras and engines. Be polite to them."
         ]
       ],
       "gripe": [
@@ -1888,6 +1948,9 @@
           "mira",
           "I got away. You nearly did. Again, when you can stand."
         ]
+      ],
+      "sets": [
+        "knows_mira"
       ],
       "chain": "misprint"
     },
@@ -1934,11 +1997,11 @@
             ],
             [
               "bo",
-              "I have looked it up. It does not exist any more. How do I blow up something that does not exist?"
+              "I looked it up in the Atlas. It does not exist. How do I blow up something that does not exist?"
             ],
             [
               "bo",
-              "The order has no name on it. Only a stamp and a company: Datum."
+              "There is no name on the order. I asked who wrote it. Nobody did. The system did."
             ],
             [
               "bo",
@@ -2010,11 +2073,11 @@
         "couriers": 1,
         "cartographers": -1
       },
-      "summary": "Yasmin reads the forty forged sheets out loud, live. The Cartographers try to find the plug.",
+      "summary": "Yasmin reads the list of deleted streets out loud, live. The Cartographers try to find the plug.",
       "intro": [
         [
           "yasmin",
-          "Mira gave me the list. Forty sheets, every street on them. Tonight I read all of it. Live."
+          "Mira gave me the list. Forty streets that have been tidied away. Tonight I read all of it. Live."
         ],
         [
           "yasmin",
@@ -2045,15 +2108,14 @@
           "say": [
             [
               "yasmin",
-              "Good evening, you awake ones. This will take a while. Sheet one."
+              "Good evening, you awake ones. This will take a while. Number one."
             ]
           ]
         },
         {
-          "type": "smash",
-          "label": "Break the jamming sets",
-          "what": "machines",
-          "n": 2,
+          "type": "hack",
+          "label": "Switch off the jamming sets",
+          "n": 3,
           "near": [
             60,
             170
@@ -2069,7 +2131,7 @@
       "outro": [
         [
           "yasmin",
-          "Sheet forty. That was all. If you heard your street: it is still yours. Now a song."
+          "Number forty. That was all. If you heard your street: it is still yours. Now a song."
         ],
         [
           "dispatch",
@@ -2079,7 +2141,7 @@
       "gripe": [
         [
           "yasmin",
-          "They pulled the plug at sheet nine. I start again from the top."
+          "They pulled the plug at number nine. I start again from the top."
         ]
       ]
     },
@@ -2095,63 +2157,61 @@
       "rep": {
         "cartographers": -2
       },
-      "summary": "Mira knows the cellar where the forged sheets are printed. The presses go; one plate comes along.",
+      "summary": "A break-in without a shot, if one likes: through the cameras. Mika fetches the log of the function that deletes streets.",
       "intro": [
         [
           "mira",
-          "The forgeries have to be printed somewhere. I know the smell. Ink and wet cardboard."
+          "You have eyes now. Look at a camera and take it. From there you see the next one. One can walk through a city like that without getting up."
         ],
         [
           "mira",
-          "The plate for the next sheet is {at}. Bring it before they cut the date."
+          "They keep a log of everything that was tidied away. The boxes are {at}. Three guards. They need not notice."
         ]
       ],
       "steps": [
         {
-          "type": "fetch",
-          "label": "Get the printing plate",
+          "type": "hack",
+          "label": "Open the control boxes",
+          "n": 3,
           "near": [
-            100,
-            300
+            110,
+            260
           ],
           "guards": 3,
           "faction": "cartographers",
           "guns": [
             "pistol",
             "bat"
-          ],
-          "done": [
-            [
-              "self",
-              "Copper. Mirror writing. I can read 'Lindengasse' backwards, with a park on it."
-            ]
           ]
         },
         {
-          "type": "smash",
-          "label": "Break the presses",
-          "what": "presses",
-          "n": 3,
+          "type": "fetch",
+          "label": "Get the log",
           "near": [
-            60,
-            180
+            100,
+            300
           ],
-          "guards": 3,
+          "guards": 2,
           "faction": "cartographers",
           "guns": [
-            "pistol",
-            "smg"
+            "pistol"
           ],
           "say": [
             [
               "mira",
-              "And the presses, {at}. I oiled them myself for four years. Please be thorough."
+              "The door is open. The log is inside, {at}."
+            ]
+          ],
+          "done": [
+            [
+              "self",
+              "Street, date, 'are you sure', yes. Four thousand lines. The last thousand have no name behind the yes."
             ]
           ]
         },
         {
           "type": "meet",
-          "label": "Show Mira the plate",
+          "label": "Show Mira the log",
           "with": "mira",
           "near": [
             80,
@@ -2160,19 +2220,19 @@
           "scene": [
             [
               "mira",
-              "That is my handwriting. He copied my sevens."
+              "That is my indentation. He never even changed the comments."
             ],
             [
               "self",
-              "You drew forty of these. Did you never look out of the window?"
+              "You wrote this. Did you never look out of the window?"
             ],
             [
               "mira",
-              "He told me they were corrections. I was twenty. He was my father and he had a compass."
+              "He told me it was for potholes. I was twenty. He was my father, and it was such a nice problem."
             ],
             [
               "mira",
-              "Then I walked down a street I had erased. A child was drawing on the pavement."
+              "Then I walked down a street I had deleted. A child was drawing on the pavement. The child had drawn the street."
             ]
           ]
         }
@@ -2180,13 +2240,13 @@
       "outro": [
         [
           "mira",
-          "Keep the plate. It is heavy, and somebody in this town should have something true."
+          "Keep the printout. Somebody in this town should have something true."
         ]
       ],
       "gripe": [
         [
           "mira",
-          "They print at night. We can try again as soon as it is dark. Or now."
+          "They changed the password to 'password2'. We can try again."
         ]
       ],
       "chain": "night_shift"
@@ -2202,11 +2262,15 @@
       ],
       "reward": 600,
       "rep": {},
-      "summary": "Inspector Brandt offers Mika protection for one small theft. Taking the deal or refusing it decides who stands where later.",
+      "summary": "Inspector Brandt sells the police the places where they do not look. Taking her deal or refusing it decides who stands where later.",
       "intro": [
         [
           "ilse",
           "Good evening, Mika Falk. Inspector Brandt. Do not hang up, I pay for this line."
+        ],
+        [
+          "ilse",
+          "I sell the police places where they do not look. The map has holes anyway. I only charge rent."
         ],
         [
           "ilse",
@@ -2220,13 +2284,6 @@
           "options": [
             {
               "text": "Take the deal",
-              "sets": [
-                "badge"
-              ],
-              "rep": {
-                "nightshift": 2,
-                "couriers": -1
-              },
               "say": [
                 [
                   "ilse",
@@ -2237,7 +2294,7 @@
                 {
                   "type": "steal",
                   "label": "Get the evidence car",
-                  "clean": true
+                  "clean": 1
                 },
                 {
                   "type": "deliver",
@@ -2257,17 +2314,17 @@
                   "dispatch",
                   "I heard. I am not angry. I am writing it down."
                 ]
-              ]
+              ],
+              "sets": [
+                "badge"
+              ],
+              "rep": {
+                "nightshift": 2,
+                "couriers": -1
+              }
             },
             {
               "text": "Hang up",
-              "sets": [
-                "clean"
-              ],
-              "rep": {
-                "nightshift": -2,
-                "couriers": 1
-              },
               "say": [
                 [
                   "ilse",
@@ -2277,8 +2334,8 @@
               "steps": [
                 {
                   "type": "lose_heat",
-                  "min": 3.4,
-                  "label": "Shake off the Night Shift"
+                  "label": "Shake off the Night Shift",
+                  "min": 3.4
                 }
               ],
               "outro": [
@@ -2286,11 +2343,19 @@
                   "dispatch",
                   "You told a corrupt inspector to go away. On a recorded line. I had it framed."
                 ]
-              ]
+              ],
+              "sets": [
+                "clean"
+              ],
+              "rep": {
+                "nightshift": -2,
+                "couriers": 1
+              }
             }
           ]
         }
       ],
+      "outro": [],
       "gripe": [
         [
           "ilse",
@@ -2300,9 +2365,6 @@
     },
     {
       "id": "house_call",
-      "min": {
-        "couriers": 4
-      },
       "act": 2,
       "title": "House Call",
       "giver": "dispatch",
@@ -2314,19 +2376,15 @@
         "couriers": 2,
         "cartographers": -2
       },
-      "give": {
-        "shotgun": 16,
-        "vest": 1
-      },
-      "summary": "The Cartographers come to clear Rosa's street, which on paper is already a park.",
+      "summary": "According to the Atlas Rosa's street has been vacant for fourteen days. Five men with paint want to start. No patrol can find the address.",
       "intro": [
         [
           "dispatch",
-          "Falk. Five gentlemen with a plan are measuring my office. {at}. They brought paint."
+          "Falk. Five gentlemen with paint are standing in my yard, {at}. The Atlas says that nobody lives here."
         ],
         [
           "dispatch",
-          "I am not leaving this chair. So hurry."
+          "I rang the police. They cannot find the street. I am not leaving this chair. So hurry."
         ]
       ],
       "steps": [
@@ -2343,12 +2401,13 @@
           "done": [
             [
               "self",
-              "They marked the door with an X. That is not even the right symbol."
+              "They sprayed a cross on the door. The house has been marked as done."
             ]
           ]
         },
         {
           "type": "take_out",
+          "label": "Clear Rosa's street",
           "here": true,
           "n": 5,
           "faction": "cartographers",
@@ -2356,8 +2415,7 @@
             "pistol",
             "smg",
             "shotgun"
-          ],
-          "label": "Clear Rosa's street"
+          ]
         }
       ],
       "outro": [
@@ -2368,6 +2426,10 @@
         [
           "dispatch",
           "Under the counter is my shotgun. I called it Gerhard. You keep it now."
+        ],
+        [
+          "mira",
+          "I have opened barriers and street lamps for you. It is surprising how much hangs on one cable."
         ]
       ],
       "gripe": [
@@ -2376,6 +2438,13 @@
           "I am fine. The office is not. Come back with a better plan than theirs."
         ]
       ],
+      "give": {
+        "shotgun": 16,
+        "vest": 1
+      },
+      "min": {
+        "couriers": 6
+      },
       "chain": "office_hours"
     },
     {
@@ -2433,11 +2502,11 @@
             ],
             [
               "self",
-              "You signed Rosa's street away. In March. With my delivery slip."
+              "You signed Rosa's street away. She was sitting in it."
             ],
             [
               "pfeil",
-              "I certify that a paper is a paper. I never certify that it is true. It says so. At the bottom. Small."
+              "I certify that a record is a record. I never certify that it is true. It says so. At the bottom. In light grey."
             ],
             [
               "self",
@@ -2490,9 +2559,6 @@
     },
     {
       "id": "heavy_goods",
-      "min": {
-        "garage": 2
-      },
       "act": 2,
       "title": "Heavy Goods",
       "giver": "garage",
@@ -2505,14 +2571,11 @@
       "rep": {
         "garage": 2
       },
-      "give": {
-        "rifle": 90
-      },
-      "summary": "To open houses that do not exist, one needs weight. Kessler wants a lorry, and the police want it back.",
+      "summary": "To open houses that are on no map, one needs weight. Kessler wants a lorry, and the police want it back.",
       "intro": [
         [
           "garage",
-          "The houses with the Atlas have good doors. I know a key. It weighs nine tonnes."
+          "Mira's father keeps his machines in houses that are on no map. Good doors. I know a key. It weighs nine tonnes."
         ],
         [
           "garage",
@@ -2522,12 +2585,12 @@
       "steps": [
         {
           "type": "steal",
+          "label": "Get the {car}",
           "car": [
             "truck",
             "van",
             "bus"
-          ],
-          "label": "Get the {car}"
+          ]
         },
         {
           "type": "deliver",
@@ -2542,6 +2605,10 @@
             [
               "scanner",
               "All units, heavy vehicle stolen. It should not be hard to spot."
+            ],
+            [
+              "mira",
+              "They follow the map, and you have the map. Lights, barriers, lamps. Take everything."
             ],
             [
               "garage",
@@ -2565,7 +2632,13 @@
           "garage",
           "Nine tonnes, Falk. You lost nine tonnes."
         ]
-      ]
+      ],
+      "give": {
+        "rifle": 90
+      },
+      "min": {
+        "garage": 2
+      }
     },
     {
       "id": "family_car",
@@ -2700,23 +2773,16 @@
     },
     {
       "id": "overtime",
-      "min": {
-        "nightshift": 2
-      },
       "act": 2,
       "title": "Overtime",
       "giver": "ilse",
       "needs": [
         "night_shift"
       ],
-      "optional": true,
       "reward": 1500,
       "rep": {
         "nightshift": 1,
         "couriers": -1
-      },
-      "give": {
-        "rifle": 60
       },
       "summary": "Only while Brandt considers Mika useful. A former colleague is about to testify; Brandt wants the car stopped. It pays well and Rosa hears about it.",
       "intro": [
@@ -2742,8 +2808,8 @@
         },
         {
           "type": "lose_heat",
-          "min": 2.2,
           "label": "Lose the honest half of the police",
+          "min": 2.2,
           "say": [
             [
               "ilse",
@@ -2767,7 +2833,14 @@
           "ilse",
           "Disappointing. I had already filled in the report."
         ]
-      ]
+      ],
+      "optional": true,
+      "give": {
+        "rifle": 60
+      },
+      "min": {
+        "nightshift": 2
+      }
     },
     {
       "id": "contour_lines",
@@ -2784,24 +2857,21 @@
       "rep": {
         "cartographers": -2
       },
-      "give": {
-        "grenade": 6,
-        "medkit": 1
-      },
-      "summary": "Two of the three parts of the Atlas, two guarded houses that are missing from every map. The third part is with Viktor.",
+      "summary": "The Atlas runs in three places. Two of them stand in houses that Viktor deleted so that nobody comes looking. One finds them by the gaps.",
       "intro": [
         [
           "mira",
-          "I found them. My father hides things where he has erased them. It is almost funny."
+          "The Atlas runs in three places. My father puts the machines where he has deleted the houses. It is almost funny."
         ],
         [
           "mira",
-          "First house: {at}. On every map it is a pond."
+          "Your scanner will not find them. That is how you find them. Look for the gap. The first one is {at}."
         ]
       ],
       "steps": [
         {
           "type": "take_out",
+          "label": "Take the first house",
           "near": [
             120,
             280
@@ -2811,25 +2881,26 @@
           "guns": [
             "pistol",
             "smg"
-          ],
-          "label": "Take the first house"
+          ]
         },
         {
-          "type": "go",
-          "label": "Pick up part one of the Atlas",
+          "type": "hack",
+          "label": "Copy part one of the Atlas",
+          "n": 2,
           "near": [
-            0,
-            25
+            4,
+            30
           ],
           "done": [
             [
               "self",
-              "Names, sums, dates. Brandt has her own page. Two, in fact."
+              "Streets, water, power. And Brandt has her own folder. Two, in fact."
             ]
           ]
         },
         {
           "type": "take_out",
+          "label": "Take the second house",
           "near": [
             140,
             300
@@ -2841,20 +2912,20 @@
             "shotgun",
             "rifle"
           ],
-          "label": "Take the second house",
           "say": [
             [
               "mira",
-              "Second house: {at}. Officially a tram stop."
+              "Second gap: {at}. Officially a tram stop."
             ]
           ]
         },
         {
-          "type": "go",
-          "label": "Pick up part two of the Atlas",
+          "type": "hack",
+          "label": "Copy part two of the Atlas",
+          "n": 3,
           "near": [
-            0,
-            25
+            4,
+            30
           ],
           "done": [
             [
@@ -2876,6 +2947,10 @@
           "They will move it if we wait. Please. Once more."
         ]
       ],
+      "give": {
+        "grenade": 6,
+        "medkit": 1
+      },
       "chain": "safe_house"
     },
     {
@@ -2892,14 +2967,11 @@
         "nightshift": -4,
         "couriers": 2
       },
-      "sets": [
-        "brandt_done"
-      ],
-      "summary": "Only after taking Brandt's deal. She has read that she is in the Atlas and cancels the friendship. Mika catches her car.",
+      "summary": "Only after taking Brandt's deal. She has read what the Atlas knows about her and cancels the friendship.",
       "intro": [
         [
           "ilse",
-          "You have two parts of a book with my name in it. We had an understanding."
+          "You have two parts of a map that knows more about me than my sister. We had an understanding."
         ],
         [
           "ilse",
@@ -2909,6 +2981,7 @@
       "steps": [
         {
           "type": "survive",
+          "label": "Survive Brandt's receipt",
           "secs": 50,
           "n": 6,
           "faction": "nightshift",
@@ -2916,8 +2989,7 @@
             "pistol",
             "smg",
             "shotgun"
-          ],
-          "label": "Survive Brandt's receipt"
+          ]
         },
         {
           "type": "chase",
@@ -2932,6 +3004,10 @@
             [
               "ilse",
               "Incompetence. All right. I am leaving, {at}. You will not find me on any map."
+            ],
+            [
+              "self",
+              "I have the map."
             ]
           ]
         }
@@ -2947,6 +3023,9 @@
           "ilse",
           "Consider the account still open."
         ]
+      ],
+      "sets": [
+        "brandt_done"
       ]
     },
     {
@@ -2963,14 +3042,11 @@
         "nightshift": -4,
         "couriers": 2
       },
-      "sets": [
-        "brandt_done"
-      ],
-      "summary": "Only after refusing Brandt. Her pages of the Atlas go to the one honest prosecutor, across a city full of her colleagues.",
+      "summary": "Only after refusing Brandt. Her folder goes to the one honest prosecutor, across a city full of her colleagues.",
       "intro": [
         [
           "dispatch",
-          "Brandt's pages. There is one prosecutor who does not take money. I checked. Twice."
+          "Brandt's folder. There is one prosecutor who does not take money. I checked. Twice."
         ],
         [
           "dispatch",
@@ -2980,7 +3056,7 @@
       "steps": [
         {
           "type": "go",
-          "label": "Bring Brandt's pages to the prosecutor",
+          "label": "Bring Brandt's folder to the prosecutor",
           "near": [
             250,
             480
@@ -2992,13 +3068,17 @@
             [
               "ilse",
               "All units. Orange jacket. I want the bag, the courier is optional."
+            ],
+            [
+              "mira",
+              "Delete the street behind you. They believe the map more than their eyes."
             ]
           ]
         },
         {
           "type": "lose_heat",
-          "min": 2.0,
           "label": "Disappear",
+          "min": 2.0,
           "say": [
             [
               "dispatch",
@@ -3018,6 +3098,9 @@
           "dispatch",
           "I have copies. Of course I have copies. Again."
         ]
+      ],
+      "sets": [
+        "brandt_done"
       ]
     },
     {
@@ -3040,22 +3123,31 @@
         ],
         [
           "mira",
-          "I am {at}, behind the bins. Please bring something with doors."
+          "I am {at}, among people. That is the safest. Please bring something with doors."
         ]
       ],
       "steps": [
         {
-          "type": "meet",
-          "label": "Get to Mira",
+          "type": "scan",
+          "label": "Find Mira in the crowd",
           "with": "mira",
           "near": [
             90,
             240
           ],
+          "n": 6,
+          "job": "Not in the system",
+          "detail": "Looks as if they were waiting for a tram"
+        },
+        {
+          "type": "meet",
+          "label": "Talk to Mira",
+          "with": "mira",
+          "here": true,
           "scene": [
             [
               "mira",
-              "You came. People usually send a map."
+              "You found me among six people. The Atlas needed four days."
             ],
             [
               "self",
@@ -3063,7 +3155,7 @@
             ],
             [
               "mira",
-              "Sheet 22. I erased a house there. Nobody has looked for it since. Nobody can."
+              "To a house that I deleted myself. Nobody has found it since. Not even the post."
             ]
           ]
         },
@@ -3111,12 +3203,16 @@
         [
           "mira",
           "There is a door frame here. Somebody has measured a child on it. I am leaving it as it is."
+        ],
+        [
+          "mira",
+          "You have the eraser now. In survey view, the map key: the street is gone from the police map. It will ask whether you are sure. Please think about it. I did not."
         ]
       ],
       "gripe": [
         [
           "mira",
-          "I am all right. I am back behind the bins. We know each other now, the bins and I."
+          "I am all right. I am back at the stop. We know each other by now, the stop and I."
         ]
       ]
     },
@@ -3193,7 +3289,7 @@
             ],
             [
               "pfeil",
-              "Two hundred and twelve. That is how many evictions I signed. I counted, in the wardrobe."
+              "Two hundred and twelve. That is how many I certified as 'no longer resident'. I counted, in the wardrobe."
             ],
             [
               "self",
@@ -3255,7 +3351,7 @@
       "rep": {
         "couriers": 1
       },
-      "summary": "The last part of the Atlas is in the registry's archive. Nobody gets in there alone, so Mika collects what is owed.",
+      "summary": "The last part of the Atlas runs in the old archive. Nobody gets in there alone, so Mika collects what is owed.",
       "intro": [
         [
           "dispatch",
@@ -3370,182 +3466,7 @@
       "chain": "true_north"
     },
     {
-      "id": "true_north",
-      "act": 3,
-      "title": "True North",
-      "giver": "mira",
-      "needs": [
-        "favours"
-      ],
-      "reward": 3000,
-      "rep": {
-        "cartographers": -5
-      },
-      "summary": "Viktor Aurel leaves the city with the last part. Everyone Mika has helped owes a favour. At the end somebody has to decide what happens to the Atlas.",
-      "intro": [
-        [
-          "mira",
-          "He is packing. He is at the registry's old archive, {at}. With everyone he has left."
-        ],
-        [
-          "dispatch",
-          "Whatever you take from there, Falk, bring yourself."
-        ]
-      ],
-      "steps": [
-        {
-          "type": "take_out",
-          "near": [
-            160,
-            340
-          ],
-          "n": 7,
-          "faction": "cartographers",
-          "guns": [
-            "smg",
-            "rifle",
-            "shotgun"
-          ],
-          "label": "Storm the archive",
-          "say": [
-            [
-              "viktor",
-              "Mika Falk. You are not on my list. How untidy."
-            ]
-          ]
-        },
-        {
-          "type": "chase",
-          "label": "Stop Viktor's car",
-          "near": [
-            70,
-            170
-          ],
-          "hp": 170,
-          "color_car": "c9b48a",
-          "say": [
-            [
-              "viktor",
-              "I only corrected errors. The city was full of them. People, mostly."
-            ],
-            [
-              "runner",
-              "He passed me {at}. Beige car. The Ring blocks the bridges. He is yours."
-            ]
-          ]
-        },
-        {
-          "type": "go",
-          "label": "Pick up the last part of the Atlas",
-          "near": [
-            0,
-            40
-          ],
-          "done": [
-            [
-              "self",
-              "Complete. Every house, every name. Mine too, on page 212. Somebody spelled it right."
-            ]
-          ]
-        },
-        {
-          "type": "choice",
-          "text": "The Atlas is complete",
-          "options": [
-            {
-              "text": "Publish it",
-              "sets": [
-                "ending_published"
-              ],
-              "rep": {
-                "couriers": 3,
-                "garage": -1
-              },
-              "say": [
-                [
-                  "mira",
-                  "Then everyone gets their street back. And everyone reads my name. Good."
-                ]
-              ],
-              "steps": [
-                {
-                  "type": "go",
-                  "label": "Bring the Atlas to Rosa's printer",
-                  "near": [
-                    150,
-                    320
-                  ],
-                  "color": "drop",
-                  "heat": 2.2
-                }
-              ],
-              "outro": [
-                [
-                  "dispatch",
-                  "Forty thousand copies. Our couriers put one in every letter box. Even the ones that are not on the map."
-                ],
-                [
-                  "dispatch",
-                  "My street is back. They spelled it wrong. I am leaving it."
-                ]
-              ]
-            },
-            {
-              "text": "Keep it",
-              "sets": [
-                "ending_kept"
-              ],
-              "rep": {
-                "couriers": -3,
-                "garage": 2,
-                "ring": 1
-              },
-              "bonus": 7000,
-              "say": [
-                [
-                  "mira",
-                  "I see. Then there is a new Surveyor."
-                ]
-              ],
-              "steps": [
-                {
-                  "type": "go",
-                  "label": "Hide the Atlas",
-                  "near": [
-                    150,
-                    320
-                  ],
-                  "color": "drop",
-                  "heat": 2.2
-                }
-              ],
-              "outro": [
-                [
-                  "garage",
-                  "Whoever owns the map owns the city. I say 'you' to you from now on. Formally."
-                ],
-                [
-                  "self",
-                  "Page one. The booth is not marked. Better draw it in."
-                ]
-              ]
-            }
-          ]
-        }
-      ],
-      "gripe": [
-        [
-          "mira",
-          "He has not left yet. He is still correcting the inventory. There is time."
-        ]
-      ],
-      "chain": "page_212"
-    },
-    {
       "id": "the_long_lap",
-      "min": {
-        "ring": 4
-      },
       "act": 3,
       "title": "The Long Lap",
       "giver": "runner",
@@ -3553,13 +3474,9 @@
         "ringleader",
         "legend"
       ],
-      "optional": true,
       "reward": 1500,
       "rep": {
         "ring": 3
-      },
-      "give": {
-        "rocket": 4
       },
       "summary": "Optional. Dex's race through the whole city, with police. Whoever wins gets the Ring's good will and what lies in Dex's boot.",
       "intro": [
@@ -3575,8 +3492,8 @@
       "steps": [
         {
           "type": "go",
-          "road": true,
           "label": "Light 1 of 6",
+          "road": true,
           "near": [
             110,
             220
@@ -3588,8 +3505,8 @@
         },
         {
           "type": "go",
-          "road": true,
           "label": "Light 2 of 6",
+          "road": true,
           "near": [
             150,
             300
@@ -3602,8 +3519,8 @@
         },
         {
           "type": "go",
-          "road": true,
           "label": "Light 3 of 6",
+          "road": true,
           "near": [
             150,
             300
@@ -3615,8 +3532,8 @@
         },
         {
           "type": "go",
-          "road": true,
           "label": "Light 4 of 6",
+          "road": true,
           "near": [
             150,
             300
@@ -3634,8 +3551,8 @@
         },
         {
           "type": "go",
-          "road": true,
           "label": "Light 5 of 6",
+          "road": true,
           "near": [
             150,
             300
@@ -3647,8 +3564,8 @@
         },
         {
           "type": "go",
-          "road": true,
           "label": "Light 6 of 6",
+          "road": true,
           "near": [
             150,
             300
@@ -3674,29 +3591,28 @@
           "runner",
           "Next year. Or in ten minutes, I have nothing on."
         ]
-      ]
+      ],
+      "optional": true,
+      "give": {
+        "rocket": 4
+      },
+      "min": {
+        "ring": 4
+      }
     },
     {
       "id": "night_mail",
-      "min": {
-        "couriers": 6
-      },
       "act": 3,
       "title": "Night Mail",
       "giver": "dispatch",
       "needs": [
         "house_call"
       ],
-      "optional": true,
       "reward": 1200,
       "rep": {
         "couriers": 1
       },
-      "give": {
-        "vest": 1,
-        "smg": 120
-      },
-      "summary": "Only for someone Rosa trusts without reservation. Three letters to people the Cartographers have erased, telling them that they still exist.",
+      "summary": "Only for someone Rosa trusts without reservation. Three letters, on paper, to people whom the Atlas has deleted.",
       "intro": [
         [
           "dispatch",
@@ -3704,7 +3620,7 @@
         ],
         [
           "dispatch",
-          "Three letters. Three people who are not on the map any more. The first is {at}."
+          "Three letters, on paper. Three people without an address. Their telephones say they are dead. The first is {at}."
         ]
       ],
       "steps": [
@@ -3717,7 +3633,8 @@
           ],
           "pace": 5,
           "extra": 50,
-          "color": "drop"
+          "color": "drop",
+          "r": 4
         },
         {
           "type": "go",
@@ -3729,6 +3646,7 @@
           "pace": 5,
           "extra": 40,
           "color": "drop",
+          "r": 4,
           "say": [
             [
               "dispatch",
@@ -3754,14 +3672,14 @@
         },
         {
           "type": "take_out",
+          "label": "Clear the doorstep",
           "here": true,
           "n": 4,
           "faction": "cartographers",
           "guns": [
             "pistol",
             "smg"
-          ],
-          "label": "Clear the doorstep"
+          ]
         }
       ],
       "outro": [
@@ -3775,26 +3693,27 @@
           "dispatch",
           "Letters are patient. I am slightly less so."
         ]
-      ]
+      ],
+      "optional": true,
+      "give": {
+        "vest": 1,
+        "smg": 120
+      },
+      "min": {
+        "couriers": 6
+      }
     },
     {
       "id": "family_discount",
-      "min": {
-        "garage": 5
-      },
       "act": 3,
       "title": "Family Discount",
       "giver": "garage",
       "needs": [
         "heavy_goods"
       ],
-      "optional": true,
       "reward": 1600,
       "rep": {
         "garage": 1
-      },
-      "give": {
-        "flame": 260
       },
       "summary": "Only for Kessler's best people. The one car Kessler ever regretted selling is back in the city.",
       "intro": [
@@ -3839,7 +3758,7 @@
       "outro": [
         [
           "garage",
-          "I will paint 'and Daughters' on the door again. Under it your name, small."
+          "It has no chip, no aerial, nothing. No map knows where it is. That is why I sleep now."
         ],
         [
           "garage",
@@ -3851,36 +3770,33 @@
           "garage",
           "I lost it twice now. Leave me alone for a minute."
         ]
-      ]
+      ],
+      "optional": true,
+      "give": {
+        "flame": 260
+      },
+      "min": {
+        "garage": 5
+      }
     },
     {
       "id": "correction",
-      "max": {
-        "cartographers": -5
-      },
       "act": 3,
       "title": "Correction",
       "giver": "viktor",
       "needs": [
         "house_call"
       ],
-      "unless": [
-        "true_north"
-      ],
-      "optional": true,
       "reward": 1100,
       "rep": {
         "cartographers": -1,
         "couriers": 1
       },
-      "give": {
-        "grenade": 4
-      },
       "summary": "Only once the Cartographers hate Mika enough. Viktor calls in person: the map has an error, and it is standing in a phone booth.",
       "intro": [
         [
           "viktor",
-          "Good day. I am looking at a plan of the city. There is a mistake on it. It is wearing orange."
+          "Good day. I am looking at the city. There is a mistake on it. It is wearing orange."
         ],
         [
           "viktor",
@@ -3890,6 +3806,7 @@
       "steps": [
         {
           "type": "survive",
+          "label": "Refuse to be corrected",
           "secs": 60,
           "n": 7,
           "faction": "cartographers",
@@ -3897,8 +3814,7 @@
             "pistol",
             "smg",
             "rifle"
-          ],
-          "label": "Refuse to be corrected"
+          ]
         }
       ],
       "outro": [
@@ -3916,12 +3832,221 @@
           "viktor",
           "A small smudge remains. We will try again with a better eraser."
         ]
+      ],
+      "optional": true,
+      "give": {
+        "grenade": 4
+      },
+      "max": {
+        "cartographers": -5
+      },
+      "unless": [
+        "true_north"
       ]
+    },
+    {
+      "id": "true_north",
+      "act": 3,
+      "title": "True North",
+      "giver": "mira",
+      "needs": [
+        "favours"
+      ],
+      "reward": 3000,
+      "rep": {
+        "cartographers": -5
+      },
+      "summary": "The archive, the last part, the last layer. Everybody in the city has a number for what they will probably do wrong. Mika's is zero.",
+      "intro": [
+        [
+          "mira",
+          "He is packing. He is in the archive, {at}. With everyone he has left."
+        ],
+        [
+          "dispatch",
+          "Whatever you take from there, Falk, bring yourself."
+        ]
+      ],
+      "steps": [
+        {
+          "type": "take_out",
+          "label": "Storm the archive",
+          "near": [
+            160,
+            340
+          ],
+          "n": 7,
+          "faction": "cartographers",
+          "guns": [
+            "smg",
+            "rifle",
+            "shotgun"
+          ],
+          "say": [
+            [
+              "viktor",
+              "Mika Falk. You are not on my list. How untidy."
+            ]
+          ]
+        },
+        {
+          "type": "chase",
+          "label": "Stop Viktor's car",
+          "near": [
+            70,
+            170
+          ],
+          "hp": 170,
+          "color_car": "c9b48a",
+          "say": [
+            [
+              "viktor",
+              "I only corrected errors. The city was full of them. People, mostly."
+            ],
+            [
+              "runner",
+              "He passed me {at}. Beige car. The Ring blocks the bridges. He is yours."
+            ]
+          ]
+        },
+        {
+          "type": "meet",
+          "label": "Open the last layer",
+          "with": "viktor",
+          "also": [
+            "mira"
+          ],
+          "near": [
+            0,
+            40
+          ],
+          "scene": [
+            [
+              "viktor",
+              "I only drew it. It was meant for potholes."
+            ],
+            [
+              "self",
+              "Every person has a number. What is that?"
+            ],
+            [
+              "mira",
+              "What you will probably do wrong. They call it the felony layer. Whoever is over eighty gets no loan, no flat and no ambulance under twenty minutes."
+            ],
+            [
+              "mira",
+              "And then they do it. And the Atlas was right."
+            ],
+            [
+              "self",
+              "Rosa: 61. Kessler: 88. Dex: 79, he will be insulted. Mika Falk ... zero."
+            ],
+            [
+              "mira",
+              "Yes. I wanted to ask you about that."
+            ]
+          ]
+        },
+        {
+          "type": "choice",
+          "text": "The Atlas is complete",
+          "options": [
+            {
+              "text": "Publish it",
+              "say": [
+                [
+                  "mira",
+                  "Then at six in the morning every telephone shows its owner their own number. And who wrote the program. Good."
+                ]
+              ],
+              "steps": [
+                {
+                  "type": "go",
+                  "label": "Bring the Atlas to Yasmin's transmitter",
+                  "near": [
+                    150,
+                    320
+                  ],
+                  "color": "drop",
+                  "heat": 2.2,
+                  "r": 4
+                }
+              ],
+              "outro": [
+                [
+                  "dispatch",
+                  "The whole street is standing outside in pyjamas, comparing numbers. Mine is higher than the priest's."
+                ],
+                [
+                  "dispatch",
+                  "My street is back. They spelled it wrong. I am leaving it."
+                ]
+              ],
+              "sets": [
+                "ending_published"
+              ],
+              "rep": {
+                "couriers": 3,
+                "garage": -1
+              }
+            },
+            {
+              "text": "Keep it",
+              "say": [
+                [
+                  "mira",
+                  "I see. Then there is a new Surveyor."
+                ]
+              ],
+              "steps": [
+                {
+                  "type": "go",
+                  "label": "Hide the Atlas",
+                  "near": [
+                    150,
+                    320
+                  ],
+                  "color": "drop",
+                  "heat": 2.2,
+                  "r": 4
+                }
+              ],
+              "outro": [
+                [
+                  "garage",
+                  "Whoever owns the map owns the city. I say 'you' to you from now on. Formally."
+                ],
+                [
+                  "self",
+                  "A whole city in one jacket pocket. It is warm."
+                ]
+              ],
+              "sets": [
+                "ending_kept"
+              ],
+              "rep": {
+                "couriers": -3,
+                "garage": 2,
+                "ring": 1
+              },
+              "bonus": 7000
+            }
+          ]
+        }
+      ],
+      "outro": [],
+      "gripe": [
+        [
+          "mira",
+          "He has not left yet. He is still correcting the inventory. There is time."
+        ]
+      ],
+      "chain": "page_212"
     },
     {
       "id": "page_212",
       "act": 4,
-      "title": "Page 212",
+      "title": "Two Hundred and Twelve",
       "giver": "edda",
       "needs": [
         "true_north"
@@ -3930,15 +4055,15 @@
       "rep": {
         "couriers": -2
       },
-      "summary": "The Atlas is complete, and Mika is in it. Not as a victim. Page 212 lists every eviction notice served in person, and who served it.",
+      "summary": "Why is Mika's number zero? Because every other number was calibrated against it. Eleven years of deliveries taught the system who opens the door, who lives alone and who will not complain.",
       "intro": [
         [
           "edda",
-          "Is that Mika Falk? The one from the parcels? Edda Novak. You were at my door once. You were very polite."
+          "Is that Mika Falk? The one from the parcels? Edda Novak. You were at my door every Thursday. You were very polite."
         ],
         [
           "edda",
-          "I read your name today. I would like to show you something. I am {at}. It is not far. It used to be."
+          "I have a question about your little machine. I am {at}. It is not far. It used to be."
         ]
       ],
       "steps": [
@@ -3953,31 +4078,39 @@
           "scene": [
             [
               "edda",
-              "There you are. You have not changed. You signed here, look. 'Served in person. M. Falk.'"
+              "There you are. You have not changed. You always asked: 'Are you in tomorrow as well?'"
             ],
             [
               "self",
-              "I deliver tubes. And envelopes. I never opened one."
+              "So that I do not ring for nothing."
             ],
             [
               "edda",
-              "No. You said: 'Have a nice day.' I had fourteen days, as it turned out."
+              "That is nice. And then you beeped."
             ],
             [
               "edda",
-              "Forty-one years I lived there. They need somebody to hand it over, you know. By hand. Otherwise it does not count."
+              "They told me at the office. The machine knows who is in when, who lives alone and who will not complain. I asked how a machine knows that. From deliveries, they said."
             ],
             [
               "self",
-              "Two hundred and twelve."
+              "I only scanned parcels."
             ],
             [
               "edda",
-              "I beg your pardon?"
+              "Eleven years. They need somebody whom people open the door to, you know. Nobody opens to a machine."
+            ],
+            [
+              "edda",
+              "I died in March, by the way. My pension stopped. Do I look all right?"
             ],
             [
               "self",
-              "That is how often I had a nice day."
+              "How many are there? People I beeped at, and who are gone."
+            ],
+            [
+              "self",
+              "The scanner knows. It has always known. Two hundred and twelve."
             ]
           ]
         },
@@ -3992,13 +4125,13 @@
           "say": [
             [
               "self",
-              "Rosa keeps every slip. Every one. Since 1998."
+              "Rosa handed out the scanners. One for everybody. For free."
             ]
           ],
           "done": [
             [
               "self",
-              "Rosa. The notary's envelopes. Eleven years. What was in them?"
+              "Who paid for the scanners, Rosa?"
             ],
             [
               "dispatch",
@@ -4006,7 +4139,7 @@
             ],
             [
               "dispatch",
-              "The rent, Falk. Ours. They paid on time, and I stopped asking. In that order."
+              "Datum. They also paid the rent. On time. And I stopped asking. In that order."
             ],
             [
               "self",
@@ -4120,15 +4253,15 @@
           "scene": [
             [
               "thal",
-              "Mika Falk. I am a great admirer. Two hundred and twelve deliveries and not one complaint."
+              "Mika Falk. I am a great admirer. Your number is zero. No complaint, no question, not one wrong address. We calibrated everybody else against you."
             ],
             [
               "self",
-              "That number was not in the newspaper."
+              "That was not in the newspaper."
             ],
             [
               "thal",
-              "I read a great deal. Helene Thal. I am running for mayor. 'A city without mistakes.'"
+              "Helene Thal. Datum. We make the map. I am running for mayor. 'A city without mistakes.'"
             ],
             [
               "runner",
@@ -4144,7 +4277,15 @@
       "outro": [
         [
           "self",
-          "Her car has a small logo. A bolt with a line under it. I have seen that on a demolition order."
+          "That white car has more sensors than my scanner. It is not a race car. It is a pupil."
+        ],
+        [
+          "self",
+          "And for the record, Mrs. Thal: no."
+        ],
+        [
+          "thal",
+          "Noted."
         ],
         [
           "runner",
@@ -4156,123 +4297,30 @@
           "runner",
           "In front of the sponsor. In front of the FRUIT."
         ]
-      ]
+      ],
+      "chain": "deleted"
     },
     {
-      "id": "visiting_hours",
+      "id": "deleted",
       "act": 4,
-      "title": "Visiting Hours",
-      "giver": "viktor",
-      "needs": [
-        "page_212"
-      ],
-      "reward": 1600,
-      "rep": {
-        "cartographers": -1
-      },
-      "summary": "Viktor Aurel calls from the prison hospital. The Atlas has no page zero. He knows where it is and is bored enough to say so.",
-      "intro": [
-        [
-          "viktor",
-          "Mika Falk. I have eight minutes and a nurse. You will have noticed that the Atlas begins on page one."
-        ],
-        [
-          "viktor",
-          "No atlas begins on page one. Page zero is the index: who ordered it. It is {at}. My successors do not know what they have."
-        ]
-      ],
-      "steps": [
-        {
-          "type": "fetch",
-          "label": "Get page zero",
-          "near": [
-            120,
-            320
-          ],
-          "guards": 4,
-          "faction": "cartographers",
-          "guns": [
-            "pistol",
-            "smg"
-          ],
-          "done": [
-            [
-              "self",
-              "One line. 'By order of: Datum Holding. H. T.' H. T. has fruit in the lounge."
-            ]
-          ]
-        },
-        {
-          "type": "hand_in",
-          "label": "Visit Viktor in the hospital",
-          "place": "clinic",
-          "near": [
-            0,
-            5000
-          ],
-          "say": [
-            [
-              "viktor",
-              "Visiting hours end shortly. Bring nothing. They would only measure it."
-            ]
-          ],
-          "done": [
-            [
-              "viktor",
-              "I drew what was ordered. You delivered what was drawn. We were both very good at our work."
-            ],
-            [
-              "self",
-              "I am nothing like you."
-            ],
-            [
-              "viktor",
-              "No. You were on time."
-            ]
-          ]
-        }
-      ],
-      "outro": [
-        [
-          "viktor",
-          "One more thing. Every map has a point from which it is measured. The zero point. Somebody moved ours. Forty centimetres, in 1998."
-        ],
-        [
-          "viktor",
-          "Ask the man who found out. He lives below. Tell him that I was sorry for a while."
-        ]
-      ],
-      "gripe": [
-        [
-          "viktor",
-          "The nurse says my time is up. Mine, not yours. Call again."
-        ]
-      ],
-      "sets": [
-        "page_zero"
-      ]
-    },
-    {
-      "id": "right_of_objection",
-      "act": 4,
-      "title": "Right of Objection",
+      "title": "Deleted",
       "giver": "krall",
       "needs": [
-        "page_212"
+        "sponsor"
       ],
       "reward": 1400,
       "rep": {
         "cartographers": -1
       },
-      "summary": "Mr. Krall has a new employer. He informs Mika in writing that they will be removed. There is a deadline.",
+      "summary": "Mika said no in public and is tidied away. Doors do not open, the scanner goes dark. For the rest of the act there are only street signs and people.",
       "intro": [
         [
           "krall",
-          "Good day. Krall. We had the matter with the bicycle. I am writing to you today by telephone."
+          "Good day. Krall, on a public telephone. I have to inform you that you do not exist."
         ],
         [
           "krall",
-          "You are to be removed. You have the right to object within fourteen minutes. The form is {at}."
+          "You have the right to object within fourteen minutes. The form requires an account. You have none. There is a paper copy {at}."
         ]
       ],
       "steps": [
@@ -4284,10 +4332,16 @@
             230
           ],
           "r": 4,
+          "say": [
+            [
+              "self",
+              "The scanner is dark. A cash register just said: 'Customer not found.'"
+            ]
+          ],
           "done": [
             [
               "self",
-              "There really is a form. In triplicate. Field nine: 'Reason for continued existence.'"
+              "It really exists. In triplicate. Field nine: 'Reason for continued existence.'"
             ]
           ]
         },
@@ -4337,7 +4391,11 @@
         ],
         [
           "self",
-          "Who writes under a death threat 'Kind regards'?"
+          "The big screen greets everybody by name. When I walk past, it shows the weather."
+        ],
+        [
+          "self",
+          "But the cameras look straight through me. That may be worth something."
         ]
       ],
       "gripe": [
@@ -4349,6 +4407,100 @@
       "give": {
         "smg": 120
       }
+    },
+    {
+      "id": "visiting_hours",
+      "act": 4,
+      "title": "Visiting Hours",
+      "giver": "viktor",
+      "needs": [
+        "deleted"
+      ],
+      "reward": 1600,
+      "rep": {
+        "cartographers": -1
+      },
+      "summary": "Viktor Aurel calls from the prison hospital. The Atlas has a layer zero: who ordered it. He is bored enough to say where.",
+      "intro": [
+        [
+          "viktor",
+          "Mika Falk. I have eight minutes and a nurse. You will have noticed that the Atlas begins with layer one."
+        ],
+        [
+          "viktor",
+          "Nothing begins at one. Layer zero says who ordered it. I printed it once, for my own safety. It is {at}."
+        ]
+      ],
+      "steps": [
+        {
+          "type": "fetch",
+          "label": "Get layer zero",
+          "near": [
+            120,
+            320
+          ],
+          "guards": 4,
+          "faction": "cartographers",
+          "guns": [
+            "pistol",
+            "smg"
+          ],
+          "done": [
+            [
+              "self",
+              "One line. 'By order of: Datum Holding. H. T.' H. T. has fruit in the lounge."
+            ]
+          ]
+        },
+        {
+          "type": "hand_in",
+          "label": "Visit Viktor in the hospital",
+          "place": "clinic",
+          "near": [
+            0,
+            5000
+          ],
+          "say": [
+            [
+              "viktor",
+              "Visiting hours end shortly. Bring nothing. They would only measure it."
+            ]
+          ],
+          "done": [
+            [
+              "viktor",
+              "I drew what was ordered. You scanned what was drawn. We were both very good at our work."
+            ],
+            [
+              "self",
+              "I am nothing like you."
+            ],
+            [
+              "viktor",
+              "No. You were on time."
+            ]
+          ]
+        }
+      ],
+      "outro": [
+        [
+          "viktor",
+          "One more thing. Every map has a point from which it is measured. The zero point. Somebody moved ours. Forty centimetres, in 1998."
+        ],
+        [
+          "viktor",
+          "Ask the man who found out. He lives below. Tell him that I was sorry for a while."
+        ]
+      ],
+      "gripe": [
+        [
+          "viktor",
+          "The nurse says my time is up. Mine, not yours. Call again."
+        ]
+      ],
+      "sets": [
+        "page_zero"
+      ]
     },
     {
       "id": "below_zero",
@@ -4370,7 +4522,7 @@
         ],
         [
           "mira",
-          "He comes up at night to check the church clock. {at}. Be careful. He has a hammer and no reason to trust us."
+          "He comes up at night to check the church clock. {at}. No scanner will show him. He has a hammer and no reason to trust us."
         ]
       ],
       "steps": [
@@ -4382,6 +4534,7 @@
             110,
             280
           ],
+          "blind": true,
           "scene": [
             [
               "emil",
@@ -4401,7 +4554,7 @@
             ],
             [
               "emil",
-              "Move the zero, and every fence in this city stands on somebody else's land. Whoever knows it can sue anyone. Or buy anyone."
+              "Move the zero, and every fence in this city stands on somebody else's land. Then the machine can prove anybody wrong. It only has to choose."
             ],
             [
               "emil",
@@ -4471,7 +4624,7 @@
       "intro": [
         [
           "emil",
-          "Three points make a truth. Two make a line, one makes an opinion. Go to the first, {at}, and stand still."
+          "Three points make a truth. Two make a line, one makes an opinion. No arrows, no little machine. The first is {at}. Read the street signs."
         ]
       ],
       "steps": [
@@ -4482,6 +4635,7 @@
             120,
             300
           ],
+          "blind": true,
           "r": 4,
           "done": [
             [
@@ -4497,6 +4651,7 @@
             160,
             360
           ],
+          "blind": true,
           "r": 4,
           "say": [
             [
@@ -4524,6 +4679,7 @@
             160,
             360
           ],
+          "blind": true,
           "r": 4,
           "say": [
             [
@@ -4585,11 +4741,11 @@
       "rep": {
         "couriers": 1
       },
-      "summary": "Only if the Atlas was published. Forty thousand people have read it, page 212 included. Yasmin offers Mika a microphone.",
+      "summary": "Only if the Atlas was published. Everybody has read their own number, and who the zero is. Yasmin offers Mika a microphone.",
       "intro": [
         [
           "yasmin",
-          "Forty thousand copies, and everyone opens it at page 212. You are famous. It is not the good kind."
+          "Everybody in this city has a number, and everybody knows who is the zero. You are famous. It is not the good kind."
         ],
         [
           "yasmin",
@@ -4608,7 +4764,7 @@
           "done": [
             [
               "self",
-              "'Served in person.' They want to know whether I slept well. Fair question."
+              "'Are you in tomorrow as well?' They want to know whether I slept well. Fair question."
             ]
           ]
         },
@@ -4635,7 +4791,7 @@
             ],
             [
               "self",
-              "My name is Mika Falk. I served two hundred and twelve letters. I never asked. I am asking now."
+              "My name is Mika Falk. I rang two hundred and twelve doors. I never asked. I am asking now."
             ]
           ]
         },
@@ -4690,7 +4846,7 @@
       "intro": [
         [
           "thal",
-          "Mika. May I say Mika? I hear you have a book. I collect books."
+          "Mika. May I say Mika? I hear you have a copy of my map. I am attached to it."
         ],
         [
           "thal",
@@ -4716,7 +4872,7 @@
             ],
             [
               "self",
-              "You ordered it. Page zero has your initials."
+              "You ordered it. Your initials are on layer zero."
             ],
             [
               "thal",
@@ -4787,7 +4943,7 @@
       "intro": [
         [
           "bo",
-          "I have seen the new plan. Sixteen houses. They call it a 'gap'. There are people in the gap, Falk."
+          "I have seen what the Atlas wants next. Sixteen houses. It calls them a 'gap'. There are people in the gap, Falk."
         ],
         [
           "bo",
@@ -4903,7 +5059,7 @@
         ],
         [
           "yasmin",
-          "It has just left {at}. Follow it. I want a picture, and I want it sharp."
+          "It has just left {at}. Follow it. I want a picture. On film. Digital ones of her always come out empty."
         ]
       ],
       "steps": [
@@ -4972,6 +5128,10 @@
       ],
       "outro": [
         [
+          "mira",
+          "I have built you a new scanner. It is not on the Atlas. Neither are you. Everything works again, and nobody sees who it is."
+        ],
+        [
           "yasmin",
           "Go home, Falk. Do you have one? I forgot to ask."
         ]
@@ -5000,7 +5160,7 @@
       "intro": [
         [
           "edda",
-          "I do not want to be a bother. They kept my wardrobe. My husband built it. It is not even a good wardrobe."
+          "I do not want to be a bother. I am dead, so they have collected my wardrobe. My husband built it. It is not even a good wardrobe."
         ],
         [
           "edda",
@@ -5256,7 +5416,7 @@
         ],
         [
           "harms",
-          "My files are {at} and will be shredded at six. I may not touch them. You are not me."
+          "The Atlas has reclassified my files as 'waste, urgent'. They are {at} and will be shredded at six. I may not touch them. You are nobody."
         ]
       ],
       "steps": [
@@ -5352,15 +5512,15 @@
       "rep": {
         "ring": 2
       },
-      "summary": "Dex has looked into the boot of the sponsor's car. For once Dex is not joking.",
+      "summary": "The sponsor's car taught the patrol cars to drive like Dex. Now they do. No ambulance finds the street, so Mika drives to the hospital.",
       "intro": [
         [
           "runner",
-          "I looked into the boot. Of the white car. It is full of addresses, Falk. I have been driving them around for a month."
+          "I looked into the boot. Of the white car. There is a computer in it, Falk. It learns how I drive. For the patrol cars."
         ],
         [
           "runner",
-          "Kessler's is on it. Rosa's. My mother's. I am getting out of here, {at}. Come. They noticed."
+          "They drive like me now. All of them. I am getting away from ME, {at}. Come."
         ]
       ],
       "steps": [
@@ -5412,6 +5572,12 @@
           ],
           "pace": 9,
           "extra": 60,
+          "say": [
+            [
+              "ama",
+              "The ambulance says that the street does not exist. Drive, Falk. DRIVE."
+            ]
+          ],
           "talk": [
             [
               "runner",
@@ -5738,7 +5904,7 @@
         ],
         [
           "dispatch",
-          "I found the slips. Two hundred and twelve names, and where they live now. The first envelope is {at}. This time I know what is in it."
+          "I found the slips. Two hundred and twelve names, and where they really live now. The first envelope is {at}. This time I know what is in it."
         ]
       ],
       "steps": [
@@ -5753,7 +5919,7 @@
           "done": [
             [
               "self",
-              "Money. Eleven years of the notary's money, in small notes. She never spent it."
+              "Money. Eleven years of Datum's rent, in small notes. She never spent it."
             ]
           ]
         },
@@ -5950,10 +6116,9 @@
           ]
         },
         {
-          "type": "smash",
+          "type": "hack",
           "label": "Put the lights out",
-          "what": "machines",
-          "n": 3,
+          "n": 4,
           "near": [
             80,
             240
@@ -5967,7 +6132,7 @@
           "say": [
             [
               "bo",
-              "The transformers are {at}. When it hums, hit it. When it stops humming, stop."
+              "The switch boxes are {at}. Mira says: do not blow them up, ask them. I find that strange, but fair."
             ]
           ]
         }
@@ -6001,7 +6166,7 @@
         "cartographers": -3,
         "couriers": 1
       },
-      "summary": "The cellar of Datum Holding. In a glass case lies a brass bolt the size of a fist. The whole city is measured from it, wrongly.",
+      "summary": "The cellar of the Datum tower. In a glass case lies a brass bolt the size of a fist. It is the one point of the Atlas that nobody can edit remotely.",
       "intro": [
         [
           "emil",
@@ -6044,13 +6209,34 @@
           ]
         },
         {
+          "type": "hack",
+          "label": "Open the entrance",
+          "n": 2,
+          "near": [
+            50,
+            140
+          ],
+          "guards": 3,
+          "faction": "cartographers",
+          "guns": [
+            "smg",
+            "rifle"
+          ],
+          "say": [
+            [
+              "mira",
+              "You do not exist, so the building does not mind you. The three men in front of it do."
+            ]
+          ]
+        },
+        {
           "type": "take_out",
           "label": "Clear the entrance",
           "near": [
-            60,
-            160
+            10,
+            60
           ],
-          "n": 6,
+          "n": 4,
           "faction": "cartographers",
           "guns": [
             "smg",
@@ -6231,7 +6417,7 @@
       "giver": "pfeil",
       "needs": [
         "chain_of_evidence",
-        "right_of_objection"
+        "deleted"
       ],
       "reward": 1200,
       "rep": {
@@ -6333,11 +6519,11 @@
       "rep": {
         "couriers": 1
       },
-      "summary": "Three days to the election. Thal buys up every copy of Yasmin's paper before it reaches the kiosks. So it has to reach them faster.",
+      "summary": "Three days to the election. Every telephone shows Thal's version. So the photograph goes out on paper, and somebody has to deliver it. Mika can do that.",
       "intro": [
         [
           "yasmin",
-          "The photo is printed. Twenty thousand copies. Somebody bought them all. At the printer's. For PULP."
+          "Every telephone shows Thal with a baby. So I printed the photo. On paper. Twenty thousand. Somebody bought them all. At the printer's. For PULP."
         ],
         [
           "yasmin",
@@ -6454,7 +6640,7 @@
       "intro": [
         [
           "mira",
-          "They are moving my father tonight. The route has a gap in it. I know what gaps are for."
+          "They are moving my father tonight. The Atlas has planned a route with a gap in it. I know what gaps are for."
         ],
         [
           "mira",
@@ -6596,11 +6782,11 @@
         "ring": 2,
         "garage": 1
       },
-      "summary": "The Ring lends its streets for one night. Whoever wants the drivers has to win them, and Dex is watching from a wheelchair.",
+      "summary": "The patrol cars drive like Dex. So the Ring needs somebody who drives as no computer has learned yet: badly, on purpose.",
       "intro": [
         [
           "ama",
-          "Dex says the Ring only follows somebody who has beaten it. He would do it himself, but the chair has no fifth gear."
+          "The patrols drive like Dex now. Dex says you must drive as no machine can learn it: badly, on purpose. And the Ring only follows somebody who has beaten it. He would do it himself, but the chair has no fifth gear."
         ],
         [
           "ama",
@@ -6978,16 +7164,17 @@
         ],
         [
           "yasmin",
-          "The control desk is {at}. I need a cable, ten minutes, and somebody who does not mind dying a little."
+          "The control boxes are {at}. I need a cable, ten minutes, and somebody who does not mind dying a little."
         ]
       ],
       "steps": [
         {
-          "type": "fetch",
-          "label": "Get the control key",
+          "type": "hack",
+          "label": "Take over the loudspeakers",
+          "n": 4,
           "near": [
             100,
-            300
+            260
           ],
           "guards": 4,
           "faction": "cartographers",
@@ -6998,7 +7185,7 @@
         },
         {
           "type": "meet",
-          "label": "Take Yasmin the key",
+          "label": "Fetch Yasmin",
           "with": "yasmin",
           "near": [
             80,
@@ -7015,7 +7202,7 @@
             ],
             [
               "yasmin",
-              "Your page. All two hundred and twelve. By name. If you say yes."
+              "The two hundred and twelve. By name. If you say yes."
             ],
             [
               "self",
@@ -7078,6 +7265,10 @@
         [
           "dispatch",
           "Attention, all bikes, all vans. This is Rosa. Today we have one delivery."
+        ],
+        [
+          "mira",
+          "You have the whole Atlas, for one day. Every light, every barrier, every lamp. The battery does not count today."
         ],
         [
           "dispatch",
@@ -7197,7 +7388,7 @@
             ],
             [
               "thal",
-              "Do you know what will happen without me? They will quarrel about every fence. For years."
+              "Do you know what happens if you switch it off? They will quarrel about every fence. For years."
             ],
             [
               "self",
@@ -7205,20 +7396,28 @@
             ],
             [
               "thal",
-              "You have the bolt, the Atlas, and people who listen to you. You would only have to sit down. The chair is still warm."
+              "You are holding the whole city in your hand. You could do it better than I did. Everybody thinks that. That is why it works."
+            ],
+            [
+              "self",
+              "The scanner shows one sentence. Mira wrote it a long time ago. 'Are you sure?'"
             ]
           ]
         },
         {
           "type": "choice",
-          "text": "The last delivery",
+          "text": "Are you sure?",
           "options": [
             {
-              "text": "Hand her the summons",
+              "text": "Switch off the Atlas",
               "say": [
                 [
                   "self",
-                  "It is a summons. Sign here, please."
+                  "Yes. And this is a summons, Mrs. Thal. Sign here, please."
+                ],
+                [
+                  "mira",
+                  "The lights blink yellow. Two drivers are looking at each other. One is waving the other through. It works."
                 ]
               ],
               "steps": [
@@ -7252,11 +7451,11 @@
               }
             },
             {
-              "text": "Sit down in her chair",
+              "text": "Keep it running",
               "say": [
                 [
                   "thal",
-                  "You see? It fits you. It fits everyone."
+                  "You see? It obeys you. It obeys everyone."
                 ]
               ],
               "steps": [
@@ -7273,7 +7472,7 @@
               "outro": [
                 [
                   "mira",
-                  "You have moved it again. Only a little. I can see it, Mika. I will always be able to see it."
+                  "You did not even think about it. It asked you, and you did not think."
                 ],
                 [
                   "dispatch",
@@ -7315,7 +7514,7 @@
       "rep": {
         "couriers": 3
       },
-      "summary": "Epilogue, if Thal was handed over. Rosa Lindt gets up.",
+      "summary": "Epilogue, if the Atlas was switched off. No arrows any more. Rosa Lindt gets up.",
       "intro": [
         [
           "dispatch",
@@ -7366,6 +7565,7 @@
             300,
             560
           ],
+          "blind": true,
           "talk": [
             [
               "dispatch",
@@ -7446,7 +7646,7 @@
       "rep": {
         "cartographers": 1
       },
-      "summary": "Epilogue, if Mika took the chair. The office is large, the fruit is fresh, and Mr. Krall is on time.",
+      "summary": "Epilogue, if the Atlas keeps running. The office is large, the fruit is fresh, and Mr. Krall is on time.",
       "intro": [
         [
           "krall",
@@ -7469,27 +7669,23 @@
           "scene": [
             [
               "edda",
-              "Oh. It is you. Have you got something for me again?"
+              "Oh. It is you. Are you going to beep?"
             ],
             [
               "self",
-              "A letter."
+              "There is a number over her head. It is a high number."
             ],
             [
               "edda",
-              "Did you read it?"
-            ],
-            [
-              "self",
-              "I wrote it."
-            ],
-            [
-              "edda",
-              "Then you will have to say it to me yourself. The nice sentence."
+              "You can still go, you know. I would say that nobody rang."
             ],
             [
               "self",
               "Have a nice day, Mrs. Novak."
+            ],
+            [
+              "self",
+              "It beeps."
             ]
           ]
         },

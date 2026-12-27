@@ -64,7 +64,7 @@ func update(dt: float) -> void:
 	var p := Game.player
 	for i in _gates.size():
 		var g := _gates[i]
-		var now: bool = g.nodes.any(func(n: int) -> bool: return shut.has(n))
+		var now: bool = g.nodes.any(func(n: int) -> bool: return shut.has(n)) or g.get("forced", 0.0) > Game.now
 		if now != g.shut:
 			g.shut = now
 			for k in 2: _lamps.set_instance_custom_data(i * 2 + k, Color(1, 0.5 * k, 0.32 if now and k == 0 else 0.0, 0.9))

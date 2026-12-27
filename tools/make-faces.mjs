@@ -124,6 +124,104 @@ const PEOPLE = {
     front: fill('M91 128 h17 v7 h-17 Z', '#f0dcb8', 2.2).replace('<path', '<path transform="rotate(12 99 131)"')
       + fill('M74 84 C68 40 94 18 130 18 C168 18 190 42 182 84 Z', '#ff7a1a') + fill('M140 19 C170 22 190 44 182 84 L152 84 Z', '#c4530a', 0) + fill('M70 86 C92 66 164 66 186 86 C182 98 160 88 128 88 C96 88 74 98 70 86 Z', '#d95f0e') + fill('M112 36 h32 v24 h-32 Z', '#f6efe0', 3) + line('M118 53 l7 -10 l6 7 l5 -8 l3 10', 3) + '<circle cx="130" cy="18" r="4" fill="#c4530a" stroke="#15110f" stroke-width="2.5"/>',
   }) },
+  // Ama Okoro: a head scarf, oil, a law book somewhere under it all.
+  ama: { bg: ['#f0a35c', '#8a3f12'], art: person({
+    head: [42, 33, 11, 170], skin: ['#94603f', '#6f412a', '#4a291b'], hair: '#1b1412', nose: 1,
+    behind: fill('M84 70 C52 40 74 6 104 20 C116 0 150 0 158 20 C186 8 206 44 172 72 Z', '#1b1412'),
+    clothes: fill(chest(78, 208), '#d0662c') + fill('M158 210 L190 224 L206 262 L134 262 Z', '#a04a1c', 0) + fill('M96 204 L128 234 L160 204 L152 196 L128 216 L104 196 Z', '#2e3138') + line('M128 232 V262', 4, '#f0dcb8') + fill('M82 232 h26 v14 h-26 Z', '#f1ead9', 3) + line('M87 239 h16', 3),
+    eyes: { open: 8.5, iris: '#2a1710' }, brow: { c: '#130d0b', w: 5, d: [4, -5, 0] },
+    skinMarks: fill('M146 124 q14 -4 18 3 q-4 9 -18 -3 Z', '#241612', 0),
+    mouth: fill('M112 151 Q121 145 128 148 Q136 145 146 148 Q132 162 112 151 Z', '#8d3f3a', 2.5) + line('M110 151 Q128 155 148 147', 2.5),
+    front: fill('M82 92 C74 50 96 28 130 28 C164 28 184 52 175 92 C160 74 98 72 82 92 Z', '#e8c04a') + fill('M136 28 C166 30 184 54 175 92 C168 82 160 78 150 76 Z', '#b98a22', 0) + ['96 62', '112 46', '132 42', '122 64', '146 60', '162 74'].map((q) => `<circle cx="${q.split(' ')[0]}" cy="${q.split(' ')[1]}" r="4.5" fill="#b0413a"/>`).join('') + fill('M152 34 L176 18 L172 36 L194 40 L168 52 Z', '#e8c04a') + '<circle cx="87" cy="134" r="6" fill="none" stroke="#e8c04a" stroke-width="3"/>',
+  }) },
+  // Yasmin Kaya: headphones, fringe, a microphone nearer than anybody else.
+  yasmin: { bg: ['#d86a9a', '#571c3c'], art: line('M20 60 Q34 40 20 20 M36 70 Q58 40 36 8 M236 60 Q222 40 236 20 M220 70 Q198 40 220 8', 5, '#ffffff40') + person({
+    head: [42, 33, 12, 171], skin: ['#dfae88', '#b67f5f', '#825342'], hair: '#241a1c', nose: 1,
+    behind: fill('M70 190 C52 100 66 30 128 28 C190 30 204 100 188 190 C176 196 166 190 160 176 L96 176 C90 190 80 196 70 190 Z', '#241a1c'),
+    clothes: fill(chest(76, 208), '#9c2f5c') + fill('M158 210 L190 224 L204 262 L136 262 Z', '#712041', 0) + fill('M100 202 Q128 224 156 202 L160 214 Q128 238 96 214 Z', '#241a1c'),
+    eyes: { open: 7.5, iris: '#4a2c1a' }, brow: { c: '#1b1214', w: 5.5, d: [2, -5, 2] },
+    mouth: fill('M111 151 Q121 145 128 148 Q135 145 145 151 Q129 163 111 151 Z', '#a92f45', 2.5) + line('M110 151 Q128 155 146 151', 2.5),
+    lines: line('M96 121 Q107 127 117 121 M139 121 Q149 127 160 121', 1.8) + '<circle cx="151" cy="143" r="2.4" fill="#4a2a20"/>',
+    front: fill('M74 112 C70 58 94 32 130 32 C168 32 186 60 181 112 C174 98 172 90 168 84 C140 92 112 90 92 78 C86 90 80 98 74 112 Z', '#33262a') + line('M104 82 C106 66 112 52 122 42 M132 87 C134 70 138 56 140 44 M156 86 C160 74 160 62 156 50', 2.5, '#5d484e')
+      + line('M76 104 C68 18 188 18 180 104', 8) + line('M76 100 C72 24 184 24 180 100', 3, '#c9c9c9') + fill('M62 94 q18 -6 22 4 v32 q-6 8 -22 4 q-6 -20 0 -40 Z', '#e8e2da') + fill('M194 94 q-18 -6 -22 4 v32 q6 8 22 4 q6 -20 0 -40 Z', '#a9a29a')
+      + fill('M60 176 q22 -14 36 4 l-6 22 q-18 10 -30 -4 Z', '#33363d') + line('M66 180 l24 14 M64 188 l22 12 M76 174 l18 12', 2, '#8b9099') + line('M72 204 L54 262', 9),
+  }) },
+  // Bo Sommer: ear defenders, singed eyebrow, sorry about the staircase.
+  bo: { bg: ['#9fb872', '#3f5328'], art: person({
+    head: [49, 45, 22, 175], skin: ['#e8b190', '#c27f60', '#8f5442'], hair: '#c07b3a', nose: 5,
+    clothes: fill(chest(98), '#c8b23a') + fill('M158 206 L200 220 L218 262 L132 262 Z', '#998623', 0) + fill('M76 214 L92 208 L104 262 L84 262 Z', '#eef0e6') + fill('M180 214 L164 208 L152 262 L172 262 Z', '#cfd3c4') + fill('M102 202 L128 228 L154 202 L146 194 L128 210 L110 194 Z', '#4d5a3c'),
+    eyes: { open: 7.5, iris: '#5c7f8c' }, brow: { c: '#a8662c', w: 8, d: [5, -2, 4] },
+    skinMarks: fill('M150 88 q18 -6 24 8 q-14 6 -24 -8 Z', '#6b4334', 0).replace('/>', ' opacity=".6"/>') + line('M92 142 l10 3 M94 148 l7 2', 2.2, '#5a3a30'),
+    mouth: line('M113 158 Q128 161 143 157', 3.5),
+    front: fill('M84 132 C84 176 104 194 128 194 C154 194 174 176 172 132 C166 150 156 146 146 143 Q128 134 110 143 C100 146 90 150 84 132 Z M110 154 Q128 148 146 154 Q142 168 128 168 Q114 168 110 154 Z', '#c98744').replace('<path', '<path fill-rule="evenodd"') + line('M100 166 L104 178 M116 176 L118 188 M140 176 L138 188 M158 164 L152 178', 2.5, '#8a5524')
+      + fill('M78 84 C72 38 98 20 130 20 C164 20 186 40 180 84 Z', '#e8d24a') + fill('M142 21 C168 26 186 46 180 84 L156 84 Z', '#b39c22', 0) + fill('M66 86 C94 72 164 72 192 86 L190 94 C160 82 98 82 68 94 Z', '#d9c23c') + line('M112 24 C106 40 104 60 104 76 M148 24 C154 40 156 60 156 76', 3)
+      + fill('M64 92 q16 -4 20 4 v34 q-6 6 -20 2 q-6 -20 0 -40 Z', '#c0392f') + fill('M194 92 q-16 -4 -20 4 v34 q6 6 20 2 q6 -20 0 -40 Z', '#8a2620'),
+  }) },
+  // Prosecutor Harms: the grey bob, the white collar, no jewellery anybody could have given her.
+  harms: { bg: ['#6fb0c4', '#1d4350'], art: person({
+    head: [42, 36, 14, 173], skin: ['#efcdb6', '#c79d88', '#8f685c'], hair: '#8d9298', nose: 1,
+    behind: fill('M72 158 C60 90 74 34 128 32 C184 34 196 90 184 158 L164 160 L92 160 Z', '#7b8086'),
+    clothes: fill(chest(86), '#23272b') + fill('M100 202 L128 226 L156 202 L150 194 L128 212 L106 194 Z', '#f6f4ee') + fill('M112 218 L128 226 L144 218 L150 258 L132 250 L124 250 L106 258 Z', '#f6f4ee') + line('M88 222 L100 262 M168 222 L156 262', 3, '#4a5056'),
+    eyes: { open: 6, iris: '#3f6f7d' }, brow: { c: '#6c7177', w: 5, d: [4, -3, 1] },
+    mouth: line('M112 152 Q128 151 145 152', 3.5) + line('M119 160 Q128 162 137 160', 2.2),
+    lines: line('M96 121 Q107 127 117 121 M139 121 Q149 127 160 121', 1.8) + line('M102 138 Q99 146 103 153 M154 138 Q157 146 153 153', 2) + line('M123 88 L125 96 M133 88 L131 96', 2),
+    front: fill('M74 152 C64 84 80 36 130 34 C178 34 194 84 183 152 C178 118 176 88 164 70 C140 76 112 74 92 84 C84 100 80 122 74 152 Z', '#a6abb1') + fill('M164 70 C176 88 178 118 183 152 C192 92 180 48 144 36 Z', '#767b82', 0) + line('M92 84 C98 66 112 50 134 42 M164 70 C160 58 152 48 142 42', 2.5)
+      + `<g fill="#ffffff30" stroke="#23272b" stroke-width="4"><path d="M90 100 h34 v10 q-3 14 -17 14 q-15 0 -17 -14 Z"/><path d="M132 100 h34 v10 q-3 14 -17 14 q-15 0 -17 -14 Z"/></g>` + line('M124 104 Q128 101 132 104', 4, '#23272b'),
+  }) },
+  // Notary Pfeil: bow tie, comb-over, sweat.
+  pfeil: { bg: ['#b9bec6', '#4a505a'], art: person({
+    head: [44, 41, 20, 172], skin: ['#efc9b4', '#cf9a86', '#9a675a'], hair: '#5a5048', nose: 4,
+    clothes: fill(chest(88), '#5b6068') + fill('M158 206 L200 222 L214 262 L134 262 Z', '#41454c', 0) + fill('M98 202 L128 240 L158 202 L150 192 L128 212 L106 192 Z', '#f4f1ea') + fill('M100 208 L126 218 L100 230 Z', '#7a2f3a') + fill('M156 208 L130 218 L156 230 Z', '#5a1f29') + fill('M122 211 h12 v14 h-12 Z', '#7a2f3a', 3),
+    eyes: { open: 7.5, iris: '#6b6f52' }, brow: { c: '#4a413a', w: 5, d: [0, -4, 5] },
+    mouth: line('M112 156 Q120 151 128 155 Q136 159 146 153', 3.5) + line('M119 164 Q128 161 137 164', 2.2),
+    lines: line('M108 72 Q128 67 148 73 M112 64 Q128 60 144 65', 2) + line('M97 121 Q107 126 116 121 M140 121 Q149 126 159 121', 2) + line('M108 172 Q128 184 150 171', 2.5),
+    front: fill('M84 98 C78 84 80 70 88 62 C86 80 88 90 84 98 Z M172 98 C180 84 178 70 168 60 C170 78 170 90 172 98 Z', '#5a5048') + line('M90 60 C108 44 142 42 168 58 M92 66 C112 50 142 50 166 64 M96 54 C114 40 140 40 160 50', 3, '#5a5048') + fill('M172 74 q8 12 0 16 q-8 -4 0 -16 Z', '#a9dcf0', 2.5) + fill('M90 128 q6 9 0 13 q-6 -4 0 -13 Z', '#a9dcf0', 2.5)
+      + `<circle cx="149" cy="110" r="17" fill="#ffffff35" stroke="#c9a23a" stroke-width="4"/>` + line('M164 119 C176 150 172 180 160 214', 2.2, '#c9a23a'),
+  }) },
+  // Mr Krall: a hat, a black coat, a face like a stamped envelope.
+  krall: { bg: ['#a39a8b', '#2f2a24'], art: person({
+    head: [40, 33, 13, 182], skin: ['#dfcab4', '#ab9280', '#6f5c52'], hair: '#3a3834', nose: 3,
+    behind: fill('M80 126 L82 82 L176 82 L176 126 Z', '#2e2c29'),
+    clothes: fill(chest(90, 208), '#2b2a28') + fill('M100 206 L128 242 L156 206 L150 198 L128 216 L106 198 Z', '#e6e2d8') + fill('M123 222 h10 l5 40 h-20 Z', '#121110') + fill('M96 194 L66 216 L104 262 L122 262 Z', '#3d3b37') + fill('M160 194 L190 216 L152 262 L134 262 Z', '#1f1e1c') + fill('M166 226 h28 v18 h-28 Z', '#e6e2d8', 3) + line('M171 232 h18 M171 238 h12', 2.2),
+    eyes: { open: 4.5, iris: '#7c8a8c' }, brow: { c: '#2e2c29', w: 5, d: [0, -1, 0] },
+    skinMarks: fill('M88 130 Q104 140 106 164 L94 156 Z', '#ab9280', 0),
+    mouth: line('M113 157 L144 157', 3.5) + line('M121 166 L136 166', 2.2),
+    lines: line('M102 140 L101 160 M155 140 L156 160', 2.4) + line('M96 121 Q107 128 117 121 M139 121 Q149 128 160 121', 2),
+    front: fill('M84 76 C82 34 98 24 112 28 Q128 36 146 27 C162 24 178 36 174 76 Z', '#33312d') + fill('M146 27 C162 24 178 36 174 76 L152 76 Z', '#1f1e1c', 0) + fill('M84 62 H174 V78 H84 Z', '#0f0e0d') + fill('M56 84 C82 66 174 66 202 84 C196 96 166 88 128 88 C92 88 62 96 56 84 Z', '#2b2a27'),
+  }) },
+  // Helene Thal: white suit, white teeth, straight parting.
+  thal: { bg: ['#f3f5f6', '#8c99a3'], art: line('M0 200 H256 M0 150 H256 M0 100 H256 M0 50 H256 M50 0 V256 M206 0 V256', 1.5, '#5d707d55') + person({
+    head: [42, 34, 12, 172], skin: ['#f3d2bb', '#d0a48f', '#97705f'], hair: '#d9dcdf', nose: -1,
+    behind: fill('M76 132 C66 78 78 34 128 32 C180 34 190 78 180 132 Z', '#b7bcc1'),
+    clothes: fill(chest(84, 206), '#eef1f3') + fill('M158 208 L196 224 L212 262 L134 262 Z', '#c2cad0', 0) + fill('M102 202 L128 250 L154 202 L146 194 L128 212 L110 194 Z', '#f3d2bb') + fill('M98 194 L78 214 L112 262 L126 262 Z', '#fbfcfd') + fill('M158 194 L178 214 L146 262 L130 262 Z', '#d6dce1') + '<circle cx="92" cy="232" r="6" fill="#2f6f9a" stroke="#15110f" stroke-width="2.5"/>' + line('M108 206 Q128 226 148 206', 2.5, '#c9ccd0'),
+    eyes: { open: 7, iris: '#4f8fb8' }, brow: { c: '#9a9ea3', w: 4.5, d: [2, -5, 0] },
+    mouth: fill('M108 147 Q128 153 149 146 Q144 162 128 162 Q113 161 108 147 Z', '#fbfaf6', 3) + line('M107 147 Q128 154 150 146', 3, '#b0414a') + line('M113 158 Q128 167 144 157', 3, '#b0414a'),
+    lines: line('M101 138 Q98 143 101 148 M155 138 Q158 143 155 148', 2),
+    front: fill('M80 118 C70 60 90 32 132 32 C172 32 186 62 177 118 C174 92 170 74 156 62 C132 58 106 58 96 70 C86 82 84 100 80 118 Z', '#eceef0') + fill('M156 62 C170 74 174 92 177 118 C185 68 172 40 142 33 Z', '#b7bcc1', 0) + line('M96 70 C100 54 112 44 130 38 M156 62 C152 52 146 44 138 38 M108 62 C114 52 124 46 134 44', 2.5) + '<circle cx="84" cy="134" r="4.5" fill="#fff" stroke="#15110f" stroke-width="2"/>',
+  }) },
+  // Emil Lindt: a helmet lamp, a beard, twenty-eight years below ground.
+  emil: { bg: ['#7fae96', '#16302a'], art: person({
+    head: [44, 38, 16, 178], skin: ['#e3c5ab', '#b08d78', '#75594e'], hair: '#d8d5cd', nose: 5,
+    clothes: fill(chest(88), '#46604f') + fill('M158 206 L200 222 L214 262 L134 262 Z', '#30443a', 0) + fill('M98 202 L128 236 L158 202 L150 194 L128 212 L106 194 Z', '#8a5a34') + line('M88 222 L96 262 M170 222 L160 262', 3) + fill('M64 236 L84 226 L92 262 L70 262 Z', '#d9b65a', 3),
+    eyes: { open: 6.5, iris: '#5d8f7a' }, brow: { c: '#e6e3dc', w: 9, d: [4, -3, 5] },
+    skinMarks: line('M88 126 l10 4 M156 128 l12 -3', 4, '#8a7462'),
+    mouth: line('M116 157 Q128 160 141 156', 3.5),
+    lines: line('M96 122 Q106 127 116 122 M140 122 Q150 127 160 122', 2),
+    front: fill('M84 130 C82 180 100 214 126 218 C156 214 176 180 172 130 C166 146 154 142 146 141 Q128 132 110 141 C102 142 90 146 84 130 Z M112 153 Q128 148 145 153 Q142 164 128 164 Q115 164 112 153 Z', '#ece9e2').replace('<path', '<path fill-rule="evenodd"') + line('M100 168 L108 190 M116 174 L120 204 M140 174 L136 204 M158 166 L150 190', 2.5, '#9c978c')
+      + fill('M80 86 C74 40 98 20 130 20 C164 20 184 42 178 86 Z', '#d98a2c') + fill('M142 21 C168 26 184 48 178 86 L154 86 Z', '#a4611a', 0) + fill('M68 88 C94 74 164 74 190 88 L188 96 C160 84 98 84 70 96 Z', '#c4761f') + fill('M112 42 h32 v26 h-32 Z', '#3a3f42') + '<circle cx="128" cy="55" r="11" fill="#fff3b8" stroke="#15110f" stroke-width="3"/>' + fill('M118 50 L20 10 L10 60 L117 60 Z', '#fff3b8', 0).replace('/>', ' opacity=".28"/>'),
+  }) },
+  // Edda Novak: a cardigan, a brooch, no hard feelings, which is the worst of it.
+  edda: { bg: ['#d9b6c4', '#6a4456'], art: person({
+    head: [43, 37, 16, 172], skin: ['#f0d2bf', '#c9a08e', '#93695d'], hair: '#eceae6', nose: 2,
+    behind: ['78 66', '70 90', '74 116', '178 66', '186 90', '182 116', '96 44', '128 34', '160 44'].map((q) => `<circle cx="${q.split(' ')[0]}" cy="${q.split(' ')[1]}" r="20" fill="#d6d3ce" stroke="#15110f" stroke-width="4"/>`).join(''),
+    clothes: fill(chest(80, 208), '#8e6a7c') + fill('M158 210 L192 224 L208 262 L134 262 Z', '#6a4c5c', 0) + fill('M102 204 Q128 226 154 204 L158 214 Q128 240 98 214 Z', '#f4efe8') + line('M128 236 V262', 3) + '<circle cx="128" cy="230" r="7" fill="#5fa08a" stroke="#d9b65a" stroke-width="3.5"/>',
+    eyes: { open: 6, iris: '#6a86a8' }, brow: { c: '#c9c5be', w: 5, d: [1, -5, 4] },
+    mouth: line('M110 151 Q128 159 146 150', 3.5) + line('M120 162 Q128 164 136 162', 2),
+    skinMarks: `<g fill="#d98a86" opacity=".4"><ellipse cx="100" cy="138" rx="12" ry="8"/><ellipse cx="156" cy="138" rx="12" ry="8"/></g>`,
+    lines: line('M94 121 Q106 127 116 121 M140 121 Q150 127 162 121 M88 112 l-4 -3 M88 117 l-5 1 M168 112 l4 -3', 2) + line('M101 138 Q96 147 101 155 M155 138 Q160 147 155 155', 2.2) + line('M110 78 Q128 74 146 78', 2),
+    front: ['88 66', '106 54', '128 50', '150 54', '168 66', '80 84', '176 84'].map((q) => `<circle cx="${q.split(' ')[0]}" cy="${q.split(' ')[1]}" r="15" fill="#f4f2ee" stroke="#15110f" stroke-width="3.5"/>`).join('') + line('M84 62 q4 -5 9 0 M102 50 q4 -5 9 0 M124 46 q4 -5 9 0 M146 50 q4 -5 9 0 M164 62 q4 -5 9 0', 2, '#a9a59e')
+      + `<g fill="#ffffff30" stroke="#a8782c" stroke-width="3.5"><circle cx="107" cy="112" r="16"/><circle cx="149" cy="112" r="16"/></g>` + line('M123 110 Q128 106 133 110 M91 110 L84 106 M165 110 L172 106', 3.5, '#a8782c') + line('M84 112 C76 150 84 190 96 210 M172 112 C180 150 172 190 160 210', 1.8, '#d9b65a'),
+  }) },
   // Any passenger: a hat, a scarf, a watch to look at.
   fare: { bg: ['#e0c060', '#6b5312'], art: person({
     head: [45, 38, 15, 172], skin: ['#d9a583', '#b27c5c', '#865540'], hair: '#4a3628', nose: 5,

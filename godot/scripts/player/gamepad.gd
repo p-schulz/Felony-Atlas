@@ -24,6 +24,7 @@ var look := 0.0                    # ... to the right, -1 .. 1
 var tip := 0.0                     # ... and up, toward the horizon
 var _device := -1
 var _was := {}
+var _pushed := -1                  # ms, when the right stick went down
 
 func device() -> int: return maxi(0, _device)
 func _axis(i: JoyAxis) -> float:
@@ -61,7 +62,16 @@ func read(p: PlayerBody) -> Intent:
 	# To take over it needs a firm push: a worn stick that rests off centre must not lock out the keyboard.
 	if used and (active or maxf(l.length(), r.length()) > 0.5 or gas > 0.3 or brk > 0.3 or range(JOY_BUTTON_A, JOY_BUTTON_DPAD_RIGHT + 1).any(func(b: int) -> bool: return _down(b))): active = true
 	_edge(JOY_BUTTON_Y, "use"); _edge(JOY_BUTTON_DPAD_UP, "zoom_in"); _edge(JOY_BUTTON_DPAD_DOWN, "zoom_out"); _edge(JOY_BUTTON_DPAD_RIGHT, "camera")
-	_edge(JOY_BUTTON_DPAD_LEFT, "map"); _edge(JOY_BUTTON_A, "jump"); _edge(JOY_BUTTON_B, "skip"); _edge(JOY_BUTTON_RIGHT_STICK, "horn")
+	_edge(JOY_BUTTON_DPAD_LEFT, "map"); _edge(JOY_BUTTON_A, "jump"); _edge(JOY_BUTTON_B, "skip")
+	# A push: the horn in a vehicle, held for a moment the survey view. On foot always that.
+	var r3 := _down(JOY_BUTTON_RIGHT_STICK)
+	var now := Time.get_ticks_msec()
+	if r3 and not _was.get(JOY_BUTTON_RIGHT_STICK, false):
+		_pushed = now
+		if active and not (p and p.mode == PlayerBody.CAR): pressed.append("scan"); _pushed = -1
+	elif r3 and _pushed > 0 and now - _pushed > 350: _pushed = -1; pressed.append("scan")
+	elif not r3 and _pushed > 0: _pushed = -1; pressed.append("horn")
+	_was[JOY_BUTTON_RIGHT_STICK] = r3
 	if p and p.mode == PlayerBody.CAR: 
 		_edge(JOY_BUTTON_LEFT_STICK, "radio")
 		if p.car.type != "tank": _edge(JOY_BUTTON_RIGHT_SHOULDER, "duty")

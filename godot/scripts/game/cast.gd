@@ -21,7 +21,7 @@ func clear() -> void:
 func put(who: String, at: Vector3) -> Classic.Unit:
 	var q := Jobs.clear_spot(at)
 	var u := Game.witness.person(null, q, randf() * TAU)
-	var b: Array = Story.data.characters[who].get("body", [30000 + absi(who.hash()) % 9000, "6c6f76"])
+	var b: Array = Story.data.characters.get(who, {}).get("body", [30000 + absi(hash([who, Game.now])) % 9000, ["6c6f76", "3c5a72", "7a5a3c", "4c6b4a", "8a4a44"][absi(who.hash()) % 5]])
 	u.officer.id = int(b[0]); u.officer.shirt_hex = ("0x" + str(b[1])).hex_to_int(); u.officer.state = 1; u.hp = 40
 	units[who] = u
 	return u
@@ -54,6 +54,25 @@ func met(s: Dictionary) -> String:
 	s.met = 1
 	talk(s.get("scene", []), s, func() -> void: s.met = 2)
 	return ""
+
+# ---------- in a crowd ----------
+## Somebody among strangers (step "scan"): only the survey view, or a good look, tells who it is.
+func crowd(s: Dictionary, at: Vector3) -> void:
+	dismiss()
+	s.profiles = {}
+	for i in int(s.get("n", 5)) + 1:
+		var q := at + Vector3(cos(i * 2.1), sin(i * 2.1), 0) * randf_range(3.0, 9.0) * float(mini(i, 1))
+		if not Game.map.nav_free(q.x, q.y): q = at + Vector3(cos(i * 2.1), sin(i * 2.1), 0) * 1.6
+		var u := put(s.with if i == 0 else "stranger%d" % i, q)
+		if i == 0: s.profiles[u.officer.id] = { "name": Lang.t(Story.character(s.with)[0]), "job": s.get("job", "Occupation unknown"), "detail": s.get("detail", ""), "score": s.get("score", 50), "known": true }
+func found(s: Dictionary) -> String:
+	if not here(s.with): return "dead"
+	var o: PedBody = units[s.with].officer
+	var d := Vector2(o.x - Game.player.x, o.y - Game.player.y).length()
+	if not (Game.scanner.on and Game.scanner.read(o.id) or d < 2.2): return ""
+	# The strangers were only strangers.
+	for who: String in units.keys(): if who != s.with: _leaving.append(units[who]); units.erase(who)
+	return "found"
 
 # ---------- the film ----------
 ## Every line is a shot: the one who speaks, over the shoulder of the one who listens. With police about,
@@ -140,12 +159,16 @@ func ride(s: Dictionary) -> void:
 		var p := Game.player
 		put(s.with, Vector3(p.x, p.y, p.h) + Vector3(cos(p.yaw), sin(p.yaw), 0) * 1.5)
 ## True once they sit in the car.
-func boards(s: Dictionary) -> bool:
+func boards(s: Dictionary, dt: float) -> bool:
 	if s.aboard: return true
 	var p := Game.player
 	if not here(s.with): return false
 	var o: PedBody = units[s.with].officer
-	if p.mode != PlayerBody.CAR or p.aloft or p.car.is_two_wheeled() or p.speed() > 2.0 or Vector2(o.x - p.x, o.y - p.y).length() > SEAT * maxf(1.0, Game.size) or absf(o.h - p.h) > 3.0 or Game.boarding.active: return false
+	if p.mode != PlayerBody.CAR or p.aloft or p.car.is_two_wheeled() or p.speed() > 2.0 or Game.boarding.active: return false
+	var d := Vector2(o.x - p.x, o.y - p.y).length()
+	# They come to the car. Whoever stands up a flight of stairs or behind a fence is not waited for for long.
+	s.wait = s.get("wait", 0.0) + dt if d < 30.0 else 0.0
+	if (d > SEAT * maxf(1.0, Game.size) or absf(o.h - p.h) > 3.0) and s.wait < 7.0: return false
 	Game.classic.others.erase(units[s.with]); units.erase(s.with)
 	Game.sound.play("door_shut", p.x, p.y, p.h, -6.0)
 	s.aboard = true
@@ -181,6 +204,10 @@ func update(dt: float) -> void:
 				if Game.map.nav_free(q.x, q.y) and q.distance_to(Vector2(p.x, p.y)) > best: best = q.distance_to(Vector2(p.x, p.y)); u.to = q
 		if u.to != Vector2.INF: Game.classic._step_officer(u, u.to, dt, 1.45)
 	if Cinema.on: return
+	var job: Dictionary = Game.jobs.job if Game.jobs.state == "active" else {}
+	var follows: bool = job.get("kind", "") == "story" and job.steps[job.i].type == "ride" and not job.steps[job.i].get("aboard", false)
 	for u: Classic.Unit in units.values():
 		var o := u.officer
-		if Vector2(o.x - p.x, o.y - p.y).length() < 14.0: o.yaw = rotate_toward(o.yaw, (Vector2(p.x, p.y) - Vector2(o.x, o.y)).angle(), dt * 4.0)
+		var gap := Vector2(o.x - p.x, o.y - p.y).length()
+		if follows and gap > (2.6 if p.mode == PlayerBody.FOOT else 3.4) and gap < 60.0: Game.classic._step_officer(u, Vector2(p.x, p.y), dt, 4.6 if gap > 9.0 else 2.4); continue
+		if gap < 14.0: o.yaw = rotate_toward(o.yaw, (Vector2(p.x, p.y) - Vector2(o.x, o.y)).angle(), dt * 4.0)

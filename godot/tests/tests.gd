@@ -28,7 +28,7 @@ func _ready() -> void:
 	main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	main.set_process(false)
-	for t: String in ["live"] if only == "live" else ["packages", "textures", "daylight", "weather", "drive", "small", "bench", "start", "enter", "jobs", "combat", "medics", "bumps", "corners", "reel", "sandbox", "town", "sites", "police", "search", "duty", "beat", "stream", "finds", "tank", "heli", "water", "poles", "props", "bikes", "places", "trade", "rules", "rails", "news", "money", "extras", "streets", "power", "load", "below", "indoors", "tunnels", "santa", "festive", "feasts", "gifts", "race", "feats", "plants", "fire", "fronts", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "again", "editor", "traffic", "input", "look", "choices", "signs", "works", "size", "ui", "film", "worlds", "sound", "maker", "boarding", "damage", "churches", "tracks", "outskirts", "clothes", "impact", "habits", "horns", "drinks", "interface", "net", "company", "eras"]:
+	for t: String in ["live"] if only == "live" else ["packages", "textures", "daylight", "weather", "drive", "small", "bench", "start", "enter", "jobs", "combat", "medics", "bumps", "corners", "reel", "sandbox", "town", "sites", "police", "search", "duty", "beat", "stream", "finds", "tank", "heli", "water", "poles", "props", "bikes", "places", "trade", "rules", "rails", "news", "money", "extras", "streets", "power", "load", "below", "indoors", "tunnels", "santa", "festive", "feasts", "gifts", "race", "feats", "plants", "fire", "fronts", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "scanner", "again", "editor", "traffic", "input", "look", "choices", "signs", "works", "size", "ui", "film", "worlds", "sound", "maker", "boarding", "damage", "churches", "tracks", "outskirts", "clothes", "impact", "habits", "horns", "drinks", "interface", "net", "company", "eras"]:
 		if only and t not in only.split(",") and t != "start": continue
 		var t0 := Time.get_ticks_msec()
 		var f := failed
@@ -2537,6 +2537,10 @@ func t_story() -> void:
 		for l: Array in m.intro + m.outro if m.has("outro") else m.intro: ok(names.has(l[0]), "a known speaker", l)
 		for f: String in m.rep: ok(Story.data.factions.has(f), "a known faction", f)
 	var played := 0
+	var talks := 0
+	var why: Array[String] = []
+	var hear := func(a: String, b: String, c: String) -> void: if c == "bad": why.append(a + ": " + b)
+	Bus.banner.connect(hear)
 	for branch in 2:
 		s.done.clear()
 		for f: String in s.rep: s.rep[f] = 0
@@ -2566,18 +2570,26 @@ func t_story() -> void:
 				if j.state != "active" or s.done.has(m.id): break
 				var q: Dictionary = j.job.steps[j.job.i]
 				k.health = 100.0; k.down = ""
+				if Cinema.on: talks += 1; main.film.stop()
 				match q.type:
 					"go": if p.mode == PlayerBody.CAR and not q.get("drive", false): p.exit(false)
 					"steal": _goto_car(q.target); main.use()
 				if q.type == "go" and not q.get("drive", false): p.stand(q.x, q.y, q.h, 0.0)
 				if q.type == "deliver": p.x = q.x; p.y = q.y; p.h = q.h; p.vx = 0.0; p.vy = 0.0
 				if q.type == "meet": if p.mode == PlayerBody.CAR: p.exit(false)
-				if q.type == "meet" and q.get("met", 0) == 0: ok(Game.cast.here(q.with), "someone waits", [m.id, q.with]); p.stand(q.x + 1.6, q.y, q.h, 0.0); k.heat = 0.0
+				if q.type == "meet" and q.get("met", 0) == 0: ok(Game.cast.here(q.with), "someone waits", [m.id, q.with]); p.stand(q.x + 0.9, q.y, q.h, 0.0); k.heat = 0.0
 				if q.type == "ride":
 					if p.mode == PlayerBody.FOOT: p.enter(Game.new_car("car", p.x, p.y, p.h, 0, 0, -77))
 					if q.aboard: p.car.x = q.to_x; p.car.y = q.to_y
-					elif Game.cast.here(q.with): var o: PedBody = Game.cast.units[q.with].officer; p.car.x = o.x + 2.0; p.car.y = o.y; p.car.h = o.h
+					elif Game.cast.here(q.with): var o: PedBody = Game.cast.units[q.with].officer; p.car.x = o.x + 2.0; p.car.y = o.y; p.car.h = o.h; q.wait = 9.0
 					p.x = p.car.x; p.y = p.car.y; p.h = p.car.h; p.vx = 0.0; p.vy = 0.0
+				if q.type == "hack" and Game.marks.wares:
+					if p.mode == PlayerBody.CAR: p.exit(false)
+					var w := Game.marks.wares[0]
+					p.stand(w.x + 2.5, w.y, w.h, PI); Game.scanner.set_on(true); run(0.2)
+					ok(Game.scanner.target.get("kind", "") == "box", "a box to switch", [m.id, Game.scanner.on, Game.scanner.target]); main.use()
+				if q.type == "scan": var o: PedBody = Game.cast.units[q.with].officer; if p.mode == PlayerBody.CAR: p.exit(false)
+				if q.type == "scan": var o: PedBody = Game.cast.units[q.with].officer; p.stand(o.x + 9.0, o.y, o.h, PI); Game.scanner.set_on(true); run(1.2); if j.state != "active" or j.job.steps[j.job.i] != q: continue
 				if q.type == "tail": q.on = 999.0; p.x = q.target.x - 30.0; p.y = q.target.y
 				if q.type in ["fetch", "hand_in"]: Game.indoors.goal.taken = true
 				if q.type == "smash": for w in Game.marks.wares.duplicate(): Game.marks.strike(w, 999.0)
@@ -2600,7 +2612,7 @@ func t_story() -> void:
 					p.car.x = q.x; p.car.y = q.y; p.x = q.x; p.y = q.y; p.h = q.h; p.vx = 0.0; p.vy = 0.0
 				if s.asking: s.choose(branch)
 				run(0.1)
-			ok(s.done.has(m.id), "can be finished: " + m.id, j.job.get("i", -1))
+			ok(s.done.has(m.id), "can be finished: " + m.id, [j.job.get("i", -1), k.down, main.hud._note.text, why])
 			if Game.finds.run: Game.finds.end(false); j.state = "idle"      # the last step was on a skull
 			if not s.done.has(m.id): return
 			played += 1
@@ -2608,6 +2620,8 @@ func t_story() -> void:
 		ok(favours.has("house_call") == (branch == 0), "the deal with Brandt costs Rosa's trust", favours)
 		ok(s.done.has("overtime") == (branch == 0), "Brandt calls only her friends")
 		ok(s.done.has("correction") and s.done.has("family_discount"), "missions by standing")
+	Bus.banner.disconnect(hear)
+	ok(talks > 40, "talks are films", talks)
 	ok(played >= 100 and _enemies().is_empty(), "all missions", [played, _enemies().map(func(u: Classic.Unit) -> String: return u.side_of)])
 	j.state = "ringing"
 	s.done.clear()
@@ -2616,6 +2630,33 @@ func t_story() -> void:
 	ok(s.asking.size() > 0, "the phone asks")
 	main.use()
 	ok(j.job.get("kind", "") == "story", "and the story begins")
+## The survey view: who may use it when, and what it switches.
+func t_scanner() -> void:
+	await fresh()
+	var s := Game.scanner
+	var p := Game.player
+	var k := Game.classic
+	Game.story.done.clear(); s.press()
+	ok(not s.on, "at first the scanner only beeps")
+	for id: String in Scanner.FROM.values(): Game.story.done[id] = true
+	ok(s._junctions.size() > 0, "junctions with lights", s._junctions.size())
+	if s._junctions:
+		p.stand(s._junctions[0] - 14.0, s._junctions[1], Game.map.height(s._junctions[0] - 14.0, s._junctions[1], 1e4), 0.0)
+		s.press(); run(0.3)
+		ok(s.on and s.amount > 0.0 and s.cells >= Scanner.CELLS, "the view is on")
+		s.target = { "kind": "signals", "at": Vector3(s._junctions[0], s._junctions[1], p.h + 3.0), "it": 0, "key": 0 }
+		ok(s.act() and s.cells < Scanner.CELLS, "lights take power")
+		ok(Game.traffic.force_signals(s._junctions[0], s._junctions[1], 40.0, 2, 1.0) and not Game.traffic.force_signals(1e5, 1e5, 40.0, 2, 1.0), "only where there are lights")
+	var one := s.profile(4711)
+	ok(one == s.profile(4711) and one.score > 0 and one.score < 100, "everybody has one life", one)
+	s.cells = Scanner.CELLS
+	k.heat = 3.0; s.erase_street(); ok(s.holes.is_empty(), "are you sure?"); s.erase_street()
+	ok(s.holes.size() == 1 and s.unseen() and s.around(pt(p) + Vector2(300, 0), pt(p)).distance_to(pt(p)) > Scanner.HOLE, "the street is gone, patrols stop at its edge")
+	s.set_on(false); k.heat = 0.0
+	Game.story.done["deleted"] = true; s.press(); ok(not s.on and s.nobody(), "deleted: dark, and unseen")
+	Game.story.done["campaign_trail"] = true; s.press(); ok(s.on, "Mira built another one"); s.set_on(false)
+	Game.story.done["ending_law"] = true; s.press(); ok(not s.on, "the Atlas is off")
+	Game.story.done.clear(); s.clear()
 ## The editor's pages, a mission played from it, and one from a stranger.
 func t_editor() -> void:
 	await fresh()
@@ -3414,7 +3455,7 @@ func t_film() -> void:
 	var e := InputEventKey.new()
 	e.physical_keycode = KEY_SPACE; e.pressed = true
 	f._input(e)
-	ok(not Cinema.on and not f.visible and main.camera.fov == 42.0, "any key ends it")
+	ok(not Cinema.on and not f.visible and main.camera.fov == 42.0, "any key ends it", [Cinema.on, f.visible, main.camera.fov, f._fov, f._i, f._shots.size()])
 ## What was done in a world is still done after leaving and coming back.
 func t_worlds() -> void:
 	var m: StartMenu = main.menu

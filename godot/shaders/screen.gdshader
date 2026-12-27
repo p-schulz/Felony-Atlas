@@ -16,6 +16,7 @@ uniform vec2 sun_at = vec2(0.5);
 uniform float drain = 0.0;     // low health: the colour goes, red last
 uniform float drunk = 0.0;     // everything twice, and nothing keeps still
 uniform float sway = 1.0;      // 0: only twice, for those who switched the shaking off
+uniform float survey = 0.0;    // the city as the Atlas sees it: outlines, and what is in them does not matter
 uniform float brightness = 1.0; // lifts the dark more than the light
 const float LEVELS = 14.0;
 
@@ -83,6 +84,18 @@ void fragment() {
 	if (drain > 0.0) {
 		float l = dot(s, vec3(0.2126, 0.7152, 0.0722)), red = clamp((s.r - max(s.g, s.b)) * 3.0, 0.0, 1.0);
 		s = mix(s, vec3(l) * vec3(1.03, 0.99, 0.98), drain * 0.85 * (1.0 - 0.6 * red));
+	}
+	if (survey > 0.0) {
+		vec3 w = vec3(0.30, 0.59, 0.11);
+		vec2 e = SCREEN_PIXEL_SIZE * 1.5;
+		float l = dot(s, w);
+		float gx = dot(textureLod(screen, uv + vec2(e.x, 0.0), 0.0).rgb - textureLod(screen, uv - vec2(e.x, 0.0), 0.0).rgb, w);
+		float gy = dot(textureLod(screen, uv + vec2(0.0, e.y), 0.0).rgb - textureLod(screen, uv - vec2(0.0, e.y), 0.0).rgb, w);
+		float edge = smoothstep(0.05, 0.32, length(vec2(gx, gy)));
+		vec3 plan = vec3(0.035, 0.075, 0.095) + l * vec3(0.20, 0.36, 0.40) + edge * vec3(0.32, 0.72, 0.74);
+		// What is really red or orange stays so: brake lights, sirens, the jacket.
+		plan = mix(plan, s, 0.75 * smoothstep(0.18, 0.4, s.r - max(s.g, s.b)));
+		s = mix(s, plan, survey * 0.88);
 	}
 	COLOR = vec4(clamp(s, 0.0, 1.0), 1.0);
 }
