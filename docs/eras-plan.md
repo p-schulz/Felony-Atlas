@@ -32,7 +32,7 @@ Hats of 1890 follow standing: the richer the district, the taller. They fall off
 | Fact | Consequence |
 |---|---|
 | The generator is C++, takes its settings from `Options` (`core/src/gen/model.h`) and needs about 2.3 s for 1 km of Stuttgart. | Good. A city per era can be made on the player's machine; no four packages to ship. |
-| The raw map data of the listed cities comes with the game (`godot/cities/*.osm.gz`), and new places are cached. | Good. The ready-made packages (`godot/maps`) stay "today". |
+| The raw map data of the listed cities comes with the game (`godot/cities/*.osm.gz`), and new places are cached. | Good. The ready-made packages (`godot/maps`) stay "today". Stuttgart and the tutorial town ship only ready-made: their raw data has to be added. |
 | Buildings are built from few materials: six facades, chosen in one function (`facade_for` in `buildings.cpp`). | Good. That function is where an era decides. |
 | Materials are a table read at load time (`materials.gd`). | Good. Textures, colours and roughness can be swapped without touching meshes. |
 | Festivals already change light, trees, decoration and clothes by a name (`Seasons`, `Festive`, `Costume`). | Good. The pattern for eras. They are independent: Christmas in 1890 is allowed, and will be asked for. |
