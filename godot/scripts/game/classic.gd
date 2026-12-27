@@ -487,7 +487,7 @@ func _hunted(c: CarBody) -> bool:
 	var job := Game.jobs.job
 	if Game.jobs.state != "active" or job.get("i", 0) >= job.get("steps", []).size(): return false
 	var s: Dictionary = job.steps[job.i]
-	return s.type == "wreck" and s.get("target") == c
+	return s.get("type", "") == "wreck" and s.get("target") == c
 func damage(c: CarBody, amount: float, cause := "shot") -> void:
 	if c == null or c.wreck or c.rail or amount <= 0.0: return
 	if c == Game.player.car and Game.feats.on("cover") or Game.magic.safe(c): return

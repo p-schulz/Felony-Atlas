@@ -125,6 +125,7 @@ func t_net() -> void:
 		s.together.offer(which)
 		s.together.hear({ "kind": Packets.DID, "slot": 1, "what": Together.YES, "n": 0 }); run(0.6)
 		ok(s.together.on(), "%s begins" % which)
+		ok(not Game.classic._hunted(Game.new_car("car", p.x, p.y, p.h, 0.0, 0, -13)), "a stranger's car is no target of it")
 		var van := Game.new_car("van", p.x, p.y, p.h, 0.0, 0x808080, -12)
 		var log_: Array[int] = []
 		for i in 1500:
