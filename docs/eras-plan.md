@@ -1,6 +1,8 @@
 # Plan: eras
 
-Status: **a plan, nothing of it is built.** Sizes marked *est.* are estimates.
+Status: **stage 0 and the first half of 2089 are built, as an experiment.** Everything else is a plan. Sizes marked *est.* are estimates.
+
+**To see it:** Options > Graphics > Tools > Developer mode on. Then New world > Era > 2089, choose a city, create. Developer mode is off in a fresh game and nothing of this shows without it; a world of another era is not opened either. "Today" is the same as before, down to the bytes of a generated city (a test and a comparison of two cities say so).
 
 The same real streets in another time: a neon city with hovering cars, the twenties with fedoras, or horse carriages under coal smoke with hats that need their own right of way. The map stays real. Everything on it is dressed.
 
@@ -32,7 +34,7 @@ Hats of 1890 follow standing: the richer the district, the taller. They fall off
 | Fact | Consequence |
 |---|---|
 | The generator is C++, takes its settings from `Options` (`core/src/gen/model.h`) and needs about 2.3 s for 1 km of Stuttgart. | Good. A city per era can be made on the player's machine; no four packages to ship. |
-| The raw map data of the listed cities comes with the game (`godot/cities/*.osm.gz`), and new places are cached. | Good. The ready-made packages (`godot/maps`) stay "today". Stuttgart and the tutorial town ship only ready-made: their raw data has to be added. |
+| The raw map data of the listed cities comes with the game (`godot/cities/*.osm.gz`), and new places are cached. | Good. The ready-made packages (`godot/maps`) stay "today". Stuttgart's raw data now comes along as well (2.3 MB); the tutorial town exists only ready-made and stays today. |
 | Buildings are built from few materials: six facades, chosen in one function (`facade_for` in `buildings.cpp`). | Good. That function is where an era decides. |
 | Materials are a table read at load time (`materials.gd`). | Good. Textures, colours and roughness can be swapped without touching meshes. |
 | Festivals already change light, trees, decoration and clothes by a name (`Seasons`, `Festive`, `Costume`). | Good. The pattern for eras. They are independent: Christmas in 1890 is allowed, and will be asked for. |
@@ -45,7 +47,20 @@ Hats of 1890 follow standing: the richer the district, the taller. They fall off
 
 ## 3. How it is built
 
-**An era is a data file**, `godot/eras/<id>.json`, and one number in the world. Nothing in the code asks "is it 1926?"; it asks the era for what it needs.
+**An era is a data file**, `godot/eras/<id>.json`. Nothing in the code asks "is it 1926?"; it asks the era for what it needs. As built so far (`scripts/world/era.gd` reads it, `eras/2089.json` is the example):
+
+| Key | What it does | Where |
+|---|---|---|
+| `generator` | shares of houses that grew, have pipes, screens, light strips; of pairs with a bridge | `core/src/gen/era.cpp`, `buildings.cpp` |
+| `surfaces` | tint, roughness and light per material | `materials.gd`, `looks_of()` |
+| `light` | sky, haze and light, by the height of the sun | `daylight.gd` |
+| `air`, `gloom`, `damp` | how near the haze is; how dark noon is, so that lamps burn; how wet streets always are | `world.gd`, `weather.gd` |
+| `weather` | how much likelier which weather is | `weather.gd` |
+| `lamps` | colours of street lamps, one after the other | `city_lights.gd`, `world.gd` |
+| `cars` | height above the ground, colour of the light below | `agent_view.cpp` |
+| `people` | share with light in their clothes | `person.gdshader` |
+
+"Today" has no file: it is the absence of one, so that nothing can change it by accident. The era is written into the map package; the save repeats it for the menu, and in multiplayer it comes with the package. The larger picture, with what is still to come:
 
 ```
 eras/1926.json
@@ -82,8 +97,8 @@ Two layers, because they cost differently:
 
 | Stage | What | Size *est.* | Looks like |
 |---|---|---|---|
-| 0 | Era files, `Era` class, id in world, save and menu, material swap, generator options, tests. "Today" becomes the first era file and must look the same as before. | small | nothing new, on purpose |
-| 1 | **2089, first half**: light, haze, rain, signs and screens, raised storeys, pipes, skybridges, hover cars, clothes with light | medium | the first picture to show |
+| 0, **built** | Era files, `Era` class, id in world, save and menu, material swap, generator options, tests. "Today" must look the same as before. | small | nothing new, on purpose |
+| 1, **built** | **2089, first half**: light, haze, rain, signs and screens, raised storeys, pipes, skybridges, hover cars, clothes with light | medium | the first picture to show |
 | 2 | 2089, second half: air lanes, drones for the police, advertising ships, interiors, weapons' looks | medium | |
 | 3 | **1926**: facades, setts, lamps, five car bodies, lorry, tram, hats and coats, police, weapons, policemen at junctions | medium | |
 | 4 | **1890**: horse with gaits, carriage, cart, horse bus, horse tram, smoke from every chimney, gas lamps, the hats | large | the largest one |
@@ -103,10 +118,9 @@ Stages 0 and 1 are the test. If the second era does not feel like another game a
 | Haze, screens and rain cost frames, on phones first. | Screens are emissive textures, not lights. Smoke of distant chimneys is one card each. Same presets as now. |
 | Delays version 1.0. | Eras are an update after 1.0, or its headline. Not both. |
 
-**My advice:** publish 1.0 with today's city, prepare stage 0 when it does not disturb, and make 2089 the first large update.
+**Decided:** 1.0 ships with today's city. Eras are in it, behind developer mode, until one of them is worth being shown.
 
 ## 7. To decide
 
-1. Order: 2089 first, as above, or 1926, which is the safer one?
-2. Eras before or after version 1.0?
-3. Hover cars over water: yes or no?
+1. After playing 2089: does it feel like another game? If not, stop here.
+2. Hover cars over water: yes or no?

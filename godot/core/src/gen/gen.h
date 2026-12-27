@@ -364,6 +364,10 @@ void emit_signs(Gen &g, const HeightFn &surface);
 void emit_buildings(Gen &g, const HeightFn &ground_at);
 void emit_roof_stairs(Gen &g, const HeightFn &ground_at, const HeightFn &foot_at);
 void emit_billboards(Gen &g, const HeightFn &ground_at);
+struct Block { const Pts *outer; double top; const Footprint *fp; bool raised; };       // a house as others see it
+std::vector<Block> blocks_of(const Gen &g);
+bool stairs_at(const Gen &g, const Pt &p);
+void emit_era(Gen &g, const HeightFn &ground_at);  // era.cpp
 
 // ---------- traffic graph (traffic/graph.js, traffic/rail.js) ----------
 // Arclength of the unmarked crossing at one end of a road edge; false: none there.

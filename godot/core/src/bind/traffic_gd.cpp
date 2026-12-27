@@ -481,6 +481,7 @@ void OsmAgentView::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("set_costume", "on"), &OsmAgentView::set_costume);
 	ClassDB::bind_method(D_METHOD("set_outfit", "costume"), &OsmAgentView::set_outfit);
 	ClassDB::bind_method(D_METHOD("set_steady", "on"), &OsmAgentView::set_steady);
+	ClassDB::bind_method(D_METHOD("set_hover", "metres", "light"), &OsmAgentView::set_hover);
 	ClassDB::bind_method(D_METHOD("set_jacket", "rgb"), &OsmAgentView::set_jacket);
 	ClassDB::bind_method(D_METHOD("build_signals", "map"), &OsmAgentView::build_signals);
 	ClassDB::bind_method(D_METHOD("update", "traffic", "alpha", "standing", "extra_cars", "extra_peds"), &OsmAgentView::update);

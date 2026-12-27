@@ -87,7 +87,7 @@ static func _grey(c: Color, k: float, darker: float) -> Color:
 	var o := c.lerp(Color(l, l, l), k) * (1.0 - darker)
 	return Color(o.r, o.g, o.b)
 
-static func at(sun: Vector2, rain: float, fog_amount: float, snow: float, cover: float, grit := false) -> Daylight:
+static func at(sun: Vector2, rain: float, fog_amount: float, snow: float, cover: float, grit := false, era: Era = null) -> Daylight:
 	var o := Daylight.new()
 	var e := sun.y
 	var i := 0
@@ -95,6 +95,7 @@ static func at(sun: Vector2, rain: float, fog_amount: float, snow: float, cover:
 	var a: Dictionary = KEYS[i]
 	var b: Dictionary = KEYS[i + 1]
 	if grit: a = a.merged(GRIT[i], true); b = b.merged(GRIT[i + 1], true)
+	if era and era.id: a = a.merged(era.light(a.e), true); b = b.merged(era.light(b.e), true)
 	var t := clampf((e - a.e) / (b.e - a.e), 0.0, 1.0)
 	o.hemi_sky = _mix(a.hs, b.hs, t)
 	o.hemi_ground = _mix(a.hg, b.hg, t)

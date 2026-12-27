@@ -28,7 +28,7 @@ func _ready() -> void:
 	main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	main.set_process(false)
-	for t: String in ["live"] if only == "live" else ["packages", "textures", "daylight", "weather", "drive", "small", "bench", "start", "enter", "jobs", "combat", "medics", "bumps", "corners", "reel", "sandbox", "town", "sites", "police", "search", "duty", "beat", "stream", "finds", "tank", "heli", "water", "poles", "props", "bikes", "places", "trade", "rules", "rails", "news", "money", "extras", "streets", "power", "load", "below", "indoors", "tunnels", "santa", "festive", "feasts", "gifts", "race", "feats", "plants", "fire", "fronts", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "again", "editor", "traffic", "input", "look", "choices", "signs", "works", "size", "ui", "film", "worlds", "sound", "maker", "boarding", "damage", "churches", "tracks", "outskirts", "clothes", "impact", "habits", "interface", "net", "company"]:
+	for t: String in ["live"] if only == "live" else ["packages", "textures", "daylight", "weather", "drive", "small", "bench", "start", "enter", "jobs", "combat", "medics", "bumps", "corners", "reel", "sandbox", "town", "sites", "police", "search", "duty", "beat", "stream", "finds", "tank", "heli", "water", "poles", "props", "bikes", "places", "trade", "rules", "rails", "news", "money", "extras", "streets", "power", "load", "below", "indoors", "tunnels", "santa", "festive", "feasts", "gifts", "race", "feats", "plants", "fire", "fronts", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "again", "editor", "traffic", "input", "look", "choices", "signs", "works", "size", "ui", "film", "worlds", "sound", "maker", "boarding", "damage", "churches", "tracks", "outskirts", "clothes", "impact", "habits", "interface", "net", "company", "eras"]:
 		if only and t not in only.split(",") and t != "start": continue
 		var t0 := Time.get_ticks_msec()
 		var f := failed
@@ -195,6 +195,52 @@ func t_company() -> void:
 		ok(OS.get_process_exit_code(pids[i]) == 0, "the %s is content" % ["host", "guest"][i], "godot --headless --path godot res://tests/two.tscn -- host, and guest, say why")
 
 # ---------- data ----------
+func t_eras() -> void:
+	var menu: Node = main.menu
+	var has := func(label: String) -> bool: return menu._rows.any(func(r: Dictionary) -> bool: return r.get("label", "") == label)
+	Settings.values.dev = false
+	menu._new_world()
+	ok(not has.call("ERA") and not Era.allowed("2089") and Era.allowed(""), "without developer mode there is nothing of it")
+	menu._go("dev"); ok(has.call("DEVELOPER MODE"), "the switch is with the tools")
+	Settings.values.dev = true
+	menu._new_world(); ok(has.call("ERA") and Era.allowed("2089") and not Era.allowed("1066"), "with it there is")
+	var near: int = menu._maps.size()
+	menu._step_era(1)
+	ok(menu._era == "2089" and menu._maps.all(func(m: Dictionary) -> bool: return m.era == "2089") and menu._maps.size() != near, "cities of that time only", menu._maps)
+	# Today stays as it was, to the last bit.
+	var mats: Materials = main.world.mats
+	var w := Vector2(170, 12)
+	var a := Daylight.at(w, 0.2, 0.1, 0, 0, true)
+	var b := Daylight.at(w, 0.2, 0.1, 0, 0, true, Era.new())
+	ok(a.sky == b.sky and a.fog == b.fog and a.hemi_intensity == b.hemi_intensity and Daylight.at(w, 0.2, 0.1, 0, 0, true, Era.of("2089")).fog != a.fog, "light of today, light of then")
+	ok(mats.looks_of(Era.new()) == mats._today and mats.looks_of(Era.of("2089")).get_data() != mats._today.get_data(), "surfaces of today are not touched")
+	for k: String in Era.of("2089").surfaces(): if not mats.table.has(k): ok(false, "a surface nobody knows", k)
+	var maker: MapMaker = menu.maker
+	var c: Dictionary = MapMaker.cities().filter(func(q: Dictionary) -> bool: return q.id == "karlsruhe")[0].duplicate()
+	c.half = 150
+	maker.era = Era.TODAY
+	var now := await maker.make_city(c)
+	maker.era = "2089"
+	var then := await maker.make_city(c)
+	maker.era = Era.TODAY
+	var p := MapPackage.new()
+	var q := MapPackage.new()
+	ok(p.open(now) and q.open(then) and not p.manifest.has("era") and q.manifest.era == "2089" and now != then, "a package for each time", [now, then, maker.error])
+	ok("era_cyan" in q.manifest.materials and not p.manifest.materials.any(func(n: String) -> bool: return n.begins_with("era_")), "light strips then, none today")
+	p.close(); q.close()
+	await main.play(then, { "seed": 5 })
+	ok(Era.now.id == "2089" and mats.era == "2089" and main.world.night >= 0.25 and Game.running, "played there")
+	main.advance(0.1, none)
+	var id := SaveGame.create("Neon", { "id": then.get_file().get_basename(), "title": "K", "half": 150.0, "era": "2089" })
+	ok(SaveGame.read(id)[0].get("era") == "2089" and not SaveGame.read(SaveGame.create("Now", { "id": "test-town", "title": "T", "half": 150.0, "era": "" }))[0].has("era"), "a world remembers its time")
+	Settings.values.dev = false
+	Game.running = false
+	await main.play_world(id)
+	ok(not Game.running and menu._note != "", "and is not opened without developer mode")
+	await main.world.load_map(MapPackage.find("test-town"))
+	ok(Era.now.id == Era.TODAY and mats.era == Era.TODAY, "back to today")
+	for f: String in [now, then]: if f: DirAccess.remove_absolute(f)
+	menu._new_world(); menu.visible = false
 func t_packages() -> void:
 	var l := MapPackage.list()
 	ok(l.size() >= 2, "packages found", l)

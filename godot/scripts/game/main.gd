@@ -223,6 +223,7 @@ func play_world(id: String) -> void:
 	Game.save.write()
 	var q := SaveGame.read(id)
 	if q.is_empty(): menu.failed("This world cannot be read."); return
+	if not Era.allowed(q[0].get("era", Era.TODAY)): menu.failed("THIS WORLD IS EXPERIMENTAL: IT NEEDS DEVELOPER MODE"); return
 	var file := MapPackage.find(q[0].map)
 	if file == "": menu.failed(tr("The city of this world is missing: %s") % q[0].place); return
 	var first: bool = not q[1].has("player") and Settings.get_value("intro")
@@ -321,6 +322,7 @@ func _travel(w: Dictionary) -> void:
 	if file == "" or not p.open(file) or p.mark() != w.mark:
 		p.close(); s.end(tr("YOU DO NOT HAVE THIS CITY, OR ANOTHER VERSION OF IT: %s") % w.title); return
 	p.close()
+	if not Era.allowed(p.manifest.get("era", Era.TODAY)): s.end("THIS CITY IS EXPERIMENTAL: IT NEEDS DEVELOPER MODE"); return
 	menu.show_world({ "id": "", "name": w.title })
 	var id := s.get_instance_id()
 	_lost = ""

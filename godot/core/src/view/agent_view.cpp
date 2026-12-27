@@ -68,7 +68,7 @@ const AgentView::Motion &AgentView::follow(const Body &v, double x, double y, do
 	Motion &m = it->second;
 	m.seen = frame;
 	const double dx = x - m.x, dy = y - m.y, dt = time - m.t;
-	if (fresh || dx * dx + dy * dy > 36 || dt > 0.5 || dt < 0) { const double s = m.spin; m = Motion{ x, y, yaw, time }; m.spin = s; m.seen = frame; return m; }
+	if (fresh || dx * dx + dy * dy > 36 || dt > 0.5 || dt < 0) { const double s = m.spin, r = m.rise; m = Motion{ x, y, yaw, time }; m.spin = s; m.rise = r; m.seen = frame; return m; }
 	if (dt < 1e-4) return m;
 	const double fwd = dx * std::cos(yaw) + dy * std::sin(yaw);
 	double turn = yaw - m.yaw;
@@ -284,6 +284,18 @@ void AgentView::vehicle(const Body &body, double alpha) {
 	static const Motion STILL{};
 	if (v.only) { const float c = float(std::cos(v.roll)), q = float(std::sin(v.roll)); base = mul(base, Mat34{ { 1, 0, 0, 0, 0, c, -q, 0, 0, q, c, 0 } }); }
 	const Motion &m = v.only || v.id < -1000000 || semantic ? STILL : follow(body, base.m[3], -base.m[11], v.pyaw + dyaw * alpha, v.L * 0.6);
+	const Mat34 floor = base;
+	const bool floats = hover > 0 && springs && !semantic;
+	if (floats) {
+		// Up when somebody is in it, down on the ground when left alone; the rear follows the bend like a boat's.
+		const bool used = v.rider || &body == own || v.siren || std::fabs(v.v) > 0.3;
+		if (v.id >= -1000000) { Motion &r = motions[&body]; const double dt = std::min(0.1, std::max(0.0, time - r.risen)); r.risen = time; r.rise += ((used ? 1.0 : 0.12) - r.rise) * (1 - std::exp(-dt / 0.45)); }
+		base = mul(base, box_at(0, float(hover * m.rise + (used ? 0.035 * std::sin(time * 2.3 + v.id) : 0)), 0, 1, 1, 1));
+	}
+	if (floats && m.rise > 0.3) {
+		const float k = float(m.rise) * (0.35f + 0.65f * float(night)), c[3] = { under[0] * k, under[1] * k, under[2] * k };
+		push(P_GLOW, mul(floor, box_at(0, 0.08f, 0, float(v.L) * 1.35f, 1, float(v.W) * 2.3f)), c);
+	}
 	// What sits on the springs.
 	Mat34 sprung = base;
 	if (springs) {
@@ -394,6 +406,16 @@ void AgentView::vehicle(const Body &body, double alpha) {
 			continue;
 		}
 		if (p.role != VehiclePart::Still) {
+			if (floats) {
+				// Where the wheels were, rotors lie flat in a ring; what the arches would show is closed.
+				const float r = p.sx * 0.98f, z = p.z * 0.86f, y = 0.27f;
+				{
+					push(P_DARK, mul(sprung, box_at(p.x, y + 0.13f, z, r, 0.2f, 0.36f)), hex(0x15171c).c, 1, BARE);
+				}
+				const float rim[4] = { 0, 0, 0, 0 };
+				push(POOL[p.mat], mul(sprung, mul(box_at(p.x, y, z, 1, 1, 1), mul(Mat34{ { 1, 0, 0, 0, 0, 0, 1, 0, 0, -1, 0, 0 } }, mul(rot_z(0, 0, 0, float(std::fmod(time * 9 * m.rise + p.x, 2 * PI)), 1, 1, 1), box_at(0, 0, 0, p.sx * 0.92f, p.sy * 0.92f, p.sz * 0.7f))))), v.wreck ? hex(0x303030).c : white.c, 1, rim);
+				continue;
+			}
 			// Wheels show their outside, turn, and in front steer.
 			const double a = -m.spin / (p.sy / 2), side = p.z < 0 ? PI : 0;
 			const Mat34 w = mul(mul(mul(box_at(p.x, p.y, p.z, 1, 1, 1), pose(0, 0, 0, p.role == VehiclePart::Steers ? m.steer : 0, 0, 1)), rot_z(0, 0, 0, float(std::fmod(a, 2 * PI)), 1, 1, 1)), mul(pose(0, 0, 0, side, 0, 1), box_at(0, 0, 0, p.sx, p.sy, p.sz)));
@@ -437,7 +459,7 @@ void AgentView::vehicle(const Body &body, double alpha) {
 	}
 	if (semantic) return;
 	const float L = float(v.L), W = float(v.W);
-	Mat34 sm = mul(base, box_at(0, 0.08f, 0, L + 1.1f, 1, W + 1.1f));
+	Mat34 sm = mul(floor, box_at(0, 0.08f, 0, L + 1.1f, 1, W + 1.1f));
 	sm.m[3] += SHADOW_SHIFT; sm.m[11] += SHADOW_SHIFT;
 	push(P_SHADOW, sm, white.c, casters + (&body == own) >= 2 && casters ? 0.6f : 1.f);      // darker where there is no other
 	const float hw = slim ? 0.f : W / 2 - 0.3f;
@@ -453,7 +475,7 @@ void AgentView::vehicle(const Body &body, double alpha) {
 		const bool little = v.type >= VType::Bicycle && &body != own;
 		l.head = !little;
 		const float len = v.rail ? 36.f : v.type == VType::Bus || v.type == VType::Truck ? 30.f : v.type == VType::Tank ? 22.f : v.type >= VType::Bicycle ? 14.f : 26.f;
-		l.beam = mul(base, box_at(L / 2 + len / 2 - 0.4f, 0.07f, 0, len, 1, std::max(10.f, W * 6.f)));
+		l.beam = mul(floor, box_at(L / 2 + len / 2 - 0.4f, 0.07f, 0, len, 1, std::max(10.f, W * 6.f)));
 		put(l.real[0], real(L_HEAD, hl - 0.1, 0.7 * k, len * 1.6));
 		put(l.real[1], real(v.brake ? L_BRAKE : L_TAIL, -hl - 0.35, 0.7 * k, v.brake ? 6.5 : 4));
 		if (little) { light(P_GLARE, L / 2, 0.9f, 0, 0.7f, 0.7f, 1.6f, 1.5f, 1.3f); light(P_GLARE, -L / 2, 0.5f, 0, 0.5f, 0.5f, 1.4f, 0.1f, 0.05f); }
@@ -463,7 +485,7 @@ void AgentView::vehicle(const Body &body, double alpha) {
 			if (v.brake) light(P_GLARE, -L / 2 - 0.1f, 0.85f, sd * hw, 0.8f, 0.8f, 2.6f, 0.18f, 0.08f);
 			else light(P_GLARE, -L / 2 - 0.1f, 0.85f, sd * hw, 0.8f, 0.8f, 1.2f, 0.08f, 0.04f);
 		}
-		l.glow = mul(base, box_at(-L / 2 - 1.1f, 0.06f, 0, 3.4f, 1, W * 1.6f));
+		l.glow = mul(floor, box_at(-L / 2 - 1.1f, 0.06f, 0, 3.4f, 1, W * 1.6f));
 		const float g[2][3] = { { 0.36f, 0.025f, 0.015f }, { 0.9f, 0.06f, 0.03f } };
 		std::copy(g[v.brake ? 1 : 0], g[v.brake ? 1 : 0] + 3, l.glow_rgb);
 	}
@@ -472,7 +494,7 @@ void AgentView::vehicle(const Body &body, double alpha) {
 	if (v.siren && !v.wreck) {
 		const float k = float(0.35 + 0.65 * night), H = float(v.H);
 		l.wail = true;
-		l.siren = mul(base, box_at(0, 0.06f, phase ? -1.2f : 1.2f, 13, 1, 13));
+		l.siren = mul(floor, box_at(0, 0.06f, phase ? -1.2f : 1.2f, 13, 1, 13));
 		const float c[2][3] = { { 1.6f * k, 0.12f * k, 0.12f * k }, { 0.25f * k, 0.4f * k, 1.6f * k } };
 		const bool blue = tone == Blue || (tone == RedBlue && phase);
 		std::copy(c[blue], c[blue] + 3, l.siren_rgb);

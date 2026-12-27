@@ -5,6 +5,7 @@
 #include <cstring>
 #include "agents_gd.h"
 #include "map_gd.h"
+#include <godot_cpp/variant/color.hpp>
 #include <godot_cpp/classes/multi_mesh.hpp>
 #include <godot_cpp/classes/image.hpp>
 #include <godot_cpp/classes/image_texture.hpp>
@@ -114,6 +115,7 @@ public:
 	void set_outfit(int c) { v.costume = c; }
 	void set_steady(bool on) { v.steady = on; }      // sirens shine, they do not flash
 	void set_jacket(int64_t rgb) { v.jacket = rgb; }
+	void set_hover(double m, const godot::Color &light) { v.hover = m; v.under[0] = light.r; v.under[1] = light.g; v.under[2] = light.b; }
 	// 1 or 0: vehicles painted for the country; lamps of the police, of the others (0 red and blue, 1 blue,
 	// 2 red); then jacket, trousers, cap, band, badge of police, medics, fire fighters.
 	void set_livery(const godot::PackedInt32Array &a);

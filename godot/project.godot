@@ -295,6 +295,10 @@ lx_slant={
 "type": "vec2",
 "value": Vector2(0, 0)
 }
+lx_neon={
+"type": "float",
+"value": 0.0
+}
 lx_ink={
 "type": "float",
 "value": 1.0

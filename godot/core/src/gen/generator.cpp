@@ -1102,6 +1102,7 @@ struct Main {
 		// Roof stairs stand on what is walkable there now (ground, roads, sidewalks).
 		if (o.buildings && o.roof_stairs) emit_roof_stairs(g, [&](double x, double y) { return jmax(top(x, y), G.sample(x, y)); }, [&](double x, double y) { return jmin(top(x, y), G.sample(x, y)); });
 		if (o.adverts && o.buildings) emit_billboards(g, [&](double x, double y) { return jmax(top(x, y), G.sample(x, y)); });
+		if (o.other_time() && o.buildings) emit_era(g, [&](double x, double y) { return jmax(top(x, y), G.sample(x, y)); });
 		if (stopped()) return true;
 		ParsedDistricts parsed;
 		if (o.districts || o.urban_ground) parsed = parse_districts(net);

@@ -58,7 +58,9 @@ const KEYS := {
 }
 
 var maker := MapMaker.new()
-var _maps: Array[Dictionary] = []
+var _maps: Array[Dictionary] = []     # of the time that is chosen
+var _era := Era.TODAY              # for a new world; only in developer mode another than today
+var _era_map := ""                 # and the city there
 var _page := "main"
 var _rows: Array[Dictionary] = []
 var _sel := 0
@@ -228,7 +230,7 @@ func _build() -> void:
 				_item("COPY", func() -> void: _copied(SaveGame.copy(_world.id)), "A SECOND WORLD, THE SAME SO FAR"),
 				_item("START OVER", _ask.bind("BACK TO DAY ONE?", func() -> void: SaveGame.reset(_world.id); _to_worlds(tr("%s STARTS ANEW") % _world.name)), "THE SAME CITY AND SEED, NOTHING DONE YET"),
 				_item("DELETE", _ask.bind("DELETE THIS WORLD?", func() -> void: SaveGame.remove(_world.id); _to_worlds(tr("%s IS GONE") % _world.name)), "FOR GOOD. THE CITY'S MAP STAYS"),
-				_return(), _head("SO FAR"), _fact("CITY", _world.place), _fact("SIZE", _km(_world.half)), _fact("SEED", str(_world.seed)), _fact("DAY", str(_world.day)), _fact("PLAYED", "%d:%02d H" % [secs / 3600, secs / 60 % 60]),
+				_return(), _head("SO FAR"), _fact("CITY", _world.place if not _world.has("era") else str(_world.place) + ", " + Era.of(_world.era).title()), _fact("SIZE", _km(_world.half)), _fact("SEED", str(_world.seed)), _fact("DAY", str(_world.day)), _fact("PLAYED", "%d:%02d H" % [secs / 3600, secs / 60 % 60]),
 				_fact("MONEY", Game.money_text(_world.money), Grit.GREEN), _fact("MISSIONS", str(_world.missions)), _fact("ODD JOBS", str(_world.get("odd_jobs", 0))), _fact("LAST VISIT", Time.get_datetime_string_from_unix_time(int(_world.played) + Time.get_time_zone_from_system().bias * 60, true).left(16))]
 			r[1].narrow = true
 		"create":
@@ -238,13 +240,16 @@ func _build() -> void:
 				_field("YOUR ADDRESS", _addr, "OPTIONAL: YOU LIVE AND START THERE. LOOKED UP ON OPENSTREETMAP"),
 				_item("CREATE", _create, "TIME, WEATHER AND CLASSIC MODE START AS IN OPTIONS", m.is_empty()), _return()]
 			r[4].color = Grit.GREEN
+			if Settings.get_value("dev"):
+				var e := Era.of(_era)
+				r.insert(4, _own("ERA", e.title(), "EXPERIMENTAL. %s" % tr(e.about()) if _era else "IN WHICH TIME THE CITY LIES. FOR GOOD", _step_era))
 		"city":
 			for m in _maps:
-				var q := _item(m.title, func() -> void: Settings.put("map", m.id); _go_back(), _km(m.half))
-				q.mark = m.id == Settings.get_value("map")
+				var q := _item(m.title, func() -> void: _choose(m.id); _go_back(), _km(m.half))
+				q.mark = m.id == _map().id
 				r.append(q)
 			for c: Dictionary in MapMaker.cities():
-				if _maps.any(func(m: Dictionary) -> bool: return m.title == c.title and m.half >= c.half - 1.0): continue
+				if _maps.any(func(m: Dictionary) -> bool: return m.title == c.title and m.half >= mini(int(c.half), MapMaker.max_half()) - 1.0): continue
 				r.append(_item(c.title, _get_city.bind(c), "CAME WITH THE GAME. BUILT IN SECONDS, NO INTERNET")); r[-1].color = DIM
 			r.append(_item("BUILD A NEW CITY", _go.bind("new"), "ANY PLACE ON OPENSTREETMAP")); r[-1].color = Grit.GREEN
 			r.append(_return())
@@ -430,7 +435,8 @@ func _dev_rows() -> Array[Dictionary]:
 	var v := get_viewport()
 	var at := maxi(0, VIEWS.map(func(q: Array) -> int: return q[0]).find(v.debug_draw))
 	var here := Game.running or not Benchmark.possible()
-	var r: Array[Dictionary] = [_choice("PROFILER", "perf", [["off", "OFF"], ["short", "GRAPH"], ["full", "ALL"]], "FRAME TIMES, SCRIPTS, GRAPHICS CARD, STUTTERS. ALSO F3"),
+	var r: Array[Dictionary] = [_switch("DEVELOPER MODE", "dev", "SHOWS WHAT IS NOT FINISHED. IT MAY LOOK ODD OR BREAK"), _head("MEASURING"),
+		_choice("PROFILER", "perf", [["off", "OFF"], ["short", "GRAPH"], ["full", "ALL"]], "FRAME TIMES, SCRIPTS, GRAPHICS CARD, STUTTERS. ALSO F3"),
 		_item("STOP RECORDING" if Prof.recording else "RECORD A PROFILE", _record, "EVERY FRAME INTO A TABLE, TWO MINUTES AT MOST. ALSO F4" if Game.running else "WHILE YOU PLAY", not Game.running),
 		_item("WHAT COSTS WHAT", func() -> void: bench.emit("costs"), "FROM THE TITLE SCREEN ONLY" if here else "TURNS EVERY SETTING DOWN ONCE AND MEASURES WHAT IT SAVES", here)]
 	if RenderingServer.get_current_rendering_method() == "forward_plus":
@@ -670,8 +676,12 @@ func _status_rows() -> Array[Dictionary]:
 	for q: Array in [["SHOTS", "shots"], ["KNOCKED DOWN", "knockdowns"], ["WRECKS", "wrecks"], ["ARRESTED", "arrests"], ["HOSPITAL", "knockouts"]]: r.append(_fact(q[0], str(k.stats[q[1]])))
 	return r
 static func _km(half: float) -> String: return "%.1f X %.1f KM" % [half / 500.0, half / 500.0] if half >= 500.0 else "%d X %d M" % [2 * half, 2 * half]
+func _chosen() -> String: return _era_map if _era else Settings.get_value("map")
+func _choose(id: String) -> void:
+	if _era: _era_map = id
+	else: Settings.put("map", id)
 func _map() -> Dictionary:
-	for m in _maps: if m.id == Settings.get_value("map"): return m
+	for m in _maps: if m.id == _chosen(): return m
 	return _maps[0] if _maps else {}
 ## Pages to read: up and down scroll.
 func _reading() -> bool: return _page in ["status", "credits"] or _page == "keys" and _device == "TOUCH"
@@ -722,7 +732,12 @@ func refresh_worlds() -> void:
 func _look_of(w: Dictionary) -> Texture2D:
 	if not _looks.has(w.id): _looks[w.id] = SaveGame.picture(w)
 	return _looks[w.id]
+func _step_era(by: int) -> void:
+	var l := Era.all().map(func(e: Era) -> String: return e.id)
+	_era = l[posmod(l.find(_era) + by, l.size())]; _era_map = ""
+	refresh_maps()
 func _new_world() -> void:
+	if _era: _era = Era.TODAY; refresh_maps()
 	_name.text = ""; _seed.text = ""
 	_go("create"); _sel = 3
 func _create() -> void:
@@ -745,6 +760,7 @@ func _create() -> void:
 ## The town made for learning: the world there goes on if there is one.
 func _learn() -> void:
 	for w in _worlds: if w.map == TOWN: play_world.emit(w.id); return
+	if _era: _era = Era.TODAY; refresh_maps()
 	for m in _maps:
 		if m.id != TOWN: continue
 		var id := SaveGame.create(m.title, m)
@@ -904,12 +920,14 @@ func show_world(w: Dictionary) -> void: _scene = _look_of(w); _where = str(w.nam
 func _get_place() -> void:
 	if maker.busy: return
 	_wait.call_deferred("SEARCHING")
+	maker.era = _era
 	var p := await maker.search(_place.text)
 	_wait("ASKING OPENSTREETMAP" if p else "")
 	_made(await maker.make_online(p, _half, _hills) if p else "")
 func _get_city(c: Dictionary) -> void:
 	if maker.busy: return
 	_wait.call_deferred("BUILDING")
+	maker.era = _era
 	_made(await maker.make_city(c))
 ## From the command line or the page's address.
 func get_place(text: String) -> void: _place.text = text; _at_once = true; _get_place()
@@ -917,15 +935,16 @@ func _open_file(f: String) -> void:
 	if maker.busy: return
 	if f.get_extension().to_lower() == "json" and missions.take(FileAccess.get_file_as_string(f) if FileAccess.get_size(f) < Custom.BIGGEST else "", false): return
 	_wait.call_deferred("READING THE FILE")
+	maker.era = _era
 	_made(await maker.make_file(f))
 func _made(path: String) -> void:
 	var once := _at_once
 	_at_once = false
 	if path == "": _root("new"); _trail = [["main", 0], ["create", 1], ["city", 0]]; _say(maker.error); return
-	Settings.put("map", path.get_file().get_basename())
+	_choose(path.get_file().get_basename())
 	refresh_maps()
 	if once: play.emit(path); return
-	_root("create"); _trail = [["main", 0]]; _sel = 4
+	_root("create"); _trail = [["main", 0]]; _sel = 5 if Settings.get_value("dev") else 4
 	_say("THE CITY IS BUILT", GOLD)
 func _pick_file() -> void:
 	var d := FileDialog.new()
@@ -936,7 +955,7 @@ func _pick_file() -> void:
 	add_child(d)
 	d.popup_centered_ratio(0.7)
 func refresh_maps() -> void:
-	_maps = MapPackage.list().filter(func(m: Dictionary) -> bool: return m.id != Sandbox.MAP)
+	_maps = MapPackage.list().filter(func(m: Dictionary) -> bool: return m.id != Sandbox.MAP and m.era == _era)
 	_build()
 func progress(text: String, share: float) -> void:
 	if _where == "" and share > 0.0: _where = str(Game.world.package.manifest.title) if Game.world and Game.world.package else ""

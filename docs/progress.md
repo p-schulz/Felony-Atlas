@@ -1065,6 +1065,16 @@ Stages 0 and 1 of [multiplayer-plan.md](multiplayer-plan.md) are built: opening 
 - Parked vehicles are known by where the city put them, not by counting: a slow computer may find fewer berths for boats.
 - **Not verified:** real Steam. It takes two computers with two accounts that are friends. Both need the plugin and the same version of the game.
 
+## Developer mode and the first other era
+
+- **Developer mode** (Options > Graphics > Tools, `Settings.dev`, off): whatever is not finished asks for it before it shows. Eras are the first to do so.
+- **Eras**: a file `eras/<id>.json`, read by `Era`. The shape is made by the generator (`core/src/gen/era.cpp`: storeys on top, pipes, light strips, screens, bridges between houses above 12 m) and kept in its own package, whose name ends with the id. The skin is put on in `World.load_map()`. Table of the keys: [eras-plan.md](eras-plan.md).
+- **2089** is the first one. Cars float half a metre up when somebody is in them and sit on the ground otherwise; the wheels lie flat as rotors. Bicycles, motorcycles, trams and the tank stay as they are.
+- **Today is untouched.** 600 m of Karlsruhe and New York come out of the generator byte for byte as before; surfaces and daylight have a test.
+- What hangs on walls in `era.cpp` has no back and no outline: with the camera inside a house one looks out through its walls, and pipes would stand in the way.
+- Stuttgart's map data is in `cities/` now, because the ready-made package cannot be turned into another time.
+- Open: the story still speaks of phones and petrol, the sounds are today's, low hover cars drive like cars with wheels. Frame rate in 2089 was not measured on a real graphics card.
+
 ## Not verified: needs a real machine
 
 Everything so far ran in a container without a graphics card. In this order:

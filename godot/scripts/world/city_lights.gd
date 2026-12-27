@@ -43,16 +43,26 @@ func setup(lamps: PackedFloat32Array, everything: bool) -> void:
 	for i in (lamps.size() / 4 if full else NEAR_LAMPS):
 		var l := SpotLight3D.new()
 		l.light_color = LAMP; l.spot_angle = 69.0; l.spot_angle_attenuation = 0.7; l.spot_attenuation = 0.9
-		_shape(l)
+		_lamps.append(l); _shape(l)
 		l.rotation.x = -PI / 2; l.visible = false; l.light_specular = 1.0
 		l.shadow_bias = 0.06; l.shadow_blur = 1.5; l.shadow_caster_mask = 0xffffffff & ~AFAR
 		if full:
 			l.distance_fade_enabled = true; l.distance_fade_begin = 260.0; l.distance_fade_length = 60.0
 			_place(l, i)
-		_lamps.append(l); add_child(l)
+		add_child(l)
+## Another time may have its own colours, one lamp after the other.
+func _tint(i: int) -> Color:
+	var own := Era.now.lamps()
+	return own[posmod(i, own.size())] if own else AMBER if _grit else LAMP
+## What a cone of amber light has to be multiplied with to get the colour of its lamp.
+func _beam(i: int) -> Color:
+	if Era.now.lamps().is_empty(): return Color.WHITE
+	var c := _tint(i).srgb_to_linear()
+	var a := AMBER.srgb_to_linear()
+	return Color(c.r / a.r, c.g / a.g, c.b / a.b)
 ## Clean: a bright spot below the lamp. Gritty: a wide even pool with an edge.
 func _shape(l: SpotLight3D) -> void:
-	l.light_color = AMBER if _grit else LAMP
+	l.light_color = _tint(_lamps.find(l))
 	l.spot_angle = 66.0 if _grit else 69.0
 	l.spot_angle_attenuation = 0.42 if _grit else 0.7
 	l.spot_attenuation = 0.35 if _grit else 0.9
@@ -97,7 +107,7 @@ func _air_lights() -> void:
 	for i in n:
 		var tall := _all[i * 4 + 3]
 		_shafts.multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3(tall, tall, tall)), World.to_godot(_all[i * 4], _all[i * 4 + 1], _all[i * 4 + 2] + tall * 0.5 - 0.2)))
-		_shafts.multimesh.set_instance_color(i, Color.WHITE)
+		_shafts.multimesh.set_instance_color(i, _beam(i))
 	_shafts.multimesh.visible_instance_count = n
 	_streaks = _many(16, World.flat_quad(), "streak", "Streaks")
 func _place(l: SpotLight3D, i: int) -> void:

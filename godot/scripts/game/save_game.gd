@@ -67,6 +67,7 @@ static func create(name: String, map: Dictionary, seed_text := "", home := []) -
 	var seed_ := absi(int(s) if s.is_valid_int() else (hash(s) if s else randi())) % 0x7fffffff
 	var h := { "format": FORMAT, "id": _new_id(name), "name": name.strip_edges(), "map": map.id, "place": map.title, "half": map.half, "seed": maxi(1, seed_), "created": Time.get_unix_time_from_system(), "played": Time.get_unix_time_from_system(),
 		"secs": 0.0, "day": 1, "money": 0, "missions": 0, "picture": PackedByteArray() }
+	if map.get("era", Era.TODAY): h.era = map.era
 	if home: h.home = home
 	var state := {}
 	# The first world takes over the story as far as it was told.

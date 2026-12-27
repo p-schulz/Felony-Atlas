@@ -7,7 +7,7 @@ namespace osmcore::gen {
 // Where roof stairs may stand, and the roofs they lead to.
 struct StairPlaces {
 	struct Way { double n, w; };                // half width of the carriageway, and with the sidewalks
-	struct Solid { Pts outer; double top; const Footprint *fp; };
+	struct Solid { Pts outer; double top; const Footprint *fp; bool raised = false; };
 	struct Cand { Pts outer; double top, parapet; const Footprint *fp; int f; std::vector<Spot> units; bool scaffold = false; };
 	double half = 0;
 	Buckets<const Footprint *> footprints{ 25 };
@@ -111,6 +111,7 @@ struct Spec {
 	double height, minH;
 	std::optional<double> roofH, levels;
 	bool includes_roof, canopy;
+	bool raised = false;                        // grew in another time (era.cpp)
 	bool tent = false;                          // a pyramid roof nobody mapped
 };
 Spec building_spec(const Footprint &fp, bool works, bool tents) {
@@ -277,6 +278,7 @@ Pts clip_half(const Pts &poly, double nx, double ny, double c) {
 const char *facade_for(const Spec &s, const Footprint &fp, bool old) {
 	const double h = hash(double(fp.osm.id) * 7 + 3);
 	if (s.tent && s.type == "tower") return "facade_brick";
+	if (s.raised) return h < 0.55 ? "facade_commercial" : "facade_concrete";
 	if (s.sheet) return h < 0.5 ? "hall_white" : h < 0.8 ? "hall_grey" : "hall_blue";
 	if (old) return h < 0.75 ? "facade_residential" : "facade_brick";
 	if (s.type == "terminal") return "concrete";
@@ -531,6 +533,12 @@ House shape_house(const Gen &g, const Footprint &fp, const HeightFn &ground_at, 
 		if (holy->roofH > 0) spec.roofH = holy->roofH;
 		if (holy->eave > 0) { spec.height = holy->eave; spec.includes_roof = false; }
 	}
+	if (o.raise > 0 && !holy && !fp.part && !spec.canopy && !(spec.minH > 0) && !(*fp.tags)["historic"]) {
+		// Storeys on top, on every house that can carry them.
+		const double id = double(fp.osm.id), area = std::fabs(polygon_area(fp.outer)), r = hash(id * 59 + 13);
+		const double to = jmin(jmin(58, 5.5 * std::sqrt(area)), spec.height + o.raise_by * (0.2 + 0.8 * r * r));
+		if (area > 70 && !no_stairs(spec.type) && hash(id * 53 + 19) < o.raise && to > spec.height + 5) { spec.raised = true; spec.height = to; spec.shape = "flat"; spec.roofH.reset(); spec.levels.reset(); spec.tent = spec.sheet = false; }
+	}
 	// Rings: outer counter-clockwise, holes clockwise.
 	Pts &outer = H.outer = fp.outer;
 	H.holes = fp.holes;
@@ -547,7 +555,7 @@ House shape_house(const Gen &g, const Footprint &fp, const HeightFn &ground_at, 
 	for (const Pt &q : outer) { const double h = ground_at(q.x, q.y); H.gmin = jmin(H.gmin, h); H.gmax = jmax(H.gmax, h); }
 	if (spec.canopy && o.earthworks) if (const double need = track_clearance(g.net, outer) + 0.3; need > H.gmax + spec.height) spec.height = need - H.gmax;
 	H.base = spec.minH > 0 ? H.gmax + spec.minH : H.gmin - 0.3;
-	const Ridge &ridge = H.ridge = holy ? Ridge() : old_roof(g, fp, outer, spec, H.area);
+	const Ridge &ridge = H.ridge = holy || spec.raised ? Ridge() : old_roof(g, fp, outer, spec, H.area);
 	const OBB &box = H.box = ridge.ok ? ridge.box : holy && holy->eave > 0 && holy->role != Tower ? box_along(outer, holy->u) : obb(outer);
 	H.across = !ridge.ok && (*fp.tags)["roof:orientation"] == "across";
 	std::vector<Plane> &planes = H.planes;
@@ -731,7 +739,7 @@ void emit_one(Gen &g, const House &H, const HeightFn &ground_at) {
 	const double parapet = flat && !saw && !H.holy.role && H.loft.empty() && o.decals && holes.empty() ? rooftop(g, fp, outer, top, top - gmin, walls, f, units, H.body, H.rim) : 0;
 	if (StairPlaces *S = g.stairs.get()) {
 		if (flat && !saw && holes.empty() && !fp.part && !no_stairs(type) && top - gmin <= 40 && area >= 40 && (g.o.more_stairs || area >= 1000 || hash(double(fp.osm.id) * 13 + 5) < 0.75)) S->cand.push_back({ outer, top, parapet, &fp, f, units });
-		S->solids.push_back({ outer, flat && H.loft.empty() ? top : top + roofH, H.holy.of ? H.holy.of : &fp });
+		S->solids.push_back({ outer, flat && H.loft.empty() ? top : top + roofH, H.holy.of ? H.holy.of : &fp, spec.raised });
 		if (flat && !saw && !H.holy.role && H.loft.empty() && !(spec.minH > 0) && top - gmin <= 60 && area >= 25) { FlatRoof r; r.outer = outer; r.holes = holes; r.top = top; r.parapet = parapet; r.fp = &fp; r.f = f; r.units = units; S->roofs.push_back(std::move(r)); }
 	}
 	if (!H.loft.empty()) { emit_loft(g, H.loft, H.holy.role ? H.holy.spire : "church_copper", outer, box, top, roofH, f); return; }
@@ -857,6 +865,12 @@ void emit_buildings(Gen &g, const HeightFn &ground_at) {
 	}
 }
 
+std::vector<Block> blocks_of(const Gen &g) {
+	std::vector<Block> l;
+	if (g.stairs) for (const StairPlaces::Solid &s : g.stairs->solids) l.push_back({ &s.outer, s.top, s.fp, s.raised });
+	return l;
+}
+bool stairs_at(const Gen &g, const Pt &p) { return g.stairs && g.stairs->near_stairs(p); }
 // Billboards on the walls and the edges of flat roofs that look at a street, where no stairs are.
 void emit_billboards(Gen &g, const HeightFn &ground_at) {
 	StairPlaces *S = g.stairs.get();

@@ -15,7 +15,7 @@ static func list() -> Array[Dictionary]:
 		for f in DirAccess.get_files_at(dir):
 			if f.get_extension() != "fmap": continue
 			var p := MapPackage.new()
-			if p.open(dir + f): out.append({ "path": dir + f, "id": f.get_basename(), "title": p.manifest.title, "half": p.manifest.half, "lat": p.manifest.get("lat", 0.0), "lon": p.manifest.get("lon", 0.0) })
+			if p.open(dir + f): out.append({ "path": dir + f, "id": f.get_basename(), "title": p.manifest.title, "half": p.manifest.half, "lat": p.manifest.get("lat", 0.0), "lon": p.manifest.get("lon", 0.0), "era": p.manifest.get("era", Era.TODAY) })
 	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.title < b.title if a.title != b.title else a.half < b.half)
 	return out
 ## Metres east and north of a map's middle; exact enough for a city.
