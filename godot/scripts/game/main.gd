@@ -149,6 +149,8 @@ func _ready() -> void:
 	Game.feats.restore()
 	menu.play.connect(play)
 	menu.play_world.connect(play_world)
+	menu.open_party.connect(open_session)
+	menu.join_party.connect(join_session)
 	menu.sandbox.connect(func() -> void: play(MapPackage.find(Sandbox.MAP), { "seed": 1, "sandbox": true }))
 	menu.leave.connect(to_title)
 	menu.locate.connect(func(done: Callable) -> void:
@@ -176,6 +178,8 @@ func _ready() -> void:
 	Prof.refresh()
 	var args := OS.get_cmdline_user_args()
 	print("Felony Atlas ready")
+	if Wire.from_start(): join_session.call_deferred(Wire.from_start())
+	elif ProjectSettings.get_setting("felony/steam_app", 0): steam()
 	for a in args:
 		if a == "trailer": _only_trailer.call_deferred()
 		if a.begins_with("benchmark"): _only_benchmark.call_deferred(a.get_slice("=", 1) if "=" in a else "run", args)
@@ -224,6 +228,7 @@ func play_world(id: String) -> void:
 	Game.save.write()
 	if first: film.play(Intro.shots(), Intro.SONG if Settings.get_value("music") else ""); await film.over
 	if not Game.running: return
+	if menu.party: menu.party = false; open_session()
 	get_tree().create_timer(9.0).timeout.connect(func() -> void: if Game.running: Game.daily.greet())
 ## Into a city; without options nothing of it is kept.
 func play(file: String, options := {}) -> void:
@@ -256,6 +261,7 @@ func _menu_shown() -> void:
 	Game.sound.chase.update(0.0, over)
 ## Leaves the city.
 func to_title() -> void:
+	end_session()
 	Game.save.write()
 	Game.running = false
 	Game.boarding.clear(); Game.shutter.clear()
@@ -269,6 +275,68 @@ func to_title() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	menu.title()
 
+# ---------- with others ----------
+var wire: Wire                     # to Steam; made when it is first needed
+var _lost := ""                    # why the last session ended
+## Steam, if it is there. Under Valve's test number only when someone asks for it: Steam would show it to the friends.
+func steam() -> Wire:
+	if wire == null and Wire.there():
+		wire = Wire.new()
+		wire.asked.connect(join_session)
+	return wire
+func _begin_session() -> Session:
+	var s := Session.new(wire)
+	s.said.connect(hud.chat.add)
+	s.over.connect(_session_over)
+	Game.session = s
+	add_child(s)
+	return s
+## Lets friends into the city that is running.
+func open_session() -> void:
+	if not Game.running or Game.session or Game.sandbox.on or steam() == null: return
+	hud.chat.clear()
+	Game.paused = false
+	_begin_session().open(int(Settings.get_value("party_size")), Settings.get_value("party_who") == "invited")
+func join_session(lobby: int) -> void:
+	if lobby == 0 or steam() == null: return
+	if Game.running: to_title()
+	end_session()
+	menu.visible = true; menu.wait_for("CONNECTING")
+	var s := _begin_session()
+	s.invited.connect(_travel)
+	s.join(lobby)
+## To the host's city, if it is here as well.
+func _travel(w: Dictionary) -> void:
+	var s := Game.session
+	var file := MapPackage.find(w.map) if w.map.is_valid_filename() else ""
+	var p := MapPackage.new()
+	if file == "" or not p.open(file) or p.mark() != w.mark:
+		p.close(); s.end(tr("YOU DO NOT HAVE THIS CITY, OR ANOTHER VERSION OF IT: %s") % w.title); return
+	p.close()
+	menu.show_world({ "id": "", "name": w.title })
+	var id := s.get_instance_id()
+	_lost = ""
+	await play(file, { "seed": w.seed, "guest": w })
+	if Game.session == null or Game.session.get_instance_id() != id:
+		# It ended while the city was loading.
+		if Game.running: to_title(); menu.failed(_lost)
+		return
+	if Game.running: s.arrive()
+	else: s.end("THIS MAP PACKAGE CANNOT BE READ.")
+func end_session() -> void: if Game.session: Game.session.end()
+func _session_over(why: String) -> void:
+	var s := Game.session
+	Game.session = null
+	hud.chat.close()
+	if s == null: return
+	s.queue_free()
+	if s.host:
+		if why and Game.running: Bus.note.emit(why)
+	elif why:
+		_lost = why
+		if Game.running: to_title()
+		menu.failed(why)
+
 ## Sets the game up on the loaded map.
 func start(options := {}) -> void:
 	var s := Settings
@@ -276,6 +344,7 @@ func start(options := {}) -> void:
 	var state: Dictionary = options.get("state", {})
 	Game.save = SaveGame.new()
 	Game.save.head = options.get("head", {})
+	var guest: Dictionary = options.get("guest", {})        # in someone else's session: what the host said
 	world.day = 1
 	Game.map = map
 	Game.money = 0; Game.now = 0.0; Game.paused = false
@@ -327,14 +396,15 @@ func start(options := {}) -> void:
 	var seed_: int = options.get("seed", 0)
 	if seed_: Game.rng.seed = seed_
 	else: Game.rng.randomize()
-	Game.size = s.get_value("size") / 100.0; Game.fit_houses()
+	Game.save.seed_ = seed_
+	Game.size = (guest.size if guest else s.get_value("size")) / 100.0; Game.fit_houses()
 	view.view.set_size(Game.size)
 	view.set_steady(not Settings.get_value("flashes"))
 	view.set_country(str(world.package.manifest.get("country")))
 	Game.traffic = OsmTraffic.new()
 	var stands := PackedFloat64Array()
 	for q: Dictionary in world.objects.get("parked", []): stands.append_array([q.x, q.y, q.yaw, q.L, q.W])
-	var ok := Game.traffic.setup(map, { "seed": seed_ if seed_ else 1, "vehicle_density": Rhythm.cars(), "ped_density": Rhythm.people(), "jaywalk": true, "jams": true, "warmup": 20.0, "motorcycles": 0.07, "scooters": 0.09, "bicycles": 0.0 if Game.sandbox.on else 5.0, "parked": stands, "focus_x": state.player.x if state.has("player") else at.x, "focus_y": state.player.y if state.has("player") else at.y, "focus_r": float(s.get_value("traffic_radius")), "size": Game.size })
+	var ok := Game.traffic.setup(map, { "seed": seed_ if seed_ else 1, "vehicle_density": Rhythm.cars(), "ped_density": Rhythm.people(), "jaywalk": true, "jams": true, "warmup": 20.0, "motorcycles": 0.07, "scooters": 0.09, "bicycles": 0.0 if Game.sandbox.on or guest else 5.0, "parked": stands, "focus_x": state.player.x if state.has("player") else at.x, "focus_y": state.player.y if state.has("player") else at.y, "focus_r": float(s.get_value("traffic_radius")), "size": Game.size })
 	if not ok: Game.traffic = null
 	view.view.build_signals(map)
 	Game.player = PlayerBody.new(map, at.x, at.y, PI / 2)
@@ -386,10 +456,11 @@ func start(options := {}) -> void:
 	Game.classic.respawned.connect(spawn_car_near)
 	cam_h = 40.0; _look = Vector2.ZERO; zoom = 1.0
 	_district = -2; _district_new = -2
+	if guest: Game.player.stand(guest.x, guest.y, guest.h, PI / 2)
 	spawn_car_near()
 	hud.dialog.clear()
-	if not options.get("film", false) and not Game.sandbox.on: Game.jobs.announce(s.get_value("classic") and not state.has("player"))
-	if s.get_value("classic") and not state.has("player") and not Game.sandbox.on: Game.classic.set_enabled(true)
+	if not options.get("film", false) and not Game.sandbox.on and not guest: Game.jobs.announce(s.get_value("classic") and not state.has("player"))
+	if (guest.classic > 0 if guest else s.get_value("classic")) and not state.has("player") and not Game.sandbox.on: Game.classic.set_enabled(true)
 	Game.save.restore(state)
 	hud.toast.clear()
 	Game.feast.begin(feast)
@@ -399,7 +470,7 @@ func start(options := {}) -> void:
 	for o: Control in [hud]: o.visible = true
 	touch.set_active(Game.touch)
 	hud._layout()
-	hud.comic.clear(); hud.impact.clear(); hud.tally.clear(); hud.wheel.clear()
+	hud.comic.clear(); hud.impact.clear(); hud.tally.clear(); hud.wheel.clear(); hud.chat.clear()
 	get_viewport().disable_3d = false
 	Game.running = true
 	if Game.sandbox.on: Game.sandbox.begin()
@@ -477,6 +548,8 @@ func _input(e: InputEvent) -> void:
 			_cross = clampf(_cross + e.relative.y / maxf(1.0, get_viewport().get_visible_rect().size.y), 0.08, 0.46)
 func _unhandled_input(e: InputEvent) -> void:
 	if e is InputEventKey and e.pressed and e.alt_pressed and e.physical_keycode == KEY_ENTER: _fullscreen(); return
+	if hud.chat.writing: return
+	if Game.session and Game.running and not away() and not Cinema.on and e.is_action_pressed("chat"): hud.chat.open(); get_viewport().set_input_as_handled(); return
 	# Not every ui_cancel: B on a controller is the brake.
 	if e is InputEventKey and e.is_action_pressed("ui_cancel") or e is InputEventJoypadButton and e.pressed and e.button_index == JOY_BUTTON_START: _escape(); return
 	if not Game.running: return
@@ -550,6 +623,9 @@ func _city_closed() -> void:
 func _toggle(key: String) -> void: Settings.put(key, not Settings.get_value(key))
 func _action(a: String) -> void:
 	if not Game.running: return
+	if Game.session:
+		if a == "photo": Bus.note.emit("Not while others are here."); return
+		if a in ["pause", "classic"] or not Game.session.host and a in ["next_time", "hour_back", "hour_forward", "weather"]: Bus.note.emit("The host decides that." if not Game.session.host else "Not while others are here."); return
 	match a:
 		"use": use()
 		"jump": if not Game.classic.frozen() and not Game.tumble.active and not Game.boarding.active and not Game.shutter.busy(): Game.player.jump()
@@ -617,6 +693,8 @@ func _setting_changed(key: String) -> void:
 		"keys": Keys.apply()
 		"flashes": view.set_steady(not Settings.get_value("flashes"))
 	if not Game.running: return
+	# From the next city on: here it is as it was when the others came, or as the host has it.
+	if Game.session and (key in ["classic", "size"] or not Game.session.host and key in ["day_minutes", "real_time", "time", "weather", "event"]): return
 	var v: Variant = Settings.get_value(key)
 	match key:
 		"shadows": world.set_shadows(v); view.set_casters(_casters())
@@ -945,19 +1023,28 @@ func spawn_car_near() -> CarBody:
 
 # ---------- frame ----------
 func _process(delta: float) -> void:
-	if not Game.running or menu.visible or city.visible or paper.visible or photo.visible: return
+	if wire: wire.poll(delta)
+	# With others in the city it does not wait for anyone.
+	var busy := away()
+	if not Game.running or busy and Game.session == null: return
 	Prof.start()
 	if Cinema.on:
 		film.tick(minf(0.1, delta))
 		if Cinema.on: advance(minf(0.1, delta) * film.pace, film.keys); Prof.finish(); return
 	var t0 := Time.get_ticks_usec()
-	hud.wheel.tick(delta, _arms_held(), pad.right() if pad.active else Vector2.ZERO)
+	busy = busy or hud.chat.writing
+	hud.wheel.tick(delta, not busy and _arms_held(), pad.right() if pad.active else Vector2.ZERO)
 	if hud.wheel.open: hud.wheel.pull(touch.pulled); _aim_firing = false
 	touch.pulled = Vector2.ZERO
-	advance(minf(0.1, delta) * Game.classic.pace() * hud.impact.pace() * hud.wheel.pace(), null)
+	var pace: float = Game.classic.pace() * hud.impact.pace() * hud.wheel.pace()
+	advance(minf(0.1, delta) * (1.0 if Game.session else pace), Intent.new() if busy else null)      # nobody slows down the others
 	frame_ms = (Time.get_ticks_usec() - t0) / 1000.0
 	Prof.finish()
-	# The world saves itself: now and then, and when something was achieved.
+	_keep(delta)
+## Busy with something that hides the city.
+func away() -> bool: return menu.visible or city.visible or paper.visible or photo.visible
+## The world saves itself: now and then, and when something was achieved.
+func _keep(delta: float) -> void:
 	_save_in -= delta
 	if _save_in <= 0.0 or Game.save.due:
 		_save_in = SAVE_EVERY
@@ -969,6 +1056,7 @@ func advance(dt: float, input: Intent) -> void:
 	var p := Game.player
 	var k := Game.classic
 	Game.now += dt
+	if Game.session: Game.session.update(dt)
 	if input == null: input = _read_input(dt)
 	if Game.boarding.active: Game.boarding.wants(input)
 	if k.frozen() or menu.visible or Game.tumble.active or Game.boarding.active or Game.shutter.busy(): input = Intent.new()
@@ -1005,6 +1093,7 @@ func advance(dt: float, input: Intent) -> void:
 		for u in k.police + k.others: if u.car: others.append(u.car)
 		others.append_array(Game.events.bodies())
 		if Game.trailers.on: others.append(Game.trailers.on)
+		if Game.session: others.append_array(Game.session.others.bodies())
 		Game.traffic.set_external(null if p.aloft or p.rides or Game.below.on() else p.body(), Game.parked, others)
 		if not Game.paused: Game.traffic.step(dt)
 		Game.ride.update(dt, input)
@@ -1015,6 +1104,10 @@ func advance(dt: float, input: Intent) -> void:
 				k.crime("knockdown", q.x, q.y)
 				p.vx *= 0.85; p.vy *= 0.85
 			else: k.nudge(q, Vector2(p.vx, p.vy)); p.vx *= 0.4; p.vy *= 0.4; p.bump = 0.0
+		# The others' vehicles do the same to people. What the police make of it is for later.
+		if Game.session:
+			for o: Others.Peer in Game.session.others.shown():
+				if o.car and o.car.type != "heli": for q: PedBody in Game.traffic.dodge(dt, o.car, o.v.x, o.v.y): if o.v.length() > 4.0: k.knockdown(q, q.x - o.v.x, q.y - o.v.y, false, o.v.length() / 7.0)
 	Game.tumble.scooters()
 	Game.habits.update(dt)
 	Game.tally.update(dt)
@@ -1104,6 +1197,7 @@ func _draw_agents() -> void:
 	for d in k.torches + k.downed: peds.append(d.ped)
 	for d in Game.sandbox.dummies: peds.append(d.ped)
 	peds.append_array(Game.boarding.people())
+	if Game.session: cars.append_array(Game.session.others.cars()); peds.append_array(Game.session.others.walkers())
 	if Game.trailers.on: cars.append(Game.trailers.on)
 	cars.append_array(Game.below.cars())
 	cars.append_array(Game.damage.bodies())
@@ -1273,6 +1367,7 @@ func _arrow() -> void:
 	hud.arrow = {}
 	hud.tags.clear()
 	var signs := Game.beat.tags()
+	if Game.session: signs.append_array(Game.session.others.tags())
 	var job: Dictionary = Game.jobs.job
 	if Game.jobs.state == "active" and job.steps and job.i < job.steps.size():
 		# In a story `car` lists the kinds that will do, and the one that was chosen is the `target`.

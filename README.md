@@ -398,7 +398,7 @@ No. It's from above, it has buses that stop at bus stops, and the lawyers would 
 If it's on OpenStreetMap, yes. If it isn't, you can add it there. That helps everyone, not just people with a rocket launcher.
 
 **Multiplayer?**
-No.
+Half a yes. Up to eight friends in one city through Steam: you see each other, ram each other and chat about whose fault it was. Guests get empty streets for now, and the downloads come without Steam, so you have to build it yourself (`python3 tools/build.py steam`). [The rest is a plan](docs/multiplayer-plan.md).
 
 **My city looks wrong.**
 Could be the map, could be the game. [Open an issue](https://github.com/p-schulz/Felony-Atlas/issues), name the place, and

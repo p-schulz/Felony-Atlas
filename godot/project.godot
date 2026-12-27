@@ -29,6 +29,7 @@ window/vsync/vsync_mode=1
 [felony]
 
 map_server=""
+steam_app=0
 
 [input]
 

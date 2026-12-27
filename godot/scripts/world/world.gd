@@ -457,7 +457,7 @@ static func system_hour() -> float:
 	return t.hour + t.minute / 60.0 + t.second / 3600.0
 ## Time that went by on a bus or in a taxi.
 func pass_time(hours: float) -> void:
-	if real_time: return
+	if real_time or Game.session: return
 	if hour + hours >= 24.0: day += 1
 	set_hour(hour + hours)
 func animate_to(h: float, dur := 2.5, shortest := false) -> void:

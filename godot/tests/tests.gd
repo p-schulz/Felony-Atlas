@@ -28,7 +28,7 @@ func _ready() -> void:
 	main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	main.set_process(false)
-	for t: String in ["live"] if only == "live" else ["packages", "textures", "daylight", "weather", "drive", "small", "bench", "start", "enter", "jobs", "combat", "medics", "bumps", "corners", "reel", "sandbox", "town", "sites", "police", "search", "duty", "beat", "stream", "finds", "tank", "heli", "water", "poles", "props", "bikes", "places", "trade", "rules", "rails", "news", "money", "extras", "streets", "power", "load", "below", "indoors", "tunnels", "santa", "festive", "feasts", "gifts", "race", "feats", "plants", "fire", "fronts", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "editor", "traffic", "input", "look", "choices", "signs", "works", "size", "ui", "film", "worlds", "sound", "maker", "boarding", "damage", "churches", "tracks", "outskirts", "clothes", "impact", "habits", "interface"]:
+	for t: String in ["live"] if only == "live" else ["packages", "textures", "daylight", "weather", "drive", "small", "bench", "start", "enter", "jobs", "combat", "medics", "bumps", "corners", "reel", "sandbox", "town", "sites", "police", "search", "duty", "beat", "stream", "finds", "tank", "heli", "water", "poles", "props", "bikes", "places", "trade", "rules", "rails", "news", "money", "extras", "streets", "power", "load", "below", "indoors", "tunnels", "santa", "festive", "feasts", "gifts", "race", "feats", "plants", "fire", "fronts", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "editor", "traffic", "input", "look", "choices", "signs", "works", "size", "ui", "film", "worlds", "sound", "maker", "boarding", "damage", "churches", "tracks", "outskirts", "clothes", "impact", "habits", "interface", "net", "company"]:
 		if only and t not in only.split(",") and t != "start": continue
 		var t0 := Time.get_ticks_msec()
 		var f := failed
@@ -51,6 +51,83 @@ func fresh(options := {}) -> void:
 	main.start(options)
 	main.menu.visible = false
 func pt(p: PlayerBody) -> Vector2: return Vector2(p.x, p.y)
+
+# ---------- in company ----------
+func t_net() -> void:
+	var p := Game.player
+	var me := Others.myself(3, false)
+	var c := Game.new_car("van", 3.0, 4.0, 0.5, 1.2, 0x336699, -9)
+	c.dents = 21; c.siren = true; me.car = [Others.vehicle(c)]; me.x = 812.25; me.yaw = -2.5; me.vx = -31.4
+	var b := Packets.write(Packets.STATE, { "list": [me] })
+	var d := Packets.read(b)
+	ok(b.size() < 110, "small enough to send twenty times a second", b.size())
+	ok(d.kind == Packets.STATE and d.list[0].slot == 3 and d.list[0].x == 812.25 and absf(d.list[0].yaw + 2.5) < 0.001 and absf(d.list[0].vx + 31.4) < 0.01 and d.list[0].car[0].dents == 21, "where one is survives the wire", d)
+	var o := Others.new()
+	o.peer(3).here = true; o.peer(3).name = "Kim"
+	o.take(d.list[0]); o.update(0.03)
+	ok(o.cars().size() == 1 and o.cars()[0].type == "van" and o.cars()[0].siren and o.owner(o.cars()[0]).name == "Kim", "a van with a siren comes out")
+	d = Packets.read(Packets.write(Packets.CHAT, { "from": 1, "to": 255, "text": "Größe\n[b]x[/b]\u202e 你好" }))
+	ok(d.text == "Größe[b]x[/b] 你好", "text without line breaks and tricks", d)
+	ok(Packets.read(Packets.write(Packets.CHAT, { "text": "ä".repeat(400) })).text.length() == 160, "no longer than allowed")
+	# Whatever arrives, nothing falls over, and what is not whole is not taken.
+	for i in range(1, b.size()): if Packets.read(b.slice(0, i)): ok(false, "a part of a message is none", i); break
+	ok(Packets.read(b + PackedByteArray([0])).is_empty() and Packets.read(PackedByteArray()).is_empty() and Packets.read(PackedByteArray([200, 1])).is_empty(), "nor one with something behind it")
+	var nan_ := StreamPeerBuffer.new(); nan_.put_u8(Packets.WELCOME)
+	var w := Packets.write(Packets.LEFT, { "id": 1, "x": 1.0, "car": [] }); w.encode_float(5, NAN)
+	ok(Packets.read(w).is_empty(), "no place that is no number")
+	seed(4)
+	for i in 4000:
+		var r := PackedByteArray([randi_range(1, 14)])
+		for k in randi_range(0, 120): r.append(randi() % 256)
+		var q := Packets.read(r)
+		if q.get("kind", 0) == Packets.STATE: for s: Dictionary in q.list: o.take(s)
+		elif q.get("kind", 0) == Packets.LEFT: for s: Dictionary in q.car: Others.build(s, -8)
+	o.update(0.03)
+	# The menu, without Steam and with it.
+	await fresh()
+	p = Game.player
+	Wire.use(null)
+	if not Engine.has_singleton("Steam"):
+		main.menu._go("party")
+		ok(main.menu._rows.any(func(r: Dictionary) -> bool: return str(r.get("tip", "")).contains("WITHOUT STEAM")), "says that there is no Steam", main.menu._rows)
+	var steam := FakeSteam.new(1)
+	Wire.use(steam); main.wire = null
+	main.open_session()
+	main.wire.poll(0.1); await get_tree().process_frame; await get_tree().process_frame
+	ok(Game.session != null and main.wire.lobby == 77, "a session is open")
+	ok(Game.session._cars.size() == Game.save._origin.size(), "every parked vehicle has a number")
+	var hour := Game.world.hour
+	main._action("pause"); ok(not Game.paused, "nobody stops the time of the others")
+	# A guest who talks too much.
+	var said: Array[String] = []
+	Game.session.said.connect(func(s: int, t: String, _to: int) -> void: if s == 1: said.append(t))
+	steam._in = [1, 2]
+	Game.session._got(2, Packets.write(Packets.HELLO, { "protocol": Packets.PROTOCOL + 1, "version": Session.version() }))
+	ok(Game.session.guests.is_empty(), "another version stays outside")
+	Game.session._got(2, Packets.write(Packets.HELLO, { "protocol": Packets.PROTOCOL, "version": Session.version() }))
+	Game.session._got(2, Packets.write(Packets.READY))
+	for i in 9: Game.session._got(2, Packets.write(Packets.CHAT, { "from": 0, "to": 255, "text": "Line %d" % i }))
+	ok(said.size() == Session.TALK[0], "five lines and then a rest", said)
+	me.slot = 5; me.x = p.x + 5.0; me.y = p.y; Game.session._got(2, Packets.write(Packets.STATE, { "list": [me] }))
+	ok(Game.session.others.peers[1].states.size() == 1 and not Game.session.others.peers.has(5), "nobody speaks for anyone else")
+	var parked: int = Game.parked.size()
+	Game.session._got(2, Packets.write(Packets.TOOK, { "id": 123456789 })); ok(Game.parked.size() == parked, "nor takes what is not there")
+	run(0.2)
+	Game.session.say("/mute player 2"); said.clear(); Game.session._time += 20.0
+	Game.session._got(2, Packets.write(Packets.CHAT, { "to": 255, "text": "Still here" })); ok(said.is_empty(), "who is muted is not heard")
+	main.menu._go("party"); ok(main.menu._rows.any(func(r: Dictionary) -> bool: return r.label == "PLAYER 2"), "the menu lists who is there")
+	Game.session.say("/kick player 2"); ok(Game.session.guests.is_empty() and Game.session.banned.has(2), "and the host sends them away")
+	Game.session._got(2, Packets.write(Packets.HELLO, { "protocol": Packets.PROTOCOL, "version": Session.version() })); ok(Game.session.guests.is_empty(), "for good")
+	main.end_session(); ok(Game.session == null and Game.running, "the city stays")
+	Wire.use(null); main.wire = null; main.menu.visible = false
+## Two whole games against each other, with delay and losses.
+func t_company() -> void:
+	var pids := ["host", "guest"].map(func(r: String) -> int: return OS.create_process(OS.get_executable_path(), ["--headless", "--path", ProjectSettings.globalize_path("res://"), "res://tests/two.tscn", "--", r]))
+	var end := Time.get_ticks_msec() + 70000
+	while pids.any(func(q: int) -> bool: return OS.is_process_running(q)) and Time.get_ticks_msec() < end: await get_tree().create_timer(0.3).timeout
+	for i in 2:
+		if OS.is_process_running(pids[i]): OS.kill(pids[i])
+		ok(OS.get_process_exit_code(pids[i]) == 0, "the %s is content" % ["host", "guest"][i], "godot --headless --path godot res://tests/two.tscn -- host, and guest, say why")
 
 # ---------- data ----------
 func t_packages() -> void:
@@ -2149,10 +2226,10 @@ func t_german() -> void:
 	for q: Array in [Jobs.COMPASS, Jobs.THANKS.values(), Jobs.GRIPE.values(), Classic.SCANNER.slice(1), Lang.HUES.keys(), Lang.NOUNS.keys()]: for t: String in q: want[t] = 1
 	for k: String in Game.world.weather.STATES: want[Game.world.weather.STATES[k].label] = 1
 	# What the code shows: calls that take text, and the capitals of the menu.
-	var shown := RegEx.create_from_string('(?:\\btr\\(|Lang\\.t\\(|note\\.emit\\(|\\bfail\\(|failed\\(|banner\\.emit\\(|stamp\\(|progress\\.emit\\(|error = |"text": |say\\("[a-z]+", )"((?:[^"\\\\]|\\\\.)+)"')
+	var shown := RegEx.create_from_string('(?:\\btr\\(|_tell_me\\(|Lang\\.t\\(|note\\.emit\\(|\\bfail\\(|failed\\(|banner\\.emit\\(|stamp\\(|progress\\.emit\\(|error = |"text": |say\\("[a-z]+", )"((?:[^"\\\\]|\\\\.)+)"')
 	var other := RegEx.create_from_string(' else "((?:[^"\\\\]|\\\\.)+)"')
 	var caps := RegEx.create_from_string('"([A-Z0-9(%.][A-Z0-9 ,.:?%\'()/-]*[A-Z]{2}[A-Z0-9 ,.:?%\'()/-]*)"')
-	for dir: String in ["ui", "game", "world", "player"]:
+	for dir: String in ["ui", "game", "world", "player", "net"]:
 		for f in DirAccess.get_files_at("res://scripts/" + dir):
 			if not f.ends_with(".gd"): continue
 			var code := FileAccess.get_file_as_string("res://scripts/%s/%s" % [dir, f])

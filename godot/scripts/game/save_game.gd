@@ -13,6 +13,7 @@ const SIZED: Array[String] = ["L", "W", "H"]
 static var dir := "user://worlds/"
 var head := {}                     # id, name, map, place, half, seed, ...; empty: a game that is not kept
 var poles: Array[Vector2] = []     # run over
+var seed_ := 0                     # of this city, kept or not
 var due := false                   # save at the next chance
 var _origin: Array[Array] = []     # [car, x, y, yaw] as the map has them
 

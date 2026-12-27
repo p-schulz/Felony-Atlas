@@ -8,6 +8,7 @@
   python3 tools/build.py app                  a test build of the game in build/<platform>/
   python3 tools/build.py release              tests, builds and packs what is given away: build/release/
   python3 tools/build.py release --publish    and makes the tag and the release on GitHub (needs gh)
+  python3 tools/build.py steam                fetches GodotSteam, for multiplayer; once is enough
   python3 tools/build.py setup                only fetches the tools, for later without a network
 
 Without a platform it is the one of this computer. Others by name, from any computer:
@@ -73,6 +74,8 @@ PRESET = {  # name of the export preset, its file, the template Godot needs for 
     "android": ("Android", "felony-atlas.apk", "android_release.apk"),
 }
 DEBUG, RELEASE = "template_debug", "template_release"
+STEAM = ("https://store.godotengine.org/asset/godotsteam/godotsteam-gdextension/download/8276/",
+         "d4358888959a03f4df0c71aafbcdca8f34b8cb9d4522aa5c8454f0e9e3debbf7")  # GodotSteam 4.24
 
 
 def say(text):
@@ -126,6 +129,20 @@ def unpack(archive, to):
         run("tar", "-xf", archive, "-C", part)
     part.replace(to)
     archive.unlink()
+
+
+def steam():
+    """GodotSteam (MIT) with Valve's libraries: what the game needs to be played together. It is not in the
+    repository, and without it everything but multiplayer works."""
+    to = GAME / "addons" / "godotsteam"
+    with tempfile.TemporaryDirectory() as t:
+        z = Path(t) / "steam.zip"
+        fetch(STEAM[0], z, "sha256", STEAM[1])
+        unpack(z, Path(t) / "in")
+        found = next((Path(t) / "in").glob("**/godotsteam.gdextension")).parent
+        shutil.rmtree(to, ignore_errors=True)
+        to.parent.mkdir(exist_ok=True)
+        shutil.copytree(found, to, symlinks=True)
 
 
 def godot_file(name):
@@ -487,7 +504,7 @@ def main():
     if HOST == "?" or HOST != "macos" and ARM:
         die("this runs on a Mac, or on Linux and Windows with an Intel or AMD processor")
     a = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter, usage="build.py COMMAND [PLATFORM ...] [options]")
-    a.add_argument("command", choices=["libs", "status", "test", "app", "release", "setup"], metavar="COMMAND")
+    a.add_argument("command", choices=["libs", "status", "test", "app", "release", "setup", "steam"], metavar="COMMAND")
     a.add_argument("platforms", nargs="*", metavar="PLATFORM", help="linux, windows, macos, android; nothing: this computer")
     a.add_argument("--editor", action="store_true", help="libs: only the library for the editor")
     a.add_argument("--skip-tests", action="store_true", help="release: without the tests")
@@ -507,6 +524,10 @@ def main():
         if "android" in platforms:
             java(), android_sdk()
         return say("Done, everything is in %s and godot/core/godot-cpp" % TOOLS)
+    if o.command == "steam":
+        steam()
+        import_game()
+        return say("Done. Games built from now on have multiplayer, wherever Steam runs")
     if o.command == "libs":
         build_libs([(p, t) for p in platforms for t in ((DEBUG,) if o.editor else (DEBUG, RELEASE))])
         return say("Done. Open godot/project.godot" if HOST in platforms else "Done")

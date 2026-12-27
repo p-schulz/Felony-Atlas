@@ -488,6 +488,7 @@ func _hunted(c: CarBody) -> bool:
 func damage(c: CarBody, amount: float, cause := "shot") -> void:
 	if c == null or c.wreck or c.rail or amount <= 0.0: return
 	if c == Game.player.car and Game.feats.on("cover") or Game.magic.safe(c): return
+	if Game.session and Game.session.others.owner(c): return      # their owner knows what it took
 	hp_of(c)
 	c.hp -= amount
 	if (cause == "shot" or cause == "blast") and c.police and _t - c.crime_at > 3.0: c.crime_at = _t; crime("police", c.x, c.y)

@@ -23,6 +23,7 @@ build/
 *.jks
 __pycache__/
 godot/override.cfg
+godot/addons/godotsteam/
 server/config.json
 server/cache/
 people-raw/
