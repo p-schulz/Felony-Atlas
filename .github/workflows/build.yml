@@ -1,5 +1,5 @@
-# Builds osmcore for every platform, runs the tests, exports the game. A tag v* also makes a
-# release of everything; tags
+# Builds osmcore for Linux, Windows and Android, runs the tests, exports the game. macOS is not here: its libraries
+# and releases come from a Mac, with tools/build.py. A tag v* also makes a release of everything else; tags
 # android-v*, linux-v* and windows-v* make a release for that platform alone. On main the number in VERSION does
 # it: as long as it lacks one of these tags, the build makes tag and release itself. A tag that has its release
 # already comes from tools/build.py release --publish: nothing to do. That script reads the versions below.
@@ -190,48 +190,9 @@ jobs:
           if (-not (Select-String -Quiet 'Playing Test town' windows.txt)) { throw 'no city was loaded' }
           if (Select-String -Quiet "SCRIPT ERROR|Can't open dynamic library" windows.txt) { throw 'errors in the log' }
 
-  # On its own: Mac runners can take long to come.
-  macos:
-    needs: version
-    if: needs.version.outputs.done != 'true'
-    runs-on: macos-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/checkout@v4
-        with: { repository: godotengine/godot-cpp, ref: '${{ env.GODOT_CPP }}', path: godot-cpp }
-      - uses: actions/setup-python@v5
-        with: { python-version: '3.12' }
-      - name: Build
-        working-directory: godot/core
-        run: |
-          pip install scons==$SCONS
-          for t in template_debug template_release; do scons platform=macos arch=universal target=$t godot_cpp="$GITHUB_WORKSPACE/godot-cpp" -j4; done
-          rm -f ../bin/*.a
-      - uses: actions/upload-artifact@v4
-        with: { name: core-macos, path: 'godot/bin/libosmcore.macos.*', if-no-files-found: error }
-      - name: Test and export
-        run: |
-          base="https://github.com/godotengine/godot/releases/download/$GODOT"
-          curl -sfL "$base/Godot_v${GODOT}_macos.arm64.zip" -o g.zip
-          unzip -q g.zip
-          curl -sfL "$base/Godot_v${GODOT}_export_templates.tpz" -o t.tpz
-          unzip -q t.tpz
-          mkdir -p "$HOME/Library/Application Support/Godot/export_templates"
-          mv templates "$HOME/Library/Application Support/Godot/export_templates/${GODOT/-/.}"
-          godot=Godot.app/Contents/MacOS/Godot
-          $godot --headless --path godot --import
-          set -o pipefail
-          $godot --headless --path godot res://tests/tests.tscn 2>&1 | tee tests.log
-          ! grep -q "SCRIPT ERROR" tests.log
-          mkdir -p build/macos out
-          $godot --headless --path godot --export-release macOS ../build/macos/felony-atlas.zip
-          cp build/macos/felony-atlas.zip out/felony-atlas-macos.zip
-      - uses: actions/upload-artifact@v4
-        with: { name: game-macos, path: out }
-
   release:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [export, macos]
+    needs: export
     runs-on: ubuntu-24.04
     permissions: { contents: write }
     steps:

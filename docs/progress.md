@@ -1056,7 +1056,7 @@ Everything so far ran in a container without a graphics card. In this order:
 - Ragdolls do not collide with other bodies, and only hands with their own trunk. Nobody gets up again: who falls stays down (the player excepted).
 - No selection of a rectangle on a map; places are squares around a point.
 - Engines, voices and music are synthesised; no one with ears has judged the mix yet. Real recordings can replace any file (`docs/building.md`).
-- The macOS library in `godot/bin/` comes from CI (artifact `core-macos`): replace it when the C++ has changed.
+- The macOS library in `godot/bin/` is built on a Mac and committed with the Mac release; CI has nothing for macOS any more (`docs/build-and-release.md`).
 
 ## For the next session
 
