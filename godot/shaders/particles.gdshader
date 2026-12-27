@@ -7,7 +7,7 @@ render_mode unshaded, blend_premul_alpha, depth_draw_never, cull_disabled, shado
 #include "light.gdshaderinc"
 uniform sampler2D noise : filter_linear_mipmap, repeat_enable;
 uniform float clock = 0.0;
-const int SMOKE = 0, FIRE = 1, SPARK = 2, SCRAP = 3, RING = 4, BURN = 5, FLASH = 6, DROP = 7, FOAM = 8, SHOCK = 9, EMBER = 10;
+const int SMOKE = 0, FIRE = 1, SPARK = 2, SCRAP = 3, RING = 4, BURN = 5, FLASH = 6, DROP = 7, FOAM = 8, SHOCK = 9, EMBER = 10, STAR = 11;
 varying flat vec4 v_what;      // kind, seed, age 0..1, heat
 varying flat float v_t;
 varying vec2 v_at;             // place on the particle, unturned
@@ -113,6 +113,11 @@ void fragment() {
 	} else if (kind == EMBER) {
 		a = smoothstep(1.0, 0.1, r) * (1.0 - k) * (0.6 + 0.4 * sin(v_t * 17.0 + seed * 90.0)) * COLOR.a;
 		c = burning(0.75 - 0.5 * k);
+	} else if (kind == STAR) {
+		// Of a rocket: white at first, then its colour; at the end some flicker (heat).
+		float spot = smoothstep(1.0, 0.0, r);
+		a = spot * spot * (1.0 - k * k) * COLOR.a * mix(1.0, 0.45 + 0.55 * step(0.0, sin(v_t * 38.0 + seed * 90.0)), v_what.w * smoothstep(0.55, 0.8, k));
+		c = mix(vec3(3.2), COLOR.rgb, smoothstep(0.0, 0.12, k + r * 0.12));
 	} else if (kind == BURN) {
 		a = smoothstep(0.0, 0.55, 1.0 - r + n * 0.6) * smoothstep(1.0, 0.8, r) * smoothstep(1.0, 0.8, k) * COLOR.a;
 		c = COLOR.rgb * hemisphere(vec3(0.0, 1.0, 0.0));
@@ -124,7 +129,7 @@ void fragment() {
 	}
 	a = clamp(a, 0.0, 1.0);
 	// Colours are multiplied by the coverage already; what glows covers less than it adds.
-	float glow = kind == FIRE ? 0.8 : kind == SPARK || kind == FLASH || kind == SHOCK || kind == EMBER ? 0.0 : 1.0;
+	float glow = kind == FIRE ? 0.8 : kind == SPARK || kind == FLASH || kind == SHOCK || kind == EMBER || kind == STAR ? 0.0 : 1.0;
 	ALBEDO = to_output(c + add) * a;
 	ALPHA = a * glow;
 }

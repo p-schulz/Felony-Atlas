@@ -32,6 +32,7 @@ var day := 1                       # counts the midnights
 var doy := 172
 var lat := 48.8
 var rate := 1.0 / 60.0             # game hours per second: a minute per second
+var real_time := false             # the clock of the computer; nothing else turns it then
 var night := 0.0
 var glow := true
 var retro := false
@@ -444,9 +445,23 @@ func _build_lamps() -> void:
 # ---------- clock, weather, light ----------
 func set_hour(h: float) -> void:
 	_tween = {}
-	hour = fposmod(h, 24.0)
+	hour = system_hour() if real_time else fposmod(h, 24.0)
 	apply_lighting()
+## From the settings: how long a day takes, and whose clock it is.
+func set_clock(minutes: int, real: bool) -> void:
+	rate = 24.0 / (minutes * 60.0) if minutes > 0 else 0.0
+	real_time = real
+	if real: set_hour(0.0)
+static func system_hour() -> float:
+	var t := Time.get_time_dict_from_system()
+	return t.hour + t.minute / 60.0 + t.second / 3600.0
+## Time that went by on a bus or in a taxi.
+func pass_time(hours: float) -> void:
+	if real_time: return
+	if hour + hours >= 24.0: day += 1
+	set_hour(hour + hours)
 func animate_to(h: float, dur := 2.5, shortest := false) -> void:
+	if real_time: return
 	var d := fposmod(h - hour, 24.0)
 	if shortest and d > 12.0: d -= 24.0
 	if absf(d) > 1.0 / 120.0: _tween = { "from": hour, "d": d, "t": 0.0, "dur": dur }
@@ -468,13 +483,21 @@ func next_time() -> void:
 		if d > 0.2: best = minf(best, d)
 	animate_to(hour + best)
 
-func set_xmas(on: bool) -> void:
-	PedBody.set_christmas(on)
-	weather.xmas = on
-	if on:
+func set_xmas(on: bool) -> void: set_event("xmas" if on else "")
+## A festival begins, another ends. The date is the caller's business.
+func set_event(id: String) -> void:
+	# Libraries from before know Christmas only.
+	if ClassDB.class_has_method("PedBody", "set_feast"): ClassDB.class_call_static("PedBody", "set_feast", Seasons.number(id))
+	else: PedBody.set_christmas(id == "xmas")
+	var was := weather.xmas
+	weather.event = id
+	if weather.xmas:
 		weather.rain = 0.0; weather.puddles = 0.0; weather.wet = 0.0
 		weather.cover = maxf(0.9, weather.cover); weather.snow = maxf(weather.snow, 0.4)
 		if weather.preset == "cycle": weather.state = "snow"; weather.left = 60.0
+	elif was: weather.cover = 0.0; weather.snow = 0.0
+	if weather.preset == "cycle" and not weather.xmas: weather.left = 0.0
+	_key = ""
 
 func step(dt: float) -> void:
 	var was := hour
@@ -484,7 +507,11 @@ func step(dt: float) -> void:
 		hour = fposmod(_tween.from + _tween.d * e, 24.0)
 		if _tween.t >= 1.0: _tween = {}
 	else: hour = fposmod(hour + rate * dt, 24.0)
-	if was - hour > 12.0: day += 1
+	if real_time:
+		# Whatever happened in between, a pause of hours as well. An hour back is only the end of summer time.
+		hour = system_hour()
+		if was - hour > 1.5: day += 1
+	elif was - hour > 12.0: day += 1
 	elif hour - was > 12.0: day = maxi(1, day - 1)       # the clock was turned back
 	clock = fmod(clock + dt, 3600.0)
 	weather.step(dt, doy, clampf(light.sun_intensity / 2.0, 0.0, 1.0) if light else 0.5)
@@ -524,10 +551,11 @@ func winter() -> float:
 	return maxf(1.0 if weather.xmas else smoothstep(0.08, 0.35, weather.snow), maxf(1.0 - smoothstep(55.0, 70.0, d), smoothstep(328.0, 342.0, d)))
 func apply_lighting() -> void:
 	var w := weather
-	var key := "%s|%s|%d|%d|%.3f|%.3f|%.3f|%.2f|%s|%s|%d|%s|%s" % [w.xmas, grit, roundi(hour * 240.0), doy, w.rain, w.fog, w.snow, w.cover, glow, semantic, Settings.get_value("shade"), below, under]
+	var key := "%s|%s|%d|%d|%.3f|%.3f|%.3f|%.2f|%s|%s|%d|%s|%s" % [w.event, grit, roundi(hour * 240.0), doy, w.rain, w.fog, w.snow, w.cover, glow, semantic, Settings.get_value("shade"), below, under]
 	if key == _key: return
 	_key = key
-	if plants: plants.set_season(doy, winter())
+	var green: float = 1.0 if weather.event in ["", "xmas"] else Seasons.LIST[weather.event].get("bare", 1.0)
+	if plants: plants.set_season(doy, winter(), weather.event not in ["", "xmas"], green)
 	if outskirts: outskirts.set_season(doy, winter())
 	var high := Daylight.sun_position(lat, hour, doy)
 	light = Daylight.at(high, w.rain, w.fog, w.snow, w.cover, grit)

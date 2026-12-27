@@ -8,7 +8,7 @@ func _ready() -> void:
 	Custom.dir = "user://test-missions/"
 	var a := { "do": "in", "map": "test-town", "type": "car", "at": "0.2,0.5,0.7,0.9,1.1,1.4", "out": "/tmp/a.png", "side": "1", "far": "4.6", "night": "", "turn": "0.6", "up": "2.2", "id": "-90", "dents": "0", "glass": "0", "torn": "0" }
 	for s in OS.get_cmdline_user_args(): a[s.get_slice("=", 0)] = s.get_slice("=", 1) if "=" in s else "1"
-	Settings.values.time = "night" if a.night else "day"; Settings.values.weather = "clear"; Settings.values.xmas = false; Settings.values.outline = true
+	Settings.values.time = "night" if a.night else "day"; Settings.values.weather = "clear"; Settings.values.event = "none"; Settings.values.outline = true
 	Settings.values.style = "gritty"
 	get_window().size = Vector2i(720, 480)
 	var main: Node = load("res://scenes/main.tscn").instantiate()

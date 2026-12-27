@@ -39,6 +39,7 @@ var habits: Habits               # what passers-by do besides walking
 var impact: Impact                 # how a blow feels, a child of the Hud
 var tally: Tally                    # counts what the player does during a job
 var gifts: Gifts
+var feast: Feast
 var stunts: Stunts
 var finds: Finds
 var cameras: Cameras

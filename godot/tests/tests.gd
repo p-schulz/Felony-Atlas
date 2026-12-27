@@ -23,12 +23,12 @@ func _ready() -> void:
 	for a in OS.get_cmdline_user_args(): if a.begins_with("only="): only = a.substr(5)
 	Brigade.odds = 0.0
 	Medics.chance = 0.0            # they come when a test calls them
-	Settings.values.merge({ "intro": false, "xmas": false, "time": "day", "weather": "clear", "classic": true, "blood": true, "controls": "standard", "camera": "above", "traffic_radius": 150, "language": "en" }, true)
+	Settings.values.merge({ "intro": false, "event": "none", "time": "day", "weather": "clear", "classic": true, "blood": true, "controls": "standard", "camera": "above", "traffic_radius": 150, "language": "en" }, true)
 	Lang.apply("en")
 	main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	main.set_process(false)
-	for t: String in ["live"] if only == "live" else ["packages", "textures", "daylight", "weather", "drive", "small", "bench", "start", "enter", "jobs", "combat", "medics", "bumps", "corners", "reel", "sandbox", "town", "sites", "police", "search", "duty", "beat", "stream", "finds", "tank", "heli", "water", "poles", "props", "bikes", "places", "trade", "rules", "rails", "news", "money", "extras", "streets", "power", "load", "below", "indoors", "tunnels", "santa", "festive", "gifts", "race", "feats", "plants", "fire", "fronts", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "editor", "traffic", "input", "look", "choices", "signs", "works", "size", "ui", "film", "worlds", "sound", "maker", "boarding", "damage", "churches", "tracks", "outskirts", "clothes", "impact", "habits", "interface"]:
+	for t: String in ["live"] if only == "live" else ["packages", "textures", "daylight", "weather", "drive", "small", "bench", "start", "enter", "jobs", "combat", "medics", "bumps", "corners", "reel", "sandbox", "town", "sites", "police", "search", "duty", "beat", "stream", "finds", "tank", "heli", "water", "poles", "props", "bikes", "places", "trade", "rules", "rails", "news", "money", "extras", "streets", "power", "load", "below", "indoors", "tunnels", "santa", "festive", "feasts", "gifts", "race", "feats", "plants", "fire", "fronts", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "editor", "traffic", "input", "look", "choices", "signs", "works", "size", "ui", "film", "worlds", "sound", "maker", "boarding", "damage", "churches", "tracks", "outskirts", "clothes", "impact", "habits", "interface"]:
 		if only and t not in only.split(",") and t != "start": continue
 		var t0 := Time.get_ticks_msec()
 		var f := failed
@@ -69,6 +69,24 @@ func t_daylight() -> void:
 	ok(Daylight.sun_position(48.8, 6.0, 172).x < 90.0, "sun in the east in the morning")
 	ok(Daylight.at(Vector2(180, -20), 0, 0, 0, 0).night == 1.0 and Daylight.at(Vector2(180, 40), 0, 0, 0, 0).night == 0.0, "night and day")
 	ok(Daylight.clock_text(23.999) == "00:00" and Daylight.clock_text(7.5) == "07:30", "clock text")
+	await fresh()
+	var w: World = main.world
+	for q: Array in [[24, 1.0], [6, 4.0], [120, 0.2], [0, 0.0]]:
+		Settings.put("day_minutes", q[0]); w.set_hour(10.0); run(6.0)
+		ok(absf((w.hour - 10.0) * 60.0 - 6.0 * q[1]) < 0.15, "a day of %d minutes" % q[0], w.hour)
+	Settings.put("day_minutes", 24)
+	var day := w.day
+	Settings.put("real_time", true)
+	ok(absf(angle_difference(w.hour / 24.0 * TAU, World.system_hour() / 24.0 * TAU)) < 0.01, "the clock of the computer", w.hour)
+	w.animate_to(w.hour + 5.0); w.pass_time(3.0); w.set_hour(4.0); run(0.2)
+	ok(absf(angle_difference(w.hour / 24.0 * TAU, World.system_hour() / 24.0 * TAU)) < 0.01, "nothing else turns it", w.hour)
+	Game.places._sleep(0.0)
+	ok(w.day > day and Game.places.beds().size() == 1, "sleep still ends the day", w.day)
+	main.menu._go("game")
+	ok(main.menu._rows.filter(func(r: Dictionary) -> bool: return r.get("off", false)).size() >= 2, "no other clock to set in the menu")
+	main.menu.visible = false
+	Settings.put("real_time", false); w.day = 1; w.set_hour(23.9); w.pass_time(0.5)
+	ok(w.day == 2 and absf(w.hour - 0.4) < 0.01, "a bus past midnight", [w.day, w.hour])
 func t_weather() -> void:
 	var w := Weather.new()
 	w.set_preset("storm")
@@ -1249,6 +1267,57 @@ func t_festive() -> void:
 	ok(Array(masts).all(func(q: Vector3) -> bool: return w.map.blocked(q.x, q.y, q.z - 3.0)), "masts are solid", masts.size())
 	ok(Array(masts).all(func(q: Vector3) -> bool: return Game.helis.pads.all(func(o: Dictionary) -> bool: return Vector2(o.x - q.x, o.y - q.y).length() > 10.0)), "and clear of the helicopters")
 	await main.world.load_map("res://maps/test-town.fmap")
+func t_feasts() -> void:
+	ok(Seasons.easter(2026) == [4, 5] and Seasons.easter(2027) == [3, 28] and Seasons.easter(2038) == [4, 25], "Easter Sundays")
+	var days := { [2026, 12, 31]: "newyear", [2027, 1, 1]: "newyear", [2027, 2, 8]: "carnival", [2027, 3, 28]: "easter", [2027, 6, 21]: "midsummer", [2027, 9, 25]: "fair", [2027, 10, 31]: "halloween", [2027, 12, 24]: "xmas", [2027, 8, 10]: "" }
+	ok(days.keys().all(func(d: Array) -> bool: return Seasons.on(d[0], d[1], d[2], "de") == days[d]), "the calendar", days.keys().map(func(d: Array) -> String: return Seasons.on(d[0], d[1], d[2], "de")))
+	ok(Seasons.on(2027, 11, 25, "us") == "thanks" and Seasons.on(2027, 11, 25, "de") == "" and Seasons.on(2027, 9, 25, "us") == "", "Thanksgiving over there, the fair over here")
+	for q: String in Seasons.ORDER:
+		if q == "xmas": continue
+		for v: String in [Feast.KINDS[q].what, Feast.KINDS[q].hint, Seasons.LIST[q].tip]: ok(TranslationServer.get_translation_object("de").get_message(v) != "", "in German", v) if TranslationServer.get_translation_object("de") else null
+	await main.world.load_map("res://maps/stuttgart-small.fmap")
+	main.start({ "seed": 5 }); main.menu.visible = false
+	var w: World = main.world
+	var f := w.festive
+	var x := Game.feast
+	var q := PedBody.new()
+	main.celebrate("")
+	for id: String in Seasons.ORDER:
+		main.celebrate(id)
+		for i in 60: f.step(0.1, w)
+		x.update(0.02)
+		var theme: Dictionary = Festive.THEMES.get(id, {})
+		if theme: ok(f.visible and f.count(theme.big) + f.count(theme.door) + f.count("coil") > 3, "put up for " + id, [f.count(theme.big), f.count(theme.door), f.count("coil")])
+		ok(w.weather.event == id and w.weather.xmas == (id == "xmas"), "it is " + id, w.weather.event)
+		if Feast.KINDS.has(id): ok(x.spots.size() == Feast.KINDS[id].many, "all there is to find", [id, x.spots.size()])
+		var n := 0
+		for i in 4000: q.id = i; n += int(q.get_costume() > 0)
+		ok(n > 40 and n < 3200, "some dress up", [id, n])
+		if id in ["easter", "midsummer"]: ok(w.winter() == 0.0, "no snow after Christmas")
+	# Find them all.
+	main.celebrate("easter"); x.got.clear(); x.won.clear(); x._lay()
+	var p := Game.player
+	var money := Game.money
+	for i in x.spots.size():
+		p.stand(x.spots[i].x, x.spots[i].y, x.spots[i].z, 0.0); x.update(0.02)
+	ok(x.left() == 0 and Game.money == money + 15 * Feast.CASH + Feast.ALL, "eggs pay", [x.left(), Game.money - money])
+	ok(x.outfit() == Feast.KINDS.easter.costume and x.dots().is_empty(), "and one is dressed for it", x.outfit())
+	var kept: Dictionary = JSON.parse_string(JSON.stringify(x.capture()))
+	x.got.clear(); x.won.clear(); x.restore(kept)
+	ok(x.left() == 0 and x.outfit() > 0, "saved and loaded", kept)
+	w.day += 1; x.update(0.02)
+	ok(x.left() == 15, "new ones the day after", x.left())
+	main.celebrate("halloween"); ok(x.outfit() == 0 and x.left() == 15, "other festivals have their own")
+	# From the menu.
+	main.menu._go("feasts")
+	var row: Array = main.menu._rows.filter(func(r: Dictionary) -> bool: return r.get("label", "") == main.menu._feast_name("carnival"))
+	ok(row.size() == 1, "in the menu"); row[0].act.call()
+	ok(Settings.get_value("event") == "carnival" and w.weather.event == "carnival", "switched while playing", w.weather.event)
+	Settings.put("event", "none")
+	ok(w.weather.event == "" and x.spots.is_empty(), "and off again")
+	f.step(0.1, w); ok(not f.visible, "all of it is taken down")
+	main.menu.visible = false
+	await main.world.load_map("res://maps/test-town.fmap")
 func t_santa() -> void:
 	await fresh()
 	var p := Game.player
@@ -1318,7 +1387,9 @@ func t_gifts() -> void:
 	for i in Gifts.FIRST:
 		if not g.on: break
 		var to: Dictionary = g.goal
-		if i % 2 == 0:
+		# A door under an overhang cannot be hit from above: that one is brought in person.
+		var open: bool = to.roof or range(4).all(func(k: int) -> bool: return Helis.top_below(to.x - k * cos(to.face), to.y - k * sin(to.face), 200.0) < to.h + 3.0)
+		if i % 2 == 0 and open:
 			p.aloft = true; p.x = to.x - 10.0 * cos(to.face); p.y = to.y - 10.0 * sin(to.face); p.h = to.h
 			# Above the neighbours: a taller house on the way would catch it.
 			for k in 13: p.h = maxf(p.h, Helis.top_below(to.x - k * cos(to.face), to.y - k * sin(to.face), 200.0))
@@ -2005,7 +2076,7 @@ func t_feats() -> void:
 	ok(c.hp == hp and k.health == 100.0 and k.heat == 0.0, "no damage, no pain, no police", [c.hp, k.health, k.heat])
 	var had := Game.money
 	f.use("money"); f.use("weapons")
-	ok(Game.money == had + 1000 and Game.weapons.owned().size() == Weapons.LIST.size() - 1, "money and weapons, all but Santa's")
+	ok(Game.money == had + 1000 and Game.weapons.owned().size() == Weapons.LIST.size() - Weapons.SEASONAL.size(), "money and weapons, all but the seasonal ones")
 	var rockets: int = Game.weapons.ammo.rocket
 	Game.weapons.current = "rocket"; Game.weapons._spend()
 	ok(Game.weapons.ammo.rocket == rockets, "without end")

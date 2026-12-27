@@ -92,3 +92,5 @@ func clear() -> void:
 	for i: int in _tiles.keys(): _drop(i)
 	for o: Variant in _roofs.values(): if o: o.queue_free()
 	_roofs.clear()
+func _exit_tree() -> void:
+	if _task >= 0: WorkerThreadPool.wait_for_task_completion(_task); _task = -1

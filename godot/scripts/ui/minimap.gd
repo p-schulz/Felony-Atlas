@@ -83,6 +83,7 @@ func _draw() -> void:
 	if k.on:
 		for f in Game.weapons.finds: if f.gone <= 0.0: dot.call(f.x, f.y, Color("6fe08a") if Weapons.EXTRAS.has(f.id) else Color("ffb040"), 2.0)
 	if k.on and k.tank and p.car != k.tank and not (k.tank_hint > 0.0 and not blink): _pin(Vector2(k.tank.x - p.x, p.y - k.tank.y) * s, Color("9bb06a"), 6.5 if k.tank_hint > 0.0 else 5.0, true)
+	if Game.feast.left() > 0: for f in Game.feast.dots(): dot.call(f.x, f.y, Game.hex(Seasons.LIST[Game.feast.event].color), 3.0)
 	var hunter := Game.helis.hunter
 	if hunter:
 		var d := Vector2(hunter.car.x - p.x, p.y - hunter.car.y) * s

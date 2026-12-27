@@ -778,7 +778,7 @@ func _update_shells(dt: float) -> void:
 		for k in 8:
 			s.h += s.get("vz", 0.0) / 8.0 * dt
 			s.x += cos(s.a) * s.v / 8.0 * dt; s.y += sin(s.a) * s.v / 8.0 * dt; s.d += s.v / 8.0 * dt
-			hit = s.d > 90.0 or Game.map.shot_blocked(s.x, s.y, s.h - 0.5)
+			hit = s.d > s.get("far", 90.0) or Game.map.shot_blocked(s.x, s.y, s.h - 0.5)
 			for c in near: hit = hit or c.distance_to_point(s.x, s.y) < 0.2 and s.h > c.h - 0.6 and s.h < c.h + c.H + 0.8
 			for u in others: hit = hit or u.officer and s.h < u.officer.h + 2.6 and Vector2(u.officer.x - s.x, u.officer.y - s.y).length() < 0.6
 			if not hit and Game.traffic: hit = Game.traffic.peds_near(s.x, s.y, 0.7).any(func(q: PedBody) -> bool: return s.h < q.h + 2.6)
@@ -788,7 +788,8 @@ func _update_shells(dt: float) -> void:
 			for i in Game.fx.particles.many(dt * 60.0): Game.fx.smoke(s.x - cos(s.a) * randf() * 0.7, s.y - sin(s.a) * randf() * 0.7, s.h, 0.45, 1.3, Effects.STEAM, 0.4)
 		s.mesh.position = World.to_godot(s.x, s.y, s.h)
 		if hit:
-			Game.fx.explosion(s.x, s.y, s.h - 1.5, 1.3)
+			if s.has("star"): Game.feast.burst(Vector3(s.x, s.y, s.h), 0.45)
+			else: Game.fx.explosion(s.x, s.y, s.h - 1.5, 1.3)
 			blast(s.x, s.y, s.h - 1.5, s.r, s.dmg, Game.player.car)
 			s.mesh.queue_free()
 			shells.erase(s)

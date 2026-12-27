@@ -55,7 +55,7 @@ func begin() -> void:
 	on = true; tool = "grab"
 	Game.jobs.state = "idle"; Game.jobs._cool = INF           # nobody rings
 	Game.classic.on = true
-	for id: String in Weapons.LIST: if id != "gift": Game.weapons.give(id, 999)
+	for id: String in Weapons.LIST: if id not in Weapons.SEASONAL: Game.weapons.give(id, 999)
 	tuned(); place()
 	Game.player.stand(AT.x, AT.y, _ground(AT, 0.0), PI / 2)
 	Game.main.snap_camera()

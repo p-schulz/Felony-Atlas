@@ -1,11 +1,11 @@
 extends Node
-## A line-up of people for a look at the models: godot --path . res://tests/people.tscn -- out=/tmp/a.png [top] [limp] [rain]
+## A line-up of people for a look at the models: godot --path . res://tests/people.tscn -- out=/tmp/a.png [top] [limp] [rain] [event=halloween]
 func _ready() -> void:
 	Settings.volatile = true
 	SaveGame.dir = "user://test-worlds/"
 	var a := {}
 	for s in OS.get_cmdline_user_args(): a[s.get_slice("=", 0)] = s.get_slice("=", 1) if "=" in s else "1"
-	Settings.values.merge({ "xmas": false, "time": "day", "weather": "clear", "classic": false, "glow": false }, true)
+	Settings.values.merge({ "event": "none", "time": "day", "weather": "clear", "classic": false, "glow": false }, true)
 	if a.has("size"): get_window().size = Vector2i(int(a.size.get_slice("x", 0)), int(a.size.get_slice("x", 1)))
 	var main: Node = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
@@ -22,6 +22,10 @@ func _ready() -> void:
 		o.place(p.x + (i % 8 - (3.5 if not a.has("habits") else 1.8)) * (0.95 if not a.has("habits") else 1.25), p.y - (i / 8) * 1.7 + 2.0, p.h, -PI / 2 + (i % 3 - 1) * 0.6)
 		o.state = 0 if i < 16 else [1, 1, 3, 4, 1, 1, 1, 1][i % 8]; o.gait = i * 0.8; o.pace = 1.0 if i >= 8 and i < 16 else 0.0
 		if i >= 22: o.aim = i - 21
+		if a.has("event"):       # one festival: only those who dress up for it
+			PedBody.set_feast(Seasons.number(a.event)); o.state = 1; o.pace = 0.0; o.aim = 0
+			o.id = 1 + (peds[-1].id if peds else 0)
+			while o.get_costume() == 0 or peds.size() >= 2 and i % 2 == 0 and o.get_costume() == peds[-1].get_costume() and o.id < 400: o.id += 1
 		if a.has("limp"): o.go_limp(Vector3.ZERO, Vector3(randf_range(-4, 4), randf_range(-4, 4), 1.5), 1.0)
 		peds.append(o)
 	if a.has("air"): peds[3].id = -1; peds[3].shirt_hex = 0xff7a1a; peds[11].id = -9; peds[11].shirt_hex = 0x22345e; peds[12].id = -10; peds[12].shirt_hex = 0xe0561f      # the player, police, a medic
@@ -117,6 +121,7 @@ func _ready() -> void:
 	# Once more: the first time the buffers were made.
 	await RenderingServer.frame_post_draw
 	v.update(null, 1.0, CarSet.new(), none, peds)
+	main.view.hide_empty()
 	var at := World.to_godot(p.x, p.y + 0.4, p.h + 0.7)
 	main.camera.look_at_from_position(at + (Vector3(0, 9, 0.01) if a.has("top") else Vector3(0, 4.2, 6.4) if a.has("reel") or a.has("rise") or a.has("moves") else Vector3(0, 2.6, 4.4)), at, Vector3.FORWARD if a.has("top") else Vector3.UP)
 	for i in 4: await RenderingServer.frame_post_draw

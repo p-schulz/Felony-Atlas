@@ -47,6 +47,8 @@ Each achievement unlocks one cheat. They belong to the player, not to a world
 | Withdrawal | Rob a bank. | **The key to the vault** | Van and tools for the next bank, at no cost. | once per press |
 | Naughty list | Knock over a Santa Claus at Christmas. | **Santa's sleigh** | Four reindeer, one sleigh, right next to you. | once per press |
 | Overtime at the North Pole | Deliver 12 presents at Christmas. | **Twelve months of Christmas** | Costume, cannon and sleigh, whatever the date. | on / off |
+| Any excuse | Find everything there is to find at a festival. | **Permit pending** | Rockets over the roofs, day and night. The neighbours have been informed. | on / off |
+| Calendar full | Do that at 5 festivals. | **Fancy dress** | Half the city is in costume, whatever the date. | on / off |
 | Mind the gap | Go down into the underground or the sewers. | **The mole** | Straight down to the nearest tunnel, wherever you are. | once per press |
 | In tow | Couple a trailer, or take a vehicle on the rope. | **On holiday** | A caravan, right next to you. | once per press |
 | Long vehicle | Tow something for 5 km. | **Heavy duty** | Whatever you tow weighs nothing. | on / off |

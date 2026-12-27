@@ -8,7 +8,7 @@ extends RefCounted
 ## From the menu, or `-- benchmark[=tune|costs] [preset=high] [out=file.json]`.
 
 const DIR := "user://benchmarks/"
-const CHOSEN := { "xmas": false, "time": "day", "weather": "clear", "classic": true, "blood": false, "size": 100, "radio": false, "fuel": false, "camera": "above", "interiors": true }
+const CHOSEN := { "event": "none", "day_minutes": 24, "real_time": false, "time": "day", "weather": "clear", "classic": true, "blood": false, "size": 100, "radio": false, "fuel": false, "camera": "above", "interiors": true }
 const SECS := 8.0                  # of a view in a run
 const SCENES: Array[String] = ["FROM ABOVE", "DOWN THE STREET", "NIGHT AND RAIN", "OVER THE ROOFS", "EXPLOSIONS"]
 const SHORT := 3.0                 # ... in a search

@@ -17,7 +17,9 @@ const LIST := {
 	"rocket": { "name": "Rocket launcher", "kind": "rocket", "cool": 1.6, "range": 95.0, "hands": 2, "load": 4, "sound": "launch" },
 	"flame": { "name": "Flamethrower", "kind": "flame", "cool": 0.06, "dmg": 5.0, "range": 7.5, "power": 0.3, "hands": 2, "load": 260, "sound": "flame" },
 	"gift": { "name": "Present cannon", "kind": "gift", "cool": 0.45, "range": 60.0, "hands": 2, "load": -1, "sound": "launch" },
+	"firework": { "name": "Fireworks", "kind": "firework", "cool": 0.5, "range": 60.0, "hands": 2, "load": 5, "sound": "launch" },
 }
+const SEASONAL: Array[String] = ["gift", "firework"]       # not to be had all year
 const FROM_CAR: Array[String] = ["pistol", "smg"]
 const FINDS := { "bat": 3, "smg": 4, "shotgun": 3, "rifle": 2, "molotov": 3, "grenade": 3, "rocket": 1, "flame": 1, "medkit": 4, "vest": 2 }
 const EXTRAS := { "medkit": "First aid", "vest": "Body armour" }
@@ -33,6 +35,7 @@ const MODELS := {
 	"rocket": [[0.15, 0.1, 0, 1.0, 0.11, 0.11, 0x4b5239], [0.7, 0.1, 0, 0.2, 0.15, 0.15, 0x6b2f22], [0.1, -0.02, 0, 0.05, 0.14, 0.04, 0x15171a]],
 	"flame": [[0.35, 0.03, 0, 0.7, 0.05, 0.05, 0x5a5d63], [0.72, 0.03, 0, 0.08, 0.09, 0.09, 0xa8441c], [0, -0.06, 0, 0.3, 0.12, 0.12, 0xb03020]],
 	"gift": [[0.0, 0.05, 0, 0.3, 0.2, 0.2, 0xb3141a], [0.24, 0.05, 0, 0.18, 0.2, 0.2, 0xf2f0ea], [0.42, 0.05, 0, 0.18, 0.21, 0.21, 0xb3141a], [0.6, 0.05, 0, 0.18, 0.22, 0.22, 0xf2f0ea], [0.72, 0.05, 0, 0.07, 0.27, 0.27, 0x1d7a34], [0.05, 0.18, 0.06, 0.12, 0.06, 0.1, 0xe0b030], [0.05, 0.18, -0.06, 0.12, 0.06, 0.1, 0xe0b030], [0, -0.1, 0, 0.05, 0.14, 0.04, 0x15171a]],
+	"firework": [[0.2, 0.05, 0, 0.7, 0.12, 0.12, 0x1f3f9c], [0.58, 0.05, 0, 0.1, 0.14, 0.14, 0xe0b030], [0.72, 0.05, 0, 0.16, 0.07, 0.07, 0xc02a2a], [-0.18, 0.05, 0, 0.08, 0.14, 0.14, 0xe0b030], [0, -0.06, 0, 0.05, 0.12, 0.04, 0x15171a]],
 	"present0": [[0, 0, 0, 0.3, 0.3, 0.3, 0xb3141a], [0, 0, 0, 0.31, 0.31, 0.07, 0xe0b030], [0, 0, 0, 0.07, 0.31, 0.31, 0xe0b030], [0, 0.18, 0, 0.14, 0.07, 0.07, 0xe0b030]],
 	"present1": [[0, 0, 0, 0.3, 0.3, 0.3, 0x1d7a34], [0, 0, 0, 0.31, 0.31, 0.07, 0xf2f0ea], [0, 0, 0, 0.07, 0.31, 0.31, 0xf2f0ea], [0, 0.18, 0, 0.14, 0.07, 0.07, 0xf2f0ea]],
 	"present2": [[0, 0, 0, 0.3, 0.3, 0.3, 0x1f4f9c], [0, 0, 0, 0.31, 0.31, 0.07, 0xd02a2a], [0, 0, 0, 0.07, 0.31, 0.31, 0xd02a2a], [0, 0.18, 0, 0.14, 0.07, 0.07, 0xd02a2a]],
@@ -249,6 +252,10 @@ func fire() -> void:
 			_scare(60.0)
 		"flame": _spray(w)
 		"gift": _lob(w)
+		"firework":
+			var dir := _dir()
+			k.shells.append({ "x": p.x + dir.x, "y": p.y + dir.y, "h": p.h + 1.5, "vz": 2.2, "a": dir.angle(), "d": 0.0, "mesh": Game.fx.shell(), "v": 30.0, "r": 4.0, "dmg": 90.0, "trail": true, "star": true, "far": w.range })
+			k.crime("explosive", p.x, p.y); _scare(40.0)
 	if w.kind == "gun": k.stats.shots += 1; Game.feats.note("shots")
 	_spend()
 ## What the arms do now (Person.move in core/src/traffic/agents.h). It starts where it can already be seen.

@@ -41,7 +41,7 @@ func _init(mats: Materials, plants: Plants) -> void:
 	_woods.seed = 23; _woods.frequency = 1.0 / 260.0; _woods.fractal_octaves = 2
 
 func clear() -> void:
-	if _job >= 0: WorkerThreadPool.wait_for_task_completion(_job); _job = -1
+	_exit_tree()
 	_made = {}
 	for c in get_children(): c.queue_free()
 
@@ -333,3 +333,6 @@ func _mesh(kind: String) -> ArrayMesh:
 					for v: Vector3 in t: st.set_normal(Vector3(v.x, (v.y - 0.45) * 0.8, v.z).normalized()); st.add_vertex(v)
 	_meshes[kind] = st.commit()
 	return _meshes[kind]
+## Nobody quits while the hills are still being made.
+func _exit_tree() -> void:
+	if _job >= 0: WorkerThreadPool.wait_for_task_completion(_job); _job = -1

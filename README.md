@@ -33,7 +33,7 @@ it. The streets, houses, trams and trees are the real ones. It starts in Stuttga
 </tr>
 <tr>
 <td><img src="docs/images/snow.jpg" alt="Vans in the snow, with ruts and drifts on the road"><br>
-<b>Weather</b><br>Rain, fog, storm and snow. The snow gets ruts where people drive. Somebody spent real time on this. There is also a Christmas switch. [It does things](#christmas).</td>
+<b>Weather</b><br>Rain, fog, storm and snow. The snow gets ruts where people drive. Somebody spent real time on this. There is also a menu for festivals. [It does things](#festivals).</td>
 <td><img src="docs/images/rain.jpg" alt="A patrol car with its siren on, in the rain at night"><br>
 <b>Day and night</b><br>The sun goes down, the neon comes on, the puddles do their thing. Every game needs puddles now. It's the law.</td>
 </tr>
@@ -94,6 +94,10 @@ it. The streets, houses, trams and trees are the real ones. It starts in Stuttga
 <b>The consequences</b><br>A sleigh, four reindeer and a cannon for presents. Crime has never been this seasonal.</td>
 </tr>
 <tr>
+<td colspan="2"><img src="docs/images/festivals.jpg" alt="Six festivals: Halloween, Easter, Carnival, a fair, Midsummer and New Year's Eve"><br>
+<b>The rest of the year</b><br>Seven more festivals, by the calendar or whenever you like. The council found more budget.</td>
+</tr>
+<tr>
 <td><img src="docs/images/stop.jpg" alt="A traffic stop: a ring with four answers over the car that was pulled over"><br>
 <b>The other side of the window</b><br>Join the police. Pull people over. Listen to why it's different in their case.</td>
 <td><img src="docs/images/editor.jpg" alt="The mission editor in the menu, with a list of steps"><br>
@@ -130,6 +134,7 @@ Sorted, because the old list wasn't.
 <a href="#factions-and-story">Factions</a> ·
 <a href="#people-and-street-life">Street life</a> ·
 <a href="#things-to-find">Things to find</a> ·
+<a href="#festivals">Festivals</a> ·
 <a href="#christmas">Christmas</a> ·
 <a href="#looks-sound-and-settings">Settings</a>
 </p>
@@ -276,20 +281,28 @@ Sorted, because the old list wasn't.
 
 - **Hidden packages, stunt ramps, rampages.** 20, some, and 5 per city. You know the drill. It's 2001 somewhere.
 - **A task of the day.** The same one for everybody. Days in a row pay more. Yes, we know how that works.
-- **Achievements.** 55 of them. Each one unlocks a cheat, so crime does pay, eventually. [The list](docs/achievements.md), if you like spoilers.
-- **Cheats.** 52 as well. Never wanted, super punch, a fire engine out of nowhere.
+- **Achievements.** 57 of them. Each one unlocks a cheat, so crime does pay, eventually. [The list](docs/achievements.md), if you like spoilers.
+- **Cheats.** 57 as well. Never wanted, super punch, a fire engine out of nowhere.
 - **An opening film for every new world.** Your town from above, one of its streets, a ringing phone, you. Shot on location, because it is your town. Any key skips it, we know you.
 - **Photo mode and replay.** The last twelve seconds, from the angle where it looked intended.
+
+#### Festivals
+
+- **Eight of them.** New Year's Eve, Carnival, Easter, Midsummer, an autumn fair, Halloween, Thanksgiving and Christmas. The game looks at the calendar, or you pick one in the Festivals menu, any time, while playing. Easter in November is between you and your conscience.
+- **The town dresses up.** Bunting, lanterns, wreaths, pumpkins and hay bales on the shopping streets, and one large thing per square: a clock tower, a jester, an egg, a maypole, a tent, a pumpkin. All of it wins against cars.
+- **So do the people.** Witches, skeletons, clowns, rabbits, lederhosen, turkeys. The bank robber in the devil costume is you.
+- **Something to find at each.** Eggs, sweets, gingerbread hearts. Pumpkins to smash, one in five of which has a fuse. Bonfires to jump over. Turkeys that have to be caught first. Money for each, a costume for the set.
+- **Fireworks.** Over the roofs on New Year's Eve, all at once at midnight. Also as a weapon, which is not what the packaging says.
 
 #### Christmas
 
 - **The whole town is decorated.** Fir garlands across the shopping streets, bows, stars, lights in the shop windows, wrapped lamp posts, candles on the café tables, strings of bulbs in the park. The council clearly had budget left.
 - **One big tree per square.** Ten metres, with presents. It wins against any car. The snowmen do not.
-- **Two pedestrians in a hundred are Santa.** While the Christmas switch is on. Hit one, by whatever means, and you get his magic.
+- **Two pedestrians in a hundred are Santa.** While it is Christmas. Hit one, by whatever means, and you get his magic.
 - **A sleigh with four reindeer.** Caps Lock on foot, or the Sleigh button. It flies.
 - **A present cannon.** Endless. Gift-wrapped. It explodes.
 - **The costume comes with a job.** Work button in the sleigh. Presents go down chimneys, parcels go to doors, by cannon or by hand. What lands on target is a gift. What misses is still an explosive.
-- **Nothing hurts you or the sleigh** until Christmas is switched off. The police can still arrest you. They have no sense of occasion.
+- **Nothing hurts you or the sleigh** until Christmas is over. The police can still arrest you. They have no sense of occasion.
 
 #### Looks, sound and settings
 
@@ -302,6 +315,7 @@ Sorted, because the old list wasn't.
 - **Chase music.** Starts at two stars and gets louder with each. It is not a reward.
 - **Comic words.** With an off switch.
 - **Blows with weight.** The clock stops for a blink when something lands, the controller shakes, an arc tells you who did it. Low on health, the world loses its colour. So would you.
+- **Your own clock.** A day takes six minutes, 24, a real one, or never ends. Or the game takes the time from your computer. Then the shops are shut when yours are.
 - **A sky.** Tilt the camera down and there is one. Clouds, stars, a moon with the right phase, sunsets nobody asked for. From above you still only see roofs.
 - **People with habits.** They phone, smoke, carry shopping, stop to chat. Crash and they film it. Nearly hit them and they jump, then shake a fist. Fair.
 - **Small weather.** Wipers in the rain, windows down and elbows out in summer, breath in the frost. Nobody asked, everybody notices.

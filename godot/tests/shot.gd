@@ -10,7 +10,7 @@ func _ready() -> void:
 	var a := {}
 	for s in OS.get_cmdline_user_args(): a[s.get_slice("=", 0)] = s.get_slice("=", 1) if "=" in s else "1"
 	Lang.apply(a.get("lang", "en"))
-	Settings.values.xmas = a.has("xmas")
+	Settings.values.event = a.get("event", "xmas" if a.has("xmas") else "none")
 	Settings.values.time = a.get("time", "day")
 	Settings.values.weather = a.get("weather", "clear")
 	for k: String in ["retro", "blood"]: Settings.values[k] = a.has(k)
@@ -413,7 +413,7 @@ func _ready() -> void:
 	if a.has("roofs"):
 		for i in 80: main.world.fronts._later = 0.0; main.world.fronts._aerials(main.world.map, main.world._nodes, func(k: int) -> float: return main.world._far_to(k, Vector2(main.world.focus.x, -main.world.focus.z)))
 		print("frame aerials (homes, dishes, cells, towers) ", main.world.map.aerial_count(), " masts ", Array(main.world.map.masts()).slice(0, 14), " triangles ", main.world.fronts._roofs.values().map(func(o: Variant) -> int: return o.mesh.surface_get_array_index_len(0) / 3 if o else 0))
-	if a.has("xmas") and not Game.below.on():
+	if Settings.values.event != "none" and not Game.below.on():
 		for i in 160: main.world.festive.step(0.05, main.world)
 		var trees: Array = main.world.objects.get("trees", [])
 		print("frame conifers ", range(5, trees.size(), 7).filter(func(k: int) -> bool: return trees[k]).slice(0, 8).map(func(k: int) -> Vector3: return Vector3(trees[k - 5], trees[k - 4], trees[k - 2])))

@@ -171,7 +171,7 @@ func capture() -> Dictionary:
 		if not out: o.mine = true
 		cars.append(o)
 	var at := Game.jobs.start if out else Game.indoors.surface() if Game.indoors.on() else Game.below.surface() if Game.below.on() else Vector3(p.x, p.y, p.h)
-	return { "now": Game.now, "hour": Game.world.hour, "day": Game.world.day, "money": Game.money, "rng": Game.rng.state, "xmas": w.xmas,
+	return { "now": Game.now, "hour": Game.world.hour, "day": Game.world.day, "money": Game.money, "rng": Game.rng.state, "festival": w.event, "feast": Game.feast.capture(),
 		"weather": { "preset": w.preset, "state": w.state, "left": w.left, "rain": w.rain, "fog": w.fog, "snow": w.snow, "wet": w.wet, "puddles": w.puddles, "cover": w.cover, "rng": w.rng.state },
 		"player": { "x": at.x, "y": at.y, "h": at.z, "yaw": p.yaw },
 		"classic": { "on": k.on, "heat": 0.0 if out else k.heat, "health": 100.0 if out else k.health, "armour": 0.0 if out else k.armour, "stats": k.stats.duplicate() },
@@ -191,7 +191,7 @@ func restore(s: Dictionary) -> void:
 	Game.now = s.now; Game.money = s.money; Game.rng.state = s.rng
 	world.day = s.day
 	world.set_hour(s.hour)
-	if s.xmas == world.weather.xmas:
+	if s.get("festival", "xmas" if s.get("xmas", false) else "") == world.weather.event:
 		for q: String in s.weather: if q != "rng": world.weather.set(q, s.weather[q])
 		world.weather.rng.state = s.weather.rng
 	# The city as it was left.
@@ -226,6 +226,7 @@ func restore(s: Dictionary) -> void:
 	Game.beat.restore(s.get("beat", {}))
 	Game.war.restore(s.get("war", {})); Game.crew.restore(s.get("crew", [])); Game.endless.level = int(s.get("endless", 0)); Game.heist.restore(s.get("heist", {}))
 	Game.magic.has = s.get("magic", false)
+	Game.feast.restore(s.get("feast", {}))
 	Game.below.restore(s.get("below", {}))
 	Game.events.restore(s.get("event", -1))
 	Game.sights.restore(s.get("sights", []))

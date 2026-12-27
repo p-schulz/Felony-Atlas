@@ -179,6 +179,12 @@ func _slide(label: String, key: String, tip := "") -> Dictionary:
 func _reset_look() -> void:
 	for k: String in Settings.LOOK: Settings.put(k, Settings.LOOK[k])
 	_build()
+func _pace() -> String:
+	var m: int = Settings.get_value("day_minutes")
+	if m == 0: return "THE CLOCK STANDS STILL"
+	if m == 1440: return "AS FAST AS THE REAL ONE, BUT NOT THE SAME TIME"
+	if m == 24: return "1 SECOND IS 1 MINUTE IN THE GAME"
+	return tr("1 SECOND IS %d MINUTES IN THE GAME" if m < 24 else "1 SECOND IS %d SECONDS IN THE GAME") % (24.0 / m if m < 24 else 1440.0 / m)
 func _switch(label: String, key: String, tip := "") -> Dictionary: return _choice(label, key, [[false, "OFF"], [true, "ON"]], tip)
 func _own(label: String, value: String, tip: String, step: Callable) -> Dictionary: return { "k": "value", "label": label, "value": value, "tip": tip, "off": false, "step": step }
 func _fact(label: String, value: String, color := INK) -> Dictionary: return { "k": "fact", "label": label, "value": value, "color": color }
@@ -195,6 +201,7 @@ func _build() -> void:
 				r = [_item("RESUME", _resume, "" if kept else "THIS CITY IS NOT KEPT"), _item("STATUS", _go.bind("status"), "MONEY, CALLS, WHO LIKES YOU"), _achievements(), _item("OPTIONS", _go.bind("options")), _item("CONTROLS", _go.bind("keys"))]
 				r.insert(1, _item("PHOTO AND REPLAY", func() -> void: photo.emit(), "THE LAST 12 SECONDS, FROM ANY SIDE"))
 				if Game.news.paper: r.insert(1, _item("NEWSPAPER", func() -> void: read.emit(), "WHAT YOU DID, ACCORDING TO OTHERS"))
+				r.insert(-2, _feasts())
 				r.insert(-2, _item("MISSIONS", _go.bind("missions"), "WRITE YOUR OWN AND PLAY THEM"))
 				if Game.sandbox.on: r.insert(1, _item("TEST SITE", _go.bind("sandbox"), "TOOLS, GRAVITY, MUSCLES, SLOW MOTION")); r[1].color = Grit.GREEN
 				if kept: r.insert(2, _item("SAVE A COPY", _copy_running, "THE WORLD SAVES ITSELF. A COPY IS A WAY BACK"))
@@ -202,7 +209,7 @@ func _build() -> void:
 			else:
 				if _worlds:
 					r = [_item("CONTINUE", func() -> void: play_world.emit(_worlds[0].id), tr("%s: DAY %d IN %s") % [_worlds[0].name, _worlds[0].day, _worlds[0].place]), _item("WORLDS", _go.bind("worlds"), tr("%d SAVED") % _worlds.size())]
-				r.append_array([_item("NEW WORLD", _new_world, "A CITY, A SEED, AND ALL YOU DO THERE", _maps.is_empty()), _item("TUTORIAL TOWN", _learn, "EVERYTHING ON ONE SQUARE KILOMETRE, WITH ROSA ON THE PHONE", MapPackage.find(TOWN) == ""), _item("MISSIONS", _go.bind("missions"), "WRITE YOUR OWN AND PLAY THEM"), _item("RAGDOLL TEST SITE", func() -> void: sandbox.emit(), "DUMMIES, TOOLS AND NO CONSEQUENCES", MapPackage.find(Sandbox.MAP) == ""), _achievements(), _item("OPTIONS", _go.bind("options")), _item("CONTROLS", _go.bind("keys")), _item("TRAILER", func() -> void: trailer.emit(), "54 SECONDS. ESC ENDS IT", not Showreel.possible()), _item("CREDITS", _go.bind("credits"))])
+				r.append_array([_item("NEW WORLD", _new_world, "A CITY, A SEED, AND ALL YOU DO THERE", _maps.is_empty()), _item("TUTORIAL TOWN", _learn, "EVERYTHING ON ONE SQUARE KILOMETRE, WITH ROSA ON THE PHONE", MapPackage.find(TOWN) == ""), _feasts(), _item("MISSIONS", _go.bind("missions"), "WRITE YOUR OWN AND PLAY THEM"), _item("RAGDOLL TEST SITE", func() -> void: sandbox.emit(), "DUMMIES, TOOLS AND NO CONSEQUENCES", MapPackage.find(Sandbox.MAP) == ""), _achievements(), _item("OPTIONS", _go.bind("options")), _item("CONTROLS", _go.bind("keys")), _item("TRAILER", func() -> void: trailer.emit(), "54 SECONDS. ESC ENDS IT", not Showreel.possible()), _item("CREDITS", _go.bind("credits"))])
 				r.append(_item("QUIT", func() -> void: get_tree().quit()))
 		"worlds":
 			for w in _worlds: r.append(_item(w.name, _look.bind(w), "")); r[-1].world = w
@@ -254,6 +261,8 @@ func _build() -> void:
 			r = [_choice("LANGUAGE", "language", [["auto", "AUTOMATIC"], ["en", "ENGLISH"], ["de", "DEUTSCH"]], "AUTOMATIC: AS THE SYSTEM"),
 				_switch("CLASSIC MODE", "classic", "STORY, POLICE, WEAPONS AND A TANK"),
 				_choice("TIME OF DAY", "time", [["dawn", "DAWN"], ["day", "DAY"], ["dusk", "DUSK"], ["night", "NIGHT"]]),
+				_choice("LENGTH OF A DAY", "day_minutes", [[6, "6 MIN"], [12, "12 MIN"], [24, "24 MIN"], [48, "48 MIN"], [120, "2 H"], [240, "4 H"], [480, "8 H"], [1440, "24 H"], [0, "STOPPED"]], _pace()),
+				_switch("REAL TIME", "real_time", "THE CLOCK OF YOUR DEVICE. SHOPS KEEP THEIR HOURS, SO DO YOU"),
 				_choice("WEATHER", "weather", [["cycle", "CHANGING"], ["clear", "CLEAR"], ["fog", "FOG"], ["rain", "RAIN"], ["storm", "STORM"], ["snow", "SNOW"], ["blizzard", "BLIZZARD"]]),
 				_choice("TRAFFIC", "traffic_radius", [[150, "150 M"], [250, "250 M"], [400, "400 M"], [600, "600 M"], [0, "ALL"]], "HOW FAR AROUND YOU THE CITY LIVES"),
 				_choice("CAMERA", "camera", [["above", "FROM ABOVE"], ["tilt", "TILTED"], ["follow", "TURNING"]], "TURNING: TILTED, WITH YOUR VIEW AHEAD ALWAYS UP"),
@@ -263,13 +272,14 @@ func _build() -> void:
 				_switch("OPENING FILM", "intro", "BEFORE THE FIRST DAY OF A NEW WORLD"),
 				_switch("MINIMAP", "minimap"),
 				_switch("BLOOD", "blood"),
-				_switch("CHRISTMAS", "xmas", tr("24 DECEMBER, SNOW AND LIGHTS") + (tr(". FROM THE NEXT START") if Game.running else "")),
 				_switch("ROOMS BEHIND DOORS", "interiors", "SHOPS, OFFICES, WAREHOUSES. OFF: EVERYTHING IS SETTLED AT THE DOOR"),
 				_choice("SHOP NAMES", "names", [["invented", "INVENTED"], ["real", "AS ON THE MAP"]], tr("OF SHOPS, BANKS AND OTHER FIRMS. STREETS AND SIGHTS ARE ALWAYS REAL") + (tr(". FROM THE NEXT START") if Game.running else "")),
 				_return()]
-			if not Settings.touch: r.insert(6, _choice("CONTROLS", "controls", [["standard", "MOUSE"], ["turn", "TURN"]], "MOUSE: FACE THE CROSSHAIR. TURN: A AND D TURN, W AND S WALK"))
+			if not Settings.touch: r.insert(8, _choice("CONTROLS", "controls", [["standard", "MOUSE"], ["turn", "TURN"]], "MOUSE: FACE THE CROSSHAIR. TURN: A AND D TURN, W AND S WALK"))
 			if not Game.running: for q in r: if q.label in ["CLASSIC MODE", "TIME OF DAY", "WEATHER"]: q.tip = "FOR NEW WORLDS. SAVED ONES KEEP THEIR OWN"
+			if Settings.get_value("real_time"): for q in r: if q.label in ["TIME OF DAY", "LENGTH OF A DAY"]: q.off = true; q.tip = "REAL TIME IS ON"
 		"graphics": r = _graphics_rows()
+		"feasts": r = _feast_rows()
 		"dev": r = _dev_rows()
 		"bench": r = _bench_rows()
 		"sandbox": r = _sandbox_rows()
@@ -488,6 +498,23 @@ func _answer(e: InputEvent) -> bool:
 	_beep("menu_ok"); _build()
 	return true
 func _achievements() -> Dictionary: return _item("ACHIEVEMENTS", _go.bind("feats"), tr("%d OF %d. EACH UNLOCKS A CHEAT") % [Game.feats.done.size(), Feats.LIST.size()])
+func _country() -> String: return str(Game.world.package.manifest.get("country")) if Game.running and Game.world.package else ""
+func _feast_name(id: String) -> String: return tr(Seasons.LIST[id].name).to_upper() if id else tr("NOTHING")
+func _feasts() -> Dictionary: return _item("FESTIVALS", _go.bind("feasts"), tr("NOW: %s") % _feast_name(Seasons.chosen(_country())))
+## All that can be celebrated. It takes effect at once, also in a running game.
+func _feast_rows() -> Array[Dictionary]:
+	var now: String = Settings.get_value("event")
+	var r: Array[Dictionary] = []
+	for id: String in ["auto"] + Seasons.ORDER + ["none"]:
+		var q := _item("BY THE CALENDAR" if id == "auto" else "NO FESTIVAL" if id == "none" else _feast_name(id), func() -> void: Settings.put("event", id); _build(),
+			tr("TODAY: %s") % _feast_name(Seasons.today(_country())) if id == "auto" else "AN ORDINARY DAY. IT HAPPENS" if id == "none" else Seasons.LIST[id].tip)
+		q.mark = id == now
+		r.append(q)
+	if Game.running and not Game.world.real_time:
+		r.append(_head("TIME OF DAY"))
+		for q: Array in [["DAY", "day"], ["DUSK", "dusk"], ["NIGHT", "night"]]: r.append(_item(q[0], func() -> void: Game.world.set_hour(Game.world.preset_hour(q[1])); _say(tr("IT IS %s") % Daylight.clock_text(Game.world.hour), GOLD)))
+	r.append(_return())
+	return r
 func _feat_rows() -> Array[Dictionary]:
 	var f := Game.feats
 	var r: Array[Dictionary] = [_item("CHEATS", _go.bind("cheats"), "AS MANY AS YOU EARNED", f.done.is_empty())]
@@ -545,7 +572,7 @@ func _map() -> Dictionary:
 	return _maps[0] if _maps else {}
 ## Pages to read: up and down scroll.
 func _reading() -> bool: return _page in ["status", "credits"] or _page == "keys" and _device == "TOUCH"
-func _title() -> String: return tr({ "worlds": "WORLDS", "world": "WORLD", "create": "NEW WORLD", "city": "SELECT CITY", "new": "NEW CITY", "options": "OPTIONS", "game": "GAME", "graphics": "GRAPHICS", "dev": "TOOLS", "bench": "RESULT", "sandbox": "TEST SITE", "sound": "SOUND", "first": "BEFORE YOU START", "ease": "SEEING AND READING", "look": "LOOK", "status": "STATUS", "feats": "ACHIEVEMENTS", "cheats": "CHEATS", "keys": "CONTROLS", "credits": "CREDITS", "ask": "SURE?", "load": "PLEASE WAIT", "missions": "MISSIONS", "mission": "MISSION", "step": "STEP" }.get(_page, ""))
+func _title() -> String: return tr({ "worlds": "WORLDS", "world": "WORLD", "create": "NEW WORLD", "city": "SELECT CITY", "new": "NEW CITY", "options": "OPTIONS", "game": "GAME", "feasts": "FESTIVALS", "graphics": "GRAPHICS", "dev": "TOOLS", "bench": "RESULT", "sandbox": "TEST SITE", "sound": "SOUND", "first": "BEFORE YOU START", "ease": "SEEING AND READING", "look": "LOOK", "status": "STATUS", "feats": "ACHIEVEMENTS", "cheats": "CHEATS", "keys": "CONTROLS", "credits": "CREDITS", "ask": "SURE?", "load": "PLEASE WAIT", "missions": "MISSIONS", "mission": "MISSION", "step": "STEP" }.get(_page, ""))
 
 # ---------- moving around ----------
 signal leave

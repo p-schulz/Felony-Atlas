@@ -20,7 +20,10 @@ var snow := 0.0
 var wet := 0.0
 var puddles := 0.0
 var cover := 0.0
-var xmas := false
+var event := ""                   # the festival (Seasons)
+var xmas: bool:                    # snow lies whatever the date
+	get: return event == "xmas"
+	set(v): event = "xmas" if v else ""
 var preset := "clear"              # a state, or "cycle"
 var state := "clear"               # where the cycle is
 var left := 0.0
@@ -40,6 +43,7 @@ func next_preset() -> String:
 ## Likely next states by season: snow in winter, rain otherwise, at Christmas never rain.
 func weights(doy: int) -> Dictionary:
 	if xmas: return { "clear": 2.0, "overcast": 1.5, "fog": 0.5, "snow": 5.0, "blizzard": 1.2 }
+	if Seasons.LIST.get(event, {}).has("weather"): return Seasons.LIST[event].weather.duplicate()
 	var winter := doy < 60 or doy > 334
 	var shoulder := not winter and (doy < 100 or doy > 300)
 	return { "clear": 4.0, "overcast": 2.5, "fog": 1.0, "rain": 0.4 if winter else 2.2, "storm": 0.1 if winter else 0.7,

@@ -10,7 +10,7 @@ const SIZES: Array[int] = [100, 90, 80, 70, 60, 50]
 const LOOK := { "shade": 170, "brightness": 100, "contrast": 100, "saturation": 100 }
 const RANGES := { "brightness": [60, 180], "contrast": [50, 160], "saturation": [0, 200], "shade": [50, 300], "pitch": [10, 85] }   # sliders, in steps of 10 (pitch: 5)
 
-const CHOICES := { "ui_scale": [0.75, 0.9, 1.0, 1.15, 1.3, 1.5], "text_size": [100, 125, 150, 175, 200], "names": ["invented", "real"], "fps": [0, 30, 60, 90, 120, 144], "scale3d": [50, 60, 75, 85, 100], "msaa": [0, 1, 2, 3], "shadow_size": [2048, 4096, 8192], "view": [25, 35, 50, 75, 100, 125, 150], "objects": [30, 50, 75, 100, 150, 200], "detail": ["low", "medium", "high", "ultra"] }
+const CHOICES := { "day_minutes": [6, 12, 24, 48, 120, 240, 480, 1440, 0], "ui_scale": [0.75, 0.9, 1.0, 1.15, 1.3, 1.5], "text_size": [100, 125, 150, 175, 200], "names": ["invented", "real"], "fps": [0, 30, 60, 90, 120, 144], "scale3d": [50, 60, 75, 85, 100], "msaa": [0, 1, 2, 3], "shadow_size": [2048, 4096, 8192], "view": [25, 35, 50, 75, 100, 125, 150], "objects": [30, 50, 75, 100, 150, 200], "detail": ["low", "medium", "high", "ultra"] }
 
 var light: bool = OS.has_feature("mobile")
 var touch: bool = OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios")
@@ -23,12 +23,13 @@ var values := {
 	"replay": true,                                 # keep the last seconds for the photo mode
 	"size": 100,                                    # percent: vehicles and people against the city
 	"time": "day",
+	"day_minutes": 24,                              # how long a day takes; 0: the clock stands still
+	"real_time": false,                             # the clock of the computer instead
 	"weather": "cycle",
 	"controls": "standard",                         # or "turn"
 	"camera": "above",                              # or "tilt", "follow": tilted and turning with the player
 	"pitch": 55,                                    # degrees below the horizon that the tilted camera looks
-	"xmas": false,
-	"xmas_season": 0,                               # the winter the switch was set for
+	"event": "auto",                                # the festival: by the calendar, "none", or one of Seasons.ORDER
 	"blood": false,
 	"retro": false,
 	"contact": not light,                           # soft dark where things meet; Forward+ only
@@ -87,8 +88,6 @@ var volatile := false
 var fresh := true
 
 func _init() -> void:
-	var d := Time.get_date_dict_from_system()
-	var season: int = d.year if d.month == 12 else d.year - 1
 	var born := values.duplicate()
 	var cfg := ConfigFile.new()
 	if cfg.load(PATH) == OK:
@@ -97,14 +96,10 @@ func _init() -> void:
 		for k: String in values:
 			var v: Variant = cfg.get_value("game", k, values[k])
 			if typeof(v) == typeof(values[k]): values[k] = v
-	# Christmas mode is on by itself from December to Epiphany, once per winter.
-	var advent: bool = d.month == 12 or (d.month == 1 and d.day <= 6)
-	if advent and values.xmas_season != season:
-		values.xmas = true
-		values.xmas_season = season
-	elif not advent and values.xmas_season != season and values.xmas:
-		values.xmas = false
+		# There was a switch for Christmas alone. Who had it off in December wants none of this.
+		if not cfg.has_section_key("game", "event") and cfg.get_value("game", "xmas", true) == false and Seasons.today() in ["xmas", "newyear"]: values.event = "none"
 	values.keys = _ints(values.keys); values.pad = _ints(values.pad)
+	if values.event not in ["auto", "none"] and values.event not in Seasons.ORDER: values.event = "auto"
 	for k: String in CHOICES: if not values[k] in CHOICES[k]: values[k] = born[k]
 	if not values.traffic_radius in RADII: values.traffic_radius = 250
 	if not values.size in SIZES: values.size = 100

@@ -443,7 +443,7 @@ func _house(q: Dictionary) -> void:
 			Bus.banner.emit(tr("Yours"), tr("Sleep here, and wake up here after bad days"), "good")]] as Array[Array], tr("A bed, a door that locks. You wake up here instead of at the booth."))
 		return
 	var o: Array[Array] = []
-	for w: Array in [["Sleep until morning", 8.0], ["Sleep until evening", 20.0]]: o.append([tr(w[0]), func() -> void: _sleep(w[1])])
+	o.append_array(beds())
 	if wardrobe.size() > 1: o.append([tr("Wardrobe"), func() -> void: _wardrobe(q)])
 	var kept: Array = housed.get(q.id, [])
 	if Game.classic.on and Game.crew.list.size() < Crew.MOST: o.append([tr("Hire someone") + " · " + price(Crew.HIRE), func() -> void: Game.crew.hire()])
@@ -476,11 +476,16 @@ func _yard(q: Dictionary) -> void:
 		Game.save.due = true
 		Bus.note.emit(tr("It is safe here."))])
 	_ask(tr("Vehicles (%d of %d)") % [kept.size(), HOUSED], o, "" if o else tr("Leave one within 30 m of the door, then it can go in."))
+## By the clock of the computer nobody can say until when. It is the next day after it all the same.
+func beds() -> Array[Array]:
+	var o: Array[Array] = []
+	for w: Array in [["Sleep", 0.0]] if Game.world.real_time else [["Sleep until morning", 8.0], ["Sleep until evening", 20.0]]: o.append([tr(w[0]), func() -> void: _sleep(w[1])])
+	return o
 func _sleep(hour: float) -> void:
 	var k := Game.classic
 	if k.heat >= 1.0: Bus.note.emit(tr("Not with the police outside.")); return
 	var w := Game.world
-	if hour <= w.hour: w.day += 1
+	if hour <= w.hour or w.real_time: w.day += 1
 	w.set_hour(hour)
 	k.heat = 0.0; k.health = 100.0
 	Game.save.due = true

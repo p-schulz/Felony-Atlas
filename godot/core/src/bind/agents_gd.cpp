@@ -162,6 +162,8 @@ void PedBody::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("stop_for", "seconds", "aim", "yaw"), &PedBody::stop_for);
 	ClassDB::bind_method(D_METHOD("is_stopped"), &PedBody::is_stopped);
 	ClassDB::bind_static_method("PedBody", D_METHOD("set_christmas", "on"), &PedBody::set_christmas);
+	ClassDB::bind_static_method("PedBody", D_METHOD("set_feast", "i"), &PedBody::set_feast);
+	ClassDB::bind_method(D_METHOD("get_costume"), &PedBody::get_costume);
 	OC_BIND(PedBody, INT, aim) OC_BIND(PedBody, FLOAT, pace) OC_BIND(PedBody, FLOAT, course) OC_BIND(PedBody, BOOL, air) OC_BIND(PedBody, INT, move) OC_BIND(PedBody, FLOAT, strike)
 	OC_BIND(PedBody, FLOAT, burnt) OC_BIND(PedBody, INT, id) OC_BIND(PedBody, INT, state) OC_BIND(PedBody, INT, shirt) OC_BIND(PedBody, INT, shirt_hex)
 	OC_BIND(PedBody, FLOAT, x) OC_BIND(PedBody, FLOAT, y) OC_BIND(PedBody, FLOAT, h) OC_BIND(PedBody, FLOAT, yaw)

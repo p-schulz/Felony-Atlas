@@ -63,8 +63,8 @@ func door(x: float, y: float) -> Dictionary:
 static func usual(word: String) -> Array:
 	var u: Array = USUAL.get(word, USUAL["FOOD"] if word in ["NOODLES", "CHICKEN", "SUSHI"] else USUAL[""])
 	return [u[0], u[0], u[0], u[0], u[0], u[1], u[2]]
-## 0 is Monday, and so is the first day of a world.
-static func weekday() -> int: return posmod(Game.world.day - 1, 7)
+## 0 is Monday, and so is the first day of a world. By the clock of the computer it is its weekday.
+static func weekday() -> int: return posmod(int(Time.get_date_dict_from_system().weekday) - 1, 7) if Game.world.real_time else posmod(Game.world.day - 1, 7)
 static func open_at(hours: Array, day: int, minute: float) -> bool:
 	for back in 2:
 		# Yesterday's hours may reach past midnight.

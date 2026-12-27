@@ -5,7 +5,7 @@ func _ready() -> void:
 	SaveGame.dir = "user://test-worlds/"
 	var a := {}
 	for s in OS.get_cmdline_user_args(): a[s.get_slice("=", 0)] = s.get_slice("=", 1) if "=" in s else "1"
-	Settings.values.merge({ "xmas": false, "time": "night" if a.has("night") else "day", "weather": "clear", "classic": false, "glow": false }, true)
+	Settings.values.merge({ "event": "none", "time": "night" if a.has("night") else "day", "weather": "clear", "classic": false, "glow": false }, true)
 	if a.has("size"): get_window().size = Vector2i(int(a.size.get_slice("x", 0)), int(a.size.get_slice("x", 1)))
 	var main: Node = load("res://scenes/main.tscn").instantiate()
 	add_child(main)

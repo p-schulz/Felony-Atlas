@@ -41,8 +41,8 @@ func tick(dt: float, held: bool, stick := Vector2.ZERO) -> void:
 func _show() -> void:
 	open = true; visible = true; _grown = 0.0; at = Game.weapons.current; _pull = Vector2.ZERO
 	_slots.clear()
-	# Everything has its place, also what one does not have; presents only show up at Christmas.
-	for id: String in Weapons.LIST: if id != "gift" or Game.weapons.ammo.has(id): _slots.append(id)
+	# Everything has its place, also what one does not have; what a festival brings only once one has it.
+	for id: String in Weapons.LIST: if id not in Weapons.SEASONAL or Game.weapons.ammo.has(id): _slots.append(id)
 	Game.sound.ui("click", -14.0)
 func pull(by: Vector2) -> void:
 	if not open: return
