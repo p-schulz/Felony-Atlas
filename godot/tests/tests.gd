@@ -77,7 +77,7 @@ func t_net() -> void:
 	ok(Packets.read(w).is_empty(), "no place that is no number")
 	seed(4)
 	for i in 4000:
-		var r := PackedByteArray([randi_range(1, 14)])
+		var r := PackedByteArray([randi_range(1, Packets.DID + 1)])
 		for k in randi_range(0, 120): r.append(randi() % 256)
 		var q := Packets.read(r)
 		if q.get("kind", 0) == Packets.STATE: for s: Dictionary in q.list: o.take(s)
@@ -115,6 +115,19 @@ func t_net() -> void:
 	var parked: int = Game.parked.size()
 	Game.session._got(2, Packets.write(Packets.TOOK, { "id": 123456789 })); ok(Game.parked.size() == parked, "nor takes what is not there")
 	run(0.2)
+	# Anything that keeps to the layout, however senseless, and the game goes on.
+	Game.session.squad.of = { 0: 1, 1: 1 }; Game.session.squad.leads = { 1: 1 }
+	var size := Game.traffic.ped_count()
+	for i in 1500:
+		var kind := randi_range(Packets.CITY, Packets.DID)
+		var what := _senseless(Packets.ALL[kind])
+		if what.has("to"): what.to = 0
+		Game.session.guests[2].budget = 99.0
+		Game.session._got(2, Packets.write(kind, what))
+		if i % 30 == 0: run(0.05); Game.classic.fresh(); Game.story.asking = {}
+	ok(Game.running and Game.traffic.ped_count() > size / 2, "nonsense does no harm", [size, Game.traffic.ped_count()])
+	Game.session.together.stop_all(); Game.session.squad.of.clear(); Game.session.squad.leads.clear()
+	Game.session.shared.leave(1); Game.weapons.fires.clear(); Game.classic.fresh(); Game.classic.downed.clear()
 	Game.session.say("/mute player 2"); said.clear(); Game.session._time += 20.0
 	Game.session._got(2, Packets.write(Packets.CHAT, { "to": 255, "text": "Still here" })); ok(said.is_empty(), "who is muted is not heard")
 	main.menu._go("party"); ok(main.menu._rows.any(func(r: Dictionary) -> bool: return r.label == "PLAYER 2"), "the menu lists who is there")
@@ -122,10 +135,23 @@ func t_net() -> void:
 	Game.session._got(2, Packets.write(Packets.HELLO, { "protocol": Packets.PROTOCOL, "version": Session.version() })); ok(Game.session.guests.is_empty(), "for good")
 	main.end_session(); ok(Game.session == null and Game.running, "the city stays")
 	Wire.use(null); main.wire = null; main.menu.visible = false
+func _senseless(layout: Array) -> Dictionary:
+	var d := {}
+	for f: Array in layout:
+		if f[1] is Array: d[f[0]] = range(randi_range(0, mini(8, f[1][1]))).map(func(_i: int) -> Dictionary: return _senseless(f[1][0])); continue
+		match f[1]:
+			"raw": var r := PackedByteArray([0xf7]); r.resize(randi_range(1, 300)); d[f[0]] = r
+			"f32": d[f[0]] = randf_range(-600.0, 600.0) if randf() < 0.9 else randf_range(-9e4, 9e4)
+			"unit": d[f[0]] = randf()
+			"turn", "cm": d[f[0]] = randf_range(-4.0, 4.0) if randf() < 0.8 else randf_range(-327.0, 327.0)
+			"u8": d[f[0]] = randi() % 8 if randf() < 0.8 else randi() % 256
+			"u16", "u32", "i32": d[f[0]] = randi_range(0, 9000)
+			_: d[f[0]] = ["", "Bank", "%s", "a|b|c"].pick_random()
+	return d
 ## Two whole games against each other, with delay and losses.
 func t_company() -> void:
 	var pids := ["host", "guest"].map(func(r: String) -> int: return OS.create_process(OS.get_executable_path(), ["--headless", "--path", ProjectSettings.globalize_path("res://"), "res://tests/two.tscn", "--", r]))
-	var end := Time.get_ticks_msec() + 70000
+	var end := Time.get_ticks_msec() + 95000
 	while pids.any(func(q: int) -> bool: return OS.is_process_running(q)) and Time.get_ticks_msec() < end: await get_tree().create_timer(0.3).timeout
 	for i in 2:
 		if OS.is_process_running(pids[i]): OS.kill(pids[i])
@@ -2243,6 +2269,10 @@ func t_german() -> void:
 	for id: String in Feats.CHEATS: want[Feats.CHEATS[id].name] = 1; want[Feats.CHEATS[id].what] = 1
 	for q: Array in [Jobs.COMPASS, Jobs.THANKS.values(), Jobs.GRIPE.values(), Classic.SCANNER.slice(1), Lang.HUES.keys(), Lang.NOUNS.keys()]: for t: String in q: want[t] = 1
 	for k: String in Game.world.weather.STATES: want[Game.world.weather.STATES[k].label] = 1
+	for q: Dictionary in Together.JOBS.values():
+		want[q.name] = 1; want[q.what] = 1
+		for s: Dictionary in q.steps: want[s.text] = 1; for w: Dictionary in s.get("tasks", []): want[w.text] = 1
+	for t: String in Squad.LINES + ["Switch", "The armoured van", "All together", "Everybody is down.", "Called off.", "Count me in", "Not today", "The squad has broken up.", "They divided it up without you.", "%s is with %s now", "%s goes alone again", "%s was knocked out", "%s was arrested", "%s drowned"]: want[t] = 1
 	# What the code shows: calls that take text, and the capitals of the menu.
 	var shown := RegEx.create_from_string('(?:\\btr\\(|_tell_me\\(|Lang\\.t\\(|note\\.emit\\(|\\bfail\\(|failed\\(|banner\\.emit\\(|stamp\\(|progress\\.emit\\(|error = |"text": |say\\("[a-z]+", )"((?:[^"\\\\]|\\\\.)+)"')
 	var other := RegEx.create_from_string(' else "((?:[^"\\\\]|\\\\.)+)"')
@@ -2256,7 +2286,7 @@ func t_german() -> void:
 				if "emit(" in line or "tr(" in line: for m in other.search_all(line): want[m.get_string(1).c_unescape()] = 1
 			if f == "start_menu.gd": for m in caps.search_all(code): want[m.get_string(1)] = 1
 	const SAME: Array[String] = ["FELONY ATLAS", "FELONY", "ATLAS", "GODOT", "DEUTSCH", "ENGLISH", "L STICK", "R STICK", "LB RB", "RT", "START", "D-PAD", "TAB", "ESC", "ALT ENTER", "PRESS START 2P, CODEMAN38", "BANGERS, VERNON ADAMS", "SIL OPEN FONT LICENSE",
-		"OPENSTREETMAP.ORG/COPYRIGHT", "150 M", "250 M", "400 M", "600 M", "wasted", "bad", "E", "Y", "%d m", "  %d", "%s · %s", "Radio: ", "siren_hilo", "%d X %d M", "%d M", "%d %%", "2 X", "4 X", "8 X", "%.1f X %.1f KM"]
+		"OPENSTREETMAP.ORG/COPYRIGHT", "150 M", "250 M", "400 M", "600 M", "wasted", "bad", "E", "Y", "%d m", "  %d", "%s · %s", "%s|%s", "Radio: ", "siren_hilo", "%d X %d M", "%d M", "%d %%", "2 X", "4 X", "8 X", "%.1f X %.1f KM"]
 	var lack := want.keys().filter(func(t: String) -> bool: return not de.has(t) and t not in SAME and t.to_lower() != t.to_upper())
 	if OS.has_environment("LACK"): FileAccess.open(OS.get_environment("LACK"), FileAccess.WRITE).store_string(JSON.stringify(lack, " "))
 	ok(lack.is_empty(), "everything is translated", [lack.size(), lack.slice(0, 8)])

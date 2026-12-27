@@ -13,6 +13,7 @@ var writing := false
 var _lines: Array[Dictionary] = [] # { who, text, color, at, whisper }
 var _edit := LineEdit.new()
 var _t := 0.0
+var _squad := false                # only for them
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
@@ -24,15 +25,21 @@ func _ready() -> void:
 	add_child(_edit)
 	_edit.text_submitted.connect(func(s: String) -> void:
 		close()
-		if Game.session: Game.session.say(s))
+		if Game.session: Game.session.say(s, _squad))
 	_edit.focus_exited.connect(close)
-	_edit.gui_input.connect(func(e: InputEvent) -> void: if e.is_action_pressed("ui_cancel"): close(); accept_event())
+	_edit.gui_input.connect(func(e: InputEvent) -> void:
+		if e.is_action_pressed("ui_cancel"): close(); _edit.accept_event()
+		elif e is InputEventKey and e.pressed and e.keycode == KEY_TAB:
+			if Game.session.squad.mine(): _squad = not _squad; _hint()
+			_edit.accept_event())
 func clear() -> void: _lines.clear(); close(); queue_redraw()
 func open() -> void:
 	if writing or Game.session == null: return
 	writing = true
-	_edit.text = ""; _edit.placeholder_text = tr("To everybody. /help for more"); _edit.add_theme_font_size_override("font_size", Settings.letters(15))
+	_squad = _squad and Game.session.squad.mine() > 0
+	_edit.text = ""; _hint(); _edit.add_theme_font_size_override("font_size", Settings.letters(15))
 	_edit.visible = true; _edit.grab_focus(); _edit.edit()
+func _hint() -> void: _edit.placeholder_text = tr("To the squad. Tab: to everybody") if _squad else tr("To everybody. Tab: to the squad") if Game.session.squad.mine() else tr("To everybody. /help for more")
 func close() -> void:
 	if not writing: return
 	writing = false
@@ -43,7 +50,7 @@ func add(slot: int, text: String, to: int) -> void:
 	var s := Game.session
 	if s == null: return
 	var who := ""
-	if slot >= 0: who = s.name_of(slot) + (" > " + s.name_of(to) if to != Session.ALL else "") + ": "
+	if slot >= 0: who = s.name_of(slot) + (" > " + (tr("squad") if to == Session.SQUAD else s.name_of(to)) if to != Session.ALL else "") + ": "
 	_lines.append({ "who": who, "text": text, "color": Grit.DUST if slot < 0 else s.color_of(slot), "at": _t })
 	if _lines.size() > KEEP: _lines.pop_front()
 	queue_redraw()

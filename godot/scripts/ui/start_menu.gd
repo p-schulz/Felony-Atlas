@@ -288,6 +288,8 @@ func _build() -> void:
 		"graphics": r = _graphics_rows()
 		"feasts": r = _feast_rows()
 		"party": r = _party_rows()
+		"mate": r = _mate_rows()
+		"works": r = _work_rows()
 		"dev": r = _dev_rows()
 		"bench": r = _bench_rows()
 		"sandbox": r = _sandbox_rows()
@@ -559,16 +561,25 @@ func _party_rows() -> Array[Dictionary]:
 		l.append(_fact(s.name_of(s.slot).to_upper(), "HOST" if s.host else "YOU", s.color_of(s.slot)))
 		for q: Others.Peer in s.others.peers.values():
 			var state := ("HOST" if q.slot == 0 else tr("%d MS") % q.ping) if q.here else "LOADING"
-			if not s.host: l.append(_fact(q.name.to_upper(), state, s.color_of(q.slot))); continue
 			var id := q.slot
-			l.append(_item(q.name.to_upper(), _ask.bind(tr("SEND %s AWAY?") % q.name.to_upper(), func() -> void: s.kick(id); _go_back()), tr(state) + ". " + tr("CHOOSE TO SEND THEM AWAY"))); l[-1].color = s.color_of(id)
+			l.append(_item(q.name.to_upper(), func() -> void: _mate = id; _go("mate"), tr(state) + (". " + tr("IN YOUR SQUAD") if s.squad.with(id) else ""))); l[-1].color = s.color_of(id)
+		if s.squad.asked_by >= 0: l.insert(0, _item(tr("INTO THE SQUAD OF %s") % s.name_of(s.squad.asked_by).to_upper(), func() -> void: s.squad.accept(); _resume(), "SHARED POLICE, ONE CAR, JOBS TOGETHER")); l[0].color = Grit.GREEN
+		if s.squad.mine():
+			l.append(_head("SQUAD"))
+			l.append(_item("JOBS TOGETHER", _go.bind("works"), "THE ONE WHO LEADS CHOOSES" if not s.squad.leader() else "THE OTHERS ARE ASKED"))
+			if s.together.on(): l.append(_item("CALL IT OFF", func() -> void: s.together.stop(); _resume()))
+			l.append(_item("LEAVE THE SQUAD", func() -> void: s.squad.post(Squad.LEAVE); _resume()))
+		l.append(_head("SAY"))
+		for i in Squad.LINES.size(): l.append(_item(tr(Squad.LINES[i]).to_upper(), func() -> void: s.say("#%d" % (i + 1), true); _resume(), "EVERYBODY READS IT IN THEIR OWN LANGUAGE" if i == 0 else ""))
 		if s.host: l.append(_item("END THE SESSION", _ask.bind("THE OTHERS HAVE TO LEAVE. YOUR CITY GOES ON", func() -> void: s.end(); _go_back())))
 		l.append(_return())
 		return l
+	if not Shared.able(): return [{ "k": "text", "label": "THE LIBRARIES OF THIS COPY ARE TOO OLD FOR THAT", "color": DIM }, _return()]
 	if Game.main.steam() == null:
 		return [_item("TRY AGAIN", _build, Wire.trouble), _return()]
 	var r: Array[Dictionary] = []
 	if not Game.running:
+		if Time.get_ticks_msec() / 1000.0 - Game.main.cut_at < Shared.LASTS: r.append(_item("BACK INTO THE SESSION", func() -> void: join_party.emit(Game.main._last), "YOUR PLACE IS KEPT FOR TWO MINUTES")); r[-1].color = Grit.GREEN
 		r.append(_head("FRIENDS IN A SESSION"))
 		var l := Wire.friends()
 		for q in l: r.append(_item(q.name.to_upper(), func() -> void: join_party.emit(q.lobby), "JOIN THEM")); r[-1].color = Grit.GREEN
@@ -576,12 +587,37 @@ func _party_rows() -> Array[Dictionary]:
 		r.append(_head("OPEN ONE YOURSELF"))
 	r.append(_choice("PLAYERS", "party_size", range(2, Session.MOST + 1).map(func(n: int) -> Array: return [n, str(n)]), "AT MOST, YOU INCLUDED"))
 	r.append(_choice("WHO MAY COME", "party_who", [["friends", "FRIENDS"], ["invited", "INVITED ONLY"]], "FRIENDS: THEY SEE THE SESSION AND CAN JOIN BY THEMSELVES"))
+	r.append(_choice("EACH OTHER", "party_rule", [["friendly", "FRIENDLY"], ["open", "OPEN"]], "FRIENDLY: PLAYERS CANNOT HURT EACH OTHER. OPEN: THEY CAN, EXCEPT IN A SQUAD"))
 	if Game.running: r.append(_item("OPEN THIS CITY", func() -> void: open_party.emit(); _resume(), "IT GOES ON WHILE THE MENU IS OPEN, AND CHEATS ARE OFF")); r[-1].color = Grit.GREEN
 	else:
 		for w in _worlds.slice(0, 5): r.append(_item(w.name, func() -> void: party = true; play_world.emit(w.id), tr("DAY %d IN %s") % [w.day, w.place]))
 		r.append(_item("NEW WORLD", func() -> void: _new_world(); party = true)); r[-1].color = Grit.GREEN
 	r.append(_return())
 	return r
+var _mate := 0
+func _mate_rows() -> Array[Dictionary]:
+	var s := Game.session
+	if s == null or not s.others.peers.has(_mate): return [_return()]
+	var id := _mate
+	var name_ := s.name_of(id).to_upper()
+	var l: Array[Dictionary] = [_head(name_)]
+	if s.squad.with(id):
+		if s.squad.leader(): l.append(_item("LET THEM LEAD", func() -> void: s.squad.post(Squad.LEAD, id); _go_back())); l.append(_item("OUT OF THE SQUAD", func() -> void: s.squad.post(Squad.REMOVE, id); _go_back()))
+	else: l.append(_item("INVITE INTO MY SQUAD", func() -> void: s.squad.post(Squad.INVITE, id); _resume(), "SHARED POLICE, ONE CAR, JOBS TOGETHER", s.squad.of.get(id, 0) > 0 or s.squad.mine() > 0 and not s.squad.leader()))
+	for n: int in [100, 1000]: l.append(_item(tr("GIVE %s") % Game.money_text(n), func() -> void: s.squad.give(id, n); _resume(), "HAND TO HAND", Game.money < n))
+	l.append(_item("HEAR THEM AGAIN" if s.muted.has(id) else "MUTE", func() -> void: s.say("/mute " + s.name_of(id)); _build()))
+	if s.host: l.append(_item("SEND AWAY", _ask.bind(tr("SEND %s AWAY?") % name_, func() -> void: s.kick(id); _go_back(); _go_back())))
+	l.append(_return())
+	return l
+func _work_rows() -> Array[Dictionary]:
+	var s := Game.session
+	if s == null: return [_return()]
+	var l: Array[Dictionary] = []
+	for id: String in Together.JOBS:
+		var q: Dictionary = Together.JOBS[id]
+		l.append(_item(tr(q.name).to_upper(), func() -> void: s.together.offer(id); _resume(), tr(q.what) + " " + tr("%s each.") % Game.money_text(q.pay), not s.squad.leader() or s.squad.mates().size() + 1 < q.who[0] or s.together.on()))
+	l.append(_return())
+	return l
 func _feat_rows() -> Array[Dictionary]:
 	var f := Game.feats
 	var r: Array[Dictionary] = [_item("CHEATS", _go.bind("cheats"), "AS MANY AS YOU EARNED", f.done.is_empty())]
@@ -639,7 +675,7 @@ func _map() -> Dictionary:
 	return _maps[0] if _maps else {}
 ## Pages to read: up and down scroll.
 func _reading() -> bool: return _page in ["status", "credits"] or _page == "keys" and _device == "TOUCH"
-func _title() -> String: return tr({ "worlds": "WORLDS", "world": "WORLD", "create": "NEW WORLD", "city": "SELECT CITY", "new": "NEW CITY", "options": "OPTIONS", "game": "GAME", "feasts": "FESTIVALS", "party": "MULTIPLAYER", "graphics": "GRAPHICS", "dev": "TOOLS", "bench": "RESULT", "sandbox": "TEST SITE", "sound": "SOUND", "first": "BEFORE YOU START", "ease": "SEEING AND READING", "look": "LOOK", "status": "STATUS", "feats": "ACHIEVEMENTS", "cheats": "CHEATS", "keys": "CONTROLS", "credits": "CREDITS", "crash": "REPORT", "ask": "SURE?", "load": "PLEASE WAIT", "missions": "MISSIONS", "mission": "MISSION", "step": "STEP" }.get(_page, ""))
+func _title() -> String: return tr({ "worlds": "WORLDS", "world": "WORLD", "create": "NEW WORLD", "city": "SELECT CITY", "new": "NEW CITY", "options": "OPTIONS", "game": "GAME", "feasts": "FESTIVALS", "party": "MULTIPLAYER", "mate": "PLAYER", "works": "JOBS TOGETHER", "graphics": "GRAPHICS", "dev": "TOOLS", "bench": "RESULT", "sandbox": "TEST SITE", "sound": "SOUND", "first": "BEFORE YOU START", "ease": "SEEING AND READING", "look": "LOOK", "status": "STATUS", "feats": "ACHIEVEMENTS", "cheats": "CHEATS", "keys": "CONTROLS", "credits": "CREDITS", "crash": "REPORT", "ask": "SURE?", "load": "PLEASE WAIT", "missions": "MISSIONS", "mission": "MISSION", "step": "STEP" }.get(_page, ""))
 
 # ---------- moving around ----------
 signal leave

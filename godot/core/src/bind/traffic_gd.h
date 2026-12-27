@@ -19,9 +19,22 @@ public:
 
 	// options: motorcycles, scooters (shares, 0), bicycles (per km, 0), jams (off), parked (boxes), seed, vehicle_density, ped_density, jaywalk, warmup, focus_x, focus_y, focus_r, size
 	bool setup(const godot::Ref<OsmMap> &m, const godot::Dictionary &options);
-	int step(double dt) { const int n = sim ? sim->step(dt) : 0; prune(); return n; }
+	// Several players (docs/multiplayer-plan.md). others: x, y, r, r_in of each; mirror: this is the host's
+	// traffic, which arrives by take(); note: what the scripts take out, frighten or drive is written down for
+	// orders(): [{ "do": ... }].
+	void set_others(const godot::PackedFloat64Array &a);
+	void set_mirror(bool on) { if (sim) { sim->set_mirror(on); prune(); } gone.clear(); noted.clear(); }
+	bool is_mirror() const { return sim && sim->mirror; }
+	bool take(const godot::PackedByteArray &b);
+	void set_note(bool on) { note = on; noted.clear(); }
+	godot::Array orders() { godot::Array a = noted; noted = godot::Array(); return a; }
+	bool drop_agent(int id, bool man);           // without writing it down; false: not there
+	godot::Ref<CarBody> vehicle_by_id(int id) { Vehicle *v = sim ? sim->find_vehicle(id) : nullptr; return v ? body(v) : godot::Ref<CarBody>(); }
+	godot::Ref<PedBody> ped_by_id(int id) { Walker *w = sim ? sim->find_ped(id) : nullptr; return w ? person(w) : godot::Ref<PedBody>(); }
+	int step(double dt) { for (auto it = gone.begin(); it != gone.end();) if ((it->second -= dt) <= 0) it = gone.erase(it); else ++it;
+		 const int n = sim ? sim->step(dt) : 0; prune(); return n; }
 	double alpha() const { return sim ? sim->alpha() : 1; }
-	void set_focus(double x, double y, double r, double r_in) { if (sim) sim->set_focus(x, y, r, r_in); }
+	void set_focus(double x, double y, double r, double r_in) { if (sim && !sim->mirror) sim->set_focus(x, y, r, r_in); }
 	// Shares of the usual traffic and people, by the hour; what is out of sight changes first.
 	void set_density(double cars, double walkers) { if (sim) { sim->o.vehicle_density = cars; sim->o.ped_density = walkers; } }
 	// Closes the block at (x, y) to traffic: { line, gates: [{ x, y, h, yaw }] }, or {} if that
@@ -29,7 +42,7 @@ public:
 	godot::Dictionary close_street(double x, double y, double least, double most);
 	void open_streets() { if (sim) sim->open_all(); }
 	godot::Array jams(double least) const;                                       // [{ level, line }]
-	void reseed() { if (sim) { sim->reseed(); prune(); } }
+	void reseed() { if (sim && !sim->mirror) { sim->reseed(); prune(); } }
 	void set_size(double k) { if (sim && k > 0) sim->set_size(k); }
 	void close_seats(double x, double y, double r) { if (sim) sim->close_seats(x, y, r); }
 	int vehicle_count() const { return sim ? int(sim->vehicles.size()) : 0; }
@@ -43,12 +56,15 @@ public:
 	int train_of(double x, double y, double h, double reach) const;               // 0: none
 	godot::PackedInt32Array crossings_shut() const;      // nodes of the rail graph
 	void drive_train(int id, bool hand, double lever, int turn, bool glued);
-	bool turn_train(int id) { Train *T = sim && sim->rail ? sim->rail->find(id) : nullptr; return T && sim->rail->turn_round(*T); }
-	void retire_train(int id) { if (Train *T = sim && sim->rail ? sim->rail->find(id) : nullptr) { T->hand = false; T->dying = true; T->fade = 12; } }
+	bool turn_train(int id) { if (told("turn", id)) return true; Train *T = sim && sim->rail ? sim->rail->find(id) : nullptr; return T && sim->rail->turn_round(*T); }
+	void retire_train(int id) { if (told("retire", id)) return; if (Train *T = sim && sim->rail ? sim->rail->find(id) : nullptr) { T->hand = false; T->dying = true; T->fade = 12; } }
 	godot::TypedArray<PedBody> peds_near(double x, double y, double r);
-	void remove_vehicle(const godot::Ref<CarBody> &c) { if (sim && c.is_valid() && c->sim) { Vehicle *v = c->sim; c->agent_gone(); v->handle = nullptr; cars.erase(v->id); sim->remove_vehicle(v); } }
-	void remove_ped(const godot::Ref<PedBody> &p) { if (sim && p.is_valid() && p->sim) { Walker *w = p->sim; p->agent_gone(); w->handle = nullptr; people.erase(w->id); sim->remove_ped(w); } }
-	int scare(double x, double y, double r, double secs) { return sim ? sim->scare(x, y, r, secs) : 0; }
+	void remove_vehicle(const godot::Ref<CarBody> &c) { if (sim && c.is_valid() && c->sim) { away("vehicle", c->sim->id); Vehicle *v = c->sim; c->agent_gone(); v->handle = nullptr; cars.erase(v->id); sim->remove_vehicle(v); } }
+	void remove_ped(const godot::Ref<PedBody> &p) { if (sim && p.is_valid() && p->sim) { away("ped", p->sim->id); Walker *w = p->sim; p->agent_gone(); w->handle = nullptr; people.erase(w->id); sim->remove_ped(w); } }
+	int scare(double x, double y, double r, double secs) {
+		if (is_mirror() && note) { godot::Dictionary o; o["do"] = "scare"; o["x"] = x; o["y"] = y; o["r"] = r; o["secs"] = secs; noted.push_back(o); return 0; }
+		return sim ? sim->scare(x, y, r, secs) : 0;
+	}
 	// What the traffic has to stop for besides itself.
 	void set_external(const godot::Ref<CarBody> &player, const godot::Ref<CarSet> &standing, const godot::TypedArray<CarBody> &others);
 	// People step aside for the player's vehicle (null: they come back to their way); returns
@@ -68,6 +84,11 @@ private:
 	godot::Ref<CarBody> body(Vehicle *v);
 	godot::Ref<PedBody> person(Walker *w);
 	void prune();
+	bool note = false;
+	godot::Array noted;
+	std::unordered_map<int, double> gone;       // taken out here; the host may not know yet, s
+	void away(const char *what, int id) { if (is_mirror()) gone[id] = 3; if (!note) return; godot::Dictionary o; o["do"] = what; o["id"] = id; noted.push_back(o); }
+	bool told(const char *what, int id) { if (!is_mirror()) return false; if (note) { godot::Dictionary o; o["do"] = what; o["id"] = id; noted.push_back(o); } return true; }
 };
 
 class OsmAgentView : public godot::RefCounted {

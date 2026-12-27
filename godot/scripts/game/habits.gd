@@ -32,7 +32,7 @@ func update(dt: float) -> void:
 	if not Game.traffic: return
 	_t += dt
 	_breath(dt)
-	if not _can: return
+	if not _can or Game.session and not Game.session.host: return        # the host's machine thinks for them
 	for q: PedBody in Game.traffic.missed(): _cross.append({ "q": q, "at": _t + randf_range(0.25, 0.6) })
 	for m: Dictionary in _cross.duplicate():
 		if _t < m.at: continue

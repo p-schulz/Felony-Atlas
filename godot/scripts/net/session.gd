@@ -8,9 +8,10 @@ const MOST := 8
 const RATE := 0.05                 # s between two updates of where one is
 const SILENT := 12.0               # s without a word: gone
 const LOADING := 180.0             # s a guest may take to load the city
-const LOUD := 90.0                 # messages a second from one guest; more are dropped
+const LOUD := 160.0                # messages a second from one guest; more are dropped
 const TALK := [5, 10.0]            # lines of chat, in so many seconds
 const ALL := 255
+const SQUAD := 254                 # who a line of chat is for
 const NOES: Array[String] = ["", "THEIR GAME IS ANOTHER VERSION THAN YOURS", "THE SESSION IS FULL OR OVER", "THE HOST SENT YOU AWAY"]
 enum { OLD = 1, FULL = 2, AWAY = 3 }
 
@@ -37,6 +38,9 @@ var muted := {}                    # slot -> true
 var changes := {}                  # what is no longer where the city had it: number of the vehicle -> message
 var welcome := {}                  # guest: what the host said
 var ready_ := false                # in the city
+var shared := Shared.new(self)
+var squad := Squad.new(self)
+var together := Together.new(self)
 var _cars := {}                    # number -> CarBody
 var _numbers := {}                 # CarBody -> number
 var _next := 0
@@ -61,8 +65,10 @@ func _exit_tree() -> void: if not _done: _done = true; wire.leave()
 ## Lets others into the running city.
 func open(most: int, only_invited: bool) -> void:
 	host = true; ready_ = true
+	shared.rule = Settings.get_value("party_rule")
 	_number()
 	_take_stock()
+	shared.begin()
 	wire.open(clampi(most, 2, MOST), only_invited, { "city": str(Game.world.package.manifest.title), "protocol": str(Packets.PROTOCOL) })
 func _opened() -> void: said.emit(-1, Lang.t("The session is open. Your friends can join."), ALL)
 func join(lobby: int) -> void: wire.enter(lobby)
@@ -70,12 +76,16 @@ func join(lobby: int) -> void: wire.enter(lobby)
 func end(why := "") -> void:
 	if _done: return
 	_done = true
+	if Game.running: squad.alight(true); together.stop_all(); shared.finish()
 	wire.leave()
 	over.emit(why)
 ## The guest has loaded the city.
 func arrive() -> void:
 	ready_ = true; _heard = 0.0
 	_number()
+	shared.rule = "open" if welcome.rule else "friendly"
+	shared.begin()
+	if welcome.kept: shared.restore(welcome.kept[0])
 	_tell(Packets.READY)
 
 ## The vehicles that stand around get numbers by their place, the same ones everywhere: the city is the same.
@@ -131,7 +141,10 @@ func _process(dt: float) -> void:
 			if o != g and o.here and q.states: l.append(q.states[-1])
 		wire.send(g.who, Packets.write(Packets.STATE, { "list": l }), false)
 ## Called by the game once a frame, before anything moves.
-func update(dt: float) -> void: others.update(dt)
+func update(dt: float) -> void:
+	others.update(dt)
+	if not ready_: return
+	shared.update(dt); squad.update(dt); together.update(dt)
 
 ## To the host.
 func _tell(kind: int, d := {}, sure := true) -> void: if wire.boss: wire.send(wire.boss, Packets.write(kind, d), sure)
@@ -141,8 +154,8 @@ func _spread(b: PackedByteArray, sure := true, but := -1) -> void:
 	if not host: if wire.boss: wire.send(wire.boss, b, sure); return
 	for g: Guest in guests.values(): if g.slot != but and (g.here or b[0] == Packets.PING): wire.send(g.who, b, sure)
 func _roster() -> void:
-	var l: Array[Dictionary] = [{ "slot": 0, "name": Wire.name_of(Wire.me()), "here": 1, "ping": 0 }]
-	for g: Guest in guests.values(): l.append({ "slot": g.slot, "name": others.peer(g.slot).name, "here": g.here, "ping": g.ping })
+	var l: Array[Dictionary] = [{ "slot": 0, "name": Wire.name_of(Wire.me()), "here": 1, "ping": 0, "squad": squad.of.get(0, 0), "leads": squad.leads.values().has(0) }]
+	for g: Guest in guests.values(): l.append({ "slot": g.slot, "name": others.peer(g.slot).name, "here": g.here, "ping": g.ping, "squad": squad.of.get(g.slot, 0), "leads": squad.leads.values().has(g.slot) })
 	_all(Packets.ROSTER, { "list": l })
 
 # ---------- what arrives ----------
@@ -173,9 +186,11 @@ func _hello(who: int, d: Dictionary) -> void:
 	q.name = Packets.clean(Wire.name_of(who)).left(32)
 	var p := Game.player
 	var at := Jobs.clear_spot(Vector3(p.x, p.y, p.h)) if not Game.below.on() and not p.aloft else Game.jobs.start
+	var had: Dictionary = shared.kept.get(str(who), {})
+	if had and had.has("at") and Time.get_unix_time_from_system() - had.get("when", 0.0) < Shared.LASTS: at = Jobs.clear_spot(had.at)      # cut off a moment ago
 	var w := Game.world
 	wire.send(who, Packets.write(Packets.WELCOME, { "slot": g.slot, "map": w.package.path.get_file().get_basename(), "title": w.package.manifest.title, "mark": w.package.mark(), "half": w.half, "seed": Game.save.seed_, "size": roundi(Game.size * 100.0),
-		"classic": Game.classic.on, "fuel": Settings.get_value("fuel"), "x": at.x, "y": at.y, "h": at.z }))
+		"classic": Game.classic.on, "fuel": Settings.get_value("fuel"), "rule": shared.rule == "open", "kept": [had] if had else [], "x": at.x, "y": at.y, "h": at.z }))
 	said.emit(-1, Lang.t("%s is on the way") % q.name, ALL)
 func _from_guest(g: Guest, d: Dictionary) -> void:
 	match d.kind:
@@ -184,6 +199,7 @@ func _from_guest(g: Guest, d: Dictionary) -> void:
 			g.here = true; others.peer(g.slot).here = true
 			for n: int in changes: wire.send(g.who, changes[n])
 			wire.send(g.who, Packets.write(Packets.CLOCK, _clock()))
+			shared.catch_up(g.slot)
 			_roster()
 			said.emit(-1, Lang.t("%s is here") % others.peer(g.slot).name, ALL)
 		Packets.STATE:
@@ -199,6 +215,8 @@ func _from_guest(g: Guest, d: Dictionary) -> void:
 			if not g.here: return
 			# A vehicle of their own, or one everybody knows.
 			if not _cars.has(d.id) and (d.kind == Packets.TOOK or d.id < 100000 + g.slot * 100000 or d.id >= 200000 + g.slot * 100000 or changes.size() > 3000): return
+			if d.kind == Packets.LEFT: shared.frees(d.id)
+			elif not shared.takes(d.id, g.slot): wire.send(g.who, Packets.write(Packets.DENY, { "id": d.id, "what": 1 })); return
 			_moved(d); var b := _again(d); changes[d.id] = b; _spread(b, true, g.slot)
 		Packets.BUMP:
 			if not g.here: return
@@ -207,6 +225,47 @@ func _from_guest(g: Guest, d: Dictionary) -> void:
 			else: for o: Guest in guests.values(): if o.slot == d.to: wire.send(o.who, Packets.write(Packets.BUMP, d))
 		Packets.PING: wire.send(g.who, Packets.write(Packets.PONG, d), false)
 		Packets.PONG: g.ping = clampi(Time.get_ticks_msec() - d.t, 0, 9999); others.peer(g.slot).ping = g.ping
+		Packets.HELLO, Packets.CITY, Packets.DENY: pass
+		_: if g.here: _pass_on(g, d)
+## Host: what a guest did goes to everybody else, or to the one it is meant for.
+func _pass_on(g: Guest, d: Dictionary) -> void:
+	d.slot = g.slot
+	match d.kind:
+		Packets.KEEP:
+			var was: Dictionary = shared.kept.get(str(g.who), {})
+			d.erase("kind"); d.erase("slot")
+			if was.has("at"): d.at = was.at; d.when = was.when
+			shared.kept[str(g.who)] = d
+			return
+		Packets.SQUAD: squad.decide(g.slot, d); return
+		Packets.SCARE, Packets.LEVER: shared.got(d); return
+		Packets.GONE:
+			if not Game.traffic.drop_agent(d.id, d.man > 0):
+				if not d.man: wire.send(g.who, Packets.write(Packets.DENY, { "id": d.id, "what": 0 }))
+				return
+			_spread(_again(d), true, g.slot)
+			return
+	if d.get("to") is int:
+		if d.to == 0: _route(d)
+		else: to_slot(d.to, _again(d))
+		return
+	_spread(_again(d), d.kind not in [Packets.WITH, Packets.SHOT], g.slot)
+	_route(d)
+func _route(d: Dictionary) -> void:
+	if not ready_ or not Game.running: return
+	match d.kind:
+		Packets.SQUAD: squad.hear(d)
+		Packets.HEAT: squad.wanted(d)
+		Packets.GIVE: squad.given(d)
+		Packets.MARK: squad.marked(d)
+		Packets.JOB, Packets.DID: together.hear(d)
+		_: shared.got(d)
+func to_slot(n: int, b: PackedByteArray, sure := true) -> void: for g: Guest in guests.values(): if g.slot == n and g.here: wire.send(g.who, b, sure)
+## Host: something everybody should know. names: slots, for the %s in it.
+func announce(text: String, names: Array) -> void:
+	_all(Packets.CHAT, { "from": 253, "to": ALL, "text": "%s|%s" % [text, "|".join(names)] })
+	_told(text, names)
+func _told(text: String, names: Array) -> void: said.emit(-1, Lang.t(text) % names.map(func(n: Variant) -> String: return name_of(int(n))), ALL)
 func _from_host(d: Dictionary) -> void:
 	match d.kind:
 		Packets.NO: end(NOES[d.why] if d.why < NOES.size() else NOES[FULL])
@@ -225,12 +284,18 @@ func _from_host(d: Dictionary) -> void:
 				o.name = q.name; o.here = q.here; o.ping = q.ping
 				if came and ready_: said.emit(-1, Lang.t("%s is here") % o.name, ALL)
 			for s: int in others.peers.keys(): if not now.has(s): _gone(s)
+			squad.learn(d.list)
 		Packets.STATE: for q: Dictionary in d.list: if q.slot != slot and others.peers.has(q.slot): others.take(q)
 		Packets.CLOCK: if ready_: _set_clock(d)
+		Packets.CHAT when d.from == 253:
+			var part: PackedStringArray = d.text.split("|")
+			if part[0] in ["%s is with %s now", "%s goes alone again"] and part.size() == part[0].count("%s") + 1: _told(part[0], Array(part.slice(1)))
 		Packets.CHAT: if d.text and (d.from == slot or others.peers.has(d.from)): _hear(d.from, d.text, d.to)
 		Packets.TOOK, Packets.LEFT: if ready_: _moved(d)
 		Packets.BUMP: _bumped(d)
 		Packets.PING: _tell(Packets.PONG, d, false)
+		Packets.HELLO, Packets.READY, Packets.PONG, Packets.KEEP: pass
+		_: _route(d)
 func _again(d: Dictionary) -> PackedByteArray: return Packets.write(d.kind, d)
 func _parted(who: int) -> void:
 	if not host:
@@ -241,6 +306,7 @@ func _parted(who: int) -> void:
 	guests.erase(who)
 	# What they drove stays where it was.
 	var q := others.peer(g.slot)
+	if shared.kept.has(str(who)) and q.states: shared.kept[str(who)].merge({ "at": Vector3(q.x, q.y, q.h), "when": Time.get_unix_time_from_system() }, true)
 	if q.car and q.shown and _next < 200000:
 		var c := Others.build(Others.vehicle(q.car), -300000 - _next)
 		c.place(q.x, q.y, q.h, q.car.yaw); c.lights_off = true; c.loose = true; c.used = true
@@ -248,7 +314,8 @@ func _parted(who: int) -> void:
 	_gone(g.slot); _roster()
 func _gone(s: int) -> void:
 	if others.peers.has(s): said.emit(-1, Lang.t("%s has left") % others.peers[s].name, ALL)
-	others.drop(s); muted.erase(s)
+	others.drop(s); muted.erase(s); shared.leave(s)
+	if host: squad.out(s)
 
 # ---------- clock and weather ----------
 func _clock() -> Dictionary:
@@ -307,20 +374,27 @@ func _moved(d: Dictionary) -> void:
 	Others.dress(c, d.car[0])
 	c.place(d.x, d.y, d.h, d.yaw, d.car[0].pitch)
 	c.curb = false; c.loose = true; c.used = true; c.rider = 0; c.v = 0.0; c.wreck = d.wreck > 0
+	if c.type == "tank" and Game.classic.on and Game.classic.tank == null: Game.classic.tank = c
 	if not Game.parked.has(c): Game.parked.add(c)
 
 # ---------- running into each other ----------
 ## Our vehicle, or one that slides, struck theirs: they get their share of it.
 func strike(c: CarBody, dv: Vector2, spin: float) -> void:
 	var q := others.owner(c)
-	if q == null or dv.length() < 0.3 or _time - _hits.get(q.slot, -9.0) < 0.1: return
-	_hits[q.slot] = _time
+	var to := q.slot if q else shared.owner(c)
+	var key: Variant = to if q else c
+	if to < 0 or dv.length() < 0.3 or _time - _hits.get(key, -9.0) < 0.1: return
+	if _hits.size() > 60: _hits.clear()
+	_hits[key] = _time
 	dv = dv.limit_length(25.0)
-	var b := { "to": q.slot, "from": slot, "x": dv.x, "y": dv.y, "spin": clampf(spin, -5.0, 5.0) }
+	var b := { "to": to, "from": slot, "id": 0 if q else c.id, "x": dv.x, "y": dv.y, "spin": clampf(spin, -5.0, 5.0) }
 	if not host: _tell(Packets.BUMP, b); return
-	for g: Guest in guests.values(): if g.slot == q.slot: wire.send(g.who, Packets.write(Packets.BUMP, b))
+	for g: Guest in guests.values(): if g.slot == to: wire.send(g.who, Packets.write(Packets.BUMP, b))
 ## They felt it on their side. If we did too, we have had our share.
 func _bumped(d: Dictionary) -> void:
+	if d.id and Game.running:
+		for u: Classic.Unit in Game.classic.police + Game.classic.others: if u.car and u.car.id == d.id: Game.crash.kick(u.car, Vector2(d.x, d.y).limit_length(25.0), clampf(d.spin, -5.0, 5.0)); return
+		return
 	if not Game.running or _time - _hits.get(d.from, -9.0) < 0.5: return
 	_hits[d.from] = _time
 	var p := Game.player
@@ -339,10 +413,10 @@ func who(text: String) -> int:
 	for q: Others.Peer in others.peers.values(): if q.name.to_lower().begins_with(t): return q.slot
 	return -1
 ## A line from the player: words, or an order that begins with a slash.
-func say(text: String) -> void:
+func say(text: String, to_squad := false) -> void:
 	text = Packets.clean(text)
 	if text == "": return
-	if not text.begins_with("/"): _speak(ALL, text); return
+	if not text.begins_with("/"): _speak(SQUAD if to_squad and squad.mine() else ALL, text); return
 	var order := text.get_slice(" ", 0).to_lower()
 	var rest := text.substr(order.length() + 1).strip_edges()
 	match order:
@@ -363,8 +437,22 @@ func say(text: String) -> void:
 			if not host: _tell_me("Only the host can do that.")
 			elif who(rest) < 0: _tell_me("Nobody here has that name.")
 			else: kick(who(rest))
-		"/invite": wire.invite()
-		_: _tell_me("/w name text: to one player. /mute name. /invite. /kick name: the host only.")
+		"/invite":
+			if rest == "": wire.invite()
+			elif who(rest) < 0: _tell_me("Nobody here has that name.")
+			else: squad.post(Squad.INVITE, who(rest))
+		"/s":
+			if squad.mine() == 0: _tell_me("You are in no squad.")
+			elif rest: _speak(SQUAD, rest)
+		"/accept": squad.accept()
+		"/leave": squad.post(Squad.LEAVE)
+		"/lead": if squad.leader() and who(rest) >= 0: squad.post(Squad.LEAD, who(rest))
+		"/give":
+			var n := rest.get_slice(" ", rest.get_slice_count(" ") - 1)
+			var to := who(rest.trim_suffix(n))
+			if to < 0 or not n.is_valid_int(): _tell_me("Nobody here has that name.")
+			else: squad.give(to, int(n))
+		_: _tell_me("/w name text: to one player. /s text: to the squad. /invite name, /accept, /leave, /lead name: the squad. /give name amount. /mute name. /invite: Steam's list. /kick name: the host only.")
 func _tell_me(text: String) -> void: said.emit(-1, Lang.t(text), ALL)
 func _speak(to: int, text: String) -> void:
 	if host: _deliver(0, to, text)
@@ -372,14 +460,17 @@ func _speak(to: int, text: String) -> void:
 ## Host: a line goes to everybody, or to one and back to who wrote it.
 func _deliver(from: int, to: int, text: String) -> void:
 	var b := Packets.write(Packets.CHAT, { "from": from, "to": to, "text": text })
-	for g: Guest in guests.values(): if g.here and (to == ALL or g.slot == to or g.slot == from): wire.send(g.who, b)
-	if to == ALL or to == 0 or from == 0: _hear(from, text, to)
+	for g: Guest in guests.values(): if g.here and _for(g.slot, from, to): wire.send(g.who, b)
+	if _for(0, from, to): _hear(from, text, to)
+func _for(n: int, from: int, to: int) -> bool: return to == ALL or n in [from, to] or to == SQUAD and squad.of.get(from, 0) > 0 and squad.of.get(n, 0) == squad.of[from]
 func _hear(from: int, text: String, to: int) -> void:
 	if muted.has(from): return
 	if from != slot:
 		var known := wire.boss
 		for g: Guest in guests.values(): if g.slot == from: known = g.who
 		text = Wire.filter(known, text)
+	# "#3": one of the ready sentences, in the language of the reader.
+	if text.length() == 2 and text[0] == "#" and text[1].is_valid_int() and int(text[1]) in range(1, Squad.LINES.size() + 1): text = Lang.t(Squad.LINES[int(text[1]) - 1])
 	said.emit(from, text, to)
 func kick(s: int) -> void:
 	for g: Guest in guests.values():

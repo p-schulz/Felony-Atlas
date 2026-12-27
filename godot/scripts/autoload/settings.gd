@@ -73,7 +73,7 @@ var values := {
 	"detail": "medium" if light else "high",        # how soon they get simpler meshes, see detail_scale()
 	"show_fps": false,
 	"perf": "off",                                  # the profiler on the screen: off, short, full
-	"party_size": 4, "party_who": "friends",        # a session: how many, and "friends" or "invited"
+	"party_size": 4, "party_who": "friends", "party_rule": "friendly",      # a session: how many, "friends" or "invited", "friendly" or "open"
 	"setup": false,                                 # the questions of the first start are answered
 	"sound": true,
 	"effects": true,                                # everything but radio, music and the menu

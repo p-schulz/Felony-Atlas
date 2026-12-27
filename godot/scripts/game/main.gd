@@ -281,6 +281,8 @@ func to_title() -> void:
 
 # ---------- with others ----------
 var wire: Wire                     # to Steam; made when it is first needed
+var _last := 0                     # the lobby of the session one was in
+var cut_at := -1e9                 # when it broke off, s
 var _lost := ""                    # why the last session ended
 ## Steam, if it is there. Under Valve's test number only when someone asks for it: Steam would show it to the friends.
 func steam() -> Wire:
@@ -297,12 +299,14 @@ func _begin_session() -> Session:
 	return s
 ## Lets friends into the city that is running.
 func open_session() -> void:
-	if not Game.running or Game.session or Game.sandbox.on or steam() == null: return
+	if not Game.running or Game.session or Game.sandbox.on or steam() == null or not Shared.able(): return
 	hud.chat.clear()
 	Game.paused = false
 	_begin_session().open(int(Settings.get_value("party_size")), Settings.get_value("party_who") == "invited")
 func join_session(lobby: int) -> void:
 	if lobby == 0 or steam() == null: return
+	if not Shared.able(): menu.failed("THE LIBRARIES OF THIS COPY ARE TOO OLD FOR THAT"); return
+	_last = lobby
 	if Game.running: to_title()
 	end_session()
 	menu.visible = true; menu.wait_for("CONNECTING")
@@ -338,6 +342,7 @@ func _session_over(why: String) -> void:
 		if why and Game.running: Bus.note.emit(why)
 	elif why:
 		_lost = why
+		if why == "THE CONNECTION TO THE HOST IS LOST": cut_at = Time.get_ticks_msec() / 1000.0
 		if Game.running: to_title()
 		menu.failed(why)
 
@@ -879,7 +884,11 @@ func use() -> void:
 	if Game.town.holds(): Game.town.use(); return
 	if not p.aloft and Game.places.use(): return
 	if Game.ride.on(): Game.ride.leave(); return
+	if Game.session and Game.session.squad.riding >= 0: Game.session.squad.alight(); return
+	if Game.session and Game.session.together.use(): return
 	if p.mode == PlayerBody.FOOT:
+		var seat := Game.session.squad.seat_near() if Game.session else -1
+		if seat >= 0: Game.session.squad.get_in(seat); return
 		var c := nearest_vehicle()
 		if c == null and Game.crew.use(): return
 		if c == null and _caravan(): return
@@ -1098,21 +1107,21 @@ func advance(dt: float, input: Intent) -> void:
 		for u in k.police + k.others: if u.car: others.append(u.car)
 		others.append_array(Game.events.bodies())
 		if Game.trailers.on: others.append(Game.trailers.on)
-		if Game.session: others.append_array(Game.session.others.bodies())
+		if Game.session: others.append_array(Game.session.others.bodies()); others.append_array(Game.session.shared.cars)
 		Game.traffic.set_external(null if p.aloft or p.rides or Game.below.on() else p.body(), Game.parked, others)
 		if not Game.paused: Game.traffic.step(dt)
 		Game.ride.update(dt, input)
-		for q: PedBody in Game.traffic.dodge(dt, null if p.aloft and p.h - Helis.top_below(p.x, p.y, p.h) > 2.2 else p.car, p.vx, p.vy):
+		for q: PedBody in Game.traffic.dodge(dt, null if p.rides >= Squad.SEAT or p.aloft and p.h - Helis.top_below(p.x, p.y, p.h) > 2.2 else p.car, p.vx, p.vy):
 			# At speed the pedestrian is run over (classic mode: a crime); slower, the car stops.
 			if p.speed() > 4.0:
 				k.knockdown(q, q.x - p.vx, q.y - p.vy, false, p.speed() / 7.0)
 				k.crime("knockdown", q.x, q.y)
 				p.vx *= 0.85; p.vy *= 0.85
 			else: k.nudge(q, Vector2(p.vx, p.vy)); p.vx *= 0.4; p.vy *= 0.4; p.bump = 0.0
-		# The others' vehicles do the same to people. What the police make of it is for later.
-		if Game.session:
+		# They jump aside for the others' vehicles too; who gets run over is known where those are driven.
+		if Game.session and Game.session.host:
 			for o: Others.Peer in Game.session.others.shown():
-				if o.car and o.car.type != "heli": for q: PedBody in Game.traffic.dodge(dt, o.car, o.v.x, o.v.y): if o.v.length() > 4.0: k.knockdown(q, q.x - o.v.x, q.y - o.v.y, false, o.v.length() / 7.0)
+				if o.car and o.car.type != "heli": Game.traffic.dodge(dt, o.car, o.v.x, o.v.y)
 	Game.tumble.scooters()
 	Game.habits.update(dt)
 	Game.tally.update(dt)
@@ -1133,7 +1142,12 @@ func advance(dt: float, input: Intent) -> void:
 	if p.mode == PlayerBody.CAR and Game.world.herbs: Game.world.herbs.drive(p.car, p.speed())
 	Game.tumble.check_fall()
 	var dark := false
-	for f: Dictionary in Game.map.take_fallen(): Game.fx.topple(f); Game.feats.note("props"); dark = dark or f.kind == "signal"
+	var broke: Array[Dictionary] = []
+	for f: Dictionary in Game.map.take_fallen():
+		Game.fx.topple(f); dark = dark or f.kind == "signal"
+		if Game.session and Game.session.shared.is_told(f): continue
+		Game.feats.note("props"); broke.append(f)
+	if Game.session: Game.session.shared.broke(broke)
 	if dark: view.view.build_signals(Game.map)
 	Prof.mark("fire, medics, things")
 	Game.fx.update(dt)
@@ -1202,7 +1216,7 @@ func _draw_agents() -> void:
 	for d in k.torches + k.downed: peds.append(d.ped)
 	for d in Game.sandbox.dummies: peds.append(d.ped)
 	peds.append_array(Game.boarding.people())
-	if Game.session: cars.append_array(Game.session.others.cars()); peds.append_array(Game.session.others.walkers())
+	if Game.session: cars.append_array(Game.session.others.cars()); peds.append_array(Game.session.others.walkers()); cars.append_array(Game.session.shared.cars); peds.append_array(Game.session.shared.peds)
 	if Game.trailers.on: cars.append(Game.trailers.on)
 	cars.append_array(Game.below.cars())
 	cars.append_array(Game.damage.bodies())

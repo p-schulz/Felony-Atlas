@@ -27,6 +27,12 @@ class Peer:
 	var limp: PedBody              # they fell: how they lie is worked out here
 	var car: CarBody               # null on foot
 	var kept: CarBody              # the last one, used again
+	var health := 1.0
+	var heat := 0
+	var gun := "fist"
+	var aboard := -1               # whose vehicle they ride along in
+	var arm: Node3D                # what they hold, and which it is
+	var arm_id := ""
 
 var peers := {}                    # slot -> Peer
 var _of := {}                      # CarBody -> Peer
@@ -35,7 +41,9 @@ static func color(slot: int) -> int: return COLORS[slot % COLORS.size()]
 func peer(slot: int) -> Peer:
 	if not peers.has(slot): var q := Peer.new(); q.slot = slot; peers[slot] = q
 	return peers[slot]
-func drop(slot: int) -> void: peers.erase(slot); _of = _of.duplicate(); for c: CarBody in _of.keys(): if _of[c].slot == slot: _of.erase(c)
+func drop(slot: int) -> void:
+	if peers.has(slot) and peers[slot].arm: peers[slot].arm.queue_free()
+	peers.erase(slot); _of = _of.duplicate(); for c: CarBody in _of.keys(): if _of[c].slot == slot: _of.erase(c)
 func shown() -> Array: return peers.values().filter(func(q: Peer) -> bool: return q.shown)
 
 # ---------- what we tell ----------
@@ -45,7 +53,8 @@ static func myself(slot: int, busy: bool) -> Dictionary:
 	var q := p.ped
 	var out := Game.classic.frozen()
 	var d := { "slot": slot, "t": Time.get_ticks_msec(), "x": p.x, "y": p.y, "h": p.h, "yaw": p.yaw, "vx": p.vx if p.car else p.v * cos(p.yaw + q.course), "vy": p.vy if p.car else p.v * sin(p.yaw + q.course),
-		"shirt": color(slot) if q.shirt_hex == 0xff7a1a else q.shirt_hex, "pace": q.pace, "course": q.course, "gait": q.gait, "aim": q.aim, "move": q.move, "strike": q.strike, "act": q.act, "into": q.into, "ride": q.ride, "car": [] }
+		"shirt": color(slot) if q.shirt_hex == 0xff7a1a else q.shirt_hex, "pace": q.pace, "course": q.course, "gait": q.gait, "aim": q.aim, "move": q.move, "strike": q.strike, "act": q.act, "into": q.into, "ride": q.ride, "car": [],
+		"health": Game.classic.health / 100.0, "heat": Game.classic.level(), "gun": Weapons.LIST.keys().find(Game.weapons.current), "aboard": Game.session.squad.riding + 1 if Game.session else 0 }
 	d.flags = (AIR if q.air else 0) | (HIDDEN if p.rides or Game.town.hidden() or Game.indoors.on() or Game.below.on() else 0) | (BUSY if busy else 0) | (DOWN if out or Game.tumble.active else 0)
 	if Game.tumble.active: d.x = Game.tumble.ped.x; d.y = Game.tumble.ped.y; d.h = Game.tumble.ped.h
 	if p.car and not p.rides: d.car = [vehicle(p.car)]
@@ -103,6 +112,7 @@ func _place(q: Peer, t: float) -> void:
 	var x := lerpf(a.x, b.x, k)
 	var y := lerpf(a.y, b.y, k)
 	if t > b.t and not near.flags & DOWN: var more := minf(t - b.t, AHEAD) / 1000.0; x += b.vx * more; y += b.vy * more
+	q.health = near.health; q.heat = near.heat; q.aboard = near.aboard - 1; q.gun = Weapons.LIST.keys()[near.gun] if near.gun < Weapons.LIST.size() else "fist"
 	q.x = x; q.y = y; q.h = lerpf(a.h, b.h, k); q.v = Vector2(near.vx, near.vy) if t < b.t + AHEAD else Vector2.ZERO; q.flags = near.flags
 	var yaw := lerp_angle(a.yaw, b.yaw, k)
 	if q.flags & HIDDEN: q.shown = false; q.car = null; return
@@ -127,6 +137,18 @@ func _place(q: Peer, t: float) -> void:
 	q.car.place(x, y, q.h, yaw, d.pitch)
 
 # ---------- for the rest of the game ----------
+## What they hold, near enough to where their hands are.
+func arms() -> void:
+	for q: Peer in peers.values():
+		var id := q.gun if q.shown and not q.car and not q.limp and Weapons.LIST[q.gun].hands > 0 and (q.ped.aim > 0 or q.gun == "bat") else ""
+		if id != q.arm_id:
+			if q.arm: q.arm.queue_free(); q.arm = null
+			q.arm_id = id
+			if id: q.arm = Game.weapons.model(id); Game.weapons.add_child(q.arm)
+		if q.arm == null: continue
+		var u := Vector2.from_angle(q.ped.yaw)
+		var at := Vector2(q.x, q.y) + (u * 0.42 - u.orthogonal() * 0.16) * Game.size
+		q.arm.transform = Transform3D(Basis(Vector3.UP, q.ped.yaw) * Game.size, World.to_godot(at.x, at.y, q.h + 1.32 * Game.size))
 func owner(c: CarBody) -> Peer: return _of.get(c)
 func cars() -> Array[CarBody]:
 	var out: Array[CarBody] = []
@@ -153,7 +175,8 @@ func tags() -> Array[Dictionary]:
 		var far := Vector2(q.x - p.x, q.y - p.y).length()
 		if far > 160.0: continue
 		var l: Array[String] = [q.name]
-		if q.flags & BUSY: l.append(Lang.t("in the menu"))
+		if q.flags & DOWN and Game.session.squad.with(q.slot) and q.health <= 0.0: l.append(Lang.t("needs a hand"))
+		elif q.flags & BUSY: l.append(Lang.t("in the menu"))
 		elif far > 40.0: l.append("%d m" % roundi(far))
-		out.append({ "pos": Vector3(q.x, q.y, q.h + (q.car.H if q.car else 1.9 * Game.size) + 0.3), "lines": l, "color": Game.hex(color(q.slot)) })
+		out.append({ "pos": Vector3(q.x, q.y, q.h + (q.car.H if q.car else 1.9 * Game.size) + 0.3), "lines": l, "color": Game.hex(color(q.slot)), "health": q.health if Game.session.squad.with(q.slot) else -1.0 })
 	return out

@@ -87,5 +87,5 @@ func burst(x: float, y: float, h: float) -> void:
 	if Game.gifts.takes(x, y, h): return
 	Game.fx.explosion(x, y, h, 0.55)
 	sparkle(x, y, h + 0.5, 50)
-	Game.classic.blast(x, y, h + 0.4, R, DMG, Game.player.car)
+	Game.classic.blast(x, y, h + 0.4, R, DMG, Game.player.car, Shared.PRESENT)
 	Game.classic.crime("explosive", x, y)

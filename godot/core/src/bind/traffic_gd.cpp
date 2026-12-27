@@ -1,4 +1,5 @@
 #include "traffic_gd.h"
+#include "../traffic/net_feed.h"
 #include <godot_cpp/core/class_db.hpp>
 #include <cstring>
 
@@ -89,7 +90,62 @@ Dictionary OsmTraffic::train(int id) {
 	return o;
 }
 PackedInt32Array OsmTraffic::crossings_shut() const { PackedInt32Array a; if (sim && sim->rail) for (int n : sim->rail->shut()) a.push_back(n); return a; }
+void OsmTraffic::set_others(const PackedFloat64Array &a) {
+	if (!sim || sim->mirror) return;
+	std::vector<TrafficSim::Focus> l;
+	for (int64_t i = 0; i + 3 < a.size() && l.size() < 16; i += 4) l.push_back({ a[i], a[i + 1], a[i + 2], a[i + 3] });
+	sim->set_others(l);
+}
+bool OsmTraffic::take(const PackedByteArray &b) {
+	if (!is_mirror()) return false;
+	NetSink s;
+	s.time = [&](double t) { const double d = t - sim->t; if (std::fabs(d) > 0.6) sim->t = t; else sim->t += d * 0.05; };
+	s.vehicle = [&](const NetVehicle &v) {
+		if (v.b.rail) {
+			RailCar *c = sim->rail && sim->rail->trains.size() < 200 && v.full ? sim->rail->mirror_car(v.train, v.index, rail_class_name(v.rail_class)) : nullptr;
+			if (!c) return;
+			const bool fresh = c->age > 2;
+			net_dress(*c, v);
+			c->id = v.b.id; c->v = v.b.v; c->ex = v.b.x; c->ey = v.b.y; c->eh = v.b.h; c->eyaw = v.b.yaw; c->pitch = v.b.pitch; c->age = 0;
+			if (fresh) { c->x = v.b.x; c->y = v.b.y; c->h = v.b.h; c->yaw = v.b.yaw; c->settle(); }
+			if (Train *T = sim->rail->find(v.train)) { T->v = v.b.v; T->dwell = v.dwells ? 1 : 0; T->exiting = v.leaves; }
+			return;
+		}
+		if (gone.count(v.b.id)) return;
+		Vehicle *q = sim->find_vehicle(v.b.id);
+		const bool fresh = !q;
+		if (fresh) { if (!v.full || sim->vehicles.size() >= 1500) return; q = sim->mirror_vehicle(v.b.id); }
+		net_dress(*q, v);
+		q->echo = { v.b.x, v.b.y, v.b.h, v.b.yaw, v.b.pitch, v.b.roll, v.b.v, 0 };
+		if (fresh) { q->x = v.b.x; q->y = v.b.y; q->h = v.b.h; q->yaw = v.b.yaw; q->pitch = v.b.pitch; q->v = v.b.v; q->settle(); }
+	};
+	s.person = [&](const NetPerson &v) {
+		if (gone.count(v.p.id)) return;
+		Walker *q = sim->find_ped(v.p.id);
+		const bool fresh = !q;
+		if (fresh) { if (!v.full || sim->peds.size() >= 3000) return; q = sim->mirror_ped(v.p.id); }
+		// Whoever reels here does so until they stand again.
+		const double size = q->size;
+		net_dress(static_cast<Person &>(*q), v);
+		if (!v.full) q->size = size;
+		q->echo = { v.p.x, v.p.y, v.p.h, v.p.yaw, 0, 0, v.v, 0 };
+		if (fresh) { q->x = q->px = v.p.x; q->y = q->py = v.p.y; q->h = q->ph = v.p.h; q->yaw = q->pyaw = v.p.yaw; }
+	};
+	s.shut = [&](const std::vector<int> &l) { if (sim->rail) sim->rail->set_shut({ l.begin(), l.end() }); };
+	return net_read(b.ptr(), size_t(b.size()), s);
+}
+bool OsmTraffic::drop_agent(int id, bool man) {
+	const bool was = note;
+	note = false;
+	bool there = false;
+	if (man) { if (Walker *w = sim ? sim->find_ped(id) : nullptr) { there = true; remove_ped(person(w)); } }
+	else if (Vehicle *v = sim ? sim->find_vehicle(id) : nullptr) { there = true; remove_vehicle(body(v)); }
+	if (is_mirror()) gone[id] = 3;
+	note = was;
+	return there;
+}
 void OsmTraffic::drive_train(int id, bool hand, double lever, int turn, bool glued) {
+	if (is_mirror()) { if (note) { Dictionary o; o["do"] = "lever"; o["id"] = id; o["hand"] = hand; o["lever"] = lever; o["turn"] = turn; noted.push_back(o); } return; }
 	if (Train *T = sim && sim->rail ? sim->rail->find(id) : nullptr) { if (T->hand != hand) T->route.clear(); T->hand = hand; T->lever = lever; T->turn = turn; T->glued = glued; }
 }
 TypedArray<PedBody> OsmTraffic::peds_near(double x, double y, double r) {
@@ -229,6 +285,15 @@ void OsmTraffic::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("setup", "map", "options"), &OsmTraffic::setup, DEFVAL(Dictionary()));
 	ClassDB::bind_method(D_METHOD("step", "dt"), &OsmTraffic::step);
 	ClassDB::bind_method(D_METHOD("alpha"), &OsmTraffic::alpha);
+	ClassDB::bind_method(D_METHOD("set_others", "numbers"), &OsmTraffic::set_others);
+	ClassDB::bind_method(D_METHOD("set_mirror", "on"), &OsmTraffic::set_mirror);
+	ClassDB::bind_method(D_METHOD("is_mirror"), &OsmTraffic::is_mirror);
+	ClassDB::bind_method(D_METHOD("take", "bytes"), &OsmTraffic::take);
+	ClassDB::bind_method(D_METHOD("set_note", "on"), &OsmTraffic::set_note);
+	ClassDB::bind_method(D_METHOD("orders"), &OsmTraffic::orders);
+	ClassDB::bind_method(D_METHOD("drop_agent", "id", "man"), &OsmTraffic::drop_agent);
+	ClassDB::bind_method(D_METHOD("vehicle_by_id", "id"), &OsmTraffic::vehicle_by_id);
+	ClassDB::bind_method(D_METHOD("ped_by_id", "id"), &OsmTraffic::ped_by_id);
 	ClassDB::bind_method(D_METHOD("set_focus", "x", "y", "r", "r_in"), &OsmTraffic::set_focus, DEFVAL(0.0));
 	ClassDB::bind_method(D_METHOD("set_density", "cars", "walkers"), &OsmTraffic::set_density);
 	ClassDB::bind_method(D_METHOD("close_street", "x", "y", "least", "most"), &OsmTraffic::close_street);
