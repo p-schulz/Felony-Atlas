@@ -1318,7 +1318,9 @@ func t_gifts() -> void:
 	for i in Gifts.FIRST:
 		if not g.on: break
 		var to: Dictionary = g.goal
-		if i % 2 == 0:
+		# A door under an overhang cannot be hit from above: that one is brought in person.
+		var open: bool = to.roof or range(4).all(func(k: int) -> bool: return Helis.top_below(to.x - k * cos(to.face), to.y - k * sin(to.face), 200.0) < to.h + 3.0)
+		if i % 2 == 0 and open:
 			p.aloft = true; p.x = to.x - 10.0 * cos(to.face); p.y = to.y - 10.0 * sin(to.face); p.h = to.h
 			# Above the neighbours: a taller house on the way would catch it.
 			for k in 13: p.h = maxf(p.h, Helis.top_below(to.x - k * cos(to.face), to.y - k * sin(to.face), 200.0))
