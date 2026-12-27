@@ -62,6 +62,9 @@ func sendMessageToUser(who: int, bytes: PackedByteArray, flags: int, _ch: int) -
 	if flags & 8: _count[who] = _count.get(who, 0) + 1; _raw(who, 3, _count[who], bytes)
 	elif randf() >= lossy: _raw(who, 4, 0, bytes)
 	return 1
+## Is there a lobby to enter? Asks until someone has opened one.
+var found := false
+func look() -> bool: _raw(1, 5, 0, []); run_callbacks(); return found
 ## The news that someone came in is slower than what they say: nothing promises the order.
 func _raw(who: int, kind: int, n: int, bytes: PackedByteArray) -> void:
 	var b := StreamPeerBuffer.new()
@@ -77,6 +80,8 @@ func run_callbacks() -> void:
 		match b[1]:
 			1: if who not in _in: _in.append(who); lobby_chat_update.emit(_lobby, who, who, 1)
 			2: _in.erase(who); lobby_chat_update.emit(_lobby, who, who, 2)
+			5: if _lobby: _raw(who, 6, 0, [])
+			6: found = true
 			4: _box.append({ "identity": who, "payload": b.slice(6) })
 			3:
 				if not _early.has(who): _early[who] = {}

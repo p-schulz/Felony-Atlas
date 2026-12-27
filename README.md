@@ -170,7 +170,7 @@ the phone stops ringing. This is considered realistic.
 | Menu | Escape | Menu |
 
 **Gamepad:** left stick walks and steers, right stick turns and tilts the camera (from above it aims), RT fires or accelerates, LT
-aims or brakes, Y gets you into cars. Works on Android handhelds as well, in theory: tell us how it went. The full list is in the game under Controls, where nobody will look.
+aims or brakes, Y gets you into cars. In menus A selects and B goes back; Controls > Gamepad swaps them, for people raised by Nintendo. Works on Android handhelds as well, in theory: tell us how it went. The full list is in the game under Controls, where nobody will look.
 
 ## Play it
 

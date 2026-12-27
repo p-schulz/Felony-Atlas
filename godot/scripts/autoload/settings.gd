@@ -54,6 +54,7 @@ var values := {
 	"text_size": 100,                               # percent: dialog, messages, orders
 	"flashes": true,                                # false: nothing flickers or strobes
 	"impact": true,                                 # the clock halts at a blow, colours drain at low health
+	"swap_ab": false,                               # in menus: B selects and A goes back, as on Nintendo's
 	"rumble": true,                                 # controllers and phones
 	"shake": true,                                  # the camera, at a bang
 	"names": "invented",                            # of shops and firms, or "real" as on the map

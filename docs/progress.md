@@ -1016,6 +1016,11 @@ Options > Game. `day_minutes`: how long a day takes in minutes (24: a second is 
 - The number of the day keeps counting by itself; it goes up at midnight and by sleeping. A new date does not begin a festival while playing, only at the next start.
 - Films and the benchmark have their own clock.
 
+## Controllers in menus
+
+Godot 4.8 has no controller button for `ui_accept` and `ui_cancel`, so menus ask `Keys.yes()` and `Keys.no()` (A and B, or swapped by the setting `swap_ab`).
+Menu, city map, photo mode and benchmark use them. By position: the lower button is A, whatever is printed on it. New screens should do the same.
+
 ## Multiplayer
 
 Stages 0 and 1 of [multiplayer-plan.md](multiplayer-plan.md) are built: opening a session through Steam, joining, seeing each other on foot and in vehicles, ramming, chat, list of players. Steam is the only way in; Android has no multiplayer.

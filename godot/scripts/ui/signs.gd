@@ -44,6 +44,8 @@ static func fit(scale: float) -> void:
 # ---------- what others ask for ----------
 ## A button of the controller, as the player has them arranged.
 static func pad(role: int) -> String: return _of("%s:%d" % [family(), Keys.button(role) if role < LT else role])
+## Exactly this button, whatever was put on it: for menus.
+static func plate(b: int) -> String: return _of("%s:%d" % [family(), b])
 static func key(action: String) -> String: return code(Keys.code(action))
 static func code(c: int) -> String: return _of("mouse:%d" % -c) if c < 0 else _of("key:" + Keys.title(c))
 ## The left mouse button has no place in Keys: it always fires.

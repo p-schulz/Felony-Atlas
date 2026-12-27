@@ -19,7 +19,7 @@ func until(what: String, f: Callable, secs := 20.0) -> void:
 func pause(secs: float) -> void: await get_tree().create_timer(secs).timeout
 func _process(dt: float) -> void:
 	t += dt
-	if t > 50.0: ok(false, "in time"); get_tree().quit(1)
+	if t > 62.0: ok(false, "in time"); get_tree().quit(1)
 func other() -> Others.Peer:
 	var l := Game.session.others.shown() if Game.session else []
 	return l[0] if l else null
@@ -71,7 +71,7 @@ func _host() -> void:
 	main.end_session()
 	ok(Game.running and Game.session == null, "the city goes on alone")
 func _guest() -> void:
-	await pause(1.0)
+	await until("there is a session", steam.look, 40.0)
 	main.join_session(77); listen()
 	await until("in the city", func() -> bool: return Game.running and other() != null, 40.0)
 	if not Game.running: return

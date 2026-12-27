@@ -483,6 +483,10 @@ func _key_rows() -> Array[Dictionary]:
 		for q: Array in (Keys.PAD if pad else Keys.LIST):
 			var key := Signs.pad(q[0]) if pad else Signs.key(q[0])
 			r.append({ "k": "value", "label": q[1], "value": ("PRESS A BUTTON" if pad else "PRESS A KEY") if is_same(_asked, q[0]) else key.to_upper(), "tip": "ENTER OR CLICK, THEN PRESS WHAT YOU WANT. WHOEVER HAD IT GETS THE OLD ONE", "off": false, "act": _ask_key.bind(q[0]) })
+		if pad:
+			r.append(_head("IN MENUS"))
+			r.append(_fact("SELECT", Signs.plate(Keys.yes()), GOLD)); r.append(_fact("GO BACK", Signs.plate(Keys.no()), GOLD))
+			r.append(_switch("SWAP THESE TWO", "swap_ab", "NINTENDO STYLE: THE RIGHT BUTTON SELECTS, THE LOWER ONE GOES BACK"))
 		r.append(_item("AS IT WAS", func() -> void: Keys.reset(); _build(); _say("DONE", GOLD), "BACK TO THE DEFAULTS"))
 		r.append(_head("ALWAYS"))
 		for q: Array in KEYS[_device]: r.append(_fact(q[0], q[1], GOLD))
@@ -757,6 +761,14 @@ func _unhandled_input(e: InputEvent) -> void:
 				if e.axis == JOY_AXIS_LEFT_X: _shift(int(signf(e.axis_value)))
 				else: _step(int(signf(e.axis_value))); _beep("menu_move")
 			elif absf(e.axis_value) < 0.3: _stick = false
+	elif e is InputEventJoypadButton and e.button_index in [JOY_BUTTON_A, JOY_BUTTON_B]:
+		if not e.pressed: return
+		var typing := _edits.filter(func(q: LineEdit) -> bool: return q.has_focus())
+		if e.button_index == Keys.yes():
+			if typing: typing[0].text_submitted.emit(typing[0].text)
+			else: _enter()
+		elif typing: _leave_edit()
+		else: _go_back()
 	elif e is InputEventKey or e is InputEventJoypadButton:
 		if not e.is_pressed(): return
 		if e.is_action_pressed("ui_cancel") or e is InputEventJoypadButton and e.button_index == JOY_BUTTON_START and Game.running:
