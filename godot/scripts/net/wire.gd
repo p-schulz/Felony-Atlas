@@ -91,7 +91,7 @@ func _entered(id: int, _rights: int, _locked: bool, response: int) -> void:
 	entered.emit()
 func _changed(id: int, who: int, _by: int, how: int) -> void:
 	if id != lobby or who == me(): return
-	if how & 1: joined.emit(who)
+	if how & 1: _steam.acceptSessionWithUser(who); joined.emit(who)      # they may have asked before we knew them
 	else: _steam.closeSessionWithUser(who); parted.emit(who)
 func _asked(id: int, _friend: int) -> void: asked.emit(id)
 func members() -> Array[int]:

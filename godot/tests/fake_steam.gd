@@ -62,10 +62,11 @@ func sendMessageToUser(who: int, bytes: PackedByteArray, flags: int, _ch: int) -
 	if flags & 8: _count[who] = _count.get(who, 0) + 1; _raw(who, 3, _count[who], bytes)
 	elif randf() >= lossy: _raw(who, 4, 0, bytes)
 	return 1
+## The news that someone came in is slower than what they say: nothing promises the order.
 func _raw(who: int, kind: int, n: int, bytes: PackedByteArray) -> void:
 	var b := StreamPeerBuffer.new()
 	b.put_u8(id); b.put_u8(kind); b.put_u32(n); b.put_data(bytes)
-	_due.append({ "at": Time.get_ticks_msec() + late * 1000.0 * randf_range(0.7, 1.3), "to": who, "b": b.data_array })
+	_due.append({ "at": Time.get_ticks_msec() + late * 1000.0 * randf_range(0.7, 1.3) + (400.0 if kind == 1 and late else 0.0), "to": who, "b": b.data_array })
 func run_callbacks() -> void:
 	var now := Time.get_ticks_msec()
 	for d in _due: if d.at <= now: _udp.set_dest_address("127.0.0.1", PORT + d.to); _udp.put_packet(d.b)

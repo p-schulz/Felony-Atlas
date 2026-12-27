@@ -110,10 +110,11 @@ func _process(dt: float) -> void:
 			if g.heard > (SILENT if g.here else LOADING): _parted(g.who)
 	else:
 		_heard += dt
-		if _heard > (SILENT if ready_ else LOADING): end("THE CONNECTION TO THE HOST IS LOST"); return
+		if _heard > (SILENT if ready_ or welcome.is_empty() else LOADING): end("THE CONNECTION TO THE HOST IS LOST"); return
 	if _slow <= 0.0:
 		_slow = 1.0
 		if host: _all(Packets.CLOCK, _clock()); _roster()
+		elif welcome.is_empty(): _hail()      # the first one may arrive before the host knows that we came in
 		_all(Packets.PING, { "t": Time.get_ticks_msec() })
 	if not ready_ or not Game.running: return
 	_watch(dt)
