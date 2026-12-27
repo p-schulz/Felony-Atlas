@@ -1016,6 +1016,10 @@ Options > Game. `day_minutes`: how long a day takes in minutes (24: a second is 
 - The number of the day keeps counting by itself; it goes up at midnight and by sleeping. A new date does not begin a festival while playing, only at the next start.
 - Films and the benchmark have their own clock.
 
+## Multiplayer
+
+Planned, not begun: [multiplayer-plan.md](multiplayer-plan.md).
+
 ## Not verified: needs a real machine
 
 Everything so far ran in a container without a graphics card. In this order:
