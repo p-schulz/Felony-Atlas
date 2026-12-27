@@ -11,6 +11,8 @@ const LASTS := 120.0               # s for which a place is kept for whoever was
 enum { PLAYER, OFFICER, VEHICLE, HOLD }                       # HARM.what; HOLD: arrested along with the driver
 enum { BOOM, STAR, PRESENT }                                  # BLAST.how
 
+const HORNS: Array[String] = ["car", "bicycle", "tram", "truck"]
+
 var s: Session
 var ghosts: Object                 # OsmGhosts: what the others bring along
 var cars: Array[CarBody] = []      # of it, this frame
@@ -115,6 +117,7 @@ func _order(o: Dictionary) -> void:
 			if o.hand and s._time - _lever_at < 0.08: return
 			_lever_at = s._time
 			post(Packets.LEVER, { "id": o.id, "do": 0 if o.hand else 3, "lever": o.lever, "turn": o.turn }, not o.hand)
+func honk(c: CarBody) -> void: post(Packets.HORN, { "x": c.x, "y": c.y, "h": c.h, "yaw": c.yaw, "type": 1 if c.type in ["bicycle", "scooter"] else 2 if c.type == "tram" else 3 if c.type in ["bus", "truck", "tank"] else 0 }, false)
 func _show(c: CarBody) -> void: s._known(s._next, c); s._next += 1; _ours[s._numbers[c]] = c; s._report(c)
 ## Vehicles that came to stand somewhere without a driver, or are no longer there.
 func _look_round() -> void:
@@ -221,6 +224,10 @@ func _hear(d: Dictionary) -> void:
 		Packets.DENY: _denied(d)
 		Packets.SCARE: if s.host: Game.traffic.scare(d.x, d.y, minf(d.r, 80.0), minf(d.secs, 20.0))
 		Packets.LEVER: if s.host: _lever(d)
+		Packets.HORN:
+			var c := CarBody.new()
+			c.type = Shared.HORNS[mini(d.type, HORNS.size() - 1)]; c.place(d.x, d.y, d.h, d.yaw)
+			Game.sound.horn(c)
 		Packets.FELL: _fell(d)
 		Packets.SHOT:
 			var from := Vector3(d.x, d.y, d.h)

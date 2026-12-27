@@ -35,6 +35,7 @@ var witness: Witness
 var marks: Marks
 var blocks: Blocks
 var duty: Duty
+var tipsy := Tipsy.new()           # what the player had to drink
 var habits: Habits               # what passers-by do besides walking
 var impact: Impact                 # how a blow feels, a child of the Hud
 var tally: Tally                    # counts what the player does during a job

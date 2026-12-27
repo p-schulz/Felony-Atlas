@@ -44,6 +44,7 @@ struct AgentHandle { virtual void agent_gone() = 0; protected: ~AgentHandle() = 
 struct Obstacle {
 	double x = 0, y = 0, h = 0, yaw = 0, L = 4, W = 2;
 	bool has_h = true, rail = false, gate = false;
+	double siren = 0;                                       // m/s of a vehicle that comes with one; 0: no siren, or it stands
 };
 
 // Pedestrian states.

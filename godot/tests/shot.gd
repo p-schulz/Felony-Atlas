@@ -59,6 +59,7 @@ func _ready() -> void:
 		if a.has("drive"): Game.player.enter(Game.new_car("car", Game.player.x, Game.player.y, float(a.h), float(a.get("yaw", "1")), 0xb3202a, -90))
 	if a.has("wet"): main.world.weather.wet = 1.0; main.world.weather.puddles = 0.2
 	if a.has("cover"): main.world.weather.cover = 1.0
+	if a.has("drunk"): Game.tipsy.drink(4); Game.tipsy.amount = 1.0
 	if a.has("car"): main.use(); main.use()
 	if a.has("lineup"):          # cars of many ids, so that every body turns up
 		var p0 := Game.player

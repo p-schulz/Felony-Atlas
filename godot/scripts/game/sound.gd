@@ -128,6 +128,7 @@ func _hit(n: String, who: PlayerBody, speed: float, db: float) -> void:
 	if _hit_at.size() > 40: _hit_at.clear()
 	play(n, who.x, who.y, who.h, db)
 func horn(c: CarBody) -> void:
+	if Game.habits: Game.habits.honked(Vector2(c.x, c.y), c.h, c.yaw, c.W)
 	if c.type in ["bicycle", "scooter"]: play("tram_bell", c.x, c.y, c.h + 1.0, -8.0, 2.3); return
 	play("tram_bell" if c.type == "tram" else ("horn_big" if c.type in ["bus", "truck", "tank", "loco", "coach", "wagon"] else "horn_car"), c.x, c.y, c.h + 1.0, -5.0)
 

@@ -155,6 +155,8 @@ Everything, sorted. The short version is in the [README](../README.md#the-short-
 - **Pedestrians with faces.** They blink, look around, check their watch and put their hands in their pockets. They have fingers now. You will still only see them for four seconds.
 - **Pedestrians on e-scooters.** On the pavement. At you.
 - **Local services.** Police, ambulances and fire engines look like the country you are in, down to the uniforms. You get arrested in the right colours.
+- **Horns and sirens.** Honk and people jump, stare or shake a fist, in that order. With a siren the traffic makes room. In Germany this is called a Rettungsgasse and is considered fiction.
+- **Drinks.** Bars, pubs, clubs, restaurants, cafés. Two minutes per glass in which the street moves. Yes, you can still drive. No, you cannot.
 - **Paramedics.** One time in four. If the ambulance is stuck, they run.
 - **Festivals, markets, demonstrations, roadworks.** Streets close, stalls go up. Guess which one lasts longest.
 - **Dogs, pigeons, foxes.** You cannot hurt them. We checked what the internet would say.

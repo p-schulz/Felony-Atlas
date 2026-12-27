@@ -14,6 +14,8 @@ uniform float saturation = 1.0;
 uniform float rays = 0.0;      // light shafts of a low sun, which is at sun_at in the picture
 uniform vec2 sun_at = vec2(0.5);
 uniform float drain = 0.0;     // low health: the colour goes, red last
+uniform float drunk = 0.0;     // everything twice, and nothing keeps still
+uniform float sway = 1.0;      // 0: only twice, for those who switched the shaking off
 uniform float brightness = 1.0; // lifts the dark more than the light
 const float LEVELS = 14.0;
 
@@ -30,7 +32,15 @@ float bayer(ivec2 p) {
 void fragment() {
 	vec2 uv = SCREEN_UV, px = uv / SCREEN_PIXEL_SIZE;
 	if (retro > 0.5) uv = (floor(px / retro) + 0.5) * retro * SCREEN_PIXEL_SIZE;
+	if (drunk > 0.0) uv = (uv - 0.5) * (1.0 - 0.03 * drunk) + 0.5 + vec2(sin(uv.y * 7.0 + TIME * 1.3), cos(uv.x * 6.0 + TIME)) * 0.007 * drunk * sway;
 	vec3 s = textureLod(screen, uv, 0.0).rgb;
+	if (drunk > 0.0) {
+		// The second picture drifts round the first, and what is far from the middle runs.
+		vec2 two = vec2(0.011 + 0.006 * sin(TIME * 0.8) * sway, 0.005 * sin(TIME * 0.55) * sway) * drunk, out_ = (uv - 0.5) * 0.02 * drunk;
+		vec3 b = textureLod(screen, uv + two, 0.0).rgb * 0.4 + textureLod(screen, uv - two * 0.7, 0.0).rgb * 0.2;
+		b += (textureLod(screen, uv - out_, 0.0).rgb + textureLod(screen, uv - out_ * 2.0, 0.0).rgb) * 0.2;
+		s = mix(s, b, 0.62 * min(1.0, drunk * 1.6)) * mix(vec3(1.0), vec3(1.05, 1.01, 0.93), drunk);
+	}
 	if (retro > 0.5) {
 		s = clamp(mix(vec3(dot(s, vec3(0.299, 0.587, 0.114))), s, 1.35) * 1.04 - 0.02, 0.0, 1.0);
 		s = tone(s);

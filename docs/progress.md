@@ -1065,6 +1065,12 @@ Stages 0 and 1 of [multiplayer-plan.md](multiplayer-plan.md) are built: opening 
 - Parked vehicles are known by where the city put them, not by counting: a slow computer may find fewer berths for boats.
 - **Not verified:** real Steam. It takes two computers with two accounts that are friends. Both need the plugin and the same version of the game.
 
+## Horns, sirens, drinks
+
+- **Horn** (`Habits.honked`, called by `Sound.horn`, so trams and impatient drivers count too): whoever is in the way within 26 m hurries out of it, half of the others within 18 m look, after the third time in 8 s some shake a fist.
+- **Sirens** (`TrafficSim::give_way`, C++): vehicles ahead move to the kerb as far as there is room (`bike_lat` knows about parked cars) and stop, the inner lane moves the other way, oncoming traffic slows down, crossing traffic waits at its line. After 9 s they lose patience and drive on. A siren that stands counts as none. Works for police, ambulances, fire engines and the player's own.
+- **Drinks** (`Tipsy`): bars, pubs, clubs, restaurants, cafés. Two minutes from the last glass, up to four glasses. Walking and steering drift, the picture doubles (`screen.gdshader`), running ends on the ground now and then. Options > shaking camera off keeps the picture still. Sleep, hospital and cell sober up. Bars that are not for sale are a new kind of place, `bar`, placed last so that nothing else moved.
+
 ## Developer mode and the first other era
 
 - **Developer mode** (Options > Graphics > Tools, `Settings.dev`, off): whatever is not finished asks for it before it shows. Eras and multiplayer do so (`_company()` in `start_menu.gd`). Multiplayer comes out once it has worked over real Steam and the game has its own App ID.

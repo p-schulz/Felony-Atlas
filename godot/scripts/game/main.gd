@@ -371,7 +371,7 @@ func start(options := {}) -> void:
 	Game.classic = null; Game.jobs = null
 	Game.crash = Crash.new()
 	Game.damage.clear(); world.snow_tracks.clear()
-	Game.tumble = Tumble.new()
+	Game.tumble = Tumble.new(); Game.tipsy.clear()
 	Game.boarding.clear(); Game.shutter.clear()
 	Game.race = Race.new()
 	Game.route = Route.new()
@@ -674,6 +674,7 @@ func _action(a: String) -> void:
 			if Game.player.mode == PlayerBody.CAR and not Game.classic.frozen() and not Game.player.car.wreck:
 				if Game.beat.siren(): return
 				Game.sound.horn(Game.player.car); Game.trailers.horn()
+				if Game.session: Game.session.shared.honk(Game.player.car)
 				if Game.feats.on("bluelight"): Game.player.car.siren = not Game.player.car.siren
 		"radio": Game.radio.switch()
 		"weapon_next", "weapon_prev":
@@ -764,11 +765,13 @@ func _rays() -> void:
 var _shine := 0.0
 func _casters() -> int: return (2 if Settings.get_value("traffic_shadows") else 1) if Settings.get_value("shadows") else 0
 var _drained := 0.0                # of colour, at low health
+var _drunk := 0.0
 func _apply_screen() -> void:
 	var m: ShaderMaterial = screen.material
-	screen.visible = not world.semantic and (world.glow or world.retro or Settings.get_value("contrast") != 100 or Settings.get_value("brightness") != 100 or Settings.get_value("saturation") != 100 or _drained > 0.0)
+	screen.visible = not world.semantic and (world.glow or world.retro or Settings.get_value("contrast") != 100 or Settings.get_value("brightness") != 100 or Settings.get_value("saturation") != 100 or _drained > 0.0 or _drunk > 0.0)
 	for k: String in ["brightness", "contrast", "saturation"]: m.set_shader_parameter(k, Settings.get_value(k) / 100.0)
 	m.set_shader_parameter("drain", _drained)
+	m.set_shader_parameter("drunk", _drunk); m.set_shader_parameter("sway", 1.0 if Settings.get_value("shake") else 0.0)
 	m.set_shader_parameter("night", world.night)
 	m.set_shader_parameter("veil", 0.08 if world.compat else 0.05)
 	m.set_shader_parameter("grade", 1.0 if world.glow else 0.0)
@@ -1077,6 +1080,7 @@ func advance(dt: float, input: Intent) -> void:
 	if Game.boarding.active: Game.boarding.wants(input)
 	if k.frozen() or menu.visible or Game.tumble.active or Game.boarding.active or Game.shutter.busy(): input = Intent.new()
 	elif Game.race.holding() or Game.town.holds(): input = Intent.parked()
+	else: input = Game.tipsy.sway(input)
 	if p.car and Game.fuel.empty(p.car): input.up = false; if p.forward_speed() < 0.5: input.down = false
 	p.before = Vector2(p.vx, p.vy)
 	if p.car: p.car.rider = 2
@@ -1126,6 +1130,7 @@ func advance(dt: float, input: Intent) -> void:
 				if o.car and o.car.type != "heli": Game.traffic.dodge(dt, o.car, o.v.x, o.v.y)
 	Game.tumble.scooters()
 	Game.habits.update(dt)
+	Game.tipsy.update(dt)
 	Game.tally.update(dt)
 	Prof.mark("traffic")
 	Game.helis.update(dt)
@@ -1283,7 +1288,9 @@ func follow_player(dt: float) -> void:
 	else: camera.look_at_from_position(at + Vector3(0, cam_h, 0.01), at, Vector3.FORWARD)
 	if world.plants: world.plants.show_player(World.to_godot(p.x, p.y, p.h + 0.8), true)
 	if world.fronts: world.fronts.show_player(World.to_godot(p.x, p.y, p.h + 0.8), true, cam_h * 0.97 if tilt and Game.map.height(camera.position.x, -camera.position.z, 1e4) > camera.position.y else 0.0)
-	if hud.impact.low != _drained: _drained = hud.impact.low; _apply_screen()
+	var drunk := Game.tipsy.amount
+	if hud.impact.low != _drained or drunk != _drunk: _drained = hud.impact.low; _drunk = drunk; _apply_screen()
+	if drunk > 0.0 and Settings.get_value("shake"): camera.rotate_object_local(Vector3.BACK, Game.tipsy.lean() * 0.07 * drunk)
 	var j := hud.comic.shake * cam_h / 40.0 if Settings.get_value("shake") else 0.0
 	if j > 0.0: camera.position += Vector3(sin(Time.get_ticks_msec() * 0.071), 0.0, cos(Time.get_ticks_msec() * 0.053)) * j
 	_rays()

@@ -36,6 +36,7 @@ struct Vehicle : Body {
 	std::vector<Claim> held;
 	std::vector<Entry> ent;
 	const char *why = "";
+	double gave = 0;                            // s it has stood aside for a siren
 	double lat = 0, lat_to = 0;                 // to the right of the lane's middle: cyclists, and who passes them
 	Echo echo;
 	AgentHandle *handle = nullptr;
@@ -202,6 +203,8 @@ private:
 	double exit_space(const Vehicle *v, const Path &C) const;
 	bool sig_stop(Vehicle *v, GroupRef r, double d, int key);
 	bool cw_blocked(const Vehicle *v, const LaneCrosswalk &c, double d, bool turned_in) const;
+	std::vector<Obstacle> alarms;               // of the external ones, those with a siren on their way
+	double give_way(Vehicle *v, double &stop);
 	void decide(Vehicle *v);
 	void move(Vehicle *v);
 	void pose(Vehicle *v);

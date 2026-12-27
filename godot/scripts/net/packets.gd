@@ -2,10 +2,10 @@ class_name Packets
 ## Every message between the players: its number, its layout, its limits. Written and read here and
 ## nowhere else. What does not fit exactly is thrown away, not repaired: it may come from anyone.
 
-const PROTOCOL := 2                # counts up whenever a layout changes
+const PROTOCOL := 3                # counts up whenever a layout changes
 
 enum { HELLO = 1, NO, WELCOME, READY, ROSTER, STATE, CLOCK, CHAT, TOOK, LEFT, BUMP, PING, PONG, BYE,
-	CITY, WITH, GONE, DENY, SCARE, LEVER, FELL, SHOT, BLAST, FIRE, BROKE, HARM, KEEP, NEWS, SQUAD, HEAT, GIVE, MARK, JOB, DID }
+	CITY, WITH, GONE, DENY, SCARE, LEVER, FELL, SHOT, BLAST, FIRE, BROKE, HARM, KEEP, NEWS, SQUAD, HEAT, GIVE, MARK, JOB, DID, HORN }
 
 ## Names of the fields and what they are: u8, u16, u32, i32, f32, unit (0 .. 1 in a byte), turn (an angle),
 ## cm (-327 .. 327 in hundredths), s<n> (text of at most n letters), raw (bytes, for core/src/traffic/net_feed.cpp),
@@ -53,6 +53,7 @@ const ALL := {
 	MARK: [["slot", "u8"], ["to", "u8"], ["on", "u8"], ["x", "f32"], ["y", "f32"]],
 	JOB: [["slot", "u8"], ["to", "u8"], ["state", "u8"], ["title", "s48"], ["text", "s120"], ["i", "u8"], ["n", "u8"], ["left", "u16"], ["reward", "i32"], ["spots", [SPOT, 4]]],
 	DID: [["slot", "u8"], ["to", "u8"], ["what", "u8"], ["n", "u8"]],
+	HORN: [["slot", "u8"], ["x", "f32"], ["y", "f32"], ["h", "f32"], ["yaw", "turn"], ["type", "u8"]],
 }
 const BIGGEST := 4096              # bytes; no message comes near it
 

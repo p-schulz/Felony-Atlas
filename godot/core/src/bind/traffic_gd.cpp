@@ -156,7 +156,7 @@ TypedArray<PedBody> OsmTraffic::peds_near(double x, double y, double r) {
 void OsmTraffic::set_external(const Ref<CarBody> &player, const Ref<CarSet> &standing, const TypedArray<CarBody> &others) {
 	if (!sim) return;
 	sim->external.clear();
-	auto add = [&](const Body &b) { Obstacle o; o.x = b.x; o.y = b.y; o.h = b.h; o.yaw = b.yaw; o.L = b.L; o.W = b.W; sim->external.push_back(o); };
+	auto add = [&](const Body &b) { Obstacle o; o.x = b.x; o.y = b.y; o.h = b.h; o.yaw = b.yaw; o.L = b.L; o.W = b.W; if (b.siren && !b.wreck && std::fabs(b.v) > 1.5) o.siren = std::fabs(b.v); sim->external.push_back(o); };
 	if (player.is_valid()) add(*player->b);
 	if (standing.is_valid()) for (const auto &c : standing->list) if (!c->curb) add(*c->b);
 	for (int64_t i = 0; i < others.size(); i++) { const Ref<CarBody> c = others[i]; if (c.is_valid()) add(*c->b); }

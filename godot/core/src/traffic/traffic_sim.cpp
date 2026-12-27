@@ -144,6 +144,8 @@ void TrafficSim::tick() {
 			rail->step(DT, road);
 		}
 		ext_all = external;
+		alarms.clear();
+		for (const Obstacle &b : external) if (b.siren > 0) alarms.push_back(b);
 		if (rail) ext_all.insert(ext_all.end(), rail->obstacles.begin(), rail->obstacles.end());
 		spawn_vehicles();
 		if (o.jams && (jam_acc += DT) >= 1) { jam_acc = 0; update_jams(); }
@@ -827,6 +829,40 @@ bool TrafficSim::cw_blocked(const Vehicle *v, const LaneCrosswalk &c, double d, 
 	return false;
 }
 
+// A siren is coming: to the side and stop, or slow down if it comes from ahead, and not into the
+// junction it wants to cross. Returns the speed that is left (INF: nothing to do with us).
+double TrafficSim::give_way(Vehicle *v, double &stop) {
+	constexpr double PATIENCE = 9;              // s; then they drive on, whoever is behind them
+	double most = INF;
+	bool aside = false;
+	const Path &X = P[v->link];
+	for (const Obstacle &a : alarms) {
+		if (std::fabs(a.x - v->x) > 75 || std::fabs(a.y - v->y) > 75 || std::fabs(a.h - v->h) > 4) continue;
+		const double ux = std::cos(a.yaw), uy = std::sin(a.yaw), dx = v->x - a.x, dy = v->y - a.y;
+		const double along = dx * ux + dy * uy, off = dy * ux - dx * uy, same = std::cos(v->yaw - a.yaw);
+		if (along < -v->L / 2 - 3 || along > std::min(70.0, 22 + a.siren * 3)) continue;
+		if (std::fabs(same) > 0.6) {
+			if (std::fabs(off) > 8) continue;
+			aside = true;
+			most = std::min(most, same < 0 ? 5.0 : along < 12 + a.siren * 1.6 ? 0.0 : 4.0);
+		} else if (std::fabs(off) < 32 && off * std::sin(v->yaw - a.yaw) < 0 && X.kind == Path::Lane && X.has_junction()) {
+			const double d = X.stop_s - v->s;
+			if (d > v->v * v->v / 7 - 0.5 && v->gave < PATIENCE) { stop = std::min(stop, std::max(0.0, d)); v->gave += DT; }
+		}
+	}
+	if (!aside) { if (most == INF && alarms.empty()) v->gave = 0; return INF; }
+	if (X.kind != Path::Lane) return most == 0 ? INF : most;                   // out of the junction first
+	const double sign = T.left_hand ? -1 : 1;
+	double room = 0.45;                         // the lane further in goes the other way: a gap down the middle
+	if (X.outer) room = std::min(1.4, std::max(0.0, std::min(std::fabs(bike_lat(v, 0)), std::fabs(bike_lat(v, -std::min(v->s, v->L)))) + 0.4 - v->W / 2));
+	v->lat_to = (X.outer ? 1 : -1) * sign * room;
+	if (most > 0) return most;
+	// No room to stand aside, or at the end of the street: better to clear it.
+	if (room < 0.3 || X.len - v->s < 8 || v->gave > PATIENCE) return INF;
+	if (v->v < 0.5) v->gave += DT;
+	return std::fabs(v->lat - v->lat_to) > 0.3 ? 2.0 : 0.0;
+}
+
 void TrafficSim::decide(Vehicle *v) {
 	const VehicleType &ty = *v->ty;
 	if (v->reroute >= 0) {
@@ -927,6 +963,8 @@ void TrafficSim::decide(Vehicle *v) {
 			v->ent.erase(std::remove_if(v->ent.begin(), v->ent.end(), [&](const Vehicle::Entry &e) { return e.c == p; }), v->ent.end());
 		}
 	}
+	double calm = INF;
+	if (!alarms.empty()) calm = give_way(v, stop); else v->gave = 0;
 	v->why = gap < stop ? "leader" : why;
 	// IDM against the leader and the nearest stop point (a standing obstacle).
 	const double v0 = std::max(0.5, v_allow);
@@ -935,6 +973,7 @@ void TrafficSim::decide(Vehicle *v) {
 	double a = ty.a * free;
 	if (gap < INF) a = std::min(a, ty.a * (free - sq(s_star(ty.s0, v->v - vl) / std::max(gap, 0.05))));
 	if (stop < INF) a = std::min(a, ty.a * (free - sq(s_star(0.6, v->v) / std::max(stop + 0.6, 0.05))));
+	if (calm < INF) a = std::min(a, std::max(-3.5, (calm - v->v) / 0.6));
 	v->a = std::max(-9.0, std::min(a, ty.a));
 	v->gap_lead = gap;
 	v->brake = v->a < -0.6 || (v->v < 0.3 && stop < 6) ? 1 : 0;

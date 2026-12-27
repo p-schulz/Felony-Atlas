@@ -5,7 +5,7 @@ extends Node3D
 ## drawn. They lie under their own door, 46 m deep, so map, height and routes stay what they were.
 
 ## Which house belongs to a door; for some it depends on the sign.
-const HOUSES := { "food": "cafe", "medic": "pharmacy", "clothes": "boutique", "jewel": "jeweller", "guns": "gunshop", "house": "flat", "firm": "bar", "bank": "bank", "station": "precinct", "clinic": "clinic", "office": "office", "depot": "depot" }
+const HOUSES := { "food": "cafe", "medic": "pharmacy", "clothes": "boutique", "jewel": "jeweller", "guns": "gunshop", "house": "flat", "firm": "bar", "bar": "bar", "bank": "bank", "station": "precinct", "clinic": "clinic", "office": "office", "depot": "depot" }
 const WORDS := { "MARKET": "market", "24/7": "market", "KIOSK": "market", "FRUIT": "market", "LIQUOR": "market", "LAUNDRY": "works", "GYM": "works" }
 const REACH := 1.5
 

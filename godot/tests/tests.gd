@@ -28,7 +28,7 @@ func _ready() -> void:
 	main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	main.set_process(false)
-	for t: String in ["live"] if only == "live" else ["packages", "textures", "daylight", "weather", "drive", "small", "bench", "start", "enter", "jobs", "combat", "medics", "bumps", "corners", "reel", "sandbox", "town", "sites", "police", "search", "duty", "beat", "stream", "finds", "tank", "heli", "water", "poles", "props", "bikes", "places", "trade", "rules", "rails", "news", "money", "extras", "streets", "power", "load", "below", "indoors", "tunnels", "santa", "festive", "feasts", "gifts", "race", "feats", "plants", "fire", "fronts", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "again", "editor", "traffic", "input", "look", "choices", "signs", "works", "size", "ui", "film", "worlds", "sound", "maker", "boarding", "damage", "churches", "tracks", "outskirts", "clothes", "impact", "habits", "interface", "net", "company", "eras"]:
+	for t: String in ["live"] if only == "live" else ["packages", "textures", "daylight", "weather", "drive", "small", "bench", "start", "enter", "jobs", "combat", "medics", "bumps", "corners", "reel", "sandbox", "town", "sites", "police", "search", "duty", "beat", "stream", "finds", "tank", "heli", "water", "poles", "props", "bikes", "places", "trade", "rules", "rails", "news", "money", "extras", "streets", "power", "load", "below", "indoors", "tunnels", "santa", "festive", "feasts", "gifts", "race", "feats", "plants", "fire", "fronts", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "again", "editor", "traffic", "input", "look", "choices", "signs", "works", "size", "ui", "film", "worlds", "sound", "maker", "boarding", "damage", "churches", "tracks", "outskirts", "clothes", "impact", "habits", "horns", "drinks", "interface", "net", "company", "eras"]:
 		if only and t not in only.split(",") and t != "start": continue
 		var t0 := Time.get_ticks_msec()
 		var f := failed
@@ -3813,6 +3813,67 @@ func t_interface() -> void:
 	ok(t.close(j.job, 200) == 70 and Game.money == before + 70 and t.visible == false and t._left > 0.0, "quick, steady and unhurt", [t.hits, t.secs, t.par, Game.money - before])
 	t.update(1.0); t.wound(20.0); t.secs = 999.0; ok(t.close(j.job, 200) == 0, "or none of it")
 	j.job = {}; j.state = "idle"
+func t_horns() -> void:
+	await fresh()
+	var h := Game.habits
+	var tr_: Object = Game.traffic
+	# In front of the horn they hurry, beside it they look.
+	var ran := 0
+	var looked := 0
+	for o: PedBody in tr_.peds_near(Game.player.x, Game.player.y, 400.0):
+		if o.ride or o.state != 0 or o.is_stopped(): continue
+		var at := Vector2(o.x + o.ox, o.y + o.oy)
+		if ran < 3:
+			h.honked(at - Vector2(9, 0), o.h, 0.0, 1.8)
+			if not o.stop_for(1.0, 0, 0.0): ran += 1
+		else:
+			h.honked(at - Vector2(0, 9), o.h, 0.0, 1.8)
+			if o.is_stopped(): looked += 1
+	ok(ran == 3 and looked > 0, "out of the way, or a look", [ran, looked])
+	# A siren behind someone: they stand aside, let it pass and drive on.
+	var gave := 0
+	var on := 0
+	var tried := 0
+	for c: CarBody in tr_.vehicles_near(Game.player.x, Game.player.y, 400.0):
+		if c.type != "car" or c.v < 5.0 or not c.is_simulated() or tried >= 12: continue
+		tried += 1
+		var u := Vector2.from_angle(c.yaw)
+		var s := Game.new_car("car", c.x - u.x * 24.0, c.y - u.y * 24.0, c.h, c.yaw, 0xffffff, -9200)
+		s.siren = true; s.v = 9.0
+		var least: float = c.v
+		for i in 45:
+			tr_.set_external(null, Game.parked, [s] as Array[CarBody]); tr_.step(0.1)
+			if not c.is_simulated(): break
+			least = minf(least, c.v)
+			# It follows them wherever they go.
+			u = Vector2.from_angle(c.yaw); s.place(c.x - u.x * 14.0, c.y - u.y * 14.0, c.h, c.yaw); s.v = 9.0
+		if not c.is_simulated(): continue
+		if least < 0.5: gave += 1
+		for i in 60: tr_.set_external(null, Game.parked, [] as Array[CarBody]); tr_.step(0.1)
+		if least < 0.5 and c.is_simulated() and c.v > 1.0: on += 1
+	ok(gave >= 2 and on >= 1, "traffic gives way to a siren and drives on", [tried, gave, on])
+func t_drinks() -> void:
+	await fresh()
+	var p := Game.player
+	var b := Game.tipsy
+	Settings.values.interiors = false
+	Game.money = 100
+	var o: Array[Array] = Game.places.drinks({ "kind": "bar", "word": "PUB" })
+	ok(o.size() == 2 and Game.places.drinks({ "kind": "food", "word": "BAKERY" }).is_empty() and Game.places.drinks({ "kind": "food", "word": "FOOD" }).size() == 1 and Game.places.drinks({ "kind": "firm", "word": "GYM" }).is_empty(), "a pub has drinks, a bakery has not")
+	o[0][1].call()
+	ok(b.glasses == 1 and Game.money == 95 and b.left == Tipsy.LASTS, "a beer", [Game.money, b.left])
+	b.drink(2); b.drink(2); o[1][1].call()
+	ok(b.glasses == Tipsy.MOST and Game.money == 95, "at some point there is nothing more", [b.glasses, Game.money])
+	for i in 40: b.update(0.1)
+	var k := Intent.new()
+	k.move = Vector2(1, 0)
+	ok(b.amount > 0.9 and b.sway(k).move.is_equal_approx(k.move) == false and k.move == Vector2(1, 0), "not where one wanted to go", b.amount)
+	Game.tumble.active = true          # no falling over in here
+	for i in 1170: b.update(0.1)
+	Game.tumble.active = false
+	ok(b.amount == 0.0 and b.glasses == 0 and b.sway(k) == k, "sober after two minutes", [b.left, b.amount])
+	Settings.values.interiors = true
+	p.v = 0.0
 func t_habits() -> void:
 	await fresh()
 	var p := Game.player
