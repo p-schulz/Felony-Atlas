@@ -200,7 +200,7 @@ func _replay(file: String) -> void:
 	var off: Array[String] = []
 	for r: Dictionary in d.runs:
 		var p := PlayerBody.new(map, r.x, r.y, r.yaw)
-		p.wet = r.wet
+		p.wet = r.wet; p.rolls = false
 		if r.type:
 			var c := CarBody.new()
 			c.type = r.type; c.id = -5
@@ -521,8 +521,9 @@ func t_sites() -> void:
 	for q: Vector2 in [Vector2(221, -80), Vector2(218.5, -86.5), Vector2(210, -88), Vector2(160, -88), Vector2(150, -80), Vector2(156, -77)]:
 		run(20.0, go, func() -> bool:
 			var to := q - pt(p)
-			go.up = p.forward_speed() < 6.0; go.down = p.forward_speed() > 7.5
 			go.steer = clampf(wrapf(to.angle() - p.yaw, -PI, PI) * 2.5, -1.0, 1.0)
+			var v := 3.0 if absf(go.steer) == 1.0 else 6.0      # slower where it is tight, or it circles the mark for good
+			go.up = p.forward_speed() < v; go.down = p.forward_speed() > v + 1.5
 			return to.length() < 3.0)
 		top = maxf(top, p.h)
 	ok(top > 8.0 and p.h > 8.0 and pt(p).distance_to(Vector2(156, -77)) < 4.0, "onto the top deck", [pt(p), p.h])
@@ -1103,6 +1104,19 @@ func t_corners() -> void:
 	ok(out[0] < 0.12 and out[1] > 0.2 and out[2] > out[1] + 0.15 and out[2] < 1.1, "the brakes bring the rear round, not in town", out)
 	ok(curve.call(32.0, "gas", 1.6)[1] < 0.1 and curve.call(32.0, "straight", 1.6)[1] < 0.01, "not without them, and not straight ahead")
 	ok(curve.call(32.0, "catch", 1.6)[0] < curve.call(32.0, "brake", 1.6)[0] * 0.65 and absf(p.swing) < 1.0, "the wheel catches it")
+	# Slowly round a corner: the rear axle goes where it points, the nose sweeps outside of it.
+	for type: String in ["car", "van", "motorcycle"]:
+		for back: bool in [false, true]:
+			if p.car: p.exit(true)
+			p.stand(at.x, at.y, 0.0, 0.0); p.enter(Game.new_car(type, at.x, at.y, p.h, 0.0, 0xffffff, -79))
+			var k := Intent.new(); k.left = true; k.up = not back; k.down = back
+			var slip := 0.0; var gone := 0.0
+			for i in 50:
+				var arm := p.pivot(); var was := Vector2(p.x, p.y) - Vector2.from_angle(p.yaw) * arm
+				p._drive(0.02, k, [] as Array[CarBody])
+				var step := Vector2(p.x, p.y) - Vector2.from_angle(p.yaw) * arm - was
+				slip += absf(step.dot(Vector2.from_angle(p.yaw).orthogonal())); gone += step.length()
+			ok(p.pivot() > 0.4 * Game.size and gone > 0.4 and slip < gone * 0.03 and absf(p.yaw) > 0.05, "round the rear axle", [type, back, slip, gone, p.yaw])
 func t_bikes() -> void:
 	await fresh()
 	Game.classic.set_enabled(true)
@@ -1730,10 +1744,12 @@ func t_power() -> void:
 	t_marks()
 	ok(Game.story.start(Game.endless.make("clear"), true), "one of them")
 	var lvl := Game.endless.level
+	var counted := Game.story.count
 	while Game.jobs.state == "active" and Game.jobs.job.steps.size() > 1: Game.jobs.job.steps.pop_back()
 	for u in Game.story._foes: k.others.erase(u)
 	Game.story.update(0.1)
 	ok(Game.jobs.state == "idle" and Game.endless.level == lvl + 1 and not Game.story.done.has("endless"), "done, and harder next time")
+	ok(Game.story.count == counted + 1, "a contract counts as a mission", [counted, Game.story.count])
 	# The bank.
 	var banks := Game.places.list.filter(func(o: Dictionary) -> bool: return o.kind == "bank")
 	ok(banks.size() > 0, "a bank")
@@ -2986,7 +3002,11 @@ func t_signs() -> void:
 	var body: ShaderMaterial = main.view._body
 	Settings.values.outline = true; main._setting_changed("outline"); await run(0.3)
 	ok(body.next_pass != null and main.world._nodes.values().any(func(l: Array) -> bool: return l.any(func(o: MeshInstance3D) -> bool: return o.material_overlay != null)), "outlines on")
+	var inked := func() -> bool: main.menu._go("graphics"); return main.menu._rows.any(func(q: Dictionary) -> bool: return q.label == "THICKNESS OF OUTLINES")
+	ok(inked.call(), "how thick can be set")
+	Settings.put("ink", 150); main.menu._go("graphics"); ok(main.menu._rows.any(func(q: Dictionary) -> bool: return q.get("value", "") == "150 %" and q.has("gauge")), "and is shown"); Settings.put("ink", 100)
 	Settings.values.outline = false; main._setting_changed("outline")
+	ok(not inked.call(), "without lines there is nothing to set")
 	ok(body.next_pass == null and main.world._nodes.values().all(func(l: Array) -> bool: return l.all(func(o: MeshInstance3D) -> bool: return o.material_overlay == null)), "outlines off")
 func t_size() -> void:
 	await fresh()
@@ -3243,6 +3263,7 @@ func t_worlds() -> void:
 	for i in range(0, 400, 20): fell += Game.map.knock_near(i - 200.0, 0.0, 40.0, 5.0)
 	run(0.2)
 	Game.money = 4321; Game.weapons.give("smg", 77); Game.classic.health = 55.0; Game.story.done["x"] = true; Game.story.earn("ring", 3); Game.jobs.done = 4
+	Game.story.done["lesson_wheels"] = true; Game.story.count = 3
 	Game.world.set_hour(23.99); run(1.0)
 	ok(fell > 0 and Game.save.poles.size() >= fell and Game.world.day == 2, "posts and days", [fell, Game.save.poles.size(), Game.world.day])
 	fell = Game.save.poles.size()
@@ -3259,6 +3280,13 @@ func t_worlds() -> void:
 	ok(p.mode == PlayerBody.CAR and pt(p).distance_to(at) < 0.5 and p.car.color == mine.color, "in the same car at the same place", [pt(p), at])
 	ok(Game.parked.size() == n and Game.parked.near(wreck.x, wreck.y, 0.5).any(func(c: CarBody) -> bool: return c.wreck), "the wreck is still there", [Game.parked.size(), n])
 	ok(Game.map.knock_near(0.0, 0.0, 40.0, 0.0) == 0 and Game.save.poles.size() == fell and Game.fx.fallen_count() == 0, "the posts are still gone")
+	var says := func(label: String) -> String: return m._status_rows().filter(func(q: Dictionary) -> bool: return q.label == label)[0].value
+	ok(SaveGame.list()[0].missions == 3 and says.call("MISSIONS DONE") == "3" and says.call("ODD JOBS") == "1", "missions are counted, odd jobs apart", [SaveGame.list()[0].missions, says.call("MISSIONS DONE"), says.call("ODD JOBS")])
+	# A world from before there was a counter: a lesson, two contracts.
+	var old := SaveGame.read(id); old[1].jobs.erase("missions"); old[1].endless = 2; old[1].story.done = ["lesson_wheels", "x"]
+	Game.story.count = 0; Game.save.restore({ "story": old[1].story }); ok(Game.story.count == 1, "the story of an old world counts", Game.story.count)
+	Game.endless.level = 2; Game.story.recount(); ok(Game.story.count == 3, "and its contracts", Game.story.count)
+	Game.endless.level = 0; Game.story.count = 3
 	ok(Game.money == 4321 and Game.weapons.ammo.smg == 77 and Game.classic.health > 54.0 and Game.story.done.has("x") and Game.story.rep.ring == 3 and Game.jobs.done == 4 and Game.world.day == 2 and absf(Game.now - now) < 0.1, "money, weapons, health, story, days")
 	run(1.0)
 	# A copy goes its own way; a broken file falls back to the one before.

@@ -656,6 +656,8 @@ func set_shadows(on: bool) -> void:
 func set_outline(on: bool) -> void:
 	Materials.set_outline(on)
 	for i: int in _nodes: _line_tile(i)
+## Their thickness: 1 is the usual one.
+func set_ink(k: float) -> void: RenderingServer.global_shader_parameter_set("lx_ink", k)
 func _line_tile(i: int) -> void:
 	var on := Materials.outline and _far_to(i, Vector2(focus.x, -focus.z)) < 140.0
 	var near := _far_to(i, Vector2(focus.x, -focus.z)) < Settings.object_reach()

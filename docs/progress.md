@@ -440,6 +440,7 @@ The plan with the reasons is in [mechanics-plan.md](mechanics-plan.md); all of i
   below it.
 - **Outlines** (Options > Graphics, on by default): the object once more, slightly larger, black and inside out. Vehicles, people, animals, street furniture.
   Not houses, roads or trees (`outline*.gdshader`). Costs about one more pass for what it draws.
+  Thickness: setting `ink` in percent, shader global `lx_ink`; it scales the width on the screen and the 16 cm limit in the world alike.
 - Generator options `curbstones` and `adverts` (on in the game, off in the comparison with the web edition; `bake-map.mjs --curbs 0 --adverts 0`).
   **Maps from before get kerbstones, edging and posters only when they are generated again.** Everything else works at once.
 
@@ -1016,6 +1017,17 @@ Options > Game. `day_minutes`: how long a day takes in minutes (24: a second is 
 - The number of the day keeps counting by itself; it goes up at midnight and by sleeping. A new date does not begin a festival while playing, only at the next start.
 - Films and the benchmark have their own clock.
 
+## Counting missions
+
+`Story.count` goes up with every "Mission complete": story, lessons, contracts, own missions. The menu used to show `told()`, the 19 of the main story alone, so it stayed at 0 for whoever began with Rosa's lessons. `told()` is still what the achievement asks.
+`Game.jobs.done` holds everything that was paid; what is left without the missions is shown as odd jobs. Older worlds are recounted when they are loaded (`recount`): story and lessons by name, contracts by `Endless.level`. Own missions played before are lost to it.
+
+## What a car turns round
+
+`x`, `y` of a vehicle is its middle, and the middle used to follow the curve: the tail swung out like a forklift's. Now the speed in `PlayerBody._drive` is that of the rear axle.
+It rolls where it points, and the nose swings round it (`pivot()`: how far behind the middle, `rear` in `SPECS` where it is not half the wheelbase). Tanks and boats still turn round the middle, and so does a car in the air.
+The camera holds on to the same axle, or it would look like the old way all the same. Police and other scripted drivers use the same code. Traffic in C++ has always had a front and a rear point. `rolls = false` is for the comparison with the web edition.
+
 ## Controllers in menus
 
 Godot 4.8 has no controller button for `ui_accept` and `ui_cancel`, so menus ask `Keys.yes()` and `Keys.no()` (A and B, or swapped by the setting `swap_ab`).
@@ -1056,7 +1068,7 @@ Everything so far ran in a container without a graphics card. In this order:
 - Ragdolls do not collide with other bodies, and only hands with their own trunk. Nobody gets up again: who falls stays down (the player excepted).
 - No selection of a rectangle on a map; places are squares around a point.
 - Engines, voices and music are synthesised; no one with ears has judged the mix yet. Real recordings can replace any file (`docs/building.md`).
-- The macOS library in `godot/bin/` comes from CI (artifact `core-macos`): replace it when the C++ has changed.
+- The macOS library in `godot/bin/` is built on a Mac and committed with the Mac release; CI has nothing for macOS any more (`docs/build-and-release.md`).
 
 ## For the next session
 

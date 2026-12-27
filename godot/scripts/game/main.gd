@@ -44,6 +44,7 @@ const SAVE_EVERY := 30.0           # seconds
 var _save_in := SAVE_EVERY
 var frame_ms := 0.0                # script time of the last frame, for measurements
 var _look := Vector2.ZERO
+var _arm := 0.0                    # how far behind the middle of the car the camera holds on to it
 var _aim := Vector2.INF
 var _aim_firing := false
 var _mouse := false                # the mouse was used last
@@ -375,7 +376,7 @@ func start(options := {}) -> void:
 	world.doy = Seasons.LIST[feast].doy if feast else Daylight.today()
 	world.set_shadows(s.get_value("shadows"))
 	world.set_lights(s.get_value("lighting"))
-	world.set_outline(s.get_value("outline"))
+	world.set_outline(s.get_value("outline")); world.set_ink(s.get_value("ink") / 100.0)
 	world.weather = Weather.new()
 	world.weather.rng.seed = options.get("seed", randi())
 	world.weather.set_preset("cycle" if feast == "xmas" else s.get_value("weather"))
@@ -707,6 +708,7 @@ func _setting_changed(key: String) -> void:
 		"style": world.grit = v == "gritty"; world.apply_lighting(); _apply_screen()
 		"minimap": hud._layout()
 		"outline": world.set_outline(v); Game.fx.loose.set_outline(v)
+		"ink": world.set_ink(v / 100.0)
 		"brightness", "contrast", "saturation": _apply_screen()
 		"view": world.reach = 0.0; world._key = ""; world.apply_lighting(); world.set_ranges()
 		"objects", "detail": world.set_ranges()
@@ -1241,8 +1243,11 @@ func follow_player(dt: float) -> void:
 	_look += (ahead - _look) * minf(1.0, dt * 2.0)
 	if Game.indoors.on(): cam_h = minf(cam_h, 24.0 * maxf(0.75, Game.size))
 	elif Game.below.on(): cam_h = minf(cam_h, 30.0)          # not up through the city
-	var x := p.x + _look.x
-	var y := p.y + _look.y
+	# On what the car turns round, or it would seem to turn round the middle all the same.
+	_arm += (p.pivot() - _arm) * minf(1.0, dt * 3.0)
+	var hold := Vector2(p.x, p.y) - Vector2.from_angle(p.yaw) * _arm
+	var x := hold.x + _look.x
+	var y := hold.y + _look.y
 	var at := World.to_godot(x, y, p.h)
 	_turn_camera(dt)
 	if tilt:
@@ -1253,7 +1258,7 @@ func follow_player(dt: float) -> void:
 		var far := cam_h * 0.987
 		if flat > 0.0: far = _clear_way(a, far * lerpf(1.0, 0.45, flat))
 		_reach = far if flat == 0.0 else _reach + (far - _reach) * minf(1.0, dt * (12.0 if far < _reach else 1.5))
-		var here := World.to_godot(p.x, p.y, p.h + 1.2 * Game.size)
+		var here := World.to_godot(hold.x, hold.y, p.h + 1.2 * Game.size)
 		at = at.lerp(here, flat * 0.7)
 		camera.look_at_from_position(at.lerp(here, flat) + Vector3(back.x, sin(a), -back.y) * _reach, at, Vector3.UP)
 	else: camera.look_at_from_position(at + Vector3(0, cam_h, 0.01), at, Vector3.FORWARD)

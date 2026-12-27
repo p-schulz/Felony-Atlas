@@ -147,7 +147,7 @@ cd godot/core && g++ -std=c++17 -O2 -ffp-contract=off -Isrc -o /tmp/sim_runner t
 ## Exports and releases
 
 Presets are in `godot/export_presets.cfg`, output goes to `build/<platform>/`.
-`.github/workflows/build.yml` builds, tests and exports everything on each push. A tag `v*` makes a GitHub
+`.github/workflows/build.yml` builds, tests and exports everything but macOS on each push. A tag `v*` makes a GitHub
 release of all of them.
 
 **A release** for Android, Linux and Windows: raise the number in `VERSION` and merge that to `main`. Once the tests have passed there, the build makes the tags

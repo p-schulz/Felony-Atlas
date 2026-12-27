@@ -82,26 +82,23 @@ Afterwards open `godot/project.godot` and press F5.
 
 ### Put them into the repository
 
-The Mac libraries in the repository are not built by GitHub. After a C++ change they stay old until someone with a Mac
+GitHub builds nothing for the Mac. After a C++ change the Mac libraries in the repository stay old until someone with a Mac
 commits new ones. That matters to people who open the project in the editor; exports from section 3 build their own.
-
-```bash
-git switch -c mac-libs
-```
+The best moment is the Mac release (section 6), on an up-to-date `main`, after `python3 tools/build.py libs`:
 
 ```bash
 git add godot/bin/libosmcore.macos.*
 ```
 
 ```bash
-git commit -m "macOS libraries"
+git commit -m "macOS libraries [skip ci]"
 ```
 
 ```bash
-git push -u origin mac-libs
+git push origin main
 ```
 
-Then merge it with a pull request. The number in `VERSION` stays, so this releases nothing.
+`[skip ci]` keeps GitHub from starting a run, which would also cancel one that is still releasing.
 
 ## 3. The game
 
@@ -268,8 +265,8 @@ GitHub put the number from `VERSION` in.
 
 For 0.17.0 this took 16 minutes from the merge to the last release.
 
-**macos** runs beside it: libraries, tests, export. It releases nothing on its own and stops nothing. If it fails, the run is
-marked red although the other three releases are out. Its app is under the run's artifacts as `game-macos`.
+**The Mac is not part of it.** Nothing on GitHub compiles or tests for macOS, so a C++ change that only Xcode dislikes shows up on
+your Mac and not in the pull request.
 
 ### Making a release
 
@@ -286,6 +283,14 @@ git switch main
 git pull
 ```
 
+If the C++ has changed, build the libraries and push them first (section 2, "Put them into the repository"), so that the tag contains them:
+
+```bash
+python3 tools/build.py libs
+```
+
+Then the release:
+
 ```bash
 python3 tools/build.py release --publish
 ```
@@ -300,7 +305,6 @@ uncommitted changes outside `godot/bin/`. It does not need the run on GitHub, an
 | Merged, but no release | The number in `VERSION` has its tags already, or a job before `release-…` failed. Look under Actions |
 | A job failed | Nothing is released for what depends on it. Re-run the failed jobs, or merge a fix. The next run on `main` releases what is still missing |
 | Another push to `main` during the run | The older run is cancelled. The new one starts from the beginning and releases what is missing: a delay, not a loss |
-| Only `macos` is red | The other releases are out. The Mac one comes from your computer anyway |
 | A release was deleted but its tag was not | The number counts as released. Delete the tag as well |
 | `… exists already` with `--publish` | The tag is there. Raise the number |
 
