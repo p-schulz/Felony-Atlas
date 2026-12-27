@@ -91,8 +91,8 @@ What it costs:
 | Clock, weather | every 5 s and on change | reliable |
 | Chat, squad, mission | when it happens | reliable, in order |
 
-Bandwidth, *est.*: about 90 vehicles and 700 people are around a player in the centre of Stuttgart. At 10 bytes each and the rates above: **25 to 40 KB/s per guest**, so
-7 guests need about 2 Mbit/s upload at the host. Most home connections have that. If it is too much: people who walk straight on are only sent when they turn, which should save about half.
+Counted at the starting place in Stuttgart, 250 m around the player: 111 vehicles and 550 people at noon, 169 and 554 in the evening rush, some 65 of them within 60 m.
+Bandwidth from that, *est.*, at 10 bytes each and the rates above: **20 to 40 KB/s per guest**, so 7 guests need about 2 Mbit/s upload at the host. Most home connections have that. If it is too much: people who walk straight on are only sent when they turn, which should save about half.
 
 Smoothing: others are drawn 100 to 150 ms in the past, between two known places. At 50 km/h that is 2 m. One notices it when ramming, hardly otherwise.
 
