@@ -7,6 +7,8 @@ Prebuilt libraries for Linux, Windows and macOS are in `godot/bin/`. With Godot 
 python3 tools/build.py status
 ```
 
+A guide for the Mac, with cross compiling and how releases happen: [build-and-release.md](build-and-release.md).
+
 ## On your own computer
 
 `tools/build.py` does everything without GitHub, on a Mac, Linux or Windows. It needs Python 3.9 or newer and git, and

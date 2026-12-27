@@ -32,11 +32,22 @@ public:
 	// Smoothed waypoints (excluding the start); empty when there is no way.
 	std::vector<NavPoint> path(double ax, double ay, double bx, double by, int max_nodes = 30000);
 
+	// The same for a car: keeps its width from walls and posts, and knows beforehand what hangs together.
+	// Where a car cannot get, the way leads to the nearest place it can. Empty only if it stands walled in.
+	std::vector<NavPoint> car_path(double ax, double ay, double bx, double by);
+	bool car_clear(double ax, double ay, double bx, double by, int max_cost = 255);        // room for a car all along the line
+	bool car_joined(double ax, double ay, double bx, double by);
+
 private:
 	std::vector<float> g;
 	std::vector<int> from;
 	std::vector<uint32_t> seen;
 	uint32_t stamp = 0;
+	std::vector<uint8_t> wide;             // cost for cars: 0 no room, dearer beside something
+	std::vector<int> part;                 // which connected area a cell belongs to, -1 none
+	int big = -1;                          // the largest of them
+	void widen();
+	int car_snap(double x, double y, int r, int in) const;
 };
 
 } // namespace osmcore

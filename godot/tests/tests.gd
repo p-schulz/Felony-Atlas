@@ -593,6 +593,15 @@ func t_police() -> void:
 	var hold := func() -> bool: k.seen = 0.0; k.health = 100.0; return k.stats.arrests > 0
 	var got := run(70.0, none, hold)
 	ok(k.stats.units >= 1, "police come", k.stats)
+	# Their way is one for cars, there always is one, and it ends as near as a car gets.
+	var ls := Game.jobs.lanes()
+	var lost := 0; var thin := 0
+	for i in 60:
+		var a: Dictionary = ls[i * 37 % ls.size()]; var b: Dictionary = ls[(i * 53 + 11) % ls.size()]
+		var way := Game.map.car_path(a.x, a.y, b.x, b.y)
+		if way.is_empty() or way[-1].distance_to(Vector2(b.x, b.y)) > 12.0: lost += 1
+		for j in way.size() - 1: if way[j].distance_to(way[j + 1]) > 4.0 and not Game.map.car_clear(way[j].x, way[j].y, way[j + 1].x, way[j + 1].y): thin += 1
+	ok(lost == 0 and thin == 0, "police cars find a way with room for them", [lost, thin])
 	ok(got and Game.money == 900, "an officer arrests someone standing still", [k.stats, Game.money, k.police.size()])
 	run(4.0)
 	ok(k.heat == 0.0 and k.police.is_empty() and not k.frozen(), "heat is gone after the arrest", k.heat)
@@ -1367,7 +1376,8 @@ func t_tunnels() -> void:
 		k.seen = 0.0; k.heat = 2.5; k.health = 100.0
 		if k.down: return true
 		return k.police.any(func(u: Classic.Unit) -> bool: return m.covered(u.car.x, u.car.y, u.car.h))
-	ok(run(60.0, null, came), "the police follow into the tunnel", k.police.map(func(u: Classic.Unit) -> Array: return [roundi(u.car.x), roundi(u.car.y), u.car.h]))
+	# (23 to 72 s in 24 runs, as the traffic lets them.)
+	ok(run(180.0, null, came), "the police follow into the tunnel", k.police.map(func(u: Classic.Unit) -> Array: return [roundi(u.car.x), roundi(u.car.y), u.car.h]))
 	var o := Game.jobs.lanes()[0]
 	p.stand(o.x, o.y, o.h, 0.0); run(1.0)
 	ok(not Game.tunnels.on and not main.world.under, "and out again")
