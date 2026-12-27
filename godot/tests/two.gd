@@ -148,6 +148,7 @@ func _host_more() -> void:
 	var at: Dictionary = s.together.view.spots[0]
 	p.stand(at.x, at.y, at.h, 0.0)
 	await until("the share", func() -> bool: return Game.money >= had + 900)
+	await until("the host's world keeps what the guest has", func() -> bool: return not Game.save.guests.is_empty() and Game.save.guests.values()[0].get("money", 0) >= 900)
 	s.say("done")
 func _guest_more() -> void:
 	var s := Game.session

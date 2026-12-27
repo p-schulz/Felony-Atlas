@@ -134,7 +134,7 @@ it. The streets, houses, trams and trees are the real ones. It starts in Stuttga
 | **Street life** | Traffic with rules, pedestrians with habits, paramedics, a fire brigade, dogs you cannot hurt and a daily newspaper. |
 | **Festivals** | Eight, from New Year's Eve to Christmas, by the calendar or by menu. One comes with a flying sleigh. |
 | **Extras** | 57 achievements with 57 cheats, hidden packages, stunts, street races, photo mode, five radio stations. |
-| **Multiplayer** | Up to eight friends in one city, through Steam. [In testing](#multiplayer-test-phase). |
+| **Multiplayer** | Up to eight friends in one city, through Steam. Squads, and four jobs for people who can count to three together. [In testing](#multiplayer-test-phase). |
 | **Settings** | Keyboard, mouse, gamepad, touch, every key changeable. Bigger text, no flashing, graphics from toaster to space heater. English and German. |
 
 [The long list](docs/features.md) has every item and more jokes than necessary.
@@ -222,15 +222,19 @@ Or accept the invitation in Steam, but **only after opening that page**. Until t
 Valve's test number. That is why your friends list claims that you are playing Spacewar, and why an invitation accepted too early starts Spacewar.
 
 **In the city:** Enter writes to everybody, `/w name text` to one, `/mute name` spares you one, `/help` lists the rest. The host can
-also `/kick name`. The menu does not stop the game. When the host leaves, it is over for everybody.
+also `/kick name`. The menu does not stop the game. When the host leaves, it is over for everybody. Guests find their money and weapons
+again when they come back to the same world.
 
-| Works | Does not yet |
+**A squad** is up to four people who trust each other, or say so. `MULTIPLAYER`, a name, `INVITE INTO MY SQUAD`. Then you share the police,
+get into each other's cars with E, shoot out of the passenger window, and pick each other up: stand next to whoever is on the ground, they have 20 seconds.
+Whoever leads also finds `JOBS TOGETHER` there: a bank, four switches, three vans, and an armoured car that does not stop when asked.
+
+| Works | Does not |
 |---|---|
-| Seeing each other, on foot and in vehicles | Traffic and pedestrians for guests: their streets are empty |
-| Ramming each other | Shooting each other |
-| Stealing a car so that it is gone for everybody | Broken things: they are only broken for you |
-| The same clock, weather and festival | Seeing the others indoors, underground or in trains |
-| Chat | Missions together, squads. [Planned](docs/multiplayer-plan.md) |
+| One city: the same bus, and only one of you can steal it | Seeing each other indoors, underground or in trains |
+| Shots, explosions, fires, broken lamps, for everybody | Hurting each other, unless the host sets `EACH OTHER` to `OPEN` |
+| Seeing the others' police. Also being run over by them | The story together: everybody has their own |
+| Coming back within two minutes after the line broke | Sending a city: everybody needs the same file |
 
 **If it does not work**
 
@@ -240,6 +244,7 @@ also `/kick name`. The menu does not stop the game. When the host leaves, it is 
 | STEAM IS NOT RUNNING | Start it, log in, `TRY AGAIN`. |
 | THEIR GAME IS ANOTHER VERSION THAN YOURS | `git pull` and build again, both of you. |
 | YOU DO NOT HAVE THIS CITY | The host takes Stuttgart. |
+| THE LIBRARIES OF THIS COPY ARE TOO OLD FOR THAT | `python3 tools/build.py libs`, then `app` again. On a Mac this is normal after an update. |
 | Nothing. Your friend is not in the list | Are you friends on Steam? Has the city finished loading there? Is it set to invited only? |
 
 **Tell us** what happened in an [issue](https://github.com/p-schulz/Felony-Atlas/issues): who was host, how many you were, which systems, the number of MS
@@ -256,7 +261,7 @@ No. It's from above, it has buses that stop at bus stops, and the lawyers would 
 If it's on OpenStreetMap, yes. If it isn't, you can add it there. That helps everyone, not just people with a rocket launcher.
 
 **Multiplayer?**
-Half a yes. [Here is how](#multiplayer-test-phase).
+Yes, but it comes without Steam in the box. [Here is how](#multiplayer-test-phase).
 
 **My city looks wrong.**
 Could be the map, could be the game. [Open an issue](https://github.com/p-schulz/Felony-Atlas/issues), name the place, and

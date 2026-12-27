@@ -1,6 +1,6 @@
 # Plan: multiplayer
 
-Status: **stages 0 and 1 are built**, the rest is a plan. Numbers marked *est.* are calculated, not measured.
+Status: **stages 0 to 4 are built, stage 5 in a smaller form**, stage 6 is open. What was built differently or left out is at the end of section 9. Numbers marked *est.* are calculated, not measured.
 
 One player opens a session: a city, a seed, a festival, some rules. Others join through Steam.
 Everybody plays in the same town. Whoever wants to forms a squad, and squads do jobs that one person cannot.
@@ -272,24 +272,27 @@ Each one runs on its own, playing alone stays as it is, and each ends with somet
 |---|---|---|---|---|
 | **0** | **Foundation** | **Built.** `Wire` with Steam: lobby, invitations, relay. `packets`, `session`, greeting, version check. Two games on one machine from the tests, over a stand-in for Steam, with delay and loss made artificially. | S | two instances know each other's names, at 150 ms and 5 % loss too |
 | **1** | **Seeing each other** | **Built.** Guests load city and seed; others on foot and in vehicles, smooth, with name and collision. **Chat**, list of players. Traffic only at the host's. | M | walking and driving through one city together, and talking |
-| **2** | **One city** | C++: several circles, snapshots, copy. Getting into vehicles, parked cars, trams. Clock, weather, signals. | **L** | both see the same bus, and only one of them can steal it |
-| **3** | **Consequences** | Shots, hits, explosions, fire, ragdolls, police per player, ledger, joining late, reconnecting, saving guests. Hardened map reader. | **L** | a chase with a spectator who arrives in the middle of it |
-| **4** | **Squads** | Invitations, shared heat, passengers, helping up, markers, rules between squads. | M | four in one car, one of them driving |
-| **5** | **Group missions** | New fields, roles, READY, bags. The bank first, then two more, then the editor. | L | the bank with two, three and four players |
+| **2** | **One city** | **Built.** C++: several circles, snapshots, copy. Getting into vehicles, parked cars, trams. Clock, weather, signals. | **L** | both see the same bus, and only one of them can steal it |
+| **3** | **Consequences** | **Built**, except for fetching maps. Shots, hits, explosions, fire, ragdolls, police per player, ledger, joining late, reconnecting, saving guests. Hardened map reader. | **L** | a chase with a spectator who arrives in the middle of it |
+| **4** | **Squads** | **Built.** Invitations, shared heat, passengers, helping up, markers, rules between squads. | M | four in one car, one of them driving |
+| **5** | **Group missions** | **Four jobs built**, no roles, no editor. New fields, roles, READY, bags. The bank first, then two more, then the editor. | L | the bank with two, three and four players |
 | **6** | **Ready to sell** | Own App ID, the build through Steam, what the friends list shows, handling of bad connections, a round of play tests. | M | strangers' computers, one evening, no list of excuses |
 
 Order: 0 to 3 are fixed. **Stage 2 is the one that decides.** If the snapshots do not hold what the calculation says, it shows there, before missions and squads are built on it.
 
 A first version worth releasing: **0 to 4**. The bank follows as the reason to come back.
 
-### What stage 1 does not do yet
+### Built differently, or not at all
 
-- Guests see an empty city: the host's traffic and people come with stage 2. The bigger the city, the sadder this is.
-- Shots, fists and explosions hurt nobody but passers-by at the host's. Weapons are not seen in the hands of others, and neither are the police after them.
-- What breaks, breaks on one's own machine only. Vehicles taken and left are the exception: those everybody knows, latecomers too.
+- **The police of a squad** stay with whoever they are after. Everybody in the squad has the highest heat, and the number of cars is divided among them. One machine owning all of them would have meant rewriting the chase.
+- **No ledger file.** What broke is in the host's save anyway; a newcomer gets that list.
+- **The bank** has no fixed roles. Who stands at the vault fills bags, up to three do so at once. Who stands near the door keeps the police calm. Bags are a sum, not things one can drop.
+- **Four jobs**: the bank, Four Corners, Moving House, the Armoured One. The others in section 7 and the editor's part are still ideas. Two rules from section 6 too: "rivals", and a new leader taking over a mission.
+- **Ready sentences** are in the menu, not on a wheel.
+- **No map transfer.** Both need the same file. So the hardened map reader has not become necessary either.
 - Indoors, underground and in trains one is not seen by the others.
-- A guest's money and weapons last as long as the session.
-- Both need the same city file. The game compares contents, not names.
+- A guest's missions, shops and houses are their own only for as long as the session lasts. Money, weapons and health are kept in the host's world.
+- **Coming back** after a lost connection takes a click (`BACK INTO THE SESSION`), within two minutes at the same place.
 
 **macOS** needs newly built libraries from stage 2 on, all players the same version. The game says so at the greeting instead of behaving strangely.
 

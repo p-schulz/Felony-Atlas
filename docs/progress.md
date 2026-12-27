@@ -1055,6 +1055,12 @@ Stages 0 and 1 of [multiplayer-plan.md](multiplayer-plan.md) are built: opening 
 
 - `scripts/net/wire.gd` is Steam, `packets.gd` every message, `session.gd` who is here and what they may do (`Game.session`, null when alone), `others.gd` the other players on this screen. `scripts/ui/chat.gd` is the chat.
 - `python3 tools/build.py steam` fetches GodotSteam 4.24 into `godot/addons/godotsteam` (not in the repository). Without it everything else works and the menu says why. App ID: `felony/steam_app` in `project.godot`, 0 for Valve's test number.
+- **One city.** The host's traffic runs in circles round every player. `OsmFeed` (C++, `net_feed.cpp`) packs what is within 250 m of a guest ten times a second, near things more often than far ones; the guest's `OsmTraffic` is a mirror that thinks nothing and shows it. `OsmGhosts` holds what belongs to another player: their police, gangs, burning people.
+- **`shared.gd`** carries what happens: taken out of the traffic, fallen, shot, burst, burnt, broken. Whoever shoots decides whether it hit, the owner takes the damage off. The host checks and passes on.
+- **`squad.gd`**: the host's list decides who is with whom. Down is not out for 20 s if a mate is within reach. **`together.gd`**: the job runs on the leader's machine, the others get step, places and time.
+- **Friendly or open** is chosen before the session. Friendly is the default: players cannot hurt each other.
+- **Old libraries** (macOS until they are built again) say so in the menu and do everything else as before.
+- Measured: a guest's picture of the traffic is 0.8 m off on average, at 60 ms delay and 5 % loss.
 - The tests `net` and `company` do without Steam. `company` starts two whole games (`tests/two.tscn`) with 60 ms delay each way and 5 % loss.
 - Parked vehicles are known by where the city put them, not by counting: a slow computer may find fewer berths for boats.
 - **Not verified:** real Steam. It takes two computers with two accounts that are friends. Both need the plugin and the same version of the game.
@@ -1081,7 +1087,7 @@ Everything so far ran in a container without a graphics card. In this order:
 
 ## Known gaps
 
-- Ragdolls do not collide with other bodies, and only hands with their own trunk. Nobody gets up again: who falls stays down (the player excepted).
+- Ragdolls do not collide with other bodies, and only hands with their own trunk.
 - No selection of a rectangle on a map; places are squares around a point.
 - Engines, voices and music are synthesised; no one with ears has judged the mix yet. Real recordings can replace any file (`docs/building.md`).
 - The macOS library in `godot/bin/` is built on a Mac and committed with the Mac release; CI has nothing for macOS any more (`docs/build-and-release.md`).

@@ -47,7 +47,7 @@ var _step := {}
 var _i := 0
 var _t := 0.0
 var _limit := INF
-var _sum := 0
+var _sum := 0.0
 var _outs := {}
 var _used := {}                    # place -> when
 var _seen_cams := false
@@ -80,7 +80,7 @@ func _answer(d: Dictionary) -> void:
 	if _yes.size() >= s.squad.mates().size(): _wait = minf(_wait, 0.5)
 func _begin() -> void:
 	if crew.size() < JOBS[id].who[0]: Bus.note.emit("Nobody wants to."); _send(OFF); id = ""; return
-	_i = -1; _sum = 0; _outs.clear(); _seen_cams = false
+	_i = -1; _sum = 0.0; _outs.clear(); _seen_cams = false
 	_by = s.slot
 	_next()
 
@@ -185,7 +185,7 @@ func _lead(dt: float) -> void:
 		"vault":
 			var hands := all.filter(func(q: Dictionary) -> bool: return near.call(q, spots[0], EACH)).size()
 			var door := all.filter(func(q: Dictionary) -> bool: return near.call(q, spots[0], DOOR)).size() - hands
-			if hands: _step.got = _step.get("got", 0.0) + dt; _sum += roundi(PER_S * dt * mini(hands, 3) * 10.0) / 10
+			if hands: _step.got = _step.get("got", 0.0) + dt; _sum += PER_S * dt * mini(hands, 3)
 			_step.count = [hands, door]
 			if not door: Game.classic.heat = minf(5.99, Game.classic.heat + dt * 0.03)
 			done = _step.get("got", 0.0) >= _step.secs
@@ -201,7 +201,7 @@ func _lead(dt: float) -> void:
 ## What is shown for a step: the text, and how far they are.
 func _text() -> String:
 	var t: String = Lang.t(_step.get("text", ""))
-	if _step.type == "vault": return "%s · %s · %s" % [t, Game.money_text(_sum), Lang.t("vault %d, door %d") % _step.get("count", [0, 0])]
+	if _step.type == "vault": return "%s · %s · %s" % [t, Game.money_text(roundi(_sum)), Lang.t("vault %d, door %d") % _step.get("count", [0, 0])]
 	if _step.has("count"): t += " · %d/%d" % _step.count
 	return t
 func _send(state: int, reward := 0) -> void:
@@ -209,12 +209,12 @@ func _send(state: int, reward := 0) -> void:
 	var l: Array[Dictionary] = []
 	for o: Dictionary in _step.get("spots", []) if state == RUN and _step.get("type", "") != "away" else []: l.append({ "x": o.x, "y": o.y, "h": o.h, "done": o.done, "text": o.text })
 	var d := { "state": state, "title": q.get("name", ""), "text": q.get("what", "") if state == OFFER else _step.get("text", ""), "i": maxi(0, _i), "n": q.get("steps", []).size(), "left": 65535 if _limit == INF else maxi(0, roundi(_limit - _t)), "reward": reward, "spots": l }
-	if _step.has("count") and state == RUN: d.text += "|%d|%d|%d" % [_step.count[0], _step.count[1], _sum if _step.type == "vault" else -1]
+	if _step.has("count") and state == RUN: d.text += "|%d|%d|%d" % [_step.count[0], _step.count[1], roundi(_sum) if _step.type == "vault" else -1]
 	for m in s.squad.mates(): if state in [OFFER, OFF] or m.slot in crew and not _outs.has(m.slot): var o := d.duplicate(); o.to = m.slot; s.shared.post(Packets.JOB, o)
 	if state == RUN and not _outs.has(s.slot): d.slot = s.slot; _show(d)
 func _won() -> void:
 	var there := crew.filter(func(n: int) -> bool: return not _outs.has(n))
-	var each: int = JOBS[id].pay + _sum / maxi(1, there.size())
+	var each: int = JOBS[id].pay + roundi(_sum / maxi(1, there.size()))
 	var out := _outs.duplicate()
 	for n: int in crew:
 		if n == s.slot: continue
@@ -277,6 +277,7 @@ func update(dt: float) -> void:
 		if _wait <= 0.0: _begin()
 		return
 	if _by < 0: return
+	if _by == s.slot and s.squad.mates().is_empty(): _finish(LOST, "The squad has broken up.", 0); return
 	if _by == s.slot: _lead(dt); return
 	# Who called it is gone, or we are no longer with them.
 	if not s.squad.with(_by): _finish(LOST, "The squad has broken up.", 0)

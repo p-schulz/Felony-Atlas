@@ -142,7 +142,8 @@ The two runners are plain C++:
 cd godot/core && g++ -std=c++17 -O2 -ffp-contract=off -Isrc -o /tmp/sim_runner tests/sim_runner.cpp src/util/*.cpp src/traffic/*.cpp src/world/*.cpp
 ```
 
-`grid_runner.cpp` builds the same way.
+`grid_runner.cpp` builds the same way. So does `feed_runner.cpp`: it sends the traffic to a copy, with losses, measures how far the
+copy is off, and feeds broken packets to the reader. Build it with `-fsanitize=address,undefined`; it takes a map's traffic data and a time in seconds.
 
 ## Exports and releases
 

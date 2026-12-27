@@ -17,6 +17,7 @@ Everything, sorted. The short version is in the [README](../README.md#the-short-
 <a href="#things-to-find">Things to find</a> ·
 <a href="#festivals">Festivals</a> ·
 <a href="#christmas">Christmas</a> ·
+<a href="#multiplayer">Multiplayer</a> ·
 <a href="#looks-sound-and-settings">Settings</a>
 </p>
 
@@ -185,6 +186,18 @@ Everything, sorted. The short version is in the [README](../README.md#the-short-
 - **A present cannon.** Endless. Gift-wrapped. It explodes.
 - **The costume comes with a job.** Work button in the sleigh. Presents go down chimneys, parcels go to doors, by cannon or by hand. What lands on target is a gift. What misses is still an explosive.
 - **Nothing hurts you or the sleigh** until Christmas is over. The police can still arrest you. They have no sense of occasion.
+
+## Multiplayer
+
+Through Steam, on Windows, Linux and macOS. [How to join](../README.md#multiplayer-test-phase).
+
+- **One city for up to eight.** The same traffic, clock, weather and festival. What is stolen is gone, what is broken is broken, for everybody.
+- **Consequences.** Shots, explosions and fires arrive at the others'. Everybody has their own police, and everybody can be run over by them.
+- **Friendly or open.** The host decides whether players can hurt each other.
+- **Squads of four.** Shared police, one car, shooting from the passenger seat, a marker from whoever leads, and 20 seconds to pick up a friend.
+- **Four jobs together:** the bank, Four Corners, Moving House, the Armoured One. The money is split, the blame is not.
+- **Chat**, with whispering, muting and ready sentences that arrive in the reader's language.
+- **Belongings are kept.** Guests who come back find their money and weapons.
 
 ## Looks, sound and settings
 

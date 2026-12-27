@@ -115,8 +115,44 @@ func t_net() -> void:
 	var parked: int = Game.parked.size()
 	Game.session._got(2, Packets.write(Packets.TOOK, { "id": 123456789 })); ok(Game.parked.size() == parked, "nor takes what is not there")
 	run(0.2)
+	# Every job from the first step to the last, with a guest who is always where they should be.
+	var s := Game.session
+	s.squad.of = { 0: 1, 1: 1 }; s.squad.leads = { 1: 0 }
+	Game.classic.set_enabled(true)
+	for which: String in Together.JOBS:
+		Game.classic.fresh(); Game.classic.police.clear(); Game.jobs._end()
+		var had := Game.money
+		s.together.offer(which)
+		s.together.hear({ "kind": Packets.DID, "slot": 1, "what": Together.YES, "n": 0 }); run(0.6)
+		ok(s.together.on(), "%s begins" % which)
+		var van := Game.new_car("van", p.x, p.y, p.h, 0.0, 0x808080, -12)
+		var log_: Array[int] = []
+		for i in 1500:
+			if not s.together.on(): break
+			var step: Dictionary = s.together._step
+			if log_.is_empty() or log_[-1] != s.together._i: log_.append(s.together._i)
+			var spots: Array = step.spots
+			var a: Dictionary = spots[i / 12 % spots.size()]
+			var other: Dictionary = spots[mini(1, spots.size() - 1)]
+			var walk: bool = step.type in ["switch", "vault"]
+			if walk and p.car: p.exit(true)
+			elif not walk and p.car == null: p.enter(van)
+			if p.car: van.x = a.x; van.y = a.y; van.h = a.h; p.vx = 0.0; p.vy = 0.0
+			p.x = a.x; p.y = a.y; p.h = a.h
+			var q := Others.myself(1, false); q.x = other.x + (12.0 if step.type == "vault" else 0.0); q.y = other.y; q.h = other.h; q.heat = 0; q.health = 1.0; q.aboard = 0
+			if not walk: q.car = [Others.vehicle(van)]
+			s.others.take(q)
+			if step.type == "switch": s.together.use(); s.together._press(1)
+			if step.type == "split": for u: Classic.Unit in s.together._units.duplicate(): Game.classic.others.erase(u)
+			if step.type == "chase" and s.together._t > 1.0: s.together._units[0].car.wreck = true
+			if step.type == "vault": step.got = maxf(step.get("got", 0.0), step.secs - 2.0)
+			Game.classic.health = 100.0; Game.classic.heat = 0.0; Game.classic.police.clear()
+			run(0.1)
+		ok(not s.together.on() and Game.money > had + Together.JOBS[which].pay * 0.8, "%s ends with money" % which, [log_, Game.money - had, s.together._step])
+		if p.car: p.exit(true)
+	s.together.stop_all()
 	# Anything that keeps to the layout, however senseless, and the game goes on.
-	Game.session.squad.of = { 0: 1, 1: 1 }; Game.session.squad.leads = { 1: 1 }
+	Game.session.squad.leads = { 1: 1 }
 	var size := Game.traffic.ped_count()
 	for i in 1500:
 		var kind := randi_range(Packets.CITY, Packets.DID)
