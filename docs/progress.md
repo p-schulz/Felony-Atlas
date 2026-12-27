@@ -989,7 +989,7 @@ the car drove straight at the player and into the house between them.
 - `Classic._drive`: slows down for the next bend, cuts a corner only with room for it, backs up before the wall and not after it, keeps
   a plan for 4 s while it still works. Gangs and other pursuers drive the same way.
 - Police cars start facing the way they have to go, and not in streets that are cut off from the player.
-- 16 chases of 40 s, before and after: slow or standing 55 % -> 25 % of the time in Stuttgart, 53 % -> 15 % in Musterstadt; about twice as many
+- 16 chases of 40 s, before and after: slow or standing 55 % -> 25 % of the time in Stuttgart, 53 % -> 18 % in Musterstadt; about twice as many
   cars get there. **The police are harder to lose now.** If it is too much: number of cars in `Classic.level()`, first distance in `_spawn_unit()`.
 - An older library (macOS, until it is built again) knows only the old way; the driving is better there too.
 
