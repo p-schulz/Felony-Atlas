@@ -1065,6 +1065,10 @@ Stages 0 and 1 of [multiplayer-plan.md](multiplayer-plan.md) are built: opening 
 - Parked vehicles are known by where the city put them, not by counting: a slow computer may find fewer berths for boats.
 - **Not verified:** real Steam. It takes two computers with two accounts that are friends. Both need the plugin and the same version of the game.
 
+## Pictures for the shop
+
+`tools/make-store-art.py` takes them (`godot/tests/art.gd`, staged like the trailer) and puts the name on; results and sizes in [store](store/README.md). By the way: the bat is round now, and ramps are boards instead of a black hole (their plain material got no light from the sky).
+
 ## Horns, sirens, drinks
 
 - **Horn** (`Habits.honked`, called by `Sound.horn`, so trams and impatient drivers count too): whoever is in the way within 26 m hurries out of it, half of the others within 18 m look, after the third time in 8 s some shake a fist.

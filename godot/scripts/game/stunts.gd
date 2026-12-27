@@ -19,7 +19,7 @@ var _over := 0.0
 var _ramp := -1
 var _top := 0.0
 var _mesh: ArrayMesh
-var _mat: StandardMaterial3D
+var _mat: ShaderMaterial
 
 func clear() -> void:
 	for q in ramps: if q.node: q.node.queue_free()
@@ -118,7 +118,7 @@ func _ramp_node(q: Dictionary) -> Node3D:
 		var L := LONG / 2
 		var W := WIDE / 2
 		var face := func(pts: Array, c: Color) -> void:
-			st.set_color(c)
+			st.set_color(c.srgb_to_linear()); st.set_smooth_group(-1)
 			for i in pts.size() - 2: for v: Vector3 in [pts[0], pts[i + 1], pts[i + 2]]: st.add_vertex(v)
 		# Planks across, a yellow arrow of stripes.
 		for i in 13:
@@ -126,14 +126,21 @@ func _ramp_node(q: Dictionary) -> Node3D:
 			var b := (i + 0.9) / 13.0
 			var c := Color("d8a21c") if i in [5, 6, 10, 11] else Color("6d5236") if i % 2 else Color("7c5f40")
 			face.call([Vector3(-L + LONG * a, HIGH * a + 0.02, -W), Vector3(-L + LONG * b, HIGH * b + 0.02, -W), Vector3(-L + LONG * b, HIGH * b + 0.02, W), Vector3(-L + LONG * a, HIGH * a + 0.02, W)], c)
-		var dark := Color("3b3f45")
-		face.call([Vector3(-L, 0, W), Vector3(L, HIGH, W), Vector3(L, 0, W)], dark)
-		face.call([Vector3(-L, 0, -W), Vector3(L, 0, -W), Vector3(L, HIGH, -W)], dark)
-		face.call([Vector3(L, 0, -W), Vector3(L, 0, W), Vector3(L, HIGH, W), Vector3(L, HIGH, -W)], Color("2c2f34"))
+		# Boarded up on the sides, with a gap between the boards.
+		face.call([Vector3(-L, 0, W - 0.03), Vector3(L, HIGH, W - 0.03), Vector3(L, 0, W - 0.03)], Color("2c2f34"))
+		face.call([Vector3(-L, 0, 0.03 - W), Vector3(L, 0, 0.03 - W), Vector3(L, HIGH, 0.03 - W)], Color("2c2f34"))
+		for i in 13:
+			var a := float(i) / 13.0
+			var b := (i + 0.93) / 13.0
+			var c := Color("a5835a") if i % 3 else Color("8d6d48")
+			for z: float in [-W, W]:
+				var l := [Vector3(-L + LONG * a, 0, z), Vector3(-L + LONG * b, 0, z), Vector3(-L + LONG * b, HIGH * b, z), Vector3(-L + LONG * a, HIGH * a, z)]
+				if z > 0.0: l.reverse()
+				face.call(l, c)
+		face.call([Vector3(L, 0, -W), Vector3(L, 0, W), Vector3(L, HIGH, W), Vector3(L, HIGH, -W)], Color("8d6d48"))
 		st.generate_normals()
 		_mesh = st.commit()
-		_mat = StandardMaterial3D.new()
-		_mat.vertex_color_use_as_albedo = true; _mat.vertex_color_is_srgb = true; _mat.roughness = 0.85; _mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		_mat = Materials.shader("part", { "rough": 0.85 })      # not a plain material: those get no light from the sky
 	var n := MeshInstance3D.new()
 	n.mesh = _mesh; n.material_override = _mat
 	n.position = World.to_godot(q.x, q.y, q.h); n.rotation.y = q.yaw

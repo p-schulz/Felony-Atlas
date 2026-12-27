@@ -25,7 +25,8 @@ const FINDS := { "bat": 3, "smg": 4, "shotgun": 3, "rifle": 2, "molotov": 3, "gr
 const EXTRAS := { "medkit": "First aid", "vest": "Body armour" }
 ## Boxes: position and size (forward, up, right), colour.
 const MODELS := {
-	"bat": [[0.32, 0, 0, 0.78, 0.055, 0.055, 0xb98a4e], [-0.1, 0, 0, 0.14, 0.04, 0.04, 0x2a1d14]],
+	# Turned on a lathe: the eighth number is how thick it is at the rear end.
+	"bat": [[0.55, 0, 0, 0.34, 0.066, 0.066, 0xb98a4e, 0.056], [0.21, 0, 0, 0.34, 0.056, 0.056, 0xb98a4e, 0.032], [-0.07, 0, 0, 0.22, 0.034, 0.034, 0x2a1d14, 0.032], [-0.19, 0, 0, 0.025, 0.05, 0.05, 0x2a1d14, 0.05]],
 	"pistol": [[0.08, 0.03, 0, 0.2, 0.045, 0.035, 0x23262b], [0, -0.04, 0, 0.05, 0.12, 0.032, 0x15171a]],
 	"smg": [[0.1, 0.03, 0, 0.32, 0.07, 0.045, 0x2b2f35], [0.05, -0.1, 0, 0.04, 0.2, 0.03, 0x15171a], [0.3, 0.03, 0, 0.1, 0.03, 0.03, 0x15171a]],
 	"shotgun": [[0.36, 0.03, 0, 0.62, 0.035, 0.04, 0x23262b], [0.3, -0.015, 0, 0.2, 0.05, 0.05, 0x7a4e2a], [-0.12, -0.02, 0, 0.3, 0.09, 0.04, 0x7a4e2a]],
@@ -92,10 +93,15 @@ func drop(id: String, x: float, y: float, h: float, n := -1, once := true) -> vo
 func model(id: String) -> Node3D:
 	var o := Node3D.new()
 	for q: Array in MODELS.get(id, []):
-		var b := BoxMesh.new()
-		b.size = Vector3(q[3], q[4], q[5])
 		var part := MeshInstance3D.new()
-		part.mesh = b; part.position = Vector3(q[0], q[1], q[2])
+		if q.size() > 7:
+			var c := CylinderMesh.new()
+			c.height = q[3]; c.top_radius = q[4] / 2.0; c.bottom_radius = q[7] / 2.0; c.radial_segments = 12; c.rings = 1
+			part.mesh = c; part.rotation.z = -PI / 2.0
+		else:
+			var b := BoxMesh.new()
+			b.size = Vector3(q[3], q[4], q[5]); part.mesh = b
+		part.position = Vector3(q[0], q[1], q[2])
 		if not _mats.has(q[6]):
 			var l := Game.hex(q[6]).srgb_to_linear()
 			_mats[q[6]] = Materials.shader("part", { "tint": Vector3(l.r, l.g, l.b), "rough": 0.5 })
