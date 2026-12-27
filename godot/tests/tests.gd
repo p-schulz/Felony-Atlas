@@ -92,6 +92,8 @@ func t_net() -> void:
 		ok(main.menu._rows.any(func(r: Dictionary) -> bool: return str(r.get("tip", "")).contains("WITHOUT STEAM")), "says that there is no Steam", main.menu._rows)
 	var steam := FakeSteam.new(1)
 	Wire.use(steam); main.wire = null
+	main.menu.party = true; main.menu._root("create"); ok(main.menu.party, "a world for others stays one while the address is looked up")
+	main.menu._root(); ok(not main.menu.party, "but not for whoever turns back")
 	main.open_session()
 	main.wire.poll(0.1); await get_tree().process_frame; await get_tree().process_frame
 	ok(Game.session != null and main.wire.lobby == 77, "a session is open")

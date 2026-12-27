@@ -196,6 +196,7 @@ func _head(label: String) -> Dictionary: return { "k": "head", "label": label }
 func _return() -> Dictionary: return _item("BACK", _go_back)
 
 func _build() -> void:
+	if _page in ["main", "party", "worlds"]: party = false        # whoever turned back wants to play alone
 	_rows.clear()
 	var r: Array[Dictionary] = []
 	match _page:
@@ -637,7 +638,7 @@ func _go_back() -> void:
 	var q: Array = _trail.pop_back()
 	_page = q[0]; _sel = q[1]; _scroll = 0.0; _note = ""
 	_build(); _follow()
-func _root(page := "main") -> void: party = false; _trail.clear(); _page = page; _sel = 0; _scroll = 0.0; _note = ""; _build()
+func _root(page := "main") -> void: _trail.clear(); _page = page; _sel = 0; _scroll = 0.0; _note = ""; _build()
 func _ask(text: String, yes: Callable) -> void: _question = { "text": tr(text), "yes": yes }; _go("ask")
 func _say(text: String, color := RED) -> void: _note = tr(text); _note_color = color
 func _beep(n: String) -> void: if Game.sound and visible: Game.sound.ui(n, -12.0)
