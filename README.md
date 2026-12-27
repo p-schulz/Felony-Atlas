@@ -213,11 +213,14 @@ python3 tools/build.py app
 
 The game is then in `build/windows`, `build/linux` or `build/macos`. For a newer version: `git pull`, then the last command again. Everybody at once, please.
 
-**2. One of you is the host.** Start Steam, start the game, `MULTIPLAYER`. Choose how many may come and whether friends can join by
+**2. Everybody switches on developer mode, once:** `OPTIONS` > `GRAPHICS` > `TOOLS` > `DEVELOPER MODE`. Without it there is no `MULTIPLAYER` in
+the menu. That is on purpose: what is not finished stays out of the way of people who just want to steal a bus.
+
+**3. One of you is the host.** Start Steam, start the game, `MULTIPLAYER`. Choose how many may come and whether friends can join by
 themselves or by invitation only, then `NEW WORLD`. Take **Stuttgart**: everybody has it. A city you built yourself only works if
 the others have the very same file. When the city runs, Escape > `MULTIPLAYER` > `INVITE`. A running world can be opened there as well.
 
-**3. The others join.** Start Steam, start the game, open `MULTIPLAYER`. The host is listed under `FRIENDS IN A SESSION`: click.
+**4. The others join.** Start Steam, start the game, open `MULTIPLAYER`. The host is listed under `FRIENDS IN A SESSION`: click.
 Or accept the invitation in Steam, but **only after opening that page**. Until the game has its own number at Steam it borrows
 Valve's test number. That is why your friends list claims that you are playing Spacewar, and why an invitation accepted too early starts Spacewar.
 
@@ -240,6 +243,7 @@ Whoever leads also finds `JOBS TOGETHER` there: a bank, four switches, three van
 
 | The game says | Do this |
 |---|---|
+| Nothing. There is no `MULTIPLAYER` in the menu | Developer mode is off, see step 2. |
 | THIS COPY CAME WITHOUT STEAM | It is a download, or step 1 lost its `steam` line. |
 | STEAM IS NOT RUNNING | Start it, log in, `TRY AGAIN`. |
 | THEIR GAME IS ANOTHER VERSION THAN YOURS | `git pull` and build again, both of you. |
@@ -261,7 +265,7 @@ No. It's from above, it has buses that stop at bus stops, and the lawyers would 
 If it's on OpenStreetMap, yes. If it isn't, you can add it there. That helps everyone, not just people with a rocket launcher.
 
 **Multiplayer?**
-Yes, but it comes without Steam in the box. [Here is how](#multiplayer-test-phase).
+In testing. It hides behind developer mode and comes without Steam in the box. [Here is how](#multiplayer-test-phase).
 
 **My city looks wrong.**
 Could be the map, could be the game. [Open an issue](https://github.com/p-schulz/Felony-Atlas/issues), name the place, and

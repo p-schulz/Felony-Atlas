@@ -435,7 +435,7 @@ func _dev_rows() -> Array[Dictionary]:
 	var v := get_viewport()
 	var at := maxi(0, VIEWS.map(func(q: Array) -> int: return q[0]).find(v.debug_draw))
 	var here := Game.running or not Benchmark.possible()
-	var r: Array[Dictionary] = [_switch("DEVELOPER MODE", "dev", "SHOWS WHAT IS NOT FINISHED. IT MAY LOOK ODD OR BREAK"), _head("MEASURING"),
+	var r: Array[Dictionary] = [_switch("DEVELOPER MODE", "dev", "SHOWS WHAT IS NOT FINISHED: MULTIPLAYER, OTHER ERAS. MAY LOOK ODD OR BREAK"), _head("MEASURING"),
 		_choice("PROFILER", "perf", [["off", "OFF"], ["short", "GRAPH"], ["full", "ALL"]], "FRAME TIMES, SCRIPTS, GRAPHICS CARD, STUTTERS. ALSO F3"),
 		_item("STOP RECORDING" if Prof.recording else "RECORD A PROFILE", _record, "EVERY FRAME INTO A TABLE, TWO MINUTES AT MOST. ALSO F4" if Game.running else "WHILE YOU PLAY", not Game.running),
 		_item("WHAT COSTS WHAT", func() -> void: bench.emit("costs"), "FROM THE TITLE SCREEN ONLY" if here else "TURNS EVERY SETTING DOWN ONCE AND MEASURES WHAT IT SAVES", here)]
@@ -557,7 +557,8 @@ func _feast_rows() -> Array[Dictionary]:
 		for q: Array in [["DAY", "day"], ["DUSK", "dusk"], ["NIGHT", "night"]]: r.append(_item(q[0], func() -> void: Game.world.set_hour(Game.world.preset_hour(q[1])); _say(tr("IT IS %s") % Daylight.clock_text(Game.world.hour), GOLD)))
 	r.append(_return())
 	return r
-static func _company() -> bool: return not OS.has_feature("mobile")
+## Behind developer mode until it has met real Steam. A session that runs keeps its page.
+static func _company() -> bool: return not OS.has_feature("mobile") and (Game.session != null or Settings.get_value("dev"))
 func _party_rows() -> Array[Dictionary]:
 	var s := Game.session
 	if s:

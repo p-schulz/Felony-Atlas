@@ -189,7 +189,7 @@ Everything, sorted. The short version is in the [README](../README.md#the-short-
 
 ## Multiplayer
 
-Through Steam, on Windows, Linux and macOS. [How to join](../README.md#multiplayer-test-phase).
+In testing, therefore hidden until developer mode is on. Through Steam, on Windows, Linux and macOS. [How to join](../README.md#multiplayer-test-phase).
 
 - **One city for up to eight.** The same traffic, clock, weather and festival. What is stolen is gone, what is broken is broken, for everybody.
 - **Consequences.** Shots, explosions and fires arrive at the others'. Everybody has their own police, and everybody can be run over by them.

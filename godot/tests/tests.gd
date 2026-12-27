@@ -201,8 +201,10 @@ func t_eras() -> void:
 	Settings.values.dev = false
 	menu._new_world()
 	ok(not has.call("ERA") and not Era.allowed("2089") and Era.allowed(""), "without developer mode there is nothing of it")
+	menu._root(); ok(not has.call("MULTIPLAYER"), "nor of multiplayer")
 	menu._go("dev"); ok(has.call("DEVELOPER MODE"), "the switch is with the tools")
 	Settings.values.dev = true
+	menu._root(); ok(has.call("MULTIPLAYER"), "with it the title has multiplayer")
 	menu._new_world(); ok(has.call("ERA") and Era.allowed("2089") and not Era.allowed("1066"), "with it there is")
 	var near: int = menu._maps.size()
 	menu._step_era(1)

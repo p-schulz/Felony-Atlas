@@ -1067,7 +1067,7 @@ Stages 0 and 1 of [multiplayer-plan.md](multiplayer-plan.md) are built: opening 
 
 ## Developer mode and the first other era
 
-- **Developer mode** (Options > Graphics > Tools, `Settings.dev`, off): whatever is not finished asks for it before it shows. Eras are the first to do so.
+- **Developer mode** (Options > Graphics > Tools, `Settings.dev`, off): whatever is not finished asks for it before it shows. Eras and multiplayer do so (`_company()` in `start_menu.gd`). Multiplayer comes out once it has worked over real Steam and the game has its own App ID.
 - **Eras**: a file `eras/<id>.json`, read by `Era`. The shape is made by the generator (`core/src/gen/era.cpp`: storeys on top, pipes, light strips, screens, bridges between houses above 12 m) and kept in its own package, whose name ends with the id. The skin is put on in `World.load_map()`. Table of the keys: [eras-plan.md](eras-plan.md).
 - **2089** is the first one. Cars float half a metre up when somebody is in them and sit on the ground otherwise; the wheels lie flat as rotors. Bicycles, motorcycles, trams and the tank stay as they are.
 - **Today is untouched.** 600 m of Karlsruhe and New York come out of the generator byte for byte as before; surfaces and daylight have a test.
