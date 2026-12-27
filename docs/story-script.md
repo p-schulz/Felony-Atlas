@@ -1,6 +1,6 @@
 # Felony Atlas: reading script
 
-A proposal to read, not yet in the game. Six acts, 60 missions counting both epilogues, two endings.
+A summary to read. The game follows it; every line is in [story.md](story.md). Six acts, 60 missions counting both epilogues, two endings.
 Some missions exclude each other, so one run has at most 56.
 Key scenes are written out. All other missions are a paragraph each.
 

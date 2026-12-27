@@ -94,7 +94,7 @@ void fragment() {
 		float edge = smoothstep(0.05, 0.32, length(vec2(gx, gy)));
 		vec3 plan = vec3(0.035, 0.075, 0.095) + l * vec3(0.20, 0.36, 0.40) + edge * vec3(0.32, 0.72, 0.74);
 		// What is really red or orange stays so: brake lights, sirens, the jacket.
-		plan = mix(plan, s, 0.75 * smoothstep(0.18, 0.4, s.r - max(s.g, s.b)));
+		plan = mix(plan, s, 0.75 * smoothstep(0.28, 0.45, s.r - max(s.g, s.b)) * smoothstep(0.5, 0.7, s.r));
 		s = mix(s, plan, survey * 0.88);
 	}
 	COLOR = vec4(clamp(s, 0.0, 1.0), 1.0);

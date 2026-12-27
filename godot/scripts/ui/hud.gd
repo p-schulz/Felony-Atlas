@@ -294,7 +294,7 @@ func _bar(y: float, name: String, share: float, col: Color) -> void:
 ## The battery of the scanner, and the frame of its picture.
 func _cells() -> void:
 	var s := Game.scanner
-	var at := Vector2(size.x / 2.0 - 58.0, size.y - (170.0 if Game.touch else 96.0))
+	var at := Vector2(size.x / 2.0 - 58.0, 118.0 if Game.touch else 58.0)
 	for i in int(Scanner.CELLS):
 		var r := Rect2(at + Vector2(i * 30, 0), Vector2(26, 8))
 		_overlay.draw_rect(r, Color(0, 0, 0, 0.5)); _overlay.draw_rect(Rect2(r.position, Vector2(26.0 * clampf(s.cells - i, 0.0, 1.0), 8)), Color("7fe0d8") if s.cells >= i + 1 else Color("4a7f80"))

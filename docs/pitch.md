@@ -57,9 +57,9 @@ Other crime games offer one city, built by hand at great expense. Felony Atlas o
 
 ## The story
 
-Somebody is redrawing the city map, and the houses on it change owners. **Mika Falk**, a courier who asked no questions for eleven years, delivers the wrong parcel.
+The city runs on the Atlas, a live map that controls the lights, sends the ambulances and calculates what everybody will probably do wrong next. When it deletes a street, the bulldozers come. **Mika Falk**, a courier who asked no questions for eleven years, has a delivery scanner on the same network and learns to use it. Then Mika learns what the scanner was for.
 
-Three acts, 19 missions, two endings. The missions are written for no particular place: they find suitable streets in whatever town is loaded. Five factions remember what the player did, and that decides who still calls.
+Six acts, 60 missions, two endings, told in cut scenes and on the way. In survey view the player sees the city as the Atlas does and switches its lights, barriers, lamps, cameras and engines, or deletes the street they stand in. The missions are written for no particular place: they find suitable streets in whatever town is loaded. Five factions remember what the player did, and that decides who still calls.
 
 ![Characters: courier, dispatcher, car thief, racer, a voice on the phone, and those on the other side](devlog/portraits.jpg)
 

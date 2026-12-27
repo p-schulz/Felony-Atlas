@@ -303,7 +303,7 @@ Texts: `DISPATCH` in `tools/bake-radio.mjs`.
 | Shop staff | greeting, hold-up, "take it" | 3 voices, 3 takes | 2 |
 | Underground | doors closing, next station. Without names of stations, or it never ends | 1 voice | 2 |
 | Paramedics, fire brigade | arriving, giving up | 2 voices | 3 |
-| Story | about 195 lines, 2,700 words, on the phone. Now text with a typing noise | 9 roles, two evenings | 2, but the one people quote |
+| Story | about 700 lines, 9,300 words: on the phone, in person (cut scenes) and as a passenger. Now text with a typing noise. Texts: [story.md](story.md), or `godot/story/story.json` | 14 roles. Most: Rosa 147, Mika 123, Mira 62, Dex 46, Kessler 41, Yasmin 38, Ama 36, Brandt 36. Several evenings | 2, but the one people quote |
 
 Decide first: **English only, or German too?** The texts exist in both. The game plays one set of voices at present. Two sets are twice the work and a small change in the code. Suggestion: story and radio in English with subtitles, screams in human.
 

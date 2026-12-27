@@ -294,6 +294,21 @@ func _ready() -> void:
 		var s: Dictionary = Game.jobs.job.steps[0]
 		p.stand(s.x + 2.5, s.y + 1.5, s.h, 3.6)
 		if Game.indoors.goal: Game.indoors.enter(Game.places.list.filter(func(q: Dictionary) -> bool: return q.id == Game.indoors.goal.id)[0]); var q := Game.indoors.house.spot(Game.indoors._folk.back().room if Game.marks.man else 0) if a.has("mid") else Vector2(p.x, p.y); if Game.marks.wares: q = Vector2(Game.marks.wares[0].x, Game.marks.wares[0].y) + Vector2(0.0, 1.5) * Game.size; p.stand(q.x, q.y, House.DEPTH, 0.0)
+	if stage == "survey":        # the scanner's view at the first lights; person: on whoever is nearest
+		for id: String in Scanner.FROM.values() + ["true_north"]: Game.story.done[id] = true
+		if not a.has("at"): var o := Game.scanner._junctions; p.stand(o[0] - 12.0, o[1] - 7.0, Game.map.height(o[0] - 12.0, o[1] - 7.0, 1e4), 0.6)
+		for i in 40: main.advance(0.05, Intent.new())
+		Game.scanner.press()
+		for i in 12: main.advance(0.05, Intent.new())
+	if stage == "meet":          # mission=legend n=0 line=2: a talk of the story, this many lines in
+		var m: Dictionary = Story.data.missions.filter(func(q: Dictionary) -> bool: return q.id == a.get("mission", "legend"))[0].duplicate(true)
+		m.steps = m.steps.filter(func(q: Dictionary) -> bool: return q.type == "meet")
+		print("frame meet ", Game.story.start(m, true))
+		var s: Dictionary = Game.jobs.job.steps[0]
+		p.stand(s.x + 1.5, s.y, s.h, PI); Game.classic.heat = 0.0
+		for i in 12: main.advance(0.05, Intent.new())
+		for i in int(a.get("line", "1")): main.film.tick(main.film._shots[main.film._i].secs)
+		for i in 20: main.film.tick(0.05); main.advance(0.05, Intent.new()); main.film.frame(0.05)
 	if stage == "inside":        # house=cafe salt=3
 		var want: String = a.get("house", "cafe")
 		var u := Vector2.from_angle(float(a.get("yaw", "0.6")))

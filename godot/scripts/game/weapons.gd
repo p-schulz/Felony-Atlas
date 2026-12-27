@@ -519,7 +519,9 @@ func _hold() -> void:
 	var k := Game.classic
 	var shown := k.on and p.mode == PlayerBody.FOOT and not k.frozen() and not Game.tumble.active and (not Game.boarding.active or Game.boarding.aims)
 	var hands: int = LIST[current].hands if shown else 0
-	p.ped.aim = hands
+	# Nobody talks with a gun in their hand. Nobody one would like to talk to.
+	if Cinema.on and Game.main.film.has_meta("scene"): shown = false
+	else: p.ped.aim = hands
 	if "move" in p.ped:
 		if not shown or _swing <= 0.0: p.ped.move = 0
 		p.ped.strike = 1.0 - _swing / _whole if p.ped.move else 0.0

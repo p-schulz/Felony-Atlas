@@ -136,7 +136,12 @@ Everything, sorted. The short version is in the [README](../README.md#the-short-
 
 - **Musterstadt.** A tutorial town, on the title screen, no download. One square kilometre with a square, an underground, a motorway ring, factories, a harbour, a lake and three jewellers in one street. Rosa has five extra jobs there, one for each thing you would otherwise find out by accident. No such place exists, which is why the underground is on time.
 - **Rosa's lessons.** Five small jobs for the first ten minutes. A tutorial, but she pays, and nobody says "press X to look at the sky".
-- **Three acts, 19 missions, two endings.** [More below](../README.md#the-story).
+- **Six acts, 60 missions, two endings.** [More below](../README.md#the-story), or [the whole script](story.md), spoilers included.
+- **People in person.** They wait somewhere, talk to you in short films with cuts, get into your car and tell you things you did not ask. Films can be switched off.
+- **The scanner.** Press C and the city looks the way the Atlas sees it: outlines, and above every head a name, a job, a detail and a number. The number is how likely they are to commit a felony. Yours is zero, which is not a compliment.
+- **Things that hang on the net.** All lights green or all red, barriers up or down, a street without lamps, a car alarm to send the police the wrong way, a police car without an engine, a look through somebody else's camera. The battery has four charges and fills up by itself.
+- **The eraser.** Delete the street you stand in. The police believe the map more than their eyes for 45 seconds. It asks whether you are sure.
+- **Missions without an arrow.** For a while there is no scanner either. Street signs still work.
 - **Standing.** Five factions remember what you did. It decides who still calls.
 - **Turf.** They share the real districts. Be nice and they wave. Be yourself and they shoot.
 - **Gang wars.** Streets change owners. Also yours, while you're away buying a sandwich.

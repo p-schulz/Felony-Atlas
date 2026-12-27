@@ -25,7 +25,7 @@
     "cartographers": {
       "name": "The Cartographers",
       "color": "c9a227",
-      "about": "Surveyors, notaries and people with guns, all in beige. They forge the map and let the law do the stealing. Led by Viktor Aurel."
+      "about": "Surveyors, notaries and people with guns, all in beige. They look after the Atlas for Datum: what it deletes, they clear. Led by Viktor Aurel, and after him by whoever pays."
     },
     "nightshift": {
       "name": "The Night Shift",
@@ -76,7 +76,7 @@
       "full": "Mira Aurel",
       "faction": "",
       "color": "6c6f76",
-      "about": "The voice that knows where the army parks its tank. Viktor's child and best draughtsperson. Drew the forged maps, stopped sleeping, started calling."
+      "about": "A voice on the scanner that turns lights green. Viktor's child. Wrote the function that deletes streets, and the question whether you are sure. Stopped sleeping, started calling."
     },
     "mira": {
       "name": "Mira Aurel",
@@ -105,7 +105,7 @@
       "full": "Viktor Aurel, 'the Surveyor'",
       "faction": "cartographers",
       "color": "c9a227",
-      "about": "Former head of the land registry. Never raises his voice; moves a line on paper and a street loses its houses. Convinced that he is tidying up.",
+      "about": "Drew the Atlas and has its machines in his cellars. Never raises his voice. Convinced that he is tidying up.",
       "body": [
         30215,
         "cdb78b"

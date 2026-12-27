@@ -633,7 +633,7 @@ func _offer() -> void:
 		for q in available(): if q.id == _chain: m = q
 		_chain = ""
 	if m.is_empty() or asking or Game.classic.level() > 0 or not Game.classic.on: return
-	ask(tr("Next: %s") % tr(m.title) if m.has("lesson") else "%s: %s" % [tr(character(m.giver)[0]), tr(m.title)], ["Go on", "Later. The phone knows where I am."], func(i: int) -> void:
+	ask(tr("Next: %s") % tr(m.title) if m.has("lesson") else tr(character(m.giver)[0]) + ": " + tr(m.title), ["Go on", "Later. The phone knows where I am."], func(i: int) -> void:
 		if i == 0: start(m, true))
 	_offered = Game.now; _offer_of = asking
 var _offered := 0.0
