@@ -13,7 +13,7 @@ func _ready() -> void:
 	add_child(main)
 	main.menu.visible = false
 	var trailer: bool = a.get("film", "intro") == "trailer"
-	Settings.values.merge(Showreel.CHOSEN if trailer else { "xmas": false, "time": a.get("time", "day"), "weather": a.get("weather", "clear") }, true)
+	Settings.values.merge(Showreel.CHOSEN if trailer else { "event": "none", "time": a.get("time", "day"), "weather": a.get("weather", "clear") }, true)
 	if trailer: main.world.reach = 4000.0
 	await main.world.load_map(MapPackage.find(a.get("map", "stuttgart")))
 	main.start({ "seed": int(a.get("seed", "7")), "film": true })

@@ -70,9 +70,29 @@ struct Person {
 	double x = 0, y = 0, h = 0, yaw = 0, px = 0, py = 0, ph = 0, pyaw = 0;
 };
 
-// At Christmas two in a hundred on foot (or on a scooter) are dressed up as Santa Claus.
-inline bool christmas = false;
-inline bool santa(const Person &p) { return christmas && p.id >= 0 && (!p.ride || p.ride == 3) && (uint32_t(p.id + 7) * 2654435761u >> 9) % 50 == 0; }
+// What is being celebrated (Seasons.ORDER in scripts/world/seasons.gd, counted from 1; 0: nothing), and who dresses up for it.
+enum Feast { NO_FEAST, F_NEWYEAR, F_CARNIVAL, F_EASTER, F_MIDSUMMER, F_FAIR, F_HALLOWEEN, F_THANKS, F_XMAS };
+enum Costume { C_NONE, C_SANTA, C_WITCH, C_SKELETON, C_GHOST, C_PUMPKIN, C_DEVIL, C_CLOWN, C_JESTER, C_BUNNY, C_EARS, C_PARTY, C_FLOWERS, C_TRACHT, C_PILGRIM, C_TURKEY };
+inline int feast = NO_FEAST;
+inline bool santa(const Person &p) { return feast == F_XMAS && p.id >= 0 && (!p.ride || p.ride == 3) && (uint32_t(p.id + 7) * 2654435761u >> 9) % 50 == 0; }
+inline int costume_of(const Person &p) {
+	if (!feast || p.id < 0 || p.ride == 1 || p.ride == 2) return C_NONE;
+	if (feast == F_XMAS) return santa(p) ? C_SANTA : C_NONE;
+	uint32_t h = uint32_t(p.id + 53) * 2246822519u;
+	h = (h ^ (h >> 13)) * 3266489917u; h ^= h >> 16;
+	const int d = int(h % 100), e = int((h >> 8) % 6);
+	static const int SCARY[] = { C_WITCH, C_SKELETON, C_GHOST, C_PUMPKIN, C_DEVIL, C_SKELETON }, MERRY[] = { C_CLOWN, C_JESTER, C_CLOWN, C_BUNNY, C_WITCH, C_DEVIL };
+	switch (feast) {
+		case F_NEWYEAR: return d < 45 ? C_PARTY : C_NONE;
+		case F_CARNIVAL: return d < 60 ? MERRY[e] : d < 75 ? C_PARTY : C_NONE;
+		case F_EASTER: return d < 3 ? C_BUNNY : d < 18 ? C_EARS : C_NONE;
+		case F_MIDSUMMER: return d < 45 ? C_FLOWERS : C_NONE;
+		case F_FAIR: return d < 50 ? C_TRACHT : C_NONE;
+		case F_HALLOWEEN: return d < 55 ? SCARY[e] : C_NONE;
+		case F_THANKS: return d < 12 ? C_PILGRIM : d < 14 ? C_TURKEY : C_NONE;
+	}
+	return C_NONE;
+}
 
 // Half of the passers-by are women. What the scripts bring along: by id too, except for the player.
 inline bool woman(const Person &p) { return (p.id >= 0 || p.id < -6000) && !santa(p) && (uint32_t(p.id + 7) * 2654435761u >> 16) & 1; }

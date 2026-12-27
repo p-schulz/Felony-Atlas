@@ -21,11 +21,13 @@ func kit() -> void:
 	if not Game.weapons.ammo.has("gift"): Game.weapons.give("gift", 1)
 	Game.weapons.current = "gift"
 ## The coat belongs to it, except on duty with the police. A library from before has none.
-var _worn := false
+var _worn := 0
 func update() -> void:
-	var now := on() and not Game.beat.on
-	if now == _worn or not Game.view.has_method("set_costume"): return
-	_worn = now; Game.view.set_costume(now)
+	var now := 0 if Game.beat.on else 1 if on() else Game.feast.outfit()
+	if now == _worn: return
+	_worn = now
+	if Game.view.has_method("set_outfit"): Game.view.set_outfit(now)
+	elif Game.view.has_method("set_costume"): Game.view.set_costume(now == 1)
 ## Nothing hurts the player.
 func shield() -> bool: return on() or is_sleigh(Game.player.car)
 func safe(c: CarBody) -> bool: return is_sleigh(c) or Game.player != null and c == Game.player.car and shield()

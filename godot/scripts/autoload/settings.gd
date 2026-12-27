@@ -27,8 +27,7 @@ var values := {
 	"controls": "standard",                         # or "turn"
 	"camera": "above",                              # or "tilt", "follow": tilted and turning with the player
 	"pitch": 55,                                    # degrees below the horizon that the tilted camera looks
-	"xmas": false,
-	"xmas_season": 0,                               # the winter the switch was set for
+	"event": "auto",                                # the festival: by the calendar, "none", or one of Seasons.ORDER
 	"blood": false,
 	"retro": false,
 	"contact": not light,                           # soft dark where things meet; Forward+ only
@@ -87,8 +86,6 @@ var volatile := false
 var fresh := true
 
 func _init() -> void:
-	var d := Time.get_date_dict_from_system()
-	var season: int = d.year if d.month == 12 else d.year - 1
 	var born := values.duplicate()
 	var cfg := ConfigFile.new()
 	if cfg.load(PATH) == OK:
@@ -97,14 +94,10 @@ func _init() -> void:
 		for k: String in values:
 			var v: Variant = cfg.get_value("game", k, values[k])
 			if typeof(v) == typeof(values[k]): values[k] = v
-	# Christmas mode is on by itself from December to Epiphany, once per winter.
-	var advent: bool = d.month == 12 or (d.month == 1 and d.day <= 6)
-	if advent and values.xmas_season != season:
-		values.xmas = true
-		values.xmas_season = season
-	elif not advent and values.xmas_season != season and values.xmas:
-		values.xmas = false
+		# There was a switch for Christmas alone. Who had it off in December wants none of this.
+		if not cfg.has_section_key("game", "event") and cfg.get_value("game", "xmas", true) == false and Seasons.today() in ["xmas", "newyear"]: values.event = "none"
 	values.keys = _ints(values.keys); values.pad = _ints(values.pad)
+	if values.event not in ["auto", "none"] and values.event not in Seasons.ORDER: values.event = "auto"
 	for k: String in CHOICES: if not values[k] in CHOICES[k]: values[k] = born[k]
 	if not values.traffic_radius in RADII: values.traffic_radius = 250
 	if not values.size in SIZES: values.size = 100

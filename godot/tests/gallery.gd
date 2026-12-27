@@ -11,7 +11,7 @@ func _ready() -> void:
 	SaveGame.dir = "user://test-worlds/"
 	var a := {}
 	for s in OS.get_cmdline_user_args(): a[s.get_slice("=", 0)] = s.get_slice("=", 1) if "=" in s else "1"
-	Settings.values.time = a.get("time", "day"); Settings.values.weather = a.get("weather", "clear"); Settings.values.xmas = a.has("xmas"); Settings.values.size = int(a.get("scale", "100"))
+	Settings.values.time = a.get("time", "day"); Settings.values.weather = a.get("weather", "clear"); Settings.values.event = a.get("event", "xmas" if a.has("xmas") else "none"); Settings.values.size = int(a.get("scale", "100"))
 	Lang.apply(a.get("lang", "en"))
 	if a.has("textures"): Settings.values.textures = a.textures
 	if a.has("leaves"): Settings.values.leaves = a.leaves

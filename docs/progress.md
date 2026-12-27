@@ -993,6 +993,20 @@ the car drove straight at the player and into the house between them.
   cars get there. **The police are harder to lose now.** If it is too much: number of cars in `Classic.level()`, first distance in `_spawn_unit()`.
 - An older library (macOS, until it is built again) knows only the old way; the driving is better there too.
 
+## Festivals
+
+One at a time, a string: `Seasons.ORDER` (newyear, carnival, easter, midsummer, fair, halloween, thanks, xmas), "" on ordinary days.
+Setting `event`: `auto` (by the calendar), `none`, or one of them. The page FESTIVALS is in the title menu and in the game menu, and switches at once.
+
+- `scripts/world/seasons.gd`: dates (Easter by Gauss; the fair in Germany, Austria and Switzerland, Thanksgiving in the USA), the day of the year the light
+  and the leaves take it for, the weather it likes. A map without a country counts as "anywhere".
+- `scripts/world/festive.gd`: what is put up. `THEMES` says which piece goes where; the shapes are in `festive_meshes.gd` and made when first needed. Christmas has its own way through the code, as before.
+- `scripts/game/feast.gd`: what there is to do, the rockets, the confetti. Rockets are aimed at a place the camera sees, in front of the first wall.
+- Costumes: `Costume` and `costume_of` in `core/src/traffic/agents.h`, drawn in `core/src/view/agent_view.cpp`. **A library from before this (macOS until it is built again) shows everything but the costumes.**
+- Pictures: `tests/shot.tscn -- event=halloween hour=18.7`, `tests/people.tscn -- event=carnival`.
+- Not placed under roofs any more: the big tree of a square, and whatever stands there now.
+- Quitting right after a world was loaded crashed: the land behind the town was still being made. It waits now.
+
 ## Not verified: needs a real machine
 
 Everything so far ran in a container without a graphics card. In this order:

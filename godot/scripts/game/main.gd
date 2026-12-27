@@ -5,7 +5,6 @@ extends Node
 ## Command line (after --): map=<id or file> starts at once, place=<name or
 ## latitude,longitude> fetches that place first.
 
-const XMAS_DOY := 358
 const BAIL_V := 4.0                # m/s; faster, you jump out and the car rolls on
 const ZOOM_MIN := 0.35
 const ZOOM_MAX := 3.0
@@ -83,6 +82,8 @@ func _ready() -> void:
 	Game.habits = Habits.new()
 	Game.gifts = Gifts.new()
 	add_child(Game.gifts)
+	Game.feast = Feast.new()
+	add_child(Game.feast)
 	Game.stunts = Stunts.new()
 	add_child(Game.stunts)
 	Game.finds = Finds.new()
@@ -282,7 +283,7 @@ func start(options := {}) -> void:
 	Game.fx.clear()
 	Game.sandbox.clear(); Game.sandbox.on = options.get("sandbox", false)
 	coasting.clear(); Game.fading.clear(); Game.helis.clear(); Game.boats.clear(); Game.crossings.clear(); Game.town.clear()
-	if Game.classic: Game.witness.clear(); Game.marks.clear(); Game.blocks.clear(); Game.duty.clear(); Game.gifts.clear(); Game.habits.clear()
+	if Game.classic: Game.witness.clear(); Game.marks.clear(); Game.blocks.clear(); Game.duty.clear(); Game.gifts.clear(); Game.feast.clear(); Game.habits.clear()
 	Game.indoors.clear(); Game.stunts.clear(); Game.finds.clear(); Game.cameras.clear(); Game.animals.clear(); Game.vans.clear(); Game.sights.clear(); Game.events.clear(); Game.crew.clear(); Game.trailers.clear(); Game.below.clear(); Game.tunnels.clear(); Game.magic.clear()
 	Game.holdup.clear(); Game.holdup = Holdup.new(); Game.trade = Trade.new()
 	if Game.turf: Game.turf.clear()
@@ -301,14 +302,15 @@ func start(options := {}) -> void:
 	Game.goods = Goods.new(); Game.fuel = Fuel.new()
 	Game.weapons.reset()
 	world.glow = s.get_value("glow"); world.retro = s.get_value("retro"); world.grit = s.get_value("style") == "gritty"; world.contact = s.get_value("contact"); world.mirrors = s.get_value("mirrors")
-	world.doy = XMAS_DOY if s.get_value("xmas") else Daylight.today()
+	var feast := "" if Game.sandbox.on else Seasons.chosen(str(world.package.manifest.get("country")))
+	world.doy = Seasons.LIST[feast].doy if feast else Daylight.today()
 	world.set_shadows(s.get_value("shadows"))
 	world.set_lights(s.get_value("lighting"))
 	world.set_outline(s.get_value("outline"))
 	world.weather = Weather.new()
 	world.weather.rng.seed = options.get("seed", randi())
-	world.weather.set_preset("cycle" if s.get_value("xmas") else s.get_value("weather"))
-	world.set_xmas(s.get_value("xmas"))
+	world.weather.set_preset("cycle" if feast == "xmas" else s.get_value("weather"))
+	world.set_event(feast)
 	world.set_hour(world.preset_hour(s.get_value("time")))
 	Game.blood.visible = s.get_value("blood")
 	view.set_casters(_casters())
@@ -389,6 +391,7 @@ func start(options := {}) -> void:
 	if s.get_value("classic") and not state.has("player") and not Game.sandbox.on: Game.classic.set_enabled(true)
 	Game.save.restore(state)
 	hud.toast.clear()
+	Game.feast.begin(feast)
 	Game.feats.credit()
 	set_camera(s.get_value("camera")); cam_turn = _turn_to; _climb = 0.0
 	view.view.build_signals(map)
@@ -634,7 +637,8 @@ func _setting_changed(key: String) -> void:
 		"pitch": if absf(rad_to_deg(pitch) - v) > 0.51: pitch = deg_to_rad(v)
 		"camera": set_camera(v); Bus.note.emit("Camera: turns with you" if v == "follow" else ("Camera: tilted" if v == "tilt" else "Camera: from above"))
 		"time": world.animate_to(world.preset_hour(v), 1.5, true)
-		"weather": if not Settings.get_value("xmas"): world.weather.set_preset(v)
+		"weather": if not world.weather.xmas: world.weather.set_preset(v)
+		"event": celebrate(Seasons.chosen(str(world.package.manifest.get("country"))))
 		"classic": Game.classic.set_enabled(v)
 		"size": Game.resize(v / 100.0); view.view.set_size(Game.size)
 		"lighting": world.set_lights(v)
@@ -643,6 +647,18 @@ func _setting_changed(key: String) -> void:
 		"traffic_radius":
 			if Game.traffic and v == 0: Game.traffic.set_focus(0, 0, 0, 0); Game.traffic.reseed()
 			Bus.note.emit(tr("Traffic simulated %d m around you") % v if v else "Traffic simulated on the whole map")
+## Another festival, or none, from this moment on.
+func celebrate(id: String) -> void:
+	if id == world.weather.event or Game.sandbox.on: return
+	var was := world.weather.xmas
+	world.doy = Seasons.LIST[id].doy if id else Daylight.today()
+	if id == "xmas": world.weather.set_preset("cycle")
+	elif was: world.weather.set_preset(Settings.get_value("weather"))
+	world.set_event(id)
+	Game.feast.begin(id)
+	if was or id == "xmas": Game.magic.changed()
+	world.apply_lighting()
+	if id: Bus.banner.emit(tr(Seasons.LIST[id].name), "", "")
 ## Light shafts from a low sun, while it is in the picture or just outside.
 func _rays() -> void:
 	var s := world.sky
@@ -1032,6 +1048,7 @@ func advance(dt: float, input: Intent) -> void:
 	Game.finds.update(dt)
 	Game.cameras.update(dt)
 	Game.animals.update(dt)
+	Game.feast.update(dt)
 	Game.vans.update(dt)
 	Game.sights.update(dt)
 	Game.events.update(dt)

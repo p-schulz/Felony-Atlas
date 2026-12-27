@@ -111,7 +111,9 @@ public:
 	// Someone of the traffic stops for so long, turns to yaw and does something with their hands (aim). False: not now.
 	bool stop_for(double secs, int aim, double yaw);
 	bool is_stopped() const { return p->halt; }
-	static void set_christmas(bool on) { christmas = on; }
+	static void set_christmas(bool on) { feast = on ? F_XMAS : NO_FEAST; }
+	static void set_feast(int i) { feast = i; }
+	int get_costume() const { return costume_of(*p); }
 	bool is_simulated() const { return sim != nullptr; }
 	void place(double x, double y, double h, double yaw) { p->x = p->px = x; p->y = p->py = y; p->h = p->ph = h; p->yaw = p->pyaw = yaw; }
 

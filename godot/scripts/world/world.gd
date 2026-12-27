@@ -468,13 +468,21 @@ func next_time() -> void:
 		if d > 0.2: best = minf(best, d)
 	animate_to(hour + best)
 
-func set_xmas(on: bool) -> void:
-	PedBody.set_christmas(on)
-	weather.xmas = on
-	if on:
+func set_xmas(on: bool) -> void: set_event("xmas" if on else "")
+## A festival begins, another ends. The date is the caller's business.
+func set_event(id: String) -> void:
+	# Libraries from before know Christmas only.
+	if ClassDB.class_has_method("PedBody", "set_feast"): ClassDB.class_call_static("PedBody", "set_feast", Seasons.number(id))
+	else: PedBody.set_christmas(id == "xmas")
+	var was := weather.xmas
+	weather.event = id
+	if weather.xmas:
 		weather.rain = 0.0; weather.puddles = 0.0; weather.wet = 0.0
 		weather.cover = maxf(0.9, weather.cover); weather.snow = maxf(weather.snow, 0.4)
 		if weather.preset == "cycle": weather.state = "snow"; weather.left = 60.0
+	elif was: weather.cover = 0.0; weather.snow = 0.0
+	if weather.preset == "cycle" and not weather.xmas: weather.left = 0.0
+	_key = ""
 
 func step(dt: float) -> void:
 	var was := hour
@@ -524,10 +532,11 @@ func winter() -> float:
 	return maxf(1.0 if weather.xmas else smoothstep(0.08, 0.35, weather.snow), maxf(1.0 - smoothstep(55.0, 70.0, d), smoothstep(328.0, 342.0, d)))
 func apply_lighting() -> void:
 	var w := weather
-	var key := "%s|%s|%d|%d|%.3f|%.3f|%.3f|%.2f|%s|%s|%d|%s|%s" % [w.xmas, grit, roundi(hour * 240.0), doy, w.rain, w.fog, w.snow, w.cover, glow, semantic, Settings.get_value("shade"), below, under]
+	var key := "%s|%s|%d|%d|%.3f|%.3f|%.3f|%.2f|%s|%s|%d|%s|%s" % [w.event, grit, roundi(hour * 240.0), doy, w.rain, w.fog, w.snow, w.cover, glow, semantic, Settings.get_value("shade"), below, under]
 	if key == _key: return
 	_key = key
-	if plants: plants.set_season(doy, winter())
+	var green: float = 1.0 if weather.event in ["", "xmas"] else Seasons.LIST[weather.event].get("bare", 1.0)
+	if plants: plants.set_season(doy, winter(), weather.event not in ["", "xmas"], green)
 	if outskirts: outskirts.set_season(doy, winter())
 	var high := Daylight.sun_position(lat, hour, doy)
 	light = Daylight.at(high, w.rain, w.fog, w.snow, w.cover, grit)
