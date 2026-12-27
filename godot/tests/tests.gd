@@ -2562,7 +2562,7 @@ func t_story() -> void:
 			j.state = "ringing"
 			ok(s.start(m), "starts: " + m.id)
 			if j.state != "active": return
-			for i in 60:
+			for i in 90:
 				if j.state != "active" or s.done.has(m.id): break
 				var q: Dictionary = j.job.steps[j.job.i]
 				k.health = 100.0; k.down = ""
@@ -2571,6 +2571,18 @@ func t_story() -> void:
 					"steal": _goto_car(q.target); main.use()
 				if q.type == "go" and not q.get("drive", false): p.stand(q.x, q.y, q.h, 0.0)
 				if q.type == "deliver": p.x = q.x; p.y = q.y; p.h = q.h; p.vx = 0.0; p.vy = 0.0
+				if q.type == "meet": if p.mode == PlayerBody.CAR: p.exit(false)
+				if q.type == "meet" and q.get("met", 0) == 0: ok(Game.cast.here(q.with), "someone waits", [m.id, q.with]); p.stand(q.x + 1.6, q.y, q.h, 0.0); k.heat = 0.0
+				if q.type == "ride":
+					if p.mode == PlayerBody.FOOT: p.enter(Game.new_car("car", p.x, p.y, p.h, 0, 0, -77))
+					if q.aboard: p.car.x = q.to_x; p.car.y = q.to_y
+					elif Game.cast.here(q.with): var o: PedBody = Game.cast.units[q.with].officer; p.car.x = o.x + 2.0; p.car.y = o.y; p.car.h = o.h
+					p.x = p.car.x; p.y = p.car.y; p.h = p.car.h; p.vx = 0.0; p.vy = 0.0
+				if q.type == "tail": q.on = 999.0; p.x = q.target.x - 30.0; p.y = q.target.y
+				if q.type in ["fetch", "hand_in"]: Game.indoors.goal.taken = true
+				if q.type == "smash": for w in Game.marks.wares.duplicate(): Game.marks.strike(w, 999.0)
+				if q.type == "hit" and Game.marks.man: k.shot(Game.marks.man, q.x, q.y, 2.0); k.heat = 0.0
+				if q.type == "hold": q.in = 999.0
 				if q.type in ["wreck", "chase"]: k.damage(q.target, 9999.0); q.target.burn = 0.01
 				if q.type == "take_out": for u in s._foes.duplicate(): k.shot(u, u.officer.x - 1.0, u.officer.y, 2.0)
 				if q.type == "survive": q.t = 99.0
@@ -2581,6 +2593,7 @@ func t_story() -> void:
 					"speed": p.vx = cos(p.yaw) * 20.0; p.vy = sin(p.yaw) * 20.0
 					"marker", "arrive": Game.route.set_marker(pt(p) + Vector2(9.0 if q.what == "arrive" else 40.0, 0))
 					"work": k.heat = 0.0; main._action("duty"); ok(Game.duty.on() and not s._held.is_empty(), "a shift within a job", [m.id, Duty.of(p.car), main.hud._note.text]); Game.feats.note("taxi")
+					"photo": Game.feats.note("photo")
 					"rob": ok(s.wants("rob"), "the till is on offer"); Game.feats.note("robber")
 				if q.type == "go" and q.get("drive", false):
 					if p.mode == PlayerBody.FOOT: p.enter(Game.new_car("car", q.x, q.y, q.h, 0, 0, -77))
@@ -2591,11 +2604,11 @@ func t_story() -> void:
 			if Game.finds.run: Game.finds.end(false); j.state = "idle"      # the last step was on a skull
 			if not s.done.has(m.id): return
 			played += 1
-		ok(s.done.has("true_north"), "the story ends")
+		ok(s.done.has("moving_day" if branch == 0 else "first_day") and s.done.has("last_shift" if branch == 0 else "day_shift") and s.done.has("letters_page" if branch == 0 else "the_bidder"), "the story ends, one way or the other")
 		ok(favours.has("house_call") == (branch == 0), "the deal with Brandt costs Rosa's trust", favours)
 		ok(s.done.has("overtime") == (branch == 0), "Brandt calls only her friends")
 		ok(s.done.has("correction") and s.done.has("family_discount"), "missions by standing")
-	ok(played >= 36 and _enemies().is_empty(), "all missions", [played, _enemies().map(func(u: Classic.Unit) -> String: return u.side_of)])
+	ok(played >= 100 and _enemies().is_empty(), "all missions", [played, _enemies().map(func(u: Classic.Unit) -> String: return u.side_of)])
 	j.state = "ringing"
 	s.done.clear()
 	p.stand(j.booth_front.x, j.booth_front.y, j.booth_h, 0.0)

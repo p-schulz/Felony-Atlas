@@ -76,6 +76,8 @@ func _ready() -> void:
 	add_child(Game.witness)
 	Game.marks = Marks.new()
 	add_child(Game.marks)
+	Game.cast = Cast.new()
+	add_child(Game.cast)
 	Game.blocks = Blocks.new()
 	add_child(Game.blocks)
 	Game.duty = Duty.new()
@@ -363,7 +365,7 @@ func start(options := {}) -> void:
 	Game.fx.clear()
 	Game.sandbox.clear(); Game.sandbox.on = options.get("sandbox", false)
 	coasting.clear(); Game.fading.clear(); Game.helis.clear(); Game.boats.clear(); Game.crossings.clear(); Game.town.clear()
-	if Game.classic: Game.witness.clear(); Game.marks.clear(); Game.blocks.clear(); Game.duty.clear(); Game.gifts.clear(); Game.feast.clear(); Game.habits.clear()
+	if Game.classic: Game.witness.clear(); Game.marks.clear(); Game.cast.clear(); Game.blocks.clear(); Game.duty.clear(); Game.gifts.clear(); Game.feast.clear(); Game.habits.clear()
 	Game.indoors.clear(); Game.stunts.clear(); Game.finds.clear(); Game.cameras.clear(); Game.animals.clear(); Game.vans.clear(); Game.sights.clear(); Game.events.clear(); Game.crew.clear(); Game.trailers.clear(); Game.below.clear(); Game.tunnels.clear(); Game.magic.clear()
 	Game.holdup.clear(); Game.holdup = Holdup.new(); Game.trade = Trade.new()
 	if Game.turf: Game.turf.clear()
@@ -1164,6 +1166,7 @@ func advance(dt: float, input: Intent) -> void:
 	for im: Dictionary in p.impacts: Game.fx.crash(im, p)
 	p.impacts.clear()
 	Game.marks.update(dt)
+	Game.cast.update(dt)
 	Game.jobs.update(dt)
 	Game.places.update()
 	Game.stunts.update(dt)
@@ -1251,6 +1254,7 @@ func _camera(dt: float) -> void:
 ## A film is over. After the first one the phone may say why it rings.
 func _film_over() -> void:
 	if not Game.running or film.title: return
+	if film.has_meta("scene"): Game.cast.done(); return
 	snap_camera()
 	# The phone first, then what others wanted to say meanwhile.
 	var d := hud.dialog

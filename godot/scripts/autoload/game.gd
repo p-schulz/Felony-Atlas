@@ -33,6 +33,7 @@ var race := Race.new()
 var route := Route.new()
 var witness: Witness
 var marks: Marks
+var cast: Cast
 var blocks: Blocks
 var duty: Duty
 var tipsy := Tipsy.new()           # what the player had to drink

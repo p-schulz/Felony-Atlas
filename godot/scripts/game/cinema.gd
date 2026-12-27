@@ -55,7 +55,11 @@ func play(shots: Array[Dictionary], song := "", db := -8.0) -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
 	if song: _song.stream = load(song); _loud = db; _song.volume_db = db; _song.play()
 	_next()
-func skip() -> void: if on and not title: stop()
+## A line of a talk gives way to the next one; anything else is over.
+func skip() -> void:
+	if not on or title: return
+	if _shots[_i].get("skip", false): if t > 0.25: t = _shots[_i].secs
+	else: stop()
 func stop() -> void:
 	if not on: return
 	on = false; visible = false; set_process_input(false)
@@ -159,6 +163,7 @@ func _input(e: InputEvent) -> void:
 	var key: bool = e is InputEventKey and e.pressed and not e.echo and not e.alt_pressed and e.physical_keycode not in [KEY_ALT, KEY_META, KEY_CTRL, KEY_SHIFT, KEY_PRINT]
 	if not (key or e is InputEventMouseButton and e.pressed or e is InputEventScreenTouch and e.pressed or e is InputEventJoypadButton and e.pressed): return
 	get_viewport().set_input_as_handled()
+	if e is InputEventKey and e.physical_keycode == KEY_ESCAPE or e is InputEventJoypadButton and e.button_index == JOY_BUTTON_START: stop(); return
 	if time > 0.5: skip()
 
 # ---------- words ----------
@@ -169,6 +174,7 @@ func _draw() -> void:
 	draw_rect(Rect2(0, 0, size.x, b), Color.BLACK); draw_rect(Rect2(0, size.y - b, size.x, b), Color.BLACK)
 	if not on: return
 	var u := _unit()
+	if _shots[_i].has("said"): _subtitle(_shots[_i].said, u)
 	for q: Array in _shots[_i].get("words", []):
 		var a := _alpha(q)
 		if a <= 0.0: continue
@@ -199,6 +205,20 @@ func _draw() -> void:
 	if not title and time > 0.8 and time < 5.0:
 		var s := tr("Tap to skip") if Game.touch else tr("Any key skips")
 		_print(Vector2(size.x - _margin() - Grit.wide(Grit.text(), s, 3.4 * u), size.y - maxf(3.0 * u, b * 0.5 - 1.2 * u)), s, 3.4 * u, Color(Grit.DUST, minf(1.0, 5.0 - time)))
+## Who speaks, and what: [who, text]. At the lower edge, over the black where there is any.
+func _subtitle(q: Array, u: float) -> void:
+	var c: Array = Story.character(q[0])
+	var px := 3.7 * u * Settings.letters(100) / 100.0
+	var most := minf(size.x - 2.0 * _margin(), px * 40.0)
+	var rows := PackedStringArray([""])
+	for word: String in q[1].split(" "):
+		var more := word if rows[-1] == "" else rows[-1] + " " + word
+		if rows[-1] and Grit.wide(Grit.text(), more, px) > most: rows.append(word)
+		else: rows[-1] = more
+	var y := size.y - 2.6 * u - Hud.safe_margins(self).y - px * 1.25 * (rows.size() - 1)
+	var name_ := tr(c[0]).to_upper()
+	_print(Vector2(size.x / 2 - Grit.wide(Grit.text(), name_, px * 0.72) / 2, y - px * 1.25), name_, px * 0.72, Color(c[1]).lightened(0.35))
+	for i in rows.size(): _print(Vector2(size.x / 2 - Grit.wide(Grit.text(), rows[i], px) / 2, y + px * 1.25 * i), rows[i], px, Grit.BONE)
 func _draw_paint() -> void:
 	if not on: return
 	var h := 0.0
