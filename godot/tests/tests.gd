@@ -1744,10 +1744,12 @@ func t_power() -> void:
 	t_marks()
 	ok(Game.story.start(Game.endless.make("clear"), true), "one of them")
 	var lvl := Game.endless.level
+	var counted := Game.story.count
 	while Game.jobs.state == "active" and Game.jobs.job.steps.size() > 1: Game.jobs.job.steps.pop_back()
 	for u in Game.story._foes: k.others.erase(u)
 	Game.story.update(0.1)
 	ok(Game.jobs.state == "idle" and Game.endless.level == lvl + 1 and not Game.story.done.has("endless"), "done, and harder next time")
+	ok(Game.story.count == counted + 1, "a contract counts as a mission", [counted, Game.story.count])
 	# The bank.
 	var banks := Game.places.list.filter(func(o: Dictionary) -> bool: return o.kind == "bank")
 	ok(banks.size() > 0, "a bank")
@@ -3261,6 +3263,7 @@ func t_worlds() -> void:
 	for i in range(0, 400, 20): fell += Game.map.knock_near(i - 200.0, 0.0, 40.0, 5.0)
 	run(0.2)
 	Game.money = 4321; Game.weapons.give("smg", 77); Game.classic.health = 55.0; Game.story.done["x"] = true; Game.story.earn("ring", 3); Game.jobs.done = 4
+	Game.story.done["lesson_wheels"] = true; Game.story.count = 3
 	Game.world.set_hour(23.99); run(1.0)
 	ok(fell > 0 and Game.save.poles.size() >= fell and Game.world.day == 2, "posts and days", [fell, Game.save.poles.size(), Game.world.day])
 	fell = Game.save.poles.size()
@@ -3277,6 +3280,13 @@ func t_worlds() -> void:
 	ok(p.mode == PlayerBody.CAR and pt(p).distance_to(at) < 0.5 and p.car.color == mine.color, "in the same car at the same place", [pt(p), at])
 	ok(Game.parked.size() == n and Game.parked.near(wreck.x, wreck.y, 0.5).any(func(c: CarBody) -> bool: return c.wreck), "the wreck is still there", [Game.parked.size(), n])
 	ok(Game.map.knock_near(0.0, 0.0, 40.0, 0.0) == 0 and Game.save.poles.size() == fell and Game.fx.fallen_count() == 0, "the posts are still gone")
+	var says := func(label: String) -> String: return m._status_rows().filter(func(q: Dictionary) -> bool: return q.label == label)[0].value
+	ok(SaveGame.list()[0].missions == 3 and says.call("MISSIONS DONE") == "3" and says.call("ODD JOBS") == "1", "missions are counted, odd jobs apart", [SaveGame.list()[0].missions, says.call("MISSIONS DONE"), says.call("ODD JOBS")])
+	# A world from before there was a counter: a lesson, two contracts.
+	var old := SaveGame.read(id); old[1].jobs.erase("missions"); old[1].endless = 2; old[1].story.done = ["lesson_wheels", "x"]
+	Game.story.count = 0; Game.save.restore({ "story": old[1].story }); ok(Game.story.count == 1, "the story of an old world counts", Game.story.count)
+	Game.endless.level = 2; Game.story.recount(); ok(Game.story.count == 3, "and its contracts", Game.story.count)
+	Game.endless.level = 0; Game.story.count = 3
 	ok(Game.money == 4321 and Game.weapons.ammo.smg == 77 and Game.classic.health > 54.0 and Game.story.done.has("x") and Game.story.rep.ring == 3 and Game.jobs.done == 4 and Game.world.day == 2 and absf(Game.now - now) < 0.1, "money, weapons, health, story, days")
 	run(1.0)
 	# A copy goes its own way; a broken file falls back to the one before.

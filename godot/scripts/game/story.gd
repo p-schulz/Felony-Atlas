@@ -36,7 +36,12 @@ func forget() -> void:
 	done.clear()
 	for f: String in rep: rep[f] = 0
 	_save()
-## Missions told so far.
+var count := 0                     # whatever ended with "Mission complete": story, lessons, contracts, one's own
+## For worlds from before there was a counter: what can still be told.
+func recount() -> void: count = data.missions.filter(func(m: Dictionary) -> bool: return done.has(m.id)).size() + Game.endless.level
+## All that was paid but no mission.
+func odd_jobs() -> int: return maxi(0, Game.jobs.done - count)
+## Missions of the main story told so far.
 func told() -> int: return data.missions.filter(func(m: Dictionary) -> bool: return done.has(m.id) and not m.has("lesson")).size()
 static func character(who: String) -> Array:
 	if data.is_empty(): data = JSON.parse_string(FileAccess.get_file_as_string(FILE))
@@ -552,7 +557,7 @@ func _complete() -> void:
 		if id == "vest": Game.classic.armour = 100.0
 		elif id == "medkit": Game.classic.health = 100.0
 		else: Game.weapons.give(id, int(m.give[id])); words.append(tr(Weapons.LIST[id].name))
-	Game.money += job.reward; j.done += 1
+	Game.money += job.reward; j.done += 1; count += 1
 	if m.has("own"): Game.feats.note("author")
 	else: Game.feats.note("job"); if not m.has("lesson"): Game.feats.note("mission")
 	Game.tally.close(job, 0 if m.has("lesson") else job.reward)

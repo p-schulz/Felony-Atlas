@@ -1017,6 +1017,11 @@ Options > Game. `day_minutes`: how long a day takes in minutes (24: a second is 
 - The number of the day keeps counting by itself; it goes up at midnight and by sleeping. A new date does not begin a festival while playing, only at the next start.
 - Films and the benchmark have their own clock.
 
+## Counting missions
+
+`Story.count` goes up with every "Mission complete": story, lessons, contracts, own missions. The menu used to show `told()`, the 19 of the main story alone, so it stayed at 0 for whoever began with Rosa's lessons. `told()` is still what the achievement asks.
+`Game.jobs.done` holds everything that was paid; what is left without the missions is shown as odd jobs. Older worlds are recounted when they are loaded (`recount`): story and lessons by name, contracts by `Endless.level`. Own missions played before are lost to it.
+
 ## What a car turns round
 
 `x`, `y` of a vehicle is its middle, and the middle used to follow the curve: the tail swung out like a forklift's. Now the speed in `PlayerBody._drive` is that of the rear axle.

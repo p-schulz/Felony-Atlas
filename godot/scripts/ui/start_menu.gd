@@ -229,7 +229,7 @@ func _build() -> void:
 				_item("START OVER", _ask.bind("BACK TO DAY ONE?", func() -> void: SaveGame.reset(_world.id); _to_worlds(tr("%s STARTS ANEW") % _world.name)), "THE SAME CITY AND SEED, NOTHING DONE YET"),
 				_item("DELETE", _ask.bind("DELETE THIS WORLD?", func() -> void: SaveGame.remove(_world.id); _to_worlds(tr("%s IS GONE") % _world.name)), "FOR GOOD. THE CITY'S MAP STAYS"),
 				_return(), _head("SO FAR"), _fact("CITY", _world.place), _fact("SIZE", _km(_world.half)), _fact("SEED", str(_world.seed)), _fact("DAY", str(_world.day)), _fact("PLAYED", "%d:%02d H" % [secs / 3600, secs / 60 % 60]),
-				_fact("MONEY", Game.money_text(_world.money), Grit.GREEN), _fact("MISSIONS", str(_world.missions)), _fact("LAST VISIT", Time.get_datetime_string_from_unix_time(int(_world.played) + Time.get_time_zone_from_system().bias * 60, true).left(16))]
+				_fact("MONEY", Game.money_text(_world.money), Grit.GREEN), _fact("MISSIONS", str(_world.missions)), _fact("ODD JOBS", str(_world.get("odd_jobs", 0))), _fact("LAST VISIT", Time.get_datetime_string_from_unix_time(int(_world.played) + Time.get_time_zone_from_system().bias * 60, true).left(16))]
 			r[1].narrow = true
 		"create":
 			var m := _map()
@@ -600,12 +600,12 @@ func _status_rows() -> Array[Dictionary]:
 	var j := Game.jobs
 	var s := Game.story
 	var secs := int(Game.now)
-	var r: Array[Dictionary] = [_fact("CITY", Game.world.package.manifest.title), _fact("MONEY", Game.money_text(Game.money), Grit.GREEN), _fact("DAY", str(Game.world.day)), _fact("TIME PLAYED", "%d:%02d" % [secs / 60, secs % 60]), _fact("ODD JOBS", str(j.done))]
+	var r: Array[Dictionary] = [_fact("CITY", Game.world.package.manifest.title), _fact("MONEY", Game.money_text(Game.money), Grit.GREEN), _fact("DAY", str(Game.world.day)), _fact("TIME PLAYED", "%d:%02d" % [secs / 60, secs % 60]), _fact("ODD JOBS", str(s.odd_jobs()))]
 	if Game.save.head: r.push_front(_fact("WORLD", Game.save.head.name))
 	r.append(_fact("TASK OF THE DAY", Game.daily.text() + (" ✓" if Game.daily.done else " · %d/%d" % [Game.daily.n, Game.daily.goal()]), GOLD))
 	if not k.on: return r
 	r.append(_head("STORY"))
-	r.append(_fact("MISSIONS DONE", str(s.told())))
+	r.append(_fact("MISSIONS DONE", str(s.count)))
 	if j.state == "active": r.append(_fact("NOW", j.job.title, GOLD))
 	else: for m in s.available(): r.append(_fact("CALL WAITING", m.title, GOLD))
 	r.append(_head("WHO LIKES YOU"))
@@ -1065,7 +1065,8 @@ func _draw_front() -> void:
 	if Game.running:
 		var k := Game.classic
 		var facts: Array[Array] = [["CITY", Game.world.package.manifest.title], ["DAY", "%d · %s" % [Game.world.day, Daylight.clock_text(Game.world.hour)]], ["MONEY", Game.money_text(Game.money)]]
-		if k.on: facts.append(["MISSIONS DONE", str(Game.story.told())])
+		if k.on: facts.append(["MISSIONS DONE", str(Game.story.count)])
+		facts.append(["ODD JOBS", str(Game.story.odd_jobs())])
 		if Game.jobs.state == "active": facts.append(["NOW", tr(Game.jobs.job.title)])
 		var r := Rect2(_w - m - 150.0, 20.0, 150.0, 14.0 + facts.size() * 23.0)
 		_panel(r, 0.6)

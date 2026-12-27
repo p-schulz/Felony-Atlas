@@ -92,7 +92,7 @@ static func copy(id: String) -> String:
 static func reset(id: String) -> void:
 	var q := read(id)
 	if q.is_empty(): return
-	q[0].merge({ "secs": 0.0, "day": 1, "money": 0, "missions": 0, "picture": PackedByteArray() }, true)
+	q[0].merge({ "secs": 0.0, "day": 1, "money": 0, "missions": 0, "odd_jobs": 0, "picture": PackedByteArray() }, true)
 	_write(q[0], {})
 	DirAccess.remove_absolute(dir + id + ".bak")
 static func remove(id: String) -> void:
@@ -121,7 +121,7 @@ static func unpack(o: Dictionary, id: int) -> CarBody:
 func write() -> bool:
 	due = false
 	if head.is_empty() or not Game.running: return false
-	head.merge({ "secs": Game.now, "day": Game.world.day, "money": Game.money, "missions": Game.story.told(), "played": Time.get_unix_time_from_system() }, true)
+	head.merge({ "secs": Game.now, "day": Game.world.day, "money": Game.money, "missions": Game.story.count, "odd_jobs": Game.story.odd_jobs(), "played": Time.get_unix_time_from_system() }, true)
 	var fine := _write(head, capture())
 	if not fine: Bus.note.emit("This world cannot be saved.")
 	return fine
@@ -177,7 +177,7 @@ func capture() -> Dictionary:
 		"player": { "x": at.x, "y": at.y, "h": at.z, "yaw": p.yaw },
 		"classic": { "on": k.on, "heat": 0.0 if out else k.heat, "health": 100.0 if out else k.health, "armour": 0.0 if out else k.armour, "stats": k.stats.duplicate() },
 		"weapons": { "ammo": a.ammo.duplicate(), "current": a.current, "finds": a.finds.map(func(f: Dictionary) -> Array: return [f.id, f.n, f.x, f.y, f.h, f.once, f.gone, f.t]) },
-		"jobs": { "count": Game.jobs.count, "done": Game.jobs.done }, "places": Game.places.capture(), "races": Game.race.best.duplicate(), "duty": Game.duty.best.duplicate(), "trade": Game.trade.capture(), "cameras": Game.cameras.capture(), "news": Game.news.capture(), "goods": Game.goods.capture(), "sights": Game.sights.capture(), "event": Game.events.capture(), "war": Game.war.capture(), "beat": Game.beat.capture(), "crew": Game.crew.capture(), "endless": Game.endless.level, "heist": Game.heist.capture(), "below": Game.below.capture(), "magic": Game.magic.has, "packages": Game.finds.got.keys(), "rampages": Game.finds.won.keys(), "stunts": { "best": Game.stunts.best, "ramps": Game.stunts.done.keys() }, "story": { "done": Game.story.done.keys(), "rep": Game.story.rep.duplicate() },
+		"jobs": { "count": Game.jobs.count, "done": Game.jobs.done, "missions": Game.story.count }, "places": Game.places.capture(), "races": Game.race.best.duplicate(), "duty": Game.duty.best.duplicate(), "trade": Game.trade.capture(), "cameras": Game.cameras.capture(), "news": Game.news.capture(), "goods": Game.goods.capture(), "sights": Game.sights.capture(), "event": Game.events.capture(), "war": Game.war.capture(), "beat": Game.beat.capture(), "crew": Game.crew.capture(), "endless": Game.endless.level, "heist": Game.heist.capture(), "below": Game.below.capture(), "magic": Game.magic.has, "packages": Game.finds.got.keys(), "rampages": Game.finds.won.keys(), "stunts": { "best": Game.stunts.best, "ramps": Game.stunts.done.keys() }, "story": { "done": Game.story.done.keys(), "rep": Game.story.rep.duplicate() },
 		"cars": cars, "gone": gone, "poles": poles.duplicate() }
 
 ## Over a city that was just set up. A mission under way was not kept: its client calls again.
@@ -185,6 +185,7 @@ func restore(s: Dictionary) -> void:
 	if s.has("story"):
 		for q: String in s.story.done: Game.story.done[q] = true
 		for f: String in s.story.rep: if Game.story.rep.has(f): Game.story.rep[f] = int(s.story.rep[f])
+		Game.story.recount()
 	if not s.has("player"): return
 	var p := Game.player
 	var k := Game.classic
@@ -241,6 +242,8 @@ func restore(s: Dictionary) -> void:
 	k.on = s.classic.on; k.heat = s.classic.heat; k.health = s.classic.health; k.armour = s.classic.armour
 	k.stats.merge(s.classic.stats, true)
 	Game.jobs.count = s.jobs.count; Game.jobs.done = s.jobs.done
+	if s.jobs.has("missions"): Game.story.count = s.jobs.missions
+	else: Game.story.recount()
 	Game.weapons.reset()
 	Game.weapons.ammo = s.weapons.ammo; Game.weapons.current = s.weapons.current
 	if not Game.magic.on():      # Christmas is over
