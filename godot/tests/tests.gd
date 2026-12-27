@@ -3469,6 +3469,20 @@ func t_sound() -> void:
 	for n in Classic.CRIMES: if not ResourceLoader.exists(Radio.BAND + "crime_" + n + ".ogg"): bad.append(n)
 	for n in PlayerBody.SPECS: if not ResourceLoader.exists(Radio.BAND + "in_" + n + ".ogg"): bad.append(n)
 	ok(bad.is_empty(), "sounds and police lines", bad)
+	var on := func(l: Array) -> Array: return Sound.files("punch", func(f: String) -> bool: return f in l)
+	ok(on.call(["punch.wav"]) == ["punch.wav"] and on.call(["punch.wav", "punch_2.wav", "punch_3.wav", "punch_5.wav"]).size() == 3, "versions of a sound")
+	ok(on.call(["punch.wav", "punch_2.ogg", "punch_3.ogg"]) == ["punch_2.ogg", "punch_3.ogg"] and on.call(["punch.wav", "punch.ogg"]) == ["punch.ogg"], "a recording silences the synthetic one")
+	var steps := {}
+	var twice := false
+	for i in 40:
+		var was: Variant = Game.sound._last.get("step")
+		Game.sound._pick("step"); twice = twice or was == Game.sound._last.step; steps[Game.sound._last.step] = true
+	ok(steps.size() == 3 and not twice, "three steps, never one twice in a row", steps)
+	var plain := AudioStreamWAV.new()
+	var second := PackedByteArray()
+	second.resize(48000)
+	plain.format = AudioStreamWAV.FORMAT_16_BITS; plain.mix_rate = 24000; plain.data = second
+	ok(Sound.looped(plain).loop_end == 24000 and plain.loop_mode == AudioStreamWAV.LOOP_FORWARD and Sound.looped(AudioStreamOggVorbis.new()).loop, "loops loop by themselves")
 	var r := Game.radio
 	ok(r.stations.size() >= 6 and r.stations[-1] == Radio.POLICE, "radio stations", r.stations)
 	r.stop()

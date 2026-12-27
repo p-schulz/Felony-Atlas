@@ -25,14 +25,12 @@ Nobody has judged the recordings by ear yet. They were picked by title, descript
 | Echo | record dry: the game adds the echo of streets, tunnels and rooms | dry | as it is |
 
 1. Name it like the old file: `godot/assets/sounds/glass.ogg` replaces `glass.wav`. Leave the `.wav` where it is. The `.ogg` wins.
-2. Loops: in the editor click the file, tab Import, tick **Loop**, press Reimport. Otherwise the engine dies after one second.
-3. The game changes the pitch of every one-shot by up to 6 per cent, so that ten shots are not ten identical shots.
-4. Keep the originals (WAV, uncut) outside the repository. It is public, and it is big enough.
+2. **Several versions:** `punch.ogg`, `punch_2.ogg`, `punch_3.ogg` and so on, without a gap in the numbers. The game plays one at random, never the same twice in a row. A name that ends in a number gets a second one: `crash_1_2.ogg`. Steps simply go on: `step_4.ogg`. As soon as there is one recording, the synthetic version is out. Works for everything except loops.
+3. Loops loop by themselves. No box to tick.
+4. The game changes the pitch of every one-shot by up to 6 per cent, so that ten shots are not ten identical shots.
+5. Keep the originals (WAV, uncut) outside the repository. It is public, and it is big enough.
 
-**What needs code.** Replacing an existing sound needs none. Everything in chapter 4 needs a line or two where it happens. Before that, two things in `sound.gd` are worth doing once:
-
-- **Variants.** If there is `punch_2.ogg`, `punch_3.ogg`, play one at random. Only footsteps do this today. It makes more difference than any single recording.
-- **Loops without the tick.** The game knows which names are loops. It can switch it on itself.
+**What needs code.** Replacing an existing sound needs none. Everything in chapter 4 needs a line or two where it happens.
 
 ## 2. Sources and licences
 
@@ -314,7 +312,7 @@ Before anyone speaks: one page signed by everyone, saying the recordings may be 
 ## 8. Order of work
 
 1. **Priority 1 of chapter 3.** No code needed. City bed, engine, tyres, punches, shots, glass, doors, footsteps. An afternoon of clicking, two days of cutting.
-2. **Variants** in the code, then the rest of the punches, falls and steps.
+2. **Versions:** the rest of the punches, falls and steps. Ten punches beat one punch ten times.
 3. **Priority 1 of chapter 4:** footsteps on wood, reloading, motorcycle engine, bicycle, bicycle bell, house door, shop door with bell, tram, cash register, shop alarm during a robbery, restaurant, drinking, underground station, panic.
 4. **One evening of screaming.**
 5. Music and radio hosts, while the above is going on.

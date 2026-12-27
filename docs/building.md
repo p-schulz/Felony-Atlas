@@ -114,8 +114,8 @@ node tools/bake-sounds.mjs
 node tools/bake-radio.mjs
 ```
 
-To replace a sound with a recording, put `<name>.ogg` next to `godot/assets/sounds/<name>.wav`; the game prefers it. Tick
-*Loop* in the import settings of loops. Music for chases: songs in `godot/assets/radio/chase/`. Songs: any `.ogg` or `.mp3` in `godot/assets/radio/<station>/`. Names that start
+To replace a sound with a recording, put `<name>.ogg` next to `godot/assets/sounds/<name>.wav`; the game prefers it.
+More of the same go into `<name>_2.ogg`, `<name>_3.ogg` and so on: one is played at random, never the same twice in a row. Loops loop by themselves. Music for chases: songs in `godot/assets/radio/chase/`. Songs: any `.ogg` or `.mp3` in `godot/assets/radio/<station>/`. Names that start
 with `talk` are announcements and play between the songs.
 
 ```bash

@@ -1109,7 +1109,7 @@ Everything so far ran in a container without a graphics card. In this order:
 
 - Ragdolls do not collide with other bodies, and only hands with their own trunk.
 - No selection of a rectangle on a map; places are squares around a point.
-- Engines, voices and music are synthesised; no one with ears has judged the mix yet. Real recordings can replace any file (`docs/building.md`). What is missing, where, and where to get it: `docs/audio-plan.md`, as a table with links and texts to speak: `docs/audio-cues.xlsx`.
+- Engines, voices and music are synthesised; no one with ears has judged the mix yet. Real recordings can replace any file (`docs/building.md`). What is missing, where, and where to get it: `docs/audio-plan.md`, as a table with links and texts to speak: `docs/audio-cues.xlsx`. `Sound` plays `<name>_2`, `_3` ... at random, drops the synthetic version once there is a recording, and loops loops by itself.
 - The macOS library in `godot/bin/` is built on a Mac and committed with the Mac release; CI has nothing for macOS any more (`docs/build-and-release.md`).
 
 ## For the next session
