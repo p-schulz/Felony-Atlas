@@ -128,6 +128,7 @@ func load_map(file: String, at := Vector2.ZERO) -> bool:
 	var m := package.manifest
 	half = m.half; lat = m.lat
 	Era.now = Era.of(m.get("era", Era.TODAY)); mats.set_era(Era.now)
+	for q: String in mats.surface: mats.surface[q].set_shader_parameter("cushion", 0.24 if m.get("roofs", 0.0) > 0.0 else 0.0)
 	RenderingServer.global_shader_parameter_set("lx_neon", Era.now.data.get("people", {}).get("neon", 0.0))
 	map = OsmMap.new()
 	map.begin(half)
@@ -529,6 +530,7 @@ func step(dt: float) -> void:
 	rs.global_shader_parameter_set("wx_rain", weather.rain)
 	rs.global_shader_parameter_set("wx_puddle", mats.puddle_level(weather.puddles))
 	rs.global_shader_parameter_set("wx_snow", weather.cover)
+	rs.global_shader_parameter_set("wx_fall", weather.snow)
 	rs.global_shader_parameter_set("wx_time", clock)
 	_update_drops(dt)
 	_mirror.visible = mirrors and not semantic and not compat and (grit or weather.wet > 0.05)

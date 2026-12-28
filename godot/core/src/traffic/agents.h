@@ -17,6 +17,8 @@ struct Body {
 	uint32_t color = 0xffffff;
 	double x = 0, y = 0, h = 0, yaw = 0, pitch = 0;
 	double px = 0, py = 0, ph = 0, pyaw = 0, ppitch = 0;    // previous tick, for interpolation
+	double tx = 0, ty = 0, ptx = 0, pty = 0;                // how far it would get in one tick at the speed it has now, and had then
+	bool curved = false;                                    // these are known: between two ticks it moves without a kink
 	double v = 0, out = 0;                                  // speed; fading out 0..1.2
 	int brake = 0;
 	bool rail = false, lights_off = false, last = false, metro = false, electric = false;
@@ -34,7 +36,14 @@ struct Body {
 	// Two-wheelers: who is on it (0 nobody, 1 someone, 2 the player), and how far it went (pedals).
 	int rider = 0;
 	double gait = 0;
-	void settle() { px = x; py = y; ph = h; pyaw = yaw; ppitch = pitch; }
+	void settle() { px = x; py = y; ph = h; pyaw = yaw; ppitch = pitch; ptx = tx; pty = ty; }
+	// After a tick of dt seconds.
+	void course(double dt) {
+		const double dx = x - px, dy = y - py, d = std::sqrt(dx * dx + dy * dy), a = std::atan2(dy, dx) + std::remainder(yaw - pyaw, 2 * PI) / 2;
+		curved = d < 6;
+		if (d < 1e-4 || !curved) { tx = ty = 0; if (!curved) ptx = pty = 0; return; }
+		tx = std::cos(a) * v * dt; ty = std::sin(a) * v * dt;
+	}
 };
 
 // Told when a simulated agent is about to be destroyed (the game may still hold on to it).

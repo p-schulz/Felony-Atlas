@@ -423,25 +423,75 @@ void door(Gen &g, const Pts &outer, double wall_top, const HeightFn &ground_at, 
 	buf.t(k, k + 1, k + 2, f); buf.t(k, k + 2, k + 3, f);
 }
 
-// The roof reaches over the walls it slopes down to, not over the neighbour.
-template <class Z>
-void eaves(Gen &g, const Footprint &fp, const Pts &outer, double top, double slope, const Z &roof_z, const char *mat, int f) {
-	const double out = 0.4;
+// The roof reaches over the walls: down where it slopes to them, to the side at a gable, not over the
+// neighbour and not above the ridge. zf(p): the height over `top` of its planes, also beside the
+// house. The edge is a board of the roof's own material whose v is metres from below, from -64: snow lies on
+// it as a cushion (shaders/surface.gdshaderinc), so there is one, however thin, where nothing hangs over.
+template <class Z, class ZF>
+void overhang(Gen &g, const Footprint &fp, const Pts &outer, const std::vector<Pts> &creases, double top, double slope, const Z &roof_z, const ZF &zf, bool gables, bool any, const std::string &mat, int f) {
+	const size_t n = outer.size();
+	if (n < 3) return;
+	const double BOARD = 0.2, down = jmin(0.7, 0.6 / jmax(slope, 0.1)), side = 0.55, turn = polygon_area(outer) > 0 ? 1 : -1;
 	MeshBuf &roof = g.ms.get("building", mat);
-	for (size_t i = 0; i < outer.size(); i++) {
-		const Pt &a = outer[i], &b = outer[(i + 1) % outer.size()];
-		const double l = jhypot(b.x - a.x, b.y - a.y), za = roof_z(a), zb = roof_z(b);
-		if (l < 1 || za > 0.6 || zb > 0.6) continue;
-		const V2 n{ (b.y - a.y) / l, -(b.x - a.x) / l };
+	std::vector<V2> out(n);
+	std::vector<double> far(n, 0.0);
+	for (size_t i = 0; i < n; i++) {
+		const Pt &a = outer[i], &b = outer[(i + 1) % n];
+		const double l = jhypot(b.x - a.x, b.y - a.y);
+		if (l < 1e-4) continue;
+		out[i] = { turn * (b.y - a.y) / l, -turn * (b.x - a.x) / l };
+		if (!any || l < (gables ? 0.8 : 1.7)) continue;        // over the buttresses of a church the edge runs straight
 		const Pt m = pt((a.x + b.x) / 2, (a.y + b.y) / 2);
-		if (roof_z(m) > 0.6 || g.old_town->other(pt(m.x + n.x * 0.6, m.y + n.y * 0.6), &fp)) continue;        // a gable has none
-		const double drop = out * slope;
-		const Pt a1 = pt(a.x + n.x * out, a.y + n.y * out, top + za - drop), b1 = pt(b.x + n.x * out, b.y + n.y * out, top + zb - drop);
-		roof.face({ pt(a.x, a.y, top + za), pt(b.x, b.y, top + zb), b1, a1 }, pt(n.x, n.y, 1), f);
-		g.ms.get("building", "parapet").face({ a1, b1, pt(b1.x, b1.y, b1.h - 0.14), pt(a1.x, a1.y, a1.h - 0.14) }, pt(n.x, n.y, 0), f);        // the gutter
+		const bool eave = roof_z(a) < 0.6 && roof_z(b) < 0.6 && roof_z(m) < 0.6;
+		if (!eave && !gables) continue;
+		const double o = eave ? down : side;
+		bool free = true;
+		for (double t : { 0.08, 0.3, 0.5, 0.7, 0.92 }) free = free && !g.old_town->other(pt(a.x + (b.x - a.x) * t + out[i].x * (o + 0.15), a.y + (b.y - a.y) * t + out[i].y * (o + 0.15)), &fp);
+		if (free) far[i] = o;
+	}
+	// Where the two boards at a corner meet.
+	std::vector<Pt> corner(n);
+	for (size_t i = 0; i < n; i++) {
+		const size_t h = (i + n - 1) % n;
+		const V2 &p = out[h], &q = out[i];
+		const double det = p.x * q.y - p.y * q.x;
+		V2 d;
+		if (std::fabs(det) < 0.15) { const double o = jmax(far[h], far[i]); d = { q.x * o, q.y * o }; }
+		else d = { (far[h] * q.y - far[i] * p.y) / det, (far[i] * p.x - far[h] * q.x) / det };
+		const double l = jhypot(d.x, d.y), most = 2.2 * jmax(far[h], far[i]);
+		if (l > most && l > 0) { d.x *= most / l; d.y *= most / l; }
+		corner[i] = pt(outer[i].x + d.x, outer[i].y + d.y);
+	}
+	MeshBuf &under = g.ms.get("building", "parapet");
+	for (size_t i = 0; i < n; i++) {
+		if (out[i].x == 0 && out[i].y == 0) continue;
+		const size_t k = (i + 1) % n;
+		Pts in{ outer[i] }, ex{ corner[i] };
+		for (const Pt &c : creases[i]) { in.push_back(c); ex.push_back(pt(c.x + out[i].x * far[i], c.y + out[i].y * far[i])); }
+		in.push_back(outer[k]); ex.push_back(corner[k]);
+		for (Pt &q : in) q.h = top + roof_z(q);
+		for (size_t j = 0; j < ex.size(); j++) ex[j].h = dist(in[j], ex[j]) < 0.02 ? in[j].h : top + zf(ex[j]);
+		const Pt dir = pt(out[i].x, out[i].y, 0);
+		double s = 0;
+		for (size_t j = 0; j + 1 < in.size(); j++) {
+			const Pt &a = in[j], &b = in[j + 1], &c = ex[j + 1], &d = ex[j];
+			const double l = dist(d, c), h = far[i] > 0 ? BOARD : 0.02;
+			if (l < 1e-3) continue;
+			auto low = [&](const Pt &q) { return pt(q.x, q.y, q.h - h); };
+			const std::vector<Span> edge{ { s, -64 }, { s + l, -64 }, { s + l, -64 + BOARD }, { s, -64 + BOARD } };
+			roof.face({ low(d), low(c), c, d }, dir, f, &edge);
+			s += l;
+			if (dist(a, d) < 0.02 && dist(b, c) < 0.02) continue;
+			const std::vector<Span> flat{ { a.x, a.y }, { b.x, b.y }, { c.x, c.y }, { d.x, d.y } };
+			roof.face({ a, b, c, d }, pt(0, 0, 1), f, &flat);
+			under.face({ low(a), low(b), low(c), low(d) }, pt(0, 0, -1), f);
+			// Beside the neighbour's wall the end is open.
+			if (j == 0 && far[(i + n - 1) % n] == 0) under.face({ a, d, low(d), low(a) }, pt(a.x - b.x, a.y - b.y, 0), f);
+			if (j + 2 == in.size() && far[k] == 0) under.face({ b, c, low(c), low(b) }, pt(b.x - a.x, b.y - a.y, 0), f);
+		}
 	}
 }
-// Ridge tiles, eaves and chimneys.
+// Ridge tiles and chimneys.
 template <class Z>
 void trim_roof(Gen &g, const Footprint &fp, const Pts &outer, const OBB &box, const Ridge &R, double top, double roofH, const Z &roof_z, int f) {
 	MeshBuf &roof = g.ms.get("building", "roof_red");
@@ -460,7 +510,6 @@ void trim_roof(Gen &g, const Footprint &fp, const Pts &outer, const OBB &box, co
 	if (R.hip[1]) hi = jmin(hi, box.A - e);
 	const double z = top + roofH;
 	if (hi - lo > 1) for (int s : { -1, 1 }) roof.face({ P(lo, 0, z + 0.1), P(hi, 0, z + 0.1), P(hi, s * 0.22, z - 0.04), P(lo, s * 0.22, z - 0.04) }, pt(box.v.x * s, box.v.y * s, 1), f);
-	eaves(g, fp, outer, top, roofH / box.B, roof_z, "roof_red", f);
 	// Chimneys: at the fire walls and, in a long house, between them.
 	const double id = double(fp.osm.id), L = hi - lo;
 	if (L < 3) return;
@@ -763,7 +812,21 @@ void emit_one(Gen &g, const House &H, const HeightFn &ground_at) {
 		const Lin z = H.roof_plane(planes[k]);
 		if (piece.size() >= 3) cover(piece, {}, [&](const Pt &q) { return top + roof_z(q); }, false, &z);
 	}
-	if (g.old_town && (spec.tent || (H.holy.role && H.holy.role != Tower))) eaves(g, H.holy.of ? *H.holy.of : fp, outer, top, roofH / (across ? box.A : box.B), roof_z, spec.tent ? (roof.material.c_str()) : H.holy.roof, f);
+	if (const bool tiled = roof.material == "roof_red" || roof.material == "roof_tiles"; g.old_town && (tiled || H.holy.role)) {
+		std::vector<Pts> creases(outer.size());
+		for (size_t i = 0; i < outer.size(); i++) {
+			const Pt &a = outer[i], &b = outer[(i + 1) % outer.size()];
+			std::vector<double> ts;
+			for (size_t k = 0; k < planes.size(); k++) for (size_t j = k + 1; j < planes.size(); j++) {
+				const double fa = plane_z(planes[k], a) - plane_z(planes[j], a), fb = plane_z(planes[k], b) - plane_z(planes[j], b);
+				if (fa * fb < 0) ts.push_back(fa / (fa - fb));
+			}
+			std::sort(ts.begin(), ts.end());
+			for (double t : ts) creases[i].push_back(pt(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t));
+		}
+		auto beyond = [&](const Pt &q) { double z = 1; for (const Plane &pl : planes) z = jmin(z, plane_z(pl, q)); return roofH * jmax(z, -0.6 / jmax(roofH, 0.1)); };
+		overhang(g, H.holy.of ? *H.holy.of : fp, outer, creases, top, roofH / (across ? box.A : box.B), roof_z, beyond, !H.holy.role, H.holy.role != Tower, roof.material, f);
+	}
 	if (ridge.ok) trim_roof(g, fp, outer, box, ridge, top, roofH, roof_z, f);
 }
 } // namespace

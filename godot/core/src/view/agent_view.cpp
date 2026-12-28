@@ -269,6 +269,14 @@ void AgentView::vehicle(const Body &body, double alpha) {
 	if (v.flat && !v.wreck) { v.h -= 0.06; v.ph -= 0.06; }
 	const double pitch = v.ppitch + (v.pitch - v.ppitch) * alpha, scale = (1 - std::min(1.0, v.out / 1.2)) * k;
 	Mat34 base = basis(v.px, v.x, v.py, v.y, v.ph, v.h, v.pyaw, v.yaw, alpha, pitch, scale);
+	if (v.curved && alpha < 1) {
+		// Ten ticks a second, joined by straight lines, show as a tremble: a curve that keeps the speed at both ends.
+		const double a = alpha, a2 = a * a, a3 = a2 * a, h1 = 3 * a2 - 2 * a3, h2 = a3 - 2 * a2 + a, h3 = a3 - a2;
+		const double far = 3 * std::hypot(v.x - v.px, v.y - v.py), t0 = std::hypot(v.ptx, v.pty), t1 = std::hypot(v.tx, v.ty);
+		const double k0 = h2 * (t0 > far ? far / t0 : 1), k1 = h3 * (t1 > far ? far / t1 : 1);        // braking to a stop: not beyond and back
+		base.m[3] = float(v.px + (v.x - v.px) * h1 + v.ptx * k0 + v.tx * k1);
+		base.m[11] = -float(v.py + (v.y - v.py) * h1 + v.pty * k0 + v.ty * k1);
+	}
 	const bool slim = two_wheeled(v.type), springs = !slim && !v.only && !v.rail && !v.wreck && v.type != VType::Tank;
 	if (v.roll != 0 && !springs && !v.only) { const float c = float(std::cos(v.roll)), s = float(std::sin(v.roll)); base = mul(base, Mat34{ { 1, 0, 0, 0, 0, c, -s, 0, 0, s, c, 0 } }); }
 	double dirt, rust;
@@ -299,7 +307,7 @@ void AgentView::vehicle(const Body &body, double alpha) {
 	// What sits on the springs.
 	Mat34 sprung = base;
 	if (springs) {
-		const float a = float(v.roll != 0 ? v.roll : m.lean), c = std::cos(a), s = std::sin(a), up = 0.35f, d = float(v.ppitch != 0 || v.pitch != 0 ? m.dive * 0.4 : m.dive);
+		const float a = float(v.roll != 0 ? v.roll : m.lean), c = std::cos(a), s = std::sin(a), up = 0.35f, d = float(m.dive * (1 - 0.6 * std::min(1.0, std::fabs(pitch) / 0.05)));
 		sprung = mul(base, mul(box_at(0, up, 0, 1, 1, 1), mul(Mat34{ { 1, 0, 0, 0, 0, c, -s, 0, 0, s, c, 0 } }, rot_z(0, 0, 0, d, 1, 1, 1))));
 		sprung = mul(sprung, box_at(0, -up, 0, 1, 1, 1));
 	}

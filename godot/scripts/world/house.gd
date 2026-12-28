@@ -49,12 +49,13 @@ func _init(name: String, door: Vector2, yaw: float, salt: int) -> void:
 	var first := _cells.find_custom(func(c: Array) -> bool: return c[0] < 0.01 and c[2] < -0.8 and c[3] > 0.8)
 	if first > 0: _cells.push_front(_cells.pop_at(first))
 	for c in _cells: _room(c)
-	_doors()
+	var holes := _doors()
 	var yard := PackedVector2Array([point(-0.6, -0.6), point(0.0, -0.6), point(0.0, 0.6), point(-0.6, 0.6)])
 	plan.level(_turned(yard), DEPTH, [spec[0].floor, spec[0].wall, "cap_house"], { "tall": 2.3 * k, "yaw": inward })
 	_prop("door_out", -0.6, 0.0, 0.0); _prop("mat", 0.45, 0.0, 0.0)
 	rooms[0].keep.append([point(1.0, 0.0), inward, 1.1 * k, 0.75 * k])
 	for r2 in rooms: plan.furnish(r2)
+	_hang(holes)
 	plan.work()
 func point(u: float, v: float) -> Vector2: return at + Vector2.from_angle(inward) * u * k + Vector2.from_angle(inward + PI / 2) * v * k
 func _prop(name: String, u: float, v: float, yaw: float) -> void: var q := point(u, v); plan.prop(name, q.x, q.y, DEPTH, inward + yaw)
@@ -93,8 +94,9 @@ func _room(c: Array) -> void:
 	r.kind = c[4]; r.yaw = inward; r.at = point((e[0] + e[1]) / 2.0, (e[2] + e[3]) / 2.0); r.long = (e[1] - e[0]) * k; r.wide = (e[3] - e[2]) * k; r.z = DEPTH
 	rooms.append(r); spec.append(m)
 ## A tree from the first room: along corridors if possible.
-func _doors() -> void:
+func _doors() -> Array:
 	var done: Array[int] = [0]
+	var holes: Array = []          # [u, v, deep, the rooms on both sides]
 	while done.size() < _cells.size():
 		var best := []
 		for i in done:
@@ -104,7 +106,7 @@ func _doors() -> void:
 				if w.is_empty(): continue
 				var cost := (0.0 if spec[i].get("hub", false) else 2.0 if i == 0 and spec[j].get("hub", false) else 4.0) - minf(w[3], 3.0) * 0.1 + (3.0 if spec[i].get("hub", false) and i == 0 else 0.0)
 				if best.is_empty() or cost < best[0]: best = [cost, j, w, i]
-		if best.is_empty(): push_warning("A room without a door: " + kind); return
+		if best.is_empty(): push_warning("A room without a door: " + kind); break
 		done.append(best[1])
 		var w: Array = best[2]
 		var u: float = w[0]
@@ -112,9 +114,37 @@ func _doors() -> void:
 		var deep: bool = w[2]
 		var a := Vector2(GAP, DOOR / 2.0) if deep else Vector2(DOOR / 2.0, GAP)
 		plan.level(_turned(PackedVector2Array([point(u - a.x, v - a.y), point(u + a.x, v - a.y), point(u + a.x, v + a.y), point(u - a.x, v + a.y)])), DEPTH, [spec[best[3]].floor, spec[best[3]].wall, "cap_house"], { "tall": 2.15 * k, "yaw": inward })
-		_prop("door", u, v, 0.0 if deep else PI / 2)
+		holes.append([u, v, deep, best[1], best[3]])
 		links.append(point(u, v))
 		for r: Rooms.Room in [rooms[best[1]], rooms[best[3]]]: r.keep.append([point(u, v), inward if deep else inward + PI / 2, 1.25 * k, 0.6 * k])
+	return holes
+## A door opens into the room, not into the corridor, and to the side where it hits no wall, no other
+## door, nobody's way through one and nobody at a desk. Where none of the four ways is free there is only the frame.
+func _hang(holes: Array) -> void:
+	var leaves: Array[PackedVector2Array] = []
+	var people: Array[Vector2] = []
+	for p in posts(): people.append(p.serve); if p.staff != Vector2.INF: people.append(p.staff)
+	for h: Array in holes:
+		var here := point(h[0], h[1])
+		var yaw: float = inward + (0.0 if h[2] else PI / 2)
+		var best := []
+		for way in 4:
+			var turn := yaw + (PI if way > 1 else 0.0)
+			var side := 0.48 if way % 2 else -0.48
+			var on := func(x: float, y: float) -> Vector2: return here + Vector2(x, y).rotated(turn) * k
+			var leaf := PackedVector2Array([on.call(0.12, side - 0.06), on.call(1.12, side - 0.06), on.call(1.12, side + 0.06), on.call(0.12, side + 0.06)])
+			var into := -1
+			for i: int in [h[3], h[4]]: if Array(leaf).all(func(q: Vector2) -> bool: return Geometry2D.is_point_in_polygon(q, rooms[i].corners())): into = i
+			if into < 0 or leaves.any(func(l: PackedVector2Array) -> bool: return not Geometry2D.intersect_polygons(l, leaf).is_empty()): continue
+			if people.any(func(q: Vector2) -> bool: return q.distance_to(Geometry2D.get_closest_point_to_segment(q, on.call(0.12, side), on.call(1.12, side))) < 0.65 * k): continue
+			if holes.any(func(o: Array) -> bool: return o != h and not Geometry2D.intersect_polygons(_way_through(o), leaf).is_empty()): continue
+			var cost := (2.0 if spec[into].get("hub", false) else 0.0) + (1.0 if into == 0 else 0.0) - 0.1 * minf(rooms[into].long * rooms[into].wide / 30.0, 5.0)
+			if best.is_empty() or cost < best[0]: best = [cost, "door_r" if way % 2 else "door", turn - inward, leaf]
+		if best.is_empty(): _prop("doorway", h[0], h[1], yaw - inward)
+		else: _prop(best[1], h[0], h[1], best[2]); leaves.append(best[3])
+func _way_through(h: Array) -> PackedVector2Array:
+	var a := Vector2(0.9, 0.42) if h[2] else Vector2(0.42, 0.9)
+	return PackedVector2Array([point(h[0] - a.x, h[1] - a.y), point(h[0] + a.x, h[1] - a.y), point(h[0] + a.x, h[1] + a.y), point(h[0] - a.x, h[1] + a.y)])
 ## Where two rooms share enough wall for a door: [u, v, whether one goes deeper, how long the wall is].
 func _between(a: Array, b: Array) -> Array:
 	for deep: bool in [true, false]:

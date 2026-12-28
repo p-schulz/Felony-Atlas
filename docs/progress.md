@@ -1143,3 +1143,16 @@ It should end with `0 failed`. Then open the editor, press F5 and go through the
 - Order and lengths (in bars) are in `shots()`. New in `Cinema`: `song` may change the song or stop it, `survey` shows the scanner's picture, `signs` hangs its signs in it, `black` leaves nothing but the words.
 - To record: `tools/record-trailer.sh 1920x1080 60 story.mp4 story`. Stills: `res://tests/film.tscn -- film=story every=1 out=/tmp/still`.
 - **Found on the way:** with the Compatibility and Mobile renderers the lamps the scanner had switched off got their painted light back at once. They stay dark now.
+
+## Smooth cars, doors, wipers, snow on the roofs
+
+- **Jitter of cars.** Four causes: positions went in straight lines between the ten steps a second of the traffic (now a curve, `Body::course` in `agents.h`, `AgentView::vehicle`);
+  the test for "turned round" did not know that +180 and -180 degrees are the same, so a car heading west jumped a frame; the nose dived with another spring the moment a road was not
+  exactly level; and the rails of the trailers followed every bump of the ground (`Rail.put` takes the mean of 10 m). Lane shifts also end softly.
+  In the shots measured again: pitch steps from up to 3.5 to under 0.2 degrees a frame, the jumps of up to 27 cm are gone.
+- **Doors in rooms** (`House._hang`): hung after the furniture. A door opens into the room, not the corridor, on whichever of four ways hits no wall, no other door, no way through and nobody
+  at a desk; if none is free there is only the frame. The frame no longer shares a plane with the wall.
+- **Wipers** (`body.gdshader`): also in snow. Who drives has clear glass all round, with a little snow at the foot of the windscreen; parked cars stay covered. New shader global `wx_fall`.
+- **Pitched roofs** (`overhang()` in `buildings.cpp`): reach 0.55 m over gables and up to 0.7 m over the eaves, never above the ridge or over a neighbour, with a board as edge. In snow
+  (`billow()` in `surface.gdshaderinc`) they rise by 24 cm under a soft cushion with a rounded lip; the tiles show faintly, with thin patches, melt streaks and soot.
+  Only for packages with `roofs` in the manifest: cities built before keep their old roofs until they are built again. The three maps that ship with pitched roofs are baked anew.

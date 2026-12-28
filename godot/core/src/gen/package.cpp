@@ -336,6 +336,7 @@ std::vector<MapFile> package_files(const Gen &g, const Traffic &T, const MapSpec
 	w.open('{').kn("format", 1).kt("name", m.name).kt("title", m.title).kn("lat", m.lat).kn("lon", m.lon).kn("half", half).key("country");
 	if (m.country.empty()) w.null(); else w.t(m.country);
 	if (!m.era.empty()) w.kt("era", m.era);
+	if (g.o.ridged_roofs) w.kn("roofs", 1);        // they hang over and have an edge: snow may lie thick on them
 	w.kb("left_hand", g.style.left_hand).kb("terrain", terrain).kn("tile_size", SIZE).kt("attribution", "© OpenStreetMap contributors").kt("license", "ODbL 1.0, https://www.openstreetmap.org/copyright").key("materials").open('[');
 	for (const std::string &s : mats) w.t(s);
 	w.close(']').key("tiles").open('[');

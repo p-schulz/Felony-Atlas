@@ -231,6 +231,10 @@ wx_snow={
 "type": "float",
 "value": 0.0
 }
+wx_fall={
+"type": "float",
+"value": 0.0
+}
 wx_sky_z={
 "type": "vec3",
 "value": Vector3(0.3, 0.5, 0.8)
