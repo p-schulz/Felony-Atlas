@@ -113,7 +113,7 @@ static func _names() -> Dictionary:
 			return [_v3(q, Game.player.h + 1.75), _v3(at + _dir(a) * 10.0, Game.player.h + 1.35), 46.0],
 		"signs": func(t: float) -> Array:
 			var out := []
-			for i in folk.size():
+			for i in 4:                  # the two behind them walk where the others' signs hang
 				if t < N + i * N / 4.0: continue
 				var w := Game.scanner.profile(folk[i].id)
 				var bad := i == 3
