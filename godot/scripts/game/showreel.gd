@@ -14,7 +14,7 @@ const BEAT := BAR / 4.0
 const HERO := 0xa81f26
 ## What the player had chosen, put back afterwards.
 const CHOSEN := { "event": "none", "day_minutes": 24, "real_time": false, "time": "dusk", "weather": "clear", "classic": true, "blood": false, "retro": false, "size": 100, "traffic_radius": 0, "radio": false, "fuel": false,
-	"style": "gritty", "comic": true, "outline": true, "ink": 100, "glow": true, "contrast": 100, "saturation": 100, "shade": 170, "shadows": true, "camera": "above", "interiors": true }
+	"style": "gritty", "comic": true, "outline": true, "ink": 100, "glow": true, "contrast": 100, "saturation": 100, "shade": 170, "shadows": true, "camera": "above", "interiors": true, "leaves": "season" }
 
 static var _rail: Cinema.Rail      # the way of the chase
 static var _props: Array[CarBody] = []        # cars left standing by a shot
@@ -24,16 +24,16 @@ static var _v := 0.0
 
 static func possible() -> bool: return not Settings.light and MapPackage.find("stuttgart") != ""
 ## Loads the city and plays; returns when it is over. The player's settings and worlds stay untouched.
-static func run() -> void:
+static func run(story := false) -> void:
 	var g: Node = Game.main
 	var state := await open(MapPackage.find("stuttgart"), CHOSEN, true)
 	if state.ok:
 		Game.world.doy = 171
-		var l := shots()
+		var l: Array[Dictionary] = StoryTrailer.shots() if story else shots()
 		print("TRAILER LASTS %.2f" % l.reduce(func(n: float, q: Dictionary) -> float: return n + q.secs, 0.0))
 		print("TRAILER BEGINS AT %.3f" % (Engine.get_process_frames() * g.get_process_delta_time()))
 		g.film.title = true
-		g.film.play(l, SONG, -2.0)
+		g.film.play(l, StoryTrailer.QUIET if story else SONG, -2.0)
 		await g.film.over
 		g.film.title = false
 		print("TRAILER ENDS")

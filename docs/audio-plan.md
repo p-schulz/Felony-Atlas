@@ -270,6 +270,7 @@ Announcements and jingles in stations belong to the transport company. Record th
 - Goal for 1.0: four to five songs per station, two to three minutes. Below that people know the station by heart before they know the town.
 - **Pursuit music** opens a low-pass filter as the heat rises. It needs highs that can be taken away, a steady beat, no quiet intro, and an end that fits its beginning.
 - **`techno/song_1` has a second job.** It is the menu music, and the trailer is cut to it: 128 beats per minute, one cut per bar of 1.875 s, 54 s long. Same tempo and length, and the trailer still fits. Otherwise the cut has to be redone.
+- **`nightdrive/song_1` and `rock/song_2` as well.** The story trailer is cut to them: 104 beats per minute (bars 1 to 17), then 168 (bars 1 to 15 and 17 to 28).
 - `nightdrive/song_1` runs under the intro of a new town.
 - Small pieces, 1 to 3 s, in one key: `good` (done), `bad` (wasted, busted), `title` (new area), plus the menu sounds.
 - Only things you wrote. No samples from records. On streams the music of a game gets checked by machines, and machines have no sense of humour.

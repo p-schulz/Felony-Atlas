@@ -6,6 +6,8 @@ extends Control
 ## A shot: { secs, eye: func(k, t) -> [from, to, (fov)], begin: func(), each: func(dt, t), pace, near,
 ## far, lamp: light from beside the camera, or from lamp_at: func(t), words: [[from, secs, how, text, (small text)]], fade: [in, out], shake, home }. Places are in
 ## the map's frame (x, y, height); k runs from 0 to 1, t in seconds. home: back to the player's camera.
+## song: seconds, to go on elsewhere in the song; [file, seconds] for another one; "" for silence. survey: true, the city as the
+## scanner sees it, with signs: func(t) -> [{ pos, lines, color }] above it. black: nothing but the words.
 
 signal over
 
@@ -63,7 +65,7 @@ func skip() -> void:
 func stop() -> void:
 	if not on: return
 	on = false; visible = false; set_process_input(false)
-	Game.world.clear_air = 1.0
+	Game.world.clear_air = 1.0; Game.scanner.shown = false
 	_shots = []; _lamp.visible = false; _song.stop(); pace = 1.0; alone = false; keys = Intent.new()
 	var g: Node = Game.main
 	g.camera.fov = _fov; g.camera.h_offset = 0.0
@@ -80,7 +82,11 @@ func _next() -> void:
 	_from = Game.main.camera.transform
 	pace = s.get("pace", 1.0)
 	Game.world.clear_air = s.get("clear", 1.0)
-	if s.has("song") and _song.playing: _song.seek(s.song)        # the cut goes on elsewhere in the song
+	if s.has("song"):
+		if s.song is Array: _song.stream = load(s.song[0]); _song.play(s.song[1])
+		elif s.song is String: _song.stop()
+		elif _song.playing: _song.seek(s.song)
+	Game.scanner.shown = s.get("survey", false); Game.scanner.amount = 1.0 if Game.scanner.shown else 0.0
 	if s.has("begin"): s.begin.call()
 
 ## Before the game moves.
@@ -171,6 +177,8 @@ func _bar() -> float: return maxf(0.0, (size.y - size.x / WIDE) / 2.0 if size.x 
 ## Black above and below, the brush under a line, street signs and small print.
 func _draw() -> void:
 	var b := _bar()
+	if on and _shots[_i].get("black", false): draw_rect(Rect2(Vector2.ZERO, size), Color.BLACK)
+	elif on and _shots[_i].has("signs"): _signs(_shots[_i].signs.call(t))
 	draw_rect(Rect2(0, 0, size.x, b), Color.BLACK); draw_rect(Rect2(0, size.y - b, size.x, b), Color.BLACK)
 	if not on: return
 	var u := _unit()
@@ -205,6 +213,12 @@ func _draw() -> void:
 	if not title and time > 0.8 and time < 5.0:
 		var s := tr("Tap to skip") if Game.touch else tr("Any key skips")
 		_print(Vector2(size.x - _margin() - Grit.wide(Grit.text(), s, 3.4 * u), size.y - maxf(3.0 * u, b * 0.5 - 1.2 * u)), s, 3.4 * u, Color(Grit.DUST, minf(1.0, 5.0 - time)))
+func _signs(list: Array) -> void:
+	var cam: Camera3D = Game.main.camera
+	for q: Dictionary in list:
+		var top := godot(q.pos)
+		if cam.is_position_behind(top): continue
+		Hud.tag(self, Grit.text(), q.merged({ "at": cam.unproject_position(top) }), size, 2.7 * _unit(), Vector2(0, _bar()))
 ## Who speaks, and what: [who, text]. At the lower edge, over the black where there is any.
 func _subtitle(q: Array, u: float) -> void:
 	var c: Array = Story.character(q[0])

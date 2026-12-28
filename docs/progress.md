@@ -1131,3 +1131,15 @@ godot --headless --path godot res://tests/tests.tscn
 ```
 
 It should end with `0 failed`. Then open the editor, press F5 and go through the list above.
+
+## Second trailer: the story
+
+`story_trailer.gd`, 88 s, 21 shots, on the large Stuttgart map. Title menu > Trailer now asks which one: the city (`showreel.gd`) or the story.
+
+- **First half**, to the synthesizers of the night station (104 bpm): the city that runs on a map, Mika, the scanner over people instead of parcels, a street that is deleted (the lamps go
+  out), the ambulance that does not come, Viktor, Thal, and Mika's number. **Second half**, to the guitars of the rock station (168 bpm): Mira calls, then lights, barrier, engines and
+  eraser one after the other, Krall on the telephone, one street through four seasons, an explosion, the crew, the question, the name over New Year's Eve. Rosa has the last word.
+- Every line somebody says is a line of the story, word for word (`t_film` checks that), so recorded voices will fit here too. Until then they are subtitles.
+- Order and lengths (in bars) are in `shots()`. New in `Cinema`: `song` may change the song or stop it, `survey` shows the scanner's picture, `signs` hangs its signs in it, `black` leaves nothing but the words.
+- To record: `tools/record-trailer.sh 1920x1080 60 story.mp4 story`. Stills: `res://tests/film.tscn -- film=story every=1 out=/tmp/still`.
+- **Found on the way:** with the Compatibility and Mobile renderers the lamps the scanner had switched off got their painted light back at once. They stay dark now.

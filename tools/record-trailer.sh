@@ -1,19 +1,22 @@
 #!/bin/bash
-# Records the trailer of the game: 76 seconds, every frame finished, however long the machine takes.
+# Records a trailer of the game: the city (76 seconds) or the story (88 seconds), every frame finished, however long the machine takes.
 #   tools/record-trailer.sh                       1920x1080, 60 pictures a second -> build/trailer.mp4
 #   tools/record-trailer.sh 3840x2160 60 my.mp4   size, pictures a second, file
+#   tools/record-trailer.sh 1920x1080 60 story.mp4 story    the second one
 # Needs Godot 4.8 in /Applications or as `godot` (or its program in $GODOT) and the library of the
 # game in godot/bin. With ffmpeg it becomes an .mp4, without it stays an .avi with a black start.
 set -euo pipefail
 size="${1:-1920x1080}"; fps="${2:-60}"
 root="$(cd "$(dirname "$0")/.." && pwd)"
-out="${3:-$root/build/trailer.mp4}"
+which="${4:-city}"
+case "$which" in city) film=trailer;; story) film=story-trailer;; *) echo "usage: $0 [1920x1080] [60] [file.mp4] [city|story]" >&2; exit 1;; esac
+out="${3:-$root/build/$film.mp4}"
 godot="${GODOT:-}"
 if [ -z "$godot" ]; then
 	if [ -x /Applications/Godot.app/Contents/MacOS/Godot ]; then godot=/Applications/Godot.app/Contents/MacOS/Godot; else godot="$(command -v godot || true)"; fi
 fi
 [ -n "$godot" ] && [ -x "$godot" ] || { echo "error: no Godot. Set GODOT to its program" >&2; exit 1; }
-[[ "$size" =~ ^[0-9]+x[0-9]+$ && "$fps" =~ ^[0-9]+$ ]] || { echo "usage: $0 [1920x1080] [60] [file.mp4]" >&2; exit 1; }
+[[ "$size" =~ ^[0-9]+x[0-9]+$ && "$fps" =~ ^[0-9]+$ ]] || { echo "usage: $0 [1920x1080] [60] [file.mp4] [city|story]" >&2; exit 1; }
 [ "$fps" -ge 10 ] || { echo "error: at least 10 pictures a second, the game does not take longer steps" >&2; exit 1; }
 
 mkdir -p "$(dirname "$out")"
@@ -25,7 +28,7 @@ over="$root/godot/override.cfg"
 trap 'rm -f "$over"' EXIT
 printf '[display]\nwindow/size/viewport_width=%s\nwindow/size/viewport_height=%s\n' "${size%x*}" "${size#*x}" > "$over"
 echo "recording $size at $fps, this may take a while"
-"$godot" --path "$root/godot" --windowed --resolution "$size" --disable-vsync --write-movie "$raw" --fixed-fps "$fps" ${GODOT_ARGS:-} -- trailer 2>&1 | tee "$log" | grep -E "TRAILER|SCRIPT ERROR" || true
+"$godot" --path "$root/godot" --windowed --resolution "$size" --disable-vsync --write-movie "$raw" --fixed-fps "$fps" ${GODOT_ARGS:-} -- "$film" 2>&1 | tee "$log" | grep -E "TRAILER|SCRIPT ERROR" || true
 last="$(sed -n 's/^TRAILER LASTS //p' "$log")"
 from="$(sed -n 's/^TRAILER BEGINS AT //p' "$log")"
 [ -n "$from" ] || { echo "error: it did not begin, see $log" >&2; exit 1; }
