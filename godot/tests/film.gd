@@ -1,5 +1,5 @@
 extends Node
-## Stills from the films: godot --path . res://tests/film.tscn -- film=intro|trailer map=stuttgart every=1.5
+## Stills from the films: godot --path . res://tests/film.tscn -- film=intro|trailer|story map=stuttgart every=1.5
 ## out=/tmp/f size=960x540 from=0 to=99 fps=24, shot=3 for one alone. every=0 with --fixed-fps 24: every picture, to render a film in pieces. sound=1 with --write-movie x.avi --fixed-fps 24: the sound, nothing drawn. One picture every so many seconds, named after the time.
 
 func _ready() -> void:
@@ -12,7 +12,8 @@ func _ready() -> void:
 	var main: Node = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	main.menu.visible = false
-	var trailer: bool = a.get("film", "intro") == "trailer"
+	var story: bool = a.get("film", "intro") == "story"
+	var trailer: bool = story or a.get("film", "intro") == "trailer"
 	Settings.values.merge(Showreel.CHOSEN if trailer else { "event": "none", "time": a.get("time", "day"), "weather": a.get("weather", "clear") }, true)
 	if trailer: main.world.reach = 4000.0
 	await main.world.load_map(MapPackage.find(a.get("map", "stuttgart")))
@@ -23,10 +24,11 @@ func _ready() -> void:
 		main.world.doy = 171
 		RenderingServer.render_loop_enabled = false
 		while main.world.tiles_here() < main.world.package.manifest.tiles.size(): main.world.follow(0.05); await get_tree().process_frame
-	var shots := Showreel.shots() if trailer else Intro.shots()
+	var shots := StoryTrailer.shots() if story else Showreel.shots() if trailer else Intro.shots()
 	if a.has("shot"): shots = shots.slice(int(a.shot), int(a.shot) + 1)
 	main.film.title = trailer
-	main.film.play(shots, Showreel.SONG if a.has("sound") else "", -2.0)
+	if trailer: print("frame: %.2f s; cuts %s" % [shots.reduce(func(n: float, q: Dictionary) -> float: return n + q.secs, 0.0), shots.map(func(q: Dictionary) -> float: return snappedf(q.secs, 0.01))])
+	main.film.play(shots, (StoryTrailer.QUIET if story else Showreel.SONG) if a.has("sound") else "", -2.0)
 	if a.has("sound"): print("frame: begins at %d" % Engine.get_process_frames())
 	var step := 1.0 / float(a.get("fps", "24"))
 	var next := float(a.get("from", "0"))

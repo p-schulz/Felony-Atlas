@@ -264,23 +264,25 @@ func _plate(f: Font) -> void:
 	for q: Vector2 in [Vector2(8, 15), Vector2(w - 8, 15)]: _overlay.draw_circle(r.position + q, 1.8, Color(0.75, 0.75, 0.72, a), true, -1.0, true)
 	_overlay.draw_string(f, r.position + Vector2(15, 21.5), _street, HORIZONTAL_ALIGNMENT_LEFT, -1, px, Color(0.96, 0.96, 0.93, a))
 func _tags(f: Font) -> void:
-	for t in tags:
-		var px := Settings.letters(13)
-		var line := px + 4.0
-		var w := 0.0
-		for l: String in t.lines: w = maxf(w, f.get_string_size(l, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x)
-		var r := Rect2(t.at + Vector2(-w / 2 - 9, -26.0 - t.lines.size() * line), Vector2(w + 18, t.lines.size() * line + 8))
-		r.position = r.position.clamp(Vector2(8, 60), (size - r.size - Vector2(8, 8)).max(Vector2(8, 60)))
-		var shout: bool = t.get("shout", false)
-		var paper := Color(Grit.BONE, 0.96) if shout else Color(Grit.SOOT, 0.82)
-		if r.end.y < t.at.y: _overlay.draw_colored_polygon([Vector2(t.at.x - 6, r.end.y - 0.5), Vector2(t.at.x + 6, r.end.y - 0.5), t.at + Vector2(0, -8)], paper)
-		_overlay.draw_rect(r, paper)
-		if not shout: _overlay.draw_rect(Rect2(r.position, Vector2(r.size.x, 2)), t.color)
-		var well: float = t.get("health", -1.0)      # of someone in our squad
-		if well >= 0.0: _overlay.draw_rect(Rect2(r.position.x, r.end.y - 3, r.size.x * well, 3), Color("ff5a4a") if well < 0.3 else Color("6fd36f"))
-		for i in t.lines.size():
-			var c: Color = Grit.SOOT if shout else (Grit.BONE if i == 0 else t.color if i == t.lines.size() - 1 else Grit.DUST)
-			_overlay.draw_string(f, r.position + Vector2(9, px + 5 + i * line), t.lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, px, c)
+	for t in tags: tag(_overlay, f, t, size, Settings.letters(13), Vector2(8, 60))
+## One sign, painted on whatever is there: the HUD or a film. room: what stays free at the upper left.
+static func tag(o: CanvasItem, f: Font, t: Dictionary, size_: Vector2, px: float, room: Vector2) -> void:
+	var u := px / 13.0
+	var line := px + 4.0 * u
+	var w := 0.0
+	for l: String in t.lines: w = maxf(w, f.get_string_size(l, HORIZONTAL_ALIGNMENT_LEFT, -1, roundi(px)).x)
+	var r := Rect2(t.at + Vector2(-w / 2 - 9 * u, -26.0 * u - t.lines.size() * line), Vector2(w + 18 * u, t.lines.size() * line + 8 * u))
+	r.position = r.position.clamp(room, (size_ - r.size - Vector2(8, maxf(8.0, room.y if room.x == 0.0 else 8.0))).max(room))
+	var shout: bool = t.get("shout", false)
+	var paper := Color(Grit.BONE, 0.96) if shout else Color(Grit.SOOT, 0.82)
+	if r.end.y < t.at.y: o.draw_colored_polygon([Vector2(t.at.x - 6 * u, r.end.y - 0.5), Vector2(t.at.x + 6 * u, r.end.y - 0.5), t.at + Vector2(0, -8 * u)], paper)
+	o.draw_rect(r, paper)
+	if not shout: o.draw_rect(Rect2(r.position, Vector2(r.size.x, 2 * u)), t.color)
+	var well: float = t.get("health", -1.0)      # of someone in our squad
+	if well >= 0.0: o.draw_rect(Rect2(r.position.x, r.end.y - 3 * u, r.size.x * well, 3 * u), Color("ff5a4a") if well < 0.3 else Color("6fd36f"))
+	for i in t.lines.size():
+		var c: Color = Grit.SOOT if shout else (Grit.BONE if i == 0 else t.color if i == t.lines.size() - 1 else Grit.DUST)
+		o.draw_string(f, r.position + Vector2(9 * u, px + 5 * u + i * line), t.lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, roundi(px), c)
 func _word(f: Font, at: Vector2, text: String, c: Color) -> void:
 	_overlay.draw_string_outline(f, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, 4, Color(0, 0, 0, 0.55))
 	_overlay.draw_string(f, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, c)

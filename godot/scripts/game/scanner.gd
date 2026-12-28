@@ -28,6 +28,7 @@ var cells := CELLS
 var holes: Array[Dictionary] = []  # { at, until }
 var eye: Cameras.Eye               # the camera one looks through
 var amount := 0.0                  # of the view, for the picture
+var shown := false                 # a film asks for that picture
 var _look: Camera3D
 var _since := 0.0
 var _sure := -9.0
@@ -250,7 +251,7 @@ func update(dt: float) -> void:
 	var p := Game.player
 	cells = minf(CELLS, cells + dt / REFILL)
 	if on and (Game.classic.frozen() or Game.below.on() or Game.indoors.on() or p.aloft or Cinema.on or Game.tumble.active or not has("view")): set_on(false)
-	amount = move_toward(amount, 1.0 if on else 0.0, dt * 5.0)
+	amount = move_toward(amount, 1.0 if on or shown else 0.0, dt * 5.0)
 	holes = holes.filter(func(q: Dictionary) -> bool: return q.until > Game.now)
 	for q in _dark.duplicate(): if q.until <= Game.now: Game.world.dim(q.lamps, false); _dark.erase(q)
 	_stalled = _stalled.filter(func(q: Dictionary) -> bool: return q.until > Game.now)

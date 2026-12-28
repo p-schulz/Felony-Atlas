@@ -3456,6 +3456,13 @@ func t_film() -> void:
 	e.physical_keycode = KEY_SPACE; e.pressed = true
 	f._input(e)
 	ok(not Cinema.on and not f.visible and main.camera.fov == 42.0, "any key ends it", [Cinema.on, f.visible, main.camera.fov, f._fov, f._i, f._shots.size()])
+	# The second trailer quotes the story, word for word: a voice recorded for one fits the other.
+	var l := StoryTrailer.shots()
+	var secs: float = l.reduce(func(n: float, q: Dictionary) -> float: return n + q.secs, 0.0)
+	ok(secs > 60.0 and secs < 90.0, "between 60 and 90 seconds", secs)
+	var book := FileAccess.get_file_as_string(Story.FILE)
+	var odd := l.filter(func(q: Dictionary) -> bool: return q.has("said") and not (Story.data.characters.has(q.said[0]) and JSON.stringify(q.said[1]).trim_prefix("\"").trim_suffix("\"") in book))
+	ok(odd.is_empty(), "nobody says what is not in the script", odd.map(func(q: Dictionary) -> Array: return q.said))
 ## What was done in a world is still done after leaving and coming back.
 func t_worlds() -> void:
 	var m: StartMenu = main.menu

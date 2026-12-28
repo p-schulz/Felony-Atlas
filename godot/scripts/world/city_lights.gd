@@ -152,7 +152,7 @@ func update(clock: float, focus: Vector3) -> void:
 			if d < 14400.0 and not _dead.has(i): best.append(Vector2(d, i))
 		best.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.x < b.x)
 	if not full:
-		if painted: for i in _real: painted.set_instance_color(i, Color.WHITE)
+		if painted: for i in _real: painted.set_instance_color(i, Color.BLACK if _dead.has(i) else _beam(i))
 		_real.clear()
 		for j in _lamps.size():
 			_lamps[j].visible = j < best.size()

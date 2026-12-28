@@ -189,15 +189,15 @@ func _ready() -> void:
 	if Wire.from_start(): join_session.call_deferred(Wire.from_start())
 	elif ProjectSettings.get_setting("felony/steam_app", 0): steam()
 	for a in args:
-		if a == "trailer": _only_trailer.call_deferred()
+		if a in ["trailer", "story-trailer"]: _only_trailer.call_deferred(a == "story-trailer")
 		if a.begins_with("benchmark"): _only_benchmark.call_deferred(a.get_slice("=", 1) if "=" in a else "run", args)
 		if a.begins_with("map="): play.call_deferred(MapPackage.find(a.substr(4)))
 		if a.begins_with("place="): menu.get_place.call_deferred(a.substr(6).uri_decode())
 
 ## For a recording: the trailer and nothing else (tools/record-trailer.sh).
-func _only_trailer() -> void:
+func _only_trailer(story: bool) -> void:
 	menu.visible = false; Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
-	await Showreel.run()
+	await Showreel.run(story)
 	get_tree().quit()
 
 ## Measures, says what came of it, and ends: `-- benchmark[=tune|costs] [preset=low] [out=file]`.
