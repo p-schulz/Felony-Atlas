@@ -19,4 +19,6 @@ Steam's sizes as of December 2026. Everything is from the running game (`godot/t
 | `icons/shortcut_icon_*` | 256 × 256 PNG and ICO | Shortcut on the desktop |
 | `landscape`, `landscape_logo` | 2560 × 1440 | Not for Steam: website, video, press |
 
+What else Steam wants, and when: [release guide](../steam-release.md).
+
 Still missing: at least five screenshots, 1920 × 1080 or larger, of somebody actually playing.
