@@ -66,6 +66,7 @@ func _ready() -> void:
 	Game.boats = Boats.new()
 	Game.crossings = Crossings.new()
 	Game.town = Town.new(); add_child(Game.town)
+	Game.lifts = Lifts.new(); add_child(Game.lifts)
 	add_child(Game.boats)
 	add_child(Game.crossings)
 	Game.helis = Helis.new()
@@ -366,7 +367,7 @@ func start(options := {}) -> void:
 	Game.left_hand = world.package.manifest.get("left_hand", false)
 	Game.fx.clear()
 	Game.sandbox.clear(); Game.sandbox.on = options.get("sandbox", false)
-	coasting.clear(); Game.fading.clear(); Game.helis.clear(); Game.boats.clear(); Game.crossings.clear(); Game.town.clear()
+	coasting.clear(); Game.fading.clear(); Game.helis.clear(); Game.boats.clear(); Game.crossings.clear(); Game.town.clear(); Game.lifts.clear()
 	if Game.classic: Game.witness.clear(); Game.marks.clear(); Game.cast.clear(); Game.scanner.clear(); Game.blocks.clear(); Game.duty.clear(); Game.gifts.clear(); Game.feast.clear(); Game.habits.clear()
 	Game.indoors.clear(); Game.stunts.clear(); Game.finds.clear(); Game.cameras.clear(); Game.animals.clear(); Game.vans.clear(); Game.sights.clear(); Game.events.clear(); Game.crew.clear(); Game.trailers.clear(); Game.below.clear(); Game.tunnels.clear(); Game.magic.clear()
 	Game.holdup.clear(); Game.holdup = Holdup.new(); Game.trade = Trade.new()
@@ -457,6 +458,7 @@ func start(options := {}) -> void:
 	Game.boats.setup()
 	Game.crossings.setup()
 	Game.town.setup()
+	Game.lifts.setup()
 	Game.finds.setup()
 	Game.cameras.setup()
 	Game.scanner.setup()
@@ -645,7 +647,7 @@ func _action(a: String) -> void:
 		if a in ["pause", "classic"] or not Game.session.host and a in ["next_time", "hour_back", "hour_forward", "weather"]: Bus.note.emit("The host decides that." if not Game.session.host else "Not while others are here."); return
 	match a:
 		"use": use()
-		"jump": if not Game.classic.frozen() and not Game.tumble.active and not Game.boarding.active and not Game.shutter.busy(): Game.player.jump()
+		"jump": if not Game.classic.frozen() and not Game.tumble.active and not Game.boarding.active and not Game.shutter.busy() and not Game.lifts.on(): Game.player.jump()
 		"fire": Game.classic.fire()
 		"classic": Game.classic.set_enabled(not Game.classic.on)
 		"tilt": Settings.put("camera", "above" if tilt else "tilt")
@@ -897,11 +899,13 @@ func use() -> void:
 	if Game.below.use(): return
 	if Game.below.on(): Bus.note.emit("Nothing here. Way out: the green signs."); return
 	if Game.town.holds(): Game.town.use(); return
+	if Game.lifts.on(): Game.lifts.use(); return
 	if not p.aloft and Game.places.use(): return
 	if Game.ride.on(): Game.ride.leave(); return
 	if Game.session and Game.session.squad.riding >= 0: Game.session.squad.alight(); return
 	if Game.session and Game.session.together.use(): return
 	if p.mode == PlayerBody.FOOT:
+		if Game.lifts.use(): return
 		var seat := Game.session.squad.seat_near() if Game.session else -1
 		if seat >= 0: Game.session.squad.get_in(seat); return
 		var c := nearest_vehicle()
@@ -1090,6 +1094,7 @@ func advance(dt: float, input: Intent) -> void:
 	if Game.boarding.active: Game.boarding.wants(input)
 	if k.frozen() or menu.visible or Game.tumble.active or Game.boarding.active or Game.shutter.busy(): input = Intent.new()
 	elif Game.race.holding() or Game.town.holds(): input = Intent.parked()
+	elif Game.lifts.on(): input = Game.lifts.steer(input)
 	else: input = Game.tipsy.sway(input)
 	if p.car and Game.fuel.empty(p.car): input.up = false; if p.forward_speed() < 0.5: input.down = false
 	p.before = Vector2(p.vx, p.vy)
@@ -1107,7 +1112,7 @@ func advance(dt: float, input: Intent) -> void:
 	for q in coasting: seats[q.car] = q.driver
 	Game.crash.seats(seats)
 	var steps := ceili(dt / 0.02)
-	if Game.tumble.active or Game.boarding.active: pass
+	if Game.tumble.active or Game.boarding.active or Game.lifts.on(): pass
 	else: for i in steps: p.update(dt / steps, input, near)
 	if p.held >= 0.5 and world.clock > _told: _told = world.clock + 45.0; Bus.note.emit("The map ends here. The rest is scenery.")
 	Game.tumble.update(dt)
@@ -1190,6 +1195,7 @@ func advance(dt: float, input: Intent) -> void:
 	Game.fuel.update(dt, input)
 	Game.crossings.update(dt)
 	Game.town.update(dt)
+	Game.lifts.update(dt)
 	Game.news.update(dt)
 	Prof.mark("jobs and town life")
 	_rhythm -= dt
@@ -1221,7 +1227,7 @@ func advance(dt: float, input: Intent) -> void:
 			var phone := Game.jobs.state == "ringing" and Game.jobs.near_booth()
 			var car := p.mode == PlayerBody.CAR
 			var door := not Game.places.here().is_empty() or Game.indoors.near() != ""
-			touch.sync(car, "Exit" if car else ("Answer" if phone else "Enter"), car or phone or door or nearest_vehicle() != null or Game.ride.near() != 0 or Game.town.hidden() or not Game.town.near().is_empty() or not Game.sights.here().is_empty() or not Game.below.near().is_empty() or Game.below.on() and Game.below.can_board(), k.on, car and p.car.type == "tank", flying(), Duty.of(p.car) != "" or Game.duty.on() or Game.beat.on or Game.magic.on() and (not car or Magic.is_sleigh(p.car)))
+			touch.sync(car, "Exit" if car else ("Answer" if phone else "Enter"), car or phone or door or nearest_vehicle() != null or Game.ride.near() != 0 or Game.town.hidden() or Game.lifts.on() or Game.lifts.near() != null or not Game.town.near().is_empty() or not Game.sights.here().is_empty() or not Game.below.near().is_empty() or Game.below.on() and Game.below.can_board(), k.on, car and p.car.type == "tank", flying(), Duty.of(p.car) != "" or Game.duty.on() or Game.beat.on or Game.magic.on() and (not car or Magic.is_sleigh(p.car)))
 	_arrow()
 	Prof.mark("interface")
 
@@ -1236,6 +1242,7 @@ func _draw_agents() -> void:
 	for d in k.torches + k.downed: peds.append(d.ped)
 	for d in Game.sandbox.dummies: peds.append(d.ped)
 	peds.append_array(Game.boarding.people())
+	peds.append_array(Game.lifts.people())
 	if Game.session: cars.append_array(Game.session.others.cars()); peds.append_array(Game.session.others.walkers()); cars.append_array(Game.session.shared.cars); peds.append_array(Game.session.shared.peds)
 	if Game.trailers.on: cars.append(Game.trailers.on)
 	cars.append_array(Game.below.cars())

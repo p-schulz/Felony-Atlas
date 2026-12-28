@@ -172,7 +172,7 @@ func capture() -> Dictionary:
 		if p.car == k.tank: o.tank = true
 		if not out: o.mine = true
 		cars.append(o)
-	var at := Game.jobs.start if out else Game.indoors.surface() if Game.indoors.on() else Game.below.surface() if Game.below.on() else Vector3(p.x, p.y, p.h)
+	var at := Game.jobs.start if out else Game.indoors.surface() if Game.indoors.on() else Game.below.surface() if Game.below.on() else Game.lifts.foot() if Game.lifts.on() else Vector3(p.x, p.y, p.h)
 	return { "now": Game.now, "hour": Game.world.hour, "day": Game.world.day, "money": Game.money, "rng": Game.rng.state, "festival": w.event, "feast": Game.feast.capture(),
 		"weather": { "preset": w.preset, "state": w.state, "left": w.left, "rain": w.rain, "fog": w.fog, "snow": w.snow, "wet": w.wet, "puddles": w.puddles, "cover": w.cover, "rng": w.rng.state },
 		"player": { "x": at.x, "y": at.y, "h": at.z, "yaw": p.yaw },

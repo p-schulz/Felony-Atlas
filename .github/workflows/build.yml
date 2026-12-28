@@ -3,6 +3,8 @@
 # android-v*, linux-v* and windows-v* make a release for that platform alone. On main the number in VERSION does
 # it: as long as it lacks one of these tags, the build makes tag and release itself. A tag that has its release
 # already comes from tools/build.py release --publish: nothing to do. That script reads the versions below.
+# RENEW replaces what a release holds under the same number: "1.0.0 2 linux windows" makes the second build of
+# 1.0.0 for these two. It happens once: the text of a release says which build it is.
 name: build
 on:
   push: { branches: ['**'], tags: ['v*', 'android-v*', 'linux-v*', 'windows-v*'] }
@@ -18,10 +20,10 @@ env:
   ZIG: 0.14.1
 
 jobs:
-  # What this run is to release: v is the number, android, linux and windows the tags; empty: nothing.
+  # What this run is to release: v is the number, android, linux and windows the tags; empty: nothing. build: from RENEW, or empty.
   version:
     runs-on: ubuntu-24.04
-    outputs: { v: '${{ steps.v.outputs.v }}', android: '${{ steps.v.outputs.android }}', linux: '${{ steps.v.outputs.linux }}', windows: '${{ steps.v.outputs.windows }}', done: '${{ steps.v.outputs.done }}' }
+    outputs: { v: '${{ steps.v.outputs.v }}', android: '${{ steps.v.outputs.android }}', linux: '${{ steps.v.outputs.linux }}', windows: '${{ steps.v.outputs.windows }}', done: '${{ steps.v.outputs.done }}', build: '${{ steps.v.outputs.build }}' }
     steps:
       - uses: actions/checkout@v4
       - id: v
@@ -40,6 +42,15 @@ jobs:
             grep -qxF "refs/tags/android-v$v" <<< "$tags" || { android="android-v$v"; due=1; }
             grep -qxF "refs/tags/linux-v$v" <<< "$tags" || { linux="linux-v$v"; due=1; }
             grep -qxF "refs/tags/windows-v$v" <<< "$tags" || { windows="windows-v$v"; due=1; }
+            read -r of build which < RENEW || true
+            if [ "$of" = "$v" ] && [[ "$build" =~ ^[0-9]+$ ]]; then
+              for p in $which; do
+                case "$p" in linux|windows) ;; *) echo "::error::RENEW knows linux and windows"; exit 1 ;; esac
+                if gh release view "$p-v$v" --repo "$GITHUB_REPOSITORY" --json body --jq .body 2> /dev/null | grep -qF "Build $build,"; then echo "$p has build $build"; continue; fi
+                printf -v "$p" %s "$p-v$v"; due=1
+              done
+              echo "build=$build" >> "$GITHUB_OUTPUT"
+            fi
           fi
           { echo "v=${due:+$v}"; echo "android=$android"; echo "linux=$linux"; echo "windows=$windows"; } | tee -a "$GITHUB_OUTPUT"
 
@@ -226,13 +237,18 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with: { name: game, path: out }
-      - env: { GH_TOKEN: '${{ github.token }}', TAG: '${{ needs.version.outputs.linux }}' }
+      - env: { GH_TOKEN: '${{ github.token }}', TAG: '${{ needs.version.outputs.linux }}', BUILD: '${{ needs.version.outputs.build }}' }
         run: |
           v="${TAG#linux-v}"; name="felony-atlas-$v-linux-x86_64"
           mkdir "$name" && unzip -q out/felony-atlas-linux.zip -d "$name" && chmod +x "$name/felony-atlas.x86_64"
           tar -czf "$name.tar.gz" "$name"
           printf '%s\n' "For 64-bit PCs with a graphics card that has Vulkan, and Ubuntu 22.04 or a distribution of that age or newer. Unpack \`$name.tar.gz\` and start \`felony-atlas.x86_64\`; keep the files together. Worlds are stored in your home folder, so a new version finds them again." "" "Map data (C) OpenStreetMap contributors, ODbL. SHA-256: \`$(sha256sum "$name.tar.gz" | cut -d' ' -f1)\`" > notes.md
-          gh release create "$TAG" "$name.tar.gz" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Felony Atlas $v for Linux" --notes-file notes.md
+          [ -z "$BUILD" ] || printf '%s\n' "" "Build $BUILD, from ${GITHUB_SHA::7}." >> notes.md
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then      # RENEW: the text comes last, it says that all went well
+            gh release upload "$TAG" "$name.tar.gz" --repo "$GITHUB_REPOSITORY" --clobber
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/$TAG" -f sha="$GITHUB_SHA" -F force=true > /dev/null || echo "::warning::$TAG still points to the older commit"
+            gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --notes-file notes.md
+          else gh release create "$TAG" "$name.tar.gz" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Felony Atlas $v for Linux" --notes-file notes.md; fi
 
   release-windows:
     if: needs.version.outputs.windows != ''
@@ -242,9 +258,14 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with: { name: game, path: out }
-      - env: { GH_TOKEN: '${{ github.token }}', TAG: '${{ needs.version.outputs.windows }}' }
+      - env: { GH_TOKEN: '${{ github.token }}', TAG: '${{ needs.version.outputs.windows }}', BUILD: '${{ needs.version.outputs.build }}' }
         run: |
           v="${TAG#windows-v}"; name="felony-atlas-$v-windows-x86_64"
           mkdir "$name" && unzip -q out/felony-atlas-windows.zip -d "$name" && zip -qr "$name.zip" "$name"
           printf '%s\n' "For 64-bit PCs with Windows 10 or 11 and a graphics card that has Vulkan or DirectX 12. Unpack \`$name.zip\` and start \`felony-atlas.exe\`; keep the files together. Worlds are stored in your user folder, so a new version finds them again." "" "The program is not signed, so Windows may warn at the first start: More info > Run anyway." "" "Map data (C) OpenStreetMap contributors, ODbL. SHA-256: \`$(sha256sum "$name.zip" | cut -d' ' -f1)\`" > notes.md
-          gh release create "$TAG" "$name.zip" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Felony Atlas $v for Windows" --notes-file notes.md
+          [ -z "$BUILD" ] || printf '%s\n' "" "Build $BUILD, from ${GITHUB_SHA::7}." >> notes.md
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then      # RENEW: the text comes last, it says that all went well
+            gh release upload "$TAG" "$name.zip" --repo "$GITHUB_REPOSITORY" --clobber
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/$TAG" -f sha="$GITHUB_SHA" -F force=true > /dev/null || echo "::warning::$TAG still points to the older commit"
+            gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --notes-file notes.md
+          else gh release create "$TAG" "$name.zip" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Felony Atlas $v for Windows" --notes-file notes.md; fi

@@ -16,6 +16,8 @@ struct StairPlaces {
 	std::vector<Cand> cand;
 	std::vector<FlatRoof> roofs;
 	std::vector<Solid> solids;
+	std::vector<FlatRoof> tall;                 // roofs for lifts (lifts.cpp)
+	std::unordered_set<const Footprint *> reached;     // houses with stairs up to the roof
 
 	bool in_other(const Pt &p, const Footprint *own) const {
 		for (const Footprint *fp : footprints.at(p.x, p.y)) {
@@ -790,6 +792,7 @@ void emit_one(Gen &g, const House &H, const HeightFn &ground_at) {
 		if (flat && !saw && holes.empty() && !fp.part && !no_stairs(type) && top - gmin <= 40 && area >= 40 && (g.o.more_stairs || area >= 1000 || hash(double(fp.osm.id) * 13 + 5) < 0.75)) S->cand.push_back({ outer, top, parapet, &fp, f, units });
 		S->solids.push_back({ outer, flat && H.loft.empty() ? top : top + roofH, H.holy.of ? H.holy.of : &fp, spec.raised });
 		if (flat && !saw && !H.holy.role && H.loft.empty() && !(spec.minH > 0) && top - gmin <= 60 && area >= 25) { FlatRoof r; r.outer = outer; r.holes = holes; r.top = top; r.parapet = parapet; r.fp = &fp; r.f = f; r.units = units; S->roofs.push_back(std::move(r)); }
+		if (g.o.lifts && flat && !saw && !H.holy.role && H.loft.empty() && !(spec.minH > 0) && top - gmin >= 12 && area >= 60 && !no_stairs(type)) { FlatRoof r; r.outer = outer; r.holes = holes; r.top = top; r.parapet = parapet; r.fp = &fp; r.f = f; r.units = units; S->tall.push_back(std::move(r)); }
 	}
 	if (!H.loft.empty()) { emit_loft(g, H.loft, H.holy.role ? H.holy.spire : "church_copper", outer, box, top, roofH, f); return; }
 	if (flat) {
@@ -999,6 +1002,31 @@ void emit_billboards(Gen &g, const HeightFn &ground_at) {
 	}
 }
 
+namespace {
+LiftAsk lift_ask(StairPlaces *S, const Gen &g, const FlatRoof &r, const HeightFn &ground_at) {
+	LiftAsk a;
+	a.ground = ground_at; a.road_near = g.road_near;
+	a.free = [S, &g, fp = r.fp](const Pt &p, bool walk) {
+		for (const ShopSign &q : g.out.shops) if (std::fabs(q.x - p.x) < 4.5 && std::fabs(q.y - p.y) < 4.5) return false;       // not before a shop's door
+		return std::fabs(p.x) < S->half - 3 && std::fabs(p.y) < S->half - 3 && !S->in_other(p, fp) && !S->near_road(p, !walk) && !S->near_stairs(p);
+	};
+	a.mark = [S](const Pt &p) { S->mark(p); };
+	return a;
+}
+} // namespace
+// Lifts and hanging platforms on what is tall. Where stairs lead up already, a lift only pays from ten storeys on.
+void emit_lifts(Gen &g, const HeightFn &ground_at) {
+	StairPlaces *S = g.stairs.get();
+	if (!S) return;
+	for (const FlatRoof &r : S->roofs) if (r.links) S->reached.insert(r.fp);
+	for (const FlatRoof &r : S->tall) {
+		if (stopped()) return;
+		const double id = double(r.fp->osm.id), up = r.top - ground_at(r.outer[0].x, r.outer[0].y);
+		const bool lift = up >= 30 || (!S->reached.count(r.fp) && hash(id * 19 + 5) < (up >= 20 ? 0.9 : 0.35));
+		if (lift && plan_lift(g, r, lift_ask(S, g, r, ground_at), false)) S->reached.insert(r.fp);
+		if (up >= 14 && hash(id * 23 + 11) < (up >= 24 ? 0.5 : 0.16)) plan_cradle(g, r, lift_ask(S, g, r, ground_at));
+	}
+}
 void emit_roof_stairs(Gen &g, const HeightFn &ground_at, const HeightFn &foot_at) {
 	StairPlaces *S = g.stairs.get();
 	if (!S) return;
@@ -1030,6 +1058,12 @@ void emit_roof_stairs(Gen &g, const HeightFn &ground_at, const HeightFn &foot_at
 			g.stair_footprints.push_back({ pt(a.x + nx, a.y + ny), pt(b.x + nx, b.y + ny), pt(b.x - nx, b.y - ny), pt(a.x - nx, a.y - ny) });
 		}
 		for (const Landing &l : plan.landings) g.stair_footprints.push_back(landing_poly(l));
+		S->reached.insert(c.fp);
+		if (c.scaffold && g.o.lifts && c.top - plan.base > 8) {      // before the scaffold takes all the walls
+			FlatRoof r;
+			r.outer = c.outer; r.top = c.top; r.parapet = c.parapet; r.fp = c.fp; r.f = c.f; r.units = c.units;
+			plan_lift(g, r, lift_ask(S, g, r, ground_at), true);
+		}
 		if (c.scaffold) wrap_scaffold(g, c.outer, c.top, foot_at, c.f, double(c.fp->osm.id), [&](const Pt &p) { return std::fabs(p.x) < S->half - 3 && std::fabs(p.y) < S->half - 3 && !S->in_other(p, c.fp) && !S->near_road(p, true) && !S->near_stairs(p); });
 	}
 	if (S->roofs.empty()) return;

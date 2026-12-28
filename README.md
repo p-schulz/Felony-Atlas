@@ -121,7 +121,7 @@ it. The streets, houses, trams and trees are the real ones. It starts in Stuttga
 
 | | |
 |---|---|
-| **The city** | Any town on OpenStreetMap, up to 4 × 4 km. Real streets, shops and opening hours. Ground floors you can walk into, roofs you can climb, industry, ports, airports, Autobahn. Worlds are saved, including what you did to them. |
+| **The city** | Any town on OpenStreetMap, up to 4 × 4 km. Real streets, shops and opening hours. Ground floors you can walk into, roofs you can climb or take the lift to, industry, ports, airports, Autobahn. Worlds are saved, including what you did to them. |
 | **Weather and time** | Rain, fog, storm, snow with tracks in it. Day, night, seasons, and people who dress for them. |
 | **Vehicles** | Cars, lorries, buses, motorcycles, bicycles, e-scooters, boats, helicopters, trailers, trams, trains and one tank. They dent, shed parts, burn and explode. |
 | **On foot** | Climbing, swimming (briefly), fist fights, ragdolls. A test site for the ragdolls. |

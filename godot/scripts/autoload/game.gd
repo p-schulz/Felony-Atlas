@@ -48,6 +48,7 @@ var finds: Finds
 var cameras: Cameras
 var atlas: Atlas
 var ride := Ride.new()
+var lifts: Lifts                   # up tall buildings, on the outside
 var town: Town                     # washes, hiding places, taxi ranks
 var crossings: Crossings          # barriers, and what trains do to cars
 var news := News.new()

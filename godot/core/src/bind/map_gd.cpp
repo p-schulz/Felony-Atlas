@@ -659,6 +659,10 @@ OsmMap::Tile OsmMap::decode(const PackedByteArray &glb) const {
 	}
 	T.fronts = std::make_shared<Fronts>();
 	// What is in the way of balconies.
+	for (const Json &q : json_objects["lifts"].items) {
+		const double yaw = q["yaw"].number(), nx = std::cos(yaw), ny = std::sin(yaw), half = q["kind"].str == "cradle" ? 2.3 : 2.1;
+		for (double s = -half; s <= half; s += 0.35) for (double o = -1.1; o < 1; o += 0.35) T.fronts->block(float(q["x"].number() + nx * o - ny * s), float(-(q["y"].number() + ny * o + nx * s)), float(q["h"].number() + 0.5), float(q["top"].number() + 1));
+	}
 	for (const MeshPart &p : parts) {
 		const bool wall = p.material.compare(0, 7, "facade_") == 0;
 		if (!wall && !one_of(p.group, { "stairs", "bridge", "signage" })) continue;

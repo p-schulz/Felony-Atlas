@@ -298,6 +298,17 @@ python3 tools/build.py release --publish
 This builds, tests, packs and makes `macos-v…`. It needs the [GitHub command line](https://cli.github.com), once `gh auth login`, and no
 uncommitted changes outside `godot/bin/`. It does not need the run on GitHub, and does not disturb it.
 
+### The same number again
+
+For a repair of a release that is just out, Linux and Windows only. `RENEW` says which number, which build of it and for what:
+
+```
+1.0.0 2 linux windows
+```
+
+Once that is on `main`, the build replaces the file in the release, moves its tag to the new commit and adds "Build 2, from …" to its text. By that line
+it knows that it is done, so later merges change nothing. For a third build write 3. Nobody who has the first one is told, and both call themselves 1.0.0.
+
 ### When it goes wrong
 
 | What | What it means, what to do |
