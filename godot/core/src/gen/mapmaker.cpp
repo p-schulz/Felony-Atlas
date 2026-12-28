@@ -111,6 +111,7 @@ struct MapJob::Work {
 		if (m.churches >= 0) o.churches = m.churches > 0;
 		if (m.merged_junctions >= 0) o.merged_junctions = m.merged_junctions > 0;
 		if (m.clean_streets >= 0) o.clean_streets = m.clean_streets > 0;
+		if (m.lifts >= 0) o.lifts = m.lifts > 0;
 		if (m.highways >= 0) o.highways = m.highways > 0;
 		if (m.turn_lanes >= 0) o.turn_lanes = m.turn_lanes > 0;
 		if (m.road_tunnels >= 0) o.road_tunnels = m.road_tunnels > 0;

@@ -346,7 +346,7 @@ func t_drive() -> void: await _replay("res://tests/player-test-town.json")
 func t_small() -> void:
 	var raw := FileAccess.get_file_as_bytes(ProjectSettings.globalize_path("res://").path_join("../web/osm-files/map.osm.gz")).decompress_dynamic(-1, FileAccess.COMPRESSION_GZIP)
 	var gen: RefCounted = ClassDB.instantiate("OsmGenerator")
-	var place := { "lat": 48.778625000000005, "lon": 9.17824, "half": 500, "country": "de", "name": "stuttgart-straight", "title": "Stuttgart", "smooth": 0.0, "merged_junctions": 0, "clean_streets": 0, "more_stairs": 0, "earthworks": 0, "ridged_roofs": 0, "road_tunnels": 0, "joined_buildings": 0, "curbstones": 0, "adverts": 0, "hydrants": 0, "street_objects": 0, "scenery": 0, "works": 0, "road_boards": 0, "guard_rails": 0, "turn_lanes": 0, "highways": 0, "churches": 0, "subways": 0 }
+	var place := { "lat": 48.778625000000005, "lon": 9.17824, "half": 500, "country": "de", "name": "stuttgart-straight", "title": "Stuttgart", "smooth": 0.0, "merged_junctions": 0, "clean_streets": 0, "lifts": 0, "more_stairs": 0, "earthworks": 0, "ridged_roofs": 0, "road_tunnels": 0, "joined_buildings": 0, "curbstones": 0, "adverts": 0, "hydrants": 0, "street_objects": 0, "scenery": 0, "works": 0, "road_boards": 0, "guard_rails": 0, "turn_lanes": 0, "highways": 0, "churches": 0, "subways": 0 }
 	gen.begin(place, raw, {})
 	while gen.step(): pass
 	var path := MapMaker.DIR + "stuttgart-straight.fmap"
@@ -677,6 +677,30 @@ func t_sites() -> void:
 	p.stand(c.x + side.x, c.y + side.y, c.z, 0.0)
 	run(3.0)
 	ok(p.h > c.z + 0.7, "the escalator goes up", p.h - c.z)
+	# Up a tall building on the outside, down again, and windows washed on the way.
+	var L := Game.lifts
+	ok(L.all.size() > 15 and L.all.size() == o.lifts.size(), "lifts that all lead to a roof", [L.all.size(), o.lifts.size()])
+	var cab: Lifts.Cabin = L.all.filter(func(q: Lifts.Cabin) -> bool: return q.kind == "lift" and q.top > 40.0)[0]
+	p.stand(cab.door().x, cab.door().y, cab.at.z, 0.0); cab.z = cab.at.z; cab.goal = cab.z
+	main.use()
+	ok(L.on() and L.cab == cab, "into the cabin")
+	run(40.0, null, func() -> bool: return not L.on())
+	ok(absf(p.h - cab.roof.z) < 0.6 and p.h > 40.0 and not Game.map.blocked(p.x, p.y, p.h), "out on the roof", [p.h, cab.roof.z])
+	main.use(); run(40.0, null, func() -> bool: return not L.on())
+	ok(p.h < 1.0 and not Game.map.blocked(p.x, p.y, p.h), "and down", p.h)
+	cab = L.all.filter(func(q: Lifts.Cabin) -> bool: return q.kind == "cradle")[0]
+	cab.z = cab.at.z; cab.goal = cab.z; p.stand(cab.door().x, cab.door().y, cab.at.z, 0.0)
+	L.board(cab); L.wash(cab)
+	var had := Game.money
+	for i in 400:
+		if not L.shift: break
+		var to: float = L.shift.panes.filter(func(q: Dictionary) -> bool: return q.t < Lifts.SOAP)[0].z
+		var keys := Intent.new()
+		keys.up = to > cab.z + 0.3; keys.down = to < cab.z - 0.3
+		run(0.1, keys)
+	ok(Game.money == had + Lifts.PANES * Lifts.PANE + Lifts.BONUS and L.on(), "all panes clean", Game.money - had)
+	p.stand(0.0, 0.0, 0.0, 0.0); run(0.1)
+	ok(not L.on(), "nobody left in it")
 
 ## The town for learning: everything its missions send one to is there, and a jeweller can be emptied.
 func t_town() -> void:
@@ -2518,6 +2542,18 @@ func t_again() -> void:
 	var n := s.laid
 	for i in 20: car.x += 0.3; p.x = car.x; p.vx = 12.0; s.player(p, none, 0.0)
 	ok(s.laid <= n + 2, "rolling wheels do not", s.laid - n)
+	# Across the grass and back on the road.
+	var r: Ruts = Game.fx.ruts
+	var lawn := Vector2.INF
+	for i in 90000:
+		var q := Vector2(i % 300 - 150, i / 300 - 150) * 2.0
+		var g := Game.map.height(q.x, q.y, 0.0, 3.0)
+		if Game.map.lawn(q.x, q.y) > 3.0 and Ruts.turf(q.x, q.y, g) and Game.map.lawn(q.x + 14.0, q.y) <= 0.0: lawn = q; break
+	ok(lawn != Vector2.INF, "a lawn")
+	Game.world.weather.cover = 0.0; r.clear()
+	for i in 100: car.x = lawn.x + i * 0.3; car.y = lawn.y; car.h = Game.map.height(car.x, car.y, car.h if i else 0.0, 3.0); car.yaw = 0.0; r.car(car)
+	ok(r.laid - r.prints >= 8 and r.prints >= 4, "tracks on the grass, mud on the road", [r.laid, r.prints])
+	ok(r._seen.is_empty(), "and then the wheels are clean", r._seen.size())
 	p.leave() if p.has_method("leave") else p.stand(p.x, p.y, p.h, 0.0)
 	# The report.
 	var home := OS.get_environment("HOME")
@@ -2586,7 +2622,10 @@ func t_story() -> void:
 				if q.type == "hack" and Game.marks.wares:
 					if p.mode == PlayerBody.CAR: p.exit(false)
 					var w := Game.marks.wares[0]
-					p.stand(w.x + 2.5, w.y, w.h, PI); Game.scanner.set_on(true); run(0.2)
+					for tries in 4:        # a scooter that happens to come by knocks the player down, and the scanner off
+						run(9.0, null, func() -> bool: return not Game.tumble.active)
+						p.stand(w.x + 2.5, w.y, w.h, PI); Game.scanner.set_on(true); run(0.2)
+						if Game.scanner.on: break
 					ok(Game.scanner.target.get("kind", "") == "box", "a box to switch", [m.id, Game.scanner.on, Game.scanner.target]); main.use()
 				if q.type == "scan": var o: PedBody = Game.cast.units[q.with].officer; if p.mode == PlayerBody.CAR: p.exit(false)
 				if q.type == "scan": var o: PedBody = Game.cast.units[q.with].officer; p.stand(o.x + 9.0, o.y, o.h, PI); Game.scanner.set_on(true); run(1.2); if j.state != "active" or j.job.steps[j.job.i] != q: continue

@@ -40,6 +40,12 @@ Everything, sorted. The short version is in the [README](../README.md#the-short-
 - **Breakable street furniture.** Benches, bins, food stands, bus shelters, yellow post boxes, bottle banks, parking meters, that one grey cabinet. Mapped by volunteers, optional to you.
 - **Pavements with kerbstones, footpaths with setts.** Somebody laid every stone in little arcs. You will notice this once and never again.
 - **Industry.** Chimneys that smoke, cooling towers, silos, tank farms, warehouses with lorries at the dock, ports with cranes and more containers than sense. All the places crime films end in.
+- **Tracks on the grass.** Pressed flat when it is dry, mud when it is wet or the wheels spin, and the mud comes along on
+  to the road for a few metres. The tank does not leave a lawn behind.
+- **Lifts up the outside.** Tall buildings with a flat roof have a service lift: a mast, a cabin, a button. Building
+  sites have a hoist. Good for snipers, helicopters and people who lost an argument with the police.
+- **Work platforms.** Two ropes, a deck, somebody with a sponge. Take it up yourself, or take the shift: windows
+  pay by the pane.
 - **Construction sites.** Scaffolding you can climb, a digger, a mixer, a toilet cabin. Nobody is working. It's authentic.
 - **Level crossings.** With barriers. The train does not brake. This is not a bug, it's a train.
 - **Multi-storey car parks.** You can drive up. All the way. The way down is shorter if you're in a hurry.

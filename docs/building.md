@@ -155,6 +155,10 @@ release of all of them.
 `android-v…`, `linux-v…` and `windows-v…` and the three releases. A number that has its tags already releases nothing, so other merges change nothing. If a build fails, the next
 one on `main` tries again.
 
+**The same number again**, for Linux and Windows: `RENEW` says which number, which build of it and for what, as in `1.0.0 2 linux windows`. Once that is on `main`, the file in
+the release is replaced, its tag moves to the new commit and its text gets the line "Build 2, from …". That happens once; for another one raise the build. Players who have the first
+one are not told, so for more than a repair a new number in `VERSION` is better.
+
 The same by hand, for one platform: a tag `android-v1.2.3` makes a release of the Android app alone, version 1.2.3, code 10203. The number has to rise with every release.
 A tag `linux-v1.2.3` does the same for Linux, as a `.tar.gz` for x86_64, `windows-v1.2.3` for Windows, as a `.zip`.
 The Windows program is not signed, so SmartScreen warns at the first start. On each push it is started once without a window on a Windows machine.

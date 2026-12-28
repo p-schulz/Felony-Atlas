@@ -78,6 +78,8 @@ struct Objects {
 	struct Gate { double x, y, h, yaw, len; std::vector<int> nodes; };      // a barrier at a level crossing: its post, where the arm points
 	std::vector<Gate> gates;
 	struct Stand { double x, y, h, yaw; std::string kind; };
+	struct Lift { std::string kind; double x, y, h, top, yaw, roof, in; };      // lifts.cpp: the middle of the floor; yaw away from the wall, in: m from there onto the roof
+	std::vector<Lift> lifts;
 	std::vector<Stand> ranks, washes, huts;      // town.cpp: where one asks for a taxi, drives in, hides
 	std::vector<double> points, lamps, trees, neon;
 	std::vector<Barrier> lines;
@@ -363,6 +365,16 @@ void emit_neon(Gen &g, const HeightFn &ground_at, std::vector<double> &out);
 void emit_signs(Gen &g, const HeightFn &surface);
 void emit_buildings(Gen &g, const HeightFn &ground_at);
 void emit_roof_stairs(Gen &g, const HeightFn &ground_at, const HeightFn &foot_at);
+// ---------- lifts.cpp ----------
+void emit_lifts(Gen &g, const HeightFn &ground_at);
+struct LiftAsk {
+	HeightFn ground;
+	std::function<bool(double, double, V2 &)> road_near;
+	std::function<bool(const Pt &, bool walk)> free;       // walk: the sidewalk will do
+	std::function<void(const Pt &)> mark;
+};
+bool plan_lift(Gen &g, const struct FlatRoof &r, const LiftAsk &ask, bool site);      // a mast with a cabin, up a wall to the roof
+bool plan_cradle(Gen &g, const struct FlatRoof &r, const LiftAsk &ask);              // a platform on ropes from the roof
 void emit_billboards(Gen &g, const HeightFn &ground_at);
 struct Block { const Pts *outer; double top; const Footprint *fp; bool raised; };       // a house as others see it
 std::vector<Block> blocks_of(const Gen &g);

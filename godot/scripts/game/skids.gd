@@ -1,6 +1,6 @@
 class_name Skids
 extends MultiMeshInstance3D
-## Black marks where tyres let go: the player's when the car slides or the handbrake is on, those of the police when
+## On grass see Ruts. Black marks where tyres let go: the player's when the car slides or the handbrake is on, those of the police when
 ## they stand on theirs. A strip is written once and fades in the shader; the oldest makes room for the newest.
 
 const LIFE := 75.0                 # s, as in skid.gdshader
@@ -34,7 +34,7 @@ func wheel(who: Variant, x: float, y: float, h: float, wide: float, k: float) ->
 		if w: _wheels.erase(who)
 		return
 	var g := Game.map.height(x, y, h, 1.0)
-	if is_nan(g) or Game.map.wet(x, y) == 1: _wheels.erase(who); return
+	if is_nan(g) or Game.map.wet(x, y) == 1 or Game.map.lawn(x, y) > 0.3: _wheels.erase(who); return
 	var at := Vector3(x, y, g)
 	# A mark swells from nothing. After a leap it begins anew.
 	if w.is_empty() or w.at.distance_to(at) > 5.0: _wheels[who] = { "at": at, "k": 0.0, "way": randf() * 40.0, "t": Game.now }; return
@@ -47,7 +47,7 @@ func wheel(who: Variant, x: float, y: float, h: float, wide: float, k: float) ->
 	var side := u.cross(Vector3.UP).normalized() * wide
 	if side.length() > 0.01:
 		_mm.set_instance_transform(_next, Transform3D(Basis((b - a) * 1.03, side.cross(u).normalized(), side), (a + b) / 2.0))
-		_mm.set_instance_color(_next, Color(w.k, k, 1.0 if Game.map.lawn(x, y) > 0.3 else 0.0, 1.0))      # earth, on grass
+		_mm.set_instance_color(_next, Color(w.k, k, 0.0, 1.0))
 		_mm.set_instance_custom_data(_next, Color(_clock, l, w.way, 0.0))
 		_next = (_next + 1) % _mm.instance_count; laid += 1
 		_mm.visible_instance_count = mini(laid, _mm.instance_count); visible = true
@@ -75,6 +75,7 @@ func player(p: PlayerBody, keys: Intent, spin: float) -> void:
 	var brake := smoothstep(15.0, 26.0, v) * 0.6 if keys.down and p.forward_speed() > 3.0 else 0.0
 	var back := maxf(clampf((lat - 1.5) / 3.0, 0.0, 1.0), maxf(brake, spin))
 	if keys.brake: back = maxf(back, smoothstep(3.0, 9.0, v))
+	Game.fx.ruts.tear(c, back)
 	car(c, maxf(brake, clampf((lat - 3.5) / 4.0, 0.0, 0.7)) * hold, back * hold)
 static func _hold(wet: float) -> float: return (1.0 - 0.75 * wet) * (1.0 - smoothstep(0.03, 0.15, Game.world.weather.cover)) * 0.85
 
@@ -88,6 +89,7 @@ func update(dt: float) -> void:
 		if c == null or c.wreck or c.type == "heli" or c == p.car or absf(c.x - p.x) + absf(c.y - p.y) > NEAR: continue
 		var a: float = (_pace.get(c, c.v) - c.v) / dt
 		_pace[c] = c.v
+		Game.fx.ruts.tear(c, smoothstep(6.0, 11.0, a))
 		car(c, smoothstep(6.0, 11.0, a) * _hold(p.wet) * 0.8, smoothstep(6.0, 11.0, a) * _hold(p.wet) * 0.8)
 	for who: Variant in _wheels.keys(): if Game.now - _wheels[who].t > 1.5 or Game.now < _wheels[who].t: _wheels.erase(who)
 	if _pace.size() > 40: _pace.clear()

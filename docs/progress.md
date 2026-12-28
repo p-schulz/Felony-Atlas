@@ -1156,3 +1156,25 @@ It should end with `0 failed`. Then open the editor, press F5 and go through the
 - **Pitched roofs** (`overhang()` in `buildings.cpp`): reach 0.55 m over gables and up to 0.7 m over the eaves, never above the ridge or over a neighbour, with a board as edge. In snow
   (`billow()` in `surface.gdshaderinc`) they rise by 24 cm under a soft cushion with a rounded lip; the tiles show faintly, with thin patches, melt streaks and soot.
   Only for packages with `roofs` in the manifest: cities built before keep their old roofs until they are built again. The three maps that ship with pitched roofs are baked anew.
+
+## Lifts up tall buildings
+
+- `gen/lifts.cpp` (generator option `lifts`, on in the game, off in the comparison with the web edition; `bake-map.mjs --lifts 0`): on buildings with a flat roof from 12 m up, a **service lift**:
+  mast, ties, cage at the foot, a sill over the parapet, a light on top. Where stairs lead up already only from 30 m on. It stands away from the street if it can, never before the door of a
+  shop. Shells on building sites get a yellow **hoist**. A third kind, `cradle`, is a **work platform** on two ropes from beams on the roof. About 80 of them in the small Stuttgart, 27 in Musterstadt.
+- `scripts/game/lifts.gd` moves them. E at the foot or on the roof; the cabin comes by itself when somebody waits, sets off when the door is shut and lets one out at the end. Up and down keys turn it round, or
+  steer the platform. By day somebody works on platforms and hoists. A shift on a platform: six dirty panes, 15 each, 60 on top if it is quick.
+- `objects.json`: `lifts` (kind, x, y, h, top, yaw away from the wall, roof, in), and an entry of kind `lift` in `stairs`, so that planters, lawns, helicopters and hidden packages know the way up. Balconies keep
+  off. Cities built before have none until they are built again.
+- Saved on the way up, one starts again at the foot.
+- Test `sites`. In multiplayer (developer mode) everybody sees their own cabins; others seem to float up the wall.
+
+## The same number, built again
+
+`RENEW` in the root: `1.0.0 2 linux windows` replaces what the releases of 1.0.0 for these two hold, once, when it reaches `main` (`docs/building.md`). Tried with a stand-in for `gh`, not yet for real.
+
+## Tyre tracks on grass
+
+`scripts/game/ruts.gd`, `shaders/rut.gdshader`: strips like those of the rubber (`Skids`), but for wheels that merely roll. Dry grass is pressed flat for 5 minutes; rain, slipping wheels and weight
+turn it into mud with the pattern of the tyre, for up to 8. What the wheels have picked up comes off on the road within 13 to 22 m. All cars within 60 m, bicycles and the tank; one draw call of at most
+5000 strips (1600 on phones), the oldest goes first. Not in snow, there it is `SnowTracks`. Needs no new library and no new map. Test `again`.
