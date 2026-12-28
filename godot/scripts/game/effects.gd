@@ -12,6 +12,7 @@ var booth := Booth.new()
 var loose := Loose.new()
 var fountains := Fountains.new()
 var skids := Skids.new()
+var ruts := Ruts.new()
 var _items: Array[Dictionary] = [] # { node, mat, life, t, fn }
 var _fallen: Array[Dictionary] = []
 var _ball: SphereMesh
@@ -35,7 +36,7 @@ static func _tint(m: ShaderMaterial, tint: Color) -> void:
 func _ready() -> void:
 	_ball = SphereMesh.new()
 	_ball.radius = 1.0; _ball.height = 2.0; _ball.radial_segments = 14; _ball.rings = 8
-	add_child(marker); add_child(booth); add_child(loose); add_child(particles); add_child(fountains); add_child(skids)
+	add_child(marker); add_child(booth); add_child(loose); add_child(particles); add_child(fountains); add_child(skids); add_child(ruts)
 	_blast.light_color = Color("ffa040"); _blast.omni_attenuation = 1.6; _blast.visible = false
 	add_child(_blast)
 	for i in 4:
@@ -283,6 +284,7 @@ func update(dt: float) -> void:
 	loose.update(dt)
 	fountains.update(dt)
 	skids.update(dt)
+	ruts.update(dt)
 	for q: Dictionary in _later.duplicate():
 		q.t -= dt
 		if q.t <= 0.0: _later.erase(q); _pop(q.x, q.y, q.h, q.size)
@@ -314,7 +316,7 @@ func clear() -> void:
 	for f in _fallen: f.node.queue_free()
 	_items.clear(); _fallen.clear(); _later.clear(); _trails.clear(); _fires.clear(); _blast_light = 0.0
 	particles.clear()
-	loose.clear(); fountains.clear(); skids.clear()
+	loose.clear(); fountains.clear(); skids.clear(); ruts.clear()
 	if Game.blaze: Game.blaze.clear()
 
 ## A column of light over a pulsing ring on the ground.

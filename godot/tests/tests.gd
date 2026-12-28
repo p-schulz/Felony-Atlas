@@ -2542,6 +2542,18 @@ func t_again() -> void:
 	var n := s.laid
 	for i in 20: car.x += 0.3; p.x = car.x; p.vx = 12.0; s.player(p, none, 0.0)
 	ok(s.laid <= n + 2, "rolling wheels do not", s.laid - n)
+	# Across the grass and back on the road.
+	var r: Ruts = Game.fx.ruts
+	var lawn := Vector2.INF
+	for i in 90000:
+		var q := Vector2(i % 300 - 150, i / 300 - 150) * 2.0
+		var g := Game.map.height(q.x, q.y, 0.0, 3.0)
+		if Game.map.lawn(q.x, q.y) > 3.0 and Ruts.turf(q.x, q.y, g) and Game.map.lawn(q.x + 14.0, q.y) <= 0.0: lawn = q; break
+	ok(lawn != Vector2.INF, "a lawn")
+	Game.world.weather.cover = 0.0; r.clear()
+	for i in 100: car.x = lawn.x + i * 0.3; car.y = lawn.y; car.h = Game.map.height(car.x, car.y, car.h if i else 0.0, 3.0); car.yaw = 0.0; r.car(car)
+	ok(r.laid - r.prints >= 8 and r.prints >= 4, "tracks on the grass, mud on the road", [r.laid, r.prints])
+	ok(r._seen.is_empty(), "and then the wheels are clean", r._seen.size())
 	p.leave() if p.has_method("leave") else p.stand(p.x, p.y, p.h, 0.0)
 	# The report.
 	var home := OS.get_environment("HOME")

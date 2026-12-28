@@ -1172,3 +1172,9 @@ It should end with `0 failed`. Then open the editor, press F5 and go through the
 ## The same number, built again
 
 `RENEW` in the root: `1.0.0 2 linux windows` replaces what the releases of 1.0.0 for these two hold, once, when it reaches `main` (`docs/building.md`). Tried with a stand-in for `gh`, not yet for real.
+
+## Tyre tracks on grass
+
+`scripts/game/ruts.gd`, `shaders/rut.gdshader`: strips like those of the rubber (`Skids`), but for wheels that merely roll. Dry grass is pressed flat for 5 minutes; rain, slipping wheels and weight
+turn it into mud with the pattern of the tyre, for up to 8. What the wheels have picked up comes off on the road within 13 to 22 m. All cars within 60 m, bicycles and the tank; one draw call of at most
+5000 strips (1600 on phones), the oldest goes first. Not in snow, there it is `SnowTracks`. Needs no new library and no new map. Test `again`.
