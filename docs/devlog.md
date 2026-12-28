@@ -51,6 +51,22 @@ For the technical version there is [progress.md](progress.md).
 42. [Trees in winter](#42-trees-in-winter)
 43. [Reception](#43-reception)
 44. [Corners](#44-corners)
+45. [The tank, properly](#45-the-tank-properly)
+46. [One crossing is one crossing](#46-one-crossing-is-one-crossing)
+47. [Pavements and circles](#47-pavements-and-circles)
+48. [What it sounds like in a tunnel](#48-what-it-sounds-like-in-a-tunnel)
+49. [Police cars that arrive](#49-police-cars-that-arrive)
+50. [Eight reasons to celebrate](#50-eight-reasons-to-celebrate)
+51. [Small print](#51-small-print)
+52. [Other people](#52-other-people)
+53. [2089](#53-2089)
+54. [Horns, sirens, drinks](#54-horns-sirens-drinks)
+55. [A story with a map in it](#55-a-story-with-a-map-in-it)
+56. [The second trailer](#56-the-second-trailer)
+57. [Things that trembled](#57-things-that-trembled)
+58. [Going up](#58-going-up)
+59. [Tyre tracks on grass](#59-tyre-tracks-on-grass)
+60. [1.0.0](#60-100)
 
 ## 1. The port
 
@@ -712,6 +728,216 @@ Chapter 8 ended with ruts that were painted where cars usually drive. Nobody had
 <table><tr>
 <td width="100%"><img src="devlog/corner.jpg" alt="Full brakes, full lock. The rear has its own plans."><br><sub>Full brakes, full lock. The rear has its own plans.</sub></td>
 </tr></table>
+
+## 45. The tank, properly
+
+*26 December*
+
+**First version:** boxes. A large one, a smaller one on top, and a pipe. It worked because nobody stays to look at a tank.
+
+**Now:** a modelled hull and turret, nine wheels a side, and tracks that move as far as the tank does. Camouflage, rust, mud, lamps. It drives, shoots and flattens exactly as before. The paint is for the people who are flattened.
+
+<table><tr>
+<td width="100%"><img src="devlog/tank.jpg" alt="Two of them. The one with the phone box did not see it either."><br><sub>Two of them. The one with the phone box did not see it either.</sub></td>
+</tr></table>
+
+## 46. One crossing is one crossing
+
+*26 December*
+
+**First version:** four of them. Where two streets with separate lanes meet, OpenStreetMap has four points, and the generator built a junction for each. They overlapped, cut into each other and left scraps of pavement in the middle.
+
+**Now:** points that belong together become one junction. In four cities 1,211 junctions turned into 885, and lanes that led nowhere fell from 300 to 162. Ten still tie themselves into a knot at large interchanges. So do the real ones.
+
+<table><tr>
+<td width="50%"><img src="devlog/cross-1.jpg" alt="Before."><br><sub>Before.</sub></td>
+<td width="50%"><img src="devlog/cross-2.jpg" alt="After. Same spot, one opinion."><br><sub>After. Same spot, one opinion.</sub></td>
+</tr></table>
+
+## 47. Pavements and circles
+
+*26 December*
+
+**First version:** streets, pavements and crossings were made one after the other and had never been introduced. Pavements ran across the road, zebra crossings ended on the grass, roundabouts had eight corners.
+
+**Now:** a pass at the end goes over all of it. Pavements stop at the kerb, crossings reach the footpath, kerbs are lowered where you cross. Roundabouts are round, also those that nobody marked as one: a closed loop of one-way streets with nothing in the middle is a roundabout, whatever the map calls it. Karlsruhe has several, so Karlsruhe is now in the box.
+
+<table><tr>
+<td width="50%"><img src="devlog/ring-1.jpg" alt="Karlsruhe, before. A shape, certainly."><br><sub>Karlsruhe, before. A shape, certainly.</sub></td>
+<td width="50%"><img src="devlog/ring-2.jpg" alt="After."><br><sub>After.</sub></td>
+</tr></table>
+
+<table><tr>
+<td width="100%"><img src="devlog/ring-3.jpg" alt="The same ring in the game."><br><sub>The same ring in the game.</sub></td>
+</tr></table>
+
+## 48. What it sounds like in a tunnel
+
+*26 December*
+
+**First version:** a shot sounded the same in a tunnel, a kitchen and a car park.
+
+**Now:** tunnels, stations, sewers and rooms have an echo of their own. Indoors the street stays outside, but audible. Under water everything goes dull. From two stars on there is music, and it takes the police more seriously than you do. Before the first start the game asks for language, brightness, size of text and controls, and then never again. All sounds are still synthetic. People with microphones have been informed.
+
+<table><tr>
+<td width="100%"><img src="devlog/first.jpg" alt="Brightness is set with three parked cars. Of course it is."><br><sub>Brightness is set with three parked cars. Of course it is.</sub></td>
+</tr></table>
+
+## 49. Police cars that arrive
+
+*27 December*
+
+**First version:** they stood or crept for more than half of the time. The route was planned for a point without width, so it squeezed between posts. When it gave up, the car drove straight at you, and at the house in between.
+
+**Now:** a search for things as wide as a car. They slow down before the bend, not in the wall, and back up in time. Standing around fell from 55 to 25 % in Stuttgart, and about twice as many get there. It was a bug that everybody liked.
+
+## 50. Eight reasons to celebrate
+
+*27 December*
+
+**First version:** Christmas. All year round, if you wanted.
+
+**Now:** New Year's Eve, carnival, Easter, midsummer, autumn fair, Halloween, Thanksgiving and Christmas. By the calendar, or from a menu. With decoration, costumes, fireworks and something to do. The date of Easter comes from a formula by Gauss, who did not see this coming. Time got settings as well: a day takes as long as you like, or as long as a day.
+
+<table><tr>
+<td width="50%"><img src="devlog/feast-1.jpg" alt="Halloween. The one in front has been there since seven."><br><sub>Halloween. The one in front has been there since seven.</sub></td>
+<td width="50%"><img src="devlog/feast-2.jpg" alt="Easter. The ears are voluntary."><br><sub>Easter. The ears are voluntary.</sub></td>
+</tr></table>
+
+<table><tr>
+<td width="50%"><img src="devlog/feast-3.jpg" alt="Carnival. He is always there. He does not blink."><br><sub>Carnival. He is always there. He does not blink.</sub></td>
+<td width="50%"><img src="devlog/feast-4.jpg" alt="Midsummer, with pole."><br><sub>Midsummer, with pole.</sub></td>
+</tr></table>
+
+## 51. Small print
+
+*27 December*
+
+**First version:** cars turned round their middle, like a forklift. Tyres screamed and left nothing behind. Feet stood beside the stairs. A failed mission was over, and a crash was a closed window and a feeling.
+
+**Now:** cars follow their rear axle. Tyres leave rubber on the road. Shoes find the step. Cloud shadows cross the town. Outlines can be thin, thick or very sure of themselves. A failed mission offers another try from the last checkpoint. And after a crash the game writes a report, shows it to you and sends it nowhere. The menu also counts missions now. It had said 0 for days, to everybody, and nobody took it personally.
+
+<table><tr>
+<td width="100%"><img src="devlog/ink.jpg" alt="Outlines at 30, 100 and 200 %."><br><sub>Outlines at 30, 100 and 200 %.</sub></td>
+</tr></table>
+
+<table><tr>
+<td width="50%"><img src="devlog/steps.jpg" alt="Feet, on steps. It took a while."><br><sub>Feet, on steps. It took a while.</sub></td>
+<td width="50%"><img src="devlog/crash.jpg" alt="The report. It is about the game, not about you."><br><sub>The report. It is about the game, not about you.</sub></td>
+</tr></table>
+
+## 52. Other people
+
+*27 December*
+
+**First version:** you, and some thousand people who were not real.
+
+**Now:** others can join through Steam. One city, one traffic, chat, squads, and four jobs that need several pairs of hands. The traffic is calculated once, and everybody else gets to watch it, on average 0.8 metres off. The tests play it with two whole games, a bad line and a Steam that is made of cardboard. It has not met the real one yet. So it sits behind developer mode until it has.
+
+<table><tr>
+<td width="100%"><img src="devlog/guests.jpg" alt="Three players, one phone box. The chat is about somebody's parking."><br><sub>Three players, one phone box. The chat is about somebody's parking.</sub></td>
+</tr></table>
+
+## 53. 2089
+
+*27 December*
+
+**First version:** today. Whatever today is.
+
+**Now:** the same town, later. More storeys, light strips, screens, pipes, bridges between the towers, and cars that float as soon as somebody sits in them. The street plan is still the real one: nobody will have fixed that junction by then. It is an experiment and also lives behind developer mode. More eras may follow. Some of them had plague.
+
+<table><tr>
+<td width="50%"><img src="devlog/era-1.jpg" alt="Rain, neon, no extradition."><br><sub>Rain, neon, no extradition.</sub></td>
+<td width="50%"><img src="devlog/era-2.jpg" alt="From above. The dead ends have survived."><br><sub>From above. The dead ends have survived.</sub></td>
+</tr></table>
+
+## 54. Horns, sirens, drinks
+
+*27 December*
+
+**First version:** you could hoot at people for a minute. They crossed the road in front of you, at peace with themselves.
+
+**Now:** they hurry, look, and after the third time shake a fist. Cars make way for a siren, pull over, wait, and after nine seconds lose patience. And bars serve drinks. Four at most. You walk in curves, steer in curves and now and then lie down. Do not drive like that. Do not drive like that here either, it is really hard.
+
+<table><tr>
+<td width="100%"><img src="devlog/drunk.jpg" alt="Glass four. There is one player in this picture."><br><sub>Glass four. There is one player in this picture.</sub></td>
+</tr></table>
+
+## 55. A story with a map in it
+
+*27 December*
+
+**First version:** a main story of nineteen missions. People rang, you drove, somebody paid.
+
+**Now:** sixty missions in six acts, about 640 spoken lines, two endings. The town runs on a live map. Whoever edits the map edits the town, and somebody does. You are a courier who has never asked a question, with a scanner that nobody remembered to lock. It changes lights, opens barriers and tells you things about strangers. People appear in person now, and talk while the camera looks at them. The script was read by a human before a line of it was built. That is more than most scripts get.
+
+<table><tr>
+<td width="100%"><img src="devlog/scan.jpg" alt="The scanner. Everybody has a number. You will wonder about yours."><br><sub>The scanner. Everybody has a number. You will wonder about yours.</sub></td>
+</tr></table>
+
+<table><tr>
+<td width="50%"><img src="devlog/talk.jpg" alt="Emil, about a bolt. It matters."><br><sub>Emil, about a bolt. It matters.</sub></td>
+<td width="50%"><img src="devlog/cast.jpg" alt="Some of the new faces. One of them is lying."><br><sub>Some of the new faces. One of them is lying.</sub></td>
+</tr></table>
+
+## 56. The second trailer
+
+*28 December*
+
+**First version:** the first one shows the city. In one version a taxi drove through the camera, in another the town ended in fog.
+
+**Now:** the camera has its own lane, and there is land behind the town. The second trailer tells the story in 88 seconds, cut to the bar, with lines from the game. Nothing in it is painted. It was rendered on a computer without a graphics card, one picture at a time. That is not a complaint.
+
+<table><tr>
+<td width="100%"><img src="devlog/film.jpg" alt="All green, one street through the seasons, a former car, and everybody at once."><br><sub>All green, one street through the seasons, a former car, and everybody at once.</sub></td>
+</tr></table>
+
+## 57. Things that trembled
+
+*28 December*
+
+**First version:** moving cars shook. Not much, but once you saw it you saw nothing else. There were four causes, and each of them had been hiding behind the others. In the snow parked cars were white, and so were the windscreens of those that drove.
+
+**Now:** they roll. Whoever drives has wiped the glass. Room doors no longer open into the cupboard. Pitched roofs reach over the wall, as roofs do, and in winter they carry a soft thick cushion with the tiles faintly showing through, some soot and a few places where it melts first. Somebody's heating is on.
+
+<table><tr>
+<td width="50%"><img src="devlog/eaves-1.jpg" alt="Snow, with an edge to it."><br><sub>Snow, with an edge to it.</sub></td>
+<td width="50%"><img src="devlog/eaves-2.jpg" alt="Up there. The chimneys stay warm."><br><sub>Up there. The chimneys stay warm.</sub></td>
+</tr></table>
+
+## 58. Going up
+
+*28 December*
+
+**First version:** stairs, or a helicopter. Many tall buildings had neither, and their roofs were a rumour.
+
+**Now:** service lifts on the outside, yellow hoists on building sites, and platforms on two ropes for people who clean windows. You can be one of them: six panes, 15 dollars each. The first cabins were so small that the outline shader filled them with ink. They have a lamp now.
+
+<table><tr>
+<td width="50%"><img src="devlog/lift-1.jpg" alt="The cabin. Press the button, regret nothing."><br><sub>The cabin. Press the button, regret nothing.</sub></td>
+<td width="50%"><img src="devlog/lift-2.jpg" alt="The platform. Please do not look down, that is another department."><br><sub>The platform. Please do not look down, that is another department.</sub></td>
+</tr></table>
+
+## 59. Tyre tracks on grass
+
+*28 December*
+
+**First version:** you could cross a park with a tank, and the park said nothing.
+
+**Now:** dry grass is pressed flat and gets up again. Wet grass, spinning wheels and heavy things make mud, with the pattern of the tyre in it, and the mud comes along onto the road. The first version was nearly black in the rain and invisible in the sun, which is also how one describes a good getaway.
+
+<table><tr>
+<td width="50%"><img src="devlog/grass-1.jpg" alt="Dry. A suggestion."><br><sub>Dry. A suggestion.</sub></td>
+<td width="50%"><img src="devlog/grass-2.jpg" alt="Wet. A statement."><br><sub>Wet. A statement.</sub></td>
+</tr></table>
+
+## 60. 1.0.0
+
+*28 December*
+
+**First version:** 0.1.0, for Android, on the evening of the first day. Its menus did not react to touch. On a telephone.
+
+**Now:** version 1.0.0, for Linux and Windows, for Android as a test build, and for macOS from an actual Mac. What is not finished hides behind developer mode, which is off. The builds for Linux and Windows have already been made a second time under the same number, for the lifts and the lawns. What is missing until it can be sold is written down in the [Steam guide](steam-release.md). The longest item is sound. The shortest is a button.
 
 ---
 
