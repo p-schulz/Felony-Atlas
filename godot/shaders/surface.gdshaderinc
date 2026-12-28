@@ -14,6 +14,7 @@ uniform sampler2DArray fine : source_color, filter_linear_mipmap_anisotropic, re
 uniform sampler2DArray mid : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D signs : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform float relief = 1.0;
+uniform float cushion = 0.0;            // m of snow on pitched roofs (0: a map whose roofs have no edge)
 uniform float tag_layer = -1.0;         // graffiti and posters: four layers of `mid`, four pictures each
 uniform vec3 verge_box = vec3(0.0);     // x0, z0, 1 / size of it
 uniform sampler2D verges : filter_linear, repeat_disable, hint_default_white;    // 5 m to the border of the grass = 1
@@ -28,6 +29,7 @@ varying flat vec4 v_glow;     // colour x strength, track
 varying flat vec4 v_misc;     // metal, unit, hash, flags
 varying flat vec4 v_kind;     // kind, relief in m, m per tile, macro variation
 varying flat vec4 v_more;     // tint of the walls (x = 2: grass, 3: road, 4: its markings, 5: steel stairs, 6: steps, 7: roller doors), second layer (or the ground floor's, -1 none)
+varying float v_edge;         // the edge of a roof: m from below, else -1
 varying vec4 v_pos;           // world position, how far the face looks up
 
 float hash1(float n) { return fract(sin(n * 91.3458) * 47453.5453); }
@@ -85,6 +87,9 @@ void vertex() {
 		vec2 q = UV - 0.5;
 		UV = vec2(q.x * c - q.y * s, q.x * s + q.y * c) + 0.5;
 	}
+	// Snow lifts the roof as a whole; its edge (overhang() in buildings.cpp, v from -64 m) grows with it.
+	v_edge = kind == TILES && abs(NORMAL.y) < 0.2 && UV.y * v_kind.z < -60.0 ? UV.y * v_kind.z + 64.0 : -1.0;
+	if (kind == TILES && (NORMAL.y > 0.42 || v_edge > 0.01)) VERTEX.y += cushion * smoothstep(0.1, 0.9, wx_snow);
 	vec3 world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	// Decals sit a little closer to the eye than what they lie on.
 	if ((flags & 2) != 0) VERTEX += normalize(CAMERA_POSITION_WORLD - world) * 0.035;
@@ -98,6 +103,38 @@ vec4 look_up(float map, float layer, vec2 uv, vec2 dx, vec2 dy) {
 	if (map < 1.5) return textureGrad(fine, vec3(uv, layer), dx, dy);
 	if (map < 2.5) return textureGrad(mid, vec3(uv, layer), dx, dy);
 	return textureGrad(signs, uv, dx, dy);
+}
+// Snow on a pitched roof: a white cushion with soft swells and a thick rounded lip, the tiles faint
+// beneath it (h: their height). up: how far the face looks up; edge: see v_edge. Returns how much of the pixel it covers.
+float swell(vec2 p) { return textureLod(wx_noise, p / 23.0, 3.6).r + 0.45 * textureLod(wx_noise, p / 11.0 + 0.37, 3.8).r; }
+float billow(inout vec3 albedo, inout float rough, inout float metal, inout vec3 n, vec3 pos, float up, float edge, vec3 face, float h) {
+	float deep = smoothstep(0.1, 0.9, wx_snow), on = smoothstep(0.02, 0.16, wx_snow - 0.12 * texture(wx_noise, pos.xz * 0.21).r);
+	const float WIDE = 0.6;
+	vec2 g = vec2(swell(pos.xz + vec2(WIDE, 0.0)) - swell(pos.xz - vec2(WIDE, 0.0)), swell(pos.xz + vec2(0.0, WIDE)) - swell(pos.xz - vec2(0.0, WIDE))) / (2.0 * WIDE);
+	vec3 soft;
+	if (edge < 0.0) {
+		on *= smoothstep(0.26, 0.42, up);
+		soft = normalize(face - vec3(g.x, 0.0, g.y) * 2.2);
+	} else {
+		// The lip hangs a hand down over the board, in waves.
+		float share = edge / 0.2, tall = 0.2 + cushion * deep, y = share * tall, lip = tall - cushion * deep - 0.07 + 0.1 * (texture(wx_noise, vec2(pos.x + pos.z, pos.x - pos.z) / 9.0).r - 0.5);
+		float px = max(fwidth(y), 0.002);
+		on *= smoothstep(lip - px, lip + px, y);
+		float t = clamp((y - lip) / max(tall - lip, 0.01), 0.0, 1.0);
+		soft = normalize(face * cos(t * 1.2) + vec3(0.0, sin(t * 1.2) - 0.35 * (1.0 - smoothstep(0.0, 0.3, t)), 0.0));
+	}
+	// The rows of tiles still show, softly, more where the snow is thin.
+	float hill = swell(pos.xz) / 1.45, seen = edge < 0.0 ? 1.0 - 0.45 * smoothstep(0.35, 0.65, hill) : 0.0;
+	// Nothing stays clean over a city: patches the wind thinned, what melted and ran down the slope, soot and grit.
+	vec2 d = length(face.xz) > 0.02 ? normalize(face.xz) : vec2(0.0, 1.0), q = vec2(dot(pos.xz, vec2(-d.y, d.x)), dot(pos.xz, d));
+	vec4 m = texture(wx_macro, pos.xz / 17.0 + 0.2), c = texture(wx_macro, pos.zx / 4.3 + 0.3);
+	float thin = smoothstep(0.5, 0.85, 0.6 * m.r + 0.4 * c.a), run = smoothstep(0.45, 0.9, texture(wx_macro, vec2(q.x / 3.7, q.y / 31.0)).g), grain = texture(wx_noise, pos.xz * 1.3).r - 0.5;
+	seen *= 0.75 + 0.7 * thin;
+	vec3 dirt = vec3(1.0 + 0.10 * grain) * mix(vec3(1.0), vec3(0.80, 0.83, 0.88), 0.55 * thin) * mix(vec3(1.0), vec3(0.80, 0.79, 0.77), 0.6 * run) * mix(vec3(1.0), vec3(0.62, 0.59, 0.55), 0.6 * smoothstep(0.80, 0.97, c.b) + 0.25 * smoothstep(0.6, 0.95, m.g));
+	n = normalize(mix(n, soft, on * (1.0 - 0.4 * min(seen, 1.0))));
+	albedo = mix(albedo, mix(vec3(0.74, 0.81, 0.92), vec3(0.93, 0.95, 0.98), smoothstep(0.32, 0.62, hill)) * mix(vec3(1.0), vec3(0.62, 0.69, 0.80), min(seen, 1.0) * smoothstep(0.62, 0.2, h)) * dirt, on);
+	rough = mix(rough, 0.9, on); metal *= 1.0 - on;
+	return on;
 }
 // Height of a pixel: alpha, or for props (alpha is their opacity) how bright it is.
 float height_of(vec4 t, bool prop) { return prop ? sqrt(dot(t.rgb, vec3(0.3, 0.6, 0.1))) : t.a; }
@@ -402,7 +439,10 @@ void fragment() {
 			}
 		} else if (v_more.x > 2.5 && v_pos.w > 0.8 && !covered) wx_wear(albedo, rough, pos.xz, h, v_glow.a, v_more.x > 3.5);
 		if (wx_grit > 0.5 && v_pos.w > 0.8 && !covered && kind != SLABS && kind != SMOOTH && (v_more.x == 3.0 || kind == GROUND && v_more.x < 1.5)) wx_street(albedo, rough, pos.xz, v_more.x == 3.0);
-		vec2 pw = covered ? vec2(0.0) : wx_surface(albedo, rough, metal, n, pos, v_pos.w, v_wet.x, v_wet.y, bias, v_wet.w * (1.0 - glass), v_glow.a);
+		vec3 slates = albedo;
+		bool pitched = (kind == TILES || kind == PANEL && (v_kind.y == 4.0 || v_kind.y == 7.0)) && !covered;
+		vec2 pw = covered ? vec2(0.0) : wx_surface(albedo, rough, metal, n, pos, v_pos.w, v_wet.x, v_wet.y, bias, pitched ? 0.0 : v_wet.w * (1.0 - glass), v_glow.a);
+		if (pitched && wx_snow > 0.02) pw *= 1.0 - billow(albedo, rough, metal, n, pos, v_pos.w, v_edge, normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz), kind == TILES ? h : clamp(dot(slates, vec3(0.3, 0.6, 0.1)) * 7.0, 0.0, 1.0));
 		NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 		ALBEDO = to_output(albedo);
 		ROUGHNESS = rough;

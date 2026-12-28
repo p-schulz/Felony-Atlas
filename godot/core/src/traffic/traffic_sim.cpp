@@ -1035,7 +1035,7 @@ void TrafficSim::move(Vehicle *v) {
 			if (v->out > 1.2) { metrics.parked++; remove_vehicle(v); return; }
 		}
 	}
-	if (v->lat != v->lat_to) { const double most = (0.15 + 0.12 * v->v) * DT; v->lat += std::max(-most, std::min(most, v->lat_to - v->lat)); }
+	if (v->lat != v->lat_to) { const double most = (0.15 + 0.12 * v->v) * std::min(1.0, 0.12 + std::fabs(v->lat_to - v->lat) / 0.6) * DT; v->lat += std::max(-most, std::min(most, v->lat_to - v->lat)); }
 	v->gait += v->type == VType::Bicycle && v->a > -0.3 ? ds * 3 : 0;
 	// Release claims behind the rear.
 	const double rear = v->odo - v->L;
@@ -1222,7 +1222,8 @@ void TrafficSim::pose(Vehicle *v) {
 	if (v->lat != 0 && l > 0.1) { v->x += dy / l * v->lat; v->y -= dx / l * v->lat; }
 	v->yaw = l > 0.1 ? std::atan2(dy, dx) : std::atan2(a.ty, a.tx);
 	v->pitch = l > 0.1 ? std::atan2(a.h - b.h, l) : 0;
-	if (v->age == 0 || std::fabs(v->yaw - v->pyaw) > 3) v->settle();
+	if (v->age == 0 || std::fabs(std::remainder(v->yaw - v->pyaw, 2 * PI)) > 3) v->settle();
+	v->course(DT);
 }
 
 // ---------- pedestrians ----------

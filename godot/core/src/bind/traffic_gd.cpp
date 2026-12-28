@@ -454,7 +454,7 @@ Vector3 OsmAgentView::replay(double back) {
 	v.begin();
 	for (Body q : b.cars) {
 		const auto f = cars.find(q.id);
-		q.settle();
+		q.settle(); q.curved = false;
 		if (f != cars.end() && std::fabs(f->second->x - q.x) < 6 && std::fabs(f->second->y - q.y) < 6) { const Body &o = *f->second; q.px = o.x; q.py = o.y; q.ph = o.h; q.pyaw = o.yaw; q.ppitch = o.pitch; }
 		v.vehicle(q, k);
 	}

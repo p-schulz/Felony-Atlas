@@ -7,6 +7,7 @@ global uniform float wx_puddle;
 global uniform float wx_rain;
 global uniform float wx_time;
 global uniform float wx_snow;
+global uniform float wx_fall;              // how much snow is falling
 global uniform vec3 wx_sky_z;
 global uniform vec3 wx_sky_m;
 global uniform vec3 wx_sky_h;

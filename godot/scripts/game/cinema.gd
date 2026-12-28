@@ -325,9 +325,19 @@ class Rail:
 	func put(c: CarBody, s: float, v: float, side := 0.0, slide := 0.0) -> void:
 		var q := at(s, side)
 		var a := yaw(s) + slide
-		var u := Vector2.from_angle(a) * c.L * 0.35
-		var h := _ground(q, c.h)
-		c.place(q.x, q.y, h, a, atan2(_ground(q + u, h) - _ground(q - u, h), u.length() * 2.0) if c.type != "heli" else 0.0)
+		# The ground under the next 5 m each way, near ones count more: a kerb is a slope then, not a kick.
+		var foot := floorf(s * 2.0)
+		var f := s * 2.0 - foot
+		var h := 0.0
+		var rise := 0.0
+		var all := 0.0
+		for i in range(-9, 11):
+			var g := _ground(at((foot + i) * 0.5, side), c.h)
+			var d := i - f
+			var w := 1.0 + cos(PI * d / 10.0)
+			all += w; h += g * w; rise += g * sin(PI * d / 10.0) * PI / 10.0
+		h /= all; rise /= all
+		c.place(q.x, q.y, h, a, atan(rise * 2.0) if c.type != "heli" else 0.0)
 		c.roll = clampf(angle_difference(yaw(s - 3.0), yaw(s + 3.0)) / 6.0 * v * v * (-0.1 if c.is_two_wheeled() else 0.012), -0.6, 0.6)
 		c.v = v; c.out = 0.0
 		var p := Game.player

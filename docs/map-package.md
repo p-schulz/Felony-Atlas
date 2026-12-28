@@ -17,7 +17,7 @@ frame (x, h, -y), which is also Godot's. The square is [-half, half]².
 
 | File | Content |
 |---|---|
-| `manifest.json` | `format` (1), `name`, `title`, `lat`, `lon`, `half`, `country`, `left_hand`, `terrain`, `tile_size`, `attribution`, `license`, `materials`, `tiles` (i, j, file, min, max) |
+| `manifest.json` | `format` (1), `name`, `title`, `lat`, `lon`, `half`, `country`, `left_hand`, `roofs` (1: pitched roofs hang over and have an edge, so snow may lie thick on them), `terrain`, `tile_size`, `attribution`, `license`, `materials`, `tiles` (i, j, file, min, max) |
 | `tiles/t_<i>_<j>.glb` | one mesh per group and material, named `group__material`. `POSITION` float, `NORMAL` signed bytes, `TEXCOORD_0` metres, `_FEATURE_ID` float per vertex |
 | `features.json` | `kinds` and `kind` (class per feature id), `way` (OSM way), `under` and `passage` (what the walk grid needs) |
 | `objects.json` | points, lines, knockable poles, lamps, neon, trees, parked cars, stairs, roof links, tank spots |

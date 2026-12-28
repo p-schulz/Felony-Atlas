@@ -181,12 +181,15 @@ void fragment() {
 			vec4 c = cabin(v_own, normalize(v_own - v_eye), kind, fract(v_inst.x) > 0.1, v_dice);
 			albedo = mix(albedo, c.rgb * 1.3 + albedo * 0.2, c.a * pane * (1.0 - dirt));
 		}
-		// Wipers, two side by side, and the drops they have not reached. Rail cars have none.
-		if (wx_rain > 0.05 && pane > 0.01 && v_face.x > 0.2 && abs(v_face.z) < 0.6 && fract(v_inst.x) > 0.1 && (v_glass & 3) < 2 && v_wear.x < 1.5) {
+		// Wipers, two side by side, and the drops they have not reached. Rail cars have none. Who drives keeps
+		// the glass free of snow, in front as far as the wipers reach; on a parked car it stays.
+		bool driven = fract(v_inst.x) > 0.1 && v_wear.x < 1.5;
+		float clear = driven ? pane : 0.0, fall = max(wx_rain, 0.6 * wx_fall);
+		if ((fall > 0.05 || wx_snow > 0.02) && pane > 0.01 && v_face.x > 0.2 && abs(v_face.z) < 0.6 && driven && (v_glass & 3) < 2) {
 			bool big = kind > 5 && kind < 11;
 			float yc = kind == 3 ? 1.34 : kind == 6 || kind == 10 ? 1.5 : kind == 7 ? 1.9 : kind == 8 ? 2.1 : 1.16, len = big ? 0.85 : 0.56;
 			vec2 q = vec2(v_own.z, (v_own.y - yc) * 1.5 + (big ? 0.45 : 0.36));
-			float a = mix(0.06, 1.75, 0.5 - 0.5 * cos(wx_time * (2.2 + 3.0 * wx_rain) + v_dice * 6.0)), swept = 0.0, blade = 0.0;
+			float a = mix(0.06, 1.75, 0.5 - 0.5 * cos(fall > 0.05 ? wx_time * (2.2 + 3.0 * fall) + v_dice * 6.0 : 0.0)), swept = 0.0, blade = 0.0;
 			for (int i = 0; i < 2; i++) {
 				vec2 p = q - vec2(big ? (i == 0 ? -0.9 : 0.02) : (i == 0 ? -0.62 : -0.02), 0.0);
 				float along = dot(p, vec2(cos(a), sin(a))), off = abs(p.y * cos(a) - p.x * sin(a)), d = length(p), t = atan(p.y, p.x), w = max(fwidth(off), 0.004);
@@ -196,12 +199,14 @@ void fragment() {
 			float drops = smoothstep(0.52, 0.72, texture(wx_noise, q * 2.3 + vec2(0.0, 0.03) * wx_time).r) * wx_rain;
 			albedo = mix(albedo, vec3(0.34, 0.37, 0.39), pane * drops * mix(0.55, 0.10, swept));
 			albedo = mix(albedo, vec3(0.008), blade * pane);
+			// What the blades push down lies at the foot of the glass.
+			clear = pane * max(swept, smoothstep(-0.03, 0.09, q.y - 0.14 * texture(wx_noise, vec2(q.x * 1.7, v_dice)).r));
 		}
 		albedo = mix(albedo, vec3(0.62, 0.68, 0.68), web * 0.75 * pane);
 		r = mix(mix(0.75, r, msk.r), 0.08 + 0.5 * web, pane);
 		r = mix(r, 0.95, max(dirt * 0.8, rust));
 		m *= clean;
-		vec2 pw = wx_surface(albedo, r, m, n, v_pos.xyz, v_pos.w, 0.5, 0.0, 0.0, 0.9, -1.0);
+		vec2 pw = wx_surface(albedo, r, m, n, v_pos.xyz, v_pos.w, 0.5, 0.0, 0.0, 0.9 * (1.0 - clear), -1.0);
 		NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 		ALBEDO = to_output(albedo); ROUGHNESS = r; METALLIC = m; SPECULAR = mix(0.5, 0.8, pane);
 		SKY_LIGHT(light_in(n, (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz));
