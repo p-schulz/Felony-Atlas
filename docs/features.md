@@ -250,5 +250,5 @@ In testing, therefore hidden until developer mode is on. Through Steam, on Windo
 - **Graphics from toaster to space heater.** Four presets, resolution, draw distance, level of detail, frame limit, the usual suspects. Or let it benchmark your machine and pick for you. F3 shows whose fault the stutter is.
 - **Four questions before you start.** Language, brightness, text size, controls. Then it leaves you alone.
 - **Bigger text, bigger interface, no flashing lights, no shaking.** For eyes with opinions.
-- **16 cities in the box.** Amsterdam to Zurich. Built in seconds, no internet needed.
+- **17 cities in the box.** Amsterdam to Zurich. Built in seconds, no internet needed.
 - **English and German.** Es gibt keine Ausrede.

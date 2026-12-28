@@ -1,7 +1,7 @@
 # Building on a Mac, and how releases happen
 
 For the shell on macOS. Everything runs from the root of the repository unless a line says otherwise.
-Reference for all systems, content tools and tests: [building.md](building.md).
+Reference for all systems, content tools and tests: [building.md](building.md). Selling it on Steam: [steam-release.md](steam-release.md).
 
 **In short**
 
