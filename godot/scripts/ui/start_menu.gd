@@ -279,6 +279,7 @@ func _build() -> void:
 				_choice("TRAFFIC", "traffic_radius", [[150, "150 M"], [250, "250 M"], [400, "400 M"], [600, "600 M"], [0, "ALL"]], "HOW FAR AROUND YOU THE CITY LIVES"),
 				_choice("CAMERA", "camera", [["above", "FROM ABOVE"], ["tilt", "TILTED"], ["follow", "TURNING"]], "TURNING: TILTED, WITH YOUR VIEW AHEAD ALWAYS UP"),
 				_slide("CAMERA ANGLE", "pitch", "OF THE TILTED CAMERA. LOWER: MORE HORIZON"),
+				_item("COMPARE IN PICTURES", func() -> void: _find_device(); _go("cams"), "CAMERAS AND CONTROLS"),
 				_choice("CARS AND PEOPLE", "size", [[100, "100 %"], [90, "90 %"], [80, "80 %"], [70, "70 %"], [60, "60 %"], [50, "50 %"]], "SMALLER: WIDER ROADS, MORE ROOM TO DRIVE"),
 				_switch("FUEL", "fuel", tr("VEHICLES RUN DRY. FILLING STATIONS EARN SOMETHING") + (tr(". FROM THE NEXT START") if Game.running else "")),
 				_switch("OPENING FILM", "intro", "BEFORE THE FIRST DAY OF A NEW WORLD"),
@@ -303,6 +304,8 @@ func _build() -> void:
 			_head("SOUND EFFECTS"), _switch("ALL EFFECTS", "effects", "OFF: ONLY RADIO, MUSIC AND THE MENU"), _switch("ECHO", "echo", "IN TUNNELS, STATIONS AND LARGE ROOMS"), _switch("MUFFLED SOUND", "muffle", "THE STREET FROM INDOORS, EVERYTHING UNDER WATER"),
 			_switch("PASSING CARS", "passing", "HIGHER WHEN THEY COME, LOWER WHEN THEY LEAVE, AND THE AIR THEY MOVE"), _return()]
 		"first": r = _first_rows()
+		"cams": r = _camera_rows()
+		"ctl": r = _control_rows()
 		"ease":
 			var share := func(l: Array) -> Array: return l.map(func(v: Variant) -> Array: return [v, "%d %%" % (roundi(v * 100.0) if v is float else v)])
 			r = [_choice("SIZE OF TEXT", "text_size", share.call(Settings.CHOICES.text_size), "WHAT PEOPLE SAY, MESSAGES, ORDERS"),
@@ -329,6 +332,7 @@ func _build() -> void:
 		"load": if maker.busy: r = [_item("CANCEL", maker.cancel)]
 		"missions", "mission", "step": r = missions.rows(_page)
 	for q in r:
+		if q.k == "cards": for c: Array in q.cards: c[1] = tr(c[1]); c[2] = tr(c[2])
 		for k: String in ["label", "value", "tip"]: if q.get(k) is String and q[k]: q[k] = tr(q[k])
 	_rows = r
 	_sel = clampi(_sel, 0, maxi(0, _rows.size() - 1))
@@ -336,16 +340,36 @@ func _build() -> void:
 	_place_rows()
 ## Asked once, before the first game: what one would otherwise look for in the options.
 func ask_first() -> void:
-	_device = "TOUCH" if Settings.touch or Game.touch else ("GAMEPAD" if Input.get_connected_joypads() else "KEYBOARD")
+	_find_device(); _asking = true
 	_root("first")
+func _find_device() -> void: _device = "TOUCH" if Settings.touch or Game.touch else ("GAMEPAD" if Input.get_connected_joypads() else "KEYBOARD")
 func _first_rows() -> Array[Dictionary]:
 	var r: Array[Dictionary] = [_choice("LANGUAGE", "language", [["auto", "AUTOMATIC"], ["en", "ENGLISH"], ["de", "DEUTSCH"]], "AUTOMATIC: AS THE SYSTEM"),
 		_slide("BRIGHTNESS", "brightness", "UNTIL THE FIRST CAR IS HARD TO SEE AND THE SECOND IS NOT"), { "k": "dark" },
 		_choice("SIZE OF TEXT", "text_size", Settings.CHOICES.text_size.map(func(v: int) -> Array: return [v, "%d %%" % v]), "WHAT PEOPLE SAY, MESSAGES, ORDERS"), { "k": "sample" }]
-	if _device == "KEYBOARD": r.append(_choice("CONTROLS", "controls", [["standard", "MOUSE"], ["turn", "TURN"]], "MOUSE: FACE THE CROSSHAIR. TURN: A AND D TURN, W AND S WALK"))
-	r.append(_item({ "KEYBOARD": "ALL KEYS", "GAMEPAD": "ALL BUTTONS", "TOUCH": "WHAT THE BUTTONS DO" }[_device], _go.bind("keys"), "TO LOOK AT" if _device == "TOUCH" else "TO LOOK AT OR TO CHANGE"))
-	r.append(_item("READY", _answered, "ALL OF THIS IS IN THE OPTIONS AS WELL")); r[-1].color = Grit.GREEN
+	r.append(_next("cams"))
 	return r
+var _asking := false               # these are the questions of the first start, not a look from the options
+func _next(page: String) -> Dictionary: var q := _item("NEXT", _go.bind(page)); q.color = Grit.GREEN; return q
+func _ready_row() -> Dictionary: var q := _item("READY", _answered, "ALL OF THIS IS IN THE OPTIONS AS WELL"); q.color = Grit.GREEN; return q
+func _keys_row() -> Dictionary: return _item({ "KEYBOARD": "ALL KEYS", "GAMEPAD": "ALL BUTTONS", "TOUCH": "WHAT THE BUTTONS DO" }[_device], _go.bind("keys"), "TO LOOK AT" if _device == "TOUCH" else "TO LOOK AT OR TO CHANGE")
+## Pictures to choose from, side by side. options: [value, name, what it is like, picture].
+func _cards(key: String, options: Array, tip: String) -> Dictionary:
+	var at := 0
+	for i in options.size(): if options[i][0] == Settings.get_value(key): at = i
+	return { "k": "cards", "key": key, "cards": options, "at": at, "tip": tip, "off": false, "pick": func(i: int) -> void: Settings.put(key, options[posmod(i, options.size())][0]) }
+func _camera_rows() -> Array[Dictionary]:
+	var how: String = { "KEYBOARD": tr("IN THE GAME: %s TILTS IT, %s MAKES IT TURN WITH YOU") % [Signs.key("tilt"), Signs.key("follow")], "GAMEPAD": tr("IN THE GAME: %s CHANGES IT") % Signs.pad(JOY_BUTTON_DPAD_RIGHT), "TOUCH": tr("IN THE GAME: THE BUTTON 3D CHANGES IT") }[_device]
+	var r: Array[Dictionary] = [_cards("camera", [["above", "FROM ABOVE", "LIKE A MAP. THE SAME VIEW IN ALL DIRECTIONS. NORTH IS UP", "above"], ["tilt", "TILTED", "HOUSES HAVE FRONTS, AND YOU SEE FURTHER AHEAD. NORTH IS UP", "tilt"], ["follow", "TURNING", "TILTED, AND BEHIND YOU. WHERE YOU ARE HEADING IS UP", "follow"]], how)]
+	if _device == "TOUCH": r.append(_keys_row())
+	else: r.append(_next("ctl"))
+	if not _asking: r.append(_return())
+	elif _device == "TOUCH": r.append(_ready_row())
+	return r
+func _control_rows() -> Array[Dictionary]:
+	var tip := "A CONTROLLER NEEDS NO CHOICE. THIS IS FOR KEYBOARD AND MOUSE" if _device == "GAMEPAD" else "WITH THE TURNING CAMERA THE MOUSE TURNS THE VIEW AS WELL" if Settings.get_value("camera") == "follow" and Settings.get_value("controls") == "standard" else "THIS IS FOR WALKING. CARS ARE STEERED THE SAME WAY IN BOTH"
+	return [_cards("controls", [["standard", "MOUSE", "YOU LOOK AT THE CROSSHAIR. THE KEYS WALK UP, DOWN, LEFT AND RIGHT ON THE SCREEN, SO YOU CAN BACK OFF AND STILL AIM", "foot"],
+		["turn", "TURN", tr("%s AND %s TURN YOU, %s WALKS WHERE YOU LOOK. SHOTS GO THERE TOO. NO AIMING BY MOUSE") % [Signs.key("left"), Signs.key("right"), Signs.key("up")], "foot"]], tip), _keys_row(), _ready_row() if _asking else _return()]
 ## The last game did not end properly: what to do with the report. Nothing leaves this computer by itself.
 var _report := ""
 func ask_crash() -> void: _report = BlackBox.last; _root("crash")
@@ -361,7 +385,7 @@ func _crash_rows() -> Array[Dictionary]:
 	r.append(_item("CARRY ON", func() -> void: if _trail: _go_back() else: _root()))
 	return r
 func _answered() -> void: 
-	Settings.put("setup", true); _beep("menu_ok")
+	_asking = false; Settings.put("setup", true); _beep("menu_ok")
 	if BlackBox.last: ask_crash()
 	else: _root()
 ## Pixels of a line of dialog.
@@ -689,7 +713,7 @@ func _map() -> Dictionary:
 	return _maps[0] if _maps else {}
 ## Pages to read: up and down scroll.
 func _reading() -> bool: return _page in ["status", "credits"] or _page == "keys" and _device == "TOUCH"
-func _title() -> String: return tr({ "worlds": "WORLDS", "films": "TRAILER", "world": "WORLD", "create": "NEW WORLD", "city": "SELECT CITY", "new": "NEW CITY", "options": "OPTIONS", "game": "GAME", "feasts": "FESTIVALS", "party": "MULTIPLAYER", "mate": "PLAYER", "works": "JOBS TOGETHER", "graphics": "GRAPHICS", "dev": "TOOLS", "bench": "RESULT", "sandbox": "TEST SITE", "sound": "SOUND", "first": "BEFORE YOU START", "ease": "SEEING AND READING", "look": "LOOK", "status": "STATUS", "feats": "ACHIEVEMENTS", "cheats": "CHEATS", "keys": "CONTROLS", "credits": "CREDITS", "crash": "REPORT", "ask": "SURE?", "load": "PLEASE WAIT", "missions": "MISSIONS", "mission": "MISSION", "step": "STEP" }.get(_page, ""))
+func _title() -> String: return ((tr("CAMERA") + "  2/%d" % (2 if _device == "TOUCH" else 3)) if _page == "cams" else tr("CONTROLS") + "  3/3") if _asking and _page in ["cams", "ctl"] else tr({ "cams": "CAMERA", "ctl": "CONTROLS", "worlds": "WORLDS", "films": "TRAILER", "world": "WORLD", "create": "NEW WORLD", "city": "SELECT CITY", "new": "NEW CITY", "options": "OPTIONS", "game": "GAME", "feasts": "FESTIVALS", "party": "MULTIPLAYER", "mate": "PLAYER", "works": "JOBS TOGETHER", "graphics": "GRAPHICS", "dev": "TOOLS", "bench": "RESULT", "sandbox": "TEST SITE", "sound": "SOUND", "first": "BEFORE YOU START", "ease": "SEEING AND READING", "look": "LOOK", "status": "STATUS", "feats": "ACHIEVEMENTS", "cheats": "CHEATS", "keys": "CONTROLS", "credits": "CREDITS", "crash": "REPORT", "ask": "SURE?", "load": "PLEASE WAIT", "missions": "MISSIONS", "mission": "MISSION", "step": "STEP" }.get(_page, ""))
 
 # ---------- moving around ----------
 signal leave
@@ -792,7 +816,7 @@ func _copy_running() -> void:
 	if id: _say(tr("SAVED AS") + " " + SaveGame.read(id)[0].name, GOLD)
 	else: _say("THE COPY CANNOT BE SAVED")
 
-func _can(i: int) -> bool: return i >= 0 and i < _rows.size() and _rows[i].k in ["item", "value", "field"] and not _rows[i].get("off", false)
+func _can(i: int) -> bool: return i >= 0 and i < _rows.size() and _rows[i].k in ["item", "value", "field", "cards"] and not _rows[i].get("off", false)
 func _step(by: int) -> void:
 	if _reading(): _scroll = clampf(_scroll + by * _rh() * 2.0, 0.0, _over()); return
 	for i in _rows.size():
@@ -819,12 +843,24 @@ func _slide_to(x: float) -> void:
 	_rows[_sel].set.call(clampf((x - r.position.x) / r.size.x, 0.0, 1.0)); _note = ""; _build()
 	if _rows[_sel].value != was: _beep("menu_move")
 func _shift(by: int) -> void:
+	if _can(_sel) and _rows[_sel].has("pick"): _pick(_rows[_sel].at + by); return
 	if not _can(_sel) or not _rows[_sel].has("step"): return
 	_rows[_sel].step.call(by)
 	_note = ""
 	_beep("menu_move"); _build()
+func _pick(i: int) -> void:
+	_rows[_sel].pick.call(i); _note = ""
+	_beep("menu_move"); _build()
+## Where card n of row i is.
+func _card(i: int, n: int) -> Rect2:
+	var r := Rect2(_view.position.x + 4.0, _tops[i] - _scroll + 1.0, _view.size.x - 8.0, _tall(_rows[i]) - 6.0)
+	var many: int = _rows[i].cards.size()
+	if _upright(): var h := (r.size.y - 6.0 * (many - 1)) / many; return Rect2(r.position.x, r.position.y + n * (h + 6.0), r.size.x, h)
+	var w := (r.size.x - 8.0 * (many - 1)) / many
+	return Rect2(r.position.x + n * (w + 8.0), r.position.y, w, r.size.y)
 func _enter() -> void:
 	if not _can(_sel): return
+	if _rows[_sel].has("pick"): _step(1); _beep("menu_move"); return
 	if _rows[_sel].has("step"): _shift(1)
 	else: _rows[_sel].act.call()
 ## Ahead of the game's own keys, as this node is deeper in the tree.
@@ -900,6 +936,9 @@ func _gui_input(e: InputEvent) -> void:
 			var i := _row_at(q)
 			if i < 0: return
 			_sel = i
+			if _rows[i].has("pick"):
+				for n: int in _rows[i].cards.size(): if _card(i, n).has_point(q): _pick(n); break
+				return
 			var part := _part_at(i, q)
 			if absi(part) == 1:
 				if _part_at(i, from) == part: _shift(part)
@@ -985,6 +1024,11 @@ func _tall(q: Dictionary) -> float:
 		"text": return 12.0
 		"fact", "bar": return 13.0
 		"dark": return 34.0
+		"cards":
+			if _upright(): return 98.0 * q.cards.size()
+			var rest := 0.0
+			for o in _rows: if o.k != "cards": rest += _tall(o)
+			return maxf(100.0, _h - 78.0 - rest)
 		"sample": return _sample_px() / _u * 1.5 + 6.0
 	if _page == "main": return clampf((_h - _head_h() - 40.0) / maxi(1, _rows.size()), _rh(), maxf(_rh(), 21.0))
 	return _rh() + (2.0 if _page == "ask" else 0.0)
@@ -1241,6 +1285,7 @@ func _draw_row(q: Dictionary, y: float, on: bool) -> void:
 				var n := i - 10
 				var lit: bool = n == 0 or n > 0 and n <= q.value or n < 0 and n >= q.value
 				_box(b - 108 + i * 5, ty, 4, 7, (INK if n == 0 else (q.color if n > 0 else RED)) if lit else Color(1, 1, 1, 0.12))
+		"cards": _draw_cards(q, on)
 		"dark": _draw_dark(Rect2(a + 10, y + 2.0, b - a - 14, 30.0))
 		"sample":
 			_sheet.draw_rect(Rect2(a + 10, y + 1.0, b - a - 14, _tall(q) - 4.0), Color(0, 0, 0, 0.6))
@@ -1248,6 +1293,70 @@ func _draw_row(q: Dictionary, y: float, on: bool) -> void:
 			_sheet.draw_string(Grit.text(), Vector2(a + 18, y + _tall(q) / 2.0 - 1.0) * _u + Vector2(0, _sample_px() * 0.36), tr("Falk. Can you read this?"), HORIZONTAL_ALIGNMENT_LEFT, (b - a - 28) * _u, _sample_px(), INK)
 			_sheet.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE * _u)
 		"text": _tx(Vector2(_w / 2, ty), _cut(q.label, b - a), q.color, 1.0, 0.5)
+var _shown := {}                   # the pictures of the cards: what is drawn has to stay loaded
+func _draw_cards(q: Dictionary, on: bool) -> void:
+	var row := _rows.find(q)
+	var side := _upright()
+	var room := _card(row, 0).size.x
+	var texts: Array = q.cards.map(func(o: Array) -> Array: return _wrap(o[2].to_upper(), ((room * 0.5 - 12.0) if side else room - 10.0) / 0.85))
+	var most: int = texts.reduce(func(k: int, l: Array) -> int: return maxi(k, l.size()), 0)
+	for n: int in q.cards.size():
+		var o: Array = q.cards[n]
+		var r := _card(row, n)
+		var mine: bool = n == q.at
+		var hot: bool = on and not Game.touch and r.has_point(_over_at)
+		var words: Array = texts[n]
+		var p := Rect2(r.position, Vector2(r.size.x * 0.5, r.size.y) if side else Vector2(r.size.x, r.size.y - 21.0 - 10.0 * most)).grow(-2.0)
+		_sheet.draw_rect(r, Color(0, 0, 0, 0.5)); if mine: _sheet.draw_rect(r, Color(FIRE, 0.3))
+		if not _shown.has(o[3]): _shown[o[3]] = load("res://assets/guide/%s.webp" % o[3])
+		var tex: Texture2D = _shown[o[3]]
+		var size := Vector2(tex.get_size())
+		var part := p.size / maxf(p.size.x / size.x, p.size.y / size.y)          # as much of it as fills the frame
+		_sheet.draw_texture_rect_region(tex, p, Rect2((size - part) / 2.0, part), Color.WHITE if mine or hot else Color(0.62, 0.62, 0.62))
+		if q.key == "camera": _draw_heading(p, o[0])
+		else: _draw_steps(p, o[0] == "standard")
+		var at := Vector2(p.end.x + 8.0, r.position.y + 6.0) if side else Vector2(r.position.x + 6.0, p.end.y + 4.0)
+		_tx(at, o[1], GOLD if mine else INK, 1.35, 0.0, Grit.head())
+		if mine: _tx(Vector2(r.end.x - 5.0, at.y), "✓", GOLD, 1.0, 1.0)
+		for i in words.size(): _tx(at + Vector2(0, 14.0 + 10.0 * i), words[i], INK if mine else DIM, 0.85)
+		if mine or hot: _sheet.draw_rect(r, Color(GOLD, 1.0 if on and mine else 0.45), false, 1.2)
+func _arrow(line: PackedVector2Array, c: Color) -> void:
+	var tip := line[-1]
+	var u := (tip - line[-2]).normalized()
+	var head := func(s: float) -> PackedVector2Array: return PackedVector2Array([tip + u * s * 1.3, tip + u.orthogonal() * s - u * s * 0.4, tip - u.orthogonal() * s - u * s * 0.4])
+	_sheet.draw_polyline(line, Color(0, 0, 0, 0.75), 3.4); _sheet.draw_colored_polygon(head.call(4.6), Color(0, 0, 0, 0.75))
+	_sheet.draw_polyline(line, c, 1.8); _sheet.draw_colored_polygon(head.call(3.4), c)
+## Where the car goes, and where north is.
+func _draw_heading(p: Rect2, mode: String) -> void:
+	var u := Vector2.UP if mode == "follow" else Vector2.RIGHT
+	var m := p.get_center() + u * p.size.y * 0.14
+	_arrow([m, m + u * p.size.y * 0.16], GOLD)
+	var c := Vector2(p.end.x - 11.0, p.position.y + 11.0)
+	var north := Vector2.LEFT if mode == "follow" else Vector2.UP
+	_sheet.draw_circle(c, 9.0, Color(0, 0, 0, 0.7))
+	_sheet.draw_colored_polygon([c + north * 8.0, c + north.orthogonal() * 3.0 + north * 1.0, c - north.orthogonal() * 3.0 + north * 1.0], RED)
+	_tx(c - north * 3.5 - Vector2(0, 5.0), "N", INK, 0.7, 0.5)
+## What the keys do to somebody who looks to the upper right.
+func _draw_steps(p: Rect2, mouse: bool) -> void:
+	var m := p.get_center()
+	var k := p.size.y / 100.0
+	var look := Vector2.from_angle(-deg_to_rad(40.0))
+	var cap := func(at: Vector2, action: String) -> void: _tx(at - Vector2(0, 5.0), Signs.key(action), INK, 1.15, 0.5)
+	if mouse:
+		var to := m + look * 58.0 * k
+		for i in range(5, 11): _sheet.draw_line(m + look * i * 4.8 * k, m + look * (i * 4.8 + 2.6) * k, Color("ff6a5a"), 1.0)
+		_sheet.draw_arc(to, 4.0, 0, TAU, 20, Color("ff6a5a"), 1.2)
+		for i in 4: _sheet.draw_line(to + Vector2.from_angle(i * PI / 2) * 2.4, to + Vector2.from_angle(i * PI / 2) * 6.4, Color("ff6a5a"), 1.2)
+		_tx(to + Vector2(13.0, -5.0), Signs.mouse(MOUSE_BUTTON_LEFT), INK, 1.3, 0.5)
+		for q: Array in [["up", Vector2.UP], ["down", Vector2.DOWN], ["left", Vector2.LEFT], ["right", Vector2.RIGHT]]:
+			_arrow([m + q[1] * 17.0 * k, m + q[1] * 27.0 * k], INK); cap.call(m + q[1] * 40.0 * k, q[0])
+		return
+	for q: Array in [["up", 1.0], ["down", -1.0]]:
+		_arrow([m + look * q[1] * 19.0 * k, m + look * q[1] * 29.0 * k], INK); cap.call(m + look * q[1] * 42.0 * k, q[0])
+	for q: Array in [["left", -1.0], ["right", 1.0]]:
+		var bow := PackedVector2Array()
+		for i in 9: bow.append(m + look.rotated(q[1] * deg_to_rad(28.0 + i * 6.0)) * 27.0 * k)
+		_arrow(bow, GOLD); cap.call(m + look.rotated(q[1] * deg_to_rad(104.0)) * 32.0 * k, q[0])
 ## The chosen row: a wash of rust that thins out to the right.
 func _mark(x: float, y: float, w: float, h: float) -> void:
 	_sheet.draw_polygon([Vector2(x, y), Vector2(x + w, y), Vector2(x + w, y + h), Vector2(x, y + h)], [Color(FIRE, 0.75), Color(FIRE, 0.12), Color(FIRE, 0.12), Color(FIRE, 0.75)])

@@ -26,9 +26,13 @@ enum Joint { HEAD, SHOULDER_L, SHOULDER_R, HIP_L, HIP_R, ELBOW_L, ELBOW_R, HAND_
 // look: how far the head is turned to the left, nod: down. key: which posture this is (a change is blended).
 // curl: how far the fingers are bent, toe: how far the toes are (up from the sole), twist: the palm turned inward;
 // tool: where something in the right hand points to.
-struct Skeleton { V3 at[JOINTS], sole[2]; double look = 0, nod = 0; int key = 0; double curl[2] = { 0.35, 0.35 }, toe[2] = { 0, 0 }, twist[2] = { 0, 0 }; V3 tool{ 1, 0, 0 }; };
+// point: the index finger stretched out, trigger: bent round one. jaw: how far the mouth is open, smile: corners up or down,
+// brow: up (surprised) or down (angry); all about -1 .. 1.
+struct Skeleton { V3 at[JOINTS], sole[2]; double look = 0, nod = 0; int key = 0; double curl[2] = { 0.35, 0.35 }, toe[2] = { 0, 0 }, twist[2] = { 0, 0 }, point[2] = { 0, 0 }, trigger[2] = { 0, 0 }, jaw = 0, smile = 0, brow = 0; V3 tool{ 1, 0, 0 }; };
 // Two bones from a to b, the joint between them bent toward `out`; b comes nearer if it is too far away.
 V3 bend(const V3 &a, V3 &b, double l1, double l2, const V3 &out);
+// Person::aim, only for pictures (tests/art.gd, scene=glance).
+enum { LOOKS_BACK = 20, HOLDS_HAND, PASSES_BY };
 Skeleton pose_of(const Person &p, double pace, double time, bool umbrella = false);
 
 // For playing around with (the test site): the same for everyone.

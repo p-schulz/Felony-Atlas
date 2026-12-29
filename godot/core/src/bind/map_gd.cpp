@@ -551,10 +551,15 @@ Ref<ArrayMesh> OsmMap::build_fronts(int ticket, double size) {
 	std::pair<std::shared_ptr<Fronts>, std::vector<float>> f;
 	if (const auto it = tickets.find(ticket); it != tickets.end()) { f = std::move(it->second); tickets.erase(it); }
 	lock->unlock();
-	FrontMesh m;
-	if (f.first) osmcore::build_fronts(*f.first, f.second, float(size), m);
+	FrontMesh m, small;
+	if (f.first) osmcore::build_fronts(*f.first, f.second, float(size), m, small);
 	balcony_count += m.balconies;
-	return mesh_of(m);
+	Ref<ArrayMesh> big = mesh_of(m);
+	const Ref<ArrayMesh> bits = mesh_of(small);
+	if (bits.is_null()) return big;
+	if (big.is_null()) big.instantiate();
+	big->set_meta("small", bits);
+	return big;
 }
 
 Ref<ArrayMesh> OsmMap::aerials(int i, const PackedVector2Array &keep) {

@@ -45,7 +45,7 @@ it. The streets, houses, trams and trees are the real ones. It starts in Stuttga
 </tr>
 <tr>
 <td><img src="docs/images/shop.jpg" alt="A gun shop at night, lit windows above it"><br>
-<b>Things to waste money on</b><br>Garages, gun shops, clothes, food, safe houses. They sit where the real city has its shops. The bakery near you may have changed its range.</td>
+<b>Things to waste money on</b><br>Garages, gun shops, clothes, barbers, food, safe houses. They sit where the real city has its shops. The bakery near you may have changed its range.</td>
 <td><img src="docs/images/menu.jpg" alt="The main menu: a wet street at night with a patrol car"><br>
 <b>A main menu</b><br>It rains, a patrol car waits, nobody is happy. Sets expectations correctly.</td>
 </tr>

@@ -121,6 +121,8 @@ public:
 	// 1 or 0: vehicles painted for the country; lamps of the police, of the others (0 red and blue, 1 blue,
 	// 2 red); then jacket, trousers, cap, band, badge of police, medics, fire fighters.
 	void set_livery(const godot::PackedInt32Array &a);
+	void set_cast(const godot::PackedInt32Array &a);
+	static int people_row() { return AgentView::ROW; }
 	void set_look(double night, double time, bool semantic) { v.night = night; v.time = time; v.semantic = semantic; }
 	bool has_shades() const { return true; }
 	void build_signals(const godot::Ref<OsmMap> &map);

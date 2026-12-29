@@ -5,7 +5,7 @@ extends RefCounted
 
 const GREEN := Grit.GREEN
 const WHERE: Array[Array] = [["CLOSE BY", [40, 120]], ["A FEW STREETS", [150, 400]], ["FAR", [400, 900]], ["VERY FAR", [900, 2500]]]
-const PLACES: Array[String] = ["garage", "guns", "food", "medic", "clothes", "jewel", "house", "station", "clinic", "bank", "stop", "fuel"]
+const PLACES: Array[String] = ["garage", "guns", "food", "medic", "clothes", "jewel", "house", "station", "clinic", "bank", "stop", "fuel", "barber"]
 const LIMITS: Array[int] = [0, 30, 45, 60, 90, 120, 180, 300, 600]
 const PAY: Array[int] = [0, 50, 100, 200, 300, 500, 800, 1200, 2000, 3000, 5000]
 const CARS: Array[Array] = [["ANY", ["car", "van"]], ["CAR", ["car"]], ["VAN", ["van"]], ["LORRY", ["truck"]], ["BUS", ["bus"]], ["MOTORCYCLE", ["motorcycle"]], ["TAXI", ["taxi"]]]

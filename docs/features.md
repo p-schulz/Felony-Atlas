@@ -65,7 +65,7 @@ Everything, sorted. The short version is in the [README](../README.md#the-short-
 - **Rain, fog, storm and snow.** Puddles collect, wheels leave ruts, boots leave prints.
 - **Day and night.** With neon, headlights, street lamps, and rush hours at the hours you'd expect.
 - **Seasons for the trees.** Blossom, autumn colours, sticks. Firs and pines sit winter out in green, with snow on top.
-- **People dress for it.** Coats, scarves and gloves in January, shorts in July. There is an actual temperature. The city now has better sense than half of its real residents.
+- **People dress for it.** Coats, turtlenecks and gloves in January, shorts in July. There is an actual temperature. The city now has better sense than half of its real residents.
 
 ## Getting around
 

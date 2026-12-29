@@ -72,6 +72,20 @@ func _ready() -> void:
 			o.place(p.x + (i - 3.5) * 1.5, p.y - r * 2.2 + 2.0, p.h, -0.5)
 			o.move = [6, 7, 1 + i / 4][r]; o.strike = (i + 0.5) / 8.0 if r < 2 else (i % 4 + 0.5) / 4.0
 			peds.append(o)
+	var close: String = a.get("close", "")
+	if close:                    # portraits: close=-1,30001 (ids, -1 the player) or cast (all of the story); face=deg hands: the hands instead; aim= state=
+		peds.clear()
+		var l: Array = []
+		if close == "cast": for q: Dictionary in Story.data.characters.values(): if q.has("body"): l.append([int(q.body[0]), ("0x" + str(q.body[1])).hex_to_int()])
+		if close == "cast": l.push_front([-1, 0xff7a1a])
+		else: for q in close.split(","): l.append([int(q), 0xff7a1a if q == "-1" else -1])
+		l = l.slice(int(a.get("from", "0")), int(a.get("from", "0")) + int(a.get("many", "6")))
+		var wide := float(a.get("gap", "0.62"))
+		for i in l.size():
+			var o := PedBody.new()
+			o.id = l[i][0]; o.shirt_hex = l[i][1]; o.shirt = o.id & 7; o.size = 1.0; o.scale = 1.0; o.state = int(a.get("state", "1")); o.aim = int(a.get("aim", "0"))
+			o.gait = float(a.get("gait", "0")) + (i * TAU / l.size() if a.has("strip") else 0.0); o.pace = float(a.get("pace", "0"))
+			o.place(p.x + (i - (l.size() - 1) / 2.0) * wide, p.y, p.h, -PI / 2 + deg_to_rad(float(a.get("face", "0"))) + (deg_to_rad(i * 45.0) if a.has("round") else 0.0)); peds.append(o)
 	for k in int(a.get("limp", "0")): for o in peds: o.step_limp(1.0 / 30, Game.map, none)
 	if a.has("armed"):
 		# The player with each weapon in turn, and the choice box.
@@ -122,6 +136,15 @@ func _ready() -> void:
 	await RenderingServer.frame_post_draw
 	v.update(null, 1.0, CarSet.new(), none, peds)
 	main.view.hide_empty()
+	if close:
+		var up := float(a.get("up", "1.56"))
+		var m := World.to_godot(p.x, p.y, p.h + up)
+		main.camera.fov = float(a.get("fov", "24"))
+		main.camera.look_at_from_position(m + Vector3(0, float(a.get("rise", "0.1")), float(a.get("far", "4.2"))), m, Vector3.UP)
+		v.set_eye(main.camera.position, 11.0); v.update(null, 1.0, CarSet.new(), none, peds); main.view.hide_empty()
+		for i in 4: await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png(a.get("out", "/tmp/people.png"))
+		get_tree().quit(); return
 	var at := World.to_godot(p.x, p.y + 0.4, p.h + 0.7)
 	main.camera.look_at_from_position(at + (Vector3(0, 9, 0.01) if a.has("top") else Vector3(0, 4.2, 6.4) if a.has("reel") or a.has("rise") or a.has("moves") else Vector3(0, 2.6, 4.4)), at, Vector3.FORWARD if a.has("top") else Vector3.UP)
 	for i in 4: await RenderingServer.frame_post_draw

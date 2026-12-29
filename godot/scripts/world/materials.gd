@@ -43,7 +43,7 @@ static func shader(name: String, params := {}) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = load("res://shaders/%s.gdshader" % name)
 	for k: String in params: m.set_shader_parameter(k, params[k])
-	if OUTLINED.has(name):
+	if OUTLINED.has(name) and not params.has("bare"):      # too thin for a line round it
 		m.set_meta("shape", 1 if params.get("boxed", OUTLINED[name] == 1) else OUTLINED[name])
 		if _outlined.size() > 400: _outlined = _outlined.filter(func(r: WeakRef) -> bool: return r.get_ref() != null)
 		_outlined.append(weakref(m)); _ink(m)

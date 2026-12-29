@@ -109,15 +109,20 @@ func _build() -> void:
 	_light = OmniLight3D.new()
 	_light.omni_range = 16.0; _light.light_energy = 0.0; _light.light_color = Color("fff2e0"); _light.visible = false
 	add_child(_light)
+const SEEN := 300.0                # m to which they are drawn
+var _drawn_at := Vector2(1e9, 0)
 func _place() -> void:
 	var n := [0, 0]
+	_drawn_at = Vector2(Game.world.focus.x, -Game.world.focus.z)
 	for e in eyes:
+		if Vector2(e.x, e.y).distance_to(_drawn_at) > SEEN + 40.0: continue
 		var k := 1 if e.radar else 0
 		var b := Basis(Vector3.UP, e.yaw).scaled(Vector3.ONE * (Game.size if e.radar else 1.0))
 		# A broken one hangs its head.
 		if e.broken: b = b * Basis(Vector3.FORWARD, 1.25 if e.radar else 0.35)
 		_draw[k].multimesh.set_instance_transform(n[k], Transform3D(b, World.to_godot(e.x, e.y, e.h)))
 		n[k] += 1
+	for k in _draw.size(): _draw[k].multimesh.visible_instance_count = n[k]; _draw[k].visible = n[k] > 0
 static func _shape(radar: bool) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -173,6 +178,7 @@ func update(dt: float) -> void:
 	_look -= dt
 	if _look <= 0.0:
 		_look = 0.35
+		if _drawn_at.distance_to(Vector2(Game.world.focus.x, -Game.world.focus.z)) > 40.0: _place()
 		limit = Game.map.speed_limit(p.x, p.y, p.h) if driving else 0.0
 		for e in eyes: if e.broken and Game.world.day - e.broken >= REPAIR: e.broken = 0; _place()
 		# On the run: every camera gives the place away.

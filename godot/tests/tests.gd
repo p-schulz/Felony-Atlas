@@ -2109,6 +2109,14 @@ func t_indoors() -> void:
 	run(2.0)
 	ok(u.on() and k.health == 100.0 and not k.frozen(), "nobody shoots through the ceiling", k.health)
 	k.others.erase(o); k.heat = 0.0
+	# A haircut.
+	var pl := Game.places
+	k.heat = 2.0; k.seen = 30.0; k._changed = 0; Game.money = 500
+	pl.counter({ "id": "barber:0:0", "kind": "barber", "word": "HAIR", "x": p.x, "y": p.y, "h": p.h, "yaw": 0.0 })
+	ok(_pick_option("Haircut") and _pick_option("Short") and pl.hair.cut == "crop" and k.heat == 1.0, "a haircut, and half the police look for somebody else", [pl.hair, k.heat])
+	ok(_pick_option("Beard") and _pick_option("Moustache") and _pick_option("Colour") and _pick_option("Black") and k.heat == 1.0 and Game.money == 380, "the second one fools nobody", [pl.hair, k.heat, Game.money])
+	ok(pl.capture().hair == pl.hair and Cast.looks(pl.hair).size() == Cast.looks().size() + 16, "kept, and shown")
+	pl.hair = {}; pl.groom(); k.heat = 0.0; Game.story.asking = {}
 	# A robbery, and out.
 	var clerk := u._clerk
 	Game.holdup.start(Game.places._at if Game.places._at else q); run(0.2)
@@ -3147,6 +3155,10 @@ func t_choices() -> void:
 	var c := { "shops": [shop.duplicate()], "list": [{ "kind": "bank", "x": 1.0, "y": 2.0, "name": "Real Bank" }, { "kind": "sight", "x": 3.0, "y": 4.0, "name": "Tower" }] }
 	Names.apply(c, "de")
 	ok(c.shops[0].name != shop.name and c.list[0].name != "Real Bank" and c.list[1].name == "Tower" and c.shops[0].name == Names.invented("BAKERY", "de", 10.0, 20.0), "invented firms, real sights", c)
+	var salons := { "shops": range(20).map(func(i: int) -> Dictionary: return { "word": "HAIR", "x": i * 31.0, "y": 5.0 }) }
+	Names.apply(salons, "de"); var jokes := {}
+	for s: Dictionary in salons.shops: jokes[s.name] = 1
+	ok(jokes.size() == 20, "twenty hairdressers, twenty puns", jokes.keys())
 	Settings.values.names = "real"; c.shops[0].name = shop.name; Names.apply(c, "de")
 	ok(c.shops[0].name == shop.name, "or the real ones"); Settings.values.names = "invented"
 	var key := func(code: int) -> InputEventKey: var e := InputEventKey.new(); e.physical_keycode = code as Key; e.pressed = true; return e
@@ -3633,7 +3645,10 @@ func t_acoustics() -> void:
 func t_first() -> void:
 	var m: StartMenu = main.menu
 	m.ask_first()
-	ok(m._page == "first" and m._rows.any(func(q: Dictionary) -> bool: return q.has("gauge")) and m._rows[-1].label in ["READY", tr("READY")], "questions at the first start")
+	ok(m._page == "first" and m._rows.any(func(q: Dictionary) -> bool: return q.has("gauge")) and m._rows[-1].label in ["NEXT", tr("NEXT")], "questions at the first start")
+	m._go("cams"); m._shift(1); ok(Settings.get_value("camera") == "tilt" and m._rows[0].at == 1, "a camera by its picture"); m._shift(-1)
+	m._go("ctl"); m._shift(1); ok(Settings.get_value("controls") == "turn", "and the controls"); m._shift(1)
+	ok(m._rows[-1].label in ["READY", tr("READY")], "then it is done"); m._go_back(); m._go_back()
 	Settings.values.setup = false; m._go_back()
 	ok(Settings.get_value("setup") and m._page == "main", "leaving them is an answer too")
 ## Contracts: someone in the street, goods, a counter behind a door.

@@ -40,8 +40,9 @@ int windows(int pic, Window (&w)[2]) {
 struct Builder {
 	const Fronts &f;
 	const std::vector<float> &signs;
-	FrontMesh &o;
+	FrontMesh &o, &little;
 	float size;
+	bool tiny = false;                     // goes into `little`
 	// The wall at hand: a point is at + t * x + n * z, y up; one unit is a metre of the picture.
 	float ax = 0, ay = 0, az = 0, tx = 0, tz = 0, nx = 0, nz = 0, slope = 0, sx = 1, sy = 1, sz = 1, x_ = 0, y_ = 0;
 	bool turn = false, mirror = false;
@@ -52,6 +53,7 @@ struct Builder {
 	}
 	// Four corners in a row around the face; m: which way it looks (along, up, out).
 	void quad(const float (&c)[4][3], const float (&m)[3], uint32_t rgb, Stuff s, const float (&uv)[4][2]) {
+		FrontMesh &o = tiny ? little : this->o;
 		const int32_t v = int32_t(o.pos.size() / 3);
 		const float mx = mirror ? -m[0] : m[0], N[3] = { tx * mx + nx * m[2], m[1], tz * mx + nz * m[2] };
 		float p[4][3];
@@ -83,6 +85,10 @@ struct Builder {
 		if (under) level(x0, x1, y0, z0, z1, -1, rgb, PLAIN_STUFF);
 		if (ends) { cheek(x0, y0, y1, z0, z1, -1, rgb, PLAIN_STUFF); cheek(x1, y0, y1, z0, z1, 1, rgb, PLAIN_STUFF); }
 	}
+	void bit(float x0, float x1, float y0, float y1, float z0, float z1, uint32_t rgb, Stuff s = PLAIN_STUFF, bool under = true, bool ends = true) {
+		const bool was = tiny;
+		tiny = true; box(x0, x1, y0, y1, z0, z1, rgb, s, under, ends); tiny = was;
+	}
 	bool open(float x0, float x1, float y0, float y1, float z0, float z1) const {
 		float p[3], q[3];
 		for (float z = z0; z <= z1 + 0.01f; z += 0.45f) for (int k = 0; k < 5; k++) {
@@ -100,16 +106,16 @@ struct Builder {
 	}
 
 	void flowers(float x0, float x1, float y, float z0, float z1, double r) {
-		box(x0, x1, y, y + 0.16f, z0, z1, r < 0.5 ? 0x8a4a34 : 0x5a5d58);
+		bit(x0, x1, y, y + 0.16f, z0, z1, r < 0.5 ? 0x8a4a34 : 0x5a5d58);
 		const uint32_t c = r < 0.25 ? 0xb8475a : r < 0.5 ? 0xc9a13a : r < 0.75 ? 0x4f7a34 : 0x9a6fb0;
-		box(x0 + 0.03f, x1 - 0.03f, y + 0.16f, y + 0.34f, z0 - 0.02f, z1 + 0.04f, c, PLANTS, false);
+		bit(x0 + 0.03f, x1 - 0.03f, y + 0.16f, y + 0.34f, z0 - 0.02f, z1 + 0.04f, c, PLANTS, false);
 	}
 	// style: 0 bars, 1 boards, 2 glass, 3 a wall around it.
 	void balcony(float x0, float x1, int style, uint32_t rgb, const Dice &d, bool old) {
 		const float D = old ? 1.0f : 1.25f, top = 1.12f;
 		o.balconies++;
 		box(x0, x1, 0, 0.16f, 0, D, old ? STONE : CONCRETE);
-		if (old) for (float x : { x0 + 0.15f, x1 - 0.3f }) box(x, x + 0.15f, -0.28f, 0, 0, 0.55f, STONE);      // corbels
+		if (old) for (float x : { x0 + 0.15f, x1 - 0.3f }) bit(x, x + 0.15f, -0.28f, 0, 0, 0.55f, STONE);      // corbels
 		if (style == 3) {
 			box(x0, x1, 0.16f, top, D - 0.12f, D, rgb, PLAIN_STUFF, false); upright(x0 + 0.1f, x1 - 0.1f, 0.16f, top, D - 0.12f, -1, rgb, PLAIN_STUFF);
 			for (float x : { x0, x1 - 0.1f }) { cheek(x, 0.16f, top, 0, D, -1, rgb, PLAIN_STUFF); cheek(x + 0.1f, 0.16f, top, 0, D, 1, rgb, PLAIN_STUFF); level(x, x + 0.1f, top, 0, D, 1, rgb, PLAIN_STUFF); }
@@ -125,15 +131,15 @@ struct Builder {
 		if (d.v() < 0.3) { const float m = x0 + (x1 - x0) * (0.3f + 0.4f * float(d.w())); flowers(m - 0.45f, m + 0.45f, top - 0.16f, D, D + 0.2f, d.u()); }
 		if (d.w() > 0.62) {
 			const float x = x0 + 0.35f; const uint32_t c = d.u() < 0.4 ? 0xd8d5cc : 0x7a5a3a;
-			box(x, x + 0.5f, 0.82f, 0.87f, 0.45f, 0.95f, c); box(x + 0.22f, x + 0.28f, 0.16f, 0.82f, 0.67f, 0.73f, STEEL, METAL, false);
-			box(x + 0.62f, x + 1.02f, 0.58f, 0.63f, 0.45f, 0.85f, c); box(x + 0.98f, x + 1.02f, 0.63f, 1.0f, 0.45f, 0.85f, c);
-		} else if (d.w() < 0.14) box(x1 - 0.75f, x1 - 0.2f, 0.16f, 0.95f, 0.05f, 0.4f, 0x8f7a58, BOARDS);        // a cupboard
+			bit(x, x + 0.5f, 0.82f, 0.87f, 0.45f, 0.95f, c); bit(x + 0.22f, x + 0.28f, 0.16f, 0.82f, 0.67f, 0.73f, STEEL, METAL, false);
+			bit(x + 0.62f, x + 1.02f, 0.58f, 0.63f, 0.45f, 0.85f, c); bit(x + 0.98f, x + 1.02f, 0.63f, 1.0f, 0.45f, 0.85f, c);
+		} else if (d.w() < 0.14) bit(x1 - 0.75f, x1 - 0.2f, 0.16f, 0.95f, 0.05f, 0.4f, 0x8f7a58, BOARDS);        // a cupboard
 	}
 	void cooler(float x, float y, float W) {
 		if (!open(x, x + W, y, y + 0.5f, 0.75f, 0.75f)) return;
 		o.boxes++;
 		box(x, x + W, y, y + 0.5f, 0.06f, 0.4f, 0xd5d6d1, FAN);
-		for (float q : { x + 0.08f, x + W - 0.13f }) box(q, q + 0.05f, y - 0.05f, y, 0, 0.36f, STEEL, METAL);
+		for (float q : { x + 0.08f, x + W - 0.13f }) bit(q, q + 0.05f, y - 0.05f, y, 0, 0.36f, STEEL, METAL);
 	}
 	void awning(uint32_t rgb, double r) {
 		const float D = 1.05f + 0.3f * float(r), y1 = 2.62f, y0 = 2.22f;
@@ -152,17 +158,17 @@ struct Builder {
 			box(0.05f, 2.95f, -0.07f, 0, 0, 0.95f, rgb, METAL);
 			for (float dir : { 1.f, -1.f }) { upright(0.05f, 2.95f, 0, 1.05f, 0.93f, dir, rgb, BARS); cheek(0.07f, 0, 1.05f, 0, 0.93f, dir, rgb, BARS); cheek(2.93f, 0, 1.05f, 0, 0.93f, dir, rgb, BARS); }
 			box(0.03f, 2.97f, 1.05f, 1.1f, 0.9f, 0.96f, rgb, METAL);
-			for (float x : { 0.1f, 2.8f }) box(x, x + 0.08f, -0.55f, -0.07f, 0, 0.12f, rgb, METAL);
+			for (float x : { 0.1f, 2.8f }) bit(x, x + 0.08f, -0.55f, -0.07f, 0, 0.12f, rgb, METAL);
 			if (y + 1 == to) continue;
-			for (int k = 1; k < 11; k++) { const float x = 0.45f + 0.19f * k; box(x, x + 0.21f, k * 0.27f, k * 0.27f + 0.03f, 0.42f, 0.86f, rgb, METAL); }
+			for (int k = 1; k < 11; k++) { const float x = 0.45f + 0.19f * k; bit(x, x + 0.21f, k * 0.27f, k * 0.27f + 0.03f, 0.42f, 0.86f, rgb, METAL); }
 			for (float z : { 0.42f, 0.86f }) for (float dir : { 1.f, -1.f }) {
 				quad({ { 0.45f, 0, z }, { 2.55f, 2.93f, z }, { 2.55f, 3.12f, z }, { 0.45f, 0.19f, z } }, { 0, 0, dir }, rgb, METAL, { { 0, 0 }, { 1, 0 }, { 1, 1 }, { 0, 1 } });
 				if (z > 0.5f) quad({ { 0.45f, 0.95f, z }, { 2.55f, 3.88f, z }, { 2.55f, 3.94f, z }, { 0.45f, 1.01f, z } }, { 0, 0, dir }, rgb, METAL, { { 0, 0 }, { 1, 0 }, { 1, 1 }, { 0, 1 } });
 			}
 		}
 		y_ = base + storey; mirror = false;
-		for (float x : { 0.3f, 0.72f }) box(x, x + 0.05f, -1.0f, 0.9f, 0.84f, 0.89f, rgb, METAL);
-		for (int k = 0; k < 6; k++) box(0.35f, 0.72f, -0.92f + k * 0.3f, -0.88f + k * 0.3f, 0.85f, 0.88f, rgb, METAL, false, false);
+		for (float x : { 0.3f, 0.72f }) bit(x, x + 0.05f, -1.0f, 0.9f, 0.84f, 0.89f, rgb, METAL);
+		for (int k = 0; k < 6; k++) bit(0.35f, 0.72f, -0.92f + k * 0.3f, -0.88f + k * 0.3f, 0.85f, 0.88f, rgb, METAL, false, false);
 	}
 	// A shed's gate: frame, slats, posts someone has already driven into, a lamp over it.
 	void gate(uint32_t rgb, const Dice &d) {
@@ -246,7 +252,7 @@ void Builder::wall(const Front &q) {
 	// Rain pipes, where two bays meet.
 	if (q.many_v && w > 6 && q.wall < 2 && pic != CONC_RIBBON && pic != RES_BALCONY && to >= 2) for (int x = wide > 7 ? 1 : 0; x <= wide; x += 7) {
 		const float m = std::clamp(x * 3.f, 0.12f, W - 0.12f);
-		box(m - 0.055f, m + 0.055f, 0, H - 0.4f, 0.03f, 0.14f, ZINC, METAL, false);
+		bit(m - 0.055f, m + 0.055f, 0, H - 0.4f, 0.03f, 0.14f, ZINC, METAL, false);
 	}
 }
 
@@ -257,7 +263,7 @@ void Builder::bay(const Front &q, int pic, int cx, int cy, int cz, int per, int 
 		mirror = false;
 		static const uint32_t DOOR[5] = { 0x5d7f95, 0x8a8f8d, 0x9a4a33, 0x4f6a52, 0xb59a52 };
 		if (cy == 0 && !q.raised && s.u() < 0.24 && open(0, 3, 0.2f, 2.4f, 0.9f, 1.8f)) gate(DOOR[int(s.v() * 5)], r);
-		else if (s.w() < 0.12) box(1.0f, 2.0f, 1.9f, 2.5f, 0, 0.12f, 0x9aa0a2, SLATS);
+		else if (s.w() < 0.12) bit(1.0f, 2.0f, 1.9f, 2.5f, 0, 0.12f, 0x9aa0a2, SLATS);
 		return;
 	}
 	const int n = (r.u() >= 0.5) + 2 * (r.v() >= 0.5);
@@ -272,7 +278,7 @@ void Builder::bay(const Front &q, int pic, int cx, int cy, int cz, int per, int 
 		if (open(x0, x1, -0.2f, 1.2f, 0.9f, 1.8f)) {
 			balcony(x0, x1, style, rgb, s, old); below = true;
 			// The lower half of the door that the painted window becomes.
-			if (pic != RES_BALCONY) { box(w[0].x0, w[0].x1, 0.16f, w[0].y0, 0, 0.03f, WHITE); box((w[0].x0 + w[0].x1) / 2 - 0.02f, (w[0].x0 + w[0].x1) / 2 + 0.02f, 0.2f, w[0].y0, 0, 0.05f, 0xbdb9ae, PLAIN_STUFF, false); }
+			if (pic != RES_BALCONY) { bit(w[0].x0, w[0].x1, 0.16f, w[0].y0, 0, 0.03f, WHITE); bit((w[0].x0 + w[0].x1) / 2 - 0.02f, (w[0].x0 + w[0].x1) / 2 + 0.02f, 0.2f, w[0].y0, 0, 0.05f, 0xbdb9ae, PLAIN_STUFF, false); }
 		} else if (pic == RES_BALCONY) {       // no room: a rail across the door
 			for (float dir : { 1.f, -1.f }) upright(1.5f, 2.6f, 0.2f, 1.1f, 0.12f, dir, 0x2c3034, BARS);
 			box(1.5f, 2.6f, 1.1f, 1.15f, 0, 0.14f, 0x2c3034, METAL);
@@ -282,16 +288,16 @@ void Builder::bay(const Front &q, int pic, int cx, int cy, int cz, int per, int 
 		const Window &v = w[i];
 		if (below && pic != RES_BALCONY) continue;
 		const uint32_t c = old || pic == BRICK_RED ? STONE : pic == DARK_LOFT ? 0x55595c : pic == CONC_PANEL ? 0x8f8b82 : 0xc9c5ba;
-		box(v.x0 - 0.08f, v.x1 + 0.08f, v.y0 - 0.08f, v.y0, 0, old ? 0.22f : 0.17f, c);
+		bit(v.x0 - 0.08f, v.x1 + 0.08f, v.y0 - 0.08f, v.y0, 0, old ? 0.22f : 0.17f, c);
 		if (q.home && i == 0 && s.u() < 0.1 && pic != RES_BALCONY) flowers(v.x0 + 0.05f, v.x1 - 0.05f, v.y0, 0.02f, 0.19f, s.v());
 	}
-	if (pic == RES_OLD) { box(0.62f, 2.38f, 2.66f, 2.82f, 0, 0.24f, STONE); box(0.72f, 0.88f, 0.55f, 2.66f, 0, 0.08f, STONE, PLAIN_STUFF, false); box(2.12f, 2.28f, 0.55f, 2.66f, 0, 0.08f, STONE, PLAIN_STUFF, false); }
-	else if (pic == BRICK_RED) box(0.8f, 2.2f, 2.3f, 2.5f, 0, 0.08f, STONE);
-	else if (pic == DARK_LOFT) box(0.4f, 2.6f, 2.55f, 2.75f, 0, 0.12f, 0x55595c);
-	else if (pic == RES_SHUTTER && n != 2) for (float x : { 0.48f, 2.02f }) box(x, x + 0.5f, 0.8f, 2.35f, 0.01f, 0.07f, n == 1 ? 0x5c4630 : 0x3f5a44, SLATS);
+	if (pic == RES_OLD) { bit(0.62f, 2.38f, 2.66f, 2.82f, 0, 0.24f, STONE); bit(0.72f, 0.88f, 0.55f, 2.66f, 0, 0.08f, STONE, PLAIN_STUFF, false); bit(2.12f, 2.28f, 0.55f, 2.66f, 0, 0.08f, STONE, PLAIN_STUFF, false); }
+	else if (pic == BRICK_RED) bit(0.8f, 2.2f, 2.3f, 2.5f, 0, 0.08f, STONE);
+	else if (pic == DARK_LOFT) bit(0.4f, 2.6f, 2.55f, 2.75f, 0, 0.12f, 0x55595c);
+	else if (pic == RES_SHUTTER && n != 2) for (float x : { 0.48f, 2.02f }) bit(x, x + 0.5f, 0.8f, 2.35f, 0.01f, 0.07f, n == 1 ? 0x5c4630 : 0x3f5a44, SLATS);
 	else if (pic == GROUND_HOUSE) {
-		if (n == 0) { box(0.65f, 2.35f, 2.52f, 2.62f, 0, 0.85f, q.hash & 1 ? ZINC : 0x6b5a48); box(0.75f, 2.25f, -0.1f, 0.14f, 0, 0.4f, 0x8f8b84, PLAIN_STUFF, false); }
-		else if (n > 1) box(0.82f, 2.18f, 0.87f, 0.95f, 0, 0.17f, STONE);
+		if (n == 0) { box(0.65f, 2.35f, 2.52f, 2.62f, 0, 0.85f, q.hash & 1 ? ZINC : 0x6b5a48); bit(0.75f, 2.25f, -0.1f, 0.14f, 0, 0.4f, 0x8f8b84, PLAIN_STUFF, false); }
+		else if (n > 1) bit(0.82f, 2.18f, 0.87f, 0.95f, 0, 0.17f, STONE);
 	} else if (pic == GROUND_SHOP_A || pic == GROUND_SHOP_B) {
 		static const uint32_t A[2][4] = { { 0x8e322c, 0x35608a, 0x3f6846, 0xa27c2e }, { 0x3a3d42, 0x8d867a, 0x7a4a36, 0x3c6670 } };
 		if (s.u() < 0.42 && !signed_here() && open(0, 3, 2.0f, 2.6f, 0.9f, 1.4f)) awning(A[pic == GROUND_SHOP_B][n], s.v());
@@ -301,7 +307,7 @@ void Builder::bay(const Front &q, int pic, int cx, int cy, int cz, int per, int 
 	if (pic == RES_PLAIN && n == 3 && !below && !(per && (cx % per + 1) % per == off % per && per < 3)) cooler(2.22f, 0.48f, 0.66f);
 	else if (!below && cy > 0 && k > 0 && w[0].y0 >= 0.7f && s.w() < (q.home == 2 ? 0.1 : q.home ? 0.06 : 0.04)) cooler((w[0].x0 + w[0].x1) / 2 - 0.36f, 0.12f, 0.72f);
 	// Meters, and the pipe up to whoever pays.
-	if (cy == 0 && !shop && !q.raised && s.v() < 0.09) { box(0.12f, 0.5f, 0.9f, 1.5f, 0, 0.16f, 0x8d918c, METAL); box(0.28f, 0.33f, 1.5f, 3.6f, 0, 0.05f, 0x6b6f70, METAL, false); }
+	if (cy == 0 && !shop && !q.raised && s.v() < 0.09) { bit(0.12f, 0.5f, 0.9f, 1.5f, 0, 0.16f, 0x8d918c, METAL); bit(0.28f, 0.33f, 1.5f, 3.6f, 0, 0.05f, 0x6b6f70, METAL, false); }
 	mirror = false;
 }
 
@@ -316,8 +322,8 @@ bool Fronts::free(float x, float z, float lo, float hi) const {
 	return it == solid.end() || it->second.first > hi || it->second.second < lo;
 }
 
-void build_fronts(const Fronts &f, const std::vector<float> &signs, float size, FrontMesh &out) {
-	Builder b{ f, signs, out, size };
+void build_fronts(const Fronts &f, const std::vector<float> &signs, float size, FrontMesh &out, FrontMesh &small) {
+	Builder b{ f, signs, out, small, size };
 	for (const Front &q : f.list) b.wall(q);
 }
 

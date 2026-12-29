@@ -652,7 +652,7 @@ It takes as long as it takes: no frame is dropped. The result is `build/trailer.
 ## Draw distance and levels of detail
 
 - **Options > Graphics:** draw distance (25-150 %, how far the city goes), traffic and things (30-200 %, how far people, vehicles, street furniture and plants are drawn), level of detail (low to ultra). The four presets set them; phones start with medium detail.
-- **Vehicles, wheels, people, hair, clothes and bags** have up to four levels, chosen per object and frame by distance (`core/src/view/agent_view.cpp`). The levels are made by `godot/tests/pack_lods.gd` into `assets/models/lods.res`; run it again after `build-models.py` or `build-people.py`.
+- **Vehicles, wheels, people, hair, clothes and bags** have up to four levels, chosen per object and frame by distance (`core/src/view/agent_view.cpp`). The levels are made by `tools/reduce-models.py` (Blender) and packed by `godot/tests/pack_lods.gd` into `assets/models/lods.res` (`docs/building.md`).
 - **Street furniture** (benches, bins, lamps, signs, rails) is a mesh of its own per tile now, with levels made while the tile loads. Plants already had levels; they end at the set distance.
 - People and vehicles outside the picture, whose shadow is outside too, are no longer sent to the graphics card. Before, everybody behind the camera was drawn in full.
 - Triangles, busiest street of Stuttgart, tilted camera: 7,298 k -> 997 k a frame. From above: 1,339 k -> 657 k. Draw calls 410 -> 428 and 332 -> 261. Measured without a graphics card, so not in frames per second.
@@ -1178,3 +1178,69 @@ It should end with `0 failed`. Then open the editor, press F5 and go through the
 `scripts/game/ruts.gd`, `shaders/rut.gdshader`: strips like those of the rubber (`Skids`), but for wheels that merely roll. Dry grass is pressed flat for 5 minutes; rain, slipping wheels and weight
 turn it into mud with the pattern of the tyre, for up to 8. What the wheels have picked up comes off on the road within 13 to 22 m. All cars within 60 m, bicycles and the tank; one draw call of at most
 5000 strips (1600 on phones), the oldest goes first. Not in snow, there it is `SnowTracks`. Needs no new library and no new map. Test `again`.
+
+## The first start, with pictures
+
+After language, brightness and text come two more pages: **camera** (from above, tilted, turning) and **controls** (mouse, turn). Each choice is a card with a picture of the game, a name and a sentence.
+The camera's three pictures show the same car at the same moment; the menu draws its heading and north on top. The controls' two cards share one picture, with the player's own keys drawn on it.
+Phones get the camera only, as there is nothing to choose for the fingers; with a controller the page says that it is for keyboard and mouse. Nobody who answered before is asked again:
+Options > Game > Compare in pictures shows the same pages. Row kind `cards` in `StartMenu`; pictures in `assets/guide`, made by `tests/shot.tscn` with `guide=` (the call stands above `_guide`). Test `first`.
+
+## Faces, hair and hands
+
+- **Bones**: 28 instead of 22. Each hand has an index finger with its own end and a thumb, so people point, hold a trigger and make a fist. `OsmAgentView.people_row()` says how wide the texture of people is.
+  Libraries built before this draw **no people**: build macOS and Android again (`docs/building.md`).
+- **Meshes** (`tools/build-people.py`): a new head (lids, wings of the nose, lips, ears; no strong cheekbones or jaws), fingers with joints and nails, a neater collar. `body_hero` (58,000 triangles) is
+  drawn for the player and the story within 11 m and for others within 5 m (5 and 2 m on phones); everyone else has the 22,000 or less.
+- **Hair**: strands carved into the mesh, new cuts `swept`, `slick`, `afro`, `bangs`, `rim`, also moustache, long beard, glasses, headphones, flat cap, hard hat, head scarf. Scarves round the neck are gone.
+- **Faces** (`tools/paint-people.py`): shadows with an edge and ink creases, less of it on women; 16 more cells for the story. Passers-by differ in jaw, nose, length and cheeks (looks row 11).
+- **Expressions** (looks row 12; `jaw`, `smile`, `brow` of `Skeleton`): mouths move when people talk, phone and shout, brows go down when they aim or fight.
+- **The story** has looks: `looks` of a character in `story.json`, in the words of the lists in `Cast` (face, cut, hair, skin, eyes, top, legs, cap, has, under, neck, fat).
+- **Poses**: two hands at a pistol, finger at the trigger, support hand at a rifle, a phone at the ear rather than in it, breathing shoulders, looser hands when walking.
+- Portraits: `tests/people.tscn` with `close=cast` or `close=-1,30120`, also `face=`, `aim=`, `fov=`, `up=`, `round=1`, `strip=1`.
+
+## Sculpted people: Blender, folds, threads
+
+- **Heads and hands** are sculpted by `tools/sculpt-people.py` (Blender as a Python module, no window): eyeballs in sockets with lids and a fold above, nose with wings, a rim and a shell of the ear, pads, tendons, knuckles, lines of the
+  palm. 480,000 triangles, reduced by Blender to 13,000 for a head (most of them at eyes, nose and mouth); what got lost is baked into `people_bumps.webp`. `body_hero` has about 39,000 triangles instead of 58,000.
+- **Folds**: the same tool lays a shirt and trousers, a little too large, over the body as a cloth simulation (30 frames, held at neck, belt, cuffs and ankles) and bakes how they fall. Bare skin has none, wool and fleece less.
+- **Threads** (`tools/weave-fabrics.py`): jersey, chunky knit, twill, plain weave, herringbone, fleece, ripstop and leather, modelled yarn by yarn, as an array of normal maps with depth. Which piece is made of what: `stuff` in
+  `person.gdshader`. Patterns (stripes, tartan) go round the body now, not through it like the grain through wood.
+- **Bones**: 31 instead of 28. The belly bends between pelvis and ribs, the pelvis goes a little with the thighs (sitting people have a round back), the lower half of a forearm turns half as far as the hand, the collarbone rises with
+  the arm. **Libraries built before this draw people wrong**: build macOS and Android again (`docs/building.md`).
+- **Chin and throat** no longer meet: half of a nod happens in the neck and takes the head forward, the head sits 13 mm higher, the collar 6 mm lower, the end of the body's neck stays inside. Who looks aside tips the head a little.
+- The fine form is only on `body_hero` (near the camera, player and story first); threads are on all levels and fade with distance.
+
+## Barbershops
+
+- **Doors**: every hairdresser of the map (`shop=hairdresser`, sign `HAIR`) can be a place now, up to 16 a city and at least one; a striped pole climbs beside each of their signs (`shaders/barber_pole.gdshader`).
+- **Inside** (`barber`, `washing` in `assets/rooms.json`): chairs before mirrors, basins behind, somebody in a chair and somebody behind it with scissors.
+- **At the counter**: 12 cuts, 8 colours, 4 beards. `Places.hair` keeps them with the save; `Cast.looks` hands them to the library as the looks of person -1, so no new library is needed. Below 1 degree the beanie goes on top.
+  A cut or a colour counts like new clothes for the police, once in a chase; a beard does not.
+- **Names** (`Names.PUNS`, `HAIR`): 40 German and 32 English puns. A hairdresser never carries a family name, one without a name on the map gets a pun too, and no pun comes twice in a city before all were used.
+  With real names switched on they keep their own, which are often no better.
+- Pictures: `tests/shot.tscn` with `scene=inside house=barber`, and `hair=long,b98f55,beard` for the player.
+- `part.gdshader` (hair, hats, wheels) now converts the light of the sky in the OpenGL renderer as all others do: in the shade such parts were nearly black there. Forward+ is unchanged.
+
+## Fewer triangles
+
+- **Measured** with `godot/tests/triangles.tscn`: the views of the benchmark held still, every group of nodes taken out once; what is missing then is what it costs, ink lines and shadows included. `out=` takes pictures instead.
+- Small map of Stuttgart, preset "high", thousands of triangles, picture + shadows:
+
+  | View | before | now | |
+  |---|---|---|---|
+  | from above | 351 + 367 | 197 + 299 | -31 % |
+  | down the street | 1,569 + 527 | 983 + 291 | -39 % |
+  | night and rain | 1,777 + 509 | 1,162 + 275 | -37 % |
+  | over the roofs | 1,690 + 788 | 1,009 + 480 | -40 % |
+  | down the street at Christmas | 1,972 + 568 | 1,177 + 317 | -41 % |
+- Draw calls: 260, 780, 770, 1,020 and 820; before 260, 720, 720, 950 and 740. More of them, as the blocks are smaller.
+- **Land beyond the map**: squares of 480 m instead of quarters, and plain trees from 560 m on.
+- **Facades**: sills, pipes, flower boxes, steps of fire escapes and garden chairs are a mesh of their own (`small` in `fronts.cpp`), drawn up to 75 m, with shadows up to 25 m. Needs the new library; with an older one everything stays in one.
+- **Decoration of the seasons**: simpler shapes from 48 m on (`FestiveMeshes.one(kind, true)`: a few wide twigs for many slim ones), none of the trifles beyond 100 m.
+- **Shadows of people**: bodies of 1,000 and 300 triangles instead of 2,800 and 1,400.
+- **Light below lamps, shop signs**: by blocks of the city, so what is behind the camera is left out; cones need a quarter of the triangles, nobody can tell. **Speed cameras** end at 300 m, tail lights are plain boxes from 11 m on.
+- **Hair, hats, collars, bodies**: `tools/reduce-models.py` lets Blender take out what cannot be seen: a quarter is left of hair, 1 to 2 mm off at worst where it was checked; half of the body for close by. `people.res` is half as large. At the same number of
+  triangles Blender stays three to five times closer to the shape than Godot's own reduction, which made the levels before. Seams of the paint are kept, so bus, cab and tank have simpler levels at last.
+- `body_hero`, trees and furniture of rooms are as they were.
+- Not measured: frames per second, as there is no graphics card here.

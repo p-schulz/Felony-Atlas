@@ -27,7 +27,9 @@ var _at := -1.0
 var _shaded: Array[SpotLight3D] = []
 var _air := 0.0                    # how much there is in the air for light to show in
 var _grit := false
-var _shafts: MultiMeshInstance3D   # light in the air: below lamps
+var _shafts: Node3D                # light in the air: below lamps, a MultiMesh per block of the city
+var _shaft: Array[Array] = []      # lamp -> [its MultiMesh, number there]
+const BLOCK := 240.0               # m
 var _rays: MultiMeshInstance3D     # and before headlights
 var _streaks: MultiMeshInstance3D  # flat flares of sirens
 var _sweeps: Array[SpotLight3D] = []
@@ -76,12 +78,12 @@ func set_air(air: float, grit: bool) -> void:
 	_air = air; _show_air()
 func _show_air() -> void:
 	if not _shafts: return
-	for o in [_shafts, _rays]:
-		o.visible = _night > 0.05 and _air > 0.02
-		(o.material_override as ShaderMaterial).set_shader_parameter("strength", minf(1.0, _air * _night * (0.55 if o == _shafts else 0.4)))
+	for o: Node3D in [_shafts, _rays]: o.visible = _night > 0.05 and _air > 0.02
+	if _shafts.get_child_count(): (_shafts.get_child(0).material_override as ShaderMaterial).set_shader_parameter("strength", minf(1.0, _air * _night * 0.55))
+	(_rays.material_override as ShaderMaterial).set_shader_parameter("strength", minf(1.0, _air * _night * 0.4))
 func _cone(n: int, top: float, bottom: float, tint: Color, name_: String) -> MultiMeshInstance3D:
 	var c := CylinderMesh.new()
-	c.top_radius = top; c.bottom_radius = bottom; c.height = 1.0; c.radial_segments = 20; c.rings = 3; c.cap_top = false; c.cap_bottom = false
+	c.top_radius = top; c.bottom_radius = bottom; c.height = 1.0; c.radial_segments = 20; c.rings = 0; c.cap_top = false; c.cap_bottom = false
 	var o := _many(n, c, "shaft", name_)
 	(o.material_override as ShaderMaterial).set_shader_parameter("tint", Vector3(tint.r, tint.g, tint.b))
 	return o
@@ -103,12 +105,26 @@ func _air_lights() -> void:
 	@warning_ignore("integer_division")
 	var n := _all.size() / 4
 	if n == 0: return
-	_shafts = _cone(n, 0.03, 0.85, AMBER, "Shafts"); _rays = _cone(RAYS, 0.02, 0.30, HEAD, "Rays")
+	_rays = _cone(RAYS, 0.02, 0.30, HEAD, "Rays")
+	_shafts = Node3D.new(); _shafts.name = "Shafts"; add_child(_shafts)
+	_shaft.resize(n)
+	var blocks := {}
 	for i in n:
-		var tall := _all[i * 4 + 3]
-		_shafts.multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3(tall, tall, tall)), World.to_godot(_all[i * 4], _all[i * 4 + 1], _all[i * 4 + 2] + tall * 0.5 - 0.2)))
-		_shafts.multimesh.set_instance_color(i, _beam(i))
-	_shafts.multimesh.visible_instance_count = n
+		var c := Vector2i(floori(_all[i * 4] / BLOCK), floori(_all[i * 4 + 1] / BLOCK))
+		if not blocks.has(c): blocks[c] = PackedInt32Array()
+		blocks[c].append(i)
+	var skin: Material
+	for c: Vector2i in blocks:
+		var o := _cone(blocks[c].size(), 0.03, 0.85, AMBER, "Block")
+		if skin: o.material_override = skin
+		skin = o.material_override; o.custom_aabb = AABB(); o.reparent(_shafts)
+		for j in blocks[c].size():
+			var i: int = blocks[c][j]
+			var tall := _all[i * 4 + 3]
+			_shaft[i] = [o.multimesh, j]
+			o.multimesh.set_instance_transform(j, Transform3D(Basis.from_scale(Vector3(tall, tall, tall)), World.to_godot(_all[i * 4], _all[i * 4 + 1], _all[i * 4 + 2] + tall * 0.5 - 0.2)))
+			o.multimesh.set_instance_color(j, _beam(i))
+		o.multimesh.visible_instance_count = -1
 	_streaks = _many(16, World.flat_quad(), "streak", "Streaks")
 func _place(l: SpotLight3D, i: int) -> void:
 	var tall := _all[i * 4 + 3]
@@ -119,14 +135,14 @@ func _place(l: SpotLight3D, i: int) -> void:
 func lamp_off(i: int) -> void:
 	_dead[i] = true; _at = -1.0
 	if full: _lamps[i].visible = false
-	if _shafts: _shafts.multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * 1e-4), Vector3(0, -500, 0)))
+	if _shafts: _shaft[i][0].set_instance_color(_shaft[i][1], Color.BLACK)
 ## For a while only.
 func dim(i: int, off: bool) -> void:
 	_at = -1.0
 	if off: _dead[i] = true
 	else: _dead.erase(i)
 	if full: _lamps[i].visible = not off and _night > 0.05
-	if _shafts: _shafts.multimesh.set_instance_color(i, Color.BLACK if off else _beam(i))
+	if _shafts: _shaft[i][0].set_instance_color(_shaft[i][1], Color.BLACK if off else _beam(i))
 func set_night(k: float) -> void:
 	if absf(k - _night) < 0.004 and (k > 0.05) == (_night > 0.05): return
 	_night = k; _at = -1.0; _show_air()

@@ -5,8 +5,8 @@ extends Node3D
 ## drawn. They lie under their own door, 46 m deep, so map, height and routes stay what they were.
 
 ## Which house belongs to a door; for some it depends on the sign.
-const HOUSES := { "food": "cafe", "medic": "pharmacy", "clothes": "boutique", "jewel": "jeweller", "guns": "gunshop", "house": "flat", "firm": "bar", "bar": "bar", "bank": "bank", "station": "precinct", "clinic": "clinic", "office": "office", "depot": "depot" }
-const WORDS := { "MARKET": "market", "24/7": "market", "KIOSK": "market", "FRUIT": "market", "LIQUOR": "market", "LAUNDRY": "works", "GYM": "works" }
+const HOUSES := { "food": "cafe", "medic": "pharmacy", "clothes": "boutique", "barber": "barber", "jewel": "jeweller", "guns": "gunshop", "house": "flat", "firm": "bar", "bar": "bar", "bank": "bank", "station": "precinct", "clinic": "clinic", "office": "office", "depot": "depot" }
+const WORDS := { "MARKET": "market", "24/7": "market", "KIOSK": "market", "FRUIT": "market", "LIQUOR": "market", "LAUNDRY": "works", "GYM": "works", "HAIR": "barber" }
 const REACH := 1.5
 
 var door := {}                     # the place whose rooms these are, {}: outside
@@ -191,6 +191,15 @@ func _people() -> void:
 	for q in _posts:
 		if q.at == _desk.get("at", Vector2.INF) or not q.desk or randf() < 0.45: continue
 		_folk.append({ "unit": _person(q.staff, float(q.yaw), true), "room": q.room, "path": PackedVector2Array(), "wait": 0.0, "v": 1.2, "seat": true })
+	# Someone in the chair, someone behind it with scissors.
+	for c: Array in house.plan.props.get("barber_chair", []):
+		if randf() < 0.45: continue
+		var here := Vector2(c[0].x, c[0].y)
+		var r := house.rooms.find_custom(func(m: Rooms.Room) -> bool: return Geometry2D.is_point_in_polygon(here, m.corners()))
+		for who: Array in [[0.2, true], [0.98, false]]:
+			var u := _person(here + Vector2.from_angle(c[1]) * float(who[0]) * house.k, float(c[1]) + PI, not who[1])
+			if not who[1]: u.officer.aim = Cast.TALK
+			_folk.append({ "unit": u, "room": r, "path": PackedVector2Array(), "wait": 0.0, "v": 1.2, "seat": who[1], "busy": not who[1] })
 	for i in int(house.data.guests):
 		var r := 0 if randf() < 0.6 else randi() % house.rooms.size()
 		var at := house.spot(r)
@@ -215,8 +224,8 @@ func _walk(dt: float) -> void:
 		var o := u.officer
 		var at := Vector2(o.x, o.y)
 		if fled and g.v < 4.0:
-			g.v = 4.4; g.seat = false; g.wait = 0.0; g.path = PackedVector2Array()
-		if g.seat: continue
+			g.v = 4.4; g.seat = false; g.erase("busy"); o.aim = 0; g.wait = 0.0; g.path = PackedVector2Array()
+		if g.seat or g.get("busy", false): continue
 		if g.path.is_empty():
 			o.state = 1; g.wait -= dt
 			if g.wait > 0.0: continue

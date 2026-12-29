@@ -38,7 +38,9 @@ func _ready() -> void:
 				main.menu._looks[q[0]] = load("res://assets/loading/%s.webp" % q[4])
 			main.menu._worlds = l
 		if a.menu == "load": main.menu._scene = load("res://assets/loading/%s.webp" % a.get("scene", "city")); main.menu._where = a.get("where", "Stuttgart"); main.menu.progress("Streets and traffic", 0.7)
-		elif a.menu != "1": main.menu._go(a.menu)
+		elif a.menu in ["first", "cams", "ctl"]: main.menu.ask_first(); if a.has("pad"): main.menu._device = "GAMEPAD"
+		if a.menu in ["cams", "ctl"]: main.menu._go(a.menu); Settings.put("camera", a.get("cam", "above")); main.menu._build()
+		if not a.menu in ["1", "first", "cams", "ctl", "load"]: main.menu._go(a.menu)
 		if a.has("sel"): for i in int(a.sel): main.menu._step(1)
 		main.menu._t = 7.0
 		await _save(a.out); return
@@ -59,6 +61,7 @@ func _ready() -> void:
 		if a.has("drive"): Game.player.enter(Game.new_car("car", Game.player.x, Game.player.y, float(a.h), float(a.get("yaw", "1")), 0xb3202a, -90))
 	if a.has("wet"): main.world.weather.wet = 1.0; main.world.weather.puddles = 0.2
 	if a.has("cover"): main.world.weather.cover = 1.0
+	if a.has("guide"): await _guide(main, a.guide, float(a.get("yaw", "0")), int(a.get("nth", "0"))); return
 	if a.has("drunk"): Game.tipsy.drink(4); Game.tipsy.amount = 1.0
 	if a.has("car"): main.use(); main.use()
 	if a.has("lineup"):          # cars of many ids, so that every body turns up
@@ -67,6 +70,8 @@ func _ready() -> void:
 			var c := Game.new_car("car", p0.x - 9.0 + (i % 8) * 2.7, p0.y + 4.0 - (i / 8) * 6.5, p0.h, PI / 2 + (0.0 if i % 3 else PI), [0xb3202a, 0x2f5d8a, 0xd8d4c8, 0x3c5a3a, 0xc88a2a, 0x24262a, 0x7a2f22, 0x9aa3ab][(i * 5) % 8], int(a.lineup) + i * 7)
 			Game.parked.add(c); c.v = 1.0 if a.has("manned") else 0.0
 	# place=garage | guns | house | race ...: at that door, with a van where one belongs; race also starts.
+	# hair=long,b98f55,beard: from the barber
+	if a.has("hair"): var w := str(a.hair).split(","); Game.places.hair = { "cut": w[0], "color": ("0x" + w[1]).hex_to_int(), "beard": w[2] if w.size() > 2 else "" }; Game.places.groom()
 	if a.has("place"):
 		var q := Game.places.nearest(a.place)
 		Game.money = 5000
@@ -573,6 +578,32 @@ func _groups() -> String:
 	l.sort_custom(func(x: Array, y: Array) -> bool: return x[0] > y[0])
 	return "%.0f k: " % l.reduce(func(k: float, x: Array) -> float: return k + x[0], 0.0) + ", ".join(l.slice(0, 16).map(func(x: Array) -> String: return "%.0f k %s" % x))
 func hud_quiet(main: Node) -> void: main.hud.dialog.clear()
+## The pictures of the first start, assets/guide: the same car from all three cameras, and somebody on foot.
+## guide=<folder> yaw=<which way the car goes> nth=<car>. They were made with map=musterstadt nth=15 size=960x720 hour=11 doy=170 quiet.
+func _guide(main: Node, out: String, yaw: float, nth: int) -> void:
+	main.set_process(false); main.hud.visible = false; main.touch.visible = false
+	for i in 90: main.advance(1.0 / 30.0, Intent.parked())
+	var p := Game.player
+	var l := Game.traffic.vehicles_near(p.x, p.y, 400.0).filter(func(c: CarBody) -> bool: return c.type == "car" and absf(angle_difference(c.yaw, yaw)) < 0.2)
+	l.sort_custom(func(m: CarBody, n: CarBody) -> bool: return Vector2(m.x - p.x, m.y - p.y).length() < Vector2(n.x - p.x, n.y - p.y).length())
+	var c: CarBody = l[nth]
+	print("car %d of %d at %.1f, %.1f" % [nth, l.size(), c.x, c.y])
+	var at := Vector2(c.x, c.y) + Vector2.from_angle(c.yaw) * 10.0          # ahead of it: it keeps to its rails
+	p.enter(Game.new_car("car", at.x, at.y, c.h, c.yaw, 0xb3202a, -90)); p.x = at.x; p.y = at.y; p.h = c.h; p.yaw = c.yaw
+	for i in range(Game.parked.size() - 1, -1, -1): if Vector2(Game.parked.at(i).x - p.x, Game.parked.at(i).y - p.y).length() < 11.0: Game.parked.erase(Game.parked.at(i))
+	main._ring.visible = false
+	for mode: String in ["above", "tilt", "follow", "foot"]:
+		if mode == "foot":
+			p.exit(true); p.stand(p.x + 5.5, p.y - 5.0, p.h, deg_to_rad(40.0))
+			Game.weapons.give("smg", 30); Game.classic.aim = Vector2(p.x, p.y) + Vector2.from_angle(p.yaw) * 6.0
+			for i in 12: main.advance(1.0 / 30.0, Intent.parked())
+		main.pitch = deg_to_rad(42.0)
+		main.set_camera("above" if mode == "foot" else mode); main.cam_turn = main._turn_to
+		main.advance(0.001, Intent.parked()); main.cam_h = 8.0 if mode == "foot" else 34.0; main.snap_camera(); main._ring.visible = false
+		for i in 3: await RenderingServer.frame_post_draw
+		var img := get_viewport().get_texture().get_image()
+		img.resize(640, 480, Image.INTERPOLATE_LANCZOS); img.save_webp("%s/%s.webp" % [out, mode], true, 0.85)
+	get_tree().quit()
 func _save(out: String) -> void:
 	for i in (1 if _row else 4): await RenderingServer.frame_post_draw
 	var t := Time.get_ticks_usec()
