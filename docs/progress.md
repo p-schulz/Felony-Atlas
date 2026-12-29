@@ -1261,3 +1261,15 @@ Options > Game > Compare in pictures shows the same pages. Row kind `cards` in `
 - **Between them** fall 60,000 more drops or 40,000 more flakes, smaller, and seen only where a lamp shines. They are drawn at night only and not with the light renderer (`_sparks` in `world.gd`).
 - Shape, speed and number of the drops that were there are the same.
 - Not measured: what it costs on a graphics card.
+
+## Vehicles from close by
+
+- **Shape**: `Shape.fine` lofts every body as a net of 28,000 triangles per half with rounded edges; `tools/models/refine.py` lets Blender thin it out to where it bends. As many triangles as before, but 0.9 mm off the fine shape instead of 1.9
+  on average, and 4 mm instead of 27 in the worst hundredth (estate). Normals come from the fine shape.
+- **Seams of the paint** are cut into the mesh as lines. Before they ran in steps along the triangles, through headlamps and tail lamps.
+- **Relief** (`bodies_relief.webp`): gaps between panels, lamps, grilles, handles, seals and number plates stand out or lie deeper; drawn with the same strokes as the paint (`mm=` in `sheets.py`). Only with "fine" textures.
+- **Wheels**: five pairs of spokes, a brake disc with its calliper, rounder tyres. **Wheel arches** have an edge and no holes.
+- **Triangles** close by: cars 3,022 to 4,682 (before 3,024 to 5,276), chrome bumpers and mirrors of the old cars a third of what they were. Wheels 944 and 790 (before 602 and 646).
+  A modern car with its wheels has about 20 % more than before, an old one about 3 % less.
+- **For the distance** the bodies keep the rows and columns of the net that matter most (`refine.coarse`): taking out edges tore them apart below 400 triangles. About 1,300, 700 and 340; the farthest has 60 to 100 more than before.
+- The tank is as it was.

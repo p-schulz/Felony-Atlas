@@ -1,5 +1,6 @@
 """Paints one sheet per vehicle: colour, and what it is made of (red: takes the paint of the vehicle,
-green: where dirt gathers, blue: where rust starts or, where it takes no paint, what is glass, alpha: 255 minus how much it shines as a lamp).
+green: where dirt gathers, blue: where rust starts or, where it takes no paint, what is glass, alpha: 255 minus how much it shines as a lamp),
+and how far it stands out, as slopes.
 All positions are metres on the body, so the drawing meets the mesh."""
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
@@ -22,6 +23,7 @@ class Sheet:
         self.col, self.dye, self.lamp = Image.new("RGB", (n, n), base), Image.new("L", (n, n), 255), Image.new("L", (n, n), 0)
         self.pane = Image.new("L", (n, n), 0)
         self.d = [ImageDraw.Draw(i) for i in (self.col, self.dye, self.lamp)]
+        self.high = Image.new("L", (n, n), 128); self.h = ImageDraw.Draw(self.high)      # quarters of a millimetre
         self.top_y = 0
 
     # ---- drawing in metres: side (x, y), top (x, z), front and back (z, y)
@@ -29,27 +31,32 @@ class Sheet:
         x, y, z = (a, b, 0) if view == "side" else (a, 0, b) if view == "top" else (0, b, a)
         u, v = to_view(self.s, view, x, y, z)
         return float(u) * SS, float(v) * SS
-    def poly(self, view, pts, col, dye=0, lamp=0):
+    # mm: how far it stands out, None: as what is below.
+    def poly(self, view, pts, col, dye=0, lamp=0, mm=None):
         q = [self.px(view, *p) for p in pts]
+        if mm is not None: self.h.polygon(q, fill=round(128 + 4 * mm))
         self.d[0].polygon(q, fill=tuple(col)); self.d[1].polygon(q, fill=dye); self.d[2].polygon(q, fill=lamp)
-    def line(self, view, pts, col=(38, 40, 43), w=.012, dye=40):
+    def line(self, view, pts, col=(38, 40, 43), w=.012, dye=40, mm=None):
         q = [self.px(view, *p) for p in pts]
         k = max(2, round(w * (SHEET - 10) * SS / self.s.L))
+        if mm is not None: self.h.line(q, fill=round(128 + 4 * mm), width=k, joint="curve")
         self.d[0].line(q, fill=tuple(col), width=k, joint="curve"); self.d[1].line(q, fill=dye, width=k, joint="curve")
     def seam(self, view, pts, w=.009):
         """A gap between two panels: dark, with a light edge."""
         o = .011 * (self.s.L / 4.6) ** .5
         self.line(view, [(a + (o if view != "top" else 0), b - o) for a, b in pts], (252, 252, 252), w * .8, 255)
-        self.line(view, pts, (52, 54, 58), w, 90)
-    def rect(self, view, a0, b0, a1, b1, col, dye=0, lamp=0, r=0.0):
+        self.line(view, pts, (52, 54, 58), w, 90, mm=-7)
+    def rect(self, view, a0, b0, a1, b1, col, dye=0, lamp=0, r=0.0, mm=None):
         p, q = self.px(view, a0, b0), self.px(view, a1, b1)
         box = [min(p[0], q[0]), min(p[1], q[1]), max(p[0], q[0]), max(p[1], q[1])]
         k = r * (box[2] - box[0]) / max(abs(a1 - a0), 1e-6)
         for d, c in zip(self.d, (tuple(col), dye, lamp)): d.rounded_rectangle(box, k, fill=c)
-    def oval(self, view, a, b, ra, rb, col, dye=0, lamp=0):
+        if mm is not None: self.h.rounded_rectangle(box, k, fill=round(128 + 4 * mm))
+    def oval(self, view, a, b, ra, rb, col, dye=0, lamp=0, mm=None):
         p, q = self.px(view, a - ra, b - rb), self.px(view, a + ra, b + rb)
         box = [min(p[0], q[0]), min(p[1], q[1]), max(p[0], q[0]), max(p[1], q[1])]
         for d, c in zip(self.d, (tuple(col), dye, lamp)): d.ellipse(box, fill=c)
+        if mm is not None: self.h.ellipse(box, fill=round(128 + 4 * mm))
     def text(self, view, a, b, h, s, col, turn=0):
         """Centred at a, b with letters h metres high."""
         x, y = self.px(view, a, b)
@@ -65,9 +72,9 @@ class Sheet:
     def glass(self, view, pts, streaks=True, col=GLASS):
         """A pane with a rubber seal, lighter towards the top, with a reflection across."""
         q = [self.px(view, *p) for p in pts]
-        self.line(view, list(pts) + [pts[0], pts[1]], (14, 15, 17), .03 * max(1, (self.s.L / 4.6) ** .4), 0)
+        self.line(view, list(pts) + [pts[0], pts[1]], (14, 15, 17), .03 * max(1, (self.s.L / 4.6) ** .4), 0, mm=2)
         m = Image.new("L", self.col.size, 0)
-        ImageDraw.Draw(m).polygon(q, fill=255)
+        ImageDraw.Draw(m).polygon(q, fill=255); self.h.polygon(q, fill=128 - 16)
         x0, y0, x1, y1 = m.getbbox()
         w, h = x1 - x0, y1 - y0
         if view == "top":
@@ -100,35 +107,36 @@ class Sheet:
         s = self.s
         for c in (s.front, s.back):
             if abs(c) > s.L / 2: continue
-            t = np.linspace(-.35, np.pi + .35, 40)
-            if clad: self.line("side", [(c + np.cos(a) * (s.arch + clad / 2), s.wheel + np.sin(a) * (s.arch + clad / 2)) for a in t], (30, 31, 33), clad, 0)
+            a = np.linspace(-.35, np.pi + .35, 40); x, y = np.where(np.sin(a) < 0, np.sign(np.cos(a)), np.cos(a)), np.sin(a)      # below the axle straight down
+            rim = lambda more: list(zip(c + x * (s.arch + more), s.wheel + y * (s.arch + more)))
+            if clad: self.line("side", rim(clad / 2), (30, 31, 33), clad, 0, mm=9)
             else:
-                self.line("side", [(c + np.cos(a) * (s.arch + .045), s.wheel + np.sin(a) * (s.arch + .045)) for a in t], (208, 209, 211), .012, 255)
-                self.line("side", [(c + np.cos(a) * (s.arch + .034), s.wheel + np.sin(a) * (s.arch + .034)) for a in t], (250, 250, 250), .01, 255)
-            self.line("side", [(c + np.cos(a) * s.arch, s.wheel + np.sin(a) * s.arch) for a in t], (16, 16, 17), .03, 0)
+                self.line("side", rim(.045), (208, 209, 211), .012, 255, mm=0); self.line("side", rim(.034), (250, 250, 250), .01, 255)
+                self.line("side", rim(.018), (244, 244, 244), .03, 255, mm=5)
+            self.line("side", rim(-.004), (16, 16, 17), .03, 0)
     def plate(self, view, y, h=.11, w=.52):
-        self.rect(view, -w / 2 - .02, y - h / 2 - .015, w / 2 + .02, y + h / 2 + .015, (20, 20, 21))
-        self.rect(view, -w / 2, y - h / 2, w / 2, y + h / 2, (226, 225, 212), r=.012)
+        self.rect(view, -w / 2 - .02, y - h / 2 - .015, w / 2 + .02, y + h / 2 + .015, (20, 20, 21), mm=6)
+        self.rect(view, -w / 2, y - h / 2, w / 2, y + h / 2, (226, 225, 212), r=.012, mm=4)
         s = 1 if view == "back" else -1
         self.rect(view, -s * w / 2, y - h / 2, -s * (w / 2 - .045), y + h / 2, (28, 58, 140), r=.01)
         self.text(view, s * .02, y, h * .62, "F A 1997", (24, 24, 26))
     def slats(self, view, a0, b0, a1, b1, n, col=(13, 14, 15), bar=(52, 54, 57), frame=None):
-        self.rect(view, a0, b0, a1, b1, frame or (24, 25, 27), r=.03)
+        self.rect(view, a0, b0, a1, b1, frame or (24, 25, 27), r=.03, mm=7 if frame else 0)
         m = .018 if frame else .008
         a0, a1, b0, b1 = min(a0, a1) + m, max(a0, a1) - m, min(b0, b1) + m, max(b0, b1) - m
-        self.rect(view, a0, b0, a1, b1, col, r=.02)
+        self.rect(view, a0, b0, a1, b1, col, r=.02, mm=-14)
         for i in range(n):
             y = b0 + (b1 - b0) * (i + .5) / n
-            self.rect(view, a0, y - (b1 - b0) * .14 / n, a1, y + (b1 - b0) * .16 / n, bar)
+            self.rect(view, a0, y - (b1 - b0) * .14 / n, a1, y + (b1 - b0) * .16 / n, bar, mm=-3)
     def headlamp(self, pts, view="front"):
         """The glass, a dark bed, two reflectors, the light of the day in the outer corner."""
         for m in ((1, -1) if view == "front" else (1,)):
             q = [(a * m, b) for a, b in pts]
-            self.poly(view, q, (22, 24, 27))
+            self.poly(view, q, (22, 24, 27), mm=-5)
             c = np.mean(q, 0)
             inner = [tuple(c + (np.array(p) - c) * .84) for p in q]
-            self.poly(view, inner, (176, 184, 190), 0, 90)
-            for k in ((-.42, .42) if view == "front" else (0,)):
+            self.poly(view, inner, (176, 184, 190), 0, 90, mm=2)
+            for k in ((-.42, .42) if view == "front" else ()):      # the side shows the end of the same glass
                 a = c[0] + k * (max(p[0] for p in q) - min(p[0] for p in q)) * .55
                 h = (max(p[1] for p in q) - min(p[1] for p in q)) * .3
                 self.oval(view, a, c[1], h * 1.15, h, (120, 128, 134), 0, 120); self.oval(view, a, c[1], h * .85, h * .72, (250, 250, 244), 0, 255)
@@ -136,9 +144,9 @@ class Sheet:
     def taillamp(self, pts, view="back", blink=True):
         for m in ((1, -1) if view == "back" else (1,)):
             q = [(a * m, b) for a, b in pts]
-            self.poly(view, q, (70, 8, 9), 0, 60)
+            self.poly(view, q, (70, 8, 9), 0, 60, mm=-5)
             c = np.mean(q, 0)
-            self.poly(view, [tuple(c + (np.array(p) - c) * .86) for p in q], (168, 18, 16), 0, 210)
+            self.poly(view, [tuple(c + (np.array(p) - c) * .86) for p in q], (168, 18, 16), 0, 210, mm=3)
             lo, hi = min(p[1] for p in q), max(p[1] for p in q)
             a0, a1 = min(p[0] for p in q), max(p[0] for p in q)
             if blink and view == "back":
@@ -191,7 +199,15 @@ class Sheet:
             col[sl] = c; dye[sl] = d; lamp[sl] = 0; dirt[sl] = .25; rust[sl] = float(name == "glass")
         a = Image.fromarray(col.clip(0, 255).astype("u1"))
         m = Image.fromarray(np.stack([dye, dirt * 255, rust * 255, 255 - lamp], -1).clip(0, 255).astype("u1"), "RGBA")
-        return a, m
+        # Slopes to the right and down on the sheet, metres per metre: 128 is flat.
+        H = np.asarray(self.high.filter(ImageFilter.GaussianBlur(1.3))).astype("f4") / 4000 - .032; out = np.full((n, n, 3), 128, "f4")
+        gy, gx = np.gradient(H)
+        for v, (x0, y0, w, h) in VIEWS.items():
+            wide, tall = (s.L if v in ("side", "top") else s.W + .06) / (w - 10) / SS, (s.W + .06 if v == "top" else s.H1) / (h - 10) / SS
+            big = np.s_[y0 * SS:(y0 + h) * SS, x0 * SS:(x0 + w) * SS]
+            for i, g in enumerate((gx[big] / wide, gy[big] / tall)): out[y0:y0 + h, x0:x0 + w, i] = np.asarray(Image.fromarray((g * 2.).clip(-1, 1)).resize((w, h), Image.BOX)) * 127 + 128
+        out[SHEET - 24:] = 128
+        return a, m, Image.fromarray(out.round().clip(0, 255).astype("u1"))
 
 
 # ---------- cars ----------
@@ -219,8 +235,8 @@ def car(name, police=False):
     t.seam("side", [(P["doors"][-1] + .02 if coupe else s.back + s.arch + .07, low + (.18 if suv else .08)), (P["doors"][0], low + (.18 if suv else .08))])
     y = float(s.deck_at(0)) - .115
     for x in (P["doors"][1:]):
-        t.rect("side", x + .07, y - .02, x + .25, y + .022, (200, 201, 203), 255, r=.02); t.rect("side", x + .08, y - .012, x + .24, y + .004, (74, 76, 80), 120, r=.01)
-        t.rect("side", x + .07, y + .012, x + .25, y + .022, (255, 255, 255), 255, r=.005)
+        t.rect("side", x + .07, y - .02, x + .25, y + .022, (200, 201, 203), 255, r=.02, mm=-9); t.rect("side", x + .08, y - .012, x + .24, y + .004, (74, 76, 80), 120, r=.01)
+        t.rect("side", x + .06, y - .004, x + .26, y + .02, (236, 236, 236), 255, r=.05, mm=8)
     crease = [(x, float(s.deck_at(x)) - (.2 if not coupe else .17)) for x in np.linspace(-l + .25, l - .55, 24)]
     t.line("side", [(a, b - .012) for a, b in crease], (196, 197, 200), .014, 255); t.line("side", crease, (255, 255, 255), .010, 255)
     # Windows with black pillars between them and a bright strip under them.
@@ -230,7 +246,7 @@ def car(name, police=False):
     t.poly("side", [(p[0], p[1]) for p in band[0]] + [(p[0], p[1]) for p in band[1][::-1]], (19, 20, 22))
     for a, b in P["side"]: t.pane_side(a, b, .1, .9)
     t.line("side", [(p[0], p[1] - .004) for p in band[1]], (188, 191, 195) if name in ("sedan", "estate") else (22, 23, 24), .013, 0)
-    if not police: t.oval("side", -1.62 if not suv else -1.6, rear - .14, .075, .075, (196, 197, 199), 255); t.oval("side", -1.62 if not suv else -1.6, rear - .137, .068, .068, (232, 232, 233), 255)
+    if not police: t.oval("side", -1.62 if not suv else -1.6, rear - .14, .075, .075, (196, 197, 199), 255); t.oval("side", -1.62 if not suv else -1.6, rear - .137, .068, .068, (232, 232, 233), 255, mm=1); t.oval("side", -1.62 if not suv else -1.6, rear - .14, .075, .075, (232, 232, 233), 255, mm=-4); t.oval("side", -1.62 if not suv else -1.6, rear - .14, .068, .068, (232, 232, 233), 255, mm=0)
     t.arches(.085 if suv else 0)
     t.rect("side", 1.86 if not suv else 1.9, .42, 1.95 if not suv else 1.99, .455, (228, 128, 26), 0, 200, r=.01)
     # Glass and roof from above.
@@ -278,7 +294,7 @@ def car(name, police=False):
     t.headlamp(lamp)
     t.headlamp([(l - .5, nose - .06), (l - .16, nose - .15), (l + .02, nose - .16), (l + .02, nose - .03), (l - .2, nose - .02)], "side")
     t.seam("front", [(-.88, .5 if not suv else .66), (-.62, .515 if not suv else .68), (.62, .515 if not suv else .68), (.88, .5 if not suv else .66)], .006) if not coupe else None
-    t.oval("front", 0, gy + .0, .05, .05, (205, 208, 212)); t.oval("front", 0, gy, .034, .034, (40, 62, 110))
+    t.oval("front", 0, gy + .0, .05, .05, (205, 208, 212), mm=6); t.oval("front", 0, gy, .034, .034, (40, 62, 110))
     # Back.
     t.rect("back", -.95, 0, .95, low + .11, (27, 28, 30))
     bump = .5 if not suv else .62
@@ -300,7 +316,7 @@ def car(name, police=False):
         t.taillamp([(-l - .05, rear - .22), (-l + .2, rear - .2), (-l + .28, rear - .07), (-l - .05, rear - .05)], "side")
         t.rect("back", -.42, rear - .1, .42, rear - .075, (196, 199, 203), r=.01)
     t.plate("back", (bump + rear) / 2 - (.03 if tall else .02) if not coupe else .56)
-    t.oval("back", 0, rear + (-.02 if tall else -.02), .04, .04, (205, 208, 212))
+    t.oval("back", 0, rear + (-.02 if tall else -.02), .04, .04, (205, 208, 212), mm=5)
     if police:
         # Livery: a band over the doors, words from above, a number on the roof.
         xs = np.linspace(-l, l, 40)
@@ -336,9 +352,9 @@ def old_car(name):
         if len(P["doors"]) == 3 and i == 2: c = s.back + s.arch + .06; t.seam("side", [(x, top), (x, .72), (c - .02, .5), (c, low + .1)])
         else: t.seam("side", [(x, top), (x, low + .1)])
     t.seam("side", [(P["doors"][-1] if len(P["doors"]) == 2 else s.back + s.arch + .06, low + .1), (P["doors"][0], low + .1)])
-    for x in P["doors"][1:]: t.rect("side", x + .06, .775, x + .25, .81, (196, 199, 203), 0, r=.012); t.rect("side", x + .08, .782, x + .2, .797, (70, 72, 75), 0, r=.006)
+    for x in P["doors"][1:]: t.rect("side", x + .06, .775, x + .25, .81, (196, 199, 203), 0, r=.012, mm=8); t.rect("side", x + .08, .782, x + .2, .797, (70, 72, 75), 0, r=.006)
     for a, b in ((-l + .02, s.back - s.arch - .06), (s.back + s.arch + .06, s.front - s.arch - .06), (s.front + s.arch + .06, l - .02)):
-        if b > a: t.rect("side", a, .555, b, .6, (28, 29, 31)); t.line("side", [(a, .607), (b, .607)], (200, 203, 207), .012, 0)
+        if b > a: t.rect("side", a, .555, b, .6, (28, 29, 31), mm=8); t.line("side", [(a, .607), (b, .607)], (200, 203, 207), .012, 0)
     t.line("side", [(-l + .05, .845), (l - .1, .80)], (198, 199, 202), .012, 255); t.line("side", [(-l + .05, .857), (l - .1, .812)], (255, 255, 255), .012, 255)
     first, last = P["side"][0][0], P["side"][-1][1]
     xs = np.linspace(first - .02, last + .04, 30)
@@ -374,7 +390,7 @@ def old_car(name):
     # Front: grille and lamps in one dark band.
     t.rect("front", -.95, 0, .95, low + .1, (27, 28, 30))
     y0, y1 = nose - .22, nose - .035
-    t.rect("front", -.86, y0 - .015, .86, y1 + .015, (196, 199, 203), r=.01)
+    t.rect("front", -.86, y0 - .015, .86, y1 + .015, (196, 199, 203), r=.01, mm=6)
     t.slats("front", -.84, y0, .84, y1, 7 if name != "saloon80" else 5, frame=(18, 19, 21))
     if name == "saloon80": [t.line("front", [(z, y0), (z, y1)], (150, 153, 157), .008, 0) for z in np.linspace(-.42, .42, 15)]
     ym, two = (y0 + y1) / 2, name in ("saloon80", "coupe70")
@@ -383,7 +399,7 @@ def old_car(name):
             t.rect("front", z * .52, y0 + .012, z * .8, y1 - .012, (120, 126, 132), 0, 90, r=.01); t.rect("front", z * .545, y0 + .03, z * .775, y1 - .03, (246, 246, 238), 0, 255, r=.01)
             for k in range(5): t.line("front", [(z * (.56 + k * .05), y0 + .03), (z * (.56 + k * .05), y1 - .03)], (205, 208, 208), .005, 0)
         else:
-            for c in (.55, .74): t.oval("front", z * c, ym, .088, .085, (190, 194, 198)); t.oval("front", z * c, ym, .072, .07, (248, 248, 240), 0, 255); t.oval("front", z * c, ym, .03, .028, (214, 218, 218), 0, 220)
+            for c in (.55, .74): t.oval("front", z * c, ym, .088, .085, (190, 194, 198), mm=3); t.oval("front", z * c, ym, .072, .07, (248, 248, 240), 0, 255, mm=-1); t.oval("front", z * c, ym, .03, .028, (214, 218, 218), 0, 220)
         t.rect("front", z * .5, .40, z * .72, .435, (230, 130, 26), 0, 200)
     t.plate("front", .5, .1); t.oval("front", 0, ym, .035, .035, (205, 208, 212))
     for x in (l - .03,): t.rect("side", x - .06, y0, x + .1, y1, (22, 23, 25), 0, 0)
@@ -404,13 +420,13 @@ def old_car(name):
 def van(ambulance=False):
     s = Shape("van"); t = Sheet(s); l = s.L / 2
     t.rect("side", -l, 0, l, .36, (30, 31, 33))
-    t.rect("side", -l + .1, .6, l - 1.0, .68, (34, 35, 37), r=.02)
+    t.rect("side", -l + .1, .6, l - 1.0, .68, (34, 35, 37), r=.02, mm=9)
     t.seam("side", [(1.02, .42), (1.02, 1.9)]); t.seam("side", [(.02, .42), (0, 1.94)])
     t.seam("side", [(-1.28, .85), (-1.28, 1.94)]); t.seam("side", [(-1.28, 1.02), (0, 1.02)]); t.line("side", [(-2.5, 1.0), (-.02, 1.0)], (46, 48, 51), .025, 0)
     t.seam("side", [(-2.5, .45), (-2.5, 1.95)])
     for x0, x1 in ((-2.4, -1.4), (-1.18, -.1)):          # pressed fields of the cargo space
         for y0, y1 in ((1.16, 1.84),):
-            t.line("side", [(x0, y0), (x1, y0), (x1, y1), (x0, y1), (x0, y0)], (205, 206, 208), .03, 255); t.line("side", [(x0, y1 + .015), (x1, y1 + .015)], (255, 255, 255), .015, 255)
+            t.line("side", [(x0, y0), (x1, y0), (x1, y1), (x0, y1), (x0, y0)], (205, 206, 208), .03, 255, mm=-6); t.line("side", [(x0, y1 + .015), (x1, y1 + .015)], (255, 255, 255), .015, 255)
     t.pane_side(.12, .98, .1, .86); t.pane_side(1.1, 1.75, .1, .8)
     for x in (.08, -1.22): t.rect("side", x, 1.1, x + .18, 1.15, (32, 33, 35), r=.02)
     t.arches(.06)

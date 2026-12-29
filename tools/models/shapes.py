@@ -93,7 +93,7 @@ class Shape:
         return y
     def half_at(self, x):
         c = self.corner
-        d = np.clip((np.abs(x) - (self.L / 2 - c)) / c, 0, .93) * (np.asarray(x) > 0 if self.flat_back else 1)
+        d = np.clip((np.abs(x) - (self.L / 2 - c)) / c, 0, .995) * (np.asarray(x) > 0 if self.flat_back else 1)
         return self.hw - c * (1 - np.sqrt(1 - d * d))
     def edge_at(self, x):
         """Where the side windows end and the roof (or the windscreen, or the bonnet) begins: z, y."""
@@ -123,22 +123,6 @@ class Shape:
         d = self.deck_at(x)
         return self.bend(np.array([x, d + (y - d) * f, min(self.gw, self.half_at(x) - .055) * (1 - f) + z * f], float))
 
-    def stations(self):
-        l = self.L / 2
-        xs = [-l, -l + .03, -l + .09, -l + .18, -l + .3, l - .3, l - .18, l - .09, l - .03, l]
-        for c in (self.front, self.back):
-            if abs(c) < l: xs += list(c + self.arch * np.sin(np.linspace(-np.pi / 2, np.pi / 2, 11))) + [c - self.arch - .012, c + self.arch + .012]
-        xs += [x for x, _ in self.top] + list(np.linspace(-l, l, 13 if self.L < 6 else 15))
-        t = np.array(self.top)
-        for a, b in zip(t[:-1], t[1:]):
-            if abs(b[1] - a[1]) > .15: xs += list(np.linspace(a[0], b[0], 5)[1:-1])
-        xs = sorted(x for x in xs if -l <= x <= l)
-        out = [xs[0]]
-        keep = {round(c + s * (self.arch + o), 4) for c in (self.front, self.back) for s in (-1, 1) for o in (0, .012)} | {round(l, 4)}
-        for x in xs[1:]:
-            if x - out[-1] > (.06 if self.L < 3 else self.L / 55) or round(x, 4) in keep and x - out[-1] > .005: out.append(x)
-        return out
-
     def ring(self, x):
         """The right half of a section, from the middle of the floor to the middle of the roof."""
         lo, dk, tp, hw = float(self.low_at(x)), float(self.deck_at(x)), float(self.top_at(x)), float(self.half_at(x))
@@ -157,32 +141,46 @@ class Shape:
         for t in (.88, .6, .3, 0): p.append((ez * t, tp - (tp - ey) * t ** 2.6))
         return np.array([(x, y, z) for z, y in p])
 
-    def mesh(self):
-        """Triangles as a list of (3 points, view or None for the dark underside)."""
-        S = [self.ring(x) for x in self.stations()]
-        n = len(S[0])
-        FLOOR = 2                                       # the first strips face the road
-        tris = []
-        def quad(a, b, c, d, floor):
-            for t in ((c, b, a), (d, c, a)):
-                t = np.array(t)
-                if np.linalg.norm(np.cross(t[1] - t[0], t[2] - t[0])) > 1e-7: tris.append((t, floor))
-        R = [self.bend(s) for s in S]
-        for a, b in zip(R[:-1], R[1:]):
-            for k in range(n - 1): quad(a[k], a[k + 1], b[k + 1], b[k], k < FLOOR)
+    def fine(self):
+        """The right half as a net of points, 1 to 3 cm apart and with rounded edges: (rows, points, 3).
+        tools/models/refine.py thins it out."""
+        l, car = self.L / 2, self.L < 6
+        xs = list(np.arange(-l, l, .03 if car else .07)) + [l] + [e * (l - self.corner * (1 - np.cos(a))) for e in (1, -1) for a in np.linspace(0, np.pi / 2, 9)]
+        for c in (self.front, self.back):
+            if abs(c) < l: xs += list(c + self.arch * np.sin(np.linspace(-np.pi / 2, np.pi / 2, 33))) + [c - self.arch - .008, c + self.arch + .008]
+        xs = np.unique(np.round([x for x in xs if -l <= x <= l], 4)); xs = xs[np.concatenate([[True], np.diff(xs) > .002])]
+        rows = [self.fine_ring(x) for x in xs]
+        out = [self.bend(r) for r in rows]
         # The ends: the last section, drawn together towards a middle line.
-        for s, flip in ((S[0], True), (S[-1], False)):
-            prev = s
-            for f in (.8, .5, .2, 0):
-                cur = s.copy(); cur[:, 2] *= f
-                A, B = self.bend(prev), self.bend(cur)
-                for k in range(1, n - 1):
-                    if flip: quad(A[k + 1], A[k], B[k], B[k + 1], False)
-                    else: quad(A[k], A[k + 1], B[k + 1], B[k], False)
-                prev = cur
-        # The left half is the mirror image.
-        m = np.array([1, 1, -1])
-        return tris + [((t * m)[::-1], f) for t, f in tris]
+        for r, first in ((rows[0], True), (rows[-1], False)):
+            cap = []
+            for f in np.linspace(1, 0, 15)[1:]: q = r.copy(); q[:, 2] *= f; cap.append(self.bend(q))
+            out = cap[::-1] + out if first else out + cap
+        return np.array(out)
+    FLOOR = 10                 # so many strips of fine_ring are the floor and its edge
+    GLASS = (33, 41)           # where the side windows begin and end in it
+    def fine_ring(self, x):
+        p = self.ring(x)[:, 1:]; y, z = p[:, 0], p[:, 1]
+        def along(q, n, a=0., b=0.):
+            """n points along a line, a and b left out at its ends."""
+            q = np.array(q, float); d = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(q, axis=0), axis=1))]); t = np.linspace(min(a, d[-1] * .4), d[-1] - min(b, d[-1] * .4), n)
+            return np.stack([np.interp(t, d, q[:, i]) for i in (0, 1)], 1)
+        def bow(q, n):         # a soft line through a few points
+            q = np.array(q, float); t = np.linspace(0, len(q) - 1, n); k = np.clip(t.astype(int), 0, len(q) - 2); f = (t - k)[:, None]
+            m = np.gradient(q, axis=0); return (2 * f ** 3 - 3 * f ** 2 + 1) * q[k] + (f ** 3 - 2 * f ** 2 + f) * m[k] + (3 * f ** 2 - 2 * f ** 3) * q[k + 1] + (f ** 3 - f ** 2) * m[k + 1]
+        hard = .6 if self.old else 1.
+        (by, bz), (ey, ez), t = p[8], p[11], np.linspace(0, 1, 9)
+        glass = np.stack([by + (ey - by) * t, bz + (ez - bz) * t + .014 * np.sin(t * np.pi) * min(1, (ey - by) / .3)], 1)
+        tp, t = y[-1], np.linspace(1, 0, 17); roof = np.stack([tp - (tp - ey) * t ** 2.6, ez * t], 1)
+        parts = [(p[:3], 4), (p[2:4], 2), (bow(p[3:7], 25), 11), (p[6:9], 4), (glass, 7), (roof, 13)]
+        cut = [.01, .008, .022 * hard, .008, .035 * hard]
+        out = []
+        for i, (q, n) in enumerate(parts):
+            s = along(q, n, cut[i - 1] if i else 0, cut[i] if i < len(cut) else 0)
+            if out:            # round the corner between the two
+                a, c, b = out[-1][-1], np.asarray(q[0]), s[0]; out.append(np.array([a * (1 - k) ** 2 + 2 * c * k * (1 - k) + b * k * k for k in (.25, .5, .75)]))
+            out.append(s)
+        q = np.concatenate(out); return np.column_stack([np.full(len(q), x), q])
 
 
 def to_view(s, view, x, y, z):
@@ -196,10 +194,3 @@ def to_view(s, view, x, y, z):
     elif view == "front": u, v = .5 - z / W, 1 - y / s.H1
     else: u, v = .5 + z / W, 1 - y / s.H1
     return vx + MARGIN + u * w, vy + MARGIN + v * h
-
-
-def view_of(n):
-    ax, ay, az = abs(n[0]), n[1], abs(n[2])
-    if az >= ax * .95 and az > ay * .8: return "side"
-    if ay > ax * 1.0: return "top"
-    return "front" if n[0] > 0 else "back"

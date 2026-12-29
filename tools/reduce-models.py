@@ -6,11 +6,11 @@
     godot --headless --path godot --script res://tests/pack_lods.gd -- $PWD/people-raw
 
 Writes the meshes for close by back into the folder, with what nobody can see taken out, and next to them
-<name>@1 to @3 for the distance; vehicles (from vehicles.glb) as v-<name>@1 to @3. Blender takes edges out of
+<name>@1 to @3 for the distance; vehicles as v-<name>@1 to @3, from tools/build-models.py. Blender takes edges out of
 the welded shape. Normals, texture coordinates and bones then come from the nearest place on the original.
 Run it on the folder once only: it would thin out what it has thinned out.
 """
-import json, struct, sys
+import importlib.util, json, struct, sys
 from pathlib import Path
 import bpy, numpy as np
 from mathutils.bvhtree import BVHTree
@@ -20,7 +20,7 @@ ROOT = Path(__file__).resolve().parent.parent
 HEAD = [.25, .08, .025, .008]                                   # hair, hats, collars: fields meshed far too finely
 SHARE = {"body": [.5], "body_mid": [.55], "body_far": [1, .36, .11], "skirt": [1, .5, .25, .12], "coat": [1, .5, .25, .12], "moustache": [.5, .2, .05, .02],
          "glasses": [1, .25, .06, .04], "phones": [1, .25, .1, .03], "hood": [.6, .2, .06, .03], "backpack": [.4, .15, .06, .03], "helmet": [.3, .08, .03, .015]}
-CAR = [None, .4, .18, .08]
+CAR = [None, .4, .18, .08]                                      # the tank
 POOL = {"body_far": "person_far"}                               # what TrafficView calls it
 
 
@@ -119,6 +119,11 @@ def vehicle(P, N, uv, uv2, T, share):
     R = np.array([r for _, r in rows.values()]); return R[:, :3], unit(R[:, 3:6]), R[:, 6:8], R[:, 8:10], np.array(idx).reshape(-1, 3)
 
 
+def lofted(n, level):
+    """A body of tools/models/shapes.py has its own simpler ones, made from the fine shape."""
+    s = importlib.util.spec_from_file_location("b", ROOT / "tools/build-models.py"); b = importlib.util.module_from_spec(s); s.loader.exec_module(b)
+    v, i = b.body(n, level).arrays(); return v[:, :3], v[:, 3:6], v[:, 6:8], v[:, 8:10], i.reshape(-1, 3)
+
 def main(folder, only=""):
     d = Path(folder); info = json.loads((d / "info.json").read_text())
     if not only or only == "people":
@@ -136,7 +141,8 @@ def main(folder, only=""):
         for n, *q in glb(ROOT / "godot/assets/models/vehicles.glb"):
             if n.startswith(("wheel", "hoop")): continue
             said = f"{n:12s} {len(q[4]):6d}"
-            for l in (1, 2, 3): r = vehicle(*q, max(CAR[l], .18 if n.startswith("tank") else 0)); write(d / f"v-{n}@{l}.raw", *r); cars[f"{n}@{l}"] = [len(r[0]), len(r[4])]; said += f" {len(r[4]):6d}"
+            for l in (1, 2, 3):
+                r = vehicle(*q, max(CAR[l], .18)) if n.startswith("tank") else lofted(n, l); write(d / f"v-{n}@{l}.raw", *r); cars[f"{n}@{l}"] = [len(r[0]), len(r[4])]; said += f" {len(r[4]):6d}"
             print(said, flush=True)
         (d / "vehicles.json").write_text(json.dumps(cars))
 
