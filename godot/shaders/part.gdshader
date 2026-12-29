@@ -34,6 +34,6 @@ void fragment() {
 		ALBEDO = to_output(albedo);
 		ROUGHNESS = rough;
 		METALLIC = metal;
-		SKY_LIGHT(light_in(n, (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz)); EMISSION = albedo * (1.0 - metal) * light_in(n, (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz) * SKY_PART;
+		SKY_LIGHT(light_in(n, (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz)); EMISSION = to_output(albedo * (1.0 - metal) * light_in(n, (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz) * SKY_PART);
 	}
 }

@@ -47,6 +47,7 @@ var _lamps: Array[OmniLight3D] = []
 var _lit := {}                     # pool index -> its colour, where a real light replaces it
 var _boards := MultiMeshInstance3D.new()
 var _blades := MultiMeshInstance3D.new()
+var _poles := MultiMeshInstance3D.new()     # striped, beside the board of a hairdresser
 var _sheet: SubViewport
 var _painter: Control
 var _cells := {}                   # 10 m -> signs that throw light there
@@ -83,6 +84,12 @@ func _init(mats: Materials) -> void:
 		mm.mesh = _shifted(box)
 		o.multimesh = mm; o.material_override = m; o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		add_child(o)
+
+	var c := CylinderMesh.new()
+	c.top_radius = 0.085; c.bottom_radius = 0.085; c.height = 0.95; c.radial_segments = 14; c.rings = 1
+	_poles.multimesh = MultiMesh.new(); _poles.multimesh.transform_format = MultiMesh.TRANSFORM_3D; _poles.multimesh.mesh = c
+	_poles.material_override = mats.shader("barber_pole", { "class_colour": mats.class_colour("signage") })
+	add_child(_poles)
 
 ## The box stands on y = 0 with its back at z = 0.
 static func _shifted(b: BoxMesh) -> ArrayMesh:
@@ -179,6 +186,12 @@ func fit(size: float) -> void:
 func _place() -> void:
 	for o: MultiMeshInstance3D in [_boards, _blades]:
 		o.multimesh.instance_count = list.size(); o.visible = not list.is_empty()
+	var salons := list.filter(func(q: Dictionary) -> bool: return q.word == "HAIR" and q.style < DOWN)
+	_poles.multimesh.instance_count = salons.size()
+	for i in salons.size():
+		var it: Dictionary = salons[i]
+		var out := Vector3(it.nx, 0, -it.ny)
+		_poles.multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * _size), World.to_godot(it.x, it.y, it.h + (3.12 + it.H * 0.5) * _size) + out * 0.16 * _size - Vector3.UP.cross(out) * it.side * (it.W * 0.5 + 0.14) * _size))
 	for i in list.size():
 		var it := list[i]
 		var out := Vector3(it.nx, 0, -it.ny)

@@ -22,7 +22,8 @@ var _way := 1.0                    # m the ride takes
 var _then := Callable()
 
 ## Everyone's looks as OsmAgentView.set_cast wants them (AgentView::Look).
-static func looks() -> PackedInt32Array:
+## hair: what a barber made of the player (Places.hair).
+static func looks(hair := {}, beanie := false) -> PackedInt32Array:
 	var out := PackedInt32Array()
 	var rgb := func(l: Dictionary, k: String, other := -1) -> int: return ("0x" + str(l[k])).hex_to_int() if l.has(k) else other
 	if not Story.data: Story.data = JSON.parse_string(FileAccess.get_file_as_string(Story.FILE))
@@ -33,6 +34,9 @@ static func looks() -> PackedInt32Array:
 		for q: String in l.get("has", []): has |= 1 << HAS.find(q)
 		out.append_array([int(c.body[0]), 16 + FACES.find(l.face), CUTS.find(l.get("cut", "")), rgb.call(l, "hair"), rgb.call(l, "skin"), EYES.find(l.get("eyes", "")), TOPS.find(l.get("top", "")), LEGS.find(l.get("legs", "")), rgb.call(l, "trousers"),
 			CAPS.find(l.get("cap", "")), rgb.call(l, "cap_color", 0x202020), has, rgb.call(l, "frame", 0x17181a), rgb.call(l, "under"), ["", "round", "roll"].find(l.get("neck", "")), int(l.get("fat", -1))])
+	if hair:
+		var beard := HAS.find(hair.get("beard", ""))
+		out.append_array([-1, 16 + FACES.find("mika"), CUTS.find(hair.get("cut", "swept")), int(hair.get("color", 0x33211a)), -1, -1, -1, -1, -1, 1 if beanie else 0, 0x2a2f3a, 1 << beard if beard >= 0 else 0, 0x17181a, -1, 0, -1])
 	return out
 func clear() -> void:
 	for u: Classic.Unit in units.values() + _leaving: Game.classic.others.erase(u)

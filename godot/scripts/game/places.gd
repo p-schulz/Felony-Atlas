@@ -29,9 +29,10 @@ const KINDS := {
 	"buyer": { "name": "Car buyer", "color": 0x35c4b4, "drive": true, "n": [1, 1], "gap": 200.0, "signs": [] },
 	# Last, so that all the others stay where they were: the bars nobody can buy.
 	"bar": { "name": "Bar", "color": 0xe08a4a, "n": [0, 30], "gap": 25.0, "signs": ["PUB", "BAR", "CLUB"] },
+	"barber": { "name": "Barbershop", "color": 0xff9ec4, "n": [1, 16], "gap": 40.0, "signs": ["HAIR"], "wall": true },
 }
 const FIRMS: Array[String] = ["firm", "office", "depot"]           # what one can buy to earn from it
-const TIMED: Array[String] = ["food", "medic", "clothes", "jewel", "bar"]   # keep hours; gun shops do not
+const TIMED: Array[String] = ["food", "medic", "clothes", "jewel", "bar", "barber"]   # keep hours; gun shops do not
 ## By sign: name, price, how many glasses it counts for. Other places that serve food have beer, shops do not.
 const DRINKS := { "BAR": [["Beer", 6, 1], ["Schnapps", 9, 2]], "PUB": [["Beer", 5, 1], ["Schnapps", 8, 2]], "CLUB": [["Long drink", 14, 2]], "CAFE": [["Coffee with a shot", 8, 1]] }
 const DRY: Array[String] = ["BAKERY", "MEAT", "ICE", "MARKET", "24/7", "KIOSK"]
@@ -47,6 +48,8 @@ var owned := {}                    # ids of safe houses
 var stored: Array[Dictionary] = [] # vehicles, as SaveGame packs them
 var jacket := JACKETS[0]
 var wardrobe: Array[int] = [JACKETS[0]]
+var hair := {}                     # what a barber made of the player: { cut, color, beard }, empty: as always
+var _cold := false                 # .. and whether a beanie hides it
 var housed := {}                   # id of a safe house -> vehicles
 var _nodes := {}                   # id -> Node3D
 var _look_at := 0.0
@@ -67,7 +70,7 @@ func _bare() -> void:
 func setup() -> void:
 	_bare(); list.clear(); owned.clear(); stored.clear(); _open = {}; _been = ""
 	housed.clear(); wardrobe.assign([JACKETS[0]])
-	wear(JACKETS[0])
+	wear(JACKETS[0]); hair = {}; groom()
 	var signs := Game.map.signs()
 	Fuel.stations = Settings.get_value("fuel")
 	for kind: String in KINDS:
@@ -146,6 +149,7 @@ func _take(kind: String, spots: Array[Dictionary], most: int, gap: float) -> voi
 		list.append({ "id": "%s:%d:%d" % [kind, roundi(s.x), roundi(s.y)], "kind": kind, "x": s.x, "y": s.y, "h": h, "yaw": s.yaw, "word": s.word, "price": [1200, 2500, 4000][hash([kind, roundi(s.x), roundi(s.y)]) % 3] if kind == "house" else 0 })
 		var it := list[-1]
 		if s.get("name", ""): it.name = s.name
+		if kind == "barber" and not s.has("sx") and Settings.get_value("names") != "real": it.name = Names.invented("HAIR", str(m.get("country")), s.x, s.y)
 		if kind in TIMED:
 			var shop: Dictionary = Game.atlas.shop(s.get("sx", INF), s.get("sy", INF))
 			it.hours = shop.hours if shop.get("hours") else Atlas.usual(s.word)
@@ -199,6 +203,7 @@ func update() -> void:
 			elif near and q.has("hours"): _lit(q)
 			elif not near and _nodes.has(q.id): _nodes[q.id].queue_free(); _nodes.erase(q.id)
 		visible = not Game.world.semantic and not Game.race.on
+		if hair and _freezing() != _cold: groom()
 	if _open and not is_same(_open, Game.story.asking): _open = {}
 	if _open and (Vector2(_at.x - p.x, _at.y - p.y).length() > RING + 4.0 or Game.classic.frozen()): Game.story.asking = {}; _open = {}
 	var on: Dictionary = {}
@@ -298,6 +303,7 @@ func counter(q: Dictionary) -> void:
 		"bar": _ask(title(q), drinks(q) + _paper() + _robbery(q), Game.tipsy.state())
 		"medic": _ask(title(q), ([[tr("Patch me up") + " · " + price(80), func() -> void: _eat(80, 100.0)]] as Array[Array]) + _robbery(q), tr("Health") + " %d %%" % roundi(Game.classic.health))
 		"clothes": _clothes(q)
+		"barber": _barber(q)
 		"jewel": _ask(title(q), _robbery(q), tr("The clerk looks at your shoes, then at your hands, then at the button under the counter."))
 		"house": _house(q)
 		"race": Game.race.offer(q)
@@ -382,6 +388,32 @@ func wear(c: int) -> void:
 	if c not in wardrobe: wardrobe.append(c)
 	if Game.player: Game.player.ped.shirt_hex = c
 	Game.view.set_jacket(c)
+## Cuts in the words of Cast.CUTS, colours, beards in those of Cast.HAS.
+const HAIRCUTS: Array[Array] = [["swept", "Swept back"], ["crop", "Short"], ["parted", "Side parting"], ["slick", "Slicked back"], ["curls", "Curls"], ["long", "Long"], ["bob", "Bob"], ["tail", "Pony tail"], ["bun", "Bun"], ["bangs", "Fringe"], ["afro", "Afro"], ["rim", "The monk"]]
+const DYES: Array[Array] = [[0x33211a, "Brown"], [0x15100e, "Black"], [0xb98f55, "Blond"], [0x8a3a1c, "Red"], [0x9d9a94, "Grey"], [0x2e4f86, "Blue"], [0xb03a72, "Pink"], [0x2f7a5a, "Green"]]
+const BEARDS: Array[Array] = [["", "Clean shave"], ["moustache", "Moustache"], ["beard", "Full beard"], ["long beard", "Long beard"]]
+const TALK: Array[String] = ["The same as always? You have never been here.", "Going anywhere nice this year? Prison does not count.", "Who cut this last time? A lawnmower?", "Just the tips. Of the hair as well."]
+func _barber(q: Dictionary) -> void:
+	_ask(title(q), ([[tr("Haircut") + " · " + price(40), func() -> void: _groom(q, "cut", HAIRCUTS, 40)], [tr("Colour") + " · " + price(60), func() -> void: _groom(q, "color", DYES, 60)],
+		[tr("Beard") + " · " + price(20), func() -> void: _groom(q, "beard", BEARDS, 20)]] as Array[Array]) + _robbery(q), tr(TALK[absi(hash([q.id, Game.world.day])) % TALK.size()]))
+func _groom(q: Dictionary, what: String, of: Array[Array], cost: int, from := 0) -> void:
+	var o: Array[Array] = []
+	var now: Variant = hair.get(what, of[0][0])
+	var rest := of.filter(func(c: Array) -> bool: return c[0] != now)
+	for c: Array in rest.slice(from, from + 4): o.append([tr(c[1]), func() -> void:
+		if not pay(cost): return
+		hair[what] = c[0]; groom()
+		Game.sound.ui("click", -10.0)
+		# Once in a chase; the second haircut fools nobody.
+		if what != "beard" and not Game.classic._changed & 2: _hide(2, tr("Nobody recognises you."))
+		_barber(q)])
+	if rest.size() > 4: o.append([tr("More"), func() -> void: _groom(q, what, of, cost, from + 4 if from + 4 < rest.size() else 0)])
+	_ask(title(q), o, price(cost))
+func _freezing() -> bool: return Game.world.air() < (3.0 if _cold else 1.0) and not Game.indoors.on()
+## Tells the picture what the player has on the head.
+func groom() -> void:
+	_cold = not hair.is_empty() and _freezing()
+	if Game.view.has_method("set_cast"): Game.view.set_cast(Cast.looks(hair, _cold))
 ## The police lose the player, unless they are watching.
 func _hide(what: int, text: String) -> void:
 	var k := Game.classic
@@ -506,9 +538,10 @@ func _sleep(hour: float) -> void:
 	if Game.news.fresh and Game.main: Game.main.read_paper()
 
 # ---------- kept ----------
-func capture() -> Dictionary: return { "owned": owned.keys(), "stored": stored.duplicate(true), "jacket": jacket, "wardrobe": wardrobe.duplicate(), "housed": housed.duplicate(true) }
+func capture() -> Dictionary: return { "owned": owned.keys(), "stored": stored.duplicate(true), "jacket": jacket, "wardrobe": wardrobe.duplicate(), "housed": housed.duplicate(true), "hair": hair.duplicate() }
 func restore(s: Dictionary) -> void:
 	for id: String in s.get("owned", []): if find(id): owned[id] = true
 	stored.assign(s.get("stored", []))
 	wardrobe.assign(s.get("wardrobe", [JACKETS[0]])); housed = s.get("housed", {})
 	wear(s.get("jacket", JACKETS[0]))
+	hair = s.get("hair", {}).duplicate(); groom()

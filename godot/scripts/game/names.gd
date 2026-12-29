@@ -22,7 +22,8 @@ const PUNS := {
 		"GAS": ["Tropfen Tank", "Vollgas", "Sprit & Söhne", "Oktan 24"], "ICE": ["Eiszeit", "Kalte Kugel", "Gelato Nordpol"], "PIZZA": ["Pizza Pronto Presto", "Zum schiefen Ofen", "Vier Ecken"], "BURGER": ["Bulettenwerk", "Doppeldecker", "Fettfleck"],
 		"SUSHI": ["Roll Kommando", "Kalter Fisch", "Reis & Schein"], "KEBAB": ["Drehmoment", "Spieß Gesellen", "Alles mit scharf"], "NOODLES": ["Nudelholz", "Lange Leitung", "Wok am Sonntag"], "CHICKEN": ["Hahn im Korb", "Flügelschlag"],
 		"MARKET": ["Tütenmarkt", "Kaufgut", "Schnapp", "Vorrat", "Marktkorb"], "24/7": ["Spätstück", "Immer Offen", "Nachtschicht"], "BAKERY": ["Kruste", "Brot & Krümel", "Backfisch", "Teigwerk"], "MEAT": ["Die Wurstseite", "Fleisch & Blume"],
-		"HAIR": ["Schnittstelle", "Haarscharf", "Kopfsache", "Vier Haareszeiten", "Kamm Over"], "BEAUTY": ["Glanzstück", "Zweites Gesicht"], "FASHION": ["Knopf & Kragen", "Stoffwechsel", "Faden Verloren", "Saum"], "SHOES": ["Sohlenheil", "Auf großem Fuß", "Schnürwerk"],
+		"HAIR": ["Charact'hair", "Vier Haares-Zeiten", "Atmoshair", "Haarlem", "Haarmony", "Schnittstelle", "Haarscharf", "Kopfsache", "Kamm Over", "Haarakiri", "Haarspalterei", "Hin & Hair", "Hairzlich Willkommen", "Hairport", "Millionhair",
+			"Hairgott Schneider", "Kaiserschnitt", "Kamm In", "Kamm Back", "Abschnitt 7", "Hairforce One", "Mata Haari", "Lockenvogel", "Verlockend", "Pony & Clyde", "Haarchitektur", "Haarald", "Fönomenal", "Dauerwelle Sieben", "Hairbert", "Vorhair Nachhair", "Haarsträubend", "Haariger Fall", "GmbHaar", "Lock & Roll", "Sahaara", "Spitzenmäßig", "Mitten im Schnitt", "Schnittlauch", "Extraordinhair"], "BEAUTY": ["Glanzstück", "Zweites Gesicht"], "FASHION": ["Knopf & Kragen", "Stoffwechsel", "Faden Verloren", "Saum"], "SHOES": ["Sohlenheil", "Auf großem Fuß", "Schnürwerk"],
 		"GARAGE": ["Schraube Locker", "Zweite Hand", "Blechschaden"], "CARS": ["Nur ein Vorbesitzer", "Autohaus Tacho"], "ELECTRO": ["Kurzschluss", "Steckdose"], "PHONES": ["Kein Netz", "Handy Kap"], "LIQUOR": ["Flaschengeist", "Korken & Kater"], "TATTOO": ["Tinte Tut Weh", "Unter die Haut"],
 		"OPTIC": ["Durchblick", "Scharfe Sache"], "FLOWERS": ["Stiel & Blüte", "Vergissmeinnie"], "BOOKS": ["Eselsohr", "Seite 99", "Kapitel Eins"], "GOLD": ["Glanz & Gloria", "Karat"], "KIOSK": ["Kiosk am Eck", "Blatt & Bonbon"], "LAUNDRY": ["Schleudergang", "Weiße Weste"],
 		"PAWN": ["Schnell Zu Geld", "Onkel Pfand"], "HOTEL": ["Hotel Atlas", "Hotel zum Nachtzug", "Hotel Kissen", "Hotel Drei Türen"], "HOSTEL": ["Rucksack", "Zwölf Betten"], "ROOMS": ["Pension Schnarch", "Pension Morgenrot"], "GYM": ["Muskelkater", "Schweiß & Eisen"],
@@ -34,7 +35,8 @@ const PUNS := {
 		"GAS": ["Drop", "Full Throttle", "Octane 24", "Last Gallon"], "ICE": ["Ice Age", "Cold Scoop", "North Pole Gelato"], "PIZZA": ["Pizza Pronto Presto", "The Crooked Oven", "Four Corners"], "BURGER": ["Patty Works", "Double Decker", "Grease Spot"],
 		"SUSHI": ["Roll Call", "Cold Fish", "Rice & Shine"], "KEBAB": ["Torque", "Spin Doctor", "Extra Hot"], "NOODLES": ["Long Story", "Wok on Sunday", "Use Your Noodle"], "CHICKEN": ["Wing It", "The Early Bird"],
 		"MARKET": ["Bagful", "Goodbuy", "Grab", "Larder", "Basket Case"], "24/7": ["Night Shift", "Never Shut", "Insomnia"], "BAKERY": ["Crust", "Bread & Crumb", "Dough Works", "Upper Crust"], "MEAT": ["The Wurst Side", "Prime Suspect"],
-		"HAIR": ["Shear Luck", "Close Shave", "Head Office", "Curl Up"], "BEAUTY": ["Second Face", "Polished"], "FASHION": ["Button & Collar", "Loose Thread", "Hemline", "Material Witness"], "SHOES": ["Sole Survivor", "Big Foot", "Laced"],
+		"HAIR": ["Charact'hair", "The Four Hairseasons", "Atmosp'hair", "Hairlem", "Hairmony", "Shear Luck", "Close Shave", "Head Office", "Curl Up", "Hairport", "Hairforce One", "Millionhair", "Shear Madness", "Comb Over", "Comb Together", "Hair Today",
+			"Fringe Benefits", "Dye Hard", "Bangs for the Buck", "Permanent Record", "British Hairways", "Debonhair", "Blade Stunner", "From Hair to Eternity", "Cut and Run", "The Mane Event", "Hair Necessities", "Split Ends", "Lock & Roll", "Hairdemption", "Pony & Clyde", "Shear Force"], "BEAUTY": ["Second Face", "Polished"], "FASHION": ["Button & Collar", "Loose Thread", "Hemline", "Material Witness"], "SHOES": ["Sole Survivor", "Big Foot", "Laced"],
 		"GARAGE": ["Screw Loose", "Second Gear", "Minor Dents"], "CARS": ["One Careful Owner", "Odometer Motors"], "ELECTRO": ["Short Circuit", "Socket"], "PHONES": ["No Signal", "Hang Up"], "LIQUOR": ["Bottle Imp", "Cork & Hangover"], "TATTOO": ["Ink Hurts", "Skin Deep"],
 		"OPTIC": ["Seeing Things", "20/20"], "FLOWERS": ["Stem & Bloom", "Forget You Not"], "BOOKS": ["Dog Ear", "Page 99", "Chapter One"], "GOLD": ["Carat", "Glitter & Sons"], "KIOSK": ["Corner Kiosk", "Paper & Candy"], "LAUNDRY": ["Spin Cycle", "Clean Slate"],
 		"PAWN": ["Quick Cash", "Uncle's"], "HOTEL": ["Hotel Atlas", "Night Train Hotel", "The Pillow", "Three Doors Hotel"], "HOSTEL": ["The Backpack", "Twelve Beds"], "ROOMS": ["Snore House", "Red Morning Rooms"], "GYM": ["Sore Loser", "Sweat & Iron"],
@@ -46,7 +48,7 @@ static func invented(word: String, country: String, x: float, y: float) -> Strin
 	var tongue := "de" if country in ["de", "at", "ch", "li"] else ""
 	var puns: Array = PUNS[tongue].get(SAME.get(word, word), PUNS[tongue].SHOP)
 	# A firm that is called after its owner is likelier than a joke, but not by much.
-	if not word in ["+", "hospital", "clinic", "stadium", "market"] and dice % 100 < 52:
+	if not word in ["+", "HAIR", "hospital", "clinic", "stadium", "market"] and dice % 100 < 52:
 		var family := country if FAMILIES.has(country) else tongue
 		var l: Array = FAMILIES[family]
 		var forms: Array = FORMS[tongue]
@@ -56,7 +58,17 @@ static func invented(word: String, country: String, x: float, y: float) -> Strin
 ## city: places.json as World keeps it. Changes the names in it.
 static func apply(city: Dictionary, country: String) -> void:
 	var real: bool = Settings.get_value("names") == "real"
+	# No two hairdressers of a city tell the same joke before all of them are told, and none goes without.
+	var told := {}
 	for part: Array in [[city.get("shops", []), "word"], [city.get("list", []), "kind"]]:
 		for q: Dictionary in part[0]:
-			if not q.has("name") or part[1] == "kind" and not q.kind in FIRMS: continue
-			if not real: q.name = invented(q[part[1]], country, q.x, q.y)
+			var hair: bool = part[1] == "word" and q.get("word", "") == "HAIR"
+			if not q.has("name") and not hair or part[1] == "kind" and not q.kind in FIRMS: continue
+			if not real: q.name = _pun(told, country, q.x, q.y) if hair else invented(q[part[1]], country, q.x, q.y)
+static func _pun(told: Dictionary, country: String, x: float, y: float) -> String:
+	var puns: Array = PUNS["de" if country in ["de", "at", "ch", "li"] else ""].HAIR
+	var i := puns.find(invented("HAIR", country, x, y))
+	if told.size() == puns.size(): told.clear()
+	while told.has(i): i = (i + 1) % puns.size()
+	told[i] = true
+	return puns[i]

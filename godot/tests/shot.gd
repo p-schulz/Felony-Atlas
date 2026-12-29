@@ -70,6 +70,8 @@ func _ready() -> void:
 			var c := Game.new_car("car", p0.x - 9.0 + (i % 8) * 2.7, p0.y + 4.0 - (i / 8) * 6.5, p0.h, PI / 2 + (0.0 if i % 3 else PI), [0xb3202a, 0x2f5d8a, 0xd8d4c8, 0x3c5a3a, 0xc88a2a, 0x24262a, 0x7a2f22, 0x9aa3ab][(i * 5) % 8], int(a.lineup) + i * 7)
 			Game.parked.add(c); c.v = 1.0 if a.has("manned") else 0.0
 	# place=garage | guns | house | race ...: at that door, with a van where one belongs; race also starts.
+	# hair=long,b98f55,beard: from the barber
+	if a.has("hair"): var w := str(a.hair).split(","); Game.places.hair = { "cut": w[0], "color": ("0x" + w[1]).hex_to_int(), "beard": w[2] if w.size() > 2 else "" }; Game.places.groom()
 	if a.has("place"):
 		var q := Game.places.nearest(a.place)
 		Game.money = 5000

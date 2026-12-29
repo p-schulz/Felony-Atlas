@@ -1210,3 +1210,14 @@ Options > Game > Compare in pictures shows the same pages. Row kind `cards` in `
   the arm. **Libraries built before this draw people wrong**: build macOS and Android again (`docs/building.md`).
 - **Chin and throat** no longer meet: half of a nod happens in the neck and takes the head forward, the head sits 13 mm higher, the collar 6 mm lower, the end of the body's neck stays inside. Who looks aside tips the head a little.
 - The fine form is only on `body_hero` (near the camera, player and story first); threads are on all levels and fade with distance.
+
+## Barbershops
+
+- **Doors**: every hairdresser of the map (`shop=hairdresser`, sign `HAIR`) can be a place now, up to 16 a city and at least one; a striped pole climbs beside each of their signs (`shaders/barber_pole.gdshader`).
+- **Inside** (`barber`, `washing` in `assets/rooms.json`): chairs before mirrors, basins behind, somebody in a chair and somebody behind it with scissors.
+- **At the counter**: 12 cuts, 8 colours, 4 beards. `Places.hair` keeps them with the save; `Cast.looks` hands them to the library as the looks of person -1, so no new library is needed. Below 1 degree the beanie goes on top.
+  A cut or a colour counts like new clothes for the police, once in a chase; a beard does not.
+- **Names** (`Names.PUNS`, `HAIR`): 40 German and 32 English puns. A hairdresser never carries a family name, one without a name on the map gets a pun too, and no pun comes twice in a city before all were used.
+  With real names switched on they keep their own, which are often no better.
+- Pictures: `tests/shot.tscn` with `scene=inside house=barber`, and `hair=long,b98f55,beard` for the player.
+- `part.gdshader` (hair, hats, wheels) now converts the light of the sky in the OpenGL renderer as all others do: in the shade such parts were nearly black there. Forward+ is unchanged.
