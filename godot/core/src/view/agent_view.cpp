@@ -245,7 +245,7 @@ void AgentView::bay(const Body &v, const DoorShape &D, int layer, int i, const M
 void AgentView::vehicle(const Body &body, double alpha) {
 	casting = casters == 1 && &body == own;
 	// The lamps of a car that is not in the picture may still shine into it.
-	const bool shines = (night > 0.15 && !body.lights_off && !body.wreck) || body.siren;
+	const bool shines = (night > 0.15 && (!body.lights_off || body.hazard) && !body.wreck) || body.siren;
 	if (&body != own && !seen(body.x, body.y, body.h, body.H, body.L / 2 + 1 + (shines ? 40 : 0))) return;
 	level = &body == own ? 0 : level_at(body.x, body.y, body.h + 0.7);
 	if (body.type == VType::Trailer || body.type == VType::Caravan) return;      // scripts/game/trailers.gd
@@ -315,8 +315,8 @@ void AgentView::vehicle(const Body &body, double alpha) {
 	const bool duty = painted && (v.police || v.ambulance || v.service == 2);
 	const int tone = v.police ? tone_police : tone_others;
 	const bool blind[2] = { (v.dents & 3) > 1, (v.dents >> 2 & 3) > 1 };              // headlamps, left and right
-	const bool lamps_on = night > 0.3 && !v.lights_off && !v.wreck;
-	const float tail = v.wreck ? 0.f : v.brake ? 1.f : lamps_on ? 0.45f : 0.f, head = lamps_on ? 1.f : 0.f, blink = !v.wreck && m.blinks && std::fmod(time * 1.5, 1.0) < 0.5 ? float(m.blinks) : 0.f;
+	const bool flash = v.hazard && !v.wreck, lamps_on = flash || (night > 0.3 && !v.lights_off && !v.wreck);
+	const float tail = v.wreck ? 0.f : v.brake || flash ? 1.f : lamps_on ? 0.45f : 0.f, head = lamps_on ? 1.f : 0.f, blink = flash ? 1.5f : !v.wreck && m.blinks && std::fmod(time * 1.5, 1.0) < 0.5 ? float(m.blinks) : 0.f;
 	parts.clear();
 	vehicle_shape(v, parts);
 	static const Pool POOL[] = { P_PAINT, P_GLASS, P_DARK, P_WHEEL, P_TAIL, P_HEAD, P_HOOP, P_ALLOY, P_BODY, P_TANK_HULL, P_TANK_TURRET };
@@ -479,7 +479,7 @@ void AgentView::vehicle(const Body &body, double alpha) {
 	const float mine = &body == own ? 1.f : 0.f;
 	auto real = [&](LightKind kind, double fwd, double up, double range) { return std::array<float, LIGHT_STRIDE>{ float(kind), float(body.x + cy * fwd), float(body.y + sy * fwd), float(body.h + std::sin(body.pitch) * fwd + up), float(body.yaw), float(slim ? 0.04 * k : body.W / 2 - 0.3 * k), float(range), mine }; };
 	auto put = [](float *to, const std::array<float, LIGHT_STRIDE> &a) { std::copy(a.begin(), a.end(), to); };
-	if (night > 0.15 && !v.lights_off && !v.wreck && !(blind[0] && blind[1])) {
+	if (night > 0.15 && (!v.lights_off || v.hazard) && !v.wreck && !(blind[0] && blind[1])) {
 		// The little lamps of bicycles and e-scooters light nothing but themselves.
 		const bool little = v.type >= VType::Bicycle && &body != own;
 		l.head = !little;

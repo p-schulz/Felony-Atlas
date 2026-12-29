@@ -98,6 +98,7 @@ func strike(a: CarBody, va: Vector3, b: CarBody, p: PackedFloat64Array) -> Vecto
 		if drivers.has(b): var d: PlayerBody = drivers[b]; d.x = b.x; d.y = b.y
 	else: share = 0.0
 	if into <= 0.0: return Vector4(0, 0, 0, share)
+	if into > Alarms.KNOCK: Game.alarms.knock(a); Game.alarms.knock(b)
 	# The heavier one gets off lightly.
 	Game.damage.hit(a, at, into * clampf(2.0 * mb / (ma + mb), 0.3, 1.15))
 	Game.damage.hit(b, at, into * clampf(2.0 * ma / (ma + mb), 0.3, 1.15))

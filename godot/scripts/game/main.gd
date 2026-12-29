@@ -368,7 +368,7 @@ func start(options := {}) -> void:
 	Game.fx.clear()
 	Game.sandbox.clear(); Game.sandbox.on = options.get("sandbox", false)
 	coasting.clear(); Game.fading.clear(); Game.helis.clear(); Game.boats.clear(); Game.crossings.clear(); Game.town.clear(); Game.lifts.clear()
-	if Game.classic: Game.witness.clear(); Game.marks.clear(); Game.cast.clear(); Game.scanner.clear(); Game.blocks.clear(); Game.duty.clear(); Game.gifts.clear(); Game.feast.clear(); Game.habits.clear()
+	if Game.classic: Game.witness.clear(); Game.marks.clear(); Game.cast.clear(); Game.scanner.clear(); Game.alarms.clear(); Game.blocks.clear(); Game.duty.clear(); Game.gifts.clear(); Game.feast.clear(); Game.habits.clear()
 	Game.indoors.clear(); Game.stunts.clear(); Game.finds.clear(); Game.cameras.clear(); Game.animals.clear(); Game.vans.clear(); Game.sights.clear(); Game.events.clear(); Game.crew.clear(); Game.trailers.clear(); Game.below.clear(); Game.tunnels.clear(); Game.magic.clear()
 	Game.holdup.clear(); Game.holdup = Holdup.new(); Game.trade = Trade.new()
 	if Game.turf: Game.turf.clear()
@@ -920,6 +920,7 @@ func use() -> void:
 		if from_traffic: Game.traffic.remove_vehicle(c); c.out = 0.0
 		var manned := from_traffic or c.rider == 1
 		if manned and not c.is_two_wheeled(): c.rider = 1
+		if not manned: Game.alarms.break_in(c)
 		if Game.boarding.enter(c, manned, _get_in.bind(c, from_traffic)):
 			coasting = coasting.filter(func(q: Dictionary) -> bool: return q.car != c)
 			c.curb = false; c.used = true
@@ -1181,6 +1182,7 @@ func advance(dt: float, input: Intent) -> void:
 	Game.marks.update(dt)
 	Game.cast.update(dt)
 	Game.scanner.update(dt)
+	Game.alarms.update(dt)
 	if absf(Game.scanner.amount - _survey) > 0.001: _survey = Game.scanner.amount; _apply_screen()
 	Game.jobs.update(dt)
 	Game.places.update()

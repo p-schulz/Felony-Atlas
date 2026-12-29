@@ -28,7 +28,7 @@ func _ready() -> void:
 	main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	main.set_process(false)
-	for t: String in ["live"] if only == "live" else ["packages", "textures", "daylight", "weather", "drive", "small", "bench", "start", "enter", "jobs", "combat", "medics", "bumps", "corners", "reel", "sandbox", "town", "sites", "police", "search", "duty", "beat", "stream", "finds", "tank", "heli", "water", "poles", "props", "bikes", "places", "trade", "rules", "rails", "news", "money", "extras", "streets", "power", "load", "below", "indoors", "tunnels", "santa", "festive", "feasts", "gifts", "race", "feats", "plants", "fire", "fronts", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "scanner", "again", "editor", "traffic", "input", "look", "choices", "signs", "works", "size", "ui", "film", "worlds", "sound", "maker", "boarding", "damage", "churches", "tracks", "outskirts", "clothes", "impact", "habits", "horns", "drinks", "interface", "net", "company", "eras"]:
+	for t: String in ["live"] if only == "live" else ["packages", "textures", "daylight", "weather", "drive", "small", "bench", "start", "enter", "jobs", "combat", "medics", "bumps", "corners", "reel", "sandbox", "town", "sites", "police", "search", "duty", "beat", "stream", "finds", "tank", "heli", "water", "poles", "props", "bikes", "places", "trade", "rules", "rails", "news", "money", "extras", "streets", "power", "load", "below", "indoors", "tunnels", "santa", "festive", "feasts", "gifts", "race", "feats", "plants", "fire", "fronts", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "scanner", "again", "editor", "traffic", "input", "look", "choices", "signs", "works", "size", "ui", "film", "worlds", "sound", "maker", "boarding", "damage", "churches", "tracks", "outskirts", "clothes", "impact", "habits", "alarms", "horns", "drinks", "interface", "net", "company", "eras"]:
 		if only and t not in only.split(",") and t != "start": continue
 		var t0 := Time.get_ticks_msec()
 		var f := failed
@@ -162,7 +162,11 @@ func t_net() -> void:
 		Game.session.guests[2].budget = 99.0
 		Game.session._got(2, Packets.write(kind, what))
 		if i % 30 == 0: run(0.05); Game.classic.fresh(); Game.story.asking = {}
-	ok(Game.running and Game.traffic.ped_count() > size / 2, "nonsense does no harm", [size, Game.traffic.ped_count()])
+	# Some of it takes people out of the city, as a guest may, and wrecks benches: who sat there (up to half of all) comes back slowly.
+	# Those on foot are replaced at once, so well over a third have to be there.
+	var left := Game.traffic.ped_count()
+	run(4.0)
+	ok(Game.running and left > 0 and Game.traffic.ped_count() > size / 3, "nonsense does no harm", [size, left, Game.traffic.ped_count()])
 	Game.session.together.stop_all(); Game.session.squad.of.clear(); Game.session.squad.leads.clear()
 	Game.session.shared.leave(1); Game.weapons.fires.clear(); Game.classic.fresh(); Game.classic.downed.clear()
 	Game.session.say("/mute player 2"); said.clear(); Game.session._time += 20.0
@@ -3944,6 +3948,29 @@ func t_interface() -> void:
 	ok(t.close(j.job, 200) == 70 and Game.money == before + 70 and t.visible == false and t._left > 0.0, "quick, steady and unhurt", [t.hits, t.secs, t.par, Game.money - before])
 	t.update(1.0); t.wound(20.0); t.secs = 999.0; ok(t.close(j.job, 200) == 0, "or none of it")
 	j.job = {}; j.state = "idle"
+func t_alarms() -> void:
+	await fresh()
+	var l: Array[CarBody] = []
+	var all := 0
+	for i in Game.parked.size():
+		var c := Game.parked.at(i)
+		if c.type in ["car", "van"] and c.curb: all += 1; if Alarms.armed(c): l.append(c)
+	ok(l.size() > all * 0.35 and l.size() < all * 0.65, "about every second parked car has an alarm", [l.size(), all])
+	var c := l[0]
+	var o := Game.new_car("car", c.x, c.y, c.h, c.yaw, 0xffffff, 77)
+	var u := Vector2.from_angle(c.yaw)
+	var hit := func(v: float) -> void: Game.crash.strike(o, Vector3(u.x * v, u.y * v, 0.0), c, PackedFloat64Array([0.0, 0.0, -u.x, -u.y, c.x, c.y]))
+	hit.call(0.5); ok(not Game.alarms.rings(c), "a touch wakes nobody")
+	hit.call(4.0); ok(Game.alarms.rings(c), "a car runs into it")
+	var lit := 0
+	for i in 95: run(0.1); lit += int(c.hazard)
+	ok(Game.alarms.rings(c) and lit > 30 and lit < 65, "beeps and flashes", lit)
+	run(0.8); ok(not Game.alarms.rings(c) and not c.hazard, "for ten seconds")
+	# Broken into; the second time the player has the key.
+	c = l[1]; Game.alarms.break_in(c); run(0.2); ok(not Game.alarms.rings(c), "nobody got in: silence")
+	var p := Game.player
+	Game.alarms.break_in(c); p.enter(c); c.used = true; Game.parked.erase(c); run(5.0); ok(Game.alarms.rings(c), "broken in, and it goes on while driving")
+	run(5.5); Game.alarms.break_in(c); ok(not Game.alarms.rings(c), "once"); p.exit(true)
 func t_horns() -> void:
 	await fresh()
 	var h := Game.habits

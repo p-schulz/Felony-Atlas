@@ -3,7 +3,7 @@
 // COLOR.a the wear as in vehicle.gdshader; CUSTOM the layer (a quarter more: with a driver), how bright the tail lamps are (1: brakes),
 // (an eighth more: the front windows are down),
 // (16 more: police, ambulance or fire engine in the paint of the country, tools/build-liveries.py),
-// the headlamps (-1: the vehicle is turned round, its front lamps are red), indicator (-1 left, 1 right).
+// the headlamps (-1: the vehicle is turned round, its front lamps are red), indicator (-1 left, 1 right, 1.5 both).
 shader_type spatial;
 render_mode diffuse_lambert;
 #include "light.gdshaderinc"
@@ -13,6 +13,8 @@ render_mode diffuse_lambert;
 uniform sampler2DArray skin : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2DArray livery : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2DArray mask : filter_linear_mipmap_anisotropic, repeat_disable;
+uniform sampler2DArray relief : filter_linear_mipmap_anisotropic, repeat_disable;      // slopes to the right and down on the sheet, 0.5: flat
+uniform bool fine = false;     // there is one
 varying flat vec4 v_inst;
 varying flat vec3 v_wear;
 varying flat vec4 v_trim;      // extra paint: 0 none, 1 stripes, 2 lower half, 3 roof; its colour
@@ -108,6 +110,15 @@ vec4 cabin(vec3 o, vec3 d, int layer, bool manned, float dice) {
 	return vec4(col * (0.45 + 0.55 * max(n.y, 0.0) + 0.2 * max(n.x, 0.0)), 1.0);
 }
 
+// Gaps, lamps, glass and handles stand out or lie deeper. n, p: in the world.
+vec3 embossed(vec3 n, vec3 p, vec3 uv) {
+	vec2 s = texture(relief, uv).rg * 2.0 - 1.004;
+	vec3 px = dFdx(p), py = dFdy(p); vec2 ux = dFdx(uv.xy), uy = dFdy(uv.xy);
+	float d = ux.x * uy.y - ux.y * uy.x;
+	if (dot(s, s) < 0.0004 || abs(d) < 1e-14) return n;
+	vec3 right = normalize((px * uy.y - py * ux.y) * sign(d)), down = normalize((py * ux.x - px * uy.x) * sign(d));
+	return normalize(n - (right * s.x + down * s.y) * 0.9);
+}
 void fragment() {
 	if (v_door > 0 && not_here(v_own, int(v_inst.x + 0.5) % 16, v_door)) discard;
 	if (!IN_SHADOW_PASS && cut_away((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, FRAGCOORD.xy, 4.6)) discard;
@@ -125,6 +136,7 @@ void fragment() {
 		else if (v_trim.x > 1.5) trim = 1.0 - smoothstep(0.56, 0.57, v_own.y);
 		else if (v_trim.x > 0.5) { float a = abs(v_own.z); trim = smoothstep(0.05, 0.06, a) * (1.0 - smoothstep(0.24, 0.25, a)) * smoothstep(0.35, 0.6, n.y + 0.4 * abs(n.x)); }
 		paint = duty ? duty_paint(kind, UV, v_own, dFdx(UV), dFdy(UV)) * 1.2 : mix(paint, v_trim.yzw, trim);
+		if (fine && v_wear.z < 0.5) n = embossed(n, v_pos.xyz, uv);
 		// Bent metal has edges, and the paint does not stay on them.
 		float bent = v_face.w, scar = 0.0;
 		if (bent > 0.03) {
@@ -214,7 +226,7 @@ void fragment() {
 		if (lamp > 0.02) {
 			// White, red or orange glass: each has its own switch.
 			float red = step(det.g * 4.0, det.r), orange = (1.0 - red) * step(det.b * 3.0, det.r), white = 1.0 - max(red, orange);
-			float side = step(0.0, v_own.z * v_inst.w) * abs(v_inst.w);
+			float side = abs(v_inst.w) > 1.2 ? 1.0 : step(0.0, v_own.z * v_inst.w) * abs(v_inst.w);
 			vec3 glow = white * (v_inst.z > 0.0 ? vec3(3.2, 3.0, 2.5) * v_inst.z : -v_inst.z * vec3(1.8, 0.05, 0.03)) + red * vec3(3.4, 0.12, 0.05) * v_inst.y + orange * vec3(3.4, 1.1, 0.06) * side;
 			e = mix(e, max(e, glow * (0.25 + 0.75 * lamp)), smoothstep(0.02, 0.3, lamp));
 		}

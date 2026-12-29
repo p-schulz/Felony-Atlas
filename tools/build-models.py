@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""Builds the vehicles of the Godot game:  python3 tools/build-models.py [--shapes]  (needs numpy and Pillow)
+"""Builds the vehicles of the Godot game:  python3 tools/build-models.py [--shapes]  (needs numpy, Pillow and bpy, which is Blender)
 
-The shapes are in tools/models/shapes.py, the paint in tools/models/sheets.py, the tank in tools/models/tank.py. Writes
+The shapes are in tools/models/shapes.py, thinned out by tools/models/refine.py, the paint in tools/models/sheets.py, the tank in tools/models/tank.py. Writes
   godot/assets/models/vehicles.glb            one mesh per body, two wheels, a spoked hoop. In metres; UV is
                                               the place on the sheet, UV2.x the material (see KIND)
   godot/assets/textures/bodies.webp, bodies_mask.webp     a layer of 1024 px per vehicle (2 x 8), and
   godot/assets/textures/bodies_half.webp, ..._mask_half.webp   the same at half the size
+  godot/assets/textures/bodies_relief.webp    gaps, lamps and glass as slopes, for "fine" textures
   godot/core/src/view/models.inc              measures of the bodies for the C++ side (axles, wheels)
 To use a model of your own, export it under the same name into vehicles.glb and paint its layer."""
 import sys
@@ -15,13 +16,13 @@ from PIL import Image
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE / "models"))
-import glb, sheets, tank
-from shapes import MODELS, PATCH, SHEET, Shape, to_view, view_of
+import glb, refine, sheets, tank
+from shapes import MODELS, PATCH, SHEET, Shape
 
 GAME = HERE.parent / "godot"
 KIND = {"painted": 0, "floor": 1}          # bodies
 ROWS = 8                                   # of the sheets, two layers each
-RUBBER, RIM, HOLE = 0, 1, 2                # wheels
+RUBBER, RIM, HOLE, DISC = 0, 1, 2, 3       # wheels
 
 
 def patch(name): return ((PATCH[name] + .5) * 128 / SHEET, (SHEET - 12) / SHEET)
@@ -47,7 +48,20 @@ def bar(a, b, r, n=6):
     u = np.cross(d, (0, 1, 0) if abs(d[1]) < .9 else (1, 0, 0)); u /= np.linalg.norm(u); v = np.cross(d, u)
     ring = lambda c, k: [c + (u * np.cos(t) + v * np.sin(t)) * r * k for t in np.linspace(0, 2 * np.pi, n + 1)]
     return grid([ring(a - d * r * .3, 0), ring(a, 1), ring(b, 1), ring(b + d * r * .3, 0)], True)
-def slab(x0, x1, y0, y1, z0, z1): return ellipsoid(((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), ((x1 - x0) / 2, (y1 - y0) / 2, (z1 - z0) / 2), 12, 6, .7)
+def slab(x0, x1, y0, y1, z0, z1, r=.3):
+    """A box with its edges taken off, by this share of the thinnest side: 44 triangles."""
+    c, h = np.array([(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2]), np.array([abs(x1 - x0), abs(y1 - y0), abs(z1 - z0)]) / 2
+    r = r * h.min(); at = lambda s, k: c + np.array(s) * (h - r * (np.arange(3) != k)); t = []      # the corner s of the side that looks along k
+    def face(q, out):
+        for a, b, d in [(q[0], q[i], q[i + 1]) for i in range(1, len(q) - 1)]: a, b, d = np.array(a), np.array(b), np.array(d); t.append(np.array([a, b, d] if np.cross(b - a, d - a) @ out > 0 else [a, d, b]))
+    for k in range(3):
+        i, j = (k + 1) % 3, (k + 2) % 3
+        def s(a, b, e): v = [0, 0, 0]; v[i], v[j], v[k] = a, b, e; return v
+        for e in (1, -1):
+            face([at(s(a, b, e), k) for a, b in ((1, 1), (-1, 1), (-1, -1), (1, -1))], np.array(s(0, 0, e)))
+            for f in (1, -1): face([at(s(e, f, 1), i), at(s(e, f, -1), i), at(s(e, f, -1), j), at(s(e, f, 1), j)], np.array(s(e, f, 0)))      # the edges along k
+    for v in np.ndindex(2, 2, 2): v = [2 * q - 1 for q in v]; face([at(v, k) for k in range(3)], np.array(v))
+    return t
 
 
 def extras(s):
@@ -101,19 +115,21 @@ def extras(s):
     return out
 
 
-def body(name):
+# By level: rows and columns of the shell, share of the triangles of what sticks out, and how large that has to be, in m.
+FAR = [(None, 1, 0), ((22, 10), .5, .08), ((16, 8), .3, .25), ((11, 6), .27, .6)]
+def body(name, level=0):
+    """Level 0 is for close by, the others go into assets/models/lods.res (tools/reduce-models.py)."""
     s, m = Shape(name), glb.Mesh()
-    T = s.mesh()
-    P = np.array([t for t, _ in T])
-    N, face = glb.soften(P)
-    uv = np.zeros((len(P), 3, 2))
-    for i, (t, floor) in enumerate(T):
-        if floor: uv[i] = patch("black")
-        else:
-            u, v = to_view(s, view_of(face[i]), t[:, 0], t[:, 1], t[:, 2])
-            uv[i, :, 0], uv[i, :, 1] = u / SHEET, v / SHEET
-    m.add(P, N, uv, np.array([KIND["floor" if f else "painted"] for _, f in T]))
+    shell, share, least = FAR[level]
+    P, N, uv, floor, off = refine.body(s, shell)
+    uv[floor] = patch("black")
+    m.add(P, N, uv, np.where(floor, KIND["floor"], KIND["painted"]))
+    if level == 0: print(f"  {name}: off by {off[0]:.1f} mm, 99 % of it by less than {off[1]:.1f}")
     for t, p in extras(s):
+        if level:
+            size = np.ptp(np.reshape(t, (-1, 3)), axis=0)
+            if np.linalg.norm(size) < least or np.sort(size)[1] < .012 * level: continue
+            t = refine.part(t, share)
         N, _ = glb.soften(t, 50)
         m.add(np.array(t), N, np.broadcast_to(patch(p), (len(t), 3, 2)), KIND["painted"])
     return m
@@ -126,26 +142,30 @@ def wheel(spokes):
     def add(t, kind, crease=40):
         N, f = glb.soften(t, crease)
         m.add(np.array(t), N, np.array(t)[..., :2] + .5, kind)
-    add(lathe([(.345, .40), (.37, .47), (.42, .5), (.465, .46), (.495, .34), (.5, .2), (.5, -.2), (.495, -.34), (.465, -.46), (.42, -.5), (.345, -.4)]), RUBBER)
-    add(lathe([(.0, -.40), (.345, -.40)], 12), HOLE)
+    n = 24
+    # The tyre: a bead on the rim, a round wall, a shoulder, the tread.
+    add(lathe([(.348, .38), (.37, .475), (.415, .5), (.472, .44), (.5, .28), (.5, -.3), (.46, -.46), (.348, -.45)], n), RUBBER, 50)
+    add(lathe([(.0, -.30), (.35, -.30)], 14), HOLE)
     if spokes:
-        add(lathe([(.30, -.1), (.315, .30), (.345, .40), (.355, .41)]), RIM); add(lathe([(0, .02), (.31, .02)], 12), HOLE)
-        for i in range(5):
+        add(lathe([(.325, -.25), (.318, .27), (.345, .425), (.357, .415)], n), RIM, 50)
+        add(lathe([(.30, -.02), (.30, .06), (.13, .06), (.12, .16)], 16), DISC, 30)
+        s, c = np.sin(.55), np.cos(.55); add([t @ np.array([[c, s, 0], [-s, c, 0], [0, 0, 1]]) for t in slab(.2, .315, -.09, .09, -.06, .15)], DISC, 30)      # the calliper
+        for i in range(5):                                    # five pairs, each spoke with a ridge along it
             a = i * 2 * np.pi / 5
-            c, s = np.cos(a), np.sin(a)
-            at = lambda r, w, z: (r * c - w * s, r * s + w * c, z)
-            top = [[at(.05, -.05, .40), at(.05, .05, .40)], [at(.18, -.036, .40), at(.18, .036, .40)], [at(.325, -.055, .33), at(.325, .055, .33)]]
-            low = [[at(.05, -.05, .05), at(.05, .05, .05)], [at(.18, -.036, .05), at(.18, .036, .05)], [at(.325, -.055, .05), at(.325, .055, .05)]]
-            add(grid(top) + grid([[l[0], t[0]] for l, t in zip(low, top)]) + grid([[t[1], l[1]] for l, t in zip(low, top)]), RIM)
-        add(lathe([(.075, .36), (.07, .44), (.05, .46), (0, .46)], 10), RIM)
+            for e in (1, -1):
+                def at(r, w, z, turn=0.): b = a + e * turn; return np.array((r * np.cos(b) - w * np.sin(b), r * np.sin(b) + w * np.cos(b), z))
+                rows = [[at(r, -w, z - .16, k), at(r, -w * .8, z - .015, k), at(r, 0, z, k), at(r, w * .8, z - .015, k), at(r, w, z - .16, k)] for r, w, z, k in ((.07, .034, .385, .36), (.18, .024, .40, .17), (.27, .023, .385, .16), (.328, .034, .345, .17))]
+                add(grid(rows), RIM, 35)
+        add(lathe([(.105, .20), (.10, .375), (.055, .395), (0, .415)], 10), RIM, 35)
+        for i in range(5): a = (i + .5) * 2 * np.pi / 5; add(lathe_at(.076 * np.cos(a), .076 * np.sin(a), .392, .012), HOLE)
     else:
-        add(lathe([(.355, .41), (.345, .40), (.31, .30), (.27, .20), (.15, .24), (.12, .30), (.10, .36), (0, .38)]), RIM)
-        for i in range(8):
-            a = np.arange(6) / 5 * 2 * np.pi
-            c = np.array([np.cos(i * np.pi / 4), np.sin(i * np.pi / 4)]) * .225
-            ring = [(c[0] + .032 * np.cos(q), c[1] + .032 * np.sin(q), .228) for q in a]
-            add([np.array(((c[0], c[1], .228), ring[k], ring[k + 1])) for k in range(5)], HOLE)
+        add(lathe([(.357, .415), (.345, .425), (.318, .25), (.285, .19), (.19, .235), (.155, .225), (.125, .345), (.10, .38), (0, .395)], n), RIM, 50)
+        for i in range(10):
+            a = i * np.pi / 5; x, y = .235 * np.cos(a), .235 * np.sin(a); q = np.linspace(0, 2 * np.pi, 9)
+            ring = [(x + .026 * np.cos(b) * np.cos(a) - .034 * np.sin(b) * np.sin(a), y + .026 * np.cos(b) * np.sin(a) + .034 * np.sin(b) * np.cos(a), .222 + .012 * (1 - np.cos(b) * .6)) for b in q]
+            add([np.array(((x, y, .226), ring[k], ring[k + 1])) for k in range(8)], HOLE)
     return m
+def lathe_at(x, y, z, r, n=4): q = np.linspace(0, 2 * np.pi, n + 1); return [np.array(((x, y, z + .002), (x + r * np.cos(a), y + r * np.sin(a), z + .002), (x + r * np.cos(b), y + r * np.sin(b), z + .002))) for a, b in zip(q, q[1:])]
 def wheel_far(spokes, level):
     """The same from a distance: 1 with fewer corners, 2 a tyre with a painted rim, 3 a disc with an edge."""
     m = glb.Mesh()
@@ -210,13 +230,13 @@ def main():
     glb.save(GAME / "assets/models/vehicles.glb", meshes)
     if "--shapes" in sys.argv: return                    # the paint stays as it is
     layers = [f() for _, f in sheets.LAYERS]
-    for name, k in (("bodies", 0), ("bodies_mask", 1)):
+    for name, k in (("bodies", 0), ("bodies_mask", 1), ("bodies_relief", 2)):
         im = Image.new(layers[0][k].mode, (2 * SHEET, ROWS * SHEET))
         for i, l in enumerate(layers): im.paste(l[k], (i % 2 * SHEET, i // 2 * SHEET))
         T = GAME / "assets/textures"
-        im.save(T / f"{name}.webp", quality=92, exact=True, method=5)
-        im.resize((SHEET, ROWS * SHEET // 2), Image.LANCZOS).save(T / f"{name}_half.webp", quality=90, exact=True, method=5)
-        for f, mode in ((name, 2), (name + "_half", 1)):
+        im.save(T / f"{name}.webp", quality=92, exact=True, method=5, lossless=k == 2)      # colours smeared by the format would be bumps
+        if k < 2: im.resize((SHEET, ROWS * SHEET // 2), Image.LANCZOS).save(T / f"{name}_half.webp", quality=90, exact=True, method=5)
+        for f, mode in ((name, 2), (name + "_half", 1))[:2 if k < 2 else 1]:
             p = T / f"{f}.webp.import"
             if not p.exists():
                 p.write_text((T / ("fine.webp.import" if mode == 2 else "fine_half.webp.import")).read_text().split("[params]")[0].split("[deps]")[0].split("uid=")[0].rstrip() + "\n\n[params]\n\n"

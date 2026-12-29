@@ -5,6 +5,7 @@ shader_type spatial;
 render_mode unshaded, depth_draw_never, shadows_disabled, fog_disabled, cull_disabled;
 #include "color.gdshaderinc"
 #include "fall.gdshaderinc"
+#include "drops_light.gdshaderinc"
 uniform vec2 wind = vec2(1.5, 0.8);
 uniform float speed = 9.0;
 uniform float len = 0.7;
@@ -14,6 +15,7 @@ uniform float opacity = 0.35;
 uniform float width = 0.0065;
 varying float v_a;
 varying float v_side;
+varying flat vec3 v_lit;
 void vertex() {
 	vec3 s = VERTEX;
 	float tail = mod(UV.x, 2.0);
@@ -31,6 +33,10 @@ void vertex() {
 	float w = width * (0.6 + 0.9 * fract(s.z * 23.3)) * abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y / max(c.w, 0.1), wide = clamp(w, 1.1, 5.0);
 	c.xy += vec2(-dir.y, dir.x) * v_side * wide / VIEWPORT_SIZE * c.w;
 	v_a = (1.0 - tail) * share * gust * clamp(w / wide, 0.35, 1.0) * smoothstep(0.5, 4.0, c.w);
-	POSITION = UV.y > amount || min(a.w, b.w) < 0.3 ? vec4(2.0, 2.0, 2.0, 1.0) : c;
+	bool off = UV.y > amount || min(a.w, b.w) < 0.3;
+	POSITION = off ? vec4(2.0, 2.0, 2.0, 1.0) : c;
+	v_lit = off || share < 0.01 ? vec3(0.0) : lamplight(p, INV_VIEW_MATRIX[3].xyz);
+	v_a *= shown(v_lit);
+	if (v_a < 0.002 && tail < 0.5 && fine < 1.0) POSITION = vec4(2.0, 2.0, 2.0, 1.0);
 }
-void fragment() { ALBEDO = to_output(tint); ALPHA = clamp(opacity * v_a * 1.15 * (1.0 - v_side * v_side * 0.8), 0.0, 1.0); }
+void fragment() { ALBEDO = to_output(tint + v_lit); ALPHA = clamp(opacity * v_a * 1.15 * (1.0 - v_side * v_side * 0.8), 0.0, 1.0); }

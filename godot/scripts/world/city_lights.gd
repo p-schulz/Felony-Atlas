@@ -25,6 +25,12 @@ var _glows: Array[OmniLight3D] = []
 var _night := 0.0
 var _at := -1.0
 var _shaded: Array[SpotLight3D] = []
+var drops := false                 # it rains or snows: what is around is wanted by around()
+var extra: Array[Light3D] = []     # lights of others that rain and snow show too
+var _focus := Vector3.ZERO
+var _close: Array[Light3D] = []    # of vehicles, this frame
+var _standing := PackedInt32Array()# lamps, a few times per second
+const REACH := 70.0                # m
 var _air := 0.0                    # how much there is in the air for light to show in
 var _grit := false
 var _shafts: Node3D                # light in the air: below lamps, a MultiMesh per block of the city
@@ -154,12 +160,13 @@ func set_night(k: float) -> void:
 ## Which lamps are next to the player (they move there, or cast shadows), a few times per second.
 var _clock := 0.0
 func update(clock: float, focus: Vector3) -> void:
-	_clock = clock
+	_clock = clock; _focus = focus
 	if clock <= _at and clock > _at - 1.0: return
 	_at = clock + 0.15
 	var want := (SHADOWS + 1 if shadows else 0) if full else NEAR_LAMPS
 	var best: Array[Vector2] = []            # distance, index
-	if _night > 0.05 and want:
+	_standing.clear()
+	if _night > 0.05 and (want or drops):
 		@warning_ignore("integer_division")
 		for i in _all.size() / 4:
 			var dx := _all[i * 4] - focus.x
@@ -167,6 +174,7 @@ func update(clock: float, focus: Vector3) -> void:
 			var d := dx * dx + dy * dy
 			if d < 14400.0 and not _dead.has(i): best.append(Vector2(d, i))
 		best.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.x < b.x)
+		if drops: for q in best: if q.x < REACH * REACH: _standing.append(int(q.y))
 	if not full:
 		if painted: for i in _real: painted.set_instance_color(i, Color.BLACK if _dead.has(i) else _beam(i))
 		_real.clear()
@@ -196,6 +204,7 @@ func show_vehicles(v: PackedFloat32Array) -> void:
 	var ng := 0
 	var nr := 0
 	var ns := 0
+	_close.clear()
 	for i in range(0, v.size(), 8):
 		var at := World.to_godot(v[i + 1], v[i + 2], v[i + 3])
 		if v[i] == 0.0:
@@ -212,6 +221,7 @@ func show_vehicles(v: PackedFloat32Array) -> void:
 				l.spot_range = v[i + 6] * (1.15 if own else 1.0)
 				l.light_energy = (24.0 if side else 32.0 if full else 9.0) * _night / PI        # not full: the painted beam lies there as well
 				l.shadow_enabled = shadows and own and full
+				_note(l)
 				if _rays and _rays.visible and nr < RAYS:
 					var far := v[i + 6] * 0.55
 					var ahead := Vector3(cos(yaw), -0.05, -sin(yaw)).normalized()
@@ -228,6 +238,7 @@ func show_vehicles(v: PackedFloat32Array) -> void:
 				3: g.light_color = Color(1, 0.1, 0.08); g.light_energy = (3.0 + 9.0 * _night) / PI
 				4: g.light_color = Color(0.15, 0.3, 1); g.light_energy = (4.0 + 14.0 * _night) / PI
 			g.omni_attenuation = 1.2
+			_note(g)
 			if v[i] >= 3.0 and _grit: g.position.y += 1.6; g.light_energy *= 0.3; g.omni_attenuation = 0.5     # the turning light does the work, the roof keeps its colour
 			if v[i] >= 3.0 and _streaks and ns < 16:
 				var red := v[i] == 3.0
@@ -247,6 +258,39 @@ func show_vehicles(v: PackedFloat32Array) -> void:
 	for i in range(ns * 2 if full else 0, _sweeps.size()): _sweeps[i].visible = false
 	for i in range(nh, _heads.size()): _heads[i].visible = false
 	for i in range(ng, _glows.size()): _glows[i].visible = false
+func _note(l: Light3D) -> void: if drops and _night > 0.05 and l.position.distance_squared_to(_focus) < REACH * REACH: _close.append(l)
+## Tells the material of rain or snow which lights are around it, the nearest first. The last of them come in and go
+## out softly, as they change while one drives.
+func around(m: ShaderMaterial, most: int) -> void:
+	var l: Array[Array] = []           # distance, Light3D or number of a lamp
+	for i in _standing: l.append([Vector2(_all[i * 4] - _focus.x, _all[i * 4 + 1] + _focus.z).length(), i])
+	for o in _close + extra: if is_instance_valid(o) and o.is_visible_in_tree() and o.light_energy > 0.01: l.append([o.global_position.distance_to(_focus) * 0.8, o])
+	l.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	var edge: float = minf(REACH, l[most][0]) if l.size() > most else REACH
+	var at := PackedVector4Array(); var to := PackedVector4Array(); var rgb := PackedVector4Array(); var rim := PackedVector2Array()
+	for q in l.slice(0, most):
+		var share := clampf((edge - q[0]) / 10.0, 0.0, 1.0)
+		if q[1] is int:
+			var i: int = q[1]
+			var tall := _all[i * 4 + 3]
+			var c := _tint(i).srgb_to_linear() * _power(tall)
+			var p := World.to_godot(_all[i * 4], _all[i * 4 + 1], _all[i * 4 + 2] + tall - 0.35)
+			at.append(Vector4(p.x, p.y, p.z, tall * 3.2)); to.append(Vector4(0, -1, 0, cos(deg_to_rad(66.0 if _grit else 69.0))))
+			rgb.append(Vector4(c.r, c.g, c.b, 0.35 if _grit else 0.9)); rim.append(Vector2(0.42 if _grit else 0.7, share))
+			continue
+		var o: Light3D = q[1]
+		var c := o.light_color.srgb_to_linear() * o.light_energy
+		var p := o.global_position
+		if o is SpotLight3D:
+			var d := -o.global_basis.z.normalized()
+			at.append(Vector4(p.x, p.y, p.z, o.spot_range)); to.append(Vector4(d.x, d.y, d.z, cos(deg_to_rad(o.spot_angle))))
+			rgb.append(Vector4(c.r, c.g, c.b, o.spot_attenuation)); rim.append(Vector2(o.spot_angle_attenuation, share))
+		else:
+			at.append(Vector4(p.x, p.y, p.z, o.omni_range)); to.append(Vector4(0, 0, 0, -2.0))
+			rgb.append(Vector4(c.r, c.g, c.b, o.omni_attenuation)); rim.append(Vector2(1.0, share))
+	m.set_shader_parameter("lamp_n", at.size())
+	if at.is_empty(): return
+	for q: Array in [["lamp_at", at], ["lamp_to", to], ["lamp_rgb", rgb], ["lamp_edge", rim]]: q[1].resize(32); m.set_shader_parameter(q[0], q[1])
 func _sweep(i: int) -> SpotLight3D:
 	while i >= _sweeps.size():
 		var l := SpotLight3D.new()

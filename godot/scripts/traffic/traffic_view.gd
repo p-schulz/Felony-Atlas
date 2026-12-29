@@ -84,6 +84,9 @@ func _ready() -> void:
 func set_detail() -> void:
 	_body.set_shader_parameter("skin", Materials.sheet("bodies"))
 	_body.set_shader_parameter("mask", Materials.sheet("bodies_mask"))
+	var fine: bool = Settings.get_value("textures") == "fine"
+	_body.set_shader_parameter("fine", fine)
+	_body.set_shader_parameter("relief", load(Materials.DIR + "bodies_relief.webp") if fine else null)
 	if _look: for m: ShaderMaterial in [_body, _boxes]: m.set_shader_parameter("livery", Materials.sheet("livery_" + _look))
 static func _people(n: String) -> Texture2D: return load(Materials.DIR + n + ".webp")
 ## Police, ambulances and fire engines as in this country.

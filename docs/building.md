@@ -82,7 +82,7 @@ with Chromium; run the script above afterwards, it packs the props:
 node tools/bake-textures.mjs
 ```
 
-Vehicles: shapes in `tools/models/shapes.py`, paint in `tools/models/sheets.py`. Needs numpy and Pillow, takes seconds; build the extension afterwards if
+Vehicles: shapes in `tools/models/shapes.py`, paint in `tools/models/sheets.py`. Needs numpy, Pillow and Blender as a module (`pip install bpy`), takes half a minute; build the extension afterwards if
 measures changed. To use a model of your own, replace the mesh of the same name in `vehicles.glb`.
 
 ```bash

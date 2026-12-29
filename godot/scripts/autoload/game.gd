@@ -34,6 +34,7 @@ var route := Route.new()
 var witness: Witness
 var marks: Marks
 var cast: Cast
+var alarms := Alarms.new()       # of parked cars
 var scanner: Scanner               # the survey view, and what it can switch
 var blocks: Blocks
 var duty: Duty

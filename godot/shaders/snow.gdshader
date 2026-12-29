@@ -3,6 +3,7 @@ shader_type spatial;
 render_mode unshaded, depth_draw_never, shadows_disabled, fog_disabled, cull_disabled;
 #include "color.gdshaderinc"
 #include "fall.gdshaderinc"
+#include "drops_light.gdshaderinc"
 uniform vec2 wind = vec2(0.8, 0.4);
 uniform float clock = 0.0;
 uniform float amount = 1.0;
@@ -11,6 +12,7 @@ uniform vec3 tint = vec3(1.0);
 uniform float opacity = 0.9;
 varying float v_a;
 varying flat vec3 v_flake;     // seed, softness, light
+varying flat vec3 v_lit;
 void vertex() {
 	vec3 s = VERTEX;
 	float pace = 0.7 + 0.6 * fract(s.x * 13.1 + s.z * 7.7), share;
@@ -23,15 +25,19 @@ void vertex() {
 	v_a = share;
 	vec4 clip = PROJECTION_MATRIX * VIEW_MATRIX * vec4(p, 1.0);
 	POSITION = UV.y > amount ? vec4(2.0, 2.0, 2.0, 1.0) : clip;
-	POINT_SIZE = max(1.5, size * big * 0.5 * VIEWPORT_SIZE.y * abs(PROJECTION_MATRIX[1][1]) / clip.w);
+	v_lit = UV.y > amount || share < 0.01 || clip.w < 0.3 ? vec3(0.0) : lamplight(p, INV_VIEW_MATRIX[3].xyz);
+	v_a *= shown(v_lit);
+	if (v_a < 0.002) POSITION = vec4(2.0, 2.0, 2.0, 1.0);
+	POINT_SIZE = max(1.5, size * (fine < 1.0 ? 0.6 : 1.0) * big * 0.5 * VIEWPORT_SIZE.y * abs(PROJECTION_MATRIX[1][1]) / clip.w);
 	// Close to the eye they blur.
 	v_flake = vec3(fract(s.x * 91.7) * 6.28, 1.0 - smoothstep(5.0, 16.0, clip.w), 0.78 + 0.34 * fract(s.y * 57.3));
 	v_a *= mix(1.0, 0.35, v_flake.y) * smoothstep(0.5, 3.0, clip.w);
+	v_a = min(v_a, 1.0);
 }
 void fragment() {
 	vec2 q = POINT_COORD - 0.5;
 	float r = length(q), w = atan(q.y, q.x) + v_flake.x;
 	r *= 1.0 + 0.14 * sin(w * 2.0) + 0.09 * sin(w * 3.0 + v_flake.x * 2.0) + 0.04 * sin(w * 5.0);       // ragged, not round
-	ALBEDO = to_output(tint * v_flake.z);
+	ALBEDO = to_output((tint + v_lit) * v_flake.z);
 	ALPHA = opacity * v_a * (1.0 - smoothstep(mix(0.1, 0.0, v_flake.y), 0.44, r));
 }
