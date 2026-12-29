@@ -1276,6 +1276,8 @@ Options > Game > Compare in pictures shows the same pages. Row kind `cards` in `
 
 ## The scanner in the hand
 
+Version 1.1.0.
+
 - **Open it** with Backspace or F1, Select on a controller, or the App button on the touch screen; the key can be changed. The game waits, except in a session. `godot/scripts/ui/handset.gd`; upright on most screens, sideways on low ones.
 - **Pages**: city map, missions, messages, contacts, newspaper, survey view, quick settings, cheats, skills. Map and newspaper are the ones that were there; closing them leads back into the hand.
 - **Missions**: the job that runs with its steps so far, a button to its place on the map, calls that wait, what standing is missing for others, and what is done. Every mission has a `brief` in `story.json`, two sentences that give nothing away. `summary` stays what the script needs, spoilers included.
