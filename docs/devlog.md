@@ -67,6 +67,13 @@ For the technical version there is [progress.md](progress.md).
 58. [Going up](#58-going-up)
 59. [Tyre tracks on grass](#59-tyre-tracks-on-grass)
 60. [1.0.0](#60-100)
+61. [Pictures instead of questions](#61-pictures-instead-of-questions)
+62. [A skull, a throat, some cloth](#62-a-skull-a-throat-some-cloth)
+63. [Haarmony](#63-haarmony)
+64. [A third less](#64-a-third-less)
+65. [Beep](#65-beep)
+66. [Rain, by lamplight](#66-rain-by-lamplight)
+67. [Closer to the cars](#67-closer-to-the-cars)
 
 ## 1. The port
 
@@ -938,6 +945,95 @@ Chapter 8 ended with ruts that were painted where cars usually drive. Nobody had
 **First version:** 0.1.0, for Android, on the evening of the first day. Its menus did not react to touch. On a telephone.
 
 **Now:** version 1.0.0, for Linux and Windows, for Android as a test build, and for macOS from an actual Mac. What is not finished hides behind developer mode, which is off. The builds for Linux and Windows have already been made a second time under the same number, for the lifts and the lawns. What is missing until it can be sold is written down in the [Steam guide](steam-release.md). The longest item is sound. The shortest is a button.
+
+## 61. Pictures instead of questions
+
+*29 December*
+
+**First version:** the first start asked for a camera mode by name. Nobody has ever known what that means before playing.
+
+**Now:** three pictures of the same car at the same moment: from above, tilted, turning with you. Then the controls, with your own keys drawn on the picture. Whoever has answered once is not asked again, but may change their mind in the options. That puts the game ahead of most forms.
+
+<table><tr>
+<td width="100%"><img src="devlog/choice.jpg" alt="One car, three opinions."><br><sub>One car, three opinions.</sub></td>
+</tr></table>
+
+## 62. A skull, a throat, some cloth
+
+*29 December*
+
+**First version:** people had faces painted on a shape. When they looked down, the chin went into the chest and stayed there.
+
+**Now:** heads and hands are sculpted in Blender, by a script, without anybody opening Blender. Eyes sit in sockets, ears have a rim, hands have knuckles. The neck does half of a nod. Shirts and trousers were dropped over the body as cloth and the folds were kept. Wool, denim and fleece are woven thread by thread, which you will notice exactly once, in a cutscene, on somebody's sleeve. The scarves are gone. They were never scarves.
+
+<table><tr>
+<td width="50%"><img src="devlog/face-1.jpg" alt="The courier. The plaster has a story, but not a good one."><br><sub>The courier. The plaster has a story, but not a good one.</sub></td>
+<td width="50%"><img src="devlog/face-2.jpg" alt="Head down, chin free."><br><sub>Head down, chin free.</sub></td>
+</tr></table>
+
+## 63. Haarmony
+
+*29 December*
+
+**First version:** the word HAIR over a door that did not open.
+
+**Now:** up to sixteen hairdressers per city, with mirrors, basins and somebody already in the chair. Twelve cuts, eight colours, four beards. A new cut makes the police less sure about you, once per chase. A beard does not, it turns out. Shops without a name on the map get a pun, 40 in German and 32 in English, and none comes twice before all have been suffered. With real names switched on they keep their own. Those are not better.
+
+<table><tr>
+<td width="100%"><img src="devlog/hair.jpg" alt="Two shops, three regrets."><br><sub>Two shops, three regrets.</sub></td>
+</tr></table>
+
+## 64. A third less
+
+*29 December*
+
+**First version:** up to two and a half million triangles for a look down the street, shadows included. Many of them were hair, on heads the size of a pixel.
+
+**Now:** every group of things was taken out of the picture once, to see what it costs. Then the expensive ones were thinned out by Blender, cut into blocks, or replaced by something simpler that nobody will walk up to. In the measured views from the street and over the roofs 37 to 41 % are gone. There are no pictures of this chapter, because the whole point is that you see nothing.
+
+## 65. Beep
+
+*29 December*
+
+**First version:** parked cars accepted everything in silence.
+
+**Now:** about half of them have an alarm. Drive into one, or open its door, and it hoots and flashes for ten seconds. It does not stop when you drive off with it. This makes a stolen car considerably less discreet than a bought one, which was the idea. As in real life, nobody comes.
+
+<table><tr>
+<td width="50%"><img src="devlog/alarm-1.jpg" alt="By day."><br><sub>By day.</sub></td>
+<td width="50%"><img src="devlog/alarm-2.jpg" alt="By night. The taxi is innocent."><br><sub>By night. The taxi is innocent.</sub></td>
+</tr></table>
+
+## 66. Rain, by lamplight
+
+*29 December*
+
+**First version:** at night every raindrop shone by itself, brighter than the houses behind it.
+
+**Now:** drops and flakes take the light that is there. In the dark they are dark. Under a lamp, in front of headlights or beside a siren they light up in that colour. The first attempt with the better renderer looked like a bead curtain. This is the second.
+
+<table><tr>
+<td width="50%"><img src="devlog/lit-1.jpg" alt="Rain, where a lamp says so."><br><sub>Rain, where a lamp says so.</sub></td>
+<td width="50%"><img src="devlog/lit-2.jpg" alt="Snow under a street lamp. The rest of it is there too."><br><sub>Snow under a street lamp. The rest of it is there too.</sub></td>
+</tr></table>
+
+## 67. Closer to the cars
+
+*29 December*
+
+**First version:** cars were made to be seen from ten metres. From one metre, the headlamps had steps, the wheel arches had holes, and the door handles were drawn on.
+
+**Now:** Blender puts the triangles where the sheet metal bends and takes them away where it does not. Lamps run round the corner in one piece, door gaps are gaps, handles stand out, and the wheels have brakes. The brakes are not connected to anything. The bodies cost about as many triangles as before. The wheels cost more, and were asked to explain themselves. With this, 1.0.0 for Linux and Windows is on its fourth build under the same number. It is a very thorough 1.0.0.
+
+<table><tr>
+<td width="50%"><img src="devlog/panel-1.jpg" alt="Before. Look at the lamp, then do not."><br><sub>Before. Look at the lamp, then do not.</sub></td>
+<td width="50%"><img src="devlog/panel-2.jpg" alt="After. Same car, same kerb."><br><sub>After. Same car, same kerb.</sub></td>
+</tr></table>
+
+<table><tr>
+<td width="50%"><img src="devlog/panel-3.jpg" alt="Before, from behind."><br><sub>Before, from behind.</sub></td>
+<td width="50%"><img src="devlog/panel-4.jpg" alt="After."><br><sub>After.</sub></td>
+</tr></table>
 
 ---
 
