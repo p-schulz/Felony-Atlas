@@ -38,6 +38,7 @@ struct FrontMesh {
 enum Stuff { PLAIN_STUFF, BARS, GLASS, SLATS, FAN, CLOTH, PLANTS, BOARDS, METAL };
 
 // signs: x, z of every shop sign nearby; no awnings there.
-void build_fronts(const Fronts &f, const std::vector<float> &signs, float size, FrontMesh &out);
+// small: what nobody sees from afar (sills, pipes, pots, steps), so that it can be left out there.
+void build_fronts(const Fronts &f, const std::vector<float> &signs, float size, FrontMesh &out, FrontMesh &small);
 
 } // namespace osmcore

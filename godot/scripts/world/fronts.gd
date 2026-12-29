@@ -5,6 +5,8 @@ extends Node3D
 
 const NEAR := 150.0                # m: tiles closer than this have them
 const FAR := 210.0                 # from here on they are let go
+const SMALL := 75.0                # sills, pipes, flower boxes and the like end here
+const CAST := 25.0                 # ... and throw shadows up to here
 const ROOFS := 420.0               # aerials and masts are seen from further away
 
 var material: ShaderMaterial
@@ -51,7 +53,7 @@ func _aerials(map: OsmMap, here: Dictionary, far: Callable) -> void:
 ## here: the tiles whose meshes are there; far(i): m from the view to tile i.
 func step(dt: float, map: OsmMap, here: Dictionary, far: Callable) -> void:
 	_later -= dt
-	if _later <= 0.0: _later = 0.1; _aerials(map, here, far)
+	if _later <= 0.0: _later = 0.1; _aerials(map, here, far); _thin(far)
 	if _task >= 0:
 		if not WorkerThreadPool.is_task_completed(_task): return
 		WorkerThreadPool.wait_for_task_completion(_task); _task = -1
@@ -74,14 +76,28 @@ func step(dt: float, map: OsmMap, here: Dictionary, far: Callable) -> void:
 	var size := _size
 	if OS.has_feature("threads"): _task = WorkerThreadPool.add_task(func() -> void: _made = map.build_fronts(ticket, size))
 	else: _made = map.build_fronts(ticket, size); _put(best)
+## What is too small to be seen from there.
+func _thin(far: Callable) -> void:
+	var k := Settings.detail_scale()
+	for i: int in _tiles:
+		var o: MeshInstance3D = _tiles[i].get_meta("small") if _tiles[i] and _tiles[i].has_meta("small") else null
+		if not o: continue
+		var d: float = far.call(i)
+		o.visible = d < SMALL * k
+		var cast := GeometryInstance3D.SHADOW_CASTING_SETTING_ON if d < CAST * k and not Settings.light else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if o.cast_shadow != cast: o.cast_shadow = cast
 func _put(i: int) -> void:
 	_drop(i)
 	if _made == null: _tiles[i] = null; return
 	var o := MeshInstance3D.new()
 	o.mesh = _made; o.material_override = material; o.set_meta("size", _what.y)
 	o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if Settings.light else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	if _made.has_meta("small"):    # not from older libraries
+		var bits := MeshInstance3D.new()
+		bits.mesh = _made.get_meta("small"); bits.material_override = material; bits.visible = false
+		o.add_child(bits); o.set_meta("small", bits)
 	add_child(o)
-	_tiles[i] = o; _made = null
+	_tiles[i] = o; _made = null; _later = 0.0
 func _drop(i: int) -> void:
 	if _tiles.get(i): _tiles[i].queue_free()
 	_tiles.erase(i)

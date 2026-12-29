@@ -13,9 +13,12 @@ var _n := PackedVector3Array()
 var _c := PackedColorArray()
 var _u := PackedVector2Array()
 var _r := RandomNumberGenerator.new()
+var _rough := false
 
-static func one(k: String) -> ArrayMesh:
+## rough: for the distance, with a few wide twigs for many slim ones and without what is smaller than a pixel.
+static func one(k: String, rough := false) -> ArrayMesh:
 	var b := FestiveMeshes.new()
+	b._rough = rough
 	b._r.seed = hash(k)
 	b.call("_" + k)
 	return b._done()
@@ -46,6 +49,7 @@ func _box(at: Vector3, s: Vector3, col: Color, shine := 0.0) -> void:
 			var o := at + n * s[ax] * 0.5
 			_quad(o - u - v, o + u - v, o + u + v, o - u + v, col, shine, n)
 func _ball_at(at: Vector3, r: float, col: Color, shine := 0.0, k := 6) -> void:
+	if _rough: k = 6 if k > 8 else 4
 	for i in k:
 		for j in range(-k / 2, k / 2):
 			var q: Array[Vector3] = []
@@ -58,10 +62,12 @@ func _ball_at(at: Vector3, r: float, col: Color, shine := 0.0, k := 6) -> void:
 				for v: int in t: _p.append(at + q[v] * r); _n.append(q[v]); _c.append(col); _u.append(Vector2(shine, ph))
 ## A light: eight faces are round enough.
 func _bulb(at: Vector3, r: float, col: Color) -> void:
+	if _rough and r < 0.035: return
 	var t := _r.randf()
 	for sx: float in [-1.0, 1.0]: for sy: float in [-1.0, 1.0]: for sz: float in [-1.0, 1.0]:
 		for v: Vector3 in [Vector3(sx, 0, 0), Vector3(0, sy, 0), Vector3(0, 0, sz)]: _p.append(at + v * r); _n.append(v); _c.append(col); _u.append(Vector2(1.0, t))
 func _tube(a: Vector3, b: Vector3, r0: float, r1: float, col: Color, k := 5) -> void:
+	if _rough: k = clampi(k / 2, 3, 5)
 	var d := (b - a).normalized()
 	var u := d.cross(Vector3.UP if absf(d.y) < 0.9 else Vector3.RIGHT).normalized()
 	var v := d.cross(u)
@@ -81,12 +87,14 @@ func _twig(at: Vector3, d: Vector3, wide: float, col: Color) -> void:
 ## Fir round the line from a to b.
 func _green(a: Vector3, b: Vector3, r: float, many: int) -> void:
 	var d := (b - a).normalized()
-	_tube(a, b, r * 0.35, r * 0.35, FIR * 0.5, 4)
+	var wide := 0.2
+	if not _rough or many > 10: _tube(a, b, r * 0.35, r * 0.35, FIR * 0.5, 4)
+	if _rough: wide = 0.55; many = maxi(2, many / 5)
 	for i in many:
 		var t := (i + _r.randf()) / many
 		var w := Vector3(_r.randf() - 0.5, _r.randf() - 0.5, _r.randf() - 0.5)
 		w = (w - d * w.dot(d)).normalized()
-		_twig(a.lerp(b, t) + w * r * 0.2, (w * 0.9 + d * _r.randf_range(0.2, 0.8)) * r, r * 0.2, FIR)
+		_twig(a.lerp(b, t) + w * r * 0.2, (w * 0.9 + d * _r.randf_range(0.2, 0.8)) * r, r * wide, FIR)
 ## A ribbon through points, across: the way it is wide.
 func _ribbon(pts: Array[Vector3], across: Vector3, col: Color, swing := 0.0) -> void:
 	var c := Color(col, swing)
@@ -117,7 +125,7 @@ func _bow() -> void:
 func _star() -> void: _shape(10, func(i: int) -> float: return 1.0 if i % 2 == 0 else 0.42, WARM)
 ## An outline of light on a frame, with a smaller one inside.
 func _shape(n: int, far: Callable, col: Color) -> void:
-	for k: float in [1.0, 0.55]:
+	for k: float in ([1.0] if _rough else [1.0, 0.55]):
 		for i in n:
 			var a := PI / 2 + i * TAU / n
 			var b := PI / 2 + (i + 1) * TAU / n
@@ -128,6 +136,7 @@ func _shape(n: int, far: Callable, col: Color) -> void:
 func _line(a: Vector3, b: Vector3, r: float, col: Color) -> void:
 	var d := (b - a).normalized()
 	var s := d.cross(Vector3.BACK) * r
+	if _rough: _quad(a - s, a + s, b + s, b - s, col, 1.0, Vector3.BACK); _quad(a + s, a - s, b - s, b + s, col, 1.0, Vector3.FORWARD); return
 	var z := Vector3(0, 0, r)
 	_quad(a - s, a + z, b + z, b - s, col, 1.0, Vector3.BACK); _quad(a + z, a + s, b + s, b + z, col, 1.0, Vector3.BACK)
 	_quad(a - s, a - z, b - z, b - s, col, 1.0, Vector3.FORWARD); _quad(a - z, a + s, b + s, b - z, col, 1.0, Vector3.FORWARD)
@@ -164,10 +173,11 @@ func _cone(low: float, high: float, r: float, layers: int, twigs: int, long: flo
 		var y := lerpf(low, high, t)
 		var q := r * (1.0 - t) + 0.02 * r
 		var n := maxi(5, int(twigs * (1.0 - 0.8 * t)))
+		if _rough: n = maxi(3, n / 3)
 		for i in n:
 			var a := (i + _r.randf()) * TAU / n
 			var d := Vector3(cos(a), -0.35, sin(a)).normalized()
-			_twig(Vector3(cos(a) * q * 0.45, y + 0.12 * q, sin(a) * q * 0.45), d * maxf(long * 0.5, q * 0.62) * _r.randf_range(0.8, 1.15), wide * (0.5 + 0.5 * (1.0 - t)), FIR)
+			_twig(Vector3(cos(a) * q * 0.45, y + 0.12 * q, sin(a) * q * 0.45), d * maxf(long * 0.5, q * 0.62) * _r.randf_range(0.8, 1.15), wide * (0.5 + 0.5 * (1.0 - t)) * (2.2 if _rough else 1.0), FIR)
 		# What one would see through the gaps.
 		for i in 7:
 			var a := i * TAU / 7.0

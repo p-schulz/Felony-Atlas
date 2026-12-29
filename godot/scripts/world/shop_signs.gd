@@ -45,8 +45,11 @@ var pool: MultiMesh                # the light on the ground of all signs
 var list: Array[Dictionary] = []
 var _lamps: Array[OmniLight3D] = []
 var _lit := {}                     # pool index -> its colour, where a real light replaces it
-var _boards := MultiMeshInstance3D.new()
-var _blades := MultiMeshInstance3D.new()
+const BLOCK := 400.0               # m: signs are drawn by blocks of the city
+var _blocks: Array[MultiMeshInstance3D] = []
+var _seats: Array[Array] = []      # sign -> [MultiMesh of its board, number there, of its blade or null, number there]
+var _box: ArrayMesh
+var _skin: ShaderMaterial
 var _poles := MultiMeshInstance3D.new()     # striped, beside the board of a hairdresser
 var _sheet: SubViewport
 var _painter: Control
@@ -77,13 +80,7 @@ func _init(mats: Materials) -> void:
 	box.size = Vector3.ONE
 	var m := mats.wet(Materials.shader("shop_sign", { "icons": _icons, "class_colour": mats.class_colour("signage") }))
 	m.set_shader_parameter("sheet", _sheet.get_texture())
-	for o: MultiMeshInstance3D in [_boards, _blades]:
-		var mm := MultiMesh.new()
-		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.use_colors = true; mm.use_custom_data = true
-		mm.mesh = _shifted(box)
-		o.multimesh = mm; o.material_override = m; o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-		add_child(o)
+	_box = _shifted(box); _skin = m
 
 	var c := CylinderMesh.new()
 	c.top_radius = 0.085; c.bottom_radius = 0.085; c.height = 0.95; c.radial_segments = 14; c.rings = 1
@@ -180,12 +177,30 @@ func light_of(x: float, y: float, else_: Color, index := -1) -> Color:
 		return c.srgb_to_linear().lerp(Color(1.0, 0.75, 0.45), 0.5) * 0.55
 	return else_
 
+func _many(n: int) -> MultiMesh:
+	if n == 0: return null
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true; mm.use_custom_data = true
+	mm.mesh = _box; mm.instance_count = n
+	var o := MultiMeshInstance3D.new()
+	o.multimesh = mm; o.material_override = _skin; o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	add_child(o); _blocks.append(o)
+	return mm
 ## Signs are as large as people, and hang as high as the shop windows end.
 func fit(size: float) -> void:
 	if size != _size: _size = size; _place()
 func _place() -> void:
-	for o: MultiMeshInstance3D in [_boards, _blades]:
-		o.multimesh.instance_count = list.size(); o.visible = not list.is_empty()
+	for o in _blocks: o.queue_free()
+	_blocks.clear(); _seats.clear()
+	var parts := {}                # block -> [signs, those with a blade]
+	for i in list.size():
+		var c := Vector2i(floori(list[i].x / BLOCK), floori(list[i].y / BLOCK))
+		if not parts.has(c): parts[c] = [0, 0]
+		_seats.append([c, parts[c][0], null, parts[c][1]]); parts[c][0] += 1
+		if list[i].style < DOWN: _seats[i][2] = c; parts[c][1] += 1
+	for c: Vector2i in parts: parts[c] = [_many(parts[c][0]), _many(parts[c][1])]
+	for s in _seats: s[2] = parts[s[0]][1] if s[2] != null else null; s[0] = parts[s[0]][0]
 	var salons := list.filter(func(q: Dictionary) -> bool: return q.word == "HAIR" and q.style < DOWN)
 	_poles.multimesh.instance_count = salons.size()
 	for i in salons.size():
@@ -194,29 +209,32 @@ func _place() -> void:
 		_poles.multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * _size), World.to_godot(it.x, it.y, it.h + (3.12 + it.H * 0.5) * _size) + out * 0.16 * _size - Vector3.UP.cross(out) * it.side * (it.W * 0.5 + 0.14) * _size))
 	for i in list.size():
 		var it := list[i]
+		var boards: MultiMesh = _seats[i][0]
+		var blades: MultiMesh = _seats[i][2]
+		var j: int = _seats[i][1]
+		var k: int = _seats[i][3]
 		var out := Vector3(it.nx, 0, -it.ny)
 		var side := Vector3.UP.cross(out)
 		var at := World.to_godot(it.x, it.y, it.h + 3.12 * _size) - out * 0.11
 		var paint := Color(it.board.srgb_to_linear(), [0.1, 0.4, 0.6, 0.9][it.ink])
 		if it.style >= DOWN:
 			var deep := 1.75 if it.style == OVER_DOOR else 0.2
-			_blades.multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * 1e-4), Vector3(0, -500, 0)))
-			if it.style == OVER_DOOR: _boards.multimesh.set_instance_transform(i, Transform3D(Basis(side * it.W * _size, Vector3.UP * it.H * _size, out * deep * _size), at))
-			elif it.style == ON_ROOF: _boards.multimesh.set_instance_transform(i, Transform3D(Basis(side * it.W, Vector3.UP * it.H, out * deep), World.to_godot(it.x, it.y, it.h + it.up + 0.5) - out * 0.7))
+			if it.style == OVER_DOOR: boards.set_instance_transform(j, Transform3D(Basis(side * it.W * _size, Vector3.UP * it.H * _size, out * deep * _size), at))
+			elif it.style == ON_ROOF: boards.set_instance_transform(j, Transform3D(Basis(side * it.W, Vector3.UP * it.H, out * deep), World.to_godot(it.x, it.y, it.h + it.up + 0.5) - out * 0.7))
 			else:
 				var from: float = it.side * (it.of.W * 0.5 - 0.1) * _size
-				_boards.multimesh.set_instance_transform(i, Transform3D(Basis(side * 0.2, Vector3.UP * it.H, out * it.W), at + side * from + Vector3.UP * 1.15 + out * 0.25))
-			_boards.multimesh.set_instance_color(i, paint if it.style == OVER_DOOR else Color(it.neon.srgb_to_linear(), 0.1)); _blades.multimesh.set_instance_color(i, paint)
+				boards.set_instance_transform(j, Transform3D(Basis(side * 0.2, Vector3.UP * it.H, out * it.W), at + side * from + Vector3.UP * 1.15 + out * 0.25))
+			boards.set_instance_color(j, paint if it.style == OVER_DOOR else Color(it.neon.srgb_to_linear(), 0.1))
 			_tell(i); continue
-		_boards.multimesh.set_instance_transform(i, Transform3D(Basis(side * it.W * _size, Vector3.UP * it.H * _size, out * 0.17 * _size), at))
+		boards.set_instance_transform(j, Transform3D(Basis(side * it.W * _size, Vector3.UP * it.H * _size, out * 0.17 * _size), at))
 		var b: float = 0.72 * _size
-		_blades.multimesh.set_instance_transform(i, Transform3D(Basis(side * 0.12 * _size, Vector3.UP * b, out * b), at + side * it.side * (it.W * 0.5 - 0.1) * _size + Vector3.UP * (it.H + 0.1) * _size + out * 0.1 * _size))
+		blades.set_instance_transform(k, Transform3D(Basis(side * 0.12 * _size, Vector3.UP * b, out * b), at + side * it.side * (it.W * 0.5 - 0.1) * _size + Vector3.UP * (it.H + 0.1) * _size + out * 0.1 * _size))
 		var ink: float = [0.1, 0.4, 0.6, 0.9][it.ink]
-		_boards.multimesh.set_instance_color(i, Color(it.board.srgb_to_linear(), ink))
-		_blades.multimesh.set_instance_color(i, Color(it.board.srgb_to_linear(), ink))
-		_blades.multimesh.set_instance_custom_data(i, Color(-1, 3, it.icon, 1))
+		boards.set_instance_color(j, Color(it.board.srgb_to_linear(), ink))
+		blades.set_instance_color(k, Color(it.board.srgb_to_linear(), ink))
+		blades.set_instance_custom_data(k, Color(-1, 3, it.icon, 1))
 		_tell(i)
-func _tell(i: int) -> void: _boards.multimesh.set_instance_custom_data(i, Color(list[i].slot, list[i].style, list[i].icon, list[i].W / list[i].H))
+func _tell(i: int) -> void: _seats[i][0].set_instance_custom_data(_seats[i][1], Color(list[i].slot, list[i].style, list[i].icon, list[i].W / list[i].H))
 
 func step(dt: float, focus: Vector3) -> void:
 	_wait -= dt

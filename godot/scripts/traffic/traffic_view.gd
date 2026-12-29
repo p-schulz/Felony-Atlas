@@ -56,7 +56,7 @@ func _ready() -> void:
 	var body := Materials.shader("person", { "people": people, "faces": _people("people_faces"), "tops": _people("people_tops"), "limbs": _people("people_limbs"), "bumps": _people("people_bumps"), "fabrics": load(Materials.DIR + "people_fabrics.webp") })
 	for q: Array in [["person", "body"], ["person_hero", "body_hero"], ["person_mid", "body_mid"], ["person_far", "body_far"], ["skirt", "skirt"], ["coat", "coat"]]: _pool(q[0], mesh.call(q[1]), body)
 	get_node("person_far").layers = CityLights.AFAR
-	_shades(mesh.call("body_far"), _lods.get_item_mesh(_lods.find_item_by_name("person_far@1")), body)
+	_shades(_lods.get_item_mesh(_lods.find_item_by_name("person_far@1")), _lods.get_item_mesh(_lods.find_item_by_name("person_far@2")), body)
 	var stiff := func(rough: float, strands: float) -> ShaderMaterial: return Materials.shader("part", { "tint": Vector3.ONE, "rough": rough, "strands": strands })
 	var hair: ShaderMaterial = stiff.call(0.55, 1.0)
 	for n: String in ["crop", "parted", "long", "bob", "bun", "tail", "curls", "swept", "slick", "afro", "bangs", "rim"]: _pool("hair_" + n, mesh.call("hair_" + n), hair, false)      # the head casts the shadow
@@ -157,7 +157,11 @@ func _far_mesh(pool: String, level: int) -> Mesh:
 	if not OsmAgentView.pool_names().has(pool) or not view.has_method("set_frustum"): return null
 	if pool in ["paint", "dark", "glass", "sig_head"]:
 		if not _wheels.has("box"): _wheels.box = plain_box()
-		return _wheels.box if level == 1 else null
+		if not _wheels.has("cube"): _wheels.cube = _cube()
+		return _wheels.box if level < 3 else _wheels.cube
+	if pool in ["tail", "head"]:   # they shine: no edge of theirs shows from afar
+		if not _wheels.has("cube"): _wheels.cube = _cube()
+		return _wheels.cube if level == 1 else null
 	if pool in ["wheel", "alloy", "hoop"]: return _wheels["%s_%d" % [{ "wheel": "wheel_steel", "alloy": "wheel_alloy" }.get(pool, pool), level]]
 	var i := _lods.find_item_by_name("%s@%d" % [pool, level])
 	return _lods.get_item_mesh(i) if i >= 0 else null
@@ -260,6 +264,15 @@ static func round_box() -> ArrayMesh:
 			var out := u.cross(v).dot(n) > 0.0
 			for k: int in ([a, a + 4, a + 1, a + 1, a + 4, a + 5] if out else [a, a + 1, a + 4, a + 1, a + 5, a + 4]): st.add_index(k)
 		base += 16
+	return st.commit()
+## Twelve triangles whose corners scaled.gdshaderinc leaves alone, for what is far away or has no shading.
+static func _cube() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var a := BoxMesh.new().get_mesh_arrays()
+	var ids := { Vector3.BACK: 0, Vector3.FORWARD: 0, Vector3.RIGHT: 1, Vector3.LEFT: 2, Vector3.UP: 3, Vector3.DOWN: 4 }
+	for i: int in a[Mesh.ARRAY_VERTEX].size(): st.set_normal(a[Mesh.ARRAY_VERTEX][i] * 2.0); st.set_uv(Vector2.ZERO); st.set_uv2(Vector2(ids[a[Mesh.ARRAY_NORMAL][i].round()], 0)); st.add_vertex(a[Mesh.ARRAY_VERTEX][i])
+	for i: int in a[Mesh.ARRAY_INDEX]: st.add_index(i)
 	return st.commit()
 ## The same for the distance: its edges are cut off instead of rounded, 44 triangles for 108.
 static func plain_box() -> ArrayMesh:

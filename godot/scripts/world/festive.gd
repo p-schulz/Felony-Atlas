@@ -8,6 +8,9 @@ extends Node3D
 
 const CELL := 48.0                 # m
 const REACH := 190.0               # m from the view, less with a short draw distance
+const PLAIN := 48.0                # m: cells further away have simpler things
+const TRIFLES := 100.0             # m: ... and none of these
+const TRIFLE: Array[String] = ["ball", "candle", "sprig", "cord", "arm"]
 const BIG := 150.0                 # m: at most one big tree in a square that wide
 const SPAN := Vector2(5.0, 30.0)   # m: how wide a street is that gets a garland
 const HANG := 6.4                  # m over the street: busses pass below
@@ -41,6 +44,7 @@ var _t := {}                       # its theme, {} at Christmas
 var _size := 1.0
 var _cells := {}                   # cell -> { kind: PackedFloat32Array } of what hangs there
 var _near: Array[Vector2i] = []
+var _ring := {}                    # cell -> 0 all of it, 1 simpler, 2 without trifles
 var _dirty := false
 var _wait := 0.0
 var _pools := {}                   # kind -> MultiMeshInstance3D
@@ -90,6 +94,12 @@ func _look(w: World) -> void:
 	now.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return ((Vector2(a) + Vector2(0.5, 0.5)) * CELL).distance_squared_to(at) < ((Vector2(b) + Vector2(0.5, 0.5)) * CELL).distance_squared_to(at))
 	if now.size() != _near.size() or now.any(func(c: Vector2i) -> bool: return not c in _near): _dirty = true
 	_near = now
+	var k := Settings.detail_scale()
+	var ring := {}
+	for c in now:
+		var d := (Vector2(maxf(maxf(c.x * CELL - at.x, at.x - (c.x + 1) * CELL), 0.0), maxf(maxf(c.y * CELL - at.y, at.y - (c.y + 1) * CELL), 0.0))).length()
+		ring[c] = 0 if d < PLAIN * k else 1 if d < TRIFLES * k else 2
+	if ring != _ring: _ring = ring; _dirty = true
 	if _cells.size() > 400: for c: Vector2i in _cells.keys(): if not c in _near: _cells.erase(c)
 func _switch(w: World) -> void:
 	clear()
@@ -582,11 +592,13 @@ func _show() -> void:
 	var all := {}
 	for c in _near:
 		for k: String in _cells.get(c, {}):
-			if not all.has(k): all[k] = PackedFloat32Array()
-			var a: PackedFloat32Array = all[k]
-			a.append_array(_cells[c][k]); all[k] = a
+			var far: int = _ring.get(c, 0) if not k in ["glow", "pool"] else 0
+			if far == 2 and k in TRIFLE: continue
+			var to := k + "@1" if far else k
+			var a: PackedFloat32Array = all.get(to, PackedFloat32Array())
+			a.append_array(_cells[c][k]); all[to] = a
 	# Shapes are made when the first of them is needed.
-	for k: String in all: if not _pools.has(k): _add(k, FestiveMeshes.one(k), _paint, k in SHADES)
+	for k: String in all: if not _pools.has(k): _add(k, FestiveMeshes.one(k.get_slice("@", 0), "@" in k), _paint, k.get_slice("@", 0) in SHADES)
 	for k: String in _pools:
 		var mm: MultiMesh = _pools[k].multimesh
 		var a: PackedFloat32Array = all.get(k, PackedFloat32Array())
@@ -600,7 +612,7 @@ func _show() -> void:
 	var old := _stand
 	_stand = []
 	for q in old: if Vector2i(floori(q.x / CELL), floori(q.y / CELL)) in _near and not _gone.has(_key(q.x, q.y)) and not q in _stand: _stand.append(q)
-func count(kind: String) -> int: return _pools[kind].multimesh.visible_instance_count if _pools.has(kind) else 0
+func count(kind: String) -> int: return [kind, kind + "@1"].reduce(func(n: int, k: String) -> int: return n + (_pools[k].multimesh.visible_instance_count if _pools.has(k) else 0), 0)
 func _make() -> void:
 	_paint = Materials.shader("festive")
 	_glow = Materials.shader("festive_glow", { "map": Materials.texture("glow_spot") }); _glow.render_priority = 6

@@ -12,6 +12,8 @@ const BLOCK := 60.0                # m from one side street to the next (as in t
 const STREET := 5.5                # m wide
 const HILLS := 95.0                # m
 const REAL := 150.0                # m to which trees are the ones of the town
+const PART := 480.0                # m: houses and trees are drawn by squares this wide
+const PLAIN := 560.0               # m from the camera to the middle of a square: simpler from here on
 
 var half := 0.0
 var _mats: Materials
@@ -232,11 +234,11 @@ func _corner(c: int) -> Array:
 	return _surface(pos, col, DISTS.size(), DISTS.size(), sx * sy > 0.0)
 
 # ---------- houses and trees ----------
-## [kind, side] -> [Transform3D, Color, ...]
+## [kind, square] -> [Transform3D, Color, ...]
 func _scatter() -> Dictionary:
 	var out := {}
 	var put := func(kind: Variant, p: Vector2, t: Transform3D, c: Color) -> void:
-		var key := [kind, int(p.x > 0.0) + 2 * int(p.y > 0.0)]
+		var key := [kind, floori(p.x / PART), floori(p.y / PART)]
 		if not out.has(key): out[key] = []
 		out[key].append(t); out[key].append(c)
 	var r := RandomNumberGenerator.new(); r.seed = 77
@@ -287,17 +289,34 @@ func _show() -> void:
 		_add(m, _ground)
 	for key: Array in _made.things:
 		var list: Array = _made.things[key]
-		var mm := MultiMesh.new()
-		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.use_custom_data = true; mm.use_colors = true
-		mm.mesh = _mesh(key[0]) if key[0] is String else OsmPlants.mesh(key[0], 0, true)
-		mm.instance_count = list.size() / 2
-		for i in mm.instance_count: mm.set_instance_transform(i, list[i * 2]); mm.set_instance_color(i, Color.WHITE); mm.set_instance_custom_data(i, list[i * 2 + 1])
-		var o := MultiMeshInstance3D.new()
-		o.multimesh = mm; o.material_override = _things if key[0] is String else _plants.material
-		o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(o)
+		if key[0] is String and key[0] == "house": _many(_mesh("house"), list, _things); continue
+		if key[0] is String:
+			_many(_mesh(key[0]), list, _things).visibility_range_end = PLAIN
+			_many(_mesh(key[0] + "@1"), list, _things).visibility_range_begin = PLAIN
+			continue
+		# The trees of the town become plain ones of the same size.
+		var s := OsmPlants.size(key[0])
+		var fir: bool = key[0] == Plants.SPRUCE
+		var plain := []
+		for i in range(0, list.size(), 2):
+			var t: Transform3D = list[i]
+			plain.append(Transform3D(t.basis.scaled_local(Vector3(s.x * 2.2, s.y, s.x * 2.2)), t.origin)); plain.append(Color(list[i + 1].r, fposmod(list[i + 1].r * 7.3, 1.0), 0.0, 0.0))
+		_many(OsmPlants.mesh(key[0], 0, true), list, _plants.material).visibility_range_end = PLAIN
+		_many(_mesh("fir@1" if fir else "tree@1"), plain, _things).visibility_range_begin = PLAIN
 	_made = {}
+## list: Transform3D, Color of each.
+func _many(mesh: Mesh, list: Array, mat: Material) -> MultiMeshInstance3D:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_custom_data = true; mm.use_colors = true
+	mm.mesh = mesh
+	mm.instance_count = list.size() / 2
+	for i in mm.instance_count: mm.set_instance_transform(i, list[i * 2]); mm.set_instance_color(i, Color.WHITE); mm.set_instance_custom_data(i, list[i * 2 + 1])
+	var o := MultiMeshInstance3D.new()
+	o.multimesh = mm; o.material_override = mat
+	o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(o)
+	return o
 func _add(m: Mesh, mat: Material) -> void:
 	var o := MeshInstance3D.new()
 	o.mesh = m; o.material_override = mat
@@ -320,13 +339,15 @@ func _mesh(kind: String) -> ArrayMesh:
 		face.call([b + up + over + out, f + out, g - out, c + up + over - out], 1.0)
 		face.call([d + up + Vector3(-over.x, over.y, 0) - out, g - out, f + out, a + up + Vector3(-over.x, over.y, 0) + out], 1.0)
 	else:
-		# Rings of a crown, each turned against the last.
-		var rings := [[0.12, 0.42], [0.4, 0.3], [0.7, 0.15], [1.0, 0.0]] if kind == "fir" else [[0.14, 0.2], [0.34, 0.44], [0.62, 0.48], [0.86, 0.3], [1.0, 0.0]]
+		# Rings of a crown, each turned against the last. From afar five corners and one ring less.
+		var far := kind.ends_with("@1")
+		var n := 5 if far else 6
+		var rings := [[0.12, 0.42], [1.0, 0.0]] if kind == "fir@1" else [[0.13, 0.3], [0.42, 0.49], [0.84, 0.33], [1.0, 0.0]] if far else [[0.12, 0.42], [0.4, 0.3], [0.7, 0.15], [1.0, 0.0]] if kind == "fir" else [[0.14, 0.2], [0.34, 0.44], [0.62, 0.48], [0.86, 0.3], [1.0, 0.0]]
 		for i in rings.size() - 1:
-			for j in 6:
+			for j in n:
 				var p := func(q: int, k: int) -> Vector3:
-					var w := (k + q * 0.5) * TAU / 6.0
-					var wob := 1.0 + 0.16 * sin(k % 6 * 2.4 + q * 1.9)
+					var w := (k + q * 0.5) * TAU / n
+					var wob := 1.0 + 0.16 * sin(k % n * 2.4 + q * 1.9)
 					return Vector3(cos(w) * rings[q][1] * wob, rings[q][0], sin(w) * rings[q][1] * wob)
 				for t: Array in [[p.call(i, j), p.call(i + 1, j), p.call(i, j + 1)], [p.call(i, j + 1), p.call(i + 1, j), p.call(i + 1, j + 1)]]:
 					st.set_color(Color(0.5, 0, 0))

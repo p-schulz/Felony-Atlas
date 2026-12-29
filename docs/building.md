@@ -87,23 +87,31 @@ measures changed. To use a model of your own, replace the mesh of the same name 
 
 ```bash
 python3 tools/build-models.py
-godot --headless --path godot --script res://tests/pack_lods.gd   # simpler meshes for the distance; also after build-people.py
 python3 tools/paint-people.py      # faces and clothes
 python3 tools/build-liveries.py    # police, ambulances, fire engines by country
 ```
 
-The people are built in two steps:
+People, and the simpler meshes of people and vehicles for the distance (also after `build-models.py`), are built in four steps. The second needs
+Blender's Python module (below) and works once per folder:
 
 ```bash
 python3 tools/build-people.py people-raw
 ```
 
 ```bash
+python3 tools/reduce-models.py people-raw
+```
+
+```bash
 godot --headless --path godot --script res://tests/pack_people.gd -- "$PWD/people-raw"
 ```
 
+```bash
+godot --headless --path godot --script res://tests/pack_lods.gd -- "$PWD/people-raw"
+```
+
 Heads, hands and the folds of clothes come from Blender's Python module (needs Python 3.13, about four minutes; results are in the repository, so only
-after changing a shape). Then the two steps above again, and `pack_lods.gd`:
+after changing a shape). Then the four steps above again:
 
 ```bash
 pip install bpy==5.3.1 scipy pillow

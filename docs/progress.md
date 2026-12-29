@@ -652,7 +652,7 @@ It takes as long as it takes: no frame is dropped. The result is `build/trailer.
 ## Draw distance and levels of detail
 
 - **Options > Graphics:** draw distance (25-150 %, how far the city goes), traffic and things (30-200 %, how far people, vehicles, street furniture and plants are drawn), level of detail (low to ultra). The four presets set them; phones start with medium detail.
-- **Vehicles, wheels, people, hair, clothes and bags** have up to four levels, chosen per object and frame by distance (`core/src/view/agent_view.cpp`). The levels are made by `godot/tests/pack_lods.gd` into `assets/models/lods.res`; run it again after `build-models.py` or `build-people.py`.
+- **Vehicles, wheels, people, hair, clothes and bags** have up to four levels, chosen per object and frame by distance (`core/src/view/agent_view.cpp`). The levels are made by `tools/reduce-models.py` (Blender) and packed by `godot/tests/pack_lods.gd` into `assets/models/lods.res` (`docs/building.md`).
 - **Street furniture** (benches, bins, lamps, signs, rails) is a mesh of its own per tile now, with levels made while the tile loads. Plants already had levels; they end at the set distance.
 - People and vehicles outside the picture, whose shadow is outside too, are no longer sent to the graphics card. Before, everybody behind the camera was drawn in full.
 - Triangles, busiest street of Stuttgart, tilted camera: 7,298 k -> 997 k a frame. From above: 1,339 k -> 657 k. Draw calls 410 -> 428 and 332 -> 261. Measured without a graphics card, so not in frames per second.
@@ -1221,3 +1221,26 @@ Options > Game > Compare in pictures shows the same pages. Row kind `cards` in `
   With real names switched on they keep their own, which are often no better.
 - Pictures: `tests/shot.tscn` with `scene=inside house=barber`, and `hair=long,b98f55,beard` for the player.
 - `part.gdshader` (hair, hats, wheels) now converts the light of the sky in the OpenGL renderer as all others do: in the shade such parts were nearly black there. Forward+ is unchanged.
+
+## Fewer triangles
+
+- **Measured** with `godot/tests/triangles.tscn`: the views of the benchmark held still, every group of nodes taken out once; what is missing then is what it costs, ink lines and shadows included. `out=` takes pictures instead.
+- Small map of Stuttgart, preset "high", thousands of triangles, picture + shadows:
+
+  | View | before | now | |
+  |---|---|---|---|
+  | from above | 351 + 367 | 197 + 299 | -31 % |
+  | down the street | 1,569 + 527 | 983 + 291 | -39 % |
+  | night and rain | 1,777 + 509 | 1,162 + 275 | -37 % |
+  | over the roofs | 1,690 + 788 | 1,009 + 480 | -40 % |
+  | down the street at Christmas | 1,972 + 568 | 1,177 + 317 | -41 % |
+- Draw calls: 260, 780, 770, 1,020 and 820; before 260, 720, 720, 950 and 740. More of them, as the blocks are smaller.
+- **Land beyond the map**: squares of 480 m instead of quarters, and plain trees from 560 m on.
+- **Facades**: sills, pipes, flower boxes, steps of fire escapes and garden chairs are a mesh of their own (`small` in `fronts.cpp`), drawn up to 75 m, with shadows up to 25 m. Needs the new library; with an older one everything stays in one.
+- **Decoration of the seasons**: simpler shapes from 48 m on (`FestiveMeshes.one(kind, true)`: a few wide twigs for many slim ones), none of the trifles beyond 100 m.
+- **Shadows of people**: bodies of 1,000 and 300 triangles instead of 2,800 and 1,400.
+- **Light below lamps, shop signs**: by blocks of the city, so what is behind the camera is left out; cones need a quarter of the triangles, nobody can tell. **Speed cameras** end at 300 m, tail lights are plain boxes from 11 m on.
+- **Hair, hats, collars, bodies**: `tools/reduce-models.py` lets Blender take out what cannot be seen: a quarter is left of hair, 1 to 2 mm off at worst where it was checked; half of the body for close by. `people.res` is half as large. At the same number of
+  triangles Blender stays three to five times closer to the shape than Godot's own reduction, which made the levels before. Seams of the paint are kept, so bus, cab and tank have simpler levels at last.
+- `body_hero`, trees and furniture of rooms are as they were.
+- Not measured: frames per second, as there is no graphics card here.
