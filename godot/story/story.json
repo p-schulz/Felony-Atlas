@@ -35,10 +35,12 @@
   },
   "characters": {
     "phone": {
+      "card": "Whoever is on the line. They rarely say.",
       "name": "Telephone",
       "color": "8a7434"
     },
     "dispatch": {
+      "card": "Dispatch, day and night. Taught you to drive. Remembers it.",
       "name": "Rosa · dispatch",
       "full": "Rosa Lindt",
       "faction": "couriers",
@@ -51,6 +53,7 @@
       "looks": {"face": "rosa", "cut": "bun", "hair": "9d9a94", "skin": "dfb08e", "eyes": "grey", "top": "knit", "trousers": "3a3f4a", "has": ["glasses", "phones"], "frame": "2b2d31", "fat": 55}
     },
     "garage": {
+      "card": "Garage, two sets of books. Likes cars, tolerates drivers.",
       "name": "Kessler · the garage",
       "full": "Otto Kessler",
       "faction": "garage",
@@ -63,6 +66,7 @@
       "looks": {"face": "kessler", "cut": "rim", "hair": "c9c5bb", "skin": "cf9270", "eyes": "blue", "top": "open", "legs": "jeans", "trousers": "2d3b52", "cap": "flat", "cap_color": "4a525c", "has": ["moustache"], "under": "d9d2c2", "neck": "round", "fat": 95}
     },
     "runner": {
+      "card": "Fastest driver in the city by his own count.",
       "name": "Dex",
       "full": "Dexter 'Dex' Okoro",
       "faction": "ring",
@@ -75,6 +79,7 @@
       "looks": {"face": "dex", "cut": "curls", "hair": "140f0d", "skin": "64442f", "eyes": "dark", "top": "jacket", "legs": "jeans", "trousers": "1d2027", "under": "17191c", "neck": "round", "fat": 5}
     },
     "tipster": {
+      "card": "No name, no number. Turns lights green.",
       "name": "A voice on the line",
       "full": "Mira Aurel",
       "faction": "",
@@ -82,6 +87,7 @@
       "about": "A voice on the scanner that turns lights green. Viktor's child. Wrote the function that deletes streets, and the question whether you are sure. Stopped sleeping, started calling."
     },
     "mira": {
+      "card": "The voice, with a name. Does not sleep much.",
       "name": "Mira Aurel",
       "full": "Mira Aurel",
       "faction": "",
@@ -94,6 +100,7 @@
       "looks": {"face": "mira", "cut": "bob", "hair": "3a2743", "skin": "ecc8b0", "eyes": "green", "top": "knit", "legs": "jeans", "trousers": "23262e", "under": "57467a", "neck": "roll", "fat": 5}
     },
     "ilse": {
+      "card": "Works from ten to six. Polite. Everything has a price, she knows it by heart.",
       "name": "Inspector Brandt",
       "full": "Ilse Brandt",
       "faction": "nightshift",
@@ -106,6 +113,7 @@
       "looks": {"face": "brandt", "cut": "bob", "hair": "b99a5c", "skin": "e3b698", "eyes": "blue", "top": "coat", "legs": "suit", "trousers": "1f2026", "under": "d8d6d0", "neck": "roll", "fat": 20}
     },
     "viktor": {
+      "card": "Surveyor. Tidies up. Calls when something does not fit.",
       "name": "Viktor Aurel",
       "full": "Viktor Aurel, 'the Surveyor'",
       "faction": "cartographers",
@@ -118,19 +126,23 @@
       "looks": {"face": "viktor", "cut": "slick", "hair": "d9d6cd", "skin": "e0b795", "eyes": "grey", "top": "coat", "legs": "suit", "trousers": "8d7a56", "has": ["glasses"], "frame": "8a8d92", "under": "efece2", "neck": "round", "fat": 15}
     },
     "fare": {
+      "card": "Gets in, complains, pays.",
       "name": "Passenger",
       "color": "a08a2c"
     },
     "buyer": {
+      "card": "Buys things without asking. Has a list.",
       "name": "The buyer",
       "color": "2f8f86"
     },
     "elf": {
+      "card": "Seasonal. Logistics.",
       "name": "The head elf",
       "full": "Name withheld",
       "color": "2f8f4a"
     },
     "scanner": {
+      "card": "Not meant for you. Informative.",
       "name": "Police scanner",
       "color": "3b5bd6"
     },
@@ -140,6 +152,7 @@
       "color": "ff7a1a"
     },
     "ama": {
+      "card": "Apprentice at Kessler's. Officially studies law.",
       "name": "Ama Okoro",
       "full": "Ama Okoro",
       "faction": "garage",
@@ -152,6 +165,7 @@
       "looks": {"face": "ama", "cut": "afro", "hair": "17100d", "skin": "704b36", "eyes": "dark", "top": "open", "legs": "jeans", "trousers": "2b3a55", "cap": "wrap", "cap_color": "e0a92e", "under": "23262b", "neck": "round", "fat": 5}
     },
     "yasmin": {
+      "card": "Radio, medium wave, no licence. Everybody listens, nobody admits it.",
       "name": "Yasmin Kaya",
       "full": "Yasmin Kaya",
       "faction": "",
@@ -164,6 +178,7 @@
       "looks": {"face": "yasmin", "cut": "bangs", "hair": "241519", "skin": "c98f68", "eyes": "brown", "top": "hood", "legs": "jeans", "trousers": "1c1d22", "has": ["phones"], "frame": "d8d9da", "fat": 20}
     },
     "bo": {
+      "card": "Takes buildings down. Speak up, he hears with one ear.",
       "name": "Bo Sommer",
       "full": "Bo Sommer",
       "faction": "",
@@ -176,6 +191,7 @@
       "looks": {"face": "bo", "cut": "crop", "hair": "a5622b", "skin": "dba380", "eyes": "blue", "top": "jacket", "legs": "cargo", "trousers": "4a4638", "cap": "hard", "cap_color": "e2c02c", "has": ["beard"], "under": "6b6f73", "neck": "round", "fat": 80}
     },
     "harms": {
+      "card": "Prosecutor. Does not take money. It has been tried.",
       "name": "Prosecutor Harms",
       "full": "Nele Harms",
       "faction": "",
@@ -188,6 +204,7 @@
       "looks": {"face": "harms", "cut": "bob", "hair": "9aa0a5", "skin": "dcae90", "eyes": "blue", "top": "coat", "legs": "suit", "trousers": "23292f", "has": ["glasses"], "frame": "1f2226", "under": "f0eee8", "neck": "round", "fat": 15}
     },
     "pfeil": {
+      "card": "Notary. Certifies that a record is a record.",
       "name": "Notary Pfeil",
       "full": "Dr Quirin Pfeil",
       "faction": "cartographers",
@@ -200,6 +217,7 @@
       "looks": {"face": "pfeil", "cut": "rim", "hair": "4d4038", "skin": "e2b295", "eyes": "green", "top": "coat", "legs": "suit", "trousers": "4a4e55", "has": ["glasses"], "frame": "b08a3a", "under": "efece2", "neck": "round", "fat": 105}
     },
     "krall": {
+      "card": "Bailiff. Punctual. Everything in writing.",
       "name": "Mr Krall",
       "full": "Anton Krall",
       "faction": "cartographers",
@@ -212,6 +230,7 @@
       "looks": {"face": "krall", "cut": "crop", "hair": "2b2622", "skin": "d3b196", "eyes": "grey", "top": "coat", "legs": "suit", "trousers": "1d1b19", "cap": "felt", "cap_color": "24211e", "under": "d9d5cb", "neck": "round", "fat": 5}
     },
     "thal": {
+      "card": "Owns Datum, runs for mayor. Friendly to everyone.",
       "name": "Helene Thal",
       "full": "Helene Thal",
       "faction": "cartographers",
@@ -224,6 +243,7 @@
       "looks": {"face": "thal", "cut": "slick", "hair": "e8e5dc", "skin": "e6bc9f", "eyes": "blue", "top": "coat", "legs": "suit", "trousers": "e4e7ea", "under": "b9c4cc", "neck": "round", "fat": 5}
     },
     "emil": {
+      "card": "Surveyor. Bad reception where he lives.",
       "name": "Emil Lindt",
       "full": "Emil Lindt",
       "faction": "",
@@ -236,6 +256,7 @@
       "looks": {"face": "emil", "cut": "rim", "hair": "dedad0", "skin": "d6a583", "eyes": "green", "top": "jacket", "legs": "cargo", "trousers": "3c4238", "cap": "hard", "cap_color": "d5761d", "has": ["long beard"], "under": "4f4538", "neck": "roll", "fat": 30}
     },
     "edda": {
+      "card": "Forty-one years in one street. Knows who rang the bell.",
       "name": "Edda Novak",
       "full": "Edda Novak",
       "faction": "",
@@ -271,6 +292,7 @@
       "reward": 50,
       "rep": {},
       "summary": "Rosa taught Mika to drive. She wants to see what is left of it.",
+      "brief": "Rosa wants to see you drive before she lets you near a parcel.",
       "intro": [
         [
           "dispatch",
@@ -378,6 +400,7 @@
       "reward": 60,
       "rep": {},
       "summary": "The city map, a marker, and the garage that changes the colour of cars.",
+      "brief": "The map, a marker, and a garage that changes the colour of cars.",
       "intro": [
         [
           "dispatch",
@@ -461,6 +484,7 @@
       "reward": 80,
       "rep": {},
       "summary": "Three stations, one line, and the way to the other end of town without a car.",
+      "brief": "There is a city under the city. It has a timetable.",
       "intro": [
         [
           "dispatch",
@@ -549,6 +573,7 @@
       "reward": 150,
       "rep": {},
       "summary": "The motorway around the town: on, once around at a speed nobody asked for, and off again at the right exit.",
+      "brief": "Once around the town, at a speed Rosa has not approved.",
       "intro": [
         [
           "dispatch",
@@ -663,6 +688,7 @@
       "reward": 80,
       "rep": {},
       "summary": "A taxi, one passenger, one fare. It is legal, except for the taxi.",
+      "brief": "One taxi, one passenger, one fare. Legal, except for the taxi.",
       "intro": [
         [
           "dispatch",
@@ -726,6 +752,7 @@
       "reward": 100,
       "rep": {},
       "summary": "Two people collect a toll nobody voted for. Mika explains.",
+      "brief": "Two people collect a toll nobody voted for. Explain it to them.",
       "intro": [
         [
           "dispatch",
@@ -787,6 +814,7 @@
       "reward": 200,
       "rep": {},
       "summary": "Goods at the harbour that must not exist any more, people who disagree, and a boat for the way home.",
+      "brief": "The quay, and everything that floats there.",
       "intro": [
         [
           "dispatch",
@@ -870,6 +898,7 @@
       "reward": 150,
       "rep": {},
       "summary": "A shop, a till, and how to make the police lose interest.",
+      "brief": "A shop, a till, and how to make the police lose interest.",
       "intro": [
         [
           "dispatch",
@@ -943,6 +972,7 @@
       "reward": 400,
       "rep": {},
       "summary": "Goldschmiedgasse has more jewellers than customers. A showcase is glass, and glass is a matter of opinion.",
+      "brief": "Jewellery, taken without a receipt, and somebody who buys it.",
       "intro": [
         [
           "dispatch",
@@ -1021,6 +1051,7 @@
       "reward": 300,
       "rep": {},
       "summary": "A helicopter, borrowed, and the town from above. It ends where it begins: with a telephone.",
+      "brief": "The town from above. Somebody else pays for the fuel.",
       "intro": [
         [
           "dispatch",
@@ -1089,6 +1120,7 @@
         "couriers": 1
       },
       "summary": "Rosa has a box for a notary. Mika scans it, as always. It is the last normal job.",
+      "brief": "A box for a notary. Scan it, deliver it, go home.",
       "intro": [
         [
           "dispatch",
@@ -1159,6 +1191,7 @@
         "garage": 1
       },
       "summary": "Kessler tests Mika with a theft to order. In the glove box lies a folder: Aurel Surveying, layer 7.",
+      "brief": "Kessler has a car on his list. He would like to see how you work.",
       "intro": [
         [
           "garage",
@@ -1224,6 +1257,7 @@
         "ring": 1
       },
       "summary": "Dex wants to see whether the courier everybody talks about is quick. Halfway through, every light in the city turns green.",
+      "brief": "Dex has heard about a quick courier. Three lights, one car, no excuses.",
       "intro": [
         [
           "runner",
@@ -1341,6 +1375,7 @@
         "cartographers": -2
       },
       "summary": "The notary wants to return the box, with friends. Inside is a piece of the Atlas, the city's live map. Rosa's street is not on it.",
+      "brief": "The notary would like his box back. He is not coming alone.",
       "intro": [
         [
           "dispatch",
@@ -1457,6 +1492,7 @@
       "reward": 250,
       "rep": {},
       "summary": "A polite man collects a debt Mika had forgotten. He never raises his voice and leaves a receipt.",
+      "brief": "A Mr Krall calls about a debt you had forgotten. He has not.",
       "intro": [
         [
           "krall",
@@ -1548,6 +1584,7 @@
         "garage": 1
       },
       "summary": "Kessler has taken on an apprentice. Ama Okoro is nineteen, faster with a spanner than he is, and Dex must not know.",
+      "brief": "Kessler has taken on an apprentice. She is good. Dex must not hear of it.",
       "intro": [
         [
           "garage",
@@ -1672,6 +1709,7 @@
         "couriers": 1
       },
       "summary": "A pirate station reads out street names at night: the ones that are missing. Yasmin Kaya wants her tape back.",
+      "brief": "A pirate station wants its tape back. It has names of streets on it.",
       "intro": [
         [
           "yasmin",
@@ -1760,6 +1798,7 @@
         "cartographers": -1
       },
       "summary": "Datum's survey car films every street that later disappears. Kessler wants it burned.",
+      "brief": "A survey car films streets that later disappear. Kessler prefers it on fire.",
       "intro": [
         [
           "garage",
@@ -1827,6 +1866,7 @@
         "ring": 2
       },
       "summary": "One of the Ring drives sensors around for Datum. Dex wants the car off the road, with their own rules about fairness suspended.",
+      "brief": "Somebody on the Ring drives for Datum on the side. Dex wants that car off the road.",
       "intro": [
         [
           "runner",
@@ -1889,6 +1929,7 @@
         "couriers": 1
       },
       "summary": "The voice on the scanner gets a name: Mira Aurel, who wrote the function that deletes streets.",
+      "brief": "The voice on the line would like to be seen. Come alone.",
       "intro": [
         [
           "tipster",
@@ -1982,6 +2023,7 @@
         "garage": 1
       },
       "summary": "Bo Sommer takes buildings down for a living and is sorry every time. Kessler sends Mika to fetch his van. One does not bump into things with it.",
+      "brief": "Fetch the van of a man who takes down houses. Drive as if there were a cake in it.",
       "intro": [
         [
           "garage",
@@ -2089,6 +2131,7 @@
         "cartographers": -1
       },
       "summary": "Yasmin reads the list of deleted streets out loud, live. The Cartographers try to find the plug.",
+      "brief": "Yasmin goes live. Some people would like to find the plug. Do not let them.",
       "intro": [
         [
           "yasmin",
@@ -2173,6 +2216,7 @@
         "cartographers": -2
       },
       "summary": "A break-in without a shot, if one likes: through the cameras. Mika fetches the log of the function that deletes streets.",
+      "brief": "Mira needs a log from an office with many cameras. Quietly would be nice.",
       "intro": [
         [
           "mira",
@@ -2278,6 +2322,7 @@
       "reward": 600,
       "rep": {},
       "summary": "Inspector Brandt sells the police the places where they do not look. Taking her deal or refusing it decides who stands where later.",
+      "brief": "Inspector Brandt has an offer. Listen to it before you say anything.",
       "intro": [
         [
           "ilse",
@@ -2392,6 +2437,7 @@
         "cartographers": -2
       },
       "summary": "According to the Atlas Rosa's street has been vacant for fourteen days. Five men with paint want to start. No patrol can find the address.",
+      "brief": "Five men with paint are on their way to Rosa's street. The police cannot find it.",
       "intro": [
         [
           "dispatch",
@@ -2475,6 +2521,7 @@
         "couriers": 1
       },
       "summary": "The notary from the first job signs whatever is put on the desk. Mika follows him from the office to his bad conscience.",
+      "brief": "The notary signs whatever lies on his desk. Find out who puts it there.",
       "intro": [
         [
           "dispatch",
@@ -2587,6 +2634,7 @@
         "garage": 2
       },
       "summary": "To open houses that are on no map, one needs weight. Kessler wants a lorry, and the police want it back.",
+      "brief": "Some doors need weight. Kessler needs a lorry.",
       "intro": [
         [
           "garage",
@@ -2670,6 +2718,7 @@
         "garage": 1
       },
       "summary": "Somebody new beats every time on the Ring. Dex wants to know who. Mika knows already.",
+      "brief": "Somebody new beats everybody on the Ring. Dex wants a name.",
       "intro": [
         [
           "runner",
@@ -2800,6 +2849,7 @@
         "couriers": -1
       },
       "summary": "Only while Brandt considers Mika useful. A former colleague is about to testify; Brandt wants the car stopped. It pays well and Rosa hears about it.",
+      "brief": "Brandt wants a certain car to arrive late. Or not at all. It pays well.",
       "intro": [
         [
           "ilse",
@@ -2873,6 +2923,7 @@
         "cartographers": -2
       },
       "summary": "The Atlas runs in three places. Two of them stand in houses that Viktor deleted so that nobody comes looking. One finds them by the gaps.",
+      "brief": "The Atlas runs in houses that are on no map. Look for the gaps.",
       "intro": [
         [
           "mira",
@@ -2983,6 +3034,7 @@
         "couriers": 2
       },
       "summary": "Only after taking Brandt's deal. She has read what the Atlas knows about her and cancels the friendship.",
+      "brief": "Brandt has read something about you. She would like to discuss it with witnesses.",
       "intro": [
         [
           "ilse",
@@ -3058,6 +3110,7 @@
         "couriers": 2
       },
       "summary": "Only after refusing Brandt. Her folder goes to the one honest prosecutor, across a city full of her colleagues.",
+      "brief": "A folder has to cross the city. Everyone in uniform would like to have it.",
       "intro": [
         [
           "dispatch",
@@ -3131,6 +3184,7 @@
         "couriers": 1
       },
       "summary": "Viktor's people are looking for Mira. The safest place in town is a house Mira has deleted personally.",
+      "brief": "Mira needs a place where nobody looks. There is one that does not exist.",
       "intro": [
         [
           "mira",
@@ -3246,6 +3300,7 @@
         "nightshift": -1
       },
       "summary": "The one honest prosecutor has a name, an office without windows and a case without a witness. Mika knows a notary.",
+      "brief": "A prosecutor has a case and no witness. You know a notary.",
       "intro": [
         [
           "harms",
@@ -3367,6 +3422,7 @@
         "couriers": 1
       },
       "summary": "The last part of the Atlas runs in the old archive. Nobody gets in there alone, so Mika collects what is owed.",
+      "brief": "Nobody gets into the archive alone. Collect what people owe you.",
       "intro": [
         [
           "dispatch",
@@ -3494,6 +3550,7 @@
         "ring": 3
       },
       "summary": "Optional. Dex's race through the whole city, with police. Whoever wins gets the Ring's good will and what lies in Dex's boot.",
+      "brief": "Dex's race through the whole city. The police are invited, unofficially.",
       "intro": [
         [
           "runner",
@@ -3628,6 +3685,7 @@
         "couriers": 1
       },
       "summary": "Only for someone Rosa trusts without reservation. Three letters, on paper, to people whom the Atlas has deleted.",
+      "brief": "Three letters on paper, for three people without an address.",
       "intro": [
         [
           "dispatch",
@@ -3731,6 +3789,7 @@
         "garage": 1
       },
       "summary": "Only for Kessler's best people. The one car Kessler ever regretted selling is back in the city.",
+      "brief": "The one car Kessler ever regretted selling is back in the city.",
       "intro": [
         [
           "garage",
@@ -3808,6 +3867,7 @@
         "couriers": 1
       },
       "summary": "Only once the Cartographers hate Mika enough. Viktor calls in person: the map has an error, and it is standing in a phone booth.",
+      "brief": "Viktor calls in person. He has found an error, and it answers the phone.",
       "intro": [
         [
           "viktor",
@@ -3872,6 +3932,7 @@
         "cartographers": -5
       },
       "summary": "The archive, the last part, the last layer. Everybody in the city has a number for what they will probably do wrong. Mika's is zero.",
+      "brief": "The archive. The last part of the Atlas, and whatever it says about you.",
       "intro": [
         [
           "mira",
@@ -4071,6 +4132,7 @@
         "couriers": -2
       },
       "summary": "Why is Mika's number zero? Because every other number was calibrated against it. Eleven years of deliveries taught the system who opens the door, who lives alone and who will not complain.",
+      "brief": "Edda Novak found your name on page 212. She has a question.",
       "intro": [
         [
           "edda",
@@ -4201,6 +4263,7 @@
         "ring": 1
       },
       "summary": "Mika needs work, and Dex has a sponsor: a real team, a real contract and a very friendly lady named Helene Thal.",
+      "brief": "Dex has a sponsor. A real team, a real contract, a very friendly lady.",
       "intro": [
         [
           "runner",
@@ -4328,6 +4391,7 @@
         "cartographers": -1
       },
       "summary": "Mika said no in public and is tidied away. Doors do not open, the scanner goes dark. For the rest of the act there are only street signs and people.",
+      "brief": "Mr Krall has a letter for you. It is about whether you exist.",
       "intro": [
         [
           "krall",
@@ -4436,6 +4500,7 @@
         "cartographers": -1
       },
       "summary": "Viktor Aurel calls from the prison hospital. The Atlas has a layer zero: who ordered it. He is bored enough to say where.",
+      "brief": "Viktor Aurel is in the prison hospital, and bored. Bring time.",
       "intro": [
         [
           "viktor",
@@ -4530,6 +4595,7 @@
         "couriers": 1
       },
       "summary": "Mira has found the man who lives below. His name is Emil Lindt. His widow has been sitting at a telephone since 1998.",
+      "brief": "Mira has found somebody who lives below. Take a lamp.",
       "intro": [
         [
           "mira",
@@ -4636,6 +4702,7 @@
         "cartographers": -1
       },
       "summary": "To prove that the zero was moved one needs three points that never moved. Emil wrote them down. The book is with people who do not read.",
+      "brief": "Three points that never moved, in one book. The wrong people have the book.",
       "intro": [
         [
           "emil",
@@ -4757,6 +4824,7 @@
         "couriers": 1
       },
       "summary": "Only if the Atlas was published. Everybody has read their own number, and who the zero is. Yasmin offers Mika a microphone.",
+      "brief": "Yasmin offers you a microphone. The city has a few things to say to you.",
       "intro": [
         [
           "yasmin",
@@ -4858,6 +4926,7 @@
         "couriers": 1
       },
       "summary": "Only if Mika kept the Atlas. Helene Thal would like to have it and has a figure in mind. It is a kind figure.",
+      "brief": "Helene Thal would like to buy something from you. It is a kind figure.",
       "intro": [
         [
           "thal",
@@ -4955,6 +5024,7 @@
         "cartographers": -1
       },
       "summary": "Datum has started to drill. Bo has read the plans for the new quarter and for the first time in his life wants to blow something up out of anger.",
+      "brief": "Datum has started to drill. Bo is angry, which takes some doing.",
       "intro": [
         [
           "bo",
@@ -5067,6 +5137,7 @@
         "couriers": 1
       },
       "summary": "Helene Thal has no appointments after eleven, and yet her car leaves. Yasmin needs a picture of whom she meets.",
+      "brief": "The candidate has no appointments after eleven. Her car leaves anyway.",
       "intro": [
         [
           "yasmin",
@@ -5172,6 +5243,7 @@
         "couriers": 2
       },
       "summary": "Optional. Edda Novak would like to have her wardrobe back. It pays badly. It is the most important delivery in eleven years.",
+      "brief": "Edda would like to have her wardrobe back. It pays badly.",
       "intro": [
         [
           "edda",
@@ -5264,6 +5336,7 @@
       "reward": 1500,
       "rep": {},
       "summary": "Ilse Brandt has one call from custody and uses it on Mika. She will testify against Thal if somebody gets her out before Krall gets in.",
+      "brief": "Ilse Brandt had one call. She called you. Hurry.",
       "intro": [
         [
           "ilse",
@@ -5424,6 +5497,7 @@
         "couriers": 1
       },
       "summary": "Harms has been taken off her own case. Her files go to the shredder at six. It is five.",
+      "brief": "Harms' files go to the shredder at six. It is five.",
       "intro": [
         [
           "harms",
@@ -5528,6 +5602,7 @@
         "ring": 2
       },
       "summary": "The sponsor's car taught the patrol cars to drive like Dex. Now they do. No ambulance finds the street, so Mika drives to the hospital.",
+      "brief": "The patrol cars have learned to drive. Somebody has to get to the hospital first.",
       "intro": [
         [
           "runner",
@@ -5644,6 +5719,7 @@
         "garage": 2
       },
       "summary": "Krall comes to the garage with a paper and twelve people. Kessler reads the paper. Then he locks the door from the inside.",
+      "brief": "Mr Krall is at the garage, with a paper and company.",
       "intro": [
         [
           "garage",
@@ -5756,6 +5832,7 @@
         "garage": 2
       },
       "summary": "Ama wants to burn every car with Krall's stamp on it. Mika drives along, first to help and then to stop her.",
+      "brief": "Ama has petrol and a list. Go with her.",
       "intro": [
         [
           "ama",
@@ -5912,6 +5989,7 @@
         "couriers": 3
       },
       "summary": "Rosa asks Mika to come back, in her way. She says why she never leaves the chair. Mika knows something she does not.",
+      "brief": "Rosa asks you to come by. She does not say why, so it matters.",
       "intro": [
         [
           "dispatch",
@@ -6076,6 +6154,7 @@
         "garage": 1
       },
       "summary": "The zero bolt is in the cellar of the Datum tower. Bo has a plan, a borrowed uniform and four hundred kilos with names.",
+      "brief": "Bo has a plan, a uniform that does not fit, and four hundred kilos.",
       "intro": [
         [
           "bo",
@@ -6182,6 +6261,7 @@
         "couriers": 1
       },
       "summary": "The cellar of the Datum tower. In a glass case lies a brass bolt the size of a fist. It is the one point of the Atlas that nobody can edit remotely.",
+      "brief": "The cellar of the Datum tower. You are there for something made of brass.",
       "intro": [
         [
           "emil",
@@ -6331,6 +6411,7 @@
         "cartographers": -3
       },
       "summary": "Krall comes for the bolt himself. In the end he receives a letter, by hand, and it is valid.",
+      "brief": "Mr Krall is coming in person. He is never late.",
       "intro": [
         [
           "krall",
@@ -6439,6 +6520,7 @@
         "couriers": 1
       },
       "summary": "Optional. Notary Pfeil is under witness protection and cannot sleep, because somebody else is using his stamp.",
+      "brief": "Notary Pfeil cannot sleep. Somebody else is using his stamp.",
       "intro": [
         [
           "pfeil",
@@ -6535,6 +6617,7 @@
         "couriers": 1
       },
       "summary": "Three days to the election. Every telephone shows Thal's version. So the photograph goes out on paper, and somebody has to deliver it. Mika can do that.",
+      "brief": "The telephones tell one story. Paper tells another. Paper has to be delivered.",
       "intro": [
         [
           "yasmin",
@@ -6652,6 +6735,7 @@
         "cartographers": -2
       },
       "summary": "Viktor Aurel is to be transferred, and he will not arrive. Mira wants him to testify. The two have not spoken for a year.",
+      "brief": "Viktor is to be moved tonight. Mira does not think he will arrive.",
       "intro": [
         [
           "mira",
@@ -6798,6 +6882,7 @@
         "garage": 1
       },
       "summary": "The patrol cars drive like Dex. So the Ring needs somebody who drives as no computer has learned yet: badly, on purpose.",
+      "brief": "The patrol cars know how good drivers drive. Ama wants you to drive badly.",
       "intro": [
         [
           "ama",
@@ -6951,6 +7036,7 @@
         "couriers": 1
       },
       "summary": "Only if Brandt was freed. What is left of the Night Shift works for Thal. Ilse Brandt goes on duty once more.",
+      "brief": "Ilse Brandt goes on duty once more. She needs a driver.",
       "intro": [
         [
           "ilse",
@@ -7074,6 +7160,7 @@
         "couriers": 1
       },
       "summary": "Only if Brandt stayed in her cell. Nobody is left to stop the Night Shift, except the colleagues who have looked away for twenty years.",
+      "brief": "The Night Shift is still working. Harms has found colleagues who mind.",
       "intro": [
         [
           "harms",
@@ -7172,6 +7259,7 @@
         "couriers": 2
       },
       "summary": "The evening before the election. Every loudspeaker in the city belongs to Thal. Yasmin wants it for ten minutes.",
+      "brief": "Every loudspeaker belongs to somebody else. Yasmin wants them for ten minutes.",
       "intro": [
         [
           "yasmin",
@@ -7276,6 +7364,7 @@
         "cartographers": -5
       },
       "summary": "Election Sunday. Everyone is on their corner. Mika has a brass bolt in the jacket pocket and a last delivery: in person, by hand.",
+      "brief": "Election Sunday. One last delivery, in person.",
       "intro": [
         [
           "dispatch",
@@ -7530,6 +7619,7 @@
         "couriers": 3
       },
       "summary": "Epilogue, if the Atlas was switched off. No arrows any more. Rosa Lindt gets up.",
+      "brief": "No arrows today. Rosa has something in mind.",
       "intro": [
         [
           "dispatch",
@@ -7662,6 +7752,7 @@
         "cartographers": 1
       },
       "summary": "Epilogue, if the Atlas keeps running. The office is large, the fruit is fresh, and Mr. Krall is on time.",
+      "brief": "Your first day. The fruit is fresh.",
       "intro": [
         [
           "krall",

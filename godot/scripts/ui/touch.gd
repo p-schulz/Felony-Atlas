@@ -38,10 +38,10 @@ var _ready_hint := false
 func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	mouse_filter = MOUSE_FILTER_IGNORE
-	for q: Array in [["use", "Enter"], ["jump", "Jump"], ["fire", "Fire"], ["down", "Down"], ["turret_l", "<"], ["turret_r", ">"], ["map", "Map"], ["tilt", "3D"], ["zoom_out", "–"], ["zoom_in", "+"], ["horn", "Horn"], ["radio", "Radio"], ["scan", "Scan"], ["weapon_next", "Arms"], ["duty", "Work"], ["menu", "Menu"]]:
+	for q: Array in [["use", "Enter"], ["jump", "Jump"], ["fire", "Fire"], ["down", "Down"], ["turret_l", "<"], ["turret_r", ">"], ["map", "Map"], ["app", "App"], ["tilt", "3D"], ["zoom_out", "–"], ["zoom_in", "+"], ["horn", "Horn"], ["radio", "Radio"], ["scan", "Scan"], ["weapon_next", "Arms"], ["duty", "Work"], ["menu", "Menu"]]:
 		var k := Knob.new()
 		k.name = q[0]; k.text = q[1]
-		k.round_shape = q[0] not in ["map", "tilt", "zoom_out", "zoom_in", "horn", "radio", "scan", "weapon_next", "menu", "duty"]
+		k.round_shape = q[0] not in ["map", "app", "tilt", "zoom_out", "zoom_in", "horn", "radio", "scan", "weapon_next", "menu", "duty"]
 		_knobs[q[0]] = k
 	_knobs.fire.border = Color(1, 0.42, 0.35, 0.7)
 	resized.connect(_layout)
@@ -74,6 +74,7 @@ func _layout() -> void:
 		if tight: _knobs[util[i]].rect = Rect2(Vector2(10 + safe.x + (i + 1) % 2 * 56, top + (i + 1) / 2 * 48), Vector2(48, 40))
 		elif tall: _knobs[util[i]].rect = Rect2(Vector2(s.x - 58 - safe.z, top + i * 48), Vector2(48, 40))
 		else: _knobs[util[i]].rect = Rect2(Vector2(s.x / 2 - 164 + i * 56, 8 + safe.y), Vector2(48, 40))
+	_knobs.app.rect = Rect2(Vector2(10 + safe.x, top + 192) if tight else Vector2(66 + safe.x, top) if tall else Vector2(s.x / 2 + 228, 8 + safe.y), Vector2(48, 40))
 	_knobs.menu.rect = Rect2(Vector2(10 + safe.x, top) if tall else Vector2(s.x / 2 - 220, 8 + safe.y), Vector2(50, 40))
 	queue_redraw()
 

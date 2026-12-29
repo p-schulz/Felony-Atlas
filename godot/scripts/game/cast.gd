@@ -106,6 +106,7 @@ func talk(lines: Array, s: Dictionary, then: Callable) -> void:
 	var shots: Array[Dictionary] = []
 	if Settings.get_value("scenes") and Game.session == null and Game.classic.level() == 0 and not Cinema.on and not Benchmark.on: shots = _shots(lines, s)
 	if shots.is_empty(): Game.story._say(lines, s, true); then.call(); return
+	Game.inbox.hear(lines.map(func(l: Array) -> Dictionary: return { "who": l[0], "text": Game.story._fill(l[1], s) }))
 	_then = then
 	Game.main.hud.dialog.clear()
 	Game.main.film.set_meta("scene", true)

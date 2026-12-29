@@ -173,7 +173,7 @@ func capture() -> Dictionary:
 		if not out: o.mine = true
 		cars.append(o)
 	var at := Game.jobs.start if out else Game.indoors.surface() if Game.indoors.on() else Game.below.surface() if Game.below.on() else Game.lifts.foot() if Game.lifts.on() else Vector3(p.x, p.y, p.h)
-	return { "now": Game.now, "hour": Game.world.hour, "day": Game.world.day, "money": Game.money, "rng": Game.rng.state, "festival": w.event, "feast": Game.feast.capture(),
+	return { "now": Game.now, "hour": Game.world.hour, "day": Game.world.day, "money": Game.money, "rng": Game.rng.state, "festival": w.event, "season": Game.world.season, "inbox": Game.inbox.capture(), "feast": Game.feast.capture(),
 		"weather": { "preset": w.preset, "state": w.state, "left": w.left, "rain": w.rain, "fog": w.fog, "snow": w.snow, "wet": w.wet, "puddles": w.puddles, "cover": w.cover, "rng": w.rng.state },
 		"player": { "x": at.x, "y": at.y, "h": at.z, "yaw": p.yaw },
 		"classic": { "on": k.on, "heat": 0.0 if out else k.heat, "health": 100.0 if out else k.health, "armour": 0.0 if out else k.armour, "stats": k.stats.duplicate() },
@@ -208,6 +208,9 @@ func restore(s: Dictionary) -> void:
 	var world := Game.world
 	Game.now = s.now; Game.money = s.money; Game.rng.state = s.rng
 	world.day = s.day
+	world.season = s.get("season", "")
+	if world.season and world.weather.event and not s.get("festival", ""): Game.main.celebrate("")
+	world.doy = world.date_for(world.weather.event)
 	world.set_hour(s.hour)
 	if s.get("festival", "xmas" if s.get("xmas", false) else "") == world.weather.event:
 		for q: String in s.weather: if q != "rng": world.weather.set(q, s.weather[q])
@@ -242,6 +245,7 @@ func restore(s: Dictionary) -> void:
 	Game.sights.restore(s.get("sights", []))
 	Game.goods.restore(s.get("goods", {}))
 	Game.news.restore(s.get("news", {}))
+	Game.inbox.restore(s.get("inbox", {}))
 	Game.cameras.restore(s.get("cameras", {}))
 	for i: int in s.get("packages", []): Game.finds.got[i] = true
 	for i: int in s.get("rampages", []): Game.finds.won[i] = true

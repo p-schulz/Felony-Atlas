@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Felony Atlas: what pulls at what</title>
+<style>
+:root { color-scheme: light; --page:#f6f5f2; --surface:#fff; --ink:#191919; --soft:#5f5f5f; --line:#dedbd4; --t:#ec4647; --f:#257de0; }
+@media (prefers-color-scheme: dark) { :root:where(:not([data-theme="light"])) { color-scheme: dark; --page:#111; --surface:#191919; --ink:#efefef; --soft:#a3a3a3; --line:#343434; --t:#eb6263; --f:#338ced; } }
+:root[data-theme="dark"] { color-scheme: dark; --page:#111; --surface:#191919; --ink:#efefef; --soft:#a3a3a3; --line:#343434; --t:#eb6263; --f:#338ced; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--ink); font: 15px/1.45 system-ui, sans-serif; }
+main { max-width: 1240px; margin: 0 auto; padding: 20px 16px 48px; }
+h1 { font-size: 24px; margin: 0 0 4px; } h2 { font-size: 17px; margin: 0 0 6px; }
+p { margin: 0 0 10px; max-width: 75ch; } .soft { color: var(--soft); }
+.bar { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; margin: 12px 0; }
+label { display: inline-flex; gap: 6px; align-items: center; min-height: 32px; }
+button, select { font: inherit; color: inherit; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 5px 10px; }
+button:focus-visible, .node:focus-visible circle, tr:focus-visible { outline: 2px solid var(--ink); }
+.key { width: 26px; flex: none; height: 0; border-top: 3px solid var(--t); } .key.f { border-top: 3px dashed var(--f); }
+.cols { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 16px; align-items: start; }
+.box { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px; min-width: 0; }
+@media (max-width: 900px) { .cols { grid-template-columns: minmax(0, 1fr); } }
+svg { display: block; width: 100%; }
+.edge { fill: none; stroke: var(--t); transition: opacity .12s; } .edge.f { stroke: var(--f); stroke-dasharray: 6 4; }
+.hit { fill: none; stroke: transparent; stroke-width: 14; }
+.node { cursor: pointer; } .node circle.dot { fill: var(--ink); stroke: var(--surface); stroke-width: 2; }
+.node.plan circle.dot { fill: var(--surface); stroke: var(--ink); stroke-dasharray: 3 2; }
+.node text { fill: var(--ink); font-size: 13px; } .small .node text { font-size: 12px; } .node.on text { font-weight: 700; } .node.off text { fill: var(--soft); opacity: .45; } .node.off circle.dot { opacity: .25; }
+.arc { fill: none; stroke: var(--line); stroke-width: 3; }
+ul { list-style: none; margin: 0; padding: 0; } li { padding: 7px 0; border-top: 1px solid var(--line); }
+li b { font-weight: 600; } .dots { letter-spacing: 1px; font-size: 11px; color: var(--soft); white-space: nowrap; }
+.side ul { max-height: 520px; overflow: auto; }
+#tip { position: fixed; pointer-events: none; max-width: 300px; background: var(--ink); color: var(--surface); border-radius: 6px; padding: 7px 10px; font-size: 13px; display: none; z-index: 5; }
+.scroll { overflow-x: auto; } table { border-collapse: collapse; width: 100%; } th, td { text-align: left; padding: 6px 12px 6px 0; border-top: 1px solid var(--line); vertical-align: top; } th { border: 0; font-weight: 600; }
+td:nth-child(-n+4) { white-space: nowrap; }
+section { margin-top: 18px; }
+</style>
+</head>
+<body>
+<main>
+<h1>What pulls at what</h1>
+<p class="soft">The core mechanics of Felony Atlas. Red: a tension, more of one makes the other harder. Blue: one feeds the other. The larger the dot, the more tension meets there. The links exist in the game; how strong each one is, 1 to 3, is a judgement to argue with.</p>
+<div class="bar">
+  <label><input type="checkbox" id="showT" checked><span class="key"></span>Tension</label>
+  <label><input type="checkbox" id="showF" checked><span class="key f"></span>Feeds</label>
+  <label>From strength <select id="min"><option value="1">1</option><option value="2">2</option><option value="3">3</option></select></label>
+  <label>Group <select id="group"><option value="">All</option></select></label>
+  <label><input type="checkbox" id="plan">Planned: skills</label>
+  <button id="clear">Clear choice</button>
+</div>
+<div class="cols">
+  <div class="box"><svg id="g" role="group" aria-label="Graph of mechanics. The same links are in the table below."></svg></div>
+  <div class="box side" id="side" aria-live="polite"></div>
+</div>
+<section class="box"><h2>Loose ends</h2><p class="soft">Read off the data: where a mechanic costs nothing, or changes nothing.</p><ul id="loose"></ul></section>
+<section class="box"><h2>All links</h2><div class="scroll"><table><thead><tr><th>One</th><th>Other</th><th>Kind</th><th>Strength</th><th>Why</th></tr></thead><tbody id="rows"></tbody></table></div></section>
+</main>
+<div id="tip"></div>
+<script>
+// ---------------------------------------------------------------- the data: edit here
+// id: [name, group, what it is]
+const NODES = {
+  heat:     ['Heat', 'Law', 'Five levels. It rises with crimes somebody sees and falls once nobody sees you.'],
+  witness:  ['Witnesses', 'Law', 'Pedestrians and cameras. Nobody saw it, nothing happened.'],
+  disguise: ['Disguise', 'Law', 'Another car or jacket, unseen: half the heat. Both: none.'],
+  career:   ['Police career', 'Law', 'Five ranks, traffic stops, three complaints until suspension.'],
+  money:    ['Money', 'Means', 'Pays for cars, weapons, houses, crew, repairs, fines.'],
+  health:   ['Health', 'Means', 'Zero is the hospital, a bill and a failed job.'],
+  arms:     ['Weapons, ammo', 'Means', 'Ten weapons. The large ones are heard across town.'],
+  cells:    ['Scanner cells', 'Means', 'Four charges, nine seconds for each to come back.'],
+  crew:     ['Crew', 'Means', 'Two hired people who shoot along.'],
+  speed:    ['Speed', 'Motion', 'The faster, the less the steering has to say.'],
+  car:      ['Vehicle state', 'Motion', 'Dents, flat tyres, smoke, fire.'],
+  fuel:     ['Fuel (optional)', 'Motion', 'About nine kilometres per tank.'],
+  climb:    ['On foot, climbing', 'Motion', 'Walls up to 21 metres, roofs, tunnels, water.'],
+  drinks:   ['Drinks', 'Motion', 'Two minutes per glass in which the street moves.'],
+  robbery:  ['Robberies, heists', 'Income', 'Shops, jewellers, banks, armoured vans.'],
+  honest:   ['Honest work', 'Income', 'Taxi, ambulance, fire engine, window cleaning.'],
+  goods:    ['Goods, stolen cars', 'Income', 'Buy cheap, sell elsewhere. A buyer wants three cars, unscratched.'],
+  firms:    ['Businesses', 'Income', 'Bought once, a tenth of the price back every day.'],
+  time:     ['Time limits', 'Story', 'Races, chases, deliveries, the bonus on the invoice.'],
+  missions: ['Missions', 'Story', 'Seventy of them. A failed one starts again at the last checkpoint.'],
+  standing: ['Standing', 'Story', 'What five factions think of you, from -10 to +10.'],
+  turf:     ['Turf, gang war', 'Story', 'Who holds a district greets you there or shoots.'],
+  skills:   ['Skills', 'Story', 'Planned. A page in the scanner is kept free for them.', true],
+};
+// [one, other, 't' tension or 'f' feeds (the first feeds the second), strength 1 to 3, why]
+const LINKS = [
+  ['heat','robbery','t',3,'The till pays by the second, and the alarm runs meanwhile. Every second more is a car more.'],
+  ['heat','missions','t',3,'An arrest fails the job. Some steps wait until the police are gone.'],
+  ['heat','money','t',2,'Busted: a tenth of the money is gone, at least $100.'],
+  ['heat','goods','t',2,'An arrest takes the goods with it. One hot sale in fourteen is watched.'],
+  ['heat','health','t',3,'From three stars on they shoot. At five there is a rifle in the helicopter.'],
+  ['heat','car','t',2,'Spike strips and roadblocks from level four. Flat tyres stay flat until a garage has seen them.'],
+  ['heat','career','t',2,'An officer with stars and complaints is a suspect with a uniform.'],
+  ['witness','robbery','t',2,'A robbery without an audience is only a withdrawal. Shops are rarely empty.'],
+  ['witness','arms','t',2,'A shot is only a crime if somebody sees it. Explosives everybody hears.'],
+  ['witness','heat','f',3,'They call, it rises. Stop the call and it never happened.'],
+  ['disguise','heat','t',3,'The way out: new car, new jacket, unseen. Works against a chase, not during one.'],
+  ['disguise','car','t',1,'The car they know is the good one. Leaving it is the point.'],
+  ['disguise','money','t',1,'Jackets, paint and car washes are not free.'],
+  ['arms','heat','f',3,'Every seen shot counts. A rocket counts for the whole city.'],
+  ['arms','money','t',2,'Ammunition is bought. Shooting a job done eats what it pays.'],
+  ['arms','missions','f',2,'Most fights are shorter with them.'],
+  ['arms','standing','t',2,'People you shoot belong to somebody.'],
+  ['health','time','t',2,'The invoice rewards fast and unhurt. Usually it is one of the two.'],
+  ['health','money','t',2,'The hospital takes $150 and a twentieth of the rest.'],
+  ['crew','money','t',2,'Wages, and twelve per cent each of what a bank gives.'],
+  ['crew','robbery','f',2,'More hands, more guns, a chance to come out again.'],
+  ['crew','health','f',1,'Somebody else is shot at.'],
+  ['speed','car','t',3,'What you win in seconds you pay in bumpers. Smoke, fire, walk.'],
+  ['speed','time','f',3,'The obvious answer to every clock.'],
+  ['speed','witness','t',1,'Real speed cameras with real limits.'],
+  ['speed','honest','t',2,'Passengers want to arrive, and arrive alive. Patients too.'],
+  ['speed','fuel','t',1,'The detour at full throttle ends at a filling station.'],
+  ['drinks','speed','t',2,'The glass steers along.'],
+  ['drinks','money','t',1,'The bill stays when the effect goes.'],
+  ['car','goods','t',3,'The buyer deducts scratches. The way there is a chase.'],
+  ['car','money','t',2,'Repairs, or walking.'],
+  ['car','missions','t',2,'A wreck ends most transports.'],
+  ['fuel','money','t',1,'Sixty dollars for a full tank.'],
+  ['fuel','time','t',2,'No clock waits for the pump.'],
+  ['climb','heat','t',2,'Roofs, tunnels and sheds: they lose sight of you. Slowly.'],
+  ['climb','speed','t',2,'Off the road nobody follows, and nothing carries you either.'],
+  ['climb','goods','t',2,'On foot one carries 8 pieces, in a van 110.'],
+  ['cells','heat','t',2,'Red lights, dead patrol cars, a deleted street. Four charges, then it is only you.'],
+  ['cells','robbery','f',2,'Cameras tell you who is inside. Without a shot, if you like.'],
+  ['cells','missions','f',2,'Several steps only open through the net.'],
+  ['cells','money','f',1,'Pedestrians within reach have wallets on the net.'],
+  ['missions','cells','f',2,'Every ability comes from a mission.'],
+  ['missions','money','f',2,'The larger sums.'],
+  ['missions','standing','f',3,'Every client has friends and enemies.'],
+  ['standing','missions','t',3,'Whoever is not liked is not called. Some call only if you are hated.'],
+  ['standing','turf','f',3,'From -3 down their people shoot at sight.'],
+  ['standing','firms','t',2,'Whoever has a grudge redecorates your bar.'],
+  ['turf','health','t',2,'The short way leads through a district that remembers you.'],
+  ['turf','money','f',2,'A district you hold pays rent every day.'],
+  ['turf','missions','t',1,'A war at home does not wait for the end of the job.'],
+  ['firms','money','f',2,'A tenth of the price each day.'],
+  ['firms','time','t',2,'Three days in ten somebody attacks one. You are always elsewhere.'],
+  ['robbery','money','f',3,'The quickest money in town.'],
+  ['robbery','heat','f',3,'The quickest stars in town.'],
+  ['goods','money','f',2,'Margins, and a bonus for three clean cars.'],
+  ['honest','money','f',1,'It pays worse than crime.'],
+  ['honest','robbery','t',2,'The real choice of the economy: slow and quiet, or quick and loud.'],
+  ['honest','standing','f',1,'Odd jobs from the booth make people like you again.'],
+  ['honest','time','t',1,'Shifts run against a clock; each job done buys 15 seconds.'],
+  ['career','robbery','t',2,'One cannot do both for long. Not with a badge.'],
+  ['career','money','f',1,'Paid by the case, a quarter more with every rank.'],
+  ['career','heat','t',1,'From the third rank on a single star is forgiven.'],
+  ['money','arms','f',2,'Shops sell what the street does not drop.'],
+  ['money','firms','f',2,'Everything one owns was bought once.'],
+  ['skills','missions','f',2,'Proposal: points come from the story, not from repetition.'],
+  ['skills','standing','t',2,'Proposal: whoever teaches you wants to be asked first. Two teachers, one place.'],
+  ['skills','cells','f',2,'Proposal: more cells or more reach, not both.'],
+  ['skills','honest','t',1,'Proposal: a known face gets better fares, and is recognised by the police.'],
+];
+// ---------------------------------------------------------------- the page
+const $ = id => document.getElementById(id), NS = 'http://www.w3.org/2000/svg';
+const el = (n, a = {}, t) => { const e = document.createElementNS(NS, n); for (const k in a) e.setAttribute(k, a[k]); if (t !== undefined) e.textContent = t; return e; };
+const h = (n, t, c) => { const e = document.createElement(n); if (t !== undefined) e.textContent = t; if (c) e.className = c; return e; };
+const name = id => NODES[id][0], KIND = { t: 'Tension', f: 'Feeds' }, dots = n => '●'.repeat(n) + '○'.repeat(3 - n);
+const GROUPS = [...new Set(Object.values(NODES).map(n => n[1]))];
+for (const g of GROUPS) $('group').append(new Option(g, g));
+for (const l of LINKS) for (const id of l.slice(0, 2)) if (!NODES[id]) throw Error('No such mechanic: ' + id);
+let chosen = '', over = '';
+const nodes = () => Object.keys(NODES).filter(id => !NODES[id][3] || $('plan').checked);
+const links = () => { const l = nodes(), g = $('group').value; return LINKS.filter(q => l.includes(q[0]) && l.includes(q[1]) && $(q[2] === 't' ? 'showT' : 'showF').checked && q[3] >= +$('min').value && (!g || NODES[q[0]][1] === g || NODES[q[1]][1] === g)); };
+const pull = id => LINKS.filter(q => q[2] === 't' && (q[0] === id || q[1] === id) && nodes().includes(q[0]) && nodes().includes(q[1])).reduce((n, q) => n + q[3], 0);
+const verb = q => q[2] === 't' ? `${name(q[0])} against ${name(q[1])}` : `${name(q[0])} feeds ${name(q[1])}`;
+function tip(e, head, text) { const t = $('tip'); t.replaceChildren(h('b', head), h('div', text)); t.style.display = 'block'; t.style.left = Math.max(8, Math.min(innerWidth - t.offsetWidth - 8, e.clientX + 14)) + 'px'; t.style.top = Math.min(innerHeight - t.offsetHeight - 8, e.clientY + 14) + 'px'; }
+const untip = () => $('tip').style.display = 'none';
+function draw() {
+  const svg = $('g'), W = svg.clientWidth || 800; svg.classList.toggle('small', W < 560); const ids = nodes(), list = links();
+  const H = Math.max(560, Math.min(740, W * 0.86)), side = W < 560 ? 124 : 150, rx = W / 2 - side, ry = H / 2 - 34, cx = W / 2, cy = H / 2;
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.setAttribute('height', H); svg.replaceChildren();
+  // Around an ellipse, group by group, a gap between them.
+  const at = {}, step = ids.length + GROUPS.length * 0.6; let i = 0, last = '';
+  // Even steps down the page rather than along the curve, so that the names have room.
+  const place = u => { const s = u * 4 % 4, y = s < 2 ? s - 1 : 3 - s, a = Math.asin(y) * 0.45 + y * Math.PI / 2 * 0.55; return [(s < 2 ? 1 : -1) * Math.cos(a) * rx, Math.sin(a) * ry]; };
+  for (const id of ids) { if (last && last !== NODES[id][1]) i += 0.6; last = NODES[id][1]; const [x, y] = place((i + 0.8) / step % 1); at[id] = [cx + x, cy + y]; i++; }
+  const near = new Set([chosen]); for (const q of list) if (q[0] === chosen) near.add(q[1]); else if (q[1] === chosen) near.add(q[0]);
+  const pairs = {};
+  list.forEach((q, n) => {
+    const [a, b] = [at[q[0]], at[q[1]]], key = [q[0], q[1]].sort().join(), twin = pairs[key] = (pairs[key] ?? -1) + 1;
+    const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2, bend = 0.45 - twin * 0.2, c = [mx + (cx - mx) * bend, my + (cy - my) * bend];
+    const d = `M${a}Q${c} ${b}`, on = !chosen || q[0] === chosen || q[1] === chosen;
+    const e = el('path', { d, class: 'edge ' + q[2], 'stroke-width': [1.2, 2.2, 3.8][q[3] - 1], opacity: on ? chosen ? 0.95 : [0.3, 0.45, 0.7][q[3] - 1] : 0.05 });
+    svg.append(e);
+    if (!on) return;
+    const hit = el('path', { d, class: 'hit' });
+    hit.onpointermove = ev => { e.setAttribute('opacity', 1); tip(ev, `${verb(q)} (${q[3]} of 3)`, q[4]); };
+    hit.onpointerleave = () => { e.setAttribute('opacity', chosen ? 0.95 : [0.3, 0.45, 0.7][q[3] - 1]); untip(); };
+    svg.append(hit);
+  });
+  for (const id of ids) {
+    const [x, y] = at[id], right = x >= cx, n = pull(id), r = 5 + Math.sqrt(n) * 1.9;
+    const g = el('g', { class: `node${id === chosen ? ' on' : ''}${chosen && !near.has(id) ? ' off' : ''}${NODES[id][3] ? ' plan' : ''}`, tabindex: 0, role: 'button', 'aria-pressed': id === chosen, 'aria-label': `${name(id)}, tension ${n}` });
+    g.append(el('circle', { cx: x, cy: y, r: Math.max(16, r), fill: 'transparent' }), el('rect', { x: right ? x : x - r - 10 - name(id).length * 7, y: y - 13, width: r + 10 + name(id).length * 7, height: 26, fill: 'transparent' }), el('circle', { class: 'dot', cx: x, cy: y, r }), el('text', { x: x + (right ? r + 6 : -r - 6), y: y + 4.5, 'text-anchor': right ? 'start' : 'end' }, name(id)));
+    const pick = () => { chosen = chosen === id ? '' : id; untip(); all(); };
+    g.onclick = pick; g.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(); document.querySelector(`[aria-label^="${name(id)},"]`)?.focus(); } };
+    g.onpointermove = e => tip(e, name(id), NODES[id][2]); g.onpointerleave = untip;
+    svg.append(g);
+  }
+}
+function side() {
+  const s = $('side'); s.replaceChildren();
+  const item = (q, head) => { const li = h('li'), k = h('div', undefined, 'bar'); k.style.margin = 0; k.append(h('span', undefined, 'key ' + (q[2] === 'f' ? 'f' : '')), h('b', head), h('span', dots(q[3]), 'dots')); li.append(k, h('div', q[4], 'soft')); return li; };
+  const ul = h('ul');
+  if (chosen) {
+    const l = links().filter(q => q[0] === chosen || q[1] === chosen).sort((a, b) => (a[2] < b[2] ? 1 : a[2] > b[2] ? -1 : b[3] - a[3]));
+    s.append(h('h2', name(chosen)), h('p', NODES[chosen][2], 'soft'));
+    for (const q of l) ul.append(item(q, q[2] === 't' ? 'against ' + name(q[0] === chosen ? q[1] : q[0]) : q[0] === chosen ? 'feeds ' + name(q[1]) : 'fed by ' + name(q[0])));
+    if (!l.length) ul.append(h('li', 'Nothing with these filters.', 'soft'));
+  } else {
+    s.append(h('h2', 'The strongest tensions'), h('p', 'Choose a mechanic in the graph to see only its own.', 'soft'));
+    for (const q of links().filter(q => q[2] === 't' && q[3] === 3)) ul.append(item(q, verb(q)));
+  }
+  s.append(ul);
+}
+function loose() {
+  const ul = $('loose'), ids = nodes(), out = []; ul.replaceChildren();
+  const all = LINKS.filter(q => ids.includes(q[0]) && ids.includes(q[1]));
+  for (const id of ids) {
+    const mine = all.filter(q => q[0] === id || q[1] === id), t = mine.filter(q => q[2] === 't');
+    if (!t.length) out.push([0, id, 'nothing pulls against it. It is free, so it is no decision.']);
+    else if (!t.some(q => q[3] > 1)) out.push([1, id, 'only weak tensions. One can forget that it is there.']);
+    if (mine.length <= 3) out.push([2, id, `only ${mine.length} links. It could leave and hardly anybody would write a letter.`]);
+    if (!mine.some(q => q[2] === 'f')) out.push([3, id, 'feeds nothing and is fed by nothing: only a cost.']);
+  }
+  const top = ids.map(id => [pull(id), id]).sort((a, b) => b[0] - a[0]);
+  out.push([4, top[0][1], `carries the most tension (${top[0][0]}), then ${name(top[1][1])} (${top[1][0]}). Changes there are felt everywhere.`]);
+  for (const [, id, t] of out.sort((a, b) => a[0] - b[0])) { const li = h('li'); li.append(h('b', name(id) + ': '), t); ul.append(li); }
+}
+function rows() { $('rows').replaceChildren(...links().map(q => { const tr = h('tr'); for (const t of [name(q[0]), name(q[1]), KIND[q[2]], dots(q[3]), q[4]]) tr.append(h('td', t)); return tr; })); }
+function all() { if (chosen && !nodes().includes(chosen)) chosen = ''; draw(); side(); loose(); rows(); }
+for (const id of ['showT', 'showF', 'min', 'group', 'plan']) $(id).onchange = all;
+$('clear').onclick = () => { chosen = ''; all(); };
+addEventListener('resize', draw); all();
+</script>
+</body>
+</html>

@@ -343,7 +343,7 @@ func _impatient(p: PlayerBody, dt: float) -> void:
 func _ambience(dt: float, p: PlayerBody) -> void:
 	var w := Game.world.weather
 	var night := Game.world.night
-	var doy := Game.world.doy
+	var doy := Game.world.season_day()
 	var inside := 0.6 if p.mode == PlayerBody.CAR else 1.0
 	if Game.indoors.on(): inside = 0.8
 	elif Game.below.on() or Game.tunnels.on:

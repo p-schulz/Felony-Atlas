@@ -4,15 +4,15 @@ class_name Keys
 ## the number of a mouse button) and "pad" (button in Gamepad -> the button that stands in for it).
 
 const LIST: Array[Array] = [["up", "FORWARD"], ["down", "BACK, BRAKE"], ["left", "LEFT"], ["right", "RIGHT"], ["use", "ENTER, LEAVE, ANSWER"], ["fire", "FIRE"], ["run", "RUN, FLY DOWN"], ["brake", "JUMP, HANDBRAKE, FLY UP"],
-	["weapon_next", "NEXT WEAPON"], ["skip", "SKIP DIALOG"], ["duty", "TAXI, AMBULANCE ... : WORK"], ["horn", "HORN, TOW ROPE"], ["radio", "RADIO STATION"], ["scan", "SURVEY VIEW"], ["map", "CITY MAP"], ["photo", "PHOTO AND REPLAY"], ["zoom_in", "ZOOM IN"], ["zoom_out", "ZOOM OUT"],
+	["weapon_next", "NEXT WEAPON"], ["skip", "SKIP DIALOG"], ["duty", "TAXI, AMBULANCE ... : WORK"], ["horn", "HORN, TOW ROPE"], ["radio", "RADIO STATION"], ["scan", "SURVEY VIEW"], ["map", "CITY MAP"], ["app", "SCANNER"], ["photo", "PHOTO AND REPLAY"], ["zoom_in", "ZOOM IN"], ["zoom_out", "ZOOM OUT"],
 	["tilt", "TILT THE CAMERA"], ["follow", "CAMERA TURNS WITH YOU"], ["tip_up", "CAMERA FLATTER"], ["tip_down", "CAMERA STEEPER"], ["turret_left", "TANK TURRET LEFT"], ["turret_right", "TANK TURRET RIGHT"], ["controls", "MOUSE AIM OR TURN"], ["sound", "SOUND"],
 	["next_time", "TIME OF DAY"], ["hour_back", "AN HOUR BACK"], ["hour_forward", "AN HOUR ON"], ["weather", "WEATHER"], ["pause", "STOP THE TRAFFIC"], ["classic", "CLASSIC MODE"], ["radius", "TRAFFIC RANGE"], ["perf", "PROFILER"], ["profile", "RECORD A PROFILE"], ["chat", "WRITE TO THE OTHERS"], ["shadows", "SHADOWS"], ["glow", "GLOW"], ["retro", "PIXELS"], ["blood", "BLOOD"], ["trees", "TREES"], ["semantic", "SEMANTIC VIEW"]]
-const MORE := { "scan": KEY_C, "photo": KEY_F2, "tip_up": KEY_PAGEUP, "tip_down": KEY_PAGEDOWN, "perf": KEY_F3, "profile": KEY_F4, "chat": KEY_ENTER }      # not in project.godot
+const MORE := { "scan": KEY_C, "app": KEY_BACKSPACE, "photo": KEY_F2, "tip_up": KEY_PAGEUP, "tip_down": KEY_PAGEDOWN, "perf": KEY_F3, "profile": KEY_F4, "chat": KEY_ENTER }      # not in project.godot
 ## The other way round: buttons as Gamepad knows them, and what they do there.
 const PAD: Array[Array] = [[JOY_BUTTON_Y, "ENTER, LEAVE, ANSWER"], [JOY_BUTTON_A, "JUMP, CLIMB, HANDBRAKE"], [JOY_BUTTON_X, "FIRE"], [JOY_BUTTON_B, "BRAKE, SKIP DIALOG"], [JOY_BUTTON_LEFT_SHOULDER, "WEAPON BEFORE, TURRET"], [JOY_BUTTON_RIGHT_SHOULDER, "NEXT WEAPON, TURRET, WORK"],
-	[JOY_BUTTON_LEFT_STICK, "RUN, RADIO"], [JOY_BUTTON_RIGHT_STICK, "HORN, SURVEY VIEW"], [JOY_BUTTON_DPAD_UP, "ZOOM IN"], [JOY_BUTTON_DPAD_DOWN, "ZOOM OUT"], [JOY_BUTTON_DPAD_LEFT, "CITY MAP"], [JOY_BUTTON_DPAD_RIGHT, "CAMERA"]]
+	[JOY_BUTTON_LEFT_STICK, "RUN, RADIO"], [JOY_BUTTON_RIGHT_STICK, "HORN, SURVEY VIEW"], [JOY_BUTTON_DPAD_UP, "ZOOM IN"], [JOY_BUTTON_DPAD_DOWN, "ZOOM OUT"], [JOY_BUTTON_DPAD_LEFT, "CITY MAP"], [JOY_BUTTON_DPAD_RIGHT, "CAMERA"], [JOY_BUTTON_BACK, "SCANNER"]]
 const PAD_NAMES := { JOY_BUTTON_A: "A", JOY_BUTTON_B: "B", JOY_BUTTON_X: "X", JOY_BUTTON_Y: "Y", JOY_BUTTON_LEFT_SHOULDER: "LB", JOY_BUTTON_RIGHT_SHOULDER: "RB", JOY_BUTTON_LEFT_STICK: "L3", JOY_BUTTON_RIGHT_STICK: "R3",
-	JOY_BUTTON_DPAD_UP: "D-pad up", JOY_BUTTON_DPAD_DOWN: "D-pad down", JOY_BUTTON_DPAD_LEFT: "D-pad left", JOY_BUTTON_DPAD_RIGHT: "D-pad right" }
+	JOY_BUTTON_DPAD_UP: "D-pad up", JOY_BUTTON_DPAD_DOWN: "D-pad down", JOY_BUTTON_DPAD_LEFT: "D-pad left", JOY_BUTTON_DPAD_RIGHT: "D-pad right", JOY_BUTTON_BACK: "Select" }
 const MOUSE := { MOUSE_BUTTON_RIGHT: "Right mouse button", MOUSE_BUTTON_MIDDLE: "Middle mouse button", MOUSE_BUTTON_XBUTTON1: "Mouse button 4", MOUSE_BUTTON_XBUTTON2: "Mouse button 5" }
 
 static var _born := {}             # action -> its events before anyone changed them
@@ -24,6 +24,7 @@ static func apply() -> void:
 			if InputMap.has_action(a): continue
 			InputMap.add_action(a); InputMap.action_add_event(a, _event(MORE[a]))
 		InputMap.action_add_event("weapon_next", _event(-MOUSE_BUTTON_MIDDLE))
+		InputMap.action_add_event("app", _event(KEY_F1))
 		for q in LIST: _born[q[0]] = InputMap.action_get_events(q[0])
 	var own: Dictionary = Settings.get_value("keys")
 	for q in LIST:
