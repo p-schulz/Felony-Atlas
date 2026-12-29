@@ -1178,3 +1178,10 @@ It should end with `0 failed`. Then open the editor, press F5 and go through the
 `scripts/game/ruts.gd`, `shaders/rut.gdshader`: strips like those of the rubber (`Skids`), but for wheels that merely roll. Dry grass is pressed flat for 5 minutes; rain, slipping wheels and weight
 turn it into mud with the pattern of the tyre, for up to 8. What the wheels have picked up comes off on the road within 13 to 22 m. All cars within 60 m, bicycles and the tank; one draw call of at most
 5000 strips (1600 on phones), the oldest goes first. Not in snow, there it is `SnowTracks`. Needs no new library and no new map. Test `again`.
+
+## The first start, with pictures
+
+After language, brightness and text come two more pages: **camera** (from above, tilted, turning) and **controls** (mouse, turn). Each choice is a card with a picture of the game, a name and a sentence.
+The camera's three pictures show the same car at the same moment; the menu draws its heading and north on top. The controls' two cards share one picture, with the player's own keys drawn on it.
+Phones get the camera only, as there is nothing to choose for the fingers; with a controller the page says that it is for keyboard and mouse. Nobody who answered before is asked again:
+Options > Game > Compare in pictures shows the same pages. Row kind `cards` in `StartMenu`; pictures in `assets/guide`, made by `tests/shot.tscn` with `guide=` (the call stands above `_guide`). Test `first`.

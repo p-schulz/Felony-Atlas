@@ -3633,7 +3633,10 @@ func t_acoustics() -> void:
 func t_first() -> void:
 	var m: StartMenu = main.menu
 	m.ask_first()
-	ok(m._page == "first" and m._rows.any(func(q: Dictionary) -> bool: return q.has("gauge")) and m._rows[-1].label in ["READY", tr("READY")], "questions at the first start")
+	ok(m._page == "first" and m._rows.any(func(q: Dictionary) -> bool: return q.has("gauge")) and m._rows[-1].label in ["NEXT", tr("NEXT")], "questions at the first start")
+	m._go("cams"); m._shift(1); ok(Settings.get_value("camera") == "tilt" and m._rows[0].at == 1, "a camera by its picture"); m._shift(-1)
+	m._go("ctl"); m._shift(1); ok(Settings.get_value("controls") == "turn", "and the controls"); m._shift(1)
+	ok(m._rows[-1].label in ["READY", tr("READY")], "then it is done"); m._go_back(); m._go_back()
 	Settings.values.setup = false; m._go_back()
 	ok(Settings.get_value("setup") and m._page == "main", "leaving them is an answer too")
 ## Contracts: someone in the street, goods, a counter behind a door.
