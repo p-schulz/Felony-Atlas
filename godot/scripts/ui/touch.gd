@@ -7,8 +7,10 @@ signal action(name: String)        # use, jump, map, tilt, zoom_in, zoom_out, me
 
 const TRAVEL := 56.0
 const DEAD := 0.2
-const INK := Color("f4f1ea")
-const ACCENT := Color("f2a33a")
+static var INK: Color:
+	get: return Color("f4f1ea") if Look.id != "sheet" else Look.BONE
+static var ACCENT: Color:
+	get: return Color("f2a33a") if Look.id == "street" else Look.AMBER
 
 class Knob:
 	var name: String
@@ -176,7 +178,7 @@ func _draw() -> void:
 	for k: Knob in _knobs.values():
 		if not k.visible: continue
 		var hot: bool = k.finger >= 0 or (k.name == "tilt" and tilt_on)
-		var fill := ACCENT if hot else Color(0.063, 0.071, 0.082, 0.55)
+		var fill := ACCENT if hot else Color(0.063, 0.071, 0.082, 0.55) if Look.id == "street" else Color(Look.SOOT, 0.6 if Look.id != "sheet" else 0.8)
 		var edge := ACCENT if hot or (k.name == "use" and _ready_hint) else k.border
 		var c := k.rect.get_center()
 		if k.round_shape:
@@ -187,8 +189,8 @@ func _draw() -> void:
 			b.bg_color = fill; b.border_color = edge; b.set_border_width_all(2); b.set_corner_radius_all(8)
 			draw_style_box(b, k.rect)
 		var fs := 18 if k.text.length() == 1 else 14
-		var t := font.get_string_size(tr(k.text).to_upper(), HORIZONTAL_ALIGNMENT_CENTER, -1, fs)
-		draw_string(font, c + Vector2(-t.x / 2, fs * 0.36), tr(k.text).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color("1b1305") if hot else INK)
+		var t := font.get_string_size(Look.loud(tr(k.text)), HORIZONTAL_ALIGNMENT_CENTER, -1, fs)
+		draw_string(font, c + Vector2(-t.x / 2, fs * 0.36), Look.loud(tr(k.text)), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color("1b1305") if hot else INK)
 	if _finger >= 0:
 		draw_circle(_base, 56, Color(0.063, 0.071, 0.082, 0.3))
 		draw_arc(_base, 55, 0, TAU, 48, Color(1, 1, 1, 0.35), 2.0, true)

@@ -8,9 +8,6 @@ signal closed
 ## Something that has a screen of its own: "map" (at: where to look, or INF), "news", "survey".
 signal go(what: String, at: Vector2)
 
-const BODY := Color("262421")
-const GLASS := Color("100f0f")
-const CARD := Color("1f1d1b")
 const APPS: Array[Array] = [["map", "CITY MAP"], ["missions", "MISSIONS"], ["messages", "MESSAGES"], ["contacts", "CONTACTS"], ["news", "NEWSPAPER"], ["survey", "SURVEY VIEW"], ["quick", "QUICK SETTINGS"], ["cheats", "CHEATS"], ["skills", "SKILLS"]]
 const MADE := "MercatorOS"            # what runs on it, by Datum. Gerardus Mercator was the first to call a book of maps an atlas, in 1595
 const TITLES := { "home": MADE, "missions": "MISSIONS", "brief": "BRIEFING", "messages": "MESSAGES", "thread": "MESSAGES", "contacts": "CONTACTS", "contact": "CONTACT", "quick": "QUICK SETTINGS", "cheats": "CHEATS", "skills": "SKILLS" }
@@ -41,6 +38,7 @@ var _finger := -1
 var _down := Vector2.INF
 var _moved := 0.0
 var _sheet := Control.new()
+var _over := Control.new()         # what lies on the map
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
@@ -49,6 +47,8 @@ func _ready() -> void:
 	_sheet.clip_contents = true; _sheet.mouse_filter = MOUSE_FILTER_IGNORE
 	_sheet.draw.connect(_draw_page)
 	add_child(_sheet)
+	_map.mouse_filter = MOUSE_FILTER_IGNORE; _map.visible = false; _map.frame = false; _sheet.add_child(_map)
+	_over.mouse_filter = MOUSE_FILTER_IGNORE; _over.draw.connect(_draw_over); _sheet.add_child(_over)
 	resized.connect(func() -> void: if visible: _lay())
 	visible = false; set_process(false); set_process_input(false)
 func open(page := "home", arg := "") -> void:
@@ -84,7 +84,7 @@ func _tell(t: String) -> void: _said = t; _said_for = 2.6
 
 # ---------- the pages ----------
 func _head(t: String) -> void: _items.append({ "k": "head", "t": t })
-func _text(t: String, c := Grit.DUST, px := 14) -> void: _items.append({ "k": "text", "t": t, "c": c, "px": px })
+func _text(t: String, c := Look.DUST, px := 14) -> void: _items.append({ "k": "text", "t": t, "c": c, "px": px })
 func _row(t: String, sub: String, act: Callable, o := {}) -> void:
 	var q := { "k": "row", "t": t, "sub": sub, "act": act }
 	q.merge(o); _items.append(q)
@@ -116,9 +116,24 @@ static func _who(id: String) -> Dictionary: return Story.data.characters.get(id,
 func _home() -> void:
 	for q: Array in APPS:
 		var n := Game.inbox.unread() if q[0] == "messages" else (Game.story.available().size() if Game.classic.on and Game.jobs.state != "active" else 0) if q[0] == "missions" else 1 if q[0] == "news" and Game.news.fresh else 0
-		_items.append({ "k": "app", "id": q[0], "t": tr(q[1]), "n": n, "cols": 3, "act": _start.bind(q[0]), "dim": q[0] == "news" and Game.news.paper.is_empty() or q[0] == "survey" and not Game.scanner.has("view") })
+		_items.append({ "k": "app", "id": q[0], "t": tr(q[1]), "sub": _brief_of(q[0]), "n": n, "cols": 3, "act": _start.bind(q[0]), "dim": q[0] == "news" and Game.news.paper.is_empty() or q[0] == "survey" and not Game.scanner.has("view") })
 	_now()
 	_text(Game.money_text(Game.money) + "  ·  " + tr("Task of the day: %s") % _daily())
+## What is behind an app, in a few words.
+func _brief_of(id: String) -> String:
+	match id:
+		"map": return str(Game.world.package.manifest.title)
+		"missions":
+			if Game.jobs.state == "active": return tr(Game.jobs.job.get("title", ""))
+			var n := Game.story.available().size() if Game.classic.on else 0
+			return tr("%d calls waiting") % n if n != 1 else tr("1 call waiting")
+		"messages": return tr("%d new") % Game.inbox.unread()
+		"contacts": return tr("%d people") % met().size()
+		"news": return tr("Comes out at midnight") if Game.news.paper.is_empty() else tr("The latest edition")
+		"survey": return tr("%d cells") % Game.scanner.cells if Game.scanner.has("view") else tr("not yet")
+		"quick": return Daylight.clock_text(Game.world.hour) + ", " + tr(Weather.STATES[Game.world.weather.state].label)
+		"cheats": return tr("%d of %d") % [Game.feats.done.size(), Feats.LIST.size()]
+	return tr("Kept free")
 func _daily() -> String: return Game.daily.text() + (" · %d/%d" % [Game.daily.n, Game.daily.goal()] if not Game.daily.done else " ✓")
 func _start(id: String) -> void:
 	match id:
@@ -132,8 +147,8 @@ func _now() -> void:
 	var j := Game.jobs
 	if j.state == "active":
 		var t := j.target()
-		_row(tr(j.job.get("title", "")), str(t.get("label", "")), _to.bind("brief", "now"), { "who": j.job.get("who", ""), "right": _left(), "edge": Grit.AMBER })
-	elif j.state == "ringing": _row(tr("Somebody is calling"), tr("The phone booth, %d m from here") % roundi(j.booth_at.distance_to(Vector2(Game.player.x, Game.player.y))), _booth, { "who": "phone", "edge": Grit.AMBER })
+		_row(tr(j.job.get("title", "")), str(t.get("label", "")), _to.bind("brief", "now"), { "who": j.job.get("who", ""), "right": _left(), "edge": Look.AMBER })
+	elif j.state == "ringing": _row(tr("Somebody is calling"), tr("The phone booth, %d m from here") % roundi(j.booth_at.distance_to(Vector2(Game.player.x, Game.player.y))), _booth, { "who": "phone", "edge": Look.AMBER })
 func _left() -> String:
 	var t := Game.jobs.time_left()
 	return "" if t == INF else "%d:%02d" % [int(t) / 60, int(t) % 60]
@@ -164,7 +179,7 @@ func _brief() -> void:
 	var m: Dictionary = j.job.get("mission", {}) if _arg == "now" else _mission(_arg)
 	var who: String = m.get("giver", j.job.get("who", ""))
 	_items.append({ "k": "card", "who": who, "t": tr(m.get("title", j.job.get("title", ""))), "sub": tr(Story.character(who)[0]) + (" · " + tr("Act %d: %s") % [m.act, tr(Story.data.acts[int(m.act) - 1])] if m.has("act") else "") })
-	if m.has("brief"): _text(tr(m.brief), Grit.BONE, 16)
+	if m.has("brief"): _text(tr(m.brief), Look.BONE, 16)
 	if _arg == "now":
 		var steps: Array = j.job.get("steps", [])
 		if steps: _head(tr("SO FAR"))
@@ -174,11 +189,11 @@ func _brief() -> void:
 			if l: _items.append({ "k": "step", "t": s._fill(l, q) if q.has("x") or "{at}" not in l else tr(l), "tick": true })
 		var t := j.target()
 		if t.get("label", ""): _items.append({ "k": "step", "t": t.label, "tick": false })
-		if j.time_left() < INF: _text(tr("Time left: %s") % _left(), Grit.AMBER)
+		if j.time_left() < INF: _text(tr("Time left: %s") % _left(), Look.AMBER)
 		if t.has("x") and not t.has("hidden"): _button(tr("SHOW ON THE MAP"), _elsewhere.bind("map", Vector2(t.x, t.y)))
-	elif s.done.has(m.id): _text(tr("Done. Nobody asked for a receipt."), Grit.GREEN)
+	elif s.done.has(m.id): _text(tr("Done. Nobody asked for a receipt."), Look.GREEN)
 	else:
-		_text(tr("Pay: %s") % Game.money_text(int(m.reward)) + ("  ·  " + tr("Optional") if m.get("optional", false) else ""), Grit.GREEN)
+		_text(tr("Pay: %s") % Game.money_text(int(m.reward)) + ("  ·  " + tr("Optional") if m.get("optional", false) else ""), Look.GREEN)
 		var lack := s.lacks(m)
 		for f in lack:
 			_bar(tr(Story.data.factions[f].name), s.rep[f], Color(Story.data.factions[f].color).lightened(0.25))
@@ -200,7 +215,7 @@ func _thread() -> void:
 	var last := ""
 	for l: Array in t.get("lines", []):
 		var at := _clock(l[2], l[3])
-		if at != last: _items.append({ "k": "text", "t": at, "c": Grit.ASH, "px": 12, "mid": true }); last = at
+		if at != last: _items.append({ "k": "text", "t": at, "c": Look.ASH, "px": 12, "mid": true }); last = at
 		_items.append({ "k": "say", "t": l[1], "mine": l[0] })
 	Game.inbox.read(_arg)
 ## Whoever has called or been heard. Rosa was there before.
@@ -227,7 +242,7 @@ func _contact() -> void:
 func _quick() -> void:
 	var w := Game.world
 	var guest: bool = Game.session != null and not Game.session.host
-	if guest: _text(tr("The host decides that."), Grit.AMBER)
+	if guest: _text(tr("The host decides that."), Look.AMBER)
 	_head(tr("TIME OF DAY") + "  " + Daylight.clock_text(w.hour))
 	var near := ""
 	for n: String in Daylight.PRESETS: if absf(fposmod(w.hour - w.preset_hour(n) + 12.0, 24.0) - 12.0) < 0.3: near = n
@@ -267,11 +282,11 @@ func _cheats() -> void:
 		var n := f.goal(id)
 		_row(tr(Feats.CHEATS[Feats.LIST[id].cheat].name), tr(Feats.LIST[id].how), Callable(), { "dim": true, "right": "%d/%d" % [f.progress.get(id, 0), n] if n > 1 else "" })
 func _cheat(c: String) -> void:
-	if Game.feats.use(c): _tell(tr("DONE")); Game.sound.ui("good", -6.0)
-	else: _tell(tr("NOT HERE"))
+	if Game.feats.use(c): _tell(Look.word(tr("DONE"))); Game.sound.ui("good", -6.0)
+	else: _tell(Look.word(tr("NOT HERE")))
 	_build()
 func _skills() -> void:
-	_text(tr("This page is kept free. Until it does something, here is what the scanner has learned."), Grit.BONE, 15)
+	_text(tr("This page is kept free. Until it does something, here is what the scanner has learned."), Look.BONE, 15)
 	_head(tr("SO FAR"))
 	for a: String in ABLE:
 		var got: bool = Game.scanner.has(a)
@@ -282,18 +297,74 @@ func _skills() -> void:
 	_text(tr("Nothing here costs or gives anything yet."))
 
 # ---------- layout ----------
-func _para(t: String, px: int, wide: float, f: Font = Grit.text(), most := -1) -> TextParagraph:
+## A large window has room for the first page as a whole, map included; each style in its own way.
+func _spread() -> void:
+	var v := _view.size
+	var by := {}
+	for q in _items: if q.k == "app": by[q.id] = q
+	var gap := 10.0
+	var now: Array = _items.filter(func(q: Dictionary) -> bool: return q.k == "row")
+	var last: Dictionary = _items[-1]
+	var put := func(q: Dictionary, r: Rect2) -> void: _height(q, r.size.x); q.r = r
+	match Look.id:
+		"meridian":
+			var d := minf(v.y - 94.0, v.x * 0.4)
+			_map_at = Rect2((v.x - d) / 2.0, 0.0, d, d)
+			by.map.r = _map_at
+			var side := (v.x - d) / 2.0 - 34.0
+			var tall := d / 4.0
+			for i in 4:
+				put.call(by[["missions", "messages", "contacts", "survey"][i]], Rect2(0, i * tall, side, tall - 8.0))
+				put.call(by[["news", "quick", "cheats", "skills"][i]], Rect2(v.x - side, i * tall, side, tall - 8.0))
+			for q: Dictionary in now: put.call(q, Rect2((v.x - 420.0) / 2.0, d + 8.0, 420.0, 60.0))
+			put.call(last, Rect2(0, v.y - 22.0, v.x, 22.0)); last.p.alignment = HORIZONTAL_ALIGNMENT_CENTER
+		"sector":
+			var left := v.x * 0.24
+			_side = Rect2(0, 0, left, v.y)
+			var cell := Vector2((v.x - left - gap * 4.0) / 4.0, (v.y - gap * 2.0) / 3.0)
+			var at := func(x: int, y: int, w := 1, h := 1) -> Rect2: return Rect2(Vector2(left + gap, 0) + Vector2(x, y) * (cell + Vector2(gap, gap)), cell * Vector2(w, h) + Vector2(gap * (w - 1), gap * (h - 1)))
+			by.map.r = at.call(0, 0, 2, 2); _map_at = by.map.r.grow_individual(-1, -1, -1, -32)
+			for q: Array in [["missions", 2, 0], ["messages", 3, 0], ["contacts", 2, 1], ["survey", 3, 1], ["news", 0, 2], ["quick", 1, 2], ["cheats", 2, 2], ["skills", 3, 2]]: put.call(by[q[0]], at.call(q[1], q[2]))
+			for q: Dictionary in now: put.call(q, Rect2(10, 40, left - 20.0, _height(q, left - 20.0)))
+			put.call(last, Rect2(16, 160 if now else 44, left - 32.0, 120))
+		"telemetry":
+			var left := v.x * 0.27
+			var low := 128.0
+			_side = Rect2(0, 0, left, v.y - low - gap)
+			var cell := Vector2((left - 26.0) / 2.0, (_side.size.y - 34.0 - 3.0 * 8.0 - 8.0) / 4.0)
+			for i in 8: put.call(by[["missions", "messages", "contacts", "survey", "news", "quick", "cheats", "skills"][i]], Rect2(Vector2(9.0 + (i % 2) * (cell.x + 8.0), 34.0 + (i / 2) * (cell.y + 8.0)), cell))
+			by.map.r = Rect2(left + gap, 0, v.x - left - gap, v.y - low - gap); _map_at = by.map.r.grow_individual(-1, -27, -1, -1)
+			_low_at = Rect2(0, v.y - low, v.x, low)
+			for q: Dictionary in now: put.call(q, Rect2(left + gap + 10.0, v.y - low + 36.0, v.x - left - gap - 20.0, 62.0))
+			put.call(last, Rect2(12, v.y - low + 36.0, left - 24.0, low - 40.0))
+		_:
+			var left := v.x * 0.34
+			_side = Rect2(0, 0, left, v.y)
+			var tall := minf(56.0, (v.y - 40.0) / 9.0)
+			for i in 9: put.call(by[APPS[i][0]], Rect2(0, i * tall, left, tall))
+			_map_at = Rect2(left, 0, v.x - left, v.y)
+			for q: Dictionary in now: put.call(q, Rect2(left + 24.0, 20.0, minf(360.0, v.x - left - 48.0), 60.0))
+			put.call(last, Rect2(16, v.y - 34.0, left - 30.0, 30.0))
+	_tall = 0.0
+var _wide := false                 # the first page as a whole
+var _map_at := Rect2()
+var _side := Rect2()
+var _low_at := Rect2()
+var _map := Minimap.new()
+func _para(t: String, px: int, wide: float, f: Font = Look.text(), most := -1) -> TextParagraph:
 	var p := TextParagraph.new()
 	p.width = maxf(20.0, wide); p.max_lines_visible = most
 	if most > 0: p.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	p.add_string(t, f, px)
+	p.add_string(t, f, maxi(6, px))
 	return p
 func _lay() -> void:
 	var safe := Hud.safe_margins(self)
 	var room := Rect2(safe.x + 8.0, safe.y + 8.0, size.x - safe.x - safe.z - 16.0, size.y - safe.y - safe.w - 16.0)
 	# Held upright; on a low screen sideways.
 	var low := room.size.y < 520.0 and room.size.x > room.size.y
+	_wide = _page == "home" and Look.id != "street" and room.size.x > 850.0 and room.size.y > 500.0
 	var s := Vector2(minf(room.size.x, 780.0 if low else 470.0), minf(room.size.y, 800.0))
+	if _wide: s = Vector2(minf(room.size.x - 16.0, 1240.0), minf(room.size.y - 16.0, 720.0))
 	_dev = Rect2(room.get_center() - s / 2.0, s)
 	var rim := 12.0
 	var bar := 26.0
@@ -301,10 +372,15 @@ func _lay() -> void:
 	_view = Rect2(_dev.position + Vector2(rim, rim + bar), Vector2(s.x - 2 * rim, s.y - 2 * rim - bar - foot))
 	_low = low
 	if _page != "home" or not low: _view = _view.grow_side(SIDE_TOP, -36.0)
+	if _wide: _view = _view.grow_individual(-12, -12, -12, 0)
+	for q in _items:
+		for n: String in ["t", "sub", "right"]: if q.get(n) is String: q[n] = Look.say(q[n]) if q.k == "head" else Look.word(q[n])
+	_map.visible = _wide
 	_sheet.position = _view.position; _sheet.size = _view.size
 	var y := _dev.end.y - rim - foot
 	var third := (s.x - 2 * rim) / 3.0
 	for i in 3: _knobs[["back", "home", "close"][i]] = Rect2(_dev.position.x + rim + i * third, y, third, foot)
+	if _wide: _spread(); _map.position = _map_at.position; _map.size = _map_at.size; _map.span = 620.0; _over.position = Vector2.ZERO; _over.size = _view.size; _bound(); queue_redraw(); return
 	# The items, below each other; those with "cols" beside each other as long as there is room.
 	var pad := 12.0
 	var w := _view.size.x - 2 * pad
@@ -326,35 +402,35 @@ func _lay() -> void:
 	queue_redraw(); _sheet.queue_redraw()
 func _height(q: Dictionary, w: float) -> float:
 	match q.k:
-		"head": return Settings.letters(18) + 16.0
-		"text": q.p = _para(q.t, Settings.letters(q.px), w); q.p.alignment = HORIZONTAL_ALIGNMENT_CENTER if q.get("mid", false) else HORIZONTAL_ALIGNMENT_LEFT; return q.p.get_size().y + 4.0
+		"head": return Look.letters(18, true) + 16.0
+		"text": q.p = _para(q.t, Look.letters(q.px), w); q.p.alignment = HORIZONTAL_ALIGNMENT_CENTER if q.get("mid", false) else HORIZONTAL_ALIGNMENT_LEFT; return q.p.get_size().y + 4.0
 		"app":
-			var px := Settings.letters(13)
-			for word: String in str(q.t).replace("-", "- ").split(" "): px = mini(px, floori((w - 10.0) / maxf(0.1, Grit.wide(Grit.text(), word, 1.0))))
-			q.p = _para(q.t, px, w - 6.0, Grit.text(), 2); q.p.alignment = HORIZONTAL_ALIGNMENT_CENTER; q.tall = maxf(62.0 + Settings.letters(13) * 2.6, minf(w * 0.96, (_view.size.y - 150.0) / 3.0)); return q.tall
+			var px := Look.letters(13)
+			for word: String in str(q.t).replace("-", "- ").split(" "): px = mini(px, floori((w - 10.0) / maxf(0.1, Look.wide(Look.text(), word, 1.0))))
+			q.p = _para(q.t, px, w - 6.0, Look.text(), 2); q.p.alignment = HORIZONTAL_ALIGNMENT_CENTER; q.tall = maxf(62.0 + Look.letters(13) * 2.6, minf(w * 0.96, (_view.size.y - 150.0) / 3.0)); return q.tall
 		"chip":
-			var px := Settings.letters(16)
-			for word: String in str(q.t).split(" "): px = mini(px, floori((w - 10.0) / maxf(0.1, Grit.wide(Grit.head(), word, 1.0))))
-			q.p = _para(q.t, px, w - 8.0, Grit.head(), 2); q.p.alignment = HORIZONTAL_ALIGNMENT_CENTER; return maxf(44.0, q.p.get_size().y + 14.0)
-		"bar": return Settings.letters(14) * 1.5 + 12.0
+			var px := Look.letters(16, true)
+			for word: String in str(q.t).split(" "): px = mini(px, floori((w - 10.0) / maxf(0.1, Look.wide(Look.head(), word, 1.0))))
+			q.p = _para(q.t, px, w - 8.0, Look.head(), 2); q.p.alignment = HORIZONTAL_ALIGNMENT_CENTER; return maxf(44.0, q.p.get_size().y + 14.0)
+		"bar": return Look.letters(14) * 1.5 + 12.0
 		"step", "later":
-			q.p = _para(q.t, Settings.letters(18 if q.k == "later" else 15), w - (20.0 if q.k == "later" else 28.0), Grit.head() if q.k == "later" else Grit.text())
+			q.p = _para(q.t, Look.letters(18 if q.k == "later" else 15, q.k == "later"), w - (20.0 if q.k == "later" else 28.0), Look.head() if q.k == "later" else Look.text())
 			if q.k == "step": return q.p.get_size().y + 6.0
-			q.p2 = _para(q.sub, Settings.letters(12), w - 20.0)
+			q.p2 = _para(q.sub, Look.letters(12), w - 20.0)
 			return q.p.get_size().y + q.p2.get_size().y + 34.0
-		"say": q.p = _para(q.t, Settings.letters(15), w * 0.84 - 24.0); return q.p.get_size().y + 16.0
+		"say": q.p = _para(q.t, Look.letters(15), w * 0.84 - 24.0); return q.p.get_size().y + 16.0
 		"card":
 			var pic := 104.0 if q.get("big", false) else 60.0
 			q.pic = pic
-			q.p = _para(q.t, Settings.letters(24), w - pic - 14.0, Grit.head())
-			q.p2 = _para(q.sub, Settings.letters(14), w - pic - 14.0)
+			q.p = _para(q.t, Look.letters(24, true), w - pic - 14.0, Look.head())
+			q.p2 = _para(q.sub, Look.letters(14), w - pic - 14.0)
 			return maxf(pic, q.p.get_size().y + q.p2.get_size().y + 2.0) + 8.0
 	# A row.
 	var x := 12.0 + (56.0 if q.has("who") else 0.0) + (26.0 if q.has("tick") else 0.0)
-	var right := (Grit.wide(Grit.text(), q.right, Settings.letters(13)) + 10.0 if q.get("right", "") else 0.0) + (30.0 if q.get("n", 0) or q.has("lamp") else 0.0)
+	var right := (Look.wide(Look.text(), q.right, Look.letters(13)) + 10.0 if q.get("right", "") else 0.0) + (30.0 if q.get("n", 0) or q.has("lamp") else 0.0)
 	q.x = x; q.side = right
-	q.p = _para(q.t, Settings.letters(18), w - x - right - 10.0, Grit.head(), 2)
-	q.p2 = _para(q.sub, Settings.letters(13), w - x - (right if q.has("lamp") else 0.0) - 10.0, Grit.text(), q.get("lines", 4)) if q.sub else null
+	q.p = _para(q.t, Look.letters(18, true), w - x - right - 10.0, Look.head(), 2)
+	q.p2 = _para(q.sub, Look.letters(13), w - x - (right if q.has("lamp") else 0.0) - 10.0, Look.text(), q.get("lines", 4)) if q.sub else null
 	return maxf(60.0 if q.has("who") else 40.0, q.p.get_size().y + (q.p2.get_size().y if q.p2 else 0.0) + 14.0)
 func _bound() -> void: _scroll = clampf(_scroll, 0.0, maxf(0.0, _tall - _view.size.y)); _sheet.queue_redraw()
 ## What can be chosen.
@@ -474,49 +550,71 @@ var _first := true
 
 # ---------- drawing ----------
 static func _slab(on: CanvasItem, r: Rect2, c: Color, round := 8, edge := Color.TRANSPARENT, thick := 0) -> void:
-	var b := StyleBoxFlat.new()
-	b.bg_color = c; b.set_corner_radius_all(round); b.corner_detail = 6
-	if thick: b.border_color = edge; b.set_border_width_all(thick)
-	on.draw_style_box(b, r)
+	Look.card(on.get_canvas_item(), r, c, round, edge, thick)
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0, 0, 0.45 * minf(1.0, _age / 0.12)))
 	# Drawn in one movement from the pocket.
 	var k := 1.0 - pow(1.0 - minf(1.0, _age / 0.2), 3.0)
 	position.y = (1.0 - k) * size.y * 0.5
+	if Look.id == "street": _draw_body()
+	else: _draw_ground()
+	_draw_status()
+func _draw_body() -> void:
 	_slab(self, _dev.grow(3), Color(0, 0, 0, 0.5), 28)
-	_slab(self, _dev, BODY, 24, Color("3d3934"), 2)
-	for q: Vector2 in [Vector2(0, 0.18), Vector2(1, 0.18), Vector2(0, 0.82), Vector2(1, 0.82)]: _slab(self, Rect2(_dev.position + Vector2(q.x * (_dev.size.x + 2.0) - 4.0, q.y * _dev.size.y - 22.0), Vector2(6, 44)), Grit.RUST, 3)
-	_slab(self, _dev.grow(-9), GLASS, 16)
+	_slab(self, _dev, Look.BODY, 24, Color("3d3934"), 2)
+	for q: Vector2 in [Vector2(0, 0.18), Vector2(1, 0.18), Vector2(0, 0.82), Vector2(1, 0.82)]: _slab(self, Rect2(_dev.position + Vector2(q.x * (_dev.size.x + 2.0) - 4.0, q.y * _dev.size.y - 22.0), Vector2(6, 44)), Look.RUST, 3)
+	_slab(self, _dev.grow(-9), Look.GLASS, 16)
+## The newer styles have no housing, only a sheet.
+func _draw_ground() -> void:
+	var id := get_canvas_item()
+	if not _wide: Look.frame(id, _dev, 0.97, Look.RUST, 1.5); return
+	draw_rect(Rect2(Vector2(0, -size.y), size * Vector2(1, 3)), Color(Look.BODY, 0.8 if Look.id != "sheet" else 0.55))
+	if Look.id == "meridian": Look.net(self, Rect2(Vector2.ZERO, size), 110.0); Look.corners(self, _dev, 22.0, Color(Look.BONE, 0.6))
+	elif Look.id == "sheet": Look.frame(id, _dev, 1.0)
+	elif Look.id == "sector": draw_rect(Rect2(0, _dev.position.y - 2.0, size.x, 66.0), Color(Look.SOOT, 0.95)); draw_line(Vector2(0, _dev.position.y + 64.0), Vector2(size.x, _dev.position.y + 64.0), Look.EDGE)
+	var pit := Rect2(_side.position + _view.position, _side.size)
+	if Look.id == "sector": Look.frame(id, pit)
+	elif Look.id == "telemetry":
+		var low := Rect2(_low_at.position + _view.position, _low_at.size)
+		_window(pit, MADE, edition().get_slice(" ·", 0))
+		_window(Rect2(low.position, Vector2(_side.size.x, low.size.y)), Look.say(tr("NOW")), tr("Day %d") % Game.world.day)
+		_window(Rect2(low.position + Vector2(_side.size.x + 10.0, 0), low.size - Vector2(_side.size.x + 10.0, 0)), Look.say(tr("BRIEFING")), "")
+func _window(r: Rect2, t: String, right: String) -> void:
+	Look.frame(get_canvas_item(), r, 0.95)
+	draw_string(Look.head(), r.position + Vector2(10, 18), t, HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 20.0, 13, Look.AMBER)
+	if right: draw_string(Look.text(), r.position + Vector2(10, 18), right, HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 20.0, 12, Look.DUST)
+	draw_line(r.position + Vector2(0, 26), r.position + Vector2(r.size.x, 26), Look.EDGE)
+func _draw_status() -> void:
 	var x := _dev.position.x + 24.0
 	var w := _dev.size.x - 48.0
 	var y := _dev.position.y + 12.0 + 18.0
-	var f := Grit.text()
-	draw_string(f, Vector2(x, y), tr("Day %d") % Game.world.day + "  " + Daylight.clock_text(Game.world.hour), HORIZONTAL_ALIGNMENT_LEFT, w * 0.5, 13, Grit.DUST)
-	var right := tr("NO SUCH USER") if Game.scanner.nobody() and not Game.story.done.has("ending_law") else tr(Weather.STATES[Game.world.weather.state].label)
-	draw_string(f, Vector2(x, y), right, HORIZONTAL_ALIGNMENT_RIGHT, w - 52.0, 13, Grit.DUST)
-	for i in 4: draw_rect(Rect2(x + w - 40.0 + i * 11.0, y - 11.0, 8.0, 12.0), Grit.GREEN if Game.scanner.cells >= i + 1 else Color(Grit.ASH, 0.5))
+	var f := Look.text()
+	draw_string(f, Vector2(x, y), tr("Day %d") % Game.world.day + "  " + Daylight.clock_text(Game.world.hour), HORIZONTAL_ALIGNMENT_LEFT, w * 0.5, Look.px(13), Look.DUST)
+	var right := Look.word(tr("NO SUCH USER")) if Game.scanner.nobody() and not Game.story.done.has("ending_law") else tr(Weather.STATES[Game.world.weather.state].label)
+	draw_string(f, Vector2(x, y), right, HORIZONTAL_ALIGNMENT_RIGHT, w - 52.0, Look.px(13), Look.DUST)
+	for i in 4: draw_rect(Rect2(x + w - 40.0 + i * 11.0, y - 11.0, 8.0, 12.0), Look.GREEN if Game.scanner.cells >= i + 1 else Color(Look.ASH, 0.5))
 	if _page == "home":
-		if _low: mark(self, Vector2(x + w * 0.5 - 44.0, y - 5.0), 7.0, Grit.AMBER); draw_string(f, Vector2(x + w * 0.5 - 32.0, y), MADE, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Grit.BONE)
+		if _low: mark(self, Vector2(x + w * 0.5 - 44.0, y - 5.0), 7.0, Look.AMBER); draw_string(f, Vector2(x + w * 0.5 - 32.0, y), MADE, HORIZONTAL_ALIGNMENT_LEFT, -1, Look.px(13), Look.BONE)
 		else:
-			mark(self, Vector2(x + 13.0, y + 27.0), 12.0, Grit.AMBER)
+			mark(self, Vector2(x + 13.0, y + 27.0), 12.0, Look.AMBER)
 			var b := MADE.trim_suffix("OS")
-			draw_string(Grit.head(), Vector2(x + 34.0, y + 36.0), b, HORIZONTAL_ALIGNMENT_LEFT, w, 26, Grit.BONE)
-			draw_string(Grit.head(), Vector2(x + 36.0 + Grit.head().get_string_size(b, HORIZONTAL_ALIGNMENT_LEFT, -1, 26).x, y + 36.0), "OS", HORIZONTAL_ALIGNMENT_LEFT, w, 26, Grit.AMBER)
-			draw_string(f, Vector2(x + 140.0, y + 35.0), edition(), HORIZONTAL_ALIGNMENT_RIGHT, w - 140.0, 13, Grit.DUST)
-			draw_line(Vector2(x, y + 42.0), Vector2(x + w, y + 42.0), Color(Grit.RUST, 0.8), 2.0)
+			draw_string(Look.head(), Vector2(x + 34.0, y + 36.0), b, HORIZONTAL_ALIGNMENT_LEFT, w, Look.px(26, true), Look.BONE)
+			draw_string(Look.head(), Vector2(x + 34.5 + Look.head().get_string_size(b, HORIZONTAL_ALIGNMENT_LEFT, -1, Look.px(26, true)).x, y + 36.0), "OS", HORIZONTAL_ALIGNMENT_LEFT, w, Look.px(26, true), Look.AMBER)
+			draw_string(f, Vector2(x + 140.0, y + 35.0), edition(), HORIZONTAL_ALIGNMENT_RIGHT, w - 140.0, Look.px(13), Look.DUST)
+			draw_line(Vector2(x, y + 42.0), Vector2(x + w, y + 42.0), Color(Look.RUST, 0.8), 2.0)
 	else:
-		draw_string(Grit.head(), Vector2(x, y + 36.0), tr(TITLES[_page]), HORIZONTAL_ALIGNMENT_LEFT, w, 26, Grit.BONE)
-		draw_line(Vector2(x, y + 42.0), Vector2(x + w, y + 42.0), Color(Grit.RUST, 0.8), 2.0)
+		draw_string(Look.head(), Vector2(x, y + 36.0), Look.say(tr(TITLES[_page])), HORIZONTAL_ALIGNMENT_LEFT, w, Look.px(26, true), Look.BONE)
+		draw_line(Vector2(x, y + 42.0), Vector2(x + w, y + 42.0), Color(Look.RUST, 0.8), 2.0)
 	for n: String in _knobs:
 		var c: Vector2 = _knobs[n].get_center()
-		var ink := Color(Grit.ASH, 0.5) if n == "home" and _page == "home" else Grit.DUST
+		var ink := Color(Look.ASH, 0.5) if n == "home" and _page == "home" else Look.DUST
 		match n:
 			"back": draw_polyline([c + Vector2(4, -9), c + Vector2(-5, 0), c + Vector2(4, 9)], ink, 2.5, true)
 			"home": draw_polyline([c + Vector2(-9, 1), c + Vector2(0, -8), c + Vector2(9, 1)], ink, 2.5, true); draw_polyline([c + Vector2(-6, 0), c + Vector2(-6, 9), c + Vector2(6, 9), c + Vector2(6, 0)], ink, 2.5, true)
 			"close": draw_line(c + Vector2(-7, -7), c + Vector2(7, 7), ink, 2.5, true); draw_line(c + Vector2(7, -7), c + Vector2(-7, 7), ink, 2.5, true)
 		if Game.pad_active and n != "home": draw_string(f, c + Vector2(16, 6), Signs.plate(Keys.no() if n == "back" else JOY_BUTTON_BACK), HORIZONTAL_ALIGNMENT_LEFT, -1, 16)
 	if _said_for > 0.0:
-		var p := _para(_said, Settings.letters(15), w - 32.0)
+		var p := _para(_said, Look.letters(15), w - 32.0)
 		var h := p.get_size().y + 16.0
 		var r := Rect2(x, _view.end.y - h - 8.0, w, h)
 		_note = [p, r, minf(1.0, _said_for * 3.0)]
@@ -531,27 +629,107 @@ static func mark(on: CanvasItem, c: Vector2, r: float, ink: Color) -> void:
 	on.draw_line(c + Vector2(0, -r), c + Vector2(0, r), Color(ink, 0.45), 1.0, true); on.draw_line(c - Vector2(r, 0), c + Vector2(r, 0), Color(ink, 0.45), 1.0, true)
 	on.draw_line(c + Vector2(-r, r) * 0.62, c + Vector2(r, -r) * 0.5, ink, maxf(1.6, r * 0.17), true)
 	on.draw_circle(c + Vector2(r, -r) * 0.5, r * 0.27, ink, true, -1.0, true)
+## On the map, or around it.
+func _draw_over() -> void:
+	if not _wide: return
+	var c := _over
+	var id := c.get_canvas_item()
+	var on: bool = _keys and _sel >= 0 and _items[_sel].get("id") == "map"
+	match Look.id:
+		"meridian":
+			# The scale of a compass, and lines from the map to what it leads to.
+			var m := _map_at.get_center()
+			var r := _map_at.size.x / 2.0
+			for i in 120: var v := Vector2.from_angle(i * TAU / 120.0); c.draw_line(m + v * (r + 3.0), m + v * (r + (11.0 if i % 10 == 0 else 7.0)), Look.AMBER if on or i % 10 == 0 else Color(Look.AMBER, 0.6), 2.0 if on else 1.4, true)
+			for q in _items:
+				if q.k != "app" or q.id == "map": continue
+				var left: bool = q.r.position.x < 1.0
+				var y: float = q.r.position.y + 0.5
+				var x: float = q.r.end.x if left else q.r.position.x
+				var to := m + (Vector2(x + (14.0 if left else -14.0), y + 26.0) - m).normalized() * (r + 13.0)
+				c.draw_polyline([Vector2(q.r.position.x if left else q.r.end.x, y), Vector2(x, y), to], Look.AMBER if _keys and _sel >= 0 and _items[_sel] == q else Color(Look.BONE, 0.3), 1.2, true)
+			var name_: String = _items[0].t
+			var px := Look.px(16, true)
+			for a: int in [1, 0]: if a: c.draw_string_outline(Look.head(), Vector2(m.x - r, m.y + r * 0.72), name_, HORIZONTAL_ALIGNMENT_CENTER, r * 2.0, px, 6, Color(0, 0, 0, 0.7))
+			else: c.draw_string(Look.head(), Vector2(m.x - r, m.y + r * 0.72), name_, HORIZONTAL_ALIGNMENT_CENTER, r * 2.0, px, Look.ON)
+		"sheet":
+			if _now_row(): _draw_item(c, _now_row(), _now_row().r, _keys and _items[_sel] == _now_row())
+			var r := Rect2(_view.size.x - 240.0, _view.size.y - 108.0, 240.0, 108.0)
+			Look.flat(id, r, Look.SOOT, Look.EDGE, 1)
+			var cells: Array[Array] = [["SHEET", tr("CITY MAP")], ["SCALE", "1 : 5 000"], ["CITY", str(Game.world.package.manifest.title)], ["DATE", tr("Day %d") % Game.world.day], ["SURVEYED BY", "M. Falk"], ["APPROVED", tr("NO")]]
+			for i in 6:
+				var p := r.position + Vector2(i % 2 * 120.0, i / 2 * 36.0)
+				if i % 2: c.draw_line(p, p + Vector2(0, 36), Color(Look.BONE, 0.4))
+				if i > 1: c.draw_line(p, p + Vector2(120, 0), Color(Look.BONE, 0.4))
+				c.draw_string(Look.text(), p + Vector2(8, 13), Look.say(tr(cells[i][0])), HORIZONTAL_ALIGNMENT_LEFT, 108, 10, Look.DUST)
+				c.draw_string(Look.head(), p + Vector2(8, 28), Look.word(cells[i][1]), HORIZONTAL_ALIGNMENT_LEFT, 108, 12, Look.BONE if i < 5 else Look.RED)
+	if _note: var o: Rect2 = Rect2(_note[1].position - _view.position, _note[1].size); _slab(c, o, Color(Look.AMBER, _note[2]), 8); _note[0].draw(id, o.position + Vector2(12, 8), Color(Look.SOOT, _note[2]))
+func _now_row() -> Dictionary:
+	for q in _items: if q.k == "row": return q
+	return {}
+## An app on the large first page.
+func _draw_app(c: Control, q: Dictionary, r: Rect2, sel: bool) -> void:
+	var id := c.get_canvas_item()
+	var dim: bool = q.dim
+	var ink := Look.ASH if dim else Look.BONE
+	var sub := Look.DUST if not dim else Look.ASH
+	var px := Look.px(17, true)
+	var small := Look.px(13)
+	match Look.id:
+		"meridian":
+			if q.id == "map": return
+			if sel: c.draw_rect(r.grow_individual(0, -1, 0, 0), Color(1, 1, 1, 0.05))
+			_icon(c, q.id, r.position + Vector2(22, 34), 11.0, Look.AMBER if sel or q.n else Look.DUST)
+			c.draw_string(Look.head(), r.position + Vector2(48, 32), q.t, HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 50.0, px, ink)
+			c.draw_string(Look.text(), r.position + Vector2(48, 51), q.sub, HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 50.0, small, sub)
+		"sector":
+			Look.flat(id, r, Look.PICK if sel else Look.CARD, Look.AMBER if sel else Look.EDGE, 1, 12)
+			if q.id == "map": c.draw_string(Look.head(), Vector2(r.position.x + 12, r.end.y - 10), q.t + "   " + Look.loud(q.sub), HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 20.0, px, Look.BONE); return
+			if q.id == "skills": Look.hatch(c, Rect2(r.position + Vector2(1, 13), r.size - Vector2(2, 48)), Color(Look.AMBER, 0.22))
+			else: _icon(c, q.id, Vector2(r.get_center().x, r.position.y + (r.size.y - 34.0) * 0.5), minf(20.0, r.size.y * 0.16), Look.ASH if dim else Look.AMBER)
+			c.draw_rect(Rect2(r.position.x + 1, r.end.y - 34.0, r.size.x - 14.0, 33.0), Color(0, 0, 0, 0.25))
+			c.draw_string(Look.head(), Vector2(r.position.x, r.end.y - 11.0), q.t, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, px, ink)
+		"telemetry":
+			if q.id == "map":
+				Look.flat(id, r, Look.SOOT, Look.AMBER if sel else Look.EDGE, 1)
+				c.draw_string(Look.head(), r.position + Vector2(10, 18), q.t + " // " + q.sub, HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 20.0, 13, Look.AMBER); return
+			Look.flat(id, r, Look.PICK if sel else Look.CARD, Look.AMBER if sel else Look.EDGE, 1)
+			_icon(c, q.id, Vector2(r.get_center().x, r.position.y + r.size.y * 0.36), minf(13.0, r.size.y * 0.18), Look.ASH if dim else Look.AMBER)
+			c.draw_string(Look.text(), Vector2(r.position.x + 3, r.end.y - 11.0), q.t, HORIZONTAL_ALIGNMENT_CENTER, r.size.x - 6.0, mini(13, floori((r.size.x - 8.0) / maxf(0.1, Look.wide(Look.text(), q.t, 1.0)))), ink)
+		_:
+			if sel: c.draw_rect(r, Look.PICK); ink = Look.ON; sub = Look.ON
+			c.draw_line(Vector2(r.position.x, r.end.y), r.end, Color(Look.BONE, 0.25))
+			_icon(c, q.id, Vector2(r.position.x + 24, r.get_center().y), 9.0, ink)
+			c.draw_string(Look.head(), Vector2(r.position.x + 48, r.get_center().y + 6.0), q.t, HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 60.0, px, ink)
+			var from := 60.0 + Look.wide(Look.head(), q.t, px)
+			if not q.n: c.draw_string(Look.text(), Vector2(r.position.x + from, r.get_center().y + 5.0), q.sub, HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - from - 14.0, small, sub)
+	if q.n: _count(c, Vector2(r.end.x - 18.0, r.position.y + (18.0 if Look.id != "sheet" else r.size.y / 2.0) + (12.0 if Look.id == "meridian" else 0.0)), q.n)
 func _draw_page() -> void:
 	var c := _sheet
+	_over.queue_redraw()
+	if _wide and Look.id == "sheet": c.draw_line(Vector2(_side.end.x, 0), _side.end, Look.EDGE, 1.0); c.draw_line(Vector2.ZERO, Vector2(_view.size.x, 0), Look.EDGE, 1.0)
+	if _wide and Look.id == "sector": c.draw_string(Look.head(), Vector2(16, 28), tr("NOW"), HORIZONTAL_ALIGNMENT_LEFT, -1, Look.px(18, true), Look.AMBER)
 	for i in _items.size():
 		var q := _items[i]
 		var r := Rect2(q.r.position - Vector2(0, _scroll), q.r.size)
 		if r.end.y < 0.0 or r.position.y > _view.size.y: continue
+		if _wide and q.k == "app": _draw_app(c, q, r, _keys and i == _sel); continue
+		if _wide and q.k == "row" and Look.id == "sheet": continue
 		_draw_item(c, q, r, _keys and i == _sel)
 	# How far down one is.
 	if _tall > _view.size.y + 1.0:
 		var h := _view.size.y
-		c.draw_rect(Rect2(_view.size.x - 4.0, h * _scroll / _tall, 3.0, h * h / _tall), Color(Grit.DUST, 0.6))
-	if _note:
+		c.draw_rect(Rect2(_view.size.x - 4.0, h * _scroll / _tall, 3.0, h * h / _tall), Color(Look.DUST, 0.6))
+	if _note and not _wide:
 		var o: Rect2 = Rect2(_note[1].position - _view.position, _note[1].size)
-		_slab(c, o, Color(Grit.AMBER, _note[2]), 8)
-		_note[0].draw(c.get_canvas_item(), o.position + Vector2(12, 8), Color(Grit.SOOT, _note[2]))
+		_slab(c, o, Color(Look.AMBER, _note[2]), 8)
+		_note[0].draw(c.get_canvas_item(), o.position + Vector2(12, 8), Color(Look.SOOT, _note[2]))
 func _face(c: Control, who: String, r: Rect2) -> void:
 	c.draw_rect(r, Color(Story.character(who)[1]))
 	var file := "res://assets/faces/%s.png" % who
 	if ResourceLoader.exists(file): _pics[who] = load(file); c.draw_texture_rect(_pics[who], r, false)
-	elif who == "phone": _icon(c, "phone", r.get_center(), r.size.x * 0.36, Grit.SOOT)
-	else: c.draw_string(Grit.head(), r.position + Vector2(0, r.size.y * 0.72), tr(Story.character(who)[0]).left(1).to_upper(), HORIZONTAL_ALIGNMENT_CENTER, r.size.x, roundi(r.size.y * 0.6), Color(0, 0, 0, 0.6))
+	elif who == "phone": _icon(c, "phone", r.get_center(), r.size.x * 0.36, Look.SOOT)
+	else: c.draw_string(Look.head(), r.position + Vector2(0, r.size.y * 0.72), tr(Story.character(who)[0]).left(1).to_upper(), HORIZONTAL_ALIGNMENT_CENTER, r.size.x, roundi(r.size.y * 0.6), Color(0, 0, 0, 0.6))
 	c.draw_rect(r, Color(0, 0, 0, 0.8), false, 2.0)
 var _pics := {}                    # a drawing does not keep its pictures
 func _tick(c: Control, at: Vector2, on: bool, ink: Color) -> void:
@@ -562,61 +740,61 @@ func _draw_item(c: Control, q: Dictionary, r: Rect2, sel: bool) -> void:
 	var dim: bool = q.get("dim", false) or q.get("off", false)
 	match q.k:
 		"head":
-			c.draw_string(Grit.head(), Vector2(r.position.x, r.end.y - 5.0), q.t, HORIZONTAL_ALIGNMENT_LEFT, r.size.x, Settings.letters(18), Grit.AMBER)
-			c.draw_line(Vector2(r.position.x, r.end.y), r.end, Color(Grit.ASH, 0.5), 1.0)
+			c.draw_string(Look.head(), Vector2(r.position.x, r.end.y - 5.0), q.t, HORIZONTAL_ALIGNMENT_LEFT, r.size.x, Look.letters(18, true), Look.AMBER)
+			c.draw_line(Vector2(r.position.x, r.end.y), r.end, Color(Look.ASH, 0.5), 1.0)
 		"text": q.p.draw(id, r.position + Vector2(0, 2), q.c)
 		"app":
-			_slab(c, r, Color("3a2a1c") if sel else CARD, 10, Grit.AMBER if sel else Color("35312c"), 2)
-			_icon(c, q.id, Vector2(r.get_center().x, r.position.y + 32.0 + (q.tall - 96.0) * 0.4), 17.0 + maxf(0.0, q.tall - 100.0) * 0.12, Grit.ASH if dim else Grit.AMBER)
-			q.p.draw(id, Vector2(r.position.x + 3.0, r.position.y + minf(58.0 + (q.tall - 96.0) * 0.6, q.tall - q.p.get_size().y - 5.0)), Grit.ASH if dim else Grit.BONE)
+			_slab(c, r, Look.PICK if sel else Look.CARD, 10, Look.AMBER if sel else Look.EDGE, 2)
+			_icon(c, q.id, Vector2(r.get_center().x, r.position.y + 32.0 + (q.tall - 96.0) * 0.4), 17.0 + maxf(0.0, q.tall - 100.0) * 0.12, Look.ASH if dim else Look.AMBER)
+			q.p.draw(id, Vector2(r.position.x + 3.0, r.position.y + minf(58.0 + (q.tall - 96.0) * 0.6, q.tall - q.p.get_size().y - 5.0)), Look.ASH if dim else Look.over(Look.BONE, sel))
 			if q.n: _count(c, Vector2(r.end.x - 15.0, r.position.y + 15.0), q.n)
 		"chip":
-			var back_ := Grit.AMBER if q.on else Color("3a2a1c") if sel else CARD
-			_slab(c, r, Color(back_, 0.5) if q.off else back_, 8, Grit.AMBER if sel or q.on or q.has("wide") and not q.off else Color("35312c"), 2)
-			q.p.draw(id, Vector2(r.position.x + 4.0, r.get_center().y - q.p.get_size().y / 2.0), Grit.SOOT if q.on else Grit.ASH if q.off else Grit.BONE)
+			var back_ := Look.AMBER if q.on else Look.PICK if sel else Look.CARD
+			_slab(c, r, Color(back_, 0.5) if q.off else back_, 8, Look.AMBER if sel or q.on or q.has("wide") and not q.off else Look.EDGE, 2)
+			q.p.draw(id, Vector2(r.position.x + 4.0, r.get_center().y - q.p.get_size().y / 2.0), Look.SOOT if q.on else Look.ASH if q.off else Look.over(Look.BONE, sel))
 		"bar":
-			var px := Settings.letters(14)
-			c.draw_string(Grit.text(), r.position + Vector2(0, px * 1.1), q.t, HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 40.0, px, Grit.BONE)
-			c.draw_string(Grit.text(), r.position + Vector2(0, px * 1.1), "%+d" % q.v if q.v else "0", HORIZONTAL_ALIGNMENT_RIGHT, r.size.x, px, q.c)
+			var px := Look.letters(14)
+			c.draw_string(Look.text(), r.position + Vector2(0, px * 1.1), q.t, HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 40.0, px, Look.BONE)
+			c.draw_string(Look.text(), r.position + Vector2(0, px * 1.1), "%+d" % q.v if q.v else "0", HORIZONTAL_ALIGNMENT_RIGHT, r.size.x, px, q.c)
 			var b := Rect2(r.position.x, r.end.y - 9.0, r.size.x, 5.0)
-			c.draw_rect(b, Color(Grit.ASH, 0.35))
+			c.draw_rect(b, Color(Look.ASH, 0.35))
 			var mid := b.get_center().x
 			var to := mid + b.size.x / 2.0 * clampf(q.v / 10.0, -1.0, 1.0)
 			c.draw_rect(Rect2(minf(mid, to), b.position.y, absf(to - mid), b.size.y), q.c)
-			c.draw_line(Vector2(mid, b.position.y - 2.0), Vector2(mid, b.end.y + 2.0), Grit.DUST, 1.0)
+			c.draw_line(Vector2(mid, b.position.y - 2.0), Vector2(mid, b.end.y + 2.0), Look.DUST, 1.0)
 		"step":
-			_tick(c, r.position + Vector2(9, Settings.letters(15) * 0.8), q.tick, Grit.ASH if dim else Grit.GREEN if q.tick else Grit.AMBER)
-			q.p.draw(id, r.position + Vector2(26, 0), Grit.ASH if dim else Grit.DUST if q.tick else Grit.BONE)
+			_tick(c, r.position + Vector2(9, Look.letters(15) * 0.8), q.tick, Look.ASH if dim else Look.GREEN if q.tick else Look.AMBER)
+			q.p.draw(id, r.position + Vector2(26, 0), Look.ASH if dim else Look.DUST if q.tick else Look.BONE)
 		"later":
-			_slab(c, r, Color(CARD, 0.6), 8, Color(Grit.ASH, 0.6), 1)
-			q.p.draw(id, r.position + Vector2(10, 8), Grit.DUST)
-			q.p2.draw(id, r.position + Vector2(10, 10.0 + q.p.get_size().y), Grit.ASH)
-			for n in 5: c.draw_rect(Rect2(r.position.x + 10.0 + n * 16.0, r.end.y - 14.0, 12.0, 5.0), Color(Grit.ASH, 0.7), false, 1.0)
+			_slab(c, r, Color(Look.CARD, 0.6), 8, Color(Look.ASH, 0.6), 1)
+			q.p.draw(id, r.position + Vector2(10, 8), Look.DUST)
+			q.p2.draw(id, r.position + Vector2(10, 10.0 + q.p.get_size().y), Look.ASH)
+			for n in 5: c.draw_rect(Rect2(r.position.x + 10.0 + n * 16.0, r.end.y - 14.0, 12.0, 5.0), Color(Look.ASH, 0.7), false, 1.0)
 		"say":
 			var w: float = minf(r.size.x * 0.84, q.p.get_size().x + 24.0)
 			var b := Rect2(r.end.x - w if q.mine else r.position.x, r.position.y, w, r.size.y)
-			_slab(c, b, Color("4a3418") if q.mine else Color("2b2825"), 10)
-			q.p.draw(id, b.position + Vector2(12, 7), Grit.BONE)
+			_slab(c, b, Look.MINE if q.mine else Look.THEIRS, 10)
+			q.p.draw(id, b.position + Vector2(12, 7), Look.BONE)
 		"card":
 			_face(c, q.who, Rect2(r.position, Vector2(q.pic, q.pic)))
-			q.p.draw(id, r.position + Vector2(q.pic + 14.0, 0), Grit.BONE)
-			q.p2.draw(id, r.position + Vector2(q.pic + 14.0, q.p.get_size().y + 2.0), Grit.DUST)
+			q.p.draw(id, r.position + Vector2(q.pic + 14.0, 0), Look.BONE)
+			q.p2.draw(id, r.position + Vector2(q.pic + 14.0, q.p.get_size().y + 2.0), Look.DUST)
 		"row":
-			_slab(c, r, Color("3a2a1c") if sel else CARD, 8, Grit.AMBER if sel else q.get("edge", Color.TRANSPARENT), 2 if sel or q.has("edge") else 0)
+			_slab(c, r, Look.PICK if sel else Look.CARD, 8, Look.AMBER if sel else q.get("edge", Color.TRANSPARENT), 2 if sel or q.has("edge") else 0)
 			if q.has("who"): _face(c, q.who, Rect2(r.position + Vector2(8, 8), Vector2(44, 44)))
-			if q.has("tick"): _tick(c, r.position + Vector2(18, r.size.y / 2.0), true, Color(Grit.GREEN, 0.7))
+			if q.has("tick"): _tick(c, r.position + Vector2(18, r.size.y / 2.0), true, Color(Look.GREEN, 0.7))
 			var at := r.position + Vector2(q.x, 6.0)
 			if not q.p2: at.y = r.get_center().y - q.p.get_size().y / 2.0
-			q.p.draw(id, at, Grit.ASH if q.get("off", false) else Grit.DUST if dim else Grit.BONE)
-			if q.p2: q.p2.draw(id, at + Vector2(0, q.p.get_size().y), Grit.ASH if dim else Grit.DUST)
+			q.p.draw(id, at, Look.ASH if q.get("off", false) else Look.over(Look.DUST if dim else Look.BONE, sel))
+			if q.p2: q.p2.draw(id, at + Vector2(0, q.p.get_size().y), Look.ASH if dim else Look.over(Look.DUST, sel))
 			if q.get("n", 0): _count(c, Vector2(r.end.x - 17.0, r.get_center().y), q.n)
 			if q.has("lamp"):
-				_slab(c, Rect2(r.end.x - 40.0, r.get_center().y - 9.0, 32.0, 18.0), Grit.AMBER if q.lamp else Color(Grit.ASH, 0.5), 9)
-				c.draw_circle(Vector2(r.end.x - (17.0 if q.lamp else 31.0), r.get_center().y), 6.5, Grit.SOOT, true, -1.0, true)
-			if q.get("right", ""): c.draw_string(Grit.text(), Vector2(r.position.x, r.position.y + 8.0 + Settings.letters(13)), q.right, HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - (38.0 if q.get("n", 0) else 10.0), Settings.letters(13), Grit.DUST)
+				_slab(c, Rect2(r.end.x - 40.0, r.get_center().y - 9.0, 32.0, 18.0), Look.AMBER if q.lamp else Color(Look.ASH, 0.5), 9)
+				c.draw_circle(Vector2(r.end.x - (17.0 if q.lamp else 31.0), r.get_center().y), 6.5, Look.SOOT, true, -1.0, true)
+			if q.get("right", ""): c.draw_string(Look.text(), Vector2(r.position.x, r.position.y + 8.0 + Look.letters(13)), q.right, HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - (38.0 if q.get("n", 0) else 10.0), Look.letters(13), Look.over(Look.DUST, sel))
 func _count(c: Control, at: Vector2, n: int) -> void:
-	c.draw_circle(at, 10.5, Grit.RUST, true, -1.0, true)
-	c.draw_string(Grit.text(), at + Vector2(-10, 5), str(n), HORIZONTAL_ALIGNMENT_CENTER, 20, 13, Grit.BONE)
+	c.draw_circle(at, 10.5, Look.RUST, true, -1.0, true)
+	c.draw_string(Look.text(), at + Vector2(-10, 5), str(n), HORIZONTAL_ALIGNMENT_CENTER, 20, Look.px(13), Look.ON)
 ## Drawn with a few strokes around c, s: half its size.
 func _icon(on: Control, id: String, c: Vector2, s: float, ink: Color) -> void:
 	var l := func(p: Array, close_ := false) -> void:

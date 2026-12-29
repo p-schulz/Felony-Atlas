@@ -3,8 +3,10 @@ extends Control
 ## The whole city on the screen: places, vehicles worth having, who holds which district, and the way
 ## to a marker. The game waits meanwhile. Mouse, fingers, keys and controller all move and mark.
 
-const INK := Color("f4f1ea")
-const PAPER := Color(0.063, 0.071, 0.082, 0.9)
+static var INK: Color:
+	get: return Color("f4f1ea") if Look.id == "street" else Look.BONE
+static var PAPER: Color:
+	get: return Color(0.063, 0.071, 0.082, 0.9) if Look.id == "street" else Color(Look.SOOT, 0.93)
 const MARK := Color("ff4fd8")
 const LETTER := { "garage": "G", "guns": "W", "food": "F", "medic": "+", "clothes": "C", "jewel": "J", "house": "H", "race": "R", "firm": "$", "office": "$", "depot": "$", "buyer": "B", "station": "P", "clinic": "+", "stop": "U", "trader": "%", "bank": "$", "fuel": "L", "rank": "T", "wash": "S", "bar": "D", "barber": "Y" }
 const SMALL: Array[String] = ["food", "medic", "clothes", "bar", "barber"]      # shown from closer up only
@@ -19,12 +21,14 @@ var _drag := false
 var _mouse := Vector2.INF
 var _held := {}
 var _knobs := {}                   # name -> Rect2
+var _sheet := Control.new()         # the map itself, in the colours of the menus
 var _pick := Callable()            # someone asks for a place: called with it, or with INF
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	mouse_filter = MOUSE_FILTER_STOP
 	visible = false
+	_sheet.show_behind_parent = true; _sheet.mouse_filter = MOUSE_FILTER_IGNORE; _sheet.draw.connect(_draw_map); add_child(_sheet)
 	set_process(false); set_process_input(false)
 func open(pick := Callable()) -> void:
 	_pick = pick
@@ -186,20 +190,30 @@ func _pin_at(q: Vector2) -> Dictionary:
 	return best
 
 func _text(f: Font, q: Vector2, s: String, px: int, col := INK, middle := false) -> void:
+	if f != Look.head(): px = Look.px(px)
 	if middle: q.x -= f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x / 2
-	draw_string_outline(f, q, s, HORIZONTAL_ALIGNMENT_LEFT, -1, px, 5, Color(0, 0, 0, 0.75))
+	draw_string_outline(f, q, s, HORIZONTAL_ALIGNMENT_LEFT, -1, px, 5, Look.halo())
 	draw_string(f, q, s, HORIZONTAL_ALIGNMENT_LEFT, -1, px, col)
+func _draw_map() -> void:
+	if Game.player == null: return
+	_sheet.material = Look.map_paint() if Look.id != "street" else null
+	_sheet.draw_rect(Rect2(Vector2.ZERO, size), Color("14181a"))
+	var h := Game.world.half
+	if Game.world.minimap: _sheet.draw_texture_rect(Game.world.minimap, Rect2(to_screen(Vector2(-h, h)), Vector2(2, 2) * h * k), false)
+## A box for words and buttons.
+func _box(r: Rect2, edge: Color) -> void:
+	if Look.id == "street": draw_rect(r, PAPER); draw_rect(r, edge, false, 1.0 if edge.a == 1.0 else 2.0)
+	else: Look.frame(get_canvas_item(), r, 0.95)
 func _draw() -> void:
 	if Game.player == null: return
-	var f := get_theme_default_font()
+	_sheet.size = size; _sheet.queue_redraw()
+	var f := Look.plain()
 	var w := Game.world
 	var s := size
 	var m := Hud.safe_margins(self)
-	draw_rect(Rect2(Vector2.ZERO, s), Color("14181a"))
 	var area := Rect2(to_screen(Vector2(-w.half, w.half)), Vector2(2, 2) * w.half * k)
-	if w.minimap: draw_texture_rect(w.minimap, area, false)
 	if Game.turf: Game.turf.paint(self)
-	draw_rect(area, Color(1, 1, 1, 0.3), false, 2.0)
+	draw_rect(area, Color(INK, 0.3), false, 2.0)
 	var frame := Rect2(Vector2(-60, -60), s + Vector2(120, 120))
 	# Where nothing moves, and what is closed.
 	if Game.traffic: for q: Dictionary in Game.traffic.jams(0.35):
@@ -263,16 +277,20 @@ func _draw() -> void:
 	if g: lines.append(tr("%s along the streets") % (("%d m" % (roundi(r.length / 10.0) * 10)) if r.length < 1000.0 else ("%.1f km" % (r.length / 1000.0)).replace(".", "," if Lang.german() else ".")))
 	lines = lines.filter(func(t: String) -> bool: return t != "")
 	var wide := 0.0
-	for t in lines: wide = maxf(wide, f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x)
+	for t in lines: wide = maxf(wide, f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, Look.px(15)).x)
 	wide = minf(wide, s.x - 40.0)
 	if lines:
 		var box := Rect2(s.x / 2 - wide / 2 - 14, s.y - 24 - lines.size() * 20 - m.w, wide + 28, lines.size() * 20 + 12)
-		draw_rect(box, PAPER); draw_rect(box, Color("303741"), false, 1.0)
-		for i in lines.size(): draw_string(f, box.position + Vector2(14, 21 + i * 20), lines[i], HORIZONTAL_ALIGNMENT_LEFT, wide, 15, INK if i == 0 else Hud.MUTED)
-	var head := tr("Where?" if _pick.is_valid() else "City map").to_upper()
-	_text(f, Vector2(16 + m.x, 34 + m.y), head, 22, Hud.ACCENT)
-	var past := 34.0 + m.x + f.get_string_size(head, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x
-	draw_rect(Rect2(past - 2.0, 17.0 + m.y, 20, 20), Color(0, 0, 0, 0.55)); Handset.mark(self, Vector2(past + 8.0, 27.0 + m.y), 8.0, INK); _text(f, Vector2(past + 24.0, 33.0 + m.y), Handset.MADE, 14)
+		_box(box, Color("303741"))
+		for i in lines.size(): draw_string(f, box.position + Vector2(14, 21 + i * 20), lines[i], HORIZONTAL_ALIGNMENT_LEFT, wide, Look.px(15), INK if i == 0 else Color("cfc6b5") if Look.id == "street" else Look.DUST)
+	var head := tr("Where?" if _pick.is_valid() else "City map")
+	if Look.caps: head = head.to_upper()
+	var big := Look.plain() if Look.id == "street" else Look.head()
+	var tall := 22 if Look.id == "street" else Look.px(24, true)
+	var past := 34.0 + m.x + big.get_string_size(head, HORIZONTAL_ALIGNMENT_LEFT, -1, tall).x
+	if Look.boxed: _box(Rect2(8.0 + m.x, 8.0 + m.y, maxf(past + 100.0, 300.0) - m.x, 54.0), Look.EDGE)
+	_text(big, Vector2(16 + m.x, 34 + m.y), head, tall, Look.AMBER if Look.id != "sheet" else INK)
+	draw_rect(Rect2(past - 2.0, 17.0 + m.y, 20, 20), Color(0, 0, 0, 0.55) if not Look.boxed else Color.TRANSPARENT); Handset.mark(self, Vector2(past + 8.0, 27.0 + m.y), 8.0, INK); _text(f, Vector2(past + 24.0, 33.0 + m.y), Handset.MADE, 14)
 	if not Game.touch: _text(f, Vector2(16 + m.x, 54 + m.y), (tr("%s picks the place. %s cancels.") % [Signs.plate(Keys.yes()), Signs.plate(Keys.no())] if Game.pad_active else tr("Click the place. %s cancels.") % Signs.key("map")) if _pick.is_valid() else tr("%s sets a marker. %s closes.") % [Signs.plate(Keys.yes()), Signs.plate(Keys.no())] if Game.pad_active else tr("Click sets a marker. %s closes.") % Signs.key("map"), 13, Hud.MUTED)
 	_legend(f, m)
 	_buttons(f, s, m)
@@ -280,6 +298,8 @@ func _letter(f: Font, c: Vector2, t: String, px: int) -> void:
 	draw_string(f, c + Vector2(-f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x / 2, px * 0.36), t, HORIZONTAL_ALIGNMENT_LEFT, -1, px, Color("101214"))
 func _legend(f: Font, m: Vector4) -> void:
 	if size.x < 700.0 or size.y < 420.0: return
+	var deep := (Places.KINDS.size() + 4 + (Game.turf.legend().size() if Game.turf else 0)) * 21.0
+	if Look.boxed: _box(Rect2(8.0 + m.x, 68.0 + m.y - 8.0 + 4.0, 172.0, deep + 4.0), Look.EDGE)
 	var rows: Array[Array] = []
 	for id: String in Places.KINDS: rows.append([LETTER.get(id, "?"), Game.hex(Places.KINDS[id].color), tr(Places.KINDS[id].name)])
 	rows.append(["A", Color("7fe0d0"), tr("Helicopter")]); rows.append(["S", Color("bfe6ff"), tr("Boat")]); rows.append(["T", Color("ffd84a"), tr("Taxi")])
@@ -299,7 +319,7 @@ func _buttons(f: Font, s: Vector2, m: Vector4) -> void:
 	for n in names: _knobs[n] = Rect2(s.x - 60 - m.z, y, 48, 44); y += 52.0
 	for n: String in _knobs:
 		var b: Rect2 = _knobs[n]
-		draw_rect(b, PAPER); draw_rect(b, Color(1, 1, 1, 0.35), false, 2.0)
+		_box(b, Color(1, 1, 1, 0.35))
 		var c := b.get_center()
 		match n:
 			"close": draw_line(c - Vector2(8, 8), c + Vector2(8, 8), INK, 3.0); draw_line(c + Vector2(-8, 8), c + Vector2(8, -8), INK, 3.0)

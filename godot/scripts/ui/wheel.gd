@@ -63,7 +63,7 @@ func _draw() -> void:
 	var k := lerpf(0.86, 1.0, ease(_grown, 0.4))
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0, 0, 0.35 * _grown))
 	draw_set_transform(size / 2.0, 0.0, Vector2.ONE * k)
-	draw_circle(Vector2.ZERO, inner - 4.0, Color(Grit.SOOT, 0.9 * _grown), true, -1.0, true)
+	draw_circle(Vector2.ZERO, inner - 4.0, Color(Look.SOOT, 0.9 * _grown), true, -1.0, true)
 	for i in n:
 		var id := _slots[i]
 		var mine: bool = Game.weapons.ammo.has(id)
@@ -73,16 +73,16 @@ func _draw() -> void:
 		var pts := PackedVector2Array()
 		for s in 13: pts.append(Vector2.from_angle(mid - half + s * half / 6.0) * (out if on else out * 0.96))
 		for s in 13: pts.append(Vector2.from_angle(mid + half - s * half / 6.0) * inner)
-		draw_colored_polygon(pts, Color(Grit.RUST, 0.93) if on else Color(Grit.SOOT, (0.82 if mine else 0.5) * _grown))
+		draw_colored_polygon(pts, Color(Look.RUST, 0.93) if on else Color(Look.SOOT, (0.82 if mine else 0.5) * _grown))
 		var c := Vector2.from_angle(mid) * (inner + out) * 0.5
 		var w := out * 0.36
-		Grit.weapon(self, id, Rect2(c - Vector2(w / 2.0, out * 0.09), Vector2(w, out * 0.13)), Grit.BONE if mine else Color(Grit.BONE, 0.13))
+		Grit.weapon(self, id, Rect2(c - Vector2(w / 2.0, out * 0.09), Vector2(w, out * 0.13)), (Look.ON if on else Look.BONE) if mine else Color(Look.BONE, 0.13))
 		var left: int = Game.weapons.ammo.get(id, -1)
-		if mine and left >= 0: _line(Grit.head(), c + Vector2(0, out * 0.12), str(left), 17, Color.WHITE if on else Grit.AMBER)
-	draw_arc(Vector2.ZERO, inner - 4.0, 0, TAU, 64, Grit.RUST, 2.0, true)
-	_line(Grit.head(), Vector2(0, -2), tr(Weapons.LIST[at].name).to_upper(), 21, Grit.BONE, inner * 1.75)
+		if mine and left >= 0: _line(Look.head(), c + Vector2(0, out * 0.12), str(left), Look.px(17, true), Look.ON if on else Look.AMBER)
+	draw_arc(Vector2.ZERO, inner - 4.0, 0, TAU, 64, Look.RUST, 2.0, true)
+	_line(Look.head(), Vector2(0, -2), tr(Weapons.LIST[at].name).to_upper() if Look.caps else tr(Weapons.LIST[at].name), Look.px(21, true), Look.BONE, inner * 1.75)
 	var rounds: int = Game.weapons.ammo.get(at, -1)
-	_line(Grit.text(), Vector2(0, 20), tr("%d rounds") % rounds if rounds >= 0 else tr("never empty"), 12, Grit.DUST)
+	_line(Look.text(), Vector2(0, 20), tr("%d rounds") % rounds if rounds >= 0 else tr("never empty"), Look.px(12), Look.DUST)
 	draw_set_transform(Vector2.ZERO)
 func _line(f: Font, m: Vector2, s: String, px: int, c: Color, most := 200.0) -> void:
 	var w := f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x

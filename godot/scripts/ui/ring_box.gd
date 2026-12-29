@@ -39,10 +39,10 @@ func _draw() -> void:
 	if _of.is_empty(): return
 	var c := size / 2.0
 	var n: int = _of.options.size()
-	var f := Grit.text()
+	var f := Look.text()
 	var grown := ease(_open, 0.4)
 	draw_set_transform(c, 0.0, Vector2.ONE * _k * lerpf(0.8, 1.0, grown))
-	draw_circle(Vector2.ZERO, IN - 3.0, Color(Grit.SOOT, 0.9 * grown), true, -1.0, true)
+	draw_circle(Vector2.ZERO, IN - 3.0, Color(Look.SOOT, 0.9 * grown), true, -1.0, true)
 	for i in n:
 		var mid := i * TAU / n - PI / 2.0
 		var half := PI / n - 0.02
@@ -50,14 +50,14 @@ func _draw() -> void:
 		var pts := PackedVector2Array()
 		for s in 17: pts.append(Vector2.from_angle(mid - half + s * half / 8.0) * (OUT if on else OUT - 6.0))
 		for s in 17: pts.append(Vector2.from_angle(mid + half - s * half / 8.0) * IN)
-		draw_colored_polygon(pts, Color(Grit.RUST, 0.93) if on else Color(Grit.SOOT, 0.8 * grown))
+		draw_colored_polygon(pts, Color(Look.RUST, 0.93) if on else Color(Look.SOOT, 0.8 * grown))
 		var at := Vector2.from_angle(mid) * (IN + OUT) / 2.0
-		_text(Grit.head(), at + Vector2(0, -10), str(i + 1), 24, 60.0, 1, Grit.BONE if on else Grit.AMBER)
-		_text(f, at + Vector2(0, 8), tr(_of.options[i]), 13, 78.0, 2, Color.WHITE if on else Grit.BONE)
-	draw_arc(Vector2.ZERO, IN - 3.0, 0, TAU, 64, Grit.RUST, 2.0, true)
+		_text(Look.head(), at + Vector2(0, -10), str(i + 1), Look.px(24, true), 60.0, 1, Look.ON if on else Look.AMBER)
+		_text(f, at + Vector2(0, 8), tr(_of.options[i]), Look.px(13), 78.0, 2, Look.ON if on else Look.BONE)
+	draw_arc(Vector2.ZERO, IN - 3.0, 0, TAU, 64, Look.RUST, 2.0, true)
 	var lines := tr(_of.text) + "\n" + tr(_of.get("sub", ""))
-	var h := f.get_multiline_string_size(lines, HORIZONTAL_ALIGNMENT_CENTER, 142.0, 12).y
-	draw_multiline_string(f, Vector2(-71.0, -h / 2.0 + 12.0), lines, HORIZONTAL_ALIGNMENT_CENTER, 142.0, 12, 8, Grit.BONE)
+	var h := f.get_multiline_string_size(lines, HORIZONTAL_ALIGNMENT_CENTER, 142.0, Look.px(12)).y
+	draw_multiline_string(f, Vector2(-71.0, -h / 2.0 + 12.0), lines, HORIZONTAL_ALIGNMENT_CENTER, 142.0, Look.px(12), 8, Look.BONE)
 	draw_set_transform(Vector2.ZERO)
 func _text(f: Font, at: Vector2, s: String, px: int, w: float, lines: int, c: Color) -> void:
 	draw_multiline_string(f, at + Vector2(-w / 2.0, px * 0.4), s, HORIZONTAL_ALIGNMENT_CENTER, w, px, lines, c)

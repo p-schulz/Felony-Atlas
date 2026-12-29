@@ -1297,4 +1297,17 @@ Version 1.1.0.
 
 - What runs on the scanner has a name: **MercatorOS**, by Datum, version 15.95. Gerardus Mercator was the first to call a book of maps an atlas; it came out in 1595. The name and a sign (`Handset.mark`) stand on the first page and on the city map. After "campaign trail", when Mira has built a new scanner, it reads "own build, not on the Atlas".
 - Long words on the tiles of the first page shrink instead of being cut off.
-- `docs/ui-styles.html`: drafts, not in the game. Four styles (Meridian, Sector, Telemetry, Sheet) for main menu, options, MercatorOS and the display while playing. Fonts in it are under the SIL Open Font License. Which one gets built is open.
+- `docs/ui-styles.html`: drafts. Four styles (Meridian, Sector, Telemetry, Sheet) for main menu, options, MercatorOS and the display while playing. Fonts in it are under the SIL Open Font License. All four were built afterwards, see below.
+
+## Five themes
+
+- Options > Theme, and page 2 of the first start: **Street** (the look so far), **Meridian** (hairlines, no boxes), **Sector** (cut corners, petrol and amber, tiles), **Telemetry** (windows, fixed-width letters, numbered choices), **Map sheet** (ink on light paper). The menu changes at once, so the page is its own preview. The setting is `theme`.
+- A theme covers main menu, all pages behind it, MercatorOS, the city map and the display while playing: objective, money, heat, health, weapon, small map, dialog, choices, weapon wheel, tally, chat, touch buttons. The small map is round in Street and Meridian and square in the others.
+- In a window of at least 850 x 500 the first page of MercatorOS is laid out as a whole, with a map that shows where you are. Smaller windows and Street keep the tiles below each other.
+- `scripts/ui/look.gd` holds colours, letters, shapes and casing. Controls that draw themselves ask it; labels and boxes are dressed once (`Look.ink`, `Look.clothe`) and change with the rest. `Grit` is the fixed look of films, trailers and key signs and does not change with the theme.
+- Meridian, Telemetry and Map sheet use small letters. The menu texts are stored in capitals, so `Look.say` finds the small ones; German nouns, names and exceptions are in `lang/case.json`. **A new menu text with a German noun needs that noun there**, or it comes out in lower case.
+- Comic pop-ups and achievement cards keep their own look in every theme.
+- Left out of the drafts: the tabs of Sector and the list of sections beside the options. The menu keeps its pages.
+- The front page now fits all its entries at 720 lines. "Quit" was one scroll away before.
+- New letters: Barlow Condensed, JetBrains Mono, Archivo, all SIL Open Font License, texts in `assets/fonts/ui`. Preview pictures: `assets/guide/theme_*.webp`.
+- Test: `only=themes`.

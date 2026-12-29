@@ -147,6 +147,7 @@ Everything, sorted. The short version is in the [README](../README.md#the-short-
 - **The scanner.** Press C and the city looks the way the Atlas sees it: outlines, and above every head a name, a job, a detail and a number. The number is how likely they are to commit a felony. Yours is zero, which is not a compliment.
 - **Things that hang on the net.** All lights green or all red, barriers up or down, a street without lamps, a car alarm to send the police the wrong way, a police car without an engine, a look through somebody else's camera. The battery has four charges and fills up by itself.
 - **MercatorOS.** What the scanner runs. Backspace, Select or the App button: map, missions and briefings, messages, contacts, the newspaper, cheats, and quick settings for the hour, the season and the weather. Rosa is in your contacts. She was there first.
+- **Five themes.** Street, Meridian, Sector, Telemetry, Map sheet. Menu, scanner, map and display change together. Asked on first start, changed in the options.
 - **A page for skills.** Empty, for now, and it says so.
 - **The eraser.** Delete the street you stand in. The police believe the map more than their eyes for 45 seconds. It asks whether you are sure.
 - **Missions without an arrow.** For a while there is no scanner either. Street signs still work.

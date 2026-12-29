@@ -19,9 +19,7 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	mouse_filter = MOUSE_FILTER_IGNORE
 	_edit.max_length = 160; _edit.visible = false; _edit.context_menu_enabled = false; _edit.caret_blink = true
-	var box := Grit.sheet()
-	box.bg_color.a = 0.93; box.set_content_margin_all(6); box.content_margin_left = 10
-	for n: String in ["normal", "focus"]: _edit.add_theme_stylebox_override(n, box)
+	Look.ink(_edit, "BONE"); Look.clothe(_edit, ["normal", "focus"], "RUST", 6.0, 0.93)
 	add_child(_edit)
 	_edit.text_submitted.connect(func(s: String) -> void:
 		close()
@@ -37,7 +35,7 @@ func open() -> void:
 	if writing or Game.session == null: return
 	writing = true
 	_squad = _squad and Game.session.squad.mine() > 0
-	_edit.text = ""; _hint(); _edit.add_theme_font_size_override("font_size", Settings.letters(15))
+	_edit.text = ""; _hint(); _edit.add_theme_font_size_override("font_size", Look.letters(15))
 	_edit.visible = true; _edit.grab_focus(); _edit.edit()
 func _hint() -> void: _edit.placeholder_text = tr("To the squad. Tab: to everybody") if _squad else tr("To everybody. Tab: to the squad") if Game.session.squad.mine() else tr("To everybody. /help for more")
 func close() -> void:
@@ -63,7 +61,7 @@ func _foot() -> float:
 	return left.position.y - 10.0
 func _draw() -> void:
 	var f := get_theme_default_font()
-	var px := Settings.letters(14)
+	var px := Look.letters(14)
 	var y := _foot()
 	var w := minf(WIDE, size.x - 40.0)
 	if writing:

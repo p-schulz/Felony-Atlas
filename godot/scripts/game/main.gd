@@ -733,6 +733,7 @@ func _setting_changed(key: String) -> void:
 	match key:
 		"ui_scale": _fit()
 		"text_size": hud._layout()
+		"theme": hud._layout(); touch.queue_redraw(); hud.queue_redraw()
 		"keys": Keys.apply()
 		"flashes": view.set_steady(not Settings.get_value("flashes"))
 	if not Game.running: return
