@@ -1273,3 +1273,41 @@ Options > Game > Compare in pictures shows the same pages. Row kind `cards` in `
   A modern car with its wheels has about 20 % more than before, an old one about 3 % less.
 - **For the distance** the bodies keep the rows and columns of the net that matter most (`refine.coarse`): taking out edges tore them apart below 400 triangles. About 1,300, 700 and 340; the farthest has 60 to 100 more than before.
 - The tank is as it was.
+
+## The scanner in the hand
+
+Version 1.1.0.
+
+- **Open it** with Backspace or F1, Select on a controller, or the App button on the touch screen; the key can be changed. The game waits, except in a session. `godot/scripts/ui/handset.gd`; upright on most screens, sideways on low ones.
+- **Pages**: city map, missions, messages, contacts, newspaper, survey view, quick settings, cheats, skills. Map and newspaper are the ones that were there; closing them leads back into the hand.
+- **Missions**: the job that runs with its steps so far, a button to its place on the map, calls that wait, what standing is missing for others, and what is done. Every mission has a `brief` in `story.json`, two sentences that give nothing away. `summary` stays what the script needs, spoilers included.
+- **Messages** (`game/inbox.gd`): whatever is said in the dialog box or in a scene, 40 lines per person, kept with the world. Worlds from before start with none.
+- **Contacts**: whoever has called or been heard, with a `card` from `story.json`, and the five factions' opinions.
+- **Quick settings** apply to this city only and are kept with it. **Season** is new (`World.set_season`): it moves the date, so sun, leaves, clothes, birds and the weather's habits follow. Choosing one ends a festival. Not in a session: the others would have another season.
+- **South of the equator** leaves, birds and snow now follow the southern year. They used to have Stuttgart's.
+- **Skills** is a placeholder: what the scanner can do already, and four empty fields marked "later".
+- Tested: pages in three window sizes, saving, German. Not tested: a real controller and a real phone.
+
+## What pulls at what
+
+- `tools/mechanics-graph.html`, one file, opens in any browser: 22 core mechanics, the tensions between them and what feeds what, by strength. A click shows one of them alone; "loose ends" lists what has few links or costs only.
+- The data are two lists at the top of its script. The strengths are a judgement, not a measurement. Skills are in it as a proposal, switched off at first.
+
+## MercatorOS, and four styles to choose from
+
+- What runs on the scanner has a name: **MercatorOS**, by Datum, version 15.95. Gerardus Mercator was the first to call a book of maps an atlas; it came out in 1595. The name and a sign (`Handset.mark`) stand on the first page and on the city map. After "campaign trail", when Mira has built a new scanner, it reads "own build, not on the Atlas".
+- Long words on the tiles of the first page shrink instead of being cut off.
+- `docs/ui-styles.html`: drafts. Four styles (Meridian, Sector, Telemetry, Sheet) for main menu, options, MercatorOS and the display while playing. Fonts in it are under the SIL Open Font License. All four were built afterwards, see below.
+
+## Five themes
+
+- Options > Theme, and page 2 of the first start: **Street** (the look so far), **Meridian** (hairlines, no boxes), **Sector** (cut corners, petrol and amber, tiles), **Telemetry** (windows, fixed-width letters, numbered choices), **Map sheet** (ink on light paper). The menu changes at once, so the page is its own preview. The setting is `theme`.
+- A theme covers main menu, all pages behind it, MercatorOS, the city map and the display while playing: objective, money, heat, health, weapon, small map, dialog, choices, weapon wheel, tally, chat, touch buttons. The small map is round in Street and Meridian and square in the others.
+- In a window of at least 850 x 500 the first page of MercatorOS is laid out as a whole, with a map that shows where you are. Smaller windows and Street keep the tiles below each other.
+- `scripts/ui/look.gd` holds colours, letters, shapes and casing. Controls that draw themselves ask it; labels and boxes are dressed once (`Look.ink`, `Look.clothe`) and change with the rest. `Grit` is the fixed look of films, trailers and key signs and does not change with the theme.
+- Meridian, Telemetry and Map sheet use small letters. The menu texts are stored in capitals, so `Look.say` finds the small ones; German nouns, names and exceptions are in `lang/case.json`. **A new menu text with a German noun needs that noun there**, or it comes out in lower case.
+- Comic pop-ups and achievement cards keep their own look in every theme.
+- Left out of the drafts: the tabs of Sector and the list of sections beside the options. The menu keeps its pages.
+- The front page now fits all its entries at 720 lines. "Quit" was one scroll away before.
+- New letters: Barlow Condensed, JetBrains Mono, Archivo, all SIL Open Font License, texts in `assets/fonts/ui`. Preview pictures: `assets/guide/theme_*.webp`.
+- Test: `only=themes`.

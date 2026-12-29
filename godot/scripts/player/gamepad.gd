@@ -7,7 +7,7 @@ class_name Gamepad
 ##   held looks where the camera does and walks sideways. LB or RB held opens the wheel of weapons. Driving: left stick steers, RT accelerates, LT or B brakes and
 ##   reverses, A is the handbrake, X fires the tank's gun, LB / RB or the right stick turn the
 ##   turret. Always: Y enters, leaves and answers, D-pad up / down zoom, right changes the camera, left
-##   opens the city map, Start opens the game menu (main.gd), B skips dialog on foot. In a vehicle R3 is the
+##   opens the city map, Select (View, Share) the scanner, Start opens the game menu (main.gd), B skips dialog on foot. In a vehicle R3 is the
 ##   horn and L3 changes the radio station; on foot LB and RB change the weapon.
 ## In a helicopter the left stick flies where it points, the right one turns the nose, RT climbs, LT sinks.
 
@@ -62,7 +62,7 @@ func read(p: PlayerBody) -> Intent:
 	# To take over it needs a firm push: a worn stick that rests off centre must not lock out the keyboard.
 	if used and (active or maxf(l.length(), r.length()) > 0.5 or gas > 0.3 or brk > 0.3 or range(JOY_BUTTON_A, JOY_BUTTON_DPAD_RIGHT + 1).any(func(b: int) -> bool: return _down(b))): active = true
 	_edge(JOY_BUTTON_Y, "use"); _edge(JOY_BUTTON_DPAD_UP, "zoom_in"); _edge(JOY_BUTTON_DPAD_DOWN, "zoom_out"); _edge(JOY_BUTTON_DPAD_RIGHT, "camera")
-	_edge(JOY_BUTTON_DPAD_LEFT, "map"); _edge(JOY_BUTTON_A, "jump"); _edge(JOY_BUTTON_B, "skip")
+	_edge(JOY_BUTTON_BACK, "app"); _edge(JOY_BUTTON_DPAD_LEFT, "map"); _edge(JOY_BUTTON_A, "jump"); _edge(JOY_BUTTON_B, "skip")
 	# A push: the horn in a vehicle, held for a moment the survey view. On foot always that.
 	var r3 := _down(JOY_BUTTON_RIGHT_STICK)
 	var now := Time.get_ticks_msec()

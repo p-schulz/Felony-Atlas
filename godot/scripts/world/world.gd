@@ -30,6 +30,19 @@ var light: Daylight
 var hour := 13.0
 var day := 1                       # counts the midnights
 var doy := 172
+var season := ""                   # chosen for this city (SEASONS), "": by the calendar
+const SEASONS := { "spring": 106, "summer": 196, "autumn": 288, "winter": 20 }      # the day in the northern half
+func date_for(feast: String) -> int:
+	if feast: return Seasons.LIST[feast].doy
+	return posmod(SEASONS[season] + (182 if lat < 0.0 else 0), 365) if SEASONS.has(season) else Daylight.today()
+## The day whose season this is in the north: what leaves, birds and snow go by. Festivals bring their own.
+func season_day() -> int: return doy if lat >= 0.0 or weather.event else posmod(doy + 182, 365)
+func set_season(id: String) -> void:
+	season = id if SEASONS.has(id) else ""
+	doy = date_for(weather.event)
+	if winter() < 0.5 and weather.snow == 0.0: weather.cover = 0.0      # nobody waits for the thaw
+	if weather.preset == "cycle": weather.left = 0.0
+	apply_lighting()
 var lat := 48.8
 var rate := 1.0 / 60.0             # game hours per second: a minute per second
 var real_time := false             # the clock of the computer; nothing else turns it then
@@ -526,7 +539,7 @@ func step(dt: float) -> void:
 	elif was - hour > 12.0: day += 1
 	elif hour - was > 12.0: day = maxi(1, day - 1)       # the clock was turned back
 	clock = fmod(clock + dt, 3600.0)
-	weather.step(dt, doy, clampf(light.sun_intensity / 2.0, 0.0, 1.0) if light else 0.5)
+	weather.step(dt, season_day(), clampf(light.sun_intensity / 2.0, 0.0, 1.0) if light else 0.5)
 	apply_lighting()
 	var rs := RenderingServer
 	rs.global_shader_parameter_set("wx_wet", weather.wet)
@@ -560,16 +573,16 @@ func veil(yes: bool) -> void:
 		_veiled.clear()
 ## How bare the trees are whatever the setting says: in winter, at Christmas, and when it snows.
 func winter() -> float:
-	var d := float(doy)
+	var d := float(season_day())
 	return maxf(1.0 if weather.xmas else smoothstep(0.08, 0.35, weather.snow), maxf(1.0 - smoothstep(55.0, 70.0, d), smoothstep(328.0, 342.0, d)))
 func apply_lighting() -> void:
 	var w := weather
-	var key := Era.now.id + "%s|%s|%d|%d|%.3f|%.3f|%.3f|%.2f|%s|%s|%d|%s|%s" % [w.event, grit, roundi(hour * 240.0), doy, w.rain, w.fog, w.snow, w.cover, glow, semantic, Settings.get_value("shade"), below, under]
+	var key := Era.now.id + season + "%s|%s|%d|%d|%.3f|%.3f|%.3f|%.2f|%s|%s|%d|%s|%s" % [w.event, grit, roundi(hour * 240.0), doy, w.rain, w.fog, w.snow, w.cover, glow, semantic, Settings.get_value("shade"), below, under]
 	if key == _key: return
 	_key = key
 	var green: float = 1.0 if weather.event in ["", "xmas"] else Seasons.LIST[weather.event].get("bare", 1.0)
-	if plants: plants.set_season(doy, winter(), weather.event not in ["", "xmas"], green)
-	if outskirts: outskirts.set_season(doy, winter())
+	if plants: plants.set_season(season_day(), winter(), weather.event not in ["", "xmas"] or season != "", green)
+	if outskirts: outskirts.set_season(season_day(), winter(), season != "")
 	var high := Daylight.sun_position(lat, hour, doy)
 	light = Daylight.at(high, w.rain, w.fog, w.snow, w.cover, grit, Era.now)
 	var l := light

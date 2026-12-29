@@ -7,8 +7,10 @@ signal action(name: String)        # use, jump, map, tilt, zoom_in, zoom_out, me
 
 const TRAVEL := 56.0
 const DEAD := 0.2
-const INK := Color("f4f1ea")
-const ACCENT := Color("f2a33a")
+static var INK: Color:
+	get: return Color("f4f1ea") if Look.id != "sheet" else Look.BONE
+static var ACCENT: Color:
+	get: return Color("f2a33a") if Look.id == "street" else Look.AMBER
 
 class Knob:
 	var name: String
@@ -38,10 +40,10 @@ var _ready_hint := false
 func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	mouse_filter = MOUSE_FILTER_IGNORE
-	for q: Array in [["use", "Enter"], ["jump", "Jump"], ["fire", "Fire"], ["down", "Down"], ["turret_l", "<"], ["turret_r", ">"], ["map", "Map"], ["tilt", "3D"], ["zoom_out", "–"], ["zoom_in", "+"], ["horn", "Horn"], ["radio", "Radio"], ["scan", "Scan"], ["weapon_next", "Arms"], ["duty", "Work"], ["menu", "Menu"]]:
+	for q: Array in [["use", "Enter"], ["jump", "Jump"], ["fire", "Fire"], ["down", "Down"], ["turret_l", "<"], ["turret_r", ">"], ["map", "Map"], ["app", "App"], ["tilt", "3D"], ["zoom_out", "–"], ["zoom_in", "+"], ["horn", "Horn"], ["radio", "Radio"], ["scan", "Scan"], ["weapon_next", "Arms"], ["duty", "Work"], ["menu", "Menu"]]:
 		var k := Knob.new()
 		k.name = q[0]; k.text = q[1]
-		k.round_shape = q[0] not in ["map", "tilt", "zoom_out", "zoom_in", "horn", "radio", "scan", "weapon_next", "menu", "duty"]
+		k.round_shape = q[0] not in ["map", "app", "tilt", "zoom_out", "zoom_in", "horn", "radio", "scan", "weapon_next", "menu", "duty"]
 		_knobs[q[0]] = k
 	_knobs.fire.border = Color(1, 0.42, 0.35, 0.7)
 	resized.connect(_layout)
@@ -74,6 +76,7 @@ func _layout() -> void:
 		if tight: _knobs[util[i]].rect = Rect2(Vector2(10 + safe.x + (i + 1) % 2 * 56, top + (i + 1) / 2 * 48), Vector2(48, 40))
 		elif tall: _knobs[util[i]].rect = Rect2(Vector2(s.x - 58 - safe.z, top + i * 48), Vector2(48, 40))
 		else: _knobs[util[i]].rect = Rect2(Vector2(s.x / 2 - 164 + i * 56, 8 + safe.y), Vector2(48, 40))
+	_knobs.app.rect = Rect2(Vector2(10 + safe.x, top + 192) if tight else Vector2(66 + safe.x, top) if tall else Vector2(s.x / 2 + 228, 8 + safe.y), Vector2(48, 40))
 	_knobs.menu.rect = Rect2(Vector2(10 + safe.x, top) if tall else Vector2(s.x / 2 - 220, 8 + safe.y), Vector2(50, 40))
 	queue_redraw()
 
@@ -175,7 +178,7 @@ func _draw() -> void:
 	for k: Knob in _knobs.values():
 		if not k.visible: continue
 		var hot: bool = k.finger >= 0 or (k.name == "tilt" and tilt_on)
-		var fill := ACCENT if hot else Color(0.063, 0.071, 0.082, 0.55)
+		var fill := ACCENT if hot else Color(0.063, 0.071, 0.082, 0.55) if Look.id == "street" else Color(Look.SOOT, 0.6 if Look.id != "sheet" else 0.8)
 		var edge := ACCENT if hot or (k.name == "use" and _ready_hint) else k.border
 		var c := k.rect.get_center()
 		if k.round_shape:
@@ -186,8 +189,8 @@ func _draw() -> void:
 			b.bg_color = fill; b.border_color = edge; b.set_border_width_all(2); b.set_corner_radius_all(8)
 			draw_style_box(b, k.rect)
 		var fs := 18 if k.text.length() == 1 else 14
-		var t := font.get_string_size(tr(k.text).to_upper(), HORIZONTAL_ALIGNMENT_CENTER, -1, fs)
-		draw_string(font, c + Vector2(-t.x / 2, fs * 0.36), tr(k.text).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color("1b1305") if hot else INK)
+		var t := font.get_string_size(Look.loud(tr(k.text)), HORIZONTAL_ALIGNMENT_CENTER, -1, fs)
+		draw_string(font, c + Vector2(-t.x / 2, fs * 0.36), Look.loud(tr(k.text)), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color("1b1305") if hot else INK)
 	if _finger >= 0:
 		draw_circle(_base, 56, Color(0.063, 0.071, 0.082, 0.3))
 		draw_arc(_base, 55, 0, TAU, 48, Color(1, 1, 1, 0.35), 2.0, true)

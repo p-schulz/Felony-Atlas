@@ -18,6 +18,7 @@ const ZOOM_MAX := 3.0
 
 var city := CityMap.new()
 var paper := Paper.new()
+var app := Handset.new()
 var photo := PhotoMode.new()
 var film := Cinema.new()
 var _rhythm := 0.0
@@ -137,6 +138,10 @@ func _ready() -> void:
 	_ring.mesh = ring; _ring.material_override = m; _ring.scale.y = 0.1; _ring.visible = false
 	_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_ring)
+	$Ui.add_child(app); $Ui.move_child(app, menu.get_index())
+	app.closed.connect(_city_closed)
+	app.go.connect(_from_app)
+	Bus.said.connect(func(lines: Array, _replace: bool) -> void: if Game.running and not Cinema.on: Game.inbox.hear(lines))
 	$Ui.add_child(city); $Ui.move_child(city, menu.get_index())
 	city.closed.connect(_city_closed)
 	$Ui.add_child(paper); $Ui.move_child(paper, menu.get_index())
@@ -381,14 +386,15 @@ func start(options := {}) -> void:
 	Game.race = Race.new()
 	Game.route = Route.new()
 	Game.ride = Ride.new()
-	Game.news = News.new()
+	Game.news = News.new(); Game.inbox = Inbox.new()
 	Game.beat.clear(); Game.beat = Beat.new()
 	Game.war = War.new(); Game.crew = Crew.new(); Game.endless = Endless.new(); Game.heist = Heist.new()
 	Game.goods = Goods.new(); Game.fuel = Fuel.new()
 	Game.weapons.reset()
 	world.glow = s.get_value("glow"); world.retro = s.get_value("retro"); world.grit = s.get_value("style") == "gritty"; world.contact = s.get_value("contact"); world.mirrors = s.get_value("mirrors")
 	var feast := "" if Game.sandbox.on else Seasons.chosen(str(world.package.manifest.get("country")))
-	world.doy = Seasons.LIST[feast].doy if feast else Daylight.today()
+	world.season = ""
+	world.doy = world.date_for(feast)
 	world.set_shadows(s.get_value("shadows"))
 	world.set_lights(s.get_value("lighting"))
 	world.set_outline(s.get_value("outline")); world.set_ink(s.get_value("ink") / 100.0)
@@ -590,7 +596,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		elif digit >= 0 and digit <= 9: Game.weapons.select(Weapons.LIST.keys()[(digit + 9) % 10])
 ## What happens once when a key goes down; what is held is asked for elsewhere.
 func _by_key(e: InputEvent) -> bool:
-	for a: String in ["use", "fire", "classic", "shadows", "tilt", "follow", "semantic", "map", "pause", "controls", "radius", "next_time", "hour_back", "hour_forward", "weather", "retro", "blood", "glow", "trees", "zoom_in", "zoom_out", "skip", "horn", "radio", "sound", "weapon_next", "duty", "photo", "perf", "profile", "scan"]:
+	for a: String in ["use", "fire", "classic", "shadows", "tilt", "follow", "semantic", "map", "app", "pause", "controls", "radius", "next_time", "hour_back", "hour_forward", "weather", "retro", "blood", "glow", "trees", "zoom_in", "zoom_out", "skip", "horn", "radio", "sound", "weapon_next", "duty", "photo", "perf", "profile", "scan"]:
 		if e.is_action(a): _action(a); get_viewport().set_input_as_handled(); return true
 	if e.is_action("brake"): _action("jump"); return true
 	return false
@@ -603,6 +609,7 @@ func _escape() -> void:
 	if Benchmark.on: film.stop()
 	elif Cinema.on: film.skip()
 	elif menu.visible: menu.back()
+	elif app.visible: app.back()
 	elif city.visible: city.close()
 	elif paper.visible: paper.close()
 	elif photo.visible: photo.close()
@@ -635,7 +642,20 @@ func read_paper() -> void:
 	if not Game.running or Game.news.paper.is_empty(): return
 	hud.visible = false; touch.set_active(false); _aim_firing = false
 	paper.open()
+## The scanner in the hand. What it opens on the whole screen comes back to it.
+var _in_hand := false
+func open_app(page := "home") -> void:
+	if not Game.running or menu.visible or Cinema.on or Game.classic.frozen(): return
+	hud.visible = false; touch.set_active(false); _aim_firing = false
+	Game.pad_active = pad.active
+	app.open(page)
+func _from_app(what: String, at: Vector2) -> void:
+	match what:
+		"map": _in_hand = true; city.open(); if at != Vector2.INF: city.at = at
+		"news": _in_hand = true; read_paper()
+		"survey": _city_closed(); Game.scanner.press()
 func _city_closed() -> void:
+	if _in_hand: _in_hand = false; app.open(); return
 	hud.visible = true
 	touch.set_active(Game.touch)
 	pad.hold()
@@ -668,6 +688,7 @@ func _action(a: String) -> void:
 			hud.visible = false; touch.set_active(false); _aim_firing = false
 			Game.pad_active = pad.active
 			city.open()
+		"app": open_app()
 		"photo": take_photos()
 		"perf": Settings.put("perf", { "off": "short", "short": "full", "full": "off" }[Settings.get_value("perf")])
 		"profile": record_profile()
@@ -712,6 +733,7 @@ func _setting_changed(key: String) -> void:
 	match key:
 		"ui_scale": _fit()
 		"text_size": hud._layout()
+		"theme": hud._layout(); touch.queue_redraw(); hud.queue_redraw()
 		"keys": Keys.apply()
 		"flashes": view.set_steady(not Settings.get_value("flashes"))
 	if not Game.running: return
@@ -755,7 +777,7 @@ func _setting_changed(key: String) -> void:
 func celebrate(id: String) -> void:
 	if id == world.weather.event or Game.sandbox.on: return
 	var was := world.weather.xmas
-	world.doy = Seasons.LIST[id].doy if id else Daylight.today()
+	world.doy = world.date_for(id)
 	if id == "xmas": world.weather.set_preset("cycle")
 	elif was: world.weather.set_preset(Settings.get_value("weather"))
 	world.set_event(id)
@@ -1076,7 +1098,7 @@ func _process(delta: float) -> void:
 	Prof.finish()
 	_keep(delta)
 ## Busy with something that hides the city.
-func away() -> bool: return menu.visible or city.visible or paper.visible or photo.visible
+func away() -> bool: return menu.visible or app.visible or city.visible or paper.visible or photo.visible
 ## The world saves itself: now and then, and when something was achieved.
 func _keep(delta: float) -> void:
 	_save_in -= delta

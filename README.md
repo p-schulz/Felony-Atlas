@@ -168,6 +168,7 @@ the phone stops ringing. This is considered realistic.
 | Camera: tilt it, turn it with you | T, F | 3D |
 | Camera angle | Page Up / Down, Alt + wheel | Drag on the right |
 | City map | M | Map |
+| Scanner: map, missions, messages, settings | Backspace or F1 | App |
 | Survey view, once the story hands it out | C, held or pressed | Scan |
 | In survey view: switch it, delete the street | E, M | Enter, Map |
 | Work: taxi, ambulance, police, fire | Caps Lock | Work |

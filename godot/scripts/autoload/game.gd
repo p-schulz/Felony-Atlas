@@ -53,6 +53,7 @@ var lifts: Lifts                   # up tall buildings, on the outside
 var town: Town                     # washes, hiding places, taxi ranks
 var crossings: Crossings          # barriers, and what trains do to cars
 var news := News.new()
+var inbox := Inbox.new()
 var animals: Animals
 var main: Node
 var sandbox: Sandbox

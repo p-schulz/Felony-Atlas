@@ -16,6 +16,7 @@ var light: bool = OS.has_feature("mobile")
 var touch: bool = OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios")
 var values := {
 	"map": "stuttgart-small" if light else "stuttgart",
+	"theme": "street",                              # of menus, scanner and display, one of Look.ORDER
 	"language": "auto",                             # or "en", "de"
 	"traffic_radius": 150 if light else 250,        # m simulated around the view, 0 the whole map
 	"fuel": false,
@@ -114,12 +115,13 @@ func _init() -> void:
 	if not values.textures in ["plain", "fine"]: values.textures = "plain"
 	if not values.lighting in ["near", "full"]: values.lighting = "near"
 	if not values.camera in ["above", "tilt", "follow"]: values.camera = "above"
+	if not values.theme in Look.ORDER: values.theme = "street"
 	if not values.language in ["auto", "en", "de"]: values.language = "auto"
 static func _ints(d: Dictionary) -> Dictionary:
 	var out := {}
 	for k: Variant in d: if (k is String or k is int) and d[k] is int: out[k] = d[k]
 	return out
-func _ready() -> void: Lang.apply(values.language)
+func _ready() -> void: Lang.apply(values.language); Look.wear(values.theme)
 
 ## On and off so many times a second; slowly for whoever wants nothing to flash.
 func blink(hz: float) -> bool: return fmod(Time.get_ticks_msec() / 1000.0 * (hz if values.flashes else minf(hz, 0.5)), 1.0) < 0.5
@@ -138,6 +140,7 @@ func put(key: String, value: Variant) -> void:
 	if values[key] == value: return
 	values[key] = value
 	if key == "language": Lang.apply(value)
+	if key in ["language", "theme"]: Look.wear(values.theme)
 	changed.emit(key)
 	if volatile: return
 	var cfg := ConfigFile.new()

@@ -28,7 +28,7 @@ func _ready() -> void:
 	main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	main.set_process(false)
-	for t: String in ["live"] if only == "live" else ["packages", "textures", "daylight", "weather", "drive", "small", "bench", "start", "enter", "jobs", "combat", "medics", "bumps", "corners", "reel", "sandbox", "town", "sites", "police", "search", "duty", "beat", "stream", "finds", "tank", "heli", "water", "poles", "props", "bikes", "places", "trade", "rules", "rails", "news", "money", "extras", "streets", "power", "load", "below", "indoors", "tunnels", "santa", "festive", "feasts", "gifts", "race", "feats", "plants", "fire", "fronts", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "scanner", "again", "editor", "traffic", "input", "look", "choices", "signs", "works", "size", "ui", "film", "worlds", "sound", "maker", "boarding", "damage", "churches", "tracks", "outskirts", "clothes", "impact", "habits", "alarms", "horns", "drinks", "interface", "net", "company", "eras"]:
+	for t: String in ["live"] if only == "live" else ["packages", "textures", "daylight", "weather", "drive", "small", "bench", "start", "enter", "jobs", "combat", "medics", "bumps", "corners", "reel", "sandbox", "town", "sites", "police", "search", "duty", "beat", "stream", "finds", "tank", "heli", "water", "poles", "props", "bikes", "places", "trade", "rules", "rails", "news", "app", "money", "extras", "streets", "power", "load", "below", "indoors", "tunnels", "santa", "festive", "feasts", "gifts", "race", "feats", "plants", "fire", "fronts", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "scanner", "again", "editor", "traffic", "input", "look", "choices", "signs", "works", "size", "ui", "film", "worlds", "sound", "maker", "boarding", "damage", "churches", "tracks", "outskirts", "clothes", "impact", "habits", "alarms", "horns", "drinks", "interface", "themes", "net", "company", "eras"]:
 		if only and t not in only.split(",") and t != "start": continue
 		var t0 := Time.get_ticks_msec()
 		var f := failed
@@ -1434,6 +1434,60 @@ func t_rails() -> void:
 	r.travel(stops[0], stops[1])
 	ok(Game.money == 7 and pt(p).distance_to(Vector2(stops[1].x, stops[1].y)) < 11.0, "there")
 ## The newspaper, the hours of the day, dogs and pigeons.
+## Every style on every page of menu and scanner, and the casing of the two languages.
+func t_themes() -> void:
+	var menu: StartMenu = main.menu
+	var was: String = Settings.get_value("theme")
+	var h: Handset = main.app
+	for id: String in Look.ORDER:
+		Settings.put("theme", id)
+		ok(Look.id == id and FileAccess.file_exists("res://assets/guide/theme_%s.webp.import" % id), "it can be worn: " + id)
+		menu.visible = true
+		for page: String in ["main", "options", "game", "graphics", "themes", "cams", "ctl", "first", "status", "credits", "ask"]:
+			if page == "ask": menu._ask("DELETE THIS WORLD?", func() -> void: pass)
+			else: menu._root(page)
+			await get_tree().process_frame
+		menu.visible = false
+		h.open(); h.size = Vector2(1280, 720); h._lay()
+		var room := Rect2(Vector2.ZERO, h._view.size).grow(1.0)
+		ok(h._wide == (id != "street") and (not h._wide or h._items.all(func(q: Dictionary) -> bool: return room.encloses(q.r))), "the first page of the scanner fits: " + id, h._items.map(func(q: Dictionary) -> Rect2: return q.r))
+		for page: String in ["missions", "messages", "contacts", "quick", "cheats", "skills"]: h._to(page); await get_tree().process_frame
+		h._put_away()
+	Settings.put("theme", "sheet")
+	ok(Look.say("SAVE AND QUIT") == "Save and quit" and Look.say("24 H") == "24 h" and Look.say("ALSO ALT + ENTER") == "Also Alt + Enter", "small letters in English", Look.say("ALSO ALT + ENTER"))
+	var lang: String = Settings.get_value("language")
+	Settings.put("language", "de")
+	ok(Look.say("ZUM ANSEHEN") == "Zum Ansehen" and Look.say("WEG ZUR TELEFONZELLE") == "Weg zur Telefonzelle", "and in German", Look.say("ZUM ANSEHEN"))
+	Settings.put("language", lang); Settings.put("theme", was)
+func t_app() -> void:
+	await fresh()
+	Game.classic.set_enabled(true)
+	var h: Handset = main.app
+	Bus.said.emit([{ "who": "garage", "text": "One." }, { "who": "self", "text": "Two." }], true)
+	Bus.say("self", "Nobody hears this.")
+	ok(Game.inbox.threads.garage.unread == 1 and Game.inbox.threads.garage.lines.size() == 2 and Game.inbox.order.size() == Game.inbox.threads.size(), "what was said is a message", Game.inbox.threads)
+	main._action("app")
+	ok(h.visible and main.away() and not main.hud.visible, "it opens and the game waits")
+	for w: Vector2 in [Vector2(390, 844), Vector2(812, 375), Vector2(1280, 720)]:
+		h.size = w
+		for q: Array in Handset.TITLES.keys().map(func(p: String) -> Array: return [p, "garage" if p in ["thread", "contact"] else Story.data.missions[0].id if p == "brief" else ""]):
+			h._to(q[0], q[1])
+			var wrong: Array = h._items.filter(func(o: Dictionary) -> bool: return o.r.end.x > h._view.size.x + 0.5 or o.r.size.y < 1.0)
+			if wrong or h._items.is_empty(): ok(false, "everything has its place", [w, q, wrong.size()])
+	ok(Game.inbox.threads.garage.unread == 0, "read is read")
+	h._knob("home")
+	ok(h._page == "home" and h._items.filter(func(o: Dictionary) -> bool: return o.k == "app").size() == Handset.APPS.size(), "home")
+	h._start("map"); ok(main.city.visible and not h.visible, "to the map"); main.city.close(); ok(h.visible, "and back into the hand")
+	h._keys = true; h._sel = 0; h._move(Vector2.DOWN); ok(h._items[h._sel].id == "contacts" if h._items[0].r.size.x > 100 else true, "down is down", h._items[h._sel].get("id"))
+	h._to("quick")
+	var w := Game.world
+	if w.weather.event: main.celebrate("")
+	w.set_season("summer"); ok(w.winter() < 0.01 and w.air() > 10.0, "summer", w.air())
+	w.set_season("winter"); ok(w.winter() > 0.99, "winter")
+	var kept := Game.save.capture()
+	ok(kept.season == "winter" and kept.inbox.threads.has("garage"), "both are kept")
+	w.set_season("")
+	h.close(); ok(not h.visible and main.hud.visible and not main.away(), "away with it")
 func t_news() -> void:
 	await fresh()
 	var n := Game.news
@@ -2381,7 +2435,11 @@ func t_german() -> void:
 	for v: Dictionary in Custom.TYPES.values(): want[v.name] = 1
 	for t: String in ["Get the case from inside", "Get out", "ANY DOOR", "Bring it in"]: want[t] = 1
 	for id: String in Atlas.DAYS: want[id] = 1
-	for q: Array in Keys.LIST + Keys.PAD: want[q[1]] = 1
+	for q: Array in Keys.LIST + Keys.PAD + Handset.APPS + Handset.LATER: want[q[1]] = 1
+	for q: Array in Handset.LATER: want[q[0]] = 1
+	for q: String in Handset.TITLES.values() + Handset.ABLE.values() + ["Select", "SPRING", "SUMMER", "AUTUMN", "WINTER"]: want[q] = 1
+	for q: Dictionary in d.missions: want[q.brief] = 1
+	for q: Dictionary in d.characters.values(): if q.has("card"): want[q.card] = 1
 	for q: String in Keys.MOUSE.values(): want[q] = 1
 	for q: Array in News.STORIES.values() + News.QUIET: want[q[-2]] = 1; want[q[-1]] = 1
 	for q: String in News.FILL + StartMenu.TIPS: want[q] = 1

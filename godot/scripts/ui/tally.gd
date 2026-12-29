@@ -24,7 +24,7 @@ var _left := 0.0
 var _rows := GridContainer.new()
 
 func _ready() -> void:
-	add_theme_stylebox_override("panel", Grit.sheet(Grit.GREEN)); mouse_filter = MOUSE_FILTER_IGNORE; visible = false
+	Look.clothe(self, ["panel"], "GREEN"); mouse_filter = MOUSE_FILTER_IGNORE; visible = false
 	_rows.columns = 3; _rows.add_theme_constant_override("h_separation", 14); _rows.add_theme_constant_override("v_separation", 2)
 	add_child(_rows)
 func clear() -> void: _of = {}; _left = 0.0; visible = false
@@ -69,9 +69,9 @@ func _row(name: String, value: String, extra: int, sum := false) -> void:
 	for i in 3:
 		var l := Label.new()
 		l.text = texts[i]; l.mouse_filter = MOUSE_FILTER_IGNORE
-		l.add_theme_font_size_override("font_size", Settings.letters(17 if sum else 14))
-		if sum: l.add_theme_font_override("font", Grit.head())
-		l.add_theme_color_override("font_color", Grit.DUST if i == 0 and not sum else Grit.BONE if i < 2 else Grit.GREEN if extra > 0 else Grit.DUST)
+		l.add_theme_font_size_override("font_size", Look.letters(17 if sum else 14, sum))
+		if sum: l.add_theme_font_override("font", Look.head())
+		l.add_theme_color_override("font_color", Look.DUST if i == 0 and not sum else Look.BONE if i < 2 else Look.GREEN if extra > 0 else Look.DUST)
 		if i: l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; l.size_flags_horizontal = SIZE_EXPAND_FILL
 		_rows.add_child(l)
 func _process(dt: float) -> void:

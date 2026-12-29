@@ -38,9 +38,7 @@ class Face extends Control:
 		draw_rect(r.grow(-1), Color(0, 0, 0, 0.8), false, 2.0)
 
 func _ready() -> void:
-	var box := Grit.sheet(Grit.AMBER, 10.0)
-	box.bg_color.a = 0.92
-	add_theme_stylebox_override("panel", box)
+	Look.clothe(self, ["panel"], "AMBER", 10.0, 0.92)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)
 	add_child(row)
@@ -51,11 +49,11 @@ func _ready() -> void:
 	var col := VBoxContainer.new()
 	col.size_flags_horizontal = SIZE_EXPAND_FILL
 	row.add_child(col)
-	_name.uppercase = true
+	Look.ink(_name, "", false, true)
 	_name.add_theme_font_size_override("font_size", 13)
 	_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_text.add_theme_font_size_override("font_size", 16)
-	_text.add_theme_color_override("font_color", Grit.BONE)
+	Look.ink(_text, "BONE")
 	_text.custom_minimum_size = Vector2(0, 46)
 	col.add_child(_name); col.add_child(_text)
 	for c: Control in [row, col, _face, _name, _text]: c.mouse_filter = MOUSE_FILTER_IGNORE
@@ -65,7 +63,7 @@ func _ready() -> void:
 ## On the bottom edge of the parent, `up` above it; longer lines make the box grow upward.
 func place(x: float, width: float, up: float, small := false) -> void:
 	_face.custom_minimum_size = Vector2.ONE * (56 if small else 72)
-	_text.add_theme_font_size_override("font_size", Settings.letters(14 if small else 16)); _name.add_theme_font_size_override("font_size", Settings.letters(13))
+	_text.add_theme_font_size_override("font_size", Look.letters(14 if small else 16)); _name.add_theme_font_size_override("font_size", Look.letters(13))
 	_text.add_theme_constant_override("line_spacing", 0 if small else 3)
 	_text.custom_minimum_size.y = 40 if small else 46
 	grow_vertical = GROW_DIRECTION_BEGIN
@@ -90,7 +88,7 @@ func _next() -> void:
 	var c: Array = Story.character(_cur.who)
 	_face.who = _cur.who; _face.queue_redraw()
 	_name.text = tr(c[0])
-	_name.add_theme_color_override("font_color", Color(c[1]).lightened(0.25))
+	_name.add_theme_color_override("font_color", Look.name(Color(c[1])))
 	_text.text = _cur.text
 	_text.visible_characters = 0
 func _gui_input(e: InputEvent) -> void:
