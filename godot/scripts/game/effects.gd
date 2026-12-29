@@ -39,6 +39,7 @@ func _ready() -> void:
 	add_child(marker); add_child(booth); add_child(loose); add_child(particles); add_child(fountains); add_child(skids); add_child(ruts)
 	_blast.light_color = Color("ffa040"); _blast.omni_attenuation = 1.6; _blast.visible = false
 	add_child(_blast)
+	Game.world.lights.extra.append(_blast)
 	for i in 4:
 		var l := OmniLight3D.new()
 		l.light_color = Color("ff8a30"); l.omni_attenuation = 1.4; l.visible = false

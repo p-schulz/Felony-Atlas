@@ -76,6 +76,9 @@ func _ready() -> void:
 	_rain = _drops(26000 if Settings.light else 72000, true)
 	add_child(snow_tracks)
 	_snow = _drops(15000 if Settings.light else 42000, false)
+	# Between them many more, seen in the light of lamps only.
+	if not Settings.light:
+		for lines: bool in [true, false]: _sparks.append(_drops(60000 if lines else 40000, lines)); (_sparks[-1].material_override as ShaderMaterial).set_shader_parameter("fine", 0.75)
 	add_child(lights)
 
 func _drops(n: int, lines: bool) -> MeshInstance3D:
@@ -584,6 +587,8 @@ func apply_lighting() -> void:
 	var k := l.hemi_intensity / PI / shade
 	rs.global_shader_parameter_set("lx_sky", Vector3(l.hemi_sky.r, l.hemi_sky.g, l.hemi_sky.b) * k)
 	rs.global_shader_parameter_set("lx_ground", Vector3(l.hemi_ground.r, l.hemi_ground.g, l.hemi_ground.b) * k)
+	# What falls through the air is lit from everywhere: sky, ground, and the sun from one side.
+	_air = (Vector3(l.hemi_sky.r, l.hemi_sky.g, l.hemi_sky.b) * 0.65 + Vector3(l.hemi_ground.r, l.hemi_ground.g, l.hemi_ground.b) * 0.35) * k + Vector3(l.sun_color.r, l.sun_color.g, l.sun_color.b) * l.sun_intensity / PI * 0.3
 	rs.global_shader_parameter_set("lx_night", night)
 	rs.global_shader_parameter_set("wx_grit", 1.0 if grit and not semantic else 0.0)
 	rs.global_shader_parameter_set("lx_hour", hour)
@@ -637,26 +642,37 @@ func apply_lighting() -> void:
 ## How far rain and snow have come, summed up frame by frame: with speed times clock every change of the
 ## speed would move all of them at once.
 var _fell := Vector2.ZERO            # rain, snow
+var _air := Vector3.ZERO
+var _sparks: Array[MeshInstance3D] = []      # rain, snow
 var _drift := PackedVector2Array([Vector2.ZERO, Vector2.ZERO])
 func _update_drops(dt: float) -> void:
 	var w := weather
 	_rain.visible = w.rain > 0.01 and not below and not under and not semantic
 	_snow.visible = w.snow > 0.01 and not below and not under and not semantic
-	if not (_rain.visible or _snow.visible): return
+	lights.drops = _rain.visible or _snow.visible
+	for i in _sparks.size(): _sparks[i].visible = [_rain, _snow][i].visible and night > 0.15
+	if not lights.drops: return
 	var level := log(clampf(view_height * 1.25, 36, 150) / 36.0) / log(1.5)
 	var pace := Vector2(8.0 + w.rain * 4.0, 1.0 + w.snow * 1.6)
 	var blow: Array[Vector2] = [Vector2(1.5, 0.8), Vector2(0.6 + w.snow * 3.5, 0.3 + w.snow * 1.6)]
 	_fell = Vector2(fmod(_fell.x + pace.x * dt, 20000.0), fmod(_fell.y + pace.y * dt, 20000.0))
 	for i in 2: _drift[i] += blow[i] * dt
+	# By day in the colour of the sky, a little brighter than what is behind; at night only as bright as the light there
+	# is, and what comes from lamps and vehicles on top (drops_light.gdshaderinc).
 	var c := Vector3(light.hemi_sky.r, light.hemi_sky.g, light.hemi_sky.b)
-	var m: ShaderMaterial = _rain.material_override
-	if _rain.visible:
-		for p: Array in [["center", focus], ["level", level], ["fell", _fell.x], ["drift", _drift[0]], ["speed", pace.x], ["len", 0.7 + w.rain * 0.9], ["amount", w.rain], ["opacity", 0.28 + w.rain * 0.32],
-			["tint", c * minf(1.2, light.hemi_intensity * 0.62) + Vector3.ONE * (0.06 + 0.22 * night)]]: m.set_shader_parameter(p[0], p[1])
-	m = _snow.material_override
-	if _snow.visible:
+	var dark := smoothstep(0.45, 0.95, night)
+	if _rain.visible: for m in _skins(0):
+		for p: Array in [["center", focus], ["level", level], ["fell", _fell.x], ["drift", _drift[0]], ["speed", pace.x], ["glint", 5.0], ["len", 0.7 + w.rain * 0.9], ["amount", w.rain], ["opacity", 0.28 + w.rain * 0.32],
+			["tint", (c * minf(1.2, light.hemi_intensity * 0.62) + Vector3.ONE * 0.06).lerp(_air * 1.6, dark)]]: m.set_shader_parameter(p[0], p[1])
+		lights.around(m, 12 if Settings.light else 32)
+	if _snow.visible: for m in _skins(1):
 		for p: Array in [["center", focus], ["level", level], ["fell", _fell.y], ["drift", _drift[1]], ["clock", clock], ["wind", blow[1]], ["amount", minf(1.0, 0.15 + w.snow)],
-			["opacity", 0.65 + 0.3 * w.snow], ["tint", c * minf(1.3, 0.35 + light.hemi_intensity * 0.6) + Vector3.ONE * (0.25 + 0.15 * night)]]: m.set_shader_parameter(p[0], p[1])
+			["opacity", 0.65 + 0.3 * w.snow], ["tint", (c * minf(1.3, 0.35 + light.hemi_intensity * 0.6) + Vector3.ONE * 0.25).lerp(_air, dark)]]: m.set_shader_parameter(p[0], p[1])
+		lights.around(m, 12 if Settings.light else 32)
+func _skins(i: int) -> Array[ShaderMaterial]:
+	var out: Array[ShaderMaterial] = [[_rain, _snow][i].material_override]
+	if _sparks and _sparks[i].visible: out.append(_sparks[i].material_override)
+	return out
 
 # ---------- what the player changes ----------
 func set_shadows(on: bool) -> void:

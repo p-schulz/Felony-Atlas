@@ -1252,3 +1252,12 @@ Options > Game > Compare in pictures shows the same pages. Row kind `cards` in `
 - The lamps are `CarBody.hazard`; with an older library it only beeps. Without "flashing lights" in the options they stay lit instead.
 - The car alarm of the scanner is the same now, and works on every parked car.
 - The sound is the horn that was there, a little higher or lower per car.
+
+## Rain and snow in the light
+
+- **At night** drops and flakes are as bright as the light of the sky makes them, no longer brighter than the houses behind them. By day nothing changed.
+- **Lamps, headlights, tail lights, sirens and explosions** light them (`shaders/drops_light.gdshaderinc`): once per drop, in the vertex shader, with the colour, cone and falloff of the light itself. Brighter against the light than with it. No shadows: a lamp also shines on drops behind a wall.
+  `CityLights.around` picks the nearest lights within 70 m, 32 at most (12 with the light renderer); the furthest fade, so none pops in.
+- **Between them** fall 60,000 more drops or 40,000 more flakes, smaller, and seen only where a lamp shines. They are drawn at night only and not with the light renderer (`_sparks` in `world.gd`).
+- Shape, speed and number of the drops that were there are the same.
+- Not measured: what it costs on a graphics card.
