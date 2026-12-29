@@ -45,7 +45,7 @@ public:
 	bool steady = false;                        // sirens shine instead of flashing
 	bool semantic = false;
 	// People: a row of texels each, 22 bones of three and then what they look like (shaders/person.gdshaderinc).
-	static const int LOOKS_AT = 84, ROW = 98;
+	static const int LOOKS_AT = 93, ROW = 107;
 	std::vector<float> rows;
 	V3 eye;                                     // where the camera is
 	double fine = 9;                            // m: up to here everything has all its triangles, then level by level fewer (level_at)

@@ -102,6 +102,21 @@ python3 tools/build-people.py people-raw
 godot --headless --path godot --script res://tests/pack_people.gd -- "$PWD/people-raw"
 ```
 
+Heads, hands and the folds of clothes come from Blender's Python module (needs Python 3.13, about four minutes; results are in the repository, so only
+after changing a shape). Then the two steps above again, and `pack_lods.gd`:
+
+```bash
+pip install bpy==5.3.1 scipy pillow
+```
+
+```bash
+python3 tools/sculpt-people.py     # or one of: head hand body
+```
+
+```bash
+python3 tools/weave-fabrics.py     # the threads of eight fabrics; needs only numpy and Pillow
+```
+
 Story: edit `godot/story/story.json`, then `node tools/story-doc.mjs` writes `docs/story.md`.
 
 Sound (needs `ffmpeg`, and `flite` for the voices; the results are in the repository):

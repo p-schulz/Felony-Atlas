@@ -6,6 +6,7 @@ render_mode diffuse_lambert;
 #include "person.gdshaderinc"
 uniform sampler2D faces : source_color, filter_linear_mipmap, repeat_disable;
 uniform sampler2D tops : source_color, filter_linear_mipmap, repeat_disable;
+uniform sampler2D bumps : hint_normal, filter_linear_mipmap, repeat_disable;      // of head and hands close by, baked by tools/sculpt-people.py
 uniform sampler2D limbs : source_color, filter_linear_mipmap, repeat_disable;
 const vec3 IRIS[6] = { vec3(0.10, 0.045, 0.018), vec3(0.055, 0.024, 0.012), vec3(0.13, 0.24, 0.36), vec3(0.10, 0.19, 0.10), vec3(0.17, 0.11, 0.035), vec3(0.20, 0.25, 0.27) };
 global uniform float lx_neon;      // share of people with light in their clothes (eras)
@@ -13,17 +14,26 @@ varying flat int v_row;
 varying flat int v_kind;
 varying vec3 v_rest;               // the place on the body, m
 varying vec3 v_out;                // the normal there
+varying vec2 v_bump;               // the place on it, 0: none
 varying vec3 v_part;               // arm, corners in the shade, nails
 
 void vertex() {
 	v_row = int(INSTANCE_CUSTOM.x + 0.5); v_kind = int(round(CUSTOM0.w * 255.0));
 	if (v_kind == 1 && INSTANCE_CUSTOM.y > 0.5) v_kind = 4;                                // tails of a coat
-	v_rest = VERTEX; v_out = NORMAL;
+	v_rest = VERTEX; v_out = NORMAL; v_bump = CUSTOM1.xy;
 	float arm;
 	embody(VERTEX, NORMAL, CUSTOM0, UV, v_row, arm);
 	v_part = vec3(arm, UV2);
 }
 
+uniform sampler2DArray fabrics : filter_linear_mipmap_anisotropic, repeat_enable;      // threads: tools/weave-fabrics.py
+const float TILE[8] = { 0.045, 0.055, 0.050, 0.040, 0.060, 0.070, 0.060, 0.090 };      // m
+// n leans as the picture b says, in the frame its place (dx, dy: the gradients) has on the surface.
+vec3 lean(vec3 n, vec3 face, vec3 along, vec3 over, vec2 dx, vec2 dy, vec2 b) {
+	vec3 p = cross(over, face), q = cross(face, along), t = p * dx.x + q * dy.x, u = -(p * dx.y + q * dy.y);
+	float size = max(dot(t, t), dot(u, u));
+	return size > 0.0 ? normalize((t * b.x + u * b.y) * inversesqrt(size) * sign(dot(cross(along, over), face)) + n * sqrt(max(1.0 - dot(b, b), 0.05))) : n;
+}
 float dice(vec2 p) { return fract(sin(dot(floor(p), vec2(12.9, 78.2))) * 4375.5); }
 // A picture on a sheet; the gradients of what runs through it without a break, as cells must not bleed at their borders.
 vec4 cell(sampler2D s, vec2 uv, vec2 at, vec2 n, vec2 inset) { vec2 dx = dFdx(uv) / n, dy = dFdy(uv) / n; vec4 t = textureGrad(s, (at + clamp(uv, inset, 1.0 - inset)) / n, dx, dy); t.rgb = to_linear(t.rgb); return t; }
@@ -48,9 +58,14 @@ void fragment() {
 	else {
 		vec4 shirt = look_up(LOOKS, v_row), legs = look_up(LOOKS + 1, v_row), skin = look_up(LOOKS + 2, v_row), hair = look_up(LOOKS + 3, v_row), shoe = look_up(LOOKS + 4, v_row), mood = look_up(LOOKS + 5, v_row), cut = look_up(LOOKS + 6, v_row), under = look_up(LOOKS + 13, v_row);
 		vec3 p = v_rest, albedo = skin.rgb;
+		// The fine form: what tools/sculpt-people.py baked, here for its gradients.
+		vec3 form = texture(bumps, v_bump).xyz * 2.0 - 1.0, along = dFdx(VERTEX), over = dFdy(VERTEX);
+		vec2 bx = dFdx(v_bump), by = dFdy(v_bump);
 		float gloss = 0.9, shine = 0.25, side = p.z > 0.0 ? 1.0 : -1.0, h = fract(mood.y);
 		int top = int(shirt.w + 0.5);
 		bool bare = false;
+		int stuff = -1;                                                                      // which fabric
+		vec2 place = vec2(0.0); float round_m = 1.0;                                          // where on it: part of the way round, m along; how far round is
 		float throat = 0.0;
 		float thread = 0.0, worn = floor(look_up(LOOKS + 8, v_row).z + 0.5);                 // 1 a quilted jacket, 2 gloves, 4 tights
 		// All sheets are looked up here, outside of branches, for their gradients.
@@ -66,7 +81,7 @@ void fragment() {
 		if (v_kind == 2) {
 			bare = true;
 			vec3 t = mix(face.rgb, face.rgb * skin.rgb, face.a);
-			float front = smoothstep(0.012, 0.035, q.x);
+			float front = smoothstep(0.012, 0.035, q.x) * smoothstep(0.10, 0.42, v_out.x + 0.5 * smoothstep(0.062, 0.040, abs(q.z)));
 			albedo = mix(skin.rgb * vec3(0.94, 0.90, 0.89), t, front);
 			// Below the chin the picture runs out into the skin of the neck.
 			throat = smoothstep(-0.076, -0.100, q.y + 0.25 * max(q.x - 0.05, 0.0) - 0.30 * max(0.02 - q.x, 0.0));
@@ -103,7 +118,7 @@ void fragment() {
 			albedo = mix(albedo, hair.rgb * (0.7 + 0.5 * dice(q.yz * 900.0)), line * look_up(LOOKS + 8, v_row).w);
 			if (roll > 0.0) { albedo = mix(albedo, under.rgb * (0.62 + 0.38 * smoothstep(-0.4, 0.5, sin(atan(q.z, q.x + 0.03) * 52.0))) * (1.0 - 0.45 * hump(q.y + 0.128, 0.0025)), roll); bare = roll < 0.5; thread = roll; gloss = 0.9; }
 		} else if (v_kind == 3) {
-			if (mod(worn, 4.0) > 1.5) { albedo = shoe.rgb * 0.45 + 0.006; thread = 1.0; }                  // gloves
+			if (mod(worn, 4.0) > 1.5) { albedo = shoe.rgb * 0.45 + 0.006; stuff = 7; place = vec2(turn, reach); round_m = 0.27; }                  // gloves
 			else { bare = true; albedo = skin.rgb * vec3(0.98, 0.91, 0.89); albedo = mix(albedo, albedo * vec3(1.10, 1.02, 1.0) + vec3(0.045, 0.030, 0.026), v_part.z); albedo *= mix(vec3(1.0), vec3(0.80, 0.62, 0.58), smoothstep(0.86, 0.45, v_part.y)); }
 		}
 		else if (v_kind == 1 || v_kind == 4) {
@@ -111,6 +126,7 @@ void fragment() {
 			vec3 dye = coat ? shirt.rgb : legs.rgb;
 			if (mood.x < 0.99 && mood.y < 1.0) { float dull = 0.9; dye = pattern(dye, vec2(0.5 - p.z / 0.42, (1.54 - p.y) / 0.7), coat ? h : fract(h * 3.7), coat ? 6 : 1, dull); }
 			float round_ = atan(p.z, p.x);
+			stuff = coat ? 4 : 3; place = vec2(round_ / TAU, p.y); round_m = 1.08;
 			albedo = dye * (0.84 + 0.16 * sin(round_ * 11.0 + 1.57) * smoothstep(1.0, 0.7, p.y));
 			if (coat) albedo *= 1.0 - 0.7 * hump(p.z + 0.012, 0.0022) * step(0.0, p.x) - 0.6 * hump(p.z, 0.0022) * step(p.x, 0.0);
 			albedo *= 1.0 - 0.4 * hump(p.y - (coat ? 0.485 : 0.515), 0.002);
@@ -119,6 +135,9 @@ void fragment() {
 			// Neck of the shirt: a ring that dips in front.
 			float ring = p.y > 1.40 ? 0.069 + 0.010 * smoothstep(-0.05, 0.02, p.x) - length(p.xz + vec2(0.024, 0.0)) : -1.0, vee = p.x > 0.0 && out_ < 0.062 ? (p.y - (1.462 - cut.z * (1.0 - min(out_ / 0.062, 1.0)))) * 0.6 : -1.0, collar = max(min(ring, p.y - mix(1.482, 1.44, smoothstep(-0.05, 0.03, p.x))), vee);
 			bool sleeve = v_part.x > 0.5;
+			int cloth_ = top == 0 || top == 4 ? 0 : top == 7 ? 1 : top == 3 ? 5 : top == 6 ? 4 : top == 5 ? (h < 0.4 && mood.y < 1.0 ? 7 : 6) : 3;
+			float about = atan(p.z, p.x + 0.004) / TAU;
+			vec2 wound = vec2(p.x > -0.004 ? 0.5 - about * 2.2 : tu.x, tu.y);                    // patterns go round the body, not through it
 			if (sleeve) {
 				if (reach > hair.w) { bare = true; albedo = skin.rgb; }
 				else {
@@ -127,17 +146,17 @@ void fragment() {
 					else if (mood.y < 1.0) dye = pattern(dye, vec2(turn * 1.1, 0.13 + reach), h, top, gloss);
 					albedo = mix(arm.rgb, arm.rgb * dye, arm.a);
 					albedo *= 1.0 - 0.55 * hump(reach - hair.w + 0.006, 0.0025) - 0.3 * smoothstep(hair.w - 0.004, hair.w, reach);
-					thread = 1.0;
+					stuff = cloth_; place = vec2(turn, reach); round_m = 0.28;
 				}
 			} else if (collar > 0.0) {
 				float dim = 1.0 - 0.45 * smoothstep(0.014, 0.0, collar);
 				bool wool = under.w > 1.5 || (under.w > 0.5 && ring < 0.004 && p.y < 1.470);
-				if (wool) { albedo = under.rgb * dim * (under.w > 1.5 ? 0.62 + 0.38 * smoothstep(-0.4, 0.5, sin(atan(p.z, p.x + 0.024) * 52.0)) : 1.0 - 0.4 * hump(p.y - 1.468, 0.002)); thread = 1.0; }
+				if (wool) { albedo = under.rgb * dim * (under.w > 1.5 ? 0.62 + 0.38 * smoothstep(-0.4, 0.5, sin(atan(p.z, p.x + 0.024) * 52.0)) : 1.0 - 0.4 * hump(p.y - 1.468, 0.002)); stuff = 0; place = vec2(about, p.y); round_m = 0.40; }
 				else { bare = true; albedo = skin.rgb * dim; }
 			}
 			else if (p.y > cut.y) {
 				vec3 dye = shirt.rgb;
-				if (mood.y < 1.0) dye = pattern(dye, tu, h, top, gloss);
+				if (mood.y < 1.0) dye = pattern(dye, wound, h, top, gloss);
 				albedo = mix(torso.rgb, torso.rgb * dye, torso.a);
 				if (top != 1 && top != 6 && top != 2) albedo *= 1.0 - 0.35 * step(-0.013, collar) * (0.6 + 0.4 * sin(atan(p.z, p.x + 0.022) * 90.0)) - 0.4 * hump(collar + 0.014, 0.0015);
 				albedo *= 1.0 - 0.45 * smoothstep(cut.y + 0.006, cut.y, p.y);
@@ -148,7 +167,7 @@ void fragment() {
 					bool on_ = badge.w < 1.5 ? (max(b.x, b.y) < 0.075 && min(b.x, b.y) < 0.025) : (b.x < 0.115 && b.y < 0.028 && !(b.x < 0.095 && b.y < 0.014 && fract(p.z * 42.0) > 0.3 && dice(vec2(p.z * 42.0, 3.0 + step(0.0, p.y - 1.33))) > 0.25));
 					if (on_) { albedo = badge.rgb; gloss = 0.5; }
 				}
-				thread = 1.0;
+				stuff = cloth_; place = vec2(about, p.y); round_m = 0.86;
 			} else if (p.y < shoe.w && p.y > -0.1) {
 				// Shoes: a sole, laces, a toecap.
 				float white = step(0.35, max(shoe.r, shoe.g)), ankle = p.x;
@@ -167,13 +186,13 @@ void fragment() {
 				float belt = step(cut.y - 0.0, p.y + 0.045);
 				albedo *= 1.0 - 0.45 * smoothstep(0.02, 0.0, cut.y - p.y);
 				albedo *= 1.0 - 0.5 * hump(p.y - cut.x - 0.008, 0.002);
-				thread = 1.0;
+				stuff = legs.w > 2.5 ? 2 : legs.w > 1.5 ? 0 : legs.w > 0.5 ? 3 : 2; place = vec2(atan(out_ - 0.092, p.x) / TAU, p.y); round_m = 0.44;
 			}
 			// Seams of a quilted jacket: fat rolls of down between them.
 			if (mod(worn, 2.0) > 0.5 && !bare && (sleeve || collar <= 0.0) && (sleeve || p.y > cut.y)) {
 				float roll = fract(sleeve ? reach / 0.075 : p.y / 0.078), fine = 1.0 - smoothstep(0.35, 0.8, fwidth(sleeve ? reach / 0.075 : p.y / 0.078));
 				albedo = mix(albedo, shirt.rgb * mix(0.85, mix(1.18, 0.62, smoothstep(0.15, 1.0, sleeve ? roll : 1.0 - roll)) * (1.0 - 0.65 * smoothstep(0.90, 0.97, roll) - 0.65 * smoothstep(0.10, 0.03, roll)), fine), 0.85);
-				gloss = 0.42; shine = 0.45; thread = 0.0;
+				gloss = 0.42; shine = 0.45; stuff = 6;
 			}
 			// Bright bands of the services: round the chest, the sleeves and below the knees.
 			vec4 band = look_up(LOOKS + 9, v_row);
@@ -182,6 +201,25 @@ void fragment() {
 				k = smoothstep(0.32, 0.40, k); albedo = mix(albedo, k > 0.0 ? mix(band.rgb, vec3(0.72, 0.74, 0.75), smoothstep(0.62, 0.72, sleeve ? hump(reach - 0.42, 0.017) : p.y > cut.y ? hump(p.y - 1.13, 0.021) : hump(p.y - 0.30, 0.021))) : albedo, k);
 				gloss = mix(gloss, 0.35, k);
 			}
+		}
+		// Folds and threads. The way round has a seam: there the gradient is that of its fraction, whichever is smaller.
+		vec2 tile = vec2(1.0), t1 = vec2(0.0), t2 = vec2(0.0);
+		vec2 g1 = dFdx(place), g2 = dFdy(place), k1 = dFdx(vec2(fract(place.x + 0.5), 0.0)), k2 = dFdy(vec2(fract(place.x + 0.5), 0.0));
+		vec3 face_ = NORMAL;
+		if (v_bump.x > 0.0) {
+			float much = v_kind != 0 ? 1.0 : bare || stuff < 0 ? 0.0 : stuff == 1 || stuff == 5 ? 0.85 : stuff == 0 ? 0.75 : 1.0;
+			NORMAL = lean(NORMAL, face_, along, over, bx, by, form.xy * much * (v_kind == 0 ? 1.25 : 1.0));
+			// What a fold turns away from the sky is darker, its back lighter; drawn a little stronger than light alone would.
+			if (v_kind == 0) { vec3 turned = (INV_VIEW_MATRIX * vec4(NORMAL - face_, 0.0)).xyz; albedo *= clamp(1.0 + 0.95 * turned.y + 0.35 * turned.x, 0.45, 1.35) * (1.0 - 0.35 * much * dot(form.xy, form.xy)); }
+		}
+		if (stuff >= 0) {
+			if (abs(k1.x) < abs(g1.x)) g1.x = k1.x;
+			if (abs(k2.x) < abs(g2.x)) g2.x = k2.x;
+			tile = vec2(max(round(round_m / TILE[stuff]), 1.0), -1.0 / TILE[stuff]); t1 = g1 * tile; t2 = g2 * tile;
+			float plain_ = v_kind != 0 ? 1.0 : smoothstep(0.88, 0.62, v_out.y) * (v_part.x > 0.5 ? smoothstep(0.03, 0.10, reach) : 1.0);                 // over the shoulder the way round has no meaning
+			vec3 weave = textureGrad(fabrics, vec3(place * tile, float(stuff)), t1, t2).xyz;
+			NORMAL = lean(NORMAL, face_, along, over, t1, t2, (weave.xy * 2.0 - 1.0) * 0.55 * plain_);
+			albedo *= mix(1.0, 0.72 + 0.56 * weave.z, plain_);
 		}
 		if (thread > 0.0) albedo *= 0.94 + 0.12 * dice(vec2(p.x + p.z * 1.3, p.y + p.z * 0.3) * 420.0);
 		if (bare && v_kind != 2) { albedo *= 0.96 + 0.08 * dice(p.yz * 300.0 + p.x * 90.0); gloss = 0.6; }

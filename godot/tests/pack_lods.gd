@@ -21,6 +21,7 @@ func _init() -> void:
 	quit()
 func _add(lib: MeshLibrary, name: String, m: ArrayMesh, off: Array[float]) -> void:
 	var a := m.surface_get_arrays(0)
+	a[Mesh.ARRAY_CUSTOM1] = null      # the fine form is for close by
 	var extra := m.surface_get_format(0) & (Mesh.ARRAY_FORMAT_CUSTOM_MASK << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
 	var im := ImporterMesh.new()
 	im.add_surface(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, null, "", extra)

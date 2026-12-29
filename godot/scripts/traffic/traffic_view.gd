@@ -53,7 +53,7 @@ func _ready() -> void:
 	Materials.people = people
 	var lib: MeshLibrary = load("res://assets/models/people.res")
 	var mesh := func(name: String) -> Mesh: return lib.get_item_mesh(lib.find_item_by_name(name))
-	var body := Materials.shader("person", { "people": people, "faces": _people("people_faces"), "tops": _people("people_tops"), "limbs": _people("people_limbs") })
+	var body := Materials.shader("person", { "people": people, "faces": _people("people_faces"), "tops": _people("people_tops"), "limbs": _people("people_limbs"), "bumps": _people("people_bumps"), "fabrics": load(Materials.DIR + "people_fabrics.webp") })
 	for q: Array in [["person", "body"], ["person_hero", "body_hero"], ["person_mid", "body_mid"], ["person_far", "body_far"], ["skirt", "skirt"], ["coat", "coat"]]: _pool(q[0], mesh.call(q[1]), body)
 	get_node("person_far").layers = CityLights.AFAR
 	_shades(mesh.call("body_far"), _lods.get_item_mesh(_lods.find_item_by_name("person_far@1")), body)

@@ -1198,3 +1198,15 @@ Options > Game > Compare in pictures shows the same pages. Row kind `cards` in `
 - **The story** has looks: `looks` of a character in `story.json`, in the words of the lists in `Cast` (face, cut, hair, skin, eyes, top, legs, cap, has, under, neck, fat).
 - **Poses**: two hands at a pistol, finger at the trigger, support hand at a rifle, a phone at the ear rather than in it, breathing shoulders, looser hands when walking.
 - Portraits: `tests/people.tscn` with `close=cast` or `close=-1,30120`, also `face=`, `aim=`, `fov=`, `up=`, `round=1`, `strip=1`.
+
+## Sculpted people: Blender, folds, threads
+
+- **Heads and hands** are sculpted by `tools/sculpt-people.py` (Blender as a Python module, no window): eyeballs in sockets with lids and a fold above, nose with wings, a rim and a shell of the ear, pads, tendons, knuckles, lines of the
+  palm. 480,000 triangles, reduced by Blender to 13,000 for a head (most of them at eyes, nose and mouth); what got lost is baked into `people_bumps.webp`. `body_hero` has about 39,000 triangles instead of 58,000.
+- **Folds**: the same tool lays a shirt and trousers, a little too large, over the body as a cloth simulation (30 frames, held at neck, belt, cuffs and ankles) and bakes how they fall. Bare skin has none, wool and fleece less.
+- **Threads** (`tools/weave-fabrics.py`): jersey, chunky knit, twill, plain weave, herringbone, fleece, ripstop and leather, modelled yarn by yarn, as an array of normal maps with depth. Which piece is made of what: `stuff` in
+  `person.gdshader`. Patterns (stripes, tartan) go round the body now, not through it like the grain through wood.
+- **Bones**: 31 instead of 28. The belly bends between pelvis and ribs, the pelvis goes a little with the thighs (sitting people have a round back), the lower half of a forearm turns half as far as the hand, the collarbone rises with
+  the arm. **Libraries built before this draw people wrong**: build macOS and Android again (`docs/building.md`).
+- **Chin and throat** no longer meet: half of a nod happens in the neck and takes the head forward, the head sits 13 mm higher, the collar 6 mm lower, the end of the body's neck stays inside. Who looks aside tips the head a little.
+- The fine form is only on `body_hero` (near the camera, player and story first); threads are on all levels and fade with distance.

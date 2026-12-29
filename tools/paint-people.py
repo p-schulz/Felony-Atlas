@@ -62,14 +62,14 @@ def face(q):
     c.shade(bell(np.hypot(m - .043, (z + .030) * 1.1), .026) * rosy, [1.0, .855, .835]); c.shade(bell(np.hypot(m * .9, z + .027), .014) * (.35 + .3 * rosy), [1.0, .85, .82]); c.shade(bell(np.hypot(m, z + .094), .017) * .25, [1.0, .82, .80])
     c.shade(bell(m, .010) * bell(z - .004, .024) * .8, 1.06); c.shade(bell(np.hypot(m * .8, z - .055), .03) * .6, 1.04)
     # Hollows: sockets, sides of the nose, below cheekbones, lip and chin.
-    c.shade(bell(np.hypot((m - .0175) / 1.1, (z - .012) / 1.5), .0085) * .55, [.74, .64, .62])
-    c.shade(bell(np.hypot(m - .0315, (z - .0145) * 1.6), .0135) * .45, [.80, .70, .68])
+    c.shade(bell(np.hypot((m - .0175) / 1.1, (z - .012) / 1.5), .0085) * .30, [.74, .64, .62])
+    c.shade(bell(np.hypot(m - .0315, (z - .0145) * 1.6), .0135) * .25, [.80, .70, .68])
     c.shade(bell(m - .0145 - .0045 * step(.0, -.03, z), .0045) * step(.012, -.012, z) * step(-.040, -.030, z) * .30, [.78, .67, .63])
     c.shade(bell(m - .053 + .25 * (z + .055), .014) * bell(z + .055, .022) * ((.04 + .16 * age) if she else (.10 + .22 * age)), [.76, .66, .63])
     c.shade(bell(z + .0425, .007) * bell(m, .0045) * .35, [.80, .70, .68]); c.shade(bell(z + .0815, .006) * bell(m, .016) * .42, [.72, .62, .60])
     # Nostrils and wings.
     d = np.hypot((m - .0072 - .10 * (z + .035)) / 1.35, z + .0355) - .0024; c.shade(c.on(d, .0011) * .95, [.24, .13, .11])
-    c.shade(bell(np.hypot(m - .0165, (z + .030) * .8) - .0062, .0014) * step(.0125, .0190, m) * step(-.036, -.028, z) * .32, [.66, .53, .50])
+    c.shade(bell(np.hypot(m - .0130, (z + .029) * .85) - .0064, .0014) * step(.0125, .0190, m) * step(-.036, -.028, z) * .32, [.66, .53, .50])
     # Eyes: an almond between two lids. Sclera without dye, that is how the shader finds it.
     e = q.get("eye", 1.); ey = m - .0315; ez = z - .004 - .045 * ey * (1 + q.get("cat", 0.)); hw = .0142 * e
     t = np.clip(ey / hw, -1, 1); up_ = .0062 * e * (1 - np.abs(t) ** 2.3) * (1 + .12 * t); lo = -.0044 * e * (1 - np.abs(t) ** 2.0) * (1 + .25 * t)
@@ -81,7 +81,7 @@ def face(q):
     k = c.on(inside); c.paint(k, (.93, .915, .895)); c.shade(k * step(up_ - .0052, up_, ez) * .8, [.46, .44, .46]); c.shade(k * step(.75, 1.0, np.abs(t)) * .5, [.96, .70, .66])
     c.paint(c.on(np.hypot(ey + hw * .96, ez + .0002) - .0017), (.80, .52, .48), .25)                                  # inner corner
     lash = q.get("lash", .5 if not she else 1.)
-    c.shade(c.on(np.maximum(np.abs(ez - up_ - .0003) - .0006 - .0010 * lash * (.55 + .45 * t), np.abs(ey) - hw * 1.02)) * (.6 + .4 * lash), [.10, .075, .07]); c.c[..., 3] = np.maximum(c.c[..., 3], 0)
+    c.shade(c.on(np.maximum(np.abs(ez - up_ - .0003) - .0005 - .0004 * lash * (.55 + .45 * t), np.abs(ey) - hw * 1.02)) * (.6 + .4 * lash), [.10, .075, .07]); c.c[..., 3] = np.maximum(c.c[..., 3], 0)
     c.shade(c.on(np.maximum(np.abs(ez - lo) - .0005, np.abs(ey) - hw)) * (.25 + .35 * lash), [.25, .17, .16])
     if she:                                                                       # lashes at the outer corner
         for i in range(5):
@@ -111,14 +111,14 @@ def face(q):
                 a_, b_ = P[i], P[i + 1]; v = b_ - a_; u = np.clip(((y - a_[0]) * v[0] + (z - a_[1]) * v[1]) / (v @ v), 0, 1); r_ = w * np.sin(np.pi * np.clip((i + u) / n * .86 + .07, 0, 1)) ** .8
                 d = np.minimum(d, np.hypot(y - a_[0] - u * v[0], z - a_[1] - u * v[1]) - r_)
             c.shade(c.on(d + rough * .5, .0004) * k * ink, [.20, .12, .11])
-    plane(np.maximum(np.maximum(np.hypot((m - .0185) / 1.15, (z - .0135) / .95) - .0092, inside * -1), z - mid + .003), .45)           # between the brow and the eye
+    plane(np.maximum(np.maximum(np.hypot((m - .0185) / 1.15, (z - .0135) / .95) - .0092, inside * -1), z - mid + .003), .26)           # between the brow and the eye
     plane(np.maximum(np.maximum(np.abs(y + .0105) - .0042 - .10 * np.clip(-z, 0, .03), -.030 - z), z - .012), .30)                        # one side of the nose
     plane(np.maximum(np.maximum(z + .0365 - .0030 * bell(m, .006), -.0465 - z - .25 * m), m - .0135), .42)                               # under the nose
     plane(np.maximum(np.maximum(z - bot + .0012, bot - .0062 - z + .012 * m), m - .0125), .40)                                           # under the lip
     plane(np.maximum(z + .1005 - .55 * np.maximum(0, m - .016), -m), .45)                                                               # under the jaw
     crease([(.0165, .0125), (.0245, .0152), (.0345, .0155), (.0445, .0105)], .00060, .70)                                                # lid
     crease([(.0215, -.0055), (.0275, -.0098), (.0345, -.0108)], .00040, .28 + .45 * age)                                                 # below the eye
-    crease([(.0162, -.0245), (.0180, -.0300), (.0158, -.0350)], .00065, .60)                                                             # wing of the nose
+    crease([(.0178, -.0235), (.0196, -.0295), (.0180, -.0345)], .00040, .40)                                                             # wing of the nose
     crease([(.0190, -.0345), (.0238, -.0450), (.0275, -.0560)], .00050 + .0006 * age, (.10 if she else .26) + .60 * age)
     crease([(.0120, -.0800), (.0060, -.0826), (.0, -.0832)], .00055, .38)
     if q.get("frown", 0) > .3 or age > .5: crease([(.0050, .0180), (.0042, .0250), (.0056, .0325)], .00055, .55)

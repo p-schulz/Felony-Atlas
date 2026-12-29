@@ -1,9 +1,9 @@
-// People: one skin that follows 28 bones. OsmAgentView (core/src/view/agent_view.cpp) writes a row of the
+// People: one skin that follows 31 bones. OsmAgentView (core/src/view/agent_view.cpp) writes a row of the
 // texture `people` per person: three texels per bone (a 3 x 4 matrix), then what they look like.
 // INSTANCE_CUSTOM.x is the row. The meshes come from tools/build-people.py: CUSTOM0 the bones
 // and the kind (0 body, 1 skirt or tails, 2 head, 3 hand), UV how much of the second and third, UV2.x corners in the shade, UV2.y finger nails.
 uniform sampler2D people : filter_nearest, repeat_disable;
-const int LOOKS = 84;
+const int LOOKS = 93;
 const float SHOULDER = 1.425;
 vec4 look_up(int at, int row) { return texelFetch(people, ivec2(at, row), 0); }
 float hump(float x, float w) { return exp(-x * x / (w * w)); }
@@ -12,9 +12,9 @@ float hump(float x, float w) { return exp(-x * x / (w * w)); }
 void embody(inout vec3 p, inout vec3 n, vec4 bones, vec2 uv, int row, out float arm) {
 	ivec4 b = ivec4(round(bones * 255.0));
 	vec3 w = vec3(1.0 - uv.x - uv.y, uv);
-	vec3 trunk = w * vec3(lessThan(b.xyz, ivec3(3)));
+	vec3 trunk = w * vec3(b.x < 3 || b.x == 28, b.y < 3 || b.y == 28, b.z < 3 || b.z == 28);
 	float t = trunk.x + trunk.y + trunk.z;
-	bvec3 is_arm = bvec3((b.x >= 4 && b.x < 12) || (b.x >= 16 && b.x < 24), (b.y >= 4 && b.y < 12) || (b.y >= 16 && b.y < 24), (b.z >= 4 && b.z < 12) || (b.z >= 16 && b.z < 24));
+	bvec3 is_arm = bvec3((b.x >= 4 && b.x < 12) || (b.x >= 16 && b.x < 24) || b.x > 28, (b.y >= 4 && b.y < 12) || (b.y >= 16 && b.y < 24) || b.y > 28, (b.z >= 4 && b.z < 12) || (b.z >= 16 && b.z < 24) || b.z > 28);
 	arm = dot(w, vec3(is_arm));
 	if (b.w == 2) {
 		// A woman's face: a small pointed chin, a narrow jaw, soft cheekbones and brows, less nose, a slim neck.
@@ -55,6 +55,8 @@ void embody(inout vec3 p, inout vec3 n, vec4 bones, vec2 uv, int row, out float 
 		p.z -= side * s.z * t * smoothstep(0.04, 0.19, out_) * smoothstep(1.2, 1.36, p.y);
 		p += n * s.w * (0.010 * arm + 0.007 * t * smoothstep(1.2, 1.35, p.y));
 		if (b.w == 0) {
+			// The end of the neck stays inside that of the head, also when the head bends.
+			float end = smoothstep(1.492, 1.520, p.y) * t; p.x = mix(p.x, -0.030, 0.42 * end); p.z *= 1.0 - 0.30 * end;
 			float reach = dot(vec2(out_ - 0.19, p.y - SHOULDER), vec2(0.643, -0.766));
 			float leg = (1.0 - arm) * (1.0 - smoothstep(k.y - 0.012, k.y + 0.004, p.y)) * smoothstep(k.x - 0.004, k.x + 0.01, p.y) * step(0.1, p.y);
 			float shirt = (1.0 - arm) * smoothstep(k.y - 0.008, k.y + 0.010, p.y) * smoothstep(1.51, 1.47, p.y) + arm * step(reach, look_up(LOOKS + 3, row).w - 0.004);

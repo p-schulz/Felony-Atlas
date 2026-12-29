@@ -677,13 +677,15 @@ void AgentView::dress(const Person &p, const V3 *at, const V3 *sole, const V3 &f
 	if (cap == 5 || fireman) cut = -2;                       // under the helmet
 
 	const double k = p.size * p.scale;
-	const V3 sh0 = (at[SHOULDER_L] + at[SHOULDER_R]) * 0.5, hp = (at[HIP_L] + at[HIP_R]) * 0.5, up = (sh0 - hp).unit();
+	const V3 sh0 = (at[SHOULDER_L] + at[SHOULDER_R]) * 0.5, hp = (at[HIP_L] + at[HIP_R]) * 0.5, spine = (sh0 - hp).unit();
+	// The back is not a stick: the pelvis goes a little with the thighs, the ribs make up for it, the belly bends in between.
+	const V3 thighs = ((at[KNEE_L] - at[HIP_L]).unit() + (at[KNEE_R] - at[HIP_R]).unit()) * 0.5, up_p = (spine * 0.78 - thighs * 0.22).unit(), up = (spine * 1.22 - up_p * 0.22).unit();
 	V3 right = at[SHOULDER_R] - at[SHOULDER_L];
 	right = (right - up * right.dot(up)).unit();
 	const V3 fwd = up.cross(right), sh = sh0;
 	V3 hright = at[HIP_R] - at[HIP_L];
-	hright = (hright - up * hright.dot(up)).unit();
-	const V3 hfwd = up.cross(hright);
+	hright = (hright - up_p * hright.dot(up_p)).unit();
+	const V3 hfwd = up_p.cross(hright);
 	auto across = [](const V3 &v, const V3 &d) { return v - d * v.dot(d); };
 
 	// ---- the bones: a frame here (front, side, along) and the one in the mesh (tools/build-people.py) ----
@@ -709,13 +711,25 @@ void AgentView::dress(const Person &p, const V3 *at, const V3 *sole, const V3 &f
 	};
 	const Frame I{ { 1, 0, 0 }, { 0, 1, 0 }, { 0, 0, 1 } };
 	const V3 M_SH{ 0, 0, 1.425 }, M_HEAD{ 0.03, 0, 1.63 };
-	const Frame pelvis{ hfwd, hright * -1, up }, chest{ fwd, right * -1, up };
+	const Frame pelvis{ hfwd, hright * -1, up_p }, chest{ fwd, right * -1, up };
 	set(0, pelvis, hp, I, { 0, 0, 0.925 }); set(1, chest, sh, I, M_SH);
-	const V3 head = at[HEAD], neck = (up + (head - sh).unit()).unit(), ahead = neck.cross(right).unit(), left_ = right * -1;
+	{
+		const V3 u = (up_p + up).unit(), r = across(right + hright, u).unit();
+		set(28, { u.cross(r), r * -1, u }, (hp + up_p * (0.25 * p.size) + sh - up * (0.25 * p.size)) * 0.5, I, { 0, 0, 1.175 });
+	}
+	const V3 at_head = at[HEAD], neck = (up + (at_head - sh).unit()).unit(), ahead = neck.cross(right).unit(), left_ = right * -1;
 	const double look = std::max(-1.2, std::min(1.2, q.look)), bow = q.nod;
 	auto turned = [&](double l, double b) { const V3 t = ahead * std::cos(l) + left_ * std::sin(l), f = (t * std::cos(b) - neck * std::sin(b)).unit(), r = f.cross(neck).unit(); return Frame{ f, r * -1, r.cross(f).unit() }; };
-	const Frame hf = turned(look, bow);
-	set(2, turned(look * 0.4, bow * 0.4), sh + (neck * 0.5 + up * 0.5).unit() * (0.045 * p.size), I, { 0, 0, 1.47 });
+	Frame hf = turned(look, bow * 0.88);
+	{
+		// Who looks aside or waits tips the head a little.
+		const double roll = -0.10 * look + (soot > 0 || p.state == P_KNEEL ? 0 : 0.05 * std::sin(time * 0.43 + (h & 63)) * std::sin(time * 0.19 + (h & 31)));
+		const V3 u = hf.u * std::cos(roll) + hf.l * std::sin(roll); hf = { hf.f, hf.l * std::cos(roll) - hf.u * std::sin(roll), u };
+	}
+	// Half of a nod happens in the neck: the head goes forward with it, so that the chin stays clear of the throat.
+	const V3 root = sh + (neck * 0.5 + up * 0.5).unit() * (0.045 * p.size), mast = at_head + neck * (0.013 * p.size) - root, face_to = ahead * std::cos(look) + left_ * std::sin(look);
+	const V3 head = root + mast * std::cos(bow * 0.42) + face_to * (mast.len() * std::sin(bow * 0.42));
+	set(2, turned(look * 0.45, bow * 0.45), root, I, { 0, 0, 1.47 });
 	const double big = she ? 1.01 : 1.045;                    // a little more than life, it is what one looks at
 	set(3, hf, head, I, M_HEAD, big);
 	const double narrow = you ? 0.008 : she ? 0.028 + 0.012 * part(h, 20) : 0.008 + 0.014 * part(h, 20);
@@ -724,7 +738,8 @@ void AgentView::dress(const Person &p, const V3 *at, const V3 *sole, const V3 &f
 		const double y = s ? -1 : 1, c40 = 0.766044, s40 = 0.642788;
 		const int b = 4 + 12 * s;
 		// The arm. front: the inside of the elbow; it points where the forearm bends to.
-		const V3 slide = right * (y * narrow * p.size), a = at[SHOULDER_L + s] + slide, e = at[ELBOW_L + s] + slide * 0.5, w = at[HAND_L + s];
+		const double raised = std::max(0.0, (at[ELBOW_L + s] - at[SHOULDER_L + s]).unit().dot(up) + 0.35);            // the collarbone goes up with the arm
+		const V3 slide = right * (y * narrow * p.size) + up * (0.022 * raised * p.size), a = at[SHOULDER_L + s] + slide, e = at[ELBOW_L + s] + slide * 0.5, w = at[HAND_L + s];
 		const V3 u1 = (e - a).unit(), u2 = (w - e).unit();
 		const double c1 = u1.dot(fwd);
 		const V3 f1 = (across(fwd * (1.05 - std::fabs(c1)) + up * c1, u1).unit() * 0.10 + across(u2 - u1, u1)).unit(), axis = u1.cross(f1), f2 = across(axis.cross(u2), u2).unit();
@@ -739,6 +754,7 @@ void AgentView::dress(const Person &p, const V3 *at, const V3 *sole, const V3 &f
 		const V3 f3 = f2 * std::cos(tw) + inner0 * std::sin(tw), inner = u2.cross(f3) * y;
 		const V3 m_wrist = m_sh + m_along * 0.55, m_inner = m_along.cross(m_front) * y;
 		set(b + 2, arm(f3, u2), w, rest, m_wrist);
+		set(29 + s, arm((f2 * std::cos(tw * 0.5) + inner0 * std::sin(tw * 0.5)).unit(), u2), w, rest, m_wrist);            // the lower half of the forearm turns half as far
 		const double c = q.curl[s] * 1.15, c2 = q.curl[s] * 2.4;
 		const V3 g1 = u2 * std::cos(c) + inner * std::sin(c), g2 = u2 * std::cos(c2) + inner * std::sin(c2);
 		const V3 knuckle = w + u2 * (0.088 * p.size), mid = knuckle + g1 * (0.041 * p.size);
@@ -825,7 +841,7 @@ void AgentView::dress(const Person &p, const V3 *at, const V3 *sole, const V3 &f
 		if ((face_ & EX_PHONES) && !cap) on_head(P_PHONES, hex(me.face >= 0 ? uint32_t(me.extras_c) : pick(FRAMES, some(h2, 23, 5))));
 	}
 	if (cap) on_head(Pool(P_HAT_BEANIE + cap - 1), me.face >= 0 && cap != 5 ? hex(uint32_t(me.cap_c)) : cap == 5 ? hex(pick(BROLLY, int(h >> 9)) + 0x202020) : uniform ? hex(out->cap) : hex(pick(CAPS, some(h2, 4, 6))));
-	const V3 nape = sh + (up * 0.058 - fwd * 0.004) * p.size;
+	const V3 nape = sh + (up * 0.052 - fwd * 0.004) * p.size;
 	const double wide = 1 + 0.07 * std::min(1.6, fat);
 	auto on_chest = [&](Pool pool, const Rgb &c) { put(pool, c, nape, fwd, up, right, wide, 1, wide); };
 	if (close) {

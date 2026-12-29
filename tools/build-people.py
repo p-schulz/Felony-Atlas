@@ -20,7 +20,7 @@ ARM = A([0, np.sin(np.radians(40)), -np.cos(np.radians(40))])      # of the left
 SH, HIP, HW = 1.425, .925, .092
 HEAD = A([.03, 0, 1.63])
 UPPER, FORE = .29, .26
-BONES = ["pelvis", "chest", "neck", "head"] + [f"{n}_{s}" for s in "lr" for n in ("upper", "fore", "hand", "finger", "tip", "index", "itip", "thumb", "thigh", "shin", "foot", "toe")]
+BONES = ["pelvis", "chest", "neck", "head"] + [f"{n}_{s}" for s in "lr" for n in ("upper", "fore", "hand", "finger", "tip", "index", "itip", "thumb", "thigh", "shin", "foot", "toe")] + ["belly", "twist_l", "twist_r"]
 B = {n: i for i, n in enumerate(BONES)}
 
 
@@ -53,12 +53,15 @@ def trunk(p):
     d = join(d, egg(p, (-.004, 0, .955), (.104, .152, .115)), .05)
     d = join(d, egg(q, (-.052, .062, .915), (.068, .072, .085)), .04)
     d = join(d, egg(q, (.055, .075, 1.335), (.048, .075, .055)), .04)      # chest
-    d = join(d, rod(q, (-.02, .03, 1.505), (-.008, .165, 1.438), .034, .046), .035)
+    d = join(d, rod(q, (-.024, .028, 1.512), (-.010, .165, 1.430), .035, .045), .035)     # from the neck down to the shoulder
+    d = join(d, egg(q, (-.082, .075, 1.330), (.030, .058, .085)), .035)    # shoulder blades
+    d = cut(d, rod(p, (-.116, 0, 1.38), (-.112, 0, 1.02), .004, .006), .030)              # the furrow of the back
+    d = join(d, egg(q, (-.060, .066, .925), (.070, .068, .078)), .035)     # bottom
     d = join(d, rod(p, (-.028, 0, 1.40), (-.004, 0, 1.57), .060, .051), .028)
     return d
 def limb_arm(p):
     q = mirror(p); s = A([0, .19, SH]); e = s + ARM * UPPER; w = e + ARM * FORE
-    d = join(egg(q, (0, .186, SH - .012), (.052, .050, .056)), rod(q, s, e, .046, .037), .03)
+    d = join(egg(q, (0, .183, SH - .016), (.053, .050, .062)), rod(q, s, e, .046, .037), .03)
     f = join(rod(q, e, w, .037, .0265), egg_along(q, e + ARM * .07, .07, .0405), .03)
     return join(d, f, .02)
 def egg_along(p, c, l, r):                                     # a muscle along the arm
@@ -69,6 +72,7 @@ def leg(p):
     d = rod(q, (-.004, HW - .002, .885), (.004, HW, .505), .083, .058)
     d = join(d, egg(q, (.016, HW + .004, .72), (.066, .066, .19)), .03)
     d = join(d, rod(q, (.004, HW, .505), (-.004, HW, .10), .057, .043), .02)
+    d = join(d, egg(q, (.036, HW, .500), (.030, .036, .042)), .025)         # knee cap
     return join(d, egg(q, (-.022, HW + .002, .375), (.045, .049, .125)), .03)       # calf
 def shoe(p):
     q = mirror(p) - A([0, HW, 0])
@@ -295,7 +299,7 @@ def hood(p):                                                    # of a jumper, l
     return cut(d, rod(p, (-.03, 0, -.02), (-.055, 0, .14), .062, .075), .012)
 def collar(p):                                                  # of a shirt or a jacket, open in front
     c = A([-.026, 0]); r = norm((p[..., :2] - c) / A([1.0, 1.08])); z = p[..., 2]; lean = .0765 - .20 * (z - .045) + .10 * np.maximum(0, p[..., 0])
-    d = both(np.abs(r - lean) - .0062, np.abs(z - .032 + .34 * np.maximum(0, p[..., 0] + .01)) - .034, .005)
+    d = both(np.abs(r - lean) - .0062, np.abs(z - .028 + .34 * np.maximum(0, p[..., 0] + .01)) - .030, .005)
     gap = np.abs(p[..., 1]) - .020 - .30 * np.maximum(0, z + .02)
     return cut(d, np.maximum(gap, -(p[..., 0] - .0)), .004)
 
@@ -367,17 +371,17 @@ def weights(P):
     q = mirror(P); r = q - A([0, .19, SH]); a = r @ ARM; per = norm(r - a[:, None] * ARM)
     arm = step(.125, .085, per) * step(-.045, .055, a); arm = np.where((a > .22) & (per < .15), 1, arm)
     low = step(.985, .84, z) * (1 - arm)
-    chest = step(1.0, 1.28, z)
+    chest = step(1.16, 1.32, z); belly = step(1.02, 1.16, z) * (1 - chest); low_ = 1 - chest - belly
     up = step(1.455, 1.535, z) * (1 - arm)
-    W[:, B["pelvis"]] = (1 - arm) * (1 - low) * (1 - chest) * (1 - up)
+    W[:, B["pelvis"]] = (1 - arm) * (1 - low) * low_ * (1 - up); W[:, B["belly"]] = (1 - arm) * (1 - low) * belly * (1 - up)
     W[:, B["chest"]] = (1 - arm) * (1 - low) * chest * (1 - up)
     W[:, B["neck"]] = up
-    fore = step(.24, .34, a); wrist = step(.53, .565, a)
+    fore = step(.24, .34, a); wrist = step(.53, .565, a); half = step(.36, .50, a)
     knee = step(.575, .435, z); ankle = step(.120, .082, z); toe = step(.080, .125, x) * ankle
     left = step(-.03, .03, y)
     for i, s in enumerate("lr"):
         me = side == i
-        W[me, B["upper_" + s]] = (arm * (1 - fore))[me]; W[me, B["fore_" + s]] = (arm * fore * (1 - wrist))[me]; W[me, B["hand_" + s]] = (arm * fore * wrist)[me]
+        W[me, B["upper_" + s]] = (arm * (1 - fore))[me]; W[me, B["fore_" + s]] = (arm * fore * (1 - wrist) * (1 - half))[me]; W[me, B["twist_" + s]] = (arm * fore * (1 - wrist) * half)[me]; W[me, B["hand_" + s]] = (arm * fore * wrist)[me]
         k = left if i == 0 else 1 - left
         W[:, B["thigh_" + s]] = low * k * (1 - knee); W[:, B["shin_" + s]] = low * k * knee * (1 - ankle); W[:, B["foot_" + s]] = low * k * ankle * (1 - toe); W[:, B["toe_" + s]] = low * k * ankle * toe
     return pack(W)
@@ -385,7 +389,9 @@ def pack(W):
     o = np.argsort(-W, 1)[:, :3]; w = np.take_along_axis(W, o, 1); w /= w.sum(1, keepdims=True)
     return o, w
 
-def part(P, N, T, ao, W, kind, mask=None): return dict(P=P, N=N, T=T, ao=ao, o=W[0], w=W[1], kind=np.full(len(P), kind), mask=np.zeros(len(P)) if mask is None else mask)
+def part(P, N, T, ao, W, kind, mask=None): return dict(P=P, N=N, T=T, ao=ao, o=W[0], w=W[1], kind=np.full(len(P), kind), mask=np.zeros(len(P)) if mask is None else mask, uv=np.zeros((len(P), 2)))
+def sculpt(n, right=0.):                                       # from tools/sculpt-people.py; right: the half of the picture
+    z = np.load(Path(__file__).resolve().parent / 'sculpt' / (n + '.npz')); u = z['uv'].astype(float); return z['P'].astype(float), z['N'].astype(float), z['T'].astype(int), z['ao'].astype(float), np.where(u.any(1)[:, None], u * A([.5, .5]) + A([right, 0]) if n[:4] != 'body' else u * A([1, .5]) + A([0, .5]), 0)
 def merge(L):
     n = 0; T = []
     for q in L: T.append(q["T"] + n); n += len(q["P"])
@@ -407,17 +413,18 @@ def fingers(P):
     W[:, :4] *= (1 - thumb)[:, None]; W[:, 4] = thumb
     return W
 def person(cell, face, palm, fine):
-    P, N, T, ao = net(body, (-.20, -.62, -.03), (.24, .62, 1.62), cell, 3)
+    if fine > 1: P, N, T, ao, uv = sculpt("body_hero")
+    else: P, N, T, ao = net(body, (-.20, -.62, -.03), (.24, .62, 1.62), cell, 3); uv = np.zeros((len(P), 2))
     # What is inside the hand and the head goes.
     q = mirror(P); a = (q - A([0, .19, SH])) @ ARM
     keep = ~((a > UPPER + FORE + .012) & (q[:, 1] > .3)); T = T[keep[T].all(1)]
-    L = [part(P, N, T, ao, weights(P), 0)]
-    c = face; ears = [(-.092, -.070, c * 1.5), (.070, .092, c * 1.5)] if fine else []
-    axes = [dense(-.13, .13, c * 2.6, [(.066, .115, c), (-.030, .010, c * 1.8)]), dense(-.11, .11, c * 2.2, [(-.052, .052, c)] + ears), dense(-.145, .145, c * 2.6, [(-.0705, -.0610, c * .5), (-.090, .022, c), (-.090, .034, c * 1.6)])] if fine else None
-    P, N, T, ao = net(lambda p: head(p, fine), (-.13, -.11, -.145), (.13, .11, .145), face, 1 if fine else 2, axes)
+    L = [part(P, N, T, ao, weights(P), 0)]; L[0]['uv'] = uv
+    if fine: P, N, T, ao, uv = sculpt("head_hero" if fine > 1 else "head_near")
+    else: P, N, T, ao = net(lambda p: head(p, fine), (-.13, -.11, -.145), (.13, .11, .145), face, 2); uv = np.zeros((len(P), 2))
     W = np.zeros((len(P), len(BONES))); k = step(-.115, -.080, P[:, 2] + 1.3 * np.maximum(0, P[:, 0] - .022)); W[:, B["head"]] = k; W[:, B["neck"]] = 1 - k
-    L.append(part(P + HEAD, N, T, ao, pack(W), 2))
-    P, N, T, ao = net(lambda p: hand(p, fine), (-.03, -.055, -.035), (.225, .095, .075), palm, 1)
+    L.append(part(P + HEAD, N, T, ao, pack(W), 2)); L[-1]['uv'] = uv
+    if fine: P, N, T, ao, uv = sculpt("hand_hero" if fine > 1 else "hand_near", .5)
+    else: P, N, T, ao = net(lambda p: hand(p, fine), (-.03, -.055, -.035), (.225, .095, .075), palm, 1); uv = np.zeros((len(P), 2))
     P0, N0 = P, N; F = fingers(P0)
     for i, s in enumerate("lr"):
         m = 1 - 2 * i; along = A([0, ARM[1] * m, ARM[2]]); thumb = A([1, 0, 0]); inner = A([0, ARM[2] * m, -ARM[1]])      # the palm looks at the body
@@ -425,7 +432,7 @@ def person(cell, face, palm, fine):
         W = np.zeros((len(P), len(BONES))); W[:, B["hand_" + s]] = 1 - F.sum(1)
         for j, n in enumerate(("finger", "tip", "index", "itip", "thumb")): W[:, B[n + "_" + s]] = F[:, j]
         T2 = T if np.linalg.det(M) > 0 else T[:, ::-1]
-        L.append(part(P, N0 @ M, T2, ao, pack(W), 3, nails(P0) if fine else None))
+        L.append(part(P, N0 @ M, T2, ao, pack(W), 3, nails(P0) if fine else None)); L[-1]['uv'] = uv
     return merge(L)
 def wires(L, seg=7):
     """Tubes along lines: (points, thickness or one per point, closed)."""
@@ -481,7 +488,7 @@ def main(out):
         n = len(q["P"]); o = q.get("o", np.zeros((n, 3))); w = q.get("w", np.zeros((n, 3))); kind = q.get("kind", np.zeros(n))
         with open(out / (name + ".raw"), "wb") as f:
             f.write(struct.pack("<II", n, len(q["T"]) * 3)); f.write(g(q["P"]).tobytes()); f.write(g(q["N"]).tobytes())
-            f.write(np.column_stack([o, kind]).astype("<f4").tobytes()); f.write(np.column_stack([w[:, 1], w[:, 2]]).astype("<f4").tobytes()); f.write(np.column_stack([q["ao"], q.get("mask", np.zeros(n))]).astype("<f4").tobytes())
+            f.write(np.column_stack([o, kind]).astype("<f4").tobytes()); f.write(np.column_stack([w[:, 1], w[:, 2]]).astype("<f4").tobytes()); f.write(np.column_stack([q["ao"], q.get("mask", np.zeros(n))]).astype("<f4").tobytes()); f.write(q.get("uv", np.zeros((n, 2))).astype("<f4").tobytes())
             f.write(q["T"][:, ::-1].astype("<i4").tobytes())       # clockwise is in front
         info[name] = [n, len(q["T"])]
     save("body_hero", person(.0160, .0030, .0036, 2))
@@ -497,7 +504,7 @@ def main(out):
         P, N, T, ao = net(f, *box, c, 2 if n == "hair_swept" else 1); save(n, dict(P=P, N=N, T=T, ao=ao, mask=groove(f, P, N, T) if n[:3] in ("hai", "bea") else np.zeros(len(P))))
     P, N, T, ao = net(moustache, (.05, -.05, -.09), (.12, .05, -.03), .0042, 1); save("moustache", dict(P=P, N=N, T=T, ao=ao, mask=groove(moustache, P, N, T)))
     save("glasses", glasses()); save("phones", phones())
-    for n, f, c in [("hood", hood, .013), ("collar", collar, .0085)]:
+    for n, f, c in [("hood", hood, .013), ("collar", collar, .0055)]:
         P, N, T, ao = net(f, (-.20, -.17, -.10), (.14, .17, .15), c, 1); save(n, dict(P=P, N=N, T=T, ao=np.maximum(ao, .8)))
     P, N, T, ao = net(backpack, (-.32, -.18, -.46), (.18, .18, .15), .02, 1); save("backpack", dict(P=P, N=N, T=T, ao=ao))
     (out / "info.json").write_text(json.dumps(info)); print(info)
