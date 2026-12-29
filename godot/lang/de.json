@@ -3668,5 +3668,7 @@
 	"Nothing here costs or gives anything yet.": "Hier kostet und bringt noch nichts etwas.",
 	"NO SUCH USER": "BENUTZER UNBEKANNT",
 	"APP": "APP",
-	"App": "App"
+	"App": "App",
+	"MercatorOS": "MercatorOS",
+	"own build, not on the Atlas": "Eigenbau, nicht im Atlas"
 }

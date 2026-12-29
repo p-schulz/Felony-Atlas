@@ -12,13 +12,15 @@ const BODY := Color("262421")
 const GLASS := Color("100f0f")
 const CARD := Color("1f1d1b")
 const APPS: Array[Array] = [["map", "CITY MAP"], ["missions", "MISSIONS"], ["messages", "MESSAGES"], ["contacts", "CONTACTS"], ["news", "NEWSPAPER"], ["survey", "SURVEY VIEW"], ["quick", "QUICK SETTINGS"], ["cheats", "CHEATS"], ["skills", "SKILLS"]]
-const TITLES := { "home": "SCANNER", "missions": "MISSIONS", "brief": "BRIEFING", "messages": "MESSAGES", "thread": "MESSAGES", "contacts": "CONTACTS", "contact": "CONTACT", "quick": "QUICK SETTINGS", "cheats": "CHEATS", "skills": "SKILLS" }
+const MADE := "MercatorOS"            # what runs on it, by Datum. Gerardus Mercator was the first to call a book of maps an atlas, in 1595
+const TITLES := { "home": MADE, "missions": "MISSIONS", "brief": "BRIEFING", "messages": "MESSAGES", "thread": "MESSAGES", "contacts": "CONTACTS", "contact": "CONTACT", "quick": "QUICK SETTINGS", "cheats": "CHEATS", "skills": "SKILLS" }
 ## What the scanner learned to do (Scanner.FROM), in words.
 const ABLE := { "view": "Survey view", "signals": "Traffic lights", "eyes": "Cameras", "cars": "Parked cars", "gates": "Barriers", "lamps": "Street lamps", "eraser": "The eraser" }
 ## Nothing behind these yet.
 const LATER: Array[Array] = [["DRIVING", "Grip, nerve, and what a gearbox forgives."], ["ON FOOT", "Breath, fists, and how high a wall is."], ["SCANNING", "More cells, more reach, fewer questions."], ["REPUTATION", "What people do because it is you who asks."]]
 const NAMELESS: Array[String] = ["fare", "phone", "self"]          # nobody one could call a contact
 
+var _low := false                  # held sideways
 var _page := "home"
 var _arg := ""
 var _trail: Array[Array] = []      # pages before this one: [page, arg, sel, scroll]
@@ -297,7 +299,8 @@ func _lay() -> void:
 	var bar := 26.0
 	var foot := 46.0
 	_view = Rect2(_dev.position + Vector2(rim, rim + bar), Vector2(s.x - 2 * rim, s.y - 2 * rim - bar - foot))
-	if _page != "home": _view = _view.grow_side(SIDE_TOP, -36.0)
+	_low = low
+	if _page != "home" or not low: _view = _view.grow_side(SIDE_TOP, -36.0)
 	_sheet.position = _view.position; _sheet.size = _view.size
 	var y := _dev.end.y - rim - foot
 	var third := (s.x - 2 * rim) / 3.0
@@ -325,7 +328,10 @@ func _height(q: Dictionary, w: float) -> float:
 	match q.k:
 		"head": return Settings.letters(18) + 16.0
 		"text": q.p = _para(q.t, Settings.letters(q.px), w); q.p.alignment = HORIZONTAL_ALIGNMENT_CENTER if q.get("mid", false) else HORIZONTAL_ALIGNMENT_LEFT; return q.p.get_size().y + 4.0
-		"app": q.p = _para(q.t, Settings.letters(13), w - 6.0, Grit.text(), 2); q.p.alignment = HORIZONTAL_ALIGNMENT_CENTER; q.tall = maxf(62.0 + Settings.letters(13) * 2.6, minf(w * 0.96, (_view.size.y - 150.0) / 3.0)); return q.tall
+		"app":
+			var px := Settings.letters(13)
+			for word: String in str(q.t).replace("-", "- ").split(" "): px = mini(px, floori((w - 10.0) / maxf(0.1, Grit.wide(Grit.text(), word, 1.0))))
+			q.p = _para(q.t, px, w - 6.0, Grit.text(), 2); q.p.alignment = HORIZONTAL_ALIGNMENT_CENTER; q.tall = maxf(62.0 + Settings.letters(13) * 2.6, minf(w * 0.96, (_view.size.y - 150.0) / 3.0)); return q.tall
 		"chip":
 			var px := Settings.letters(16)
 			for word: String in str(q.t).split(" "): px = mini(px, floori((w - 10.0) / maxf(0.1, Grit.wide(Grit.head(), word, 1.0))))
@@ -489,7 +495,16 @@ func _draw() -> void:
 	var right := tr("NO SUCH USER") if Game.scanner.nobody() and not Game.story.done.has("ending_law") else tr(Weather.STATES[Game.world.weather.state].label)
 	draw_string(f, Vector2(x, y), right, HORIZONTAL_ALIGNMENT_RIGHT, w - 52.0, 13, Grit.DUST)
 	for i in 4: draw_rect(Rect2(x + w - 40.0 + i * 11.0, y - 11.0, 8.0, 12.0), Grit.GREEN if Game.scanner.cells >= i + 1 else Color(Grit.ASH, 0.5))
-	if _page != "home":
+	if _page == "home":
+		if _low: mark(self, Vector2(x + w * 0.5 - 44.0, y - 5.0), 7.0, Grit.AMBER); draw_string(f, Vector2(x + w * 0.5 - 32.0, y), MADE, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Grit.BONE)
+		else:
+			mark(self, Vector2(x + 13.0, y + 27.0), 12.0, Grit.AMBER)
+			var b := MADE.trim_suffix("OS")
+			draw_string(Grit.head(), Vector2(x + 34.0, y + 36.0), b, HORIZONTAL_ALIGNMENT_LEFT, w, 26, Grit.BONE)
+			draw_string(Grit.head(), Vector2(x + 36.0 + Grit.head().get_string_size(b, HORIZONTAL_ALIGNMENT_LEFT, -1, 26).x, y + 36.0), "OS", HORIZONTAL_ALIGNMENT_LEFT, w, 26, Grit.AMBER)
+			draw_string(f, Vector2(x + 140.0, y + 35.0), edition(), HORIZONTAL_ALIGNMENT_RIGHT, w - 140.0, 13, Grit.DUST)
+			draw_line(Vector2(x, y + 42.0), Vector2(x + w, y + 42.0), Color(Grit.RUST, 0.8), 2.0)
+	else:
 		draw_string(Grit.head(), Vector2(x, y + 36.0), tr(TITLES[_page]), HORIZONTAL_ALIGNMENT_LEFT, w, 26, Grit.BONE)
 		draw_line(Vector2(x, y + 42.0), Vector2(x + w, y + 42.0), Color(Grit.RUST, 0.8), 2.0)
 	for n: String in _knobs:
@@ -508,6 +523,14 @@ func _draw() -> void:
 	elif _note: _note = []; _sheet.queue_redraw()
 	if _note: _sheet.queue_redraw()
 var _note := []
+## Whose copy it is: the firm's, until Mira builds one that it does not know of.
+static func edition() -> String: return Lang.t("own build, not on the Atlas") if Game.story.done.has("campaign_trail") else "15.95 · Datum"
+## The sign of MercatorOS: his map. One course, held for ever, is a straight line on it.
+static func mark(on: CanvasItem, c: Vector2, r: float, ink: Color) -> void:
+	on.draw_rect(Rect2(c - Vector2(r, r), Vector2(r, r) * 2.0), ink, false, 1.6, true)
+	on.draw_line(c + Vector2(0, -r), c + Vector2(0, r), Color(ink, 0.45), 1.0, true); on.draw_line(c - Vector2(r, 0), c + Vector2(r, 0), Color(ink, 0.45), 1.0, true)
+	on.draw_line(c + Vector2(-r, r) * 0.62, c + Vector2(r, -r) * 0.5, ink, maxf(1.6, r * 0.17), true)
+	on.draw_circle(c + Vector2(r, -r) * 0.5, r * 0.27, ink, true, -1.0, true)
 func _draw_page() -> void:
 	var c := _sheet
 	for i in _items.size():
@@ -545,7 +568,7 @@ func _draw_item(c: Control, q: Dictionary, r: Rect2, sel: bool) -> void:
 		"app":
 			_slab(c, r, Color("3a2a1c") if sel else CARD, 10, Grit.AMBER if sel else Color("35312c"), 2)
 			_icon(c, q.id, Vector2(r.get_center().x, r.position.y + 32.0 + (q.tall - 96.0) * 0.4), 17.0 + maxf(0.0, q.tall - 100.0) * 0.12, Grit.ASH if dim else Grit.AMBER)
-			q.p.draw(id, Vector2(r.position.x + 3.0, r.position.y + 58.0 + (q.tall - 96.0) * 0.6), Grit.ASH if dim else Grit.BONE)
+			q.p.draw(id, Vector2(r.position.x + 3.0, r.position.y + minf(58.0 + (q.tall - 96.0) * 0.6, q.tall - q.p.get_size().y - 5.0)), Grit.ASH if dim else Grit.BONE)
 			if q.n: _count(c, Vector2(r.end.x - 15.0, r.position.y + 15.0), q.n)
 		"chip":
 			var back_ := Grit.AMBER if q.on else Color("3a2a1c") if sel else CARD

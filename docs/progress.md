@@ -1292,3 +1292,9 @@ Version 1.1.0.
 
 - `tools/mechanics-graph.html`, one file, opens in any browser: 22 core mechanics, the tensions between them and what feeds what, by strength. A click shows one of them alone; "loose ends" lists what has few links or costs only.
 - The data are two lists at the top of its script. The strengths are a judgement, not a measurement. Skills are in it as a proposal, switched off at first.
+
+## MercatorOS, and four styles to choose from
+
+- What runs on the scanner has a name: **MercatorOS**, by Datum, version 15.95. Gerardus Mercator was the first to call a book of maps an atlas; it came out in 1595. The name and a sign (`Handset.mark`) stand on the first page and on the city map. After "campaign trail", when Mira has built a new scanner, it reads "own build, not on the Atlas".
+- Long words on the tiles of the first page shrink instead of being cut off.
+- `docs/ui-styles.html`: drafts, not in the game. Four styles (Meridian, Sector, Telemetry, Sheet) for main menu, options, MercatorOS and the display while playing. Fonts in it are under the SIL Open Font License. Which one gets built is open.

@@ -269,7 +269,10 @@ func _draw() -> void:
 		var box := Rect2(s.x / 2 - wide / 2 - 14, s.y - 24 - lines.size() * 20 - m.w, wide + 28, lines.size() * 20 + 12)
 		draw_rect(box, PAPER); draw_rect(box, Color("303741"), false, 1.0)
 		for i in lines.size(): draw_string(f, box.position + Vector2(14, 21 + i * 20), lines[i], HORIZONTAL_ALIGNMENT_LEFT, wide, 15, INK if i == 0 else Hud.MUTED)
-	_text(f, Vector2(16 + m.x, 34 + m.y), tr("Where?" if _pick.is_valid() else "City map").to_upper(), 22, Hud.ACCENT)
+	var head := tr("Where?" if _pick.is_valid() else "City map").to_upper()
+	_text(f, Vector2(16 + m.x, 34 + m.y), head, 22, Hud.ACCENT)
+	var past := 34.0 + m.x + f.get_string_size(head, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x
+	draw_rect(Rect2(past - 2.0, 17.0 + m.y, 20, 20), Color(0, 0, 0, 0.55)); Handset.mark(self, Vector2(past + 8.0, 27.0 + m.y), 8.0, INK); _text(f, Vector2(past + 24.0, 33.0 + m.y), Handset.MADE, 14)
 	if not Game.touch: _text(f, Vector2(16 + m.x, 54 + m.y), (tr("%s picks the place. %s cancels.") % [Signs.plate(Keys.yes()), Signs.plate(Keys.no())] if Game.pad_active else tr("Click the place. %s cancels.") % Signs.key("map")) if _pick.is_valid() else tr("%s sets a marker. %s closes.") % [Signs.plate(Keys.yes()), Signs.plate(Keys.no())] if Game.pad_active else tr("Click sets a marker. %s closes.") % Signs.key("map"), 13, Hud.MUTED)
 	_legend(f, m)
 	_buttons(f, s, m)
