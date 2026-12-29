@@ -1244,3 +1244,11 @@ Options > Game > Compare in pictures shows the same pages. Row kind `cards` in `
   triangles Blender stays three to five times closer to the shape than Godot's own reduction, which made the levels before. Seams of the paint are kept, so bus, cab and tank have simpler levels at last.
 - `body_hero`, trees and furniture of rooms are as they were.
 - Not measured: frames per second, as there is no graphics card here.
+
+## Car alarms
+
+- About every second parked car or van has one (`godot/scripts/game/alarms.gd`), always the same ones. Another vehicle runs into it (from 1 m/s on) or somebody opens its door: ten seconds of horn and headlamps, indicators and tail lamps.
+  It goes on while the thief drives. Whoever got in once has the key. Off in case of a wreck.
+- The lamps are `CarBody.hazard`; with an older library it only beeps. Without "flashing lights" in the options they stay lit instead.
+- The car alarm of the scanner is the same now, and works on every parked car.
+- The sound is the horn that was there, a little higher or lower per car.

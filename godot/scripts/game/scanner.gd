@@ -38,13 +38,12 @@ var _seen := {}                    # who was read: id -> s
 var _robbed := {}
 var _dark: Array[Dictionary] = []  # { lamps, until }
 var _stalled: Array[Dictionary] = []
-var _alarms: Array[Dictionary] = []
 var _junctions := PackedFloat32Array()
 var _red := {}                     # junction -> it was red last
 var _wave := 0.0
 
 func clear() -> void:
-	set_on(false); holes.clear(); _dark.clear(); _stalled.clear(); _alarms.clear(); _robbed.clear(); _red.clear(); _people.clear(); _seen.clear()
+	set_on(false); holes.clear(); _dark.clear(); _stalled.clear(); _robbed.clear(); _red.clear(); _people.clear(); _seen.clear()
 	_junctions = PackedFloat32Array(); cells = CELLS; target = {}; amount = 0.0
 func setup() -> void:
 	clear()
@@ -114,7 +113,7 @@ func _things() -> Array[Dictionary]:
 	if has("cars"):
 		for u: Classic.Unit in Game.classic.police: if u.car and not u.leaving and not u.car.wreck and near.call(u.car.x, u.car.y, REACH): out.append({ "kind": "police", "at": Vector3(u.car.x, u.car.y, u.car.h + 1.8), "it": u, "key": u })
 		for c: CarBody in Game.parked.near(o.x, o.y, 30.0):
-			if c.curb and not c.wreck and c != Game.player.car and c.type in ["car", "van"] and not _alarms.any(func(a: Dictionary) -> bool: return a.car == c): out.append({ "kind": "alarm", "at": Vector3(c.x, c.y, c.h + 1.7), "it": c, "key": c })
+			if c.curb and not c.wreck and c != Game.player.car and c.type in ["car", "van"] and not Game.alarms.rings(c): out.append({ "kind": "alarm", "at": Vector3(c.x, c.y, c.h + 1.7), "it": c, "key": c })
 	return out
 func _choose() -> void:
 	var o := from()
@@ -184,7 +183,7 @@ func act() -> bool:
 		"eye": _through(q.it)
 		"police": stall(q.it, 6.5)
 		"alarm":
-			_alarms.append({ "car": q.it, "until": Game.now + 9.0, "t": 0.0 })
+			Game.alarms.start(q.it)
 			var k := Game.classic
 			if k.level() > 0 and k.seen > 1.5: k.known = Vector2(at.x, at.y); for u in k.police: u.hunt = Vector2.INF
 		"box":
@@ -255,10 +254,6 @@ func update(dt: float) -> void:
 	holes = holes.filter(func(q: Dictionary) -> bool: return q.until > Game.now)
 	for q in _dark.duplicate(): if q.until <= Game.now: Game.world.dim(q.lamps, false); _dark.erase(q)
 	_stalled = _stalled.filter(func(q: Dictionary) -> bool: return q.until > Game.now)
-	for a in _alarms.duplicate():
-		a.t -= dt
-		if a.until <= Game.now or a.car.wreck or a.car == p.car: _alarms.erase(a)
-		elif a.t <= 0.0: a.t = 0.6; Game.sound.horn(a.car)
 	# Barriers that somebody dropped stop who follows.
 	for g: Dictionary in Game.crossings._gates:
 		if g.get("forced", 0.0) <= Game.now: continue

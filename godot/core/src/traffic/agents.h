@@ -29,6 +29,7 @@ struct Body {
 	// front, right rear, rear right, rear left, left rear, left front. glass: windscreen 0-3 (1 cracked, 2 gone),
 	// 4 rear, 8 left, 16 right. torn: two bits (1 loose, 2 gone) for bonnet, left door, right door, boot, bumpers.
 	int dents = 0, glass = 0, torn = 0;
+	bool hazard = false;                                    // all its lamps are lit this moment, parked or not (scripts/game/alarms.gd)
 	int only = 0;                                           // not a vehicle, but its panel only - 1 lying about
 	bool flat = false;                                      // the tyres are gone
 	int service = 0;                                        // 1 taxi, 2 fire engine

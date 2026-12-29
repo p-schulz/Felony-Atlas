@@ -3,7 +3,7 @@
 // COLOR.a the wear as in vehicle.gdshader; CUSTOM the layer (a quarter more: with a driver), how bright the tail lamps are (1: brakes),
 // (an eighth more: the front windows are down),
 // (16 more: police, ambulance or fire engine in the paint of the country, tools/build-liveries.py),
-// the headlamps (-1: the vehicle is turned round, its front lamps are red), indicator (-1 left, 1 right).
+// the headlamps (-1: the vehicle is turned round, its front lamps are red), indicator (-1 left, 1 right, 1.5 both).
 shader_type spatial;
 render_mode diffuse_lambert;
 #include "light.gdshaderinc"
@@ -214,7 +214,7 @@ void fragment() {
 		if (lamp > 0.02) {
 			// White, red or orange glass: each has its own switch.
 			float red = step(det.g * 4.0, det.r), orange = (1.0 - red) * step(det.b * 3.0, det.r), white = 1.0 - max(red, orange);
-			float side = step(0.0, v_own.z * v_inst.w) * abs(v_inst.w);
+			float side = abs(v_inst.w) > 1.2 ? 1.0 : step(0.0, v_own.z * v_inst.w) * abs(v_inst.w);
 			vec3 glow = white * (v_inst.z > 0.0 ? vec3(3.2, 3.0, 2.5) * v_inst.z : -v_inst.z * vec3(1.8, 0.05, 0.03)) + red * vec3(3.4, 0.12, 0.05) * v_inst.y + orange * vec3(3.4, 1.1, 0.06) * side;
 			e = mix(e, max(e, glow * (0.25 + 0.75 * lamp)), smoothstep(0.02, 0.3, lamp));
 		}
