@@ -98,7 +98,7 @@ git commit -m "macOS libraries [skip ci]"
 git push origin main
 ```
 
-`[skip ci]` keeps GitHub from starting a run, which would also cancel one that is still releasing.
+`[skip ci]` keeps GitHub from starting a run that would release nothing.
 
 ## 3. The game
 
@@ -315,7 +315,8 @@ it knows that it is done, so later merges change nothing. For a third build writ
 |---|---|
 | Merged, but no release | The number in `VERSION` has its tags already, or a job before `release-…` failed. Look under Actions |
 | A job failed | Nothing is released for what depends on it. Re-run the failed jobs, or merge a fix. The next run on `main` releases what is still missing |
-| Another push to `main` during the run | The older run is cancelled. The new one starts from the beginning and releases what is missing: a delay, not a loss |
+| Another push to `main` during the run | The older run finishes, the new one waits for it and then releases what is still missing. Of several that wait, GitHub keeps only the newest, which is enough |
+| A run on `main` cancelled by hand while it replaces a file | The release may be without a file. Re-run it |
 | A release was deleted but its tag was not | The number counts as released. Delete the tag as well |
 | `… exists already` with `--publish` | The tag is there. Raise the number |
 
