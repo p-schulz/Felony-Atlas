@@ -476,7 +476,19 @@ void OsmAgentView::set_livery(const PackedInt32Array &a) {
 	AgentView::Outfit *const to[] = { &v.police, &v.medic, &v.fire };
 	for (int i = 0; i < 3; i++) *to[i] = { uint32_t(a[3 + i * 5]), uint32_t(a[4 + i * 5]), uint32_t(a[5 + i * 5]), uint32_t(a[6 + i * 5]), uint32_t(a[7 + i * 5]) };
 }
+// The people of the story: an id each, then the numbers of AgentView::Look.
+void OsmAgentView::set_cast(const PackedInt32Array &a) {
+	const int n = AgentView::LOOK_NUMBERS + 1;
+	v.known.clear();
+	for (int64_t i = 0; i + n <= a.size(); i += n) {
+		AgentView::Look &l = v.known[a[i]];
+		int *const to[] = { &l.face, &l.cut, &l.hair, &l.skin, &l.iris, &l.top, &l.legs, &l.trousers, &l.cap, &l.cap_c, &l.extras, &l.extras_c, &l.under, &l.neck, &l.fat };
+		for (int k = 0; k < n - 1; k++) *to[k] = a[i + 1 + k];
+	}
+}
 void OsmAgentView::_bind_methods() {
+	ClassDB::bind_method(D_METHOD("set_cast", "numbers"), &OsmAgentView::set_cast);
+	ClassDB::bind_static_method("OsmAgentView", D_METHOD("people_row"), &OsmAgentView::people_row);
 	ClassDB::bind_method(D_METHOD("set_livery", "numbers"), &OsmAgentView::set_livery);
 	ClassDB::bind_static_method("OsmAgentView", D_METHOD("pool_names"), &OsmAgentView::pool_names);
 	ClassDB::bind_method(D_METHOD("attach", "pool", "multimesh"), &OsmAgentView::attach);

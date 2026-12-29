@@ -1185,3 +1185,16 @@ After language, brightness and text come two more pages: **camera** (from above,
 The camera's three pictures show the same car at the same moment; the menu draws its heading and north on top. The controls' two cards share one picture, with the player's own keys drawn on it.
 Phones get the camera only, as there is nothing to choose for the fingers; with a controller the page says that it is for keyboard and mouse. Nobody who answered before is asked again:
 Options > Game > Compare in pictures shows the same pages. Row kind `cards` in `StartMenu`; pictures in `assets/guide`, made by `tests/shot.tscn` with `guide=` (the call stands above `_guide`). Test `first`.
+
+## Faces, hair and hands
+
+- **Bones**: 28 instead of 22. Each hand has an index finger with its own end and a thumb, so people point, hold a trigger and make a fist. `OsmAgentView.people_row()` says how wide the texture of people is.
+  Libraries built before this draw **no people**: build macOS and Android again (`docs/building.md`).
+- **Meshes** (`tools/build-people.py`): a new head (lids, wings of the nose, lips, ears; no strong cheekbones or jaws), fingers with joints and nails, a neater collar. `body_hero` (58,000 triangles) is
+  drawn for the player and the story within 11 m and for others within 5 m (5 and 2 m on phones); everyone else has the 22,000 or less.
+- **Hair**: strands carved into the mesh, new cuts `swept`, `slick`, `afro`, `bangs`, `rim`, also moustache, long beard, glasses, headphones, flat cap, hard hat, head scarf. Scarves round the neck are gone.
+- **Faces** (`tools/paint-people.py`): shadows with an edge and ink creases, less of it on women; 16 more cells for the story. Passers-by differ in jaw, nose, length and cheeks (looks row 11).
+- **Expressions** (looks row 12; `jaw`, `smile`, `brow` of `Skeleton`): mouths move when people talk, phone and shout, brows go down when they aim or fight.
+- **The story** has looks: `looks` of a character in `story.json`, in the words of the lists in `Cast` (face, cut, hair, skin, eyes, top, legs, cap, has, under, neck, fat).
+- **Poses**: two hands at a pistol, finger at the trigger, support hand at a rifle, a phone at the ear rather than in it, breathing shoulders, looser hands when walking.
+- Portraits: `tests/people.tscn` with `close=cast` or `close=-1,30120`, also `face=`, `aim=`, `fov=`, `up=`, `round=1`, `strip=1`.

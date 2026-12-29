@@ -7,7 +7,8 @@ core/src/world/ragdoll.cpp, in metres, x ahead, y left, z up. Every point follow
 Writes raw arrays to a folder (people-raw, or the one named) that Godot packs into assets/models/people.res:
     godot --headless --path godot --script res://tests/pack_people.gd -- <folder>
   body, body_far, skirt, coat     with bones; painted by shaders/person.gdshader from the place in this pose
-  hair_*, hat_*, helmet, beard    on the head, seen from its centre; backpack, hood and collar from the
+  body_hero                       the same with a finer head and finer hands, for whoever is right in front of the camera
+  hair_*, hat_*, helmet, beard, moustache, glasses, phones    on the head, seen from its centre; backpack, hood and collar from the
                                   middle between the shoulders
 """
 import json, struct, sys
@@ -19,7 +20,7 @@ ARM = A([0, np.sin(np.radians(40)), -np.cos(np.radians(40))])      # of the left
 SH, HIP, HW = 1.425, .925, .092
 HEAD = A([.03, 0, 1.63])
 UPPER, FORE = .29, .26
-BONES = ["pelvis", "chest", "neck", "head"] + [f"{n}_{s}" for s in "lr" for n in ("upper", "fore", "hand", "finger", "tip", "thigh", "shin", "foot", "toe")]
+BONES = ["pelvis", "chest", "neck", "head"] + [f"{n}_{s}" for s in "lr" for n in ("upper", "fore", "hand", "finger", "tip", "index", "itip", "thumb", "thigh", "shin", "foot", "toe")]
 B = {n: i for i, n in enumerate(BONES)}
 
 
@@ -57,8 +58,8 @@ def trunk(p):
     return d
 def limb_arm(p):
     q = mirror(p); s = A([0, .19, SH]); e = s + ARM * UPPER; w = e + ARM * FORE
-    d = join(ball(q, (0, .188, SH - .014), .055), rod(q, s, e, .052, .040), .03)
-    f = join(rod(q, e, w, .040, .0275), egg_along(q, e + ARM * .07, .07, .044), .03)
+    d = join(egg(q, (0, .186, SH - .012), (.052, .050, .056)), rod(q, s, e, .046, .037), .03)
+    f = join(rod(q, e, w, .037, .0265), egg_along(q, e + ARM * .07, .07, .0405), .03)
     return join(d, f, .02)
 def egg_along(p, c, l, r):                                     # a muscle along the arm
     d = p - c; a = d @ ARM; b = norm(d - a[..., None] * ARM)
@@ -80,37 +81,97 @@ def body(p): return join(join(join(trunk(p), limb_arm(p), .03), leg(p), .025), s
 
 # ---------- head and hand, in frames of their own ----------
 def skull(p): return egg(p, (-.012, 0, .036), (.097, .076, .090))
-def head(p, fine=True):
-    q = mirror(p)
-    d = join(skull(p), egg(p, (.024, 0, -.028), (.064, .060, .085)), .03)
-    d = join(d, egg(p, (.030, 0, -.076), (.050, .045, .034)), .03)
-    d = join(d, rod(q, (.0, .052, -.062), (.055, .024, -.092), .013, .012), .03)       # jaw
-    d = join(d, ball(p, (.073, 0, -.097), .015), .02)
-    d = join(d, egg(q, (.056, .043, -.020), (.022, .022, .020)), .02)
-    d = join(d, rod(q, (.083, .010, .026), (.070, .048, .030), .009, .008), .016)
-    d = join(d, rod(p, (-.02, 0, -.05), (-.034, 0, -.14), .054, .053), .03)
-    if fine:
-        d = cut(d, ball(q, (.106, .032, .005), .019), .014)
-        d = join(d, egg(q, (.0735, .0315, .004), (.0135, .0165, .0115)), .004)
-        d = join(d, rod(p, (.087, 0, .018), (.108, 0, -.026), .0062, .0098), .012)
-        d = join(d, ball(q, (.097, .0115, -.030), .0078), .007)
-        d = join(d, egg(p, (.083, 0, -.0600), (.0125, .0225, .0062)), .006)
-        d = join(d, egg(p, (.081, 0, -.0705), (.0125, .0195, .0070)), .005)
-        e = egg(q - A([0, 0, 0]), (-.010, .0790, .000), (.0175, .0085, .031))
-        e = cut(e, ball(q, (-.004, .0905, .003), .0105), .006)
-        d = join(d, e, .006)
-    else: d = join(join(d, rod(p, (.087, 0, .018), (.106, 0, -.026), .008, .012), .012), egg(q, (-.010, .078, 0), (.016, .010, .030)), .008)
+def arc(q, pts, r):                                            # a rounded line through points
+    d = rod(q, pts[0], pts[1], r)
+    for a, b in zip(pts[1:-1], pts[2:]): d = np.minimum(d, rod(q, a, b, r))
     return d
+EYE = A([.0735, .0315, .004])
+def aperture(q): return np.abs(q[..., 2] - .004 - .06 * (q[..., 1] - .0315)) - .0060 * np.clip(1 - ((q[..., 1] - .0315) / .0162) ** 2, 0, 1)      # between the lids
+def head(p, fine=2):                                          # 0 from afar, 1 without what is thinner than a triangle, 2 all of it
+    """Quiet bones, clear features: the character comes from the paint and from the numbers in shaders/person.gdshaderinc."""
+    q = p.copy(); q[..., 1] = np.sqrt(p[..., 1] ** 2 + .0035 ** 2)          # both sides, without a seam in the middle
+    d = join(skull(p), egg(p, (.026, 0, -.026), (.060, .057, .084)), .03)
+    d = join(d, egg(p, (.030, 0, -.074), (.048, .042, .034)), .028)
+    d = join(d, rod(q, (-.004, .0550, -.022), (.004, .0440, -.060), .010, .0100), .032)           # the jaw goes down
+    d = join(d, rod(q, (.004, .0440, -.060), (.056, .016, -.0960), .0100, .0105), .028)           # and forward
+    d = join(d, egg(p, (.0730, 0, -.0975), (.0140, .0190, .0125)), .018)                      # chin
+    d = join(d, egg(q, (.0530, .0360, -.0230), (.0250, .0240, .0260)), .022)         # cheek
+    d = join(d, egg(q, (.0400, .0330, -.0500), (.0330, .0230, .0300)), .020)                      # no hollow below it
+    d = join(d, rod(q, (.0800, .0080, .0275), (.0650, .0400, .0310), .0085, .0065), .024)         # brow
+    d = join(d, rod(p, (-.02, 0, -.05), (-.034, 0, -.14), .048, .048), .03)
+    d = join(d, rod(q, (-.022, .050, -.044), (.006, .016, -.150), .0110, .0095), .014)            # the muscle that turns the head
+    if not fine:
+        d = join(join(d, rod(p, (.087, 0, .018), (.108, 0, -.026), .007, .0105), .010), egg(q, (-.010, .078, 0), (.016, .009, .030)), .008)
+        return join(d, egg(p, (.084, 0, -.066), (.0115, .021, .0115)), .008)
+    d = cut(d, egg(q, (.046, .0830, .036), (.034, .0115, .026)), .020)                            # temple
+    d = cut(d, egg(q, (.1050, .0305, .0045), (.0190, .0190, .0135)), .012)                        # socket
+    ball_ = egg(q, EYE, (.0135, .0165, .0120)); lids = egg(q, EYE, (.0157, .0187, .0142))
+    d = join(d, np.minimum(ball_, cut(lids, aperture(q), .0012)) if fine > 1 else ball_ - .0008, .0035)
+    # Nose: a bridge with flat sides, a tip, wings, nostrils.
+    d = join(d, rod(p, (.0800, 0, .0240), (.0900, 0, -.0230), .0075, .0125), .010)
+    d = join(d, rod(p, (.0860, 0, .0225), (.1010, 0, -.0130), .0050, .0060), .009)
+    d = join(d, rod(p, (.1010, 0, -.0130), (.1045, 0, -.0240), .0060, .0080), .008)
+    d = join(d, egg(q, (.0935, .0110, -.0290), (.0105, .0062, .0064)), .006)
+    d = join(d, rod(p, (.1030, 0, -.0290), (.0890, 0, -.0390), .0042, .0050), .004)
+    d = cut(d, egg(q, (.0965, .0068, -.0362), (.0062, .0030, .0028)), .002)
+    # Mouth: the teeth push it out; two lips with a groove between them, another one below the nose.
+    d = join(d, egg(p, (.0660, 0, -.0610), (.0245, .0290, .0230)), .014)
+    d = join(d, arc(q, [(.0915, .0, -.0608), (.0905, .0058, -.0598), (.0825, .0170, -.0632), (.0765, .0225, -.0650)], .0036), .0045)
+    d = join(d, arc(q, [(.0905, .0, -.0710), (.0855, .0125, -.0700), (.0765, .0215, -.0662)], .0046), .0045)
+    if fine > 1: d = cut(d, arc(q, [(.0965, .0, -.0655), (.0945, .0060, -.0650), (.0860, .0170, -.0655), (.0800, .0215, -.0652)], .0010), .0020)
+    d = cut(d, rod(p, (.0975, 0, -.0420), (.0960, 0, -.0560), .0022, .0034), .004)
+    d = cut(d, rod(q, (.0985, .0, -.0830), (.0870, .0130, -.0830), .0048, .0035), .012)
+    d = join(d, ball(p, (.0160, 0, -.1230), .0095), .012)                                         # throat
+    # Ears: a rim round a shell, tilted back.
+    c = q - A([-.0100, .0800, .0010]); c = np.stack([c[..., 0] * .97 + c[..., 2] * .24, c[..., 1] - .30 * np.maximum(0, -c[..., 0]) + .002, c[..., 2] * .97 - c[..., 0] * .24], -1)
+    r = np.sqrt((c[..., 0] / .0150) ** 2 + ((c[..., 2]) / .0265) ** 2); rim = np.sqrt(((r - 1) * .0165) ** 2 + (c[..., 1] - .0015) ** 2) - .0034
+    e = join(egg(c, (0, -.0010, 0), (.0150, .0040, .0265)), rim, .003)
+    e = cut(e, egg(c, (.0025, .0060, .0010), (.0075, .0065, .0110)), .003)
+    e = join(e, egg(c, (.0050, .0005, -.0245), (.0068, .0038, .0072)), .004)                      # lobe
+    return join(d, e, .0045)
+# Fingers: across the hand, how far out the knuckle is, three lengths (m), how much they are bent at rest, thickness.
+FINGERS = [(.0275, .0885, (.040, .024, .019), (.04, .14, .12), .0090), (.0090, .0920, (.044, .028, .020), (.08, .18, .16), .0093), (-.0095, .0885, (.041, .026, .019), (.12, .22, .18), .0089), (-.0270, .0810, (.032, .019, .017), (.16, .26, .20), .0078)]
+def finger_line(k):
+    w, x, l, b, r = FINGERS[k]; a = A([x, w, -.0010]); fan = w * .9; P = [a]; t = 0
+    for i in range(3): t += b[i]; a = a + l[i] * A([np.cos(t) * np.cos(fan), np.cos(t) * np.sin(fan), np.sin(t)]); P.append(a)
+    return P
+THUMB = [A([.018, .024, .006]), A([.050, .049, .013]), A([.078, .062, .020]), A([.101, .067, .025])]
+NAILS = [(finger_line(k)[2], finger_line(k)[3], FINGERS[k][4], A([0, 0, -1.])) for k in range(4)] + [(THUMB[2], THUMB[3], .0090, A([-.05, .62, -.78]))]
 def hand(p, fine=True):                                       # p: along the fingers, toward the thumb, out of the palm
-    d = slab(p, (.045, .001, 0), (.052, .039, .0135), .0125)
-    d = join(d, rod(p, (-.02, 0, 0), (.02, 0, 0), .025, .022), .02)
-    d = join(d, egg(p, (.036, .024, .009), (.032, .018, .014)), .012)
-    r = .0084 if fine else .012
-    F = [(.029, .070, .0), (.0098, .080, .0), (-.0098, .074, .0), (-.0285, .057, -.002)]
-    for w, l, x in F:
-        a, b, c = (.086 + x, w, 0), (.086 + x + l * .52, w * 1.04, .006), (.086 + x + l * .94, w * 1.02, .024)
-        d = join(d, join(rod(p, a, b, r, r * .95), rod(p, b, c, r * .95, r * .8), .003), .003 if fine else .012)
-    return join(d, join(rod(p, (.018, .030, .004), (.052, .054, .013), .0125, .0105), rod(p, (.052, .054, .013), (.080, .058, .021), .0105, .0085), .004), .009)
+    if not fine:
+        d = slab(p, (.045, .001, 0), (.052, .039, .0135), .0125)
+        d = join(d, rod(p, (-.02, 0, 0), (.02, 0, 0), .025, .022), .02)
+        d = join(d, egg(p, (.036, .024, .009), (.032, .018, .014)), .012)
+        for k in range(4): F = finger_line(k); r = .0112; d = join(d, join(join(rod(p, F[0], F[1], r, r * .95), rod(p, F[1], F[2], r * .95, r * .9), .003), rod(p, F[2], F[3] - (F[3] - F[2]) * .3, r * .9, r * .8), .003), .006)
+        return join(d, np.minimum(rod(p, THUMB[0], THUMB[1], .0135, .0115), rod(p, THUMB[1], THUMB[3] - (THUMB[3] - THUMB[2]) * .3, .0115, .0100)), .008)
+    # The back of the hand: four bones that fan out from the wrist, flat between them; the palm: two pads and a hollow.
+    q = p * A([1, 1, 1.32]); d = join(rod(q, (-.030, .002, 0), (.006, .002, 0), .0255, .0265), rod(q, (.006, -.010, 0), (.030, .012, 0), .0265, .0230), .02)
+    for k in range(4):
+        w, x, _, _, r = FINGERS[k]; d = join(d, rod(p, (.012, w * .55, -.0030), (x, w, -.0015), .0115, .0100), .010)
+    d = join(d, egg(p, (.040, .024, .0085), (.031, .0165, .0125)), .012); d = join(d, egg(p, (.036, -.022, .0070), (.034, .0140, .0110)), .012)
+    for k in range(4): w, x, _, _, r = FINGERS[k]; d = join(d, ball(p, (x - .002, w, -.0030), r * .98), .010)      # knuckles
+    for k in range(4):
+        F, r = finger_line(k), FINGERS[k][4]
+        f = np.minimum(rod(p, F[0], F[1], r * 1.02, r * .92), rod(p, F[1], F[2], r * .92, r * .85))
+        f = join(f, ball(p, F[1] - A([0, 0, .0032]), r * .66), .005); f = join(f, ball(p, F[2] - A([0, 0, .0026]), r * .60), .005)      # joints show on the back
+        e = F[3] - (F[3] - F[2]) * .28; f = np.minimum(f, rod(p, F[2], e, r * .85, r * .76))
+        d = join(d, f, .0030)
+    f = rod(p, THUMB[0], THUMB[1], .0145, .0112)
+    f = np.minimum(f, rod(p, THUMB[1], THUMB[2], .0112, .0098))
+    e = THUMB[3] - (THUMB[3] - THUMB[2]) * .30; f = np.minimum(f, rod(p, THUMB[2], e, .0098, .0086))
+    d = join(d, f, .0070)
+    # Webs between the fingers, and nails set into the ends.
+    for a, b, r, up in NAILS:
+        u = (b - a) / norm(b - a); up = up - u * (up @ u); up /= norm(up); s = np.cross(u, up); o = b - u * .0095 + up * r * .62
+        n = p - o; box_ = A([.0062, .72 * r, .0016]); k = np.stack([n @ u, n @ s, n @ up + 26 * (n @ s) ** 2], -1)
+        d = join(d, norm(np.maximum(np.abs(k) - box_ * .75, 0)) + np.minimum((np.abs(k) - box_ * .75).max(-1), 0) - .0004 - .25 * box_[2], .0012)
+    return d
+def nails(p):
+    m = np.zeros(len(p))
+    for a, b, r, up in NAILS:
+        u = (b - a) / norm(b - a); up = up - u * (up @ u); up /= norm(up); s = np.cross(u, up); n = p - (b - u * .0095 + up * r * .62)
+        m = np.maximum(m, step(.0082, .0058, np.abs(n @ u)) * step(.98 * r, .66 * r, np.abs(n @ s)) * step(-.0030, -.0010, n @ up + 26 * (n @ s) ** 2))
+    return m
 
 
 # ---------- hair and hats, seen from the centre of the head ----------
@@ -120,12 +181,37 @@ def hairline(p, low=0.0):
     line = line + .016 * step(.02, .07, x) * (1 - np.minimum((p[..., 1] / .07) ** 2, 1))      # round over the forehead
     return p[..., 2] - line
 def waves(p, a, f): return a * (np.sin(p[..., 1] * f + 9 * p[..., 0]) * np.sin(p[..., 0] * f * .7 + 3) * np.sin(p[..., 2] * f * .8))
-def fringe(p, low=0.0): return -(hairline(p, low) + .004 * np.sin(p[..., 1] * 210 + 40 * p[..., 0]) * np.sin(p[..., 1] * 70 + 1))      # above it: hair, in tufts
+def locks(p, a, n=15, turn=9., at=(-.045, .0)):
+    """Strands in bundles that run away from the crown: a deep, sharp groove between two of them."""
+    x, y = p[..., 0] - at[0], p[..., 1] - at[1]; w = np.arctan2(y, x); d = np.sqrt(x * x + y * y + (p[..., 2] - .12) ** 2)
+    s = w * n + turn * d + 1.1 * np.sin(w * 5 + 30 * d); return a * (.55 - np.abs(np.sin(s)) ** .7 + .25 * np.sin(s * 2.7 + 40 * d)) * step(.0, .05, d)
+def tufts(p, a=.0045): return a * (np.abs(np.sin(p[..., 1] * 150 + 1.3 * np.sin(p[..., 1] * 61) + 25 * p[..., 0])) - .5)
+def fringe(p, low=0.0): return -(hairline(p, low) + tufts(p))                             # above it: hair, in tufts
 def thin(p, t, low=0.0): return .0015 + (t - .0015) * step(-.004, .040, -fringe(p, low))                                            # it starts flat on the skin
-def crop(p, t, low=0.0, k=.004): return both(skull(p) - thin(p, t, low) - .006 * step(.05, .12, p[..., 2]) + waves(p, .0015, 140), fringe(p, low), k)
+def crop(p, t, low=0.0, k=.004): return both(skull(p) - thin(p, t, low) - .006 * step(.05, .12, p[..., 2]) + locks(p, .0028, 17), fringe(p, low), k)
+def upper(p, z0, z1): return step(z0, z1, p[..., 2] + .10 * np.minimum(0, p[..., 0] + .03) - .35 * np.maximum(0, np.abs(p[..., 1]) - .045))      # what is left long when the sides are short
+def comb(p, a, f=330, lean=.25):                               # ridges from front to back, a little across
+    s = (p[..., 1] - lean * p[..., 0]) * f + 1.4 * np.sin(p[..., 1] * 97 + 1) + 6 * p[..., 2]; return a * (.5 - np.abs(np.sin(s * .5)) ** .75)
+def peak(p): return hairline(p) + .010 * bell(p[..., 1], .013) * step(.03, .06, p[..., 0]) - .010 * bell(np.abs(p[..., 1]) - .038, .014) * step(.03, .06, p[..., 0])      # low in the middle, high above the temples
+def bell(x, w): return np.exp(-(x / w) ** 2)
+def swept(p):                                                   # short sides, the rest pushed back and to one side with the fingers
+    top = upper(p, .048, .100); x, y = p[..., 0], p[..., 1]; lift = .010 + .020 * step(-.05, .062, x) * (1 - .45 * step(.01, -.05, y)) + .004 * step(.0, -.08, x)
+    line = -(peak(p) + tufts(p, .003))
+    d = skull(p) - .0015 - (.0030 + lift * top) * step(-.002, .020, -line) + comb(p, .0044 * top, 230, .45) + comb(p, .0016 * top, 560, .30) + locks(p, .0010, 40)
+    return both(d, line, .004)
+def slick(p):                                                   # combed back, wet
+    line = -(peak(p) + tufts(p, .002)); d = skull(p) - .0015 - .0075 * step(-.002, .030, -line) - .005 * step(-.05, -.10, p[..., 0]) * step(-.05, .03, p[..., 2]) + comb(p, .0026, 420, .0)
+    return both(d, line, .004)
+def afro(p):
+    n = np.sin(p[..., 0] * 330 + 2 * np.sin(p[..., 2] * 90)) * np.sin(p[..., 1] * 330 + 1) * np.sin(p[..., 2] * 330 + 2)
+    return both(skull(p) - .012 - .026 * step(-.015, .05, hairline(p)) - .010 * step(.06, .12, p[..., 2]) - .0030 * n, -hairline(p, .008), .020)
+def rim(p):                                                     # what is left round the back
+    bald = p[..., 2] - np.interp(p[..., 0], [-.11, -.07, .0, .04], [.062, .058, .040, .030]) + .003 * np.sin(p[..., 1] * 200)
+    return both(both(skull(p) - .0075 + locks(p, .0022, 21), fringe(p), .004), bald, .006)
 def parted(p):
-    d = both(skull(p) - thin(p, .009) - .010 * step(.04, .12, p[..., 2]) - .006 * step(.0, .08, p[..., 0]) * step(.04, .09, p[..., 2]) + waves(p, .002, 120), fringe(p), .004)
-    return cut(d, rod(p, (.09, .034, .118), (-.05, .038, .150), .006), .008)
+    d = both(skull(p) - thin(p, .009) - .010 * step(.04, .12, p[..., 2]) - .006 * step(.0, .08, p[..., 0]) * step(.04, .09, p[..., 2]) + locks(p, .0036, 13, 14, (-.03, .036)), fringe(p), .004)
+    return cut(d, rod(p, (.09, .034, .118), (-.05, .038, .150), .004), .006)
+def falls(p, a, f=260): w = np.arctan2(p[..., 1], p[..., 0] + .03); return a * (.5 - np.abs(np.sin(w * f / 26 + 1.2 * np.sin(p[..., 2] * 23 + w * 3))) ** .7)      # strands that hang
 def drape(p, bottom, wide, front):                              # what falls down behind and beside the face
     q = mirror(p)
     d = egg(p, (-.030, 0, .01), (.098, wide, .125))
@@ -133,19 +219,28 @@ def drape(p, bottom, wide, front):                              # what falls dow
     face = p[..., 0] - (front + .45 * np.maximum(0, p[..., 2] - .02))
     d = both(d, face, .012)
     d = cut(d, rod(p, (.03, 0, .0), (.0, 0, -.30), .057, .062), .012)
-    return d + waves(p, .003, 90)
+    return d + falls(p, .0050)
 def long_(p): return join(parted(p), drape(p, -.24, .094, .018), .012)
 def bob(p): return join(crop(p, .016), drape(p, -.10, .100, .028), .012)
-def bun(p): return join(crop(p, .010, .012), ball(p, (-.108, 0, .075), .036) + waves(p, .003, 170), .008)
-def tail(p): return join(crop(p, .010, .010), join(rod(p, (-.10, 0, .055), (-.138, 0, -.02), .017, .025), rod(p, (-.138, 0, -.02), (-.125, 0, -.17), .025, .008), .02) + waves(p, .003, 110), .008)
+def bangs(p):                                                   # straight across the forehead, long beside the face
+    line = np.interp(p[..., 0], [-.10, -.045, .012, .045, .085], [-.06, -.05, .0, .026, .034]) + tufts(p, .002)
+    front = both(skull(p) - .0125 - .006 * step(.05, .12, p[..., 2]) + locks(p, .0030, 19, 3), line - p[..., 2], .004)
+    return join(front, drape(p, -.19, .098, .024), .010)
+def bun(p): return join(crop(p, .010, .012), ball(p, (-.108, 0, .075), .036) + locks(p - A([-.108, 0, -.045]), .0030, 7, 60, (.0, .0)), .008)
+def tail(p): return join(crop(p, .010, .010), join(rod(p, (-.10, 0, .055), (-.138, 0, -.02), .017, .025), rod(p, (-.138, 0, -.02), (-.125, 0, -.17), .025, .008), .02) + falls(p + A([.10, 0, 0]), .0036, 160), .008)
 def curls(p):
     n = np.sin(p[..., 0] * 150) * np.sin(p[..., 1] * 150 + 1) * np.sin(p[..., 2] * 150 + 2)
-    return both(skull(p) - .010 - .022 * step(.0, .05, hairline(p)) - .006 * n, -hairline(p, .01), .016)
-def beard(p):
-    q = mirror(p); line = np.interp(p[..., 0], [-.01, .03, .06, .10], [.004, -.032, -.044, -.044])
-    d = both(head(p, False) - .007 + waves(p, .001, 160), p[..., 2] - line, .008)
+    return both(skull(p) - .010 - .022 * step(.0, .05, hairline(p)) - .007 * n, -hairline(p, .01), .016)
+def beard(p, more=.0):
+    line = np.interp(p[..., 0], [-.01, .03, .06, .10], [.004, -.032, -.044, -.044])
+    base = head(p, False)
+    if more: base = join(base, egg(p, (.052, 0, -.125), (.038, .046, .075)), .03)
+    d = both(base - .0065 - more * .4 + falls(p, .0030, 420), p[..., 2] - line, .008)
     d = both(d, -(p[..., 0] + .008), .008)
-    return both(cut(d, egg(p, (.090, 0, -.0655), (.03, .024, .0105)), .004), -(p[..., 2] + .135), .01)
+    return both(cut(d, egg(p, (.092, 0, -.0655), (.03, .024, .0085)), .004), -(p[..., 2] + .135 + more * 6), .01)
+def moustache(p):
+    q = mirror(p); d = np.minimum(rod(q, (.0955, .002, -.0480), (.0880, .017, -.0530), .0068, .0062), rod(q, (.0880, .017, -.0530), (.0755, .031, -.0640), .0062, .0028))
+    return d + .0016 * np.sin(q[..., 1] * 900 - q[..., 2] * 500)
 def beanie(p):
     d = both(skull(p) - .016 - .012 * step(.06, .13, p[..., 2]), -(p[..., 2] - np.interp(p[..., 0], [-.1, .09], [.0, .048])), .010)
     band = np.abs(p[..., 2] - np.interp(p[..., 0], [-.1, .09], [.018, .064])) - .017
@@ -166,6 +261,20 @@ def hat(p):                                                     # felt, with a b
     crown = both(r - .102 + .10 * (z - .05), np.abs(z - .098) - .052, .016)
     crown = cut(crown, rod(p, (-.08, 0, .163), (.09, 0, .158), .016), .02)
     return join(crown, both(r - .150, np.abs(z - .052 - 1.5 * p[..., 1] ** 2) - .0045, .003), .008)
+def flat(p):                                                    # a flat cap: soft, pulled over a small peak
+    z = p[..., 2]; x = p[..., 0]
+    d = egg(p, (.004, 0, .078 + .0), (.122, .098, .058)); d = both(d, -(z - .050 - .10 * (x + .02) + .10 * np.maximum(0, x - .06)), .012)
+    d = join(d, both(skull(p) - .013, np.abs(z - .058 - .10 * x) - .020, .004), .010)
+    b = both(both(norm((p - A([.062, 0, 0]))[..., :2] / A([1.0, .98])) - .078, np.abs(z - .052 + 2.0 * p[..., 1] ** 2 + .30 * (x - .08)) - .0045, .003), -(x - .055), .006)
+    return join(d, b, .006) + .0010 * np.sin(p[..., 1] * 95) * step(.08, .12, z)
+def hard(p):                                                    # of a building site
+    z = p[..., 2]; d = both(egg(p, (-.006, 0, .040), (.122, .100, .108)), -(z - .050), .004)
+    d = join(d, both(np.abs(p[..., 1]) - .013, egg(p, (-.006, 0, .043), (.126, .104, .111)), .004) + 1e9 * (z < .06), .004)
+    return join(d, both(norm((p[..., :2] - A([.006, 0])) / A([1.0, .80])) - .137, np.abs(z - .050 + .05 * p[..., 0]) - .0035, .003), .005)
+def wrap(p):                                                    # a cloth round the head, knotted above the forehead
+    d = both(skull(p) - .012 - .014 * step(.03, -.08, p[..., 0]) + .0016 * np.sin(p[..., 2] * 170 + 60 * p[..., 0]), -(p[..., 2] - np.interp(p[..., 0], [-.1, .09], [.004, .046])), .008)
+    k = join(ball(p, (.082, .010, .088), .016), egg(p, (.070, .036, .108), (.013, .028, .014)), .010); k = join(k, egg(p, (.074, -.014, .112), (.013, .014, .022)), .010)
+    return join(d, k, .010)
 def helmet(p):
     d = both(egg(p, (-.008, 0, .022), (.137, .118, .137)), -(z_line(p)), .012)
     return cut(d, slab(p, (.13, 0, .0), (.055, .085, .036), .02), .008)
@@ -181,27 +290,32 @@ def backpack(p):                                                # from the middl
 
 def hood(p):                                                    # of a jumper, lying on the back
     q = mirror(p)
-    d = rod(q, (-.105, 0, -.005), (-.050, .085, .045), .040, .030)
-    d = join(d, rod(q, (-.050, .085, .045), (.000, .088, .020), .026, .014), .025)
+    d = rod(q, (-.112, 0, -.040), (-.062, .078, .004), .040, .026)
+    d = join(d, rod(q, (-.062, .078, .004), (.012, .086, -.012), .024, .012), .025)
     return cut(d, rod(p, (-.03, 0, -.02), (-.055, 0, .14), .062, .075), .012)
 def collar(p):                                                  # of a shirt or a jacket, open in front
-    c = A([-.026, 0]); r = norm((p[..., :2] - c) / A([1.0, 1.08])); z = p[..., 2]; lean = .070 - .22 * (z - .045)
-    d = both(np.abs(r - lean) - .0075, np.abs(z - .040 + .14 * np.maximum(0, p[..., 0] + .01)) - .032, .005)
-    gap = np.abs(p[..., 1]) - .010 - .35 * np.maximum(0, .075 - z)
+    c = A([-.026, 0]); r = norm((p[..., :2] - c) / A([1.0, 1.08])); z = p[..., 2]; lean = .0765 - .20 * (z - .045) + .10 * np.maximum(0, p[..., 0])
+    d = both(np.abs(r - lean) - .0062, np.abs(z - .032 + .34 * np.maximum(0, p[..., 0] + .01)) - .034, .005)
+    gap = np.abs(p[..., 1]) - .020 - .30 * np.maximum(0, z + .02)
     return cut(d, np.maximum(gap, -(p[..., 0] - .0)), .004)
 
 
 # ---------- surface nets ----------
-def net(f, lo, hi, cell, smooth=2):
+def dense(lo, hi, wide, spots):
+    """Points of a grid from lo to hi: `wide` apart, closer around spots (from, to, how far apart there)."""
+    g = [lo]
+    while g[-1] < hi: x = g[-1]; g.append(x + min([wide] + [c + max(0, a - x, x - b) * .35 for a, b, c in spots]))
+    return A(g)
+def net(f, lo, hi, cell, smooth=2, axes=None):
     lo, hi = A(lo, float), A(hi, float)
     n = np.ceil((hi - lo) / cell).astype(int) + 1
-    ax = [lo[i] + cell * np.arange(n[i]) for i in range(3)]
+    ax = [lo[i] + cell * np.arange(n[i]) for i in range(3)] if axes is None else axes; n = A([len(a) for a in ax])
     G = np.stack(np.meshgrid(*ax, indexing="ij"), -1)
     v = f(G.reshape(-1, 3)).reshape(n); s = v < 0
     c = np.stack([s[i:n[0] - 1 + i, j:n[1] - 1 + j, k:n[2] - 1 + k] for i in (0, 1) for j in (0, 1) for k in (0, 1)])
     live = c.any(0) & ~c.all(0)
     idx = -np.ones(live.shape, int); idx[live] = np.arange(live.sum())
-    P = lo + (np.argwhere(live) + .5) * cell
+    P = np.stack([((a[1:] + a[:-1]) * .5)[k] for a, k in zip(ax, np.argwhere(live).T)], -1)
     # onto the surface, and evened out along it
     faces = []
     for a in range(3):
@@ -228,10 +342,23 @@ def net(f, lo, hi, cell, smooth=2):
     # the shorter diagonal
     a = norm(P[Q[:, 0]] - P[Q[:, 2]]) <= norm(P[Q[:, 1]] - P[Q[:, 3]])
     T = np.concatenate([Q[a][:, [0, 1, 2]], Q[a][:, [0, 2, 3]], Q[~a][:, [1, 2, 3]], Q[~a][:, [1, 3, 0]]])
+    # In a sharp crease the slope is anybody's guess: there the triangles around a point say which way is out.
+    F = np.zeros_like(P); w = np.cross(P[T[:, 1]] - P[T[:, 0]], P[T[:, 2]] - P[T[:, 0]])
+    for i in range(3): np.add.at(F, T[:, i], w)
+    F /= np.maximum(norm(F), 1e-12)[:, None]; F = F if (F * N).sum() > 0 else -F; bad = (F * N).sum(1) < .35; N[bad] = F[bad]
     # corners in the shade: how soon the outside is met again
     ao = np.ones(len(P))
     for r in (.015, .03, .06): ao -= .9 * np.clip(r - f(P + N * r), 0, r) / r / 3
     return P, N, T, np.clip(ao, .25, 1)
+
+
+def groove(f, P, N, T, r=.0045):                                # between two strands
+    m = np.clip(1.6 * (r - f(P + N * r)) / r, 0, 1)
+    for _ in range(2):
+        s, k = m.copy(), np.ones(len(m))
+        for i in range(3): np.add.at(s, T[:, i], m[T[:, i - 1]]); np.add.at(k, T[:, i], 1)
+        m = s / k
+    return m
 
 
 def weights(P):
@@ -258,7 +385,7 @@ def pack(W):
     o = np.argsort(-W, 1)[:, :3]; w = np.take_along_axis(W, o, 1); w /= w.sum(1, keepdims=True)
     return o, w
 
-def part(P, N, T, ao, W, kind): return dict(P=P, N=N, T=T, ao=ao, o=W[0], w=W[1], kind=np.full(len(P), kind))
+def part(P, N, T, ao, W, kind, mask=None): return dict(P=P, N=N, T=T, ao=ao, o=W[0], w=W[1], kind=np.full(len(P), kind), mask=np.zeros(len(P)) if mask is None else mask)
 def merge(L):
     n = 0; T = []
     for q in L: T.append(q["T"] + n); n += len(q["P"])
@@ -266,25 +393,63 @@ def merge(L):
 def one(P, b): W = np.zeros((len(P), len(BONES))); W[:, B[b]] = 1; return pack(W)
 
 SKIN, CLOTH_LOW = 0, 1          # kinds: the body, a skirt or the tails of a coat, a head, a hand
+def fingers(P):
+    """How much each point of a hand belongs to: three fingers, their ends, the index finger, its end, the thumb."""
+    n = len(P); best = np.full(n, 9.); who = np.zeros(n, int); K = []
+    for k in range(4):
+        F = finger_line(k); d = np.min([rod(P, F[i], F[i + 1], 0) for i in range(3)], 0); w = d < best; best[w] = d[w]; who[w] = k
+    dt = np.min([rod(P, THUMB[i], THUMB[i + 1], 0) for i in range(3)], 0); W = np.zeros((n, 5)); u = (THUMB[1] - THUMB[0]) / norm(THUMB[1] - THUMB[0])
+    thumb = step(.0, .030, (P - THUMB[0]) @ u) * np.where(dt < best, step(.026, .013, dt), 0)
+    for k in range(4):
+        F = finger_line(k); m = who == k; u = (F[1] - F[0]) / norm(F[1] - F[0]); a = (P - F[0]) @ u; v = (F[2] - F[0]) / norm(F[2] - F[0]); l = (F[1] - F[0]) @ v
+        f = step(-.010, .008, a); e = step(-.007, .007, (P - F[0]) @ v - l); o = 2 if k == 0 else 0
+        W[m, o] = (f * (1 - e))[m]; W[m, o + 1] = (f * e)[m]
+    W[:, :4] *= (1 - thumb)[:, None]; W[:, 4] = thumb
+    return W
 def person(cell, face, palm, fine):
     P, N, T, ao = net(body, (-.20, -.62, -.03), (.24, .62, 1.62), cell, 3)
     # What is inside the hand and the head goes.
     q = mirror(P); a = (q - A([0, .19, SH])) @ ARM
     keep = ~((a > UPPER + FORE + .012) & (q[:, 1] > .3)); T = T[keep[T].all(1)]
     L = [part(P, N, T, ao, weights(P), 0)]
-    P, N, T, ao = net(lambda p: head(p, fine), (-.13, -.11, -.145), (.13, .11, .145), face)
-    W = np.zeros((len(P), len(BONES))); k = step(-.105, -.07, P[:, 2]); W[:, B["head"]] = k; W[:, B["neck"]] = 1 - k
+    c = face; ears = [(-.092, -.070, c * 1.5), (.070, .092, c * 1.5)] if fine else []
+    axes = [dense(-.13, .13, c * 2.6, [(.066, .115, c), (-.030, .010, c * 1.8)]), dense(-.11, .11, c * 2.2, [(-.052, .052, c)] + ears), dense(-.145, .145, c * 2.6, [(-.0705, -.0610, c * .5), (-.090, .022, c), (-.090, .034, c * 1.6)])] if fine else None
+    P, N, T, ao = net(lambda p: head(p, fine), (-.13, -.11, -.145), (.13, .11, .145), face, 1 if fine else 2, axes)
+    W = np.zeros((len(P), len(BONES))); k = step(-.115, -.080, P[:, 2] + 1.3 * np.maximum(0, P[:, 0] - .022)); W[:, B["head"]] = k; W[:, B["neck"]] = 1 - k
     L.append(part(P + HEAD, N, T, ao, pack(W), 2))
-    P, N, T, ao = net(lambda p: hand(p, fine), (-.03, -.055, -.035), (.185, .085, .05), palm, 1)
-    P0, N0 = P, N
+    P, N, T, ao = net(lambda p: hand(p, fine), (-.03, -.055, -.035), (.225, .095, .075), palm, 1)
+    P0, N0 = P, N; F = fingers(P0)
     for i, s in enumerate("lr"):
         m = 1 - 2 * i; along = A([0, ARM[1] * m, ARM[2]]); thumb = A([1, 0, 0]); inner = A([0, ARM[2] * m, -ARM[1]])      # the palm looks at the body
         M = np.stack([along, thumb, inner]); P = P0 @ M + A([0, .19 * m, SH]) + along * (UPPER + FORE)
-        W = np.zeros((len(P), len(BONES))); f = step(.078, .096, P0[:, 0]) * step(.050, .042, P0[:, 1] - .15 * np.maximum(0, P0[:, 0] - .08)); t = step(.118, .134, P0[:, 0]) * f
-        W[:, B["hand_" + s]] = 1 - f; W[:, B["finger_" + s]] = f - t; W[:, B["tip_" + s]] = t
+        W = np.zeros((len(P), len(BONES))); W[:, B["hand_" + s]] = 1 - F.sum(1)
+        for j, n in enumerate(("finger", "tip", "index", "itip", "thumb")): W[:, B[n + "_" + s]] = F[:, j]
         T2 = T if np.linalg.det(M) > 0 else T[:, ::-1]
-        L.append(part(P, N0 @ M, T2, ao, pack(W), 3))
+        L.append(part(P, N0 @ M, T2, ao, pack(W), 3, nails(P0) if fine else None))
     return merge(L)
+def wires(L, seg=7):
+    """Tubes along lines: (points, thickness or one per point, closed)."""
+    P, N, T, n = [], [], [], 0
+    for pts, r, loop in L:
+        pts = A(pts, float); m = len(pts); r = np.broadcast_to(r, m); d = (np.roll(pts, -1, 0) - np.roll(pts, 1, 0)) if loop else np.gradient(pts, axis=0); d /= norm(d)[:, None]
+        for i in range(m):
+            u = np.cross(d[i], [.13, .21, 1.]); u /= norm(u); v = np.cross(d[i], u)
+            for k in range(seg): a = 2 * np.pi * k / seg; w = u * np.cos(a) + v * np.sin(a); P.append(pts[i] + w * r[i]); N.append(w)
+        for i in range(m if loop else m - 1):
+            for k in range(seg): a, b, c, e = i * seg + k, i * seg + (k + 1) % seg, (i + 1) % m * seg + k, (i + 1) % m * seg + (k + 1) % seg; T += [(n + a, n + b, n + c), (n + b, n + e, n + c)]
+        n += m * seg
+    return dict(P=A(P), N=A(N), T=A(T), ao=np.ones(n))
+def glasses():
+    L = []
+    for s in (-1, 1):
+        a = np.linspace(0, 2 * np.pi, 20, endpoint=False); L.append((np.stack([.1000 - .10 * np.maximum(0, np.abs(.0335 + .0205 * np.cos(a)) - .02), s * (.0335 + .0205 * np.cos(a)), .0025 + .0180 * np.sin(a)], -1), .0014, True))
+        L.append(([(.0960, s * .0535, .008), (.080, s * .0690, .010), (.035, s * .0765, .012), (-.004, s * .0805, .014), (-.022, s * .0800, .002)], .0013, False))
+    L.append(([(.1000, -.0135, .006), (.1055, -.005, .0095), (.1055, .005, .0095), (.1000, .0135, .006)], .0013, False))
+    return wires(L)
+def phones():
+    a = np.linspace(-.12, np.pi + .12, 17); L = [(np.stack([np.full(17, -.012), .0905 * np.cos(a), .020 + .116 * np.sin(a)], -1), .0052, False)]
+    q = wires(L); P, N, T, ao = net(lambda p: np.minimum(both(norm((mirror(p) - A([-.012, 0, .002]))[..., [0, 2]]) - .034, np.abs(mirror(p)[..., 1] - .090) - .014, .008), 9), (-.07, -.12, -.05), (.05, .12, .06), .0095, 1)
+    return merge([q, dict(P=P, N=N, T=T, ao=ao)])
 def tube(rows, seg, folds):
     """A skirt or the tails of a coat: rings [height, front, back, half width], open below, inside and out."""
     P = []; n = len(rows)
@@ -316,18 +481,22 @@ def main(out):
         n = len(q["P"]); o = q.get("o", np.zeros((n, 3))); w = q.get("w", np.zeros((n, 3))); kind = q.get("kind", np.zeros(n))
         with open(out / (name + ".raw"), "wb") as f:
             f.write(struct.pack("<II", n, len(q["T"]) * 3)); f.write(g(q["P"]).tobytes()); f.write(g(q["N"]).tobytes())
-            f.write(np.column_stack([o, kind]).astype("<f4").tobytes()); f.write(np.column_stack([w[:, 1], w[:, 2]]).astype("<f4").tobytes()); f.write(np.column_stack([q["ao"], np.zeros(n)]).astype("<f4").tobytes())
+            f.write(np.column_stack([o, kind]).astype("<f4").tobytes()); f.write(np.column_stack([w[:, 1], w[:, 2]]).astype("<f4").tobytes()); f.write(np.column_stack([q["ao"], q.get("mask", np.zeros(n))]).astype("<f4").tobytes())
             f.write(q["T"][:, ::-1].astype("<i4").tobytes())       # clockwise is in front
         info[name] = [n, len(q["T"])]
-    save("body", person(.0215, .0088, .0088, True))
+    save("body_hero", person(.0160, .0030, .0036, 2))
+    save("body", person(.0215, .0058, .0058, 1))
     save("body_mid", person(.034, .0165, .0165, False))
     save("body_far", person(.047, .032, .028, False))
     save("skirt", tube([(1.035, .108, .108, .142), (.97, .122, .128, .166), (.88, .138, .146, .182), (.76, .152, .156, .193), (.62, .165, .166, .202), (.50, .176, .176, .210)], 44, .035))
     save("coat", tube([(1.045, .122, .118, .152), (.97, .136, .136, .176), (.86, .150, .152, .192), (.74, .162, .164, .203), (.60, .172, .174, .212), (.47, .180, .182, .219)], 32, .015))
     box = ((-.20, -.16, -.32), (.19, .16, .21))
-    for n, f, c in [("hair_crop", lambda p: crop(p, .008), .011), ("hair_parted", parted, .010), ("hair_long", long_, .0125), ("hair_bob", bob, .0125), ("hair_bun", bun, .011), ("hair_tail", tail, .011), ("hair_curls", curls, .012), ("beard", beard, .010),
-                    ("hat_beanie", beanie, .012), ("hat_cap", cap, .0095), ("hat_peaked", peaked, .0095), ("hat_felt", hat, .010), ("helmet", helmet, .013)]:
-        P, N, T, ao = net(f, *box, c, 1); save(n, dict(P=P, N=N, T=T, ao=ao))
+    for n, f, c in [("hair_crop", lambda p: crop(p, .008), .0075), ("hair_parted", parted, .0072), ("hair_long", long_, .0085), ("hair_bob", bob, .0085), ("hair_bun", bun, .0078), ("hair_tail", tail, .0078), ("hair_curls", curls, .010),
+                    ("hair_swept", swept, .0050), ("hair_slick", slick, .0060), ("hair_afro", afro, .0088), ("hair_bangs", bangs, .0082), ("hair_rim", rim, .0075), ("beard", beard, .0075), ("beard_long", lambda p: beard(p, .012), .0085),
+                    ("hat_beanie", beanie, .012), ("hat_cap", cap, .0095), ("hat_peaked", peaked, .0095), ("hat_felt", hat, .010), ("hat_flat", flat, .0066), ("hat_hard", hard, .0095), ("hat_wrap", wrap, .0090), ("helmet", helmet, .013)]:
+        P, N, T, ao = net(f, *box, c, 2 if n == "hair_swept" else 1); save(n, dict(P=P, N=N, T=T, ao=ao, mask=groove(f, P, N, T) if n[:3] in ("hai", "bea") else np.zeros(len(P))))
+    P, N, T, ao = net(moustache, (.05, -.05, -.09), (.12, .05, -.03), .0042, 1); save("moustache", dict(P=P, N=N, T=T, ao=ao, mask=groove(moustache, P, N, T)))
+    save("glasses", glasses()); save("phones", phones())
     for n, f, c in [("hood", hood, .013), ("collar", collar, .0085)]:
         P, N, T, ao = net(f, (-.20, -.17, -.10), (.14, .17, .15), c, 1); save(n, dict(P=P, N=N, T=T, ao=np.maximum(ao, .8)))
     P, N, T, ao = net(backpack, (-.32, -.18, -.46), (.18, .18, .15), .02, 1); save("backpack", dict(P=P, N=N, T=T, ao=ao))

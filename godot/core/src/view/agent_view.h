@@ -15,10 +15,15 @@ struct Mat34 { float m[12]; };                  // row major, translation in the
 
 class AgentView {
 public:
-	enum Pool { P_PAINT, P_GLASS, P_DARK, P_WHEEL, P_TAIL, P_HEAD, P_HOOP, P_ALLOY, P_BODY, P_TANK_HULL = P_BODY + MODEL_COUNT, P_TANK_TURRET, P_PERSON, P_PERSON_MID, P_PERSON_FAR, P_SKIRT, P_COAT,
-		P_HAIR_CROP, P_HAIR_PARTED, P_HAIR_LONG, P_HAIR_BOB, P_HAIR_BUN, P_HAIR_TAIL, P_HAIR_CURLS, P_BEARD, P_HAT_BEANIE, P_HAT_CAP, P_HAT_FELT, P_HAT_PEAKED, P_HELMET, P_HOOD, P_COLLAR, P_BACKPACK, P_BALL, P_BAG, P_UMBRELLA, P_LAMP,
+	enum Pool { P_PAINT, P_GLASS, P_DARK, P_WHEEL, P_TAIL, P_HEAD, P_HOOP, P_ALLOY, P_BODY, P_TANK_HULL = P_BODY + MODEL_COUNT, P_TANK_TURRET, P_PERSON, P_PERSON_HERO, P_PERSON_MID, P_PERSON_FAR, P_SKIRT, P_COAT,
+		P_HAIR_CROP, P_HAIR_PARTED, P_HAIR_LONG, P_HAIR_BOB, P_HAIR_BUN, P_HAIR_TAIL, P_HAIR_CURLS, P_HAIR_SWEPT, P_HAIR_SLICK, P_HAIR_AFRO, P_HAIR_BANGS, P_HAIR_RIM, P_BEARD, P_BEARD_LONG, P_MOUSTACHE, P_GLASSES, P_PHONES, P_HAT_BEANIE, P_HAT_CAP, P_HAT_FELT, P_HAT_PEAKED, P_HELMET, P_HAT_FLAT, P_HAT_HARD, P_HAT_WRAP, P_HOOD, P_COLLAR, P_BACKPACK, P_BALL, P_BAG, P_UMBRELLA, P_LAMP,
 		P_BEAM, P_GLARE, P_GLOW, P_SHADOW, P_SIG_POLE, P_SIG_HEAD, P_CARRIER, POOLS };
 	static const char *const POOL_NAMES[POOLS];
+	// Somebody who looks the same every time (the story): what is below 0 is left to their number. Colours 0xrrggbb.
+	enum { EX_BEARD = 1, EX_LONG = 2, EX_MOUSTACHE = 4, EX_GLASSES = 8, EX_PHONES = 16, EX_HOOD = 32, EX_BACKPACK = 64 };
+	struct Look { int face = -1, cut = -1, hair = -1, skin = -1, iris = -1, top = -1, legs = -1, trousers = -1, cap = -1, cap_c = 0x202020, extras = 0, extras_c = 0x17181a, under = -1, neck = 0, fat = -1; };
+	static const int LOOK_NUMBERS = 15;
+	std::unordered_map<int, Look> known;
 	static const int STRIDE = 20;
 	struct Buffer { std::vector<float> data; int count() const { return int(data.size() / STRIDE); } };
 	Buffer pools[POOLS];
@@ -40,7 +45,7 @@ public:
 	bool steady = false;                        // sirens shine instead of flashing
 	bool semantic = false;
 	// People: a row of texels each, 22 bones of three and then what they look like (shaders/person.gdshaderinc).
-	static const int LOOKS_AT = 66, ROW = 77;
+	static const int LOOKS_AT = 84, ROW = 98;
 	std::vector<float> rows;
 	V3 eye;                                     // where the camera is
 	double fine = 9;                            // m: up to here everything has all its triangles, then level by level fewer (level_at)

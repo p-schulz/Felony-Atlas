@@ -56,8 +56,8 @@ void wear_of(const Body &v, double &dirt, double &rust) {
 } // namespace
 
 const char *const AgentView::POOL_NAMES[POOLS] = { "paint", "glass", "dark", "wheel", "tail", "head", "hoop", "alloy",
-	"body_sedan", "body_hatch", "body_estate", "body_suv", "body_coupe", "body_van", "body_bus", "body_cab", "body_tram", "body_saloon80", "body_wagon80", "body_coupe70", "body_compact70", "body_tank_hull", "body_tank_turret", "person", "person_mid", "person_far", "skirt", "coat",
-	"hair_crop", "hair_parted", "hair_long", "hair_bob", "hair_bun", "hair_tail", "hair_curls", "beard", "hat_beanie", "hat_cap", "hat_felt", "hat_peaked", "helmet", "hood", "collar", "backpack", "ball", "bag", "umbrella", "lamp",
+	"body_sedan", "body_hatch", "body_estate", "body_suv", "body_coupe", "body_van", "body_bus", "body_cab", "body_tram", "body_saloon80", "body_wagon80", "body_coupe70", "body_compact70", "body_tank_hull", "body_tank_turret", "person", "person_hero", "person_mid", "person_far", "skirt", "coat",
+	"hair_crop", "hair_parted", "hair_long", "hair_bob", "hair_bun", "hair_tail", "hair_curls", "hair_swept", "hair_slick", "hair_afro", "hair_bangs", "hair_rim", "beard", "beard_long", "moustache", "glasses", "phones", "hat_beanie", "hat_cap", "hat_felt", "hat_peaked", "helmet", "hat_flat", "hat_hard", "hat_wrap", "hood", "collar", "backpack", "ball", "bag", "umbrella", "lamp",
 	"beam", "glare", "glow", "shadow", "sig_pole", "sig_head", "carrier" };
 
 void AgentView::begin() { for (Buffer &b : pools) b.data.clear(); for (Buffer &b : plain) b.data.clear(); for (auto &l : more) for (Buffer &b : l) b.data.clear(); for (Buffer &b : cast) b.data.clear(); casting = false; rows.clear(); lit.clear(); lights.clear(); frame++; }
@@ -107,7 +107,8 @@ void AgentView::blend(const Person &p, double x, double y, double yaw, Skeleton 
 		for (int i = 0; i < JOINTS; i++) s.at[i] = q.from.at[i] + (s.at[i] - q.from.at[i]) * b;
 		for (int i = 0; i < 2; i++) s.sole[i] = (q.from.sole[i] + (s.sole[i] - q.from.sole[i]) * b).unit();
 		s.look = q.from.look + (s.look - q.from.look) * b; s.nod = q.from.nod + (s.nod - q.from.nod) * b;
-		for (int i = 0; i < 2; i++) { s.curl[i] = q.from.curl[i] + (s.curl[i] - q.from.curl[i]) * b; s.toe[i] = q.from.toe[i] + (s.toe[i] - q.from.toe[i]) * b; s.twist[i] = q.from.twist[i] + (s.twist[i] - q.from.twist[i]) * b; }
+		for (int i = 0; i < 2; i++) { s.curl[i] = q.from.curl[i] + (s.curl[i] - q.from.curl[i]) * b; s.toe[i] = q.from.toe[i] + (s.toe[i] - q.from.toe[i]) * b; s.twist[i] = q.from.twist[i] + (s.twist[i] - q.from.twist[i]) * b; s.point[i] = q.from.point[i] + (s.point[i] - q.from.point[i]) * b; s.trigger[i] = q.from.trigger[i] + (s.trigger[i] - q.from.trigger[i]) * b; }
+		s.smile = q.from.smile + (s.smile - q.from.smile) * b; s.brow = q.from.brow + (s.brow - q.from.brow) * b;
 		s.tool = (q.from.tool + (s.tool - q.from.tool) * b).unit();
 	}
 	q.shown = s;
@@ -580,6 +581,7 @@ void AgentView::limp(const Person &p, const Ragdoll &r) {
 	if (!near(mid.x, mid.y, 1) || (p.id != -1 && !seen(mid.x, mid.y, mid.z - 0.5, 1, 1.5))) return;
 	const V3 sole[2] = { r.sole(0), r.sole(1) };
 	Skeleton q;
+	q.jaw = 0.22; q.brow = 0.3;
 	q.toe[0] = q.toe[1] = r.up || r.rising ? 0 : 0.1;
 	if (r.up || r.rising) {
 		// Who finds their balance goes on from here, not from the pose before.
@@ -613,7 +615,7 @@ void AgentView::dress(const Person &p, const V3 *at, const V3 *sole, const V3 &f
 	auto col = [&](uint32_t c) { return semantic ? one : hex(c); };
 	auto sooty = [&](Rgb c) { const Rgb coal = hex(0x15110f); if (!semantic) for (int i = 0; i < 3; i++) c.c[i] += (coal.c[i] - c.c[i]) * soot; return c; };
 	static const uint32_t HAIR[] = { 0x1a1310, 0x2a1d14, 0x3d2817, 0x6b4426, 0x8a5f35, 0xb98f55, 0x121212, 0x7a3a1c, 0x54301c, 0xd0ad72 }, GREY[] = { 0x8f8d88, 0xb5b3ae, 0x6f6c68, 0xd6d3cc }, ODD[] = { 0x2e4f86, 0x9c2f5c, 0x2f7a5a },
-		BAGS[] = { 0x3b2a1e, 0x1d1f24, 0x8a2f2f, 0xc9b48a }, BROLLY[] = { 0x16181c, 0x20304e, 0x7a1f24, 0x3c5a48, 0xc8b23a, 0x5a5d63 }, COATS[] = { 0x1f2a44, 0x2b2c30, 0x8f6d43, 0x5b1f26, 0x3d4630, 0x14151a, 0x6b6e73, 0x274a4e, 0x7c2320, 0x4a3a2c }, WOOL[] = { 0x8a2226, 0xc9b99a, 0x2c4a74, 0x3f5a40, 0xb8862b, 0x55565c, 0x6b2f52, 0xd8d4ca }, SHOES[] = { 0xe4e2dc, 0x1a1a1c, 0x4a2f1e, 0x7a4a28, 0x26262a, 0xc8c6c0, 0x8a2f2a, 0x33415c }, CAPS[] = { 0x1d2430, 0x7a2226, 0x3c4a34, 0xb9a27a, 0x2a2a2c, 0x35557d };
+		BAGS[] = { 0x3b2a1e, 0x1d1f24, 0x8a2f2f, 0xc9b48a }, BROLLY[] = { 0x16181c, 0x20304e, 0x7a1f24, 0x3c5a48, 0xc8b23a, 0x5a5d63 }, COATS[] = { 0x1f2a44, 0x2b2c30, 0x8f6d43, 0x5b1f26, 0x3d4630, 0x14151a, 0x6b6e73, 0x274a4e, 0x7c2320, 0x4a3a2c }, FRAMES[] = { 0x17181a, 0x5a3a22, 0x8a8d92, 0x7a2326, 0xb08a3a }, SHOES[] = { 0xe4e2dc, 0x1a1a1c, 0x4a2f1e, 0x7a4a28, 0x26262a, 0xc8c6c0, 0x8a2f2a, 0x33415c }, CAPS[] = { 0x1d2430, 0x7a2226, 0x3c4a34, 0xb9a27a, 0x2a2a2c, 0x35557d };
 	// What they wear: 0 T-shirt, 1 shirt, 2 open shirt, 3 hooded jumper, 4 printed T-shirt, 5 jacket, 6 coat, 7 knitted
 	// for the air they came out into; some feel it more than others.
 	auto [seen_, fresh] = felt.try_emplace(p.id, Felt{ air, frame });
@@ -622,13 +624,16 @@ void AgentView::dress(const Person &p, const V3 *at, const V3 *sole, const V3 &f
 	const double feels = seen_->second.air + (you || out ? 0 : 8 * part(h ^ h3, 13) - 4 - (grey ? 2 : 0));
 	const bool hot = feels >= 23, mild = feels >= 15, cool = !mild, cold = feels < 7;
 	static const int HOT[] = { 0, 4, 0, 4, 1, 0, 1, 4 }, MILD[] = { 0, 1, 2, 3, 4, 5, 1, 7 }, COOL[] = { 2, 3, 3, 5, 5, 6, 7, 5 }, COLD[] = { 6, 6, 5, 5, 5, 6, 5, 3 };
-	const int top = claus || fireman || robe || pious ? 6 : folk ? 1 : whole ? 7 : you ? (feels >= 24 ? 0 : 5) : out ? (feels >= 24 ? 1 : 5) : (hot ? HOT : mild ? MILD : cool && !cold ? COOL : COLD)[some(h, 3, 8)];
-	const bool puffer = cold && top == 5 && !you && !out, gloves = !claus && !whole && feels < 4 && (you || out || some(h2, 11, 4)), scarf = !out && !claus && !whole && feels < 6 && (you || some(h3, 12, 5) < 3) && p.ride != 1;
+	const auto of = known.find(p.id);
+	static const Look NOBODY;
+	const Look &me = of == known.end() || fancy || uniform ? NOBODY : of->second;      // somebody of the story
+	const int top = me.top >= 0 && !(me.top >= 5 && hot) ? me.top : claus || fireman || robe || pious ? 6 : folk ? 1 : whole ? 7 : you ? (feels >= 24 ? 0 : 5) : out ? (feels >= 24 ? 1 : 5) : (hot ? HOT : mild ? MILD : cool && !cold ? COOL : COLD)[some(h, 3, 8)];
+	const bool puffer = cold && top == 5 && !you && !out && me.top < 0, gloves = !claus && !whole && feels < 4 && (you || out || some(h2, 11, 4));
 	const bool light = !claus && !fireman && (top == 0 || top == 4 || top == 1);
-	const bool skirt = (folk && she && !p.ride) || (!whole && !folk && !pious && she && p.id >= 0 && !p.ride && some(h, 11, 12) % (cold ? 6 : 3) < (hot ? 2 : 1)), tights = skirt && feels < 13, coat = (top == 6 && !claus && !fireman) || claus, shorts = !skirt && !whole && ((folk && !she) || (light && p.id >= 0 && feels > 17 && some(h2, 5, 5) < (hot ? 3 : 1)));
-	const int legs = claus ? 1 : you ? 0 : out ? 3 : some(h, 8, 4);
+	const bool skirt = me.legs < 0 && ((folk && she && !p.ride) || (!whole && !folk && !pious && she && p.id >= 0 && !p.ride && some(h, 11, 12) % (cold ? 6 : 3) < (hot ? 2 : 1))), tights = skirt && feels < 13, coat = (top == 6 && !claus && !fireman) || claus, shorts = me.legs < 0 && !skirt && !whole && ((folk && !she) || (light && p.id >= 0 && feels > 17 && some(h2, 5, 5) < (hot ? 3 : 1)));
+	const int legs = me.legs >= 0 ? me.legs : claus ? 1 : you ? 0 : out ? 3 : some(h, 8, 4);
 	const double sleeve = light && (you || out || hot || ((top != 1 || some(h2, 9, 2)) && (top == 1 || some(h2, 12, 4) > 0))) ? (top == 1 ? 0.30 : she ? 0.13 : 0.19) : 0.545;
-	Rgb shirt = hex(claus ? 0xb3141a : out ? out->top : p.shirt_hex >= 0 ? uint32_t(p.shirt_hex) : top == 6 || puffer ? pick(COATS, p.shirt + some(h2, 22, 3) * 4) : pick(SHIRTS, p.shirt)), trousers = hex(claus ? 0xb3141a : out ? out->legs : you ? 0x2c3a55 : pick(TROUSERS, some(h2, 2, 10)));
+	Rgb shirt = hex(claus ? 0xb3141a : out ? out->top : p.shirt_hex >= 0 ? uint32_t(p.shirt_hex) : top == 6 || puffer ? pick(COATS, p.shirt + some(h2, 22, 3) * 4) : pick(SHIRTS, p.shirt)), trousers = hex(claus ? 0xb3141a : out ? out->legs : me.trousers >= 0 ? uint32_t(me.trousers) : you ? 0x2c3a55 : pick(TROUSERS, some(h2, 2, 10)));
 	if (fancy > C_SANTA) {
 		static const uint32_t BRIGHT[] = { 0xd8262f, 0xf2b91d, 0x2a7de1, 0x3fa34d, 0x8e44ad, 0xef6c1a }, BODICE[] = { 0x7a1f3c, 0x1f5a3c, 0x274a86, 0x5b2a6e };
 		const uint32_t one_ = pick(BRIGHT, some(h2, 6, 6)), two = pick(BRIGHT, some(h2, 6, 6) + 2);
@@ -645,23 +650,29 @@ void AgentView::dress(const Person &p, const V3 *at, const V3 *sole, const V3 &f
 			case C_PILGRIM: shirt = hex(0x1b1b20); trousers = hex(0x1b1b20); break;
 		}
 	}
-	const Rgb skin = hex(sheet || bony ? 0xe9ecee : fancy == C_DEVIL ? 0xb0302a : fancy == C_CLOWN ? 0xf0e6e0 : you ? 0xd9a684 : pick(SKIN, some(h3, 9, 10))), shoe = hex(whole ? 0x1a1a1e : claus ? 0x141416 : you ? 0xe4e2dc : out ? 0x141416 : pick(SHOES, cold ? 1 + some(h2, 15, 8) % 4 : some(h2, 15, 8)));
+	const Rgb skin = hex(sheet || bony ? 0xe9ecee : fancy == C_DEVIL ? 0xb0302a : fancy == C_CLOWN ? 0xf0e6e0 : me.skin >= 0 ? uint32_t(me.skin) : you ? 0xd9a684 : pick(SKIN, some(h3, 9, 10))), shoe = hex(whole ? 0x1a1a1e : claus ? 0x141416 : you ? 0xe4e2dc : out ? 0x141416 : pick(SHOES, cold ? 1 + some(h2, 15, 8) % 4 : some(h2, 15, 8)));
 	const int tone = some(h3, 9, 10);
-	Rgb hair = hex(you && !claus ? 0x3d2817 : grey ? pick(GREY, some(h2, 18, 4)) : some(h2, 21, 24) == 0 ? pick(ODD, some(h2, 27, 3)) : tone == 2 || tone >= 6 ? pick(HAIR, some(h2, 18, 2) * 6) : pick(HAIR, some(h2, 18, 10)));
+	const bool dark = tone == 2 || tone >= 6;
+	Rgb hair = hex(me.hair >= 0 ? uint32_t(me.hair) : you && !claus ? 0x33211a : grey ? pick(GREY, some(h2, 18, 4)) : some(h2, 21, 24) == 0 ? pick(ODD, some(h2, 27, 3)) : tone == 2 || tone >= 6 ? pick(HAIR, some(h2, 18, 2) * 6) : pick(HAIR, some(h2, 18, 10)));
 	// Faces: 0-7 men, 8-15 women; the old ones are 2, 4 and 12, 15 (tools/paint-people.py).
 	static const int YOUNG[2][6] = { { 0, 1, 3, 5, 6, 7 }, { 8, 9, 10, 11, 13, 14 } }, OLD[2][2] = { { 2, 4 }, { 12, 15 } };
-	const int face = claus ? 4 : you ? 5 : age > 0.7 ? OLD[she][some(h3, 20, 2)] : YOUNG[she][some(h3, 20, 6)];
+	const int face = me.face >= 0 ? me.face : claus ? 4 : you ? 16 : age > 0.7 ? OLD[she][some(h3, 20, 2)] : YOUNG[she][some(h3, 20, 6)];
 	// Hair: 0 short, 1 parted, 2 long, 3 bob, 4 bun, 5 pony tail, 6 curls, -1 none.
-	static const int MEN[] = { 0, 0, 1, 1, 6, -1, 0, 1 }, WOMEN[] = { 2, 2, 3, 4, 5, 5, 6, 3 };
-	int cut = you ? 0 : she ? WOMEN[some(h3, 24, 8)] : MEN[some(h3, 24, 8)];
-	const bool beard = !she && !uniform && !whole && fancy != C_PUMPKIN && (claus || (!you && some(h3, 27, 4) == 0));
+	// 7 pushed back over short sides, 8 combed back, 9 round, 10 a fringe, 11 only round the back.
+	static const int MEN[] = { 0, 7, 1, 8, 6, -1, 0, 1, 7, 0 }, WOMEN[] = { 2, 10, 3, 4, 5, 5, 6, 3, 10, 2 };
+	int cut = me.cut >= 0 ? me.cut : you ? 7 : she ? WOMEN[some(h3, 24, 10)] : MEN[some(h3, 24, 10)];
+	if (me.cut < 0 && !you && cut >= 0) { if (dark && tone != 7 && some(h2, 13, 3) == 0) cut = 9; else if (grey && !she && some(h2, 13, 3) == 0) cut = 11; }
+	const bool beard = !she && !uniform && !whole && fancy != C_PUMPKIN && (claus || (!you && me.face < 0 && some(h3, 27, 4) == 0));
+	const int extras = me.face >= 0 ? me.extras : you || claus || whole || fancy == C_PUMPKIN || p.ride == 1 ? 0 : (some(h2, 16, 100) < (grey ? 38 : 13) ? int(EX_GLASSES) : 0) | (!she && !beard && some(h3, 5, 9) == 0 ? int(EX_MOUSTACHE) : 0) | (!uniform && !out && !grey && some(h, 19, 16) == 0 ? int(EX_PHONES) : 0);
 	// 0 none, 1 beanie, 2 cap, 3 hat, 4 peaked, 5 helmet
 	int cap = fireman ? 0 : uniform ? 4 : out || claus ? 0 : you ? (feels < 2 ? 1 : 0) : cold ? (some(h2, 24, 5) < 3 ? 1 : 0) : hot ? (some(h2, 24, 5) == 0 ? 2 : 0) : some(h2, 24, 16) == 0 ? 1 : some(h2, 24, 16) == 1 || some(h2, 24, 16) == 2 ? 2 : grey && !she && some(h2, 24, 4) == 3 ? 3 : 0;
+	if (me.face >= 0) cap = std::max(0, me.cap);
 	if (fancy > C_SANTA) cap = 0;
 	if (p.ride == 1 && !you) cap = 5;
-	if (cap && (cut == 6 || cut == 1)) cut = 0;
+	if (cap && cap != 8 && (cut == 6 || cut == 1 || cut == 7 || cut == 8 || cut == 9)) cut = 0;
 	if (cap && cut == 4) cut = 5;
-	if (uniform && (cut == 2 || cut == 3)) cut = 5;
+	if (cap && cut == 10) cut = 2;
+	if (uniform && (cut == 2 || cut == 3 || cut == 10)) cut = 5;
 	if (sheet || bony || fancy == C_PUMPKIN || furry || bird) cut = -2;
 	if (cap == 5 || fireman) cut = -2;                       // under the helmet
 
@@ -677,7 +688,7 @@ void AgentView::dress(const Person &p, const V3 *at, const V3 *sole, const V3 &f
 
 	// ---- the bones: a frame here (front, side, along) and the one in the mesh (tools/build-people.py) ----
 	struct Frame { V3 f, l, u; };
-	float bone[LOOKS_AT * 4 + 44] = {};
+	float bone[ROW * 4] = {};
 	const V3 base = foot;
 	auto set = [&](int i, const Frame &now, const V3 &o, const Frame &was, const V3 &r, double s = 1) {
 		// p -> o + now * was^T (p - r), for x ahead, up, right as in the mesh; seen from `foot`.
@@ -705,13 +716,13 @@ void AgentView::dress(const Person &p, const V3 *at, const V3 *sole, const V3 &f
 	auto turned = [&](double l, double b) { const V3 t = ahead * std::cos(l) + left_ * std::sin(l), f = (t * std::cos(b) - neck * std::sin(b)).unit(), r = f.cross(neck).unit(); return Frame{ f, r * -1, r.cross(f).unit() }; };
 	const Frame hf = turned(look, bow);
 	set(2, turned(look * 0.4, bow * 0.4), sh + (neck * 0.5 + up * 0.5).unit() * (0.045 * p.size), I, { 0, 0, 1.47 });
-	const double big = she ? 0.965 : 1.0;
+	const double big = she ? 1.01 : 1.045;                    // a little more than life, it is what one looks at
 	set(3, hf, head, I, M_HEAD, big);
 	const double narrow = you ? 0.008 : she ? 0.028 + 0.012 * part(h, 20) : 0.008 + 0.014 * part(h, 20);
 	V3 hand_l = at[HAND_L], hand_r = at[HAND_R];
 	for (int s = 0; s < 2; s++) {
 		const double y = s ? -1 : 1, c40 = 0.766044, s40 = 0.642788;
-		const int b = 4 + 9 * s;
+		const int b = 4 + 12 * s;
 		// The arm. front: the inside of the elbow; it points where the forearm bends to.
 		const V3 slide = right * (y * narrow * p.size), a = at[SHOULDER_L + s] + slide, e = at[ELBOW_L + s] + slide * 0.5, w = at[HAND_L + s];
 		const V3 u1 = (e - a).unit(), u2 = (w - e).unit();
@@ -730,8 +741,16 @@ void AgentView::dress(const Person &p, const V3 *at, const V3 *sole, const V3 &f
 		set(b + 2, arm(f3, u2), w, rest, m_wrist);
 		const double c = q.curl[s] * 1.15, c2 = q.curl[s] * 2.4;
 		const V3 g1 = u2 * std::cos(c) + inner * std::sin(c), g2 = u2 * std::cos(c2) + inner * std::sin(c2);
-		const V3 knuckle = w + u2 * (0.086 * p.size), mid = knuckle + g1 * (0.042 * p.size);
-		set(b + 3, arm(f3, g1), knuckle, rest, m_wrist + m_along * 0.086); set(b + 4, arm(f3, g2), mid, rest, m_wrist + m_along * 0.128 + m_inner * 0.004);
+		const V3 knuckle = w + u2 * (0.088 * p.size), mid = knuckle + g1 * (0.041 * p.size);
+		set(b + 3, arm(f3, g1), knuckle, rest, m_wrist + m_along * 0.088); set(b + 4, arm(f3, g2), mid, rest, m_wrist + m_along * 0.129 + m_inner * 0.003);
+		// The index finger has a will of its own: it points, or lies at a trigger. The thumb comes over the fingers of a fist.
+		const double po = std::max(0.0, std::min(1.0, q.point[s])), tr = std::max(0.0, std::min(1.0, q.trigger[s]));
+		const double i1 = (c * (1 - po) - 0.04 * po) * (1 - tr) + 0.42 * tr, i2 = (c2 * (1 - po)) * (1 - tr) + 1.45 * tr;
+		const V3 h1 = u2 * std::cos(i1) + inner * std::sin(i1), h2_ = u2 * std::cos(i2) + inner * std::sin(i2);
+		set(b + 5, arm(f3, h1), knuckle, rest, m_wrist + m_along * 0.088); set(b + 6, arm(f3, h2_), knuckle + h1 * (0.040 * p.size), rest, m_wrist + m_along * 0.128 + m_inner * 0.001);
+		const double t1 = 0.12 + 0.95 * std::min(1.0, q.curl[s]), t2 = 0.42 * std::min(1.0, q.curl[s]) - 0.05;
+		const V3 f4 = f3 * std::cos(t1) + inner * std::sin(t1), u4 = (u2 * std::cos(t2) + f4 * std::sin(-t2)).unit(), f5 = across(f4, u4).unit();
+		set(b + 7, arm(f5, u4), w + (u2 * 0.018 + f3 * 0.024 + inner * 0.006) * p.size, rest, m_wrist + m_along * 0.018 + m_front * 0.024 + m_inner * 0.006);
 		(s ? hand_r : hand_l) = w + u2 * (0.082 * p.size) + inner * (0.022 * p.size);
 		// The leg, whose joint bends the other way.
 		const V3 hip = at[HIP_L + s], kn = at[KNEE_L + s], an = at[FOOT_L + s], v1 = (kn - hip).unit(), v2 = (an - kn).unit(), us = sole[s];
@@ -740,13 +759,13 @@ void AgentView::dress(const Person &p, const V3 *at, const V3 *sole, const V3 &f
 		const V3 k1 = (across(hfwd * (1.05 - std::fabs(c3)) + up * c3, v1).unit() * 0.10 + across(v1 - v2, v1)).unit(), k2 = across(v1.cross(k1).cross(v2), v2).unit();
 		const V3 m_down{ 0, 0, -1 };
 		const Frame leg{ m_front, m_down.cross(m_front), m_down };
-		set(b + 5, arm(k1, v1), hip, leg, { 0, y * 0.092, 0.925 }); set(b + 6, arm(k2, v2), kn, leg, { 0, y * 0.092, 0.495 });
+		set(b + 8, arm(k1, v1), hip, leg, { 0, y * 0.092, 0.925 }); set(b + 9, arm(k2, v2), kn, leg, { 0, y * 0.092, 0.495 });
 		// Feet point outward a little, more so when standing.
 		const double o_ = 0.10 * y; const V3 fo = ff * std::cos(o_) - fr * std::sin(o_);
 		const Frame shoe_{ fo, us.cross(fo), us };
-		set(b + 7, shoe_, an, I, { 0, y * 0.092, 0.075 });
+		set(b + 10, shoe_, an, I, { 0, y * 0.092, 0.075 });
 		const double t = q.toe[s]; const V3 tf = fo * std::cos(t) + us * std::sin(t);
-		set(b + 8, { tf, shoe_.l, tf.cross(shoe_.l) }, an + (fo * 0.10 - us * 0.057) * p.size, I, { 0.10, y * 0.092, 0.018 });
+		set(b + 11, { tf, shoe_.l, tf.cross(shoe_.l) }, an + (fo * 0.10 - us * 0.057) * p.size, I, { 0.10, y * 0.092, 0.018 });
 	}
 
 	// ---- what they look like: see shaders/person.gdshader ----
@@ -755,20 +774,31 @@ void AgentView::dress(const Person &p, const V3 *at, const V3 *sole, const V3 &f
 	auto four = [&](int i, const Rgb &c, double w) { v[i * 4] = c.c[0]; v[i * 4 + 1] = c.c[1]; v[i * 4 + 2] = c.c[2]; v[i * 4 + 3] = float(w); };
 	auto nums = [&](int i, double a, double b, double c, double d) { v[i * 4] = float(a); v[i * 4 + 1] = float(b); v[i * 4 + 2] = float(c); v[i * 4 + 3] = float(d); };
 	const bool boots = out || claus || (!you && (some(h2, 15, 8) == 3 || (cold && some(h2, 15, 8) < 5)));
-	const double fat = claus ? 1.7 : you ? 0.1 : out ? 0.15 + 0.3 * part(h, 24) : 0.05 + 1.25 * part(h, 24) * part(h2, 7), muscle = she ? 0.1 : you ? 0.7 : 0.2 + 0.7 * part(h3, 14);
+	const double fat = me.fat >= 0 ? me.fat * 0.01 : claus ? 1.7 : you ? 0.1 : out ? 0.15 + 0.3 * part(h, 24) : 0.05 + 1.25 * part(h, 24) * part(h2, 7), muscle = she ? 0.1 : you ? 0.7 : 0.2 + 0.7 * part(h3, 14);
 	four(0, shirt, top); four(1, trousers, legs); four(2, skin, face); four(3, hair, sleeve); four(4, shoe, boots ? 0.20 : 0.088);
-	nums(5, soot, ((h2 >> 8) & 1023) / 1024.0 + (you || out || claus || p.id <= -6000 ? 1 : 0), lid, std::max(-1.0, std::min(1.0, 0.8 * std::sin(time * 0.7 + (h & 63)) * std::sin(time * 0.31 + (h & 31)) + 0.5 * q.look)));
-	nums(6, skirt ? 2.0 : shorts ? 0.50 : boots ? 0.17 : 0.095, coat || skirt ? 0.98 : top == 1 && some(h2, 13, 2) ? 0.985 : 0.915, top == 1 || top == 2 ? 0.075 : top == 6 ? 0.10 : top == 5 ? 0.05 : top == 0 && she ? 0.045 : 0.022, tone == 2 || (tone >= 6 && tone != 7) ? some(h3, 17, 2) : some(h3, 17, 6));
+	nums(5, soot, ((h2 >> 8) & 1023) / 1024.0 + (you || out || claus || me.face >= 0 || p.id <= -6000 ? 1 : 0), lid, std::max(-1.0, std::min(1.0, 0.8 * std::sin(time * 0.7 + (h & 63)) * std::sin(time * 0.31 + (h & 31)) + 0.5 * q.look)));
+	nums(6, skirt ? 2.0 : shorts ? 0.50 : boots ? 0.17 : 0.095, coat || skirt ? 0.98 : top == 1 && some(h2, 13, 2) ? 0.985 : 0.915, top == 1 || top == 2 ? 0.075 : top == 6 ? 0.10 : top == 5 ? 0.05 : top == 0 && she ? 0.045 : 0.022, me.iris >= 0 ? me.iris : dark && tone != 7 ? some(h3, 17, 2) : some(h3, 17, 6));
 	if (you) v[6 * 4 + 3] = 2;
 	nums(7, fat, she ? 1 : 0, narrow, muscle);
 	nums(8, puffer ? 0.024 : top == 6 ? (cold ? 0.016 : 0.011) : top == 5 || top == 3 ? 0.010 : top == 7 ? 0.008 : 0.005, legs == 0 ? 0.006 : legs == 3 ? 0.014 : 0.010, puffer + 2 * gloves + 4 * tights, cut == -1 ? 0.35 : cut == -2 ? 0 : 1);
 	four(9, out && out->band ? hex(out->band) : hex(0), out && out->band ? 1 : 0);
 	four(10, hex(out ? out->badge : 0), out && !fireman && out->badge ? (medical ? 1 : 2) : 0);
+	// The shape of the face, a little different for everyone, what it says, and what shows at the neck.
+	auto odd = [&](uint32_t v_, int from) { return part(v_, from) * 2 - 1; };
+	const bool own_face = me.face >= 0 || you;
+	nums(11, own_face ? 0 : odd(h2, 3), own_face ? 0 : odd(h2, 19), own_face ? 0 : odd(h3, 15), own_face ? 0 : odd(h, 14));
+	const double mood_ = own_face || out ? 0 : 0.35 * odd(h3, 21);
+	nums(12, std::max(0.0, std::min(1.0, q.jaw)), std::max(-1.0, std::min(1.0, q.smile + mood_)), std::max(-1.0, std::min(1.0, q.brow)), 0);
+	static const uint32_t UNDER[] = { 0xe6e3da, 0x23262b, 0x3b4048, 0xd9d2c2, 0x5a2b2b, 0x2f3d33, 0x8a8f96, 0x1b1c1f };
+	const bool layered = !whole && !claus && !fireman && (me.under >= 0 || top == 2 || top == 5 || top == 6);
+	four(13, hex(me.under >= 0 ? uint32_t(me.under) : you ? 0x33383f : out ? 0x1c1e22 : pick(UNDER, some(h2, 1, 8))), !layered ? 0 : me.under >= 0 ? me.neck : you ? 1 : cold || (cool && some(h, 7, 3) == 0) ? 2 : 1);
 	const int row = int(rows.size() / (ROW * 4));
 	rows.insert(rows.end(), bone, bone + ROW * 4);
-	const int seen_as = p.id == -1 ? std::min(1, level_at(sh.x, sh.y, sh.z - 0.3)) : level_at(sh.x, sh.y, sh.z - 0.3);
+	const bool star = you || me.face >= 0;                    // never a coarse one
+	const int seen_as = std::min(star ? 0 : 3, level_at(sh.x, sh.y, sh.z - 0.3));
+	const double near2 = sq(sh.x - eye.x) + sq(sh.y - eye.y) + sq(sh.z - eye.z), hero = fine * std::max(0.3, size) * (star ? 1.0 : 0.45);
 	const bool close = seen_as < 2;
-	const Pool lod = seen_as == 0 ? P_PERSON : close ? P_PERSON_MID : P_PERSON_FAR;
+	const Pool lod = seen_as == 0 ? (near2 < hero * hero ? P_PERSON_HERO : P_PERSON) : close ? P_PERSON_MID : P_PERSON_FAR;
 	const float own[4] = { float(row), 0, 0, 0 }, tails[4] = { float(row), 1, 0, 0 };
 	const Mat34 here = box_at(float(base.x), float(base.z), float(-base.y), 1, 1, 1);
 	level = std::max(0, seen_as - 1);                         // the third mesh goes on with its own two
@@ -786,21 +816,24 @@ void AgentView::dress(const Person &p, const V3 *at, const V3 *sole, const V3 &f
 	const V3 hr = hf.l * -1;
 	auto on_head = [&](Pool pool, const Rgb &c, double s = 1) { put(pool, c, head, hf.f, hf.u, hr, s * big, s * big, s * big); };
 	if (cut >= 0) on_head(Pool(P_HAIR_CROP + cut), hair);
-	if (beard && close) on_head(P_BEARD, claus ? hex(0xf2f0ea) : hair);
-	if (cap) on_head(Pool(P_HAT_BEANIE + cap - 1), cap == 5 ? hex(pick(BROLLY, int(h >> 9)) + 0x202020) : uniform ? hex(out->cap) : hex(pick(CAPS, some(h2, 4, 6))));
+	const int face_ = extras | (beard ? int(EX_BEARD) : 0);
+	if (close && cap != 5) {
+		if (face_ & EX_BEARD) on_head(P_BEARD, claus ? hex(0xf2f0ea) : hair);
+		if (face_ & EX_LONG) on_head(P_BEARD_LONG, hair);
+		if (face_ & EX_MOUSTACHE) on_head(P_MOUSTACHE, hair);
+		if (face_ & EX_GLASSES) on_head(P_GLASSES, hex(me.face >= 0 ? uint32_t(me.extras_c) : pick(FRAMES, some(h2, 20, 5))));
+		if ((face_ & EX_PHONES) && !cap) on_head(P_PHONES, hex(me.face >= 0 ? uint32_t(me.extras_c) : pick(FRAMES, some(h2, 23, 5))));
+	}
+	if (cap) on_head(Pool(P_HAT_BEANIE + cap - 1), me.face >= 0 && cap != 5 ? hex(uint32_t(me.cap_c)) : cap == 5 ? hex(pick(BROLLY, int(h >> 9)) + 0x202020) : uniform ? hex(out->cap) : hex(pick(CAPS, some(h2, 4, 6))));
 	const V3 nape = sh + (up * 0.058 - fwd * 0.004) * p.size;
-	auto on_chest = [&](Pool pool, const Rgb &c) { put(pool, c, nape, fwd, up, right, 1, 1, 1); };
+	const double wide = 1 + 0.07 * std::min(1.6, fat);
+	auto on_chest = [&](Pool pool, const Rgb &c) { put(pool, c, nape, fwd, up, right, wide, 1, wide); };
 	if (close) {
 		if (top == 3) on_chest(P_HOOD, shirt);
+		else if ((me.extras & EX_HOOD) || (you && top == 5)) on_chest(P_HOOD, hex(me.under >= 0 ? uint32_t(me.under) : 0x4a515b));
 		if (top == 1 || top == 2 || top == 5 || top == 6) on_chest(P_COLLAR, claus ? hex(0xf2f0ea) : shirt);
 	}
 	const double z = p.size;
-	if (scarf && close) {
-		// Wound round the neck, one end down the front.
-		const Rgb wool = hex(pick(WOOL, some(h3, 6, 8)));
-		put(P_BALL, wool, sh + (up * 0.070 + fwd * 0.012) * z, (fwd + up * 0.22).unit(), (up - fwd * 0.22).unit(), right, 0.190, 0.080, 0.185);
-		put(P_BALL, wool, sh + (up * -0.085 + fwd * 0.118 + right * 0.035) * z, fwd, up, right, 0.045, 0.27, 0.075);
-	}
 	auto ball = [&](const Rgb &c, const V3 &o, const V3 &f, const V3 &u, const V3 &r, double a, double b, double d) { put(P_BALL, c, o, f, u, r, a, b, d); };
 	if (claus) {
 		// Cap with a rim and a bobble, belt, and the hem of the coat.

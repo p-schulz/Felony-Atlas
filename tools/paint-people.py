@@ -3,7 +3,7 @@
 
 Everything is laid out in metres on the body of tools/build-people.py as it stands there, so a line drawn at
 z = 1.2 is on the chest. Alpha says how much the colour of the person (skin, shirt, trousers) comes through.
-  people_faces.webp   4 x 4 faces seen from the front, 0-7 men, 8-15 women. Irises, glints and
+  people_faces.webp   4 x 8 faces seen from the front, 0-7 men, 8-15 women, then the people of the story. Irises, glints and
                       eyelids are left to shaders/person.gdshader, which looks around and blinks
   people_tops.webp    8 tops, front above back
   people_limbs.webp   4 trousers, front and back side by side, above 4 sleeves unrolled"""
@@ -65,7 +65,7 @@ def face(q):
     c.shade(bell(np.hypot((m - .0175) / 1.1, (z - .012) / 1.5), .0085) * .55, [.74, .64, .62])
     c.shade(bell(np.hypot(m - .0315, (z - .0145) * 1.6), .0135) * .45, [.80, .70, .68])
     c.shade(bell(m - .0145 - .0045 * step(.0, -.03, z), .0045) * step(.012, -.012, z) * step(-.040, -.030, z) * .30, [.78, .67, .63])
-    c.shade(bell(m - .053 + .25 * (z + .055), .014) * bell(z + .055, .022) * ((.04 + .16 * age) if she else (.30 + .25 * age)), [.76, .66, .63])
+    c.shade(bell(m - .053 + .25 * (z + .055), .014) * bell(z + .055, .022) * ((.04 + .16 * age) if she else (.10 + .22 * age)), [.76, .66, .63])
     c.shade(bell(z + .0425, .007) * bell(m, .0045) * .35, [.80, .70, .68]); c.shade(bell(z + .0815, .006) * bell(m, .016) * .42, [.72, .62, .60])
     # Nostrils and wings.
     d = np.hypot((m - .0072 - .10 * (z + .035)) / 1.35, z + .0355) - .0024; c.shade(c.on(d, .0011) * .95, [.24, .13, .11])
@@ -101,6 +101,27 @@ def face(q):
     else: c.shade(c.on(d, soft) * .85, [.93, .60, .57] if she else [.90, .67, .63])
     c.shade(c.on(d, .001) * (z > ml) * .4, .74); c.shade(c.on(d, .001) * bell(np.hypot(m * .45, z - (ml + bot) / 2), .0024) * .7, 1.22 if lip else 1.12); c.shade(c.on(d, .001) * np.clip(np.sin(y * 5200 + 2 * n2), 0, 1) * .22, .75)
     c.shade(c.on(np.maximum(np.abs(z - ml) - .0007, m - mw * 1.03)) * .92, [.32, .17, .16]); c.shade(bell(np.hypot(m - mw * 1.04, z - ml - .0005), .0030) * .45, [.58, .45, .43]); c.shade(bell(z - bot + .0022, .0022) * step(mw, mw * .5, m) * .35, [.70, .60, .58])
+    # Drawn with a brush: shadows with an edge, creases of ink. Women get less of it, nobody hollow cheeks.
+    ink = q.get("ink", .55 if she else 1.); rough = .0006 * n2 + .0003 * n3; tone_ = A([.70, .56, .53])
+    def plane(d, k): c.shade(c.on(d + rough, .0009) * k * ink, tone_)
+    def crease(pts, w, k):
+        for s in (-1, 1):
+            P = A(pts) * A([s, 1]); d = np.full(y.shape, 9.); n = len(P) - 1
+            for i in range(n):
+                a_, b_ = P[i], P[i + 1]; v = b_ - a_; u = np.clip(((y - a_[0]) * v[0] + (z - a_[1]) * v[1]) / (v @ v), 0, 1); r_ = w * np.sin(np.pi * np.clip((i + u) / n * .86 + .07, 0, 1)) ** .8
+                d = np.minimum(d, np.hypot(y - a_[0] - u * v[0], z - a_[1] - u * v[1]) - r_)
+            c.shade(c.on(d + rough * .5, .0004) * k * ink, [.20, .12, .11])
+    plane(np.maximum(np.maximum(np.hypot((m - .0185) / 1.15, (z - .0135) / .95) - .0092, inside * -1), z - mid + .003), .45)           # between the brow and the eye
+    plane(np.maximum(np.maximum(np.abs(y + .0105) - .0042 - .10 * np.clip(-z, 0, .03), -.030 - z), z - .012), .30)                        # one side of the nose
+    plane(np.maximum(np.maximum(z + .0365 - .0030 * bell(m, .006), -.0465 - z - .25 * m), m - .0135), .42)                               # under the nose
+    plane(np.maximum(np.maximum(z - bot + .0012, bot - .0062 - z + .012 * m), m - .0125), .40)                                           # under the lip
+    plane(np.maximum(z + .1005 - .55 * np.maximum(0, m - .016), -m), .45)                                                               # under the jaw
+    crease([(.0165, .0125), (.0245, .0152), (.0345, .0155), (.0445, .0105)], .00060, .70)                                                # lid
+    crease([(.0215, -.0055), (.0275, -.0098), (.0345, -.0108)], .00040, .28 + .45 * age)                                                 # below the eye
+    crease([(.0162, -.0245), (.0180, -.0300), (.0158, -.0350)], .00065, .60)                                                             # wing of the nose
+    crease([(.0190, -.0345), (.0238, -.0450), (.0275, -.0560)], .00050 + .0006 * age, (.10 if she else .26) + .60 * age)
+    crease([(.0120, -.0800), (.0060, -.0826), (.0, -.0832)], .00055, .38)
+    if q.get("frown", 0) > .3 or age > .5: crease([(.0050, .0180), (.0042, .0250), (.0056, .0325)], .00055, .55)
     # Age: forehead, crow's feet, from the nose to the corners of the mouth.
     fold = c.line([(.0185, -.030), (.0245, -.044), (.0295, -.060)], .0) if True else 0; fold = np.minimum(fold, c.line([(-.0185, -.030), (-.0245, -.044), (-.0295, -.060)], .0))
     c.shade(bell(fold, .0022) * (.08 + .30 * age), [.62, .50, .47]); c.shade(bell(fold, .008) * .3 * age, [.8, .72, .70])
@@ -119,12 +140,23 @@ def face(q):
     if q.get("mole"): yy, zz = q["mole"]; c.shade(c.on(np.hypot(y - yy, z - zz) - .0012, .0004) * .85, [.35, .22, .18])
     if q.get("scar"): c.shade(bell(c.line(q["scar"], 0), .0011) * .65, [1.10, .80, .76]); c.shade(bell(c.line(q["scar"], 0) - .0016, .0008) * .4, [.72, .58, .56])
     # Out to the sides, where the skin of the rest of the head goes on.
+    if q.get("plaster"): yy, zz = q["plaster"]; d = c.box(yy, zz, .0105, .0040, .0025); c.shade(c.on(d - .0010, .001) * .5, .5); c.paint(c.on(d), (.93, .80, .62)); c.shade(c.on(c.box(yy, zz, .0040, .0034, .001)) * .5, [.86, .78, .72])
+    for yy, zz, r_ in q.get("oil", []): c.shade(c.on(np.hypot((y - yy) * .8 + .2 * (z - zz), (z - zz) * 1.4) - r_ + .0022 * n2, .0010) * .75, [.30, .27, .26])
     edge = np.maximum(step(.066, .090, m), step(-.092, -.112, z))[..., None] * 1.; c.c = c.c * (1 - edge) + A([.97, .95, .945, 1]) * edge
     return c.done()
 FACES = [dict(stubble=.35, brow=1.1, arch=.25), dict(stubble=.8, brow=1.3, arch=.1, frown=1., smile=.0), dict(age=.75, brow=1.1, grey=False, rosy=.6, smile=.2), dict(eye=1.05, brow=.95, freckles=60, rosy=.8, smile=.9),
          dict(age=1., grey=True, brow=1.25, rosy=.7, stubble=.25, lift=-.001), dict(brow=1.35, arch=.5, lips=1.25, stubble=.5), dict(stubble=.15, brow=.9, lips=1.1, eye=.94, cat=.8, smile=.6), dict(stubble=1., brow=1.2, frown=.7, age=.35, scar=[(.036, .038), (.044, -.014)], smile=0),
          dict(she=True, brow=.62, arch=.8, lips=1.15, eye=1.10, rosy=.8, smile=.8), dict(she=True, brow=.6, arch=.95, lips=1.3, eye=1.12, lipstick=(.62, .10, .13), lash=1.3, rosy=.6), dict(she=True, brow=.65, arch=.7, eye=1.08, freckles=120, rosy=1., smile=.7), dict(she=True, brow=.75, arch=.9, lips=1.4, eye=1.1, lash=1.2, mole=(.021, -.052), shadow=(.42, .28, .40), lipstick=(.60, .27, .28)),
-         dict(she=True, age=.7, brow=.55, arch=.8, lips=.9, rosy=.8, smile=.5, lipstick=(.66, .30, .30)), dict(she=True, brow=.7, arch=.5, cat=1., eye=1.06, lips=1.1, smile=.4), dict(she=True, brow=.55, arch=1.1, lips=1.2, eye=1.15, shadow=(.22, .30, .42), lash=1.4, lipstick=(.45, .08, .20), lift=.001), dict(she=True, age=1., grey=True, brow=.6, arch=.6, lips=.8, rosy=.9, smile=.7)]
+         dict(she=True, age=.7, brow=.55, arch=.8, lips=.9, rosy=.8, smile=.5, lipstick=(.66, .30, .30)), dict(she=True, brow=.7, arch=.5, cat=1., eye=1.06, lips=1.1, smile=.4), dict(she=True, brow=.55, arch=1.1, lips=1.2, eye=1.15, shadow=(.22, .30, .42), lash=1.4, lipstick=(.45, .08, .20), lift=.001), dict(she=True, age=1., grey=True, brow=.6, arch=.6, lips=.8, rosy=.9, smile=.7),
+         # The story, in the order of Cast.FACES: Mika, Rosa, Mira, Viktor; Kessler, Ama, Dex, Yasmin; Bo, Brandt, Harms, Pfeil; Edda, Krall, Thal, Emil.
+         dict(brow=1.15, arch=.35, stubble=.30, smile=.35, lips=1.0, eye=1.04, frown=.15, plaster=(-.043, -.027)), dict(she=True, age=.72, grey=True, brow=.72, arch=.35, lips=.85, rosy=.55, smile=.1, frown=.4),
+         dict(she=True, brow=.80, arch=.35, lips=1.0, eye=1.08, smile=.0, rosy=.25, shadow=(.45, .36, .46), lash=.9), dict(age=.80, grey=True, brow=.9, arch=.5, lips=.8, rosy=.3, smile=.15, eye=.96),
+         dict(age=.85, grey=True, brow=1.5, arch=.15, rosy=.95, stubble=.45, smile=.4, oil=[(.046, -.020, .007), (.052, -.029, .004)]), dict(she=True, brow=.85, arch=.6, lips=1.35, eye=1.10, smile=.5, rosy=.3, oil=[(-.048, -.018, .006)]),
+         dict(brow=1.1, arch=.65, lips=1.3, eye=1.08, smile=1.3, stubble=.2), dict(she=True, brow=.9, arch=.75, lips=1.25, eye=1.06, cat=.5, lipstick=(.58, .13, .24), lash=1.25, mole=(.024, -.050), smile=.3),
+         dict(brow=1.3, arch=.6, rosy=.9, freckles=50, smile=.3, age=.3, lift=.001), dict(she=True, age=.42, brow=.62, arch=.45, lips=.85, rosy=.2, smile=-.1, shadow=(.44, .38, .42), lipstick=(.58, .30, .30)),
+         dict(she=True, age=.50, grey=True, brow=.78, arch=.3, lips=.9, rosy=.35, smile=.0, frown=.8), dict(age=.55, brow=1.0, arch=.8, rosy=.8, smile=-.3, lips=.9, lift=.0015, stubble=.12),
+         dict(she=True, age=1., grey=True, brow=.55, arch=.7, lips=.8, rosy=1., smile=1.0, lipstick=(.70, .38, .38)), dict(age=.50, brow=.95, arch=.05, frown=.9, rosy=.1, smile=-.4, lips=.75, eye=.92, stubble=.2),
+         dict(she=True, age=.28, brow=.6, arch=.9, lips=1.0, eye=1.08, lipstick=(.68, .14, .17), lash=1.2, smile=1.2, rosy=.5), dict(age=.95, grey=True, brow=1.4, arch=.3, rosy=.6, smile=.4, oil=[(.030, .050, .008), (-.050, -.012, .006)])]
 
 
 # ---------- cloth ----------

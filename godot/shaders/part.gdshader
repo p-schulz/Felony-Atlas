@@ -9,10 +9,12 @@ uniform float rough = 0.8;
 uniform float metal = 0.0;
 uniform float strands = 0.0;       // hair; from tools/build-people.py, with corners in the shade in UV2.x
 varying vec3 v_own;
+varying vec3 v_out;
 varying float v_shade;
+varying float v_groove;            // between two strands
 
 void vertex() {
-	v_own = VERTEX; v_shade = strands != 0.0 ? UV2.x : 1.0;
+	v_own = VERTEX; v_out = NORMAL; v_shade = strands != 0.0 ? UV2.x : 1.0; v_groove = strands > 0.0 ? UV2.y : 0.0;
 	if (boxed) round_box(VERTEX, NORMAL, MODEL_MATRIX);
 	else NORMAL = unstretched(NORMAL, MODEL_MATRIX);
 }
@@ -23,9 +25,11 @@ void fragment() {
 		vec3 n = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
 		vec3 albedo = tint * COLOR.rgb * mix(1.0, v_shade, 0.6);
 		if (strands > 0.0) {
-			// Locks that fall from the parting, lighter where they bend.
-			float a = atan(v_own.z, v_own.x + 0.012) * 14.0, k = sin(a * 5.0 + 9.0 * v_own.y * 12.0 + 2.0 * sin(a)) * 0.5 + 0.5, f = fract(sin(floor(a * 9.0 + v_own.y * 20.0) * 12.9) * 4375.5);
-			albedo *= 0.62 + 0.34 * k + 0.34 * f + 0.45 * smoothstep(0.045, 0.0, abs(v_own.y - 0.075));
+			// The strands are in the mesh; here they get dark roots, single hairs and a sheen that runs round the head.
+			float w = atan(v_own.z, v_own.x + 0.045), hairs = sin(w * 190.0 + 7.0 * sin(w * 23.0) + 60.0 * v_own.y) * (1.0 - smoothstep(0.004, 0.02, fwidth(w)));
+			float up = normalize(v_out).y, sheen = exp(-pow((up - 0.62 - 0.10 * sin(w * 31.0)) / 0.17, 2.0));
+			albedo *= (1.0 + 0.16 * hairs) * mix(1.05, 0.30, v_groove);
+			albedo += (albedo * 1.1 * (1.0 - smoothstep(0.05, 0.5, albedo.g)) + 0.012) * sheen * (1.0 - 0.8 * v_groove);
 		}
 		ALBEDO = to_output(albedo);
 		ROUGHNESS = rough;
