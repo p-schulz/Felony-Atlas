@@ -662,11 +662,11 @@ func _update_drops(dt: float) -> void:
 	var c := Vector3(light.hemi_sky.r, light.hemi_sky.g, light.hemi_sky.b)
 	var dark := smoothstep(0.45, 0.95, night)
 	if _rain.visible: for m in _skins(0):
-		for p: Array in [["center", focus], ["level", level], ["fell", _fell.x], ["drift", _drift[0]], ["speed", pace.x], ["glint", 5.0], ["len", 0.7 + w.rain * 0.9], ["amount", w.rain], ["opacity", 0.28 + w.rain * 0.32],
+		for p: Array in [["center", focus], ["level", level], ["fell", _fell.x], ["drift", _drift[0]], ["speed", pace.x], ["glint", 5.0 if compat else 0.9], ["len", 0.7 + w.rain * 0.9], ["amount", w.rain], ["opacity", 0.28 + w.rain * 0.32],
 			["tint", (c * minf(1.2, light.hemi_intensity * 0.62) + Vector3.ONE * 0.06).lerp(_air * 1.6, dark)]]: m.set_shader_parameter(p[0], p[1])
 		lights.around(m, 12 if Settings.light else 32)
 	if _snow.visible: for m in _skins(1):
-		for p: Array in [["center", focus], ["level", level], ["fell", _fell.y], ["drift", _drift[1]], ["clock", clock], ["wind", blow[1]], ["amount", minf(1.0, 0.15 + w.snow)],
+		for p: Array in [["center", focus], ["level", level], ["fell", _fell.y], ["drift", _drift[1]], ["clock", clock], ["wind", blow[1]], ["amount", minf(1.0, 0.15 + w.snow)], ["glint", 1.6 if compat else 0.9],
 			["opacity", 0.65 + 0.3 * w.snow], ["tint", (c * minf(1.3, 0.35 + light.hemi_intensity * 0.6) + Vector3.ONE * 0.25).lerp(_air, dark)]]: m.set_shader_parameter(p[0], p[1])
 		lights.around(m, 12 if Settings.light else 32)
 func _skins(i: int) -> Array[ShaderMaterial]:
