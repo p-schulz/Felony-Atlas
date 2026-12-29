@@ -324,7 +324,7 @@ These were open. They are defaults, not verdicts; change them if you disagree.
 - The box stands on the bottom edge and grows upward (`DialogBox.place`). Upright on a touch screen it has a strip below the
   buttons (`TouchControls.STRIP`); the map is on the left under the menu button. Low upright screens (tablets, under 762
   interface pixels) put the small buttons on the left in pairs and the map on the right.
-- Portraits: `node tools/make-faces.mjs` draws `godot/assets/faces/<key>.png` for every character of `story.json`. The files
+- Portraits: `node tools/make-comic.mjs` draws `godot/assets/faces/<key>.png` for every character of `story.json`. The files
   need mipmaps (set in their `.import`). A painted PNG can replace any of them.
 
 ## An open world: the fourteen mechanics
@@ -1311,3 +1311,17 @@ Version 1.1.0.
 - The front page now fits all its entries at 720 lines. "Quit" was one scroll away before.
 - New letters: Barlow Condensed, JetBrains Mono, Archivo, all SIL Open Font License, texts in `assets/fonts/ui`. Preview pictures: `assets/guide/theme_*.webp`.
 - Test: `only=themes`.
+
+## Dark deco: the story on comic pages
+
+- Three drafts were made (`tools/deco-drafts.mjs`). Built is "Blood Sky" for the pictures, with boxes, colours and lettering of "Two Inks": red `#c81814`, bone `#f2ead8`, ink `#07060a`; League Gothic for titles and comic words, Barlow Condensed for text.
+- `scripts/ui/pages.gd` (`ComicPages`) is our own engine, no Dialogic. It takes lines as the story has them and lays out pages by itself: calm grids, slanted rows, torn edges in missions that go wrong. An upright window gets rows, three at most. Nothing is baked: boxes follow language and text size.
+- On pages: the opening call, every talk in person, answers to a choice, the ending of a mission, a title page for every act and one for each ending. **Not** on pages: lines while driving or fighting, side jobs, own missions, anything with police behind you or in a session. Those stay in the dialog box.
+- Options > Story scenes: comic, film (the talks as before), dialog box. Who had switched films off gets the dialog box.
+- Any key or a tap: the next panel, then the next page. Escape, B or "Skip": all of it. The city stands still and silent meanwhile. The panels appear at reading speed.
+- Rain, smoke, neon and lightning move over still pictures (`shaders/comic_air.gdshader`). Lightning and flicker obey the switch for flashing lights.
+- `story/comic.json` says for each of the 60 missions where it plays, which mood and which object, and holds the narration: a red box at the start of calls and talks, three on every act's title page. A new story mission needs an entry there and German texts.
+- `node tools/make-comic.mjs [part of a name]` draws all pictures (`assets/comic`) and the portraits (`assets/faces`) from `tools/deco-people.mjs` and `tools/deco-places.mjs`. It replaces `make-faces.mjs`.
+- Restyled with it: comic words, wasted, busted, mission titles, achievement cards.
+- Not restyled: city, menus, themes, films and trailers.
+- Test: `only=pages`. Not tested: a real phone, a real controller.

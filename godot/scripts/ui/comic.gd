@@ -1,41 +1,40 @@
 class_name Comic
 extends Control
-## The printed side of the city: sounds become words in jagged bursts where they happen, big
+## The printed side of the city: sounds become words on split wedges where they happen, big
 ## moments slam onto the page, and being wasted or busted turns the picture into ink dots.
 ## The child of the Hud, so it stands still with it while the menu is open.
 
-const PAPER := Color("fff3c4")
-const INK := Color("120a10")
-const YELLOW := Color("ffd820")
-const RED := Color("e8281c")
-const ORANGE := Color("ff8a1c")
-const BLUE := Color("2a6cf0")
+## Two inks on black paper.
+const PAPER := Color("f2ead8")
+const INK := Color("07060a")
+const RED := Color("d01a15")
+const DARK := Color("5e0d0b")
 const MOST := 6                    # words at once
 ## Sound -> [words, size, burst colour (clear: letters only), letters, seconds between two, chance]
 const WORDS := {
-	"explosion": [["KABOOM!", "BOOM!", "KA-BLAM!", "BA-DOOM!"], 74, RED, YELLOW, 0.15, 1.0],
-	"cannon": [["THOOM!", "BOOOM!"], 60, ORANGE, PAPER, 0.5, 1.0],
-	"crash_3": [["KRAASH!", "SMASH!", "KRUNCH!"], 58, ORANGE, PAPER, 0.4, 1.0],
-	"crash_2": [["CRASH!", "WHAM!", "BANG!"], 44, YELLOW, RED, 0.7, 1.0],
+	"explosion": [["KABOOM!", "BOOM!", "KA-BLAM!", "BA-DOOM!"], 74, RED, PAPER, 0.15, 1.0],
+	"cannon": [["THOOM!", "BOOOM!"], 60, DARK, PAPER, 0.5, 1.0],
+	"crash_3": [["KRAASH!", "SMASH!", "KRUNCH!"], 58, DARK, PAPER, 0.4, 1.0],
+	"crash_2": [["CRASH!", "WHAM!", "BANG!"], 44, PAPER, RED, 0.7, 1.0],
 	"crash_1": [["BONK!", "THUNK!", "BUMP!"], 28, Color.TRANSPARENT, PAPER, 1.5, 0.6],
-	"body": [["OOF!", "WHUMP!", "THUD!", "UGH!"], 40, YELLOW, RED, 0.4, 1.0],
-	"punch": [["POW!", "BIFF!", "BAM!", "SOCK!", "WHACK!"], 46, YELLOW, RED, 0.25, 1.0],
+	"body": [["OOF!", "WHUMP!", "THUD!", "UGH!"], 40, PAPER, RED, 0.4, 1.0],
+	"punch": [["POW!", "BIFF!", "BAM!", "SOCK!", "WHACK!"], 46, PAPER, RED, 0.25, 1.0],
 	"hit_metal": [["PING!", "TINK!", "SPANG!"], 26, Color.TRANSPARENT, PAPER, 0.8, 0.6],
-	"shot": [["BANG!", "BLAM!"], 34, Color.TRANSPARENT, YELLOW, 1.0, 0.7],
-	"rifle": [["KRAK!", "BLAM!"], 38, Color.TRANSPARENT, YELLOW, 1.0, 0.7],
-	"smg": [["RATATATAT!", "BRRRAP!"], 34, Color.TRANSPARENT, YELLOW, 1.4, 1.0],
-	"shotgun": [["BA-BLAM!", "CHOOM!"], 46, ORANGE, PAPER, 0.8, 1.0],
-	"launch": [["FWOOOSH!"], 40, Color.TRANSPARENT, ORANGE, 0.8, 1.0],
-	"flame": [["FWOOOM!"], 38, Color.TRANSPARENT, ORANGE, 2.0, 1.0],
-	"scream": [["AAAARGH!", "AAAIEEE!", "HOT! HOT!"], 40, Color.TRANSPARENT, ORANGE, 0.8, 0.8],
-	"bark": [["WOOF!", "WUFF!", "GRRR!"], 30, Color.TRANSPARENT, Color("ffe08a"), 1.2, 0.8],
-	"glass": [["KRISH!", "TINKLE!"], 32, Color.TRANSPARENT, Color("a8e4ff"), 0.8, 1.0],
-	"pole": [["KLONK!", "CLANG!"], 38, BLUE, PAPER, 0.6, 1.0],
+	"shot": [["BANG!", "BLAM!"], 34, Color.TRANSPARENT, PAPER, 1.0, 0.7],
+	"rifle": [["KRAK!", "BLAM!"], 38, Color.TRANSPARENT, PAPER, 1.0, 0.7],
+	"smg": [["RATATATAT!", "BRRRAP!"], 34, Color.TRANSPARENT, PAPER, 1.4, 1.0],
+	"shotgun": [["BA-BLAM!", "CHOOM!"], 46, DARK, PAPER, 0.8, 1.0],
+	"launch": [["FWOOOSH!"], 40, Color.TRANSPARENT, RED, 0.8, 1.0],
+	"flame": [["FWOOOM!"], 38, Color.TRANSPARENT, RED, 2.0, 1.0],
+	"scream": [["AAAARGH!", "AAAIEEE!", "HOT! HOT!"], 40, Color.TRANSPARENT, RED, 0.8, 0.8],
+	"bark": [["WOOF!", "WUFF!", "GRRR!"], 30, Color.TRANSPARENT, PAPER, 1.2, 0.8],
+	"glass": [["KRISH!", "TINKLE!"], 32, Color.TRANSPARENT, PAPER, 0.8, 1.0],
+	"pole": [["KLONK!", "CLANG!"], 38, DARK, PAPER, 0.6, 1.0],
 	"swing": [["WHIFF!"], 24, Color.TRANSPARENT, PAPER, 1.5, 0.4],
 	"horn_car": [["HONK!", "BEEP!"], 24, Color.TRANSPARENT, PAPER, 5.0, 0.5],
 	"horn_big": [["HOOONK!"], 30, Color.TRANSPARENT, PAPER, 5.0, 0.7],
 	"tram_bell": [["DING DING!"], 24, Color.TRANSPARENT, PAPER, 6.0, 0.7],
-	"hey": [["HEY!", "OI!", "HALLO?!", "WATCH IT!"], 30, Color.TRANSPARENT, Color("ffe08a"), 0.6, 1.0],
+	"hey": [["HEY!", "OI!", "HALLO?!", "WATCH IT!"], 30, Color.TRANSPARENT, PAPER, 0.6, 1.0],
 }
 
 static var _type: FontFile
@@ -49,13 +48,12 @@ var _heat := 0
 var _bangs := 0
 var _bang_at := -9.0
 var _rng := RandomNumberGenerator.new()   # not the game's: the page must not change the story
-var _dots: ImageTexture
 var _ink := ColorRect.new()
 var _page := Control.new()
 
 static func face() -> FontFile:
 	if _type == null:
-		_type = load("res://assets/fonts/bangers.woff2")
+		_type = load("res://assets/fonts/league-gothic.woff2")
 		_type.fallbacks = [Signs.font(), ThemeDB.fallback_font] as Array[Font]
 	return _type
 static func enabled() -> bool: return Settings.get_value("comic")
@@ -67,15 +65,7 @@ func _ready() -> void:
 	for c: Control in [self, _ink, _page]:
 		c.set_anchors_and_offsets_preset(PRESET_FULL_RECT); c.mouse_filter = MOUSE_FILTER_IGNORE
 		if c != self: add_child(c)
-	_page.texture_repeat = TEXTURE_REPEAT_ENABLED
 	_page.draw.connect(_draw_page)
-	# Ink dots that grow downwards.
-	var img := Image.create_empty(32, 256, false, Image.FORMAT_RGBA8)
-	for y in 256: for x in 32:
-		var d := 99.0
-		for q: Vector2 in [Vector2(0, 0), Vector2(32, 0), Vector2(16, 16), Vector2(0, 32), Vector2(32, 32)]: d = minf(d, Vector2(x, y % 32).distance_to(q))
-		img.set_pixel(x, y, Color(1, 1, 1, clampf(maxf(0.0, y - 70.0) / 186.0 * 13.0 - d + 0.5, 0.0, 1.0)))
-	_dots = ImageTexture.create_from_image(img)
 	Bus.heard.connect(_heard)
 
 func clear() -> void:
@@ -96,7 +86,7 @@ func _heard(n: String, x: float, y: float, h: float) -> void:
 	if not word(w[0][_rng.randi() % w[0].size()], Vector3(x, y, h), w[1], w[2], w[3]) or n != "explosion": return
 	_bangs = _bangs + 1 if _t - _bang_at < 2.5 else 1
 	_bang_at = _t
-	if _bangs == 3: stamp("Chain reaction!", ORANGE)
+	if _bangs == 3: stamp("Chain reaction!", RED)
 ## A word at a place; false if that is out of the picture.
 func word(text: String, at: Vector3, px: float, burst: Color, letters: Color) -> bool:
 	var s: Variant = _screen(at)
@@ -132,14 +122,14 @@ func _process(dt: float) -> void:
 	var k := Game.classic
 	var level: int = k.level() if k.on else 0
 	if on and level > _heat: stamp("Wanted!" if _heat == 0 else ["", "", "Hotter!", "Red hot!", "Manhunt!", "Public enemy!"][level], RED)
-	elif on and level == 0 and _heat > 0 and k.on and not k.frozen() and _down == 0.0: stamp("Lost them!", Color("22a04a"))
+	elif on and level == 0 and _heat > 0 and k.on and not k.frozen() and _down == 0.0: stamp("Lost them!", Color.TRANSPARENT)
 	_heat = level
 	var out := on and k.frozen()
 	_down = move_toward(_down, 1.0 if out else 0.0, dt * (7.0 if out else 3.0))
 	_ink.visible = _down > 0.0
 	if _ink.visible:
 		var m: ShaderMaterial = _ink.material
-		if out: m.set_shader_parameter("paper", (BLUE if fmod(_t, 0.9) < 0.45 or not Settings.get_value("flashes") else RED).lightened(0.25) if k.down == "arrest" else Color("ff5a3c"))
+		if out: m.set_shader_parameter("paper", (PAPER if fmod(_t, 0.9) < 0.45 or not Settings.get_value("flashes") else RED) if k.down == "arrest" else RED)
 		m.set_shader_parameter("amount", _down); m.set_shader_parameter("beat", floorf(_t * (8.0 if Settings.get_value("flashes") else 1.0))); m.set_shader_parameter("dot_px", maxf(5.0, 7.0 * _unit() * get_window().content_scale_factor))
 	_page.queue_redraw()
 
@@ -166,66 +156,54 @@ func _draw_page() -> void:
 		var half: Vector2 = Vector2(_len(w.text, w.px) / 2 + w.px * 0.45, w.px * 0.85) * u
 		if w.burst.a > 0.0: half *= Vector2(1.25, 1.15)
 		q = q.clamp(half, (size - half).max(half))
-		if w.burst.a > 0.0: _burst(q, Vector2(_len(w.text, w.px) / 2 + w.px * 0.45, w.px * 0.72), k, w.turn * 0.5, w.burst, w.seed)
-		_letters(q, w.text, w.px, k, w.turn, w.letters, w.seed)
+		if w.burst.a > 0.0: _wedge(q, Vector2(_len(w.text, w.px) / 2 + w.px * 0.3, w.px * 0.62), k, w.turn, w.burst)
+		_letters(q, w.text, w.px, k, w.turn, w.letters, w.seed, w.burst != PAPER)
 	if _big: _draw_big(u)
 	_page.draw_set_transform(Vector2.ZERO)
 
 func _draw_big(u: float) -> void:
 	var b := _big
 	var bad: bool = b.kind in ["wasted", "busted"]
-	var px := 150.0 if bad else 84.0
-	px = minf(px, px * (size.x / u - 110.0) / (_len(b.text, px) + px * 0.9))
-	var at := Vector2(size.x / 2, size.y * (0.42 if bad else 0.30))
+	var px := 170.0 if bad else 92.0
+	px = maxf(8.0, minf(px, px * (size.x / u - 150.0) / (_len(b.text, px) + px * 0.9)))
+	var at := Vector2(size.x / 2, size.y * (0.42 if bad else 0.27))
 	var k: float = u * _pop(b.t, b.life, 3.0)
 	if k <= 0.01: return
-	var half := _len(b.text, px) / 2 + px * 0.4
-	if bad: at += Vector2(sin(_t * 47.0), cos(_t * 39.0)) * 5.0 * u * maxf(0.0, 1.0 - b.t * 1.6)
-	if b.kind == "":
-		# A title card.
-		for q: Array in [[Vector2(7, 9), 5.0, INK], [Vector2.ZERO, 5.0, INK], [Vector2.ZERO, 0.0, YELLOW]]: _slab(at, Vector2(half, px * 0.62), k, q[0], q[1], q[2])
-	else: _burst(at, Vector2(half, px * 0.78), k, -0.03, { "good": Color("22a04a"), "busted": BLUE, "wasted": INK }.get(b.kind, RED), b.seed, PAPER if b.kind == "wasted" else INK)
-	_letters(at, b.text, px, k, -0.05, { "good": YELLOW, "busted": YELLOW, "wasted": RED, "": RED }.get(b.kind, PAPER), b.seed)
+	var half := Vector2(maxf(_len(b.text, px) / 2 + px * 0.55, 330.0 if bad else 0.0), px * 0.62)
+	if bad:
+		at += Vector2(sin(_t * 47.0), cos(_t * 39.0)) * 5.0 * u * maxf(0.0, 1.0 - b.t * 1.6)
+		# The rays of a lobby from 1931.
+		_page.draw_set_transform(at, 0.0, Vector2.ONE * k)
+		for i in 17:
+			var a := PI + PI * i / 16.0
+			_page.draw_colored_polygon(PackedVector2Array([Vector2(cos(a) * half.x * 0.7, -half.y * 0.9), Vector2(cos(a - 0.04) * half.x * 1.5, -half.y + sin(a - 0.04) * px * 1.25), Vector2(cos(a + 0.04) * half.x * 1.5, -half.y + sin(a + 0.04) * px * 1.25)]), Color(RED, 0.85))
+	_page.draw_set_transform(at, 0.0, Vector2.ONE * k)
+	_page.draw_rect(Rect2(-half, half * 2.0), Color(INK, 0.95))
+	for q: Array in [[0.07, 5.0, RED], [0.15, 2.0, PAPER]]: for low: float in [-1.0, 1.0]: _page.draw_rect(Rect2(-half.x, low * half.y * (1.0 - q[0]) - q[1] / 2.0, half.x * 2.0, q[1]), q[2])
+	_page.draw_string(face(), Vector2(-_len(b.text, px) / 2 + px * 0.02, px * 0.36), b.text, HORIZONTAL_ALIGNMENT_LEFT, -1, roundi(px), RED if b.kind == "bad" else PAPER)
 	if b.caption == "" or b.t < 0.35: return
 	# The narrator's box.
-	var cpx := minf(26.0, 26.0 * (size.x / u - 50.0) / _len(b.caption, 26.0))
-	var w := _len(b.caption, cpx) + 26.0
-	var c := at + Vector2(0, px * (1.08 if b.kind else 0.95) + 16.0) * u
-	_page.draw_set_transform(c, 0.02, Vector2.ONE * u * minf(1.0, k / u))
-	_page.draw_rect(Rect2(-w / 2 + 5, -cpx * 0.75 + 5, w, cpx * 1.5), INK)
-	_page.draw_rect(Rect2(-w / 2 - 3, -cpx * 0.75 - 3, w + 6, cpx * 1.5 + 6), INK)
-	_page.draw_rect(Rect2(-w / 2, -cpx * 0.75, w, cpx * 1.5), PAPER)
-	_page.draw_string(face(), Vector2(-w / 2 + 13, cpx * 0.36), b.caption, HORIZONTAL_ALIGNMENT_LEFT, -1, roundi(cpx), INK)
+	var f := Look._font(ComicPages.LETTERS)
+	var cpx := 25.0
+	cpx = maxf(8.0, minf(cpx, cpx * (size.x / u - 50.0) / f.get_string_size(b.caption, HORIZONTAL_ALIGNMENT_LEFT, -1, roundi(cpx)).x))
+	var w := f.get_string_size(b.caption, HORIZONTAL_ALIGNMENT_LEFT, -1, roundi(cpx)).x + 28.0
+	_page.draw_set_transform(at + Vector2(0, half.y + cpx * 0.95) * u, 0.0, Vector2.ONE * u * minf(1.0, k / u))
+	_page.draw_rect(Rect2(-w / 2 - 4, -cpx * 0.78 - 4, w + 8, cpx * 1.56 + 8), INK)
+	_page.draw_rect(Rect2(-w / 2, -cpx * 0.78, w, cpx * 1.56), RED)
+	_page.draw_string(f, Vector2(-w / 2 + 14, cpx * 0.35), b.caption, HORIZONTAL_ALIGNMENT_LEFT, -1, roundi(cpx), PAPER)
 
-func _slab(at: Vector2, half: Vector2, k: float, off: Vector2, grow: float, c: Color) -> void:
-	_page.draw_set_transform(at + off * k, -0.05, Vector2.ONE * k)
-	var x := half.x + grow
-	var y := half.y + grow
-	_page.draw_colored_polygon(PackedVector2Array([Vector2(-x + 12, -y), Vector2(x + 12, -y), Vector2(x - 12, y), Vector2(-x - 12, y)]), c)
-	if c == YELLOW: _page.draw_colored_polygon(PackedVector2Array([Vector2(-x + 12, -y), Vector2(x + 12, -y), Vector2(x - 12, y), Vector2(-x - 12, y)]), Color(ORANGE, 0.8), PackedVector2Array([Vector2(-x / 32, 0.5 - y / 128), Vector2(x / 32, 0.5 - y / 128), Vector2(x / 32, 0.5 + y / 128), Vector2(-x / 32, 0.5 + y / 128)]), _dots)
-## A jagged star around text of this half size: shadow, outline, colour, dots.
-func _burst(at: Vector2, half: Vector2, k: float, turn: float, color: Color, seed_: int, line := INK) -> void:
-	_rng.seed = seed_
-	var n := clampi(roundi((half.x + half.y) / 13.0), 11, 26)
-	var dirs: Array[Vector2] = []
-	var rad: Array[float] = []
-	for i in n * 2:
-		dirs.append(Vector2.from_angle((i + _rng.randf_range(-0.25, 0.25)) * PI / n))
-		rad.append(_rng.randf_range(1.42, 1.75) if i % 2 == 0 else _rng.randf_range(1.06, 1.16))
-	_rng.randomize()
-	var tall := half.y * 3.5
-	for pass_: Array in [[6.0, Vector2(8, 10), Color(INK, 0.75)], [5.0, Vector2.ZERO, line], [0.0, Vector2.ZERO, color]]:
-		var pts := PackedVector2Array()
-		var uv := PackedVector2Array()
-		for i in dirs.size():
-			var q: Vector2 = dirs[i] * (half * rad[i] + Vector2.ONE * float(pass_[0]) * (1.7 if i % 2 == 0 else 1.0))
-			pts.append(q); uv.append(Vector2(q.x / tall * 8.0, clampf(q.y / tall + 0.5, 0.0, 1.0)))
-		_page.draw_set_transform(at + pass_[1] * k, turn, Vector2.ONE * k)
-		_page.draw_colored_polygon(pts, pass_[2])
-		if pass_[2] == color: _page.draw_colored_polygon(pts, Color(color.darkened(0.45) if color.get_luminance() > 0.1 else Color("5a1420"), 0.75), uv, _dots)
+## A split wedge behind text of this half size: its black edge, the colour, the lower half in shade.
+func _wedge(at: Vector2, half: Vector2, k: float, turn: float, color: Color) -> void:
+	var x := half.x
+	var y := half.y
+	var h := y * 1.4
+	_page.draw_set_transform(at, turn, Vector2.ONE * k)
+	_page.draw_colored_polygon(PackedVector2Array([Vector2(-x - h * 0.42, y * 0.92), Vector2(-x, -y * 1.12), Vector2(x + h * 0.5, -y * 0.86), Vector2(x + h * 0.04, y * 1.14)]), INK)
+	_page.draw_colored_polygon(PackedVector2Array([Vector2(-x - h * 0.2, y * 0.7), Vector2(-x + h * 0.08, -y * 0.92), Vector2(x + h * 0.28, -y * 0.68), Vector2(x - h * 0.05, y * 0.92)]), color)
+	_page.draw_colored_polygon(PackedVector2Array([Vector2(-x - h * 0.2, y * 0.7), Vector2(-x - h * 0.08, y * 0.0), Vector2(x + h * 0.06, y * 0.34), Vector2(x - h * 0.05, y * 0.92)]), Color(INK, 0.42 if color != PAPER else 0.2))
 static func _len(s: String, px: float) -> float: return face().get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, roundi(px)).x * 1.04
-## Hand lettering: every letter a little off, thick ink around, a solid edge below.
-func _letters(at: Vector2, s: String, px: float, k: float, turn: float, color: Color, seed_: int) -> void:
+## Heavy letters, each a little off, thick ink around, a solid edge below.
+func _letters(at: Vector2, s: String, px: float, k: float, turn: float, color: Color, seed_: int, edge := true) -> void:
 	var f := face()
 	var n := roundi(px)
 	var x := -_len(s, px) / 2
@@ -239,6 +217,7 @@ func _letters(at: Vector2, s: String, px: float, k: float, turn: float, color: C
 		for q in spots:
 			_page.draw_set_transform_matrix(Transform2D(turn, Vector2.ONE * k, 0.0, at + (Vector2(px, px) * 0.05 * k if step == 0 else Vector2.ZERO)) * Transform2D(q[1], q[0]))
 			var o := Vector2(-q[2] / 2, px * 0.36)
+			if step < 2 and not edge: continue
 			if step < 2: _page.draw_string_outline(f, o, q[3], HORIZONTAL_ALIGNMENT_LEFT, -1, n, maxi(6, roundi(px * 0.2)), INK)
 			else: _page.draw_string(f, o, q[3], HORIZONTAL_ALIGNMENT_LEFT, -1, n, color)
 

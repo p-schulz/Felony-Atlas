@@ -1,0 +1,487 @@
+class_name ComicPages
+extends Control
+## The story as comic pages: calls, talks and endings of its missions, while the city stands still.
+## Painted figures and places (assets/comic, tools/make-comic.mjs) are put together to panels here; rain, smoke,
+## lightning and neon move in front of them. Who stands where, and what Mika thinks about it: story/comic.json.
+##
+## open(lines, how, then): lines [{ who, text }]; how { mission, part: "in" (a call), "at" (a talk), "say" (an
+## answer), "out" (how it ended), n: which talk, cast: [who], act: number of an act that begins, end: the last page }.
+
+const FILE := "res://story/comic.json"
+const RED := Color("c81814")
+const BONE := Color("f2ead8")
+const INK := Color("07060a")
+const LETTERS := "ui/barlow-condensed-600"
+const HEAD := 330.0                # of 1200 units a figure is high: chin to hair, and where the middle of the face is
+const FACE := Vector2(500, 340)
+const WET := ["skyline", "alley", "booth", "lights", "street", "roof", "tower", "bridge", "houses"]     # it rains there
+## Where people stand in a place, and how tall they are there (of 1600 x 1000).
+const GROUND := { "street": [800, 920, 330], "dawn": [800, 920, 330], "alley": [830, 910, 300], "lights": [400, 900, 380], "door": [822, 800, 440], "tunnel": [800, 880, 330], "bridge": [640, 935, 300], "houses": [560, 900, 290], "hall": [800, 800, 320],
+	"roof": [820, 850, 330], "garage": [560, 880, 430], "office": [700, 960, 560], "studio": [700, 960, 560], "archive": [800, 830, 330], "hospital": [840, 900, 470], "tower": [330, 960, 260], "booth": [790, 772, 440], "cellar": [420, 900, 450] }
+const NEON := { "alley": Rect2(1050, 330, 82, 180), "street": Rect2(330, 300, 96, 210) }
+const SMOKERS := ["garage", "ilse"]
+const TIP := Vector2(590, 462)     # of their cigarette
+const FAR := { "krall": "hat", "buyer": "hat", "mira": "slim", "ama": "slim", "yasmin": "slim", "edda": "slim", "ilse": "slim", "thal": "slim", "harms": "slim", "dispatch": "slim" }
+const MOODS := { "garage": "hard", "krall": "hard", "emil": "worn", "pfeil": "worn", "ilse": "worn" }
+## Corners of the panels, on a page of 1600 x 900: quiet ones, and torn ones for the moments when things go wrong.
+const CALM := {
+	1: [[[22, 22], [1578, 22], [1578, 878], [22, 878]]],
+	2: [[[22, 22], [930, 22], [790, 878], [22, 878]], [[946, 22], [1578, 22], [1578, 878], [806, 878]]],
+	3: [[[22, 22], [690, 22], [640, 878], [22, 878]], [[706, 22], [1578, 22], [1578, 460], [680, 492]], [[679, 508], [1578, 476], [1578, 878], [656, 878]]],
+	4: [[[22, 22], [1578, 22], [1578, 300], [22, 336]], [[22, 352], [560, 340], [534, 878], [22, 878]], [[576, 339], [1090, 328], [1040, 878], [550, 878]], [[1080, 360], [1578, 340], [1578, 878], [1026, 878]]],
+	5: [[[22, 22], [980, 22], [930, 430], [22, 450]], [[996, 22], [1578, 22], [1578, 416], [946, 430]], [[22, 466], [540, 455], [510, 878], [22, 878]], [[556, 455], [1060, 444], [1090, 878], [526, 878]], [[1076, 443], [1578, 432], [1578, 878], [1106, 878]]] }
+const TWO_ROWS := [[[22, 22], [860, 22], [800, 440], [22, 420]], [[876, 22], [1578, 22], [1578, 460], [816, 440]], [[22, 436], [700, 452], [740, 878], [22, 878]], [[716, 453], [1578, 476], [1578, 878], [756, 878]]]
+const TORN := {
+	2: [[[-30, -30], [980, -30], [700, 930], [-30, 930]], [[900, -30], [1630, -30], [1630, 930], [640, 930]]],
+	3: [[[-30, -30], [930, -30], [700, 930], [-30, 930]], [[920, -30], [1630, -30], [1630, 520], [800, 420]], [[770, 400], [1630, 560], [1630, 930], [660, 930]]],
+	4: [[[-30, -30], [1040, -30], [860, 430], [-30, 520]], [[1010, -30], [1630, -30], [1630, 560], [820, 470]], [[-30, 470], [930, 404], [1010, 930], [-30, 930]], [[830, 540], [1630, 480], [1630, 860], [890, 850]]],
+	5: [[[-30, -30], [760, -30], [900, 400], [-30, 500]], [[730, -30], [1630, -30], [1630, 420], [880, 470]], [[-30, 450], [620, 400], [500, 930], [-30, 930]], [[590, 440], [1160, 390], [1060, 930], [470, 930]], [[1130, 400], [1630, 470], [1630, 930], [1030, 930]]] }
+
+static var data := {}
+var _pages: Array[Dictionary] = []
+var _at := 0
+var _t := 0.0                      # s this page is open
+var _shown := 0                    # panels one can see
+var _wait := 0.0                   # s until the next one
+var _frames: Array[Frame] = []
+var _over := Control.new()         # boxes and buttons
+var _then := Callable()
+var _loading := {}                 # path -> true
+var _skip := Rect2()
+var _shape := false                # upright?
+
+## One panel: the picture, the air in front of it, its edge.
+class Frame extends Control:
+	var spec := {}
+	var poly := PackedVector2Array()
+	var box := Rect2()             # what the panel spans
+	var inner := Rect2()           # what is surely inside it
+	var age := -1.0                # s since it appeared
+	var page: ComicPages
+	var air := Control.new()
+	var edge := Control.new()
+	static var _breath: ShaderMaterial
+	func _init() -> void:
+		mouse_filter = MOUSE_FILTER_IGNORE
+		if not _breath: _breath = ShaderMaterial.new(); _breath.shader = load("res://shaders/comic_air.gdshader")
+		air.material = _breath; air.draw.connect(_draw_air); edge.draw.connect(_draw_edge)
+		for c: Control in [air, edge]: c.mouse_filter = MOUSE_FILTER_IGNORE; add_child(c)
+	func move(t: float) -> void:
+		visible = age >= 0.0
+		if not visible: return
+		var k := 1.0 - pow(1.0 - clampf(age / (0.22 if spec.torn else 0.5), 0.0, 1.0), 3.0)
+		modulate.a = k
+		position = Vector2((1.0 - k) * (90.0 if spec.torn else 36.0) * (1.0 if spec.i % 2 else -1.0), 0)
+		if spec.torn and Settings.get_value("shake"): position += Vector2(sin(t * 61.0), cos(t * 53.0)) * 9.0 * maxf(0.0, 1.0 - age * 3.0)
+		queue_redraw(); air.queue_redraw()
+	## Lightning, twice in a while; how bright it is just now.
+	func flash() -> float:
+		if not spec.flash or not Settings.get_value("flashes"): return 0.0
+		var q := fposmod(age + spec.i * 1.7, 7.5)
+		return maxf(exp(-absf(q - 1.0) * 14.0), 0.8 * exp(-maxf(0.0, q - 1.22) * 5.0) if q > 1.22 else 0.0)
+	## Puts a picture into the panel. at: where its corners go, in units of the picture.
+	func put(on: Control, tex: Texture2D, at: Transform2D, tint := Color.WHITE) -> void:
+		var r := PackedVector2Array([at * Vector2(0, 0), at * Vector2(1, 0), at * Vector2(1, 1), at * Vector2(0, 1)])
+		var back := at.affine_inverse()
+		for q: PackedVector2Array in Geometry2D.intersect_polygons(poly, r):
+			if q.size() < 3 or Geometry2D.triangulate_polygon(q).is_empty(): continue
+			var uv := PackedVector2Array()
+			for v in q: uv.append(back * v)
+			on.draw_polygon(q, PackedColorArray([tint]), uv, tex)
+	## From a place's 1600 x 1000 to the page.
+	func ground() -> Transform2D:
+		var a := box.size.x / box.size.y
+		var wide: float = spec.wide * (1.0 - 0.025 * sin(age * 0.16))
+		var tilt: float = spec.tilt
+		if tilt: wide *= 0.86
+		wide = minf(wide, minf(1600.0, 1000.0 * a) * (0.86 if tilt else 1.0))
+		var half := Vector2(wide, wide / a) / 2.0 * (1.16 if tilt else 1.0)
+		var mid: Vector2 = (spec.mid as Vector2).clamp(half, (Vector2(1600, 1000) - half).max(half))
+		return Transform2D(tilt, Vector2.ONE * box.size.x / wide, 0.0, box.get_center()) * Transform2D(0.0, -mid)
+	func figure(f: Dictionary) -> Transform2D:
+		var side: bool = (f.pic as String).ends_with("-side") and spec.figs.size() > 1
+		var head := minf(f.k * box.size.y, f.k * (0.85 if side else 1.15) * box.size.x)
+		var x: float = f.x
+		if side: x = 0.5 + (x - 0.5) * clampf(1.9 - 0.6 * box.size.x / box.size.y, 1.0, 1.4)
+		var u := head / HEAD
+		var y := maxf(f.y * box.size.y, box.size.y - (1200.0 - FACE.y) * u)
+		var at := box.position + Vector2(x * box.size.x + sin(age * 0.23 + f.x * 5.0) * box.size.x * 0.012, y)
+		return Transform2D(spec.tilt * 1.4, at) * Transform2D(0.0, Vector2(-u if f.get("flip", false) else u, u), 0.0, Vector2.ZERO) * Transform2D(0.0, -FACE)
+	static func span(r: Rect2) -> Transform2D: return Transform2D(Vector2(r.size.x, 0), Vector2(0, r.size.y), r.position)
+	func _draw() -> void:
+		if spec.over:
+			var c := box.get_center()
+			var out := PackedVector2Array()
+			for v in poly: out.append(v + (v - c).normalized() * 18.0 * page.unit())
+			draw_colored_polygon(out, INK)
+		var g := ground()
+		var bolt := flash()
+		put(self, page.pic(spec.pic), g * span(Rect2(0, 0, 1600, 1000)))
+		if NEON.has(spec.place):
+			var on := 1.0
+			if Settings.get_value("flashes"): on = 0.25 if sin(age * 2.1) + sin(age * 5.3 + 1.0) > 1.45 or fmod(age, 6.0) < 0.12 else 0.92 + 0.08 * sin(age * 31.0)
+			put(self, page.pic("n-bar"), g * span(NEON[spec.place]), Color(1, 1, 1, on))
+		if bolt > 0.02 and not spec.figs.is_empty(): _red(bolt * 0.45)
+		for f: Dictionary in spec.stand: put(self, page.pic(f.pic), g * span(Rect2(f.x - f.h * 0.217, f.y - f.h * 1.067, f.h * 0.433, f.h * 1.1)))
+		for f: Dictionary in spec.figs:
+			var m := figure(f) * span(Rect2(0, 0, 1000, 1200))
+			put(self, page.pic(f.pic), m)
+			if bolt > 0.02 and f.has("rim"): put(self, page.pic(f.rim), m, Color(1, 1, 1, minf(1.0, bolt)))
+		if bolt > 0.02 and spec.figs.is_empty(): _red(bolt * 0.35)
+	func _red(a: float) -> void: draw_colored_polygon(poly, Color(0.95, 0.12, 0.08, a))
+	func _draw_air() -> void:
+		var h := page.size.y
+		var uv := PackedVector2Array()
+		for v in poly: uv.append(v / h)
+		air.draw_polygon(poly, PackedColorArray([Color(1.0 if spec.wet else 0.0, 0, 1, 1)]), uv)
+		var g := ground()
+		if spec.place == "alley": put(air, null, g * span(Rect2(480, 420, 330, 560)), Color(0, 1, 0, 0.55))
+		for f: Dictionary in spec.figs:
+			if not f.get("smoke", false): continue
+			var m := figure(f)
+			var tip := m * TIP
+			var u := m.get_scale().y * HEAD
+			put(air, null, span(Rect2(tip.x - u * 0.32, tip.y - u * 1.5, u * 0.64, u * 1.5)), Color(0, 1, 0, 1))
+	func _draw_edge() -> void:
+		var line := poly.duplicate()
+		line.append(line[0]); line.append(line[1])
+		edge.draw_polyline(line, BONE, (5.0 if spec.torn else 4.0) * page.unit(), true)
+
+func _ready() -> void:
+	set_anchors_and_offsets_preset(PRESET_FULL_RECT); mouse_filter = MOUSE_FILTER_STOP; clip_contents = true
+	_over.set_anchors_and_offsets_preset(PRESET_FULL_RECT); _over.mouse_filter = MOUSE_FILTER_IGNORE; _over.z_index = 1
+	_over.draw.connect(_draw_over); add_child(_over)
+	resized.connect(func() -> void: if visible: _cut())
+	visible = false; set_process(false); set_process_input(false)
+static func table() -> Dictionary:
+	if data.is_empty(): data = JSON.parse_string(FileAccess.get_file_as_string(FILE))
+	return data
+## Is this told on pages just now? With the police about, or with others in the city, nothing stands still.
+static func fits(mission: Dictionary) -> bool:
+	return Settings.get_value("scenes") == "comic" and Game.session == null and Game.classic.level() == 0 and not Game.classic.frozen() and not Cinema.on and not Benchmark.on and Game.main.pages != null and not Game.main.pages.visible \
+		and not mission.has("own") and not mission.has("gen") and table().missions.has(mission.get("id", ""))
+func unit() -> float: return clampf(minf(size.x, size.y * 1.6) / 1600.0, 0.4, 2.4) if not _shape else clampf(size.x / 900.0, 0.4, 2.4)
+
+func open(lines: Array, how: Dictionary, then := Callable()) -> void:
+	_pages = _write(lines, how)
+	if _pages.is_empty(): if then.is_valid(): then.call(); return
+	_then = then
+	visible = true; set_process(true); set_process_input(true)
+	_loading.clear()
+	for p in _pages: for q: Dictionary in p.panels:
+		var need: Array = [q.pic] + (["n-bar"] if NEON.has(q.place) else [])
+		for f: Dictionary in q.figs + q.stand: need.append(f.pic); if f.has("rim"): need.append(f.rim)
+		for n: String in need:
+			var file := _file(n)
+			if not _loading.has(file): _loading[file] = null; ResourceLoader.load_threaded_request(file)
+	_turn(0)
+static func _file(n: String) -> String: return "res://assets/comic/%s.webp" % n
+func pic(n: String) -> Texture2D:
+	var file := _file(n)
+	if _loading.get(file) == null: _loading[file] = ResourceLoader.load_threaded_get(file) if ResourceLoader.load_threaded_get_status(file) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE else load(file)
+	return _loading[file]
+## Everything is there without waiting for it.
+func _here() -> bool:
+	for f: String in _loading: if _loading[f] == null and ResourceLoader.load_threaded_get_status(f) == ResourceLoader.THREAD_LOAD_IN_PROGRESS: return false
+	return true
+## Away with it, whatever is left to read. then: go on with the game; false: there is none any more.
+func stop(go_on := true) -> void:
+	if not visible: return
+	visible = false; set_process(false); set_process_input(false)
+	for f in _frames: f.queue_free()
+	_frames.clear(); _pages.clear()
+	for f: String in _loading: if _loading[f] == null: ResourceLoader.load_threaded_get(f)
+	_loading.clear()
+	var f := _then
+	_then = Callable()
+	if go_on: Game.main.pages_closed(); if f.is_valid(): f.call()
+func next() -> void:
+	if not _here(): return
+	if _shown < _frames.size(): _show(); return
+	if _t < 0.25: return
+	if _at + 1 < _pages.size(): _turn(_at + 1)
+	else: stop()
+func _turn(i: int) -> void:
+	_at = i; _t = 0.0; _shown = 0; _wait = 0.0
+	_cut()
+func _show() -> void:
+	var f := _frames[_shown]
+	f.age = 0.0; _shown += 1
+	var n := 0
+	for b: Dictionary in _pages[_at].boxes: if b.panel == _shown - 1: b.t = 0.0; n += (b.text as String).length()
+	_wait = 1.1 + n / 17.0
+	Game.sound.ui("title" if f.spec.torn and _shown == 1 else "click", -16.0)
+func _draw() -> void: draw_rect(Rect2(Vector2.ZERO, size), INK)
+func _process(dt: float) -> void:
+	if not _here(): return
+	dt = minf(dt, 0.1); _t += dt; _wait -= dt
+	if _shown < _frames.size() and _wait <= 0.0: _show()
+	for f in _frames:
+		if f.age >= 0.0: f.age += dt
+		f.move(_t)
+	for b: Dictionary in _pages[_at].boxes: if b.t >= 0.0: b.t += dt
+	_over.queue_redraw()
+func _input(e: InputEvent) -> void:
+	if e is InputEventKey and (e.is_action("ui_cancel") or e.alt_pressed): return          # the main scene's business
+	if e is InputEventJoypadButton and e.button_index == JOY_BUTTON_START: return
+	if e is InputEventKey or e is InputEventJoypadButton:
+		if e.pressed and not (e is InputEventKey and (e.echo or e.keycode in [KEY_SHIFT, KEY_CTRL, KEY_META, KEY_ALT])):
+			if e is InputEventJoypadButton and e.button_index == Keys.no(): stop()
+			else: next()
+		get_viewport().set_input_as_handled()
+func _gui_input(e: InputEvent) -> void:
+	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
+		if _skip.has_point(e.position): stop()
+		else: next()
+	accept_event()
+
+# ---------- what is on the pages ----------
+func _write(lines: Array, how: Dictionary) -> Array[Dictionary]:
+	var d := table()
+	var m: Dictionary = d.missions.get(how.get("mission", {}).get("id", ""), {})
+	var part: String = how.part
+	var torn: bool = part in m.get("beat", [])
+	var out: Array[Dictionary] = []
+	if how.has("act"):
+		var a: Dictionary = d.acts[how.act - 1]
+		var words := (tr("Act %d · %s") % [how.act, tr(Story.data.acts[how.act - 1])]).split(" · ")
+		out.append(_title(a.place, words, a.lines))
+	var panels: Array[Dictionary] = []
+	var cast: Array = how.get("cast", [])
+	if part == "in":
+		var place: String = m.get("in", "booth")
+		if place in ["hospital", "cellar", "tower"]: place = "booth"         # where the one who calls is
+		var p := _panel(place, { "nar": [tr(m.open)] if m.has("open") else [] })
+		_crowd(p, ["self"]); panels.append(p)
+	elif part == "at":
+		var place: String = _pick(m.get("at", []), how.get("n", 0), d.home.get(cast[0] if cast else "self", "street"))
+		var thought: Array = m.get("meet", [])
+		var p := _panel(place, { "nar": [tr(thought[how.n])] if how.get("n", 0) < thought.size() else [] })
+		_crowd(p, ["self"] + cast); panels.append(p)
+	elif part == "out" and lines:
+		var p := _panel(m.get("out", d.home.get(lines[0].who, "street")), {})
+		_crowd(p, ["self"]); panels.append(p)
+	var last := ""
+	var turn := 0
+	for i in lines.size():
+		var who: String = lines[i].who
+		var text: String = lines[i].text
+		var plain: bool = who == "phone" or _thought(how, i)
+		var place: String = d.home.get(who, "street")
+		if part == "in" and m.has("in"): place = m["in"]
+		elif part == "at": place = panels[0].place
+		elif part == "say": place = _pick(m.get("at", []), 99, d.home.get(cast[0] if cast else who, place))
+		elif part == "out" and m.has("out"): place = m.out
+		var p := {}
+		if who in ["phone", "scanner"]: p = _panel("t-phone" if who == "phone" else "t-radio", {})
+		elif part == "in" and m.has("thing") and i == lines.size() - 1 and i > 0: p = _panel("t-" + m.thing, {})
+		elif part == "in" and who != "self" and who == last and not turn % 2:
+			p = _panel("booth", {}); p.figs = [{ "pic": "f-self-ear", "x": 0.34, "y": 0.44, "k": 0.56 }]; turn += 1
+		elif plain:
+			p = _panel(place, {})
+			if i % 2 and part != "say": _crowd(p, ["self"])
+			else: p.figs = [{ "pic": "f-self-side", "x": 0.36, "y": 0.44, "k": 0.56 }]
+		else:
+			p = _panel(place, {})
+			var mood: String = m.get("mood", {}).get(who, "hard" if "!" in text else MOODS.get(who, "calm"))
+			var here: Array = ([] if part in ["in", "out"] else (["self"] + cast).filter(func(q: String) -> bool: return q != who))
+			if who == "tipster": mood = "rim"         # nobody knows that face yet
+			var it := { "pic": "f-%s-%s" % [who, mood], "rim": "f-%s-rim" % who, "smoke": who in SMOKERS }
+			var to: String = "" if here.is_empty() else here[0] if who != "self" else (last if last in here else here[0])
+			if who == last: it.merge({ "x": 0.5, "y": 0.44, "k": 0.92 })
+			elif to == "" or turn % 3 == 0: it.merge({ "x": 0.42 if i % 2 else 0.58, "y": 0.41, "k": 0.52 })
+			elif turn % 3 == 1: it.merge({ "x": 0.64, "y": 0.40, "k": 0.46 }); p.figs = [{ "pic": "f-%s-back" % to, "x": 0.17, "y": 0.62, "k": 0.74, "front": true }]
+			else:
+				p.figs = [{ "pic": "f-%s-side" % to, "x": 0.77, "y": 0.44, "k": 0.48, "flip": true }]
+				it = { "pic": "f-%s-side" % who, "x": 0.26, "y": 0.42, "k": 0.52 }
+			if p.figs and p.figs[0].has("front"): p.figs.push_front(it)
+			else: p.figs.append(it)
+			if who != last: turn += 1
+		p.nar = [text] if plain else []
+		if not plain: p.say = [[who, text]]
+		p.mid = Vector2([560.0, 1040.0, 800.0][i % 3], 480.0) if p.figs else p.mid
+		panels.append(p); last = who
+	# A page holds three to five of them, an upright one no more than three.
+	var many := ceili(panels.size() / (4.5 if size.x >= size.y else 3.0))
+	var from := 0
+	for i in many:
+		var n := (panels.size() - from + many - i - 1) / (many - i)
+		out.append(_page(panels.slice(from, from + n), torn and i == (0 if part == "in" else many - 1), i))
+		from += n
+	if how.get("end", false): out.append(_title(m.get("out", "dawn"), [tr("The end"), "Felony Atlas"], []))
+	return out
+static func _pick(l: Array, i: int, other: String) -> String: return l[mini(i, l.size() - 1)] if l else other
+## Mika's own lines that nobody hears.
+func _thought(how: Dictionary, i: int) -> bool:
+	var raw: Array = how.get("raw", [])
+	return i < raw.size() and table().aside.any(func(a: String) -> bool: return (raw[i] as String).begins_with(a))
+func _panel(place: String, more: Dictionary) -> Dictionary:
+	var thing := place.begins_with("t-")
+	var p := { "place": place, "pic": place if thing else "p-" + place, "figs": [], "stand": [], "nar": [], "say": [], "wet": place in WET, "flash": place in WET, "mid": Vector2(800, 500), "wide": 1180.0, "tilt": 0.0, "over": false, "torn": false, "i": 0 }
+	p.merge(more, true)
+	return p
+## Small and dark, somewhere in the place.
+func _crowd(p: Dictionary, who: Array) -> void:
+	if not GROUND.has(p.place): return
+	var g: Array = GROUND[p.place]
+	for i in who.size():
+		var x: float = g[0] + (i - (who.size() - 1) / 2.0) * g[2] * 0.62
+		p.stand.append({ "pic": "s-" + FAR.get(who[i], "man"), "x": x, "y": g[1] + (i % 2) * 8.0, "h": g[2] * (0.93 if FAR.get(who[i], "") == "slim" else 1.0) })
+	p.tall = float(g[2]); p.mid = Vector2(g[0], g[1] - g[2] * 0.72)
+func _page(panels: Array, torn: bool, nth: int) -> Dictionary:
+	var out := { "panels": panels, "boxes": [], "torn": torn, "nth": nth }
+	for i in panels.size():
+		var p: Dictionary = panels[i]
+		p.i = i; p.torn = torn; p.over = torn or i == 3 and panels.size() == 4 and nth == 0
+		p.tilt = [-0.07, 0.06, 0.05, -0.05, 0.06][i] if torn else 0.0
+		p.flash = p.flash and (torn or i == panels.size() - 1)
+		# The face looks out where the box is not.
+		var left := i % 2 == 0
+		if p.figs.size() == 1 and p.say: p.figs[0].x = 0.63 if left else 0.37
+		elif p.figs.size() == 2 and p.figs[1].has("front"): p.figs[0].x = 0.64 if left else 0.36; p.figs[1].x = 0.17 if left else 0.83
+		for t: String in p.nar: out.boxes.append({ "panel": i, "who": "", "text": t, "t": -1.0 })
+		for l: Array in p.say: out.boxes.append({ "panel": i, "who": l[0], "text": l[1], "t": -1.0 })
+	return out
+func _title(place: String, words: Array, lines: Array) -> Dictionary:
+	var p := _panel(place, { "wide": 1600.0 })
+	var out := _page([p], false, 0)
+	out.title = words
+	for i in lines.size(): out.boxes.append({ "panel": 0, "who": "", "text": tr(lines[i]), "t": -1.0, "step": i })
+	return out
+
+# ---------- where it is on the screen ----------
+func _cut() -> void:
+	for f in _frames: remove_child(f); f.queue_free()
+	_frames.clear()
+	if _pages.is_empty(): return
+	_shape = size.y > size.x
+	var page := _pages[_at]
+	var n: int = page.panels.size()
+	var full := Vector2(1600, 900)
+	var quads: Array
+	if _shape: full = Vector2(900, 1600); quads = _rows(n, page.torn)
+	elif page.has("title"): quads = [[[-30, -30], [1630, -30], [1630, 930], [-30, 930]]]
+	elif page.torn and TORN.has(n): quads = TORN[n]
+	else: quads = TWO_ROWS if n == 4 and page.nth % 2 else CALM[n]
+	if _shape and page.has("title"): quads = [[[-30, -30], [930, -30], [930, 1630], [-30, 1630]]]
+	for i in n:
+		var f := Frame.new()
+		f.page = self; f.spec = page.panels[i]
+		var q := PackedVector2Array()
+		for c: Array in quads[i]: q.append(Vector2(c[0], c[1]) / full * size)
+		var a := Vector2(maxf(q[0].x, q[3].x), maxf(q[0].y, q[1].y)).max(Vector2.ZERO)
+		var b := Vector2(minf(q[1].x, q[2].x), minf(q[2].y, q[3].y)).min(size)
+		f.inner = Rect2(a, b - a)
+		if page.torn: q = _tear(q, i)
+		f.poly = q; f.box = Rect2(q[0], Vector2.ZERO)
+		for v in q: f.box = f.box.expand(v)
+		if f.spec.stand: f.spec.wide = clampf(f.spec.tall / 0.42 * f.box.size.x / f.box.size.y, 500.0, 1600.0)
+		f.age = 9.0 if i < _shown else -1.0
+		add_child(f); _frames.append(f); f.move(_t)
+	move_child(_over, -1)
+	for i in page.boxes.size(): _place(page, page.boxes[i])
+	_over.queue_redraw()
+func _rows(n: int, torn: bool) -> Array:
+	var out := []
+	var lean := 46.0 if torn else 16.0
+	var edge := -30.0 if torn else 20.0
+	var gap := 0.0 if torn else 14.0
+	var line := func(i: int) -> float: return edge + (1600.0 - 2.0 * edge) * i / n
+	for i in n:
+		var up: float = 0.0 if i == 0 else lean * (1.0 if i % 2 else -1.0)
+		var low: float = 0.0 if i == n - 1 else lean * (-1.0 if i % 2 else 1.0)
+		out.append([[edge, line.call(i) - up + (gap / 2 if i else 0.0)], [900.0 - edge, line.call(i) + up + (gap / 2 if i else 0.0)], [900.0 - edge, line.call(i + 1) + low - (gap / 2 if i < n - 1 else 0.0)], [edge, line.call(i + 1) - low - (gap / 2 if i < n - 1 else 0.0)]])
+	return out
+## An edge as if torn from a page.
+func _tear(q: PackedVector2Array, seed_: int) -> PackedVector2Array:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_ * 97 + 13
+	var out := PackedVector2Array()
+	var u := unit()
+	for i in 4:
+		var a := q[i]
+		var b := q[(i + 1) % 4]
+		var n := maxi(2, roundi(a.distance_to(b) / (74.0 * u)))
+		out.append(a)
+		for k in range(1, n):
+			var side := (b - a).orthogonal().normalized() * (4.0 + rng.randf() * 13.0) * u * (1.0 if k % 2 else -1.0)
+			out.append(a.lerp(b, (k + rng.randf_range(-0.25, 0.25)) / n) + side)
+	return out
+## Size and place of a box: thoughts at the top, what is said at the bottom. Letters shrink before a box fills its panel.
+func _place(page: Dictionary, b: Dictionary) -> void:
+	var f := _frames[b.panel]
+	var u := unit()
+	var room := f.inner.grow(-16.0 * u)
+	var m := Hud.safe_margins(self)
+	var safe := Rect2(Vector2(m.x, m.y) + Vector2.ONE * 14.0 * u, size - Vector2(m.x + m.z, m.y + m.w) - Vector2.ONE * 28.0 * u)
+	room = room.intersection(safe)
+	var px: float = maxf(15.0, 27.0 * u) * Settings.get_value("text_size") / 100.0
+	var pad := Vector2(16, 10) * u
+	var p := TextParagraph.new()
+	for i in 12:
+		p.clear(); p.width = minf(room.size.x, px * 19.0) - 2.0 * pad.x
+		p.line_spacing = -px * 0.08
+		p.add_string((b.text as String).replace("‚", "'").replace("‘", "'"), Look._font(LETTERS), roundi(px))
+		if p.get_size().y + px < room.size.y * (0.24 if page.has("title") else 0.5 if Settings.get_value("text_size") <= 125 else 0.66): break
+		px *= 0.93
+	b.px = px; b.par = p; b.pad = pad
+	var wide := 0.0
+	for i in p.get_line_count(): wide = maxf(wide, p.get_line_size(i).x)
+	var s := Vector2(ceilf(wide) + 2.0 * pad.x, p.get_size().y + 2.0 * pad.y)
+	if b.who:
+		b.name = tr(Story.character(b.who)[0]).to_upper()
+		s.y += px * 0.95; s.x = maxf(s.x, Look._font(LETTERS).get_string_size(b.name, HORIZONTAL_ALIGNMENT_LEFT, -1, roundi(px * 0.72)).x + 2.0 * pad.x)
+	var at := room.position
+	if b.who: at = Vector2(room.position.x if b.panel % 2 == 0 else room.end.x - s.x, room.end.y - s.y)
+	elif b.has("step"): at = Vector2(room.position.x + (room.size.x - s.x) * (0.04 + 0.3 * b.step if not _shape else 0.5 * b.step), room.position.y + room.size.y * (0.56 + 0.135 * b.step))
+	b.rect = Rect2(at.clamp(safe.position, (safe.end - s).max(safe.position)), s)
+	# Two buttons live in the corners on the right.
+	var button: float = maxf(15.0, 22.0 * u) * Settings.get_value("text_size") / 100.0 * 1.7 + 8.0 * u
+	if b.rect.end.x > size.x - button * 5.0:
+		if b.rect.end.y > safe.end.y - button: b.rect.position.y = safe.end.y - button - s.y
+		if b.rect.position.y < safe.position.y + button: b.rect.position.y = safe.position.y + button
+func _draw_over() -> void:
+	if _pages.is_empty() or not _here(): return
+	var u := unit()
+	var page := _pages[_at]
+	if page.has("title"): _draw_title(page.title, u)
+	for b: Dictionary in page.boxes:
+		var step: float = b.get("step", 0) * 1.7 + (0.9 if page.has("title") else 0.0)
+		var a := clampf((b.t - 0.28 - step) / 0.22, 0.0, 1.0)
+		if a <= 0.0: continue
+		var r: Rect2 = b.rect
+		r.position.y += (1.0 - a) * 12.0 * u
+		_over.draw_rect(r.grow(4.0 * u), Color(INK, a))
+		_over.draw_rect(r, Color(RED if b.who == "" else BONE, a))
+		var at := r.position + (b.pad as Vector2)
+		if b.who: _over.draw_string(Look._font(LETTERS), at + Vector2(0, b.px * 0.66), b.name, HORIZONTAL_ALIGNMENT_LEFT, -1, roundi(b.px * 0.72), Color(RED, a)); at.y += b.px * 0.95
+		(b.par as TextParagraph).draw(_over.get_canvas_item(), at, Color(BONE if b.who == "" else INK, a))
+	# How to go on, and how to get out.
+	var f := Look._font(LETTERS)
+	var px := roundi(maxf(15.0, 22.0 * u) * Settings.get_value("text_size") / 100.0)
+	var m := Hud.safe_margins(self)
+	var button := func(text: String, low: bool, a: float) -> Rect2:
+		var w := f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x + px * 1.2
+		var r := Rect2(size.x - m.z - w - 12.0 * u, size.y - m.w - px * 1.7 - 12.0 * u if low else m.y + 12.0 * u, w, px * 1.7)
+		_over.draw_rect(r, Color(INK, 0.86 * a)); _over.draw_rect(r, Color(BONE, 0.5 * a), false, 1.5 * u)
+		_over.draw_string(f, r.position + Vector2(px * 0.6, px * 1.2), text, HORIZONTAL_ALIGNMENT_LEFT, -1, px, Color(BONE, a))
+		return r
+	var pad: bool = Game.main.pad.active
+	_skip = button.call(("" if Game.touch else (Signs.pad(Keys.no()) if pad else Signs.code(KEY_ESCAPE)) + " ") + tr("Skip"), false, 0.75)
+	_skip = _skip.grow(10.0 * u)
+	if _shown >= _frames.size() and _t > 1.0: button.call(("" if Game.touch else (Signs.pad(Keys.yes()) if pad else Signs.key("use")) + " ") + tr("Next page"), true, 0.8 + 0.2 * sin(_t * 3.0))
+func _draw_title(words: Array, u: float) -> void:
+	var f := Comic.face()
+	var a := clampf((_t - 0.3) / 0.5, 0.0, 1.0)
+	var px := roundi((190.0 if not _shape else 150.0) * u)
+	while f.get_string_size(tr(words[-1]), HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > size.x * 0.86: px = roundi(px * 0.94)
+	var y := size.y * (0.20 if not _shape else 0.18)
+	var h := px * 1.22
+	_over.draw_rect(Rect2(0, y, size.x * a, h), Color(INK, 0.92))
+	for q: Array in [[0.05, 5.0, RED], [0.10, 2.0, BONE]]: for low in 2: _over.draw_rect(Rect2(0, y + (h * q[0] if low == 0 else h * (1.0 - q[0])), size.x * a, q[1] * u), q[2])
+	_over.draw_string(f, Vector2(size.x * 0.07, y + h * 0.5 + px * 0.36), words[-1], HORIZONTAL_ALIGNMENT_LEFT, -1, px, Color(BONE, a))
+	if words.size() < 2: return
+	var small := roundi(px * 0.34)
+	var w := f.get_string_size(words[0], HORIZONTAL_ALIGNMENT_LEFT, -1, small).x
+	_over.draw_rect(Rect2(size.x * 0.07 - 12 * u, y - small * 1.1, w + 24 * u, small * 1.3), Color(RED, a))
+	_over.draw_string(f, Vector2(size.x * 0.07, y - small * 0.1), words[0], HORIZONTAL_ALIGNMENT_LEFT, -1, small, Color(BONE, a))

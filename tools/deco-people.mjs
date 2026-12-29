@@ -40,9 +40,10 @@ export const PEOPLE = {
   edda: { skin: '#e3b79c', hair: '#e4e1da', cut: 'curls', eyes: '#6a8aa0', head: [112, 98, 44, 498], broad: 252, soft: 1, top: 'cardigan', cloth: '#8e6a7c', under: '#e7dfd0', age: 3, glasses: '#b08a3a', brow: 5, lips: '#9a5552' },
   buyer: { skin: '#c79a7c', hair: '#221d1b', cut: 'slick', eyes: '#3c3a38', head: [116, 104, 50, 520], broad: 372, top: 'trench', cloth: '#1f4a47', under: '#cfcabd', tie: '#7a1c1c', cap: 'fedora', capc: '#173533', brow: 10 },
 };
+PEOPLE.elf = { ...PEOPLE.garage, skin: '#e0a88a', hair: '#d8d2c6', cloth: '#2f6b40', under: '#c8261e', cap: 'cone', capc: '#2f8f4a', beard: '', age: 2, broad: 250, cigarette: 0, head: [112, 96, 40, 508] };
 // Nobody anyone would recognise: those who have no face in the story yet.
 PEOPLE.tipster = { ...PEOPLE.mira, only: 'rim' };
-PEOPLE.fare = { ...PEOPLE.buyer, cloth: '#7a6a2c', cap: '', hair: '#4a3524', cut: 'swept', broad: 320, only: '' };
+PEOPLE.fare = { ...PEOPLE.buyer, tie: '', cloth: '#7a6a2c', cap: '', hair: '#4a3524', cut: 'swept', broad: 320, only: '' };
 
 const MOODS = { calm: { in: 0, out: 0, open: 1, mouth: 0 }, hard: { in: 13, out: -7, open: 0.78, mouth: -5 }, worn: { in: -11, out: 7, open: 0.92, mouth: -7 } };
 
@@ -194,6 +195,7 @@ function cap(p) {
       + `<path d="${shape([[L - 4, 300], [500, 322], [R + 4, 300], [R, 356], [500, 344], [L, 362]], 10)}" fill="${INK}" opacity=".72"/>`;
     case 'flat': return two([[L - 26, 250], [L - 20, 176], [L + 40, 112], [520, 92], [R + 10, 130], [R + 24, 200], [R + 14, 256], [500, 236]], 24, 'c1') + line(`M${L} 190 Q430 120 520 116`, 9, lit, 'opacity=".7"') + '</g>' + two([[L - 30, 250], [500, 226], [R + 20, 250], [R + 6, 288], [500, 276], [L - 14, 294]], 14, 'c2') + line(`M${L - 14} 256 Q440 240 500 240`, 5, lit) + '</g>' + fill([[L, 290], [500, 276], [R, 286], [R, 316], [500, 300], [L, 322]], INK, 6, 'opacity=".6"');
     case 'hard': return two([[L - 18, 262], [L - 14, 170], [L + 40, 88], [500, 62], [R - 40, 88], [R + 14, 170], [R + 18, 262]], 40, 'c1') + line(`M${L + 4} 190 Q${L + 40} 96 480 84`, 12, lit) + line('M500 60 L506 250', 16, mix(c, INK, 0.35)) + '</g>' + two([[L - 40, 258], [500, 240], [R + 40, 258], [R + 34, 282], [500, 280], [L - 34, 284]], 12, 'c2') + '</g>' + fill([[L, 284], [500, 280], [R, 284], [R, 312], [500, 304], [L, 316]], INK, 6, 'opacity=".55"');
+    case 'cone': return two([[L - 6, 262], [L + 30, 150], [470, -20], [640, 60], [560, 90], [R - 20, 160], [R + 6, 262]], 16, 'c1') + line(`M${L + 26} 220 Q430 90 480 20`, 10, lit) + '</g>' + two([[L - 24, 250], [500, 226], [R + 24, 250], [R + 20, 292], [500, 274], [L - 20, 296]], 14, 'c2') + '</g>';
     case 'wrap': return two([[L - 16, 288], [L - 8, 226], [500, 178], [R + 8, 226], [R + 16, 288], [R, 250], [500, 222], [L, 252]], 10, 'c1') + line(`M${L + 4} 236 Q430 196 500 190`, 6, lit) + '</g>';
   }
   return '';
@@ -289,7 +291,7 @@ export function person(id, view, light, mood = 'calm', style = {}) {
     o = behind(p) + neckOf(p) + body(p, view) + face(p, mood) + (p.cap === 'hard' || p.cap === 'fedora' ? '' : hair(p)) + (p.cap === 'hard' || p.cap === 'fedora' ? hair({ ...p, cut: 'rim' }) : '') + (p.cap ? cap(p) : '');
     if (p.phones) o += line(`M${500 - p.head[0] - 12} 350 Q500 -30 ${500 + p.head[0] + 12} 350`, 20, mix(p.phones, INK, 0.25)) + [-1, 1].map((q) => `<rect x="${500 + q * (p.head[0] + 10) - 19}" y="314" width="38" height="96" rx="17" fill="${mix(p.phones, INK, q < 0 ? 0.15 : 0.75)}"/>`).join('');
     if (p.cigarette) o += line('M536 474 L604 500', 9, '#d8cfbd') + '<circle cx="606" cy="501" r="7" fill="#ff5a20"/>';
-  } else if (view === 'side') o = `<g transform="translate(20 0)">${body(p, 'side')}</g>` + side(p, mood) + `<g transform="translate(20 0)">` + fill([[500 - (p.soft ? 104 : 130), 586], [486, 640], [500 + (p.soft ? 60 : 84), 612], [500 + (p.soft ? 76 : 104), 668], [492, 706], [500 - (p.soft ? 118 : 146), 664]], mix(p.cloth, INK, 0.3), 12) + fill([[492, 640], [500 + (p.soft ? 60 : 84), 612], [500 + (p.soft ? 76 : 104), 668], [492, 706]], mix(p.cloth, INK, 0.72), 8) + '</g>';
+  } else if (view === 'side') o = `<g transform="translate(20 0)">${body(p, 'side')}</g>` + side(p, mood) + `<g transform="translate(20 0)">` + fill([[430, 652], [486, 640], [568, 640], [560, 672], [492, 690], [436, 684]], mix(p.cloth, INK, 0.45), 6) + '</g>';
   else o = back(p) ? body(p, 'back') + back(p) : '';
   // Edges: a cold one from the lamp's side, a red one from the sky.
   const edge = light === 'rim';

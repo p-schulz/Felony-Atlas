@@ -1,0 +1,382 @@
+{
+	"home": { "dispatch": "office", "garage": "garage", "runner": "bridge", "tipster": "alley", "mira": "roof", "ilse": "lights", "viktor": "tower", "yasmin": "studio", "bo": "houses", "harms": "hall", "krall": "door", "emil": "tunnel", "thal": "tower", "edda": "houses", "ama": "garage", "pfeil": "archive", "self": "street", "phone": "booth", "scanner": "lights", "fare": "ride", "buyer": "alley" },
+	"aside": ["It has a stamp on it.", "The big screen greets", "But the cameras look", "Two hundred and eleven to go.", "He signed. Then he sat", "I stamped the bat.", "I had to sign for it.", "There is a telephone on the desk.", "There is a number over her head.", "It beeps.", "Two days later the paper", "The scanner shows one sentence.", "A whole city in one jacket pocket."],
+	"acts": [
+		{
+			"place": "skyline",
+			"lines": ["My name is Mika Falk. I deliver things.", "For eleven years I never asked what was in them. That was the service.", "Then a telephone rang that was not mine."]
+		},
+		{
+			"place": "houses",
+			"lines": ["A city is what people agree to find there.", "Somebody had stopped agreeing. Street by street.", "They wore beige. Nobody looks twice at beige."]
+		},
+		{
+			"place": "tower",
+			"lines": ["The map lived in three houses, and none of them existed.", "Every person in it had a number.", "I had a bad feeling about mine."]
+		},
+		{
+			"place": "dawn",
+			"lines": ["Zero is not a compliment.", "It is the place where one starts to measure.", "I wanted to know what had been measured with me."]
+		},
+		{
+			"place": "bridge",
+			"lines": ["Dead reckoning is what one does without stars and without a signal.", "How fast. Which way. For how long.", "It works until the first mistake. We were past the first mistake."]
+		},
+		{
+			"place": "hall",
+			"lines": ["Two hundred and twelve names. I rang at every one of those doors.", "They opened, because I was polite.", "This time I knew what was in the parcel."]
+		}
+	],
+	"missions": {
+		"first_fare": {
+			"open": "The phone rings. It is for me. That is never good.",
+			"out": "office",
+			"thing": "parcel"
+		},
+		"inventory": {
+			"open": "Kessler answers questions with a spanner in his hand."
+		},
+		"three_lights": {
+			"open": "Young voice. Loud engine. No indicator.",
+			"out": "street"
+		},
+		"return_to_sender": {
+			"open": "Nobody ever gives a parcel back in person.",
+			"beat": ["in"],
+			"thing": "parcel"
+		},
+		"final_notice": {
+			"open": "It was a voice like a stamped envelope.",
+			"meet": ["He stood exactly where he had said. To the centimetre."],
+			"at": ["door"],
+			"thing": "letter"
+		},
+		"apprentice": {
+			"open": "Kessler sounded proud. He called it a technical matter.",
+			"meet": ["She was leaning on a car that was not hers yet."],
+			"at": ["street"]
+		},
+		"dead_air": {
+			"open": "Three in the morning. The radio had learned to dial.",
+			"meet": ["She held the tapes like something that had been cold."],
+			"at": ["roof"],
+			"out": "studio",
+			"thing": "tape"
+		},
+		"total_loss": {
+			"open": "When a car thief wants a car burned, one listens.",
+			"beat": ["in"]
+		},
+		"ringleader": {
+			"open": "Dex did not laugh once. That was the first bad sign.",
+			"out": "bridge",
+			"beat": ["in"]
+		},
+		"legend": {
+			"open": "I knew the voice. It had turned my lights green.",
+			"meet": ["Two cameras do not quite meet here. The gap is one step wide."],
+			"at": ["alley"],
+			"out": "alley",
+			"beat": ["at"],
+			"thing": "scanner",
+			"mood": { "mira": "worn" }
+		},
+		"fragile": {
+			"open": "Kessler lowered his voice. He does that for funerals and carburettors.",
+			"meet": ["A big man was saying goodbye to a staircase."],
+			"at": ["houses"]
+		},
+		"on_air": {
+			"open": "She had a list. She read it like a shopping list, so that her voice would hold.",
+			"out": "studio"
+		},
+		"misprint": {
+			"open": "Since that night I looked up at every lamp post.",
+			"meet": ["She read the printout the way one reads old love letters."],
+			"at": ["roof"],
+			"thing": "scanner",
+			"mood": { "mira": "worn" }
+		},
+		"night_shift": {
+			"open": "The police never call. They come. This one called.",
+			"at": ["lights"]
+		},
+		"house_call": {
+			"open": "Rosa has two voices. This was the third.",
+			"beat": ["in"],
+			"mood": { "dispatch": "hard" }
+		},
+		"office_hours": {
+			"open": "Everything in this town ends on a desk.",
+			"meet": ["He was standing in the rain, with a permit for it."],
+			"at": ["street"],
+			"out": "office"
+		},
+		"heavy_goods": {
+			"open": "Some keys do not fit into a pocket."
+		},
+		"family_car": {
+			"open": "Dex had lost a second and could not find it anywhere.",
+			"meet": ["The door opened. I had expected anybody else.", "Families are loudest when they are proud."],
+			"at": ["bridge", "street"],
+			"out": "bridge"
+		},
+		"overtime": {
+			"open": "She called on time. The corrupt ones always do.",
+			"beat": ["in"]
+		},
+		"contour_lines": {
+			"open": "Mira had stopped saying 'my father'. She said 'the operator'.",
+			"at": ["archive"],
+			"out": "archive",
+			"thing": "scanner"
+		},
+		"paid_in_full": {
+			"open": "There was no greeting. I missed it at once.",
+			"out": "office",
+			"beat": ["in"],
+			"mood": { "ilse": "hard" }
+		},
+		"internal_affairs": {
+			"open": "An honest prosecutor. I asked Rosa to repeat that.",
+			"out": "lights",
+			"beat": ["in"],
+			"thing": "letter"
+		},
+		"safe_house": {
+			"open": "They had wiped their feet. That was the frightening part.",
+			"meet": ["Six strangers, and one of them was afraid."],
+			"at": ["street"],
+			"out": "door",
+			"mood": { "mira": "worn" }
+		},
+		"chain_of_evidence": {
+			"open": "The number was withheld. The person was not.",
+			"meet": ["He was hiding behind a door with his name on it.", "She had sharpened two pencils."],
+			"at": ["door", "hall"]
+		},
+		"favours": {
+			"open": "Rosa had made a list. When Rosa makes a list, somebody pays.",
+			"meet": ["He pretended to be busy. The engine was off.", "Bo was reading a building like a menu."],
+			"at": ["bridge", "houses"]
+		},
+		"the_long_lap": {
+			"open": "Once a year this city has a stadium.",
+			"out": "bridge",
+			"beat": ["in"]
+		},
+		"night_mail": {
+			"open": "Paper weighs more at night.",
+			"thing": "letter"
+		},
+		"family_discount": {
+			"open": "He had not slept since 1991. He only mentioned it now."
+		},
+		"correction": {
+			"open": "Very polite. It sounded like being filed.",
+			"out": "tower",
+			"beat": ["in"]
+		},
+		"true_north": {
+			"open": "The archive had one light on. Somebody was still tidying up.",
+			"meet": ["He did not run. He put the cap on his pen."],
+			"at": ["archive", "archive"],
+			"beat": ["in"],
+			"mood": { "mira": "worn" }
+		},
+		"page_212": {
+			"open": "It was a small voice. I knew the door that belonged to it.",
+			"meet": ["Thursdays. Third floor. She always had the door open already."],
+			"at": ["houses"],
+			"out": "office",
+			"thing": "scanner",
+			"mood": { "edda": "worn" }
+		},
+		"sponsor": {
+			"open": "I had been unemployed for an hour and a half.",
+			"meet": ["White coat, white car, white teeth. Nothing on her had ever been late."],
+			"at": ["hall"]
+		},
+		"deleted": {
+			"open": "He was calling from a public telephone. He apologised for the noise.",
+			"out": "dawn",
+			"beat": ["in"],
+			"thing": "letter"
+		},
+		"visiting_hours": {
+			"open": "Eight minutes. He had written down what to do with each of them.",
+			"in": "hospital",
+			"out": "hospital",
+			"thing": "letter",
+			"mood": { "viktor": "worn" }
+		},
+		"below_zero": {
+			"open": "Mira had found a hole in the map in the shape of a man.",
+			"meet": ["He did not look at me. He looked at the clock."],
+			"at": ["tunnel"],
+			"out": "tunnel"
+		},
+		"fixed_points": {
+			"open": "No arrow, no voice, no blue dot. I read street signs like a tourist.",
+			"thing": "photo"
+		},
+		"letters_page": {
+			"open": "My number had been on the news. So had my address.",
+			"meet": ["The microphone was smaller than I had expected."],
+			"at": ["studio"],
+			"beat": ["in"]
+		},
+		"the_bidder": {
+			"open": "She said my first name like something she had bought.",
+			"meet": ["She had brought no lawyer. She had brought Krall."],
+			"at": ["hall"],
+			"beat": ["out"]
+		},
+		"ground_truth": {
+			"open": "I had never heard Bo angry. Neither had Bo.",
+			"meet": ["Sixteen houses. In some of them the light was on."],
+			"at": ["houses"],
+			"mood": { "bo": "hard" }
+		},
+		"campaign_trail": {
+			"open": "On every wall she was holding a baby. Never the same one.",
+			"meet": ["The picture was still wet."],
+			"at": ["alley"],
+			"thing": "photo"
+		},
+		"furniture": {
+			"open": "The dead rarely complain. This one was very polite about it.",
+			"meet": ["The wardrobe was heavier than it looked. So was the slip."],
+			"at": ["houses"]
+		},
+		"last_offer": {
+			"open": "One call. She could have had a lawyer, and took me.",
+			"meet": ["She walked out of the smoke as if she had ordered it."],
+			"in": "cellar",
+			"at": ["lights"],
+			"out": "lights",
+			"mood": { "ilse": "worn" }
+		},
+		"the_audit": {
+			"open": "Honest people are not dismissed. They are given bicycles.",
+			"meet": ["She looked at the boxes and then at the ceiling."],
+			"at": ["hall"],
+			"thing": "letter"
+		},
+		"red_line": {
+			"open": "Dex was whispering. I had not known that he could.",
+			"meet": ["It was a good wall. It had hardly noticed."],
+			"at": ["lights"],
+			"out": "hospital",
+			"beat": ["in", "at"],
+			"mood": { "runner": "worn", "ama": "worn" }
+		},
+		"eviction": {
+			"open": "I could hear the other voice too. It was reading a paragraph.",
+			"meet": ["The garage was very quiet. Even the third gear."],
+			"at": ["garage"],
+			"out": "hospital",
+			"beat": ["in"],
+			"mood": { "garage": "worn", "ama": "worn" }
+		},
+		"daughters": {
+			"open": "The sign on the garage was finally true.",
+			"meet": ["She had oil on her hands and had not washed it off.", "One window was lit. We both counted the floors."],
+			"at": ["garage", "alley"],
+			"out": "garage",
+			"beat": ["in"],
+			"mood": { "ama": "hard" }
+		},
+		"the_line": {
+			"open": "She had not dialled my number for weeks. She knew it by heart.",
+			"at": ["office"],
+			"thing": "phone",
+			"mood": { "dispatch": "worn" }
+		},
+		"a_cake": {
+			"open": "I have never heard anybody so happy about an ugly building.",
+			"out": "tower"
+		},
+		"zero_vault": {
+			"open": "Everything in this town is measured from one bolt. It stood in a cellar.",
+			"meet": ["Two old gentlemen discussed dynamite and brought sandwiches."],
+			"at": ["tower"],
+			"out": "cellar",
+			"thing": "bolt"
+		},
+		"receipt": {
+			"open": "He had numbered his letters to me. This was the last one.",
+			"meet": ["The hat lay beside him. He had put it down straight."],
+			"at": ["door"],
+			"out": "alley",
+			"beat": ["in"],
+			"thing": "letter",
+			"mood": { "krall": "worn" }
+		},
+		"rubber_stamp": {
+			"open": "There are few gardeners who call themselves 'the undersigned'.",
+			"meet": ["He took the stamp in both hands."],
+			"at": ["houses"],
+			"thing": "letter"
+		},
+		"posters": {
+			"open": "One picture. Twenty thousand times. All of it pulp by noon.",
+			"out": "dawn",
+			"thing": "photo"
+		},
+		"father_tongue": {
+			"open": "She had practised the sentence. I could hear it.",
+			"meet": ["They stood one metre apart. He could have told how much exactly.", "Somebody had put a glass of water on the table. It was not a trick."],
+			"at": ["street", "hall"],
+			"out": "hall",
+			"beat": ["in"],
+			"mood": { "mira": "worn", "viktor": "worn" }
+		},
+		"full_tank": {
+			"open": "Ama had looked at my car crossly. It started at once.",
+			"meet": ["Fourteen engines, and nobody touched the throttle."],
+			"at": ["bridge"],
+			"out": "dawn"
+		},
+		"last_shift": {
+			"open": "Ten o'clock. She had never been so punctual for so little money.",
+			"meet": ["The uniform was old. It still fitted. I did not ask."],
+			"at": ["lights"],
+			"out": "hall"
+		},
+		"day_shift": {
+			"open": "Eleven names. The list had room to spare.",
+			"out": "dawn",
+			"thing": "letter"
+		},
+		"last_edition": {
+			"open": "A loudspeaker does not care who is talking.",
+			"meet": ["Her hands were shaking. Her voice was not."],
+			"at": ["studio"],
+			"out": "houses",
+			"mood": { "yasmin": "worn" }
+		},
+		"zero": {
+			"open": "Everybody was on the line. For the first time nobody talked over anybody.",
+			"meet": ["There was a hole in the ground, as wide as a thumb.", "I rang. She opened. They always open."],
+			"at": ["tunnel", "tower"],
+			"out": "dawn",
+			"beat": ["in"],
+			"thing": "scanner"
+		},
+		"moving_day": {
+			"open": "The line crackled. There was wind in it. There had never been wind.",
+			"meet": ["I had never seen her legs. I had begun to have theories.", "He had combed his beard."],
+			"in": "dawn",
+			"at": ["dawn", "dawn"],
+			"out": "dawn"
+		},
+		"first_day": {
+			"open": "The office is on the top floor. One hears nothing from up here.",
+			"meet": ["The street was clean. There was hardly anybody left in it."],
+			"in": "tower",
+			"at": ["houses"],
+			"out": "tower"
+		}
+	}
+}

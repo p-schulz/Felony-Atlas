@@ -10,7 +10,7 @@ const SIZES: Array[int] = [100, 90, 80, 70, 60, 50]
 const LOOK := { "shade": 170, "brightness": 100, "contrast": 100, "saturation": 100 }
 const RANGES := { "brightness": [60, 180], "contrast": [50, 160], "saturation": [0, 200], "shade": [50, 300], "pitch": [10, 85], "ink": [30, 200] }   # sliders, in steps of 10 (pitch: 5)
 
-const CHOICES := { "day_minutes": [6, 12, 24, 48, 120, 240, 480, 1440, 0], "ui_scale": [0.75, 0.9, 1.0, 1.15, 1.3, 1.5], "text_size": [100, 125, 150, 175, 200], "names": ["invented", "real"], "fps": [0, 30, 60, 90, 120, 144], "scale3d": [50, 60, 75, 85, 100], "msaa": [0, 1, 2, 3], "shadow_size": [2048, 4096, 8192], "view": [25, 35, 50, 75, 100, 125, 150], "objects": [30, 50, 75, 100, 150, 200], "detail": ["low", "medium", "high", "ultra"] }
+const CHOICES := { "day_minutes": [6, 12, 24, 48, 120, 240, 480, 1440, 0], "ui_scale": [0.75, 0.9, 1.0, 1.15, 1.3, 1.5], "text_size": [100, 125, 150, 175, 200], "names": ["invented", "real"], "scenes": ["comic", "film", "dialog"], "fps": [0, 30, 60, 90, 120, 144], "scale3d": [50, 60, 75, 85, 100], "msaa": [0, 1, 2, 3], "shadow_size": [2048, 4096, 8192], "view": [25, 35, 50, 75, 100, 125, 150], "objects": [30, 50, 75, 100, 150, 200], "detail": ["low", "medium", "high", "ultra"] }
 
 var light: bool = OS.has_feature("mobile")
 var touch: bool = OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios")
@@ -21,7 +21,7 @@ var values := {
 	"traffic_radius": 150 if light else 250,        # m simulated around the view, 0 the whole map
 	"fuel": false,
 	"interiors": true,                              # doors lead into rooms; false: everything is settled at the door
-	"scenes": true,                                 # the story's talks as films; false: in the dialog box
+	"scenes": "comic",                              # the story on comic pages; "film": its talks as films; "dialog": all in the dialog box
 	"replay": true,                                 # keep the last seconds for the photo mode
 	"size": 100,                                    # percent: vehicles and people against the city
 	"time": "day",
@@ -103,6 +103,7 @@ func _init() -> void:
 		for k: String in values:
 			var v: Variant = cfg.get_value("game", k, values[k])
 			if typeof(v) == typeof(values[k]): values[k] = v
+		if cfg.get_value("game", "scenes", "") is bool and not cfg.get_value("game", "scenes"): values.scenes = "dialog"      # it was a switch once
 		# There was a switch for Christmas alone. Who had it off in December wants none of this.
 		if not cfg.has_section_key("game", "event") and cfg.get_value("game", "xmas", true) == false and Seasons.today() in ["xmas", "newyear"]: values.event = "none"
 	values.keys = _ints(values.keys); values.pad = _ints(values.pad)

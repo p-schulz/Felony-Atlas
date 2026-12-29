@@ -143,7 +143,8 @@ Everything, sorted. The short version is in the [README](../README.md#the-short-
 - **Musterstadt.** A tutorial town, on the title screen, no download. One square kilometre with a square, an underground, a motorway ring, factories, a harbour, a lake and three jewellers in one street. Rosa has five extra jobs there, one for each thing you would otherwise find out by accident. No such place exists, which is why the underground is on time.
 - **Rosa's lessons.** Five small jobs for the first ten minutes. A tutorial, but she pays, and nobody says "press X to look at the sky".
 - **Six acts, 60 missions, two endings.** [More below](../README.md#the-story), or [the whole script](story.md), spoilers included.
-- **People in person.** They wait somewhere, talk to you in short films with cuts, get into your car and tell you things you did not ask. Films can be switched off.
+- **The story as a comic.** Black paper, painted light, a sky the colour of a bad decision. Calls, talks and endings are pages: tilted panels, torn ones when it gets loud, rain and smoke on top, thoughts in red boxes. Prefer short films, or plain text? Options > Story scenes.
+- **People in person.** They wait somewhere, talk to you, get into your car and tell you things you did not ask.
 - **The scanner.** Press C and the city looks the way the Atlas sees it: outlines, and above every head a name, a job, a detail and a number. The number is how likely they are to commit a felony. Yours is zero, which is not a compliment.
 - **Things that hang on the net.** All lights green or all red, barriers up or down, a street without lamps, a car alarm to send the police the wrong way, a police car without an engine, a look through somebody else's camera. The battery has four charges and fills up by itself.
 - **MercatorOS.** What the scanner runs. Backspace, Select or the App button: map, missions and briefings, messages, contacts, the newspaper, cheats, and quick settings for the hour, the season and the weather. Rosa is in your contacts. She was there first.
@@ -224,7 +225,7 @@ In testing, therefore hidden until developer mode is on. Through Steam, on Windo
 - **Car radio.** Five stations, your own music, and a police band that gets more nervous the worse you behave.
 - **Echo where there should be one.** Tunnels, stations, large rooms. Indoors the street gets dull, under water everything does. Under water you have other problems.
 - **Chase music.** Starts at two stars and gets louder with each. It is not a reward.
-- **Comic words.** With an off switch.
+- **Comic words.** Red, bone, black. With an off switch.
 - **Blows with weight.** The clock stops for a blink when something lands, the controller shakes, an arc tells you who did it. Low on health, the world loses its colour. So would you.
 - **Your own clock.** A day takes six minutes, 24, a real one, or never ends. Or the game takes the time from your computer. Then the shops are shut when yours are.
 - **A sky.** Tilt the camera down and there is one. Clouds, stars, a moon with the right phase, sunsets nobody asked for. From above you still only see roofs.

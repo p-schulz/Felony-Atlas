@@ -130,7 +130,7 @@ it. The streets, houses, trams and trees are the real ones. It starts in Stuttga
 | **Police** | Five levels of heat, a memory, roadblocks, a helicopter, cameras. Or join them and make a career of it. |
 | **Crime** | Robberies, jewellers, bank jobs in stages, armoured vans, smuggling, contracts. |
 | **Honest work** | Taxi, ambulance, fire engine, businesses, property. It pays worse. |
-| **Story** | 60 missions in six acts, two endings, cut scenes, five factions with districts and grudges. A tutorial town, endless side jobs and a mission editor. |
+| **Story** | 60 missions in six acts, two endings, told on comic pages under a blood-red sky, five factions with districts and grudges. A tutorial town, endless side jobs and a mission editor. |
 | **Hacking** | A scanner that sees the city as its own map does: everybody's name, job and likelihood of a felony. Lights, barriers, lamps, cameras and engines do what you say. Streets can be deleted. |
 | **Street life** | Traffic with rules, pedestrians with habits, paramedics, a fire brigade, dogs you cannot hurt and a daily newspaper. |
 | **Festivals** | Eight, from New Year's Eve to Christmas, by the calendar or by menu. One comes with a flying sleigh. |
@@ -285,7 +285,7 @@ Yes. One script, `tools/build.py`, builds everything on your own computer, see [
 ## Credits
 
 Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL. They did the hard part. Elevation
-from Terrain Tiles on AWS Open Data. Made with [Godot](https://godotengine.org). Fonts: Bangers, Oswald, Pacifico, Lobster, Righteous, Playfair Display, Alfa Slab One and Bebas Neue, SIL Open Font License;
+from Terrain Tiles on AWS Open Data. Made with [Godot](https://godotengine.org). Fonts: League Gothic, Barlow Condensed, Bangers, Oswald, Pacifico, Lobster, Righteous, Playfair Display, Alfa Slab One and Bebas Neue, SIL Open Font License;
 Special Elite, Apache 2.0. Pictograms on shop signs from [Material Design Icons](https://pictogrammers.com), Apache 2.0. Felony Atlas grew out of the browser prototype [osm_web-view](https://github.com/p-schulz/osm_web-view).
 
 Work of fiction. Please return the cars.

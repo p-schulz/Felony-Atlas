@@ -28,7 +28,7 @@ func _ready() -> void:
 	main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	main.set_process(false)
-	for t: String in ["live"] if only == "live" else ["packages", "textures", "daylight", "weather", "drive", "small", "bench", "start", "enter", "jobs", "combat", "medics", "bumps", "corners", "reel", "sandbox", "town", "sites", "police", "search", "duty", "beat", "stream", "finds", "tank", "heli", "water", "poles", "props", "bikes", "places", "trade", "rules", "rails", "news", "app", "money", "extras", "streets", "power", "load", "below", "indoors", "tunnels", "santa", "festive", "feasts", "gifts", "race", "feats", "plants", "fire", "fronts", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "scanner", "again", "editor", "traffic", "input", "look", "choices", "signs", "works", "size", "ui", "film", "worlds", "sound", "maker", "boarding", "damage", "churches", "tracks", "outskirts", "clothes", "impact", "habits", "alarms", "horns", "drinks", "interface", "themes", "net", "company", "eras"]:
+	for t: String in ["live"] if only == "live" else ["packages", "textures", "daylight", "weather", "drive", "small", "bench", "start", "enter", "jobs", "combat", "medics", "bumps", "corners", "reel", "sandbox", "town", "sites", "police", "search", "duty", "beat", "stream", "finds", "tank", "heli", "water", "poles", "props", "bikes", "places", "trade", "rules", "rails", "news", "app", "money", "extras", "streets", "power", "load", "below", "indoors", "tunnels", "santa", "festive", "feasts", "gifts", "race", "feats", "plants", "fire", "fronts", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "pages", "scanner", "again", "editor", "traffic", "input", "look", "choices", "signs", "works", "size", "ui", "film", "worlds", "sound", "maker", "boarding", "damage", "churches", "tracks", "outskirts", "clothes", "impact", "habits", "alarms", "horns", "drinks", "interface", "themes", "net", "company", "eras"]:
 		if only and t not in only.split(",") and t != "start": continue
 		var t0 := Time.get_ticks_msec()
 		var f := failed
@@ -2422,6 +2422,9 @@ func t_german() -> void:
 				if k in ["title", "label", "text"]: want[v[k]] = 1
 				elif not k in ["guns", "car"]: me.call(v[k], me)
 	scan.call(d.missions, scan)
+	var comic := ComicPages.table()
+	for q: Dictionary in comic.acts: for t: String in q.lines: want[t] = 1
+	for q: Dictionary in comic.missions.values(): want[q.open] = 1; for t: String in q.get("meet", []): want[t] = 1
 	for q: Dictionary in [Turf.HELLO, Turf.STARE]: for t: String in q.values(): want[t] = 1
 	for t: String in ["friends", "enemies", "neutral", "Body armour", "First aid", "Money for a coffee. A good one."]: want[t] = 1
 	for id: String in Places.KINDS: for t: String in Places.KINDS[id].get("signs", []) if id == "firm" else []: want[t.capitalize()] = 1
@@ -2630,6 +2633,45 @@ func t_again() -> void:
 	var text := BlackBox.compose({ "pid": 1, "doing": "x" }, "all well\nERROR: it broke\n   at: there (%s/a.gd:3)\nend" % home)
 	ok("ERRORS\nERROR: it broke\n   at: there" in text and "doing: x" in text and "pid" not in text and (home.length() < 4 or home not in text), "a report", text)
 
+func t_pages() -> void:
+	await fresh()
+	var g: ComicPages = main.pages
+	var d := ComicPages.table()
+	var seen := {}
+	for m: Dictionary in Story.data.missions:
+		if not d.missions.has(m.id): ok(m.has("lesson") or m.has("map"), "every mission of the story is drawn", m.id); continue
+		var meets: Array = m.steps.filter(func(s: Dictionary) -> bool: return s.type == "meet")
+		for how: Dictionary in [{ "part": "in", "l": m.intro, "act": int(m.act) }, { "part": "out", "l": m.get("outro", []), "end": true }] + meets.map(func(s: Dictionary) -> Dictionary: return { "part": "at", "l": s.scene, "n": meets.find(s), "cast": [s.with] + s.get("also", []) }):
+			how.mission = m; how.raw = how.l.map(func(l: Array) -> String: return l[1])
+			var lines := Game.story._lines(how.l, { "x": 0.0, "y": 0.0 })
+			var told := ""
+			for p in g._write(lines, how):
+				if p.panels.size() > 5: ok(false, "no more than five panels", m.id)
+				for b: Dictionary in p.boxes: told += b.text
+				for q: Dictionary in p.panels:
+					seen[q.pic] = 1
+					for f: Dictionary in q.figs + q.stand: seen[f.pic] = 1; seen[f.get("rim", f.pic)] = 1
+			for l: Dictionary in lines: if l.text not in told: ok(false, "every line is on a page", l.text)
+	ok(seen.size() > 90, "many pictures", seen.size())
+	for n: String in seen: if not ResourceLoader.exists(ComicPages._file(n)): ok(false, "a picture", n)
+	# Read through, and put away.
+	var m: Dictionary = Story.data.missions.filter(func(q: Dictionary) -> bool: return q.id == "legend")[0]
+	var ends := [0]
+	main.show_pages(Game.story._lines(m.intro, { "x": 0.0, "y": 0.0 }), { "part": "in", "mission": m }, func() -> void: ends[0] += 1)
+	ok(g.visible and main.away() and not main.hud.visible, "the city waits")
+	for i in 400:
+		if not g.visible: break
+		await get_tree().process_frame
+		if g._here(): g._t = 9.0; g.next()
+	ok(not g.visible and ends[0] == 1 and main.hud.visible and not main.away(), "and goes on after the last page", ends)
+	main.show_pages(Game.story._lines(m.intro, { "x": 0.0, "y": 0.0 }), { "part": "in", "mission": m }, func() -> void: ends[0] += 1)
+	main._escape()
+	ok(not g.visible and ends[0] == 2, "Escape skips all of it")
+	Game.classic.heat = 2.0
+	ok(not ComicPages.fits(m), "not with the police about")
+	Game.classic.heat = 0.0
+	ok(ComicPages.fits(m), "otherwise yes")
+	Settings.put("scenes", "film"); ok(not ComicPages.fits(m), "nor if films are wanted"); Settings.put("scenes", "comic")
 func t_story() -> void:
 	await fresh()
 	var s := Game.story
@@ -2676,7 +2718,8 @@ func t_story() -> void:
 				if j.state != "active" or s.done.has(m.id): break
 				var q: Dictionary = j.job.steps[j.job.i]
 				k.health = 100.0; k.down = ""
-				if Cinema.on: talks += 1; main.film.stop()
+				if main.pages.visible: talks += 1; main.pages.stop()
+				if Cinema.on: main.film.stop(); ok(false, "no film where there are pages", m.id)
 				match q.type:
 					"go": if p.mode == PlayerBody.CAR and not q.get("drive", false): p.exit(false)
 					"steal": _goto_car(q.target); main.use()
@@ -2730,7 +2773,7 @@ func t_story() -> void:
 		ok(s.done.has("overtime") == (branch == 0), "Brandt calls only her friends")
 		ok(s.done.has("correction") and s.done.has("family_discount"), "missions by standing")
 	Bus.banner.disconnect(hear)
-	ok(talks > 40, "talks are films", talks)
+	ok(talks > 40, "calls and talks are pages", talks)
 	# The guards of a cash van that happens to pass have nothing to do with it.
 	var stay := _enemies().filter(func(u: Classic.Unit) -> bool: return u.side_of != "guards")
 	ok(played >= 100 and stay.is_empty(), "all missions", [played, stay.map(func(u: Classic.Unit) -> String: return u.side_of)])

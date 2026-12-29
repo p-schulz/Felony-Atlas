@@ -21,6 +21,7 @@ var paper := Paper.new()
 var app := Handset.new()
 var photo := PhotoMode.new()
 var film := Cinema.new()
+var pages := ComicPages.new()
 var _rhythm := 0.0
 var view: TrafficView
 var zoom := 1.0
@@ -148,6 +149,7 @@ func _ready() -> void:
 	paper.closed.connect(_city_closed)
 	$Ui.add_child(photo); $Ui.move_child(photo, menu.get_index())
 	photo.closed.connect(_city_closed)
+	$Ui.add_child(pages); $Ui.move_child(pages, menu.get_index())
 	$Ui.add_child(film); $Ui.move_child(film, menu.get_index())
 	film.over.connect(_film_over)
 	menu.trailer.connect(Showreel.run)
@@ -280,7 +282,7 @@ func to_title() -> void:
 	Game.save.write()
 	Game.running = false
 	Game.boarding.clear(); Game.shutter.clear()
-	film.stop()
+	film.stop(); pages.stop(false)
 	Game.save = SaveGame.new()
 	for o: Control in [hud, touch]: o.visible = false
 	screen.visible = false
@@ -451,6 +453,7 @@ func start(options := {}) -> void:
 	Game.trailers.setup()
 	Game.jobs = Jobs.new()
 	Game.jobs.car_delivered.connect(_deliver)
+	pages.stop(false)
 	Game.story = Story.new()
 	Game.atlas = Atlas.new()
 	Game.places.setup()
@@ -608,6 +611,7 @@ func _notification(what: int) -> void:
 func _escape() -> void:
 	if Benchmark.on: film.stop()
 	elif Cinema.on: film.skip()
+	elif pages.visible: pages.stop()
 	elif menu.visible: menu.back()
 	elif app.visible: app.back()
 	elif city.visible: city.close()
@@ -642,6 +646,17 @@ func read_paper() -> void:
 	if not Game.running or Game.news.paper.is_empty(): return
 	hud.visible = false; touch.set_active(false); _aim_firing = false
 	paper.open()
+## The story on comic pages; the city stands still and is silent meanwhile.
+func show_pages(lines: Array, how: Dictionary, then: Callable) -> void:
+	Game.inbox.hear(lines)
+	Game.scanner.set_on(false)
+	hud.dialog.clear(); hud.visible = false; touch.set_active(false); _aim_firing = false
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	Game.sound.hush(true)
+	pages.open(lines, how, then)
+func pages_closed() -> void:
+	Game.sound.hush(false)
+	_city_closed()
 ## The scanner in the hand. What it opens on the whole screen comes back to it.
 var _in_hand := false
 func open_app(page := "home") -> void:
@@ -1098,7 +1113,7 @@ func _process(delta: float) -> void:
 	Prof.finish()
 	_keep(delta)
 ## Busy with something that hides the city.
-func away() -> bool: return menu.visible or app.visible or city.visible or paper.visible or photo.visible
+func away() -> bool: return menu.visible or app.visible or city.visible or paper.visible or photo.visible or pages.visible
 ## The world saves itself: now and then, and when something was achieved.
 func _keep(delta: float) -> void:
 	_save_in -= delta
