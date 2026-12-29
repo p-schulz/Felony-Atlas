@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Felony Atlas: dark deco, drafts</title>
+<style>
+/*FONTS*/
+:root{--ink:#07060a;--bone:#ece1c9}
+*{box-sizing:border-box}
+body{margin:0;background:#121014;color:var(--bone);font:600 16px/1.4 Josefin,sans-serif}
+header{display:flex;flex-wrap:wrap;gap:10px 26px;align-items:center;padding:14px 20px;max-width:1500px;margin:auto}
+h1{font:400 26px Limelight,serif;margin:0 auto 0 0}
+.tabs{display:flex;flex-wrap:wrap;gap:6px}
+button{font:inherit;font-size:15px;color:var(--bone);background:#1e1a20;border:1px solid #4a4048;padding:9px 14px 6px;cursor:pointer}
+button[aria-pressed=true]{background:var(--bone);color:#121014;border-color:var(--bone)}
+button:focus-visible{outline:3px solid #e8892c;outline-offset:2px}
+label{display:flex;gap:7px;align-items:center;font-size:15px}
+main{max-width:1500px;margin:auto;padding:0 20px 30px}
+#hold{position:relative;width:100%;aspect-ratio:16/9;overflow:hidden;background:var(--ink)}
+#page{position:absolute;left:0;top:0;width:1600px;height:900px;transform-origin:0 0;background:var(--ink)}
+.panel{position:absolute;inset:0;opacity:0;animation:in .5s cubic-bezier(.2,.8,.2,1) forwards}
+.panel i{position:absolute;background-size:cover;background-position:center;animation:drift 16s ease-in-out infinite alternate}
+.panel i.alt{animation:drift 16s ease-in-out infinite alternate,strike 7s linear infinite}
+.still .panel i.alt{animation:none;opacity:0}
+.panel canvas{position:absolute}
+.panel svg,.top{position:absolute;inset:0;width:1600px;height:900px;pointer-events:none;overflow:visible}
+@keyframes in{from{opacity:0;transform:translate(var(--dx,0),24px)}to{opacity:1;transform:none}}
+@keyframes drift{from{transform:scale(1.02)}to{transform:scale(1.09) translate(-.8%,-.6%)}}
+@keyframes strike{0%,60%,62.5%,64%,72%,100%{opacity:0}61%,61.8%{opacity:1}63%{opacity:.35}65%{opacity:1}}
+.say{position:absolute;padding:15px 20px 9px;font-size:27px;line-height:1.16;opacity:0;animation:in .35s ease-out forwards;--dx:0}
+.say b{display:block;font-size:17px;letter-spacing:.12em;margin-bottom:3px}
+.blood .say{background:var(--bone);color:#140d0d;clip-path:polygon(0 0,calc(100% - 20px) 0,100% 20px,100% 100%,20px 100%,0 calc(100% - 20px))}
+.blood .say b{color:#a81c14}.blood .nar{background:#140a0b;color:var(--bone);border:0;border-left:6px solid #c2271b;clip-path:none}
+.ink .say{background:#f2ead8;color:#0b0a0a;border:4px solid #0b0a0a;font:600 29px/1.1 Barlow,sans-serif;padding:11px 16px}
+.ink .say b{color:#c81814;font-size:19px}.ink .nar{background:#c81814;color:#fff4e2;border-color:#0b0a0a}
+.cold .say{background:#07131cf2;color:#f0e6cf;border:2px solid #ffc46a;outline:2px solid #ffc46a55;outline-offset:5px}
+.cold .say b{color:#ffc46a}.cold .nar{border-color:#5fb0bd;outline-color:#5fb0bd44;color:#cfe6ea}
+.about{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:8px 34px;margin:16px 0 0;font-size:17px}
+.about p{margin:0;max-width:62ch}.about b{color:#fff}
+@media (prefers-reduced-motion:reduce){.panel,.say,.panel i{animation-duration:.01s!important;animation-iteration-count:1!important}}
+</style></head><body>
+<header><h1>Dark deco, drafts</h1><div class="tabs" id="styles" aria-label="Style"></div><div class="tabs" id="pages" aria-label="Page"></div><label><input type="checkbox" id="flash" checked> Lightning</label></header>
+<main><div id="hold"><div id="page"></div></div><div class="about" id="about"></div></main>
+<script>
+/*PICS*/
+const ST={blood:{n:'1 Blood Sky',a:'The brief, taken literally. Red sky, amber lamps, muted clothes, smooth planes.',l:'Lettering: Limelight and Josefin Sans. Cream boxes with cut corners.',t:'Limelight',c:['#c2271b','#ffd08a','#ece1c9']},
+ink:{n:'2 Two Inks',a:'Black, bone, red. Nothing else has a colour, except that lips, ties and lights are red. Edges as if cut with a knife.',l:'Lettering: League Gothic and Barlow Condensed. Hard boxes, red narration.',t:'League Gothic',c:['#c81814','#f2ead8','#f2ead8']},
+cold:{n:'3 Night Shift',a:'Teal night, sodium lamps, dry brush strokes you can see. No red sky and no red lightning: orange does that job.',l:'Lettering: Poiret One and Josefin Sans. Dark boxes with a double gold line.',t:'Poiret',c:['#ffc46a','#5fb0bd','#f0e6cf']}};
+// quad: corners of a panel. jag: a torn edge. fx: rain, smoke x/y, red lightning (alt picture)
+const PG=[{n:'Quiet scene',p:[
+{q:[[22,22],[1578,22],[1578,300],[22,330]],i:'city',fx:'rain'},
+{q:[[22,346],[610,335],[590,878],[22,878]],i:'meet',fx:'rain smoke',s:[.45,.95]},
+{q:[[626,334],[1130,325],[1080,878],[606,878]],i:'shoulder',fx:'rain'},
+{q:[[1060,420],[1578,388],[1578,878],[1010,878]],i:'mira',alt:'mirarim',fx:'rain',over:1}],
+s:[[60,220,560,'','Two cameras do not quite meet here. The gap is one step wide.',1],[46,366,520,'Mira','Stand closer. Thirty centimetres to the left and we exist.'],[612,790,330,'You','You did the lights.'],[1050,762,500,'Mira','I did more than the lights.']]},
+{n:'Phone call',p:[
+{q:[[22,22],[700,22],[640,878],[22,878]],i:'box',fx:'rain'},
+{q:[[716,22],[1578,22],[1578,470],[684,500]],i:'rosa',fx:'smoke',s:[.8,.7]},
+{q:[[683,516],[1578,486],[1578,878],[658,878]],i:'ear',fx:'rain'}],
+s:[[52,60,430,'','The phone rings. It is for me. That is never good.',1],[740,388,600,'Rosa','Falk. You are alive. Good, I have work.'],[1130,720,420,'Rosa','A box, from a data centre. Do not shake it, it is thinking.']]},
+{n:'Action beat',p:[
+{q:[[-30,-30],[1040,-30],[860,430],[-30,520]],i:'men',alt:'menkey',fx:'rain',jag:1,b:1},
+{q:[[1010,-20],[1640,-20],[1640,560],[820,470]],i:'krall',fx:'',jag:1,b:1},
+{q:[[-30,470],[930,404],[1010,940],[-30,940]],i:'car',fx:'rain',jag:1,over:1},
+{q:[[840,560],[1640,500],[1640,780],[900,850]],i:'eyes',fx:'',jag:1,over:1}],
+s:[[60,350,500,'Mira','And now somebody has seen us. I am so sorry.'],[1190,790,360,'Krall','Punctual. How nice.']],w:'SCREECH'},
+{n:'Words and cards',words:1},{n:'The cast',cast:1}];
+let st='blood',pg=0,live=[];const $=q=>document.getElementById(q);
+function jag(q,on,seed){if(!on)return q;const o=[];let r=seed*97+13;const R=()=>(r=r*16807%2147483647)/2147483647;q.forEach((a,i)=>{const b=q[(i+1)%q.length],n=Math.round(Math.hypot(b[0]-a[0],b[1]-a[1])/70),l=Math.hypot(b[0]-a[0],b[1]-a[1]);o.push(a);for(let k=1;k<n;k++){const t=(k+(R()-.5)*.5)/n,d=(k%2?1:-1)*(4+R()*13);o.push([a[0]+(b[0]-a[0])*t-(b[1]-a[1])/l*d,a[1]+(b[1]-a[1])*t+(b[0]-a[0])/l*d])}});return o}
+const pts=q=>q.map(p=>p.map(v=>v.toFixed(1)).join(',')).join(' '),el=(t,c,p)=>{const e=document.createElement(t);if(c)e.className=c;if(p)p.append(e);return e};
+function show(){live=[];const P=$('page'),s=ST[st],d=PG[pg];P.innerHTML='';P.className=st+($('flash').checked?'':' still');
+document.querySelectorAll('#styles button').forEach(b=>b.setAttribute('aria-pressed',b.v===st));document.querySelectorAll('#pages button').forEach((b,i)=>b.setAttribute('aria-pressed',i===pg));
+$('about').innerHTML=`<p><b>${s.n}.</b> ${s.a}</p><p>${s.l}</p><p>Keys: 1 to 3 for the style, left and right for the page.</p>`;
+if(d.words)return words(P,s);if(d.cast)return cast(P,s);
+d.p.forEach((p,i)=>{const w=el('div','panel',P);w.style.animationDelay=i*.45+'s';w.style.setProperty('--dx',(i%2?40:-40)+'px');const q=jag(p.q,p.jag,i+1),xs=q.map(a=>a[0]),ys=q.map(a=>a[1]),x=Math.min(...xs),y=Math.min(...ys),W=Math.max(...xs)-x,H=Math.max(...ys)-y;
+if(p.over){const e=el('div','',w);e.style.cssText=`position:absolute;inset:0;background:#07060a;clip-path:polygon(${jag(p.q.map((a,k,z)=>{const c=[z.reduce((m,v)=>m+v[0],0)/4,z.reduce((m,v)=>m+v[1],0)/4],l=Math.hypot(a[0]-c[0],a[1]-c[1]);return[a[0]+(a[0]-c[0])/l*20,a[1]+(a[1]-c[1])/l*20]}),p.jag,i+1).map(a=>a.map(v=>v+'px').join(' ')).join(',')})`}
+const c=el('div','',w);c.style.cssText=`position:absolute;left:${x}px;top:${y}px;width:${W}px;height:${H}px;overflow:hidden;clip-path:polygon(${q.map(a=>(a[0]-x)+'px '+(a[1]-y)+'px').join(',')})`;
+for(const[k,cl]of[[p.i,''],[p.alt,'alt']])if(k){const im=el('i',cl,c);im.style.cssText=`inset:0;background-image:url(${PICS[st][k]})`}
+if(p.fx){const cv=el('canvas','',c);cv.width=W;cv.height=H;live.push({g:cv.getContext('2d'),W,H,fx:p.fx,s:p.s,d:Array.from({length:p.fx.includes('rain')?Math.round(W*H/5200):0},()=>[Math.random()*W*1.2,Math.random()*H,.6+Math.random()]),m:Array.from({length:p.fx.includes('smoke')?9:0},(_,k)=>k/9)})}
+if(st!=='blood'||p.jag)w.insertAdjacentHTML('beforeend',`<svg><polygon points="${pts(q)}" fill="none" stroke="${st==='ink'?'#f2ead8':st==='cold'?'#ffc46a':'#ece1c9'}" stroke-width="${st==='cold'?2:p.jag?5:4}"/></svg>`);else w.insertAdjacentHTML('beforeend',`<svg><polygon points="${pts(q)}" fill="none" stroke="#ece1c9" stroke-width="3"/></svg>`)});
+if(d.w)P.insertAdjacentHTML('beforeend',`<svg class="top">${word(d.w,350,800,120,-7,s,0)}</svg>`);
+d.s.forEach((q,i)=>{const e=el('div','say'+(q[5]?' nar':''),P);e.style.cssText=`left:${q[0]}px;top:${q[1]}px;width:${q[2]}px;animation-delay:${.35+i*.6}s`;e.innerHTML=(q[3]?`<b>${q[3].toUpperCase()}</b>`:'')+q[4]})}
+// A comic word: a split wedge behind heavy letters with a hard shadow.
+function word(t,x,y,h,a,s,kind){const w=t.length*h*(st==='ink'?.42:st==='cold'?.62:.72)+h*.7,c=s.c,k=h*.62,F=`font-family="${s.t}" font-size="${h}" text-anchor="middle"`;
+const wedge=`<polygon points="${-w/2-h*.3},${k*.7} ${-w/2+h*.1},${-k} ${w/2+h*.55},${-k*.72} ${w/2-h*.1},${k}" fill="#07060a"/><polygon points="${-w/2-h*.05},${k*.52} ${-w/2+h*.22},${-k*.82} ${w/2+h*.3},${-k*.55} ${w/2-h*.18},${k*.8}" fill="${c[0]}"/><polygon points="${-w/2-h*.05},${k*.52} ${-w/2+h*.1},${-k*.1} ${w/2-h*.02},${k*.35} ${w/2-h*.18},${k*.8}" fill="#07060a" opacity=".42"/>`;
+const L=(dx,col,st2)=>`<text x="${dx}" y="${h*.34+dx}" ${F} fill="${col}" ${st2||''}>${t}</text>`,o=`stroke="#07060a" stroke-width="${h*.13}" stroke-linejoin="round" paint-order="stroke" ${st==='cold'?'':''}`;
+return `<g transform="translate(${x} ${y}) rotate(${a})">${kind===1?'':wedge}${L(h*.05,'#07060a',o)}${L(0,st==='cold'?'#fff3d8':kind===1?c[1]:c[2],st==='cold'?`stroke="#07060a" stroke-width="${h*.1}" paint-order="stroke" stroke-linejoin="round" `:o)}${st==='cold'?`<text x="0" y="${h*.34}" ${F} fill="#fff3d8" stroke="#fff3d8" stroke-width="${h*.035}">${t}</text>`:''}</g>`}
+function words(P,s){const c=s.c,T=(x,y,t,h,col,an='start',f='Josefin',w=600)=>`<text x="${x}" y="${y}" font-family="${f}" font-weight="${w}" font-size="${h}" fill="${col}" text-anchor="${an}">${t}</text>`,body=st==='ink'?'Barlow':'Josefin';
+P.innerHTML=`<svg class="top" viewBox="0 0 1600 900"><image href="${PICS[st].city}" width="1600" height="900" preserveAspectRatio="xMidYMid slice" opacity=".33"/>
+${word('KABOOM',330,125,96,-6,s,0)}${word('CRASH',800,135,80,5,s,0)}${word('BLAM',1120,110,66,-8,s,1)}${word('RATATAT',1390,130,58,4,s,1)}
+${[...Array(17)].map((_,i)=>`<polygon points="800,420 ${800+Math.cos(Math.PI*(1+i/16)-.035)*760},${420+Math.sin(Math.PI*(1+i/16)-.035)*190} ${800+Math.cos(Math.PI*(1+i/16)+.035)*760},${420+Math.sin(Math.PI*(1+i/16)+.035)*190}" fill="${c[0]}" opacity=".5"/>`).join('')}
+<rect x="250" y="345" width="1100" height="150" fill="#07060a"/><path d="M250 353H1350M250 487H1350" stroke="${c[0]}" stroke-width="5"/><path d="M250 364H1350M250 476H1350" stroke="${c[1]}" stroke-width="2"/>
+${T(800,st==='ink'?458:450,'WASTED',st==='ink'?128:100,c[2],'middle',s.t,400)}
+${word('Wanted!',270,600,76,-5,s,0)}${word('Lost them!',680,605,58,-5,s,1)}
+<g transform="translate(900 540)"><rect width="640" height="130" fill="#07060a"/><rect x="5" y="5" width="630" height="120" fill="none" stroke="${c[1]}" stroke-width="2"/><rect width="118" height="130" fill="${c[0]}"/>${[...Array(9)].map((_,i)=>`<polygon points="59,112 ${59+Math.cos(Math.PI*(1+i/8)-.07)*52},${112+Math.sin(Math.PI*(1+i/8)-.07)*90} ${59+Math.cos(Math.PI*(1+i/8)+.07)*52},${112+Math.sin(Math.PI*(1+i/8)+.07)*90}" fill="#07060a"/>`).join('')}${T(142,42,'ACHIEVEMENT',19,c[0]==='#ffc46a'?c[0]:c[1],'start',body)}${T(142,82,'Objects in the Rear View Mirror',st==='ink'?40:st==='cold'?31:26,c[2],'start',s.t,400)}${T(142,112,'Cheat unlocked: Heavy car',20,'#b9ad98','start',body)}</g>
+<g transform="translate(60 720)"><rect width="940" height="140" fill="#07060a" opacity=".94"/><rect width="6" height="140" fill="${c[0]}"/><image href="${PICS[st].face}" x="20" y="14" width="112" height="112"/>${T(154,48,'KESSLER · THE GARAGE',20,c[0]==='#ffc46a'?c[0]:c[1],'start',body)}${T(154,86,'Folders? I read number plates, not folders.',28,c[2],'start',body)}${T(154,118,'Take the bat from the wall.',28,c[2],'start',body)}</g>
+<g transform="translate(1290 790)">${T(0,-20,'ACT 2',30,c[1],'middle',body)}${T(0,st==='ink'?48:38,'The Cartographers',st==='ink'?84:52,c[2],'middle',s.t,400)}</g></svg>`}
+function cast(P,s){const e=el('div','panel',P);e.innerHTML=`<svg viewBox="0 0 1600 900"><image href="${PICS[st].cast}" x="0" y="118" width="1600" height="611"/>${NAMES.map((n,i)=>`<text x="${104+(i%8)*199}" y="${i<8?424:738}" font-family="${st==='ink'?'Barlow':'Josefin'}" font-weight="600" font-size="22" text-anchor="middle" fill="#ece1c9">${n}</text>`).join('')}</svg>`}
+let last=0;const slow=matchMedia('(prefers-reduced-motion:reduce)').matches;
+function step(t){const dt=Math.min(.05,(t-last)/1000);last=t;for(const l of live){const g=l.g;g.clearRect(0,0,l.W,l.H);g.strokeStyle=st==='cold'?'#bfe4ea55':'#f3e6d055';g.lineWidth=1.5;g.beginPath();for(const d of l.d){d[1]+=dt*900*d[2];d[0]-=dt*210*d[2];if(d[1]>l.H){d[1]=-40;d[0]=Math.random()*l.W*1.3}g.moveTo(d[0],d[1]);g.lineTo(d[0]-9*d[2],d[1]+38*d[2])}g.stroke();
+l.m=l.m.map(m=>(m+dt*.055)%1);for(const m of l.m){const x=l.s[0]*l.W+Math.sin(m*7+l.W)*34*m,y=l.s[1]*l.H-m*l.H*.75,r=16+m*110,q=g.createRadialGradient(x,y,0,x,y,r);q.addColorStop(0,`rgba(230,215,200,${.17*Math.sin(m*Math.PI)})`);q.addColorStop(1,'rgba(230,215,200,0)');g.fillStyle=q;g.fillRect(x-r,y-r,2*r,2*r)}}if(!slow)requestAnimationFrame(step)}
+for(const k in ST){const b=el('button','',$('styles'));b.v=k;b.textContent=ST[k].n;b.onclick=()=>{st=k;show()}}
+PG.forEach((p,i)=>{const b=el('button','',$('pages'));b.textContent=p.n;b.onclick=()=>{pg=i;show()}});
+$('flash').onchange=show;const fit=()=>{$('page').style.transform=`scale(${$('hold').clientWidth/1600})`};addEventListener('resize',fit);
+addEventListener('keydown',e=>{const k=Object.keys(ST)['123'.indexOf(e.key)];if(k)st=k;else if(e.key==='ArrowRight')pg=(pg+1)%PG.length;else if(e.key==='ArrowLeft')pg=(pg+PG.length-1)%PG.length;else return;show()});
+if(slow)$('flash').checked=false;const h=location.hash.slice(1).split('-');if(ST[h[0]]){st=h[0];pg=+h[1]||0}fit();show();requestAnimationFrame(step);
+</script></body></html>
