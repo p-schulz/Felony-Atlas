@@ -162,7 +162,11 @@ func t_net() -> void:
 		Game.session.guests[2].budget = 99.0
 		Game.session._got(2, Packets.write(kind, what))
 		if i % 30 == 0: run(0.05); Game.classic.fresh(); Game.story.asking = {}
-	ok(Game.running and Game.traffic.ped_count() > size / 2, "nonsense does no harm", [size, Game.traffic.ped_count()])
+	# Some of it takes people out of the city, as a guest may, and wrecks benches: who sat there (up to half of all) comes back slowly.
+	# Those on foot are replaced at once, so well over a third have to be there.
+	var left := Game.traffic.ped_count()
+	run(4.0)
+	ok(Game.running and left > 0 and Game.traffic.ped_count() > size / 3, "nonsense does no harm", [size, left, Game.traffic.ped_count()])
 	Game.session.together.stop_all(); Game.session.squad.of.clear(); Game.session.squad.leads.clear()
 	Game.session.shared.leave(1); Game.weapons.fires.clear(); Game.classic.fresh(); Game.classic.downed.clear()
 	Game.session.say("/mute player 2"); said.clear(); Game.session._time += 20.0
