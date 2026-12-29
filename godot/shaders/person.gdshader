@@ -51,6 +51,7 @@ void fragment() {
 		float gloss = 0.9, shine = 0.25, side = p.z > 0.0 ? 1.0 : -1.0, h = fract(mood.y);
 		int top = int(shirt.w + 0.5);
 		bool bare = false;
+		float throat = 0.0;
 		float thread = 0.0, worn = floor(look_up(LOOKS + 8, v_row).z + 0.5);                 // 1 a quilted jacket, 2 gloves, 4 tights
 		// All sheets are looked up here, outside of branches, for their gradients.
 		vec3 q = p - vec3(0.03, 1.63, 0.0);                                                  // from the middle of the head
@@ -67,6 +68,9 @@ void fragment() {
 			vec3 t = mix(face.rgb, face.rgb * skin.rgb, face.a);
 			float front = smoothstep(0.012, 0.035, q.x);
 			albedo = mix(skin.rgb * vec3(0.94, 0.90, 0.89), t, front);
+			// Below the chin the picture runs out into the skin of the neck.
+			throat = smoothstep(-0.076, -0.100, q.y + 0.25 * max(q.x - 0.05, 0.0) - 0.30 * max(0.02 - q.x, 0.0));
+			albedo = mix(albedo, skin.rgb * (0.96 + 0.08 * dice(p.yz * 300.0 + p.x * 90.0)), throat);
 			// Eyes: the iris looks around, the lid comes down over it.
 			vec2 e = vec2(abs(q.z) - 0.0315, q.y - 0.004); float hand = q.z > 0.0 ? -1.0 : 1.0;
 			if (front > 0.5 && abs(e.x) < 0.021 && abs(e.y) < 0.013) {
@@ -186,9 +190,10 @@ void fragment() {
 			float ash = dice(vec2(p.x + p.z, p.y) * 60.0);
 			albedo = mix(albedo, vec3(0.009, 0.008, 0.0075) * (0.6 + 1.6 * ash * ash), clamp(mood.x * 1.5 - 0.5 * ash, 0.0, 1.0));
 		}
-		ALBEDO = to_output(albedo * mix(1.0, v_part.y, 0.45));
+		float open_ = mix(v_part.y, 1.0, throat * smoothstep(-0.100, -0.118, q.y));
+		ALBEDO = to_output(albedo * mix(1.0, open_, 0.45));
 		ROUGHNESS = gloss; SPECULAR = shine;
-		vec3 n = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz), sky = light_in(n, at) * v_part.y;
+		vec3 n = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz), sky = light_in(n, at) * open_;
 		// Light that goes under the skin comes out red around the edges.
 		if (bare && mood.x < 0.5) sky *= vec3(1.10, 0.99, 0.96);
 		SKY_LIGHT(sky); vec3 neon = vec3(0.0);

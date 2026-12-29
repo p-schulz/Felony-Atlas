@@ -35,9 +35,10 @@ void embody(inout vec3 p, inout vec3 n, vec4 bones, vec2 uv, int row, out float 
 		p.y += says.y * 0.0042 * corner + 0.0014 * says.y * hump(abs(q.z) - 0.036, 0.016) * hump(q.y + 0.028, 0.016) * ahead; p.z += sign(q.z) * (0.0020 * max(says.y, 0.0) - 0.0022 * says.x) * corner;
 		p.y += hump(q.y - 0.0285, 0.0085) * ahead * (0.0034 * max(says.z, 0.0) - 0.0030 * max(-says.z, 0.0) * hump(abs(q.z) - 0.010, 0.017));
 		p.z *= 1.0 - s * (0.22 * jaw * (0.45 + 0.55 * ahead) + 0.07 * hump(q.y + 0.022, 0.024) + 0.13 * smoothstep(-0.095, -0.13, q.y));
-		p.x -= s * 0.008 * hump(q.y + 0.121, 0.016) * smoothstep(-0.02, 0.01, q.x);
-		p.y += s * 0.013 * ahead * smoothstep(-0.045, -0.10, q.y);
-		p.x -= s * ahead * (0.012 * smoothstep(-0.075, -0.10, q.y) + 0.006 * hump(q.y - 0.030, 0.013) + 0.007 * hump(abs(q.z) - 0.043, 0.018) * hump(q.y + 0.022, 0.022) + 0.007 * hump(q.y + 0.022, 0.022) * hump(q.z, 0.013));
+		// Not at the throat: the neck of the body would stick out of it.
+		float above = smoothstep(-0.122, -0.104, q.y);
+		p.y += s * 0.013 * ahead * smoothstep(-0.045, -0.10, q.y) * above;
+		p.x -= s * ahead * (0.012 * smoothstep(-0.075, -0.10, q.y) * above + 0.006 * hump(q.y - 0.030, 0.013) + 0.007 * hump(abs(q.z) - 0.043, 0.018) * hump(q.y + 0.022, 0.022) + 0.007 * hump(q.y + 0.022, 0.022) * hump(q.z, 0.013));
 	}
 	// The roll of a turtleneck.
 	if (b.w == 2 && look_up(LOOKS + 13, row).w > 1.5) p += n * 0.0050 * smoothstep(-0.104, -0.112, p.y - 1.63 + 0.55 * max(p.x - 0.045, 0.0));

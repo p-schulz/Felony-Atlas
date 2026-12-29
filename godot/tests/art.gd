@@ -76,6 +76,33 @@ func _walk() -> Dictionary:
 			Game.classic.heat = 3.0; Game.classic.health = 100.0; Game.classic.seen = 0.0
 			p.stand(_at.x, _at.y, _h, _yaw); p.ped.place(_at.x, _at.y, _h, _yaw); p.ped.state = 0; p.ped.pace = 0.0; p.ped.gait = 0.9
 			if t > 2.4 and not done[0]: done[0] = true; Game.classic._wreck(burnt[0]) }
+## Somebody passes by, somebody looks, somebody sees it. A shopping street, blurred before and behind.
+func _glance() -> Dictionary:
+	_yaw = 3.93; _at = Vector2(-276, -220)
+	var u := Vector2.from_angle(_yaw)
+	var r := Vector2(-u.y, u.x) * -1.0
+	Story.data.characters.mira.looks.merge({ "cut": "long", "hair": "4a2a1c", "top": "shirt", "neck": "" }, true); Story.data.characters.mira.looks.erase("under")
+	Story.data.characters.yasmin.looks.merge({ "cut": "long", "top": "shirt", "trousers": "34507a", "has": [], "fat": 5 }, true)
+	Game.main.view.view.set_cast(Cast.looks())
+	var two: Array[Classic.Unit] = []
+	var spot := [_at - r * 0.57 - u * 0.33, _at + r * 0.50 + u * 1.75]
+	var turn := [_yaw - 0.6, _yaw + 0.10]
+	return { "near": _at, "lamp": 3.4, "lamp_at": func(_t: float) -> Vector3: var q := _at + u * 3.6 + r * 1.9; return Vector3(q.x, q.y, _h + 2.6),
+		"begin": func() -> void:
+			StoryTrailer._stage(_at, _yaw); StoryTrailer._day(150, 13.5); _h = Game.player.h; _empty(12.0)
+			for i in 2: two.append(StoryTrailer._role(["yasmin", "mira"][i], spot[i], _h, turn[i]))
+			two[0].officer.shirt_hex = 0x9cc9dc; two[1].officer.shirt_hex = 0xc8232c
+			var f := CameraAttributesPractical.new()
+			f.dof_blur_near_enabled = true; f.dof_blur_near_distance = 3.3; f.dof_blur_near_transition = 0.9
+			f.dof_blur_far_enabled = true; f.dof_blur_far_distance = 6.0; f.dof_blur_far_transition = 9.0; f.dof_blur_amount = 0.035; f.exposure_multiplier = 1.7
+			Game.main.camera.attributes = f,
+		"each": func(_dt: float, _t: float) -> void:
+			_empty(9.0)
+			var p := Game.player
+			p.stand(_at.x, _at.y, _h, _yaw + PI + 0.6); p.ped.place(_at.x, _at.y, _h, _yaw + PI + 0.6); p.ped.state = 0; p.ped.pace = 0.0; p.ped.gait = 0.7; p.ped.aim = 20
+			for i in two.size():
+				var o := two[i].officer
+				o.place(spot[i].x, spot[i].y, _h, turn[i]); o.state = 0; o.pace = 0.0; o.gait = [3.4, 0.9][i]; o.aim = 21 + i }
 func _jump() -> Dictionary:
 	var q := Showreel._jump(9)
 	q.each_ = q.each; q.begin_ = q.begin

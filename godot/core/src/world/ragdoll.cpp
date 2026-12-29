@@ -232,6 +232,10 @@ Skeleton pose_of(const Person &p, double pace, double time, bool umbrella) {
 	s.nod = 0.12 * pace * go + 0.35 * stoop;
 	double twist = go * (0.11 * vigour + 0.2 * pace) * std::sin(ph) * (1 - 0.6 * aside);         // shoulders turn against the hips
 	if (p.strike > 0) twist += p.move == 1 ? 0.6 * hit : p.move == 2 ? -0.6 * hit : p.move == 3 ? -0.7 + 1.5 * std::min(1.0, swing_ * 1.3) : p.move == 4 ? -0.5 + 1.1 * p.strike : kicks ? 0.35 * hit : 0;
+	// Three for a picture: looks back over the shoulder while walking on, is dragged along and does not like it, passes by.
+	if (p.aim == LOOKS_BACK) { twist = 0.70; s.look = 1.25; s.nod = 0.12; s.brow = 0.75; s.jaw = 0.10; s.smile = -0.9; }
+	else if (p.aim == HOLDS_HAND) { twist = 0.05; s.look = -0.28; s.nod = -0.04; s.brow = -1; s.jaw = 0.6; s.smile = -0.9; }
+	else if (p.aim == PASSES_BY) { twist = -0.10; s.look = 0.06; s.nod = 0.03; s.brow = 0.25; s.smile = 1.0; s.jaw = 0.12; }
 	const double hc = std::cos(-twist * 0.6), hs = std::sin(-twist * 0.6), tc = std::cos(twist), ts = std::sin(twist);
 	const int busy = p.aim || p.move || p.act || pace > 0.45 ? 0 : errand(p);
 	if (busy && !umbrella) s.key += 1000 * busy;
@@ -345,6 +349,14 @@ Skeleton pose_of(const Person &p, double pace, double time, bool umbrella) {
 		if (p.act == 6) {
 			// Both hands at a collar, then back with it.
 			hold(top + V3{ 0.48 - 0.24 * p.into, y * 0.11, -0.16 - 0.08 * p.into }, { -0.2, y * 0.8, -0.7 }); s.curl[k] = 1.1; s.twist[k] = 0.8;
+		}
+		if (p.aim == LOOKS_BACK) {
+			if (k) { hold(mid + V3{ -0.235, -0.345, 0.035 }, { -0.7, -0.6, 0 }); s.curl[1] = 0.6; s.twist[1] = 1.5; }
+			else { s.curl[0] = 0.5; s.twist[0] = -0.9; }
+		}
+		if (p.aim == HOLDS_HAND) {
+			if (!k) { hold(mid + V3{ 0.34, 0.075, 0.025 }, { -0.7, 0.5, -0.5 }); s.curl[0] = 1.0; s.twist[0] = 0.5; }
+			else s.curl[1] = 0.6;
 		}
 		if (p.move == 6) {
 			// Both hands flat against a chest.

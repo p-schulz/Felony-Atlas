@@ -80,7 +80,7 @@ static func _morning() -> Dictionary:
 static func _courier() -> Dictionary:
 	var a := 3.93
 	var from := Vector2(-276, -220)
-	return { "near": from,
+	return { "near": from, "lamp": 2.2, "lamp_at": func(_t: float) -> Vector3: var p := Game.player; return _v3(Vector2(p.x, p.y) + _dir(a - 0.8) * 2.2, p.h + 2.3),
 		"begin": func() -> void: _stage(from, a); _day(116, 15.2); _empty(from, 24.0),
 		"each": func(dt: float, _t: float) -> void:
 			var p := Game.player
