@@ -30,7 +30,7 @@ func _process(_dt: float) -> void:
 			b.text = "%d   %s" % [i + 1, tr(q.options[i])]
 			for k: String in ["normal", "hover", "pressed", "hover_pressed"]:
 				var s := StyleBoxFlat.new()
-				s.bg_color = (Look.PICK if Look.id == "sheet" else Color(Look.RUST, 0.85)) if "pressed" in k else Color(Look.BONE, 0.14 if k == "hover" else 0.06)
+				s.bg_color = (Look.PICK if Look.kind == "sheet" else Color(Look.RUST, 0.85)) if "pressed" in k else Color(Look.BONE, 0.14 if k == "hover" else 0.06)
 				s.set_content_margin_all(4); s.content_margin_left = 10; b.add_theme_stylebox_override(k, s)
 			for k: String in ["font_color", "font_hover_color", "font_focus_color"]: b.add_theme_color_override(k, Look.BONE)
 			for k: String in ["font_pressed_color", "font_hover_pressed_color"]: b.add_theme_color_override(k, Look.ON)

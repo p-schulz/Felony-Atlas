@@ -5,7 +5,7 @@ extends Control
 ## lightning and neon move in front of them. Who stands where, and what Mika thinks about it: story/comic.json.
 ##
 ## open(lines, how, then): lines [{ who, text }]; how { mission, part: "in" (a call), "at" (a talk), "say" (an
-## answer), "out" (how it ended), n: which talk, cast: [who], act: number of an act that begins, end: the last page }.
+## answer), "out" (how it ended), "prologue" (as written there, no lines), n: which talk, cast: [who], act: number of an act that begins, end: the last page }.
 
 const FILE := "res://story/comic.json"
 const RED := Color("c81814")
@@ -116,8 +116,8 @@ class Frame extends Control:
 			draw_colored_polygon(out, INK)
 		var g := ground()
 		var bolt := flash()
-		put(self, page.pic(spec.pic), g * span(Rect2(0, 0, 1600, 1000)))
-		if NEON.has(spec.place):
+		put(self, page.pic(spec.pic), g * span(Rect2(0, 0, 1600, 1000)), Color(0.34, 0.3, 0.36) if spec.has("dark") else Color.WHITE)
+		if NEON.has(spec.place) and not spec.has("dark") and not spec.has("title"):
 			var on := 1.0
 			if Settings.get_value("flashes"): on = 0.25 if sin(age * 2.1) + sin(age * 5.3 + 1.0) > 1.45 or fmod(age, 6.0) < 0.12 else 0.92 + 0.08 * sin(age * 31.0)
 			put(self, page.pic("n-bar"), g * span(NEON[spec.place]), Color(1, 1, 1, on))
@@ -242,6 +242,7 @@ func _write(lines: Array, how: Dictionary) -> Array[Dictionary]:
 	var part: String = how.part
 	var torn: bool = part in m.get("beat", [])
 	var out: Array[Dictionary] = []
+	if part == "prologue": return _prologue()
 	if how.has("act"):
 		var a: Dictionary = d.acts[how.act - 1]
 		var words := (tr("Act %d · %s") % [how.act, tr(Story.data.acts[how.act - 1])]).split(" · ")
@@ -310,6 +311,27 @@ func _write(lines: Array, how: Dictionary) -> Array[Dictionary]:
 		from += n
 	if how.get("end", false): out.append(_title(m.get("out", "dawn"), [tr("The end"), "Felony Atlas"], []))
 	return out
+## Pages that are laid out by hand in comic.json: panels { in: place, far: [who stands there], face: figure, mid: [x, y, width]
+## of what one sees of the place, dark: its lamps are out, nar, say }.
+func _prologue() -> Array[Dictionary]:
+	var out: Array[Dictionary] = [_title("street", [tr("Prologue"), "Felony Atlas"], [])]
+	for q: Dictionary in table().prologue:
+		var panels: Array[Dictionary] = []
+		for l: Dictionary in q.panels:
+			var p := _panel(l["in"], {})
+			_crowd(p, l.get("far", []))
+			if l.has("face"):
+				var who: String = (l.face as String).get_slice("-", 0)
+				p.figs = [{ "pic": "f-" + l.face, "x": 0.66 if panels.size() % 2 == 0 else 0.4, "y": 0.46, "k": 0.52, "smoke": who in SMOKERS and not (l.face as String).ends_with("-side") }]
+				if who != "self": p.figs[0].rim = "f-%s-rim" % who
+			if l.has("mid"): p.mid = Vector2(l.mid[0], l.mid[1]); p.wide = float(l.mid[2])
+			if l.has("dark"): p.dark = true
+			if l.has("nar"): p.nar = [tr(l.nar)]
+			if l.has("say"): p.say = [[l.say[0], tr(l.say[1])]]
+			panels.append(p)
+		var most := 5 if size.x >= size.y else 3
+		for i in range(0, panels.size(), most): out.append(_page(panels.slice(i, i + most), q.get("torn", false), out.size()))
+	return out
 static func _pick(l: Array, i: int, other: String) -> String: return l[mini(i, l.size() - 1)] if l else other
 ## Mika's own lines that nobody hears.
 func _thought(how: Dictionary, i: int) -> bool:
@@ -343,7 +365,7 @@ func _page(panels: Array, torn: bool, nth: int) -> Dictionary:
 		for l: Array in p.say: out.boxes.append({ "panel": i, "who": l[0], "text": l[1], "t": -1.0 })
 	return out
 func _title(place: String, words: Array, lines: Array) -> Dictionary:
-	var p := _panel(place, { "wide": 1600.0 })
+	var p := _panel(place, { "wide": 1600.0, "title": true })
 	var out := _page([p], false, 0)
 	out.title = words
 	for i in lines.size(): out.boxes.append({ "panel": 0, "who": "", "text": tr(lines[i]), "t": -1.0, "step": i })

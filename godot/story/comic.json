@@ -27,6 +27,14 @@
 			"lines": ["Two hundred and twelve names. I rang at every one of those doors.", "They opened, because I was polite.", "This time I knew what was in the parcel."]
 		}
 	],
+	"prologue": [
+		{"panels": [{"in": "skyline", "nar": "Every city has a map. Ours has it the other way round."}, {"in": "tower", "nar": "The map is called the Atlas. A firm by the name of Datum keeps it. Live, day and night."}, {"in": "lights", "nar": "It turns the lights green. It tells the ambulance where to go."}]},
+		{"panels": [{"in": "hall", "face": "thal-calm", "say": ["thal", "A city without mistakes. That is all I want."]}, {"in": "houses", "nar": "Some mornings a street is missing from the Atlas."}, {"in": "street", "dark": true, "nar": "Then its lamps stay dark. No ambulance finds it. No letter either."}, {"in": "houses", "mid": [1130, 470, 820], "nar": "A little later somebody comes after all. With a crane."}]},
+		{"panels": [{"in": "ride", "face": "self-side", "nar": "I drive through all of it. I am the part of the city that rings."}, {"in": "t-parcel", "nar": "A parcel has an address and a weight. The rest was none of my business. I was proud of that."}, {"in": "t-scanner", "nar": "The scanner belongs to Datum. They forgot to lock it. I forgot to mention it."}, {"in": "door", "face": "self-calm", "say": ["self", "Sign here, please. Are you in tomorrow as well?"]}]},
+		{"panels": [{"in": "office", "face": "dispatch-calm", "nar": "Rosa has the work. She has not left her chair since 1998."}, {"in": "garage", "face": "garage-hard", "nar": "Kessler mends cars. Some even belong to the people who bring them."}, {"in": "lights", "face": "runner-calm", "nar": "Dex is the fastest driver in town. Ask Dex."}, {"in": "alley", "face": "ilse-worn", "nar": "Inspector Brandt is polite, tired and for sale. In that order."}]},
+		{"torn": true, "panels": [{"in": "alley", "far": ["self", "krall"], "nar": "I owe three people money. One of them can run."}, {"in": "roof", "face": "self-hard", "nar": "So I take what comes. At night more comes."}]},
+		{"panels": [{"in": "booth", "far": ["self"], "nar": "The old telephone lines are copper. The Atlas has no ears for them."}, {"in": "t-phone", "nar": "That is why work rings in a phone booth."}, {"in": "booth", "face": "self-ear", "nar": "I could have walked past. I tell everybody that."}]}
+	],
 	"missions": {
 		"first_fare": {
 			"open": "The phone rings. It is for me. That is never good.",

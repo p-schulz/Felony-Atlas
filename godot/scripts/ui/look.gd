@@ -1,13 +1,13 @@
 class_name Look
 extends RefCounted
-## What menus, scanner and display wear. Five styles; Settings "theme" says which one. The names of the
+## What menus, scanner and display wear. Six styles; Settings "theme" says which one. The names of the
 ## colours are those of Grit, the look of films and signs, which stays as it is.
 ## What draws itself anew every time just asks here. Labels and boxes are dressed once (ink, title,
 ## clothe) and change with the rest when another style is put on.
 
-const ORDER: Array[String] = ["street", "meridian", "sector", "telemetry", "sheet"]
-const NAMES := { "street": "STREET", "meridian": "MERIDIAN", "sector": "SECTOR", "telemetry": "TELEMETRY", "sheet": "MAP SHEET" }
-const ABOUT := { "street": "WORN LETTERS, BRUSH STROKES, RUST", "meridian": "HAIRLINES AND NO BOXES. HIDES THE LEAST OF THE CITY", "sector": "CUT CORNERS, PETROL AND AMBER, TILES", "telemetry": "MANY WINDOWS, FIXED-WIDTH LETTERS, NUMBERED CHOICES", "sheet": "INK ON LIGHT PAPER. BRIGHT AT NIGHT" }
+const ORDER: Array[String] = ["street", "meridian", "sector", "telemetry", "sheet", "noir"]
+const NAMES := { "street": "STREET", "meridian": "MERIDIAN", "sector": "SECTOR", "telemetry": "TELEMETRY", "sheet": "MAP SHEET", "noir": "NOIR" }
+const ABOUT := { "street": "WORN LETTERS, BRUSH STROKES, RUST", "meridian": "HAIRLINES AND NO BOXES. HIDES THE LEAST OF THE CITY", "sector": "CUT CORNERS, PETROL AND AMBER, TILES", "telemetry": "MANY WINDOWS, FIXED-WIDTH LETTERS, NUMBERED CHOICES", "sheet": "INK ON LIGHT PAPER. BRIGHT AT NIGHT", "noir": "THE MAP SHEET IN NEGATIVE, IN THE INKS OF THE COMIC" }
 const _WEAR := {
 	"street": { "BONE": "e8e1d2", "DUST": "978f81", "ASH": "5d574e", "AMBER": "eaa53c", "RUST": "c4462a", "SOOT": "0c0b0c", "GREEN": "a3bf7c", "RED": "e2583f",
 		"CARD": "1f1d1b", "PICK": "3a2a1c", "EDGE": "35312c", "BODY": "262421", "GLASS": "100f0f", "ON": "e8e1d2", "MONEY": "8ef0a0", "MINE": "4a3418", "THEIRS": "2b2825" },
@@ -19,15 +19,18 @@ const _WEAR := {
 		"CARD": "0b1624", "PICK": "12273a", "EDGE": "1d3d57", "BODY": "04080f", "GLASS": "04080f", "ON": "ffffff", "MONEY": "ffc857", "MINE": "12273a", "THEIRS": "0b1624" },
 	"sheet": { "BONE": "16181a", "DUST": "5a5e61", "ASH": "9a9993", "AMBER": "c8341a", "RUST": "c8341a", "SOOT": "f4f2ed", "GREEN": "2c7a45", "RED": "c8341a",
 		"CARD": "eceae4", "PICK": "16181a", "EDGE": "16181a", "BODY": "f4f2ed", "GLASS": "f4f2ed", "ON": "ffffff", "MONEY": "16181a", "MINE": "dcd9cf", "THEIRS": "eceae4" },
+	"noir": { "BONE": "f2ead8", "DUST": "aca392", "ASH": "625b51", "AMBER": "ee3b27", "RUST": "dc2a1c", "SOOT": "07060a", "GREEN": "93bf86", "RED": "ff4a36",
+		"CARD": "141116", "PICK": "f2ead8", "EDGE": "c9c0ae", "BODY": "07060a", "GLASS": "07060a", "ON": "07060a", "MONEY": "f2ead8", "MINE": "34100f", "THEIRS": "1a161c" },
 }
 ## Letters: for reading, for headings, and how large they are against Oswald and Bebas Neue.
 const _FACES := {
 	"street": ["signs/oswald", "signs/bebas-neue", 1.0, 1.0], "sector": ["signs/oswald", "signs/bebas-neue", 1.0, 1.0],
 	"meridian": ["ui/barlow-condensed-500", "ui/barlow-condensed-600", 1.12, 0.98],
 	"telemetry": ["ui/jetbrains-mono-400", "ui/jetbrains-mono-700", 0.82, 0.68],
-	"sheet": ["ui/archivo-500", "ui/archivo-700", 0.9, 0.78],
+	"sheet": ["ui/archivo-500", "ui/archivo-700", 0.9, 0.78], "noir": ["ui/archivo-500", "ui/archivo-700", 0.9, 0.78],
 }
 static var id := "street"
+static var kind := "street"        # whose shapes it has: noir is a sheet too
 static var BONE: Color             # what one reads
 static var DUST: Color             # what one may read
 static var ASH: Color              # what cannot be chosen
@@ -57,11 +60,12 @@ static var _map: ShaderMaterial
 static func _static_init() -> void: _put("street")
 static func _put(what: String) -> void:
 	id = what if what in ORDER else "street"
+	kind = "sheet" if id == "noir" else id
 	var w: Dictionary = _WEAR[id]
 	BONE = Color(w.BONE); DUST = Color(w.DUST); ASH = Color(w.ASH); AMBER = Color(w.AMBER); RUST = Color(w.RUST); SOOT = Color(w.SOOT); GREEN = Color(w.GREEN); RED = Color(w.RED)
 	CARD = Color(w.CARD); PICK = Color(w.PICK); EDGE = Color(w.EDGE); BODY = Color(w.BODY); GLASS = Color(w.GLASS); ON = Color(w.ON); MONEY = Color(w.MONEY); MINE = Color(w.MINE); THEIRS = Color(w.THEIRS)
-	caps = id in ["street", "sector"]
-	boxed = id in ["sector", "telemetry", "sheet"]; square = boxed
+	caps = kind in ["street", "sector"]
+	boxed = kind in ["sector", "telemetry", "sheet"]; square = boxed
 	_said.clear()
 ## Another style, at once.
 static func wear(what: String) -> void:
@@ -164,9 +168,9 @@ static func _dress(n: Control) -> void:
 ## The colour of somebody's name, legible on the ground.
 static func name(c: Color) -> Color: return c.darkened(0.45) if id == "sheet" else c.lightened(0.25)
 ## Letters on a chosen row.
-static func over(c: Color, chosen: bool) -> Color: return ON if chosen and id == "sheet" else c
+static func over(c: Color, chosen: bool) -> Color: return ON if chosen and kind == "sheet" else c
 ## Around letters that lie on a map.
-static func halo(a := 0.75) -> Color: return Color(SOOT if id == "sheet" else Color.BLACK, a)
+static func halo(a := 0.75) -> Color: return Color(SOOT if kind == "sheet" else Color.BLACK, a)
 
 # ---------- shapes, in pixels ----------
 class Box extends StyleBox:
@@ -185,7 +189,7 @@ static func flat(to: RID, r: Rect2, c: Color, edge := Color.TRANSPARENT, thick :
 ## A sheet for something to stand on. u: the thickness of a line; edge: what it is about.
 static func frame(to: RID, r: Rect2, a := 0.86, edge := RUST, u := 1.0) -> void:
 	var line := maxi(1, roundi(u))
-	match id:
+	match kind:
 		"street":
 			flat(to, r, Color(SOOT, a))
 			flat(to, Rect2(r.position, Vector2(3.0 * u, r.size.y)), edge)
@@ -204,10 +208,10 @@ static func card(to: RID, r: Rect2, c: Color, round := 8, edge := Color.TRANSPAR
 		if thick: b.border_color = edge; b.set_border_width_all(thick)
 		b.draw(to, r)
 		return
-	flat(to, r, c, edge, mini(thick, 1) if id != "sheet" else thick, mini(round, 12) if id == "sector" else 0)
+	flat(to, r, c, edge, mini(thick, 1) if kind != "sheet" else thick, mini(round, 12) if kind == "sector" else 0)
 ## What is chosen in a list.
 static func mark(to: RID, r: Rect2, u := 1.0) -> void:
-	match id:
+	match kind:
 		"meridian":
 			flat(to, r, Color(1, 1, 1, 0.06))
 			flat(to, Rect2(r.position, Vector2(2.0 * u, r.size.y)), AMBER)
@@ -241,6 +245,6 @@ static func map_paint() -> ShaderMaterial:
 		_map = ShaderMaterial.new(); _map.shader = load("res://shaders/ui_map.gdshader"); _tone()
 	return _map
 static func _tone() -> void:
-	_map.set_shader_parameter("colour", { "meridian": 0.4, "sector": 0.65, "telemetry": 0.6, "sheet": 0.0 }.get(id, 1.0))
+	_map.set_shader_parameter("colour", { "meridian": 0.4, "sector": 0.65, "telemetry": 0.6, "sheet": 0.0, "noir": 0.0 }.get(id, 1.0))
 	_map.set_shader_parameter("light", { "meridian": 0.85, "sector": 0.85, "telemetry": 0.8 }.get(id, 1.0))
 	_map.set_shader_parameter("paper", 1.0 if id == "sheet" else 0.0)

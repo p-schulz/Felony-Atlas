@@ -23,7 +23,7 @@ func _ready() -> void:
 	for a in OS.get_cmdline_user_args(): if a.begins_with("only="): only = a.substr(5)
 	Brigade.odds = 0.0
 	Medics.chance = 0.0            # they come when a test calls them
-	Settings.values.merge({ "intro": false, "event": "none", "time": "day", "weather": "clear", "classic": true, "blood": true, "controls": "standard", "camera": "above", "traffic_radius": 150, "language": "en" }, true)
+	Settings.values.merge({ "intro": "none", "event": "none", "time": "day", "weather": "clear", "classic": true, "blood": true, "controls": "standard", "camera": "above", "traffic_radius": 150, "language": "en" }, true)
 	Lang.apply("en")
 	main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
@@ -2423,6 +2423,7 @@ func t_german() -> void:
 				elif not k in ["guns", "car"]: me.call(v[k], me)
 	scan.call(d.missions, scan)
 	var comic := ComicPages.table()
+	for q: Dictionary in comic.prologue: for p: Dictionary in q.panels: want[p.nar if p.has("nar") else p.say[1]] = 1
 	for q: Dictionary in comic.acts: for t: String in q.lines: want[t] = 1
 	for q: Dictionary in comic.missions.values(): want[q.open] = 1; for t: String in q.get("meet", []): want[t] = 1
 	for q: Dictionary in [Turf.HELLO, Turf.STARE]: for t: String in q.values(): want[t] = 1
@@ -2652,6 +2653,9 @@ func t_pages() -> void:
 					seen[q.pic] = 1
 					for f: Dictionary in q.figs + q.stand: seen[f.pic] = 1; seen[f.get("rim", f.pic)] = 1
 			for l: Dictionary in lines: if l.text not in told: ok(false, "every line is on a page", l.text)
+	for p in g._prologue(): for q: Dictionary in p.panels:
+		seen[q.pic] = 1
+		for f: Dictionary in q.figs + q.stand: seen[f.pic] = 1; seen[f.get("rim", f.pic)] = 1
 	ok(seen.size() > 90, "many pictures", seen.size())
 	for n: String in seen: if not ResourceLoader.exists(ComicPages._file(n)): ok(false, "a picture", n)
 	# Read through, and put away.
@@ -2667,6 +2671,14 @@ func t_pages() -> void:
 	main.show_pages(Game.story._lines(m.intro, { "x": 0.0, "y": 0.0 }), { "part": "in", "mission": m }, func() -> void: ends[0] += 1)
 	main._escape()
 	ok(not g.visible and ends[0] == 2, "Escape skips all of it")
+	main.menu.visible = true
+	main.tell_prologue()
+	ok(g.visible and not main.menu.visible and g._pages.size() > 5, "the prologue")
+	main._escape()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	ok(not g.visible and main.menu.visible, "and back to the menu")
+	main.menu.visible = false
 	Game.classic.heat = 2.0
 	ok(not ComicPages.fits(m), "not with the police about")
 	Game.classic.heat = 0.0

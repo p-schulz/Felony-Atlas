@@ -9,6 +9,7 @@ uniform float t = 0.0;
 uniform float deep = 0.0;          // on the pages behind the first: darker, softer
 uniform bool paused = false;
 uniform float grey = 0.0;
+uniform vec3 ink = vec3(1.0);       // of that grey picture
 uniform vec4 veil = vec4(0.0);      // of the style of the menus
 
 float hash(vec2 p) { p = mod(p, 289.0); return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
@@ -43,6 +44,6 @@ void fragment() {
 		c += vec3(0.5, 0.52, 0.6) * (0.16 * rain(q, 46.0, 1.9, 1.0) + 0.1 * rain(q * 1.7, 60.0, 2.4, 2.0));
 		c *= mix(1.0, 0.42, deep);
 	}
-	c = mix(c, vec3(dot(c, vec3(0.299, 0.587, 0.114))) * 1.25, grey);
+	c = mix(c, vec3(dot(c, vec3(0.299, 0.587, 0.114))) * 1.25 * ink, grey);
 	COLOR = vec4(mix(c, veil.rgb, veil.a), 1.0);
 }

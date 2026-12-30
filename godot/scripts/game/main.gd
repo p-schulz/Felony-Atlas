@@ -22,6 +22,7 @@ var app := Handset.new()
 var photo := PhotoMode.new()
 var film := Cinema.new()
 var pages := ComicPages.new()
+var _tune := AudioStreamPlayer.new()
 var _rhythm := 0.0
 var view: TrafficView
 var zoom := 1.0
@@ -149,10 +150,12 @@ func _ready() -> void:
 	paper.closed.connect(_city_closed)
 	$Ui.add_child(photo); $Ui.move_child(photo, menu.get_index())
 	photo.closed.connect(_city_closed)
+	add_child(_tune); _tune.bus = "Music" if AudioServer.get_bus_index("Music") >= 0 else "Master"
 	$Ui.add_child(pages); $Ui.move_child(pages, menu.get_index())
 	$Ui.add_child(film); $Ui.move_child(film, menu.get_index())
 	film.over.connect(_film_over)
 	menu.trailer.connect(Showreel.run)
+	menu.prologue.connect(tell_prologue)
 	menu.photo.connect(func() -> void: menu.visible = false; take_photos())
 	menu.read.connect(func() -> void: menu.visible = false; read_paper())
 	world.progress.connect(menu.progress)
@@ -238,12 +241,14 @@ func play_world(id: String) -> void:
 	if not Era.allowed(q[0].get("era", Era.TODAY)): menu.failed("THIS WORLD IS EXPERIMENTAL: IT NEEDS DEVELOPER MODE"); return
 	var file := MapPackage.find(q[0].map)
 	if file == "": menu.failed(tr("The city of this world is missing: %s") % q[0].place); return
-	var first: bool = not q[1].has("player") and Settings.get_value("intro")
+	var first: String = Settings.get_value("intro") if not q[1].has("player") else "none"
 	menu.show_world(q[0])
-	await play(file, { "seed": q[0].seed, "head": q[0], "state": q[1], "film": first })
+	await play(file, { "seed": q[0].seed, "head": q[0], "state": q[1], "film": first != "none" })
 	if not Game.running: return
 	Game.save.write()
-	if first: film.play(Intro.shots(), Intro.SONG if Settings.get_value("music") else ""); await film.over
+	if first in ["both", "comic"]: await tell_prologue()
+	if not Game.running: return
+	if first in ["both", "film"]: film.play(Intro.shots(), Intro.SONG if Settings.get_value("music") else ""); await film.over
 	if not Game.running: return
 	if menu.party: menu.party = false; open_session()
 	get_tree().create_timer(9.0).timeout.connect(func() -> void: if Game.running: Game.daily.greet())
@@ -648,13 +653,22 @@ func read_paper() -> void:
 	paper.open()
 ## The story on comic pages; the city stands still and is silent meanwhile.
 func show_pages(lines: Array, how: Dictionary, then: Callable) -> void:
-	Game.inbox.hear(lines)
-	Game.scanner.set_on(false)
+	if Game.running: Game.inbox.hear(lines); Game.scanner.set_on(false)
 	hud.dialog.clear(); hud.visible = false; touch.set_active(false); _aim_firing = false
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	Game.sound.hush(true)
 	pages.open(lines, how, then)
+## How it all began, in no town in particular: before the first day of a world, or read again from the title.
+func tell_prologue() -> void:
+	var menu_: bool = menu.visible
+	menu.visible = false
+	show_pages([], { "part": "prologue" }, Callable())
+	if Settings.get_value("music"): _tune.stream = load(Intro.SONG); _tune.volume_db = -10.0; _tune.play()
+	while pages.visible: await get_tree().process_frame
+	_tune.stop()
+	if menu_: menu.visible = true
 func pages_closed() -> void:
+	if not Game.running: return
 	Game.sound.hush(false)
 	_city_closed()
 ## The scanner in the hand. What it opens on the whole screen comes back to it.

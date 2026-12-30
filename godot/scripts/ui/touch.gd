@@ -8,9 +8,9 @@ signal action(name: String)        # use, jump, map, tilt, zoom_in, zoom_out, me
 const TRAVEL := 56.0
 const DEAD := 0.2
 static var INK: Color:
-	get: return Color("f4f1ea") if Look.id != "sheet" else Look.BONE
+	get: return Color("f4f1ea") if Look.kind != "sheet" else Look.BONE
 static var ACCENT: Color:
-	get: return Color("f2a33a") if Look.id == "street" else Look.AMBER
+	get: return Color("f2a33a") if Look.kind == "street" else Look.AMBER
 
 class Knob:
 	var name: String
@@ -178,7 +178,7 @@ func _draw() -> void:
 	for k: Knob in _knobs.values():
 		if not k.visible: continue
 		var hot: bool = k.finger >= 0 or (k.name == "tilt" and tilt_on)
-		var fill := ACCENT if hot else Color(0.063, 0.071, 0.082, 0.55) if Look.id == "street" else Color(Look.SOOT, 0.6 if Look.id != "sheet" else 0.8)
+		var fill := ACCENT if hot else Color(0.063, 0.071, 0.082, 0.55) if Look.kind == "street" else Color(Look.SOOT, 0.6 if Look.kind != "sheet" else 0.8)
 		var edge := ACCENT if hot or (k.name == "use" and _ready_hint) else k.border
 		var c := k.rect.get_center()
 		if k.round_shape:

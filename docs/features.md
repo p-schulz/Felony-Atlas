@@ -148,7 +148,7 @@ Everything, sorted. The short version is in the [README](../README.md#the-short-
 - **The scanner.** Press C and the city looks the way the Atlas sees it: outlines, and above every head a name, a job, a detail and a number. The number is how likely they are to commit a felony. Yours is zero, which is not a compliment.
 - **Things that hang on the net.** All lights green or all red, barriers up or down, a street without lamps, a car alarm to send the police the wrong way, a police car without an engine, a look through somebody else's camera. The battery has four charges and fills up by itself.
 - **MercatorOS.** What the scanner runs. Backspace, Select or the App button: map, missions and briefings, messages, contacts, the newspaper, cheats, and quick settings for the hour, the season and the weather. Rosa is in your contacts. She was there first.
-- **Five themes.** Street, Meridian, Sector, Telemetry, Map sheet. Menu, scanner, map and display change together. Asked on first start, changed in the options.
+- **Six themes.** Street, Meridian, Sector, Telemetry, Map sheet, Noir. Menu, scanner, map and display change together. Asked on first start, changed in the options.
 - **A page for skills.** Empty, for now, and it says so.
 - **The eraser.** Delete the street you stand in. The police believe the map more than their eyes for 45 seconds. It asks whether you are sure.
 - **Missions without an arrow.** For a while there is no scanner either. Street signs still work.
@@ -183,6 +183,7 @@ Everything, sorted. The short version is in the [README](../README.md#the-short-
 - **A task of the day.** The same one for everybody. Days in a row pay more. Yes, we know how that works.
 - **Achievements.** 57 of them. Each one unlocks a cheat, so crime does pay, eventually. [The list](achievements.md), if you like spoilers.
 - **Cheats.** 57 as well. Never wanted, super punch, a fire engine out of nowhere.
+- **A prologue in comic pages.** Who draws the map, what happens to streets that are not on it, and who rings the bell. Before the first day of a new world, or any time under Trailer.
 - **An opening film for every new world.** Your town from above, one of its streets, a ringing phone, you. Shot on location, because it is your town. Any key skips it, we know you.
 - **Photo mode and replay.** The last twelve seconds, from the angle where it looked intended.
 

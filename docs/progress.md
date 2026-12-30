@@ -539,7 +539,7 @@ moves, words), black bars, a song. The camera, tile loading, traffic and lamps f
 
 - **Intro** (`intro.gd`, about 23 s): once, before the first day of a new world. Roofs, the street with the best view and
   the most traffic, the phone booth, the player with the name of the world, then up to the game's own camera. The places are
-  looked for in whatever town it is; a street without a view is left out. Any key, click or tap skips. Options > Opening film.
+  looked for in whatever town it is; a street without a view is left out. Any key, click or tap skips. Options > Game > Opening.
 - **Trailer** (`showreel.gd`, 76 s): title menu > Trailer, desktop only, on the large Stuttgart map. Cut to the bars of the
   game's techno song (128 bpm). Order, lengths and words are in `shots()`. The song is 54 s long: at the underground the cut jumps back to its
   13th bar (`"song"` of a shot, in seconds), which gives a second breakdown (ragdolls) and a second drop (the tank). Settings, achievements and worlds stay as they were.
@@ -1326,3 +1326,11 @@ Version 1.1.0.
 - Not restyled: city, menus, themes, films and trailers.
 - Test: `only=pages`. Not tested: a real phone, a real controller.
 - `VERSION` is 1.2.0: merging releases Android, Linux and Windows. macOS is built locally.
+
+## Noir, and a prologue
+
+- A sixth theme, **Noir**: Map sheet in negative. Black ground, bone letters, red for what matters, the inks of the comic. The street behind the main menu is printed in red. It shares every shape with Map sheet: `Look.kind` is "sheet" for both, `Look.id` tells them apart. Ask `kind` for shapes and `id` for light or dark.
+- A **prologue** on seven comic pages (ten on an upright screen), the same for every city: the Atlas, the streets missing from it, Mika's job, Rosa, Kessler, Dex, Inspector Brandt, the ringing phone. It comes before the opening film of a new world, which then shows that phone in the player's own town.
+- Options > Game > Opening: comic and film, comic, film, none. It was a switch for the film; off stays off. Read it again: main menu > Trailer > Prologue.
+- Laid out by hand in `story/comic.json` under `prologue`; `ComicPages._prologue` builds it. Its music is that of the opening film.
+- Test: `only=themes,pages`.

@@ -24,6 +24,13 @@
 "{AT} BECOMES THE PLACE, {CAR} THE VEHICLE OF THE FIRST STEP": "{at} becomes the place, {car} the vehicle of the first step",
 "{AT} WIRD ZUM ORT, {DER} ODER {DEN} ZUM FAHRZEUG DES ERSTEN SCHRITTS": "{at} wird zum Ort, {der} oder {den} zum Fahrzeug des ersten Schritts"
 },
+"PROLOG": "Prolog",
+"AUFTAKT": "Auftakt",
+"NOIR": "Noir",
+"NEGATIV": "Negativ",
+"FARBEN": "Farben",
+"COMICS": "Comics",
+"FILM": "Film",
 "AAAARGH": "AAAARGH",
 "AAAIEEE": "AAAIEEE",
 "ABEND": "Abend",
@@ -569,6 +576,7 @@
 "TERRAIN TILES, AWS OPEN DATA": "Terrain Tiles, AWS Open Data",
 "{AT} BECOMES THE PLACE, {CAR} THE VEHICLE OF THE FIRST STEP": "{at} becomes the place, {car} the vehicle of the first step"
 },
+"NOIR": "Noir",
 "AAAARGH": "AAAARGH",
 "AAAIEEE": "AAAIEEE",
 "ADAMS": "Adams",

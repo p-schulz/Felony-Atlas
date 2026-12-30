@@ -8,6 +8,7 @@ extends Control
 signal play(path: String)            # a city that is not kept
 signal play_world(id: String)
 signal trailer(story: bool)
+signal prologue()
 signal open_party                  # let others into this city
 signal join_party(lobby: int)
 signal bench(mode: String)          # run, tune, costs: Benchmark
@@ -292,7 +293,7 @@ func _build() -> void:
 				_item("COMPARE IN PICTURES", func() -> void: _find_device(); _go("cams"), "CAMERAS AND CONTROLS"),
 				_choice("CARS AND PEOPLE", "size", [[100, "100 %"], [90, "90 %"], [80, "80 %"], [70, "70 %"], [60, "60 %"], [50, "50 %"]], "SMALLER: WIDER ROADS, MORE ROOM TO DRIVE"),
 				_switch("FUEL", "fuel", tr("VEHICLES RUN DRY. FILLING STATIONS EARN SOMETHING") + (tr(". FROM THE NEXT START") if Game.running else "")),
-				_switch("OPENING FILM", "intro", "BEFORE THE FIRST DAY OF A NEW WORLD"),
+				_choice("OPENING", "intro", [["both", "COMIC AND FILM"], ["comic", "COMIC"], ["film", "FILM"], ["none", "NONE"]], "BEFORE THE FIRST DAY OF A NEW WORLD"),
 				_switch("MINIMAP", "minimap"),
 				_switch("BLOOD", "blood"),
 				_choice("STORY SCENES", "scenes", [["comic", "COMIC"], ["film", "FILM"], ["dialog", "DIALOG BOX"]], "THE STORY AS A COMIC, ITS TALKS AS SHORT FILMS, OR ALL OF IT IN THE DIALOG BOX"),
@@ -334,7 +335,7 @@ func _build() -> void:
 		"cheats": r = _cheat_rows()
 		"keys": r = _key_rows()
 		"films":
-			r = [_item("THE CITY", func() -> void: trailer.emit(false), "76 SECONDS. ESC ENDS IT"), _item("THE STORY", func() -> void: trailer.emit(true), "88 SECONDS. ESC ENDS IT"), _return()]
+			r = [_item("THE CITY", func() -> void: trailer.emit(false), "76 SECONDS. ESC ENDS IT"), _item("THE STORY", func() -> void: trailer.emit(true), "88 SECONDS. ESC ENDS IT"), _item("PROLOGUE", func() -> void: prologue.emit(), "THE COMIC BEFORE THE FIRST DAY"), _return()]
 		"credits":
 			for s: String in ["FELONY ATLAS", "", "MAP DATA", "(C) OPENSTREETMAP CONTRIBUTORS", "OPEN DATABASE LICENSE", "OPENSTREETMAP.ORG/COPYRIGHT", "", "ELEVATION", "TERRAIN TILES, AWS OPEN DATA", "", "ENGINE", "GODOT", "", "LETTERS", "BEBAS NEUE, DHARMA TYPE", "OSWALD, BANGERS, VERNON ADAMS", "LEAGUE GOTHIC, THE LEAGUE OF MOVEABLE TYPE", "BARLOW CONDENSED, THE BARLOW PROJECT", "JETBRAINS MONO, JETBRAINS", "ARCHIVO, OMNIBUS-TYPE", "SIL OPEN FONT LICENSE", "", "SOUND, MUSIC AND VOICES", "SYNTHESISED", "", "NO CARTOGRAPHERS WERE HARMED"]:
 				r.append({ "k": "text", "label": s, "color": GOLD if s in ["FELONY ATLAS", "MAP DATA", "ELEVATION", "ENGINE", "LETTERS", "SOUND, MUSIC AND VOICES"] else INK })
@@ -1071,7 +1072,7 @@ func _layout() -> void:
 	for e in _edits: _dress_edit(e)
 	_place_rows(); _follow()
 func _upright() -> bool: return _h > _w
-func _margin() -> float: return 20.0 if _upright() else 30.0 if Look.id in ["street", "meridian"] else 20.0
+func _margin() -> float: return 20.0 if _upright() else 30.0 if Look.kind in ["street", "meridian"] else 20.0
 func _logo_scale() -> float: return clampf(_h / 7.0, 34.0, 62.0) if not _upright() else 60.0
 func _head_h() -> float: return 16.0 + _logo_scale() * (0.82 if not Game.running else 0.7) + 10.0
 func _place_rows() -> void:
@@ -1080,7 +1081,7 @@ func _place_rows() -> void:
 	for q in _rows: _tops.append(tall); tall += _tall(q)
 	if _page == "main":
 		var top := _head_h()
-		_view = Rect2(_margin(), top, minf(_w - 2.0 * _margin(), 230.0 if Look.id in ["street", "meridian"] or _upright() else 150.0), minf(tall, _h - 36.0 - top))
+		_view = Rect2(_margin(), top, minf(_w - 2.0 * _margin(), 230.0 if Look.kind in ["street", "meridian"] or _upright() else 150.0), minf(tall, _h - 36.0 - top))
 	elif _page == "look":          # low, so that the game shows above it
 		var w := minf(_w - 24.0, 320.0)
 		_view = Rect2((_w - w) / 2 + 6.0, maxf(36.0, _h - 40.0 - tall), w - 12.0, minf(tall, _h - 76.0))
@@ -1117,13 +1118,14 @@ func _process(dt: float) -> void:
 		_held -= dt
 		if _held <= 0.0 and _part_at(_sel, _over_at) == _hold: _held = 0.14; _again = true; _shift(_hold)
 	_place_edits()
-	_back.visible = not (_page == "look" and Game.running); _tube.visible = _back.visible and Look.id == "street"
+	_back.visible = not (_page == "look" and Game.running); _tube.visible = _back.visible and Look.kind == "street"
 	var m: ShaderMaterial = _back.material
 	m.set_shader_parameter("t", _t); m.set_shader_parameter("paused", Game.running); m.set_shader_parameter("deep", 0.0 if _page == "main" else 1.0)
 	var deep := _page != "main"
-	m.set_shader_parameter("grey", 1.0 if Look.id == "sheet" else 0.0)
-	m.set_shader_parameter("veil", Color(Look.BODY, { "meridian": 0.45, "sector": 0.6, "telemetry": 0.12, "sheet": 0.0 }.get(Look.id, 0.0) if not deep else { "meridian": 0.72, "sector": 0.75, "telemetry": 0.85, "sheet": 0.94 }.get(Look.id, 0.0)))
-	_logo.use_parent_material = false; _logo.material = _paint if Look.id == "street" else null
+	m.set_shader_parameter("grey", 1.0 if Look.kind == "sheet" else 0.0)
+	m.set_shader_parameter("ink", Vector3(0.82, 0.1, 0.07) if Look.id == "noir" else Vector3.ONE)
+	m.set_shader_parameter("veil", Color(Look.BODY, { "meridian": 0.45, "sector": 0.6, "telemetry": 0.12, "sheet": 0.0 }.get(Look.kind, 0.0) if not deep else { "meridian": 0.72, "sector": 0.75, "telemetry": 0.85, "sheet": 0.94 }.get(Look.kind, 0.0)))
+	_logo.use_parent_material = false; _logo.material = _paint if Look.kind == "street" else null
 	(_tube.material as ShaderMaterial).set_shader_parameter("t", _t)
 	_sheet.queue_redraw(); _logo.queue_redraw()
 
@@ -1131,9 +1133,9 @@ func _tx(at: Vector2, s: String, color: Color, k := 1.0, align := 0.0, font: Fon
 	s = Look.loud(s)
 	if font == null: font = Look.text()
 	var px := PX * k * Look.k(font == Look.head())
-	var p := Vector2(at.x - align * Look.wide(font, s, px), at.y + 4.0 + px * (0.42 if Look.id != "sheet" and Look.id != "telemetry" else 0.36)) * _u
+	var p := Vector2(at.x - align * Look.wide(font, s, px), at.y + 4.0 + px * (0.42 if Look.kind != "sheet" and Look.kind != "telemetry" else 0.36)) * _u
 	_sheet.draw_set_transform(Vector2.ZERO)
-	if Look.id != "sheet": _sheet.draw_string(font, p + Vector2.ONE * maxf(1.0, _u * 0.5), s, HORIZONTAL_ALIGNMENT_LEFT, -1, roundi(px * _u), Color(0, 0, 0, 0.75 * color.a))
+	if Look.kind != "sheet": _sheet.draw_string(font, p + Vector2.ONE * maxf(1.0, _u * 0.5), s, HORIZONTAL_ALIGNMENT_LEFT, -1, roundi(px * _u), Color(0, 0, 0, 0.75 * color.a))
 	_sheet.draw_string(font, p, s, HORIZONTAL_ALIGNMENT_LEFT, -1, roundi(px * _u), color)
 	_sheet.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE * _u)
 ## Smaller letters where it would not fit.
@@ -1154,17 +1156,17 @@ func _frame(r: Rect2, a := 0.84, edge := FIRE) -> void:
 	_sheet.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE * _u)
 func _hair(x: float, y: float, w: float, a := 0.16) -> void: _box(x, roundf(y * _u) / _u, w, maxf(1.0, roundf(_u * 0.35)) / _u, Color(INK, a))
 ## Under something that lies deeper.
-static func _pit(a: float) -> Color: return Color(0, 0, 0, a) if Look.id in ["street", "meridian"] else Color(Look.BODY.lerp(Look.EDGE, 0.35), a + 0.2) if Look.id != "sheet" else Color("e2dfd6")
+static func _pit(a: float) -> Color: return Color(0, 0, 0, a) if Look.kind in ["street", "meridian"] else Color(Look.BODY.lerp(Look.EDGE, 0.35), a + 0.2) if Look.kind != "sheet" else Color("e2dfd6") if Look.id == "sheet" else Look.THEIRS
 ## A window with a line for its name; what a style without windows makes of it is up to frame().
 func _window(r: Rect2, name_: String, right := "", hot := false) -> void:
 	var c := RED if hot else GOLD
 	_frame(r, 0.9)
-	_tx(r.position + Vector2(7, 2.5), _cut(tr(name_), r.size.x - 16.0 - (_len(right) if right else 0.0)), c if Look.id != "sheet" else DIM, 0.85)
+	_tx(r.position + Vector2(7, 2.5), _cut(tr(name_), r.size.x - 16.0 - (_len(right) if right else 0.0)), c if Look.kind != "sheet" else DIM, 0.85)
 	if right: _tx(Vector2(r.end.x - 7, r.position.y + 2.5), right, DIM, 0.8, 1.0)
-	if Look.id == "telemetry": _hair(r.position.x, r.position.y + 13.0, r.size.x, 0.25)
+	if Look.kind == "telemetry": _hair(r.position.x, r.position.y + 13.0, r.size.x, 0.25)
 ## A dark sheet, the light catching its upper edge.
 func _panel(r: Rect2, a := 0.84) -> void:
-	if Look.id != "street": _frame(r, a); return
+	if Look.kind != "street": _frame(r, a); return
 	_sheet.draw_rect(r, Color(Look.SOOT, a))
 	_box(r.position.x, r.position.y, r.size.x, 0.6, Color(1, 1, 1, 0.14))
 	_box(r.position.x, r.position.y, 2.0, r.size.y, FIRE)
@@ -1196,10 +1198,10 @@ func _draw_sheet() -> void:
 	# What the row does, or what went wrong.
 	var tip: String = _note if _note else (_rows[_sel].get("tip", "") if _can(_sel) else "")
 	var front := _page == "main"
-	var lines := _wrap(tip, ((_view.size.x if Look.id in ["telemetry", "sheet"] else _w - 2.0 * _margin()) if front else _w - 24.0) / 0.9)
-	if lines and not front and Look.id != "meridian": _box(0, _h - 34, _w + 1, 35, Color(0, 0, 0, 0.6) if Look.id == "street" else Color(Look.SOOT, 0.92))
-	for i in mini(2, lines.size()): _tx(Vector2(_margin() if front else _w / 2, _h - (31 if not front or Look.id == "street" else 34) + i * 11 + (5 if lines.size() == 1 else 0)), lines[i], _note_color if _note else Color(INK, 0.85), 0.9, 0.0 if front else 0.5)
-	if front and not Game.running and Look.id == "street": _tx(Vector2(_w - 8, _h - 11 if not _upright() else _h - 10), "© OPENSTREETMAP CONTRIBUTORS", Color(DIM, 0.8), 0.62, 1.0)
+	var lines := _wrap(tip, ((_view.size.x if Look.kind in ["telemetry", "sheet"] else _w - 2.0 * _margin()) if front else _w - 24.0) / 0.9)
+	if lines and not front and Look.kind != "meridian": _box(0, _h - 34, _w + 1, 35, Color(0, 0, 0, 0.6) if Look.kind == "street" else Color(Look.SOOT, 0.92))
+	for i in mini(2, lines.size()): _tx(Vector2(_margin() if front else _w / 2, _h - (31 if not front or Look.kind == "street" else 34) + i * 11 + (5 if lines.size() == 1 else 0)), lines[i], _note_color if _note else Color(INK, 0.85), 0.9, 0.0 if front else 0.5)
+	if front and not Game.running and Look.kind == "street": _tx(Vector2(_w - 8, _h - 11 if not _upright() else _h - 10), "© OPENSTREETMAP CONTRIBUTORS", Color(DIM, 0.8), 0.62, 1.0)
 ## While it loads: a picture that drifts, where it goes, something worth knowing, and how far it is.
 func _draw_load() -> void:
 	var m := _margin()
@@ -1210,12 +1212,12 @@ func _draw_load() -> void:
 		_sheet.draw_texture_rect(_scene, Rect2(-room * Vector2(0.5 + 0.5 * sin(_t * 0.09), 0.5), s * k), false, Color(0.92, 0.9, 0.88))
 	else: _box(0, 0, _w + 1, _h + 1, Look.SOOT)
 	var top := _h - 118.0
-	if Look.id != "street": _box(0, top - 2.0, _w + 1, 121, Color(Look.SOOT, 0.93)); _box(0, top - 2.0, _w + 1, 0.5, Look.EDGE)
+	if Look.kind != "street": _box(0, top - 2.0, _w + 1, 121, Color(Look.SOOT, 0.93)); _box(0, top - 2.0, _w + 1, 0.5, Look.EDGE)
 	else: _sheet.draw_polygon([Vector2(0, top - 40.0), Vector2(_w + 1, top - 40.0), Vector2(_w + 1, _h + 1), Vector2(0, _h + 1)], [Color(0, 0, 0, 0), Color(0, 0, 0, 0), Color(0, 0, 0, 0.92), Color(0, 0, 0, 0.92)])
 	if _where:
 		var long := _title_len(_where, 4.0)
 		_tx(Vector2(m, top + 12.0), _where, INK, 4.0 * minf(1.0, (_w - 2.0 * m) / long), 0.0, Look.head())
-		if Look.id == "street": Grit.stroke(_sheet, Rect2(m, top + 35.0, minf(130.0, long), 2.4), FIRE, 5)
+		if Look.kind == "street": Grit.stroke(_sheet, Rect2(m, top + 35.0, minf(130.0, long), 2.4), FIRE, 5)
 	if _t - _tip_at > 9.0: _tip_at = _t; _tip = TIPS[(TIPS.find(_tip) + 1 + randi() % (TIPS.size() - 1)) % TIPS.size()]
 	var lines := _wrap(tr(_tip), minf(_w - 2.0 * m, 330.0))
 	for i in mini(3, lines.size()): _tx(Vector2(m, top + 46.0 + i * 11.0), lines[i], Color(INK, 0.9 * clampf((_t - _tip_at) * 3.0, 0.0, 1.0)), 0.95)
@@ -1228,7 +1230,7 @@ func _draw_load() -> void:
 ## The front page: a shadow for the letters to stand on, the title, and to the right of it a
 ## photograph of the last world or, in a stopped game, how things stand.
 func _draw_front() -> void:
-	if Look.id != "street": _draw_front_new(); return
+	if Look.kind != "street": _draw_front_new(); return
 	var m := _margin()
 	var wide := _view.end.x + 70.0
 	_sheet.draw_polygon([Vector2.ZERO, Vector2(wide, 0), Vector2(wide, _h + 1), Vector2(0, _h + 1)], [Color(0, 0, 0, 0.72), Color(0, 0, 0, 0), Color(0, 0, 0, 0), Color(0, 0, 0, 0.72)])
@@ -1272,7 +1274,7 @@ func _draw_front_new() -> void:
 	var rest := Rect2(left.end.x + 6.0, 8.0, _w - left.end.x - 14.0, _h - 16.0)
 	var mine := "© OPENSTREETMAP CONTRIBUTORS" if not Game.running else ""
 	var city: String = facts[0][1] if facts else "MERCATOR"
-	match Look.id:
+	match Look.kind:
 		"meridian":
 			_sheet.draw_polygon([Vector2.ZERO, Vector2(_w * 0.7, 0), Vector2(_w * 0.7, _h + 1), Vector2(0, _h + 1)], [Color(Look.SOOT, 0.75), Color(Look.SOOT, 0), Color(Look.SOOT, 0), Color(Look.SOOT, 0.75)])
 			Look.net(_sheet, Rect2(0, 0, _w, _h), 40.0, 0.35)
@@ -1349,7 +1351,7 @@ func _draw_choice(q: Dictionary, y: float, on: bool, c: Color, ty: float) -> voi
 	var w := _view.size.x
 	var h := _tall(q)
 	var no := _rows.find(q) + 1
-	match Look.id:
+	match Look.kind:
 		"meridian":
 			var k := clampf((h - 1.0) / PX, 1.3, 1.7)
 			var room := w - 14.0
@@ -1377,7 +1379,7 @@ func _draw_choice(q: Dictionary, y: float, on: bool, c: Color, ty: float) -> voi
 			_hair(x, y + h - 0.3, long, 0.35)
 			_fit(Vector2(a, ty), q.label, c, w - 4.0, 0.0)
 func _draw_gauge(r: Rect2, share: float, on: bool) -> void:
-	match Look.id:
+	match Look.kind:
 		"meridian":
 			var y := r.end.y - 1.6
 			_box(r.position.x + 3, y, r.size.x - 6, 0.4, Color(INK, 0.3)); _box(r.position.x + 3, y, (r.size.x - 6) * share, 0.5, Color(INK, 1.0 if on else 0.6)); _box(r.position.x + 2.6 + (r.size.x - 6) * share, y - 1.6, 0.8, 3.4, GOLD)
@@ -1393,25 +1395,25 @@ func _draw_gauge(r: Rect2, share: float, on: bool) -> void:
 func _draw_logo() -> void:
 	if _page != "main": return
 	var s := tr("PAUSED") if Game.running else "FELONY ATLAS"
-	if Look.id == "sheet": s = Look.say(s)
-	var px := minf(_logo_scale() * (0.85 if Game.running else 1.0) * (Look.k(true) if Look.id != "street" else 1.0), (_w - 2.0 * _margin()) / Look.wide(Look.head(), s, 1.0))
-	if Look.id in ["sheet", "telemetry"] and not _upright(): px = minf(px, (_view.size.x - 4.0) / Look.wide(Look.head(), s, 1.0))
+	if Look.kind == "sheet": s = Look.say(s)
+	var px := minf(_logo_scale() * (0.85 if Game.running else 1.0) * (Look.k(true) if Look.kind != "street" else 1.0), (_w - 2.0 * _margin()) / Look.wide(Look.head(), s, 1.0))
+	if Look.kind in ["sheet", "telemetry"] and not _upright(): px = minf(px, (_view.size.x - 4.0) / Look.wide(Look.head(), s, 1.0))
 	var at := Vector2(_margin(), 14.0 + _logo_scale() * 0.72) * _u
-	if Look.id != "street": _logo.draw_string(Look.head(), at, s, HORIZONTAL_ALIGNMENT_LEFT, -1, roundi(px * _u), INK if Look.id == "sheet" else Look.ON); return
+	if Look.kind != "street": _logo.draw_string(Look.head(), at, s, HORIZONTAL_ALIGNMENT_LEFT, -1, roundi(px * _u), INK if Look.kind == "sheet" else Look.ON); return
 	_logo.draw_string(Look.head(), at, s, HORIZONTAL_ALIGNMENT_LEFT, -1, roundi(px * _u), Color.WHITE)
 	var m: ShaderMaterial = _logo.material
 	m.set_shader_parameter("flicker", 1.0 if Settings.get_value("flashes") else 0.0); m.set_shader_parameter("h", px * _u); m.set_shader_parameter("t", _t)
 func _draw_panel() -> void:
 	var top := _view.position.y - 30.0
-	if Look.id == "meridian" and _back.visible: _box(0, 0, _w + 1, _h + 1, Color(Look.SOOT, 0.35)); Look.net(_sheet, Rect2(0, 0, _w, _h), 40.0, 0.35); Look.corners(_sheet, Rect2(8, 8, _w - 16, _h - 16), 10.0, Color(INK, 0.5), 0.5)
-	if Look.id != "meridian" or not _back.visible: _panel(Rect2(_view.position.x - 11, top, _view.size.x + 22, _view.end.y + 6.0 - top))
-	_tx(Vector2(_view.position.x + 4, top + 9), _title(), INK if Look.id != "telemetry" and Look.id != "sector" else GOLD, 2.5, 0.0, Look.head())
-	_box(_view.position.x + 4, _view.position.y - 3.0, _view.size.x - 8, 0.6, Color(FIRE, 0.8) if Look.id != "sheet" else INK)
+	if Look.kind == "meridian" and _back.visible: _box(0, 0, _w + 1, _h + 1, Color(Look.SOOT, 0.35)); Look.net(_sheet, Rect2(0, 0, _w, _h), 40.0, 0.35); Look.corners(_sheet, Rect2(8, 8, _w - 16, _h - 16), 10.0, Color(INK, 0.5), 0.5)
+	if Look.kind != "meridian" or not _back.visible: _panel(Rect2(_view.position.x - 11, top, _view.size.x + 22, _view.end.y + 6.0 - top))
+	_tx(Vector2(_view.position.x + 4, top + 9), _title(), INK if Look.kind != "telemetry" and Look.kind != "sector" else GOLD, 2.5, 0.0, Look.head())
+	_box(_view.position.x + 4, _view.position.y - 3.0, _view.size.x - 8, 0.6, Color(FIRE, 0.8) if Look.kind != "sheet" else INK)
 	if _page != "first": _tx(Vector2(_view.end.x - 4, top + 11), tr("BACK"), GOLD if fmod(_t, 1.6) < 1.2 else DIM, 1.0, 1.0)
 func _draw_row(q: Dictionary, y: float, on: bool) -> void:
 	var a := _view.position.x
 	var b := _view.end.x
-	var c: Color = OFF if q.get("off", false) else ((Color("fff6e4") if Look.id == "street" else Look.over(INK, true) if Look.id == "sheet" else Look.ON) if on else q.get("color", INK))
+	var c: Color = OFF if q.get("off", false) else ((Color("fff6e4") if Look.kind == "street" else Look.over(INK, true) if Look.kind == "sheet" else Look.ON) if on else q.get("color", INK))
 	var ty := y + floorf((_tall(q) - 8.0) / 2.0)
 	match q.k:
 		"item":
@@ -1421,7 +1423,7 @@ func _draw_row(q: Dictionary, y: float, on: bool) -> void:
 				var w := _title_len(q.label, k)
 				if front and w > _view.size.x: k *= _view.size.x / w; w = _view.size.x
 				var x := a if front else b - w - 8.0 if _page == "load" else _w / 2 - w / 2
-				if Look.id != "street":
+				if Look.kind != "street":
 					if front: _draw_choice(q, y, on, c, ty)
 					else: _box(x - 8.0, y, w + 16.0, _tall(q) - 1.0, Look.PICK if on else Look.CARD); if on: _mark(x - 8.0, y, w + 16.0, _tall(q) - 1.0)
 					if not front: _tx(Vector2(x, ty), q.label, c, k, 0.0, Look.head())
@@ -1439,18 +1441,18 @@ func _draw_row(q: Dictionary, y: float, on: bool) -> void:
 					_tx(Vector2(shot.end.x + 10, y + tall / 2.0 - 11.0), _cut(q.label, b - shot.end.x - 20), c, 1.15)
 					_tx(Vector2(shot.end.x + 10, y + tall / 2.0 + 3.0), _cut((tr("%s, DAY %d, %s") % [q.world.place, q.world.day, Game.money_text(q.world.money)]), (b - shot.end.x - 20) / 0.8), c if on else DIM, 0.8)
 					return
-				if Look.id in ["meridian", "sheet", "sector"] and not on: _hair(a, y + _tall(q) - 0.4, b - a)
+				if Look.kind in ["meridian", "sheet", "sector"] and not on: _hair(a, y + _tall(q) - 0.4, b - a)
 				_tx(Vector2(a + 10, ty), _cut(q.label, b - a - 40), c)
 				if q.get("mark", false): _tx(Vector2(b - 4, ty), "✓", GOLD, 1.0, 1.0)
 		"value":
 			if on: _mark(a, y, b - a, _tall(q))
-			var ink := (GOLD if Look.id != "sheet" else Look.ON) if on else Color("cdbb94") if Look.id == "street" else DIM
+			var ink := (GOLD if Look.kind != "sheet" else Look.ON) if on else Color("cdbb94") if Look.kind == "street" else DIM
 			if not q.has("step"): _tx(Vector2(a + 10, ty), q.label, c); _tx(Vector2(b - 4, ty), q.value, ink, 1.0, 1.0); return
 			var mid := _knob(0, y, _tall(q))
 			var left := _knob(-1, y, _tall(q))
 			_fit(Vector2(a + 10, ty), q.label, c, left.position.x - a - 16.0, 0.0)
-			if Look.id == "street" or Look.id in ["sector", "telemetry"] and q.has("gauge"): _box(mid.position.x, mid.position.y, mid.size.x, mid.size.y, Color(0, 0, 0, 0.34))
-			if q.has("gauge") and Look.id != "street": _draw_gauge(mid, q.gauge, on); if on and Look.id != "sheet": ink = Look.ON
+			if Look.kind == "street" or Look.kind in ["sector", "telemetry"] and q.has("gauge"): _box(mid.position.x, mid.position.y, mid.size.x, mid.size.y, Color(0, 0, 0, 0.34))
+			if q.has("gauge") and Look.kind != "street": _draw_gauge(mid, q.gauge, on); if on and Look.kind != "sheet": ink = Look.ON
 			elif q.has("gauge"):
 				_box(mid.position.x, mid.position.y, mid.size.x * q.gauge, mid.size.y, Color(FIRE, 0.85 if on else 0.5))
 				# A mark above and below, clear of the letters.
@@ -1461,17 +1463,17 @@ func _draw_row(q: Dictionary, y: float, on: bool) -> void:
 				var r := _knob(part, y, _tall(q))
 				var end: bool = q.has("gauge") and (q.gauge <= 0.0 if part < 0 else q.gauge >= 1.0)
 				var lit: bool = on and not end and (_hold == part or not Game.touch and _press == Vector2.INF and r.has_point(_over_at))
-				_box(r.position.x, r.position.y, r.size.x, r.size.y, GOLD if lit else Color(INK if Look.id != "sheet" or not on else Look.ON, (0.2 if on else 0.1) if Look.id != "meridian" else 0.06))
+				_box(r.position.x, r.position.y, r.size.x, r.size.y, GOLD if lit else Color(INK if Look.kind != "sheet" or not on else Look.ON, (0.2 if on else 0.1) if Look.kind != "meridian" else 0.06))
 				var m := r.get_center()
 				var s := minf(r.size.y * 0.27, 5.0)
 				_sheet.draw_colored_polygon(PackedVector2Array([m + Vector2(s * 0.8 * part, 0), m + Vector2(-s * 0.7 * part, -s), m + Vector2(-s * 0.7 * part, s)]), Color("1a1410") if lit else (OFF if end else ink))
-			if Look.id in ["meridian", "sheet", "sector"] and not on: _hair(a, y + _tall(q) - 0.4, b - a)
+			if Look.kind in ["meridian", "sheet", "sector"] and not on: _hair(a, y + _tall(q) - 0.4, b - a)
 		"field":
 			_tx(Vector2(a + 10, y + _tall(q) - 26.0), q.label, c)
 			_field_box(Rect2(a + 8, y + _tall(q) - 16.0, b - a - (116.0 if q.get("narrow", false) else 12.0), 14))
 			if on: _box(a, y + 2, 2.0, _tall(q) - 4.0, GOLD)
 		"head":
-			_tx(Vector2(a + 4, y + 9), q.label, FIRE.lightened(0.15) if Look.id in ["street", "meridian"] else GOLD if Look.id != "sheet" else INK, 1.35, 0.0, Look.head())
+			_tx(Vector2(a + 4, y + 9), q.label, FIRE.lightened(0.15) if Look.kind in ["street", "meridian"] else GOLD if Look.kind != "sheet" else INK, 1.35, 0.0, Look.head())
 			_box(a + 4, y + 20, b - a - 8, 0.5, Color(FIRE, 0.45))
 		"fact":
 			var left: bool = _page == "keys"
@@ -1506,7 +1508,7 @@ func _draw_cards(q: Dictionary, on: bool) -> void:
 		var hot: bool = on and not Game.touch and r.has_point(_over_at)
 		var words: Array = texts[n]
 		var p := Rect2(r.position, Vector2(r.size.x * 0.5, r.size.y) if side else Vector2(r.size.x, r.size.y - 21.0 - 10.0 * most)).grow(-2.0)
-		_sheet.draw_rect(r, Color(0, 0, 0, 0.5) if Look.id == "street" else Look.CARD); if mine: _sheet.draw_rect(r, Color(FIRE, 0.3 if Look.id != "sheet" else 0.12))
+		_sheet.draw_rect(r, Color(0, 0, 0, 0.5) if Look.kind == "street" else Look.CARD); if mine: _sheet.draw_rect(r, Color(FIRE, 0.3 if Look.kind != "sheet" else 0.12))
 		if not _shown.has(o[3]): _shown[o[3]] = load("res://assets/guide/%s.webp" % o[3])
 		var tex: Texture2D = _shown[o[3]]
 		var size := Vector2(tex.get_size())
@@ -1558,7 +1560,7 @@ func _draw_steps(p: Rect2, mouse: bool) -> void:
 		_arrow(bow, Grit.AMBER); cap.call(m + look.rotated(q[1] * deg_to_rad(104.0)) * 32.0 * k, q[0])
 ## The chosen row: a wash of rust that thins out to the right.
 func _mark(x: float, y: float, w: float, h: float) -> void:
-	if Look.id != "street":
+	if Look.kind != "street":
 		_sheet.draw_set_transform(Vector2.ZERO); Look.mark(_sheet.get_canvas_item(), Rect2(Vector2(x, y) * _u, Vector2(w, h) * _u), _u * 0.6)
 		_sheet.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE * _u)
 		return
