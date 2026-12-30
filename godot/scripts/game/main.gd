@@ -616,7 +616,7 @@ func _notification(what: int) -> void:
 func _escape() -> void:
 	if Benchmark.on: film.stop()
 	elif Cinema.on: film.skip()
-	elif pages.visible: pages.stop()
+	elif pages.visible and not menu.visible: pages.stop()
 	elif menu.visible: menu.back()
 	elif app.visible: app.back()
 	elif city.visible: city.close()

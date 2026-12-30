@@ -5,70 +5,73 @@
 const INK = '#08070a';
 const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
 export const mix = (a, b, k) => '#' + rgb(a).map((v, i) => Math.round(v + (rgb(b)[i] - v) * k).toString(16).padStart(2, '0')).join('');
+let sharp = 1;                        // how much is left of every rounding: people are cut from straight lines
 /** A closed shape of straight planes whose corners are a little rounded; [x, y, r] has a radius of its own. */
 export function shape(pts, r = 10) {
   const n = pts.length;
   let d = '';
   for (let i = 0; i < n; i++) {
     const p = pts[i], a = pts[(i + n - 1) % n], b = pts[(i + 1) % n], q = p[2] ?? r;
-    const to = (o) => { const l = Math.hypot(o[0] - p[0], o[1] - p[1]) || 1, k = Math.min(q, l / 2) / l; return `${(p[0] + (o[0] - p[0]) * k).toFixed(1)} ${(p[1] + (o[1] - p[1]) * k).toFixed(1)}`; };
+    const to = (o) => { const l = Math.hypot(o[0] - p[0], o[1] - p[1]) || 1, k = Math.min(q * sharp, l / 2) / l; return `${(p[0] + (o[0] - p[0]) * k).toFixed(1)} ${(p[1] + (o[1] - p[1]) * k).toFixed(1)}`; };
     d += `${i ? 'L' : 'M'}${to(a)} Q${p[0]} ${p[1]} ${to(b)} `;
   }
   return d + 'Z';
 }
 export const fill = (pts, c, r = 10, more = '') => `<path d="${typeof pts === 'string' ? pts : shape(pts, r)}" fill="${c}" ${more}/>`;
-export const line = (d, w, c = INK, more = '') => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" ${more}/>`;
+export const line = (d, w, c = INK, more = '') => `<path d="${sharp < 1 ? d.replace(/Q/g, 'L') : d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" ${more}/>`;
 /** The one tone of shadow a colour has, and the one below it. */
 export const shade = (c) => mix(mix(c, '#2b2350', 0.42), INK, 0.2);
 const deepOf = (c) => mix(shade(c), INK, 0.42);
 const flesh = (s) => mix(mix(s, '#6a2c40', 0.38), INK, 0.06);
 /** A shape with its ink line. */
-export const inked = (pts, c, r = 10, w = 6, more = '') => fill(pts, c, r, `stroke="${INK}" stroke-width="${w}" stroke-linejoin="round" ${more}`);
+export const inked = (pts, c, r = 10, w = 6, more = '') => fill(pts, c, r, `stroke="${INK}" stroke-width="${w}" stroke-linejoin="${sharp < 1 ? 'miter' : 'round'}" stroke-miterlimit="6" ${more}`);
 const mirror = (pts, c = 500) => pts.map((p) => [2 * c - p[0], p[1], ...p.slice(2)]).reverse();
 const whole = (half) => [...half, ...mirror(half)];
 
 /** Who they are. head: half width at the temples, at the jaw, of the chin; y of the chin. broad: half the shoulders. */
 export const PEOPLE = {
-  self: { skin: '#d9a183', hair: '#33211a', cut: 'swept', eyes: '#4a3524', head: [116, 98, 42, 516], broad: 318, top: 'jacket', cloth: '#d9621c', under: '#23262d', trim: '#e9dcc0', brow: 10 },
+  self: { skin: '#d9a183', hair: '#33211a', cut: 'swept', eyes: '#4a3524', head: [116, 110, 50, 524], broad: 378, top: 'jacket', cloth: '#d9621c', under: '#23262d', trim: '#e9dcc0', brow: 10 },
   dispatch: { skin: '#dfb08e', hair: '#a9a59d', cut: 'bun', eyes: '#6d7378', head: [116, 102, 50, 506], broad: 288, soft: 1, top: 'knit', cloth: '#8c3f2d', age: 2, glasses: '#1b1c20', phones: '#2a2b30', brow: 6, lips: '#8e3a35' },
-  garage: { skin: '#cf9270', hair: '#c9c5bb', cut: 'rim', eyes: '#4f6f8c', head: [124, 114, 60, 520], broad: 384, top: 'open', cloth: '#2f5891', under: '#d9d2c2', age: 2, cap: 'flat', capc: '#4a525c', beard: 'moustache', brow: 13, cigarette: 1 },
-  runner: { skin: '#7a5138', hair: '#140f0d', cut: 'curls', eyes: '#2a1a12', head: [112, 92, 42, 512], broad: 322, top: 'jacket', cloth: '#2f8a3c', under: '#17191c', trim: '#dfe6d2', brow: 11 },
+  garage: { skin: '#cf9270', hair: '#c9c5bb', cut: 'rim', eyes: '#4f6f8c', head: [126, 130, 74, 528], broad: 440, top: 'open', cloth: '#2f5891', under: '#d9d2c2', age: 2, cap: 'flat', capc: '#4a525c', beard: 'moustache', brow: 13, cigarette: 1 },
+  runner: { skin: '#7a5138', hair: '#140f0d', cut: 'curls', eyes: '#2a1a12', head: [112, 104, 46, 522], broad: 356, top: 'jacket', cloth: '#2f8a3c', under: '#17191c', trim: '#dfe6d2', brow: 11 },
   mira: { skin: '#ecc8b0', hair: '#3a2743', cut: 'bob', eyes: '#5a7d5c', head: [110, 88, 32, 502], broad: 262, soft: 1, top: 'roll', cloth: '#57467a', brow: 6, lips: '#9a4550' },
   ilse: { skin: '#e3b698', hair: '#b99a5c', cut: 'wave', eyes: '#5b7d99', head: [110, 90, 34, 506], broad: 292, soft: 1, top: 'trench', cloth: '#3d3b52', under: '#d8d6d0', age: 1, brow: 6, lips: '#a3262a', cigarette: 1 },
-  viktor: { skin: '#e0b795', hair: '#d9d6cd', cut: 'slick', eyes: '#7c848a', head: [112, 92, 38, 524], broad: 338, top: 'suit', cloth: '#b59f72', under: '#efece2', tie: '#5a1b1b', age: 2, glasses: '#8a8d92', brow: 8 },
+  viktor: { skin: '#e0b795', hair: '#d9d6cd', cut: 'slick', eyes: '#7c848a', head: [112, 104, 46, 532], broad: 372, top: 'suit', cloth: '#b59f72', under: '#efece2', tie: '#5a1b1b', age: 2, glasses: '#8a8d92', brow: 8 },
   ama: { skin: '#85593f', hair: '#17100d', cut: 'afro', eyes: '#2a1a12', head: [108, 88, 32, 500], broad: 262, soft: 1, top: 'open', cloth: '#d0662c', under: '#23262b', cap: 'wrap', capc: '#e0a92e', brow: 7, lips: '#8c4038' },
   yasmin: { skin: '#c98f68', hair: '#241519', cut: 'bangs', eyes: '#4a3020', head: [112, 92, 34, 502], broad: 270, soft: 1, top: 'hood', cloth: '#9c2f5c', phones: '#d8d9da', brow: 7, lips: '#a33a44' },
-  bo: { skin: '#dba380', hair: '#a5622b', cut: 'crop', eyes: '#4f7391', head: [126, 118, 62, 524], broad: 396, top: 'jacket', cloth: '#b7a136', under: '#6b6f73', trim: '#e9e4c4', cap: 'hard', capc: '#e2c02c', beard: 'full', brow: 13 },
+  bo: { skin: '#dba380', hair: '#a5622b', cut: 'crop', eyes: '#4f7391', head: [128, 136, 80, 530], broad: 456, top: 'jacket', cloth: '#b7a136', under: '#6b6f73', trim: '#e9e4c4', cap: 'hard', capc: '#e2c02c', beard: 'full', brow: 13 },
   harms: { skin: '#dcae90', hair: '#9aa0a5', cut: 'bob', eyes: '#56758c', head: [108, 90, 35, 508], broad: 282, soft: 1, top: 'suit', cloth: '#2f5f6e', under: '#f0eee8', age: 1, glasses: '#15171a', brow: 7, lips: '#8a4643' },
-  pfeil: { skin: '#e2b295', hair: '#4d4038', cut: 'rim', eyes: '#63785d', head: [124, 122, 64, 510], broad: 336, top: 'suit', cloth: '#5b6068', under: '#efece2', tie: '#6a5a2a', bow: 1, age: 1, glasses: '#b08a3a', brow: 8 },
-  krall: { skin: '#cdb39c', hair: '#2b2622', cut: 'crop', eyes: '#878c8e', head: [106, 84, 36, 530], broad: 352, top: 'trench', cloth: '#35332f', under: '#d9d5cb', tie: '#17161a', age: 1, gaunt: 1, cap: 'fedora', capc: '#24211e', brow: 8 },
+  pfeil: { skin: '#e2b295', hair: '#4d4038', cut: 'rim', eyes: '#63785d', head: [124, 128, 70, 516], broad: 350, top: 'suit', cloth: '#5b6068', under: '#efece2', tie: '#6a5a2a', bow: 1, age: 1, glasses: '#b08a3a', brow: 8 },
+  krall: { skin: '#cdb39c', hair: '#2b2622', cut: 'crop', eyes: '#878c8e', head: [108, 100, 44, 540], broad: 412, top: 'trench', cloth: '#35332f', under: '#d9d5cb', tie: '#17161a', age: 1, gaunt: 1, cap: 'fedora', capc: '#24211e', brow: 8 },
   thal: { skin: '#ecc6aa', hair: '#e8e5dc', cut: 'sleek', eyes: '#6b93b0', head: [108, 88, 33, 508], broad: 302, soft: 1, top: 'suit', cloth: '#dfe3e6', under: '#b9c4cc', age: 1, brow: 6, lips: '#a8232a', pearls: 1 },
-  emil: { skin: '#d6a583', hair: '#dedad0', cut: 'rim', eyes: '#5f7d66', head: [116, 100, 46, 520], broad: 330, top: 'jacket', cloth: '#46604f', under: '#4f4538', trim: '#c9cfa8', cap: 'hard', capc: '#d5761d', beard: 'long', age: 3, brow: 13 },
+  emil: { skin: '#d6a583', hair: '#dedad0', cut: 'rim', eyes: '#5f7d66', head: [118, 114, 56, 524], broad: 384, top: 'jacket', cloth: '#46604f', under: '#4f4538', trim: '#c9cfa8', cap: 'hard', capc: '#d5761d', beard: 'long', age: 3, brow: 13 },
   edda: { skin: '#e3b79c', hair: '#e4e1da', cut: 'curls', eyes: '#6a8aa0', head: [112, 98, 44, 498], broad: 252, soft: 1, top: 'cardigan', cloth: '#8e6a7c', under: '#e7dfd0', age: 3, glasses: '#b08a3a', brow: 5, lips: '#9a5552' },
-  buyer: { skin: '#c79a7c', hair: '#221d1b', cut: 'slick', eyes: '#3c3a38', head: [116, 104, 50, 520], broad: 372, top: 'trench', cloth: '#1f4a47', under: '#cfcabd', tie: '#7a1c1c', cap: 'fedora', capc: '#173533', brow: 10 },
+  buyer: { skin: '#c79a7c', hair: '#221d1b', cut: 'slick', eyes: '#3c3a38', head: [120, 126, 70, 530], broad: 444, top: 'trench', cloth: '#1f4a47', under: '#cfcabd', tie: '#7a1c1c', cap: 'fedora', capc: '#173533', brow: 10 },
 };
-PEOPLE.elf = { ...PEOPLE.garage, skin: '#e0a88a', hair: '#d8d2c6', cloth: '#2f6b40', under: '#c8261e', cap: 'cone', capc: '#2f8f4a', beard: '', age: 2, broad: 250, cigarette: 0, head: [112, 96, 40, 508] };
+PEOPLE.elf = { ...PEOPLE.garage, skin: '#e0a88a', hair: '#d8d2c6', cloth: '#2f6b40', under: '#c8261e', cap: 'cone', capc: '#2f8f4a', beard: '', age: 2, broad: 270, cigarette: 0, head: [112, 104, 44, 514] };
 // Nobody anyone would recognise: those who have no face in the story yet.
 PEOPLE.tipster = { ...PEOPLE.mira, only: 'rim' };
-PEOPLE.fare = { ...PEOPLE.buyer, tie: '', cloth: '#7a6a2c', cap: '', hair: '#4a3524', cut: 'swept', broad: 320, only: '' };
+PEOPLE.fare = { ...PEOPLE.buyer, tie: '', cloth: '#7a6a2c', cap: '', hair: '#4a3524', cut: 'swept', broad: 380, only: '' };
 
 const MOODS = { calm: { in: 0, out: 0, open: 1, mouth: 0 }, hard: { in: 13, out: -7, open: 0.78, mouth: -5 }, worn: { in: -11, out: 7, open: 0.92, mouth: -7 } };
 
 // ---------- clothes ----------
 function body(p, view) {
   const b = p.broad, soft = p.soft, c = view === 'back' ? mix(p.cloth, shade(p.cloth), 0.55) : p.cloth, dark = shade(c), deep = deepOf(c), lit = mix(c, '#ffe2b0', 0.1);
-  const y = soft ? 664 : 640, neck = soft ? 56 : 84, waist = b * (soft ? 0.7 : 0.72);
-  const chest = whole([[500 - neck - 12, 566, 30], [500 - b * 0.62, y - 20, 40], [500 - b, y + 22, 60], [500 - b - 30, 1250, 0], [500 - waist * 0.3, 1260, 0]]);
+  const y = soft ? 664 : 640, neck = soft ? 54 : 100, waist = b * (soft ? 0.7 : 0.72);
+  const chest = soft ? whole([[500 - neck - 12, 566], [500 - b * 0.62, y - 16], [500 - b, y + 26, 60], [500 - b - 22, y + 170], [500 - b - 14, 1250], [500 - waist * 0.3, 1260]])
+    : whole([[500 - neck - 8, 552], [500 - b * 0.56, y - 40], [500 - b * 0.94, y - 6, 40], [500 - b - 14, y + 40, 40], [500 - b - 34, y + 250], [500 - b - 6, 1250], [500 - waist * 0.3, 1260]]);
   let o = `<g transform="translate(0 -62) scale(1 1.045)">` + inked(chest, c, 10, 7) + `<clipPath id="chest"><path d="${shape(chest)}"/></clipPath><g clip-path="url(#chest)">`;
   // One side is turned away from the lamp; the arms lie on the body with a line and a wedge of shadow.
-  o += fill([[500 + b * 0.34, 540], [500 + b * 0.5, y + 60], [500 + b * 0.36, y + 210], [500 + b * 0.46, 1260], [1000, 1260], [1000, 540]], dark, 16);
+  o += fill([[500 + b * 0.40, 540], [500 + b * 0.30, y + 70], [500 + b * 0.44, y + 130], [500 + b * 0.30, y + 330], [500 + b * 0.36, 1260], [1000, 1260], [1000, 540]], dark, 16);
   if (view === 'front') o += front(p, y, neck, dark, deep, lit);
   else {
     o += line(`M500 590 Q488 900 500 1250`, 5) + line(`M${500 - b * 0.5} ${y + 90} Q${500 - b * 0.3} ${y + 170} ${500 - b * 0.34} ${y + 300}`, 5);
     o += inked([[500 - neck - 30, 552], [500 + neck + 30, 552], [500 + neck + 50, 632], [500, 662], [500 - neck - 50, 632]], mix(c, INK, 0.2), 14);
   }
-  for (const q of [-1, 1]) o += fill([[500 + q * b * 0.74, y + 130], [500 + q * b * 0.68, 1260], [500 + q * b * 0.56, 1260], [500 + q * b * 0.62, y + 260]], q < 0 ? dark : deep, 6) + line(`M${500 + q * b * 0.76} ${y + 104} Q${500 + q * b * 0.73} ${y + 260} ${500 + q * b * 0.68} 1260`, 6);
-  o += line(`M${500 - b * 0.96} ${y + 330} Q${500 - b * 0.86} ${y + 350} ${500 - b * 0.78} ${y + 336}`, 4);
+  // The arms: a line from the armpit down, a wedge of shadow under it, creases at the shoulder and the elbow. The chest narrows to the waist.
+  for (const q of [-1, 1]) o += fill([[500 + q * b * 0.7, y + 120], [500 + q * b * 0.66, 1260], [500 + q * b * 0.46, 1260], [500 + q * b * 0.58, y + 300]], q < 0 ? dark : deep, 0) + line(`M${500 + q * b * 0.76} ${y + 84} L${500 + q * b * 0.69} ${y + 150} L${500 + q * b * 0.66} 1260`, 7) + line(`M${500 + q * b * 0.69} ${y + 150} L${500 + q * b * 0.56} ${y + 112}`, 5);
+  o += line(`M${500 - b * 0.98} ${y + 330} L${500 - b * 0.82} ${y + 356} L${500 - b * 0.9} ${y + 318}`, 5) + line(`M${500 + b * 0.7} ${y + 372} L${500 + b * 0.86} ${y + 350}`, 5);
   return o + '</g></g>';
 }
 function front(p, y, neck, dark, deep, lit) {
@@ -96,56 +99,57 @@ function front(p, y, neck, dark, deep, lit) {
 }
 
 // ---------- head from the front ----------
-const T = 14;                         // the face looks a little to the right
+const T = -24;                        // the face looks to the left, towards the lamp; the ear is on the other side
 function headShape(p) {
-  const [w, jaw, chin, end] = p.head;
-  return whole([[500 - w * 0.55, 158, 60], [500 - w, 226, 60], [500 - w - 2, 360, 40], [500 - jaw, 440, p.soft ? 60 : 34], [500 - chin, end - 4, p.soft ? 34 : 20], [500 - 4, end, 6]]);
+  const [w, jaw, chin, end] = p.head, c = 500 + T, s = p.soft;
+  return [[500 - w * 0.5, 156, 60], [500 - w, 222, 40], [500 - w, 304], [500 - w + 13, 338], [500 - w + (s ? 4 : 1), s ? 388 : 396], [500 - jaw * (s ? 0.8 : 0.9), s ? 436 : end - 54], [c - chin * (s ? 0.62 : 0.95), end - 3, s ? 16 : 6], [c + chin * (s ? 0.5 : 1.2), end, s ? 16 : 6], [500 + jaw * (s ? 0.92 : 1.02), s ? 442 : end - 46, 6], [500 + w + 3, 352], [500 + w, 222, 40], [500 + w * 0.5, 156, 60]];
 }
-function eye(x, p, m, lit, skin) {
-  const s = x < 500 + T ? -1 : 1, w = (p.soft ? 32 : 29) * (s > 0 ? 0.9 : 1), o = (p.soft ? 15 : 11) * m.open * (p.age > 1 ? 0.88 : 1), y = 346, id = 'e' + (s < 0 ? 'l' : 'r');
-  // The outer corner sits higher; the upper lid is one stroke that swells.
-  const a = x + s * w, i = x - s * w, up = p.soft ? 7 : 3, top = `M${i} ${y + 5} Q${x - s * w * 0.3} ${y - o * 1.9} ${a} ${y - up}`;
-  return (p.lips ? fill([[i, y - 4], [x - s * 6, y - o * 2.1], [a + s * 8, y - up - 14], [a, y - up]], mix(flesh(skin), p.lips, 0.25), 10, 'opacity=".7"') : '')
-    + `<clipPath id="${id}"><path d="${top} Q${x + s * 4} ${y + o * 1.45} ${i} ${y + 5} Z"/></clipPath><g clip-path="url(#${id})"><rect x="${x - 60}" y="${y - 40}" width="120" height="80" fill="#f3eee4"/>`
-    + `<ellipse cx="${x + 5}" cy="${y - 2}" rx="${p.soft ? 12 : 9.5}" ry="${p.soft ? 14 : 11}" fill="${p.eyes}"/><circle cx="${x + 5}" cy="${y - 2}" r="5.500" fill="${INK}"/><circle cx="${x + 1}" cy="${y - 7}" r="3.200" fill="#fff"/></g>`
-    + `<path d="${top} Q${x - s * w * 0.1} ${y - o * 1.9 - (p.soft ? 11 : 8)} ${i} ${y + 5} Z" fill="${INK}" stroke="${INK}" stroke-width="4" stroke-linejoin="round"/>` + (p.soft ? line(`M${a - s * 2} ${y - up} L${a + s * 12} ${y - up - 9}`, 6) : '')
-    + line(`M${x - s * w * 0.5} ${y + o * 0.86 + 1} Q${x + s * 6} ${y + o + 2} ${a - s * 6} ${y + 2}`, 3);
+/** An eye of straight cuts. far: the one that is turned away. */
+function eye(c, p, m, far) {
+  const q = far ? -1 : 1, X = (a) => c + q * a, soft = p.soft, k = m.open * (p.age > 1 ? 0.9 : 1), id = far ? 'el' : 'er', y = 346;
+  const i = soft ? 22 : 20, a = far ? (soft ? 72 : 70) : (soft ? 94 : 92), mid = i + (a - i) * 0.48, up = (soft ? 24 : 15) * k, low = (soft ? 11 : 8) * k;
+  const pts = [[X(i), y + 5], [X(mid - 8), y - up], [X(mid + 16), y - up + 2], [X(a), y - (soft ? 7 : 5)], [X(mid + 10), y + low]], ix = X(mid) - (far ? 6 : 8);
+  return `<clipPath id="${id}"><path d="${shape(pts, 0)}"/></clipPath>` + (p.lips ? fill([[X(i), y], [X(mid - 8), y - up - 12], [X(a + 4), y - 22], [X(a), y - 7]], mix(flesh(p.skin), p.lips, 0.3), 0, 'opacity=".75"') : '')
+    + `<g clip-path="url(#${id})"><rect x="${c - 140}" y="290" width="280" height="110" fill="#f3eee4"/><ellipse cx="${ix}" cy="${y - (soft ? 5 : 3)}" rx="${soft ? 12 : 9}" ry="${soft ? 16 : 11}" fill="${p.eyes}"/><circle cx="${ix}" cy="${y - (soft ? 5 : 3)}" r="5" fill="${INK}"/><rect x="${ix - 6}" y="${y - 13}" width="5" height="6" fill="#fff"/></g>`
+    + fill([[X(i - 3), y + 8], [X(mid - 9), y - up - (soft ? 8 : 6)], [X(mid + 18), y - up - (soft ? 7 : 5)], [X(a + (soft ? 16 : 6)), y - (soft ? 17 : 8)], [X(a), y - (soft ? 5 : 3)], [X(mid + 15), y - up + 3], [X(mid - 7), y - up + 2]], INK, 0) + line(`M${X(mid - 10)} ${y + low + 1} L${X(mid + 12)} ${y + low + 1} L${X(a - 8)} ${y + 2}`, 3);
 }
 function face(p, mood) {
-  const m = MOODS[mood], [w, jaw, chin, end] = p.head, s = p.skin, dim = flesh(s), h = shape(headShape(p)), c = 500 + T, hard = mood === 'hard' ? 1 : 0;
-  let o = inked([[500 - w - 17, 326], [500 - w + 10, 314], [500 - w + 12, 412], [500 - w - 8, 398]], s, 12, 5) + inked([[500 + w + 13, 326], [500 + w - 10, 314], [500 + w - 12, 412], [500 + w + 5, 398]], dim, 12, 5) + line(`M${500 - w - 6} 340 Q${500 - w + 4} 350 ${500 - w - 2} 380`, 3);
-  o += inked(h, s, 10, 6) + `<clipPath id="head"><path d="${h}"/></clipPath><g clip-path="url(#head)">`;
-  // The shadow runs down the far side of the face; with somebody hard it takes more of it.
-  const d = -26 * hard, q = c + (w - 102);
-  o += fill([[q + 40 + d, 130], [q + 66 + d, 250], [q + 58 + d, 306], [q + 82 + d * 0.4, 352], [q + 60 + d, 420, 24], [c + chin * 0.9 + d * 0.5, 470, 24], [c + 24, end - 14], [c + 4, end + 40], [720, 600], [720, 130]], dim, p.soft ? 18 : 8);
-  if (p.gaunt) o += fill([[500 - w, 384], [500 - w * 0.5, 404], [500 - jaw * 0.62, 452], [500 - jaw - 10, 456]], dim, 10);
-  o += '</g>';
-  // Nose: a line on the far side, a wedge below.
-  o += fill([[c + 9, 392], [c + 27, 412], [c + 20, 426], [c - 14, 426], [c + 6, 418]], dim, 3) + line(`M${c + 13} ${p.soft ? 384 : 352} L${c + 28} 410 Q${c + 27} 421 ${c + 12} 424`, p.soft ? 4 : 5) + line(`M${c - 20} 416 Q${c - 22} 425 ${c - 8} 425`, 4);
-  o += eye(c - 56, p, m, true, s) + eye(c + 54, p, m, false, s);
-  const bw = p.brow * 1.15, by = 308, brow = mix(p.hair, INK, p.age > 1 ? 0.12 : 0.5);
-  for (const k of [-1, 1]) {
-    const i = c + k * 20, a = c + k * (k < 0 ? 100 : 94);
-    o += fill([[i, by + m.in + 3], [(i + a) / 2 + k * 8, by - 13 + m.in * 0.3 + m.out * 0.4], [a, by + 2 + m.out], [(i + a) / 2 + k * 4, by - 13 + bw + m.in * 0.3 + m.out * 0.4], [i + k * 2, by + m.in + bw + 2]], brow, 3, p.age > 1 ? `stroke="${INK}" stroke-width="3"` : '');
+  const m = MOODS[mood], [w, jaw, chin, end] = p.head, s = p.skin, dim = flesh(s), h = shape(headShape(p)), c = 500 + T, hard = mood === 'hard' ? 1 : 0, soft = p.soft;
+  let o = inked([[500 + w - 12, 306], [500 + w + 18, 300], [500 + w + 25, 326], [500 + w + 12, 392], [500 + w - 10, 404]], dim, 4, 6) + line(`M${500 + w + 14} 316 L${500 + w + 4} 346 L${500 + w + 9} 372`, 4);
+  o += inked(h, s, 4, 7) + `<clipPath id="head"><path d="${h}"/></clipPath><g clip-path="url(#head)">`;
+  // The side of the head is a plane of its own, and it lies in the shadow; with somebody hard it takes more.
+  const d = -20 * hard;
+  o += fill([[c + 84 + d, 120], [c + 66 + d, 250], [c + 104 + d, 296], [c + 86 + d, 336], [c + 98 + d, 372], [c + (soft ? 84 : 76) + d, 430], [c + chin * 0.9 + d, end - (soft ? 26 : 40)], [c + chin * 0.5, end + 8], [760, 620], [760, 120]], dim, 0);
+  if (p.gaunt || hard) o += fill([[c + 92, 398], [c + 58, 408], [c + 40, 462], [c + 66, 452]], dim, 0) + fill([[500 - w, 392], [500 - w + 26, 404], [500 - jaw * 0.62, 462], [500 - jaw, 460]], dim, 0, p.gaunt ? '' : 'opacity="0"');
+  o += '</g>' + (soft ? '' : line(`M${500 + jaw - 24} ${end - 104} L${500 + jaw - 44} ${end - 64}`, 5) + line(`M${c - 9} ${end - 14} L${c - 6} ${end - 3}`, 4));
+  // Nose: one straight line from the brow, a hard turn, a wedge below it.
+  o += soft ? line(`M${c - 13} 380 L${c - 24} 408 L${c - 5} 415`, 5) + fill([[c - 20, 409], [c - 5, 415], [c + 8, 408], [c - 4, 424]], dim, 0)
+    : fill([[c - 32, 410], [c - 2, 420], [c + 15, 402], [c + 9, 428], [c - 8, 431]], dim, 0) + line(`M${c - 9} 328 L${c - 35} 409 L${c - 3} 421`, 6) + line(`M${c + 13} 404 L${c + 17} 418`, 4);
+  o += eye(c, p, m, true) + eye(c, p, m, false);
+  // Brows: wedges.
+  const bw = p.brow * (soft ? 1.1 : 1.5), by = soft ? 304 : 312, brow = p.age > 1 ? mix(p.hair, INK, 0.1) : mix(p.hair, INK, soft ? 0.55 : 0.72);
+  for (const q of [-1, 1]) {
+    const X = (a) => c + q * a, a = q < 0 ? 84 : 108, k = q < 0 ? 0.84 : 1;
+    o += fill([[X(q < 0 ? 12 : 13), by + m.in + 6], [X(52 * k), by - 17 + m.in * 0.3 + m.out * 0.4], [X(a), by - (soft ? 6 : 2) + m.out], [X(56 * k), by - 17 + bw * 0.95 + m.in * 0.3 + m.out * 0.4], [X(q < 0 ? 14 : 16), by + m.in + 8 + bw]], brow, 0, p.age > 1 ? `stroke="${INK}" stroke-width="3"` : '');
   }
-  if (hard) o += line(`M${c - 6} 296 L${c - 2} 318`, 4) + line(`M${c + 9} 298 L${c + 7} 316`, 4);
-  if (mood === 'worn') o += line(`M${c - 40} 276 Q${c - 4} 266 ${c + 26} 278`, 4, dim);
-  const my = 462 + (end - 510) * 0.35, mw = p.soft ? 32 : 40, mo = m.mouth;
-  if (p.lips) o += fill([[c - mw, my - mo * 0.7], [c - 10, my - 12], [c, my - 8], [c + 10, my - 12], [c + mw * 0.9, my - mo * 0.7], [c + 13, my + 15], [c - 13, my + 15]], p.lips, 5) + fill([[c - mw + 6, my - mo * 0.7 - 1], [c - 10, my - 12], [c, my - 8], [c + 10, my - 12], [c + mw * 0.84, my - mo * 0.7 - 1], [c, my + 3]], mix(p.lips, INK, 0.35), 4) + line(`M${c - mw} ${my - mo * 0.7} Q${c} ${my + 4} ${c + mw * 0.9} ${my - mo * 0.7}`, 4);
-  else o += line(`M${c - mw} ${my - mo * 0.9} Q${c - 6} ${my + 2} ${c + mw * 0.9} ${my - mo * 0.9 - 2}`, 6) + line(`M${c - 14} ${my + 20} Q${c} ${my + 24} ${c + 14} ${my + 19}`, 4);
-  if (p.age) o += line(`M${c - 36} 426 Q${c - 54} 440 ${c - 52} ${my + 2}`, 3 + p.age * 0.4, mix(dim, INK, 0.35)) + line(`M${c - 80} 370 Q${c - 56} 380 ${c - 36} 374`, 3, mix(dim, INK, 0.25));
-  if (p.age > 1) o += line(`M${c - 66} 266 Q${c - 16} 257 ${c + 30} 265`, 3, mix(dim, INK, 0.2)) + line(`M${c - 56} 246 Q${c - 16} 239 ${c + 24} 245`, 3, mix(dim, INK, 0.1));
+  if (hard) o += line(`M${c - 2} 288 L${c + 3} 312`, 5);
+  if (mood === 'worn') o += line(`M${c - 30} 272 L${c + 4} 264 L${c + 38} 274`, 4, dim);
+  const my = 464 + (end - 510) * 0.4, mo = m.mouth;
+  if (p.lips) o += fill([[c - 32, my - mo * 0.7], [c - 14, my - 13], [c - 6, my - 8], [c + 4, my - 13], [c + 32, my - mo * 0.7], [c + 8, my + 15], [c - 14, my + 15]], p.lips, 0) + fill([[c - 28, my - mo * 0.7 - 1], [c - 14, my - 13], [c - 6, my - 8], [c + 4, my - 13], [c + 28, my - mo * 0.7 - 1], [c - 4, my + 3]], mix(p.lips, INK, 0.35), 0) + line(`M${c - 33} ${my - mo * 0.7} L${c - 5} ${my + 2} L${c + 34} ${my - mo * 0.7}`, 4);
+  else o += line(`M${c - 38} ${my - mo * 0.8} L${c - 14} ${my + 1} L${c + 44} ${my - mo - 3}`, 7) + line(`M${c - 18} ${my + 21} L${c + 10} ${my + 20}`, 5);
+  if (p.age) o += line(`M${c + 30} 418 L${c + 52} 442 L${c + 50} ${my}`, 4, mix(dim, INK, 0.4)) + line(`M${c + 40} 372 L${c + 62} 380 L${c + 88} 368`, 3, mix(dim, INK, 0.3));
+  if (p.age > 1) o += line(`M${c - 38} 262 L${c + 4} 255 L${c + 58} 263`, 4, mix(dim, INK, 0.2)) + line(`M${c - 30} 242 L${c + 4} 236 L${c + 46} 242`, 3, mix(dim, INK, 0.1));
   o += beard(p, c, my, end, w, jaw, chin);
   if (p.glasses) {
-    const g = (x, k, lit) => `<rect x="${x - 45 * k}" y="316" width="${90 * k}" height="62" rx="${p.age > 1 ? 27 : 14}" fill="#cfe0e4" fill-opacity=".14" stroke="${INK}" stroke-width="11"/><rect x="${x - 45 * k}" y="316" width="${90 * k}" height="62" rx="${p.age > 1 ? 27 : 14}" fill="none" stroke="${lit ? p.glasses : shade(p.glasses)}" stroke-width="5"/>` + line(`M${x - 24} 366 L${x + 4} 328`, 6, '#fff6df', 'opacity=".45"');
-    o += g(c - 57, 1, true) + g(c + 54, 0.92, false) + line(`M${c - 12} 342 Q${c} 334 ${c + 12} 342`, 7) + line(`M${c - 104} 338 L${500 - w - 2} 332`, 7);
+    const g = (x, k, lit) => { const e = 47 * k, r = shape([[x - e, 318], [x + e, 314], [x + e * 0.94, 372], [x + e * 0.7, 380], [x - e * 0.72, 380], [x - e * 0.96, 368]], p.age > 1 ? 40 : 6), col = lit ? p.glasses : shade(p.glasses); return `<path d="${r}" fill="#cfe0e4" fill-opacity=".14" stroke="${INK}" stroke-width="12"/><path d="${r}" fill="none" stroke="${col}" stroke-width="5"/>` + fill([[x - 6, 320], [x + 8, 319], [x - 14, 376], [x - 28, 376]], '#fff6df', 0, 'opacity=".4"'); };
+    o += g(c - 48, 0.84, true) + g(c + 60, 1, true) + line(`M${c - 8} 340 L${c + 2} 334 L${c + 12} 340`, 7) + line(`M${c + 108} 332 L${500 + w + 6} 326`, 8);
   }
   return o;
 }
 function beard(p, c, my, end, w, jaw, chin) {
   const h = p.hair, lit = h, dk = shade(h);
-  const both = (pts, r = 10) => { const id = 'b' + Math.round(pts[0][1]); return inked(pts, lit, r, 5) + `<clipPath id="${id}"><rect x="${c + 40}" y="0" width="400" height="900"/></clipPath>` + fill(pts, dk, r, `clip-path="url(#${id})"`); };
-  if (p.beard === 'moustache') return both([[c - 4, my - 28], [c + 40, my - 14], [c + 56, my + 10], [c + 24, my + 4], [c, my - 4], [c - 24, my + 4], [c - 60, my + 12], [c - 44, my - 14]], 8);
+  const both = (pts, r = 10) => { const id = 'b' + Math.round(pts[0][1]); return inked(pts, lit, r, 5) + `<clipPath id="${id}"><rect x="${c + 62}" y="0" width="400" height="900"/></clipPath>` + fill(pts, dk, r, `clip-path="url(#${id})"`); };
+  if (p.beard === 'moustache') return both([[c - 6, my - 32], [c + 46, my - 20], [c + 76, my + 20], [c + 26, my + 6], [c - 4, my - 6], [c - 22, my + 5], [c - 60, my + 18], [c - 42, my - 20]], 0);
   if (!p.beard) return '';
   const long = p.beard === 'long' ? 150 : 22;
   const around = [[500 - w - 2, 372], [500 - w * 0.78, 420], [c - 46, my - 18], [c, my - 26], [c + 42, my - 18], [500 + w * 0.8, 420], [500 + w + 2, 372], [500 + jaw + 6, 470], [500 + chin + 22, end + long * 0.6], [500 + 6, end + long], [500 - chin - 22, end + long * 0.6], [500 - jaw - 6, 470]];
@@ -153,6 +157,7 @@ function beard(p, c, my, end, w, jaw, chin) {
   for (let i = -3; i < 2; i++) o += line(`M${c + i * 22 - 6} ${my + 34} L${c + i * 18} ${end + long * 0.55}`, 4, shade(h));
   return o;
 }
+const tuft = (x, y, r, c) => fill(Array.from({ length: 6 }, (_, i) => { const a = i * 1.047 + x * 0.013; return [x + Math.cos(a) * r * 1.08, y + Math.sin(a) * r * 1.08]; }), c, 6);
 /** Hair in front of the head: planes, lit from the left. */
 function hair(p) {
   const [w, , , end] = p.head, h = p.hair, lit = mix(h, '#ffd9a0', 0.42), mid = mix(h, INK, 0.06), dk = shade(h);
@@ -160,12 +165,12 @@ function hair(p) {
   const top = (pts, r = 16) => inked(pts, mid, r) + `<clipPath id="ht"><path d="${shape(pts, r)}"/></clipPath><g clip-path="url(#ht)">` + fill([[584, 60], [606, 200], [590, 330], [800, 700], [800, 60]], dk, 10);
   const shine = (d, k = 10) => line(d, k, lit, 'opacity=".85"');
   switch (p.cut) {
-    case 'swept': return top([[L - 8, 300], [L - 18, 210], [L + 24, 138], [470, 100], [566, 104], [R + 12, 160], [R + 12, 292], [R - 10, 296], [R - 18, 232], [560, 206], [470, 226], [L + 30, 214], [L + 12, 250]]) + shine(`M${L + 14} 196 Q430 128 540 130`) + shine(`M${L + 40} 206 Q440 160 520 164`, 6) + '</g>';
-    case 'crop': return top([[L - 5, 300], [L - 8, 206], [L + 34, 142], [500, 124], [R - 34, 142], [R + 8, 206], [R + 5, 300], [R - 12, 238], [560, 204], [440, 204], [L + 12, 238]]) + shine(`M${L + 20} 190 Q440 150 500 148`, 7) + '</g>';
-    case 'curls': { let o = '', n = 0; for (const [x, y, r] of [[402, 196, 40], [440, 148, 44], [500, 128, 46], [562, 146, 44], [602, 196, 40], [612, 252, 28], [388, 252, 30], [470, 184, 34], [536, 182, 34]]) o = `<circle cx="${x}" cy="${y}" r="${r + 5}" fill="${INK}"/>` + o + `<circle cx="${x}" cy="${y}" r="${r}" fill="${x > 570 ? dk : mid}"/>` + (x < 520 ? line(`M${x - r * 0.6} ${y - r * 0.2} Q${x - r * 0.3} ${y - r * 0.8} ${x + r * 0.3} ${y - r * 0.6}`, 6, lit, `opacity="${n++ % 2 ? 0.5 : 0.9}"`) : ''); return o + '<g>' + '</g>'; }
+    case 'swept': return top([[L - 5, 306], [L - 12, 216], [L - 22, 176], [L + 12, 178], [L + 20, 118], [452, 104], [470, 72], [506, 92], [584, 70], [R + 2, 112], [R + 26, 116], [R + 14, 164], [R + 10, 306], [R - 12, 296], [R - 22, 236], [566, 196], [500, 212], [452, 236], [L + 34, 200], [L + 8, 244]], 0) + shine(`M${L + 26} 170 L452 128 L540 112`, 9) + shine(`M458 164 L560 138`, 6) + '</g>';
+    case 'crop': return top([[L - 5, 300], [L - 8, 206], [L + 26, 134], [470, 112], [R - 30, 118], [R + 8, 190], [R + 8, 312], [R - 14, 300], [R - 20, 236], [570, 196], [456, 200], [L + 14, 240]], 0) + shine(`M${L + 24} 178 L470 142 L540 140`, 7) + '</g>';
+    case 'curls': { let o = '', n = 0; for (const [x, y, r] of [[402, 196, 40], [440, 148, 44], [500, 128, 46], [562, 146, 44], [602, 196, 40], [612, 252, 28], [388, 252, 30], [470, 184, 34], [536, 182, 34]]) o = tuft(x, y, r + 6, INK) + o + tuft(x, y, r, x > 570 ? dk : mid) + (x < 520 ? line(`M${x - r * 0.6} ${y - r * 0.2} Q${x - r * 0.3} ${y - r * 0.8} ${x + r * 0.3} ${y - r * 0.6}`, 6, lit, `opacity="${n++ % 2 ? 0.5 : 0.9}"`) : ''); return o + '<g>' + '</g>'; }
     case 'afro': return inked([[330, 340], [318, 220], [372, 116], [500, 76], [628, 116], [682, 220], [670, 340], [614, 380], [612, 260], [560, 214], [440, 214], [388, 260], [386, 380]], mid, 50) + fill([[600, 104], [628, 116], [679, 220], [667, 340], [617, 376], [615, 260], [630, 200]], dk, 30) + shine('M346 230 Q376 140 470 108', 9);
     case 'rim': return inked([[L - 14, 306], [L - 16, 246], [L + 10, 214], [L + 16, 300], [L + 4, 372]], mid, 10) + inked([[R + 14, 306], [R + 16, 246], [R - 10, 214], [R - 14, 300], [R - 2, 372]], dk, 10);
-    case 'slick': return top([[L - 5, 320], [L - 8, 214], [L + 30, 138], [500, 112], [R - 30, 138], [R + 8, 214], [R + 5, 320], [R - 12, 246], [570, 190], [500, 176], [430, 190], [L + 12, 246]]) + shine(`M${L + 18} 214 Q430 140 500 136`) + shine(`M${L + 34} 218 Q450 158 512 156`, 5) + line(`M${L + 60} 206 Q470 160 540 150`, 4, dk) + '</g>';
+    case 'slick': return top([[L - 4, 300], [L - 8, 206], [L + 24, 130], [500, 98], [R - 16, 122], [R + 14, 200], [R + 10, 322], [R - 14, 312], [R - 20, 240], [580, 178], [508, 206], [450, 172], [L + 14, 238]], 0) + shine(`M${L + 22} 176 L470 128 L540 120`) + line(`M470 170 L560 132 L${R - 4} 180`, 4, dk) + line(`M520 176 L590 158 L${R} 220`, 4, dk) + '</g>';
     case 'sleek': return top([[L - 12, 420], [L - 16, 210], [L + 26, 128], [500, 104], [R - 26, 128], [R + 16, 210], [R + 12, 420], [R - 4, 330], [R - 18, 246], [530, 172], [L + 40, 236], [L + 10, 340]]) + shine(`M${L} 260 Q${L + 20} 160 500 128`, 12) + shine(`M${L + 24} 250 Q440 170 520 150`, 5) + line(`M${L + 34} 244 Q${L + 60} 170 510 108`, 4) + line(`M560 112 Q${R - 14} 170 ${R - 4} 330`, 4) + line(`M${L + 2} 400 Q${L - 6} 300 ${L + 16} 236`, 3) + '</g>';
     case 'bun': return `<circle cx="516" cy="92" r="52" fill="${mid}" stroke="${INK}" stroke-width="6"/>` + fill([[516, 40], [568, 92], [516, 144]], dk, 26) + shine('M478 84 Q490 56 520 54', 7) + top([[L - 6, 340], [L - 12, 214], [L + 28, 136], [500, 114], [R - 28, 136], [R + 12, 214], [R + 6, 340], [R - 12, 262], [574, 200], [500, 184], [426, 200], [L + 12, 262]]) + shine(`M${L + 10} 230 Q420 150 500 136`) + shine(`M${L + 34} 226 Q440 170 508 158`, 5) + '</g>';
     case 'bangs': return top([[L - 26, 540], [L - 24, 220], [L + 14, 132], [500, 102], [R - 14, 132], [R + 24, 220], [R + 26, 540], [R - 6, 500], [R - 8, 312], [560, 302], [500, 306], [440, 302], [L + 8, 312], [L + 4, 500]]) + shine(`M${L - 8} 280 Q${L + 10} 160 490 130`, 12) + [430, 470, 512].map((x) => line(`M${x} 200 L${x - 10} 300`, 4, dk)).join('') + '</g>';
@@ -173,6 +178,8 @@ function hair(p) {
     default: return top([[L - 26, 462], [L - 24, 220], [L + 14, 134], [500, 104], [R - 14, 134], [R + 24, 220], [R + 28, 470], [R - 8, 452], [R - 2, 320], [R - 22, 250], [540, 184], [L + 56, 250], [L + 6, 340], [L + 6, 440]]) + shine(`M${L - 8} 300 Q${L + 6} 170 490 132`, 12) + shine(`M${L + 26} 270 Q430 180 530 160`, 5) + '</g>';
   }
 }
+/** Of the headphones, from ear to ear. */
+const band = (w, y) => `M${500 - w} ${y} L${500 - w - 4} 236 L${500 - w * 0.62} 142 L462 104 L538 104 L${500 + w * 0.62} 142 L${500 + w + 4} 236 L${500 + w} ${y}`;
 const long = (p) => ['bob', 'bangs', 'wave', 'sleek'].includes(p.cut);
 function behind(p) {
   const [w] = p.head, dk = shade(p.hair);
@@ -195,19 +202,23 @@ function cap(p) {
   return '';
 }
 function neckOf(p) {
-  const [, , , end] = p.head, n = p.soft ? 50 : 80, s = p.skin;
-  return inked([[500 - n, 440], [500 + n, 440], [500 + n + 8, 560], [500 + n + 50, 620], [500 - n - 50, 620], [500 - n - 8, 560]], s, 10) + fill([[500 - n + 3, end - 60], [500 + n - 3, end - 60], [500 + n + 5, 560], [500 + n + 44, 618], [500 + n * 0.5, 618], [500 + n * 0.3, end + 44], [500 - n + 3, end + 16]], flesh(s), 8);
+  const [, , chin, end] = p.head, n = p.soft ? 46 : 96, s = p.skin, c = 500 + T, dim = flesh(s);
+  // Men: the muscle runs from the ear straight to the shoulder.
+  return inked(p.soft ? [[500 - n + 4, 430], [500 + n + 8, 430], [500 + n + 8, 560], [500 + n + 50, 622], [500 - n - 46, 622], [500 - n, 560]] : [[500 - n + 10, 430], [500 + n + 10, 400], [500 + n + 22, 540], [500 + n + 110, 640], [500 - n - 90, 640], [500 - n - 6, 548]], s, 4)
+    + fill(p.soft ? [[c - chin, end - 30], [500 + n + 5, end - 70], [500 + n + 5, 560], [500 + n + 44, 620], [500 + 10, 620], [500 + 22, end + 40], [c - 6, end + 26]] : [[c - chin * 0.7, end - 30], [500 + n + 7, end - 110], [500 + n + 19, 540], [500 + n + 100, 640], [500 + 30, 640], [500 + 52, end + 24], [500 + 4, end + 58], [c - chin * 0.5, end + 14]], dim, 0)
+    + (p.soft ? '' : line(`M${500 + n - 14} ${end - 20} L${500 + 40} 632`, 5) + line(`M${500 - n + 26} ${end + 16} L${500 - 34} 628`, 4));
 }
 
 // ---------- from the side ----------
 function sideBody(p) {
   const c = p.cloth, dark = shade(c), k = p.broad / 330, X = (l) => l.map(([x, y, r]) => [490 + (x - 490) * k, y, ...(r === undefined ? [] : [r])]), u = p.under ?? c;
-  const all = X([[420, 566, 30], [330, 606, 50], [262, 690, 70], [238, 1260, 0], [716, 1260, 0], [728, 820, 60], [676, 670, 50], [590, 600, 30], [560, 588, 20]]);
+  const all = X(p.soft ? [[420, 566], [330, 610], [262, 690, 40], [244, 900], [262, 1260], [700, 1260], [722, 850], [684, 690], [590, 600], [560, 588]] : [[400, 560], [310, 596], [238, 676, 40], [212, 860], [262, 1260], [690, 1260], [744, 860], [728, 740], [640, 624], [560, 588]]);
   let o = inked(all, c, 10, 7) + `<clipPath id="chest"><path d="${shape(all)}"/></clipPath><g clip-path="url(#chest)">` + fill(X([[200, 540], [390, 540], [340, 740], [386, 900], [410, 1260], [200, 1260]]), dark, 20);
   if (!['roll', 'knit', 'hood'].includes(p.top)) o += inked(X([[560, 560], [640, 610], [716, 800], [690, 860], [600, 700]]), u, 8, 5) + inked(X([[470, 556], [566, 584], [632, 740], [700, 900], [610, 800], [560, 700], [500, 640]]), mix(c, '#ffe2b0', 0.12), 6, 5) + (p.tie ? fill(X([[606, 640], [640, 650], [712, 800], [694, 850]]), p.tie, 4, `stroke="${INK}" stroke-width="4"`) : '');
   // The arm on this side.
   const arm = X([[404, 610, 70], [300, 740, 60], [300, 1260, 0], [520, 1260, 0], [536, 800, 80], [500, 640, 60]]);
-  o += fill(arm, c, 10) + line(shape(X([[500, 700, 40], [540, 830, 90], [520, 1300, 0]])).replace(/Z$/, '').replace(/^M\S+ \S+ Q\S+ \S+/, 'M'), 6) + `<clipPath id="arm"><path d="${shape(arm)}"/></clipPath><g clip-path="url(#arm)">` + fill(X([[200, 540], [390, 540], [340, 740], [386, 900], [410, 1260], [200, 1260]]), dark, 20) + (p.trim ? fill(X([[200, 880], [560, 880], [560, 918], [200, 918]]), p.trim, 0) : '') + line(shape(X([[440, 1010], [500, 990], [524, 1010]]), 6).replace(/Z$/, ''), 4) + '</g>';
+  o += fill(arm, c, 10) + `<clipPath id="arm"><path d="${shape(arm)}"/></clipPath><g clip-path="url(#arm)">` + fill(X([[200, 540], [390, 540], [340, 740], [386, 900], [410, 1260], [200, 1260]]), dark, 20) + '</g>'
+    + (p.trim ? [[180, 384, shade(p.trim)], [384, 522, p.trim]].map(([a, b, q]) => fill(X([[a, 880], [b, 880], [b, 918], [a, 918]]), q, 0, `stroke="${INK}" stroke-width="3"`)).join('') : '') + line(shape(X([[500, 700, 40], [540, 830, 90], [520, 1300, 0]])).replace(/Z$/, '').replace(/^M\S+ \S+ Q\S+ \S+/, 'M'), 6) + line(shape(X([[440, 1010], [500, 990], [524, 1010]]), 6).replace(/Z$/, ''), 4);
   const w = p.soft ? 0 : 18;
   if (p.top === 'roll') o += inked([[424 - w, 520], [548 + w, 544], [574 + w, 628], [500, 640], [404 - w, 610]], mix(c, '#ffe2b0', 0.12), 14, 5);
   else if (p.top === 'hood') o += inked([[330, 600], [400, 540], [470, 590], [560, 580], [610, 640], [560, 690], [420, 700]], dark, 30, 5);
@@ -218,11 +229,12 @@ function side(p, mood) {
   const m = MOODS[mood], s = p.skin, dim = flesh(s), deep = mix(dim, INK, 0.4), [w, , , end] = p.head;
   const soft = p.soft, e = end - 510, nose = soft ? 650 : p.age > 1 ? 670 : 662;
   // Forehead, nose, lips, chin, jaw, neck: one line that has to be right.
-  const prof = [[470, 152, 60], [566, 170, 50], [610, 236, 30], [612, 300, 10], [606, 322, 10], [628, 362, 12], [nose, 408, 7], [nose - 8, 422, 7], [618, 430, 7], [625, 446, 6], [634, 456 + e * 0.3, 6], [619, 465 + e * 0.35, 4], [628, 476 + e * 0.4, 7], [612, 490 + e * 0.6, 8], [soft ? 612 : 624, 510 + e, 12], [soft ? 588 : 600, 532 + e, 18], [520, 516 + e * 0.8, 40], [462, 470, 30], [410, 440, 40], [372, 330, 60], [390, 210, 60]];
-  const neck = [[soft ? 432 : 404, 420], [536, 480], [soft ? 536 : 556, 560], [soft ? 556 : 590, 630], [soft ? 410 : 380, 630], [soft ? 424 : 396, 540]], h = shape(prof);
-  let o = inked(neck, s, 14) + fill([[soft ? 436 : 408, 470], [560, 500], [538, 540], [500, 560], [470, 626], [soft ? 414 : 386, 626], [soft ? 428 : 400, 540]], dim, 10);
-  o += inked(h, s, 10, 6) + `<clipPath id="head"><path d="${h}"/></clipPath><g clip-path="url(#head)">`;
-  o += fill([[360, 400], [500, 404], [528, 440], [512, 476], [566, 500], [604, 514 + e], [600, 580], [300, 580], [300, 400]], dim, soft ? 24 : 12) + '</g>';
+  const prof = soft ? [[470, 152, 60], [566, 168, 40], [608, 236], [608, 306], [600, 326], [nose, 408], [nose - 10, 424], [620, 430], [634, 456 + e * 0.3], [620, 465 + e * 0.35], [628, 478 + e * 0.4], [613, 490 + e * 0.6], [616, 512 + e, 12], [592, 532 + e, 12], [510, 510 + e * 0.8], [452, 456], [404, 430], [372, 330, 60], [390, 210, 60]]
+    : [[470, 150, 60], [570, 166, 40], [612, 232], [622, 308], [604, 330], [nose, 406], [nose - 6, 422], [620, 430], [634, 456 + e * 0.3], [621, 465 + e * 0.35], [630, 478 + e * 0.4], [616, 490 + e * 0.6], [632, 508 + e], [622, 538 + e], [586, 544 + e], [470, 506 + e * 0.7], [434, 424], [396, 420], [370, 330, 60], [390, 210, 60]];
+  const neck = soft ? [[432, 420], [536, 480], [536, 560], [556, 630], [410, 630], [424, 540]] : [[376, 400], [560, 500], [556, 560], [596, 640], [316, 640], [372, 540]], h = shape(prof, 4);
+  let o = inked(neck, s, 4) + fill(soft ? [[436, 460], [546, 500], [533, 540], [480, 556], [470, 626], [414, 626], [428, 540]] : [[380, 410], [580, 520], [553, 556], [500, 566], [462, 636], [324, 636], [376, 540]], dim, 0) + (soft ? '' : line('M440 500 L520 632', 5));
+  o += inked(h, s, 4, 7) + `<clipPath id="head"><path d="${h}"/></clipPath><g clip-path="url(#head)">`;
+  o += fill([[340, 200], [470, 250], [486, 330], [466, 392], [528, 430], [500, 470], [soft ? 566 : 590, 506 + e], [600, 590], [300, 590]], dim, 0) + '</g>' + (soft ? '' : line(`M476 416 L488 456`, 5));
   // Ear.
   o += inked([[446, 330], [486, 322], [494, 356], [470, 410], [448, 392]], s, 14, 5) + line('M458 344 Q480 340 474 372', 4);
   // Eye.
@@ -244,7 +256,7 @@ function side(p, mood) {
     slick: () => H([[604, 220], [572, 144], [480, 108], [386, 140], [354, 240], [376, 400], [430, 440], [462, 350], [520, 322], [540, 240]]) + line('M390 200 Q460 126 564 160', 10, lit),
     swept: () => H([[616, 222], [612, 150], [520, 98], [400, 124], [352, 230], [372, 390], [430, 440], [458, 350], [520, 326], [536, 250], [580, 222]]) + line('M390 200 Q470 118 596 160', 11, lit) + line('M430 210 Q500 160 586 186', 6, lit),
     crop: () => H([[600, 222], [566, 150], [480, 126], [394, 152], [364, 240], [380, 390], [430, 420], [456, 340], [524, 320], [540, 236]]) + line('M400 190 Q470 142 556 164', 7, lit),
-    curls: () => { const l = [[590, 190, 36], [560, 146, 42], [500, 120, 46], [430, 132, 46], [382, 184, 46], [362, 250, 44], [374, 320, 42], [410, 380, 34], [450, 210, 60]]; return l.map(([x, y2, r]) => `<circle cx="${x}" cy="${y2}" r="${r + 5}" fill="${INK}"/>`).join('') + l.map(([x, y2, r]) => `<circle cx="${x}" cy="${y2}" r="${r}" fill="${x < 400 ? dk : mid}"/>` + line(`M${x - r * 0.4} ${y2 - r * 0.6} Q${x} ${y2 - r * 0.9} ${x + r * 0.5} ${y2 - r * 0.5}`, 6, lit, 'opacity=".7"')).join(''); },
+    curls: () => { const l = [[590, 190, 36], [560, 146, 42], [500, 120, 46], [430, 132, 46], [382, 184, 46], [362, 250, 44], [374, 320, 42], [410, 380, 34], [450, 210, 60]]; return l.map(([x, y2, r]) => tuft(x, y2, r + 6, INK)).join('') + l.map(([x, y2, r]) => tuft(x, y2, r, x < 400 ? dk : mid) + line(`M${x - r * 0.4} ${y2 - r * 0.6} Q${x} ${y2 - r * 0.9} ${x + r * 0.5} ${y2 - r * 0.5}`, 6, lit, 'opacity=".7"')).join(''); },
     afro: () => inked([[614, 214], [600, 120], [500, 70], [370, 90], [296, 200], [310, 350], [390, 430], [450, 390], [480, 320], [540, 240]], mid, 50) + fill([[380, 96], [299, 200], [313, 350], [388, 426], [370, 260]], dk, 40) + line('M400 110 Q500 80 586 132', 9, lit),
     rim: () => inked([[520, 290], [500, 330], [452, 336], [440, 420], [390, 420], [362, 320], [372, 250], [440, 270]], mid, 18),
   };
@@ -256,7 +268,7 @@ function side(p, mood) {
   }
   if (p.glasses) o += `<rect x="574" y="320" width="40" height="52" rx="14" fill="#cfe0e4" fill-opacity=".14" stroke="${p.glasses}" stroke-width="7"/>` + line('M574 338 L470 344', 7, mix(p.glasses, INK, 0.3));
   o += sideCap(p);
-  if (p.phones) o += line('M498 330 Q440 60 470 330', 1, INK) + line('M468 350 Q470 90 500 108', 18, mix(p.phones, INK, 0.4)) + `<ellipse cx="468" cy="366" rx="34" ry="50" fill="${mix(p.phones, INK, 0.2)}"/><ellipse cx="462" cy="366" rx="18" ry="32" fill="${INK}" opacity=".6"/>`;
+  if (p.phones) o += line('M468 350 L456 210 L478 100', 28) + line('M468 350 L456 210 L478 100', 17, mix(p.phones, INK, 0.1)) + `<ellipse cx="468" cy="366" rx="34" ry="50" fill="${mix(p.phones, INK, 0.2)}"/><ellipse cx="462" cy="366" rx="18" ry="32" fill="${INK}" opacity=".6"/>`;
   if (p.cigarette) o += line('M622 468 L694 478', 9, '#d8cfbd') + `<circle cx="697" cy="478.500" r="7" fill="#ff5a20"/>`;
   return o;
 }
@@ -273,8 +285,8 @@ function sideCap(p) {
 
 // ---------- from behind ----------
 function back(p) {
-  const [w] = p.head, dk = mix(p.hair, shade(p.hair), 0.6), lit = mix(p.hair, '#ffd9a0', 0.3), n = p.soft ? 50 : 74;
-  let o = inked([[500 - n, 430], [500 + n, 430], [500 + n + 8, 572], [500 - n - 8, 572]], flesh(p.skin), 10);
+  const [w] = p.head, dk = mix(p.hair, shade(p.hair), 0.6), lit = mix(p.hair, '#ffd9a0', 0.3), n = p.soft ? 48 : 98;
+  let o = inked([[500 - n, 420], [500 + n, 420], [500 + n + 12, 572], [500 - n - 12, 572]], flesh(p.skin), 10);
   o += inked([[500 - w - 16, 326], [500 - w + 8, 318], [500 - w + 10, 412], [500 - w - 8, 396]], p.skin, 12, 5) + inked([[500 + w + 13, 326], [500 + w - 8, 318], [500 + w - 10, 412], [500 + w + 5, 396]], flesh(p.skin), 12, 5);
   const low = long(p) ? (p.cut === 'bob' ? 500 : 560) : 446, big = p.cut === 'afro' ? 66 : long(p) ? 22 : 4;
   o += inked(whole([[500 - w * 0.5, 118 - big * 0.6, 60], [500 - w - big, 220, 60], [500 - w - big, 380, 40], [500 - w * 0.72 - big * 0.7, low, 24], [480, low + 8, 6]]), p.cut === 'rim' ? flesh(p.skin) : dk);
@@ -282,20 +294,21 @@ function back(p) {
   if (p.cut === 'bun') o += `<circle cx="500" cy="150" r="58" fill="${dk}" stroke="${INK}" stroke-width="6"/>`;
   o += line(`M${500 - w + 6} 300 Q${500 - w + 20} 170 480 132`, 10, lit, 'opacity=".6"');
   if (p.cap) o += cap({ ...p }).replace(/<path[^>]*opacity="\.\d+"\/>$/, '');
-  if (p.phones) o += line(`M${500 - w - 14} 360 Q500 -40 ${500 + w + 14} 360`, 20, mix(p.phones, INK, 0.4)) + [-1, 1].map((q) => `<rect x="${500 + q * (w + 12) - 20}" y="318" width="40" height="92" rx="18" fill="${mix(p.phones, INK, 0.5)}"/>`).join('');
+  if (p.phones) o += line(band(w + 14, 360), 20, mix(p.phones, INK, 0.4)) + [-1, 1].map((q) => `<rect x="${500 + q * (w + 12) - 20}" y="318" width="40" height="92" rx="18" fill="${mix(p.phones, INK, 0.5)}"/>`).join('');
   return o;
 }
 
 /** The whole drawing. */
-export function person(id, view, light, mood = 'calm', style = {}) {
+export function person(...a) { sharp = 0.2; try { return draw(...a); } finally { sharp = 1; } }
+function draw(id, view, light, mood = 'calm', style = {}) {
   const p = { ...PEOPLE[id] };
   if (style.tone) for (const k of ['skin', 'hair', 'cloth', 'under', 'trim', 'capc', 'eyes', 'glasses', 'phones', 'tie', 'lips']) if (p[k]) p[k] = style.tone(p[k], k);
   const sky = style.sky ?? '#d4231c', lamp = style.lamp ?? '#ffd99a', cool = style.cool ?? '#6d8794';
   let o;
   if (view === 'front') {
     o = behind(p) + neckOf(p) + body(p, view) + face(p, mood) + (p.cap === 'hard' || p.cap === 'fedora' ? '' : hair(p)) + (p.cap === 'hard' || p.cap === 'fedora' ? hair({ ...p, cut: 'rim' }) : '') + (p.cap ? cap(p) : '');
-    if (p.phones) o += line(`M${500 - p.head[0] - 12} 350 Q500 -30 ${500 + p.head[0] + 12} 350`, 20, mix(p.phones, INK, 0.1)) + [-1, 1].map((q) => `<rect x="${500 + q * (p.head[0] + 10) - 19}" y="314" width="38" height="96" rx="17" fill="${mix(p.phones, INK, q < 0 ? 0 : 0.4)}" stroke="${INK}" stroke-width="5"/>`).join('');
-    if (p.cigarette) o += line('M536 474 L604 500', 9, '#d8cfbd') + '<circle cx="606" cy="501" r="7" fill="#ff5a20"/>';
+    if (p.phones) o += [[30, INK], [18, mix(p.phones, INK, 0.1)]].map(([k, q]) => line(band(p.head[0] + 12, 350), k, q)).join('') + [-1, 1].map((q) => `<rect x="${500 + q * (p.head[0] + 10) - 19}" y="314" width="38" height="96" rx="17" fill="${mix(p.phones, INK, q < 0 ? 0 : 0.4)}" stroke="${INK}" stroke-width="5"/>`).join('');
+    if (p.cigarette) o += line('M456 478 L388 502', 13) + line('M456 478 L390 501', 8, '#e6dfd0') + '<circle cx="386" cy="503" r="7" fill="#ff5a20"/>';
   } else if (view === 'side') o = side(p, mood).replace(/^/, sideBody(p));
   else o = back(p) ? body(p, 'back') + back(p) : '';
   if (light === 'dusk') return `<defs><filter id="dusk" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values=".5 0 0 0 .02  0 .46 0 0 .02  0 0 .56 0 .05  0 0 0 1 0"/></filter></defs><g filter="url(#dusk)">${o}</g>`;

@@ -1348,3 +1348,10 @@ Version 1.1.0.
 - 24 fps while pages are open (`ComicPages.FPS`), never more than the setting; the menu on top keeps its own pace. Rain falls at about a third of its speed.
 - Two in profile keep a little distance.
 - Draw all of it again: `node tools/make-comic.mjs`. Test: `only=pages`.
+
+## Straight lines, and a comic that does not glide
+
+- People are cut from straight lines: `sharp` in `tools/deco-people.mjs` leaves a fifth of every rounding while a person is drawn. Heads look a little to the left, so there is a jaw to see; men have wide ones, thick necks and broad shoulders. The game mirrors a face so that it looks at whoever it talks to.
+- Nothing glides: `ComicPages.held` keeps every pose, eight a second. Panels, words, rain, smoke, neon and grain follow it; people and cameras change theirs less often. Lightning does not wait.
+- Developer mode, Options > Graphics > Tools > **Comic picture**: brightness, contrast, saturation, warmth, dark corners, grain, speed of the rain, poses a second, frame limit, with a page of the prologue behind it. **F6** while a sequence runs opens the same beside its page; F6 or Escape closes it and the sequence goes on. `Settings.COMIC` has the defaults, `comic_grade.gdshader` the picture; it is only drawn if something differs. Words are left alone.
+- Test: `only=pages,german`.

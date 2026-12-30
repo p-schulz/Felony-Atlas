@@ -310,6 +310,7 @@ func _build() -> void:
 		"works": r = _work_rows()
 		"dev": r = _dev_rows()
 		"bench": r = _bench_rows()
+		"inks": r = _ink_rows()
 		"sandbox": r = _sandbox_rows()
 		"sound": r = [_choice("VOLUME", "volume", [[0, "0"], [25, "25"], [50, "50"], [80, "80"], [100, "100"]]), _switch("SOUND", "sound", "ALL OF IT"), _switch("CAR RADIO", "radio"), _switch("MENU MUSIC", "music"), _switch("CHASE MUSIC", "chase", "FROM TWO STARS ON, LOUDER WITH EACH. NOT WHILE THE CAR RADIO PLAYS"),
 			_head("SOUND EFFECTS"), _switch("ALL EFFECTS", "effects", "OFF: ONLY RADIO, MUSIC AND THE MENU"), _switch("ECHO", "echo", "IN TUNNELS, STATIONS AND LARGE ROOMS"), _switch("MUFFLED SOUND", "muffle", "THE STREET FROM INDOORS, EVERYTHING UNDER WATER"),
@@ -485,9 +486,38 @@ func _dev_rows() -> Array[Dictionary]:
 		r.append(_own("PICTURE", VIEWS[at][1], "WHAT THE GRAPHICS CARD IS BUSY WITH. NOT KEPT", func(by: int) -> void: v.debug_draw = VIEWS[posmod(at + by, VIEWS.size())][0]))
 	if not OS.has_feature("mobile"): r.append(_item("OPEN THE FOLDER", func() -> void: OS.shell_show_in_file_manager(ProjectSettings.globalize_path("user://")), "BENCHMARKS AND PROFILES ARE IN THERE"))
 	r.append(_item("REPORT A PROBLEM", _problem, "WRITES DOWN WHAT THE GAME IS DOING. YOU DECIDE WHO GETS IT"))
+	if Settings.get_value("dev"): r.append(_item("COMIC PICTURE", _go.bind("inks"), "COLOURS, GRAIN AND PACE OF THE STORY PAGES, WITH ONE OF THEM TO LOOK AT. ALSO F6 WHILE YOU READ"))
 	r.append(_head("THIS MACHINE"))
 	r.append_array(_machine()); r.append(_return())
 	return r
+## The picture of the comic pages, with one of them behind the menu.
+var _leaf := 4
+func _ink_rows() -> Array[Dictionary]:
+	var r: Array[Dictionary] = []
+	if not _before: r.append(_own("PAGE", str(_leaf + 1), "ONE OF THE PROLOGUE, TO LOOK AT", func(by: int) -> void: _leaf = posmod(_leaf + by, 7)))
+	r.append_array([_slide("BRIGHTNESS", "comic_brightness"), _slide("CONTRAST", "comic_contrast"), _slide("SATURATION", "comic_saturation"), _slide("WARMTH", "comic_warmth", "LESS: BLUE. MORE: ORANGE"),
+		_slide("DARK CORNERS", "comic_vignette"), _slide("PAPER GRAIN", "comic_grain"), _slide("SPEED OF THE RAIN", "comic_rain"),
+		_choice("POSES A SECOND", "comic_steps", Settings.CHOICES.comic_steps.map(func(n: int) -> Array: return [n, str(n)]), "HOW OFTEN ANYTHING MOVES. FEWER: MORE JERKY. 24: SMOOTH"),
+		_choice("FRAME LIMIT", "comic_fps", Settings.CHOICES.comic_fps.map(func(n: int) -> Array: return [n, str(n)]), "WHILE PAGES ARE OPEN"),
+		_item("AS IT WAS", func() -> void: _reset_comic(), "BACK TO THE DEFAULTS"), _return()])
+	return r
+func _reset_comic() -> void:
+	for k: String in Settings.COMIC: Settings.put(k, Settings.COMIC[k])
+	_build()
+var _before := []                  # what was open when F6 put the settings over a page somebody reads
+## F6 while pages are open, in developer mode: their settings beside them. Closed again, the story goes on where it was.
+func over_page() -> void:
+	_before = [_page, _sel, _trail.duplicate()]
+	_trail.clear(); _page = "inks"; _sel = 0; _scroll = 0.0; _note = ""
+	_build(); visible = true; _beep("menu_ok")
+func leave_page() -> void:
+	if not _before: return
+	_page = _before[0]; _sel = _before[1]; _trail.assign(_before[2]); _before = []; _scroll = 0.0; _note = ""
+	visible = false; _build()
+var _on_view := -1
+func _show_leaf() -> void:
+	var n := _leaf if visible and _page == "inks" else -1
+	if n != _on_view and Game.main and Game.main.pages: _on_view = n; Game.main.pages.sample(n)
 func _machine() -> Array[Dictionary]:
 	var h := Hardware.facts()
 	return [_fact("SYSTEM", h.system), _fact("PROCESSOR", "%s, %d" % [h.processor, h.cores]), _fact("MEMORY", "%.0f GB" % h.memory_gb), _fact("GRAPHICS CARD", h.graphics), _fact("DRAWN WITH", "%s, %s" % [h.driver, h.renderer]), _fact("SCREEN", "%s, %d HZ" % [h.screen, h.refresh])]
@@ -731,7 +761,7 @@ func _reading() -> bool: return _page in ["status", "credits"] or _page == "keys
 func _title() -> String:
 	var of: Array = ["themes", "cams"] if _device == "TOUCH" else ["themes", "cams", "ctl"]
 	var no := "  %d/%d" % [of.find(_page) + 2, of.size() + 1] if _asking and _page in of else ""
-	return tr({ "cams": "CAMERA", "themes": "THEME", "ctl": "CONTROLS", "worlds": "WORLDS", "films": "TRAILER", "world": "WORLD", "create": "NEW WORLD", "city": "SELECT CITY", "new": "NEW CITY", "options": "OPTIONS", "game": "GAME", "feasts": "FESTIVALS", "party": "MULTIPLAYER", "mate": "PLAYER", "works": "JOBS TOGETHER", "graphics": "GRAPHICS", "dev": "TOOLS", "bench": "RESULT", "sandbox": "TEST SITE", "sound": "SOUND", "first": "BEFORE YOU START", "ease": "SEEING AND READING", "look": "LOOK", "status": "STATUS", "feats": "ACHIEVEMENTS", "cheats": "CHEATS", "keys": "CONTROLS", "credits": "CREDITS", "crash": "REPORT", "ask": "SURE?", "load": "PLEASE WAIT", "missions": "MISSIONS", "mission": "MISSION", "step": "STEP" }.get(_page, "")) + no
+	return tr({ "cams": "CAMERA", "themes": "THEME", "ctl": "CONTROLS", "worlds": "WORLDS", "films": "TRAILER", "world": "WORLD", "create": "NEW WORLD", "city": "SELECT CITY", "new": "NEW CITY", "options": "OPTIONS", "game": "GAME", "feasts": "FESTIVALS", "party": "MULTIPLAYER", "mate": "PLAYER", "works": "JOBS TOGETHER", "graphics": "GRAPHICS", "dev": "TOOLS", "inks": "COMIC PICTURE", "bench": "RESULT", "sandbox": "TEST SITE", "sound": "SOUND", "first": "BEFORE YOU START", "ease": "SEEING AND READING", "look": "LOOK", "status": "STATUS", "feats": "ACHIEVEMENTS", "cheats": "CHEATS", "keys": "CONTROLS", "credits": "CREDITS", "crash": "REPORT", "ask": "SURE?", "load": "PLEASE WAIT", "missions": "MISSIONS", "mission": "MISSION", "step": "STEP" }.get(_page, "")) + no
 
 # ---------- moving around ----------
 signal leave
@@ -749,6 +779,7 @@ func _go_back() -> void:
 	_beep("menu_back")
 	_leave_edit()
 	if _trail.is_empty():
+		if _before: leave_page(); return
 		if _page == "first": _answered(); return
 		if Game.running: _resume()
 		elif OS.has_feature("mobile"): get_tree().quit()
@@ -1085,6 +1116,9 @@ func _place_rows() -> void:
 	elif _page == "look":          # low, so that the game shows above it
 		var w := minf(_w - 24.0, 320.0)
 		_view = Rect2((_w - w) / 2 + 6.0, maxf(36.0, _h - 40.0 - tall), w - 12.0, minf(tall, _h - 76.0))
+	elif _page == "inks":          # at the edge, so that the page shows beside it
+		var w := minf(_w - 24.0, 216.0)
+		_view = Rect2(_w - w - 6.0, maxf(36.0, _h * 0.55), w - 12.0, _h * 0.45 - 40.0) if _upright() else Rect2(_w - w - 6.0, 36.0, w - 12.0, minf(tall, _h - 76.0))
 	elif _page == "load": _view = Rect2(_w - _margin() - 110.0, _h - 26.0 - tall, 110.0, tall)
 	elif _page == "ask": _view = Rect2(_w / 2 - 110, _h / 2 + 12.0, 220, tall)
 	else:
@@ -1118,7 +1152,8 @@ func _process(dt: float) -> void:
 		_held -= dt
 		if _held <= 0.0 and _part_at(_sel, _over_at) == _hold: _held = 0.14; _again = true; _shift(_hold)
 	_place_edits()
-	_back.visible = not (_page == "look" and Game.running); _tube.visible = _back.visible and Look.kind == "street"
+	_show_leaf()
+	_back.visible = not (_page == "look" and Game.running or _page == "inks"); _tube.visible = _back.visible and Look.kind == "street"
 	var m: ShaderMaterial = _back.material
 	m.set_shader_parameter("t", _t); m.set_shader_parameter("paused", Game.running); m.set_shader_parameter("deep", 0.0 if _page == "main" else 1.0)
 	var deep := _page != "main"
