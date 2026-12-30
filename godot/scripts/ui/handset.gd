@@ -158,6 +158,7 @@ func _booth() -> void:
 func _missions() -> void:
 	var s := Game.story
 	if not Game.classic.on: _text(tr("Classic mode is off. Nobody has any work for you, and nobody shoots.")); return
+	if Game.mode == "free": _text(tr("This is a sandbox. Nobody has a story to tell, only work."))
 	_head(tr("NOW"))
 	if Game.jobs.state in ["active", "ringing"]: _now()
 	else: _text(tr("Nothing on. The phone booth rings when somebody needs you."))
@@ -269,7 +270,7 @@ func _cheats() -> void:
 	var f := Game.feats
 	var open_: Array[String] = []
 	for id: String in Feats.LIST: if f.done.has(id): open_.append(id)
-	_text(tr("%d of %d earned. Each achievement brings one.") % [open_.size(), Feats.LIST.size()] + (" " + tr("Not while others are here.") if Game.session else ""))
+	_text(tr("%d of %d earned. Each achievement brings one.") % [open_.size(), Feats.LIST.size()] + (" " + tr("Not while others are here.") if Game.session else " " + tr("They work in a story once you have seen its end.") if not f.allowed() else ""))
 	for id: String in open_:
 		var c: String = Feats.LIST[id].cheat
 		var q: Dictionary = Feats.CHEATS[c]

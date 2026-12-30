@@ -113,7 +113,7 @@ void wx_street(inout vec3 albedo, inout float rough, vec2 p, bool road) {
 	float px = max(length(dFdx(p)), length(dFdy(p)));
 	vec4 far = texture(wx_macro, p.yx / 67.0 + 0.2), near = texture(wx_macro, p / 9.7 + 0.6);
 	float grime = smoothstep(0.35, 0.95, 0.55 * far.g + 0.45 * near.r);
-	albedo *= mix(1.10, road ? 0.62 : 0.56, grime); rough = clamp(rough - 0.12 * grime, 0.05, 1.0);
+	albedo *= mix(1.10, road ? 0.62 : 0.56, grime); if (road) rough = clamp(rough - 0.12 * grime, 0.05, 1.0);
 	if (road) {
 		vec2 id = floor(p / 7.0);
 		if (wx_hash(id + 2.2) < 0.34) {
@@ -152,12 +152,14 @@ void wx_street(inout vec3 albedo, inout float rough, vec2 p, bool road) {
 
 // k: how much it darkens when wet, puddle: puddles on flat parts, bias: fills earlier, snow:
 // how much settles, track: wheel tracks keep it slushy (below 0: something that moves). up: how
-// far the face looks up. Returns (puddle, wetness) for wx_reflect.
-vec2 wx_surface(inout vec3 albedo, inout float rough, inout float metal, inout vec3 n, vec3 pos, float up, float k, float puddle, float bias, float snow, float track) {
+// far the face looks up. seep: how damp the low spots stay in dry weather; paving only keeps the stain. Returns (puddle, wetness) for wx_reflect.
+vec2 wx_surface(inout vec3 albedo, inout float rough, inout float metal, inout vec3 n, vec3 pos, float up, float k, float puddle, float bias, float snow, float track, float seep) {
 	vec2 res = vec2(0.0), p = pos.xz;
 	float px = max(length(dFdx(pos)), length(dFdy(pos)));       // m per pixel
 	// Gritty streets never quite dry: damp patches in the low spots and along the seams.
 	float damp = wx_grit > 0.5 && track >= 0.0 && up > 0.9 ? 0.85 * smoothstep(0.50, 0.72, 0.6 * texture(wx_noise, p.yx / 27.0 + 0.15).r + 0.4 * texture(wx_noise, p / 6.1).r) : 0.0;
+	albedo *= 1.0 - 0.26 * damp * (1.0 - seep) * (1.0 - wx_wet);
+	damp *= seep;
 	if (k > 0.0 && wx_wet + wx_puddle + damp > 0.0005) {
 		float flat_k = smoothstep(0.9, 0.985, up);
 		float v = 0.7 * texture(wx_noise, p / 15.0).r + 0.3 * texture(wx_noise, vec2(p.x * 0.8 - p.y * 0.6, p.x * 0.6 + p.y * 0.8) / 5.5).r - bias;

@@ -63,7 +63,7 @@ void fragment() {
 		m *= 1.0 - max(dirt * 0.7, rust);
 		vec3 n = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
 		bool inside = v_wear.x > 1.2 && v_wear.x < 1.4;          // behind an open door it is dry
-		vec2 pw = inside ? vec2(0.0) : wx_surface(albedo, r, m, n, v_pos.xyz, v_pos.w, 0.5, 0.0, 0.0, 0.9, -1.0);
+		vec2 pw = inside ? vec2(0.0) : wx_surface(albedo, r, m, n, v_pos.xyz, v_pos.w, 0.5, 0.0, 0.0, 0.9, -1.0, 0.0);
 		NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 		ALBEDO = to_output(albedo); ROUGHNESS = r; METALLIC = m;
 		vec3 view = normalize((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz);

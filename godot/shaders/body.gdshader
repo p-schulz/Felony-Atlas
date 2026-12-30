@@ -218,7 +218,7 @@ void fragment() {
 		r = mix(mix(0.75, r, msk.r), 0.08 + 0.5 * web, pane);
 		r = mix(r, 0.95, max(dirt * 0.8, rust));
 		m *= clean;
-		vec2 pw = wx_surface(albedo, r, m, n, v_pos.xyz, v_pos.w, 0.5, 0.0, 0.0, 0.9 * (1.0 - clear), -1.0);
+		vec2 pw = wx_surface(albedo, r, m, n, v_pos.xyz, v_pos.w, 0.5, 0.0, 0.0, 0.9 * (1.0 - clear), -1.0, 0.0);
 		NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 		ALBEDO = to_output(albedo); ROUGHNESS = r; METALLIC = m; SPECULAR = mix(0.5, 0.8, pane);
 		SKY_LIGHT(light_in(n, (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz));

@@ -79,7 +79,7 @@ void fragment() {
 		albedo *= 1.0 - 0.5 * dirt;
 		vec3 light = albedo * glow * lx_night;
 		float metal = 0.0;
-		wx_surface(albedo, rough, metal, n, v_pos, n.y, 0.4, 0.0, 0.0, 0.9, -1.0);
+		wx_surface(albedo, rough, metal, n, v_pos, n.y, 0.4, 0.0, 0.0, 0.9, -1.0, 0.0);
 		ALBEDO = to_output(albedo); ROUGHNESS = rough;
 		SKY_LIGHT(hemisphere(n)); EMISSION = to_output(albedo * hemisphere(n) * SKY_PART + light);
 	}

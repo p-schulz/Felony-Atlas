@@ -15,7 +15,7 @@ void fragment() {
 	else {
 		vec3 n = normalize(v_n), albedo = COLOR.rgb * (0.7 + 0.6 * texture(wx_noise, vec2(v_pos.x + v_pos.z, v_pos.y * 0.6) * 0.8).r);
 		float rough = 0.6, metal = 0.0;
-		wx_surface(albedo, rough, metal, n, v_pos, n.y, 0.4, 0.0, 0.0, 0.8, -1.0);
+		wx_surface(albedo, rough, metal, n, v_pos, n.y, 0.4, 0.0, 0.0, 0.8, -1.0, 0.0);
 		ALBEDO = to_output(albedo);
 		ROUGHNESS = rough;
 		SKY_LIGHT(hemisphere(n)); EMISSION = to_output(albedo * hemisphere(n) * SKY_PART);

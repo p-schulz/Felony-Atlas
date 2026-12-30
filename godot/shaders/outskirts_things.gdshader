@@ -45,7 +45,7 @@ void fragment() {
 		glow = mix(vec3(1.0, 0.62, 0.28), vec3(0.75, 0.80, 0.90), step(0.8, v_own.x)) * 0.55 * on * lit * smoothstep(0.35, 0.8, lx_night);
 		snow = 0.5;
 	}
-	vec2 pw = wx_surface(albedo, rough, metal, n, v_pos, n.y, 0.7, 0.0, 0.0, snow, -1.0);
+	vec2 pw = wx_surface(albedo, rough, metal, n, v_pos, n.y, 0.7, 0.0, 0.0, snow, -1.0, 0.0);
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 	ALBEDO = to_output(albedo); ROUGHNESS = rough; SPECULAR = 0.25;
 	SKY_LIGHT(hemisphere(n)); EMISSION = to_output(albedo * hemisphere(n) * SKY_PART + glow + wx_reflect(pw, n, normalize((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz), v_pos));

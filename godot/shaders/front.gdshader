@@ -52,7 +52,7 @@ void fragment() {
 		vec4 m = texture(wx_macro, at / 4.3);
 		albedo *= 1.0 - 0.4 * smoothstep(0.6, 1.0, m.g);
 		if (n.y < -0.5) albedo *= 0.75;
-		wx_surface(albedo, rough, metal, n, v_pos, n.y, 0.4, 0.0, 0.0, 0.8, -1.0);
+		wx_surface(albedo, rough, metal, n, v_pos, n.y, 0.4, 0.0, 0.0, 0.8, -1.0, 0.0);
 		ALBEDO = to_output(albedo); ROUGHNESS = rough;
 		vec3 view = normalize((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz), r = reflect(-view, n);
 		SKY_LIGHT(hemisphere(n)); EMISSION = to_output(lit * vec3(1.0, 0.05, 0.02) + albedo * hemisphere(n) * SKY_PART + sky * mix(wx_sky_h, wx_sky_m, clamp(r.y * 1.5, 0.0, 1.0)) * (0.12 + 0.5 * pow(1.0 - clamp(dot(n, view), 0.0, 1.0), 4.0)));

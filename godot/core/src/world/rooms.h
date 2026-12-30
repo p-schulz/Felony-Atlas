@@ -70,6 +70,7 @@ public:
 	double height(double x, double y, double ref, double climb) const;          // NaN: no room there
 	// 1 blocked, 0 free, -1: no room there
 	int blocked(double x, double y, double h, double head, double step, double rad) const;
+	double brink(double x, double y) const;                                     // the street around it, NaN likewise
 	double pit(double x, double y) const;                                       // the floor of a stairwell in the street, else NaN
 private:
 	void count() { pits = false; for (auto &[k, p] : plans) for (const RoomSlab &s : p.slabs) pits = pits || s.pit; }

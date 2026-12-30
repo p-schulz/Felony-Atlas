@@ -140,7 +140,8 @@ Everything, sorted. The short version is in the [README](../README.md#the-short-
 
 ## Factions and story
 
-- **Musterstadt.** A tutorial town, on the title screen, no download. One square kilometre with a square, an underground, a motorway ring, factories, a harbour, a lake and three jewellers in one street. Rosa has five extra jobs there, one for each thing you would otherwise find out by accident. No such place exists, which is why the underground is on time.
+- **Three ways to play.** Tutorial, story or sandbox. The story keeps its cheats locked until you have seen an end once. The sandbox has no story and no scruples.
+- **Musterstadt.** The tutorial town, no download. One square kilometre with a square, an underground, a motorway ring, factories, a harbour, a lake and three jewellers in one street. Rosa has five extra jobs there, one for each thing you would otherwise find out by accident. No such place exists, which is why the underground is on time.
 - **Rosa's lessons.** Five small jobs for the first ten minutes. A tutorial, but she pays, and nobody says "press X to look at the sky".
 - **Six acts, 60 missions, two endings.** [More below](../README.md#the-story), or [the whole script](story.md), spoilers included.
 - **The story as a comic.** Ink lines, flat colours, airbrushed skies the colour of a bad decision. 24 frames a second, on purpose. Calls, talks and endings are pages: tilted panels, torn ones when it gets loud, rain and smoke on top, thoughts in red boxes. Prefer short films, or plain text? Options > Story scenes.

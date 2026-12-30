@@ -228,12 +228,12 @@ func _build() -> void:
 			else:
 				if _worlds:
 					r = [_item("CONTINUE", func() -> void: play_world.emit(_worlds[0].id), tr("%s: DAY %d IN %s") % [_worlds[0].name, _worlds[0].day, _worlds[0].place]), _item("WORLDS", _go.bind("worlds"), tr("%d SAVED") % _worlds.size())]
-				r.append_array([_item("NEW WORLD", _new_world, "A CITY, A SEED, AND ALL YOU DO THERE", _maps.is_empty()), _item("TUTORIAL TOWN", _learn, "EVERYTHING ON ONE SQUARE KILOMETRE, WITH ROSA ON THE PHONE", MapPackage.find(TOWN) == ""), _feasts(), _item("MISSIONS", _go.bind("missions"), "WRITE YOUR OWN AND PLAY THEM"), _item("RAGDOLL TEST SITE", func() -> void: sandbox.emit(), "DUMMIES, TOOLS AND NO CONSEQUENCES", MapPackage.find(Sandbox.MAP) == ""), _achievements(), _item("OPTIONS", _go.bind("options")), _item("CONTROLS", _go.bind("keys")), _item("TRAILER", _go.bind("films"), "TWO OF THEM: THE CITY, AND THE STORY", not Showreel.possible()), _item("CREDITS", _go.bind("credits"))])
+				r.append_array([_item("NEW GAME", _new_game, "TUTORIAL, STORY OR SANDBOX", _maps.is_empty()), _feasts(), _item("MISSIONS", _go.bind("missions"), "WRITE YOUR OWN AND PLAY THEM"), _item("RAGDOLL TEST SITE", func() -> void: sandbox.emit(), "DUMMIES, TOOLS AND NO CONSEQUENCES", MapPackage.find(Sandbox.MAP) == ""), _achievements(), _item("OPTIONS", _go.bind("options")), _item("CONTROLS", _go.bind("keys")), _item("TRAILER", _go.bind("films"), "TWO OF THEM: THE CITY, AND THE STORY", not Showreel.possible()), _item("CREDITS", _go.bind("credits"))])
 				if _company(): r.insert(2 if _worlds else 1, _item("MULTIPLAYER", _go.bind("party"), "ONE CITY, UP TO EIGHT PLAYERS, THROUGH STEAM"))
 				r.append(_item("QUIT", func() -> void: get_tree().quit()))
 		"worlds":
 			for w in _worlds: r.append(_item(w.name, _look.bind(w), "")); r[-1].world = w
-			r.append(_item("NEW WORLD", _new_world)); r[-1].color = Look.GREEN
+			r.append(_item("NEW GAME", _new_game)); r[-1].color = Look.GREEN
 			r.append(_return())
 		"world":
 			var secs := int(_world.secs)
@@ -241,19 +241,24 @@ func _build() -> void:
 				_item("COPY", func() -> void: _copied(SaveGame.copy(_world.id)), "A SECOND WORLD, THE SAME SO FAR"),
 				_item("START OVER", _ask.bind("BACK TO DAY ONE?", func() -> void: SaveGame.reset(_world.id); _to_worlds(tr("%s STARTS ANEW") % _world.name)), "THE SAME CITY AND SEED, NOTHING DONE YET"),
 				_item("DELETE", _ask.bind("DELETE THIS WORLD?", func() -> void: SaveGame.remove(_world.id); _to_worlds(tr("%s IS GONE") % _world.name)), "FOR GOOD. THE CITY'S MAP STAYS"),
-				_return(), _head("SO FAR"), _fact("CITY", _world.place if not _world.has("era") else str(_world.place) + ", " + Era.of(_world.era).title()), _fact("SIZE", _km(_world.half)), _fact("SEED", str(_world.seed)), _fact("DAY", str(_world.day)), _fact("PLAYED", "%d:%02d H" % [secs / 3600, secs / 60 % 60]),
+				_return(), _head("SO FAR"), _fact("CITY", _world.place if not _world.has("era") else str(_world.place) + ", " + Era.of(_world.era).title()), _fact("MODE", _mode_name(_world.get("mode", "")) if _world.has("mode") else "EVERYTHING"), _fact("SIZE", _km(_world.half)), _fact("SEED", str(_world.seed)), _fact("DAY", str(_world.day)), _fact("PLAYED", "%d:%02d H" % [secs / 3600, secs / 60 % 60]),
 				_fact("MONEY", Game.money_text(_world.money), Look.GREEN), _fact("MISSIONS", str(_world.missions)), _fact("ODD JOBS", str(_world.get("odd_jobs", 0))), _fact("LAST VISIT", Time.get_datetime_string_from_unix_time(int(_world.played) + Time.get_time_zone_from_system().bias * 60, true).left(16))]
 			r[1].narrow = true
+		"modes":
+			r = [{ "k": "cards", "key": "mode", "cards": MODES.map(func(q: Array) -> Array: return q.duplicate()), "at": _mode, "tip": MODE_TIPS[_mode] if _mode != 1 or Game.feats.told else "WITHOUT CHEATS UNTIL YOU HAVE SEEN THE END ONCE", "off": false, "pick": func(i: int) -> void: _mode = posmod(i, MODES.size()) },
+				_item("PLAY", _learn, "", MapPackage.find(TOWN) == "") if _mode == 0 else _item("CHOOSE A CITY", _new_world), _return()]
+			r[1].color = Look.GREEN
 		"create":
 			var m := _map()
 			_name.placeholder_text = str(m.get("title", "")).to_upper()
 			r = [_field("NAME", _name), _item(tr("CITY: %s") % m.get("title", tr("NONE")), _go.bind("city"), tr("%s. CHOOSE ANOTHER OR BUILD ONE") % _km(m.get("half", 0.0))), _field("SEED", _seed, "THE SAME SEED, THE SAME START. WORDS WORK TOO"),
 				_field("YOUR ADDRESS", _addr, "OPTIONAL: YOU LIVE AND START THERE. LOOKED UP ON OPENSTREETMAP"),
+				_own("MODE", MODES[_mode][1], MODES[_mode][2], func(_by: int) -> void: _mode = 3 - _mode),
 				_item("CREATE", _create, "TIME, WEATHER AND CLASSIC MODE START AS IN OPTIONS", m.is_empty()), _return()]
-			r[4].color = Look.GREEN
+			r[5].color = Look.GREEN
 			if Settings.get_value("dev"):
 				var e := Era.of(_era)
-				r.insert(4, _own("ERA", e.title(), "EXPERIMENTAL. %s" % tr(e.about()) if _era else "IN WHICH TIME THE CITY LIES. FOR GOOD", _step_era))
+				r.insert(5, _own("ERA", e.title(), "EXPERIMENTAL. %s" % tr(e.about()) if _era else "IN WHICH TIME THE CITY LIES. FOR GOOD", _step_era))
 		"city":
 			for m in _maps:
 				var q := _item(m.title, func() -> void: _choose(m.id); _go_back(), _km(m.half))
@@ -278,7 +283,7 @@ func _build() -> void:
 		"options":
 			r = [_item("GAME", _go.bind("game"), "LANGUAGE, WEATHER, TRAFFIC, CAMERA, NAMES"), _item("GRAPHICS", _go.bind("graphics"), "QUALITY, WINDOW, STYLE, LIGHT"), _item("THEME", _go.bind("themes"), "OF THE MENUS, THE SCANNER AND THE DISPLAY"), _item("SOUND", _go.bind("sound"), "VOLUME, RADIO, MUSIC"),
 				_item("CONTROLS", _go.bind("keys"), "WHICH KEY OR BUTTON DOES WHAT"), _item("SEEING AND READING", _go.bind("ease"), "SIZE OF TEXT, FLASHING LIGHTS, SHAKING")]
-			if Game.running: r.append(_item("FORGET MISSIONS", _ask.bind("START THE STORY OVER?", func() -> void: Game.story.forget(); _go_back(); _say("THE STORY BEGINS ANEW", GOLD)), "THE STORY STARTS FROM THE FIRST CALL"))
+			if Game.running and Game.mode != "free": r.append(_item("FORGET MISSIONS", _ask.bind("START THE STORY OVER?", func() -> void: Game.story.forget(); _go_back(); _say("THE STORY BEGINS ANEW", GOLD)), "THE STORY STARTS FROM THE FIRST CALL"))
 			r.append(_return())
 		"game":
 			r = [_choice("LANGUAGE", "language", [["auto", "AUTOMATIC"], ["en", "ENGLISH"], ["de", "DEUTSCH"]], "AUTOMATIC: AS THE SYSTEM"),
@@ -699,7 +704,7 @@ func _work_rows() -> Array[Dictionary]:
 	return l
 func _feat_rows() -> Array[Dictionary]:
 	var f := Game.feats
-	var r: Array[Dictionary] = [_item("CHEATS", _go.bind("cheats"), "AS MANY AS YOU EARNED", f.done.is_empty())]
+	var r: Array[Dictionary] = [_item("CHEATS", _go.bind("cheats"), "AS MANY AS YOU EARNED" if f.allowed() else NO_CHEATS, f.done.is_empty())]
 	r[0].color = Look.GREEN
 	for id: String in Feats.LIST:
 		var q: Dictionary = Feats.LIST[id]
@@ -718,6 +723,7 @@ func _to_cheat(cheat: String) -> void:
 func _use_cheat(cheat: String) -> void:
 	if Game.feats.use(cheat): _beep("good"); _say("DONE", GOLD)
 	else: _say("NOT HERE", DIM)
+const NO_CHEATS := "NOT IN A STORY WHOSE END YOU HAVE NEVER SEEN"
 func _cheat_rows() -> Array[Dictionary]:
 	var f := Game.feats
 	var r: Array[Dictionary] = []
@@ -725,8 +731,8 @@ func _cheat_rows() -> Array[Dictionary]:
 		var c: String = Feats.LIST[id].cheat
 		var q: Dictionary = Feats.CHEATS[c]
 		if not f.done.has(id): r.append(_item(tr(q.name).to_upper(), func() -> void: pass, tr("LOCKED: %s") % tr(Feats.LIST[id].how))); r[-1].color = DIM; continue
-		if q.has("once"): r.append(_item(tr(q.name).to_upper(), _use_cheat.bind(c), q.what if f.usable(c) else "IN A RUNNING GAME WITH CLASSIC MODE" if q.has("armed") else "IN A RUNNING GAME ONLY", not f.usable(c)))
-		else: r.append(_own(tr(q.name).to_upper(), "ON" if f.on(c) else "OFF", q.what, func(_by: int) -> void: f.use(c)))
+		if q.has("once"): r.append(_item(tr(q.name).to_upper(), _use_cheat.bind(c), q.what if f.usable(c) else NO_CHEATS if not f.allowed() else "IN A RUNNING GAME WITH CLASSIC MODE" if q.has("armed") else "IN A RUNNING GAME ONLY", not f.usable(c)))
+		else: r.append(_own(tr(q.name).to_upper(), "ON" if f.on(c) else "OFF", q.what if f.allowed() else NO_CHEATS, func(_by: int) -> void: f.use(c))); r[-1].off = not f.allowed()
 		r[-1].cheat = c
 	r.append(_return())
 	return r
@@ -739,7 +745,7 @@ func _status_rows() -> Array[Dictionary]:
 	if Game.save.head: r.push_front(_fact("WORLD", Game.save.head.name))
 	r.append(_fact("TASK OF THE DAY", Game.daily.text() + (" ✓" if Game.daily.done else " · %d/%d" % [Game.daily.n, Game.daily.goal()]), GOLD))
 	if not k.on: return r
-	r.append(_head("STORY"))
+	r.append(_head("STORY" if Game.mode != "free" else "MISSIONS"))
 	r.append(_fact("MISSIONS DONE", str(s.count)))
 	if j.state == "active": r.append(_fact("NOW", j.job.title, GOLD))
 	else: for m in s.available(): r.append(_fact("CALL WAITING", m.title, GOLD))
@@ -761,7 +767,7 @@ func _reading() -> bool: return _page in ["status", "credits"] or _page == "keys
 func _title() -> String:
 	var of: Array = ["themes", "cams"] if _device == "TOUCH" else ["themes", "cams", "ctl"]
 	var no := "  %d/%d" % [of.find(_page) + 2, of.size() + 1] if _asking and _page in of else ""
-	return tr({ "cams": "CAMERA", "themes": "THEME", "ctl": "CONTROLS", "worlds": "WORLDS", "films": "TRAILER", "world": "WORLD", "create": "NEW WORLD", "city": "SELECT CITY", "new": "NEW CITY", "options": "OPTIONS", "game": "GAME", "feasts": "FESTIVALS", "party": "MULTIPLAYER", "mate": "PLAYER", "works": "JOBS TOGETHER", "graphics": "GRAPHICS", "dev": "TOOLS", "inks": "COMIC PICTURE", "bench": "RESULT", "sandbox": "TEST SITE", "sound": "SOUND", "first": "BEFORE YOU START", "ease": "SEEING AND READING", "look": "LOOK", "status": "STATUS", "feats": "ACHIEVEMENTS", "cheats": "CHEATS", "keys": "CONTROLS", "credits": "CREDITS", "crash": "REPORT", "ask": "SURE?", "load": "PLEASE WAIT", "missions": "MISSIONS", "mission": "MISSION", "step": "STEP" }.get(_page, "")) + no
+	return tr({ "cams": "CAMERA", "themes": "THEME", "ctl": "CONTROLS", "worlds": "WORLDS", "films": "TRAILER", "world": "WORLD", "modes": "NEW GAME", "create": "NEW WORLD", "city": "SELECT CITY", "new": "NEW CITY", "options": "OPTIONS", "game": "GAME", "feasts": "FESTIVALS", "party": "MULTIPLAYER", "mate": "PLAYER", "works": "JOBS TOGETHER", "graphics": "GRAPHICS", "dev": "TOOLS", "inks": "COMIC PICTURE", "bench": "RESULT", "sandbox": "TEST SITE", "sound": "SOUND", "first": "BEFORE YOU START", "ease": "SEEING AND READING", "look": "LOOK", "status": "STATUS", "feats": "ACHIEVEMENTS", "cheats": "CHEATS", "keys": "CONTROLS", "credits": "CREDITS", "crash": "REPORT", "ask": "SURE?", "load": "PLEASE WAIT", "missions": "MISSIONS", "mission": "MISSION", "step": "STEP" }.get(_page, "")) + no
 
 # ---------- moving around ----------
 signal leave
@@ -813,7 +819,18 @@ func _step_era(by: int) -> void:
 	var l := Era.all().map(func(e: Era) -> String: return e.id)
 	_era = l[posmod(l.find(_era) + by, l.size())]; _era_map = ""
 	refresh_maps()
+const MODES: Array[Array] = [["learn", "TUTORIAL", "ONE SMALL TOWN WITH EVERYTHING IN IT, AND ROSA ON THE PHONE", "mode_learn"], ["story", "STORY", "MIKA, THE ATLAS AND SIX ACTS, IN A CITY OF YOUR CHOICE", "mode_story"], ["free", "SANDBOX", "A CITY, WORK AND TROUBLE, BUT NO STORY. EVERY ACHIEVEMENT BRINGS A CHEAT", "mode_free"]]
+const MODE_TIPS: Array[String] = ["AN HOUR OF LESSONS, ONE AFTER THE OTHER", "CHEATS WORK: YOU HAVE SEEN THE END", "THE SCANNER CAN DO ALL IT WILL EVER DO FROM THE START"]
+var _mode := 1
+static func _mode_name(id: String) -> String:
+	for q in MODES: if q[0] == id: return q[1]
+	return ""
+## The tutorial first, for whoever has never played.
+func _new_game() -> void:
+	_mode = 0 if _worlds.is_empty() and MapPackage.find(TOWN) else 1
+	_go("modes")
 func _new_world() -> void:
+	if _mode == 0: _mode = 1
 	if _era: _era = Era.TODAY; refresh_maps()
 	_name.text = ""; _seed.text = ""
 	_go("create"); _sel = 3
@@ -831,16 +848,16 @@ func _create() -> void:
 		var at := MapPackage.local(m, p.lat, p.lon)
 		if maxf(absf(at.x), absf(at.y)) > m.half - 20.0: _say("THAT IS NOT IN THIS PART OF THE CITY"); return
 		home = [at.x, at.y]
-	var id := SaveGame.create(_name.text if _name.text.strip_edges() else m.title, m, _seed.text, home)
+	var id := SaveGame.create(_name.text if _name.text.strip_edges() else m.title, m, _seed.text, home, MODES[_mode][0])
 	if id == "": _say("THIS WORLD CANNOT BE SAVED HERE"); return
 	play_world.emit(id)
 ## The town made for learning: the world there goes on if there is one.
 func _learn() -> void:
-	for w in _worlds: if w.map == TOWN: play_world.emit(w.id); return
+	for w in _worlds: if w.map == TOWN and w.get("mode", "learn") == "learn": play_world.emit(w.id); return
 	if _era: _era = Era.TODAY; refresh_maps()
 	for m in _maps:
 		if m.id != TOWN: continue
-		var id := SaveGame.create(m.title, m)
+		var id := SaveGame.create(m.title, m, "", [], "learn")
 		if id: play_world.emit(id)
 		else: play.emit(m.path)
 func _look(w: Dictionary) -> void:
@@ -1040,7 +1057,7 @@ func _made(path: String) -> void:
 	_choose(path.get_file().get_basename())
 	refresh_maps()
 	if once: play.emit(path); return
-	_root("create"); _trail = [["main", 0]]; _sel = 5 if Settings.get_value("dev") else 4
+	_root("create"); _trail = [["main", 0]]; _sel = 6 if Settings.get_value("dev") else 5
 	_say("THE CITY IS BUILT", GOLD)
 func _pick_file() -> void:
 	var d := FileDialog.new()
@@ -1474,7 +1491,7 @@ func _draw_row(q: Dictionary, y: float, on: bool) -> void:
 					_sheet.draw_rect(shot, Color(0, 0, 0, 0.6))
 					if tex: _sheet.draw_texture_rect(tex, shot, false, Color.WHITE if on else Color(0.8, 0.8, 0.8))
 					_tx(Vector2(shot.end.x + 10, y + tall / 2.0 - 11.0), _cut(q.label, b - shot.end.x - 20), c, 1.15)
-					_tx(Vector2(shot.end.x + 10, y + tall / 2.0 + 3.0), _cut((tr("%s, DAY %d, %s") % [q.world.place, q.world.day, Game.money_text(q.world.money)]), (b - shot.end.x - 20) / 0.8), c if on else DIM, 0.8)
+					_tx(Vector2(shot.end.x + 10, y + tall / 2.0 + 3.0), _cut(((tr(_mode_name(q.world.mode)) + " · " if q.world.has("mode") else "") + tr("%s, DAY %d, %s") % [q.world.place, q.world.day, Game.money_text(q.world.money)]), (b - shot.end.x - 20) / 0.8), c if on else DIM, 0.8)
 					return
 				if Look.kind in ["meridian", "sheet", "sector"] and not on: _hair(a, y + _tall(q) - 0.4, b - a)
 				_tx(Vector2(a + 10, ty), _cut(q.label, b - a - 40), c)

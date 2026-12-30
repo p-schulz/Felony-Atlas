@@ -40,6 +40,13 @@ func forget() -> void:
 	done.clear()
 	for f: String in rep: rep[f] = 0
 	_save()
+const ENDS: Array[String] = ["moving_day", "first_day"]
+static func _in_mode(m: Dictionary) -> bool:
+	match Game.mode:
+		"learn": return m.has("lesson")
+		"free": return false
+		"story": return not m.has("lesson") or not Game.feats.done.has("school")
+	return true
 var count := 0                     # whatever ended with "Mission complete": story, lessons, contracts, one's own
 ## For worlds from before there was a counter: what can still be told.
 func recount() -> void: count = data.missions.filter(func(m: Dictionary) -> bool: return done.has(m.id)).size() + Game.endless.level
@@ -60,7 +67,8 @@ func available() -> Array[Dictionary]:
 func _due(m: Dictionary) -> bool:
 	return not done.has(m.id) and _here(m) and m.needs.all(func(n: String) -> bool: return done.has(n)) and not m.get("unless", []).any(func(n: String) -> bool: return done.has(n))
 ## Some missions belong to one map (tools/make-tutorial-map.mjs).
-func _here(m: Dictionary) -> bool: return not m.has("map") or Game.world and Game.world.package and Game.world.package.manifest.get("name", "") == m.map
+## The tutorial has nothing but lessons and the sandbox no story at all. Who finished the lessons is spared them in later stories.
+func _here(m: Dictionary) -> bool: return _in_mode(m) and (not m.has("map") or Game.world and Game.world.package and Game.world.package.manifest.get("name", "") == m.map)
 ## Rosa's lessons come one after the other and stop when the story is well under way.
 func lesson() -> Dictionary:
 	for m in available(): if m.get("lesson", false): return m
@@ -98,7 +106,7 @@ func standing() -> String:
 func pick_up() -> void:
 	var list := available() if Game.classic.on else [] as Array[Dictionary]
 	var wish := favour() if Game.classic.on else {}
-	var more := Game.classic.on and Game.jobs.done >= 1
+	var more := Game.classic.on and (Game.jobs.done >= 1 or Game.mode == "free")
 	if list.is_empty() and wish.is_empty() and not more and not Custom.any(): Game.jobs.answer(); return
 	var own := Custom.offered() if Game.classic.on else [] as Array[Dictionary]
 	# The lesson, then the main story, so that side missions cannot crowd it out.
@@ -695,6 +703,8 @@ func _complete() -> void:
 	var job := j.job
 	var m: Dictionary = job.mission
 	if not m.has("gen"): done[m.id] = true
+	if m.id in ENDS and Game.feats.done and not Game.feats.told and Game.mode == "story": Bus.note.emit("The story is told. From now on your cheats work in story worlds too.")
+	if m.id in ENDS: Game.feats.finished()
 	for f: String in job.sets: done[f] = true
 	var words: Array[String] = []
 	for f: String in job.rep:
@@ -709,7 +719,7 @@ func _complete() -> void:
 	else: Game.feats.note("job"); if not m.has("lesson"): Game.feats.note("mission")
 	Game.tally.close(job, 0 if m.has("lesson") else job.reward)
 	Bus.banner.emit("Mission complete", "+%s   %s" % [Game.money_text(job.reward), " · ".join(words)], "good")
-	if job.outro and ComicPages.fits(m): _after = { "lines": _lines(job.outro, job.steps[job.i]), "how": { "part": "out", "mission": m, "raw": job.outro.map(func(l: Array) -> String: return l[1]), "end": m.id in ["moving_day", "first_day"] }, "t": 2.0 }
+	if job.outro and ComicPages.fits(m): _after = { "lines": _lines(job.outro, job.steps[job.i]), "how": { "part": "out", "mission": m, "raw": job.outro.map(func(l: Array) -> String: return l[1]), "end": m.id in ENDS }, "t": 2.0 }
 	else: _say(job.outro, job.steps[job.i], true)
 	if m.has("then"): (m.then as Callable).call()
 	_save()
@@ -717,7 +727,9 @@ func _complete() -> void:
 	if m.has("chain"): _chain = m.chain; _next_lesson = 9.0
 	if m.has("lesson"):
 		if lesson(): _next_lesson = 5.0
-		else: Game.feats.note("school")
+		else:
+			Game.feats.note("school")
+			if Game.mode == "learn": Bus.note.emit("That was all of it. The story and the sandbox are under NEW GAME.")
 ## Called when a mission fails; what it brought into the city leaves again.
 ## people: those of the story too; after a good end they walk away by themselves.
 func clear(people := true) -> void:

@@ -79,7 +79,7 @@ void fragment() {
 		albedo = mix(albedo, vec3(0.16, 0.07, 0.03), rust * 0.6);
 		m *= 1.0 - max(dirt, rust); r = mix(r, 0.95, max(dirt, rust)); gloss *= 1.0 - max(dirt, rust);
 		if (dead) { albedo = albedo * 0.2 + vec3(0.012) * (0.5 + fine); m = 0.0; r = 0.95; gloss = 0.0; glow = vec3(0.0); }
-		vec2 pw = wx_surface(albedo, r, m, n, v_pos.xyz, v_pos.w, 0.5, 0.0, 0.0, 0.9, -1.0);
+		vec2 pw = wx_surface(albedo, r, m, n, v_pos.xyz, v_pos.w, 0.5, 0.0, 0.0, 0.9, -1.0, 0.0);
 		NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 		ALBEDO = to_output(albedo); ROUGHNESS = r; METALLIC = m; SPECULAR = 0.4;
 		vec3 lit = light_in(n, (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz);

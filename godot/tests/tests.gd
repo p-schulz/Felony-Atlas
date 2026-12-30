@@ -28,7 +28,7 @@ func _ready() -> void:
 	main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	main.set_process(false)
-	for t: String in ["live"] if only == "live" else ["packages", "textures", "daylight", "weather", "drive", "small", "bench", "start", "enter", "jobs", "combat", "medics", "bumps", "corners", "reel", "sandbox", "town", "sites", "police", "search", "duty", "beat", "stream", "finds", "tank", "heli", "water", "poles", "props", "bikes", "places", "trade", "rules", "rails", "news", "app", "money", "extras", "streets", "power", "load", "below", "indoors", "tunnels", "santa", "festive", "feasts", "gifts", "race", "feats", "plants", "fire", "fronts", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "pages", "scanner", "again", "editor", "traffic", "input", "look", "choices", "signs", "works", "size", "ui", "film", "worlds", "sound", "maker", "boarding", "damage", "churches", "tracks", "outskirts", "clothes", "impact", "habits", "alarms", "horns", "drinks", "interface", "themes", "net", "company", "eras"]:
+	for t: String in ["live"] if only == "live" else ["packages", "textures", "daylight", "weather", "drive", "small", "bench", "start", "enter", "jobs", "combat", "medics", "bumps", "corners", "reel", "sandbox", "town", "sites", "police", "search", "duty", "beat", "stream", "finds", "tank", "heli", "water", "poles", "props", "bikes", "places", "trade", "rules", "rails", "news", "app", "money", "extras", "streets", "power", "load", "below", "indoors", "tunnels", "santa", "festive", "feasts", "gifts", "race", "feats", "plants", "fire", "fronts", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "pages", "scanner", "again", "editor", "traffic", "input", "look", "choices", "signs", "works", "size", "ui", "film", "worlds", "sound", "maker", "boarding", "damage", "churches", "tracks", "outskirts", "clothes", "impact", "habits", "alarms", "horns", "drinks", "interface", "themes", "net", "company", "eras", "modes", "edges"]:
 		if only and t not in only.split(",") and t != "start": continue
 		var t0 := Time.get_ticks_msec()
 		var f := failed
@@ -3633,7 +3633,7 @@ func t_ui() -> void:
 	ok(Settings.get_value("weather") != "clear" and Game.world.weather.preset == Settings.get_value("weather"), "the weather changes from the menu")
 	Settings.put("weather", "clear")
 	m.leave.emit()
-	ok(not Game.running and m.visible and m._rows[0].label == "NEW WORLD", "to the title")
+	ok(not Game.running and m.visible and m._rows[0].label == "NEW GAME", "to the title")
 ## The film before a new world: from the first shot to the player's own camera, and gone at a key.
 func t_film() -> void:
 	await fresh({ "film": true })
@@ -3803,6 +3803,52 @@ func t_first() -> void:
 	ok(m._rows[-1].label in ["READY", tr("READY")], "then it is done"); m._go_back(); m._go_back()
 	Settings.values.setup = false; m._go_back()
 	ok(Settings.get_value("setup") and m._page == "main", "leaving them is an answer too")
+## Tutorial, story and sandbox: who has a story, and who may cheat.
+func t_modes() -> void:
+	var f := Game.feats
+	var was := [f.done.duplicate(), f.told, f.active.duplicate()]
+	var head := func(mode: String) -> Dictionary: return { "head": { "id": "modes-1", "name": "M", "map": "test-town", "place": "T", "half": 300.0, "seed": 5, "secs": 0.0, "day": 1, "money": 0, "missions": 0, "played": 0.0, "format": 1, "version": "0", "mode": mode } }
+	var cheat: String = Feats.CHEATS.keys().filter(func(c: String) -> bool: return not Feats.CHEATS[c].has("once") and not Feats.CHEATS[c].has("armed"))[0]
+	for id: String in Feats.LIST: f.done[id] = 1
+	f.told = false; f.active[cheat] = true
+	var kinds := func() -> Array: return [Story.data.missions.filter(func(m: Dictionary) -> bool: return m.has("lesson") and Story._in_mode(m)).size(), Story.data.missions.filter(func(m: Dictionary) -> bool: return not m.has("lesson") and Story._in_mode(m)).size()]
+	await fresh(head.call("story"))
+	ok(Game.mode == "story" and kinds.call()[1] > 50 and not f.on(cheat) and not f.usable(cheat) and Game.classic.on, "a story without cheats", [Game.mode, kinds.call(), f.on(cheat), Game.classic.on])
+	f.finished()
+	ok(f.told and f.on(cheat), "until its end was seen once")
+	f.told = false
+	await fresh(head.call("free"))
+	ok(kinds.call() == [0, 0] and f.on(cheat), "a sandbox with cheats and without a story", [kinds.call(), f.on(cheat)])
+	await fresh(head.call("learn"))
+	ok(kinds.call()[0] >= 10 and kinds.call()[1] == 0, "a tutorial with nothing but lessons", kinds.call())
+	await fresh()
+	ok(Game.mode == "" and kinds.call()[1] > 50 and f.on(cheat), "a world from before has everything, as before", [Game.mode, kinds.call(), f.on(cheat)])
+	f.done = was[0]; f.told = was[1]; f.active = was[2]
+	main.menu._go("modes"); ok(main.menu._rows[0].k == "cards" and main.menu._rows[0].cards.size() == 3, "three cards"); main.menu._root()
+## What stops one, and where it ends: handrails, the parapet of an underground entrance.
+func t_edges() -> void:
+	await main.world.load_map(MapPackage.find("stuttgart-small")); main.start({ "seed": 5 }); main.menu.visible = false
+	var m := Game.map
+	var open := 0
+	var sides := 0
+	for s: Dictionary in Game.world.objects.stairs:
+		for i in s.path.size() - 1:
+			var a := Vector3(s.path[i].x, s.path[i].y, s.path[i].h)
+			var b := Vector3(s.path[i + 1].x, s.path[i + 1].y, s.path[i + 1].h)
+			var c := (a + b) / 2.0
+			if a.distance_to(b) < 2.5 or absf(a.z - b.z) < 0.5 or c.z < s.path[0].h + 1.2: continue
+			for k: float in [-0.75, 0.75]:
+				var q := Vector2(c.x, c.y) + Vector2(b.x - a.x, b.y - a.y).normalized().orthogonal() * k
+				sides += 1; open += int(not m.blocked(q.x, q.y, c.z, 1.5, 0.8, 0.25))
+	ok(sides > 300 and open < sides / 50, "nobody falls off the stairs to a roof", [open, sides])
+	var low := 0
+	var high := 0
+	var wells: Array = Game.world.city.get("wells", [])
+	for w: Dictionary in wells:
+		var q := Vector2(w.x, w.y) + Vector2.from_angle(w.yaw) * 3.0
+		low += int(m.car_blocked(q.x, q.y, w.yaw, 4.0, 1.8, w.h, 1.5)); high += int(m.car_blocked(q.x, q.y, w.yaw, 4.0, 1.8, w.h + 9.0, 1.5))
+	ok(wells.size() > 5 and low == wells.size() and high <= wells.size() / 4, "an underground entrance stops a car, not a helicopter", [low, high, wells.size()])
+	await fresh()
 ## Contracts: someone in the street, goods, a counter behind a door.
 func t_marks() -> void:
 	var j := Game.jobs

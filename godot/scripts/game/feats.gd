@@ -138,7 +138,11 @@ var _bangs: Array[float] = []      # when vehicles exploded
 var _metres := 0.0
 var _worst := 0                    # the most heat since the police lost the player
 
-func on(cheat: String) -> bool: return active.has(cheat) and Game.session == null       # not in company
+var told := false                  # the story was played to its end once, in any world
+## A story is played without cheats the first time.
+func allowed() -> bool: return told or Game.mode != "story"
+func finished() -> void: if not told: told = true; store()
+func on(cheat: String) -> bool: return active.has(cheat) and Game.session == null and allowed()       # not in company
 func goal(id: String) -> int: return LIST[id].get("goal", 1)
 func unlocked(cheat: String) -> bool:
 	for id: String in LIST: if LIST[id].cheat == cheat: return done.has(id)
@@ -207,7 +211,7 @@ func use(cheat: String) -> bool:
 			if cheat == "yule": Game.magic.changed()
 			store()
 	return true
-func usable(cheat: String) -> bool: return unlocked(cheat) and (not CHEATS[cheat].has("once") or Game.running) and (not CHEATS[cheat].has("armed") or Game.classic.on)
+func usable(cheat: String) -> bool: return unlocked(cheat) and allowed() and (not CHEATS[cheat].has("once") or Game.running) and (not CHEATS[cheat].has("armed") or Game.classic.on)
 
 ## Once a frame, while the player's collisions are still known.
 func update(dt: float) -> void:
@@ -254,9 +258,10 @@ func launch(from: Vector2) -> void:
 	q.go_limp(Vector3(u.x * FLIGHT.x, u.y * FLIGHT.x, FLIGHT.y), Vector3(u.x * 3.0, u.y * 3.0, 0.0), 1.4)
 
 func restore() -> void:
-	done.clear(); progress.clear(); active.clear(); _dirty = false
+	done.clear(); progress.clear(); active.clear(); _dirty = false; told = false
 	var cfg := ConfigFile.new()
 	if Settings.volatile or cfg.load(PATH) != OK: return
+	told = cfg.get_value("story", "told", false) == true
 	for id: String in LIST:
 		var n: Variant = cfg.get_value("progress", id, 0)
 		if n is int and n > 0: progress[id] = mini(n, goal(id)); if n >= goal(id): done[id] = true
@@ -267,6 +272,7 @@ func store() -> void:
 	var cfg := ConfigFile.new()
 	for id: String in progress: cfg.set_value("progress", id, progress[id])
 	for c: String in active: cfg.set_value("cheats", c, true)
+	if told: cfg.set_value("story", "told", true)
 	cfg.save(PATH)
 ## Counts are kept along with the world.
 func store_later() -> void: if _dirty: store()

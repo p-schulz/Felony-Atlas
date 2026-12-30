@@ -52,7 +52,7 @@ func setup() -> void:
 # ---------- what there is of it ----------
 ## Has the story handed this out? A step may lend it earlier.
 func has(what: String) -> bool:
-	if Game.sandbox.on: return true
+	if (Game.sandbox.on or Game.mode == "free"): return true
 	var d: Dictionary = Game.story.done
 	if d.has("ending_law") or d.has("deleted") and not d.has("campaign_trail"): return false
 	return d.has(FROM[what]) or what in _step().get("kit", [])
@@ -61,7 +61,7 @@ func nobody() -> bool: return Game.story.done.has("deleted")
 func _step() -> Dictionary:
 	var job: Dictionary = Game.jobs.job
 	return job.steps[job.i] if Game.jobs.state == "active" and job.get("kind", "") == "story" else {}
-func _all() -> bool: return Game.sandbox.on or Game.story.done.has("ending_chair") or Game.jobs.state == "active" and Game.jobs.job.get("kind", "") == "story" and Game.jobs.job.mission.id == "zero"
+func _all() -> bool: return (Game.sandbox.on or Game.mode == "free") or Game.story.done.has("ending_chair") or Game.jobs.state == "active" and Game.jobs.job.get("kind", "") == "story" and Game.jobs.job.mission.id == "zero"
 
 # ---------- on and off ----------
 func press() -> void:
@@ -278,7 +278,7 @@ func update(dt: float) -> void:
 func tags() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	if not on: return out
-	var knows: bool = Game.story.done.has("true_north") or Game.sandbox.on
+	var knows: bool = Game.story.done.has("true_north") or (Game.sandbox.on or Game.mode == "free")
 	var key: String = tr("Enter") if Game.touch else Signs.hint("use", JOY_BUTTON_Y)
 	for q in _people:
 		var w: Dictionary = q.who
