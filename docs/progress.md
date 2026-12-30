@@ -1325,3 +1325,4 @@ Version 1.1.0.
 - Restyled with it: comic words, wasted, busted, mission titles, achievement cards.
 - Not restyled: city, menus, themes, films and trailers.
 - Test: `only=pages`. Not tested: a real phone, a real controller.
+- `VERSION` is 1.2.0: merging releases Android, Linux and Windows. macOS is built locally.
