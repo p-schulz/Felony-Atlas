@@ -100,7 +100,7 @@ func _input(e: InputEvent) -> void:
 func _touch(i: int, at: Vector2, down: bool) -> void:
 	if down:
 		for k: Knob in _knobs.values():
-			if not k.visible or k.finger >= 0 or not k.rect.grow(6).has_point(at): continue
+			if not k.visible or _covered(k) or k.finger >= 0 or not k.rect.grow(6).has_point(at): continue
 			k.finger = i
 			_press(k.name, true)
 			get_viewport().set_input_as_handled()
@@ -173,10 +173,14 @@ func sync(driving: bool, use_text: String, use_ready: bool, classic: bool, tank:
 	_knobs.turret_l.visible = tank; _knobs.turret_r.visible = tank
 	if before != [_knobs.use.text, _knobs.jump.text, _ready_hint, _knobs.horn.visible, _knobs.fire.visible, _knobs.turret_l.visible, _knobs.duty.visible, _knobs.duty.text]: queue_redraw()
 
+var _room := Rect2()
+func _covered(k: Knob) -> bool: return _room.has_area() and (get_global_transform_with_canvas() * k.rect).intersects(_room)
+func _process(_dt: float) -> void:
+	if ChoiceBox.cover != _room: _room = ChoiceBox.cover; queue_redraw()
 func _draw() -> void:
 	var font := get_theme_default_font()
 	for k: Knob in _knobs.values():
-		if not k.visible: continue
+		if not k.visible or _covered(k): continue
 		var hot: bool = k.finger >= 0 or (k.name == "tilt" and tilt_on)
 		var fill := ACCENT if hot else Color(0.063, 0.071, 0.082, 0.55) if Look.kind == "street" else Color(Look.SOOT, 0.6 if Look.kind != "sheet" else 0.8)
 		var edge := ACCENT if hot or (k.name == "use" and _ready_hint) else k.border

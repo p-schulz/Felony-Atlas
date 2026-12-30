@@ -28,7 +28,7 @@ func _ready() -> void:
 	main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	main.set_process(false)
-	for t: String in ["live"] if only == "live" else ["packages", "textures", "daylight", "weather", "drive", "small", "bench", "start", "enter", "jobs", "combat", "medics", "bumps", "corners", "reel", "sandbox", "town", "sites", "police", "search", "duty", "beat", "stream", "finds", "tank", "heli", "water", "poles", "props", "bikes", "places", "trade", "rules", "rails", "news", "app", "money", "extras", "streets", "power", "load", "below", "indoors", "tunnels", "santa", "festive", "feasts", "gifts", "race", "feats", "plants", "fire", "fronts", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "pages", "scanner", "again", "editor", "traffic", "input", "look", "choices", "signs", "works", "size", "ui", "film", "worlds", "sound", "maker", "boarding", "damage", "churches", "tracks", "outskirts", "clothes", "impact", "habits", "alarms", "horns", "drinks", "interface", "themes", "net", "company", "eras", "modes", "edges"]:
+	for t: String in ["live"] if only == "live" else ["packages", "textures", "daylight", "weather", "drive", "small", "bench", "start", "enter", "jobs", "combat", "medics", "bumps", "corners", "reel", "sandbox", "town", "sites", "police", "search", "duty", "beat", "stream", "finds", "tank", "heli", "water", "poles", "props", "bikes", "places", "trade", "rules", "rails", "news", "app", "money", "extras", "streets", "power", "load", "below", "indoors", "tunnels", "santa", "festive", "feasts", "gifts", "race", "feats", "plants", "fire", "fronts", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "pages", "scanner", "doubts", "again", "editor", "traffic", "input", "look", "choices", "signs", "works", "size", "ui", "film", "worlds", "sound", "maker", "boarding", "damage", "churches", "tracks", "outskirts", "clothes", "impact", "habits", "alarms", "horns", "drinks", "interface", "themes", "net", "company", "eras", "modes", "edges"]:
 		if only and t not in only.split(",") and t != "start": continue
 		var t0 := Time.get_ticks_msec()
 		var f := failed
@@ -2415,7 +2415,7 @@ func t_german() -> void:
 	for a: String in d.acts: want[a] = 1
 	var scan := func(v: Variant, me: Callable) -> void:
 		if v is Array:
-			if v.size() == 2 and v[0] is String and v[1] is String and d.characters.has(v[0]): want[v[1]] = 1
+			if v.size() in [2, 3] and v[0] is String and v[1] is String and d.characters.has(v[0]) and not d.characters.has(v[1]): want[v[1]] = 1
 			else: for q: Variant in v: me.call(q, me)
 		elif v is Dictionary:
 			for k: String in v:
@@ -2443,6 +2443,7 @@ func t_german() -> void:
 	for q: Array in Handset.LATER: want[q[0]] = 1
 	for q: String in Handset.TITLES.values() + Handset.ABLE.values() + ["Select", "SPRING", "SUMMER", "AUTUMN", "WINTER"]: want[q] = 1
 	for q: Dictionary in d.missions: want[q.brief] = 1
+	for q: String in Story.ODDITIES + ["Plus-minus one. I have never been so proud."]: want[q] = 1
 	for q: Dictionary in d.characters.values(): if q.has("card"): want[q.card] = 1
 	for q: String in Keys.MOUSE.values(): want[q] = 1
 	for q: Array in News.STORIES.values() + News.QUIET: want[q[-2]] = 1; want[q[-1]] = 1
@@ -2644,7 +2645,7 @@ func t_pages() -> void:
 		if not d.missions.has(m.id): ok(m.has("lesson") or m.has("map"), "every mission of the story is drawn", m.id); continue
 		var meets: Array = m.steps.filter(func(s: Dictionary) -> bool: return s.type == "meet")
 		for how: Dictionary in [{ "part": "in", "l": m.intro, "act": int(m.act) }, { "part": "out", "l": m.get("outro", []), "end": true }] + meets.map(func(s: Dictionary) -> Dictionary: return { "part": "at", "l": s.scene, "n": meets.find(s), "cast": [s.with] + s.get("also", []) }):
-			how.mission = m; how.raw = how.l.map(func(l: Array) -> String: return l[1])
+			how.l = Game.story.live(how.l); how.mission = m; how.raw = how.l.map(func(l: Array) -> String: return l[1])
 			var lines := Game.story._lines(how.l, { "x": 0.0, "y": 0.0 })
 			var told := ""
 			for p in g._write(lines, how):
@@ -2779,6 +2780,7 @@ func t_story() -> void:
 					if q.aboard: p.car.x = q.to_x; p.car.y = q.to_y
 					elif Game.cast.here(q.with): var o: PedBody = Game.cast.units[q.with].officer; p.car.x = o.x + 2.0; p.car.y = o.y; p.car.h = o.h; q.wait = 9.0
 					p.x = p.car.x; p.y = p.car.y; p.h = p.car.h; p.vx = 0.0; p.vy = 0.0
+					if q.get("whole", false): Game.cast._told = 99; main.hud.dialog.clear()
 				if q.type == "hack" and Game.marks.wares:
 					if p.mode == PlayerBody.CAR: p.exit(false)
 					var w := Game.marks.wares[0]
@@ -2831,6 +2833,33 @@ func t_story() -> void:
 	ok(s.asking.size() > 0, "the phone asks")
 	main.use()
 	ok(j.job.get("kind", "") == "story", "and the story begins")
+## What depends on the run: the counters, the lines, the eraser that asks, the scanner that is less sure.
+func t_doubts() -> void:
+	await fresh()
+	var s := Game.story
+	var c := Game.scanner
+	s.done.clear(); s.noes.clear(); s.tidied = 0
+	ok(s.friction() == 0 and s.holds("n<6") and not s.holds("n>5"), "a zero")
+	for id: String in ["receipt", "fixed_points", "posters", "the_line"]: s.done[id] = true
+	ok(s.friction() == 5, "who only does what is needed", s.friction())
+	for id: String in ["clean", "night_mail", "furniture", "brandt_out", "read_212"]: s.done[id] = true
+	ok(s.friction() == 13 and s.holds("n>10,read_212,!read_211") and not s.holds("!read_212"), "who does all of it on paper", s.friction())
+	ok(s.live([["self", "a"], ["self", "b", "n<6"], ["self", "c", "n>10"]]).map(func(l: Array) -> String: return l[1]) == ["a", "c"], "lines of this run")
+	ok(c.margin() == 0 and c.own().ends_with("± 1"), "the plus-minus is hidden", [c.margin(), c.own()])
+	s.done.below_zero = true; ok(c.margin() == 35, "and then it is not", c.margin())
+	c.cells = 4.0; s.done[Scanner.FROM.eraser] = true
+	c.erase_street(); ok(c.holes.is_empty(), "the eraser asks"); run(0.5); c.erase_street()
+	ok(c.holes.size() == 1 and s.tidied == 1 and s.noes.is_empty(), "twice is a yes")
+	c.erase_street(); run(Scanner.ASKS + 0.5); ok(s.noes.size() == 1 and c.holes.size() == 1 and s.friction() == 14, "nothing is a no", s.noes)
+	c.erase_street(); run(Scanner.ASKS + 0.5); ok(s.noes.size() == 1, "counted once a mission")
+	var kept: Dictionary = Game.save.world_state().story if Game.save.has_method("world_state") else { "noes": s.noes.keys(), "tidied": s.tidied }
+	ok(kept.noes.size() == 1 and kept.tidied == 1, "kept with the world")
+	s.done.erase("receipt"); s.done.deleted = true
+	var heard := []
+	var hear := func(l: Array, _r: bool) -> void: heard.append(l[0].text)
+	Bus.said.connect(hear); s._odd = 0.0; main.hud.dialog.clear(); Game.classic.heat = 0.0; s.asking = {}; s._oddity(0.1); Bus.said.disconnect(hear)
+	ok(heard.size() == 1, "the city corrects what was right", heard)
+	s.done.clear(); s.noes.clear(); s.tidied = 0; c.clear()
 ## The survey view: who may use it when, and what it switches.
 func t_scanner() -> void:
 	await fresh()

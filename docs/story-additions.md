@@ -1,6 +1,6 @@
-# Felony Atlas: additions to the story (draft)
+# Felony Atlas: additions to the story 
 
-To read and decide on. None of this is in the game yet. It works the "narrative additions" proposals into the story as it
+**In the game since 1.3.0.** Every line as it is spoken: [story.md](story.md). How it works: *Doubts* in [progress.md](progress.md). This is the text it was built from; it works the "narrative additions" proposals into the story as it
 stands ([story-script.md](story-script.md), every line in [story.md](story.md)). No new missions, no new characters who need a
 face. About 60 new lines, three counters, one new choice, one new thing on the scanner.
 
@@ -232,7 +232,15 @@ crooked. People use it.
 - Code: three counters in the save game, the question at the eraser, the ± on the scanner, lines that depend on a number.
 - Old save games go on. Their counters are worked out from the missions they have done.
 
-# To decide
+# Built differently
+
+- Mira's plus-minus line opens 34 instead of ending it, and she says that she puts it back. Otherwise nobody would know why the scanner changes.
+- Viktor's 'I picked up' follows his question about Emil on the same ride, whether or not anybody mentions the tape.
+- Walter Blank's 34 is said by Mika to Thal. On the scanner nobody would have met him.
+- What 'Ten to Six' does with the lights is told when the Atlas goes off, in 55. The zebra crossing is told on the ride, not painted into the city.
+- The corrections are text in the dialog box and the newspaper, not spoken.
+
+# Decided: all three as drafted
 
 1. **The call.** Emil thinks for 26 years that Rosa hung up on him. Is that better than plain waiting, or one turn too many? The draft
    says better: it gives Viktor a guilt that has nothing to do with maps.

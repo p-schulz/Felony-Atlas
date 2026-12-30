@@ -5,6 +5,7 @@ extends PanelContainer
 
 var _col := VBoxContainer.new()
 var _shown := {}
+static var cover := Rect2()         # where it is on the screen: buttons for the thumbs make room (Touch)
 
 func _ready() -> void:
 	Look.clothe(self, ["panel"], "RUST", 12.0, 0.93)
@@ -15,7 +16,7 @@ func _ready() -> void:
 func _process(_dt: float) -> void:
 	var q: Dictionary = Game.story.asking if Game.story else {}
 	visible = not q.is_empty() and not q.get("ring", false)      # those are RingBox's
-	if not visible: _shown = {}; return
+	if not visible: _shown = {}; cover = Rect2(); return
 	if not is_same(q, _shown):
 		_shown = q
 		# A fixed width: wrapped text needs one to know its height.
@@ -41,8 +42,9 @@ func _process(_dt: float) -> void:
 		if q.has("sub"):
 			var l := Label.new()
 			l.text = tr(q.sub); l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; l.custom_minimum_size.x = w
-			l.add_theme_color_override("font_color", Look.DUST); l.add_theme_font_size_override("font_size", Look.letters(12))
+			l.add_theme_color_override("font_color", Look.BONE if q.has("loud") else Look.DUST); l.add_theme_font_size_override("font_size", Look.letters(15 if q.has("loud") else 12))
 			_col.add_child(l)
 	for i in q.options.size(): (_col.get_child(i + 1) as Button).set_pressed_no_signal(i == q.at)
 	reset_size()
 	position = ((get_parent() as Control).size - size) * Vector2(0.5, 0.42)
+	cover = get_global_transform_with_canvas() * Rect2(Vector2.ZERO, size)

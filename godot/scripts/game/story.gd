@@ -5,6 +5,7 @@ class_name Story
 ## come along; both: Cast) and tail (follow a car unseen). "chain": the mission that follows at once. Places are
 ## picked in whatever city is loaded. What a mission needs: `needs` and `unless` (missions, flags),
 ## `min` and `max` (standing with factions, -10 to 10; odd jobs raise it). Progress is kept with the world.
+## A line is [who, text] or [who, text, when]: see holds().
 
 const FILE := "res://story/story.json"
 const COLORS := { "pickup": Jobs.PICKUP, "drop": Jobs.DROP, "check": Jobs.CHECK, "car": Jobs.CAR, "foe": 0xff5ad0 }
@@ -20,6 +21,8 @@ const ACTIONS := { "{use}": ["use"], "{map}": ["map"], "{work}": ["duty"], "{arm
 
 static var data := {}
 var done := {}                     # missions and flags
+var noes := {}                     # when the eraser was left at its question: once per mission told
+var tidied := 0                    # streets erased
 var rep := {}
 var asking := {}                   # { text, options: [String], pick: Callable, phone, at }
 var _foes: Array[Classic.Unit] = []
@@ -37,7 +40,7 @@ func _init() -> void:
 ## Progress is part of the world (SaveGame).
 func _save() -> void: Game.save.due = true
 func forget() -> void:
-	done.clear()
+	done.clear(); noes.clear(); tidied = 0; _odd = 60.0
 	for f: String in rep: rep[f] = 0
 	_save()
 const ENDS: Array[String] = ["moving_day", "first_day"]
@@ -54,6 +57,43 @@ func recount() -> void: count = data.missions.filter(func(m: Dictionary) -> bool
 func odd_jobs() -> int: return maxi(0, Game.jobs.done - count)
 ## Missions of the main story told so far.
 func told() -> int: return data.missions.filter(func(m: Dictionary) -> bool: return done.has(m.id) and not m.has("lesson")).size()
+## How little Mika is still a zero: what was hesitated over and refused, what was delivered on paper, less the erased
+## streets. Nobody is told while playing. All but the eraser follows from the missions, so older worlds have it too.
+func friction() -> int:
+	var n := mini(4, noes.size()) - tidied / 3
+	for f: String in ["clean", "brandt_out", "read_212", "fixed_points", "receipt", "posters", "the_line"]: n += int(done.has(f))
+	if done.has("receipt") and not done.has("overtime"): n += 1
+	return maxi(0, n + 3 * int(done.has("night_mail")) + 2 * int(done.has("furniture")))
+## A condition: "n>5", "n<6" (friction), "flag", "!flag", several with commas.
+func holds(when: String) -> bool:
+	for q in when.split(",", false):
+		var ok: bool
+		if q.begins_with("n>"): ok = friction() > int(q.substr(2))
+		elif q.begins_with("n<"): ok = friction() < int(q.substr(2))
+		else: ok = done.has(q.trim_prefix("!")) != q.begins_with("!")
+		if not ok: return false
+	return true
+## The lines that are said in this run.
+func live(lines: Array) -> Array: return lines.filter(func(l: Array) -> bool: return l.size() < 3 or holds(l[2]))
+## The eraser was left at its question.
+func hesitate() -> void:
+	if Game.mode not in ["learn", "free"] and not noes.has(told()): noes[told()] = true; _save()
+## Without its zero the Atlas corrects what was right.
+const ODDITIES: Array[String] = [
+	"The number 4 tram has been re-routed through the number 4 tram. Passengers are asked to be patient with it.",
+	"Fourteen parcels were delivered to the same letterbox today. The letterbox has been given a credit limit.",
+	"The fire brigade reached a fire in nine minutes. There was no fire. It has been asked to wait.",
+	"The town hall has been vacant for fourteen days, according to the town hall.",
+	"Everybody on the left side of the street has been congratulated on their birthday. It is a one-way birthday.",
+	"Two ambulances met at one patient. Both had right of way."]
+func adrift() -> bool: return done.has("deleted") and not done.has("receipt")
+var _odd := 60.0                   # s until the next is heard
+var _nth := 0
+func _oddity(dt: float) -> void:
+	_odd -= dt
+	if _odd > 0.0 or Game.classic.level() > 0 or Game.classic.frozen() or Game.session or asking or Game.main.hud.dialog.current() != "": return
+	_odd = randf_range(200.0, 400.0)
+	Bus.say("yasmin" if Game.player.mode == PlayerBody.CAR else "dispatch", ODDITIES[_nth % ODDITIES.size()]); _nth += 1
 static func character(who: String) -> Array:
 	if data.is_empty(): data = JSON.parse_string(FileAccess.get_file_as_string(FILE))
 	var c: Dictionary = data.characters.get(who, {})
@@ -232,9 +272,10 @@ static func _key(k: String) -> String:
 	if k == "{fire}": return Signs.mouse(MOUSE_BUTTON_LEFT)
 	if k == "{arms}" and not Keys.own("weapon_next"): return Signs.mouse(MOUSE_BUTTON_MIDDLE)
 	return " ".join(ACTIONS[k].map(Signs.key))
-func _lines(lines: Array, s: Dictionary) -> Array: return lines.map(func(l: Array) -> Dictionary: return { "who": l[0], "text": _fill(l[1], s) })
+func _lines(lines: Array, s: Dictionary) -> Array: return live(lines).map(func(l: Array) -> Dictionary: return { "who": l[0], "text": _fill(l[1], s) })
 ## Tells it on comic pages (ComicPages.open). False: not now, the dialog box has to do.
 func _pages(lines: Array, s: Dictionary, how: Dictionary, then := Callable()) -> bool:
+	lines = live(lines)
 	if lines.is_empty() or not ComicPages.fits(how.mission): return false
 	how.raw = lines.map(func(l: Array) -> String: return l[1])
 	Game.main.show_pages(_lines(lines, s), how, then)
@@ -248,7 +289,8 @@ func _tell_end(dt: float) -> void:
 	if Game.jobs.state != "active" and not Game.tumble.active and not Game.boarding.active and ComicPages.fits(q.how.mission): Game.main.show_pages(q.lines, q.how, Callable())
 	else: Bus.said.emit(q.lines, false)
 func _say(lines: Array, s: Dictionary, replace := false) -> void:
-	if lines: Bus.said.emit(_lines(lines, s), replace)
+	var now := _lines(lines, s)
+	if now: Bus.said.emit(now, replace)
 
 ## Works out where a step takes place. False: this city has no such place.
 func _begin(s: Dictionary) -> bool:
@@ -513,7 +555,9 @@ func update(dt: float) -> void:
 	if _next_lesson > 0.0 and j.state != "active":
 		_next_lesson -= dt
 		if _next_lesson <= 0.0: _offer()
-	if j.state != "active" or j.job.kind != "story": return
+	if j.state != "active" or j.job.kind != "story":
+		if adrift(): _oddity(dt)
+		return
 	var p := Game.player
 	var k := Game.classic
 	var s: Dictionary = j.job.steps[j.job.i]
@@ -534,6 +578,8 @@ func update(dt: float) -> void:
 			else:
 				Game.cast.chat(s, dt)
 				ok = Vector2(p.x - s.to_x, p.y - s.to_y).length() < s.get("r", 6.0) and p.mode == PlayerBody.CAR and p.speed() < 2.5
+				# What matters is told to its end, if need be with the engine off.
+				if ok and s.get("whole", false) and not Game.cast.through(s): ok = false
 				if ok: Game.cast.arrives(s)
 		"tail":
 			var c: CarBody = s.target
@@ -611,6 +657,7 @@ func update(dt: float) -> void:
 		"choice":
 			if asking.is_empty():
 				ask(s.text, s.options.map(func(o: Dictionary) -> String: return o.text), func(i: int) -> void: _chosen(s.options[i]))
+				if s.has("sub"): asking.sub = " ".join(live(s.sub).map(func(l: Array) -> String: return tr(l[1]).replace("{n}", str(friction())))); asking.loud = true
 			return
 	if ok: _next(s)
 func _did(s: Dictionary) -> bool:
@@ -678,6 +725,7 @@ func _chosen(o: Dictionary) -> void:
 	for f: String in o.get("rep", {}): job.rep[f] = job.rep.get(f, 0) + o.rep[f]
 	job.reward += int(o.get("bonus", 0))
 	if o.has("outro"): job.outro = o.outro
+	if o.steps.is_empty() and job.i + 1 >= job.steps.size(): _say(o.get("say", []), job.steps[job.i]); _next(job.steps[job.i]); return
 	for i in o.steps.size(): job.steps.insert(job.i + 1 + i, o.steps[i].duplicate(true))
 	# The answer comes with the first thing to do.
 	job.steps[job.i + 1].answer = o.get("say", [])
@@ -719,7 +767,7 @@ func _complete() -> void:
 	else: Game.feats.note("job"); if not m.has("lesson"): Game.feats.note("mission")
 	Game.tally.close(job, 0 if m.has("lesson") else job.reward)
 	Bus.banner.emit("Mission complete", "+%s   %s" % [Game.money_text(job.reward), " · ".join(words)], "good")
-	if job.outro and ComicPages.fits(m): _after = { "lines": _lines(job.outro, job.steps[job.i]), "how": { "part": "out", "mission": m, "raw": job.outro.map(func(l: Array) -> String: return l[1]), "end": m.id in ENDS }, "t": 2.0 }
+	if job.outro and ComicPages.fits(m): _after = { "lines": _lines(job.outro, job.steps[job.i]), "how": { "part": "out", "mission": m, "raw": live(job.outro).map(func(l: Array) -> String: return l[1]), "end": m.id in ENDS }, "t": 2.0 }
 	else: _say(job.outro, job.steps[job.i], true)
 	if m.has("then"): (m.then as Callable).call()
 	_save()

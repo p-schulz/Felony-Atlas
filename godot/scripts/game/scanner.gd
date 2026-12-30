@@ -11,6 +11,7 @@ const CELLS := 4.0
 const REFILL := 9.0                # s for one
 const HOLES := 45.0                # s until somebody notices that a street is missing
 const HOLE := 75.0                 # m
+const ASKS := 3.0                  # s the eraser waits for its answer; none is a no
 ## What it can do, and the mission that brings it.
 const FROM := { "view": "return_to_sender", "signals": "three_lights", "eyes": "legend", "cars": "legend", "gates": "house_call", "lamps": "house_call", "eraser": "safe_house" }
 const COLORS := { "signals": 0x8ef0a0, "gate": 0xffc23a, "lamp": 0xffe0a0, "eye": 0x7fd8ff, "radar": 0x7fd8ff, "police": 0xff5a4a, "alarm": 0xd07aff, "person": 0xe9e2d0, "box": 0xff7a1a }
@@ -58,6 +59,7 @@ func has(what: String) -> bool:
 	return d.has(FROM[what]) or what in _step().get("kit", [])
 ## The Atlas does not know Mika any more: cameras look through them.
 func nobody() -> bool: return Game.story.done.has("deleted")
+func tells() -> bool: return Game.mode not in ["learn", "free"]
 func _step() -> Dictionary:
 	var job: Dictionary = Game.jobs.job
 	return job.steps[job.i] if Game.jobs.state == "active" and job.get("kind", "") == "story" else {}
@@ -223,9 +225,10 @@ func _through(e: Cameras.Eye) -> void:
 func erase_street() -> void:
 	if not has("eraser"): Bus.note.emit("The map is read-only."); return
 	var p := Game.player
-	if Game.now - _sure > 4.0 or Game.now < _sure: _sure = Game.now; Bus.note.emit(tr("Delete %s? Are you sure? Once more for yes.") % Game.jobs.place_name(p.x, p.y)); return
+	if _sure < 0.0 or Game.now < _sure: _sure = Game.now; Bus.note.emit(tr("Delete %s? Are you sure? Once more for yes.") % Game.jobs.place_name(p.x, p.y)); return
 	_sure = -9.0
 	if not _pay(3.0): return
+	if tells(): Game.story.tidied += 1
 	holes.append({ "at": Vector2(p.x, p.y), "until": Game.now + HOLES })
 	for u in Game.classic.police: u.path.clear(); u.hunt = Vector2.INF
 	Game.sound.ui("title", -10.0)
@@ -249,6 +252,7 @@ func unseen() -> bool:
 func update(dt: float) -> void:
 	var p := Game.player
 	cells = minf(CELLS, cells + dt / REFILL)
+	if _sure >= 0.0 and Game.now - _sure > ASKS: _sure = -9.0; Game.story.hesitate()
 	if on and (Game.classic.frozen() or Game.below.on() or Game.indoors.on() or p.aloft or Cinema.on or Game.tumble.active or not has("view")): set_on(false)
 	amount = move_toward(amount, 1.0 if on or shown else 0.0, dt * 5.0)
 	holes = holes.filter(func(q: Dictionary) -> bool: return q.until > Game.now)
@@ -264,6 +268,9 @@ func update(dt: float) -> void:
 		_wave = 0.5
 		Game.traffic.force_signals(p.x + cos(p.yaw) * 45.0, p.y + sin(p.yaw) * 45.0, 45.0, 2, 5.0)
 	if not on: return
+	if amount >= 1.0 and tells() and Game.story.done.has("receipt") and not Game.story.done.has("proud") and Game.main.hud.dialog.current() == "":
+		Game.story.done.proud = true
+		Bus.said.emit([{ "who": "self", "text": tr("Plus-minus one. I have never been so proud.") }], false)
 	if eye:
 		if p.speed() > 1.0 or Game.classic.level() > 0 and Game.classic.seen < 0.5: leave(); return
 		_turn = clampf(_turn + (Input.get_axis("tip_down", "tip_up") + Game.main.pad.look) * dt, -1.2, 1.2) if not Game.main.aim_on() else clampf((0.5 - get_viewport().get_mouse_position().x / maxf(1.0, get_viewport().get_visible_rect().size.x)) * 2.4, -1.2, 1.2)
@@ -274,20 +281,34 @@ func update(dt: float) -> void:
 		_think = 0.12
 		_read(); _choose()
 		for q in _people: _seen[q.id] = _seen.get(q.id, 0.0) + 0.12
+## How sure it is of a number. It hid that until Emil turned up; everything Mika does that it has not learned makes it worse.
+func margin() -> int: return clampi(4 + roundi(Game.story.friction() * 2.4), 4, 40) if Game.story.done.has("below_zero") else 0
+func _score(w: Dictionary, id: int) -> int:
+	if margin() < 40: return w.score
+	return clampi(w.score + int(hash([id, int(Game.now * 2.5)]) % 81) - 40, 0, 100)
+static func _number(n: int, more: int) -> String: return Lang.t("Felony %d %%") % n + ("  ± %d" % more if more else "")
+## What it says about Mika.
+func own() -> String:
+	var d: Dictionary = Game.story.done
+	if d.has("ending_chair") and Game.story.friction() > 5: return _number(71, 0)
+	return _number(0, int(d.has("receipt")))
 ## The little signs above it all (Main._arrow).
 func tags() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	if not on: return out
 	var knows: bool = Game.story.done.has("true_north") or (Game.sandbox.on or Game.mode == "free")
 	var key: String = tr("Enter") if Game.touch else Signs.hint("use", JOY_BUTTON_Y)
+	var p := Game.player
+	if knows and tells() and not Game.session and eye == null: out.append({ "pos": Vector3(p.x, p.y, p.h + (p.car.H + 0.6 if p.car else 2.05 * Game.size)), "lines": ["Mika Falk", own()], "color": Color("e9e2d0") })
 	for q in _people:
 		var w: Dictionary = q.who
+		var felony := _score(w, q.id)
 		var mine: bool = target.get("kind", "") == "person" and target.key == q.id
 		var lines: Array = [w.name, tr(w.job)]
 		if mine or w.has("known"): lines.append(tr(w.detail))
-		lines.append(tr("Felony %d %%") % w.score if knows else tr("Layer 7: no access"))
+		lines.append(_number(felony, margin()) if knows else tr("Layer 7: no access"))
 		if mine and words(target): lines.append(key + ": " + tr(words(target)))
-		out.append({ "pos": q.at, "lines": lines, "color": Color("ff5a4a") if knows and w.score >= 80 else Color("7fd8ff") if not w.has("known") else Color("ff7a1a") })
+		out.append({ "pos": q.at, "lines": lines, "color": Color("ff5a4a") if knows and felony >= 80 else Color("7fd8ff") if not w.has("known") else Color("ff7a1a") })
 	for q in _things():
 		var mine: bool = target and target.kind == q.kind and typeof(target.key) == typeof(q.key) and target.key == q.key
 		if not mine and q.kind in ["alarm", "lamp"]: continue

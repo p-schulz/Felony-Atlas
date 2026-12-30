@@ -5,8 +5,9 @@ const s = JSON.parse(readFileSync(at('godot/story/story.json'), 'utf8'));
 const who = k => s.characters[k].full?.split(',')[0] ?? s.characters[k].name;
 const face = k => `<img src="../godot/assets/faces/${k}.png" width="72" align="middle" alt="">`;
 const title = id => s.missions.find(m => m.id === id)?.title;
-const lines = (l, q = '') => (l ?? []).map(([w, t]) => `${q}> **${who(w)}:** ${t}  `).join('\n');
-const FLAG = { badge: 'took the deal with Brandt', clean: 'hung up on Brandt', brandt_done: '"Paid in Full" or "Internal Affairs"', ending_published: 'published the Atlas', ending_kept: 'kept the Atlas', brandt_out: 'got Brandt out', brandt_left: 'left Brandt there', police_done: '"The Last Shift" or "The Day Shift"', ending_law: 'switched the Atlas off', ending_chair: 'kept it running' };
+const when = c => c ? ` *(${c.split(',').map(k => k.startsWith('n>') ? `friction above ${k.slice(2)}` : k.startsWith('n<') ? `friction up to ${k.slice(2) - 1}` : k[0] === '!' ? `unless: ${FLAG[k.slice(1)] ?? k.slice(1)}` : `if: ${FLAG[k] ?? k}`).join(', ')})*` : '';
+const lines = (l, q = '') => (l ?? []).map(([w, t, c]) => `${q}> **${who(w)}:**${when(c)} ${t}  `).join('\n');
+const FLAG = { badge: 'took the deal with Brandt', clean: 'hung up on Brandt', brandt_done: '"Paid in Full" or "Internal Affairs"', ending_published: 'published the Atlas', ending_kept: 'kept the Atlas', brandt_out: 'got Brandt out', brandt_left: 'left Brandt there', police_done: '"The Last Shift" or "The Day Shift"', ending_law: 'switched the Atlas off', ending_chair: 'kept it running', rosa_knows: 'told Rosa that Emil is alive', promise_kept: 'kept the promise to Emil', read_212: 'read all 212', read_211: 'read 211' };
 const WHAT = { go: 'Go', steal: 'Steal', deliver: 'Deliver', wreck: 'Destroy', chase: 'Chase', take_out: 'Fight', survive: 'Hold out', lose_heat: 'Escape', hold: 'Break in', do: 'Do', choice: 'Decide', smash: 'Smash', meet: 'Meet', ride: 'Drive', tail: 'Follow', hack: 'Hack', scan: 'Find in the crowd', fetch: 'Fetch from inside', hand_in: 'Hand in', hit: 'Hit' };
 const rep = r => Object.entries(r ?? {}).map(([f, n]) => `${s.factions[f].name} ${n > 0 ? '+' : ''}${n}`).join(', ');
 const gate = m => [...Object.entries(m.min ?? {}).map(([f, n]) => `${s.factions[f].name} at ${n} or more`), ...Object.entries(m.max ?? {}).map(([f, n]) => `${s.factions[f].name} at ${n} or less`)].join(', ');
@@ -15,6 +16,7 @@ const steps = (list, p = '') => list.map((q, i) => {
   const extra = [q.n && ['take_out', 'survive'].includes(q.type) && `${q.n} opponents`, q.secs && `${q.secs} s`, q.pace && 'against the clock', q.heat && `heat ${Math.floor(q.heat)}`, q.min && `heat ${Math.floor(q.min)}`, q.guards && `${q.guards} guards`, q.blind && 'no arrow', q.wave && 'the lights turn green ahead'].filter(Boolean).join(', ');
   let o = `${p}${i + 1}. **${WHAT[q.type]}:** ${q.label ?? q.text}${extra ? ` (${extra})` : ''}\n`;
   for (const l of [q.say, q.scene, q.talk, q.done]) if (l) o += '\n' + lines(l, p + '   ') + '\n\n';
+  if (q.sub) o += '\nUnder the question:\n\n' + q.sub.map(([w, t, c]) => `${p}   >${when(c)} ${t}  `).join('\n') + '\n\n';
   for (const c of q.options ?? []) o += `\n${p}   **"${c.text}"** (${rep(c.rep)})\n\n${lines(c.say, p + '   ')}\n\n${steps(c.steps, p + '   ')}\n${lines(c.outro, p + '   ')}\n`;
   return o;
 }).join('');
@@ -30,5 +32,5 @@ s.acts.forEach((a, i) => {
     o += `\n### ${m.title}${m.map ? ' (lesson, only in the tutorial town)' : m.lesson ? ' (lesson)' : m.optional ? ' (optional)' : ''}\n\n${m.summary}\n\nFrom ${who(m.giver)}. ${needs ? `After: ${needs}. ` : ''}${gate(m) ? `Standing: ${gate(m)}. ` : ''}Pays $${m.reward}. ${rep(m.rep) || (m.lesson ? 'No standing' : 'Standing depends on the decision')}.${m.give ? ` Also: ${Object.keys(m.give).join(', ')}.` : ''}\n\n${lines(m.intro)}\n\n${steps(m.steps)}\n${m.outro ? 'Done:\n\n' + lines(m.outro) + '\n\n' : ''}Failed:\n\n${lines(m.gripe)}\n`;
   }
 });
-o += `\n## Endings\n\nHalfway, in "True North", the Atlas is published or kept; that decides one mission of act 4 and how people talk to Mika. The end is decided in "Zero Point":\n\n- **Switched off.** The lights blink yellow, the arrow is gone, and so is the survey view. Epilogue: "Ten to Six".\n- **Left running.** The scanner keeps everything it can do, and Mika keeps the scanner. Epilogue: "First Day".\n`;
-writeFileSync(at('docs/story.md'), o.replace(/\{(\w+)\}/g, (a, k) => KEY[k] ?? a));
+o += `\n## Endings\n\nHalfway, in "True North", the Atlas is published or kept; that decides one mission of act 4 and how people talk to Mika. The end is decided in "Zero Point". How it is told also depends on friction, a number nobody shows: refusals, hesitations at the eraser and everything delivered on paper, less a third of the streets erased (\`Story.friction\`):\n\n- **Switched off.** The lights blink yellow, the arrow is gone, and so is the survey view. Epilogue: "Ten to Six".\n- **Left running.** The scanner keeps everything it can do, and Mika keeps the scanner. Epilogue: "First Day".\n`;
+writeFileSync(at('docs/story.md'), o.replace(/\{(\w+)\}/g, (a, k) => k === 'n' ? 'N' : KEY[k] ?? a));

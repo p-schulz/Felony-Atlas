@@ -144,6 +144,7 @@ Everything, sorted. The short version is in the [README](../README.md#the-short-
 - **Musterstadt.** The tutorial town, no download. One square kilometre with a square, an underground, a motorway ring, factories, a harbour, a lake and three jewellers in one street. Rosa has five extra jobs there, one for each thing you would otherwise find out by accident. No such place exists, which is why the underground is on time.
 - **Rosa's lessons.** Five small jobs for the first ten minutes. A tutorial, but she pays, and nobody says "press X to look at the sky".
 - **Six acts, 60 missions, two endings.** [More below](../README.md#the-story), or [the whole script](story.md), spoilers included.
+- **It remembers when you said no.** Nobody mentions it until the last question. Then somebody does, and the endings differ.
 - **The story as a comic.** Ink lines, flat colours, airbrushed skies the colour of a bad decision. 24 frames a second, on purpose. Calls, talks and endings are pages: tilted panels, torn ones when it gets loud, rain and smoke on top, thoughts in red boxes. Prefer short films, or plain text? Options > Story scenes.
 - **People in person.** They wait somewhere, talk to you, get into your car and tell you things you did not ask.
 - **The scanner.** Press C and the city looks the way the Atlas sees it: outlines, and above every head a name, a job, a detail and a number. The number is how likely they are to commit a felony. Yours is zero, which is not a compliment.

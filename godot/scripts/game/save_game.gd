@@ -180,7 +180,7 @@ func capture() -> Dictionary:
 		"player": { "x": at.x, "y": at.y, "h": at.z, "yaw": p.yaw },
 		"classic": { "on": k.on, "heat": 0.0 if out else k.heat, "health": 100.0 if out else k.health, "armour": 0.0 if out else k.armour, "stats": k.stats.duplicate() },
 		"weapons": { "ammo": a.ammo.duplicate(), "current": a.current, "finds": a.finds.map(func(f: Dictionary) -> Array: return [f.id, f.n, f.x, f.y, f.h, f.once, f.gone, f.t]) },
-		"jobs": { "count": Game.jobs.count, "done": Game.jobs.done, "missions": Game.story.count }, "places": Game.places.capture(), "races": Game.race.best.duplicate(), "duty": Game.duty.best.duplicate(), "trade": Game.trade.capture(), "cameras": Game.cameras.capture(), "news": Game.news.capture(), "goods": Game.goods.capture(), "sights": Game.sights.capture(), "event": Game.events.capture(), "war": Game.war.capture(), "beat": Game.beat.capture(), "crew": Game.crew.capture(), "endless": Game.endless.level, "heist": Game.heist.capture(), "below": Game.below.capture(), "magic": Game.magic.has, "packages": Game.finds.got.keys(), "rampages": Game.finds.won.keys(), "stunts": { "best": Game.stunts.best, "ramps": Game.stunts.done.keys() }, "story": { "done": Game.story.done.keys(), "rep": Game.story.rep.duplicate() },
+		"jobs": { "count": Game.jobs.count, "done": Game.jobs.done, "missions": Game.story.count }, "places": Game.places.capture(), "races": Game.race.best.duplicate(), "duty": Game.duty.best.duplicate(), "trade": Game.trade.capture(), "cameras": Game.cameras.capture(), "news": Game.news.capture(), "goods": Game.goods.capture(), "sights": Game.sights.capture(), "event": Game.events.capture(), "war": Game.war.capture(), "beat": Game.beat.capture(), "crew": Game.crew.capture(), "endless": Game.endless.level, "heist": Game.heist.capture(), "below": Game.below.capture(), "magic": Game.magic.has, "packages": Game.finds.got.keys(), "rampages": Game.finds.won.keys(), "stunts": { "best": Game.stunts.best, "ramps": Game.stunts.done.keys() }, "story": { "done": Game.story.done.keys(), "noes": Game.story.noes.keys(), "tidied": Game.story.tidied, "rep": Game.story.rep.duplicate() },
 		"guests": guests, "cars": cars, "gone": gone, "poles": poles.duplicate() }
 
 var guests := {}                   # who played here through Steam, and what they had
@@ -202,6 +202,8 @@ func _quietly() -> void:
 func restore(s: Dictionary) -> void:
 	if s.has("story"):
 		for q: String in s.story.done: Game.story.done[q] = true
+		for q: int in s.story.get("noes", []): Game.story.noes[q] = true
+		Game.story.tidied = int(s.story.get("tidied", 0))
 		for f: String in s.story.rep: if Game.story.rep.has(f): Game.story.rep[f] = int(s.story.rep[f])
 		Game.story.recount()
 		if Story.ENDS.any(func(id: String) -> bool: return Game.story.done.has(id)): Game.feats.finished()

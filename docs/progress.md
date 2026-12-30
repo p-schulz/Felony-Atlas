@@ -1386,3 +1386,17 @@ Version 1.1.0.
 - Checked along every lane of the small Stuttgart, the tutorial town and half of the large Stuttgart, old map against new: nothing new stands on a road. What is left: kerb corners of 15 cm at some junctions, and a 27 cm step between two carriageways of one ramp.
 - Looked for and not found in Stuttgart and Musterstadt: colliders without anything drawn at them, water under grass, trains or cars reaching through the ground.
 - Test: `only=edges`. The macOS libraries have to be built again: the C++ has changed.
+
+## Doubts
+
+- The story additions ([story-additions.md](story-additions.md)) are in: about 60 lines, a decision about Walter Blank, a tape from 1998, a second variant for both endings.
+- **Lines may have a condition**: `[who, text, when]`, `when` being `n>5`, `n<6`, `flag`, `!flag`, several with commas (`Story.holds`). `Story.live` leaves out what is not said in this run; it works for calls, talks, rides, answers and ends.
+- **Friction** (`Story.friction`) is that n: refusals and everything delivered on paper, less a third of the streets erased. Most of it follows from the missions done, so older worlds have it as well. Only `noes` and `tidied` are saved. About 5 for who does what is needed, 14 to 17 for who does it all by hand. It is never shown before the last question.
+- The eraser asks for three seconds. No answer is a no, and counts once per mission.
+- The scanner shows how sure it is once Emil has turned up, `Felony 61 %  ± 4`, up to `± 40`, where the number starts to jump. Mika has a sign too.
+- Between missions 32 and 48 the city corrects what was right (`Story.ODDITIES`), in the dialog box and the newspaper.
+- A ride with `"whole": true` ends when everything is said, if need be with the engine off.
+- On the comic pages of a talk, whoever is not there is drawn where they always are: Rosa does not leave her chair before the end.
+- Touch: buttons under a question make room for it. On upright phones they used to lie on top of the answers.
+- Test: `only=doubts,story,pages,german`.
+- `VERSION` is 1.3.0: merging releases Android, Linux and Windows. macOS is built locally.

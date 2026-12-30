@@ -92,6 +92,7 @@ func _print() -> void:
 		var q: Array = QUIET[r.randi() % QUIET.size()]
 		paper.head = Lang.t(q[0]); paper.sub = Lang.t(q[1]); paper.pic = PackedByteArray()
 	var few := FILL.duplicate()
+	if Game.story and Game.story.adrift(): paper.items.push_front(["", Lang.t(Story.ODDITIES[r.randi() % Story.ODDITIES.size()])])
 	while paper.items.size() < 5: paper.items.append(["", Lang.t(few.pop_at(r.randi() % few.size()))])
 	tally.clear(); _best = 0.0; _pic = PackedByteArray(); fresh = true
 	Game.save.due = true
