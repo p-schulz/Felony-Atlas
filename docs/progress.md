@@ -1334,3 +1334,8 @@ Version 1.1.0.
 - Options > Game > Opening: comic and film, comic, film, none. It was a switch for the film; off stays off. Read it again: main menu > Trailer > Prologue.
 - Laid out by hand in `story/comic.json` under `prologue`; `ComicPages._prologue` builds it. Its music is that of the opening film.
 - Test: `only=themes,pages`.
+
+## Vehicles that backed up for ever
+
+- Whoever drives to a goal behind them (armoured van, police, rivals) backs up to turn round. With a wall or a car behind, they kept trying for ever. Now they pull forward with the wheel turned and try again (`Classic._drive`).
+- 180 armoured vans in the test town: 6 never left before, none now. The test `money` failed in CI now and then because of it.
