@@ -1,5 +1,5 @@
 #!/bin/bash
-# Records a trailer of the game: the city (76 seconds) or the story (88 seconds), every frame finished, however long the machine takes.
+# Records a trailer of the game: the city (76 seconds) or the story (90 seconds), every frame finished, however long the machine takes.
 #   tools/record-trailer.sh                       1920x1080, 60 pictures a second -> build/trailer.mp4
 #   tools/record-trailer.sh 3840x2160 60 my.mp4   size, pictures a second, file
 #   tools/record-trailer.sh 1920x1080 60 story.mp4 story    the second one

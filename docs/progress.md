@@ -1134,7 +1134,7 @@ It should end with `0 failed`. Then open the editor, press F5 and go through the
 
 ## Second trailer: the story
 
-`story_trailer.gd`, 88 s, 21 shots, on the large Stuttgart map. Title menu > Trailer now asks which one: the city (`showreel.gd`) or the story.
+(Changed since, see "The story trailer, partly drawn".) `story_trailer.gd`, 88 s, 21 shots, on the large Stuttgart map. Title menu > Trailer now asks which one: the city (`showreel.gd`) or the story.
 
 - **First half**, to the synthesizers of the night station (104 bpm): the city that runs on a map, Mika, the scanner over people instead of parcels, a street that is deleted (the lamps go
   out), the ambulance that does not come, Viktor, Thal, and Mika's number. **Second half**, to the guitars of the rock station (168 bpm): Mira calls, then lights, barrier, engines and
@@ -1400,3 +1400,12 @@ Version 1.1.0.
 - Touch: buttons under a question make room for it. On upright phones they used to lie on top of the answers.
 - Test: `only=doubts,story,pages,german`.
 - `VERSION` is 1.3.0: merging releases Android, Linux and Windows. macOS is built locally.
+
+## The story trailer, partly drawn
+
+- **People are drawn, the city is played.** Seven of the 22 shots are comic pages now, 29 of 90 seconds: Mika, Thal, Viktor, the 212, Mira's call, Krall, Rosa with the tape. Lights, barriers, eraser, chase, roofs, seasons and the drive at midnight stay in 3D.
+- New in 3D: the names come back near the end. `± 4` becomes `± 40`, and the numbers begin to jump. "Are you sure?" has got its second sentence. Walter Blank and the endings are not in it.
+- A shot with `page` is drawn (`Cinema`): `panels` as in the prologue of `comic.json`, `cuts` with the second at which each appears (below 0: there already), `torn` for the other layout. `ComicPages.put_up / at / put_down` do it, on the film's clock, with larger letters and without buttons.
+- `large` makes the signs of a shot larger.
+- **Found on the way:** a comic picture asked for while another was being waited for crashed Godot. `ComicPages.pic` no longer asks twice. The page behind the menu could have hit that too; pages one reads wait in the dark for their pictures and could not.
+- `t_film` checks the lines on the pages against the script as well, and that every picture is there.

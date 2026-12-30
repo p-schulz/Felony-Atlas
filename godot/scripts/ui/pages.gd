@@ -46,6 +46,7 @@ var _wait := 0.0                   # s until the next one
 var _frames: Array[Frame] = []
 var _copy := BackBufferCopy.new()
 var _grade := ColorRect.new()      # over the pictures, below the words
+var _letters := 1.0                # how much larger than on a page one reads
 var _sample := false               # only shown behind the menu, to see what its settings do
 var _over := Control.new()         # boxes and buttons
 var _then := Callable()
@@ -84,6 +85,7 @@ class Frame extends Control:
 		return maxf(exp(-absf(q - 1.0) * 14.0), 0.8 * exp(-maxf(0.0, q - 1.22) * 5.0) if q > 1.22 else 0.0)
 	## Puts a picture into the panel. at: where its corners go, in units of the picture.
 	func put(on: Control, tex: Texture2D, at: Transform2D, tint := Color.WHITE) -> void:
+		if tex == null: queue_redraw.call_deferred(); return
 		var r := PackedVector2Array([at * Vector2(0, 0), at * Vector2(1, 0), at * Vector2(1, 1), at * Vector2(0, 1)])
 		var back := at.affine_inverse()
 		for q: PackedVector2Array in Geometry2D.intersect_polygons(poly, r):
@@ -188,14 +190,21 @@ func open(lines: Array, how: Dictionary, then := Callable(), dark := true) -> vo
 			if not _loading.has(file): _loading[file] = null; ResourceLoader.load_threaded_request(file)
 	_turn(0)
 static func _file(n: String) -> String: return "res://assets/comic/%s.webp" % n
+## Waiting for a picture lets Godot draw what is due, and that asks for pictures itself: those come with the next frame (null),
+## because the loader does not survive being asked while it is asked.
+var _asking := false
 func pic(n: String) -> Texture2D:
 	var file := _file(n)
-	if _loading.get(file) == null: _loading[file] = ResourceLoader.load_threaded_get(file) if ResourceLoader.load_threaded_get_status(file) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE else load(file)
+	if _loading.get(file) != null: return _loading[file]
+	if _asking: return null
+	_asking = true
+	_loading[file] = ResourceLoader.load_threaded_get(file) if ResourceLoader.load_threaded_get_status(file) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE else load(file)
+	_asking = false
 	return _loading[file]
 ## What the settings make of the pictures. While they change nothing, nothing is drawn for them.
-func _tint() -> void:
+func _tint(clock := Time.get_ticks_msec() / 1000.0) -> void:
 	var m := Frame._breath
-	var t := held(Time.get_ticks_msec() / 1000.0)
+	var t := held(clock)
 	m.set_shader_parameter("now", fmod(t, 3600.0)); m.set_shader_parameter("beat", fmod(t * Settings.get_value("comic_steps"), 61.0))
 	m.set_shader_parameter("fall", Settings.get_value("comic_rain") / 100.0); m.set_shader_parameter("grain", Settings.get_value("comic_grain") / 100.0)
 	var on := false
@@ -215,6 +224,33 @@ func sample(n: int) -> void:
 	_shown = _frames.size()
 	for f in _frames: f.age = 9.0
 	for b: Dictionary in _pages[_at].boxes: b.t = 99.0
+## One page within a film (Cinema): panels as in the prologue, cuts: when each of them appears, in seconds.
+func put_up(panels: Array, torn: bool) -> void:
+	var list: Array[Dictionary] = []
+	for l: Dictionary in panels: list.append(_drawn(l, list.size()))
+	_pages = [_page(list, torn, 0)] as Array[Dictionary]
+	fetch(panels); for f: String in _loading: pic(f.get_file().get_basename())
+	_sample = true; _letters = 1.6; mouse_filter = MOUSE_FILTER_IGNORE; visible = true
+	_turn(0)
+## Asks for its pictures early, so that a cut in the film stays a cut.
+func fetch(panels: Array) -> void:
+	for l: Dictionary in panels:
+		var p := _drawn(l, 0)
+		for n: String in [p.pic] + (["n-bar"] if NEON.has(p.place) else []) + p.figs.map(func(f: Dictionary) -> String: return f.pic) + p.stand.map(func(f: Dictionary) -> String: return f.pic) + p.figs.filter(func(f: Dictionary) -> bool: return f.has("rim")).map(func(f: Dictionary) -> String: return f.rim):
+			if not _loading.has(_file(n)): _loading[_file(n)] = null; ResourceLoader.load_threaded_request(_file(n))
+func at(t: float, cuts: Array, clock: float) -> void:
+	_t = t; _shown = 0
+	for i in _frames.size():
+		_frames[i].age = t - cuts[i]
+		if t >= cuts[i]: _shown += 1
+		_frames[i].move(t)
+	for b: Dictionary in _pages[0].boxes: b.t = t - cuts[b.panel]
+	_tint(clock); _over.queue_redraw()
+func put_down() -> void:
+	if not visible: return
+	visible = false
+	for f in _frames: f.queue_free()
+	_frames.clear(); _pages.clear()
 ## Everything is there without waiting for it.
 func _here() -> bool:
 	for f: String in _loading: if _loading[f] == null and ResourceLoader.load_threaded_get_status(f) == ResourceLoader.THREAD_LOAD_IN_PROGRESS: return false
@@ -397,21 +433,22 @@ func _prologue() -> Array[Dictionary]:
 	var out: Array[Dictionary] = [_title("street", [tr("Prologue"), "Felony Atlas"], [])]
 	for q: Dictionary in table().prologue:
 		var panels: Array[Dictionary] = []
-		for l: Dictionary in q.panels:
-			var p := _panel(l["in"], {})
-			_crowd(p, l.get("far", []))
-			if l.has("face"):
-				var who: String = (l.face as String).get_slice("-", 0)
-				p.figs = [{ "pic": "f-" + l.face, "x": 0.66 if panels.size() % 2 == 0 else 0.4, "y": 0.46, "k": 0.52, "smoke": who in SMOKERS and not (l.face as String).ends_with("-side") }]
-				if who != "self": p.figs[0].rim = "f-%s-rim" % who
-			if l.has("mid"): p.mid = Vector2(l.mid[0], l.mid[1]); p.wide = float(l.mid[2])
-			if l.has("dark"): p.dark = true
-			if l.has("nar"): p.nar = [tr(l.nar)]
-			if l.has("say"): p.say = [[l.say[0], tr(l.say[1])]]
-			panels.append(p)
+		for l: Dictionary in q.panels: panels.append(_drawn(l, panels.size()))
 		var most := 5 if size.x >= size.y else 3
 		for i in range(0, panels.size(), most): out.append(_page(panels.slice(i, i + most), q.get("torn", false), out.size()))
 	return out
+func _drawn(l: Dictionary, nth: int) -> Dictionary:
+	var p := _panel(l["in"], {})
+	_crowd(p, l.get("far", []))
+	if l.has("face"):
+		var who: String = (l.face as String).get_slice("-", 0)
+		p.figs = [{ "pic": "f-" + l.face, "x": 0.66 if nth % 2 == 0 else 0.4, "y": 0.46, "k": 0.52, "smoke": who in SMOKERS and not (l.face as String).ends_with("-side") }]
+		if who != "self": p.figs[0].rim = "f-%s-rim" % who
+	if l.has("mid"): p.mid = Vector2(l.mid[0], l.mid[1]); p.wide = float(l.mid[2])
+	if l.has("dark"): p.dark = true
+	if l.has("nar"): p.nar = [tr(l.nar)]
+	if l.has("say"): p.say = [[l.say[0], tr(l.say[1])]]
+	return p
 static func _pick(l: Array, i: int, other: String) -> String: return l[mini(i, l.size() - 1)] if l else other
 ## Mika's own lines that nobody hears.
 func _thought(how: Dictionary, i: int) -> bool:
@@ -518,7 +555,7 @@ func _place(page: Dictionary, b: Dictionary) -> void:
 	var m := Hud.safe_margins(self)
 	var safe := Rect2(Vector2(m.x, m.y) + Vector2.ONE * 14.0 * u, size - Vector2(m.x + m.z, m.y + m.w) - Vector2.ONE * 28.0 * u)
 	room = room.intersection(safe)
-	var px: float = maxf(15.0, 27.0 * u) * Settings.get_value("text_size") / 100.0
+	var px: float = maxf(15.0, 27.0 * u) * _letters * Settings.get_value("text_size") / 100.0
 	var pad := Vector2(16, 10) * u
 	var p := TextParagraph.new()
 	for i in 12:

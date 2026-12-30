@@ -402,7 +402,7 @@ The pictures in `docs/images` are from older versions and mostly 1280 × 720. Do
 | Trailer | State |
 |---|---|
 | **Gameplay**, 45 to 75 seconds | **Missing and mandatory.** Shown first. |
-| Story, 88 seconds | Exists, rendered at 1280 × 720 and 24 pictures a second. Render again larger. |
+| Story, 90 seconds, partly drawn | Exists, rendered at 1280 × 720 and 24 pictures a second. Render again larger. |
 | City, 76 seconds | Can be recorded from the current version. |
 
 Steam wants up to 1920 × 1080, 30 or 60 pictures a second, at least 5,000 kbit/s, H.264 with AAC. The recorder does that by itself:
