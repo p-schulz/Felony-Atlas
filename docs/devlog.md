@@ -74,6 +74,15 @@ For the technical version there is [progress.md](progress.md).
 65. [Beep](#65-beep)
 66. [Rain, by lamplight](#66-rain-by-lamplight)
 67. [Closer to the cars](#67-closer-to-the-cars)
+68. [Something to hold](#68-something-to-hold)
+69. [Six opinions about a menu](#69-six-opinions-about-a-menu)
+70. [Blood Sky](#70-blood-sky)
+71. [One face, three attempts](#71-one-face-three-attempts)
+72. [Three ways to play](#72-three-ways-to-play)
+73. [Edges one can trust](#73-edges-one-can-trust)
+74. [Are you sure?](#74-are-you-sure)
+75. [The trailer, partly drawn](#75-the-trailer-partly-drawn)
+76. [The tram goes down](#76-the-tram-goes-down)
 
 ## 1. The port
 
@@ -1033,6 +1042,146 @@ Chapter 8 ended with ruts that were painted where cars usually drive. Nobody had
 <table><tr>
 <td width="50%"><img src="devlog/panel-3.jpg" alt="Before, from behind."><br><sub>Before, from behind.</sub></td>
 <td width="50%"><img src="devlog/panel-4.jpg" alt="After."><br><sub>After.</sub></td>
+</tr></table>
+
+## 68. Something to hold
+
+*29 December*
+
+**First version:** the scanner was the thing everybody in the story talked about. One could not take it out of the pocket.
+
+**Now:** one key puts it in the hand, with the map, missions, messages, contacts, a newspaper, cheats and settings for this city. One of these sets the season, which is more than most telephones do. The page for skills is empty and says so. Every message can be read again, so nobody has to remember what Mira said. She does.
+
+There is also a graph of what pulls at what in this game: 22 mechanics, and how much each one is in the way of the others. The strengths are a judgement. Nobody has measured how much heat gets in the way of honest work.
+
+<table><tr>
+<td width="100%"><img src="devlog/hand-1.jpg" alt="Four of its pages. Version 1.1.0 is mostly this."><br><sub>Four of its pages. Version 1.1.0 is mostly this.</sub></td>
+</tr></table>
+
+<table><tr>
+<td width="100%"><img src="devlog/hand-2.jpg" alt="What pulls at what. Red is trouble."><br><sub>What pulls at what. Red is trouble.</sub></td>
+</tr></table>
+
+## 69. Six opinions about a menu
+
+*30 December*
+
+**First version:** one menu, in the style of 1990, gritty, with a photograph clipped to it.
+
+**Now:** six. The plan was to draft four new ones and pick one. All four were built, next to the old one, and the player picks. Then one was printed in negative and became the sixth. The thing on the scanner got a name as well: MercatorOS, after the first man to call a book of maps an atlas. It is at version 15.95, for the year the book came out.
+
+Three of the themes use small letters. German writes its nouns with a capital, so there is now a list of nouns.
+
+<table><tr>
+<td width="33%"><img src="devlog/theme-1.jpg" alt="Street. How it was."><br><sub>Street. How it was.</sub></td>
+<td width="33%"><img src="devlog/theme-2.jpg" alt="Map sheet. Approved: no."><br><sub>Map sheet. Approved: no.</sub></td>
+<td width="33%"><img src="devlog/theme-3.jpg" alt="Noir. The same sheet, later that night."><br><sub>Noir. The same sheet, later that night.</sub></td>
+</tr></table>
+
+<table><tr>
+<td width="33%"><img src="devlog/theme-4.jpg" alt="Meridian."><br><sub>Meridian.</sub></td>
+<td width="33%"><img src="devlog/theme-5.jpg" alt="Sector."><br><sub>Sector.</sub></td>
+<td width="33%"><img src="devlog/theme-6.jpg" alt="Telemetry."><br><sub>Telemetry.</sub></td>
+</tr></table>
+
+## 70. Blood Sky
+
+*29 December*
+
+**First version:** talks were short films with the models from the street. The models are good at being run over. Acting is another matter.
+
+**Now:** the story is told on comic pages: every call at the start of a mission, every talk in person, every ending. Three drafts were made. The answer was the pictures of the first with the letters of the second. The pages are laid out while one plays, so they fit a telephone, a wide screen and German. Films and dialog boxes are still there for whoever prefers them.
+
+<table><tr>
+<td width="33%"><img src="devlog/deco-1.jpg" alt="Draft one, Blood Sky. The pictures stayed."><br><sub>Draft one, Blood Sky. The pictures stayed.</sub></td>
+<td width="33%"><img src="devlog/deco-2.jpg" alt="Draft two, Two Inks. The boxes stayed."><br><sub>Draft two, Two Inks. The boxes stayed.</sub></td>
+<td width="33%"><img src="devlog/deco-3.jpg" alt="Draft three. Cold, and left there."><br><sub>Draft three. Cold, and left there.</sub></td>
+</tr></table>
+
+## 71. One face, three attempts
+
+*30 December*
+
+**First version:** half of every face lay in shadow, and a red light drew the edge. It looked fine as long as nobody had to be recognised.
+
+**Second version:** a cartoon, with ink lines and flat colours. The backgrounds were declared perfect. The people were declared too smooth.
+
+**Now:** they are cut from straight lines. Men have jaws and shoulders. For some hours they also had necks that came out of the wrong place. Pictures run at 24 frames and people change their pose eight times a second, because things that glide look like a computer made them. A computer made them.
+
+Every sequence comes out of the dark now, red first, and goes back into it.
+
+<table><tr>
+<td width="33%"><img src="devlog/mika-1.jpg" alt="Late in the evening."><br><sub>Late in the evening.</sub></td>
+<td width="33%"><img src="devlog/mika-2.jpg" alt="The morning after."><br><sub>The morning after.</sub></td>
+<td width="33%"><img src="devlog/mika-3.jpg" alt="Has seen things since."><br><sub>Has seen things since.</sub></td>
+</tr></table>
+
+<table><tr>
+<td width="100%"><img src="devlog/page-1.jpg" alt="A page as it is played."><br><sub>A page as it is played.</sub></td>
+</tr></table>
+
+<table><tr>
+<td width="100%"><img src="devlog/page-2.jpg" alt="Down into the dark, up again, and the way back."><br><sub>Down into the dark, up again, and the way back.</sub></td>
+</tr></table>
+
+## 72. Three ways to play
+
+*30 December*
+
+**First version:** a new world was a new world, with story, cheats and lessons for everybody.
+
+**Now:** the game asks. There is the tutorial in its own small town, the story in a city of your choice, and a sandbox without a story. Whoever plays the story gets no cheats until it was finished once. The sandbox has them, as far as they were earned. Worlds from before were not asked and keep everything.
+
+<table><tr>
+<td width="100%"><img src="devlog/modes.jpg" alt="Three doors."><br><sub>Three doors.</sub></td>
+</tr></table>
+
+## 73. Edges one can trust
+
+*30 December*
+
+**First version:** pavements shone when they were dry. Handrails were decoration. The entrance to the underground blocked cars all the way up to the sky, which nobody had noticed, because nobody had come by at that height.
+
+**Now:** dry stone is dull and has joints and grit. Handrails stop people on 99 of 100 flights. The hundredth is under observation. Footpaths come down from a bridge twice as soon, and fences of building sites stay off the road. An armoured van with a wall behind it no longer backs up for ever. Six of 180 used to.
+
+## 74. Are you sure?
+
+*30 December*
+
+**First version:** the scanner was always right, and the story had an opinion about that.
+
+**Now:** it says how sure it is. `Felony 61 %  ± 4`. The second number grows with everything that is done by hand, and at ± 40 the first one starts to jump. The eraser asks before it deletes a person, waits three seconds, and takes silence for a no. There is a decision about a man named Walter Blank, and a tape from 1998. The game never says that it keeps count. This page just did.
+
+<table><tr>
+<td width="100%"><img src="devlog/doubt.jpg" alt="The tape. It still plays."><br><sub>The tape. It still plays.</sub></td>
+</tr></table>
+
+## 75. The trailer, partly drawn
+
+*30 December*
+
+**First version:** ninety seconds about people, and the people were the weak part.
+
+**Now:** seven of its 22 shots are comic pages. People are drawn, the city is played. The lines are the ones from the script, and a test compares them. On the way a crash turned up that needed two impatient requests for the same picture. It had been there for a day and had not met anybody.
+
+## 76. The tram goes down
+
+*30 December*
+
+**First version:** in Stuttgart the tracks ended in the middle of the road. The map says "tunnel" there, and the generator took that as a reason to stop.
+
+**Now:** they go down a ramp, under the city, and come up where the real ones do: 12.4 of 19 kilometres, ten portals. The ramps are of clean concrete, after a photograph of a real one, with a ribbed wall, a walkway and a railing. OpenStreetMap knows where a tunnel is but not how deep, so the depth is a guess. Where there is no room for a ramp, there is a buffer stop, which is at least an honest ending.
+
+One can follow the trams on foot. They do not stop at the underground stations yet. They do not stop for pedestrians either.
+
+<table><tr>
+<td width="50%"><img src="devlog/rail-1.jpg" alt="Charlottenstraße before. The tracks lead on, for a while."><br><sub>Charlottenstraße before. The tracks lead on, for a while.</sub></td>
+<td width="50%"><img src="devlog/rail-2.jpg" alt="The same spot after."><br><sub>The same spot after.</sub></td>
+</tr></table>
+
+<table><tr>
+<td width="50%"><img src="devlog/rail-3.jpg" alt="Schloßstraße, going down."><br><sub>Schloßstraße, going down.</sub></td>
+<td width="50%"><img src="devlog/rail-4.jpg" alt="Karlsruhe, on foot. Not recommended."><br><sub>Karlsruhe, on foot. Not recommended.</sub></td>
 </tr></table>
 
 ---
