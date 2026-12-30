@@ -2674,7 +2674,10 @@ func t_pages() -> void:
 	main.menu.visible = true
 	main.tell_prologue()
 	ok(g.visible and not main.menu.visible and g._pages.size() > 5, "the prologue")
+	await get_tree().process_frame
+	ok(Engine.max_fps == 24, "at the pace of a film", Engine.max_fps)
 	main._escape()
+	ok(Engine.max_fps == Settings.get_value("fps"), "and back at that of the game", Engine.max_fps)
 	await get_tree().process_frame
 	await get_tree().process_frame
 	ok(not g.visible and main.menu.visible, "and back to the menu")

@@ -23,7 +23,7 @@ void fragment() {
 			float k = i == 0 ? 1.0 : 1.7;
 			vec2 p = vec2((UV.x + UV.y * 0.22) * 34.0 * k, UV.y * 1.7 * k);
 			float c = floor(p.x);
-			float q = fract(p.y - TIME * (2.6 + hash(vec2(c, 7.0)) * 0.9) + hash(vec2(c, float(i))) * 9.0);
+			float q = fract(p.y - TIME * (0.9 + hash(vec2(c, 7.0)) * 0.35) + hash(vec2(c, float(i))) * 9.0);
 			a += step(0.45, hash(vec2(c, 3.0 + float(i)))) * smoothstep(0.93, 0.97, q) * smoothstep(0.10, 0.03, abs(fract(p.x) - 0.5)) * (i == 0 ? 0.42 : 0.24);
 		}
 		float g = hash(floor(UV * 620.0) + 3.0);

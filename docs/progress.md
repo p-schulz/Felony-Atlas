@@ -1339,3 +1339,12 @@ Version 1.1.0.
 
 - Whoever drives to a goal behind them (armoured van, police, rivals) backs up to turn round. With a wall or a car behind, they kept trying for ever. Now they pull forward with the wheel turned and try again (`Classic._drive`).
 - 180 armoured vans in the test town: 6 never left before, none now. The test `money` failed in CI now and then because of it.
+
+## The comic, drawn like a cartoon
+
+- People: flat colours, one tone of shadow (`shade`), an ink line around everything (`inked`). New faces, bodies in profile, backs in colour instead of black cut-outs. The black figure with a red edge is left for lightning and for people nobody may recognise.
+- Places: `quad` airbrushes every large plane towards the light of the place (`SUN`). Skies are gradients with long soft clouds in red, violet, blue or dawn (`SKIES`, `OF`); red has the most of them. Towers have ribs, a lit side and few windows.
+- The people far away wear colours and have faces, Mika the orange jacket (`s-self`).
+- 24 fps while pages are open (`ComicPages.FPS`), never more than the setting; the menu on top keeps its own pace. Rain falls at about a third of its speed.
+- Two in profile keep a little distance.
+- Draw all of it again: `node tools/make-comic.mjs`. Test: `only=pages`.

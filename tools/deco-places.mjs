@@ -1,39 +1,64 @@
-// The places of the comic pages, 1600 x 1000, light painted on black paper. s: a style (see STYLES).
-import { mix, shape, fill, line } from './deco-people.mjs';
+// The places of the comic pages, 1600 x 1000, airbrushed: every plane runs from light to dark, the sky most of all.
+// The stone is lavender, the night behind it red, violet or blue. s: a style (see STYLES).
+import { mix, shape, fill, line, shade, inked } from './deco-people.mjs';
 const K = '#07060a';
-const grey = (h) => { const v = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)), l = v[0] * 0.3 + v[1] * 0.59 + v[2] * 0.11; return mix('#0a090c', '#efe6d2', l / 255); };
 export const STYLES = {
-  blood: { name: 'Blood Sky', sky: '#d4231c', skyTop: '#2a0508', skyLow: '#c22a1a', lamp: '#ffd08a', cool: '#6d8794', wall: '#2c2026', tone: (c) => mix(c, '#5a3f3a', 0.2) },
-  ink: { name: 'Two Inks', sky: '#e01a16', skyTop: '#0a0708', skyLow: '#b3110f', lamp: '#f3ead6', cool: '#9a958c', wall: '#26231f', tone: (c, k) => (k === 'lips' || k === 'tie' ? '#c81814' : grey(c)) },
-  cold: { name: 'Night Shift', sky: '#e8892c', skyTop: '#04101c', skyLow: '#1f5f70', lamp: '#ffc46a', cool: '#5fb0bd', wall: '#13242e', tone: (c) => mix(c, '#1f4654', 0.3) },
+  blood: { name: 'Blood Sky', sky: '#d4231c', skyTop: '#1c0a18', skyLow: '#c8402a', lamp: '#ffd894', cool: '#8fb0d8', wall: '#8478a6', tone: (c) => c },
 };
+/** The skies: from the top to the horizon, then the light on their clouds. */
+const SKIES = {
+  red: ['#150a18', '#3a0f1e', '#8a2320', '#d2522e', '#e8764a'],
+  violet: ['#141238', '#3b2c78', '#84489a', '#cc6c8c', '#e79ac0'],
+  blue: ['#060a20', '#13204e', '#2c4286', '#5a74b0', '#7f98cc'],
+  dawn: ['#4a3a78', '#a4587e', '#ee9668', '#ffd896', '#fff0c4'],
+};
+const OF = { bridge: 'violet', houses: 'violet', hospital: 'violet', hall: 'violet', ride: 'violet', booth: 'blue', studio: 'blue', archive: 'blue', dawn: 'dawn' };
 let seed = 1; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-const quad = (pts, c, more = '') => fill(pts, c, 0, more);
+let nth = 0, sun = [800, 400, 900];
+/** A plane. A large one of plain colour is airbrushed: lighter towards the light of the place (sun: x, y, reach). */
+const quad = (pts, c, more = '') => {
+  const x = pts.map((p) => p[0]), y = pts.map((p) => p[1]), w = Math.max(...x) - Math.min(...x), h = Math.max(...y) - Math.min(...y);
+  if (more || c[0] !== '#' || w < 40 || h < 60 || w * h < 14000) return fill(pts, c, 0, more);
+  const id = 'q' + nth++, black = c === K;
+  return `<radialGradient id="${id}" gradientUnits="userSpaceOnUse" cx="${sun[0]}" cy="${sun[1]}" r="${sun[2]}"><stop offset="0" stop-color="${black ? '#2a2546' : mix(c, sun[3] ?? '#d8c8f0', 0.3)}"/><stop offset=".45" stop-color="${black ? '#14122a' : c}"/><stop offset="1" stop-color="${black ? K : mix(c, K, 0.62)}"/></radialGradient>` + fill(pts, `url(#${id})`, 0);
+};
 const grad = (id, stops, more = 'x1="0" y1="0" x2="0" y2="1"') => `<linearGradient id="${id}" ${more}>${stops.map(([o, c, a = 1]) => `<stop offset="${o}" stop-color="${c}" stop-opacity="${a}"/>`).join('')}</linearGradient>`;
 const glow = (id, c) => `<radialGradient id="${id}"><stop offset="0" stop-color="${c}" stop-opacity=".9"/><stop offset=".35" stop-color="${c}" stop-opacity=".3"/><stop offset="1" stop-color="${c}" stop-opacity="0"/></radialGradient>`;
 const soft = (n) => `<filter id="b${n}" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="${n}"/></filter>`;
-const defs = (s) => `<defs>${grad('sky', [[0, s.skyTop], [0.55, mix(s.skyTop, s.skyLow, 0.55)], [1, s.skyLow]])}${glow('lampg', s.lamp)}${glow('skyg', s.sky)}${grad('cone', [[0, s.lamp, 0.75], [1, s.lamp, 0.02]])}${soft(4)}${soft(16)}${soft(40)}</defs>`;
-const sky = (s, h = 1000) => `<rect width="1600" height="${h}" fill="url(#sky)"/>` + [[0, 0.32, 90], [260, 0.5, 60], [-200, 0.66, 44], [500, 0.8, 30]].map(([x, y, t]) => quad([[x - 300, h * y], [x + 700, h * y - t * 0.8], [x + 1500, h * y - t * 0.2], [x + 1000, h * y + t * 0.5], [x + 200, h * y + t * 0.3]], s.skyTop, 'opacity=".5" filter="url(#b16)"')).join('');
+const defs = (s) => `<defs>${grad('sky', (s.sky5 ?? SKIES.red).slice(0, 4).map((c, i) => [[0, 0.3, 0.68, 1][i], c]))}${glow('lampg', s.lamp)}${glow('skyg', s.sky)}${grad('cone', [[0, s.lamp, 0.75], [1, s.lamp, 0.02]])}${soft(4)}${soft(9)}${soft(16)}${soft(40)}</defs>`;
+/** Gradient and long soft clouds, darker ones above, lit ones low. */
+const sky = (s, h = 1000) => { const c = s.sky5 ?? SKIES.red;
+  return `<rect width="1600" height="${h}" fill="url(#sky)"/>` + [[-200, 0.10, 90, 0, 0.55], [620, 0.22, 70, 0, 0.5], [60, 0.36, 46, 4, 0.22], [900, 0.44, 60, 4, 0.26], [-300, 0.56, 54, 1, 0.45], [420, 0.62, 34, 4, 0.34], [1000, 0.72, 40, 1, 0.4], [-60, 0.78, 26, 4, 0.36]].map(([x, y, k, q, o]) =>
+    `<path d="M${x - 200} ${h * y} C${x + 150} ${h * y - k * 1.5} ${x + 420} ${h * y - k * 0.2} ${x + 760} ${h * y - k * 0.9} S${x + 1100} ${h * y - k * 0.4} ${x + 1300} ${h * y - k} C${x + 1000} ${h * y + k * 0.2} ${x + 760} ${h * y + k * 0.5} ${x + 420} ${h * y + k * 0.2} S${x} ${h * y + k * 0.6} ${x - 200} ${h * y} Z" fill="${c[q]}" opacity="${o}" filter="url(#b9)"/>`).join(''); };
 /** A tower that steps back towards its spire; one side has the light. */
 function tower(x, base, w, h, col, s, lit = 0.35, spire = true) {
-  let o = '', y = base, cw = w; const steps = h > 420 ? 4 : 3, edge = mix(col, s.lamp, 0.2);
+  let o = '', y = base, cw = w; const steps = h > 420 ? 4 : 3, id = 't' + nth++, top = mix(col, s.sky5?.[4] ?? '#f0b0b8', 0.34), low = mix(col, K, 0.6);
+  o += `<linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="0" y1="${y - h}" x2="0" y2="${y}"><stop offset="0" stop-color="${top}"/><stop offset=".5" stop-color="${col}"/><stop offset="1" stop-color="${low}"/></linearGradient>`;
   for (let i = 0; i < steps; i++) {
-    const sh = h * [0.52, 0.24, 0.15, 0.09][i];
-    o += quad([[x - cw / 2, y], [x - cw / 2, y - sh], [x + cw / 2, y - sh], [x + cw / 2, y]], col) + quad([[x - cw / 2, y], [x - cw / 2, y - sh], [x - cw * 0.34, y - sh], [x - cw * 0.34, y]], edge, 'opacity=".55"') + quad([[x + cw * 0.12, y], [x + cw * 0.12, y - sh], [x + cw / 2, y - sh], [x + cw / 2, y]], K, 'opacity=".5"');
-    const n = Math.max(2, Math.round(cw / 24)), g = cw / (n + 1);
-    for (let k = 1; k <= n; k++) for (let r = 1; r < sh / 30; r++) if (rnd() < lit) o += `<rect x="${x - cw / 2 + g * k - 4}" y="${y - r * 30 - 6}" width="8" height="17" fill="${rnd() < 0.86 ? s.lamp : s.sky}" opacity="${0.45 + rnd() * 0.5}"/>`;
+    const sh = h * [0.52, 0.24, 0.15, 0.09][i], l = x - cw / 2, r = x + cw / 2, m = x + cw * 0.2;
+    o += fill([[l, y + 1], [l, y - sh], [r, y - sh], [r, y + 1]], `url(#${id})`, 0) + fill([[m, y + 1], [m, y - sh], [r, y - sh], [r, y + 1]], K, 0, 'opacity=".5"') + fill([[l, y - sh], [r, y - sh], [r, y - sh + 5], [l, y - sh + 5]], top, 0, 'opacity=".6"');
+    // Ribs all the way up, and few windows that are awake.
+    const n = Math.max(2, Math.round(cw / 26)), g = cw / (n + 1);
+    for (let k = 1; k <= n; k++) { const a = l + g * k; o += `<rect x="${a - 3}" y="${y - sh + 12}" width="5" height="${sh - 12}" fill="${a < m ? mix(top, '#ffffff', 0.25) : mix(col, K, 0.3)}" opacity="${a < m ? 0.4 : 0.5}"/>`;
+      for (let q = 1; q < sh / 30; q++) if (rnd() < lit * 0.42) o += `<rect x="${a + g * 0.28}" y="${y - q * 30 - 6}" width="${Math.min(9, g * 0.4)}" height="16" fill="${s.lamp}" opacity="${0.55 + rnd() * 0.45}"/>`; }
     y -= sh; cw *= 0.72;
   }
-  return o + (spire ? quad([[x - 7, y], [x, y - h * 0.2], [x + 7, y]], edge) : '');
+  return o + (spire ? fill([[x - 7, y], [x, y - h * 0.2], [x + 7, y]], top, 0) : '');
 }
-/** Somebody standing far away. */
+/** Somebody standing far away, drawn like those close by. cloth, legs, skin, hair; slim: with a skirt; hat; dim: only a shape. */
 export function stand(x, y, h, o = {}) {
-  const k = h / 100, c = o.c ?? K, P = (l) => l.map(([a, b]) => [x + a * k * (o.flip ? -1 : 1), y - b * k]);
-  const coat = o.slim ? [[-9, 82], [9, 82], [13, 76], [12, 46], [9, 40], [8, 0], [1, 0], [0, 38], [-2, 0], [-9, 0], [-9, 42], [-12, 48], [-13, 76]] : [[-11, 84], [11, 84], [18, 78], [17, 46], [15, 30], [8, 30], [8, 0], [2, 0], [0, 30], [-2, 0], [-8, 0], [-8, 30], [-15, 30], [-17, 46], [-18, 78]];
-  let q = fill(P(coat), c, k * 2) + fill(P([[-4, 80], [4, 80], [5, 98], [3, 101], [-3, 101], [-5, 98]]), c, k * 2);
-  if (o.hat) q += fill(P([[-13, 96], [13, 95], [12, 98], [6, 99], [5, 107], [-5, 108], [-6, 99], [-13, 98]]), c, k);
-  if (o.gun) q += fill(P([[14, 72], [36, 70], [36, 73], [26, 73.500], [26, 75], [14, 78]]), c, k * 0.5);
-  if (o.rim) q += line(shape(P(coat), k * 2).replace(/Z$/, ''), k * 1.1, o.rim, 'opacity=".9" stroke-dasharray="' + k * 74 + ' 9999" stroke-dashoffset="-' + k * 18 + '"');
+  const k = h / 100, P = (l) => l.map(([a, b]) => [x + a * k, y - b * k]), dark = o.dim, id = 'w' + nth++;
+  const c = dark ? K : o.cloth ?? '#4c5570', legs = dark ? K : o.legs ?? '#34364a', skin = dark ? K : o.skin ?? '#d9a183', hair = dark ? K : o.hair ?? '#2c1f1c', w = 1.1 * k;
+  const I = (l, q, r = 2) => inked(P(l), q, k * r, w);
+  let q = o.slim ? I([[-6, 30], [-1, 30], [-2, 3], [-6, 3]], skin, 1) + I([[1, 30], [6, 30], [6, 3], [2, 3]], skin, 1) + I([[-8, 4], [-1, 4], [-1, 0], [-9, 0]], K, 1) + I([[1, 4], [7, 4], [9, 0], [1, 0]], K, 1)
+    : I([[-9, 48], [0, 48], [-1, 3], [-9, 3]], legs, 1) + I([[0, 48], [9, 48], [10, 3], [2, 3]], shade(legs), 1) + I([[-10, 4], [-1, 4], [-1, 0], [-13, 0]], K, 1) + I([[2, 4], [10, 4], [14, 0], [2, 0]], K, 1);
+  q += I([[-3, 80], [4, 80], [4, 90], [-3, 90]], skin, 0.5);
+  const coat = o.slim ? [[-5, 84], [5, 84], [12, 79], [13, 60], [9, 52], [13, 26], [-12, 26], [-8, 52], [-13, 60], [-12, 79]] : o.hat ? [[-6, 85], [6, 85], [18, 79], [19, 46], [16, 20], [-15, 20], [-19, 46], [-18, 79]] : [[-6, 85], [6, 85], [18, 79], [18, 44], [12, 42], [-12, 42], [-18, 44], [-18, 79]];
+  q += I(coat, c, 4) + (dark ? '' : `<clipPath id="${id}"><path d="${shape(P(coat), k * 4)}"/></clipPath><g clip-path="url(#${id})">` + fill(P([[5, 90], [8, 70], [4, 50], [7, 10], [30, 10], [30, 90]]), shade(c), k * 3) + line(`M${x - 12 * k} ${y - 72 * k} L${x - 12 * k} ${y - 44 * k} M${x + 12 * k} ${y - 72 * k} L${x + 12 * k} ${y - 44 * k}`, w * 0.8) + fill(P([[-4, 86], [4, 86], [0, 66]]), o.under ?? '#e4ddd0', 0) + '</g>' + I([[-17, 46], [-12, 46], [-12, 40], [-16, 40]], skin, 1.5) + I([[12, 46], [17, 46], [16, 40], [12, 40]], skin, 1.5));
+  q += I([[-6, 90], [-5, 86], [0, 83], [5, 86], [6, 90], [6, 98], [-6, 98]], skin, 2);
+  if (!dark) { const M = (a, b) => `${(x + a * k).toFixed(1)} ${(y - b * k).toFixed(1)}`;
+    q += fill(P([[3, 98], [6, 98], [6, 89], [1, 84], [3.500, 90]]), mix(skin, '#6a2c40', 0.38), k) + line(`M${M(-3.8, 94.6)} L${M(-0.8, 94.1)} M${M(1.6, 94.1)} L${M(4.4, 94.6)}`, k * 0.7) + line(`M${M(-2.4, 92.9)} L${M(-1.9, 92.9)} M${M(2.8, 92.9)} L${M(3.2, 92.9)}`, k * 0.95) + line(`M${M(0.8, 92.6)} L${M(1.5, 90.4)} L${M(0.4, 90.2)}`, k * 0.4) + (o.slim ? line(`M${M(-0.9, 87.9)} L${M(1.9, 87.9)}`, k * 0.9, '#a3262a') : line(`M${M(-1.6, 87.9)} L${M(2.2, 88)}`, k * 0.5)); }
+  q += o.hat ? I([[-6, 97], [6, 97], [5, 105], [0, 103.500], [-5, 105]], c, 1.5) + I([[-12, 97], [0, 95.500], [12, 97], [10, 99], [-10, 99]], c, 1) : o.slim ? I([[-8, 86], [-7, 99], [0, 103], [7, 99], [8, 86], [5, 88], [5, 96], [-4, 97], [-5, 88]], hair, 2) : I([[-7, 93], [-7, 100], [0, 103], [7, 100], [7, 93], [5, 97], [-4, 97.500]], hair, 1.5);
   return q;
 }
 const shadow = (x, y, w, len, c = K, lean = 0) => quad([[x - w, y], [x + w, y], [x + w * 2.6 + lean, y + len], [x - w * 2.6 + lean, y + len]], c, 'opacity=".85" filter="url(#b4)"');
@@ -209,11 +234,16 @@ export const THINGS = {
   parcel(s) { return `<rect width="1600" height="1000" fill="${K}"/>` + floor(s, 640, 0.6) + cone(s, 800, 0, 620, 900, 0.65) + quad([[560, 760], [1060, 840], [1420, 960], [700, 960]], K, 'opacity=".8" filter="url(#b16)"') + quad([[470, 380], [860, 460], [860, 850], [470, 740]], '#b88a56') + quad([[860, 460], [1160, 370], [1160, 720], [860, 850]], '#3a2418') + quad([[470, 380], [780, 306], [1160, 370], [860, 460]], '#e2b67c') + quad([[620, 344], [664, 334], [1032, 408], [986, 422]], '#c81814') + quad([[640, 416], [686, 425], [686, 800], [640, 788]], '#c81814', 'opacity="0"') + quad([[520, 560], [700, 600], [700, 690], [520, 644]], '#e9dcc0') + [0, 1, 2, 3, 4, 5, 6].map((i) => quad([[538 + i * 21, 580 + i * 4.6], [546 + i * 21 + (i % 3) * 3, 582 + i * 4.6], [546 + i * 21 + (i % 3) * 3, 640 + i * 4.6], [538 + i * 21, 638 + i * 4.6]], K)).join(''); },
   radio(s) { return `<rect width="1600" height="1000" fill="${mix(s.wall, K, 0.55)}"/>` + lampAt(s, 560, 340, 760, 0.5) + quad([[0, 760], [1600, 730], [1600, 1000], [0, 1000]], K) + line('M1060 330 L1180 60', 14, K) + fill([[440, 330], [1160, 330], [1160, 800], [440, 800]], '#17100f', 34) + line('M452 360 L452 760', 8, s.lamp, 'opacity=".7"') + fill([[500, 390], [860, 390], [860, 740], [500, 740]], '#2a1c1c', 14) + [0, 1, 2, 3, 4, 5, 6].map((i) => line(`M524 ${430 + i * 46} L836 ${430 + i * 46}`, 14, K)).join('') + quad([[910, 390], [1110, 390], [1110, 480], [910, 480]], s.sky) + line('M926 440 L960 440 L976 408 L1000 464 L1022 424 L1040 440 L1094 440', 7, '#fff0dc') + `<circle cx="1010" cy="630" r="76" fill="#e6d9bd"/>` + line('M1010 630 L1052 584', 12, K); },
   tape(s) { return `<rect width="1600" height="1000" fill="${mix(s.wall, K, 0.62)}"/>` + lampAt(s, 640, 420, 760, 0.55) + `<g transform="rotate(-6 800 500)">` + fill([[380, 260], [1220, 260], [1220, 780], [380, 780]], '#1a1214', 26) + line('M396 286 L1200 286', 6, s.lamp, 'opacity=".6"') + quad([[440, 320], [1160, 320], [1160, 470], [440, 470]], '#e6d9bd') + quad([[440, 440], [1160, 440], [1160, 470], [440, 470]], s.sky) + line('M490 390 Q560 350 620 392 T760 386 T900 392 T1060 380', 8, '#2a1c1c') + fill([[540, 520], [1060, 520], [1060, 680], [540, 680]], '#3a1a1c', 80) + [630, 970].map((x) => `<circle cx="${x}" cy="600" r="66" fill="#e6d9bd"/><circle cx="${x}" cy="600" r="30" fill="${K}"/>` + [0, 1, 2, 3, 4, 5].map((i) => line(`M${x + Math.cos(i * 1.047) * 30} ${600 + Math.sin(i * 1.047) * 30} L${x + Math.cos(i * 1.047) * 46} ${600 + Math.sin(i * 1.047) * 46}`, 9, K)).join('')).join('') + '</g>'; },
-  photo(s) { const inner = PLACES.hall(s).replace(/id="/g, 'id="ph').replace(/url\(#(ha)\)/g, 'url(#ph$1)'); return `<rect width="1600" height="1000" fill="${mix(s.wall, K, 0.62)}"/>` + lampAt(s, 900, 420, 800, 0.5) + `<g transform="rotate(8 800 500)">` + quad([[420, 160], [1180, 160], [1180, 880], [420, 880]], '#e6d9bd') + `<clipPath id="pc"><rect x="456" y="196" width="688" height="540"/></clipPath><g clip-path="url(#pc)"><g transform="translate(456 196) scale(.55)">${inner}</g>` + stand(700, 730, 420, { slim: 1 }) + stand(900, 734, 460, { hat: 1 }) + quad([[770, 560], [838, 560], [838, 606], [770, 606]], s.lamp) + '</g></g>'; },
+  photo(s) { const inner = PLACES.hall(s); return `<rect width="1600" height="1000" fill="${mix(s.wall, K, 0.62)}"/>` + lampAt(s, 900, 420, 800, 0.5) + `<g transform="rotate(8 800 500)">` + quad([[420, 160], [1180, 160], [1180, 880], [420, 880]], '#e6d9bd') + `<clipPath id="pc"><rect x="456" y="196" width="688" height="540"/></clipPath><g clip-path="url(#pc)"><g transform="translate(456 196) scale(.55)">${inner}</g>` + stand(700, 730, 420, { slim: 1, dim: 1 }) + stand(900, 734, 460, { hat: 1, dim: 1 }) + quad([[770, 560], [838, 560], [838, 606], [770, 606]], s.lamp) + '</g></g>'; },
   phone(s) { return `<rect width="1600" height="1000" fill="${mix(s.wall, K, 0.55)}"/>` + lampAt(s, 560, 340, 760, 0.65) + quad([[0, 720], [1600, 690], [1600, 1000], [0, 1000]], K) + fill([[470, 790], [560, 500], [1040, 500], [1130, 790]], '#17100f', 40) + line('M486 780 L570 512 L820 508', 8, s.lamp, 'opacity=".75"') + `<circle cx="800" cy="650" r="104" fill="#e6d9bd"/><circle cx="800" cy="650" r="40" fill="${s.sky}"/>` + Array.from({ length: 10 }, (_, i) => `<circle cx="${800 + Math.cos(i * 0.55 - 0.6) * 72}" cy="${650 + Math.sin(i * 0.55 - 0.6) * 72}" r="14" fill="${K}"/>`).join('') + fill([[400, 420], [470, 330], [1130, 330], [1200, 420], [1180, 500], [1060, 490], [1030, 420], [570, 420], [540, 490], [420, 500]], '#17100f', 36) + line('M430 420 L484 348 L1010 346', 9, s.lamp, 'opacity=".85"'); },
 };
 
-/** A place with people in it. who: [svg group transform, person svg] */
-const morning = (s) => ({ ...s, skyTop: '#8a3a22', skyLow: '#f2b765', sky: '#ffd890', lamp: '#fff0c8', wall: mix(s.wall, '#c06a3a', 0.4) });
-export const scene = (s, place, more = '') => { if (place === 'dawn') s = morning(s); return defs(s) + PLACES[place](s) + more; };
+/** Where the light of a place is: x, y, reach. */
+const SUN = { skyline: [1120, 640, 900], street: [800, 560, 850], dawn: [800, 520, 1000], alley: [1000, 420, 700], booth: [800, 480, 760], office: [1250, 640, 1000], lights: [800, 600, 900], door: [820, 430, 800], garage: [1010, 300, 850], archive: [800, 440, 700], studio: [420, 300, 1100], tunnel: [800, 500, 720], roof: [1180, 270, 1100], hospital: [1120, 400, 950], tower: [800, 300, 900], bridge: [800, 500, 950], houses: [900, 620, 850], hall: [800, 500, 850], ride: [800, 420, 900], cellar: [800, 480, 700] };
+const night = (s, place) => { const q = SKIES[OF[place] ?? 'red']; return { ...s, sky5: q, skyTop: q[0], skyLow: q[3], ...(place === 'dawn' ? { lamp: '#fff0c8', wall: '#b08a9c' } : {}) }; };
+/** A place, or a thing with t- in front of it. */
+export const scene = (s, place, more = '') => {
+  const thing = place.startsWith('t-'), id = place.replace('t-', ''); nth = 0; sun = thing ? [700, 420, 1000] : SUN[id] ?? [800, 450, 900]; s = night(s, thing ? '' : id);
+  const o = (thing ? THINGS : PLACES)[id](s) + more; return defs(s) + o;
+};
 export { shadow, defs };

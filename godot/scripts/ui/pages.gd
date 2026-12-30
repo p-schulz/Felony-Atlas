@@ -8,6 +8,7 @@ extends Control
 ## answer), "out" (how it ended), "prologue" (as written there, no lines), n: which talk, cast: [who], act: number of an act that begins, end: the last page }.
 
 const FILE := "res://story/comic.json"
+const FPS := 24                    # like film; nothing else has to be drawn meanwhile
 const RED := Color("c81814")
 const BONE := Color("f2ead8")
 const INK := Color("07060a")
@@ -21,7 +22,7 @@ const GROUND := { "street": [800, 920, 330], "dawn": [800, 920, 330], "alley": [
 const NEON := { "alley": Rect2(1050, 330, 82, 180), "street": Rect2(330, 300, 96, 210) }
 const SMOKERS := ["garage", "ilse"]
 const TIP := Vector2(590, 462)     # of their cigarette
-const FAR := { "krall": "hat", "buyer": "hat", "mira": "slim", "ama": "slim", "yasmin": "slim", "edda": "slim", "ilse": "slim", "thal": "slim", "harms": "slim", "dispatch": "slim" }
+const FAR := { "self": "self", "krall": "hat", "buyer": "hat", "mira": "slim", "ama": "slim", "yasmin": "slim", "edda": "slim", "ilse": "slim", "thal": "slim", "harms": "slim", "dispatch": "slim" }
 const MOODS := { "garage": "hard", "krall": "hard", "emil": "worn", "pfeil": "worn", "ilse": "worn" }
 ## Corners of the panels, on a page of 1600 x 900: quiet ones, and torn ones for the moments when things go wrong.
 const CALM := {
@@ -100,7 +101,7 @@ class Frame extends Control:
 		return Transform2D(tilt, Vector2.ONE * box.size.x / wide, 0.0, box.get_center()) * Transform2D(0.0, -mid)
 	func figure(f: Dictionary) -> Transform2D:
 		var side: bool = (f.pic as String).ends_with("-side") and spec.figs.size() > 1
-		var head := minf(f.k * box.size.y, f.k * (0.85 if side else 1.15) * box.size.x)
+		var head := minf(f.k * (0.88 if side else 1.0) * box.size.y, f.k * (0.72 if side else 1.15) * box.size.x)
 		var x: float = f.x
 		if side: x = 0.5 + (x - 0.5) * clampf(1.9 - 0.6 * box.size.x / box.size.y, 1.0, 1.4)
 		var u := head / HEAD
@@ -187,7 +188,7 @@ func _here() -> bool:
 ## Away with it, whatever is left to read. then: go on with the game; false: there is none any more.
 func stop(go_on := true) -> void:
 	if not visible: return
-	visible = false; set_process(false); set_process_input(false)
+	visible = false; set_process(false); set_process_input(false); _pace(false)
 	for f in _frames: f.queue_free()
 	_frames.clear(); _pages.clear()
 	for f: String in _loading: if _loading[f] == null: ResourceLoader.load_threaded_get(f)
@@ -195,6 +196,10 @@ func stop(go_on := true) -> void:
 	var f := _then
 	_then = Callable()
 	if go_on: Game.main.pages_closed(); if f.is_valid(): f.call()
+## The whole game runs at this pace while pages are read, but not the menu on top of them, and never faster than the setting.
+func _pace(film: bool) -> void:
+	var own: int = Settings.get_value("fps")
+	Engine.max_fps = (FPS if own <= 0 else mini(FPS, own)) if film else own
 func next() -> void:
 	if not _here(): return
 	if _shown < _frames.size(): _show(); return
@@ -213,6 +218,7 @@ func _show() -> void:
 	Game.sound.ui("title" if f.spec.torn and _shown == 1 else "click", -16.0)
 func _draw() -> void: draw_rect(Rect2(Vector2.ZERO, size), INK)
 func _process(dt: float) -> void:
+	_pace(not Game.main.menu.visible)
 	if not _here(): return
 	dt = minf(dt, 0.1); _t += dt; _wait -= dt
 	if _shown < _frames.size() and _wait <= 0.0: _show()
