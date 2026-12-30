@@ -2,7 +2,7 @@ class_name StoryTrailer
 extends Showreel
 ## The second trailer: what the story is about. First half: a courier, a map that knows everybody, and what
 ## happens to those it deletes, to the synthesizers of the night station. Then the one who wrote it calls, the
-## guitars set in, and the city is switched against those who own it. About 88 seconds, plays with
+## guitars set in, and the city is switched against those who own it. About 90 seconds, plays with
 ## `-- story-trailer` or from the menu; tools/record-trailer.sh takes `story` as its last argument.
 ##
 ## Lines that somebody says are lines of the story (story/story.json), so a voice recorded for the game fits here too.
@@ -11,7 +11,6 @@ const QUIET := "res://assets/radio/nightdrive/song_1.ogg"
 const LOUD_SONG := "res://assets/radio/rock/song_2.ogg"
 const N := 240.0 / 104.0           # s, a bar of the first
 const R := 240.0 / 168.0           # and of the second
-const TALK := 11                   # PedBody.aim
 
 static var _lag: Array[float] = []            # m behind the player, one for each patrol
 static var _out: Array[bool] = []             # patrols without an engine
@@ -19,24 +18,28 @@ static var _team: Array[Classic.Unit] = []
 
 static func shots() -> Array[Dictionary]:
 	return [
-		_long(_morning(), 2 * N), _long(_courier(), 2 * N),
+		_long(_morning(), 2 * N, [QUIET, N]), _long(_courier(), N),
 		_long(_names(), 3 * N), _long(_gone(), 2 * N), _long(_ambulance(), 2 * N),
-		_long(_surveyor(), 3 * N), _long(_mayor(), 2 * N),
+		_long(_drawn([{ "in": "street", "far": ["self"], "nar": "Everybody in this city has a number. Mine is zero." }], [-1.0]), N),
+		_long(_drawn([{ "in": "tower", "far": ["self"] }, { "in": "tower", "face": "thal-calm", "say": ["thal", "Eleven years, and you never once asked."] }], [-1.0, 0.5 * N]), 2 * N),
+		_long(_drawn([{ "in": "hospital", "far": ["self"] }, { "in": "hospital", "face": "viktor-worn", "say": ["viktor", "You think zero means nothing. A zero is a place where things go."] }], [-1.0, 0.5 * N]), 2 * N),
 		# The drums stop, and then everything else.
-		_long(_zero(), N),
-		_long(_caller(), 3 * R, [LOUD_SONG, 0.0]),
+		_long(_drawn([{ "in": "houses", "dark": true, "nar": "Two hundred and twelve people went there." }], [-1.0]), N),
+		_long(_drawn([{ "in": "booth", "face": "self-ear" }, { "in": "roof", "face": "mira-calm", "say": ["mira", "They follow the map, and you have the map. Lights, barriers, lamps. Take everything."] }], [-1.0, 0.5 * R], true), 3 * R, [LOUD_SONG, 0.0]),
 		_long(_lights(), 3 * R), _long(_barrier(), 3 * R), _long(_engines(), 2 * R), _long(_eraser(), 3 * R), _long(_roofs(), R),
-		_long(_phone(), 4.4, ""),
+		_long(_drawn([{ "in": "t-phone" }, { "in": "door", "face": "krall-hard", "say": ["krall", "Good day. Krall, on a public telephone. I have to inform you that you do not exist."] }], [-1.0, 0.6]), 4.2, ""),
 		_long(_seasons(), 4 * R, [LOUD_SONG, 16 * R]),
-		_long(_story_about_a_car(), 2 * R), _long(_crew(), 2 * R),
-		_long({ "black": true, "eye": _nowhere, "words": [[0.15, 1.45, "title", Game.tr("Are you sure?")]] }, 1.7, ""),
-		_long(_midnight(), 4 * R + 0.6, [LOUD_SONG, 24 * R]),
-		_long(_rosa(), 4.2, ""),
+		_long(_story_about_a_car(), 2 * R), _long(_unsure(), 2 * R),
+		_long({ "black": true, "eye": _nowhere, "words": [[0.1, 2.65, "title", Game.tr("Are you sure?"), Game.tr("Reference point displaced 0.40 m. There is no neutral answer.")]] }, 2.8, ""),
+		_long(_midnight(), 4 * R + 0.2, [LOUD_SONG, 24 * R]),
+		_long(_drawn([{ "in": "office", "mid": [1150, 620, 720] }, { "in": "t-tape", "say": ["tape", "Rosa? It is six. I will be a little later. Do not wait with the dinner."] }, { "in": "office", "face": "dispatch-worn", "say": ["dispatch", "..."] }], [-1.0, 1.0, 4.9]).merged({ "fade": [0.3, 0.8] }), 7.0, ""),
 	] as Array[Dictionary]
 static func _long(q: Dictionary, secs: float, song: Variant = null) -> Dictionary:
 	q.secs = secs
 	if song != null: q.song = song
 	return q
+## People are drawn, the city is played. Panels as in the prologue; cuts: when each of them appears.
+static func _drawn(panels: Array, cuts: Array, torn := false) -> Dictionary: return { "page": { "panels": panels, "cuts": cuts, "torn": torn }, "eye": _nowhere }
 static func _nowhere(_k: float, _t: float) -> Array: return [Vector3(0, 0, 90), Vector3(60, 60, 0)]
 static func _line(from: float, secs: float, text: String) -> Array: return [[from, secs, "line", Game.tr(text)]]
 
@@ -90,7 +93,7 @@ static func _courier() -> Dictionary:
 			var p := Game.player
 			var d := _dir(a - 0.35) * lerpf(5.0, 3.0, k)
 			return [Vector3(p.x + d.x, p.y + d.y, p.h + 1.0), Vector3(p.x, p.y, p.h + 1.3), 40.0],
-		"words": _line(0.3, 3.9, "Eleven years. No questions.") }
+		"words": _line(0.15, 2.1, "Eleven years. No questions.") }
 ## The scanner, held over people instead of parcels.
 static func _names() -> Dictionary:
 	var a := 3.93
@@ -152,75 +155,7 @@ static func _ambulance() -> Dictionary:
 			return [_v3(_rail.at(_s + lerpf(9.5, 7.0, k), lerpf(-2.4, 1.8, k)), Game.player.h + 0.8), _v3(_rail.at(_s - 3.0), Game.player.h + 1.2), 44.0] }
 
 # ---------- those who own it ----------
-## A room with a desk, and who sits behind it.
-static func _office(who: String, id: String, stands: bool) -> void:
-	var at := Vector2(-20, 40)
-	Game.indoors.enter({ "id": id, "kind": "office", "word": "", "x": at.x, "y": at.y, "h": Game.player.h, "yaw": 0.6, "price": 0, "name": "" })
-	Game.below._dark.color.a = 0.0
-	var i := Game.indoors
-	var p := Game.player
-	p.stand(i._desk.serve.x, i._desk.serve.y, House.DEPTH, i.house.inward)
-	Game.main.film.alone = true
-	var o: PedBody = i._clerk.officer
-	var b: Array = Story.data.characters[who].body
-	o.id = int(b[0]); o.shirt_hex = ("0x" + str(b[1])).hex_to_int()
-	o.place(i._desk.staff.x, i._desk.staff.y, House.DEPTH, (i._desk.serve - i._desk.staff).angle())
-	o.state = 1 if stands else 3; o.aim = TALK
-	for f in i._folk: Game.classic.others.erase(f.unit)
-	i._folk.clear()
-static func _across(k: float, lift: float) -> Array:
-	var i := Game.indoors
-	if not i.on() or i._clerk == null: return [Vector3.UP, Vector3.ZERO]
-	var o := i._clerk.officer
-	var d := _dir(o.yaw)
-	var side := Vector2(-d.y, d.x)
-	return [Vector3(o.x, o.y, House.DEPTH) + _v3(d * lerpf(2.5, 2.0, k) + side * lerpf(0.9, 0.7, k), lift + 0.15), Vector3(o.x, o.y, House.DEPTH + lift), 34.0]
-static func _surveyor() -> Dictionary:
-	return { "far": 60.0, "said": ["viktor", Game.tr("I only corrected errors. The city was full of them. People, mostly.")],
-		"begin": func() -> void: _stage(Vector2(-20, 40)); _day(300, 18.0); _office("viktor", "surveyor", true),
-		"each": func(_dt: float, _t: float) -> void: if Game.indoors._clerk: Game.indoors._clerk.officer.aim = TALK; Game.indoors._clerk.officer.state = 1,
-		"eye": func(k: float, _t: float) -> Array: return _across(k, 1.5) }
-## Among voters.
-static func _mayor() -> Dictionary:
-	var at := _square(16.0)
-	var a := 0.75
-	var who: Array[Classic.Unit] = []
-	return { "near": at, "said": ["thal", Game.tr("Somebody had to. A city that nobody corrects simply grows. Like mould.")],
-		"begin": func() -> void:
-			_stage(at - _dir(a) * 14.0, a); _day(200, 11.0); _empty(at, 30.0, true); Game.main.film.alone = true
-			who.append(_role("thal", at, _ground(at), a))
-			for i in 9:
-				var q := at + _dir(a + PI + (i - 4) * 0.34) * (2.6 + 1.3 * (i % 3))
-				_team.append(_extra(q, a, [0x2f6d8c, 0x9c3b2e, 0x5b7a3a, 0xc9a13a, 0x35506b][i % 5], 30200 + i * 41)),
-		"each": func(_dt: float, _t: float) -> void:
-			if who: who[0].officer.aim = TALK; who[0].officer.state = 1
-			for u in _team: u.officer.yaw = a,
-		"eye": func(k: float, _t: float) -> Array:
-			return [_v3(at + _dir(a) * lerpf(3.0, 2.3, k) + _dir(a + PI / 2.0) * 0.7, _ground(at) + 1.4), _v3(at, _ground(at) + 1.42), 36.0] }
-static func _zero() -> Dictionary:
-	var at := Vector2(-108, -531)
-	var a := PI / 4.0
-	return { "near": at, "survey": true, "fade": [0.0, 0.25], "lamp": 1.4,
-		"begin": func() -> void: _stage(at, a); _day(330, 23.4, 0.8, 1.0),
-		"each": func(_dt: float, _t: float) -> void: _empty(at, 24.0, true),
-		"eye": func(k: float, _t: float) -> Array: return [_v3(at + _dir(a + 0.25) * lerpf(2.6, 2.2, k), Game.player.h + 1.55), _v3(at, Game.player.h + 1.78), 40.0],
-		"signs": func(t: float) -> Array: return [_sign(_v3(at, Game.player.h + 1.95), ["Mika Falk", Game.tr("Courier")] + ([Game.tr("Felony %d %%") % 0] if t > 0.6 else []), 0xff7a1a)],
-		"words": _line(0.75, 1.5, "Yours is zero.") }
-
 # ---------- and the one who wrote it ----------
-static func _caller() -> Dictionary:
-	var at := Vector2(-285, -131)
-	var a := 0.91
-	var who: Array[Classic.Unit] = []
-	return { "near": at, "lamp": 1.5, "said": ["mira", Game.tr("They follow the map, and you have the map. Lights, barriers, lamps. Take everything.")],
-		"begin": func() -> void:
-			_stage(at - _dir(a) * 6.0, a); _day(330, 23.2, 0.5, 1.0); _empty(at, 26.0, true); Game.main.film.alone = true
-			who.append(_role("mira", at, _ground(at), a)),
-		"each": func(_dt: float, _t: float) -> void:
-			_empty(at, 26.0)
-			if who: who[0].officer.aim = TALK,
-		"eye": func(k: float, _t: float) -> Array: return [_v3(at + _dir(a - 0.3) * lerpf(2.6, 1.9, k), _ground(at) + 1.5), _v3(at, _ground(at) + 1.48), 36.0] }
-
 # ---------- what the scanner can do ----------
 static func _patrols(n: int) -> void:
 	for i in n:
@@ -348,20 +283,6 @@ static func _roofs() -> Dictionary:
 			var p := Game.player
 			var d := _dir(a + PI - 0.5 + 0.3 * k) * 13.0
 			return [Vector3(p.x + d.x, p.y + d.y, p.h + 4.0), Vector3(p.x, p.y, p.h + 0.8), 46.0] }
-## The song has stopped. Somebody rings from a public telephone, in proper form.
-static func _phone() -> Dictionary:
-	var at := Vector2(-108, -531)
-	var a := PI / 4.0
-	var who: Array[Classic.Unit] = []
-	return { "near": at, "lamp": 1.5, "said": ["krall", Game.tr("Good day. Krall, on a public telephone. I have to inform you that you do not exist.")],
-		"begin": func() -> void:
-			_stage(at - _dir(a) * 9.0, a); _day(300, 18.3, 0.0, 0.4, 0.0, 0.0, 0.6); _empty(at, 26.0, true); Game.main.film.alone = true
-			who.append(_role("krall", at, _ground(at), a)); Game.sound.ui("phone", -10.0),
-		"each": func(_dt: float, t: float) -> void:
-			_empty(at, 26.0)
-			if who: who[0].officer.aim = TALK if t > 0.8 else 0,
-		"eye": func(k: float, _t: float) -> Array: return [_v3(at + _dir(a - 0.12) * lerpf(4.6, 3.6, k), _ground(at) + 1.35), _v3(at, _ground(at) + 1.4), 36.0] }
-
 # ---------- a year of it ----------
 ## One street, the same picture, four times.
 static func _seasons() -> Dictionary:
@@ -405,26 +326,32 @@ static func _story_about_a_car() -> Dictionary:
 			var c := row[0]
 			var u := _dir(c.yaw)
 			return [_v3(Vector2(c.x, c.y) + u * lerpf(11.0, 13.0, k) - Vector2(u.y, -u.x) * 2.4, c.h + 0.8), _v3(Vector2(c.x, c.y) - u * 5.0, c.h + 1.9), 48.0] }
-## Everybody who owes a favour, in one row.
-static func _crew() -> Dictionary:
-	var a := PI / 4.0
-	var at := Vector2(-108, -531)
-	var left := _dir(a + PI / 2.0)
-	return { "near": at, "lamp": 2.0, "lamp_at": func(_t: float) -> Vector3: return _v3(at + _dir(a) * 5.0 + left * 1.0, Game.player.h + 2.6),
+## The same people as at the beginning. The numbers have become guesses, which is what they were.
+static func _unsure() -> Dictionary:
+	var a := 3.93
+	var at := Vector2(-284, -228)
+	var folk: Array[PedBody] = []
+	return { "near": at, "far": 120.0, "survey": true, "large": 1.7,
 		"begin": func() -> void:
-			_stage(at - _dir(a) * 1.0, a); _day(200, 20.9); _empty(at, 30.0, true)
-			var l := ["dispatch", "runner", "ama", "mira", "garage", "yasmin"]
-			for i in l.size():
-				var side: float = [1.0, -1.0, 1.9, -1.9, 2.8, -2.8][i]
-				var q := at - _dir(a) * (1.4 + absf(side) * 0.35) + left * side
-				_role(l[i], q, _ground(q), a),
+			_stage(at, a); _day(300, 19.2, 0.4, 0.8); _empty(at, 40.0, true); Game.main.film.alone = true
+			var left := _dir(a + PI / 2.0)
+			for i in 2:
+				var q: Vector2 = at + _dir(a) * [6.0, 6.8][i] + left * [-1.1, 1.3][i]
+				var u := _extra(q, a + PI, [0x2f6d8c, 0x9c3b2e][i], 30060 + [0, 3][i] * 37)
+				folk.append(u.officer); _team.append(u),
 		"each": func(dt: float, _t: float) -> void:
-			_empty(at, 30.0, true)
-			var p := Game.player
-			_step(p.ped, 1.3, dt); p.x = p.ped.x; p.y = p.ped.y; p.h = p.ped.h; p.yaw = a
-			for u in _team: _step(u.officer, 1.3, dt),
-		"eye": func(k: float, _t: float) -> Array:
-			return [_v3(at + _dir(a) * lerpf(6.4, 7.0, k) + left * 0.4, Game.player.h + 0.9), _v3(at - _dir(a) * 1.0, Game.player.h + 1.25), 44.0] }
+			_empty(at, 40.0)
+			for o in folk: _step(o, 0.9, dt),
+		"eye": func(k: float, _t: float) -> Array: return [_v3(at + _dir(a) * lerpf(-1.0, -0.4, k), Game.player.h + 1.75), _v3(at + _dir(a) * 10.0, Game.player.h + 1.55), 40.0],
+		"signs": func(t: float) -> Array:
+			var out := []
+			var more := clampi(4 + int(t / (1.2 * R) * 36.0), 4, 40)
+			for i in folk.size():
+				var w := Game.scanner.profile(folk[i].id)
+				var n: int = [34, 91][i]
+				if more == 40: n = clampi(n + int(hash([i, int(t * 9.0)]) % 81) - 40, 0, 100)
+				out.append(_sign(Vector3(folk[i].x, folk[i].y, folk[i].h + 2.0), [w.name, Scanner._number(n, more)], 0xff5a4a if n >= 80 else 0x7fd8ff))
+			return out }
 static func _midnight() -> Dictionary:
 	var next := [0.0]
 	return { "fade": [0.0, 0.7], "far": 700.0, "clear": 4.0, "near": Vector2.ZERO,
@@ -438,9 +365,3 @@ static func _midnight() -> Dictionary:
 			Game.feast.launch(_v3(q, randf_range(58.0, 88.0)), 0.0, randf_range(1.2, 2.0)),
 		"eye": func(k: float, _t: float) -> Array: return [Vector3(-330, -190, 62).lerp(Vector3(-300, -165, 66), k), Vector3(60, 90, 40), 42.0],
 		"words": [[0.05, 6.0, "logo", "FELONY ATLAS", Game.tr("The city has been updated. You have not.")], [1.6, 4.4, "print", "MACOS  ·  WINDOWS  ·  LINUX  ·  ANDROID        MAP DATA © OPENSTREETMAP CONTRIBUTORS"]] }
-## She has the last word. She always has.
-static func _rosa() -> Dictionary:
-	return { "far": 60.0, "fade": [0.3, 0.8], "said": ["dispatch", Game.tr("Come back alive. I am not going to look for a new one. I would have to get up.")],
-		"begin": func() -> void: _stage(Vector2(-20, 40)); _day(200, 18.0); _office("dispatch", "dispatch", false),
-		"each": func(_dt: float, _t: float) -> void: if Game.indoors._clerk: Game.indoors._clerk.officer.aim = TALK,
-		"eye": func(k: float, _t: float) -> Array: return _across(0.3 + k * 0.6, 1.36) }

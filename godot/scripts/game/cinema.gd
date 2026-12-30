@@ -7,7 +7,8 @@ extends Control
 ## far, lamp: light from beside the camera, or from lamp_at: func(t), words: [[from, secs, how, text, (small text)]], fade: [in, out], shake, home }. Places are in
 ## the map's frame (x, y, height); k runs from 0 to 1, t in seconds. home: back to the player's camera.
 ## song: seconds, to go on elsewhere in the song; [file, seconds] for another one; "" for silence. survey: true, the city as the
-## scanner sees it, with signs: func(t) -> [{ pos, lines, color }] above it. black: nothing but the words.
+## scanner sees it, with signs: func(t) -> [{ pos, lines, color }] above it (large: how much). black: nothing but the words.
+## page: { panels as in the prologue of comic.json, cuts: [s], torn }: drawn instead of filmed.
 
 signal over
 
@@ -26,6 +27,7 @@ var _from := Transform3D.IDENTITY
 var _fov := 42.0
 var _now_fov := 42.0
 var _bars := 0.0
+var _sheet: ComicPages            # drawn scenes
 var _paint := Control.new()
 var _veil := ColorRect.new()
 var _song := AudioStreamPlayer.new()
@@ -49,6 +51,10 @@ func _ready() -> void:
 func play(shots: Array[Dictionary], song := "", db := -8.0) -> void:
 	if shots.is_empty(): return
 	var g: Node = Game.main
+	for s in shots:
+		if not s.has("page"): continue
+		if _sheet == null: _sheet = ComicPages.new(); add_child(_sheet); move_child(_sheet, 0)
+		_sheet.fetch(s.page.panels)
 	_shots = shots; _i = -1; t = 0.0; time = 0.0; _bars = 0.0
 	on = true; visible = true; set_process_input(true)
 	_fov = g.camera.fov; _now_fov = _fov
@@ -66,6 +72,8 @@ func stop() -> void:
 	if not on: return
 	on = false; visible = false; set_process_input(false)
 	Game.world.clear_air = 1.0; Game.scanner.shown = false
+	if _sheet: _sheet.put_down()
+	get_viewport().disable_3d = false
 	_shots = []; _lamp.visible = false; _song.stop(); pace = 1.0; alone = false; keys = Intent.new()
 	var g: Node = Game.main
 	g.camera.fov = _fov; g.camera.h_offset = 0.0
@@ -86,6 +94,10 @@ func _next() -> void:
 		if s.song is Array: _song.stream = load(s.song[0]); _song.play(s.song[1])
 		elif s.song is String: _song.stop()
 		elif _song.playing: _song.seek(s.song)
+	if s.has("page"):
+		_sheet.put_up(s.page.panels, s.page.get("torn", false))
+	elif _sheet: _sheet.put_down()
+	get_viewport().disable_3d = s.has("page")
 	Game.scanner.shown = s.get("survey", false); Game.scanner.amount = 1.0 if Game.scanner.shown else 0.0
 	if s.has("begin"): s.begin.call()
 
@@ -96,6 +108,7 @@ func tick(dt: float) -> void:
 	if not on: return
 	var s := _shots[_i]
 	var last := _i == _shots.size() - 1
+	if s.has("page"): _sheet.at(t, s.page.cuts, time)
 	_bars = move_toward(_bars, 0.0 if s.get("home", false) else 1.0, dt * (1.0 / 0.8))
 	if title: _bars = 1.0
 	var f: Array = s.get("fade", [0.0, 0.0])
@@ -218,7 +231,7 @@ func _signs(list: Array) -> void:
 	for q: Dictionary in list:
 		var top := godot(q.pos)
 		if cam.is_position_behind(top): continue
-		Hud.tag(self, Grit.text(), q.merged({ "at": cam.unproject_position(top) }), size, 2.7 * _unit(), Vector2(0, _bar()))
+		Hud.tag(self, Grit.text(), q.merged({ "at": cam.unproject_position(top) }), size, 2.7 * _unit() * _shots[_i].get("large", 1.0), Vector2(0, _bar()))
 ## Who speaks, and what: [who, text]. At the lower edge, over the black where there is any.
 func _subtitle(q: Array, u: float) -> void:
 	var c: Array = Story.character(q[0])

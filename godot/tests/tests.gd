@@ -3695,8 +3695,17 @@ func t_film() -> void:
 	var secs: float = l.reduce(func(n: float, q: Dictionary) -> float: return n + q.secs, 0.0)
 	ok(secs > 60.0 and secs < 90.0, "between 60 and 90 seconds", secs)
 	var book := FileAccess.get_file_as_string(Story.FILE)
-	var odd := l.filter(func(q: Dictionary) -> bool: return q.has("said") and not (Story.data.characters.has(q.said[0]) and JSON.stringify(q.said[1]).trim_prefix("\"").trim_suffix("\"") in book))
-	ok(odd.is_empty(), "nobody says what is not in the script", odd.map(func(q: Dictionary) -> Array: return q.said))
+	var said: Array = l.filter(func(q: Dictionary) -> bool: return q.has("said")).map(func(q: Dictionary) -> Array: return q.said)
+	for q in l: for p: Dictionary in q.get("page", { "panels": [] }).panels: if p.has("say"): said.append(p.say)
+	var odd := said.filter(func(q: Array) -> bool: return not (Story.data.characters.has(q[0]) and JSON.stringify(q[1]).trim_prefix("\"").trim_suffix("\"") in book))
+	ok(said.size() >= 9 and odd.is_empty(), "nobody says what is not in the script", odd)
+	# Drawn scenes: every picture is there, and the city is back after them.
+	f.play(l.filter(func(q: Dictionary) -> bool: return q.has("page")))
+	var drawn := 0
+	while Cinema.on:
+		f.tick(0.1)
+		if f._sheet.visible: for p in f._sheet._frames: if f._sheet.pic(p.spec.pic): drawn += 1
+	ok(drawn > 100 and not f._sheet.visible and not get_viewport().disable_3d, "people are drawn", drawn)
 ## What was done in a world is still done after leaving and coming back.
 func t_worlds() -> void:
 	var m: StartMenu = main.menu
