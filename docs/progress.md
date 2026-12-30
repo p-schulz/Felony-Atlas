@@ -1428,3 +1428,22 @@ Tracks used to end where OpenStreetMap says `tunnel=yes`, in Stuttgart in the mi
 Existing worlds keep their old tracks; a new world has the tunnels.
 
 - `VERSION` is 1.4.0: merging releases Android, Linux and Windows. The macOS libraries have to be built again, the scripts ask the map for `rail_tunnels()`.
+
+## Steps after animated clips
+
+A trial, side by side with the poses by formula. On by default; Options > Game > Animated steps turns it off.
+
+- **Clips**: walk (two of them), jog and idle from the Universal Animation Library by Quaternius (CC0). They are animated by hand, not motion capture. `tools/build-motions.py` puts them on our 13 joints and proportions and writes
+  `core/src/world/motions.inc` (32 moments a clip, 43 kB, part of the library: nothing to load). The download itself is not in the repository; the command line stands in the tool.
+- **Only the lowest layer**: `pose_of` in `ragdoll.cpp` takes hips, back, feet and arms from `moment()`. Aiming, phones, bags, umbrellas, blows, glances and ragdolls go on top as before. Everyone has their own share of the two walks and
+  their own swing of the arms. Sideways and backwards the legs are turned, as before.
+- **Feet stay put**: the strides are scaled so that a standing foot goes back as fast as the body goes ahead. A cycle is 1.37 m walking and 3.3 m running. By formula a run at 5 m/s took 276 steps a minute, now 182.
+  Whoever counts `gait` asks `PedBody.stride(pace, motion)`. The jog bounces 45 % as high as in the original.
+- **Waiting**: arms and back breathe after the clip at 60 %, weight and habits are ours.
+- **The leap** (`Person.vault`, `PlayerBody._vault`): a jump at more than 2.6 m/s, or running off an edge, is a leap off one foot; the leg that was coming forward leads. It is timed by where the ground is and comes down on the front foot,
+  from which the run goes on. Falls of more than 1.7 s and jumps from standing keep the old pose. This one is ours, not a clip.
+- **Skirts and tails** lie over a raised thigh now (`embody` in `person.gdshaderinc`), and nobody wears a skirt under a long coat that shows through it. Knees used to look through them, at a run most of all.
+- **Test site**: four walkers behind the start, green after the clips, grey by formula (`Person.motion` 2 and 1); Game menu > Test site > Walkers.
+- Pictures: `tests/shot.tscn -- map=test-site scene=motions eye=34,0,17.35,17.35,18.5 id=8 face=0` (eight phases a row: walk by formula, by clip, run by formula, by clip, leap); as a film `tests/motions.tscn`. Test `sandbox`.
+- Not done: players of a shared session see others jump in the old pose. Swimming, sitting and fighting are still by formula.
+- The macOS libraries have to be built again: the scripts ask for `PedBody.stride`.

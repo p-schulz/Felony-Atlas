@@ -125,7 +125,7 @@ void AgentView::blend(const Person &p, double x, double y, double yaw, Skeleton 
 	}
 	q.yaw = yaw; q.air = p.air;
 	const double c = std::cos(yaw), n = std::sin(yaw), most = 0.17, fx = std::max(-most, std::min(most, (q.ax * c + q.ay * n) * 0.017)), fy = std::max(-most, std::min(most, (q.ay * c - q.ax * n) * 0.017));
-	const double dip = 0.17 * std::sin(PI * std::sqrt(q.land)), hz = (s.at[HIP_L].z + s.at[HIP_R].z) * 0.5;
+	const double dip = (sq(q.vx) + sq(q.vy) > 9 ? 0.07 : 0.17) * std::sin(PI * std::sqrt(q.land)), hz = (s.at[HIP_L].z + s.at[HIP_R].z) * 0.5;
 	if (!p.aim) s.look += std::max(-0.5, std::min(0.5, q.rate * 0.12));
 	for (int i = 0; i < JOINTS; i++) if (i != KNEE_L && i != KNEE_R && i != FOOT_L && i != FOOT_R) {
 		const double above = std::max(0.0, s.at[i].z - hz) * 1.6;
@@ -564,7 +564,7 @@ void AgentView::person(const Person &p, double alpha, double ox, double oy) {
 	// Between two steps the legs move on too.
 	const double gone = alpha < 1 && p.id >= 0 ? jhypot(p.x - p.px, p.y - p.py) : 0;
 	Person now = p;
-	if (gone < 1) now.gait -= (1 - alpha) * gone * stride_rate(pace) / std::max(0.1, p.size);
+	if (gone < 1) now.gait -= (1 - alpha) * gone * stride_rate(pace, p.motion) / std::max(0.1, p.size);
 	Skeleton q = pose_of(now, pace, time, umbrella);
 	const auto before = postures.find(&p);
 	const double dt = before == postures.end() ? 0 : time - before->second.t;
@@ -825,7 +825,7 @@ void AgentView::dress(const Person &p, const V3 *at, const V3 *sole, const V3 &f
 		d.insert(d.end(), here.m, here.m + 12);
 		d.insert(d.end(), { 1, 1, 1, 1, float(row), 0, 0, 0 });
 	}
-	if (skirt) push(P_SKIRT, here, one.c, 1, own);
+	if (skirt && !coat) push(P_SKIRT, here, one.c, 1, own);
 	if (coat) push(P_COAT, here, one.c, 1, tails);
 
 	// ---- on the head and round the neck; from afar the small things are left out ----

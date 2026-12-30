@@ -74,6 +74,8 @@ struct Person {
 	int act = 0;
 	double into = 0;
 	bool air = false;                                       // jumping or falling
+	double vault = 0;                                       // a jump at a run: how far it is, 0 .. 1; negative when the right leg leads
+	int motion = 0;                                         // 1 walks by formula, 2 after the clips, 0 as everyone (clip_motions)
 	bool halt = false;                                      // stopped on the way: stands, whatever the state says
 	double leap = 0, leap_x = 0, leap_y = 0;                // jumps aside: 1 .. 0 while it lasts; which way, seen from where they look
 	double burnt = 0;                                       // charred, 0 .. 1
@@ -115,7 +117,10 @@ inline int errand(const Person &p) {
 	return h < 9 ? 1 : h < 15 ? 2 : h < 32 ? 3 : h < 37 ? 4 : 0;
 }
 // How fast the legs go round, radians per metre at size 1: long strides at a run.
-inline double stride_rate(double pace) { return 4.6 - 1.7 * pace; }
+// Runners after the clips take fewer and longer ones (tools/build-motions.py has the same lengths).
+inline bool clip_motions = true;
+inline bool clipped(int motion) { return motion ? motion == 2 : clip_motions; }
+inline double stride_rate(double pace, int motion = 0) { return clipped(motion) ? 2 * 3.14159265358979 / (1.366 + 1.934 * pace) : 4.6 - 1.7 * pace; }
 
 // Rental e-scooters come in a few colours.
 inline uint32_t scooter_colour(int id) { static const uint32_t C[] = { 0x9be022, 0x19c7c1, 0xff5a1f }; return C[uint32_t(id) % 3]; }

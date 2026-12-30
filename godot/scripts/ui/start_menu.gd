@@ -301,6 +301,7 @@ func _build() -> void:
 				_choice("OPENING", "intro", [["both", "COMIC AND FILM"], ["comic", "COMIC"], ["film", "FILM"], ["none", "NONE"]], "BEFORE THE FIRST DAY OF A NEW WORLD"),
 				_switch("MINIMAP", "minimap"),
 				_switch("BLOOD", "blood"),
+				_switch("ANIMATED STEPS", "clips", "HOW PEOPLE WALK, RUN AND WAIT. OFF: CALCULATED, AS IT USED TO BE"),
 				_choice("STORY SCENES", "scenes", [["comic", "COMIC"], ["film", "FILM"], ["dialog", "DIALOG BOX"]], "THE STORY AS A COMIC, ITS TALKS AS SHORT FILMS, OR ALL OF IT IN THE DIALOG BOX"),
 				_switch("ROOMS BEHIND DOORS", "interiors", "SHOPS, OFFICES, WAREHOUSES. OFF: EVERYTHING IS SETTLED AT THE DOOR"),
 				_choice("SHOP NAMES", "names", [["invented", "INVENTED"], ["real", "AS ON THE MAP"]], tr("OF SHOPS, BANKS AND OTHER FIRMS. STREETS AND SIGHTS ARE ALWAYS REAL") + (tr(". FROM THE NEXT START") if Game.running else "")),
@@ -343,8 +344,8 @@ func _build() -> void:
 		"films":
 			r = [_item("THE CITY", func() -> void: trailer.emit(false), "76 SECONDS. ESC ENDS IT"), _item("THE STORY", func() -> void: trailer.emit(true), "88 SECONDS. ESC ENDS IT"), _item("PROLOGUE", func() -> void: prologue.emit(), "THE COMIC BEFORE THE FIRST DAY"), _return()]
 		"credits":
-			for s: String in ["FELONY ATLAS", "", "MAP DATA", "(C) OPENSTREETMAP CONTRIBUTORS", "OPEN DATABASE LICENSE", "OPENSTREETMAP.ORG/COPYRIGHT", "", "ELEVATION", "TERRAIN TILES, AWS OPEN DATA", "", "ENGINE", "GODOT", "", "LETTERS", "BEBAS NEUE, DHARMA TYPE", "OSWALD, BANGERS, VERNON ADAMS", "LEAGUE GOTHIC, THE LEAGUE OF MOVEABLE TYPE", "BARLOW CONDENSED, THE BARLOW PROJECT", "JETBRAINS MONO, JETBRAINS", "ARCHIVO, OMNIBUS-TYPE", "SIL OPEN FONT LICENSE", "", "SOUND, MUSIC AND VOICES", "SYNTHESISED", "", "NO CARTOGRAPHERS WERE HARMED"]:
-				r.append({ "k": "text", "label": s, "color": GOLD if s in ["FELONY ATLAS", "MAP DATA", "ELEVATION", "ENGINE", "LETTERS", "SOUND, MUSIC AND VOICES"] else INK })
+			for s: String in ["FELONY ATLAS", "", "MAP DATA", "(C) OPENSTREETMAP CONTRIBUTORS", "OPEN DATABASE LICENSE", "OPENSTREETMAP.ORG/COPYRIGHT", "", "ELEVATION", "TERRAIN TILES, AWS OPEN DATA", "", "ENGINE", "GODOT", "", "LETTERS", "BEBAS NEUE, DHARMA TYPE", "OSWALD, BANGERS, VERNON ADAMS", "LEAGUE GOTHIC, THE LEAGUE OF MOVEABLE TYPE", "BARLOW CONDENSED, THE BARLOW PROJECT", "JETBRAINS MONO, JETBRAINS", "ARCHIVO, OMNIBUS-TYPE", "SIL OPEN FONT LICENSE", "", "STEPS OF PEOPLE", "UNIVERSAL ANIMATION LIBRARY, QUATERNIUS", "", "SOUND, MUSIC AND VOICES", "SYNTHESISED", "", "NO CARTOGRAPHERS WERE HARMED"]:
+				r.append({ "k": "text", "label": s, "color": GOLD if s in ["FELONY ATLAS", "MAP DATA", "ELEVATION", "ENGINE", "LETTERS", "STEPS OF PEOPLE", "SOUND, MUSIC AND VOICES"] else INK })
 		"crash": r = _crash_rows()
 		"ask": r = [_item("NO", _go_back), _item("YES", _question.yes)]
 		"load": if maker.busy: r = [_item("CANCEL", maker.cancel)]
@@ -435,6 +436,7 @@ func _sandbox_rows() -> Array[Dictionary]:
 		knob.call("CAR", "car", [5, 10, 15, 30, 50, 70, 100].map(func(q: int) -> Array: return [q, "%d KM/H" % q])),
 		knob.call("DUMMIES", "dummies", [1, 4, 9, 16, 25].map(func(q: int) -> Array: return [q, str(q)])),
 		knob.call("BOXES", "boxes", [[true, "ON"], [false, "OFF"]], "A STACK, A WALL, AND A FEW TO FALL OVER"),
+		knob.call("WALKERS", "walkers", [[true, "ON"], [false, "OFF"]], "IN GREEN: ANIMATED STEPS. IN GREY: CALCULATED ONES"),
 		knob.call("GET UP AGAIN", "again", [[0, "NEVER"], [1, "1 S"], [2, "2 S"], [4, "4 S"], [10, "10 S"]], "AFTER LYING STILL FOR SO LONG"),
 		_head("BODY"),
 		knob.call("BALANCE", "balance", share.call([0, 50, 100, 200]), "HOW QUICKLY A FOOT GOES WHERE IT IS NEEDED. 0 %: NOT AT ALL"),

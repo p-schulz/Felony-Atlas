@@ -6,8 +6,10 @@ class_name Sandbox extends Node3D
 
 const MAP := "test-site"
 const TOOLS := { "grab": "GRAB", "shove": "SHOVE", "car": "CAR", "blast": "BLAST", "drop": "DROP", "weapon": "WEAPONS" }
-const USUAL := { "shove": 1.5, "car": 30, "dummies": 9, "again": 1, "slow": 100, "balance": 100, "muscle": 100, "gravity": 100, "boxes": true, "joints": true, "weight": true, "bones": false }
+const USUAL := { "shove": 1.5, "car": 30, "dummies": 9, "again": 1, "slow": 100, "balance": 100, "muscle": 100, "gravity": 100, "boxes": true, "walkers": true, "joints": true, "weight": true, "bones": false }
 const YELLOW := 0xe8b91c
+const LANES := [[1.35, 2], [1.35, 1], [4.6, 2], [4.6, 1]]      # the walkers: m/s, and how (Person.motion): 2 after the clips, 1 by formula
+const LANE := 13.0                 # m to and fro
 const BONES: Array[int] = [0, 1, 0, 2, 1, 2, 3, 4, 1, 3, 2, 4, 1, 5, 2, 6, 5, 7, 6, 8, 3, 9, 4, 10, 9, 11, 10, 12]      # pairs of joints (Joint in ragdoll.h)
 const EXTRAS := 12                 # dropped from above, at a time
 const CARS := 5
@@ -20,6 +22,8 @@ class Dummy extends RefCounted:
 	var reels := false
 	var t := 0.0                   # s lying still
 	var back := false              # gets up
+	var lane := -1                 # goes to and fro there (LANES)
+	var way := 0.0                 # m gone
 
 ## A wooden box; OsmLoose moves it.
 class Box extends RefCounted:
@@ -70,7 +74,7 @@ func tuned() -> void: PedBody.tune({ "gravity": v.gravity / 100.0, "muscle": v.m
 func put(key: String, value: Variant) -> void:
 	v[key] = value
 	tuned()
-	if key in ["dummies", "boxes"]: place()
+	if key in ["dummies", "boxes", "walkers"]: place()
 
 func _dummy(at: Vector4) -> Dummy:
 	var d := Dummy.new()
@@ -100,6 +104,24 @@ func place() -> void:
 		_at(AT.x + (i % cols - (in_row - 1) / 2.0) * 2.4, AT.y + 7.0 + row * 2.4, 0.0, -PI / 2)
 	# Two at the top of the stairs, one on each side.
 	for q: Array in [[-31.4, 26.0, PI], [-14.6, 26.0, 0.0]]: _at(q[0], q[1], 7.0, q[2])
+	# Beside each other, so that one sees the difference.
+	if v.walkers: for i in LANES.size():
+		_at(AT.x - LANE / 2.0, AT.y - 4.0 - 1.5 * i, 0.0, 0.0)
+		var d: Dummy = dummies.back()
+		d.lane = i; d.ped.id = 70004 + i / 2; d.ped.motion = LANES[i][1]; d.ped.shirt_hex = 0x3f8f4a if LANES[i][1] == 2 else 0x7d8288
+func _walk(d: Dummy, dt: float) -> void:
+	var o := d.ped
+	var speed: float = LANES[d.lane][0]
+	# Whoever was knocked over goes on from there.
+	var due := d.home.x + (LANE * 2.0 - d.way if d.way > LANE else d.way)
+	if absf(o.x - due) > 0.5: d.way = clampf(o.x - d.home.x, 0.0, LANE)
+	d.way = fmod(d.way + speed * dt, LANE * 2.0)
+	var back := d.way > LANE
+	var x := d.home.x + (LANE * 2.0 - d.way if back else d.way)
+	o.state = 0; o.pace = clampf((speed - 2.0) / 2.5, 0.0, 1.0); o.gait += speed * dt * PedBody.stride(o.pace, o.motion) / o.size
+	var y := move_toward(o.y, d.home.y, dt * 0.7)
+	var g := Game.map.height(x, y, o.h, 0.6)
+	o.place(x, y, o.h if is_nan(g) else g, lerp_angle(o.yaw, PI if back else 0.0, minf(1.0, dt * 12.0)))
 func _at(x: float, y: float, from: float, yaw: float) -> void:
 	var h := Game.map.height(x, y, from, 1.0)
 	if not is_nan(h): _dummy(Vector4(x, y, h, yaw))
@@ -304,6 +326,7 @@ func _step(d: Dummy, dt: float, fast: Array) -> void:
 			if sp > 4.0: hit(d, o.x - q[1].x, o.y - q[1].y, sp / 7.0, 0.5)
 			else: shove(d, q[1], minf(0.9, sp * 0.3), 0.7)
 			return
+		if d.lane >= 0: _walk(d, dt)
 		return
 	var near := Game.boxes_near(o.x, o.y, 9.0, null)
 	if d.reels or d.back:

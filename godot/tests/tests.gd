@@ -766,6 +766,22 @@ func t_sandbox() -> void:
 	main.start({ "seed": 3, "sandbox": true })
 	var s := Game.sandbox
 	var p := Game.player
+	# Four who walk and run to and fro, after the clips and by formula; a leap at a run comes down in stride.
+	var green: Sandbox.Dummy = s.dummies[11]
+	var from := green.ped.x
+	for i in 40: s.update(0.05)
+	ok(s.dummies.size() == 15 and absf(green.ped.x - from - 2.7) < 0.1 and s.dummies[14].ped.motion == 1, "four walkers", [s.dummies.size(), green.ped.x - from])
+	var keys := Intent.new()
+	keys.move = Vector2(1, 0); keys.run = true; keys.face = 0.0
+	p.stand(Sandbox.AT.x - 17.0, Sandbox.AT.y - 6.2, p.h, 0.0)
+	for i in 20: p._walk(0.03, keys, [] as Array[CarBody])
+	p.jump()
+	var most := 0.0
+	var steps := 0
+	while p.air or steps == 0: p._walk(0.03, keys, [] as Array[CarBody]); most = maxf(most, absf(p.ped.vault)); steps += 1
+	ok(most > 0.9 and p.ped.vault == 0.0 and steps < 60, "the leap", [most, steps])
+	p.stand(Sandbox.AT.x, Sandbox.AT.y, p.h, PI / 2)
+	s.put("walkers", false)
 	ok(s.on and s.dummies.size() == 11 and Game.traffic.ped_count() == 0 and Game.traffic.vehicle_count() == 0, "nine on the square, two on the bridge, nobody else", [s.dummies.size(), Game.traffic.ped_count()])
 	ok(s.dummies[-1].home.z > 3.0 and s.dummies[-2].home.z > 3.0, "at the top of the stairs", [s.dummies[-1].home, s.dummies[-2].home])
 	s.v.again = 0

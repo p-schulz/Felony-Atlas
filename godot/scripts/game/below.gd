@@ -656,7 +656,7 @@ func _people(dt: float) -> void:
 			continue
 		var m: float = minf(d.length(), g.v * dt)
 		var dir := d.angle()
-		o.state = 0; o.pace = clampf((g.v - 2.0) / 2.5, 0.0, 1.0); o.gait += m * 4.4 / Game.size
+		o.state = 0; o.pace = clampf((g.v - 2.0) / 2.5, 0.0, 1.0); o.gait += m * PedBody.stride(o.pace, 0) / Game.size
 		o.place(o.x + cos(dir) * m, o.y + sin(dir) * m, o.h, lerp_angle(o.yaw, dir, minf(1.0, dt * 8.0)))
 ## A train has stopped: some get on, some get off.
 func _change() -> void:

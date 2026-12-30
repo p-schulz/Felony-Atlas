@@ -231,7 +231,8 @@ func _walk(dt: float, keys: Intent, others: Array[CarBody]) -> void:
 		else: h = g
 	if air:
 		var h0 := h
-		vz -= GRAVITY * (0.35 if _cheats("moon") else 1.0) * dt
+		var pull := GRAVITY * (0.35 if _cheats("moon") else 1.0)
+		vz -= pull * dt
 		h += vz * dt
 		fall_top = maxf(fall_top, h)
 		# Look down from where this step started: a fast fall crosses a roof within one step.
@@ -243,13 +244,28 @@ func _walk(dt: float, keys: Intent, others: Array[CarBody]) -> void:
 			h = g; air = false; vz = 0.0
 			if open and not _cheats("water"): _plunge(1.0 + clampf((fall_top - g) * 0.12, 0.0, 1.5)); return
 			landed = maxf(0.0, fall_top - g)
+			# Down on the foot in front, and on from there.
+			if ped.vault != 0.0: ped.gait = PI / 2 if ped.vault > 0.0 else PI * 1.5
+		_vault(dt, pull, h - g)
+	else: ped.vault = 0.0
+	if not air: ped.vault = 0.0; _aloft = 0.0
 	ped.place(x, y, h, yaw)
 	ped.pace = clampf((absf(v) - 2.0) / 2.5, 0.0, 1.0)
 	ped.state = 1 if air or absf(v) <= 0.05 else 0
 	ped.air = air
 	# Which way the legs go, seen from where the eyes look.
 	ped.course = lerp_angle(ped.course, wrapf(dir - yaw, -PI, PI), minf(1.0, dt * 14.0)) if absf(v) > 0.05 else 0.0
-	if not air: ped.gait += absf(v) * dt * lerpf(4.6, 2.9, ped.pace) / Game.size
+	if not air: ped.gait += absf(v) * dt * PedBody.stride(ped.pace, ped.motion) / Game.size
+
+## Who jumps or steps off something at a run leaps: off one foot, down on the other. `up`: m above the ground.
+var _aloft := 0.0                  # s
+func _vault(dt: float, pull: float, up: float) -> void:
+	_aloft += dt
+	var left := (vz + sqrt(maxf(0.0, vz * vz + 2.0 * pull * maxf(0.0, up)))) / pull
+	if absf(v) < 2.6 or cos(ped.course) < 0.5 or _aloft + left > 1.7: ped.vault = 0.0; return
+	# The leg that was coming forward leads.
+	var lead := signf(ped.vault) if ped.vault != 0.0 else (-1.0 if fposmod(ped.gait - PI / 2, TAU) < PI else 1.0)
+	ped.vault = lead * clampf(_aloft / maxf(0.01, _aloft + left), 0.01, 1.0)
 
 ## At the surface. It takes breath, the fast stroke most; ashore it comes back. Whoever has none
 ## left goes under as before.

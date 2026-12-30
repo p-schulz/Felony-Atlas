@@ -5,6 +5,8 @@
 uniform sampler2D people : filter_nearest, repeat_disable;
 const int LOOKS = 93;
 const float SHOULDER = 1.425;
+const vec3 HIP = vec3(0.925, 0.495, 0.092);      // how high the hip and the knee are, how far aside
+const int THIGHS[2] = { 12, 24 };
 vec4 look_up(int at, int row) { return texelFetch(people, ivec2(at, row), 0); }
 float hump(float x, float w) { return exp(-x * x / (w * w)); }
 
@@ -72,4 +74,15 @@ void embody(inout vec3 p, inout vec3 n, vec4 bones, vec2 uv, int row, out float 
 	p = vec3(dot(r[0], vec4(p, 1.0)), dot(r[1], vec4(p, 1.0)), dot(r[2], vec4(p, 1.0)));
 	n = vec3(dot(r[0].xyz, n), dot(r[1].xyz, n), dot(r[2].xyz, n));
 	n /= max(length(n), 1e-6);
+	if (b.w == 1) {
+		// A skirt or tails lie over a raised thigh, not in it.
+		for (int s = 0; s < 2; s++) {
+			vec4 h = vec4(0.0, HIP.x, s == 0 ? -HIP.z : HIP.z, 1.0), k = vec4(0.0, HIP.y, h.z, 1.0), m0 = look_up(THIGHS[s] * 3, row), m1 = look_up(THIGHS[s] * 3 + 1, row), m2 = look_up(THIGHS[s] * 3 + 2, row);
+			vec3 from = vec3(dot(m0, h), dot(m1, h), dot(m2, h)), to = vec3(dot(m0, k), dot(m1, k), dot(m2, k)), way = to - from;
+			float at = dot(p - from, way) / max(dot(way, way), 1e-6), size = length(way) / (HIP.x - HIP.y), r = mix(0.106, 0.092, clamp(at, 0.0, 1.0)) * size;
+			vec3 d = p - from - way * clamp(at, 0.0, 1.05);
+			float out_ = dot(d, n), aside = length(d - n * out_);
+			p += n * clamp(sqrt(max(r * r - aside * aside, 0.0)) - out_, 0.0, 0.22 * size) * (1.0 - smoothstep(r, r * 1.7, aside)) * smoothstep(0.05, 0.3, at) * smoothstep(1.45, 1.2, at);
+		}
+	}
 }

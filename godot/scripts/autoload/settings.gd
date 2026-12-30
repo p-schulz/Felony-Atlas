@@ -23,6 +23,7 @@ var values := {
 	"language": "auto",                             # or "en", "de"
 	"traffic_radius": 150 if light else 250,        # m simulated around the view, 0 the whole map
 	"fuel": false,
+	"clips": true,                                  # people walk, run and wait after animated clips; false: by formula
 	"interiors": true,                              # doors lead into rooms; false: everything is settled at the door
 	"scenes": "comic",                              # the story on comic pages; "film": its talks as films; "dialog": all in the dialog box
 	"replay": true,                                 # keep the last seconds for the photo mode

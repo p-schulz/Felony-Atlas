@@ -242,7 +242,7 @@ func _walk(dt: float) -> void:
 		var dir := (next - at).angle()
 		var m: float = minf(d, g.v * house.k * dt)
 		if g.v < 4.0 and (at + Vector2.from_angle(dir) * 0.5).distance_to(me) < 0.6 * house.k: o.state = 1; continue
-		o.state = 0; o.pace = clampf((g.v - 2.0) / 2.5, 0.0, 1.0); o.gait += m * 4.4 / house.k
+		o.state = 0; o.pace = clampf((g.v - 2.0) / 2.5, 0.0, 1.0); o.gait += m * PedBody.stride(o.pace, 0) / house.k
 		o.place(o.x + cos(dir) * m, o.y + sin(dir) * m, House.DEPTH, lerp_angle(o.yaw, dir, minf(1.0, dt * 9.0)))
 	if _clerk:
 		if _clerk not in Game.classic.others: _clerk = null

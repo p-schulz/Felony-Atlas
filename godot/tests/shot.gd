@@ -131,8 +131,17 @@ func _ready() -> void:
 			var pose := str(a.get("pose", "stand"))
 			o.state = 0 if pose in ["walk", "run"] else {"sit": 3, "kneel": 7}.get(pose, 1); o.pace = 1.0 if pose == "run" else 0.0
 			o.aim = int(a.get("aim", "0")); o.air = pose == "air"; o.course = deg_to_rad(float(a.get("course", "0")))
+			o.motion = int(a.get("motion", "0"))
+			if pose == "leap": o.air = true; o.pace = 1.0; o.vault = clampf(i / 7.0, 0.01, 1.0) * float(a.get("lead", "1"))
 			o.place(p.x + float(a.get("gap", "0.8")) * (i - 3.5), p.y + 3.0, p.h, -PI / 2 + deg_to_rad(float(a.get("face", "0"))))
 			var u := Classic.Unit.new(); u.officer = o; u.hp = 2; Game.classic.others.append(u); _row.append(o)
+	if stage == "motions":       # walking and running by formula and after the clips, and the leap: a row of eight phases each. id=<whose> gap= face=
+		for n in 5: for i in 8:
+			var o := PedBody.new()
+			o.id = int(a.get("id", "8")); o.size = Game.size; o.shirt = o.id & 7; o.motion = [1, 2, 1, 2, 2][n]; o.state = 0; o.gait = PI / 2 + i * TAU / 8
+			o.pace = 0.0 if n < 2 else 1.0
+			if n == 4: o.air = true; o.vault = clampf(i / 7.0, 0.01, 1.0) * float(a.get("lead", "1"))
+			o.place(p.x + 1.45 * (i - 3.5), p.y + 3.0, p.h + 12.0 + 2.15 * (4 - n), deg_to_rad(float(a.get("face", "0")))); _row.append(o)
 	if stage == "duty":          # the services in a row, as in country=xx
 		main.view.set_country(a.get("country", "de"))
 		for i in 3:
@@ -459,7 +468,7 @@ func _ready() -> void:
 		main.camera.look_at_from_position(World.to_godot(e[0], e[1], e[2]), World.to_godot(e[3], e[4], e[5]))
 	if a.has("eye"):             # eye=ahead,side,up,look up,angle of view: the camera, from the player
 		var e := str(a.eye).split_floats(",")
-		for o in _row: o.state = 0 if a.get("pose", "") in ["walk", "run"] else 3 if a.get("pose", "") == "sit" else 7 if a.get("pose", "") == "kneel" else o.state; o.burnt = float(a.get("burnt", "0")); o.ride = int(a.get("ride", "0")); o.aim = int(a.get("aim", "0")); o.move = int(a.get("move", "0")); o.strike = o.gait / TAU + 0.06 if o.move else 0.0; o.pace = 1.0 if a.get("pose", "") == "run" else 0.0; o.air = a.get("pose", "") == "air"
+		if a.get("scene", "") != "motions": for o in _row: o.state = 0 if a.get("pose", "") in ["walk", "run"] else 3 if a.get("pose", "") == "sit" else 7 if a.get("pose", "") == "kneel" else o.state; o.burnt = float(a.get("burnt", "0")); o.ride = int(a.get("ride", "0")); o.aim = int(a.get("aim", "0")); o.move = int(a.get("move", "0")); o.strike = o.gait / TAU + 0.06 if o.move else 0.0; o.pace = 1.0 if a.get("pose", "") == "run" else 0.0; o.air = a.get("pose", "") == "air"
 		main.view.set_eye(World.to_godot(p.x + e[1], p.y + 3.0 - e[0], p.h + e[2]), main.world.air())
 		main.view.view.set_look(Game.world.night, Game.world.clock + 5.0, false)
 		p.x -= 400.0; main.view.view.update(Game.traffic, 1.0, null, [], _row); p.x += 400.0; main.view.hide_empty()

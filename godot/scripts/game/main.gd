@@ -180,6 +180,7 @@ func _ready() -> void:
 	Input.emulate_mouse_from_touch = true
 	touch.action.connect(_action)
 	Settings.changed.connect(_setting_changed)
+	PedBody.clips(Settings.get_value("clips"))
 	for o: Control in [hud, touch]: o.visible = false
 	if Settings.touch: _enable_touch()
 	$Ui.add_child(PerfView.new())
@@ -769,6 +770,7 @@ func _setting_changed(key: String) -> void:
 		"theme": hud._layout(); touch.queue_redraw(); hud.queue_redraw()
 		"keys": Keys.apply()
 		"flashes": view.set_steady(not Settings.get_value("flashes"))
+		"clips": PedBody.clips(Settings.get_value("clips"))
 	if not Game.running: return
 	# From the next city on: here it is as it was when the others came, or as the host has it.
 	if Game.session and (key in ["classic", "size"] or not Game.session.host and key in ["day_minutes", "real_time", "time", "weather", "event"]): return
