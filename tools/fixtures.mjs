@@ -1,4 +1,4 @@
-// The test maps shared by the bake tool and the parity checks.
+// The test maps for the bake tool.
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { parseOSMText, fileExtent } from '../web/src/osm.js';

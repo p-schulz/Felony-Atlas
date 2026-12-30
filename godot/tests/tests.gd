@@ -28,7 +28,7 @@ func _ready() -> void:
 	main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	main.set_process(false)
-	for t: String in ["live"] if only == "live" else ["packages", "textures", "daylight", "weather", "drive", "small", "bench", "start", "enter", "jobs", "combat", "medics", "bumps", "corners", "reel", "sandbox", "town", "sites", "police", "search", "duty", "beat", "stream", "finds", "tank", "heli", "water", "poles", "props", "bikes", "places", "trade", "rules", "rails", "news", "app", "money", "extras", "streets", "power", "load", "below", "indoors", "tunnels", "santa", "festive", "feasts", "gifts", "race", "feats", "plants", "fire", "fronts", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "pages", "scanner", "doubts", "again", "editor", "traffic", "input", "look", "choices", "signs", "works", "size", "ui", "film", "worlds", "sound", "maker", "boarding", "damage", "churches", "tracks", "outskirts", "clothes", "impact", "habits", "alarms", "horns", "drinks", "interface", "themes", "net", "company", "eras", "modes", "edges"]:
+	for t: String in ["live"] if only == "live" else ["packages", "textures", "daylight", "weather", "small", "bench", "start", "enter", "jobs", "combat", "medics", "bumps", "corners", "reel", "sandbox", "town", "sites", "police", "search", "duty", "beat", "stream", "finds", "tank", "heli", "water", "poles", "props", "bikes", "places", "trade", "rules", "rails", "news", "app", "money", "extras", "streets", "power", "load", "below", "indoors", "tunnels", "santa", "festive", "feasts", "gifts", "race", "feats", "plants", "fire", "fronts", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "pages", "scanner", "doubts", "again", "editor", "traffic", "input", "look", "choices", "signs", "works", "size", "ui", "film", "worlds", "sound", "maker", "boarding", "damage", "churches", "tracks", "outskirts", "clothes", "impact", "habits", "alarms", "horns", "drinks", "interface", "themes", "net", "company", "eras", "modes", "edges"]:
 		if only and t not in only.split(",") and t != "start": continue
 		var t0 := Time.get_ticks_msec()
 		var f := failed
@@ -297,56 +297,7 @@ func t_weather() -> void:
 	for i in 20000: w.step(0.1, 358, 0.5); rained = rained or w.state in ["rain", "storm"]
 	ok(not rained and w.cover >= 0.8, "Christmas: never rain, snow stays")
 
-# ---------- the player against the original (tools/parity-player.mjs) ----------
-func _replay(file: String) -> void:
-	var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(file))
-	await main.world.load_map(MapPackage.find(d.map))
-	var map: OsmMap = main.world.map
-	map.fix_props(true)              # the original has no loose props
-	var boxes: Array[CarBody] = []
-	for q: Dictionary in main.world.objects.parked:
-		var c := CarBody.new()
-		c.L = q.L; c.W = q.W; c.H = q.H; c.loose = true
-		c.place(q.x, q.y, q.h, q.yaw)
-		boxes.append(c)
-	var same := 0
-	var points := 0
-	var close := 0
-	var off: Array[String] = []
-	for r: Dictionary in d.runs:
-		var p := PlayerBody.new(map, r.x, r.y, r.yaw)
-		p.wet = r.wet; p.rolls = false
-		if r.type:
-			var c := CarBody.new()
-			c.type = r.type; c.id = -5
-			c.L = d.sizes[r.type][0]; c.W = d.sizes[r.type][1]; c.H = d.sizes[r.type][2]
-			c.place(p.x, p.y, p.h, p.yaw)
-			p.enter(c)
-		var worst := 0.0
-		var first := -1
-		var at_first := []
-		for t in r.keys.size():
-			var b := int(r.keys[t])
-			var k := Intent.new()
-			k.up = b & 1; k.down = b & 2; k.left = b & 4; k.right = b & 8; k.run = b & 16; k.brake = b & 32
-			if b & 64: p.jump()
-			var near: Array[CarBody] = boxes.filter(func(o: CarBody) -> bool: return absf(o.x - p.x) < 25.0 and absf(o.y - p.y) < 25.0)
-			for i in int(d.steps): p.update(d.dt, k, near)
-			var e := Vector3(p.x - r.at[t][0], p.y - r.at[t][1], p.h - r.at[t][2]).length()
-			worst = maxf(worst, e)
-			if e > 0.001 and first < 0: first = t; at_first = [p.x, p.y, p.h, p.yaw, p.speed()]
-			points += 1
-			if e < 0.05: close += 1
-		if worst < 0.05: same += 1
-		else:
-			if OS.has_environment("TRACE"): print("    run ", d.runs.find(r), " ", r.type, " first off at step ", first, " js ", r.at[first], " here ", at_first)
-			off.append("%s %.2f" % [r.type if r.type else "foot", worst])
-	# Coordinates in a package are rounded to millimetres; a run that scrapes along an edge may part.
-	print("  %s: %d of %d runs the same (5 cm), %.1f %% of all points %s" % [d.map, same, d.runs.size(), 100.0 * close / points, off])
-	map.fix_props(false)
-	ok(same >= d.runs.size() * 0.95, "the player moves like the original on " + d.map, off)
-func t_drive() -> void: await _replay("res://tests/player-test-town.json")
-## The shipped maps have smoothed roads; the reference ran on the map as the web edition makes it.
+# ---------- maps ----------
 func t_small() -> void:
 	var raw := FileAccess.get_file_as_bytes(ProjectSettings.globalize_path("res://").path_join("../web/osm-files/map.osm.gz")).decompress_dynamic(-1, FileAccess.COMPRESSION_GZIP)
 	var gen: RefCounted = ClassDB.instantiate("OsmGenerator")
@@ -355,7 +306,6 @@ func t_small() -> void:
 	while gen.step(): pass
 	var path := MapMaker.DIR + "stuttgart-straight.fmap"
 	ok(not MapMaker._store(gen.take(), path).has("error"), "a large map from a file")
-	await _replay("res://tests/player-stuttgart-small.json")
 	DirAccess.remove_absolute(path)
 	# Slopes beside a railway ramp, and a roof over a track that has no height of its own.
 	var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(ProjectSettings.globalize_path("res://").path_join("../web/tests/fixtures/synthetic.json")))
@@ -4030,7 +3980,7 @@ func t_maker() -> void:
 	path = await m.make_file("res://tests/overpass-test-town.json")
 	ok(path != "" and MapPackage.find(path.get_file().get_basename()) == path, "map from a file", m.error)
 	if path: DirAccess.remove_absolute(path)
-	ok(await m.make_file("res://tests/player-test-town.json") == "" and m.error != "", "a file that is no map", m.error)
+	ok(await m.make_file("res://lang/de.json") == "" and m.error != "", "a file that is no map", m.error)
 	m.cancel.call_deferred()
 	ok(await m.make_file("res://tests/overpass-test-town.json") == "" and m.error == "Cancelled." and not m.busy, "cancel", m.error)
 	net.queue_free()

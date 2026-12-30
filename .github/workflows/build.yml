@@ -98,8 +98,6 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 22 }
       - uses: actions/download-artifact@v4
         with: { name: core-linux, path: godot/bin }
       - name: Godot
@@ -112,14 +110,6 @@ jobs:
           set -o pipefail
           ./godot-bin --headless --path godot res://tests/tests.tscn 2>&1 | tee tests.log
           ! grep -q "SCRIPT ERROR" tests.log
-      - name: Parity with the web edition
-        run: |
-          cd godot/core
-          for r in sim grid; do g++ -std=c++17 -O2 -ffp-contract=off -Isrc -o /tmp/$r tests/${r}_runner.cpp src/util/*.cpp src/traffic/*.cpp src/world/*.cpp; done
-          cd ../..
-          for m in synthetic monaco oakland; do node tools/parity-sim.mjs /tmp/sim $m 60 1; done
-          node tools/parity-grid.mjs /tmp/grid synthetic godot/maps/test-town.fmap
-          for m in synthetic oakland monaco; do node tools/parity-generator.mjs ./godot-bin $m; done
 
   export:
     needs: [version, core, test]

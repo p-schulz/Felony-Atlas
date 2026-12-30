@@ -1,6 +1,5 @@
 // Shared basics of the map generator (a port of web/src): OSM tags, points, polylines, the
-// segment grid. Names and order of operations follow the JavaScript, because the two are
-// compared byte for byte (tools/parity-generator.mjs).
+// segment grid. Names and order of operations follow the JavaScript.
 #pragma once
 #include <cstdint>
 #include <deque>

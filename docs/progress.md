@@ -13,7 +13,7 @@ Last updated: 2026-12-22.
 | 0 Spike | done. The web export worked too and was dropped with 0.9.0 |
 | 1 Content pipeline | done |
 | 2 World and rendering | done, compared with the original in software rendering only |
-| 3 Core logic in C++ | done, parity checks pass |
+| 3 Core logic in C++ | done |
 | 4 Gameplay | done |
 | 5 Input and platforms | written; desktop input and touch tested by script, gamepad logic never with a real pad |
 | 6 Runtime generation | done. No box selection on a map |
@@ -25,7 +25,7 @@ These were open. They are defaults, not verdicts; change them if you disagree.
 
 1. **Generation at runtime:** on all platforms, next to baked maps.
 2. **Smallest Android device:** Android 7, arm64, 3 GB RAM, Vulkan or OpenGL ES 3; 30 frames a second is the target. Not measured.
-3. **Web edition:** the three.js version stays in `web/` as light edition and as the reference for the parity checks.
+3. **Web edition:** the three.js version stays in `web/` as light edition. The game is no longer compared with it.
 4. **Godot:** 4.8 stable, pinned in CI.
 5. **Distribution:** GitHub releases. No store.
 
@@ -568,7 +568,7 @@ It takes as long as it takes: no frame is dropped. The result is `build/trailer.
 ## No web build any more
 
 - Dropped with 0.9.0, on request: export preset, library, CI job, publishing to Pages, the smoke test in Chromium and the code only a browser needed. Earlier sections still mention it.
-- The three.js prototype in `web/` stays. The parity checks compare against it, and `tools/bake-textures.mjs` uses its painters.
+- The three.js prototype in `web/` stays. `tools/bake-map.mjs` and `tools/bake-textures.mjs` use its code, and the tests its map data.
 
 ## Map data of our own, invented shops, keys, sizes, lights, graphics
 
@@ -1463,3 +1463,8 @@ Our own heads were made of smooth solids. Eyes and ears were fine, mouths looked
 - Triangles as before (13,000 a head, 4,200 a hand close by). The two simplest bodies (`body_mid`, `body_far`), for the distance, still come from the smooth solids alone.
 - To rebuild: `python3 tools/sculpt-people.py head hand`, then the four lines at the top of `tools/reduce-models.py`; `lods.res` does not change.
 - Not done: everyone shares one skull and one hand, told apart by the shader, paint and hair, as before.
+
+## No more comparison with the web edition
+
+The game went its own way long ago. Dropped: the comparison of generator, traffic and walk grid with the JavaScript original in CI (`tools/parity-*.mjs`, `sim_runner`, `grid_runner`) and the replays of recorded player runs (tests `drive`
+and half of `small`). Chapters above that speak of parity describe how it was. What is lost: nothing notices any more when traffic, generator or steering change by accident as long as the game tests pass.

@@ -1,5 +1,4 @@
-// The files of a map package, made from the generator's result. No Node here: the game runs
-// this too, inside its own script engine (tools/lib/generator-entry.mjs).
+// The files of a map package, made from the web edition's generator (tools/bake-map.mjs --web).
 import { tileMeshes, writeGLB } from './glb.mjs';
 
 // JSON with typed arrays as plain arrays; numbers rounded to `digits` decimals when given.

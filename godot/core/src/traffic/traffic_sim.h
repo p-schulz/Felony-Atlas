@@ -3,8 +3,7 @@
 // Vehicles: IDM car-following, fixed-time signals with an amber dilemma rule, gap acceptance at
 // conflict zones of junction connectors (claims keep crossing paths exclusive), no blocking of
 // the junction box, yielding at crosswalks. Pedestrians: random walks on the walking graph,
-// crossing rules per crosswalk kind, seats, fright. Deterministic for a seed; the order of the
-// random draws is part of the contract with the reference (see tests/parity_sim.cpp).
+// crossing rules per crosswalk kind, seats, fright. Deterministic for a seed.
 #pragma once
 #include "agents.h"
 #include "graph.h"
