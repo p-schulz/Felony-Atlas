@@ -54,6 +54,7 @@ struct RailLink {
 	std::vector<double> pts, cum, offsets, stops;
 	double len = 0;
 	int a = 0, b = 0, pref = 0;
+	bool under = false;             // in a tunnel
 	std::string cls;
 };
 struct RailEnd { int link; bool at_a, border; };

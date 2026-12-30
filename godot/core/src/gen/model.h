@@ -52,7 +52,7 @@ struct Options {
 	double lat = 0, lon = 0, half = 300;
 	std::string country, marking_style = "auto", driving_side = "auto";
 	bool infer_sidewalks = true, built_up_only = true, include_paths = true, include_areas = true, include_tunnels = false, elevate_bridges = true, markings = true, parking = true,
-		infer_parking = true, controls = true, crossings = true, ground = true, railways = true, rail_detail = true, bridge_structures = true, buildings = true, roof_stairs = true, more_stairs = true, earthworks = true, ridged_roofs = true, road_tunnels = true, joined_buildings = true, curbstones = true, adverts = true, hydrants = true, street_objects = true, scenery = true, works = true, sites = true, road_boards = true, guard_rails = true, turn_lanes = true, highways = true, subways = true, churches = true, merged_junctions = true, clean_streets = true, lifts = true,     // these: beyond what the web edition does
+		infer_parking = true, controls = true, crossings = true, ground = true, railways = true, rail_detail = true, bridge_structures = true, buildings = true, roof_stairs = true, more_stairs = true, earthworks = true, ridged_roofs = true, road_tunnels = true, rail_tunnels = true, joined_buildings = true, curbstones = true, adverts = true, hydrants = true, street_objects = true, scenery = true, works = true, sites = true, road_boards = true, guard_rails = true, turn_lanes = true, highways = true, subways = true, churches = true, merged_junctions = true, clean_streets = true, lifts = true,     // these: beyond what the web edition does
 		landcover = true, trees = true, furniture = true, infer_lamps = true, landuse = true, signs = true, decals = true, shop_signs = true, urban_ground = true, props = true,
 		parked_vehicles = true, districts = true;
 	double sidewalk_width = 2.0, curb_height = 0.15, bridge_height = 5.5, ramp_grade = 0.06, rail_ramp_grade = 0.025, crossing_width = 3.0, prop_density = 1, max_trees = 12000,
@@ -87,6 +87,7 @@ struct Profile {
 };
 struct WayKind { enum { None, Road, Path, Crossing, Area, Rail } kind = None; std::string cls, material, style; bool island = false; };
 constexpr double TUNNEL_CLEAR = 4.7, TUNNEL_COVER = 5.7, TUNNEL_GRADE = 0.07, TUNNEL_TURN = 5;     // headroom, floor to street level, steepest
+constexpr double RAIL_CLEAR = 6.1, RAIL_COVER = 7.1, RAIL_STEEP = 0.12;      // the same for tracks: room for the wire
 constexpr double RAIL_TOP = 0.6;                // running surface above the formation
 bool left_hand_country(std::string_view cc);
 std::optional<double> parse_length(Str v);

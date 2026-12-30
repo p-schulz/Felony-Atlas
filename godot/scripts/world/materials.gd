@@ -4,7 +4,7 @@ class_name Materials
 
 const DIR := "res://assets/textures/"
 ## Drawn by the shader (surface.gdshaderinc, PANEL): which kind of wall.
-const MASONRY := { "church_stone": 1, "church_stone_grey": 1, "church_plaster": 2, "church_trim": 2, "church_brick": 3, "church_slate": 4, "church_glass": 5, "church_door": 6, "church_copper": 7 }
+const MASONRY := { "church_stone": 1, "church_stone_grey": 1, "church_plaster": 2, "church_trim": 2, "church_brick": 3, "church_slate": 4, "church_glass": 5, "church_door": 6, "church_copper": 7, "concrete_smooth": 8, "concrete_foot": 9 }
 const PASSES := { "solid": 0, "cut": 1, "blend": 2 }
 const SHEETS := { "flat": 0, "fine": 1, "mid": 2, "atlas": 3 }
 
@@ -17,6 +17,7 @@ const MORE := {
 	"paint_white": ["pole_metal", [0.72, 0.72, 0.7], 0.55, 0.0], "paint_red": ["pole_metal", [0.5, 0.028, 0.02], 0.5, 0.0], "paint_yellow": ["pole_metal", [0.72, 0.36, 0.015], 0.5, 0.0], "paint_blue": ["pole_metal", [0.02, 0.09, 0.32], 0.45, 0.0],
 	"paint_black": ["pole_metal", [0.015, 0.016, 0.02], 0.5, 0.0], "paint_green": ["pole_metal", [0.02, 0.22, 0.1], 0.5, 0.0], "paint_orange": ["pole_metal", [0.75, 0.16, 0.01], 0.5, 0.0], "paint_purple": ["pole_metal", [0.14, 0.03, 0.26], 0.5, 0.0],
 	"road_motorway": ["road", [1.0, 1.0, 0.98], 0.9], "road_concrete": ["road", [1.0, 1.0, 0.98], 0.9], "road_shoulder": ["road", [1.25, 1.27, 1.32]], "road_country": ["road", [1.5, 1.5, 1.52]],
+	"concrete_smooth": ["soot", [0.6, 0.6, 0.585], 0.82], "concrete_foot": ["soot", [0.55, 0.55, 0.53], 0.85],
 	"concrete_wall": ["soot", [0.62, 0.61, 0.58], 0.85], "zinc": ["pole_metal", [0.42, 0.45, 0.47], 0.38, 0.55], "reflector": ["shelter_glass", [0.7, 0.7, 0.68], 0.2, 0.2, 0.0, 0.8, [1.0, 0.97, 0.9]],
 	"church_stone": ["soot", [0.53, 0.455, 0.35], 0.9], "church_stone_grey": ["soot", [0.47, 0.45, 0.4], 0.9], "church_brick": ["soot", [0.29, 0.092, 0.05], 0.9], "church_plaster": ["soot", [0.72, 0.66, 0.52], 0.9],
 	"church_trim": ["soot", [0.62, 0.57, 0.48], 0.85], "church_slate": ["soot", [0.055, 0.062, 0.075], 0.6], "church_copper": ["soot", [0.16, 0.34, 0.28], 0.6], "church_door": ["soot", [0.1, 0.045, 0.018], 0.6], "church_louvre": ["soot", [0.02, 0.018, 0.016], 0.9],
@@ -156,7 +157,7 @@ func _init() -> void:
 		_classes[g] = Vector3(sem[g][0], sem[g][1], sem[g][2])
 		pal.set_pixel(n, 0, Color(sem[g][0], sem[g][1], sem[g][2]))
 		n += 1
-	groups["tunnel"] = groups.road; groups["tunnel_marking"] = groups.marking; groups["tunnel_wall"] = groups.bridge; groups["tunnel_skin"] = groups.bridge; groups["ramp_base"] = groups.bridge
+	groups["tunnel"] = groups.road; groups["tunnel_rail"] = groups.rail; groups["tunnel_marking"] = groups.marking; groups["tunnel_wall"] = groups.bridge; groups["tunnel_skin"] = groups.bridge; groups["ramp_base"] = groups.bridge
 	_today = img; _looks = ImageTexture.create_from_image(img)
 	for i in names.size(): _rows[names[i]] = i
 	var common := { "looks": _looks, "classes": ImageTexture.create_from_image(pal), "signs": texture("signs"), "tag_layer": float(painted.tags) }

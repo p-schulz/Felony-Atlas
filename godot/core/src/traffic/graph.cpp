@@ -80,7 +80,7 @@ bool TrafficGraph::load(const Json &j) {
 		for (const Json &l : R["links"].items) {
 			RailLink K;
 			K.pts = l["pts"].numbers(); K.cum = l["cum"].numbers(); K.offsets = l["offsets"].numbers(); K.stops = l["stops"].numbers();
-			K.len = l["len"].number(); K.a = l["a"].integer(); K.b = l["b"].integer(); K.pref = l["pref"].integer(); K.cls = l["cls"].str;
+			K.len = l["len"].number(); K.a = l["a"].integer(); K.b = l["b"].integer(); K.pref = l["pref"].integer(); K.cls = l["cls"].str; K.under = l["under"].truthy();
 			if (K.offsets.empty()) K.offsets.push_back(0);
 			rail.links.push_back(std::move(K));
 		}

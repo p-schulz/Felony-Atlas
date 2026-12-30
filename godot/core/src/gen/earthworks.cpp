@@ -161,7 +161,7 @@ std::shared_ptr<Mounds> add_mounds(Gen &g) {
 double track_clearance(const Net &net, const Pts &outer) {
 	const Bounds b = bounds(outer);
 	double need = -INF;
-	for (const Edge &e : net.rail.edges) for (size_t i = 0; i + 1 < e.pts.size(); i++) {
+	for (const Edge &e : net.rail.edges) if (!e.prof.tunnel) for (size_t i = 0; i + 1 < e.pts.size(); i++) {
 		const Pt &p = e.pts[i], &q = e.pts[i + 1];
 		if (jmax(p.x, q.x) < b.x0 || jmin(p.x, q.x) > b.x1 || jmax(p.y, q.y) < b.y0 || jmin(p.y, q.y) > b.y1) continue;
 		const int n = std::max(1, int(std::ceil(dist(p, q) / 2)));

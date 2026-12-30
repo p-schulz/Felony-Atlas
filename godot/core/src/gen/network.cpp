@@ -31,13 +31,83 @@ bool touches(const Pt &a, const Pt &b, const Pt &c, const Pt &d) {
 struct Link { int j; double L; bool r; double grade; };       // grade: of a ramp there
 const double STAIRS = 0.5, FOOTPATH = 0.12;    // how steep stairs and footpaths may be on their way up to a bridge
 
+// What rail tunnels need to know before anything gets its height.
+struct RailPlan {
+	std::unordered_map<int, double> grade;      // by point: the portals that open, how steep the track comes up to them
+	std::unordered_set<int> held;               // points of open track that stay level with the street
+};
+
+// Which rail tunnels there are, and where they come up. A ramp needs its length before the first
+// thing that crosses the track; without that room the tunnel goes on in the dark and the track in the
+// open ends in front of it. What never comes to daylight on the map is left out.
+void plan_rail_tunnels(std::vector<Piece> &rails, const std::vector<std::vector<Piece> *> &ways, Pool &pool, const std::function<int(double, double)> &make, RailPlan &plan) {
+	std::unordered_set<int> below, open, shared;
+	for (const Piece &p : rails) (p.tunnel ? below : open).insert(p.at.begin(), p.at.end());
+	if (below.empty()) return;
+	SegmentGrid<const Piece *> grid(25);
+	for (const auto *l : ways) for (const Piece &p : *l) if (!p.tunnel && !p.bridge) {
+		shared.insert(p.at.begin(), p.at.end());
+		for (size_t i = 0; i + 1 < p.at.size(); i++) grid.insert(pool[p.at[i]], pool[p.at[i + 1]], &p);
+	}
+	struct Arm { int j; double L; };
+	std::unordered_map<int, std::vector<Arm>> arms;
+	for (const Piece &p : rails) if (!p.tunnel) for (size_t i = 0; i < p.at.size(); i++) {
+		const int b = p.at[i];
+		if (p.bridge || shared.count(b)) plan.held.insert(b);
+		if (!i) continue;
+		const int a = p.at[i - 1];
+		const Pt &A = pool[a], &B = pool[b];
+		const double L = dist(A, B);
+		arms[a].push_back({ b, L }); arms[b].push_back({ a, L });
+		for (auto *it : grid.query((A.x + B.x) / 2, (A.y + B.y) / 2, L / 2 + 10)) {
+			const Piece &w = *it->data;
+			if (touches(A, B, it->a, it->b)) { plan.held.insert(a); plan.held.insert(b); break; }
+			const double reach = w.prof.width <= 0 ? 0 : &w >= ways[0]->data() && &w < ways[0]->data() + ways[0]->size() ? jmin(w.prof.hwL, w.prof.hwR) - 0.3 : w.prof.width / 2 + 1.2;
+			for (int k : { a, b }) { const Near c = closest_on_segment(pool[k].x, pool[k].y, it->a, it->b); if (jhypot(c.x - pool[k].x, c.y - pool[k].y) < reach) plan.held.insert(k); }
+		}
+	}
+	using Q = std::pair<double, int>;
+	std::vector<int> portals, shut;
+	for (int s : below) if (open.count(s)) portals.push_back(s);
+	std::sort(portals.begin(), portals.end());
+	for (int s : portals) {
+		std::unordered_map<int, double> d{ { s, 0.0 } };
+		std::priority_queue<Q, std::vector<Q>, std::greater<Q>> q;
+		q.push({ 0, s });
+		double room = INF;
+		while (!q.empty()) {
+			const auto [v, i] = q.top(); q.pop();
+			if (v > d[i]) continue;
+			if (plan.held.count(i)) { room = v; break; }
+			for (const Arm &l : arms[i]) { if (v + l.L > 400) continue; auto it = d.find(l.j); if (it == d.end() || v + l.L < it->second) { d[l.j] = v + l.L; q.push({ v + l.L, l.j }); } }
+		}
+		if (room < RAIL_COVER / RAIL_STEEP + 6) shut.push_back(s);
+		else plan.grade[s] = jmax(0.04, RAIL_COVER / (room - 6));
+	}
+	std::unordered_map<int, int> parent;
+	auto root = [&](int i) { while (parent[i] != i) i = parent[i] = parent[parent[i]]; return i; };
+	for (int i : below) parent[i] = i;
+	for (const Piece &p : rails) if (p.tunnel) for (int i : p.at) parent[root(i)] = root(p.at[0]);
+	std::unordered_set<int> lit;
+	for (const auto &kv : plan.grade) lit.insert(root(kv.first));
+	std::unordered_map<int, int> twin;          // the closed ones: below there is another point
+	for (int s : shut) twin[s] = make(pool[s].x, pool[s].y);
+	rails.erase(std::remove_if(rails.begin(), rails.end(), [&](const Piece &p) { return p.tunnel && !lit.count(root(p.at[0])); }), rails.end());
+	for (Piece &p : rails) if (p.tunnel) for (int &i : p.at) if (auto it = twin.find(i); it != twin.end()) i = it->second;
+}
+
 // How far tunnels lie below the street level: at least a storey and a slab under the ground and
 // the streets above them, one more where they pass below another tunnel. Outside their portals the
 // connected streets come up on ramps. A tunnel into a hill needs none.
 void sink_tunnels(const std::vector<Piece *> &pieces, const Pool &pool, const HeightGrid *terrain, const Options &o, const std::vector<int> &pts, const std::vector<int> &first, const std::vector<Link> &adj,
-	const std::vector<double> &base, const std::vector<double> &lift, const std::vector<uint8_t> &off, const std::vector<uint8_t> &under, std::vector<double> &sink) {
+	const std::vector<double> &base, const std::vector<double> &lift, const std::vector<uint8_t> &off, const std::vector<uint8_t> &under, const RailPlan &plan, std::vector<double> &sink) {
 	const int n = int(pts.size());
-	const double IN = 6, MOST = 14;             // m behind the portal from where it is covered; deepest cut
+	// Rail tunnels: their points, those of open track a ramp may use, those it has to be up again.
+	std::vector<uint8_t> tube(n), own(n), held(n);
+	for (const Piece *p : pieces) if (p->rail) for (size_t i = 0; i < p->n.size(); i++) { (p->tunnel ? tube : own)[p->n[i]] = 1; if (plan.held.count(p->at[i])) held[p->n[i]] = 1; }
+	for (int i = 0; i < n; i++) if (held[i]) own[i] = 0;
+	auto rides = [&](int i) { return tube[i] || own[i]; };
+	const double IN = 6, MOST = 14, DEEP = 26;             // m behind the portal from where it is covered; deepest cut
 	using Q = std::pair<double, int>;
 	// Inside, how far it is to daylight.
 	std::vector<double> far(n, INF), roof(n, INF);
@@ -47,7 +117,7 @@ void sink_tunnels(const std::vector<Piece *> &pieces, const Pool &pool, const He
 		while (!q.empty()) {
 			const auto [d, i] = q.top(); q.pop();
 			if (d > far[i]) continue;
-			for (int k = first[i]; k < first[i + 1]; k++) { const Link &l = adj[k]; if (under[l.j] && !l.r && d + l.L < far[l.j]) { far[l.j] = d + l.L; q.push({ d + l.L, l.j }); } }
+			for (int k = first[i]; k < first[i + 1]; k++) { const Link &l = adj[k]; if (under[l.j] && (!l.r || (tube[i] && tube[l.j])) && d + l.L < far[l.j]) { far[l.j] = d + l.L; q.push({ d + l.L, l.j }); } }
 		}
 	}
 	// What is above: the ground, and the streets that cross.
@@ -65,8 +135,9 @@ void sink_tunnels(const std::vector<Piece *> &pieces, const Pool &pool, const He
 				const Piece &other = *it->data.p;
 				if (it->a.id == a.id || it->a.id == b.id || it->b.id == a.id || it->b.id == b.id || !touches(a, b, it->a, it->b)) continue;
 				const int c = other.n[it->data.i], d = other.n[it->data.i + 1];
+				if (p->rail && !other.tunnel) stacked.push_back({ c, d, p->n[i], p->n[i + 1] });         // its street may have a ramp there
 				if (!other.tunnel) for (int k : { p->n[i], p->n[i + 1] }) roof[k] = jmin(roof[k], jmin(base[c], base[d]));
-				else if (other.layer > p->layer) stacked.push_back({ c, d, p->n[i], p->n[i + 1] });
+				else if (other.layer > p->layer || (p->rail && other.layer == p->layer && (!other.rail || other.way->id < p->way->id))) stacked.push_back({ c, d, p->n[i], p->n[i + 1] });
 			}
 		}
 	}
@@ -74,6 +145,7 @@ void sink_tunnels(const std::vector<Piece *> &pieces, const Pool &pool, const He
 	std::vector<double> grade(n, o.ramp_grade * 1.35);
 	for (int s = 0; s < n; s++) {
 		if (!under[s] || !off[s]) continue;
+		if (tube[s]) { if (auto it = plan.grade.find(pts[s]); it != plan.grade.end()) grade[s] = it->second; continue; }
 		std::unordered_map<int, double> d{ { s, 0.0 } };
 		std::priority_queue<Q, std::vector<Q>, std::greater<Q>> q;
 		q.push({ 0, s });
@@ -89,14 +161,14 @@ void sink_tunnels(const std::vector<Piece *> &pieces, const Pool &pool, const He
 		grade[s] = jmin(0.14, jmax(grade[s], TUNNEL_COVER / near));
 	}
 	std::priority_queue<Q> heap;
-	auto need = [&](int i, double v) { v = jmin(v, MOST); if (v > sink[i] + 0.01) { sink[i] = v; heap.push({ v, i }); } };
+	auto need = [&](int i, double v) { v = jmin(v, tube[i] ? DEEP : MOST); if (v > sink[i] + 0.01) { sink[i] = v; heap.push({ v, i }); } };
 	auto spread = [&] {
 		while (!heap.empty()) {
 			const auto [v, i] = heap.top(); heap.pop();
 			if (v < sink[i]) continue;
 			for (int k = first[i]; k < first[i + 1]; k++) {
 				const Link &l = adj[k];
-				if (l.r || lift[l.j] > 0.3) continue;
+				if (l.r ? !rides(i) || !rides(l.j) : lift[l.j] > 0.3) continue;
 				const bool inside = under[i] && under[l.j];
 				const double c = v - (inside ? TUNNEL_GRADE : grade[i]) * l.L;
 				if (!(c > 0.02 && c > sink[l.j])) continue;
@@ -105,17 +177,27 @@ void sink_tunnels(const std::vector<Piece *> &pieces, const Pool &pool, const He
 			}
 		}
 	};
-	for (int i = 0; i < n; i++) if (under[i] && !(far[i] < IN)) need(i, base[i] + TUNNEL_COVER - roof[i]);
+	for (int i = 0; i < n; i++) if (under[i] && !(far[i] < IN)) need(i, base[i] + (tube[i] ? RAIL_COVER : TUNNEL_COVER) - roof[i]);
 	// Too short for a middle of its own.
-	for (const Piece *p : pieces) if (p->tunnel) { bool any = false; for (int i : p->n) any = any || !(far[i] < IN); if (!any) for (int i : p->n) need(i, base[i] + TUNNEL_COVER - roof[i]); }
+	for (const Piece *p : pieces) if (p->tunnel) { bool any = false; for (int i : p->n) any = any || !(far[i] < IN); if (!any) for (int i : p->n) need(i, base[i] + (p->rail ? RAIL_COVER : TUNNEL_COVER) - roof[i]); }
 	spread();
 	for (int round = 0; round < 4; round++) {
 		for (const Pair &p : stacked) {
 			const double h = jmin(base[p.a0] - sink[p.a0], base[p.a1] - sink[p.a1]);
-			for (int k : { p.b0, p.b1 }) need(k, base[k] + TUNNEL_COVER - h);
+			for (int k : { p.b0, p.b1 }) need(k, base[k] + (tube[k] ? RAIL_COVER : TUNNEL_COVER) - h);
 		}
 		if (heap.empty()) break;
 		spread();
+	}
+	// Back up in time, however deep it went.
+	std::vector<double> back(n, INF);
+	std::priority_queue<Q, std::vector<Q>, std::greater<Q>> q;
+	for (int i = 0; i < n; i++) if (held[i]) { back[i] = 0; q.push({ 0, i }); }
+	while (!q.empty()) {
+		const auto [d, i] = q.top(); q.pop();
+		if (d > back[i]) continue;
+		if (rides(i)) sink[i] = jmin(sink[i], d * RAIL_STEEP * 1.15);
+		for (int k = first[i]; k < first[i + 1]; k++) { const Link &l = adj[k]; if (l.r && rides(l.j) && d + l.L < back[l.j] && d < 400) { back[l.j] = d + l.L; q.push({ d + l.L, l.j }); } }
 	}
 }
 
@@ -124,7 +206,7 @@ void sink_tunnels(const std::vector<Piece *> &pieces, const Pool &pool, const He
 //         between their portals;
 //  lift = bridges that cross another way, with ramps on the connected ways;
 //  sink = tunnels lie deep enough for what is above them, with ramps likewise.
-void compute_heights(const std::vector<Piece *> &pieces, Pool &pool, const HeightGrid *terrain, const Options &o) {
+void compute_heights(const std::vector<Piece *> &pieces, Pool &pool, const HeightGrid *terrain, const Options &o, const RailPlan &plan) {
 	std::vector<int> number(pool.size(), -1), pts;
 	std::vector<std::vector<Link>> links;
 	std::vector<uint8_t> on, off, under;        // points used by a bridge, by a street, by a tunnel
@@ -294,7 +376,7 @@ void compute_heights(const std::vector<Piece *> &pieces, Pool &pool, const Heigh
 	std::vector<double> sink(n, 0.0);
 	bool deep = false;
 	for (const Piece *pc : pieces) deep = deep || pc->tunnel;
-	if (deep) sink_tunnels(pieces, pool, terrain, o, pts, first, adj, base, lift, off, under, sink);
+	if (deep) sink_tunnels(pieces, pool, terrain, o, pts, first, adj, base, lift, off, under, plan, sink);
 	for (int i = 0; i < n; i++) { Pt &p = pool[pts[i]]; p.h = base[i] + lift[i] - sink[i]; p.lift = lift[i]; p.bridge = on[i] ? 1 : 0; p.sink = sink[i]; }
 }
 
@@ -373,6 +455,9 @@ void mark_embedded(Graph &rail, Graph &road) {
 	SegmentGrid<const Edge *> grid(25);
 	for (const Edge &e : road.edges) if (!e.prof.tunnel) for (size_t i = 0; i + 1 < e.pts.size(); i++) grid.insert(e.pts[i], e.pts[i + 1], &e);
 	for (Edge &e : rail.edges) {
+		bool low = e.prof.tunnel;
+		for (const Pt &q : e.pts) low = low || q.sink > 0.01;
+		if (low) { e.prof.embedded = 0; continue; }
 		if (e.prof.embedded >= 0) continue;
 		if (e.prof.cls != "tram" && e.prof.cls != "light_rail") { e.prof.embedded = 0; continue; }
 		const Cum cum = cumulative(e.pts);
@@ -518,7 +603,7 @@ void step_aside(const std::vector<Piece> &roads, const std::vector<Piece> &paths
 	for (auto &[i, m] : move) { pool[i].x += m.x; pool[i].y += m.y; }
 }
 
-void resolve_sidewalks(Graph &road, const std::vector<Piece> &paths, const Pool &pool, const std::vector<Pt> *buildings, const Options &o) {
+void resolve_sidewalks(Graph &road, const Graph &rail, const std::vector<Piece> &paths, const Pool &pool, const std::vector<Pt> *buildings, const Options &o) {
 	SegmentGrid<const Edge *> grid(25), road_grid(25);
 	for (const Piece &p : paths) {
 		if (!(p.prof.sidewalk || Str(p.prof.cls).in({ "footway", "path", "cycleway", "pedestrian" }))) continue;
@@ -543,6 +628,8 @@ void resolve_sidewalks(Graph &road, const std::vector<Piece> &paths, const Pool 
 		return found;
 	};
 	const double ws = o.sidewalk_width;
+	SegmentGrid<int> pits(25);
+	for (const Edge &e : rail.edges) if (!e.prof.tunnel) for (size_t i = 0; i + 1 < e.pts.size(); i++) if (jmax(e.pts[i].sink, e.pts[i + 1].sink) > 0.05) pits.insert(e.pts[i], e.pts[i + 1], 0);
 	for (Edge &e : road.edges) {
 		Profile &prof = e.prof;
 		if (o.road_tunnels) {                   // nor beside a ramp
@@ -599,6 +686,18 @@ void resolve_sidewalks(Graph &road, const std::vector<Piece> &paths, const Pool 
 				else if (near(road_grid, p, t, hw + 2 * ws + 16)) road_hits++;
 			}
 			const double n = double(samples.size());
+			// Nor where a track goes down beside the street.
+			bool pit = false;
+			if (!pits.empty()) for (double sl = 0; sl <= L && !pit; sl += 5) {
+				const PtS p = point_at(e.pts, cum, sl);
+				const V2 t = norm(e.pts[p.seg + 1].x - e.pts[p.seg].x, e.pts[p.seg + 1].y - e.pts[p.seg].y);
+				for (auto *it : pits.query(p, hw + ws + 2.5)) {
+					const Near q = closest_on_segment(p, it->a, it->b);
+					const double lat = (q.x - p.x) * -t.y * s + (q.y - p.y) * t.x * s;
+					if (lat > 0 && jhypot(q.x - p.x, q.y - p.y) < hw + ws + 2.3) { pit = true; break; }
+				}
+			}
+			if (pit) { *sd.w = { false, 0, "ramp" }; continue; }
 			if (path_hits / n >= 0.35) *sd.w = { false, 0, "separate-detected" };
 			else if ((path_hits + road_hits) / n >= 0.5) *sd.w = { false, 0, "parallel-road" };
 		}
@@ -696,8 +795,8 @@ void build_network(const Osm &osm, const Options &o, const HeightGrid *terrain, 
 		WayKind c = classify_way(*w);
 		if (c.kind == WayKind::None) continue;
 		if (t["indoor"] == "yes" || (t["area"] == "yes" && c.kind != WayKind::Area)) continue;
-		const bool under = is_tunnel(t) && o.road_tunnels && c.kind == WayKind::Road && t["highway"] != "service";
-		if (!o.include_tunnels && !under && is_tunnel(t)) continue;
+		const bool under = is_tunnel(t) && o.road_tunnels && c.kind == WayKind::Road && t["highway"] != "service", rail_under = is_tunnel(t) && o.rail_tunnels && c.kind == WayKind::Rail;
+		if (!o.include_tunnels && !under && !rail_under && is_tunnel(t)) continue;
 		if ((c.kind == WayKind::Path && !o.include_paths) || (c.kind == WayKind::Area && !o.include_areas) || (c.kind == WayKind::Rail && !o.railways)) continue;
 		classified.emplace_back(w, std::move(c));
 	}
@@ -726,9 +825,19 @@ void build_network(const Osm &osm, const Options &o, const HeightGrid *terrain, 
 		classified.erase(std::remove_if(classified.begin(), classified.end(), [&](const auto &q) { return q.second.kind == WayKind::Road && is_tunnel(q.first->tags) && !tunnels.count(q.first); }), classified.end());
 		for (const Way *w : tunnels) for (int64_t id : w->nodes) if (street.count(id)) portals.push_back(pool[P(id)]);
 	}
+	Pts mouths;                                 // of rail tunnels
+	if (o.rail_tunnels) {
+		std::unordered_set<int64_t> track;
+		for (auto &[w, c] : classified) if (c.kind == WayKind::Rail && !is_tunnel(w->tags)) track.insert(w->nodes.begin(), w->nodes.end());
+		for (auto &[w, c] : classified) if (c.kind == WayKind::Rail && is_tunnel(w->tags)) for (int64_t id : w->nodes) if (track.count(id)) mouths.push_back(pool[P(id)]);
+	}
 	// On flat ground only ramps need points in between.
 	auto step_of = [&](const Way &w) {
-		if (step > 0 || portals.empty()) return step;
+		if (step > 0 || (portals.empty() && mouths.empty())) return step;
+		if (!mouths.empty() && w.tags["railway"] && !w.tags["highway"]) {
+			if (is_tunnel(w.tags)) return o.densify_step;
+			for (size_t i = 0; i + 1 < w.nodes.size(); i++) for (const Pt &p : mouths) { const Near c = closest_on_segment(p.x, p.y, pool[P(w.nodes[i])], pool[P(w.nodes[i + 1])]); if (jhypot(c.x - p.x, c.y - p.y) < 260) return o.densify_step; }
+		}
 		if (tunnels.count(&w)) return o.densify_step;
 		for (int64_t id : w.nodes) { const Pt &q = pool[P(id)]; for (const Pt &p : portals) if (dist(p, q) < 160) return o.densify_step; }
 		return 0.0;
@@ -866,7 +975,7 @@ void build_network(const Osm &osm, const Options &o, const HeightGrid *terrain, 
 			switch (c.kind) {
 				case WayKind::Road: pc.prof = profile_of(*w, c.cls); pc.prof_rev = flip_profile(pc.prof); pc.key = road_key(pc.prof); pc.key_rev = road_key(pc.prof_rev); roads.push_back(std::move(pc)); break;
 				case WayKind::Path: pc.prof = pc.prof_rev = path_profile(*w, c.cls, o); pc.key = pc.key_rev = path_key(pc.prof); paths.push_back(std::move(pc)); break;
-				case WayKind::Rail: pc.prof = pc.prof_rev = rail_profile(*w); pc.key = pc.key_rev = rail_key(pc.prof); pc.rail = true; rails.push_back(std::move(pc)); break;
+				case WayKind::Rail: pc.prof = pc.prof_rev = rail_profile(*w); pc.tunnel = pc.prof.tunnel = pc.prof_rev.tunnel = is_tunnel(w->tags) && o.rail_tunnels; pc.key = pc.key_rev = rail_key(pc.prof); pc.rail = true; rails.push_back(std::move(pc)); break;
 				default: pc.style = c.style; pc.width = parse_length(w->tags["width"]).value_or(o.crossing_width); crossings.push_back(std::move(pc));
 			}
 		}
@@ -924,9 +1033,31 @@ void build_network(const Osm &osm, const Options &o, const HeightGrid *terrain, 
 		}), roads.end());
 	}
 
+	RailPlan plan;
+	if (!mouths.empty()) plan_rail_tunnels(rails, { &roads, &paths, &crossings }, pool, make, plan);
+	else if (o.rail_tunnels) rails.erase(std::remove_if(rails.begin(), rails.end(), [](const Piece &p) { return p.tunnel; }), rails.end());
+
 	std::vector<Piece *> all;
 	for (auto *l : { &roads, &paths, &rails, &crossings }) for (Piece &p : *l) all.push_back(&p);
-	compute_heights(all, pool, terrain, o);
+	compute_heights(all, pool, terrain, o, plan);
+	// Ramps of tracks are edges of their own: beside them is a wall, and no street around them.
+	if (!plan.grade.empty()) {
+		std::vector<Piece> parts;
+		for (Piece &p : rails) {
+			auto low = [&](size_t i) { return pool[p.at[i]].sink > 0.01 || pool[p.at[i + 1]].sink > 0.01; };
+			if (p.tunnel) { parts.push_back(std::move(p)); continue; }
+			for (size_t i = 0; i + 1 < p.at.size();) {
+				size_t j = i + 1;
+				while (j + 1 < p.at.size() && low(j) == low(i)) j++;
+				Piece q = p;
+				q.at.assign(p.at.begin() + long(i), p.at.begin() + long(j) + 1);
+				if (low(i)) { q.key += "|ramp"; q.key_rev = q.key; }
+				parts.push_back(std::move(q));
+				i = j;
+			}
+		}
+		rails.swap(parts);
+	}
 
 	// Per road node: widest half-width and local direction (for paths and crossings there).
 	for (const Piece &rp : roads) {
@@ -946,7 +1077,7 @@ void build_network(const Osm &osm, const Options &o, const HeightGrid *terrain, 
 	build_graph(paths, pool, on_road, net.path);
 	build_graph(rails, pool, on_road, net.rail);
 	mark_embedded(net.rail, net.road);
-	resolve_sidewalks(net.road, paths, pool, has_buildings ? &net.building_centres : nullptr, o);
+	resolve_sidewalks(net.road, net.rail, paths, pool, has_buildings ? &net.building_centres : nullptr, o);
 	if (o.clean_streets) {
 		for (Edge &e : net.road.edges) {
 			auto a = net.ring.find(e.a), b = net.ring.find(e.b);

@@ -21,6 +21,7 @@ MapSpec spec_of(const Dictionary &d) {
 	m.more_stairs = d.get("more_stairs", -1);
 	m.earthworks = d.get("earthworks", -1);
 	m.ridged_roofs = d.get("ridged_roofs", -1);
+	m.rail_tunnels = d.get("rail_tunnels", -1);
 	m.road_tunnels = d.get("road_tunnels", -1);
 	m.joined_buildings = d.get("joined_buildings", -1);
 	m.curbstones = d.get("curbstones", -1); m.adverts = d.get("adverts", -1); m.hydrants = d.get("hydrants", -1); m.street_objects = d.get("street_objects", -1); m.scenery = d.get("scenery", -1); m.works = d.get("works", -1); m.sites = d.get("sites", -1); m.road_boards = d.get("road_boards", -1); m.guard_rails = d.get("guard_rails", -1); m.turn_lanes = d.get("turn_lanes", -1); m.highways = d.get("highways", -1); m.subways = d.get("subways", -1); m.churches = d.get("churches", -1); m.merged_junctions = d.get("merged_junctions", -1); m.clean_streets = d.get("clean_streets", -1); m.lifts = d.get("lifts", -1);

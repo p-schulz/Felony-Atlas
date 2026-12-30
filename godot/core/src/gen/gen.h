@@ -167,6 +167,7 @@ bool roofed(const Junction &j);                 // all its roads are tunnels
 Pts bezier(const Pt &p0, V2 t0, const Pt &p1, V2 t1, double early = INF);
 void emit_tunnels(Gen &g);
 void carve_cuts(Gen &g);
+bool over_pit(const Gen &g, double x, double y);
 void add_open_cut(Gen &g, const Pts &quad, double floor);          // a hole in all that lies on the ground there
 void clean_streets(Gen &g);                    // pavements.cpp: where streets, pavements and crossings meet
 void emit_wells(Gen &g, struct Places &pl, const HeightFn &surface);  // wells.cpp
@@ -415,7 +416,7 @@ struct Crosswalk {
 	int id; std::string kind; int edge; double s, w, x, y, h, lat_a, lat_b; bool has_ctl = false; Signal ctl{ 0, 0 }; std::vector<Path> paths; bool has_node = false; int64_t node = 0; double tx, ty; int link = -1;
 };
 struct PedLink { int a, b; Pts pts; double len; int cw, kind; };
-struct RailLink { std::vector<double> pts, cum; double len; int a, b; std::string cls; bool embedded; std::vector<double> offsets, stops; bool cross_a, cross_b; int64_t way; int pref; bool has_pref; };
+struct RailLink { std::vector<double> pts, cum; double len; int a, b; std::string cls; bool embedded; std::vector<double> offsets, stops; bool cross_a, cross_b; int64_t way; int pref; bool has_pref; bool under; };
 struct RailEnd { int link; bool at_a, border; };
 struct RailCrossing { double x, y, h, yaw; int node; int64_t id = 0; bool tram = false; };
 struct RailGraph { std::vector<RailLink> links; std::vector<std::vector<int>> adj; std::vector<RailEnd> ends; std::vector<RailCrossing> crossings; };

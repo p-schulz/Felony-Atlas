@@ -114,6 +114,7 @@ struct MapJob::Work {
 		if (m.lifts >= 0) o.lifts = m.lifts > 0;
 		if (m.highways >= 0) o.highways = m.highways > 0;
 		if (m.turn_lanes >= 0) o.turn_lanes = m.turn_lanes > 0;
+		if (m.rail_tunnels >= 0) o.rail_tunnels = m.rail_tunnels > 0;
 		if (m.road_tunnels >= 0) o.road_tunnels = m.road_tunnels > 0;
 		if (tile && !terrain) terrain = load_terrain(Projection(m.lat, m.lon), m.half, tile, grid);
 		return "";

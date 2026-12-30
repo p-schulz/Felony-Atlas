@@ -21,7 +21,7 @@ struct Near {                                                  // points on the 
 		return false;
 	}
 };
-struct Track { std::vector<V3> p; std::vector<double> cum; std::string cls; double wire, cable, side, most; };
+struct Track { std::vector<V3> p; std::vector<double> cum; std::string cls; double wire, cable, side, most; bool under = false; };
 struct At { V3 p, t, n; };
 At at(const Track &T, double s) {
 	size_t i = 1;
@@ -32,6 +32,7 @@ At at(const Track &T, double s) {
 	return { a + (b - a) * std::clamp((s - T.cum[i - 1]) / l, 0.0, 1.0), t, { -t.y, t.x, 0 } };
 }
 
+constexpr double CEILING = 5.5;        // of a rail tunnel, over the rails (gen/model.h: RAIL_CLEAR - RAIL_TOP)
 const V3 STEEL{ 0.33, 0.34, 0.34 }, GREEN{ 0.045, 0.075, 0.06 }, CONCRETE{ 0.36, 0.35, 0.33 }, CLAY{ 0.16, 0.055, 0.03 };
 
 struct Builder {
@@ -93,6 +94,14 @@ Overhead plan_overhead(MapData &d, const std::vector<double> &keep) {
 			T.cum.push_back(i ? T.cum.back() + std::hypot(T.p[i].x - T.p[i - 1].x, T.p[i].y - T.p[i - 1].y) : 0);
 		}
 		if (T.cum.back() < 0.5) continue;
+		if (l.under) {                                         // from the ceiling
+			for (double s = 0, L = T.cum.back(); wired && s < L; s += 6) {
+				const V3 up{ 0, 0, T.wire }, a = at(T, s).p + up, b = at(T, std::min(L, s + 6)).p + up;
+				B.wire(a, b, 0.011); O.metres += (b - a).len();
+				B.wire(a, a + V3{ 0, 0, std::max(0.1, CEILING - T.wire) }, 0.02);
+			}
+			continue;
+		}
 		for (double s = 0; s <= T.cum.back(); s += 1.5) { const V3 p = at(T, s).p; rails.add(p.x, p.y, rail ? 2.6 : 2.05); }
 		if (!wired) continue;
 		for (double s = 0; s <= T.cum.back() + 8; s += 8) { const V3 p = at(T, s).p; for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) corridor.insert(Near::key(p.x / 6 + i * 4, p.y / 6 + j * 4)); }
@@ -107,7 +116,12 @@ Overhead plan_overhead(MapData &d, const std::vector<double> &keep) {
 	}
 	for (size_t i = 0; i + 2 < keep.size(); i += 3) if (close(keep[i], keep[i + 1])) busy.add(keep[i], keep[i + 1], keep[i + 2]);
 
+	double cut = 0;                                            // how far the street lies above a track on a ramp
 	auto foot_at = [&](double x, double y, double h) {
+		if (cut > 0) {
+			const double f = g.ground(x, y);
+			return std::isnan(f) || f < h - 1.3 || f > h + cut + 1 || std::fabs(x) > g.half - 2 || std::fabs(y) > g.half - 2 || rails.hits(x, y) || busy.hits(x, y, 0.2) || g.blocked(x, y, f, 7.5, 0.5, 0.2) ? double(NAN) : f;
+		}
 		double f = g.height(x, y, h, 0.9);
 		// Below a low deck: the mast stands on that.
 		if (const int k = g.idx(x, y); k >= 0 && !std::isnan(f) && std::fabs(f - h) <= 1.3 && g.ov_top[k] > f + 1 && g.ov_top[k] < h + 3.6) {
@@ -206,6 +220,17 @@ Overhead plan_overhead(MapData &d, const std::vector<double> &keep) {
 			return;
 		}
 		for (const Anchor &A : { l, r }) if (A.ok && !A.wall && std::hypot(A.p.x - c.x, A.p.y - c.y) < 8) { cantilever(A.p); return; }
+		// Between the walls of a ramp there is no room: from the street above them.
+		if (cut == 0) for (const double sd : { 1.0, -1.0 }) if (const V3 p = q.p + q.n * (sd * 5); !std::isnan(g.ground(p.x, p.y))) cut = std::max(cut, g.ground(p.x, p.y) - q.p.z);
+		if (cut > 1 && cut < 9) {
+			for (const double sd : { 1.0, -1.0 }) for (double o = 2.5; o < 5; o += 0.3) {
+				const V3 p = q.p + q.n * (sd * o);
+				const double f = foot_at(p.x, p.y, q.p.z);
+				if (std::isnan(f) || f < q.p.z + cut - 1.5) continue;
+				cut = 0; cantilever({ p.x, p.y, f }); return;
+			}
+		}
+		cut = 0;
 		O.bare++;
 	};
 

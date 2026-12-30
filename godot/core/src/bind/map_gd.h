@@ -155,6 +155,7 @@ public:
 	// ah, bh: which level the ends are on, where a tunnel is one of them.
 	godot::PackedVector2Array street_route(double ax, double ay, double bx, double by, bool walk, double ah, double bh) const;
 	godot::Array tunnels() const;
+	godot::Array rail_tunnels() const;
 	godot::Dictionary street_ahead(double x, double y, double yaw, double dist) const;
 	int lane_count() const { return int(d.lanes.size()); }
 	int near_lane(double x, double y, double r, bool named) const { return d.near_lane(x, y, r, named); }

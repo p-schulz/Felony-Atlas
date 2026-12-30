@@ -536,6 +536,7 @@ void emit_landscape(Gen &g, const HeightFn &surface) {
 	std::vector<Tree> trees;
 	auto add_tree = [&](double x, double y, double H, double R, bool conifer, int f, bool shrub = false) {
 		if (!shrub && !pl.to_curb(x, y, 0.9)) return;
+		if (o.rail_tunnels && over_pit(g, x, y)) return;
 		if (std::fabs(x) > half || std::fabs(y) > half) return;
 		trees.push_back({ x, y, H, R, conifer, f, shrub });
 	};
@@ -604,6 +605,14 @@ void emit_landscape(Gen &g, const HeightFn &surface) {
 	// ---------- barriers ----------
 	std::vector<V2> gates;
 	if (o.scenery) for (auto &[id, n] : osm.nodes) if (Str(n.tags["barrier"]).in({ "gate", "entrance", "lift_gate", "swing_gate", "sliding_gate", "kissing_gate" }) || (n.tags["entrance"] && n.tags["barrier"])) gates.push_back(net.proj.forward(n.lat, n.lon));
+	// The ramps of tracks bring their own walls and railings.
+	SegmentGrid<double> ramps(20);
+	if (o.rail_tunnels) for (const Edge &e : net.rail.edges) if (!e.prof.tunnel) for (size_t i = 0; i + 1 < e.pts.size(); i++)
+		if (jmax(e.pts[i].sink, e.pts[i + 1].sink) > 0.3) ramps.insert(e.pts[i], e.pts[i + 1], e.prof.width / 2 + 2.6);
+	auto by_ramp = [&](const Pt &p) {
+		if (!ramps.empty()) for (auto *it : ramps.query(p, 6)) if (const Near q = closest_on_segment(p, it->a, it->b); jhypot(q.x - p.x, q.y - p.y) < it->data) return true;
+		return false;
+	};
 	if (o.furniture) for (const Way &w : osm.ways) {
 		const Str cls = w.tags["barrier"];
 		if (!cls) continue;
@@ -627,7 +636,7 @@ void emit_landscape(Gen &g, const HeightFn &surface) {
 			const Pts D = densify_line(piece, 1);
 			std::vector<uint8_t> in;
 			bool any = false;
-			for (const Pt &d : D) { in.push_back(pl.carriageway(d.x, d.y, hit)); any |= in.back() != 0; }
+			for (const Pt &d : D) { in.push_back(pl.carriageway(d.x, d.y, hit) || by_ramp(d)); any |= in.back() != 0; }
 			if (!any) { lines.push_back(piece); continue; }
 			Pts cur;
 			for (size_t i = 0; i <= D.size(); i++) {
@@ -685,6 +694,7 @@ void emit_landscape(Gen &g, const HeightFn &surface) {
 				x = x + -dir.y * side * (hw + 0.6); y = y + dir.x * side * (hw + 0.6);
 			} else if (!pl.to_curb(x, y)) continue;
 			if (more && pl.in_building(x, y, 0.15)) continue;
+			if (o.rail_tunnels && over_pit(g, x, y)) continue;
 			Tags one;
 			if (more && Str(more) == "recycling") {
 				// Often every container is a point of its own: then each is one, and they keep apart.
@@ -739,7 +749,7 @@ void emit_landscape(Gen &g, const HeightFn &surface) {
 					if (!wide && both && (k % 2 == 0) != (sd > 0)) continue;
 					const AlongPt c = along(e.tp.P, e.tp.cum, sl + (wide && sd < 0 ? step / 2 : 0), sd * ((sd > 0 ? p.hwL : p.hwR) + 0.7));
 					if (std::fabs(c.x) > half - 2 || std::fabs(c.y) > half - 2) continue;
-					if (near(lamps, c.x, c.y, wide ? 16 : 13) || near(keep, c.x, c.y, 5) || near(objs, c.x, c.y, 0.8) || pl.in_building(c.x, c.y, 0.8) || pl.carriageway(c.x, c.y, hit)) continue;
+					if (near(lamps, c.x, c.y, wide ? 16 : 13) || near(keep, c.x, c.y, 5) || near(objs, c.x, c.y, 0.8) || pl.in_building(c.x, c.y, 0.8) || pl.carriageway(c.x, c.y, hit) || (o.rail_tunnels && over_pit(g, c.x, c.y))) continue;
 					const V2 to_way{ sd * c.ty, -sd * c.tx };
 					const double h = surface(c.x, c.y);
 					const int f = g.feat("furniture", "street_lamp", e.way_ids[0]);
