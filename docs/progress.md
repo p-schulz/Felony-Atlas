@@ -1356,3 +1356,4 @@ Version 1.1.0.
 - Nothing glides: `ComicPages.held` keeps every pose, eight a second. Panels, words, rain, smoke, neon and grain follow it; people and cameras change theirs less often. Lightning does not wait.
 - Developer mode, Options > Graphics > Tools > **Comic picture**: brightness, contrast, saturation, warmth, dark corners, grain, speed of the rain, poses a second, frame limit, with a page of the prologue behind it. **F6** while a sequence runs opens the same beside its page; F6 or Escape closes it and the sequence goes on. `Settings.COMIC` has the defaults, `comic_grade.gdshader` the picture; it is only drawn if something differs. Words are left alone.
 - Test: `only=pages,german`.
+- `VERSION` is 1.2.1: merging releases Android, Linux and Windows. macOS is built locally.
