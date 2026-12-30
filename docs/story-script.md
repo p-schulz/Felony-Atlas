@@ -1,5 +1,8 @@
 # Felony Atlas: reading script
 
+Since 1.3.0 there is more in it: what a zero does, a call from 1998, Walter Blank, and endings that depend on how one played. See
+[story-additions.md](story-additions.md); this script is the version before it.
+
 A summary to read. The game follows it; every line is in [story.md](story.md). Six acts, 60 missions counting both epilogues, two endings.
 Some missions exclude each other, so one run has at most 56.
 Key scenes are written out. All other missions are a paragraph each.

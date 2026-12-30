@@ -62,17 +62,19 @@ static func _new_id(name: String) -> String:
 	while FileAccess.file_exists(dir + id + ".world") or FileAccess.file_exists(dir + id + ".bak"): id = "%s-%d" % [base, n]; n += 1
 	return id
 ## seed_text: empty for a random one, a number, or any words. Returns the id, or "".
-static func create(name: String, map: Dictionary, seed_text := "", home := []) -> String:
+## mode: see Game.mode.
+static func create(name: String, map: Dictionary, seed_text := "", home := [], mode := "") -> String:
 	var s := seed_text.strip_edges()
 	var seed_ := absi(int(s) if s.is_valid_int() else (hash(s) if s else randi())) % 0x7fffffff
 	var h := { "format": FORMAT, "id": _new_id(name), "name": name.strip_edges(), "map": map.id, "place": map.title, "half": map.half, "seed": maxi(1, seed_), "created": Time.get_unix_time_from_system(), "played": Time.get_unix_time_from_system(),
 		"secs": 0.0, "day": 1, "money": 0, "missions": 0, "picture": PackedByteArray() }
 	if map.get("era", Era.TODAY): h.era = map.era
 	if home: h.home = home
+	if mode: h.mode = mode
 	var state := {}
 	# The first world takes over the story as far as it was told.
 	var cfg := ConfigFile.new()
-	var old := not Settings.volatile and list().is_empty() and cfg.load(OLD_STORY) == OK
+	var old := mode not in ["learn", "free"] and not Settings.volatile and list().is_empty() and cfg.load(OLD_STORY) == OK
 	if old: state.story = { "done": cfg.get_value("story", "done", []), "rep": cfg.get_value("story", "rep", {}) }
 	if not _write(h, state): return ""
 	if old: DirAccess.rename_absolute(OLD_STORY, OLD_STORY + ".old")
@@ -178,7 +180,7 @@ func capture() -> Dictionary:
 		"player": { "x": at.x, "y": at.y, "h": at.z, "yaw": p.yaw },
 		"classic": { "on": k.on, "heat": 0.0 if out else k.heat, "health": 100.0 if out else k.health, "armour": 0.0 if out else k.armour, "stats": k.stats.duplicate() },
 		"weapons": { "ammo": a.ammo.duplicate(), "current": a.current, "finds": a.finds.map(func(f: Dictionary) -> Array: return [f.id, f.n, f.x, f.y, f.h, f.once, f.gone, f.t]) },
-		"jobs": { "count": Game.jobs.count, "done": Game.jobs.done, "missions": Game.story.count }, "places": Game.places.capture(), "races": Game.race.best.duplicate(), "duty": Game.duty.best.duplicate(), "trade": Game.trade.capture(), "cameras": Game.cameras.capture(), "news": Game.news.capture(), "goods": Game.goods.capture(), "sights": Game.sights.capture(), "event": Game.events.capture(), "war": Game.war.capture(), "beat": Game.beat.capture(), "crew": Game.crew.capture(), "endless": Game.endless.level, "heist": Game.heist.capture(), "below": Game.below.capture(), "magic": Game.magic.has, "packages": Game.finds.got.keys(), "rampages": Game.finds.won.keys(), "stunts": { "best": Game.stunts.best, "ramps": Game.stunts.done.keys() }, "story": { "done": Game.story.done.keys(), "rep": Game.story.rep.duplicate() },
+		"jobs": { "count": Game.jobs.count, "done": Game.jobs.done, "missions": Game.story.count }, "places": Game.places.capture(), "races": Game.race.best.duplicate(), "duty": Game.duty.best.duplicate(), "trade": Game.trade.capture(), "cameras": Game.cameras.capture(), "news": Game.news.capture(), "goods": Game.goods.capture(), "sights": Game.sights.capture(), "event": Game.events.capture(), "war": Game.war.capture(), "beat": Game.beat.capture(), "crew": Game.crew.capture(), "endless": Game.endless.level, "heist": Game.heist.capture(), "below": Game.below.capture(), "magic": Game.magic.has, "packages": Game.finds.got.keys(), "rampages": Game.finds.won.keys(), "stunts": { "best": Game.stunts.best, "ramps": Game.stunts.done.keys() }, "story": { "done": Game.story.done.keys(), "noes": Game.story.noes.keys(), "tidied": Game.story.tidied, "rep": Game.story.rep.duplicate() },
 		"guests": guests, "cars": cars, "gone": gone, "poles": poles.duplicate() }
 
 var guests := {}                   # who played here through Steam, and what they had
@@ -200,8 +202,11 @@ func _quietly() -> void:
 func restore(s: Dictionary) -> void:
 	if s.has("story"):
 		for q: String in s.story.done: Game.story.done[q] = true
+		for q: int in s.story.get("noes", []): Game.story.noes[q] = true
+		Game.story.tidied = int(s.story.get("tidied", 0))
 		for f: String in s.story.rep: if Game.story.rep.has(f): Game.story.rep[f] = int(s.story.rep[f])
 		Game.story.recount()
+		if Story.ENDS.any(func(id: String) -> bool: return Game.story.done.has(id)): Game.feats.finished()
 	if not s.has("player"): return
 	var p := Game.player
 	var k := Game.classic

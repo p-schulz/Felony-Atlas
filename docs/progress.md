@@ -1363,3 +1363,40 @@ Version 1.1.0.
 - A comic sequence begins and ends in black (`Veil`, `veil.gdshader`): the city sinks for 1.3 s, 0.4 s of nothing, then the first picture comes up for 2.4 s, its lights first and red as embers. The end is the same backwards: 2 s down, 1.6 s for the city.
 - The city stands still until it can be seen again. Words begin when the picture can be made out. Skipping fades as well; skipping twice does not. One sequence after another stays in the dark between them. The settings page has no fade.
 - Test: `only=pages`.
+
+## Tutorial, story, sandbox
+
+- **New game** asks for one of three: the tutorial (Musterstadt and its lessons), the story in a city of your choice, or a sandbox without a story. `Game.mode` is `learn`, `story` or `free`, kept in the head of the world; worlds from before have none and keep everything.
+- A story is played without cheats until one of its ends was seen once, in any world (`Feats.told`, kept with the achievements). A sandbox has the cheats of the achievements you have, and a scanner that can do everything from the start.
+- Whoever finished the lessons is spared them in later stories.
+- Test: `only=modes`.
+
+## Dry stone
+
+- Pavements have deep, dark joints, tilted slabs, pits and grit (`tools/paint`), and next to no shine when dry (`dull` in `surface.gdshaderinc`: roughness 0.9 and up). Relief shows from the height one usually looks from. Wet ground is unchanged.
+
+## Edges one can trust
+
+- **Handrails stop people.** The grid knows steel stairs only as cells of a metre, so `WalkGrid::railing` follows the line they were planned along. Open where roof or street go on level. Holds on 99 of 100 flights.
+- **Underground entrances** block a vehicle up to the height of their parapet, not up to the sky. Shapes near a hole in the ground stand on its edge now; they had no ground and blocked at every height.
+- A shallow tunnel no longer stops what drives on the ground above it.
+- **Footpaths come down soon** from a bridge: 12 % instead of 6 % (`FOOTPATH` in `network.cpp`), except where they cross a street, or its two carriageways would drift apart. Raised path edges over 45 cm: about half as many in the small Stuttgart.
+- **Fences of building sites** step back to the kerb and stay off streets that run through the site.
+- The last two need a new map. The shipped ones are new; worlds already made keep theirs.
+- Checked along every lane of the small Stuttgart, the tutorial town and half of the large Stuttgart, old map against new: nothing new stands on a road. What is left: kerb corners of 15 cm at some junctions, and a 27 cm step between two carriageways of one ramp.
+- Looked for and not found in Stuttgart and Musterstadt: colliders without anything drawn at them, water under grass, trains or cars reaching through the ground.
+- Test: `only=edges`. The macOS libraries have to be built again: the C++ has changed.
+
+## Doubts
+
+- The story additions ([story-additions.md](story-additions.md)) are in: about 60 lines, a decision about Walter Blank, a tape from 1998, a second variant for both endings.
+- **Lines may have a condition**: `[who, text, when]`, `when` being `n>5`, `n<6`, `flag`, `!flag`, several with commas (`Story.holds`). `Story.live` leaves out what is not said in this run; it works for calls, talks, rides, answers and ends.
+- **Friction** (`Story.friction`) is that n: refusals and everything delivered on paper, less a third of the streets erased. Most of it follows from the missions done, so older worlds have it as well. Only `noes` and `tidied` are saved. About 5 for who does what is needed, 14 to 17 for who does it all by hand. It is never shown before the last question.
+- The eraser asks for three seconds. No answer is a no, and counts once per mission.
+- The scanner shows how sure it is once Emil has turned up, `Felony 61 %  ± 4`, up to `± 40`, where the number starts to jump. Mika has a sign too.
+- Between missions 32 and 48 the city corrects what was right (`Story.ODDITIES`), in the dialog box and the newspaper.
+- A ride with `"whole": true` ends when everything is said, if need be with the engine off.
+- On the comic pages of a talk, whoever is not there is drawn where they always are: Rosa does not leave her chair before the end.
+- Touch: buttons under a question make room for it. On upright phones they used to lie on top of the answers.
+- Test: `only=doubts,story,pages,german`.
+- `VERSION` is 1.3.0: merging releases Android, Linux and Windows. macOS is built locally.

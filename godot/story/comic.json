@@ -1,6 +1,7 @@
 {
 	"home": { "dispatch": "office", "garage": "garage", "runner": "bridge", "tipster": "alley", "mira": "roof", "ilse": "lights", "viktor": "tower", "yasmin": "studio", "bo": "houses", "harms": "hall", "krall": "door", "emil": "tunnel", "thal": "tower", "edda": "houses", "ama": "garage", "pfeil": "archive", "self": "street", "phone": "booth", "scanner": "lights", "fare": "ride", "buyer": "alley" },
-	"aside": ["It has a stamp on it.", "The big screen greets", "But the cameras look", "Two hundred and eleven to go.", "He signed. Then he sat", "I stamped the bat.", "I had to sign for it.", "There is a telephone on the desk.", "There is a number over her head.", "It beeps.", "Two days later the paper", "The scanner shows one sentence.", "A whole city in one jacket pocket."],
+	"still": { "There is a small tape in the glass case. It has a label: 'Private call. 18:00. Forty seconds. Not delivered.'": "t-tape" },
+	"aside": ["It has a stamp on it.", "The big screen greets", "But the cameras look", "Two hundred and eleven to go.", "He signed. Then he sat", "I stamped the bat.", "I had to sign for it.", "There is a telephone on the desk.", "There is a number over her head.", "The scanner says", "There is a small tape", "There is nobody in the room.", "It beeps.", "Two days later the paper", "The scanner shows one sentence.", "A whole city in one jacket pocket."],
 	"acts": [
 		{
 			"place": "skyline",

@@ -154,7 +154,7 @@ void fragment() {
 		albedo = mix(albedo, vec3(0.012, 0.011, 0.010), burnt);
 		// On needles the snow lies in heaps on top, green shows between and below.
 		float lie = needles && !wood ? (FRONT_FACING ? 1.0 : 0.3) * smoothstep(0.42, 0.56, texture(wx_noise, v_pos.xz * 0.55 + v_pos.y * 0.31).r + 0.12 * t.r) : thin ? smoothstep(0.38, 0.58, texture(wx_noise, vec2(v_pos.x + v_pos.z, v_pos.y) * 0.8).r) : 1.0;
-		wx_surface(albedo, rough, metal, n, v_pos.xyz, wood ? n.y : clamp(n.y * 1.15, 0.0, 1.0) * lie, 0.6, 0.0, 0.0, wood ? 0.7 : 0.85, -1.0);
+		wx_surface(albedo, rough, metal, n, v_pos.xyz, wood ? n.y : clamp(n.y * 1.15, 0.0, 1.0) * lie, 0.6, 0.0, 0.0, wood ? 0.7 : 0.85, -1.0, 0.0);
 		NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 		ALBEDO = to_output(albedo);
 		ROUGHNESS = rough;

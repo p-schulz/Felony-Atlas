@@ -80,7 +80,7 @@ static Px asphalt(float u, float v, float M, const Asphalt &a) {
 	Px p;
 	const float pebble = step(0.62f, 0.2f, g.f1) * (0.35f + 0.65f * g.id);
 	p.c = a.base * (0.72f + 0.34f * lo + 0.16f * (mid - 0.5f)) + V3{ 1, 0.98f, 0.94f } * (a.stone * pebble * (g.id > 0.82f ? 1.5f : 0.6f));
-	p.h = 0.5f + 0.3f * pebble + 0.12f * (mid - 0.5f);
+	p.h = 0.48f + 0.34f * pebble + 0.24f * (mid - 0.5f) + 0.16f * (lo - 0.5f);
 	// Polished by wheels, ravelled in places.
 	const float worn = step(0.5f, 0.75f, fbm(u, v, 5, 3, s + 30)) * a.wear;
 	p.c = p.c * (1 - 0.16f * worn) + a.base * (0.05f * worn); p.h -= worn * 0.18f * noise(u, v, int(M * 20), s + 31);
@@ -98,7 +98,7 @@ static Px asphalt(float u, float v, float M, const Asphalt &a) {
 		const Cell c = cells(wx, wy, 5, 5, s + 70), f = cells(wx, wy, int(M * 5), int(M * 5), s + 80);
 		const float where = step(0.62f - 0.3f * a.cracks, 0.72f - 0.3f * a.cracks, noise(u, v, 7, s + 90)), craze = step(0.8f - 0.14f * a.cracks, 0.86f - 0.14f * a.cracks, fbm(u, v, 6, 3, s + 95));
 		const float k = std::max(where * step(0.011f, 0.003f, c.e), craze * step(0.05f, 0.015f, f.e));
-		p.c = p.c * (1 - 0.5f * k); p.h -= 0.45f * k;
+		p.c = p.c * (1 - 0.58f * k); p.h -= 0.5f * k;
 	}
 	if (a.tar > 0) {
 		const Cell c = cells(wx + 0.31f, wy + 0.17f, 3, 3, s + 100);
@@ -139,18 +139,24 @@ static Px paving(float u, float v, float M, const Paving &a) {
 	const float tone = 1 + a.tone * (id - 0.5f);
 	p.c = a.base * (tone * (0.8f + 0.24f * lo + 0.14f * (gm - 0.5f) + 0.1f * (gr - 0.5f)));
 	p.c.r *= 1 + a.hue * (id2 - 0.5f); p.c.b *= 1 - a.hue * (id2 - 0.5f);
-	p.h = 0.72f + 0.12f * (id2 - 0.5f) + 0.06f * (gr - 0.5f) + 0.08f * (gm - 0.5f);
-	// Every stone lies a little askew and is worn pale along its edges.
+	// Broken grain with pits where a pebble came out; some stones have sunk.
+	const Cell pit = cells(u, v, int(M * 42), int(M * 42), s + 40);
+	const float grit = noise(u, v, int(M * 110), s + 41), hole = pit.id < 0.3f ? step(0.34f, 0.12f, pit.f1) : 0, stone = pit.id > 0.8f ? step(0.36f, 0.16f, pit.f1) : 0;
+	p.h = 0.70f + 0.20f * (id2 - 0.5f) + 0.07f * (gr - 0.5f) + 0.09f * (grit - 0.5f) + 0.12f * (gm - 0.5f) - 0.13f * hole + 0.05f * stone;
+	p.c = p.c * (1 - 0.20f * hole + 0.10f * stone * (id + 0.4f) + 0.12f * (grit - 0.5f));
+	// Every stone lies a little askew, the large ones too.
+	p.h += 0.20f * ((id - 0.5f) * (a.bond == 2 ? 0.5f : fx - 0.5f) + (hash(i, j, s + 13) - 0.5f) * (a.bond == 2 ? 0.5f : fy - 0.5f));
+	// Small ones are worn pale along their edges.
 	if (a.bond == 2 || std::min(w, h) < 0.4f) {
 		p.h += 0.10f * ((id - 0.5f) * (fx - 0.5f) + (hash(i, j, s + 13) - 0.5f) * (fy - 0.5f)) * 2;
 		p.c = p.c * (1 + 0.11f * step(a.joint * 3.2f, a.joint * 1.4f, d) * (0.4f + 0.8f * gm));
 	}
 	const float bevel = step(0, a.joint * 1.6f, d - a.joint * 0.5f), joint = step(a.joint * 0.75f, a.joint * 0.35f, d);
-	p.h *= mix(0.72f, 1, bevel);
-	p.c = p.c * mix(0.86f, 1, bevel);
+	p.h *= mix(0.62f, 1, bevel);
+	p.c = p.c * mix(0.80f, 1, bevel);
 	const float green = a.moss * step(0.35f, 0.65f, fbm(u, v, 6, 3, s + 20));
 	V3 jc = mix(a.base * 0.34f, hex(0x4c5a2a) * (0.7f + 0.6f * gr), green);
-	p.c = mix(p.c, jc, joint); p.h = mix(p.h, 0.18f + 0.3f * green * gr, joint);
+	p.c = mix(p.c, jc, joint); p.h = mix(p.h, 0.06f + 0.34f * green * gr, joint);
 	// Weeds spread out of the joints.
 	const float weed = green * step(0.35f, 0.8f, green + 0.25f * gr) * step(a.joint * 0.5f + 0.05f * a.moss, 0, d) * step(0.45f, 0.6f, noise(u, v, int(M * 14), s + 21));
 	p.c = mix(p.c, mix(hex(0x3f5424), hex(0x7b8b43), gr), weed * 0.9f); p.h = mix(p.h, 0.6f + 0.4f * gr, weed * 0.7f);

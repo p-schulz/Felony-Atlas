@@ -1241,6 +1241,8 @@ From Mira Aurel. After: "Everybody Owes a Favour". Pays $3000. The Cartographers
    > **Mika Falk:** Every person has a number. What is that?  
    > **Mira Aurel:** What you will probably do wrong. They call it the felony layer. Whoever is over eighty gets no loan, no flat and no ambulance under twenty minutes.  
    > **Mira Aurel:** And then they do it. And the Atlas was right.  
+   > **Mika Falk:** Who decides the number?  
+   > **Mira Aurel:** Nobody. It learns. Somebody complains, bad mark. Nobody complains, full marks. It was never told what a person is. Only what a quiet one looks like.  
    > **Mika Falk:** Rosa: 61. Kessler: 88. Dex: 79, he will be insulted. Mika Falk ... zero.  
    > **Mira Aurel:** Yes. I wanted to ask you about that.  
 
@@ -1290,6 +1292,7 @@ From Edda Novak. After: "True North". Pays $0. The Couriers -2.
    > **Edda Novak:** That is nice. And then you beeped.  
    > **Edda Novak:** They told me at the office. The machine knows who is in when, who lives alone and who will not complain. I asked how a machine knows that. From deliveries, they said.  
    > **Mika Falk:** I only scanned parcels.  
+   > **Edda Novak:** I never complained, you know. I was brought up like that. They told me that was the reason.  
    > **Edda Novak:** Eleven years. They need somebody whom people open the door to, you know. Nobody opens to a machine.  
    > **Edda Novak:** I died in March, by the way. My pension stopped. Do I look all right?  
    > **Mika Falk:** How many are there? People I beeped at, and who are gone.  
@@ -1331,6 +1334,7 @@ From Dexter 'Dex' Okoro. After: "Two Hundred and Twelve". Pays $1500. The Ring +
 4. **Meet:** Meet the sponsor
 
    > **Helene Thal:** Mika Falk. I am a great admirer. Your number is zero. No complaint, no question, not one wrong address. We calibrated everybody else against you.  
+   > **Helene Thal:** Eleven years, and you never once asked. Do you know what a system learns from that? That there was no question.  
    > **Mika Falk:** That was not in the newspaper.  
    > **Helene Thal:** Helene Thal. Datum. We make the map. I am running for mayor. 'A city without mistakes.'  
    > **Dexter 'Dex' Okoro:** She has FRUIT, Falk.  
@@ -1408,6 +1412,10 @@ From Viktor Aurel. After: "Deleted". Pays $1600. The Cartographers -1.
 
 Done:
 
+> **Viktor Aurel:** You think zero means nothing. A zero is a place where things go.  
+> **Viktor Aurel:** Every time a street was gone and you drove round it and said nothing, the map wrote: no error here. The error was still there. It only needed another address.  
+> **Mika Falk:** Whose?  
+> **Viktor Aurel:** You have the list. I believe it has two hundred and twelve entries.  
 > **Viktor Aurel:** One more thing. Every map has a point from which it is measured. The zero point. Somebody moved ours. Forty centimetres, in 1998.  
 > **Viktor Aurel:** Ask the man who found out. He lives below. Tell him that I was sorry for a while.  
 
@@ -1422,6 +1430,7 @@ Mira has found the man who lives below. His name is Emil Lindt. His widow has be
 From Mira Aurel. After: "Visiting Hours". Pays $1700. The Couriers +1.
 
 > **Mira Aurel:** There is an entry for a man who does not exist. No birth, no death. Somebody deleted him very lovingly.  
+> **Mira Aurel:** The scanner will not tell you that it does not know. I hid the plus-minus. In the first version. Marketing found that it unsettled people. I am putting it back.  
 > **Mira Aurel:** He comes up at night to check the church clock. {at}. No scanner will show him. He has a hammer and no reason to trust us.  
 
 1. **Meet:** Find the man from below (no arrow)
@@ -1434,6 +1443,7 @@ From Mira Aurel. After: "Visiting Hours". Pays $1700. The Couriers +1.
    > **Emil Lindt:** Viktor crossed me off, so that nobody would come looking. It was the last honest line he drew.  
    > **Mika Falk:** What is your name?  
    > **Emil Lindt:** Lindt. Emil Lindt. I had a wife. She will have remarried.  
+   > **Emil Lindt:** I rang once. At six, as agreed. Somebody picked up and said nothing. That is also an answer.  
 
 2. **Hold out:** Cover Emil's retreat (6 opponents, 50 s)
 
@@ -1569,6 +1579,9 @@ From Bo Sommer. After: "Visiting Hours", "Fragile". Pays $1700. Kessler & Daught
    > **Bo Sommer:** The barrels are {at}. Shoot from far away. Further. Even further.  
 
 4. **Escape:** Disappear (heat 2)
+
+   > **Mira Aurel:** It is searching for you. Not you, your zero. It has nothing to lean on, so it leans on everybody.  
+
 
 Done:
 
@@ -1957,6 +1970,9 @@ From Emil Lindt. After: "A Cake for the Minister". Pays $4000. The Cartographers
 Done:
 
 > **Emil Lindt:** I have missed it. That is ridiculous. It is a bolt.  
+> **Mika Falk:** There is a small tape in the glass case. It has a label: 'Private call. 18:00. Forty seconds. Not delivered.'  
+> **Emil Lindt:** What have you got there?  
+> **Mika Falk:** A late parcel.  
 > **Anton Krall:** This is Krall. You are in possession of an item. I shall collect it in person.  
 
 Failed:
@@ -2082,6 +2098,9 @@ From Mira Aurel. After: "Served in Person". Pays $2500. The Couriers +1, The Car
    > **Viktor Aurel:** Is Emil alive?  
    > **Mika Falk:** He says your clock is slow.  
    > **Viktor Aurel:** ... Yes. That is him.  
+   > **Viktor Aurel:** He rang once. I picked up. I meant to say something. Then it had been so long that it would have been strange.  
+   > **Mira Aurel:** How long?  
+   > **Viktor Aurel:** Forty seconds.  
 
 4. **Meet:** Hand Viktor over
 
@@ -2215,8 +2234,27 @@ From Yasmin Kaya. After: "Full Tank", "The Last Shift" or "The Day Shift". Pays 
    > **Mika Falk:** What will you read?  
    > **Yasmin Kaya:** The two hundred and twelve. By name. If you say yes.  
    > **Mika Falk:** Start with Edda Novak.  
+   > **Yasmin Kaya:** One of them I cannot find. Walter Blank. No birth, no school, no dentist. Only parcels. Every second Tuesday, for nine years.  
+   > **Rosa Lindt:** ...  
+   > **Rosa Lindt:** A street with a customer is not vacant. So I gave it a customer. He held for nine years. He ordered a great many socks.  
+   > **Yasmin Kaya:** If Thal hears that one of them is invented, all of them are.  
 
-3. **Hold out:** Give her ten minutes (10 opponents, 90 s)
+3. **Decide:** Is Walter Blank read out as well?
+
+   **"Read all 212"** ()
+
+   > **Yasmin Kaya:** All of them, then. If anybody asks, he was out.  
+
+
+
+
+   **"Read 211"** ()
+
+   > **Rosa Lindt:** That is correct. He would have understood. He was very reasonable.  
+
+
+
+4. **Hold out:** Give her ten minutes (10 opponents, 90 s)
 
    > **Yasmin Kaya:** Testing. One, two. Good evening, everybody. Really everybody.  
 
@@ -2224,6 +2262,7 @@ From Yasmin Kaya. After: "Full Tank", "The Last Shift" or "The Day Shift". Pays 
 Done:
 
 > **Rosa Lindt:** The whole street is standing at the window, Falk. They are answering. When their name comes they say 'here'.  
+> **Rosa Lindt:** *(if: read all 212)* At Walter Blank there was a pause. Then half a street said 'here'.  
 
 Failed:
 
@@ -2266,15 +2305,31 @@ From Rosa Lindt. After: "The Last Programme". Pays $8000. The Cartographers -5.
    > **Mika Falk:** Helene Thal? I have something for you. By hand.  
    > **Helene Thal:** Do you know what happens if you switch it off? They will quarrel about every fence. For years.  
    > **Mika Falk:** Yes. With each other. That is called neighbours.  
+   > **Helene Thal:** *(if: read all 212)* One of your two hundred and twelve was made up.  
+   > **Mika Falk:** *(if: read all 212)* So is your number for him. Thirty-four per cent.  
    > **Helene Thal:** You are holding the whole city in your hand. You could do it better than I did. Everybody thinks that. That is why it works.  
    > **Mika Falk:** The scanner shows one sentence. Mira wrote it a long time ago. 'Are you sure?'  
 
 6. **Decide:** Are you sure?
 
+   > **Mika Falk:** *(friction above 10)* It never used to have a second sentence.  
+   > **Mira Aurel:** *(friction above 10)* I did not write that one.  
+
+
+Under the question:
+
+   > *(friction up to 5)* Variance 0. Nominal. Switching off is logged as an outage. Keeping it on is logged as usual.  
+   > *(friction above 5, friction up to 10)* Variance +N. Drift. Your zero held because others carried the error. This cannot be handed back.  
+   > *(friction above 10)* Variance +N. 212 receipts not on file. Reference point displaced 0.40 m. There is no neutral answer.  
+
+
    **"Switch off the Atlas"** (The Couriers +3, The Ring +1, Kessler & Daughters +1)
 
    > **Mika Falk:** Yes. And this is a summons, Mrs. Thal. Sign here, please.  
-   > **Mira Aurel:** The lights blink yellow. Two drivers are looking at each other. One is waving the other through. It works.  
+   > **Mira Aurel:** *(friction above 5)* The lights blink yellow. Two drivers are looking at each other. One is waving the other through. It works.  
+   > **Mira Aurel:** *(friction up to 5)* The lights blink yellow. Nobody is waving. One of them is leaning on the horn.  
+   > **Mira Aurel:** *(friction up to 5)* They are waiting for somebody to tell them.  
+   > **Mika Falk:** *(friction up to 5)* So am I.  
 
    1. **Go:** Bring Harms the receipt
 
@@ -2318,6 +2373,17 @@ From Rosa Lindt. After: "Zero Point", switched the Atlas off. Pays $212. The Cou
 2. **Drive:** Drive Rosa to Emil (no arrow)
 
    > **Rosa Lindt:** Everything is smaller. No. Everything is just as far as you always said. I never believed you.  
+   > **Rosa Lindt:** *(friction above 10)* Somebody has painted a zebra crossing. By hand. It is crooked.  
+   > **Mika Falk:** *(friction above 10)* People use it.  
+   > **Mika Falk:** I have one more thing. It is late.  
+   > **Rosa Lindt:** How late?  
+   > **Mika Falk:** 1998.  
+   > **Tape:** (Hiss. A clock.) Rosa? It is six. I will be a little later. Do not wait with the dinner.  
+   > **Rosa Lindt:** ...  
+   > **Rosa Lindt:** *(unless: told Rosa that Emil is alive)* It rang.  
+   > **Rosa Lindt:** *(if: told Rosa that Emil is alive)* I called him a liar for that. On Thursday.  
+   > **Mika Falk:** Yes.  
+   > **Rosa Lindt:** Then I was there.  
    > **Rosa Lindt:** That lamp post. Is that the one?  
    > **Mika Falk:** That is the one.  
    > **Rosa Lindt:** It looks well.  
@@ -2354,11 +2420,32 @@ From Anton Krall. After: "Zero Point", kept it running. Pays $10000. The Cartogr
    > **Mika Falk:** There is a number over her head. It is a high number.  
    > **Edda Novak:** You can still go, you know. I would say that nobody rang.  
    > **Mika Falk:** Have a nice day, Mrs. Novak.  
-   > **Mika Falk:** It beeps.  
+   > **Mika Falk:** *(friction up to 5)* It beeps.  
+   > **Edda Novak:** *(friction above 5)* Is it broken?  
+   > **Mika Falk:** *(friction above 5)* The scanner says: 'Mika Falk. Felony 71 %.'  
+   > **Mika Falk:** *(friction above 5)* No. It has started to ask.  
+   > **Mika Falk:** *(friction above 5)* It beeps. This time at me.  
 
 2. **Go:** Go back to the office
 
    > **Anton Krall:** Well done. One of two hundred and thirteen.  
+
+3. **Decide:** There is a tape in the drawer
+
+   **"Press play"** ()
+
+
+
+
+   > **Tape:** (Hiss. A clock.) Rosa? It is six. I will be a little later. Do not wait with the dinner.  
+   > **Mika Falk:** There is nobody in the room.  
+   > **Mika Falk:** There is a telephone on the desk. It does not ring.  
+
+   **"Close the drawer"** ()
+
+
+
+
 
 
 Done:
@@ -2371,7 +2458,7 @@ Failed:
 
 ## Endings
 
-Halfway, in "True North", the Atlas is published or kept; that decides one mission of act 4 and how people talk to Mika. The end is decided in "Zero Point":
+Halfway, in "True North", the Atlas is published or kept; that decides one mission of act 4 and how people talk to Mika. The end is decided in "Zero Point". How it is told also depends on friction, a number nobody shows: refusals, hesitations at the eraser and everything delivered on paper, less a third of the streets erased (`Story.friction`):
 
 - **Switched off.** The lights blink yellow, the arrow is gone, and so is the survey view. Epilogue: "Ten to Six".
 - **Left running.** The scanner keeps everything it can do, and Mika keeps the scanner. Epilogue: "First Day".

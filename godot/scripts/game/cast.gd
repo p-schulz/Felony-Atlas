@@ -102,6 +102,7 @@ func found(s: Dictionary) -> String:
 ## On comic pages (ComicPages), or as a film if Settings "scenes" wants that: every line is a shot: the one who speaks, over the shoulder of the one who listens. With police about,
 ## with others in the city or without room for a camera it is said in the dialog box instead.
 func talk(lines: Array, s: Dictionary, then: Callable) -> void:
+	lines = Game.story.live(lines)
 	_face()
 	var shots: Array[Dictionary] = []
 	var job: Dictionary = Game.jobs.job
@@ -205,13 +206,14 @@ func boards(s: Dictionary, dt: float) -> bool:
 	return true
 ## What is told on the way: spread over the first four fifths of it, or by the clock if someone takes the long way round.
 func chat(s: Dictionary, dt: float) -> void:
-	var lines: Array = s.get("talk", [])
+	var lines: Array = Game.story.live(s.get("talk", []))
 	if _told >= lines.size() or Game.main.hud.dialog.current() != "": return
 	var gone := 1.0 - Vector2(s.to_x - Game.player.x, s.to_y - Game.player.y).length() / _way
 	s.quiet = s.get("quiet", 0.0) + dt
 	if gone < 0.8 * _told / lines.size() and s.quiet < 9.0: return
 	s.quiet = 0.0
 	Game.story._say([lines[_told]], s); _told += 1
+func through(s: Dictionary) -> bool: return _told >= Game.story.live(s.get("talk", [])).size() and Game.main.hud.dialog.current() == ""
 ## Out they get, at the end of a ride.
 func arrives(s: Dictionary) -> void:
 	var p := Game.player

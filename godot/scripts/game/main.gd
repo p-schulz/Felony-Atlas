@@ -248,7 +248,7 @@ func play_world(id: String) -> void:
 	await play(file, { "seed": q[0].seed, "head": q[0], "state": q[1], "film": first != "none" })
 	if not Game.running: return
 	Game.save.write()
-	if first in ["both", "comic"]: await tell_prologue()
+	if first in ["both", "comic"] and Game.mode not in ["learn", "free"]: await tell_prologue()
 	if not Game.running: return
 	if first in ["both", "film"]: film.play(Intro.shots(), Intro.SONG if Settings.get_value("music") else ""); await film.over
 	if not Game.running: return
@@ -287,7 +287,7 @@ func _menu_shown() -> void:
 func to_title() -> void:
 	end_session()
 	Game.save.write()
-	Game.running = false
+	Game.running = false; Game.mode = ""
 	Game.boarding.clear(); Game.shutter.clear()
 	film.stop(); pages.stop(false)
 	Game.save = SaveGame.new()
@@ -380,6 +380,8 @@ func start(options := {}) -> void:
 	Game.money = 0; Game.now = 0.0; Game.paused = false
 	Game.left_hand = world.package.manifest.get("left_hand", false)
 	Game.fx.clear()
+	Game.mode = options.get("head", {}).get("mode", "")
+	var classic: bool = s.get_value("classic") or Game.mode in ["story", "learn"]
 	Game.sandbox.clear(); Game.sandbox.on = options.get("sandbox", false)
 	coasting.clear(); Game.fading.clear(); Game.helis.clear(); Game.boats.clear(); Game.crossings.clear(); Game.town.clear(); Game.lifts.clear()
 	if Game.classic: Game.witness.clear(); Game.marks.clear(); Game.cast.clear(); Game.scanner.clear(); Game.alarms.clear(); Game.blocks.clear(); Game.duty.clear(); Game.gifts.clear(); Game.feast.clear(); Game.habits.clear()
@@ -493,8 +495,8 @@ func start(options := {}) -> void:
 	if guest: Game.player.stand(guest.x, guest.y, guest.h, PI / 2)
 	spawn_car_near()
 	hud.dialog.clear()
-	if not options.get("film", false) and not Game.sandbox.on and not guest: Game.jobs.announce(s.get_value("classic") and not state.has("player"))
-	if (guest.classic > 0 if guest else s.get_value("classic")) and not state.has("player") and not Game.sandbox.on: Game.classic.set_enabled(true)
+	if not options.get("film", false) and not Game.sandbox.on and not guest: Game.jobs.announce(classic and not state.has("player"))
+	if (guest.classic > 0 if guest else classic) and not state.has("player") and not Game.sandbox.on: Game.classic.set_enabled(true)
 	Game.save.restore(state)
 	hud.toast.clear()
 	Game.feast.begin(feast)

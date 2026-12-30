@@ -226,6 +226,20 @@ void emit_sites(Gen &g, Places &pl, const HeightFn &surface) {
 		// The gate looks at the nearest street.
 		Pts line = c.outer;
 		line.push_back(line[0]);
+		// Sites are often drawn to the middle of the street. The fence steps back to the kerb.
+		{
+			{ Pts fine; for (size_t i = 0; i + 1 < line.size(); i++) { const int k = jmax(1, int(std::ceil(dist(line[i], line[i + 1]) / 2.5))); for (int j = 0; j < k; j++) { Pt q = line[i]; q.x += (line[i + 1].x - q.x) * j / k; q.y += (line[i + 1].y - q.y) * j / k; fine.push_back(q); } } fine.push_back(fine[0]); line = fine; }
+			double area = 0;
+			for (size_t i = 0; i + 1 < line.size(); i++) area += line[i].x * line[i + 1].y - line[i + 1].x * line[i].y;
+			const Pts was = line;
+			for (size_t i = 0; i + 1 < was.size(); i++) {
+				Places::Hit hit;
+				const Pt &a = was[i ? i - 1 : was.size() - 2], &b = was[i + 1];
+				const double L = jmax(1e-6, jhypot(b.x - a.x, b.y - a.y)), k = area > 0 ? 1 : -1, nx = -(b.y - a.y) / L * k, ny = (b.x - a.x) / L * k;
+				for (double d = 0; d <= 8; d += 0.5) if (const Pt q = pt(was[i].x + nx * d, was[i].y + ny * d); !pl.carriageway(q.x, q.y, hit)) { if (d > 0) { line[i].x = q.x + nx * 0.3; line[i].y = q.y + ny * 0.3; } break; }
+			}
+			line.back() = line[0];
+		}
 		const Cum cum = cumulative(line);
 		double gate = 0, best = INF;
 		for (double s = 0; s < cum.back(); s += 2) { const AlongPt q = along(line, cum, s, 0); V2 w; if (inside(q.x, q.y, 6) && g.road_near && g.road_near(q.x, q.y, w)) { const double d = jhypot(w.x - q.x, w.y - q.y); if (d < best) { best = d; gate = s; } } }
@@ -234,7 +248,19 @@ void emit_sites(Gen &g, Places &pl, const HeightFn &surface) {
 		Tags t;
 		t.set("fence_type", "site"); t.set("height", "2");
 		Pts pieces;
-		if (g.o.scenery) emit_fence(g, pl, surface, line, t, id, gates);
+		// Where a street runs through the site there is no fence on it.
+		if (g.o.scenery) {
+			Pts run;
+			auto flush = [&] { if (run.size() >= 2) emit_fence(g, pl, surface, run, t, id, gates); run.clear(); };
+			for (size_t i = 0; i + 1 < line.size(); i++) {
+				bool street = false;
+				for (int k = 0; k <= 5 && !street; k++) { Places::Hit hit; street = pl.carriageway(line[i].x + (line[i + 1].x - line[i].x) * k / 5, line[i].y + (line[i + 1].y - line[i].y) * k / 5, hit); }
+				if (street) { flush(); continue; }
+				if (run.empty()) run.push_back(line[i]);
+				run.push_back(line[i + 1]);
+			}
+			flush();
+		}
 		const AlongPt G = along(line, cum, gate, 0);
 		std::vector<const Pts *> shells;
 		for (const Footprint &fp : g.net.footprints) if (is_shell(*fp.tags) && in_area(c, fp.outer[0].x, fp.outer[0].y)) shells.push_back(&fp.outer);

@@ -109,7 +109,7 @@ void emit_wells(Gen &g, Places &pl, const HeightFn &surface) {
 			K.rod("steel", P(-0.2, s * (W + T / 2), t + 0.12), P(LONG + T, s * (W + T / 2), t + 0.12), 0.05, 6);
 			K.rod("steel", P(-0.25, s * (W - 0.08), h + 0.95), P(LONG, s * (W - 0.08), h - DEEP + 0.95), 0.05, 6);
 			const Pt p = P(-0.05, s * (W + T / 2), 0), q = P(LONG + T, s * (W + T / 2), 0);
-			g.out.lines.push_back({ { float(p.x), float(p.y), float(q.x), float(q.y) }, T, -1 });
+			g.out.lines.push_back({ { float(p.x), float(p.y), float(q.x), float(q.y) }, T, PARAPET + 0.1 });
 		}
 		const double e = h + PARAPET;
 		K.m("bridge").face({ P(LONG, -W, h - 0.9), P(LONG, W, h - 0.9), P(LONG, W, e), P(LONG, -W, e) }, pt(-dir.x, -dir.y, 0), f);
@@ -118,7 +118,7 @@ void emit_wells(Gen &g, Places &pl, const HeightFn &surface) {
 		K.m("rubber").face({ P(LONG + 0.02, -W, h - DEEP), P(LONG + 0.02, W, h - DEEP), P(LONG + 0.02, W, h - 0.9), P(LONG + 0.02, -W, h - 0.9) }, pt(-dir.x, -dir.y, 0), f);
 		K.box("lamp", P(LONG - 0.08, 0, 0).x, P(LONG - 0.08, 0, 0).y, dir, 0.1, 1.6, h - 1.05, h - 0.95);
 		const Pt p = P(LONG + T / 2, -W, 0), q = P(LONG + T / 2, W, 0);
-		g.out.lines.push_back({ { float(p.x), float(p.y), float(q.x), float(q.y) }, T, -1 });
+		g.out.lines.push_back({ { float(p.x), float(p.y), float(q.x), float(q.y) }, T, PARAPET + 0.1 });
 		g.out.wells.push_back({ at.x, at.y, h, std::atan2(dir.y, dir.x), LONG, WIDE, DEEP, std::string(tag(&n.tags, "name")) });
 	}
 }

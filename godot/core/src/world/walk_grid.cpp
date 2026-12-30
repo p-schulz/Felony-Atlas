@@ -321,9 +321,48 @@ double WalkGrid::ground(double x, double y) const {
 	if (k < 0) return NAN;
 	return std::isnan(low[k]) ? top[k] : low[k];
 }
+double WalkGrid::foot(double x, double y) const {
+	double g = ground(x, y);
+	for (int r = 1; r <= 2 && std::isnan(g); r++) for (int j = -r; j <= r; j++) for (int i = -r; i <= r; i++) if (const double q = ground(x + i * cell, y + j * cell); !std::isnan(q) && !(q >= g)) g = q;
+	return g;
+}
+// ---------- handrails ----------
+// The grid knows steel stairs only as cells of a metre. Their rails follow the line they were
+// planned along (gen/stairs.cpp: 1.3 m wide): nobody gets over the edge where it goes down behind it.
+namespace { constexpr double EDGE = 0.65, DROP = 0.9; }
+void WalkGrid::add_stairs(const std::vector<double> &p) {
+	for (size_t i = 0; i + 5 < p.size(); i += 3) {
+		const int id = int(treads.size());
+		treads.push_back({ p[i], p[i + 1], p[i + 2], p[i + 3], p[i + 4], p[i + 5] });
+		const double r = EDGE + 1;
+		for (int a = int(std::floor((std::min(p[i], p[i + 3]) - r) / OB)); a <= int(std::floor((std::max(p[i], p[i + 3]) + r) / OB)); a++)
+			for (int b = int(std::floor((std::min(p[i + 1], p[i + 4]) - r) / OB)); b <= int(std::floor((std::max(p[i + 1], p[i + 4]) + r) / OB)); b++) tread_at[int64_t(a) * 65536 + b].push_back(id);
+	}
+}
+bool WalkGrid::railing(double x, double y, double h, double rad) const {
+	const auto it = tread_at.find(int64_t(std::floor(x / OB)) * 65536 + int64_t(std::floor(y / OB)));
+	if (it == tread_at.end()) return false;
+	double best = INFINITY, z = 0, nx = 0, ny = 0;
+	for (const int i : it->second) {
+		const Tread &q = treads[size_t(i)];
+		const double t = seg_t(q.ax, q.ay, q.bx, q.by, x, y), w = q.ah + (q.bh - q.ah) * t, dx = x - q.ax - (q.bx - q.ax) * t, dy = y - q.ay - (q.by - q.ay) * t, d = jhypot(dx, dy);
+		if (d < best && h > w - 0.8 && h < w + 1.1) { best = d; z = w; nx = dx; ny = dy; }
+	}
+	if (best <= EDGE - 0.6 * rad || best > EDGE + 0.4) return false;
+	// Where it goes on level behind the edge (the roof, the street) there is no rail.
+	for (const double r : { 0.8, 1.5 }) {
+		const double px = x + nx / best * r, py = y + ny / best * r;
+		const int k = idx(px, py);
+		if (k < 0) continue;
+		if (block[k] > z - DROP && block[k] < z + 0.7) return false;
+		if (foot_only[k]) { if (std::fabs(top[k] - z) < 0.5 && r > 1) return false; continue; }
+		for (const double g : { double(top[k]), double(low[k]) }) if (g > z - DROP && g < z + 0.7) return false;
+	}
+	return true;
+}
 // Does a shape stop something at height h touching it at (x, y)?
 bool WalkGrid::stops(const Shape &s, double x, double y, double h, double clear) const {
-	const double g = ground(x, y);
+	const double g = foot(x, y);
 	if (std::isnan(g)) return true;
 	return std::isnan(s.h) ? h < g + POST_TOP : g + s.h > h + clear;
 }
@@ -358,7 +397,7 @@ bool WalkGrid::blocked(double x, double y, double h, double head, double step, d
 			return object_at(x, y, h, rad);
 		}
 	}
-	return cell_blocked(x, y, h, head, step, over) || object_at(x, y, h, rad);
+	return cell_blocked(x, y, h, head, step, over) || object_at(x, y, h, rad) || (!treads.empty() && railing(x, y, h, rad));
 }
 bool WalkGrid::cell_blocked(double x, double y, double h, double head, double step, bool over) const {
 	if (std::fabs(x) > half - 0.5 || std::fabs(y) > half - 0.5) return true;
@@ -370,11 +409,10 @@ bool WalkGrid::cell_blocked(double x, double y, double h, double head, double st
 	return k >= 0 && ((block[k] > h + step && !(over && wet[k] == 1)) || (ov_top[k] > h + step && ov_low[k] < h + head));
 }
 bool WalkGrid::blocked_car(double x, double y, double h, double H, double rad) {
-	if (rooms.pits && !std::isnan(rooms.pit(x, y))) return true;
 	return cell_blocked_car(x, y, h, H) || object_at(x, y, h, rad, CAR_CLEAR);
 }
 bool WalkGrid::cell_blocked_car(double x, double y, double h, double H, bool over) const {
-	if (rooms.pits && h > Below::EDGE && !std::isnan(rooms.pit(x, y))) return true;
+	if (rooms.pits && h > Below::EDGE) if (const double b = rooms.brink(x, y); h < b + 1.2) return true;      // its parapet is a metre high
 	if (cell_blocked(x, y, h, H + 0.2, 0.8, over)) return true;
 	const int k = idx(x, y);
 	// Stairs and catwalks block between the wheels' top and the roof (high catwalks span over).

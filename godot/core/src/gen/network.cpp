@@ -28,8 +28,8 @@ bool touches(const Pt &a, const Pt &b, const Pt &c, const Pt &d) {
 	return t >= -1e-9 && t <= 1 + 1e-9 && u >= -1e-9 && u <= 1 + 1e-9;
 }
 
-struct Link { int j; double L; bool r, stairs = false; };
-const double STAIRS = 0.5;                     // how steep stairs may be on their way up to a bridge
+struct Link { int j; double L; bool r; double grade; };       // grade: of a ramp there
+const double STAIRS = 0.5, FOOTPATH = 0.12;    // how steep stairs and footpaths may be on their way up to a bridge
 
 // How far tunnels lie below the street level: at least a storey and a slab under the ground and
 // the streets above them, one more where they pass below another tunnel. Outside their portals the
@@ -128,23 +128,38 @@ void compute_heights(const std::vector<Piece *> &pieces, Pool &pool, const Heigh
 	std::vector<int> number(pool.size(), -1), pts;
 	std::vector<std::vector<Link>> links;
 	std::vector<uint8_t> on, off, under;        // points used by a bridge, by a street, by a tunnel
+	std::vector<double> road;                   // how far on foot to the next carriageway, as far as that matters
 	for (Piece *pc : pieces) {
 		pc->n.clear();
 		for (int p : pc->at) {
 			int &i = number[p];
-			if (i < 0) { i = int(pts.size()); pts.push_back(p); links.emplace_back(); on.push_back(0); off.push_back(0); under.push_back(0); }
+			if (i < 0) { i = int(pts.size()); pts.push_back(p); links.emplace_back(); on.push_back(0); off.push_back(0); under.push_back(0); road.push_back(1e9); }
 			pc->n.push_back(i);
 		}
 		for (size_t i = 0; i < pc->n.size(); i++) {
 			(pc->tunnel ? under : pc->bridge ? on : off)[pc->n[i]] = 1;
+			if (!pc->rail && !pc->bridge && !pc->way->tags["highway"].in({ "footway", "path", "pedestrian", "bridleway", "track", "steps", "cycleway" })) road[pc->n[i]] = 0;
 			if (!i) continue;
 			const int a = pc->n[i - 1], b = pc->n[i];
 			const double L = dist(pool[pc->at[i - 1]], pool[pc->at[i]]);
-			const bool stairs = o.earthworks && !pc->bridge && pc->way->tags["highway"] == "steps";
-			links[a].push_back({ b, L, pc->rail, stairs }); links[b].push_back({ a, L, pc->rail, stairs });
+			// Beside a street a way has to stay level with it. All others come down soon: a park full of causeways is hard to walk in.
+			const Tags &t = pc->way->tags;
+			const bool own = o.earthworks && !pc->bridge && !pc->rail && !pc->prof.sidewalk;
+			const double grade = pc->rail ? o.rail_ramp_grade : own && t["highway"] == "steps" ? STAIRS : own && t["highway"].in({ "footway", "path", "pedestrian", "bridleway", "track" }) ? FOOTPATH : o.ramp_grade;
+			links[a].push_back({ b, L, pc->rail, grade }); links[b].push_back({ a, L, pc->rail, grade });
 		}
 	}
 	const int n = int(pts.size());
+	// The two carriageways of a street are only tied together by what crosses it on foot: there the
+	// ramps stay as steep as the street's, or one side would come down before the other.
+	constexpr double CROSSING = 12;
+	std::vector<int> near_road;
+	for (int i = 0; i < n; i++) if (road[i] == 0) near_road.push_back(i);
+	for (size_t k = 0; k < near_road.size(); k++) for (const Link &l : links[near_road[k]]) {
+		const double d = road[near_road[k]] + l.L;
+		if (d < CROSSING && d < road[l.j]) { road[l.j] = d; near_road.push_back(l.j); }
+	}
+	for (int i = 0; i < n; i++) for (Link &l : links[i]) if (l.grade == FOOTPATH && road[i] < CROSSING && road[l.j] < CROSSING) l.grade = o.ramp_grade;
 	std::vector<int> first(size_t(n) + 1, 0);
 	std::vector<Link> adj;
 	for (int i = 0; i < n; i++) { adj.insert(adj.end(), links[i].begin(), links[i].end()); first[i + 1] = int(adj.size()); }
@@ -271,7 +286,7 @@ void compute_heights(const std::vector<Piece *> &pieces, Pool &pool, const Heigh
 			if (v < lift[i]) continue;
 			for (int k = first[i]; k < first[i + 1]; k++) {
 				const Link &l = adj[k];
-				const double c = v - (l.r ? o.rail_ramp_grade : l.stairs ? STAIRS : o.ramp_grade) * l.L;
+				const double c = v - l.grade * l.L;
 				if (c > 0.02 && c > lift[l.j]) { lift[l.j] = c; heap.push({ c, l.j }); }
 			}
 		}

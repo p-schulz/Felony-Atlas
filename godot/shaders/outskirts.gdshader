@@ -53,7 +53,7 @@ void fragment() {
 		n = normalize(n + vec3(texture(wx_noise, u + vec2(0.02, 0.0)).r - r, 0.0, texture(wx_noise, u + vec2(0.0, 0.02)).r - r) * 0.5 * (1.0 - smoothstep(0.3, 2.0, px)));
 		albedo = vec3(0.022, 0.052, 0.062); rough = 0.12;
 		pw = vec2(1.0, 0.0);
-	} else pw = wx_surface(albedo, rough, metal, n, v_pos, n.y, 0.8, puddle, 0.0, 1.0, 0.0);
+	} else pw = wx_surface(albedo, rough, metal, n, v_pos, n.y, 0.8, puddle, 0.0, 1.0, 0.0, 1.0);
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 	ALBEDO = to_output(albedo);
 	ROUGHNESS = rough; SPECULAR = 0.3;

@@ -267,6 +267,11 @@
         "8e6a7c"
       ],
       "looks": {"face": "edda", "cut": "curls", "hair": "e4e1da", "skin": "e3b79c", "eyes": "blue", "top": "knit", "legs": "suit", "trousers": "5a4a52", "has": ["glasses"], "frame": "b08a3a", "fat": 60}
+    },
+    "tape": {
+      "card": "Forty seconds long. Twenty-six years late.",
+      "name": "Tape",
+      "color": "8a7434"
     }
   },
   "acts": [
@@ -4015,6 +4020,14 @@
             ],
             [
               "self",
+              "Who decides the number?"
+            ],
+            [
+              "mira",
+              "Nobody. It learns. Somebody complains, bad mark. Nobody complains, full marks. It was never told what a person is. Only what a quiet one looks like."
+            ],
+            [
+              "self",
               "Rosa: 61. Kessler: 88. Dex: 79, he will be insulted. Mika Falk ... zero."
             ],
             [
@@ -4175,6 +4188,10 @@
             ],
             [
               "edda",
+              "I never complained, you know. I was brought up like that. They told me that was the reason."
+            ],
+            [
+              "edda",
               "Eleven years. They need somebody whom people open the door to, you know. Nobody opens to a machine."
             ],
             [
@@ -4332,6 +4349,10 @@
             [
               "thal",
               "Mika Falk. I am a great admirer. Your number is zero. No complaint, no question, not one wrong address. We calibrated everybody else against you."
+            ],
+            [
+              "thal",
+              "Eleven years, and you never once asked. Do you know what a system learns from that? That there was no question."
             ],
             [
               "self",
@@ -4565,6 +4586,22 @@
       "outro": [
         [
           "viktor",
+          "You think zero means nothing. A zero is a place where things go."
+        ],
+        [
+          "viktor",
+          "Every time a street was gone and you drove round it and said nothing, the map wrote: no error here. The error was still there. It only needed another address."
+        ],
+        [
+          "self",
+          "Whose?"
+        ],
+        [
+          "viktor",
+          "You have the list. I believe it has two hundred and twelve entries."
+        ],
+        [
+          "viktor",
           "One more thing. Every map has a point from which it is measured. The zero point. Somebody moved ours. Forty centimetres, in 1998."
         ],
         [
@@ -4600,6 +4637,10 @@
         [
           "mira",
           "There is an entry for a man who does not exist. No birth, no death. Somebody deleted him very lovingly."
+        ],
+        [
+          "mira",
+          "The scanner will not tell you that it does not know. I hid the plus-minus. In the first version. Marketing found that it unsettled people. I am putting it back."
         ],
         [
           "mira",
@@ -4648,6 +4689,10 @@
             [
               "emil",
               "Lindt. Emil Lindt. I had a wife. She will have remarried."
+            ],
+            [
+              "emil",
+              "I rang once. At six, as agreed. Somebody picked up and said nothing. That is also an answer."
             ]
           ]
         },
@@ -5100,7 +5145,13 @@
         {
           "type": "lose_heat",
           "label": "Disappear",
-          "min": 2.6
+          "min": 2.6,
+          "say": [
+            [
+              "mira",
+              "It is searching for you. Not you, your zero. It has nothing to lean on, so it leans on everybody."
+            ]
+          ]
         }
       ],
       "outro": [
@@ -6383,6 +6434,18 @@
           "I have missed it. That is ridiculous. It is a bolt."
         ],
         [
+          "self",
+          "There is a small tape in the glass case. It has a label: 'Private call. 18:00. Forty seconds. Not delivered.'"
+        ],
+        [
+          "emil",
+          "What have you got there?"
+        ],
+        [
+          "self",
+          "A late parcel."
+        ],
+        [
           "krall",
           "This is Krall. You are in possession of an item. I shall collect it in person."
         ]
@@ -6829,8 +6892,21 @@
             [
               "viktor",
               "... Yes. That is him."
+            ],
+            [
+              "viktor",
+              "He rang once. I picked up. I meant to say something. Then it had been so long that it would have been strange."
+            ],
+            [
+              "mira",
+              "How long?"
+            ],
+            [
+              "viktor",
+              "Forty seconds."
             ]
-          ]
+          ],
+          "whole": true
         },
         {
           "type": "meet",
@@ -7310,7 +7386,55 @@
             [
               "self",
               "Start with Edda Novak."
+            ],
+            [
+              "yasmin",
+              "One of them I cannot find. Walter Blank. No birth, no school, no dentist. Only parcels. Every second Tuesday, for nine years."
+            ],
+            [
+              "dispatch",
+              "..."
+            ],
+            [
+              "dispatch",
+              "A street with a customer is not vacant. So I gave it a customer. He held for nine years. He ordered a great many socks."
+            ],
+            [
+              "yasmin",
+              "If Thal hears that one of them is invented, all of them are."
             ]
+          ]
+        },
+        {
+          "type": "choice",
+          "text": "Is Walter Blank read out as well?",
+          "options": [
+            {
+              "text": "Read all 212",
+              "sets": [
+                "read_212"
+              ],
+              "say": [
+                [
+                  "yasmin",
+                  "All of them, then. If anybody asks, he was out."
+                ]
+              ],
+              "steps": []
+            },
+            {
+              "text": "Read 211",
+              "sets": [
+                "read_211"
+              ],
+              "say": [
+                [
+                  "dispatch",
+                  "That is correct. He would have understood. He was very reasonable."
+                ]
+              ],
+              "steps": []
+            }
           ]
         },
         {
@@ -7336,6 +7460,11 @@
         [
           "dispatch",
           "The whole street is standing at the window, Falk. They are answering. When their name comes they say 'here'."
+        ],
+        [
+          "dispatch",
+          "At Walter Blank there was a pause. Then half a street said 'here'.",
+          "read_212"
         ]
       ],
       "gripe": [
@@ -7500,6 +7629,16 @@
             ],
             [
               "thal",
+              "One of your two hundred and twelve was made up.",
+              "read_212"
+            ],
+            [
+              "self",
+              "So is your number for him. Thirty-four per cent.",
+              "read_212"
+            ],
+            [
+              "thal",
               "You are holding the whole city in your hand. You could do it better than I did. Everybody thinks that. That is why it works."
             ],
             [
@@ -7521,7 +7660,23 @@
                 ],
                 [
                   "mira",
-                  "The lights blink yellow. Two drivers are looking at each other. One is waving the other through. It works."
+                  "The lights blink yellow. Two drivers are looking at each other. One is waving the other through. It works.",
+                  "n>5"
+                ],
+                [
+                  "mira",
+                  "The lights blink yellow. Nobody is waving. One of them is leaning on the horn.",
+                  "n<6"
+                ],
+                [
+                  "mira",
+                  "They are waiting for somebody to tell them.",
+                  "n<6"
+                ],
+                [
+                  "self",
+                  "So am I.",
+                  "n<6"
                 ]
               ],
               "steps": [
@@ -7594,6 +7749,35 @@
               },
               "bonus": 25000
             }
+          ],
+          "say": [
+            [
+              "self",
+              "It never used to have a second sentence.",
+              "n>10"
+            ],
+            [
+              "mira",
+              "I did not write that one.",
+              "n>10"
+            ]
+          ],
+          "sub": [
+            [
+              "scanner",
+              "Variance 0. Nominal. Switching off is logged as an outage. Keeping it on is logged as usual.",
+              "n<6"
+            ],
+            [
+              "scanner",
+              "Variance +{n}. Drift. Your zero held because others carried the error. This cannot be handed back.",
+              "n>5,n<11"
+            ],
+            [
+              "scanner",
+              "Variance +{n}. 212 receipts not on file. Reference point displaced 0.40 m. There is no neutral answer.",
+              "n>10"
+            ]
           ]
         }
       ],
@@ -7678,6 +7862,54 @@
             ],
             [
               "dispatch",
+              "Somebody has painted a zebra crossing. By hand. It is crooked.",
+              "n>10"
+            ],
+            [
+              "self",
+              "People use it.",
+              "n>10"
+            ],
+            [
+              "self",
+              "I have one more thing. It is late."
+            ],
+            [
+              "dispatch",
+              "How late?"
+            ],
+            [
+              "self",
+              "1998."
+            ],
+            [
+              "tape",
+              "(Hiss. A clock.) Rosa? It is six. I will be a little later. Do not wait with the dinner."
+            ],
+            [
+              "dispatch",
+              "..."
+            ],
+            [
+              "dispatch",
+              "It rang.",
+              "!rosa_knows"
+            ],
+            [
+              "dispatch",
+              "I called him a liar for that. On Thursday.",
+              "rosa_knows"
+            ],
+            [
+              "self",
+              "Yes."
+            ],
+            [
+              "dispatch",
+              "Then I was there."
+            ],
+            [
+              "dispatch",
               "That lamp post. Is that the one?"
             ],
             [
@@ -7688,7 +7920,8 @@
               "dispatch",
               "It looks well."
             ]
-          ]
+          ],
+          "whole": true
         },
         {
           "type": "meet",
@@ -7791,7 +8024,28 @@
             ],
             [
               "self",
-              "It beeps."
+              "It beeps.",
+              "n<6"
+            ],
+            [
+              "edda",
+              "Is it broken?",
+              "n>5"
+            ],
+            [
+              "self",
+              "The scanner says: 'Mika Falk. Felony 71 %.'",
+              "n>5"
+            ],
+            [
+              "self",
+              "No. It has started to ask.",
+              "n>5"
+            ],
+            [
+              "self",
+              "It beeps. This time at me.",
+              "n>5"
             ]
           ]
         },
@@ -7808,6 +8062,34 @@
               "krall",
               "Well done. One of two hundred and thirteen."
             ]
+          ]
+        },
+        {
+          "type": "choice",
+          "text": "There is a tape in the drawer",
+          "options": [
+            {
+              "text": "Press play",
+              "steps": [],
+              "outro": [
+                [
+                  "tape",
+                  "(Hiss. A clock.) Rosa? It is six. I will be a little later. Do not wait with the dinner."
+                ],
+                [
+                  "self",
+                  "There is nobody in the room."
+                ],
+                [
+                  "self",
+                  "There is a telephone on the desk. It does not ring."
+                ]
+              ]
+            },
+            {
+              "text": "Close the drawer",
+              "steps": []
+            }
           ]
         }
       ],

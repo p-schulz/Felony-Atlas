@@ -314,9 +314,17 @@ void fragment() {
 		t = mix(t, s, k2);
 	}
 	float h = height_of(t, prop), bump = v_kind.y * relief;
+	// What one walks and drives on; paved: stones, slabs and concrete, all that is not asphalt or green.
+	bool floor_ = v_pos.w > 0.8 && !covered && (kind == GROUND || kind == PLAIN || kind == LOOSE || kind >= SLABS), paved = floor_ && kind < SLABS && v_more.x < 1.5;
 	if (bump > 0.0 && v_mode.x > 0.5 && v_mode.x < 2.5 && lx_semantic < 0.5) {
-		// Relief from the height, while its pixels are larger than those of the screen.
-		float e = v_mode.x < 1.5 ? 1.0 / 1024.0 : 1.0 / 512.0, near = 1.0 - smoothstep(1.5, 5.0, max(length(dx), length(dy)) / e);
+		// Relief from the height. Close by from one pixel of the picture to the next; on the ground also from
+		// further up, over as much of it as a pixel of the screen covers, until the stones themselves are too small.
+		float e = v_mode.x < 1.5 ? 1.0 / 1024.0 : 1.0 / 512.0, texels = max(length(dx), length(dy)) / e, near = 1.0 - smoothstep(1.5, 5.0, texels);
+		if (floor_ && kind != WATER) {
+			near = 1.0 - smoothstep(14.0, 40.0, texels);
+			e *= clamp(texels * 0.7, 1.0, 16.0);
+			bump *= paved ? mix(1.9, 3.2, smoothstep(1.0, 8.0, texels)) : mix(1.3, 2.2, smoothstep(1.0, 8.0, texels));
+		}
 		if (near > 0.0) {
 			bool second = k2 > 0.5;
 			vec2 q = second ? uv2 : uv, qx = second ? dx2 : dx, qy = second ? dy2 : dy;
@@ -329,7 +337,7 @@ void fragment() {
 				vec3 grad = (r1 * dot(g, qx) + r2 * dot(g, qy)) / (det * e);
 				// r1, r2 turn screen steps into world ones: height per step over metres per step.
 				grad *= bump * near;
-				n = normalize(n - grad / max(1.0, length(grad) / 1.2));
+				n = normalize(n - grad / max(1.0, length(grad) / (floor_ ? 0.8 : 1.2)));
 			}
 		}
 	}
@@ -350,7 +358,7 @@ void fragment() {
 	} else {
 		if (kind == SLABS || kind == SCREED) t.rgb = vec3(0.25) + (dot(t.rgb, vec3(0.333)) - 0.07) * 0.5;       // only the grain of the asphalt
 		vec3 albedo = v_albedo.rgb * t.rgb;
-		float rough = v_albedo.a, metal = v_misc.x, glass = 0.0, bias = v_wet.z;
+		float rough = v_albedo.a, metal = v_misc.x, glass = 0.0, bias = v_wet.z, dull = 0.0;
 		if (v_kind.w > 0.0) {
 			// Nothing is the same colour everywhere: wide patches, turned against each other so that
 			// none comes twice, a drift between warm and cool, stains, grit up close.
@@ -363,7 +371,7 @@ void fragment() {
 				if (v_pos.w > 0.7) {
 					vec4 m3 = texture(wx_macro, vec2(0.6 * e.x + 0.8 * e.y, 0.6 * e.y - 0.8 * e.x) / 7.3);
 					float stain = smoothstep(0.45, 1.0, 0.45 * m3.g + 0.3 * m3.r + 0.25 * m2.g) * smoothstep(0.2, 0.9, m1.g);
-					albedo *= 1.0 - min(k * 1.5, 0.45) * stain; albedo *= 1.0 + 0.22 * (m3.b - 0.5) * (1.0 - smoothstep(0.02, 0.1, length(fwidth(e)))); rough = clamp(rough - 0.12 * stain, 0.05, 1.0);
+					albedo *= 1.0 - min(k * 1.5, 0.45) * stain; albedo *= 1.0 + 0.22 * (m3.b - 0.5) * (1.0 - smoothstep(0.02, 0.1, length(fwidth(e)))); rough = clamp(rough - (paved ? 0.0 : 0.12) * stain, 0.05, 1.0);
 				} else if (kind == FACADE) {
 					// Rain runs down from the eaves and sills, the street splashes up.
 					vec2 w = vec2(dot(e, vec2(-n.z, n.x)), pos.y); vec4 m3 = texture(wx_macro, vec2(w.x / 9.0, w.y / 60.0)), m4 = texture(wx_macro, w / 5.0);
@@ -424,6 +432,18 @@ void fragment() {
 			albedo = mix(albedo, vec3(0.15, 0.108, 0.07) * (0.6 + 0.8 * h) * (0.8 + 0.4 * c), 0.85 * soil);
 		}
 		if (!prop && v_mode.x > 0.5) { bias += (0.55 - h) * 0.05; if (kind != WATER) rough = clamp(rough + (0.5 - h) * 0.15, 0.05, 1.0); }
+		if (floor_ && v_mode.x > 0.5) {
+			// Nothing is laid quite level, and nothing stays so: long swells, seen where the light is low.
+			vec2 e = pos.xz; float a = texture(wx_noise, e / 13.0).r;
+			vec2 g = vec2(texture(wx_noise, (e + vec2(0.4, 0.0)) / 13.0).r, texture(wx_noise, (e + vec2(0.0, 0.4)) / 13.0).r) - a;
+			n = normalize(n - vec3(g.x, 0.0, g.y) * (paved ? 0.55 : 0.35) * relief);
+		}
+		if (paved) {
+			// Dry stone does not shine. The joints lie in their own shade and keep the dirt.
+			rough = clamp(max(rough, 0.90) + 0.10 * (1.0 - smoothstep(0.2, 0.7, h)), 0.0, 1.0);
+			albedo *= mix(0.62, 1.05, smoothstep(0.12, 0.74, h));
+			dull = 1.0;
+		}
 		if (v_more.x > 4.5) stairs(albedo, rough, uv * v_kind.z, t.rgb);
 		else if ((kind >= SLABS) && v_pos.w > 0.8) {
 			vec3 clean = albedo; float r0 = rough;
@@ -441,11 +461,12 @@ void fragment() {
 		if (wx_grit > 0.5 && v_pos.w > 0.8 && !covered && kind != SLABS && kind != SMOOTH && (v_more.x == 3.0 || kind == GROUND && v_more.x < 1.5)) wx_street(albedo, rough, pos.xz, v_more.x == 3.0);
 		vec3 slates = albedo;
 		bool pitched = (kind == TILES || kind == PANEL && (v_kind.y == 4.0 || v_kind.y == 7.0)) && !covered;
-		vec2 pw = covered ? vec2(0.0) : wx_surface(albedo, rough, metal, n, pos, v_pos.w, v_wet.x, v_wet.y, bias, pitched ? 0.0 : v_wet.w * (1.0 - glass), v_glow.a);
+		vec2 pw = covered ? vec2(0.0) : wx_surface(albedo, rough, metal, n, pos, v_pos.w, v_wet.x, v_wet.y, bias, pitched ? 0.0 : v_wet.w * (1.0 - glass), v_glow.a, 1.0 - dull);
 		if (pitched && wx_snow > 0.02) pw *= 1.0 - billow(albedo, rough, metal, n, pos, v_pos.w, v_edge, normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz), kind == TILES ? h : clamp(dot(slates, vec3(0.3, 0.6, 0.1)) * 7.0, 0.0, 1.0));
 		NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 		ALBEDO = to_output(albedo);
 		ROUGHNESS = rough;
+		if (dull > 0.0) SPECULAR = mix(0.12, 0.5, clamp(pw.x + pw.y, 0.0, 1.0));
 		METALLIC = metal;
 		vec3 view = normalize((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz);
 		// In a tunnel: lamps every 10 m along the walls, and what they throw on the road.

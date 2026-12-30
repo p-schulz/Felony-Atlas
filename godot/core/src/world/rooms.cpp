@@ -53,6 +53,11 @@ double Rooms::height(double x, double y, double ref, double climb) const {
 	for (const auto &[id, p] : plans) if (const int i = p.under(x, y, ref, climb); i >= 0 && !p.slabs[size_t(i)].pit) if (const double f = p.slabs[size_t(i)].floor(x, y); !(f <= best)) best = f;
 	return best;
 }
+double Rooms::brink(double x, double y) const {
+	std::vector<int> o;
+	for (const auto &[id, p] : plans) { p.owners(x, y, o); for (int i : o) if (const RoomSlab &s = p.slabs[size_t(i)]; s.pit) { double z = -INFINITY; for (const RoomSlab::P3 &q : s.line) z = std::fmax(z, q.z); return z; } }
+	return NAN;
+}
 double Rooms::pit(double x, double y) const {
 	thread_local std::vector<int> o;
 	for (const auto &[id, p] : plans) { p.owners(x, y, o); for (int i : o) if (p.slabs[size_t(i)].pit) return p.slabs[size_t(i)].floor(x, y); }

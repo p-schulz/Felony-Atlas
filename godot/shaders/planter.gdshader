@@ -42,7 +42,7 @@ void fragment() {
 		} else albedo = vec3(0.27, 0.27, 0.26) * (0.72 + 0.5 * b);
 		// Dirt splashes up from the pavement.
 		if (abs(v_on.y) < 0.7) albedo *= mix(0.6, 1.0, smoothstep(0.0, 0.16, v_own.y + 0.08 * a));
-		vec2 pw = wx_surface(albedo, rough, metal, n, v_pos, n.y, 0.8, 0.0, 0.0, 0.9, -1.0);
+		vec2 pw = wx_surface(albedo, rough, metal, n, v_pos, n.y, 0.8, 0.0, 0.0, 0.9, -1.0, 0.0);
 		NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 		ALBEDO = to_output(albedo);
 		ROUGHNESS = rough;

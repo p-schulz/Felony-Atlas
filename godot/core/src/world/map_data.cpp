@@ -25,9 +25,15 @@ void MapData::finish(const Json &o, const Json &traffic) {
 	if (!surveyed) { grid.finish_meshes(); box_props(); }
 	const auto &P = o["points"].numbers();
 	for (size_t i = 0; i + 2 < P.size(); i += 3) grid.add_post(P[i], P[i + 1], P[i + 2]);
-	for (const Json &l : o["lines"].items) grid.add_barrier(l["pts"].numbers(), l["w"].number(), l["h"].number(NAN));
+	// Maps made before 1.3 do not say that the parapets of underground stairs (0.2 m thick) are only a metre high.
+	for (const Json &l : o["lines"].items) grid.add_barrier(l["pts"].numbers(), l["w"].number(), l["h"].number(l["w"].number() == 0.2 && l["pts"].numbers().size() == 4 ? 1.1 : NAN));
 	for (const Json &k : o["knock"].items) grid.knocks.push_back({ k["x"].number(), k["y"].number(), k["h"].number(), k["H"].number(), k["f"].integer(-1), k["lamp"].integer(-1), k["kind"].str });
 	grid.finish_objects();
+	for (const char *list : { "stairs", "roof_links" }) for (const Json &s : o[list].items) {
+		std::vector<double> p;
+		for (const Json &q : s["path"].items) for (const char *c : { "x", "y", "h" }) p.push_back(q[c].number());
+		grid.add_stairs(p);
+	}
 	static const int BIKE = prop_kind("bicycle"), SHELTER = prop_kind("shelter");
 	for (const Knock &k : loose) grid.add_knock(k, k.prop == BIKE || k.prop == SHELTER ? 0 : 0.7);
 	if (!has_traffic) load_graph(traffic);

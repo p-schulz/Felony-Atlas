@@ -87,6 +87,7 @@ var story: Story
 var save: SaveGame
 var session: Session                # with others; null when alone
 var money := 0
+var mode := ""                     # of the world: learn, story, free (a city without the story); "": from before there were modes, with everything in it
 var left_hand := false
 var running := false
 var paused := false                # the traffic stands still

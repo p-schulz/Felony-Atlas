@@ -78,7 +78,12 @@ public:
 	double bore(double x, double y, double h) const {
 		const int k = has_bore ? idx(x, y) : -1;
 		if (k < 0) return NAN;
-		for (const Sparse *q : { &bore_top, &bore_low }) if (const double b = (*q)[size_t(k)]; b < 1e6 && h > b - 1.2 && h < b + BORE) return b;
+		// Close under a street its tunnel reaches up to the feet of who walks there: they are above it.
+		for (const Sparse *q : { &bore_top, &bore_low }) if (const double b = (*q)[size_t(k)]; b < 1e6 && h > b - 1.2 && h < b + BORE) {
+			bool above = false;
+			for (const float s : { low[size_t(k)], top[size_t(k)] }) above = above || (s > b + 2.5 && h > s - 0.6);
+			if (!above) return b;
+		}
 		return NAN;
 	}
 	std::vector<uint8_t> paved, foot_only;
@@ -97,6 +102,7 @@ public:
 	void finish_objects();
 	void add_late_post(double x, double y, double r) { late.push_back(shp.size()); add_shape(x, y, x, y, r, NAN); }      // after finish_objects()
 	void drop_late_posts() { for (size_t i : late) shp[i].gone = true; late.clear(); }
+	void add_stairs(const std::vector<double> &pts);    // x, y, h of the middle of a steel flight, for its handrails
 	void add_knock(const Knock &k, double reach);       // finds its shape within `reach`, or makes a soft one
 
 	int idx(double x, double y) const {
@@ -140,6 +146,11 @@ private:
 	std::vector<Shape> shp;
 	std::vector<size_t> late;
 	std::unordered_map<int64_t, std::vector<int>> obs;
+	struct Tread { double ax, ay, ah, bx, by, bh; };
+	std::vector<Tread> treads;
+	std::unordered_map<int64_t, std::vector<int>> tread_at;
+	bool railing(double x, double y, double h, double rad) const;
+	double foot(double x, double y) const;             // ground(), and beside a hole in it that of its edge
 	uint32_t stamp = 0;
 	std::vector<int> found;
 

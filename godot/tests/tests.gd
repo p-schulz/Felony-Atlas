@@ -28,7 +28,7 @@ func _ready() -> void:
 	main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	main.set_process(false)
-	for t: String in ["live"] if only == "live" else ["packages", "textures", "daylight", "weather", "drive", "small", "bench", "start", "enter", "jobs", "combat", "medics", "bumps", "corners", "reel", "sandbox", "town", "sites", "police", "search", "duty", "beat", "stream", "finds", "tank", "heli", "water", "poles", "props", "bikes", "places", "trade", "rules", "rails", "news", "app", "money", "extras", "streets", "power", "load", "below", "indoors", "tunnels", "santa", "festive", "feasts", "gifts", "race", "feats", "plants", "fire", "fronts", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "pages", "scanner", "again", "editor", "traffic", "input", "look", "choices", "signs", "works", "size", "ui", "film", "worlds", "sound", "maker", "boarding", "damage", "churches", "tracks", "outskirts", "clothes", "impact", "habits", "alarms", "horns", "drinks", "interface", "themes", "net", "company", "eras"]:
+	for t: String in ["live"] if only == "live" else ["packages", "textures", "daylight", "weather", "drive", "small", "bench", "start", "enter", "jobs", "combat", "medics", "bumps", "corners", "reel", "sandbox", "town", "sites", "police", "search", "duty", "beat", "stream", "finds", "tank", "heli", "water", "poles", "props", "bikes", "places", "trade", "rules", "rails", "news", "app", "money", "extras", "streets", "power", "load", "below", "indoors", "tunnels", "santa", "festive", "feasts", "gifts", "race", "feats", "plants", "fire", "fronts", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "pages", "scanner", "doubts", "again", "editor", "traffic", "input", "look", "choices", "signs", "works", "size", "ui", "film", "worlds", "sound", "maker", "boarding", "damage", "churches", "tracks", "outskirts", "clothes", "impact", "habits", "alarms", "horns", "drinks", "interface", "themes", "net", "company", "eras", "modes", "edges"]:
 		if only and t not in only.split(",") and t != "start": continue
 		var t0 := Time.get_ticks_msec()
 		var f := failed
@@ -2415,7 +2415,7 @@ func t_german() -> void:
 	for a: String in d.acts: want[a] = 1
 	var scan := func(v: Variant, me: Callable) -> void:
 		if v is Array:
-			if v.size() == 2 and v[0] is String and v[1] is String and d.characters.has(v[0]): want[v[1]] = 1
+			if v.size() in [2, 3] and v[0] is String and v[1] is String and d.characters.has(v[0]) and not d.characters.has(v[1]): want[v[1]] = 1
 			else: for q: Variant in v: me.call(q, me)
 		elif v is Dictionary:
 			for k: String in v:
@@ -2443,6 +2443,7 @@ func t_german() -> void:
 	for q: Array in Handset.LATER: want[q[0]] = 1
 	for q: String in Handset.TITLES.values() + Handset.ABLE.values() + ["Select", "SPRING", "SUMMER", "AUTUMN", "WINTER"]: want[q] = 1
 	for q: Dictionary in d.missions: want[q.brief] = 1
+	for q: String in Story.ODDITIES + ["Plus-minus one. I have never been so proud."]: want[q] = 1
 	for q: Dictionary in d.characters.values(): if q.has("card"): want[q.card] = 1
 	for q: String in Keys.MOUSE.values(): want[q] = 1
 	for q: Array in News.STORIES.values() + News.QUIET: want[q[-2]] = 1; want[q[-1]] = 1
@@ -2644,7 +2645,7 @@ func t_pages() -> void:
 		if not d.missions.has(m.id): ok(m.has("lesson") or m.has("map"), "every mission of the story is drawn", m.id); continue
 		var meets: Array = m.steps.filter(func(s: Dictionary) -> bool: return s.type == "meet")
 		for how: Dictionary in [{ "part": "in", "l": m.intro, "act": int(m.act) }, { "part": "out", "l": m.get("outro", []), "end": true }] + meets.map(func(s: Dictionary) -> Dictionary: return { "part": "at", "l": s.scene, "n": meets.find(s), "cast": [s.with] + s.get("also", []) }):
-			how.mission = m; how.raw = how.l.map(func(l: Array) -> String: return l[1])
+			how.l = Game.story.live(how.l); how.mission = m; how.raw = how.l.map(func(l: Array) -> String: return l[1])
 			var lines := Game.story._lines(how.l, { "x": 0.0, "y": 0.0 })
 			var told := ""
 			for p in g._write(lines, how):
@@ -2779,6 +2780,7 @@ func t_story() -> void:
 					if q.aboard: p.car.x = q.to_x; p.car.y = q.to_y
 					elif Game.cast.here(q.with): var o: PedBody = Game.cast.units[q.with].officer; p.car.x = o.x + 2.0; p.car.y = o.y; p.car.h = o.h; q.wait = 9.0
 					p.x = p.car.x; p.y = p.car.y; p.h = p.car.h; p.vx = 0.0; p.vy = 0.0
+					if q.get("whole", false): Game.cast._told = 99; main.hud.dialog.clear()
 				if q.type == "hack" and Game.marks.wares:
 					if p.mode == PlayerBody.CAR: p.exit(false)
 					var w := Game.marks.wares[0]
@@ -2831,6 +2833,33 @@ func t_story() -> void:
 	ok(s.asking.size() > 0, "the phone asks")
 	main.use()
 	ok(j.job.get("kind", "") == "story", "and the story begins")
+## What depends on the run: the counters, the lines, the eraser that asks, the scanner that is less sure.
+func t_doubts() -> void:
+	await fresh()
+	var s := Game.story
+	var c := Game.scanner
+	s.done.clear(); s.noes.clear(); s.tidied = 0
+	ok(s.friction() == 0 and s.holds("n<6") and not s.holds("n>5"), "a zero")
+	for id: String in ["receipt", "fixed_points", "posters", "the_line"]: s.done[id] = true
+	ok(s.friction() == 5, "who only does what is needed", s.friction())
+	for id: String in ["clean", "night_mail", "furniture", "brandt_out", "read_212"]: s.done[id] = true
+	ok(s.friction() == 13 and s.holds("n>10,read_212,!read_211") and not s.holds("!read_212"), "who does all of it on paper", s.friction())
+	ok(s.live([["self", "a"], ["self", "b", "n<6"], ["self", "c", "n>10"]]).map(func(l: Array) -> String: return l[1]) == ["a", "c"], "lines of this run")
+	ok(c.margin() == 0 and c.own().ends_with("± 1"), "the plus-minus is hidden", [c.margin(), c.own()])
+	s.done.below_zero = true; ok(c.margin() == 35, "and then it is not", c.margin())
+	c.cells = 4.0; s.done[Scanner.FROM.eraser] = true
+	c.erase_street(); ok(c.holes.is_empty(), "the eraser asks"); run(0.5); c.erase_street()
+	ok(c.holes.size() == 1 and s.tidied == 1 and s.noes.is_empty(), "twice is a yes")
+	c.erase_street(); run(Scanner.ASKS + 0.5); ok(s.noes.size() == 1 and c.holes.size() == 1 and s.friction() == 14, "nothing is a no", s.noes)
+	c.erase_street(); run(Scanner.ASKS + 0.5); ok(s.noes.size() == 1, "counted once a mission")
+	var kept: Dictionary = Game.save.world_state().story if Game.save.has_method("world_state") else { "noes": s.noes.keys(), "tidied": s.tidied }
+	ok(kept.noes.size() == 1 and kept.tidied == 1, "kept with the world")
+	s.done.erase("receipt"); s.done.deleted = true
+	var heard := []
+	var hear := func(l: Array, _r: bool) -> void: heard.append(l[0].text)
+	Bus.said.connect(hear); s._odd = 0.0; main.hud.dialog.clear(); Game.classic.heat = 0.0; s.asking = {}; s._oddity(0.1); Bus.said.disconnect(hear)
+	ok(heard.size() == 1, "the city corrects what was right", heard)
+	s.done.clear(); s.noes.clear(); s.tidied = 0; c.clear()
 ## The survey view: who may use it when, and what it switches.
 func t_scanner() -> void:
 	await fresh()
@@ -3633,7 +3662,7 @@ func t_ui() -> void:
 	ok(Settings.get_value("weather") != "clear" and Game.world.weather.preset == Settings.get_value("weather"), "the weather changes from the menu")
 	Settings.put("weather", "clear")
 	m.leave.emit()
-	ok(not Game.running and m.visible and m._rows[0].label == "NEW WORLD", "to the title")
+	ok(not Game.running and m.visible and m._rows[0].label == "NEW GAME", "to the title")
 ## The film before a new world: from the first shot to the player's own camera, and gone at a key.
 func t_film() -> void:
 	await fresh({ "film": true })
@@ -3803,6 +3832,52 @@ func t_first() -> void:
 	ok(m._rows[-1].label in ["READY", tr("READY")], "then it is done"); m._go_back(); m._go_back()
 	Settings.values.setup = false; m._go_back()
 	ok(Settings.get_value("setup") and m._page == "main", "leaving them is an answer too")
+## Tutorial, story and sandbox: who has a story, and who may cheat.
+func t_modes() -> void:
+	var f := Game.feats
+	var was := [f.done.duplicate(), f.told, f.active.duplicate()]
+	var head := func(mode: String) -> Dictionary: return { "head": { "id": "modes-1", "name": "M", "map": "test-town", "place": "T", "half": 300.0, "seed": 5, "secs": 0.0, "day": 1, "money": 0, "missions": 0, "played": 0.0, "format": 1, "version": "0", "mode": mode } }
+	var cheat: String = Feats.CHEATS.keys().filter(func(c: String) -> bool: return not Feats.CHEATS[c].has("once") and not Feats.CHEATS[c].has("armed"))[0]
+	for id: String in Feats.LIST: f.done[id] = 1
+	f.told = false; f.active[cheat] = true
+	var kinds := func() -> Array: return [Story.data.missions.filter(func(m: Dictionary) -> bool: return m.has("lesson") and Story._in_mode(m)).size(), Story.data.missions.filter(func(m: Dictionary) -> bool: return not m.has("lesson") and Story._in_mode(m)).size()]
+	await fresh(head.call("story"))
+	ok(Game.mode == "story" and kinds.call()[1] > 50 and not f.on(cheat) and not f.usable(cheat) and Game.classic.on, "a story without cheats", [Game.mode, kinds.call(), f.on(cheat), Game.classic.on])
+	f.finished()
+	ok(f.told and f.on(cheat), "until its end was seen once")
+	f.told = false
+	await fresh(head.call("free"))
+	ok(kinds.call() == [0, 0] and f.on(cheat), "a sandbox with cheats and without a story", [kinds.call(), f.on(cheat)])
+	await fresh(head.call("learn"))
+	ok(kinds.call()[0] >= 10 and kinds.call()[1] == 0, "a tutorial with nothing but lessons", kinds.call())
+	await fresh()
+	ok(Game.mode == "" and kinds.call()[1] > 50 and f.on(cheat), "a world from before has everything, as before", [Game.mode, kinds.call(), f.on(cheat)])
+	f.done = was[0]; f.told = was[1]; f.active = was[2]
+	main.menu._go("modes"); ok(main.menu._rows[0].k == "cards" and main.menu._rows[0].cards.size() == 3, "three cards"); main.menu._root()
+## What stops one, and where it ends: handrails, the parapet of an underground entrance.
+func t_edges() -> void:
+	await main.world.load_map(MapPackage.find("stuttgart-small")); main.start({ "seed": 5 }); main.menu.visible = false
+	var m := Game.map
+	var open := 0
+	var sides := 0
+	for s: Dictionary in Game.world.objects.stairs:
+		for i in s.path.size() - 1:
+			var a := Vector3(s.path[i].x, s.path[i].y, s.path[i].h)
+			var b := Vector3(s.path[i + 1].x, s.path[i + 1].y, s.path[i + 1].h)
+			var c := (a + b) / 2.0
+			if a.distance_to(b) < 2.5 or absf(a.z - b.z) < 0.5 or c.z < s.path[0].h + 1.2: continue
+			for k: float in [-0.75, 0.75]:
+				var q := Vector2(c.x, c.y) + Vector2(b.x - a.x, b.y - a.y).normalized().orthogonal() * k
+				sides += 1; open += int(not m.blocked(q.x, q.y, c.z, 1.5, 0.8, 0.25))
+	ok(sides > 300 and open < sides / 50, "nobody falls off the stairs to a roof", [open, sides])
+	var low := 0
+	var high := 0
+	var wells: Array = Game.world.city.get("wells", [])
+	for w: Dictionary in wells:
+		var q := Vector2(w.x, w.y) + Vector2.from_angle(w.yaw) * 3.0
+		low += int(m.car_blocked(q.x, q.y, w.yaw, 4.0, 1.8, w.h, 1.5)); high += int(m.car_blocked(q.x, q.y, w.yaw, 4.0, 1.8, w.h + 9.0, 1.5))
+	ok(wells.size() > 5 and low == wells.size() and high <= wells.size() / 4, "an underground entrance stops a car, not a helicopter", [low, high, wells.size()])
+	await fresh()
 ## Contracts: someone in the street, goods, a counter behind a door.
 func t_marks() -> void:
 	var j := Game.jobs

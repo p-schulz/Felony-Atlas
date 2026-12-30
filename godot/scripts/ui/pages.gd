@@ -349,22 +349,23 @@ func _write(lines: Array, how: Dictionary) -> Array[Dictionary]:
 		var plain: bool = who == "phone" or _thought(how, i)
 		var place: String = d.home.get(who, "street")
 		if part == "in" and m.has("in"): place = m["in"]
-		elif part == "at": place = panels[0].place
+		elif part == "at" and (who == "self" or who in cast): place = panels[0].place      # others are on the line, where they always are
 		elif part == "say": place = _pick(m.get("at", []), 99, d.home.get(cast[0] if cast else who, place))
 		elif part == "out" and m.has("out"): place = m.out
 		var p := {}
-		if who in ["phone", "scanner"]: p = _panel("t-phone" if who == "phone" else "t-radio", {})
+		if who in ["phone", "scanner", "tape"]: p = _panel({ "phone": "t-phone", "scanner": "t-radio", "tape": "t-tape" }[who], {})
 		elif part == "in" and m.has("thing") and i == lines.size() - 1 and i > 0: p = _panel("t-" + m.thing, {})
 		elif part == "in" and who != "self" and who == last and not turn % 2:
 			p = _panel("booth", {}); p.figs = [{ "pic": "f-self-ear", "x": 0.34, "y": 0.44, "k": 0.56 }]; turn += 1
 		elif plain:
-			p = _panel(place, {})
-			if i % 2 and part != "say": _crowd(p, ["self"])
+			p = _panel(d.get("still", {}).get(how.raw[i] if i < how.get("raw", []).size() else "", place), {})
+			if p.pic != "p-" + place: pass
+			elif i % 2 and part != "say": _crowd(p, ["self"])
 			else: p.figs = [{ "pic": "f-self-side", "x": 0.36, "y": 0.44, "k": 0.56 }]
 		else:
 			p = _panel(place, {})
 			var mood: String = m.get("mood", {}).get(who, "hard" if "!" in text else MOODS.get(who, "calm"))
-			var here: Array = ([] if part in ["in", "out"] else (["self"] + cast).filter(func(q: String) -> bool: return q != who))
+			var here: Array = ([] if part in ["in", "out"] or part == "at" and who != "self" and who not in cast else (["self"] + cast).filter(func(q: String) -> bool: return q != who))
 			if who == "tipster": mood = "rim"         # nobody knows that face yet
 			var it := { "pic": "f-%s-%s" % [who, mood], "rim": "f-%s-rim" % who, "smoke": who in SMOKERS }
 			var to: String = "" if here.is_empty() else here[0] if who != "self" else (last if last in here else here[0])
