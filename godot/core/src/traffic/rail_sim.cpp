@@ -258,7 +258,7 @@ void RailSim::drive(Train &T, double dt) {
 	T.route.clear();
 	const Line line = ahead(T, std::max(30.0, T.v * T.v / (2 * K.b) + 20), true, nullptr);
 	T.v = std::max(0.0, std::min(K.vmax * 1.5, T.v + (T.lever > 0 ? K.a * 1.6 * T.lever : T.lever < 0 ? K.b * 2.2 * T.lever : -0.25) * dt));
-	const double left = line.has_end ? line.end - 1.6 : INF;
+	const double left = line.has_end ? line.end - (barriers ? 1.6 : 1.0) : INF;
 	T.at_end = left < 1.5;
 	T.v = std::min(T.v, std::sqrt(2 * K.b * 2.5 * std::max(0.0, left)));
 	std::vector<Obstacle> others;
@@ -330,7 +330,7 @@ void RailSim::step(double dt, const std::vector<Obstacle> &road) {
 		const double hit_train = first_hit(line, others, K.W / 2 + 0.3, -1), hit_road = first_hit(line, road, K.W / 2 + 0.25, 0.9);
 		const StopAt *stop = nullptr;
 		for (const StopAt &q : stops) if (!stop || q.at < stop->at) stop = &q;
-		const double end_at = line.has_end && (line.held || !border_ahead(T)) ? line.end - (line.held ? 0.5 : 1.6) : INF        /* a buffer stop stands there */;
+		const double end_at = line.has_end && (line.held || !border_ahead(T)) ? line.end - (line.held || !barriers ? 0.5 : 1.6) : INF;       // a buffer stop stands there
 		double dist = INF; T.why = "free";
 		auto lim = [&](double d, const char *w) { if (d < dist) { dist = d; T.why = w; } };
 		lim(hit_train - 6, "train ahead"); if (!barriers || T.cls == "tram") lim(hit_road - 3, "road traffic on the track");      // a train takes far too long to stop, so it does not try
@@ -343,7 +343,7 @@ void RailSim::step(double dt, const std::vector<Obstacle> &road) {
 			if (T.dwell > K.dwell) { T.served.insert(stop->key); T.dwell = 0; metrics.stops++; }
 		}
 		// Buffer stop inside the extent: wait, then fade out.
-		if (T.v < 0.05 && line.has_end && line.end < 3 && !border_ahead(T)) { T.dwell += dt; if (T.dwell > K.dwell) T.dying = true; }
+		if (T.v < 0.05 && line.has_end && line.end < (barriers ? 3 : 2) && !border_ahead(T)) { T.dwell += dt; if (T.dwell > K.dwell) T.dying = true; }
 		// Nose to nose with another train (head-on on single track): give up after 25 s.
 		T.stuck = T.v < 0.05 && hit_train < 12 ? T.stuck + dt : 0;
 		if (T.stuck > 25) T.dying = true;
