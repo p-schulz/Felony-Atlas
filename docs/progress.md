@@ -1426,3 +1426,5 @@ Tracks used to end where OpenStreetMap says `tunnel=yes`, in Stuttgart in the mi
 - Open: the underground stations (`metro.gd`) are on a level of their own and not joined to these tunnels.
 
 Existing worlds keep their old tracks; a new world has the tunnels.
+
+- `VERSION` is 1.4.0: merging releases Android, Linux and Windows. The macOS libraries have to be built again, the scripts ask the map for `rail_tunnels()`.
