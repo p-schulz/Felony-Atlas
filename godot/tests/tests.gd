@@ -2637,6 +2637,7 @@ func t_again() -> void:
 func t_pages() -> void:
 	await fresh()
 	var g: ComicPages = main.pages
+	main.veil.off = true
 	var d := ComicPages.table()
 	var seen := {}
 	for m: Dictionary in Story.data.missions:
@@ -2671,6 +2672,16 @@ func t_pages() -> void:
 	main.show_pages(Game.story._lines(m.intro, { "x": 0.0, "y": 0.0 }), { "part": "in", "mission": m }, func() -> void: ends[0] += 1)
 	main._escape()
 	ok(not g.visible and ends[0] == 2, "Escape skips all of it")
+	main.veil.off = false
+	main.show_pages(Game.story._lines(m.intro, { "x": 0.0, "y": 0.0 }), { "part": "in", "mission": m }, func() -> void: ends[0] += 1)
+	ok(g._stage == ComicPages.SINK and main.veil.visible, "first the city goes dark")
+	main.veil.k = 1.0
+	for i in 200: if not g._here() or g._stage == ComicPages.SINK: await get_tree().process_frame
+	ok(g._stage == ComicPages.RISE and g._shown == 1, "then the first picture comes out of it")
+	main.veil.k = 0.2; main._escape(); ok(g.visible and ends[0] == 2, "it does not end at once")
+	main.veil.k = 1.0; await get_tree().process_frame
+	ok(not g.visible and ends[0] == 3 and main.veil.k > 0.9 and main.away(), "but in the dark, where the city still waits")
+	main.veil.clear(); main.veil.off = true
 	main.menu.visible = true
 	main.tell_prologue()
 	ok(g.visible and not main.menu.visible and g._pages.size() > 5, "the prologue")
@@ -2691,6 +2702,7 @@ func t_pages() -> void:
 	ok(not g.visible and main.menu.visible and main.menu._page == "dev", "Escape leads back to the tools", main.menu._page)
 	main.menu.visible = false
 	main.show_pages([], { "part": "prologue" }, Callable())
+	for i in 200: if g._stage != ComicPages.READ: await get_tree().process_frame
 	var f6 := InputEventKey.new(); f6.keycode = KEY_F6; f6.pressed = true
 	g._input(f6)
 	await get_tree().process_frame

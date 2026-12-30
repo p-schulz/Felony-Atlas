@@ -1357,3 +1357,9 @@ Version 1.1.0.
 - Developer mode, Options > Graphics > Tools > **Comic picture**: brightness, contrast, saturation, warmth, dark corners, grain, speed of the rain, poses a second, frame limit, with a page of the prologue behind it. **F6** while a sequence runs opens the same beside its page; F6 or Escape closes it and the sequence goes on. `Settings.COMIC` has the defaults, `comic_grade.gdshader` the picture; it is only drawn if something differs. Words are left alone.
 - Test: `only=pages,german`.
 - `VERSION` is 1.2.1: merging releases Android, Linux and Windows. macOS is built locally.
+
+## Out of the dark
+
+- A comic sequence begins and ends in black (`Veil`, `veil.gdshader`): the city sinks for 1.3 s, 0.4 s of nothing, then the first picture comes up for 2.4 s, its lights first and red as embers. The end is the same backwards: 2 s down, 1.6 s for the city.
+- The city stands still until it can be seen again. Words begin when the picture can be made out. Skipping fades as well; skipping twice does not. One sequence after another stays in the dark between them. The settings page has no fade.
+- Test: `only=pages`.

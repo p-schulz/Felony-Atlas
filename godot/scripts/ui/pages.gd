@@ -169,11 +169,16 @@ static func fits(mission: Dictionary) -> bool:
 		and not mission.has("own") and not mission.has("gen") and table().missions.has(mission.get("id", ""))
 func unit() -> float: return clampf(minf(size.x, size.y * 1.6) / 1600.0, 0.4, 2.4) if not _shape else clampf(size.x / 900.0, 0.4, 2.4)
 
-func open(lines: Array, how: Dictionary, then := Callable()) -> void:
+## Out of the dark, into the dark: the city sinks into black, the page comes out of it, and at the end the other way round.
+enum { READ, SINK, RISE, END }
+var _stage := READ
+func open(lines: Array, how: Dictionary, then := Callable(), dark := true) -> void:
 	_pages = _write(lines, how)
 	if _pages.is_empty(): if then.is_valid(): then.call(); return
 	_then = then; mouse_filter = MOUSE_FILTER_STOP
 	visible = true; set_process(true); set_process_input(true)
+	_stage = READ; modulate.a = 1.0
+	if dark: _stage = SINK; modulate.a = 0.0; Game.main.veil.sink(1.3)
 	_loading.clear()
 	for p in _pages: for q: Dictionary in p.panels:
 		var need: Array = [q.pic] + (["n-bar"] if NEON.has(q.place) else [])
@@ -204,7 +209,7 @@ func sample(n: int) -> void:
 	if n < 0:
 		if _sample: _sample = false; stop(false)
 		return
-	if not visible: open([], { "part": "prologue" })
+	if not visible: open([], { "part": "prologue" }, Callable(), false)
 	_sample = true; set_process_input(false); mouse_filter = MOUSE_FILTER_IGNORE
 	_turn(posmod(n, _pages.size()))
 	_shown = _frames.size()
@@ -215,8 +220,11 @@ func _here() -> bool:
 	for f: String in _loading: if _loading[f] == null and ResourceLoader.load_threaded_get_status(f) == ResourceLoader.THREAD_LOAD_IN_PROGRESS: return false
 	return true
 ## Away with it, whatever is left to read. then: go on with the game; false: there is none any more.
-func stop(go_on := true) -> void:
+## dark: whoever calls sees to the veil.
+func stop(go_on := true, dark := false) -> void:
 	if not visible: return
+	_stage = READ; modulate.a = 1.0
+	if not dark: Game.main.veil.clear()
 	visible = false; set_process(false); set_process_input(false); _pace(false)
 	for f in _frames: f.queue_free()
 	_frames.clear(); _pages.clear()
@@ -225,6 +233,23 @@ func stop(go_on := true) -> void:
 	var f := _then
 	_then = Callable()
 	if go_on: Game.main.pages_closed(); if f.is_valid(): f.call()
+## The same, slowly. Asked for again meanwhile: at once.
+func leave() -> void:
+	if not visible: return
+	if _stage == READ or _stage == RISE:
+		_stage = END; Game.main.veil.sink(2.0, true)
+		if not Game.main.veil.still(): return
+	stop(true, true)
+	if not visible: Game.main.veil.rise(1.6, 0.4)          # else the next sequence has begun, still in the dark
+## Where in the dark it is; false: nothing to read yet, or no more.
+func _dawn() -> bool:
+	var veil: Veil = Game.main.veil
+	if _stage == SINK and veil.still() and _here():
+		_stage = RISE; modulate.a = 1.0; veil.rise(2.4, 0.4, true)
+		if _shown == 0: _show(); _frames[0].age = 1.0          # the first picture is there already
+	if _stage == END and veil.still(): leave(); return false
+	if _stage == RISE and veil.still(): _stage = READ
+	return _stage == READ or _stage == RISE and veil.k < 0.5
 ## Like film: the whole game runs at 24 frames a second (comic_fps) while pages are read, but not the menu on top of them, and never faster than the setting.
 func _pace(film: bool) -> void:
 	var own: int = Settings.get_value("fps")
@@ -236,11 +261,11 @@ static func held(t: float, slower := 1.0) -> float:
 	var n: float = Settings.get_value("comic_steps") / slower
 	return floorf(t * n) / n
 func next() -> void:
-	if not _here(): return
+	if not _here() or _stage in [SINK, END]: return
 	if _shown < _frames.size(): _show(); return
 	if _t < 0.25: return
 	if _at + 1 < _pages.size(): _turn(_at + 1)
-	else: stop()
+	else: leave()
 func _turn(i: int) -> void:
 	_at = i; _t = 0.0; _shown = 0; _wait = 0.0
 	_cut()
@@ -256,7 +281,9 @@ func _process(dt: float) -> void:
 	var menu: StartMenu = Game.main.menu
 	_pace(not menu.visible or menu._page == "inks")
 	_tint()
-	if not _here(): return
+	if not _dawn() and _stage != END or not visible or not _here():
+		for f in _frames: f.move(_t)
+		_over.queue_redraw(); return
 	dt = minf(dt, 0.1); _t += dt
 	if not menu.visible: _wait -= dt          # nothing new appears while somebody turns the knobs
 	if _shown < _frames.size() and _wait <= 0.0: _show()
@@ -268,7 +295,8 @@ func _process(dt: float) -> void:
 func _input(e: InputEvent) -> void:
 	var menu: StartMenu = Game.main.menu
 	if e is InputEventKey and e.keycode == KEY_F6 and Settings.get_value("dev"):
-		if e.pressed and not e.echo:
+		if e.pressed and not e.echo and not _stage in [SINK, END]:
+			_stage = READ; Game.main.veil.clear()
 			if menu.visible: menu.leave_page()
 			else: menu.over_page()
 		get_viewport().set_input_as_handled(); return
@@ -277,12 +305,12 @@ func _input(e: InputEvent) -> void:
 	if e is InputEventJoypadButton and e.button_index == JOY_BUTTON_START: return
 	if e is InputEventKey or e is InputEventJoypadButton:
 		if e.pressed and not (e is InputEventKey and (e.echo or e.keycode in [KEY_SHIFT, KEY_CTRL, KEY_META, KEY_ALT])):
-			if e is InputEventJoypadButton and e.button_index == Keys.no(): stop()
+			if e is InputEventJoypadButton and e.button_index == Keys.no(): leave()
 			else: next()
 		get_viewport().set_input_as_handled()
 func _gui_input(e: InputEvent) -> void:
 	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
-		if _skip.has_point(e.position): stop()
+		if _skip.has_point(e.position): leave()
 		else: next()
 	accept_event()
 
