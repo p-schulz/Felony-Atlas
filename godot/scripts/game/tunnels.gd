@@ -1,6 +1,6 @@
 class_name Tunnels
 extends Node3D
-## The road tunnels: while the player is in one the city above is cut open in a round window
+## The tunnels of roads and tracks: while the player is in one the city above is cut open in a round window
 ## (shaders/cut.gdshaderinc). Rain, helicopters and the radio stay outside.
 
 var on := false
@@ -25,7 +25,7 @@ func _ready() -> void:
 func clear() -> void: on = false; _wide = 0.0; _warm = 0.0; lines = []; _show()
 func setup() -> void:
 	clear()
-	lines.assign(Game.map.tunnels())
+	lines.assign(Game.map.tunnels() + Game.map.rail_tunnels())
 	if not lines.is_empty(): _warm = 0.5; _show()
 func covered(x: float, y: float, h: float) -> bool: return Game.map.covered(x, y, h)
 ## Can someone at (x, y, h) and the player be on one level at all?

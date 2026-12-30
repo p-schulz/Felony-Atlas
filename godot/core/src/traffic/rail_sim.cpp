@@ -147,7 +147,7 @@ void RailSim::trail_push(Train &T, double x, double y, double h) {
 }
 bool RailSim::blocked(const Train &T, double r) const {
 	const LinePoint p = pos_on(T.link, T.dir, T.s);
-	for (auto &o : trains) for (const TrailPoint &q : o->trail) if (jhypot(q.x - p.x, q.y - p.y) < r) return true;
+	for (auto &o : trains) for (const TrailPoint &q : o->trail) if (jhypot(q.x - p.x, q.y - p.y) < r && std::fabs(q.h - p.h) < 3.5) return true;
 	return false;
 }
 
@@ -229,7 +229,7 @@ double RailSim::first_hit(const Line &L_, const std::vector<Obstacle> &obs, doub
 		for (int i = 0; i < 9; i++) { const double a = S[i][0] * l, b = S[i][1] * ww; pts[i * 2] = o.x + a * c - b * s; pts[i * 2 + 1] = o.y + a * s + b * c; }
 		for (size_t i = 0; i + 1 < line.size(); i++) {
 			const LinePoint &a = line[i], &b = line[i + 1];
-			if (std::fabs(o.x - a.x) > Rr + 3 || std::fabs(o.y - a.y) > Rr + 3) continue;
+			if (std::fabs(o.x - a.x) > Rr + 3 || std::fabs(o.y - a.y) > Rr + 3 || (o.has_h && std::fabs(o.h - a.h) > 3.5)) continue;
 			const double dx = b.x - a.x, dy = b.y - a.y;
 			double l2 = dx * dx + dy * dy;
 			if (l2 == 0) l2 = 1e-9;
@@ -258,11 +258,11 @@ void RailSim::drive(Train &T, double dt) {
 	T.route.clear();
 	const Line line = ahead(T, std::max(30.0, T.v * T.v / (2 * K.b) + 20), true, nullptr);
 	T.v = std::max(0.0, std::min(K.vmax * 1.5, T.v + (T.lever > 0 ? K.a * 1.6 * T.lever : T.lever < 0 ? K.b * 2.2 * T.lever : -0.25) * dt));
-	const double left = line.has_end ? line.end - 1 : INF;
+	const double left = line.has_end ? line.end - (barriers ? 1.6 : 1.0) : INF;
 	T.at_end = left < 1.5;
 	T.v = std::min(T.v, std::sqrt(2 * K.b * 2.5 * std::max(0.0, left)));
 	std::vector<Obstacle> others;
-	for (auto &o : trains) if (o.get() != &T) for (const RailCar &c : o->cars) if (c.out < 1.2) { Obstacle b; b.x = c.x; b.y = c.y; b.yaw = c.yaw; b.L = c.L; b.W = c.W; others.push_back(b); }
+	for (auto &o : trains) if (o.get() != &T) for (const RailCar &c : o->cars) if (c.out < 1.2) { Obstacle b; b.x = c.x; b.y = c.y; b.h = c.h; b.yaw = c.yaw; b.L = c.L; b.W = c.W; others.push_back(b); }
 	if (first_hit(line, others, K.W / 2, -1) < 0.6 + T.v * dt) { T.struck = std::max(T.struck, T.v); T.v = 0; }
 	// Sideways acceleration over the next metres.
 	const auto &p = line.pts;
@@ -326,11 +326,11 @@ void RailSim::step(double dt, const std::vector<Obstacle> &road) {
 		const Line line = ahead(T, look, true, &stops);
 		// Constraints: stops, trains ahead, anything on the track ahead, the end of the line.
 		others.clear();
-		for (auto &o : trains) if (o.get() != Tp) for (const RailCar &c : o->cars) if (c.out < 1.2) { Obstacle b; b.x = c.x; b.y = c.y; b.yaw = c.yaw; b.L = c.L; b.W = c.W; others.push_back(b); }
+		for (auto &o : trains) if (o.get() != Tp) for (const RailCar &c : o->cars) if (c.out < 1.2) { Obstacle b; b.x = c.x; b.y = c.y; b.h = c.h; b.yaw = c.yaw; b.L = c.L; b.W = c.W; others.push_back(b); }
 		const double hit_train = first_hit(line, others, K.W / 2 + 0.3, -1), hit_road = first_hit(line, road, K.W / 2 + 0.25, 0.9);
 		const StopAt *stop = nullptr;
 		for (const StopAt &q : stops) if (!stop || q.at < stop->at) stop = &q;
-		const double end_at = line.has_end && (line.held || !border_ahead(T)) ? line.end - 0.5 : INF;
+		const double end_at = line.has_end && (line.held || !border_ahead(T)) ? line.end - (line.held || !barriers ? 0.5 : 1.6) : INF;       // a buffer stop stands there
 		double dist = INF; T.why = "free";
 		auto lim = [&](double d, const char *w) { if (d < dist) { dist = d; T.why = w; } };
 		lim(hit_train - 6, "train ahead"); if (!barriers || T.cls == "tram") lim(hit_road - 3, "road traffic on the track");      // a train takes far too long to stop, so it does not try
@@ -343,7 +343,7 @@ void RailSim::step(double dt, const std::vector<Obstacle> &road) {
 			if (T.dwell > K.dwell) { T.served.insert(stop->key); T.dwell = 0; metrics.stops++; }
 		}
 		// Buffer stop inside the extent: wait, then fade out.
-		if (T.v < 0.05 && line.has_end && line.end < 2 && !border_ahead(T)) { T.dwell += dt; if (T.dwell > K.dwell) T.dying = true; }
+		if (T.v < 0.05 && line.has_end && line.end < (barriers ? 3 : 2) && !border_ahead(T)) { T.dwell += dt; if (T.dwell > K.dwell) T.dying = true; }
 		// Nose to nose with another train (head-on on single track): give up after 25 s.
 		T.stuck = T.v < 0.05 && hit_train < 12 ? T.stuck + dt : 0;
 		if (T.stuck > 25) T.dying = true;
@@ -459,10 +459,10 @@ void RailSim::update_gates() {
 	for (const RailCrossing &X : R.crossings) {
 		bool shut = false;
 		for (auto &T : trains) {
-			for (const RailCar &c : T->cars) if (c.out < 1.2 && jhypot(c.x - X.x, c.y - X.y) < c.L / 2 + 8) { shut = true; break; }
+			for (const RailCar &c : T->cars) if (c.out < 1.2 && std::fabs(c.h - X.h) < 3.5 && jhypot(c.x - X.x, c.y - X.y) < c.L / 2 + 8) { shut = true; break; }
 			if (shut) break;
 			const Line line = ahead(*T, std::max(60.0, T->v * 10), false, nullptr);
-			for (const LinePoint &q : line.pts) if (jhypot(q.x - X.x, q.y - X.y) < 4) { shut = true; break; }
+			for (const LinePoint &q : line.pts) if (jhypot(q.x - X.x, q.y - X.y) < 4 && std::fabs(q.h - X.h) < 3.5) { shut = true; break; }
 			if (shut) break;
 		}
 		if (shut && !closed.count(X.node)) metrics.crossing_closures++;

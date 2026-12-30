@@ -288,7 +288,7 @@ std::string traffic_json(const Gen &g, const Traffic &T) {
 	if (T.has_rail) {
 		const RailGraph &R = T.rail;
 		w.key("rail").open('{').key("links").open('[');
-		for (const RailLink &l : R.links) w.open('{').key("pts").nums(l.pts).key("cum").nums(l.cum).kn("len", l.len).kn("a", l.a).kn("b", l.b).kt("cls", l.cls).kb("embedded", l.embedded).key("offsets").nums(l.offsets).key("stops").nums(l.stops).kb("crossA", l.cross_a).kb("crossB", l.cross_b).kn("way", double(l.way)).kn("pref", l.pref).close('}');
+		for (const RailLink &l : R.links) { w.open('{').key("pts").nums(l.pts).key("cum").nums(l.cum).kn("len", l.len).kn("a", l.a).kn("b", l.b).kt("cls", l.cls).kb("embedded", l.embedded).key("offsets").nums(l.offsets).key("stops").nums(l.stops).kb("crossA", l.cross_a).kb("crossB", l.cross_b).kn("way", double(l.way)).kn("pref", l.pref); if (l.under) w.kn("under", 1); w.close('}'); }
 		w.close(']');
 		adj(R.adj);
 		w.key("ends").open('[');

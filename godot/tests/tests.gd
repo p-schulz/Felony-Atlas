@@ -350,7 +350,7 @@ func t_drive() -> void: await _replay("res://tests/player-test-town.json")
 func t_small() -> void:
 	var raw := FileAccess.get_file_as_bytes(ProjectSettings.globalize_path("res://").path_join("../web/osm-files/map.osm.gz")).decompress_dynamic(-1, FileAccess.COMPRESSION_GZIP)
 	var gen: RefCounted = ClassDB.instantiate("OsmGenerator")
-	var place := { "lat": 48.778625000000005, "lon": 9.17824, "half": 500, "country": "de", "name": "stuttgart-straight", "title": "Stuttgart", "smooth": 0.0, "merged_junctions": 0, "clean_streets": 0, "lifts": 0, "more_stairs": 0, "earthworks": 0, "ridged_roofs": 0, "road_tunnels": 0, "joined_buildings": 0, "curbstones": 0, "adverts": 0, "hydrants": 0, "street_objects": 0, "scenery": 0, "works": 0, "road_boards": 0, "guard_rails": 0, "turn_lanes": 0, "highways": 0, "churches": 0, "subways": 0 }
+	var place := { "lat": 48.778625000000005, "lon": 9.17824, "half": 500, "country": "de", "name": "stuttgart-straight", "title": "Stuttgart", "smooth": 0.0, "merged_junctions": 0, "clean_streets": 0, "lifts": 0, "more_stairs": 0, "earthworks": 0, "ridged_roofs": 0, "road_tunnels": 0, "rail_tunnels": 0, "joined_buildings": 0, "curbstones": 0, "adverts": 0, "hydrants": 0, "street_objects": 0, "scenery": 0, "works": 0, "road_boards": 0, "guard_rails": 0, "turn_lanes": 0, "highways": 0, "churches": 0, "subways": 0 }
 	gen.begin(place, raw, {})
 	while gen.step(): pass
 	var path := MapMaker.DIR + "stuttgart-straight.fmap"
@@ -1701,7 +1701,7 @@ func t_tunnels() -> void:
 	await main.world.load_map("res://maps/stuttgart-small.fmap"); main.start({ "seed": 5 }); main.menu.visible = false
 	var m := Game.map
 	var p := Game.player
-	var lanes := Game.tunnels.lines
+	var lanes: Array = m.tunnels()
 	ok(lanes.size() > 20, "road tunnels have lanes", lanes.size())
 	# All along them there is a floor, a roof, and room for a car.
 	var bad := []
@@ -1716,6 +1716,8 @@ func t_tunnels() -> void:
 			var c := a.lerp(b, 0.5)
 			if absf(c.x) > main.world.half - 4.0 or absf(c.y) > main.world.half - 4.0: continue
 			var h := m.height(c.x, c.y, -5.5)
+			# Some pass below the tracks.
+			if m.height(c.x, c.y, -12.8) < -10.0 and m.car_blocked(c.x, c.y, (b - a).angle(), 4.6, 1.9, h, 1.5): h = m.height(c.x, c.y, -12.8)
 			if is_nan(h) or h > -4.0 or m.car_blocked(c.x, c.y, (b - a).angle(), 4.6, 1.9, h, 1.5) or m.wet(c.x, c.y) == 1 and not m.covered(c.x, c.y, h): bad.append([c.round(), h, m.covered(c.x, c.y, h), m.car_blocked(c.x, c.y, (b - a).angle(), 4.6, 1.9, h, 1.5)])
 		if long > most: most = long; mid = Vector2(l[l.size() / 2].x, -l[l.size() / 2].y)
 	ok(bad.is_empty(), "one can drive through all of them", [bad.size(), bad.slice(0, 12)])
@@ -1727,6 +1729,19 @@ func t_tunnels() -> void:
 	ok(not Helis.open_sky(), "no helicopter sees them there")
 	var s: Dictionary = Game.save.capture()
 	ok(s.player.h < -4.0, "and it is saved so", s.player.h)
+	# Tracks go down as well, and trains with them.
+	var tubes: Array = m.rail_tunnels()
+	var off := []
+	for l: PackedVector2Array in tubes: for i in range(1, l.size() - 1, 5):
+		var h := m.height(l[i].x, -l[i].y, -6.5)
+		if maxf(absf(l[i].x), absf(l[i].y)) < main.world.half - 4.0 and (is_nan(h) or h > -4.0 or not m.covered(l[i].x, -l[i].y, h)): off.append([l[i], h])
+	ok(tubes.size() >= 4 and off.is_empty(), "tracks have tunnels with a floor", [tubes.size(), off.size(), off.slice(0, 5)])
+	var trips := {}
+	var both := func() -> bool:
+		for c: CarBody in Game.traffic.rail_near(0.0, 0.0, 2000.0): trips[c.id] = int(trips.get(c.id, 0)) | (1 if c.h < -4.0 else 2 if c.h > -0.5 else 0)
+		return trips.values().has(3)
+	ok(run(240.0, null, both), "a train goes from the street into the tunnel or back", trips)
+	p.stand(mid.x, mid.y, -5.5, 0.0); p.h = p.surface(mid.x, mid.y, -5.5)
 	# The police come after them, by the lanes.
 	k.heat = 2.5; k.known = mid
 	var came := func() -> bool:

@@ -1,4 +1,4 @@
-// Road tunnels: walls and ceilings below, retaining walls beside the ramps, portals, and the cuts
+// Road and rail tunnels: walls and ceilings below, retaining walls beside the ramps, portals, and the cuts
 // in the ground above what lies open. Groups that begin with "tunnel" are under a roof: the walk
 // grid keeps them on a level of their own (world/walk_grid.h), the shader lights them by lamps.
 #include "gen.h"
@@ -7,7 +7,7 @@ namespace osmcore::gen {
 namespace {
 constexpr double SHELL = 0.5, PARAPET = 0.95, THICK = 0.3, LAMP_EVERY = 10;
 
-struct Quad { V2 p[4]; double floor[4], top; bool roofed, all = false; };       // convex, counter-clockwise
+struct Quad { V2 p[4]; double floor[4], top; bool roofed, all = false, road = false; };       // convex, counter-clockwise
 
 struct Work {
 	Gen &g;
@@ -22,7 +22,7 @@ struct Work {
 		b.v(a.x, a.y, a0, u0, a0); b.v(c.x, c.y, c1, u1, c1); b.v(c.x, c.y, c0, u1, c0);
 		if (left) { b.t(k + 1, k + 2, k + 3, f); b.t(k + 1, k, k + 2, f); } else { b.t(k + 1, k + 3, k + 2, f); b.t(k + 1, k + 2, k, f); }
 	}
-	void add_cut(const Pt &al, const Pt &ar, const Pt &br, const Pt &bl, double fa, double fb, bool roofed) {
+	void add_cut(const Pt &al, const Pt &ar, const Pt &br, const Pt &bl, double fa, double fb, bool roofed, double clear = TUNNEL_CLEAR, double all = 0) {
 		Quad q;
 		const Pt P[4] = { al, ar, br, bl };
 		const double F[4] = { fa, fa, fb, fb };
@@ -30,7 +30,7 @@ struct Work {
 		for (int i = 0; i < 4; i++) { const Pt &a = P[i], &b = P[(i + 1) % 4]; area += a.x * b.y - b.x * a.y; }
 		if (std::fabs(area) < 1e-3) return;
 		for (int i = 0; i < 4; i++) { const int k = area > 0 ? i : 3 - i; q.p[i] = { P[k].x, P[k].y }; q.floor[i] = F[k]; }
-		q.top = jmax(fa, fb) + (roofed ? TUNNEL_CLEAR + SHELL + 0.3 : 40); q.roofed = roofed;
+		q.top = jmax(fa, fb) + (roofed ? clear + SHELL + 0.3 : all > 0 ? all : 40); q.roofed = roofed; q.all = q.road = all > 0;
 		cuts.push_back(q);
 		if (roofed) return;
 		// Under the road, for what it leaves open at its corners.
@@ -65,16 +65,16 @@ struct Work {
 		flush();
 	}
 	// Inside: a wall with a row of lamps, and what shows of the shell where the ground is low.
-	void inner(const Pts &edge, const std::vector<double> &along, const std::vector<V2> &out, bool left, int f, bool lamps) {
-		MeshBuf &b = ms.get("tunnel_wall", "bridge");
+	void inner(const Pts &edge, const std::vector<double> &along, const std::vector<V2> &out, bool left, int f, bool lamps, double clear = TUNNEL_CLEAR, const char *look = "bridge") {
+		MeshBuf &b = ms.get("tunnel_wall", look);
 		for (size_t i = 0; i + 1 < edge.size(); i++) {
 			const Pt &a = edge[i], &c = edge[i + 1];
 			const double L = dist(a, c);
 			if (L < 1e-3) continue;
-			quad(b, a, c, a.h - 0.1, a.h + TUNNEL_CLEAR, c.h - 0.1, c.h + TUNNEL_CLEAR, along[i], along[i + 1], !left, f);
-			quad(ms.get("tunnel_skin", "bridge"), a, c, a.h - 0.1, a.h + TUNNEL_CLEAR + 0.05, c.h - 0.1, c.h + TUNNEL_CLEAR + 0.05, along[i], along[i + 1], left, f);
+			quad(b, a, c, a.h - 0.1, a.h + clear, c.h - 0.1, c.h + clear, along[i], along[i + 1], !left, f);
+			quad(ms.get("tunnel_skin", "bridge"), a, c, a.h - 0.1, a.h + clear + 0.05, c.h - 0.1, c.h + clear + 0.05, along[i], along[i + 1], left, f);
 			const Pt ao = pt(a.x + out[i].x * SHELL, a.y + out[i].y * SHELL), co = pt(c.x + out[i + 1].x * SHELL, c.y + out[i + 1].y * SHELL);
-			const double ra = a.h + TUNNEL_CLEAR + SHELL, rc = c.h + TUNNEL_CLEAR + SHELL, ga = street(ao.x, ao.y), gc = street(co.x, co.y);
+			const double ra = a.h + clear + SHELL, rc = c.h + clear + SHELL, ga = street(ao.x, ao.y), gc = street(co.x, co.y);
 			if (ra > ga || rc > gc) quad(ms.get("bridge"), ao, co, jmin(ga, ra) - 0.4, ra, jmin(gc, rc) - 0.4, rc, along[i], along[i + 1], left, f);
 			if (!lamps) continue;
 			const double s0 = jmin(along[i], along[i + 1]), s1 = jmax(along[i], along[i + 1]);
@@ -260,6 +260,233 @@ struct Work {
 		}
 		for (int i = 0; i + 1 < n; i++) if (jmax(sink[i], sink[i + 1]) > 0.005) add_cut(Lp[i], Rp[i], Rp[i + 1], Lp[i + 1], T.P[i].h, T.P[i + 1].h, false);
 	}
+
+	// Tracks. Those side by side share one bore and one cut: between them the space is parted in the
+	// middle, and only the outer ones have a wall.
+	SegmentGrid<const Edge *> low{ 25 };
+	static double half(const Profile &p) { return (p.tracks - 1) * 2.0 + 2.0; }
+	static bool sunk(const Edge &e) { if (e.prof.tunnel) return true; for (const Pt &q : e.pts) if (q.sink > 0.01) return true; return false; }
+	void collect() { for (const Edge &e : net.rail.edges) if (sunk(e)) for (size_t i = 0; i + 1 < e.pts.size(); i++) low.insert(e.pts[i], e.pts[i + 1], &e); }
+	// A patch from a0-a1 to c0-c1, seen from where `to` points.
+	static void patch(MeshBuf &b, const Pt &a0, const Pt &a1, const Pt &c0, const Pt &c1, double u0, double u1, double v0, double v1, const Pt &to, int f) {
+		const double ux = c0.x - a0.x, uy = c0.y - a0.y, uh = c0.h - a0.h, wx = a1.x - a0.x, wy = a1.y - a0.y, wh = a1.h - a0.h;
+		const double d = (uy * wh - uh * wy) * to.x + (uh * wx - ux * wh) * to.y + (ux * wy - uy * wx) * to.h;
+		const int k = b.v(a0.x, a0.y, a0.h, u0, v0);
+		b.v(a1.x, a1.y, a1.h, u0, v1); b.v(c0.x, c0.y, c0.h, u1, v0); b.v(c1.x, c1.y, c1.h, u1, v1);
+		if (d > 0) { b.t(k, k + 2, k + 3, f); b.t(k, k + 3, k + 1, f); } else { b.t(k, k + 3, k + 2, f); b.t(k, k + 1, k + 3, f); }
+	}
+	static constexpr double RIB = 0.3, COPING = 0.28, BENCH = 0.8, BENCH_W = 0.38, RAILING = 0.95;
+	// Dark steel along a line of points: two rails and a post every two metres.
+	void railing(const Pts &q, int f) {
+		MeshBuf &b = ms.get("guard_rail", "steel");
+		auto bar = [&](const Pt &a, const Pt &c, double h, double r) {
+			const V2 t = norm(c.x - a.x, c.y - a.y), n{ -t.y * r, t.x * r };
+			auto p = [&](const Pt &o, double k, double z) { return pt(o.x + n.x * k, o.y + n.y * k, o.h + h + z); };
+			patch(b, p(a, 1, r), p(a, -1, r), p(c, 1, r), p(c, -1, r), 0, 1, 0, 1, pt(0, 0, 1), f);
+			for (int k : { 1, -1 }) patch(b, p(a, k, -r), p(a, k, r), p(c, k, -r), p(c, k, r), 0, 1, 0, 1, pt(n.x * k, n.y * k, 0), f);
+		};
+		const Cum cum = cumulative(q);
+		for (size_t i = 0; i + 1 < q.size(); i++) if (cum[i + 1] - cum[i] > 1e-3) { bar(q[i], q[i + 1], RAILING, 0.035); bar(q[i], q[i + 1], RAILING * 0.5, 0.02); }
+		const int n = std::max(1, int(std::round(cum.back() / 2)));
+		for (int k = 0; k <= n; k++) {
+			const PtS p = point_at(q, cum, cum.back() * k / n);
+			b.box({ pt(p.x - 0.03, p.y - 0.03), pt(p.x + 0.03, p.y - 0.03), pt(p.x + 0.03, p.y + 0.03), pt(p.x - 0.03, p.y + 0.03) }, p.h, p.h + RAILING, f);
+		}
+	}
+	// Beside a ramp of tracks: a smooth beam on top, a ribbed wall set back under it, a walkway at its
+	// foot, a railing for those above. All of it fades where the ramp gets shallow.
+	void trough(const Pts &edge, const std::vector<double> &sink, const std::vector<V2> &out, int f) {
+		MeshBuf &wall = ms.get("bridge", "concrete_smooth"), &foot = ms.get("bridge", "concrete_foot");
+		const Cum cum = cumulative(edge);
+		struct Col { Pt p; V2 o; double top, cap, haunch, back, bench, u, deep; };
+		std::vector<Col> C;
+		const int n = std::max(1, int(std::round(cum.back() / (RIB * 4)))) * 4;
+		size_t i = 0;
+		for (int k = 0; k <= n; k++) {
+			const double u = cum.back() * k / n;
+			while (i + 2 < edge.size() && cum[i + 1] < u) i++;
+			const double t = jmin(1, (u - cum[i]) / jmax(1e-6, cum[i + 1] - cum[i]));
+			Col c;
+			c.p = interp(edge[i], edge[i + 1], t); c.u = u;
+			c.o = norm(lerp(out[i].x, out[i + 1].x, t), lerp(out[i].y, out[i + 1].y, t));
+			const double s = lerp(sink[i], sink[i + 1], t), lies = street(c.p.x + c.o.x * THICK, c.p.y + c.o.y * THICK);
+			c.top = jmax(c.p.h + s, lies) + COPING * jmin(1, s / 0.5) + 0.02;
+			c.deep = c.top - c.p.h;
+			auto step = [](double a, double b, double x) { const double q = jmax(0, jmin(1, (x - a) / (b - a))); return q * q * (3 - 2 * q); };
+			c.cap = c.top - jmax(0.5, jmin(2.3, c.deep * 0.36));
+			const double fold = k % 4 == 1 || k % 4 == 2 ? 0.13 : 0;
+			c.back = (0.24 + fold) * step(2.2, 3.4, c.deep);
+			c.haunch = c.cap - 0.5 * step(2.2, 3.4, c.deep) - 0.01;
+			c.bench = BENCH * step(1.2, 2.4, c.deep);
+			C.push_back(c);
+		}
+		auto at = [](const Col &c, double off, double h) { return pt(c.p.x + c.o.x * off, c.p.y + c.o.y * off, h); };
+		const Pt UP = pt(0, 0, 1);
+		std::vector<float> bar, ledge;
+		Pts rail;
+		auto flush = [&] {
+			if (bar.size() >= 4) g.out.lines.push_back({ bar, THICK, -1 });
+			if (ledge.size() >= 4) g.out.lines.push_back({ ledge, BENCH_W, BENCH });
+			if (rail.size() > 1) railing(rail, f);
+			bar.clear(); ledge.clear(); rail.clear();
+		};
+		for (int k = 0; k < n; k++) {
+			const Col &a = C[size_t(k)], &c = C[size_t(k) + 1];
+			if (jmax(a.deep, c.deep) < 0.15) continue;
+			const Pt in = pt(-a.o.x, -a.o.y, 0);
+			// The ribs, and the slope that brings them forward to the beam.
+			patch(wall, at(a, a.back, a.p.h - 0.1), at(a, a.back, a.haunch), at(c, c.back, c.p.h - 0.1), at(c, c.back, c.haunch), a.u, c.u, a.p.h - 0.1, a.haunch, in, f);
+			patch(wall, at(a, a.back, a.haunch), at(a, 0, a.cap), at(c, c.back, c.haunch), at(c, 0, c.cap), a.u, c.u, a.haunch, a.cap, pt(in.x, in.y, -1), f);
+			if (k % 4) continue;
+			const Col &d = C[size_t(k) + 4];
+			patch(wall, at(a, 0, a.cap), at(a, 0, a.top), at(d, 0, d.cap), at(d, 0, d.top), a.u, d.u, a.cap, a.top, in, f);
+			patch(wall, at(a, 0, a.top), at(a, THICK, a.top), at(d, 0, d.top), at(d, THICK, d.top), a.u, d.u, 0, THICK, UP, f);
+			auto low = [&](const Col &q) { return jmin(q.top, street(q.p.x + q.o.x * THICK, q.p.y + q.o.y * THICK)) - 0.3; };
+			patch(wall, at(a, THICK, low(a)), at(a, THICK, a.top), at(d, THICK, low(d)), at(d, THICK, d.top), a.u, d.u, low(a), a.top, pt(a.o.x, a.o.y, 0), f);
+			if (jmax(a.bench, d.bench) > 0.03) {
+				patch(foot, at(a, -BENCH_W, a.p.h - 0.1), at(a, -BENCH_W, a.p.h + a.bench), at(d, -BENCH_W, d.p.h - 0.1), at(d, -BENCH_W, d.p.h + d.bench), a.u, d.u, -0.1, a.bench, in, f);
+				patch(wall, at(a, -BENCH_W, a.p.h + a.bench), at(a, 0.4, a.p.h + a.bench), at(d, -BENCH_W, d.p.h + d.bench), at(d, 0.4, d.p.h + d.bench), a.u, d.u, 0, BENCH_W + 0.4, UP, f);
+			}
+			if (jmin(a.deep, d.deep) < 0.7) { flush(); continue; }
+			for (const Col *q : { &a, &d }) {
+				if (q == &a && !bar.empty()) continue;
+				const Pt m = at(*q, THICK / 2, q->top);
+				bar.push_back(float(m.x)); bar.push_back(float(m.y)); rail.push_back(m);
+				if (q->bench > 0.5) { const Pt l = at(*q, -BENCH_W / 2, 0); ledge.push_back(float(l.x)); ledge.push_back(float(l.y)); }
+			}
+		}
+		flush();
+	}
+	// The same beam over the way in, with slanted corners below it.
+	void gate(const Pt &l, const Pt &r, V2 dir, int f, bool wl, bool wr) {
+		MeshBuf &b = ms.get("bridge", "concrete_smooth");
+		const V2 a = norm(r.x - l.x, r.y - l.y);
+		const double W = dist(l, r), T = 0.6, L = wl ? -SHELL : 0, R = W + (wr ? SHELL : 0), CUT = 0.55;
+		auto at = [&](double s, double back, double h) { return pt(l.x + a.x * s - dir.x * back, l.y + a.y * s - dir.y * back, h); };
+		const double bot = l.h + RAIL_CLEAR, up = jmax(street(at(L, 1, 0).x, at(L, 1, 0).y), street(at(R, 1, 0).x, at(R, 1, 0).y)), top = jmax(bot + SHELL, up) + COPING + 0.02;
+		const Pt front = pt(dir.x, dir.y, 0), rear = pt(-dir.x, -dir.y, 0), UP = pt(0, 0, 1);
+		// A little in front of the walls beside it; a groove parts the beam from the coping.
+		const double mid = jmax(bot + 0.2, top - 0.55), D = -0.06;
+		patch(b, at(L, D, bot), at(L, D, mid), at(R, D, bot), at(R, D, mid), 0, R - L, 0, mid - bot, front, f);
+		patch(b, at(L, D, mid), at(L, D - 0.05, mid), at(R, D, mid), at(R, D - 0.05, mid), 0, R - L, 0, 0.05, pt(0, 0, -1), f);
+		patch(b, at(L, D - 0.05, mid), at(L, D - 0.05, top), at(R, D - 0.05, mid), at(R, D - 0.05, top), 0, R - L, 0, top - mid, front, f);
+		patch(b, at(L, D - 0.05, top), at(L, T, top), at(R, D - 0.05, top), at(R, T, top), 0, R - L, 0, T, UP, f);
+		patch(b, at(L, T, jmin(up, bot) - 0.3), at(L, T, top), at(R, T, jmin(up, bot) - 0.3), at(R, T, top), 0, R - L, 0, 1, rear, f);
+		patch(b, at(L, D, bot), at(L, T, bot), at(R, D, bot), at(R, T, bot), 0, R - L, 0, T, pt(0, 0, -1), f);
+		for (int s : { 0, 1 }) if (s ? wr : wl) {
+			const double in = s ? W : 0, k = s ? -1 : 1, o = s ? R : L;
+			patch(b, at(o, D, l.h - 0.1), at(o, D, bot), at(in, D, l.h - 0.1), at(in, D, bot), 0, SHELL, 0, RAIL_CLEAR, front, f);
+			patch(b, at(in, D, l.h - 0.1), at(in, D, bot), at(in, T, l.h - 0.1), at(in, T, bot), 0, T, 0, RAIL_CLEAR, pt(a.x * k, a.y * k, 0), f);
+			const Pt p = at(in, D, bot - CUT), q = at(in, D, bot), w = at(in + k * CUT, D, bot), p1 = at(in, T, bot - CUT), w1 = at(in + k * CUT, T, bot);
+			b.face({ p, q, w }, front, f);
+			patch(b, p, w, p1, w1, 0, T, 0, CUT, pt(a.x * k, a.y * k, -1), f);
+			b.face({ p1, at(in, T, bot), w1 }, rear, f);
+		}
+		railing({ at(L, 0.15, top), at(R, 0.15, top) }, f);
+		const Pt p = at(L, 0.15, 0), q = at(R, 0.15, 0);
+		g.out.lines.push_back({ { float(p.x), float(p.y), float(q.x), float(q.y) }, THICK, -1 });
+	}
+	void track(const Edge &e) {
+		if (!sunk(e) || e.pts.size() < 2) return;
+		const Profile &p = e.prof;
+		const Pts &P = e.pts;
+		const int n = int(P.size()), f = g.feat("bridge", p.tunnel ? "tunnel" : "ramp", e.way_ids[0]);
+		const double H = half(p);
+		Frames fr = frames(P);
+		bool ends[2] = {}, mouth[2] = {}, stub[2] = {};
+		for (int s : { 0, 1 }) {
+			const Junction *J = net.rail.junctions.find(s ? e.b : e.a);
+			const Pt &at = s ? P.back() : P.front();
+			if (!J || J->ends.size() < 2) { stub[s] = p.tunnel && jmax(std::fabs(at.x), std::fabs(at.y)) < net.half - 1; ends[s] = true; continue; }
+			for (const End &x : J->ends) mouth[s] = mouth[s] || (p.tunnel && !x.edge->prof.tunnel);
+			ends[s] = J->ends.size() == 2;
+			if (!ends[s]) continue;
+			// Cut both at one angle, so that nothing gapes in a bend.
+			for (const End &x : J->ends) {
+				if (x.edge == &e && x.at_start == !s) continue;
+				const Pts &Q = x.edge->pts;
+				const V2 t = x.at_start ? norm(Q[1].x - Q[0].x, Q[1].y - Q[0].y) : norm(Q[Q.size() - 2].x - Q.back().x, Q[Q.size() - 2].y - Q.back().y);
+				Frame &F = fr[s ? size_t(n) - 1 : 0];
+				const double k = s ? 1 : -1;                       // along this one
+				const V2 m = norm(F.tx + t.x * k, F.ty + t.y * k);
+				if (m.x * F.tx + m.y * F.ty > 0.8) { F.tx = m.x; F.ty = m.y; F.nx = -m.y; F.ny = m.x; }
+			}
+		}
+		std::vector<double> w[2] = { std::vector<double>(n, H), std::vector<double>(n, H) }, sink, along(n);
+		std::vector<uint8_t> wall[2] = { std::vector<uint8_t>(n, 1), std::vector<uint8_t>(n, 1) };
+		for (int i = 0; i < n; i++) { sink.push_back(P[i].sink); along[i] = i ? along[i - 1] + dist(P[i - 1], P[i]) : 0; }
+		for (int i = 0; i < n; i++) for (int s : { 0, 1 }) {
+			const V2 o = s ? V2{ -fr[i].nx, -fr[i].ny } : V2{ fr[i].nx, fr[i].ny };
+			for (auto *it : low.query(P[i], 2 * H + 4)) {
+				if (it->data == &e) continue;
+				const double rx = it->b.x - it->a.x, ry = it->b.y - it->a.y, den = o.x * ry - o.y * rx;
+				if (std::fabs(den) < 1e-6) continue;
+				const double qx = it->a.x - P[i].x, qy = it->a.y - P[i].y, d = (qx * ry - qy * rx) / den, t = (qx * o.y - qy * o.x) / den, B = half(it->data->prof);
+				if (t < -0.02 || t > 1.02 || d < -0.05 || d > H + B + 1 || std::fabs(it->a.h + (it->b.h - it->a.h) * t - P[i].h) > 1.5) continue;
+				if (d < 0.15) { if (!((i == 0 && ends[0]) || (i == n - 1 && ends[1]))) wall[s][i] = 0; continue; }
+				const double part = d * H / (H + B);
+				if (wall[s][i] || part < w[s][i]) { w[s][i] = part; wall[s][i] = 0; }
+			}
+		}
+		std::vector<double> nr(n);
+		for (int i = 0; i < n; i++) nr[i] = -w[1][i];
+		const Pts Lp = offset_pts(P, fr, w[0]), Rp = offset_pts(P, fr, nr);
+		for (int s : { 0, 1 }) for (int i = 0; i + 1 < n;) {
+			auto on = [&](int k) { return wall[s][k] || wall[s][k + 1]; };
+			if (!on(i)) { i++; continue; }
+			int j = i + 1;
+			while (j + 1 < n && on(j)) j++;
+			const Pts &side = s ? Rp : Lp;
+			std::vector<V2> out;
+			for (int k = i; k <= j; k++) out.push_back(s ? V2{ -fr[k].nx, -fr[k].ny } : V2{ fr[k].nx, fr[k].ny });
+			const Pts q(side.begin() + i, side.begin() + j + 1);
+			if (p.tunnel) inner(q, { along.begin() + i, along.begin() + j + 1 }, out, !s, f, true, RAIL_CLEAR, "concrete_smooth");
+			else trough(q, { sink.begin() + i, sink.begin() + j + 1 }, out, f);
+			if (p.tunnel) {                         // the walkway goes on inside
+				MeshBuf &face = ms.get("tunnel_wall", "concrete_foot"), &walk = ms.get("tunnel_wall", "concrete_smooth");
+				for (int k = i; k < j; k++) {
+					const V2 a = out[size_t(k - i)], c = out[size_t(k - i) + 1];
+					const Pt A = side[size_t(k)], B = side[size_t(k) + 1], Ai = pt(A.x - a.x * BENCH_W, A.y - a.y * BENCH_W, A.h), Bi = pt(B.x - c.x * BENCH_W, B.y - c.y * BENCH_W, B.h);
+					patch(face, up(Ai, -0.1), up(Ai, BENCH), up(Bi, -0.1), up(Bi, BENCH), along[k], along[k + 1], -0.1, BENCH, pt(-a.x, -a.y, 0), f);
+					patch(walk, up(Ai, BENCH), up(A, BENCH), up(Bi, BENCH), up(B, BENCH), along[k], along[k + 1], 0, BENCH_W, pt(0, 0, 1), f);
+				}
+			}
+			i = j;
+		}
+		for (int i = 0; i + 1 < n; i++) {
+			const Pt &a = P[i], &b = P[i + 1];
+			if (!p.tunnel) { if (jmax(a.sink, b.sink) > 0.005) add_cut(Lp[i], Rp[i], Rp[i + 1], Lp[i + 1], a.h, b.h, false, RAIL_CLEAR, jmax(a.sink, b.sink) + 1.5); continue; }
+			double lo = INF;
+			for (const Pt &q : { Lp[i], Rp[i], Lp[i + 1], Rp[i + 1] }) lo = jmin(lo, street(q.x, q.y) - q.h);
+			if (lo > RAIL_CLEAR + SHELL) continue;
+			auto wide = [&](const Pts &S, int k, int s) { const double x = wall[s][k] ? (s ? -SHELL : SHELL) : 0; return pt(S[k].x + fr[k].nx * x, S[k].y + fr[k].ny * x, S[k].h); };
+			const Pt al = wide(Lp, i, 0), ar = wide(Rp, i, 1), bl = wide(Lp, i + 1, 0), br = wide(Rp, i + 1, 1);
+			add_cut(al, ar, br, bl, a.h, b.h, true, RAIL_CLEAR);
+			MeshBuf &roof = ms.get("sidewalk", "bridge");
+			const int k = roof.count();
+			for (const Pt &q : { al, ar, br, bl }) roof.v(q.x, q.y, q.h + RAIL_CLEAR + SHELL, q.x, q.y);
+			roof.t_up(k, k + 1, k + 2, f); roof.t_up(k, k + 2, k + 3, f);
+		}
+		if (!p.tunnel) return;
+		const auto ul = [&](int i) { return Span(w[0][i], along[i]); };
+		const auto ur = [&](int i) { return Span(-w[1][i], along[i]); };
+		ms.get("tunnel", "bridge").strip(Lp, Rp, f, ul, ur);
+		Pts cl = Lp, cr = Rp;
+		for (Pts *c : { &cl, &cr }) for (Pt &q : *c) q.h += RAIL_CLEAR;
+		ms.get("tunnel_wall", "concrete_smooth").strip(cl, cr, f, ul, ur, true);
+		ms.get("tunnel_skin", "bridge").strip(cl, cr, f, ul, ur);
+		for (int s : { 0, 1 }) {
+			const int k = s ? n - 1 : 0;
+			const V2 d = s ? V2{ fr[k].tx, fr[k].ty } : V2{ -fr[k].tx, -fr[k].ty };
+			if (mouth[s]) gate(Lp[k], Rp[k], d, f, wall[0][k], wall[1][k]);
+			// Nothing beyond: the bore is walled up, with a lamp over it.
+			if (!stub[s]) continue;
+			ms.get("tunnel_wall", "concrete_smooth").face({ up(Lp[k], -0.1), up(Rp[k], -0.1), up(Rp[k], RAIL_CLEAR), up(Lp[k], RAIL_CLEAR) }, pt(-d.x, -d.y, 0), f);
+			const Pt m = pt(P[k].x - d.x * 0.08, P[k].y - d.y * 0.08, P[k].h);
+			const V2 o{ -d.y, d.x };
+			ms.get("tunnel_wall", "lamp").face({ pt(m.x - o.x * 0.6, m.y - o.y * 0.6, m.h + 3.2), pt(m.x + o.x * 0.6, m.y + o.y * 0.6, m.h + 3.2), pt(m.x + o.x * 0.6, m.y + o.y * 0.6, m.h + 3.4), pt(m.x - o.x * 0.6, m.y - o.y * 0.6, m.h + 3.4) }, pt(-d.x, -d.y, 0), f);
+		}
+	}
 };
 
 struct Vert { double x, y, h, u, w; };
@@ -273,6 +500,8 @@ bool roofed(const Junction &j) {
 void emit_tunnels(Gen &g) {
 	auto cuts = std::make_shared<std::vector<Quad>>();
 	Work w{ g, *cuts };
+	if (g.o.rail_tunnels) { w.collect(); for (const Edge &e : g.net.rail.edges) w.track(e); }
+	if (!g.o.road_tunnels) { if (!cuts->empty()) g.open_cuts = cuts; return; }
 	for (const Edge &e : g.net.road.edges) w.edge(e);
 	for (const auto &[id, j] : g.net.road.junctions) w.junction(j);
 	for (const Edge &e : g.net.path.edges) w.footpath(e);
@@ -286,6 +515,18 @@ void add_open_cut(Gen &g, const Pts &quad, double floor) {
 	for (int i = 0; i < 4; i++) { const Pt &p = quad[area > 0 ? i : 3 - i]; q.p[i] = { p.x, p.y }; q.floor[i] = floor; }
 	q.top = floor + 40; q.roofed = false; q.all = true;
 	std::static_pointer_cast<std::vector<Quad>>(g.open_cuts)->push_back(q);
+}
+
+// Whether something set down here would hang over a ramp or an open stair.
+bool over_pit(const Gen &g, double x, double y) {
+	if (!g.open_cuts) return false;
+	for (const Quad &q : *std::static_pointer_cast<std::vector<Quad>>(g.open_cuts)) {
+		if (q.roofed || g.ground.sample(x, y) - jmin(jmin(q.floor[0], q.floor[1]), jmin(q.floor[2], q.floor[3])) < 0.3) continue;
+		bool in = true;
+		for (int i = 0; i < 4 && in; i++) { const V2 &a = q.p[i], &b = q.p[(i + 1) % 4]; in = (b.x - a.x) * (y - a.y) - (b.y - a.y) * (x - a.x) > -0.2 * jhypot(b.x - a.x, b.y - a.y); }
+		if (in) return true;
+	}
+	return false;
 }
 
 // Takes what lies over the ramps out of the ground and all that is draped on it.
@@ -303,7 +544,8 @@ void carve_cuts(Gen &g) {
 	for (MeshBuf &m : g.ms.all) {
 		const Str gr(m.group);
 		const bool ground = gr.in({ "ground", "landcover", "landuse", "landuse_paved", "pedestrian_area", "parking_lot", "island" });
-		if (!ground && !gr.in({ "path", "sidewalk", "marking", "curb_shadow", "crossing", "cycleway" })) continue;
+		const bool road = gr.in({ "road", "junction", "bus_lane", "parking" });
+		if (!ground && !road && !gr.in({ "path", "sidewalk", "marking", "curb_shadow", "crossing", "cycleway" })) continue;
 		std::vector<uint32_t> idx;
 		std::vector<int> tri;
 		const size_t count = m.idx.size();
@@ -325,7 +567,7 @@ void carve_cuts(Gen &g) {
 			bool changed = false;
 			for (int k : hit) {
 				const Quad &Q = cuts[k];
-				if (!ground && !Q.all) continue;
+				if (!ground && !(road ? Q.road : Q.all)) continue;
 				const double lowest = std::min({ Q.floor[0], Q.floor[1], Q.floor[2], Q.floor[3] });
 				std::vector<Poly> rest;
 				for (Poly &p : parts) {

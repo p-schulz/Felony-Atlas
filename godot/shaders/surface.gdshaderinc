@@ -203,6 +203,13 @@ void masonry(inout vec3 albedo, inout float rough, inout float glass, vec2 q) {
 		// By day they are dark from outside: what they are painted with needs light behind it.
 		albedo *= mix(0.3, 1.0, lx_night);
 		glass = 0.55 * (1.0 - lead); rough = 0.2 + 0.25 * r;
+	} else if (what == 8 || what == 9) {
+		// Fair-faced concrete, cast in lengths of five metres: clean, a few faint runs of water.
+		float gap = (0.5 - abs(fract(q.x / 5.0) - 0.5)) * 5.0, one = hash1(floor(q.x / 5.0) + seed);
+		albedo *= (0.95 + 0.1 * one) * (0.95 + 0.1 * grain) * (0.95 + 0.1 * a.g) * (1.0 - 0.13 * smoothstep(0.5, 0.85, b.r));
+		albedo *= 1.0 - 0.5 * joint(gap, 0.012, px.x);
+		// At the foot of the walkway it stays damp.
+		if (what == 9) albedo = mix(albedo, vec3(0.1, 0.12, 0.06), 0.65 * smoothstep(0.42, 0.02, q.y + 0.35 * (a.r - 0.3)));
 	} else if (what == 6) {
 		float x = q.x / 0.22, e = (0.5 - abs(fract(x) - 0.5)) * 0.22, gap = joint(abs(q.x), 0.02, px.x);
 		albedo *= (0.7 + 0.6 * hash1(floor(x) + seed)) * (0.75 + 0.5 * texture(wx_noise, vec2(q.x * 3.0, q.y * 0.35)).r);

@@ -976,7 +976,7 @@ PackedVector2Array OsmMap::car_path(double ax, double ay, double bx, double by) 
 	return o;
 }
 bool OsmMap::near_rail(double x, double y, double r) const {
-	for (const RailLink &l : d.graph.rail.links) for (size_t i = 0; i + 5 < l.pts.size(); i += 3) {
+	for (const RailLink &l : d.graph.rail.links) if (!l.under) for (size_t i = 0; i + 5 < l.pts.size(); i += 3) {
 		const double ax = l.pts[i], ay = l.pts[i + 1], dx = l.pts[i + 3] - ax, dy = l.pts[i + 4] - ay, L = dx * dx + dy * dy;
 		const double t = L > 0 ? std::min(1.0, std::max(0.0, ((x - ax) * dx + (y - ay) * dy) / L)) : 0;
 		if (jhypot(ax + dx * t - x, ay + dy * t - y) < r) return true;
@@ -1090,6 +1090,15 @@ Array OsmMap::tunnels() const {
 	for (const Path &p : d.graph.paths) if (p.under) {
 		PackedVector2Array l;
 		for (size_t i = 0; i + 2 < p.pts.size(); i += 3) l.push_back(Vector2(p.pts[i], -p.pts[i + 1]));
+		if (l.size() > 1) out.push_back(l);
+	}
+	return out;
+}
+Array OsmMap::rail_tunnels() const {
+	Array out;
+	for (const RailLink &r : d.graph.rail.links) if (r.under) {
+		PackedVector2Array l;
+		for (size_t i = 0; i + 2 < r.pts.size(); i += 3) l.push_back(Vector2(r.pts[i], -r.pts[i + 1]));
 		if (l.size() > 1) out.push_back(l);
 	}
 	return out;
@@ -1212,6 +1221,7 @@ void OsmMap::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("speed_limit", "x", "y", "h"), &OsmMap::speed_limit, DEFVAL(0.0));
 	ClassDB::bind_method(D_METHOD("covered", "x", "y", "h"), &OsmMap::covered);
 	ClassDB::bind_method(D_METHOD("tunnels"), &OsmMap::tunnels);
+	ClassDB::bind_method(D_METHOD("rail_tunnels"), &OsmMap::rail_tunnels);
 	ClassDB::bind_method(D_METHOD("signs"), &OsmMap::signs);
 	ClassDB::bind_method(D_METHOD("take_shrubs"), &OsmMap::take_shrubs);
 	ClassDB::bind_method(D_METHOD("take_planters"), &OsmMap::take_planters);

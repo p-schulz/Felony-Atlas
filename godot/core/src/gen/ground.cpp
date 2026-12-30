@@ -236,8 +236,12 @@ Pts resample(const Pts &P, double step) {
 void emit_rails(Gen &g, const HeightFn &surface, const HeightFn &ground_at, const std::function<PierGrid &()> &obstacles) {
 	MeshSet &ms = g.ms;
 	Net &net = g.net;
-	MeshBuf &ballast = ms.get("rail", "ballast"), &sleeper = ms.get("rail", "sleeper"), &steel = ms.get("rail", "rail_steel");
 	for (Edge &e : net.rail.edges) {
+		const bool under = e.prof.tunnel;
+		const char *group = under ? "tunnel_rail" : "rail";
+		MeshBuf &ballast = ms.get(group, "ballast"), &sleeper = ms.get(group, "sleeper"), &steel = ms.get(group, "rail_steel");
+		bool low = under;
+		for (const Pt &q : e.pts) low = low || q.sink > 0.01;
 		const Profile &p = e.prof;
 		const int f = g.feat("rail", p.cls, e.way_ids[0], &e.way->tags);
 		const double L = e.L;
@@ -283,14 +287,16 @@ void emit_rails(Gen &g, const HeightFn &surface, const HeightFn &ground_at, cons
 		const Cum cP = cumulative(P);
 		for (size_t i = 0; i < P.size(); i++) P[i].h = P[i].h - sink(s0 + cP[i]) + zfix;
 		const Frames fr = frames(P);
-		const double top = (p.tracks - 1) * TRACK_SPACING / 2 + 1.6, bot = top + 0.7;
+		const double top = (p.tracks - 1) * TRACK_SPACING / 2 + (low ? 1.55 : 1.6), bot = top + (low ? 0.4 : 0.7);
 		const int last = int(P.size()) - 1;
 		auto lifted = [&](double o, double dh) { Pts q = offset_pts(P, fr, o); for (Pt &r : q) r.h += dh; return q; };
 		if (p.bed) {
 			const Pts BL = offset_pts(P, fr, bot), TL = lifted(top, BALLAST_H), TR = lifted(-top, BALLAST_H), BR = offset_pts(P, fr, -bot);
 			auto uv = [](const Pts &a) { return [&a](int i) { return Span(a[i].x, a[i].y); }; };
 			ballast.strip(BL, TL, f, uv(BL), uv(TL));
-			ballast.strip(TL, TR, f, uv(TL), uv(TR));
+			// In a tunnel the lamps along it show on the ground (shaders/surface.gdshaderinc).
+			if (under) ballast.strip(TL, TR, f, [&](int i) { return Span(top, s0 + cP[i]); }, [&](int i) { return Span(-top, s0 + cP[i]); });
+			else ballast.strip(TL, TR, f, uv(TL), uv(TR));
 			ballast.strip(TR, BR, f, uv(TR), uv(BR));
 			ballast.face({ BL[0], TL[0], TR[0], BR[0] }, pt(-fr[0].tx, -fr[0].ty, 0), f);
 			ballast.face({ BL[last], TL[last], TR[last], BR[last] }, pt(fr[last].tx, fr[last].ty, 0), f);
@@ -310,6 +316,26 @@ void emit_rails(Gen &g, const HeightFn &surface, const HeightFn &ground_at, cons
 			}
 		}
 		const double base = p.bed ? BALLAST_H : 0, len = cP.back();
+		// Where the track leads nowhere: a buffer stop.
+		if (g.o.rail_tunnels && len > 12) for (bool start : { true, false }) {
+			const Junction *J = net.rail.junctions.find(start ? e.a : e.b);
+			const Pt &q = start ? P.front() : P.back();
+			if (!J || J->ends.size() != 1 || (start ? xA : xB) || jmax(std::fabs(q.x), std::fabs(q.y)) > net.half - 12) continue;
+			const Frame &r = start ? fr.front() : fr.back();
+			const V2 in = start ? V2{ r.tx, r.ty } : V2{ -r.tx, -r.ty }, n{ -in.y, in.x };
+			for (double off : offsets) {
+				const double cx = q.x + r.nx * off + in.x * 0.8, cy = q.y + r.ny * off + in.y * 0.8, z = q.h + RAIL_TOP;
+				auto box = [&](MeshBuf &b, double u0, double u1, double v0, double v1, double h0, double h1) {
+					auto c = [&](double u, double v) { return pt(cx + in.x * u + n.x * v, cy + in.y * u + n.y * v); };
+					b.box({ c(u0, v0), c(u1, v0), c(u1, v1), c(u0, v1) }, z + h0, z + h1, f);
+				};
+				const char *prop = under ? "tunnel_rail" : "prop";
+				for (double v : { -0.75, 0.75 }) { box(steel, -0.1, 0.1, v - 0.08, v + 0.08, -0.1, 1.0); box(steel, -0.7, -0.1, v - 0.05, v + 0.05, -0.1, 0.35); }
+				MeshBuf &white = ms.get(prop, "steel_white"), &red = ms.get(prop, "paint_red");
+				for (int k = 0; k < 6; k++) box(k % 2 ? white : red, 0.1, 0.24, -1.2 + k * 0.4, -0.8 + k * 0.4, 0.55, 0.95);
+				if (!under) g.out.lines.push_back({ { float(cx - n.x * 1.2), float(cy - n.y * 1.2), float(cx + n.x * 1.2), float(cy + n.y * 1.2) }, 0.3, 1.6 });
+			}
+		}
 		for (double off : offsets) {
 			if (p.bed && g.o.rail_detail) for (double s = 0.4; s < len - 0.3; s += SLEEPER_STEP) {
 				const PtS q = point_at(P, cP, s);
@@ -317,7 +343,11 @@ void emit_rails(Gen &g, const HeightFn &surface, const HeightFn &ground_at, cons
 				const V2 t = norm(b.x - a.x, b.y - a.y), n{ -t.y, t.x };
 				const double cx = q.x + n.x * off, cy = q.y + n.y * off;
 				auto corner = [&](double u, double v) { return pt(cx + t.x * u + n.x * v, cy + t.y * u + n.y * v); };
-				sleeper.box({ corner(-0.125, -1.3), corner(0.125, -1.3), corner(0.125, 1.3), corner(-0.125, 1.3) }, q.h + base - 0.02, q.h + SLEEPER_TOP, f);
+				if (under) {                    // seen from above only
+					const int k = sleeper.count();
+					for (const auto &[u, v] : { std::pair{ -0.125, -1.3 }, { 0.125, -1.3 }, { 0.125, 1.3 }, { -0.125, 1.3 } }) { const Pt c = corner(u, v); sleeper.v(c.x, c.y, q.h + SLEEPER_TOP, v, s0 + s + u); }
+					sleeper.t_up(k, k + 1, k + 2, f); sleeper.t_up(k, k + 2, k + 3, f);
+				} else sleeper.box({ corner(-0.125, -1.3), corner(0.125, -1.3), corner(0.125, 1.3), corner(-0.125, 1.3) }, q.h + base - 0.02, q.h + SLEEPER_TOP, f);
 			}
 			for (int side : { -1, 1 }) {
 				const double c = off + side * (p.gauge / 2 + RAIL_W / 2);

@@ -95,6 +95,7 @@ Everything, sorted. The short version is in the [README](../README.md#the-short-
 - **Trams and trains.** Buy a ticket, don't buy a ticket, or take the lever. The replacement bus will be along shortly.
 - **Road tunnels.** Where the real ones are, with ramps, lamps and a traffic jam. The helicopter loses you in there. So does the radio. The patrol cars don't.
 - **Overhead wires.** On real masts, along the real lines. The first car has a pantograph. Someone will notice.
+- **Rail tunnels.** Trams used to end in the middle of the road. Now they go down a ramp and come up where the real ones do. You can follow them on foot. The timetable was not written with you in mind.
 - **The underground.** The actual tunnels and stations, down actual stairs. Tiles, benches, escalators that work, people staring at phones. The trains stop now. You can ride them. The police still don't follow you down.
 - **Sewers.** For towns without tunnels. Sorry.
 

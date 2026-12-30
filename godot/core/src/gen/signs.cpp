@@ -130,6 +130,7 @@ void emit_signs(Gen &g, const HeightFn &surface) {
 	auto sign = [&](const std::string &type, double value, double x, double y, V2 F, int f, int slot = 0) {
 		// Off any carriageway (a roadside next to a parallel road, or mapped loosely).
 		if (g.to_curb && !g.to_curb(x, y, 0.5)) return;
+		if (g.o.rail_tunnels && over_pit(g, x, y)) return;
 		if (std::fabs(x) > half - 0.3 || std::fabs(y) > half - 0.3) return;
 		const Plate &P = plate_of(type);
 		const double base = surface(x, y);

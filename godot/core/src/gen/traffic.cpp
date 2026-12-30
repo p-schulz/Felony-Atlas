@@ -1103,15 +1103,15 @@ void build_rail_graph(const Net &net, bool lh, RailGraph &R) {
 		if (l.len < 1) continue;
 		for (const Pt &q : e.pts) {             // mapped stops, as distances along the running line
 			const Node *k = net.osm->nodes.find(q.id);
-			if (!k || !is_stop(k->tags, cls)) continue;
+			if (!k || e.prof.tunnel || !is_stop(k->tags, cls)) continue;       // no platforms down there
 			double best = 0, bd = INF;
 			for (size_t i = 0; i < e.run.size(); i++) { const double d = jhypot(e.run[i].x - q.x, e.run[i].y - q.y); if (d < bd) { bd = d; best = l.cum[i]; } }
 			if (bd < 6) l.stops.push_back(best);
 		}
 		const Str pd = e.way ? e.way->tags["railway:preferred_direction"] : Str();
 		l.a = node(e.a); l.b = node(e.b);
-		l.cls = e.prof.cls; l.embedded = e.prof.embedded == 1; l.offsets = e.track_offsets.empty() ? std::vector<double>{ 0 } : e.track_offsets; l.way = e.way_ids[0];
-		l.cross_a = net.road_info.has(e.a) && !l.embedded; l.cross_b = net.road_info.has(e.b) && !l.embedded;
+		l.cls = e.prof.cls; l.under = e.prof.tunnel; l.embedded = e.prof.embedded == 1; l.offsets = e.track_offsets.empty() ? std::vector<double>{ 0 } : e.track_offsets; l.way = e.way_ids[0];
+		l.cross_a = net.road_info.has(e.a) && !l.embedded && !l.under; l.cross_b = net.road_info.has(e.b) && !l.embedded && !l.under;
 		// Street track with one running line: run with the road lane it lies in.
 		if (pd == "forward" || pd == "backward") l.pref = (pd == "forward") == e.segs[0].fwd ? 1 : -1;
 		else l.pref = pd != "both" && l.embedded && l.offsets.size() == 1 ? lane_pref(l, net.road, lh) : 0;

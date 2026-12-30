@@ -1410,3 +1410,21 @@ Version 1.1.0.
 - **Found on the way:** a comic picture asked for while another was being waited for crashed Godot. `ComicPages.pic` no longer asks twice. The page behind the menu could have hit that too; pages one reads wait in the dark for their pictures and could not.
 - `t_film` checks the lines on the pages against the script as well, and that every picture is there.
 - `VERSION` is 1.3.1: merging releases Android, Linux and Windows.
+
+## Rail tunnels
+
+Tracks used to end where OpenStreetMap says `tunnel=yes`, in Stuttgart in the middle of the road. Now they go down.
+
+- Generator option `rail_tunnels` (`plan_rail_tunnels` in `network.cpp`, `Work::track` in `tunnels.cpp`; on in the game, off in the comparison with the web edition; `bake-map.mjs --railtunnels 0`).
+- A tunnel stays if it comes to daylight somewhere on the map. Tunnels without a portal are left out.
+- A ramp needs room: from the portal to the first thing that crosses the track, or to where the track runs in a carriageway, at least 65 m. The grade follows from that, 4 to 12 %. The floor lies 7.1 m below the street, deeper under another tunnel. OpenStreetMap has no depths, so these are guesses.
+- Without room the portal is shut: the track above ends at a buffer stop, the tunnel at a wall. Tunnels whose other end is missing on the map end at a wall as well, and trains turn up and vanish there, in the dark.
+- Parallel tracks share one bore and one cut. Each looks sideways for its neighbour and parts the space in the middle; only the outer sides get walls. At switches the same rule holds.
+- The ramps are fair-faced concrete, drawn by the shader (`concrete_smooth`, `concrete_foot`): a smooth beam with a coping, a ribbed wall set back under it, a walkway at the foot that goes on into the tunnel, slanted corners at the portal, a steel railing for those above (`trough`, `gate`, `railing` in `tunnels.cpp`). Walls and fences mapped along a ramp are left out, or they would stand on top. Road tunnels keep their old walls.
+- Ramps cut the ground, pavements and roads open. No inferred pavement runs beside them. Masts stand on the street above the walls; in the tunnel the wire hangs from the ceiling.
+- Trains, signals and barriers compare heights: a train below a level crossing does not close it. Stops underground are passed without stopping, as there are no platforms yet.
+- Open: the underground stations (`metro.gd`) are on a level of their own and not joined to these tunnels.
+
+Existing worlds keep their old tracks; a new world has the tunnels.
+
+- `VERSION` is 1.4.0: merging releases Android, Linux and Windows. The macOS libraries have to be built again, the scripts ask the map for `rail_tunnels()`.

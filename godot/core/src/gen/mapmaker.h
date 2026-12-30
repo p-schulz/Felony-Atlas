@@ -22,6 +22,7 @@ struct MapSpec {
 	int curbstones = -1, adverts = -1, hydrants = -1, street_objects = -1, scenery = -1, works = -1, sites = -1, road_boards = -1, guard_rails = -1, turn_lanes = -1, highways = -1, subways = -1, churches = -1, merged_junctions = -1, clean_streets = -1, lifts = -1;          // likewise: kerb stones and edgings, posters and billboards, hydrants along the streets, street_objects.cpp, scenery.cpp
 	std::string era;                            // written into the package; empty: today
 	double raise = 0, raise_by = 0, pipes = 0, screens = 0, strips = 0, skyways = 0;      // see Options
+	int rail_tunnels = -1;                      // likewise: 1 tracks go on underground, 0 they end at the portal
 	int road_tunnels = -1;                      // likewise: 1 roads go on underground, 0 they end at the portal
 };
 struct MapFile { std::string name, data; };

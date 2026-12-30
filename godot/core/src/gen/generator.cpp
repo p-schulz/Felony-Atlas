@@ -1095,7 +1095,7 @@ struct Main {
 		const int fg = o.ground ? g.feat("ground") : -1;
 		g.ground = add_ground(g, fg, tris);
 		if (o.earthworks && o.ground) g.ground.mounds = add_mounds(g);
-		if (o.road_tunnels) emit_tunnels(g);
+		if (o.road_tunnels || o.rail_tunnels) emit_tunnels(g);
 		const Ground &G = g.ground;
 		if (stopped()) return true;
 		top = top_surface(net, G, hc);
