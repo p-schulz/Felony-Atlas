@@ -31,7 +31,7 @@ func _ready() -> void:
 	Settings.volatile = true
 	SaveGame.dir = "user://test-two-%d/" % OS.get_process_id()
 	Engine.max_fps = 60
-	Settings.values.merge({ "setup": true, "intro": false, "event": "none", "time": "day", "weather": "clear", "classic": true, "size": 80 if host else 100, "music": false, "real_time": false }, true)
+	Settings.values.merge({ "setup": true, "intro": "none", "event": "none", "time": "day", "weather": "clear", "classic": true, "size": 80 if host else 100, "music": false, "real_time": false }, true)
 	Lang.apply("en")
 	steam = FakeSteam.new(1 if host else 2)
 	steam.late = 0.06; steam.lossy = 0.05

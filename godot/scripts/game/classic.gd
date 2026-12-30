@@ -286,6 +286,8 @@ func _drive(u: Unit, dt: float) -> Intent:
 	if u.rev > 0.0:
 		u.rev -= dt * (3.0 if u.rev < 0.7 and absf(fwd) < 0.4 else 1.0)          # something behind it
 		if u.rev <= 0.0 and u.side < 0.0: u.side = 1.4; u.side_aim = here + Vector2.from_angle(u.driver.yaw + (0.9 if Game.rng.randf() < 0.5 else -0.9)) * 10.0
+		# No room behind it to turn round: forward a little with the wheel turned, or it would back up for ever.
+		elif u.rev <= 0.0 and absf(fwd) < 0.4 and absf(e) > 1.2: u.side = 1.4; u.side_aim = here + Vector2.from_angle(u.driver.yaw + signf(e) * 0.8) * 10.0
 		var back := Intent.new()
 		back.down = true; back.left = e < 0.0; back.right = e > 0.0
 		return back

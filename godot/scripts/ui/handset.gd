@@ -306,7 +306,7 @@ func _spread() -> void:
 	var now: Array = _items.filter(func(q: Dictionary) -> bool: return q.k == "row")
 	var last: Dictionary = _items[-1]
 	var put := func(q: Dictionary, r: Rect2) -> void: _height(q, r.size.x); q.r = r
-	match Look.id:
+	match Look.kind:
 		"meridian":
 			var d := minf(v.y - 94.0, v.x * 0.4)
 			_map_at = Rect2((v.x - d) / 2.0, 0.0, d, d)
@@ -362,7 +362,7 @@ func _lay() -> void:
 	var room := Rect2(safe.x + 8.0, safe.y + 8.0, size.x - safe.x - safe.z - 16.0, size.y - safe.y - safe.w - 16.0)
 	# Held upright; on a low screen sideways.
 	var low := room.size.y < 520.0 and room.size.x > room.size.y
-	_wide = _page == "home" and Look.id != "street" and room.size.x > 850.0 and room.size.y > 500.0
+	_wide = _page == "home" and Look.kind != "street" and room.size.x > 850.0 and room.size.y > 500.0
 	var s := Vector2(minf(room.size.x, 780.0 if low else 470.0), minf(room.size.y, 800.0))
 	if _wide: s = Vector2(minf(room.size.x - 16.0, 1240.0), minf(room.size.y - 16.0, 720.0))
 	_dev = Rect2(room.get_center() - s / 2.0, s)
@@ -556,7 +556,7 @@ func _draw() -> void:
 	# Drawn in one movement from the pocket.
 	var k := 1.0 - pow(1.0 - minf(1.0, _age / 0.2), 3.0)
 	position.y = (1.0 - k) * size.y * 0.5
-	if Look.id == "street": _draw_body()
+	if Look.kind == "street": _draw_body()
 	else: _draw_ground()
 	_draw_status()
 func _draw_body() -> void:
@@ -568,13 +568,13 @@ func _draw_body() -> void:
 func _draw_ground() -> void:
 	var id := get_canvas_item()
 	if not _wide: Look.frame(id, _dev, 0.97, Look.RUST, 1.5); return
-	draw_rect(Rect2(Vector2(0, -size.y), size * Vector2(1, 3)), Color(Look.BODY, 0.8 if Look.id != "sheet" else 0.55))
-	if Look.id == "meridian": Look.net(self, Rect2(Vector2.ZERO, size), 110.0); Look.corners(self, _dev, 22.0, Color(Look.BONE, 0.6))
-	elif Look.id == "sheet": Look.frame(id, _dev, 1.0)
-	elif Look.id == "sector": draw_rect(Rect2(0, _dev.position.y - 2.0, size.x, 66.0), Color(Look.SOOT, 0.95)); draw_line(Vector2(0, _dev.position.y + 64.0), Vector2(size.x, _dev.position.y + 64.0), Look.EDGE)
+	draw_rect(Rect2(Vector2(0, -size.y), size * Vector2(1, 3)), Color(Look.BODY, 0.8 if Look.kind != "sheet" else 0.55))
+	if Look.kind == "meridian": Look.net(self, Rect2(Vector2.ZERO, size), 110.0); Look.corners(self, _dev, 22.0, Color(Look.BONE, 0.6))
+	elif Look.kind == "sheet": Look.frame(id, _dev, 1.0)
+	elif Look.kind == "sector": draw_rect(Rect2(0, _dev.position.y - 2.0, size.x, 66.0), Color(Look.SOOT, 0.95)); draw_line(Vector2(0, _dev.position.y + 64.0), Vector2(size.x, _dev.position.y + 64.0), Look.EDGE)
 	var pit := Rect2(_side.position + _view.position, _side.size)
-	if Look.id == "sector": Look.frame(id, pit)
-	elif Look.id == "telemetry":
+	if Look.kind == "sector": Look.frame(id, pit)
+	elif Look.kind == "telemetry":
 		var low := Rect2(_low_at.position + _view.position, _low_at.size)
 		_window(pit, MADE, edition().get_slice(" ·", 0))
 		_window(Rect2(low.position, Vector2(_side.size.x, low.size.y)), Look.say(tr("NOW")), tr("Day %d") % Game.world.day)
@@ -635,7 +635,7 @@ func _draw_over() -> void:
 	var c := _over
 	var id := c.get_canvas_item()
 	var on: bool = _keys and _sel >= 0 and _items[_sel].get("id") == "map"
-	match Look.id:
+	match Look.kind:
 		"meridian":
 			# The scale of a compass, and lines from the map to what it leads to.
 			var m := _map_at.get_center()
@@ -675,7 +675,7 @@ func _draw_app(c: Control, q: Dictionary, r: Rect2, sel: bool) -> void:
 	var sub := Look.DUST if not dim else Look.ASH
 	var px := Look.px(17, true)
 	var small := Look.px(13)
-	match Look.id:
+	match Look.kind:
 		"meridian":
 			if q.id == "map": return
 			if sel: c.draw_rect(r.grow_individual(0, -1, 0, 0), Color(1, 1, 1, 0.05))
@@ -703,18 +703,18 @@ func _draw_app(c: Control, q: Dictionary, r: Rect2, sel: bool) -> void:
 			c.draw_string(Look.head(), Vector2(r.position.x + 48, r.get_center().y + 6.0), q.t, HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 60.0, px, ink)
 			var from := 60.0 + Look.wide(Look.head(), q.t, px)
 			if not q.n: c.draw_string(Look.text(), Vector2(r.position.x + from, r.get_center().y + 5.0), q.sub, HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - from - 14.0, small, sub)
-	if q.n: _count(c, Vector2(r.end.x - 18.0, r.position.y + (18.0 if Look.id != "sheet" else r.size.y / 2.0) + (12.0 if Look.id == "meridian" else 0.0)), q.n)
+	if q.n: _count(c, Vector2(r.end.x - 18.0, r.position.y + (18.0 if Look.kind != "sheet" else r.size.y / 2.0) + (12.0 if Look.kind == "meridian" else 0.0)), q.n)
 func _draw_page() -> void:
 	var c := _sheet
 	_over.queue_redraw()
-	if _wide and Look.id == "sheet": c.draw_line(Vector2(_side.end.x, 0), _side.end, Look.EDGE, 1.0); c.draw_line(Vector2.ZERO, Vector2(_view.size.x, 0), Look.EDGE, 1.0)
-	if _wide and Look.id == "sector": c.draw_string(Look.head(), Vector2(16, 28), tr("NOW"), HORIZONTAL_ALIGNMENT_LEFT, -1, Look.px(18, true), Look.AMBER)
+	if _wide and Look.kind == "sheet": c.draw_line(Vector2(_side.end.x, 0), _side.end, Look.EDGE, 1.0); c.draw_line(Vector2.ZERO, Vector2(_view.size.x, 0), Look.EDGE, 1.0)
+	if _wide and Look.kind == "sector": c.draw_string(Look.head(), Vector2(16, 28), tr("NOW"), HORIZONTAL_ALIGNMENT_LEFT, -1, Look.px(18, true), Look.AMBER)
 	for i in _items.size():
 		var q := _items[i]
 		var r := Rect2(q.r.position - Vector2(0, _scroll), q.r.size)
 		if r.end.y < 0.0 or r.position.y > _view.size.y: continue
 		if _wide and q.k == "app": _draw_app(c, q, r, _keys and i == _sel); continue
-		if _wide and q.k == "row" and Look.id == "sheet": continue
+		if _wide and q.k == "row" and Look.kind == "sheet": continue
 		_draw_item(c, q, r, _keys and i == _sel)
 	# How far down one is.
 	if _tall > _view.size.y + 1.0:

@@ -143,8 +143,10 @@ func start(m: Dictionary, now := false) -> bool:
 	var first: Dictionary = j.job.steps[0]
 	if not _begin(first): j.job = {}; Bus.note.emit("The line went dead. Try again."); return false
 	j.count += 1; j.state = "active"
-	Bus.banner.emit(m.title, tr(character(m.giver)[0]) if m.has("gen") else tr("First steps") if m.has("lesson") else tr("Act %d · %s") % [m.act, tr(data.acts[int(m.act) - 1])], "")
-	_say(m.intro, first, true)
+	var title := func() -> void: Bus.banner.emit(m.title, tr(character(m.giver)[0]) if m.has("gen") else tr("First steps") if m.has("lesson") else tr("Act %d · %s") % [m.act, tr(data.acts[int(m.act) - 1])], "")
+	var how := { "part": "in", "mission": m }
+	if m.has("act") and not data.missions.any(func(q: Dictionary) -> bool: return q.get("act", 0) == m.act and done.has(q.id) and ComicPages.table().missions.has(q.id)): how.act = int(m.act)
+	if not _pages(m.intro, first, how, title): title.call(); _say(m.intro, first, true)
 	return true
 
 # ---------- another try ----------
@@ -222,8 +224,23 @@ static func _key(k: String) -> String:
 	if k == "{fire}": return Signs.mouse(MOUSE_BUTTON_LEFT)
 	if k == "{arms}" and not Keys.own("weapon_next"): return Signs.mouse(MOUSE_BUTTON_MIDDLE)
 	return " ".join(ACTIONS[k].map(Signs.key))
+func _lines(lines: Array, s: Dictionary) -> Array: return lines.map(func(l: Array) -> Dictionary: return { "who": l[0], "text": _fill(l[1], s) })
+## Tells it on comic pages (ComicPages.open). False: not now, the dialog box has to do.
+func _pages(lines: Array, s: Dictionary, how: Dictionary, then := Callable()) -> bool:
+	if lines.is_empty() or not ComicPages.fits(how.mission): return false
+	how.raw = lines.map(func(l: Array) -> String: return l[1])
+	Game.main.show_pages(_lines(lines, s), how, then)
+	return true
+var _after := {}                   # how it ended, told a moment later: { raw, lines, how, t }
+func _tell_end(dt: float) -> void:
+	_after.t -= dt
+	if _after.t > 0.0 and Game.jobs.state != "active": return
+	var q := _after
+	_after = {}
+	if Game.jobs.state != "active" and not Game.tumble.active and not Game.boarding.active and ComicPages.fits(q.how.mission): Game.main.show_pages(q.lines, q.how, Callable())
+	else: Bus.said.emit(q.lines, false)
 func _say(lines: Array, s: Dictionary, replace := false) -> void:
-	if lines: Bus.said.emit(lines.map(func(l: Array) -> Dictionary: return { "who": l[0], "text": _fill(l[1], s) }), replace)
+	if lines: Bus.said.emit(_lines(lines, s), replace)
 
 ## Works out where a step takes place. False: this city has no such place.
 func _begin(s: Dictionary) -> bool:
@@ -482,6 +499,7 @@ func update(dt: float) -> void:
 	if _offer_of and is_same(asking, _offer_of) and Game.now - _offered > 25.0: asking = {}
 	if asking and asking.phone and (not Game.jobs.near_booth(3.5) or Game.jobs.state != "ringing"): asking = {}
 	var j := Game.jobs
+	if _after: _tell_end(dt)
 	if _held: _hold_on()
 	if _again: _offer_again(dt)
 	if _next_lesson > 0.0 and j.state != "active":
@@ -654,7 +672,7 @@ func _chosen(o: Dictionary) -> void:
 	if o.has("outro"): job.outro = o.outro
 	for i in o.steps.size(): job.steps.insert(job.i + 1 + i, o.steps[i].duplicate(true))
 	# The answer comes with the first thing to do.
-	job.steps[job.i + 1].say = o.get("say", []) + job.steps[job.i + 1].get("say", [])
+	job.steps[job.i + 1].answer = o.get("say", [])
 	_next(job.steps[job.i])
 func _next(s: Dictionary) -> void:
 	var j := Game.jobs
@@ -668,6 +686,9 @@ func _next(s: Dictionary) -> void:
 	if not Game.cast.here(n.get("with", "")): Game.cast.dismiss()
 	if not _begin(n): j.fail("The trail ends here."); return
 	Game.sound.ui("title", -12.0)
+	if n.has("answer"):
+		if not _pages(n.answer, n, { "part": "say", "mission": j.job.mission }): _say(n.answer, n)
+		n.erase("answer")
 	_say(n.get("say", []), n)
 func _complete() -> void:
 	var j := Game.jobs
@@ -688,7 +709,8 @@ func _complete() -> void:
 	else: Game.feats.note("job"); if not m.has("lesson"): Game.feats.note("mission")
 	Game.tally.close(job, 0 if m.has("lesson") else job.reward)
 	Bus.banner.emit("Mission complete", "+%s   %s" % [Game.money_text(job.reward), " · ".join(words)], "good")
-	_say(job.outro, job.steps[job.i], true)
+	if job.outro and ComicPages.fits(m): _after = { "lines": _lines(job.outro, job.steps[job.i]), "how": { "part": "out", "mission": m, "raw": job.outro.map(func(l: Array) -> String: return l[1]), "end": m.id in ["moving_day", "first_day"] }, "t": 2.0 }
+	else: _say(job.outro, job.steps[job.i], true)
 	if m.has("then"): (m.then as Callable).call()
 	_save()
 	Game.cast.dismiss(); clear(false); j._end()

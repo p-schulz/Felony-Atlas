@@ -302,9 +302,9 @@ static func tag(o: CanvasItem, f: Font, t: Dictionary, size_: Vector2, px: float
 	var shout: bool = t.get("shout", false)
 	# Films look the same whatever the menus wear.
 	var film := f == Grit.text()
-	var old: bool = film or Look.id == "street"
+	var old: bool = film or Look.kind == "street"
 	var ground := Grit.SOOT if old else Look.SOOT
-	var paper := (Color(Grit.BONE, 0.96) if old else Look.AMBER) if shout else Color(ground, 0.82 if old or Look.id != "sheet" else 0.95)
+	var paper := (Color(Grit.BONE, 0.96) if old else Look.AMBER) if shout else Color(ground, 0.82 if old or Look.kind != "sheet" else 0.95)
 	if r.end.y < t.at.y: o.draw_colored_polygon([Vector2(t.at.x - 6 * u, r.end.y - 0.5), Vector2(t.at.x + 6 * u, r.end.y - 0.5), t.at + Vector2(0, -8 * u)], paper)
 	o.draw_rect(r, paper)
 	if not shout: o.draw_rect(Rect2(r.position, Vector2(r.size.x, 2 * u)), t.color)
@@ -323,7 +323,7 @@ func _bar(y: float, name: String, share: float, col: Color) -> void:
 	name = Look.say(name)
 	share = clampf(share, 0.0, 1.0)
 	_word(f, Vector2(r - 128 - 8 - _long(f, name), y + 9), name, MUTED)
-	match Look.id:
+	match Look.kind:
 		"meridian":        # a hairline and where it stands
 			_overlay.draw_rect(Rect2(r - 120, y + 4, 120, 2), Color(1, 1, 1, 0.3)); _overlay.draw_rect(Rect2(r - 120, y + 4, 120 * share, 2), Color.WHITE if share > 0.3 else col)
 			_overlay.draw_rect(Rect2(r - 121 + 120 * share, y, 2, 10), Look.AMBER)
@@ -353,13 +353,13 @@ func _draw_overlay() -> void:
 		var hot := k.level() > 0 and k.seen < 1.0
 		for i in 5:
 			var x := r - (5 - i) * 19
-			var col := Color(Look.BONE, 0.14 if Look.id == "street" else 0.22)
+			var col := Color(Look.BONE, 0.14 if Look.kind == "street" else 0.22)
 			if i < k.level(): col = Color("3a6bff") if hot and Settings.blink(2.0) else Color("ff4a3a")
 			var pts := PackedVector2Array()
 			for q: Vector2 in [Vector2(0.5, 0), Vector2(1, 0.18), Vector2(0.92, 0.7), Vector2(0.5, 1), Vector2(0.08, 0.7), Vector2(0, 0.18)]: pts.append(Vector2(x, y) + q * Vector2(15, 17))
-			match Look.id:
+			match Look.kind:
 				"meridian": _overlay.draw_rect(Rect2(x, y + 7, 15, 4), col)
-				"sheet", "telemetry": _overlay.draw_rect(Rect2(x + 1, y + 3, 13, 12), col, i < k.level() or Look.id == "telemetry", -1.0 if i < k.level() or Look.id == "telemetry" else 1.0)
+				"sheet", "telemetry": _overlay.draw_rect(Rect2(x + 1, y + 3, 13, 12), col, i < k.level() or Look.kind == "telemetry", -1.0 if i < k.level() or Look.kind == "telemetry" else 1.0)
 				_: _overlay.draw_colored_polygon(pts, col)
 		if k.level() > 0 and k.seen > 2.0: _word(f, Vector2(r - 103 - _long(f, Look.say(tr("HEAT") + "  " + tr("SEARCHING"))) - 6, y + 13), Look.say(tr("SEARCHING")), ACCENT)
 		_word(f, Vector2(r - 103 - _long(f, Look.say(tr("HEAT"))), y + 13), Look.say(tr("HEAT")), MUTED)

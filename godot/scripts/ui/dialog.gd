@@ -3,7 +3,7 @@ extends PanelContainer
 ## The dialog box: a portrait frame, the speaker's name and the line, typed out letter by letter
 ## (port of web/src/play/dialog.js). Lines queue up and move on once read; a click, tap, Tab or
 ## the controller's B skips ahead. Portraits: assets/faces/<key>.png,
-## drawn by tools/make-faces.mjs.
+## drawn by tools/make-comic.mjs.
 
 const CPS := 42.0                  # characters per second
 
@@ -34,7 +34,6 @@ class Face extends Control:
 			for i in 17: pts.append(Vector2(32 - cos(i * PI / 16) * 22, 64 - sin(i * PI / 16) * 20) * k)
 			draw_colored_polygon(pts, ink)
 			draw_string(get_theme_default_font(), Vector2(size.x - 16, size.y - 6), str(c[0]).substr(0, 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 15)
-		for y in range(2, int(size.y), 3): draw_rect(Rect2(0, y, size.x, 1), Color(0, 0, 0, 0.1))
 		draw_rect(r.grow(-1), Color(0, 0, 0, 0.8), false, 2.0)
 
 func _ready() -> void:

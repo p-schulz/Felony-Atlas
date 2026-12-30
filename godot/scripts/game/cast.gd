@@ -99,12 +99,16 @@ func found(s: Dictionary) -> String:
 	return "found"
 
 # ---------- the film ----------
-## Every line is a shot: the one who speaks, over the shoulder of the one who listens. With police about,
+## On comic pages (ComicPages), or as a film if Settings "scenes" wants that: every line is a shot: the one who speaks, over the shoulder of the one who listens. With police about,
 ## with others in the city or without room for a camera it is said in the dialog box instead.
 func talk(lines: Array, s: Dictionary, then: Callable) -> void:
 	_face()
 	var shots: Array[Dictionary] = []
-	if Settings.get_value("scenes") and Game.session == null and Game.classic.level() == 0 and not Cinema.on and not Benchmark.on: shots = _shots(lines, s)
+	var job: Dictionary = Game.jobs.job
+	if job.has("mission"):
+		var before: int = job.steps.slice(0, job.i).filter(func(q: Dictionary) -> bool: return q.type == "meet").size()
+		if Game.story._pages(lines, s, { "part": "at", "mission": job.mission, "n": before, "cast": [s.with] + s.get("also", []) }, then): return
+	if Settings.get_value("scenes") != "dialog" and not Game.main.pages.visible and Game.session == null and Game.classic.level() == 0 and not Cinema.on and not Benchmark.on: shots = _shots(lines, s)
 	if shots.is_empty(): Game.story._say(lines, s, true); then.call(); return
 	Game.inbox.hear(lines.map(func(l: Array) -> Dictionary: return { "who": l[0], "text": Game.story._fill(l[1], s) }))
 	_then = then

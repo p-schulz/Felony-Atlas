@@ -31,16 +31,15 @@ func _draw() -> void:
 	var k := minf(1.0, (size.x - 24.0 - m.x - m.z) / WIDE)
 	var slide := ease(clampf(minf(_t / 0.35, (SECS - _t) / 0.3), 0.0, 1.0), 0.3)
 	draw_set_transform(Vector2(lerpf(-WIDE * k - 10.0, 12.0 + m.x, slide), (maxf(190.0, size.y * 0.2) if size.y > size.x else size.y * 0.2) + m.y), 0.0, Vector2.ONE * k)
-	draw_rect(Rect2(5, 6, WIDE, HIGH), Color(0, 0, 0, 0.55))
 	draw_rect(Rect2(0, 0, WIDE, HIGH), Comic.INK)
-	draw_rect(Rect2(3, 3, WIDE - 6, HIGH - 6), Comic.PAPER)
-	draw_rect(Rect2(3, 3, 70, HIGH - 6), Comic.RED)
-	var star := PackedVector2Array()
-	for i in 10: star.append(Vector2(38, HIGH / 2.0 + 2.0) + Vector2.from_angle(-PI / 2 + i * PI / 5 + sin(_t * 3.0) * 0.12) * (27.0 if i % 2 == 0 else 11.5))
-	draw_colored_polygon(star, Comic.YELLOW)
-	star.append(star[0])
-	draw_polyline(star, Comic.INK, 2.5, true)
+	draw_rect(Rect2(3, 3, WIDE - 6, HIGH - 6), Comic.PAPER, false, 1.5)
+	draw_rect(Rect2(0, 0, 74, HIGH), Comic.RED)
+	# A sun that rises.
+	for i in 9:
+		var a := PI + PI * i / 8.0
+		var far := 0.55 + 0.45 * clampf(_t * 2.6 - i * 0.16, 0.0, 1.0)
+		draw_colored_polygon(PackedVector2Array([Vector2(37, HIGH - 12), Vector2(37 + cos(a - 0.08) * 32.0 * far, HIGH - 12 + sin(a - 0.08) * 56.0 * far), Vector2(37 + cos(a + 0.08) * 32.0 * far, HIGH - 12 + sin(a + 0.08) * 56.0 * far)]), Comic.INK)
 	var most := WIDE - 96.0
-	_line(Vector2(84, 23), tr("Achievement").to_upper(), Comic.face(), 15, most, Comic.RED)
-	_line(Vector2(84, 47), tr(q.name), Comic.face(), 24, most, Comic.INK)
-	_line(Vector2(84, 69), tr("Cheat unlocked: %s") % tr(Feats.CHEATS[q.cheat].name), get_theme_default_font(), 13, most, Color("4a3426"))
+	_line(Vector2(84, 23), tr("Achievement").to_upper(), Look._font(ComicPages.LETTERS), 14, most, Comic.PAPER.darkened(0.2))
+	_line(Vector2(84, 47), tr(q.name), Comic.face(), 27, most, Comic.PAPER)
+	_line(Vector2(84, 69), tr("Cheat unlocked: %s") % tr(Feats.CHEATS[q.cheat].name), Look._font(ComicPages.LETTERS), 14, most, Color("b9ad98"))

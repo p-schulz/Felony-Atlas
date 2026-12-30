@@ -27,7 +27,7 @@ func _draw_paper() -> void:
 	var c := size / 2.0
 	var s := maxf(size.x, size.y) / span
 	var half := Game.world.half
-	_paper.material = Look.map_paint() if Look.id != "street" else null
+	_paper.material = Look.map_paint() if Look.kind != "street" else null
 	_paper.draw_colored_polygon(_all, Color("1b211d"))
 	# The part of the picture under it, cut at the edge of the map.
 	var area := Rect2(c + Vector2(-half - p.x, -half + p.y) * s, Vector2(2, 2) * half * s)
@@ -129,7 +129,7 @@ func _draw() -> void:
 	arrow.append(arrow[0])
 	draw_polyline(arrow, Color.BLACK, 1.5, true)
 	if not frame: pass
-	elif Look.id == "meridian":
+	elif Look.kind == "meridian":
 		for i in 60: var v := Vector2.from_angle(i * TAU / 60.0); draw_line(c + v * (_half.x + 1.0), c + v * (_half.x + (6.0 if i % 5 == 0 else 3.5)), Color(Look.AMBER, 0.9 if i % 5 == 0 else 0.55), 1.4, true)
 	elif _box: draw_rect(Rect2(Vector2.ZERO, size), Look.EDGE, false, 2.0)
 	else: draw_arc(c, _half.x - 1, 0, TAU, 64, Color(1, 1, 1, 0.35), 2.0, true)
