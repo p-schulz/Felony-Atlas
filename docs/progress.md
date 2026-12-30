@@ -1446,4 +1446,4 @@ A trial, side by side with the poses by formula. On by default; Options > Game >
 - **Test site**: four walkers behind the start, green after the clips, grey by formula (`Person.motion` 2 and 1); Game menu > Test site > Walkers.
 - Pictures: `tests/shot.tscn -- map=test-site scene=motions eye=34,0,17.35,17.35,18.5 id=8 face=0` (eight phases a row: walk by formula, by clip, run by formula, by clip, leap); as a film `tests/motions.tscn`. Test `sandbox`.
 - Not done: players of a shared session see others jump in the old pose. Swimming, sitting and fighting are still by formula.
-- The macOS libraries have to be built again: the scripts ask for `PedBody.stride`.
+- `VERSION` is 1.5.0: merging releases Android, Linux and Windows. The macOS libraries have to be built again, the scripts ask for `PedBody.stride`.
