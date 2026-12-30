@@ -1409,3 +1409,4 @@ Version 1.1.0.
 - `large` makes the signs of a shot larger.
 - **Found on the way:** a comic picture asked for while another was being waited for crashed Godot. `ComicPages.pic` no longer asks twice. The page behind the menu could have hit that too; pages one reads wait in the dark for their pictures and could not.
 - `t_film` checks the lines on the pages against the script as well, and that every picture is there.
+- `VERSION` is 1.3.1: merging releases Android, Linux and Windows.
