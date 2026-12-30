@@ -22,6 +22,7 @@ var app := Handset.new()
 var photo := PhotoMode.new()
 var film := Cinema.new()
 var pages := ComicPages.new()
+var veil := Veil.new()
 var _tune := AudioStreamPlayer.new()
 var _rhythm := 0.0
 var view: TrafficView
@@ -152,6 +153,7 @@ func _ready() -> void:
 	photo.closed.connect(_city_closed)
 	add_child(_tune); _tune.bus = "Music" if AudioServer.get_bus_index("Music") >= 0 else "Master"
 	$Ui.add_child(pages); $Ui.move_child(pages, menu.get_index())
+	$Ui.add_child(veil)
 	$Ui.add_child(film); $Ui.move_child(film, menu.get_index())
 	film.over.connect(_film_over)
 	menu.trailer.connect(Showreel.run)
@@ -616,7 +618,7 @@ func _notification(what: int) -> void:
 func _escape() -> void:
 	if Benchmark.on: film.stop()
 	elif Cinema.on: film.skip()
-	elif pages.visible: pages.stop()
+	elif pages.visible and not menu.visible: pages.leave()
 	elif menu.visible: menu.back()
 	elif app.visible: app.back()
 	elif city.visible: city.close()
@@ -1127,7 +1129,7 @@ func _process(delta: float) -> void:
 	Prof.finish()
 	_keep(delta)
 ## Busy with something that hides the city.
-func away() -> bool: return menu.visible or app.visible or city.visible or paper.visible or photo.visible or pages.visible
+func away() -> bool: return menu.visible or app.visible or city.visible or paper.visible or photo.visible or pages.visible or veil.k > 0.6          # nobody drives in the dark
 ## The world saves itself: now and then, and when something was achieved.
 func _keep(delta: float) -> void:
 	_save_in -= delta

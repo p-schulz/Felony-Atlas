@@ -20,8 +20,8 @@ const GROUND := { "street": [800, 920, 330], "dawn": [800, 920, 330], "alley": [
 	"roof": [820, 850, 330], "garage": [560, 880, 430], "office": [700, 960, 560], "studio": [700, 960, 560], "archive": [800, 830, 330], "hospital": [840, 900, 470], "tower": [330, 960, 260], "booth": [790, 772, 440], "cellar": [420, 900, 450] }
 const NEON := { "alley": Rect2(1050, 330, 82, 180), "street": Rect2(330, 300, 96, 210) }
 const SMOKERS := ["garage", "ilse"]
-const TIP := Vector2(590, 462)     # of their cigarette
-const FAR := { "krall": "hat", "buyer": "hat", "mira": "slim", "ama": "slim", "yasmin": "slim", "edda": "slim", "ilse": "slim", "thal": "slim", "harms": "slim", "dispatch": "slim" }
+const TIP := Vector2(386, 500)     # of their cigarette
+const FAR := { "self": "self", "krall": "hat", "buyer": "hat", "mira": "slim", "ama": "slim", "yasmin": "slim", "edda": "slim", "ilse": "slim", "thal": "slim", "harms": "slim", "dispatch": "slim" }
 const MOODS := { "garage": "hard", "krall": "hard", "emil": "worn", "pfeil": "worn", "ilse": "worn" }
 ## Corners of the panels, on a page of 1600 x 900: quiet ones, and torn ones for the moments when things go wrong.
 const CALM := {
@@ -44,6 +44,9 @@ var _t := 0.0                      # s this page is open
 var _shown := 0                    # panels one can see
 var _wait := 0.0                   # s until the next one
 var _frames: Array[Frame] = []
+var _copy := BackBufferCopy.new()
+var _grade := ColorRect.new()      # over the pictures, below the words
+var _sample := false               # only shown behind the menu, to see what its settings do
 var _over := Control.new()         # boxes and buttons
 var _then := Callable()
 var _loading := {}                 # path -> true
@@ -69,7 +72,7 @@ class Frame extends Control:
 	func move(t: float) -> void:
 		visible = age >= 0.0
 		if not visible: return
-		var k := 1.0 - pow(1.0 - clampf(age / (0.22 if spec.torn else 0.5), 0.0, 1.0), 3.0)
+		var k := 1.0 - pow(1.0 - clampf((ComicPages.held(age) + 0.12) / (0.3 if spec.torn else 0.5), 0.0, 1.0), 3.0)
 		modulate.a = k
 		position = Vector2((1.0 - k) * (90.0 if spec.torn else 36.0) * (1.0 if spec.i % 2 else -1.0), 0)
 		if spec.torn and Settings.get_value("shake"): position += Vector2(sin(t * 61.0), cos(t * 53.0)) * 9.0 * maxf(0.0, 1.0 - age * 3.0)
@@ -91,7 +94,7 @@ class Frame extends Control:
 	## From a place's 1600 x 1000 to the page.
 	func ground() -> Transform2D:
 		var a := box.size.x / box.size.y
-		var wide: float = spec.wide * (1.0 - 0.025 * sin(age * 0.16))
+		var wide: float = spec.wide * (1.0 - 0.025 * sin(ComicPages.held(age, 5.0) * 0.32))
 		var tilt: float = spec.tilt
 		if tilt: wide *= 0.86
 		wide = minf(wide, minf(1600.0, 1000.0 * a) * (0.86 if tilt else 1.0))
@@ -100,12 +103,12 @@ class Frame extends Control:
 		return Transform2D(tilt, Vector2.ONE * box.size.x / wide, 0.0, box.get_center()) * Transform2D(0.0, -mid)
 	func figure(f: Dictionary) -> Transform2D:
 		var side: bool = (f.pic as String).ends_with("-side") and spec.figs.size() > 1
-		var head := minf(f.k * box.size.y, f.k * (0.85 if side else 1.15) * box.size.x)
+		var head := minf(f.k * (0.88 if side else 1.0) * box.size.y, f.k * (0.72 if side else 1.15) * box.size.x)
 		var x: float = f.x
 		if side: x = 0.5 + (x - 0.5) * clampf(1.9 - 0.6 * box.size.x / box.size.y, 1.0, 1.4)
 		var u := head / HEAD
 		var y := maxf(f.y * box.size.y, box.size.y - (1200.0 - FACE.y) * u)
-		var at := box.position + Vector2(x * box.size.x + sin(age * 0.23 + f.x * 5.0) * box.size.x * 0.012, y)
+		var at := box.position + Vector2(x * box.size.x + sin(ComicPages.held(age, 5.0) * 0.6 + f.x * 5.0) * box.size.x * 0.012, y + absf(sin(ComicPages.held(age, 5.0) * 0.9 + f.x * 3.0)) * u * 5.0)
 		return Transform2D(spec.tilt * 1.4, at) * Transform2D(0.0, Vector2(-u if f.get("flip", false) else u, u), 0.0, Vector2.ZERO) * Transform2D(0.0, -FACE)
 	static func span(r: Rect2) -> Transform2D: return Transform2D(Vector2(r.size.x, 0), Vector2(0, r.size.y), r.position)
 	func _draw() -> void:
@@ -119,7 +122,7 @@ class Frame extends Control:
 		put(self, page.pic(spec.pic), g * span(Rect2(0, 0, 1600, 1000)), Color(0.34, 0.3, 0.36) if spec.has("dark") else Color.WHITE)
 		if NEON.has(spec.place) and not spec.has("dark") and not spec.has("title"):
 			var on := 1.0
-			if Settings.get_value("flashes"): on = 0.25 if sin(age * 2.1) + sin(age * 5.3 + 1.0) > 1.45 or fmod(age, 6.0) < 0.12 else 0.92 + 0.08 * sin(age * 31.0)
+			if Settings.get_value("flashes"): var s: float = ComicPages.held(age); on = 0.25 if sin(s * 2.1) + sin(s * 5.3 + 1.0) > 1.45 or fmod(s, 6.0) < 0.12 else 0.92 + 0.08 * sin(s * 31.0)
 			put(self, page.pic("n-bar"), g * span(NEON[spec.place]), Color(1, 1, 1, on))
 		if bolt > 0.02 and not spec.figs.is_empty(): _red(bolt * 0.45)
 		for f: Dictionary in spec.stand: put(self, page.pic(f.pic), g * span(Rect2(f.x - f.h * 0.217, f.y - f.h * 1.067, f.h * 0.433, f.h * 1.1)))
@@ -140,7 +143,7 @@ class Frame extends Control:
 			if not f.get("smoke", false): continue
 			var m := figure(f)
 			var tip := m * TIP
-			var u := m.get_scale().y * HEAD
+			var u := absf(m.get_scale().y) * HEAD
 			put(air, null, span(Rect2(tip.x - u * 0.32, tip.y - u * 1.5, u * 0.64, u * 1.5)), Color(0, 1, 0, 1))
 	func _draw_edge() -> void:
 		var line := poly.duplicate()
@@ -149,8 +152,12 @@ class Frame extends Control:
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT); mouse_filter = MOUSE_FILTER_STOP; clip_contents = true
-	_over.set_anchors_and_offsets_preset(PRESET_FULL_RECT); _over.mouse_filter = MOUSE_FILTER_IGNORE; _over.z_index = 1
-	_over.draw.connect(_draw_over); add_child(_over)
+	_over.set_anchors_and_offsets_preset(PRESET_FULL_RECT); _over.mouse_filter = MOUSE_FILTER_IGNORE
+	_over.draw.connect(_draw_over)
+	_grade.material = ShaderMaterial.new(); _grade.material.shader = load("res://shaders/comic_grade.gdshader")
+	_grade.set_anchors_and_offsets_preset(PRESET_FULL_RECT); _grade.mouse_filter = MOUSE_FILTER_IGNORE
+	_copy.copy_mode = BackBufferCopy.COPY_MODE_VIEWPORT
+	for c: CanvasItem in [_copy, _grade, _over]: add_child(c)
 	resized.connect(func() -> void: if visible: _cut())
 	visible = false; set_process(false); set_process_input(false)
 static func table() -> Dictionary:
@@ -162,11 +169,16 @@ static func fits(mission: Dictionary) -> bool:
 		and not mission.has("own") and not mission.has("gen") and table().missions.has(mission.get("id", ""))
 func unit() -> float: return clampf(minf(size.x, size.y * 1.6) / 1600.0, 0.4, 2.4) if not _shape else clampf(size.x / 900.0, 0.4, 2.4)
 
-func open(lines: Array, how: Dictionary, then := Callable()) -> void:
+## Out of the dark, into the dark: the city sinks into black, the page comes out of it, and at the end the other way round.
+enum { READ, SINK, RISE, END }
+var _stage := READ
+func open(lines: Array, how: Dictionary, then := Callable(), dark := true) -> void:
 	_pages = _write(lines, how)
 	if _pages.is_empty(): if then.is_valid(): then.call(); return
-	_then = then
+	_then = then; mouse_filter = MOUSE_FILTER_STOP
 	visible = true; set_process(true); set_process_input(true)
+	_stage = READ; modulate.a = 1.0
+	if dark: _stage = SINK; modulate.a = 0.0; Game.main.veil.sink(1.3)
 	_loading.clear()
 	for p in _pages: for q: Dictionary in p.panels:
 		var need: Array = [q.pic] + (["n-bar"] if NEON.has(q.place) else [])
@@ -180,14 +192,40 @@ func pic(n: String) -> Texture2D:
 	var file := _file(n)
 	if _loading.get(file) == null: _loading[file] = ResourceLoader.load_threaded_get(file) if ResourceLoader.load_threaded_get_status(file) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE else load(file)
 	return _loading[file]
+## What the settings make of the pictures. While they change nothing, nothing is drawn for them.
+func _tint() -> void:
+	var m := Frame._breath
+	var t := held(Time.get_ticks_msec() / 1000.0)
+	m.set_shader_parameter("now", fmod(t, 3600.0)); m.set_shader_parameter("beat", fmod(t * Settings.get_value("comic_steps"), 61.0))
+	m.set_shader_parameter("fall", Settings.get_value("comic_rain") / 100.0); m.set_shader_parameter("grain", Settings.get_value("comic_grain") / 100.0)
+	var on := false
+	for k: String in ["brightness", "contrast", "saturation", "warmth", "vignette"]:
+		var v: int = Settings.get_value("comic_" + k)
+		_grade.material.set_shader_parameter(k, v / 100.0); on = on or v != Settings.COMIC["comic_" + k]
+	_grade.visible = on; _copy.visible = on
+## Page n of the prologue behind the menu; -1: away with it. Pages that are being read stay as they are.
+func sample(n: int) -> void:
+	if visible and not _sample: return
+	if n < 0:
+		if _sample: _sample = false; stop(false)
+		return
+	if not visible: open([], { "part": "prologue" }, Callable(), false)
+	_sample = true; set_process_input(false); mouse_filter = MOUSE_FILTER_IGNORE
+	_turn(posmod(n, _pages.size()))
+	_shown = _frames.size()
+	for f in _frames: f.age = 9.0
+	for b: Dictionary in _pages[_at].boxes: b.t = 99.0
 ## Everything is there without waiting for it.
 func _here() -> bool:
 	for f: String in _loading: if _loading[f] == null and ResourceLoader.load_threaded_get_status(f) == ResourceLoader.THREAD_LOAD_IN_PROGRESS: return false
 	return true
 ## Away with it, whatever is left to read. then: go on with the game; false: there is none any more.
-func stop(go_on := true) -> void:
+## dark: whoever calls sees to the veil.
+func stop(go_on := true, dark := false) -> void:
 	if not visible: return
-	visible = false; set_process(false); set_process_input(false)
+	_stage = READ; modulate.a = 1.0
+	if not dark: Game.main.veil.clear()
+	visible = false; set_process(false); set_process_input(false); _pace(false)
 	for f in _frames: f.queue_free()
 	_frames.clear(); _pages.clear()
 	for f: String in _loading: if _loading[f] == null: ResourceLoader.load_threaded_get(f)
@@ -195,12 +233,39 @@ func stop(go_on := true) -> void:
 	var f := _then
 	_then = Callable()
 	if go_on: Game.main.pages_closed(); if f.is_valid(): f.call()
+## The same, slowly. Asked for again meanwhile: at once.
+func leave() -> void:
+	if not visible: return
+	if _stage == READ or _stage == RISE:
+		_stage = END; Game.main.veil.sink(2.0, true)
+		if not Game.main.veil.still(): return
+	stop(true, true)
+	if not visible: Game.main.veil.rise(1.6, 0.4)          # else the next sequence has begun, still in the dark
+## Where in the dark it is; false: nothing to read yet, or no more.
+func _dawn() -> bool:
+	var veil: Veil = Game.main.veil
+	if _stage == SINK and veil.still() and _here():
+		_stage = RISE; modulate.a = 1.0; veil.rise(2.4, 0.4, true)
+		if _shown == 0: _show(); _frames[0].age = 1.0          # the first picture is there already
+	if _stage == END and veil.still(): leave(); return false
+	if _stage == RISE and veil.still(): _stage = READ
+	return _stage == READ or _stage == RISE and veil.k < 0.5
+## Like film: the whole game runs at 24 frames a second (comic_fps) while pages are read, but not the menu on top of them, and never faster than the setting.
+func _pace(film: bool) -> void:
+	var own: int = Settings.get_value("fps")
+	var slow: int = Settings.get_value("comic_fps")
+	Engine.max_fps = (slow if own <= 0 else mini(slow, own)) if film else own
+## Nothing glides here: everything keeps its pose for a moment and then jumps to the next, so many times a second (comic_steps).
+## slower: poses that change only every few of those.
+static func held(t: float, slower := 1.0) -> float:
+	var n: float = Settings.get_value("comic_steps") / slower
+	return floorf(t * n) / n
 func next() -> void:
-	if not _here(): return
+	if not _here() or _stage in [SINK, END]: return
 	if _shown < _frames.size(): _show(); return
 	if _t < 0.25: return
 	if _at + 1 < _pages.size(): _turn(_at + 1)
-	else: stop()
+	else: leave()
 func _turn(i: int) -> void:
 	_at = i; _t = 0.0; _shown = 0; _wait = 0.0
 	_cut()
@@ -213,8 +278,14 @@ func _show() -> void:
 	Game.sound.ui("title" if f.spec.torn and _shown == 1 else "click", -16.0)
 func _draw() -> void: draw_rect(Rect2(Vector2.ZERO, size), INK)
 func _process(dt: float) -> void:
-	if not _here(): return
-	dt = minf(dt, 0.1); _t += dt; _wait -= dt
+	var menu: StartMenu = Game.main.menu
+	_pace(not menu.visible or menu._page == "inks")
+	_tint()
+	if not _dawn() and _stage != END or not visible or not _here():
+		for f in _frames: f.move(_t)
+		_over.queue_redraw(); return
+	dt = minf(dt, 0.1); _t += dt
+	if not menu.visible: _wait -= dt          # nothing new appears while somebody turns the knobs
 	if _shown < _frames.size() and _wait <= 0.0: _show()
 	for f in _frames:
 		if f.age >= 0.0: f.age += dt
@@ -222,16 +293,24 @@ func _process(dt: float) -> void:
 	for b: Dictionary in _pages[_at].boxes: if b.t >= 0.0: b.t += dt
 	_over.queue_redraw()
 func _input(e: InputEvent) -> void:
+	var menu: StartMenu = Game.main.menu
+	if e is InputEventKey and e.keycode == KEY_F6 and Settings.get_value("dev"):
+		if e.pressed and not e.echo and not _stage in [SINK, END]:
+			_stage = READ; Game.main.veil.clear()
+			if menu.visible: menu.leave_page()
+			else: menu.over_page()
+		get_viewport().set_input_as_handled(); return
+	if menu.visible: return
 	if e is InputEventKey and (e.is_action("ui_cancel") or e.alt_pressed): return          # the main scene's business
 	if e is InputEventJoypadButton and e.button_index == JOY_BUTTON_START: return
 	if e is InputEventKey or e is InputEventJoypadButton:
 		if e.pressed and not (e is InputEventKey and (e.echo or e.keycode in [KEY_SHIFT, KEY_CTRL, KEY_META, KEY_ALT])):
-			if e is InputEventJoypadButton and e.button_index == Keys.no(): stop()
+			if e is InputEventJoypadButton and e.button_index == Keys.no(): leave()
 			else: next()
 		get_viewport().set_input_as_handled()
 func _gui_input(e: InputEvent) -> void:
 	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
-		if _skip.has_point(e.position): stop()
+		if _skip.has_point(e.position): leave()
 		else: next()
 	accept_event()
 
@@ -361,6 +440,7 @@ func _page(panels: Array, torn: bool, nth: int) -> Dictionary:
 		var left := i % 2 == 0
 		if p.figs.size() == 1 and p.say: p.figs[0].x = 0.63 if left else 0.37
 		elif p.figs.size() == 2 and p.figs[1].has("front"): p.figs[0].x = 0.64 if left else 0.36; p.figs[1].x = 0.17 if left else 0.83
+		for f: Dictionary in p.figs: if not (f.pic as String).ends_with("-side") and not f.has("front"): f.flip = f.x < 0.5
 		for t: String in p.nar: out.boxes.append({ "panel": i, "who": "", "text": t, "t": -1.0 })
 		for l: Array in p.say: out.boxes.append({ "panel": i, "who": l[0], "text": l[1], "t": -1.0 })
 	return out
@@ -400,7 +480,7 @@ func _cut() -> void:
 		if f.spec.stand: f.spec.wide = clampf(f.spec.tall / 0.42 * f.box.size.x / f.box.size.y, 500.0, 1600.0)
 		f.age = 9.0 if i < _shown else -1.0
 		add_child(f); _frames.append(f); f.move(_t)
-	move_child(_over, -1)
+	for c: CanvasItem in [_copy, _grade, _over]: move_child(c, -1)
 	for i in page.boxes.size(): _place(page, page.boxes[i])
 	_over.queue_redraw()
 func _rows(n: int, torn: bool) -> Array:
@@ -469,7 +549,7 @@ func _draw_over() -> void:
 	if page.has("title"): _draw_title(page.title, u)
 	for b: Dictionary in page.boxes:
 		var step: float = b.get("step", 0) * 1.7 + (0.9 if page.has("title") else 0.0)
-		var a := clampf((b.t - 0.28 - step) / 0.22, 0.0, 1.0)
+		var a := clampf((held(b.t) - 0.12 - step) / 0.25, 0.0, 1.0)
 		if a <= 0.0: continue
 		var r: Rect2 = b.rect
 		r.position.y += (1.0 - a) * 12.0 * u
@@ -488,13 +568,14 @@ func _draw_over() -> void:
 		_over.draw_rect(r, Color(INK, 0.86 * a)); _over.draw_rect(r, Color(BONE, 0.5 * a), false, 1.5 * u)
 		_over.draw_string(f, r.position + Vector2(px * 0.6, px * 1.2), text, HORIZONTAL_ALIGNMENT_LEFT, -1, px, Color(BONE, a))
 		return r
+	if _sample: return
 	var pad: bool = Game.main.pad.active
 	_skip = button.call(("" if Game.touch else (Signs.pad(Keys.no()) if pad else Signs.code(KEY_ESCAPE)) + " ") + tr("Skip"), false, 0.75)
 	_skip = _skip.grow(10.0 * u)
-	if _shown >= _frames.size() and _t > 1.0: button.call(("" if Game.touch else (Signs.pad(Keys.yes()) if pad else Signs.key("use")) + " ") + tr("Next page"), true, 0.8 + 0.2 * sin(_t * 3.0))
+	if _shown >= _frames.size() and _t > 1.0: button.call(("" if Game.touch else (Signs.pad(Keys.yes()) if pad else Signs.key("use")) + " ") + tr("Next page"), true, 0.8 + 0.2 * sin(held(_t) * 3.0))
 func _draw_title(words: Array, u: float) -> void:
 	var f := Comic.face()
-	var a := clampf((_t - 0.3) / 0.5, 0.0, 1.0)
+	var a := clampf((held(_t) - 0.25) / 0.5, 0.0, 1.0)
 	var px := roundi((190.0 if not _shape else 150.0) * u)
 	while f.get_string_size(tr(words[-1]), HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > size.x * 0.86: px = roundi(px * 0.94)
 	var y := size.y * (0.20 if not _shape else 0.18)

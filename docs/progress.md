@@ -1339,3 +1339,27 @@ Version 1.1.0.
 
 - Whoever drives to a goal behind them (armoured van, police, rivals) backs up to turn round. With a wall or a car behind, they kept trying for ever. Now they pull forward with the wheel turned and try again (`Classic._drive`).
 - 180 armoured vans in the test town: 6 never left before, none now. The test `money` failed in CI now and then because of it.
+
+## The comic, drawn like a cartoon
+
+- People: flat colours, one tone of shadow (`shade`), an ink line around everything (`inked`). New faces, bodies in profile, backs in colour instead of black cut-outs. The black figure with a red edge is left for lightning and for people nobody may recognise.
+- Places: `quad` airbrushes every large plane towards the light of the place (`SUN`). Skies are gradients with long soft clouds in red, violet, blue or dawn (`SKIES`, `OF`); red has the most of them. Towers have ribs, a lit side and few windows.
+- The people far away wear colours and have faces, Mika the orange jacket (`s-self`).
+- 24 fps while pages are open (`ComicPages.FPS`), never more than the setting; the menu on top keeps its own pace. Rain falls at about a third of its speed.
+- Two in profile keep a little distance.
+- Draw all of it again: `node tools/make-comic.mjs`. Test: `only=pages`.
+
+## Straight lines, and a comic that does not glide
+
+- People are cut from straight lines: `sharp` in `tools/deco-people.mjs` leaves a fifth of every rounding while a person is drawn. Heads look a little to the left, so there is a jaw to see; men have wide ones, thick necks and broad shoulders. The game mirrors a face so that it looks at whoever it talks to.
+- A neck stands in its collar: it is drawn over the back of the clothes and under shirt, lapels and collar, with the shadow of the jaw on it. A collar from the side narrows into the lapel; one of even width looks like a scarf.
+- Nothing glides: `ComicPages.held` keeps every pose, eight a second. Panels, words, rain, smoke, neon and grain follow it; people and cameras change theirs less often. Lightning does not wait.
+- Developer mode, Options > Graphics > Tools > **Comic picture**: brightness, contrast, saturation, warmth, dark corners, grain, speed of the rain, poses a second, frame limit, with a page of the prologue behind it. **F6** while a sequence runs opens the same beside its page; F6 or Escape closes it and the sequence goes on. `Settings.COMIC` has the defaults, `comic_grade.gdshader` the picture; it is only drawn if something differs. Words are left alone.
+- Test: `only=pages,german`.
+- `VERSION` is 1.2.1: merging releases Android, Linux and Windows. macOS is built locally.
+
+## Out of the dark
+
+- A comic sequence begins and ends in black (`Veil`, `veil.gdshader`): the city sinks for 1.3 s, 0.4 s of nothing, then the first picture comes up for 2.4 s, its lights first and red as embers. The end is the same backwards: 2 s down, 1.6 s for the city.
+- The city stands still until it can be seen again. Words begin when the picture can be made out. Skipping fades as well; skipping twice does not. One sequence after another stays in the dark between them. The settings page has no fade.
+- Test: `only=pages`.

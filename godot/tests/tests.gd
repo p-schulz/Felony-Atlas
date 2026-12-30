@@ -2637,6 +2637,7 @@ func t_again() -> void:
 func t_pages() -> void:
 	await fresh()
 	var g: ComicPages = main.pages
+	main.veil.off = true
 	var d := ComicPages.table()
 	var seen := {}
 	for m: Dictionary in Story.data.missions:
@@ -2671,13 +2672,47 @@ func t_pages() -> void:
 	main.show_pages(Game.story._lines(m.intro, { "x": 0.0, "y": 0.0 }), { "part": "in", "mission": m }, func() -> void: ends[0] += 1)
 	main._escape()
 	ok(not g.visible and ends[0] == 2, "Escape skips all of it")
+	main.veil.off = false
+	main.show_pages(Game.story._lines(m.intro, { "x": 0.0, "y": 0.0 }), { "part": "in", "mission": m }, func() -> void: ends[0] += 1)
+	ok(g._stage == ComicPages.SINK and main.veil.visible, "first the city goes dark")
+	main.veil.k = 1.0
+	for i in 200: if not g._here() or g._stage == ComicPages.SINK: await get_tree().process_frame
+	ok(g._stage == ComicPages.RISE and g._shown == 1, "then the first picture comes out of it")
+	main.veil.k = 0.2; main._escape(); ok(g.visible and ends[0] == 2, "it does not end at once")
+	main.veil.k = 1.0; await get_tree().process_frame
+	ok(not g.visible and ends[0] == 3 and main.veil.k > 0.9 and main.away(), "but in the dark, where the city still waits")
+	main.veil.clear(); main.veil.off = true
 	main.menu.visible = true
 	main.tell_prologue()
 	ok(g.visible and not main.menu.visible and g._pages.size() > 5, "the prologue")
+	await get_tree().process_frame
+	ok(Engine.max_fps == 24, "at the pace of a film", Engine.max_fps)
 	main._escape()
+	ok(Engine.max_fps == Settings.get_value("fps"), "and back at that of the game", Engine.max_fps)
 	await get_tree().process_frame
 	await get_tree().process_frame
 	ok(not g.visible and main.menu.visible, "and back to the menu")
+	Settings.put("dev", true); main.menu.open(); main.menu._go("options"); main.menu._go("graphics"); main.menu._go("dev"); main.menu._go("inks"); main.menu._layout()
+	await get_tree().process_frame
+	ok(g.visible and g._sample and not g._grade.visible and not main.menu._back.visible, "a page behind the menu, for its settings")
+	Settings.put("comic_saturation", 0); await get_tree().process_frame
+	ok(g._grade.visible, "which are to be seen on it")
+	main.menu._reset_comic(); ok(Settings.get_value("comic_saturation") == 100, "and forgotten again")
+	main._escape(); main.menu._layout(); await get_tree().process_frame
+	ok(not g.visible and main.menu.visible and main.menu._page == "dev", "Escape leads back to the tools", main.menu._page)
+	main.menu.visible = false
+	main.show_pages([], { "part": "prologue" }, Callable())
+	for i in 200: if g._stage != ComicPages.READ: await get_tree().process_frame
+	var f6 := InputEventKey.new(); f6.keycode = KEY_F6; f6.pressed = true
+	g._input(f6)
+	await get_tree().process_frame
+	ok(main.menu.visible and main.menu._page == "inks" and g.visible and not g._sample, "F6 puts the settings over the page one reads")
+	main._escape()
+	ok(not main.menu.visible and g.visible and main.menu._page == "dev", "Escape closes them, not the story", main.menu._page)
+	main._escape(); ok(not g.visible, "and then the story")
+	main.menu.visible = true
+	Settings.put("dev", false)
+	ok(ComicPages.held(0.99) == 0.875 and ComicPages.held(1.0) == 1.0, "poses are held")
 	main.menu.visible = false
 	Game.classic.heat = 2.0
 	ok(not ComicPages.fits(m), "not with the police about")

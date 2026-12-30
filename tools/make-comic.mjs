@@ -5,7 +5,7 @@ import { createRequire } from 'node:module';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { person, PEOPLE } from './deco-people.mjs';
-import { scene, defs, stand, STYLES, PLACES, THINGS } from './deco-places.mjs';
+import { scene, stand, STYLES, PLACES, THINGS } from './deco-places.mjs';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const root = fileURLToPath(new URL('../godot/assets/', import.meta.url)), s = STYLES.blood, only = process.argv[2] ?? '';
 mkdirSync(root + 'comic', { recursive: true });
@@ -15,18 +15,19 @@ const svg = (box, inner, w, h) => `<svg xmlns="http://www.w3.org/2000/svg" viewB
 const jobs = [];
 const add = (name, box, inner, w, h, type = 'webp') => { if (name.includes(only)) jobs.push([`${name}.${type}`, svg(box, inner, w, h), w, h, type]); };
 for (const p of Object.keys(PLACES)) add(`comic/p-${p}`, '0 0 1600 1000', scene(s, p), 1600, 1000);
-for (const t of Object.keys(THINGS)) add(`comic/t-${t}`, '0 0 1600 1000', defs(s) + THINGS[t](s), 1280, 800);
+for (const t of Object.keys(THINGS)) add(`comic/t-${t}`, '0 0 1600 1000', scene(s, 't-' + t), 1280, 800);
 const MOODS = { garage: 'hard', krall: 'hard', emil: 'worn', pfeil: 'worn', ilse: 'worn' };
 for (const id of Object.keys(PEOPLE)) {
-  if (id !== 'elf') for (const [k, view, light, mood] of [['calm', 'front', 'key', 'calm'], ['hard', 'front', 'key', 'hard'], ['worn', 'front', 'key', 'worn'], ['rim', 'front', 'rim', 'calm'], ['side', 'side', 'key', 'calm'], ['back', 'back', 'rim', 'calm']])
+  if (id !== 'elf') for (const [k, view, light, mood] of [['calm', 'front', 'key', 'calm'], ['hard', 'front', 'key', 'hard'], ['worn', 'front', 'key', 'worn'], ['rim', 'front', 'rim', 'calm'], ['side', 'side', 'key', 'calm'], ['back', 'back', 'dusk', 'calm']])
     add(`comic/f-${id}-${k}`, '0 0 1000 1200', person(id, view, light, mood, s), 800, 960);
   const cone = id === 'elf' ? 60 : 0;
-  add(`faces/${id}`, `${220 - cone} ${40 - cone * 1.6} ${560 + 2 * cone} ${560 + 2 * cone}`, `<rect width="1000" height="1200" y="-200" fill="${s.skyTop}"/><circle cx="500" cy="340" r="270" fill="${s.skyLow}" opacity=".6"/>` + person(id, 'front', id === 'tipster' ? 'rim' : 'key', MOODS[id] ?? 'calm', s), 256, 256, 'png');
+  add(`faces/${id}`, `${220 - cone} ${40 - cone * 1.6} ${560 + 2 * cone} ${560 + 2 * cone}`, `<linearGradient id="sk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a1238"/><stop offset=".55" stop-color="#8a2a34"/><stop offset="1" stop-color="#d8623a"/></linearGradient><rect width="1000" height="900" y="-200" fill="url(#sk)"/>` + person(id, 'front', id === 'tipster' ? 'rim' : 'key', MOODS[id] ?? 'calm', s), 256, 256, 'png');
 }
-for (const [id, t] of [['phone', 'phone'], ['scanner', 'radio']]) add(`faces/${id}`, '400 160 800 800', defs(s) + THINGS[t](s), 256, 256, 'png');
-// Mika with a receiver, and three people far away.
-add('comic/f-self-ear', '0 0 1000 1200', person('self', 'side', 'key', 'calm', s) + `<g transform="translate(20 0)"><path d="M300 1210 L430 760 L500 560 L590 600 L560 800 L520 1210 Z" fill="#8a3f16"/><path d="M430 1210 L500 800 L545 580 L590 600 L560 800 L520 1210 Z" fill="#1c0f0a"/><g transform="translate(528 420) rotate(-30) scale(.92)"><path d="M-22 -110 Q34 -112 36 -66 L20 -44 L14 74 L32 94 Q28 138 -26 130 Q-6 20 -22 -110 Z" fill="#07060a" stroke="${s.lamp}" stroke-width="4"/></g><path d="M486 470 L560 436 L596 470 L600 560 L560 610 L500 588 Z" fill="#c98a68"/><path d="M548 442 L596 470 L600 560 L560 610 Z" fill="#3a1f18"/><path d="M500 498 L566 476 M502 528 L574 508 M508 558 L574 542" stroke="#3a1f18" stroke-width="5" fill="none"/></g>`, 800, 960);
-for (const [id, o] of [['man', {}], ['slim', { slim: 1 }], ['hat', { hat: 1 }]]) add(`comic/s-${id}`, '-130 -640 260 660', stand(0, 0, 600, { ...o, rim: s.sky }), 260, 660);
+for (const [id, t] of [['phone', 'phone'], ['scanner', 'radio']]) add(`faces/${id}`, '400 160 800 800', scene(s, 't-' + t), 256, 256, 'png');
+// Mika with a receiver, and four people far away.
+add('comic/f-self-ear', '0 0 1000 1200', person('self', 'side', 'key', 'calm', s) + `<g transform="translate(20 0)"><path d="M330 1210 L440 780 L500 560 L596 600 L570 800 L540 1210 Z" fill="#d9621c" stroke="#08070a" stroke-width="7" stroke-linejoin="round"/><path d="M330 1210 L440 780 L500 560 L526 571 L490 800 L430 1210 Z" fill="#74402b"/><g transform="translate(528 420) rotate(-30) scale(.92)"><path d="M-22 -110 Q34 -112 36 -66 L20 -44 L14 74 L32 94 Q28 138 -26 130 Q-6 20 -22 -110 Z" fill="#23222c" stroke="#08070a" stroke-width="6"/></g><path d="M486 470 L560 436 L596 470 L600 560 L560 610 L500 588 Z" fill="#d9a183" stroke="#08070a" stroke-width="6" stroke-linejoin="round"/><path d="M500 498 L566 476 M502 528 L574 508 M508 558 L574 542" stroke="#08070a" stroke-width="4" fill="none"/></g>`, 800, 960);
+const FAR = { man: { cloth: '#5a6076', legs: '#30344a' }, self: { cloth: '#d9621c', under: '#23262d', legs: '#2f3a55' }, slim: { slim: 1, cloth: '#7a2f4c', hair: '#4a2a22' }, hat: { hat: 1, cloth: '#6c6470' } };
+for (const [id, o] of Object.entries(FAR)) add(`comic/s-${id}`, '-130 -640 260 660', stand(0, 0, 600, o), 260, 660);
 // A sign that flickers: three letters every language knows.
 const tube = (w, c, o = 1) => ['B', 'A', 'R'].map((q, i) => `<text x="90" y="${150 + i * 150}" font-family="League Gothic" font-size="170" text-anchor="middle" fill="none" stroke="${c}" stroke-width="${w}" opacity="${o}">${q}</text>`).join('') + `<rect x="24" y="14" width="132" height="462" rx="26" fill="none" stroke="${c}" stroke-width="${w}" opacity="${o}"/>`;
 add('comic/n-bar', '-40 -40 260 570', `<filter id="b"><feGaussianBlur stdDeviation="14"/></filter><g filter="url(#b)">${tube(22, s.sky, 0.8)}</g>${tube(8, '#ff5a48')}${tube(3, '#ffe2d4')}`, 260, 570);
