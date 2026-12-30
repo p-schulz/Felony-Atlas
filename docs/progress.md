@@ -1447,3 +1447,19 @@ A trial, side by side with the poses by formula. On by default; Options > Game >
 - Pictures: `tests/shot.tscn -- map=test-site scene=motions eye=34,0,17.35,17.35,18.5 id=8 face=0` (eight phases a row: walk by formula, by clip, run by formula, by clip, leap); as a film `tests/motions.tscn`. Test `sandbox`.
 - Not done: players of a shared session see others jump in the old pose. Swimming, sitting and fighting are still by formula.
 - `VERSION` is 1.5.0: merging releases Android, Linux and Windows. The macOS libraries have to be built again, the scripts ask for `PedBody.stride`.
+
+## Heads and hands after scans
+
+Our own heads were made of smooth solids. Eyes and ears were fine, mouths looked pinched. Now a scanned head and a scanned hand lie under everyone.
+
+- **Source**: Human Base Meshes by Blender Studio (bundle 1.4.1), head and hand by Dan Ulrich. CC0 according to its README and to the data of each asset; the file also holds a stray licence text of the Rain rig (CC BY), which is about other meshes.
+  `tools/take-scans.py` takes the two out, `tools/sculpt/scan_head.npz` and `scan_hand.npz` (270 kB) are in the repository.
+- **The head** (`scanned_head` in `tools/sculpt-people.py`): some 100 pairs of points and a thin plate spline between them. Lids go onto the almond the faces are painted with, brows, nose, lips and chin to where paint and shader expect them,
+  skull and neck onto the old form. So hair, hats, glasses, beards, painted faces, blinking and expressions stay as they were. The eyeballs are ours. Nose narrower than in the scan, chin further ahead: women looked wrong otherwise.
+- **The hand** (`scanned_hand`): each finger is laid along the line our bones bend it on (`finger_line`), so grips and weights stay. The scan has neither nails nor lines at this size; folds, wrinkles, lines and nails are cut in (`wrinkles`).
+- **The mouth opens** along the line between the lips and no longer as a box (`apart` in `person.gdshaderinc`). The scan's lips are not joined, so there is a sheet behind them on which the shader paints the teeth.
+- **Women**: the chin goes back less (7 mm instead of 12), the old value was made for the old chin.
+- **Paint**: the line beside the nose moved with the nose and is fainter, as is the one below the eye: the shape has them now.
+- Triangles as before (13,000 a head, 4,200 a hand close by). The two simplest bodies (`body_mid`, `body_far`), for the distance, still come from the smooth solids alone.
+- To rebuild: `python3 tools/sculpt-people.py head hand`, then the four lines at the top of `tools/reduce-models.py`; `lods.res` does not change.
+- Not done: everyone shares one skull and one hand, told apart by the shader, paint and hair, as before.

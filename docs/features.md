@@ -170,7 +170,7 @@ Everything, sorted. The short version is in the [README](../README.md#the-short-
 
 - **Traffic with rules.** Lights, right of way, bus stops, cyclists who stop at red. I know. Suspend your disbelief.
 - **Traffic jams.** They spread. They have causes. You are usually one of them.
-- **Pedestrians with faces.** They blink, look around, check their watch and put their hands in their pockets. They have fingers now. You will still only see them for four seconds.
+- **Pedestrians with faces.** They blink, look around, check their watch and put their hands in their pockets. They have fingers now, and fingernails. You will still only see them for four seconds.
 - **Proper steps.** People walk and run after animated clips instead of a formula. The formula took 276 steps a minute, which is a sewing machine. Jump while running and you leap.
 - **Pedestrians on e-scooters.** On the pavement. At you.
 - **Local services.** Police, ambulances and fire engines look like the country you are in, down to the uniforms. You get arrested in the right colours.

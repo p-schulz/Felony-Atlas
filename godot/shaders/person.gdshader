@@ -107,7 +107,7 @@ void fragment() {
 			// The mouth, when it is open: dark, and teeth at the top.
 			float open = look_up(LOOKS + 12, v_row).x;
 			if (open > 0.02 && front > 0.5 && abs(q.z) < 0.0215) {
-				float gap = smoothstep(-0.0645, -0.0685, q.y), in_ = smoothstep(0.10, 0.18, gap) * smoothstep(0.92, 0.84, gap) * smoothstep(0.0215, 0.0190, abs(q.z)) * smoothstep(0.02, 0.10, open);
+				float gap = smoothstep(-0.0645, -0.0685, q.y + 0.0017 - 6.9 * q.z * q.z), in_ = smoothstep(0.10, 0.18, gap) * smoothstep(0.92, 0.84, gap) * smoothstep(0.0215, 0.0190, abs(q.z)) * smoothstep(0.02, 0.10, open);
 				vec3 deep = mix(vec3(0.055, 0.012, 0.012), vec3(0.34, 0.31, 0.26) * (1.0 - 0.5 * smoothstep(0.35, 0.5, abs(fract(q.z / 0.0068) - 0.5))), smoothstep(0.46, 0.40, gap) * smoothstep(0.017, 0.013, abs(q.z)));
 				albedo = mix(albedo, deep, in_); gloss = mix(gloss, 0.35, in_);
 			}

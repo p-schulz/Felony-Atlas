@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Sculpts heads and hands of the people with Blender's Python module (pip install bpy==5.3.1 scipy pillow, no window, no Blender needed):
-    python3 tools/sculpt-people.py [head] [hand] [body]       about four minutes
-A form of smooth solids, as in build-people.py, but with everything a face and a hand have: lids over eyeballs, wings of a nose, a rim
-of an ear, pads, tendons, folds. Triangles 0.7 mm wide are made of it; Blender reduces them (most stay at eyes, nose and mouth),
-unwraps the result and bakes what got lost into a normal map. Results, kept in the repository so that build-people.py works without
+    python3 tools/sculpt-people.py [head] [hand] [body]       about four minutes, half a minute without the body
+Head and hand are two scans (tools/take-scans.py, CC0), pulled onto our landmarks: eyes, brows, nose and lips where the faces are
+painted and the shader moves them, skull and neck on the form of smooth solids below, for which hair, hats and collars are made,
+fingers on the lines the bones bend them on. Folds and nails are cut into the hand. Blender rounds the result, reduces it (most
+triangles stay at eyes, nose and mouth), unwraps the result and bakes what got lost into a normal map. Results, kept in the repository so that build-people.py works without
 Blender: tools/sculpt/<head|hand>_<hero|near>.npz and godot/assets/textures/people_bumps.webp (above half a head and a hand, below
 the folds of clothes: a cloth simulation over the body).
 """
@@ -124,14 +125,118 @@ def shade(f,P,N):                                 # how soon the outside is met 
     ao=np.ones(len(P))
     for r in (.012,.025,.05): ao-=.9*np.clip(r-f(P+N*r),0,r)/r/3
     return np.clip(ao,.25,1)
+# ---------- a scanned head on our landmarks ----------
+def ball_at(y,z,more=0.):                         # the front of the eyeball
+    return EYE[0]+(.0136+more)*np.sqrt(np.clip(1-((np.abs(y)-EYE[1])/.0176)**2-((z-EYE[2])/.0133)**2,0.,1))
+def visible(P,T,X,N,n=48,far=.4):                 # how much of the sky a point sees
+    from mathutils.bvhtree import BVHTree
+    from mathutils import Vector
+    t=BVHTree.FromPolygons(P.tolist(),T.tolist()); i=np.arange(n)+.5; z=1-i/n; a=i*2.399963; D=np.stack([np.sqrt(1-z*z)*np.cos(a),np.sqrt(1-z*z)*np.sin(a),z],1); o=np.zeros(len(X))
+    for k,(x,m) in enumerate(zip(X,N)):
+        u=np.cross(m,[1,0,0] if abs(m[0])<.8 else [0,1,0]); u/=np.sqrt(u@u); R=D@np.stack([u,np.cross(m,u),m]); s=Vector(x+m*3e-4)
+        o[k]=sum(D[j,2]*(t.ray_cast(s,Vector(d),far)[0] is None) for j,d in enumerate(R))/D[:,2].sum()
+    return o
+def normals(P,T):
+    n=np.zeros_like(P); w=np.cross(P[T[:,1]]-P[T[:,0]],P[T[:,2]]-P[T[:,0]]); [np.add.at(n,T[:,i],w) for i in range(3)]; return n/np.maximum(norm(n),1e-12)[:,None]
+def tri(F): four=F[:,3]>=0; return np.concatenate([F[:,:3],F[four][:,[0,2,3]]])
+def scanned_head():
+    """The head of tools/take-scans.py: moved so that lids, nose, mouth and chin are where the faces are painted and the shader
+    blinks and talks; skull and neck go onto the form above, for which hair, hats and collars are made. Returns points and triangles."""
+    from mathutils.bvhtree import BVHTree
+    from mathutils import Vector
+    from scipy.interpolate import RBFInterpolator
+    z=np.load(ROOT/'sculpt/scan_head.npz'); E=z['E']; k=.063/(E[0]-E[1])[1]; P=(z['P']-E.mean(0))*k+A([.0690,0,.004]); F=z['F']; T=tri(F)
+    from scipy.spatial import cKDTree
+    d,j=cKDTree(P).query(P*A([1,-1,1])); print('  halves differ by',np.percentile(d,[50,99,100])); P=np.where((d<.004)[:,None]&(j[j]==np.arange(len(P)))[:,None],(P+P[j]*A([1,-1,1]))/2,P)      # the same on both sides
+    t=BVHTree.FromPolygons(P.tolist(),T.tolist())
+    def x(y,h): r=t.ray_cast(Vector((.3,y,h)),Vector((-1,0,0))); return r[0][0] if r[0] else -1.
+    src,dst=[],[]
+    def put(a,b): src.append(a); dst.append(b)
+    # The rim of the lids: where the eyeball of the scan begins to show.
+    c,r=A([.0690,.0315,.004]),.0119*k; shows=lambda y,h: np.hypot(y-c[1],h-c[2])<r*.985 and x(y,h)<c[0]+np.sqrt(r*r-(y-c[1])**2-(h-c[2])**2)-.0006
+    ys=np.arange(.018,.047,.0004); hs=np.arange(.018,-.014,-.0003); rim=[(y,h[0],h[-1]) for y in ys for h in [[h for h in hs if shows(y,h)]] if len(h)>1]; rim=A(rim); a,b=rim[0,0],rim[-1,0]; print('  eye of the scan',a,b,rim[:,1].max(),rim[:,2].min())
+    for q in np.linspace(.03,.97,11):
+        y=a+(b-a)*q; n=np.abs(rim[:,0]-y).argmin(); y2=.0315+(q*2-1)*.0146
+        for up in (1,0):
+            h=rim[n,1 if up else 2]; h2=float(lid_line(A(y2),up)); s=(h+(.0003 if up else -.0003)); put([y and x(y,s+(.0004 if up else -.0004)),y,s],[ball_at(y2,h2,.0010),y2,h2])
+    # A line of points on the skin from there to there, moved in height and to the side only (dx: ahead).
+    def skin(y,h,y2,h2,dx=0.): X=x(y,h); put([X,y,h],[X+dx,y2,h2])
+    for y in (0,.010,.020,.032,.044): skin(y,.0215,y,.0225,.002)                                              # brow
+    skin(.032,.0135,.0325,.0150); skin(.022,.0130,.0220,.0145); skin(.042,.0120,.0425,.0130)                   # above the lid
+    skin(.032,-.0100,.032,-.0125); skin(.022,-.0100,.0215,-.0120); skin(.043,-.0080,.0435,-.0095)              # below the eye
+    skin(0,-.0300,0,-.0272,.0010); skin(.0070,-.0300,.0060,-.0274); skin(0,-.0400,0,-.0395,-.0045); skin(.0165,-.0340,.0143,-.0325,.0010); skin(.0170,-.0270,.0146,-.0262,.0010); skin(0,-.0480,0,-.0480,-.0040); skin(0,.004,0,.004,.001); skin(0,-.0150,0,-.0130,.0010); skin(.008,-.0150,.0068,-.0130,.001)
+    for y,y2,h2 in ((0,0,-.0660),(.008,.0075,-.0655),(.016,.0145,-.0643),(.0245,.0222,-.0628)): skin(y,-.0668,y2,h2,-.0035*(1-y/.03))      # between the lips
+    skin(0,-.0605,0,-.0602,-.0035); skin(0,-.0735,0,-.0728,-.0020); skin(.010,-.0735,.0095,-.0722); skin(0,-.0800,0,-.0800); skin(0,-.0950,0,-.0950,.0035); skin(.012,-.0950,.0120,-.0950,.0030); skin(0,-.1040,0,-.1045,.0055); skin(.012,-.1040,.0120,-.1040,.0045)
+    for y,h in ((.030,-.045),(.045,-.030),(.045,-.060),(.030,-.080),(.056,-.010),(.060,-.045)): skin(y,h,y*(.985),h)
+    # Skull and neck: many points, each to the nearest place on the old form. Not the ears.
+    N=normals(P,T); y=np.abs(P[:,1]); ears=(y>.066)&(np.abs(P[:,2]+.002)<.040)&(P[:,0]>-.040)&(P[:,0]<.015)
+    on=((P[:,2]>.052)|(P[:,0]<-.045)|((P[:,2]<-.104)&(P[:,0]<.045)))&~ears&(P[:,2]>-.165)&((P[:,2]>-.1)|(y<.078)); I=np.where(on)[0]; rng=np.random.default_rng(3); keep=[]
+    for i in rng.permutation(I):
+        if all(norm(P[i]-P[j])>.017 for j in keep): keep.append(i)
+    Q=pull(head,P[keep],14,.004)
+    for i,q in zip(keep,Q): put(P[i],q)
+    for s in (1,-1): put([-.022,.074*s,-.002],[-.020,.0725*s,-.001]); put([-.012,.074*s,-.020],[-.010,.0720*s,-.020])      # where the ears grow
+    src,dst=A(src),A(dst); m=src[:,1]>1e-4; m[-len(keep)-4:]=False
+    src,dst=np.concatenate([src,src[m]*A([1,-1,1])]),np.concatenate([dst,dst[m]*A([1,-1,1])]); _,u=np.unique(np.round(src,5),axis=0,return_index=True)
+    P=P+RBFInterpolator(src[u],(dst-src)[u],kernel='thin_plate_spline',smoothing=2e-7)(P)
+    # What nobody sees from outside goes: the inside of the mouth and behind the lids.
+    seen=visible(P,T,P,normals(P,T),24,.25)>0; near=head(P)<.012; F=F[(seen[F]&(F>=0)).any(1)&((P[:,2]>-.09)|near)[F[:,:3]].all(1)&(P[F[:,:3]][...,2]>-.160).all(1)]; u,i=np.unique(np.maximum(F,0),return_inverse=True); i=i.reshape(F.shape); P=P[u]; F=np.where(F<0,-1,i)
+    P,T=rounder(P,F,2)
+    low=P[:,2]<-.1435; P[low,2]=-.1435; T=T[~low[T].all(1)]; u,i=np.unique(T,return_inverse=True); P,T=P[u],i.reshape(-1,3)
+    # The eyeballs: ours, on which the shader paints.
+    n=40; g=np.linspace(-1,1,n); gy,gz=np.meshgrid(g,g,indexing='ij'); y,h=.0315+gy.ravel()*.0170,.0045+gz.ravel()*.0095; B=np.stack([ball_at(y,h),y,h],1); i=np.arange(n*n).reshape(n,n); a,b,c,d=i[:-1,:-1].ravel(),i[1:,:-1].ravel(),i[1:,1:].ravel(),i[:-1,1:].ravel(); t=np.concatenate([np.stack([a,b,c],1),np.stack([a,c,d],1)])
+    for s in (1,-1): T=np.concatenate([T,(t if s>0 else t[:,::-1])+len(P)]); P=np.concatenate([P,B*A([1,s,1])])
+    # Between the lips, which the jaw parts: a sheet behind them, for the teeth the shader paints.
+    t=BVHTree.FromPolygons(P.tolist(),T.tolist()); hs=np.linspace(-.0735,-.0585,31); ys=np.linspace(-.0225,.0225,31); d=A([min(x(abs(y),h) for h in hs) for y in ys])-.0012; d=np.minimum(d,np.minimum(np.r_[d[1:],9],np.r_[9,d[:-1]]))
+    n,m=len(ys),13; h=np.linspace(-.0725,-.0590,m); B=np.stack([np.repeat(d,m),np.repeat(ys,m),np.tile(h,n)],1); i=np.arange(n*m).reshape(n,m); a,b,c,e=i[:-1,:-1].ravel(),i[1:,:-1].ravel(),i[1:,1:].ravel(),i[:-1,1:].ravel()
+    T=np.concatenate([T,np.concatenate([np.stack([a,b,c],1),np.stack([a,c,e],1)])+len(P)]); P=np.concatenate([P,B]); return P,T
+def rounder(P,F,levels):
+    bpy.ops.wm.read_factory_settings(use_empty=True); me=bpy.data.meshes.new('s'); me.from_pydata(P.tolist(),[],[[int(v) for v in f if v>=0] for f in F]); me.validate(); o=bpy.data.objects.new('s',me); bpy.context.scene.collection.objects.link(o)
+    d=o.modifiers.new('s','SUBSURF'); d.levels=levels; return arr(o.evaluated_get(bpy.context.evaluated_depsgraph_get()))
+def wrinkles(p):                                  # how deep the skin of a hand is cut in: folds, wrinkles, lines, nails
+    z=p[...,2]; palm=step(.001,.006,z); o_=np.zeros(len(p)); D=[np.min([rod(p,F[i],F[i+1],0) for i in range(3)],0) for F in map(bp.finger_line,range(4))]
+    for k in range(4):
+        F,r=bp.finger_line(k),bp.FINGERS[k][4]; near=step(r*1.9,r*1.4,D[k])*(D[k]<=np.min(D,0)+1e-9)
+        for J,u,w,deep in ((F[0]+(F[1]-F[0])*.36,F[1]-F[0],.0010,.0007),(F[1],F[2]-F[0],.0009,.0008),(F[2],F[3]-F[1],.0008,.0007)):
+            u=u/norm(u); a=(p-J)@u; n=np.cross(u,A([0,1,0])); up=(p-J)@n; up=up if n[2]>0 else -up
+            o_+=.45*deep*bell(a-.0004*np.sin(p[...,1]*500+k),w*1.4)*step(-.001,.004,up)*near
+            if J is not F[0] and deep!=.0007 or w==.0008:
+                for o in (-.0034,-.0012,.0012,.0034): o_+=.00026*bell(a-o-.16*np.abs((p-J)[...,1])*np.sign(o),.0008)*step(.001,-.004,up)*near
+    T=bp.THUMB
+    for J,u in ((T[1],T[2]-T[0]),(T[2],T[3]-T[1])):
+        u=u/norm(u); near=step(.019,.014,norm(p-J))
+        for o in (-.0022,0,.0022): o_+=.00025*bell((p-J)@u-o,.0009)*near
+    for L,deep in ((LIFE,.0011),(MIND,.0009),(HEART,.0009)): l=flat(p,L); o_+=.6*deep*bell(l,.0014)*palm*step(.003,.012,norm((p-A([*L[-1],0]))[...,:2]))*step(.003,.014,norm((p-A([*L[0],0]))[...,:2]))
+    for a,b,r,up in bp.NAILS:
+        u=(b-a)/norm(b-a); up=up-u*(up@u); up/=norm(up); s=np.cross(u,up); n=p-(b-u*.0085); a,c,h=n@u,n@s,n@up; k=(np.abs(a/.0058)**3+np.abs(c/(.70*r))**3)**(1/3); on=step(.05*r,.25*r,h)*(np.abs(a)<.012)
+        o_+=on*(.0005*bell(k-1.13,.14)-.00025*step(1.06,.94,k)); 
+    return o_
+def scanned_hand():
+    """The hand of tools/take-scans.py: every finger laid along the line our bones bend it on, the wrist onto the end of the
+    arm; folds, lines and nails cut in."""
+    from scipy.interpolate import RBFInterpolator
+    z=np.load(ROOT/'sculpt/scan_hand.npz'); P,F=z['P'].astype(float),z['F']; P=np.stack([-P[:,2],P[:,1],-P[:,0]],1); P-=P.mean(0); F=np.where(F[:,3:]>=0,F[:,::-1],np.c_[F[:,2::-1],F[:,3]]); T=tri(F)
+    E=np.concatenate([T[:,[0,1]],T[:,[1,2]],T[:,[2,0]]]); g=sp.coo_matrix((norm(P[E[:,0]]-P[E[:,1]]),(E[:,0],E[:,1])),shape=(len(P),)*2).tocsr(); src,dst=[],[]
+    # index, middle, ring, little finger, thumb: the end, and how far it is from there to the knuckle
+    for k,(end,long) in enumerate((((.1026,.0414,.0083),.077),((.1179,.0111,.0096),.080),((.1078,-.0214,.0148),.076),((.0799,-.0598,.0160),.061),((.0265,.0793,.0207),.055))):
+        i=norm(P-A(end)).argmin(); d=cg.dijkstra(g,False,i); a=np.arange(.006,long+.004,.004); C=A([P[(d>=q-.003)&(d<q+.003)].mean(0) for q in a]); c=[np.polyfit(np.r_[0,a],np.r_[P[i,j],C[:,j]],4,w=np.r_[3,np.ones(len(a))]) for j in range(3)]
+        L=bp.finger_line(k) if k<4 else bp.THUMB[1:]; L=L[::-1]; ls=np.r_[0,np.cumsum([norm(q-w) for q,w in zip(L,L[1:])])]; m=(d>.006)&(d<.016); up=A([0,0,-1.])
+        if k==4: t=P[i]-P[m].mean(0); t/=norm(t); q=P[m]-P[m].mean(0); q=q-(q@t)[:,None]*t; up=np.linalg.svd(q)[2][1]; up*=-np.sign(up[2]); print('  nail of the thumb',up)
+        for q in np.linspace(.13,1,9):
+            x=A([np.polyval(j,q*long) for j in c]); t=-A([np.polyval(np.polyder(j),q*long) for j in c]); t/=norm(t); e=np.interp(q*long,(0,.02,long),(.002,.022,ls[-1])); y=A([np.interp(e,ls,A(L)[:,j]) for j in range(3)]); v=A([np.interp(e-.006,ls,A(L)[:,j])-np.interp(e+.006,ls,A(L)[:,j]) for j in range(3)]); v/=norm(v)
+            for w,(o,U) in enumerate(((x,t),(y,v))):
+                n=(up if w==0 or k<4 else A([-.05,.62,-.78])); n=n-U*(n@U); n/=norm(n); s=np.cross(U,n); R=.008*(1 if w==0 else .97); (src if w==0 else dst).extend([o,o+n*R,o-n*R,o+s*R,o-s*R])
+    for x in (-.018,.004,.024):
+        for y in (-.028,0,.026):
+            for h in (-.012,.010): q=A([x,y,h]); src.append(q); dst.append(q*A([1.02,.90,.95])+A([.047,.0060,.0050]))
+    rng=np.random.default_rng(3); keep=[]; w=P[(P[:,0]>-.085)&(P[:,0]<-.046)]; mid=w.mean(0)
+    for q in w[rng.permutation(len(w))]:
+        if all(norm(q-j)>.012 for j in keep): keep.append(q)
+    G=A(keep)*A([1.02,.9,.9])+A([.047,0,0]); G[:,1:]-=mid[1:]*.9; G=pull(hand,G,14,.003); src=np.concatenate([src,keep]); dst=np.concatenate([dst,G])
+    P=P+RBFInterpolator(src,dst-src,kernel='thin_plate_spline',smoothing=1e-7)(P); F=F[(P[F[:,:3]][...,0]>-.040).all(1)]; u,i=np.unique(np.maximum(F,0),return_inverse=True); P,T=rounder(P[u],np.where(F<0,-1,i.reshape(F.shape)),3)
+    low=P[:,0]<-.029; P[low,0]=-.029; T=T[~low[T].all(1)]; u,i=np.unique(T,return_inverse=True); P,T=P[u],i.reshape(-1,3); N=normals(P,T); print('  hand',P.min(0),P.max(0)); return P-N*wrinkles(P)[:,None],T
 def fine(what):
-    f=head if what=='head' else hand; c=.0014
-    if what=='head': P,N,T,_=bp.net(f,(-.13,-.11,-.145),(.13,.11,.145),c,1,axes(c))
-    else: P,N,T,_=bp.net(f,(-.03,-.055,-.035),(.225,.095,.075),c,1)
-    P,T=quad_split(P,T); P=pull(f,P,2)
-    # only the skin: what the solids left inside goes
-    c=cg.connected_components(sp.coo_matrix((np.ones(len(T)*2),(np.r_[T[:,0],T[:,1]],np.r_[T[:,1],T[:,2]])),shape=(len(P),)*2),False)[1]
-    k=np.bincount(c).argmax(); T=T[c[T[:,0]]==k]; u,i=np.unique(T,return_inverse=True); return P[u],i.reshape(-1,3)
+    return scanned_head() if what=='head' else scanned_hand()
 def keep(what,p):                                 # where triangles are worth most
     x,y,h=p.T; y=np.abs(y)
     if what=='hand': return .5*(x>.055)+.1
@@ -149,6 +254,12 @@ def light(what,P,T,target,bake):
     for i,v in enumerate(np.round(np.clip(1-keep(what,p),0,1),2)): g.add([i],float(v),'REPLACE')      # 1: may go
     me.calc_loop_triangles(); m=low.modifiers.new('d','DECIMATE'); m.ratio=target/len(me.loop_triangles); m.vertex_group='w'; m.vertex_group_factor=2.0; m.use_collapse_triangulate=True
     bpy.ops.object.modifier_apply(modifier='d'); me=low.data; me.shade_smooth(); picture=None
+    if what=='head':                              # in the middle the other half counts too, also for the picture
+        n={}; [n.__setitem__(k,n.get(k,0)+1) for f in me.polygons for k in f.edge_keys]
+        for v in {i for k,c in n.items() if c==1 for i in k}:
+            if abs(me.vertices[v].co.y)<.002: me.vertices[v].co.y=0      # no gaps between the halves
+        me.update()
+        q=np.empty(len(me.vertices)*3); me.vertices.foreach_get('normal',q); q=q.reshape(-1,3); q[np.abs(arr(low)[0][:,1])<2e-5,1]=0; me.normals_split_custom_set_from_vertices((q/norm(q)[:,None]).tolist())
     if bake:
         if what=='hand':                          # a seam between back and palm
             nz=[q.normal.z for q in me.polygons]; ef={}
@@ -165,11 +276,10 @@ def light(what,P,T,target,bake):
     if bake:                                      # a point on a seam becomes two
         u=np.empty(len(me.loops)*2); me.uv_layers.active.data.foreach_get('uv',u); L=np.empty(len(me.loop_triangles)*3,int); me.loop_triangles.foreach_get('loops',L)
         k=np.concatenate([T2.reshape(-1,1),np.round(u.reshape(-1,2)[L]*8192)],1); k,i=np.unique(k,axis=0,return_inverse=True); o=k[:,0].astype(int); P2,N,T2,uv=P2[o],N[o],i.reshape(-1,3),k[:,1:]/8192; uv[:,1]=1-uv[:,1]
-    f=head if what=='head' else hand
     if what=='head':
         mid=np.abs(P2[:,1])<2e-5; P2[mid,1]=0; N[mid,1]=0; N/=norm(N)[:,None]; n=len(P2); to=np.arange(n); to[~mid]=n+np.arange((~mid).sum()); M=A([1,-1,1])
         P2,N,uv=np.concatenate([P2,P2[~mid]*M]),np.concatenate([N,N[~mid]*M]),np.concatenate([uv,uv[~mid]]); T2=np.concatenate([T2,to[T2][:,::-1]])
-    return dict(P=P2.astype(np.float32),N=N.astype(np.float32),T=T2.astype(np.int32),uv=uv.astype(np.float32),ao=shade(f,P2,N).astype(np.float32)),picture
+    return dict(P=P2.astype(np.float32),N=N.astype(np.float32),T=T2.astype(np.int32),uv=uv.astype(np.float32),ao=np.clip(1.25*visible(P,T,P2,N,48,.06 if what=='head' else .035),.25,1).astype(np.float32)),picture
 # ---------- clothes: cloth laid over the body, its folds as a picture ----------
 BOX=((-.24,-.66,-.03),(.28,.66,1.62))
 def arm_of(P): q=bp.mirror(P); r=q-A([0,.19,bp.SH]); a=r@bp.ARM; return a,norm(r-a[:,None]*bp.ARM)

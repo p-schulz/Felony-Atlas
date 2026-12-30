@@ -31,7 +31,9 @@ void embody(inout vec3 p, inout vec3 n, vec4 bones, vec2 uv, int row, out float 
 		p.x += nose * (0.0045 * made.y) + 0.0035 * stout * ahead * hump(q.y + 0.095, 0.02); p.z *= 1.0 + 0.16 * made.y * nose;
 		p.y += 0.0045 * made.z * below;
 		// What the face says. The jaw turns about the ears; corners of the mouth, brows.
-		float chin = smoothstep(-0.0645, -0.0685, q.y) * smoothstep(-0.02, 0.05, q.x) * smoothstep(-0.140, -0.105, q.y) * (1.0 - 0.75 * smoothstep(0.016, 0.034, abs(q.z)) * step(-0.080, q.y));
+		// It opens along the line between the lips, which sags in the middle, and not at the corners.
+		float apart = mix(0.12 + 0.88 * sqrt(max(1.0 - q.z * q.z / (0.0225 * 0.0225), 0.0)), 1.0, smoothstep(-0.071, -0.088, q.y));
+		float chin = apart * smoothstep(-0.0645, -0.0685, q.y + 0.0017 - 6.9 * min(q.z * q.z, 0.0006)) * smoothstep(-0.02, 0.05, q.x) * smoothstep(-0.140, -0.105, q.y) * (1.0 - 0.75 * smoothstep(0.016, 0.034, abs(q.z)) * step(-0.080, q.y));
 		p.y -= says.x * 0.0150 * chin; p.x -= says.x * 0.0050 * chin;
 		float corner = hump(abs(q.z) - 0.023, 0.009) * mouth;
 		p.y += says.y * 0.0042 * corner + 0.0014 * says.y * hump(abs(q.z) - 0.036, 0.016) * hump(q.y + 0.028, 0.016) * ahead; p.z += sign(q.z) * (0.0020 * max(says.y, 0.0) - 0.0022 * says.x) * corner;
@@ -40,7 +42,7 @@ void embody(inout vec3 p, inout vec3 n, vec4 bones, vec2 uv, int row, out float 
 		// Not at the throat: the neck of the body would stick out of it.
 		float above = smoothstep(-0.122, -0.104, q.y);
 		p.y += s * 0.013 * ahead * smoothstep(-0.045, -0.10, q.y) * above;
-		p.x -= s * ahead * (0.012 * smoothstep(-0.075, -0.10, q.y) * above + 0.006 * hump(q.y - 0.030, 0.013) + 0.007 * hump(abs(q.z) - 0.043, 0.018) * hump(q.y + 0.022, 0.022) + 0.007 * hump(q.y + 0.022, 0.022) * hump(q.z, 0.013));
+		p.x -= s * ahead * (0.007 * smoothstep(-0.075, -0.10, q.y) * above + 0.006 * hump(q.y - 0.030, 0.013) + 0.007 * hump(abs(q.z) - 0.043, 0.018) * hump(q.y + 0.022, 0.022) + 0.007 * hump(q.y + 0.022, 0.022) * hump(q.z, 0.013));
 	}
 	// The roll of a turtleneck.
 	if (b.w == 2 && look_up(LOOKS + 13, row).w > 1.5) p += n * 0.0050 * smoothstep(-0.104, -0.112, p.y - 1.63 + 0.55 * max(p.x - 0.045, 0.0));
