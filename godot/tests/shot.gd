@@ -19,6 +19,8 @@ func _ready() -> void:
 	if a.has("people"): Settings.values.size = int(a.people)
 	if a.has("outline"): Settings.values.outline = true
 	Settings.values.scenes = a.get("scenes", Settings.values.scenes); Settings.values.inked = a.get("inked", "off")
+	for q in str(a.get("set", "")).split(",", false):          # set=ink_dark:60,ink_tint:cold
+		Settings.values[q.get_slice(":", 0)] = int(q.get_slice(":", 1)) if q.get_slice(":", 1).is_valid_int() else q.get_slice(":", 1)
 	Settings.values.style = a.get("style", "gritty"); Settings.values.contact = not a.has("nocontact"); Settings.values.mirrors = not a.has("nomirrors")
 	for k: String in ["view", "objects"]: if a.has(k): Settings.values[k] = int(a[k])
 	if a.has("detail"): Settings.values.detail = a.detail

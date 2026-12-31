@@ -207,6 +207,10 @@ environment/defaults/default_clear_color=Color(0.063, 0.071, 0.082, 1)
 
 [shader_globals]
 
+wx_ink_ground={
+"type": "float",
+"value": 1.0
+}
 wx_inked={
 "type": "float",
 "value": 0.0

@@ -1476,7 +1476,10 @@ and half of `small`). Chapters above that speak of parity describe how it was. W
 - The edges waver and are redrawn eight times a second, twice with flashing lights off. The strokes lie on the ground: `Main._inks` passes on the camera every frame, and there are twice as many each time the ground is half as far away.
 - `wx_inked` tells the other shaders: ground, floors and boards lose most of their pattern, the sky is black over red with long clouds, the city fades into that red (`World.inked`).
 - In films people keep each pose for a twelfth of a stride (`AgentView::held`); where they are, vehicles and the camera do not jump. That is in the C++ core. Older libraries work without it.
-- Sliders in developer mode, below those for the comic picture: black, strokes, shaky hand, colour.
+- **Settings**: Options > Graphics > **Adjust the ink look**, or F6 while playing (again: back). The city stays visible beside the page and is drawn in ink as long as it is open. Brightness, contrast and saturation of the drawing (those under Look come on top), where black, shade and bare paper begin, half tones, light in black, road and pavement, five palettes, the spot colour instead of red and how much of it, other colours, strokes, shaky hand. `Settings.INKED`, `Main.INKS`, `Main.ACCENTS`. They were four sliders in developer mode before.
+- **Half tones**: every tone has a soft step in its middle, so black is not one hole and two surfaces in one tone still differ. 0 % is the old look.
+- **Road and pavement** (`wx_ink_ground`, `surface.gdshaderinc`): what one walks and drives on is pulled apart before it is cut into tones, by the average of its texture: the darker, the further down, roads once more. The lightest stone stops short of white.
+- **The break in the strokes** at a distance is gone. Where the strokes doubled in size, the fine ones lay a quarter beside the coarse ones and had another thickness. Now every other stroke thins out and the rest thickens, and nothing changes at the seam.
 - Pictures: `tests/shot.tscn -- inked=always`, with `scene=meet scenes=film mission=true_north line=3` for a talk.
 - Seen in still pictures only: how it moves, what it costs on a real graphics card and on a phone is not known. Dark cars at night are hard to tell from the road.
 - Test: `only=ink`.

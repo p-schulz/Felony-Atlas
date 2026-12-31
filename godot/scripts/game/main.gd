@@ -592,6 +592,7 @@ func _unhandled_input(e: InputEvent) -> void:
 	# Not every ui_cancel: B on a controller is the brake.
 	if e is InputEventKey and e.is_action_pressed("ui_cancel") or e is InputEventJoypadButton and e.pressed and e.button_index == JOY_BUTTON_START: _escape(); return
 	if not Game.running: return
+	if e is InputEventKey and e.keycode == KEY_F6 and e.pressed and not e.echo and not Cinema.on and (menu.inking() or not away()): menu.over_city(); return
 	if e is InputEventMouseButton and e.pressed:
 		match e.button_index:
 			MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN:
@@ -789,7 +790,8 @@ func _setting_changed(key: String) -> void:
 		"minimap": hud._layout()
 		"outline": world.set_outline(v); Game.fx.loose.set_outline(v)
 		"ink": world.set_ink(v / 100.0)
-		"brightness", "contrast", "saturation", "ink_dark", "ink_hatch", "ink_wobble", "ink_hue": _apply_screen()
+		"brightness", "contrast", "saturation": _apply_screen()
+		_ when key in Settings.INKED: _apply_screen()
 		"view": world.reach = 0.0; world._key = ""; world.apply_lighting(); world.set_ranges()
 		"objects", "detail": world.set_ranges()
 		"shade": world.apply_lighting()
@@ -838,13 +840,23 @@ var _inked := false
 ## It turns to ink and back again, in the steps of the comic: before a page (paged, ComicPages), and with a film.
 var paged := false
 var turned := 0.0
+## Shade, half tone and light by day; the shader makes the night out of them.
+const INKS := {
+	"pages": [Vector3(0.225, 0.19, 0.265), Vector3(0.53, 0.465, 0.475), Vector3(0.95, 0.915, 0.847)], "cold": [Vector3(0.14, 0.19, 0.30), Vector3(0.40, 0.49, 0.58), Vector3(0.89, 0.93, 0.96)],
+	"sepia": [Vector3(0.25, 0.18, 0.12), Vector3(0.60, 0.47, 0.33), Vector3(0.96, 0.90, 0.76)], "grey": [Vector3(0.20, 0.20, 0.21), Vector3(0.48, 0.48, 0.49), Vector3(0.93, 0.93, 0.92)],
+	"petrol": [Vector3(0.09, 0.21, 0.22), Vector3(0.34, 0.52, 0.50), Vector3(0.92, 0.93, 0.84)] }
+## What red is drawn with.
+const ACCENTS := {
+	"red": [Vector3(0.40, 0.05, 0.05), Vector3(0.784, 0.094, 0.078), Vector3(0.95, 0.36, 0.20)], "amber": [Vector3(0.44, 0.22, 0.03), Vector3(0.90, 0.52, 0.09), Vector3(0.98, 0.76, 0.34)],
+	"petrol": [Vector3(0.03, 0.24, 0.27), Vector3(0.07, 0.55, 0.58), Vector3(0.42, 0.82, 0.78)], "violet": [Vector3(0.24, 0.08, 0.36), Vector3(0.52, 0.20, 0.72), Vector3(0.80, 0.52, 0.92)],
+	"none": [Vector3(0.40, 0.05, 0.05), Vector3(0.784, 0.094, 0.078), Vector3(0.95, 0.36, 0.20)] }
 const TURN := 1.3                  # s
 func _inks(dt := 0.0) -> void:
 	var look: String = Settings.get_value("inked")
 	var to := 1.0 if paged or look == "films" and Cinema.on and not film.title and not film.homeward() else 0.0
 	# A film that comes out of the dark is ink from its first picture on.
 	turned = to if veil.off or Cinema.on and to > 0.0 and film.rising() else move_toward(turned, to, dt / TURN)
-	var k: float = 0.0 if world.semantic else 1.0 if look == "always" or turned >= 1.0 else ComicPages.held(turned * TURN) / TURN
+	var k: float = 0.0 if world.semantic else 1.0 if look == "always" or menu.inking() or turned >= 1.0 else ComicPages.held(turned * TURN) / TURN
 	if k != world.inked: _inked = k > 0.0; world.inked = k; world.apply_lighting(); _apply_screen()
 	if not _inked: return
 	# Nobody drew rings and arrows into the panels.
@@ -868,7 +880,11 @@ func _apply_screen() -> void:
 	var m: ShaderMaterial = screen.material
 	screen.visible = not world.semantic and (world.glow or world.retro or Settings.get_value("contrast") != 100 or Settings.get_value("brightness") != 100 or Settings.get_value("saturation") != 100 or _drained > 0.0 or _survey > 0.0 or _drunk > 0.0 or _inked)
 	m.set_shader_parameter("ink", world.inked)
-	for k: String in Settings.INKED: m.set_shader_parameter(k, Settings.get_value(k) / 100.0 * (0.35 if k == "ink_hue" else 1.0))
+	for k: String in Settings.INKED: if Settings.INKED[k] is int: m.set_shader_parameter(k, Settings.get_value(k) / 100.0 * (0.35 if k == "ink_hue" else 1.0))
+	RenderingServer.global_shader_parameter_set("wx_ink_ground", Settings.get_value("ink_ground") / 100.0)
+	m.set_shader_parameter("ink_tint", PackedVector3Array(INKS[Settings.get_value("ink_tint")]))
+	m.set_shader_parameter("ink_accent", PackedVector3Array(ACCENTS[Settings.get_value("ink_accent")]))
+	if Settings.get_value("ink_accent") == "none": m.set_shader_parameter("ink_red", 0.0)
 	m.set_shader_parameter("ink_px", maxf(1.0, get_window().size.y / 800.0))
 	for k: String in ["brightness", "contrast", "saturation"]: m.set_shader_parameter(k, Settings.get_value(k) / 100.0)
 	m.set_shader_parameter("drain", _drained); m.set_shader_parameter("survey", _survey)

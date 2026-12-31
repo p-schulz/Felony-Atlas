@@ -321,9 +321,12 @@ void fragment() {
 		t = mix(t, s, k2);
 	}
 	// The ink look wants planes, not grain: what one walks on goes most of the way to its average.
+	float own = 0.17;          // how light this kind of stone is on the whole
 	if (wx_inked > 0.0 && v_pos.w > 0.8 && v_mode.x > 0.5 && v_mode.x < 2.5 && v_misc.y < 0.5) {
 		vec3 q = vec3(0.5, 0.5, k2 > 0.5 ? layer2 : layer);
-		t = mix(t, v_mode.x < 1.5 ? textureLod(fine, q, 9.0) : textureLod(mid, q, 9.0), 0.7 * wx_inked);
+		vec4 all_ = v_mode.x < 1.5 ? textureLod(fine, q, 9.0) : textureLod(mid, q, 9.0);
+		t = mix(t, all_, 0.8 * wx_inked);
+		own = max(dot(to_linear(all_.rgb) * v_albedo.rgb, vec3(0.3, 0.6, 0.1)), 0.02);
 	}
 	float h = height_of(t, prop), bump = v_kind.y * relief * (1.0 - 0.75 * wx_inked);
 	// What one walks and drives on; paved: stones, slabs and concrete, all that is not asphalt or green.
@@ -376,7 +379,7 @@ void fragment() {
 			// none comes twice, a drift between warm and cool, stains, grit up close.
 			vec2 e = pos.xz;
 			vec4 m1 = texture(wx_macro, e / 113.0 + pos.y / 71.0), m2 = texture(wx_macro, vec2(0.8 * e.x - 0.6 * e.y, 0.6 * e.x + 0.8 * e.y) / 31.0 + pos.y / 23.0);
-			float patches = 0.55 * m1.r + 0.45 * m2.r - 0.5, k = v_kind.w * (1.0 - 0.8 * wx_inked);
+			float patches = 0.55 * m1.r + 0.45 * m2.r - 0.5, k = v_kind.w * (1.0 - 0.95 * wx_inked);
 			albedo *= 1.0 + k * 1.5 * patches;
 			albedo *= mix(vec3(1.0), mix(vec3(0.90, 0.99, 1.09), vec3(1.09, 1.0, 0.88), m1.g * 0.5 + (1.0 - m2.r) * 0.5), min(k * 1.6, 0.6));
 			if (kind != WATER && kind != LEAVES && v_more.x != 2.0) {
@@ -455,6 +458,13 @@ void fragment() {
 			rough = clamp(max(rough, 0.90) + 0.10 * (1.0 - smoothstep(0.2, 0.7, h)), 0.0, 1.0);
 			albedo *= mix(mix(0.62, 1.05, smoothstep(0.12, 0.74, h)), 0.88, 0.8 * wx_inked);
 			dull = 1.0;
+		}
+		if (floor_ && wx_inked > 0.0) {
+			// Few tones have to tell a road from a pavement: the darker, the further down, and roads once more. Nothing
+			// goes up, and the lightest stone stops short of bare paper.
+			float k = wx_ink_ground * wx_inked, l = own * (paved ? 0.88 : 1.0);
+			bool road = kind == SLABS || kind == SMOOTH || v_more.x > 2.5 && v_more.x < 4.5;
+			albedo *= clamp(pow(l / 0.26, 1.7 * k), 0.35, 1.0) * mix(1.0, min(1.0, 0.25 / l), min(k, 1.0)) * mix(1.0, road ? 0.85 : 1.0, min(k, 1.5));
 		}
 		if (v_more.x > 4.5) stairs(albedo, rough, uv * v_kind.z, t.rgb);
 		else if ((kind >= SLABS) && v_pos.w > 0.8) {

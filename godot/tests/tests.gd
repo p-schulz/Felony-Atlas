@@ -2700,6 +2700,26 @@ func t_ink() -> void:
 	ok(not main._inked, "and not in a trailer")
 	main.film.title = false; main.film.stop(); await run(1.5)
 	ok(not main._inked and main.film.on == false, "and gone after it")
+	# F6 while one plays: its settings beside the city, which is drawn in ink meanwhile.
+	Settings.put("inked", "off"); await run(0.1)
+	main.menu.visible = false
+	var e := InputEventKey.new(); e.keycode = KEY_F6; e.pressed = true
+	main._unhandled_input(e); await run(0.1)
+	ok(main.menu.inking() and main._inked and main.world.inked == 1.0, "F6 shows it, with its settings")
+	var m: ShaderMaterial = main.screen.material
+	for k: String in Settings.INKED:
+		if Settings.INKED[k] is int:
+			var span: Array = Settings.RANGES[k]
+			ok(span[0] <= Settings.INKED[k] and span[1] >= Settings.INKED[k], "within its range: " + k)
+			Settings.put(k, span[1])
+			if k != "ink_ground": ok(m.get_shader_parameter(k) > 0.0, "arrives: " + k, m.get_shader_parameter(k))
+	for k: String in Settings.CHOICES.ink_tint: Settings.put("ink_tint", k); ok(m.get_shader_parameter("ink_tint")[0] == main.INKS[k][0], "inks: " + k)
+	for k: String in Settings.CHOICES.ink_accent: Settings.put("ink_accent", k); ok(m.get_shader_parameter("ink_accent")[1] == main.ACCENTS[k][1], "for red: " + k)
+	main.menu._reset_inks()
+	ok(Settings.INKED.keys().all(func(k: String) -> bool: return Settings.get_value(k) == Settings.INKED[k]), "and all as it was")
+	main._unhandled_input(e); await run(0.1)
+	ok(not main.menu.visible and not main._inked, "F6 again: back to the game")
+	Settings.put("inked", "films")
 	# One name in two places once took the outlines away.
 	var names := {}
 	for l in FileAccess.get_file_as_string("res://project.godot").get_slice("[shader_globals]", 1).split("\n"): if l.ends_with("={"): ok(not names.has(l), "a shader's global has one meaning", l); names[l] = 1
