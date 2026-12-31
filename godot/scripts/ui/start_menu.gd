@@ -474,7 +474,8 @@ func _graphics_rows() -> Array[Dictionary]:
 	r.append(_switch("CLOUD SHADOWS", "cloud_shadows", "CLOUDS KEEP THE SUN OFF WHOLE STREETS AND MOVE ON"))
 	if plus: r.append_array([_choice("LAMPS", "lighting", [["full", "ALL REAL"], ["near", "NEAREST"]], "NEAREST: FASTER, LIGHT FURTHER AWAY IS PAINTED"), _switch("REFLECTIONS", "mirrors", "LAMPS AND SIGNS IN WET STREETS. DESKTOP ONLY"), _switch("SOFT CORNERS", "contact", "DARKER WHERE THINGS MEET. DESKTOP ONLY")])
 	r.append_array([_switch("GLOW", "glow", "BLOOM AND COLOUR GRADE"), _head("LOOK"), _choice("STYLE", "style", [["gritty", "GRITTY"], ["clean", "CLEAN"]], "GRITTY: DUST BY DAY, VIOLET NIGHTS. CLEAN: AS IT WAS"), _item("CONTRAST AND COLOUR", _go.bind("look"), "SUN AND SHADE, CONTRAST, SATURATION"),
-		_choice("LEAVES", "leaves", [["green", "GREEN TILL WINTER"], ["season", "BY SEASON"]], "BY SEASON: BLOSSOM, AUTUMN, BARE IN WINTER"), _switch("OUTLINES", "outline", "INK LINES AROUND CARS, PEOPLE AND THINGS. LOOKS LIKE A COMIC")])
+		_choice("LEAVES", "leaves", [["green", "GREEN TILL WINTER"], ["season", "BY SEASON"]], "BY SEASON: BLOSSOM, AUTUMN, BARE IN WINTER"), _switch("OUTLINES", "outline", "INK LINES AROUND CARS, PEOPLE AND THINGS. LOOKS LIKE A COMIC"),
+		_choice("INK LOOK", "inked", [["off", "OFF"], ["films", "IN FILMS"], ["always", "ALWAYS"]], "BLACK, TWO TONES AND RED, LIKE THE STORY PAGES. ALWAYS: YOU DRIVE THROUGH THE COMIC")])
 	if Settings.get_value("outline"): r.append(_slide("THICKNESS OF OUTLINES", "ink", "100 %: AS IT WAS. MORE: A FATTER PEN"))
 	r.append_array([_switch("PIXELS", "retro", "THE WHOLE GAME LIKE THIS MENU"), _head("DEVELOPERS"), _item("TOOLS", _go.bind("dev"), "PROFILER, RECORDINGS, WHAT COSTS WHAT"), _return()])
 	return r
@@ -506,10 +507,12 @@ func _ink_rows() -> Array[Dictionary]:
 		_slide("DARK CORNERS", "comic_vignette"), _slide("PAPER GRAIN", "comic_grain"), _slide("SPEED OF THE RAIN", "comic_rain"),
 		_choice("POSES A SECOND", "comic_steps", Settings.CHOICES.comic_steps.map(func(n: int) -> Array: return [n, str(n)]), "HOW OFTEN ANYTHING MOVES. FEWER: MORE JERKY. 24: SMOOTH"),
 		_choice("FRAME LIMIT", "comic_fps", Settings.CHOICES.comic_fps.map(func(n: int) -> Array: return [n, str(n)]), "WHILE PAGES ARE OPEN"),
+		_head("INK LOOK"), _slide("BLACK", "ink_dark", "WHERE SHADOW BECOMES INK"), _slide("STROKES", "ink_hatch", "HATCHING BETWEEN SHADOW AND LIGHT"), _slide("SHAKY HAND", "ink_wobble", "HOW MUCH THE EDGES WAVER"), _slide("COLOUR", "ink_hue", "WHAT IS LEFT OF IT BESIDES RED"),
 		_item("AS IT WAS", func() -> void: _reset_comic(), "BACK TO THE DEFAULTS"), _return()])
 	return r
 func _reset_comic() -> void:
 	for k: String in Settings.COMIC: Settings.put(k, Settings.COMIC[k])
+	for k: String in Settings.INKED: Settings.put(k, Settings.INKED[k])
 	_build()
 var _before := []                  # what was open when F6 put the settings over a page somebody reads
 ## F6 while pages are open, in developer mode: their settings beside them. Closed again, the story goes on where it was.

@@ -18,13 +18,13 @@ Everything visible can be switched off. Percentages are the odds of an improveme
 The story itself is on comic pages by default. In 3D remain the opening film, the trailers, the talks when "film" is chosen, and everything one
 plays. So the look has to work as an option for the whole game, or it is seen for two minutes.
 
-- [ ] **Screen pass**: two tones and black, cut from the brightness of the picture. Colours of the comic: ink `#07060a`, bone `#f2ead8`, red `#c81814`. One hue survives: what is red stays red
-- [ ] **Uneven edges**: noise shifts the cut, redrawn eight times a second like the pages, not every frame
-- [ ] **Hatching** in the half tone, fixed to the world, not to the screen, or it swims when the camera moves
-- [ ] **People and vehicles** get their light in steps from their own shaders, if the screen pass alone is not clean enough. Decided by comparing pictures
-- [ ] **People held** at 12 poses a second in films only. The game and the camera stay smooth: others tried 24 for a whole game and dropped it
-- [ ] Options > Graphics > **Ink look**: off, films, always. Default: films
-- [ ] Sliders in developer mode, next to those for the comic picture (F6)
+- [x] **Screen pass**: two tones and black, cut from the brightness of the picture. Colours of the comic: ink `#07060a`, bone `#f2ead8`, red `#c81814`. One hue survives: what is red stays red
+- [x] **Uneven edges**: noise shifts the cut, redrawn eight times a second like the pages, not every frame
+- [x] **Hatching** in the half tone, fixed to the world, not to the screen, or it swims when the camera moves
+- [x] **People and vehicles**: the screen pass alone is clean enough, their own shaders stay as they are. Ground and floors had to become plainer instead
+- [x] **People held** at 12 poses a second in films only. The game and the camera stay smooth: others tried 24 for a whole game and dropped it
+- [x] Options > Graphics > **Ink look**: off, films, always. Default: off until the pictures are approved, then films
+- [x] Sliders in developer mode, next to those for the comic picture (F6)
 - **Risk**: signs, map markers and the road at night must stay readable. "Always" may turn out as a pretty mode nobody drives in
 - **Gate**: pictures of five places by day, by night, in rain. If it is not better there, stages 2 and 3 are done without it
 

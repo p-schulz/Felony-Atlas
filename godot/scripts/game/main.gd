@@ -787,7 +787,7 @@ func _setting_changed(key: String) -> void:
 		"minimap": hud._layout()
 		"outline": world.set_outline(v); Game.fx.loose.set_outline(v)
 		"ink": world.set_ink(v / 100.0)
-		"brightness", "contrast", "saturation": _apply_screen()
+		"brightness", "contrast", "saturation", "ink_dark", "ink_hatch", "ink_wobble", "ink_hue": _apply_screen()
 		"view": world.reach = 0.0; world._key = ""; world.apply_lighting(); world.set_ranges()
 		"objects", "detail": world.set_ranges()
 		"shade": world.apply_lighting()
@@ -830,13 +830,34 @@ func _rays() -> void:
 		(screen.material as ShaderMaterial).set_shader_parameter("sun_at", at)
 	if k != _shine: _shine = k; (screen.material as ShaderMaterial).set_shader_parameter("rays", k)
 var _shine := 0.0
+## The ink look (Settings "inked", shaders/ink.gdshaderinc): black, two tones and red. On all the time, or in films only;
+## the trailers show the city as it is.
+var _inked := false
+func _inks() -> void:
+	var on: bool = not world.semantic and (Settings.get_value("inked") == "always" or Settings.get_value("inked") == "films" and Cinema.on and not film.title)
+	if on != _inked: _inked = on; world.inked = on; world.apply_lighting(); _apply_screen()
+	if not on: return
+	var m: ShaderMaterial = screen.material
+	# The strokes lie on the ground: where it is, and which way each corner of the picture looks.
+	var b := camera.global_basis
+	var up := tan(deg_to_rad(camera.fov) / 2.0)
+	var size := get_viewport().get_visible_rect().size
+	var side := up * size.x / maxf(1.0, size.y)
+	m.set_shader_parameter("ray_00", b * Vector3(-side, up, -1.0)); m.set_shader_parameter("ray_10", b * Vector3(side, up, -1.0))
+	m.set_shader_parameter("ray_01", b * Vector3(-side, -up, -1.0)); m.set_shader_parameter("ray_11", b * Vector3(side, -up, -1.0))
+	var at := camera.global_position
+	m.set_shader_parameter("eye", Vector3(fposmod(at.x, 1024.0), at.y - world.focus.y, fposmod(at.z, 1024.0)))
+	m.set_shader_parameter("ink_beat", floorf(fmod(Time.get_ticks_msec() / 1000.0, 600.0) * (8.0 if Settings.get_value("flashes") else 2.0)))
 func _casters() -> int: return (2 if Settings.get_value("traffic_shadows") else 1) if Settings.get_value("shadows") else 0
 var _drained := 0.0                # of colour, at low health
 var _drunk := 0.0
 var _survey := 0.0                 # the view of the scanner
 func _apply_screen() -> void:
 	var m: ShaderMaterial = screen.material
-	screen.visible = not world.semantic and (world.glow or world.retro or Settings.get_value("contrast") != 100 or Settings.get_value("brightness") != 100 or Settings.get_value("saturation") != 100 or _drained > 0.0 or _survey > 0.0 or _drunk > 0.0)
+	screen.visible = not world.semantic and (world.glow or world.retro or Settings.get_value("contrast") != 100 or Settings.get_value("brightness") != 100 or Settings.get_value("saturation") != 100 or _drained > 0.0 or _survey > 0.0 or _drunk > 0.0 or _inked)
+	m.set_shader_parameter("ink", 1.0 if _inked else 0.0)
+	for k: String in Settings.INKED: m.set_shader_parameter(k, Settings.get_value(k) / 100.0 * (0.35 if k == "ink_hue" else 1.0))
+	m.set_shader_parameter("ink_px", maxf(1.0, get_window().size.y / 800.0))
 	for k: String in ["brightness", "contrast", "saturation"]: m.set_shader_parameter(k, Settings.get_value(k) / 100.0)
 	m.set_shader_parameter("drain", _drained); m.set_shader_parameter("survey", _survey)
 	m.set_shader_parameter("drunk", _drunk); m.set_shader_parameter("sway", 1.0 if Settings.get_value("shake") else 0.0)
@@ -1312,6 +1333,7 @@ func _draw_agents() -> void:
 	elif Game.town.hidden(): pass
 	elif not k.frozen() and not (Cinema.on and film.alone): peds.append(p.ped)
 	view.view.set_rain(world.weather.rain)
+	if view.view.has_method("set_held"): view.view.set_held(_inked and Cinema.on)       # not in libraries built before 1.5
 	view.set_eye(get_viewport().get_camera_3d().global_position, world.air())
 	view.set_frustum(get_viewport().get_camera_3d(), -world.sun.global_basis.z if world.sun.visible and world.sun.shadow_enabled else Vector3.ZERO)
 	view.view.set_look(world.night, world.clock, world.semantic)
@@ -1327,6 +1349,7 @@ func _draw_agents() -> void:
 func _camera(dt: float) -> void:
 	if Cinema.on: film.frame(dt)
 	else: follow_player(dt)
+	_inks()
 ## A film is over. After the first one the phone may say why it rings.
 func _film_over() -> void:
 	if not Game.running or film.title: return

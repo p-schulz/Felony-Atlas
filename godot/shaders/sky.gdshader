@@ -87,5 +87,14 @@ void fragment() {
 	}
 	c = mix(c, low, 1.0 - smoothstep(0.015, mix(0.17, 0.55, murk), up));
 	c = mix(c, low, murk * 0.55);
+	if (lx_ink > 0.0) {
+		// The sky of the comic: black above, red below, long clouds across it. The moon stays.
+		vec2 p = vec2(d.x + d.z, d.z - d.x) / (d.y + 0.12) * vec2(0.35, 1.1) + drift;
+		float band = fbm(p, 3) - 0.5, h = up + band * 0.20;
+		vec3 red = mix(vec3(0.55, 0.060, 0.035), vec3(0.17, 0.012, 0.014), smoothstep(0.02, 0.16, h));
+		red = mix(red, vec3(0.012, 0.007, 0.018), smoothstep(0.14, 0.50, h));
+		float moon = smoothstep(0.99955, 0.99965, m) * smoothstep(0.2, 0.7, night) * clear;
+		c = mix(c, mix(red, vec3(1.1, 0.8, 0.42), moon), lx_ink);
+	}
 	ALBEDO = to_output(max(c, vec3(0.0)));
 }

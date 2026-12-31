@@ -28,7 +28,7 @@ func _ready() -> void:
 	main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	main.set_process(false)
-	for t: String in ["live"] if only == "live" else ["packages", "textures", "daylight", "weather", "small", "bench", "start", "enter", "jobs", "combat", "medics", "bumps", "corners", "reel", "sandbox", "town", "sites", "police", "search", "duty", "beat", "stream", "finds", "tank", "heli", "water", "poles", "props", "bikes", "places", "trade", "rules", "rails", "news", "app", "money", "extras", "streets", "power", "load", "below", "indoors", "tunnels", "santa", "festive", "feasts", "gifts", "race", "feats", "plants", "fire", "fronts", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "pages", "scanner", "doubts", "again", "editor", "traffic", "input", "look", "choices", "signs", "works", "size", "ui", "film", "worlds", "sound", "maker", "boarding", "damage", "churches", "tracks", "outskirts", "clothes", "impact", "habits", "alarms", "horns", "drinks", "interface", "themes", "net", "company", "eras", "modes", "edges"]:
+	for t: String in ["live"] if only == "live" else ["packages", "textures", "daylight", "weather", "small", "bench", "start", "enter", "jobs", "combat", "medics", "bumps", "corners", "reel", "sandbox", "town", "sites", "police", "search", "duty", "beat", "stream", "finds", "tank", "heli", "water", "poles", "props", "bikes", "places", "trade", "rules", "rails", "news", "app", "money", "extras", "streets", "power", "load", "below", "indoors", "tunnels", "santa", "festive", "feasts", "gifts", "race", "feats", "plants", "fire", "fronts", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "ink", "pages", "scanner", "doubts", "again", "editor", "traffic", "input", "look", "choices", "signs", "works", "size", "ui", "film", "worlds", "sound", "maker", "boarding", "damage", "churches", "tracks", "outskirts", "clothes", "impact", "habits", "alarms", "horns", "drinks", "interface", "themes", "net", "company", "eras", "modes", "edges"]:
 		if only and t not in only.split(",") and t != "start": continue
 		var t0 := Time.get_ticks_msec()
 		var f := failed
@@ -2616,6 +2616,19 @@ func t_again() -> void:
 	var text := BlackBox.compose({ "pid": 1, "doing": "x" }, "all well\nERROR: it broke\n   at: there (%s/a.gd:3)\nend" % home)
 	ok("ERRORS\nERROR: it broke\n   at: there" in text and "doing: x" in text and "pid" not in text and (home.length() < 4 or home not in text), "a report", text)
 
+## The ink look: always, in films only, never.
+func t_ink() -> void:
+	await fresh()
+	Settings.put("inked", "always"); await run(0.1)
+	ok(main._inked and main.world.inked and main.screen.visible, "the city is drawn in ink")
+	Settings.put("inked", "films"); await run(0.1)
+	ok(not main._inked and not main.world.inked, "in films only: not while one plays")
+	main.film.play([{ "secs": 9.0, "eye": func(_k: float, _t: float) -> Array: return [Vector3(0, 0, 20), Vector3(9, 9, 0)] }] as Array[Dictionary]); await run(0.1)
+	ok(main._inked, "but in a film")
+	main.film.title = true; await run(0.1)
+	ok(not main._inked, "and not in a trailer")
+	main.film.title = false; main.film.stop(); await run(0.1)
+	ok(not main._inked and main.film.on == false, "and gone after it")
 func t_pages() -> void:
 	await fresh()
 	var g: ComicPages = main.pages

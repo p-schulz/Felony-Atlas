@@ -575,11 +575,13 @@ func veil(yes: bool) -> void:
 func winter() -> float:
 	var d := float(season_day())
 	return maxf(1.0 if weather.xmas else smoothstep(0.08, 0.35, weather.snow), maxf(1.0 - smoothstep(55.0, 70.0, d), smoothstep(328.0, 342.0, d)))
+var inked := false                 # the ink look, see Main._inks
 func apply_lighting() -> void:
 	var w := weather
-	var key := Era.now.id + season + "%s|%s|%d|%d|%.3f|%.3f|%.3f|%.2f|%s|%s|%d|%s|%s" % [w.event, grit, roundi(hour * 240.0), doy, w.rain, w.fog, w.snow, w.cover, glow, semantic, Settings.get_value("shade"), below, under]
+	var key := Era.now.id + season + ("ink" if inked else "") + "%s|%s|%d|%d|%.3f|%.3f|%.3f|%.2f|%s|%s|%d|%s|%s" % [w.event, grit, roundi(hour * 240.0), doy, w.rain, w.fog, w.snow, w.cover, glow, semantic, Settings.get_value("shade"), below, under]
 	if key == _key: return
 	_key = key
+	RenderingServer.global_shader_parameter_set("lx_ink", 1.0 if inked and not semantic else 0.0)
 	var green: float = 1.0 if weather.event in ["", "xmas"] else Seasons.LIST[weather.event].get("bare", 1.0)
 	if plants: plants.set_season(season_day(), winter(), weather.event not in ["", "xmas"] or season != "", green)
 	if outskirts: outskirts.set_season(season_day(), winter(), season != "")
@@ -588,6 +590,8 @@ func apply_lighting() -> void:
 	var l := light
 	l.dark = maxf(l.dark, Era.now.number("gloom", 0.0))      # lamps burn at noon
 	night = l.dark
+	# The city fades into the red of the sky, not into haze.
+	if inked: l.fog = Color(0.30, 0.026, 0.022) * lerpf(1.15, 1.0, night)
 	sun.light_color = l.sun_color.linear_to_srgb()
 	# Shade: less light from the sky and a little more from the sun, by day.
 	var shade := lerpf(Settings.get_value("shade") / 100.0, 1.0, night)

@@ -32,6 +32,7 @@ void vertex() {
 }
 void fragment() {
 	vec4 a = m_a[v_mat], b = m_b[v_mat], c = m_c[v_mat], d = m_d[v_mat], e4 = m_e[v_mat];
+	d.z *= 1.0 - 0.85 * lx_ink; e4.xy *= 1.0 - 0.85 * lx_ink;      // planes, not grain
 	float seam = 0.0;
 	vec2 cell = vec2(0.5);             // where on the tile, 0 .. 1
 	vec2 along = vec2(0.0);            // on a board: along it and across, m
@@ -40,7 +41,7 @@ void fragment() {
 	vec2 uv = UV, px = fwidth(UV) + 1e-5;
 	bool side = abs(v_n.y) < 0.5;
 	float rough = abs(a.a), n1 = texture(noise, side ? vec2(uv.x * 0.21, uv.y * 0.05) : v_pos.xz * 0.09).r, n2 = texture(noise, side ? uv * 0.7 : v_pos.xz * 0.37 + 0.12 * n1).r;
-	if (d.x >= 0.0) { vec3 t = texture(fine, vec3(uv / d.y, d.x)).rgb; col *= t * 2.0; }
+	if (d.x >= 0.0) { vec3 t = texture(fine, vec3(uv / d.y, d.x)).rgb; col *= mix(t * 2.0, vec3(1.0), 0.8 * lx_ink); }
 	bool low = side && uv.y < c.a;
 	if (low) { col = c.rgb; }
 	if (b.a > 0.5 && !(low && b.a > 2.5)) {

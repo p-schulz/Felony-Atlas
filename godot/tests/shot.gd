@@ -17,6 +17,7 @@ func _ready() -> void:
 	for k: String in Settings.RANGES: if a.has(k): Settings.values[k] = int(a[k])
 	if a.has("people"): Settings.values.size = int(a.people)
 	if a.has("outline"): Settings.values.outline = true
+	Settings.values.scenes = a.get("scenes", Settings.values.scenes); Settings.values.inked = a.get("inked", "off")
 	Settings.values.style = a.get("style", "gritty"); Settings.values.contact = not a.has("nocontact"); Settings.values.mirrors = not a.has("nomirrors")
 	for k: String in ["view", "objects"]: if a.has(k): Settings.values[k] = int(a[k])
 	if a.has("detail"): Settings.values.detail = a.detail
@@ -481,6 +482,7 @@ func _ready() -> void:
 		main.camera.look_at_from_position(World.to_godot(c[0], c[1], c[2]), World.to_godot(c[3], c[4], c[5]))
 	if a.has("clean"): get_tree().set_group("tags", "visible", false); Game.fx.booth.halo.visible = false
 	if a.has("logo"): _logo(float(a.logo))          # the banner of the README: logo=height of the letters
+	if a.has("raw"): main.screen.visible = false; var b: Transform3D = main.camera.global_transform; print("frame camera ", [b.basis.x, b.basis.y, b.basis.z, b.origin, main.camera.fov, main.world.night, Game.player.h])
 	if a.has("nohud"): main.hud.visible = false
 	elif a.has("quiet"): main.hud.dialog.visible = false; main.hud.dialog.process_mode = PROCESS_MODE_DISABLED
 	# say=who:text puts a line in the dialog box.

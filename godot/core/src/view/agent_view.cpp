@@ -565,7 +565,9 @@ void AgentView::person(const Person &p, double alpha, double ox, double oy) {
 	const double gone = alpha < 1 && p.id >= 0 ? jhypot(p.x - p.px, p.y - p.py) : 0;
 	Person now = p;
 	if (gone < 1) now.gait -= (1 - alpha) * gone * stride_rate(pace, p.motion) / std::max(0.1, p.size);
-	Skeleton q = pose_of(now, pace, time, umbrella);
+	// Drawn, not filmed: a pose stays for a twelfth of a stride or of a second. Where they are does not jump.
+	if (held) now.gait = std::floor(now.gait * (6 / PI)) * (PI / 6);
+	Skeleton q = pose_of(now, pace, held ? std::floor(time * 12) / 12 : time, umbrella);
 	const auto before = postures.find(&p);
 	const double dt = before == postures.end() ? 0 : time - before->second.t;
 	blend(p, o.x, o.y, yaw, q);

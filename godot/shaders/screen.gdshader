@@ -3,6 +3,7 @@
 shader_type canvas_item;
 render_mode unshaded;
 uniform sampler2D screen : hint_screen_texture, repeat_disable, filter_nearest;
+uniform sampler2D soft : hint_screen_texture, repeat_disable, filter_linear;
 uniform float grade = 1.0;
 uniform float grit = 0.0;      // the gritty style: brown days, violet nights
 uniform float snow = 0.0;      // how much of it lies: that is white, not straw
@@ -18,6 +19,7 @@ uniform float drunk = 0.0;     // everything twice, and nothing keeps still
 uniform float sway = 1.0;      // 0: only twice, for those who switched the shaking off
 uniform float survey = 0.0;    // the city as the Atlas sees it: outlines, and what is in them does not matter
 uniform float brightness = 1.0; // lifts the dark more than the light
+#include "ink.gdshaderinc"
 const float LEVELS = 14.0;
 
 vec3 tone(vec3 s) {
@@ -42,7 +44,8 @@ void fragment() {
 		b += (textureLod(screen, uv - out_, 0.0).rgb + textureLod(screen, uv - out_ * 2.0, 0.0).rgb) * 0.2;
 		s = mix(s, b, 0.62 * min(1.0, drunk * 1.6)) * mix(vec3(1.0), vec3(1.05, 1.01, 0.93), drunk);
 	}
-	if (retro > 0.5) {
+	if (ink > 0.0) s = mix(s, tone(inked(soft, uv, SCREEN_PIXEL_SIZE, night)), ink);
+	else if (retro > 0.5) {
 		s = clamp(mix(vec3(dot(s, vec3(0.299, 0.587, 0.114))), s, 1.35) * 1.04 - 0.02, 0.0, 1.0);
 		s = tone(s);
 		s += (bayer(ivec2(px / retro)) - 0.5) * 0.6 / LEVELS;
@@ -69,7 +72,7 @@ void fragment() {
 		s = mix(vec3(l), s, 1.0 - 0.14 * d + 0.22 * n);
 		s *= 1.0 - (0.05 * d + 0.42 * n) * smoothstep(0.32, 0.82, distance(uv, vec2(0.5)));
 	}
-	if (rays > 0.01) {
+	if (rays > 0.01 && ink <= 0.0) {
 		// What is bright toward the sun reaches this far, unless a house is in between.
 		vec2 way = (sun_at - uv) / 18.0 * 0.85;
 		float sum = 0.0, w = 1.0, at = fract(sin(dot(px, vec2(12.9898, 78.233))) * 43758.5453);
@@ -80,7 +83,7 @@ void fragment() {
 		}
 		s += vec3(1.0, 0.72, 0.42) * sum * 0.045 * rays * (1.0 - s);
 	}
-	if (retro < 0.5) s = tone(s);
+	if (retro < 0.5 && ink <= 0.0) s = tone(s);
 	if (drain > 0.0) {
 		float l = dot(s, vec3(0.2126, 0.7152, 0.0722)), red = clamp((s.r - max(s.g, s.b)) * 3.0, 0.0, 1.0);
 		s = mix(s, vec3(l) * vec3(1.03, 0.99, 0.98), drain * 0.85 * (1.0 - 0.6 * red));

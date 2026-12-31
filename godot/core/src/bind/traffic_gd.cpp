@@ -500,6 +500,7 @@ void OsmAgentView::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("set_air", "celsius"), &OsmAgentView::set_air);
 	ClassDB::bind_method(D_METHOD("grip"), &OsmAgentView::grip);
 	ClassDB::bind_method(D_METHOD("set_rain", "rain"), &OsmAgentView::set_rain);
+	ClassDB::bind_method(D_METHOD("set_held", "on"), &OsmAgentView::set_held);
 	ClassDB::bind_method(D_METHOD("set_size", "size"), &OsmAgentView::set_size);
 	ClassDB::bind_method(D_METHOD("set_casters", "n"), &OsmAgentView::set_casters);
 	ClassDB::bind_method(D_METHOD("set_costume", "on"), &OsmAgentView::set_costume);

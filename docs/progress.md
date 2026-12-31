@@ -1468,3 +1468,15 @@ Our own heads were made of smooth solids. Eyes and ears were fine, mouths looked
 
 The game went its own way long ago. Dropped: the comparison of generator, traffic and walk grid with the JavaScript original in CI (`tools/parity-*.mjs`, `sim_runner`, `grid_runner`) and the replays of recorded player runs (tests `drive`
 and half of `small`). Chapters above that speak of parity describe how it was. What is lost: nothing notices any more when traffic, generator or steering change by accident as long as the game tests pass.
+
+## The ink look, a trial
+
+- Options > Graphics > **Ink look**: off, in films, always. Off by default until it is approved. The trailers never use it. First stage of `docs/ink-and-assets-plan.md`.
+- `shaders/ink.gdshaderinc`, part of the picture pass (`screen.gdshader`), so it costs no second copy of the screen: grain is averaged away (16 samples a pixel), brightness cut into black, two tones and light, with other limits by night. Red keeps its own three tones, lamps turn amber, other colours keep a third of themselves.
+- The edges waver and are redrawn eight times a second, twice with flashing lights off. The strokes lie on the ground: `Main._inks` passes on the camera every frame, and there are twice as many each time the ground is half as far away.
+- `lx_ink` tells the other shaders: ground, floors and boards lose most of their pattern, the sky is black over red with long clouds, the city fades into that red (`World.inked`).
+- In films people keep each pose for a twelfth of a stride (`AgentView::held`); where they are, vehicles and the camera do not jump. That is in the C++ core. Older libraries work without it.
+- Sliders in developer mode, below those for the comic picture: black, strokes, shaky hand, colour.
+- Pictures: `tests/shot.tscn -- inked=always`, with `scene=meet scenes=film mission=true_north line=3` for a talk.
+- Seen in still pictures only: how it moves, what it costs on a real graphics card and on a phone is not known. Dark cars at night are hard to tell from the road.
+- Test: `only=ink`.
