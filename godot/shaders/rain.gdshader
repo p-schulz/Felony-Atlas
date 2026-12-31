@@ -12,7 +12,7 @@ uniform float len = 0.7;
 uniform float amount = 1.0;
 uniform vec3 tint = vec3(0.6);
 uniform float opacity = 0.35;
-uniform float width = 0.0065;
+uniform float width = 0.0048;
 varying float v_a;
 varying float v_side;
 varying flat vec3 v_lit;
@@ -30,7 +30,7 @@ void vertex() {
 	// Never thinner than a pixel, but fainter instead.
 	vec2 dir = (b.xy / max(b.w, 0.1) - a.xy / max(a.w, 0.1)) * VIEWPORT_SIZE;
 	dir = length(dir) > 1e-3 ? normalize(dir) : vec2(0.0, 1.0);
-	float w = width * (0.6 + 0.9 * fract(s.z * 23.3)) * abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y / max(c.w, 0.1), wide = clamp(w, 1.1, 5.0);
+	float w = width * (0.6 + 0.9 * fract(s.z * 23.3)) * abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y / max(c.w, 0.1), wide = clamp(w, 1.0, 3.6);
 	c.xy += vec2(-dir.y, dir.x) * v_side * wide / VIEWPORT_SIZE * c.w;
 	v_a = (1.0 - tail) * share * gust * clamp(w / wide, 0.35, 1.0) * smoothstep(0.5, 4.0, c.w);
 	// Most drops are beside the picture: those need no light.
