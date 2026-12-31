@@ -581,7 +581,7 @@ func apply_lighting() -> void:
 	var key := Era.now.id + season + ("ink" if inked else "") + "%s|%s|%d|%d|%.3f|%.3f|%.3f|%.2f|%s|%s|%d|%s|%s" % [w.event, grit, roundi(hour * 240.0), doy, w.rain, w.fog, w.snow, w.cover, glow, semantic, Settings.get_value("shade"), below, under]
 	if key == _key: return
 	_key = key
-	RenderingServer.global_shader_parameter_set("lx_ink", 1.0 if inked and not semantic else 0.0)
+	RenderingServer.global_shader_parameter_set("wx_inked", 1.0 if inked and not semantic else 0.0)
 	var green: float = 1.0 if weather.event in ["", "xmas"] else Seasons.LIST[weather.event].get("bare", 1.0)
 	if plants: plants.set_season(season_day(), winter(), weather.event not in ["", "xmas"] or season != "", green)
 	if outskirts: outskirts.set_season(season_day(), winter(), season != "")

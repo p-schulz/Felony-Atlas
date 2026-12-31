@@ -2629,6 +2629,9 @@ func t_ink() -> void:
 	ok(not main._inked, "and not in a trailer")
 	main.film.title = false; main.film.stop(); await run(0.1)
 	ok(not main._inked and main.film.on == false, "and gone after it")
+	# One name in two places once took the outlines away.
+	var names := {}
+	for l in FileAccess.get_file_as_string("res://project.godot").get_slice("[shader_globals]", 1).split("\n"): if l.ends_with("={"): ok(not names.has(l), "a shader's global has one meaning", l); names[l] = 1
 func t_pages() -> void:
 	await fresh()
 	var g: ComicPages = main.pages
