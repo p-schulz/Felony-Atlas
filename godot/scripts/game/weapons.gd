@@ -5,25 +5,26 @@ extends Node3D
 
 ## kind: melee, gun, throw, rocket, flame. spread in rad, power: how hard people are thrown,
 ## load: rounds in a find, hands: how it is held (PedBody.aim).
-const LIST := {
-	"fist": { "name": "Fists", "kind": "melee", "cool": 0.42, "dmg": 5.0, "range": 1.5, "power": 0.45, "hands": 0, "load": -1, "sound": "swing" },
-	"bat": { "name": "Baseball bat", "kind": "melee", "cool": 0.6, "dmg": 26.0, "range": 2.0, "power": 1.1, "hands": 9, "load": -1, "sound": "swing" },
-	"pistol": { "name": "Pistol", "kind": "gun", "cool": 0.32, "dmg": 22.0, "range": 30.0, "spread": 0.0, "power": 0.5, "hands": 1, "load": -1, "sound": "shot" },
-	"smg": { "name": "Submachine gun", "kind": "gun", "cool": 0.085, "dmg": 10.0, "range": 28.0, "spread": 0.055, "power": 0.4, "hands": 1, "load": 90, "sound": "smg" },
-	"shotgun": { "name": "Shotgun", "kind": "gun", "cool": 0.85, "dmg": 13.0, "range": 17.0, "spread": 0.15, "pellets": 7, "power": 1.3, "hands": 2, "load": 16, "sound": "shotgun" },
-	"rifle": { "name": "Assault rifle", "kind": "gun", "cool": 0.11, "dmg": 18.0, "range": 45.0, "spread": 0.028, "power": 0.7, "hands": 2, "load": 90, "sound": "rifle" },
-	"molotov": { "name": "Molotov cocktail", "kind": "throw", "cool": 0.9, "range": 22.0, "hands": 0, "load": 4, "sound": "swing" },
-	"grenade": { "name": "Grenade", "kind": "throw", "cool": 0.9, "range": 26.0, "hands": 0, "load": 4, "sound": "swing" },
-	"rocket": { "name": "Rocket launcher", "kind": "rocket", "cool": 1.6, "range": 95.0, "hands": 2, "load": 4, "sound": "launch" },
-	"flame": { "name": "Flamethrower", "kind": "flame", "cool": 0.06, "dmg": 5.0, "range": 7.5, "power": 0.3, "hands": 2, "load": 260, "sound": "flame" },
-	"gift": { "name": "Present cannon", "kind": "gift", "cool": 0.45, "range": 60.0, "hands": 2, "load": -1, "sound": "launch" },
-	"firework": { "name": "Fireworks", "kind": "firework", "cool": 0.5, "range": 60.0, "hands": 2, "load": 5, "sound": "launch" },
-	"crowbar": { "name": "Crowbar", "kind": "melee", "cool": 0.5, "dmg": 22.0, "range": 1.9, "power": 0.95, "hands": 9, "load": -1, "sound": "swing" },
-	"wrench": { "name": "Pipe wrench", "kind": "melee", "cool": 0.72, "dmg": 34.0, "range": 1.7, "power": 1.25, "hands": 9, "load": -1, "sound": "swing" },
+const WORDS := {
+	"fist": { "name": "Fists", "kind": "melee", "hands": 0, "sound": "swing" },
+	"bat": { "name": "Baseball bat", "kind": "melee", "hands": 9, "sound": "swing" },
+	"pistol": { "name": "Pistol", "kind": "gun", "hands": 1, "sound": "shot" },
+	"smg": { "name": "Submachine gun", "kind": "gun", "hands": 1, "sound": "smg" },
+	"shotgun": { "name": "Shotgun", "kind": "gun", "hands": 2, "sound": "shotgun" },
+	"rifle": { "name": "Assault rifle", "kind": "gun", "hands": 2, "sound": "rifle" },
+	"molotov": { "name": "Molotov cocktail", "kind": "throw", "hands": 0, "sound": "swing" },
+	"grenade": { "name": "Grenade", "kind": "throw", "hands": 0, "sound": "swing" },
+	"rocket": { "name": "Rocket launcher", "kind": "rocket", "hands": 2, "sound": "launch" },
+	"flame": { "name": "Flamethrower", "kind": "flame", "hands": 2, "sound": "flame" },
+	"gift": { "name": "Present cannon", "kind": "gift", "hands": 2, "sound": "launch" },
+	"firework": { "name": "Fireworks", "kind": "firework", "hands": 2, "sound": "launch" },
+	"crowbar": { "name": "Crowbar", "kind": "melee", "hands": 9, "sound": "swing" },
+	"wrench": { "name": "Pipe wrench", "kind": "melee", "hands": 9, "sound": "swing" },
 }
+static var LIST: Dictionary = Balance.of("weapons/weapons", WORDS)
 const SEASONAL: Array[String] = ["gift", "firework"]       # not to be had all year
 const FROM_CAR: Array[String] = ["pistol", "smg"]
-const FINDS := { "bat": 3, "smg": 4, "shotgun": 3, "rifle": 2, "molotov": 3, "grenade": 3, "rocket": 1, "flame": 1, "crowbar": 2, "wrench": 2, "ammo": 3, "medkit": 4, "vest": 2 }
+static var FINDS: Dictionary = Balance.of("weapons/finds")
 const EXTRAS := { "medkit": "First aid", "vest": "Body armour", "ammo": "Ammunition" }
 ## Held with both hands: how far ahead of the right one and above it the left one lies, and how much
 ## further out the right one is than with something short. Where a stock begins is where a shoulder is.
@@ -32,6 +33,18 @@ const REST := {
 	"gift": Vector3(0.25, -0.06, 0.05), "firework": Vector3(0.25, -0.02, 0.05), "smg": Vector3(0.13, -0.03, 0.0), "nozzle": Vector3(0.16, 0.0, 0.0),
 }
 
+## What a gun shop screws onto a gun: once, and it stays on that kind of gun.
+const PART_WORDS := {
+	"silencer": { "name": "Silencer", "what": "Nobody calls the police about a cough", "for": ["pistol", "smg", "rifle"] },
+	"magazine": { "name": "Large magazine", "what": "Half as many rounds again in every box", "for": ["smg", "shotgun", "rifle"] },
+	"sight": { "name": "Sight", "what": "Further, and closer together", "for": ["pistol", "smg", "shotgun", "rifle"] },
+}
+static var PARTS: Dictionary = Balance.of("weapons/parts", PART_WORDS)
+static var HUSH: float = Balance.num("weapons/effects/heard_silenced")  # m a silenced shot is heard
+static var EFFECTS: Dictionary = Balance.of("weapons/effects")
+static var BLASTS: Dictionary = Balance.of("weapons/blasts")
+
+var parts := {}                    # weapon -> { part: true }
 var ammo := {}                     # weapon -> rounds left, -1 for no end
 var current := "pistol"
 var finds: Array[Dictionary] = []  # { id, n, x, y, h, node, gone, once }
@@ -52,7 +65,7 @@ func reset() -> void:
 	for f in finds: f.node.queue_free()
 	for t in _thrown: t.node.queue_free()
 	finds.clear(); fires.clear(); _thrown.clear()
-	ammo = { "fist": -1, "pistol": -1 }
+	ammo = { "fist": -1, "pistol": -1 }; parts = {}; _held_id = ""
 	current = "pistol"
 	_swing = 0.0
 ## Lays weapons out over the sidewalks: the first few not far from the start.
@@ -96,9 +109,52 @@ static func rest(o: PedBody, id: String) -> void:
 	var r: Vector3 = REST.get(id, REST.rifle)
 	o.rest_ahead = r.x; o.rest_up = r.y; o.rest_out = r.z
 
+# ---------- parts ----------
+func has(part: String, id := current) -> bool: return parts.get(id, {}).has(part)
+func fits(id: String) -> Array: return PARTS.keys().filter(func(q: String) -> bool: return id in PARTS[q]["for"] and not has(q, id))
+func fit(part: String, id := current) -> void:
+	if not parts.has(id): parts[id] = {}
+	parts[id][part] = true
+	if id == _held_id: _held_id = ""
+func reach(id := current) -> float: return float(LIST[id].range) * (EFFECTS.sight_range if has("sight", id) else 1.0)
+## The parts to be seen: a tube in front of the muzzle, a box on top.
+func _dress(m: Node3D, id: String) -> void:
+	if not parts.has(id): return
+	var pts := PackedVector3Array()
+	var top := -INF
+	for q: MeshInstance3D in ([m] if m is MeshInstance3D else []) + m.find_children("*", "MeshInstance3D", true, false):
+		var f := q.mesh.get_faces()
+		pts.append_array(f)
+		# What lies under the sight: from above onto the middle of the gun.
+		for x: float in [0.02, 0.05, 0.08]: for k in range(0, f.size(), 3):
+			var hit: Variant = Geometry3D.ray_intersects_triangle(Vector3(x, 1.0, 0.0005), Vector3.DOWN, f[k], f[k + 1], f[k + 2])
+			if hit != null: top = maxf(top, hit.y)
+	var tip := Vector3(-INF, 0, 0)
+	for v in pts: tip.x = maxf(tip.x, v.x)
+	var low := INF
+	var high := -INF
+	for v in pts: if v.x > tip.x - 0.004: low = minf(low, v.y); high = maxf(high, v.y)
+	tip.y = (low + high) / 2.0
+	if tip.x == -INF: return
+	var dark := StandardMaterial3D.new()
+	dark.albedo_color = Color("17181b"); dark.roughness = 0.45; dark.metallic = 0.6
+	var add := func(mesh: PrimitiveMesh, at: Vector3) -> MeshInstance3D:
+		var o := MeshInstance3D.new()
+		mesh.material = dark; o.mesh = mesh; o.position = at
+		m.add_child(o)
+		return o
+	if has("silencer", id):
+		var c := CylinderMesh.new()
+		c.top_radius = 0.019; c.bottom_radius = 0.019; c.height = 0.17; c.radial_segments = 12; c.rings = 1
+		(add.call(c, Vector3(tip.x + 0.07, tip.y, 0)) as MeshInstance3D).rotation.z = PI / 2.0
+	if has("sight", id) and top > -INF:
+		var b := BoxMesh.new()
+		b.size = Vector3(0.09, 0.032, 0.026)
+		add.call(b, Vector3(0.05, top + 0.014, 0))
+
 # ---------- carrying ----------
 func give(id: String, n: int) -> void:
-	ammo[id] = -1 if LIST[id].load < 0 else mini(999, maxi(0, ammo.get(id, 0)) + n)
+	ammo[id] = -1 if LIST[id].load < 0 else mini(999, maxi(0, ammo.get(id, 0)) + (int(n * EFFECTS.magazine) if has("magazine", id) else n))
 ## A box of rounds: a find's worth for everything that takes any.
 func refill() -> void: for id: String in ammo: if ammo[id] >= 0 and id not in SEASONAL: give(id, LIST[id].load)
 func _low() -> bool: return ammo.keys().any(func(id: String) -> bool: return ammo[id] >= 0 and ammo[id] < 999 and id not in SEASONAL)
@@ -160,7 +216,8 @@ func strike(t: Dictionary, dmg: float, power: float, burning := false) -> void:
 	if Game.feats.on("triple"): dmg *= 3.0; power = maxf(power, 0.75)
 	var p := Game.player
 	var k := Game.classic
-	if LIST[current].kind == "gun": Game.tally.hit()
+	Measure.gun(current, "hits")
+	if LIST[current].kind == "gun": Game.tally.hit(); Game.classic.skills.more("shoot", Skills.HIT)
 	match t.kind:
 		"ped":
 			if not k.knockdown(t.o, p.x, p.y, false, power, 1.2, burning): return
@@ -244,9 +301,10 @@ func fire() -> void:
 	var w: Dictionary = LIST[current]
 	var driving := p.mode == PlayerBody.CAR
 	if driving and current not in FROM_CAR and not (current == "gift" and Magic.is_sleigh(p.car)): Bus.note.emit("Only the pistol or the submachine gun from the wheel."); k.cool = 1.0; return
-	k.cool = w.cool
-	k.fired = 0.0
-	if w.kind != "flame" or _flick <= 0.0: Game.sound.play(w.sound, p.x, p.y, p.h + 1.3, -3.0); _flick = 0.22
+	k.cool = w.cool * (k.skills.edge("shoot", "pause") if w.kind == "gun" else 1.0)
+	var hush := has("silencer")
+	if not hush: k.fired = 0.0
+	if w.kind != "flame" or _flick <= 0.0: Game.sound.play(w.sound, p.x, p.y, p.h + 1.3, -17.0 if hush else -3.0, 1.5 if hush else 1.0); _flick = 0.22
 	match w.kind:
 		"melee": _hit(w)
 		"gun": _shoot(w, driving); _move(5, minf(0.2, w.cool))
@@ -258,16 +316,17 @@ func fire() -> void:
 			# At something in the air, or at the ground from up there, it goes up or down.
 			var best := _aim_at(targets(p.x, p.y, 70.0).filter(func(t: Dictionary) -> bool: return absf(t.o.h - p.h) > 4.0), 68.0)
 			var rise := 0.0
-			if best: dir = (best.at - Vector2(p.x, p.y)).normalized(); rise = (best.o.h + 0.6 - p.h) / maxf(1.0, best.at.distance_to(at)) * 42.0
-			k.shells.append({ "x": at.x, "y": at.y, "h": p.h + 1.4, "vz": rise, "mark": best.get("o"), "a": dir.angle(), "d": 0.0, "mesh": Game.fx.shell(), "v": 42.0, "r": 6.0, "dmg": 430.0, "trail": true })
+			if best: dir = (best.at - Vector2(p.x, p.y)).normalized(); rise = (best.o.h + 0.6 - p.h) / maxf(1.0, best.at.distance_to(at)) * BLASTS.rocket.v
+			k.shells.append({ "x": at.x, "y": at.y, "h": p.h + 1.4, "vz": rise, "mark": best.get("o"), "a": dir.angle(), "d": 0.0, "mesh": Game.fx.shell(), "v": BLASTS.rocket.v, "r": BLASTS.rocket.r, "dmg": BLASTS.rocket.dmg, "trail": true })
 			k.crime("explosive", p.x, p.y)
 			_scare(60.0)
 		"flame": _spray(w)
 		"gift": _lob(w)
 		"firework":
 			var dir := _dir()
-			k.shells.append({ "x": p.x + dir.x, "y": p.y + dir.y, "h": p.h + 1.5, "vz": 2.2, "a": dir.angle(), "d": 0.0, "mesh": Game.fx.shell(), "v": 30.0, "r": 4.0, "dmg": 90.0, "trail": true, "star": true, "far": w.range })
+			k.shells.append({ "x": p.x + dir.x, "y": p.y + dir.y, "h": p.h + 1.5, "vz": 2.2, "a": dir.angle(), "d": 0.0, "mesh": Game.fx.shell(), "v": BLASTS.firework.v, "r": BLASTS.firework.r, "dmg": BLASTS.firework.dmg, "trail": true, "star": true, "far": w.range })
 			k.crime("explosive", p.x, p.y); _scare(40.0)
+	Measure.gun(current, "shots")
 	if w.kind == "gun": _fired += 1; _calm = 0.0
 	if w.kind == "gun": k.stats.shots += 1; Game.feats.note("shots")
 	_spend()
@@ -294,20 +353,22 @@ func _shoot(w: Dictionary, driving: bool) -> void:
 	var p := Game.player
 	var k := Game.classic
 	var me := Vector2(p.x, p.y)
-	_scare(40.0)
-	var list := targets(p.x, p.y, w.range + 6.0)
-	var best := _aim_at(list, w.range)
+	var hush := has("silencer")
+	var far := reach()
+	_scare(HUSH if hush else EFFECTS.heard)
+	var list := targets(p.x, p.y, far + 6.0)
+	var best := _aim_at(list, far)
 	var dir: Vector2 = (best.at - me).normalized() if best else _dir()
 	var h := p.h + (1.0 if driving else 1.4)
 	var muzzle := me + dir * (maxf(0.6 * Game.size, p.car.W * 0.6) if driving else 0.85 * Game.size)
-	Game.fx.flash(muzzle.x, muzzle.y, h)
-	k.crime("shot", p.x, p.y)
+	Game.fx.flash(muzzle.x, muzzle.y, h, 0.12 if hush else 0.35)
+	if not hush or k._witnessed(p.x, p.y): k.crime("shot", p.x, p.y)
 	var hits := {}
 	var ends: Array[Vector3] = []
 	for i in w.get("pellets", 1):
-		var spread: float = w.spread
+		var spread: float = w.spread * k.skills.edge("shoot", "spread") * (EFFECTS.sight_spread if has("sight") else 1.0)
 		var d := dir.rotated(randfn(0.0, spread * 0.5)) if spread > 0.0 else dir
-		var hit := _ray(me, p.h, d, w.range, list, best)
+		var hit := _ray(me, p.h, d, far, list, best)
 		var end: Vector2 = me + d * float(hit.d)
 		var low: float = p.h if not best or absf(best.o.h - p.h) < 1.0 else lerpf(p.h, best.o.h, clampf(hit.d / maxf(1.0, me.distance_to(best.at)), 0.0, 1.0))
 		if not best and p.aloft: low = Helis.top_below(end.x, end.y, p.h) - 1.0
@@ -355,6 +416,7 @@ func _hit(w: Dictionary) -> void:
 	Game.sound.play("hit_metal" if best.kind == "vehicle" else "body" if pushes else "punch", best.at.x, best.at.y, p.h + 1.0, -8.0 if pushes else -3.0)
 	if not pushes: Game.impact.landed(Vector3(best.at.x, best.at.y, best.o.h + 1.2), false, { "punch": 0.045, "kick": 0.06, "bat": 0.075 }[way])
 	if best.kind == "box": Game.sandbox.knock(best.o, Vector2.from_angle(p.yaw) * { "push": 2.0, "run": 3.5, "punch": 1.5, "kick": 4.0, "bat": 5.0 }[way], p.h + 0.7); return
+	if best.kind in ["ped", "officer"] and not pushes: k.skills.more("foot", Skills.BLOW)
 	if best.kind in ["ped", "officer", "dummy"]:
 		var far: bool = Game.feats.on("punch")
 		var last: Variant = k.downed.back() if far and k.downed else null
@@ -364,7 +426,7 @@ func _hit(w: Dictionary) -> void:
 			return
 		# Santa has a word with whoever does this, at once.
 		var santa: bool = best.kind == "ped" and best.o.is_santa() and not pushes
-		if not far and not santa and not k.blow(best.o, best.unit, way, p.x, p.y, 3.0 if Game.feats.on("triple") else 1.0):
+		if not far and not santa and not k.blow(best.o, best.unit, way, p.x, p.y, (3.0 if Game.feats.on("triple") else 1.0) * k.skills.edge("foot", "fists")):
 			if not pushes: k.crime("brawl", p.x, p.y)
 			return
 		if best.unit: best.unit.hp = 1
@@ -445,7 +507,7 @@ func _fly(dt: float) -> void:
 			done = true
 			if q.has("wet"): Game.fx.splash(q.x, q.y, 5.0); Game.sound.play("explosion", q.x, q.y, 0.0, -8.0, 0.7)
 			else: Game.fx.explosion(q.x, q.y, g, 1.0)
-			Game.classic.blast(q.x, q.y, g, 6.5, 330.0, null)
+			Game.classic.blast(q.x, q.y, g, BLASTS.grenade.r, BLASTS.grenade.dmg, null)
 			Game.classic.crime("explosive", q.x, q.y)
 		if done: q.node.queue_free(); _thrown.erase(q)
 func ignite(x: float, y: float, h: float, r: float, secs: float) -> void:
@@ -533,7 +595,7 @@ func _hold() -> void:
 		p.ped.strike = 1.0 - _swing / _whole if p.ped.move else 0.0
 	if _held_id != current:
 		if _held: _held.queue_free()
-		_held = model(current); _held_id = current
+		_held = model(current); _held_id = current; _dress(_held, current)
 		add_child(_held)
 	# What is thrown has left the hand, and nobody drinks round a barrel.
 	_held.visible = shown and not Game.world.semantic and sips <= 0.0 and not (LIST[current].kind == "throw" and p.ped.move == 4 and p.ped.strike > 0.5)

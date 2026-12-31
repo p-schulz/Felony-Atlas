@@ -21,6 +21,7 @@ func _ready() -> void:
 	Settings.values.scenes = a.get("scenes", Settings.values.scenes); Settings.values.inked = a.get("inked", "off")
 	for q in str(a.get("set", "")).split(",", false):          # set=ink_dark:60,ink_tint:cold
 		Settings.values[q.get_slice(":", 0)] = int(q.get_slice(":", 1)) if q.get_slice(":", 1).is_valid_int() else q.get_slice(":", 1)
+	if a.has("set"): Settings._see(); Lang.apply(Settings.values.language)
 	Settings.values.style = a.get("style", "gritty"); Settings.values.contact = not a.has("nocontact"); Settings.values.mirrors = not a.has("nomirrors")
 	for k: String in ["view", "objects"]: if a.has(k): Settings.values[k] = int(a[k])
 	if a.has("detail"): Settings.values.detail = a.detail
@@ -63,6 +64,24 @@ func _ready() -> void:
 	if a.has("h"):
 		Game.player.stand(Game.player.x, Game.player.y, float(a.h), float(a.get("yaw", "1")))
 		if a.has("drive"): Game.player.enter(Game.new_car("car", Game.player.x, Game.player.y, float(a.h), float(a.get("yaw", "1")), 0xb3202a, -90))
+	# hidden=wall|roof[:n]: where a house (high or not) stands before the camera, or under a roof or bridge; the n-th such place.
+	if a.has("hidden"):
+		var m := Game.map
+		var left := int(str(a.hidden).get_slice(":", 1)) if ":" in a.hidden else 0
+		var found := false
+		for i in 60000:
+			if i == 0: seed(3)
+			var q: Vector2 = Vector2(randf_range(-1, 1), randf_range(-1, 1)) * (main.world.half - 60.0)
+			var h := m.height(q.x, q.y, 0.0)
+			if is_nan(h) or h > 3.0 or m.blocked(q.x, q.y, h) or m.wet(q.x, q.y) == 1: continue
+			var top := m.height(q.x, q.y, 1e4)
+			if a.hidden.begins_with("roof") and (top < h + 3.0 or m.covered(q.x, q.y, h)): continue
+			if a.hidden.begins_with("wall") and (top > h + 1.0 or m.height(q.x, q.y - 2.0, 1e4) < h + 9.0): continue
+			if left == 0 and a.has("back"): q.y += float(a.back); h = m.height(q.x, q.y, 0.0)          # m away from the wall, to its edge
+			left -= 1
+			if left >= 0: continue
+			Game.player.stand(q.x, q.y, h, -1.2); found = true; print("frame hidden at ", q, " h ", h, " top ", top); break
+		if not found: print("frame hidden: nowhere")
 	if a.has("wet"): main.world.weather.wet = 1.0; main.world.weather.puddles = 0.2
 	if a.has("cover"): main.world.weather.cover = 1.0
 	if a.has("turn") or a.has("intro"): await _strip(main, a); return
@@ -578,6 +597,24 @@ func _ready() -> void:
 	if a.has("city"):
 		main._action("map")
 		if a.city != "1": main.city.k *= float(a.city)
+	# deeds: a life of crime for the statistics; plan: the city map (with the crimes, if there are some).
+	if a.has("deeds"):
+		var o := Game.classic.record
+		seed(5)
+		for i in 220:
+			var q: Vector2 = Vector2(randfn(0.0, 0.3), randfn(0.1, 0.35)) * main.world.half
+			Game.now += 20.0; o.crime(Record.NAMES.keys()[randi() % Record.NAMES.size()], q.x, q.y)
+		o.of.merge({ "foot": 8421.0, "car": 132400.0, "bike": 9120.0, "air": 5400.0, "fastest": 164.0, "earned": 48250, "spent": 31900, "wanted": 5204.0, "chase": 412.0, "stars": 4 }, true)
+	if a.has("skilled"): Game.classic.skills.restore({ "drive": 900.0, "foot": 230.0, "shoot": 3000.0, "scan": 40.0 })
+	if a.has("tour"): var since := Time.get_ticks_msec(); Game.tour._of = ""; Game.tour.plan(); prints("tour", Tour.key(), Time.get_ticks_msec() - since, "ms", Game.tour._len, Game.tour._pts.map(func(q: Dictionary) -> String: return q.name))
+	if a.has("parts"): Game.weapons.give(a.parts, 90); for q: String in Game.weapons.fits(a.parts): Game.weapons.fit(q, a.parts)
+	if a.has("parts"): Game.weapons.select(a.parts)
+	if a.has("rival"):           # all five have written; one comes
+		for q: String in Rivals.LINES: Bus.said.emit([{ "who": q, "text": Rivals.LINES[q][0] }])
+		Game.rivals.of.nightshift.state = "grudge"; Game.rivals.of.nightshift.round = 1; Game.rivals.of.nightshift.took = 340
+		Game.rivals.of[a.rival].round = int(a.get("round", "0")); Game.rivals.come(a.rival)
+	if a.has("app"): main.app.open(a.app); if a.has("to"): main.app._to(a.to, a.get("arg", ""))
+	if a.has("plan"): main.city.open(); main.city.deeds = a.has("deeds")
 	if a.has("menu"):
 		main.menu.open()
 		if a.menu in ["missions", "mission", "step"]:

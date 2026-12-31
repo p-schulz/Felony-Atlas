@@ -19,7 +19,7 @@ void vertex() {
 	VERTEX = (inverse(MODEL_MATRIX) * vec4(w, 1.0)).xyz;
 }
 void fragment() {
-	if (cut_away((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, FRAGCOORD.xy, 4.6)) discard;
+	if (cut_away((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, FRAGCOORD.xy, 4.6) || peek_away((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, FRAGCOORD.xy, 0.1)) discard;
 	ALBEDO = to_output(v_rgb);
 	ALPHA = clamp(texture(map, UV).a * strength, 0.0, 1.0);
 }

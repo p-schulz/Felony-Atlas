@@ -6,11 +6,14 @@ extends RefCounted
 
 const UNIFORM := 0x22345e
 const COLOR := 0x5a9bff
-## Merit it takes, and what comes with it.
-const RANKS: Array[Array] = [["Cadet", 0, ""], ["Officer", 6, "Armed calls. The station lends you a shotgun."], ["Sergeant", 16, "A partner rides along on every shift."], ["Inspector", 32, "Off duty, colleagues overlook a level of heat."], ["Commissioner", 60, "The station makes your heat disappear. Once a day."]]
-const PULL := 24.0                 # m behind someone, siren on, before they notice
-const LOST := 260.0
-const STRIKES := 3
+## What comes with it. The merit it takes: MERITS.
+const RANKS: Array[Array] = [["Cadet", ""], ["Officer", "Armed calls. The station lends you a shotgun."], ["Sergeant", "A partner rides along on every shift."], ["Inspector", "Off duty, colleagues overlook a level of heat."], ["Commissioner", "The station makes your heat disappear. Once a day."]]
+static var PULL: float = Balance.num("work/patrol/pull")  # m behind someone, siren on, before they notice
+static var LOST: float = Balance.num("work/patrol/lost")
+static var STRIKES: int = Balance.whole("work/patrol/strikes")
+static var MERITS: Array = Balance.row("work/ranks")
+static var CASES: Dictionary = Balance.of("work/cases")
+static var RULES: Dictionary = Balance.of("work/patrol")
 const ROBBED: Array[String] = ["food", "medic", "clothes", "guns", "firm", "jewel", "barber"]
 ## What a stopped driver says, what the officer sees, what would be right: fine, let, search or keys.
 const TALES: Array[Array] = [
@@ -60,7 +63,7 @@ var _last := ""
 static func t(s: String) -> String: return Lang.t(s)
 func rank() -> int:
 	var r := 0
-	for i in RANKS.size(): if merit >= RANKS[i][1]: r = i
+	for i in RANKS.size(): if merit >= MERITS[i]: r = i
 	return r
 func title() -> String: return t(RANKS[rank()][0])
 
@@ -74,7 +77,7 @@ func counter(q: Dictionary, o: Array[Array]) -> void:
 	o.append([t("Start a shift"), func() -> void: start(q)])
 	if rank() >= 4 and _favour != Game.world.day: o.append([t("Lose a file"), func() -> void: _favour = Game.world.day; Game.classic.heat = 0.0; Game.cameras.owed = 0; Bus.note.emit(t("What file?"))])
 	o.append([t("Hand in the badge"), func() -> void: sworn = false; merit = 0; Bus.note.emit(t("They keep the badge. You keep the stories."))])
-func note() -> String: return "%s · %s" % [title(), t("%d merits") % merit] + (" · " + t("next rank at %d") % RANKS[rank() + 1][1] if rank() < RANKS.size() - 1 else "")
+func note() -> String: return "%s · %s" % [title(), t("%d merits") % merit] + (" · " + t("next rank at %d") % MERITS[rank() + 1] if rank() < RANKS.size() - 1 else "")
 func join() -> void:
 	sworn = true; merit = 0; Game.save.due = true
 	Bus.banner.emit(t("Sworn in"), t("Raise your right hand. The other right"), "good")
@@ -154,7 +157,7 @@ var _down_at := -9.0
 func _strike(text: String) -> void:
 	if Game.now - _late < 3.0: return
 	_late = Game.now
-	strikes += 1; merit = maxi(0, merit - 2)
+	strikes += 1; merit = maxi(0, merit - RULES.complaint)
 	Bus.say("scanner", t(text) + " " + t("Complaint %d of %d.") % [strikes, STRIKES], true)
 	Game.sound.ui("bad", -8.0)
 	if strikes < STRIKES: return
@@ -163,7 +166,7 @@ func _strike(text: String) -> void:
 func _done(n: int, pay: int, text: String, banner := "Case closed") -> void:
 	var before := rank()
 	merit = maxi(0, merit + n); cases += 1; _count += 1
-	var sum := roundi(pay * (1.0 + 0.25 * before) / 10.0) * 10
+	var sum := roundi(pay * (1.0 + RULES.row * before) / 10.0) * 10
 	Game.money += sum; _sum += sum
 	Bus.banner.emit(t(banner) + "  +" + Game.money_text(sum), text + " · " + (t("%+d merits") % n), "good" if n > 0 else "")
 	Game.sound.ui("good" if n > 0 else "click", -6.0)
@@ -171,7 +174,7 @@ func _done(n: int, pay: int, text: String, banner := "Case closed") -> void:
 	_drop(); _wait = randf_range(9.0, 18.0)
 	if rank() > before:
 		Game.story.earn("nightshift", 1)
-		Bus.say("scanner", t("You are %s now.") % title() + " " + t(RANKS[rank()][2]))
+		Bus.say("scanner", t("You are %s now.") % title() + " " + t(RANKS[rank()][1]))
 		if rank() >= 2: Game.feats.note("cop")
 func _lose(text: String) -> void:
 	Bus.note.emit(t(text)); _drop(); _wait = randf_range(8.0, 14.0)
@@ -280,7 +283,7 @@ func update(dt: float) -> void:
 		"run": _thief(dt)
 		"armed":
 			_foes = _foes.filter(func(u: Classic.Unit) -> bool: return u in Game.classic.others)
-			if _foes.is_empty(): _done(3, 260, t("The robbers"), "Robbery stopped")
+			if _foes.is_empty(): _done(CASES.robbery.merit, CASES.robbery.pay, t("The robbers"), "Robbery stopped")
 			elif Vector2(_at.x - p.x, _at.y - p.y).length() > 420.0 or _t > 240.0: _lose("They got away.")
 func _gone(c: CarBody, dt: float) -> bool:
 	_tail = _tail + dt if Vector2(c.x - Game.player.x, c.y - Game.player.y).length() > LOST else 0.0
@@ -344,11 +347,11 @@ func _judge(what: String) -> void:
 		if right in ["keys", "search"]: _leave_car()
 		else: _send_on()
 		var text := t(RIGHT[right])
-		_done(2, 110 if right != "let" else 60, t("Traffic stop")); Bus.say("self", text)
+		_done(CASES.stop.merit if right != "let" else CASES.let_go.merit, CASES.stop.pay if right != "let" else CASES.let_go.pay, t("Traffic stop")); Bus.say("self", text)
 		return
 	if what == "keys": _leave_car()
 	else: _send_on()
-	_done(-1, 30, t("Traffic stop")); Bus.say("self", t(WRONG[what]))
+	_done(CASES.wrong.merit, CASES.wrong.pay, t("Traffic stop")); Bus.say("self", t(WRONG[what]))
 	if c and what == "let" and right in ["search", "keys"]: Game.news.note("ram")
 func _send_on() -> void:
 	if one == null: return
@@ -375,7 +378,7 @@ func _walk_out() -> void:
 func _chase(dt: float) -> void:
 	var p := Game.player
 	var c := one.car
-	if one not in Game.classic.others or c.wreck: one = null; _done(1, 150, t("There is a lot of paperwork in a wreck"), "Wanted driver stopped"); return
+	if one not in Game.classic.others or c.wreck: one = null; _done(CASES.wreck.merit, CASES.wreck.pay, t("There is a lot of paperwork in a wreck"), "Wanted driver stopped"); return
 	if _gone(c, dt): return
 	if Vector2(c.x, c.y).distance_to(one.to) < 14.0: one.to = Game.story._flee(c)
 	var close := p.mode == PlayerBody.CAR and Vector2(c.x - p.x, c.y - p.y).length() < 9.0
@@ -385,7 +388,7 @@ func _chase(dt: float) -> void:
 	# Out of the car. Some have had enough, some have legs.
 	_walk_out()
 	if randf() < 0.5: kind = "thief"; phase = "run"; _t = 0.0; Bus.note.emit(t("Now on foot."))
-	else: _cuff(3, 220)
+	else: _cuff(CASES.chase.merit, CASES.chase.pay)
 var _boxed := 0.0
 func _thief(dt: float) -> void:
 	var p := Game.player
@@ -393,12 +396,12 @@ func _thief(dt: float) -> void:
 	if one not in Game.classic.others:
 		# Down. Fists and the bat are how it is done here, the rest is not.
 		one = null; _down_at = Game.now
-		if p.mode == PlayerBody.FOOT and Weapons.LIST[Game.weapons.current].kind == "melee": _done(1, 90, t("A bit rough"), "Arrested")
+		if p.mode == PlayerBody.FOOT and Weapons.LIST[Game.weapons.current].kind == "melee": _done(CASES.rough.merit, CASES.rough.pay, t("A bit rough"), "Arrested")
 		else: _strike("They were unarmed. You were not."); _drop(); _wait = 10.0
 		return
 	var o := one.officer
 	var d := Vector2(o.x, o.y).distance_to(me)
-	if d < 1.5 and p.mode == PlayerBody.FOOT and absf(o.h - p.h) < 1.6: _cuff(2, 140); return
+	if d < 1.5 and p.mode == PlayerBody.FOOT and absf(o.h - p.h) < 1.6: _cuff(CASES.foot.merit, CASES.foot.pay); return
 	if d > 180.0 or _t > 150.0: _lose("They got away."); return
 	# They run out of breath.
 	Game.witness._flee(_run, me, dt, 5.6 if _t < 9.0 else 4.2)

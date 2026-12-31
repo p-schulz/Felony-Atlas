@@ -28,7 +28,7 @@ func _ready() -> void:
 	main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	main.set_process(false)
-	for t: String in ["live"] if only == "live" else ["packages", "textures", "daylight", "weather", "small", "bench", "start", "enter", "jobs", "combat", "medics", "bumps", "corners", "reel", "sandbox", "deeds", "town", "sites", "police", "search", "duty", "beat", "stream", "finds", "tank", "heli", "water", "poles", "props", "bikes", "places", "trade", "rules", "rails", "news", "app", "money", "extras", "streets", "power", "load", "below", "furniture", "indoors", "tunnels", "santa", "festive", "feasts", "gifts", "race", "feats", "plants", "fire", "fronts", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "ink", "pages", "scanner", "doubts", "again", "editor", "traffic", "input", "look", "choices", "signs", "works", "size", "ui", "film", "worlds", "sound", "maker", "boarding", "damage", "churches", "tracks", "outskirts", "clothes", "impact", "habits", "alarms", "horns", "drinks", "interface", "themes", "deco", "net", "company", "eras", "modes", "edges"]:
+	for t: String in ["live"] if only == "live" else ["packages", "balance", "textures", "daylight", "weather", "measure", "rehearsal", "small", "bench", "start", "enter", "jobs", "combat", "medics", "bumps", "corners", "reel", "sandbox", "deeds", "town", "sites", "police", "search", "duty", "beat", "stream", "finds", "tank", "heli", "water", "poles", "props", "bikes", "places", "trade", "rules", "rails", "news", "app", "money", "extras", "streets", "power", "load", "below", "furniture", "indoors", "tunnels", "santa", "festive", "feasts", "gifts", "race", "feats", "plants", "fire", "fronts", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "ink", "pages", "scanner", "doubts", "again", "editor", "traffic", "input", "look", "choices", "signs", "works", "size", "ui", "film", "worlds", "sound", "maker", "boarding", "damage", "churches", "tracks", "outskirts", "clothes", "impact", "habits", "alarms", "horns", "drinks", "interface", "themes", "deco", "net", "company", "eras", "modes", "edges", "peek", "record", "skills", "rivals", "houses"]:
 		if only and t not in only.split(",") and t != "start": continue
 		var t0 := Time.get_ticks_msec()
 		var f := failed
@@ -39,6 +39,99 @@ func _ready() -> void:
 		DirAccess.remove_absolute(d)
 	print("%d checks, %d failed" % [checks, failed])
 	get_tree().quit(mini(failed, 100))
+
+## Every number has a description and keeps to its limits; a changed file reaches everything that holds a value.
+func t_balance() -> void:
+	var schema: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://balance/schema.json"))
+	var bad := []
+	var n := [0]
+	var fits := func(v: Variant, col: Array, where: String) -> void:
+		for q: Variant in (v if v is Array else v.values() if v is Dictionary else [v]):
+			n[0] += 1
+			if not (q is int or q is float) or q < col[2] or q > col[3]: bad.append([where, q])
+	for f in Balance.FILES:
+		var all: Dictionary = Balance._file(f)
+		for k: String in all:
+			var g: Dictionary = schema.groups.get(f + "/" + k, {})
+			var where := f + "/" + k
+			if g.is_empty(): bad.append(where); continue
+			match g.kind:
+				"list":
+					for c: String in all[k]:
+						if g.cols.has(c): fits.call(all[k][c], g.cols[c], where + "/" + c)
+						else: bad.append(where + "/" + c)
+				"column": for r: String in all[k]: fits.call(all[k][r], g.cols, where + "/" + r)
+				"array": for q: Variant in all[k]: fits.call(q, g.cols, where)
+				"columns": for r: String in all[k]: fits.call(all[k][r], [r] + g.cols, where)
+				"rows": for r: Array in all[k]: for i in r.size(): fits.call(r[i], g.cols[i], where)
+				"table", "deep":
+					for r: String in all[k]:
+						var row: Variant = all[k][r].get("of", all[k][r]) if all[k][r] is Dictionary else all[k][r]
+						for c: Variant in (row.keys() if row is Dictionary else range(row.size())):
+							if g.cols.has(str(c)): fits.call(row[c], g.cols[str(c)], where + "/" + r + "/" + str(c))
+							else: bad.append(where + "/" + r + "/" + str(c))
+	for g: String in schema.groups: if Balance._at(g) == null: bad.append(g)
+	ok(bad.is_empty() and n[0] > 500, "every balance value is described and within its limits", [n[0], bad.slice(0, 8)])
+	var was := Balance.dir
+	var at := "user://balance_test/"
+	DirAccess.make_dir_recursive_absolute(at)
+	for f in Balance.FILES: DirAccess.copy_absolute(was + f + ".json", at + f + ".json")
+	var put := func(f: String, from: String, to: String) -> void:
+		var t := FileAccess.get_file_as_string(at + f + ".json")
+		bad.append(t.count(from)); FileAccess.open(at + f + ".json", FileAccess.WRITE).store_string(t.replace(from, to))
+	Balance.dir = at; bad.clear()
+	ok(not Balance.look(), "the same files are no news")
+	var stamp := Balance.stamp()
+	var held: Dictionary = Weapons.LIST.pistol
+	put.call("weapons", '"pistol": { "cool": 0.32, "dmg": 22.0', '"pistol": { "cool": 0.32, "dmg": 44.0'); put.call("player", '"run": 5.0', '"run": 6.5'); put.call("player", "[100, 300,", "[50, 300,")
+	put.call("vehicles", '"car": 260.0', '"car": 99.0')
+	ok(bad == [1, 1, 1, 1] and Balance.look(), "changed files are", bad)
+	ok(held.dmg == 44.0 and held.name == "Pistol" and PlayerBody.RUN == 6.5 and Skills.STEPS[0] == 50 and Classic.HP.car == 99.0 and Balance.stamp() != stamp, "tables, numbers and lists follow", [held.dmg, PlayerBody.RUN, Skills.STEPS[0], Classic.HP.car])
+	FileAccess.open(at + "weapons.json", FileAccess.WRITE).store_string('{ "weapons": { "pis')
+	ok(not Balance.look() and Weapons.LIST.pistol.dmg == 44.0, "half a file changes nothing")
+	Balance.dir = was
+	ok(Balance.look() and held.dmg == 22.0 and PlayerBody.RUN == 5.0 and Balance.stamp() == stamp, "and back", [held.dmg, PlayerBody.RUN])
+	for f in Balance.FILES: DirAccess.remove_absolute(at + f + ".json")
+	DirAccess.remove_absolute(at)
+	ok(FileAccess.get_file_as_string("res://export_presets.cfg").count("balance/*.json") == 4, "all four exports ship the balance files")
+
+## Developer mode writes down what a sitting was like, for the balance editor.
+func t_measure() -> void:
+	await fresh()
+	Measure.leave(); Measure.dir = "user://measured_test"
+	run(1.0)
+	Game.money += 120; Game.money -= 20
+	Game.jobs.job = { "kind": "parcel", "steps": [], "reward": 90 }; Game.jobs.state = "active"
+	for i in 12: Measure.update(1.0)
+	Measure.job(Game.jobs.job, 90, true); Game.jobs.state = "idle"
+	Measure.gun("pistol", "shots"); Measure.gun("pistol", "hits"); Measure.end("arrest")
+	Measure.leave()
+	var l := DirAccess.get_files_at(Measure.dir)
+	var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Measure.dir + "/" + l[0])) if l else {}
+	ok(l.size() == 1 and d.earned == { "tests": 120.0 } and d.spent == { "tests": 20.0 } and d.secs > 12.0, "money with where it came from", [l, d.get("earned"), d.get("spent"), d.get("secs")])
+	ok(d.jobs.parcel.done == 1.0 and d.jobs.parcel.secs == 12.0 and d.guns.pistol == { "shots": 1.0, "hits": 1.0 } and d.ends.arrest == 1.0, "jobs, weapons, arrests", d.jobs)
+	for f in l: DirAccess.remove_absolute(Measure.dir + "/" + f)
+	DirAccess.remove_absolute(Measure.dir); Measure.dir = ""; Game.money = 0
+	Measure.update(1.0); Game.money = 50; Game.money = 0
+	ok(Measure._s.is_empty(), "and nobody else is measured")
+
+## Whoever writes the story sees it in the running game: a scene, or the mission itself.
+func t_rehearsal() -> void:
+	await fresh()
+	main.veil.off = true
+	ok(not Rehearsal.look(), "nothing new")
+	var was := Rehearsal.ask
+	Rehearsal.ask = "user://ask_test.txt"; Rehearsal._asked = " "
+	var put := func(q: Dictionary) -> void: var f := FileAccess.open(Rehearsal.ask, FileAccess.WRITE); f.store_string(JSON.stringify(q)); f.close()
+	put.call({ "at": 1, "do": "pages", "mission": "legend", "part": "at", "n": 0 })
+	Rehearsal.give(Rehearsal.asked())
+	ok(main.pages.visible and Rehearsal.asked().is_empty(), "a scene, once")
+	main.pages.stop(false)
+	put.call({ "at": 2, "do": "play", "mission": "legend" })
+	Rehearsal.give(Rehearsal.asked())
+	ok(Game.jobs.state == "active" and Game.jobs.job.mission.id == "legend" and Game.story.done.has("total_loss"), "a mission, with what it needs")
+	main.pages.stop(false); Game.story.clear(); Game.jobs._end(); Game.story.forget()
+	DirAccess.remove_absolute(Rehearsal.ask); Rehearsal.ask = was
 
 func run(secs: float, input: Intent = null, until := Callable()) -> bool:
 	for i in int(secs * 30):
@@ -301,7 +394,7 @@ func t_weather() -> void:
 func t_small() -> void:
 	var raw := FileAccess.get_file_as_bytes(ProjectSettings.globalize_path("res://").path_join("../web/osm-files/map.osm.gz")).decompress_dynamic(-1, FileAccess.COMPRESSION_GZIP)
 	var gen: RefCounted = ClassDB.instantiate("OsmGenerator")
-	var place := { "lat": 48.778625000000005, "lon": 9.17824, "half": 500, "country": "de", "name": "stuttgart-straight", "title": "Stuttgart", "smooth": 0.0, "merged_junctions": 0, "clean_streets": 0, "lifts": 0, "more_stairs": 0, "earthworks": 0, "ridged_roofs": 0, "road_tunnels": 0, "rail_tunnels": 0, "joined_buildings": 0, "curbstones": 0, "adverts": 0, "hydrants": 0, "street_objects": 0, "scenery": 0, "works": 0, "road_boards": 0, "guard_rails": 0, "turn_lanes": 0, "highways": 0, "churches": 0, "subways": 0 }
+	var place := { "lat": 48.778625000000005, "lon": 9.17824, "half": 500, "country": "de", "name": "stuttgart-straight", "title": "Stuttgart", "smooth": 0.0, "merged_junctions": 0, "clean_streets": 0, "lifts": 0, "more_stairs": 0, "earthworks": 0, "ridged_roofs": 0, "road_tunnels": 0, "rail_tunnels": 0, "joined_buildings": 0, "curbstones": 0, "adverts": 0, "hydrants": 0, "street_objects": 0, "scenery": 0, "works": 0, "road_boards": 0, "guard_rails": 0, "turn_lanes": 0, "highways": 0, "churches": 0, "subways": 0, "building_tags": 0 }
 	gen.begin(place, raw, {})
 	while gen.step(): pass
 	var path := MapMaker.DIR + "stuttgart-straight.fmap"
@@ -1700,6 +1793,64 @@ func t_gifts() -> void:
 	ok(not g.on and not Game.magic._worn, "Christmas is over, and the costume is off")
 	Game.magic.clear()
 ## Under the streets.
+func t_peek() -> void:
+	await fresh()
+	var m := Game.map
+	var p := Game.player
+	var before := [main.tilt, main.follow, main.pitch, Settings.values.peek, Settings.values.peek_size]
+	main.set_camera("tilt"); main.pitch = deg_to_rad(55.0); main._turn_to = 0.0; main.cam_turn = 0.0
+	# In the open, and with a high house to the south, where the camera is.
+	var free := Vector2.INF
+	var behind := Vector2.INF
+	for i in 40000:
+		var q := Vector2(randf_range(-1, 1), randf_range(-1, 1)) * (float(main.world.half) - 60.0)
+		var h := m.height(q.x, q.y, 0.0)
+		if is_nan(h) or h > 1.0 or m.blocked(q.x, q.y, h) or m.height(q.x, q.y, 1e4) > h + 1.0: continue
+		var top := 0.0
+		for d in range(1, 26): top = maxf(top, m.height(q.x, q.y - d, 1e4))
+		if top < 1.0: free = q
+		elif m.height(q.x, q.y - 2.0, 1e4) > h + 9.0:
+			# The middle of a long wall, and open ground to walk away over: at a corner the opening stays small, as it should.
+			var fits := true
+			for d: float in [-6.0, -3.0, 3.0, 6.0]: fits = fits and m.height(q.x + d, q.y - 2.0, 1e4) > h + 9.0
+			for d in range(1, 31): for e: float in [-1.0, 0.0, 1.0]: fits = fits and m.height(q.x + e, q.y + d, 1e4) < h + 1.0      # false for nan too
+			if fits: behind = q
+		if free.is_finite() and behind.is_finite(): break
+	ok(free.is_finite() and behind.is_finite(), "both places", [free, behind])
+	Settings.put("peek", "open")
+	p.stand(free.x, free.y, m.height(free.x, free.y, 0.0), 0.0); main.snap_camera(); main.peek._warm = 0.0; main.follow_player(0.01)
+	ok(main.peek.wide == 0.0 and not main.world.mats.open, "nothing opens in the open")
+	p.stand(behind.x, behind.y, m.height(behind.x, behind.y, 0.0), 0.0); main.snap_camera()
+	ok(main.peek.wide == 1.0 and main.world.mats.open and main._climb == 0.0, "a house opens, the camera stays")
+	var t0 := Time.get_ticks_usec()
+	for i in 200: main.peek.hidden(main.camera.position)
+	print("peek: %.0f us a look" % ((Time.get_ticks_usec() - t0) / 200.0))
+	p.stand(free.x, free.y, m.height(free.x, free.y, 0.0), 0.0); main.follow_player(0.05)
+	ok(main.peek.wide > 0.9, "not shut at once")
+	for i in 40: main.follow_player(0.05)
+	ok(main.peek.wide == 0.0 and not main.world.mats.open, "but soon")
+	# Walking in behind the house: small at the edge, then wider, and never by a jump.
+	var wide: Array[float] = []
+	var way := Vector2(behind.x, behind.y)
+	while way.y < behind.y + 60.0 and not is_nan(m.height(way.x, way.y, 0.0)):
+		p.stand(way.x, way.y, 0.0, 0.0); main.follow_player(0.0)
+		if main.peek.wide == 0.0: break
+		wide.append(main.peek.radius); way.y += 0.25
+	ok(wide.size() > 8 and wide[-1] < 2.5 and wide.max() > wide[-1] + 1.0, "small at the edge", [wide.size(), snappedf(wide[-1], 0.1), snappedf(wide.max(), 0.1)])
+	t0 = Time.get_ticks_usec()
+	for i in 100: main.peek.depth(main.camera.position, 5.0)
+	print("peek: %.0f us a measure" % ((Time.get_ticks_usec() - t0) / 100.0))
+	Settings.put("peek", "shift")
+	p.stand(behind.x, behind.y, m.height(behind.x, behind.y, 0.0), 0.0)
+	for i in 40: main.follow_player(0.05)
+	ok(main.peek.wide == 0.0 and main._climb > 0.1, "or the camera moves and the house stays shut", main._climb)
+	main.set_camera("above"); main.snap_camera()
+	ok(main._climb == 0.0, "from above there is nowhere to move to")
+	Settings.put("peek_size", 200)
+	ok(Peek.size() == 2.0 and main.world.plants.material.get_shader_parameter("you").w < 7.0, "wider")
+	main.snap_camera()
+	ok(absf(main.world.plants.material.get_shader_parameter("you").w - 6.8) < 0.01, "trees too")
+	Settings.put("peek", before[3]); Settings.put("peek_size", before[4]); main.tilt = before[0]; main.follow = before[1]; main.pitch = before[2]; main.snap_camera()
 func t_tunnels() -> void:
 	await main.world.load_map("res://maps/stuttgart-small.fmap"); main.start({ "seed": 5 }); main.menu.visible = false
 	var m := Game.map
@@ -2336,7 +2487,7 @@ func t_textures() -> void:
 		if m[k].mode == "painted" and not p.materials.has(k): bad.append(k)
 		if m[k].mode == "prop" and m[k].layer + p.first_prop >= sheets.mid: bad.append(k)
 	for k: String in p.materials:
-		if not m.has(k): bad.append(k)
+		if not m.has(k) and not Materials.MORE.has(k): bad.append(k)
 		for l: float in p.materials[k].layers: if l >= sheets[p.materials[k].sheet]: bad.append(k)
 	ok(bad.is_empty(), "every material finds its layers", bad)
 
@@ -2468,9 +2619,10 @@ func t_german() -> void:
 				elif not k in ["guns", "car"]: me.call(v[k], me)
 	scan.call(d.missions, scan)
 	var comic := ComicPages.table()
-	for q: Dictionary in comic.prologue: for p: Dictionary in q.panels: want[p.nar if p.has("nar") else p.say[1]] = 1
+	for q: Dictionary in comic.prologue: for p: Dictionary in q.panels: want[p.nar if p.has("nar") else p.say[1] if p.has("say") else "START"] = 1
 	for q: Dictionary in comic.acts: for t: String in q.lines: want[t] = 1
-	for q: Dictionary in comic.missions.values(): want[q.open] = 1; for t: String in q.get("meet", []): want[t] = 1
+	for q: Dictionary in comic.missions.values(): want[q.open] = 1; for t: String in q.get("meet", []): if t: want[t] = 1
+	for q: Dictionary in comic.missions.values(): for l: Array in q.get("laid", {}).values(): for one: Dictionary in l: for p: Dictionary in one.panels: if p.has("nar"): want[p.nar] = 1
 	for q: Dictionary in [Turf.HELLO, Turf.STARE]: for t: String in q.values(): want[t] = 1
 	for t: String in ["friends", "enemies", "neutral", "Body armour", "First aid", "Money for a coffee. A good one."]: want[t] = 1
 	for id: String in Places.KINDS: for t: String in Places.KINDS[id].get("signs", []) if id == "firm" else []: want[t.capitalize()] = 1
@@ -2484,8 +2636,12 @@ func t_german() -> void:
 	for v: Dictionary in Custom.TYPES.values(): want[v.name] = 1
 	for t: String in ["Get the case from inside", "Get out", "ANY DOOR", "Bring it in"]: want[t] = 1
 	for id: String in Atlas.DAYS: want[id] = 1
-	for q: Array in Keys.LIST + Keys.PAD + Handset.APPS + Handset.LATER: want[q[1]] = 1
-	for q: Array in Handset.LATER: want[q[0]] = 1
+	for q: Array in Keys.LIST + Keys.PAD + Handset.APPS: want[q[1]] = 1
+	for l: Array in Rivals.LINES.values(): for t: String in l: want[t] = 1
+	for l: Array in Tour.TASKS.values(): want[l[0]] = 1
+	for l: Dictionary in Tour.WAYS.values(): want[l.name] = 1
+	for t: String in Tour.MEDALS: want[t] = 1
+	for q: Dictionary in Weapons.PARTS.values() + Skills.LIST.values() + Tuning.PARTS.values(): for t: Variant in q.values(): if t is String: want[t] = 1
 	for q: String in Handset.TITLES.values() + Handset.ABLE.values() + ["Select", "SPRING", "SUMMER", "AUTUMN", "WINTER"]: want[q] = 1
 	for q: Dictionary in d.missions: want[q.brief] = 1
 	for q: String in Story.ODDITIES + ["Plus-minus one. I have never been so proud."]: want[q] = 1
@@ -2514,7 +2670,7 @@ func t_german() -> void:
 			for line in code.split("\n"):
 				if "emit(" in line or "tr(" in line: for m in other.search_all(line): want[m.get_string(1).c_unescape()] = 1
 			if f == "start_menu.gd": for m in caps.search_all(code): want[m.get_string(1)] = 1
-	const SAME: Array[String] = ["FELONY ATLAS", "FELONY", "ATLAS", "GODOT", "DEUTSCH", "ENGLISH", "L STICK", "R STICK", "LB RB", "RT", "START", "D-PAD", "TAB", "ESC", "ALT ENTER", "PRESS START 2P, CODEMAN38", "BANGERS, VERNON ADAMS", "SIL OPEN FONT LICENSE",
+	const SAME: Array[String] = ["C", "FELONY ATLAS", "FELONY", "ATLAS", "GODOT", "DEUTSCH", "ENGLISH", "L STICK", "R STICK", "LB RB", "RT", "START", "D-PAD", "TAB", "ESC", "ALT ENTER", "PRESS START 2P, CODEMAN38", "BANGERS, VERNON ADAMS", "SIL OPEN FONT LICENSE",
 		"OPENSTREETMAP.ORG/COPYRIGHT", "150 M", "250 M", "400 M", "600 M", "wasted", "bad", "E", "Y", "%d m", "  %d", "%s · %s", "%s|%s", "Radio: ", "siren_hilo", "%d X %d M", "%d M", "%d %%", "2 X", "4 X", "8 X", "%.1f X %.1f KM"]
 	var lack := want.keys().filter(func(t: String) -> bool: return not de.has(t) and t not in SAME and t.to_lower() != t.to_upper())
 	if OS.has_environment("LACK"): FileAccess.open(OS.get_environment("LACK"), FileAccess.WRITE).store_string(JSON.stringify(lack, " "))
@@ -2795,6 +2951,25 @@ func t_pages() -> void:
 		for f: Dictionary in q.figs + q.stand: seen[f.pic] = 1; seen[f.get("rim", f.pic)] = 1
 	ok(seen.size() > 90, "many pictures", seen.size())
 	for n: String in seen: if not ResourceLoader.exists(ComicPages._file(n)): ok(false, "a picture", n)
+	# Laid out by hand: with a condition that does not hold, with a line forgotten, with a face where somebody put it.
+	var own := { "id": "legend", "intro": [["mira", "One."], ["self", "Two."], ["mira", "Three.", "nobody_knows"]], "steps": [] }
+	d = d.duplicate(true); var kept: Dictionary = ComicPages.data; ComicPages.data = d
+	d.missions.legend.laid = { "in": [{ "torn": true, "panels": [{ "in": "roof", "nar": "On my own." }, { "in": "roof", "line": 0, "figs": [{ "who": "mira-worn", "x": 0.3, "y": 0.5, "k": 0.7 }] }, { "in": "alley", "line": 2 }, { "in": "alley", "line": 1, "thought": true, "mid": [400, 500, 700] }] }] }
+	var how2 := { "part": "in", "mission": own, "raw": Story.raw(own.intro, Game.story), "nth": Story.nth(own.intro, Game.story) }
+	var laid := g._write(Game.story._lines(own.intro, { "x": 0.0, "y": 0.0 }), how2)
+	var ps: Array = laid[0].panels
+	ok(how2.nth == [0, 1] and laid.size() == 1 and ps.size() == 3 and laid[0].torn and ps[1].figs[0].x == 0.3 and not ps[1].figs[0].flip and ps[1].say == [["mira", "One."]] and ps[2].nar == ["Two."] and ps[2].wide == 700.0, "pages laid out by hand", [how2.nth, laid.size(), ps.size()])
+	d.missions.legend.laid["in"][0].panels.pop_back()
+	laid = g._write(Game.story._lines(own.intro, { "x": 0.0, "y": 0.0 }), how2)
+	ok(laid[0].boxes.any(func(b: Dictionary) -> bool: return b.text == "Two."), "not if a line is missing on them")
+	ComicPages.data = kept
+	for id: String in kept.missions:
+		var m2: Dictionary = Story.data.missions.filter(func(q: Dictionary) -> bool: return q.id == id)[0]
+		for part: String in kept.missions[id].get("laid", {}):
+			var all: Array = m2.intro if part == "in" else m2.outro if part == "out" else m2.steps.filter(func(s: Dictionary) -> bool: return s.type == "meet")[part.to_int()].scene
+			var on := []
+			for q: Dictionary in kept.missions[id].laid[part]: for l: Dictionary in q.panels: if l.has("line"): on.append(int(l.line))
+			if range(all.size()).any(func(i: int) -> bool: return i not in on): ok(false, "every line is on a page laid out by hand", [id, part])
 	# Read through, and put away.
 	var m: Dictionary = Story.data.missions.filter(func(q: Dictionary) -> bool: return q.id == "legend")[0]
 	var ends := [0]
@@ -3739,6 +3914,7 @@ func t_input() -> void:
 	# Nearly level: low behind the player, and never inside a house.
 	Settings.put("camera", "tilt"); Settings.put("pitch", 10); main._turn_to = 0.0; main.cam_turn = 0.0
 	var buried := 0; var low := 99.0; var lain := 0; var mid := int(main.world.half) - 40
+	Settings.put("peek", "shift")          # the camera gets out of the way
 	for n in 3000:
 		if lain >= 40: break
 		var x := float(n * 41 % (2 * mid) - mid); var y := float(n * 97 % (2 * mid) - mid)
@@ -3756,6 +3932,7 @@ func t_input() -> void:
 	var bare: Array = Livery.LOOKS.keys().filter(func(c: String) -> bool: return Livery.numbers(c).size() != 18 or not ResourceLoader.exists("res://assets/textures/livery_%s_half.webp" % c))
 	ok(bare.is_empty() and Livery.of("de") == "de" and Livery.of("ca") == "us" and Livery.of("<null>") == "int", "liveries by country", bare)
 	# Against a house wall behind the player the camera rises until nothing is in between.
+	var behind := 0; var shut := 0
 	var hidden := 0; var walls := 0; var half := int(main.world.half) - 40
 	for n in 4000:
 		if walls >= 60: break
@@ -3773,7 +3950,19 @@ func t_input() -> void:
 			for i in range(1, 80):
 				var w: Vector3 = body.lerp(main.camera.position, i / 80.0)
 				if Game.map.height(w.x, -w.z, 1e4) > w.y + 0.3: hidden += 1; break
+			# The same place where houses open instead: hidden there means open.
+			Settings.put("peek", "open")
+			for i in 60: main._camera(0.03)
+			for i in range(1, 80):
+				var w: Vector3 = body.lerp(main.camera.position, i / 80.0)
+				if Game.map.height(w.x, -w.z, 1e4) > w.y + 0.3:
+					behind += 1
+					if main.peek.wide < 1.0: shut += 1
+					break
+			Settings.put("peek", "shift")
 	ok(hidden == 0 and walls > 0, "never behind a house", [hidden, walls])
+	ok(behind > 5 and shut == 0, "or the house opens", [shut, behind])
+	Settings.put("peek", "open")
 	Settings.put("camera", "above")
 	main._camera(0.03)
 	ok(main.cam_turn == 0.0 and not main.tilt, "and back to north up")
@@ -4040,6 +4229,8 @@ func t_edges() -> void:
 	for w: Dictionary in wells:
 		var q := Vector2(w.x, w.y) + Vector2.from_angle(w.yaw) * 3.0
 		low += int(m.car_blocked(q.x, q.y, w.yaw, 4.0, 1.8, w.h, 1.5)); high += int(m.car_blocked(q.x, q.y, w.yaw, 4.0, 1.8, w.h + 9.0, 1.5))
+	# The mapped stairs at the start in Stuttgart: walked down, not lying on the pavement beside a hole.
+	ok(wells.any(func(w: Dictionary) -> bool: return Vector2(w.x, w.y).distance_to(Vector2(6.1, -2.8)) < 1.0 and w.len > 8.0), "the way down is where the city has it")
 	ok(wells.size() > 5 and low == wells.size() and high <= wells.size() / 4, "an underground entrance stops a car, not a helicopter", [low, high, wells.size()])
 	await fresh()
 ## Contracts: someone in the street, goods, a counter behind a door.
@@ -4102,6 +4293,34 @@ func t_marks() -> void:
 	var back := Custom.parse(Custom.text(m))
 	ok(back.steps.size() == 4 and back.steps[1].way == "any" and back.steps[2].what == "crates" and not back.steps[2].inside, "the editor has them", back.steps)
 	a.clear(); k.others.clear(); k.heat = 0.0; Game.player.stand(at.x, at.y, at.z, 0.0)
+## What the map says about a house is what it looks like: a street with one house per tag (building_tags of the generator).
+func t_houses() -> void:
+	var m := MapMaker.new()
+	add_child(m)
+	var path: String = await m._generate({ "lat": 48.5, "lon": 9.0, "half": 230, "country": "de", "title": "Houses" }, FileAccess.get_file_as_bytes("res://tests/overpass-houses.json"))
+	ok(path != "", "a street of houses", m.error)
+	m.queue_free()
+	var cpp := FileAccess.get_file_as_string("res://core/src/gen/walls.cpp").get_slice("PALETTE[] = {", 1).get_slice("}", 0)
+	ok(cpp == "" or Array(cpp.split(",")).map(func(c: String) -> String: return c.strip_edges().trim_prefix("0x")) == Materials.PALETTE, "generator and game have the same colours")
+	if path == "": return
+	await main.world.load_map(path)
+	main.start(); main.menu.visible = false
+	var w: World = main.world
+	var used := {}
+	var zip := ZIPReader.new(); zip.open(path)
+	for n in zip.get_files(): if n.ends_with(".glb"):
+		var b := zip.read_file(n)
+		for q: Dictionary in JSON.parse_string(b.slice(20, 20 + b.decode_u32(12)).get_string_from_utf8()).materials: used[q.name] = true
+	zip.close()
+	var lost := used.keys().filter(func(k: String) -> bool: return not w.mats.table.has(k))
+	ok(lost.is_empty(), "every material of the houses is known", lost)
+	for k: String in ["facade_timber", "facade_stone", "facade_masonry", "facade_wood", "facade_glass", "facade_metal", "facade_stucco", "facade_modern", "facade_residential@27", "roof_pan", "roof_glass"]: ok(used.has(k), "built of " + k)
+	ok(w.objects.doors.size() == 7 * 23, "doors where the map has them", w.objects.doors.size())
+	# Under the arcade, between the columns and through the passage one can walk; not through a pier.
+	for q: Array in [[Vector2(-125.0, -14.0), true, "arcade"], [Vector2(-77.0, -14.5), true, "colonnade"], [Vector2(-38.0, -19.0), true, "passage"], [Vector2(-125.0, -20.0), false, "house"], [Vector2(-145.0 + 40.0 / 11, -12.3), false, "pier"], [Vector2(31.4, -25.1), false, "column"]]:
+		ok(w.map.blocked(q[0].x, q[0].y, 0.1) != q[1], "%s: %s" % [q[2], "free" if q[1] else "solid"])
+	DirAccess.remove_absolute(path)
+
 func t_maker() -> void:
 	var net := FakeNet.new()
 	add_child(net)
@@ -4136,7 +4355,7 @@ func t_maker() -> void:
 	# A map server of one's own: nobody else is asked, also when it fails.
 	Settings.values.map_server = base + "/"
 	path = await m.make_online(place, 300, false)
-	ok(path != "" and net.log.size() == 1 and net.log[0].begins_with("/v1/map?lat=48.137000&lon=11.575000&half=300&q=3"), "the game's own map server", net.log)
+	ok(path != "" and net.log.size() == 1 and net.log[0].begins_with("/v1/map?lat=48.137000&lon=11.575000&half=300&q=4"), "the game's own map server", net.log)
 	if path: DirAccess.remove_absolute(path)
 	net.log.clear(); net.refuse = 9
 	ok(await m.make_online(place, 500, false) == "" and net.log.size() == 1 and m.error != "", "no falling back on the public ones", net.log)
@@ -4452,3 +4671,126 @@ func t_habits() -> void:
 	ok(kinds.size() > 2, "people are busy with different things", [kinds.keys()])
 	h._heard("crash_3", p.x, p.y, 0.0); h._heard("crash_3", p.x + 1.0, p.y, 0.0)
 	ok(h.scenes.size() == 1, "one accident, one crowd")
+
+# ---------- difficulty and statistics ----------
+func t_record() -> void:
+	await fresh()
+	var p := Game.player
+	var k := Game.classic
+	var o := k.record
+	k.health = 100.0; k.armour = 0.0
+	Settings.put("hard_damage", 50); k.hurt_player(20.0)
+	ok(absf(k.health - 90.0) < 0.1, "half the damage", [k.health])
+	Settings.put("hard_damage", 200); k.hurt_player(20.0)
+	ok(absf(k.health - 50.0) < 0.1, "twice the damage", [k.health])
+	Settings.put("hard_damage", 100); k.health = 100.0
+	Settings.put("hard_time", 150); ok(Game.secs(60.0) == 90.0, "more time")
+	Settings.put("hard_time", 100)
+	k.heat = 0.0; Settings.put("hard_police", 50); k.crime("arson", p.x, p.y); var soft := k.heat
+	k.heat = 0.0; Settings.put("hard_police", 100); k.crime("arson", p.x + 200.0, p.y)
+	ok(soft > 0.0 and k.heat > soft * 1.8, "stars come slower", [soft, k.heat])
+	k.heat = 0.0
+	o.clear(); Game.money = 0; o.of.earned = 0; o.of.spent = 0
+	Game.money += 70; Game.money -= 30
+	ok(o.of.earned == 70 and o.of.spent == 30, "money in and out", [o.of.earned, o.of.spent])
+	k.crime("arson", p.x, p.y); k.crime("arson", p.x + 2.0, p.y); k.crime("arson", p.x + 90.0, p.y)
+	ok(o.crimes() == 2 and o.places.size() == 2, "one fire is one crime", [o.places])
+	p.vx = 3.0; p.vy = 0.0
+	for i in 10: o.update(0.1)
+	var kept := o.capture(); o.clear(); o.restore(bytes_to_var(var_to_bytes(kept)))
+	ok(o.crimes() == 2 and o.places.size() == 2 and o.of.earned == 70, "and it is kept", [o.of])
+	k.heat = 0.0; p.vx = 0.0
+	# A taxi by scanner, to the marker.
+	Game.money = 1000
+	Game.route.set_marker(Vector2(p.x + 220.0, p.y + 60.0)); Game.town.call_taxi()
+	ok(Game.story.asking.get("options", []).size() > 1, "it asks where to", [Game.story.asking])
+	Game.story.asking = {}
+
+# ---------- skills and upgrades ----------
+func t_skills() -> void:
+	await fresh()
+	var p := Game.player
+	var k := Game.classic.skills
+	ok(k.edge("drive", "grip") == 1.0 and k.edge("shoot", "spread") == 1.0, "nothing at the start")
+	k.more("drive", 99.0); ok(k.level("drive") == 0, "not yet")
+	k.more("drive", 250.0); ok(k.level("drive") == 2 and absf(k.part("drive") - 49.0 / 400.0) < 0.01, "two levels", [k.level("drive"), k.part("drive")])
+	k.more("drive", 1e6); ok(k.level("drive") == 5 and k.part("drive") == 1.0, "and the last")
+	var kept := k.capture(); k.restore({}); ok(k.level("drive") == 0, "forgotten"); k.restore(kept); ok(k.level("drive") == 5, "kept")
+	k.restore({})
+	# The same car, before and after the garage: how fast after eight seconds, and what a hit does.
+	var c := Game.new_car("car", p.x, p.y, p.h, 0.0, 0x303030, -9300)
+	var plain := Classic.hp_of(c)
+	Game.classic.damage(c, 50.0); var bare := plain - c.hp
+	for part: String in Tuning.PARTS: for i in 4: Tuning.fit(c, part)
+	ok(Tuning.stage(c, "engine") == 3 and Tuning.solid(c), "three stages, no more", [Tuning.of(c)])
+	c.hp = plain; Game.classic.damage(c, 50.0)
+	ok(plain - c.hp < bare * 0.6, "armour", [bare, plain - c.hp])
+	var o := bytes_to_var(var_to_bytes(SaveGame._pack(c))) as Dictionary
+	ok(Tuning.of(SaveGame.unpack(o, -9301)) == Tuning.of(c), "the parts are saved with it")
+	ok(Tuning.pull(c) > 1.3 and Tuning.of(Game.new_car("car", 0, 0, 0, 0, 0, -9302)).is_empty(), "others have none")
+	var said: Array = []
+	Game.places._tune({ "id": "x" }, Game.new_car("car", p.x, p.y, p.h, 0.0, 0x303030, -9303)); said = Game.story.asking.options
+	ok(said.size() == 4, "the garage offers them", [said]); Game.story.asking = {}
+
+# ---------- rivals, parts of guns, the city's challenge ----------
+func t_rivals() -> void:
+	await fresh()
+	var p := Game.player
+	var k := Game.classic
+	var r := Game.rivals
+	k.on = true; Game.jobs.state = "idle"; Game.jobs._cool = 1e9
+	var q: Dictionary = Game.jobs._walks.filter(func(o: Dictionary) -> bool: return o.h < 1.0)[0]
+	p.stand(q.x, q.y, q.h, 0.0)
+	var one := func() -> Classic.Unit: return k.add_gang("ring", p.x + 8.0, p.y, p.h, 0xff0000)
+	for i in Rivals.AFTER:
+		ok(r.of.ring.state == "", "nobody yet", i)
+		var u: Classic.Unit = one.call()
+		k.shot(u, p.x, p.y, 1.0)
+	ok(r.of.ring.state == "grudge" and r.about("apex") != "" and r.of.garage.state == "", "one of them ran", [r.of.ring])
+	k.heat = 0.0; k.others.clear(); r.of.ring.due = 0.0
+	ok(r.come("ring") and r.fight.helpers.size() == 1 and r.fight.officer.id == 30466, "and is back")
+	var had := Game.money
+	Game.money = 1000; r.won()
+	ok(not r.on() and Game.money == 900 and r.of.ring.took == 100, "they win, and take something", [Game.money, r.of.ring])
+	k.others.clear(); r.come("ring")
+	k.shot(r.fight.unit, p.x, p.y, 1.0); k.shot(r.fight.unit, p.x, p.y, 1.0); r.update(0.05)
+	ok(r.fight.ran != null and r.fight.unit not in k.others, "hurt, they run")
+	r.fight.t = 30.0; r.update(0.05)
+	ok(not r.on() and r.of.ring.round == 1, "and get away", [r.of.ring])
+	for i in 2:
+		k.others.clear(); r.come("ring")
+		ok(r.fight.officer.id == 30467 and r.fight.helpers.size() >= 2, "with a bandage")
+		r.fight.unit.hp = 1; r.update(0.05)
+		k.shot(r.fight.ran, p.x, p.y, 1.0)
+		ok(not r.on() and r.of.ring.downs == i + 1, "caught", [r.of.ring])
+	ok(r.of.ring.state == "even" and r.of.ring.took == 0, "settled")
+	var kept := r.capture(); var other := Rivals.new(); other.restore(JSON.parse_string(JSON.stringify(kept)))
+	ok(other.of.ring.state == "even" and other.of.ring.downs == 2, "kept")
+	k.others.clear(); k.heat = 0.0; Game.money = had
+	# A silencer: nobody sees it, nobody hears it.
+	var w := Game.weapons
+	w.give("smg", 90); w.select("smg")
+	ok(w.fits("smg").size() == 3 and w.fits("fist").is_empty(), "what fits")
+	k.record.of.crimes.clear(); k.fired = 99.0
+	w.fit("silencer"); w.fire()
+	ok(k.fired == 99.0 and k.heat == 0.0 and not k.record.of.crimes.has("shot"), "quiet", [k.fired, k.heat])
+	w.parts = {}; w.fire()
+	ok(k.fired == 0.0 and k.record.of.crimes.has("shot"), "loud")
+	w.fit("magazine"); var n: int = w.ammo.smg; w.give("smg", 90); ok(w.ammo.smg == n + 135, "more in a box")
+	w.fit("sight"); ok(w.reach("smg") == 35.0 and w.fits("smg") == ["silencer"], "further")
+	w.select("pistol")
+	# The round through this city.
+	var g := Game.tour
+	ok(g.plan(), "there is one", [Game.sights.list.size()])
+	var same := Tour.new(); same.plan()
+	ok(same._pts.map(func(o: Dictionary) -> String: return o.name) == g._pts.map(func(o: Dictionary) -> String: return o.name), "always the same")
+	Tour._best = { "x": {} }
+	ok(g.start() and Game.jobs.job.kind == "tour", "started")
+	var c := Game.new_car("car", p.x, p.y, p.h, 0.0, 0xffffff, -99)
+	for i in g._pts.size():
+		var o: Dictionary = g._pts[i]
+		if Tour.way() == "car": c.place(o.x, o.y, o.h, 0.0); p.enter(c)
+		else: p.stand(o.x, o.y, o.h, 0.0)
+		g._at = Vector2.INF; g.update(1.0)
+	ok(not g.on and Tour.best().get("m", -1) == 0 and Game.jobs.state == "idle", "gold", [Tour.best(), Tour.way()])
+	DirAccess.remove_absolute(Tour.FILE); Tour._best = {}

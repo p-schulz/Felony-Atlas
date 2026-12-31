@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Felony Atlas: balance</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header>
+	<h1>Balance</h1>
+	<a href="/story">Story</a>
+	<input id="search" type="search" placeholder="Search all values" aria-label="Search all values">
+	<label class="small soft">Seen as <select id="hard"></select></label>
+	<span class="push"></span>
+	<span id="count" class="soft small"></span>
+	<button id="undo" title="Ctrl+Z">Undo</button>
+	<button id="redo" title="Ctrl+Shift+Z">Redo</button>
+</header>
+<nav id="nav" aria-label="Pages"></nav>
+<main><div id="page"></div><aside id="side" class="box" aria-live="polite"></aside></main>
+<div id="tip"></div><div id="say" role="status"></div>
+<script type="module" src="/editor.mjs"></script>
+</body>
+</html>

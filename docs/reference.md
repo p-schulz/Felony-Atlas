@@ -206,6 +206,8 @@ Key steps:
   are left out: `location=underground`, `tunnel=yes`, all `level` values below zero, or a
   negative `layer` without `height`, `building:levels` or `location=surface` (station
   levels and garages would otherwise stand on the ground above them, often across a road).
+  - **Looks:** colour, material, age, style, doors, arcades and roof shapes come from their tags
+    where they are mapped: [building-tags.md](building-tags.md).
   - **Heights:** from `height`, `min_height`, `building:levels`, `building:min_level`,
     `roof:levels` and `roof:height`. Otherwise a default by type (house 2 levels, apartments
     4–7, office 4–8, industrial 2 × 4 m, …) or by footprint area. Defaults are deterministic

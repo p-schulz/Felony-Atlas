@@ -1,0 +1,76 @@
+{
+	"weapons": {
+		"fist": { "cool": 0.42, "dmg": 5.0, "range": 1.5, "power": 0.45, "load": -1 },
+		"bat": { "cool": 0.6, "dmg": 26.0, "range": 2.0, "power": 1.1, "load": -1 },
+		"pistol": { "cool": 0.32, "dmg": 22.0, "range": 30.0, "spread": 0.0, "power": 0.5, "load": -1 },
+		"smg": { "cool": 0.085, "dmg": 10.0, "range": 28.0, "spread": 0.055, "power": 0.4, "load": 90 },
+		"shotgun": { "cool": 0.85, "dmg": 13.0, "range": 17.0, "spread": 0.15, "power": 1.3, "load": 16, "pellets": 7 },
+		"rifle": { "cool": 0.11, "dmg": 18.0, "range": 45.0, "spread": 0.028, "power": 0.7, "load": 90 },
+		"molotov": { "cool": 0.9, "range": 22.0, "load": 4 },
+		"grenade": { "cool": 0.9, "range": 26.0, "load": 4 },
+		"rocket": { "cool": 1.6, "range": 95.0, "load": 4 },
+		"flame": { "cool": 0.06, "dmg": 5.0, "range": 7.5, "power": 0.3, "load": 260 },
+		"gift": { "cool": 0.45, "range": 60.0, "load": -1 },
+		"firework": { "cool": 0.5, "range": 60.0, "load": 5 },
+		"crowbar": { "cool": 0.5, "dmg": 22.0, "range": 1.9, "power": 0.95, "load": -1 },
+		"wrench": { "cool": 0.72, "dmg": 34.0, "range": 1.7, "power": 1.25, "load": -1 }
+	},
+	"prices": {
+		"bat": 50,
+		"smg": 400,
+		"shotgun": 500,
+		"rifle": 900,
+		"molotov": 150,
+		"grenade": 250,
+		"flame": 1200,
+		"rocket": 2500,
+		"crowbar": 40,
+		"wrench": 60
+	},
+	"finds": {
+		"bat": 3,
+		"smg": 4,
+		"shotgun": 3,
+		"rifle": 2,
+		"molotov": 3,
+		"grenade": 3,
+		"rocket": 1,
+		"flame": 1,
+		"crowbar": 2,
+		"wrench": 2,
+		"ammo": 3,
+		"medkit": 4,
+		"vest": 2
+	},
+	"parts": {
+		"silencer": { "cost": 600 },
+		"magazine": { "cost": 350 },
+		"sight": { "cost": 450 }
+	},
+	"effects": {
+		"heard_silenced": 11.0,
+		"heard": 40.0,
+		"sight_range": 1.25,
+		"sight_spread": 0.6,
+		"magazine": 1.5,
+		"blast_player": 75.0
+	},
+	"blasts": {
+		"rocket": { "r": 6.0, "dmg": 430.0, "v": 42.0 },
+		"grenade": { "r": 6.5, "dmg": 330.0 },
+		"cannon": { "r": 7.0, "dmg": 560.0, "v": 70.0, "cool": 1.4 },
+		"firework": { "r": 4.0, "dmg": 90.0, "v": 30.0 }
+	},
+	"blows": {
+		"push": [0.0, 1.45, 1.25],
+		"run": [0.0, 2.3, 1.25],
+		"punch": [1.0, 0.95, 1.4],
+		"kick": [1.5, 2.0, 0.95],
+		"bat": [2.0, 3.2, 1.2]
+	},
+	"fists": {
+		"recovers": 40.0,
+		"takes": 4.2,
+		"takes_more": 1.6
+	}
+}

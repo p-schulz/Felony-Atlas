@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Felony Atlas: story</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header>
+	<h1>Story</h1>
+	<a href="/">Balance</a>
+	<label class="small soft">Preview in <select id="tongue"><option value="en">English</option><option value="de">German</option></select></label>
+	<button id="prologue" title="In a game started from the project">Prologue in the game</button>
+	<span class="push"></span>
+	<span id="count" class="soft small"></span>
+	<button id="undo" title="Ctrl+Z">Undo</button>
+	<button id="redo" title="Ctrl+Shift+Z">Redo</button>
+</header>
+<nav id="nav" aria-label="Pages"></nav>
+<main id="main" class="story"></main>
+<div id="stage" role="dialog" aria-label="Played through"><canvas width="1600" height="900"></canvas></div>
+<div id="tip"></div><div id="say" role="status"></div>
+<script type="module" src="/story.mjs"></script>
+</body>
+</html>

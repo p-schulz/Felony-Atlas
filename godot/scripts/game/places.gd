@@ -34,12 +34,16 @@ const KINDS := {
 const FIRMS: Array[String] = ["firm", "office", "depot"]           # what one can buy to earn from it
 const TIMED: Array[String] = ["food", "medic", "clothes", "jewel", "bar", "barber"]   # keep hours; gun shops do not
 ## By sign: name, price, how many glasses it counts for. Other places that serve food have beer, shops do not.
-const DRINKS := { "BAR": [["Beer", 6, 1], ["Schnapps", 9, 2]], "PUB": [["Beer", 5, 1], ["Schnapps", 8, 2]], "CLUB": [["Long drink", 14, 2]], "CAFE": [["Coffee with a shot", 8, 1]] }
+const STRONG := { "Beer": 1, "Schnapps": 2, "Long drink": 2, "Coffee with a shot": 1 }
+static var DRINKS: Dictionary = Balance.of("money/drinks")
+static var CARE: Dictionary = Balance.of("money/services")
+static var PRICES: Dictionary = Balance.of("money/prices")
+static var HOMES: Array = Balance.row("money/homes")
 const DRY: Array[String] = ["BAKERY", "MEAT", "ICE", "MARKET", "24/7", "KIOSK"]
 const REACH := 1.9
 const RING := 4.0                  # m around the middle of a place for vehicles
 const SPACES := 4                  # vehicles kept in garages
-const GUNS := { "bat": 50, "smg": 400, "shotgun": 500, "rifle": 900, "molotov": 150, "grenade": 250, "flame": 1200, "rocket": 2500, "crowbar": 40, "wrench": 60 }
+static var GUNS: Dictionary = Balance.of("weapons/prices")
 const HOUSED := 2                  # vehicles per safe house
 const JACKETS: Array[int] = [0xff7a1a, 0xb02a2a, 0x2a4fb0, 0x2f8a4a, 0x202326, 0xe8e4da, 0x7a3a9a, 0xd8b21e]
 
@@ -146,7 +150,7 @@ func _take(kind: String, spots: Array[Dictionary], most: int, gap: float) -> voi
 		if Vector2(s.x, s.y).distance_to(Game.jobs.booth_at) < 5.0: continue
 		if KINDS[kind].get("drive", false) and kind != "wash" and not m.nav_free(s.x, s.y): continue
 		n += 1
-		list.append({ "id": "%s:%d:%d" % [kind, roundi(s.x), roundi(s.y)], "kind": kind, "x": s.x, "y": s.y, "h": h, "yaw": s.yaw, "word": s.word, "price": [1200, 2500, 4000][hash([kind, roundi(s.x), roundi(s.y)]) % 3] if kind == "house" else 0 })
+		list.append({ "id": "%s:%d:%d" % [kind, roundi(s.x), roundi(s.y)], "kind": kind, "x": s.x, "y": s.y, "h": h, "yaw": s.yaw, "word": s.word, "price": HOMES[hash([kind, roundi(s.x), roundi(s.y)]) % 3] if kind == "house" else 0 })
 		var it := list[-1]
 		if s.get("name", ""): it.name = s.name
 		if kind == "barber" and not s.has("sx") and Settings.get_value("names") != "real": it.name = Names.invented("HAIR", str(m.get("country")), s.x, s.y)
@@ -299,16 +303,16 @@ func counter(q: Dictionary) -> void:
 	match q.kind:
 		"garage": _garage(q)
 		"guns": _guns(q)
-		"food": _ask(title(q), ([[tr("Snack") + " · " + price(10), func() -> void: _eat(10, 25.0)], [tr("Meal") + " · " + price(30), func() -> void: _eat(30, 70.0)]] as Array[Array]) + drinks(q) + _paper() + _robbery(q), tr("Health") + " %d %%" % roundi(Game.classic.health))
+		"food": _ask(title(q), ([[tr("Snack") + " · " + price(CARE.snack.price), func() -> void: _eat(CARE.snack.price, CARE.snack.heals)], [tr("Meal") + " · " + price(CARE.meal.price), func() -> void: _eat(CARE.meal.price, CARE.meal.heals)]] as Array[Array]) + drinks(q) + _paper() + _robbery(q), tr("Health") + " %d %%" % roundi(Game.classic.health))
 		"bar": _ask(title(q), drinks(q) + _paper() + _robbery(q), Game.tipsy.state())
-		"medic": _ask(title(q), ([[tr("Patch me up") + " · " + price(80), func() -> void: _eat(80, 100.0)]] as Array[Array]) + _robbery(q), tr("Health") + " %d %%" % roundi(Game.classic.health))
+		"medic": _ask(title(q), ([[tr("Patch me up") + " · " + price(CARE.pharmacy.price), func() -> void: _eat(CARE.pharmacy.price, CARE.pharmacy.heals)]] as Array[Array]) + _robbery(q), tr("Health") + " %d %%" % roundi(Game.classic.health))
 		"clothes": _clothes(q)
 		"barber": _barber(q)
 		"jewel": _ask(title(q), _robbery(q), tr("The clerk looks at your shoes, then at your hands, then at the button under the counter."))
 		"house": _house(q)
 		"race": Game.race.offer(q)
 		"firm", "office", "depot": Game.trade.firm(q)
-		"clinic": _ask(title(q), [[tr("Patch me up") + " · " + price(120), func() -> void: _eat(120, 100.0)]] as Array[Array], tr("Health") + " %d %%" % roundi(Game.classic.health))
+		"clinic": _ask(title(q), [[tr("Patch me up") + " · " + price(CARE.hospital.price), func() -> void: _eat(CARE.hospital.price, CARE.hospital.heals)]] as Array[Array], tr("Health") + " %d %%" % roundi(Game.classic.health))
 		"station": _station(q)
 		"stop": Game.ride.timetable(q)
 		"bank": Game.heist.counter(q)
@@ -324,7 +328,7 @@ func _robbery(q: Dictionary) -> Array[Array]:
 	return o
 func _paper() -> Array[Array]:
 	if not Game.news.fresh: return []
-	return [[tr("Newspaper") + " · " + price(1), func() -> void: if pay(1): Game.main.read_paper()]]
+	return [[tr("Newspaper") + " · " + price(PRICES.newspaper), func() -> void: if pay(PRICES.newspaper): Game.main.read_paper()]]
 func _shut(q: Dictionary) -> void:
 	var o: Array[Array] = []
 	if q.kind == "jewel":
@@ -353,7 +357,8 @@ func _eat(n: int, gain: float) -> void:
 func drinks(q: Dictionary) -> Array[Array]:
 	var o: Array[Array] = []
 	if q.word in DRY or q.kind == "firm" and not DRINKS.has(q.word): return o
-	for d: Array in DRINKS.get(q.word, [["Beer", 6, 1]]): o.append([tr(d[0]) + " · " + price(d[1]), func() -> void: if Game.tipsy.takes() and pay(d[1]): Game.tipsy.drink(d[2])])
+	var sells: Dictionary = DRINKS.get(q.word, { "Beer": DRINKS.BAR.Beer })
+	for d: String in sells: o.append([tr(d) + " · " + price(sells[d]), func() -> void: if Game.tipsy.takes() and pay(sells[d]): Game.tipsy.drink(STRONG[d])])
 	return o
 func _guns(q: Dictionary) -> void:
 	if not Game.classic.on: Bus.note.emit(tr("Closed. Classic mode is off.")); return
@@ -369,11 +374,21 @@ func _guns(q: Dictionary) -> void:
 			if w.kind == "melee" and Game.weapons.ammo.has(id): Bus.note.emit(tr("You have one."))
 			elif pay(GUNS[id]): Game.weapons.give(id, w.load); Game.weapons.select(id)
 			_guns(q)])
-	o.append([tr("Body armour") + " · " + price(300), func() -> void:
+	o.append([tr("Body armour") + " · " + price(PRICES.vest), func() -> void:
 		if Game.classic.armour >= 100.0: Bus.note.emit(tr("You have one."))
-		elif pay(300): Game.classic.armour = 100.0
+		elif pay(PRICES.vest): Game.classic.armour = 100.0
 		_guns(q)])
+	var mine: String = Game.weapons.current
+	if Game.weapons.fits(mine): o.append([tr("Parts for the %s") % tr(Weapons.LIST[mine].name).to_lower() if not Lang.german() else tr("Parts for the %s") % tr(Weapons.LIST[mine].name), func() -> void: _parts(q, mine)])
 	_ask(title(q), o + _robbery(q))
+func _parts(q: Dictionary, id: String) -> void:
+	var o: Array[Array] = []
+	for part: String in Game.weapons.fits(id):
+		var g: Dictionary = Weapons.PARTS[part]
+		o.append([tr(g.name) + " · " + price(g.cost), func() -> void:
+			if pay(g.cost): Game.weapons.fit(part, id); Game.sound.ui("pickup", -8.0); Bus.note.emit(tr(g.what))
+			_parts(q, id)])
+	_ask(tr(Weapons.LIST[id].name), o, tr("It stays on for good.") if o else tr("Nothing more fits on this one."))
 ## New clothes, and nobody knows who the police are looking for.
 func _clothes(q: Dictionary) -> void:
 	var o: Array[Array] = []
@@ -381,7 +396,7 @@ func _clothes(q: Dictionary) -> void:
 	for i in 6:
 		var c := JACKETS[(first + i) % JACKETS.size()]
 		if c in wardrobe or o.size() == 4: continue
-		o.append(["%s · %s" % [tr("Jacket, %s") % tr(Jobs.color_name(c)), price(90)], func() -> void: if pay(90): wear(c); _hide(2, tr("Nobody recognises you."))])
+		o.append(["%s · %s" % [tr("Jacket, %s") % tr(Jobs.color_name(c)), price(PRICES.jacket)], func() -> void: if pay(PRICES.jacket): wear(c); _hide(2, tr("Nobody recognises you."))])
 	_ask(title(q), o + _robbery(q), "" if o else tr("You have all of these."))
 func wear(c: int) -> void:
 	jacket = c
@@ -394,8 +409,8 @@ const DYES: Array[Array] = [[0x33211a, "Brown"], [0x15100e, "Black"], [0xb98f55,
 const BEARDS: Array[Array] = [["", "Clean shave"], ["moustache", "Moustache"], ["beard", "Full beard"], ["long beard", "Long beard"]]
 const TALK: Array[String] = ["The same as always? You have never been here.", "Going anywhere nice this year? Prison does not count.", "Who cut this last time? A lawnmower?", "Just the tips. Of the hair as well."]
 func _barber(q: Dictionary) -> void:
-	_ask(title(q), ([[tr("Haircut") + " · " + price(40), func() -> void: _groom(q, "cut", HAIRCUTS, 40)], [tr("Colour") + " · " + price(60), func() -> void: _groom(q, "color", DYES, 60)],
-		[tr("Beard") + " · " + price(20), func() -> void: _groom(q, "beard", BEARDS, 20)]] as Array[Array]) + _robbery(q), tr(TALK[absi(hash([q.id, Game.world.day])) % TALK.size()]))
+	_ask(title(q), ([[tr("Haircut") + " · " + price(PRICES.haircut), func() -> void: _groom(q, "cut", HAIRCUTS, PRICES.haircut)], [tr("Colour") + " · " + price(PRICES.dye), func() -> void: _groom(q, "color", DYES, PRICES.dye)],
+		[tr("Beard") + " · " + price(PRICES.beard), func() -> void: _groom(q, "beard", BEARDS, PRICES.beard)]] as Array[Array]) + _robbery(q), tr(TALK[absi(hash([q.id, Game.world.day])) % TALK.size()]))
 func _groom(q: Dictionary, what: String, of: Array[Array], cost: int, from := 0) -> void:
 	var o: Array[Array] = []
 	var now: Variant = hair.get(what, of[0][0])
@@ -441,14 +456,25 @@ func _garage(q: Dictionary) -> void:
 	if lack > 0.02:
 		var cost := maxi(10, roundi(lack * most * 1.5 / 10.0) * 10)
 		o.append([tr("Repair") + " · " + price(cost), func() -> void: if pay(cost): c.hp = most; c.flat = false; Damage.mend(c); Game.classic.smoking.erase(c); c.smoke = 0.0; _garage(q)])
-	o.append([tr("New paint") + " · " + price(200), func() -> void:
-		if not pay(200): return
+	o.append([tr("New paint") + " · " + price(PRICES.paint), func() -> void:
+		if not pay(PRICES.paint): return
 		var was := c.color
 		while c.color == was: c.color = Game.CAR_COLORS[Game.rng.randi() % Game.CAR_COLORS.size()]
 		c.blood_m = 0.0; c.curb = false
 		_hide(1, tr("Nobody recognises the car."))])
+	if Tuning.can(c): o.append([tr("Upgrade"), func() -> void: _tune(q, c)])
 	if stored.size() < SPACES: o.append([tr("Leave it here"), func() -> void: _store(c)])
 	_ask(title(q), o, sub)
+func _tune(q: Dictionary, c: CarBody) -> void:
+	var o: Array[Array] = []
+	for id: String in Tuning.PARTS:
+		var n := Tuning.stage(c, id)
+		if n >= Tuning.MOST: continue
+		var cost := Tuning.cost(c, id)
+		o.append(["%s %d · %s" % [tr(Tuning.PARTS[id].name), n + 1, price(cost)], func() -> void:
+			if pay(cost): Tuning.fit(c, id); Game.sound.ui("pickup", -8.0); Bus.note.emit(tr(Tuning.PARTS[id].what)); Game.save.due = true
+			_tune(q, c)])
+	_ask(Lang.vehicle(tr("Upgrades for the {car}"), c.color, c.type), o, tr("It stays with the vehicle. Lose it, and you lose this.") if o else tr("There is nothing left to improve. Except the driver."))
 func _store(c: CarBody) -> void:
 	var p := Game.player
 	if c.job: Bus.note.emit(tr("Somebody is waiting for this one.")); return

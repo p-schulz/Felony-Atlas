@@ -7,9 +7,9 @@ const COLORS: Array[int] = [0xb3202a, 0x1f4f8c, 0xe0a21a, 0x2f6b45, 0xd9d9d4, 0x
 const POLICE := 0x1d3a72
 const ROOM := 5.2                  # m of flat roof around the middle of a pad
 const HIGH := 5.0                  # m above the street at least
-const SEEN := 65.0                 # m from which the police see the player
-const FAST := 27.0                 # m/s
-const NEXT := [60.0, 35.0]         # seconds until the next one after a crash, at heat 4 and 5
+static var SEEN: float = Balance.num("police/helicopter/sees")  # m from which the police see the player
+static var FAST: float = Balance.num("police/helicopter/fast")  # m/s
+static var NEXT: Array = Balance.row("police/helicopter/next")  # seconds until the next one after a crash, at heat 4 and 5
 
 class Hunter:
 	var car: CarBody

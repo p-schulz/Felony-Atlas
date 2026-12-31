@@ -2,10 +2,13 @@ class_name Trade
 ## Businesses that pay every day until someone attacks them, and the buyer with a list of three
 ## vehicles.
 
-const PAYS := 0.1                  # of the price, every day
-const RAID := 0.3                  # chance a day, with at least one business
+static var PAYS: float = Balance.num("money/business/pays")  # of the price, every day
+static var RAID: float = Balance.num("money/business/raid")  # chance a day, with at least one business
+static var COSTS: Dictionary = Balance.of("money/businesses")
+static var DEAL: Dictionary = Balance.of("money/business")
+static var BUYER: Dictionary = Balance.of("money/buyer")
 const NEAR := 85.0                 # m at which the attackers are there
-const WORTH := { "car": 700, "van": 850, "motorcycle": 600, "truck": 1500, "bus": 1800, "bicycle": 90, "scooter": 120 }
+static var WORTH: Dictionary = Balance.of("money/worth")
 
 var firms := {}                    # id -> { hurt }
 var wants: Array[Dictionary] = []  # { type, color (a name), hex, done }
@@ -15,7 +18,7 @@ var _day := -1
 var _hour := -1
 
 # ---------- businesses ----------
-static func cost(q: Dictionary) -> int: return ([12000, 16000, 22000] if q.kind == "depot" else [9000, 11000, 14000] if q.kind == "office" else [3000, 4500, 7000])[hash([q.id, 5]) % 3]
+static func cost(q: Dictionary) -> int: return COSTS.get(q.kind, COSTS.firm)[hash([q.id, 5]) % 3]
 static func income(q: Dictionary) -> int: return roundi(cost(q) * PAYS / 10.0) * 10
 func firm(q: Dictionary) -> void:
 	var pl := Game.places
@@ -27,7 +30,7 @@ func firm(q: Dictionary) -> void:
 			Bus.banner.emit(Lang.t("Yours"), Lang.t("%s every day at midnight") % pl.price(income(q)), "good")]] as Array[Array]) + pl.drinks(q) + pl._robbery(q), Lang.t("Pays %s a day. Somebody will not like that.") % pl.price(income(q)))
 		return
 	if firms[q.id].hurt:
-		var n := roundi(cost(q) * 0.2 / 10.0) * 10
+		var n := roundi(cost(q) * DEAL.repair / 10.0) * 10
 		pl._ask(pl.title(q), [[Lang.t("Repair") + " · " + pl.price(n), func() -> void: if pl.pay(n): firms[q.id].hurt = false; Bus.note.emit("Open again.")]] as Array[Array], Lang.t("Wrecked. No income until it is repaired."))
 	else: pl._ask(pl.title(q), pl.drinks(q), Lang.t("Pays %s every day at midnight.") % pl.price(income(q)))
 func update(dt: float) -> void:
@@ -88,9 +91,9 @@ func _raid(dt: float) -> void:
 		raid.units = raid.units.filter(func(u: Classic.Unit) -> bool: return u in Game.classic.others)
 		if raid.units.is_empty():
 			raid = {}
-			Game.money += 250
+			Game.money += DEAL.defended
 			j._end()
-			Bus.banner.emit(Lang.t("Still standing") + "  +" + Game.money_text(250), Lang.t("The staff collected for you"), "good")
+			Bus.banner.emit(Lang.t("Still standing") + "  +" + Game.money_text(DEAL.defended), Lang.t("The staff collected for you"), "good")
 			return
 	if j.job.time > j.job.limit: j.fail("They were faster.")
 func lost() -> void:
@@ -125,7 +128,7 @@ func buyer(_q: Dictionary) -> void:
 			if not _match(c, w) or not fair(c): continue
 			if c.job: Bus.note.emit(Lang.t("Somebody is waiting for this one.")); return
 			var state := clampf(Classic.hp_of(c) / Classic.max_hp(c), 0.1, 1.0) * (0.8 if c.flat else 1.0) * (1.0 - 0.3 * Damage.worst(c))
-			var n := roundi(WORTH[c.type] * state * (1.0 + 0.1 * mini(lists, 10)) / 10.0) * 10
+			var n := roundi(WORTH[c.type] * state * (1.0 + BUYER.per_list * mini(lists, BUYER.per_list_most)) / 10.0) * 10
 			w.done = true
 			if p.exit(Game.left_hand) == null: p.stand(p.x, p.y, p.h, p.yaw)
 			Game.parked.erase(c); c.lights_off = true; c.out = 0.01; Game.fading.append(c)
@@ -152,7 +155,7 @@ func _hint(w: Dictionary) -> void:
 	Bus.note.emit(Lang.t("Marked on the map: %s") % Game.jobs.place_name(best.x, best.y))
 func _complete() -> void:
 	lists += 1
-	var n := 1500 + 500 * mini(lists - 1, 6)
+	var n: int = BUYER.list + BUYER.list_more * mini(lists - 1, BUYER.list_most)
 	Game.money += n
 	Game.feats.note("market")
 	Bus.banner.emit(Lang.t("List complete") + "  +" + Game.money_text(n), Lang.t("There is a new one"), "good")

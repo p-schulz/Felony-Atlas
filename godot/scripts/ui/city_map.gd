@@ -22,6 +22,7 @@ var _mouse := Vector2.INF
 var _held := {}
 var _knobs := {}                   # name -> Rect2
 var _sheet := Control.new()         # the map itself, in the colours of the menus
+var deeds := false                 # the player's crimes, where they happened
 var _pick := Callable()            # someone asks for a place: called with it, or with INF
 
 func _ready() -> void:
@@ -94,6 +95,7 @@ func _press(q: Vector2) -> bool:
 			"in": _zoom(1.4)
 			"out": _zoom(1.0 / 1.4)
 			"clear": Game.route.forget(); Game.route.update(); queue_redraw()
+			"deeds": deeds = not deeds; queue_redraw()
 			"me": at = Vector2(Game.player.x, Game.player.y); queue_redraw()
 		Game.sound.ui("click", -8.0)
 		return true
@@ -137,6 +139,7 @@ func _input(e: InputEvent) -> void:
 		if e.pressed and not e.echo:
 			if e.is_action("map") or e.is_action("ui_cancel"): close()
 			elif e.is_action("use") or e.physical_keycode in [KEY_ENTER, KEY_SPACE]: _mark(_mouse if _mouse != Vector2.INF else size / 2)
+			elif e.physical_keycode == KEY_C: deeds = not deeds; queue_redraw()
 			elif e.physical_keycode in [KEY_X, KEY_DELETE, KEY_BACKSPACE]: Game.route.forget(); Game.route.update(); queue_redraw()
 	elif not e is InputEventJoypadButton: return
 	if is_inside_tree(): get_viewport().set_input_as_handled()
@@ -152,6 +155,7 @@ func _process(dt: float) -> void:
 			if now and not _held.get(b, false):
 				if b in [Keys.no(), JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_START]: close(); return
 				if b == Keys.yes(): _mouse = Vector2.INF; _mark(size / 2)
+				if b == JOY_BUTTON_Y: deeds = not deeds
 				if b == JOY_BUTTON_X: Game.route.forget(); Game.route.update()
 			_held[b] = now
 	if d != Vector2.ZERO: _pan(-d.limit_length(1.0) * 620.0 * dt)
@@ -212,7 +216,7 @@ func _draw() -> void:
 	var s := size
 	var m := Hud.safe_margins(self)
 	var area := Rect2(to_screen(Vector2(-w.half, w.half)), Vector2(2, 2) * w.half * k)
-	if Game.turf: Game.turf.paint(self)
+	if Game.turf and not deeds: Game.turf.paint(self)
 	draw_rect(area, Color(INK, 0.3), false, 2.0)
 	var frame := Rect2(Vector2(-60, -60), s + Vector2(120, 120))
 	# Where nothing moves, and what is closed.
@@ -230,6 +234,7 @@ func _draw() -> void:
 		if e.broken or not frame.has_point(c): continue
 		if not e.radar: draw_circle(c, Cameras.SEES * k, Color(1.0, 0.25, 0.2, 0.13)); draw_circle(c, 2.5, Color("ff5a4a"))
 		else: draw_circle(c, 8.5, Color("c8281e")); draw_circle(c, 6.2, Color("f4f4f0")); _letter(f, c, str(roundi(e.limit)), 9)
+	if deeds: _deeds(frame)
 	# The way.
 	var r := Game.route
 	var g := r.goal()
@@ -238,7 +243,7 @@ func _draw() -> void:
 		for q in r.path: l.append(to_screen(q))
 		draw_polyline(l, Color(0, 0, 0, 0.7), 8.0, true)
 		draw_polyline(l, g.color, 4.5, true)
-	for q in pins():
+	if not deeds: for q in pins():
 		var c := to_screen(q.at)
 		if not frame.has_point(c): continue
 		var rad := 7.0 if q.small else 10.0
@@ -291,9 +296,28 @@ func _draw() -> void:
 	if Look.boxed: _box(Rect2(8.0 + m.x, 8.0 + m.y, maxf(past + 100.0, 300.0) - m.x, 54.0), Look.EDGE)
 	_text(big, Vector2(16 + m.x, 34 + m.y), head, tall, Look.AMBER if Look.kind != "sheet" else INK)
 	draw_rect(Rect2(past - 2.0, 17.0 + m.y, 20, 20), Color(0, 0, 0, 0.55) if not Look.boxed else Color.TRANSPARENT); Handset.mark(self, Vector2(past + 8.0, 27.0 + m.y), 8.0, INK); _text(f, Vector2(past + 24.0, 33.0 + m.y), Handset.MADE, 14)
-	if not Game.touch: _text(f, Vector2(16 + m.x, 54 + m.y), (tr("%s picks the place. %s cancels.") % [Signs.plate(Keys.yes()), Signs.plate(Keys.no())] if Game.pad_active else tr("Click the place. %s cancels.") % Signs.key("map")) if _pick.is_valid() else tr("%s sets a marker. %s closes.") % [Signs.plate(Keys.yes()), Signs.plate(Keys.no())] if Game.pad_active else tr("Click sets a marker. %s closes.") % Signs.key("map"), 13, Hud.MUTED)
-	_legend(f, m)
+	if not Game.touch: _text(f, Vector2(16 + m.x, 54 + m.y), (tr("%s picks the place. %s cancels.") % [Signs.plate(Keys.yes()), Signs.plate(Keys.no())] if Game.pad_active else tr("Click the place. %s cancels.") % Signs.key("map")) if _pick.is_valid() else tr("%s sets a marker. %s shows your crimes. %s closes.") % [Signs.plate(Keys.yes()), Signs.plate(JOY_BUTTON_Y), Signs.plate(Keys.no())] if Game.pad_active else tr("Click sets a marker. C shows your crimes. %s closes.") % Signs.key("map"), 13, Hud.MUTED)
+	if not deeds: _legend(f, m)
+	else: _deed_legend(f, m)
 	_buttons(f, s, m)
+## Every crime a spot, glowing where there are many.
+func _deeds(frame: Rect2) -> void:
+	var l := Game.classic.record.places
+	for q: Array in l:
+		var c := to_screen(Vector2(q[0], q[1]))
+		if frame.has_point(c): draw_circle(c, clampf(16.0 * k, 9.0, 34.0), Color(Record.COLORS[q[2]], 0.13))
+	for q: Array in l:
+		var c := to_screen(Vector2(q[0], q[1]))
+		if frame.has_point(c): draw_circle(c, 5.0, Color(0, 0, 0, 0.7)); draw_circle(c, 3.6, Record.COLORS[q[2]])
+func _deed_legend(f: Font, m: Vector4) -> void:
+	var of: Dictionary = Game.classic.record.of.crimes
+	var ids := Record.NAMES.keys().filter(func(id: String) -> bool: return of.has(id))
+	if Look.boxed: _box(Rect2(8.0 + m.x, 64.0 + m.y, 230.0, ids.size() * 21.0 + 34.0), Look.EDGE)
+	var y := 80.0 + m.y
+	_text(f, Vector2(18 + m.x, y + 5), tr("What you did here: %d") % Game.classic.record.crimes(), 14)
+	for id: String in ids:
+		y += 21.0
+		draw_circle(Vector2(26 + m.x, y), 5.0, Record.COLORS[id]); _text(f, Vector2(42 + m.x, y + 5), "%s: %d" % [tr(Record.NAMES[id]), of[id]], 13)
 func _letter(f: Font, c: Vector2, t: String, px: int) -> void:
 	draw_string(f, c + Vector2(-f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x / 2, px * 0.36), t, HORIZONTAL_ALIGNMENT_LEFT, -1, px, Color("101214"))
 func _legend(f: Font, m: Vector4) -> void:
@@ -314,7 +338,7 @@ func _legend(f: Font, m: Vector4) -> void:
 func _buttons(f: Font, s: Vector2, m: Vector4) -> void:
 	_knobs = { "close": Rect2(s.x - 60 - m.z, 12 + m.y, 48, 44) }
 	var y := 66.0 + m.y
-	var names: Array[String] = ["in", "out", "me"]
+	var names: Array[String] = ["in", "out", "me", "deeds"]
 	if Game.route.marker != Vector2.INF: names.append("clear")
 	for n in names: _knobs[n] = Rect2(s.x - 60 - m.z, y, 48, 44); y += 52.0
 	for n: String in _knobs:
@@ -326,4 +350,5 @@ func _buttons(f: Font, s: Vector2, m: Vector4) -> void:
 			"in": draw_line(c - Vector2(9, 0), c + Vector2(9, 0), INK, 3.0); draw_line(c - Vector2(0, 9), c + Vector2(0, 9), INK, 3.0)
 			"out": draw_line(c - Vector2(9, 0), c + Vector2(9, 0), INK, 3.0)
 			"me": draw_arc(c, 8.0, 0, TAU, 32, Color("ff7a1a"), 3.0, true); draw_circle(c, 3.0, Color("ff7a1a"))
+			"deeds": for q: Vector2 in [Vector2(-7, 4), Vector2(6, 7), Vector2(3, -7)]: draw_circle(c + q, 4.0, Color("ff3b6a") if deeds else INK)
 			"clear": draw_line(c + Vector2(-5, 10), c + Vector2(-5, -10), INK, 2.0); draw_colored_polygon([c + Vector2(-4, -11), c + Vector2(10, -6), c + Vector2(-4, -1)], MARK); draw_line(c + Vector2(-12, 10), c + Vector2(12, -10), Color("ff5a4a"), 3.0)

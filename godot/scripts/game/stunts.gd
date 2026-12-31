@@ -7,8 +7,9 @@ const LONG := 6.5                  # m
 const WIDE := 3.6
 const HIGH := 1.75
 const MOST := 8
-const LEAST := 9.0                 # m of flight that count
-const PLAIN := 16.0                # without a ramp
+static var LEAST: float = Balance.num("work/stunts/least")  # m of flight that count
+static var PLAIN: float = Balance.num("work/stunts/plain")  # without a ramp
+static var PAY: Dictionary = Balance.of("work/stunts")
 
 var ramps: Array[Dictionary] = []  # { x, y, h, yaw, node, box }, x and y in the middle
 var best := 0.0                    # m
@@ -100,11 +101,11 @@ func update(dt: float) -> void:
 	var ramp := _ramp
 	_from = Vector2.INF
 	if p.mode != PlayerBody.CAR or p.soak > 0.0 or p.car.wreck or d < (LEAST if ramp >= 0 else PLAIN): return
-	var n := roundi(d) * 8
+	var n: int = roundi(d) * PAY.per_m
 	var text := tr("%s m far") % str(snappedf(d, 0.1)).replace(".", "," if Lang.german() else ".")
-	if ramp >= 0 and not done.has(ramp): done[ramp] = true; n += 150; text += " · " + tr("ramp %d of %d") % [done.size(), ramps.size()]
+	if ramp >= 0 and not done.has(ramp): done[ramp] = true; n += PAY.ramp; text += " · " + tr("ramp %d of %d") % [done.size(), ramps.size()]
 	if d > best + 0.05:
-		if best > 0.0: text += " · " + tr("record"); n += 50
+		if best > 0.0: text += " · " + tr("record"); n += PAY.record
 		best = d
 	Game.money += n
 	Game.feats.note("stunt")

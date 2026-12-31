@@ -6,8 +6,8 @@ extends RefCounted
 
 const N := 48                      # cells across the map
 const MINE := Color("ff7a1a")
-const FRIEND := 2                  # standing
-const FOE := -3
+static var FRIEND: int = Balance.whole("people/standing/friend")  # standing
+static var FOE: int = Balance.whole("people/standing/foe")
 const HELLO := { "couriers": "Rosa says hi. Rosa never says hi.", "garage": "Kessler asks how the gearbox is.", "ring": "You're the one with the handbrake.", "cartographers": "You are standing exactly where we drew you.", "nightshift": "We did not see you. As agreed." }
 const STARE := { "couriers": "Deliver something or keep walking.", "garage": "Not your street. Not your car either.", "ring": "Faster on foot than on wheels, are you?", "cartographers": "This street is not on your map.", "nightshift": "Papers? Joking. Walk." }
 

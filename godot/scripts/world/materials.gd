@@ -4,7 +4,12 @@ class_name Materials
 
 const DIR := "res://assets/textures/"
 ## Drawn by the shader (surface.gdshaderinc, PANEL): which kind of wall.
-const MASONRY := { "church_stone": 1, "church_stone_grey": 1, "church_plaster": 2, "church_trim": 2, "church_brick": 3, "church_slate": 4, "church_glass": 5, "church_door": 6, "church_copper": 7, "concrete_smooth": 8, "concrete_foot": 9 }
+const MASONRY := { "church_stone": 1, "church_stone_grey": 1, "church_plaster": 2, "church_trim": 2, "church_brick": 3, "church_slate": 4, "church_glass": 5, "church_door": 6, "church_copper": 7, "concrete_smooth": 8, "concrete_foot": 9, "wall_plain": 2 }
+## The colours a house can have, as "facade_stone@07": the same list as in core/src/gen/walls.cpp.
+const PALETTE := ["1c1b1b", "521f14", "34507e", "3b3939", "8a3a32", "5f5e5f", "7d5043", "3f7a5a", "947171", "a9644f", "7d807d", "a83a30", "cf6d50", "a78f74",
+	"c58b72", "a3a49f", "93a9c4", "c0ae91", "7fb39c", "e3ab55", "e6a896", "c2c2bc", "ded0b0", "d7dad7", "dccb72", "f3ebd3", "f0e3ac", "f4f4f0"]
+const COLOURED := ["facade_residential", "facade_masonry", "facade_concrete", "facade_industrial", "facade_timber", "facade_stone", "facade_wood", "facade_modern", "facade_stucco", "facade_metal", "wall_plain",
+	"roof_pan", "roof_slate", "roof_metal", "roof_flat"]
 const PASSES := { "solid": 0, "cut": 1, "blend": 2 }
 const SHEETS := { "flat": 0, "fine": 1, "mid": 2, "atlas": 3 }
 
@@ -23,6 +28,11 @@ const MORE := {
 	"church_trim": ["soot", [0.62, 0.57, 0.48], 0.85], "church_slate": ["soot", [0.055, 0.062, 0.075], 0.6], "church_copper": ["soot", [0.16, 0.34, 0.28], 0.6], "church_door": ["soot", [0.1, 0.045, 0.018], 0.6], "church_louvre": ["soot", [0.02, 0.018, 0.016], 0.9],
 	"church_gold": ["pole_metal", [0.75, 0.47, 0.1], 0.3, 0.6], "church_clock": ["shelter_glass", [0.75, 0.73, 0.66], 0.5, 0.0, 0.0, 0.2, [1.0, 0.85, 0.6]], "church_glass": ["shelter_glass", [1.0, 1.0, 1.0], 0.25, 0.0, 0.0, 0.5, [1.0, 0.9, 0.75]],
 	"glass_dim": ["shelter_glass", [0.06, 0.1, 0.13], 0.08, 0.4, 0.0, 0.4, [1.0, 0.76, 0.5]], "glass_dark": ["shelter_glass", [0.02, 0.035, 0.05], 0.08, 0.5, 0.0, 0.03], "glass_cab": ["shelter_glass", [0.06, 0.13, 0.15], 0.08, 0.5, 0.0, 0.25], "glass_lit": ["shelter_glass", [0.09, 0.15, 0.19], 0.08, 0.4, 0.0, 1.3, [1.0, 0.8, 0.52]],
+	# What the map says a house is built of (core/src/gen/walls.cpp).
+	"facade_masonry": ["facade_brick", [1, 1, 1]], "facade_timber": ["facade_residential", [1, 1, 1]], "facade_stone": ["facade_residential", [1, 1, 1]], "facade_wood": ["facade_residential", [1, 1, 1]], "facade_modern": ["facade_residential", [1, 1, 1]],
+	"facade_stucco": ["facade_residential", [1, 1, 1]], "facade_glass": ["facade_commercial", [1, 1, 1]], "facade_metal": ["facade_commercial", [1, 1, 1]], "wall_plain": ["soot", [0.62, 0.58, 0.5], 0.9],
+	"roof_pan": ["roof_red", [1, 1, 1]], "roof_slate": ["roof_red", [1, 1, 1], 0.6], "roof_metal": ["roof_red", [1, 1, 1], 0.5, 0.25], "roof_grass": ["roof_flat", [1, 1, 1]],
+	"roof_glass": ["shelter_glass", [0.09, 0.15, 0.18], 0.1, 0.35, 0.0, 0.05, [1.0, 0.8, 0.55]],
 	# Of other times (core/src/gen/era.cpp).
 	"era_cyan": ["shelter_glass", [0.03, 0.1, 0.12], 0.3, 0.0, 0.45, 0.75, [0.02, 0.62, 1.0]], "era_pink": ["shelter_glass", [0.12, 0.03, 0.08], 0.3, 0.0, 0.45, 0.75, [1.0, 0.03, 0.36]],
 	"era_amber": ["shelter_glass", [0.12, 0.07, 0.02], 0.3, 0.0, 0.45, 0.75, [1.0, 0.3, 0.02]], "era_violet": ["shelter_glass", [0.06, 0.03, 0.12], 0.3, 0.0, 0.45, 0.75, [0.36, 0.08, 1.0]],
@@ -129,17 +139,26 @@ func _init() -> void:
 		if from.size() > 6: m.emit_color = from[6]
 		if k == "scaffold_net": m.layer = 4
 		mats[k] = m
-		if P.has(from[0]):
+		if P.has(from[0]) and not P.has(k):
 			P[k] = P[from[0]].duplicate(true)
 			for i in 3: P[k].color[i] = from[1][i] * (P[k].color[i] if k not in ["road_motorway", "road_concrete"] else 1.0)
 			P[k].macro = 0.05
 			if k.begins_with("road_"):
 				P[k].kind = { "road_motorway": 12, "road_concrete": 14 }.get(k, 13); P[k].macro = 0.1
+	for k: String in COLOURED: for i in PALETTE.size():
+		var c := Color(PALETTE[i]).srgb_to_linear() * 0.9
+		var n := "%s@%02d" % [k, i]
+		mats[n] = mats[k].duplicate()
+		if not P.has(k): mats[n].color = [c.r, c.g, c.b]
+		else:
+			P[n] = P[k].duplicate()
+			if k.begins_with("roof_"): P[n].color = [c.r / P[k].mean[0], c.g / P[k].mean[1], c.b / P[k].mean[2]]
+			else: P[n].tint = c
 	var names := mats.keys()
 	puddle_levels = data.puddle_levels
 	for c: String in data.neon_colours: neon_colors.append(Color(c).srgb_to_linear())
 	# One row per material, see shaders/surface.gdshaderinc.
-	var img := Image.create_empty(8, names.size(), false, Image.FORMAT_RGBAF)
+	var img := Image.create_empty(10, names.size(), false, Image.FORMAT_RGBAF)
 	for i in names.size():
 		var m: Dictionary = mats[names[i]]
 		var glow := 0
@@ -158,10 +177,12 @@ func _init() -> void:
 			a = Color(q.kind, q.relief, q.tile, q.macro)
 			for k in q.layers.size(): layers[k] = q.layers[k]
 			if q.layers.size() < 8: layers[7] = q.wall
+			# Walls in a colour the map gives: that, and how light the pictures are as painted.
+			if q.has("tint"): img.set_pixel(8, i, Color(q.tint.r, q.tint.g, q.tint.b, q.tones[4])); img.set_pixel(9, i, Color(q.tones[0], q.tones[1], q.tones[2], q.tones[3]))
 			if q.layers.size() == 4 and q.kind == 9: m.emit_layer = 1        # billboards: two to a sheet
 		elif m.mode == "prop": m.mode = "mid"; m.layer += painted.first_prop; a = Color(painted.prop_kind, 0.02, 1.0 if m.unit else 1.0 / m.su, 0.0)
 		elif names[i].begins_with("hall_"): a = Color(11, 0, 1, 0.12)
-		elif MASONRY.has(names[i]): m.su = 1.0; m.sv = 1.0; a = Color(11, MASONRY[names[i]], 1, 0.0 if names[i] in ["church_glass", "church_door"] else 0.06)
+		elif MASONRY.has(names[i].get_slice("@", 0)): m.su = 1.0; m.sv = 1.0; a = Color(11, MASONRY[names[i].get_slice("@", 0)], 1, 0.0 if names[i] in ["church_glass", "church_door"] else 0.06)
 		elif m.mode == "net": m.mode = "flat"; a = Color(10, 0, 1, 0)
 		img.set_pixel(5, i, a)
 		img.set_pixel(6, i, Color(layers[0], layers[1], layers[2], layers[3]))
@@ -202,10 +223,14 @@ func set_era(e: Era) -> void:
 func looks_of(e: Era) -> Image:
 	if e.id == Era.TODAY: return _today
 	var img: Image = _today.duplicate()
+	var all := {}
 	for k: String in e.surfaces():
 		if not _rows.has(k): push_warning("Era %s: there is no material %s" % [e.id, k]); continue
+		all[k] = e.surfaces()[k]
+		if k in COLOURED: for c in PALETTE.size(): all["%s@%02d" % [k, c]] = all[k]
+	for k: String in all:
 		var i: int = _rows[k]
-		var q: Dictionary = e.surfaces()[k]
+		var q: Dictionary = all[k]
 		var c := img.get_pixel(1, i)
 		var g := img.get_pixel(3, i)
 		var l := img.get_pixel(4, i)
@@ -217,14 +242,19 @@ func looks_of(e: Era) -> Image:
 		img.set_pixel(1, i, c); img.set_pixel(3, i, g); img.set_pixel(4, i, l)
 	return img
 
-## Surfaces that can be cut open over a tunnel cost more to draw: only while the player is in one.
+## Surfaces that can be cut open cost more to draw: only while the player is in a tunnel or behind something.
+const BY_TUNNEL := 1
+const BY_PEEK := 2
 var open := false
+var _openers := 0
 ## Both stay loaded: to read and compile one again took 70 ms at every tunnel.
 static var _shaders := {}
 static func _kept(path: String) -> Shader:
 	if not _shaders.has(path): _shaders[path] = load(path)
 	return _shaders[path]
-func set_open(on: bool) -> void:
+func set_open(on: bool, who := BY_TUNNEL) -> void:
+	_openers = _openers | who if on else _openers & ~who
+	on = _openers != 0
 	if on == open: return
 	open = on
 	for p: String in surface: surface[p].shader = _kept("res://shaders/%s%s.gdshader" % [{ "solid": "surface", "cut": "surface_cut", "blend": "surface_blend" }[p], "_open" if on else ""])

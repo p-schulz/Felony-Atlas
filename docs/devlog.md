@@ -94,6 +94,13 @@ For the technical version there is [progress.md](progress.md).
 85. [Things to hold](#85-things-to-hold)
 86. [Furniture](#86-furniture)
 87. [Only what moves](#87-only-what-moves)
+88. [A hole in the roof](#88-a-hole-in-the-roof)
+89. [How hard would you like it](#89-how-hard-would-you-like-it)
+90. [Practice](#90-practice)
+91. [Five people with a grudge](#91-five-people-with-a-grudge)
+92. [628 numbers](#92-628-numbers)
+93. [The way down is the way down](#93-the-way-down-is-the-way-down)
+94. [Reading the map](#94-reading-the-map)
 
 ## 1. The port
 
@@ -1343,6 +1350,125 @@ Whatever can move leaves a mark in the stencil buffer, and one sheet inks the ma
 <table><tr>
 <td width="50%"><img src="devlog/moves-2.jpg" alt="The furniture is real, the guests are not."><br><sub>The furniture is real, the guests are not.</sub></td>
 <td width="50%"><img src="devlog/moves-4.jpg" alt="An explosion on an otherwise reasonable street."><br><sub>An explosion on an otherwise reasonable street.</sub></td>
+</tr></table>
+
+## 88. A hole in the roof
+
+*31 December*
+
+**First version:** whoever walked behind a house was gone. The house was fine.
+
+**Now:** it opens around you, as the trees always did. At the edge of a roof the hole is as small as you are, and it grows the further you go in. Who prefers their buildings intact lets the camera move instead. The hole comes in sizes from 50 to 250 percent, because somebody will ask.
+
+The test for this walked to a random house and expected the hole to grow. At a corner it does not, so the test failed about every second time and passed whenever anybody looked.
+
+<table><tr>
+<td width="50%"><img src="devlog/peek-1.jpg" alt="One step under the roof."><br><sub>One step under the roof.</sub></td>
+<td width="50%"><img src="devlog/peek-2.jpg" alt="Several steps under the roof."><br><sub>Several steps under the roof.</sub></td>
+</tr></table>
+
+## 89. How hard would you like it
+
+*31 December*
+
+**First version:** difficulty was whatever we had left it at.
+
+**Now:** easy, normal, hard, or three sliders: how much you take, how patient the police are, how much time a job gives. The world keeps statistics, and the city map shows every crime where it happened. It is meant as information. Some will see a list with gaps.
+
+There is a filter for eyes that do not see red, green or blue, over picture, map and menus. Red against brown gets much easier, orange against brown a little harder. Nobody with such eyes has tried it yet. And a taxi can be called with the scanner, for ten dollars more than walking to one.
+
+<table><tr>
+<td width="50%"><img src="devlog/crimes.jpg" alt="A quiet week in Stuttgart. Made up for the picture."><br><sub>A quiet week in Stuttgart. Made up for the picture.</sub></td>
+<td width="50%"><img src="devlog/stats.jpg" alt="The same week, in numbers."><br><sub>The same week, in numbers.</sub></td>
+</tr></table>
+
+## 90. Practice
+
+*31 December*
+
+**First version:** the scanner had a page for skills. It was empty and said so, and it stayed that way until 1.6.0.
+
+**Now:** driving, walking, shooting and scanning, five levels each. There is nothing to choose and nothing to buy. One gets better at what one does, which in this city is a matter of character. The last level of driving is 90 kilometres away.
+
+What can be bought is the rest: engine, tyres and armour for the car, a silencer, a large magazine and a sight for the gun. The upgrades stay with the car. If it burns, so do they.
+
+<table><tr>
+<td width="50%"><img src="devlog/skill-1.jpg" alt="Shooting: done. Scanning: what is scanning?"><br><sub>Shooting: done. Scanning: what is scanning?</sub></td>
+<td width="50%"><img src="devlog/skill-2.jpg" alt="The same four guns, after a visit to the shop."><br><sub>The same four guns, after a visit to the shop.</sub></td>
+</tr></table>
+
+## 91. Five people with a grudge
+
+*31 December*
+
+**First version:** gang members were replaceable. One could tell, as they were replaced.
+
+**Now:** knock down six of one gang and somebody takes it personally. There are five of them, one per faction, with a name and a face. They write first and come a few minutes later. Hurt enough, they run, and return with a bandage, a better gun and one more friend. After the second time you are even.
+
+For those without enemies there is one fixed round through every city, the same for everybody, with medals. The times for gold are a calculation. Nobody has driven them, and the calculation does not know about trams.
+
+<table><tr>
+<td width="100%"><img src="devlog/rival-1.jpg" alt="Kite, Anvil, Apex, Lot and Moth. They have your number."><br><sub>Kite, Anvil, Apex, Lot and Moth. They have your number.</sub></td>
+</tr></table>
+
+<table><tr>
+<td width="100%"><img src="devlog/rival-2.jpg" alt="In person, with company."><br><sub>In person, with company.</sub></td>
+</tr></table>
+
+## 92. 628 numbers
+
+*31 December*
+
+**First version:** the balance of the game lived in 30 scripts. To make a bus slower one had to know where the bus was.
+
+**Now:** all the numbers are in data files, and an editor in the browser shows them with sliders, difficulties and charts. A game that is running takes them over within a second. The first chart showed that robbing the bank pays more than twice as much a minute as anything else, and driving a taxi the least. That was not changed. It is a simulation.
+
+The same server has an editor for the story: missions, talks, comic pages, German beside English, and a list of what is wrong.
+
+Also, the theme Noir has clean edges again. It had been given the corners of a grand hotel, and it is not that kind of game.
+
+<table><tr>
+<td width="50%"><img src="devlog/edit-1.jpg" alt="What pays, calculated. Taxis are at the bottom."><br><sub>What pays, calculated. Taxis are at the bottom.</sub></td>
+<td width="50%"><img src="devlog/edit-2.jpg" alt="The prologue, from the other side of the desk."><br><sub>The prologue, from the other side of the desk.</sub></td>
+</tr></table>
+
+## 93. The way down is the way down
+
+*31 December*
+
+**First version:** where the stairs of the station in Stuttgart are, there were stairs, lying flat on the pavement like something dropped. The entrance one could use was beside them.
+
+**Now:** they were the entrance all along. OpenStreetMap had said so, in a tag nobody here had read. The hole is where the stairs are, in their direction, in every city.
+
+<table><tr>
+<td width="50%"><img src="devlog/down-1.jpg" alt="Before. The stairs are the striped thing next to the stairs."><br><sub>Before. The stairs are the striped thing next to the stairs.</sub></td>
+<td width="50%"><img src="devlog/down-2.jpg" alt="After."><br><sub>After.</sub></td>
+</tr></table>
+
+## 94. Reading the map
+
+*31 December*
+
+**First version:** the map says what a house is made of, which colour it has, how old it is and where the door is. The game said thank you and rolled dice.
+
+**Now:** it reads. Timber framing where there is timber framing, copper on the roof if it is copper, twelve more shapes of roofs, doors where the doors are. Arcades one can walk through, with the shops behind them. Porticoes, for museums that take themselves seriously. Protected houses no longer have air conditioners and adverts.
+
+How much changes depends on who lives there. In Tübingen somebody has described 1,125 of 2,581 houses. In Stuttgart it is 90 of 3,173. In Barcelona it is nobody, and the dice are still in use.
+
+One city did not want to be built at all. Munich crashed the generator, which had written down where its stairs were and then moved them. That was an old mistake. It only needed a city with enough stairs.
+
+<table><tr>
+<td width="50%"><img src="devlog/house-1.jpg" alt="Tübingen, as we imagined it."><br><sub>Tübingen, as we imagined it.</sub></td>
+<td width="50%"><img src="devlog/house-2.jpg" alt="Tübingen, as it was described to us."><br><sub>Tübingen, as it was described to us.</sub></td>
+</tr></table>
+
+<table><tr>
+<td width="100%"><img src="devlog/house-5.jpg" alt="The same square from a roof."><br><sub>The same square from a roof.</sub></td>
+</tr></table>
+
+<table><tr>
+<td width="50%"><img src="devlog/house-3.jpg" alt="Vienna, an arcade with customers."><br><sub>Vienna, an arcade with customers.</sub></td>
+<td width="50%"><img src="devlog/house-4.jpg" alt="Musterstadt, the museum of relocated streets. It was given a portico before it was given a collection."><br><sub>Musterstadt, the museum of relocated streets. It was given a portico before it was given a collection.</sub></td>
 </tr></table>
 
 ---

@@ -1,0 +1,52 @@
+{
+	"driving": {
+		"car": { "vmax": 38.0, "acc": 5.0, "brake": 10.0, "rev": 7.0, "steer": 0.62, "grip": 9.0 },
+		"van": { "vmax": 32.0, "acc": 3.8, "brake": 9.0, "rev": 6.0, "steer": 0.58, "grip": 8.0 },
+		"bus": { "vmax": 22.0, "acc": 1.6, "brake": 6.0, "rev": 3.0, "steer": 0.62, "grip": 7.0 },
+		"truck": { "vmax": 24.0, "acc": 1.7, "brake": 6.0, "rev": 3.0, "steer": 0.58, "grip": 7.0 },
+		"motorcycle": { "vmax": 46.0, "acc": 8.5, "brake": 10.5, "rev": 1.2, "steer": 0.42, "grip": 9.0, "hold": 6.5 },
+		"bicycle": { "vmax": 10.5, "acc": 3.4, "brake": 6.0, "rev": 0.8, "steer": 0.5, "grip": 9.0, "hold": 5.0 },
+		"scooter": { "vmax": 7.4, "acc": 3.6, "brake": 5.0, "rev": 0.8, "steer": 0.5, "grip": 8.0, "hold": 4.2 },
+		"tank": { "vmax": 11.0, "acc": 2.4, "brake": 7.0, "rev": 4.0, "steer": 0.6, "grip": 25.0 },
+		"speedboat": { "vmax": 20.0, "acc": 6.0, "brake": 4.0, "rev": 4.0, "steer": 1.0, "grip": 1.7 },
+		"rowboat": { "vmax": 3.4, "acc": 2.6, "brake": 1.6, "rev": 1.8, "steer": 1.0, "grip": 2.6 },
+		"heli": { "vmax": 32.0, "acc": 12.0, "climb": 8.0 }
+	},
+	"feel": {
+		"hold": 1.9,
+		"swing": 1.15
+	},
+	"health": {
+		"car": 260.0,
+		"van": 320.0,
+		"bus": 520.0,
+		"truck": 520.0,
+		"tank": 2500.0,
+		"heli": 420.0,
+		"speedboat": 220.0,
+		"rowboat": 70.0,
+		"trailer": 120.0,
+		"caravan": 150.0,
+		"motorcycle": 110.0,
+		"bicycle": 45.0,
+		"scooter": 45.0
+	},
+	"damage": {
+		"police": 340.0,
+		"soft": 5.0,
+		"dent": 2.8,
+		"burns": 24.0
+	},
+	"upgrades": {
+		"engine": { "cost": 600, "pull": 0.13, "pace": 0.06 },
+		"tyres": { "cost": 400, "grip": 0.09 },
+		"armour": { "cost": 800, "hurt": -0.18 }
+	},
+	"fuel_range": {
+		"car": 9000.0,
+		"van": 8000.0,
+		"truck": 9000.0,
+		"bus": 9000.0,
+		"motorcycle": 7000.0
+	}
+}

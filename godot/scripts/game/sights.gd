@@ -4,7 +4,7 @@ extends Node3D
 ## photograph it. Memorials to the dead are left alone.
 
 const REACH := 16.0
-const PAYS := 40
+static var PAYS: int = Balance.whole("money/sights/each")
 const QUIET := ["gedenk", "opfer", "stolperstein", "victim", "holocaust", "deport", "erinnerungs", "mahnmal", "synagog", "friedhof", "cemetery", "war memorial", "memorial to"]
 const MOST := 60
 
@@ -70,7 +70,7 @@ func taken(_far := false) -> bool:
 	Game.money += PAYS; Game.save.due = true
 	Game.feats.note("sight")
 	Bus.banner.emit(_near.name, Lang.t("%d of %d sights") % [seen.size(), list.size()] + "  +" + Game.money_text(PAYS), "good")
-	if seen.size() == list.size(): Game.money += 1000; Bus.say("self", "That was all of them. The tourist office owes me a thousand and pays it.")
+	if seen.size() == list.size(): Game.money += Balance.whole("money/sights/all"); Bus.say("self", "That was all of them. The tourist office owes me a thousand and pays it.")
 	_near = {}
 	return true
 func _mark(q: Dictionary) -> Node3D:

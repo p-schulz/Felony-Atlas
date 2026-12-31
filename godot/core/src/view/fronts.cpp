@@ -22,7 +22,7 @@ const uint32_t STONE = 0xb4ac9c, ZINC = 0x8b9196, WHITE = 0xe6e3da, STEEL = 0x3b
 
 struct Window { float x0, y0, x1, y1; };
 // Where the pictures have their windows, m in a bay of 3 x 3.
-int windows(int pic, Window (&w)[2]) {
+int windows(int pic, int n, Window (&w)[2]) {
 	switch (pic) {
 		case RES_PLAIN: w[0] = { 0.95f, 0.85f, 2.05f, 2.3f }; return 1;
 		case RES_OLD: w[0] = { 0.92f, 0.55f, 2.08f, 2.56f }; return 1;
@@ -33,6 +33,11 @@ int windows(int pic, Window (&w)[2]) {
 		case DARK_LOFT: w[0] = { 0.45f, 0.55f, 2.55f, 2.55f }; return 1;
 		case CONC_PANEL: w[0] = { 0.4f, 0.9f, 1.55f, 2.25f }; w[1] = { 1.95f, 0.9f, 2.6f, 2.25f }; return 2;
 		case OFFICE_STONE: w[0] = { 0.35f, 0.35f, 1.35f, 2.7f }; w[1] = { 1.65f, 0.35f, 2.65f, 2.7f }; return 2;
+		case TIMBER: w[0] = { 1.08f, 0.89f, 1.92f, 2.29f }; return 1;
+		case ASHLAR: w[0] = { 0.95f, 0.72f, 2.05f, 2.4f }; return 1;
+		case CLAPBOARD: w[0] = { 0.95f, 0.87f, 2.05f, 2.33f }; return 1;
+		case MODERN: w[0] = { n & 1 ? 0.35f : 0.75f, 0.12f, n & 1 ? 1.85f : 2.25f, 2.42f }; return 1;
+		case STUCCO: w[0] = { 0.92f, 0.42f, 2.08f, 2.42f }; return 1;
 	}
 	return 0;
 }
@@ -181,7 +186,56 @@ struct Builder {
 		box(1.35f, 1.65f, 2.95f, 3.03f, 0, 0.42f, 0xc9ccc4, METAL);
 	}
 
+	// Two slopes and a front: the gable over a window or a door.
+	void gable(float x0, float x1, float y, float rise, float z, uint32_t rgb) {
+		const float m = (x0 + x1) / 2, w = (x1 - x0) / 2, l = std::hypot(rise, w);
+		quad({ { x0, y, z }, { x1, y, z }, { m, y + rise, z }, { m, y + rise, z } }, { 0, 0, 1 }, rgb, PLAIN_STUFF, { { x0, y }, { x1, y }, { m, y + rise }, { m, y + rise } });
+		for (int s : { 0, 1 }) { const float e = s ? x1 : x0; quad({ { e, y, 0 }, { e, y, z }, { m, y + rise, z }, { m, y + rise, 0 } }, { (s ? rise : -rise) / l, w / l, 0 }, rgb, PLAIN_STUFF, { { 0, 0 }, { z, 0 }, { z, l }, { 0, l } }); }
+	}
+	void door(const Door &q) {
+		tx = -q.nz; tz = q.nx; nx = q.nx; nz = q.nz; slope = 0; sx = sy = sz = std::max(0.5f, size); mirror = false;
+		ax = q.x; ay = q.y; az = q.z; x_ = y_ = 0;
+		const Dice d = dice(q.hash, 91, q.kind);
+		const float W = q.wide / 2, H = q.kind == 3 ? 2.35f : q.kind == 1 ? 2.45f : 2.12f, F = 0.1f;
+		const uint32_t PANE = 0x1f2b34;
+		static const uint32_t LEAF[8] = { 0x5a3a26, 0x3f4a3c, 0x6f2f2a, 0x2f4258, 0x7a5a3a, 0x3b3f42, 0xd9d5ca, 0x55626a };
+		const uint32_t leaf = q.kind == 2 ? 0x7d8588 : q.kind == 3 ? 0xb8b6ae : LEAF[int(d.u() * 8)], frame = q.kind == 4 ? 0x3b4046 : q.kind == 2 ? 0x5f6669 : d.v() < 0.5 ? STONE : 0xd9d5ca;
+		// Around it: what is painted on the wall there must not look out from behind.
+		for (float s : { -1.f, 1.f }) box(s < 0 ? -W - F : W, s < 0 ? -W : W + F, -0.3f, H + F, 0, 0.16f, frame, PLAIN_STUFF, false);
+		box(-W, W, H, H + F, 0, 0.16f, frame, PLAIN_STUFF, true, false);
+		if (q.kind == 3) upright(-W, W, 0, H, 0.06f, 1, leaf, SLATS);
+		else {
+			const int leaves = q.wide > 1.35f ? 2 : 1;
+			const float w = 2 * W / leaves;
+			for (int i = 0; i < leaves; i++) {
+				const float a = -W + w * i + 0.015f, b = a + w - 0.03f, grip = leaves == 2 ? (i ? a + 0.09f : b - 0.09f) : b - 0.1f;
+				if (q.kind == 4) {
+					upright(a, b, 0, H, 0.05f, 1, frame, METAL); upright(a + 0.07f, b - 0.07f, 0.1f, H - 0.08f, 0.065f, 1, PANE, PLAIN_STUFF);
+				} else {
+					upright(a, b, 0, H, 0.05f, 1, leaf, PLAIN_STUFF);
+					if (q.kind != 2) {
+						const bool glazed = q.kind == 1 || d.w() < 0.55;
+						bit(a + 0.13f, b - 0.13f, 0.18f, 0.85f, 0.05f, 0.075f, leaf);
+						if (glazed) { bit(a + 0.1f, b - 0.1f, 1.02f, H - 0.12f, 0.05f, 0.07f, leaf); upright(a + 0.15f, b - 0.15f, 1.08f, H - 0.18f, 0.08f, 1, PANE, PLAIN_STUFF); }
+						else bit(a + 0.13f, b - 0.13f, 1.05f, H - 0.16f, 0.05f, 0.075f, leaf);
+					} else upright(a + 0.2f, b - 0.2f, 1.45f, 1.75f, 0.055f, 1, PANE, PLAIN_STUFF);
+				}
+				if (q.kind == 2) bit(grip - 0.1f, grip, 1.0f, 1.05f, 0.05f, 0.12f, 0xc9ccc4, METAL); else bit(grip - 0.02f, grip + 0.02f, 0.85f, q.kind == 0 ? 1.02f : 1.35f, 0.05f, 0.13f, q.kind == 4 ? 0xc9ccc4 : 0xb99a52, METAL);
+			}
+		}
+		if (q.kind != 3) box(-W - F, W + F, -0.3f, 0.03f, 0, q.kind == 1 ? 0.75f : 0.32f, 0x9a968c, PLAIN_STUFF, false);
+		if (q.kind == 1) {
+			if (d.w() < 0.5) { box(-W - 0.35f, W + 0.35f, H + 0.18f, H + 0.32f, 0, 0.34f, frame); gable(-W - 0.35f, W + 0.35f, H + 0.32f, 0.42f, 0.34f, frame); }
+			else { box(-W - 0.4f, W + 0.4f, H + 0.22f, H + 0.32f, 0, 1.05f, 0x6b6f70, METAL); for (float x : { -W - 0.3f, W + 0.24f }) bit(x, x + 0.06f, H + 0.02f, H + 0.22f, 0, 0.7f, STEEL, METAL); }
+			for (float x : { -W - 0.42f, W + 0.26f }) bit(x, x + 0.16f, 1.75f, 2.05f, 0, 0.16f, 0xe8dcb8);
+		} else if (q.kind == 0 && d.v() < 0.4) { box(-W - 0.2f, W + 0.2f, H + 0.2f, H + 0.27f, 0, 0.8f, d.w() < 0.5 ? ZINC : 0x6b5a48); }
+		if (q.kind < 2) { bit(W + 0.2f, W + 0.34f, 1.2f, 1.48f, 0, 0.03f, 0xb9bcbc, METAL); }                 // bells
+		if (q.kind == 0) bit(-0.09f, 0.09f, H + 0.13f, H + 0.19f, 0.1f, 0.2f, 0xe8dcb8);
+		if (q.kind == 2) bit(-0.14f, 0.14f, H + 0.16f, H + 0.3f, 0, 0.14f, 0xd9d9c8);
+	}
+
 	void wall(const Front &q);
+	static bool own_rail(int hash) { return hash % 5 < 2; }
 	void bay(const Front &q, int pic, int cx, int cy, int cz, int per, int off, int style, uint32_t rgb, bool top);
 };
 
@@ -201,11 +255,11 @@ void Builder::wall(const Front &q) {
 
 	// Which columns of an apartment house have balconies; every house is of one mind about their looks.
 	const Dice own = dice(q.hash, 77, 5), mine = dice(q.hash, 78, cz);
-	const bool old = pic == RES_OLD || pic == BRICK_YELLOW;
-	const double p = q.home == 2 ? 0.85 : q.home == 1 ? 0.45 : 0;
+	const bool stately = pic == STUCCO || pic == ASHLAR, old = pic == RES_OLD || pic == BRICK_YELLOW || stately;
+	const double p = q.listed || pic == TIMBER || pic == CLAPBOARD ? 0 : q.home == 2 ? 0.85 : q.home == 1 ? 0.45 : 0;
 	int per = 0, off = 0;
 	if (pic == RES_BALCONY) per = 1;
-	else if (to >= 3 && wide >= 2 && pic != CONC_PANEL && pic < DARK_STRIP && mine.u() < p) { per = wide < 4 ? 2 : 2 + int(mine.v() * 2); off = int(mine.w() * per); }
+	else if (to >= 3 && wide >= 2 && pic != CONC_PANEL && (pic < DARK_STRIP || pic == MODERN || pic == STUCCO) && mine.u() < (stately ? p * 0.35 : p)) { per = wide < 4 ? 2 : 2 + int(mine.v() * 2); off = int(mine.w() * per); }
 	int style = old ? 0 : int(own.u() * 4);
 	static const uint32_t BOARD[5] = { 0x8b9a9c, 0xa8743c, 0xb9b4a6, 0x5f7f8a, 0x9c5a45 };
 	const uint32_t rgb = style == 0 ? (old || own.v() < 0.6 ? 0x2c3034 : 0xb9bcbc) : style == 1 ? BOARD[int(own.v() * 5)] : style == 2 ? 0x9fb8bd : own.v() < 0.5 ? 0xcfc9bb : 0xb1aca2;
@@ -222,6 +276,10 @@ void Builder::wall(const Front &q) {
 		else if (now == CONC_RIBBON) band(0.84f, 0.95f, 0.16f, 0x8b8983);
 		else if (now == OFFICE_METAL) { band(0.84f, 0.92f, 0.12f, ZINC); if (own.w() < 0.5) box(0, W, 2.52f, 2.58f, 0, 0.65f, 0xa9aeb1, SLATS); }
 		else if (now == OFFICE_GLASS && own.w() < 0.5) band(0.02f, 0.1f, 0.3f, 0x757b80);
+		else if (now == TIMBER) box(0, W, 2.78f, 3.02f, 0, 0.09f, 0x4a3222, BOARDS);
+		else if (now == STUCCO) band(0, 0.1f, 0.13f, 0xd2cab8);
+		else if (now == ASHLAR && y < 2) band(0, 0.16f, 0.12f, 0xc4b9a4);
+		else if (now == GROUND_STONE) band(2.8f, 3.0f, 0.2f, 0xc4baa6);
 		else if (now == GROUND_HOUSE) band(2.8f, 3.0f, 0.12f, STONE);
 		else if (now == GROUND_SHOP_A || now == GROUND_SHOP_B) band(2.84f, 2.94f, 0.16f, 0x55534e);
 		if (now == BRICK_RED && y + 1 == to || now == BRICK_YELLOW && y == 1) band(y + 1 == to ? 2.72f : 0.02f, y + 1 == to ? 2.92f : 0.2f, 0.12f, STONE);
@@ -236,7 +294,17 @@ void Builder::wall(const Front &q) {
 	mirror = false; y_ = 0; x_ = 0;
 	const float W = w / sx, H = q.tall / sy;
 	// A cornice under the eaves of old houses.
-	if (old && q.many_v && to >= 2) { box(0, W, H - 0.62f, H - 0.5f, 0, 0.16f, STONE); box(0, W, H - 0.5f, H - 0.36f, 0, 0.32f, STONE); }
+	if (stately && q.many_v && to >= 2) {
+		const uint32_t c = 0xd2cab8;
+		box(0, W, H - 1.0f, H - 0.9f, 0, 0.1f, c); box(0, W, H - 0.52f, H - 0.38f, 0, 0.42f, c); box(0, W, H - 0.38f, H - 0.24f, 0, 0.55f, c);
+		if (W < 80) for (float x = 0.1f; x + 0.2f < W; x += 0.45f) bit(x, x + 0.2f, H - 0.72f, H - 0.52f, 0, 0.32f, c);
+		// Pilasters at the ends of a wide front.
+		if (pic == STUCCO && wide >= 3) for (float m : { 0.24f, W - 0.24f }) {
+			const float lo = base / sy + 3 * std::max(from, 1);
+			if (H - 1 - lo < 2) break;
+			box(m - 0.2f, m + 0.2f, lo, H - 1.0f, 0, 0.1f, c, PLAIN_STUFF, false); bit(m - 0.24f, m + 0.24f, H - 1.3f, H - 1.0f, 0, 0.17f, c); bit(m - 0.24f, m + 0.24f, lo, lo + 0.25f, 0, 0.16f, c);
+		}
+	} else if (old && q.many_v && to >= 2) { box(0, W, H - 0.62f, H - 0.5f, 0, 0.16f, STONE); box(0, W, H - 0.5f, H - 0.36f, 0, 0.32f, STONE); }
 	// Piers between the big windows, and the bars of glass fronts.
 	const float lift = base / sy + std::max(from, pic == DARK_LOFT || q.raised ? 0 : 1) * 3;
 	if (H - lift > 2 && to > 0) {
@@ -268,9 +336,9 @@ void Builder::bay(const Front &q, int pic, int cx, int cy, int cz, int per, int 
 	}
 	const int n = (r.u() >= 0.5) + 2 * (r.v() >= 0.5);
 	mirror = r.w() < 0.5 && !shop;
-	const bool old = pic == RES_OLD || pic == BRICK_YELLOW;
+	const bool old = pic == RES_OLD || pic == BRICK_YELLOW || pic == STUCCO || pic == ASHLAR;
 	Window w[2];
-	const int k = windows(pic, w);
+	const int k = windows(pic, n, w);
 	bool out = per > 0 && cx % per == off % per && !(old && top), below = false;
 	if (pic == RES_BALCONY && cy == 0) out = false;
 	const float x0 = pic == RES_BALCONY ? 0.08f : 0.3f, x1 = 3 - x0;
@@ -286,12 +354,23 @@ void Builder::bay(const Front &q, int pic, int cx, int cy, int cz, int per, int 
 	}
 	for (int i = 0; i < k; i++) {
 		const Window &v = w[i];
+		if (pic == MODERN) break;
 		if (below && pic != RES_BALCONY) continue;
 		const uint32_t c = old || pic == BRICK_RED ? STONE : pic == DARK_LOFT ? 0x55595c : pic == CONC_PANEL ? 0x8f8b82 : 0xc9c5ba;
 		bit(v.x0 - 0.08f, v.x1 + 0.08f, v.y0 - 0.08f, v.y0, 0, old ? 0.22f : 0.17f, c);
 		if (q.home && i == 0 && s.u() < 0.1 && pic != RES_BALCONY) flowers(v.x0 + 0.05f, v.x1 - 0.05f, v.y0, 0.02f, 0.19f, s.v());
 	}
 	if (pic == RES_OLD) { bit(0.62f, 2.38f, 2.66f, 2.82f, 0, 0.24f, STONE); bit(0.72f, 0.88f, 0.55f, 2.66f, 0, 0.08f, STONE, PLAIN_STUFF, false); bit(2.12f, 2.28f, 0.55f, 2.66f, 0, 0.08f, STONE, PLAIN_STUFF, false); }
+	else if (pic == STUCCO) {
+		bit(0.56f, 2.44f, 2.52f, 2.62f, 0, 0.26f, 0xd9d3c4);
+		if (n == 0 || n == 3) gable(0.56f, 2.44f, 2.62f, 0.27f, 0.2f, 0xd2cab8);
+		for (float x : { 0.74f, 2.1f }) bit(x, x + 0.16f, 0.42f, 2.52f, 0, 0.07f, 0xd9d3c4, PLAIN_STUFF, false);
+	} else if (pic == ASHLAR) { bit(0.78f, 2.22f, 2.44f, 2.6f, 0, 0.12f, 0xc4b9a4); bit(1.36f, 1.64f, 2.32f, 2.76f, 0, 0.18f, 0xcabfaa); }
+	else if (pic == CLAPBOARD) { bit(0.8f, 2.2f, 2.4f, 2.5f, 0, 0.14f, 0xdfd9ca); }
+	else if (pic == MODERN && cy > 0 && !below) {
+		for (float dir : { 1.f, -1.f }) upright(w[0].x0 - 0.05f, w[0].x1 + 0.05f, 0.14f, 1.02f, 0.1f, dir, own_rail(q.hash) ? 0x9fb8bd : 0x3b4046, own_rail(q.hash) ? GLASS : BARS);
+		bit(w[0].x0 - 0.05f, w[0].x1 + 0.05f, 1.02f, 1.07f, 0.07f, 0.13f, 0x3b4046, METAL);
+	} else if (pic == GROUND_STONE) { if (n < 2) bit(n ? 0.7f : 0.45f, n ? 2.3f : 2.55f, -0.1f, 0.12f, 0, 0.38f, 0x9a968c, PLAIN_STUFF, false); }
 	else if (pic == BRICK_RED) bit(0.8f, 2.2f, 2.3f, 2.5f, 0, 0.08f, STONE);
 	else if (pic == DARK_LOFT) bit(0.4f, 2.6f, 2.55f, 2.75f, 0, 0.12f, 0x55595c);
 	else if (pic == RES_SHUTTER && n != 2) for (float x : { 0.48f, 2.02f }) bit(x, x + 0.5f, 0.8f, 2.35f, 0.01f, 0.07f, n == 1 ? 0x5c4630 : 0x3f5a44, SLATS);
@@ -305,7 +384,7 @@ void Builder::bay(const Front &q, int pic, int cx, int cy, int cz, int per, int 
 	}
 	// The painted air conditioner of plain houses, and others under the windows here and there.
 	if (pic == RES_PLAIN && n == 3 && !below && !(per && (cx % per + 1) % per == off % per && per < 3)) cooler(2.22f, 0.48f, 0.66f);
-	else if (!below && cy > 0 && k > 0 && w[0].y0 >= 0.7f && s.w() < (q.home == 2 ? 0.1 : q.home ? 0.06 : 0.04)) cooler((w[0].x0 + w[0].x1) / 2 - 0.36f, 0.12f, 0.72f);
+	else if (!below && !q.listed && pic != STUCCO && pic != ASHLAR && pic != TIMBER && cy > 0 && k > 0 && w[0].y0 >= 0.7f && s.w() < (q.home == 2 ? 0.1 : q.home ? 0.06 : 0.04)) cooler((w[0].x0 + w[0].x1) / 2 - 0.36f, 0.12f, 0.72f);
 	// Meters, and the pipe up to whoever pays.
 	if (cy == 0 && !shop && !q.raised && s.v() < 0.09) { bit(0.12f, 0.5f, 0.9f, 1.5f, 0, 0.16f, 0x8d918c, METAL); bit(0.28f, 0.33f, 1.5f, 3.6f, 0, 0.05f, 0x6b6f70, METAL, false); }
 	mirror = false;
@@ -325,6 +404,7 @@ bool Fronts::free(float x, float z, float lo, float hi) const {
 void build_fronts(const Fronts &f, const std::vector<float> &signs, float size, FrontMesh &out, FrontMesh &small) {
 	Builder b{ f, signs, out, small, size };
 	for (const Front &q : f.list) b.wall(q);
+	for (const Door &q : f.doors) b.door(q);
 }
 
 } // namespace osmcore

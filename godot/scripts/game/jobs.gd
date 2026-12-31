@@ -6,6 +6,7 @@ const PICKUP := 0xffc23a
 const DROP := 0x3aff8a
 const CHECK := 0x4ac8ff
 const CAR := 0xff7a3a
+static var PAY: Dictionary = Balance.of("work/phone")
 const COMPASS: Array[String] = ["east", "north-east", "north", "north-west", "west", "south-west", "south", "south-east"]
 const THANKS := { "dispatch": "Delivered. Nice and quiet, just how I like it.", "garage": "Not a scratch. You might have a future in this.", "runner": "Not bad. Not bad at all." }
 const GRIPE := { "dispatch": "I had a customer waiting. Next time, be on time.", "garage": "I asked for one thing. One.", "runner": "Too slow. Come back when you can drive." }
@@ -137,8 +138,8 @@ func _parcel() -> Dictionary:
 	var b := _pick(_walks, a.x, a.y, 120, 320)
 	if b.is_empty(): return {}
 	var d := Vector2(a.x, a.y).distance_to(booth_at) + Vector2(b.x - a.x, b.y - a.y).length()
-	var limit := roundi(d / 4.5 + 60.0)
-	return { "title": "Courier run", "who": "dispatch", "limit": limit, "reward": roundi((120.0 + d * 0.6) / 10.0) * 10,
+	var limit := roundi(Game.secs(d / PAY.courier.pace + PAY.courier.spare))
+	return { "title": "Courier run", "who": "dispatch", "limit": limit, "reward": roundi((PAY.courier.base + d * PAY.courier.per_m) / 10.0) * 10,
 		"lines": [tr("Got a parcel that needs moving. Pick it up %s.") % on(a.x, a.y), tr("Drop it %s. You have %d seconds. Don't shake it.") % [on(b.x, b.y), limit]],
 		"steps": [_step(a, tr("Pick up the parcel") + " · " + place_name(a.x, a.y), PICKUP, 3.5, "Parcel collected."), _step(b, tr("Deliver the parcel") + " · " + place_name(b.x, b.y), DROP, 3.5)] }
 func _car(c: CarBody) -> Dictionary:
@@ -149,7 +150,7 @@ func _car(c: CarBody) -> Dictionary:
 	c.job = true
 	var get_it := _step({ "x": c.x, "y": c.y, "h": c.h }, Lang.vehicle(tr("Get the {car}"), c.color, c.type) + " · " + place_name(c.x, c.y), CAR, 0.0, "Got the car. Now to the garage.")
 	get_it.car = c
-	return { "title": "Car delivery", "who": "garage", "car": c, "limit": roundi(d1 / 4.5 + d2 / 7.0 + 75.0), "reward": roundi((200.0 + d2 * 0.8) / 10.0) * 10,
+	return { "title": "Car delivery", "who": "garage", "car": c, "limit": roundi(Game.secs(d1 / PAY.courier.pace + d2 / PAY.delivery.pace + PAY.delivery.spare)), "reward": roundi((PAY.delivery.base + d2 * PAY.delivery.per_m) / 10.0) * 10,
 		"lines": [Lang.vehicle(tr("There's a {car} parked {at}. Nobody's using it."), c.color, c.type).replace("{at}", on(c.x, c.y)), tr("Bring it to my garage %s. In one piece, or don't come back.") % on(q.x, q.y)],
 		"steps": [get_it, _step(q, tr("Drop the car at the garage") + " · " + place_name(q.x, q.y), DROP, 6.0)] }
 func _run() -> Dictionary:
@@ -162,10 +163,10 @@ func _run() -> Dictionary:
 		var d := Vector2(q.x, q.y).distance_to(at)
 		total += d
 		var s := _step(q, tr("Checkpoint %d of 3 · %s") % [k + 1, place_name(q.x, q.y)], CHECK, 5.0, tr("Checkpoint %d. Next one.") % (k + 1) if k < 2 else "")
-		s.limit = roundi(d / 8.0 + (15.0 if k else 35.0))
+		s.limit = roundi(Game.secs(d / PAY.checkpoints.pace + PAY.checkpoints.spare + (0.0 if k else PAY.checkpoints.first)))
 		steps.append(s)
 		at = Vector2(q.x, q.y)
-	return { "title": "Checkpoint run", "who": "runner", "steps": steps, "limit": steps[0].limit, "reward": roundi((150.0 + total * 0.5) / 10.0) * 10,
+	return { "title": "Checkpoint run", "who": "runner", "steps": steps, "limit": steps[0].limit, "reward": roundi((PAY.checkpoints.base + total * PAY.checkpoints.per_m) / 10.0) * 10,
 		"lines": ["Three markers, one after the other, each on its own clock.", tr("First one: %s. Go. Don't stop for anything.") % place_name(steps[0].x, steps[0].y)] }
 
 # ---------- running ----------
@@ -239,6 +240,7 @@ func complete() -> void:
 	_end()
 func fail(reason: String) -> void:
 	if state != "active": return
+	Measure.job(job, 0, false)
 	Bus.banner.emit("Race lost" if job.kind == "race" else "Shift over" if job.kind == "duty" else "Business wrecked" if job.kind == "defend" else "District lost" if job.kind == "war" and job.owner.fight.get("own", false) else "Turf war lost" if job.kind == "war" else "Job failed", reason, "bad")
 	if job.has("owner"): job.owner.lost()
 	elif job.kind == "race": Game.race.clear()

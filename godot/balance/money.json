@@ -1,0 +1,126 @@
+{
+	"prices": {
+		"fuel": 0.6,
+		"newspaper": 1,
+		"vest": 300,
+		"jacket": 90,
+		"haircut": 40,
+		"dye": 60,
+		"beard": 20,
+		"paint": 200,
+		"wash": 15
+	},
+	"services": {
+		"snack": { "price": 10, "heals": 25.0 },
+		"meal": { "price": 30, "heals": 70.0 },
+		"pharmacy": { "price": 80, "heals": 100.0 },
+		"hospital": { "price": 120, "heals": 100.0 }
+	},
+	"drinks": {
+		"BAR": { "Beer": 6, "Schnapps": 9 },
+		"PUB": { "Beer": 5, "Schnapps": 8 },
+		"CLUB": { "Long drink": 14 },
+		"CAFE": { "Coffee with a shot": 8 }
+	},
+	"homes": [1200, 2500, 4000],
+	"businesses": {
+		"firm": [3000, 4500, 7000],
+		"office": [9000, 11000, 14000],
+		"depot": [12000, 16000, 22000]
+	},
+	"business": {
+		"pays": 0.1,
+		"raid": 0.3,
+		"repair": 0.2,
+		"defended": 250
+	},
+	"worth": {
+		"car": 700,
+		"van": 850,
+		"motorcycle": 600,
+		"truck": 1500,
+		"bus": 1800,
+		"bicycle": 90,
+		"scooter": 120
+	},
+	"buyer": {
+		"list": 1500,
+		"list_more": 500,
+		"list_most": 6,
+		"per_list": 0.1,
+		"per_list_most": 10
+	},
+	"goods": {
+		"pretzels": { "price": 8, "swing": 0.5 },
+		"smokes": { "price": 40, "swing": 0.45 },
+		"phones": { "price": 160, "swing": 0.4 },
+		"watches": { "price": 420, "swing": 0.5 },
+		"gold": { "price": 320, "swing": 0.4 }
+	},
+	"holds": {
+		"pockets": 8,
+		"bicycle": 12,
+		"scooter": 10,
+		"motorcycle": 14,
+		"car": 40,
+		"van": 110,
+		"truck": 180,
+		"bus": 160,
+		"trailer": 90,
+		"caravan": 60
+	},
+	"trade": {
+		"trap": 0.07
+	},
+	"tills": {
+		"food": 22,
+		"medic": 35,
+		"clothes": 40,
+		"jewel": 90,
+		"guns": 60,
+		"firm": 70,
+		"bar": 45,
+		"office": 55,
+		"depot": 80,
+		"barber": 25
+	},
+	"holdup": {
+		"every": 1.0,
+		"most": 14,
+		"shut": 300.0,
+		"armed": 0.25,
+		"night": 1.8,
+		"beaten": 6,
+		"varies": [0.7, 1.4]
+	},
+	"heist": {
+		"per_s": 130,
+		"share": 0.12,
+		"rest": 4,
+		"quiet": 75.0,
+		"loud": 50.0,
+		"crew_faster": 0.18,
+		"crew_more": 0.2
+	},
+	"crew": {
+		"most": 2,
+		"hire": 300,
+		"wage": 100,
+		"hits": 6
+	},
+	"districts": {
+		"rent": 150,
+		"won": 400,
+		"held": 200,
+		"attack": 0.6
+	},
+	"finds": {
+		"package": 100,
+		"fifth": 1000,
+		"all": 10000
+	},
+	"sights": {
+		"each": 40,
+		"all": 1000
+	}
+}

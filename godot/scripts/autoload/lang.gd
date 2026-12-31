@@ -18,12 +18,16 @@ static func german() -> bool: return TranslationServer.get_locale().begins_with(
 static func apply(choice: String) -> void:
 	if not _loaded:
 		_loaded = true
-		var de := Translation.new()
-		de.locale = "de"
 		var all: Variant = JSON.parse_string(FileAccess.get_file_as_string(PATH))
-		if all is Dictionary: for k: String in all: de.add_message(k, all[k])
-		TranslationServer.add_translation(de)
+		if all is Dictionary: take(all)
 	TranslationServer.set_locale(("de" if OS.get_locale_language() == "de" else "en") if choice == "auto" else choice)
+static var _de: Translation
+static func take(all: Dictionary) -> void:
+	if _de: TranslationServer.remove_translation(_de)
+	_de = Translation.new()
+	_de.locale = "de"
+	for k: String in all: _de.add_message(k, all[k])
+	TranslationServer.add_translation(_de)
 ## Puts a vehicle into a text: {car} in English; {der}, {den}, {dem}, {ein}, {einen} in German,
 ## with a capital at the start of a sentence: "{Der} steht da" -> "Der rote Wagen steht da".
 static func vehicle(text: String, color: int, type: String) -> String:

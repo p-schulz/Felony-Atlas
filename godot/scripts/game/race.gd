@@ -2,11 +2,12 @@ class_name Race
 ## Street races: up to three rivals in vehicles of the same kind as the player's, a chain of points
 ## through the city's traffic. The course of a start never changes, so times can be compared.
 
-const RIVALS := 3
-const POINTS := 6
+static var RIVALS: int = Balance.whole("work/race/rivals")
+static var POINTS: int = Balance.whole("work/race/points")
+static var RULES: Dictionary = Balance.of("work/race")
 const NAMES: Array[String] = ["Dex", "Nadja", "Bolt", "Jule", "Toni", "Fritz", "Yara", "Kalle"]
 ## m/s the rivals like to go, m from point to point.
-const CLASSES := { "car": [15.5, 110.0, 230.0], "motorcycle": [17.0, 110.0, 230.0], "bicycle": [7.6, 60.0, 120.0], "scooter": [6.2, 50.0, 100.0] }
+static var CLASSES: Dictionary = Balance.of("work/race_classes")
 
 var on := false
 var best := {}                     # start and class -> seconds
@@ -30,11 +31,11 @@ func offer(q: Dictionary) -> void:
 	if c.type in ["tank", "heli", "speedboat", "rowboat", "trailer", "caravan"] or c.police: Bus.note.emit(tr("Not against that.")); return
 	var key: String = q.id + ":" + class_of(c.type)
 	var o: Array[Array] = []
-	for s: int in [0, 100, 500]:
+	for s: int in [0] + RULES.stakes:
 		if s and s > Game.money: continue
 		o.append([tr("Race for %s") % Places.price(prize(s, 1)) + (" · " + tr("entry %s") % Places.price(s) if s else ""), func() -> void: start(q, s)])
 	Game.places._ask(tr("Street race"), o, tr("Best time %s") % clock(best[key]) if best.has(key) else tr("Three rivals, open traffic. No rules worth mentioning."))
-static func prize(stake: int, place: int) -> int: return ([120, 50, 0, 0] if stake == 0 else [stake * 4, stake * 3 / 2, 0, 0])[place - 1]
+static func prize(stake: int, place: int) -> int: return RULES.free[mini(place, 4) - 1] if stake == 0 else int(stake * RULES.wins[mini(place, 4) - 1])
 static func clock(t: float) -> String: return "%d:%04.1f" % [int(t) / 60, fmod(t, 60.0)]
 
 ## A chain of places on the road, each reachable from the last without a long detour.
@@ -107,7 +108,7 @@ func start(q: Dictionary, stake: int) -> bool:
 			u.driver = PlayerBody.new(Game.map, x, y, p.yaw)
 			u.driver.enter(c); u.driver.crash = Game.crash
 			Game.classic.others.append(u)
-			_riders.append({ "unit": u, "name": names.pop_at(Game.rng.randi() % names.size()), "i": 0, "done": false, "pace": CLASSES[kind][0] * Game.rng.randf_range(0.93, 1.1) })
+			_riders.append({ "unit": u, "name": names.pop_at(Game.rng.randi() % names.size()), "i": 0, "done": false, "pace": CLASSES[kind][0] * Game.rng.randf_range(RULES.pace[0], RULES.pace[1]) })
 	if _riders.is_empty():
 		Game.money += stake
 		Bus.note.emit(tr("No room to line up here."))

@@ -203,7 +203,7 @@ std::string overpass_query(const Box &b) {
 	for (const std::string &w : std::initializer_list<std::string>{
 		"way[\"highway\"]", "way[\"area:highway\"]", mp + "[\"highway\"]", mp + "[\"area:highway\"]",
 		"way[\"railway\"~\"^(rail|light_rail|tram|subway|narrow_gauge|monorail|funicular|preserved)$\"]",
-		"way[\"building\"]", "way[\"building:part\"]", mp + "[\"building\"]",
+		"way[\"building\"]", "way[\"building:part\"]", mp + "[\"building\"]", mp + "[\"building:part\"]",
 		"way[\"landuse\"]", mp + "[\"landuse\"]",
 		"way[\"natural\"~\"^(wood|scrub|heath|grassland|wetland|water|beach|sand|tree_row)$\"]", mp + "[\"natural\"~\"^(wood|scrub|heath|grassland|wetland|water|beach|sand)$\"]",
 		"way[\"leisure\"~\"^(park|garden|dog_park|common|pitch|track|playground|swimming_pool)$\"]", mp + "[\"leisure\"~\"^(park|garden|pitch|playground)$\"]",

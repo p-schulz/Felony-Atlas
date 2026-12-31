@@ -113,11 +113,13 @@ static func _pack(c: CarBody) -> Dictionary:
 	var o := {}
 	for k in CAR: o[k] = c.get(k)
 	for k in SIZED: o[k] /= Game.size       # kept at full size: the setting may change
+	if Tuning.of(c): o.parts = Tuning.of(c)
 	return o
 
 static func unpack(o: Dictionary, id: int) -> CarBody:
 	var c := Game.new_car(o.type, o.x, o.y, o.h, o.yaw, o.color, id)
 	for q in CAR: if o.get(q) != null: c.set(q, o[q] * Game.size if q in SIZED else o[q])
+	if o.has("parts"): Tuning.put(c, o.parts)
 	c.lights_off = true
 	return c
 
@@ -178,9 +180,9 @@ func capture() -> Dictionary:
 	return { "now": Game.now, "hour": Game.world.hour, "day": Game.world.day, "money": Game.money, "rng": Game.rng.state, "festival": w.event, "season": Game.world.season, "inbox": Game.inbox.capture(), "feast": Game.feast.capture(),
 		"weather": { "preset": w.preset, "state": w.state, "left": w.left, "rain": w.rain, "fog": w.fog, "snow": w.snow, "wet": w.wet, "puddles": w.puddles, "cover": w.cover, "rng": w.rng.state },
 		"player": { "x": at.x, "y": at.y, "h": at.z, "yaw": p.yaw },
-		"classic": { "on": k.on, "heat": 0.0 if out else k.heat, "health": 100.0 if out else k.health, "armour": 0.0 if out else k.armour, "stats": k.stats.duplicate() },
-		"weapons": { "ammo": a.ammo.duplicate(), "current": a.current, "finds": a.finds.map(func(f: Dictionary) -> Array: return [f.id, f.n, f.x, f.y, f.h, f.once, f.gone, f.t]) },
-		"jobs": { "count": Game.jobs.count, "done": Game.jobs.done, "missions": Game.story.count }, "places": Game.places.capture(), "races": Game.race.best.duplicate(), "duty": Game.duty.best.duplicate(), "trade": Game.trade.capture(), "cameras": Game.cameras.capture(), "news": Game.news.capture(), "goods": Game.goods.capture(), "sights": Game.sights.capture(), "event": Game.events.capture(), "war": Game.war.capture(), "beat": Game.beat.capture(), "crew": Game.crew.capture(), "endless": Game.endless.level, "heist": Game.heist.capture(), "below": Game.below.capture(), "magic": Game.magic.has, "packages": Game.finds.got.keys(), "rampages": Game.finds.won.keys(), "stunts": { "best": Game.stunts.best, "ramps": Game.stunts.done.keys() }, "story": { "done": Game.story.done.keys(), "noes": Game.story.noes.keys(), "tidied": Game.story.tidied, "rep": Game.story.rep.duplicate() },
+		"classic": { "on": k.on, "heat": 0.0 if out else k.heat, "health": 100.0 if out else k.health, "armour": 0.0 if out else k.armour, "stats": k.stats.duplicate(), "record": k.record.capture(), "skills": k.skills.capture() },
+		"weapons": { "ammo": a.ammo.duplicate(), "current": a.current, "parts": a.parts.duplicate(true), "finds": a.finds.map(func(f: Dictionary) -> Array: return [f.id, f.n, f.x, f.y, f.h, f.once, f.gone, f.t]) },
+		"jobs": { "count": Game.jobs.count, "done": Game.jobs.done, "missions": Game.story.count }, "places": Game.places.capture(), "races": Game.race.best.duplicate(), "duty": Game.duty.best.duplicate(), "trade": Game.trade.capture(), "cameras": Game.cameras.capture(), "rivals": Game.rivals.capture(), "news": Game.news.capture(), "goods": Game.goods.capture(), "sights": Game.sights.capture(), "event": Game.events.capture(), "war": Game.war.capture(), "beat": Game.beat.capture(), "crew": Game.crew.capture(), "endless": Game.endless.level, "heist": Game.heist.capture(), "below": Game.below.capture(), "magic": Game.magic.has, "packages": Game.finds.got.keys(), "rampages": Game.finds.won.keys(), "stunts": { "best": Game.stunts.best, "ramps": Game.stunts.done.keys() }, "story": { "done": Game.story.done.keys(), "noes": Game.story.noes.keys(), "tidied": Game.story.tidied, "rep": Game.story.rep.duplicate() },
 		"guests": guests, "cars": cars, "gone": gone, "poles": poles.duplicate() }
 
 var guests := {}                   # who played here through Steam, and what they had
@@ -249,7 +251,7 @@ func restore(s: Dictionary) -> void:
 	Game.events.restore(s.get("event", -1))
 	Game.sights.restore(s.get("sights", []))
 	Game.goods.restore(s.get("goods", {}))
-	Game.news.restore(s.get("news", {}))
+	Game.news.restore(s.get("news", {})); Game.rivals.restore(s.get("rivals", {}))
 	Game.inbox.restore(s.get("inbox", {}))
 	Game.cameras.restore(s.get("cameras", {}))
 	for i: int in s.get("packages", []): Game.finds.got[i] = true
@@ -257,12 +259,12 @@ func restore(s: Dictionary) -> void:
 	Game.stunts.best = s.get("stunts", {}).get("best", 0.0)
 	for i: int in s.get("stunts", {}).get("ramps", []): Game.stunts.done[i] = true
 	k.on = s.classic.on; k.heat = s.classic.heat; k.health = s.classic.health; k.armour = s.classic.armour
-	k.stats.merge(s.classic.stats, true)
+	k.stats.merge(s.classic.stats, true); k.record.restore(s.classic.get("record", {})); k.skills.restore(s.classic.get("skills", {}))
 	Game.jobs.count = s.jobs.count; Game.jobs.done = s.jobs.done
 	if s.jobs.has("missions"): Game.story.count = s.jobs.missions
 	else: Game.story.recount()
 	Game.weapons.reset()
-	Game.weapons.ammo = s.weapons.ammo; Game.weapons.current = s.weapons.current
+	Game.weapons.ammo = s.weapons.ammo; Game.weapons.current = s.weapons.current; Game.weapons.parts = s.weapons.get("parts", {}).duplicate(true)
 	if not Game.magic.on():      # Christmas is over
 		Game.weapons.ammo.erase("gift")
 		if Game.weapons.current == "gift": Game.weapons.current = "fist"

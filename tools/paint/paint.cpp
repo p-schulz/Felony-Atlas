@@ -371,6 +371,73 @@ static void define() {
 		} else if (y < 0.35f) { p.c = c * 0.6f; p.h = 0.8f; if ((n == 1 || n == 2) && x > 1.8f && x < 2.88f) { p.c = c * 0.7f; p.h = 0.38f; } }
 		return p; });
 
+	// What the map says about old and new walls (building:material, building:architecture, start_date).
+	// The beams of a timbered house, from post to post of every bay, with crossed ones below some windows.
+	facade("timber", [=](float x, float y, float X, float Y, int n) {
+		Px p = plaster(X, Y, hex(0xd9d1bf), 1.2f, 7000);
+		const auto beam = [&](float d, float w, float along, int s) {        // d: from its middle
+			const float e = w - std::fabs(d + 0.012f * (noise(X / 6, Y / 6, 60, s) - 0.5f)); if (e < 0) { if (e > -0.015f) { p.c = p.c * 0.62f; } return; }
+			const float grain = noise(along / 6, d * 3 + s * 0.13f, 300, s + 1), crack = step(0.80f, 0.92f, noise(along / 6, d * 2 + s * 0.31f, 90, s + 2));
+			p.c = hex(0x4a3222) * (0.72f + 0.5f * grain) * (1 - 0.45f * crack); p.h = 0.92f - 0.10f * crack + 0.04f * grain; };
+		const float low = 0.82f, high = 2.36f;
+		if (y < low && y > 0.2f) {                                            // what braces the field below the window
+			const float t = (y - 0.2f) / (low - 0.2f);
+			if (n == 1) { beam((x - 1.0f - t * 1.0f) * 0.55f, 0.055f, y, 7110); beam((x - 2.0f + t * 1.0f) * 0.55f, 0.055f, y, 7120); }
+			else if (n == 3) { const float dx = (x - 1.5f) / 0.46f, dy = (t - 0.5f) / 0.46f; beam((std::fabs(dx) + std::fabs(dy) - 1) * 0.2f, 0.05f, x + y, 7130); }
+		}
+		if (n == 0) { const float t = (y - 0.2f) / 2.6f; if (x < 1) beam((x - 0.12f - t * 0.75f) * 0.95f, 0.075f, y, 7140); }
+		if (n == 2) { const float t = (y - 0.2f) / 2.6f; if (x > 2) beam((x - 2.88f + t * 0.75f) * 0.95f, 0.075f, y, 7150); }
+		for (float q : { 1.0f, 2.0f }) beam(x - q, 0.075f, Y, 7160 + int(q));
+		if (x > 1 && x < 2) { beam(y - low, 0.065f, X, 7170); beam(y - high, 0.065f, X, 7180); }
+		else if (n != 0 && n != 2) beam(y - 1.55f, 0.06f, X, 7190);
+		beam(std::min(x, 3 - x), 0.09f, Y, 7200 + n); beam(y - 0.1f, 0.10f, X, 7210); beam(y - 2.9f, 0.10f, X, 7220);
+		window(p, x, y, { 1.08f, 0.89f, 1.92f, 2.29f, 0.055f, 2, 3, white, 0, false }, 210 + n); return p; });
+	// Cut stone: every block with its own tone, a framed window under a keystone.
+	facade("ashlar", [=](float x, float y, float X, float Y, int n) {
+		Px p = paving(X / 6, Y / 6, 6, { hex(0xb9ad97), 8, 15, 0.5f, 0.011f, 0.22f, 0.10f, 0, 0.25f, 7300, 0.10f }); p.h = p.h < 0.5f ? 0.47f : 0.6f + 0.12f * (p.h - 0.6f);
+		const float d = inside(x, y, 0.78f, 0.55f, 2.22f, 2.62f); if (d > 0) { p.c = hex(0xc4b9a4) * (0.92f + 0.14f * noise(X / 6, Y / 6, 220, 7310)); p.h = d < 0.02f ? 0.7f : 0.86f; }
+		if (inside(x, y, 1.36f - 0.06f * (y - 2.3f), 2.3f, 1.64f + 0.06f * (y - 2.3f), 2.74f) > 0) { p.c = hex(0xcabfaa); p.h = 1; }
+		window(p, x, y, { 0.95f, 0.72f, 2.05f, 2.4f, 0.065f, 2, 3, hex(0xd9d5ca) }, 220 + n); return p; });
+	// Boards laid over each other, nailed to every stud.
+	facade("boards", [=](float x, float y, float X, float Y, int n) {
+		const float b = Y / 0.15f; const int J = int(std::floor(b)); const float t = b - J, g = noise(X / 6 * 0.35f, Y / 6, 420, 7400), id = hash(wrap(J, 20), n, 7401), long_ = fbm(X / 6, Y / 6, 9, 3, 7402);
+		Px p; p.c = hex(0xb9ae98) * (0.86f + 0.16f * g + 0.10f * (id - 0.5f) + 0.14f * (long_ - 0.5f)) * (t < 0.09f ? 0.42f : t > 0.86f ? 0.8f : 1.f); p.h = 0.5f + 0.2f * (1 - t) + 0.03f * g; if (t < 0.09f) p.h = 0.46f;
+		const float gx = std::fmod(X + 0.3f * (J % 2), 1.5f); if (gx < 0.012f) p.c = p.c * 0.6f;
+		if (std::min(x, 3 - x) < 0.06f) { p.c = hex(0xd3cbb8); p.h = 0.84f; }
+		if (inside(x, y, 0.84f, 0.76f, 2.16f, 2.44f) > 0) { p.c = hex(0xdfd9ca) * (0.95f + 0.06f * g); p.h = 0.86f; }
+		window(p, x, y, { 0.95f, 0.87f, 2.05f, 2.33f, 0.06f, 2, 2, white }, 230 + n); return p; });
+	// After 1990: smooth render, windows down to the floor, a field of grey beside some of them.
+	facade("modern", [=](float x, float y, float X, float Y, int n) {
+		Px p = plaster(X, Y, hex(0xdcdad4), 0.35f, 7500); const float left = n & 1 ? 0.35f : 0.75f;
+		if (n > 1) { const float d = inside(x, y, left + 1.5f, 0.12f, left + 2.1f, 2.42f); if (d > 0) { const float l = std::fmod(y * 7, 1.f); p.c = hex(0x6d7174) * (0.86f + 0.2f * l); p.h = 0.82f; } }
+		if (y < 0.018f) { p.c = p.c * 0.72f; p.h = 0.5f; }
+		window(p, x, y, { left, 0.12f, left + 1.5f, 2.42f, 0.05f, 2, 1, hex(0x3f4447), 0, false }, 240 + n); return p; });
+	// The town houses of the nineteenth century: a tall window in its frame, a small gable or arch above it.
+	facade("stucco", [=](float x, float y, float X, float Y, int n) {
+		Px p = plaster(X, Y, hex(0xd6cbb2), 0.45f, 7600); const V3 trim = hex(0xd9d3c4); const float g = noise(X / 6, Y / 6, 240, 7601), dx = std::fabs(x - 1.5f);
+		if (inside(x, y, 0.74f, 0.32f, 2.26f, 2.58f) > 0) { p.c = trim * (0.93f + 0.1f * g); p.h = 0.88f; }
+		if (y > 2.52f && y < 2.62f && dx < 0.92f) { p.c = trim * 1.02f; p.h = 1; }
+		const bool gable = n == 0 || n == 3; const float rise = gable ? 0.27f * (1 - dx / 0.92f) : 0.25f * std::sqrt(std::max(0.f, 1 - dx * dx / 0.85f));
+		if (y >= 2.62f && y < 2.62f + rise) { const float e = 2.62f + rise - y; p.c = trim * (e < 0.055f ? 1.03f : 0.84f); p.h = e < 0.055f ? 1.f : 0.84f; }
+		if (y < 0.32f && y > 0.06f) for (int k = 0; k < 4; k++) if (std::fabs(x - 0.95f - k * 0.367f) < 0.075f) { const float w = 0.075f * (0.55f + 0.45f * std::cos((y - 0.06f) * 24)); if (std::fabs(x - 0.95f - k * 0.367f) < w) { p.c = trim; p.h = 0.93f; } }
+		ledge(p, y, 0, 0.06f, trim, 0.95f);
+		window(p, x, y, { 0.92f, 0.42f, 2.08f, 2.42f, 0.065f, 2, 3, white }, 250 + n); return p; });
+	// Its ground floor: deep joints, arches; a gate, a door, a window.
+	facade("ground_stone", [=](float x, float y, float X, float Y, int n) {
+		const float row = y / 0.42f; const int J = int(std::floor(row)); const float t = std::min(row - J, 1 - row + J) * 0.42f, bx = X / 0.9f + 0.5f * (J & 1), sx = std::min(bx - std::floor(bx), 1 - bx + std::floor(bx)) * 0.9f;
+		const float g = noise(X / 6, Y / 6, 260, 7701), m = fbm(X / 6, Y / 6, 16, 3, 7702), joint = step(0.05f, 0.015f, t), up = step(0.014f, 0.006f, sx);
+		Px p; p.c = hex(0xbdb29c) * (0.88f + 0.12f * g + 0.16f * (m - 0.5f)) * (1 - 0.45f * joint) * (1 - 0.25f * up); p.h = 0.70f - 0.22f * joint - 0.05f * up;
+		ledge(p, y, 2.78f, 3.f, stone, 1.f);
+		const float cy = 1.72f, r0 = n == 0 ? 0.98f : 0.72f, dx = x - 1.5f, dy = y - cy, foot = n < 2 ? 0 : 0.75f; const float d = dy > 0 ? r0 - std::sqrt(dx * dx + dy * dy) : r0 - std::fabs(dx);
+		if (d > -0.2f && d <= 0 && y > foot) { const float a = dy > 0 ? std::atan2(dy, dx) * 5.1f : row; const float q = std::fabs(a - std::round(a)); p.c = hex(0xc6bba6) * (0.95f + 0.1f * g) * (q < 0.06f ? 0.6f : 1.f); p.h = q < 0.06f ? 0.6f : 0.9f; }
+		if (d > 0 && y > foot) {
+			if (n < 2 && (y < 1.78f || n == 0)) {                             // planks and panels
+				const float w = std::fmod(std::fabs(dx), r0 / 2), q = std::min(std::min(w, r0 / 2 - w), std::min(std::fmod(y, 0.72f), 0.72f - std::fmod(y, 0.72f)));
+				p.c = (n ? hex(0x3f4a3c) : hex(0x4a3222)) * (q > 0.09f ? 0.78f : 1.05f) * (0.9f + 0.2f * g); p.h = q > 0.09f ? 0.24f : 0.36f; if (std::fabs(dx) < 0.012f) p.c = p.c * 0.4f; if (d < 0.05f) { p.h = 0.3f; p.c = p.c * 0.6f; }
+			} else { Px q = p; window(q, x, y, { 1.5f - r0, foot, 1.5f + r0, cy + r0, 0.065f, 2, 3, white, 0, false }, 260 + n); p = q; if (d < 0.065f) { p.c = white * 0.9f; p.h = 0.38f; } }
+		} else if (n > 1 && y > foot - 0.1f && y <= foot && std::fabs(dx) < r0 + 0.1f) { p.c = stone; p.h = 0.94f; }
+		return p; });
+
 	// ---------- small ----------
 	auto tiles = [](V3 c, float nx, float ny, float round, float moss, int s) { return [=](float u, float v) {
 		// Rows overlap downwards (v grows down the slope).

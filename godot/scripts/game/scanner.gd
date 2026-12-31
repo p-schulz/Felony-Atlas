@@ -5,12 +5,12 @@ extends Node3D
 ## Lights, barriers, lamps, cameras, engines, alarms; and with the map key the street under one's feet is deleted
 ## from the map of the police. The story hands it out piece by piece, takes it away and gives it back.
 
-const REACH := 55.0                # m
-const PEOPLE := 24.0
-const CELLS := 4.0
-const REFILL := 9.0                # s for one
-const HOLES := 45.0                # s until somebody notices that a street is missing
-const HOLE := 75.0                 # m
+static var REACH: float = Balance.num("player/scanner/reach")  # m
+static var PEOPLE: float = Balance.num("player/scanner/people")
+static var CELLS: float = Balance.num("player/scanner/cells")
+static var REFILL: float = Balance.num("player/scanner/refill")  # s for one
+static var HOLES: float = Balance.num("player/scanner/hole_time")  # s until somebody notices that a street is missing
+static var HOLE: float = Balance.num("player/scanner/hole_size")  # m
 const ASKS := 3.0                  # s the eraser waits for its answer; none is a no
 ## What it can do, and the mission that brings it.
 const FROM := { "view": "return_to_sender", "signals": "three_lights", "eyes": "legend", "cars": "legend", "gates": "house_call", "lamps": "house_call", "eraser": "safe_house" }
@@ -43,6 +43,7 @@ var _junctions := PackedFloat32Array()
 var _red := {}                     # junction -> it was red last
 var _wave := 0.0
 
+func reach() -> float: return REACH * Game.classic.skills.edge("scan", "reach") if Game.classic else REACH
 func clear() -> void:
 	set_on(false); holes.clear(); _dark.clear(); _stalled.clear(); _robbed.clear(); _red.clear(); _people.clear(); _seen.clear()
 	_junctions = PackedFloat32Array(); cells = CELLS; target = {}; amount = 0.0
@@ -99,21 +100,21 @@ func _things() -> Array[Dictionary]:
 	for w in Game.marks.wares: if w.kind == "cabinet" and near.call(w.x, w.y, 22.0): out.append({ "kind": "box", "at": Vector3(w.x, w.y, w.h + 1.4), "it": w, "key": w })
 	if has("signals"):
 		for i in range(0, _junctions.size(), 3):
-			if near.call(_junctions[i], _junctions[i + 1], REACH + 20.0): out.append({ "kind": "signals", "at": Vector3(_junctions[i], _junctions[i + 1], _junctions[i + 2] + 3.0), "it": i, "key": i })
+			if near.call(_junctions[i], _junctions[i + 1], reach() + 20.0): out.append({ "kind": "signals", "at": Vector3(_junctions[i], _junctions[i + 1], _junctions[i + 2] + 3.0), "it": i, "key": i })
 	if has("gates"):
-		for g: Dictionary in Game.crossings._gates: if near.call(g.at.x, g.at.y, REACH + 20.0) and g.broken <= 0.0: out.append({ "kind": "gate", "at": Vector3(g.at.x, g.at.y, g.h + 1.6), "it": g, "key": g.arm })
+		for g: Dictionary in Game.crossings._gates: if near.call(g.at.x, g.at.y, reach() + 20.0) and g.broken <= 0.0: out.append({ "kind": "gate", "at": Vector3(g.at.x, g.at.y, g.h + 1.6), "it": g, "key": g.arm })
 	if has("eyes"):
-		for e: Cameras.Eye in Game.cameras.near(o.x, o.y, REACH): if e != eye and e.blind < Game.now: out.append({ "kind": "radar" if e.radar else "eye", "at": Vector3(e.x, e.y, e.h + 3.4), "it": e, "key": e })
+		for e: Cameras.Eye in Game.cameras.near(o.x, o.y, reach()): if e != eye and e.blind < Game.now: out.append({ "kind": "radar" if e.radar else "eye", "at": Vector3(e.x, e.y, e.h + 3.4), "it": e, "key": e })
 	if has("lamps") and Game.world.night > 0.3 and _dark.is_empty():
 		var l := Game.world.lights._all
-		var best := REACH * REACH
+		var best := reach() * reach()
 		var k := -1
 		for i in range(0, l.size(), 4):
 			var d := Vector2(l[i] - o.x, l[i + 1] - o.y).length_squared()
 			if d < best and d > 16.0: best = d; k = i
 		if k >= 0: out.append({ "kind": "lamp", "at": Vector3(l[k], l[k + 1], l[k + 2] + l[k + 3]), "it": k, "key": "lamp" })
 	if has("cars"):
-		for u: Classic.Unit in Game.classic.police: if u.car and not u.leaving and not u.car.wreck and near.call(u.car.x, u.car.y, REACH): out.append({ "kind": "police", "at": Vector3(u.car.x, u.car.y, u.car.h + 1.8), "it": u, "key": u })
+		for u: Classic.Unit in Game.classic.police: if u.car and not u.leaving and not u.car.wreck and near.call(u.car.x, u.car.y, reach()): out.append({ "kind": "police", "at": Vector3(u.car.x, u.car.y, u.car.h + 1.8), "it": u, "key": u })
 		for c: CarBody in Game.parked.near(o.x, o.y, 30.0):
 			if c.curb and not c.wreck and c != Game.player.car and c.type in ["car", "van"] and not Game.alarms.rings(c): out.append({ "kind": "alarm", "at": Vector3(c.x, c.y, c.h + 1.7), "it": c, "key": c })
 	return out
@@ -163,7 +164,7 @@ func words(q: Dictionary) -> String:
 	return ""
 func _pay(n: float) -> bool:
 	if _all(): return true
-	if cells >= n: cells -= n; return true
+	if cells >= n: cells -= n; Game.classic.skills.more("scan", Skills.CELL * n); return true
 	Bus.note.emit("The battery is empty. It charges by itself."); Game.sound.ui("click", -14.0)
 	return false
 ## The use key while the view is on. False: there is nothing to switch, the key means what it always means.
@@ -218,7 +219,7 @@ func _through(e: Cameras.Eye) -> void:
 	e.blind = Game.now + 45.0          # nobody else looks through it meanwhile
 	if _look == null: _look = Camera3D.new(); _look.fov = 72.0; _look.far = Game.main.camera.far; add_child(_look)
 	_look.position = World.to_godot(e.x, e.y, e.h + 3.6)
-	_look.current = true
+	_look.current = true; Game.main.peek.close()
 
 # ---------- the eraser ----------
 ## The map key while the view is on: the street one stands in is gone from the map of the police.
@@ -251,7 +252,7 @@ func unseen() -> bool:
 # ---------- frame ----------
 func update(dt: float) -> void:
 	var p := Game.player
-	cells = minf(CELLS, cells + dt / REFILL)
+	cells = minf(CELLS, cells + dt / REFILL * Game.classic.skills.edge("scan", "charge"))
 	if _sure >= 0.0 and Game.now - _sure > ASKS: _sure = -9.0; Game.story.hesitate()
 	if on and (Game.classic.frozen() or Game.below.on() or Game.indoors.on() or p.aloft or Cinema.on or Game.tumble.active or not has("view")): set_on(false)
 	amount = move_toward(amount, 1.0 if on or shown else 0.0, dt * 5.0)
@@ -313,5 +314,5 @@ func tags() -> Array[Dictionary]:
 		var mine: bool = target and target.kind == q.kind and typeof(target.key) == typeof(q.key) and target.key == q.key
 		if not mine and q.kind in ["alarm", "lamp"]: continue
 		out.append({ "pos": q.at, "lines": [key + ": " + tr(words(q))] if mine else [tr({ "signals": "Lights", "gate": "Barrier", "eye": "Camera", "radar": "Speed camera", "police": "Patrol", "box": "Control box" }.get(q.kind, ""))], "color": Game.hex(COLORS[q.kind]) })
-	for u in Game.story._foes: if u in Game.classic.others and u.officer and Vector2(u.officer.x - from().x, u.officer.y - from().y).length() < REACH: out.append({ "pos": Vector3(u.officer.x, u.officer.y, u.officer.h + 2.0 * Game.size), "lines": [tr("Armed")], "color": Color("ff5a4a") })
+	for u in Game.story._foes: if u in Game.classic.others and u.officer and Vector2(u.officer.x - from().x, u.officer.y - from().y).length() < reach(): out.append({ "pos": Vector3(u.officer.x, u.officer.y, u.officer.h + 2.0 * Game.size), "lines": [tr("Armed")], "color": Color("ff5a4a") })
 	return out

@@ -58,7 +58,8 @@ func _init(w: Wire) -> void:
 	wire.got.connect(_got); wire.parted.connect(_parted); wire.failed.connect(end)
 	wire.opened.connect(_opened); wire.entered.connect(_hail)
 func _hail() -> void: _tell(Packets.HELLO, { "protocol": Packets.PROTOCOL, "version": version() })
-static func version() -> String: return ProjectSettings.get_setting("application/config/version", "")
+## With the balance values: who tuned theirs plays another game.
+static func version() -> String: return "%s+%04x" % [str(ProjectSettings.get_setting("application/config/version", "")).left(11), Balance.stamp()]
 func _exit_tree() -> void: if not _done: _done = true; wire.leave()
 
 # ---------- opening, joining, leaving ----------

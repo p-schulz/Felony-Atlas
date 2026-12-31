@@ -6,8 +6,10 @@ extends Node3D
 
 const COUNT := 20
 const SKULLS := 5
-const TIME := 60.0
-const CASH := 100
+static var TIME: float = Balance.num("work/rampage/secs")
+static var CASH: int = Balance.whole("money/finds/package")
+static var FOUND: Dictionary = Balance.of("money/finds")
+static var RAMPAGE: Dictionary = Balance.of("work/rampage")
 const KINDS := [["smg", "gang", 12], ["rocket", "vehicle", 8], ["bat", "gang", 8], ["shotgun", "gang", 10], ["grenade", "vehicle", 6]]
 
 var packages: Array[Vector3] = []
@@ -93,10 +95,10 @@ func _take(i: int) -> void:
 	var n := got.size()
 	var cash := CASH
 	var text := tr("%d of %d") % [n, packages.size()]
-	if n == packages.size(): cash = 10000; text += " · " + tr("all of them. Get some sleep.")
+	if n == packages.size(): cash = FOUND.all; text += " · " + tr("all of them. Get some sleep.")
 	elif n % 5 == 0:
 		var arms: String = ["shotgun", "rifle", "rocket"][mini(2, n / 5 - 1)]
-		cash = 1000; Game.weapons.give(arms, 10); text += " · " + tr(Weapons.LIST[arms].name)
+		cash = FOUND.fifth; Game.weapons.give(arms, 10); text += " · " + tr(Weapons.LIST[arms].name)
 	Game.money += cash
 	Game.feats.note("package")
 	Bus.banner.emit(tr("Hidden package") + "  +" + Game.money_text(cash), text, "good")
@@ -107,11 +109,11 @@ func _take(i: int) -> void:
 func start(i: int) -> void:
 	var w := Game.weapons
 	var q: Array = KINDS[i % KINDS.size()]
-	run = { "i": i, "weapon": q[0], "what": q[1], "n": q[2], "count": 0, "t": TIME, "arms": w.ammo.duplicate(), "gun": w.current, "wrecks": Game.classic.stats.wrecks }
+	run = { "i": i, "weapon": q[0], "what": q[1], "n": q[2], "count": 0, "t": Game.secs(TIME), "most": Game.secs(TIME), "arms": w.ammo.duplicate(), "gun": w.current, "wrecks": Game.classic.stats.wrecks }
 	w.ammo[q[0]] = -1; w.current = q[0]
 	_gang.clear(); _next = 0.0
 	Game.jobs.state = "active"
-	Game.jobs.job = { "kind": "rampage", "title": "Rampage", "who": "tipster", "steps": [], "i": 0, "time": 0.0, "limit": TIME, "reward": 0 }
+	Game.jobs.job = { "kind": "rampage", "title": "Rampage", "who": "tipster", "steps": [], "i": 0, "time": 0.0, "limit": run.most, "reward": 0 }
 	Bus.banner.emit(tr("Rampage"), _task(), "")
 func _task() -> String: return (tr("%d gang members with the %s") if run.what == "gang" else tr("%d vehicles with the %s")) % [run.n, tr(Weapons.LIST[run.weapon].name)]
 func target() -> Dictionary:
@@ -122,7 +124,7 @@ func _rampage(dt: float) -> void:
 	var p := Game.player
 	if Game.jobs.job.get("kind", "") != "rampage": end(false); return
 	run.t -= dt
-	Game.jobs.job.time = TIME - run.t
+	Game.jobs.job.time = run.most - run.t
 	Game.weapons.ammo[run.weapon] = -1
 	if p.mode == PlayerBody.FOOT: Game.weapons.current = run.weapon
 	if run.what == "gang":
@@ -151,7 +153,7 @@ func end(ok: bool) -> void:
 	if Game.jobs.job.get("kind", "") == "rampage": Game.jobs._end()
 	Game.classic.heat = 0.0
 	if not ok: Bus.banner.emit(tr("Rampage over"), tr("Not enough. The skull stays where it is."), "bad"); return
-	var cash := 300 if won.has(i) else 1000
+	var cash: int = RAMPAGE.again if won.has(i) else RAMPAGE.first
 	won[i] = true
 	Game.money += cash
 	Game.feats.note("rampage")

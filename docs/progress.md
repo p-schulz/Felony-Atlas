@@ -1519,7 +1519,7 @@ and half of `small`). Chapters above that speak of parity describe how it was. W
 
 ## Dark deco for the interface
 
-- Theme Noir: frames with stepped corners and a second thin line (`Look.deco`, `Look.steps`), the front page on a stepped slab with a fan and rays (`Look.fan`, `Look.rays`), headlines in League Gothic. Drawn only for `id == "noir"`; the map sheet it comes from and the other themes are untouched.
+- Theme Noir had stepped corners, a fan and rays for a while. The user wanted its clean edges back: it has the shapes of the map sheet again, and only the headlines in League Gothic and the red stroke on a chosen row are its own. Districts and acts get a plain frame while it is worn. `Look.deco`, `Look.fan` and `Look.rays` remain for comic cards and wanted bills.
 - Ink runs off a new page of the menu in 0.26 s, to the left on the way back (`shaders/ink_wipe.gdshader`, `StartMenu._wipe`). Input does not wait for it. Off with "Comic effects" and with flashing lights off.
 - Districts are named on a slab with steps instead of loose letters, in every theme; acts get a larger one with rays when they do not begin on comic pages (`Comic.card`). Without comic effects the old letters stay.
 - Wanted: from three stars on, bills with the player's face are pasted to house walls 14 to 48 m ahead (`Posters`, one texture for all, 24 at most). They need a flat piece of wall away from shop doors, and come off after the chase where nobody looks. At four stars one is slapped onto the screen for 3.4 s. The face is that of the comic, not what a barber made of it.
@@ -1574,3 +1574,88 @@ Sofas, chairs and beds were made of boxes, like the shelves. Shelves still are. 
 - A house takes about 5 ms longer to build
 
 `godot --path . res://tests/pieces.tscn` shows the pieces side by side, `-- raw` the meshes by themselves.
+
+## When something hides the player
+
+- Options > Game > **When something hides you**. "It opens" (the default): houses, roofs, bridges, canopies and what hangs on them get a round window around the player, as tree crowns always had. "Camera moves": it rises until it sees over the roof, and comes closer when it looks over the shoulder. That is what the turning camera did before; the tilted one does it now too.
+- **Radius of the opening**: 50 to 250 %, for trees as well. At 100 % it is 3.4 to 9 m, wider the higher the camera is. That is the widest it gets: at the edge of a roof it is as small as the player and grows with the distance they would have to walk to be seen again (`Peek.depth`, eight directions).
+- Moving is no help below a roof or in the view from above. There the window opens in both cases. Indoors, in tunnels and in the underground everything is as it was.
+- `scripts/game/peek.gd` looks along the line from the player to the camera in the height grid. It opens once the player's middle is hidden, stays while a shoulder is, and for 0.45 s more, so that a row of houses does not flicker. The camera waits 0.7 s before it comes down again.
+- The window is `peek_away()` in `shaders/cut.gdshaderinc`: a cone from the camera to the player. What is behind them or lower than their chest stays, so of a wall a stump remains. Shadows stay too. The surfaces use their second shader, the one for tunnels, only while something is open.
+- Vehicles and people never open. Behind a bus one is hidden, for as long as the bus is there.
+- Pictures: `tests/shot.tscn -- map=musterstadt tilt hidden=wall:3 pitch=25 set=peek:shift` (or `hidden=roof`; the number picks the place). Test: `only=peek`.
+- Seen in still pictures. How it feels at speed, and what it costs on a phone, is not known.
+- `VERSION` is 1.7.0: merging releases Android, Linux and Windows. The C++ library is unchanged.
+
+## Difficulty and statistics
+
+- Options > Game > **Difficulty**: easy, normal, hard, or three sliders of one's own. Damage to you (10 to 200 %), police (30 to 200 %: what a crime adds to the stars, and how long they stay), time for jobs (50 to 300 %).
+- `Game.hard(what)` and `Game.secs(n)` are the only places that read them. In a shared session both give 1, so that everybody plays the same.
+- Time counts for jobs that start after the change: odd jobs, missions, shifts, rampages. Races have rivals instead.
+- Pause menu > **Statistics** for the world one is in: distances by means of transport, top speed, money in and out, the record that used to be at the end of Status, time wanted, longest chase, crimes by kind.
+- **The city map shows the crimes** where they happened: C, Y on a controller, or the button with three dots. The latest 1500.
+- `scripts/game/record.gd` counts, `Game.money` has a setter for it. A second crime of a kind within 25 m and 12 s is the same crime, otherwise a magazine would be thirty shootings. Saved with the world; worlds from before start at zero.
+- Pictures: `tests/shot.tscn -- map=musterstadt deeds plan` and `deeds menu=stats`. Test: `only=record`.
+
+## Colours for every eye, and a taxi by scanner
+
+- Options > Seeing and reading > **Colours you see**: no red, no green, no blue, with a strength. `shaders/eyes.gdshader` works out what such an eye loses (Machado et al. 2009) and moves it to channels it has. A last layer over picture, map and menus (`Settings._see()`); with "all" it does not exist and costs nothing.
+- It is one filter for everything, not a palette chosen by hand. Red against brown gets much easier, orange against brown a little harder. Nobody with such eyes has tried it yet.
+- **Call a taxi**: scanner > Contacts. The same goals as at a rank (marker, job, home, garage), ten dollars more, from anywhere on foot. Not with two stars, not indoors or below ground.
+
+## Skills and upgrades
+
+- **Skills**: driving, on foot, shooting, scanning, five levels each. One gets better by doing it; there is nothing to choose or buy. Scanner > Skills, the page that had been kept free.
+- `scripts/game/skills.gd`: `LIST` says what a level changes, `STEPS` how many points it takes (100, 300, 700, 1500, 3000), `edge(skill, what)` is asked where it matters: grip in corners and dents of one's own car, running, falls, breath, fists, spread and pause of guns, reach and charging of the scanner. At level 0 everything is 1, as it was.
+- Points: 30 m of driving, 8 m of running, 4 for a hit, 5 for a blow, 25 for a cell of the scanner. The last level of driving is 90 km away. Guessed, not played.
+- **Upgrades** at the garage for cars, vans, buses, lorries and motorcycles: engine (+13 % pull, +6 % top speed a stage), tyres (+9 % grip, the third set does not go flat on spike strips), armour (-18 % damage). Three stages, each twice the price of the one before, from 400, 600 and 800.
+- `scripts/game/tuning.gd` keeps them as metadata on the `CarBody`, so the C++ library did not change. They stay with the vehicle, in a garage space and in the saved world, and are gone when it is.
+- Pictures: `tests/shot.tscn -- map=musterstadt skilled app=skills`. Test: `only=skills`.
+
+## Parts for guns, people with a grudge, a round through the city
+
+- **Parts for guns**: gun shops sell them for whatever is in the hand. Silencer (pistol, submachine gun, rifle), large magazine (half as many rounds again in every box), sight (a quarter further, spread down to 60 %). They stay on that kind of gun and are saved. `Weapons.PARTS`, `fit`, `fits`; silencer and sight can be seen on the gun (`_dress`).
+- A silenced shot carries 11 m instead of 40, does not wake gangs and is a crime only if an officer sees it. Hitting somebody is still one: then it depends on who stood near, as ever.
+- **Rivals** (`scripts/game/rivals.gd`): five fixed people of the story file, one of each faction: Kite, Anvil, Apex, Lot, Moth. Once six people of a faction are down their one writes, and comes a few minutes later, on foot, with company, while nothing else is going on.
+- Their portraits: `node tools/make-comic.mjs faces/kite` and so on. They are on no comic page.
+- Hurt enough they run. Nobody stops them: they are back later with a bandage, more health, a better gun and one more helper. Caught: money, and they come once more. Caught twice: even, and the faction thinks better of the player. If the player goes down, they take a tenth of the money (500 at most) and keep it until caught.
+- Where things stand with them: scanner > Contacts > the person. The newspaper writes about it.
+- **City challenge** (`scripts/game/tour.gd`): scanner > Missions. Up to six stops, first the one nearest the middle, then always the one furthest from the others, in the order of the shortest way. Same city, same size of map: same round for everybody. Stuttgart by car, Karlsruhe by bicycle, Tübingen on foot; other cities get one of the three.
+- Gold, silver and bronze follow from the length of the way and a speed: guessed, nobody has driven it. Each medal pays once. Best times are kept outside the worlds (`user://tours.json`) and can be copied as a line of text. There is no online table.
+- Pictures: `tests/shot.tscn -- map=stuttgart app=missions to=tour`, `tests/people.tscn -- close=rivals`. Test: `only=rivals`.
+
+## Balance editor
+
+- `node tools/balance.mjs`: a page for every number that decides how the game plays, on this computer only. How to use it: [balance.md](balance.md), why it is like this: [balance-plan.md](balance-plan.md).
+- The numbers moved from 30 scripts to `godot/balance/*.json`. Compared before and after: none changed. `scripts/game/balance.gd` hands them out and, when run from the project, takes over changes once a second.
+- `scripts/game/measure.gd` writes down in developer mode what a sitting was like, for the editor to lay over its calculations.
+- What it showed at once: the bank pays more than twice as much a minute as anything else, taxis least. A last safe house is 13 minutes of work away. Nothing of that has been changed.
+- Tests: `only=balance,measure`.
+
+## Story editor
+
+- The same server, `/story`: missions, talks, cutscenes and German in one place. How to use it: [story-editor.md](story-editor.md).
+- New in the game for it: comic pages laid out by hand (`laid` in `comic.json`). None are in the story yet, all missions still use the automatic ones.
+- In a game run from the project, new texts are there within a second, and the editor can ask for a scene or a mission.
+- Tests: `only=pages,rehearsal,german`.
+
+## Underground entrances where they really are
+
+- Stairs and escalators of a station (`level=-1;0`) that nobody tagged as a tunnel used to lie flat on the pavement, with the way down beside them. They are gone. The way down is now at their place, in their direction, up to 9 m long and 3.4 m wide, several side by side as one hole. For all cities.
+- Without mapped stairs, or without room for them, the entrance looks for a free spot nearby, as before.
+- Passages below ground (`level=-1`) are no longer drawn on the street either.
+- Both Stuttgart maps are baked anew. Worlds made in the game before keep their old stairs.
+- A change in the C++ generator: new cities get it with new libraries. `core/src/gen/wells.cpp`. Test: `only=edges`.
+
+## Houses as the map describes them
+
+- Every building tag on the list in [building-tags.md](building-tags.md) is read: colours, materials, age, twelve more roof shapes, doors, styles, arcades, columns, listed houses, parts with courtyards. The page also says where it stops.
+- New geometry: arches on piers and colonnades with a ceiling and a wall behind them, passages with sides, columns, porticoes, front doors with steps and canopies, garage doors, cornices with dentils, pediments, pilasters.
+- New textures: timber framing, ashlar, boards, modern front, stucco, a rusticated ground floor, plain brick, glass and metal fronts; pantiles, slate, sheet metal and grass for roofs. The sheet of fine textures is full: 72 of 72 layers.
+- Colours are 28 fixed ones, the same list in `walls.cpp` and `materials.gd`. A colour is its own material, so it costs draw calls, not textures.
+- Arcades are floors of their own for the walk grid. Piers and columns are solid.
+- Musterstadt has a town hall with an arcade, a museum with a portico, and four new kinds of houses. Both Stuttgart maps and Musterstadt are baked anew. Stuttgart changes least: hardly anything is tagged there.
+- **The question to OpenStreetMap has changed:** a map server needs `server/queries/4.txt`.
+- Fixed on the way: the generator could crash in cities with entrances to an underground (Munich did). It kept pointers into a list that was still growing.
+- Worlds made before keep their look. A change in the C++ generator and in the reader of maps: needs new libraries.
+- Pictures: `tests/shot.tscn -- file=… cam=x,y,h,x,y,h`. Test: `only=houses`, a street with one house per tag (`tests/overpass-houses.json`).

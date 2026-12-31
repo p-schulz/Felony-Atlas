@@ -30,6 +30,12 @@ const whole = (half) => [...half, ...mirror(half)];
 
 /** Who they are. head: half width at the temples, at the jaw, of the chin; y of the chin. broad: half the shoulders. */
 export const PEOPLE = {
+  // Five who hold a grudge (scripts/game/rivals.gd): portraits only, they are on no comic page.
+  kite: { only: 1, skin: '#e6bd9f', hair: '#b8482a', cut: 'bangs', eyes: '#5a7d5c', head: [108, 90, 32, 502], broad: 266, soft: 1, top: 'jacket', cloth: '#7e2c2c', under: '#22252a', trim: '#e0c9a4', brow: 9, lips: '#a04a3c' },
+  anvil: { only: 1, skin: '#cf9a78', hair: '#8c8880', cut: 'rim', eyes: '#4f6f8c', head: [130, 140, 84, 532], broad: 460, top: 'open', cloth: '#35506e', under: '#8b8f94', age: 2, beard: 'moustache', brow: 14 },
+  apex: { only: 1, skin: '#c99a78', hair: '#e3d9b0', cut: 'swept', eyes: '#7a6a3a', head: [112, 106, 44, 526], broad: 380, top: 'jacket', cloth: '#1f7a4a', under: '#d8dad8', trim: '#d8dad8', brow: 9 },
+  lot: { only: 1, skin: '#dcb092', hair: '#3a2f28', cut: 'slick', eyes: '#7c848a', head: [110, 102, 42, 538], broad: 376, top: 'trench', cloth: '#b09a6a', under: '#efece2', tie: '#2c4a48', gaunt: 1, glasses: '#26282c', brow: 8 },
+  moth: { only: 1, skin: '#d9b8a4', hair: '#17151c', cut: 'bob', eyes: '#878c8e', head: [108, 86, 30, 508], broad: 268, soft: 1, top: 'hood', cloth: '#3a3350', brow: 6, lips: '#5c2f48' },
   self: { skin: '#d9a183', hair: '#33211a', cut: 'swept', eyes: '#4a3524', head: [116, 110, 50, 524], broad: 378, top: 'jacket', cloth: '#d9621c', under: '#23262d', trim: '#e9dcc0', brow: 10 },
   dispatch: { skin: '#dfb08e', hair: '#a9a59d', cut: 'bun', eyes: '#6d7378', head: [116, 102, 50, 506], broad: 288, soft: 1, top: 'knit', cloth: '#8c3f2d', age: 2, glasses: '#1b1c20', phones: '#2a2b30', brow: 6, lips: '#8e3a35' },
   garage: { skin: '#cf9270', hair: '#c9c5bb', cut: 'rim', eyes: '#4f6f8c', head: [126, 130, 74, 528], broad: 440, top: 'open', cloth: '#2f5891', under: '#d9d2c2', age: 2, cap: 'flat', capc: '#4a525c', beard: 'moustache', brow: 13, cigarette: 1 },

@@ -1,7 +1,7 @@
 class_name Handset
 extends Control
 ## The courier's scanner as a thing one takes out and reads: map, missions, messages, contacts, news, quick
-## settings, cheats, and a page kept free for skills. The game waits meanwhile. Mouse, fingers, keys and
+## settings, cheats, and the skills. The game waits meanwhile. Mouse, fingers, keys and
 ## controller. A page is a list of items (_build) that are laid out below each other or in columns (_lay).
 
 signal closed
@@ -10,11 +10,9 @@ signal go(what: String, at: Vector2)
 
 const APPS: Array[Array] = [["map", "CITY MAP"], ["missions", "MISSIONS"], ["messages", "MESSAGES"], ["contacts", "CONTACTS"], ["news", "NEWSPAPER"], ["survey", "SURVEY VIEW"], ["quick", "QUICK SETTINGS"], ["cheats", "CHEATS"], ["skills", "SKILLS"]]
 const MADE := "MercatorOS"            # what runs on it, by Datum. Gerardus Mercator was the first to call a book of maps an atlas, in 1595
-const TITLES := { "home": MADE, "missions": "MISSIONS", "brief": "BRIEFING", "messages": "MESSAGES", "thread": "MESSAGES", "contacts": "CONTACTS", "contact": "CONTACT", "quick": "QUICK SETTINGS", "cheats": "CHEATS", "skills": "SKILLS" }
+const TITLES := { "home": MADE, "tour": "CITY CHALLENGE", "missions": "MISSIONS", "brief": "BRIEFING", "messages": "MESSAGES", "thread": "MESSAGES", "contacts": "CONTACTS", "contact": "CONTACT", "quick": "QUICK SETTINGS", "cheats": "CHEATS", "skills": "SKILLS" }
 ## What the scanner learned to do (Scanner.FROM), in words.
 const ABLE := { "view": "Survey view", "signals": "Traffic lights", "eyes": "Cameras", "cars": "Parked cars", "gates": "Barriers", "lamps": "Street lamps", "eraser": "The eraser" }
-## Nothing behind these yet.
-const LATER: Array[Array] = [["DRIVING", "Grip, nerve, and what a gearbox forgives."], ["ON FOOT", "Breath, fists, and how high a wall is."], ["SCANNING", "More cells, more reach, fewer questions."], ["REPUTATION", "What people do because it is you who asks."]]
 const NAMELESS: Array[String] = ["fare", "phone", "self"]          # nobody one could call a contact
 
 var _low := false                  # held sideways
@@ -104,6 +102,7 @@ func _build() -> void:
 		"quick": _quick()
 		"cheats": _cheats()
 		"skills": _skills()
+		"tour": _tour()
 	_lay()
 	var l := _able()
 	if _sel not in l: _sel = l[0] if l else -1
@@ -133,7 +132,7 @@ func _brief_of(id: String) -> String:
 		"survey": return tr("%d cells") % Game.scanner.cells if Game.scanner.has("view") else tr("not yet")
 		"quick": return Daylight.clock_text(Game.world.hour) + ", " + tr(Weather.STATES[Game.world.weather.state].label)
 		"cheats": return tr("%d of %d") % [Game.feats.done.size(), Feats.LIST.size()]
-	return tr("Kept free")
+	return tr("Level %d of %d") % [Skills.LIST.keys().map(func(k: String) -> int: return Game.classic.skills.level(k)).reduce(func(a: int, b: int) -> int: return a + b), Skills.LIST.size() * Skills.STEPS.size()]
 func _daily() -> String: return Game.daily.text() + (" · %d/%d" % [Game.daily.n, Game.daily.goal()] if not Game.daily.done else " ✓")
 func _start(id: String) -> void:
 	match id:
@@ -162,6 +161,10 @@ func _missions() -> void:
 	_head(tr("NOW"))
 	if Game.jobs.state in ["active", "ringing"]: _now()
 	else: _text(tr("Nothing on. The phone booth rings when somebody needs you."))
+	if Game.tour.plan() and not Game.session:
+		var b := Tour.best()
+		_head(tr("CITY CHALLENGE"))
+		_row(Tour.title(), Game.tour.about(), _to.bind("tour"), { "right": Race.clock(float(b.t)) if b else "" })
 	var due: Array = Story.data.missions.filter(func(m: Dictionary) -> bool: return s._due(m) and not (Game.jobs.state == "active" and Game.jobs.job.get("mission") == m))
 	if due: _head(tr("CALLS WAITING"))
 	for m: Dictionary in due:
@@ -202,6 +205,22 @@ func _brief() -> void:
 			else: _text(tr("They would have to like you less: %+d.") % int(m.max[f]))
 		if lack.is_empty(): _button(tr("WAY TO THE PHONE BOOTH"), _booth, running)
 		if running: _text(tr("One thing at a time: finish the job first."))
+func _tour() -> void:
+	var g := Game.tour
+	if not g.plan(): _text(tr("This city has too little to show.")); return
+	var b := Tour.best()
+	_text(Tour.title(), Look.BONE, 18)
+	_text(g.about())
+	_text(tr("The same round for everybody who plays this city. The clock starts at the first stop. With a cheat on it does not count, and a taxi ends it."))
+	_head(tr("MEDALS"))
+	for i in Tour.MEDALS.size():
+		var got: bool = b and int(b.m) >= 0 and int(b.m) <= i
+		_items.append({ "k": "step", "t": "%s  ·  %s  ·  %s" % [tr(Tour.MEDALS[i]), Race.clock(g.time_for(i)), Game.money_text(Tour.PAYS[i])], "tick": got, "dim": not got })
+	if b: _text(tr("Best time %s") % Race.clock(float(b.t)), Look.GREEN, 16)
+	_head(tr("THE ROUND"))
+	for q in g._pts: _text(q.name)
+	_button(tr("START"), func() -> void: _put_away(); Game.tour.start(), Game.jobs.state == "active")
+	if b: _button(tr("COPY MY TIME"), func() -> void: DisplayServer.clipboard_set(Game.tour.boast()); _tell(tr("Copied. Now somebody has to be impressed.")))
 func _button(t: String, act: Callable, off := false) -> void: _items.append({ "k": "chip", "t": t, "on": false, "off": off, "act": act, "cols": 1, "wide": true })
 func _messages() -> void:
 	var b := Game.inbox
@@ -224,10 +243,12 @@ func met() -> Array[String]:
 	var l: Array[String] = ["dispatch"]
 	for w in Game.inbox.order: if w not in l: l.append(w)
 	for m: Dictionary in Story.data.missions: if Game.story.done.has(m.id) and m.giver not in l: l.append(m.giver)
+	for w: String in Rivals.LINES: if w not in l and Game.rivals.about(w): l.append(w)
 	# The voice on the line has a name later on.
 	if "mira" in l: l.erase("tipster")
 	return l.filter(func(w: String) -> bool: return w not in NAMELESS and _who(w).has("card"))
 func _contacts() -> void:
+	_row(tr("Call a taxi"), tr("Comes to you and drives anywhere at once: marker, job, home"), func() -> void: close(); Game.town.call_taxi(), { "who": "dispatch" })
 	for w in met(): _row(tr(_who(w).name), tr(_who(w).card), _to.bind("contact", w), { "who": w, "lines": 1 })
 	_head(tr("WHO LIKES YOU"))
 	for f: String in Game.story.rep: _bar(tr(Story.data.factions[f].name), Game.story.rep[f], Color(Story.data.factions[f].color).lightened(0.25))
@@ -236,6 +257,7 @@ func _contact() -> void:
 	_items.append({ "k": "card", "who": _arg, "t": tr(c.name), "sub": tr(c.card), "big": true })
 	var f: Variant = c.get("faction")
 	if f: _bar(tr(Story.data.factions[f].name), Game.story.rep[f], Color(Story.data.factions[f].color).lightened(0.25))
+	if Game.rivals.about(_arg): _text(Game.rivals.about(_arg), Look.AMBER, 15)
 	if Game.inbox.threads.has(_arg): _row(tr("MESSAGES"), "", _to.bind("thread", _arg), { "n": Game.inbox.threads[_arg].unread })
 	var l: Array = Game.story.available().filter(func(m: Dictionary) -> bool: return m.giver == _arg) if Game.classic.on else []
 	if l: _head(tr("CALLS WAITING"))
@@ -287,15 +309,16 @@ func _cheat(c: String) -> void:
 	else: _tell(Look.word(tr("NOT HERE")))
 	_build()
 func _skills() -> void:
-	_text(tr("This page is kept free. Until it does something, here is what the scanner has learned."), Look.BONE, 15)
-	_head(tr("SO FAR"))
+	_text(tr("You get better at what you do. Nothing to choose, nothing to pay."), Look.BONE, 15)
+	var k := Game.classic.skills
+	for id: String in Skills.LIST:
+		var n := k.level(id)
+		_items.append({ "k": "skill", "t": tr(Skills.LIST[id].name), "sub": tr(Skills.LIST[id].how) + "\n" + (k.gives(id) if n else tr("First level: %s") % k.gives(id)), "n": n, "part": k.part(id), "cols": 2 })
+	_head(tr("THE SCANNER"))
 	for a: String in ABLE:
 		var got: bool = Game.scanner.has(a)
 		_items.append({ "k": "step", "t": tr(ABLE[a]) + ("" if got else ": " + tr("not yet")), "tick": got, "dim": not got })
 	_text(tr("Missions done: %d  ·  Achievements: %d of %d") % [Game.story.count, Game.feats.done.size(), Feats.LIST.size()])
-	_head(tr("LATER"))
-	for q: Array in LATER: _items.append({ "k": "later", "t": tr(q[0]), "sub": tr(q[1]), "cols": 2 })
-	_text(tr("Nothing here costs or gives anything yet."))
 
 # ---------- layout ----------
 ## A large window has room for the first page as a whole, map included; each style in its own way.
@@ -414,8 +437,8 @@ func _height(q: Dictionary, w: float) -> float:
 			for word: String in str(q.t).split(" "): px = mini(px, floori((w - 10.0) / maxf(0.1, Look.wide(Look.head(), word, 1.0))))
 			q.p = _para(q.t, px, w - 8.0, Look.head(), 2); q.p.alignment = HORIZONTAL_ALIGNMENT_CENTER; return maxf(44.0, q.p.get_size().y + 14.0)
 		"bar": return Look.letters(14) * 1.5 + 12.0
-		"step", "later":
-			q.p = _para(q.t, Look.letters(18 if q.k == "later" else 15, q.k == "later"), w - (20.0 if q.k == "later" else 28.0), Look.head() if q.k == "later" else Look.text())
+		"step", "skill":
+			q.p = _para(q.t, Look.letters(18 if q.k == "skill" else 15, q.k == "skill"), w - (20.0 if q.k == "skill" else 28.0), Look.head() if q.k == "skill" else Look.text())
 			if q.k == "step": return q.p.get_size().y + 6.0
 			q.p2 = _para(q.sub, Look.letters(12), w - 20.0)
 			return q.p.get_size().y + q.p2.get_size().y + 34.0
@@ -766,11 +789,15 @@ func _draw_item(c: Control, q: Dictionary, r: Rect2, sel: bool) -> void:
 		"step":
 			_tick(c, r.position + Vector2(9, Look.letters(15) * 0.8), q.tick, Look.ASH if dim else Look.GREEN if q.tick else Look.AMBER)
 			q.p.draw(id, r.position + Vector2(26, 0), Look.ASH if dim else Look.DUST if q.tick else Look.BONE)
-		"later":
-			_slab(c, r, Color(Look.CARD, 0.6), 8, Color(Look.ASH, 0.6), 1)
-			q.p.draw(id, r.position + Vector2(10, 8), Look.DUST)
-			q.p2.draw(id, r.position + Vector2(10, 10.0 + q.p.get_size().y), Look.ASH)
-			for n in 5: c.draw_rect(Rect2(r.position.x + 10.0 + n * 16.0, r.end.y - 14.0, 12.0, 5.0), Color(Look.ASH, 0.7), false, 1.0)
+		"skill":
+			_slab(c, r, Look.CARD, 8, Look.EDGE, 1)
+			q.p.draw(id, r.position + Vector2(10, 8), Look.BONE)
+			q.p2.draw(id, r.position + Vector2(10, 10.0 + q.p.get_size().y), Look.DUST)
+			var w := (r.size.x - 20.0) / Skills.STEPS.size()
+			for n in Skills.STEPS.size():
+				var b := Rect2(r.position.x + 10.0 + n * w, r.end.y - 15.0, w - 4.0, 6.0)
+				c.draw_rect(b, Color(Look.ASH, 0.35))
+				if n <= q.n: c.draw_rect(Rect2(b.position, Vector2(b.size.x * (1.0 if n < q.n else float(q.part)), b.size.y)), Look.AMBER)
 		"say":
 			var w: float = minf(r.size.x * 0.84, q.p.get_size().x + 24.0)
 			var b := Rect2(r.end.x - w if q.mine else r.position.x, r.position.y, w, r.size.y)

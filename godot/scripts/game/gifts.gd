@@ -5,11 +5,11 @@ extends Node3D
 ## misses does. One clock for the round, every delivery adds to it, and the next round is longer.
 
 const KIND := "gifts"
-const FIRST := 6                   # deliveries in the first round
-const MOST := 12
+static var FIRST: int = Balance.whole("work/gifts/first")  # deliveries in the first round
+static var MOST: int = Balance.whole("work/gifts/most")
 const COLOR := { true: 0xff4a3a, false: 0x4ad06a }        # chimney, door
 const NEAR := { true: 6.0, false: 4.0 }                   # m, for what is thrown
-const PAY := { true: 70, false: 90 }
+static var RULES: Dictionary = Balance.of("work/gifts")
 const LINES: Array[String] = ["That is one. The list says there is more than one.", "They wanted a pony. It is socks. Move on.", "Good. Do not eat the biscuits, we have no time for biscuits.",
 	"That one was not even good this year. I do not make the list.", "Somebody saw you. They will grow out of it.", "The reindeer say you fly like a delivery van."]
 
@@ -45,7 +45,7 @@ func start() -> bool:
 	n = mini(MOST, FIRST + rounds * 2); i = 0; _t = 0.0; _sum = 0; _told = false
 	_stop()
 	if not _next(Vector2(p.x, p.y)): Bus.note.emit("Nothing to do right now."); return false
-	_limit = _time(Vector2(p.x, p.y)) + 40.0
+	_limit = _time(Vector2(p.x, p.y)) + RULES.start
 	on = true
 	Game.magic.kit()
 	Game.jobs.state = "active"
@@ -55,7 +55,7 @@ func start() -> bool:
 		{ "who": "elf", "text": "Presents go down the chimney, parcels to the door. Use the cannon or your hands. Aim well: what misses goes off." }], true)
 	else: Bus.say("elf", "Next sack. It is heavier. So is everybody after Christmas dinner.", true)
 	return true
-func _time(from: Vector2) -> float: return 24.0 + from.distance_to(Vector2(goal.x, goal.y)) / 9.0
+func _time(from: Vector2) -> float: return RULES.each + from.distance_to(Vector2(goal.x, goal.y)) / RULES.pace
 
 # ---------- where to ----------
 ## Chimneys and doors take turns, not strictly. False: there are no houses.
@@ -115,7 +115,7 @@ func takes(x: float, y: float, h: float) -> bool:
 	return false
 func _deliver() -> void:
 	var at := Vector2(goal.x, goal.y)
-	var pay: int = PAY[goal.roof] + rounds * 10
+	var pay: int = (RULES.chimney if goal.roof else RULES.door) + rounds * RULES.per_round
 	Game.money += pay; _sum += pay; i += 1
 	Magic.sparkle(goal.x, goal.y, goal.h + 0.6, 45)
 	Game.sound.play("sleigh_bells", goal.x, goal.y, goal.h + 1.0, -2.0)
@@ -135,7 +135,7 @@ func _round() -> void:
 	rounds += 1
 	var best: Dictionary = Game.duty.best
 	best[KIND] = maxi(best.get(KIND, 0), rounds)
-	var more := 250 + 100 * rounds + roundi(maxf(0.0, _limit - _t)) * 2
+	var more: int = RULES.sack + RULES.sack_more * rounds + roundi(maxf(0.0, _limit - _t)) * RULES.per_s
 	Game.money += more
 	on = false; goal = {}
 	Bus.banner.emit("+" + Game.money_text(_sum + more), tr("Sack empty") + " · " + tr("%d in a row") % rounds, "good")

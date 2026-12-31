@@ -4,13 +4,13 @@ extends Node3D
 ## scared, only broken. Speed cameras know the limit of their street and send bills. Whoever owes
 ## too much is wanted. A broken one is replaced after two days.
 
-const SEES := 20.0                 # m, of a surveillance camera
+static var SEES: float = Balance.num("police/cameras/sees")  # m, of a surveillance camera
 const MOST := 90
-const FLASH := 15.0                # m, of a speed camera
-const EASY := 6.0                  # km/h above the limit that nobody minds
-const DEBT := 1000                 # from here on the next flash is a matter for the police
-const REPAIR := 2                  # days
-const BILLS := [[10, 30], [20, 70], [30, 180], [40, 260], [60, 480], [9999, 800]]      # up to so many km/h too fast
+static var FLASH: float = Balance.num("police/cameras/flash")  # m, of a speed camera
+static var EASY: float = Balance.num("police/cameras/easy")  # km/h above the limit that nobody minds
+static var DEBT: int = Balance.whole("police/cameras/debt")  # from here on the next flash is a matter for the police
+static var REPAIR: int = Balance.whole("police/cameras/repair")  # days
+static var BILLS: Array = Balance.row("police/bills")  # up to so many km/h too fast
 
 class Eye:
 	var id := 0

@@ -3,9 +3,9 @@ extends RefCounted
 ## Up to two people who come along: they walk with the player, ride with them and shoot at whoever
 ## shoots. They want paying every morning.
 
-const MOST := 2
-const HIRE := 300
-const WAGE := 100
+static var MOST: int = Balance.whole("money/crew/most")
+static var HIRE: int = Balance.whole("money/crew/hire")
+static var WAGE: int = Balance.whole("money/crew/wage")
 const NAMES: Array[String] = ["Toni", "Kim", "Sascha", "Robin", "Luca", "Noa", "Mika", "Alex"]
 const COLOR := 0x8a5a2a
 
@@ -15,7 +15,7 @@ class Mate:
 	var aboard := false
 	var stay := false
 	var cool := 1.0
-	var hp := 6
+	var hp := Balance.whole("money/crew/hits")
 	var partner := false           # from the police: not on the payroll
 
 var list: Array[Mate] = []

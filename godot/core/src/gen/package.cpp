@@ -151,6 +151,8 @@ std::string features_json(const Gen &g) {
 	for (size_t i = 0; i < g.features.size(); i++) if (g.features[i].has_under) w.open('[').n(double(i)).n(g.features[i].under).close(']');
 	w.close(']').key("passage").open('[');
 	for (size_t i = 0; i < g.features.size(); i++) if (g.features[i].passage) w.n(double(i));
+	w.close(']').key("listed").open('[');
+	for (size_t i = 0; i < g.features.size(); i++) if (g.features[i].listed) w.n(double(i));
 	return w.close(']').close('}').s;
 }
 void seats(Writer &w, const std::vector<Seat> &s) { w.open('['); for (const Seat &q : s) w.open('{').kn("x", q.x).kn("y", q.y).kn("h", q.h).kn("yaw", q.yaw).kt("kind", q.kind).kb("sit", q.sit).close('}'); w.close(']'); }
@@ -205,6 +207,7 @@ std::string objects_json(const Gen &g, const std::vector<std::vector<float>> &po
 		for (const Objects::Lift &b : O.lifts) w.open('{').kt("kind", b.kind).kn("x", b.x).kn("y", b.y).kn("h", b.h).kn("top", b.top).kn("yaw", b.yaw).kn("roof", b.roof).kn("in", b.in).close('}');
 		w.close(']');
 	}
+	if (!O.doors.empty()) { std::vector<double> l; for (double v : O.doors) l.push_back(js_number(to_fixed(v, 3))); w.key("doors").nums(l); }
 	if (!O.gates.empty()) {
 		w.key("gates").open('[');
 		for (const Objects::Gate &b : O.gates) { w.open('{').kn("x", b.x).kn("y", b.y).kn("h", b.h).kn("yaw", b.yaw).kn("len", b.len).key("nodes").open('['); for (int n : b.nodes) w.n(double(n)); w.close(']').close('}'); }

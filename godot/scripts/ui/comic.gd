@@ -126,9 +126,10 @@ func _draw_card(u: float) -> void:
 	var half := Vector2((w / 2.0 + px * 0.55) * k, px * 0.60)
 	var mid := Vector2(size.x / 2.0, size.y * (0.36 if act else 0.22) + half.y)
 	_page.draw_set_transform(Vector2.ZERO)
-	if act: Look.rays(_page, mid + Vector2(0, half.y), maxf(half.x * 1.25, px * 2.2), -PI, 0.0, 15, Color(RED, 0.75 * k), half.y * 2.1)
+	if Look.id == "noir": Look.frame(_page.get_canvas_item(), Rect2(mid - half, half * 2.0), 0.96, Look.RUST, u)
+	elif act: Look.rays(_page, mid + Vector2(0, half.y), maxf(half.x * 1.25, px * 2.2), -PI, 0.0, 15, Color(RED, 0.75 * k), half.y * 2.1)
 	else: Look.fan(_page, mid - Vector2(0, half.y), px * 0.62 * k, -PI, 0.0, Color(PAPER, 0.8 * k), maxf(1.0, 1.2 * u))
-	Look.deco(_page.get_canvas_item(), Rect2(mid - half, half * 2.0), Color(INK, 0.96), PAPER, u)
+	if Look.id != "noir": Look.deco(_page.get_canvas_item(), Rect2(mid - half, half * 2.0), Color(INK, 0.96), PAPER, u)
 	if k < 1.0: return
 	_page.draw_string(f, Vector2(mid.x - w / 2.0, mid.y + px * 0.36), c.text, HORIZONTAL_ALIGNMENT_LEFT, -1, roundi(px), PAPER)
 	if c.small == "": return

@@ -167,4 +167,4 @@ func set_season(doy: int, winter := 0.0, festive := false, bare_most := 1.0) -> 
 	s.w = minf(maxf(s.w, winter), bare_most)
 	material.set_shader_parameter("season", s)
 ## Where the crowns open.
-func show_player(at: Vector3, on: bool) -> void: material.set_shader_parameter("you", Vector4(at.x, at.y, at.z, 3.4 if on else 0.0))
+func show_player(at: Vector3, on: bool) -> void: material.set_shader_parameter("you", Vector4(at.x, at.y, at.z, 3.4 * Peek.size() if on else 0.0))

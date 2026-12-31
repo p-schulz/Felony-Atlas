@@ -1,0 +1,24 @@
+{
+	"war": {
+		"away": 170.0,
+		"every": [420.0, 800.0]
+	},
+	"standing": {
+		"friend": 2,
+		"foe": -3
+	},
+	"rivals": {
+		"after": 6,
+		"enough": 2,
+		"away": 55.0,
+		"hits": 6,
+		"hits_more": 2,
+		"pays": 400,
+		"takes": 0.1,
+		"takes_most": 500,
+		"first": [200.0, 400.0],
+		"lost_you": [240.0, 420.0],
+		"again": [420.0, 700.0],
+		"beaten": [600.0, 900.0]
+	}
+}

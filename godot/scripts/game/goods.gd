@@ -3,13 +3,14 @@ extends RefCounted
 ## Buy where it is cheap, sell where it is not. Every trader has their own prices, new ones every
 ## day; one of them is always short of something. What is not carried by a vehicle fits in pockets.
 
-const LIST := {                    # usual price, how far prices go up and down
-	"pretzels": { "name": "Pretzels", "price": 8, "swing": 0.5 }, "smokes": { "name": "Cigarettes", "price": 40, "swing": 0.45 },
-	"phones": { "name": "Phones", "price": 160, "swing": 0.4 }, "watches": { "name": "Watches", "price": 420, "swing": 0.5 },
-	"gold": { "name": "Jewellery", "price": 320, "swing": 0.4, "loot": true } }            # not for sale, only wanted
-const HOLDS := { "": 8, "bicycle": 12, "scooter": 10, "motorcycle": 14, "car": 40, "van": 110, "truck": 180, "bus": 160, "trailer": 90, "caravan": 60 }
+const WORDS := {                    # usual price, how far prices go up and down
+	"pretzels": { "name": "Pretzels" }, "smokes": { "name": "Cigarettes" },
+	"phones": { "name": "Phones" }, "watches": { "name": "Watches" },
+	"gold": { "name": "Jewellery", "loot": true } }            # not for sale, only wanted
+static var LIST: Dictionary = Balance.of("money/goods", WORDS)
+static var HOLDS: Dictionary = Balance.of("money/holds")
 const HOT: Array[String] = ["phones", "watches", "gold"]
-const TRAP := 0.07                 # chance that a sale of the hot half is watched
+static var TRAP: float = Balance.num("money/trade/trap")  # chance that a sale of the hot half is watched
 var have := {}                     # good -> { n, paid }
 var made := 0
 
@@ -29,7 +30,7 @@ func count() -> int:
 func room() -> int:
 	var p := Game.player
 	var extra := 0
-	var most: int = HOLDS["van" if Game.feats.on("pockets") else ""]
+	var most: int = HOLDS["van" if Game.feats.on("pockets") else "pockets"]
 	for c: CarBody in Game.parked.near(p.x, p.y, 16.0): if c.used and not c.wreck: most = maxi(most, HOLDS.get(c.type, 8)); extra = maxi(extra, HOLDS[c.type] if Trailers.is_trailer(c.type) else 0)
 	# A warehouse of one's own nearby is the largest pocket of all.
 	for q in Game.places.list: if q.kind == "depot" and Game.trade.firms.has(q.id) and Vector2(q.x - p.x, q.y - p.y).length() < 400.0: most = maxi(most, HOLDS.truck); break

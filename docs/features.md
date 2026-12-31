@@ -42,6 +42,7 @@ Everything, sorted. The short version is in the [README](../README.md#the-short-
 - **Industry.** Chimneys that smoke, cooling towers, silos, tank farms, warehouses with lorries at the dock, ports with cranes and more containers than sense. All the places crime films end in.
 - **Tracks on the grass.** Pressed flat when it is dry, mud when it is wet or the wheels spin, and the mud comes along on
   to the road for a few metres. The tank does not leave a lawn behind.
+- **Houses that look like themselves.** If somebody mapped the colour, the timber framing, the copper roof or the front door, you get it. Arcades you can walk through, porticoes you can hide behind. If nobody mapped it, we guess.
 - **Lifts up the outside.** Tall buildings with a flat roof have a service lift: a mast, a cabin, a button. Building
   sites have a hoist. Good for snipers, helicopters and people who lost an argument with the police.
 - **Work platforms.** Two ropes, a deck, somebody with a sponge. Take it up yourself, or take the shift: windows
@@ -50,7 +51,7 @@ Everything, sorted. The short version is in the [README](../README.md#the-short-
 - **Level crossings.** With barriers. The train does not brake. This is not a bug, it's a train.
 - **Multi-storey car parks.** You can drive up. All the way. The way down is shorter if you're in a hurry.
 - **Café terraces.** Tables, chairs, parasols, guests. Everything is loose except the guests' opinion of you.
-- **Taxi ranks.** Get driven for once. Or take the taxi. They leave the keys in.
+- **Taxi ranks.** Get driven for once. Or call one with the scanner. Or take the taxi. They leave the keys in.
 - **Noise barriers.** Along motorways where people live. They keep the noise out and, up to a point, you.
 - **Allotments, campsites, open-air pools.** Sheds, beans, tents, caravans, a five metre board. German summer, minus the rain. Plus the rain.
 - **Airports.** Runways with lights, terminals, jet bridges, a radar that turns. Every flight is delayed. Permanently.
@@ -137,6 +138,7 @@ Everything, sorted. The short version is in the [README](../README.md#the-short-
 - **Businesses.** Buy a bar. It pays every night, until someone from another faction comes to redecorate.
 - **Offices and warehouses.** Also for sale. A warehouse holds as much as a lorry, and nobody asks what.
 - **Garages.** Repair, and paint in a colour the police haven't met yet.
+- **Upgrades.** Engine, tyres, armour, three stages each. They stay in the car. So does the money, once it burns.
 - **Gun shops, clothes, food, pharmacies.** At least one pharmacy is always open. As in real life, it's the other one.
 - **Safe houses with a wardrobe** and room for two cars. More than most flats in Stuttgart.
 
@@ -153,7 +155,10 @@ Everything, sorted. The short version is in the [README](../README.md#the-short-
 - **Things that hang on the net.** All lights green or all red, barriers up or down, a street without lamps, a car alarm to send the police the wrong way, a police car without an engine, a look through somebody else's camera. The battery has four charges and fills up by itself.
 - **MercatorOS.** What the scanner runs. Backspace, Select or the App button: map, missions and briefings, messages, contacts, the newspaper, cheats, and quick settings for the hour, the season and the weather. Rosa is in your contacts. She was there first.
 - **Six themes.** Street, Meridian, Sector, Telemetry, Map sheet, Noir. Menu, scanner, map and display change together. Asked on first start, changed in the options.
-- **A page for skills.** Empty, for now, and it says so.
+- **Parts for guns.** Silencer, large magazine, sight. A silencer is not silent, but nobody phones about a cough.
+- **People with a grudge.** Five of them, one per faction. They run, they come back with a bandage, and they keep what they took.
+- **City challenge.** One fixed round per city, the same for everybody. Stuttgart by car, Karlsruhe by bicycle, Tübingen on foot.
+- **Skills.** Driving, on foot, shooting, scanning. Five levels, by doing it. No tree, no points to spend, no respec.
 - **The eraser.** Delete the street you stand in. The police believe the map more than their eyes for 45 seconds. It asks whether you are sure.
 - **Missions without an arrow.** For a while there is no scanner either. Street signs still work.
 - **Standing.** Five factions remember what you did. It decides who still calls.
@@ -249,6 +254,7 @@ In testing, therefore hidden until developer mode is on. Through Steam, on Windo
 - **Ink look.** The whole city as a comic page: black, two tones and red, under a blood-red sky. In films, while you play too, only on what moves, or not at all. F6 opens the paint box: thresholds, half tones, five palettes, and the sky in amber if red is too honest. When the story goes on, the city turns to ink before your eyes and becomes the first panel of the page, still alive.
 - **Wanted posters.** Three stars and your face hangs on the walls ahead of you. The reward goes up with your ambitions.
 - **Explosions with an outline.** In the ink look, fire is bone, red and black. Physics has filed a complaint.
+- **X-ray, kind of.** Walk behind a house and it opens around you, like the trees do. Or the camera gets out of the way, if you prefer your buildings intact. The hole comes in your size.
 - **Ink outlines.** Every car, person and bin gets a black line. Pairs well with the comic words. There is a switch if you hate it.
 - **Facades with things on them.** Balconies, sills, shutters, awnings, air conditioners. Somebody left a chair out.
 - **Hydrants.** Drive over one and it does exactly what films promised. It also puts out your car, if you park well.
@@ -264,6 +270,9 @@ In testing, therefore hidden until developer mode is on. Through Steam, on Windo
 - **Change every key.** Keyboard, mouse, gamepad. The game will call the key by its new name and never mention the old one again.
 - **Graphics from toaster to space heater.** Four presets, resolution, draw distance, level of detail, frame limit, the usual suspects. Or let it benchmark your machine and pick for you. F3 shows whose fault the stutter is.
 - **Four questions before you start.** Language, brightness, text size, controls. Then it leaves you alone.
+- **As hard as you like.** Easy, normal, hard, or three sliders for damage, police and time. Nobody will know. It isn't written down anywhere, unlike the rest.
+- **Statistics.** Kilometres, money, minutes wanted, and a map with a dot for every crime. Print it out for your lawyer.
+- **Colours for every eye.** No red, no green, no blue: a filter moves what looks alike apart, on the map as well.
 - **Bigger text, bigger interface, no flashing lights, no shaking.** For eyes with opinions.
 - **17 cities in the box.** Amsterdam to Zurich. Built in seconds, no internet needed.
 - **English and German.** Es gibt keine Ausrede.

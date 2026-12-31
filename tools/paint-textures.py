@@ -95,10 +95,34 @@ RECIPES = {
     "facade_commercial": (FACADE, ["office_glass", "office_stone", "office_metal", "office_glass"] + ["ground_shop_b", "ground_shop_a", "ground_shop_b"], None, 0.05, 0.08, 3),
     "facade_industrial": (FACADE, ["shed_sheet", "shed_panel", "shed_sheet", "shed_panel"] + ["shed_panel"] * 3, None, 0.05, 0.15, 2),
 }
+# What the map asks for by name (core/src/gen/walls.cpp). Of these and of some above there are versions in every colour of PALETTE.
+OLD = ["ground_stone", "ground_shop_a", "ground_shop_b"]
+RECIPES |= {
+    "facade_masonry": (FACADE, ["brick_red", "brick_yellow"] * 2 + HOUSE, None, 0.05, 0.12, 0),
+    "facade_timber": (FACADE, ["timber"] * 4 + HOUSE, None, 0.05, 0.12, 0),
+    "facade_stone": (FACADE, ["ashlar"] * 4 + OLD, None, 0.05, 0.12, 0),
+    "facade_wood": (FACADE, ["boards"] * 4 + ["boards"] + HOUSE[1:], None, 0.05, 0.12, 1),
+    "facade_modern": (FACADE, ["modern"] * 4 + ["modern"] + HOUSE[1:], None, 0.05, 0.08, 0),
+    "facade_stucco": (FACADE, ["stucco"] * 4 + OLD, None, 0.05, 0.12, 1),
+    "facade_glass": (FACADE, ["office_glass"] * 4 + ["ground_shop_b", "ground_shop_a", "ground_shop_b"], None, 0.05, 0.08, 3),
+    "facade_metal": (FACADE, ["office_metal"] * 4 + ["ground_shop_b", "ground_shop_a", "ground_shop_b"], None, 0.05, 0.08, 3),
+    "roof_pan": (TILES, ["tiles_red"] * 8, None, 0.04, 0.25),
+    "roof_slate": (TILES, ["tiles_slate"] * 8, None, 0.03, 0.2),
+    "roof_metal": (TILES, ["tiles_seam"] * 8, None, 0.03, 0.2),
+    "roof_grass": (ROOF, ["roof_green"] * 8, None, 0.03, 0.3),
+}
 for _k, _c in {"red": "#8c3a2c", "blue": "#33587f", "green": "#386a50", "orange": "#b26a34", "grey": "#74797c"}.items():
     RECIPES["container_" + _k] = (PLAIN, ["ribs"], _c, 0.05, 0.15)
 RECIPES["canopy"] = (PLAIN, ["ribs"], "#a0a7a8", 0.05, 0.15)
 TILE = {"road_unpaved": 3, "pitch": 9, "farmland": 6, "water": 9, "sea": 20, "container": 2.5, "canopy": 4}   # m per tile, else as painted
+
+
+def tone(im):
+    """How light the wall between the windows is: height 0.47 to 0.74, see surface.gdshaderinc."""
+    a = np.asarray(im, np.float32) / 255
+    c = np.where(a[..., :3] <= 0.04045, a[..., :3] / 12.92, ((a[..., :3] + 0.055) / 1.055) ** 2.4) @ np.array([0.3, 0.6, 0.1])
+    on = (a[..., 3] > 0.47) & (a[..., 3] < 0.74)
+    return round(float(c[on].mean()) if on.mean() > 0.03 else 0.3, 4)
 
 
 def linear(h):
@@ -173,6 +197,8 @@ def main():
         tile = 3 if kind == FACADE else next((v for k, v in TILE.items() if key.startswith(k)), used[0][3])
         table[key] = {"kind": kind, "sheet": used[0][0], "layers": [u[1] for u in used], "tile": tile, "relief": relief, "macro": macro, "wall": wall[0] if wall else 0,
                       "color": [round(a / b, 4) for a, b in zip(linear(colour), mean)] if colour else [1, 1, 1]}
+        if kind == FACADE: table[key]["tones"] = [tone(sheets["fine"][u[1]]) for u in used]
+        elif key.startswith("roof_"): table[key]["mean"] = [round(m, 4) for m in mean]
     (OUT / "surfaces.json").write_text(json.dumps({"first_prop": first_prop, "prop_kind": PROP, "tags": tags, "materials": table}).replace('}, "', '},\n"') + "\n")
 
 

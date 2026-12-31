@@ -216,7 +216,7 @@ func _build() -> void:
 		"main":
 			if Game.running:
 				var kept: bool = not Game.save.head.is_empty()
-				r = [_item("RESUME", _resume, "" if kept else "THIS CITY IS NOT KEPT"), _item("STATUS", _go.bind("status"), "MONEY, CALLS, WHO LIKES YOU"), _achievements(), _item("OPTIONS", _go.bind("options")), _item("CONTROLS", _go.bind("keys"))]
+				r = [_item("RESUME", _resume, "" if kept else "THIS CITY IS NOT KEPT"), _item("STATUS", _go.bind("status"), "MONEY, CALLS, WHO LIKES YOU"), _item("STATISTICS", _go.bind("stats"), "DISTANCES, MONEY AND CRIMES IN THIS WORLD"), _achievements(), _item("OPTIONS", _go.bind("options")), _item("CONTROLS", _go.bind("keys"))]
 				r.insert(1, _item("PHOTO AND REPLAY", func() -> void: photo.emit(), "THE LAST 12 SECONDS, FROM ANY SIDE"))
 				if Game.news.paper: r.insert(1, _item("NEWSPAPER", func() -> void: read.emit(), "WHAT YOU DID, ACCORDING TO OTHERS"))
 				r.insert(-2, _feasts())
@@ -285,8 +285,21 @@ func _build() -> void:
 				_item("CONTROLS", _go.bind("keys"), "WHICH KEY OR BUTTON DOES WHAT"), _item("SEEING AND READING", _go.bind("ease"), "SIZE OF TEXT, FLASHING LIGHTS, SHAKING")]
 			if Game.running and Game.mode != "free": r.append(_item("FORGET MISSIONS", _ask.bind("START THE STORY OVER?", func() -> void: Game.story.forget(); _go_back(); _say("THE STORY BEGINS ANEW", GOLD)), "THE STORY STARTS FROM THE FIRST CALL"))
 			r.append(_return())
+		"stats": r = _stat_rows()
+		"hard":
+			var now := HARD.keys().filter(func(id: String) -> bool: return HARD[id].values() == [Settings.get_value("hard_damage"), Settings.get_value("hard_police"), Settings.get_value("hard_time")])
+			var ids: Array = HARD.keys()
+			var step := func(by: int) -> void:
+				var l: Array = HARD[ids[posmod(ids.find(now[0]) + by, ids.size()) if now else 1]].values()
+				Settings.put("hard_damage", l[0]); Settings.put("hard_police", l[1]); Settings.put("hard_time", l[2])
+			r = [_own("HOW HARD", now[0] if now else "YOUR OWN", "SETS THE THREE BELOW", step),
+				_slide("DAMAGE TO YOU", "hard_damage", "FISTS, BULLETS, FALLS, EXPLOSIONS"),
+				_slide("POLICE", "hard_police", "HOW FAST THE STARS COME, AND HOW SLOWLY THEY GO"),
+				_slide("TIME FOR JOBS", "hard_time", "MORE IS EASIER. FOR JOBS THAT START FROM NOW ON"), _return()]
+			if Game.session: for q in r: if q.k == "value": q.off = true; q.tip = "IN COMPANY EVERYBODY PLAYS THE SAME"
 		"game":
 			r = [_choice("LANGUAGE", "language", [["auto", "AUTOMATIC"], ["en", "ENGLISH"], ["de", "DEUTSCH"]], "AUTOMATIC: AS THE SYSTEM"),
+				_item("DIFFICULTY", _go.bind("hard"), "DAMAGE, POLICE, TIME"),
 				_switch("CLASSIC MODE", "classic", "STORY, POLICE, WEAPONS AND A TANK"),
 				_choice("TIME OF DAY", "time", [["dawn", "DAWN"], ["day", "DAY"], ["dusk", "DUSK"], ["night", "NIGHT"]]),
 				_choice("LENGTH OF A DAY", "day_minutes", [[6, "6 MIN"], [12, "12 MIN"], [24, "24 MIN"], [48, "48 MIN"], [120, "2 H"], [240, "4 H"], [480, "8 H"], [1440, "24 H"], [0, "STOPPED"]], _pace()),
@@ -295,6 +308,8 @@ func _build() -> void:
 				_choice("TRAFFIC", "traffic_radius", [[150, "150 M"], [250, "250 M"], [400, "400 M"], [600, "600 M"], [0, "ALL"]], "HOW FAR AROUND YOU THE CITY LIVES"),
 				_choice("CAMERA", "camera", [["above", "FROM ABOVE"], ["tilt", "TILTED"], ["follow", "TURNING"]], "TURNING: TILTED, WITH YOUR VIEW AHEAD ALWAYS UP"),
 				_slide("CAMERA ANGLE", "pitch", "OF THE TILTED CAMERA. LOWER: MORE HORIZON"),
+				_choice("WHEN SOMETHING HIDES YOU", "peek", [["open", "IT OPENS"], ["shift", "CAMERA MOVES"]], "IT OPENS: A ROUND WINDOW, AS IN TREES. BELOW A ROOF AND FROM ABOVE ALWAYS"),
+				_slide("RADIUS OF THE OPENING", "peek_size", "IN HOUSES AND IN TREES"),
 				_item("COMPARE IN PICTURES", func() -> void: _find_device(); _go("cams"), "CAMERAS AND CONTROLS"),
 				_choice("CARS AND PEOPLE", "size", [[100, "100 %"], [90, "90 %"], [80, "80 %"], [70, "70 %"], [60, "60 %"], [50, "50 %"]], "SMALLER: WIDER ROADS, MORE ROOM TO DRIVE"),
 				_switch("FUEL", "fuel", tr("VEHICLES RUN DRY. FILLING STATIONS EARN SOMETHING") + (tr(". FROM THE NEXT START") if Game.running else "")),
@@ -306,7 +321,7 @@ func _build() -> void:
 				_switch("ROOMS BEHIND DOORS", "interiors", "SHOPS, OFFICES, WAREHOUSES. OFF: EVERYTHING IS SETTLED AT THE DOOR"),
 				_choice("SHOP NAMES", "names", [["invented", "INVENTED"], ["real", "AS ON THE MAP"]], tr("OF SHOPS, BANKS AND OTHER FIRMS. STREETS AND SIGHTS ARE ALWAYS REAL") + (tr(". FROM THE NEXT START") if Game.running else "")),
 				_return()]
-			if not Settings.touch: r.insert(8, _choice("CONTROLS", "controls", [["standard", "MOUSE"], ["turn", "TURN"]], "MOUSE: FACE THE CROSSHAIR. TURN: A AND D TURN, W AND S WALK"))
+			if not Settings.touch: r.insert(9, _choice("CONTROLS", "controls", [["standard", "MOUSE"], ["turn", "TURN"]], "MOUSE: FACE THE CROSSHAIR. TURN: A AND D TURN, W AND S WALK"))
 			if not Game.running: for q in r: if q.label in ["CLASSIC MODE", "TIME OF DAY", "WEATHER"]: q.tip = "FOR NEW WORLDS. SAVED ONES KEEP THEIR OWN"
 			if Settings.get_value("real_time"): for q in r: if q.label in ["TIME OF DAY", "LENGTH OF A DAY"]: q.off = true; q.tip = "REAL TIME IS ON"
 		"graphics": r = _graphics_rows()
@@ -330,6 +345,8 @@ func _build() -> void:
 			var share := func(l: Array) -> Array: return l.map(func(v: Variant) -> Array: return [v, "%d %%" % (roundi(v * 100.0) if v is float else v)])
 			r = [_choice("SIZE OF TEXT", "text_size", share.call(Settings.CHOICES.text_size), "WHAT PEOPLE SAY, MESSAGES, ORDERS"),
 				_choice("SIZE OF THE INTERFACE", "ui_scale", share.call(Settings.CHOICES.ui_scale), "MAP, WEAPONS, MONEY AND ALL THE REST IN THE GAME"),
+				_choice("COLOURS YOU SEE", "eyes", [["all", "ALL"], ["protan", "NO RED"], ["deutan", "NO GREEN"], ["tritan", "NO BLUE"]], "MOVES COLOURS THAT LOOK ALIKE APART: PICTURE, MAP AND MENUS"),
+				_slide("STRENGTH", "eyes_much", "OF THE COLOURS MOVED APART"),
 				_switch("FLASHING LIGHTS", "flashes", "OFF: SIRENS SHINE STEADILY, NO MUZZLE FLASH, NOTHING FLICKERS"),
 				_switch("WEIGHT OF BLOWS", "impact", "A SHORT HALT WHEN SOMETHING HITS, SLOW MOTION FOR THE LAST ONE, NO COLOUR AT LOW HEALTH"),
 				_switch("RUMBLE", "rumble", "CONTROLLERS AND PHONES"),
@@ -774,8 +791,25 @@ func _status_rows() -> Array[Dictionary]:
 	else: for m in s.available(): r.append(_fact("CALL WAITING", m.title, GOLD))
 	r.append(_head("WHO LIKES YOU"))
 	for f: String in s.rep: r.append({ "k": "bar", "label": Story.data.factions[f].name, "value": s.rep[f], "color": Color(Story.data.factions[f].color).lightened(0.25) })
+	return r
+static var HARD: Dictionary = Balance.of("difficulty/presets")
+static func _far(m: float) -> String: return ("%d m" % m if m < 1000.0 else "%.1f km" % (m / 1000.0)).replace(".", "," if Lang.german() else ".")
+static func _long(s: float) -> String: return "%d:%02d:%02d" % [int(s) / 3600, int(s) / 60 % 60, int(s) % 60] if s >= 3600.0 else "%d:%02d" % [int(s) / 60, int(s) % 60]
+func _stat_rows() -> Array[Dictionary]:
+	var k := Game.classic
+	var o: Dictionary = k.record.of
+	var r: Array[Dictionary] = [_head("DISTANCES")]
+	for q: Array in [["ON FOOT", "foot"], ["IN CARS", "car"], ["ON TWO WHEELS", "bike"], ["ON RAILS", "rail"], ["ON THE WATER", "boat"], ["IN THE AIR", "air"]]: if o[q[1]] >= 1.0 or q[1] in ["foot", "car"]: r.append(_fact(q[0], _far(o[q[1]])))
+	r.append(_fact("TOP SPEED", "%d km/h" % roundi(o.fastest)))
+	r.append(_head("MONEY"))
+	r.append(_fact("EARNED", Game.money_text(o.earned), Look.GREEN)); r.append(_fact("SPENT", Game.money_text(o.spent)))
+	if not k.on: return r
 	r.append(_head("RECORD"))
 	for q: Array in [["SHOTS", "shots"], ["KNOCKED DOWN", "knockdowns"], ["WRECKS", "wrecks"], ["ARRESTED", "arrests"], ["HOSPITAL", "knockouts"]]: r.append(_fact(q[0], str(k.stats[q[1]])))
+	r.append(_head("POLICE"))
+	r.append(_fact("TIME WANTED", _long(o.wanted))); r.append(_fact("LONGEST CHASE", _long(o.chase))); r.append(_fact("MOST STARS", "%d / 5" % o.stars))
+	r.append(_head("CRIMES")); r.append(_fact(tr("ON THE CITY MAP: BUTTON WITH THREE DOTS") if Game.touch else tr("ON THE CITY MAP: %s") % (Signs.plate(JOY_BUTTON_Y) if Game.pad_active else "C") , str(k.record.crimes()), GOLD))
+	for id: String in Record.NAMES: if o.crimes.has(id): r.append(_fact(tr(Record.NAMES[id]).to_upper(), str(o.crimes[id])))
 	return r
 static func _km(half: float) -> String: return "%.1f X %.1f KM" % [half / 500.0, half / 500.0] if half >= 500.0 else "%d X %d M" % [2 * half, 2 * half]
 func _chosen() -> String: return _era_map if _era else Settings.get_value("map")
@@ -786,11 +820,11 @@ func _map() -> Dictionary:
 	for m in _maps: if m.id == _chosen(): return m
 	return _maps[0] if _maps else {}
 ## Pages to read: up and down scroll.
-func _reading() -> bool: return _page in ["status", "credits"] or _page == "keys" and _device == "TOUCH"
+func _reading() -> bool: return _page in ["status", "stats", "credits"] or _page == "keys" and _device == "TOUCH"
 func _title() -> String:
 	var of: Array = ["themes", "cams"] if _device == "TOUCH" else ["themes", "cams", "ctl"]
 	var no := "  %d/%d" % [of.find(_page) + 2, of.size() + 1] if _asking and _page in of else ""
-	return tr({ "cams": "CAMERA", "themes": "THEME", "ctl": "CONTROLS", "worlds": "WORLDS", "films": "TRAILER", "world": "WORLD", "modes": "NEW GAME", "create": "NEW WORLD", "city": "SELECT CITY", "new": "NEW CITY", "options": "OPTIONS", "game": "GAME", "feasts": "FESTIVALS", "party": "MULTIPLAYER", "mate": "PLAYER", "works": "JOBS TOGETHER", "graphics": "GRAPHICS", "dev": "TOOLS", "inks": "COMIC PICTURE", "tusche": "INK LOOK", "bench": "RESULT", "sandbox": "TEST SITE", "sound": "SOUND", "first": "BEFORE YOU START", "ease": "SEEING AND READING", "look": "LOOK", "status": "STATUS", "feats": "ACHIEVEMENTS", "cheats": "CHEATS", "keys": "CONTROLS", "credits": "CREDITS", "crash": "REPORT", "ask": "SURE?", "load": "PLEASE WAIT", "missions": "MISSIONS", "mission": "MISSION", "step": "STEP" }.get(_page, "")) + no
+	return tr({ "cams": "CAMERA", "themes": "THEME", "ctl": "CONTROLS", "worlds": "WORLDS", "films": "TRAILER", "world": "WORLD", "modes": "NEW GAME", "create": "NEW WORLD", "city": "SELECT CITY", "new": "NEW CITY", "options": "OPTIONS", "game": "GAME", "feasts": "FESTIVALS", "party": "MULTIPLAYER", "mate": "PLAYER", "works": "JOBS TOGETHER", "graphics": "GRAPHICS", "dev": "TOOLS", "inks": "COMIC PICTURE", "tusche": "INK LOOK", "bench": "RESULT", "sandbox": "TEST SITE", "sound": "SOUND", "first": "BEFORE YOU START", "ease": "SEEING AND READING", "look": "LOOK", "status": "STATUS", "stats": "STATISTICS", "hard": "DIFFICULTY", "feats": "ACHIEVEMENTS", "cheats": "CHEATS", "keys": "CONTROLS", "credits": "CREDITS", "crash": "REPORT", "ask": "SURE?", "load": "PLEASE WAIT", "missions": "MISSIONS", "mission": "MISSION", "step": "STEP" }.get(_page, "")) + no
 
 # ---------- moving around ----------
 signal leave
@@ -1412,22 +1446,6 @@ func _draw_front_new() -> void:
 			var words := _wrap(tr(TIPS[int(_t / 12.0) % TIPS.size()]), (half - 14.0) / 0.85)
 			for i in mini(4, words.size()): _tx(Vector2(pic.position.x + half + 13.0, pic.end.y + 22.0 + i * 10.0), words[i], Look.MONEY, 0.85)
 			if mine: _tx(Vector2(pic.end.x - 7, _h - 21.0), mine, DIM, 0.58, 1.0)
-		"sheet" when Look.id == "noir":
-			# The city behind a curtain of rays; the names of the rooms on a slab with steps, like the board in a lobby.
-			var far := Vector2(_w, _h).length()
-			if up: _box(0, 0, _w + 1, _h + 1, Look.SOOT)
-			else:
-				_box(0, 0, left.end.x - 14.0, _h + 1, Look.SOOT)
-				_sheet.draw_colored_polygon(PackedVector2Array([Vector2(left.end.x - 15.0, 0), Vector2(left.end.x + 26.0, 0), Vector2(left.end.x + 26.0, _h * 0.16), Vector2(left.end.x + 13.0, _h * 0.16), Vector2(left.end.x + 13.0, _h * 0.34), Vector2(left.end.x, _h * 0.34), Vector2(left.end.x, _h + 1), Vector2(left.end.x - 15.0, _h + 1)]), Look.SOOT)
-			var foot := Vector2(_view.get_center().x, _h * 1.02)
-			Look.rays(_sheet, foot, far, -PI, 0.0, 13, Color(FIRE, 0.10), 30.0)
-			if not up:
-				for q: Array in [[0.0, 1.2, FIRE], [3.0, 0.4, INK]]:
-					var x: float = left.end.x + q[0]
-					_sheet.draw_polyline(PackedVector2Array([Vector2(x + 26.0, -2), Vector2(x + 26.0, _h * 0.16 + q[0]), Vector2(x + 13.0, _h * 0.16 + q[0]), Vector2(x + 13.0, _h * 0.34 + q[0]), Vector2(x, _h * 0.34 + q[0]), Vector2(x, _h + 2)]), q[2], q[1])
-				Look.fan(_sheet, Vector2(_w + 1.0, -1.0), 66.0, PI / 2.0, PI, Color(INK, 0.55), 0.7)
-				title_block(Rect2(_w - 14 - 132, _h - 14 - 66, 132, 66), "MAIN MENU" if not Game.running else "PAUSED", city, tr("DAY %s") % facts[1][1] if facts else "")
-				if mine: _tx(Vector2(_w - 72.0, 4.0), mine, DIM, 0.62, 1.0)
 		"sheet":
 			for r: Rect2 in [Rect2(0, 0, left.end.x, _h + 1), Rect2(0, 0, _w + 1, 8), Rect2(0, _h - 8, _w + 1, 9), Rect2(_w - 8, 0, 9, _h + 1)]: _sheet.draw_rect(r, Look.CARD)
 			_box(left.position.x, 8, left.size.x, _h - 16, Look.SOOT)
@@ -1437,8 +1455,7 @@ func _draw_front_new() -> void:
 			if mine: _box(left.end.x + 0.5, _h - 20, _len(mine) * 0.7 + 10.0, 12, Look.SOOT); _tx(Vector2(left.end.x + 5.0, _h - 18.5), mine, DIM, 0.7)
 ## What stands in the corner of every map worth its paper.
 func title_block(r: Rect2, sheet: String, city: String, day: String) -> void:
-	if Look.id == "noir": _frame(r.grow(5.0), 1.0)
-	else: _sheet.draw_rect(r, Look.SOOT); _sheet.draw_rect(r, INK, false, 0.5)
+	_sheet.draw_rect(r, Look.SOOT); _sheet.draw_rect(r, INK, false, 0.5)
 	var cells: Array[Array] = [["SHEET", sheet], ["SCALE", "1 : 5 000"], ["CITY", city], ["DATE", day if day else "-"], ["SURVEYED BY", "M. Falk"], ["APPROVED", "NO"]]
 	var c := Vector2(r.size.x / 2.0, r.size.y / 3.0)
 	for i in 6:
@@ -1515,11 +1532,6 @@ func _draw_panel() -> void:
 	if Look.kind != "meridian" or not _back.visible: _panel(Rect2(_view.position.x - 11, top, _view.size.x + 22, _view.end.y + 6.0 - top))
 	_tx(Vector2(_view.position.x + 4, top + 9), _title(), INK if Look.kind != "telemetry" and Look.kind != "sector" else GOLD, 2.5, 0.0, Look.head())
 	_box(_view.position.x + 4, _view.position.y - 3.0, _view.size.x - 8, 0.6, Color(FIRE, 0.8) if Look.kind != "sheet" else INK)
-	if Look.id == "noir":
-		# A half sun on the line, where the title leaves room for it.
-		var sun := maxf(_view.get_center().x, _view.position.x + 40.0 + _title_len(_title(), 2.5))
-		if sun < _view.end.x - 90.0: Look.rays(_sheet, Vector2(sun, top + 27.0), 24.0, -PI, 0.0, 9, Color(FIRE, 0.5), 7.0)
-		_box(_view.position.x + 4, _view.position.y - 1.4, _view.size.x - 8, 0.35, Color(FIRE, 0.9))
 	if _page != "first": _tx(Vector2(_view.end.x - 4, top + 11), tr("BACK"), GOLD if fmod(_t, 1.6) < 1.2 else DIM, 1.0, 1.0)
 func _draw_row(q: Dictionary, y: float, on: bool) -> void:
 	var a := _view.position.x

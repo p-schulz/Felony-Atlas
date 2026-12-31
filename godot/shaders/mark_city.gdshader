@@ -13,4 +13,4 @@ void vertex() {
 	VERTEX = (VIEW_MATRIX * vec4(v_at, 1.0)).xyz * 0.9992;      // a hair nearer than itself
 	if (g < 0 || (which >> g & 1) == 0 || int(CUSTOM0.b * 255.0 + 0.5) >= 64 || lx_semantic > 0.5) VERTEX = vec3(0.0);
 }
-void fragment() { if (cut_away(v_at, FRAGCOORD.xy, 4.6)) discard; ALBEDO = vec3(0.0); ALPHA = 0.0; }
+void fragment() { if (cut_away(v_at, FRAGCOORD.xy, 4.6) || peek_away(v_at, FRAGCOORD.xy, 0.1)) discard; ALBEDO = vec3(0.0); ALPHA = 0.0; }

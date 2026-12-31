@@ -16,12 +16,16 @@ struct Front {                             // a rectangular piece of wall, x and
 	int many_u, many_v;                    // whole bays and storeys, 0: does not matter
 	int8_t layer[7];                       // pictures: four for the storeys, three for the ground floor (Pic)
 	uint8_t wall, hash, home;              // kind of wall; as in CUSTOM0; 0 nobody lives here, 1 a flat or two, 2 flats
-	bool raised, shop;
+	bool raised, shop, listed = false;     // listed: nobody screws anything onto it
 };
-enum Pic { RES_PLAIN, RES_OLD, RES_SHUTTER, RES_BALCONY, BRICK_RED, BRICK_YELLOW, DARK_STRIP, DARK_LOFT, CONC_RIBBON, CONC_PANEL, OFFICE_GLASS, OFFICE_STONE, OFFICE_METAL, SHED_SHEET, SHED_PANEL, GROUND_HOUSE, GROUND_SHOP_A, GROUND_SHOP_B };
+enum Pic { RES_PLAIN, RES_OLD, RES_SHUTTER, RES_BALCONY, BRICK_RED, BRICK_YELLOW, DARK_STRIP, DARK_LOFT, CONC_RIBBON, CONC_PANEL, OFFICE_GLASS, OFFICE_STONE, OFFICE_METAL, SHED_SHEET, SHED_PANEL, GROUND_HOUSE, GROUND_SHOP_A, GROUND_SHOP_B,
+	TIMBER, ASHLAR, CLAPBOARD, MODERN, STUCCO, GROUND_STONE };
+// A door the map knows of. kind: 0 of a flat house, 1 the main one, 2 for staff, 3 of a garage, 4 of glass.
+struct Door { float x, y, z, nx, nz; uint8_t kind; float wide; uint8_t hash; };
 
 struct Fronts {
 	std::vector<Front> list;
+	std::vector<Door> doors;
 	// What is in the way of a balcony: walls, stairs, bridges, billboards. Half metres -> from, to.
 	std::unordered_map<int64_t, std::pair<float, float>> solid;
 	void block(float x, float z, float lo, float hi);

@@ -4,7 +4,7 @@ extends Node3D
 ## sheds and tents hide who is inside, and at a taxi rank one is driven for once.
 
 const SOAP := 6.0                  # s in the wash
-const PRICE := 15
+static var PRICE: int = Balance.whole("money/prices/wash")
 const DRY := 90.0                  # s until it helps with the police again
 const NEAR := 1.7                  # m to the door of a shed
 const LOOK := 3.2                  # m: closer than this an officer looks inside
@@ -101,10 +101,19 @@ func _rinse() -> String:
 # ---------- taxi ranks ----------
 static func fare(d: float) -> int: return 5 + 2 * ceili(d / 100.0)
 func rank(q: Dictionary) -> void:
-	var k := Game.classic
-	if k.level() >= 2: Bus.note.emit("The driver locks the doors from inside."); return
+	if Game.classic.level() >= 2: Bus.note.emit("The driver locks the doors from inside."); return
 	var stands := Game.parked.near(q.x, q.y, 26.0).any(func(c: CarBody) -> bool: return c.service == 1 and not c.wreck)
 	if not stands: Bus.note.emit("No taxi here. Somebody must have taken them all."); return
+	_where_to(q, Game.places.title(q), 0)
+## From anywhere, by scanner: it costs a little more and comes to where the player stands.
+const CALLED := 10
+func call_taxi() -> void:
+	var p := Game.player
+	if p.mode != PlayerBody.FOOT or p.swim or Game.below.on() or Game.indoors.on() or Game.classic.frozen(): Bus.note.emit("No taxi comes here."); return
+	if Game.classic.level() >= 2: Bus.note.emit("No taxi comes for a face from the news."); return
+	Game.places._at = { "x": p.x, "y": p.y }
+	_where_to({ "x": p.x, "y": p.y }, tr("Taxi"), CALLED)
+func _where_to(q: Dictionary, head: String, extra: int) -> void:
 	var here := Vector2(q.x, q.y)
 	var goals: Array[Array] = []       # text, x, y
 	var mark: Vector2 = Game.route.marker
@@ -120,8 +129,9 @@ func rank(q: Dictionary) -> void:
 		var at := Vector2(g[1], g[2])
 		var d := here.distance_to(at)
 		if d < 60.0 or o.size() >= 4: continue
-		o.append(["%s · %s" % [g[0], Game.money_text(fare(d))], func() -> void: go(q, at, fare(d))])
-	Game.places._ask(Game.places.title(q), o, Lang.t("The meter runs already.") if o else Lang.t("Where to? Put a marker on the map first."))
+		var cost := fare(d) + extra
+		o.append(["%s · %s" % [g[0], Game.money_text(cost)], func() -> void: go(q, at, cost)])
+	Game.places._ask(head, o, Lang.t("The meter runs already.") if o else Lang.t("Where to? Put a marker on the map first."))
 func go(q: Dictionary, to: Vector2, price: int) -> void:
 	var p := Game.player
 	if p.mode != PlayerBody.FOOT: return
