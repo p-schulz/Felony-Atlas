@@ -1638,3 +1638,11 @@ Sofas, chairs and beds were made of boxes, like the shelves. Shelves still are. 
 - New in the game for it: comic pages laid out by hand (`laid` in `comic.json`). None are in the story yet, all missions still use the automatic ones.
 - In a game run from the project, new texts are there within a second, and the editor can ask for a scene or a mission.
 - Tests: `only=pages,rehearsal,german`.
+
+## Underground entrances where they really are
+
+- Stairs and escalators of a station (`level=-1;0`) that nobody tagged as a tunnel used to lie flat on the pavement, with the way down beside them. They are gone. The way down is now at their place, in their direction, up to 9 m long and 3.4 m wide, several side by side as one hole. For all cities.
+- Without mapped stairs, or without room for them, the entrance looks for a free spot nearby, as before.
+- Passages below ground (`level=-1`) are no longer drawn on the street either.
+- Both Stuttgart maps are baked anew. Worlds made in the game before keep their old stairs.
+- A change in the C++ generator: new cities get it with new libraries. `core/src/gen/wells.cpp`. Test: `only=edges`.

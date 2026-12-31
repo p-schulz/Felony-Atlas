@@ -770,6 +770,7 @@ void build_network(const Osm &osm, const Options &o, const HeightGrid *terrain, 
 
 	auto ring2d = [&](const std::vector<int64_t> &ids) { Pts r; r.reserve(ids.size()); for (int64_t id : ids) { const Pt &q = pool[P(id)]; r.push_back(pt(q.x, q.y)); } return r; };
 	std::vector<std::pair<const Way *, WayKind>> classified;
+	const std::vector<V2> below = o.subways ? tracks_below(net) : std::vector<V2>();
 	for (const Way &w0 : osm.ways) {
 		const Way *w = &w0;
 		size_t known = 0;
@@ -794,6 +795,7 @@ void build_network(const Osm &osm, const Options &o, const HeightGrid *terrain, 
 		}
 		WayKind c = classify_way(*w);
 		if (c.kind == WayKind::None) continue;
+		if (!below.empty() && (c.kind == WayKind::Path || c.kind == WayKind::Area) && of_station(net, *w, below)) continue;
 		if (t["indoor"] == "yes" || (t["area"] == "yes" && c.kind != WayKind::Area)) continue;
 		const bool under = is_tunnel(t) && o.road_tunnels && c.kind == WayKind::Road && t["highway"] != "service", rail_under = is_tunnel(t) && o.rail_tunnels && c.kind == WayKind::Rail;
 		if (!o.include_tunnels && !under && !rail_under && is_tunnel(t)) continue;

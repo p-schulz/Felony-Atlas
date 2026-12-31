@@ -198,6 +198,8 @@ struct Net {
 	std::unordered_map<int64_t, V2> ring;       // nodes of roundabouts: the middle of it
 	std::deque<Way> cut_ways;                   // ways with missing nodes dropped
 };
+std::vector<V2> tracks_below(const Net &net);                       // wells.cpp
+bool of_station(const Net &net, const Way &w, const std::vector<V2> &tracks);
 Rings assemble_rings(const std::vector<std::vector<int64_t>> &ways, const std::function<Pts(const std::vector<int64_t> &)> &points);
 std::vector<std::vector<int64_t>> assemble_ids(const std::vector<std::vector<int64_t>> &ways);
 void build_network(const Osm &osm, const Options &o, const HeightGrid *terrain, Net &net);

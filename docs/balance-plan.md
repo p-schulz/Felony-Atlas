@@ -23,7 +23,7 @@ An editor for what is in data files today would be an editor for missions. So th
 4. **The editor is a web page with a small local server**: `node tools/balance.mjs`, no packages. A page alone cannot write files in every browser. The server listens on this computer only and writes nothing but the balance files and `story.json`.
 5. **Saving changes only the numbers touched.** Order, layout and line breaks stay, so a commit shows what was tuned and nothing else.
 6. **Live.** The game started from the project looks at the files once a second and takes over what changed, without a restart. Released games never look.
-7. **Texts stay out at first.** Every English line needs its German one; the mission editor in the game writes missions.
+7. **Texts stay out at first.** Every English line needs its German one; the mission editor in the game writes missions. *Changed: the story has an editor of its own now, [story-editor.md](story-editor.md).*
 
 ## The files
 

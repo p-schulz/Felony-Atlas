@@ -4224,6 +4224,8 @@ func t_edges() -> void:
 	for w: Dictionary in wells:
 		var q := Vector2(w.x, w.y) + Vector2.from_angle(w.yaw) * 3.0
 		low += int(m.car_blocked(q.x, q.y, w.yaw, 4.0, 1.8, w.h, 1.5)); high += int(m.car_blocked(q.x, q.y, w.yaw, 4.0, 1.8, w.h + 9.0, 1.5))
+	# The mapped stairs at the start in Stuttgart: walked down, not lying on the pavement beside a hole.
+	ok(wells.any(func(w: Dictionary) -> bool: return Vector2(w.x, w.y).distance_to(Vector2(6.1, -2.8)) < 1.0 and w.len > 8.0), "the way down is where the city has it")
 	ok(wells.size() > 5 and low == wells.size() and high <= wells.size() / 4, "an underground entrance stops a car, not a helicopter", [low, high, wells.size()])
 	await fresh()
 ## Contracts: someone in the street, goods, a counter behind a door.
