@@ -15,6 +15,7 @@ func _ready() -> void:
 	Settings.values.weather = a.get("weather", "clear")
 	for k: String in ["retro", "blood", "dev"]: Settings.values[k] = a.has(k)
 	for k: String in Settings.RANGES: if a.has(k): Settings.values[k] = int(a[k])
+	if a.has("theme"): Settings.values.theme = a.theme; Look.wear(a.theme)
 	if a.has("people"): Settings.values.size = int(a.people)
 	if a.has("outline"): Settings.values.outline = true
 	Settings.values.scenes = a.get("scenes", Settings.values.scenes); Settings.values.inked = a.get("inked", "off")
@@ -484,6 +485,15 @@ func _ready() -> void:
 	if a.has("clean"): get_tree().set_group("tags", "visible", false); Game.fx.booth.halo.visible = false
 	if a.has("logo"): _logo(float(a.logo))          # the banner of the README: logo=height of the letters
 	if a.has("raw"): main.screen.visible = false; var b: Transform3D = main.camera.global_transform; print("frame camera ", [b.basis.x, b.basis.y, b.basis.z, b.origin, main.camera.fov, main.world.night, Game.player.h])
+	if a.has("bills"):           # wanted posters on the walls round about, and the camera in front of one
+		Game.classic.heat = float(a.get("heat", 4))
+		for i in 200: Game.posters._wait = 0.0; Game.posters.update(0.0)
+		print("bills: ", Game.posters.count())
+		if a.has("near") and Game.posters.count():
+			var o: MeshInstance3D = Game.posters._list[0]
+			main.camera.fov = 45.0; main.camera.projection = Camera3D.PROJECTION_PERSPECTIVE; main.camera.near = 0.1
+			main.camera.look_at_from_position(o.position + o.basis.z * 3.0 + o.basis.x * 1.4, o.position)
+	if a.has("card"): main.hud.comic.card(a.card.get_slice("|", 0), a.card.get_slice("|", 1), a.has("act"))
 	if a.has("nohud"): main.hud.visible = false
 	elif a.has("quiet"): main.hud.dialog.visible = false; main.hud.dialog.process_mode = PROCESS_MODE_DISABLED
 	# say=who:text puts a line in the dialog box.

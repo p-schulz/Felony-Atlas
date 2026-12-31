@@ -28,7 +28,7 @@ func _ready() -> void:
 	main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	main.set_process(false)
-	for t: String in ["live"] if only == "live" else ["packages", "textures", "daylight", "weather", "small", "bench", "start", "enter", "jobs", "combat", "medics", "bumps", "corners", "reel", "sandbox", "town", "sites", "police", "search", "duty", "beat", "stream", "finds", "tank", "heli", "water", "poles", "props", "bikes", "places", "trade", "rules", "rails", "news", "app", "money", "extras", "streets", "power", "load", "below", "indoors", "tunnels", "santa", "festive", "feasts", "gifts", "race", "feats", "plants", "fire", "fronts", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "ink", "pages", "scanner", "doubts", "again", "editor", "traffic", "input", "look", "choices", "signs", "works", "size", "ui", "film", "worlds", "sound", "maker", "boarding", "damage", "churches", "tracks", "outskirts", "clothes", "impact", "habits", "alarms", "horns", "drinks", "interface", "themes", "net", "company", "eras", "modes", "edges"]:
+	for t: String in ["live"] if only == "live" else ["packages", "textures", "daylight", "weather", "small", "bench", "start", "enter", "jobs", "combat", "medics", "bumps", "corners", "reel", "sandbox", "town", "sites", "police", "search", "duty", "beat", "stream", "finds", "tank", "heli", "water", "poles", "props", "bikes", "places", "trade", "rules", "rails", "news", "app", "money", "extras", "streets", "power", "load", "below", "indoors", "tunnels", "santa", "festive", "feasts", "gifts", "race", "feats", "plants", "fire", "fronts", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "ink", "pages", "scanner", "doubts", "again", "editor", "traffic", "input", "look", "choices", "signs", "works", "size", "ui", "film", "worlds", "sound", "maker", "boarding", "damage", "churches", "tracks", "outskirts", "clothes", "impact", "habits", "alarms", "horns", "drinks", "interface", "themes", "deco", "net", "company", "eras", "modes", "edges"]:
 		if only and t not in only.split(",") and t != "start": continue
 		var t0 := Time.get_ticks_msec()
 		var f := failed
@@ -2617,6 +2617,39 @@ func t_again() -> void:
 	ok("ERRORS\nERROR: it broke\n   at: there" in text and "doing: x" in text and "pid" not in text and (home.length() < 4 or home not in text), "a report", text)
 
 ## The ink look: always, in films only, never.
+func t_deco() -> void:
+	await fresh()
+	var c: Comic = main.hud.comic
+	var menu: StartMenu = main.menu
+	for how: Array in [[true, true], [false, true], [true, false]]:
+		Settings.put("comic", how[0]); Settings.put("flashes", how[1])
+		menu.visible = true; menu._root("main"); menu._ink.visible = false; menu._go("options")
+		ok(menu._ink.visible == (how[0] and how[1]), "ink runs off a new page of the menu, unless switched off", how)
+		for i in 4: menu._process(0.1)
+		ok(not menu._ink.visible, "and is gone soon")
+		menu.visible = false
+	Settings.put("comic", true); Settings.put("flashes", true)
+	Bus.district.emit("Hafen", "Musterstadt")
+	ok(c._card.get("text", "") == "HAFEN", "a card names the district")
+	c.card("Two", "Act 2", true); Bus.district.emit("Hafen", "")
+	ok(c._card.text == "TWO", "and does not cover that of an act")
+	for i in 60: c._process(0.1)
+	ok(c._card.is_empty(), "both go")
+	await main.world.load_map(MapPackage.find("musterstadt")); main.start({ "seed": 5 }); menu.visible = false      # that one has houses
+	Game.classic.set_enabled(true)
+	var wall := {}
+	for i in 60: if wall.is_empty(): wall = Posters.wall(Vector2(Game.player.x, Game.player.y) + Vector2.from_angle(i) * (3.0 + i), Game.player.h)
+	ok(not wall.is_empty() and absf(wall.n.length() - 1.0) < 0.01, "there is a wall for a bill", wall)
+	Game.classic.heat = 2.0
+	for i in 40: Game.posters.update(1.0)
+	ok(Game.posters.count() == 0, "nobody hangs up bills for a small thing")
+	Game.classic.heat = 4.0
+	for i in 200: Game.posters.update(1.0)
+	ok(Game.posters.count() > 0 and Game.posters.count() <= Posters.MOST, "for more they do", Game.posters.count())
+	c._heat = 3; c._process(0.02)
+	ok(c._bill > 0.0, "and it is slapped onto the screen")
+	Game.classic.heat = 0.0; main.camera.look_at_from_position(Vector3(0, 900, 0), Vector3(0, 2000, 1)); Game.posters.update(1.0)
+	ok(Game.posters.count() == 0, "they come off when the chase is over")
 func t_ink() -> void:
 	await fresh()
 	main.veil.off = false

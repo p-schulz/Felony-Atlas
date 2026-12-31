@@ -7,7 +7,7 @@ extends RefCounted
 
 const ORDER: Array[String] = ["street", "meridian", "sector", "telemetry", "sheet", "noir"]
 const NAMES := { "street": "STREET", "meridian": "MERIDIAN", "sector": "SECTOR", "telemetry": "TELEMETRY", "sheet": "MAP SHEET", "noir": "NOIR" }
-const ABOUT := { "street": "WORN LETTERS, BRUSH STROKES, RUST", "meridian": "HAIRLINES AND NO BOXES. HIDES THE LEAST OF THE CITY", "sector": "CUT CORNERS, PETROL AND AMBER, TILES", "telemetry": "MANY WINDOWS, FIXED-WIDTH LETTERS, NUMBERED CHOICES", "sheet": "INK ON LIGHT PAPER. BRIGHT AT NIGHT", "noir": "THE MAP SHEET IN NEGATIVE, IN THE INKS OF THE COMIC" }
+const ABOUT := { "street": "WORN LETTERS, BRUSH STROKES, RUST", "meridian": "HAIRLINES AND NO BOXES. HIDES THE LEAST OF THE CITY", "sector": "CUT CORNERS, PETROL AND AMBER, TILES", "telemetry": "MANY WINDOWS, FIXED-WIDTH LETTERS, NUMBERED CHOICES", "sheet": "INK ON LIGHT PAPER. BRIGHT AT NIGHT", "noir": "STEPPED FRAMES, FANS AND RAYS, IN THE INKS OF THE COMIC" }
 const _WEAR := {
 	"street": { "BONE": "e8e1d2", "DUST": "978f81", "ASH": "5d574e", "AMBER": "eaa53c", "RUST": "c4462a", "SOOT": "0c0b0c", "GREEN": "a3bf7c", "RED": "e2583f",
 		"CARD": "1f1d1b", "PICK": "3a2a1c", "EDGE": "35312c", "BODY": "262421", "GLASS": "100f0f", "ON": "e8e1d2", "MONEY": "8ef0a0", "MINE": "4a3418", "THEIRS": "2b2825" },
@@ -27,7 +27,7 @@ const _FACES := {
 	"street": ["signs/oswald", "signs/bebas-neue", 1.0, 1.0], "sector": ["signs/oswald", "signs/bebas-neue", 1.0, 1.0],
 	"meridian": ["ui/barlow-condensed-500", "ui/barlow-condensed-600", 1.12, 0.98],
 	"telemetry": ["ui/jetbrains-mono-400", "ui/jetbrains-mono-700", 0.82, 0.68],
-	"sheet": ["ui/archivo-500", "ui/archivo-700", 0.9, 0.78], "noir": ["ui/archivo-500", "ui/archivo-700", 0.9, 0.78],
+	"sheet": ["ui/archivo-500", "ui/archivo-700", 0.9, 0.78], "noir": ["ui/archivo-500", "league-gothic", 0.9, 1.0],
 }
 static var id := "street"
 static var kind := "street"        # whose shapes it has: noir is a sheet too
@@ -189,6 +189,7 @@ static func flat(to: RID, r: Rect2, c: Color, edge := Color.TRANSPARENT, thick :
 ## A sheet for something to stand on. u: the thickness of a line; edge: what it is about.
 static func frame(to: RID, r: Rect2, a := 0.86, edge := RUST, u := 1.0) -> void:
 	var line := maxi(1, roundi(u))
+	if id == "noir": deco(to, r, Color(SOOT, maxf(a, 0.95)), EDGE, u, edge); return
 	match kind:
 		"street":
 			flat(to, r, Color(SOOT, a))
@@ -200,6 +201,37 @@ static func frame(to: RID, r: Rect2, a := 0.86, edge := RUST, u := 1.0) -> void:
 		"sector": flat(to, r, Color(CARD, maxf(a, 0.9)), EDGE, line, roundi(minf(14.0 * u, r.size.y * 0.3)))
 		"telemetry": flat(to, r, Color(SOOT, maxf(a, 0.9)), EDGE, line)
 		"sheet": flat(to, r, Color(SOOT, maxf(a, 0.95)), EDGE, maxi(1, roundi(1.5 * u)))
+## Noir: a sheet whose corners climb down in steps, like the top of a house from 1931. A strong line, a thin one inside it,
+## and under the upper edge a short stroke of what it is about.
+static func steps(r: Rect2, s: float) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	var p := [r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]
+	var way := [Vector2(1, 0), Vector2(0, 1), Vector2(-1, 0), Vector2(0, -1)]
+	for i in 4:
+		var u: Vector2 = way[i]                # along the edge that begins here
+		var v: Vector2 = -way[(i + 3) % 4]     # back along the one that ended here
+		out.append(p[i] + v * s); out.append(p[i] + v * s + u * s / 2.0); out.append(p[i] + (u + v) * s / 2.0)
+		out.append(p[i] + v * 0.0 + u * s + v * s / 2.0); out.append(p[i] + u * s)
+	return out
+static func deco(to: RID, r: Rect2, c: Color, edge: Color, u := 1.0, about := Color.TRANSPARENT) -> void:
+	var s := minf(12.0 * maxf(1.0, u), minf(r.size.x, r.size.y) * 0.24)
+	var q := steps(r, s)
+	RenderingServer.canvas_item_add_polygon(to, q, PackedColorArray([c]))
+	var ring := func(pts: PackedVector2Array, col: Color, w: float) -> void:
+		pts.append(pts[0]); RenderingServer.canvas_item_add_polyline(to, pts, PackedColorArray([col]), w)
+	ring.call(q, edge, maxf(1.0, 1.4 * u))
+	if minf(r.size.x, r.size.y) > 34.0 * maxf(1.0, u): ring.call(steps(r.grow(-3.5 * maxf(1.0, u)), s), Color(edge, edge.a * 0.35), maxf(1.0, 0.7 * u))
+	if about.a > 0.0 and r.size.x > 60.0: flat(to, Rect2(r.position + Vector2(s + 6.0 * u, 0), Vector2(minf(34.0 * u, r.size.x * 0.3), maxf(2.0, 2.2 * u))), about)
+## Rays from a point, for what lies behind letters. from, to: angles; every second one is drawn.
+static func rays(on: CanvasItem, at: Vector2, far: float, from: float, to: float, n: int, c: Color, near := 0.0, turn := 0.0) -> void:
+	var w := (to - from) / (2 * n)
+	for i in n:
+		var a := from + w * (2 * i + 0.5) + turn
+		on.draw_colored_polygon(PackedVector2Array([at + Vector2.from_angle(a) * near, at + Vector2.from_angle(a) * far, at + Vector2.from_angle(a + w) * far, at + Vector2.from_angle(a + w) * near]) if near > 0.0 else PackedVector2Array([at, at + Vector2.from_angle(a) * far, at + Vector2.from_angle(a + w) * far]), c)
+## A fan: arcs one above the other and the ribs between them.
+static func fan(on: CanvasItem, at: Vector2, r: float, from: float, to: float, c: Color, thick := 1.0) -> void:
+	for k: float in [0.34, 0.67, 1.0]: on.draw_arc(at, r * k, from, to, 24, c, thick)
+	for i in 7: var a := lerpf(from, to, i / 6.0); on.draw_line(at + Vector2.from_angle(a) * r * 0.34, at + Vector2.from_angle(a) * r, c, thick * 0.7)
 ## A card or button; round: how round it was with the old style.
 static func card(to: RID, r: Rect2, c: Color, round := 8, edge := Color.TRANSPARENT, thick := 0) -> void:
 	if id == "street":
@@ -219,7 +251,9 @@ static func mark(to: RID, r: Rect2, u := 1.0) -> void:
 			flat(to, r, PICK); flat(to, Rect2(r.position, Vector2(3.0 * u, r.size.y)), AMBER)
 		"telemetry":
 			flat(to, r, PICK); flat(to, Rect2(r.position, Vector2(3.0 * u, r.size.y)), AMBER)
-		"sheet": flat(to, r, PICK)
+		"sheet":
+			flat(to, r, PICK)
+			if id == "noir": flat(to, Rect2(r.position, Vector2(4.0 * u, r.size.y)), RUST)
 ## Hatching, for what is not there yet.
 static func hatch(on: CanvasItem, r: Rect2, c: Color, step := 26.0) -> void:
 	var x := r.position.x - r.size.y

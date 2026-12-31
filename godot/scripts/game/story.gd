@@ -194,7 +194,11 @@ func start(m: Dictionary, now := false) -> bool:
 	var title := func() -> void: Bus.banner.emit(m.title, tr(character(m.giver)[0]) if m.has("gen") else tr("First steps") if m.has("lesson") else tr("Act %d · %s") % [m.act, tr(data.acts[int(m.act) - 1])], "")
 	var how := { "part": "in", "mission": m }
 	if m.has("act") and not data.missions.any(func(q: Dictionary) -> bool: return q.get("act", 0) == m.act and done.has(q.id) and ComicPages.table().missions.has(q.id)): how.act = int(m.act)
-	if not _pages(m.intro, first, how, title): title.call(); _say(m.intro, first, true)
+	if not _pages(m.intro, first, how, title):
+		# Not on pages: a card says which act begins.
+		if how.has("act") and Comic.enabled() and Game.main: Game.main.hud.comic.card(tr(data.acts[how.act - 1]), tr("Act %d · %s") % [how.act, tr(m.title)], true)
+		else: title.call()
+		_say(m.intro, first, true)
 	return true
 
 # ---------- another try ----------

@@ -1481,6 +1481,17 @@ and half of `small`). Chapters above that speak of parity describe how it was. W
 - Seen in still pictures only: how it moves, what it costs on a real graphics card and on a phone is not known. Dark cars at night are hard to tell from the road.
 - Test: `only=ink`.
 
+## Dark deco for the interface
+
+- Theme Noir: frames with stepped corners and a second thin line (`Look.deco`, `Look.steps`), the front page on a stepped slab with a fan and rays (`Look.fan`, `Look.rays`), headlines in League Gothic. Drawn only for `id == "noir"`; the map sheet it comes from and the other themes are untouched.
+- Ink runs off a new page of the menu in 0.26 s, to the left on the way back (`shaders/ink_wipe.gdshader`, `StartMenu._wipe`). Input does not wait for it. Off with "Comic effects" and with flashing lights off.
+- Districts are named on a slab with steps instead of loose letters, in every theme; acts get a larger one with rays when they do not begin on comic pages (`Comic.card`). Without comic effects the old letters stay.
+- Wanted: from three stars on, bills with the player's face are pasted to house walls 14 to 48 m ahead (`Posters`, one texture for all, 24 at most). They need a flat piece of wall away from shop doors, and come off after the chase where nobody looks. At four stars one is slapped onto the screen for 3.4 s. The face is that of the comic, not what a barber made of it.
+- Explosions, fire, smoke, sparks and muzzle flashes are shapes with an edge in the ink look: bone, red, black, twelve pictures a second (`drawn()` in `shaders/particles.gdshader`). Same particles, same numbers. Without the ink look nothing changes.
+- Pictures: `tests/shot.tscn -- theme=noir menu=main`, `bills near`, `card="Name|below" [act]`; `tests/effects.tscn -- inked`.
+- Seen in still pictures on the simple renderer. Not known: the wipe in motion, and how many bills one notices at speed.
+- Tests: `only=deco,ink`.
+
 ## From film to page
 
 - A comic page no longer comes out of the dark but out of the city: its picture turns to ink in 1.3 s, dark places and corners first, rests a moment and shrinks to the first panel. At the end it grows out of the last panel over everything, and the ink runs off while one plays on. `ComicPages` TURN, LAND, BACK; `Main._inks` turns.

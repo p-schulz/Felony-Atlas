@@ -101,6 +101,8 @@ func _ready() -> void:
 	Game.main = self
 	Game.cameras = Cameras.new()
 	add_child(Game.cameras)
+	Game.posters = Posters.new(world.mats)
+	add_child(Game.posters)
 	Game.animals = Animals.new()
 	add_child(Game.animals)
 	Game.vans = Vans.new()
@@ -386,7 +388,7 @@ func start(options := {}) -> void:
 	Game.sandbox.clear(); Game.sandbox.on = options.get("sandbox", false)
 	coasting.clear(); Game.fading.clear(); Game.helis.clear(); Game.boats.clear(); Game.crossings.clear(); Game.town.clear(); Game.lifts.clear()
 	if Game.classic: Game.witness.clear(); Game.marks.clear(); Game.cast.clear(); Game.scanner.clear(); Game.alarms.clear(); Game.blocks.clear(); Game.duty.clear(); Game.gifts.clear(); Game.feast.clear(); Game.habits.clear()
-	Game.indoors.clear(); Game.stunts.clear(); Game.finds.clear(); Game.cameras.clear(); Game.animals.clear(); Game.vans.clear(); Game.sights.clear(); Game.events.clear(); Game.crew.clear(); Game.trailers.clear(); Game.below.clear(); Game.tunnels.clear(); Game.magic.clear()
+	Game.indoors.clear(); Game.stunts.clear(); Game.finds.clear(); Game.cameras.clear(); Game.posters.clear(); Game.animals.clear(); Game.vans.clear(); Game.sights.clear(); Game.events.clear(); Game.crew.clear(); Game.trailers.clear(); Game.below.clear(); Game.tunnels.clear(); Game.magic.clear()
 	Game.holdup.clear(); Game.holdup = Holdup.new(); Game.trade = Trade.new()
 	if Game.turf: Game.turf.clear()
 	Game.turf = null
@@ -1277,6 +1279,7 @@ func advance(dt: float, input: Intent) -> void:
 	Game.stunts.update(dt)
 	Game.finds.update(dt)
 	Game.cameras.update(dt)
+	Game.posters.update(dt)
 	Game.animals.update(dt)
 	Game.feast.update(dt)
 	Game.vans.update(dt)

@@ -37,10 +37,10 @@ plays. So the look has to work as an option for the whole game, or it is seen fo
 
 ## 3. Dark deco for the interface (65 %)
 
-- [ ] Theme **Noir** gets frames with stepped corners, fans and rays. The other themes stay as they are
-- [ ] Ink wipes between menus, short, off with "Comic effects"
-- [ ] Chapter cards for acts and districts; Wanted posters with the face of the player when the heat is high
-- [ ] Explosions and muzzle flashes as drawn shapes, only in the ink look. Without it they stay
+- [x] Theme **Noir** gets frames with stepped corners, fans and rays. The other themes stay as they are
+- [x] Ink wipes between menus, short, off with "Comic effects"
+- [x] Chapter cards for acts and districts; Wanted posters with the face of the player when the heat is high
+- [x] Explosions and muzzle flashes as drawn shapes, only in the ink look. Without it they stay
 
 ## 4. Head shapes (70 %)
 
