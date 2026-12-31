@@ -7,7 +7,7 @@ extends RefCounted
 
 const ORDER: Array[String] = ["street", "meridian", "sector", "telemetry", "sheet", "noir"]
 const NAMES := { "street": "STREET", "meridian": "MERIDIAN", "sector": "SECTOR", "telemetry": "TELEMETRY", "sheet": "MAP SHEET", "noir": "NOIR" }
-const ABOUT := { "street": "WORN LETTERS, BRUSH STROKES, RUST", "meridian": "HAIRLINES AND NO BOXES. HIDES THE LEAST OF THE CITY", "sector": "CUT CORNERS, PETROL AND AMBER, TILES", "telemetry": "MANY WINDOWS, FIXED-WIDTH LETTERS, NUMBERED CHOICES", "sheet": "INK ON LIGHT PAPER. BRIGHT AT NIGHT", "noir": "STEPPED FRAMES, FANS AND RAYS, IN THE INKS OF THE COMIC" }
+const ABOUT := { "street": "WORN LETTERS, BRUSH STROKES, RUST", "meridian": "HAIRLINES AND NO BOXES. HIDES THE LEAST OF THE CITY", "sector": "CUT CORNERS, PETROL AND AMBER, TILES", "telemetry": "MANY WINDOWS, FIXED-WIDTH LETTERS, NUMBERED CHOICES", "sheet": "INK ON LIGHT PAPER. BRIGHT AT NIGHT", "noir": "THE MAP SHEET IN NEGATIVE, IN THE INKS OF THE COMIC" }
 const _WEAR := {
 	"street": { "BONE": "e8e1d2", "DUST": "978f81", "ASH": "5d574e", "AMBER": "eaa53c", "RUST": "c4462a", "SOOT": "0c0b0c", "GREEN": "a3bf7c", "RED": "e2583f",
 		"CARD": "1f1d1b", "PICK": "3a2a1c", "EDGE": "35312c", "BODY": "262421", "GLASS": "100f0f", "ON": "e8e1d2", "MONEY": "8ef0a0", "MINE": "4a3418", "THEIRS": "2b2825" },
@@ -189,7 +189,6 @@ static func flat(to: RID, r: Rect2, c: Color, edge := Color.TRANSPARENT, thick :
 ## A sheet for something to stand on. u: the thickness of a line; edge: what it is about.
 static func frame(to: RID, r: Rect2, a := 0.86, edge := RUST, u := 1.0) -> void:
 	var line := maxi(1, roundi(u))
-	if id == "noir": deco(to, r, Color(SOOT, maxf(a, 0.95)), EDGE, u, edge); return
 	match kind:
 		"street":
 			flat(to, r, Color(SOOT, a))
@@ -201,7 +200,7 @@ static func frame(to: RID, r: Rect2, a := 0.86, edge := RUST, u := 1.0) -> void:
 		"sector": flat(to, r, Color(CARD, maxf(a, 0.9)), EDGE, line, roundi(minf(14.0 * u, r.size.y * 0.3)))
 		"telemetry": flat(to, r, Color(SOOT, maxf(a, 0.9)), EDGE, line)
 		"sheet": flat(to, r, Color(SOOT, maxf(a, 0.95)), EDGE, maxi(1, roundi(1.5 * u)))
-## Noir: a sheet whose corners climb down in steps, like the top of a house from 1931. A strong line, a thin one inside it,
+## Comic pages (Comic.card): a sheet whose corners climb down in steps, like the top of a house from 1931. A strong line, a thin one inside it,
 ## and under the upper edge a short stroke of what it is about.
 static func steps(r: Rect2, s: float) -> PackedVector2Array:
 	var out := PackedVector2Array()

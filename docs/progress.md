@@ -1519,7 +1519,7 @@ and half of `small`). Chapters above that speak of parity describe how it was. W
 
 ## Dark deco for the interface
 
-- Theme Noir: frames with stepped corners and a second thin line (`Look.deco`, `Look.steps`), the front page on a stepped slab with a fan and rays (`Look.fan`, `Look.rays`), headlines in League Gothic. Drawn only for `id == "noir"`; the map sheet it comes from and the other themes are untouched.
+- Theme Noir had stepped corners, a fan and rays for a while. The user wanted its clean edges back: it has the shapes of the map sheet again, and only the headlines in League Gothic and the red stroke on a chosen row are its own. Districts and acts get a plain frame while it is worn. `Look.deco`, `Look.fan` and `Look.rays` remain for comic cards and wanted bills.
 - Ink runs off a new page of the menu in 0.26 s, to the left on the way back (`shaders/ink_wipe.gdshader`, `StartMenu._wipe`). Input does not wait for it. Off with "Comic effects" and with flashing lights off.
 - Districts are named on a slab with steps instead of loose letters, in every theme; acts get a larger one with rays when they do not begin on comic pages (`Comic.card`). Without comic effects the old letters stay.
 - Wanted: from three stars on, bills with the player's face are pasted to house walls 14 to 48 m ahead (`Posters`, one texture for all, 24 at most). They need a flat piece of wall away from shop doors, and come off after the chase where nobody looks. At four stars one is slapped onto the screen for 3.4 s. The face is that of the comic, not what a barber made of it.

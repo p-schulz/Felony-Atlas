@@ -1446,22 +1446,6 @@ func _draw_front_new() -> void:
 			var words := _wrap(tr(TIPS[int(_t / 12.0) % TIPS.size()]), (half - 14.0) / 0.85)
 			for i in mini(4, words.size()): _tx(Vector2(pic.position.x + half + 13.0, pic.end.y + 22.0 + i * 10.0), words[i], Look.MONEY, 0.85)
 			if mine: _tx(Vector2(pic.end.x - 7, _h - 21.0), mine, DIM, 0.58, 1.0)
-		"sheet" when Look.id == "noir":
-			# The city behind a curtain of rays; the names of the rooms on a slab with steps, like the board in a lobby.
-			var far := Vector2(_w, _h).length()
-			if up: _box(0, 0, _w + 1, _h + 1, Look.SOOT)
-			else:
-				_box(0, 0, left.end.x - 14.0, _h + 1, Look.SOOT)
-				_sheet.draw_colored_polygon(PackedVector2Array([Vector2(left.end.x - 15.0, 0), Vector2(left.end.x + 26.0, 0), Vector2(left.end.x + 26.0, _h * 0.16), Vector2(left.end.x + 13.0, _h * 0.16), Vector2(left.end.x + 13.0, _h * 0.34), Vector2(left.end.x, _h * 0.34), Vector2(left.end.x, _h + 1), Vector2(left.end.x - 15.0, _h + 1)]), Look.SOOT)
-			var foot := Vector2(_view.get_center().x, _h * 1.02)
-			Look.rays(_sheet, foot, far, -PI, 0.0, 13, Color(FIRE, 0.10), 30.0)
-			if not up:
-				for q: Array in [[0.0, 1.2, FIRE], [3.0, 0.4, INK]]:
-					var x: float = left.end.x + q[0]
-					_sheet.draw_polyline(PackedVector2Array([Vector2(x + 26.0, -2), Vector2(x + 26.0, _h * 0.16 + q[0]), Vector2(x + 13.0, _h * 0.16 + q[0]), Vector2(x + 13.0, _h * 0.34 + q[0]), Vector2(x, _h * 0.34 + q[0]), Vector2(x, _h + 2)]), q[2], q[1])
-				Look.fan(_sheet, Vector2(_w + 1.0, -1.0), 66.0, PI / 2.0, PI, Color(INK, 0.55), 0.7)
-				title_block(Rect2(_w - 14 - 132, _h - 14 - 66, 132, 66), "MAIN MENU" if not Game.running else "PAUSED", city, tr("DAY %s") % facts[1][1] if facts else "")
-				if mine: _tx(Vector2(_w - 72.0, 4.0), mine, DIM, 0.62, 1.0)
 		"sheet":
 			for r: Rect2 in [Rect2(0, 0, left.end.x, _h + 1), Rect2(0, 0, _w + 1, 8), Rect2(0, _h - 8, _w + 1, 9), Rect2(_w - 8, 0, 9, _h + 1)]: _sheet.draw_rect(r, Look.CARD)
 			_box(left.position.x, 8, left.size.x, _h - 16, Look.SOOT)
@@ -1471,8 +1455,7 @@ func _draw_front_new() -> void:
 			if mine: _box(left.end.x + 0.5, _h - 20, _len(mine) * 0.7 + 10.0, 12, Look.SOOT); _tx(Vector2(left.end.x + 5.0, _h - 18.5), mine, DIM, 0.7)
 ## What stands in the corner of every map worth its paper.
 func title_block(r: Rect2, sheet: String, city: String, day: String) -> void:
-	if Look.id == "noir": _frame(r.grow(5.0), 1.0)
-	else: _sheet.draw_rect(r, Look.SOOT); _sheet.draw_rect(r, INK, false, 0.5)
+	_sheet.draw_rect(r, Look.SOOT); _sheet.draw_rect(r, INK, false, 0.5)
 	var cells: Array[Array] = [["SHEET", sheet], ["SCALE", "1 : 5 000"], ["CITY", city], ["DATE", day if day else "-"], ["SURVEYED BY", "M. Falk"], ["APPROVED", "NO"]]
 	var c := Vector2(r.size.x / 2.0, r.size.y / 3.0)
 	for i in 6:
@@ -1549,11 +1532,6 @@ func _draw_panel() -> void:
 	if Look.kind != "meridian" or not _back.visible: _panel(Rect2(_view.position.x - 11, top, _view.size.x + 22, _view.end.y + 6.0 - top))
 	_tx(Vector2(_view.position.x + 4, top + 9), _title(), INK if Look.kind != "telemetry" and Look.kind != "sector" else GOLD, 2.5, 0.0, Look.head())
 	_box(_view.position.x + 4, _view.position.y - 3.0, _view.size.x - 8, 0.6, Color(FIRE, 0.8) if Look.kind != "sheet" else INK)
-	if Look.id == "noir":
-		# A half sun on the line, where the title leaves room for it.
-		var sun := maxf(_view.get_center().x, _view.position.x + 40.0 + _title_len(_title(), 2.5))
-		if sun < _view.end.x - 90.0: Look.rays(_sheet, Vector2(sun, top + 27.0), 24.0, -PI, 0.0, 9, Color(FIRE, 0.5), 7.0)
-		_box(_view.position.x + 4, _view.position.y - 1.4, _view.size.x - 8, 0.35, Color(FIRE, 0.9))
 	if _page != "first": _tx(Vector2(_view.end.x - 4, top + 11), tr("BACK"), GOLD if fmod(_t, 1.6) < 1.2 else DIM, 1.0, 1.0)
 func _draw_row(q: Dictionary, y: float, on: bool) -> void:
 	var a := _view.position.x
