@@ -4066,5 +4066,16 @@
 	"Brawl": "Schlägerei",
 	"What you did here: %d": "Was du hier getan hast: %d",
 	"%s sets a marker. %s shows your crimes. %s closes.": "%s setzt eine Markierung. %s zeigt deine Taten. %s schließt.",
-	"Click sets a marker. C shows your crimes. %s closes.": "Ein Klick setzt eine Markierung. C zeigt deine Taten. %s schließt."
+	"Click sets a marker. C shows your crimes. %s closes.": "Ein Klick setzt eine Markierung. C zeigt deine Taten. %s schließt.",
+	"COLOURS YOU SEE": "FARBEN, DIE DU SIEHST",
+	"NO RED": "KEIN ROT",
+	"NO GREEN": "KEIN GRÜN",
+	"NO BLUE": "KEIN BLAU",
+	"MOVES COLOURS THAT LOOK ALIKE APART: PICTURE, MAP AND MENUS": "RÜCKT FARBEN AUSEINANDER, DIE GLEICH AUSSEHEN: BILD, KARTE UND MENÜS",
+	"STRENGTH": "STÄRKE",
+	"OF THE COLOURS MOVED APART": "MIT DER DIE FARBEN AUSEINANDERRÜCKEN",
+	"No taxi comes here.": "Hierher kommt kein Taxi.",
+	"No taxi comes for a face from the news.": "Für ein Gesicht aus den Nachrichten kommt kein Taxi.",
+	"Call a taxi": "Ein Taxi rufen",
+	"Comes to you and drives anywhere at once: marker, job, home": "Kommt zu dir und fährt sofort überallhin: Markierung, Auftrag, nach Hause"
 }

@@ -14,10 +14,10 @@ const INKED := { "ink_brightness": 100, "ink_contrast": 100, "ink_saturation": 1
 	"ink_tint": "pages", "ink_accent": "red", "ink_red": 100, "ink_hue": 100, "ink_hatch": 100, "ink_wobble": 100 }
 const LOOK := { "shade": 170, "brightness": 100, "contrast": 100, "saturation": 100 }
 const RANGES := { "ink_brightness": [60, 180], "ink_contrast": [50, 160], "ink_saturation": [0, 200], "ink_mid": [50, 160], "ink_light": [60, 145], "ink_half": [0, 200], "ink_lift": [0, 100], "ink_ground": [0, 200], "ink_red": [0, 160], "ink_dark": [0, 200], "ink_hatch": [0, 160], "ink_wobble": [0, 300], "ink_hue": [0, 200],
-	"brightness": [60, 180], "contrast": [50, 160], "saturation": [0, 200], "shade": [50, 300], "pitch": [10, 85], "peek_size": [50, 250], "hard_damage": [10, 200], "hard_police": [30, 200], "hard_time": [50, 300], "ink": [30, 200],
+	"brightness": [60, 180], "contrast": [50, 160], "saturation": [0, 200], "shade": [50, 300], "pitch": [10, 85], "peek_size": [50, 250], "eyes_much": [20, 150], "hard_damage": [10, 200], "hard_police": [30, 200], "hard_time": [50, 300], "ink": [30, 200],
 	"comic_brightness": [60, 180], "comic_contrast": [50, 160], "comic_saturation": [0, 200], "comic_warmth": [-100, 100], "comic_vignette": [0, 100], "comic_grain": [0, 300], "comic_rain": [20, 300] }   # sliders, in steps of 10 (pitch: 5)
 
-const CHOICES := { "ink_tint": ["pages", "cold", "sepia", "grey", "petrol"], "ink_accent": ["red", "amber", "petrol", "violet", "none"], "inked": ["off", "films", "moves", "always"], "day_minutes": [6, 12, 24, 48, 120, 240, 480, 1440, 0], "ui_scale": [0.75, 0.9, 1.0, 1.15, 1.3, 1.5], "text_size": [100, 125, 150, 175, 200], "names": ["invented", "real"], "scenes": ["comic", "film", "dialog"], "intro": ["both", "comic", "film", "none"], "comic_steps": [4, 6, 8, 12, 24], "comic_fps": [12, 24, 30, 60], "fps": [0, 30, 60, 90, 120, 144], "scale3d": [50, 60, 75, 85, 100], "msaa": [0, 1, 2, 3], "shadow_size": [2048, 4096, 8192], "view": [25, 35, 50, 75, 100, 125, 150], "objects": [30, 50, 75, 100, 150, 200], "detail": ["low", "medium", "high", "ultra"] }
+const CHOICES := { "eyes": ["all", "protan", "deutan", "tritan"], "ink_tint": ["pages", "cold", "sepia", "grey", "petrol"], "ink_accent": ["red", "amber", "petrol", "violet", "none"], "inked": ["off", "films", "moves", "always"], "day_minutes": [6, 12, 24, 48, 120, 240, 480, 1440, 0], "ui_scale": [0.75, 0.9, 1.0, 1.15, 1.3, 1.5], "text_size": [100, 125, 150, 175, 200], "names": ["invented", "real"], "scenes": ["comic", "film", "dialog"], "intro": ["both", "comic", "film", "none"], "comic_steps": [4, 6, 8, 12, 24], "comic_fps": [12, 24, 30, 60], "fps": [0, 30, 60, 90, 120, 144], "scale3d": [50, 60, 75, 85, 100], "msaa": [0, 1, 2, 3], "shadow_size": [2048, 4096, 8192], "view": [25, 35, 50, 75, 100, 125, 150], "objects": [30, 50, 75, 100, 150, 200], "detail": ["low", "medium", "high", "ultra"] }
 
 var light: bool = OS.has_feature("mobile")
 var touch: bool = OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios")
@@ -71,6 +71,8 @@ var values := {
 	"text_size": 100,                               # percent: dialog, messages, orders
 	"flashes": true,                                # false: nothing flickers or strobes
 	"impact": true,                                 # the clock halts at a blow, colours drain at low health
+	"eyes": "all",                                  # which colours they see: "all", or without red, green, blue: "protan", "deutan", "tritan"
+	"eyes_much": 100,                               # percent of the correction
 	"swap_ab": false,                               # in menus: B selects and A goes back, as on Nintendo's
 	"rumble": true,                                 # controllers and phones
 	"peek": "open",                                 # a house that hides the player: "open" (a round window), "shift" (the camera moves)
@@ -138,7 +140,22 @@ static func _ints(d: Dictionary) -> Dictionary:
 	var out := {}
 	for k: Variant in d: if (k is String or k is int) and d[k] is int: out[k] = d[k]
 	return out
-func _ready() -> void: Lang.apply(values.language); Look.wear(values.theme)
+func _ready() -> void: Lang.apply(values.language); Look.wear(values.theme); _see()
+## The last layer of all: colours for eyes that miss some. Not there at all as long as nobody needs it.
+var _eyes: CanvasLayer
+func _see() -> void:
+	var kind: int = CHOICES.eyes.find(values.eyes)
+	if kind == 0:
+		if _eyes: _eyes.queue_free(); _eyes = null
+		return
+	if not _eyes:
+		_eyes = CanvasLayer.new(); _eyes.layer = 120
+		var r := ColorRect.new()
+		r.set_anchors_preset(Control.PRESET_FULL_RECT); r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		r.material = ShaderMaterial.new(); r.material.shader = load("res://shaders/eyes.gdshader")
+		_eyes.add_child(r); add_child(_eyes)
+	var m: ShaderMaterial = _eyes.get_child(0).material
+	m.set_shader_parameter("kind", kind); m.set_shader_parameter("much", values.eyes_much / 100.0)
 
 ## On and off so many times a second; slowly for whoever wants nothing to flash.
 func blink(hz: float) -> bool: return fmod(Time.get_ticks_msec() / 1000.0 * (hz if values.flashes else minf(hz, 0.5)), 1.0) < 0.5
@@ -157,6 +174,7 @@ func put(key: String, value: Variant) -> void:
 	if values[key] == value: return
 	values[key] = value
 	if key == "language": Lang.apply(value)
+	if key in ["eyes", "eyes_much"]: _see()
 	if key in ["language", "theme"]: Look.wear(values.theme)
 	changed.emit(key)
 	if volatile: return

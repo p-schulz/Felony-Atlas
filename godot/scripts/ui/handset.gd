@@ -228,6 +228,7 @@ func met() -> Array[String]:
 	if "mira" in l: l.erase("tipster")
 	return l.filter(func(w: String) -> bool: return w not in NAMELESS and _who(w).has("card"))
 func _contacts() -> void:
+	_row(tr("Call a taxi"), tr("Comes to you and drives anywhere at once: marker, job, home"), func() -> void: close(); Game.town.call_taxi(), { "who": "dispatch" })
 	for w in met(): _row(tr(_who(w).name), tr(_who(w).card), _to.bind("contact", w), { "who": w, "lines": 1 })
 	_head(tr("WHO LIKES YOU"))
 	for f: String in Game.story.rep: _bar(tr(Story.data.factions[f].name), Game.story.rep[f], Color(Story.data.factions[f].color).lightened(0.25))

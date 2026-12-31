@@ -50,7 +50,7 @@ Everything, sorted. The short version is in the [README](../README.md#the-short-
 - **Level crossings.** With barriers. The train does not brake. This is not a bug, it's a train.
 - **Multi-storey car parks.** You can drive up. All the way. The way down is shorter if you're in a hurry.
 - **Café terraces.** Tables, chairs, parasols, guests. Everything is loose except the guests' opinion of you.
-- **Taxi ranks.** Get driven for once. Or take the taxi. They leave the keys in.
+- **Taxi ranks.** Get driven for once. Or call one with the scanner. Or take the taxi. They leave the keys in.
 - **Noise barriers.** Along motorways where people live. They keep the noise out and, up to a point, you.
 - **Allotments, campsites, open-air pools.** Sheds, beans, tents, caravans, a five metre board. German summer, minus the rain. Plus the rain.
 - **Airports.** Runways with lights, terminals, jet bridges, a radar that turns. Every flight is delayed. Permanently.
@@ -267,6 +267,7 @@ In testing, therefore hidden until developer mode is on. Through Steam, on Windo
 - **Four questions before you start.** Language, brightness, text size, controls. Then it leaves you alone.
 - **As hard as you like.** Easy, normal, hard, or three sliders for damage, police and time. Nobody will know. It isn't written down anywhere, unlike the rest.
 - **Statistics.** Kilometres, money, minutes wanted, and a map with a dot for every crime. Print it out for your lawyer.
+- **Colours for every eye.** No red, no green, no blue: a filter moves what looks alike apart, on the map as well.
 - **Bigger text, bigger interface, no flashing lights, no shaking.** For eyes with opinions.
 - **17 cities in the box.** Amsterdam to Zurich. Built in seconds, no internet needed.
 - **English and German.** Es gibt keine Ausrede.

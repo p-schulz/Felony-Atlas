@@ -4548,3 +4548,8 @@ func t_record() -> void:
 	var kept := o.capture(); o.clear(); o.restore(bytes_to_var(var_to_bytes(kept)))
 	ok(o.crimes() == 2 and o.places.size() == 2 and o.of.earned == 70, "and it is kept", [o.of])
 	k.heat = 0.0; p.vx = 0.0
+	# A taxi by scanner, to the marker.
+	Game.money = 1000
+	Game.route.set_marker(Vector2(p.x + 220.0, p.y + 60.0)); Game.town.call_taxi()
+	ok(Game.story.asking.get("options", []).size() > 1, "it asks where to", [Game.story.asking])
+	Game.story.asking = {}

@@ -345,6 +345,8 @@ func _build() -> void:
 			var share := func(l: Array) -> Array: return l.map(func(v: Variant) -> Array: return [v, "%d %%" % (roundi(v * 100.0) if v is float else v)])
 			r = [_choice("SIZE OF TEXT", "text_size", share.call(Settings.CHOICES.text_size), "WHAT PEOPLE SAY, MESSAGES, ORDERS"),
 				_choice("SIZE OF THE INTERFACE", "ui_scale", share.call(Settings.CHOICES.ui_scale), "MAP, WEAPONS, MONEY AND ALL THE REST IN THE GAME"),
+				_choice("COLOURS YOU SEE", "eyes", [["all", "ALL"], ["protan", "NO RED"], ["deutan", "NO GREEN"], ["tritan", "NO BLUE"]], "MOVES COLOURS THAT LOOK ALIKE APART: PICTURE, MAP AND MENUS"),
+				_slide("STRENGTH", "eyes_much", "OF THE COLOURS MOVED APART"),
 				_switch("FLASHING LIGHTS", "flashes", "OFF: SIRENS SHINE STEADILY, NO MUZZLE FLASH, NOTHING FLICKERS"),
 				_switch("WEIGHT OF BLOWS", "impact", "A SHORT HALT WHEN SOMETHING HITS, SLOW MOTION FOR THE LAST ONE, NO COLOUR AT LOW HEALTH"),
 				_switch("RUMBLE", "rumble", "CONTROLLERS AND PHONES"),

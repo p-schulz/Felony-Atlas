@@ -1596,3 +1596,9 @@ Sofas, chairs and beds were made of boxes, like the shelves. Shelves still are. 
 - **The city map shows the crimes** where they happened: C, Y on a controller, or the button with three dots. The latest 1500.
 - `scripts/game/record.gd` counts, `Game.money` has a setter for it. A second crime of a kind within 25 m and 12 s is the same crime, otherwise a magazine would be thirty shootings. Saved with the world; worlds from before start at zero.
 - Pictures: `tests/shot.tscn -- map=musterstadt deeds plan` and `deeds menu=stats`. Test: `only=record`.
+
+## Colours for every eye, and a taxi by scanner
+
+- Options > Seeing and reading > **Colours you see**: no red, no green, no blue, with a strength. `shaders/eyes.gdshader` works out what such an eye loses (Machado et al. 2009) and moves it to channels it has. A last layer over picture, map and menus (`Settings._see()`); with "all" it does not exist and costs nothing.
+- It is one filter for everything, not a palette chosen by hand. Red against brown gets much easier, orange against brown a little harder. Nobody with such eyes has tried it yet.
+- **Call a taxi**: scanner > Contacts. The same goals as at a rank (marker, job, home, garage), ten dollars more, from anywhere on foot. Not with two stars, not indoors or below ground.
