@@ -101,6 +101,7 @@ For the technical version there is [progress.md](progress.md).
 92. [628 numbers](#92-628-numbers)
 93. [The way down is the way down](#93-the-way-down-is-the-way-down)
 94. [Reading the map](#94-reading-the-map)
+95. [No place like it](#95-no-place-like-it)
 
 ## 1. The port
 
@@ -1469,6 +1470,25 @@ One city did not want to be built at all. Munich crashed the generator, which ha
 <table><tr>
 <td width="50%"><img src="devlog/house-3.jpg" alt="Vienna, an arcade with customers."><br><sub>Vienna, an arcade with customers.</sub></td>
 <td width="50%"><img src="devlog/house-4.jpg" alt="Musterstadt, the museum of relocated streets. It was given a portico before it was given a collection."><br><sub>Musterstadt, the museum of relocated streets. It was given a portico before it was given a collection.</sub></td>
+</tr></table>
+
+## 95. No place like it
+
+*31 December*
+
+**First version:** the game saved itself every thirty seconds, when the menu opened, when the window closed and whenever it felt like it. Nothing that happened could be lost, so nothing that happened mattered much.
+
+**Now:** a story is saved at home. Not on a mission, not with a star, not from the menu. Whoever wants to keep the evening has to get it past the police first. That used to be the drive home. Now it is the last mission of the day.
+
+For this to work, everybody needs a home. Those who gave an address live there. Everybody else gets the building closest to where the story begins, without a lease and without being asked. In Stuttgart that is three metres from the start, which the housing market there has never offered anyone before.
+
+The menu says how many minutes would be lost. It does not say it kindly.
+
+The tutorial and the sandbox still save themselves. Nobody in there has anything to lose.
+
+<table><tr>
+<td width="50%"><img src="devlog/home-1.jpg" alt="One star, no save. It would be waiting in the kitchen."><br><sub>One star, no save. It would be waiting in the kitchen.</sub></td>
+<td width="50%"><img src="devlog/home-2.jpg" alt="47 minutes. The menu is only passing it on."><br><sub>47 minutes. The menu is only passing it on.</sub></td>
 </tr></table>
 
 ---

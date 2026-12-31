@@ -24,10 +24,13 @@ void vertex() {
 	p.xz += length(wind) * 0.35 * vec2(sin(g.y * 2.1 + clock * 0.7), cos(g.x * 1.7 - clock * 0.6));
 	v_a = share;
 	vec4 clip = PROJECTION_MATRIX * VIEW_MATRIX * vec4(p, 1.0);
-	POSITION = UV.y > amount ? vec4(2.0, 2.0, 2.0, 1.0) : clip;
-	v_lit = UV.y > amount || share < 0.01 || clip.w < 0.3 ? vec3(0.0) : lamplight(p, INV_VIEW_MATRIX[3].xyz);
+	// Most flakes are beside the picture, with all of their width: those need no light.
+	float rim = clip.w * 1.03 + size * big * 0.5 * abs(PROJECTION_MATRIX[1][1]) * max(1.0, VIEWPORT_SIZE.y / VIEWPORT_SIZE.x);
+	bool off = UV.y > amount || clip.w < 0.0 || max(abs(clip.x), abs(clip.y)) > rim;
+	v_lit = vec3(0.0);
+	if (!off && share >= 0.01 && clip.w >= 0.3) v_lit = lamplight(p, INV_VIEW_MATRIX[3].xyz);
 	v_a *= shown(v_lit);
-	if (v_a < 0.002) POSITION = vec4(2.0, 2.0, 2.0, 1.0);
+	POSITION = off || v_a < 0.002 ? vec4(2.0, 2.0, 2.0, 1.0) : clip;
 	POINT_SIZE = max(1.5, size * (fine < 1.0 ? 0.6 : 1.0) * big * 0.5 * VIEWPORT_SIZE.y * abs(PROJECTION_MATRIX[1][1]) / clip.w);
 	// Close to the eye they blur.
 	v_flake = vec3(fract(s.x * 91.7) * 6.28, 1.0 - smoothstep(5.0, 16.0, clip.w), 0.78 + 0.34 * fract(s.y * 57.3));
