@@ -295,6 +295,8 @@ func _build() -> void:
 				_choice("TRAFFIC", "traffic_radius", [[150, "150 M"], [250, "250 M"], [400, "400 M"], [600, "600 M"], [0, "ALL"]], "HOW FAR AROUND YOU THE CITY LIVES"),
 				_choice("CAMERA", "camera", [["above", "FROM ABOVE"], ["tilt", "TILTED"], ["follow", "TURNING"]], "TURNING: TILTED, WITH YOUR VIEW AHEAD ALWAYS UP"),
 				_slide("CAMERA ANGLE", "pitch", "OF THE TILTED CAMERA. LOWER: MORE HORIZON"),
+				_choice("WHEN SOMETHING HIDES YOU", "peek", [["open", "IT OPENS"], ["shift", "CAMERA MOVES"]], "IT OPENS: A ROUND WINDOW, AS IN TREES. BELOW A ROOF AND FROM ABOVE ALWAYS"),
+				_slide("RADIUS OF THE OPENING", "peek_size", "IN HOUSES AND IN TREES"),
 				_item("COMPARE IN PICTURES", func() -> void: _find_device(); _go("cams"), "CAMERAS AND CONTROLS"),
 				_choice("CARS AND PEOPLE", "size", [[100, "100 %"], [90, "90 %"], [80, "80 %"], [70, "70 %"], [60, "60 %"], [50, "50 %"]], "SMALLER: WIDER ROADS, MORE ROOM TO DRIVE"),
 				_switch("FUEL", "fuel", tr("VEHICLES RUN DRY. FILLING STATIONS EARN SOMETHING") + (tr(". FROM THE NEXT START") if Game.running else "")),

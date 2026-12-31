@@ -251,7 +251,9 @@ void fragment() {
 	int kind = int(v_kind.x + 0.5);
 	bool prop = kind == PROP, covered = int(v_misc.w + 0.5) >= 8;
 #ifdef CUTAWAY
-	if (!IN_SHADOW_PASS && cut_away(v_pos.xyz, FRAGCOORD.xy, covered ? 3.4 : 2.6)) discard;
+	// Ground opens only where it is a bridge or a hill, not where it rises a little.
+	float low = v_pos.w > 0.8 && (kind == GROUND || kind == LOOSE || kind == PLAIN || kind >= SLABS) ? 1.6 : 0.1;
+	if (!IN_SHADOW_PASS && (cut_away(v_pos.xyz, FRAGCOORD.xy, covered ? 3.4 : 2.6) || peek_away(v_pos.xyz, FRAGCOORD.xy, low))) discard;
 #endif
 	vec3 n = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz), pos = v_pos.xyz;
 	vec2 uv = UV, uv2;
@@ -486,6 +488,9 @@ void fragment() {
 		vec2 pw = covered ? vec2(0.0) : wx_surface(albedo, rough, metal, n, pos, v_pos.w, v_wet.x, v_wet.y, bias, pitched ? 0.0 : v_wet.w * (1.0 - glass), v_glow.a, 1.0 - dull);
 		if (pitched && wx_snow > 0.02) pw *= 1.0 - billow(albedo, rough, metal, n, pos, v_pos.w, v_edge, normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz), kind == TILES ? h : clamp(dot(slates, vec3(0.3, 0.6, 0.1)) * 7.0, 0.0, 1.0));
 		NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
+#ifdef CUTAWAY
+		albedo *= mix(0.2, 1.0, smoothstep(1.0, 1.07, peek_off(v_pos.xyz, low)));       // a dark rim, so that the window reads as one
+#endif
 		ALBEDO = to_output(albedo);
 		ROUGHNESS = rough;
 		if (dull > 0.0) SPECULAR = mix(0.12, 0.5, clamp(pw.x + pw.y, 0.0, 1.0));

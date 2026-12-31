@@ -8,7 +8,7 @@ varying vec3 v_pos;
 vec3 decode(vec3 c) { return c * (c * (c * 0.305306011 + 0.682171111) + 0.012522878); }
 void vertex() { v_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
 void fragment() {
-	if (cut_away(v_pos, FRAGCOORD.xy, 4.6) || lx_semantic > 0.5) discard;
+	if (cut_away(v_pos, FRAGCOORD.xy, 4.6) || peek_away(v_pos, FRAGCOORD.xy, 0.1) || lx_semantic > 0.5) discard;
 	vec4 m = texture(wx_macro, v_pos.xz * 0.9 + v_pos.y * 0.7);
 	vec2 e = min(UV, 1.0 - UV);
 	if (e.x + e.y < 0.10 * m.r || min(e.x, e.y) < 0.02 * m.g) discard;

@@ -23,7 +23,7 @@ void vertex() {
 	POSITION = PROJECTION_MATRIX * q;
 }
 void fragment() {
-	if (cut_away((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, FRAGCOORD.xy, 4.6)) discard;
+	if (cut_away((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, FRAGCOORD.xy, 4.6) || peek_away((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, FRAGCOORD.xy, 0.1)) discard;
 	float d = length(UV - 0.5) * 2.0, core = smoothstep(0.22, 0.06, d), halo = pow(max(0.0, 1.0 - d), 2.0);
 	ALBEDO = to_output((COLOR.rgb * halo + mix(COLOR.rgb, vec3(1.0), 0.18) * core * 1.8) * v_on);
 	ALPHA = clamp(halo + core, 0.0, 1.0);

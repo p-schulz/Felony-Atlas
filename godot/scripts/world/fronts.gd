@@ -25,7 +25,7 @@ func fit(size: float) -> void: _size = size; _wait = 0.0
 ## inside: how far in front of the camera nothing is drawn.
 func show_player(at: Vector3, on: bool, inside := 0.0) -> void:
 	material.set_shader_parameter("inside", inside)
-	material.set_shader_parameter("you", Vector4(at.x, at.y, at.z, 2.6 if on else 0.0))
+	material.set_shader_parameter("you", Vector4(at.x, at.y, at.z, 2.6 * Peek.size() if on else 0.0))
 
 ## Aerials and masts, a tile at a time.
 func _aerials(map: OsmMap, here: Dictionary, far: Callable) -> void:

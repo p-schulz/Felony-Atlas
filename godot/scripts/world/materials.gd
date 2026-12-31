@@ -217,14 +217,19 @@ func looks_of(e: Era) -> Image:
 		img.set_pixel(1, i, c); img.set_pixel(3, i, g); img.set_pixel(4, i, l)
 	return img
 
-## Surfaces that can be cut open over a tunnel cost more to draw: only while the player is in one.
+## Surfaces that can be cut open cost more to draw: only while the player is in a tunnel or behind something.
+const BY_TUNNEL := 1
+const BY_PEEK := 2
 var open := false
+var _openers := 0
 ## Both stay loaded: to read and compile one again took 70 ms at every tunnel.
 static var _shaders := {}
 static func _kept(path: String) -> Shader:
 	if not _shaders.has(path): _shaders[path] = load(path)
 	return _shaders[path]
-func set_open(on: bool) -> void:
+func set_open(on: bool, who := BY_TUNNEL) -> void:
+	_openers = _openers | who if on else _openers & ~who
+	on = _openers != 0
 	if on == open: return
 	open = on
 	for p: String in surface: surface[p].shader = _kept("res://shaders/%s%s.gdshader" % [{ "solid": "surface", "cut": "surface_cut", "blend": "surface_blend" }[p], "_open" if on else ""])

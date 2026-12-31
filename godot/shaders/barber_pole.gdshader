@@ -6,7 +6,7 @@ uniform vec3 class_colour = vec3(1.0);
 varying vec3 at;
 void vertex() { at = VERTEX; }
 void fragment() {
-	if (!IN_SHADOW_PASS && cut_away((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, FRAGCOORD.xy, 4.6)) discard;
+	if (!IN_SHADOW_PASS && (cut_away((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, FRAGCOORD.xy, 4.6) || peek_away((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, FRAGCOORD.xy, 0.1))) discard;
 	float up = at.y * 3.0 - atan(at.z, at.x) / TAU - TIME * 0.35;
 	float s = fract(up), w = fwidth(at.y) * 3.0 + 0.01;
 	vec3 c = vec3(0.93, 0.92, 0.88);

@@ -1574,3 +1574,14 @@ Sofas, chairs and beds were made of boxes, like the shelves. Shelves still are. 
 - A house takes about 5 ms longer to build
 
 `godot --path . res://tests/pieces.tscn` shows the pieces side by side, `-- raw` the meshes by themselves.
+
+## When something hides the player
+
+- Options > Game > **When something hides you**. "It opens" (the default): houses, roofs, bridges, canopies and what hangs on them get a round window around the player, as tree crowns always had. "Camera moves": it rises until it sees over the roof, and comes closer when it looks over the shoulder. That is what the turning camera did before; the tilted one does it now too.
+- **Radius of the opening**: 50 to 250 %, for trees as well. At 100 % it is 3.4 to 9 m, wider the higher the camera is. That is the widest it gets: at the edge of a roof it is as small as the player and grows with the distance they would have to walk to be seen again (`Peek.depth`, eight directions).
+- Moving is no help below a roof or in the view from above. There the window opens in both cases. Indoors, in tunnels and in the underground everything is as it was.
+- `scripts/game/peek.gd` looks along the line from the player to the camera in the height grid. It opens once the player's middle is hidden, stays while a shoulder is, and for 0.45 s more, so that a row of houses does not flicker. The camera waits 0.7 s before it comes down again.
+- The window is `peek_away()` in `shaders/cut.gdshaderinc`: a cone from the camera to the player. What is behind them or lower than their chest stays, so of a wall a stump remains. Shadows stay too. The surfaces use their second shader, the one for tunnels, only while something is open.
+- Vehicles and people never open. Behind a bus one is hidden, for as long as the bus is there.
+- Pictures: `tests/shot.tscn -- map=musterstadt tilt hidden=wall:3 pitch=25 set=peek:shift` (or `hidden=roof`; the number picks the place). Test: `only=peek`.
+- Seen in still pictures. How it feels at speed, and what it costs on a phone, is not known.

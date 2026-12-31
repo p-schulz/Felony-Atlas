@@ -218,7 +218,7 @@ func _through(e: Cameras.Eye) -> void:
 	e.blind = Game.now + 45.0          # nobody else looks through it meanwhile
 	if _look == null: _look = Camera3D.new(); _look.fov = 72.0; _look.far = Game.main.camera.far; add_child(_look)
 	_look.position = World.to_godot(e.x, e.y, e.h + 3.6)
-	_look.current = true
+	_look.current = true; Game.main.peek.close()
 
 # ---------- the eraser ----------
 ## The map key while the view is on: the street one stands in is gone from the map of the police.

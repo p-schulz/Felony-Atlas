@@ -10,4 +10,4 @@ void vertex() {
 	// Loose pieces leave a hole in their tile (surface.gdshaderinc).
 	if (g < 0 || (which >> g & 1) == 0 || int(CUSTOM0.b * 255.0 + 0.5) >= 64 || IN_SHADOW_PASS || lx_semantic > 0.5) VERTEX = vec3(0.0);
 }
-void fragment() { if (cut_away(v_at, FRAGCOORD.xy, 4.6)) discard; ALBEDO = INK; }
+void fragment() { if (cut_away(v_at, FRAGCOORD.xy, 4.6) || peek_away(v_at, FRAGCOORD.xy, 0.1)) discard; ALBEDO = INK; }

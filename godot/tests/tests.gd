@@ -28,7 +28,7 @@ func _ready() -> void:
 	main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	main.set_process(false)
-	for t: String in ["live"] if only == "live" else ["packages", "textures", "daylight", "weather", "small", "bench", "start", "enter", "jobs", "combat", "medics", "bumps", "corners", "reel", "sandbox", "deeds", "town", "sites", "police", "search", "duty", "beat", "stream", "finds", "tank", "heli", "water", "poles", "props", "bikes", "places", "trade", "rules", "rails", "news", "app", "money", "extras", "streets", "power", "load", "below", "furniture", "indoors", "tunnels", "santa", "festive", "feasts", "gifts", "race", "feats", "plants", "fire", "fronts", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "ink", "pages", "scanner", "doubts", "again", "editor", "traffic", "input", "look", "choices", "signs", "works", "size", "ui", "film", "worlds", "sound", "maker", "boarding", "damage", "churches", "tracks", "outskirts", "clothes", "impact", "habits", "alarms", "horns", "drinks", "interface", "themes", "deco", "net", "company", "eras", "modes", "edges"]:
+	for t: String in ["live"] if only == "live" else ["packages", "textures", "daylight", "weather", "small", "bench", "start", "enter", "jobs", "combat", "medics", "bumps", "corners", "reel", "sandbox", "deeds", "town", "sites", "police", "search", "duty", "beat", "stream", "finds", "tank", "heli", "water", "poles", "props", "bikes", "places", "trade", "rules", "rails", "news", "app", "money", "extras", "streets", "power", "load", "below", "furniture", "indoors", "tunnels", "santa", "festive", "feasts", "gifts", "race", "feats", "plants", "fire", "fronts", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "ink", "pages", "scanner", "doubts", "again", "editor", "traffic", "input", "look", "choices", "signs", "works", "size", "ui", "film", "worlds", "sound", "maker", "boarding", "damage", "churches", "tracks", "outskirts", "clothes", "impact", "habits", "alarms", "horns", "drinks", "interface", "themes", "deco", "net", "company", "eras", "modes", "edges", "peek"]:
 		if only and t not in only.split(",") and t != "start": continue
 		var t0 := Time.get_ticks_msec()
 		var f := failed
@@ -1700,6 +1700,59 @@ func t_gifts() -> void:
 	ok(not g.on and not Game.magic._worn, "Christmas is over, and the costume is off")
 	Game.magic.clear()
 ## Under the streets.
+func t_peek() -> void:
+	await fresh()
+	var m := Game.map
+	var p := Game.player
+	var before := [main.tilt, main.follow, main.pitch, Settings.values.peek, Settings.values.peek_size]
+	main.set_camera("tilt"); main.pitch = deg_to_rad(55.0); main._turn_to = 0.0; main.cam_turn = 0.0
+	# In the open, and with a high house to the south, where the camera is.
+	var free := Vector2.INF
+	var behind := Vector2.INF
+	for i in 40000:
+		var q := Vector2(randf_range(-1, 1), randf_range(-1, 1)) * (float(main.world.half) - 60.0)
+		var h := m.height(q.x, q.y, 0.0)
+		if is_nan(h) or h > 1.0 or m.blocked(q.x, q.y, h) or m.height(q.x, q.y, 1e4) > h + 1.0: continue
+		var top := 0.0
+		for d in range(1, 26): top = maxf(top, m.height(q.x, q.y - d, 1e4))
+		if top < 1.0: free = q
+		elif m.height(q.x, q.y - 2.0, 1e4) > h + 9.0: behind = q
+		if free.is_finite() and behind.is_finite(): break
+	ok(free.is_finite() and behind.is_finite(), "both places", [free, behind])
+	Settings.put("peek", "open")
+	p.stand(free.x, free.y, m.height(free.x, free.y, 0.0), 0.0); main.snap_camera(); main.peek._warm = 0.0; main.follow_player(0.01)
+	ok(main.peek.wide == 0.0 and not main.world.mats.open, "nothing opens in the open")
+	p.stand(behind.x, behind.y, m.height(behind.x, behind.y, 0.0), 0.0); main.snap_camera()
+	ok(main.peek.wide == 1.0 and main.world.mats.open and main._climb == 0.0, "a house opens, the camera stays")
+	var t0 := Time.get_ticks_usec()
+	for i in 200: main.peek.hidden(main.camera.position)
+	print("peek: %.0f us a look" % ((Time.get_ticks_usec() - t0) / 200.0))
+	p.stand(free.x, free.y, m.height(free.x, free.y, 0.0), 0.0); main.follow_player(0.05)
+	ok(main.peek.wide > 0.9, "not shut at once")
+	for i in 40: main.follow_player(0.05)
+	ok(main.peek.wide == 0.0 and not main.world.mats.open, "but soon")
+	# Walking in behind the house: small at the edge, then wider, and never by a jump.
+	var wide: Array[float] = []
+	var way := Vector2(behind.x, behind.y)
+	while way.y < behind.y + 60.0 and not is_nan(m.height(way.x, way.y, 0.0)):
+		p.stand(way.x, way.y, 0.0, 0.0); main.follow_player(0.0)
+		if main.peek.wide == 0.0: break
+		wide.append(main.peek.radius); way.y += 0.25
+	ok(wide.size() > 8 and wide[-1] < 2.5 and wide.max() > wide[-1] + 1.0, "small at the edge", [wide.size(), snappedf(wide[-1], 0.1), snappedf(wide.max(), 0.1)])
+	t0 = Time.get_ticks_usec()
+	for i in 100: main.peek.depth(main.camera.position, 5.0)
+	print("peek: %.0f us a measure" % ((Time.get_ticks_usec() - t0) / 100.0))
+	Settings.put("peek", "shift")
+	p.stand(behind.x, behind.y, m.height(behind.x, behind.y, 0.0), 0.0)
+	for i in 40: main.follow_player(0.05)
+	ok(main.peek.wide == 0.0 and main._climb > 0.1, "or the camera moves and the house stays shut", main._climb)
+	main.set_camera("above"); main.snap_camera()
+	ok(main._climb == 0.0, "from above there is nowhere to move to")
+	Settings.put("peek_size", 200)
+	ok(Peek.size() == 2.0 and main.world.plants.material.get_shader_parameter("you").w < 7.0, "wider")
+	main.snap_camera()
+	ok(absf(main.world.plants.material.get_shader_parameter("you").w - 6.8) < 0.01, "trees too")
+	Settings.put("peek", before[3]); Settings.put("peek_size", before[4]); main.tilt = before[0]; main.follow = before[1]; main.pitch = before[2]; main.snap_camera()
 func t_tunnels() -> void:
 	await main.world.load_map("res://maps/stuttgart-small.fmap"); main.start({ "seed": 5 }); main.menu.visible = false
 	var m := Game.map
@@ -3739,6 +3792,7 @@ func t_input() -> void:
 	# Nearly level: low behind the player, and never inside a house.
 	Settings.put("camera", "tilt"); Settings.put("pitch", 10); main._turn_to = 0.0; main.cam_turn = 0.0
 	var buried := 0; var low := 99.0; var lain := 0; var mid := int(main.world.half) - 40
+	Settings.put("peek", "shift")          # the camera gets out of the way
 	for n in 3000:
 		if lain >= 40: break
 		var x := float(n * 41 % (2 * mid) - mid); var y := float(n * 97 % (2 * mid) - mid)
@@ -3756,6 +3810,7 @@ func t_input() -> void:
 	var bare: Array = Livery.LOOKS.keys().filter(func(c: String) -> bool: return Livery.numbers(c).size() != 18 or not ResourceLoader.exists("res://assets/textures/livery_%s_half.webp" % c))
 	ok(bare.is_empty() and Livery.of("de") == "de" and Livery.of("ca") == "us" and Livery.of("<null>") == "int", "liveries by country", bare)
 	# Against a house wall behind the player the camera rises until nothing is in between.
+	var behind := 0; var shut := 0
 	var hidden := 0; var walls := 0; var half := int(main.world.half) - 40
 	for n in 4000:
 		if walls >= 60: break
@@ -3773,7 +3828,19 @@ func t_input() -> void:
 			for i in range(1, 80):
 				var w: Vector3 = body.lerp(main.camera.position, i / 80.0)
 				if Game.map.height(w.x, -w.z, 1e4) > w.y + 0.3: hidden += 1; break
+			# The same place where houses open instead: hidden there means open.
+			Settings.put("peek", "open")
+			for i in 60: main._camera(0.03)
+			for i in range(1, 80):
+				var w: Vector3 = body.lerp(main.camera.position, i / 80.0)
+				if Game.map.height(w.x, -w.z, 1e4) > w.y + 0.3:
+					behind += 1
+					if main.peek.wide < 1.0: shut += 1
+					break
+			Settings.put("peek", "shift")
 	ok(hidden == 0 and walls > 0, "never behind a house", [hidden, walls])
+	ok(behind > 5 and shut == 0, "or the house opens", [shut, behind])
+	Settings.put("peek", "open")
 	Settings.put("camera", "above")
 	main._camera(0.03)
 	ok(main.cam_turn == 0.0 and not main.tilt, "and back to north up")

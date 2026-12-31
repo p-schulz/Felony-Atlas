@@ -14,7 +14,7 @@ const INKED := { "ink_brightness": 100, "ink_contrast": 100, "ink_saturation": 1
 	"ink_tint": "pages", "ink_accent": "red", "ink_red": 100, "ink_hue": 100, "ink_hatch": 100, "ink_wobble": 100 }
 const LOOK := { "shade": 170, "brightness": 100, "contrast": 100, "saturation": 100 }
 const RANGES := { "ink_brightness": [60, 180], "ink_contrast": [50, 160], "ink_saturation": [0, 200], "ink_mid": [50, 160], "ink_light": [60, 145], "ink_half": [0, 200], "ink_lift": [0, 100], "ink_ground": [0, 200], "ink_red": [0, 160], "ink_dark": [0, 200], "ink_hatch": [0, 160], "ink_wobble": [0, 300], "ink_hue": [0, 200],
-	"brightness": [60, 180], "contrast": [50, 160], "saturation": [0, 200], "shade": [50, 300], "pitch": [10, 85], "ink": [30, 200],
+	"brightness": [60, 180], "contrast": [50, 160], "saturation": [0, 200], "shade": [50, 300], "pitch": [10, 85], "peek_size": [50, 250], "ink": [30, 200],
 	"comic_brightness": [60, 180], "comic_contrast": [50, 160], "comic_saturation": [0, 200], "comic_warmth": [-100, 100], "comic_vignette": [0, 100], "comic_grain": [0, 300], "comic_rain": [20, 300] }   # sliders, in steps of 10 (pitch: 5)
 
 const CHOICES := { "ink_tint": ["pages", "cold", "sepia", "grey", "petrol"], "ink_accent": ["red", "amber", "petrol", "violet", "none"], "inked": ["off", "films", "moves", "always"], "day_minutes": [6, 12, 24, 48, 120, 240, 480, 1440, 0], "ui_scale": [0.75, 0.9, 1.0, 1.15, 1.3, 1.5], "text_size": [100, 125, 150, 175, 200], "names": ["invented", "real"], "scenes": ["comic", "film", "dialog"], "intro": ["both", "comic", "film", "none"], "comic_steps": [4, 6, 8, 12, 24], "comic_fps": [12, 24, 30, 60], "fps": [0, 30, 60, 90, 120, 144], "scale3d": [50, 60, 75, 85, 100], "msaa": [0, 1, 2, 3], "shadow_size": [2048, 4096, 8192], "view": [25, 35, 50, 75, 100, 125, 150], "objects": [30, 50, 75, 100, 150, 200], "detail": ["low", "medium", "high", "ultra"] }
@@ -70,6 +70,8 @@ var values := {
 	"impact": true,                                 # the clock halts at a blow, colours drain at low health
 	"swap_ab": false,                               # in menus: B selects and A goes back, as on Nintendo's
 	"rumble": true,                                 # controllers and phones
+	"peek": "open",                                 # a house that hides the player: "open" (a round window), "shift" (the camera moves)
+	"peek_size": 100,                               # % of the radius of that window, and of the one in tree crowns
 	"shake": true,                                  # the camera, at a bang
 	"names": "invented",                            # of shops and firms, or "real" as on the map
 	"map_server": "",                               # instead of the one the game was published with

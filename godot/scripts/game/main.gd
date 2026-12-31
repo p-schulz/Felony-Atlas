@@ -20,6 +20,7 @@ var city := CityMap.new()
 var paper := Paper.new()
 var app := Handset.new()
 var photo := PhotoMode.new()
+var peek := Peek.new()
 var film := Cinema.new()
 var pages := ComicPages.new()
 var veil := Veil.new()
@@ -32,6 +33,7 @@ var follow := false                # tilted, and turning with the player
 var cam_turn := 0.0                # radians from north at the top, counter-clockwise
 var _turn_to := 0.0                # where the mouse or the right stick has turned it
 var _reach := 40.0                 # how far the flat camera is from the player, m
+var _perch := 0.0                  # seconds it stays up there after the last roof
 var _climb := 0.0                  # how far the camera rises to see over roofs, radians
 var _cross := 0.3                  # the crosshair's height on the screen while the mouse turns the camera
 var cam_h := 40.0
@@ -471,6 +473,7 @@ func start(options := {}) -> void:
 	Game.places.setup()
 	Game.below.setup()
 	Game.tunnels.setup()
+	peek.warm()
 	if home: Game.places.move_in(at)
 	Game.turf = Turf.new()
 	Game.duty.setup()
@@ -1395,7 +1398,7 @@ func _draw_agents() -> void:
 	_ring.position = World.to_godot(p.x, p.y, p.h + 0.04)
 
 func _camera(dt: float) -> void:
-	if Cinema.on: film.frame(dt)
+	if Cinema.on: peek.close(); film.frame(dt)
 	else: follow_player(dt)
 	_inks(dt)
 ## A film is over. After the first one the phone may say why it rings.
@@ -1431,7 +1434,7 @@ func follow_player(dt: float) -> void:
 		# Flat: closer, tied to the player and not to the road ahead, and in front of what stands in the way.
 		var flat := _flat()
 		var far := cam_h * 0.987
-		if flat > 0.0: far = _clear_way(a, far * lerpf(1.0, 0.45, flat))
+		if flat > 0.0: far = _clear_way(a, far * lerpf(1.0, 0.45, flat)) if peek.shifts() else far * lerpf(1.0, 0.45, flat)
 		_reach = far if flat == 0.0 else _reach + (far - _reach) * minf(1.0, dt * (12.0 if far < _reach else 1.5))
 		var here := World.to_godot(hold.x, hold.y, p.h + 1.2 * Game.size)
 		at = at.lerp(here, flat * 0.7)
@@ -1462,7 +1465,8 @@ func follow_player(dt: float) -> void:
 		r = maxf(r, minf(Vector2(slant * cos(low - half) - cos(low), slant * sin(half) * s.x / maxf(1.0, s.y)).length() * (cam_h + up) + 25.0, 1000.0))
 	r = minf(r, maxf(Settings.object_reach(), cam_h + up))
 	view.view.set_cull(x, y, r)
-	Game.tunnels.view(camera.position, hh)
+	peek.update(camera.position, dt, cam_h)
+	Game.tunnels.view(hh)
 	var radius: int = Settings.get_value("traffic_radius")
 	if Game.traffic and radius > 0: Game.traffic.set_focus(x, y, radius, r)
 	world.sun.directional_shadow_max_distance = (minf((minf(cam_h, _reach * 1.02) + up) * 1.6 * maxf(1.0, 0.83 / sin(pitch)), 230.0) if tilt else (cam_h + up) * 1.1) + 25.0
@@ -1497,8 +1501,10 @@ func _turn_camera(dt: float) -> void:
 		if _pitched <= 0.0: Settings.put("pitch", roundi(rad_to_deg(pitch)))
 	cam_turn = wrapf(cam_turn, -PI, PI)
 	hud.minimap.turn = cam_turn
-	var up := on or tilt and _flat() > 0.0
+	var up := tilt and peek.shifts()          # otherwise what is in the way opens
 	var want := clampf(_over_roofs() - pitch, 0.0, STEEP - pitch) if up else 0.0
+	_perch = 0.7 if want >= _climb - 0.02 and want > 0.0 else maxf(0.0, _perch - dt)
+	if want < _climb and _perch > 0.0 and dt > 0.0: want = _climb
 	if tilt and Game.below.on(): want = maxf(want, deg_to_rad(FLAT) - pitch)          # below ground there are walls all round
 	_climb += (want - _climb) * minf(1.0, dt * (7.0 if want > _climb else 2.0)) if up else -_climb
 ## 0: from above, 1: over the shoulder.

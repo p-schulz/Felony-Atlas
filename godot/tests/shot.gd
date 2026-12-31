@@ -63,6 +63,24 @@ func _ready() -> void:
 	if a.has("h"):
 		Game.player.stand(Game.player.x, Game.player.y, float(a.h), float(a.get("yaw", "1")))
 		if a.has("drive"): Game.player.enter(Game.new_car("car", Game.player.x, Game.player.y, float(a.h), float(a.get("yaw", "1")), 0xb3202a, -90))
+	# hidden=wall|roof[:n]: where a house (high or not) stands before the camera, or under a roof or bridge; the n-th such place.
+	if a.has("hidden"):
+		var m := Game.map
+		var left := int(str(a.hidden).get_slice(":", 1)) if ":" in a.hidden else 0
+		var found := false
+		for i in 60000:
+			if i == 0: seed(3)
+			var q: Vector2 = Vector2(randf_range(-1, 1), randf_range(-1, 1)) * (main.world.half - 60.0)
+			var h := m.height(q.x, q.y, 0.0)
+			if is_nan(h) or h > 3.0 or m.blocked(q.x, q.y, h) or m.wet(q.x, q.y) == 1: continue
+			var top := m.height(q.x, q.y, 1e4)
+			if a.hidden.begins_with("roof") and (top < h + 3.0 or m.covered(q.x, q.y, h)): continue
+			if a.hidden.begins_with("wall") and (top > h + 1.0 or m.height(q.x, q.y - 2.0, 1e4) < h + 9.0): continue
+			if left == 0 and a.has("back"): q.y += float(a.back); h = m.height(q.x, q.y, 0.0)          # m away from the wall, to its edge
+			left -= 1
+			if left >= 0: continue
+			Game.player.stand(q.x, q.y, h, -1.2); found = true; print("frame hidden at ", q, " h ", h, " top ", top); break
+		if not found: print("frame hidden: nowhere")
 	if a.has("wet"): main.world.weather.wet = 1.0; main.world.weather.puddles = 0.2
 	if a.has("cover"): main.world.weather.cover = 1.0
 	if a.has("turn") or a.has("intro"): await _strip(main, a); return

@@ -22,7 +22,7 @@ void vertex() {
 	UV2.x = max(0.0, UV.x) * (0.72 + 0.28 * sin(wx_time * (1.6 + 2.0 * fract(UV.y * 7.3)) + (UV.y + dice) * 40.0));
 }
 void fragment() {
-	if (!IN_SHADOW_PASS && cut_away((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, FRAGCOORD.xy, 4.6)) discard;
+	if (!IN_SHADOW_PASS && (cut_away((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, FRAGCOORD.xy, 4.6) || peek_away((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, FRAGCOORD.xy, 0.1))) discard;
 	if (lx_semantic > 0.5) discard;
 	vec3 n = normalize(v_n) * (FRONT_FACING ? 1.0 : -1.0), albedo = v_paint;
 	float shine = UV2.x;

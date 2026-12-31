@@ -49,10 +49,9 @@ func _show() -> void:
 	_dark.scale = Vector3.ONE * (Game.world.half * 2.0 / 9000.0 if _wide <= 0.0 else 1.0)
 	if _wide <= 0.0: _dark.position = Vector3(0, -30, 0); RenderingServer.global_shader_parameter_set("lx_cut", Vector4.ZERO)
 ## Once the camera stands. half: m from the middle of the picture to its upper edge.
-func view(eye: Vector3, half: float) -> void:
+func view(half: float) -> void:
 	if _wide <= 0.0: return
 	var p := Game.player
 	var at := World.to_godot(p.x, p.y, p.h)
 	_dark.position = at - Vector3(0, 9.0, 0)
-	RenderingServer.global_shader_parameter_set("lx_eye", eye)
 	RenderingServer.global_shader_parameter_set("lx_cut", Vector4(at.x, at.y, at.z, maxf(14.0, half * 1.05) * smoothstep(0.0, 1.0, _wide)))

@@ -24,7 +24,7 @@ void vertex() {
 	v_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 void fragment() {
-	if (!IN_SHADOW_PASS && cut_away(v_pos, FRAGCOORD.xy, 4.6)) discard;
+	if (!IN_SHADOW_PASS && (cut_away(v_pos, FRAGCOORD.xy, 4.6) || peek_away(v_pos, FRAGCOORD.xy, 0.1))) discard;
 	if (lx_semantic > 0.5) { ALBEDO = vec3(0.0); SPECULAR = 0.0; ROUGHNESS = 1.0; EMISSION = to_output(class_colour); }
 	else {
 		vec3 n = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz), albedo = COLOR.rgb * 0.6;
