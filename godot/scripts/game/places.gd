@@ -447,8 +447,19 @@ func _garage(q: Dictionary) -> void:
 		while c.color == was: c.color = Game.CAR_COLORS[Game.rng.randi() % Game.CAR_COLORS.size()]
 		c.blood_m = 0.0; c.curb = false
 		_hide(1, tr("Nobody recognises the car."))])
+	if Tuning.can(c): o.append([tr("Upgrade"), func() -> void: _tune(q, c)])
 	if stored.size() < SPACES: o.append([tr("Leave it here"), func() -> void: _store(c)])
 	_ask(title(q), o, sub)
+func _tune(q: Dictionary, c: CarBody) -> void:
+	var o: Array[Array] = []
+	for id: String in Tuning.PARTS:
+		var n := Tuning.stage(c, id)
+		if n >= Tuning.MOST: continue
+		var cost := Tuning.cost(c, id)
+		o.append(["%s %d · %s" % [tr(Tuning.PARTS[id].name), n + 1, price(cost)], func() -> void:
+			if pay(cost): Tuning.fit(c, id); Game.sound.ui("pickup", -8.0); Bus.note.emit(tr(Tuning.PARTS[id].what)); Game.save.due = true
+			_tune(q, c)])
+	_ask(Lang.vehicle(tr("Upgrades for the {car}"), c.color, c.type), o, tr("It stays with the vehicle. Lose it, and you lose this.") if o else tr("There is nothing left to improve. Except the driver."))
 func _store(c: CarBody) -> void:
 	var p := Game.player
 	if c.job: Bus.note.emit(tr("Somebody is waiting for this one.")); return

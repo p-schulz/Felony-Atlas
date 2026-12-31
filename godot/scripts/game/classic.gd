@@ -82,6 +82,7 @@ var tank_hint := 0.0
 var turret := 0.0                  # -1 .. 1
 var aim := Vector2.INF             # the crosshair on the ground, with mouse aim
 var record := Record.new()
+var skills := Skills.new()
 var stats := { "shots": 0, "shells": 0, "knockdowns": 0, "wrecks": 0, "arrests": 0, "knockouts": 0, "units": 0 }
 # What the police know: where the player was last, which car, which jacket. INF, null, -1: nothing.
 var known := Vector2.INF
@@ -501,7 +502,7 @@ func damage(c: CarBody, amount: float, cause := "shot") -> void:
 	if c == Game.player.car and Game.feats.on("cover") or Game.magic.safe(c): return
 	if Game.session and Game.session.shared.damaged(c, amount, cause): return      # its owner knows what it took
 	hp_of(c)
-	c.hp -= amount
+	c.hp -= amount * Tuning.hurt(c) * (skills.edge("drive", "dents") if cause == "self" and c == Game.player.car else 1.0)
 	if (cause == "shot" or cause == "blast") and c.police and _t - c.crime_at > 3.0: c.crime_at = _t; crime("police", c.x, c.y)
 	if c.hp < max_hp(c) * 0.5 and c not in ailing and c.type not in ["bicycle", "scooter", "rowboat", "trailer", "caravan"]: ailing.append(c)
 	if c.hp <= 0.0 and c.burn <= 0.0:
@@ -993,7 +994,7 @@ func update(dt: float) -> void:
 			else: bump(ref, im.speed)
 			if im.speed > 6.0 and p.speed() > 5.0: crime("ram", ref.x, ref.y)
 	if p.aloft and p.car.type == "heli" and not Magic.is_sleigh(p.car) and Game.feats: Game.feats.note("heli")
-	if p.landed > 4.0 and not Game.feats.on("jump"): hurt_player((p.landed - 4.0) * 11.0)
+	if p.landed > 4.0 and not Game.feats.on("jump"): hurt_player((p.landed - 4.0) * 11.0 * skills.edge("foot", "falls"))
 	hurt += dt
 	if hurt > 8.0: health = minf(100.0, health + dt * 2.0)
 	if p.car and p.car.type == "tank": p.car.turret_yaw = wrapf(p.car.turret_yaw + turret * 1.6 * dt, -PI, PI)

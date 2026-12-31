@@ -1602,3 +1602,12 @@ Sofas, chairs and beds were made of boxes, like the shelves. Shelves still are. 
 - Options > Seeing and reading > **Colours you see**: no red, no green, no blue, with a strength. `shaders/eyes.gdshader` works out what such an eye loses (Machado et al. 2009) and moves it to channels it has. A last layer over picture, map and menus (`Settings._see()`); with "all" it does not exist and costs nothing.
 - It is one filter for everything, not a palette chosen by hand. Red against brown gets much easier, orange against brown a little harder. Nobody with such eyes has tried it yet.
 - **Call a taxi**: scanner > Contacts. The same goals as at a rank (marker, job, home, garage), ten dollars more, from anywhere on foot. Not with two stars, not indoors or below ground.
+
+## Skills and upgrades
+
+- **Skills**: driving, on foot, shooting, scanning, five levels each. One gets better by doing it; there is nothing to choose or buy. Scanner > Skills, the page that had been kept free.
+- `scripts/game/skills.gd`: `LIST` says what a level changes, `STEPS` how many points it takes (100, 300, 700, 1500, 3000), `edge(skill, what)` is asked where it matters: grip in corners and dents of one's own car, running, falls, breath, fists, spread and pause of guns, reach and charging of the scanner. At level 0 everything is 1, as it was.
+- Points: 30 m of driving, 8 m of running, 4 for a hit, 5 for a blow, 25 for a cell of the scanner. The last level of driving is 90 km away. Guessed, not played.
+- **Upgrades** at the garage for cars, vans, buses, lorries and motorcycles: engine (+13 % pull, +6 % top speed a stage), tyres (+9 % grip, the third set does not go flat on spike strips), armour (-18 % damage). Three stages, each twice the price of the one before, from 400, 600 and 800.
+- `scripts/game/tuning.gd` keeps them as metadata on the `CarBody`, so the C++ library did not change. They stay with the vehicle, in a garage space and in the saved world, and are gone when it is.
+- Pictures: `tests/shot.tscn -- map=musterstadt skilled app=skills`. Test: `only=skills`.

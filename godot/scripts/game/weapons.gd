@@ -160,7 +160,7 @@ func strike(t: Dictionary, dmg: float, power: float, burning := false) -> void:
 	if Game.feats.on("triple"): dmg *= 3.0; power = maxf(power, 0.75)
 	var p := Game.player
 	var k := Game.classic
-	if LIST[current].kind == "gun": Game.tally.hit()
+	if LIST[current].kind == "gun": Game.tally.hit(); Game.classic.skills.more("shoot", Skills.HIT)
 	match t.kind:
 		"ped":
 			if not k.knockdown(t.o, p.x, p.y, false, power, 1.2, burning): return
@@ -244,7 +244,7 @@ func fire() -> void:
 	var w: Dictionary = LIST[current]
 	var driving := p.mode == PlayerBody.CAR
 	if driving and current not in FROM_CAR and not (current == "gift" and Magic.is_sleigh(p.car)): Bus.note.emit("Only the pistol or the submachine gun from the wheel."); k.cool = 1.0; return
-	k.cool = w.cool
+	k.cool = w.cool * (k.skills.edge("shoot", "pause") if w.kind == "gun" else 1.0)
 	k.fired = 0.0
 	if w.kind != "flame" or _flick <= 0.0: Game.sound.play(w.sound, p.x, p.y, p.h + 1.3, -3.0); _flick = 0.22
 	match w.kind:
@@ -305,7 +305,7 @@ func _shoot(w: Dictionary, driving: bool) -> void:
 	var hits := {}
 	var ends: Array[Vector3] = []
 	for i in w.get("pellets", 1):
-		var spread: float = w.spread
+		var spread: float = w.spread * k.skills.edge("shoot", "spread")
 		var d := dir.rotated(randfn(0.0, spread * 0.5)) if spread > 0.0 else dir
 		var hit := _ray(me, p.h, d, w.range, list, best)
 		var end: Vector2 = me + d * float(hit.d)
@@ -355,6 +355,7 @@ func _hit(w: Dictionary) -> void:
 	Game.sound.play("hit_metal" if best.kind == "vehicle" else "body" if pushes else "punch", best.at.x, best.at.y, p.h + 1.0, -8.0 if pushes else -3.0)
 	if not pushes: Game.impact.landed(Vector3(best.at.x, best.at.y, best.o.h + 1.2), false, { "punch": 0.045, "kick": 0.06, "bat": 0.075 }[way])
 	if best.kind == "box": Game.sandbox.knock(best.o, Vector2.from_angle(p.yaw) * { "push": 2.0, "run": 3.5, "punch": 1.5, "kick": 4.0, "bat": 5.0 }[way], p.h + 0.7); return
+	if best.kind in ["ped", "officer"] and not pushes: k.skills.more("foot", Skills.BLOW)
 	if best.kind in ["ped", "officer", "dummy"]:
 		var far: bool = Game.feats.on("punch")
 		var last: Variant = k.downed.back() if far and k.downed else null
@@ -364,7 +365,7 @@ func _hit(w: Dictionary) -> void:
 			return
 		# Santa has a word with whoever does this, at once.
 		var santa: bool = best.kind == "ped" and best.o.is_santa() and not pushes
-		if not far and not santa and not k.blow(best.o, best.unit, way, p.x, p.y, 3.0 if Game.feats.on("triple") else 1.0):
+		if not far and not santa and not k.blow(best.o, best.unit, way, p.x, p.y, (3.0 if Game.feats.on("triple") else 1.0) * k.skills.edge("foot", "fists")):
 			if not pushes: k.crime("brawl", p.x, p.y)
 			return
 		if best.unit: best.unit.hp = 1

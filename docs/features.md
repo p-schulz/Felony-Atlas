@@ -137,6 +137,7 @@ Everything, sorted. The short version is in the [README](../README.md#the-short-
 - **Businesses.** Buy a bar. It pays every night, until someone from another faction comes to redecorate.
 - **Offices and warehouses.** Also for sale. A warehouse holds as much as a lorry, and nobody asks what.
 - **Garages.** Repair, and paint in a colour the police haven't met yet.
+- **Upgrades.** Engine, tyres, armour, three stages each. They stay in the car. So does the money, once it burns.
 - **Gun shops, clothes, food, pharmacies.** At least one pharmacy is always open. As in real life, it's the other one.
 - **Safe houses with a wardrobe** and room for two cars. More than most flats in Stuttgart.
 
@@ -153,7 +154,7 @@ Everything, sorted. The short version is in the [README](../README.md#the-short-
 - **Things that hang on the net.** All lights green or all red, barriers up or down, a street without lamps, a car alarm to send the police the wrong way, a police car without an engine, a look through somebody else's camera. The battery has four charges and fills up by itself.
 - **MercatorOS.** What the scanner runs. Backspace, Select or the App button: map, missions and briefings, messages, contacts, the newspaper, cheats, and quick settings for the hour, the season and the weather. Rosa is in your contacts. She was there first.
 - **Six themes.** Street, Meridian, Sector, Telemetry, Map sheet, Noir. Menu, scanner, map and display change together. Asked on first start, changed in the options.
-- **A page for skills.** Empty, for now, and it says so.
+- **Skills.** Driving, on foot, shooting, scanning. Five levels, by doing it. No tree, no points to spend, no respec.
 - **The eraser.** Delete the street you stand in. The police believe the map more than their eyes for 45 seconds. It asks whether you are sure.
 - **Missions without an arrow.** For a while there is no scanner either. Street signs still work.
 - **Standing.** Five factions remember what you did. It decides who still calls.

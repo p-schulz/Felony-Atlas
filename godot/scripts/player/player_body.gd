@@ -211,7 +211,7 @@ func _walk(dt: float, keys: Intent, others: Array[CarBody]) -> void:
 		yaw += e if keys.snap else signf(e) * minf(absf(e), 10.0 * dt)
 	else: yaw += (float(keys.left) - float(keys.right)) * TURN * dt
 	var moving := keys.move != Vector2.ZERO
-	var target := (RUN if keys.run else WALK) * (2.2 if _cheats("sprint") else 1.0) if moving or keys.up else (-BACK if keys.down else 0.0)
+	var target := (RUN * _edge("foot", "speed") if keys.run else WALK) * (2.2 if _cheats("sprint") else 1.0) if moving or keys.up else (-BACK if keys.down else 0.0)
 	v = move_toward(v, target, (3.0 if air else 12.0) * dt)
 	if moving: _walk_dir = keys.move.angle()
 	elif keys.up or keys.down or absf(v) < 0.05: _walk_dir = NAN
@@ -291,7 +291,7 @@ func _swim(dt: float, keys: Intent, others: Array[CarBody]) -> void:
 	var moving := keys.move != Vector2.ZERO
 	if moving: yaw += clampf(angle_difference(yaw, keys.move.angle()), -5.0 * dt, 5.0 * dt)      # the body lies along the way
 	v = move_toward(v, (CRAWL if keys.run else SWIM) * (1.8 if _cheats("sprint") else 1.0) if moving or keys.up else 0.0, 3.0 * dt)
-	if not _cheats("gills") and not (self == Game.player and Game.magic.on()): breath -= dt * (0.02 if v < 0.2 else 0.03 if v < SWIM + 0.1 else 0.055)
+	if not _cheats("gills") and not (self == Game.player and Game.magic.on()): breath -= dt * _edge("foot", "breath") * (0.02 if v < 0.2 else 0.03 if v < SWIM + 0.1 else 0.055)
 	if breath <= 0.0: swim = false; soak = 1e-3; return
 	h = map.water_level()
 	var s := Vector2.from_angle(yaw) * v * dt
@@ -321,6 +321,8 @@ func _swim(dt: float, keys: Intent, others: Array[CarBody]) -> void:
 	ped.ride = 6 if swim else 0
 	if swim and v > 0.8 and randf() < dt * 5.0: Game.fx.bubbles(x - cos(yaw) * 0.8, y - sin(yaw) * 0.8, 0.3)
 
+## What practice makes of it (Skills); of the player only.
+func _edge(skill: String, what: String) -> float: return Game.classic.skills.edge(skill, what) if self == Game.player and Game.classic else 1.0
 func _hit(px: float, py: float, a: float, force: float) -> bool:
 	if SPECS.get(car.type, SPECS.car).has("boat"): return not map.afloat(px, py, a, car.L, car.W, maxf(car.H, 1.7 * Game.size))
 	return map.car_blocked(px, py, a, car.L, car.W, h, car.H, force, wades and h < 1.0)
@@ -330,7 +332,7 @@ func _hit(px: float, py: float, a: float, force: float) -> bool:
 ## rate: rad/s the wheels ask for. Returns what the car makes of it.
 func _corner(rate: float, fwd: float, s: Dictionary, keys: Intent, dt: float) -> float:
 	var road := (1.0 - 0.3 * wet) * (1.0 - 0.35 * Game.world.weather.cover) * (0.35 if _cheats("ice") else 3.0 if _cheats("rails") else 1.0) * (0.6 if car.flat else 1.0)
-	var most: float = s.grip * HOLD * road
+	var most: float = s.grip * HOLD * road * Tuning.grip(car) * _edge("drive", "grip")
 	var asked := rate * fwd / most                  # 1: as much as the tyres have
 	rate /= sqrt(1.0 + asked * asked)
 	var foot := keys.gas_down if keys.down and not keys.up and fwd > 0.5 else 0.0
@@ -362,9 +364,9 @@ func _drive(dt: float, keys: Intent, others: Array[CarBody]) -> void:
 	var brake: float = s.brake
 	# Throttle, brake and reverse.
 	var nitro := _cheats("nitro")
-	var power: float = s.acc * (2.2 if nitro else 1.0)
-	var vmax: float = s.vmax * (1.5 if nitro else 1.0)
-	var grip: float = s.grip * (0.12 if _cheats("ice") else 3.0 if _cheats("rails") else 1.0)
+	var power: float = s.acc * (2.2 if nitro else 1.0) * Tuning.pull(c)
+	var vmax: float = s.vmax * (1.5 if nitro else 1.0) * Tuning.pace(c)
+	var grip: float = s.grip * (0.12 if _cheats("ice") else 3.0 if _cheats("rails") else 1.0) * Tuning.grip(c)
 	if c.flat: grip *= 0.5; vmax *= 0.45; power *= 0.7
 	var acc := 0.0
 	if row:

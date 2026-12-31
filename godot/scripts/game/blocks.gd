@@ -98,6 +98,7 @@ func _crossed(b: Block) -> bool:
 	return false
 func _burst(c: CarBody) -> void:
 	if c.flat or c.type == "tank" or Game.feats.on("cover"): return
+	if Tuning.solid(c): Bus.note.emit("The tyres did not even notice."); return
 	c.flat = true
 	Game.sound.play("shot", c.x, c.y, c.h, -4.0, 0.6)
 	Game.sound.play("skid", c.x, c.y, c.h, -4.0)

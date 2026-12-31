@@ -28,7 +28,7 @@ func _ready() -> void:
 	main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	main.set_process(false)
-	for t: String in ["live"] if only == "live" else ["packages", "textures", "daylight", "weather", "small", "bench", "start", "enter", "jobs", "combat", "medics", "bumps", "corners", "reel", "sandbox", "deeds", "town", "sites", "police", "search", "duty", "beat", "stream", "finds", "tank", "heli", "water", "poles", "props", "bikes", "places", "trade", "rules", "rails", "news", "app", "money", "extras", "streets", "power", "load", "below", "furniture", "indoors", "tunnels", "santa", "festive", "feasts", "gifts", "race", "feats", "plants", "fire", "fronts", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "ink", "pages", "scanner", "doubts", "again", "editor", "traffic", "input", "look", "choices", "signs", "works", "size", "ui", "film", "worlds", "sound", "maker", "boarding", "damage", "churches", "tracks", "outskirts", "clothes", "impact", "habits", "alarms", "horns", "drinks", "interface", "themes", "deco", "net", "company", "eras", "modes", "edges", "peek", "record"]:
+	for t: String in ["live"] if only == "live" else ["packages", "textures", "daylight", "weather", "small", "bench", "start", "enter", "jobs", "combat", "medics", "bumps", "corners", "reel", "sandbox", "deeds", "town", "sites", "police", "search", "duty", "beat", "stream", "finds", "tank", "heli", "water", "poles", "props", "bikes", "places", "trade", "rules", "rails", "news", "app", "money", "extras", "streets", "power", "load", "below", "furniture", "indoors", "tunnels", "santa", "festive", "feasts", "gifts", "race", "feats", "plants", "fire", "fronts", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "ink", "pages", "scanner", "doubts", "again", "editor", "traffic", "input", "look", "choices", "signs", "works", "size", "ui", "film", "worlds", "sound", "maker", "boarding", "damage", "churches", "tracks", "outskirts", "clothes", "impact", "habits", "alarms", "horns", "drinks", "interface", "themes", "deco", "net", "company", "eras", "modes", "edges", "peek", "record", "skills"]:
 		if only and t not in only.split(",") and t != "start": continue
 		var t0 := Time.get_ticks_msec()
 		var f := failed
@@ -2537,8 +2537,8 @@ func t_german() -> void:
 	for v: Dictionary in Custom.TYPES.values(): want[v.name] = 1
 	for t: String in ["Get the case from inside", "Get out", "ANY DOOR", "Bring it in"]: want[t] = 1
 	for id: String in Atlas.DAYS: want[id] = 1
-	for q: Array in Keys.LIST + Keys.PAD + Handset.APPS + Handset.LATER: want[q[1]] = 1
-	for q: Array in Handset.LATER: want[q[0]] = 1
+	for q: Array in Keys.LIST + Keys.PAD + Handset.APPS: want[q[1]] = 1
+	for q: Dictionary in Skills.LIST.values() + Tuning.PARTS.values(): for t: Variant in q.values(): if t is String: want[t] = 1
 	for q: String in Handset.TITLES.values() + Handset.ABLE.values() + ["Select", "SPRING", "SUMMER", "AUTUMN", "WINTER"]: want[q] = 1
 	for q: Dictionary in d.missions: want[q.brief] = 1
 	for q: String in Story.ODDITIES + ["Plus-minus one. I have never been so proud."]: want[q] = 1
@@ -4553,3 +4553,29 @@ func t_record() -> void:
 	Game.route.set_marker(Vector2(p.x + 220.0, p.y + 60.0)); Game.town.call_taxi()
 	ok(Game.story.asking.get("options", []).size() > 1, "it asks where to", [Game.story.asking])
 	Game.story.asking = {}
+
+# ---------- skills and upgrades ----------
+func t_skills() -> void:
+	await fresh()
+	var p := Game.player
+	var k := Game.classic.skills
+	ok(k.edge("drive", "grip") == 1.0 and k.edge("shoot", "spread") == 1.0, "nothing at the start")
+	k.more("drive", 99.0); ok(k.level("drive") == 0, "not yet")
+	k.more("drive", 250.0); ok(k.level("drive") == 2 and absf(k.part("drive") - 49.0 / 400.0) < 0.01, "two levels", [k.level("drive"), k.part("drive")])
+	k.more("drive", 1e6); ok(k.level("drive") == 5 and k.part("drive") == 1.0, "and the last")
+	var kept := k.capture(); k.restore({}); ok(k.level("drive") == 0, "forgotten"); k.restore(kept); ok(k.level("drive") == 5, "kept")
+	k.restore({})
+	# The same car, before and after the garage: how fast after eight seconds, and what a hit does.
+	var c := Game.new_car("car", p.x, p.y, p.h, 0.0, 0x303030, -9300)
+	var plain := Classic.hp_of(c)
+	Game.classic.damage(c, 50.0); var bare := plain - c.hp
+	for part: String in Tuning.PARTS: for i in 4: Tuning.fit(c, part)
+	ok(Tuning.stage(c, "engine") == 3 and Tuning.solid(c), "three stages, no more", [Tuning.of(c)])
+	c.hp = plain; Game.classic.damage(c, 50.0)
+	ok(plain - c.hp < bare * 0.6, "armour", [bare, plain - c.hp])
+	var o := bytes_to_var(var_to_bytes(SaveGame._pack(c))) as Dictionary
+	ok(Tuning.of(SaveGame.unpack(o, -9301)) == Tuning.of(c), "the parts are saved with it")
+	ok(Tuning.pull(c) > 1.3 and Tuning.of(Game.new_car("car", 0, 0, 0, 0, 0, -9302)).is_empty(), "others have none")
+	var said: Array = []
+	Game.places._tune({ "id": "x" }, Game.new_car("car", p.x, p.y, p.h, 0.0, 0x303030, -9303)); said = Game.story.asking.options
+	ok(said.size() == 4, "the garage offers them", [said]); Game.story.asking = {}
