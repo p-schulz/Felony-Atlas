@@ -259,6 +259,7 @@ func play_world(id: String) -> void:
 	if not Game.running: return
 	if menu.party: menu.party = false; open_session()
 	get_tree().create_timer(9.0).timeout.connect(func() -> void: if Game.running: Game.daily.greet())
+	if Game.save.by_hand() and not q[1].has("player"): get_tree().create_timer(16.0).timeout.connect(func() -> void: if Game.running and Game.save.by_hand(): Bus.note.emit("You live at the H on the map. The game is saved there, or in a house you buy, and nowhere else."))
 ## Into a city; without options nothing of it is kept.
 func play(file: String, options := {}) -> void:
 	Game.running = false
@@ -477,6 +478,7 @@ func start(options := {}) -> void:
 	Game.tunnels.setup()
 	peek.warm()
 	if home: Game.places.move_in(at)
+	elif Game.save.by_hand(): Game.places.move_in_near(Vector3(at.x, at.y, Game.player.h))
 	Game.turf = Turf.new()
 	Game.duty.setup()
 	Game.stunts.setup()
@@ -1217,7 +1219,7 @@ func _process(delta: float) -> void:
 	_keep(delta)
 ## Busy with something that hides the city.
 func away() -> bool: return menu.visible or app.visible or city.visible or paper.visible or photo.visible or pages.visible or veil.k > 0.6          # nobody drives in the dark
-## The world saves itself: now and then, and when something was achieved.
+## The world saves itself: now and then, and when something was achieved. A story does not (SaveGame.by_hand).
 func _keep(delta: float) -> void:
 	_save_in -= delta
 	if _save_in <= 0.0 or Game.save.due:

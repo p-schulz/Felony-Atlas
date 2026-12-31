@@ -29,7 +29,7 @@ Everything, sorted. The short version is in the [README](../README.md#the-short-
 - **Your address.** Type it in, start there. The commute is gone at last.
 - **Up to 4 × 4 kilometres of it.** On a PC. The streets load around you as you go, so there is no loading screen to rob you of the moment.
 - **The world does not end at the edge.** Hills, fields and suburbs go on behind it, with lights on at night. You can't go there. It's the countryside, you'd be back in ten minutes.
-- **Worlds are saved.** The lamp post you flattened on Tuesday is still flat on Friday.
+- **Worlds are saved.** The lamp post you flattened on Tuesday is still flat on Friday. In story mode only if you went home in between: the game is saved in your safe house, not on missions and not with the police outside.
 - **Real shops, real opening hours.** It's Germany. On Sundays you rob nobody.
 - **Churches.** Spires, onion domes, flying buttresses, stained glass that glows at night. The clocks are right twice a day.
 - **Aerials, dishes, cell masts, radio towers.** On the roofs, with a red light on top at night. Reception is still bad in the subway.

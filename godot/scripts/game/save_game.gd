@@ -1,6 +1,6 @@
 class_name SaveGame
 ## Worlds that last. A world is a city, a seed and everything that has happened there; it saves
-## itself. A file in user://worlds/ holds two values: what the menu shows (the head) and the
+## itself, but a story is saved by its player only, in a safe house (by_hand). A file in user://worlds/ holds two values: what the menu shows (the head) and the
 ## state. Of the city only the differences are kept: parked cars that were moved, wrecked or
 ## taken, posts that were run over, finds picked up. The simulated traffic is not kept; it
 ## starts anew around the player.
@@ -123,9 +123,18 @@ static func unpack(o: Dictionary, id: int) -> CarBody:
 	c.lights_off = true
 	return c
 
-func write() -> bool:
+## Is this a world that does not save itself? asked: the player did, in a safe house.
+func by_hand() -> bool: return head.get("mode", "") == "story"
+## Why a story cannot be saved right now; "": it can.
+static func hindered() -> String:
+	if Game.classic.level() > 0: return "Not with the police outside."
+	if Game.jobs.state == "active" or Game.rivals.on(): return "Not in the middle of a mission."
+	return ""
+## Minutes of play that would be lost now.
+func unsaved() -> int: return maxi(0, floori((Game.now - float(head.get("secs", 0.0))) / 60.0))
+func write(asked := false) -> bool:
 	due = false
-	if head.is_empty() or not Game.running: return false
+	if head.is_empty() or not Game.running or by_hand() and not (asked and hindered() == ""): return false
 	head.merge({ "secs": Game.now, "day": Game.world.day, "money": Game.money, "missions": Game.story.count, "odd_jobs": Game.story.odd_jobs(), "played": Time.get_unix_time_from_system() }, true)
 	var fine := _write(head, capture())
 	if not fine: Bus.note.emit("This world cannot be saved.")

@@ -28,7 +28,7 @@ func _ready() -> void:
 	main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	main.set_process(false)
-	for t: String in ["live"] if only == "live" else ["packages", "balance", "textures", "daylight", "weather", "measure", "rehearsal", "small", "bench", "start", "enter", "jobs", "combat", "medics", "bumps", "corners", "reel", "sandbox", "deeds", "town", "sites", "police", "search", "duty", "beat", "stream", "finds", "tank", "heli", "water", "poles", "props", "bikes", "places", "trade", "rules", "rails", "news", "app", "money", "extras", "streets", "power", "load", "below", "furniture", "indoors", "tunnels", "santa", "festive", "feasts", "gifts", "race", "feats", "plants", "fire", "fronts", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "ink", "pages", "scanner", "doubts", "again", "editor", "traffic", "input", "look", "choices", "signs", "works", "size", "ui", "film", "worlds", "sound", "maker", "boarding", "damage", "churches", "tracks", "outskirts", "clothes", "impact", "habits", "alarms", "horns", "drinks", "interface", "themes", "deco", "net", "company", "eras", "modes", "edges", "peek", "record", "skills", "rivals", "houses"]:
+	for t: String in ["live"] if only == "live" else ["packages", "balance", "textures", "daylight", "weather", "measure", "rehearsal", "small", "bench", "start", "enter", "jobs", "combat", "medics", "bumps", "corners", "reel", "sandbox", "deeds", "town", "sites", "police", "search", "duty", "beat", "stream", "finds", "tank", "heli", "water", "poles", "props", "bikes", "places", "trade", "rules", "rails", "news", "app", "money", "extras", "streets", "power", "load", "below", "furniture", "indoors", "tunnels", "santa", "festive", "feasts", "gifts", "race", "feats", "plants", "fire", "fronts", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "ink", "pages", "scanner", "doubts", "again", "editor", "traffic", "input", "look", "choices", "signs", "works", "size", "ui", "film", "worlds", "sound", "maker", "boarding", "damage", "churches", "tracks", "outskirts", "clothes", "impact", "habits", "alarms", "horns", "drinks", "interface", "themes", "deco", "net", "company", "eras", "modes", "edges", "peek", "record", "skills", "rivals", "houses", "nights"]:
 		if only and t not in only.split(",") and t != "start": continue
 		var t0 := Time.get_ticks_msec()
 		var f := failed
@@ -4207,6 +4207,44 @@ func t_modes() -> void:
 	ok(Game.mode == "" and kinds.call()[1] > 50 and f.on(cheat), "a world from before has everything, as before", [Game.mode, kinds.call(), f.on(cheat)])
 	f.done = was[0]; f.told = was[1]; f.active = was[2]
 	main.menu._go("modes"); ok(main.menu._rows[0].k == "cards" and main.menu._rows[0].cards.size() == 3, "three cards"); main.menu._root()
+## A story is saved in a safe house and nowhere else: not on leaving, not during a mission, not with the police about.
+func t_nights() -> void:
+	Settings.values.interiors = false
+	for city: String in ["test-town", "stuttgart-small", "musterstadt"]:
+		if MapPackage.find(city) == "": continue
+		var m := MapPackage.new(); m.open(MapPackage.find(city)); var half: float = m.manifest.half; m.close()
+		var id := SaveGame.create("Nights", { "id": city, "title": city, "half": half }, "7", [], "story")
+		await main.play_world(id)
+		var p := Game.player
+		var q := Game.places.find("house:home")
+		var far := pt(p).distance_to(Vector2(q.x, q.y))
+		print("      %s: home %.0f m from the start" % [city, far])
+		ok(Game.places.owned.has("house:home") and far < 80.0 and not Game.map.blocked(q.x, q.y, q.h), "a house from the start, close by: " + city, [q, far])
+		var u := Vector2.from_angle(q.yaw + PI)
+		if city != "test-town": ok(Game.map.height(q.x + u.x * 4.0, q.y + u.y * 4.0, 1e4) > q.h + 2.5, "with a building behind its door: " + city)      # the test town has none
+		if city != "test-town": SaveGame.remove(id); continue
+		var kept := func() -> int: return SaveGame.read(id)[0].money
+		var asks := func() -> bool: p.stand(q.x, q.y, q.h, 0.0); Game.story.asking = {}; Game.places.use(); return _pick_option("Save the game")
+		Game.money = 100; Game.save.due = true; main._keep(99.0); Game.save.write(); main.menu.open()
+		ok(kept.call() == 0 and main.menu._rows[-1].label == "QUIT TO TITLE" and not main.menu._rows.any(func(r: Dictionary) -> bool: return r.label == "SAVE A COPY"), "nothing is saved by itself")
+		main.menu.visible = false
+		Game.classic.heat = 1.5; ok(asks.call() and kept.call() == 0, "nor with the police about"); Game.classic.heat = 0.0
+		var was := Game.jobs.state
+		Game.jobs.state = "active"; ok(asks.call() and kept.call() == 0, "nor on a mission")
+		Game.jobs.state = was; ok(asks.call() and kept.call() == 100, "but at home", kept.call())
+		Game.money = 200; p.stand(q.x, q.y, q.h, 0.0); Game.places.use()
+		ok(_pick_option("morning") and kept.call() == 200, "and by going to bed", kept.call())
+		Game.money = 300; main.to_title(); await main.play_world(id)
+		ok(Game.money == 200 and pt(Game.player).distance_to(Vector2(q.x, q.y)) < 1.0, "leaving saves nothing, one wakes up at home", Game.money)
+		# With an address it is that one.
+		SaveGame.remove(id); main.to_title()
+		id = SaveGame.create("Nights", { "id": city, "title": city, "half": half }, "7", [60.0, 40.0], "story")
+		await main.play_world(id)
+		q = Game.places.find("house:home")
+		ok(Game.places.owned.has("house:home") and Vector2(q.x, q.y).distance_to(Vector2(60, 40)) < 60.0 and pt(Game.player).distance_to(Vector2(q.x, q.y)) < 5.0, "the address of the player", [q])
+		SaveGame.remove(id); main.to_title()
+	Settings.values.interiors = true
+	await fresh()
 ## What stops one, and where it ends: handrails, the parapet of an underground entrance.
 func t_edges() -> void:
 	await main.world.load_map(MapPackage.find("stuttgart-small")); main.start({ "seed": 5 }); main.menu.visible = false

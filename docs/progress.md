@@ -163,7 +163,7 @@ These were open. They are defaults, not verdicts; change them if you disagree.
 - Kept: player and vehicle, money, health, heat, weapons and finds, story and standing (formerly global, `story.cfg`; the first world
   takes it over), time, day, weather, and the differences of the city: parked cars moved, wrecked or taken, posts run over.
 - Not kept: the simulated traffic and people, police and gang units, a mission under way (its client calls again).
-- Saved every 30 s, on opening the menu, on missions and jobs, on leaving, closing or losing the focus. `#map=` and `#place=` start a
+- Story worlds are saved by hand, in a safe house: see [Saving a story](#saving-a-story). All others are saved every 30 s, on opening the menu, on missions and jobs, on leaving, closing or losing the focus. `#map=` and `#place=` start a
   city without a world, which is not kept. A new thing to keep: `capture()` and `restore()`; use `get` with a default for older files.
 
 ## Places, bicycle traffic, street races, German
@@ -1659,3 +1659,13 @@ Sofas, chairs and beds were made of boxes, like the shelves. Shelves still are. 
 - Fixed on the way: the generator could crash in cities with entrances to an underground (Munich did). It kept pointers into a list that was still growing.
 - Worlds made before keep their look. A change in the C++ generator and in the reader of maps: needs new libraries.
 - Pictures: `tests/shot.tscn -- file=… cam=x,y,h,x,y,h`. Test: `only=houses`, a street with one house per tag (`tests/overpass-houses.json`).
+
+## Saving a story
+
+- A story world no longer saves itself: not every 30 s, not on opening the menu, on leaving, on closing or when the app goes to the background. `SaveGame.write()` refuses unless the player asked for it (`by_hand`, `hindered`).
+- **Only in a safe house**, with "Save the game" or by sleeping there. Not on a mission, an odd job, a race or a shift, not while a rival is around, not with a star. A caravan has a bed, but saves nothing.
+- **A safe house from the start.** With an address it is that address, as before. Without one it is the closest building to the start: `Places._front_near` looks outwards in the height grid for a wall with at least 4 m of house behind it that one can walk up to. Where no house is within 160 m, home is the start itself. Stories begun earlier get one too.
+- Leaving asks first and says how many minutes are not saved. "Save a copy" is gone from the menu of a running story; the title still copies what was saved last.
+- Tutorial, sandbox and worlds from before there were modes save themselves as they did. Achievements are kept outside the worlds and are stored at once, in a story too.
+- On a phone the system may end an app in the background. In a story everything since the last visit home is gone then.
+- Test: `only=nights`.
