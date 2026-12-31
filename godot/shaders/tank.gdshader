@@ -4,6 +4,7 @@
 // vehicle.gdshader; CUSTOM: metres the tracks have run, headlamps, tail lamps.
 shader_type spatial;
 render_mode diffuse_lambert;
+stencil_mode write, compare_always, 1;      // it moves: ink_things.gdshader
 #include "light.gdshaderinc"
 #include "weather.gdshaderinc"
 #include "scaled.gdshaderinc"

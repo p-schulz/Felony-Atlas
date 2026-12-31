@@ -16,7 +16,7 @@ void vertex() {
 	vec4 par = INSTANCE_CUSTOM;
 	vec3 v0 = MODEL_MATRIX[0].xyz, p0 = MODEL_MATRIX[3].xyz, sz = MODEL_MATRIX[1].xyz, mv = MODEL_MATRIX[2].xyz;
 	int kind = int(par.x + 0.5);
-	bool drawn = wx_inked > 0.5;                         // held for a twelfth of a second, like everything on the pages
+	bool drawn = max(wx_inked, wx_ink_moves) > 0.5;                         // held for a twelfth of a second, like everything on the pages
 	float t = clock - sz.z; if (drawn && t >= 0.0) t = floor(t * 12.0) / 12.0 + 0.01;
 	float k = t / max(mv.z, 0.001);
 	v_what = vec4(par.x, par.y, k, par.w); v_t = t;
@@ -105,7 +105,7 @@ void fragment() {
 	vec2 q = v_at * 0.5;
 	float n = texture(noise, q * 0.22 + vec2(seed * 7.0, seed * 3.0 - v_t * 0.035)).r * 0.62 + texture(noise, q * 0.6 + vec2(seed * 5.0 + v_t * 0.05, seed)).r * 0.38;
 	n = (n - 0.5) * 1.7;
-	vec4 d = wx_inked > 0.5 ? drawn(kind, k, r, n, seed, v_what.w, COLOR.a, COLOR.rgb) : vec4(-1.0);
+	vec4 d = max(wx_inked, wx_ink_moves) > 0.5 ? drawn(kind, k, r, n, seed, v_what.w, COLOR.a, COLOR.rgb) : vec4(-1.0);
 	if (d.a >= 0.0) { if (d.a < 0.5) discard; ALBEDO = to_output(d.rgb); ALPHA = 1.0; }
 	else {
 	if (kind == SMOKE) {

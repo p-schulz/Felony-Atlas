@@ -211,6 +211,10 @@ wx_ink_ground={
 "type": "float",
 "value": 1.0
 }
+wx_ink_moves={
+"type": "float",
+"value": 0.0
+}
 wx_inked={
 "type": "float",
 "value": 0.0

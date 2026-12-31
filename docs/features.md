@@ -246,7 +246,7 @@ In testing, therefore hidden until developer mode is on. Through Steam, on Windo
 - **A weapon wheel.** Hold the button, time crawls, pick your bad idea in peace. Works with mouse, stick and thumb.
 - **Buttons that look like buttons.** Xbox, PlayStation, Nintendo or keycaps, whatever you are holding.
 - **An invoice after every job.** Time, hits, damage, bonus. Being fast, accurate and unhurt pays. Pick two.
-- **Ink look.** The whole city as a comic page: black, two tones and red, under a blood-red sky. In films, while you play too, or not at all. F6 opens the paint box: thresholds, half tones, five palettes, and the sky in amber if red is too honest. When the story goes on, the city turns to ink before your eyes and becomes the first panel of the page, still alive.
+- **Ink look.** The whole city as a comic page: black, two tones and red, under a blood-red sky. In films, while you play too, only on what moves, or not at all. F6 opens the paint box: thresholds, half tones, five palettes, and the sky in amber if red is too honest. When the story goes on, the city turns to ink before your eyes and becomes the first panel of the page, still alive.
 - **Wanted posters.** Three stars and your face hangs on the walls ahead of you. The reward goes up with your ambitions.
 - **Explosions with an outline.** In the ink look, fire is bone, red and black. Physics has filed a complaint.
 - **Ink outlines.** Every car, person and bin gets a black line. Pairs well with the comic words. There is a switch if you hate it.

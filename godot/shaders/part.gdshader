@@ -1,6 +1,7 @@
 // Plain instanced parts: wheels, glass, hands, signal poles. The instance colour tints.
 shader_type spatial;
 render_mode diffuse_lambert;
+stencil_mode write, compare_always, 1;      // it moves: ink_things.gdshader
 #include "light.gdshaderinc"
 #include "scaled.gdshaderinc"
 #include "skull.gdshaderinc"

@@ -1,6 +1,7 @@
 // Lamps: they shine by themselves (vehicle lights, traffic signals, signs).
 shader_type spatial;
 render_mode unshaded, shadows_disabled;
+stencil_mode write, compare_always, 1;      // it moves: ink_things.gdshader
 #include "color.gdshaderinc"
 #include "cut.gdshaderinc"
 #include "scaled.gdshaderinc"

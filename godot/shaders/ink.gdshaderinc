@@ -18,6 +18,10 @@ uniform float ink_hue = 0.35;      // how much is left of the other colours
 uniform float ink_px = 1.0;        // pixels to a point of the interface
 uniform vec3 eye;                  // the camera, over the ground under what it looks at; x and z within 1024 m
 uniform vec3 ray_00; uniform vec3 ray_10; uniform vec3 ray_01; uniform vec3 ray_11;      // to the corners of the picture
+// How a pixel of the picture is read.
+#ifndef INK_TAP
+#define INK_TAP(s, p) textureLod(s, p, 0.0).rgb
+#endif
 const vec3 INK_W = vec3(0.30, 0.59, 0.11);
 
 float ink_hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
@@ -31,8 +35,8 @@ vec3 ink_calm(sampler2D s, vec2 uv, vec2 px) {
 	vec3 sum = vec3(0.0); float all_ = 0.0;
 	for (int i = 0; i < 4; i++) {
 		vec2 c = vec2(float(i & 1) * 2.0 - 1.0, float(i >> 1) * 2.0 - 1.0) * px;
-		vec3 a = textureLod(s, uv + c * vec2(0.4, 0.4), 0.0).rgb, b = textureLod(s, uv + c * vec2(2.2, 0.7), 0.0).rgb,
-			d = textureLod(s, uv + c * vec2(0.7, 2.2), 0.0).rgb, e = textureLod(s, uv + c * vec2(2.0, 2.0), 0.0).rgb;
+		vec3 a = INK_TAP(s, uv + c * vec2(0.4, 0.4)), b = INK_TAP(s, uv + c * vec2(2.2, 0.7)),
+			d = INK_TAP(s, uv + c * vec2(0.7, 2.2)), e = INK_TAP(s, uv + c * vec2(2.0, 2.0));
 		vec3 m = (a + b + d + e) * 0.25;
 		float v = dot(abs(a - m) + abs(b - m) + abs(d - m) + abs(e - m), vec3(1.0));
 		v = 1.0 / (0.0004 + v * v * v); sum += m * v; all_ += v;

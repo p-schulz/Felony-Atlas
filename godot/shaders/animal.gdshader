@@ -3,6 +3,7 @@
 // INSTANCE_CUSTOM: gait, how far the legs swing, wings (0 folded), head down.
 shader_type spatial;
 render_mode diffuse_lambert, cull_disabled;
+stencil_mode write, compare_always, 1;      // it moves: ink_things.gdshader
 #include "light.gdshaderinc"
 #include "animal.gdshaderinc"
 void vertex() { walk(VERTEX, UV, INSTANCE_CUSTOM); }

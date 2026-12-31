@@ -78,6 +78,7 @@ var _rain: MeshInstance3D
 var _snow: MeshInstance3D
 var snow_tracks := SnowTracks.new()
 var outskirts: Outskirts             # the land beyond the edge
+var pen: MeshInstance3D              # the ink on what moves (ink_things.gdshader)
 var _mirror: MeshInstance3D          # what wet streets reflect (mirror.gdshader)
 
 static func to_godot(x: float, y: float, h: float) -> Vector3: return Vector3(x, h, -y)
@@ -86,6 +87,8 @@ func _ready() -> void:
 	add_child(_tiles)
 	_mirror = _instance(flat_quad(), Materials.shader("mirror"), -20)
 	_mirror.visible = false
+	pen = _instance(flat_quad(), Materials.shader("ink_things", { "ink": 1.0 }), -100)
+	pen.visible = false
 	_rain = _drops(26000 if Settings.light else 72000, true)
 	add_child(snow_tracks)
 	_snow = _drops(15000 if Settings.light else 42000, false)
@@ -701,6 +704,13 @@ func set_shadows(on: bool) -> void:
 func set_outline(on: bool) -> void:
 	Materials.set_outline(on)
 	for i: int in _nodes: _line_tile(i)
+## The ink look for what moves only: everything else stays as it is.
+func set_moving_ink(on: bool) -> void:
+	if on == pen.visible: return
+	pen.visible = on
+	RenderingServer.global_shader_parameter_set("wx_ink_moves", 1.0 if on else 0.0)
+	mats.set_marking(on)
+	for i: int in _nodes: _line_tile(i)
 ## Their thickness: 1 is the usual one.
 func set_ink(k: float) -> void: RenderingServer.global_shader_parameter_set("lx_ink", k)
 func _line_tile(i: int) -> void:
@@ -710,7 +720,8 @@ func _line_tile(i: int) -> void:
 		if o.name.begins_with("shade"): o.visible = near
 		if not o.name.begins_with("things"): continue
 		o.visible = near
-		if (o.material_overlay != null) != on: o.material_overlay = mats.city_line() if on else null
+		var m := mats.over(on) if on or near else null
+		if o.material_overlay != m: o.material_overlay = m
 ## DRAW DISTANCE, TRAFFIC AND THINGS, LEVEL OF DETAIL in the options.
 func set_ranges() -> void:
 	if plants: plants.set_ranges(reach)

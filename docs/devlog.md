@@ -83,6 +83,17 @@ For the technical version there is [progress.md](progress.md).
 74. [Are you sure?](#74-are-you-sure)
 75. [The trailer, partly drawn](#75-the-trailer-partly-drawn)
 76. [The tram goes down](#76-the-tram-goes-down)
+77. [Steps](#77-steps)
+78. [Two scans](#78-two-scans)
+79. [Ink](#79-ink)
+80. [From film to page](#80-from-film-to-page)
+81. [Dark deco](#81-dark-deco)
+82. [Six skulls](#82-six-skulls)
+83. [Something to do](#83-something-to-do)
+84. [The paint box](#84-the-paint-box)
+85. [Things to hold](#85-things-to-hold)
+86. [Furniture](#86-furniture)
+87. [Only what moves](#87-only-what-moves)
 
 ## 1. The port
 
@@ -1182,6 +1193,156 @@ One can follow the trams on foot. They do not stop at the underground stations y
 <table><tr>
 <td width="50%"><img src="devlog/rail-3.jpg" alt="Schloßstraße, going down."><br><sub>Schloßstraße, going down.</sub></td>
 <td width="50%"><img src="devlog/rail-4.jpg" alt="Karlsruhe, on foot. Not recommended."><br><sub>Karlsruhe, on foot. Not recommended.</sub></td>
+</tr></table>
+
+## 77. Steps
+
+*30 December*
+
+**First version:** people walked by formula. It was a good formula, but at a run it took 276 steps a minute, which is a sewing machine.
+
+**Now:** walking, running and waiting follow clips animated by hand, by Quaternius, CC0. 182 steps a minute, and a foot that stands stays where it stands. Whoever jumps at a run now leaps off one foot, lands on the other and keeps going. The formula is still in there, in the options, for comparison and for its feelings.
+
+<table><tr>
+<td width="50%"><img src="devlog/run-1.jpg" alt="Running by formula. Everyone holds an invisible telephone."><br><sub>Running by formula. Everyone holds an invisible telephone.</sub></td>
+<td width="50%"><img src="devlog/run-2.jpg" alt="Running after a clip."><br><sub>Running after a clip.</sub></td>
+</tr></table>
+
+## 78. Two scans
+
+*30 December*
+
+**First version:** heads and hands were made of smooth solids. Mouths looked pinched. Fingers looked like something from a bakery.
+
+**Now:** there is a scanned head and a scanned hand under everyone, both CC0, both bent until our eyes, hats and beards fit again. Same number of triangles. The hand has knuckles, folds and nails, on roughly 300 people who will mostly be seen from above.
+
+<table><tr>
+<td width="50%"><img src="devlog/hand-1.jpg" alt="The old hand."><br><sub>The old hand.</sub></td>
+<td width="50%"><img src="devlog/hand-2.jpg" alt="The new one. It has worked for a living."><br><sub>The new one. It has worked for a living.</sub></td>
+</tr></table>
+
+## 79. Ink
+
+*31 December*
+
+**First version:** the story was told on drawn pages, and between them stood an ordinary 3D city, waiting.
+
+**Now:** the city can be ink as well: black, two tones, bare paper, and one red. The strokes lie on the ground, the edges are redrawn eight times a second, and people keep each pose for a moment, as if somebody had to draw it. It began as a trial for films. The trial went well.
+
+It also stole a variable name from the outlines, which vanished for four hours. There is a test for that now.
+
+<table><tr>
+<td width="50%"><img src="devlog/ink-1.jpg" alt="A talk by the river. The sky was grey that day."><br><sub>A talk by the river. The sky was grey that day.</sub></td>
+<td width="50%"><img src="devlog/ink-2.jpg" alt="The same city as always."><br><sub>The same city as always.</sub></td>
+</tr></table>
+
+## 80. From film to page
+
+*31 December*
+
+**First version:** before a comic page came a slow fade to black. Menacing, but after the tenth time mostly dark.
+
+**Now:** the city itself turns to ink, dark corners first, holds still and shrinks into the first panel. The panel stays alive: rain falls in it, cars pass. At the end it grows out of the page again and one plays on. No second camera is involved, only a hole in the paper.
+
+<table><tr>
+<td width="100%"><img src="devlog/page-1.jpg" alt="The same square within three seconds. Rosa has opinions about parcels."><br><sub>The same square within three seconds. Rosa has opinions about parcels.</sub></td>
+</tr></table>
+
+## 81. Dark deco
+
+*31 December*
+
+**First version:** the menu was a map sheet and the police were just cars.
+
+**Now:** stepped corners, rays and a headline that looks expensive. Pages of the menu change with a stroke of ink. From three stars on, your face hangs on the walls ahead, with a reward that goes up. It is the face from the comic, no matter what the barber did to it. Explosions are drawn too, twelve pictures a second.
+
+<table><tr>
+<td width="50%"><img src="devlog/deco-1.jpg" alt="The menu. Approved: No."><br><sub>The menu. Approved: No.</sub></td>
+<td width="50%"><img src="devlog/deco-2.jpg" alt="Fame."><br><sub>Fame.</sub></td>
+</tr></table>
+
+## 82. Six skulls
+
+*31 December*
+
+**First version:** everybody shared one skull. Hair, paint and glasses did the rest, and it worked until six of them stood in a row.
+
+**Now:** there are six shapes, and everyone wears two of them, mixed. They are not six heads but six ways of bending the space around one, so hair, hats and headphones bend along. Costs no extra mesh. Nothing moves more than 15 mm, because people notice.
+
+<table><tr>
+<td width="100%"><img src="devlog/skulls.jpg" alt="Above, the plain head first, then the six. Below, the cast."><br><sub>Above, the plain head first, then the six. Below, the cast.</sub></td>
+</tr></table>
+
+## 83. Something to do
+
+*31 December*
+
+**First version:** people stood. In a bar they stood as well, only indoors.
+
+**Now:** they talk with their hands, nod, disagree, fold their arms, lean on the counter, sit down properly and dance when nobody needs them. The player punches from the shoulder, rolls after a long drop and climbs over an edge one foot at a time. 25 clips, 110 kB. A fresh magazine goes in when it is quiet. It is for show and never delays a shot.
+
+<table><tr>
+<td width="50%"><img src="devlog/deeds-1.jpg" alt="Sitting down in front, a punch behind. Unrelated."><br><sub>Sitting down in front, a punch behind. Unrelated.</sub></td>
+<td width="50%"><img src="devlog/deeds-2.jpg" alt="A bar, serving."><br><sub>A bar, serving.</sub></td>
+</tr></table>
+
+## 84. The paint box
+
+*31 December*
+
+**First version:** the ink look had opinions. Road and pavement were one colour, shadows were holes, and in the distance a straight line ran through the hatching, where strokes doubled their size.
+
+**Now:** F6 opens a page with every threshold on it, half tones, five palettes and a spot colour, with the city visible beside it. Road and pavement are told apart. The line is gone: every other stroke now thins out before it has to leave.
+
+<table><tr>
+<td width="50%"><img src="devlog/knobs-1.jpg" alt="Before. Find the pavement."><br><sub>Before. Find the pavement.</sub></td>
+<td width="50%"><img src="devlog/knobs-2.jpg" alt="After, in amber, for those who find red too honest."><br><sub>After, in amber, for those who find red too honest.</sub></td>
+</tr></table>
+
+## 85. Things to hold
+
+*31 December*
+
+**First version:** a rifle was six boxes. Police and gangs did not even have that. They pointed at you, and you were shot.
+
+**Now:** there is a mesh for each of 31 things: weapons, tools, a megaphone, a coffee with a lid. The same one is in the hand, on the wall of the shop and in the wheel. All of it is 1.9 MB. No maker's name is on anything, so please stop looking.
+
+<table><tr>
+<td width="50%"><img src="devlog/props-1.jpg" alt="Four ways to start a conversation, and a megaphone."><br><sub>Four ways to start a conversation, and a megaphone.</sub></td>
+<td width="50%"><img src="devlog/props-2.jpg" alt="The wall. The shop has customers with a system."><br><sub>The wall. The shop has customers with a system.</sub></td>
+</tr></table>
+
+## 86. Furniture
+
+*31 December*
+
+**First version:** sofas were boxes. One sat on them as one sits on a box.
+
+**Now:** what one sinks into has a shape: 49 pieces, most of them after models from Poly Haven, painted with the wood and leather of the room they stand in. A bar gets one kind of chair, not a sample card. On the way it turned out that some flats had a living room with a table and nothing else, because a door had been in the way. The sofa moves along the wall now.
+
+<table><tr>
+<td width="50%"><img src="devlog/room-1.jpg" alt="The bar, as a comic."><br><sub>The bar, as a comic.</sub></td>
+<td width="50%"><img src="devlog/room-2.jpg" alt="Somebody's living room. They are out."><br><sub>Somebody's living room. They are out.</sub></td>
+</tr></table>
+
+## 87. Only what moves
+
+*31 December*
+
+**First version:** ink was everything or nothing.
+
+**Now:** there is a third way. Houses, streets and trees stay as they are, and only what moves is drawn: people, cars, loose things, explosions. Also benches and lamps, which do not move until you arrive.
+
+Whatever can move leaves a mark in the stencil buffer, and one sheet inks the marked pixels. The first version made people black holes in a sunny street, because the simple renderer hands over a picture that is half developed and does not mention it. Films are still ink all over.
+
+<table><tr>
+<td width="50%"><img src="devlog/moves-1.jpg" alt="Noon. Everything with a black edge can be stolen."><br><sub>Noon. Everything with a black edge can be stolen.</sub></td>
+<td width="50%"><img src="devlog/moves-3.jpg" alt="The same at night."><br><sub>The same at night.</sub></td>
+</tr></table>
+
+<table><tr>
+<td width="50%"><img src="devlog/moves-2.jpg" alt="The furniture is real, the guests are not."><br><sub>The furniture is real, the guests are not.</sub></td>
+<td width="50%"><img src="devlog/moves-4.jpg" alt="An explosion on an otherwise reasonable street."><br><sub>An explosion on an otherwise reasonable street.</sub></td>
 </tr></table>
 
 ---

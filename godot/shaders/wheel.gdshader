@@ -1,6 +1,7 @@
 // Wheels of vehicles.glb: UV2.x 0 rubber, 1 rim, 2 what is dark behind it, 3 the brake. CUSTOM.x: the finish of the rim.
 shader_type spatial;
 render_mode diffuse_lambert;
+stencil_mode write, compare_always, 1;      // it moves: ink_things.gdshader
 #include "light.gdshaderinc"
 #include "scaled.gdshaderinc"
 varying flat vec3 v_rim;

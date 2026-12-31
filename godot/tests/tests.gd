@@ -2752,6 +2752,21 @@ func t_ink() -> void:
 	main._unhandled_input(e); await run(0.1)
 	ok(not main.menu.visible and not main._inked, "F6 again: back to the game")
 	Settings.put("inked", "films")
+	# What moves only: the picture stays as it is, one quad draws on what is marked; films are ink as a whole.
+	Settings.put("inked", "moves"); await run(0.1)
+	var pen: MeshInstance3D = main.world.pen
+	ok(pen.visible and main.world.inked == 0.0 and not main._inked, "only what moves")
+	ok(main.pens()[1].get_shader_parameter("ink_dark") < main.pens()[0].get_shader_parameter("ink_dark"), "and lighter than the whole city would be")
+	ok(main.world.mats.marking and main.world.mats.over() != null, "with the furniture of the streets")
+	for k: String in Materials.MOVING:
+		var c: String = (load("res://shaders/%s.gdshader" % k) as Shader).code
+		ok("stencil_mode write" in c and (k == "outline" or "render_mode" in c), "marks its pixels: " + k)
+	main.film.play([{ "secs": 9.0, "eye": func(_k: float, _t: float) -> Array: return [Vector3(0, 0, 20), Vector3(9, 9, 0)] }] as Array[Dictionary]); await run(2.0)
+	ok(main.world.inked == 1.0 and not pen.visible, "a film is ink as a whole")
+	main.film.stop(); await run(2.0)
+	ok(main.world.inked == 0.0 and pen.visible, "and after it only what moves again")
+	Settings.put("inked", "films"); await run(0.1)
+	ok(not pen.visible and not main.world.mats.marking, "gone when switched off")
 	# One name in two places once took the outlines away.
 	var names := {}
 	for l in FileAccess.get_file_as_string("res://project.godot").get_slice("[shader_globals]", 1).split("\n"): if l.ends_with("={"): ok(not names.has(l), "a shader's global has one meaning", l); names[l] = 1

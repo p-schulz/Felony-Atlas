@@ -6,6 +6,7 @@
 // the headlamps (-1: the vehicle is turned round, its front lamps are red), indicator (-1 left, 1 right, 1.5 both).
 shader_type spatial;
 render_mode diffuse_lambert;
+stencil_mode write, compare_always, 1;      // it moves: ink_things.gdshader
 #include "light.gdshaderinc"
 #include "weather.gdshaderinc"
 #include "scaled.gdshaderinc"

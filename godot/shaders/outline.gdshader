@@ -1,5 +1,6 @@
 // Lines around vehicles, people, animals and all that is made of parts. See outline.gdshaderinc.
 shader_type spatial;
+stencil_mode write, compare_always, 1;      // it moves: ink_things.gdshader
 #include "outline.gdshaderinc"
 uniform int shape = 0;             // 0 as it is, 1 TrafficView.round_box, 2 animals, which move their legs here, 3 people, 4 vehicle bodies, 5 what is worn on a head
 #include "animal.gdshaderinc"

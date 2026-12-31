@@ -1,6 +1,7 @@
 // Weapons and things in hands: one sheet for all, the instance colour tints.
 shader_type spatial;
 render_mode diffuse_lambert;
+stencil_mode write, compare_always, 1;      // it moves: ink_things.gdshader
 #include "light.gdshaderinc"
 uniform sampler2D map : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D relief : filter_linear_mipmap, repeat_disable;       // normal x, y, roughness, metal

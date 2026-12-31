@@ -2,6 +2,7 @@
 // is: tools/paint-people.py. The alpha of a sheet says where the colour of this person applies.
 shader_type spatial;
 render_mode diffuse_lambert;
+stencil_mode write, compare_always, 1;      // it moves: ink_things.gdshader
 #include "light.gdshaderinc"
 #include "person.gdshaderinc"
 uniform sampler2D faces : source_color, filter_linear_mipmap, repeat_disable;

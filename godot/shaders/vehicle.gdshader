@@ -5,6 +5,7 @@
 // COLOR.rgb the paint, COLOR.a the wear (twentieths of dirt . rust; 25: inside, dry; 40 and up: burnt out).
 shader_type spatial;
 render_mode diffuse_lambert;
+stencil_mode write, compare_always, 1;      // it moves: ink_things.gdshader
 #include "light.gdshaderinc"
 #include "weather.gdshaderinc"
 #include "scaled.gdshaderinc"
