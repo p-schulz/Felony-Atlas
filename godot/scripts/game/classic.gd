@@ -456,6 +456,7 @@ func shot(u: Unit, fx: float, fy: float, power: float, burning := false) -> void
 			return
 		others.erase(u)
 		knockdown(o, fx, fy, true, power, 1.2, burning)
+		Game.rivals.fell(u)
 		if u.side_of == "crew": return
 		if u.side_of in CIVIL: crime("knockdown", o.x, o.y); return
 		if randf() < 0.6: Game.weapons.drop(u.gun, o.x, o.y, o.h, 0)
@@ -897,6 +898,7 @@ func bust(kind: String, finally := false) -> void:
 	down = kind; _down_t = 0.0
 	stats["arrests" if arrest else "knockouts"] += 1
 	Game.feats.note("arrest" if arrest else "hospital")
+	if kind == "knockout": Game.rivals.won()
 	if drowned: Game.feats.note("drown")
 	if not Game.jobs.job.get("owner") is Together: Game.jobs.fail("You were arrested." if arrest else "You drowned." if drowned else "You were knocked out.")
 	Bus.banner.emit("Busted" if arrest else "Drowned" if drowned else "Wasted", ("%s %s" % [tr("Fine" if arrest else "Hospital bill"), Game.money_text(fine)]) if fine else "", "busted" if arrest else "wasted")
@@ -1021,6 +1023,8 @@ func update(dt: float) -> void:
 	Game.trade.update(dt)
 	Game.turf.update(dt)
 	Game.war.update(dt)
+	Game.rivals.update(dt)
+	Game.tour.update(dt)
 	Game.crew.update(dt)
 	Game.beat.update(dt)
 	_run_over()

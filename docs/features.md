@@ -154,6 +154,9 @@ Everything, sorted. The short version is in the [README](../README.md#the-short-
 - **Things that hang on the net.** All lights green or all red, barriers up or down, a street without lamps, a car alarm to send the police the wrong way, a police car without an engine, a look through somebody else's camera. The battery has four charges and fills up by itself.
 - **MercatorOS.** What the scanner runs. Backspace, Select or the App button: map, missions and briefings, messages, contacts, the newspaper, cheats, and quick settings for the hour, the season and the weather. Rosa is in your contacts. She was there first.
 - **Six themes.** Street, Meridian, Sector, Telemetry, Map sheet, Noir. Menu, scanner, map and display change together. Asked on first start, changed in the options.
+- **Parts for guns.** Silencer, large magazine, sight. A silencer is not silent, but nobody phones about a cough.
+- **People with a grudge.** Five of them, one per faction. They run, they come back with a bandage, and they keep what they took.
+- **City challenge.** One fixed round per city, the same for everybody. Stuttgart by car, Karlsruhe by bicycle, Tübingen on foot.
 - **Skills.** Driving, on foot, shooting, scanning. Five levels, by doing it. No tree, no points to spend, no respec.
 - **The eraser.** Delete the street you stand in. The police believe the map more than their eyes for 45 seconds. It asks whether you are sure.
 - **Missions without an arrow.** For a while there is no scanner either. Street signs still work.

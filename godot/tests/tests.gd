@@ -28,7 +28,7 @@ func _ready() -> void:
 	main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	main.set_process(false)
-	for t: String in ["live"] if only == "live" else ["packages", "textures", "daylight", "weather", "small", "bench", "start", "enter", "jobs", "combat", "medics", "bumps", "corners", "reel", "sandbox", "deeds", "town", "sites", "police", "search", "duty", "beat", "stream", "finds", "tank", "heli", "water", "poles", "props", "bikes", "places", "trade", "rules", "rails", "news", "app", "money", "extras", "streets", "power", "load", "below", "furniture", "indoors", "tunnels", "santa", "festive", "feasts", "gifts", "race", "feats", "plants", "fire", "fronts", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "ink", "pages", "scanner", "doubts", "again", "editor", "traffic", "input", "look", "choices", "signs", "works", "size", "ui", "film", "worlds", "sound", "maker", "boarding", "damage", "churches", "tracks", "outskirts", "clothes", "impact", "habits", "alarms", "horns", "drinks", "interface", "themes", "deco", "net", "company", "eras", "modes", "edges", "peek", "record", "skills"]:
+	for t: String in ["live"] if only == "live" else ["packages", "textures", "daylight", "weather", "small", "bench", "start", "enter", "jobs", "combat", "medics", "bumps", "corners", "reel", "sandbox", "deeds", "town", "sites", "police", "search", "duty", "beat", "stream", "finds", "tank", "heli", "water", "poles", "props", "bikes", "places", "trade", "rules", "rails", "news", "app", "money", "extras", "streets", "power", "load", "below", "furniture", "indoors", "tunnels", "santa", "festive", "feasts", "gifts", "race", "feats", "plants", "fire", "fronts", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "ink", "pages", "scanner", "doubts", "again", "editor", "traffic", "input", "look", "choices", "signs", "works", "size", "ui", "film", "worlds", "sound", "maker", "boarding", "damage", "churches", "tracks", "outskirts", "clothes", "impact", "habits", "alarms", "horns", "drinks", "interface", "themes", "deco", "net", "company", "eras", "modes", "edges", "peek", "record", "skills", "rivals"]:
 		if only and t not in only.split(",") and t != "start": continue
 		var t0 := Time.get_ticks_msec()
 		var f := failed
@@ -2538,7 +2538,10 @@ func t_german() -> void:
 	for t: String in ["Get the case from inside", "Get out", "ANY DOOR", "Bring it in"]: want[t] = 1
 	for id: String in Atlas.DAYS: want[id] = 1
 	for q: Array in Keys.LIST + Keys.PAD + Handset.APPS: want[q[1]] = 1
-	for q: Dictionary in Skills.LIST.values() + Tuning.PARTS.values(): for t: Variant in q.values(): if t is String: want[t] = 1
+	for l: Array in Rivals.LINES.values(): for t: String in l: want[t] = 1
+	for l: Array in Tour.TASKS.values() + Tour.WAYS.values(): want[l[0]] = 1
+	for t: String in Tour.MEDALS: want[t] = 1
+	for q: Dictionary in Weapons.PARTS.values() + Skills.LIST.values() + Tuning.PARTS.values(): for t: Variant in q.values(): if t is String: want[t] = 1
 	for q: String in Handset.TITLES.values() + Handset.ABLE.values() + ["Select", "SPRING", "SUMMER", "AUTUMN", "WINTER"]: want[q] = 1
 	for q: Dictionary in d.missions: want[q.brief] = 1
 	for q: String in Story.ODDITIES + ["Plus-minus one. I have never been so proud."]: want[q] = 1
@@ -4579,3 +4582,66 @@ func t_skills() -> void:
 	var said: Array = []
 	Game.places._tune({ "id": "x" }, Game.new_car("car", p.x, p.y, p.h, 0.0, 0x303030, -9303)); said = Game.story.asking.options
 	ok(said.size() == 4, "the garage offers them", [said]); Game.story.asking = {}
+
+# ---------- rivals, parts of guns, the city's challenge ----------
+func t_rivals() -> void:
+	await fresh()
+	var p := Game.player
+	var k := Game.classic
+	var r := Game.rivals
+	k.on = true; Game.jobs.state = "idle"; Game.jobs._cool = 1e9
+	var q: Dictionary = Game.jobs._walks.filter(func(o: Dictionary) -> bool: return o.h < 1.0)[0]
+	p.stand(q.x, q.y, q.h, 0.0)
+	var one := func() -> Classic.Unit: return k.add_gang("ring", p.x + 8.0, p.y, p.h, 0xff0000)
+	for i in Rivals.AFTER:
+		ok(r.of.ring.state == "", "nobody yet", i)
+		var u: Classic.Unit = one.call()
+		k.shot(u, p.x, p.y, 1.0)
+	ok(r.of.ring.state == "grudge" and r.about("apex") != "" and r.of.garage.state == "", "one of them ran", [r.of.ring])
+	k.heat = 0.0; k.others.clear(); r.of.ring.due = 0.0
+	ok(r.come("ring") and r.fight.helpers.size() == 1 and r.fight.officer.id == 30466, "and is back")
+	var had := Game.money
+	Game.money = 1000; r.won()
+	ok(not r.on() and Game.money == 900 and r.of.ring.took == 100, "they win, and take something", [Game.money, r.of.ring])
+	k.others.clear(); r.come("ring")
+	k.shot(r.fight.unit, p.x, p.y, 1.0); k.shot(r.fight.unit, p.x, p.y, 1.0); r.update(0.05)
+	ok(r.fight.ran != null and r.fight.unit not in k.others, "hurt, they run")
+	r.fight.t = 30.0; r.update(0.05)
+	ok(not r.on() and r.of.ring.round == 1, "and get away", [r.of.ring])
+	for i in 2:
+		k.others.clear(); r.come("ring")
+		ok(r.fight.officer.id == 30467 and r.fight.helpers.size() >= 2, "with a bandage")
+		r.fight.unit.hp = 1; r.update(0.05)
+		k.shot(r.fight.ran, p.x, p.y, 1.0)
+		ok(not r.on() and r.of.ring.downs == i + 1, "caught", [r.of.ring])
+	ok(r.of.ring.state == "even" and r.of.ring.took == 0, "settled")
+	var kept := r.capture(); var other := Rivals.new(); other.restore(JSON.parse_string(JSON.stringify(kept)))
+	ok(other.of.ring.state == "even" and other.of.ring.downs == 2, "kept")
+	k.others.clear(); k.heat = 0.0; Game.money = had
+	# A silencer: nobody sees it, nobody hears it.
+	var w := Game.weapons
+	w.give("smg", 90); w.select("smg")
+	ok(w.fits("smg").size() == 3 and w.fits("fist").is_empty(), "what fits")
+	k.record.of.crimes.clear(); k.fired = 99.0
+	w.fit("silencer"); w.fire()
+	ok(k.fired == 99.0 and k.heat == 0.0 and not k.record.of.crimes.has("shot"), "quiet", [k.fired, k.heat])
+	w.parts = {}; w.fire()
+	ok(k.fired == 0.0 and k.record.of.crimes.has("shot"), "loud")
+	w.fit("magazine"); var n: int = w.ammo.smg; w.give("smg", 90); ok(w.ammo.smg == n + 135, "more in a box")
+	w.fit("sight"); ok(w.reach("smg") == 35.0 and w.fits("smg") == ["silencer"], "further")
+	w.select("pistol")
+	# The round through this city.
+	var g := Game.tour
+	ok(g.plan(), "there is one", [Game.sights.list.size()])
+	var same := Tour.new(); same.plan()
+	ok(same._pts.map(func(o: Dictionary) -> String: return o.name) == g._pts.map(func(o: Dictionary) -> String: return o.name), "always the same")
+	Tour._best = { "x": {} }
+	ok(g.start() and Game.jobs.job.kind == "tour", "started")
+	var c := Game.new_car("car", p.x, p.y, p.h, 0.0, 0xffffff, -99)
+	for i in g._pts.size():
+		var o: Dictionary = g._pts[i]
+		if Tour.way() == "car": c.place(o.x, o.y, o.h, 0.0); p.enter(c)
+		else: p.stand(o.x, o.y, o.h, 0.0)
+		g._at = Vector2.INF; g.update(1.0)
+	ok(not g.on and Tour.best().get("m", -1) == 0 and Game.jobs.state == "idle", "gold", [Tour.best(), Tour.way()])
+	DirAccess.remove_absolute(Tour.FILE); Tour._best = {}

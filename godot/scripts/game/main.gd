@@ -404,6 +404,7 @@ func start(options := {}) -> void:
 	Game.ride = Ride.new()
 	Game.news = News.new(); Game.inbox = Inbox.new()
 	Game.beat.clear(); Game.beat = Beat.new()
+	Game.rivals.clear(); Game.rivals = Rivals.new(); Game.tour = Tour.new()
 	Game.war = War.new(); Game.crew = Crew.new(); Game.endless = Endless.new(); Game.heist = Heist.new()
 	Game.goods = Goods.new(); Game.fuel = Fuel.new()
 	Game.weapons.reset()

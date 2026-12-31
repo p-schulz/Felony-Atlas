@@ -18,7 +18,7 @@ for (const p of Object.keys(PLACES)) add(`comic/p-${p}`, '0 0 1600 1000', scene(
 for (const t of Object.keys(THINGS)) add(`comic/t-${t}`, '0 0 1600 1000', scene(s, 't-' + t), 1280, 800);
 const MOODS = { garage: 'hard', krall: 'hard', emil: 'worn', pfeil: 'worn', ilse: 'worn' };
 for (const id of Object.keys(PEOPLE)) {
-  if (id !== 'elf') for (const [k, view, light, mood] of [['calm', 'front', 'key', 'calm'], ['hard', 'front', 'key', 'hard'], ['worn', 'front', 'key', 'worn'], ['rim', 'front', 'rim', 'calm'], ['side', 'side', 'key', 'calm'], ['back', 'back', 'dusk', 'calm']])
+  if (id !== 'elf' && !PEOPLE[id].only) for (const [k, view, light, mood] of [['calm', 'front', 'key', 'calm'], ['hard', 'front', 'key', 'hard'], ['worn', 'front', 'key', 'worn'], ['rim', 'front', 'rim', 'calm'], ['side', 'side', 'key', 'calm'], ['back', 'back', 'dusk', 'calm']])
     add(`comic/f-${id}-${k}`, '0 0 1000 1200', person(id, view, light, mood, s), 800, 960);
   const cone = id === 'elf' ? 60 : 0;
   add(`faces/${id}`, `${220 - cone} ${40 - cone * 1.6} ${560 + 2 * cone} ${560 + 2 * cone}`, `<linearGradient id="sk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a1238"/><stop offset=".55" stop-color="#8a2a34"/><stop offset="1" stop-color="#d8623a"/></linearGradient><rect width="1000" height="900" y="-200" fill="url(#sk)"/>` + person(id, 'front', id === 'tipster' ? 'rim' : 'key', MOODS[id] ?? 'calm', s), 256, 256, 'png');

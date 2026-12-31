@@ -38,9 +38,15 @@ static func looks(hair := {}, beanie := false) -> PackedInt32Array:
 		var l: Dictionary = c.looks
 		var has := 0
 		for q: String in l.get("has", []): has |= 1 << HAS.find(q)
+		var from := out.size()
 		out.append_array([int(c.body[0]), 16 + FACES.find(l.face), CUTS.find(l.get("cut", "")), rgb.call(l, "hair"), rgb.call(l, "skin"), EYES.find(l.get("eyes", "")), TOPS.find(l.get("top", "")), LEGS.find(l.get("legs", "")), rgb.call(l, "trousers"),
 			CAPS.find(l.get("cap", "")), rgb.call(l, "cap_color", 0x202020), has, rgb.call(l, "frame", 0x17181a), rgb.call(l, "under"), ["", "round", "roll"].find(l.get("neck", "")), int(l.get("fat", -1))])
 		out.append_array(skull.call(l.get("skull", {})))
+		# The same person after a bad day: a bandage round the head (Rivals).
+		if c.has("hurt"):
+			var again := out.slice(from)
+			again[0] = int(c.hurt); again[9] = CAPS.find("wrap"); again[10] = 0xe9e4d8
+			out.append_array(again)
 	if hair:
 		var beard := HAS.find(hair.get("beard", ""))
 		out.append_array([-1, 16 + FACES.find("mika"), CUTS.find(hair.get("cut", "swept")), int(hair.get("color", 0x33211a)), -1, -1, -1, -1, -1, 1 if beanie else 0, 0x2a2f3a, 1 << beard if beard >= 0 else 0, 0x17181a, -1, 0, -1])

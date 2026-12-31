@@ -1611,3 +1611,15 @@ Sofas, chairs and beds were made of boxes, like the shelves. Shelves still are. 
 - **Upgrades** at the garage for cars, vans, buses, lorries and motorcycles: engine (+13 % pull, +6 % top speed a stage), tyres (+9 % grip, the third set does not go flat on spike strips), armour (-18 % damage). Three stages, each twice the price of the one before, from 400, 600 and 800.
 - `scripts/game/tuning.gd` keeps them as metadata on the `CarBody`, so the C++ library did not change. They stay with the vehicle, in a garage space and in the saved world, and are gone when it is.
 - Pictures: `tests/shot.tscn -- map=musterstadt skilled app=skills`. Test: `only=skills`.
+
+## Parts for guns, people with a grudge, a round through the city
+
+- **Parts for guns**: gun shops sell them for whatever is in the hand. Silencer (pistol, submachine gun, rifle), large magazine (half as many rounds again in every box), sight (a quarter further, spread down to 60 %). They stay on that kind of gun and are saved. `Weapons.PARTS`, `fit`, `fits`; silencer and sight can be seen on the gun (`_dress`).
+- A silenced shot carries 11 m instead of 40, does not wake gangs and is a crime only if an officer sees it. Hitting somebody is still one: then it depends on who stood near, as ever.
+- **Rivals** (`scripts/game/rivals.gd`): five fixed people of the story file, one of each faction: Kite, Anvil, Apex, Lot, Moth. Once six people of a faction are down their one writes, and comes a few minutes later, on foot, with company, while nothing else is going on.
+- Their portraits: `node tools/make-comic.mjs faces/kite` and so on. They are on no comic page.
+- Hurt enough they run. Nobody stops them: they are back later with a bandage, more health, a better gun and one more helper. Caught: money, and they come once more. Caught twice: even, and the faction thinks better of the player. If the player goes down, they take a tenth of the money (500 at most) and keep it until caught.
+- Where things stand with them: scanner > Contacts > the person. The newspaper writes about it.
+- **City challenge** (`scripts/game/tour.gd`): scanner > Missions. Up to six stops, first the one nearest the middle, then always the one furthest from the others, in the order of the shortest way. Same city, same size of map: same round for everybody. Stuttgart by car, Karlsruhe by bicycle, Tübingen on foot; other cities get one of the three.
+- Gold, silver and bronze follow from the length of the way and a speed: guessed, nobody has driven it. Each medal pays once. Best times are kept outside the worlds (`user://tours.json`) and can be copied as a line of text. There is no online table.
+- Pictures: `tests/shot.tscn -- map=stuttgart app=missions to=tour`, `tests/people.tscn -- close=rivals`. Test: `only=rivals`.

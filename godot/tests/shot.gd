@@ -606,7 +606,14 @@ func _ready() -> void:
 			Game.now += 20.0; o.crime(Record.NAMES.keys()[randi() % Record.NAMES.size()], q.x, q.y)
 		o.of.merge({ "foot": 8421.0, "car": 132400.0, "bike": 9120.0, "air": 5400.0, "fastest": 164.0, "earned": 48250, "spent": 31900, "wanted": 5204.0, "chase": 412.0, "stars": 4 }, true)
 	if a.has("skilled"): Game.classic.skills.restore({ "drive": 900.0, "foot": 230.0, "shoot": 3000.0, "scan": 40.0 })
-	if a.has("app"): main.app.open(a.app)
+	if a.has("tour"): var since := Time.get_ticks_msec(); Game.tour._of = ""; Game.tour.plan(); prints("tour", Tour.key(), Time.get_ticks_msec() - since, "ms", Game.tour._len, Game.tour._pts.map(func(q: Dictionary) -> String: return q.name))
+	if a.has("parts"): Game.weapons.give(a.parts, 90); for q: String in Game.weapons.fits(a.parts): Game.weapons.fit(q, a.parts)
+	if a.has("parts"): Game.weapons.select(a.parts)
+	if a.has("rival"):           # all five have written; one comes
+		for q: String in Rivals.LINES: Bus.said.emit([{ "who": q, "text": Rivals.LINES[q][0] }])
+		Game.rivals.of.nightshift.state = "grudge"; Game.rivals.of.nightshift.round = 1; Game.rivals.of.nightshift.took = 340
+		Game.rivals.of[a.rival].round = int(a.get("round", "0")); Game.rivals.come(a.rival)
+	if a.has("app"): main.app.open(a.app); if a.has("to"): main.app._to(a.to, a.get("arg", ""))
 	if a.has("plan"): main.city.open(); main.city.deeds = a.has("deeds")
 	if a.has("menu"):
 		main.menu.open()

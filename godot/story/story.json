@@ -272,6 +272,164 @@
       "card": "Forty seconds long. Twenty-six years late.",
       "name": "Tape",
       "color": "8a7434"
+    },
+    "kite": {
+      "card": "Bicycle courier. Holds grudges and the lane.",
+      "name": "Kite",
+      "full": "Tine 'Kite' Brandner",
+      "faction": "couriers",
+      "color": "b4553c",
+      "about": "Rides for the couriers and falls for nobody. Ran once, and has not forgiven whoever saw it.",
+      "body": [
+        30460,
+        "6e2a2a"
+      ],
+      "hurt": 30461,
+      "looks": {
+        "face": "mira",
+        "skull": {
+          "narrow": 0.6,
+          "soft": 0.3
+        },
+        "cut": "bangs",
+        "hair": "b8482a",
+        "skin": "e6bd9f",
+        "eyes": "green",
+        "top": "jacket",
+        "legs": "jeans",
+        "trousers": "1f242c",
+        "has": [
+          "backpack"
+        ],
+        "under": "22252a",
+        "neck": "round",
+        "fat": 0
+      }
+    },
+    "anvil": {
+      "card": "Kessler's oldest mechanic. Hits what does not fit.",
+      "name": "Anvil",
+      "full": "Horst 'Anvil' Rademacher",
+      "faction": "garage",
+      "color": "3c6fb4",
+      "about": "Has worked for Kessler since before the second set of books. Bad back, good memory.",
+      "body": [
+        30462,
+        "35506e"
+      ],
+      "hurt": 30463,
+      "looks": {
+        "face": "bo",
+        "skull": {
+          "broad": 1.0,
+          "old": 0.5
+        },
+        "cut": "rim",
+        "hair": "8c8880",
+        "skin": "cf9a78",
+        "eyes": "blue",
+        "top": "open",
+        "legs": "cargo",
+        "trousers": "2b3038",
+        "has": [
+          "moustache"
+        ],
+        "under": "8b8f94",
+        "neck": "round",
+        "fat": 90
+      }
+    },
+    "apex": {
+      "card": "Second place in the Ring. Counts it as a head start.",
+      "name": "Apex",
+      "full": "Lio 'Apex' Varga",
+      "faction": "ring",
+      "color": "4f9a52",
+      "about": "Has finished behind Dex eleven times and explained it eleven times.",
+      "body": [
+        30466,
+        "1f7a4a"
+      ],
+      "hurt": 30467,
+      "looks": {
+        "face": "krall",
+        "skull": {
+          "narrow": 0.6,
+          "long": 0.4
+        },
+        "cut": "swept",
+        "hair": "e3d9b0",
+        "skin": "c99a78",
+        "eyes": "hazel",
+        "top": "jacket",
+        "legs": "jeans",
+        "trousers": "16181c",
+        "under": "d8dad8",
+        "neck": "round",
+        "fat": 5
+      }
+    },
+    "lot": {
+      "card": "Surveyor. Finds the shortest line to people.",
+      "name": "Lot",
+      "full": "Benedikt Lot",
+      "faction": "cartographers",
+      "color": "c9a227",
+      "about": "Named after a plumb line, or the other way round. Clears what the Atlas has already deleted.",
+      "body": [
+        30469,
+        "c4ae7e"
+      ],
+      "hurt": 30470,
+      "looks": {
+        "face": "pfeil",
+        "skull": {
+          "long": 0.8,
+          "narrow": 0.5
+        },
+        "cut": "parted",
+        "hair": "3a2f28",
+        "skin": "dcb092",
+        "eyes": "grey",
+        "top": "coat",
+        "legs": "suit",
+        "trousers": "7a6b4c",
+        "has": [
+          "glasses"
+        ],
+        "frame": "26282c",
+        "under": "efece2",
+        "neck": "round",
+        "fat": 10
+      }
+    },
+    "moth": {
+      "card": "Works nights. All of them.",
+      "name": "Moth",
+      "full": "Inka 'Moth' Falk",
+      "faction": "nightshift",
+      "color": "7a5aa6",
+      "about": "Switches off what others leave on. Nobody has a daylight picture.",
+      "body": [
+        30471,
+        "3a3350"
+      ],
+      "hurt": 30472,
+      "looks": {
+        "face": "brandt",
+        "skull": {
+          "narrow": 0.7,
+          "long": 0.4
+        },
+        "cut": "bob",
+        "hair": "17151c",
+        "skin": "d9b8a4",
+        "eyes": "grey",
+        "top": "hood",
+        "legs": "jeans",
+        "trousers": "15161a",
+        "fat": 5
+      }
     }
   },
   "acts": [

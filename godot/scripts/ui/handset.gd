@@ -10,7 +10,7 @@ signal go(what: String, at: Vector2)
 
 const APPS: Array[Array] = [["map", "CITY MAP"], ["missions", "MISSIONS"], ["messages", "MESSAGES"], ["contacts", "CONTACTS"], ["news", "NEWSPAPER"], ["survey", "SURVEY VIEW"], ["quick", "QUICK SETTINGS"], ["cheats", "CHEATS"], ["skills", "SKILLS"]]
 const MADE := "MercatorOS"            # what runs on it, by Datum. Gerardus Mercator was the first to call a book of maps an atlas, in 1595
-const TITLES := { "home": MADE, "missions": "MISSIONS", "brief": "BRIEFING", "messages": "MESSAGES", "thread": "MESSAGES", "contacts": "CONTACTS", "contact": "CONTACT", "quick": "QUICK SETTINGS", "cheats": "CHEATS", "skills": "SKILLS" }
+const TITLES := { "home": MADE, "tour": "CITY CHALLENGE", "missions": "MISSIONS", "brief": "BRIEFING", "messages": "MESSAGES", "thread": "MESSAGES", "contacts": "CONTACTS", "contact": "CONTACT", "quick": "QUICK SETTINGS", "cheats": "CHEATS", "skills": "SKILLS" }
 ## What the scanner learned to do (Scanner.FROM), in words.
 const ABLE := { "view": "Survey view", "signals": "Traffic lights", "eyes": "Cameras", "cars": "Parked cars", "gates": "Barriers", "lamps": "Street lamps", "eraser": "The eraser" }
 const NAMELESS: Array[String] = ["fare", "phone", "self"]          # nobody one could call a contact
@@ -102,6 +102,7 @@ func _build() -> void:
 		"quick": _quick()
 		"cheats": _cheats()
 		"skills": _skills()
+		"tour": _tour()
 	_lay()
 	var l := _able()
 	if _sel not in l: _sel = l[0] if l else -1
@@ -160,6 +161,10 @@ func _missions() -> void:
 	_head(tr("NOW"))
 	if Game.jobs.state in ["active", "ringing"]: _now()
 	else: _text(tr("Nothing on. The phone booth rings when somebody needs you."))
+	if Game.tour.plan() and not Game.session:
+		var b := Tour.best()
+		_head(tr("CITY CHALLENGE"))
+		_row(Tour.title(), Game.tour.about(), _to.bind("tour"), { "right": Race.clock(float(b.t)) if b else "" })
 	var due: Array = Story.data.missions.filter(func(m: Dictionary) -> bool: return s._due(m) and not (Game.jobs.state == "active" and Game.jobs.job.get("mission") == m))
 	if due: _head(tr("CALLS WAITING"))
 	for m: Dictionary in due:
@@ -200,6 +205,22 @@ func _brief() -> void:
 			else: _text(tr("They would have to like you less: %+d.") % int(m.max[f]))
 		if lack.is_empty(): _button(tr("WAY TO THE PHONE BOOTH"), _booth, running)
 		if running: _text(tr("One thing at a time: finish the job first."))
+func _tour() -> void:
+	var g := Game.tour
+	if not g.plan(): _text(tr("This city has too little to show.")); return
+	var b := Tour.best()
+	_text(Tour.title(), Look.BONE, 18)
+	_text(g.about())
+	_text(tr("The same round for everybody who plays this city. The clock starts at the first stop. With a cheat on it does not count, and a taxi ends it."))
+	_head(tr("MEDALS"))
+	for i in Tour.MEDALS.size():
+		var got: bool = b and int(b.m) >= 0 and int(b.m) <= i
+		_items.append({ "k": "step", "t": "%s  ·  %s  ·  %s" % [tr(Tour.MEDALS[i]), Race.clock(g.time_for(i)), Game.money_text(Tour.PAYS[i])], "tick": got, "dim": not got })
+	if b: _text(tr("Best time %s") % Race.clock(float(b.t)), Look.GREEN, 16)
+	_head(tr("THE ROUND"))
+	for q in g._pts: _text(q.name)
+	_button(tr("START"), func() -> void: _put_away(); Game.tour.start(), Game.jobs.state == "active")
+	if b: _button(tr("COPY MY TIME"), func() -> void: DisplayServer.clipboard_set(Game.tour.boast()); _tell(tr("Copied. Now somebody has to be impressed.")))
 func _button(t: String, act: Callable, off := false) -> void: _items.append({ "k": "chip", "t": t, "on": false, "off": off, "act": act, "cols": 1, "wide": true })
 func _messages() -> void:
 	var b := Game.inbox
@@ -222,6 +243,7 @@ func met() -> Array[String]:
 	var l: Array[String] = ["dispatch"]
 	for w in Game.inbox.order: if w not in l: l.append(w)
 	for m: Dictionary in Story.data.missions: if Game.story.done.has(m.id) and m.giver not in l: l.append(m.giver)
+	for w: String in Rivals.LINES: if w not in l and Game.rivals.about(w): l.append(w)
 	# The voice on the line has a name later on.
 	if "mira" in l: l.erase("tipster")
 	return l.filter(func(w: String) -> bool: return w not in NAMELESS and _who(w).has("card"))
@@ -235,6 +257,7 @@ func _contact() -> void:
 	_items.append({ "k": "card", "who": _arg, "t": tr(c.name), "sub": tr(c.card), "big": true })
 	var f: Variant = c.get("faction")
 	if f: _bar(tr(Story.data.factions[f].name), Game.story.rep[f], Color(Story.data.factions[f].color).lightened(0.25))
+	if Game.rivals.about(_arg): _text(Game.rivals.about(_arg), Look.AMBER, 15)
 	if Game.inbox.threads.has(_arg): _row(tr("MESSAGES"), "", _to.bind("thread", _arg), { "n": Game.inbox.threads[_arg].unread })
 	var l: Array = Game.story.available().filter(func(m: Dictionary) -> bool: return m.giver == _arg) if Game.classic.on else []
 	if l: _head(tr("CALLS WAITING"))

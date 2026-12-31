@@ -67,6 +67,8 @@ var indoors: Indoors
 var magic := Magic.new()
 var beat := Beat.new()
 var war := War.new()
+var rivals := Rivals.new()
+var tour := Tour.new()
 var crew := Crew.new()
 var endless := Endless.new()
 var heist := Heist.new()

@@ -32,6 +32,15 @@ const REST := {
 	"gift": Vector3(0.25, -0.06, 0.05), "firework": Vector3(0.25, -0.02, 0.05), "smg": Vector3(0.13, -0.03, 0.0), "nozzle": Vector3(0.16, 0.0, 0.0),
 }
 
+## What a gun shop screws onto a gun: once, and it stays on that kind of gun.
+const PARTS := {
+	"silencer": { "name": "Silencer", "cost": 600, "what": "Nobody calls the police about a cough", "for": ["pistol", "smg", "rifle"] },
+	"magazine": { "name": "Large magazine", "cost": 350, "what": "Half as many rounds again in every box", "for": ["smg", "shotgun", "rifle"] },
+	"sight": { "name": "Sight", "cost": 450, "what": "Further, and closer together", "for": ["pistol", "smg", "shotgun", "rifle"] },
+}
+const HUSH := 11.0                 # m a silenced shot is heard, 40 without
+
+var parts := {}                    # weapon -> { part: true }
 var ammo := {}                     # weapon -> rounds left, -1 for no end
 var current := "pistol"
 var finds: Array[Dictionary] = []  # { id, n, x, y, h, node, gone, once }
@@ -52,7 +61,7 @@ func reset() -> void:
 	for f in finds: f.node.queue_free()
 	for t in _thrown: t.node.queue_free()
 	finds.clear(); fires.clear(); _thrown.clear()
-	ammo = { "fist": -1, "pistol": -1 }
+	ammo = { "fist": -1, "pistol": -1 }; parts = {}; _held_id = ""
 	current = "pistol"
 	_swing = 0.0
 ## Lays weapons out over the sidewalks: the first few not far from the start.
@@ -96,9 +105,52 @@ static func rest(o: PedBody, id: String) -> void:
 	var r: Vector3 = REST.get(id, REST.rifle)
 	o.rest_ahead = r.x; o.rest_up = r.y; o.rest_out = r.z
 
+# ---------- parts ----------
+func has(part: String, id := current) -> bool: return parts.get(id, {}).has(part)
+func fits(id: String) -> Array: return PARTS.keys().filter(func(q: String) -> bool: return id in PARTS[q]["for"] and not has(q, id))
+func fit(part: String, id := current) -> void:
+	if not parts.has(id): parts[id] = {}
+	parts[id][part] = true
+	if id == _held_id: _held_id = ""
+func reach(id := current) -> float: return float(LIST[id].range) * (1.25 if has("sight", id) else 1.0)
+## The parts to be seen: a tube in front of the muzzle, a box on top.
+func _dress(m: Node3D, id: String) -> void:
+	if not parts.has(id): return
+	var pts := PackedVector3Array()
+	var top := -INF
+	for q: MeshInstance3D in ([m] if m is MeshInstance3D else []) + m.find_children("*", "MeshInstance3D", true, false):
+		var f := q.mesh.get_faces()
+		pts.append_array(f)
+		# What lies under the sight: from above onto the middle of the gun.
+		for x: float in [0.02, 0.05, 0.08]: for k in range(0, f.size(), 3):
+			var hit: Variant = Geometry3D.ray_intersects_triangle(Vector3(x, 1.0, 0.0005), Vector3.DOWN, f[k], f[k + 1], f[k + 2])
+			if hit != null: top = maxf(top, hit.y)
+	var tip := Vector3(-INF, 0, 0)
+	for v in pts: tip.x = maxf(tip.x, v.x)
+	var low := INF
+	var high := -INF
+	for v in pts: if v.x > tip.x - 0.004: low = minf(low, v.y); high = maxf(high, v.y)
+	tip.y = (low + high) / 2.0
+	if tip.x == -INF: return
+	var dark := StandardMaterial3D.new()
+	dark.albedo_color = Color("17181b"); dark.roughness = 0.45; dark.metallic = 0.6
+	var add := func(mesh: PrimitiveMesh, at: Vector3) -> MeshInstance3D:
+		var o := MeshInstance3D.new()
+		mesh.material = dark; o.mesh = mesh; o.position = at
+		m.add_child(o)
+		return o
+	if has("silencer", id):
+		var c := CylinderMesh.new()
+		c.top_radius = 0.019; c.bottom_radius = 0.019; c.height = 0.17; c.radial_segments = 12; c.rings = 1
+		(add.call(c, Vector3(tip.x + 0.07, tip.y, 0)) as MeshInstance3D).rotation.z = PI / 2.0
+	if has("sight", id) and top > -INF:
+		var b := BoxMesh.new()
+		b.size = Vector3(0.09, 0.032, 0.026)
+		add.call(b, Vector3(0.05, top + 0.014, 0))
+
 # ---------- carrying ----------
 func give(id: String, n: int) -> void:
-	ammo[id] = -1 if LIST[id].load < 0 else mini(999, maxi(0, ammo.get(id, 0)) + n)
+	ammo[id] = -1 if LIST[id].load < 0 else mini(999, maxi(0, ammo.get(id, 0)) + (n * 3 / 2 if has("magazine", id) else n))
 ## A box of rounds: a find's worth for everything that takes any.
 func refill() -> void: for id: String in ammo: if ammo[id] >= 0 and id not in SEASONAL: give(id, LIST[id].load)
 func _low() -> bool: return ammo.keys().any(func(id: String) -> bool: return ammo[id] >= 0 and ammo[id] < 999 and id not in SEASONAL)
@@ -245,8 +297,9 @@ func fire() -> void:
 	var driving := p.mode == PlayerBody.CAR
 	if driving and current not in FROM_CAR and not (current == "gift" and Magic.is_sleigh(p.car)): Bus.note.emit("Only the pistol or the submachine gun from the wheel."); k.cool = 1.0; return
 	k.cool = w.cool * (k.skills.edge("shoot", "pause") if w.kind == "gun" else 1.0)
-	k.fired = 0.0
-	if w.kind != "flame" or _flick <= 0.0: Game.sound.play(w.sound, p.x, p.y, p.h + 1.3, -3.0); _flick = 0.22
+	var hush := has("silencer")
+	if not hush: k.fired = 0.0
+	if w.kind != "flame" or _flick <= 0.0: Game.sound.play(w.sound, p.x, p.y, p.h + 1.3, -17.0 if hush else -3.0, 1.5 if hush else 1.0); _flick = 0.22
 	match w.kind:
 		"melee": _hit(w)
 		"gun": _shoot(w, driving); _move(5, minf(0.2, w.cool))
@@ -294,20 +347,22 @@ func _shoot(w: Dictionary, driving: bool) -> void:
 	var p := Game.player
 	var k := Game.classic
 	var me := Vector2(p.x, p.y)
-	_scare(40.0)
-	var list := targets(p.x, p.y, w.range + 6.0)
-	var best := _aim_at(list, w.range)
+	var hush := has("silencer")
+	var far := reach()
+	_scare(HUSH if hush else 40.0)
+	var list := targets(p.x, p.y, far + 6.0)
+	var best := _aim_at(list, far)
 	var dir: Vector2 = (best.at - me).normalized() if best else _dir()
 	var h := p.h + (1.0 if driving else 1.4)
 	var muzzle := me + dir * (maxf(0.6 * Game.size, p.car.W * 0.6) if driving else 0.85 * Game.size)
-	Game.fx.flash(muzzle.x, muzzle.y, h)
-	k.crime("shot", p.x, p.y)
+	Game.fx.flash(muzzle.x, muzzle.y, h, 0.12 if hush else 0.35)
+	if not hush or k._witnessed(p.x, p.y): k.crime("shot", p.x, p.y)
 	var hits := {}
 	var ends: Array[Vector3] = []
 	for i in w.get("pellets", 1):
-		var spread: float = w.spread * k.skills.edge("shoot", "spread")
+		var spread: float = w.spread * k.skills.edge("shoot", "spread") * (0.6 if has("sight") else 1.0)
 		var d := dir.rotated(randfn(0.0, spread * 0.5)) if spread > 0.0 else dir
-		var hit := _ray(me, p.h, d, w.range, list, best)
+		var hit := _ray(me, p.h, d, far, list, best)
 		var end: Vector2 = me + d * float(hit.d)
 		var low: float = p.h if not best or absf(best.o.h - p.h) < 1.0 else lerpf(p.h, best.o.h, clampf(hit.d / maxf(1.0, me.distance_to(best.at)), 0.0, 1.0))
 		if not best and p.aloft: low = Helis.top_below(end.x, end.y, p.h) - 1.0
@@ -534,7 +589,7 @@ func _hold() -> void:
 		p.ped.strike = 1.0 - _swing / _whole if p.ped.move else 0.0
 	if _held_id != current:
 		if _held: _held.queue_free()
-		_held = model(current); _held_id = current
+		_held = model(current); _held_id = current; _dress(_held, current)
 		add_child(_held)
 	# What is thrown has left the hand, and nobody drinks round a barrel.
 	_held.visible = shown and not Game.world.semantic and sips <= 0.0 and not (LIST[current].kind == "throw" and p.ped.move == 4 and p.ped.strike > 0.5)

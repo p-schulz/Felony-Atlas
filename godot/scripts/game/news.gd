@@ -26,6 +26,7 @@ const STORIES := {
 	"stunt": [9, "Flying car near {where}", "The aviation authority is not responsible."],
 	"drown": [11, "Swimmer overestimates themselves", "The water is not deep. It is deep enough."],
 	"turf": [18, "New owners in {where}", "Rents are expected to be collected in person."],
+	"rival": [20, "Old scores at {where}", "Both say the other one started it. Both have a list."],
 	"heist": [60, "BANK ROBBED", "{where}: vault empty, coffee machine untouched."],
 	"van": [32, "Armoured van opened", "The company calls it armoured in the wider sense."],
 	"service": [10, "Unknown helper on duty", "Took patients, fares and fires. Left no name."],

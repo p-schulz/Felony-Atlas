@@ -373,7 +373,17 @@ func _guns(q: Dictionary) -> void:
 		if Game.classic.armour >= 100.0: Bus.note.emit(tr("You have one."))
 		elif pay(300): Game.classic.armour = 100.0
 		_guns(q)])
+	var mine: String = Game.weapons.current
+	if Game.weapons.fits(mine): o.append([tr("Parts for the %s") % tr(Weapons.LIST[mine].name).to_lower() if not Lang.german() else tr("Parts for the %s") % tr(Weapons.LIST[mine].name), func() -> void: _parts(q, mine)])
 	_ask(title(q), o + _robbery(q))
+func _parts(q: Dictionary, id: String) -> void:
+	var o: Array[Array] = []
+	for part: String in Game.weapons.fits(id):
+		var g: Dictionary = Weapons.PARTS[part]
+		o.append([tr(g.name) + " · " + price(g.cost), func() -> void:
+			if pay(g.cost): Game.weapons.fit(part, id); Game.sound.ui("pickup", -8.0); Bus.note.emit(tr(g.what))
+			_parts(q, id)])
+	_ask(tr(Weapons.LIST[id].name), o, tr("It stays on for good.") if o else tr("Nothing more fits on this one."))
 ## New clothes, and nobody knows who the police are looking for.
 func _clothes(q: Dictionary) -> void:
 	var o: Array[Array] = []
