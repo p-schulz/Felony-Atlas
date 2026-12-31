@@ -3,10 +3,10 @@ extends Node3D
 ## Pedestrians who do not just run: they call the police, film, or hit back. What no police officer
 ## saw stays unknown until a call goes through. They leave the traffic for this and walk off afterwards.
 
-const NEAR := 30.0
-const CALL := 6.0                  # seconds on the phone
-const FILM := 7.0
-const MOST := 3
+static var NEAR: float = Balance.num("police/witnesses/near")
+static var CALL: float = Balance.num("police/witnesses/call")  # seconds on the phone
+static var FILM: float = Balance.num("police/witnesses/film")
+static var MOST: int = Balance.whole("police/witnesses/most")
 
 class Person:
 	var unit: Classic.Unit

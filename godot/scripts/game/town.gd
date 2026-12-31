@@ -4,7 +4,7 @@ extends Node3D
 ## sheds and tents hide who is inside, and at a taxi rank one is driven for once.
 
 const SOAP := 6.0                  # s in the wash
-const PRICE := 15
+static var PRICE: int = Balance.whole("money/prices/wash")
 const DRY := 90.0                  # s until it helps with the police again
 const NEAR := 1.7                  # m to the door of a shed
 const LOOK := 3.2                  # m: closer than this an officer looks inside

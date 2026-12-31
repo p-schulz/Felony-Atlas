@@ -5,12 +5,12 @@ extends Node3D
 ## Lights, barriers, lamps, cameras, engines, alarms; and with the map key the street under one's feet is deleted
 ## from the map of the police. The story hands it out piece by piece, takes it away and gives it back.
 
-const REACH := 55.0                # m
-const PEOPLE := 24.0
-const CELLS := 4.0
-const REFILL := 9.0                # s for one
-const HOLES := 45.0                # s until somebody notices that a street is missing
-const HOLE := 75.0                 # m
+static var REACH: float = Balance.num("player/scanner/reach")  # m
+static var PEOPLE: float = Balance.num("player/scanner/people")
+static var CELLS: float = Balance.num("player/scanner/cells")
+static var REFILL: float = Balance.num("player/scanner/refill")  # s for one
+static var HOLES: float = Balance.num("player/scanner/hole_time")  # s until somebody notices that a street is missing
+static var HOLE: float = Balance.num("player/scanner/hole_size")  # m
 const ASKS := 3.0                  # s the eraser waits for its answer; none is a no
 ## What it can do, and the mission that brings it.
 const FROM := { "view": "return_to_sender", "signals": "three_lights", "eyes": "legend", "cars": "legend", "gates": "house_call", "lamps": "house_call", "eraser": "safe_house" }

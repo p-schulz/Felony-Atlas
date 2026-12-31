@@ -28,7 +28,7 @@ func _ready() -> void:
 	main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	main.set_process(false)
-	for t: String in ["live"] if only == "live" else ["packages", "textures", "daylight", "weather", "small", "bench", "start", "enter", "jobs", "combat", "medics", "bumps", "corners", "reel", "sandbox", "deeds", "town", "sites", "police", "search", "duty", "beat", "stream", "finds", "tank", "heli", "water", "poles", "props", "bikes", "places", "trade", "rules", "rails", "news", "app", "money", "extras", "streets", "power", "load", "below", "furniture", "indoors", "tunnels", "santa", "festive", "feasts", "gifts", "race", "feats", "plants", "fire", "fronts", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "ink", "pages", "scanner", "doubts", "again", "editor", "traffic", "input", "look", "choices", "signs", "works", "size", "ui", "film", "worlds", "sound", "maker", "boarding", "damage", "churches", "tracks", "outskirts", "clothes", "impact", "habits", "alarms", "horns", "drinks", "interface", "themes", "deco", "net", "company", "eras", "modes", "edges", "peek", "record", "skills", "rivals"]:
+	for t: String in ["live"] if only == "live" else ["packages", "balance", "textures", "daylight", "weather", "measure", "small", "bench", "start", "enter", "jobs", "combat", "medics", "bumps", "corners", "reel", "sandbox", "deeds", "town", "sites", "police", "search", "duty", "beat", "stream", "finds", "tank", "heli", "water", "poles", "props", "bikes", "places", "trade", "rules", "rails", "news", "app", "money", "extras", "streets", "power", "load", "below", "furniture", "indoors", "tunnels", "santa", "festive", "feasts", "gifts", "race", "feats", "plants", "fire", "fronts", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "ink", "pages", "scanner", "doubts", "again", "editor", "traffic", "input", "look", "choices", "signs", "works", "size", "ui", "film", "worlds", "sound", "maker", "boarding", "damage", "churches", "tracks", "outskirts", "clothes", "impact", "habits", "alarms", "horns", "drinks", "interface", "themes", "deco", "net", "company", "eras", "modes", "edges", "peek", "record", "skills", "rivals"]:
 		if only and t not in only.split(",") and t != "start": continue
 		var t0 := Time.get_ticks_msec()
 		var f := failed
@@ -39,6 +39,81 @@ func _ready() -> void:
 		DirAccess.remove_absolute(d)
 	print("%d checks, %d failed" % [checks, failed])
 	get_tree().quit(mini(failed, 100))
+
+## Every number has a description and keeps to its limits; a changed file reaches everything that holds a value.
+func t_balance() -> void:
+	var schema: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://balance/schema.json"))
+	var bad := []
+	var n := [0]
+	var fits := func(v: Variant, col: Array, where: String) -> void:
+		for q: Variant in (v if v is Array else v.values() if v is Dictionary else [v]):
+			n[0] += 1
+			if not (q is int or q is float) or q < col[2] or q > col[3]: bad.append([where, q])
+	for f in Balance.FILES:
+		var all: Dictionary = Balance._file(f)
+		for k: String in all:
+			var g: Dictionary = schema.groups.get(f + "/" + k, {})
+			var where := f + "/" + k
+			if g.is_empty(): bad.append(where); continue
+			match g.kind:
+				"list":
+					for c: String in all[k]:
+						if g.cols.has(c): fits.call(all[k][c], g.cols[c], where + "/" + c)
+						else: bad.append(where + "/" + c)
+				"column": for r: String in all[k]: fits.call(all[k][r], g.cols, where + "/" + r)
+				"array": for q: Variant in all[k]: fits.call(q, g.cols, where)
+				"columns": for r: String in all[k]: fits.call(all[k][r], [r] + g.cols, where)
+				"rows": for r: Array in all[k]: for i in r.size(): fits.call(r[i], g.cols[i], where)
+				"table", "deep":
+					for r: String in all[k]:
+						var row: Variant = all[k][r].get("of", all[k][r]) if all[k][r] is Dictionary else all[k][r]
+						for c: Variant in (row.keys() if row is Dictionary else range(row.size())):
+							if g.cols.has(str(c)): fits.call(row[c], g.cols[str(c)], where + "/" + r + "/" + str(c))
+							else: bad.append(where + "/" + r + "/" + str(c))
+	for g: String in schema.groups: if Balance._at(g) == null: bad.append(g)
+	ok(bad.is_empty() and n[0] > 500, "every balance value is described and within its limits", [n[0], bad.slice(0, 8)])
+	var was := Balance.dir
+	var at := "user://balance_test/"
+	DirAccess.make_dir_recursive_absolute(at)
+	for f in Balance.FILES: DirAccess.copy_absolute(was + f + ".json", at + f + ".json")
+	var put := func(f: String, from: String, to: String) -> void:
+		var t := FileAccess.get_file_as_string(at + f + ".json")
+		bad.append(t.count(from)); FileAccess.open(at + f + ".json", FileAccess.WRITE).store_string(t.replace(from, to))
+	Balance.dir = at; bad.clear()
+	ok(not Balance.look(), "the same files are no news")
+	var stamp := Balance.stamp()
+	var held: Dictionary = Weapons.LIST.pistol
+	put.call("weapons", '"pistol": { "cool": 0.32, "dmg": 22.0', '"pistol": { "cool": 0.32, "dmg": 44.0'); put.call("player", '"run": 5.0', '"run": 6.5'); put.call("player", "[100, 300,", "[50, 300,")
+	put.call("vehicles", '"car": 260.0', '"car": 99.0')
+	ok(bad == [1, 1, 1, 1] and Balance.look(), "changed files are", bad)
+	ok(held.dmg == 44.0 and held.name == "Pistol" and PlayerBody.RUN == 6.5 and Skills.STEPS[0] == 50 and Classic.HP.car == 99.0 and Balance.stamp() != stamp, "tables, numbers and lists follow", [held.dmg, PlayerBody.RUN, Skills.STEPS[0], Classic.HP.car])
+	FileAccess.open(at + "weapons.json", FileAccess.WRITE).store_string('{ "weapons": { "pis')
+	ok(not Balance.look() and Weapons.LIST.pistol.dmg == 44.0, "half a file changes nothing")
+	Balance.dir = was
+	ok(Balance.look() and held.dmg == 22.0 and PlayerBody.RUN == 5.0 and Balance.stamp() == stamp, "and back", [held.dmg, PlayerBody.RUN])
+	for f in Balance.FILES: DirAccess.remove_absolute(at + f + ".json")
+	DirAccess.remove_absolute(at)
+	ok(FileAccess.get_file_as_string("res://export_presets.cfg").count("balance/*.json") == 4, "all four exports ship the balance files")
+
+## Developer mode writes down what a sitting was like, for the balance editor.
+func t_measure() -> void:
+	await fresh()
+	Measure.leave(); Measure.dir = "user://measured_test"
+	run(1.0)
+	Game.money += 120; Game.money -= 20
+	Game.jobs.job = { "kind": "parcel", "steps": [], "reward": 90 }; Game.jobs.state = "active"
+	for i in 12: Measure.update(1.0)
+	Measure.job(Game.jobs.job, 90, true); Game.jobs.state = "idle"
+	Measure.gun("pistol", "shots"); Measure.gun("pistol", "hits"); Measure.end("arrest")
+	Measure.leave()
+	var l := DirAccess.get_files_at(Measure.dir)
+	var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Measure.dir + "/" + l[0])) if l else {}
+	ok(l.size() == 1 and d.earned == { "tests": 120.0 } and d.spent == { "tests": 20.0 } and d.secs > 12.0, "money with where it came from", [l, d.get("earned"), d.get("spent"), d.get("secs")])
+	ok(d.jobs.parcel.done == 1.0 and d.jobs.parcel.secs == 12.0 and d.guns.pistol == { "shots": 1.0, "hits": 1.0 } and d.ends.arrest == 1.0, "jobs, weapons, arrests", d.jobs)
+	for f in l: DirAccess.remove_absolute(Measure.dir + "/" + f)
+	DirAccess.remove_absolute(Measure.dir); Measure.dir = ""; Game.money = 0
+	Measure.update(1.0); Game.money = 50; Game.money = 0
+	ok(Measure._s.is_empty(), "and nobody else is measured")
 
 func run(secs: float, input: Intent = null, until := Callable()) -> bool:
 	for i in int(secs * 30):
@@ -2539,7 +2614,8 @@ func t_german() -> void:
 	for id: String in Atlas.DAYS: want[id] = 1
 	for q: Array in Keys.LIST + Keys.PAD + Handset.APPS: want[q[1]] = 1
 	for l: Array in Rivals.LINES.values(): for t: String in l: want[t] = 1
-	for l: Array in Tour.TASKS.values() + Tour.WAYS.values(): want[l[0]] = 1
+	for l: Array in Tour.TASKS.values(): want[l[0]] = 1
+	for l: Dictionary in Tour.WAYS.values(): want[l.name] = 1
 	for t: String in Tour.MEDALS: want[t] = 1
 	for q: Dictionary in Weapons.PARTS.values() + Skills.LIST.values() + Tuning.PARTS.values(): for t: Variant in q.values(): if t is String: want[t] = 1
 	for q: String in Handset.TITLES.values() + Handset.ABLE.values() + ["Select", "SPRING", "SUMMER", "AUTUMN", "WINTER"]: want[q] = 1

@@ -382,6 +382,7 @@ func start(options := {}) -> void:
 	var guest: Dictionary = options.get("guest", {})        # in someone else's session: what the host said
 	world.day = 1
 	Game.map = map
+	Measure.leave()
 	Game.money = 0; Game.now = 0.0; Game.paused = false
 	Game.left_hand = world.package.manifest.get("left_hand", false)
 	Game.fx.clear()
@@ -1185,8 +1186,14 @@ func spawn_car_near() -> CarBody:
 	return null
 
 # ---------- frame ----------
+var _balance := 0.0                # s until the next look at the files
 func _process(delta: float) -> void:
 	if wire: wire.poll(delta)
+	if Balance.live():
+		_balance -= delta
+		if _balance <= 0.0:
+			_balance = 1.0
+			if Balance.look(): Bus.note.emit("New balance values.")
 	# With others in the city it does not wait for anyone.
 	var busy := away()
 	if not Game.running or busy and Game.session == null: return
@@ -1277,6 +1284,7 @@ func advance(dt: float, input: Intent) -> void:
 	Game.habits.update(dt)
 	Game.tipsy.update(dt)
 	Game.tally.update(dt)
+	Measure.update(dt)
 	Prof.mark("traffic")
 	Game.helis.update(dt)
 	Game.boats.update(dt)

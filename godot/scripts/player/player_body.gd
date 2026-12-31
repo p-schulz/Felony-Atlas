@@ -5,35 +5,37 @@ class_name PlayerBody
 
 enum { FOOT, CAR }
 
-const WALK := 1.7
-const RUN := 5.0
-const BACK := 1.1
+static var WALK: float = Balance.num("player/moves/walk")
+static var RUN: float = Balance.num("player/moves/run")
+static var BACK: float = Balance.num("player/moves/back")
 const TURN := 3.4
 const RADIUS := 0.32
 const CLIMB := 1.0
-const JUMP := 8.8                  # up to 2.4 m high, 1.1 s in the air
+static var JUMP: float = Balance.num("player/moves/jump")  # up to 2.4 m high, 1.1 s in the air
+static var BREATH: Dictionary = Balance.of("player/breath")
 const GRAVITY := 16.0
 # The player's cars, see _corner. Everybody else drives like the prototype, whose speeds they know.
-const HOLD := 1.9                  # m/s2 across per unit of grip that the tyres take in a curve
-const SWING := 1.15                # rad/s that a rear without grip adds
-const SPECS := {
-	"car": { "vmax": 38.0, "acc": 5.0, "brake": 10.0, "rev": 7.0, "wheelbase": 2.7, "steer": 0.62, "grip": 9.0, "skid": 0.0, "heavy": false },
-	"van": { "vmax": 32.0, "acc": 3.8, "brake": 9.0, "rev": 6.0, "wheelbase": 3.2, "steer": 0.58, "grip": 8.0, "skid": 0.0, "heavy": false },
-	"bus": { "vmax": 22.0, "acc": 1.6, "brake": 6.0, "rev": 3.0, "wheelbase": 6.5, "steer": 0.62, "grip": 7.0, "skid": 0.0, "heavy": false },
-	"truck": { "vmax": 24.0, "acc": 1.7, "brake": 6.0, "rev": 3.0, "wheelbase": 5.0, "rear": 3.0, "steer": 0.58, "grip": 7.0, "skid": 0.0, "heavy": false },
+static var HOLD: float = Balance.num("vehicles/feel/hold")  # m/s2 across per unit of grip that the tyres take in a curve
+static var SWING: float = Balance.num("vehicles/feel/swing")  # rad/s that a rear without grip adds
+const BUILD := {
+	"car": { "wheelbase": 2.7, "skid": 0.0, "heavy": false },
+	"van": { "wheelbase": 3.2, "skid": 0.0, "heavy": false },
+	"bus": { "wheelbase": 6.5, "skid": 0.0, "heavy": false },
+	"truck": { "wheelbase": 5.0, "rear": 3.0, "skid": 0.0, "heavy": false },
 	# Two wheels. lean: into the curve; hold: m/s of a knock that throws the rider; push: how much
 	# of the speed counts against posts and props.
-	"motorcycle": { "vmax": 46.0, "acc": 8.5, "brake": 10.5, "rev": 1.2, "wheelbase": 1.44, "steer": 0.42, "grip": 9.0, "skid": 0.0, "heavy": false, "lean": 1.0, "hold": 6.5, "push": 0.2 },
-	"bicycle": { "vmax": 10.5, "acc": 3.4, "brake": 6.0, "rev": 0.8, "wheelbase": 1.04, "steer": 0.5, "grip": 9.0, "skid": 0.0, "heavy": false, "lean": 1.0, "hold": 5.0, "push": 0.1 },
-	"scooter": { "vmax": 7.4, "acc": 3.6, "brake": 5.0, "rev": 0.8, "wheelbase": 0.9, "steer": 0.5, "grip": 8.0, "skid": 0.0, "heavy": false, "lean": 0.7, "hold": 4.2, "push": 0.1 },
+	"motorcycle": { "wheelbase": 1.44, "skid": 0.0, "heavy": false, "lean": 1.0, "push": 0.2 },
+	"bicycle": { "wheelbase": 1.04, "skid": 0.0, "heavy": false, "lean": 1.0, "push": 0.1 },
+	"scooter": { "wheelbase": 0.9, "skid": 0.0, "heavy": false, "lean": 0.7, "push": 0.1 },
 	# Tracked: turns on the spot (rad/s), shoves loose vehicles aside.
-	"tank": { "vmax": 11.0, "acc": 2.4, "brake": 7.0, "rev": 4.0, "wheelbase": 4.2, "steer": 0.6, "grip": 25.0, "skid": 0.95, "heavy": true },
+	"tank": { "wheelbase": 4.2, "skid": 0.95, "heavy": true },
 	# On the water. The bow turns, the hull slides on for a while. row: pulled along by strokes.
-	"speedboat": { "vmax": 20.0, "acc": 6.0, "brake": 4.0, "rev": 4.0, "wheelbase": 3.0, "steer": 1.0, "grip": 1.7, "skid": 0.0, "heavy": false, "boat": 1.25 },
-	"rowboat": { "vmax": 3.4, "acc": 2.6, "brake": 1.6, "rev": 1.8, "wheelbase": 2.0, "steer": 1.0, "grip": 2.6, "skid": 0.0, "heavy": false, "boat": 0.85, "row": true },
+	"speedboat": { "wheelbase": 3.0, "skid": 0.0, "heavy": false, "boat": 1.25 },
+	"rowboat": { "wheelbase": 2.0, "skid": 0.0, "heavy": false, "boat": 0.85, "row": true },
 	# See _fly. climb: m/s up and down.
-	"heli": { "vmax": 32.0, "acc": 12.0, "climb": 8.0, "wheelbase": 3.0, "heavy": false },
+	"heli": { "wheelbase": 3.0, "heavy": false },
 }
+static var SPECS: Dictionary = Balance.of("vehicles/driving", BUILD)
 
 var map: OsmMap
 var mode := FOOT
@@ -205,7 +207,7 @@ func _walk(dt: float, keys: Intent, others: Array[CarBody]) -> void:
 		return
 	if swim: _swim(dt, keys, others); return
 	if climbs > 0.0: _climb_on(dt); return
-	breath = minf(1.0, breath + dt * 0.12)
+	breath = minf(1.0, breath + dt * BREATH.back)
 	if not is_nan(keys.face):
 		var e := angle_difference(yaw, keys.face)
 		yaw += e if keys.snap else signf(e) * minf(absf(e), 10.0 * dt)
@@ -283,15 +285,15 @@ func _vault(dt: float, pull: float, up: float) -> void:
 
 ## At the surface. It takes breath, the fast stroke most; ashore it comes back. Whoever has none
 ## left goes under as before.
-const SWIM := 1.35                 # m/s
-const CRAWL := 2.5
+static var SWIM: float = Balance.num("player/moves/swim")  # m/s
+static var CRAWL: float = Balance.num("player/moves/crawl")
 func _swim(dt: float, keys: Intent, others: Array[CarBody]) -> void:
 	if not is_nan(keys.face) and keys.move == Vector2.ZERO: yaw += clampf(angle_difference(yaw, keys.face), -4.0 * dt, 4.0 * dt)
 	elif is_nan(keys.face): yaw += (float(keys.left) - float(keys.right)) * TURN * 0.7 * dt
 	var moving := keys.move != Vector2.ZERO
 	if moving: yaw += clampf(angle_difference(yaw, keys.move.angle()), -5.0 * dt, 5.0 * dt)      # the body lies along the way
 	v = move_toward(v, (CRAWL if keys.run else SWIM) * (1.8 if _cheats("sprint") else 1.0) if moving or keys.up else 0.0, 3.0 * dt)
-	if not _cheats("gills") and not (self == Game.player and Game.magic.on()): breath -= dt * _edge("foot", "breath") * (0.02 if v < 0.2 else 0.03 if v < SWIM + 0.1 else 0.055)
+	if not _cheats("gills") and not (self == Game.player and Game.magic.on()): breath -= dt * _edge("foot", "breath") * (BREATH.floats if v < 0.2 else BREATH.swims if v < SWIM + 0.1 else BREATH.crawls)
 	if breath <= 0.0: swim = false; soak = 1e-3; return
 	h = map.water_level()
 	var s := Vector2.from_angle(yaw) * v * dt

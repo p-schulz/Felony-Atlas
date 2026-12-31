@@ -2,8 +2,8 @@ class_name Fuel
 extends RefCounted
 ## An option: vehicles need petrol, or a socket. A full one goes about 9 km.
 
-const RANGE := { "car": 9000.0, "van": 8000.0, "truck": 9000.0, "bus": 9000.0, "motorcycle": 7000.0 }
-const PRICE := 0.6                 # per percent
+static var RANGE: Dictionary = Balance.of("vehicles/fuel_range")
+static var PRICE: float = Balance.num("money/prices/fuel")  # per percent
 var _left := {}                    # CarBody -> share
 var _said := 0
 

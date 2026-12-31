@@ -1585,7 +1585,7 @@ Sofas, chairs and beds were made of boxes, like the shelves. Shelves still are. 
 - Vehicles and people never open. Behind a bus one is hidden, for as long as the bus is there.
 - Pictures: `tests/shot.tscn -- map=musterstadt tilt hidden=wall:3 pitch=25 set=peek:shift` (or `hidden=roof`; the number picks the place). Test: `only=peek`.
 - Seen in still pictures. How it feels at speed, and what it costs on a phone, is not known.
-- `VERSION` is 1.6.0: merging releases Android, Linux and Windows. The C++ library is unchanged.
+- `VERSION` is 1.7.0: merging releases Android, Linux and Windows. The C++ library is unchanged.
 
 ## Difficulty and statistics
 
@@ -1623,3 +1623,11 @@ Sofas, chairs and beds were made of boxes, like the shelves. Shelves still are. 
 - **City challenge** (`scripts/game/tour.gd`): scanner > Missions. Up to six stops, first the one nearest the middle, then always the one furthest from the others, in the order of the shortest way. Same city, same size of map: same round for everybody. Stuttgart by car, Karlsruhe by bicycle, Tübingen on foot; other cities get one of the three.
 - Gold, silver and bronze follow from the length of the way and a speed: guessed, nobody has driven it. Each medal pays once. Best times are kept outside the worlds (`user://tours.json`) and can be copied as a line of text. There is no online table.
 - Pictures: `tests/shot.tscn -- map=stuttgart app=missions to=tour`, `tests/people.tscn -- close=rivals`. Test: `only=rivals`.
+
+## Balance editor
+
+- `node tools/balance.mjs`: a page for every number that decides how the game plays, on this computer only. How to use it: [balance.md](balance.md), why it is like this: [balance-plan.md](balance-plan.md).
+- The numbers moved from 30 scripts to `godot/balance/*.json`. Compared before and after: none changed. `scripts/game/balance.gd` hands them out and, when run from the project, takes over changes once a second.
+- `scripts/game/measure.gd` writes down in developer mode what a sitting was like, for the editor to lay over its calculations.
+- What it showed at once: the bank pays more than twice as much a minute as anything else, taxis least. A last safe house is 13 minutes of work away. Nothing of that has been changed.
+- Tests: `only=balance,measure`.

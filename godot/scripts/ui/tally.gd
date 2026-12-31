@@ -47,6 +47,7 @@ func hit() -> void:
 func wound(n: float) -> void: hurt += n
 ## The job is done: what comes on top of the reward. It is paid and shown here.
 func close(job: Dictionary, reward: int) -> int:
+	Measure.job(job, reward, true)
 	paid = 0
 	if not is_same(_of, job) or reward <= 0 or job.kind in NOT: _of = {}; return 0
 	_leg(Vector2(Game.player.x, Game.player.y))

@@ -7,9 +7,11 @@ extends Node3D
 const NAMES := { "taxi": "Taxi", "medic": "Ambulance", "police": "Vigilante", "fire": "Fire brigade" }
 const COLOR := { "taxi": 0xffd23a, "medic": 0x3aff8a, "police": 0x5a9bff, "fire": 0xff6a3a }
 const STOP := 7.5                  # m to the kerb
-const LEFT := 15.0                 # s out of the vehicle
-const BONUS := 15.0                # s for every wanted driver stopped, every patient delivered
-const SPARE := 90.0                # s of it at most
+static var LEFT: float = Balance.num("work/duty/left")  # s out of the vehicle
+static var BONUS: float = Balance.num("work/duty/bonus")  # s for every wanted driver stopped, every patient delivered
+static var SPARE: float = Balance.num("work/duty/spare")  # s of it at most
+static var PAY: Dictionary = Balance.of("work/shifts")
+static var RULES: Dictionary = Balance.of("work/duty")
 const HOSE := 24.0                 # m
 const FARES: Array[String] = ["Good evening. Or whatever it is.", "Take the direct way. I know the direct way.", "I'm late. That is not your fault yet.", "Drive as if my mother were in here.", "No talking, please. The last one talked.", "Is that blood on the seat? Never mind.", "They built this street for my grandfather. He walked."]
 const PAID: Array[String] = ["Keep the rest.", "Alive. That was not a given.", "I'll recommend you. To my enemies.", "Here. And here is something for your nerves. For mine, actually."]
@@ -184,7 +186,7 @@ func _fare() -> bool:
 	if q.is_empty(): return false
 	one = Game.witness.person(null, q.side, atan2(q.y - q.side.y, q.x - q.side.x))
 	goal = q; phase = "fetch"
-	_limit = Game.secs(_miles(car.x, car.y, q.x, q.y) / 7.0 + 40.0)
+	_limit = Game.secs(_miles(car.x, car.y, q.x, q.y) / RULES.fetch_pace + RULES.fetch_secs)
 	_tag = Game.witness.tag(tr("TAXI!") if kind == "taxi" else tr("Help!"), Game.hex(COLOR[kind]))
 	return true
 func _on_board() -> void:
@@ -201,7 +203,7 @@ func _on_board() -> void:
 	_spare = _saved()
 	phase = "bring"; _t = 0.0
 	goal.way = _miles(from.x, from.y, goal.x, goal.y)
-	_limit = Game.secs(goal.way / (8.5 if kind == "taxi" else 9.5) + 22.0) + _spare
+	_limit = Game.secs(goal.way / PAY[kind].pace + PAY[kind].secs) + _spare
 	Game.jobs.job.limit = _limit
 	if kind == "taxi": Bus.said.emit([{ "who": "fare", "text": FARES[randi() % FARES.size()] }, { "who": "fare", "text": tr("To %s, please.") % Game.jobs.place_name(goal.x, goal.y) }], true)
 	else: Bus.say("fare", "It only hurts when we stop.")
@@ -233,12 +235,12 @@ func _carry(dt: float) -> void:
 		if _stop < 0.4: return
 		var left := maxf(0.0, _limit - _t)
 		if kind == "taxi":
-			var tip := roundi(left * 1.5 * _calm)
-			var n := roundi((30.0 + goal.way * 0.22) * (1.0 + 0.15 * minf(streak, 10))) + tip
+			var tip := roundi(left * RULES.tip * _calm)
+			var n := roundi((PAY.taxi.base + goal.way * PAY.taxi.per_m) * (1.0 + PAY.taxi.row * minf(streak, 10))) + tip
 			_walk_off()
 			Bus.say("fare", PAID[randi() % PAID.size()] if _calm > 0.4 else tr("I'll walk home, thank you."))
 			_paid(n, tr("Fare") + (" · " + tr("tip %s") % Game.money_text(tip) if tip else ""))
-		else: _paid(roundi((80.0 + goal.way * 0.25) * (1.0 + 0.2 * minf(streak, 10))), tr("Patient delivered"))
+		else: _paid(roundi((PAY.medic.base + goal.way * PAY.medic.per_m) * (1.0 + PAY.medic.row * minf(streak, 10))), tr("Patient delivered"))
 	else: _stop = 0.0
 ## The passenger gets out and goes on foot.
 func _walk_off() -> void:
@@ -266,13 +268,13 @@ func _wanted() -> bool:
 		one.to = Game.story._flee(c)
 		Game.classic.others.append(one)
 		car.siren = true
-		_limit = Game.secs(130.0); phase = "chase"
+		_limit = Game.secs(PAY.police.secs); phase = "chase"
 		Bus.say("dispatch", Lang.vehicle(tr("Wanted driver in a {car}. Push it off the road or shoot it to pieces."), c.color, c.type))
 		return true
 	return false
 func _chase(dt: float) -> void:
 	var c := one.car
-	if c.wreck: _paid(roundi(150.0 * (1.0 + 0.2 * minf(streak, 10))), tr("Wanted driver stopped")); return
+	if c.wreck: _paid(roundi(PAY.police.base * (1.0 + PAY.police.row * minf(streak, 10))), tr("Wanted driver stopped")); return
 	if Vector2(c.x, c.y).distance_to(one.to) < 14.0: one.to = Game.story._flee(c)
 	var close := Vector2(c.x - car.x, c.y - car.y).length() < 9.0
 	_stop = _stop + dt if close and c.v < 1.5 else 0.0
@@ -288,7 +290,7 @@ func _chase(dt: float) -> void:
 		q.role = "caught"
 		Game.witness.people.append(q)
 		one = null
-		_paid(roundi(250.0 * (1.0 + 0.2 * minf(streak, 10))), tr("Arrested alive"))
+		_paid(roundi(PAY.police.alive * (1.0 + PAY.police.row * minf(streak, 10))), tr("Arrested alive"))
 
 # ---------- fire ----------
 func _blaze() -> bool:
@@ -304,7 +306,7 @@ func _blaze() -> bool:
 		if fires.any(func(f: Dictionary) -> bool: return Vector2(f.x, f.y).distance_to(at) < 1.8): continue
 		fires.append({ "x": at.x, "y": at.y, "h": h, "left": 1.0 })
 	if fires.is_empty(): return false
-	_limit = Game.secs(_miles(car.x, car.y, q.x, q.y) / 8.0 + 60.0)
+	_limit = Game.secs(_miles(car.x, car.y, q.x, q.y) / PAY.fire.pace + PAY.fire.secs)
 	Bus.say("dispatch", tr("Fire %s. Take the big red one.") % Game.jobs.on(q.x, q.y))
 	return true
 func _burn(dt: float) -> void:
@@ -314,7 +316,7 @@ func _burn(dt: float) -> void:
 		Game.fx.fire(f.x, f.y, f.h + 0.1, 0.5 + 0.9 * f.left, 0.4 + 1.1 * f.left, dt)
 		if p.mode == PlayerBody.FOOT and Vector2(p.x - f.x, p.y - f.y).length() < 1.3: Game.classic.hurt_player(12.0 * dt)
 		f.left = minf(1.0, f.left + dt * 0.04)
-	if fires.is_empty(): _paid(roundi((180.0 + maxf(0.0, _limit - _t)) * (1.0 + 0.2 * minf(streak, 10))), tr("Fire is out"))
+	if fires.is_empty(): _paid(roundi((PAY.fire.base + maxf(0.0, _limit - _t)) * (1.0 + PAY.fire.row * minf(streak, 10))), tr("Fire is out"))
 ## The water cannon of a fire engine, held.
 func hose() -> void: _jet = 0.12
 func _water(dt: float) -> void:

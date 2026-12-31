@@ -91,7 +91,7 @@ var save: SaveGame
 var session: Session                # with others; null when alone
 var money := 0:
 	set(v):
-		if classic and v != money: classic.record.money(v - money)
+		if classic and v != money: classic.record.money(v - money); Measure.money(v - money)
 		money = v
 var mode := ""                     # of the world: learn, story, free (a city without the story); "": from before there were modes, with everything in it
 var left_hand := false

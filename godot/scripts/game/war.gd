@@ -3,8 +3,10 @@ extends RefCounted
 ## A district changes hands: whoever takes out one of its groups gets all of them, in three waves.
 ## A district of one's own pays rent every morning, until somebody wants it back.
 
-const AWAY := 170.0                # m: that far off it is a retreat
-const RENT := 150
+static var AWAY: float = Balance.num("people/war/away")  # m: that far off it is a retreat
+static var RENT: int = Balance.whole("money/districts/rent")
+static var PRIZE: Dictionary = Balance.of("money/districts")
+static var EVERY: Array = Balance.row("people/war/every")
 
 var fight := {}                    # { area, f, own, waves, n, units, at, came, off }
 var _due := 420.0
@@ -45,8 +47,8 @@ func update(dt: float) -> void:
 		if Game.turf.taken.is_empty() or not k.on or Game.jobs.state == "active" or k.level() > 0 or p.aloft: return
 		_due -= dt
 		if _due > 0.0: return
-		_due = randf_range(420.0, 800.0)
-		if randf() < 0.6: attack()
+		_due = randf_range(EVERY[0], EVERY[1])
+		if randf() < PRIZE.attack: attack()
 		return
 	var here := Vector2(p.x, p.y)
 	if Game.jobs.job.get("kind", "") != "war": lost(); return
@@ -85,9 +87,9 @@ func _won() -> void:
 	var f: String = fight.f
 	fight = {}
 	Game.jobs._end()
-	if own: Game.money += 200; Bus.banner.emit(Lang.t("Still yours") + "  +" + Game.money_text(200), Game.turf.area_name(a), "good"); Game.save.due = true; return
+	if own: Game.money += PRIZE.held; Bus.banner.emit(Lang.t("Still yours") + "  +" + Game.money_text(PRIZE.held), Game.turf.area_name(a), "good"); Game.save.due = true; return
 	Game.turf.taken[a] = true; Game.turf.tint()
-	Game.money += 400; Game.story.earn(f, -2); Game.save.due = true
+	Game.money += PRIZE.won; Game.story.earn(f, -2); Game.save.due = true
 	_due = maxf(_due, 300.0)
 	Game.feats.note("turf")
 	Bus.banner.emit(Lang.t("Yours now"), Game.turf.area_name(a) + " · " + Lang.t("%s rent a day") % Game.money_text(RENT), "good")

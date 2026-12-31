@@ -5,25 +5,26 @@ extends Node3D
 
 ## kind: melee, gun, throw, rocket, flame. spread in rad, power: how hard people are thrown,
 ## load: rounds in a find, hands: how it is held (PedBody.aim).
-const LIST := {
-	"fist": { "name": "Fists", "kind": "melee", "cool": 0.42, "dmg": 5.0, "range": 1.5, "power": 0.45, "hands": 0, "load": -1, "sound": "swing" },
-	"bat": { "name": "Baseball bat", "kind": "melee", "cool": 0.6, "dmg": 26.0, "range": 2.0, "power": 1.1, "hands": 9, "load": -1, "sound": "swing" },
-	"pistol": { "name": "Pistol", "kind": "gun", "cool": 0.32, "dmg": 22.0, "range": 30.0, "spread": 0.0, "power": 0.5, "hands": 1, "load": -1, "sound": "shot" },
-	"smg": { "name": "Submachine gun", "kind": "gun", "cool": 0.085, "dmg": 10.0, "range": 28.0, "spread": 0.055, "power": 0.4, "hands": 1, "load": 90, "sound": "smg" },
-	"shotgun": { "name": "Shotgun", "kind": "gun", "cool": 0.85, "dmg": 13.0, "range": 17.0, "spread": 0.15, "pellets": 7, "power": 1.3, "hands": 2, "load": 16, "sound": "shotgun" },
-	"rifle": { "name": "Assault rifle", "kind": "gun", "cool": 0.11, "dmg": 18.0, "range": 45.0, "spread": 0.028, "power": 0.7, "hands": 2, "load": 90, "sound": "rifle" },
-	"molotov": { "name": "Molotov cocktail", "kind": "throw", "cool": 0.9, "range": 22.0, "hands": 0, "load": 4, "sound": "swing" },
-	"grenade": { "name": "Grenade", "kind": "throw", "cool": 0.9, "range": 26.0, "hands": 0, "load": 4, "sound": "swing" },
-	"rocket": { "name": "Rocket launcher", "kind": "rocket", "cool": 1.6, "range": 95.0, "hands": 2, "load": 4, "sound": "launch" },
-	"flame": { "name": "Flamethrower", "kind": "flame", "cool": 0.06, "dmg": 5.0, "range": 7.5, "power": 0.3, "hands": 2, "load": 260, "sound": "flame" },
-	"gift": { "name": "Present cannon", "kind": "gift", "cool": 0.45, "range": 60.0, "hands": 2, "load": -1, "sound": "launch" },
-	"firework": { "name": "Fireworks", "kind": "firework", "cool": 0.5, "range": 60.0, "hands": 2, "load": 5, "sound": "launch" },
-	"crowbar": { "name": "Crowbar", "kind": "melee", "cool": 0.5, "dmg": 22.0, "range": 1.9, "power": 0.95, "hands": 9, "load": -1, "sound": "swing" },
-	"wrench": { "name": "Pipe wrench", "kind": "melee", "cool": 0.72, "dmg": 34.0, "range": 1.7, "power": 1.25, "hands": 9, "load": -1, "sound": "swing" },
+const WORDS := {
+	"fist": { "name": "Fists", "kind": "melee", "hands": 0, "sound": "swing" },
+	"bat": { "name": "Baseball bat", "kind": "melee", "hands": 9, "sound": "swing" },
+	"pistol": { "name": "Pistol", "kind": "gun", "hands": 1, "sound": "shot" },
+	"smg": { "name": "Submachine gun", "kind": "gun", "hands": 1, "sound": "smg" },
+	"shotgun": { "name": "Shotgun", "kind": "gun", "hands": 2, "sound": "shotgun" },
+	"rifle": { "name": "Assault rifle", "kind": "gun", "hands": 2, "sound": "rifle" },
+	"molotov": { "name": "Molotov cocktail", "kind": "throw", "hands": 0, "sound": "swing" },
+	"grenade": { "name": "Grenade", "kind": "throw", "hands": 0, "sound": "swing" },
+	"rocket": { "name": "Rocket launcher", "kind": "rocket", "hands": 2, "sound": "launch" },
+	"flame": { "name": "Flamethrower", "kind": "flame", "hands": 2, "sound": "flame" },
+	"gift": { "name": "Present cannon", "kind": "gift", "hands": 2, "sound": "launch" },
+	"firework": { "name": "Fireworks", "kind": "firework", "hands": 2, "sound": "launch" },
+	"crowbar": { "name": "Crowbar", "kind": "melee", "hands": 9, "sound": "swing" },
+	"wrench": { "name": "Pipe wrench", "kind": "melee", "hands": 9, "sound": "swing" },
 }
+static var LIST: Dictionary = Balance.of("weapons/weapons", WORDS)
 const SEASONAL: Array[String] = ["gift", "firework"]       # not to be had all year
 const FROM_CAR: Array[String] = ["pistol", "smg"]
-const FINDS := { "bat": 3, "smg": 4, "shotgun": 3, "rifle": 2, "molotov": 3, "grenade": 3, "rocket": 1, "flame": 1, "crowbar": 2, "wrench": 2, "ammo": 3, "medkit": 4, "vest": 2 }
+static var FINDS: Dictionary = Balance.of("weapons/finds")
 const EXTRAS := { "medkit": "First aid", "vest": "Body armour", "ammo": "Ammunition" }
 ## Held with both hands: how far ahead of the right one and above it the left one lies, and how much
 ## further out the right one is than with something short. Where a stock begins is where a shoulder is.
@@ -33,12 +34,15 @@ const REST := {
 }
 
 ## What a gun shop screws onto a gun: once, and it stays on that kind of gun.
-const PARTS := {
-	"silencer": { "name": "Silencer", "cost": 600, "what": "Nobody calls the police about a cough", "for": ["pistol", "smg", "rifle"] },
-	"magazine": { "name": "Large magazine", "cost": 350, "what": "Half as many rounds again in every box", "for": ["smg", "shotgun", "rifle"] },
-	"sight": { "name": "Sight", "cost": 450, "what": "Further, and closer together", "for": ["pistol", "smg", "shotgun", "rifle"] },
+const PART_WORDS := {
+	"silencer": { "name": "Silencer", "what": "Nobody calls the police about a cough", "for": ["pistol", "smg", "rifle"] },
+	"magazine": { "name": "Large magazine", "what": "Half as many rounds again in every box", "for": ["smg", "shotgun", "rifle"] },
+	"sight": { "name": "Sight", "what": "Further, and closer together", "for": ["pistol", "smg", "shotgun", "rifle"] },
 }
-const HUSH := 11.0                 # m a silenced shot is heard, 40 without
+static var PARTS: Dictionary = Balance.of("weapons/parts", PART_WORDS)
+static var HUSH: float = Balance.num("weapons/effects/heard_silenced")  # m a silenced shot is heard
+static var EFFECTS: Dictionary = Balance.of("weapons/effects")
+static var BLASTS: Dictionary = Balance.of("weapons/blasts")
 
 var parts := {}                    # weapon -> { part: true }
 var ammo := {}                     # weapon -> rounds left, -1 for no end
@@ -112,7 +116,7 @@ func fit(part: String, id := current) -> void:
 	if not parts.has(id): parts[id] = {}
 	parts[id][part] = true
 	if id == _held_id: _held_id = ""
-func reach(id := current) -> float: return float(LIST[id].range) * (1.25 if has("sight", id) else 1.0)
+func reach(id := current) -> float: return float(LIST[id].range) * (EFFECTS.sight_range if has("sight", id) else 1.0)
 ## The parts to be seen: a tube in front of the muzzle, a box on top.
 func _dress(m: Node3D, id: String) -> void:
 	if not parts.has(id): return
@@ -150,7 +154,7 @@ func _dress(m: Node3D, id: String) -> void:
 
 # ---------- carrying ----------
 func give(id: String, n: int) -> void:
-	ammo[id] = -1 if LIST[id].load < 0 else mini(999, maxi(0, ammo.get(id, 0)) + (n * 3 / 2 if has("magazine", id) else n))
+	ammo[id] = -1 if LIST[id].load < 0 else mini(999, maxi(0, ammo.get(id, 0)) + (int(n * EFFECTS.magazine) if has("magazine", id) else n))
 ## A box of rounds: a find's worth for everything that takes any.
 func refill() -> void: for id: String in ammo: if ammo[id] >= 0 and id not in SEASONAL: give(id, LIST[id].load)
 func _low() -> bool: return ammo.keys().any(func(id: String) -> bool: return ammo[id] >= 0 and ammo[id] < 999 and id not in SEASONAL)
@@ -212,6 +216,7 @@ func strike(t: Dictionary, dmg: float, power: float, burning := false) -> void:
 	if Game.feats.on("triple"): dmg *= 3.0; power = maxf(power, 0.75)
 	var p := Game.player
 	var k := Game.classic
+	Measure.gun(current, "hits")
 	if LIST[current].kind == "gun": Game.tally.hit(); Game.classic.skills.more("shoot", Skills.HIT)
 	match t.kind:
 		"ped":
@@ -311,16 +316,17 @@ func fire() -> void:
 			# At something in the air, or at the ground from up there, it goes up or down.
 			var best := _aim_at(targets(p.x, p.y, 70.0).filter(func(t: Dictionary) -> bool: return absf(t.o.h - p.h) > 4.0), 68.0)
 			var rise := 0.0
-			if best: dir = (best.at - Vector2(p.x, p.y)).normalized(); rise = (best.o.h + 0.6 - p.h) / maxf(1.0, best.at.distance_to(at)) * 42.0
-			k.shells.append({ "x": at.x, "y": at.y, "h": p.h + 1.4, "vz": rise, "mark": best.get("o"), "a": dir.angle(), "d": 0.0, "mesh": Game.fx.shell(), "v": 42.0, "r": 6.0, "dmg": 430.0, "trail": true })
+			if best: dir = (best.at - Vector2(p.x, p.y)).normalized(); rise = (best.o.h + 0.6 - p.h) / maxf(1.0, best.at.distance_to(at)) * BLASTS.rocket.v
+			k.shells.append({ "x": at.x, "y": at.y, "h": p.h + 1.4, "vz": rise, "mark": best.get("o"), "a": dir.angle(), "d": 0.0, "mesh": Game.fx.shell(), "v": BLASTS.rocket.v, "r": BLASTS.rocket.r, "dmg": BLASTS.rocket.dmg, "trail": true })
 			k.crime("explosive", p.x, p.y)
 			_scare(60.0)
 		"flame": _spray(w)
 		"gift": _lob(w)
 		"firework":
 			var dir := _dir()
-			k.shells.append({ "x": p.x + dir.x, "y": p.y + dir.y, "h": p.h + 1.5, "vz": 2.2, "a": dir.angle(), "d": 0.0, "mesh": Game.fx.shell(), "v": 30.0, "r": 4.0, "dmg": 90.0, "trail": true, "star": true, "far": w.range })
+			k.shells.append({ "x": p.x + dir.x, "y": p.y + dir.y, "h": p.h + 1.5, "vz": 2.2, "a": dir.angle(), "d": 0.0, "mesh": Game.fx.shell(), "v": BLASTS.firework.v, "r": BLASTS.firework.r, "dmg": BLASTS.firework.dmg, "trail": true, "star": true, "far": w.range })
 			k.crime("explosive", p.x, p.y); _scare(40.0)
+	Measure.gun(current, "shots")
 	if w.kind == "gun": _fired += 1; _calm = 0.0
 	if w.kind == "gun": k.stats.shots += 1; Game.feats.note("shots")
 	_spend()
@@ -349,7 +355,7 @@ func _shoot(w: Dictionary, driving: bool) -> void:
 	var me := Vector2(p.x, p.y)
 	var hush := has("silencer")
 	var far := reach()
-	_scare(HUSH if hush else 40.0)
+	_scare(HUSH if hush else EFFECTS.heard)
 	var list := targets(p.x, p.y, far + 6.0)
 	var best := _aim_at(list, far)
 	var dir: Vector2 = (best.at - me).normalized() if best else _dir()
@@ -360,7 +366,7 @@ func _shoot(w: Dictionary, driving: bool) -> void:
 	var hits := {}
 	var ends: Array[Vector3] = []
 	for i in w.get("pellets", 1):
-		var spread: float = w.spread * k.skills.edge("shoot", "spread") * (0.6 if has("sight") else 1.0)
+		var spread: float = w.spread * k.skills.edge("shoot", "spread") * (EFFECTS.sight_spread if has("sight") else 1.0)
 		var d := dir.rotated(randfn(0.0, spread * 0.5)) if spread > 0.0 else dir
 		var hit := _ray(me, p.h, d, far, list, best)
 		var end: Vector2 = me + d * float(hit.d)
@@ -501,7 +507,7 @@ func _fly(dt: float) -> void:
 			done = true
 			if q.has("wet"): Game.fx.splash(q.x, q.y, 5.0); Game.sound.play("explosion", q.x, q.y, 0.0, -8.0, 0.7)
 			else: Game.fx.explosion(q.x, q.y, g, 1.0)
-			Game.classic.blast(q.x, q.y, g, 6.5, 330.0, null)
+			Game.classic.blast(q.x, q.y, g, BLASTS.grenade.r, BLASTS.grenade.dmg, null)
 			Game.classic.crime("explosive", q.x, q.y)
 		if done: q.node.queue_free(); _thrown.erase(q)
 func ignite(x: float, y: float, h: float, r: float, secs: float) -> void:

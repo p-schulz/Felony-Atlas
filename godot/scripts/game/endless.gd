@@ -20,6 +20,7 @@ const ASK := {
 	"raid": [["Someone runs a little business behind a door {at}. Without me.", "Go in and break the business. The door can stay."], ["What makes their money stands {at}, indoors, plugged in.", "Unplug it. With a bat."]],
 	"errand": [["A folder {at}, behind the door. Somebody at a counter elsewhere is waiting for it.", "Pick it up, carry it over, put it on the counter. Read nothing."], ["They have my papers {at}. I have a buyer with a counter.", "In, out, across town, in again. You will see a lot of wallpaper."]],
 	"parcels": [["Parcels, all for people who never open the door. So go in. First one {at}.", "Put them on the counter. The clock counts, I only watch it."], ["The regular driver has a cold. The parcels do not. Start {at}.", "To the counter, not to the doorstep. They complain about the doorstep."]] }
+static var RULES: Dictionary = Balance.of("work/endless")
 const DONE: Array[String] = ["Good. I would say thank you, but I pay instead.", "That was quicker than the last one. The last one is still there.", "Clean enough. Take the money and the short way home.", "Nobody called me. That is the best review you get."]
 const GRIPE: Array[String] = ["Then somebody else does it. They always say that, and then I call you again.", "I have already forgotten it. I am writing down that I have forgotten it.", "It happens. It does not happen for money."]
 const TITLES := { "collect": "Lost Property", "repo": "Repossession", "debt": "Final Reminder", "tail": "Moving Target", "clear": "Eviction Notice", "stand": "Sitting Duck", "relay": "Three Signatures", "inside": "House Call", "contract": "Cancelled Appointment", "visit": "Office Hours", "manners": "Payment Plan", "smash": "Fragile", "raid": "Closing Down Sale", "errand": "Paper Trail", "parcels": "Signed For" }
@@ -53,10 +54,10 @@ func make(kind := "", r: RandomNumberGenerator = null) -> Dictionary:
 	while foe == f: foe = fs[r.randi() % fs.size()]
 	while kind == "": kind = ASK.keys()[r.randi() % ASK.size()]; if kind == _last: kind = ""
 	_last = kind
-	var n := 2 + mini(5, level / 3) + r.randi() % 2
+	var n: int = RULES.people + mini(RULES.people_more, level / RULES.levels_per_person) + r.randi() % 2
 	var guns: Array = ["pistol", "bat", "pistol"] if level < 4 else ["pistol", "smg", "pistol"] if level < 10 else ["smg", "shotgun", "rifle", "pistol"]
-	var far := [120, 280 + mini(level * 15, 250)]
-	var heat := minf(1.2 + level * 0.12, 3.6)
+	var far := [120, RULES.far + mini(level * RULES.far_per_level, RULES.far_more)]
+	var heat := minf(RULES.heat + level * RULES.heat_per_level, RULES.heat_most)
 	var steps := []
 	match kind:
 		"collect": steps = [_go("Fetch the bag", far), _go("Bring the bag", far, { "color": "drop", "heat": heat, "pace": 5.0, "extra": 70 })]
@@ -83,10 +84,10 @@ func make(kind := "", r: RandomNumberGenerator = null) -> Dictionary:
 	var trade := ""
 	for t: String in TRADES: if kind in TRADES[t].kinds: trade = t
 	var more := 0
-	for s: Dictionary in steps: if s.type in ["hit", "smash"]: more = 140
+	for s: Dictionary in steps: if s.type in ["hit", "smash"]: more = RULES.special
 	var lines: Array = ASK[kind][r.randi() % ASK[kind].size()]
 	var who: String = WHO[f]
-	return { "id": "endless", "gen": true, "trade": trade, "title": TITLES[kind], "giver": who, "intro": [[who, lines[0]], [who, lines[1]]], "steps": steps, "reward": roundi((260 + 70 * steps.size() + more + level * 45) / 10.0) * 10,
+	return { "id": "endless", "gen": true, "trade": trade, "title": TITLES[kind], "giver": who, "intro": [[who, lines[0]], [who, lines[1]]], "steps": steps, "reward": roundi((RULES.base + RULES.per_step * steps.size() + more + level * RULES.per_level) / 10.0) * 10,
 		"rep": { f: 1, foe: -1 }, "outro": [[who, DONE[r.randi() % DONE.size()]]], "gripe": [[who, GRIPE[r.randi() % GRIPE.size()]]], "then": _done.bind(kind) }
 static func _go(label: String, near: Array, more := {}) -> Dictionary:
 	var s := { "type": "go", "label": label, "near": near }

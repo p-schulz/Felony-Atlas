@@ -4182,5 +4182,6 @@
 	"Counts only: %s": "Zählt nur: %s",
 	"A taxi is not a way of winning this.": "So gewinnt man das nicht: mit dem Taxi.",
 	"With a cheat on. Nobody writes that down.": "Mit Cheat. Das schreibt niemand auf.",
-	"Corner %d": "Ecke %d"
+	"Corner %d": "Ecke %d",
+	"New balance values.": "Neue Balancewerte."
 }

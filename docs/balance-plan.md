@@ -1,7 +1,7 @@
 # Balance editor: the plan
 
 An external editor for every number that decides how the game plays, with changes visible in the running game.
-Nothing here is built yet.
+All six stages are built; how to use it: [balance.md](balance.md).
 
 ## What is there today
 

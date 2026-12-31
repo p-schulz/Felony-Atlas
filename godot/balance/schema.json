@@ -1,0 +1,458 @@
+{
+	"about": "What the values in this folder mean. A column is [name, unit, least, most, what]. The limits warn, they forbid nothing. live: now, or new ones only, the next job, the next start.",
+	"pages": [["vehicles", "Vehicles"], ["weapons", "Weapons"], ["police", "Police"], ["player", "Player and skills"], ["money", "Money"], ["work", "Work"], ["people", "Gangs and rivals"], ["difficulty", "Difficulty"]],
+	"names": {"vehicle": {"car": "Car", "van": "Van", "bus": "Bus", "truck": "Truck", "motorcycle": "Motorcycle", "bicycle": "Bicycle", "scooter": "E-scooter", "tank": "Tank", "speedboat": "Speedboat", "rowboat": "Rowing boat", "heli": "Helicopter", "trailer": "Trailer", "caravan": "Caravan"}, "weapon": {"fist": "Fists", "bat": "Baseball bat", "pistol": "Pistol", "smg": "Submachine gun", "shotgun": "Shotgun", "rifle": "Assault rifle", "molotov": "Molotov cocktail", "grenade": "Grenade", "rocket": "Rocket launcher", "flame": "Flamethrower", "gift": "Present cannon", "firework": "Fireworks", "crowbar": "Crowbar", "wrench": "Pipe wrench", "ammo": "Ammunition", "medkit": "First aid", "vest": "Body armour"}},
+	"groups": {
+		"vehicles/driving": { "page": "vehicles", "title": "Driving", "about": "", "kind": "table", "live": "now", "rows": "vehicle",
+			"cols": {
+				"vmax": ["Top speed", "m/s", 2, 70, "Without upgrades, on a dry road"],
+				"acc": ["Pull", "m/s²", 0.5, 15, "At the start; it fades towards the top speed"],
+				"brake": ["Brakes", "m/s²", 1, 20, ""],
+				"rev": ["Backwards", "m/s", 0.5, 12, "Top speed in reverse"],
+				"steer": ["Steering", "rad", 0.2, 1.2, "Largest angle of the front wheels"],
+				"grip": ["Grip", "", 1, 30, "What tyres hold sideways before the rear breaks out"],
+				"hold": ["Stays on", "m/s", 1, 20, "Two wheels: a knock harder than this throws the rider"],
+				"climb": ["Climbs", "m/s", 1, 20, "Helicopter: up and down"]
+			} },
+		"vehicles/health": { "page": "vehicles", "title": "Health", "about": "", "kind": "column", "live": "new", "rows": "vehicle",
+			"cols": ["Health", "", 10, 5000, "Damage it takes. At nothing it burns"] },
+		"vehicles/fuel_range": { "page": "vehicles", "title": "Range", "about": "", "kind": "column", "live": "now", "rows": "vehicle",
+			"cols": ["Range", "m", 1000, 60000, "On a full tank, with the option Fuel"] },
+		"money/worth": { "page": "vehicles", "title": "Worth", "about": "", "kind": "column", "live": "now", "rows": "vehicle",
+			"cols": ["Worth", "$", 10, 20000, "What the car buyer pays for one in one piece"] },
+		"vehicles/feel": { "page": "vehicles", "title": "How the player's cars corner", "about": "", "kind": "list", "live": "now",
+			"cols": {
+				"hold": ["Hold per grip", "m/s²", 0.5, 5, "Sideways force that a unit of grip takes in a curve"],
+				"swing": ["Rear swing", "rad/s", 0, 4, "How fast the rear comes round once it lets go"]
+			} },
+		"vehicles/damage": { "page": "vehicles", "title": "Damage", "about": "", "kind": "list", "live": "now",
+			"cols": {
+				"police": ["Police car", "", 50, 2000, "Health of a police car"],
+				"soft": ["No damage below", "m/s", 0, 15, "A knock this soft leaves nothing"],
+				"dent": ["Damage per m/s", "", 0.2, 15, "For every m/s above that"],
+				"burns": ["Wreck burns", "s", 5, 120, "The last 8 s it only smokes"]
+			} },
+		"vehicles/upgrades": { "page": "vehicles", "title": "Upgrades", "about": "Three stages each. Every stage costs twice as much as the one before.", "kind": "table", "live": "now", "rows": "part", "names": {"engine": "Engine", "tyres": "Tyres", "armour": "Armour"},
+			"cols": {
+				"cost": ["First stage", "$", 50, 10000, ""],
+				"pull": ["Pull", "share", 0, 0.5, "More pull per stage"],
+				"pace": ["Top speed", "share", 0, 0.3, "More top speed per stage"],
+				"grip": ["Grip", "share", 0, 0.4, "More grip per stage"],
+				"hurt": ["Damage taken", "share", -0.32, 0, "Per stage; below nothing is less damage"]
+			} },
+		"weapons/weapons": { "page": "weapons", "title": "Weapons", "about": "", "kind": "table", "live": "now", "rows": "weapon",
+			"cols": {
+				"cool": ["Pause", "s", 0.03, 5, "Between two shots or blows"],
+				"dmg": ["Damage", "", 0.5, 1000, "To vehicles, per bullet or blow. People: see Fists and people"],
+				"range": ["Range", "m", 0.5, 150, ""],
+				"spread": ["Spread", "rad", 0, 0.5, ""],
+				"pellets": ["Pellets", "", 1, 20, "Per shot"],
+				"power": ["Push", "", 0, 3, "How hard it throws. From 0.7 on it counts as two hits on armed people"],
+				"load": ["Rounds", "", -1, 999, "In a box or a purchase. -1: no end"]
+			} },
+		"weapons/prices": { "page": "weapons", "title": "Price", "about": "", "kind": "column", "live": "now", "rows": "weapon",
+			"cols": ["Price", "$", 1, 20000, "At the gun shop, with a full box"] },
+		"weapons/finds": { "page": "weapons", "title": "Lies around", "about": "", "kind": "column", "live": "start", "rows": "weapon",
+			"cols": ["Lies around", "", 0, 30, "How often it is drawn when weapons are laid out over the city, against the others. ammo, medkit and vest, too"] },
+		"weapons/parts": { "page": "weapons", "title": "Parts", "about": "", "kind": "table", "live": "now", "rows": "part", "names": {"silencer": "Silencer", "magazine": "Large magazine", "sight": "Sight"},
+			"cols": {
+				"cost": ["Price", "$", 10, 10000, "Once per weapon"]
+			} },
+		"weapons/effects": { "page": "weapons", "title": "What parts do, and noise", "about": "", "kind": "list", "live": "now",
+			"cols": {
+				"heard": ["Shot is heard", "m", 5, 120, "People run from it this far away"],
+				"heard_silenced": ["With a silencer", "m", 1, 60, ""],
+				"sight_range": ["Sight: range", "×", 1, 3, ""],
+				"sight_spread": ["Sight: spread", "×", 0.05, 1, ""],
+				"magazine": ["Magazine: rounds", "×", 1, 5, ""],
+				"blast_player": ["Blast on foot", "health", 5, 200, "What an explosion takes from the player in its middle. They have 100"]
+			} },
+		"weapons/blasts": { "page": "weapons", "title": "Explosions", "about": "", "kind": "table", "live": "now", "rows": "blast", "names": {"rocket": "Rocket", "grenade": "Grenade", "cannon": "Tank", "firework": "Fireworks"},
+			"cols": {
+				"r": ["Reach", "m", 1, 25, "Damage falls to nothing towards the edge"],
+				"dmg": ["Damage", "", 10, 3000, "In the middle, to vehicles"],
+				"v": ["Speed", "m/s", 10, 200, "Of the shell"],
+				"cool": ["Pause", "s", 0.1, 10, "Between two shots"]
+			} },
+		"weapons/blows": { "page": "weapons", "title": "Blows by hand", "about": "", "kind": "table", "live": "now", "rows": "blow", "names": {"push": "Push", "run": "Push at a run", "punch": "Punch", "kick": "Kick", "bat": "Bat"},
+			"cols": {
+				"0": ["Wears out", "", 0, 10, "Against what somebody takes, see below"],
+				"1": ["Pushes", "m/s", 0, 8, ""],
+				"2": ["Staggers", "s", 0, 5, ""]
+			} },
+		"weapons/fists": { "page": "weapons", "title": "Fists and people", "about": "", "kind": "list", "live": "now",
+			"cols": {
+				"takes": ["People take", "", 0.5, 20, "Sum of blows until somebody goes down"],
+				"takes_more": ["Up to that much more", "", 0, 20, "Some are tougher"],
+				"recovers": ["Recover after", "s", 5, 300, "Without another blow"]
+			} },
+		"police/crimes": { "page": "police", "title": "Crimes", "about": "Stars per deed. Twice as much if police see it.", "kind": "column", "live": "now", "rows": "crime", "names": {"shot": "A shot", "knockdown": "Somebody knocked down", "carjack": "Stolen car", "wreck": "Destroyed vehicle", "police": "Attack on police", "cannon": "Tank shell", "ram": "Rammed", "explosive": "Explosive", "arson": "Arson", "robbery": "Robbery", "brawl": "Brawl"},
+			"cols": ["Heat", "stars", 0, 3, ""] },
+		"police/heat": { "page": "police", "title": "Heat", "about": "", "kind": "list", "live": "now",
+			"cols": {
+				"unseen": ["Most without a witness", "stars", 0, 2, "Below 1 nobody comes"],
+				"seen": ["If police see it", "×", 1, 5, ""],
+				"least": ["Then at least", "stars", 0, 3, ""],
+				"least_carjack": ["Stolen car: at least", "stars", 0, 3, ""],
+				"call": ["A call brings", "stars", 0, 3, "At least, when a witness gets through"],
+				"lost": ["Lost after", "s", 1, 180, "Out of sight, until heat falls"],
+				"lost_far": ["Lost sooner", "s", 1, 180, "Outside the area they search, or unrecognised"],
+				"far": ["Area they search", "m", 20, 400, "Around where they saw the player last"],
+				"fade_last": ["The last star fades", "stars/s", 0.005, 1, ""],
+				"fade": ["Others fade", "stars/s", 0.005, 1, ""],
+				"unknown": ["Unrecognised", "×", 1, 10, "As fast with another car or jacket"]
+			} },
+		"police/sight": { "page": "police", "title": "What they see", "about": "", "kind": "list", "live": "now",
+			"cols": {
+				"witness": ["Police notice a crime", "m", 5, 150, ""],
+				"known": ["Know the car or jacket", "m", 5, 150, ""],
+				"unknown": ["Know the face", "m", 1, 60, "With another car or jacket"]
+			} },
+		"police/shooting": { "page": "police", "title": "Armed officers and gangs", "about": "Officers shoot from three stars on, gangs always.", "kind": "list", "live": "now",
+			"cols": {
+				"range": ["Shoot from", "m", 5, 80, ""],
+				"near": ["Chance to hit, close", "share", 0, 1, ""],
+				"per_m": ["Less per metre", "share", 0, 0.1, ""],
+				"per_speed": ["Less per m/s", "share", 0, 0.2, "Of the player's own speed"],
+				"least": ["At least", "share", 0, 1, ""],
+				"most": ["At most", "share", 0, 1, ""],
+				"pause": ["Pause", "s", 0.1, 10, "From, to"],
+				"dmg": ["Hurts the player", "health", 0, 100, "Of 100"],
+				"dmg_car": ["Damages the vehicle", "", 0, 200, ""],
+				"hits": ["Hits they take", "", 1, 20, "Weapons with a push of 0.7 count twice. New ones only"]
+			} },
+		"police/cars": { "page": "police", "title": "Cars and arrest", "about": "As many cars as stars.", "kind": "list", "live": "now",
+			"cols": {
+				"each": ["Time between two cars", "s", 0.2, 60, ""],
+				"arrest": ["Arrest, on foot", "s", 0.1, 10, "So long an officer has to hold on"],
+				"arrest_car": ["Arrest, in a car", "s", 0.1, 10, ""]
+			} },
+		"police/witnesses": { "page": "police", "title": "Witnesses", "about": "", "kind": "list", "live": "now",
+			"cols": {
+				"near": ["See it from", "m", 5, 120, ""],
+				"call": ["Call takes", "s", 1, 60, "Time to stop them"],
+				"film": ["Filming takes", "s", 1, 60, ""],
+				"most": ["At a time", "", 0, 12, ""]
+			} },
+		"police/cameras": { "page": "police", "title": "Cameras", "about": "", "kind": "list", "live": "now",
+			"cols": {
+				"sees": ["Surveillance camera sees", "m", 5, 100, ""],
+				"flash": ["Speed camera sees", "m", 3, 60, ""],
+				"easy": ["Tolerance", "km/h", 0, 50, "Above the limit"],
+				"debt": ["Wanted from", "$", 50, 50000, "Open bills"],
+				"repair": ["Replaced after", "days", 1, 60, ""]
+			} },
+		"police/bills": { "page": "police", "title": "Speeding tickets", "about": "Up to so much too fast, so much money.", "kind": "rows", "live": "now",
+			"cols": [["Up to", "km/h", 1, 9999, ""], ["Bill", "$", 0, 20000, ""]] },
+		"police/helicopter": { "page": "police", "title": "Helicopter", "about": "From four stars on.", "kind": "list", "live": "now",
+			"cols": {
+				"sees": ["Sees from", "m", 10, 250, ""],
+				"fast": ["Speed", "m/s", 5, 80, ""],
+				"next": ["Next one after", "s", 2, 600, "A crash, at four and at five stars"]
+			} },
+		"player/moves": { "page": "player", "title": "Moving", "about": "", "kind": "list", "live": "now",
+			"cols": {
+				"walk": ["Walk", "m/s", 0.5, 6, ""],
+				"run": ["Run", "m/s", 1, 15, ""],
+				"back": ["Backwards", "m/s", 0.2, 5, ""],
+				"jump": ["Jump", "m/s", 1, 25, "8.8 is 2.4 m high"],
+				"swim": ["Swim", "m/s", 0.2, 6, ""],
+				"crawl": ["Swim fast", "m/s", 0.3, 8, ""]
+			} },
+		"player/breath": { "page": "player", "title": "Breath in the water", "about": "Of 1.", "kind": "list", "live": "now",
+			"cols": {
+				"floats": ["Floating takes", "per s", 0, 1, ""],
+				"swims": ["Swimming takes", "per s", 0, 1, ""],
+				"crawls": ["Swimming fast takes", "per s", 0, 1, ""],
+				"back": ["Comes back", "per s", 0.01, 2, "Ashore"]
+			} },
+		"player/health": { "page": "player", "title": "Health", "about": "Of 100.", "kind": "list", "live": "now",
+			"cols": {
+				"fall": ["Falls hurt from", "m", 0.5, 30, ""],
+				"fall_per_m": ["Per metre more", "health", 0, 100, ""],
+				"rest": ["Heals after", "s", 0, 120, "Without being hit"],
+				"heals": ["Heals", "per s", 0, 50, ""],
+				"vest": ["Vest takes", "share", 0, 1, "Of what comes in"]
+			} },
+		"player/skills": { "page": "player", "title": "Skills", "about": "Change per level, five levels. What they change is in the columns.", "kind": "deep", "live": "now", "rows": "skill", "names": {"drive": "Driving", "foot": "On foot", "shoot": "Shooting", "scan": "Scanning"},
+			"cols": {
+				"grip": ["Grip", "share", 0, 0.3, ""],
+				"dents": ["Dents", "share", -0.19, 0, ""],
+				"speed": ["Speed on foot", "share", 0, 0.2, ""],
+				"falls": ["Falls hurt", "share", -0.19, 0, ""],
+				"breath": ["Breath used", "share", -0.19, 0, ""],
+				"fists": ["Fists", "share", 0, 1, ""],
+				"spread": ["Spread", "share", -0.19, 0, ""],
+				"pause": ["Pause", "share", -0.19, 0, ""],
+				"reach": ["Reach", "share", 0, 1, ""],
+				"charge": ["Charging", "share", 0, 1, ""]
+			} },
+		"player/levels": { "page": "player", "title": "Points for the levels", "about": "", "kind": "array", "live": "now",
+			"cols": ["Points", "", 1, 100000, "Has to rise"] },
+		"player/practice": { "page": "player", "title": "What brings points", "about": "", "kind": "list", "live": "now",
+			"cols": {
+				"m_per_point": ["", "m", 1, 1000, "Metres for a point, driving and on foot"],
+				"brisk": ["Driving counts from", "m/s", 0, 40, ""],
+				"hit": ["A hit", "points", 0, 500, ""],
+				"blow": ["A blow", "points", 0, 500, ""],
+				"cell": ["A cell of the scanner", "points", 0, 500, ""]
+			} },
+		"player/scanner": { "page": "player", "title": "Scanner", "about": "", "kind": "list", "live": "now",
+			"cols": {
+				"reach": ["Reach", "m", 5, 200, ""],
+				"people": ["Reach for people", "m", 3, 100, ""],
+				"cells": ["Cells", "", 1, 20, ""],
+				"refill": ["A cell refills in", "s", 0.5, 120, ""],
+				"hole_time": ["A hole in the map lasts", "s", 5, 600, ""],
+				"hole_size": ["Its size", "m", 10, 300, ""]
+			} },
+		"money/services": { "page": "money", "title": "Food and care", "about": "", "kind": "table", "live": "now", "rows": "service", "names": {"snack": "Snack", "meal": "Meal", "pharmacy": "Pharmacy", "hospital": "Hospital"},
+			"cols": {
+				"price": ["Price", "$", 0, 5000, ""],
+				"heals": ["Heals", "health", 0, 100, "Of 100"]
+			} },
+		"money/prices": { "page": "money", "title": "Prices", "about": "", "kind": "list", "live": "now",
+			"cols": {
+				"fuel": ["Fuel, per percent", "$", 0, 50, ""],
+				"newspaper": ["Newspaper", "$", 0, 100, ""],
+				"vest": ["Body armour", "$", 0, 20000, ""],
+				"jacket": ["Jacket", "$", 0, 5000, ""],
+				"haircut": ["Haircut", "$", 0, 5000, ""],
+				"dye": ["Hair colour", "$", 0, 5000, ""],
+				"beard": ["Beard", "$", 0, 5000, ""],
+				"paint": ["New paint", "$", 0, 20000, "Calls the police off if nobody sees it"],
+				"wash": ["Car wash", "$", 0, 2000, ""]
+			} },
+		"money/drinks": { "page": "money", "title": "Drinks", "about": "", "kind": "deep", "live": "now", "rows": "house", "names": {"BAR": "Bar", "PUB": "Pub", "CLUB": "Club", "CAFE": "Café"},
+			"cols": {
+				"Beer": ["Beer", "$", 0, 500, ""],
+				"Schnapps": ["Schnapps", "$", 0, 500, ""],
+				"Long drink": ["Long drink", "$", 0, 500, ""],
+				"Coffee with a shot": ["Coffee with a shot", "$", 0, 500, ""]
+			} },
+		"money/homes": { "page": "money", "title": "Safe houses", "about": "Which one has which price is drawn by where it stands.", "kind": "array", "live": "start",
+			"cols": ["Price", "$", 100, 200000, ""] },
+		"money/businesses": { "page": "money", "title": "Businesses: price", "about": "Which one has which price is drawn by where it stands.", "kind": "columns", "live": "now", "rows": "business", "names": {"firm": "Bar, gym ...", "office": "Office", "depot": "Warehouse"},
+			"cols": ["$", 100, 500000] },
+		"money/business": { "page": "money", "title": "Businesses: running", "about": "", "kind": "list", "live": "now",
+			"cols": {
+				"pays": ["Pays a day", "share", 0, 2, "Of its price"],
+				"raid": ["Attacked", "chance a day", 0, 1, "With at least one business"],
+				"repair": ["Repair", "share", 0, 2, "Of its price"],
+				"defended": ["Defended", "$", 0, 20000, ""]
+			} },
+		"money/goods": { "page": "money", "title": "Trade", "about": "", "kind": "table", "live": "now", "rows": "good", "names": {"pretzels": "Pretzels", "smokes": "Cigarettes", "phones": "Phones", "watches": "Watches", "gold": "Jewellery"},
+			"cols": {
+				"price": ["Usual price", "$", 1, 20000, ""],
+				"swing": ["Swings by", "share", 0, 0.95, "Up and down, new every day"]
+			} },
+		"money/holds": { "page": "money", "title": "What one can carry", "about": "", "kind": "column", "live": "now", "rows": "hold", "names": {"pockets": "On foot"},
+			"cols": ["Goods", "", 0, 2000, ""] },
+		"money/trade": { "page": "money", "title": "Trade: risk", "about": "", "kind": "list", "live": "now",
+			"cols": {
+				"trap": ["Watched", "chance", 0, 1, "Selling phones, watches or jewellery"]
+			} },
+		"money/buyer": { "page": "money", "title": "Car buyer", "about": "On top of what the cars are worth, see vehicles.", "kind": "list", "live": "now",
+			"cols": {
+				"list": ["First full list", "$", 0, 100000, "Three cars"],
+				"list_more": ["Every further list", "$", 0, 20000, "More than the last"],
+				"list_most": ["Rises so often", "", 0, 50, ""],
+				"per_list": ["Cars worth more", "share", 0, 1, "Per finished list"],
+				"per_list_most": ["Rises so often", "", 0, 50, ""]
+			} },
+		"money/tills": { "page": "money", "title": "Hold-ups: per step", "about": "", "kind": "column", "live": "now", "rows": "shop", "names": {"food": "Food", "medic": "Pharmacy", "clothes": "Clothes", "jewel": "Jeweller", "guns": "Gun shop", "firm": "Business", "bar": "Bar", "office": "Office", "depot": "Warehouse", "barber": "Barbershop"},
+			"cols": ["Money", "$", 0, 5000, "On the counter, every step"] },
+		"money/holdup": { "page": "money", "title": "Hold-ups", "about": "", "kind": "list", "live": "now",
+			"cols": {
+				"every": ["A step", "s", 0.1, 10, ""],
+				"most": ["Steps", "", 1, 60, "Then the till is empty"],
+				"shut": ["Closed for", "s", 0, 7200, "Afterwards"],
+				"armed": ["Owner is armed", "chance", 0, 1, ""],
+				"night": ["At night", "×", 0, 10, "Breaking in: nobody there, more money"],
+				"beaten": ["Armed owner beaten", "× a step", 0, 50, ""],
+				"varies": ["Varies", "×", 0, 5, "From, to"]
+			} },
+		"money/heist": { "page": "money", "title": "Bank", "about": "", "kind": "list", "live": "now",
+			"cols": {
+				"per_s": ["At the vault", "$/s", 0, 5000, ""],
+				"share": ["Share of each helper", "share", 0, 0.5, ""],
+				"rest": ["Closed for", "days", 0, 60, ""],
+				"quiet": ["Time, quietly", "s", 5, 600, ""],
+				"loud": ["Time, loudly", "s", 5, 600, ""],
+				"crew_faster": ["Faster per helper", "share", 0, 0.45, ""],
+				"crew_more": ["More money per helper", "share", 0, 2, ""]
+			} },
+		"money/crew": { "page": "money", "title": "Helpers", "about": "", "kind": "list", "live": "now",
+			"cols": {
+				"most": ["At a time", "", 0, 6, ""],
+				"hire": ["Hiring", "$", 0, 20000, ""],
+				"wage": ["A day", "$", 0, 10000, ""],
+				"hits": ["Hits they take", "", 1, 100, "New ones only"]
+			} },
+		"money/districts": { "page": "money", "title": "Districts", "about": "", "kind": "list", "live": "now",
+			"cols": {
+				"rent": ["Rent a day", "$", 0, 10000, "Per district"],
+				"won": ["Taken", "$", 0, 20000, ""],
+				"held": ["Held", "$", 0, 20000, ""],
+				"attack": ["Attacked", "chance", 0, 1, "Each time the clock runs out, see people"]
+			} },
+		"money/finds": { "page": "money", "title": "Hidden packages", "about": "", "kind": "list", "live": "now",
+			"cols": {
+				"package": ["Each", "$", 0, 10000, ""],
+				"fifth": ["Every fifth", "$", 0, 50000, "And a weapon"],
+				"all": ["All twenty", "$", 0, 500000, ""]
+			} },
+		"money/sights": { "page": "money", "title": "Sights", "about": "", "kind": "list", "live": "now",
+			"cols": {
+				"each": ["Photograph", "$", 0, 10000, ""],
+				"all": ["All of a city", "$", 0, 100000, ""]
+			} },
+		"work/phone": { "page": "work", "title": "Jobs on the phone", "about": "", "kind": "table", "live": "next", "rows": "job", "names": {"courier": "Courier run", "delivery": "Car delivery", "checkpoints": "Checkpoint run"},
+			"cols": {
+				"base": ["Pays", "$", 0, 10000, "Before the way counts"],
+				"per_m": ["Per metre", "$", 0, 20, ""],
+				"pace": ["Pace", "m/s", 1, 40, "Time given: way through this"],
+				"spare": ["And", "s", 0, 600, ""],
+				"first": ["First checkpoint", "s", 0, 300, "More time for the way there"]
+			} },
+		"work/shifts": { "page": "work", "title": "Shifts", "about": "", "kind": "table", "live": "next", "rows": "shift", "names": {"taxi": "Taxi", "medic": "Ambulance", "police": "Vigilante", "fire": "Fire brigade"},
+			"cols": {
+				"base": ["Pays", "$", 0, 10000, ""],
+				"alive": ["Alive", "$", 0, 10000, "Wanted driver arrested instead of wrecked"],
+				"per_m": ["Per metre", "$", 0, 20, ""],
+				"row": ["In a row", "share", 0, 2, "More for each before it, ten at most"],
+				"pace": ["Pace", "m/s", 1, 40, "Time given: way through this"],
+				"secs": ["And", "s", 0, 1200, ""]
+			} },
+		"work/duty": { "page": "work", "title": "Shifts: rules", "about": "", "kind": "list", "live": "now",
+			"cols": {
+				"left": ["Out of the vehicle", "s", 1, 300, "Then the shift is over"],
+				"bonus": ["Time won", "s", 0, 120, "Per driver stopped or patient delivered"],
+				"spare": ["Time saved up", "s", 0, 900, "At most"],
+				"tip": ["Tip", "$/s", 0, 50, "Per second left, times how calm the ride was"],
+				"fetch_pace": ["Pick up: pace", "m/s", 1, 40, ""],
+				"fetch_secs": ["And", "s", 0, 600, ""]
+			} },
+		"work/cases": { "page": "work", "title": "Patrol: cases", "about": "", "kind": "table", "live": "now", "rows": "case", "names": {"robbery": "Robbery stopped", "stop": "Traffic stop, right", "let_go": "Rightly let go", "wrong": "Traffic stop, wrong", "wreck": "Driver, vehicle wrecked", "chase": "Driver, arrested", "rough": "On foot, knocked down", "foot": "On foot, arrested"},
+			"cols": {
+				"merit": ["Merit", "", -20, 20, ""],
+				"pay": ["Pays", "$", 0, 10000, ""]
+			} },
+		"work/ranks": { "page": "work", "title": "Patrol: merit for the ranks", "about": "Cadet, officer, sergeant, inspector, commissioner.", "kind": "array", "live": "now",
+			"cols": ["Merit", "", 0, 1000, "Has to rise"] },
+		"work/patrol": { "page": "work", "title": "Patrol: rules", "about": "", "kind": "list", "live": "now",
+			"cols": {
+				"pull": ["They notice the siren", "m", 3, 120, ""],
+				"lost": ["Got away", "m", 50, 1000, ""],
+				"strikes": ["Complaints a shift", "", 1, 20, "Then the badge is gone"],
+				"row": ["More in a row", "share", 0, 2, "Pay per case before it"],
+				"complaint": ["A complaint costs", "merit", 0, 50, ""]
+			} },
+		"work/endless": { "page": "work", "title": "Work without end", "about": "Levels go up with every one done.", "kind": "list", "live": "next",
+			"cols": {
+				"base": ["Pays", "$", 0, 10000, ""],
+				"per_step": ["Per step", "$", 0, 5000, ""],
+				"special": ["Hits and breaking", "$", 0, 5000, "On top"],
+				"per_level": ["Per level", "$", 0, 2000, ""],
+				"people": ["People in the way", "", 0, 20, "And one more or not"],
+				"levels_per_person": ["One more every", "levels", 1, 50, ""],
+				"people_more": ["At most so many more", "", 0, 30, ""],
+				"heat": ["Heat", "stars", 0, 5, "Where police come into it"],
+				"heat_per_level": ["Per level", "stars", 0, 1, ""],
+				"heat_most": ["At most", "stars", 0, 5, ""],
+				"far": ["Distance", "m", 130, 1000, "At most, at the start"],
+				"far_per_level": ["Per level", "m", 0, 200, ""],
+				"far_more": ["At most so much more", "m", 0, 2000, ""]
+			} },
+		"work/race_classes": { "page": "work", "title": "Races: by vehicle", "about": "", "kind": "table", "live": "next", "rows": "class", "names": {"car": "Car", "motorcycle": "Motorcycle", "bicycle": "Bicycle", "scooter": "E-scooter"},
+			"cols": {
+				"0": ["Rivals' pace", "m/s", 2, 45, ""],
+				"1": ["Next point from", "m", 20, 1000, ""],
+				"2": ["Next point to", "m", 40, 2000, ""]
+			} },
+		"work/race": { "page": "work", "title": "Races", "about": "", "kind": "list", "live": "next",
+			"cols": {
+				"rivals": ["Rivals", "", 1, 6, ""],
+				"points": ["Points", "", 2, 20, "Per course. Changes every course and with it old records"],
+				"free": ["Prize without a stake", "$", 0, 20000, "Place one to four"],
+				"stakes": ["Stakes", "$", 1, 50000, ""],
+				"wins": ["Prize", "× stake", 0, 20, "Place one to four"],
+				"pace": ["Rivals differ", "×", 0.3, 2, "From, to"]
+			} },
+		"work/daily_goals": { "page": "work", "title": "Task of the day: how often", "about": "", "kind": "column", "live": "now", "rows": "task", "names": {"stunt": "Stunt jumps", "robber": "Shops robbed", "sight": "Sights", "flash": "Flashed", "taxi": "Fares", "props": "Posts flattened", "wrecks": "Vehicles in flames", "escape": "Escapes from 3 stars", "race": "Races won", "road": "km driven", "package": "Packages", "goods": "$ by trade", "van": "Armoured vans", "tram": "Trams", "swim": "m swum", "photo": "Photos"},
+			"cols": ["Times", "", 1, 10000, ""] },
+		"work/daily": { "page": "work", "title": "Task of the day: pay", "about": "", "kind": "list", "live": "now",
+			"cols": {
+				"base": ["Pays", "$", 0, 20000, ""],
+				"more": ["More per day in a row", "$", 0, 5000, ""],
+				"days": ["Days that count", "", 0, 60, ""]
+			} },
+		"work/tour": { "page": "work", "title": "City challenge", "about": "", "kind": "table", "live": "next", "rows": "way", "names": {"car": "By car", "bicycle": "By bicycle", "foot": "On foot"},
+			"cols": {
+				"pace": ["Gold, silver, bronze", "m/s", 0.5, 40, "Average over the shortest way"],
+				"near": ["Point counts from", "m", 2, 50, ""],
+				"far": ["Round reaches out", "m", 100, 1500, "From the middle. Changes every course and with it old records"]
+			} },
+		"work/tour_medals": { "page": "work", "title": "City challenge: medals", "about": "Gold, silver, bronze. Each pays once.", "kind": "array", "live": "now",
+			"cols": ["Pays", "$", 0, 50000, ""] },
+		"work/rampage": { "page": "work", "title": "Rampage", "about": "", "kind": "list", "live": "now",
+			"cols": {
+				"secs": ["Time", "s", 10, 600, ""],
+				"first": ["Pays", "$", 0, 50000, ""],
+				"again": ["Again", "$", 0, 20000, ""]
+			} },
+		"work/stunts": { "page": "work", "title": "Stunt jumps", "about": "", "kind": "list", "live": "now",
+			"cols": {
+				"least": ["Counts from", "m", 1, 60, "With a ramp"],
+				"plain": ["Without a ramp", "m", 1, 100, ""],
+				"per_m": ["Per metre", "$", 0, 500, ""],
+				"ramp": ["New ramp", "$", 0, 10000, ""],
+				"record": ["Record", "$", 0, 10000, ""]
+			} },
+		"work/gifts": { "page": "work", "title": "Christmas round", "about": "", "kind": "list", "live": "now",
+			"cols": {
+				"first": ["Presents, first round", "", 1, 30, ""],
+				"most": ["At most", "", 1, 60, ""],
+				"chimney": ["Chimney", "$", 0, 5000, ""],
+				"door": ["Door", "$", 0, 5000, ""],
+				"per_round": ["More per round", "$", 0, 1000, ""],
+				"sack": ["Empty sack", "$", 0, 20000, ""],
+				"sack_more": ["More per round", "$", 0, 5000, ""],
+				"per_s": ["Per second left", "$", 0, 100, ""],
+				"start": ["Time to begin with", "s", 0, 600, ""],
+				"each": ["Per present", "s", 0, 300, ""],
+				"pace": ["And way through", "m/s", 1, 40, ""]
+			} },
+		"people/rivals": { "page": "people", "title": "Rivals", "about": "", "kind": "list", "live": "now",
+			"cols": {
+				"after": ["Hold a grudge after", "people", 1, 100, "Of their faction down"],
+				"enough": ["Have enough after", "defeats", 1, 20, ""],
+				"away": ["Got away", "m", 10, 300, ""],
+				"hits": ["Hits they take", "", 3, 100, "At two left they run"],
+				"hits_more": ["More per meeting", "", 0, 30, "Three times at most"],
+				"pays": ["Pays", "$", 0, 50000, "Times the meeting"],
+				"takes": ["Takes from the player", "share", 0, 1, "When they win"],
+				"takes_most": ["At most", "$", 0, 100000, ""],
+				"first": ["First comes after", "s", 5, 7200, "From, to"],
+				"lost_you": ["After losing the player", "s", 5, 7200, "From, to"],
+				"again": ["After a fight", "s", 5, 7200, "From, to"],
+				"beaten": ["After a defeat", "s", 5, 7200, "From, to"]
+			} },
+		"people/war": { "page": "people", "title": "Turf war", "about": "", "kind": "list", "live": "now",
+			"cols": {
+				"every": ["Somebody wants a district", "s", 10, 7200, "From, to, while one owns any"],
+				"away": ["Retreat", "m", 30, 600, ""]
+			} },
+		"people/standing": { "page": "people", "title": "Standing", "about": "", "kind": "list", "live": "now",
+			"cols": {
+				"friend": ["Friend from", "", 0, 20, "They greet, and help"],
+				"foe": ["Enemy at", "", -20, 0, "They attack"]
+			} },
+		"difficulty/presets": { "page": "difficulty", "title": "Presets", "about": "What the menu offers. Players can set the three freely as well.", "kind": "table", "live": "now", "rows": "hardness", "names": {"EASY": "Easy", "NORMAL": "Normal", "HARD": "Hard"},
+			"cols": {
+				"damage": ["Damage to the player", "%", 10, 200, ""],
+				"police": ["Police", "%", 30, 200, "How fast stars come, and how slowly they go"],
+				"time": ["Time for jobs", "%", 50, 300, "More is easier"]
+			} }
+	}
+}

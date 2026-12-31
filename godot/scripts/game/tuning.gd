@@ -4,11 +4,12 @@ extends RefCounted
 ## saved world, and with whoever steals it. Kept as metadata, the library knows nothing about it.
 
 const MOST := 3
-const PARTS := {
-	"engine": { "name": "Engine", "cost": 600, "what": "Pulls harder, runs faster" },
-	"tyres": { "name": "Tyres", "cost": 400, "what": "Hold in corners. The third set does not go flat" },
-	"armour": { "name": "Armour", "cost": 800, "what": "Bullets and walls do less" },
+const WORDS := {
+	"engine": { "name": "Engine", "what": "Pulls harder, runs faster" },
+	"tyres": { "name": "Tyres", "what": "Hold in corners. The third set does not go flat" },
+	"armour": { "name": "Armour", "what": "Bullets and walls do less" },
 }
+static var PARTS: Dictionary = Balance.of("vehicles/upgrades", WORDS)
 const KINDS: Array[String] = ["car", "van", "bus", "truck", "motorcycle"]
 
 static func can(c: CarBody) -> bool: return c != null and c.type in KINDS and not c.police
@@ -25,8 +26,8 @@ static func put(c: CarBody, d: Dictionary) -> void:
 	if l: c.set_meta("parts", l)
 	elif c.has_meta("parts"): c.remove_meta("parts")
 
-static func pull(c: CarBody) -> float: return 1.0 + 0.13 * stage(c, "engine")
-static func pace(c: CarBody) -> float: return 1.0 + 0.06 * stage(c, "engine")
-static func grip(c: CarBody) -> float: return 1.0 + 0.09 * stage(c, "tyres")
-static func hurt(c: CarBody) -> float: return 1.0 - 0.18 * stage(c, "armour")
+static func pull(c: CarBody) -> float: return 1.0 + PARTS.engine.pull * stage(c, "engine")
+static func pace(c: CarBody) -> float: return 1.0 + PARTS.engine.pace * stage(c, "engine")
+static func grip(c: CarBody) -> float: return 1.0 + PARTS.tyres.grip * stage(c, "tyres")
+static func hurt(c: CarBody) -> float: return maxf(0.05, 1.0 + PARTS.armour.hurt * stage(c, "armour"))
 static func solid(c: CarBody) -> bool: return stage(c, "tyres") >= MOST

@@ -5,10 +5,11 @@ extends RefCounted
 ## A fixed cast (story.json) with a short memory: how often, who won, who owes whom.
 
 const WHO := { "couriers": "kite", "garage": "anvil", "ring": "apex", "cartographers": "lot", "nightshift": "moth" }
-const AFTER := 6                   # of their people down, and one of them ran
+static var AFTER: int = Balance.whole("people/rivals/after")  # of their people down, and one of them ran
 const GUNS: Array[String] = ["pistol", "smg", "rifle"]
-const TWICE := 2                   # caught that often they have had enough
-const FAR := 55.0                  # m: got away
+static var TWICE: int = Balance.whole("people/rivals/enough")  # caught that often they have had enough
+static var FAR: float = Balance.num("people/rivals/away")  # m: got away
+static var RULES: Dictionary = Balance.of("people/rivals")
 const LINES := {
 	"kite": ["You put six of us on the pavement. I was the seventh. I had the bicycle. I will be back with more than that.", "Delivery. Sign here.", "Wrong address. This time.", "Undeliverable. Returned to sender.", "Fine. You keep the street, I keep the other knee. Rosa says that is called an agreement."],
 	"anvil": ["Six good people, and I am the one who ran. At my age. You will pay for the running.", "I brought tools.", "My back. We continue this when it stops.", "That was labour. Parts are extra.", "Enough. I have a workshop, two dogs and one lung. We are even."],
@@ -21,6 +22,7 @@ var fight := {}                    # { f, who, unit, officer, helpers, ran, t, o
 var _told := 0.0
 
 func _init() -> void: for f: String in WHO: of[f] = { "fell": 0, "state": "", "round": 0, "downs": 0, "due": 0.0, "took": 0 }
+static func _wait(what: String) -> float: return randf_range(RULES[what][0], RULES[what][1])
 func on() -> bool: return not fight.is_empty()
 static func name(who: String) -> String: return Lang.t(Story.data.characters[who].name)
 func faction(who: String) -> String:
@@ -43,7 +45,7 @@ func fell(u: Classic.Unit) -> void:
 	var o: Dictionary = of[u.side_of]
 	o.fell += 1
 	if o.state != "" or o.fell < AFTER: return
-	o.state = "grudge"; o.due = randf_range(200.0, 400.0); Game.save.due = true
+	o.state = "grudge"; o.due = _wait("first"); Game.save.due = true
 	_say(WHO[u.side_of], 0)
 func _say(who: String, i: int) -> void: Bus.say(who, LINES[who][i])
 func update(dt: float) -> void:
@@ -68,7 +70,7 @@ func come(f: String) -> bool:
 	var u := Game.classic.add_gang(f, spot.x, spot.y, spot.h, 0, GUNS[mini(o.round, 2)])
 	var c: Dictionary = Story.data.characters[who]
 	u.officer.id = int(c.hurt if o.round else c.body[0]); u.officer.shirt_hex = ("0x" + str(c.body[1])).hex_to_int()
-	u.hp = 6 + 2 * mini(o.round, 3); u.awake = true; u.cool = 1.5
+	u.hp = RULES.hits + RULES.hits_more * mini(o.round, 3); u.awake = true; u.cool = 1.5
 	var helpers: Array[Classic.Unit] = []
 	for i in 1 + mini(o.round, 2):
 		var h := Game.classic.add_gang(f, spot.x + randf_range(-1.5, 1.5), spot.y + randf_range(-1.5, 1.5), spot.h, color.to_rgba32() >> 8)
@@ -97,7 +99,7 @@ func _fight(dt: float) -> void:
 		_say(fight.who, 2)
 		return
 	fight.off = fight.off + dt if d > 120.0 else 0.0
-	if fight.off > 8.0: _end(randf_range(240.0, 420.0)); Bus.note.emit(Lang.t("%s has lost you. For now.") % name(_last))
+	if fight.off > 8.0: _end(_wait("lost_you")); Bus.note.emit(Lang.t("%s has lost you. For now.") % name(_last))
 var _last := ""
 ## due: s until they come again.
 func _end(due: float) -> void:
@@ -109,12 +111,12 @@ func _away() -> void:
 	of[fight.f].round += 1
 	Bus.banner.emit(Lang.t("%s got away") % name(fight.who), Lang.t("They remember that."), "")
 	Game.news.note("rival")
-	_end(randf_range(420.0, 700.0))
+	_end(_wait("again"))
 func _caught() -> void:
 	var o: Dictionary = of[fight.f]
 	var f: String = fight.f
 	var who: String = fight.who
-	var pays: int = 400 * (mini(o.round, 3) + 1)
+	var pays: int = RULES.pays * (mini(o.round, 3) + 1)
 	var back := int(o.took)
 	o.round += 1; o.downs += 1; o.took = 0
 	Game.money += pays + back
@@ -123,18 +125,18 @@ func _caught() -> void:
 		o.state = "even"; Game.story.earn(f, 2)
 		_say(who, 4)
 	Bus.banner.emit(Lang.t("%s is down") % name(who) + "  +" + Game.money_text(pays + back), Lang.t("It is settled.") if o.state == "even" else Lang.t("The hospital keeps nobody for long."), "good")
-	_end(randf_range(600.0, 900.0))
+	_end(_wait("beaten"))
 ## The player went down while they were here.
 func won() -> void:
 	if not on(): return
 	var o: Dictionary = of[fight.f]
 	if fight.ran == null:
-		var sum := clampi(Game.money / 10, 0, 500)
+		var sum := clampi(int(Game.money * RULES.takes), 0, RULES.takes_most)
 		Game.money -= sum; o.took += sum
 		_say(fight.who, 3)
 	for h: Classic.Unit in fight.helpers: Game.classic.others.erase(h)
 	if fight.ran: Game.classic.others.erase(fight.ran)
-	_end(randf_range(420.0, 700.0))
+	_end(_wait("again"))
 func clear() -> void: if on(): if is_instance_valid(fight.label): fight.label.queue_free()
 func capture() -> Dictionary: return of.duplicate(true)
 func restore(s: Dictionary) -> void:

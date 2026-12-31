@@ -3,10 +3,12 @@ extends RefCounted
 ## One task a day of the real calendar, the same one for everybody. What counts is what the
 ## achievements count, too. Days in a row pay more.
 
-const LIST := {                    # what Feats.note counts -> how often, text
-	"stunt": [2, "Land %d stunt jumps"], "robber": [2, "Rob %d shops"], "sight": [3, "Photograph %d sights"], "flash": [3, "Get flashed %d times"], "taxi": [2, "Bring %d taxi fares home"],
-	"props": [25, "Flatten %d posts and signs"], "wrecks": [5, "%d vehicles in flames"], "escape": [1, "Lose the police from heat 3"], "race": [1, "Win a street race"], "road": [8, "Drive %d km"],
-	"package": [2, "Find %d hidden packages"], "goods": [600, "Earn $%d by trading goods"], "van": [1, "Open an armoured van"], "tram": [1, "Take the lever of a tram"], "swim": [60, "Swim %d m"], "photo": [3, "Take %d pictures in photo mode"] }
+const LIST := {                    # what Feats.note counts -> text. How often: GOALS
+	"stunt": "Land %d stunt jumps", "robber": "Rob %d shops", "sight": "Photograph %d sights", "flash": "Get flashed %d times", "taxi": "Bring %d taxi fares home",
+	"props": "Flatten %d posts and signs", "wrecks": "%d vehicles in flames", "escape": "Lose the police from heat 3", "race": "Win a street race", "road": "Drive %d km",
+	"package": "Find %d hidden packages", "goods": "Earn $%d by trading goods", "van": "Open an armoured van", "tram": "Take the lever of a tram", "swim": "Swim %d m", "photo": "Take %d pictures in photo mode" }
+static var GOALS: Dictionary = Balance.of("work/daily_goals")
+static var PAY: Dictionary = Balance.of("work/daily")
 const ARMED: Array[String] = ["robber", "wrecks", "escape", "van", "tram"]
 const FILE := "user://daily.json"
 
@@ -30,9 +32,9 @@ func _turn() -> void:
 		var before := Time.get_date_string_from_unix_time(int(Time.get_unix_time_from_datetime_string(t)) - 86400)
 		if _last != before: row = 0
 	what = pick(day)
-func goal() -> int: return LIST[what][0]
-func text() -> String: return Lang.t(LIST[what][1]) % goal() if "%d" in LIST[what][1] else Lang.t(LIST[what][1])
-func pays() -> int: return 400 + 100 * mini(row, 6)
+func goal() -> int: return GOALS[what]
+func text() -> String: return Lang.t(LIST[what]) % goal() if "%d" in LIST[what] else Lang.t(LIST[what])
+func pays() -> int: return PAY.base + PAY.more * mini(row, PAY.days)
 func note(id: String, by: int) -> void:
 	if done or id != what or Game.player == null or by <= 0: return
 	n += by
@@ -40,7 +42,7 @@ func note(id: String, by: int) -> void:
 		if goal() <= 5: Bus.note.emit(Lang.t("Task of the day: %d of %d") % [n, goal()])
 		_store(); return
 	done = true; row += 1; _last = day
-	var sum := pays() - 100
+	var sum := pays() - int(PAY.more)
 	Game.money += sum; Game.save.due = true
 	Bus.banner.emit(Lang.t("Task of the day") + "  +" + Game.money_text(sum), (Lang.t("%d days in a row") % row) if row > 1 else text(), "good")
 	_store()

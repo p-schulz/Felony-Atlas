@@ -1,0 +1,7 @@
+{
+	"presets": {
+		"EASY": { "damage": 50, "police": 60, "time": 150 },
+		"NORMAL": { "damage": 100, "police": 100, "time": 100 },
+		"HARD": { "damage": 150, "police": 140, "time": 80 }
+	}
+}

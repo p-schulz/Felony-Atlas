@@ -3,9 +3,10 @@ extends RefCounted
 ## A bank in stages: look round, get a van, get the tools, decide how, and then go in. The longer
 ## one stays at the vault, the more there is to carry and the more police to explain it to.
 
-const PER_S := 130                 # money for each second at the vault
-const SHARE := 0.12                # each of the crew's
-const REST := 4                    # days until there is something in it again
+static var PER_S: int = Balance.whole("money/heist/per_s")  # money for each second at the vault
+static var SHARE: float = Balance.num("money/heist/share")  # each of the crew's
+static var REST: int = Balance.whole("money/heist/rest")  # days until there is something in it again
+static var JOB: Dictionary = Balance.of("money/heist")
 
 var bank := ""                     # the one it is about
 var van := false
@@ -45,12 +46,12 @@ func _prep(what: String) -> bool:
 func go(q: Dictionary, silent: bool) -> bool:
 	quiet = silent
 	var n := Game.crew.list.size()
-	var secs := (75.0 if silent else 50.0) * (1.0 - 0.18 * n)
+	var secs: float = (JOB.quiet if silent else JOB.loud) * (1.0 - JOB.crew_faster * n)
 	var fixed := { "x": q.x, "y": q.y, "h": q.h }
 	var m := { "id": "heist", "gen": true, "title": "Withdrawal", "giver": "self", "reward": 0, "rep": {}, "gripe": [["self", "The van is gone, the tools are gone, and the guard finished the crossword."]],
 		"intro": [["self", "In through the front. It is the only door with a mat."] if not silent else ["self", "The alarm goes to the station when the door gives. Until then it is just warm in here."]],
 		"steps": [{ "type": "go", "label": "To the vault", "fixed": fixed, "r": 3.0 },
-			{ "type": "hold", "label": "At the vault", "fixed": fixed, "r": 6.0, "secs": secs, "least": 15.0, "pay": PER_S * (1.0 + 0.2 * n), "alarm": 0.72 if silent else 0.0, "peak": 3.2 if silent else 4.2, "done": [["self", "That is as much as fits. Out."]] },
+			{ "type": "hold", "label": "At the vault", "fixed": fixed, "r": 6.0, "secs": secs, "least": 15.0, "pay": PER_S * (1.0 + JOB.crew_more * n), "alarm": 0.72 if silent else 0.0, "peak": 3.2 if silent else 4.2, "done": [["self", "That is as much as fits. Out."]] },
 			{ "type": "lose_heat", "min": 3.0 if silent else 3.6, "label": "Lose the police", "say": [["scanner", "All units: bank robbery. Suspects are leaving in a hurry and in a van that says 'Pest control'."]] },
 			{ "type": "go", "label": "Divide it up", "near": [120, 320], "color": "drop", "say": [["self", "Quiet again. Somewhere to count: {at}."]] }],
 		"outro": [["self", "It is less than it looks like in films, and more than I have ever carried."]], "then": func() -> void: _split(q) }

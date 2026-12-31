@@ -287,10 +287,10 @@ func _build() -> void:
 			r.append(_return())
 		"stats": r = _stat_rows()
 		"hard":
-			var now := HARD.keys().filter(func(id: String) -> bool: return HARD[id] == [Settings.get_value("hard_damage"), Settings.get_value("hard_police"), Settings.get_value("hard_time")])
+			var now := HARD.keys().filter(func(id: String) -> bool: return HARD[id].values() == [Settings.get_value("hard_damage"), Settings.get_value("hard_police"), Settings.get_value("hard_time")])
 			var ids: Array = HARD.keys()
 			var step := func(by: int) -> void:
-				var l: Array = HARD[ids[posmod(ids.find(now[0]) + by, ids.size()) if now else 1]]
+				var l: Array = HARD[ids[posmod(ids.find(now[0]) + by, ids.size()) if now else 1]].values()
 				Settings.put("hard_damage", l[0]); Settings.put("hard_police", l[1]); Settings.put("hard_time", l[2])
 			r = [_own("HOW HARD", now[0] if now else "YOUR OWN", "SETS THE THREE BELOW", step),
 				_slide("DAMAGE TO YOU", "hard_damage", "FISTS, BULLETS, FALLS, EXPLOSIONS"),
@@ -792,7 +792,7 @@ func _status_rows() -> Array[Dictionary]:
 	r.append(_head("WHO LIKES YOU"))
 	for f: String in s.rep: r.append({ "k": "bar", "label": Story.data.factions[f].name, "value": s.rep[f], "color": Color(Story.data.factions[f].color).lightened(0.25) })
 	return r
-const HARD := { "EASY": [50, 60, 150], "NORMAL": [100, 100, 100], "HARD": [150, 140, 80] }
+static var HARD: Dictionary = Balance.of("difficulty/presets")
 static func _far(m: float) -> String: return ("%d m" % m if m < 1000.0 else "%.1f km" % (m / 1000.0)).replace(".", "," if Lang.german() else ".")
 static func _long(s: float) -> String: return "%d:%02d:%02d" % [int(s) / 3600, int(s) / 60 % 60, int(s) % 60] if s >= 3600.0 else "%d:%02d" % [int(s) / 60, int(s) % 60]
 func _stat_rows() -> Array[Dictionary]:

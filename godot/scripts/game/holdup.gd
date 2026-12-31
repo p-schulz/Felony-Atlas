@@ -2,17 +2,18 @@ class_name Holdup
 ## Robbing a shop: with a gun at the counter. The owner puts money on it, step by step, while the
 ## alarm runs. Longer means more money and more police. One in four has a gun as well.
 
-const STEP := 1.0                  # s
-const MOST := 14                   # steps
-const CASH := { "food": 22, "medic": 35, "clothes": 40, "jewel": 90, "guns": 60, "firm": 70, "bar": 45, "office": 55, "depot": 80, "barber": 25 }
-const SHUT := 300.0                # s until it opens again
+static var STEP: float = Balance.num("money/holdup/every")  # s
+static var MOST: int = Balance.whole("money/holdup/most")  # steps
+static var CASH: Dictionary = Balance.of("money/tills")
+static var SHUT: float = Balance.num("money/holdup/shut")  # s until it opens again
+static var ROB: Dictionary = Balance.of("money/holdup")
 
 var at := {}                       # the shop
 var owner: Classic.Unit
 var got := 0
 var shut := {}                     # shop -> until when
 var night := false                  # breaking in: nobody there, more money, louder
-var luck := 0.25                   # that the owner is armed
+var luck: float = ROB.armed                   # that the owner is armed
 var _t := 0.0
 var _n := 0
 var _armed := false
@@ -69,7 +70,7 @@ func update(dt: float) -> void:
 		o.aim = 0
 		_label.text = tr_("Not today!"); _label.modulate = Color("ff6a5a")
 		return
-	var n := roundi(CASH[at.kind] * randf_range(0.7, 1.4))
+	var n := roundi(CASH[at.kind] * randf_range(ROB.varies[0], ROB.varies[1]))
 	got += n; Game.money += n
 	Game.sound.play("pickup", o.x, o.y, o.h + 1.0, -8.0)
 	if _n in [6, 11]: k.crime("robbery", at.x, at.y)
@@ -84,7 +85,7 @@ func _plunder(dt: float) -> void:
 	_label.text = tr_("The door ...") if _t < 3.0 else Game.money_text(got)
 	if _t < 3.0 + (_n + 1) * 0.7: return
 	_n += 1
-	var n := roundi(CASH[at.kind] * 1.8 * randf_range(0.7, 1.4))
+	var n := roundi(CASH[at.kind] * ROB.night * randf_range(ROB.varies[0], ROB.varies[1]))
 	got += n; Game.money += n
 	Game.sound.play("pickup", p.x, p.y, p.h + 1.0, -8.0)
 	if _n in [4, 8]: k.crime("robbery", at.x, at.y)
@@ -99,7 +100,7 @@ func _end(dead := false) -> void:
 		owner.side_of = "civil"; owner.officer.aim = 0
 		q.unit = owner
 		Game.witness.people.append(q); Game.witness._give_up(q)
-	if dead and _armed and owner and owner.side_of == "shop": var n: int = CASH[at.kind] * 6; got += n; Game.money += n
+	if dead and _armed and owner and owner.side_of == "shop": var n: int = CASH[at.kind] * ROB.beaten; got += n; Game.money += n
 	shut[at.id] = Game.now + SHUT
 	if got > 0:
 		Game.feats.note("robber")

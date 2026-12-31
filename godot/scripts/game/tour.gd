@@ -6,10 +6,11 @@ extends RefCounted
 const FILE := "user://tours.json"
 const STOPS := 6
 ## How: m/s for gold, silver, bronze over the shortest way; how close one has to come; m from the middle at most.
-const WAYS := { "car": ["By car", [10.5, 8.0, 5.5], 13.0, 330.0], "bicycle": ["By bicycle", [5.0, 4.1, 3.2], 7.0, 700.0], "foot": ["On foot", [4.0, 3.4, 2.7], 6.0, 320.0] }
+const WORDS := { "car": { "name": "By car" }, "bicycle": { "name": "By bicycle" }, "foot": { "name": "On foot" } }
+static var WAYS: Dictionary = Balance.of("work/tour", WORDS)
 const TASKS := { "Stuttgart": ["Once through the basin", "car"], "Karlsruhe": ["Along the fan", "bicycle"], "Tübingen": ["Cobblestones", "foot"], "Musterstadt": ["The sample", "car"] }
 const MEDALS: Array[String] = ["Gold", "Silver", "Bronze"]
-const PAYS: Array[int] = [1200, 600, 300]
+static var PAYS: Array = Balance.row("work/tour_medals")
 
 var _pts: Array[Dictionary] = []   # { x, y, h, name }
 var _len := 0.0
@@ -33,7 +34,7 @@ static func best() -> Dictionary:
 		var o: Variant = JSON.parse_string(FileAccess.get_file_as_string(FILE))
 		if o is Dictionary: _best = o
 	return _best.get(key(), {})
-func time_for(medal: int) -> float: return _len / WAYS[way()][1][medal]
+func time_for(medal: int) -> float: return _len / WAYS[way()].pace[medal]
 func medal(t: float) -> int:
 	for i in MEDALS.size(): if t <= time_for(i): return i
 	return -1
@@ -46,7 +47,7 @@ func plan() -> bool:
 		# Nobody races to a memorial.
 		if not ["denkmal", "memorial", "monument", "grab"].any(func(w: String) -> bool: return w in q.name.to_lower()): all.append({ "x": q.x, "y": q.y, "h": q.h, "name": q.name })
 	if way() == "car": all = _by_road(all)
-	all = all.filter(func(q: Dictionary) -> bool: return at(q).length() < float(WAYS[way()][3]) and Game.map.nav_free(q.x, q.y))
+	all = all.filter(func(q: Dictionary) -> bool: return at(q).length() < float(WAYS[way()].far) and Game.map.nav_free(q.x, q.y))
 	# Where there are too few sights, streets with a name do.
 	if all.size() < STOPS * 2:
 		var lanes := Game.jobs.lanes() if way() == "car" else Game.jobs._walks
@@ -54,7 +55,7 @@ func plan() -> bool:
 			if not named and all.size() >= STOPS: break
 			for i in range(0, lanes.size(), maxi(1, lanes.size() / 60)):
 				var q := lanes[i]
-				if q.h > 1.0 or at(q).length() > float(WAYS[way()][3]) or not Game.map.nav_free(q.x, q.y): continue
+				if q.h > 1.0 or at(q).length() > float(WAYS[way()].far) or not Game.map.nav_free(q.x, q.y): continue
 				var lane := Game.map.near_lane(q.x, q.y, 40.0, true)
 				var name: String = Game.map.lane(lane).name if lane >= 0 else ""
 				if named == (name != ""): all.append({ "x": q.x, "y": q.y, "h": q.h, "name": name if name else Lang.t("Corner %d") % (all.size() + 1) })
@@ -108,7 +109,7 @@ func _by_road(all: Array[Dictionary]) -> Array[Dictionary]:
 			if d < near: near = d; road = l
 		if road: out.append({ "x": road.x, "y": road.y, "h": road.h, "name": q.name })
 	return out
-func about() -> String: return Lang.t("%s, %d stops, %.1f km") % [Lang.t(WAYS[way()][0]), _pts.size(), _len / 1000.0]
+func about() -> String: return Lang.t("%s, %d stops, %.1f km") % [Lang.t(WAYS[way()].name), _pts.size(), _len / 1000.0]
 func boast() -> String: return "Felony Atlas · %s · %s · %s" % [city(), title(), Race.clock(float(best().get("t", 0.0)))]
 
 func start() -> bool:
@@ -141,9 +142,9 @@ func update(dt: float) -> void:
 		if Game.feats.active: _fair = false
 	_at = here
 	var q := _pts[maxi(0, _i)]
-	if here.distance_to(Vector2(q.x, q.y)) > WAYS[way()][2] or absf(p.h - q.h) > 6.0: return
+	if here.distance_to(Vector2(q.x, q.y)) > WAYS[way()].near or absf(p.h - q.h) > 6.0: return
 	if not proper():
-		if Game.now - float(q.get("told", -9.0)) > 4.0: q.told = Game.now; Bus.note.emit(Lang.t("Counts only: %s") % Lang.t(WAYS[way()][0]))
+		if Game.now - float(q.get("told", -9.0)) > 4.0: q.told = Game.now; Bus.note.emit(Lang.t("Counts only: %s") % Lang.t(WAYS[way()].name))
 		return
 	Game.sound.ui("click", -4.0)
 	if _i < 0: _i = 1; Bus.banner.emit(Lang.t("Go!"), Lang.t("Next: %s") % _pts[1].name, "good"); return

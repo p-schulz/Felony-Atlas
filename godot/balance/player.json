@@ -1,0 +1,45 @@
+{
+	"moves": {
+		"walk": 1.7,
+		"run": 5.0,
+		"back": 1.1,
+		"jump": 8.8,
+		"swim": 1.35,
+		"crawl": 2.5
+	},
+	"breath": {
+		"floats": 0.02,
+		"swims": 0.03,
+		"crawls": 0.055,
+		"back": 0.12
+	},
+	"health": {
+		"fall": 4.0,
+		"fall_per_m": 11.0,
+		"rest": 8.0,
+		"heals": 2.0,
+		"vest": 0.7
+	},
+	"skills": {
+		"drive": { "of": { "grip": 0.04, "dents": -0.08 } },
+		"foot": { "of": { "speed": 0.03, "falls": -0.1, "breath": -0.12, "fists": 0.1 } },
+		"shoot": { "of": { "spread": -0.12, "pause": -0.04 } },
+		"scan": { "of": { "reach": 0.08, "charge": 0.15 } }
+	},
+	"levels": [100, 300, 700, 1500, 3000],
+	"practice": {
+		"m_per_point": { "drive": 30.0, "foot": 8.0 },
+		"brisk": 8.0,
+		"hit": 4.0,
+		"blow": 5.0,
+		"cell": 25.0
+	},
+	"scanner": {
+		"reach": 55.0,
+		"people": 24.0,
+		"cells": 4.0,
+		"refill": 9.0,
+		"hole_time": 45.0,
+		"hole_size": 75.0
+	}
+}
