@@ -28,7 +28,7 @@ func _ready() -> void:
 	main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	main.set_process(false)
-	for t: String in ["live"] if only == "live" else ["packages", "textures", "daylight", "weather", "drive", "small", "bench", "start", "enter", "jobs", "combat", "medics", "bumps", "corners", "reel", "sandbox", "town", "sites", "police", "search", "duty", "beat", "stream", "finds", "tank", "heli", "water", "poles", "props", "bikes", "places", "trade", "rules", "rails", "news", "app", "money", "extras", "streets", "power", "load", "below", "indoors", "tunnels", "santa", "festive", "feasts", "gifts", "race", "feats", "plants", "fire", "fronts", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "pages", "scanner", "doubts", "again", "editor", "traffic", "input", "look", "choices", "signs", "works", "size", "ui", "film", "worlds", "sound", "maker", "boarding", "damage", "churches", "tracks", "outskirts", "clothes", "impact", "habits", "alarms", "horns", "drinks", "interface", "themes", "net", "company", "eras", "modes", "edges"]:
+	for t: String in ["live"] if only == "live" else ["packages", "textures", "daylight", "weather", "small", "bench", "start", "enter", "jobs", "combat", "medics", "bumps", "corners", "reel", "sandbox", "deeds", "town", "sites", "police", "search", "duty", "beat", "stream", "finds", "tank", "heli", "water", "poles", "props", "bikes", "places", "trade", "rules", "rails", "news", "app", "money", "extras", "streets", "power", "load", "below", "furniture", "indoors", "tunnels", "santa", "festive", "feasts", "gifts", "race", "feats", "plants", "fire", "fronts", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "ink", "pages", "scanner", "doubts", "again", "editor", "traffic", "input", "look", "choices", "signs", "works", "size", "ui", "film", "worlds", "sound", "maker", "boarding", "damage", "churches", "tracks", "outskirts", "clothes", "impact", "habits", "alarms", "horns", "drinks", "interface", "themes", "deco", "net", "company", "eras", "modes", "edges"]:
 		if only and t not in only.split(",") and t != "start": continue
 		var t0 := Time.get_ticks_msec()
 		var f := failed
@@ -297,56 +297,7 @@ func t_weather() -> void:
 	for i in 20000: w.step(0.1, 358, 0.5); rained = rained or w.state in ["rain", "storm"]
 	ok(not rained and w.cover >= 0.8, "Christmas: never rain, snow stays")
 
-# ---------- the player against the original (tools/parity-player.mjs) ----------
-func _replay(file: String) -> void:
-	var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(file))
-	await main.world.load_map(MapPackage.find(d.map))
-	var map: OsmMap = main.world.map
-	map.fix_props(true)              # the original has no loose props
-	var boxes: Array[CarBody] = []
-	for q: Dictionary in main.world.objects.parked:
-		var c := CarBody.new()
-		c.L = q.L; c.W = q.W; c.H = q.H; c.loose = true
-		c.place(q.x, q.y, q.h, q.yaw)
-		boxes.append(c)
-	var same := 0
-	var points := 0
-	var close := 0
-	var off: Array[String] = []
-	for r: Dictionary in d.runs:
-		var p := PlayerBody.new(map, r.x, r.y, r.yaw)
-		p.wet = r.wet; p.rolls = false
-		if r.type:
-			var c := CarBody.new()
-			c.type = r.type; c.id = -5
-			c.L = d.sizes[r.type][0]; c.W = d.sizes[r.type][1]; c.H = d.sizes[r.type][2]
-			c.place(p.x, p.y, p.h, p.yaw)
-			p.enter(c)
-		var worst := 0.0
-		var first := -1
-		var at_first := []
-		for t in r.keys.size():
-			var b := int(r.keys[t])
-			var k := Intent.new()
-			k.up = b & 1; k.down = b & 2; k.left = b & 4; k.right = b & 8; k.run = b & 16; k.brake = b & 32
-			if b & 64: p.jump()
-			var near: Array[CarBody] = boxes.filter(func(o: CarBody) -> bool: return absf(o.x - p.x) < 25.0 and absf(o.y - p.y) < 25.0)
-			for i in int(d.steps): p.update(d.dt, k, near)
-			var e := Vector3(p.x - r.at[t][0], p.y - r.at[t][1], p.h - r.at[t][2]).length()
-			worst = maxf(worst, e)
-			if e > 0.001 and first < 0: first = t; at_first = [p.x, p.y, p.h, p.yaw, p.speed()]
-			points += 1
-			if e < 0.05: close += 1
-		if worst < 0.05: same += 1
-		else:
-			if OS.has_environment("TRACE"): print("    run ", d.runs.find(r), " ", r.type, " first off at step ", first, " js ", r.at[first], " here ", at_first)
-			off.append("%s %.2f" % [r.type if r.type else "foot", worst])
-	# Coordinates in a package are rounded to millimetres; a run that scrapes along an edge may part.
-	print("  %s: %d of %d runs the same (5 cm), %.1f %% of all points %s" % [d.map, same, d.runs.size(), 100.0 * close / points, off])
-	map.fix_props(false)
-	ok(same >= d.runs.size() * 0.95, "the player moves like the original on " + d.map, off)
-func t_drive() -> void: await _replay("res://tests/player-test-town.json")
-## The shipped maps have smoothed roads; the reference ran on the map as the web edition makes it.
+# ---------- maps ----------
 func t_small() -> void:
 	var raw := FileAccess.get_file_as_bytes(ProjectSettings.globalize_path("res://").path_join("../web/osm-files/map.osm.gz")).decompress_dynamic(-1, FileAccess.COMPRESSION_GZIP)
 	var gen: RefCounted = ClassDB.instantiate("OsmGenerator")
@@ -355,7 +306,6 @@ func t_small() -> void:
 	while gen.step(): pass
 	var path := MapMaker.DIR + "stuttgart-straight.fmap"
 	ok(not MapMaker._store(gen.take(), path).has("error"), "a large map from a file")
-	await _replay("res://tests/player-stuttgart-small.json")
 	DirAccess.remove_absolute(path)
 	# Slopes beside a railway ramp, and a roof over a track that has no height of its own.
 	var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(ProjectSettings.globalize_path("res://").path_join("../web/tests/fixtures/synthetic.json")))
@@ -755,6 +705,43 @@ func t_town() -> void:
 	Game.indoors.enter(shop); Game.indoors.alarm()
 	ok(Game.indoors._clerk == null and Game.indoors._folk.is_empty() and Game.indoors._rang, "at night only the alarm")
 	Game.indoors.leave(); Game.places.setup()
+func t_deeds() -> void:
+	await fresh()
+	var p := Game.player
+	var view: OsmAgentView = main.view.view
+	var none: Array[CarBody] = []
+	var clock := func(t: float) -> void: view.set_look(0.0, t, false); view.update(null, 1.0, CarSet.new(), none, [p.ped] as Array[PedBody])
+	clock.call(100.0)
+	p.stand(p.x, p.y, p.h, 0.0)
+	Deed.me(Deed.USE)
+	ok(Deed.of(p.ped) == Deed.USE, "a hand goes out")
+	clock.call(100.0 + Deed.SECS[Deed.USE] + 0.1)
+	ok(Deed.of(p.ped) == Deed.NONE, "and is back by itself")
+	Deed.play(p.ped, Deed.DANCE); clock.call(140.0)
+	ok(Deed.of(p.ped) == Deed.DANCE, "who dances goes on")
+	Deed.play(p.ped, Deed.NONE)
+	# Off a roof at a run: rolled off. From standing height: not.
+	for m: float in [3.0, 1.0]:
+		p.stand(p.x, p.y, p.h, 0.0)
+		var g := p.h
+		p.h += m; p.air = true; p.fall_top = p.h; p.v = 5.0
+		var o := Intent.new()
+		o.up = true; o.run = true
+		for i in 80: if p.air: p.update(0.02, o, [])
+		ok(not p.air and (Deed.of(p.ped) == Deed.ROLL) == (m > 2.0), "a fall of %d m" % roundi(m), [p.h - g, Deed.of(p.ped)])
+		Deed.play(p.ped, Deed.NONE); p.v = 0.0
+	# Six shots, a pause, a fresh magazine; the next shot does not wait for it.
+	var w := Game.weapons
+	w.give("pistol", 50); w.current = "pistol"; w._held_id = "pistol"; w._fired = 6; w._calm = 0.0
+	for i in 40: w._reload(0.03)
+	ok(Deed.of(p.ped) == Deed.RELOAD and w._fired == 0, "reloads when it is quiet")
+	w._move(5, 0.2)
+	ok(Deed.of(p.ped) == Deed.NONE, "and stops for a shot")
+	# The others see it too.
+	Deed.me(Deed.EAT)
+	ok(Others.myself(1, false).act == 100 + Deed.EAT, "told to the others", Others.myself(1, false).act)
+	for n: int in Deed.SECS: ok(Deed.SECS[n] > 0.2 and Deed.SECS[n] < 3.0, "clip %d ends" % n)
+
 func t_sandbox() -> void:
 	var caught := func(s: Sandbox, n: float) -> Array:
 		# How many of nine stay up after a push of n m/s, and how many got it.
@@ -766,6 +753,22 @@ func t_sandbox() -> void:
 	main.start({ "seed": 3, "sandbox": true })
 	var s := Game.sandbox
 	var p := Game.player
+	# Four who walk and run to and fro, after the clips and by formula; a leap at a run comes down in stride.
+	var green: Sandbox.Dummy = s.dummies[11]
+	var from := green.ped.x
+	for i in 40: s.update(0.05)
+	ok(s.dummies.size() == 15 and absf(green.ped.x - from - 2.7) < 0.1 and s.dummies[14].ped.motion == 1, "four walkers", [s.dummies.size(), green.ped.x - from])
+	var keys := Intent.new()
+	keys.move = Vector2(1, 0); keys.run = true; keys.face = 0.0
+	p.stand(Sandbox.AT.x - 17.0, Sandbox.AT.y - 6.2, p.h, 0.0)
+	for i in 20: p._walk(0.03, keys, [] as Array[CarBody])
+	p.jump()
+	var most := 0.0
+	var steps := 0
+	while p.air or steps == 0: p._walk(0.03, keys, [] as Array[CarBody]); most = maxf(most, absf(p.ped.vault)); steps += 1
+	ok(most > 0.9 and p.ped.vault == 0.0 and steps < 60, "the leap", [most, steps])
+	p.stand(Sandbox.AT.x, Sandbox.AT.y, p.h, PI / 2)
+	s.put("walkers", false)
 	ok(s.on and s.dummies.size() == 11 and Game.traffic.ped_count() == 0 and Game.traffic.vehicle_count() == 0, "nine on the square, two on the bridge, nobody else", [s.dummies.size(), Game.traffic.ped_count()])
 	ok(s.dummies[-1].home.z > 3.0 and s.dummies[-2].home.z > 3.0, "at the top of the stairs", [s.dummies[-1].home, s.dummies[-2].home])
 	s.v.again = 0
@@ -2149,6 +2152,33 @@ func t_trade() -> void:
 	ok(Game.story.rep[f] == rep - 1 and t._group.all(func(u: Classic.Unit) -> bool: return u.side_of == f), "and do not forgive", [Game.story.rep[f], rep])
 	t.clear(); k.heat = 0.0
 ## Garages, shops and safe houses.
+## Pieces with a shape of their own: they exist, keep to their budget, fit what is solid of them and stand in some room.
+func t_furniture() -> void:
+	Rooms.open()
+	var lib: MeshLibrary = load("res://assets/models/furniture.res")
+	var used := {}
+	var put := {}
+	for k: Dictionary in Rooms.data.kinds.values(): for q: Dictionary in k.get("put", []): for n: String in (q.prop if q.prop is Array else [q.prop]): put[n] = true
+	var wrong := []
+	for n: String in put: if not Rooms.data.props.has(n): wrong.append(n)
+	for n: String in Rooms.data.props:
+		var d: Dictionary = Rooms.data.props[n]
+		for q: Array in d.get("mesh", []): used[q[0]] = true; if lib.find_item_by_name(q[0]) < 0: wrong.append(q[0])
+		if not d.has("mesh") or not d.has("solid"): continue
+		if not put.has(n): wrong.append("nowhere: " + n)
+		# Nobody walks into what is drawn, and nobody runs into what is not. Fronds give way, and at a bar one leans between the stools.
+		if n.begins_with("bar") and n != "barber_chair" or d.mesh.any(func(q: Array) -> bool: return q[0] == "plant_fern"): continue
+		var b := Rooms.mesh_of(n).get_aabb()
+		for i in 2:
+			var half := maxf(absf(b.position[i * 2]), absf(b.end[i * 2]))
+			if absf(half - d.solid[i] / 2.0) > 0.16: wrong.append([n, "deep" if i == 0 else "wide", snappedf(half * 2.0, 0.01), d.solid[i]])
+	ok(wrong.is_empty(), "furniture is there and as big as it is solid", wrong)
+	var heavy := []
+	for i in lib.get_item_list():
+		var m := lib.get_item_mesh(i) as ArrayMesh
+		if m.surface_get_array_index_len(0) > 4500 or m.get_meta("far").size() > 2400 or not used.has(lib.get_item_name(i)): heavy.append(lib.get_item_name(i))
+		for l: String in m.get_meta("looks"): if not Rooms.data.looks.has(l): heavy.append(l)
+	ok(heavy.is_empty(), "within the budget, and all of it in use", heavy)
 func t_indoors() -> void:
 	await fresh()
 	var p := Game.player
@@ -2188,7 +2218,7 @@ func t_indoors() -> void:
 	pl.counter({ "id": "barber:0:0", "kind": "barber", "word": "HAIR", "x": p.x, "y": p.y, "h": p.h, "yaw": 0.0 })
 	ok(_pick_option("Haircut") and _pick_option("Short") and pl.hair.cut == "crop" and k.heat == 1.0, "a haircut, and half the police look for somebody else", [pl.hair, k.heat])
 	ok(_pick_option("Beard") and _pick_option("Moustache") and _pick_option("Colour") and _pick_option("Black") and k.heat == 1.0 and Game.money == 380, "the second one fools nobody", [pl.hair, k.heat, Game.money])
-	ok(pl.capture().hair == pl.hair and Cast.looks(pl.hair).size() == Cast.looks().size() + 16, "kept, and shown")
+	ok(pl.capture().hair == pl.hair and Cast.looks(pl.hair).size() == Cast.looks().size() + 20, "kept, and shown")
 	pl.hair = {}; pl.groom(); k.heat = 0.0; Game.story.asking = {}
 	# A robbery, and out.
 	var clerk := u._clerk
@@ -2532,6 +2562,11 @@ func t_weapons() -> void:
 		run(0.4)
 		ok(k.cool > 0.0 or Weapons.LIST[id].cool < 0.45, "fires: " + id)
 	ok(w.fires.size() >= 1 or run(2.0, none, func() -> bool: return w.fires.size() > 0), "a fire burns")
+	var bad: Array = (Weapons.LIST.keys() + Weapons.EXTRAS.keys()).filter(func(id: String) -> bool: return id != "fist" and not Props.has(id))
+	bad.append_array(Props.names().filter(func(id: String) -> bool: return Props.mesh(id).surface_get_array_index_len(0) > 3600))
+	ok(bad.is_empty() and Weapons.arm("pistol") == 1 and Weapons.arm("umbrella") > Weapons.arm("wrench"), "a mesh for everything, none with more than 1200 triangles", bad)
+	w.ammo.smg = 5; w.refill()
+	ok(w.ammo.smg == 95 and w.ammo.bat == -1, "a box of rounds", w.ammo)
 	await fresh()
 	p = Game.player; k = Game.classic
 	var u := k.add_gang("ring", p.x + 6.0, p.y, p.h, 0xffffff)
@@ -2650,6 +2685,91 @@ func t_again() -> void:
 	var text := BlackBox.compose({ "pid": 1, "doing": "x" }, "all well\nERROR: it broke\n   at: there (%s/a.gd:3)\nend" % home)
 	ok("ERRORS\nERROR: it broke\n   at: there" in text and "doing: x" in text and "pid" not in text and (home.length() < 4 or home not in text), "a report", text)
 
+## The ink look: always, in films only, never.
+func t_deco() -> void:
+	await fresh()
+	var c: Comic = main.hud.comic
+	var menu: StartMenu = main.menu
+	for how: Array in [[true, true], [false, true], [true, false]]:
+		Settings.put("comic", how[0]); Settings.put("flashes", how[1])
+		menu.visible = true; menu._root("main"); menu._ink.visible = false; menu._go("options")
+		ok(menu._ink.visible == (how[0] and how[1]), "ink runs off a new page of the menu, unless switched off", how)
+		for i in 4: menu._process(0.1)
+		ok(not menu._ink.visible, "and is gone soon")
+		menu.visible = false
+	Settings.put("comic", true); Settings.put("flashes", true)
+	Bus.district.emit("Hafen", "Musterstadt")
+	ok(c._card.get("text", "") == "HAFEN", "a card names the district")
+	c.card("Two", "Act 2", true); Bus.district.emit("Hafen", "")
+	ok(c._card.text == "TWO", "and does not cover that of an act")
+	for i in 60: c._process(0.1)
+	ok(c._card.is_empty(), "both go")
+	await main.world.load_map(MapPackage.find("musterstadt")); main.start({ "seed": 5 }); menu.visible = false      # that one has houses
+	Game.classic.set_enabled(true)
+	var wall := {}
+	for i in 60: if wall.is_empty(): wall = Posters.wall(Vector2(Game.player.x, Game.player.y) + Vector2.from_angle(i) * (3.0 + i), Game.player.h)
+	ok(not wall.is_empty() and absf(wall.n.length() - 1.0) < 0.01, "there is a wall for a bill", wall)
+	Game.classic.heat = 2.0
+	for i in 40: Game.posters.update(1.0)
+	ok(Game.posters.count() == 0, "nobody hangs up bills for a small thing")
+	Game.classic.heat = 4.0
+	for i in 200: Game.posters.update(1.0)
+	ok(Game.posters.count() > 0 and Game.posters.count() <= Posters.MOST, "for more they do", Game.posters.count())
+	c._heat = 3; c._process(0.02)
+	ok(c._bill > 0.0, "and it is slapped onto the screen")
+	Game.classic.heat = 0.0; main.camera.look_at_from_position(Vector3(0, 900, 0), Vector3(0, 2000, 1)); Game.posters.update(1.0)
+	ok(Game.posters.count() == 0, "they come off when the chase is over")
+func t_ink() -> void:
+	await fresh()
+	main.veil.off = false
+	Settings.put("inked", "always"); await run(0.1)
+	ok(main._inked and main.world.inked == 1.0 and main.screen.visible, "the city is drawn in ink")
+	Settings.put("inked", "films"); await run(0.1)
+	ok(not main._inked and main.world.inked == 0.0, "in films only: not while one plays")
+	main.film.play([{ "secs": 9.0, "eye": func(_k: float, _t: float) -> Array: return [Vector3(0, 0, 20), Vector3(9, 9, 0)] }] as Array[Dictionary]); await run(0.6)
+	ok(main._inked and main.world.inked < 1.0, "but in a film, into which it turns")
+	main.film.title = true; await run(1.5)
+	ok(not main._inked, "and not in a trailer")
+	main.film.title = false; main.film.stop(); await run(1.5)
+	ok(not main._inked and main.film.on == false, "and gone after it")
+	# F6 while one plays: its settings beside the city, which is drawn in ink meanwhile.
+	Settings.put("inked", "off"); await run(0.1)
+	main.menu.visible = false
+	var e := InputEventKey.new(); e.keycode = KEY_F6; e.pressed = true
+	main._unhandled_input(e); await run(0.1)
+	ok(main.menu.inking() and main._inked and main.world.inked == 1.0, "F6 shows it, with its settings")
+	var m: ShaderMaterial = main.screen.material
+	for k: String in Settings.INKED:
+		if Settings.INKED[k] is int:
+			var span: Array = Settings.RANGES[k]
+			ok(span[0] <= Settings.INKED[k] and span[1] >= Settings.INKED[k], "within its range: " + k)
+			Settings.put(k, span[1])
+			if k != "ink_ground": ok(m.get_shader_parameter(k) > 0.0, "arrives: " + k, m.get_shader_parameter(k))
+	for k: String in Settings.CHOICES.ink_tint: Settings.put("ink_tint", k); ok(m.get_shader_parameter("ink_tint")[0] == main.INKS[k][0], "inks: " + k)
+	for k: String in Settings.CHOICES.ink_accent: Settings.put("ink_accent", k); ok(m.get_shader_parameter("ink_accent")[1] == main.ACCENTS[k][1], "for red: " + k)
+	main.menu._reset_inks()
+	ok(Settings.INKED.keys().all(func(k: String) -> bool: return Settings.get_value(k) == Settings.INKED[k]), "and all as it was")
+	main._unhandled_input(e); await run(0.1)
+	ok(not main.menu.visible and not main._inked, "F6 again: back to the game")
+	Settings.put("inked", "films")
+	# What moves only: the picture stays as it is, one quad draws on what is marked; films are ink as a whole.
+	Settings.put("inked", "moves"); await run(0.1)
+	var pen: MeshInstance3D = main.world.pen
+	ok(pen.visible and main.world.inked == 0.0 and not main._inked, "only what moves")
+	ok(main.pens()[1].get_shader_parameter("ink_dark") < main.pens()[0].get_shader_parameter("ink_dark"), "and lighter than the whole city would be")
+	ok(main.world.mats.marking and main.world.mats.over() != null, "with the furniture of the streets")
+	for k: String in Materials.MOVING:
+		var c: String = (load("res://shaders/%s.gdshader" % k) as Shader).code
+		ok("stencil_mode write" in c and (k == "outline" or "render_mode" in c), "marks its pixels: " + k)
+	main.film.play([{ "secs": 9.0, "eye": func(_k: float, _t: float) -> Array: return [Vector3(0, 0, 20), Vector3(9, 9, 0)] }] as Array[Dictionary]); await run(2.0)
+	ok(main.world.inked == 1.0 and not pen.visible, "a film is ink as a whole")
+	main.film.stop(); await run(2.0)
+	ok(main.world.inked == 0.0 and pen.visible, "and after it only what moves again")
+	Settings.put("inked", "films"); await run(0.1)
+	ok(not pen.visible and not main.world.mats.marking, "gone when switched off")
+	# One name in two places once took the outlines away.
+	var names := {}
+	for l in FileAccess.get_file_as_string("res://project.godot").get_slice("[shader_globals]", 1).split("\n"): if l.ends_with("={"): ok(not names.has(l), "a shader's global has one meaning", l); names[l] = 1
 func t_pages() -> void:
 	await fresh()
 	var g: ComicPages = main.pages
@@ -2689,6 +2809,21 @@ func t_pages() -> void:
 	main._escape()
 	ok(not g.visible and ends[0] == 2, "Escape skips all of it")
 	main.veil.off = false
+	# Out of the picture of the city, and back into it.
+	Settings.put("inked", "films")
+	main.show_pages(Game.story._lines(m.intro, { "x": 0.0, "y": 0.0 }), { "part": "in", "mission": m }, func() -> void: ends[0] += 1)
+	g.set_process(false)
+	ok(g._stage == ComicPages.TURN and not main.veil.visible and g._pages[0].panels[0].has("city"), "the city turns to ink, without the dark")
+	for i in 400:
+		if g._stage == ComicPages.READ: break
+		g._process(0.05); if not g._here(): await get_tree().process_frame
+	ok(g._stage == ComicPages.READ and main.world.inked == 1.0 and g._full == 0.0 and g._shown == 1, "and is the first picture of the page")
+	main._escape(); ok(g.visible and g._stage == ComicPages.BACK, "it comes back over the page")
+	for i in 40: if g.visible: g._process(0.05)
+	ok(not g.visible and ends[0] == 3 and main.world.inked == 1.0 and not main.veil.visible, "still in ink when the game goes on")
+	await run(2.0); ok(main.world.inked == 0.0 and not main._inked, "which runs off")
+	# Whoever does not want ink gets the dark.
+	ends[0] = 2; Settings.put("inked", "off")
 	main.show_pages(Game.story._lines(m.intro, { "x": 0.0, "y": 0.0 }), { "part": "in", "mission": m }, func() -> void: ends[0] += 1)
 	ok(g._stage == ComicPages.SINK and main.veil.visible, "first the city goes dark")
 	main.veil.k = 1.0
@@ -2697,7 +2832,7 @@ func t_pages() -> void:
 	main.veil.k = 0.2; main._escape(); ok(g.visible and ends[0] == 2, "it does not end at once")
 	main.veil.k = 1.0; await get_tree().process_frame
 	ok(not g.visible and ends[0] == 3 and main.veil.k > 0.9 and main.away(), "but in the dark, where the city still waits")
-	main.veil.clear(); main.veil.off = true
+	main.veil.clear(); main.veil.off = true; Settings.put("inked", "films")
 	main.menu.visible = true
 	main.tell_prologue()
 	ok(g.visible and not main.menu.visible and g._pages.size() > 5, "the prologue")
@@ -3255,6 +3390,11 @@ func _towards(d: Vector2) -> Intent:
 ## Warm at noon in July, cold in January, and never a thaw under snow.
 func t_clothes() -> void:
 	await fresh()
+	# Shapes of heads: what the scripts send has to be what the library takes apart.
+	var all := Cast.looks({ "cut": "bob" })
+	ok(OsmAgentView.people_row() == 108 and all.size() % 20 == 0 and all[-20] == -1 and all[-4] == -1, "looks and shapes of heads, twenty numbers each", all.size())
+	for c: Dictionary in Story.data.characters.values(): if c.has("looks") and c.has("body"): ok(c.looks.get("skull", {}).keys().all(func(k: String) -> bool: return k in Cast.SKULLS) and c.looks.has("skull"), "a head of their own: " + str(c.name))
+	ok(Materials.skulls().get_depth() == Materials.SKULL.z, "the fields that bend them")
 	var w: World = main.world
 	var was := [w.doy, w.hour, w.lat, w.weather.cover]
 	w.lat = 48.8; w.weather.cover = 0.0; w.doy = 200; w.hour = 15.0
@@ -4014,7 +4154,7 @@ func t_maker() -> void:
 	path = await m.make_file("res://tests/overpass-test-town.json")
 	ok(path != "" and MapPackage.find(path.get_file().get_basename()) == path, "map from a file", m.error)
 	if path: DirAccess.remove_absolute(path)
-	ok(await m.make_file("res://tests/player-test-town.json") == "" and m.error != "", "a file that is no map", m.error)
+	ok(await m.make_file("res://lang/de.json") == "" and m.error != "", "a file that is no map", m.error)
 	m.cancel.call_deferred()
 	ok(await m.make_file("res://tests/overpass-test-town.json") == "" and m.error == "Cancelled." and not m.busy, "cancel", m.error)
 	net.queue_free()
@@ -4223,18 +4363,20 @@ func t_horns() -> void:
 	var h := Game.habits
 	var tr_: Object = Game.traffic
 	# In front of the horn they hurry, beside it they look.
+	var hooted := 0
 	var ran := 0
 	var looked := 0
 	for o: PedBody in tr_.peds_near(Game.player.x, Game.player.y, 400.0):
 		if o.ride or o.state != 0 or o.is_stopped(): continue
 		var at := Vector2(o.x + o.ox, o.y + o.oy)
-		if ran < 3:
+		if hooted <= looked and hooted < 3:
+			hooted += 1
 			h.honked(at - Vector2(9, 0), o.h, 0.0, 1.8)
 			if not o.stop_for(1.0, 0, 0.0): ran += 1
 		else:
 			h.honked(at - Vector2(0, 9), o.h, 0.0, 1.8)
 			if o.is_stopped(): looked += 1
-	ok(ran == 3 and looked > 0, "out of the way, or a look", [ran, looked])
+	ok(ran > 0 and ran == hooted and looked > 0, "out of the way, or a look", [hooted, ran, looked])
 	# A siren behind someone: they stand aside, let it pass and drive on.
 	var gave := 0
 	var on := 0

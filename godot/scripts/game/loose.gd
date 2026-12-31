@@ -58,7 +58,7 @@ func put_box(at: Vector3, yaw: float, size: Vector3, kg: float) -> int:
 	var o := MeshInstance3D.new()
 	o.mesh = _box(Vector3(size.x, size.z, size.y), kg)
 	o.transform = sim.transform(id)
-	if Materials.outline: o.material_overlay = Game.world.mats.city_line()
+	o.material_overlay = Game.world.mats.over()
 	_nodes[id] = o
 	add_child(o)
 	return id
@@ -91,7 +91,7 @@ static func _box(size: Vector3, kg: float) -> Mesh:
 		out.surface_set_material(part, Materials.shader("part", { "tint": Vector3(c.r, c.g, c.b), "rough": 0.8 }))
 	return out
 
-func set_outline(on: bool) -> void: for id: int in _nodes: _nodes[id].material_overlay = Game.world.mats.city_line() if on else null
+func set_over() -> void: for id: int in _nodes: _nodes[id].material_overlay = Game.world.mats.over()
 func _show() -> void:
 	for id in sim.take_gone(): if _nodes.has(id): _nodes[id].queue_free(); _nodes.erase(id)
 	var fresh := sim.take_new()
@@ -99,7 +99,7 @@ func _show() -> void:
 		var o := MeshInstance3D.new()
 		o.mesh = fresh[i + 1]
 		for s in o.mesh.get_surface_count(): o.set_surface_override_material(s, Game.world.mats.surface[o.mesh.surface_get_name(s)])
-		if Materials.outline: o.material_overlay = Game.world.mats.city_line()
+		o.material_overlay = Game.world.mats.over()
 		o.transform = sim.transform(fresh[i])
 		_nodes[fresh[i]] = o
 		add_child(o)

@@ -44,23 +44,37 @@ static func shader(name: String, params := {}) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = load("res://shaders/%s.gdshader" % name)
 	for k: String in params: m.set_shader_parameter(k, params[k])
+	if name in MOVING: m.render_priority = 1               # after the city, which hides their marks where it hides them
 	if OUTLINED.has(name) and not params.has("bare"):      # too thin for a line round it
-		m.set_meta("shape", 1 if params.get("boxed", OUTLINED[name] == 1) else OUTLINED[name])
+		m.set_meta("shape", 5 if params.get("worn", false) else 1 if params.get("boxed", OUTLINED[name] == 1) else OUTLINED[name])
 		if _outlined.size() > 400: _outlined = _outlined.filter(func(r: WeakRef) -> bool: return r.get_ref() != null)
 		_outlined.append(weakref(m)); _ink(m)
 	return m
 
 ## Ink lines around things. What is made of parts has a second pass; the furniture of the streets
 ## shares its meshes with the houses, so its tiles are drawn again by world.gd (city_line).
-const OUTLINED := { "vehicle": 1, "wheel": 0, "person": 3, "body": 4, "tank": 0, "part": 0, "heli": 0, "animal": 2, "mast": 0, "lamp": 0, "planter": 0 }      # shape, see outline.gdshader
+const OUTLINED := { "vehicle": 1, "wheel": 0, "person": 3, "body": 4, "tank": 0, "part": 0, "prop": 0, "heli": 0, "animal": 2, "mast": 0, "lamp": 0, "planter": 0 }      # shape, see outline.gdshader
 const LINED := ["pole", "furniture", "street_light", "traffic_sign", "traffic_light", "car", "vehicle", "bicycle", "prop", "guard_rail"]
+## What the ink look can be kept to: these shaders mark their pixels (ink_things.gdshader), and of the city these classes.
+const MOVING := ["vehicle", "wheel", "person", "body", "tank", "part", "prop", "heli", "animal", "lamp", "outline"]
+const MOVABLE := ["furniture", "street_light", "traffic_sign", "traffic_light", "car", "vehicle", "bicycle", "prop"]
 static var outline := false
 static var _outlined: Array[WeakRef] = []
 static var _lines := {}            # shape -> ShaderMaterial
 static var people: ImageTexture    # the bones of everyone (TrafficView)
+## The shapes of heads (shaders/skull.gdshaderinc): one picture whose rows are layer above layer, as Godot stores no such texture.
+const SKULL := Vector3i(21, 23, 54)
+static var _skulls: ImageTexture3D
+static func skulls() -> ImageTexture3D:
+	if _skulls == null:
+		var all: Image = load("res://assets/models/skulls.res")
+		var l: Array[Image] = []
+		for i in SKULL.z: l.append(all.get_region(Rect2i(0, i * SKULL.y, SKULL.x, SKULL.y)))
+		_skulls = ImageTexture3D.new(); _skulls.create(all.get_format(), SKULL.x, SKULL.y, SKULL.z, false, l)
+	return _skulls
 static func _ink(m: ShaderMaterial) -> void:
 	var k: int = m.get_meta("shape")
-	if outline and not _lines.has(k): _lines[k] = shader("outline", { "shape": k, "people": people })
+	if outline and not _lines.has(k): _lines[k] = shader("outline", { "shape": k, "people": people, "skulls": skulls() })
 	m.next_pass = _lines[k] if outline else null
 static func set_outline(on: bool) -> void:
 	if on == outline: return
@@ -71,10 +85,23 @@ static func set_outline(on: bool) -> void:
 var _city_line: ShaderMaterial
 func city_line() -> ShaderMaterial:
 	if _city_line == null:
-		var bits := 0
-		for g: String in LINED: if groups.has(g): bits |= 1 << (int(groups[g]) - 16)
-		_city_line = shader("outline_city", { "which": bits })
+		_city_line = shader("outline_city", { "which": _bits(LINED) })
+		if marking: _city_line.next_pass = city_mark()
 	return _city_line
+func _bits(l: Array) -> int:
+	var bits := 0
+	for g: String in l: if groups.has(g): bits |= 1 << (int(groups[g]) - 16)
+	return bits
+var marking := false               # the furniture of the streets is marked for the ink
+var _city_mark: ShaderMaterial
+func city_mark() -> ShaderMaterial:
+	if _city_mark == null: _city_mark = shader("mark_city", { "which": _bits(MOVABLE) }); _city_mark.render_priority = -110
+	return _city_mark
+func set_marking(on: bool) -> void:
+	marking = on
+	if _city_line: _city_line.next_pass = city_mark() if on else null
+## What goes over street furniture: its lines, its marks, both or nothing.
+func over(lines := true) -> ShaderMaterial: return city_line() if outline and lines else city_mark() if marking else null
 static func texture(name: String) -> Texture: return load(DIR + name + ".png")
 ## A layered sheet: the full one where it is part of the game (desktop) and wanted.
 static func sheet(name: String) -> TextureLayered:

@@ -13,7 +13,7 @@ Last updated: 2026-12-22.
 | 0 Spike | done. The web export worked too and was dropped with 0.9.0 |
 | 1 Content pipeline | done |
 | 2 World and rendering | done, compared with the original in software rendering only |
-| 3 Core logic in C++ | done, parity checks pass |
+| 3 Core logic in C++ | done |
 | 4 Gameplay | done |
 | 5 Input and platforms | written; desktop input and touch tested by script, gamepad logic never with a real pad |
 | 6 Runtime generation | done. No box selection on a map |
@@ -25,7 +25,7 @@ These were open. They are defaults, not verdicts; change them if you disagree.
 
 1. **Generation at runtime:** on all platforms, next to baked maps.
 2. **Smallest Android device:** Android 7, arm64, 3 GB RAM, Vulkan or OpenGL ES 3; 30 frames a second is the target. Not measured.
-3. **Web edition:** the three.js version stays in `web/` as light edition and as the reference for the parity checks.
+3. **Web edition:** the three.js version stays in `web/` as light edition. The game is no longer compared with it.
 4. **Godot:** 4.8 stable, pinned in CI.
 5. **Distribution:** GitHub releases. No store.
 
@@ -568,7 +568,7 @@ It takes as long as it takes: no frame is dropped. The result is `build/trailer.
 ## No web build any more
 
 - Dropped with 0.9.0, on request: export preset, library, CI job, publishing to Pages, the smoke test in Chromium and the code only a browser needed. Earlier sections still mention it.
-- The three.js prototype in `web/` stays. The parity checks compare against it, and `tools/bake-textures.mjs` uses its painters.
+- The three.js prototype in `web/` stays. `tools/bake-map.mjs` and `tools/bake-textures.mjs` use its code, and the tests its map data.
 
 ## Map data of our own, invented shops, keys, sizes, lights, graphics
 
@@ -1428,3 +1428,149 @@ Tracks used to end where OpenStreetMap says `tunnel=yes`, in Stuttgart in the mi
 Existing worlds keep their old tracks; a new world has the tunnels.
 
 - `VERSION` is 1.4.0: merging releases Android, Linux and Windows. The macOS libraries have to be built again, the scripts ask the map for `rail_tunnels()`.
+
+## Steps after animated clips
+
+A trial, side by side with the poses by formula. On by default; Options > Game > Animated movements turns it off.
+
+- **Clips**: walk (two of them), jog and idle from the Universal Animation Library by Quaternius (CC0). They are animated by hand, not motion capture. `tools/build-motions.py` puts them on our 13 joints and proportions and writes
+  `core/src/world/motions.inc` (32 moments a clip, 43 kB, part of the library: nothing to load). The download itself is not in the repository; the command line stands in the tool.
+- **Only the lowest layer**: `pose_of` in `ragdoll.cpp` takes hips, back, feet and arms from `moment()`. Aiming, phones, bags, umbrellas, blows, glances and ragdolls go on top as before. Everyone has their own share of the two walks and
+  their own swing of the arms. Sideways and backwards the legs are turned, as before.
+- **Feet stay put**: the strides are scaled so that a standing foot goes back as fast as the body goes ahead. A cycle is 1.37 m walking and 3.3 m running. By formula a run at 5 m/s took 276 steps a minute, now 182.
+  Whoever counts `gait` asks `PedBody.stride(pace, motion)`. The jog bounces 45 % as high as in the original.
+- **Waiting**: arms and back breathe after the clip at 60 %, weight and habits are ours.
+- **The leap** (`Person.vault`, `PlayerBody._vault`): a jump at more than 2.6 m/s, or running off an edge, is a leap off one foot; the leg that was coming forward leads. It is timed by where the ground is and comes down on the front foot,
+  from which the run goes on. Falls of more than 1.7 s and jumps from standing keep the old pose. This one is ours, not a clip.
+- **Skirts and tails** lie over a raised thigh now (`embody` in `person.gdshaderinc`), and nobody wears a skirt under a long coat that shows through it. Knees used to look through them, at a run most of all.
+- **Test site**: four walkers behind the start, green after the clips, grey by formula (`Person.motion` 2 and 1); Game menu > Test site > Walkers.
+- Pictures: `tests/shot.tscn -- map=test-site scene=motions eye=34,0,17.35,17.35,18.5 id=8 face=0` (eight phases a row: walk by formula, by clip, run by formula, by clip, leap); as a film `tests/motions.tscn`. Test `sandbox`.
+- Not done: players of a shared session see others jump in the old pose. Swimming, sitting and fighting are still by formula.
+- `VERSION` is 1.5.0: merging releases Android, Linux and Windows. The macOS libraries have to be built again, the scripts ask for `PedBody.stride`.
+
+## Heads and hands after scans
+
+Our own heads were made of smooth solids. Eyes and ears were fine, mouths looked pinched. Now a scanned head and a scanned hand lie under everyone.
+
+- **Source**: Human Base Meshes by Blender Studio (bundle 1.4.1), head and hand by Dan Ulrich. CC0 according to its README and to the data of each asset; the file also holds a stray licence text of the Rain rig (CC BY), which is about other meshes.
+  `tools/take-scans.py` takes the two out, `tools/sculpt/scan_head.npz` and `scan_hand.npz` (270 kB) are in the repository.
+- **The head** (`scanned_head` in `tools/sculpt-people.py`): some 100 pairs of points and a thin plate spline between them. Lids go onto the almond the faces are painted with, brows, nose, lips and chin to where paint and shader expect them,
+  skull and neck onto the old form. So hair, hats, glasses, beards, painted faces, blinking and expressions stay as they were. The eyeballs are ours. Nose narrower than in the scan, chin further ahead: women looked wrong otherwise.
+- **The hand** (`scanned_hand`): each finger is laid along the line our bones bend it on (`finger_line`), so grips and weights stay. The scan has neither nails nor lines at this size; folds, wrinkles, lines and nails are cut in (`wrinkles`).
+- **The mouth opens** along the line between the lips and no longer as a box (`apart` in `person.gdshaderinc`). The scan's lips are not joined, so there is a sheet behind them on which the shader paints the teeth.
+- **Women**: the chin goes back less (7 mm instead of 12), the old value was made for the old chin.
+- **Paint**: the line beside the nose moved with the nose and is fainter, as is the one below the eye: the shape has them now.
+- Triangles as before (13,000 a head, 4,200 a hand close by). The two simplest bodies (`body_mid`, `body_far`), for the distance, still come from the smooth solids alone.
+- To rebuild: `python3 tools/sculpt-people.py head hand`, then the four lines at the top of `tools/reduce-models.py`; `lods.res` does not change.
+- Not done: everyone shares one skull and one hand, told apart by the shader, paint and hair, as before.
+
+## No more comparison with the web edition
+
+The game went its own way long ago. Dropped: the comparison of generator, traffic and walk grid with the JavaScript original in CI (`tools/parity-*.mjs`, `sim_runner`, `grid_runner`) and the replays of recorded player runs (tests `drive`
+and half of `small`). Chapters above that speak of parity describe how it was. What is lost: nothing notices any more when traffic, generator or steering change by accident as long as the game tests pass.
+
+## The ink look, a trial
+
+- Options > Graphics > **Ink look**: off, in films (the default), while playing too. The trailers never use it. First stage of `docs/ink-and-assets-plan.md`.
+- `shaders/ink.gdshaderinc`, part of the picture pass (`screen.gdshader`), so it costs no second copy of the screen: grain is averaged away (16 samples a pixel), brightness cut into black, two tones and light, with other limits by night. Red keeps its own three tones, lamps turn amber, other colours keep a third of themselves.
+- The edges waver and are redrawn eight times a second, twice with flashing lights off. The strokes lie on the ground: `Main._inks` passes on the camera every frame, and there are twice as many each time the ground is half as far away.
+- `wx_inked` tells the other shaders: ground, floors and boards lose most of their pattern, the sky is black over red with long clouds, the city fades into that red (`World.inked`).
+- In films people keep each pose for a twelfth of a stride (`AgentView::held`); where they are, vehicles and the camera do not jump. That is in the C++ core. Older libraries work without it.
+- **Settings**: Options > Graphics > **Adjust the ink look**, or F6 while playing (again: back). The city stays visible beside the page and is drawn in ink as long as it is open. Brightness, contrast and saturation of the drawing (those under Look come on top), where black, shade and bare paper begin, half tones, light in black, road and pavement, five palettes, the spot colour instead of red and how much of it, other colours, strokes, shaky hand. `Settings.INKED`, `Main.INKS`, `Main.ACCENTS`. They were four sliders in developer mode before.
+- **What moves**: a fourth choice. The city stays as it is; people, vehicles, animals, loose things, street furniture and effects are drawn. Whatever can be knocked over counts as moving from the start, so it does not change its look when hit. Trees, houses and furniture indoors do not count. Films and comic pages stay ink as a whole.
+  - Shaders in `Materials.MOVING` write 1 into the stencil buffer and come after the city, so houses hide the marks. Furniture baked into the city's tiles gets a pass without colour (`mark_city.gdshader`). One sheet over the whole picture inks what is marked (`ink_things.gdshader`, `World.pen`), below rain, smoke and glows, which draw themselves.
+  - The sheet comes before tone mapping, `ink.gdshaderinc` wants the finished picture: the curve is applied and undone in the shader. Compatibility hands over a finished picture without glow, and one that is only exposed with it. A new tone mapper in `World` has to be copied there.
+  - `Main.LIGHTER` lowers the limits for black and keeps more of the own colours, or people are black holes beside a city in full colour. F6 adjusts this one too.
+  - Costs a second copy of the screen and a second pass over furniture near by, only while on. How much on a real graphics card or phone is not known. Seen in still pictures on all three renderers.
+- **Half tones**: every tone has a soft step in its middle, so black is not one hole and two surfaces in one tone still differ. 0 % is the old look.
+- **Road and pavement** (`wx_ink_ground`, `surface.gdshaderinc`): what one walks and drives on is pulled apart before it is cut into tones, by the average of its texture: the darker, the further down, roads once more. The lightest stone stops short of white.
+- **The break in the strokes** at a distance is gone. Where the strokes doubled in size, the fine ones lay a quarter beside the coarse ones and had another thickness. Now every other stroke thins out and the rest thickens, and nothing changes at the seam.
+- Pictures: `tests/shot.tscn -- inked=always`, with `scene=meet scenes=film mission=true_north line=3` for a talk.
+- Seen in still pictures only: how it moves, what it costs on a real graphics card and on a phone is not known. Dark cars at night are hard to tell from the road.
+- Test: `only=ink`.
+
+## More movements
+
+- 25 clips from both of Quaternius' libraries (CC0): talking, arms folded, yes, no, on the phone, leaning, dancing, kneeling, sitting (down, up, still, talking), jab, cross, throw, hits to chest and head, pick up, gather, use, reload, open, eat, roll, climb.
+  `tools/build-motions.py` takes both files now and also reads which way the palms face and how far the fingers are bent. 110 kB in the library, nothing to load.
+- **One layer more** in `pose_of` (`ragdoll.cpp`): the pose as before, then the clip over it. Who stands gives the whole body or keeps their own legs (`arms_only`), who walks gives the arms. What a hand holds stays in it.
+- **Scripts** say `Deed.play(ped, Deed.DANCE)` or `Deed.me(Deed.USE)` (`scripts/player/deeds.gd`), and that is all: the clip ends by itself. The numbers are `Clip` in `motions.h`; the order has to be the same.
+- **By themselves**: two who stopped for a chat take turns, the listener nods, shakes their head or folds their arms. Phones, folded arms, benches. Hips meet the seat at 0.54 m, whatever the clip's chair was.
+- **The player**: punches and throws after clips, the blow in the middle of the clip, where the game has it. Timing and reach are as before. Flinches when hit. Doors, lifts, food, finds and safes get a hand. A fresh magazine goes into pistol and submachine gun when it is quiet; it is for show and never delays a shot.
+- **Rolls off** a landing at a run from more than 2.2 m. It looks better and hurts as much. The last metre of a climb goes over the edge, a hand and one foot first.
+- **Bars**: some lean on the counter, every other guest dances when they have nothing to do.
+- **Sessions**: the others see it, as `act` above 100.
+- Options > Game > Animated movements (was: Animated steps) switches all of it. Test site: Movements, and the dummies show everything.
+- Pictures: `tests/people.tscn -- deeds=5,11` (eight phases a row; walk: over walking legs), `tests/shot.tscn -- scene=inside house=bar serve eye=...`. Tests: `only=deeds`.
+- The libraries have to be built again, macOS by hand.
+
+## Shapes of heads
+
+- Six shapes: narrow, broad, round, long, soft, old. Everyone wears two of them in different strength, chosen by their number, so the same person always looks the same. The cast has theirs in `story.json` ("skull"), the player's is a little broad.
+- **Not offsets per point but fields** (`tools/shape-heads.py`, `assets/models/skulls.res`, 125 kB): a lattice round the head says how far space moves there. The shader bends head, hair, beard, hats, glasses and headphones with the same field (`shaders/skull.gdshaderinc`), so hair cannot end up in a broad skull, and all levels of detail need no data of their own. No new meshes, no new draw calls; two to eight more texture reads per point of a head.
+- Sources: targets of MakeHuman (CC0; only the data, none of the program's code) and the man and the woman of Blender Studio's Human Base Meshes (CC0). Nothing moves more than about 15 mm; eyes and throat stay nearly where they were.
+- Women: narrow, round, long or soft, less of it, never broad. No shape for children, on purpose.
+- Costumes that cover the head, and Santa, keep the plain shape: their parts are made for it.
+- Fixed on the way: short hair came out on top of caps. Under a hat it lies flat now.
+- **The library changed**: a row per person has 108 texels, `set_cast` takes 20 numbers. With an older one everybody keeps the plain head.
+- Pictures: `tests/people.tscn -- close=skulls many=7 gap=0.36 up=1.60 fov=19 state=0 [women] [cut=0..11] [cap=0..8] [extras=bits]`, the plain one first; `close=cast`.
+- To rebuild: `shape-heads.py`, then `tests/pack_heads.gd`, see the top of the tool.
+- Tests: `only=clothes`.
+
+## Dark deco for the interface
+
+- Theme Noir: frames with stepped corners and a second thin line (`Look.deco`, `Look.steps`), the front page on a stepped slab with a fan and rays (`Look.fan`, `Look.rays`), headlines in League Gothic. Drawn only for `id == "noir"`; the map sheet it comes from and the other themes are untouched.
+- Ink runs off a new page of the menu in 0.26 s, to the left on the way back (`shaders/ink_wipe.gdshader`, `StartMenu._wipe`). Input does not wait for it. Off with "Comic effects" and with flashing lights off.
+- Districts are named on a slab with steps instead of loose letters, in every theme; acts get a larger one with rays when they do not begin on comic pages (`Comic.card`). Without comic effects the old letters stay.
+- Wanted: from three stars on, bills with the player's face are pasted to house walls 14 to 48 m ahead (`Posters`, one texture for all, 24 at most). They need a flat piece of wall away from shop doors, and come off after the chase where nobody looks. At four stars one is slapped onto the screen for 3.4 s. The face is that of the comic, not what a barber made of it.
+- Explosions, fire, smoke, sparks and muzzle flashes are shapes with an edge in the ink look: bone, red, black, twelve pictures a second (`drawn()` in `shaders/particles.gdshader`). Same particles, same numbers. Without the ink look nothing changes.
+- Pictures: `tests/shot.tscn -- theme=noir menu=main`, `bills near`, `card="Name|below" [act]`; `tests/effects.tscn -- inked`.
+- Seen in still pictures on the simple renderer. Not known: the wipe in motion, and how many bills one notices at speed.
+- Tests: `only=deco,ink`.
+
+## From film to page
+
+- A comic page no longer comes out of the dark but out of the city: its picture turns to ink in 1.3 s, dark places and corners first, rests a moment and shrinks to the first panel. At the end it grows out of the last panel over everything, and the ink runs off while one plays on. `ComicPages` TURN, LAND, BACK; `Main._inks` turns.
+- The first panel stays alive: the city is still drawn behind the page, and the panel is a hole that shows it (`shaders/comic_city.gdshader`, a copy of the screen before the page). No second camera, so it needs no exception for weak devices. Rings and arrows are left out of it.
+- An act's name is written over the city. An answer in the middle of a talk gets a panel of its own for it.
+- The slow fade from and to black stays for the prologue, for the last page of the story and for whoever switches the ink look off. Never both.
+- Films turn too: the city runs into ink when one begins in the middle of the game, and out of it on the way back to the player's camera. One that comes out of the dark is ink from its first picture.
+- Camera: talks as films begin near the ground, past a railing outdoors or through a window frame indoors; close shots indoors have the shade of blinds on them. Shots take `front` ("blinds", "rail", "window") and `slats` (`Cinema`), drawn in the ink look only.
+- Opening film: begins behind blinds that open, the street from a dog's height, the phone booth from below, and a new shot from the foot of the tallest house around. The trailers stay as they are.
+- Fixed on the way: the trial had used the shader global `lx_ink`, which already was the thickness of the outlines. With the ink look off there were none. The test `ink` now looks for names used twice.
+- Pictures: `tests/shot.tscn -- inked=films turn=<folder> mission=return_to_sender`, or `act=2`, or `intro=<folder>`.
+- Seen in still pictures, step by step, on the simple renderer. Not known: how it feels, and what it costs on a phone.
+- Tests: `only=ink,pages`.
+
+## Weapons and things in hands
+
+Weapons were three to six boxes each. Now there is a mesh for every one of them, and for what else people carry.
+
+- `tools/build-props.py` makes all 31: eleven from Poly Haven (CC0), reduced from up to 27,500 triangles to 1,200 at most, the rest modelled in the script from outlines, lathe parts and tubes. No real maker's name on any of them
+- One sheet for all: colour at 2048, and normals, roughness and metal at 1024. Our own parts have a strip of worn metal in every material, and every bevelled edge lies on it
+- One mesh in the hand, on the ground, in the air, on the wall of the gun shop and in the weapon wheel. The picture in the wheel is drawn by the same script
+- About 250 triangles in the distance, as a second list of corners in the same mesh. The engine changes over by itself. Not in the hands of others: those are drawn in bulk, always the near one. On walls and shelves it works since the furniture came; before that the second list was lost when things were put together
+- `Weapons.REST`: where the left hand lies, per weapon. Whoever aims a long gun turns the left shoulder ahead, the stock is at the right one
+- Police and gangs have their guns in their hands. So far they shot with their fingers. Gangs hold what they drop later. Other players hold theirs where their hands are
+- The fire brigade has a nozzle, some demonstrators a megaphone, road works a drill and a hammer. Phones have a screen, coffee has a lid, umbrellas have ribs, and whoever drinks has a bottle
+- New: the crowbar (faster than the bat, weaker) and the pipe wrench (slower, stronger), $40 and $60. And ammunition boxes on the ground: one find's worth for everything that takes rounds
+- Furniture in `rooms.json` may have `things`: meshes that lie or hang on it. The gun wall, the ammunition shelf and the workbench have some
+- 3 MB were allowed. It is 1.9 MB
+
+`godot --path . res://tests/people.tscn -- close=31001,31002 many=2 arms=rifle,wrench` shows who holds what how.
+
+## Furniture
+
+Sofas, chairs and beds were made of boxes, like the shelves. Shelves still are. What one sinks into has a shape now.
+
+- `tools/build-furniture.py` makes 49 meshes: 36 after models from Poly Haven (CC0), the rest modelled in the script. 1,500 triangles at most, about 300 in the distance. 2.3 MB of 6 allowed, and no new textures
+- Only the shapes are theirs. Every triangle gets one of the looks in `rooms.json`, so wood, leather and scratches are those of the walls next to it. New looks: `timber`, `fabric`, `hide`, `enamel`, `brass`, `iron`, `leaf`, `clay`
+- A piece in `rooms.json` may have `mesh`: `[[name, x, y, z, turned by, tint], ...]`, beside `parts` or instead of them. `solid`, `staff` and `serve` are what they were
+- `prop` in a room may be a list, as before, and `"same": true` picks one for the whole room, colour included. Otherwise a bar looks like a sample card
+- Two to three kinds of sofa, armchair, table, bed, desk, plant and television. Old rooms get the steel desk and the telephone on the wall, the bank gets cameras
+- Barbers' customers sit in the chair, not in front of it
+- Where a door is in the way, a piece now moves on along the wall. Before, it was left out, and some flats had a living room with a table and nothing else
+- Desks in big offices stand 2.6 m apart. A person needs 0.54 m and the walking grid has 0.4 m cells, so a passage narrower than 0.95 m is a matter of luck. Some rooms could not be reached because of that
+- A house takes about 5 ms longer to build
+
+`godot --path . res://tests/pieces.tscn` shows the pieces side by side, `-- raw` the meshes by themselves.

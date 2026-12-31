@@ -16,7 +16,9 @@ void vertex() {
 	vec4 par = INSTANCE_CUSTOM;
 	vec3 v0 = MODEL_MATRIX[0].xyz, p0 = MODEL_MATRIX[3].xyz, sz = MODEL_MATRIX[1].xyz, mv = MODEL_MATRIX[2].xyz;
 	int kind = int(par.x + 0.5);
-	float t = clock - sz.z, k = t / max(mv.z, 0.001);
+	bool drawn = max(wx_inked, wx_ink_moves) > 0.5;                         // held for a twelfth of a second, like everything on the pages
+	float t = clock - sz.z; if (drawn && t >= 0.0) t = floor(t * 12.0) / 12.0 + 0.01;
+	float k = t / max(mv.z, 0.001);
 	v_what = vec4(par.x, par.y, k, par.w); v_t = t;
 	v_at = VERTEX.xy;
 	if (k < 0.0 || k >= 1.0 || lx_semantic > 0.5) POSITION = vec4(2.0, 2.0, 2.0, 1.0);
@@ -65,6 +67,36 @@ vec3 burning(float q) {        // dark red, orange, yellow, nearly white
 	c = mix(c, vec3(2.5, 0.8, 0.08), smoothstep(0.3, 0.65, q));
 	return mix(c, vec3(3.4, 2.1, 0.7), smoothstep(0.65, 1.0, q));
 }
+// The same as shapes with an edge: paper, red and black instead of glow.
+vec4 drawn(int kind, float k, float r, float n, float seed, float heat, float opacity, vec3 tint) {
+	const vec3 INK = vec3(0.003, 0.002, 0.004), RED = vec3(0.62, 0.012, 0.008), DARK = vec3(0.12, 0.004, 0.004), BONE = vec3(1.1, 0.95, 0.75);
+	float a = atan(v_at.y, v_at.x);
+	if (kind == FIRE) {
+		// A cloud of round lumps, or late in its life tongues: a bone heart, red around it, a black edge.
+		float lump = abs(sin(a * 3.0 + seed * 30.0)) * 0.16 + n * 0.35, body = 0.98 - r - lump - 0.75 * k * k;
+		if (body < 0.0) return vec4(0.0);
+		return vec4(body < 0.07 ? INK : body < 0.30 + 0.7 * k ? RED : BONE, 1.0);
+	}
+	if (kind == SMOKE) {
+		float lump = abs(sin(a * 3.5 + seed * 40.0)) * 0.14 + n * 0.30, body = 0.95 - r - lump - 0.9 * k * k;
+		// What is thin is not drawn at all.
+		if (body < 0.0 || opacity < 0.16) return vec4(0.0);
+		bool lit = dot(normalize(v_at + 0.001), vec2(-0.5, 0.86)) > 0.35 && body < 0.34 && body > 0.05;
+		vec3 dark = mix(INK, vec3(0.03, 0.024, 0.045), step(0.05, tint.r)), light = heat * exp(-v_t * 2.0) > 0.12 ? RED : mix(vec3(0.05, 0.038, 0.075), vec3(0.80, 0.72, 0.60), step(0.2, tint.r));
+		return vec4(lit ? light : dark, 1.0);
+	}
+	if (kind == FLASH) {
+		// A star of splinters, no two of a length.
+		float n0 = 11.0, s = a / 6.2832 * n0 + seed * 7.0, i = mod(floor(s), n0), f = abs(fract(s) - 0.5) * 2.0;
+		float far = mix(0.62, 1.0, fract(sin(i * 12.99 + seed * 91.0) * 437.5)), edge = mix(far, 0.30, pow(f, 0.7));
+		if (r > edge) return vec4(0.0);
+		return vec4(r < edge * 0.62 ? BONE : RED, 1.0);
+	}
+	if (kind == SHOCK) return vec4(BONE, r > 0.93 && r < 0.99 && fract(a * 5.0 + seed * 9.0) > 0.35 && k < 0.7 ? 1.0 : 0.0);
+	if (kind == RING) return vec4(INK, r > 0.80 + 0.12 * k && r < 0.96 && fract(a * 3.0 + n) > 0.25 && k < 0.7 && opacity > 0.16 ? 1.0 : 0.0);
+	if (kind == SPARK) return vec4(k < 0.5 ? BONE : RED, abs(v_at.x) < 0.75 * (1.0 - abs(v_at.y)) && k < 0.85 ? 1.0 : 0.0);
+	return vec4(DARK, -1.0);          // as it always was
+}
 void fragment() {
 	if (!IN_SHADOW_PASS && cut_away((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, FRAGCOORD.xy, 4.6)) discard;
 	int kind = int(v_what.x + 0.5);
@@ -73,6 +105,9 @@ void fragment() {
 	vec2 q = v_at * 0.5;
 	float n = texture(noise, q * 0.22 + vec2(seed * 7.0, seed * 3.0 - v_t * 0.035)).r * 0.62 + texture(noise, q * 0.6 + vec2(seed * 5.0 + v_t * 0.05, seed)).r * 0.38;
 	n = (n - 0.5) * 1.7;
+	vec4 d = max(wx_inked, wx_ink_moves) > 0.5 ? drawn(kind, k, r, n, seed, v_what.w, COLOR.a, COLOR.rgb) : vec4(-1.0);
+	if (d.a >= 0.0) { if (d.a < 0.5) discard; ALBEDO = to_output(d.rgb); ALPHA = 1.0; }
+	else {
 	if (kind == SMOKE) {
 		float curl = texture(noise, q * 1.3 + vec2(seed * 11.0, seed * 6.0 - v_t * 0.08)).r - 0.5;
 		float body = 0.95 - r + n * (1.0 + 0.5 * k) + curl * (0.55 + 0.9 * k) - 0.42 * k;        // it frays as it thins
@@ -132,4 +167,5 @@ void fragment() {
 	float glow = kind == FIRE ? 0.8 : kind == SPARK || kind == FLASH || kind == SHOCK || kind == EMBER || kind == STAR ? 0.0 : 1.0;
 	ALBEDO = to_output(c + add) * a;
 	ALPHA = a * glow;
+	}
 }

@@ -204,7 +204,7 @@ func _put(o: PedBody, q: Vector2, up: float, turn: float) -> void:
 	o.place(at.x, at.y, _car.h + up, _car.yaw + turn)
 	if o == Game.player.ped: Game.player.x = at.x; Game.player.y = at.y; Game.player.h = _car.h + up; Game.player.yaw = _car.yaw + turn
 func _stride(o: PedBody, way: float, dt: float) -> void:
-	o.state = 0; o.course = 0.0; o.pace = clampf((way / maxf(dt, 0.001) - 2.0) / 2.5, 0.0, 1.0); o.gait += way * lerpf(4.6, 2.9, o.pace) / Game.size
+	o.state = 0; o.course = 0.0; o.pace = clampf((way / maxf(dt, 0.001) - 2.0) / 2.5, 0.0, 1.0); o.gait += way * PedBody.stride(o.pace, 0) / Game.size
 func _spot() -> Vector2: return Vector2(_way[0] if not _car.is_two_wheeled() else -0.1, _side * (_car.W / 2.0 + (REACH if not _car.is_two_wheeled() else 0.35) * Game.size))
 func _ground(q: Vector2) -> float:
 	var at := _world(q)

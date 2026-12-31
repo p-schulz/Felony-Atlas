@@ -111,6 +111,7 @@ public:
 	// The player's right fist and where what it holds points to, from their feet, in the axes of the engine.
 	godot::Array grip() const { godot::Array a; for (const V3 &q : v.grip) a.push_back(godot::Vector3(float(q.x), float(q.z), float(-q.y))); return a; }
 	void set_rain(double k) { v.rain = k; }
+	void set_held(bool on) { v.held = on; }
 	void set_size(double k) { v.size = k > 0 ? k : 1; }
 	void set_casters(int n) { v.casters = n; }       // whose shadows: 0 no vehicle's, 1 the player's, 2 all
 	void set_costume(bool on) { v.costume = on ? C_SANTA : C_NONE; }

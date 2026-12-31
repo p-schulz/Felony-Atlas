@@ -29,7 +29,7 @@ static func material() -> ShaderMaterial:
 		var e := _lin(w[0])
 		a[i] = Vector4(q.r, q.g, q.b, m.rough)
 		b[i] = Vector4(t[0], t[1], m.get("joint", 0.0), { "bond": 2.0, "herringbone": 3.0, "ribs": 4.0 }.get(m.get("pattern", ""), 1.0 if m.has("tile") else 0.0))
-		c[i] = Vector4(e.r, e.g, e.b, w[1])
+		c[i] = Vector4(e.r, e.g, e.b, -2.0 if m.get("own", false) else w[1])
 		var worn: Array = m.get("worn", [0.0, 0.3, 0.2, 0.6] if m.rough > 0.0 else [0.0, 0.0, 0.0, 0.0])
 		e2[i] = Vector4(worn[0], worn[1], worn[2], worn[3])
 		d[i] = Vector4(m.get("layer", -1.0), m.get("size", 4.0), m.get("vary", 0.0), m.get("dirt", 0.0))
@@ -38,12 +38,67 @@ static func material() -> ShaderMaterial:
 ## A piece of furniture as one mesh. x: away from the wall, y: along it.
 static func mesh_of(name: String) -> ArrayMesh:
 	open()
-	if not _meshes.has(name): _meshes[name] = mesh_from(data.props[name].parts)
+	if not _meshes.has(name): _meshes[name] = _with_pieces(mesh_from(data.props[name].get("parts", [])), data.props[name].get("mesh", []))
 	return _meshes[name]
+static var _pieces: MeshLibrary
+## What tools/build-furniture.py made, put among the parts. l: [which one, x, y, z, turned by (degrees), tint].
+static func _with_pieces(base: ArrayMesh, l: Array) -> ArrayMesh:
+	if l.is_empty(): return base
+	if _pieces == null: _pieces = load("res://assets/models/furniture.res")
+	var at := PackedVector3Array(); var normal := PackedVector3Array(); var uv := PackedVector2Array(); var uv2 := PackedVector2Array(); var c := PackedColorArray()
+	var near := PackedInt32Array(); var far := PackedInt32Array()
+	if base.get_surface_count():
+		var a := base.surface_get_arrays(0)
+		at = a[Mesh.ARRAY_VERTEX]; normal = a[Mesh.ARRAY_NORMAL]; uv = a[Mesh.ARRAY_TEX_UV]; uv2 = a[Mesh.ARRAY_TEX_UV2]; c = a[Mesh.ARRAY_COLOR]
+		near.resize(at.size())
+		for i in at.size(): near[i] = i
+		far = near.duplicate()
+	for q: Array in l:
+		var m: ArrayMesh = _pieces.get_item_mesh(_pieces.find_item_by_name(q[0]))
+		var a := m.surface_get_arrays(0)
+		var t := Transform3D(Basis(Vector3.UP, deg_to_rad(q[4] if q.size() > 4 else 0.0)), Vector3(q[1], q[3], -q[2]))
+		var tint := _lin(q[5]) if q.size() > 5 else Color.WHITE
+		var nr := PackedFloat32Array()
+		for k: String in m.get_meta("looks"): nr.append(look(k) / 63.0)
+		var before := at.size()
+		at.append_array(t * (a[Mesh.ARRAY_VERTEX] as PackedVector3Array)); normal.append_array(Transform3D(t.basis) * (a[Mesh.ARRAY_NORMAL] as PackedVector3Array))
+		uv.append_array(a[Mesh.ARRAY_TEX_UV]); uv2.append_array(a[Mesh.ARRAY_TEX_UV2])
+		for k: Color in a[Mesh.ARRAY_COLOR]: c.append(Color(k.r * tint.r, k.g * tint.g, k.b * tint.b, nr[roundi(k.a * 255.0)]))
+		for i: int in a[Mesh.ARRAY_INDEX]: near.append(i + before)
+		for i: int in m.get_meta("far"): far.append(i + before)
+	var all := []
+	all.resize(Mesh.ARRAY_MAX)
+	all[Mesh.ARRAY_VERTEX] = at; all[Mesh.ARRAY_NORMAL] = normal; all[Mesh.ARRAY_TEX_UV] = uv; all[Mesh.ARRAY_TEX_UV2] = uv2; all[Mesh.ARRAY_COLOR] = c; all[Mesh.ARRAY_INDEX] = near
+	var out := ArrayMesh.new()
+	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, all, [], { 0.06: far } if far.size() < near.size() else {})
+	return out
+## What lies or hangs on it (Props), as one mesh; null: nothing. things: [what, x, y, z of where a fist would
+## be, how far it is tilted, turned and laid over in degrees]. The muzzle points along the wall.
+static var _things := {}
+static func things_of(name: String) -> Mesh:
+	open()
+	var l: Array = data.props[name].get("things", [])
+	if l.is_empty() or not Props.has(l[0][0]): return null
+	if _things.has(name): return _things[name]
+	var st := SurfaceTool.new()
+	for q: Array in l:
+		var b := Basis(Vector3.UP, deg_to_rad(q[5] if q.size() > 5 else 0.0)) * Basis(Vector3(0, 0, 1), Vector3.UP, Vector3(-1, 0, 0)) * Basis(Vector3.RIGHT, deg_to_rad(q[6] if q.size() > 6 else 0.0)) * Basis(Vector3.BACK, deg_to_rad(q[4] if q.size() > 4 else 0.0))
+		st.append_from(Props.mesh(q[0]), 0, Transform3D(b, Vector3(q[1], q[3], -q[2])))
+	var far := PackedInt32Array()
+	var before := 0
+	for q: Array in l:
+		var m := Props.mesh(q[0])
+		for i: int in m.get_meta("far", m.surface_get_arrays(0)[Mesh.ARRAY_INDEX]): far.append(i + before)
+		before += m.surface_get_array_len(0)
+	var one := ArrayMesh.new()
+	one.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, st.commit_to_arrays(), [], { 0.006: far })
+	_things[name] = one
+	return _things[name]
 ## parts: [x, y, z of the underside, size x, y, z, look, tint, round]
 static func mesh_from(parts: Array) -> ArrayMesh:
 	open()
 	var st := SurfaceTool.new()
+	if parts.is_empty(): return ArrayMesh.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for q: Array in parts:
 		var size := Vector3(q[3], q[5], q[4])
@@ -75,7 +130,7 @@ static func reach(name: String) -> Array:
 	if o.is_empty():
 		var w := 0.2
 		var l := 0.1
-		for q: Array in d.parts: w = maxf(w, absf(q[1]) * 2.0 + q[4]); l = maxf(l, absf(q[0]) * 2.0 + q[3])
+		for q: Array in d.get("parts", []): w = maxf(w, absf(q[1]) * 2.0 + q[4]); l = maxf(l, absf(q[0]) * 2.0 + q[3])
 		o = [minf(l, 0.3) if not d.get("flat", false) else l, w]
 	_reach[name] = o
 	return o
@@ -170,7 +225,10 @@ class Plan:
 		var from: float = p.get("from", 0.0) * unit
 		var chance: float = p.get("chance", 1.0)
 		var n := 0
+		if p.get("same", false): names = [names[rng.randi() % names.size()]]      # one kind for the whole room
 		var name := func() -> String: return names[rng.randi() % names.size()]
+		var once := tint()
+		var paint := func() -> Color: return once if p.get("same", false) else tint()
 		if p.has("spot"):
 			# So far from the front or, below 0, from the back; and across, -1 .. 1.
 			var what: String = name.call()
@@ -213,8 +271,11 @@ class Plan:
 					l = maxf(l, s[1] * size / 2.0 + 0.04)
 					var off: float = (r.long if end else r.wide) / 2.0 - s[0] * size / 2.0 - float(p.get("gap", 0.03)) if Rooms.data.props[what].has("solid") else (r.long if end else r.wide) / 2.0
 					var q := r.point(off * sgn, l - len_ / 2.0) if end else r.point(l - len_ / 2.0, off * sgn)
-					if rng.randf() <= chance and try_prop(r, what, q - (Vector2.from_angle(yaw) * -0.055 if not Rooms.data.props[what].has("solid") else Vector2.ZERO), yaw, tint()): n += 1
-					l += maxf(float(p.every) * unit, 0.3)
+					# In the way of a door or of something else: a little further along.
+					var step := maxf(float(p.every) * unit, 0.3)
+					if rng.randf() <= chance: if not try_prop(r, what, q - (Vector2.from_angle(yaw) * -0.055 if not Rooms.data.props[what].has("solid") else Vector2.ZERO), yaw, paint.call()): step = minf(step, 0.4 * unit) if p.has("most") else step
+					else: n += 1
+					l += step
 			return
 		if p.get("at", "") == "grid":
 			var ex: float = p.every[0] * unit
@@ -281,6 +342,14 @@ class Plan:
 		mm.instance_count = q.n; mm.buffer = q.buffer
 		var o := MultiMeshInstance3D.new()
 		o.multimesh = mm; o.material_override = mat
+		var on := Rooms.things_of(q.name)
+		if on:
+			var more := MultiMesh.new()
+			more.transform_format = MultiMesh.TRANSFORM_3D; more.use_colors = true; more.use_custom_data = true; more.mesh = on
+			more.instance_count = q.n; more.buffer = q.buffer
+			var n := MultiMeshInstance3D.new()
+			n.multimesh = more; n.material_override = Props.look(); n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			o.add_child(n)
 		o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if q.solid else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		o.set_meta("low", q.low)
 		return o

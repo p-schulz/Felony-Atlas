@@ -35,7 +35,7 @@ Everything, sorted. The short version is in the [README](../README.md#the-short-
 - **Aerials, dishes, cell masts, radio towers.** On the roofs, with a red light on top at night. Reception is still bad in the subway.
 - **Red tiled roofs, stairs to the top, bridges between them.** Over a thousand stairs in Stuttgart alone. Fire safety finally paid off.
 - **Lit windows have rooms behind them.** With tenants who go to bed at some point. You can't go up there. It's just nice to know.
-- **Walk-in ground floors.** 13 kinds: supermarkets, cafés, bars, banks, a clinic, a police station and more. With clerks, guests and furniture. The floors are dirty on purpose.
+- **Walk-in ground floors.** 13 kinds: supermarkets, cafés, bars, banks, a clinic, a police station and more. With clerks, guests and furniture one could sit on. You can't. The floors are dirty on purpose.
 - **Trees with leaves.** And branches. Nine kinds, some in planters. In winter only the firs and pines keep theirs. We looked out of the window.
 - **Breakable street furniture.** Benches, bins, food stands, bus shelters, yellow post boxes, bottle banks, parking meters, that one grey cabinet. Mapped by volunteers, optional to you.
 - **Pavements with kerbstones, footpaths with setts.** Somebody laid every stone in little arcs. You will notice this once and never again.
@@ -101,7 +101,8 @@ Everything, sorted. The short version is in the [README](../README.md#the-short-
 
 ## Weapons and damage
 
-- **Ten of them.** Fists, baseball bat, pistol, submachine gun, shotgun, assault rifle, Molotov, grenade, rocket launcher, flamethrower. Alphabetical order was not considered.
+- **Twelve of them.** Fists, baseball bat, crowbar, pipe wrench, pistol, submachine gun, shotgun, assault rifle, Molotov, grenade, rocket launcher, flamethrower. Alphabetical order was not considered.
+- **They look like what they are.** Same mesh in the hand, on the ground, on the wall of the gun shop. Police and gangs hold theirs too, so you see it coming.
 - **Body armour and first aid.** Lying around the city, as in no city ever.
 - **Snow remembers.** Footprints, tyre tracks, the spot where you fell over. They are real tracks by real idiots, and they fade after a few minutes.
 - **Cars remember.** Dents where you hit something, a bonnet that comes up, doors that hang, a bumper that drags, a windscreen with a spider in it. At some point parts of it stay behind. The garage fixes all of that and has opinions.
@@ -170,7 +171,10 @@ Everything, sorted. The short version is in the [README](../README.md#the-short-
 
 - **Traffic with rules.** Lights, right of way, bus stops, cyclists who stop at red. I know. Suspend your disbelief.
 - **Traffic jams.** They spread. They have causes. You are usually one of them.
-- **Pedestrians with faces.** They blink, look around, check their watch and put their hands in their pockets. They have fingers now. You will still only see them for four seconds.
+- **Heads in six shapes.** Narrow, broad, round, long, soft, old, mixed per person. Hair and hats follow the skull. Before that, the whole city was related.
+- **Pedestrians with faces.** They blink, look around, check their watch and put their hands in their pockets. They have fingers now, and fingernails. You will still only see them for four seconds.
+- **Things to do with hands.** People talk in turns, fold their arms, sit down like people, lean on bars and dance in them. You roll off falls and reload when nobody is looking.
+- **Proper steps.** People walk and run after animated clips instead of a formula. The formula took 276 steps a minute, which is a sewing machine. Jump while running and you leap.
 - **Pedestrians on e-scooters.** On the pavement. At you.
 - **Local services.** Police, ambulances and fire engines look like the country you are in, down to the uniforms. You get arrested in the right colours.
 - **Horns and sirens.** Honk and people jump, stare or shake a fist, in that order. With a siren the traffic makes room. In Germany this is called a Rettungsgasse and is considered fiction.
@@ -242,6 +246,9 @@ In testing, therefore hidden until developer mode is on. Through Steam, on Windo
 - **A weapon wheel.** Hold the button, time crawls, pick your bad idea in peace. Works with mouse, stick and thumb.
 - **Buttons that look like buttons.** Xbox, PlayStation, Nintendo or keycaps, whatever you are holding.
 - **An invoice after every job.** Time, hits, damage, bonus. Being fast, accurate and unhurt pays. Pick two.
+- **Ink look.** The whole city as a comic page: black, two tones and red, under a blood-red sky. In films, while you play too, only on what moves, or not at all. F6 opens the paint box: thresholds, half tones, five palettes, and the sky in amber if red is too honest. When the story goes on, the city turns to ink before your eyes and becomes the first panel of the page, still alive.
+- **Wanted posters.** Three stars and your face hangs on the walls ahead of you. The reward goes up with your ambitions.
+- **Explosions with an outline.** In the ink look, fire is bone, red and black. Physics has filed a complaint.
 - **Ink outlines.** Every car, person and bin gets a black line. Pairs well with the comic words. There is a switch if you hate it.
 - **Facades with things on them.** Balconies, sills, shutters, awnings, air conditioners. Somebody left a chair out.
 - **Hydrants.** Drive over one and it does exactly what films promised. It also puts out your car, if you park well.

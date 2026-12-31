@@ -125,6 +125,28 @@ python3 tools/sculpt-people.py     # or one of: head hand body
 python3 tools/weave-fabrics.py     # the threads of eight fabrics; needs only numpy and Pillow
 ```
 
+Weapons and things in hands (same Blender module, half a minute; fetches what it needs from Poly Haven into the first folder):
+
+```bash
+python3 tools/build-props.py props-from props-raw && cp props-raw/props*.webp props-raw/props_icons.png godot/assets/textures/
+```
+
+```bash
+godot --headless --path godot --script res://tests/pack_props.gd -- "$PWD/props-raw"
+```
+
+Furniture (same Blender module, half a minute; fetches what it needs from Poly Haven into the first folder; a name at the end makes only that one):
+
+```bash
+python3 tools/build-furniture.py furniture-from furniture-raw
+```
+
+```bash
+godot --headless --path godot --script res://tests/pack_furniture.gd -- "$PWD/furniture-raw"
+```
+
+Which piece stands where is in `godot/assets/rooms.json`.
+
 Story: edit `godot/story/story.json`, then `node tools/story-doc.mjs` writes `docs/story.md`.
 
 Sound (needs `ffmpeg`, and `flite` for the voices; the results are in the repository):
@@ -146,27 +168,21 @@ node tools/bake-map.mjs stuttgart
 ```
 
 The C++ generator makes the map, inside Godot: pass `--godot <binary>` or set `GODOT`. `--web` takes the original
-generator in `web/` instead; the test town is baked that way, as the reference for the parity checks.
+generator in `web/` instead; the test town was baked that way.
 
 ## Tests
 
 | What | Command |
 |---|---|
-| Game logic, headless | `python3 tools/build.py test`, or `godot --headless --path godot res://tests/tests.tscn` (`-- only=drive` for one group) |
-| Generator, C++ against JavaScript, byte for byte | `node tools/parity-generator.mjs <godot> synthetic` (`oakland`, `monaco`, or a file: `<file> <half> <lat,lon> <country>`) |
-| Traffic, C++ against JavaScript | `node tools/parity-sim.mjs <sim_runner> monaco 60 1` |
-| Walk grid, collisions, paths | `node tools/parity-grid.mjs <grid_runner> synthetic godot/maps/test-town.fmap` |
-| Player reference runs (rewrites them) | `node tools/parity-player.mjs synthetic godot/maps/test-town.fmap` |
+| Game logic, headless | `python3 tools/build.py test`, or `godot --headless --path godot res://tests/tests.tscn` (`-- only=combat` for one group) |
 | Pictures of the game | `godot --path godot res://tests/shot.tscn -- map=test-town out=a.png time=night weather=rain` |
 
-The two runners are plain C++:
+`godot/core/tests/feed_runner.cpp` is plain C++: it sends the traffic to a copy, with losses, measures how far the copy is off, and
+feeds broken packets to the reader. It takes a map's traffic data and a time in seconds.
 
 ```bash
-cd godot/core && g++ -std=c++17 -O2 -ffp-contract=off -Isrc -o /tmp/sim_runner tests/sim_runner.cpp src/util/*.cpp src/traffic/*.cpp src/world/*.cpp
+cd godot/core && g++ -std=c++17 -O2 -ffp-contract=off -fsanitize=address,undefined -Isrc -o /tmp/feed_runner tests/feed_runner.cpp src/util/*.cpp src/traffic/*.cpp src/world/*.cpp
 ```
-
-`grid_runner.cpp` builds the same way. So does `feed_runner.cpp`: it sends the traffic to a copy, with losses, measures how far the
-copy is off, and feeds broken packets to the reader. Build it with `-fsanitize=address,undefined`; it takes a map's traffic data and a time in seconds.
 
 ## Exports and releases
 

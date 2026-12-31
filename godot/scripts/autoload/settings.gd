@@ -9,11 +9,15 @@ const RADII: Array[int] = [150, 250, 400, 600, 0]
 const SIZES: Array[int] = [100, 90, 80, 70, 60, 50]
 ## The picture of the comic pages: developer mode, Tools > Comic picture.
 const COMIC := { "comic_brightness": 100, "comic_contrast": 100, "comic_saturation": 100, "comic_warmth": 0, "comic_vignette": 0, "comic_grain": 100, "comic_rain": 100, "comic_steps": 8, "comic_fps": 24 }
+## The ink look (Options > Graphics > Ink look, or F6); percent of what is built in, and which inks.
+const INKED := { "ink_brightness": 100, "ink_contrast": 100, "ink_saturation": 100, "ink_dark": 100, "ink_mid": 100, "ink_light": 100, "ink_half": 100, "ink_lift": 15, "ink_ground": 100,
+	"ink_tint": "pages", "ink_accent": "red", "ink_red": 100, "ink_hue": 100, "ink_hatch": 100, "ink_wobble": 100 }
 const LOOK := { "shade": 170, "brightness": 100, "contrast": 100, "saturation": 100 }
-const RANGES := { "brightness": [60, 180], "contrast": [50, 160], "saturation": [0, 200], "shade": [50, 300], "pitch": [10, 85], "ink": [30, 200],
+const RANGES := { "ink_brightness": [60, 180], "ink_contrast": [50, 160], "ink_saturation": [0, 200], "ink_mid": [50, 160], "ink_light": [60, 145], "ink_half": [0, 200], "ink_lift": [0, 100], "ink_ground": [0, 200], "ink_red": [0, 160], "ink_dark": [0, 200], "ink_hatch": [0, 160], "ink_wobble": [0, 300], "ink_hue": [0, 200],
+	"brightness": [60, 180], "contrast": [50, 160], "saturation": [0, 200], "shade": [50, 300], "pitch": [10, 85], "ink": [30, 200],
 	"comic_brightness": [60, 180], "comic_contrast": [50, 160], "comic_saturation": [0, 200], "comic_warmth": [-100, 100], "comic_vignette": [0, 100], "comic_grain": [0, 300], "comic_rain": [20, 300] }   # sliders, in steps of 10 (pitch: 5)
 
-const CHOICES := { "day_minutes": [6, 12, 24, 48, 120, 240, 480, 1440, 0], "ui_scale": [0.75, 0.9, 1.0, 1.15, 1.3, 1.5], "text_size": [100, 125, 150, 175, 200], "names": ["invented", "real"], "scenes": ["comic", "film", "dialog"], "intro": ["both", "comic", "film", "none"], "comic_steps": [4, 6, 8, 12, 24], "comic_fps": [12, 24, 30, 60], "fps": [0, 30, 60, 90, 120, 144], "scale3d": [50, 60, 75, 85, 100], "msaa": [0, 1, 2, 3], "shadow_size": [2048, 4096, 8192], "view": [25, 35, 50, 75, 100, 125, 150], "objects": [30, 50, 75, 100, 150, 200], "detail": ["low", "medium", "high", "ultra"] }
+const CHOICES := { "ink_tint": ["pages", "cold", "sepia", "grey", "petrol"], "ink_accent": ["red", "amber", "petrol", "violet", "none"], "inked": ["off", "films", "moves", "always"], "day_minutes": [6, 12, 24, 48, 120, 240, 480, 1440, 0], "ui_scale": [0.75, 0.9, 1.0, 1.15, 1.3, 1.5], "text_size": [100, 125, 150, 175, 200], "names": ["invented", "real"], "scenes": ["comic", "film", "dialog"], "intro": ["both", "comic", "film", "none"], "comic_steps": [4, 6, 8, 12, 24], "comic_fps": [12, 24, 30, 60], "fps": [0, 30, 60, 90, 120, 144], "scale3d": [50, 60, 75, 85, 100], "msaa": [0, 1, 2, 3], "shadow_size": [2048, 4096, 8192], "view": [25, 35, 50, 75, 100, 125, 150], "objects": [30, 50, 75, 100, 150, 200], "detail": ["low", "medium", "high", "ultra"] }
 
 var light: bool = OS.has_feature("mobile")
 var touch: bool = OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios")
@@ -23,6 +27,7 @@ var values := {
 	"language": "auto",                             # or "en", "de"
 	"traffic_radius": 150 if light else 250,        # m simulated around the view, 0 the whole map
 	"fuel": false,
+	"clips": true,                                  # people walk, run and wait after animated clips; false: by formula
 	"interiors": true,                              # doors lead into rooms; false: everything is settled at the door
 	"scenes": "comic",                              # the story on comic pages; "film": its talks as films; "dialog": all in the dialog box
 	"replay": true,                                 # keep the last seconds for the photo mode
@@ -55,6 +60,7 @@ var values := {
 	"saturation": LOOK.saturation,
 	"shade": LOOK.shade,                                   # percent: how dark shade is against sunlight
 	"ink": 100,                                     # percent: how thick the outlines are
+	"inked": "films",                               # the city drawn in ink like the comic pages: "off", in "films", what "moves", "always"
 	"leaves": "green",                              # until winter; season: blossom and autumn too
 	"textures": "plain" if light else "fine",       # fine: relief, and full size on the desktop
 	"lighting": "near" if light else "full",        # which lamps and headlights are real lights
@@ -98,7 +104,7 @@ var volatile := false
 var fresh := true
 
 func _init() -> void:
-	values.merge(COMIC)
+	values.merge(COMIC); values.merge(INKED)
 	var born := values.duplicate()
 	var cfg := ConfigFile.new()
 	if cfg.load(PATH) == OK:

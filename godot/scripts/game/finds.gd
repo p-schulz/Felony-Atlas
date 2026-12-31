@@ -88,7 +88,7 @@ func update(dt: float) -> void:
 		else: _take(i)
 		return
 func _take(i: int) -> void:
-	got[i] = true
+	got[i] = true; Deed.me(Deed.GATHER if Game.player.speed() < 0.5 else Deed.PICK_UP)
 	_nodes[i].queue_free(); _nodes.erase(i)
 	var n := got.size()
 	var cash := CASH

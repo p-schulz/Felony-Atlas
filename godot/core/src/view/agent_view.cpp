@@ -1,3 +1,4 @@
+#include "../world/motions.h"
 #include "agent_view.h"
 #include <algorithm>
 #include <array>
@@ -58,9 +59,10 @@ void wear_of(const Body &v, double &dirt, double &rust) {
 const char *const AgentView::POOL_NAMES[POOLS] = { "paint", "glass", "dark", "wheel", "tail", "head", "hoop", "alloy",
 	"body_sedan", "body_hatch", "body_estate", "body_suv", "body_coupe", "body_van", "body_bus", "body_cab", "body_tram", "body_saloon80", "body_wagon80", "body_coupe70", "body_compact70", "body_tank_hull", "body_tank_turret", "person", "person_hero", "person_mid", "person_far", "skirt", "coat",
 	"hair_crop", "hair_parted", "hair_long", "hair_bob", "hair_bun", "hair_tail", "hair_curls", "hair_swept", "hair_slick", "hair_afro", "hair_bangs", "hair_rim", "beard", "beard_long", "moustache", "glasses", "phones", "hat_beanie", "hat_cap", "hat_felt", "hat_peaked", "helmet", "hat_flat", "hat_hard", "hat_wrap", "hood", "collar", "backpack", "ball", "bag", "umbrella", "lamp",
-	"beam", "glare", "glow", "shadow", "sig_pole", "sig_head", "carrier" };
+	"beam", "glare", "glow", "shadow", "sig_pole", "sig_head", "carrier",
+	"arm_pistol", "arm_smg", "arm_shotgun", "arm_rifle", "arm_rocket", "arm_flame", "arm_gift", "arm_firework", "arm_bat", "arm_crowbar", "arm_wrench", "arm_molotov", "arm_grenade", "arm_megaphone", "arm_drill", "arm_hammer", "arm_spray", "arm_bottle", "arm_nozzle", "arm_cutters", "arm_binocular", "arm_phone", "arm_cup", "arm_bag", "arm_umbrella" };
 
-void AgentView::begin() { for (Buffer &b : pools) b.data.clear(); for (Buffer &b : plain) b.data.clear(); for (auto &l : more) for (Buffer &b : l) b.data.clear(); for (Buffer &b : cast) b.data.clear(); casting = false; rows.clear(); lit.clear(); lights.clear(); frame++; }
+void AgentView::begin() { clock_now = time; for (Buffer &b : pools) b.data.clear(); for (Buffer &b : plain) b.data.clear(); for (auto &l : more) for (Buffer &b : l) b.data.clear(); for (Buffer &b : cast) b.data.clear(); casting = false; rows.clear(); lit.clear(); lights.clear(); frame++; }
 // How a vehicle moves, told by where it is: wheels turn and steer, the body dips under the brakes and
 // leans out of the curve on its springs.
 const AgentView::Motion &AgentView::follow(const Body &v, double x, double y, double yaw, double base) {
@@ -98,10 +100,11 @@ void AgentView::blend(const Person &p, double x, double y, double yaw, Skeleton 
 	const bool jump = fresh || sq(x - q.x) + sq(y - q.y) > 9 || dt > 0.5 || dt < 0;
 	const double lx = q.x, ly = q.y;
 	if (jump) { q.key = s.key; q.since = 9; q.vx = q.vy = q.ax = q.ay = q.rate = q.land = 0; }
-	else if (q.key != s.key) { q.from = q.shown; q.key = s.key; q.since = 0; }
+	else if (q.key != s.key) { q.from = q.shown; q.slow = q.key >= 20000; q.key = s.key; q.since = 0; }
 	else q.since += dt;
 	q.x = x; q.y = y; q.t = time; q.seen = frame;
-	const double k = q.since / (s.key == 1 ? 0.45 : 0.2);
+	// Into a movement that lasts, or out of it, they take their time.
+	const double k = q.since / (s.key == 1 || s.key >= 20000 || q.slow ? 0.38 : 0.2);
 	if (k < 1) {
 		const double b = k * k * (3 - 2 * k);
 		for (int i = 0; i < JOINTS; i++) s.at[i] = q.from.at[i] + (s.at[i] - q.from.at[i]) * b;
@@ -110,6 +113,7 @@ void AgentView::blend(const Person &p, double x, double y, double yaw, Skeleton 
 		for (int i = 0; i < 2; i++) { s.curl[i] = q.from.curl[i] + (s.curl[i] - q.from.curl[i]) * b; s.toe[i] = q.from.toe[i] + (s.toe[i] - q.from.toe[i]) * b; s.twist[i] = q.from.twist[i] + (s.twist[i] - q.from.twist[i]) * b; s.point[i] = q.from.point[i] + (s.point[i] - q.from.point[i]) * b; s.trigger[i] = q.from.trigger[i] + (s.trigger[i] - q.from.trigger[i]) * b; }
 		s.smile = q.from.smile + (s.smile - q.from.smile) * b; s.brow = q.from.brow + (s.brow - q.from.brow) * b;
 		s.tool = (q.from.tool + (s.tool - q.from.tool) * b).unit();
+		for (int i = 0; i < 2; i++) s.palm[i] = q.from.palm[i] + (s.palm[i] - q.from.palm[i]) * b;
 	}
 	q.shown = s;
 	if (p.state == P_SIT || p.state == P_KNEEL || p.ride || (p.act && std::abs(p.act) < 5)) return;
@@ -125,7 +129,7 @@ void AgentView::blend(const Person &p, double x, double y, double yaw, Skeleton 
 	}
 	q.yaw = yaw; q.air = p.air;
 	const double c = std::cos(yaw), n = std::sin(yaw), most = 0.17, fx = std::max(-most, std::min(most, (q.ax * c + q.ay * n) * 0.017)), fy = std::max(-most, std::min(most, (q.ay * c - q.ax * n) * 0.017));
-	const double dip = 0.17 * std::sin(PI * std::sqrt(q.land)), hz = (s.at[HIP_L].z + s.at[HIP_R].z) * 0.5;
+	const double dip = (sq(q.vx) + sq(q.vy) > 9 ? 0.07 : 0.17) * std::sin(PI * std::sqrt(q.land)), hz = (s.at[HIP_L].z + s.at[HIP_R].z) * 0.5;
 	if (!p.aim) s.look += std::max(-0.5, std::min(0.5, q.rate * 0.12));
 	for (int i = 0; i < JOINTS; i++) if (i != KNEE_L && i != KNEE_R && i != FOOT_L && i != FOOT_R) {
 		const double above = std::max(0.0, s.at[i].z - hz) * 1.6;
@@ -138,7 +142,7 @@ void AgentView::blend(const Person &p, double x, double y, double yaw, Skeleton 
 void AgentView::plant(const Person &p, const V3 &o, double yaw, double k, double dt, Skeleton &s) {
 	Posture &q = postures[&p];
 	double lift[2] = { 0, 0 }, tilt[2][2] = {};
-	const bool may = ground && k > 0.2 && !p.air && !p.ride && !p.act && p.state != P_SIT && p.state != P_KNEEL && level_at(o.x, o.y, o.z) < 2;
+	const bool may = ground && k > 0.2 && !p.air && !p.ride && !p.act && !((p.deed == ROLL || p.deed == CLIMB) && time - p.deed_at < p.deed_for) && p.state != P_SIT && p.state != P_KNEEL && level_at(o.x, o.y, o.z) < 2;
 	const double c = std::cos(yaw), n = std::sin(yaw);
 	if (may) for (int i = 0; i < 2; i++) {
 		const V3 &f = s.at[FOOT_L + i];
@@ -564,24 +568,28 @@ void AgentView::person(const Person &p, double alpha, double ox, double oy) {
 	// Between two steps the legs move on too.
 	const double gone = alpha < 1 && p.id >= 0 ? jhypot(p.x - p.px, p.y - p.py) : 0;
 	Person now = p;
-	if (gone < 1) now.gait -= (1 - alpha) * gone * stride_rate(pace) / std::max(0.1, p.size);
-	Skeleton q = pose_of(now, pace, time, umbrella);
+	if (gone < 1) now.gait -= (1 - alpha) * gone * stride_rate(pace, p.motion) / std::max(0.1, p.size);
+	// Drawn, not filmed: a pose stays for a twelfth of a stride or of a second. Where they are does not jump.
+	if (held) now.gait = std::floor(now.gait * (6 / PI)) * (PI / 6);
+	Skeleton q = pose_of(now, pace, held ? std::floor(time * 12) / 12 : time, umbrella);
 	const auto before = postures.find(&p);
 	const double dt = before == postures.end() ? 0 : time - before->second.t;
 	blend(p, o.x, o.y, yaw, q);
 	plant(p, o, yaw, k, dt, q);
 	auto turn = [&](const V3 &v) { return V3{ v.x * c - v.y * s, v.x * s + v.y * c, v.z }; };
 	V3 at[JOINTS], sole[2] = { turn(q.sole[0]), turn(q.sole[1]) };
+	for (V3 &v : q.palm) v = turn(v);
 	for (int i = 0; i < JOINTS; i++) at[i] = o + turn(q.at[i]) * k;
+	q.tool = turn(q.tool);
 	dress(p, at, sole, o, umbrella, q);
-	if (p.id == -1) grip[1] = turn(q.tool);
+	if (p.id == -1) grip[1] = q.tool;
 }
 void AgentView::limp(const Person &p, const Ragdoll &r) {
 	const V3 mid = r.centre();
 	if (!near(mid.x, mid.y, 1) || (p.id != -1 && !seen(mid.x, mid.y, mid.z - 0.5, 1, 1.5))) return;
 	const V3 sole[2] = { r.sole(0), r.sole(1) };
 	Skeleton q;
-	q.jaw = 0.22; q.brow = 0.3;
+	q.jaw = 0.22; q.brow = 0.3; q.tool = { 0, 0, 0 };       // whoever falls lets go
 	q.toe[0] = q.toe[1] = r.up || r.rising ? 0 : 0.1;
 	if (r.up || r.rising) {
 		// Who finds their balance goes on from here, not from the pose before.
@@ -703,11 +711,11 @@ void AgentView::dress(const Person &p, const V3 *at, const V3 *sole, const V3 &f
 		m[3] = float(t.x); m[7] = float(t.z); m[11] = float(-t.y);
 	};
 	// Something stiff (hair, a hat, a bag) on a bone: its place in the world of the engine.
-	auto put = [&](Pool pool, const Rgb &c, const V3 &o, const V3 &f, const V3 &u, const V3 &r, double sx, double sy, double sz) {
+	auto put = [&](Pool pool, const Rgb &c, const V3 &o, const V3 &f, const V3 &u, const V3 &r, double sx, double sy, double sz, const float *own_ = nullptr) {
 		const V3 q = foot + (o - foot) * p.scale;
 		sx *= k; sy *= k; sz *= k;
 		const Rgb own = semantic ? one : sooty(c);
-		push(pool, { { float(f.x * sx), float(u.x * sy), float(r.x * sz), float(q.x), float(f.z * sx), float(u.z * sy), float(r.z * sz), float(q.z), float(-f.y * sx), float(-u.y * sy), float(-r.y * sz), float(-q.y) } }, own.c);
+		push(pool, { { float(f.x * sx), float(u.x * sy), float(r.x * sz), float(q.x), float(f.z * sx), float(u.z * sy), float(r.z * sz), float(q.z), float(-f.y * sx), float(-u.y * sy), float(-r.y * sz), float(-q.y) } }, own.c, 1, own_);
 	};
 	const Frame I{ { 1, 0, 0 }, { 0, 1, 0 }, { 0, 0, 1 } };
 	const V3 M_SH{ 0, 0, 1.425 }, M_HEAD{ 0.03, 0, 1.63 };
@@ -750,7 +758,11 @@ void AgentView::dress(const Person &p, const V3 *at, const V3 *sole, const V3 &f
 		set(b, arm(f1, u1), a, rest, m_sh); set(b + 1, arm(f2, u2), e, rest, m_sh + m_along * 0.29);
 		// The hand turns with the forearm, a little of it in the wrist; the fingers close toward the palm.
 		const V3 inner0 = u2.cross(f2) * y;
-		const double tw = q.twist[s];
+		double tw = q.twist[s];
+		if (const double much = q.palm[s].len(); much > 0.02) {
+			const double to = std::atan2(-q.palm[s].dot(f2), q.palm[s].dot(inner0));
+			tw += std::remainder(to - tw, 2 * PI) * std::min(1.0, much);
+		}
 		const V3 f3 = f2 * std::cos(tw) + inner0 * std::sin(tw), inner = u2.cross(f3) * y;
 		const V3 m_wrist = m_sh + m_along * 0.55, m_inner = m_along.cross(m_front) * y;
 		set(b + 2, arm(f3, u2), w, rest, m_wrist);
@@ -808,6 +820,24 @@ void AgentView::dress(const Person &p, const V3 *at, const V3 *sole, const V3 &f
 	static const uint32_t UNDER[] = { 0xe6e3da, 0x23262b, 0x3b4048, 0xd9d2c2, 0x5a2b2b, 0x2f3d33, 0x8a8f96, 0x1b1c1f };
 	const bool layered = !whole && !claus && !fireman && (me.under >= 0 || top == 2 || top == 5 || top == 6);
 	four(13, hex(me.under >= 0 ? uint32_t(me.under) : you ? 0x33383f : out ? 0x1c1e22 : pick(UNDER, some(h2, 1, 8))), !layered ? 0 : me.under >= 0 ? me.neck : you ? 1 : cold || (cool && some(h, 7, 3) == 0) ? 2 : 1);
+	// The shape of the head: two of six, for the story chosen by hand, for the others by their number. What is worn on it bends with it.
+	float head_of[4] = { 0, 0, 0, 0 };
+	{
+		const uint32_t h4 = (h3 ^ (h3 >> 16)) * 0x27d4eb2fu;
+		static const int HIS[] = { S_NARROW, S_BROAD, S_ROUND, S_LONG, S_BROAD, S_LONG, S_NARROW, S_ROUND, S_SOFT }, HERS[] = { S_NARROW, S_SOFT, S_ROUND, S_SOFT, S_LONG, S_ROUND, S_NARROW, S_SOFT };
+		double a = 0, b = 0; int one_ = 0, two = 0;
+		if (me.skull >= 0) { one_ = me.skull; a = me.skull_n * 0.01; two = me.skull2; b = me.skull2_n * 0.01; }
+		else if (you) { one_ = S_BROAD; a = 0.35; }
+		else if (me.face < 0 && !whole && !claus && fancy != C_PUMPKIN) {
+			one_ = she ? HERS[some(h4, 3, 8)] : HIS[some(h4, 3, 9)]; a = she ? 0.40 + 0.45 * part(h4, 9) : 0.45 + 0.55 * part(h4, 9);
+			two = some(h4, 15, 5); b = 0.5 * part(h4, 20);
+			if (she && two == S_BROAD) two = S_SOFT;             // never a broad jaw
+			if (two == one_) b *= 0.4;
+			if (age > 0.7) { two = S_OLD; b = 0.5 + 0.5 * part(h4, 20); }
+		}
+		const float all[4] = { float(one_), float(a), float(two), float(b) };
+		std::copy_n(all, 4, head_of); std::copy_n(all, 4, &v[14 * 4]);
+	}
 	const int row = int(rows.size() / (ROW * 4));
 	rows.insert(rows.end(), bone, bone + ROW * 4);
 	const bool star = you || me.face >= 0;                    // never a coarse one
@@ -825,13 +855,16 @@ void AgentView::dress(const Person &p, const V3 *at, const V3 *sole, const V3 &f
 		d.insert(d.end(), here.m, here.m + 12);
 		d.insert(d.end(), { 1, 1, 1, 1, float(row), 0, 0, 0 });
 	}
-	if (skirt) push(P_SKIRT, here, one.c, 1, own);
+	if (skirt && !coat) push(P_SKIRT, here, one.c, 1, own);
 	if (coat) push(P_COAT, here, one.c, 1, tails);
 
 	// ---- on the head and round the neck; from afar the small things are left out ----
 	const V3 hr = hf.l * -1;
-	auto on_head = [&](Pool pool, const Rgb &c, double s = 1) { put(pool, c, head, hf.f, hf.u, hr, s * big, s * big, s * big); };
+	auto on_head = [&](Pool pool, const Rgb &c, double s = 1) { put(pool, c, head, hf.f, hf.u, hr, s * big, s * big, s * big, head_of); };
+	const float shape_of = head_of[0];
+	if (cap && cut != 11) head_of[0] += 8;                    // pressed flat, see shaders/skull.gdshaderinc
 	if (cut >= 0) on_head(Pool(P_HAIR_CROP + cut), hair);
+	head_of[0] = shape_of;
 	const int face_ = extras | (beard ? int(EX_BEARD) : 0);
 	if (close && cap != 5) {
 		if (face_ & EX_BEARD) on_head(P_BEARD, claus ? hex(0xf2f0ea) : hair);
@@ -994,19 +1027,29 @@ void AgentView::dress(const Person &p, const V3 *at, const V3 *sole, const V3 &f
 				ball(hex(0xf0eee8), hand_r + (a * 0.02 + f * 0.05) * z, f, a, r, 0.085, 0.011, 0.011);
 				ball(hex(0xff5a1c), hand_r + (a * 0.02 + f * 0.095) * z, f, a, r, 0.014, 0.014, 0.014);
 			} else if (busy == 4) {
-				ball(hex(0xeae6dc), hand_r + V3{ 0, 0, 0.02 * z } + f * (0.02 * z), fwd, V3{ 0, 0, 1 }, right, 0.085, 0.15, 0.085);
-				ball(hex(0x4a2f1c), hand_r + V3{ 0, 0, 0.078 * z } + f * (0.02 * z), fwd, V3{ 0, 0, 1 }, right, 0.082, 0.035, 0.082);
+				const V3 u_{ 0, 0, 1 }, level = across(fwd, u_).unit();
+				put(P_CUP, hex(0xffffff), hand_r + V3{ 0, 0, 0.015 * z } + f * (0.02 * z), level, u_, level.cross(u_), 1, 1, 1);
 			}
 		}
 		if (bag == 0) put(P_BACKPACK, hex(pick(CAPS, some(h2, 6, 6))), nape, fwd, up, right, 1, 1, 1);
-		else if (bag == 1) { const V3 u_{ 0, 0, 1 }, f = V3{ fwd.x, fwd.y, 0 }.unit(); put(P_BAG, hex(BAGS[(h >> 9) % 4]), hand_l - u_ * (0.17 * z), f, u_, f.cross(u_), 0.28, 0.25, 0.09); }
+		else if (bag == 1) { const V3 u_{ 0, 0, 1 }, f = V3{ fwd.x, fwd.y, 0 }.unit(); put(P_HANDBAG, hex(BAGS[(h >> 9) % 4]), hand_l, f, u_, f.cross(u_), 1, 1, 1); }
 	}
 	// A phone in the hand of who looks at one, films or calls.
-	if ((std::fabs(q.curl[1] - 0.65) < 0.01 && !p.aim) || (std::fabs(q.curl[1] - 0.8) < 0.01 && !p.aim && !p.ride) || p.aim == 4 || p.aim == 5) { const V3 a = (hand_r - at[HAND_R]).unit(), r = across(right, a).unit(); put(P_BAG, hex(0x101216), hand_r + a * (0.02 * z), r.cross(a) * -1, a, r, 0.012, 0.15, 0.075); }
+	if ((std::fabs(q.curl[1] - 0.65) < 0.01 && !p.aim) || (std::fabs(q.curl[1] - 0.8) < 0.01 && !p.aim && !p.ride) || p.aim == 4 || p.aim == 5) { 
+		// The screen looks at the face.
+		const V3 a = (hand_r - at[HAND_R]).unit(), r = across(right, a).unit(), flat = r.cross(a), to = flat.dot(head - hand_r) < 0 ? flat * -1 : flat;
+		put(P_PHONE_, hex(0xffffff), hand_r + a * (0.02 * z), a.cross(to), a, to, 1, 1, 1);
+	}
+	if (p.arm > 0 && p.arm <= P_PHONE_ - P_ARM && q.tool.len() > 0.5) {
+		// Guns only while they are held out; a bottle near the face goes to the mouth.
+		const Pool what = Pool(P_ARM + p.arm - 1);
+		const V3 way = q.tool, r = way.cross(V3{ 0, 0, 1 }).unit(), mouth = head + (hf.f * 0.09 - hf.u * 0.05) * z - hand_r;
+		if (what == P_BOTTLE && mouth.len() < 0.30 * k) { const V3 u = mouth.unit(), r_ = across(right, u).unit(); put(what, hex(0xffffff), hand_r, u.cross(r_), u, r_, 1, 1, 1); }
+		else if (what >= P_MEGAPHONE || p.aim == 1 || p.aim == 2 || p.aim == 9 || p.move) put(what, hex(0xffffff), hand_r, way, r.cross(way), r, 1, 1, 1);
+	}
 	if (umbrella) {
-		const V3 u_{ 0, 0, 1 }, f = V3{ fwd.x, fwd.y, 0 }.unit(), tip = hand_r + u_ * (0.74 * z) - f * (0.1 * z), d = tip - hand_r, u = d.unit(), r = across(right, u).unit();
-		put(P_UMBRELLA, hex(pick(BROLLY, int(h >> 7))), tip, f, u_, f.cross(u_), 1.12, 0.26, 1.12);
-		ball(hex(0x202225), hand_r + d * 0.5, u.cross(r), u, r, 0.022, d.len() / z + 0.08, 0.022);
+		const V3 u_{ 0, 0, 1 }, f = V3{ fwd.x, fwd.y, 0 }.unit(), u = (u_ * 0.74 - f * 0.1).unit(), r = across(right, u).unit();
+		put(P_BROLLY, hex(pick(BROLLY, int(h >> 7))), hand_r, u.cross(r), u, r, 1, 1, 1);
 	}
 	if (you) {
 		// Where a weapon goes: the middle of the fist and where it points, seen from the feet.

@@ -50,7 +50,7 @@
         34742,
         "8c3f2d"
       ],
-      "looks": {"face": "rosa", "cut": "bun", "hair": "9d9a94", "skin": "dfb08e", "eyes": "grey", "top": "knit", "trousers": "3a3f4a", "has": ["glasses", "phones"], "frame": "2b2d31", "fat": 55}
+      "looks": {"face": "rosa", "skull": {"round": 0.5, "old": 0.5}, "cut": "bun", "hair": "9d9a94", "skin": "dfb08e", "eyes": "grey", "top": "knit", "trousers": "3a3f4a", "has": ["glasses", "phones"], "frame": "2b2d31", "fat": 55}
     },
     "garage": {
       "card": "Garage, two sets of books. Likes cars, tolerates drivers.",
@@ -63,7 +63,7 @@
         30120,
         "2f5891"
       ],
-      "looks": {"face": "kessler", "cut": "rim", "hair": "c9c5bb", "skin": "cf9270", "eyes": "blue", "top": "open", "legs": "jeans", "trousers": "2d3b52", "cap": "flat", "cap_color": "4a525c", "has": ["moustache"], "under": "d9d2c2", "neck": "round", "fat": 95}
+      "looks": {"face": "kessler", "skull": {"broad": 0.6, "old": 0.6}, "cut": "rim", "hair": "c9c5bb", "skin": "cf9270", "eyes": "blue", "top": "open", "legs": "jeans", "trousers": "2d3b52", "cap": "flat", "cap_color": "4a525c", "has": ["moustache"], "under": "d9d2c2", "neck": "round", "fat": 95}
     },
     "runner": {
       "card": "Fastest driver in the city by his own count.",
@@ -76,7 +76,7 @@
         30036,
         "2f8a3c"
       ],
-      "looks": {"face": "dex", "cut": "curls", "hair": "140f0d", "skin": "64442f", "eyes": "dark", "top": "jacket", "legs": "jeans", "trousers": "1d2027", "under": "17191c", "neck": "round", "fat": 5}
+      "looks": {"face": "dex", "skull": {"narrow": 0.7, "long": 0.3}, "cut": "curls", "hair": "140f0d", "skin": "64442f", "eyes": "dark", "top": "jacket", "legs": "jeans", "trousers": "1d2027", "under": "17191c", "neck": "round", "fat": 5}
     },
     "tipster": {
       "card": "No name, no number. Turns lights green.",
@@ -97,7 +97,7 @@
         30034,
         "57467a"
       ],
-      "looks": {"face": "mira", "cut": "bob", "hair": "3a2743", "skin": "ecc8b0", "eyes": "green", "top": "knit", "legs": "jeans", "trousers": "23262e", "under": "57467a", "neck": "roll", "fat": 5}
+      "looks": {"face": "mira", "skull": {"soft": 0.6, "narrow": 0.4}, "cut": "bob", "hair": "3a2743", "skin": "ecc8b0", "eyes": "green", "top": "knit", "legs": "jeans", "trousers": "23262e", "under": "57467a", "neck": "roll", "fat": 5}
     },
     "ilse": {
       "card": "Works from ten to six. Polite. Everything has a price, she knows it by heart.",
@@ -110,7 +110,7 @@
         30098,
         "3b3a4a"
       ],
-      "looks": {"face": "brandt", "cut": "bob", "hair": "b99a5c", "skin": "e3b698", "eyes": "blue", "top": "coat", "legs": "suit", "trousers": "1f2026", "under": "d8d6d0", "neck": "roll", "fat": 20}
+      "looks": {"face": "brandt", "skull": {"long": 0.5, "narrow": 0.4}, "cut": "bob", "hair": "b99a5c", "skin": "e3b698", "eyes": "blue", "top": "coat", "legs": "suit", "trousers": "1f2026", "under": "d8d6d0", "neck": "roll", "fat": 20}
     },
     "viktor": {
       "card": "Surveyor. Tidies up. Calls when something does not fit.",
@@ -123,7 +123,7 @@
         30215,
         "cdb78b"
       ],
-      "looks": {"face": "viktor", "cut": "slick", "hair": "d9d6cd", "skin": "e0b795", "eyes": "grey", "top": "coat", "legs": "suit", "trousers": "8d7a56", "has": ["glasses"], "frame": "8a8d92", "under": "efece2", "neck": "round", "fat": 15}
+      "looks": {"face": "viktor", "skull": {"long": 0.7, "old": 0.5}, "cut": "slick", "hair": "d9d6cd", "skin": "e0b795", "eyes": "grey", "top": "coat", "legs": "suit", "trousers": "8d7a56", "has": ["glasses"], "frame": "8a8d92", "under": "efece2", "neck": "round", "fat": 15}
     },
     "fare": {
       "card": "Gets in, complains, pays.",
@@ -162,7 +162,7 @@
         30148,
         "d0662c"
       ],
-      "looks": {"face": "ama", "cut": "afro", "hair": "17100d", "skin": "704b36", "eyes": "dark", "top": "open", "legs": "jeans", "trousers": "2b3a55", "cap": "wrap", "cap_color": "e0a92e", "under": "23262b", "neck": "round", "fat": 5}
+      "looks": {"face": "ama", "skull": {"soft": 0.5, "round": 0.4}, "cut": "afro", "hair": "17100d", "skin": "704b36", "eyes": "dark", "top": "open", "legs": "jeans", "trousers": "2b3a55", "cap": "wrap", "cap_color": "e0a92e", "under": "23262b", "neck": "round", "fat": 5}
     },
     "yasmin": {
       "card": "Radio, medium wave, no licence. Everybody listens, nobody admits it.",
@@ -175,7 +175,7 @@
         30007,
         "9c2f5c"
       ],
-      "looks": {"face": "yasmin", "cut": "bangs", "hair": "241519", "skin": "c98f68", "eyes": "brown", "top": "hood", "legs": "jeans", "trousers": "1c1d22", "has": ["phones"], "frame": "d8d9da", "fat": 20}
+      "looks": {"face": "yasmin", "skull": {"round": 0.6, "soft": 0.4}, "cut": "bangs", "hair": "241519", "skin": "c98f68", "eyes": "brown", "top": "hood", "legs": "jeans", "trousers": "1c1d22", "has": ["phones"], "frame": "d8d9da", "fat": 20}
     },
     "bo": {
       "card": "Takes buildings down. Speak up, he hears with one ear.",
@@ -188,7 +188,7 @@
         30107,
         "c8b23a"
       ],
-      "looks": {"face": "bo", "cut": "crop", "hair": "a5622b", "skin": "dba380", "eyes": "blue", "top": "jacket", "legs": "cargo", "trousers": "4a4638", "cap": "hard", "cap_color": "e2c02c", "has": ["beard"], "under": "6b6f73", "neck": "round", "fat": 80}
+      "looks": {"face": "bo", "skull": {"broad": 0.9, "round": 0.5}, "cut": "crop", "hair": "a5622b", "skin": "dba380", "eyes": "blue", "top": "jacket", "legs": "cargo", "trousers": "4a4638", "cap": "hard", "cap_color": "e2c02c", "has": ["beard"], "under": "6b6f73", "neck": "round", "fat": 80}
     },
     "harms": {
       "card": "Prosecutor. Does not take money. It has been tried.",
@@ -201,7 +201,7 @@
         30060,
         "2f5f6e"
       ],
-      "looks": {"face": "harms", "cut": "bob", "hair": "9aa0a5", "skin": "dcae90", "eyes": "blue", "top": "coat", "legs": "suit", "trousers": "23292f", "has": ["glasses"], "frame": "1f2226", "under": "f0eee8", "neck": "round", "fat": 15}
+      "looks": {"face": "harms", "skull": {"narrow": 0.6, "old": 0.4}, "cut": "bob", "hair": "9aa0a5", "skin": "dcae90", "eyes": "blue", "top": "coat", "legs": "suit", "trousers": "23292f", "has": ["glasses"], "frame": "1f2226", "under": "f0eee8", "neck": "round", "fat": 15}
     },
     "pfeil": {
       "card": "Notary. Certifies that a record is a record.",
@@ -214,7 +214,7 @@
         30032,
         "5b6068"
       ],
-      "looks": {"face": "pfeil", "cut": "rim", "hair": "4d4038", "skin": "e2b295", "eyes": "green", "top": "coat", "legs": "suit", "trousers": "4a4e55", "has": ["glasses"], "frame": "b08a3a", "under": "efece2", "neck": "round", "fat": 105}
+      "looks": {"face": "pfeil", "skull": {"round": 1.0, "old": 0.3}, "cut": "rim", "hair": "4d4038", "skin": "e2b295", "eyes": "green", "top": "coat", "legs": "suit", "trousers": "4a4e55", "has": ["glasses"], "frame": "b08a3a", "under": "efece2", "neck": "round", "fat": 105}
     },
     "krall": {
       "card": "Bailiff. Punctual. Everything in writing.",
@@ -227,7 +227,7 @@
         30092,
         "3a3834"
       ],
-      "looks": {"face": "krall", "cut": "crop", "hair": "2b2622", "skin": "d3b196", "eyes": "grey", "top": "coat", "legs": "suit", "trousers": "1d1b19", "cap": "felt", "cap_color": "24211e", "under": "d9d5cb", "neck": "round", "fat": 5}
+      "looks": {"face": "krall", "skull": {"narrow": 0.8, "long": 0.8}, "cut": "crop", "hair": "2b2622", "skin": "d3b196", "eyes": "grey", "top": "coat", "legs": "suit", "trousers": "1d1b19", "cap": "felt", "cap_color": "24211e", "under": "d9d5cb", "neck": "round", "fat": 5}
     },
     "thal": {
       "card": "Owns Datum, runs for mayor. Friendly to everyone.",
@@ -240,7 +240,7 @@
         30644,
         "eef0f2"
       ],
-      "looks": {"face": "thal", "cut": "slick", "hair": "e8e5dc", "skin": "e6bc9f", "eyes": "blue", "top": "coat", "legs": "suit", "trousers": "e4e7ea", "under": "b9c4cc", "neck": "round", "fat": 5}
+      "looks": {"face": "thal", "skull": {"long": 0.8, "narrow": 0.3}, "cut": "slick", "hair": "e8e5dc", "skin": "e6bc9f", "eyes": "blue", "top": "coat", "legs": "suit", "trousers": "e4e7ea", "under": "b9c4cc", "neck": "round", "fat": 5}
     },
     "emil": {
       "card": "Surveyor. Bad reception where he lives.",
@@ -253,7 +253,7 @@
         30447,
         "46604f"
       ],
-      "looks": {"face": "emil", "cut": "rim", "hair": "dedad0", "skin": "d6a583", "eyes": "green", "top": "jacket", "legs": "cargo", "trousers": "3c4238", "cap": "hard", "cap_color": "d5761d", "has": ["long beard"], "under": "4f4538", "neck": "roll", "fat": 30}
+      "looks": {"face": "emil", "skull": {"old": 0.9, "broad": 0.4}, "cut": "rim", "hair": "dedad0", "skin": "d6a583", "eyes": "green", "top": "jacket", "legs": "cargo", "trousers": "3c4238", "cap": "hard", "cap_color": "d5761d", "has": ["long beard"], "under": "4f4538", "neck": "roll", "fat": 30}
     },
     "edda": {
       "card": "Forty-one years in one street. Knows who rang the bell.",
@@ -266,7 +266,7 @@
         30117,
         "8e6a7c"
       ],
-      "looks": {"face": "edda", "cut": "curls", "hair": "e4e1da", "skin": "e3b79c", "eyes": "blue", "top": "knit", "legs": "suit", "trousers": "5a4a52", "has": ["glasses"], "frame": "b08a3a", "fat": 60}
+      "looks": {"face": "edda", "skull": {"old": 0.7, "soft": 0.5}, "cut": "curls", "hair": "e4e1da", "skin": "e3b79c", "eyes": "blue", "top": "knit", "legs": "suit", "trousers": "5a4a52", "has": ["glasses"], "frame": "b08a3a", "fat": 60}
     },
     "tape": {
       "card": "Forty seconds long. Twenty-six years late.",

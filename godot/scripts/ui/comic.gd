@@ -44,6 +44,8 @@ var _next := {}                    # sound -> when it may speak again
 var _big := {}                     # the message across the page
 var _t := 0.0
 var _down := 0.0
+var _card := {}                    # the name of a district, or of an act: { text, small, act, t, life }
+var _bill := 0.0                   # s the poster with the player's face is still shown
 var _heat := 0
 var _bangs := 0
 var _bang_at := -9.0
@@ -69,7 +71,7 @@ func _ready() -> void:
 	Bus.heard.connect(_heard)
 
 func clear() -> void:
-	_words.clear(); _next.clear(); _big = {}
+	_words.clear(); _next.clear(); _big = {}; _card = {}; _bill = 0.0
 	_down = 0.0; _heat = 0; _bangs = 0; shake = 0.0; _ink.visible = false
 
 ## A sound at a place in the map frame.
@@ -104,6 +106,46 @@ func splash(text: String, caption: String, kind: String) -> void:
 	_big = { "text": tr(text).to_upper(), "caption": caption, "kind": kind, "t": 0.0, "life": maxf(3.0, caption.length() * 0.06), "seed": _rng.randi() }
 	if kind != "": shake = maxf(shake, 0.4)
 
+## Where one is, on a slab over the upper edge. act: a new part of the story, larger and with rays.
+func card(text: String, small: String, act := false) -> void:
+	if act or not _card.get("act", false): _card = { "text": text.to_upper(), "small": small, "act": act, "t": 0.0, "life": 4.2 if act else 3.2 }
+func _draw_card(u: float) -> void:
+	var c := _card
+	var f := face()
+	var g := Look._font(ComicPages.LETTERS)
+	var act: bool = c.act
+	var px := (104.0 if act else 46.0) * u
+	px = minf(px, px * (size.x * 0.8) / f.get_string_size(c.text, HORIZONTAL_ALIGNMENT_LEFT, -1, roundi(px)).x)
+	var w := f.get_string_size(c.text, HORIZONTAL_ALIGNMENT_LEFT, -1, roundi(px)).x
+	var spx: float = (24.0 if act else 16.0) * u * Settings.get_value("text_size") / 100.0
+	spx = minf(spx, spx * size.x * 0.86 / maxf(1.0, g.get_string_size(c.small, HORIZONTAL_ALIGNMENT_LEFT, -1, roundi(spx)).x))
+	var sw := g.get_string_size(c.small, HORIZONTAL_ALIGNMENT_LEFT, -1, roundi(spx)).x
+	# In and out in the steps of the comic: the slab opens from the middle.
+	var k := clampf(minf(ComicPages.held(c.t + 0.09) / 0.25, ComicPages.held(c.life - c.t) / 0.25), 0.0, 1.0)
+	if k <= 0.0: return
+	var half := Vector2((w / 2.0 + px * 0.55) * k, px * 0.60)
+	var mid := Vector2(size.x / 2.0, size.y * (0.36 if act else 0.22) + half.y)
+	_page.draw_set_transform(Vector2.ZERO)
+	if act: Look.rays(_page, mid + Vector2(0, half.y), maxf(half.x * 1.25, px * 2.2), -PI, 0.0, 15, Color(RED, 0.75 * k), half.y * 2.1)
+	else: Look.fan(_page, mid - Vector2(0, half.y), px * 0.62 * k, -PI, 0.0, Color(PAPER, 0.8 * k), maxf(1.0, 1.2 * u))
+	Look.deco(_page.get_canvas_item(), Rect2(mid - half, half * 2.0), Color(INK, 0.96), PAPER, u)
+	if k < 1.0: return
+	_page.draw_string(f, Vector2(mid.x - w / 2.0, mid.y + px * 0.36), c.text, HORIZONTAL_ALIGNMENT_LEFT, -1, roundi(px), PAPER)
+	if c.small == "": return
+	var r := Rect2(mid.x - sw / 2.0 - spx * 0.6, mid.y + half.y - spx * 0.1, sw + spx * 1.2, spx * 1.5)
+	_page.draw_rect(r.grow(2.0 * u), INK); _page.draw_rect(r, RED)
+	_page.draw_string(g, r.position + Vector2(spx * 0.6, spx * 1.1), c.small, HORIZONTAL_ALIGNMENT_LEFT, -1, roundi(spx), PAPER)
+## Slapped onto the page when the city begins to look for one: at the edge, out of the way of the road.
+const BILL := 3.4
+func _draw_bill(u: float) -> void:
+	var t := BILL - _bill
+	var k := _pop(t, BILL, 2.2)
+	if k <= 0.01: return
+	var tall := minf(230.0 * u, size.y * 0.36)
+	var s := Vector2(tall * Posters.SHAPE.x / Posters.SHAPE.y, tall)
+	_page.draw_set_transform(Vector2(size.x - s.x * 0.72 - 14.0 * u, size.y * 0.52), 0.07, Vector2.ONE * k)
+	_page.draw_rect(Rect2(-s / 2.0 + Vector2(5, 6) * u, s), Color(INK, 0.7))
+	_page.draw_texture_rect(Game.posters.picture(), Rect2(-s / 2.0, s), false)
 func _screen(at: Vector3) -> Variant:
 	var cam := get_viewport().get_camera_3d()
 	var q := World.to_godot(at.x, at.y, at.z + 1.0)
@@ -123,7 +165,10 @@ func _process(dt: float) -> void:
 	var level: int = k.level() if k.on else 0
 	if on and level > _heat: stamp("Wanted!" if _heat == 0 else ["", "", "Hotter!", "Red hot!", "Manhunt!", "Public enemy!"][level], RED)
 	elif on and level == 0 and _heat > 0 and k.on and not k.frozen() and _down == 0.0: stamp("Lost them!", Color.TRANSPARENT)
+	if on and level >= 4 and level > _heat: _bill = BILL
 	_heat = level
+	_bill = maxf(0.0, _bill - dt) if on and not k.frozen() else 0.0
+	if _card: _card.t += dt; if _card.t > _card.life or not on: _card = {}
 	var out := on and k.frozen()
 	_down = move_toward(_down, 1.0 if out else 0.0, dt * (7.0 if out else 3.0))
 	_ink.visible = _down > 0.0
@@ -158,6 +203,8 @@ func _draw_page() -> void:
 		q = q.clamp(half, (size - half).max(half))
 		if w.burst.a > 0.0: _wedge(q, Vector2(_len(w.text, w.px) / 2 + w.px * 0.3, w.px * 0.62), k, w.turn, w.burst)
 		_letters(q, w.text, w.px, k, w.turn, w.letters, w.seed, w.burst != PAPER)
+	if _bill > 0.0 and not _card.get("act", false): _draw_bill(u)
+	if _card and not _big: _draw_card(u)
 	if _big: _draw_big(u)
 	_page.draw_set_transform(Vector2.ZERO)
 

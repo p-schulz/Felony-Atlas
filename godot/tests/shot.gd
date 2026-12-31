@@ -15,8 +15,12 @@ func _ready() -> void:
 	Settings.values.weather = a.get("weather", "clear")
 	for k: String in ["retro", "blood", "dev"]: Settings.values[k] = a.has(k)
 	for k: String in Settings.RANGES: if a.has(k): Settings.values[k] = int(a[k])
+	if a.has("theme"): Settings.values.theme = a.theme; Look.wear(a.theme)
 	if a.has("people"): Settings.values.size = int(a.people)
 	if a.has("outline"): Settings.values.outline = true
+	Settings.values.scenes = a.get("scenes", Settings.values.scenes); Settings.values.inked = a.get("inked", "off")
+	for q in str(a.get("set", "")).split(",", false):          # set=ink_dark:60,ink_tint:cold
+		Settings.values[q.get_slice(":", 0)] = int(q.get_slice(":", 1)) if q.get_slice(":", 1).is_valid_int() else q.get_slice(":", 1)
 	Settings.values.style = a.get("style", "gritty"); Settings.values.contact = not a.has("nocontact"); Settings.values.mirrors = not a.has("nomirrors")
 	for k: String in ["view", "objects"]: if a.has(k): Settings.values[k] = int(a[k])
 	if a.has("detail"): Settings.values.detail = a.detail
@@ -61,6 +65,7 @@ func _ready() -> void:
 		if a.has("drive"): Game.player.enter(Game.new_car("car", Game.player.x, Game.player.y, float(a.h), float(a.get("yaw", "1")), 0xb3202a, -90))
 	if a.has("wet"): main.world.weather.wet = 1.0; main.world.weather.puddles = 0.2
 	if a.has("cover"): main.world.weather.cover = 1.0
+	if a.has("turn") or a.has("intro"): await _strip(main, a); return
 	if a.has("guide"): await _guide(main, a.guide, float(a.get("yaw", "0")), int(a.get("nth", "0"))); return
 	if a.has("drunk"): Game.tipsy.drink(4); Game.tipsy.amount = 1.0
 	if a.has("car"): main.use(); main.use()
@@ -131,8 +136,17 @@ func _ready() -> void:
 			var pose := str(a.get("pose", "stand"))
 			o.state = 0 if pose in ["walk", "run"] else {"sit": 3, "kneel": 7}.get(pose, 1); o.pace = 1.0 if pose == "run" else 0.0
 			o.aim = int(a.get("aim", "0")); o.air = pose == "air"; o.course = deg_to_rad(float(a.get("course", "0")))
+			o.motion = int(a.get("motion", "0"))
+			if pose == "leap": o.air = true; o.pace = 1.0; o.vault = clampf(i / 7.0, 0.01, 1.0) * float(a.get("lead", "1"))
 			o.place(p.x + float(a.get("gap", "0.8")) * (i - 3.5), p.y + 3.0, p.h, -PI / 2 + deg_to_rad(float(a.get("face", "0"))))
 			var u := Classic.Unit.new(); u.officer = o; u.hp = 2; Game.classic.others.append(u); _row.append(o)
+	if stage == "motions":       # walking and running by formula and after the clips, and the leap: a row of eight phases each. id=<whose> gap= face=
+		for n in 5: for i in 8:
+			var o := PedBody.new()
+			o.id = int(a.get("id", "8")); o.size = Game.size; o.shirt = o.id & 7; o.motion = [1, 2, 1, 2, 2][n]; o.state = 0; o.gait = PI / 2 + i * TAU / 8
+			o.pace = 0.0 if n < 2 else 1.0
+			if n == 4: o.air = true; o.vault = clampf(i / 7.0, 0.01, 1.0) * float(a.get("lead", "1"))
+			o.place(p.x + 1.45 * (i - 3.5), p.y + 3.0, p.h + 12.0 + 2.15 * (4 - n), deg_to_rad(float(a.get("face", "0")))); _row.append(o)
 	if stage == "duty":          # the services in a row, as in country=xx
 		main.view.set_country(a.get("country", "de"))
 		for i in 3:
@@ -325,6 +339,7 @@ func _ready() -> void:
 		print("frame inside ", Game.indoors.enter(fake), " ", Time.get_ticks_msec() - tb, " ms, rooms ", Game.indoors.house.rooms.size(), " doors ", Game.indoors.house.links.size(), " props ", Game.indoors.house.plan.props.keys())
 		if a.has("broken"): for w: Marks.Ware in Game.marks.cases.slice(0, 3): Game.marks.strike(w, 99.0)
 		if a.has("mid"): var q := Game.indoors.house.spot(int(a.mid)); p.stand(q.x, q.y, House.DEPTH, 0.0)
+		if a.has("serve"): p.stand(Game.indoors._desk.serve.x, Game.indoors._desk.serve.y, House.DEPTH, Game.indoors._desk.yaw + PI)      # at the counter
 	if stage == "houses":        # can every room be reached
 		Rooms.open()
 		for name: String in Rooms.data.houses:
@@ -459,9 +474,10 @@ func _ready() -> void:
 		main.camera.look_at_from_position(World.to_godot(e[0], e[1], e[2]), World.to_godot(e[3], e[4], e[5]))
 	if a.has("eye"):             # eye=ahead,side,up,look up,angle of view: the camera, from the player
 		var e := str(a.eye).split_floats(",")
-		for o in _row: o.state = 0 if a.get("pose", "") in ["walk", "run"] else 3 if a.get("pose", "") == "sit" else 7 if a.get("pose", "") == "kneel" else o.state; o.burnt = float(a.get("burnt", "0")); o.ride = int(a.get("ride", "0")); o.aim = int(a.get("aim", "0")); o.move = int(a.get("move", "0")); o.strike = o.gait / TAU + 0.06 if o.move else 0.0; o.pace = 1.0 if a.get("pose", "") == "run" else 0.0; o.air = a.get("pose", "") == "air"
+		if a.get("scene", "") != "motions": for o in _row: o.state = 0 if a.get("pose", "") in ["walk", "run"] else 3 if a.get("pose", "") == "sit" else 7 if a.get("pose", "") == "kneel" else o.state; o.burnt = float(a.get("burnt", "0")); o.ride = int(a.get("ride", "0")); o.aim = int(a.get("aim", "0")); o.move = int(a.get("move", "0")); o.strike = o.gait / TAU + 0.06 if o.move else 0.0; o.pace = 1.0 if a.get("pose", "") == "run" else 0.0; o.air = a.get("pose", "") == "air"
 		main.view.set_eye(World.to_godot(p.x + e[1], p.y + 3.0 - e[0], p.h + e[2]), main.world.air())
 		main.view.view.set_look(Game.world.night, Game.world.clock + 5.0, false)
+		if Game.indoors.on(): for u: Classic.Unit in Game.classic.others: _row.append(u.officer)
 		p.x -= 400.0; main.view.view.update(Game.traffic, 1.0, null, [], _row); p.x += 400.0; main.view.hide_empty()
 		main.camera.fov = e[4]; main.camera.projection = Camera3D.PROJECTION_PERSPECTIVE; main.camera.near = 0.05
 		main.camera.look_at_from_position(World.to_godot(p.x + e[1], p.y + 3.0 - e[0], p.h + e[2]), World.to_godot(p.x + e[1] + float(a.get("aside", "0")), p.y + 3.0, p.h + e[3]))
@@ -472,6 +488,16 @@ func _ready() -> void:
 		main.camera.look_at_from_position(World.to_godot(c[0], c[1], c[2]), World.to_godot(c[3], c[4], c[5]))
 	if a.has("clean"): get_tree().set_group("tags", "visible", false); Game.fx.booth.halo.visible = false
 	if a.has("logo"): _logo(float(a.logo))          # the banner of the README: logo=height of the letters
+	if a.has("raw"): main.screen.visible = false; var b: Transform3D = main.camera.global_transform; print("frame camera ", [b.basis.x, b.basis.y, b.basis.z, b.origin, main.camera.fov, main.world.night, Game.player.h])
+	if a.has("bills"):           # wanted posters on the walls round about, and the camera in front of one
+		Game.classic.heat = float(a.get("heat", 4))
+		for i in 200: Game.posters._wait = 0.0; Game.posters.update(0.0)
+		print("bills: ", Game.posters.count())
+		if a.has("near") and Game.posters.count():
+			var o: MeshInstance3D = Game.posters._list[0]
+			main.camera.fov = 45.0; main.camera.projection = Camera3D.PROJECTION_PERSPECTIVE; main.camera.near = 0.1
+			main.camera.look_at_from_position(o.position + o.basis.z * 3.0 + o.basis.x * 1.4, o.position)
+	if a.has("card"): main.hud.comic.card(a.card.get_slice("|", 0), a.card.get_slice("|", 1), a.has("act"))
 	if a.has("nohud"): main.hud.visible = false
 	elif a.has("quiet"): main.hud.dialog.visible = false; main.hud.dialog.process_mode = PROCESS_MODE_DISABLED
 	# say=who:text puts a line in the dialog box.
@@ -603,6 +629,47 @@ func _guide(main: Node, out: String, yaw: float, nth: int) -> void:
 		for i in 3: await RenderingServer.frame_post_draw
 		var img := get_viewport().get_texture().get_image()
 		img.resize(640, 480, Image.INTERPOLATE_LANCZOS); img.save_webp("%s/%s.webp" % [out, mode], true, 0.85)
+	get_tree().quit()
+## turn=<folder> mission=legend part=in|at|out act=1: the city becomes a page and comes back, picture by picture.
+## intro=<folder>: the shots of the opening film, two pictures of each. Both with inked=films.
+func _strip(main: Node, a: Dictionary) -> void:
+	var g: ComicPages = main.pages
+	var n := [0]
+	var snap := func(name_: String) -> void:
+		for i in 2: await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png("%s/%02d-%s.png" % [a.get("turn", a.get("intro")), n[0], name_]); n[0] += 1
+	main.tilt = true; main.hud.visible = false; main.touch.visible = false
+	for i in 20: main.advance(0.05, Intent.new())
+	if a.has("intro"):
+		main.film.play(Intro.shots())
+		var shots: Array = main.film._shots
+		for i in shots.size():
+			for k: float in ([0.27, 0.55] if i == 0 else [0.5]):
+				var d: float = shots[i].secs * k - main.film.t
+				for q in ceili(d / 0.1): main.film.tick(d / ceilf(d / 0.1)); main.advance(0.1 * main.film.pace, main.film.keys)
+				await snap.call("shot%d" % i)
+			main.film.tick(shots[i].secs - main.film.t + 0.001)
+			if not main.film.on: break
+			main.advance(0.05, main.film.keys)
+		get_tree().quit(); return
+	var m: Dictionary = Story.data.missions.filter(func(q: Dictionary) -> bool: return q.id == a.get("mission", "legend"))[0]
+	var how := { "part": a.get("part", "in"), "mission": m, "n": 0, "cast": ["mira"] }
+	if a.has("act"): how.act = int(a.act)
+	main.show_pages(Game.story._lines(m.intro, { "x": 0.0, "y": 0.0 }), how, Callable())
+	g.set_process(false)
+	await snap.call("before")
+	while not g._here(): await get_tree().process_frame
+	for q: Array in [["ink", 6], ["ink", 5], ["ink", 5], ["full", 6], ["fly", 6], ["fly", 3], ["page", 24], ["page", 90]]:
+		for i in q[1]: g._process(0.05)
+		await snap.call(q[0])
+	main._escape()
+	for i in 2: for j in 4: g._process(0.05)
+	await snap.call("back")
+	for i in 20: if g.visible: g._process(0.05)
+	for k in 3:
+		main.advance(0.05, Intent.new()); await snap.call("lift")
+		for i in 7: main.advance(0.05, Intent.new())
+	main.hud.visible = false; await snap.call("after")
 	get_tree().quit()
 func _save(out: String) -> void:
 	for i in (1 if _row else 4): await RenderingServer.frame_post_draw

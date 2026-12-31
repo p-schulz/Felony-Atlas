@@ -2,6 +2,7 @@
 // paint; UV.x roughness, UV.y glass or not, UV2.x lamp: 1 red beacon, 2 white.
 shader_type spatial;
 render_mode diffuse_lambert;
+stencil_mode write, compare_always, 1;      // it moves: ink_things.gdshader
 #include "light.gdshaderinc"
 #include "weather.gdshaderinc"
 #include "lacquer.gdshaderinc"

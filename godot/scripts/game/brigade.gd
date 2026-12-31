@@ -93,7 +93,7 @@ func _work(m: Hoses, dt: float) -> void:
 		if d < 3.5:                # too hot: a step back, the hose still on
 			var back := me + (me - to).normalized() * 1.5
 			if not Game.map.blocked(back.x, back.y, o.h): k._step_officer(u, back, dt, 2.0)
-		o.place(o.x, o.y, o.h, (to - me).angle()); o.state = 1; o.aim = 2; o.pace = 0.0
+		o.place(o.x, o.y, o.h, (to - me).angle()); o.state = 1; o.aim = 2; o.pace = 0.0; Weapons.hand(o, "nozzle")
 		m.aims[i] = q if m.aims[i] == Vector3.INF else m.aims[i].lerp(q, minf(1.0, dt * 3.0))
 		_jet(m, o, m.aims[i], dt)
 	m.idle = 0.0 if busy else m.idle + dt

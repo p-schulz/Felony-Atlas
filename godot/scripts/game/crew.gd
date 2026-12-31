@@ -111,7 +111,7 @@ func _shoot(m: Mate, at: Vector2, h: float, _dt: float) -> bool:
 		var q := Vector2(u.officer.x, u.officer.y) if u.officer else Vector2(u.car.x, u.car.y)
 		var d := q.distance_to(at)
 		if d < best and Game.map.nav_clear(at.x, at.y, q.x, q.y): best = d; foe = u
-	o.aim = 2 if foe else 0
+	o.aim = 1 if foe else 0; Weapons.hand(o, "smg")
 	if foe == null: return false
 	var to := Vector2(foe.officer.x, foe.officer.y) if foe.officer else Vector2(foe.car.x, foe.car.y)
 	if not m.aboard: o.place(o.x, o.y, o.h, (to - at).angle())

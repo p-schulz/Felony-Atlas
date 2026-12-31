@@ -154,8 +154,11 @@ func _furnish(gates: Array) -> void:
 			var q := _spot(randf_range(4.0, len - 4.0), randf_range(-1.7, 1.7) if kind != "demo" else randf_range(-2.8, 2.8), 0.6)
 			if q.is_empty(): continue
 			var u := Game.witness.person(null, Vector3(q.x, q.y, q.h), q.yaw + (randf_range(-0.3, 0.3) if kind == "demo" else (PI / 2 if randf() < 0.5 else -PI / 2) + randf_range(-0.8, 0.8)))
-			if kind == "demo": u.officer.aim = 6 if randf() < 0.3 else 7 if randf() < 0.4 else 0
-			elif kind == "works": u.officer.shirt_hex = 0xff7a1a
+			if kind == "demo": u.officer.aim = 13 if i % 9 == 4 and Weapons.arm("megaphone") else 6 if randf() < 0.3 else 7 if randf() < 0.4 else 0; if u.officer.aim == 13: Weapons.hand(u.officer, "megaphone")
+			elif kind == "works":
+				u.officer.shirt_hex = 0xff7a1a
+				# One drills, one hammers, the others have an opinion.
+				if i < 2 and Weapons.arm("drill"): Weapons.hand(u.officer, ["drill", "hammer"][i]); Deed.play(u.officer, Deed.FIX)
 			else: u.officer.aim = 5 if randf() < 0.12 else 0
 			people.append(u); break
 func _put(what: String, x: float, y: float, h: float, yaw: float) -> void:

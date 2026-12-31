@@ -47,6 +47,7 @@ var feast: Feast
 var stunts: Stunts
 var finds: Finds
 var cameras: Cameras
+var posters: Posters
 var atlas: Atlas
 var ride := Ride.new()
 var lifts: Lifts                   # up tall buildings, on the outside

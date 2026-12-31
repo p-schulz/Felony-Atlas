@@ -205,7 +205,16 @@ func _people() -> void:
 		var at := house.spot(r)
 		if at == Vector2.INF: continue
 		_folk.append({ "unit": _person(at, randf() * TAU, r != 0), "room": r, "path": PackedVector2Array(), "wait": randf_range(0.0, 8.0), "v": randf_range(0.9, 1.3), "seat": false })
+	# At a bar: some lean on it between the stools, facing whoever pours.
+	for c: Array in house.plan.props.get("bar", []) + house.plan.props.get("bar_pub", []) if door.kind in ["bar", "firm"] else []:
+		for side: float in [-1.2, 1.2, -0.4]:
+			var spot := Vector2(c[0].x, c[0].y) + Vector2(LEAN, side).rotated(c[1]) * house.k
+			if randf() < 0.4 or _desk and spot.distance_to(_desk.serve) < 0.75 * house.k: continue
+			var u := _person(spot, float(c[1]) + PI)
+			Deed.play(u.officer, Deed.RAIL)
+			_folk.append({ "unit": u, "room": 0, "path": PackedVector2Array(), "wait": 0.0, "v": 1.0, "seat": false, "busy": true })
 	for g in _folk: if g.seat: g.unit.officer.state = 3
+const LEAN := 0.80                 # m from the middle of a bar to where they stand
 func _person(at: Vector2, yaw: float, staff := false) -> Classic.Unit:
 	var u := Game.witness.person(null, Vector3(at.x, at.y, House.DEPTH), yaw)
 	if house.data.get("uniform", false) and (staff or at == _desk.get("staff", Vector2.INF)): u.officer.shirt_hex = 0x22345e
@@ -218,17 +227,22 @@ func _walk(dt: float) -> void:
 	var p := Game.player
 	var me := Vector2(p.x, p.y)
 	var fled: bool = Game.classic.fired < 0.4 or _rang
+	var dances: bool = door.kind in ["bar", "firm"]
 	for g in _folk.duplicate():
 		var u: Classic.Unit = g.unit
 		if u not in Game.classic.others: _folk.erase(g); continue
 		var o := u.officer
 		var at := Vector2(o.x, o.y)
 		if fled and g.v < 4.0:
-			g.v = 4.4; g.seat = false; g.erase("busy"); o.aim = 0; g.wait = 0.0; g.path = PackedVector2Array()
+			g.v = 4.4; g.seat = false; g.erase("busy"); o.aim = 0; Deed.play(o, Deed.NONE); g.wait = 0.0; g.path = PackedVector2Array()
 		if g.seat or g.get("busy", false): continue
 		if g.path.is_empty():
 			o.state = 1; g.wait -= dt
-			if g.wait > 0.0: continue
+			# Music, a drink and nobody who knows them.
+			if g.wait > 0.0:
+				if dances and g.wait > 2.0 and Deed.of(o) == Deed.NONE and hash(o.id) % 2 == 0: Deed.play(o, Deed.DANCE)
+				continue
+			if Deed.of(o) == Deed.DANCE: Deed.play(o, Deed.NONE)
 			g.wait = randf_range(3.0, 14.0) if g.v < 4.0 else randf_range(0.5, 2.0)
 			var to := Vector2.INF
 			for i in 6 if g.v > 4.0 else 1:
@@ -242,7 +256,7 @@ func _walk(dt: float) -> void:
 		var dir := (next - at).angle()
 		var m: float = minf(d, g.v * house.k * dt)
 		if g.v < 4.0 and (at + Vector2.from_angle(dir) * 0.5).distance_to(me) < 0.6 * house.k: o.state = 1; continue
-		o.state = 0; o.pace = clampf((g.v - 2.0) / 2.5, 0.0, 1.0); o.gait += m * 4.4 / house.k
+		o.state = 0; o.pace = clampf((g.v - 2.0) / 2.5, 0.0, 1.0); o.gait += m * PedBody.stride(o.pace, 0) / house.k
 		o.place(o.x + cos(dir) * m, o.y + sin(dir) * m, House.DEPTH, lerp_angle(o.yaw, dir, minf(1.0, dt * 9.0)))
 	if _clerk:
 		if _clerk not in Game.classic.others: _clerk = null
@@ -283,7 +297,7 @@ func update(dt: float) -> void:
 	_walk(dt)
 	if _rang: Game.classic.seen = minf(Game.classic.seen, 5.0)
 	if _loot and Vector2(p.x, p.y).distance_to(_loot_at) < 1.1 * maxf(0.7, house.k):
-		goal.taken = true; _loot.queue_free(); _loot = null
+		goal.taken = true; _loot.queue_free(); _loot = null; Deed.me(Deed.OPEN)
 		Game.sound.play("pickup", p.x, p.y, p.h + 1.0, -4.0)
 	elif wants(door):
 		match goal.get("kind", "fetch"):

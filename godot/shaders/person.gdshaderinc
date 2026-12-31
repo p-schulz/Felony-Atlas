@@ -2,9 +2,12 @@
 // texture `people` per person: three texels per bone (a 3 x 4 matrix), then what they look like.
 // INSTANCE_CUSTOM.x is the row. The meshes come from tools/build-people.py: CUSTOM0 the bones
 // and the kind (0 body, 1 skirt or tails, 2 head, 3 hand), UV how much of the second and third, UV2.x corners in the shade, UV2.y finger nails.
+#include "skull.gdshaderinc"
 uniform sampler2D people : filter_nearest, repeat_disable;
 const int LOOKS = 93;
 const float SHOULDER = 1.425;
+const vec3 HIP = vec3(0.925, 0.495, 0.092);      // how high the hip and the knee are, how far aside
+const int THIGHS[2] = { 12, 24 };
 vec4 look_up(int at, int row) { return texelFetch(people, ivec2(at, row), 0); }
 float hump(float x, float w) { return exp(-x * x / (w * w)); }
 
@@ -29,7 +32,9 @@ void embody(inout vec3 p, inout vec3 n, vec4 bones, vec2 uv, int row, out float 
 		p.x += nose * (0.0045 * made.y) + 0.0035 * stout * ahead * hump(q.y + 0.095, 0.02); p.z *= 1.0 + 0.16 * made.y * nose;
 		p.y += 0.0045 * made.z * below;
 		// What the face says. The jaw turns about the ears; corners of the mouth, brows.
-		float chin = smoothstep(-0.0645, -0.0685, q.y) * smoothstep(-0.02, 0.05, q.x) * smoothstep(-0.140, -0.105, q.y) * (1.0 - 0.75 * smoothstep(0.016, 0.034, abs(q.z)) * step(-0.080, q.y));
+		// It opens along the line between the lips, which sags in the middle, and not at the corners.
+		float apart = mix(0.12 + 0.88 * sqrt(max(1.0 - q.z * q.z / (0.0225 * 0.0225), 0.0)), 1.0, smoothstep(-0.071, -0.088, q.y));
+		float chin = apart * smoothstep(-0.0645, -0.0685, q.y + 0.0017 - 6.9 * min(q.z * q.z, 0.0006)) * smoothstep(-0.02, 0.05, q.x) * smoothstep(-0.140, -0.105, q.y) * (1.0 - 0.75 * smoothstep(0.016, 0.034, abs(q.z)) * step(-0.080, q.y));
 		p.y -= says.x * 0.0150 * chin; p.x -= says.x * 0.0050 * chin;
 		float corner = hump(abs(q.z) - 0.023, 0.009) * mouth;
 		p.y += says.y * 0.0042 * corner + 0.0014 * says.y * hump(abs(q.z) - 0.036, 0.016) * hump(q.y + 0.028, 0.016) * ahead; p.z += sign(q.z) * (0.0020 * max(says.y, 0.0) - 0.0022 * says.x) * corner;
@@ -38,7 +43,8 @@ void embody(inout vec3 p, inout vec3 n, vec4 bones, vec2 uv, int row, out float 
 		// Not at the throat: the neck of the body would stick out of it.
 		float above = smoothstep(-0.122, -0.104, q.y);
 		p.y += s * 0.013 * ahead * smoothstep(-0.045, -0.10, q.y) * above;
-		p.x -= s * ahead * (0.012 * smoothstep(-0.075, -0.10, q.y) * above + 0.006 * hump(q.y - 0.030, 0.013) + 0.007 * hump(abs(q.z) - 0.043, 0.018) * hump(q.y + 0.022, 0.022) + 0.007 * hump(q.y + 0.022, 0.022) * hump(q.z, 0.013));
+		p.x -= s * ahead * (0.007 * smoothstep(-0.075, -0.10, q.y) * above + 0.006 * hump(q.y - 0.030, 0.013) + 0.007 * hump(abs(q.z) - 0.043, 0.018) * hump(q.y + 0.022, 0.022) + 0.007 * hump(q.y + 0.022, 0.022) * hump(q.z, 0.013));
+		skull(q, look_up(LOOKS + 14, row), p, n);
 	}
 	// The roll of a turtleneck.
 	if (b.w == 2 && look_up(LOOKS + 13, row).w > 1.5) p += n * 0.0050 * smoothstep(-0.104, -0.112, p.y - 1.63 + 0.55 * max(p.x - 0.045, 0.0));
@@ -72,4 +78,15 @@ void embody(inout vec3 p, inout vec3 n, vec4 bones, vec2 uv, int row, out float 
 	p = vec3(dot(r[0], vec4(p, 1.0)), dot(r[1], vec4(p, 1.0)), dot(r[2], vec4(p, 1.0)));
 	n = vec3(dot(r[0].xyz, n), dot(r[1].xyz, n), dot(r[2].xyz, n));
 	n /= max(length(n), 1e-6);
+	if (b.w == 1) {
+		// A skirt or tails lie over a raised thigh, not in it.
+		for (int s = 0; s < 2; s++) {
+			vec4 h = vec4(0.0, HIP.x, s == 0 ? -HIP.z : HIP.z, 1.0), k = vec4(0.0, HIP.y, h.z, 1.0), m0 = look_up(THIGHS[s] * 3, row), m1 = look_up(THIGHS[s] * 3 + 1, row), m2 = look_up(THIGHS[s] * 3 + 2, row);
+			vec3 from = vec3(dot(m0, h), dot(m1, h), dot(m2, h)), to = vec3(dot(m0, k), dot(m1, k), dot(m2, k)), way = to - from;
+			float at = dot(p - from, way) / max(dot(way, way), 1e-6), size = length(way) / (HIP.x - HIP.y), r = mix(0.106, 0.092, clamp(at, 0.0, 1.0)) * size;
+			vec3 d = p - from - way * clamp(at, 0.0, 1.05);
+			float out_ = dot(d, n), aside = length(d - n * out_);
+			p += n * clamp(sqrt(max(r * r - aside * aside, 0.0)) - out_, 0.0, 0.22 * size) * (1.0 - smoothstep(r, r * 1.7, aside)) * smoothstep(0.05, 0.3, at) * smoothstep(1.45, 1.2, at);
+		}
+	}
 }

@@ -1,8 +1,11 @@
 // Plain instanced parts: wheels, glass, hands, signal poles. The instance colour tints.
 shader_type spatial;
 render_mode diffuse_lambert;
+stencil_mode write, compare_always, 1;      // it moves: ink_things.gdshader
 #include "light.gdshaderinc"
 #include "scaled.gdshaderinc"
+#include "skull.gdshaderinc"
+uniform bool worn = false;         // on a head: INSTANCE_CUSTOM is its shape
 uniform bool boxed = false;        // the mesh is TrafficView.round_box
 uniform vec3 tint = vec3(1.0);
 uniform float rough = 0.8;
@@ -15,6 +18,7 @@ varying float v_groove;            // between two strands
 
 void vertex() {
 	v_own = VERTEX; v_out = NORMAL; v_shade = strands != 0.0 ? UV2.x : 1.0; v_groove = strands > 0.0 ? UV2.y : 0.0;
+	if (worn) skull(VERTEX, INSTANCE_CUSTOM, VERTEX, NORMAL);
 	if (boxed) round_box(VERTEX, NORMAL, MODEL_MATRIX);
 	else NORMAL = unstretched(NORMAL, MODEL_MATRIX);
 }

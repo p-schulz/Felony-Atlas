@@ -101,6 +101,8 @@ func _ready() -> void:
 	Game.main = self
 	Game.cameras = Cameras.new()
 	add_child(Game.cameras)
+	Game.posters = Posters.new(world.mats)
+	add_child(Game.posters)
 	Game.animals = Animals.new()
 	add_child(Game.animals)
 	Game.vans = Vans.new()
@@ -180,6 +182,7 @@ func _ready() -> void:
 	Input.emulate_mouse_from_touch = true
 	touch.action.connect(_action)
 	Settings.changed.connect(_setting_changed)
+	PedBody.clips(Settings.get_value("clips"))
 	for o: Control in [hud, touch]: o.visible = false
 	if Settings.touch: _enable_touch()
 	$Ui.add_child(PerfView.new())
@@ -385,7 +388,7 @@ func start(options := {}) -> void:
 	Game.sandbox.clear(); Game.sandbox.on = options.get("sandbox", false)
 	coasting.clear(); Game.fading.clear(); Game.helis.clear(); Game.boats.clear(); Game.crossings.clear(); Game.town.clear(); Game.lifts.clear()
 	if Game.classic: Game.witness.clear(); Game.marks.clear(); Game.cast.clear(); Game.scanner.clear(); Game.alarms.clear(); Game.blocks.clear(); Game.duty.clear(); Game.gifts.clear(); Game.feast.clear(); Game.habits.clear()
-	Game.indoors.clear(); Game.stunts.clear(); Game.finds.clear(); Game.cameras.clear(); Game.animals.clear(); Game.vans.clear(); Game.sights.clear(); Game.events.clear(); Game.crew.clear(); Game.trailers.clear(); Game.below.clear(); Game.tunnels.clear(); Game.magic.clear()
+	Game.indoors.clear(); Game.stunts.clear(); Game.finds.clear(); Game.cameras.clear(); Game.posters.clear(); Game.animals.clear(); Game.vans.clear(); Game.sights.clear(); Game.events.clear(); Game.crew.clear(); Game.trailers.clear(); Game.below.clear(); Game.tunnels.clear(); Game.magic.clear()
 	Game.holdup.clear(); Game.holdup = Holdup.new(); Game.trade = Trade.new()
 	if Game.turf: Game.turf.clear()
 	Game.turf = null
@@ -589,6 +592,7 @@ func _unhandled_input(e: InputEvent) -> void:
 	# Not every ui_cancel: B on a controller is the brake.
 	if e is InputEventKey and e.is_action_pressed("ui_cancel") or e is InputEventJoypadButton and e.pressed and e.button_index == JOY_BUTTON_START: _escape(); return
 	if not Game.running: return
+	if e is InputEventKey and e.keycode == KEY_F6 and e.pressed and not e.echo and not Cinema.on and (menu.inking() or not away()): menu.over_city(); return
 	if e is InputEventMouseButton and e.pressed:
 		match e.button_index:
 			MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN:
@@ -769,6 +773,7 @@ func _setting_changed(key: String) -> void:
 		"theme": hud._layout(); touch.queue_redraw(); hud.queue_redraw()
 		"keys": Keys.apply()
 		"flashes": view.set_steady(not Settings.get_value("flashes"))
+		"clips": PedBody.clips(Settings.get_value("clips"))
 	if not Game.running: return
 	# From the next city on: here it is as it was when the others came, or as the host has it.
 	if Game.session and (key in ["classic", "size"] or not Game.session.host and key in ["day_minutes", "real_time", "time", "weather", "event"]): return
@@ -783,9 +788,10 @@ func _setting_changed(key: String) -> void:
 		"contact": world.contact = v; world._key = ""; world.apply_lighting()
 		"style": world.grit = v == "gritty"; world.apply_lighting(); _apply_screen()
 		"minimap": hud._layout()
-		"outline": world.set_outline(v); Game.fx.loose.set_outline(v)
+		"outline": world.set_outline(v); Game.fx.loose.set_over()
 		"ink": world.set_ink(v / 100.0)
 		"brightness", "contrast", "saturation": _apply_screen()
+		_ when key in Settings.INKED: _apply_screen()
 		"view": world.reach = 0.0; world._key = ""; world.apply_lighting(); world.set_ranges()
 		"objects", "detail": world.set_ranges()
 		"shade": world.apply_lighting()
@@ -828,17 +834,81 @@ func _rays() -> void:
 		(screen.material as ShaderMaterial).set_shader_parameter("sun_at", at)
 	if k != _shine: _shine = k; (screen.material as ShaderMaterial).set_shader_parameter("rays", k)
 var _shine := 0.0
+## The ink look (Settings "inked", shaders/ink.gdshaderinc): black, two tones and red. On all the time, or in films only;
+## the trailers show the city as it is. "moves": while playing only what moves is drawn in ink, films are ink as a whole.
+var _inked := false
+## It turns to ink and back again, in the steps of the comic: before a page (paged, ComicPages), and with a film.
+var paged := false
+var turned := 0.0
+## Shade, half tone and light by day; the shader makes the night out of them.
+const INKS := {
+	"pages": [Vector3(0.225, 0.19, 0.265), Vector3(0.53, 0.465, 0.475), Vector3(0.95, 0.915, 0.847)], "cold": [Vector3(0.14, 0.19, 0.30), Vector3(0.40, 0.49, 0.58), Vector3(0.89, 0.93, 0.96)],
+	"sepia": [Vector3(0.25, 0.18, 0.12), Vector3(0.60, 0.47, 0.33), Vector3(0.96, 0.90, 0.76)], "grey": [Vector3(0.20, 0.20, 0.21), Vector3(0.48, 0.48, 0.49), Vector3(0.93, 0.93, 0.92)],
+	"petrol": [Vector3(0.09, 0.21, 0.22), Vector3(0.34, 0.52, 0.50), Vector3(0.92, 0.93, 0.84)] }
+## What red is drawn with.
+const ACCENTS := {
+	"red": [Vector3(0.40, 0.05, 0.05), Vector3(0.784, 0.094, 0.078), Vector3(0.95, 0.36, 0.20)], "amber": [Vector3(0.44, 0.22, 0.03), Vector3(0.90, 0.52, 0.09), Vector3(0.98, 0.76, 0.34)],
+	"petrol": [Vector3(0.03, 0.24, 0.27), Vector3(0.07, 0.55, 0.58), Vector3(0.42, 0.82, 0.78)], "violet": [Vector3(0.24, 0.08, 0.36), Vector3(0.52, 0.20, 0.72), Vector3(0.80, 0.52, 0.92)],
+	"none": [Vector3(0.40, 0.05, 0.05), Vector3(0.784, 0.094, 0.078), Vector3(0.95, 0.36, 0.20)] }
+const TURN := 1.3                  # s
+func _inks(dt := 0.0) -> void:
+	var look: String = Settings.get_value("inked")
+	var to := 1.0 if paged or look in ["films", "moves"] and Cinema.on and not film.title and not film.homeward() else 0.0
+	# A film that comes out of the dark is ink from its first picture on.
+	turned = to if veil.off or Cinema.on and to > 0.0 and film.rising() else move_toward(turned, to, dt / TURN)
+	var k: float = 0.0 if world.semantic else 1.0 if look == "always" or menu.inking() and look != "moves" or turned >= 1.0 else ComicPages.held(turned * TURN) / TURN
+	if k != world.inked: _inked = k > 0.0; world.inked = k; world.apply_lighting(); _apply_screen()
+	var moves := look == "moves" and k < 1.0 and not world.semantic and not (Cinema.on and (film.title or film.homeward()))
+	if moves != world.pen.visible: world.set_moving_ink(moves); Game.fx.loose.set_over(); _apply_screen()
+	if not _inked and not moves: return
+	# Nobody drew rings and arrows into the panels.
+	if paged and k >= 1.0: _ring.visible = false; Game.fx.marker.visible = false; Game.fx.booth.halo.visible = false
+	# The strokes lie on the ground: where it is, and which way each corner of the picture looks.
+	var b := camera.global_basis
+	var up := tan(deg_to_rad(camera.fov) / 2.0)
+	var size := get_viewport().get_visible_rect().size
+	var side := up * size.x / maxf(1.0, size.y)
+	var at := camera.global_position
+	for m: ShaderMaterial in pens():
+		m.set_shader_parameter("ray_00", b * Vector3(-side, up, -1.0)); m.set_shader_parameter("ray_10", b * Vector3(side, up, -1.0))
+		m.set_shader_parameter("ray_01", b * Vector3(-side, -up, -1.0)); m.set_shader_parameter("ray_11", b * Vector3(side, -up, -1.0))
+		m.set_shader_parameter("eye", Vector3(fposmod(at.x, 1024.0), at.y - world.focus.y, fposmod(at.z, 1024.0)))
+		m.set_shader_parameter("ink_beat", floorf(fmod(Time.get_ticks_msec() / 1000.0, 600.0) * (8.0 if Settings.get_value("flashes") else 2.0)))
+	if moves:
+		# Where the engine's curve will take what is drawn (world.gd, apply_lighting).
+		var e := world.env
+		var w := e.tonemap_white * 1.8
+		var m: ShaderMaterial = world.pen.material_override
+		m.set_shader_parameter("exposure", e.tonemap_exposure); m.set_shader_parameter("glowing", e.glow_enabled); m.set_shader_parameter("white", (w * (w + 0.0245786) - 0.000090537) / (w * (0.983729 * w + 0.432951) + 0.238081))
+## All that draws with ink: over the whole picture, and over what moves.
+func pens() -> Array[ShaderMaterial]: return [screen.material, world.pen.material_override]
 func _casters() -> int: return (2 if Settings.get_value("traffic_shadows") else 1) if Settings.get_value("shadows") else 0
 var _drained := 0.0                # of colour, at low health
 var _drunk := 0.0
 var _survey := 0.0                 # the view of the scanner
+## Ink on what moves only: how it differs from the same settings over the whole picture.
+const LIGHTER := { "ink_dark": 0.45, "ink_mid": 0.62, "ink_light": 0.74, "ink_hue": 2.0, "ink_hatch": 0.8 }
+## What the player set for it.
+func _dip(m: ShaderMaterial) -> void:
+	for k: String in Settings.INKED: if Settings.INKED[k] is int: m.set_shader_parameter(k, Settings.get_value(k) / 100.0 * (0.35 if k == "ink_hue" else 1.0))
+	m.set_shader_parameter("ink_tint", PackedVector3Array(INKS[Settings.get_value("ink_tint")]))
+	m.set_shader_parameter("ink_accent", PackedVector3Array(ACCENTS[Settings.get_value("ink_accent")]))
+	if Settings.get_value("ink_accent") == "none": m.set_shader_parameter("ink_red", 0.0)
+	m.set_shader_parameter("ink_px", maxf(1.0, get_window().size.y / 800.0))
+	m.set_shader_parameter("night", world.night)
 func _apply_screen() -> void:
+	screen.visible = not world.semantic and (world.glow or world.retro or Settings.get_value("contrast") != 100 or Settings.get_value("brightness") != 100 or Settings.get_value("saturation") != 100 or _drained > 0.0 or _survey > 0.0 or _drunk > 0.0 or _inked)
 	var m: ShaderMaterial = screen.material
-	screen.visible = not world.semantic and (world.glow or world.retro or Settings.get_value("contrast") != 100 or Settings.get_value("brightness") != 100 or Settings.get_value("saturation") != 100 or _drained > 0.0 or _survey > 0.0 or _drunk > 0.0)
+	m.set_shader_parameter("ink", world.inked)
+	for q in pens(): _dip(q)
+	# Glow, which lifts everything, comes after this one; and beside a city in all its colours black cars and people are holes.
+	var pen: ShaderMaterial = world.pen.material_override
+	for k: String in LIGHTER: pen.set_shader_parameter(k, pen.get_shader_parameter(k) * LIGHTER[k])
+	pen.set_shader_parameter("ink_px", maxf(1.0, get_window().size.y / 800.0) * get_viewport().scaling_3d_scale)
+	RenderingServer.global_shader_parameter_set("wx_ink_ground", Settings.get_value("ink_ground") / 100.0)
 	for k: String in ["brightness", "contrast", "saturation"]: m.set_shader_parameter(k, Settings.get_value(k) / 100.0)
 	m.set_shader_parameter("drain", _drained); m.set_shader_parameter("survey", _survey)
 	m.set_shader_parameter("drunk", _drunk); m.set_shader_parameter("sway", 1.0 if Settings.get_value("shake") else 0.0)
-	m.set_shader_parameter("night", world.night)
 	m.set_shader_parameter("veil", 0.08 if world.compat else 0.05)
 	m.set_shader_parameter("grade", 1.0 if world.glow else 0.0)
 	m.set_shader_parameter("grit", 1.0 if world.grit else 0.0); m.set_shader_parameter("snow", world.weather.cover)
@@ -1244,6 +1314,7 @@ func advance(dt: float, input: Intent) -> void:
 	Game.stunts.update(dt)
 	Game.finds.update(dt)
 	Game.cameras.update(dt)
+	Game.posters.update(dt)
 	Game.animals.update(dt)
 	Game.feast.update(dt)
 	Game.vans.update(dt)
@@ -1310,6 +1381,7 @@ func _draw_agents() -> void:
 	elif Game.town.hidden(): pass
 	elif not k.frozen() and not (Cinema.on and film.alone): peds.append(p.ped)
 	view.view.set_rain(world.weather.rain)
+	if view.view.has_method("set_held"): view.view.set_held(_inked and Cinema.on)       # not in libraries built before 1.5
 	view.set_eye(get_viewport().get_camera_3d().global_position, world.air())
 	view.set_frustum(get_viewport().get_camera_3d(), -world.sun.global_basis.z if world.sun.visible and world.sun.shadow_enabled else Vector3.ZERO)
 	view.view.set_look(world.night, world.clock, world.semantic)
@@ -1325,6 +1397,7 @@ func _draw_agents() -> void:
 func _camera(dt: float) -> void:
 	if Cinema.on: film.frame(dt)
 	else: follow_player(dt)
+	_inks(dt)
 ## A film is over. After the first one the phone may say why it rings.
 func _film_over() -> void:
 	if not Game.running or film.title: return

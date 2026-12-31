@@ -146,6 +146,10 @@ void PedBody::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("pull", "joint", "to"), &PedBody::pull);
 	ClassDB::bind_method(D_METHOD("bones"), &PedBody::bones);
 	ClassDB::bind_static_method("PedBody", D_METHOD("tune", "options"), &PedBody::tune);
+	ClassDB::bind_static_method("PedBody", D_METHOD("clips", "on"), &PedBody::clips);
+	ClassDB::bind_method(D_METHOD("play", "deed", "secs", "again"), &PedBody::play, DEFVAL(0.0), DEFVAL(true));
+	ClassDB::bind_method(D_METHOD("playing"), &PedBody::playing);
+	ClassDB::bind_static_method("PedBody", D_METHOD("stride", "pace", "motion"), &PedBody::stride);
 	OC_BIND(PedBody, INT, ride) OC_BIND(PedBody, INT, act) OC_BIND(PedBody, FLOAT, leap) OC_BIND(PedBody, FLOAT, into)
 	ClassDB::bind_method(D_METHOD("going"), &PedBody::going);
 	ClassDB::bind_method(D_METHOD("go_limp", "velocity", "push", "height", "feet"), &PedBody::go_limp, DEFVAL(0.0));
@@ -164,7 +168,7 @@ void PedBody::_bind_methods() {
 	ClassDB::bind_static_method("PedBody", D_METHOD("set_christmas", "on"), &PedBody::set_christmas);
 	ClassDB::bind_static_method("PedBody", D_METHOD("set_feast", "i"), &PedBody::set_feast);
 	ClassDB::bind_method(D_METHOD("get_costume"), &PedBody::get_costume);
-	OC_BIND(PedBody, INT, aim) OC_BIND(PedBody, FLOAT, pace) OC_BIND(PedBody, FLOAT, course) OC_BIND(PedBody, BOOL, air) OC_BIND(PedBody, INT, move) OC_BIND(PedBody, FLOAT, strike)
+	OC_BIND(PedBody, INT, aim) OC_BIND(PedBody, INT, arm) OC_BIND(PedBody, FLOAT, rest_ahead) OC_BIND(PedBody, FLOAT, rest_up) OC_BIND(PedBody, FLOAT, rest_out) OC_BIND(PedBody, FLOAT, pace) OC_BIND(PedBody, FLOAT, course) OC_BIND(PedBody, BOOL, air) OC_BIND(PedBody, FLOAT, vault) OC_BIND(PedBody, INT, motion) OC_BIND(PedBody, INT, move) OC_BIND(PedBody, FLOAT, strike)
 	OC_BIND(PedBody, FLOAT, burnt) OC_BIND(PedBody, INT, id) OC_BIND(PedBody, INT, state) OC_BIND(PedBody, INT, shirt) OC_BIND(PedBody, INT, shirt_hex)
 	OC_BIND(PedBody, FLOAT, x) OC_BIND(PedBody, FLOAT, y) OC_BIND(PedBody, FLOAT, h) OC_BIND(PedBody, FLOAT, yaw)
 	OC_BIND(PedBody, FLOAT, size) OC_BIND(PedBody, FLOAT, gait) OC_BIND(PedBody, FLOAT, scale) OC_BIND(PedBody, FLOAT, fall)

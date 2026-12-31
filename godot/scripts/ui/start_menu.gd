@@ -128,18 +128,18 @@ func _ready() -> void:
 	maker.progress.connect(func(t: String) -> void: _busy_text = t)
 	_edits.append_array(_pool)
 	var parts: Array[Control] = [_back, _sheet, _logo]
-	parts.append_array(_edits); parts.append(_tube)
+	parts.append_array(_edits); parts.append(_ink); parts.append(_tube)
 	for c in parts:
 		add_child(c)
 		if c is LineEdit: continue
 		c.set_anchors_and_offsets_preset(PRESET_FULL_RECT); c.mouse_filter = MOUSE_FILTER_IGNORE
-	for q: Array in [[_back, "menu_back"], [_logo, "menu_logo"], [_tube, "menu_tube"]]:
+	for q: Array in [[_back, "menu_back"], [_logo, "menu_logo"], [_tube, "menu_tube"], [_ink, "ink_wipe"]]:
 		var m := ShaderMaterial.new()
 		m.shader = load("res://shaders/%s.gdshader" % q[1])
 		q[0].material = m
 	(_back.material as ShaderMaterial).set_shader_parameter("street", load("res://assets/textures/menu_street.webp"))
 	_sheet.draw.connect(_draw_sheet); _logo.draw.connect(_draw_logo)
-	_paint = _logo.material
+	_paint = _logo.material; _ink.visible = false
 	_edit(_place, "TOWN, ADDRESS OR LAT, LON", 80, _get_place)
 	_edit(_name, "", 28, _name_done); _edit(_seed, "RANDOM", 24, func() -> void: pass); _edit(_addr, "ANYWHERE", 80, func() -> void: pass)
 	_puts.resize(_pool.size())
@@ -190,7 +190,7 @@ func _slide(label: String, key: String, tip := "") -> Dictionary:
 	var at: int = Settings.get_value(key)
 	var span: Array = Settings.RANGES[key]
 	var to := func(v: int) -> void: Settings.put(key, clampi(v, span[0], span[1]))
-	var by_ := 5 if key == "pitch" else 10
+	var by_ := 5 if key == "pitch" or key.begins_with("ink_") else 10
 	return { "k": "value", "label": label, "value": ("%d°" if key == "pitch" else "%d %%") % at, "tip": tip, "off": false, "gauge": float(at - span[0]) / (span[1] - span[0]),
 		"step": func(by: int) -> void: to.call(at + by * by_), "set": func(t: float) -> void: to.call(roundi(lerpf(span[0], span[1], t) / float(by_)) * by_) }
 func _reset_look() -> void:
@@ -301,6 +301,7 @@ func _build() -> void:
 				_choice("OPENING", "intro", [["both", "COMIC AND FILM"], ["comic", "COMIC"], ["film", "FILM"], ["none", "NONE"]], "BEFORE THE FIRST DAY OF A NEW WORLD"),
 				_switch("MINIMAP", "minimap"),
 				_switch("BLOOD", "blood"),
+				_switch("ANIMATED MOVEMENTS", "clips", "WALKING, SITTING, TALKING, FIGHTING. OFF: CALCULATED, AS IT USED TO BE"),
 				_choice("STORY SCENES", "scenes", [["comic", "COMIC"], ["film", "FILM"], ["dialog", "DIALOG BOX"]], "THE STORY AS A COMIC, ITS TALKS AS SHORT FILMS, OR ALL OF IT IN THE DIALOG BOX"),
 				_switch("ROOMS BEHIND DOORS", "interiors", "SHOPS, OFFICES, WAREHOUSES. OFF: EVERYTHING IS SETTLED AT THE DOOR"),
 				_choice("SHOP NAMES", "names", [["invented", "INVENTED"], ["real", "AS ON THE MAP"]], tr("OF SHOPS, BANKS AND OTHER FIRMS. STREETS AND SIGHTS ARE ALWAYS REAL") + (tr(". FROM THE NEXT START") if Game.running else "")),
@@ -316,6 +317,7 @@ func _build() -> void:
 		"dev": r = _dev_rows()
 		"bench": r = _bench_rows()
 		"inks": r = _ink_rows()
+		"tusche": r = _tusche_rows()
 		"sandbox": r = _sandbox_rows()
 		"sound": r = [_choice("VOLUME", "volume", [[0, "0"], [25, "25"], [50, "50"], [80, "80"], [100, "100"]]), _switch("SOUND", "sound", "ALL OF IT"), _switch("CAR RADIO", "radio"), _switch("MENU MUSIC", "music"), _switch("CHASE MUSIC", "chase", "FROM TWO STARS ON, LOUDER WITH EACH. NOT WHILE THE CAR RADIO PLAYS"),
 			_head("SOUND EFFECTS"), _switch("ALL EFFECTS", "effects", "OFF: ONLY RADIO, MUSIC AND THE MENU"), _switch("ECHO", "echo", "IN TUNNELS, STATIONS AND LARGE ROOMS"), _switch("MUFFLED SOUND", "muffle", "THE STREET FROM INDOORS, EVERYTHING UNDER WATER"),
@@ -343,8 +345,8 @@ func _build() -> void:
 		"films":
 			r = [_item("THE CITY", func() -> void: trailer.emit(false), "76 SECONDS. ESC ENDS IT"), _item("THE STORY", func() -> void: trailer.emit(true), "88 SECONDS. ESC ENDS IT"), _item("PROLOGUE", func() -> void: prologue.emit(), "THE COMIC BEFORE THE FIRST DAY"), _return()]
 		"credits":
-			for s: String in ["FELONY ATLAS", "", "MAP DATA", "(C) OPENSTREETMAP CONTRIBUTORS", "OPEN DATABASE LICENSE", "OPENSTREETMAP.ORG/COPYRIGHT", "", "ELEVATION", "TERRAIN TILES, AWS OPEN DATA", "", "ENGINE", "GODOT", "", "LETTERS", "BEBAS NEUE, DHARMA TYPE", "OSWALD, BANGERS, VERNON ADAMS", "LEAGUE GOTHIC, THE LEAGUE OF MOVEABLE TYPE", "BARLOW CONDENSED, THE BARLOW PROJECT", "JETBRAINS MONO, JETBRAINS", "ARCHIVO, OMNIBUS-TYPE", "SIL OPEN FONT LICENSE", "", "SOUND, MUSIC AND VOICES", "SYNTHESISED", "", "NO CARTOGRAPHERS WERE HARMED"]:
-				r.append({ "k": "text", "label": s, "color": GOLD if s in ["FELONY ATLAS", "MAP DATA", "ELEVATION", "ENGINE", "LETTERS", "SOUND, MUSIC AND VOICES"] else INK })
+			for s: String in ["FELONY ATLAS", "", "MAP DATA", "(C) OPENSTREETMAP CONTRIBUTORS", "OPEN DATABASE LICENSE", "OPENSTREETMAP.ORG/COPYRIGHT", "", "ELEVATION", "TERRAIN TILES, AWS OPEN DATA", "", "ENGINE", "GODOT", "", "LETTERS", "BEBAS NEUE, DHARMA TYPE", "OSWALD, BANGERS, VERNON ADAMS", "LEAGUE GOTHIC, THE LEAGUE OF MOVEABLE TYPE", "BARLOW CONDENSED, THE BARLOW PROJECT", "JETBRAINS MONO, JETBRAINS", "ARCHIVO, OMNIBUS-TYPE", "SIL OPEN FONT LICENSE", "", "STEPS OF PEOPLE", "UNIVERSAL ANIMATION LIBRARY, QUATERNIUS", "HUMAN BASE MESHES, BLENDER STUDIO, DAN ULRICH", "SHAPES OF HEADS, MAKEHUMAN COMMUNITY", "", "SOUND, MUSIC AND VOICES", "SYNTHESISED", "", "NO CARTOGRAPHERS WERE HARMED"]:
+				r.append({ "k": "text", "label": s, "color": GOLD if s in ["FELONY ATLAS", "MAP DATA", "ELEVATION", "ENGINE", "LETTERS", "STEPS OF PEOPLE", "SOUND, MUSIC AND VOICES"] else INK })
 		"crash": r = _crash_rows()
 		"ask": r = [_item("NO", _go_back), _item("YES", _question.yes)]
 		"load": if maker.busy: r = [_item("CANCEL", maker.cancel)]
@@ -435,6 +437,8 @@ func _sandbox_rows() -> Array[Dictionary]:
 		knob.call("CAR", "car", [5, 10, 15, 30, 50, 70, 100].map(func(q: int) -> Array: return [q, "%d KM/H" % q])),
 		knob.call("DUMMIES", "dummies", [1, 4, 9, 16, 25].map(func(q: int) -> Array: return [q, str(q)])),
 		knob.call("BOXES", "boxes", [[true, "ON"], [false, "OFF"]], "A STACK, A WALL, AND A FEW TO FALL OVER"),
+		knob.call("WALKERS", "walkers", [[true, "ON"], [false, "OFF"]], "IN GREEN: ANIMATED STEPS. IN GREY: CALCULATED ONES"),
+		knob.call("MOVEMENTS", "deeds", [[true, "ON"], [false, "OFF"]], "THE DUMMIES SHOW EVERYTHING THEY CAN, ONE AFTER THE OTHER"),
 		knob.call("GET UP AGAIN", "again", [[0, "NEVER"], [1, "1 S"], [2, "2 S"], [4, "4 S"], [10, "10 S"]], "AFTER LYING STILL FOR SO LONG"),
 		_head("BODY"),
 		knob.call("BALANCE", "balance", share.call([0, 50, 100, 200]), "HOW QUICKLY A FOOT GOES WHERE IT IS NEEDED. 0 %: NOT AT ALL"),
@@ -472,7 +476,9 @@ func _graphics_rows() -> Array[Dictionary]:
 	r.append(_switch("CLOUD SHADOWS", "cloud_shadows", "CLOUDS KEEP THE SUN OFF WHOLE STREETS AND MOVE ON"))
 	if plus: r.append_array([_choice("LAMPS", "lighting", [["full", "ALL REAL"], ["near", "NEAREST"]], "NEAREST: FASTER, LIGHT FURTHER AWAY IS PAINTED"), _switch("REFLECTIONS", "mirrors", "LAMPS AND SIGNS IN WET STREETS. DESKTOP ONLY"), _switch("SOFT CORNERS", "contact", "DARKER WHERE THINGS MEET. DESKTOP ONLY")])
 	r.append_array([_switch("GLOW", "glow", "BLOOM AND COLOUR GRADE"), _head("LOOK"), _choice("STYLE", "style", [["gritty", "GRITTY"], ["clean", "CLEAN"]], "GRITTY: DUST BY DAY, VIOLET NIGHTS. CLEAN: AS IT WAS"), _item("CONTRAST AND COLOUR", _go.bind("look"), "SUN AND SHADE, CONTRAST, SATURATION"),
-		_choice("LEAVES", "leaves", [["green", "GREEN TILL WINTER"], ["season", "BY SEASON"]], "BY SEASON: BLOSSOM, AUTUMN, BARE IN WINTER"), _switch("OUTLINES", "outline", "INK LINES AROUND CARS, PEOPLE AND THINGS. LOOKS LIKE A COMIC")])
+		_choice("LEAVES", "leaves", [["green", "GREEN TILL WINTER"], ["season", "BY SEASON"]], "BY SEASON: BLOSSOM, AUTUMN, BARE IN WINTER"), _switch("OUTLINES", "outline", "INK LINES AROUND CARS, PEOPLE AND THINGS. LOOKS LIKE A COMIC"),
+		_choice("INK LOOK", "inked", [["off", "OFF"], ["films", "IN FILMS"], ["moves", "WHAT MOVES"], ["always", "WHILE PLAYING TOO"]], "BLACK, TWO TONES AND RED, LIKE THE STORY PAGES. WHAT MOVES: CARS, PEOPLE, THINGS AND BLASTS IN A CITY AS IT IS. WHILE PLAYING TOO: YOU DRIVE THROUGH THE COMIC")])
+	if Settings.get_value("inked") != "off": r.append(_item("ADJUST THE INK LOOK", _go.bind("tusche"), "TONES, SHADE AND COLOURS, WITH THE CITY TO LOOK AT. ALSO F6 WHILE YOU PLAY"))
 	if Settings.get_value("outline"): r.append(_slide("THICKNESS OF OUTLINES", "ink", "100 %: AS IT WAS. MORE: A FATTER PEN"))
 	r.append_array([_switch("PIXELS", "retro", "THE WHOLE GAME LIKE THIS MENU"), _head("DEVELOPERS"), _item("TOOLS", _go.bind("dev"), "PROFILER, RECORDINGS, WHAT COSTS WHAT"), _return()])
 	return r
@@ -506,14 +512,31 @@ func _ink_rows() -> Array[Dictionary]:
 		_choice("FRAME LIMIT", "comic_fps", Settings.CHOICES.comic_fps.map(func(n: int) -> Array: return [n, str(n)]), "WHILE PAGES ARE OPEN"),
 		_item("AS IT WAS", func() -> void: _reset_comic(), "BACK TO THE DEFAULTS"), _return()])
 	return r
+## The ink look, with the city behind it: drawn in ink as long as this page is open, whatever else is chosen.
+func inking() -> bool: return visible and _page == "tusche" and Game.running
+func _tusche_rows() -> Array[Dictionary]:
+	return [_head("PICTURE"), _slide("BRIGHTNESS", "ink_brightness", "OF THE DRAWING ONLY. WHAT IS SET UNDER LOOK COMES ON TOP"), _slide("CONTRAST", "ink_contrast"), _slide("SATURATION", "ink_saturation"),
+		_head("TONES"), _slide("BLACK", "ink_dark", "WHERE SHADOW BECOMES INK. LESS: SHADOWS STAY READABLE"), _slide("SHADE", "ink_mid", "WHERE SHADE ENDS. LESS: MORE OF THE CITY IS LIT"), _slide("BARE PAPER", "ink_light", "WHERE LIGHT BEGINS. LESS: MORE OF IT IS WHITE"),
+		_slide("HALF TONES", "ink_half", "A STEP IN THE MIDDLE OF EVERY TONE. 0 %: FEWER, HARDER ONES"), _slide("LIGHT IN BLACK", "ink_lift", "0 %: AS BLACK AS INK GETS"), _slide("ROAD AND PAVEMENT", "ink_ground", "HOW FAR WHAT YOU WALK AND DRIVE ON IS TOLD APART"),
+		_head("INKS"), _choice("PALETTE", "ink_tint", [["pages", "STORY PAGES"], ["cold", "COLD"], ["sepia", "SEPIA"], ["grey", "GREY"], ["petrol", "PETROL"]]), _choice("SPOT COLOUR", "ink_accent", [["red", "RED"], ["amber", "AMBER"], ["petrol", "PETROL"], ["violet", "VIOLET"], ["none", "NONE"]], "WHAT RED IS DRAWN WITH, SKY INCLUDED"),
+		_slide("AMOUNT OF IT", "ink_red", "HOW EASILY SOMETHING COUNTS AS RED"), _slide("OTHER COLOURS", "ink_hue", "WHAT IS LEFT OF THEM"),
+		_head("PEN"), _slide("STROKES", "ink_hatch", "HATCHING BETWEEN SHADOW AND LIGHT"), _slide("SHAKY HAND", "ink_wobble", "HOW MUCH THE EDGES WAVER"),
+		_item("AS IT WAS", func() -> void: _reset_inks(), "BACK TO THE DEFAULTS"), _return()] as Array[Dictionary]
+func _reset_inks() -> void:
+	for k: String in Settings.INKED: Settings.put(k, Settings.INKED[k])
+	_build()
+## F6 while one plays: these settings beside the city; again: back to it.
+func over_city() -> void:
+	if inking(): leave_page() if _before else _resume(); return
+	over_page("tusche")
 func _reset_comic() -> void:
 	for k: String in Settings.COMIC: Settings.put(k, Settings.COMIC[k])
 	_build()
 var _before := []                  # what was open when F6 put the settings over a page somebody reads
 ## F6 while pages are open, in developer mode: their settings beside them. Closed again, the story goes on where it was.
-func over_page() -> void:
+func over_page(page := "inks") -> void:
 	_before = [_page, _sel, _trail.duplicate()]
-	_trail.clear(); _page = "inks"; _sel = 0; _scroll = 0.0; _note = ""
+	_trail.clear(); _page = page; _sel = 0; _scroll = 0.0; _note = ""
 	_build(); visible = true; _beep("menu_ok")
 func leave_page() -> void:
 	if not _before: return
@@ -767,7 +790,7 @@ func _reading() -> bool: return _page in ["status", "credits"] or _page == "keys
 func _title() -> String:
 	var of: Array = ["themes", "cams"] if _device == "TOUCH" else ["themes", "cams", "ctl"]
 	var no := "  %d/%d" % [of.find(_page) + 2, of.size() + 1] if _asking and _page in of else ""
-	return tr({ "cams": "CAMERA", "themes": "THEME", "ctl": "CONTROLS", "worlds": "WORLDS", "films": "TRAILER", "world": "WORLD", "modes": "NEW GAME", "create": "NEW WORLD", "city": "SELECT CITY", "new": "NEW CITY", "options": "OPTIONS", "game": "GAME", "feasts": "FESTIVALS", "party": "MULTIPLAYER", "mate": "PLAYER", "works": "JOBS TOGETHER", "graphics": "GRAPHICS", "dev": "TOOLS", "inks": "COMIC PICTURE", "bench": "RESULT", "sandbox": "TEST SITE", "sound": "SOUND", "first": "BEFORE YOU START", "ease": "SEEING AND READING", "look": "LOOK", "status": "STATUS", "feats": "ACHIEVEMENTS", "cheats": "CHEATS", "keys": "CONTROLS", "credits": "CREDITS", "crash": "REPORT", "ask": "SURE?", "load": "PLEASE WAIT", "missions": "MISSIONS", "mission": "MISSION", "step": "STEP" }.get(_page, "")) + no
+	return tr({ "cams": "CAMERA", "themes": "THEME", "ctl": "CONTROLS", "worlds": "WORLDS", "films": "TRAILER", "world": "WORLD", "modes": "NEW GAME", "create": "NEW WORLD", "city": "SELECT CITY", "new": "NEW CITY", "options": "OPTIONS", "game": "GAME", "feasts": "FESTIVALS", "party": "MULTIPLAYER", "mate": "PLAYER", "works": "JOBS TOGETHER", "graphics": "GRAPHICS", "dev": "TOOLS", "inks": "COMIC PICTURE", "tusche": "INK LOOK", "bench": "RESULT", "sandbox": "TEST SITE", "sound": "SOUND", "first": "BEFORE YOU START", "ease": "SEEING AND READING", "look": "LOOK", "status": "STATUS", "feats": "ACHIEVEMENTS", "cheats": "CHEATS", "keys": "CONTROLS", "credits": "CREDITS", "crash": "REPORT", "ask": "SURE?", "load": "PLEASE WAIT", "missions": "MISSIONS", "mission": "MISSION", "step": "STEP" }.get(_page, "")) + no
 
 # ---------- moving around ----------
 signal leave
@@ -776,9 +799,11 @@ signal photo
 signal read                        # the newspaper
 signal locate(done: Callable)      # a place on the city map
 func _go(page: String) -> void:
-	if page != _page: _trail.append([_page, _sel]); _beep("menu_ok")
+	var other := page != _page
+	if other: _trail.append([_page, _sel]); _beep("menu_ok")
 	_page = page; _sel = 0; _scroll = 0.0; _note = ""
 	_build()
+	if other: _wipe(1.0)
 func _go_back() -> void:
 	_asked = null
 	if _page == "load" and maker.busy: maker.cancel(); return
@@ -792,7 +817,16 @@ func _go_back() -> void:
 		return
 	var q: Array = _trail.pop_back()
 	_page = q[0]; _sel = q[1]; _scroll = 0.0; _note = ""
-	_build(); _follow()
+	_build(); _follow(); _wipe(-1.0)
+## Ink runs off the new page: to the right, or to the left on the way back. Nobody has to wait for it.
+var _ink := ColorRect.new()
+func _wipe(way: float) -> void:
+	# The game or a comic page has to stay visible behind these.
+	if not visible or not Comic.enabled() or not Settings.get_value("flashes") or _page in ["look", "inks", "tusche"]: return
+	_ink.material.set_shader_parameter("way", way); _ink.material.set_shader_parameter("seed", randf() * 50.0)
+	_wiped = 0.0; _ink.visible = true
+var _wiped := 1.0
+const WIPE := 0.26                 # s
 func _root(page := "main") -> void: _trail.clear(); _page = page; _sel = 0; _scroll = 0.0; _note = ""; _build()
 func _ask(text: String, yes: Callable) -> void: _question = { "text": tr(text), "yes": yes }; _go("ask")
 func _say(text: String, color := RED) -> void: _note = tr(text); _note_color = color
@@ -1133,7 +1167,7 @@ func _place_rows() -> void:
 	elif _page == "look":          # low, so that the game shows above it
 		var w := minf(_w - 24.0, 320.0)
 		_view = Rect2((_w - w) / 2 + 6.0, maxf(36.0, _h - 40.0 - tall), w - 12.0, minf(tall, _h - 76.0))
-	elif _page == "inks":          # at the edge, so that the page shows beside it
+	elif _page in ["inks", "tusche"]:          # at the edge, so that the page shows beside it
 		var w := minf(_w - 24.0, 216.0)
 		_view = Rect2(_w - w - 6.0, maxf(36.0, _h * 0.55), w - 12.0, _h * 0.45 - 40.0) if _upright() else Rect2(_w - w - 6.0, 36.0, w - 12.0, minf(tall, _h - 76.0))
 	elif _page == "load": _view = Rect2(_w - _margin() - 110.0, _h - 26.0 - tall, 110.0, tall)
@@ -1169,8 +1203,11 @@ func _process(dt: float) -> void:
 		_held -= dt
 		if _held <= 0.0 and _part_at(_sel, _over_at) == _hold: _held = 0.14; _again = true; _shift(_hold)
 	_place_edits()
+	if _ink.visible:
+		_wiped += dt / WIPE; _ink.visible = _wiped < 1.0
+		_ink.material.set_shader_parameter("k", _wiped); _ink.material.set_shader_parameter("shape", size)
 	_show_leaf()
-	_back.visible = not (_page == "look" and Game.running or _page == "inks"); _tube.visible = _back.visible and Look.kind == "street"
+	_back.visible = not (_page in ["look", "tusche"] and Game.running or _page == "inks"); _tube.visible = _back.visible and Look.kind == "street"
 	var m: ShaderMaterial = _back.material
 	m.set_shader_parameter("t", _t); m.set_shader_parameter("paused", Game.running); m.set_shader_parameter("deep", 0.0 if _page == "main" else 1.0)
 	var deep := _page != "main"
@@ -1375,6 +1412,22 @@ func _draw_front_new() -> void:
 			var words := _wrap(tr(TIPS[int(_t / 12.0) % TIPS.size()]), (half - 14.0) / 0.85)
 			for i in mini(4, words.size()): _tx(Vector2(pic.position.x + half + 13.0, pic.end.y + 22.0 + i * 10.0), words[i], Look.MONEY, 0.85)
 			if mine: _tx(Vector2(pic.end.x - 7, _h - 21.0), mine, DIM, 0.58, 1.0)
+		"sheet" when Look.id == "noir":
+			# The city behind a curtain of rays; the names of the rooms on a slab with steps, like the board in a lobby.
+			var far := Vector2(_w, _h).length()
+			if up: _box(0, 0, _w + 1, _h + 1, Look.SOOT)
+			else:
+				_box(0, 0, left.end.x - 14.0, _h + 1, Look.SOOT)
+				_sheet.draw_colored_polygon(PackedVector2Array([Vector2(left.end.x - 15.0, 0), Vector2(left.end.x + 26.0, 0), Vector2(left.end.x + 26.0, _h * 0.16), Vector2(left.end.x + 13.0, _h * 0.16), Vector2(left.end.x + 13.0, _h * 0.34), Vector2(left.end.x, _h * 0.34), Vector2(left.end.x, _h + 1), Vector2(left.end.x - 15.0, _h + 1)]), Look.SOOT)
+			var foot := Vector2(_view.get_center().x, _h * 1.02)
+			Look.rays(_sheet, foot, far, -PI, 0.0, 13, Color(FIRE, 0.10), 30.0)
+			if not up:
+				for q: Array in [[0.0, 1.2, FIRE], [3.0, 0.4, INK]]:
+					var x: float = left.end.x + q[0]
+					_sheet.draw_polyline(PackedVector2Array([Vector2(x + 26.0, -2), Vector2(x + 26.0, _h * 0.16 + q[0]), Vector2(x + 13.0, _h * 0.16 + q[0]), Vector2(x + 13.0, _h * 0.34 + q[0]), Vector2(x, _h * 0.34 + q[0]), Vector2(x, _h + 2)]), q[2], q[1])
+				Look.fan(_sheet, Vector2(_w + 1.0, -1.0), 66.0, PI / 2.0, PI, Color(INK, 0.55), 0.7)
+				title_block(Rect2(_w - 14 - 132, _h - 14 - 66, 132, 66), "MAIN MENU" if not Game.running else "PAUSED", city, tr("DAY %s") % facts[1][1] if facts else "")
+				if mine: _tx(Vector2(_w - 72.0, 4.0), mine, DIM, 0.62, 1.0)
 		"sheet":
 			for r: Rect2 in [Rect2(0, 0, left.end.x, _h + 1), Rect2(0, 0, _w + 1, 8), Rect2(0, _h - 8, _w + 1, 9), Rect2(_w - 8, 0, 9, _h + 1)]: _sheet.draw_rect(r, Look.CARD)
 			_box(left.position.x, 8, left.size.x, _h - 16, Look.SOOT)
@@ -1384,7 +1437,8 @@ func _draw_front_new() -> void:
 			if mine: _box(left.end.x + 0.5, _h - 20, _len(mine) * 0.7 + 10.0, 12, Look.SOOT); _tx(Vector2(left.end.x + 5.0, _h - 18.5), mine, DIM, 0.7)
 ## What stands in the corner of every map worth its paper.
 func title_block(r: Rect2, sheet: String, city: String, day: String) -> void:
-	_sheet.draw_rect(r, Look.SOOT); _sheet.draw_rect(r, INK, false, 0.5)
+	if Look.id == "noir": _frame(r.grow(5.0), 1.0)
+	else: _sheet.draw_rect(r, Look.SOOT); _sheet.draw_rect(r, INK, false, 0.5)
 	var cells: Array[Array] = [["SHEET", sheet], ["SCALE", "1 : 5 000"], ["CITY", city], ["DATE", day if day else "-"], ["SURVEYED BY", "M. Falk"], ["APPROVED", "NO"]]
 	var c := Vector2(r.size.x / 2.0, r.size.y / 3.0)
 	for i in 6:
@@ -1461,6 +1515,11 @@ func _draw_panel() -> void:
 	if Look.kind != "meridian" or not _back.visible: _panel(Rect2(_view.position.x - 11, top, _view.size.x + 22, _view.end.y + 6.0 - top))
 	_tx(Vector2(_view.position.x + 4, top + 9), _title(), INK if Look.kind != "telemetry" and Look.kind != "sector" else GOLD, 2.5, 0.0, Look.head())
 	_box(_view.position.x + 4, _view.position.y - 3.0, _view.size.x - 8, 0.6, Color(FIRE, 0.8) if Look.kind != "sheet" else INK)
+	if Look.id == "noir":
+		# A half sun on the line, where the title leaves room for it.
+		var sun := maxf(_view.get_center().x, _view.position.x + 40.0 + _title_len(_title(), 2.5))
+		if sun < _view.end.x - 90.0: Look.rays(_sheet, Vector2(sun, top + 27.0), 24.0, -PI, 0.0, 9, Color(FIRE, 0.5), 7.0)
+		_box(_view.position.x + 4, _view.position.y - 1.4, _view.size.x - 8, 0.35, Color(FIRE, 0.9))
 	if _page != "first": _tx(Vector2(_view.end.x - 4, top + 11), tr("BACK"), GOLD if fmod(_t, 1.6) < 1.2 else DIM, 1.0, 1.0)
 func _draw_row(q: Dictionary, y: float, on: bool) -> void:
 	var a := _view.position.x

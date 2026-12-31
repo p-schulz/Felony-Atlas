@@ -25,6 +25,7 @@ func start(q: Dictionary, broken := false) -> void:
 	var p := Game.player
 	at = q; got = 0; _t = 0.0; _n = 0; night = broken
 	if night:
+		Deed.me(Deed.OPEN)
 		_label = Game.witness.tag("", Color("8ef0a0"))
 		_label.position = World.to_godot(q.x, q.y, q.h + 3.7 * Game.size)
 		Game.sound.play("glass", q.x, q.y, q.h + 1.0, 0.0)

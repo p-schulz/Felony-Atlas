@@ -8,6 +8,7 @@ extends Control
 ## the map's frame (x, y, height); k runs from 0 to 1, t in seconds. home: back to the player's camera.
 ## song: seconds, to go on elsewhere in the song; [file, seconds] for another one; "" for silence. survey: true, the city as the
 ## scanner sees it, with signs: func(t) -> [{ pos, lines, color }] above it (large: how much). black: nothing but the words.
+## front: something black before the lens, in the ink look only: "blinds" (they open), "rail", "window"; slats: light through blinds.
 ## page: { panels as in the prologue of comic.json, cuts: [s], torn }: drawn instead of filmed.
 
 signal over
@@ -63,6 +64,10 @@ func play(shots: Array[Dictionary], song := "", db := -8.0) -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
 	if song: _song.stream = load(song); _loud = db; _song.volume_db = db; _song.play()
 	_next()
+## Back to the player already?
+func homeward() -> bool: return on and _i >= 0 and _shots[_i].get("home", false)
+## Out of the dark, just now.
+func rising() -> bool: return on and _i == 0 and _shots[0].get("fade", [0.0, 0.0])[0] > 0.0
 ## A line of a talk gives way to the next one; anything else is over.
 func skip() -> void:
 	if not on or title: return
@@ -192,6 +197,7 @@ func _draw() -> void:
 	var b := _bar()
 	if on and _shots[_i].get("black", false): draw_rect(Rect2(Vector2.ZERO, size), Color.BLACK)
 	elif on and _shots[_i].has("signs"): _signs(_shots[_i].signs.call(t))
+	if on and Game.world.inked >= 1.0: _draw_front(_shots[_i])
 	draw_rect(Rect2(0, 0, size.x, b), Color.BLACK); draw_rect(Rect2(0, size.y - b, size.x, b), Color.BLACK)
 	if not on: return
 	var u := _unit()
@@ -221,11 +227,63 @@ func _draw() -> void:
 				var w := minf(Grit.wide(Grit.text(), q[3], px), size.x * 0.8)
 				var r := Rect2(_margin(), size.y - b - 7.0 * u - px * 1.7, w + px * 1.3, px * 1.7)
 				draw_rect(r, Color(Grit.PLATE, a)); draw_rect(r.grow(-px * 0.12), Color(Grit.BONE, a), false, maxf(1.0, px * 0.05))
-				_print(Vector2(r.position.x + px * 0.65, r.position.y + px * 1.22), q[3], px, Color(1, 1, 1, a), w)
+				_print(Vector2(r.position.x + px * 0.65, r.position.y + px * 1.22), q[3], px, Color(1, 1, 1, a), w + px * 0.5)
 			"print": _print(Vector2(size.x / 2 - Grit.wide(Grit.text(), q[3], 3.0 * u) / 2, size.y - b * 0.4 if b > 6.0 * u else size.y - b - 3.0 * u), q[3], 3.0 * u, Color(Grit.DUST, a))
 	if not title and time > 0.8 and time < 5.0:
 		var s := tr("Tap to skip") if Game.touch else tr("Any key skips")
 		_print(Vector2(size.x - _margin() - Grit.wide(Grit.text(), s, 3.4 * u), size.y - maxf(3.0 * u, b * 0.5 - 1.2 * u)), s, 3.4 * u, Color(Grit.DUST, minf(1.0, 5.0 - time)))
+## What stands between the lens and the city: silhouettes, as black as the ink. They move a little against the picture, in the
+## steps of the comic.
+func _draw_front(s: Dictionary) -> void:
+	var ink := ComicPages.INK
+	var clock := ComicPages.held(t)
+	var k := clock / float(s.secs)
+	# Between the black bars.
+	var h := size.y - 2.0 * _bar()
+	draw_set_transform(Vector2(0, _bar()))
+	if s.get("slats", false):
+		# Bands of shade across the picture, wide where the window is far.
+		var lean := size.x * 0.16
+		for i in 13:
+			var y := h * (-0.25 + 0.115 * i + 0.02 * k)
+			var wide := h * (0.034 + 0.0022 * i)
+			draw_colored_polygon(PackedVector2Array([Vector2(0, y + lean), Vector2(size.x, y - lean * 0.4), Vector2(size.x, y - lean * 0.4 + wide), Vector2(0, y + lean + wide)]), Color(ink, 0.80))
+	match s.get("front", ""):
+		"blinds":
+			# Shut to begin with; then somebody turns the rod.
+			var open := smoothstep(0.12, 0.42, k)
+			var n := 15
+			var step := h / n
+			if open < 1.0 or k < 0.75:
+				var up := -h * 1.15 * smoothstep(0.45, 0.75, k)          # and pulls them up
+				for i in n + 1:
+					var y := step * i + up * (1.0 - 0.35 * float(i) / n)
+					var thick := step * lerpf(1.06, 0.15, open)
+					var bow := step * 0.10 * sin(i * 2.4)
+					draw_colored_polygon(PackedVector2Array([Vector2(0, y - thick / 2 + bow), Vector2(size.x, y - thick / 2 - bow), Vector2(size.x, y + thick / 2 - bow), Vector2(0, y + thick / 2 + bow)]), ink)
+				for x: float in [0.22, 0.76]: draw_line(Vector2(size.x * x, 0), Vector2(size.x * x, h + up), ink, h * 0.004)
+		"rail":
+			# A railing one looks past: the hand rail, its bars, nothing to see of the rest.
+			var x0 := -size.x * 0.03 * k
+			var top := func(x: float) -> float: return h * (0.74 + 0.10 * x / size.x)
+			draw_colored_polygon(PackedVector2Array([Vector2(0, top.call(0.0)), Vector2(size.x, top.call(size.x)), Vector2(size.x, top.call(size.x) + h * 0.035), Vector2(0, top.call(0.0) + h * 0.028)]), ink)
+			for i in 12:
+				var x := x0 + size.x * (0.02 + 0.092 * i)
+				draw_rect(Rect2(x, top.call(x), h * 0.017, h), ink)
+		"window":
+			# From inside: the frame, a cross bar, somebody's plant on the sill.
+			var x := size.x * (0.075 + 0.012 * k)
+			draw_rect(Rect2(0, 0, x, h), ink); draw_rect(Rect2(size.x * (0.80 + 0.012 * k), 0, h * 0.045, h), ink)
+			draw_rect(Rect2(size.x * 0.97, 0, size.x * 0.03, h), ink); draw_rect(Rect2(0, h * 0.86, size.x, h * 0.14), ink)
+			var foot := Vector2(x + h * 0.13, h * 0.87)
+			draw_colored_polygon(PackedVector2Array([foot + Vector2(-0.06, -0.11) * h, foot + Vector2(0.06, -0.11) * h, foot + Vector2(0.045, 0.0) * h, foot + Vector2(-0.045, 0.0) * h]), ink)
+			for i in 7:
+				var a := -PI / 2 + (i - 3) * 0.33
+				var tip := foot + Vector2(0, -0.11 * h) + Vector2.from_angle(a) * h * (0.17 + 0.05 * float(i * 5 % 3))
+				var side := Vector2.from_angle(a + PI / 2) * h * 0.013
+				var mid := (foot + Vector2(0, -0.11 * h)).lerp(tip, 0.45)
+				draw_colored_polygon(PackedVector2Array([foot + Vector2(0, -0.10 * h), mid + side, tip, mid - side]), ink)
+	draw_set_transform(Vector2.ZERO)
 func _signs(list: Array) -> void:
 	var cam: Camera3D = Game.main.camera
 	for q: Dictionary in list:

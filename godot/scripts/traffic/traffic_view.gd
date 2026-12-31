@@ -53,23 +53,24 @@ func _ready() -> void:
 	Materials.people = people
 	var lib: MeshLibrary = load("res://assets/models/people.res")
 	var mesh := func(name: String) -> Mesh: return lib.get_item_mesh(lib.find_item_by_name(name))
-	var body := Materials.shader("person", { "people": people, "faces": _people("people_faces"), "tops": _people("people_tops"), "limbs": _people("people_limbs"), "bumps": _people("people_bumps"), "fabrics": load(Materials.DIR + "people_fabrics.webp") })
+	var body := Materials.shader("person", { "people": people, "skulls": Materials.skulls(), "faces": _people("people_faces"), "tops": _people("people_tops"), "limbs": _people("people_limbs"), "bumps": _people("people_bumps"), "fabrics": load(Materials.DIR + "people_fabrics.webp") })
 	for q: Array in [["person", "body"], ["person_hero", "body_hero"], ["person_mid", "body_mid"], ["person_far", "body_far"], ["skirt", "skirt"], ["coat", "coat"]]: _pool(q[0], mesh.call(q[1]), body)
 	get_node("person_far").layers = CityLights.AFAR
 	_shades(_lods.get_item_mesh(_lods.find_item_by_name("person_far@1")), _lods.get_item_mesh(_lods.find_item_by_name("person_far@2")), body)
-	var stiff := func(rough: float, strands: float) -> ShaderMaterial: return Materials.shader("part", { "tint": Vector3.ONE, "rough": rough, "strands": strands })
+	var stiff := func(rough: float, strands: float) -> ShaderMaterial: return Materials.shader("part", { "tint": Vector3.ONE, "rough": rough, "strands": strands, "worn": true, "skulls": Materials.skulls() })
 	var hair: ShaderMaterial = stiff.call(0.55, 1.0)
 	for n: String in ["crop", "parted", "long", "bob", "bun", "tail", "curls", "swept", "slick", "afro", "bangs", "rim"]: _pool("hair_" + n, mesh.call("hair_" + n), hair, false)      # the head casts the shadow
 	for n: String in ["beard", "beard_long", "moustache"]: _pool(n, mesh.call(n), hair, false)
 	_pool("phones", mesh.call("phones"), stiff.call(0.3, -1.0), false)
-	_pool("glasses", mesh.call("glasses"), Materials.shader("part", { "rough": 0.3, "strands": -1.0, "bare": true }), false)
+	_pool("glasses", mesh.call("glasses"), Materials.shader("part", { "rough": 0.3, "strands": -1.0, "bare": true, "worn": true, "skulls": Materials.skulls() }), false)
 	var felt: ShaderMaterial = stiff.call(0.9, -1.0)
 	for n: String in ["hat_beanie", "hat_cap", "hat_felt", "hat_peaked", "hat_flat", "hat_wrap", "hood", "collar", "backpack"]: _pool(n, mesh.call(n), felt, n in ["hat_felt", "hat_peaked", "backpack"])
 	for n: String in ["helmet", "hat_hard"]: _pool(n, mesh.call(n), stiff.call(0.25, -1.0))
 	_pool("ball", _sphere(14, 10), part.call(Color.WHITE, 0.75))
 	_pool("bag", loft([[-0.5, 0.42, 0.42, 0.42, 1.0], [-0.42, 0.5, 0.5, 0.5, 0.9], [0.3, 0.48, 0.48, 0.48, 0.2], [0.44, 0.36, 0.42, 0.42, 0.05], [0.5, 0.2, 0.2, 0.3, 0.0]], [0, 0, 0], 1, 2, 0.3), part.call(Color.WHITE, 0.7))
 	if OsmAgentView.pool_names().has("carrier"): _pool("carrier", BoxMesh.new(), part.call(Color.WHITE, 0.85))      # paper bags
-	_pool("umbrella", loft([[-0.5, 0.5, 0.5, 0.5, 1.0], [0.0, 0.4, 0.4, 0.4, 0.6], [0.32, 0.22, 0.22, 0.22, 0.3], [0.5, 0.01, 0.01, 0.01, 0.0]], [0, 0, 0], 1, 2, 0.0), part.call(Color.WHITE, 0.55))
+	for n: String in OsmAgentView.pool_names(): if n.begins_with("arm_"): _pool(n, Props.mesh(n.trim_prefix("arm_")), Props.look())      # what people hold
+	if OsmAgentView.pool_names().has("umbrella") and not OsmAgentView.pool_names().has("arm_umbrella"): _pool("umbrella", loft([[-0.5, 0.5, 0.5, 0.5, 1.0], [0.0, 0.4, 0.4, 0.4, 0.6], [0.32, 0.22, 0.22, 0.22, 0.3], [0.5, 0.01, 0.01, 0.01, 0.0]], [0, 0, 0], 1, 2, 0.0), part.call(Color.WHITE, 0.55))
 	_pool("lamp", _sphere(8, 6), lamp, false)
 	_light("beam", quad, "glow_beam", Color(1.0, 0.88, 0.62), 0.42, 0.06, 4)
 	_light("glare", quad, "glow_spot", Color.WHITE, 0.75, 0.0, 6)

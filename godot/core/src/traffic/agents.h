@@ -57,13 +57,17 @@ struct Obstacle {
 	double siren = 0;                                       // m/s of a vehicle that comes with one; 0: no siren, or it stands
 };
 
+// s: the time the pictures have, set by AgentView for each.
+inline double clock_now = 0;
 // Pedestrian states.
 enum PState { P_WALK = 0, P_WAITING = 1, P_CROSS = 2, P_SIT = 3, P_STAND = 4, P_TO_SEAT = 5, P_FROM_SEAT = 6, P_KNEEL = 7 };
 
 struct Person {
 	int id = 0, state = P_WALK, shirt = 0;
 	int64_t shirt_hex = -1;                                 // >= 0: a fixed shirt colour
-	int aim = 0;                                            // holds something: 1 in one hand, 2 in both, 9 a bat on the shoulder, 3 carries a stretcher, 4 a phone at the ear, 5 films, 6 hands up, 7 waves, 8 beats the air, on fire, 10 shakes a fist, 11 talks, 12 points
+	int aim = 0;                                            // holds something: 1 in one hand, 2 in both, 9 a bat on the shoulder, 3 carries a stretcher, 4 a phone at the ear, 5 films, 6 hands up, 7 waves, 8 beats the air, on fire, 10 shakes a fist, 11 talks, 12 points, 13 speaks through a megaphone
+	int arm = 0;                                            // what that is (AgentView::P_ARM, from 1); the player's own is drawn by the scripts
+	double rest_ahead = 0.24, rest_up = 0.01, rest_out = 0;  // aim 2: how far ahead of the right hand and above it the left one lies; how much further out the right one is
 	double pace = 0;                                        // 0 walking .. 1 running
 	int ride = 0;                                           // on a 1 motorcycle, 2 bicycle, 3 e-scooter; 4, 5 in a boat; 6 swims
 	double course = 0;                                      // walks this way, seen from where it looks (left positive)
@@ -74,6 +78,12 @@ struct Person {
 	int act = 0;
 	double into = 0;
 	bool air = false;                                       // jumping or falling
+	double vault = 0;                                       // a jump at a run: how far it is, 0 .. 1; negative when the right leg leads
+	int motion = 0;                                         // 1 walks by formula, 2 after the clips, 0 as everyone (clip_motions)
+	// Something they do once or for a while, after an animated clip (Clip in world/motions.h; 0: nothing). It began at
+	// deed_at (of `clock_now`) and takes deed_for s; 0: until something else comes. Whoever walks does it with the arms alone.
+	int deed = 0;
+	double deed_at = 0, deed_for = 0;
 	bool halt = false;                                      // stopped on the way: stands, whatever the state says
 	double leap = 0, leap_x = 0, leap_y = 0;                // jumps aside: 1 .. 0 while it lasts; which way, seen from where they look
 	double burnt = 0;                                       // charred, 0 .. 1
@@ -115,7 +125,10 @@ inline int errand(const Person &p) {
 	return h < 9 ? 1 : h < 15 ? 2 : h < 32 ? 3 : h < 37 ? 4 : 0;
 }
 // How fast the legs go round, radians per metre at size 1: long strides at a run.
-inline double stride_rate(double pace) { return 4.6 - 1.7 * pace; }
+// Runners after the clips take fewer and longer ones (tools/build-motions.py has the same lengths).
+inline bool clip_motions = true;
+inline bool clipped(int motion) { return motion ? motion == 2 : clip_motions; }
+inline double stride_rate(double pace, int motion = 0) { return clipped(motion) ? 2 * 3.14159265358979 / (1.366 + 1.934 * pace) : 4.6 - 1.7 * pace; }
 
 // Rental e-scooters come in a few colours.
 inline uint32_t scooter_colour(int id) { static const uint32_t C[] = { 0x9be022, 0x19c7c1, 0xff5a1f }; return C[uint32_t(id) % 3]; }

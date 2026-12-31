@@ -1,5 +1,5 @@
 extends SceneTree
-## Runs the generator for tools/parity-generator.mjs and tools/bake-map.mjs:
+## Runs the generator for tools/bake-map.mjs:
 ## godot --headless --path godot -s res://tests/generate.gd -- <map data> <options.json> <out folder>
 func _init() -> void:
 	var a := OS.get_cmdline_user_args()

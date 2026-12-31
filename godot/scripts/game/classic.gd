@@ -329,7 +329,7 @@ func _step_officer(u: Unit, to: Vector2, dt: float, speed := 5.3) -> void:
 	var g := m.height(here.x, here.y, o.h, 1.0)
 	o.place(here.x, here.y, o.h if is_nan(g) else g, yaw)
 	o.state = 0; o.pace = clampf((speed - 1.6) / 3.0, 0.0, 1.0)
-	o.gait += speed * dt * lerpf(4.6, 2.9, o.pace) / Game.size
+	o.gait += speed * dt * PedBody.stride(o.pace, 0) / Game.size
 static func _nearest_on_box(x: float, y: float, c: CarBody) -> Vector2:
 	var q := Vector2(x - c.x, y - c.y).rotated(-c.yaw)
 	return Vector2(clampf(q.x, -c.L / 2 - 0.4, c.L / 2 + 0.4), clampf(q.y, -c.W / 2 - 0.4, c.W / 2 + 0.4)).rotated(c.yaw) + Vector2(c.x, c.y)
@@ -387,7 +387,10 @@ func _shoot_back(u: Unit, dt: float) -> void:
 	var d := at.distance_to(Vector2(p.x, p.y))
 	u.cool -= dt
 	var armed := u.side_of != "" or level() >= 3
-	o.aim = 1 if armed and d < 26.0 else 0
+	# Whoever came with a bat has something else for later.
+	var gun: String = u.gun if Weapons.LIST.has(u.gun) and Weapons.LIST[u.gun].kind == "gun" else "pistol"
+	o.aim = Weapons.LIST[gun].hands if armed and d < 26.0 else 0
+	Weapons.hand(o, gun)
 	if u.side_of == "" and seen > 1.5: return
 	if not armed or u.cool > 0.0 or d > 24.0 or d < 1.2 or absf(o.h - p.h) > (30.0 if p.aloft else 4.0) or not _sees(o.x, o.y, o.h): return
 	u.cool = randf_range(0.7, 1.5)
@@ -585,6 +588,7 @@ var _blow := Vector3.ZERO          # what knocked the player over: from x, y, po
 func hurt_player(n: float, from := Vector2.INF, power := 0.6) -> void:
 	if not on or Game.sandbox.on or frozen() or n <= 0.0 or Game.feats.on("skin") or Game.magic.shield(): return
 	Game.impact.hurt(n, from); Game.tally.wound(n)
+	if n > 3.0 and Deed.of(Game.player.ped) == Deed.NONE: Deed.me(Deed.HIT_HEAD if randf() < 0.35 else Deed.HIT_CHEST)
 	_blow = Vector3(from.x, from.y, power) if from != Vector2.INF else Vector3(Game.player.x - 1.0, Game.player.y, 0.3)
 	var soak := minf(armour, n * 0.7)
 	armour -= soak; n -= soak
@@ -658,7 +662,7 @@ func _update_torches(dt: float) -> void:
 			if near.any(func(c: CarBody) -> bool: return absf(c.h - o.h) < 1.5 and c.distance_to_point(to.x, to.y) < minf(0.3, c.distance_to_point(o.x, o.y))): continue
 			m.yaw = a
 			o.place(to.x, to.y, g, lerp_angle(o.yaw, a, minf(1.0, dt * 10.0)))
-			o.gait += speed / Game.size * dt * 2.9
+			o.gait += speed / Game.size * dt * PedBody.stride(1.0, 0)
 			break
 		o.burnt = 0.55 * m.t / TORCH
 		Game.fx.fire(o.x, o.y, o.h + (0.5 + 0.7 * randf()) * o.size, 0.17 * o.size, 0.4, dt)

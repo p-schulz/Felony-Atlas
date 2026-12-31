@@ -93,7 +93,7 @@ func use() -> bool:
 	var up := absf(Game.player.h - c.roof.z) < absf(Game.player.h - c.at.z)
 	var level := c.top if up else c.at.z
 	if absf(c.z - level) > 0.3:
-		c.goal = level; c.idle = 12.0
+		c.goal = level; c.idle = 12.0; Deed.me(Deed.USE)
 		Bus.note.emit("It is on its way.")
 		return true
 	if c.kind != "cradle" or not _hours() or up: board(c); return true

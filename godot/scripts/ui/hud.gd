@@ -159,6 +159,7 @@ func _ready() -> void:
 		_banner_left = maxf(2.6, sub.length() * 0.06))
 	Bus.district.connect(func(n: String, parents: String) -> void:
 		_district.text = ", ".join([n, parents]) if parents else n
+		if Comic.enabled(): comic.card(n, parents); return
 		_place_name.text = n; _place_sub.text = parents
 		_place_left = 3.4)
 	Bus.note.connect(func(t: String) -> void: _note.text = tr(t); _note.visible = true; _note_left = 2.0)
