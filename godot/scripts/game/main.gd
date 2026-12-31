@@ -833,10 +833,20 @@ var _shine := 0.0
 ## The ink look (Settings "inked", shaders/ink.gdshaderinc): black, two tones and red. On all the time, or in films only;
 ## the trailers show the city as it is.
 var _inked := false
-func _inks() -> void:
-	var on: bool = not world.semantic and (Settings.get_value("inked") == "always" or Settings.get_value("inked") == "films" and Cinema.on and not film.title)
-	if on != _inked: _inked = on; world.inked = on; world.apply_lighting(); _apply_screen()
-	if not on: return
+## It turns to ink and back again, in the steps of the comic: before a page (paged, ComicPages), and with a film.
+var paged := false
+var turned := 0.0
+const TURN := 1.3                  # s
+func _inks(dt := 0.0) -> void:
+	var look: String = Settings.get_value("inked")
+	var to := 1.0 if paged or look == "films" and Cinema.on and not film.title and not film.homeward() else 0.0
+	# A film that comes out of the dark is ink from its first picture on.
+	turned = to if veil.off or Cinema.on and to > 0.0 and film.rising() else move_toward(turned, to, dt / TURN)
+	var k: float = 0.0 if world.semantic else 1.0 if look == "always" or turned >= 1.0 else ComicPages.held(turned * TURN) / TURN
+	if k != world.inked: _inked = k > 0.0; world.inked = k; world.apply_lighting(); _apply_screen()
+	if not _inked: return
+	# Nobody drew rings and arrows into the panels.
+	if paged and k >= 1.0: _ring.visible = false; Game.fx.marker.visible = false; Game.fx.booth.halo.visible = false
 	var m: ShaderMaterial = screen.material
 	# The strokes lie on the ground: where it is, and which way each corner of the picture looks.
 	var b := camera.global_basis
@@ -855,7 +865,7 @@ var _survey := 0.0                 # the view of the scanner
 func _apply_screen() -> void:
 	var m: ShaderMaterial = screen.material
 	screen.visible = not world.semantic and (world.glow or world.retro or Settings.get_value("contrast") != 100 or Settings.get_value("brightness") != 100 or Settings.get_value("saturation") != 100 or _drained > 0.0 or _survey > 0.0 or _drunk > 0.0 or _inked)
-	m.set_shader_parameter("ink", 1.0 if _inked else 0.0)
+	m.set_shader_parameter("ink", world.inked)
 	for k: String in Settings.INKED: m.set_shader_parameter(k, Settings.get_value(k) / 100.0 * (0.35 if k == "ink_hue" else 1.0))
 	m.set_shader_parameter("ink_px", maxf(1.0, get_window().size.y / 800.0))
 	for k: String in ["brightness", "contrast", "saturation"]: m.set_shader_parameter(k, Settings.get_value(k) / 100.0)
@@ -1349,7 +1359,7 @@ func _draw_agents() -> void:
 func _camera(dt: float) -> void:
 	if Cinema.on: film.frame(dt)
 	else: follow_player(dt)
-	_inks()
+	_inks(dt)
 ## A film is over. After the first one the phone may say why it rings.
 func _film_over() -> void:
 	if not Game.running or film.title: return

@@ -23,17 +23,17 @@ plays. So the look has to work as an option for the whole game, or it is seen fo
 - [x] **Hatching** in the half tone, fixed to the world, not to the screen, or it swims when the camera moves
 - [x] **People and vehicles**: the screen pass alone is clean enough, their own shaders stay as they are. Ground and floors had to become plainer instead
 - [x] **People held** at 12 poses a second in films only. The game and the camera stay smooth: others tried 24 for a whole game and dropped it
-- [x] Options > Graphics > **Ink look**: off, films, always. Default: off until the pictures are approved, then films
+- [x] Options > Graphics > **Ink look**: off, films, always. Default: films
 - [x] Sliders in developer mode, next to those for the comic picture (F6)
 - **Risk**: signs, map markers and the road at night must stay readable. "Always" may turn out as a pretty mode nobody drives in
 - **Gate**: pictures of five places by day, by night, in rain. If it is not better there, stages 2 and 3 are done without it
 
 ## 2. From film to page (80 % if stage 1 holds, 60 % without)
 
-- [ ] The last picture of the city freezes, turns to ink and becomes the first panel; the end goes the same way backwards
-- [ ] The slow fade to and from black stays for sequences that begin in the dark. Never both
-- [ ] A panel can hold a live view of the city: the place the call is about, the car that waits. One at a time, small, off on weak devices
-- [ ] Camera in films: low angles, something black in front, light through blinds. New shots for the opening film; the trailers stay as they are
+- [x] The last picture of the city freezes, turns to ink and becomes the first panel; the end goes the same way backwards
+- [x] The slow fade to and from black stays for sequences that begin in the dark. Never both
+- [x] A panel can hold a live view of the city: the place the call is about, the car that waits. One at a time. It costs nothing extra: the page has a hole where the city shows
+- [x] Camera in films: low angles, something black in front, light through blinds. New shots for the opening film; the trailers stay as they are
 
 ## 3. Dark deco for the interface (65 %)
 

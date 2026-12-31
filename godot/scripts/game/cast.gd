@@ -162,10 +162,10 @@ func _shots(lines: Array, s: Dictionary) -> Array[Dictionary]:
 		var from: Vector3
 		var to: Vector3
 		if wide:
-			from = mid + Vector3(side.x, side.y, 0) * (3.9 if i == 0 else 3.0) * k + Vector3(-u.x, -u.y, 0) * 1.1 * k + Vector3(0, 0, 1.75 * k); to = mid + Vector3(0, 0, 1.15 * k)
+			from = mid + Vector3(side.x, side.y, 0) * (3.9 if i == 0 else 3.0) * k + Vector3(-u.x, -u.y, 0) * 1.1 * k + Vector3(0, 0, (0.5 if i == 0 else 1.75) * k); to = mid + Vector3(0, 0, (1.3 if i == 0 else 1.15) * k)          # the first one from below
 		else:
 			var back := 1.35 if close else 2.5
-			from = speaker - Vector3(d.x, d.y, 0) * back * k + Vector3(side.x, side.y, 0) * (0.72 if close else 0.85) * k + Vector3(0, 0, 1.68 * k); to = speaker + Vector3(0, 0, (1.52 if close else 1.36) * k)
+			from = speaker - Vector3(d.x, d.y, 0) * back * k + Vector3(side.x, side.y, 0) * (0.72 if close else 0.85) * k + Vector3(0, 0, (1.3 if close else 1.68) * k); to = speaker + Vector3(0, 0, (1.52 if close else 1.36) * k)
 		var part := Cinema.open_part(to, from)
 		if part < 1.0: from = to.lerp(from, clampf(part - 0.1, 0.3, 1.0))
 		var drift := Vector3(side.x, side.y, 0) * 0.12 * k * (1.0 if i % 2 else -1.0)
@@ -176,6 +176,8 @@ func _shots(lines: Array, s: Dictionary) -> Array[Dictionary]:
 		out.append({ "secs": maxf(2.4, 1.0 + text.length() / 17.0), "skip": true, "far": 150.0, "begin": mouth, "said": [who, text],
 			"eye": func(q: float, _t: float) -> Array: return [from + drift * q, to, lens - q * 1.2] })
 		if Game.world.night > 0.5: out[-1].lamp = 0.7
+		if i == 0: out[-1].front = "window" if Game.world.inside else "rail"
+		elif close and Game.world.inside: out[-1].slats = true
 		last = who
 	out[-1].fade = [0.0, 0.0]
 	return out

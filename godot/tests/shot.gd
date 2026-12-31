@@ -62,6 +62,7 @@ func _ready() -> void:
 		if a.has("drive"): Game.player.enter(Game.new_car("car", Game.player.x, Game.player.y, float(a.h), float(a.get("yaw", "1")), 0xb3202a, -90))
 	if a.has("wet"): main.world.weather.wet = 1.0; main.world.weather.puddles = 0.2
 	if a.has("cover"): main.world.weather.cover = 1.0
+	if a.has("turn") or a.has("intro"): await _strip(main, a); return
 	if a.has("guide"): await _guide(main, a.guide, float(a.get("yaw", "0")), int(a.get("nth", "0"))); return
 	if a.has("drunk"): Game.tipsy.drink(4); Game.tipsy.amount = 1.0
 	if a.has("car"): main.use(); main.use()
@@ -614,6 +615,47 @@ func _guide(main: Node, out: String, yaw: float, nth: int) -> void:
 		for i in 3: await RenderingServer.frame_post_draw
 		var img := get_viewport().get_texture().get_image()
 		img.resize(640, 480, Image.INTERPOLATE_LANCZOS); img.save_webp("%s/%s.webp" % [out, mode], true, 0.85)
+	get_tree().quit()
+## turn=<folder> mission=legend part=in|at|out act=1: the city becomes a page and comes back, picture by picture.
+## intro=<folder>: the shots of the opening film, two pictures of each. Both with inked=films.
+func _strip(main: Node, a: Dictionary) -> void:
+	var g: ComicPages = main.pages
+	var n := [0]
+	var snap := func(name_: String) -> void:
+		for i in 2: await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png("%s/%02d-%s.png" % [a.get("turn", a.get("intro")), n[0], name_]); n[0] += 1
+	main.tilt = true; main.hud.visible = false; main.touch.visible = false
+	for i in 20: main.advance(0.05, Intent.new())
+	if a.has("intro"):
+		main.film.play(Intro.shots())
+		var shots: Array = main.film._shots
+		for i in shots.size():
+			for k: float in ([0.27, 0.55] if i == 0 else [0.5]):
+				var d: float = shots[i].secs * k - main.film.t
+				for q in ceili(d / 0.1): main.film.tick(d / ceilf(d / 0.1)); main.advance(0.1 * main.film.pace, main.film.keys)
+				await snap.call("shot%d" % i)
+			main.film.tick(shots[i].secs - main.film.t + 0.001)
+			if not main.film.on: break
+			main.advance(0.05, main.film.keys)
+		get_tree().quit(); return
+	var m: Dictionary = Story.data.missions.filter(func(q: Dictionary) -> bool: return q.id == a.get("mission", "legend"))[0]
+	var how := { "part": a.get("part", "in"), "mission": m, "n": 0, "cast": ["mira"] }
+	if a.has("act"): how.act = int(a.act)
+	main.show_pages(Game.story._lines(m.intro, { "x": 0.0, "y": 0.0 }), how, Callable())
+	g.set_process(false)
+	await snap.call("before")
+	while not g._here(): await get_tree().process_frame
+	for q: Array in [["ink", 6], ["ink", 5], ["ink", 5], ["full", 6], ["fly", 6], ["fly", 3], ["page", 24], ["page", 90]]:
+		for i in q[1]: g._process(0.05)
+		await snap.call(q[0])
+	main._escape()
+	for i in 2: for j in 4: g._process(0.05)
+	await snap.call("back")
+	for i in 20: if g.visible: g._process(0.05)
+	for k in 3:
+		main.advance(0.05, Intent.new()); await snap.call("lift")
+		for i in 7: main.advance(0.05, Intent.new())
+	main.hud.visible = false; await snap.call("after")
 	get_tree().quit()
 func _save(out: String) -> void:
 	for i in (1 if _row else 4): await RenderingServer.frame_post_draw

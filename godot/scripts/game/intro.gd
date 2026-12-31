@@ -9,6 +9,8 @@ static func shots() -> Array[Dictionary]:
 	var out: Array[Dictionary] = [_roofs()]
 	var s := _street()
 	if s: out.append(s)
+	s = _tower()
+	if s: out.append(s)
 	if Game.jobs.state == "ringing": out.append(_phone())
 	out.append(_you())
 	out.append({ "secs": 2.6, "home": true })
@@ -22,7 +24,7 @@ static func _roofs() -> Dictionary:
 	# Not through a tower.
 	var lift := 0.0
 	for i in 12: var q := _over(at, a0, i / 11.0); lift = maxf(lift, Cinema.roof(q.x, q.y) + 12.0 - q.z)
-	return { "secs": 6.8, "far": 330.0, "fade": [1.6, 0.0], "eye": func(k: float, _t: float) -> Array:
+	return { "secs": 6.8, "far": 330.0, "fade": [1.6, 0.0], "front": "blinds", "eye": func(k: float, _t: float) -> Array:
 		var q := _over(at, a0, k)
 		return [q + Vector3(0, 0, lift), at + Vector3(0, 0, 6.0), 40.0],
 		"words": [[1.3, 2.5, "line", _t("Every street in this town is real.")], [4.0, 2.6, "line", _t("So is every dead end.")]] }
@@ -44,7 +46,7 @@ static func _street() -> Dictionary:
 		var eye := Vector2(q.x, q.y) + side * 2.9
 		var h := m.height(eye.x, eye.y, q.h, 1.0)
 		if is_nan(h) or absf(h - q.h) > 0.6 or m.near_lane(eye.x, eye.y, 1.9, false) >= 0: continue
-		var from := Vector3(eye.x, eye.y, h + 1.0)
+		var from := Vector3(eye.x, eye.y, h + 0.55)          # as low as a dog
 		var seen := Cinema.open_part(from, from - Vector3(u.x, u.y, 0.0) * 110.0)
 		var s := seen + (0.25 if m.speed_limit(q.x, q.y, q.h) > 11.0 else 0.0)
 		# Cars to see, and no post in front of the lens.
@@ -55,15 +57,39 @@ static func _street() -> Dictionary:
 	if score < 0.3: return {}
 	return { "secs": 4.6, "eye": func(k: float, _t: float) -> Array:
 		var from: Vector3 = best.from + best.u * 4.0 * (k - 1.0)
-		return [from, from - best.u * 26.0 - best.side * (2.0 + 1.5 * k) + Vector3(0, 0, 1.2), 34.0],
+		return [from, from - best.u * 26.0 - best.side * (2.0 + 1.5 * k) + Vector3(0, 0, 2.6), 36.0],
 		"words": [[0.5, 3.6, "sign", best.name]] }
+## The tallest house around, seen from its foot: whoever sits up there looks down on everybody.
+static func _tower() -> Dictionary:
+	var at := _here()
+	var top := Vector3.ZERO
+	for i in 40: for r: float in [35.0, 60.0, 90.0, 125.0, 160.0]:
+		var q := at + Vector3(cos(i * TAU / 40), sin(i * TAU / 40), 0) * r
+		var h := Cinema.roof(q.x, q.y)
+		if h - r * 0.02 > top.z - Vector2(top.x - at.x, top.y - at.y).length() * 0.02: top = Vector3(q.x, q.y, h)
+	if top.z < at.z + 9.0: return {}
+	var best := {}
+	var score := 0.0
+	var high := top.z - at.z
+	for i in 32: for f: float in [0.55, 0.8, 1.15]:
+		var u := Vector2.from_angle(i * TAU / 32)
+		var q := Vector2(top.x, top.y) + u * (high * f + 8.0)
+		var g := Game.map.height(q.x, q.y, at.z, 1.0)
+		if is_nan(g) or Cinema.roof(q.x, q.y) > g + 0.5 or Game.map.blocked(q.x, q.y, g) or not Game.boxes_near(q.x, q.y, 3.0, null).is_empty(): continue
+		var eye := Vector3(q.x, q.y, g + 0.45)
+		var s := Cinema.open_part(eye, top + Vector3(0, 0, 0.5)) - absf(f - 0.8) * 0.3
+		if s > score: score = s; best = { "eye": eye, "u": Vector3(u.x, u.y, 0.0) }
+	if score < 0.6: return {}
+	return { "secs": 4.2, "eye": func(k: float, _t: float) -> Array:
+		return [best.eye - best.u * 1.8 * k, Vector3(top.x, top.y, lerpf(best.eye.z + high * 0.45, best.eye.z + high * 0.72, smoothstep(0.0, 1.0, k))), 58.0],
+		"words": [[0.6, 3.2, "line", _t("Somebody up there keeps the map.")]] }
 static func _phone() -> Dictionary:
 	var j := Game.jobs
 	var at := Vector3(j.booth_at.x, j.booth_at.y, j.booth_h + 1.35)
 	var a := _side(at, 6.0, 0.5, (j.booth_front - j.booth_at).angle())
-	return { "secs": 4.4, "eye": func(k: float, _t: float) -> Array:
+	return { "secs": 4.4, "front": "rail", "eye": func(k: float, _t: float) -> Array:
 		var d := Vector2.from_angle(a + 0.32 * (k - 0.5)) * lerpf(6.0, 3.6, smoothstep(0.0, 1.0, k))
-		return [at + Vector3(d.x, d.y, lerpf(0.6, 0.25, k)), at + Vector3(0, 0, 0.1), 40.0],
+		return [at + Vector3(d.x, d.y, lerpf(-0.75, -0.55, k)), at + Vector3(0, 0, 0.35), 42.0],
 		"words": [[0.7, 3.4, "line", _t("The phone rings. It is for you.")]] }
 ## Over the shoulder, with the town in front.
 static func _you() -> Dictionary:

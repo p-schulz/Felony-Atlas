@@ -2619,15 +2619,16 @@ func t_again() -> void:
 ## The ink look: always, in films only, never.
 func t_ink() -> void:
 	await fresh()
+	main.veil.off = false
 	Settings.put("inked", "always"); await run(0.1)
-	ok(main._inked and main.world.inked and main.screen.visible, "the city is drawn in ink")
+	ok(main._inked and main.world.inked == 1.0 and main.screen.visible, "the city is drawn in ink")
 	Settings.put("inked", "films"); await run(0.1)
-	ok(not main._inked and not main.world.inked, "in films only: not while one plays")
-	main.film.play([{ "secs": 9.0, "eye": func(_k: float, _t: float) -> Array: return [Vector3(0, 0, 20), Vector3(9, 9, 0)] }] as Array[Dictionary]); await run(0.1)
-	ok(main._inked, "but in a film")
-	main.film.title = true; await run(0.1)
+	ok(not main._inked and main.world.inked == 0.0, "in films only: not while one plays")
+	main.film.play([{ "secs": 9.0, "eye": func(_k: float, _t: float) -> Array: return [Vector3(0, 0, 20), Vector3(9, 9, 0)] }] as Array[Dictionary]); await run(0.6)
+	ok(main._inked and main.world.inked < 1.0, "but in a film, into which it turns")
+	main.film.title = true; await run(1.5)
 	ok(not main._inked, "and not in a trailer")
-	main.film.title = false; main.film.stop(); await run(0.1)
+	main.film.title = false; main.film.stop(); await run(1.5)
 	ok(not main._inked and main.film.on == false, "and gone after it")
 	# One name in two places once took the outlines away.
 	var names := {}
@@ -2671,6 +2672,21 @@ func t_pages() -> void:
 	main._escape()
 	ok(not g.visible and ends[0] == 2, "Escape skips all of it")
 	main.veil.off = false
+	# Out of the picture of the city, and back into it.
+	Settings.put("inked", "films")
+	main.show_pages(Game.story._lines(m.intro, { "x": 0.0, "y": 0.0 }), { "part": "in", "mission": m }, func() -> void: ends[0] += 1)
+	g.set_process(false)
+	ok(g._stage == ComicPages.TURN and not main.veil.visible and g._pages[0].panels[0].has("city"), "the city turns to ink, without the dark")
+	for i in 400:
+		if g._stage == ComicPages.READ: break
+		g._process(0.05); if not g._here(): await get_tree().process_frame
+	ok(g._stage == ComicPages.READ and main.world.inked == 1.0 and g._full == 0.0 and g._shown == 1, "and is the first picture of the page")
+	main._escape(); ok(g.visible and g._stage == ComicPages.BACK, "it comes back over the page")
+	for i in 40: if g.visible: g._process(0.05)
+	ok(not g.visible and ends[0] == 3 and main.world.inked == 1.0 and not main.veil.visible, "still in ink when the game goes on")
+	await run(2.0); ok(main.world.inked == 0.0 and not main._inked, "which runs off")
+	# Whoever does not want ink gets the dark.
+	ends[0] = 2; Settings.put("inked", "off")
 	main.show_pages(Game.story._lines(m.intro, { "x": 0.0, "y": 0.0 }), { "part": "in", "mission": m }, func() -> void: ends[0] += 1)
 	ok(g._stage == ComicPages.SINK and main.veil.visible, "first the city goes dark")
 	main.veil.k = 1.0
@@ -2679,7 +2695,7 @@ func t_pages() -> void:
 	main.veil.k = 0.2; main._escape(); ok(g.visible and ends[0] == 2, "it does not end at once")
 	main.veil.k = 1.0; await get_tree().process_frame
 	ok(not g.visible and ends[0] == 3 and main.veil.k > 0.9 and main.away(), "but in the dark, where the city still waits")
-	main.veil.clear(); main.veil.off = true
+	main.veil.clear(); main.veil.off = true; Settings.put("inked", "films")
 	main.menu.visible = true
 	main.tell_prologue()
 	ok(g.visible and not main.menu.visible and g._pages.size() > 5, "the prologue")

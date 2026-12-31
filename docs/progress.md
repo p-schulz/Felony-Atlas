@@ -1471,12 +1471,26 @@ and half of `small`). Chapters above that speak of parity describe how it was. W
 
 ## The ink look, a trial
 
-- Options > Graphics > **Ink look**: off, in films, always. Off by default until it is approved. The trailers never use it. First stage of `docs/ink-and-assets-plan.md`.
+- Options > Graphics > **Ink look**: off, in films (the default), while playing too. The trailers never use it. First stage of `docs/ink-and-assets-plan.md`.
 - `shaders/ink.gdshaderinc`, part of the picture pass (`screen.gdshader`), so it costs no second copy of the screen: grain is averaged away (16 samples a pixel), brightness cut into black, two tones and light, with other limits by night. Red keeps its own three tones, lamps turn amber, other colours keep a third of themselves.
 - The edges waver and are redrawn eight times a second, twice with flashing lights off. The strokes lie on the ground: `Main._inks` passes on the camera every frame, and there are twice as many each time the ground is half as far away.
-- `lx_ink` tells the other shaders: ground, floors and boards lose most of their pattern, the sky is black over red with long clouds, the city fades into that red (`World.inked`).
+- `wx_inked` tells the other shaders: ground, floors and boards lose most of their pattern, the sky is black over red with long clouds, the city fades into that red (`World.inked`).
 - In films people keep each pose for a twelfth of a stride (`AgentView::held`); where they are, vehicles and the camera do not jump. That is in the C++ core. Older libraries work without it.
 - Sliders in developer mode, below those for the comic picture: black, strokes, shaky hand, colour.
 - Pictures: `tests/shot.tscn -- inked=always`, with `scene=meet scenes=film mission=true_north line=3` for a talk.
 - Seen in still pictures only: how it moves, what it costs on a real graphics card and on a phone is not known. Dark cars at night are hard to tell from the road.
 - Test: `only=ink`.
+
+## From film to page
+
+- A comic page no longer comes out of the dark but out of the city: its picture turns to ink in 1.3 s, dark places and corners first, rests a moment and shrinks to the first panel. At the end it grows out of the last panel over everything, and the ink runs off while one plays on. `ComicPages` TURN, LAND, BACK; `Main._inks` turns.
+- The first panel stays alive: the city is still drawn behind the page, and the panel is a hole that shows it (`shaders/comic_city.gdshader`, a copy of the screen before the page). No second camera, so it needs no exception for weak devices. Rings and arrows are left out of it.
+- An act's name is written over the city. An answer in the middle of a talk gets a panel of its own for it.
+- The slow fade from and to black stays for the prologue, for the last page of the story and for whoever switches the ink look off. Never both.
+- Films turn too: the city runs into ink when one begins in the middle of the game, and out of it on the way back to the player's camera. One that comes out of the dark is ink from its first picture.
+- Camera: talks as films begin near the ground, past a railing outdoors or through a window frame indoors; close shots indoors have the shade of blinds on them. Shots take `front` ("blinds", "rail", "window") and `slats` (`Cinema`), drawn in the ink look only.
+- Opening film: begins behind blinds that open, the street from a dog's height, the phone booth from below, and a new shot from the foot of the tallest house around. The trailers stay as they are.
+- Fixed on the way: the trial had used the shader global `lx_ink`, which already was the thickness of the outlines. With the ink look off there were none. The test `ink` now looks for names used twice.
+- Pictures: `tests/shot.tscn -- inked=films turn=<folder> mission=return_to_sender`, or `act=2`, or `intro=<folder>`.
+- Seen in still pictures, step by step, on the simple renderer. Not known: how it feels, and what it costs on a phone.
+- Tests: `only=ink,pages`.

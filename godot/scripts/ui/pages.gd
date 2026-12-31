@@ -53,6 +53,12 @@ var _then := Callable()
 var _loading := {}                 # path -> true
 var _skip := Rect2()
 var _shape := false                # upright?
+var _city := false                 # comes out of the picture of the city and goes back into it; else out of the dark
+var _full := 0.0                   # how much of the screen the panel with the city fills: 1 all of it
+var _focus := Vector2(0.5, 0.5)    # where the player is in that picture
+var _under: Frame                  # the city behind the first page of an act
+var _back: Frame                   # and over the last page, on its way back
+var _behind := BackBufferCopy.new()
 
 ## One panel: the picture, the air in front of it, its edge.
 class Frame extends Control:
@@ -62,6 +68,8 @@ class Frame extends Control:
 	var inner := Rect2()           # what is surely inside it
 	var age := -1.0                # s since it appeared
 	var page: ComicPages
+	var quad := PackedVector2Array()   # its four corners when it is in its place
+	var live: Control              # the city, just as it looks now
 	var air := Control.new()
 	var edge := Control.new()
 	static var _breath: ShaderMaterial
@@ -73,11 +81,37 @@ class Frame extends Control:
 	func move(t: float) -> void:
 		visible = age >= 0.0
 		if not visible: return
+		if spec.has("city"): _move_city(); return
 		var k := 1.0 - pow(1.0 - clampf((ComicPages.held(age) + 0.12) / (0.3 if spec.torn else 0.5), 0.0, 1.0), 3.0)
 		modulate.a = k
 		position = Vector2((1.0 - k) * (90.0 if spec.torn else 36.0) * (1.0 if spec.i % 2 else -1.0), 0)
 		if spec.torn and Settings.get_value("shake"): position += Vector2(sin(t * 61.0), cos(t * 53.0)) * 9.0 * maxf(0.0, 1.0 - age * 3.0)
 		queue_redraw(); air.queue_redraw()
+	## From the whole screen to its place on the page, or the other way round.
+	func _move_city() -> void:
+		if not live:
+			live = Control.new(); live.mouse_filter = MOUSE_FILTER_IGNORE
+			live.material = ShaderMaterial.new(); live.material.shader = load("res://shaders/comic_city.gdshader")
+			live.draw.connect(_draw_city); add_child(live); move_child(live, 0)
+			air.visible = false
+		var k := smoothstep(0.0, 1.0, page.full())
+		var s := page.size
+		var q := PackedVector2Array()
+		for i in 4: q.append(quad[i].lerp([Vector2.ZERO, Vector2(s.x, 0), s, Vector2(0, s.y)][i], k))
+		poly = page._tear(q, spec.i) if spec.torn and k < 0.5 else q
+		box = Rect2(q[0], Vector2.ZERO)
+		for v in q: box = box.expand(v)
+		queue_redraw(); live.queue_redraw(); edge.queue_redraw()
+	func _draw_city() -> void:
+		var k := smoothstep(0.0, 1.0, page.full())
+		var s := page.size
+		var near := 1.0 + 0.12 * (1.0 - k) * (1.0 + 0.4 * sin(ComicPages.held(age, 5.0) * 0.32))
+		var scale_ := minf(1.0, minf(s.x / box.size.x, s.y / box.size.y)) / near
+		var half := box.size * scale_ / s / 2.0
+		var mid := Vector2(0.5, 0.5).lerp(page._focus, 1.0 - k).clamp(half, (Vector2.ONE - half).max(half))
+		var uv := PackedVector2Array()
+		for v in poly: uv.append(mid + (v - box.get_center()) * scale_ / s)
+		live.draw_polygon(poly, PackedColorArray([Color.WHITE]), uv)
 	## Lightning, twice in a while; how bright it is just now.
 	func flash() -> float:
 		if not spec.flash or not Settings.get_value("flashes"): return 0.0
@@ -119,6 +153,7 @@ class Frame extends Control:
 			var out := PackedVector2Array()
 			for v in poly: out.append(v + (v - c).normalized() * 18.0 * page.unit())
 			draw_colored_polygon(out, INK)
+		if spec.has("city"): return
 		var g := ground()
 		var bolt := flash()
 		put(self, page.pic(spec.pic), g * span(Rect2(0, 0, 1600, 1000)), Color(0.34, 0.3, 0.36) if spec.has("dark") else Color.WHITE)
@@ -150,7 +185,8 @@ class Frame extends Control:
 	func _draw_edge() -> void:
 		var line := poly.duplicate()
 		line.append(line[0]); line.append(line[1])
-		edge.draw_polyline(line, BONE, (5.0 if spec.torn else 4.0) * page.unit(), true)
+		var wide := (5.0 if spec.torn else 4.0) * page.unit() * (1.0 - page.full() if spec.has("city") else 1.0)
+		if wide > 0.2: edge.draw_polyline(line, BONE, wide, true)
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT); mouse_filter = MOUSE_FILTER_STOP; clip_contents = true
@@ -159,6 +195,8 @@ func _ready() -> void:
 	_grade.material = ShaderMaterial.new(); _grade.material.shader = load("res://shaders/comic_grade.gdshader")
 	_grade.set_anchors_and_offsets_preset(PRESET_FULL_RECT); _grade.mouse_filter = MOUSE_FILTER_IGNORE
 	_copy.copy_mode = BackBufferCopy.COPY_MODE_VIEWPORT
+	# The city as it is before this page is drawn over it.
+	_behind.copy_mode = BackBufferCopy.COPY_MODE_VIEWPORT; _behind.show_behind_parent = true; _behind.visible = false; add_child(_behind)
 	for c: CanvasItem in [_copy, _grade, _over]: add_child(c)
 	resized.connect(func() -> void: if visible: _cut())
 	visible = false; set_process(false); set_process_input(false)
@@ -171,18 +209,32 @@ static func fits(mission: Dictionary) -> bool:
 		and not mission.has("own") and not mission.has("gen") and table().missions.has(mission.get("id", ""))
 func unit() -> float: return clampf(minf(size.x, size.y * 1.6) / 1600.0, 0.4, 2.4) if not _shape else clampf(size.x / 900.0, 0.4, 2.4)
 
-## Out of the dark, into the dark: the city sinks into black, the page comes out of it, and at the end the other way round.
-enum { READ, SINK, RISE, END }
+## Out of the city, back into the city: its picture turns to ink (Main._inks) and shrinks to the first panel, in which it stays
+## alive; at the end it grows over the page and the ink runs off again (TURN, LAND, BACK). Whoever switched the ink look off,
+## and what does not begin in the city, comes out of the dark and goes back into it (SINK, RISE, END). Never both.
+enum { READ, SINK, RISE, END, TURN, LAND, BACK }
+const FLY := 0.55                  # s, from the whole screen to its place
+const REST := 0.35                 # s before that
+func full() -> float: return clampf(_full, 0.0, 1.0)
+static func from_city(how: Dictionary) -> bool: return Game.running and how.part != "prologue" and Settings.get_value("inked") != "off" and not Game.world.semantic and not Game.main.get_viewport().disable_3d
 var _stage := READ
 func open(lines: Array, how: Dictionary, then := Callable(), dark := true) -> void:
+	_city = dark and from_city(how)
 	_pages = _write(lines, how)
 	if _pages.is_empty(): if then.is_valid(): then.call(); return
 	_then = then; mouse_filter = MOUSE_FILTER_STOP
 	visible = true; set_process(true); set_process_input(true)
 	_stage = READ; modulate.a = 1.0
-	if dark: _stage = SINK; modulate.a = 0.0; Game.main.veil.sink(1.3)
+	_behind.visible = _city; _dim = _city and how.get("end", false)
+	if _city:
+		_stage = TURN; modulate.a = 0.0; _full = 1.0 + REST / FLY; Game.main.paged = true
+		var cam: Camera3D = Game.main.camera
+		var who := World.to_godot(Game.player.x, Game.player.y, Game.player.h + 1.1 * Game.size)
+		_focus = Vector2(0.5, 0.5) if cam.is_position_behind(who) else (cam.unproject_position(who) / size).clamp(Vector2(0.2, 0.2), Vector2(0.8, 0.8))
+	elif dark: _stage = SINK; modulate.a = 0.0; Game.main.veil.sink(1.3)
 	_loading.clear()
 	for p in _pages: for q: Dictionary in p.panels:
+		if q.has("city"): continue
 		var need: Array = [q.pic] + (["n-bar"] if NEON.has(q.place) else [])
 		for f: Dictionary in q.figs + q.stand: need.append(f.pic); if f.has("rim"): need.append(f.rim)
 		for n: String in need:
@@ -209,7 +261,7 @@ func _tint(clock := Time.get_ticks_msec() / 1000.0) -> void:
 	m.set_shader_parameter("fall", Settings.get_value("comic_rain") / 100.0); m.set_shader_parameter("grain", Settings.get_value("comic_grain") / 100.0)
 	var on := false
 	for k: String in ["brightness", "contrast", "saturation", "warmth", "vignette"]:
-		var v: int = Settings.get_value("comic_" + k)
+		var v := lerpf(Settings.get_value("comic_" + k), Settings.COMIC["comic_" + k], full())       # the city has its own
 		_grade.material.set_shader_parameter(k, v / 100.0); on = on or v != Settings.COMIC["comic_" + k]
 	_grade.visible = on; _copy.visible = on
 ## Page n of the prologue behind the menu; -1: away with it. Pages that are being read stay as they are.
@@ -260,9 +312,13 @@ func _here() -> bool:
 func stop(go_on := true, dark := false) -> void:
 	if not visible: return
 	_stage = READ; modulate.a = 1.0
-	if not dark: Game.main.veil.clear()
+	if not dark: Game.main.veil.clear(); Game.main.turned = 0.0
+	if Game.main.paged: Game.fx.booth.halo.visible = true
+	Game.main.paged = false; _behind.visible = false; _full = 0.0
 	visible = false; set_process(false); set_process_input(false); _pace(false)
 	for f in _frames: f.queue_free()
+	for f: Frame in [_under, _back]: if f: f.queue_free()
+	_under = null; _back = null
 	_frames.clear(); _pages.clear()
 	for f: String in _loading: if _loading[f] == null: ResourceLoader.load_threaded_get(f)
 	_loading.clear()
@@ -272,14 +328,48 @@ func stop(go_on := true, dark := false) -> void:
 ## The same, slowly. Asked for again meanwhile: at once.
 func leave() -> void:
 	if not visible: return
-	if _stage == READ or _stage == RISE:
+	if _city and not _dim:
+		if _stage in [READ, LAND]:
+			_grow()
+			if not Game.main.veil.off: return
+		stop(true, true); return       # the ink runs off by itself, or stays for what comes next
+	if _stage in [READ, RISE, TURN, LAND]:
 		_stage = END; Game.main.veil.sink(2.0, true)
 		if not Game.main.veil.still(): return
 	stop(true, true)
+	if not visible and _dim: Game.main.turned = 0.0
 	if not visible: Game.main.veil.rise(1.6, 0.4)          # else the next sequence has begun, still in the dark
-## Where in the dark it is; false: nothing to read yet, or no more.
-func _dawn() -> bool:
+var _dim := false                  # begins in the city, but ends in the dark: the last page of all
+## The city comes back: it grows out of the last panel over everything.
+func _grow() -> void:
+	if _stage == LAND: _stage = BACK; return
+	_stage = BACK; _full = 0.0
+	_back = _city_frame(_frames[maxi(0, _shown - 1)].quad if _frames else PackedVector2Array([Vector2.ZERO, Vector2(size.x, 0), size, Vector2(0, size.y)]))
+	add_child(_back); move_child(_back, _copy.get_index()); _back.move(_t)
+	Game.sound.ui("title", -20.0)
+func _city_frame(quad: PackedVector2Array) -> Frame:
+	var f := Frame.new()
+	f.page = self; f.quad = quad; f.age = 0.0
+	f.spec = _panel("city", { "city": true })
+	return f
+## Where between city and page it is; false: nothing to read yet, or no more.
+func _dawn(dt: float) -> bool:
 	var veil: Veil = Game.main.veil
+	if _city: Game.main._inks(dt)
+	if _stage == TURN and (Game.main.turned >= 1.0 or Settings.get_value("inked") == "always") and _here():
+		modulate.a = 1.0
+		if _pages[_at].has("title"): _stage = READ
+		else: _stage = LAND; _frames[0].age = 0.0
+	if _stage == LAND:
+		_full -= dt / FLY
+		if _full <= 0.0 or veil.off: _full = 0.0; _stage = READ; _show()
+		return false
+	if _stage == BACK:
+		_full += dt / FLY
+		for b: Dictionary in _pages[_at].boxes: b.t = minf(b.t, 0.37 - _full)
+		if _full >= 1.15: stop(true, true)
+		elif _back: _back.move(_t)
+		return false
 	if _stage == SINK and veil.still() and _here():
 		_stage = RISE; modulate.a = 1.0; veil.rise(2.4, 0.4, true)
 		if _shown == 0: _show(); _frames[0].age = 1.0          # the first picture is there already
@@ -297,7 +387,8 @@ static func held(t: float, slower := 1.0) -> float:
 	var n: float = Settings.get_value("comic_steps") / slower
 	return floorf(t * n) / n
 func next() -> void:
-	if not _here() or _stage in [SINK, END]: return
+	if not _here() or _stage in [SINK, END, TURN, BACK]: return
+	if _stage == LAND: _full = 0.0; return
 	if _shown < _frames.size(): _show(); return
 	if _t < 0.25: return
 	if _at + 1 < _pages.size(): _turn(_at + 1)
@@ -317,7 +408,7 @@ func _process(dt: float) -> void:
 	var menu: StartMenu = Game.main.menu
 	_pace(not menu.visible or menu._page == "inks")
 	_tint()
-	if not _dawn() and _stage != END or not visible or not _here():
+	if not _dawn(minf(dt, 0.1)) and _stage != END or not visible or not _here():
 		for f in _frames: f.move(_t)
 		_over.queue_redraw(); return
 	dt = minf(dt, 0.1); _t += dt
@@ -331,7 +422,7 @@ func _process(dt: float) -> void:
 func _input(e: InputEvent) -> void:
 	var menu: StartMenu = Game.main.menu
 	if e is InputEventKey and e.keycode == KEY_F6 and Settings.get_value("dev"):
-		if e.pressed and not e.echo and not _stage in [SINK, END]:
+		if e.pressed and not e.echo and not _stage in [SINK, END, TURN, LAND, BACK]:
 			_stage = READ; Game.main.veil.clear()
 			if menu.visible: menu.leave_page()
 			else: menu.over_page()
@@ -418,6 +509,10 @@ func _write(lines: Array, how: Dictionary) -> Array[Dictionary]:
 		if not plain: p.say = [[who, text]]
 		p.mid = Vector2([560.0, 1040.0, 800.0][i % 3], 480.0) if p.figs else p.mid
 		panels.append(p); last = who
+	# The last picture of the city is the first of the page.
+	if _city and panels:
+		if panels[0].figs or panels[0].pic.begins_with("t-") or panels[0].say: panels.push_front(_panel("city", { "city": true }))
+		else: panels[0].merge({ "city": true, "place": "city", "stand": [], "wet": false, "flash": false }, true)
 	# A page holds three to five of them, an upright one no more than three.
 	var many := ceili(panels.size() / (4.5 if size.x >= size.y else 3.0))
 	var from := 0
@@ -493,6 +588,7 @@ func _title(place: String, words: Array, lines: Array) -> Dictionary:
 func _cut() -> void:
 	for f in _frames: remove_child(f); f.queue_free()
 	_frames.clear()
+	if _under: remove_child(_under); _under.queue_free(); _under = null
 	if _pages.is_empty(): return
 	_shape = size.y > size.x
 	var page := _pages[_at]
@@ -512,12 +608,19 @@ func _cut() -> void:
 		var a := Vector2(maxf(q[0].x, q[3].x), maxf(q[0].y, q[1].y)).max(Vector2.ZERO)
 		var b := Vector2(minf(q[1].x, q[2].x), minf(q[2].y, q[3].y)).min(size)
 		f.inner = Rect2(a, b - a)
+		f.quad = q.duplicate()
 		if page.torn: q = _tear(q, i)
 		f.poly = q; f.box = Rect2(q[0], Vector2.ZERO)
 		for v in q: f.box = f.box.expand(v)
 		if f.spec.stand: f.spec.wide = clampf(f.spec.tall / 0.42 * f.box.size.x / f.box.size.y, 500.0, 1600.0)
 		f.age = 9.0 if i < _shown else -1.0
 		add_child(f); _frames.append(f); f.move(_t)
+	# An act's name is written over the city it begins in.
+	if _city and _at == 0 and page.has("title"):
+		_under = _city_frame(PackedVector2Array([Vector2.ZERO, Vector2(size.x, 0), size, Vector2(0, size.y)]))
+		add_child(_under); move_child(_under, _behind.get_index() + 1); _under.move(_t)
+	elif _stage == READ: _full = 0.0
+	if _back: move_child(_back, -1)
 	for c: CanvasItem in [_copy, _grade, _over]: move_child(c, -1)
 	for i in page.boxes.size(): _place(page, page.boxes[i])
 	_over.queue_redraw()
@@ -584,7 +687,7 @@ func _draw_over() -> void:
 	if _pages.is_empty() or not _here(): return
 	var u := unit()
 	var page := _pages[_at]
-	if page.has("title"): _draw_title(page.title, u)
+	if page.has("title") and _stage != BACK: _draw_title(page.title, u)
 	for b: Dictionary in page.boxes:
 		var step: float = b.get("step", 0) * 1.7 + (0.9 if page.has("title") else 0.0)
 		var a := clampf((held(b.t) - 0.12 - step) / 0.25, 0.0, 1.0)
@@ -606,7 +709,7 @@ func _draw_over() -> void:
 		_over.draw_rect(r, Color(INK, 0.86 * a)); _over.draw_rect(r, Color(BONE, 0.5 * a), false, 1.5 * u)
 		_over.draw_string(f, r.position + Vector2(px * 0.6, px * 1.2), text, HORIZONTAL_ALIGNMENT_LEFT, -1, px, Color(BONE, a))
 		return r
-	if _sample: return
+	if _sample or _stage in [LAND, BACK]: return
 	var pad: bool = Game.main.pad.active
 	_skip = button.call(("" if Game.touch else (Signs.pad(Keys.no()) if pad else Signs.code(KEY_ESCAPE)) + " ") + tr("Skip"), false, 0.75)
 	_skip = _skip.grow(10.0 * u)

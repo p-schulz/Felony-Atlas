@@ -59,7 +59,7 @@ var values := {
 	"saturation": LOOK.saturation,
 	"shade": LOOK.shade,                                   # percent: how dark shade is against sunlight
 	"ink": 100,                                     # percent: how thick the outlines are
-	"inked": "off",                               # the city drawn in ink like the comic pages: "off", in "films", "always"
+	"inked": "films",                               # the city drawn in ink like the comic pages: "off", in "films", "always"
 	"leaves": "green",                              # until winter; season: blossom and autumn too
 	"textures": "plain" if light else "fine",       # fine: relief, and full size on the desktop
 	"lighting": "near" if light else "full",        # which lamps and headlights are real lights
