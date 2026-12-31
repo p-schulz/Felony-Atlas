@@ -2535,6 +2535,11 @@ func t_weapons() -> void:
 		run(0.4)
 		ok(k.cool > 0.0 or Weapons.LIST[id].cool < 0.45, "fires: " + id)
 	ok(w.fires.size() >= 1 or run(2.0, none, func() -> bool: return w.fires.size() > 0), "a fire burns")
+	var bad: Array = (Weapons.LIST.keys() + Weapons.EXTRAS.keys()).filter(func(id: String) -> bool: return id != "fist" and not Props.has(id))
+	bad.append_array(Props.names().filter(func(id: String) -> bool: return Props.mesh(id).surface_get_array_index_len(0) > 3600))
+	ok(bad.is_empty() and Weapons.arm("pistol") == 1 and Weapons.arm("umbrella") > Weapons.arm("wrench"), "a mesh for everything, none with more than 1200 triangles", bad)
+	w.ammo.smg = 5; w.refill()
+	ok(w.ammo.smg == 95 and w.ammo.bat == -1, "a box of rounds", w.ammo)
 	await fresh()
 	p = Game.player; k = Game.classic
 	var u := k.add_gang("ring", p.x + 6.0, p.y, p.h, 0xffffff)

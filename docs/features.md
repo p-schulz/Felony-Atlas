@@ -101,7 +101,8 @@ Everything, sorted. The short version is in the [README](../README.md#the-short-
 
 ## Weapons and damage
 
-- **Ten of them.** Fists, baseball bat, pistol, submachine gun, shotgun, assault rifle, Molotov, grenade, rocket launcher, flamethrower. Alphabetical order was not considered.
+- **Twelve of them.** Fists, baseball bat, crowbar, pipe wrench, pistol, submachine gun, shotgun, assault rifle, Molotov, grenade, rocket launcher, flamethrower. Alphabetical order was not considered.
+- **They look like what they are.** Same mesh in the hand, on the ground, on the wall of the gun shop. Police and gangs hold theirs too, so you see it coming.
 - **Body armour and first aid.** Lying around the city, as in no city ever.
 - **Snow remembers.** Footprints, tyre tracks, the spot where you fell over. They are real tracks by real idiots, and they fade after a few minutes.
 - **Cars remember.** Dents where you hit something, a bonnet that comes up, doors that hang, a bumper that drags, a windscreen with a spider in it. At some point parts of it stay behind. The garage fixes all of that and has opinions.

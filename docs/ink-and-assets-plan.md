@@ -80,10 +80,19 @@ Both Quaternius libraries are CC0 and have been looked through: 46 and 43 clips.
 | Crowbar, wrench, hammer, bolt cutters, megaphone, binoculars, camera, spray cans, drill | Poly Haven |
 | Bat, bottle, phone, cup, umbrella, bag, rocket launcher, flamethrower | our own, reworked to match |
 
-- [ ] One mesh a kind, two levels, one sheet of textures for all. In the hand, on the ground, on the wall of the gun shop and in the weapon wheel the same
-- [ ] Grips: where the hand holds it and where the second hand goes, per weapon
-- [ ] Crowbar and wrench as new melee weapons. They cost a line each in the table
+- [x] One mesh a kind, two levels, one sheet of textures for all. In the hand, on the ground, on the wall of the gun shop and in the weapon wheel the same
+- [x] Grips: where the hand holds it and where the second hand goes, per weapon
+- [x] Crowbar and wrench as new melee weapons. They cost a line each in the table
 - **Budget**: 1,200 triangles near, 250 far; 3 MB for all
+
+Built: see "Weapons and things in hands" in `docs/progress.md`. Different from the table:
+
+- The grenade and the binoculars are our own. Poly Haven's grenade is one on a stick, and its binoculars fell apart on the way from 19,362 to 1,000 triangles
+- The bat is Poly Haven's. It was good enough
+- No camera. The one there carries the name of a real maker
+- The assault rifle, the submachine gun and the shotgun are our own. A pack that fits was not found
+
+Open: someone who carries a crate, left over from stage 5.
 
 ## 7. Furniture (50 %)
 

@@ -1536,3 +1536,20 @@ and half of `small`). Chapters above that speak of parity describe how it was. W
 - Pictures: `tests/shot.tscn -- inked=films turn=<folder> mission=return_to_sender`, or `act=2`, or `intro=<folder>`.
 - Seen in still pictures, step by step, on the simple renderer. Not known: how it feels, and what it costs on a phone.
 - Tests: `only=ink,pages`.
+
+## Weapons and things in hands
+
+Weapons were three to six boxes each. Now there is a mesh for every one of them, and for what else people carry.
+
+- `tools/build-props.py` makes all 31: eleven from Poly Haven (CC0), reduced from up to 27,500 triangles to 1,200 at most, the rest modelled in the script from outlines, lathe parts and tubes. No real maker's name on any of them
+- One sheet for all: colour at 2048, and normals, roughness and metal at 1024. Our own parts have a strip of worn metal in every material, and every bevelled edge lies on it
+- One mesh in the hand, on the ground, in the air, on the wall of the gun shop and in the weapon wheel. The picture in the wheel is drawn by the same script
+- About 250 triangles in the distance, as a second list of corners in the same mesh. The engine changes over by itself. Not in the hands of others: those are drawn in bulk, always the near one
+- `Weapons.REST`: where the left hand lies, per weapon. Whoever aims a long gun turns the left shoulder ahead, the stock is at the right one
+- Police and gangs have their guns in their hands. So far they shot with their fingers. Gangs hold what they drop later. Other players hold theirs where their hands are
+- The fire brigade has a nozzle, some demonstrators a megaphone, road works a drill and a hammer. Phones have a screen, coffee has a lid, umbrellas have ribs, and whoever drinks has a bottle
+- New: the crowbar (faster than the bat, weaker) and the pipe wrench (slower, stronger), $40 and $60. And ammunition boxes on the ground: one find's worth for everything that takes rounds
+- Furniture in `rooms.json` may have `things`: meshes that lie or hang on it. The gun wall, the ammunition shelf and the workbench have some
+- 3 MB were allowed. It is 1.9 MB
+
+`godot --path . res://tests/people.tscn -- close=31001,31002 many=2 arms=rifle,wrench` shows who holds what how.

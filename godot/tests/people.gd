@@ -123,6 +123,10 @@ func _ready() -> void:
 			o.id = l[i][0]; o.shirt_hex = l[i][1]; o.shirt = o.id & 7; o.size = 1.0; o.scale = 1.0; o.state = int(a.get("state", "1")); o.aim = int(a.get("aim", "0"))
 			o.gait = float(a.get("gait", "0")) + (i * TAU / l.size() if a.has("strip") else 0.0); o.pace = float(a.get("pace", "0"))
 			o.place(p.x + (i - (l.size() - 1) / 2.0) * wide, p.y, p.h, -PI / 2 + deg_to_rad(float(a.get("face", "0"))) + (deg_to_rad(i * 45.0) if a.has("round") else 0.0)); peds.append(o)
+			if a.has("arms"):      # arms=pistol,rifle,...: one each
+				var id: String = a.arms.split(",")[i % a.arms.split(",").size()]
+				Weapons.hand(o, id); o.aim = Weapons.LIST[id].hands if Weapons.LIST.has(id) else 13 if id == "megaphone" else 2 if id == "nozzle" else o.aim
+				if a.has("strike"): o.move = int(a.get("move", "3")); o.strike = float(a.strike)
 	for k in int(a.get("limp", "0")): for o in peds: o.step_limp(1.0 / 30, Game.map, none)
 	if a.has("armed"):
 		# The player with each weapon in turn, and the choice box.

@@ -387,7 +387,10 @@ func _shoot_back(u: Unit, dt: float) -> void:
 	var d := at.distance_to(Vector2(p.x, p.y))
 	u.cool -= dt
 	var armed := u.side_of != "" or level() >= 3
-	o.aim = 1 if armed and d < 26.0 else 0
+	# Whoever came with a bat has something else for later.
+	var gun: String = u.gun if Weapons.LIST.has(u.gun) and Weapons.LIST[u.gun].kind == "gun" else "pistol"
+	o.aim = Weapons.LIST[gun].hands if armed and d < 26.0 else 0
+	Weapons.hand(o, gun)
 	if u.side_of == "" and seen > 1.5: return
 	if not armed or u.cool > 0.0 or d > 24.0 or d < 1.2 or absf(o.h - p.h) > (30.0 if p.aloft else 4.0) or not _sees(o.x, o.y, o.h): return
 	u.cool = randf_range(0.7, 1.5)

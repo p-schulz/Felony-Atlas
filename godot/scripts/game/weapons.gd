@@ -18,30 +18,18 @@ const LIST := {
 	"flame": { "name": "Flamethrower", "kind": "flame", "cool": 0.06, "dmg": 5.0, "range": 7.5, "power": 0.3, "hands": 2, "load": 260, "sound": "flame" },
 	"gift": { "name": "Present cannon", "kind": "gift", "cool": 0.45, "range": 60.0, "hands": 2, "load": -1, "sound": "launch" },
 	"firework": { "name": "Fireworks", "kind": "firework", "cool": 0.5, "range": 60.0, "hands": 2, "load": 5, "sound": "launch" },
+	"crowbar": { "name": "Crowbar", "kind": "melee", "cool": 0.5, "dmg": 22.0, "range": 1.9, "power": 0.95, "hands": 9, "load": -1, "sound": "swing" },
+	"wrench": { "name": "Pipe wrench", "kind": "melee", "cool": 0.72, "dmg": 34.0, "range": 1.7, "power": 1.25, "hands": 9, "load": -1, "sound": "swing" },
 }
 const SEASONAL: Array[String] = ["gift", "firework"]       # not to be had all year
 const FROM_CAR: Array[String] = ["pistol", "smg"]
-const FINDS := { "bat": 3, "smg": 4, "shotgun": 3, "rifle": 2, "molotov": 3, "grenade": 3, "rocket": 1, "flame": 1, "medkit": 4, "vest": 2 }
-const EXTRAS := { "medkit": "First aid", "vest": "Body armour" }
-## Boxes: position and size (forward, up, right), colour.
-const MODELS := {
-	# Turned on a lathe: the eighth number is how thick it is at the rear end.
-	"bat": [[0.55, 0, 0, 0.34, 0.066, 0.066, 0xb98a4e, 0.056], [0.21, 0, 0, 0.34, 0.056, 0.056, 0xb98a4e, 0.032], [-0.07, 0, 0, 0.22, 0.034, 0.034, 0x2a1d14, 0.032], [-0.19, 0, 0, 0.025, 0.05, 0.05, 0x2a1d14, 0.05]],
-	"pistol": [[0.08, 0.03, 0, 0.2, 0.045, 0.035, 0x23262b], [0, -0.04, 0, 0.05, 0.12, 0.032, 0x15171a]],
-	"smg": [[0.1, 0.03, 0, 0.32, 0.07, 0.045, 0x2b2f35], [0.05, -0.1, 0, 0.04, 0.2, 0.03, 0x15171a], [0.3, 0.03, 0, 0.1, 0.03, 0.03, 0x15171a]],
-	"shotgun": [[0.36, 0.03, 0, 0.62, 0.035, 0.04, 0x23262b], [0.3, -0.015, 0, 0.2, 0.05, 0.05, 0x7a4e2a], [-0.12, -0.02, 0, 0.3, 0.09, 0.04, 0x7a4e2a]],
-	"rifle": [[0.3, 0.03, 0, 0.36, 0.055, 0.045, 0x2f342c], [0.56, 0.03, 0, 0.22, 0.025, 0.025, 0x15171a], [0.14, -0.08, 0, 0.06, 0.18, 0.035, 0x15171a], [-0.12, 0, 0, 0.28, 0.09, 0.04, 0x2f342c]],
-	"molotov": [[0, 0, 0, 0.09, 0.2, 0.09, 0x3f6b3a], [0, 0.14, 0, 0.04, 0.1, 0.04, 0xe0d6c0]],
-	"grenade": [[0, 0, 0, 0.09, 0.12, 0.09, 0x4a5a34], [0, 0.08, 0, 0.04, 0.05, 0.04, 0x8d8f90]],
-	"rocket": [[0.15, 0.1, 0, 1.0, 0.11, 0.11, 0x4b5239], [0.7, 0.1, 0, 0.2, 0.15, 0.15, 0x6b2f22], [0.1, -0.02, 0, 0.05, 0.14, 0.04, 0x15171a]],
-	"flame": [[0.35, 0.03, 0, 0.7, 0.05, 0.05, 0x5a5d63], [0.72, 0.03, 0, 0.08, 0.09, 0.09, 0xa8441c], [0, -0.06, 0, 0.3, 0.12, 0.12, 0xb03020]],
-	"gift": [[0.0, 0.05, 0, 0.3, 0.2, 0.2, 0xb3141a], [0.24, 0.05, 0, 0.18, 0.2, 0.2, 0xf2f0ea], [0.42, 0.05, 0, 0.18, 0.21, 0.21, 0xb3141a], [0.6, 0.05, 0, 0.18, 0.22, 0.22, 0xf2f0ea], [0.72, 0.05, 0, 0.07, 0.27, 0.27, 0x1d7a34], [0.05, 0.18, 0.06, 0.12, 0.06, 0.1, 0xe0b030], [0.05, 0.18, -0.06, 0.12, 0.06, 0.1, 0xe0b030], [0, -0.1, 0, 0.05, 0.14, 0.04, 0x15171a]],
-	"firework": [[0.2, 0.05, 0, 0.7, 0.12, 0.12, 0x1f3f9c], [0.58, 0.05, 0, 0.1, 0.14, 0.14, 0xe0b030], [0.72, 0.05, 0, 0.16, 0.07, 0.07, 0xc02a2a], [-0.18, 0.05, 0, 0.08, 0.14, 0.14, 0xe0b030], [0, -0.06, 0, 0.05, 0.12, 0.04, 0x15171a]],
-	"present0": [[0, 0, 0, 0.3, 0.3, 0.3, 0xb3141a], [0, 0, 0, 0.31, 0.31, 0.07, 0xe0b030], [0, 0, 0, 0.07, 0.31, 0.31, 0xe0b030], [0, 0.18, 0, 0.14, 0.07, 0.07, 0xe0b030]],
-	"present1": [[0, 0, 0, 0.3, 0.3, 0.3, 0x1d7a34], [0, 0, 0, 0.31, 0.31, 0.07, 0xf2f0ea], [0, 0, 0, 0.07, 0.31, 0.31, 0xf2f0ea], [0, 0.18, 0, 0.14, 0.07, 0.07, 0xf2f0ea]],
-	"present2": [[0, 0, 0, 0.3, 0.3, 0.3, 0x1f4f9c], [0, 0, 0, 0.31, 0.31, 0.07, 0xd02a2a], [0, 0, 0, 0.07, 0.31, 0.31, 0xd02a2a], [0, 0.18, 0, 0.14, 0.07, 0.07, 0xd02a2a]],
-	"medkit": [[0, 0, 0, 0.34, 0.24, 0.16, 0xf0f0ea], [0, 0, 0, 0.2, 0.06, 0.17, 0xd02a2a], [0, 0, 0, 0.06, 0.2, 0.17, 0xd02a2a]],
-	"vest": [[0, 0, 0, 0.36, 0.4, 0.14, 0x26364f], [0, 0.1, 0, 0.3, 0.05, 0.15, 0xc9ced6]],
+const FINDS := { "bat": 3, "smg": 4, "shotgun": 3, "rifle": 2, "molotov": 3, "grenade": 3, "rocket": 1, "flame": 1, "crowbar": 2, "wrench": 2, "ammo": 3, "medkit": 4, "vest": 2 }
+const EXTRAS := { "medkit": "First aid", "vest": "Body armour", "ammo": "Ammunition" }
+## Held with both hands: how far ahead of the right one and above it the left one lies, and how much
+## further out the right one is than with something short. Where a stock begins is where a shoulder is.
+const REST := {
+	"shotgun": Vector3(0.25, 0.025, 0.07), "rifle": Vector3(0.24, 0.045, 0.07), "rocket": Vector3(0.24, -0.02, 0.04), "flame": Vector3(0.27, -0.02, 0.05),
+	"gift": Vector3(0.25, -0.06, 0.05), "firework": Vector3(0.25, -0.02, 0.05), "smg": Vector3(0.13, -0.03, 0.0), "nozzle": Vector3(0.16, 0.0, 0.0),
 }
 
 var ammo := {}                     # weapon -> rounds left, -1 for no end
@@ -58,7 +46,7 @@ var _combo := 0                    # punch, punch, kick
 var _combo_at := -9.0
 var _flick := 0.0
 var _burn := 0.0
-var _mats := {}
+var sips := 0.0                    # s left with a bottle in the hand
 
 func reset() -> void:
 	for f in finds: f.node.queue_free()
@@ -91,27 +79,29 @@ func drop(id: String, x: float, y: float, h: float, n := -1, once := true) -> vo
 	add_child(node)
 	finds.append({ "id": id, "n": n if n > 0 else (LIST[id].load if LIST.has(id) else 1), "x": x, "y": y, "h": h, "node": node, "gone": 0.0, "once": once, "t": 0.0 })
 func model(id: String) -> Node3D:
-	var o := Node3D.new()
-	for q: Array in MODELS.get(id, []):
-		var part := MeshInstance3D.new()
-		if q.size() > 7:
-			var c := CylinderMesh.new()
-			c.height = q[3]; c.top_radius = q[4] / 2.0; c.bottom_radius = q[7] / 2.0; c.radial_segments = 12; c.rings = 1
-			part.mesh = c; part.rotation.z = -PI / 2.0
-		else:
-			var b := BoxMesh.new()
-			b.size = Vector3(q[3], q[4], q[5]); part.mesh = b
-		part.position = Vector3(q[0], q[1], q[2])
-		if not _mats.has(q[6]):
-			var l := Game.hex(q[6]).srgb_to_linear()
-			_mats[q[6]] = Materials.shader("part", { "tint": Vector3(l.r, l.g, l.b), "rough": 0.5 })
-		part.material_override = _mats[q[6]]
-		o.add_child(part)
-	return o
+	return Props.node(id) if Props.has(id) else Node3D.new()
+## For PedBody.arm: what somebody else holds is drawn with them. 0: nothing, or a library from before.
+static var _arms := {}
+static func arm(id: String) -> int:
+	if _arms.is_empty():
+		for n: String in OsmAgentView.pool_names(): if n.begins_with("arm_"): _arms[n.trim_prefix("arm_")] = _arms.size() + 1
+	return _arms.get(id, 0)
+## Puts it into someone's hands, the left one where it belongs.
+static func hand(o: PedBody, id: String) -> void:
+	if "arm" not in o: return
+	o.arm = arm(id)
+	rest(o, id)
+static func rest(o: PedBody, id: String) -> void:
+	if "rest_out" not in o: return
+	var r: Vector3 = REST.get(id, REST.rifle)
+	o.rest_ahead = r.x; o.rest_up = r.y; o.rest_out = r.z
 
 # ---------- carrying ----------
 func give(id: String, n: int) -> void:
 	ammo[id] = -1 if LIST[id].load < 0 else mini(999, maxi(0, ammo.get(id, 0)) + n)
+## A box of rounds: a find's worth for everything that takes any.
+func refill() -> void: for id: String in ammo: if ammo[id] >= 0 and id not in SEASONAL: give(id, LIST[id].load)
+func _low() -> bool: return ammo.keys().any(func(id: String) -> bool: return ammo[id] >= 0 and ammo[id] < 999 and id not in SEASONAL)
 func owned() -> Array[String]:
 	var out: Array[String] = []
 	for id: String in LIST: if ammo.has(id): out.append(id)
@@ -497,7 +487,7 @@ func _blaze(dt: float) -> void:
 
 # ---------- frame ----------
 func update(dt: float) -> void:
-	_flick -= dt; _swing = maxf(0.0, _swing - dt)
+	_flick -= dt; sips -= dt; _swing = maxf(0.0, _swing - dt)
 	_fly(dt); _blaze(dt); _reload(dt)
 	var p := Game.player
 	var k := Game.classic
@@ -509,7 +499,7 @@ func update(dt: float) -> void:
 		if not f.node.visible: continue
 		if f.once and f.t > 60.0: f.node.queue_free(); finds.erase(f); continue
 		if p.mode != PlayerBody.FOOT or k.frozen() or absf(p.h - f.h) > 1.5 or Vector2(p.x - f.x, p.y - f.y).length() > 1.2: continue
-		if f.id == "medkit" and k.health >= 100.0 or f.id == "vest" and k.armour >= 100.0: continue
+		if f.id == "medkit" and k.health >= 100.0 or f.id == "vest" and k.armour >= 100.0 or f.id == "ammo" and not _low(): continue
 		Deed.me(Deed.GATHER if p.speed() < 0.5 else Deed.PICK_UP)
 		if f.id == "medkit":
 			if k.health >= 100.0: continue
@@ -517,6 +507,7 @@ func update(dt: float) -> void:
 		elif f.id == "vest":
 			if k.armour >= 100.0: continue
 			k.armour = 100.0
+		elif f.id == "ammo": refill()
 		else:
 			var new := not ammo.has(f.id)
 			give(f.id, f.n)
@@ -532,6 +523,8 @@ func _hold() -> void:
 	var k := Game.classic
 	var shown := k.on and p.mode == PlayerBody.FOOT and not k.frozen() and not Game.tumble.active and (not Game.boarding.active or Game.boarding.aims)
 	var hands: int = LIST[current].hands if shown else 0
+	if "arm" in p.ped: p.ped.arm = arm("bottle") if sips > 0.0 and p.mode == PlayerBody.FOOT else 0
+	rest(p.ped, current)
 	# Nobody talks with a gun in their hand. Nobody one would like to talk to.
 	if Cinema.on and Game.main.film.has_meta("scene"): shown = false
 	else: p.ped.aim = hands
@@ -542,7 +535,8 @@ func _hold() -> void:
 		if _held: _held.queue_free()
 		_held = model(current); _held_id = current
 		add_child(_held)
-	_held.visible = shown and not Game.world.semantic
+	# What is thrown has left the hand, and nobody drinks round a barrel.
+	_held.visible = shown and not Game.world.semantic and sips <= 0.0 and not (LIST[current].kind == "throw" and p.ped.move == 4 and p.ped.strike > 0.5)
 	if not _held.visible: return
 	_held.scale = Vector3.ONE * Game.size
 	# In the right fist, as the last picture had it.

@@ -126,7 +126,7 @@ it. The streets, houses, trams and trees are the real ones. It starts in Stuttga
 | **Vehicles** | Cars, lorries, buses, motorcycles, bicycles, e-scooters, boats, helicopters, trailers, trams, trains and one tank. They dent, shed parts, burn and explode. |
 | **On foot** | Climbing, swimming (briefly), fist fights, ragdolls. A test site for the ragdolls. |
 | **Below** | The real road tunnels, underground stations and trains. |
-| **Weapons** | Ten, from fists to rocket launcher. Fire spreads. |
+| **Weapons** | Twelve, from fists to rocket launcher. Fire spreads. |
 | **Police** | Five levels of heat, a memory, roadblocks, a helicopter, cameras. Or join them and make a career of it. |
 | **Crime** | Robberies, jewellers, bank jobs in stages, armoured vans, smuggling, contracts. |
 | **Honest work** | Taxi, ambulance, fire engine, businesses, property. It pays worse. |
@@ -285,7 +285,7 @@ Yes. One script, `tools/build.py`, builds everything on your own computer, see [
 ## Credits
 
 Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL. They did the hard part. Elevation
-from Terrain Tiles on AWS Open Data. Movements of people after the [Universal Animation Library](https://quaternius.com/packs/universalanimationlibrary.html) 1 and 2 by Quaternius (CC0). Heads and hands after two scans from the [Human Base Meshes](https://www.blender.org/download/demo-files/) by Blender Studio and Dan Ulrich (CC0), shapes of heads from [MakeHuman](https://static.makehumancommunity.org/) (CC0). Made with [Godot](https://godotengine.org). Fonts: League Gothic, Barlow Condensed, Bangers, Oswald, Pacifico, Lobster, Righteous, Playfair Display, Alfa Slab One and Bebas Neue, SIL Open Font License;
+from Terrain Tiles on AWS Open Data. Movements of people after the [Universal Animation Library](https://quaternius.com/packs/universalanimationlibrary.html) 1 and 2 by Quaternius (CC0). Pistol, bat, tools, megaphone and boxes after models from [Poly Haven](https://polyhaven.com) (CC0). Heads and hands after two scans from the [Human Base Meshes](https://www.blender.org/download/demo-files/) by Blender Studio and Dan Ulrich (CC0), shapes of heads from [MakeHuman](https://static.makehumancommunity.org/) (CC0). Made with [Godot](https://godotengine.org). Fonts: League Gothic, Barlow Condensed, Bangers, Oswald, Pacifico, Lobster, Righteous, Playfair Display, Alfa Slab One and Bebas Neue, SIL Open Font License;
 Special Elite, Apache 2.0. Pictograms on shop signs from [Material Design Icons](https://pictogrammers.com), Apache 2.0. Felony Atlas grew out of the browser prototype [osm_web-view](https://github.com/p-schulz/osm_web-view).
 
 Work of fiction. Please return the cars.

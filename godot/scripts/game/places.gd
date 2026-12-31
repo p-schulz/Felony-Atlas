@@ -39,7 +39,7 @@ const DRY: Array[String] = ["BAKERY", "MEAT", "ICE", "MARKET", "24/7", "KIOSK"]
 const REACH := 1.9
 const RING := 4.0                  # m around the middle of a place for vehicles
 const SPACES := 4                  # vehicles kept in garages
-const GUNS := { "bat": 50, "smg": 400, "shotgun": 500, "rifle": 900, "molotov": 150, "grenade": 250, "flame": 1200, "rocket": 2500 }
+const GUNS := { "bat": 50, "smg": 400, "shotgun": 500, "rifle": 900, "molotov": 150, "grenade": 250, "flame": 1200, "rocket": 2500, "crowbar": 40, "wrench": 60 }
 const HOUSED := 2                  # vehicles per safe house
 const JACKETS: Array[int] = [0xff7a1a, 0xb02a2a, 0x2a4fb0, 0x2f8a4a, 0x202326, 0xe8e4da, 0x7a3a9a, 0xd8b21e]
 
@@ -366,7 +366,7 @@ func _guns(q: Dictionary) -> void:
 	for id: String in goods:
 		var w: Dictionary = Weapons.LIST[id]
 		o.append(["%s%s · %s" % [tr(w.name), " (%d)" % w.load if w.load > 0 else "", price(GUNS[id])], func() -> void:
-			if id == "bat" and Game.weapons.ammo.has(id): Bus.note.emit(tr("You have one."))
+			if w.kind == "melee" and Game.weapons.ammo.has(id): Bus.note.emit(tr("You have one."))
 			elif pay(GUNS[id]): Game.weapons.give(id, w.load); Game.weapons.select(id)
 			_guns(q)])
 	o.append([tr("Body armour") + " · " + price(300), func() -> void:

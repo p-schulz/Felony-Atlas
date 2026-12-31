@@ -78,7 +78,7 @@ public:
 
 	OC_PROP(int, id, p->id) OC_PROP(int, state, p->state) OC_PROP(int, shirt, p->shirt) OC_PROP(int64_t, shirt_hex, p->shirt_hex)
 	OC_PROP(double, x, p->x) OC_PROP(double, y, p->y) OC_PROP(double, h, p->h) OC_PROP(double, yaw, p->yaw)
-	OC_PROP(double, size, p->size) OC_PROP(double, gait, p->gait) OC_PROP(double, scale, p->scale) OC_PROP(double, burnt, p->burnt) OC_PROP(double, vault, p->vault) OC_PROP(int, motion, p->motion) OC_PROP(double, fall, p->fall) OC_PROP(int, aim, p->aim) OC_PROP(double, pace, p->pace) OC_PROP(double, course, p->course) OC_PROP(bool, air, p->air) OC_PROP(int, move, p->move) OC_PROP(double, strike, p->strike) OC_PROP(int, ride, p->ride) OC_PROP(int, act, p->act) OC_PROP(double, leap, p->leap) OC_PROP(double, into, p->into)
+	OC_PROP(double, size, p->size) OC_PROP(double, gait, p->gait) OC_PROP(double, scale, p->scale) OC_PROP(double, burnt, p->burnt) OC_PROP(double, vault, p->vault) OC_PROP(int, motion, p->motion) OC_PROP(double, fall, p->fall) OC_PROP(int, aim, p->aim) OC_PROP(int, arm, p->arm) OC_PROP(double, rest_ahead, p->rest_ahead) OC_PROP(double, rest_up, p->rest_up) OC_PROP(double, rest_out, p->rest_out) OC_PROP(double, pace, p->pace) OC_PROP(double, course, p->course) OC_PROP(bool, air, p->air) OC_PROP(int, move, p->move) OC_PROP(double, strike, p->strike) OC_PROP(int, ride, p->ride) OC_PROP(int, act, p->act) OC_PROP(double, leap, p->leap) OC_PROP(double, into, p->into)
 	// How it moves in the simulation, m/s.
 	godot::Vector2 going() const { return godot::Vector2(float((p->x - p->px) / DT), float((p->y - p->py) / DT)); }
 	double get_ox() const { return sim ? sim->ox : own_ox; }

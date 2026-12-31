@@ -20,7 +20,7 @@ func takes() -> bool:
 	Bus.note.emit("They think you have had enough. They are right.")
 	return false
 func drink(n: int) -> void:
-	glasses = mini(MOST, glasses + n); left = LASTS; Deed.me(Deed.EAT)
+	glasses = mini(MOST, glasses + n); left = LASTS; Deed.me(Deed.EAT); Game.weapons.sips = Deed.SECS[Deed.EAT]
 	Game.sound.ui("click", -10.0)
 	Bus.note.emit(WORDS[glasses - 1])
 func state() -> String: return Lang.t("What will it be?") if glasses == 0 else Lang.t("Glasses: %d") % glasses

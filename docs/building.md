@@ -125,6 +125,16 @@ python3 tools/sculpt-people.py     # or one of: head hand body
 python3 tools/weave-fabrics.py     # the threads of eight fabrics; needs only numpy and Pillow
 ```
 
+Weapons and things in hands (same Blender module, half a minute; fetches what it needs from Poly Haven into the first folder):
+
+```bash
+python3 tools/build-props.py props-from props-raw && cp props-raw/props*.webp props-raw/props_icons.png godot/assets/textures/
+```
+
+```bash
+godot --headless --path godot --script res://tests/pack_props.gd -- "$PWD/props-raw"
+```
+
 Story: edit `godot/story/story.json`, then `node tools/story-doc.mjs` writes `docs/story.md`.
 
 Sound (needs `ffmpeg`, and `flite` for the voices; the results are in the repository):

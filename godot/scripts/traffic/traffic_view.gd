@@ -69,7 +69,8 @@ func _ready() -> void:
 	_pool("ball", _sphere(14, 10), part.call(Color.WHITE, 0.75))
 	_pool("bag", loft([[-0.5, 0.42, 0.42, 0.42, 1.0], [-0.42, 0.5, 0.5, 0.5, 0.9], [0.3, 0.48, 0.48, 0.48, 0.2], [0.44, 0.36, 0.42, 0.42, 0.05], [0.5, 0.2, 0.2, 0.3, 0.0]], [0, 0, 0], 1, 2, 0.3), part.call(Color.WHITE, 0.7))
 	if OsmAgentView.pool_names().has("carrier"): _pool("carrier", BoxMesh.new(), part.call(Color.WHITE, 0.85))      # paper bags
-	_pool("umbrella", loft([[-0.5, 0.5, 0.5, 0.5, 1.0], [0.0, 0.4, 0.4, 0.4, 0.6], [0.32, 0.22, 0.22, 0.22, 0.3], [0.5, 0.01, 0.01, 0.01, 0.0]], [0, 0, 0], 1, 2, 0.0), part.call(Color.WHITE, 0.55))
+	for n: String in OsmAgentView.pool_names(): if n.begins_with("arm_"): _pool(n, Props.mesh(n.trim_prefix("arm_")), Props.look())      # what people hold
+	if OsmAgentView.pool_names().has("umbrella") and not OsmAgentView.pool_names().has("arm_umbrella"): _pool("umbrella", loft([[-0.5, 0.5, 0.5, 0.5, 1.0], [0.0, 0.4, 0.4, 0.4, 0.6], [0.32, 0.22, 0.22, 0.22, 0.3], [0.5, 0.01, 0.01, 0.01, 0.0]], [0, 0, 0], 1, 2, 0.0), part.call(Color.WHITE, 0.55))
 	_pool("lamp", _sphere(8, 6), lamp, false)
 	_light("beam", quad, "glow_beam", Color(1.0, 0.88, 0.62), 0.42, 0.06, 4)
 	_light("glare", quad, "glow_spot", Color.WHITE, 0.75, 0.0, 6)

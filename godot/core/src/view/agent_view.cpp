@@ -59,7 +59,8 @@ void wear_of(const Body &v, double &dirt, double &rust) {
 const char *const AgentView::POOL_NAMES[POOLS] = { "paint", "glass", "dark", "wheel", "tail", "head", "hoop", "alloy",
 	"body_sedan", "body_hatch", "body_estate", "body_suv", "body_coupe", "body_van", "body_bus", "body_cab", "body_tram", "body_saloon80", "body_wagon80", "body_coupe70", "body_compact70", "body_tank_hull", "body_tank_turret", "person", "person_hero", "person_mid", "person_far", "skirt", "coat",
 	"hair_crop", "hair_parted", "hair_long", "hair_bob", "hair_bun", "hair_tail", "hair_curls", "hair_swept", "hair_slick", "hair_afro", "hair_bangs", "hair_rim", "beard", "beard_long", "moustache", "glasses", "phones", "hat_beanie", "hat_cap", "hat_felt", "hat_peaked", "helmet", "hat_flat", "hat_hard", "hat_wrap", "hood", "collar", "backpack", "ball", "bag", "umbrella", "lamp",
-	"beam", "glare", "glow", "shadow", "sig_pole", "sig_head", "carrier" };
+	"beam", "glare", "glow", "shadow", "sig_pole", "sig_head", "carrier",
+	"arm_pistol", "arm_smg", "arm_shotgun", "arm_rifle", "arm_rocket", "arm_flame", "arm_gift", "arm_firework", "arm_bat", "arm_crowbar", "arm_wrench", "arm_molotov", "arm_grenade", "arm_megaphone", "arm_drill", "arm_hammer", "arm_spray", "arm_bottle", "arm_nozzle", "arm_cutters", "arm_binocular", "arm_phone", "arm_cup", "arm_bag", "arm_umbrella" };
 
 void AgentView::begin() { clock_now = time; for (Buffer &b : pools) b.data.clear(); for (Buffer &b : plain) b.data.clear(); for (auto &l : more) for (Buffer &b : l) b.data.clear(); for (Buffer &b : cast) b.data.clear(); casting = false; rows.clear(); lit.clear(); lights.clear(); frame++; }
 // How a vehicle moves, told by where it is: wheels turn and steer, the body dips under the brakes and
@@ -579,15 +580,16 @@ void AgentView::person(const Person &p, double alpha, double ox, double oy) {
 	V3 at[JOINTS], sole[2] = { turn(q.sole[0]), turn(q.sole[1]) };
 	for (V3 &v : q.palm) v = turn(v);
 	for (int i = 0; i < JOINTS; i++) at[i] = o + turn(q.at[i]) * k;
+	q.tool = turn(q.tool);
 	dress(p, at, sole, o, umbrella, q);
-	if (p.id == -1) grip[1] = turn(q.tool);
+	if (p.id == -1) grip[1] = q.tool;
 }
 void AgentView::limp(const Person &p, const Ragdoll &r) {
 	const V3 mid = r.centre();
 	if (!near(mid.x, mid.y, 1) || (p.id != -1 && !seen(mid.x, mid.y, mid.z - 0.5, 1, 1.5))) return;
 	const V3 sole[2] = { r.sole(0), r.sole(1) };
 	Skeleton q;
-	q.jaw = 0.22; q.brow = 0.3;
+	q.jaw = 0.22; q.brow = 0.3; q.tool = { 0, 0, 0 };       // whoever falls lets go
 	q.toe[0] = q.toe[1] = r.up || r.rising ? 0 : 0.1;
 	if (r.up || r.rising) {
 		// Who finds their balance goes on from here, not from the pose before.
@@ -1025,19 +1027,29 @@ void AgentView::dress(const Person &p, const V3 *at, const V3 *sole, const V3 &f
 				ball(hex(0xf0eee8), hand_r + (a * 0.02 + f * 0.05) * z, f, a, r, 0.085, 0.011, 0.011);
 				ball(hex(0xff5a1c), hand_r + (a * 0.02 + f * 0.095) * z, f, a, r, 0.014, 0.014, 0.014);
 			} else if (busy == 4) {
-				ball(hex(0xeae6dc), hand_r + V3{ 0, 0, 0.02 * z } + f * (0.02 * z), fwd, V3{ 0, 0, 1 }, right, 0.085, 0.15, 0.085);
-				ball(hex(0x4a2f1c), hand_r + V3{ 0, 0, 0.078 * z } + f * (0.02 * z), fwd, V3{ 0, 0, 1 }, right, 0.082, 0.035, 0.082);
+				const V3 u_{ 0, 0, 1 }, level = across(fwd, u_).unit();
+				put(P_CUP, hex(0xffffff), hand_r + V3{ 0, 0, 0.015 * z } + f * (0.02 * z), level, u_, level.cross(u_), 1, 1, 1);
 			}
 		}
 		if (bag == 0) put(P_BACKPACK, hex(pick(CAPS, some(h2, 6, 6))), nape, fwd, up, right, 1, 1, 1);
-		else if (bag == 1) { const V3 u_{ 0, 0, 1 }, f = V3{ fwd.x, fwd.y, 0 }.unit(); put(P_BAG, hex(BAGS[(h >> 9) % 4]), hand_l - u_ * (0.17 * z), f, u_, f.cross(u_), 0.28, 0.25, 0.09); }
+		else if (bag == 1) { const V3 u_{ 0, 0, 1 }, f = V3{ fwd.x, fwd.y, 0 }.unit(); put(P_HANDBAG, hex(BAGS[(h >> 9) % 4]), hand_l, f, u_, f.cross(u_), 1, 1, 1); }
 	}
 	// A phone in the hand of who looks at one, films or calls.
-	if ((std::fabs(q.curl[1] - 0.65) < 0.01 && !p.aim) || (std::fabs(q.curl[1] - 0.8) < 0.01 && !p.aim && !p.ride) || p.aim == 4 || p.aim == 5) { const V3 a = (hand_r - at[HAND_R]).unit(), r = across(right, a).unit(); put(P_BAG, hex(0x101216), hand_r + a * (0.02 * z), r.cross(a) * -1, a, r, 0.012, 0.15, 0.075); }
+	if ((std::fabs(q.curl[1] - 0.65) < 0.01 && !p.aim) || (std::fabs(q.curl[1] - 0.8) < 0.01 && !p.aim && !p.ride) || p.aim == 4 || p.aim == 5) { 
+		// The screen looks at the face.
+		const V3 a = (hand_r - at[HAND_R]).unit(), r = across(right, a).unit(), flat = r.cross(a), to = flat.dot(head - hand_r) < 0 ? flat * -1 : flat;
+		put(P_PHONE_, hex(0xffffff), hand_r + a * (0.02 * z), a.cross(to), a, to, 1, 1, 1);
+	}
+	if (p.arm > 0 && p.arm <= P_PHONE_ - P_ARM && q.tool.len() > 0.5) {
+		// Guns only while they are held out; a bottle near the face goes to the mouth.
+		const Pool what = Pool(P_ARM + p.arm - 1);
+		const V3 way = q.tool, r = way.cross(V3{ 0, 0, 1 }).unit(), mouth = head + (hf.f * 0.09 - hf.u * 0.05) * z - hand_r;
+		if (what == P_BOTTLE && mouth.len() < 0.30 * k) { const V3 u = mouth.unit(), r_ = across(right, u).unit(); put(what, hex(0xffffff), hand_r, u.cross(r_), u, r_, 1, 1, 1); }
+		else if (what >= P_MEGAPHONE || p.aim == 1 || p.aim == 2 || p.aim == 9 || p.move) put(what, hex(0xffffff), hand_r, way, r.cross(way), r, 1, 1, 1);
+	}
 	if (umbrella) {
-		const V3 u_{ 0, 0, 1 }, f = V3{ fwd.x, fwd.y, 0 }.unit(), tip = hand_r + u_ * (0.74 * z) - f * (0.1 * z), d = tip - hand_r, u = d.unit(), r = across(right, u).unit();
-		put(P_UMBRELLA, hex(pick(BROLLY, int(h >> 7))), tip, f, u_, f.cross(u_), 1.12, 0.26, 1.12);
-		ball(hex(0x202225), hand_r + d * 0.5, u.cross(r), u, r, 0.022, d.len() / z + 0.08, 0.022);
+		const V3 u_{ 0, 0, 1 }, f = V3{ fwd.x, fwd.y, 0 }.unit(), u = (u_ * 0.74 - f * 0.1).unit(), r = across(right, u).unit();
+		put(P_BROLLY, hex(pick(BROLLY, int(h >> 7))), hand_r, u.cross(r), u, r, 1, 1, 1);
 	}
 	if (you) {
 		// Where a weapon goes: the middle of the fist and where it points, seen from the feet.

@@ -144,6 +144,7 @@ func _place(q: Peer, t: float) -> void:
 ## What they hold, near enough to where their hands are.
 func arms() -> void:
 	for q: Peer in peers.values():
+		if "arm" in q.ped: Weapons.hand(q.ped, q.gun if Weapons.LIST[q.gun].hands > 0 else ""); continue
 		var id := q.gun if q.shown and not q.car and not q.limp and Weapons.LIST[q.gun].hands > 0 and (q.ped.aim > 0 or q.gun == "bat") else ""
 		if id != q.arm_id:
 			if q.arm: q.arm.queue_free(); q.arm = null

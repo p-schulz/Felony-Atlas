@@ -40,6 +40,20 @@ static func mesh_of(name: String) -> ArrayMesh:
 	open()
 	if not _meshes.has(name): _meshes[name] = mesh_from(data.props[name].parts)
 	return _meshes[name]
+## What lies or hangs on it (Props), as one mesh; null: nothing. things: [what, x, y, z of where a fist would
+## be, how far it is tilted, turned and laid over in degrees]. The muzzle points along the wall.
+static var _things := {}
+static func things_of(name: String) -> Mesh:
+	open()
+	var l: Array = data.props[name].get("things", [])
+	if l.is_empty() or not Props.has(l[0][0]): return null
+	if _things.has(name): return _things[name]
+	var st := SurfaceTool.new()
+	for q: Array in l:
+		var b := Basis(Vector3.UP, deg_to_rad(q[5] if q.size() > 5 else 0.0)) * Basis(Vector3(0, 0, 1), Vector3.UP, Vector3(-1, 0, 0)) * Basis(Vector3.RIGHT, deg_to_rad(q[6] if q.size() > 6 else 0.0)) * Basis(Vector3.BACK, deg_to_rad(q[4] if q.size() > 4 else 0.0))
+		st.append_from(Props.mesh(q[0]), 0, Transform3D(b, Vector3(q[1], q[3], -q[2])))
+	_things[name] = st.commit()
+	return _things[name]
 ## parts: [x, y, z of the underside, size x, y, z, look, tint, round]
 static func mesh_from(parts: Array) -> ArrayMesh:
 	open()
@@ -281,6 +295,14 @@ class Plan:
 		mm.instance_count = q.n; mm.buffer = q.buffer
 		var o := MultiMeshInstance3D.new()
 		o.multimesh = mm; o.material_override = mat
+		var on := Rooms.things_of(q.name)
+		if on:
+			var more := MultiMesh.new()
+			more.transform_format = MultiMesh.TRANSFORM_3D; more.use_colors = true; more.use_custom_data = true; more.mesh = on
+			more.instance_count = q.n; more.buffer = q.buffer
+			var n := MultiMeshInstance3D.new()
+			n.multimesh = more; n.material_override = Props.look(); n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			o.add_child(n)
 		o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if q.solid else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		o.set_meta("low", q.low)
 		return o

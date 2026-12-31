@@ -1,6 +1,8 @@
 #include "motions.h"
 
 namespace osmcore {
+// Where the hands are at something held with both, seen from between the shoulders.
+static V3 at_gun(const Person &p, int right) { const V3 r{ 0.2 + p.rest_out, -0.13, -0.1 }; return right ? r : r + V3{ p.rest_ahead, 0.035, p.rest_up - 0.01 }; }
 namespace {
 const double TICK = 1.0 / 180;
 const int TURNS = 4;
@@ -224,7 +226,7 @@ static Skeleton plain_pose(const Person &p, double pace, double time, bool umbre
 		}
 		// A weapon stays in front.
 		if (p.aim == 1 || p.aim == 2) {
-			for (int k = p.aim == 1 ? 1 : 0; k < 2; k++) { V3 hand = k ? top + (p.aim == 1 ? V3{ 0.50, -0.10, 0 } : V3{ 0.2, -0.13, -0.1 }) : top + V3{ 0.42, -0.03, -0.06 }; s.at[ELBOW_L + k] = bend(s.at[SHOULDER_L + k], hand, upper, fore, { 0, k ? -0.6 : 0.6, -1 }); s.at[HAND_L + k] = hand; s.curl[k] = 1; s.trigger[k] = k; }
+			for (int k = p.aim == 1 ? 1 : 0; k < 2; k++) { V3 hand = p.aim == 1 ? top + V3{ 0.50, -0.10, 0 } : top + at_gun(p, k); s.at[ELBOW_L + k] = bend(s.at[SHOULDER_L + k], hand, upper, fore, { 0, k ? -0.6 : 0.6, -1 }); s.at[HAND_L + k] = hand; s.curl[k] = 1; s.trigger[k] = k; }
 			s.key = 6 + 2 * p.aim;
 		}
 		return s;
@@ -295,6 +297,7 @@ static Skeleton plain_pose(const Person &p, double pace, double time, bool umbre
 	double twist = tape ? chest : go * (0.11 * vigour + 0.2 * pace) * std::sin(ph) * (1 - 0.6 * aside);         // shoulders turn against the hips
 	if (p.strike > 0) twist += p.move == 1 ? 0.6 * hit : p.move == 2 ? -0.6 * hit : p.move == 3 ? -0.7 + 1.5 * std::min(1.0, swing_ * 1.3) : p.move == 4 ? -0.5 + 1.1 * p.strike : kicks ? 0.35 * hit : 0;
 	// Three for a picture: looks back over the shoulder while walking on, is dragged along and does not like it, passes by.
+	if (p.aim == 2 && !p.move) twist -= 0.5;              // the shoulder with the stock back, the other one ahead
 	if (p.aim == LOOKS_BACK) { twist = 0.70; s.look = 1.25; s.nod = 0.12; s.brow = 0.75; s.jaw = 0.10; s.smile = -0.9; }
 	else if (p.aim == HOLDS_HAND) { twist = 0.05; s.look = -0.28; s.nod = -0.04; s.brow = -1; s.jaw = 0.6; s.smile = -0.9; }
 	else if (p.aim == PASSES_BY) { twist = -0.10; s.look = 0.06; s.nod = 0.03; s.brow = 0.25; s.smile = 1.0; s.jaw = 0.12; }
@@ -413,7 +416,8 @@ static Skeleton plain_pose(const Person &p, double pace, double time, bool umbre
 		if (p.aim == 10 && k) { const double q = std::sin(time * 12); hold(top + V3{ 0.24 + 0.05 * q, -0.20, 0.24 + 0.05 * q }, { 0.1, -1.0, -0.5 }); s.curl[1] = 1.2; s.twist[1] = 0.6; }
 		if (p.aim == 11) { const double w = pulse(3.3 + 0.7 * k, 5 + 3 * k); toward(w, top + V3{ 0.29, y * 0.15, -0.20 + 0.045 * std::sin(time * 6.1 + 2 * k) }, { -0.3, y * 0.8, -0.8 }); s.curl[k] = 0.3 - 0.2 * w; s.twist[k] = 0.9 * w - 1.7 * w * (k ? 1 : 0.4) * (wave(8, 5) > 0 ? 1 : 0); if (k) { const double f_ = std::max(0.0, std::min(1.0, 4 * wave(6.1, 9) - 1.6)) * w; s.point[1] = f_; s.curl[1] += 0.7 * f_; } }
 		if (p.aim == 12 && k) { hold(top + V3{ 0.52, -0.08, 0.03 + 0.01 * std::sin(time * 3) }, { 0, -0.6, -1 }); s.curl[1] = 0.95; s.point[1] = 1; }
-		if (p.aim == 2) hold(k ? top + V3{ 0.2, -0.13, -0.1 } : top + V3{ 0.42, -0.03, -0.06 }, { 0, y * 0.6, -1 }), s.trigger[1] = 1;
+		if (p.aim == 2) hold(top + at_gun(p, k), { 0, y * 0.6, -1 }), s.trigger[1] = 1;
+		if (p.aim == 13 && k) { hold(top + V3{ 0.255, -0.045, 0.0 + 0.006 * std::sin(time * 5) }, { 0.1, -0.9, -0.7 }); s.curl[1] = 1; s.trigger[1] = 1; }
 		if (p.aim == 9 && k) { hold(top + V3{ 0.17, -0.20 + 0.01 * sw1 * go, -0.14 + 0.008 * go * std::cos(2 * ph) }, { -0.6, -0.7, -1 }); s.tool = V3{ -0.62, -0.10, 0.78 }.unit(); }
 		if (p.aim == 2 && !k) { s.curl[0] = 0.8; s.twist[0] = -0.9; }
 		if ((p.aim == 1 && k) || (p.aim == 2 && k) || (p.aim == 9 && k)) s.curl[k] = 1;
@@ -447,8 +451,10 @@ static Skeleton plain_pose(const Person &p, double pace, double time, bool umbre
 		if (p.move == 3) {
 			// Both hands, from behind the right shoulder all the way round.
 			const double w = std::max(0.0, std::min(1.0, swing_ * 1.25)), q = w * w * (3 - 2 * w), at = -1.7 + 2.9 * q;
-			hold(top + V3{ 0.12 + 0.28 * std::cos(at * 0.8), 0.24 * std::sin(at) + (k ? -0.015 : 0.025), -0.10 - 0.08 * std::sin(PI * q) + (k ? 0.03 : -0.05) }, { -0.1, y * 0.9, -0.7 });
-			s.tool = V3{ std::cos(at + 0.35), std::sin(at + 0.35), 0.75 * (1 - q) * (1 - q) + 0.05 }.unit(); s.curl[k] = 1.1;
+			s.tool = V3{ std::cos(at + 0.35), std::sin(at + 0.35), 0.75 * (1 - q) * (1 - q) + 0.05 }.unit();
+			// The left fist sits on the handle, right below the other one.
+			const V3 right{ 0.12 + 0.28 * std::cos(at * 0.8), 0.24 * std::sin(at) - 0.015, -0.07 - 0.08 * std::sin(PI * q) };
+			hold(top + right + (k ? V3{} : V3{ 0, 0.045, -0.045 } - s.tool * 0.05), { -0.1, y * 0.9, -0.7 }); s.curl[k] = 1.1;
 		}
 		if (p.move == 4 && k) {
 			const double q = p.strike; const V3 from{ -0.10, -0.30, 0.22 }, over{ 0.20, -0.18, 0.38 }, to{ 0.44, -0.02, -0.02 };

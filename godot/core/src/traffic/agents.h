@@ -65,7 +65,9 @@ enum PState { P_WALK = 0, P_WAITING = 1, P_CROSS = 2, P_SIT = 3, P_STAND = 4, P_
 struct Person {
 	int id = 0, state = P_WALK, shirt = 0;
 	int64_t shirt_hex = -1;                                 // >= 0: a fixed shirt colour
-	int aim = 0;                                            // holds something: 1 in one hand, 2 in both, 9 a bat on the shoulder, 3 carries a stretcher, 4 a phone at the ear, 5 films, 6 hands up, 7 waves, 8 beats the air, on fire, 10 shakes a fist, 11 talks, 12 points
+	int aim = 0;                                            // holds something: 1 in one hand, 2 in both, 9 a bat on the shoulder, 3 carries a stretcher, 4 a phone at the ear, 5 films, 6 hands up, 7 waves, 8 beats the air, on fire, 10 shakes a fist, 11 talks, 12 points, 13 speaks through a megaphone
+	int arm = 0;                                            // what that is (AgentView::P_ARM, from 1); the player's own is drawn by the scripts
+	double rest_ahead = 0.24, rest_up = 0.01, rest_out = 0;  // aim 2: how far ahead of the right hand and above it the left one lies; how much further out the right one is
 	double pace = 0;                                        // 0 walking .. 1 running
 	int ride = 0;                                           // on a 1 motorcycle, 2 bicycle, 3 e-scooter; 4, 5 in a boat; 6 swims
 	double course = 0;                                      // walks this way, seen from where it looks (left positive)

@@ -54,14 +54,14 @@ static func stroke(on: CanvasItem, r: Rect2, c: Color, id := 0) -> void:
 		var x := r.position.x + r.size.x * (0.45 + 0.4 * _rough(id + i + 120))
 		on.draw_line(Vector2(x, y), Vector2(r.end.x, y + r.size.y * 0.04), Color(0, 0, 0, 0.22), maxf(0.5, r.size.y * 0.035))
 static func _rough(i: int) -> float: return fposmod(sin(i * 12.9898) * 43758.5453, 1.0)
-## The side view of a weapon from its boxes, so that it always looks like the one in the hand.
+## The side view of a weapon, from the mesh that is in the hand; fists are made of boxes.
 static func weapon(on: CanvasItem, id: String, box: Rect2, c: Color) -> void:
+	if id != "fist":
+		if Props.has(id): Props.icon(on, id, box, c)
+		return
 	var parts: Array[Rect2] = []
-	if id == "fist":
-		for i in 4: parts.append(Rect2(0.1 + i * 0.055, 0.0, 0.05, 0.13))
-		parts.append(Rect2(0.0, 0.05, 0.13, 0.05)); parts.append(Rect2(0.09, 0.14, 0.24, 0.1)); parts.append(Rect2(0.14, 0.24, 0.17, 0.06))
-	else: for m: Array in Weapons.MODELS.get(id, []): parts.append(Rect2(-m[0] - m[3] / 2.0, -m[1] - m[4] / 2.0, m[3], m[4]))
-	if parts.is_empty(): return
+	for i in 4: parts.append(Rect2(0.1 + i * 0.055, 0.0, 0.05, 0.13))
+	parts.append(Rect2(0.0, 0.05, 0.13, 0.05)); parts.append(Rect2(0.09, 0.14, 0.24, 0.1)); parts.append(Rect2(0.14, 0.24, 0.17, 0.06))
 	var all := parts[0]
 	for p in parts: all = all.merge(p)
 	var k := minf(minf(box.size.x / all.size.x, box.size.y / all.size.y), 165.0)
