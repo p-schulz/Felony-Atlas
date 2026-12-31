@@ -6,6 +6,8 @@ node tools/balance.mjs
 
 Then <http://127.0.0.1:8777>. It needs Node 18 or newer and nothing else. A game started from the project (the Godot editor, or `godot --path godot`) takes over what is changed within a second. Released games never look.
 
+The story has an editor of its own on the same server: [story-editor.md](story-editor.md).
+
 ## What it does
 
 - **All numbers that decide how the game plays**, over 600 of them, plus the numbers of the 70 missions. They are in `godot/balance/*.json` and `godot/story/story.json`; the scripts keep no second copy.
@@ -32,6 +34,6 @@ What takes effect when is written beside each value: at once, for new vehicles a
 
 ## Good to know
 
-- The server listens on this computer only and refuses requests from other web pages. It can change numbers in those nine files, nothing else.
+- The server listens on this computer only and refuses requests from other web pages. It can change those numbers, the story and its German, nothing else.
 - In multiplayer both need the same values: the version sent at the start carries a checksum of them.
 - The numbers in it are those of before. Moving them changed none; whether they are any good is a question for somebody who plays.

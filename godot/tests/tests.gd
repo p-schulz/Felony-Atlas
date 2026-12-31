@@ -28,7 +28,7 @@ func _ready() -> void:
 	main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	main.set_process(false)
-	for t: String in ["live"] if only == "live" else ["packages", "balance", "textures", "daylight", "weather", "measure", "small", "bench", "start", "enter", "jobs", "combat", "medics", "bumps", "corners", "reel", "sandbox", "deeds", "town", "sites", "police", "search", "duty", "beat", "stream", "finds", "tank", "heli", "water", "poles", "props", "bikes", "places", "trade", "rules", "rails", "news", "app", "money", "extras", "streets", "power", "load", "below", "furniture", "indoors", "tunnels", "santa", "festive", "feasts", "gifts", "race", "feats", "plants", "fire", "fronts", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "ink", "pages", "scanner", "doubts", "again", "editor", "traffic", "input", "look", "choices", "signs", "works", "size", "ui", "film", "worlds", "sound", "maker", "boarding", "damage", "churches", "tracks", "outskirts", "clothes", "impact", "habits", "alarms", "horns", "drinks", "interface", "themes", "deco", "net", "company", "eras", "modes", "edges", "peek", "record", "skills", "rivals"]:
+	for t: String in ["live"] if only == "live" else ["packages", "balance", "textures", "daylight", "weather", "measure", "rehearsal", "small", "bench", "start", "enter", "jobs", "combat", "medics", "bumps", "corners", "reel", "sandbox", "deeds", "town", "sites", "police", "search", "duty", "beat", "stream", "finds", "tank", "heli", "water", "poles", "props", "bikes", "places", "trade", "rules", "rails", "news", "app", "money", "extras", "streets", "power", "load", "below", "furniture", "indoors", "tunnels", "santa", "festive", "feasts", "gifts", "race", "feats", "plants", "fire", "fronts", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "ink", "pages", "scanner", "doubts", "again", "editor", "traffic", "input", "look", "choices", "signs", "works", "size", "ui", "film", "worlds", "sound", "maker", "boarding", "damage", "churches", "tracks", "outskirts", "clothes", "impact", "habits", "alarms", "horns", "drinks", "interface", "themes", "deco", "net", "company", "eras", "modes", "edges", "peek", "record", "skills", "rivals"]:
 		if only and t not in only.split(",") and t != "start": continue
 		var t0 := Time.get_ticks_msec()
 		var f := failed
@@ -114,6 +114,24 @@ func t_measure() -> void:
 	DirAccess.remove_absolute(Measure.dir); Measure.dir = ""; Game.money = 0
 	Measure.update(1.0); Game.money = 50; Game.money = 0
 	ok(Measure._s.is_empty(), "and nobody else is measured")
+
+## Whoever writes the story sees it in the running game: a scene, or the mission itself.
+func t_rehearsal() -> void:
+	await fresh()
+	main.veil.off = true
+	ok(not Rehearsal.look(), "nothing new")
+	var was := Rehearsal.ask
+	Rehearsal.ask = "user://ask_test.txt"; Rehearsal._asked = " "
+	var put := func(q: Dictionary) -> void: var f := FileAccess.open(Rehearsal.ask, FileAccess.WRITE); f.store_string(JSON.stringify(q)); f.close()
+	put.call({ "at": 1, "do": "pages", "mission": "legend", "part": "at", "n": 0 })
+	Rehearsal.give(Rehearsal.asked())
+	ok(main.pages.visible and Rehearsal.asked().is_empty(), "a scene, once")
+	main.pages.stop(false)
+	put.call({ "at": 2, "do": "play", "mission": "legend" })
+	Rehearsal.give(Rehearsal.asked())
+	ok(Game.jobs.state == "active" and Game.jobs.job.mission.id == "legend" and Game.story.done.has("total_loss"), "a mission, with what it needs")
+	main.pages.stop(false); Game.story.clear(); Game.jobs._end(); Game.story.forget()
+	DirAccess.remove_absolute(Rehearsal.ask); Rehearsal.ask = was
 
 func run(secs: float, input: Intent = null, until := Callable()) -> bool:
 	for i in int(secs * 30):
@@ -2596,9 +2614,10 @@ func t_german() -> void:
 				elif not k in ["guns", "car"]: me.call(v[k], me)
 	scan.call(d.missions, scan)
 	var comic := ComicPages.table()
-	for q: Dictionary in comic.prologue: for p: Dictionary in q.panels: want[p.nar if p.has("nar") else p.say[1]] = 1
+	for q: Dictionary in comic.prologue: for p: Dictionary in q.panels: want[p.nar if p.has("nar") else p.say[1] if p.has("say") else "START"] = 1
 	for q: Dictionary in comic.acts: for t: String in q.lines: want[t] = 1
-	for q: Dictionary in comic.missions.values(): want[q.open] = 1; for t: String in q.get("meet", []): want[t] = 1
+	for q: Dictionary in comic.missions.values(): want[q.open] = 1; for t: String in q.get("meet", []): if t: want[t] = 1
+	for q: Dictionary in comic.missions.values(): for l: Array in q.get("laid", {}).values(): for one: Dictionary in l: for p: Dictionary in one.panels: if p.has("nar"): want[p.nar] = 1
 	for q: Dictionary in [Turf.HELLO, Turf.STARE]: for t: String in q.values(): want[t] = 1
 	for t: String in ["friends", "enemies", "neutral", "Body armour", "First aid", "Money for a coffee. A good one."]: want[t] = 1
 	for id: String in Places.KINDS: for t: String in Places.KINDS[id].get("signs", []) if id == "firm" else []: want[t.capitalize()] = 1
@@ -2927,6 +2946,25 @@ func t_pages() -> void:
 		for f: Dictionary in q.figs + q.stand: seen[f.pic] = 1; seen[f.get("rim", f.pic)] = 1
 	ok(seen.size() > 90, "many pictures", seen.size())
 	for n: String in seen: if not ResourceLoader.exists(ComicPages._file(n)): ok(false, "a picture", n)
+	# Laid out by hand: with a condition that does not hold, with a line forgotten, with a face where somebody put it.
+	var own := { "id": "legend", "intro": [["mira", "One."], ["self", "Two."], ["mira", "Three.", "nobody_knows"]], "steps": [] }
+	d = d.duplicate(true); var kept: Dictionary = ComicPages.data; ComicPages.data = d
+	d.missions.legend.laid = { "in": [{ "torn": true, "panels": [{ "in": "roof", "nar": "On my own." }, { "in": "roof", "line": 0, "figs": [{ "who": "mira-worn", "x": 0.3, "y": 0.5, "k": 0.7 }] }, { "in": "alley", "line": 2 }, { "in": "alley", "line": 1, "thought": true, "mid": [400, 500, 700] }] }] }
+	var how2 := { "part": "in", "mission": own, "raw": Story.raw(own.intro, Game.story), "nth": Story.nth(own.intro, Game.story) }
+	var laid := g._write(Game.story._lines(own.intro, { "x": 0.0, "y": 0.0 }), how2)
+	var ps: Array = laid[0].panels
+	ok(how2.nth == [0, 1] and laid.size() == 1 and ps.size() == 3 and laid[0].torn and ps[1].figs[0].x == 0.3 and not ps[1].figs[0].flip and ps[1].say == [["mira", "One."]] and ps[2].nar == ["Two."] and ps[2].wide == 700.0, "pages laid out by hand", [how2.nth, laid.size(), ps.size()])
+	d.missions.legend.laid["in"][0].panels.pop_back()
+	laid = g._write(Game.story._lines(own.intro, { "x": 0.0, "y": 0.0 }), how2)
+	ok(laid[0].boxes.any(func(b: Dictionary) -> bool: return b.text == "Two."), "not if a line is missing on them")
+	ComicPages.data = kept
+	for id: String in kept.missions:
+		var m2: Dictionary = Story.data.missions.filter(func(q: Dictionary) -> bool: return q.id == id)[0]
+		for part: String in kept.missions[id].get("laid", {}):
+			var all: Array = m2.intro if part == "in" else m2.outro if part == "out" else m2.steps.filter(func(s: Dictionary) -> bool: return s.type == "meet")[part.to_int()].scene
+			var on := []
+			for q: Dictionary in kept.missions[id].laid[part]: for l: Dictionary in q.panels: if l.has("line"): on.append(int(l.line))
+			if range(all.size()).any(func(i: int) -> bool: return i not in on): ok(false, "every line is on a page laid out by hand", [id, part])
 	# Read through, and put away.
 	var m: Dictionary = Story.data.missions.filter(func(q: Dictionary) -> bool: return q.id == "legend")[0]
 	var ends := [0]

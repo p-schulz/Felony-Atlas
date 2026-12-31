@@ -1,14 +1,9 @@
 // The page of the balance editor. Everything on it comes out of balance/schema.json; a new value needs a line there and none here.
 import { scan, set, numbers } from '/json-edit.mjs'
 import * as calc from '/calc.mjs'
+import { h, tip, say } from '/ui.mjs'
 
 const $ = s => document.querySelector(s)
-const h = (tag, a = {}, ...kids) => {
-	const e = tag.startsWith('svg:') ? document.createElementNS('http://www.w3.org/2000/svg', tag.slice(4)) : document.createElement(tag)
-	for (const [k, v] of Object.entries(a ?? {})) if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else if (v === true) e.setAttribute(k, ''); else if (v !== false && v != null) e.setAttribute(k, v)
-	e.append(...kids.flat(Infinity).filter(k => k != null && k !== false))
-	return e
-}
 const num = (v, n = 1) => !Number.isFinite(v) ? 'never' : v >= 1000 ? Math.round(v).toLocaleString('en') : String(+v.toFixed(v >= 100 ? 0 : n))
 const money = v => '$' + Math.round(v).toLocaleString('en')
 const at = (o, path) => path.reduce((q, k) => q?.[k], o)
@@ -66,8 +61,6 @@ function step(from, to, back) {
 	const l = q.map(([f, p, a, b]) => [f, p, back ? a : b])
 	apply(l, false); to.push(q); render()
 }
-let quiet
-function say(t, bad = false) { const e = $('#say'); e.textContent = t; e.className = bad ? 'on bad' : 'on'; clearTimeout(quiet); quiet = setTimeout(() => e.className = '', bad ? 6000 : 900) }
 
 // ---------- how hard ----------
 const preset = () => now.difficulty.presets[hard]
@@ -165,7 +158,6 @@ function bars(rows, show, title) {
 	}))
 }
 const key = real => h('div', { class: 'key' }, h('span', {}, h('i', { style: 'background:var(--blue)' }), 'worked out'), h('span', {}, h('i', { class: 'was' }), 'as committed, where it differs'), real ? h('span', {}, h('i', { class: 'real' }), 'measured while playing') : '')
-function tip(text) { return { onpointermove: e => { const t = $('#tip'); t.textContent = text; t.style.whiteSpace = 'pre-line'; t.style.display = 'block'; t.style.left = Math.min(e.clientX + 14, innerWidth - 290) + 'px'; t.style.top = e.clientY + 14 + 'px' }, onpointerleave: () => $('#tip').style.display = 'none' } }
 const SERIES = ['var(--blue)', 'var(--s2)', 'var(--s3)']
 /** series: [name, [[x, y] ...]]; at most three. */
 function lines(series, x, y, title, hint) {

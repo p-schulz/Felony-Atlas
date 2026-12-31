@@ -666,7 +666,8 @@ func read_paper() -> void:
 	paper.open()
 ## The story on comic pages; the city stands still and is silent meanwhile.
 func show_pages(lines: Array, how: Dictionary, then: Callable) -> void:
-	if Game.running: Game.inbox.hear(lines); Game.scanner.set_on(false)
+	if Game.running: if not how.has("rehearsal"): Game.inbox.hear(lines)
+	if Game.running: Game.scanner.set_on(false)
 	hud.dialog.clear(); hud.visible = false; touch.set_active(false); _aim_firing = false
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	Game.sound.hush(true)
@@ -1194,6 +1195,9 @@ func _process(delta: float) -> void:
 		if _balance <= 0.0:
 			_balance = 1.0
 			if Balance.look(): Bus.note.emit("New balance values.")
+			if Rehearsal.look(): Bus.note.emit("New story texts.")
+			var asked := Rehearsal.asked()
+			if asked: Rehearsal.give(asked)
 	# With others in the city it does not wait for anyone.
 	var busy := away()
 	if not Game.running or busy and Game.session == null: return

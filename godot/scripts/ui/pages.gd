@@ -14,30 +14,24 @@ const INK := Color("07060a")
 const LETTERS := "ui/barlow-condensed-600"
 const HEAD := 330.0                # of 1200 units a figure is high: chin to hair, and where the middle of the face is
 const FACE := Vector2(500, 340)
-const WET := ["skyline", "alley", "booth", "lights", "street", "roof", "tower", "bridge", "houses"]     # it rains there
+static var WET: Array = stage("wet")     # it rains there
 ## Where people stand in a place, and how tall they are there (of 1600 x 1000).
-const GROUND := { "street": [800, 920, 330], "dawn": [800, 920, 330], "alley": [830, 910, 300], "lights": [400, 900, 380], "door": [822, 800, 440], "tunnel": [800, 880, 330], "bridge": [640, 935, 300], "houses": [560, 900, 290], "hall": [800, 800, 320],
-	"roof": [820, 850, 330], "garage": [560, 880, 430], "office": [700, 960, 560], "studio": [700, 960, 560], "archive": [800, 830, 330], "hospital": [840, 900, 470], "tower": [330, 960, 260], "booth": [790, 772, 440], "cellar": [420, 900, 450] }
-const NEON := { "alley": Rect2(1050, 330, 82, 180), "street": Rect2(330, 300, 96, 210) }
-const SMOKERS := ["garage", "ilse"]
+static var GROUND: Dictionary = stage("ground")
+static var NEON: Dictionary = stage("neon")
+static var SMOKERS: Array = stage("smokers")
 const TIP := Vector2(386, 500)     # of their cigarette
-const FAR := { "self": "self", "krall": "hat", "buyer": "hat", "mira": "slim", "ama": "slim", "yasmin": "slim", "edda": "slim", "ilse": "slim", "thal": "slim", "harms": "slim", "dispatch": "slim" }
-const MOODS := { "garage": "hard", "krall": "hard", "emil": "worn", "pfeil": "worn", "ilse": "worn" }
+static var FAR: Dictionary = stage("far")
+static var MOODS: Dictionary = stage("moods")
 ## Corners of the panels, on a page of 1600 x 900: quiet ones, and torn ones for the moments when things go wrong.
-const CALM := {
-	1: [[[22, 22], [1578, 22], [1578, 878], [22, 878]]],
-	2: [[[22, 22], [930, 22], [790, 878], [22, 878]], [[946, 22], [1578, 22], [1578, 878], [806, 878]]],
-	3: [[[22, 22], [690, 22], [640, 878], [22, 878]], [[706, 22], [1578, 22], [1578, 460], [680, 492]], [[679, 508], [1578, 476], [1578, 878], [656, 878]]],
-	4: [[[22, 22], [1578, 22], [1578, 300], [22, 336]], [[22, 352], [560, 340], [534, 878], [22, 878]], [[576, 339], [1090, 328], [1040, 878], [550, 878]], [[1080, 360], [1578, 340], [1578, 878], [1026, 878]]],
-	5: [[[22, 22], [980, 22], [930, 430], [22, 450]], [[996, 22], [1578, 22], [1578, 416], [946, 430]], [[22, 466], [540, 455], [510, 878], [22, 878]], [[556, 455], [1060, 444], [1090, 878], [526, 878]], [[1076, 443], [1578, 432], [1578, 878], [1106, 878]]] }
-const TWO_ROWS := [[[22, 22], [860, 22], [800, 440], [22, 420]], [[876, 22], [1578, 22], [1578, 460], [816, 440]], [[22, 436], [700, 452], [740, 878], [22, 878]], [[716, 453], [1578, 476], [1578, 878], [756, 878]]]
-const TORN := {
-	2: [[[-30, -30], [980, -30], [700, 930], [-30, 930]], [[900, -30], [1630, -30], [1630, 930], [640, 930]]],
-	3: [[[-30, -30], [930, -30], [700, 930], [-30, 930]], [[920, -30], [1630, -30], [1630, 520], [800, 420]], [[770, 400], [1630, 560], [1630, 930], [660, 930]]],
-	4: [[[-30, -30], [1040, -30], [860, 430], [-30, 520]], [[1010, -30], [1630, -30], [1630, 560], [820, 470]], [[-30, 470], [930, 404], [1010, 930], [-30, 930]], [[830, 540], [1630, 480], [1630, 860], [890, 850]]],
-	5: [[[-30, -30], [760, -30], [900, 400], [-30, 500]], [[730, -30], [1630, -30], [1630, 420], [880, 470]], [[-30, 450], [620, 400], [500, 930], [-30, 930]], [[590, 440], [1160, 390], [1060, 930], [470, 930]], [[1130, 400], [1630, 470], [1630, 930], [1030, 930]]] }
+static var CALM: Dictionary = stage("calm")
+static var TWO_ROWS: Array = stage("two_rows")
+static var TORN: Dictionary = stage("torn")
 
 static var data := {}
+static var _stagehand := {}
+static func stage(k: String) -> Variant:
+	if _stagehand.is_empty(): _stagehand = JSON.parse_string(FileAccess.get_file_as_string("res://story/stage.json"))
+	return _stagehand[k]
 var _pages: Array[Dictionary] = []
 var _at := 0
 var _t := 0.0                      # s this page is open
@@ -157,10 +151,11 @@ class Frame extends Control:
 		var g := ground()
 		var bolt := flash()
 		put(self, page.pic(spec.pic), g * span(Rect2(0, 0, 1600, 1000)), Color(0.34, 0.3, 0.36) if spec.has("dark") else Color.WHITE)
-		if NEON.has(spec.place) and not spec.has("dark") and not spec.has("title"):
+		if ComicPages.NEON.has(spec.place) and not spec.has("dark") and not spec.has("title"):
+			var lamp: Array = ComicPages.NEON[spec.place]
 			var on := 1.0
 			if Settings.get_value("flashes"): var s: float = ComicPages.held(age); on = 0.25 if sin(s * 2.1) + sin(s * 5.3 + 1.0) > 1.45 or fmod(s, 6.0) < 0.12 else 0.92 + 0.08 * sin(s * 31.0)
-			put(self, page.pic("n-bar"), g * span(NEON[spec.place]), Color(1, 1, 1, on))
+			put(self, page.pic("n-bar"), g * span(Rect2(lamp[0], lamp[1], lamp[2], lamp[3])), Color(1, 1, 1, on))
 		if bolt > 0.02 and not spec.figs.is_empty(): _red(bolt * 0.45)
 		for f: Dictionary in spec.stand: put(self, page.pic(f.pic), g * span(Rect2(f.x - f.h * 0.217, f.y - f.h * 1.067, f.h * 0.433, f.h * 1.1)))
 		for f: Dictionary in spec.figs:
@@ -449,10 +444,15 @@ func _write(lines: Array, how: Dictionary) -> Array[Dictionary]:
 	var torn: bool = part in m.get("beat", [])
 	var out: Array[Dictionary] = []
 	if part == "prologue": return _prologue()
+	var laid := by_hand(m, how)
 	if how.has("act"):
 		var a: Dictionary = d.acts[how.act - 1]
 		var words := (tr("Act %d · %s") % [how.act, tr(Story.data.acts[how.act - 1])]).split(" · ")
 		out.append(_title(a.place, words, a.lines))
+	if laid:
+		_lay(laid, lines, how.get("nth", range(lines.size())), out)
+		if how.get("end", false): out.append(_title(m.get("out", "dawn"), [tr("The end"), "Felony Atlas"], []))
+		return out
 	var panels: Array[Dictionary] = []
 	var cast: Array = how.get("cast", [])
 	if part == "in":
@@ -532,6 +532,32 @@ func _prologue() -> Array[Dictionary]:
 		var most := 5 if size.x >= size.y else 3
 		for i in range(0, panels.size(), most): out.append(_page(panels.slice(i, i + most), q.get("torn", false), out.size()))
 	return out
+## Which pages somebody laid out by hand (comic.json: missions > id > laid; tools/balance.mjs). Not when a line is missing
+## on them: then the story would lose it, and the automatic ones do.
+static func by_hand(m: Dictionary, how: Dictionary) -> Array:
+	var all: Array = m.get("laid", {}).get(how.part + (str(how.get("n", 0)) if how.part == "at" else ""), [])
+	var on := {}
+	for q: Dictionary in all: for l: Dictionary in q.panels: if l.has("line"): on[int(l.line)] = true
+	return all if (how.get("nth", range(how.get("raw", []).size())) as Array).all(func(i: int) -> bool: return on.has(i)) else []
+## The same as the prologue's, and: line: which one of the talk is said or thought here (a condition that does not hold takes the
+## panel away), figs: [{ who: name-mood, x, y, k: how tall the head is, flip }] in shares of the panel, as they stand there.
+func _lay(laid: Array, lines: Array, nth: Array, out: Array[Dictionary]) -> void:
+	for q: Dictionary in laid:
+		var panels: Array[Dictionary] = []
+		for l: Dictionary in q.panels:
+			if l.has("line") and int(l.line) not in nth: continue
+			var p := _drawn(l, panels.size())
+			if l.has("line"):
+				var says: Dictionary = lines[nth.find(int(l.line))]
+				if l.get("thought", false) or says.who == "phone": p.nar.append(says.text)
+				else: p.say = [[says.who, says.text]]
+			panels.append(p)
+		var most := 5 if size.x >= size.y else 3
+		for i in range(0, panels.size(), most): out.append(_page(panels.slice(i, i + most), q.get("torn", false), out.size()))
+	if _city and out and not out[0].has("title"):
+		var first: Dictionary = out[0].panels[0]
+		if first.figs.is_empty() and first.say.is_empty() and not first.pic.begins_with("t-"): first.merge({ "city": true, "place": "city", "stand": [], "wet": false, "flash": false }, true)
+		else: out.push_front(_page([_panel("city", { "city": true })], false, 0))
 func _drawn(l: Dictionary, nth: int) -> Dictionary:
 	var p := _panel(l["in"], {})
 	_crowd(p, l.get("far", []))
@@ -539,7 +565,14 @@ func _drawn(l: Dictionary, nth: int) -> Dictionary:
 		var who: String = (l.face as String).get_slice("-", 0)
 		p.figs = [{ "pic": "f-" + l.face, "x": 0.66 if nth % 2 == 0 else 0.4, "y": 0.46, "k": 0.52, "smoke": who in SMOKERS and not (l.face as String).ends_with("-side") }]
 		if who != "self": p.figs[0].rim = "f-%s-rim" % who
-	if l.has("mid"): p.mid = Vector2(l.mid[0], l.mid[1]); p.wide = float(l.mid[2])
+	if l.has("figs"):
+		p.own = true
+		for f: Dictionary in l.figs:
+			var who: String = (f.who as String).get_slice("-", 0)
+			var g := { "pic": "f-" + f.who, "x": f.x, "y": f.y, "k": f.k, "flip": f.get("flip", false), "smoke": who in SMOKERS and (f.who as String).get_slice("-", 1) not in ["side", "back"] }
+			if ResourceLoader.exists(_file("f-%s-rim" % who)): g.rim = "f-%s-rim" % who
+			p.figs.append(g)
+	if l.has("mid"): p.mid = Vector2(l.mid[0], l.mid[1]); p.wide = float(l.mid[2]); p.fixed = true
 	if l.has("dark"): p.dark = true
 	if l.has("nar"): p.nar = [tr(l.nar)]
 	if l.has("say"): p.say = [[l.say[0], tr(l.say[1])]]
@@ -571,9 +604,10 @@ func _page(panels: Array, torn: bool, nth: int) -> Dictionary:
 		p.flash = p.flash and (torn or i == panels.size() - 1)
 		# The face looks out where the box is not.
 		var left := i % 2 == 0
-		if p.figs.size() == 1 and p.say: p.figs[0].x = 0.63 if left else 0.37
+		if p.has("own"): pass
+		elif p.figs.size() == 1 and p.say: p.figs[0].x = 0.63 if left else 0.37
 		elif p.figs.size() == 2 and p.figs[1].has("front"): p.figs[0].x = 0.64 if left else 0.36; p.figs[1].x = 0.17 if left else 0.83
-		for f: Dictionary in p.figs: if not (f.pic as String).ends_with("-side") and not f.has("front"): f.flip = f.x < 0.5
+		if not p.has("own"): for f: Dictionary in p.figs: if not (f.pic as String).ends_with("-side") and not f.has("front"): f.flip = f.x < 0.5
 		for t: String in p.nar: out.boxes.append({ "panel": i, "who": "", "text": t, "t": -1.0 })
 		for l: Array in p.say: out.boxes.append({ "panel": i, "who": l[0], "text": l[1], "t": -1.0 })
 	return out
@@ -597,8 +631,8 @@ func _cut() -> void:
 	var quads: Array
 	if _shape: full = Vector2(900, 1600); quads = _rows(n, page.torn)
 	elif page.has("title"): quads = [[[-30, -30], [1630, -30], [1630, 930], [-30, 930]]]
-	elif page.torn and TORN.has(n): quads = TORN[n]
-	else: quads = TWO_ROWS if n == 4 and page.nth % 2 else CALM[n]
+	elif page.torn and TORN.has(str(n)): quads = TORN[str(n)]
+	else: quads = TWO_ROWS if n == 4 and page.nth % 2 else CALM[str(n)]
 	if _shape and page.has("title"): quads = [[[-30, -30], [930, -30], [930, 1630], [-30, 1630]]]
 	for i in n:
 		var f := Frame.new()
@@ -612,7 +646,7 @@ func _cut() -> void:
 		if page.torn: q = _tear(q, i)
 		f.poly = q; f.box = Rect2(q[0], Vector2.ZERO)
 		for v in q: f.box = f.box.expand(v)
-		if f.spec.stand: f.spec.wide = clampf(f.spec.tall / 0.42 * f.box.size.x / f.box.size.y, 500.0, 1600.0)
+		if f.spec.stand and not f.spec.has("fixed"): f.spec.wide = clampf(f.spec.tall / 0.42 * f.box.size.x / f.box.size.y, 500.0, 1600.0)
 		f.age = 9.0 if i < _shown else -1.0
 		add_child(f); _frames.append(f); f.move(_t)
 	# An act's name is written over the city it begins in.

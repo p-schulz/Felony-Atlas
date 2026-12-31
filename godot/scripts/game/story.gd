@@ -277,11 +277,15 @@ static func _key(k: String) -> String:
 	if k == "{arms}" and not Keys.own("weapon_next"): return Signs.mouse(MOUSE_BUTTON_MIDDLE)
 	return " ".join(ACTIONS[k].map(Signs.key))
 func _lines(lines: Array, s: Dictionary) -> Array: return live(lines).map(func(l: Array) -> Dictionary: return { "who": l[0], "text": _fill(l[1], s) })
+## Of the lines said in this run: as they are written, and the how manieth they are.
+static func raw(lines: Array, s: Story) -> Array: return s.live(lines).map(func(l: Array) -> String: return l[1])
+static func nth(lines: Array, s: Story) -> Array: return range(lines.size()).filter(func(i: int) -> bool: return lines[i].size() < 3 or s.holds(lines[i][2]))
 ## Tells it on comic pages (ComicPages.open). False: not now, the dialog box has to do.
 func _pages(lines: Array, s: Dictionary, how: Dictionary, then := Callable()) -> bool:
+	how.nth = nth(lines, self)
 	lines = live(lines)
 	if lines.is_empty() or not ComicPages.fits(how.mission): return false
-	how.raw = lines.map(func(l: Array) -> String: return l[1])
+	how.raw = raw(lines, self)
 	Game.main.show_pages(_lines(lines, s), how, then)
 	return true
 var _after := {}                   # how it ended, told a moment later: { raw, lines, how, t }
@@ -771,7 +775,7 @@ func _complete() -> void:
 	else: Game.feats.note("job"); if not m.has("lesson"): Game.feats.note("mission")
 	Game.tally.close(job, 0 if m.has("lesson") else job.reward)
 	Bus.banner.emit("Mission complete", "+%s   %s" % [Game.money_text(job.reward), " · ".join(words)], "good")
-	if job.outro and ComicPages.fits(m): _after = { "lines": _lines(job.outro, job.steps[job.i]), "how": { "part": "out", "mission": m, "raw": live(job.outro).map(func(l: Array) -> String: return l[1]), "end": m.id in ENDS }, "t": 2.0 }
+	if job.outro and ComicPages.fits(m): _after = { "lines": _lines(job.outro, job.steps[job.i]), "how": { "part": "out", "mission": m, "raw": raw(job.outro, self), "nth": nth(job.outro, self), "end": m.id in ENDS }, "t": 2.0 }
 	else: _say(job.outro, job.steps[job.i], true)
 	if m.has("then"): (m.then as Callable).call()
 	_save()

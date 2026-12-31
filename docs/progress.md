@@ -1631,3 +1631,10 @@ Sofas, chairs and beds were made of boxes, like the shelves. Shelves still are. 
 - `scripts/game/measure.gd` writes down in developer mode what a sitting was like, for the editor to lay over its calculations.
 - What it showed at once: the bank pays more than twice as much a minute as anything else, taxis least. A last safe house is 13 minutes of work away. Nothing of that has been changed.
 - Tests: `only=balance,measure`.
+
+## Story editor
+
+- The same server, `/story`: missions, talks, cutscenes and German in one place. How to use it: [story-editor.md](story-editor.md).
+- New in the game for it: comic pages laid out by hand (`laid` in `comic.json`). None are in the story yet, all missions still use the automatic ones.
+- In a game run from the project, new texts are there within a second, and the editor can ask for a scene or a mission.
+- Tests: `only=pages,rehearsal,german`.
