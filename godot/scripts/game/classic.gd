@@ -585,6 +585,7 @@ var _blow := Vector3.ZERO          # what knocked the player over: from x, y, po
 func hurt_player(n: float, from := Vector2.INF, power := 0.6) -> void:
 	if not on or Game.sandbox.on or frozen() or n <= 0.0 or Game.feats.on("skin") or Game.magic.shield(): return
 	Game.impact.hurt(n, from); Game.tally.wound(n)
+	if n > 3.0 and Deed.of(Game.player.ped) == Deed.NONE: Deed.me(Deed.HIT_HEAD if randf() < 0.35 else Deed.HIT_CHEST)
 	_blow = Vector3(from.x, from.y, power) if from != Vector2.INF else Vector3(Game.player.x - 1.0, Game.player.y, 0.3)
 	var soak := minf(armour, n * 0.7)
 	armour -= soak; n -= soak

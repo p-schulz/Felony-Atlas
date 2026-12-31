@@ -104,6 +104,10 @@ public:
 	// gravity, muscle, balance (1: as usual), joints, weight: for every ragdoll. What is missing is as usual.
 	static void tune(const godot::Dictionary &o);
 	static void clips(bool on) { clip_motions = on; }      // people move after the clips, or by formula
+	// Something after a clip (Deed, scripts/player/deeds.gd), for so many s; 0: until play(0) or something else. again: also
+	// when they are at it already.
+	void play(int deed, double secs = 0, bool again = true) { if (!again && playing() == deed) return; p->deed = deed; p->deed_at = clock_now; p->deed_for = secs; }
+	int playing() const { return p->deed && (p->deed_for <= 0 || clock_now - p->deed_at < p->deed_for) ? p->deed : 0; }
 	static double stride(double pace, int motion) { return stride_rate(pace, motion); }      // radians of gait per metre at size 1
 	bool step_limp(double dt, const godot::Ref<class OsmMap> &map, const godot::TypedArray<CarBody> &cars);
 	void shove(const godot::Vector3 &v, double x, double y, double h, double r) { if (rag) rag->shove({ v.x, v.y, v.z }, x, y, h, r); }

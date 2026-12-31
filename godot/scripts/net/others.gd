@@ -13,6 +13,7 @@ enum { SIREN = 1, POLICE = 2, AMBULANCE = 4, WRECK = 8, FLAT = 16, DARK = 32 }
 class Peer:
 	var slot := 0
 	var name := ""
+	var deed := 0                  # what they do after a clip (Deed)
 	var here := false              # in the city, no longer loading
 	var ping := 0                  # ms to the host
 	var states: Array[Dictionary] = []
@@ -53,7 +54,7 @@ static func myself(slot: int, busy: bool) -> Dictionary:
 	var q := p.ped
 	var out := Game.classic.frozen()
 	var d := { "slot": slot, "t": Time.get_ticks_msec(), "x": p.x, "y": p.y, "h": p.h, "yaw": p.yaw, "vx": p.vx if p.car else p.v * cos(p.yaw + q.course), "vy": p.vy if p.car else p.v * sin(p.yaw + q.course),
-		"shirt": color(slot) if q.shirt_hex == 0xff7a1a else q.shirt_hex, "pace": q.pace, "course": q.course, "gait": q.gait, "aim": q.aim, "move": q.move, "strike": q.strike, "act": q.act, "into": q.into, "ride": q.ride, "car": [],
+		"shirt": color(slot) if q.shirt_hex == 0xff7a1a else q.shirt_hex, "pace": q.pace, "course": q.course, "gait": q.gait, "aim": q.aim, "move": q.move, "strike": q.strike, "act": q.act if q.act else 100 + Deed.of(q) if Deed.of(q) else 0, "into": q.into, "ride": q.ride, "car": [],
 		"health": Game.classic.health / 100.0, "heat": Game.classic.level(), "gun": Weapons.LIST.keys().find(Game.weapons.current), "aboard": Game.session.squad.riding + 1 if Game.session else 0 }
 	d.flags = (AIR if q.air else 0) | (HIDDEN if p.rides or Game.town.hidden() or Game.indoors.on() or Game.below.on() else 0) | (BUSY if busy else 0) | (DOWN if out or Game.tumble.active else 0)
 	if Game.tumble.active: d.x = Game.tumble.ped.x; d.y = Game.tumble.ped.y; d.h = Game.tumble.ped.h
@@ -123,7 +124,10 @@ func _place(q: Peer, t: float) -> void:
 		o.place(x, y, q.h, yaw)
 		for n: String in ["pace", "course", "strike", "into"]: o.set(n, lerpf(a[n], b[n], k) if n != "course" else lerp_angle(a.course, b.course, k))
 		o.gait = lerpf(a.gait, b.gait, k) if absf(a.gait - b.gait) < 6.0 else near.gait
-		o.aim = near.aim; o.move = near.move; o.act = int(near.act); o.ride = near.ride; o.air = near.flags & AIR
+		o.aim = near.aim; o.move = near.move; o.act = int(near.act) if near.act < 100.0 else 0; o.ride = near.ride; o.air = near.flags & AIR
+		# Beyond 100: something after a clip. It starts anew when it changes.
+		var deed := maxi(0, int(near.act) - 100)
+		if deed != q.deed: q.deed = deed; Deed.play(o, deed)
 		return
 	var d: Dictionary = near.car[0]
 	if q.kept == null or Game.VEHICLES.keys().find(q.kept.type) != d.type: q.kept = build(d, -700000 - q.slot)

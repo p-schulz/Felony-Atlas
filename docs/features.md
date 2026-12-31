@@ -172,6 +172,7 @@ Everything, sorted. The short version is in the [README](../README.md#the-short-
 - **Traffic jams.** They spread. They have causes. You are usually one of them.
 - **Heads in six shapes.** Narrow, broad, round, long, soft, old, mixed per person. Hair and hats follow the skull. Before that, the whole city was related.
 - **Pedestrians with faces.** They blink, look around, check their watch and put their hands in their pockets. They have fingers now, and fingernails. You will still only see them for four seconds.
+- **Things to do with hands.** People talk in turns, fold their arms, sit down like people, lean on bars and dance in them. You roll off falls and reload when nobody is looking.
 - **Proper steps.** People walk and run after animated clips instead of a formula. The formula took 276 steps a minute, which is a sewing machine. Jump while running and you leap.
 - **Pedestrians on e-scooters.** On the pavement. At you.
 - **Local services.** Police, ambulances and fire engines look like the country you are in, down to the uniforms. You get arrested in the right colours.

@@ -1,3 +1,4 @@
+#include "../world/motions.h"
 #include "agent_view.h"
 #include <algorithm>
 #include <array>
@@ -60,7 +61,7 @@ const char *const AgentView::POOL_NAMES[POOLS] = { "paint", "glass", "dark", "wh
 	"hair_crop", "hair_parted", "hair_long", "hair_bob", "hair_bun", "hair_tail", "hair_curls", "hair_swept", "hair_slick", "hair_afro", "hair_bangs", "hair_rim", "beard", "beard_long", "moustache", "glasses", "phones", "hat_beanie", "hat_cap", "hat_felt", "hat_peaked", "helmet", "hat_flat", "hat_hard", "hat_wrap", "hood", "collar", "backpack", "ball", "bag", "umbrella", "lamp",
 	"beam", "glare", "glow", "shadow", "sig_pole", "sig_head", "carrier" };
 
-void AgentView::begin() { for (Buffer &b : pools) b.data.clear(); for (Buffer &b : plain) b.data.clear(); for (auto &l : more) for (Buffer &b : l) b.data.clear(); for (Buffer &b : cast) b.data.clear(); casting = false; rows.clear(); lit.clear(); lights.clear(); frame++; }
+void AgentView::begin() { clock_now = time; for (Buffer &b : pools) b.data.clear(); for (Buffer &b : plain) b.data.clear(); for (auto &l : more) for (Buffer &b : l) b.data.clear(); for (Buffer &b : cast) b.data.clear(); casting = false; rows.clear(); lit.clear(); lights.clear(); frame++; }
 // How a vehicle moves, told by where it is: wheels turn and steer, the body dips under the brakes and
 // leans out of the curve on its springs.
 const AgentView::Motion &AgentView::follow(const Body &v, double x, double y, double yaw, double base) {
@@ -98,10 +99,11 @@ void AgentView::blend(const Person &p, double x, double y, double yaw, Skeleton 
 	const bool jump = fresh || sq(x - q.x) + sq(y - q.y) > 9 || dt > 0.5 || dt < 0;
 	const double lx = q.x, ly = q.y;
 	if (jump) { q.key = s.key; q.since = 9; q.vx = q.vy = q.ax = q.ay = q.rate = q.land = 0; }
-	else if (q.key != s.key) { q.from = q.shown; q.key = s.key; q.since = 0; }
+	else if (q.key != s.key) { q.from = q.shown; q.slow = q.key >= 20000; q.key = s.key; q.since = 0; }
 	else q.since += dt;
 	q.x = x; q.y = y; q.t = time; q.seen = frame;
-	const double k = q.since / (s.key == 1 ? 0.45 : 0.2);
+	// Into a movement that lasts, or out of it, they take their time.
+	const double k = q.since / (s.key == 1 || s.key >= 20000 || q.slow ? 0.38 : 0.2);
 	if (k < 1) {
 		const double b = k * k * (3 - 2 * k);
 		for (int i = 0; i < JOINTS; i++) s.at[i] = q.from.at[i] + (s.at[i] - q.from.at[i]) * b;
@@ -110,6 +112,7 @@ void AgentView::blend(const Person &p, double x, double y, double yaw, Skeleton 
 		for (int i = 0; i < 2; i++) { s.curl[i] = q.from.curl[i] + (s.curl[i] - q.from.curl[i]) * b; s.toe[i] = q.from.toe[i] + (s.toe[i] - q.from.toe[i]) * b; s.twist[i] = q.from.twist[i] + (s.twist[i] - q.from.twist[i]) * b; s.point[i] = q.from.point[i] + (s.point[i] - q.from.point[i]) * b; s.trigger[i] = q.from.trigger[i] + (s.trigger[i] - q.from.trigger[i]) * b; }
 		s.smile = q.from.smile + (s.smile - q.from.smile) * b; s.brow = q.from.brow + (s.brow - q.from.brow) * b;
 		s.tool = (q.from.tool + (s.tool - q.from.tool) * b).unit();
+		for (int i = 0; i < 2; i++) s.palm[i] = q.from.palm[i] + (s.palm[i] - q.from.palm[i]) * b;
 	}
 	q.shown = s;
 	if (p.state == P_SIT || p.state == P_KNEEL || p.ride || (p.act && std::abs(p.act) < 5)) return;
@@ -138,7 +141,7 @@ void AgentView::blend(const Person &p, double x, double y, double yaw, Skeleton 
 void AgentView::plant(const Person &p, const V3 &o, double yaw, double k, double dt, Skeleton &s) {
 	Posture &q = postures[&p];
 	double lift[2] = { 0, 0 }, tilt[2][2] = {};
-	const bool may = ground && k > 0.2 && !p.air && !p.ride && !p.act && p.state != P_SIT && p.state != P_KNEEL && level_at(o.x, o.y, o.z) < 2;
+	const bool may = ground && k > 0.2 && !p.air && !p.ride && !p.act && !((p.deed == ROLL || p.deed == CLIMB) && time - p.deed_at < p.deed_for) && p.state != P_SIT && p.state != P_KNEEL && level_at(o.x, o.y, o.z) < 2;
 	const double c = std::cos(yaw), n = std::sin(yaw);
 	if (may) for (int i = 0; i < 2; i++) {
 		const V3 &f = s.at[FOOT_L + i];
@@ -574,6 +577,7 @@ void AgentView::person(const Person &p, double alpha, double ox, double oy) {
 	plant(p, o, yaw, k, dt, q);
 	auto turn = [&](const V3 &v) { return V3{ v.x * c - v.y * s, v.x * s + v.y * c, v.z }; };
 	V3 at[JOINTS], sole[2] = { turn(q.sole[0]), turn(q.sole[1]) };
+	for (V3 &v : q.palm) v = turn(v);
 	for (int i = 0; i < JOINTS; i++) at[i] = o + turn(q.at[i]) * k;
 	dress(p, at, sole, o, umbrella, q);
 	if (p.id == -1) grip[1] = turn(q.tool);
@@ -752,7 +756,11 @@ void AgentView::dress(const Person &p, const V3 *at, const V3 *sole, const V3 &f
 		set(b, arm(f1, u1), a, rest, m_sh); set(b + 1, arm(f2, u2), e, rest, m_sh + m_along * 0.29);
 		// The hand turns with the forearm, a little of it in the wrist; the fingers close toward the palm.
 		const V3 inner0 = u2.cross(f2) * y;
-		const double tw = q.twist[s];
+		double tw = q.twist[s];
+		if (const double much = q.palm[s].len(); much > 0.02) {
+			const double to = std::atan2(-q.palm[s].dot(f2), q.palm[s].dot(inner0));
+			tw += std::remainder(to - tw, 2 * PI) * std::min(1.0, much);
+		}
 		const V3 f3 = f2 * std::cos(tw) + inner0 * std::sin(tw), inner = u2.cross(f3) * y;
 		const V3 m_wrist = m_sh + m_along * 0.55, m_inner = m_along.cross(m_front) * y;
 		set(b + 2, arm(f3, u2), w, rest, m_wrist);

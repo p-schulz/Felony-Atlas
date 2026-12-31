@@ -38,7 +38,7 @@ V3 bend(const V3 &a, V3 &b, double l1, double l2, const V3 &out) {
 	return a + u * k + side * h;
 }
 
-Skeleton pose_of(const Person &p, double pace, double time, bool umbrella) {
+static Skeleton plain_pose(const Person &p, double pace, double time, bool umbrella) {
 	Skeleton s;
 	const uint32_t hsh = uint32_t(p.id + 3) * 2654435761u;
 	const bool walking = !p.halt && (p.state == P_WALK || p.state == P_CROSS || p.state == P_TO_SEAT || p.state == P_FROM_SEAT);
@@ -455,6 +455,95 @@ Skeleton pose_of(const Person &p, double pace, double time, bool umbrella) {
 			hold(top + (q < 0.5 ? from + (over - from) * (q * 2) : over + (to - over) * (q * 2 - 1)), { -0.3, -1, 0 }); s.curl[1] = q < 0.5 ? 1 : 0.1;
 		}
 		s.at[ELBOW_L + k] = el; s.at[HAND_L + k] = hand;
+	}
+	return s;
+}
+
+// What the animated clips add: whole bodies for those who stand, arms and back over the legs of those who walk.
+namespace {
+struct Deed { Clip clip; double at; bool once; double w; };
+void lay(Skeleton &s, const Moment &m, const Deed &d, bool legs) {
+	const double w = d.w;
+	auto to = [&](int i, const V3 &v) { s.at[i] = s.at[i] + (v - s.at[i]) * w; };
+	V3 mid = (s.at[HIP_L] + s.at[HIP_R]) * 0.5;
+	V3 hip_from[2] = { s.at[HIP_L], s.at[HIP_R] };
+	if (legs) {
+		mid = mid + (m.mid - mid) * w;
+		for (int k = 0; k < 2; k++) {
+			to(HIP_L + k, m.mid + m.hip * (k ? -1 : 1));
+			V3 foot = s.at[FOOT_L + k] + (m.foot[k] - s.at[FOOT_L + k]) * w;
+			const V3 was = s.at[KNEE_L + k] - (hip_from[k] + s.at[FOOT_L + k]) * 0.5;
+			s.at[KNEE_L + k] = bend(s.at[HIP_L + k], foot, LEG, LEG, was.unit() * (1 - w) + m.knee[k] * w); s.at[FOOT_L + k] = foot;
+			s.sole[k] = (s.sole[k] + (m.sole[k] - s.sole[k]) * w).unit(); s.toe[k] += (m.toe[k] - s.toe[k]) * w;
+		}
+	}
+	const V3 top = mid + m.spine;
+	to(HEAD, top + m.head);
+	for (int k = 0; k < 2; k++) {
+		const V3 sh = top + m.shoulder * (k ? -1 : 1), el = sh + m.upper[k], hand = el + m.fore[k];
+		to(SHOULDER_L + k, sh); to(ELBOW_L + k, el); to(HAND_L + k, hand);
+		s.curl[k] += (m.curl[k] - s.curl[k]) * w; s.point[k] *= 1 - w; s.trigger[k] *= 1 - w; s.palm[k] = m.palm[k] * w;
+	}
+	s.look += (m.look - s.look) * w; s.nod += (m.nod - s.nod) * w;
+}
+bool goes_round(int c) { return (c >= TALK && c <= SEAT_TALK) && c != YES; }
+double secs_of(int c) { return c == TALK || c == PHONE || c == SEAT_TALK ? 2.93 : c == DANCE ? 1.0 : c == FIX ? 5.2 : c == SEATED ? 1.67 : 2.5; }
+// These keep the legs of whoever stands there, with their weight on one of them; the others bring their own.
+bool arms_only(int c) { return c <= PHONE || c == HIT_CHEST || c == HIT_HEAD || c == USE || c == RELOAD || c == EAT; }
+bool sits(int c) { return c >= SEATED && c <= SIT_UP; }
+} // namespace
+
+Skeleton pose_of(const Person &p, double pace, double time, bool umbrella) {
+	Skeleton s = plain_pose(p, pace, time, umbrella);
+	if (!clipped(p.motion) || p.ride || p.air || p.leap > 0 || p.act || p.state == P_KNEEL) return s;
+	const bool rises = p.deed == SIT_UP && time - p.deed_at < p.deed_for, sitting = p.state == P_SIT;
+	const bool walking = !p.halt && !rises && (p.state == P_WALK || p.state == P_CROSS || p.state == P_TO_SEAT || p.state == P_FROM_SEAT);
+	const uint32_t hsh = uint32_t(p.id + 3) * 2654435761u;
+	const double own = (hsh & 1023) / 1023.0;
+	auto round = [&](int c) { return time / secs_of(c) + own * 7; };
+	Deed d{ CLIPS, 0, false, 1 };
+	const double gone = time - p.deed_at;
+	if (p.deed > IDLE && p.deed < CLIPS && gone >= 0 && (p.deed_for <= 0 || gone < p.deed_for)) {
+		d = { Clip(p.deed), p.deed_for > 0 ? gone / p.deed_for : 0, true, 1 };
+		if (goes_round(p.deed)) { d.at = round(p.deed); d.once = false; }
+		// Hits are over at once and come at once; the rest is blended by the posture (AgentView::blend).
+		if (p.deed == HIT_CHEST || p.deed == HIT_HEAD) d.w = std::min(1.0, 5 * (1 - d.at));
+		else s.key = 20000 + p.deed * 100 + (walking ? 1 : 0);
+	} else if (p.move && p.strike > 0 && (p.move == 4 || (p.move <= 2 && !p.aim))) {
+		// The blow lands in the middle of the clip, as it does in the game.
+		d = { p.move == 1 ? CROSS : p.move == 2 ? JAB : THROW, p.strike, true, std::min(1.0, std::min(p.strike * 7, (1 - p.strike) * 5)) };
+	} else if (sitting) {
+		const int habit = p.id < 0 ? 9 : int((hsh >> 10) % 8);
+		if (p.aim == 11) d.clip = SEAT_TALK;
+		else if (habit == 2 || habit == 3 || habit == 9) d.clip = SEATED;
+		if (d.clip != CLIPS) { d.at = round(d.clip); s.key = 20000 + d.clip * 100; }
+	} else if (!walking && !p.move && !umbrella) {
+		const int habit = p.id < 0 ? 9 : int((hsh >> 10) % 8), busy = p.aim ? 0 : errand(p);
+		if (p.aim == 11) {
+			// Of two who stopped for each other one talks and the other one listens, nods or does not.
+			d.clip = TALK;
+			if (p.halt) {
+				const int turn_ = int(std::floor(time / 3.7));
+				const uint32_t dice = (uint32_t(turn_) * 2654435761u ^ hsh) >> 24;
+				if ((turn_ + (std::cos(p.yaw + 0.3) > 0 ? 1 : 0)) & 1) { d.clip = dice % 5 == 0 ? YES : dice % 5 == 1 ? NO : ARMS; s.jaw = 0; }
+			}
+		} else if (p.aim == 4 || busy == 1) d.clip = PHONE;
+		else if (!p.aim && !busy && habit == 2) d.clip = ARMS;
+		if (d.clip != CLIPS) { d.at = round(d.clip); s.key = 20000 + d.clip * 100; }
+	}
+	if (d.clip == CLIPS) return s;
+	if (sits(d.clip) != sitting && d.clip != SIT_UP) return s;
+	const V3 chest = (s.at[SHOULDER_L] + s.at[SHOULDER_R]) * 0.5;
+	const V3 held_hand[2] = { s.at[HAND_L] - chest, s.at[HAND_R] - chest }, held_elbow[2] = { s.at[ELBOW_L] - chest, s.at[ELBOW_R] - chest };
+	const double curl[2] = { s.curl[0], s.curl[1] };
+	const Skeleton base = s;
+	lay(s, moment(d.clip, d.at, d.once), d, d.clip == ROLL || d.clip == CLIMB || (!walking && !arms_only(d.clip)));
+	// What a hand holds stays in it: a weapon in front, a cup, bags, an umbrella.
+	const int busy = p.aim ? 0 : errand(p);
+	const bool full[2] = { p.aim == 2 || p.aim == 3 || (busy == 3 && !sitting), (p.aim && p.aim != 11) || umbrella || (busy && !sitting) };
+	const V3 now = (s.at[SHOULDER_L] + s.at[SHOULDER_R]) * 0.5;
+	for (int k = 0; k < 2; k++) if (full[k] && !p.move && d.clip != RELOAD && d.clip != ROLL && d.clip != CLIMB) {
+		s.at[HAND_L + k] = now + held_hand[k]; s.at[ELBOW_L + k] = now + held_elbow[k]; s.curl[k] = curl[k]; s.palm[k] = {}; s.point[k] = base.point[k]; s.trigger[k] = base.trigger[k];
 	}
 	return s;
 }

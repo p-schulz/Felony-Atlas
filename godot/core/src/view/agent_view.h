@@ -92,7 +92,7 @@ private:
 	std::vector<Lit> lit;
 	// What the pictures of a vehicle or a person have to remember from one frame to the next.
 	struct Motion { double x, y, yaw, t; double rise = 0.12, risen = 0, spin = 0, v = 0, acc = 0, rate = 0, steer = 0, dive = 0, dive_v = 0, lean = 0, lean_v = 0, blink = 0; int blinks = 0; uint32_t seen = 0; };
-	struct Posture { double x, y, t, since = 9; int key = -1; Skeleton shown, from; double vx = 0, vy = 0, ax = 0, ay = 0, yaw = 0, rate = 0, land = 0, lift[2] = { 0, 0 }, tilt[2][2] = {}, drop = 0; bool air = false; uint32_t seen = 0; };
+	struct Posture { double x, y, t, since = 9; int key = -1; bool slow = false; Skeleton shown, from; double vx = 0, vy = 0, ax = 0, ay = 0, yaw = 0, rate = 0, land = 0, lift[2] = { 0, 0 }, tilt[2][2] = {}, drop = 0; bool air = false; uint32_t seen = 0; };
 	std::unordered_map<const Body *, Motion> motions;
 	std::unordered_map<const Person *, Posture> postures;
 	struct Felt { double air; uint32_t seen; };

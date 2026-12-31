@@ -1431,7 +1431,7 @@ Existing worlds keep their old tracks; a new world has the tunnels.
 
 ## Steps after animated clips
 
-A trial, side by side with the poses by formula. On by default; Options > Game > Animated steps turns it off.
+A trial, side by side with the poses by formula. On by default; Options > Game > Animated movements turns it off.
 
 - **Clips**: walk (two of them), jog and idle from the Universal Animation Library by Quaternius (CC0). They are animated by hand, not motion capture. `tools/build-motions.py` puts them on our 13 joints and proportions and writes
   `core/src/world/motions.inc` (32 moments a clip, 43 kB, part of the library: nothing to load). The download itself is not in the repository; the command line stands in the tool.
@@ -1480,6 +1480,21 @@ and half of `small`). Chapters above that speak of parity describe how it was. W
 - Pictures: `tests/shot.tscn -- inked=always`, with `scene=meet scenes=film mission=true_north line=3` for a talk.
 - Seen in still pictures only: how it moves, what it costs on a real graphics card and on a phone is not known. Dark cars at night are hard to tell from the road.
 - Test: `only=ink`.
+
+## More movements
+
+- 25 clips from both of Quaternius' libraries (CC0): talking, arms folded, yes, no, on the phone, leaning, dancing, kneeling, sitting (down, up, still, talking), jab, cross, throw, hits to chest and head, pick up, gather, use, reload, open, eat, roll, climb.
+  `tools/build-motions.py` takes both files now and also reads which way the palms face and how far the fingers are bent. 110 kB in the library, nothing to load.
+- **One layer more** in `pose_of` (`ragdoll.cpp`): the pose as before, then the clip over it. Who stands gives the whole body or keeps their own legs (`arms_only`), who walks gives the arms. What a hand holds stays in it.
+- **Scripts** say `Deed.play(ped, Deed.DANCE)` or `Deed.me(Deed.USE)` (`scripts/player/deeds.gd`), and that is all: the clip ends by itself. The numbers are `Clip` in `motions.h`; the order has to be the same.
+- **By themselves**: two who stopped for a chat take turns, the listener nods, shakes their head or folds their arms. Phones, folded arms, benches. Hips meet the seat at 0.54 m, whatever the clip's chair was.
+- **The player**: punches and throws after clips, the blow in the middle of the clip, where the game has it. Timing and reach are as before. Flinches when hit. Doors, lifts, food, finds and safes get a hand. A fresh magazine goes into pistol and submachine gun when it is quiet; it is for show and never delays a shot.
+- **Rolls off** a landing at a run from more than 2.2 m. It looks better and hurts as much. The last metre of a climb goes over the edge, a hand and one foot first.
+- **Bars**: some lean on the counter, every other guest dances when they have nothing to do.
+- **Sessions**: the others see it, as `act` above 100.
+- Options > Game > Animated movements (was: Animated steps) switches all of it. Test site: Movements, and the dummies show everything.
+- Pictures: `tests/people.tscn -- deeds=5,11` (eight phases a row; walk: over walking legs), `tests/shot.tscn -- scene=inside house=bar serve eye=...`. Tests: `only=deeds`.
+- The libraries have to be built again, macOS by hand.
 
 ## Shapes of heads
 

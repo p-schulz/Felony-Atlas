@@ -1,3 +1,4 @@
+#include "../world/motions.h"
 #include "traffic_sim.h"
 
 namespace osmcore {
@@ -1278,7 +1279,7 @@ void TrafficSim::step_idler(Walker *p) {
 		const double dx = tx - p->x, dy = ty - p->y, d = jhypot(dx, dy), step = p->v * DT * (p->fear > 0 ? RUN : 1);
 		if (d <= step) {
 			p->x = tx; p->y = ty; p->h = th;
-			if (to) { p->state = s.sit ? P_SIT : P_STAND; p->yaw = s.yaw; } else idler_joins(p);
+			if (to) { p->state = s.sit ? P_SIT : P_STAND; p->yaw = s.yaw; if (s.sit) { p->deed = SIT_DOWN; p->deed_at = clock_now; p->deed_for = 1.3; } } else idler_joins(p);
 			return;
 		}
 		p->x += (dx / d) * step; p->y += (dy / d) * step; p->h += (th - p->h) * std::min(1.0, step / d);
@@ -1290,7 +1291,8 @@ void TrafficSim::step_idler(Walker *p) {
 	if (p->state == P_STAND && rng() < 0.15 * DT) p->yaw = s.yaw + (rng() - 0.5) * 1.4;
 	if (p->stay > 0) return;
 	metrics.seat_leaves++;
-	if (s.node >= 0) { p->state = P_FROM_SEAT; p->yaw = std::atan2(N[s.node * 3 + 1] - p->y, N[s.node * 3] - p->x); }
+	if (s.node >= 0 && p->state == P_SIT && clipped(p->motion)) { p->state = P_FROM_SEAT; p->deed = SIT_UP; p->deed_at = clock_now; p->deed_for = 1.03; p->hold = 1.0; }
+	else if (s.node >= 0) { p->state = P_FROM_SEAT; p->yaw = std::atan2(N[s.node * 3 + 1] - p->y, N[s.node * 3] - p->x); }
 	else p->out = DT;
 }
 std::vector<int> TrafficSim::walking_links(int node) const {

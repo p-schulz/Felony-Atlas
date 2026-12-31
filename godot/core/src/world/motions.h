@@ -15,10 +15,15 @@ struct Moment {
 	V3 upper[2], fore[2];                       // shoulder to elbow, elbow to hand
 	V3 sole[2];
 	double toe[2], look, nod;                   // as in Skeleton, seen from the shoulders
+	V3 palm[2];                                 // which way the palms face
+	double curl[2];
 };
-enum Clip { STROLL, FORMAL, JOG, SPRINT, IDLE };
+enum Clip { STROLL, FORMAL, JOG, SPRINT, IDLE,
+	// What Person::deed can be; the scripts have the same numbers (scripts/player/deeds.gd).
+	TALK, ARMS, NO, YES, PHONE, RAIL, DANCE, FIX, SEATED, SEAT_TALK, SIT_DOWN, SIT_UP, JAB, CROSS, THROW, HIT_CHEST, HIT_HEAD, PICK_UP, GATHER, USE, RELOAD, OPEN, EAT, ROLL, CLIMB, CLIPS };
 // at: 0 .. 1 through the clip and round again. Walking, the left heel comes down at 0, the right one at 0.5.
-Moment moment(Clip clip, double at);
+// once: from its first moment to its last one, not round.
+Moment moment(Clip clip, double at, bool once = false);
 Moment mix(const Moment &a, const Moment &b, double k);
 
 } // namespace osmcore

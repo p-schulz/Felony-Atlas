@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # Movements for people: reads clips out of the glTF files of Quaternius' Universal Animation
-# Library (CC0, https://quaternius.com/packs/universalanimationlibrary.html, "Standard", folder Godot),
+# Library 1 and 2 (CC0, https://quaternius.com/packs/universalanimationlibrary.html and ...library2.html, "Standard"),
 # puts them on our 13 joints and writes godot/core/src/world/motions.inc.
-#   python3 -I tools/build-motions.py AnimationLibrary_Godot_Standard.glb
+#   python3 -I tools/build-motions.py AnimationLibrary_Godot_Standard.glb UAL2_Standard.glb
 # The source files are not in the repository. Needs numpy. Afterwards build the library again.
 import json, os, struct, sys
 import numpy as np
@@ -16,6 +16,45 @@ CLIPS = [
     ("SPRINT", "Sprint_Loop", 0, 1, 3.3, 0.7),
     ("IDLE", "Idle_Loop", 0, 1, 0, 1.0),
 ]
+# What people do besides walking. Name, library, clip, start and end (0 .. 1), how it is put in place:
+#   ""      as it is, over the feet            "seat"  hips where our seats are, whatever theirs is
+#   "root"  seen from the root bone, which moves (the scripts move the person)
+#   "hand"  start and end are s before and after the moment the hand is farthest out: that falls on 0.5
+# The order is `Clip` in motions.h.
+DEEDS = [
+    ("TALK", 1, "Idle_Talking_Loop", 0, 1, ""),
+    ("ARMS", 2, "Idle_FoldArms_Loop", 0, 1, ""),
+    ("NO", 2, "Idle_No_Loop", 0, 1, ""),
+    ("YES", 2, "Yes", 0, 1, ""),
+    ("PHONE", 2, "Idle_TalkingPhone_Loop", 0, 1, ""),
+    ("RAIL", 2, "Idle_Rail_Loop", 0, 1, ""),
+    ("DANCE", 1, "Dance_Loop", 0, 1, ""),
+    ("FIX", 1, "Fixing_Kneeling", 0, 1, ""),
+    ("SEATED", 1, "Sitting_Idle_Loop", 0, 1, "seat"),
+    ("SEAT_TALK", 1, "Sitting_Talking_Loop", 0, 1, "seat"),
+    ("SIT_DOWN", 1, "Sitting_Enter", 0, 1, "seat"),
+    ("SIT_UP", 1, "Sitting_Exit", 0, 1, "seat"),
+    ("JAB", 1, "Punch_Jab", 0.22, 0.30, "hand"),
+    ("CROSS", 1, "Punch_Cross", 0.24, 0.32, "hand"),
+    ("THROW", 2, "OverhandThrow", 0.40, 0.14, "hand"),
+    ("HIT_CHEST", 1, "Hit_Chest", 0, 1, ""),
+    ("HIT_HEAD", 1, "Hit_Head", 0, 1, ""),
+    ("PICK_UP", 1, "PickUp_Table", 0, 1, ""),
+    ("GATHER", 2, "Farm_Harvest", 0, 1, ""),
+    ("USE", 1, "Interact", 0, 1, ""),
+    ("RELOAD", 1, "Pistol_Reload", 0, 1, ""),
+    ("OPEN", 2, "Chest_Open", 0, 1, ""),
+    ("EAT", 2, "Consume", 0, 1, ""),
+    ("ROLL", 1, "Roll", 0, 1, ""),
+    ("CLIMB", 2, "ClimbUp_1m_RM", 0, 1, "root"),
+]
+# The bones of the second library, by their names in the first.
+NAMES = {"head": "Head", "root": "root"}
+for q, w in [("thigh", "thigh"), ("shin", "calf"), ("foot", "foot"), ("toe", "ball"), ("upper_arm", "upperarm"), ("forearm", "lowerarm"), ("hand", "hand"),
+             ("f_index.01", "index_01"), ("f_pinky.01", "pinky_01"), ("f_middle.01", "middle_01"), ("f_middle.02", "middle_02"), ("f_middle.03", "middle_03")]:
+    for s in "LR": NAMES[q + "." + s] = w + "_" + s.lower()
+for i in "123": NAMES["spine.00" + i] = "spine_0" + i
+BACK = {w: q for q, w in NAMES.items()}
 SIZES = {5126: ("f4", 4), 5123: ("u2", 2), 5121: ("u1", 1), 5125: ("u4", 4)}
 WIDE = {"SCALAR": 1, "VEC3": 3, "VEC4": 4, "MAT4": 16}
 AXES = np.array([[0, 0, 1], [1, 0, 0], [0, 1, 0]])      # glTF -> x ahead, y left, z up
@@ -68,10 +107,12 @@ class Glb:
             return done[i]
         out = {}
         for i, q in enumerate(self.nodes):
-            if q.get("name", "").startswith("DEF-"):
+            name = q.get("name", "")
+            name = name[4:] if name.startswith("DEF-") else BACK.get(name, "")
+            if name:
                 m = world(i)
                 r = AXES @ m[:3, :3]
-                out[q["name"][4:]] = (AXES @ m[:3, 3], r / np.linalg.norm(r, axis=0))
+                out[name] = (AXES @ m[:3, 3], r / np.linalg.norm(r, axis=0))
         return out
 
 
@@ -79,7 +120,7 @@ unit = lambda v: v / max(1e-9, np.linalg.norm(v))
 
 
 # One moment, on our proportions. See `Moment` in motions.h for the order.
-def convert(q, rest):
+def convert(q, rest, free=False):
     turn = lambda bone: q[bone][1] @ rest[bone][1].T
     p = lambda bone: q[bone][0]
     hips, chest = (p("thigh.L") + p("thigh.R")) / 2, (p("upper_arm.L") + p("upper_arm.R")) / 2
@@ -108,7 +149,17 @@ def convert(q, rest):
     ahead, front = turn("head") @ np.array([1, 0, 0]), turn("spine.003") @ np.array([1, 0, 0])
     look = np.arctan2(ahead[1], ahead[0]) - np.arctan2(front[1], front[0])
     nod = np.arcsin(-ahead[2]) - np.arcsin(-front[2])
-    return np.concatenate(out + [np.array(toes + [look, nod])]), [p("toe" + s)[2] < 0.03 for s in (".L", ".R")]
+    if free:                                            # bent over or upside down: seen from the chest itself
+        l = turn("spine.003").T @ ahead
+        look, nod = np.arctan2(l[1], max(0.05, l[0])), np.arcsin(np.clip(-l[2], -1, 1))
+    palms, curls = [], []
+    for s, y in (".L", 1), (".R", -1):
+        # Which way the palm faces, and how far the fingers are bent.
+        along, over = p("f_middle.01" + s) - p("hand" + s), p("f_index.01" + s) - p("f_pinky.01" + s)
+        palms.append(unit(np.cross(along, over)) * y)
+        a, b = unit(along), unit(p("f_middle.03" + s) - p("f_middle.02" + s))
+        curls.append(float(np.arccos(np.clip(a @ b, -1, 1))) / 2.4)
+    return np.concatenate(out + [np.array(toes + [look, nod])] + palms + [np.array(curls)]), [p("toe" + s)[2] < 0.03 for s in (".L", ".R")]
 
 
 FEET = (15, 18)                                         # where the feet stand in a row
@@ -138,18 +189,61 @@ def clip(g, rest, name, a, b, metres, bounce):
     return rows
 
 
+HIPS, SEAT = 0.54, -0.08                                # where the hips are on our seats (pose_of)
+
+
+def deed(g, rest, name, a, b, how):
+    n = g.length(name)
+    at = lambda t: g.at(name, float(np.clip(t, 0, n)))
+    if how == "hand":
+        T = np.linspace(0, n, 121)
+        out = [max(np.linalg.norm((q["hand" + s][0] - q["upper_arm" + s][0])) + q["hand" + s][0][0] for s in (".L", ".R")) for q in map(at, T)]
+        peak = T[int(np.argmax(out))]
+        times = np.concatenate([np.linspace(peak - a, peak, FRAMES // 2, endpoint=False), np.linspace(peak, peak + b, FRAMES - FRAMES // 2)])
+    else: times = [n * (a + (b - a) * i / (FRAMES if name.endswith("Loop") else FRAMES - 1)) for i in range(FRAMES)]
+    rows, way = [], []
+    for t in times:
+        q = at(t)
+        if how == "root":
+            o = q["root"][0] - rest["root"][0]
+            way.append(o)
+            q = {k: (v[0] - o, v[1]) for k, v in q.items()}
+        rows.append(convert(q, rest, True)[0])
+    rows = np.array(rows)
+    if how == "seat":
+        # Standing stays standing; sitting goes down to our seat, and the hips to its middle.
+        low = SEATED[0] if SEATED else rows[:, 2].mean()
+        if not SEATED: SEATED.extend([low, rows[:, 0].mean()])
+        k = np.clip((0.9 - rows[:, 2]) / (0.9 - low), 0, 1)
+        rows[:, 2] += (HIPS - low) * k
+        for c in (0,) + FEET: rows[:, c] += SEAT - SEATED[1]
+    hips = rows[:, :3]
+    print("%-24s %.2f s  hips %s .. %s, lowest foot %.3f%s" % (name, times[-1] - times[0], hips[0].round(2), hips[-1].round(2), rows[:, [f + 2 for f in FEET]].min(),
+          "  root " + " ".join("%.2f/%.2f" % (w[0], w[2]) for w in way[::4] + [way[-1]]) if way else ""))
+    return rows
+
+
+SEATED = []
+
+
 def main():
     g = Glb(sys.argv[1])
     rest = g.at("A_TPose", 0)
+    libs = {1: (g, rest)}
+    g2 = Glb(sys.argv[2])
+    libs[2] = (g2, g2.at("A_TPose", 0))
     out = ["// Written by tools/build-motions.py from Quaternius' Universal Animation Library (CC0): do not edit.",
            "// 0.1 mm and 0.1 mrad; a row is a Moment (motions.h)."]
     names = []
-    for name, source, a, b, metres, bounce in CLIPS:
-        rows = clip(g, rest, source, a, b, metres, bounce)
+    def write(name, rows):
         names.append(name)
         out.append("static const int16_t %s_[%d][%d] = {" % (name, FRAMES, rows.shape[1]))
-        out += ["\t{ " + ", ".join(str(int(round(v * 10000))) for v in r) + " }," for r in rows]
+        out.extend("\t{ " + ", ".join(str(int(round(v * 10000))) for v in r) + " }," for r in rows)
         out.append("};")
+    for name, source, a, b, metres, bounce in CLIPS:
+        rows = clip(g, rest, source, a, b, metres, bounce)
+        write(name, rows)
+    for name, lib, source, a, b, how in DEEDS: write(name, deed(*libs[lib], source, a, b, how))
     out.append("static const int16_t (*const CLIPS_[])[%d] = { %s };" % (rows.shape[1], ", ".join(n + "_" for n in names)))
     path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../godot/core/src/world/motions.inc")
     open(path, "w").write("\n".join(out) + "\n")

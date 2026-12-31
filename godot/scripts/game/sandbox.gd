@@ -6,9 +6,10 @@ class_name Sandbox extends Node3D
 
 const MAP := "test-site"
 const TOOLS := { "grab": "GRAB", "shove": "SHOVE", "car": "CAR", "blast": "BLAST", "drop": "DROP", "weapon": "WEAPONS" }
-const USUAL := { "shove": 1.5, "car": 30, "dummies": 9, "again": 1, "slow": 100, "balance": 100, "muscle": 100, "gravity": 100, "boxes": true, "walkers": true, "joints": true, "weight": true, "bones": false }
+const USUAL := { "shove": 1.5, "car": 30, "dummies": 9, "again": 1, "slow": 100, "balance": 100, "muscle": 100, "gravity": 100, "boxes": true, "walkers": true, "deeds": false, "joints": true, "weight": true, "bones": false }
 const YELLOW := 0xe8b91c
 const LANES := [[1.35, 2], [1.35, 1], [4.6, 2], [4.6, 1]]      # the walkers: m/s, and how (Person.motion): 2 after the clips, 1 by formula
+const SHOWN: Array[int] = [Deed.TALK, Deed.ARMS, Deed.NO, Deed.YES, Deed.PHONE, Deed.DANCE, Deed.FIX, Deed.PICK_UP, Deed.GATHER, Deed.USE, Deed.OPEN, Deed.EAT, Deed.HIT_CHEST, Deed.HIT_HEAD, Deed.ROLL]
 const LANE := 13.0                 # m to and fro
 const BONES: Array[int] = [0, 1, 0, 2, 1, 2, 3, 4, 1, 3, 2, 4, 1, 5, 2, 6, 5, 7, 6, 8, 3, 9, 4, 10, 9, 11, 10, 12]      # pairs of joints (Joint in ragdoll.h)
 const EXTRAS := 12                 # dropped from above, at a time
@@ -22,6 +23,8 @@ class Dummy extends RefCounted:
 	var reels := false
 	var t := 0.0                   # s lying still
 	var back := false              # gets up
+	var deed := -1                 # what they show, and for how long already
+	var show := 0.0
 	var lane := -1                 # goes to and fro there (LANES)
 	var way := 0.0                 # m gone
 
@@ -327,6 +330,11 @@ func _step(d: Dummy, dt: float, fast: Array) -> void:
 			else: shove(d, q[1], minf(0.9, sp * 0.3), 0.7)
 			return
 		if d.lane >= 0: _walk(d, dt)
+		elif v.deeds:
+			# Everything they can, each somewhere else in the list.
+			d.show += dt
+			if Deed.of(o) == 0 or d.show > 3.6: d.show = 0.0; d.deed = (d.deed + 1) % SHOWN.size(); Deed.play(o, SHOWN[(d.deed + o.id * 5) % SHOWN.size()])
+		elif d.deed >= 0: d.deed = -1; Deed.play(o, Deed.NONE)
 		return
 	var near := Game.boxes_near(o.x, o.y, 9.0, null)
 	if d.reels or d.back:

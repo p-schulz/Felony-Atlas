@@ -123,7 +123,7 @@ func sunk() -> bool: return soak > 0.0 and h < -(car.H if car else 2.0) - 0.4
 func _cheats(id: String) -> bool: return self == Game.player and Game.feats.on(id)
 func jump() -> bool:
 	if mode == CAR and not hang and _cheats("hop") and not SPECS[car.type].has("boat") and car.type != "heli": hang = true; vz = 6.5; return true
-	if climbs > 0.0: climbs = 0.0; air = true; vz = 0.0; fall_top = h; ped.aim = 0; return true
+	if climbs > 0.0: climbs = 0.0; _over = -1.0; air = true; vz = 0.0; fall_top = h; ped.aim = 0; Deed.play(ped, Deed.NONE); return true
 	if mode != FOOT or air or swim: return false
 	if self == Game.player and _wall(): return true
 	air = true; vz = JUMP * (1.9 if _cheats("jump") else 1.0); fall_top = h
@@ -143,10 +143,22 @@ func _wall() -> bool:
 		var g := map.height(q.x, q.y, h + REACH_UP, REACH_UP)
 		if is_nan(g) or g < h + 1.0 or g > h + (REACH_UP if not _cheats("spider") else 200.0): continue
 		if map.blocked(q.x, q.y, g, 1.9 * Game.size, 0.8, 0.2) or map.blocked(x, y, h + 0.5, g - h, 0.8, 0.05): continue
-		climbs = g; _top = q; v = 0.0; yaw = dir.angle()
+		climbs = g; _top = q; v = 0.0; yaw = dir.angle(); _over = -1.0
 		return true
 	return false
+## The last metre: over the edge, a hand and one foot first, after a clip that moves ahead and up evenly.
+var _over := -1.0                  # how far that is, 0 .. 1; below 0: not there yet
+var _under := Vector3.ZERO
 func _climb_on(dt: float) -> void:
+	if _over < 0.0 and climbs - h <= 1.05 and Settings.get_value("clips") and ped.has_method("play"):
+		_over = 0.0; _under = Vector3(x, y, h); Deed.play(ped, Deed.CLIMB)
+	if _over >= 0.0:
+		_over = minf(1.0, _over + dt / Deed.SECS[Deed.CLIMB]); climbed += (climbs - _under.z) * dt / Deed.SECS[Deed.CLIMB]
+		x = lerpf(_under.x, _top.x, _over); y = lerpf(_under.y, _top.y, _over); h = lerpf(_under.z, climbs, _over)
+		ped.aim = 0; ped.state = 1; ped.air = false; ped.course = 0.0
+		if _over >= 1.0: h = climbs; climbs = 0.0; _over = -1.0
+		ped.place(x, y, h, yaw)
+		return
 	var up := minf(climbs - h, (2.3 if climbs - h > 2.6 else 3.4) * (3.0 if _cheats("spider") else 1.0) * dt)
 	h += up; climbed += up
 	if climbs - h < 0.02: x = _top.x; y = _top.y; h = climbs; climbs = 0.0; ped.aim = 0
@@ -246,6 +258,8 @@ func _walk(dt: float, keys: Intent, others: Array[CarBody]) -> void:
 			landed = maxf(0.0, fall_top - g)
 			# Down on the foot in front, and on from there.
 			if ped.vault != 0.0: ped.gait = PI / 2 if ped.vault > 0.0 else PI * 1.5
+			# From higher up they roll it off and run on.
+			if landed > 2.2 and absf(v) > 2.6 and cos(ped.course) > 0.5: ped.gait = PI / 2; Deed.play(ped, Deed.ROLL)
 		_vault(dt, pull, h - g)
 	else: ped.vault = 0.0
 	if not air: ped.vault = 0.0; _aloft = 0.0
@@ -656,7 +670,7 @@ func stand(px: float, py: float, ph: float, heading: float) -> void:
 	mode = FOOT; car = null; rides = 0
 	x = px; y = py; h = ph; yaw = heading
 	swim = false; hang = false; ped.ride = 0
-	if climbs > 0.0: climbs = 0.0; ped.aim = 0
+	if climbs > 0.0: climbs = 0.0; _over = -1.0; ped.aim = 0
 	v = 0.0; vx = 0.0; vy = 0.0; vz = 0.0; air = false; aloft = false; soak = 0.0; ped.air = false
 	ped.place(x, y, h, yaw)
 	ped.state = 1

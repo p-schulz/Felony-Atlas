@@ -57,14 +57,18 @@ Everyone shares one skull. Shader, paint and hair tell them apart.
 
 Both Quaternius libraries are CC0 and have been looked through: 46 and 43 clips. The way in exists (`tools/build-motions.py`).
 
-- [ ] **Sitting**: down, up, idle, talking. Benches, cafés, offices
-- [ ] **Talking**: with hands, arms folded, a no, on the phone, leaning on a rail
-- [ ] **Fighting**: jab, cross, hook, hits to chest and head, knocked back. Timing and reach of the game stay, the clip follows them
-- [ ] **Hands on things**: pick up, use, carry, throw, reload, open a chest, repair kneeling
-- [ ] **Falling and rising**: getting up after a ragdoll, rolling off a fall, climbing up a metre
-- [ ] Bars get a dance
-- [ ] Left out: swords, shields, spells, zombies
-- [ ] "Animated steps" becomes "Animated movements" and switches all of it
+- [x] **Sitting**: down, up, idle, talking. Benches, cafés, offices
+- [x] **Talking**: with hands, arms folded, a no, on the phone, leaning on a rail
+- [x] **Fighting**: jab, cross, hook, hits to chest and head, knocked back. Timing and reach of the game stay, the clip follows them
+- [x] **Hands on things**: pick up, use, carry, throw, reload, open a chest, repair kneeling
+- [x] **Falling and rising**: getting up after a ragdoll, rolling off a fall, climbing up a metre
+- [x] Bars get a dance
+- [x] Left out: swords, shields, spells, zombies
+- [x] "Animated steps" becomes "Animated movements" and switches all of it
+- Done differently:
+  - Getting up after a ragdoll stays ours. It starts from the way they lie; a clip starts from the way the clip lies.
+  - The hook and "knocked back" both end on the floor. The first is left out, the second is what the ragdoll is for.
+  - Carrying waits for stage 6, when there is something to carry. Kneeling to repair works, but nobody has a job for it yet
 - **Work**: the converter so far knows whole bodies only; arms alone over walking legs are new. Whoever sits must meet the seat, whatever its height
 
 ## 6. Weapons and things in hands (55 %)

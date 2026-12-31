@@ -278,10 +278,21 @@ func fire() -> void:
 			var dir := _dir()
 			k.shells.append({ "x": p.x + dir.x, "y": p.y + dir.y, "h": p.h + 1.5, "vz": 2.2, "a": dir.angle(), "d": 0.0, "mesh": Game.fx.shell(), "v": 30.0, "r": 4.0, "dmg": 90.0, "trail": true, "star": true, "far": w.range })
 			k.crime("explosive", p.x, p.y); _scare(40.0)
+	if w.kind == "gun": _fired += 1; _calm = 0.0
 	if w.kind == "gun": k.stats.shots += 1; Game.feats.note("shots")
 	_spend()
+## A magazine nobody counts: after some shots and a moment of quiet a fresh one goes in. It never keeps
+## anyone from firing.
+var _fired := 0
+var _calm := 0.0
+func _reload(dt: float) -> void:
+	_calm += dt
+	if _held_id != current or current not in ["pistol", "smg"]: _fired = 0; return
+	if _fired < 6 or _calm < 1.1 or _calm > 6.0 or Game.player.mode != PlayerBody.FOOT: return
+	_fired = 0; Deed.me(Deed.RELOAD)
 ## What the arms do now (Person.move in core/src/traffic/agents.h). It starts where it can already be seen.
 func _move(kind: int, time: float) -> void:
+	if Deed.of(Game.player.ped) not in [Deed.NONE, Deed.ROLL, Deed.CLIMB]: Deed.play(Game.player.ped, Deed.NONE)
 	if "move" in Game.player.ped: Game.player.ped.move = kind
 	_whole = time; _swing = time * 0.86
 func _dir() -> Vector2:
@@ -487,7 +498,7 @@ func _blaze(dt: float) -> void:
 # ---------- frame ----------
 func update(dt: float) -> void:
 	_flick -= dt; _swing = maxf(0.0, _swing - dt)
-	_fly(dt); _blaze(dt)
+	_fly(dt); _blaze(dt); _reload(dt)
 	var p := Game.player
 	var k := Game.classic
 	for f: Dictionary in finds.duplicate():
@@ -498,6 +509,8 @@ func update(dt: float) -> void:
 		if not f.node.visible: continue
 		if f.once and f.t > 60.0: f.node.queue_free(); finds.erase(f); continue
 		if p.mode != PlayerBody.FOOT or k.frozen() or absf(p.h - f.h) > 1.5 or Vector2(p.x - f.x, p.y - f.y).length() > 1.2: continue
+		if f.id == "medkit" and k.health >= 100.0 or f.id == "vest" and k.armour >= 100.0: continue
+		Deed.me(Deed.GATHER if p.speed() < 0.5 else Deed.PICK_UP)
 		if f.id == "medkit":
 			if k.health >= 100.0: continue
 			k.health = 100.0

@@ -72,6 +72,34 @@ func _ready() -> void:
 			o.place(p.x + (i - 3.5) * 1.5, p.y - r * 2.2 + 2.0, p.h, -0.5)
 			o.move = [6, 7, 1 + i / 4][r]; o.strike = (i + 0.5) / 8.0 if r < 2 else (i % 4 + 0.5) / 4.0
 			peds.append(o)
+	if a.has("deeds"):           # deeds=5,6: a row each, eight phases of the clip; walk: over walking legs
+		peds.clear()
+		var list: PackedStringArray = a.deeds.split(",")
+		main.view.view.set_look(0.0, 0.0, false); main.view.view.update(null, 1.0, CarSet.new(), none, peds)
+		for r in list.size(): for i in 8:
+			var o := PedBody.new()
+			var n := int(list[r])
+			o.id = 3 + 7 * (r % 2); o.shirt = r; o.size = 1.0; o.scale = 1.0; o.state = 0 if a.has("walk") else 3 if n in range(13, 16) else 1; o.gait = i * 0.7; o.motion = 2
+			o.place(p.x + (i - 3.5) * 1.3, p.y - r * 2.0 + 1.0, p.h, float(a.get("face", "-60")) * PI / 180)
+			if n in range(5, 15) and n != 8: o.id = 3 + 14 * i; o.play(n)
+			else: o.play(n, 10.0 / maxf(0.02, i / 7.02))
+			peds.append(o)
+	if a.has("ledge"):           # over an edge a metre up, seen from the side; ledge=0.7: how far it goes ahead meanwhile
+		peds.clear()
+		main.view.view.set_look(0.0, 0.0, false); main.view.view.update(null, 1.0, CarSet.new(), none, peds)
+		for i in 7:
+			var o := PedBody.new()
+			var k := i / 6.0
+			var at: float = p.x + (i - 3) * 1.7
+			o.id = 3; o.size = 1.0; o.scale = 1.0; o.state = 1; o.motion = 2
+			o.place(at - float(a.ledge) + k * float(a.ledge), p.y, p.h + k, 0.0)
+			o.play(Deed.CLIMB, 10.0 / maxf(0.02, k * 0.999))
+			peds.append(o)
+			var m := MeshInstance3D.new()
+			var box := BoxMesh.new()
+			box.size = Vector3(0.7, 1.0, 1.4); m.mesh = box
+			add_child(m); m.position = World.to_godot(at + 0.05 + float(a.get("edge", "0")), p.y, p.h + 0.5)
+		a.deeds = "1"
 	var close: String = a.get("close", "")
 	if close:                    # portraits: close=-1,30001 (ids, -1 the player) or cast (all of the story); face=deg hands: the hands instead; aim= state=
 		peds.clear()
@@ -137,6 +165,7 @@ func _ready() -> void:
 		get_tree().quit()
 		return
 	var v: OsmAgentView = main.view.view
+	if a.has("deeds"): v.set_look(0.0, 10.0, false)
 	v.set_rain(1.0 if a.has("rain") else 0.0)
 	v.set_cull(p.x, p.y, 60.0)
 	v.set_eye(World.to_godot(p.x, p.y - 11.0, p.h + 7.0), 11.0)
@@ -155,7 +184,7 @@ func _ready() -> void:
 		get_viewport().get_texture().get_image().save_png(a.get("out", "/tmp/people.png"))
 		get_tree().quit(); return
 	var at := World.to_godot(p.x, p.y + 0.4, p.h + 0.7)
-	main.camera.look_at_from_position(at + (Vector3(0, 9, 0.01) if a.has("top") else Vector3(0, 4.2, 6.4) if a.has("reel") or a.has("rise") or a.has("moves") else Vector3(0, 2.6, 4.4)), at, Vector3.FORWARD if a.has("top") else Vector3.UP)
+	main.camera.look_at_from_position(at + (Vector3(0, 9, 0.01) if a.has("top") else Vector3(0, 4.2, 6.4) if a.has("reel") or a.has("rise") or a.has("moves") else Vector3(0, 2.4, 7.4) if a.has("deeds") else Vector3(0, 2.6, 4.4)), at, Vector3.FORWARD if a.has("top") else Vector3.UP)
 	for i in 4: await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png(a.get("out", "/tmp/people.png"))
 	get_tree().quit()

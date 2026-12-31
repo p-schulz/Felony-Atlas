@@ -288,7 +288,7 @@ func _enter(q: Dictionary) -> void:
 	if Game.holdup.on(): return
 	if Game.indoors.wants(q) and Game.indoors.go_in(q): return
 	if Game.holdup.closed(q): Bus.note.emit(tr("Closed. They remember you.")); return
-	Game.sound.ui("click", -8.0)
+	Game.sound.ui("click", -8.0); Deed.me(Deed.USE)
 	if not is_open(q): _shut(q); return
 	if q.kind == "station" and Game.classic.heat > 0.0: _station(q); return
 	if Game.indoors.go_in(q): return
@@ -349,7 +349,7 @@ func pay(n: int) -> bool:
 func _eat(n: int, gain: float) -> void:
 	var k := Game.classic
 	if k.health >= 100.0: Bus.note.emit(tr("You are fine.")); return
-	if pay(n): k.health = minf(100.0, k.health + gain); Bus.note.emit(tr("Better."))
+	if pay(n): k.health = minf(100.0, k.health + gain); Deed.me(Deed.EAT); Bus.note.emit(tr("Better."))
 func drinks(q: Dictionary) -> Array[Array]:
 	var o: Array[Array] = []
 	if q.word in DRY or q.kind == "firm" and not DRINKS.has(q.word): return o

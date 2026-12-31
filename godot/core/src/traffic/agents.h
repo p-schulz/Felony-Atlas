@@ -57,6 +57,8 @@ struct Obstacle {
 	double siren = 0;                                       // m/s of a vehicle that comes with one; 0: no siren, or it stands
 };
 
+// s: the time the pictures have, set by AgentView for each.
+inline double clock_now = 0;
 // Pedestrian states.
 enum PState { P_WALK = 0, P_WAITING = 1, P_CROSS = 2, P_SIT = 3, P_STAND = 4, P_TO_SEAT = 5, P_FROM_SEAT = 6, P_KNEEL = 7 };
 
@@ -76,6 +78,10 @@ struct Person {
 	bool air = false;                                       // jumping or falling
 	double vault = 0;                                       // a jump at a run: how far it is, 0 .. 1; negative when the right leg leads
 	int motion = 0;                                         // 1 walks by formula, 2 after the clips, 0 as everyone (clip_motions)
+	// Something they do once or for a while, after an animated clip (Clip in world/motions.h; 0: nothing). It began at
+	// deed_at (of `clock_now`) and takes deed_for s; 0: until something else comes. Whoever walks does it with the arms alone.
+	int deed = 0;
+	double deed_at = 0, deed_for = 0;
 	bool halt = false;                                      // stopped on the way: stands, whatever the state says
 	double leap = 0, leap_x = 0, leap_y = 0;                // jumps aside: 1 .. 0 while it lasts; which way, seen from where they look
 	double burnt = 0;                                       // charred, 0 .. 1

@@ -28,7 +28,7 @@ func _ready() -> void:
 	main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	main.set_process(false)
-	for t: String in ["live"] if only == "live" else ["packages", "textures", "daylight", "weather", "small", "bench", "start", "enter", "jobs", "combat", "medics", "bumps", "corners", "reel", "sandbox", "town", "sites", "police", "search", "duty", "beat", "stream", "finds", "tank", "heli", "water", "poles", "props", "bikes", "places", "trade", "rules", "rails", "news", "app", "money", "extras", "streets", "power", "load", "below", "indoors", "tunnels", "santa", "festive", "feasts", "gifts", "race", "feats", "plants", "fire", "fronts", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "ink", "pages", "scanner", "doubts", "again", "editor", "traffic", "input", "look", "choices", "signs", "works", "size", "ui", "film", "worlds", "sound", "maker", "boarding", "damage", "churches", "tracks", "outskirts", "clothes", "impact", "habits", "alarms", "horns", "drinks", "interface", "themes", "deco", "net", "company", "eras", "modes", "edges"]:
+	for t: String in ["live"] if only == "live" else ["packages", "textures", "daylight", "weather", "small", "bench", "start", "enter", "jobs", "combat", "medics", "bumps", "corners", "reel", "sandbox", "deeds", "town", "sites", "police", "search", "duty", "beat", "stream", "finds", "tank", "heli", "water", "poles", "props", "bikes", "places", "trade", "rules", "rails", "news", "app", "money", "extras", "streets", "power", "load", "below", "indoors", "tunnels", "santa", "festive", "feasts", "gifts", "race", "feats", "plants", "fire", "fronts", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "ink", "pages", "scanner", "doubts", "again", "editor", "traffic", "input", "look", "choices", "signs", "works", "size", "ui", "film", "worlds", "sound", "maker", "boarding", "damage", "churches", "tracks", "outskirts", "clothes", "impact", "habits", "alarms", "horns", "drinks", "interface", "themes", "deco", "net", "company", "eras", "modes", "edges"]:
 		if only and t not in only.split(",") and t != "start": continue
 		var t0 := Time.get_ticks_msec()
 		var f := failed
@@ -705,6 +705,43 @@ func t_town() -> void:
 	Game.indoors.enter(shop); Game.indoors.alarm()
 	ok(Game.indoors._clerk == null and Game.indoors._folk.is_empty() and Game.indoors._rang, "at night only the alarm")
 	Game.indoors.leave(); Game.places.setup()
+func t_deeds() -> void:
+	await fresh()
+	var p := Game.player
+	var view: OsmAgentView = main.view.view
+	var none: Array[CarBody] = []
+	var clock := func(t: float) -> void: view.set_look(0.0, t, false); view.update(null, 1.0, CarSet.new(), none, [p.ped] as Array[PedBody])
+	clock.call(100.0)
+	p.stand(p.x, p.y, p.h, 0.0)
+	Deed.me(Deed.USE)
+	ok(Deed.of(p.ped) == Deed.USE, "a hand goes out")
+	clock.call(100.0 + Deed.SECS[Deed.USE] + 0.1)
+	ok(Deed.of(p.ped) == Deed.NONE, "and is back by itself")
+	Deed.play(p.ped, Deed.DANCE); clock.call(140.0)
+	ok(Deed.of(p.ped) == Deed.DANCE, "who dances goes on")
+	Deed.play(p.ped, Deed.NONE)
+	# Off a roof at a run: rolled off. From standing height: not.
+	for m: float in [3.0, 1.0]:
+		p.stand(p.x, p.y, p.h, 0.0)
+		var g := p.h
+		p.h += m; p.air = true; p.fall_top = p.h; p.v = 5.0
+		var o := Intent.new()
+		o.up = true; o.run = true
+		for i in 80: if p.air: p.update(0.02, o, [])
+		ok(not p.air and (Deed.of(p.ped) == Deed.ROLL) == (m > 2.0), "a fall of %d m" % roundi(m), [p.h - g, Deed.of(p.ped)])
+		Deed.play(p.ped, Deed.NONE); p.v = 0.0
+	# Six shots, a pause, a fresh magazine; the next shot does not wait for it.
+	var w := Game.weapons
+	w.give("pistol", 50); w.current = "pistol"; w._held_id = "pistol"; w._fired = 6; w._calm = 0.0
+	for i in 40: w._reload(0.03)
+	ok(Deed.of(p.ped) == Deed.RELOAD and w._fired == 0, "reloads when it is quiet")
+	w._move(5, 0.2)
+	ok(Deed.of(p.ped) == Deed.NONE, "and stops for a shot")
+	# The others see it too.
+	Deed.me(Deed.EAT)
+	ok(Others.myself(1, false).act == 100 + Deed.EAT, "told to the others", Others.myself(1, false).act)
+	for n: int in Deed.SECS: ok(Deed.SECS[n] > 0.2 and Deed.SECS[n] < 3.0, "clip %d ends" % n)
+
 func t_sandbox() -> void:
 	var caught := func(s: Sandbox, n: float) -> Array:
 		# How many of nine stay up after a push of n m/s, and how many got it.

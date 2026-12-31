@@ -147,6 +147,8 @@ void PedBody::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("bones"), &PedBody::bones);
 	ClassDB::bind_static_method("PedBody", D_METHOD("tune", "options"), &PedBody::tune);
 	ClassDB::bind_static_method("PedBody", D_METHOD("clips", "on"), &PedBody::clips);
+	ClassDB::bind_method(D_METHOD("play", "deed", "secs", "again"), &PedBody::play, DEFVAL(0.0), DEFVAL(true));
+	ClassDB::bind_method(D_METHOD("playing"), &PedBody::playing);
 	ClassDB::bind_static_method("PedBody", D_METHOD("stride", "pace", "motion"), &PedBody::stride);
 	OC_BIND(PedBody, INT, ride) OC_BIND(PedBody, INT, act) OC_BIND(PedBody, FLOAT, leap) OC_BIND(PedBody, FLOAT, into)
 	ClassDB::bind_method(D_METHOD("going"), &PedBody::going);

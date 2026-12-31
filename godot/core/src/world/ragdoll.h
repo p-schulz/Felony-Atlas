@@ -28,7 +28,8 @@ enum Joint { HEAD, SHOULDER_L, SHOULDER_R, HIP_L, HIP_R, ELBOW_L, ELBOW_R, HAND_
 // tool: where something in the right hand points to.
 // point: the index finger stretched out, trigger: bent round one. jaw: how far the mouth is open, smile: corners up or down,
 // brow: up (surprised) or down (angry); all about -1 .. 1.
-struct Skeleton { V3 at[JOINTS], sole[2]; double look = 0, nod = 0; int key = 0; double curl[2] = { 0.35, 0.35 }, toe[2] = { 0, 0 }, twist[2] = { 0, 0 }, point[2] = { 0, 0 }, trigger[2] = { 0, 0 }, jaw = 0, smile = 0, brow = 0; V3 tool{ 1, 0, 0 }; };
+struct Skeleton { V3 at[JOINTS], sole[2]; double look = 0, nod = 0; int key = 0; double curl[2] = { 0.35, 0.35 }, toe[2] = { 0, 0 }, twist[2] = { 0, 0 }, point[2] = { 0, 0 }, trigger[2] = { 0, 0 }, jaw = 0, smile = 0, brow = 0; V3 tool{ 1, 0, 0 }; V3 palm[2]{}; };
+// palm: which way the palms face, in place of twist; as long as that counts (0 .. 1).
 // Two bones from a to b, the joint between them bent toward `out`; b comes nearer if it is too far away.
 V3 bend(const V3 &a, V3 &b, double l1, double l2, const V3 &out);
 // Person::aim, only for pictures (tests/art.gd, scene=glance).
