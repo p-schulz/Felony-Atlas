@@ -1585,3 +1585,4 @@ Sofas, chairs and beds were made of boxes, like the shelves. Shelves still are. 
 - Vehicles and people never open. Behind a bus one is hidden, for as long as the bus is there.
 - Pictures: `tests/shot.tscn -- map=musterstadt tilt hidden=wall:3 pitch=25 set=peek:shift` (or `hidden=roof`; the number picks the place). Test: `only=peek`.
 - Seen in still pictures. How it feels at speed, and what it costs on a phone, is not known.
+- `VERSION` is 1.5.1: merging releases Android, Linux and Windows. The C++ library is unchanged.
