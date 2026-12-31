@@ -21,8 +21,9 @@ public:
 	static const char *const POOL_NAMES[POOLS];
 	// Somebody who looks the same every time (the story): what is below 0 is left to their number. Colours 0xrrggbb.
 	enum { EX_BEARD = 1, EX_LONG = 2, EX_MOUSTACHE = 4, EX_GLASSES = 8, EX_PHONES = 16, EX_HOOD = 32, EX_BACKPACK = 64 };
-	struct Look { int face = -1, cut = -1, hair = -1, skin = -1, iris = -1, top = -1, legs = -1, trousers = -1, cap = -1, cap_c = 0x202020, extras = 0, extras_c = 0x17181a, under = -1, neck = 0, fat = -1; };
-	static const int LOOK_NUMBERS = 15;
+	struct Look { int face = -1, cut = -1, hair = -1, skin = -1, iris = -1, top = -1, legs = -1, trousers = -1, cap = -1, cap_c = 0x202020, extras = 0, extras_c = 0x17181a, under = -1, neck = 0, fat = -1, skull = -1, skull_n = 0, skull2 = 0, skull2_n = 0; };      // skull: a Skull and per cent of it
+	enum Skull { S_NARROW, S_BROAD, S_ROUND, S_LONG, S_SOFT, S_OLD };        // tools/shape-heads.py
+	static const int LOOK_NUMBERS = 19;
 	std::unordered_map<int, Look> known;
 	static const int STRIDE = 20;
 	struct Buffer { std::vector<float> data; int count() const { return int(data.size() / STRIDE); } };
@@ -46,7 +47,7 @@ public:
 	bool steady = false;                        // sirens shine instead of flashing
 	bool semantic = false;
 	// People: a row of texels each, 22 bones of three and then what they look like (shaders/person.gdshaderinc).
-	static const int LOOKS_AT = 93, ROW = 107;
+	static const int LOOKS_AT = 93, ROW = 108;
 	std::vector<float> rows;
 	V3 eye;                                     // where the camera is
 	double fine = 9;                            // m: up to here everything has all its triangles, then level by level fewer (level_at)

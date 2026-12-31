@@ -1481,6 +1481,19 @@ and half of `small`). Chapters above that speak of parity describe how it was. W
 - Seen in still pictures only: how it moves, what it costs on a real graphics card and on a phone is not known. Dark cars at night are hard to tell from the road.
 - Test: `only=ink`.
 
+## Shapes of heads
+
+- Six shapes: narrow, broad, round, long, soft, old. Everyone wears two of them in different strength, chosen by their number, so the same person always looks the same. The cast has theirs in `story.json` ("skull"), the player's is a little broad.
+- **Not offsets per point but fields** (`tools/shape-heads.py`, `assets/models/skulls.res`, 125 kB): a lattice round the head says how far space moves there. The shader bends head, hair, beard, hats, glasses and headphones with the same field (`shaders/skull.gdshaderinc`), so hair cannot end up in a broad skull, and all levels of detail need no data of their own. No new meshes, no new draw calls; two to eight more texture reads per point of a head.
+- Sources: targets of MakeHuman (CC0; only the data, none of the program's code) and the man and the woman of Blender Studio's Human Base Meshes (CC0). Nothing moves more than about 15 mm; eyes and throat stay nearly where they were.
+- Women: narrow, round, long or soft, less of it, never broad. No shape for children, on purpose.
+- Costumes that cover the head, and Santa, keep the plain shape: their parts are made for it.
+- Fixed on the way: short hair came out on top of caps. Under a hat it lies flat now.
+- **The library changed**: a row per person has 108 texels, `set_cast` takes 20 numbers. With an older one everybody keeps the plain head.
+- Pictures: `tests/people.tscn -- close=skulls many=7 gap=0.36 up=1.60 fov=19 state=0 [women] [cut=0..11] [cap=0..8] [extras=bits]`, the plain one first; `close=cast`.
+- To rebuild: `shape-heads.py`, then `tests/pack_heads.gd`, see the top of the tool.
+- Tests: `only=clothes`.
+
 ## Dark deco for the interface
 
 - Theme Noir: frames with stepped corners and a second thin line (`Look.deco`, `Look.steps`), the front page on a stepped slab with a fan and rays (`Look.fan`, `Look.rays`), headlines in League Gothic. Drawn only for `id == "noir"`; the map sheet it comes from and the other themes are untouched.

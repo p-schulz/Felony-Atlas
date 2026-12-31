@@ -482,7 +482,7 @@ void OsmAgentView::set_cast(const PackedInt32Array &a) {
 	v.known.clear();
 	for (int64_t i = 0; i + n <= a.size(); i += n) {
 		AgentView::Look &l = v.known[a[i]];
-		int *const to[] = { &l.face, &l.cut, &l.hair, &l.skin, &l.iris, &l.top, &l.legs, &l.trousers, &l.cap, &l.cap_c, &l.extras, &l.extras_c, &l.under, &l.neck, &l.fat };
+		int *const to[] = { &l.face, &l.cut, &l.hair, &l.skin, &l.iris, &l.top, &l.legs, &l.trousers, &l.cap, &l.cap_c, &l.extras, &l.extras_c, &l.under, &l.neck, &l.fat, &l.skull, &l.skull_n, &l.skull2, &l.skull2_n };
 		for (int k = 0; k < n - 1; k++) *to[k] = a[i + 1 + k];
 	}
 }

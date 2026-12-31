@@ -78,7 +78,16 @@ func _ready() -> void:
 		var l: Array = []
 		if close == "cast": for q: Dictionary in Story.data.characters.values(): if q.has("body"): l.append([int(q.body[0]), ("0x" + str(q.body[1])).hex_to_int()])
 		if close == "cast": l.push_front([-1, 0xff7a1a])
-		else: for q in close.split(","): l.append([int(q), 0xff7a1a if q == "-1" else -1])
+		elif close == "skulls":  # one face on every shape, the plain one first: [women] cut=0..11 cap=0..8 extras=bits [much=100] [two rows of hairs: cuts=0,1,2]
+			var all := PackedInt32Array()
+			var id := 31000
+			for k in 7:
+				id += 1
+				while ((((id + 7) * 2654435761) & 0xffffffff) >> 16 & 1) != int(a.has("women")): id += 1
+				all.append_array([id, int(a.get("mug", "9" if a.has("women") else "1")), int(a.get("cut", "0")), 0x3d2817, 0xd9a684, 0, 0, 0, -1, int(a.get("cap", "0")), 0x7c2320, int(a.get("extras", "0")), 0x17181a, -1, 0, 5, k - 1, int(a.get("much", "100")), 0, 0])
+				l.append([all[k * 20], -1])
+			main.view.view.set_cast(all)
+		if not close in ["cast", "skulls"]: for q in close.split(","): l.append([int(q), 0xff7a1a if q == "-1" else -1])
 		l = l.slice(int(a.get("from", "0")), int(a.get("from", "0")) + int(a.get("many", "6")))
 		var wide := float(a.get("gap", "0.62"))
 		for i in l.size():

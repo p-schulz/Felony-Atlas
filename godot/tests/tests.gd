@@ -3286,6 +3286,11 @@ func _towards(d: Vector2) -> Intent:
 ## Warm at noon in July, cold in January, and never a thaw under snow.
 func t_clothes() -> void:
 	await fresh()
+	# Shapes of heads: what the scripts send has to be what the library takes apart.
+	var all := Cast.looks({ "cut": "bob" })
+	ok(OsmAgentView.people_row() == 108 and all.size() % 20 == 0 and all[-20] == -1 and all[-4] == -1, "looks and shapes of heads, twenty numbers each", all.size())
+	for c: Dictionary in Story.data.characters.values(): if c.has("looks") and c.has("body"): ok(c.looks.get("skull", {}).keys().all(func(k: String) -> bool: return k in Cast.SKULLS) and c.looks.has("skull"), "a head of their own: " + str(c.name))
+	ok(Materials.skulls().get_depth() == Materials.SKULL.z, "the fields that bend them")
 	var w: World = main.world
 	var was := [w.doy, w.hour, w.lat, w.weather.cover]
 	w.lat = 48.8; w.weather.cover = 0.0; w.doy = 200; w.hour = 15.0

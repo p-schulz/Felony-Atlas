@@ -46,11 +46,11 @@ plays. So the look has to work as an option for the whole game, or it is seen fo
 
 Everyone shares one skull. Shader, paint and hair tell them apart.
 
-- [ ] Six shapes of adults: narrow, broad, round, long, soft, old. From the male and female shapes of the Blender bundle and from MakeHuman's own (CC0), laid over the scan we have
-- [ ] Stored as offsets for the points of the one mesh, mixed per person. **No further meshes or draw calls**; hair, hats and glasses follow the same offsets
-- [ ] The cast of the story gets its faces by hand, everyone else by their number: the same person always looks the same
-- [ ] Women stay soft; cheekbones and jaws restrained. No scarves
-- [ ] No children. The bundle has a shape for them; this game has guns
+- [x] Six shapes of adults: narrow, broad, round, long, soft, old. From the male and female shapes of the Blender bundle and from MakeHuman's own (CC0), laid over the scan we have
+- [x] Stored as offsets for the points of the one mesh, mixed per person. **No further meshes or draw calls**; hair, hats and glasses follow the same offsets
+- [x] The cast of the story gets its faces by hand, everyone else by their number: the same person always looks the same
+- [x] Women stay soft; cheekbones and jaws restrained. No scarves
+- [x] No children. The bundle has a shape for them; this game has guns
 - **Risk**: hair that cuts into a broad skull. Hence the offsets for hair, and a sheet of all shapes with all hairs and hats to look at
 
 ## 5. More movements (60 %)

@@ -45,7 +45,7 @@ static func shader(name: String, params := {}) -> ShaderMaterial:
 	m.shader = load("res://shaders/%s.gdshader" % name)
 	for k: String in params: m.set_shader_parameter(k, params[k])
 	if OUTLINED.has(name) and not params.has("bare"):      # too thin for a line round it
-		m.set_meta("shape", 1 if params.get("boxed", OUTLINED[name] == 1) else OUTLINED[name])
+		m.set_meta("shape", 5 if params.get("worn", false) else 1 if params.get("boxed", OUTLINED[name] == 1) else OUTLINED[name])
 		if _outlined.size() > 400: _outlined = _outlined.filter(func(r: WeakRef) -> bool: return r.get_ref() != null)
 		_outlined.append(weakref(m)); _ink(m)
 	return m
@@ -58,9 +58,19 @@ static var outline := false
 static var _outlined: Array[WeakRef] = []
 static var _lines := {}            # shape -> ShaderMaterial
 static var people: ImageTexture    # the bones of everyone (TrafficView)
+## The shapes of heads (shaders/skull.gdshaderinc): one picture whose rows are layer above layer, as Godot stores no such texture.
+const SKULL := Vector3i(21, 23, 54)
+static var _skulls: ImageTexture3D
+static func skulls() -> ImageTexture3D:
+	if _skulls == null:
+		var all: Image = load("res://assets/models/skulls.res")
+		var l: Array[Image] = []
+		for i in SKULL.z: l.append(all.get_region(Rect2i(0, i * SKULL.y, SKULL.x, SKULL.y)))
+		_skulls = ImageTexture3D.new(); _skulls.create(all.get_format(), SKULL.x, SKULL.y, SKULL.z, false, l)
+	return _skulls
 static func _ink(m: ShaderMaterial) -> void:
 	var k: int = m.get_meta("shape")
-	if outline and not _lines.has(k): _lines[k] = shader("outline", { "shape": k, "people": people })
+	if outline and not _lines.has(k): _lines[k] = shader("outline", { "shape": k, "people": people, "skulls": skulls() })
 	m.next_pass = _lines[k] if outline else null
 static func set_outline(on: bool) -> void:
 	if on == outline: return

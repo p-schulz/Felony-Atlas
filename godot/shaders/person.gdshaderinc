@@ -2,6 +2,7 @@
 // texture `people` per person: three texels per bone (a 3 x 4 matrix), then what they look like.
 // INSTANCE_CUSTOM.x is the row. The meshes come from tools/build-people.py: CUSTOM0 the bones
 // and the kind (0 body, 1 skirt or tails, 2 head, 3 hand), UV how much of the second and third, UV2.x corners in the shade, UV2.y finger nails.
+#include "skull.gdshaderinc"
 uniform sampler2D people : filter_nearest, repeat_disable;
 const int LOOKS = 93;
 const float SHOULDER = 1.425;
@@ -43,6 +44,7 @@ void embody(inout vec3 p, inout vec3 n, vec4 bones, vec2 uv, int row, out float 
 		float above = smoothstep(-0.122, -0.104, q.y);
 		p.y += s * 0.013 * ahead * smoothstep(-0.045, -0.10, q.y) * above;
 		p.x -= s * ahead * (0.007 * smoothstep(-0.075, -0.10, q.y) * above + 0.006 * hump(q.y - 0.030, 0.013) + 0.007 * hump(abs(q.z) - 0.043, 0.018) * hump(q.y + 0.022, 0.022) + 0.007 * hump(q.y + 0.022, 0.022) * hump(q.z, 0.013));
+		skull(q, look_up(LOOKS + 14, row), p, n);
 	}
 	// The roll of a turtleneck.
 	if (b.w == 2 && look_up(LOOKS + 13, row).w > 1.5) p += n * 0.0050 * smoothstep(-0.104, -0.112, p.y - 1.63 + 0.55 * max(p.x - 0.045, 0.0));

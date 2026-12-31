@@ -705,11 +705,11 @@ void AgentView::dress(const Person &p, const V3 *at, const V3 *sole, const V3 &f
 		m[3] = float(t.x); m[7] = float(t.z); m[11] = float(-t.y);
 	};
 	// Something stiff (hair, a hat, a bag) on a bone: its place in the world of the engine.
-	auto put = [&](Pool pool, const Rgb &c, const V3 &o, const V3 &f, const V3 &u, const V3 &r, double sx, double sy, double sz) {
+	auto put = [&](Pool pool, const Rgb &c, const V3 &o, const V3 &f, const V3 &u, const V3 &r, double sx, double sy, double sz, const float *own_ = nullptr) {
 		const V3 q = foot + (o - foot) * p.scale;
 		sx *= k; sy *= k; sz *= k;
 		const Rgb own = semantic ? one : sooty(c);
-		push(pool, { { float(f.x * sx), float(u.x * sy), float(r.x * sz), float(q.x), float(f.z * sx), float(u.z * sy), float(r.z * sz), float(q.z), float(-f.y * sx), float(-u.y * sy), float(-r.y * sz), float(-q.y) } }, own.c);
+		push(pool, { { float(f.x * sx), float(u.x * sy), float(r.x * sz), float(q.x), float(f.z * sx), float(u.z * sy), float(r.z * sz), float(q.z), float(-f.y * sx), float(-u.y * sy), float(-r.y * sz), float(-q.y) } }, own.c, 1, own_);
 	};
 	const Frame I{ { 1, 0, 0 }, { 0, 1, 0 }, { 0, 0, 1 } };
 	const V3 M_SH{ 0, 0, 1.425 }, M_HEAD{ 0.03, 0, 1.63 };
@@ -810,6 +810,24 @@ void AgentView::dress(const Person &p, const V3 *at, const V3 *sole, const V3 &f
 	static const uint32_t UNDER[] = { 0xe6e3da, 0x23262b, 0x3b4048, 0xd9d2c2, 0x5a2b2b, 0x2f3d33, 0x8a8f96, 0x1b1c1f };
 	const bool layered = !whole && !claus && !fireman && (me.under >= 0 || top == 2 || top == 5 || top == 6);
 	four(13, hex(me.under >= 0 ? uint32_t(me.under) : you ? 0x33383f : out ? 0x1c1e22 : pick(UNDER, some(h2, 1, 8))), !layered ? 0 : me.under >= 0 ? me.neck : you ? 1 : cold || (cool && some(h, 7, 3) == 0) ? 2 : 1);
+	// The shape of the head: two of six, for the story chosen by hand, for the others by their number. What is worn on it bends with it.
+	float head_of[4] = { 0, 0, 0, 0 };
+	{
+		const uint32_t h4 = (h3 ^ (h3 >> 16)) * 0x27d4eb2fu;
+		static const int HIS[] = { S_NARROW, S_BROAD, S_ROUND, S_LONG, S_BROAD, S_LONG, S_NARROW, S_ROUND, S_SOFT }, HERS[] = { S_NARROW, S_SOFT, S_ROUND, S_SOFT, S_LONG, S_ROUND, S_NARROW, S_SOFT };
+		double a = 0, b = 0; int one_ = 0, two = 0;
+		if (me.skull >= 0) { one_ = me.skull; a = me.skull_n * 0.01; two = me.skull2; b = me.skull2_n * 0.01; }
+		else if (you) { one_ = S_BROAD; a = 0.35; }
+		else if (me.face < 0 && !whole && !claus && fancy != C_PUMPKIN) {
+			one_ = she ? HERS[some(h4, 3, 8)] : HIS[some(h4, 3, 9)]; a = she ? 0.40 + 0.45 * part(h4, 9) : 0.45 + 0.55 * part(h4, 9);
+			two = some(h4, 15, 5); b = 0.5 * part(h4, 20);
+			if (she && two == S_BROAD) two = S_SOFT;             // never a broad jaw
+			if (two == one_) b *= 0.4;
+			if (age > 0.7) { two = S_OLD; b = 0.5 + 0.5 * part(h4, 20); }
+		}
+		const float all[4] = { float(one_), float(a), float(two), float(b) };
+		std::copy_n(all, 4, head_of); std::copy_n(all, 4, &v[14 * 4]);
+	}
 	const int row = int(rows.size() / (ROW * 4));
 	rows.insert(rows.end(), bone, bone + ROW * 4);
 	const bool star = you || me.face >= 0;                    // never a coarse one
@@ -832,8 +850,11 @@ void AgentView::dress(const Person &p, const V3 *at, const V3 *sole, const V3 &f
 
 	// ---- on the head and round the neck; from afar the small things are left out ----
 	const V3 hr = hf.l * -1;
-	auto on_head = [&](Pool pool, const Rgb &c, double s = 1) { put(pool, c, head, hf.f, hf.u, hr, s * big, s * big, s * big); };
+	auto on_head = [&](Pool pool, const Rgb &c, double s = 1) { put(pool, c, head, hf.f, hf.u, hr, s * big, s * big, s * big, head_of); };
+	const float shape_of = head_of[0];
+	if (cap && cut != 11) head_of[0] += 8;                    // pressed flat, see shaders/skull.gdshaderinc
 	if (cut >= 0) on_head(Pool(P_HAIR_CROP + cut), hair);
+	head_of[0] = shape_of;
 	const int face_ = extras | (beard ? int(EX_BEARD) : 0);
 	if (close && cap != 5) {
 		if (face_ & EX_BEARD) on_head(P_BEARD, claus ? hex(0xf2f0ea) : hair);

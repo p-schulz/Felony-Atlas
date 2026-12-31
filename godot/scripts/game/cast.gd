@@ -14,6 +14,7 @@ const LEGS := ["jeans", "suit", "sweat", "cargo"]
 const CAPS := ["", "beanie", "cap", "felt", "peaked", "helmet", "flat", "hard", "wrap"]
 const HAS := ["beard", "long beard", "moustache", "glasses", "phones", "hood", "backpack"]
 const NEAR := 2.6                  # m; how close one has to come
+const SKULLS := ["narrow", "broad", "round", "long", "soft", "old"]      # tools/shape-heads.py; "skull": two of them, 0 .. 1 of each
 const SEAT := 7.0                  # m; from here they get into the car
 var units := {}                    # who -> Classic.Unit
 var _leaving: Array[Classic.Unit] = []
@@ -26,6 +27,11 @@ var _then := Callable()
 static func looks(hair := {}, beanie := false) -> PackedInt32Array:
 	var out := PackedInt32Array()
 	var rgb := func(l: Dictionary, k: String, other := -1) -> int: return ("0x" + str(l[k])).hex_to_int() if l.has(k) else other
+	# A library from before heads had shapes does not expect these.
+	var skull := func(l: Dictionary) -> Array:
+		if OsmAgentView.people_row() < 108: return []
+		var two := l.keys()
+		return [SKULLS.find(two[0]) if two else -1, roundi(100 * l[two[0]]) if two else 0, SKULLS.find(two[1]) if two.size() > 1 else 0, roundi(100 * l[two[1]]) if two.size() > 1 else 0]
 	if not Story.data: Story.data = JSON.parse_string(FileAccess.get_file_as_string(Story.FILE))
 	for c: Dictionary in Story.data.characters.values():
 		if not (c.has("looks") and c.has("body")): continue
@@ -34,9 +40,11 @@ static func looks(hair := {}, beanie := false) -> PackedInt32Array:
 		for q: String in l.get("has", []): has |= 1 << HAS.find(q)
 		out.append_array([int(c.body[0]), 16 + FACES.find(l.face), CUTS.find(l.get("cut", "")), rgb.call(l, "hair"), rgb.call(l, "skin"), EYES.find(l.get("eyes", "")), TOPS.find(l.get("top", "")), LEGS.find(l.get("legs", "")), rgb.call(l, "trousers"),
 			CAPS.find(l.get("cap", "")), rgb.call(l, "cap_color", 0x202020), has, rgb.call(l, "frame", 0x17181a), rgb.call(l, "under"), ["", "round", "roll"].find(l.get("neck", "")), int(l.get("fat", -1))])
+		out.append_array(skull.call(l.get("skull", {})))
 	if hair:
 		var beard := HAS.find(hair.get("beard", ""))
 		out.append_array([-1, 16 + FACES.find("mika"), CUTS.find(hair.get("cut", "swept")), int(hair.get("color", 0x33211a)), -1, -1, -1, -1, -1, 1 if beanie else 0, 0x2a2f3a, 1 << beard if beard >= 0 else 0, 0x17181a, -1, 0, -1])
+		out.append_array(skull.call({}))
 	return out
 func clear() -> void:
 	for u: Classic.Unit in units.values() + _leaving: Game.classic.others.erase(u)
