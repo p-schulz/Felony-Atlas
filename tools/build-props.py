@@ -243,7 +243,7 @@ def reduce(T, U, most):
     p = np.array([x.co[:] for x in q.vertices]); uv = np.array([x.uv[:] for x in q.uv_layers[0].data])
     t = np.array([x.loops[:] for x in q.loop_triangles]); w = np.array([x.vertices[:] for x in q.loop_triangles])
     out = p[w], uv[t]; bpy.data.objects.remove(o); return out
-def finish(T, U, turn=0.75):
+def finish(T, U, turn=0.75, reach=0.12):
     """Corners with normals (soft where the surface bends less than `turn`), welded; the shade in the corners."""
     n = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]); area = np.linalg.norm(n, axis=1); ok = area > 1e-10; T, U, n, area = T[ok], U[ok], n[ok], area[ok]
     unit = n / area[:, None]; key = {}
@@ -261,10 +261,10 @@ def finish(T, U, turn=0.75):
             if k not in seen:
                 p = Vector(c * 0.985 + T[i].mean(0) * 0.015 + N[i, j] * 0.002); free = sum_ = 0.0
                 for r in rays:
-                    r = r if r @ N[i, j] > 0 else -r; w = r @ N[i, j]; sum_ += w; free += w * (tree.ray_cast(p, Vector(r), 0.12)[0] is None)
+                    r = r if r @ N[i, j] > 0 else -r; w = r @ N[i, j]; sum_ += w; free += w * (tree.ray_cast(p, Vector(r), reach)[0] is None)
                 seen[k] = free / sum_
             A[i, j] = seen[k]
-    raw = np.concatenate([T, N, U, A[..., None]], -1).reshape(-1, 9).astype("<f4"); _, first, ix = np.unique(raw.round(5), axis=0, return_index=True, return_inverse=True)
+    raw = np.concatenate([T, N, U, A[..., None]], -1); raw = raw.reshape(-1, raw.shape[-1]).astype("<f4"); _, first, ix = np.unique(raw.round(5), axis=0, return_index=True, return_inverse=True)
     return raw[first], ix.reshape(-1).astype("<u4")
 
 # ---------- our own ----------

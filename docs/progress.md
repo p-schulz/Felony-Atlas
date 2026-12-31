@@ -1544,7 +1544,7 @@ Weapons were three to six boxes each. Now there is a mesh for every one of them,
 - `tools/build-props.py` makes all 31: eleven from Poly Haven (CC0), reduced from up to 27,500 triangles to 1,200 at most, the rest modelled in the script from outlines, lathe parts and tubes. No real maker's name on any of them
 - One sheet for all: colour at 2048, and normals, roughness and metal at 1024. Our own parts have a strip of worn metal in every material, and every bevelled edge lies on it
 - One mesh in the hand, on the ground, in the air, on the wall of the gun shop and in the weapon wheel. The picture in the wheel is drawn by the same script
-- About 250 triangles in the distance, as a second list of corners in the same mesh. The engine changes over by itself. Not in the hands of others: those are drawn in bulk, always the near one
+- About 250 triangles in the distance, as a second list of corners in the same mesh. The engine changes over by itself. Not in the hands of others: those are drawn in bulk, always the near one. On walls and shelves it works since the furniture came; before that the second list was lost when things were put together
 - `Weapons.REST`: where the left hand lies, per weapon. Whoever aims a long gun turns the left shoulder ahead, the stock is at the right one
 - Police and gangs have their guns in their hands. So far they shot with their fingers. Gangs hold what they drop later. Other players hold theirs where their hands are
 - The fire brigade has a nozzle, some demonstrators a megaphone, road works a drill and a hammer. Phones have a screen, coffee has a lid, umbrellas have ribs, and whoever drinks has a bottle
@@ -1553,3 +1553,19 @@ Weapons were three to six boxes each. Now there is a mesh for every one of them,
 - 3 MB were allowed. It is 1.9 MB
 
 `godot --path . res://tests/people.tscn -- close=31001,31002 many=2 arms=rifle,wrench` shows who holds what how.
+
+## Furniture
+
+Sofas, chairs and beds were made of boxes, like the shelves. Shelves still are. What one sinks into has a shape now.
+
+- `tools/build-furniture.py` makes 49 meshes: 36 after models from Poly Haven (CC0), the rest modelled in the script. 1,500 triangles at most, about 300 in the distance. 2.3 MB of 6 allowed, and no new textures
+- Only the shapes are theirs. Every triangle gets one of the looks in `rooms.json`, so wood, leather and scratches are those of the walls next to it. New looks: `timber`, `fabric`, `hide`, `enamel`, `brass`, `iron`, `leaf`, `clay`
+- A piece in `rooms.json` may have `mesh`: `[[name, x, y, z, turned by, tint], ...]`, beside `parts` or instead of them. `solid`, `staff` and `serve` are what they were
+- `prop` in a room may be a list, as before, and `"same": true` picks one for the whole room, colour included. Otherwise a bar looks like a sample card
+- Two to three kinds of sofa, armchair, table, bed, desk, plant and television. Old rooms get the steel desk and the telephone on the wall, the bank gets cameras
+- Barbers' customers sit in the chair, not in front of it
+- Where a door is in the way, a piece now moves on along the wall. Before, it was left out, and some flats had a living room with a table and nothing else
+- Desks in big offices stand 2.6 m apart. A person needs 0.54 m and the walking grid has 0.4 m cells, so a passage narrower than 0.95 m is a matter of luck. Some rooms could not be reached because of that
+- A house takes about 5 ms longer to build
+
+`godot --path . res://tests/pieces.tscn` shows the pieces side by side, `-- raw` the meshes by themselves.

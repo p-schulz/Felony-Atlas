@@ -206,7 +206,7 @@ func _people() -> void:
 		if at == Vector2.INF: continue
 		_folk.append({ "unit": _person(at, randf() * TAU, r != 0), "room": r, "path": PackedVector2Array(), "wait": randf_range(0.0, 8.0), "v": randf_range(0.9, 1.3), "seat": false })
 	# At a bar: some lean on it between the stools, facing whoever pours.
-	for c: Array in house.plan.props.get("bar", []) if door.kind in ["bar", "firm"] else []:
+	for c: Array in house.plan.props.get("bar", []) + house.plan.props.get("bar_pub", []) if door.kind in ["bar", "firm"] else []:
 		for side: float in [-1.2, 1.2, -0.4]:
 			var spot := Vector2(c[0].x, c[0].y) + Vector2(LEAN, side).rotated(c[1]) * house.k
 			if randf() < 0.4 or _desk and spot.distance_to(_desk.serve) < 0.75 * house.k: continue

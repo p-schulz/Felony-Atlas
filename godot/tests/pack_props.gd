@@ -31,7 +31,7 @@ func _init() -> void:
 		a[Mesh.ARRAY_INDEX] = lists[0]
 		var m := ArrayMesh.new()
 		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], { box.get_longest_axis_size() * 0.012: lists[1] } if lists[1].size() < lists[0].size() else {})
-		m.set_meta("icon", int(info[n].icon))
+		m.set_meta("icon", int(info[n].icon)); m.set_meta("far", lists[1] if lists[1].size() < lists[0].size() else lists[0])      # for what is put together of several
 		var id := lib.get_last_unused_item_id()
 		lib.create_item(id); lib.set_item_name(id, n); lib.set_item_mesh(id, m)
 	print("props.res: %d meshes, error %d" % [lib.get_item_list().size(), ResourceSaver.save(lib, "res://assets/models/props.res", ResourceSaver.FLAG_COMPRESS)])

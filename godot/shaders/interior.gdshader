@@ -16,6 +16,7 @@ uniform vec4 beam = vec4(0.0);     // the headlight of a train: x, z, brightness
 varying vec3 v_pos;
 varying vec3 v_n;
 varying vec4 v_own;
+varying float v_nook;              // furniture: how open a corner is
 varying flat int v_mat;
 
 // Bumps the normal by a height; from the slope on the screen, so it needs no tangents.
@@ -28,6 +29,7 @@ float dice(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.545
 void vertex() {
 	v_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; v_n = normalize(mat3(MODEL_MATRIX) * NORMAL);
 	v_mat = clamp(int(COLOR.a * 63.0 + 0.5), 0, 63);
+	v_nook = INSTANCE_CUSTOM.x > 0.0 ? 0.3 + 0.7 * UV2.x : 1.0;
 	v_own = INSTANCE_CUSTOM.x > 0.0 ? INSTANCE_CUSTOM : vec4(UV2.x, 1.0, 1.0, 1.0);
 }
 void fragment() {
@@ -38,6 +40,7 @@ void fragment() {
 	vec2 along = vec2(0.0);            // on a board: along it and across, m
 	vec3 col = a.rgb * COLOR.rgb;
 	if (v_mat == 1) col *= v_own.yzw;
+	else if (c.a < -1.5) col *= mix(vec3(dot(v_own.yzw, vec3(0.33))), v_own.yzw, 0.7) + 0.02;      // cloth has faded
 	vec2 uv = UV, px = fwidth(UV) + 1e-5;
 	bool side = abs(v_n.y) < 0.5;
 	float rough = abs(a.a), n1 = texture(noise, side ? vec2(uv.x * 0.21, uv.y * 0.05) : v_pos.xz * 0.09).r, n2 = texture(noise, side ? uv * 0.7 : v_pos.xz * 0.37 + 0.12 * n1).r;
@@ -109,6 +112,7 @@ void fragment() {
 	// Dirt: stains on floors, runs on walls, dark along the skirting.
 	float dirt = d.w * (side ? smoothstep(0.42, 0.75, n1) * 0.8 + 0.5 * smoothstep(0.35, 0.0, uv.y) : smoothstep(0.4, 0.8, n1) * 0.7 + smoothstep(0.55, 0.85, n2) * 0.22);
 	col *= 1.0 - 0.65 * clamp(dirt, 0.0, 1.0); rough = mix(rough, 0.95, clamp(dirt, 0.0, 1.0));
+	col *= v_nook;
 	vec3 n0 = normalize(v_n), n = n0;
 	if (e4.w > 0.0) n = bump(n0, v_pos, (1.0 - seam) * 0.006 + 0.007 * n2 + 0.012 * dot(col, vec3(0.33)), e4.w);
 	if (lx_semantic > 0.5) { ALBEDO = vec3(0.0); SPECULAR = 0.0; EMISSION = to_output(vec3(0.27)); }

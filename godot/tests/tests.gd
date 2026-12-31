@@ -28,7 +28,7 @@ func _ready() -> void:
 	main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	main.set_process(false)
-	for t: String in ["live"] if only == "live" else ["packages", "textures", "daylight", "weather", "small", "bench", "start", "enter", "jobs", "combat", "medics", "bumps", "corners", "reel", "sandbox", "deeds", "town", "sites", "police", "search", "duty", "beat", "stream", "finds", "tank", "heli", "water", "poles", "props", "bikes", "places", "trade", "rules", "rails", "news", "app", "money", "extras", "streets", "power", "load", "below", "indoors", "tunnels", "santa", "festive", "feasts", "gifts", "race", "feats", "plants", "fire", "fronts", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "ink", "pages", "scanner", "doubts", "again", "editor", "traffic", "input", "look", "choices", "signs", "works", "size", "ui", "film", "worlds", "sound", "maker", "boarding", "damage", "churches", "tracks", "outskirts", "clothes", "impact", "habits", "alarms", "horns", "drinks", "interface", "themes", "deco", "net", "company", "eras", "modes", "edges"]:
+	for t: String in ["live"] if only == "live" else ["packages", "textures", "daylight", "weather", "small", "bench", "start", "enter", "jobs", "combat", "medics", "bumps", "corners", "reel", "sandbox", "deeds", "town", "sites", "police", "search", "duty", "beat", "stream", "finds", "tank", "heli", "water", "poles", "props", "bikes", "places", "trade", "rules", "rails", "news", "app", "money", "extras", "streets", "power", "load", "below", "furniture", "indoors", "tunnels", "santa", "festive", "feasts", "gifts", "race", "feats", "plants", "fire", "fronts", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "ink", "pages", "scanner", "doubts", "again", "editor", "traffic", "input", "look", "choices", "signs", "works", "size", "ui", "film", "worlds", "sound", "maker", "boarding", "damage", "churches", "tracks", "outskirts", "clothes", "impact", "habits", "alarms", "horns", "drinks", "interface", "themes", "deco", "net", "company", "eras", "modes", "edges"]:
 		if only and t not in only.split(",") and t != "start": continue
 		var t0 := Time.get_ticks_msec()
 		var f := failed
@@ -2152,6 +2152,33 @@ func t_trade() -> void:
 	ok(Game.story.rep[f] == rep - 1 and t._group.all(func(u: Classic.Unit) -> bool: return u.side_of == f), "and do not forgive", [Game.story.rep[f], rep])
 	t.clear(); k.heat = 0.0
 ## Garages, shops and safe houses.
+## Pieces with a shape of their own: they exist, keep to their budget, fit what is solid of them and stand in some room.
+func t_furniture() -> void:
+	Rooms.open()
+	var lib: MeshLibrary = load("res://assets/models/furniture.res")
+	var used := {}
+	var put := {}
+	for k: Dictionary in Rooms.data.kinds.values(): for q: Dictionary in k.get("put", []): for n: String in (q.prop if q.prop is Array else [q.prop]): put[n] = true
+	var wrong := []
+	for n: String in put: if not Rooms.data.props.has(n): wrong.append(n)
+	for n: String in Rooms.data.props:
+		var d: Dictionary = Rooms.data.props[n]
+		for q: Array in d.get("mesh", []): used[q[0]] = true; if lib.find_item_by_name(q[0]) < 0: wrong.append(q[0])
+		if not d.has("mesh") or not d.has("solid"): continue
+		if not put.has(n): wrong.append("nowhere: " + n)
+		# Nobody walks into what is drawn, and nobody runs into what is not. Fronds give way, and at a bar one leans between the stools.
+		if n.begins_with("bar") and n != "barber_chair" or d.mesh.any(func(q: Array) -> bool: return q[0] == "plant_fern"): continue
+		var b := Rooms.mesh_of(n).get_aabb()
+		for i in 2:
+			var half := maxf(absf(b.position[i * 2]), absf(b.end[i * 2]))
+			if absf(half - d.solid[i] / 2.0) > 0.16: wrong.append([n, "deep" if i == 0 else "wide", snappedf(half * 2.0, 0.01), d.solid[i]])
+	ok(wrong.is_empty(), "furniture is there and as big as it is solid", wrong)
+	var heavy := []
+	for i in lib.get_item_list():
+		var m := lib.get_item_mesh(i) as ArrayMesh
+		if m.surface_get_array_index_len(0) > 4500 or m.get_meta("far").size() > 2400 or not used.has(lib.get_item_name(i)): heavy.append(lib.get_item_name(i))
+		for l: String in m.get_meta("looks"): if not Rooms.data.looks.has(l): heavy.append(l)
+	ok(heavy.is_empty(), "within the budget, and all of it in use", heavy)
 func t_indoors() -> void:
 	await fresh()
 	var p := Game.player
@@ -4321,18 +4348,20 @@ func t_horns() -> void:
 	var h := Game.habits
 	var tr_: Object = Game.traffic
 	# In front of the horn they hurry, beside it they look.
+	var hooted := 0
 	var ran := 0
 	var looked := 0
 	for o: PedBody in tr_.peds_near(Game.player.x, Game.player.y, 400.0):
 		if o.ride or o.state != 0 or o.is_stopped(): continue
 		var at := Vector2(o.x + o.ox, o.y + o.oy)
-		if ran < 3:
+		if hooted <= looked and hooted < 3:
+			hooted += 1
 			h.honked(at - Vector2(9, 0), o.h, 0.0, 1.8)
 			if not o.stop_for(1.0, 0, 0.0): ran += 1
 		else:
 			h.honked(at - Vector2(0, 9), o.h, 0.0, 1.8)
 			if o.is_stopped(): looked += 1
-	ok(ran == 3 and looked > 0, "out of the way, or a look", [ran, looked])
+	ok(ran > 0 and ran == hooted and looked > 0, "out of the way, or a look", [hooted, ran, looked])
 	# A siren behind someone: they stand aside, let it pass and drive on.
 	var gave := 0
 	var on := 0

@@ -98,13 +98,21 @@ Open: someone who carries a crate, left over from stage 5.
 
 All 99 pieces are made of boxes in `assets/rooms.json`. That is right for shelves and counters and wrong for everything one sinks into.
 
-- [ ] First: sofa, armchair, chairs, desks, desk lamp, barber chair, bed, coffee table, cabinet, kitchen stove, plants. Mostly Poly Haven
-- [ ] Then: bar stools, bookshelf, workbench with vice, drill press, wall telephone, radio, security cameras
-- [ ] A piece in `rooms.json` may name a mesh instead of parts. `solid`, `staff` and `serve` stay, so nobody walks through it and staff stand where they stood
-- [ ] Our materials instead of theirs, so that wood, leather and wear match the rooms, and the ink look works on them
-- [ ] Two or three of a kind, by the kind of house
+- [x] First: sofa, armchair, chairs, desks, desk lamp, barber chair, bed, coffee table, cabinet, kitchen stove, plants. Mostly Poly Haven
+- [x] Then: bar stools, bookshelf, workbench with vice, drill press, wall telephone, radio, security cameras
+- [x] A piece in `rooms.json` may name a mesh instead of parts. `solid`, `staff` and `serve` stay, so nobody walks through it and staff stand where they stood
+- [x] Our materials instead of theirs, so that wood, leather and wear match the rooms, and the ink look works on them
+- [x] Two or three of a kind, by the kind of house
 - [ ] Kenney's furniture (CC0, 140 pieces) only where nothing else exists: its clean toy shapes do not fit worn rooms
 - **Budget**: 1,500 triangles a piece, 300 far; 6 MB for all; no longer loading
+
+Built: see "Furniture" in `docs/progress.md`. Different from the table:
+
+- Our own are the modern couch, the office chairs, the plain and the iron bed, the bench of the booths, the plants, the tall lamp, the wall telephone and the books. Poly Haven has none that fit, or they fell apart on the way down
+- The filing cabinet stays made of boxes. It is a box
+- The cooker needs about 700 triangles in the distance, not 300. Below that its knobs take the front with them
+- No wall clock. The one there carries the name of a real maker
+- Kenney's furniture was not needed
 
 ## Releases
 

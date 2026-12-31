@@ -35,7 +35,7 @@ Everything, sorted. The short version is in the [README](../README.md#the-short-
 - **Aerials, dishes, cell masts, radio towers.** On the roofs, with a red light on top at night. Reception is still bad in the subway.
 - **Red tiled roofs, stairs to the top, bridges between them.** Over a thousand stairs in Stuttgart alone. Fire safety finally paid off.
 - **Lit windows have rooms behind them.** With tenants who go to bed at some point. You can't go up there. It's just nice to know.
-- **Walk-in ground floors.** 13 kinds: supermarkets, cafés, bars, banks, a clinic, a police station and more. With clerks, guests and furniture. The floors are dirty on purpose.
+- **Walk-in ground floors.** 13 kinds: supermarkets, cafés, bars, banks, a clinic, a police station and more. With clerks, guests and furniture one could sit on. You can't. The floors are dirty on purpose.
 - **Trees with leaves.** And branches. Nine kinds, some in planters. In winter only the firs and pines keep theirs. We looked out of the window.
 - **Breakable street furniture.** Benches, bins, food stands, bus shelters, yellow post boxes, bottle banks, parking meters, that one grey cabinet. Mapped by volunteers, optional to you.
 - **Pavements with kerbstones, footpaths with setts.** Somebody laid every stone in little arcs. You will notice this once and never again.

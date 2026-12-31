@@ -135,6 +135,18 @@ python3 tools/build-props.py props-from props-raw && cp props-raw/props*.webp pr
 godot --headless --path godot --script res://tests/pack_props.gd -- "$PWD/props-raw"
 ```
 
+Furniture (same Blender module, half a minute; fetches what it needs from Poly Haven into the first folder; a name at the end makes only that one):
+
+```bash
+python3 tools/build-furniture.py furniture-from furniture-raw
+```
+
+```bash
+godot --headless --path godot --script res://tests/pack_furniture.gd -- "$PWD/furniture-raw"
+```
+
+Which piece stands where is in `godot/assets/rooms.json`.
+
 Story: edit `godot/story/story.json`, then `node tools/story-doc.mjs` writes `docs/story.md`.
 
 Sound (needs `ffmpeg`, and `flite` for the voices; the results are in the repository):
