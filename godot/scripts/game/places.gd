@@ -158,12 +158,43 @@ func _take(kind: String, spots: Array[Dictionary], most: int, gap: float) -> voi
 			var shop: Dictionary = Game.atlas.shop(s.get("sx", INF), s.get("sy", INF))
 			it.hours = shop.hours if shop.get("hours") else Atlas.usual(s.word)
 			if shop.get("name", ""): it.name = shop.name
-## The player's own address: theirs from the start.
-func move_in(at: Vector2) -> void:
-	var w := Game.atlas.door(at.x, at.y)
+## Without an address: the building closest to where the story begins.
+func move_in_near(at: Vector3) -> void: move_in(Vector2(at.x, at.y), _front_near(at))
+## In front of the nearest wall with a house behind it that one can walk up to from there; {}: no house within 160 m.
+func _front_near(at: Vector3) -> Dictionary:
+	var m := Game.map
+	var solid := func(q: Vector2) -> bool:
+		var top := m.height(q.x, q.y, 1e4)
+		return not is_nan(top) and top > at.z + 2.8 and m.blocked(q.x, q.y, at.z + 0.5)
+	var wall := Vector2.INF
+	for r in range(2, 160):
+		var n := maxi(12, roundi(TAU * r))
+		for i in n:
+			var u := Vector2.from_angle(TAU * i / n)
+			var c := Vector2(at.x, at.y)
+			# Kiosks and walls are not deep enough.
+			if not [0.0, 2.0, 4.0].all(func(d: float) -> bool: return solid.call(c + u * (r + d))): continue
+			if wall == Vector2.INF: wall = c + u * r
+			var h := at.z
+			var last := {}
+			for k in ceili(r / 0.4):
+				var q := c + u * 0.4 * k
+				var g := m.height(q.x, q.y, h, 1.0)
+				if is_nan(g) or absf(g - h) > 0.8 or m.blocked(q.x, q.y, g, 1.9 * Game.size): break
+				h = g; last = { "x": q.x, "y": q.y, "h": g, "yaw": u.angle() + PI }
+			if last.is_empty(): continue
+			var w := Vector2(last.x, last.y)
+			if w.distance_to(c + u * r) > 2.5 or w.distance_to(Game.jobs.booth_at) < 5.0: continue
+			if list.any(func(q: Dictionary) -> bool: return Vector2(q.x, q.y).distance_to(w) < 5.0): continue
+			return last
+	# Behind fences or up a slope: the pavement next to it.
+	return Game.atlas.door(wall.x, wall.y) if wall != Vector2.INF else {}
+## The player's own address: theirs from the start. w: the door, if it is known.
+func move_in(at: Vector2, w := {}) -> void:
+	if w.is_empty(): w = Game.atlas.door(at.x, at.y)
 	if w.is_empty(): w = { "x": at.x, "y": at.y, "h": Game.player.h }
 	for q in list.duplicate(): if q.kind != "stop" and Vector2(q.x - w.x, q.y - w.y).length() < 5.0: list.erase(q)
-	list.append({ "id": "house:home", "kind": "house", "x": w.x, "y": w.y, "h": w.h, "yaw": 0.0, "word": "", "price": 0, "name": Lang.t("Home") })
+	list.append({ "id": "house:home", "kind": "house", "x": w.x, "y": w.y, "h": w.h, "yaw": w.get("yaw", 0.0), "word": "", "price": 0, "name": Lang.t("Home") })
 	owned["house:home"] = true
 func find(id: String) -> Dictionary:
 	for q in list: if q.id == id: return q
@@ -512,12 +543,19 @@ func _house(q: Dictionary) -> void:
 			Bus.banner.emit(tr("Yours"), tr("Sleep here, and wake up here after bad days"), "good")]] as Array[Array], tr("A bed, a door that locks. You wake up here instead of at the booth."))
 		return
 	var o: Array[Array] = []
-	o.append_array(beds())
+	if Game.save.by_hand(): o.append([tr("Save the game"), _keep])
+	o.append_array(beds(true))
 	if wardrobe.size() > 1: o.append([tr("Wardrobe"), func() -> void: _wardrobe(q)])
 	var kept: Array = housed.get(q.id, [])
 	if Game.classic.on and Game.crew.list.size() < Crew.MOST: o.append([tr("Hire someone") + " · " + price(Crew.HIRE), func() -> void: Game.crew.hire()])
 	o.append([tr("Vehicles (%d of %d)") % [kept.size(), HOUSED], func() -> void: _yard(q)])
-	_ask(title(q), o, tr("The world is saved here."))
+	var why := SaveGame.hindered() if Game.save.by_hand() else ""
+	_ask(title(q), o, tr("The game cannot be saved now.") + " " + tr(why) if why else tr("The world is saved here."))
+## A story is saved here and nowhere else.
+func _keep() -> void:
+	var why := SaveGame.hindered()
+	if why: Bus.note.emit(tr(why)); Game.sound.ui("click", -14.0); return
+	if Game.save.write(true): Game.feats.store_later(); Game.sound.ui("good", -6.0); Bus.note.emit(tr("The game is saved."))
 func _wardrobe(q: Dictionary, from := 0) -> void:
 	var o: Array[Array] = []
 	var rest := wardrobe.filter(func(c: int) -> bool: return c != jacket)
@@ -546,11 +584,12 @@ func _yard(q: Dictionary) -> void:
 		Bus.note.emit(tr("It is safe here."))])
 	_ask(tr("Vehicles (%d of %d)") % [kept.size(), HOUSED], o, "" if o else tr("Leave one within 30 m of the door, then it can go in."))
 ## By the clock of the computer nobody can say until when. It is the next day after it all the same.
-func beds() -> Array[Array]:
+## own: in a safe house, where a night saves the story too.
+func beds(own := false) -> Array[Array]:
 	var o: Array[Array] = []
-	for w: Array in [["Sleep", 0.0]] if Game.world.real_time else [["Sleep until morning", 8.0], ["Sleep until evening", 20.0]]: o.append([tr(w[0]), func() -> void: _sleep(w[1])])
+	for w: Array in [["Sleep", 0.0]] if Game.world.real_time else [["Sleep until morning", 8.0], ["Sleep until evening", 20.0]]: o.append([tr(w[0]), func() -> void: _sleep(w[1], own)])
 	return o
-func _sleep(hour: float) -> void:
+func _sleep(hour: float, own := false) -> void:
 	var k := Game.classic
 	if k.heat >= 1.0: Bus.note.emit(tr("Not with the police outside.")); return
 	var w := Game.world
@@ -559,6 +598,7 @@ func _sleep(hour: float) -> void:
 	k.heat = 0.0; k.health = 100.0; Game.tipsy.clear()
 	Game.save.due = true
 	Bus.banner.emit(tr("Day %d") % w.day, tr("Slept well"), "good")
+	if own and Game.save.by_hand(): _keep()
 	# It lies on the doormat.
 	Game.news.update(0.0)
 	if Game.news.fresh and Game.main: Game.main.read_paper()

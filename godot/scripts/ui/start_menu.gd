@@ -223,8 +223,10 @@ func _build() -> void:
 				r.insert(-2, _item("MISSIONS", _go.bind("missions"), "WRITE YOUR OWN AND PLAY THEM"))
 				if _company() and not Game.sandbox.on: r.insert(1, _item("MULTIPLAYER", _go.bind("party"), tr("%d PLAYERS IN THIS CITY") % (Game.session.others.peers.size() + 1) if Game.session else "LET FRIENDS INTO THIS CITY, THROUGH STEAM"))
 				if Game.sandbox.on: r.insert(1, _item("TEST SITE", _go.bind("sandbox"), "TOOLS, GRAVITY, MUSCLES, SLOW MOTION")); r[1].color = Look.GREEN
-				if kept: r.insert(2, _item("SAVE A COPY", _copy_running, "THE WORLD SAVES ITSELF. A COPY IS A WAY BACK"))
-				r.append(_item("SAVE AND QUIT", func() -> void: leave.emit()) if kept else _item("QUIT TO TITLE", _ask.bind("LEAVE THIS CITY?", func() -> void: leave.emit())))
+				var by_hand := Game.save.by_hand()
+				if kept and not by_hand: r.insert(2, _item("SAVE A COPY", _copy_running, "THE WORLD SAVES ITSELF. A COPY IS A WAY BACK"))
+				if by_hand: r.append(_item("QUIT TO TITLE", _ask.bind("LEAVE WITHOUT SAVING?", func() -> void: leave.emit()), tr("ONLY A SAFE HOUSE SAVES THE GAME. NOT SAVED: %d MIN") % Game.save.unsaved()))
+				else: r.append(_item("SAVE AND QUIT", func() -> void: leave.emit()) if kept else _item("QUIT TO TITLE", _ask.bind("LEAVE THIS CITY?", func() -> void: leave.emit())))
 			else:
 				if _worlds:
 					r = [_item("CONTINUE", func() -> void: play_world.emit(_worlds[0].id), tr("%s: DAY %d IN %s") % [_worlds[0].name, _worlds[0].day, _worlds[0].place]), _item("WORLDS", _go.bind("worlds"), tr("%d SAVED") % _worlds.size())]
@@ -245,14 +247,14 @@ func _build() -> void:
 				_fact("MONEY", Game.money_text(_world.money), Look.GREEN), _fact("MISSIONS", str(_world.missions)), _fact("ODD JOBS", str(_world.get("odd_jobs", 0))), _fact("LAST VISIT", Time.get_datetime_string_from_unix_time(int(_world.played) + Time.get_time_zone_from_system().bias * 60, true).left(16))]
 			r[1].narrow = true
 		"modes":
-			r = [{ "k": "cards", "key": "mode", "cards": MODES.map(func(q: Array) -> Array: return q.duplicate()), "at": _mode, "tip": MODE_TIPS[_mode] if _mode != 1 or Game.feats.told else "WITHOUT CHEATS UNTIL YOU HAVE SEEN THE END ONCE", "off": false, "pick": func(i: int) -> void: _mode = posmod(i, MODES.size()) },
+			r = [{ "k": "cards", "key": "mode", "cards": MODES.map(func(q: Array) -> Array: return q.duplicate()), "at": _mode, "tip": MODE_TIPS[_mode] if _mode != 1 or Game.feats.told else "SAVED IN YOUR SAFE HOUSE ONLY. NO CHEATS UNTIL YOU HAVE SEEN THE END ONCE", "off": false, "pick": func(i: int) -> void: _mode = posmod(i, MODES.size()) },
 				_item("PLAY", _learn, "", MapPackage.find(TOWN) == "") if _mode == 0 else _item("CHOOSE A CITY", _new_world), _return()]
 			r[1].color = Look.GREEN
 		"create":
 			var m := _map()
 			_name.placeholder_text = str(m.get("title", "")).to_upper()
 			r = [_field("NAME", _name), _item(tr("CITY: %s") % m.get("title", tr("NONE")), _go.bind("city"), tr("%s. CHOOSE ANOTHER OR BUILD ONE") % _km(m.get("half", 0.0))), _field("SEED", _seed, "THE SAME SEED, THE SAME START. WORDS WORK TOO"),
-				_field("YOUR ADDRESS", _addr, "OPTIONAL: YOU LIVE AND START THERE. LOOKED UP ON OPENSTREETMAP"),
+				_field("YOUR ADDRESS", _addr, "OPTIONAL: YOU START THERE, IN YOUR OWN SAFE HOUSE. LOOKED UP ON OPENSTREETMAP"),
 				_own("MODE", MODES[_mode][1], MODES[_mode][2], func(_by: int) -> void: _mode = 3 - _mode),
 				_item("CREATE", _create, "TIME, WEATHER AND CLASSIC MODE START AS IN OPTIONS", m.is_empty()), _return()]
 			r[5].color = Look.GREEN
@@ -888,7 +890,7 @@ func _step_era(by: int) -> void:
 	_era = l[posmod(l.find(_era) + by, l.size())]; _era_map = ""
 	refresh_maps()
 const MODES: Array[Array] = [["learn", "TUTORIAL", "ONE SMALL TOWN WITH EVERYTHING IN IT, AND ROSA ON THE PHONE", "mode_learn"], ["story", "STORY", "MIKA, THE ATLAS AND SIX ACTS, IN A CITY OF YOUR CHOICE", "mode_story"], ["free", "SANDBOX", "A CITY, WORK AND TROUBLE, BUT NO STORY. EVERY ACHIEVEMENT BRINGS A CHEAT", "mode_free"]]
-const MODE_TIPS: Array[String] = ["AN HOUR OF LESSONS, ONE AFTER THE OTHER", "CHEATS WORK: YOU HAVE SEEN THE END", "THE SCANNER CAN DO ALL IT WILL EVER DO FROM THE START"]
+const MODE_TIPS: Array[String] = ["AN HOUR OF LESSONS, ONE AFTER THE OTHER", "SAVED IN YOUR SAFE HOUSE ONLY. CHEATS WORK: YOU HAVE SEEN THE END", "THE SCANNER CAN DO ALL IT WILL EVER DO FROM THE START"]
 var _mode := 1
 static func _mode_name(id: String) -> String:
 	for q in MODES: if q[0] == id: return q[1]
