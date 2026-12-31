@@ -52,7 +52,8 @@ func _ready() -> void:
 	var t0 := Time.get_ticks_msec()
 	await main.world.load_map(a.file if a.has("file") else MapPackage.find(a.get("map", "test-town")))
 	var t1 := Time.get_ticks_msec()
-	main.start({ "seed": 7, "sandbox": a.has("sandbox") })
+	main.start({ "seed": 7, "sandbox": a.has("sandbox") } if not a.has("home") else { "seed": 7, "head": { "id": "shot", "name": "Shot", "mode": "story", "secs": 0.0 } })      # home: a story, in front of its safe house
+	if a.has("home"): var q := Game.places.find("house:home"); Game.player.stand(q.x, q.y, q.h, q.yaw)
 	main.menu.visible = false
 	var t2 := Time.get_ticks_msec()
 	main.set_process(false)
@@ -615,6 +616,7 @@ func _ready() -> void:
 		Game.rivals.of[a.rival].round = int(a.get("round", "0")); Game.rivals.come(a.rival)
 	if a.has("app"): main.app.open(a.app); if a.has("to"): main.app._to(a.to, a.get("arg", ""))
 	if a.has("plan"): main.city.open(); main.city.deeds = a.has("deeds")
+	if a.has("home"): Game.places.counter(Game.places.find("house:home")) if not a.has("menu") else Game.save.head.set("secs", Game.now - 60.0 * float(a.get("lost", "47")))
 	if a.has("menu"):
 		main.menu.open()
 		if a.menu in ["missions", "mission", "step"]:
@@ -624,6 +626,7 @@ func _ready() -> void:
 			m.steps[2].place = "bank"; m.intro = [["dispatch", "He left it {at}. It is raining."]]
 			Custom.write(m); main.menu.missions.m = m; main.menu.missions.at = int(a.get("n", "3"))
 		if a.menu != "1": main.menu._go(a.menu)
+		if a.has("home"): main.menu._step(-1)
 	if a.has("perf"):
 		Settings.put("perf", a.perf)
 		for i in 45: Prof.start(); main.advance(0.03, Intent.new()); Prof.finish(); await get_tree().process_frame
