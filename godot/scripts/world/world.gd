@@ -97,25 +97,37 @@ func _ready() -> void:
 		for lines: bool in [true, false]: _sparks.append(_drops(60000 if lines else 40000, lines)); (_sparks[-1].material_override as ShaderMaterial).set_shader_parameter("fine", 0.75)
 	add_child(lights)
 
+## In parts, so that light rain does not send the drops of a storm (_pour): the others are children of the first.
+const PARTS := 8
 func _drops(n: int, lines: bool) -> MeshInstance3D:
 	var r := RandomNumberGenerator.new()
 	r.seed = 99
+	var mat := Materials.shader("rain" if lines else "snow")
+	var first: MeshInstance3D
+	for k in PARTS:
+		var o := _instance(_drop_mesh(r, n * k / PARTS, n * (k + 1) / PARTS, n, lines), mat, 5)
+		if first: o.reparent(first, false)
+		else: first = o
+	first.visible = false
+	return first
+## Only as many of them as fall now: a share, 0 to 1.
+func _pour(o: MeshInstance3D, amount: float) -> void:
+	for k in o.get_child_count(): (o.get_child(k) as Node3D).visible = float(k + 1) / PARTS <= amount
+func _drop_mesh(r: RandomNumberGenerator, from: int, to: int, n: int, lines: bool) -> ArrayMesh:
 	var pos := PackedVector3Array()
 	var uv := PackedVector2Array()
 	var idx := PackedInt32Array()
-	for i in n:
-		var p := Vector3(r.randf(), r.randf(), r.randf())
+	for i in range(from, to):
+		var p := Vector3(r.randf(), r.randf(), r.randf()); var c := pos.size()
 		for k in (4 if lines else 1): pos.append(p); uv.append(Vector2(k, float(i) / n))
-		if lines: idx.append_array([i * 4, i * 4 + 1, i * 4 + 2, i * 4 + 1, i * 4 + 3, i * 4 + 2])
+		if lines: idx.append_array([c, c + 1, c + 2, c + 1, c + 3, c + 2])
 	var a := []
 	a.resize(Mesh.ARRAY_MAX)
 	a[Mesh.ARRAY_VERTEX] = pos; a[Mesh.ARRAY_TEX_UV] = uv
 	if lines: a[Mesh.ARRAY_INDEX] = idx
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES if lines else Mesh.PRIMITIVE_POINTS, a)
-	var o := _instance(mesh, Materials.shader("rain" if lines else "snow"), 5)
-	o.visible = false
-	return o
+	return mesh
 
 func _instance(mesh: Mesh, mat: Material, priority := 0) -> MeshInstance3D:
 	var o := MeshInstance3D.new()
@@ -689,6 +701,12 @@ func _update_drops(dt: float) -> void:
 		for p: Array in [["center", focus], ["level", level], ["fell", _fell.y], ["drift", _drift[1]], ["clock", clock], ["wind", blow[1]], ["amount", minf(1.0, 0.15 + w.snow)], ["glint", 1.6 if compat else 0.9],
 			["opacity", 0.65 + 0.3 * w.snow], ["tint", (c * minf(1.3, 0.35 + light.hemi_intensity * 0.6) + Vector3.ONE * 0.25).lerp(_air, dark)]]: m.set_shader_parameter(p[0], p[1])
 		lights.around(m, 12 if Settings.light else 32)
+	for i in 2:
+		var o: MeshInstance3D = [_rain, _snow][i]
+		if not o.visible: continue
+		for q: MeshInstance3D in [o] + _sparks.slice(i, i + 1): _pour(q, [w.rain, minf(1.0, 0.15 + w.snow)][i])
+		# Where no lamp is, the second layer shows nothing.
+		if _sparks and _sparks[i].visible: _sparks[i].visible = int((_sparks[i].material_override as ShaderMaterial).get_shader_parameter("lamp_n")) > 0
 func _skins(i: int) -> Array[ShaderMaterial]:
 	var out: Array[ShaderMaterial] = [[_rain, _snow][i].material_override]
 	if _sparks and _sparks[i].visible: out.append(_sparks[i].material_override)

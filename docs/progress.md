@@ -1669,3 +1669,13 @@ Sofas, chairs and beds were made of boxes, like the shelves. Shelves still are. 
 - Tutorial, sandbox and worlds from before there were modes save themselves as they did. Achievements are kept outside the worlds and are stored at once, in a story too.
 - On a phone the system may end an app in the background. In a story everything since the last visit home is gone then.
 - Test: `only=nights`.
+
+## What rain and snow cost
+
+- **Slivers.** Rain has a second layer of 60,000 drops that show in the light of lamps only. A hidden one had just its head moved out of the picture, not its tail, and so became an invisible sliver about 500 pixels long. In a storm that was some five screens full of nothing in every frame, on dark afternoons as well. Now all four corners go (`rain.gdshader`).
+- **Beside the picture.** About nine in ten drops are. They no longer ask up to 32 lamps for their light.
+- **Not sent.** `World._drops` cuts each layer into 8 parts, `_pour` shows as many as the weather needs: 4 in rain, 8 in a storm. Without a lamp around, the second layer is not drawn at all.
+- Drops alone, software rendering, Compatibility: storm 190 to 17 ms a frame, rain 92 to 9, blizzard 9 to 4. Trust the ratios, not the milliseconds. Not measured on a graphics card, and not with Forward+.
+- Same picture before and after, compared for rain, storm, snow and blizzard by night and by noon: at most 4 of 255 levels, on a few pixels.
+- Not worth it: thinner drops (89 % are thinner than a pixel already and only drawn fainter) and a shorter range (the rain would end within the picture).
+- Test: `only=drops`.

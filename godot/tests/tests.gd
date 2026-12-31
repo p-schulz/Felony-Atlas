@@ -28,7 +28,7 @@ func _ready() -> void:
 	main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	main.set_process(false)
-	for t: String in ["live"] if only == "live" else ["packages", "balance", "textures", "daylight", "weather", "measure", "rehearsal", "small", "bench", "start", "enter", "jobs", "combat", "medics", "bumps", "corners", "reel", "sandbox", "deeds", "town", "sites", "police", "search", "duty", "beat", "stream", "finds", "tank", "heli", "water", "poles", "props", "bikes", "places", "trade", "rules", "rails", "news", "app", "money", "extras", "streets", "power", "load", "below", "furniture", "indoors", "tunnels", "santa", "festive", "feasts", "gifts", "race", "feats", "plants", "fire", "fronts", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "ink", "pages", "scanner", "doubts", "again", "editor", "traffic", "input", "look", "choices", "signs", "works", "size", "ui", "film", "worlds", "sound", "maker", "boarding", "damage", "churches", "tracks", "outskirts", "clothes", "impact", "habits", "alarms", "horns", "drinks", "interface", "themes", "deco", "net", "company", "eras", "modes", "edges", "peek", "record", "skills", "rivals", "houses", "nights"]:
+	for t: String in ["live"] if only == "live" else ["packages", "balance", "textures", "daylight", "weather", "measure", "rehearsal", "small", "bench", "start", "enter", "jobs", "combat", "medics", "bumps", "corners", "reel", "sandbox", "deeds", "town", "sites", "police", "search", "duty", "beat", "stream", "finds", "tank", "heli", "water", "poles", "props", "bikes", "places", "trade", "rules", "rails", "news", "app", "money", "extras", "streets", "power", "load", "below", "furniture", "indoors", "tunnels", "santa", "festive", "feasts", "gifts", "race", "feats", "plants", "fire", "fronts", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "ink", "pages", "scanner", "doubts", "again", "editor", "traffic", "input", "look", "choices", "signs", "works", "size", "ui", "film", "worlds", "sound", "maker", "boarding", "damage", "churches", "tracks", "outskirts", "clothes", "impact", "habits", "alarms", "horns", "drinks", "interface", "themes", "deco", "net", "company", "eras", "modes", "edges", "peek", "record", "skills", "rivals", "houses", "nights", "drops"]:
 		if only and t not in only.split(",") and t != "start": continue
 		var t0 := Time.get_ticks_msec()
 		var f := failed
@@ -390,6 +390,24 @@ func t_weather() -> void:
 	for i in 20000: w.step(0.1, 358, 0.5); rained = rained or w.state in ["rain", "storm"]
 	ok(not rained and w.cover >= 0.8, "Christmas: never rain, snow stays")
 
+## Rain and snow send only the drops that fall, and the layer for the light of lamps only where there are lamps.
+func t_drops() -> void:
+	await fresh()
+	var w: World = main.world
+	var sent := func(o: MeshInstance3D) -> int: return (1 + o.get_children().filter(func(q: Node3D) -> bool: return q.visible).size()) if o.visible else 0
+	var seen := []
+	for q: Array in [["clear", 0], ["rain", 0], ["storm", 0], ["snow", 1], ["blizzard", 1]]: w.weather.set_preset(q[0]); w._update_drops(0.1); seen.append(sent.call([w._rain, w._snow][q[1]]))
+	ok(seen == [0, 4, 8, 6, 8], "no more drops than fall", seen)
+	var n := 0
+	for o: MeshInstance3D in [w._rain] + w._rain.get_children(): n += o.mesh.surface_get_array_len(0) / 4
+	ok(n == (26000 if Settings.light else 72000), "and none is lost", n)
+	if w._sparks:
+		var was := [w.night, w.lights._standing, w.lights._close, w.lights.extra]
+		w.weather.set_preset("storm"); w.night = 1.0
+		w.lights._standing = w.lights._standing.duplicate(); w.lights._standing.clear(); w.lights._close = w.lights._close.duplicate(); w.lights._close.clear(); w.lights.extra = w.lights.extra.duplicate(); w.lights.extra.clear()
+		w._update_drops(0.1); ok(w._rain.visible and not w._sparks[0].visible, "no lamps, no second layer")
+		w.night = was[0]; w.lights._standing = was[1]; w.lights._close = was[2]; w.lights.extra = was[3]
+	w.weather.set_preset("clear"); w._update_drops(0.1)
 # ---------- maps ----------
 func t_small() -> void:
 	var raw := FileAccess.get_file_as_bytes(ProjectSettings.globalize_path("res://").path_join("../web/osm-files/map.osm.gz")).decompress_dynamic(-1, FileAccess.COMPRESSION_GZIP)
