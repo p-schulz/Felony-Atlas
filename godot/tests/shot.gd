@@ -596,6 +596,15 @@ func _ready() -> void:
 	if a.has("city"):
 		main._action("map")
 		if a.city != "1": main.city.k *= float(a.city)
+	# deeds: a life of crime for the statistics; plan: the city map (with the crimes, if there are some).
+	if a.has("deeds"):
+		var o := Game.classic.record
+		seed(5)
+		for i in 220:
+			var q: Vector2 = Vector2(randfn(0.0, 0.3), randfn(0.1, 0.35)) * main.world.half
+			Game.now += 20.0; o.crime(Record.NAMES.keys()[randi() % Record.NAMES.size()], q.x, q.y)
+		o.of.merge({ "foot": 8421.0, "car": 132400.0, "bike": 9120.0, "air": 5400.0, "fastest": 164.0, "earned": 48250, "spent": 31900, "wanted": 5204.0, "chase": 412.0, "stars": 4 }, true)
+	if a.has("plan"): main.city.open(); main.city.deeds = a.has("deeds")
 	if a.has("menu"):
 		main.menu.open()
 		if a.menu in ["missions", "mission", "step"]:

@@ -265,6 +265,8 @@ In testing, therefore hidden until developer mode is on. Through Steam, on Windo
 - **Change every key.** Keyboard, mouse, gamepad. The game will call the key by its new name and never mention the old one again.
 - **Graphics from toaster to space heater.** Four presets, resolution, draw distance, level of detail, frame limit, the usual suspects. Or let it benchmark your machine and pick for you. F3 shows whose fault the stutter is.
 - **Four questions before you start.** Language, brightness, text size, controls. Then it leaves you alone.
+- **As hard as you like.** Easy, normal, hard, or three sliders for damage, police and time. Nobody will know. It isn't written down anywhere, unlike the rest.
+- **Statistics.** Kilometres, money, minutes wanted, and a map with a dot for every crime. Print it out for your lawyer.
 - **Bigger text, bigger interface, no flashing lights, no shaking.** For eyes with opinions.
 - **17 cities in the box.** Amsterdam to Zurich. Built in seconds, no internet needed.
 - **English and German.** Es gibt keine Ausrede.

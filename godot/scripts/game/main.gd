@@ -1322,6 +1322,7 @@ func advance(dt: float, input: Intent) -> void:
 	Game.feast.update(dt)
 	Game.vans.update(dt)
 	Game.sights.update(dt)
+	Game.classic.record.update(dt)
 	Game.events.update(dt)
 	Game.fuel.update(dt, input)
 	Game.crossings.update(dt)

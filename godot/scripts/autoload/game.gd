@@ -87,7 +87,10 @@ var weapons: Weapons
 var story: Story
 var save: SaveGame
 var session: Session                # with others; null when alone
-var money := 0
+var money := 0:
+	set(v):
+		if classic and v != money: classic.record.money(v - money)
+		money = v
 var mode := ""                     # of the world: learn, story, free (a city without the story); "": from before there were modes, with everything in it
 var left_hand := false
 var running := false
@@ -97,6 +100,10 @@ var size := 1.0                    # of road vehicles and people; the city keeps
 var now := 0.0                     # game seconds
 var rng := RandomNumberGenerator.new()
 
+## How hard it is, in the player's own words: 1 is as it was made. In company everybody plays the same.
+func hard(what: String) -> float: return 1.0 if session else Settings.get_value("hard_" + what) / 100.0
+## Seconds for a job.
+func secs(n: float) -> float: return n * hard("time")
 static func hex(c: int) -> Color: return Color.hex((c << 8) | 255)
 static func money_text(n: int) -> String:
 	var s := str(n)

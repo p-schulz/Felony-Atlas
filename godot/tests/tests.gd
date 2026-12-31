@@ -28,7 +28,7 @@ func _ready() -> void:
 	main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	main.set_process(false)
-	for t: String in ["live"] if only == "live" else ["packages", "textures", "daylight", "weather", "small", "bench", "start", "enter", "jobs", "combat", "medics", "bumps", "corners", "reel", "sandbox", "deeds", "town", "sites", "police", "search", "duty", "beat", "stream", "finds", "tank", "heli", "water", "poles", "props", "bikes", "places", "trade", "rules", "rails", "news", "app", "money", "extras", "streets", "power", "load", "below", "furniture", "indoors", "tunnels", "santa", "festive", "feasts", "gifts", "race", "feats", "plants", "fire", "fronts", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "ink", "pages", "scanner", "doubts", "again", "editor", "traffic", "input", "look", "choices", "signs", "works", "size", "ui", "film", "worlds", "sound", "maker", "boarding", "damage", "churches", "tracks", "outskirts", "clothes", "impact", "habits", "alarms", "horns", "drinks", "interface", "themes", "deco", "net", "company", "eras", "modes", "edges", "peek"]:
+	for t: String in ["live"] if only == "live" else ["packages", "textures", "daylight", "weather", "small", "bench", "start", "enter", "jobs", "combat", "medics", "bumps", "corners", "reel", "sandbox", "deeds", "town", "sites", "police", "search", "duty", "beat", "stream", "finds", "tank", "heli", "water", "poles", "props", "bikes", "places", "trade", "rules", "rails", "news", "app", "money", "extras", "streets", "power", "load", "below", "furniture", "indoors", "tunnels", "santa", "festive", "feasts", "gifts", "race", "feats", "plants", "fire", "fronts", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "ink", "pages", "scanner", "doubts", "again", "editor", "traffic", "input", "look", "choices", "signs", "works", "size", "ui", "film", "worlds", "sound", "maker", "boarding", "damage", "churches", "tracks", "outskirts", "clothes", "impact", "habits", "alarms", "horns", "drinks", "interface", "themes", "deco", "net", "company", "eras", "modes", "edges", "peek", "record"]:
 		if only and t not in only.split(",") and t != "start": continue
 		var t0 := Time.get_ticks_msec()
 		var f := failed
@@ -2567,7 +2567,7 @@ func t_german() -> void:
 			for line in code.split("\n"):
 				if "emit(" in line or "tr(" in line: for m in other.search_all(line): want[m.get_string(1).c_unescape()] = 1
 			if f == "start_menu.gd": for m in caps.search_all(code): want[m.get_string(1)] = 1
-	const SAME: Array[String] = ["FELONY ATLAS", "FELONY", "ATLAS", "GODOT", "DEUTSCH", "ENGLISH", "L STICK", "R STICK", "LB RB", "RT", "START", "D-PAD", "TAB", "ESC", "ALT ENTER", "PRESS START 2P, CODEMAN38", "BANGERS, VERNON ADAMS", "SIL OPEN FONT LICENSE",
+	const SAME: Array[String] = ["C", "FELONY ATLAS", "FELONY", "ATLAS", "GODOT", "DEUTSCH", "ENGLISH", "L STICK", "R STICK", "LB RB", "RT", "START", "D-PAD", "TAB", "ESC", "ALT ENTER", "PRESS START 2P, CODEMAN38", "BANGERS, VERNON ADAMS", "SIL OPEN FONT LICENSE",
 		"OPENSTREETMAP.ORG/COPYRIGHT", "150 M", "250 M", "400 M", "600 M", "wasted", "bad", "E", "Y", "%d m", "  %d", "%s · %s", "%s|%s", "Radio: ", "siren_hilo", "%d X %d M", "%d M", "%d %%", "2 X", "4 X", "8 X", "%.1f X %.1f KM"]
 	var lack := want.keys().filter(func(t: String) -> bool: return not de.has(t) and t not in SAME and t.to_lower() != t.to_upper())
 	if OS.has_environment("LACK"): FileAccess.open(OS.get_environment("LACK"), FileAccess.WRITE).store_string(JSON.stringify(lack, " "))
@@ -4519,3 +4519,32 @@ func t_habits() -> void:
 	ok(kinds.size() > 2, "people are busy with different things", [kinds.keys()])
 	h._heard("crash_3", p.x, p.y, 0.0); h._heard("crash_3", p.x + 1.0, p.y, 0.0)
 	ok(h.scenes.size() == 1, "one accident, one crowd")
+
+# ---------- difficulty and statistics ----------
+func t_record() -> void:
+	await fresh()
+	var p := Game.player
+	var k := Game.classic
+	var o := k.record
+	k.health = 100.0; k.armour = 0.0
+	Settings.put("hard_damage", 50); k.hurt_player(20.0)
+	ok(absf(k.health - 90.0) < 0.1, "half the damage", [k.health])
+	Settings.put("hard_damage", 200); k.hurt_player(20.0)
+	ok(absf(k.health - 50.0) < 0.1, "twice the damage", [k.health])
+	Settings.put("hard_damage", 100); k.health = 100.0
+	Settings.put("hard_time", 150); ok(Game.secs(60.0) == 90.0, "more time")
+	Settings.put("hard_time", 100)
+	k.heat = 0.0; Settings.put("hard_police", 50); k.crime("arson", p.x, p.y); var soft := k.heat
+	k.heat = 0.0; Settings.put("hard_police", 100); k.crime("arson", p.x + 200.0, p.y)
+	ok(soft > 0.0 and k.heat > soft * 1.8, "stars come slower", [soft, k.heat])
+	k.heat = 0.0
+	o.clear(); Game.money = 0; o.of.earned = 0; o.of.spent = 0
+	Game.money += 70; Game.money -= 30
+	ok(o.of.earned == 70 and o.of.spent == 30, "money in and out", [o.of.earned, o.of.spent])
+	k.crime("arson", p.x, p.y); k.crime("arson", p.x + 2.0, p.y); k.crime("arson", p.x + 90.0, p.y)
+	ok(o.crimes() == 2 and o.places.size() == 2, "one fire is one crime", [o.places])
+	p.vx = 3.0; p.vy = 0.0
+	for i in 10: o.update(0.1)
+	var kept := o.capture(); o.clear(); o.restore(bytes_to_var(var_to_bytes(kept)))
+	ok(o.crimes() == 2 and o.places.size() == 2 and o.of.earned == 70, "and it is kept", [o.of])
+	k.heat = 0.0; p.vx = 0.0

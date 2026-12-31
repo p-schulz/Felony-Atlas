@@ -81,6 +81,7 @@ var tank: CarBody
 var tank_hint := 0.0
 var turret := 0.0                  # -1 .. 1
 var aim := Vector2.INF             # the crosshair on the ground, with mouse aim
+var record := Record.new()
 var stats := { "shots": 0, "shells": 0, "knockdowns": 0, "wrecks": 0, "arrests": 0, "knockouts": 0, "units": 0 }
 # What the police know: where the player was last, which car, which jacket. INF, null, -1: nothing.
 var known := Vector2.INF
@@ -134,6 +135,7 @@ func crime(kind: String, x: float, y: float) -> void:
 	if not on or Game.feats.on("police") or Game.sandbox.on: return
 	var base: float = CRIMES.get(kind, 0.3)
 	if Game.finds.run: return
+	record.crime(kind, x, y)
 	if Game.beat.crime(kind, x, y): return
 	if Game.duty.kind == "police" and kind in ["shot", "ram", "wreck"]: return       # in the line of duty
 	var saw := _witnessed(x, y)
@@ -141,11 +143,11 @@ func crime(kind: String, x: float, y: float) -> void:
 	if saw or kind == "police": spotted()
 	elif before == 0 and kind not in LOUD:
 		# Nobody comes for what nobody reports.
-		heat = maxf(heat, minf(0.95, heat + base))
+		heat = maxf(heat, minf(0.95, heat + base * Game.hard("police")))
 		if not Game.cameras.recorded(kind, base, x, y): Game.witness.happened(kind, base, x, y)
 		return
 	elif known == Vector2.INF: known = Vector2(x, y)
-	heat = minf(5.99, heat + (base if kind == "police" or not saw else maxf(base * 2.0, 1.0 if kind == "carjack" else 0.6)))
+	heat = minf(5.99, heat + (base if kind == "police" or not saw else maxf(base * 2.0, 1.0 if kind == "carjack" else 0.6)) * Game.hard("police"))
 	if saw or kind == "police": seen = 0.0
 	else: seen = minf(seen, 8.0)
 	Game.radio.crime(kind, level() > before, saw or kind == "police")
@@ -165,7 +167,7 @@ func reported(q: Dictionary) -> void:
 	var before := level()
 	describe(q.car, q.jacket)
 	if known == Vector2.INF or seen > 5.0: known = q.at
-	heat = minf(5.99, maxf(heat, 0.6) + maxf(0.5, q.base))
+	heat = minf(5.99, maxf(heat, 0.6) + maxf(0.5, q.base) * Game.hard("police"))
 	seen = minf(seen, 8.0)
 	Game.radio.crime(q.kind, true, false)
 	if level() > before: Bus.say("scanner", SCANNER[level()])
@@ -587,6 +589,7 @@ func blast(x: float, y: float, h: float, r: float, dmg: float, source: CarBody, 
 var _blow := Vector3.ZERO          # what knocked the player over: from x, y, power
 func hurt_player(n: float, from := Vector2.INF, power := 0.6) -> void:
 	if not on or Game.sandbox.on or frozen() or n <= 0.0 or Game.feats.on("skin") or Game.magic.shield(): return
+	n *= Game.hard("damage")
 	Game.impact.hurt(n, from); Game.tally.wound(n)
 	if n > 3.0 and Deed.of(Game.player.ped) == Deed.NONE: Deed.me(Deed.HIT_HEAD if randf() < 0.35 else Deed.HIT_CHEST)
 	_blow = Vector3(from.x, from.y, power) if from != Vector2.INF else Vector3(Game.player.x - 1.0, Game.player.y, 0.3)
@@ -1008,7 +1011,8 @@ func update(dt: float) -> void:
 	else: seen += dt
 	# Out of the area they search it goes faster, unrecognised faster still.
 	var out := Game.below.on() and not Game.indoors.on() or known != Vector2.INF and known.distance_to(Vector2(p.x, p.y)) > 90.0
-	if heat > 0.0 and (heat < 1.0 or seen > (12.0 if out or reach() <= CLOSE else 25.0)): heat = maxf(0.0, heat - dt * (0.05 if heat < 1.0 else 0.12) * (2.0 if reach() <= CLOSE else 1.0))
+	var hard := Game.hard("police")
+	if heat > 0.0 and (heat < 1.0 or seen > (12.0 if out or reach() <= CLOSE else 25.0) * hard): heat = maxf(0.0, heat - dt * (0.05 if heat < 1.0 else 0.12) * (2.0 if reach() <= CLOSE else 1.0) / hard)
 	if heat <= 0.0: known = Vector2.INF; known_car = null; known_jacket = -1; _changed = 0
 	Game.witness.update(dt)
 	Game.blocks.update(dt)

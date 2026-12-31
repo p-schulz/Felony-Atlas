@@ -376,7 +376,7 @@ func _begin(s: Dictionary) -> bool:
 	if s.type == "lose_heat": Game.classic.heat = maxf(Game.classic.heat, s.min); Game.classic.seen = 0.0
 	s.time = s.get("time", 0.0)
 	j.job.time = 0.0
-	j.job.limit = s.time if s.time > 0.0 else INF
+	j.job.limit = Game.secs(s.time) if s.time > 0.0 else INF
 	return true
 ## A door that leads into rooms, as far away as asked for if there is one.
 func _behind(s: Dictionary, near: Array) -> bool:

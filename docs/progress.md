@@ -1586,3 +1586,13 @@ Sofas, chairs and beds were made of boxes, like the shelves. Shelves still are. 
 - Pictures: `tests/shot.tscn -- map=musterstadt tilt hidden=wall:3 pitch=25 set=peek:shift` (or `hidden=roof`; the number picks the place). Test: `only=peek`.
 - Seen in still pictures. How it feels at speed, and what it costs on a phone, is not known.
 - `VERSION` is 1.5.1: merging releases Android, Linux and Windows. The C++ library is unchanged.
+
+## Difficulty and statistics
+
+- Options > Game > **Difficulty**: easy, normal, hard, or three sliders of one's own. Damage to you (10 to 200 %), police (30 to 200 %: what a crime adds to the stars, and how long they stay), time for jobs (50 to 300 %).
+- `Game.hard(what)` and `Game.secs(n)` are the only places that read them. In a shared session both give 1, so that everybody plays the same.
+- Time counts for jobs that start after the change: odd jobs, missions, shifts, rampages. Races have rivals instead.
+- Pause menu > **Statistics** for the world one is in: distances by means of transport, top speed, money in and out, the record that used to be at the end of Status, time wanted, longest chase, crimes by kind.
+- **The city map shows the crimes** where they happened: C, Y on a controller, or the button with three dots. The latest 1500.
+- `scripts/game/record.gd` counts, `Game.money` has a setter for it. A second crime of a kind within 25 m and 12 s is the same crime, otherwise a magazine would be thirty shootings. Saved with the world; worlds from before start at zero.
+- Pictures: `tests/shot.tscn -- map=musterstadt deeds plan` and `deeds menu=stats`. Test: `only=record`.

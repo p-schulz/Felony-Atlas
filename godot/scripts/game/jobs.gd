@@ -137,7 +137,7 @@ func _parcel() -> Dictionary:
 	var b := _pick(_walks, a.x, a.y, 120, 320)
 	if b.is_empty(): return {}
 	var d := Vector2(a.x, a.y).distance_to(booth_at) + Vector2(b.x - a.x, b.y - a.y).length()
-	var limit := roundi(d / 4.5 + 60.0)
+	var limit := roundi(Game.secs(d / 4.5 + 60.0))
 	return { "title": "Courier run", "who": "dispatch", "limit": limit, "reward": roundi((120.0 + d * 0.6) / 10.0) * 10,
 		"lines": [tr("Got a parcel that needs moving. Pick it up %s.") % on(a.x, a.y), tr("Drop it %s. You have %d seconds. Don't shake it.") % [on(b.x, b.y), limit]],
 		"steps": [_step(a, tr("Pick up the parcel") + " · " + place_name(a.x, a.y), PICKUP, 3.5, "Parcel collected."), _step(b, tr("Deliver the parcel") + " · " + place_name(b.x, b.y), DROP, 3.5)] }
@@ -149,7 +149,7 @@ func _car(c: CarBody) -> Dictionary:
 	c.job = true
 	var get_it := _step({ "x": c.x, "y": c.y, "h": c.h }, Lang.vehicle(tr("Get the {car}"), c.color, c.type) + " · " + place_name(c.x, c.y), CAR, 0.0, "Got the car. Now to the garage.")
 	get_it.car = c
-	return { "title": "Car delivery", "who": "garage", "car": c, "limit": roundi(d1 / 4.5 + d2 / 7.0 + 75.0), "reward": roundi((200.0 + d2 * 0.8) / 10.0) * 10,
+	return { "title": "Car delivery", "who": "garage", "car": c, "limit": roundi(Game.secs(d1 / 4.5 + d2 / 7.0 + 75.0)), "reward": roundi((200.0 + d2 * 0.8) / 10.0) * 10,
 		"lines": [Lang.vehicle(tr("There's a {car} parked {at}. Nobody's using it."), c.color, c.type).replace("{at}", on(c.x, c.y)), tr("Bring it to my garage %s. In one piece, or don't come back.") % on(q.x, q.y)],
 		"steps": [get_it, _step(q, tr("Drop the car at the garage") + " · " + place_name(q.x, q.y), DROP, 6.0)] }
 func _run() -> Dictionary:
@@ -162,7 +162,7 @@ func _run() -> Dictionary:
 		var d := Vector2(q.x, q.y).distance_to(at)
 		total += d
 		var s := _step(q, tr("Checkpoint %d of 3 · %s") % [k + 1, place_name(q.x, q.y)], CHECK, 5.0, tr("Checkpoint %d. Next one.") % (k + 1) if k < 2 else "")
-		s.limit = roundi(d / 8.0 + (15.0 if k else 35.0))
+		s.limit = roundi(Game.secs(d / 8.0 + (15.0 if k else 35.0)))
 		steps.append(s)
 		at = Vector2(q.x, q.y)
 	return { "title": "Checkpoint run", "who": "runner", "steps": steps, "limit": steps[0].limit, "reward": roundi((150.0 + total * 0.5) / 10.0) * 10,

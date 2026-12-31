@@ -216,7 +216,7 @@ func _build() -> void:
 		"main":
 			if Game.running:
 				var kept: bool = not Game.save.head.is_empty()
-				r = [_item("RESUME", _resume, "" if kept else "THIS CITY IS NOT KEPT"), _item("STATUS", _go.bind("status"), "MONEY, CALLS, WHO LIKES YOU"), _achievements(), _item("OPTIONS", _go.bind("options")), _item("CONTROLS", _go.bind("keys"))]
+				r = [_item("RESUME", _resume, "" if kept else "THIS CITY IS NOT KEPT"), _item("STATUS", _go.bind("status"), "MONEY, CALLS, WHO LIKES YOU"), _item("STATISTICS", _go.bind("stats"), "DISTANCES, MONEY AND CRIMES IN THIS WORLD"), _achievements(), _item("OPTIONS", _go.bind("options")), _item("CONTROLS", _go.bind("keys"))]
 				r.insert(1, _item("PHOTO AND REPLAY", func() -> void: photo.emit(), "THE LAST 12 SECONDS, FROM ANY SIDE"))
 				if Game.news.paper: r.insert(1, _item("NEWSPAPER", func() -> void: read.emit(), "WHAT YOU DID, ACCORDING TO OTHERS"))
 				r.insert(-2, _feasts())
@@ -285,8 +285,21 @@ func _build() -> void:
 				_item("CONTROLS", _go.bind("keys"), "WHICH KEY OR BUTTON DOES WHAT"), _item("SEEING AND READING", _go.bind("ease"), "SIZE OF TEXT, FLASHING LIGHTS, SHAKING")]
 			if Game.running and Game.mode != "free": r.append(_item("FORGET MISSIONS", _ask.bind("START THE STORY OVER?", func() -> void: Game.story.forget(); _go_back(); _say("THE STORY BEGINS ANEW", GOLD)), "THE STORY STARTS FROM THE FIRST CALL"))
 			r.append(_return())
+		"stats": r = _stat_rows()
+		"hard":
+			var now := HARD.keys().filter(func(id: String) -> bool: return HARD[id] == [Settings.get_value("hard_damage"), Settings.get_value("hard_police"), Settings.get_value("hard_time")])
+			var ids: Array = HARD.keys()
+			var step := func(by: int) -> void:
+				var l: Array = HARD[ids[posmod(ids.find(now[0]) + by, ids.size()) if now else 1]]
+				Settings.put("hard_damage", l[0]); Settings.put("hard_police", l[1]); Settings.put("hard_time", l[2])
+			r = [_own("HOW HARD", now[0] if now else "YOUR OWN", "SETS THE THREE BELOW", step),
+				_slide("DAMAGE TO YOU", "hard_damage", "FISTS, BULLETS, FALLS, EXPLOSIONS"),
+				_slide("POLICE", "hard_police", "HOW FAST THE STARS COME, AND HOW SLOWLY THEY GO"),
+				_slide("TIME FOR JOBS", "hard_time", "MORE IS EASIER. FOR JOBS THAT START FROM NOW ON"), _return()]
+			if Game.session: for q in r: if q.k == "value": q.off = true; q.tip = "IN COMPANY EVERYBODY PLAYS THE SAME"
 		"game":
 			r = [_choice("LANGUAGE", "language", [["auto", "AUTOMATIC"], ["en", "ENGLISH"], ["de", "DEUTSCH"]], "AUTOMATIC: AS THE SYSTEM"),
+				_item("DIFFICULTY", _go.bind("hard"), "DAMAGE, POLICE, TIME"),
 				_switch("CLASSIC MODE", "classic", "STORY, POLICE, WEAPONS AND A TANK"),
 				_choice("TIME OF DAY", "time", [["dawn", "DAWN"], ["day", "DAY"], ["dusk", "DUSK"], ["night", "NIGHT"]]),
 				_choice("LENGTH OF A DAY", "day_minutes", [[6, "6 MIN"], [12, "12 MIN"], [24, "24 MIN"], [48, "48 MIN"], [120, "2 H"], [240, "4 H"], [480, "8 H"], [1440, "24 H"], [0, "STOPPED"]], _pace()),
@@ -308,7 +321,7 @@ func _build() -> void:
 				_switch("ROOMS BEHIND DOORS", "interiors", "SHOPS, OFFICES, WAREHOUSES. OFF: EVERYTHING IS SETTLED AT THE DOOR"),
 				_choice("SHOP NAMES", "names", [["invented", "INVENTED"], ["real", "AS ON THE MAP"]], tr("OF SHOPS, BANKS AND OTHER FIRMS. STREETS AND SIGHTS ARE ALWAYS REAL") + (tr(". FROM THE NEXT START") if Game.running else "")),
 				_return()]
-			if not Settings.touch: r.insert(8, _choice("CONTROLS", "controls", [["standard", "MOUSE"], ["turn", "TURN"]], "MOUSE: FACE THE CROSSHAIR. TURN: A AND D TURN, W AND S WALK"))
+			if not Settings.touch: r.insert(9, _choice("CONTROLS", "controls", [["standard", "MOUSE"], ["turn", "TURN"]], "MOUSE: FACE THE CROSSHAIR. TURN: A AND D TURN, W AND S WALK"))
 			if not Game.running: for q in r: if q.label in ["CLASSIC MODE", "TIME OF DAY", "WEATHER"]: q.tip = "FOR NEW WORLDS. SAVED ONES KEEP THEIR OWN"
 			if Settings.get_value("real_time"): for q in r: if q.label in ["TIME OF DAY", "LENGTH OF A DAY"]: q.off = true; q.tip = "REAL TIME IS ON"
 		"graphics": r = _graphics_rows()
@@ -776,8 +789,25 @@ func _status_rows() -> Array[Dictionary]:
 	else: for m in s.available(): r.append(_fact("CALL WAITING", m.title, GOLD))
 	r.append(_head("WHO LIKES YOU"))
 	for f: String in s.rep: r.append({ "k": "bar", "label": Story.data.factions[f].name, "value": s.rep[f], "color": Color(Story.data.factions[f].color).lightened(0.25) })
+	return r
+const HARD := { "EASY": [50, 60, 150], "NORMAL": [100, 100, 100], "HARD": [150, 140, 80] }
+static func _far(m: float) -> String: return ("%d m" % m if m < 1000.0 else "%.1f km" % (m / 1000.0)).replace(".", "," if Lang.german() else ".")
+static func _long(s: float) -> String: return "%d:%02d:%02d" % [int(s) / 3600, int(s) / 60 % 60, int(s) % 60] if s >= 3600.0 else "%d:%02d" % [int(s) / 60, int(s) % 60]
+func _stat_rows() -> Array[Dictionary]:
+	var k := Game.classic
+	var o: Dictionary = k.record.of
+	var r: Array[Dictionary] = [_head("DISTANCES")]
+	for q: Array in [["ON FOOT", "foot"], ["IN CARS", "car"], ["ON TWO WHEELS", "bike"], ["ON RAILS", "rail"], ["ON THE WATER", "boat"], ["IN THE AIR", "air"]]: if o[q[1]] >= 1.0 or q[1] in ["foot", "car"]: r.append(_fact(q[0], _far(o[q[1]])))
+	r.append(_fact("TOP SPEED", "%d km/h" % roundi(o.fastest)))
+	r.append(_head("MONEY"))
+	r.append(_fact("EARNED", Game.money_text(o.earned), Look.GREEN)); r.append(_fact("SPENT", Game.money_text(o.spent)))
+	if not k.on: return r
 	r.append(_head("RECORD"))
 	for q: Array in [["SHOTS", "shots"], ["KNOCKED DOWN", "knockdowns"], ["WRECKS", "wrecks"], ["ARRESTED", "arrests"], ["HOSPITAL", "knockouts"]]: r.append(_fact(q[0], str(k.stats[q[1]])))
+	r.append(_head("POLICE"))
+	r.append(_fact("TIME WANTED", _long(o.wanted))); r.append(_fact("LONGEST CHASE", _long(o.chase))); r.append(_fact("MOST STARS", "%d / 5" % o.stars))
+	r.append(_head("CRIMES")); r.append(_fact(tr("ON THE CITY MAP: BUTTON WITH THREE DOTS") if Game.touch else tr("ON THE CITY MAP: %s") % (Signs.plate(JOY_BUTTON_Y) if Game.pad_active else "C") , str(k.record.crimes()), GOLD))
+	for id: String in Record.NAMES: if o.crimes.has(id): r.append(_fact(tr(Record.NAMES[id]).to_upper(), str(o.crimes[id])))
 	return r
 static func _km(half: float) -> String: return "%.1f X %.1f KM" % [half / 500.0, half / 500.0] if half >= 500.0 else "%d X %d M" % [2 * half, 2 * half]
 func _chosen() -> String: return _era_map if _era else Settings.get_value("map")
@@ -788,11 +818,11 @@ func _map() -> Dictionary:
 	for m in _maps: if m.id == _chosen(): return m
 	return _maps[0] if _maps else {}
 ## Pages to read: up and down scroll.
-func _reading() -> bool: return _page in ["status", "credits"] or _page == "keys" and _device == "TOUCH"
+func _reading() -> bool: return _page in ["status", "stats", "credits"] or _page == "keys" and _device == "TOUCH"
 func _title() -> String:
 	var of: Array = ["themes", "cams"] if _device == "TOUCH" else ["themes", "cams", "ctl"]
 	var no := "  %d/%d" % [of.find(_page) + 2, of.size() + 1] if _asking and _page in of else ""
-	return tr({ "cams": "CAMERA", "themes": "THEME", "ctl": "CONTROLS", "worlds": "WORLDS", "films": "TRAILER", "world": "WORLD", "modes": "NEW GAME", "create": "NEW WORLD", "city": "SELECT CITY", "new": "NEW CITY", "options": "OPTIONS", "game": "GAME", "feasts": "FESTIVALS", "party": "MULTIPLAYER", "mate": "PLAYER", "works": "JOBS TOGETHER", "graphics": "GRAPHICS", "dev": "TOOLS", "inks": "COMIC PICTURE", "tusche": "INK LOOK", "bench": "RESULT", "sandbox": "TEST SITE", "sound": "SOUND", "first": "BEFORE YOU START", "ease": "SEEING AND READING", "look": "LOOK", "status": "STATUS", "feats": "ACHIEVEMENTS", "cheats": "CHEATS", "keys": "CONTROLS", "credits": "CREDITS", "crash": "REPORT", "ask": "SURE?", "load": "PLEASE WAIT", "missions": "MISSIONS", "mission": "MISSION", "step": "STEP" }.get(_page, "")) + no
+	return tr({ "cams": "CAMERA", "themes": "THEME", "ctl": "CONTROLS", "worlds": "WORLDS", "films": "TRAILER", "world": "WORLD", "modes": "NEW GAME", "create": "NEW WORLD", "city": "SELECT CITY", "new": "NEW CITY", "options": "OPTIONS", "game": "GAME", "feasts": "FESTIVALS", "party": "MULTIPLAYER", "mate": "PLAYER", "works": "JOBS TOGETHER", "graphics": "GRAPHICS", "dev": "TOOLS", "inks": "COMIC PICTURE", "tusche": "INK LOOK", "bench": "RESULT", "sandbox": "TEST SITE", "sound": "SOUND", "first": "BEFORE YOU START", "ease": "SEEING AND READING", "look": "LOOK", "status": "STATUS", "stats": "STATISTICS", "hard": "DIFFICULTY", "feats": "ACHIEVEMENTS", "cheats": "CHEATS", "keys": "CONTROLS", "credits": "CREDITS", "crash": "REPORT", "ask": "SURE?", "load": "PLEASE WAIT", "missions": "MISSIONS", "mission": "MISSION", "step": "STEP" }.get(_page, "")) + no
 
 # ---------- moving around ----------
 signal leave

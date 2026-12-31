@@ -184,7 +184,7 @@ func _fare() -> bool:
 	if q.is_empty(): return false
 	one = Game.witness.person(null, q.side, atan2(q.y - q.side.y, q.x - q.side.x))
 	goal = q; phase = "fetch"
-	_limit = _miles(car.x, car.y, q.x, q.y) / 7.0 + 40.0
+	_limit = Game.secs(_miles(car.x, car.y, q.x, q.y) / 7.0 + 40.0)
 	_tag = Game.witness.tag(tr("TAXI!") if kind == "taxi" else tr("Help!"), Game.hex(COLOR[kind]))
 	return true
 func _on_board() -> void:
@@ -201,7 +201,7 @@ func _on_board() -> void:
 	_spare = _saved()
 	phase = "bring"; _t = 0.0
 	goal.way = _miles(from.x, from.y, goal.x, goal.y)
-	_limit = goal.way / (8.5 if kind == "taxi" else 9.5) + 22.0 + _spare
+	_limit = Game.secs(goal.way / (8.5 if kind == "taxi" else 9.5) + 22.0) + _spare
 	Game.jobs.job.limit = _limit
 	if kind == "taxi": Bus.said.emit([{ "who": "fare", "text": FARES[randi() % FARES.size()] }, { "who": "fare", "text": tr("To %s, please.") % Game.jobs.place_name(goal.x, goal.y) }], true)
 	else: Bus.say("fare", "It only hurts when we stop.")
@@ -266,7 +266,7 @@ func _wanted() -> bool:
 		one.to = Game.story._flee(c)
 		Game.classic.others.append(one)
 		car.siren = true
-		_limit = 130.0; phase = "chase"
+		_limit = Game.secs(130.0); phase = "chase"
 		Bus.say("dispatch", Lang.vehicle(tr("Wanted driver in a {car}. Push it off the road or shoot it to pieces."), c.color, c.type))
 		return true
 	return false
@@ -304,7 +304,7 @@ func _blaze() -> bool:
 		if fires.any(func(f: Dictionary) -> bool: return Vector2(f.x, f.y).distance_to(at) < 1.8): continue
 		fires.append({ "x": at.x, "y": at.y, "h": h, "left": 1.0 })
 	if fires.is_empty(): return false
-	_limit = _miles(car.x, car.y, q.x, q.y) / 8.0 + 60.0
+	_limit = Game.secs(_miles(car.x, car.y, q.x, q.y) / 8.0 + 60.0)
 	Bus.say("dispatch", tr("Fire %s. Take the big red one.") % Game.jobs.on(q.x, q.y))
 	return true
 func _burn(dt: float) -> void:
