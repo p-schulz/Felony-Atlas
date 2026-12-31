@@ -1646,3 +1646,16 @@ Sofas, chairs and beds were made of boxes, like the shelves. Shelves still are. 
 - Passages below ground (`level=-1`) are no longer drawn on the street either.
 - Both Stuttgart maps are baked anew. Worlds made in the game before keep their old stairs.
 - A change in the C++ generator: new cities get it with new libraries. `core/src/gen/wells.cpp`. Test: `only=edges`.
+
+## Houses as the map describes them
+
+- Every building tag on the list in [building-tags.md](building-tags.md) is read: colours, materials, age, twelve more roof shapes, doors, styles, arcades, columns, listed houses, parts with courtyards. The page also says where it stops.
+- New geometry: arches on piers and colonnades with a ceiling and a wall behind them, passages with sides, columns, porticoes, front doors with steps and canopies, garage doors, cornices with dentils, pediments, pilasters.
+- New textures: timber framing, ashlar, boards, modern front, stucco, a rusticated ground floor, plain brick, glass and metal fronts; pantiles, slate, sheet metal and grass for roofs. The sheet of fine textures is full: 72 of 72 layers.
+- Colours are 28 fixed ones, the same list in `walls.cpp` and `materials.gd`. A colour is its own material, so it costs draw calls, not textures.
+- Arcades are floors of their own for the walk grid. Piers and columns are solid.
+- Musterstadt has a town hall with an arcade, a museum with a portico, and four new kinds of houses. Both Stuttgart maps and Musterstadt are baked anew. Stuttgart changes least: hardly anything is tagged there.
+- **The question to OpenStreetMap has changed:** a map server needs `server/queries/4.txt`.
+- Fixed on the way: the generator could crash in cities with entrances to an underground (Munich did). It kept pointers into a list that was still growing.
+- Worlds made before keep their look. A change in the C++ generator and in the reader of maps: needs new libraries.
+- Pictures: `tests/shot.tscn -- file=… cam=x,y,h,x,y,h`. Test: `only=houses`, a street with one house per tag (`tests/overpass-houses.json`).

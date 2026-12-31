@@ -1,26 +1,33 @@
-# Building tags the generator does not use yet
+# Building tags
 
-What OpenStreetMap knows about buildings and the game ignores. Counted in the 17 cities that come with the game: 46,000 buildings and parts, churches left out (they have a generator of their own, which reads most of this). None of it is built.
+What the generator reads about buildings, and what it makes of it. Code: `godot/core/src/gen/walls.cpp` (materials, arcades, doors, porticoes), `buildings.cpp` (walls and roofs), `core/src/view/fronts.cpp` (what sticks out of a front). To compare with how it was: `node tools/bake-map.mjs … --tags 0`.
 
-Used today: `building`, `building:part`, `building:levels`, `building:min_level`, `height`, `est_height`, `min_height`, `roof:shape`, `roof:height`, `roof:levels`, `roof:orientation=across`, holes, `addr:street` (which way a house faces), `shop`, `amenity`. `start_date`, `roof:material` and `roof:colour` only decide whether a house gets the red ridged roof.
+Always used: `building`, `building:part`, `building:levels`, `building:min_level`, `height`, `est_height`, `min_height`, `roof:shape`, `roof:height`, `roof:levels`, `roof:orientation=across`, holes, `addr:street` (which way a house faces), `shop`, `amenity`.
 
-| | Tag | Found on | What it would change | Work |
-|---|---|---|---|---|
-| 1 | `building:colour`, `building:facade:colour` | 5,300 | Facades in their real colour. Today material and tint are drawn by lot | small |
-| 2 | `building:material` (brick, plaster, glass, stone, concrete, sandstone, timber_framing) | 4,400 | The right facade instead of a random one. Glass towers become glass | small; timber framing needs a texture |
-| 3 | `roof:colour`, `roof:material` (concrete, copper, slate, metal, glass, tiles, grass) | 4,700 / 3,800 | Green copper, grey slate, glass roofs. Seen from above, which is how this game is played | small |
-| 4 | `start_date`, `year_of_construction`, `construction_date` | 6,700 (5,100 of them in Amsterdam) | Facade by age: stucco before 1914, plain after 1950, glass after 1990 | medium |
-| 5 | `roof:shape` = `mansard`, `gambrel`, `half-hipped`, `round`, `dome`, `onion`, `saltbox` | 700 | Their own shape. Today they become a hip, a gable or a pyramid; the spellings `half-hipped`, `quadruple_saltbox` and `double_saltbox` are not understood at all | medium |
-| 6 | `entrance`, `door` on the nodes of a building | 5,200 nodes | Doors where they are, main entrances larger. The data is downloaded already | medium |
-| 7 | `roof:direction`, `roof:orientation=along` | 520 / 150 | Sloped roofs fall to the right side, ridges run the right way | small |
-| 8 | `building:architecture` (classicism, baroque, neo-renaissance, modernism) | 300 | Cornices, columns, window frames | large |
-| 9 | `covered=arcade`, `covered=colonnade` on ways; `building:part=column` | 70 / 90 | Arcades one can walk through | medium |
-| 10 | `heritage`, `historic`, `castle_type` | 1,400 | Hint for old facades where nothing else is known; no adverts and air conditioners on listed houses | small |
-| 11 | `building:shape` (cylinder, sphere, dome), `building:part:verticalpassage`, `window=no` | 28 / 53 / 32 | Rare. Right for stair towers and walls without windows | small |
-| 12 | `building:part` as a multipolygon | unknown | The game does not ask the map server for them, so towers with courtyards miss parts | small, new query number for the server |
+New, with the number of buildings that have it in the 17 cities of the game (46,000 buildings and parts, churches left out):
 
-Not in the data of these cities often enough to matter: `roof:angle`, `building:cladding`, `balcony`, `building:levels:underground` (common, but nobody sees it), `air_conditioning`.
+| Tag | Found on | What it does |
+|---|---|---|
+| `building:colour`, `building:facade:colour` | 5,300 | The front in the nearest of 28 colours, `#rrggbb` or a CSS name. Texture and dirt stay |
+| `building:material` | 4,400 | Brick, plaster, concrete, sandstone and other stone, timber framing, wood, glass, metal. Six new facades were painted for it |
+| `roof:colour`, `roof:material` | 4,700 / 3,800 | Tiles, slate, copper, sheet metal, glass, grass, concrete, in the nearest colour. Red is always the red of tiles |
+| `start_date`, `year_of_construction`, `construction_date` | 6,700 | The front by age where no material is given: stucco or stone before 1915 (some timber framing before 1830), brick or plaster until 1950, then plain or concrete, modern fronts from 1990 |
+| `roof:shape` | 700 | `mansard`, `gambrel`, `half-hipped`, `side_hipped`, `saltbox` (also double and quadruple), `round`, `dome`, `onion`, `cone` have their own shape, in any spelling |
+| `roof:direction`, `roof:orientation=along` | 520 / 150 | Sloped roofs fall to the right side, ridges run the right way. Numbers and compass points |
+| `entrance`, `door` on the nodes of a building | 5,200 | Doors where they are: front door, larger main entrance, back door, garage door |
+| `building:architecture` | 300 | Cornices, pilasters, pediments over windows. Large public houses in a classical style get a portico, over the main entrance if there is one |
+| `covered=arcade`, `covered=colonnade`, `tunnel=building_passage` | 70 / 90 | The ground floor is open there: arches on piers, or columns. One can walk through, and shops lie behind |
+| `building:part=column` | few | A column, solid |
+| `heritage`, `historic`, `castle_type` | 1,400 | Old front where nothing else is known; no billboards, no air conditioners |
+| `building:shape` | 28 | `cylinder` is round, `dome` and `sphere` are domes |
+| `window=no`, `building:part:verticalpassage` | 32 / 53 | Walls without windows |
+| `building:part` as a multipolygon | unknown | Parts with courtyards. The map server is asked for them now: query 4 |
 
-How much it helps depends on the city. Buildings with a mapped colour or material: London 1,981 of 3,558, New York 1,730 of 2,314, Tübingen 1,125 of 2,581, Karlsruhe 951 of 2,816, Stuttgart 90 of 3,173, Barcelona none. For Stuttgart the best sources are `roof:material` (154) and `roof:colour` (106).
+Where it stops:
 
-Suggested order: 1, 2, 3 and 7 together, since they are the same few lines in `core/src/gen/buildings.cpp`. Then 4 and 5. Then 6.
+- `cross_gabled` and `crosspitched` become a plain gable, `sawtooth` and `many` a flat roof. `building:shape=arch` is ignored. A sphere is a dome.
+- An arcade needs a mapped way along or under the edge of a house. In the middle of Munich one colonnade finds no house and stays a footpath.
+- The city data that comes with the game was fetched with the old query. Parts with courtyards appear in cities fetched from now on.
+- Not read, since hardly anybody maps it or nobody would see it: `roof:angle`, `building:cladding`, `balcony`, `building:levels:underground`, `air_conditioning`.
+
+How much it changes depends on the city. Buildings with a mapped colour or material: London 1,981 of 3,558, New York 1,730 of 2,314, Tübingen 1,125 of 2,581, Karlsruhe 951 of 2,816, Stuttgart 90 of 3,173, Barcelona none.

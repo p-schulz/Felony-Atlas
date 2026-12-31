@@ -7,7 +7,7 @@ namespace osmcore::gen {
 int Gen::feat(std::string kind, std::string cls, int64_t way, const Tags *tags) {
 	Feature f;
 	f.kind = std::move(kind); f.cls = std::move(cls); f.way = way;
-	f.passage = tags && ((*tags)["tunnel"] == "building_passage" || (*tags)["covered"] == "yes");
+	f.passage = tags && ((*tags)["tunnel"] == "building_passage" || (*tags)["covered"].in({ "yes", "arcade", "colonnade" }));
 	features.push_back(std::move(f));
 	return int(features.size()) - 1;
 }

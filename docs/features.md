@@ -42,6 +42,7 @@ Everything, sorted. The short version is in the [README](../README.md#the-short-
 - **Industry.** Chimneys that smoke, cooling towers, silos, tank farms, warehouses with lorries at the dock, ports with cranes and more containers than sense. All the places crime films end in.
 - **Tracks on the grass.** Pressed flat when it is dry, mud when it is wet or the wheels spin, and the mud comes along on
   to the road for a few metres. The tank does not leave a lawn behind.
+- **Houses that look like themselves.** If somebody mapped the colour, the timber framing, the copper roof or the front door, you get it. Arcades you can walk through, porticoes you can hide behind. If nobody mapped it, we guess.
 - **Lifts up the outside.** Tall buildings with a flat roof have a service lift: a mast, a cabin, a button. Building
   sites have a hoist. Good for snipers, helicopters and people who lost an argument with the police.
 - **Work platforms.** Two ropes, a deck, somebody with a sponge. Take it up yourself, or take the shift: windows

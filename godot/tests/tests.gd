@@ -28,7 +28,7 @@ func _ready() -> void:
 	main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	main.set_process(false)
-	for t: String in ["live"] if only == "live" else ["packages", "balance", "textures", "daylight", "weather", "measure", "rehearsal", "small", "bench", "start", "enter", "jobs", "combat", "medics", "bumps", "corners", "reel", "sandbox", "deeds", "town", "sites", "police", "search", "duty", "beat", "stream", "finds", "tank", "heli", "water", "poles", "props", "bikes", "places", "trade", "rules", "rails", "news", "app", "money", "extras", "streets", "power", "load", "below", "furniture", "indoors", "tunnels", "santa", "festive", "feasts", "gifts", "race", "feats", "plants", "fire", "fronts", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "ink", "pages", "scanner", "doubts", "again", "editor", "traffic", "input", "look", "choices", "signs", "works", "size", "ui", "film", "worlds", "sound", "maker", "boarding", "damage", "churches", "tracks", "outskirts", "clothes", "impact", "habits", "alarms", "horns", "drinks", "interface", "themes", "deco", "net", "company", "eras", "modes", "edges", "peek", "record", "skills", "rivals"]:
+	for t: String in ["live"] if only == "live" else ["packages", "balance", "textures", "daylight", "weather", "measure", "rehearsal", "small", "bench", "start", "enter", "jobs", "combat", "medics", "bumps", "corners", "reel", "sandbox", "deeds", "town", "sites", "police", "search", "duty", "beat", "stream", "finds", "tank", "heli", "water", "poles", "props", "bikes", "places", "trade", "rules", "rails", "news", "app", "money", "extras", "streets", "power", "load", "below", "furniture", "indoors", "tunnels", "santa", "festive", "feasts", "gifts", "race", "feats", "plants", "fire", "fronts", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "ink", "pages", "scanner", "doubts", "again", "editor", "traffic", "input", "look", "choices", "signs", "works", "size", "ui", "film", "worlds", "sound", "maker", "boarding", "damage", "churches", "tracks", "outskirts", "clothes", "impact", "habits", "alarms", "horns", "drinks", "interface", "themes", "deco", "net", "company", "eras", "modes", "edges", "peek", "record", "skills", "rivals", "houses"]:
 		if only and t not in only.split(",") and t != "start": continue
 		var t0 := Time.get_ticks_msec()
 		var f := failed
@@ -394,7 +394,7 @@ func t_weather() -> void:
 func t_small() -> void:
 	var raw := FileAccess.get_file_as_bytes(ProjectSettings.globalize_path("res://").path_join("../web/osm-files/map.osm.gz")).decompress_dynamic(-1, FileAccess.COMPRESSION_GZIP)
 	var gen: RefCounted = ClassDB.instantiate("OsmGenerator")
-	var place := { "lat": 48.778625000000005, "lon": 9.17824, "half": 500, "country": "de", "name": "stuttgart-straight", "title": "Stuttgart", "smooth": 0.0, "merged_junctions": 0, "clean_streets": 0, "lifts": 0, "more_stairs": 0, "earthworks": 0, "ridged_roofs": 0, "road_tunnels": 0, "rail_tunnels": 0, "joined_buildings": 0, "curbstones": 0, "adverts": 0, "hydrants": 0, "street_objects": 0, "scenery": 0, "works": 0, "road_boards": 0, "guard_rails": 0, "turn_lanes": 0, "highways": 0, "churches": 0, "subways": 0 }
+	var place := { "lat": 48.778625000000005, "lon": 9.17824, "half": 500, "country": "de", "name": "stuttgart-straight", "title": "Stuttgart", "smooth": 0.0, "merged_junctions": 0, "clean_streets": 0, "lifts": 0, "more_stairs": 0, "earthworks": 0, "ridged_roofs": 0, "road_tunnels": 0, "rail_tunnels": 0, "joined_buildings": 0, "curbstones": 0, "adverts": 0, "hydrants": 0, "street_objects": 0, "scenery": 0, "works": 0, "road_boards": 0, "guard_rails": 0, "turn_lanes": 0, "highways": 0, "churches": 0, "subways": 0, "building_tags": 0 }
 	gen.begin(place, raw, {})
 	while gen.step(): pass
 	var path := MapMaker.DIR + "stuttgart-straight.fmap"
@@ -1809,7 +1809,12 @@ func t_peek() -> void:
 		var top := 0.0
 		for d in range(1, 26): top = maxf(top, m.height(q.x, q.y - d, 1e4))
 		if top < 1.0: free = q
-		elif m.height(q.x, q.y - 2.0, 1e4) > h + 9.0: behind = q
+		elif m.height(q.x, q.y - 2.0, 1e4) > h + 9.0:
+			# The middle of a long wall, and open ground to walk away over: at a corner the opening stays small, as it should.
+			var fits := true
+			for d: float in [-6.0, -3.0, 3.0, 6.0]: fits = fits and m.height(q.x + d, q.y - 2.0, 1e4) > h + 9.0
+			for d in range(1, 31): for e: float in [-1.0, 0.0, 1.0]: fits = fits and m.height(q.x + e, q.y + d, 1e4) < h + 1.0      # false for nan too
+			if fits: behind = q
 		if free.is_finite() and behind.is_finite(): break
 	ok(free.is_finite() and behind.is_finite(), "both places", [free, behind])
 	Settings.put("peek", "open")
@@ -2482,7 +2487,7 @@ func t_textures() -> void:
 		if m[k].mode == "painted" and not p.materials.has(k): bad.append(k)
 		if m[k].mode == "prop" and m[k].layer + p.first_prop >= sheets.mid: bad.append(k)
 	for k: String in p.materials:
-		if not m.has(k): bad.append(k)
+		if not m.has(k) and not Materials.MORE.has(k): bad.append(k)
 		for l: float in p.materials[k].layers: if l >= sheets[p.materials[k].sheet]: bad.append(k)
 	ok(bad.is_empty(), "every material finds its layers", bad)
 
@@ -4288,6 +4293,34 @@ func t_marks() -> void:
 	var back := Custom.parse(Custom.text(m))
 	ok(back.steps.size() == 4 and back.steps[1].way == "any" and back.steps[2].what == "crates" and not back.steps[2].inside, "the editor has them", back.steps)
 	a.clear(); k.others.clear(); k.heat = 0.0; Game.player.stand(at.x, at.y, at.z, 0.0)
+## What the map says about a house is what it looks like: a street with one house per tag (building_tags of the generator).
+func t_houses() -> void:
+	var m := MapMaker.new()
+	add_child(m)
+	var path: String = await m._generate({ "lat": 48.5, "lon": 9.0, "half": 230, "country": "de", "title": "Houses" }, FileAccess.get_file_as_bytes("res://tests/overpass-houses.json"))
+	ok(path != "", "a street of houses", m.error)
+	m.queue_free()
+	var cpp := FileAccess.get_file_as_string("res://core/src/gen/walls.cpp").get_slice("PALETTE[] = {", 1).get_slice("}", 0)
+	ok(cpp == "" or Array(cpp.split(",")).map(func(c: String) -> String: return c.strip_edges().trim_prefix("0x")) == Materials.PALETTE, "generator and game have the same colours")
+	if path == "": return
+	await main.world.load_map(path)
+	main.start(); main.menu.visible = false
+	var w: World = main.world
+	var used := {}
+	var zip := ZIPReader.new(); zip.open(path)
+	for n in zip.get_files(): if n.ends_with(".glb"):
+		var b := zip.read_file(n)
+		for q: Dictionary in JSON.parse_string(b.slice(20, 20 + b.decode_u32(12)).get_string_from_utf8()).materials: used[q.name] = true
+	zip.close()
+	var lost := used.keys().filter(func(k: String) -> bool: return not w.mats.table.has(k))
+	ok(lost.is_empty(), "every material of the houses is known", lost)
+	for k: String in ["facade_timber", "facade_stone", "facade_masonry", "facade_wood", "facade_glass", "facade_metal", "facade_stucco", "facade_modern", "facade_residential@27", "roof_pan", "roof_glass"]: ok(used.has(k), "built of " + k)
+	ok(w.objects.doors.size() == 7 * 23, "doors where the map has them", w.objects.doors.size())
+	# Under the arcade, between the columns and through the passage one can walk; not through a pier.
+	for q: Array in [[Vector2(-125.0, -14.0), true, "arcade"], [Vector2(-77.0, -14.5), true, "colonnade"], [Vector2(-38.0, -19.0), true, "passage"], [Vector2(-125.0, -20.0), false, "house"], [Vector2(-145.0 + 40.0 / 11, -12.3), false, "pier"], [Vector2(31.4, -25.1), false, "column"]]:
+		ok(w.map.blocked(q[0].x, q[0].y, 0.1) != q[1], "%s: %s" % [q[2], "free" if q[1] else "solid"])
+	DirAccess.remove_absolute(path)
+
 func t_maker() -> void:
 	var net := FakeNet.new()
 	add_child(net)
@@ -4322,7 +4355,7 @@ func t_maker() -> void:
 	# A map server of one's own: nobody else is asked, also when it fails.
 	Settings.values.map_server = base + "/"
 	path = await m.make_online(place, 300, false)
-	ok(path != "" and net.log.size() == 1 and net.log[0].begins_with("/v1/map?lat=48.137000&lon=11.575000&half=300&q=3"), "the game's own map server", net.log)
+	ok(path != "" and net.log.size() == 1 and net.log[0].begins_with("/v1/map?lat=48.137000&lon=11.575000&half=300&q=4"), "the game's own map server", net.log)
 	if path: DirAccess.remove_absolute(path)
 	net.log.clear(); net.refuse = 9
 	ok(await m.make_online(place, 500, false) == "" and net.log.size() == 1 and m.error != "", "no falling back on the public ones", net.log)

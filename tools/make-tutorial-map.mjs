@@ -85,6 +85,11 @@ const LOOKS = [
   { front: 'concrete', roof: 'flat', storeys: [5, 7], of: [0, 0.45], tags: { building: 'apartments', 'roof:shape': 'flat' } },
   { front: 'stone', roof: 'flat', storeys: [3, 5], of: [0.55, 0.85], tags: { building: 'commercial', 'roof:shape': 'flat' } },
   { front: 'dark', roof: 'flat', storeys: [3, 4], of: [0.6, 1], tags: { building: 'manufacture', 'roof:shape': 'flat' } },
+  // Fronts the map asks for by name (core/src/gen/walls.cpp).
+  { front: 'timber', roof: 'red', storeys: [3, 4], of: [0, 1], tags: { building: 'apartments', 'building:material': 'timber_framing', 'roof:shape': 'gabled', start_date: '1680' } },
+  { front: 'sandstone', roof: 'slate', storeys: [3, 4], of: [0, 1], tags: { building: 'apartments', 'building:material': 'sandstone', 'roof:shape': 'mansard', 'roof:colour': '#55585c', start_date: '1902' } },
+  { front: 'stucco', roof: 'slate', storeys: [4, 5], of: [0, 1], tags: { building: 'apartments', 'building:architecture': 'historicism', 'building:colour': '#d9b98c', 'roof:shape': 'half-hipped', 'roof:material': 'slate', start_date: '1893' } },
+  { front: 'modern', roof: 'flat', storeys: [4, 5], of: [0, 1], tags: { building: 'apartments', 'building:colour': 'white', 'roof:shape': 'flat', start_date: '2009' } },
 ];
 /** The next house: never the front or the height of the one before, and none that turned up a moment ago. */
 const last = [];
@@ -111,10 +116,13 @@ const H = 'Mo-Fr 08:00-19:00; Sa 08:00-16:00', shop = (kind, name, more) => ({ s
 const RETAIL = { building: 'retail' };
 // Around the square: north side with the town hall, south side with the museum.
 row(-108, 58, 66, 28, [shop('bakery', 'Bäckerei Krume'), null, am('bank', 'Sparbuchbank', { building: 'office' }), null, am('cafe', 'Café Pause')]);
-box(-28, 58, 56, 26, { building: 'civic', amenity: 'townhall', name: 'Rathaus', height: '19', 'roof:shape': 'hipped', 'roof:colour': '#8f3f2c', 'building:colour': '#d8c9a8' });
+box(-28, 58, 56, 26, { building: 'civic', amenity: 'townhall', name: 'Rathaus', height: '19', 'roof:shape': 'hipped', 'roof:colour': '#8f3f2c', 'building:colour': '#d8c9a8', 'building:architecture': 'neo-renaissance', heritage: '2', start_date: '1888' });
+// Its arcade: a footpath through the house, along the square.
+way([[-32, 59.7], [32, 59.7]], { highway: 'footway', covered: 'arcade' });
 row(42, 58, 66, 28, [am('pharmacy', 'Eulen-Apotheke'), null, shop('clothes', 'Zweite Reihe'), null, am('restaurant', 'Zum letzten Heller')]);
 row(-108, -86, 66, 28, [shop('books', 'Buchhandlung Eselsohr'), null, shop('electronics', 'Elektro Funke'), null, shop('kiosk', 'Kiosk am Eck')]);
-box(-26, -86, 52, 28, { building: 'public', tourism: 'museum', name: 'Museum für verlegte Straßen', height: '15', 'building:colour': '#cbbfa8' });
+area([[-26, -86], [26, -86], [26, -58], [0, -58], [-26, -58]], { building: 'public', tourism: 'museum', name: 'Museum für verlegte Straßen', height: '15', 'building:colour': '#cbbfa8', 'building:architecture': 'neoclassicism', heritage: '2', start_date: '1838' });
+node(0, -58, { entrance: 'main' });
 row(42, -86, 66, 28, [shop('shoes', 'Schuh Schnell'), null, shop('hairdresser', 'Haarscharf'), null, am('bar', 'Bar Null')]);
 // The lanes west and east of it: the goldsmiths, and the rest.
 row(-110, 8, 44, 32, [RETAIL, null, RETAIL]);

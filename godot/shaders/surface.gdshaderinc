@@ -29,6 +29,7 @@ varying flat vec4 v_glow;     // colour x strength, track
 varying flat vec4 v_misc;     // metal, unit, hash, flags
 varying flat vec4 v_kind;     // kind, relief in m, m per tile, macro variation
 varying flat vec4 v_more;     // tint of the walls (x = 2: grass, 3: road, 4: its markings, 5: steel stairs, 6: steps, 7: roller doors), second layer (or the ground floor's, -1 none)
+varying flat vec4 v_tint;     // the colour the map gives a wall, and 1 / how light it is as painted (0: none given)
 varying float v_edge;         // the edge of a roof: m from below, else -1
 varying vec4 v_pos;           // world position, how far the face looks up
 
@@ -60,7 +61,7 @@ void vertex() {
 	v_glow = vec4(b.rgb * (a.x + a.y * lx_night), a.w);
 	v_misc = vec4(a.z, float(flags & 1), CUSTOM0.a, float(code >> 2));
 	v_kind = texelFetch(looks, ivec2(5, m), 0);
-	v_more = vec4(1.0, 1.0, 1.0, -1.0);
+	v_more = vec4(1.0, 1.0, 1.0, -1.0); v_tint = vec4(0.0);
 	int kind = int(v_kind.x + 0.5);
 	if (kind != PROP) {
 		vec4 l0 = texelFetch(looks, ivec2(6, m), 0), l1 = texelFetch(looks, ivec2(7, m), 0);
@@ -76,6 +77,8 @@ void vertex() {
 			int f = code >> 2, wall = int(l1.w + 0.5);
 			v_mode.y = pick(l0, h & 3); v_mode.w = l1.w;
 			v_more.rgb = paint(wall, CUSTOM0.a);
+			vec4 given = texelFetch(looks, ivec2(8, m), 0);
+			if (given.a > 0.0) v_tint = vec4(given.rgb * (0.94 + 0.12 * hash1(CUSTOM0.a * 255.0 + 7.0)), 1.0 / pick(texelFetch(looks, ivec2(9, m), 0), h & 3));
 			// The ground floor: shops under a shop sign and in offices, else a house entrance.
 			bool shop = (f & 2) != 0;
 			if ((f & 1) == 0 && wall != 2) v_more.w = shop ? ((h & 4) != 0 ? l1.y : l1.z) : l1.x;
@@ -404,7 +407,9 @@ void fragment() {
 				float shut = glass * blind(cell, bay.y, fwidth(bay.y));
 				albedo = mix(albedo, slats(cell, bay.y, fwidth(bay.y)), shut); glass -= shut;
 			}
-			albedo *= mix(vec3(1.0), v_more.rgb, smoothstep(0.42, 0.47, h) * (1.0 - smoothstep(0.74, 0.8, h)));
+			float wall_part = smoothstep(0.42, 0.47, h) * (1.0 - smoothstep(0.74, 0.8, h));
+			if (v_tint.a > 0.0) albedo = mix(albedo, v_tint.rgb * min(dot(albedo, vec3(0.3, 0.6, 0.1)) * v_tint.a, 1.7), wall_part * 0.94);
+			else albedo *= mix(vec3(1.0), v_more.rgb, wall_part);
 			// What people leave on walls: names, and posters over posters.
 			if (wx_grit > 0.5 && tag_layer >= 0.0 && high < 2.6 && glass < 1.0) {
 				float w = 2.7 * lx_size, c = floor(wall_at.x / w), r = hash3(vec3(c, float(cell.z % 4096), 3.0));

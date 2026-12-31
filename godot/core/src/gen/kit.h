@@ -76,4 +76,5 @@ struct Kit {
 // A wall of a building as a place to put things: from the left end (looking out) along t, n outwards.
 struct Front { Pt a, b; V2 t, n; double L = 0; Pt at(double s, double out = 0) const { return pt(a.x + t.x * s + n.x * out, a.y + t.y * s + n.y * out); } };
 
+void column(const Kit &k, const char *mat, double x, double y, V2 u, double r, double z0, double z1, bool plain);       // walls.cpp: round, with foot and capital
 } // namespace osmcore::gen

@@ -986,8 +986,9 @@ void build_network(const Osm &osm, const Options &o, const HeightGrid *terrain, 
 	// Multipolygons: squares with holes, area:highway relations, buildings.
 	for (const Relation &r : osm.relations) {
 		if (r.tags["type"] != "multipolygon") continue;
-		const WayKind c = r.tags["building"] ? WayKind() : area_kind(r.tags);
-		if (!r.tags["building"] && (c.kind == WayKind::None || !o.include_areas)) continue;
+		const bool part = !r.tags["building"] && o.building_tags && r.tags["building:part"], house = r.tags["building"] || part;
+		const WayKind c = house ? WayKind() : area_kind(r.tags);
+		if (!house && (c.kind == WayKind::None || !o.include_areas)) continue;
 		std::vector<std::vector<int64_t>> outer, inner;
 		for (const Member &m : r.members) {
 			const Way *w = m.way ? osm.way(m.ref) : nullptr;
@@ -1000,12 +1001,12 @@ void build_network(const Osm &osm, const Options &o, const HeightGrid *terrain, 
 		for (const Pts &q : outers) {
 			Rings holes;
 			for (const Pts &h : inners) if (point_in_ring(h[0], q)) holes.push_back(h);
-			if (r.tags["building"]) {
+			if (house) {
 				Pt m;
 				for (const Pt &p : q) { m.x += p.x / double(q.size()); m.y += p.y / double(q.size()); }
-				net.building_centres.push_back(m);
+				if (!part) net.building_centres.push_back(m);
 				if (std::fabs(m.x) > half || std::fabs(m.y) > half || underground(r.tags)) continue;
-				net.footprints.push_back({ q, std::move(holes), &r.tags, { 'r', r.id, &r.tags }, false, "" });
+				net.footprints.push_back({ q, std::move(holes), &r.tags, { 'r', r.id, &r.tags }, part, "" });
 				continue;
 			}
 			Rings cut;

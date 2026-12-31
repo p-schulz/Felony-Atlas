@@ -458,7 +458,7 @@ void OsmMap::finish() {
 void OsmMap::navigation(int band, int of) { const int n = d.nav.n; d.nav.rows(d.grid, int(int64_t(n) * band / of), int(int64_t(n) * (band + 1) / of)); }
 
 // A rectangle of a facade, as the shader will see it. U: texture coordinates of the part.
-template <class L> static void add_front(Fronts &out, const MeshPart &p, const uint32_t *q, const L &l, const float *U, uint8_t flags, uint8_t hash, uint8_t home) {
+template <class L> static void add_front(Fronts &out, const MeshPart &p, const uint32_t *q, const L &l, const float *U, uint8_t flags, uint8_t hash, uint8_t home, bool listed) {
 	const uint32_t c[4] = { q[0], q[1], q[2], q[5] };
 	int at[2][2] = { { -1, -1 }, { -1, -1 } };
 	float u0 = INFINITY, u1 = -INFINITY, v0 = INFINITY, v1 = -INFINITY;
@@ -478,13 +478,13 @@ template <class L> static void add_front(Fronts &out, const MeshPart &p, const u
 	f.many_u = int(std::floor((x + 0.5f) / 64)); f.many_v = int(std::floor((hi + 0.5f) / 64));
 	f.U = x - 64 * f.many_u; f.V0 = lo - 64 * f.many_v; f.V1 = hi - 64 * f.many_v;
 	for (int k = 0; k < 7; k++) f.layer[k] = int8_t(l.layer[k]);
-	f.wall = uint8_t(l.layer[7]); f.hash = hash; f.home = home; f.raised = flags & RAISED; f.shop = flags & SHOP;
+	f.wall = uint8_t(l.layer[7]); f.hash = hash; f.home = home; f.raised = flags & RAISED; f.shop = flags & SHOP; f.listed = listed;
 	if (f.tall > 1) out.list.push_back(f);
 }
 int OsmMap::fronts(int i) {
 	ERR_FAIL_INDEX_V(i, int(tiles.size()), -1);
 	const Tile &t = tiles[size_t(i)];
-	if (!t.ready || !t.fronts || t.fronts->list.empty()) return -1;
+	if (!t.ready || !t.fronts || (t.fronts->list.empty() && t.fronts->doors.empty())) return -1;
 	std::vector<float> at;
 	for (int64_t k = 0; k < shop_signs.size(); k++) { const Dictionary s = shop_signs[k]; at.push_back(float(double(s["x"]))); at.push_back(-float(double(s["y"]))); }
 	lock->lock(); tickets[next_ticket] = { t.fronts, std::move(at) }; lock->unlock();
@@ -663,6 +663,24 @@ OsmMap::Tile OsmMap::decode(const PackedByteArray &glb) const {
 		T.greens.sort();
 	}
 	T.fronts = std::make_shared<Fronts>();
+	// Doors belong to the part of the town whose wall they are in.
+	if (const std::vector<double> &D = json_objects["doors"].numbers(); D.size() >= 7) {
+		std::vector<char> done(D.size() / 7);
+		for (const MeshPart &p : parts) if (p.group == "building" && (p.material.compare(0, 7, "facade_") == 0 || p.material.compare(0, 5, "wall_") == 0 || p.material.compare(0, 5, "hall_") == 0 || p.material == "concrete") && p.nrm.size() == p.pos.size()) for (size_t t = 0; t + 2 < p.idx.size(); t += 3) {
+			const float *n = p.nrm.data() + p.idx[t] * 3;
+			if (std::fabs(n[1]) > 0.1f) continue;
+			float x0 = INFINITY, x1 = -INFINITY, y0 = INFINITY, y1 = -INFINITY;
+			const float *a = p.pos.data() + p.idx[t] * 3, tx = -n[2], tz = n[0];
+			for (int k = 0; k < 3; k++) { const float *v = p.pos.data() + p.idx[t + k] * 3, x = v[0] * tx + v[2] * tz; x0 = std::min(x0, x); x1 = std::max(x1, x); y0 = std::min(y0, v[1]); y1 = std::max(y1, v[1]); }
+			for (size_t i = 0; i < done.size(); i++) {
+				const double *q = D.data() + i * 7;
+				const float x = float(q[0]), z = float(-q[1]), s = x * tx + z * tz;
+				if (done[i] || s < x0 || s > x1 || std::fabs((x - a[0]) * n[0] + (z - a[2]) * n[2]) > 0.2f || q[2] + 1 < y0 || q[2] + 2 > y1 || q[3] * n[0] - q[4] * n[2] < 0.9) continue;
+				done[i] = 1;
+				T.fronts->doors.push_back({ x, float(q[2]), z, float(q[3]), float(-q[4]), uint8_t(q[5]), float(q[6]), uint8_t(((p.feat.size() * 3 == p.pos.size() ? p.feat[p.idx[t]] : 0) * 2654435761u + uint32_t(i) * 40503u) >> 24) });
+			}
+		}
+	}
 	// What is in the way of balconies.
 	for (const Json &q : json_objects["lifts"].items) {
 		const double yaw = q["yaw"].number(), nx = std::cos(yaw), ny = std::sin(yaw), half = q["kind"].str == "cradle" ? 2.3 : 2.1;
@@ -772,13 +790,16 @@ OsmMap::Tile OsmMap::decode(const PackedByteArray &glb) const {
 					// Whole storeys too, where the wall ends level: 0.3 m stand in the ground, 0.5 m are the edge of the roof.
 					if (t + 5 < p.idx.size() && q[3] == q[0] && q[4] == q[2]) {
 						const float top = p.uv[q[2] * 2 + 1], side = p.uv[q[5] * 2 + 1];
-						if (p.uv[q[0] * 2 + 1] == 0 && p.uv[q[1] * 2 + 1] == 0 && std::fabs(top - side) < 0.01f && top > 1.2f) {
+						const float low = p.uv[q[0] * 2 + 1];
+						if (low >= 0 && std::fabs(p.uv[q[1] * 2 + 1] - low) < 0.01f && std::fabs(top - side) < 0.01f && top > 1.2f && top - low > 0.1f) {
 							const float n = std::max(1.f, std::round((top - 0.8f) * sv)), more = n < 64 ? 64 * n : 0;
+							// Over an arcade or a neighbour's roof: the storeys of the whole wall (storey_line() of gen/walls.cpp).
+							if (low > 0) for (const uint32_t v : { q[0], q[1] }) U[(v0 + v) * 2 + 1] = -low * (0.1f + n) / top;
 							for (const uint32_t v : { q[2], q[5] }) U[(v0 + v) * 2 + 1] = -(0.1f + n + more);
 							for (const uint32_t v : { q[0], q[1] }) U[(v0 + v) * 2 + 1] -= more;
 						}
 					}
-					if (w >= 2 && y1 - y0 >= 1.2f && l.layer[0] >= 0 && t + 5 < p.idx.size() && q[3] == q[0] && q[4] == q[2]) add_front(*T.fronts, p, q, l, U + v0 * 2, C[(v0 + q[0]) * 4 + 2], C[(v0 + q[0]) * 4 + 3], feats && p.feat[q[0]] < d.features.size() ? d.features[p.feat[q[0]]].home : uint8_t(0));
+					if (w >= 2 && y1 - y0 >= 1.2f && l.layer[0] >= 0 && t + 5 < p.idx.size() && q[3] == q[0] && q[4] == q[2]) add_front(*T.fronts, p, q, l, U + v0 * 2, C[(v0 + q[0]) * 4 + 2], C[(v0 + q[0]) * 4 + 3], feats && p.feat[q[0]] < d.features.size() ? d.features[p.feat[q[0]]].home : uint8_t(0), feats && p.feat[q[0]] < d.features.size() && d.features[p.feat[q[0]]].listed);
 				}
 				// Godot's front faces wind the other way round.
 				for (size_t t = 0; t + 2 < p.idx.size(); t += 3) { I[i0 + t] = int32_t(v0 + p.idx[t]); I[i0 + t + 1] = int32_t(v0 + p.idx[t + 2]); I[i0 + t + 2] = int32_t(v0 + p.idx[t + 1]); }

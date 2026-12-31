@@ -81,7 +81,7 @@ struct Objects {
 	struct Lift { std::string kind; double x, y, h, top, yaw, roof, in; };      // lifts.cpp: the middle of the floor; yaw away from the wall, in: m from there onto the roof
 	std::vector<Lift> lifts;
 	std::vector<Stand> ranks, washes, huts;      // town.cpp: where one asks for a taxi, drives in, hides
-	std::vector<double> points, lamps, trees, neon;
+	std::vector<double> points, lamps, trees, neon, doors;       // doors: x, y, h, which way out, kind, width (walls.cpp)
 	std::vector<Barrier> lines;
 	std::vector<Seat> seats;
 	std::vector<Knock> knock;
@@ -97,7 +97,7 @@ struct Gen {
 	std::vector<Feature> features;
 	Objects out;
 	std::vector<Cover> covers, uses, urban;
-	std::vector<Pts> stair_footprints;
+	std::deque<Pts> stair_footprints;           // a deque: Places keeps pointers into it while wells.cpp adds more
 	std::deque<Footprint> shells;               // houses the map does not have yet (sites.cpp)
 	std::deque<Pts> work_footprints;            // likewise, of what works.cpp and airport.cpp put up
 	std::vector<Hall> halls;
@@ -110,6 +110,8 @@ struct Gen {
 	std::function<bool(const Pt &, const Footprint *)> old_town_other;       // is p in a house other than this?
 	std::unordered_set<const Footprint *> walled;       // houses with walls that stand on the ground
 	std::shared_ptr<class Masonry> masonry;
+	struct OpenWall { Pt a, b; double deep; };
+	std::vector<OpenWall> open_walls;           // arcades and passages: no door there, but `deep` further in
 	std::vector<Tri> plaza;                     // triangles of pedestrian squares
 	Ground ground;
 	Districts districts;
@@ -453,6 +455,24 @@ struct LinkAsk {
 	std::function<void(const Pt &)> mark;
 	std::function<bool(const Pt &, double, const Footprint *, const Footprint *)> solid_at;
 };
+// ---------- walls.cpp ----------
+int colour_of(Str v);
+int year_of(const Tags &t);
+bool listed(const Tags &t);
+bool compass(Str v, V2 &d);
+std::string wall_of(const Gen &g, const Tags &t, const Tags *whole, Str type, double levels, double id, const std::string &usual);
+std::string roof_of(const Tags &t, bool flat, bool round);
+std::string_view plain(std::string_view material);
+struct Covered { enum Kind { Arcade, Colonnade, Passage }; int kind = Arcade; Pts line; double wide = 3; Bounds box; };
+struct Opening { int ring, edge; double s0, s1, deep, top; int kind; const Covered *way; };
+void find_covered(const Gen &g, std::vector<Covered> &out);
+void plan_openings(const std::vector<Covered> &all, const std::vector<const Pts *> &rings, bool raised, const std::function<double(const Pt &, double)> &line, std::vector<Opening> &out);
+void dress_openings(Gen &g, const std::vector<Covered> &all, const std::vector<Opening> &list, const std::vector<const Pts *> &rings, bool raised, const std::string &wall, const HeightFn &ground, int f);
+double storey_line(int feature, double tall, int k);
+bool wants_portico(const Tags &t, const Tags *whole, Str type, double area);
+Pts portico(Gen &g, const OsmRef &ref, const Pts &ring, double top, const HeightFn &ground, int f, const std::function<bool(const Pt &)> &taken);
+void find_doors(Gen &g, const std::vector<const Pts *> &outlines, const HeightFn &ground);
+
 bool inside_ring(const Pt &p, const Pts &ring);     // even-odd, without the edge cases of point_in_ring
 std::vector<StairPlan> plan_roof_links(std::vector<FlatRoof> &roofs, const LinkAsk &ask);
 void emit_stairs(MeshBuf &buf, const StairPlan &plan, const HeightFn &ground, int f);

@@ -17,6 +17,7 @@ void MapData::set_features(const Json &j) {
 	const auto &K = j["kind"].numbers();
 	for (size_t i = 0; i < K.size() && i < features.size(); i++) if (K[i] >= 0 && size_t(K[i]) < prop.size()) { features[i].prop = prop[size_t(K[i])]; features[i].home = home[size_t(K[i])]; features[i].green = green[size_t(K[i])]; }
 	for (double i : j["passage"].numbers()) if (size_t(i) < features.size()) features[size_t(i)].passage = true;
+	for (double i : j["listed"].numbers()) if (size_t(i) < features.size()) features[size_t(i)].listed = true;
 }
 
 void MapData::load_graph(const Json &traffic) { has_traffic = !traffic.is_null() && graph.load(traffic) && !graph.paths.empty(); }
