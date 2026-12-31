@@ -2154,7 +2154,7 @@ func t_indoors() -> void:
 	pl.counter({ "id": "barber:0:0", "kind": "barber", "word": "HAIR", "x": p.x, "y": p.y, "h": p.h, "yaw": 0.0 })
 	ok(_pick_option("Haircut") and _pick_option("Short") and pl.hair.cut == "crop" and k.heat == 1.0, "a haircut, and half the police look for somebody else", [pl.hair, k.heat])
 	ok(_pick_option("Beard") and _pick_option("Moustache") and _pick_option("Colour") and _pick_option("Black") and k.heat == 1.0 and Game.money == 380, "the second one fools nobody", [pl.hair, k.heat, Game.money])
-	ok(pl.capture().hair == pl.hair and Cast.looks(pl.hair).size() == Cast.looks().size() + 16, "kept, and shown")
+	ok(pl.capture().hair == pl.hair and Cast.looks(pl.hair).size() == Cast.looks().size() + 20, "kept, and shown")
 	pl.hair = {}; pl.groom(); k.heat = 0.0; Game.story.asking = {}
 	# A robbery, and out.
 	var clerk := u._clerk
