@@ -22,6 +22,7 @@ var alone := false                 # the player is not in the picture
 var t := 0.0                       # s in this shot
 var time := 0.0                    # s since the beginning
 var title := false                 # no way out but the end: a recording
+var drawn := false                 # that recording in ink, as far as the settings say so
 var _shots: Array[Dictionary] = []
 var _i := -1
 var _from := Transform3D.IDENTITY

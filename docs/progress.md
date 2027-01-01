@@ -1680,3 +1680,28 @@ Sofas, chairs and beds were made of boxes, like the shelves. Shelves still are. 
 - The drops were made a quarter thinner afterwards (`width`), for the look: most are thinner than a pixel anyway and get fainter instead, so it saves next to nothing.
 - Not worth it: a shorter range (the rain would end within the picture).
 - Test: `only=drops`.
+
+## Clouds, wet streets, rings on the water
+
+- **Three more kinds of weather**: overcast, overcast and wet, overcast and snowy. In the options, on the phone and on the weather key. Choosing one chooses the ground too: dry, wet or white. In the cycle the ground is what the weather before left behind.
+- **Clouds** (`Weather.cloud`) take the sun away, in rain and snow as well, which used to let a good part of it through. Lamps stay off at noon when it is only overcast.
+- **Only the sun dries and thaws**, the more the higher it stands. At night, under clouds and in fog the ground stays as it is. Rain still washes snow away. Trees stay bare while snow lies.
+- **Long rain.** Puddles grow up to 22 %, as before. After that they join to a thin sheet (`wx_soak`): nearly all of a road, about half of what lies beside it. It takes two and a half minutes in heavy rain, five and a half in rain.
+- **Asphalt stays asphalt.** The grain stands out of the sheet and breaks the light, only real puddles are smooth. Those are darker now and carry less of the sky.
+- **Rings** of drops on everything flat and wet, smaller and easier to see than before. Close to the view only.
+- Saved worlds from before know no clouds and take them from their weather. `STATES` gives the numbers sent to other players, so new kinds go to its end.
+- **Ink lines around trees** (`outline_plant.gdshader`), with OUTLINES on: the crown once more in black, a little larger and a metre further away. Within 130 m, thinner with the distance. Bare trees get none and are not drawn twice, firs and pines keep theirs. Shrubs and flowers have none. What a tree and its line share is in `plant.gdshaderinc`.
+- Test: `only=weather,plants`.
+
+## Faces in ink, and walking sideways
+
+- **Faces in the ink look** (films, what moves, always) are a draft in pencil, drawn in `person.gdshader`, as the filter left nothing of the painted ones: lids, brows with a corner, the foot of the nose, a mouth. Within a few metres also the lines one starts with: the middle, the height of the brows, the planes of the cheeks. Thin, but never less than a pixel, so they get finer with the resolution. From afar lids and mouth are left, very close the painted face stays. Brows and mouth differ from person to person, eyes close, mouths open.
+- The ink has to know these lines, else it washes them out. They come in two colours nothing else in the city has, and `ink_sign` makes pencil of them, a dark one and a faint one. Skin in ink has a floor under its tone and its light, so that no face is lost in the black.
+- **Walking sideways in turn mode**: with Ctrl held (`strafe`, can be changed) they keep looking where they look, W, A, S and D walk ahead, left, back and right. Shift runs. Not while swimming.
+- **Controller**: LT held does the same, also in the view from above with the mouse mode chosen, where it did nothing before. In a tilted view with the mouse mode it looks where the camera does, as before.
+- **Bared teeth**: whoever shoots, punches, kicks, swings or throws something shows them, the player included, in every look, and for 0.4 s after a shot or a punch. The sign is the brow of the pose (`snarl` in `person.gdshaderinc`), so the C++ core stays as it is. In ink the teeth have a third colour for `ink_sign`.
+- Police, gangs, the crew and passers-by who hit back now move when they do it (`Weapons.act`): recoil, left and right punches. Before, they shot and hit standing still.
+- **Ink on what moves, in Compatibility with glow** (Android, and the recordings made here): people and vehicles were nearly black. With glow on the engine keeps the picture at a fraction of its brightness and makes up for it only where a shader reads the screen texture by its own name, not as a parameter.
+- **Muzzle smoke in ink** is small now. The wisp after a shot is a fifth opaque and grows to 1.7 m; in ink all smoke is solid, so it hid the street and whoever stood in it (`WISP` in `effects.gd`). Without ink it is as before.
+- **Trailers in ink**: `tools/record-trailer.sh 1920x1080 60 ink.mp4 city ink` (or `story ink`) draws what moves in ink. The trailers in the menu stay as they were.
+- Test: `only=strafe,teeth,ink`.

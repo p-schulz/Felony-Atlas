@@ -4,10 +4,8 @@ shader_type spatial;
 render_mode diffuse_lambert, cull_disabled;
 #include "light.gdshaderinc"
 #include "weather.gdshaderinc"
-uniform sampler2D leaves : filter_linear_mipmap_anisotropic, repeat_disable;
+#include "plant.gdshaderinc"
 uniform vec3 class_colour = vec3(0.147, 0.27, 0.017);
-uniform vec4 season = vec4(0.0);           // blossom, young leaves, autumn, bare
-uniform vec4 you = vec4(0.0);              // the player (w: how wide a crown opens above them)
 
 varying flat vec4 v_tree;                  // number, kind, number of the twig, wood
 varying vec4 v_pos;                        // world position, how far out in the crown
@@ -30,10 +28,7 @@ const vec3 BARK[13] = { vec3(0.110, 0.090, 0.070), vec3(0.270, 0.260, 0.190), ve
 void vertex() {
 	v_tree = vec4(INSTANCE_CUSTOM.x, floor(INSTANCE_CUSTOM.y * 16.0 + 0.5) + 0.9 * clamp(INSTANCE_CUSTOM.z, 0.0, 1.0), COLOR.r, step(0.9, COLOR.b));
 	vec3 p = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	// The wind: whole trees lean a little, twigs flutter.
-	float w = (0.35 + 0.65 * wx_rain) * COLOR.a, f = 6.28 * v_tree.x;
-	vec3 sway = vec3(sin(wx_time * 0.9 + p.x * 0.05 + f), 0.0, cos(wx_time * 0.7 + p.z * 0.05 + f)) * 0.10 * w;
-	if (v_tree.w < 0.5) sway += vec3(sin(wx_time * 2.7 + 40.0 * COLOR.r), 0.5 * sin(wx_time * 3.4 + 70.0 * COLOR.r), cos(wx_time * 2.3 + 55.0 * COLOR.r)) * 0.035 * (0.5 + wx_rain) * (fract(UV.y * 3.0) > 0.98 ? 0.2 : 1.0);
+	vec3 sway = swayed(p, COLOR, UV, v_tree.x, wx_rain, wx_time);
 	VERTEX += (inverse(MODEL_MATRIX) * vec4(sway, 0.0)).xyz;
 	v_pos = vec4(p + sway, COLOR.g);
 	v_n = normalize(MODEL_NORMAL_MATRIX * NORMAL);
@@ -109,17 +104,7 @@ void fragment() {
 			t.b = 1.0; blossom = false;
 		}
 	}
-	// The crown opens where it would hide the player.
-	if (you.w > 0.0 && !IN_SHADOW_PASS) {
-		vec3 p = (VIEW_MATRIX * vec4(you.xyz, 1.0)).xyz;
-		float s = dot(VERTEX, p) / dot(p, p), d = length(VERTEX - p * s) / max(s, 0.05);
-		if (s < 0.985) {
-			float open = 1.0 - smoothstep(you.w * 0.55, you.w, d);
-			int a = int(FRAGCOORD.x) & 3, b = int(FRAGCOORD.y) & 3, x = a ^ b;
-			float grid = (float(((x & 1) << 3) | ((b & 1) << 2) | (x & 2) | ((b & 2) >> 1)) + 0.5) / 16.0;
-			if (grid < open * 0.88) discard;
-		}
-	}
+	if (you.w > 0.0 && !IN_SHADOW_PASS && opened(VERTEX, (VIEW_MATRIX * vec4(you.xyz, 1.0)).xyz, FRAGCOORD.xy)) discard;
 	if (lx_semantic > 0.5) { ALBEDO = vec3(0.0); SPECULAR = 0.0; ROUGHNESS = 1.0; EMISSION = to_output(class_colour); }
 	else {
 		vec3 n = normalize(v_n), albedo;

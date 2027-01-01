@@ -63,7 +63,7 @@ Everything, sorted. The short version is in the [README](../README.md#the-short-
 
 ## Weather and light
 
-- **Rain, fog, storm and snow.** Puddles collect, wheels leave ruts, boots leave prints.
+- **Rain, fog, storm, snow and plain grey.** Puddles collect and, if it rains long enough, join. Wheels leave ruts, boots leave prints. Nothing dries before the sun is back, so plan around it.
 - **Day and night.** With neon, headlights, street lamps, and rush hours at the hours you'd expect.
 - **Seasons for the trees.** Blossom, autumn colours, sticks. Firs and pines sit winter out in green, with snow on top.
 - **People dress for it.** Coats, turtlenecks and gloves in January, shorts in July. There is an actual temperature. The city now has better sense than half of its real residents.
@@ -251,7 +251,7 @@ In testing, therefore hidden until developer mode is on. Through Steam, on Windo
 - **A weapon wheel.** Hold the button, time crawls, pick your bad idea in peace. Works with mouse, stick and thumb.
 - **Buttons that look like buttons.** Xbox, PlayStation, Nintendo or keycaps, whatever you are holding.
 - **An invoice after every job.** Time, hits, damage, bonus. Being fast, accurate and unhurt pays. Pick two.
-- **Ink look.** The whole city as a comic page: black, two tones and red, under a blood-red sky. In films, while you play too, only on what moves, or not at all. F6 opens the paint box: thresholds, half tones, five palettes, and the sky in amber if red is too honest. When the story goes on, the city turns to ink before your eyes and becomes the first panel of the page, still alive.
+- **Ink look.** The whole city as a comic page: black, two tones and red, under a blood-red sky. In films, while you play too, only on what moves, or not at all. People get pencilled faces, construction lines included, as if the artist had a deadline. Whoever attacks you shows their teeth, which is at least honest. F6 opens the paint box: thresholds, half tones, five palettes, and the sky in amber if red is too honest. When the story goes on, the city turns to ink before your eyes and becomes the first panel of the page, still alive.
 - **Wanted posters.** Three stars and your face hangs on the walls ahead of you. The reward goes up with your ambitions.
 - **Explosions with an outline.** In the ink look, fire is bone, red and black. Physics has filed a complaint.
 - **X-ray, kind of.** Walk behind a house and it opens around you, like the trees do. Or the camera gets out of the way, if you prefer your buildings intact. The hole comes in your size.
@@ -267,6 +267,7 @@ In testing, therefore hidden until developer mode is on. Through Steam, on Windo
 - **Contrast, saturation, shade, glow, retro pixels, blood.** Sliders and switches. Knock yourself out.
 - **Roads too narrow?** Shrink all cars and people to as little as half their size. The houses add floors to match. We don't judge.
 - **Keyboard, mouse, gamepad, touch.** The whole game, menus included. Gamepads on Android too, so your handheld may finally have a purpose.
+- **Two ways to walk.** Face the crosshair, or turn like a tank. Hold Ctrl or LT and the tank walks sideways.
 - **Change every key.** Keyboard, mouse, gamepad. The game will call the key by its new name and never mention the old one again.
 - **Graphics from toaster to space heater.** Four presets, resolution, draw distance, level of detail, frame limit, the usual suspects. Or let it benchmark your machine and pick for you. F3 shows whose fault the stutter is.
 - **Four questions before you start.** Language, brightness, text size, controls. Then it leaves you alone.

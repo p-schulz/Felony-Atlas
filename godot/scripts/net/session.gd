@@ -335,7 +335,7 @@ func _set_clock(d: Dictionary) -> void:
 	if off > 0.2: w.set_hour(d.hour)
 	elif off > 0.01: w.hour = fposmod(d.hour, 24.0)
 	# Not "cycle": that would go its own way.
-	if d.state < Weather.STATES.size(): e.preset = Weather.STATES.keys()[d.state]; e.state = e.preset
+	if d.state < Weather.STATES.size(): e.preset = Weather.STATES.keys()[d.state]; e.state = e.preset; e.cloud = Weather.STATES[e.state].cloud
 	for k: String in ["rain", "fog", "snow", "wet", "puddles", "cover"]: e.set(k, d[k])
 
 # ---------- vehicles that change places ----------

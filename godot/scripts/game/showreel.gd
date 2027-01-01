@@ -46,6 +46,7 @@ static func open(file: String, chosen: Dictionary, everywhere := false) -> Dicti
 	var state := { "was": Settings.values.duplicate(), "kept": Settings.volatile, "reach": w._reach, "ok": false }
 	Settings.volatile = true
 	Settings.values.merge(chosen, true)
+	if g.film.drawn: Settings.values.inked = "moves"
 	if everywhere: w.reach = 4000.0
 	seed(7)
 	await g.play(file, { "seed": 7, "film": true })
@@ -94,7 +95,7 @@ static func shots() -> Array[Dictionary]:
 static func _sky(hour: float, rain := 0.0, wet := 0.0, snow := 0.0, cover := 0.0, fog := 0.0) -> void:
 	var w := Game.world
 	w.weather.set_preset("clear")
-	w.weather.rain = rain; w.weather.snow = snow; w.weather.fog = fog; w.weather.wet = wet; w.weather.cover = cover; w.weather.puddles = wet * 0.2
+	w.weather.rain = rain; w.weather.snow = snow; w.weather.fog = fog; w.weather.cloud = clampf(maxf(rain, snow), 0.0, 1.0); w.weather.wet = wet; w.weather.cover = cover; w.weather.puddles = wet * 0.2
 	w.set_hour(hour)
 ## The stage is cleared, the player stands somewhere, on foot.
 static func _clean(at: Vector2, yaw := 0.0) -> void:

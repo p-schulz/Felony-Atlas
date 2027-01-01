@@ -3,6 +3,7 @@
 #   tools/record-trailer.sh                       1920x1080, 60 pictures a second -> build/trailer.mp4
 #   tools/record-trailer.sh 3840x2160 60 my.mp4   size, pictures a second, file
 #   tools/record-trailer.sh 1920x1080 60 story.mp4 story    the second one
+#   tools/record-trailer.sh 1920x1080 60 ink.mp4 city ink    people and vehicles drawn in ink
 # Needs Godot 4.8 in /Applications or as `godot` (or its program in $GODOT) and the library of the
 # game in godot/bin. With ffmpeg it becomes an .mp4, without it stays an .avi with a black start.
 set -euo pipefail
@@ -28,7 +29,7 @@ over="$root/godot/override.cfg"
 trap 'rm -f "$over"' EXIT
 printf '[display]\nwindow/size/viewport_width=%s\nwindow/size/viewport_height=%s\n' "${size%x*}" "${size#*x}" > "$over"
 echo "recording $size at $fps, this may take a while"
-"$godot" --path "$root/godot" --windowed --resolution "$size" --disable-vsync --write-movie "$raw" --fixed-fps "$fps" ${GODOT_ARGS:-} -- "$film" 2>&1 | tee "$log" | grep -E "TRAILER|SCRIPT ERROR" || true
+"$godot" --path "$root/godot" --windowed --resolution "$size" --disable-vsync --write-movie "$raw" --fixed-fps "$fps" ${GODOT_ARGS:-} -- "$film" ${5:-} 2>&1 | tee "$log" | grep -E "TRAILER|SCRIPT ERROR" || true
 last="$(sed -n 's/^TRAILER LASTS //p' "$log")"
 from="$(sed -n 's/^TRAILER BEGINS AT //p' "$log")"
 [ -n "$from" ] || { echo "error: it did not begin, see $log" >&2; exit 1; }

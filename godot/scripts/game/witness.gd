@@ -16,6 +16,7 @@ class Person:
 	var about := {}                # what they saw: { kind, base, at, car, jacket }
 	var label: Label3D
 	var away := Vector2.INF
+	var left := false              # the last punch
 
 var people: Array[Person] = []
 var luck := 1.0                    # tests: how likely someone reacts
@@ -132,10 +133,10 @@ func update(dt: float) -> void:
 				if p.mode == PlayerBody.CAR or d > 26.0 or q.t > 25.0 or k.frozen(): _give_up(q)
 				elif d > 1.15: k._step_officer(u, me, dt, 4.4); o.aim = 0
 				else:
-					o.state = 1; o.pace = 0.0; o.aim = 1; o.place(o.x, o.y, o.h, (me - at).angle())
+					o.state = 1; o.pace = 0.0; o.aim = 0; o.place(o.x, o.y, o.h, (me - at).angle())
 					u.cool -= dt
 					if u.cool <= 0.0 and absf(o.h - p.h) < 1.5:
-						u.cool = 0.85
+						u.cool = 0.85; q.left = not q.left; Weapons.act(o, 2 if q.left else 1, 0.34)
 						Game.sound.play("punch", p.x, p.y, p.h + 1.2, -3.0)
 						if not Game.tumble.active: k.hurt_player(6.0, at)
 			"caught":

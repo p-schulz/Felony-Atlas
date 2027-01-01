@@ -12,6 +12,8 @@ vec4 look_up(int at, int row) { return texelFetch(people, ivec2(at, row), 0); }
 float hump(float x, float w) { return exp(-x * x / (w * w)); }
 
 // p, n: the point and its normal in the pose of the mesh; become those of this person. arm: how far it belongs to an arm.
+// Whoever attacks shows the teeth: the brows of Skeleton (pose in core/src/world/ragdoll.cpp) go that low for nothing else.
+float snarl(vec4 says) { return smoothstep(-0.62, -0.74, says.z); }
 void embody(inout vec3 p, inout vec3 n, vec4 bones, vec2 uv, int row, out float arm) {
 	ivec4 b = ivec4(round(bones * 255.0));
 	vec3 w = vec3(1.0 - uv.x - uv.y, uv);
@@ -25,6 +27,9 @@ void embody(inout vec3 p, inout vec3 n, vec4 bones, vec2 uv, int row, out float 
 		vec3 q = p - vec3(0.03, 1.63, 0.0);
 		float ahead = smoothstep(0.0, 0.05, q.x), low = smoothstep(-0.005, -0.085, q.y), jaw = low * smoothstep(-0.135, -0.10, q.y);
 		vec4 made = look_up(LOOKS + 11, row), says = look_up(LOOKS + 12, row);
+		// Teeth together, lips apart, as wide as they go.
+		float grim = snarl(says);
+		says.x = mix(says.x, 0.78, grim); says.y = mix(says.y, 0.6, grim);
 		float stout = min(look_up(LOOKS + 7, row).x, 1.6);
 		// Everyone's own: how wide below, the nose, how long, how full the cheeks.
 		float nose = hump(q.z, 0.013) * smoothstep(0.075, 0.095, q.x) * hump(q.y + 0.020, 0.024), below = smoothstep(0.0, -0.10, q.y) * smoothstep(-0.135, -0.105, q.y), mouth = hump(q.y + 0.0655, 0.011) * ahead;
@@ -34,6 +39,7 @@ void embody(inout vec3 p, inout vec3 n, vec4 bones, vec2 uv, int row, out float 
 		// What the face says. The jaw turns about the ears; corners of the mouth, brows.
 		// It opens along the line between the lips, which sags in the middle, and not at the corners.
 		float apart = mix(0.12 + 0.88 * sqrt(max(1.0 - q.z * q.z / (0.0225 * 0.0225), 0.0)), 1.0, smoothstep(-0.071, -0.088, q.y));
+		apart = mix(apart, 1.0, 0.9 * grim * smoothstep(0.025, 0.020, abs(q.z)));
 		float chin = apart * smoothstep(-0.0645, -0.0685, q.y + 0.0017 - 6.9 * min(q.z * q.z, 0.0006)) * smoothstep(-0.02, 0.05, q.x) * smoothstep(-0.140, -0.105, q.y) * (1.0 - 0.75 * smoothstep(0.016, 0.034, abs(q.z)) * step(-0.080, q.y));
 		p.y -= says.x * 0.0150 * chin; p.x -= says.x * 0.0050 * chin;
 		float corner = hump(abs(q.z) - 0.023, 0.009) * mouth;

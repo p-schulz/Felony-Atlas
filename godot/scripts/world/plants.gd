@@ -10,6 +10,7 @@ const SHAPES := 3                  # different trees of a kind
 const NEAR := 130.0                # m from the camera to the middle of a block
 
 var material: ShaderMaterial
+var _line: ShaderMaterial          # ink around the trees near by (OUTLINES in the options)
 var _pots: ShaderMaterial
 var _where := {}                   # Vector2i(8 m) -> trees: { x, y, h, H, R, key, i }
 var _drawn := {}                   # key of a block -> its MultiMeshes
@@ -20,6 +21,7 @@ func _init(mats: Materials) -> void:
 	name = "Plants"
 	_pots = mats.wet(Materials.shader("planter", { "class_colour": mats.class_colour("furniture") }))
 	material = mats.wet(Materials.shader("plant", { "leaves": Materials.texture("leaves"), "class_colour": mats.class_colour("vegetation") }))
+	_line = Materials.shader("outline_plant", { "leaves": Materials.texture("leaves") })
 static func _hash(a: float, b: float) -> float: return fposmod(sin(a * 127.1 + b * 311.7) * 43758.5453, 1.0)
 
 ## What grows there. A street has mostly one kind, a park a mix; the map knows needles, height and width.
@@ -56,7 +58,7 @@ func build(trees: Array, shrubs: PackedFloat32Array, planters := PackedFloat32Ar
 		pots[key].append(Transform3D(Basis(Vector3.UP, planters[i + 3]).scaled_local(Vector3(half, 1.0, half)), World.to_godot(x, y, planters[i + 1])))
 		pots[key].append(style)
 		if _hash(x * 1.3, y * 2.9) < 0.45: _add(blocks, x, y, planters[i + 1] + 0.3, 0.5, half * 0.8, SHRUB)
-	plant(blocks)
+	plant(blocks); set_outline()
 	for key: Vector3i in pots:
 		var list: Array = pots[key]
 		var at := Vector3((key.x + 0.5) * BLOCK, 0.0, -(key.y + 0.5) * BLOCK)
@@ -107,7 +109,7 @@ func _instances(mesh: Mesh, list: Array, at: Vector3, kind: float) -> MultiMesh:
 func plant(blocks: Dictionary) -> void:
 	_drawn.clear()
 	for c in get_children(): c.queue_free(); remove_child(c)
-	_ranges.clear()
+	_ranges.clear(); _trees.clear()
 	for key: Vector4i in blocks:
 		var list: Array = blocks[key]
 		var at := Vector3((key.x + 0.5) * BLOCK, 0.0, -(key.y + 0.5) * BLOCK)
@@ -118,7 +120,14 @@ func plant(blocks: Dictionary) -> void:
 			o.material_override = material
 			o.position = at
 			_ranges.append([o, far])
+			if far == 0 and key.z < SHRUB: o.set_meta("kind", key.z); _trees.append(o)
 			add_child(o); _drawn[key].append(o.multimesh)
+var _trees: Array[MultiMeshInstance3D] = []     # with all their leaves
+## Not around bare trees: those are not drawn a second time at all.
+func set_outline() -> void:
+	for o in _trees:
+		var green: bool = _season.w < 0.7 or o.get_meta("kind") in [SPRUCE, PINE]
+		o.material_overlay = _line if Materials.outline and green else null
 ## DRAW DISTANCE and LEVEL OF DETAIL in the options. reach: m to which there are streets.
 var _ranges: Array[Array] = []     # [node, 0 all leaves, 1 simpler, 2 a planter]
 var _reach := 900.0
@@ -158,6 +167,7 @@ func _mesh(kind: int, shape: int, far: bool) -> ArrayMesh:
 ## The time of the year, unless they stay green (LEAVES in the options).
 ## winter: 0 to 1, nothing but firs and pines keeps its leaves then.
 ## festive: the leaves of the season, whatever the setting says, at most this bare.
+var _season := Vector4.ZERO
 func set_season(doy: int, winter := 0.0, festive := false, bare_most := 1.0) -> void:
 	var s := Vector4.ZERO
 	if festive or Settings.get_value("leaves") == "season":
@@ -165,6 +175,10 @@ func set_season(doy: int, winter := 0.0, festive := false, bare_most := 1.0) -> 
 		var bare := maxf(1.0 - smoothstep(82.0, 118.0, d), smoothstep(292.0, 332.0, d))
 		s = Vector4(smoothstep(92.0, 100.0, d) * (1.0 - smoothstep(118.0, 128.0, d)), smoothstep(80.0, 100.0, d) * (1.0 - smoothstep(125.0, 160.0, d)), smoothstep(258.0, 312.0, d), bare)
 	s.w = minf(maxf(s.w, winter), bare_most)
-	material.set_shader_parameter("season", s)
+	var bare := s.w >= 0.7 != (_season.w >= 0.7)
+	_season = s
+	for m: ShaderMaterial in [material, _line]: m.set_shader_parameter("season", s)
+	if bare: set_outline()
 ## Where the crowns open.
-func show_player(at: Vector3, on: bool) -> void: material.set_shader_parameter("you", Vector4(at.x, at.y, at.z, 3.4 * Peek.size() if on else 0.0))
+func show_player(at: Vector3, on: bool) -> void:
+	for m: ShaderMaterial in [material, _line]: m.set_shader_parameter("you", Vector4(at.x, at.y, at.z, 3.4 * Peek.size() if on else 0.0))

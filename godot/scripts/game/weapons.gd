@@ -67,7 +67,7 @@ func reset() -> void:
 	finds.clear(); fires.clear(); _thrown.clear()
 	ammo = { "fist": -1, "pistol": -1 }; parts = {}; _held_id = ""
 	current = "pistol"
-	_swing = 0.0
+	_swing = 0.0; _after = 0.0; _acts.clear()
 ## Lays weapons out over the sidewalks: the first few not far from the start.
 func scatter() -> void:
 	var w: Array[Dictionary] = Game.jobs._walks
@@ -343,7 +343,22 @@ func _reload(dt: float) -> void:
 func _move(kind: int, time: float) -> void:
 	if Deed.of(Game.player.ped) not in [Deed.NONE, Deed.ROLL, Deed.CLIMB]: Deed.play(Game.player.ped, Deed.NONE)
 	if "move" in Game.player.ped: Game.player.ped.move = kind
-	_whole = time; _swing = time * 0.86
+	_whole = time; _swing = time * 0.86; _after = GRIM if kind in [1, 2, 5] else 0.0
+## How long the face stays grim after a shot or a punch, s: bared teeth are worth a look.
+const GRIM := 0.4
+var _after := 0.0
+static var _acts: Array[Dictionary] = []          # others who strike or shoot: { ped, t, time }
+## The same for anyone else.
+static func act(o: PedBody, kind: int, time: float) -> void:
+	if "move" not in o: return
+	_acts = _acts.filter(func(q: Dictionary) -> bool: return q.ped != o)
+	o.move = kind; o.strike = 0.14
+	_acts.append({ "ped": o, "t": time * 0.14, "time": time })
+static func _act(dt: float) -> void:
+	for q in _acts.duplicate():
+		q.t += dt
+		if q.t >= q.time + GRIM: q.ped.move = 0; q.ped.strike = 0.0; _acts.erase(q)
+		else: q.ped.strike = minf(q.t / q.time, 0.985)
 func _dir() -> Vector2:
 	var p := Game.player
 	var a := Game.classic.aim
@@ -549,7 +564,9 @@ func _blaze(dt: float) -> void:
 
 # ---------- frame ----------
 func update(dt: float) -> void:
-	_flick -= dt; sips -= dt; _swing = maxf(0.0, _swing - dt)
+	_flick -= dt; sips -= dt; _act(dt)
+	if _swing <= 0.0: _after -= dt
+	_swing = maxf(0.0, _swing - dt)
 	_fly(dt); _blaze(dt); _reload(dt)
 	var p := Game.player
 	var k := Game.classic
@@ -591,8 +608,8 @@ func _hold() -> void:
 	if Cinema.on and Game.main.film.has_meta("scene"): shown = false
 	else: p.ped.aim = hands
 	if "move" in p.ped:
-		if not shown or _swing <= 0.0: p.ped.move = 0
-		p.ped.strike = 1.0 - _swing / _whole if p.ped.move else 0.0
+		if not shown or _swing <= 0.0 and _after <= 0.0: p.ped.move = 0
+		p.ped.strike = minf(1.0 - _swing / _whole, 0.985) if p.ped.move else 0.0
 	if _held_id != current:
 		if _held: _held.queue_free()
 		_held = model(current); _held_id = current; _dress(_held, current)

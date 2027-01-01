@@ -231,6 +231,10 @@ wx_puddle={
 "type": "float",
 "value": 0.0
 }
+wx_soak={
+"type": "float",
+"value": 0.0
+}
 wx_rain={
 "type": "float",
 "value": 0.0

@@ -84,6 +84,7 @@ func _ready() -> void:
 			Game.player.stand(q.x, q.y, h, -1.2); found = true; print("frame hidden at ", q, " h ", h, " top ", top); break
 		if not found: print("frame hidden: nowhere")
 	if a.has("wet"): main.world.weather.wet = 1.0; main.world.weather.puddles = 0.2
+	if a.has("soak"): main.world.weather.wet = 1.0; main.world.weather.puddles = float(a.soak)      # soak=1: it has rained for long
 	if a.has("cover"): main.world.weather.cover = 1.0
 	if a.has("turn") or a.has("intro"): await _strip(main, a); return
 	if a.has("guide"): await _guide(main, a.guide, float(a.get("yaw", "0")), int(a.get("nth", "0"))); return
@@ -157,6 +158,7 @@ func _ready() -> void:
 			o.state = 0 if pose in ["walk", "run"] else {"sit": 3, "kneel": 7}.get(pose, 1); o.pace = 1.0 if pose == "run" else 0.0
 			o.aim = int(a.get("aim", "0")); o.air = pose == "air"; o.course = deg_to_rad(float(a.get("course", "0")))
 			o.motion = int(a.get("motion", "0"))
+			if a.has("move"): o.move = int(a.move); o.strike = float(a.get("strike", "0.5"))
 			if pose == "leap": o.air = true; o.pace = 1.0; o.vault = clampf(i / 7.0, 0.01, 1.0) * float(a.get("lead", "1"))
 			o.place(p.x + float(a.get("gap", "0.8")) * (i - 3.5), p.y + 3.0, p.h, -PI / 2 + deg_to_rad(float(a.get("face", "0"))))
 			var u := Classic.Unit.new(); u.officer = o; u.hp = 2; Game.classic.others.append(u); _row.append(o)
