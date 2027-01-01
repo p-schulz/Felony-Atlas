@@ -249,6 +249,7 @@ func looks_of(e: Era) -> Image:
 ## Surfaces that can be cut open cost more to draw: only while the player is in a tunnel or behind something.
 const BY_TUNNEL := 1
 const BY_PEEK := 2
+const BY_GARAGE := 4
 var open := false
 var _openers := 0
 ## Both stay loaded: to read and compile one again took 70 ms at every tunnel.

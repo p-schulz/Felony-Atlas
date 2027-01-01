@@ -8,7 +8,6 @@ static var INK: Color:
 static var PAPER: Color:
 	get: return Color(0.063, 0.071, 0.082, 0.9) if Look.kind == "street" else Color(Look.SOOT, 0.93)
 const MARK := Color("ff4fd8")
-const LETTER := { "garage": "G", "guns": "W", "food": "F", "medic": "+", "clothes": "C", "jewel": "J", "house": "H", "race": "R", "firm": "$", "office": "$", "depot": "$", "buyer": "B", "station": "P", "clinic": "+", "stop": "U", "trader": "%", "bank": "$", "fuel": "L", "rank": "T", "wash": "S", "bar": "D", "barber": "Y" }
 const SMALL: Array[String] = ["food", "medic", "clothes", "bar", "barber"]      # shown from closer up only
 
 signal closed
@@ -29,6 +28,7 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	mouse_filter = MOUSE_FILTER_STOP
 	visible = false
+	MapIcons.ready(self)
 	_sheet.show_behind_parent = true; _sheet.mouse_filter = MOUSE_FILTER_IGNORE; _sheet.draw.connect(_draw_map); add_child(_sheet)
 	set_process(false); set_process_input(false)
 func open(pick := Callable()) -> void:
@@ -163,31 +163,31 @@ func _process(dt: float) -> void:
 	queue_redraw()
 
 # ---------- what there is ----------
-## Everything with a name: { at, color, letter, text, square }.
+## Everything with a name: { at, icon, tint, text, small }.
 func pins() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for q in Game.places.list:
 		if q.kind in SMALL and k < 0.9 * minf(1.0, size.x / 700.0) or q.kind in ["food", "bar"] and k < 1.3: continue
-		out.append({ "at": Vector2(q.x, q.y), "color": Game.hex(Places.KINDS[q.kind].color), "letter": LETTER.get(q.kind, "?"), "text": Game.places.title(q), "small": q.kind in SMALL })
+		out.append({ "at": Vector2(q.x, q.y), "icon": MapIcons.of(q), "text": Game.places.title(q), "small": q.kind in SMALL })
 	for i in Game.parked.size():
 		var c := Game.parked.at(i)
 		if c.wreck: continue
-		var letter := "S" if Boats.is_boat(c.type) else "A" if c.type == "heli" else ("T" if c.service == 1 else "N" if c.service == 2 else "") if c.service else ""
-		if letter: out.append({ "at": Vector2(c.x, c.y), "color": Color("7fe0d0") if c.type == "heli" else Color("bfe6ff") if letter == "S" else Color("ffd84a") if letter == "T" else Color("ff6a4a"), "letter": letter, "text": tr(Game.car_name(c)).capitalize() if not Lang.german() else tr(Game.car_name(c)), "small": letter == "S" })
-	if k > 0.55: for q in Game.sights.list: out.append({ "at": Vector2(q.x, q.y), "color": Color("ffd84a") if Game.sights.seen.has(q.id) else Color("8d8f94"), "letter": "*", "text": q.name + ("" if Game.sights.seen.has(q.id) else " · " + tr("not photographed yet")), "small": true })
-	if k > 0.4: for d in Game.below.doors: out.append({ "at": Vector2(d.x, d.y), "color": Color("6fb0ff"), "letter": "U", "text": d.name if d.name else tr("Sewer" if Game.below.sewer else "Underground"), "small": true })
-	if Game.events.kind: out.append({ "at": Vector2(Game.events.at.x, Game.events.at.y), "color": Game.hex(Events.KINDS[Game.events.kind].color), "letter": "!", "text": tr(Events.KINDS[Game.events.kind].name) + ". " + tr(Events.KINDS[Game.events.kind].text), "small": false })
-	if Game.vans.van: out.append({ "at": Vector2(Game.vans.van.car.x, Game.vans.van.car.y), "color": Color("6fd3a0"), "letter": "€", "text": tr("Armoured van"), "small": false })
+		var icon := "boat" if Boats.is_boat(c.type) else "heli" if c.type == "heli" else ("taxi" if c.service == 1 else "siren" if c.service == 2 else "") if c.service else ""
+		if icon: out.append({ "at": Vector2(c.x, c.y), "icon": icon, "text": tr(Game.car_name(c)).capitalize() if not Lang.german() else tr(Game.car_name(c)), "small": icon == "boat" })
+	if k > 0.55: for q in Game.sights.list: out.append({ "at": Vector2(q.x, q.y), "icon": "sight", "tint": Color.WHITE if Game.sights.seen.has(q.id) else Color(0.62, 0.62, 0.66), "text": q.name + ("" if Game.sights.seen.has(q.id) else " · " + tr("not photographed yet")), "small": true })
+	if k > 0.4: for d in Game.below.doors: out.append({ "at": Vector2(d.x, d.y), "icon": "metro", "text": d.name if d.name else tr("Sewer" if Game.below.sewer else "Underground"), "small": true })
+	if Game.events.kind: out.append({ "at": Vector2(Game.events.at.x, Game.events.at.y), "icon": "event", "text": tr(Events.KINDS[Game.events.kind].name) + ". " + tr(Events.KINDS[Game.events.kind].text), "small": false })
+	if Game.vans.van: out.append({ "at": Vector2(Game.vans.van.car.x, Game.vans.van.car.y), "icon": "money", "text": tr("Armoured van"), "small": false })
 	var t := Game.classic.tank
-	if Game.classic.on and t and Game.player.car != t and not t.wreck: out.append({ "at": Vector2(t.x, t.y), "color": Color("9bb06a"), "letter": "!", "text": tr("Tank"), "small": false })
+	if Game.classic.on and t and Game.player.car != t and not t.wreck: out.append({ "at": Vector2(t.x, t.y), "icon": "tank", "text": tr("Tank"), "small": false })
 	var j := Game.jobs
-	if j.state == "ringing": out.append({ "at": j.booth_at, "color": Color("ffb000"), "letter": "P", "text": tr("Telephone"), "small": false })
+	if j.state == "ringing": out.append({ "at": j.booth_at, "icon": "phone", "text": tr("Telephone"), "small": false })
 	var g := j.target() if j.state == "active" else {}
-	if g and not g.has("hidden"): out.append({ "at": Vector2(g.x, g.y), "color": Game.hex(g.color), "letter": "J", "text": g.label, "small": false })
+	if g and not g.has("hidden"): out.append({ "at": Vector2(g.x, g.y), "icon": "goal", "tint": Game.hex(g.color), "text": g.label, "small": false })
 	return out
 func _pin_at(q: Vector2) -> Dictionary:
 	var best := {}
-	var d := 16.0
+	var d := 18.0
 	for o in pins():
 		var e := to_screen(o.at).distance_to(q)
 		if e < d: d = e; best = o
@@ -232,7 +232,7 @@ func _draw() -> void:
 	for e in Game.cameras.eyes:
 		var c := to_screen(Vector2(e.x, e.y))
 		if e.broken or not frame.has_point(c): continue
-		if not e.radar: draw_circle(c, Cameras.SEES * k, Color(1.0, 0.25, 0.2, 0.13)); draw_circle(c, 2.5, Color("ff5a4a"))
+		if not e.radar: draw_circle(c, Cameras.SEES * k, Color(1.0, 0.25, 0.2, 0.13)); MapIcons.draw(self, "cctv", c, 18.0)
 		else: draw_circle(c, 8.5, Color("c8281e")); draw_circle(c, 6.2, Color("f4f4f0")); _letter(f, c, str(roundi(e.limit)), 9)
 	if deeds: _deeds(frame)
 	# The way.
@@ -246,10 +246,9 @@ func _draw() -> void:
 	if not deeds: for q in pins():
 		var c := to_screen(q.at)
 		if not frame.has_point(c): continue
-		var rad := 7.0 if q.small else 10.0
-		draw_circle(c, rad + 1.8, Color(0, 0, 0, 0.8))
-		draw_circle(c, rad, q.color)
-		_letter(f, c, q.letter, 11 if q.small else 14)
+		var px := (28.0 if q.small else 35.0) * clampf(0.8 + k * 0.1, 0.85, 1.25)
+		# The tip of the pin is where one has to go.
+		MapIcons.draw(self, q.icon, c - Vector2(0, px * 0.42) if q.icon == "goal" else c, px, q.get("tint", Color.WHITE))
 	if r.marker != Vector2.INF:
 		var c := to_screen(r.marker)
 		draw_line(c, c + Vector2(0, -26), Color.BLACK, 5.0); draw_line(c, c + Vector2(0, -26), INK, 2.0)
@@ -325,13 +324,13 @@ func _legend(f: Font, m: Vector4) -> void:
 	var deep := (Places.KINDS.size() + 4 + (Game.turf.legend().size() if Game.turf else 0)) * 21.0
 	if Look.boxed: _box(Rect2(8.0 + m.x, 68.0 + m.y - 8.0 + 4.0, 172.0, deep + 4.0), Look.EDGE)
 	var rows: Array[Array] = []
-	for id: String in Places.KINDS: rows.append([LETTER.get(id, "?"), Game.hex(Places.KINDS[id].color), tr(Places.KINDS[id].name)])
-	rows.append(["A", Color("7fe0d0"), tr("Helicopter")]); rows.append(["S", Color("bfe6ff"), tr("Boat")]); rows.append(["T", Color("ffd84a"), tr("Taxi")])
-	rows.append(["", Color("ff5a4a"), tr("Camera in view")])
+	for id: String in Places.KINDS: rows.append([id, Color.WHITE, tr(Places.KINDS[id].name)])
+	rows.append(["heli", Color.WHITE, tr("Helicopter")]); rows.append(["boat", Color.WHITE, tr("Boat")]); rows.append(["taxi", Color.WHITE, tr("Taxi")])
+	rows.append(["cctv", Color.WHITE, tr("Camera in view")])
 	if Game.turf: for q: Array in Game.turf.legend(): rows.append(["", q[0], q[1]])
 	var y := 74.0 + m.y
 	for q in rows:
-		if q[0]: draw_circle(Vector2(26 + m.x, y), 8.0, q[1]); _letter(f, Vector2(26 + m.x, y), q[0], 12)
+		if q[0]: MapIcons.draw(self, q[0], Vector2(26 + m.x, y), 21.0)
 		else: draw_rect(Rect2(18 + m.x, y - 7, 16, 14), Color(q[1], 0.75))
 		_text(f, Vector2(42 + m.x, y + 5), q[2], 13)
 		y += 21.0

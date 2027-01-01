@@ -18,7 +18,7 @@ float grid(vec2 px) {
 }
 uniform float inside = 0.0;        // m: the camera stands in a house, whose walls are not drawn from behind; nor is what hangs on them
 void fragment() {
-	if (!IN_SHADOW_PASS && (cut_away(v_pos, FRAGCOORD.xy, 2.6) || peek_away(v_pos, FRAGCOORD.xy, 0.1) || -VERTEX.z < inside)) discard;
+	if (!IN_SHADOW_PASS && (cut_away(v_pos, FRAGCOORD.xy, 2.6) || peek_away(v_pos, FRAGCOORD.xy, 0.1) || -VERTEX.z < inside) || bay_away(v_pos, 0.9)) discard;
 	float dots = grid(FRAGCOORD.xy);
 	if (you.w > 0.0 && !IN_SHADOW_PASS) {
 		vec3 p = (VIEW_MATRIX * vec4(you.xyz, 1.0)).xyz;

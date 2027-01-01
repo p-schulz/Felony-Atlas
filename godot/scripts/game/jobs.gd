@@ -25,6 +25,7 @@ var _rung := false                 # said that the phone rings
 var _t := 0.0
 var _lanes: Array[Dictionary] = []
 var _walks: Array[Dictionary] = []
+var _every: Array[Dictionary] = []  # with the courtyards nobody gets into; only for dice that were thrown before they were left out
 
 func _init() -> void:
 	var m := Game.map
@@ -34,8 +35,12 @@ func _init() -> void:
 		var q := m.lane(i)
 		if absf(q.x) < lim and absf(q.y) < lim: _lanes.append(q)
 	var n := m.walk_nodes()
+	# No points in courtyards without a way in: nobody has business there, and it is where doors, parcels and people are put.
 	for i in range(0, n.size(), 3):
-		if absf(n[i]) < lim and absf(n[i + 1]) < lim and not m.blocked(n[i], n[i + 1], n[i + 2]): _walks.append({ "x": n[i], "y": n[i + 1], "h": n[i + 2] })
+		if absf(n[i]) < lim and absf(n[i + 1]) < lim and not m.blocked(n[i], n[i + 1], n[i + 2]):
+			var q := { "x": n[i], "y": n[i + 1], "h": n[i + 2] }
+			_every.append(q)
+			if m.on_foot_to_street(q.x, q.y, q.h): _walks.append(q)
 	_place_booth(n)
 	booth_box.L = 1.1; booth_box.W = 1.1; booth_box.H = 2.5; booth_box.solid_only = true
 	booth_box.place(booth_at.x, booth_at.y, booth_h, 0.0)

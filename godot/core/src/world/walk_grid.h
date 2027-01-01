@@ -127,9 +127,27 @@ public:
 	struct Lake { double area = 0, wide = 0; std::vector<double> shore; };
 	std::vector<Lake> lakes(double least) const;
 	bool knock_down(int shape, double vx, double vy, double speed, bool blast = false);
+	// The top of the fence or low wall within rad; NaN: none, or something without an end, like a tree.
+	double fence_top(double x, double y, double h, double rad);
 	bool wall_at(double x, double y, double h) const { return cell_blocked(x, y, h, 0.5, 0.4); }
 	int knock_near(double x, double y, double r, double speed = 8);
 	const std::vector<Shape> &shapes() const { return shp; }
+	// Rooms one drives into from the street (garages): a hole in a house while its door is open. x, y: the
+	// middle of the doorway, (ux, uy) into the house; the room is `side` wider than the door to both sides.
+	struct Hollow {
+		static constexpr double APRON = 1.2, THICK = 0.35;       // the cells of a wall reach out that far; how thick it is
+		double x, y, ux, uy, door, side, deep, h, tall;
+		// How far in, -APRON to deep; NaN: not there.
+		double in(double px, double py) const {
+			const double t = (px - x) * ux + (py - y) * uy, s = std::fabs((py - y) * ux - (px - x) * uy);
+			return t > -APRON && t < deep && s < door / 2 + (t > THICK ? side : 0) ? t : NAN;
+		}
+	};
+	std::vector<Hollow> hollows;
+	const Hollow *hollow(double px, double py, double h) const {
+		for (const Hollow &q : hollows) if (h > q.h - 1.5 && h < q.h + q.tall && !std::isnan(q.in(px, py))) return &q;
+		return nullptr;
+	}
 	int footway(double x, double y) const { const int k = idx(x, y); return k >= 0 && foot_only[k]; }
 
 private:
@@ -159,6 +177,7 @@ private:
 	void raster_stairs(const MeshPart &m, int row0, int row1);
 	void finish_stairs();
 	double cell_h(int k, double ref, double climb) const;
+	bool cell_blocked_solid(int k, double h) const { return k >= 0 && block[size_t(k)] > h + 0.8; }
 	void add_shape(double ax, double ay, double bx, double by, double r, double h);
 	const std::vector<int> &shapes_in(double x0, double y0, double x1, double y1);
 	bool stops(const Shape &s, double x, double y, double h, double clear) const;

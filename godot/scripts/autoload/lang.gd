@@ -9,7 +9,7 @@ const HUES := { "white": "weiß", "silver": "silbern", "grey": "grau", "black": 
 const NOUNS := { "car": ["Wagen", false], "van": ["Transporter", false], "bus": ["Bus", false], "truck": ["Laster", false], "tank": ["Panzer", false],
 	"motorcycle": ["Motorrad", true], "bicycle": ["Fahrrad", true], "e-scooter": ["E-Scooter", false], "helicopter": ["Hubschrauber", false], "speedboat": ["Motorboot", true], "rowing boat": ["Ruderboot", true] }
 ## Article and ending of the adjective: masculine, neuter.
-const CASES := { "der": ["der", "e", "das", "e"], "den": ["den", "en", "das", "e"], "dem": ["dem", "en", "dem", "en"], "ein": ["ein", "er", "ein", "es"], "einen": ["einen", "en", "ein", "es"], "car": ["", "er", "", "es"] }
+const CASES := { "der": ["der", "e", "das", "e"], "den": ["den", "en", "das", "e"], "dem": ["dem", "en", "dem", "en"], "ein": ["ein", "er", "ein", "es"], "dein": ["dein", "er", "dein", "es"], "einen": ["einen", "en", "ein", "es"], "car": ["", "er", "", "es"] }
 static var _loaded := false
 
 static func t(s: String) -> String: return TranslationServer.translate(s) if s else ""

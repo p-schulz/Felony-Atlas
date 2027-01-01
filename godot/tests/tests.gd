@@ -28,7 +28,7 @@ func _ready() -> void:
 	main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	main.set_process(false)
-	for t: String in ["live"] if only == "live" else ["packages", "balance", "textures", "daylight", "weather", "measure", "rehearsal", "small", "bench", "start", "enter", "jobs", "combat", "medics", "bumps", "corners", "reel", "sandbox", "deeds", "town", "sites", "police", "search", "duty", "beat", "stream", "finds", "tank", "heli", "water", "poles", "props", "bikes", "places", "trade", "rules", "rails", "news", "app", "money", "extras", "streets", "power", "load", "below", "furniture", "indoors", "tunnels", "santa", "festive", "feasts", "gifts", "race", "feats", "plants", "fire", "fronts", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "ink", "pages", "scanner", "doubts", "again", "editor", "traffic", "input", "strafe", "answers", "teeth", "look", "choices", "signs", "works", "size", "ui", "film", "worlds", "sound", "maker", "boarding", "damage", "churches", "tracks", "outskirts", "clothes", "impact", "habits", "alarms", "horns", "drinks", "interface", "themes", "deco", "net", "company", "eras", "modes", "edges", "peek", "record", "skills", "rivals", "houses", "nights", "drops"]:
+	for t: String in ["live"] if only == "live" else ["packages", "balance", "textures", "daylight", "weather", "measure", "rehearsal", "small", "bench", "start", "enter", "jobs", "combat", "medics", "bumps", "corners", "reel", "sandbox", "deeds", "town", "sites", "police", "search", "duty", "beat", "stream", "finds", "tank", "heli", "water", "poles", "props", "bikes", "places", "trade", "rules", "rails", "news", "app", "money", "extras", "streets", "power", "load", "below", "furniture", "indoors", "tunnels", "santa", "festive", "feasts", "gifts", "race", "feats", "plants", "fire", "fronts", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "ink", "pages", "scanner", "doubts", "again", "editor", "traffic", "input", "strafe", "answers", "teeth", "look", "choices", "signs", "works", "size", "ui", "film", "worlds", "sound", "maker", "boarding", "damage", "churches", "tracks", "outskirts", "clothes", "impact", "habits", "alarms", "horns", "drinks", "interface", "themes", "deco", "net", "company", "eras", "modes", "edges", "peek", "record", "skills", "rivals", "houses", "nights", "drops", "garages", "obstacles", "console"]:
 		if only and t not in only.split(",") and t != "start": continue
 		var t0 := Time.get_ticks_msec()
 		var f := failed
@@ -2145,6 +2145,7 @@ func t_load() -> void:
 		tr_.horn()
 		ok(tr_.on == null and Game.parked.has(t), "let go"); Game.parked.erase(t); tr_.clear()
 	# Up a wall.
+	Settings.values.dev = true; Settings.values.climb_all = true
 	var got := false
 	var spots := Game.jobs._walks
 	for i in spots.size():
@@ -2155,7 +2156,11 @@ func t_load() -> void:
 				var at := Vector2(q.x, q.y) + dir * s * 0.4
 				if Game.map.blocked(at.x, at.y, q.h): break
 				p.stand(at.x, at.y, q.h, dir.angle())
-				if p._wall(): got = true; break
+				if p._wall():
+					# Not a parked van, not a fence: something that stays.
+					var roof := Game.map.height(p._top.x, p._top.y, p.climbs, 0.6)
+					if absf(roof - p.climbs) < 0.1: got = true; break
+					p.climbs = 0.0
 			if got: break
 		if got: break
 	ok(got, "a wall to climb")
@@ -2165,6 +2170,7 @@ func t_load() -> void:
 	for i in 60: p.update(0.02, Intent.new(), [])
 	ok(p.h > h + 0.9, "and it holds", p.h)
 	ok(p.climbed > 0.9, "counted")
+	Settings.values.dev = false; Settings.values.climb_all = false
 ## Turf wars, a crew, endless work, a bank.
 func t_power() -> void:
 	await fresh()
@@ -2556,6 +2562,176 @@ func t_places() -> void:
 	ok(_pick_option("van") and p.mode == PlayerBody.CAR and p.car.type == "van" and p.car.color == paint and pl.stored.is_empty(), "taken out again")
 	SaveGame.remove("places-1")
 	ok(guns.size() > 0, "found")
+## The garage of a safe house: a door that opens for a vehicle, a room in the wall, and what stands in it. And the tow truck.
+## Courtyards nobody gets into, what one can jump onto and climb over.
+func t_obstacles() -> void:
+	await main.world.load_map("res://maps/stuttgart-small.fmap"); main.start({ "seed": 5 }); main.menu.visible = false
+	var m := Game.map
+	var p := Game.player
+	p.wades = false
+	ok(Game.jobs._every.size() > Game.jobs._walks.size() and Game.jobs._walks.size() > Game.jobs._every.size() * 0.9, "some courtyards are closed", [Game.jobs._every.size(), Game.jobs._walks.size()])
+	ok(Game.places.list.all(func(q: Dictionary) -> bool: return m.on_foot_to_street(q.x, q.y, q.h)), "every place can be walked to from a street")
+	var houses: Array = Game.places.list.filter(func(q: Dictionary) -> bool: return q.kind == "house")
+	Game.places.restore({ "owned": ["house:1:1", houses[0].id] })
+	ok(Game.places.owned.size() == 2 and Game.places.owned.has(houses[0].id), "a house that is gone is replaced", Game.places.owned.keys())
+	# How high a jump goes: over a car, not onto a van.
+	var lane := Game.jobs.near_lane(p.x, p.y, 200.0)
+	p.stand(lane.x, lane.y, lane.h, lane.yaw)
+	var none: Array[CarBody] = []
+	var top := 0.0
+	p.air = true; p.vz = PlayerBody.JUMP * sqrt(Game.size); p.fall_top = p.h
+	while p.air: p.update(0.01, Intent.new(), none); top = maxf(top, p.h - lane.h)
+	ok(top > 1.5 * Game.size and top < 1.9 * Game.size, "a jump", top)
+	# Onto a car at a run, and it holds; then the car drives off with the player on it.
+	var u := Vector2.from_angle(lane.yaw)
+	var c := Game.new_car("car", lane.x + u.x * 6.5, lane.y + u.y * 6.5, lane.h, lane.yaw, 0xffffff, -8500)
+	var cars: Array[CarBody] = [c]
+	var go := Intent.new(); go.up = true; go.run = true
+	p.v = 5.0
+	while absf(Vector2(c.x - p.x, c.y - p.y).length()) > c.L / 2.0 + 1.6: p.update(0.02, go, cars)
+	p.air = true; p.vz = PlayerBody.JUMP * sqrt(Game.size); p.fall_top = p.h
+	for i in 200:
+		p.update(0.02, go if p.air else Intent.new(), cars)
+		if not p.air and absf(p.v) < 0.1: break
+	ok(p.h > lane.h + 0.5, "on the car", p.h - lane.h)
+	var at := Vector2(p.x, p.y)
+	c.v = 3.0
+	for i in 20: c.place(c.x + u.x * 0.06, c.y + u.y * 0.06, c.h, c.yaw); p.update(0.02, Intent.new(), cars)
+	ok(Vector2(p.x, p.y).distance_to(at) > 0.9 and p.h > lane.h + 0.5, "it rides along", Vector2(p.x, p.y).distance_to(at))
+	# A van is climbed from standing.
+	c = Game.new_car("van", lane.x + u.x * 4.0, lane.y + u.y * 4.0, lane.h, lane.yaw + PI, 0xffffff, -8501)
+	Game.parked.add(c); cars = [c]
+	p.stand(c.x - u.x * (c.L / 2.0 + 0.45), c.y - u.y * (c.L / 2.0 + 0.45), lane.h, lane.yaw)
+	ok(p.jump() and p.climbs > 0.0, "up the van")
+	for i in 300: if p.climbs > 0.0: p.update(0.02, Intent.new(), cars)
+	for i in 30: p.update(0.02, Intent.new(), cars)
+	ok(p.h > lane.h + 1.0, "on the van", p.h - lane.h)
+	Game.parked.erase(c)
+	# Over a fence, down behind it.
+	var over := 0; var tried := 0
+	for q: Dictionary in Game.jobs._walks:
+		if tried >= 8: break
+		for a in 8:
+			var d := Vector2.from_angle(a * TAU / 8.0)
+			var hit := NAN
+			var s := 0.0
+			while s < 6.0 and is_nan(hit):
+				s += 0.3
+				hit = m.fence_top(q.x + d.x * s, q.y + d.y * s, q.h, 0.1)
+				if is_nan(hit) and m.blocked(q.x + d.x * s, q.y + d.y * s, q.h): break
+			if is_nan(hit) or s < 0.9 or hit < q.h + 0.9 or hit > q.h + 3.0: continue
+			p.stand(q.x + d.x * (s - 0.6), q.y + d.y * (s - 0.6), q.h, d.angle())
+			if not p._over_fence(d): continue
+			tried += 1
+			for i in 300: p.update(0.02, Intent.new(), none)
+			if (Vector2(p.x - q.x, p.y - q.y)).dot(d) > s and absf(p.h - q.h) < 1.5 and not p.air: over += 1
+			break
+	ok(tried > 2 and over == tried, "over the fence", [over, tried])
+	# Every place on the map has a picture, and the sheet holds them all.
+	ok(Places.KINDS.keys().all(func(id: String) -> bool: return id in MapIcons.NAMES) and MapIcons.SIGNS.values().all(func(t: String) -> bool: return t in MapIcons.NAMES), "pictures for all places")
+	ok(MapIcons.SHEET.get_width() == MapIcons.CELL * 8 and MapIcons.SHEET.get_height() == MapIcons.CELL * ceili(MapIcons.NAMES.size() / 8.0), "the sheet", MapIcons.SHEET.get_size())
+	ok(Places.KINDS.keys().all(func(id: String) -> bool: return id in MapIcons.RANK), "and a rank")
+	# Whole houses only for developers.
+	ok(is_equal_approx(p._reach(), 3.05), "three metres")
+	Settings.values.dev = true; Settings.values.climb_all = true
+	ok(p._reach() == 21.0, "fronts for developers")
+	Settings.values.dev = false; Settings.values.climb_all = false
+	p.wades = true
+func t_console() -> void:
+	await main.world.load_map("res://maps/stuttgart-small.fmap"); main.start({ "seed": 5 }); main.menu.visible = false
+	var c: Console = main.console
+	Settings.values.dev = false; main.open_console()
+	ok(not c.writing, "not without developer mode")
+	Settings.values.dev = true; main.open_console()
+	ok(c.writing, "open")
+	for k: String in Console.COMMANDS: ok(c.has_method("_c_" + k), "there is " + k)
+	var p := Game.player
+	c.enter("tp garage")
+	var g := Game.places.nearest("garage")
+	ok(Vector2(p.x - g.x, p.y - g.y).length() < 12.0, "there", [p.x, p.y])
+	Game.money = 0; c.enter("money 500"); ok(Game.money == 500, "money")
+	c.enter("time 21:30"); ok(absf(Game.world.hour - 21.5) < 0.01, "late", Game.world.hour)
+	c.enter("weather rain"); ok(Game.world.weather.preset == "rain", "rain")
+	c.enter("weather clear")
+	var n := Game.parked.size()
+	ok(c.enter("car van") == "van" and Game.parked.size() == n + 1, "a van")
+	ok(c.enter("tow") == "1" and Game.parked.size() == n, "towed")
+	ok(c.enter("set pitch 900") == "pitch = 85", "within its range", c.enter("set pitch")); c.enter("set pitch 55")
+	ok(c.enter("set theme nonsense") != "theme = nonsense" and Settings.values.theme != "nonsense", "no theme that is not there")
+	ok("nonsense" in c.enter("nonsense"), "no such command")
+	ok(c.complete("weat") == "weather " and c.complete("weather sto") == "weather storm ", "completed", [c.complete("weat"), c.complete("weather sto")])
+	for k: String in ["help", "help tp", "places", "pos", "missions", "health", "heat", "own", "set", "cheat", "give", "season", "climb", "climb", "god", "god", "speed 50", "speed 100", "up 5", "fix", "skip", "fail", "tp home", "tp mission", "tp car", "tp marker"]: ok(c.enter(k) != "", "answers " + k)
+	c.enter("close"); ok(not c.writing, "closed")
+	Settings.values.dev = false
+func t_garages() -> void:
+	await main.world.load_map("res://maps/stuttgart-small.fmap")
+	var head := { "id": "garage-1", "name": "G", "map": "stuttgart-small", "place": "S", "half": 600.0, "seed": 5, "secs": 0.0, "day": 1, "money": 0, "missions": 0, "played": 0.0, "format": 1, "mode": "story", "created": 0.0, "picture": PackedByteArray() }
+	main.start({ "seed": 5, "head": head }); main.menu.visible = false
+	var p := Game.player
+	var g := Game.garages
+	var pl := Game.places
+	Game.classic.set_enabled(false)
+	var q := pl.find("house:home")
+	p.stand(q.x, q.y, q.h, q.yaw)
+	for i in 200: run(0.1); await get_tree().process_frame; if g.all.has("house:home"): break
+	var o: Garages.Bay = g.all.get("house:home")
+	ok(o != null and o.at.distance_to(Vector2(q.x, q.y)) < 30.0, "a garage next to the entrance", o.at if o else null)
+	if o == null: return
+	var spot := func(t: float) -> Vector2: return o.at + o.into * t
+	var inside: Vector2 = spot.call(3.6)
+	ok(Game.map.blocked(inside.x, inside.y, o.h), "shut: a wall")
+	# In, with a dented car.
+	var far: Vector2 = spot.call(-5.5)
+	for c: CarBody in Game.boxes_near(far.x, far.y, 7.0, null): if c.is_simulated(): Game.traffic.remove_vehicle(c)
+	var c := Game.new_car("car", far.x, far.y, o.h, o.into.angle(), 0x2f5d8a, -77)
+	p.enter(c); c.hp = 20.0; c.dents = 21; c.used = true
+	run(0.2)
+	ok(Game.towing.last == c, "the last vehicle is known")
+	run(2.0, Intent.parked())
+	ok(o.open == 1.0 and not Game.map.blocked(inside.x, inside.y, o.h) and absf(Game.map.height(inside.x, inside.y, o.h) - o.h) < 0.01, "the door opens for a vehicle", o.open)
+	var gas := Intent.new(); gas.up = true; gas.gas = 0.5
+	run(6.0, gas, func() -> bool: return o.t(p.x, p.y) > 2.2)
+	run(2.0, Intent.parked())
+	ok(g.bay_at(p.x, p.y, p.h) == o and c.hp == Classic.max_hp(c) and c.dents == 0, "in, and repaired", [o.t(p.x, p.y), c.hp, c.dents])
+	main.use(); run(2.5)
+	ok(p.mode == PlayerBody.FOOT and o.open == 1.0, "no door shuts on the player")
+	var s := Game.save.capture()
+	ok(s.places.housed["house:home"].size() == 1 and not s.cars.any(func(d: Dictionary) -> bool: return d.color == 0x2f5d8a), "saved meanwhile, it counts as put away")
+	ok(Vector2(s.player.x, s.player.y).distance_to(o.at) < 2.0 and o.t(s.player.x, s.player.y) < 0.0, "and the player as standing outside")
+	var out: Vector2 = spot.call(-7.0); p.stand(out.x, out.y, o.h, 0.0); run(3.0)
+	ok(o.open == 0.0 and pl.housed["house:home"].size() == 1 and not Game.parked.has(c) and Game.map.blocked(inside.x, inside.y, o.h), "shut, and kept", pl.housed)
+	# Back on foot, and out with it.
+	out = spot.call(-2.0); p.stand(out.x, out.y, o.h, 0.0); run(2.0)
+	ok(o.open == 1.0 and o.car and o.car.color == 0x2f5d8a and pl.housed["house:home"].is_empty(), "there it stands")
+	var mine := o.car
+	Game.parked.erase(mine); p.enter(mine)
+	run(7.0, gas, func() -> bool: return o.t(p.x, p.y) < -5.0)
+	ok(o.t(p.x, p.y) < -4.0, "and out again", o.t(p.x, p.y))
+	# Left somewhere, and the world saved.
+	p.exit(true); Game.parked.add(mine); p.stand(p.x + 1.0, p.y, p.h, 0.0); run(3.0)
+	s = Game.save.capture()
+	var at := Vector2(mine.x, mine.y)
+	main.start({ "seed": 5, "head": head, "state": s }); main.menu.visible = false
+	var l := Game.towing.last
+	ok(l and l.type == "car" and l.color == 0x2f5d8a and Vector2(l.x, l.y).distance_to(at) < 0.1, "the last vehicle stands where it was left", l)
+	# The tow truck: not at once, not before the door, but from the middle of the street.
+	Game.classic.set_enabled(false)
+	var lane := {}
+	for w: Dictionary in Game.jobs.lanes(): if Vector2(w.x, w.y).distance_to(at) > 300.0: lane = w; break
+	p = Game.player
+	run(2.5); Game.towing.left[l] = Game.now - 9999.0; Game.parked.erase(l); l.place(q.x, q.y, q.h, 0.0); Game.parked.add(l)
+	var b: Vector2 = Vector2(lane.x, lane.y)
+	p.stand(b.x, b.y, lane.h, 0.0); run(3.0)
+	ok(Game.parked.has(l) or Towing.blocks(l), "at the own door it may stand")
+	if not Game.parked.has(l): Game.towing.last = l
+	Game.parked.erase(l); l.place(lane.x, lane.y, lane.h, lane.yaw); Game.parked.add(l)
+	p.stand(at.x, at.y, o.h, 0.0); Game.towing.left[l] = Game.now - Towing.BLOCKS + 20.0
+	var said: Array[String] = []
+	var ear := func(t: String) -> void: said.append(t)
+	Bus.note.connect(ear)
+	run(5.0); ok(Game.parked.has(l), "not at once")
+	run(25.0); Bus.note.disconnect(ear)
+	ok(not Game.parked.has(l) and said.any(func(t: String) -> bool: return "towed" in t), "towed away, and said so", said)
 ## A race the player drives like the rivals do, and what cyclists do meanwhile.
 func t_race() -> void:
 	for type: String in ["car", "bicycle"]:
@@ -2837,6 +3013,7 @@ func t_german() -> void:
 	for l: Dictionary in Tour.WAYS.values(): want[l.name] = 1
 	for t: String in Tour.MEDALS: want[t] = 1
 	for q: Dictionary in Weapons.PARTS.values() + Skills.LIST.values() + Tuning.PARTS.values(): for t: Variant in q.values(): if t is String: want[t] = 1
+	for q: Array in Console.COMMANDS.values(): want[q[1]] = 1
 	for q: String in Handset.TITLES.values() + Handset.ABLE.values() + ["Select", "SPRING", "SUMMER", "AUTUMN", "WINTER"]: want[q] = 1
 	for q: Dictionary in d.missions: want[q.brief] = 1
 	for q: String in Story.ODDITIES + ["Plus-minus one. I have never been so proud."]: want[q] = 1

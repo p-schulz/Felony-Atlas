@@ -58,7 +58,7 @@ Everything, sorted. The short version is in the [README](../README.md#the-short-
 - **Autobahn signs.** Blue ones, with the real exits and the real destinations. You will still miss yours.
 - **Concrete motorways.** Slabs, tar joints, hard shoulder. You can almost hear the ka-thunk.
 - **Guard rails.** They hold. Up to a point. The point is 75 km/h.
-- **A city map with navigation.** Press M, click somewhere, and the way there follows the actual streets. In a crime game.
+- **A city map with navigation.** Press M, click somewhere, and the way there follows the actual streets. In a crime game. A burger means food, a martini glass means a bar. No legend needed, there is one anyway.
 - **Sights.** The real ones. Photograph them for money. Technically this is education.
 
 ## Weather and light
@@ -85,7 +85,7 @@ Everything, sorted. The short version is in the [README](../README.md#the-short-
 
 ## On foot
 
-- **Climbing.** Up to 21 metres, by drainpipe. Health and safety has left the project.
+- **Climbing and jumping.** Over fences, walls and sheds up to three metres, over cars, onto cars, and along with them if they are not in a hurry. Health and safety has returned, in part.
 - **Swimming.** About 60 metres of it. After that you drown. There is an achievement for it, of course.
 - **Falling over.** Proper ragdolls, including yours. Knees now bend in one direction only, which took longer than we like to admit. A light hit makes people stumble instead, and some of them even catch themselves. Those who don't get up again on their own, which used to be a problem.
 - **Fist fights.** Standing still: punch, punch, kick. On the move: a shove. People take about five of those before they've had enough, three with the bat, and they can be shoved until you get bored.
@@ -140,7 +140,8 @@ Everything, sorted. The short version is in the [README](../README.md#the-short-
 - **Garages.** Repair, and paint in a colour the police haven't met yet.
 - **Upgrades.** Engine, tyres, armour, three stages each. They stay in the car. So does the money, once it burns.
 - **Gun shops, clothes, food, pharmacies.** At least one pharmacy is always open. As in real life, it's the other one.
-- **Safe houses with a wardrobe** and room for two cars. More than most flats in Stuttgart.
+- **Safe houses with a wardrobe** and a garage with a door that opens for your car, repairs it and keeps it. Room for two. More than most flats in Stuttgart.
+- **Towing.** What you leave in the street is towed away after a while. No fine. The game has to start being unrealistic somewhere.
 
 ## Factions and story
 

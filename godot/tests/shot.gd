@@ -87,6 +87,7 @@ func _ready() -> void:
 	if a.has("soak"): main.world.weather.wet = 1.0; main.world.weather.puddles = float(a.soak)      # soak=1: it has rained for long
 	if a.has("cover"): main.world.weather.cover = 1.0
 	if a.has("turn") or a.has("intro"): await _strip(main, a); return
+	if a.has("garage"): await _garage(main, a); return
 	if a.has("stills"): await _stills(main, a); return
 	if a.has("guide"): await _guide(main, a.guide, float(a.get("yaw", "0")), int(a.get("nth", "0"))); return
 	if a.has("drunk"): Game.tipsy.drink(4); Game.tipsy.amount = 1.0
@@ -228,6 +229,7 @@ func _ready() -> void:
 	if stage == "paper":
 		for q: Array in [["people", 7], ["wrecks", 3], ["robber", 1], ["flash", 2], ["tram", 1]]: Game.news.note(q[0], q[1])
 	if stage == "climb":
+		Settings.values.dev = true; Settings.values.climb_all = true
 		for q: Dictionary in Game.jobs._walks:
 			if p.climbs > 0.0 or Vector2(q.x - p.x, q.y - p.y).length() > 260.0: continue
 			for a_ in 8:
@@ -531,6 +533,7 @@ func _ready() -> void:
 			main.camera.fov = 45.0; main.camera.projection = Camera3D.PROJECTION_PERSPECTIVE; main.camera.near = 0.1
 			main.camera.look_at_from_position(o.position + o.basis.z * 3.0 + o.basis.x * 1.4, o.position)
 	if a.has("card"): main.hud.comic.card(a.card.get_slice("|", 0), a.card.get_slice("|", 1), a.has("act"))
+	if a.has("city"): main.city.open(); main.city.k = float(a.city)           # city=2.0: the city map, that many pixels a metre
 	if a.has("nohud"): main.hud.visible = false
 	elif a.has("quiet"): main.hud.dialog.visible = false; main.hud.dialog.process_mode = PROCESS_MODE_DISABLED
 	# say=who:text puts a line in the dialog box.
@@ -722,6 +725,38 @@ func _stills(main: Node, a: Dictionary) -> void:
 		get_viewport().get_texture().get_image().save_png("%s/page-%s.png" % [a.stills, w]); g.put_down()
 	get_tree().quit()
 ## intro=<folder>: the shots of the opening film, two pictures of each. Both with inked=films.
+## garage=dir: into the garage of the nearest safe house and out of it on foot, eight pictures.
+func _garage(main: Node, a: Dictionary) -> void:
+	var g := Game.garages
+	var q := Game.places.find("house:home") if a.has("home") else Game.places.nearest("house")
+	Game.places.owned[q.id] = true
+	Game.player.stand(q.x, q.y, q.h, q.yaw)
+	for i in 300: main.advance(0.05, Intent.new()); await get_tree().process_frame; if g.all.has(q.id): break
+	var o: Garages.Bay = g.all.get(q.id)
+	if o == null: print("frame garage: none"); get_tree().quit(); return
+	var p := Game.player
+	var e := o.at - o.into * 11.0
+	for c: CarBody in Game.boxes_near(e.x, e.y, 12.0, null): if c.is_simulated(): Game.traffic.remove_vehicle(c)
+	var c := Game.new_car(a.get("type", "car"), e.x, e.y, o.h, o.into.angle(), 0xb3202a, -90)
+	p.enter(c); c.hp = 200.0; c.used = true
+	main.hud.visible = false; main.touch.visible = false
+	var gas := Intent.new(); gas.up = true; gas.gas = 0.45
+	var n := [0]
+	var snap := func() -> void:
+		for i in 2: await RenderingServer.frame_post_draw
+		print("frame garage ", n[0], " open ", o.open, " in ", o.t(p.x, p.y), " housed ", Game.places.housed)
+		get_viewport().get_texture().get_image().save_png("%s/%02d.png" % [a.garage, n[0]]); n[0] += 1
+	var go := func(secs: float, input: Intent, until := Callable()) -> void:
+		for i in int(secs * 25): main.advance(0.04, input); if until.is_valid() and until.call(): break
+	main.cam_turn = (-o.into).angle() + PI / 2.0 + float(a.get("aside", "0.25"))
+	go.call(0.4, Intent.parked()); main.snap_camera(); await snap.call()
+	go.call(0.5, Intent.parked()); await snap.call()
+	go.call(5.0, gas, func() -> bool: return o.t(p.x, p.y) > -2.0); await snap.call()
+	go.call(5.0, gas, func() -> bool: return o.t(p.x, p.y) > 2.3); go.call(1.5, Intent.parked()); await snap.call()
+	main.use(); go.call(2.5, Intent.new()); await snap.call()
+	e = o.at - o.into * 3.5; p.stand(e.x, e.y, o.h, o.into.angle()); go.call(0.3, Intent.new()); await snap.call()
+	e = o.at - o.into * 7.0; p.stand(e.x, e.y, o.h, o.into.angle()); go.call(3.0, Intent.new()); await snap.call()
+	get_tree().quit()
 func _strip(main: Node, a: Dictionary) -> void:
 	var g: ComicPages = main.pages
 	var n := [0]

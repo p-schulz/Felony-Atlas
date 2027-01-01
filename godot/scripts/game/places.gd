@@ -107,7 +107,7 @@ func setup() -> void:
 		if _count(kind) >= k.n[0]: continue
 		if k.has("wall"): _take(kind, _walls(kind), k.n[0], k.gap); if _count(kind) >= k.n[0]: continue
 		var rest: Array[Dictionary] = []
-		for q: Dictionary in shuffled(Game.jobs.lanes() if drive else Game.jobs._walks, kind): rest.append({ "x": q.x, "y": q.y, "h": q.h, "yaw": q.get("yaw", 0.0), "word": "" })
+		for q: Dictionary in shuffled(Game.jobs.lanes() if drive else Game.jobs._every, kind): rest.append({ "x": q.x, "y": q.y, "h": q.h, "yaw": q.get("yaw", 0.0), "word": "" })
 		for gap: float in [k.gap, k.gap / 3.0, 12.0]: _take(kind, rest, k.n[0], gap)
 ## Points (anything with x and y) in an order that is neither the map's nor chance: the dice of each are thrown once.
 static func shuffled(from: Array, salt: Variant) -> Array:
@@ -123,7 +123,7 @@ static func shuffled(from: Array, salt: Variant) -> Array:
 func _walls(kind: String) -> Array[Dictionary]:
 	var o: Array[Dictionary] = []
 	var m := Game.map
-	for q: Dictionary in shuffled(Game.jobs._walks, kind).slice(0, 700):
+	for q: Dictionary in shuffled(Game.jobs._every, kind).slice(0, 700):
 		if o.size() >= 60: break
 		for i in 8:
 			var u := Vector2.from_angle(i * PI / 4.0)
@@ -149,6 +149,7 @@ func _take(kind: String, spots: Array[Dictionary], most: int, gap: float) -> voi
 		if is_nan(h) or absf(h - s.h) > 1.2 or m.blocked(s.x, s.y, h): continue
 		if Vector2(s.x, s.y).distance_to(Game.jobs.booth_at) < 5.0: continue
 		if KINDS[kind].get("drive", false) and kind != "wash" and not m.nav_free(s.x, s.y): continue
+		if not m.on_foot_to_street(s.x, s.y, h): continue          # a courtyard, all closed
 		n += 1
 		list.append({ "id": "%s:%d:%d" % [kind, roundi(s.x), roundi(s.y)], "kind": kind, "x": s.x, "y": s.y, "h": h, "yaw": s.yaw, "word": s.word, "price": HOMES[hash([kind, roundi(s.x), roundi(s.y)]) % 3] if kind == "house" else 0 })
 		var it := list[-1]
@@ -196,6 +197,17 @@ func move_in(at: Vector2, w := {}) -> void:
 	for q in list.duplicate(): if q.kind != "stop" and Vector2(q.x - w.x, q.y - w.y).length() < 5.0: list.erase(q)
 	list.append({ "id": "house:home", "kind": "house", "x": w.x, "y": w.y, "h": w.h, "yaw": w.get("yaw", 0.0), "word": "", "price": 0, "name": Lang.t("Home") })
 	owned["house:home"] = true
+## What was bought and is gone, since nobody gets into that courtyard or the map is a newer one: another
+## of its kind, the nearest that is not taken. "": none left.
+func instead(id: String, taken: Array) -> String:
+	if find(id): return id
+	var at := id.split(":")
+	var best := ""
+	var d := INF
+	for q in list:
+		var e := Vector2(q.x, q.y).distance_to(Vector2(float(at[1]), float(at[2]))) if at.size() > 2 else 0.0
+		if q.kind == at[0] and not q.id in taken and e < d: d = e; best = q.id
+	return best
 func find(id: String) -> Dictionary:
 	for q in list: if q.id == id: return q
 	return {}
@@ -563,7 +575,7 @@ func _wardrobe(q: Dictionary, from := 0) -> void:
 	for c: int in rest.slice(from, from + 4): o.append([tr("Jacket, %s") % tr(Jobs.color_name(c)), func() -> void: wear(c); _hide(2, tr("Nobody recognises you."))])
 	if rest.size() > 4: o.append([tr("More"), func() -> void: _wardrobe(q, from + 4 if from + 4 < rest.size() else 0)])
 	_ask(tr("Wardrobe"), o)
-## Vehicles behind the house: the one left at the door goes in, others come out onto the street.
+## Vehicles of the house: the one left at the door goes in, others come out onto the street. The last one stands in the garage.
 func _yard(q: Dictionary) -> void:
 	var kept: Array = housed.get(q.id, [])
 	var o: Array[Array] = []
@@ -583,7 +595,7 @@ func _yard(q: Dictionary) -> void:
 		Game.parked.erase(best); best.lights_off = true; best.out = 0.01; Game.fading.append(best)
 		Game.save.due = true
 		Bus.note.emit(tr("It is safe here."))])
-	_ask(tr("Vehicles (%d of %d)") % [kept.size(), HOUSED], o, "" if o else tr("Leave one within 30 m of the door, then it can go in."))
+	_ask(tr("Vehicles (%d of %d)") % [kept.size(), HOUSED], o, "" if o else tr("Drive one into the garage, or leave it within 30 m of the door."))
 ## By the clock of the computer nobody can say until when. It is the next day after it all the same.
 ## own: in a safe house, where a night saves the story too.
 func beds(own := false) -> Array[Array]:
@@ -605,10 +617,15 @@ func _sleep(hour: float, own := false) -> void:
 	if Game.news.fresh and Game.main: Game.main.read_paper()
 
 # ---------- kept ----------
-func capture() -> Dictionary: return { "owned": owned.keys(), "stored": stored.duplicate(true), "jacket": jacket, "wardrobe": wardrobe.duplicate(), "housed": housed.duplicate(true), "hair": hair.duplicate() }
+func capture() -> Dictionary: return { "owned": owned.keys(), "stored": stored.duplicate(true), "jacket": jacket, "wardrobe": wardrobe.duplicate(), "housed": Game.garages.kept(), "hair": hair.duplicate() }
 func restore(s: Dictionary) -> void:
-	for id: String in s.get("owned", []): if find(id): owned[id] = true
+	housed = s.get("housed", {})
+	for id: String in s.get("owned", []):
+		var now := instead(id, s.owned + owned.keys())
+		if now == "": continue
+		if now != id and housed.has(id): housed[now] = housed[id]; housed.erase(id)
+		owned[now] = true
 	stored.assign(s.get("stored", []))
-	wardrobe.assign(s.get("wardrobe", [JACKETS[0]])); housed = s.get("housed", {})
+	wardrobe.assign(s.get("wardrobe", [JACKETS[0]]))
 	wear(s.get("jacket", JACKETS[0]))
 	hair = s.get("hair", {}).duplicate(); groom()

@@ -24,3 +24,14 @@ bool peek_away(vec3 p, vec2 px, float lift) {
 	float off = peek_off(p, lift);
 	return off < 1.0 && fract(52.9829189 * fract(dot(floor(px), vec2(0.06711056, 0.00583715)))) > smoothstep(0.95, 1.0, off);
 }
+
+// The garage of a safe house while its door is open (scripts/game/garages.gd): a doorway, and a room behind it.
+global uniform vec4 lx_bay;        // the middle of the doorway at the floor, and how high it is
+global uniform vec4 lx_bay_to;     // the way in (x, z), half the width of the door (0: none), how deep the room is
+// out: how far in front of the wall it takes things away too.
+bool bay_away(vec3 p, float out_) {
+	if (lx_bay_to.z <= 0.0) return false;
+	vec3 d = p - lx_bay.xyz;
+	float t = dot(d.xz, lx_bay_to.xy), s = abs(d.x * lx_bay_to.y - d.z * lx_bay_to.x), k = lx_bay.w / 2.6, more = step(0.35 * k, t);
+	return t > -out_ && t < lx_bay_to.w && s < lx_bay_to.z + 0.7 * k * more && d.y > 0.0 && d.y < lx_bay.w + 0.35 * k * max(more, step(0.3, out_));
+}

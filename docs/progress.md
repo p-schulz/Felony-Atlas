@@ -1806,3 +1806,38 @@ Sofas, chairs and beds were made of boxes, like the shelves. Shelves still are. 
 - Worlds a player has already generated keep the lit panes until they are generated anew.
 - Story trailer, first scene with the scanner: three of the six walkers went through the clothes shop on the right. They keep to the pavement now, along its front. Test `film` checks every step of both scenes there.
 - Two people in that scene were called Pavel, and one of them was a woman. The scanner now gives first names that go with the body, everywhere in the game (`Scanner.woman`, the same rule as in the library). Strangers have other names than before; people of the story keep theirs.
+
+## Garages at safe houses, and towing
+
+- Every safe house whose walls allow it has a garage a few metres from its door (`Garages`): a roller door, a room behind it, a lamp. The hole in the house is known to the body (`WalkGrid::Hollow`, `OsmMap.set_hollows`) and to the eye (`bay_away()` in `cut.gdshaderinc`).
+- The door opens for the owner in a vehicle, without heat, and on foot when something is parked inside. Cars, vans and two-wheelers fit; lorries, buses, tanks and police cars do not. Inside it is repaired for nothing, and kept once the door is shut: two per house, the last one visible in the bay.
+- The spot is searched in three passes: straight onto a lane, across a square, with bins in the way. Not in front of other doors, signs or the phone booth. `test-town` has hardly any walls and gets none.
+- **The last vehicle** used is saved with its place, type and damage, and is there again.
+- **Towing** (`Towing`): what the player left somewhere goes after 10 minutes of play, after 2.5 when it stands in a lane. Only out of sight and more than 70 m away, not on missions, not within 30 m of an own safe house unless it blocks the street. A note says it was a parking violation. No charge.
+- Needs the new library. Tests: `only=garages`. Pictures: `tests/shot.tscn` with `garage=<folder>`.
+
+## Places one can get to
+
+- `OsmMap.on_foot_to_street`: a flood over the walking grid from a point until it meets a lane. Fences and walls count as closed. What was found out is kept per cell; the large Stuttgart takes 0.2 s in all with the debug library.
+- Places, doors, parcels, people and the start keep away from courtyards without a way in: 92 of 9290 pavement points in the large Stuttgart, 65 of 4045 in the small one, and about 40 and 33 shop signs.
+- The dice are thrown over the same points as before, so the places of saved worlds stay where they are. A house or business that was in such a courtyard is exchanged for the nearest free one of its kind (`Places.instead`), garage included.
+
+## Jumping, climbing, standing on cars
+
+- A jump is 1.75 m high instead of 2.4 (`player/moves/jump`, grows with Options > Size): over a car, not over a van.
+- Vehicles can be stood on: bonnet, roof, boot (`PlayerBody.deck`). They carry the player along up to 9 m/s, then drive away from under them.
+- Jump in front of something climbs it, up to 3 m: walls, sheds, parked vans, and fences, over which one comes down on the other side (`OsmMap.fence_top`).
+- Whole fronts of houses, up to 21 m, only with developer mode and Options > Graphics > Tools > **Climb houses**. The cheat Suction cups still does it too, since it was earned.
+- Test: `only=obstacles`.
+
+## Console
+
+- F7 in developer mode, or Options > Graphics > Tools > Console; the key can be changed. Tab completes, up and down bring back old lines. 29 commands, `help` lists them.
+- Among them: `tp garage`, `tp mission`, `car van`, `give all`, `heat 3`, `time 21:30`, `weather storm`, `mission <id>`, `skip`, `own`, `tow`, `climb`, `speed 50`, `set <setting> <value>`.
+- `set` takes only what the menu would take. With others in the city only the harmless ones work. Cheats stay locked in story mode until the story is told; the rest is not.
+- Test: `only=console`.
+
+## Pictures on the maps
+
+- Places and things on the city map and the small map are pictures instead of letters and dots: burger, martini glass, barber pole, petrol pump. Food, bars and businesses go by their sign: pizza, coffee, ice cream, beer, dice, washing machine.
+- One sheet, drawn for this game by `tools/make-map-icons.py` (`assets/icons/map.svg`, `MapIcons`). On the small map the important ones are drawn first, and the others only where there is room.

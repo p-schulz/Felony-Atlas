@@ -100,6 +100,14 @@ public:
 	double water_level() const { return d.grid.level; }
 	bool afloat(double x, double y, double yaw, double L, double W, double H) { hit.clear(); return d.grid.afloat(x, y, yaw, L, W, H); }
 	void add_post(double x, double y, double r) { d.grid.add_late_post(x, y, r); }      // something round that stands there from now on
+	// Can one walk from there to a street? Not over fences and walls. What was found out is kept.
+	bool on_foot_to_street(double x, double y, double h);
+	double fence_top(double x, double y, double h, double rad) { return d.grid.fence_top(x, y, h, rad); }
+	// Garages that stand open, nine numbers each: see WalkGrid::Hollow.
+	void set_hollows(const godot::PackedFloat64Array &q);
+	// The walls of houses around a point where their tiles are loaded, eight numbers each: both lower corners, height,
+	// how tall, and the way out of the wall; negative height of the piece: a shop window.
+	godot::PackedFloat64Array walls_near(double x, double y, double r) const;
 	void drop_posts() { d.grid.drop_late_posts(); }
 	bool near_rail(double x, double y, double r) const;
 	bool sight(double ax, double ay, double bx, double by, double h) { return d.grid.sight(ax, ay, bx, by, h); }
@@ -183,6 +191,7 @@ private:
 	int next_ticket = 0;
 	std::atomic<int> balcony_count{ 0 };
 	AerialCount aerial;
+	std::vector<uint8_t> reach;                    // per cell of the walk grid: 0 not asked yet, 1 yes, 2 no
 	std::unordered_map<int, float> bare_roof;      // cells with a mast in them -> the roof there
 	std::atomic<int> merged{ 0 };                                   // tiles 0 .. merged - 1 are in the map
 	godot::Ref<godot::CoreBind::Mutex> lock;

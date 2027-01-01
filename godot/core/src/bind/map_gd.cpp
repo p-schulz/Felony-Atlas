@@ -481,6 +481,53 @@ template <class L> static void add_front(Fronts &out, const MeshPart &p, const u
 	f.wall = uint8_t(l.layer[7]); f.hash = hash; f.home = home; f.raised = flags & RAISED; f.shop = flags & SHOP; f.listed = listed;
 	if (f.tall > 1) out.list.push_back(f);
 }
+bool OsmMap::on_foot_to_street(double x, double y, double h) {
+	WalkGrid &w = d.grid;
+	const NavGrid &nav = d.nav;
+	if (reach.size() != w.block.size()) reach.assign(w.block.size(), 0);
+	const int k0 = w.idx(x, y);
+	if (k0 < 0) return false;
+	if (reach[size_t(k0)]) return reach[size_t(k0)] == 1;
+	std::vector<std::pair<int, float>> q{ { k0, float(h) } };
+	reach[size_t(k0)] = 3;
+	// So large an area is a part of the town, whatever its streets are called.
+	bool yes = false;
+	for (size_t i = 0; i < q.size() && !yes; i++) {
+		const int k = q[i].first;
+		const double px = (k % w.n) * w.cell - w.half, py = (k / w.n) * w.cell - w.half;
+		if (const int c = nav.cell_of(px, py); c >= 0 && nav.cost[size_t(c)] == 1 && std::fabs(w.ground(px, py) - q[i].second) < 1.5) { yes = true; break; }
+		if (i > 60000) { yes = true; break; }
+		for (int s = 0; s < 4; s++) {
+			const double nx = px + (s == 0 ? w.cell : s == 1 ? -w.cell : 0), ny = py + (s == 2 ? w.cell : s == 3 ? -w.cell : 0);
+			const int m = w.idx(nx, ny);
+			if (m < 0 || reach[size_t(m)] >= 2) continue;
+			const double g = w.height(nx, ny, q[i].second, 1.0);
+			if (std::isnan(g) || std::fabs(g - q[i].second) > 1.0 || w.blocked(nx, ny, g)) continue;
+			if (reach[size_t(m)] == 1) { yes = true; break; }
+			reach[size_t(m)] = 3;
+			q.emplace_back(m, float(g));
+		}
+	}
+	for (const auto &c : q) reach[size_t(c.first)] = yes ? 1 : 2;
+	return yes;
+}
+void OsmMap::set_hollows(const PackedFloat64Array &q) {
+	d.grid.hollows.clear();
+	for (int64_t k = 0; k + 8 < q.size(); k += 9) d.grid.hollows.push_back({ q[k], q[k + 1], q[k + 2], q[k + 3], q[k + 4], q[k + 5], q[k + 6], q[k + 7], q[k + 8] });
+}
+PackedFloat64Array OsmMap::walls_near(double x, double y, double r) const {
+	PackedFloat64Array out;
+	for (const Tile &t : tiles) {
+		if (!t.ready || !t.fronts) continue;
+		for (const Front &f : t.fronts->list) {
+			const double ax = f.a[0], ay = -f.a[2], bx = f.b[0], by = -f.b[2], l = (bx - ax) * (bx - ax) + (by - ay) * (by - ay);
+			const double s = l > 0 ? std::min(1.0, std::max(0.0, ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / l)) : 0;
+			if (std::hypot(ax + (bx - ax) * s - x, ay + (by - ay) * s - y) > r) continue;
+			for (double v : { ax, ay, bx, by, double(f.a[1]), double(f.shop ? -f.tall : f.tall), double(f.n[0]), double(-f.n[1]) }) out.push_back(v);
+		}
+	}
+	return out;
+}
 int OsmMap::fronts(int i) {
 	ERR_FAIL_INDEX_V(i, int(tiles.size()), -1);
 	const Tile &t = tiles[size_t(i)];
@@ -1215,6 +1262,10 @@ void OsmMap::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("water_level"), &OsmMap::water_level);
 	ClassDB::bind_method(D_METHOD("afloat", "x", "y", "yaw", "length", "width", "height"), &OsmMap::afloat);
 	ClassDB::bind_method(D_METHOD("sight", "ax", "ay", "bx", "by", "h"), &OsmMap::sight);
+	ClassDB::bind_method(D_METHOD("on_foot_to_street", "x", "y", "h"), &OsmMap::on_foot_to_street);
+	ClassDB::bind_method(D_METHOD("fence_top", "x", "y", "h", "rad"), &OsmMap::fence_top);
+	ClassDB::bind_method(D_METHOD("set_hollows", "list"), &OsmMap::set_hollows);
+	ClassDB::bind_method(D_METHOD("walls_near", "x", "y", "r"), &OsmMap::walls_near);
 	ClassDB::bind_method(D_METHOD("drop_posts"), &OsmMap::drop_posts);
 	ClassDB::bind_method(D_METHOD("add_post", "x", "y", "r"), &OsmMap::add_post);
 	ClassDB::bind_method(D_METHOD("near_rail", "x", "y", "r"), &OsmMap::near_rail);
