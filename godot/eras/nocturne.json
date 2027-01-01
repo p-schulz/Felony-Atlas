@@ -2,7 +2,7 @@
 	"id": "nocturne",
 	"name": "NOCTURNE",
 	"about": "BLACK TOWERS, A SKY LIKE RUST, NO YEAR",
-	"generator": {"raise": 0.35, "raise_by": 60},
+	"generator": {"towers": 0.8, "towers_to": 200},
 	"surfaces": {
 		"facade_residential": {"tint": [0.34, 0.3, 0.44], "lit": [1.0, 0.62, 0.26]},
 		"facade_brick": {"tint": [0.4, 0.3, 0.42], "lit": [1.0, 0.6, 0.24]},
@@ -30,6 +30,8 @@
 	"gloom": 0.45,
 	"damp": 0.35,
 	"weather": {"clear": 0.3, "overcast": 2.0, "fog": 1.8, "rain": 2.2, "storm": 1.6},
+	"people": {"dress": 1},
+	"searchlights": {"count": 7, "colour": "ffdcae"},
 	"lamps": ["ffc070", "ffb058", "ffd090"],
 	"paint": {"way": 160, "strength": 1.7, "ribs": 1.5, "climb": 70, "roofs": 0.3, "dark": "05040b", "line": "8a84c0", "pane": "ffc7a0", "glow": 1.1}
 }

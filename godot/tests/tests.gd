@@ -321,7 +321,11 @@ func t_eras() -> void:
 	var now := await maker.make_city(c)
 	maker.era = "2089"
 	var then := await maker.make_city(c)
+	maker.era = "nocturne"
+	var dark := await maker.make_city(c)
 	maker.era = Era.TODAY
+	var n := MapPackage.new()
+	ok(n.open(dark) and "era_wall" in n.manifest.materials, "towers in the painted city", [dark, maker.error]); n.close()
 	var p := MapPackage.new()
 	var q := MapPackage.new()
 	ok(p.open(now) and q.open(then) and not p.manifest.has("era") and q.manifest.era == "2089" and now != then, "a package for each time", [now, then, maker.error])
@@ -344,7 +348,14 @@ func t_eras() -> void:
 	ok(main.world.env.fog_light_color.r > haze.r, "more of the sky in the distance")
 	menu._reset_paint(); ok(Settings.painted() == Settings.PAINTED.values(), "and all as it was")
 	main._unhandled_input(f6); ok(not menu.visible, "F6 again: back to the game")
+	var beams: Searchlights = main.world.beams
+	beams.set_up(Vector2(Game.player.x, Game.player.y), Game.map, main.world.half); beams.step(0.1, 1.0, 0.0)
+	var way := beams._heads[0].basis.y if beams.count else Vector3.ZERO
+	beams.step(4.0, 1.0, 0.0)
+	ok(beams.count >= 3 and beams.strength > 0.5 and way.y > 0.5 and beams._heads[0].basis.y.distance_to(way) > 0.02, "searchlights round the start, slowly on the move", beams.count)
+	beams.step(0.0, 0.0, 0.0); ok(not beams.visible, "off by day")
 	Era.now = built; main.world.apply_lighting()
+	beams.set_up(Vector2.ZERO, Game.map, main.world.half); ok(beams.count == 0, "none in any other time")
 	main.advance(0.1, none)
 	var id := SaveGame.create("Neon", { "id": then.get_file().get_basename(), "title": "K", "half": 150.0, "era": "2089" })
 	ok(SaveGame.read(id)[0].get("era") == "2089" and not SaveGame.read(SaveGame.create("Now", { "id": "test-town", "title": "T", "half": 150.0, "era": "" }))[0].has("era"), "a world remembers its time")
@@ -354,7 +365,7 @@ func t_eras() -> void:
 	ok(not Game.running and menu._note != "", "and is not opened without developer mode")
 	await main.world.load_map(MapPackage.find("test-town"))
 	ok(Era.now.id == Era.TODAY and mats.era == Era.TODAY, "back to today")
-	for f: String in [now, then]: if f: DirAccess.remove_absolute(f)
+	for f: String in [now, then, dark]: if f: DirAccess.remove_absolute(f)
 	menu._new_world(); menu.visible = false
 func t_packages() -> void:
 	var l := MapPackage.list()

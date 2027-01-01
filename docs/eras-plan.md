@@ -1,6 +1,6 @@
 # Plan: eras
 
-Status: **stage 0, the first half of 2089 and the paint of Nocturne are built, as an experiment.** Everything else is a plan. Sizes marked *est.* are estimates.
+Status: **stage 0, the first half of 2089 and the paint, towers and clothes of Nocturne are built, as an experiment.** Everything else is a plan. Sizes marked *est.* are estimates.
 
 **To see it:** Options > Graphics > Tools > Developer mode on. Then New world > Era > 2089 or Nocturne, choose a city, create. Developer mode is off in a fresh game and nothing of this shows without it; a world of another era is not opened either. "Today" is the same as before, down to the bytes of a generated city (a test and a comparison of two cities say so).
 
@@ -101,7 +101,7 @@ Two layers, because they cost differently:
 | 0, **built** | Era files, `Era` class, id in world, save and menu, material swap, generator options, tests. "Today" must look the same as before. | small | nothing new, on purpose |
 | 1, **built** | **2089, first half**: light, haze, rain, signs and screens, raised storeys, pipes, skybridges, hover cars, clothes with light | medium | the first picture to show |
 | 2 | 2089, second half: air lanes, drones for the police, advertising ships, interiors, weapons' looks | medium | |
-| 3, **begun** | **Nocturne**, in six stages of its own: [deco-plan.md](deco-plan.md) | medium | the paint is built |
+| 3, **begun** | **Nocturne**, in six stages of its own: [deco-plan.md](deco-plan.md) | medium | paint, towers, clothes and searchlights are built |
 | 4 | **1890**: horse with gaits, carriage, cart, horse bus, horse tram, smoke from every chimney, gas lamps, the hats | large | the largest one |
 | 5 | Words and roles for the story's data, side jobs per era, own missions, achievements | small, per era | |
 

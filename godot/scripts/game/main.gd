@@ -487,6 +487,7 @@ func start(options := {}) -> void:
 	Game.crossings.setup()
 	Game.town.setup()
 	Game.lifts.setup()
+	world.beams.set_up(Vector2(at.x, at.y), map, world.half)
 	Game.finds.setup()
 	Game.cameras.setup()
 	Game.scanner.setup()

@@ -60,8 +60,9 @@ struct Options {
 		smooth_segment = 10;                    // m; road segments longer than this are curved (smooth.cpp), 0: none
 	// Of another time (era.cpp, eras/*.json); 0: nothing of it. raise: the share of houses that grew, by up to raise_by
 	// metres; pipes, screens, strips: the share of them with such on their walls; skyways: of pairs with a bridge between them.
-	double raise = 0, raise_by = 0, pipes = 0, screens = 0, strips = 0, skyways = 0;
-	bool other_time() const { return raise > 0 || pipes > 0 || screens > 0 || strips > 0 || skyways > 0; }
+	// towers: of large plots with a slim tower, up to towers_to metres; the other houses get flat roofs (deco.cpp).
+	double raise = 0, raise_by = 0, pipes = 0, screens = 0, strips = 0, skyways = 0, towers = 0, towers_to = 200;
+	bool other_time() const { return towers > 0 || raise > 0 || pipes > 0 || screens > 0 || strips > 0 || skyways > 0; }
 	void apply(const Json &settings);
 };
 

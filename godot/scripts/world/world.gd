@@ -26,6 +26,7 @@ var minimap: Texture2D
 var half := 300.0
 var weather := Weather.new()
 var lights := CityLights.new()
+var beams := Searchlights.new()        # only where the era has some
 var light: Daylight
 var hour := 13.0
 var day := 1                       # counts the midnights
@@ -96,6 +97,7 @@ func _ready() -> void:
 	if not Settings.light:
 		for lines: bool in [true, false]: _sparks.append(_drops(60000 if lines else 40000, lines)); (_sparks[-1].material_override as ShaderMaterial).set_shader_parameter("fine", 0.75)
 	add_child(lights)
+	add_child(beams)
 
 ## In parts, so that light rain does not send the drops of a storm (_pour): the others are children of the first.
 const PARTS := 8
@@ -431,7 +433,7 @@ func clear() -> void:
 	for c in _tiles.get_children(): c.queue_free()
 	_boxes.clear(); _state.clear(); _nodes.clear(); _next = 0.0
 	if package: package.close()
-	_broken.clear(); lights.setup(PackedFloat32Array(), false)
+	_broken.clear(); lights.setup(PackedFloat32Array(), false); beams.clear()
 	festive.clear()
 	for o: Node in [_lamp_pool, _lamp_halo, _neon_pool]: if o: o.queue_free()
 	_lamp_pool = null; _lamp_halo = null; _neon_pool = null
@@ -569,6 +571,7 @@ func step(dt: float) -> void:
 	if _mirror.visible: (_mirror.material_override as ShaderMaterial).set_shader_parameter("strength", 1.0 if weather.wet > 0.05 else 0.7)
 	if shops: shops.night = 0.0 if semantic or below else night; shops.step(dt, focus)
 	works.visible = not semantic and not below
+	if beams.count: beams.step(dt, maxf(night, Era.now.number("gloom", 0.0)), maxf(weather.fog, weather.rain)); beams.visible = beams.visible and not semantic and not below
 	if outskirts: outskirts.visible = not semantic and not below; outskirts.step(Vector2(focus.x, -focus.z), INF if env.fog_density < 1.0 else env.fog_depth_end + 60.0)      # thin haze hides nothing, however far
 	if road_boards: road_boards.step(dt, focus)
 	if light: works.step(dt, night, Vector3(light.hemi_sky.r, light.hemi_sky.g, light.hemi_sky.b) * light.hemi_intensity * 0.3 + Vector3.ONE * light.sun_intensity * 0.22 + Vector3.ONE * 0.05)

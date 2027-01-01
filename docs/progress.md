@@ -1726,3 +1726,14 @@ Sofas, chairs and beds were made of boxes, like the shelves. Shelves still are. 
 - A third of the houses grow, as in 2089. Steps, towers and roofs are stage 2. Nocturne cities made now will not have them and have to be made again then.
 - For any other city the paint is one comparison per pixel. Frame rate in Nocturne not measured on a real graphics card.
 - Test: `only=eras`.
+
+## Nocturne, stage 2: towers, clothes, searchlights
+
+- **Needs new libraries on every system.** With old ones the towers, clothes and falling hats are missing and the rest works. Nocturne cities have to be made again. Any other city stays as it is, to the last bit.
+- **Towers** (`core/src/gen/deco.cpp`, key `towers`: share of the large plots, `towers_to`: m): one to three steps on top of the block, in the centre or within 48 m of a main road. Six kinds: steps, sun, blade, barrel, organ, fans, each with its own crown and mast. Ribs follow the bays of the windows. Blocks get a ledge, a zigzag or steps along the eaves and one portal per street front. Left alone: churches, whatever is historic or has a name, parts of buildings, small houses.
+- Triangles in the picture: at most 2 % more than before.
+- **Clothes** (`core/src/view/agent_view.cpp`, key `people.dress`): felt hat, coat and tie; cap, braces and bib; porter; gown and stole; coat with a fur lapel; long skirt; bell hat and a small tilted one; cross belt for the police. Men are about a quarter broader. Six in ten wear a hat. It comes off when they fall, tumbles and stays on the ground.
+- People stand out from the paint (`pt_figure` in `shaders/paint.gdshaderinc`): their cloth gives off a little of its colour and an edge runs round them. Without it they were black on black.
+- **Searchlights** (`scripts/world/searchlights.gd`, key `searchlights`: how many, which colour): seven round the start, on flat roofs or squares, with beams of 620 m that wander slowly. By day they are weaker, in rain and fog stronger. They light nothing and cast no shadow: one cone each. Nothing blinks, so the switch for flashing lights does not touch them.
+- Pictures of clothes: `tests/shot.gd` with `dress=nocturne scene=people`.
+- Test: `only=eras`.

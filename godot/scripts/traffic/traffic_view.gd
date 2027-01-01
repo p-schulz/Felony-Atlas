@@ -179,6 +179,8 @@ func _light(pool: String, mesh: Mesh, tex: String, tint: Color, strength: float,
 func set_eye(at: Vector3, air: float) -> void:
 	if view.has_method("set_eye"): view.set_eye(at, (5.0 if OS.has_feature("mobile") else 11.0) * Settings.detail_scale())
 	if view.has_method("set_air"): view.set_air(air)
+	# Another time has its own clothes: better ones in the middle of the city, and in the evening.
+	if view.has_method("set_dress"): view.set_dress(int(Era.now.data.get("people", {}).get("dress", 0)), Game.world.half * 0.7, clampf((fposmod(Game.world.hour - 4.0, 24.0) - 13.5) / 3.0, 0.0, 1.0))
 ## Only what is in the picture is drawn, and what throws a shadow into it. sun: where its light goes, or zero.
 func set_frustum(cam: Camera3D, sun: Vector3) -> void:
 	if not view.has_method("set_frustum"): return

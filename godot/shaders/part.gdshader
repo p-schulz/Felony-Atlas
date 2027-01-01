@@ -5,6 +5,7 @@ stencil_mode write, compare_always, 1;      // it moves: ink_things.gdshader
 #include "light.gdshaderinc"
 #include "scaled.gdshaderinc"
 #include "skull.gdshaderinc"
+#include "paint.gdshaderinc"
 uniform bool worn = false;         // on a head: INSTANCE_CUSTOM is its shape
 uniform bool boxed = false;        // the mesh is TrafficView.round_box
 uniform vec3 tint = vec3(1.0);
@@ -39,5 +40,6 @@ void fragment() {
 		ROUGHNESS = rough;
 		METALLIC = metal;
 		SKY_LIGHT(light_in(n, (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz)); EMISSION = to_output(albedo * (1.0 - metal) * light_in(n, (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz) * SKY_PART);
+		if (worn && wx_paint.w > 0.0) EMISSION += to_output(pt_figure(albedo, n, dot(NORMAL, VIEW)));
 	}
 }

@@ -1,8 +1,8 @@
 # Plan: dark deco as an era
 
-Status: **stage 1 is in the game**, behind developer mode: New world > Era > Nocturne. The rest is a draft in pictures: [deco-city.html](deco-city.html) (opens without a network). Percentages are the odds that it looks right without a second attempt.
+Status: **stages 1 and 2, the people and the searchlights are in the game**, behind developer mode: New world > Era > Nocturne. The rest is a draft in pictures: [deco-city.html](deco-city.html) (opens without a network). Percentages are the odds that it looks right without a second attempt.
 
-![Stuttgart in Nocturne at noon, as the game draws it after stage 1](images/nocturne.jpg)
+![Stuttgart in Nocturne at night, as the game draws it after stage 2: towers and searchlights](images/nocturne.jpg)
 
 The real streets as a city of the night: black masses, a sky like rust, small warm windows, needles and fins on the roofs, long bonnets, hats. It continues what the comic pages, the theme Noir and the ink look already tell. It is not the twenties and not a museum.
 
@@ -79,13 +79,22 @@ Each is built, shown in pictures and committed by itself. All of it stays behind
 | Stage | What | C++ | Odds |
 |---|---|---|---|
 | **1. Paint**, built | `eras/nocturne.json`; two tones, height gradient and sky colour in the surface shader; sky without stars, in bands. **Sliders in developer mode, beside those of the comic picture (F6): paint brightness, default 0.1, so really dark; paint saturation, default 1; window light; how much sky the distance takes on** | no | 85 % |
-| **2. Roofs and steps** | slim towers on blocks, six crowns, masts, portals, free rib ends, friezes | yes | 75 % |
+| **2. Roofs and steps**, built | slim towers on blocks, six crowns, masts, portals, free rib ends, friezes | yes | 75 % |
 | **3. Facades** | six sets of pictures for walls and windows, shop fronts, vertical signs, twin lamps, kiosks | no | 75 % |
 | **4. Vehicles** | six bodies, then bus, tram, lorry and motorcycle; police and taxi | a little | 70 % |
-| **5. People** | broad shoulders for men; hats, gown, coats, cloth; who wears what where; the cast | yes | 65 % |
-| **6. Sky and horizon** | a ring of silhouettes beyond the map; an airship with a searchlight in place of the police helicopter; the tilted flight between the towers as an opening film | no | 70 % |
+| **5. People**, C++ part built | broad shoulders for men; hats, gown, coats, cloth; who wears what where; the cast | yes | 65 % |
+| **6. Sky and horizon** | a ring of silhouettes beyond the map; searchlights round the start, **built**; an airship in place of the police helicopter; the tilted flight between the towers as an opening film | no | 70 % |
 
 Stages 2 and 5 need new libraries. Both C++ parts are best done in one go, so that the Mac has to build them once.
+
+**What came out differently**
+
+- Towers stand on four in five of the blocks that are large enough, in the centre and along main roads.
+- Ribs run the whole height of a step instead of starting half way up: ends in mid-wall looked cut off.
+- Ornaments are not solid. Volumes are.
+- "District" is the distance from the centre, not a real quarter: money in the middle, caps further out, gowns in the evening in the middle.
+- Chevrons became brass buttons. Nobody reads a chevron from thirty metres above.
+- The cast keeps its own clothes; coats and skirts are longer and men are broader.
 
 **Gate after stage 2**: if the city does not read as another game by then, hats will not save it.
 

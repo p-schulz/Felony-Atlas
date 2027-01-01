@@ -108,6 +108,7 @@ public:
 	// shadow of 1 m falls (axes of the engine); slack: m around the picture that are drawn as well.
 	void set_frustum(const godot::TypedArray<godot::Plane> &planes, const godot::Vector3 &shade, double slack);
 	void set_air(double celsius) { v.air = celsius; }
+	void set_dress(int of, double reach, double evening) { v.dress_as = of; v.reach = reach; v.evening = evening; }
 	// The player's right fist and where what it holds points to, from their feet, in the axes of the engine.
 	godot::Array grip() const { godot::Array a; for (const V3 &q : v.grip) a.push_back(godot::Vector3(float(q.x), float(q.z), float(-q.y))); return a; }
 	void set_rain(double k) { v.rain = k; }

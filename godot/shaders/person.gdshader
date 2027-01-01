@@ -5,6 +5,7 @@ render_mode diffuse_lambert;
 stencil_mode write, compare_always, 1;      // it moves: ink_things.gdshader
 #include "light.gdshaderinc"
 #include "person.gdshaderinc"
+#include "paint.gdshaderinc"
 uniform sampler2D faces : source_color, filter_linear_mipmap, repeat_disable;
 uniform sampler2D tops : source_color, filter_linear_mipmap, repeat_disable;
 uniform sampler2D bumps : hint_normal, filter_linear_mipmap, repeat_disable;      // of head and hands close by, baked by tools/sculpt-people.py
@@ -294,6 +295,7 @@ void fragment() {
 			float c = fract(mood.y * 57.3), line = v_part.x > 0.5 ? hump(reach - 0.30, 0.007) + hump(reach - 0.10, 0.005) : hump(p.y - 1.20, 0.009) + hump(abs(p.z) - 0.13, 0.006) * step(1.20, p.y) + hump(p.y - 0.18, 0.009);
 			neon += (c < 0.3 ? vec3(0.1, 0.8, 1.0) : c < 0.6 ? vec3(1.0, 0.1, 0.45) : c < 0.8 ? vec3(1.0, 0.45, 0.08) : vec3(0.45, 0.2, 1.0)) * min(line, 1.0) * (0.5 + 2.2 * lx_night);
 		}
+		if (wx_paint.w > 0.0) neon += pt_figure(albedo, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz, dot(NORMAL, VIEW));
 		EMISSION = to_output(albedo * sky * SKY_PART + neon);
 		if (stroke >= 0.0) { ALBEDO = vec3(0.0); SPECULAR = 0.0; EMISSION = to_output(stroke > 1.5 ? vec3(0.0, 0.25, 0.125) : stroke > 0.5 ? vec3(0.0, 0.25, 0.25) : vec3(0.25, 0.0, 0.25)); }
 	}

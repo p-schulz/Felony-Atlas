@@ -263,7 +263,7 @@ vec3 painting(int kind, inout vec3 albedo, inout float glass, vec3 face, vec3 po
 	float up = kind == FACADE ? high : max(v, 0.0), lit = pt_lit(face);
 	vec3 c = pt_plane(seed, face, up, grain);
 	albedo = vec3(0.10, 0.095, 0.13) * (0.7 + 0.6 * grain);
-	if (kind != FACADE) return c * (0.7 + 0.6 * smoothstep(0.02, 0.30, tone)) * (1.0 - 0.7 * glass);
+	if (kind != FACADE) return c * (0.7 + 0.6 * smoothstep(0.02, 0.30, tone) + 0.7 * smoothstep(0.58, 0.75, tone)) * (1.0 - 0.7 * glass);
 	// Ribs, as far as they can be told apart.
 	float wide = wx_paint.z * (0.8 + 0.7 * pt_hash(seed + 5.0)), f = fract(at.x / wide), w = px / wide;
 	float rib = (1.0 - smoothstep(0.46 - w, 0.46 + w, f)) * smoothstep(0.0, w + 0.001, f);

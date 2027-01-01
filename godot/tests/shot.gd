@@ -155,6 +155,7 @@ func _ready() -> void:
 		if stage == "fire": Game.classic.aim = Vector2(Game.duty.fires[0].x, Game.duty.fires[0].y)
 	if a.has("noland"): main.world.outskirts.clear()      # the world ends at the edge of the map
 	if a.has("air"): main.world.air_fixed = float(a.air)      # air=-5: degrees C
+	if a.has("dress"): Era.now = Era.new(); Era.now.data = { "people": Era.of(a.dress).data.people }      # dress=nocturne: the clothes of an era, in a city and light of today
 	if stage == "people":        # a row of them: ids=1,2,3 pose=walk|run|stand|sit|aim.. strip (one person, eight phases) face=degrees
 		var ids := str(a.get("ids", "1,2,3,4,5,6,7,8")).split(",")
 		for i in (8 if a.has("strip") else ids.size()):
@@ -516,6 +517,7 @@ func _ready() -> void:
 		var c := str(a.cam).split_floats(",")
 		main.camera.fov = c[6] if c.size() > 6 else 50.0; main.camera.projection = Camera3D.PROJECTION_PERSPECTIVE; main.camera.near = 0.3; main.camera.far = 3000.0
 		main.camera.look_at_from_position(World.to_godot(c[0], c[1], c[2]), World.to_godot(c[3], c[4], c[5]))
+		if stage == "people": main.set_process(false); main._draw_agents()      # as near as it looks
 	if a.has("clean"): get_tree().set_group("tags", "visible", false); Game.fx.booth.halo.visible = false
 	if a.has("logo"): _logo(float(a.logo))          # the banner of the README: logo=height of the letters
 	if a.has("raw"): main.screen.visible = false; var b: Transform3D = main.camera.global_transform; print("frame camera ", [b.basis.x, b.basis.y, b.basis.z, b.origin, main.camera.fov, main.world.night, Game.player.h])

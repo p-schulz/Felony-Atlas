@@ -28,3 +28,9 @@ vec3 pt_plane(float seed, vec3 n, float high, float grain) {
 	vec3 wall = mix(wx_paint_dark, c * clamp(0.45 * d + 0.6, 0.0, 1.0), lit);
 	return n.y > 0.35 ? mix(wx_paint_dark, c, wx_paint_way.z * mix(1.0, 0.35 + 1.3 * lit, smoothstep(0.98, 0.9, n.y))) : wall;
 }
+// People stand out from a painted city: the side towards the light shows its cloth, and an edge runs round them.
+// n: normal in the world, facing: how squarely one looks at it.
+vec3 pt_figure(vec3 albedo, vec3 n, float facing) {
+	float lit = smoothstep(-0.25, 0.65, dot(n.xz, wx_paint_way.xy));      // round, so a softer step than a wall has
+	return wx_paint.w * wx_paint_line * (albedo * (1.6 + 3.0 * lit) + 0.9 * smoothstep(0.60, 0.10, facing) * (0.45 + 0.55 * lit));
+}
