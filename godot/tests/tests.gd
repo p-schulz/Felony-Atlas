@@ -3066,6 +3066,22 @@ func t_deco() -> void:
 func t_ink() -> void:
 	await fresh()
 	main.veil.off = false
+	# Pictures of this city for the story pages: the camera stands where the drawn figure has its feet on the street.
+	for place: String in ["street", "booth"]:
+		var sp := Stills.spot(place)
+		if sp.is_empty(): continue
+		var g: Array = ComicPages.GROUND[place]
+		var side: float = (g[0] - 800.0) / 1000.0 * 2.0 * tan(deg_to_rad(sp.fov) / 2.0) * sp.far
+		var b: Transform3D = sp.at
+		var flat := Vector3(-b.basis.z.x, 0, -b.basis.z.z).normalized()
+		var foot: Vector3 = b.affine_inverse() * (b.origin + flat * sp.far + b.basis.x * side - Vector3(0, Stills.PLACES[place].eye * Game.size, 0))
+		var y: float = 500.0 - foot.y / -foot.z / tan(deg_to_rad(sp.fov) / 2.0) * 500.0
+		ok(absf(y - g[1]) < 25.0, "feet on the ground: " + place, [y, g[1]])
+	ok(not Stills.spot("booth").is_empty() and Stills.spot("cellar").is_empty() and not Stills.wanted(), "only places of the city, and only when asked for")
+	# Whoever stands in a panel is the 3D person: two turn to each other, and the pages' names find the story's people.
+	var two: Dictionary = Game.main.pages._drawn({ "in": "street", "far": ["self", "dex"], "nar": "x" }, 0)
+	ok(two.stand.size() == 2 and two.stand[0].turn > 0.0 and two.stand[1].turn < 0.0 and two.stand[1].who == "dex", "two who talk look at each other", two.stand)
+	ok(Stills._body("dex").id == 30036 and Stills._body("self").id == -1 and Stills._body("mira").id == 30034, "dex is the runner")
 	# Films have the light of Nocturne in any city, unless one wants ink or the city as it is.
 	var reel: Array[Dictionary] = [{ "secs": 9.0, "eye": func(_k: float, _t: float) -> Array: return [Vector3(0, 0, 20), Vector3(9, 9, 0)] }]
 	var w: World = main.world

@@ -23,6 +23,7 @@ var photo := PhotoMode.new()
 var peek := Peek.new()
 var film := Cinema.new()
 var pages := ComicPages.new()
+var stills := Stills.new()
 var veil := Veil.new()
 var _tune := AudioStreamPlayer.new()
 var _rhythm := 0.0
@@ -156,6 +157,7 @@ func _ready() -> void:
 	$Ui.add_child(photo); $Ui.move_child(photo, menu.get_index())
 	photo.closed.connect(_city_closed)
 	add_child(_tune); _tune.bus = "Music" if AudioServer.get_bus_index("Music") >= 0 else "Master"
+	add_child(stills)
 	$Ui.add_child(pages); $Ui.move_child(pages, menu.get_index())
 	$Ui.add_child(veil)
 	$Ui.add_child(film); $Ui.move_child(film, menu.get_index())

@@ -87,6 +87,7 @@ func _ready() -> void:
 	if a.has("soak"): main.world.weather.wet = 1.0; main.world.weather.puddles = float(a.soak)      # soak=1: it has rained for long
 	if a.has("cover"): main.world.weather.cover = 1.0
 	if a.has("turn") or a.has("intro"): await _strip(main, a); return
+	if a.has("stills"): await _stills(main, a); return
 	if a.has("guide"): await _guide(main, a.guide, float(a.get("yaw", "0")), int(a.get("nth", "0"))); return
 	if a.has("drunk"): Game.tipsy.drink(4); Game.tipsy.amount = 1.0
 	if a.has("car"): main.use(); main.use()
@@ -683,6 +684,39 @@ func _guide(main: Node, out: String, yaw: float, nth: int) -> void:
 		img.resize(640, 480, Image.INTERPOLATE_LANCZOS); img.save_webp("%s/%s.webp" % [out, mode], true, 0.85)
 	get_tree().quit()
 ## turn=<folder> mission=legend part=in|at|out act=1: the city becomes a page and comes back, picture by picture.
+## stills=<folder>: pictures of this city for the story pages, as the camera sees them and as they are laid under a panel.
+func _stills(main: Node, a: Dictionary) -> void:
+	Settings.values.backdrops = "city"
+	for i in 20: main.advance(0.05, Intent.new())
+	for p: String in Stills.PLACES:
+		if p == "dawn": continue
+		var t := Time.get_ticks_usec(); var s := Stills.spot(p); var t1 := Time.get_ticks_usec()
+		await main.stills.take([p])
+		print("frame still ", p, " spot ", (t1 - t) / 1000, " ms, all ", (Time.get_ticks_usec() - t) / 1000, " ms ", s.get("eye", "none"))
+		if not main.stills.of(p): continue
+		main.stills._lens.get_texture().get_image().save_png("%s/%s-0.png" % [a.stills, p]); main.stills.of(p).get_image().save_png("%s/%s-1.png" % [a.stills, p])
+	# The people who stand in the panels; those of the prologue are baked from these: assets/comic/s-*.webp.
+	var all := [["self", 0.35], ["krall", 0.35], ["courier", 0.35], ["mira", 0.35], ["viktor", 0.6], ["ama", -0.6], ["dex", 0.35], ["harms", -0.6]]
+	var t0 := Time.get_ticks_usec()
+	await main.stills.take([], all)
+	print("frame still people ", (Time.get_ticks_usec() - t0) / 1000, " ms")
+	for q: Array in all:
+		var t2: Texture2D = main.stills.person(q[0], q[1])
+		if t2: t2.get_image().save_png("%s/man-%s.png" % [a.stills, q[0]])
+	# The same page twice.
+	for w: String in ["drawn", "city"]:
+		Settings.values.backdrops = w
+		var g: ComicPages = main.pages
+		g.put_up([{ "in": "street", "far": ["self", "viktor"], "nar": "Half past eleven. He is late. They are always late." }, { "in": "booth", "far": ["self"], "nar": "The phone rings." },
+			{ "in": "street", "face": "krall-hard", "say": ["krall", "You are standing on my street."] }, { "in": "tower", "far": ["self"], "nar": "Somebody up there keeps the map." }], false)
+		g._shoot()
+		while main.stills.busy: await get_tree().process_frame
+		g.at(20.0, [0.0, 0.0, 0.0, 0.0], 20.0)
+		for i in 30: await RenderingServer.frame_post_draw
+		g.at(21.0, [0.0, 0.0, 0.0, 0.0], 21.0)
+		for i in 3: await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png("%s/page-%s.png" % [a.stills, w]); g.put_down()
+	get_tree().quit()
 ## intro=<folder>: the shots of the opening film, two pictures of each. Both with inked=films.
 func _strip(main: Node, a: Dictionary) -> void:
 	var g: ComicPages = main.pages
@@ -707,10 +741,11 @@ func _strip(main: Node, a: Dictionary) -> void:
 	var m: Dictionary = Story.data.missions.filter(func(q: Dictionary) -> bool: return q.id == a.get("mission", "legend"))[0]
 	var how := { "part": a.get("part", "in"), "mission": m, "n": 0, "cast": ["mira"] }
 	if a.has("act"): how.act = int(a.act)
+	if a.has("backdrops"): Settings.values.backdrops = a.backdrops
 	main.show_pages(Game.story._lines(m.intro, { "x": 0.0, "y": 0.0 }), how, Callable())
 	g.set_process(false)
 	await snap.call("before")
-	while not g._here(): await get_tree().process_frame
+	while main.stills.busy or not g._here(): await get_tree().process_frame
 	for q: Array in [["ink", 6], ["ink", 5], ["ink", 5], ["full", 6], ["fly", 6], ["fly", 3], ["page", 24], ["page", 90]]:
 		for i in q[1]: g._process(0.05)
 		await snap.call(q[0])

@@ -1784,3 +1784,15 @@ Sofas, chairs and beds were made of boxes, like the shelves. Shelves still are. 
 - Trailers stay as they are; `tests/film.tscn` takes `dark`. Nothing was rendered again.
 - Below the horizon a painted sky is dark: where a tile is not loaded yet, there was a hole of orange light.
 - Test: `only=ink`.
+
+## Your city on the story pages (trial)
+
+- Street, phone booth and tower of the running city behind the people of a comic page, in place of the drawn ones (`Stills`). Off by default: developer mode, Options > Graphics > Story backdrops.
+- The camera is worked out from the drawn place (`ComicPages.GROUND`), so that the same figures stand on the real street. The spot is searched within 150 m of the player, 15 to 75 ms here; where there is none, the drawn place stays.
+- While a picture is taken the screen shows its last frame and the game waits. No people, cars, markers or signs of the game on it.
+- `shaders/still.gdshader` paints it over: small things melt into flat areas with sharp edges, few tones.
+- Kept in memory for this city, with or without snow. Not on disk yet.
+- **Whoever is seen whole is the 3D person**, always, also in front of the drawn places: as they look now (jacket, haircut, season), with the lines and the face of the ink look, lit warm from the front and red from behind, cut out (`Stills._people`). Two turn to each other. Close-ups stay drawn.
+- Before there is a world (prologue) and in the trailers they come from `assets/comic/s-*.webp`: four of these people, taken with `stills=`. The drawn ones are gone.
+- Look at it: `tests/shot.tscn` with `stills=<folder>`, or `turn=<folder> backdrops=city`.
+- Test: `only=ink`.

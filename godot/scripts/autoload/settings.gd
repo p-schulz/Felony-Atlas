@@ -19,7 +19,7 @@ const RANGES := { "paint_brightness": [0, 100], "paint_saturation": [0, 200], "p
 	"brightness": [60, 180], "contrast": [50, 160], "saturation": [0, 200], "shade": [50, 300], "pitch": [10, 85], "peek_size": [50, 250], "eyes_much": [20, 150], "hard_damage": [10, 200], "hard_police": [30, 200], "hard_time": [50, 300], "ink": [30, 200],
 	"comic_brightness": [60, 180], "comic_contrast": [50, 160], "comic_saturation": [0, 200], "comic_warmth": [-100, 100], "comic_vignette": [0, 100], "comic_grain": [0, 300], "comic_rain": [20, 300] }   # sliders, in steps of 10 (pitch: 5)
 
-const CHOICES := { "eyes": ["all", "protan", "deutan", "tritan"], "ink_tint": ["pages", "cold", "sepia", "grey", "petrol"], "ink_accent": ["red", "amber", "petrol", "violet", "none"], "inked": ["off", "films", "moves", "always"], "films": ["dark", "ink", "city"], "day_minutes": [6, 12, 24, 48, 120, 240, 480, 1440, 0], "ui_scale": [0.75, 0.9, 1.0, 1.15, 1.3, 1.5], "text_size": [100, 125, 150, 175, 200], "names": ["invented", "real"], "scenes": ["comic", "film", "dialog"], "intro": ["both", "comic", "film", "none"], "comic_steps": [4, 6, 8, 12, 24], "comic_fps": [12, 24, 30, 60], "fps": [0, 30, 60, 90, 120, 144], "scale3d": [50, 60, 75, 85, 100], "msaa": [0, 1, 2, 3], "shadow_size": [2048, 4096, 8192], "view": [25, 35, 50, 75, 100, 125, 150], "objects": [30, 50, 75, 100, 150, 200], "detail": ["low", "medium", "high", "ultra"] }
+const CHOICES := { "eyes": ["all", "protan", "deutan", "tritan"], "ink_tint": ["pages", "cold", "sepia", "grey", "petrol"], "ink_accent": ["red", "amber", "petrol", "violet", "none"], "inked": ["off", "films", "moves", "always"], "films": ["dark", "ink", "city"], "backdrops": ["drawn", "city"], "day_minutes": [6, 12, 24, 48, 120, 240, 480, 1440, 0], "ui_scale": [0.75, 0.9, 1.0, 1.15, 1.3, 1.5], "text_size": [100, 125, 150, 175, 200], "names": ["invented", "real"], "scenes": ["comic", "film", "dialog"], "intro": ["both", "comic", "film", "none"], "comic_steps": [4, 6, 8, 12, 24], "comic_fps": [12, 24, 30, 60], "fps": [0, 30, 60, 90, 120, 144], "scale3d": [50, 60, 75, 85, 100], "msaa": [0, 1, 2, 3], "shadow_size": [2048, 4096, 8192], "view": [25, 35, 50, 75, 100, 125, 150], "objects": [30, 50, 75, 100, 150, 200], "detail": ["low", "medium", "high", "ultra"] }
 
 var light: bool = OS.has_feature("mobile")
 var touch: bool = OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios")
@@ -67,6 +67,7 @@ var values := {
 	"ink": 100,                                     # percent: how thick the outlines are
 	"inked": "films",                               # the city drawn in ink like the comic pages: "off", before the story pages ("films"), what "moves", "always"
 	"films": "dark",                                # films in the game: the light of Nocturne on black houses, "ink", or the "city" as it is
+	"backdrops": "drawn",                           # behind the people on the story pages: drawn places, or this "city" (Stills)
 	"leaves": "green",                              # until winter; season: blossom and autumn too
 	"textures": "plain" if light else "fine",       # fine: relief, and full size on the desktop
 	"lighting": "near" if light else "full",        # which lamps and headlights are real lights

@@ -600,6 +600,7 @@ func winter() -> float:
 var inked := 0.0                   # how far the city has turned to ink, see Main._inks
 ## How far the city has the light and the black houses of Nocturne, whatever its own time is: for films, see Main._dusks.
 var dusk := 0.0
+var still := false                 # a picture for the story pages is being taken (Stills): dark, and with the plain surfaces of the ink look
 const DUSK := "nocturne"
 func apply_lighting() -> void:
 	var w := weather
@@ -607,16 +608,18 @@ func apply_lighting() -> void:
 	var film: Era = Era.of(DUSK) if dusk > 0.0 and not coat and not semantic else null
 	var on := dusk if film else 1.0 if coat else 0.0
 	if film: coat = film.paint()
-	var key := Era.now.id + (str(Settings.painted()) + str(on) if coat else "") + season + ("%.2f" % inked if inked > 0.0 else "") + "%s|%s|%d|%d|%.3f|%.3f|%.3f|%.3f|%.2f|%s|%s|%d|%s|%s" % [w.event, grit, roundi(hour * 240.0), doy, w.rain, w.fog, w.cloud, w.snow, w.cover, glow, semantic, Settings.get_value("shade"), below, under]
+	var key := Era.now.id + (str(Settings.painted()) + str(on) if coat else "") + season + ("still" if still else "") + ("%.2f" % inked if inked > 0.0 else "") + "%s|%s|%d|%d|%.3f|%.3f|%.3f|%.3f|%.2f|%s|%s|%d|%s|%s" % [w.event, grit, roundi(hour * 240.0), doy, w.rain, w.fog, w.cloud, w.snow, w.cover, glow, semantic, Settings.get_value("shade"), below, under]
 	if key == _key: return
 	_key = key
-	RenderingServer.global_shader_parameter_set("wx_inked", inked if not semantic else 0.0)
+	RenderingServer.global_shader_parameter_set("wx_inked", 1.0 if still else inked if not semantic else 0.0)
 	var green: float = 1.0 if weather.event in ["", "xmas"] else Seasons.LIST[weather.event].get("bare", 1.0)
 	if plants: plants.set_season(season_day(), winter(), weather.event not in ["", "xmas"] or season != "", green)
 	if outskirts: outskirts.set_season(season_day(), winter(), season != "")
 	var high := Daylight.sun_position(lat, hour, doy)
+	if still: high.y = -14.0          # on those pages it is always night
 	light = Daylight.at(high, w.rain, w.fog, w.snow, w.cover, grit, Era.now, w.cloud)
 	if film: light.toward(Daylight.at(high, w.rain * 0.3, w.fog * 0.5, w.snow * 0.3, w.cover, grit, film, w.cloud * 0.3), on)      # rain does not wash the rust out of the sky
+	if still: for i in 3: light.sky[i] *= 1.9      # under a sky that one can see
 	var l := light
 	gloom = lerpf(Era.now.number("gloom", 0.0), film.number("gloom", 0.0), on) if film else Era.now.number("gloom", 0.0)
 	l.dark = maxf(l.dark, gloom)      # lamps burn at noon
@@ -642,7 +645,7 @@ func apply_lighting() -> void:
 	_air = (Vector3(l.hemi_sky.r, l.hemi_sky.g, l.hemi_sky.b) * 0.65 + Vector3(l.hemi_ground.r, l.hemi_ground.g, l.hemi_ground.b) * 0.35) * k + Vector3(l.sun_color.r, l.sun_color.g, l.sun_color.b) * l.sun_intensity / PI * 0.3
 	rs.global_shader_parameter_set("lx_night", night)
 	rs.global_shader_parameter_set("wx_grit", 1.0 if grit and not semantic else 0.0)
-	rs.global_shader_parameter_set("lx_hour", hour)
+	rs.global_shader_parameter_set("lx_hour", 21.0 if still else hour)
 	rs.global_shader_parameter_set("lx_semantic", 1.0 if semantic else 0.0)
 	for i in 3: rs.global_shader_parameter_set(["wx_sky_z", "wx_sky_m", "wx_sky_h"][i], Vector3(l.sky[i].r, l.sky[i].g, l.sky[i].b))
 	rs.global_shader_parameter_set("wx_glow", Vector3(1.0, 0.55, 0.25) * 0.24 * night)
@@ -701,7 +704,7 @@ func _paint(coat: Dictionary, on: float, as_built: bool) -> void:
 	var bright: float = Settings.get_value("paint_brightness") / 100.0
 	var full: float = Settings.get_value("paint_saturation") / 100.0
 	var way := Vector2.from_angle(deg_to_rad(coat.get("way", 0.0)))
-	rs.global_shader_parameter_set("wx_paint", Vector4(bright * coat.get("strength", 1.0) * even, full, float(as_built), on))
+	rs.global_shader_parameter_set("wx_paint", Vector4(bright * coat.get("strength", 1.0) * even, full, (2.0 if still else 1.0) if as_built else -1.0 if still else 0.0, on))
 	rs.global_shader_parameter_set("wx_paint_way", Vector4(way.x, way.y, coat.get("roofs", 0.3), coat.get("climb", 70.0)))
 	var tone := func(key: String, k: float) -> Vector3:
 		var c := Color(coat[key]).srgb_to_linear()

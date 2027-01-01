@@ -130,6 +130,14 @@ What stays drawn: everything inside, things in close-up, and the prologue, becau
 
 Order: trial with three places and one page, then your verdict, then the rest.
 
+**State: the trial is built, the verdict is open.** Street, phone booth and tower (`scripts/game/stills.gd`, `shaders/still.gdshader`); off by default, developer mode > Options > Graphics > Story backdrops. What it showed:
+
+- Drawn people with their whole body looked glued on. Decided: **drawn people only in close-ups; whoever is seen whole is the 3D person**, in front of the city and of drawn places alike.
+- They stand on the ground. One formula takes the camera from the drawn place: its horizon, its floor, the size of its people.
+- The ink of the pages on top was too much; the black houses with the plain surfaces of the ink look, painted over in flat areas, fit the figures better. Always at night, whatever the clock says, because the drawn places are.
+- A street works. The phone booth works, but it is the unlit green one of the game. A tower needs a tower: under 28 m the drawn one stays, so most German towns keep it. In Nocturne all three work.
+- Nothing is kept on disk yet, and the time a picture takes on a real graphics card is not measured.
+
 **Gate after stage 2**: if the city does not read as another game by then, hats will not save it.
 
 ## 5. Risks

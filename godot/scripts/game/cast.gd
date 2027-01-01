@@ -56,10 +56,13 @@ func clear() -> void:
 	for u: Classic.Unit in units.values() + _leaving: Game.classic.others.erase(u)
 	units.clear(); _leaving.clear(); _then = Callable()
 	if Cinema.on and Game.main.film.has_meta("scene"): Game.main.film.remove_meta("scene"); Game.main.film.stop()
+## Number and shirt of somebody from the story, or of a stranger.
+static func body_of(who: String, when := 0.0) -> Array:
+	return Story.data.characters.get(who, {}).get("body", [30000 + absi(hash([who, when])) % 9000, ["6c6f76", "3c5a72", "7a5a3c", "4c6b4a", "8a4a44"][absi(who.hash()) % 5]])
 func put(who: String, at: Vector3) -> Classic.Unit:
 	var q := Jobs.clear_spot(at)
 	var u := Game.witness.person(null, q, randf() * TAU)
-	var b: Array = Story.data.characters.get(who, {}).get("body", [30000 + absi(hash([who, Game.now])) % 9000, ["6c6f76", "3c5a72", "7a5a3c", "4c6b4a", "8a4a44"][absi(who.hash()) % 5]])
+	var b := body_of(who, Game.now)
 	u.officer.id = int(b[0]); u.officer.shirt_hex = ("0x" + str(b[1])).hex_to_int(); u.officer.state = 1; u.hp = 40
 	units[who] = u
 	return u

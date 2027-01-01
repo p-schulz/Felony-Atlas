@@ -96,11 +96,11 @@ void fragment() {
 		float h = clamp(up + 0.16 * (band - 0.5) + 0.03 * (fine - 0.5), 0.0, 1.0);
 		vec3 q = mix(wx_sky_h, wx_sky_m, smoothstep(0.0, 0.17, h));
 		q = mix(q, wx_sky_z, smoothstep(0.14, 0.46, h)) * (0.88 + 0.24 * fine);
-		q = mix(q, low, 0.6 * murk * (1.0 - 0.7 * wx_paint.z));
+		q = mix(q, low, 0.6 * murk * (1.0 - 0.7 * clamp(wx_paint.z, 0.0, 1.0)));
 		q *= mix(1.0, 0.08, smoothstep(-0.005, -0.04, d.y));          // below the horizon: land that is not there yet, and it is dark
 		c = mix(c, q, wx_paint.w);
 	}
-	if (wx_inked > 0.0) {
+	if (wx_inked > 0.0 && wx_paint.z > -0.5 && wx_paint.z < 1.5) {
 		// The sky of the comic: black above, red below, long clouds across it. The moon stays.
 		vec2 p = vec2(d.x + d.z, d.z - d.x) / (d.y + 0.12) * vec2(0.35, 1.1) + drift;
 		float band = fbm(p, 3) - 0.5, h = up + band * 0.20;

@@ -500,6 +500,7 @@ func _graphics_rows() -> Array[Dictionary]:
 		_choice("INK LOOK", "inked", [["off", "OFF"], ["films", "BEFORE STORY PAGES"], ["moves", "WHAT MOVES"], ["always", "WHILE PLAYING TOO"]], "BLACK, TWO TONES AND RED, LIKE THE STORY PAGES. WHAT MOVES: CARS, PEOPLE, THINGS AND BLASTS IN A CITY AS IT IS. WHILE PLAYING TOO: YOU DRIVE THROUGH THE COMIC")])
 	if Settings.get_value("inked") != "off": r.append(_item("ADJUST THE INK LOOK", _go.bind("tusche"), "TONES, SHADE AND COLOURS, WITH THE CITY TO LOOK AT. ALSO F6 WHILE YOU PLAY"))
 	r.append(_choice("FILMS", "films", [["dark", "DARK CITY"], ["ink", "INK"], ["city", "CITY AS IT IS"]], "SCENES, TALKS AND THE OPENING FILM. DARK CITY: BLACK HOUSES, LIT WINDOWS, A SKY LIKE RUST"))
+	if Settings.get_value("dev"): r.append(_choice("STORY BACKDROPS", "backdrops", [["drawn", "DRAWN"], ["city", "YOUR CITY"]], "WHAT IS BEHIND THE PEOPLE ON THE STORY PAGES. YOUR CITY: STREETS, PHONE BOOTH AND TOWERS FROM HERE. A TRIAL"))
 	if Settings.get_value("outline"): r.append(_slide("THICKNESS OF OUTLINES", "ink", "100 %: AS IT WAS. MORE: A FATTER PEN"))
 	r.append_array([_switch("PIXELS", "retro", "THE WHOLE GAME LIKE THIS MENU"), _head("DEVELOPERS"), _item("TOOLS", _go.bind("dev"), "PROFILER, RECORDINGS, WHAT COSTS WHAT"), _return()])
 	return r
