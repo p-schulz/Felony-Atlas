@@ -260,7 +260,7 @@
 				"per_list": ["Cars worth more", "share", 0, 1, "Per finished list"],
 				"per_list_most": ["Rises so often", "", 0, 50, ""]
 			} },
-		"money/tills": { "page": "money", "title": "Hold-ups: per step", "about": "", "kind": "column", "live": "now", "rows": "shop", "names": {"food": "Food", "medic": "Pharmacy", "clothes": "Clothes", "jewel": "Jeweller", "guns": "Gun shop", "firm": "Business", "bar": "Bar", "office": "Office", "depot": "Warehouse", "barber": "Barbershop"},
+		"money/tills": { "page": "money", "title": "Hold-ups: per step", "about": "", "kind": "column", "live": "now", "rows": "shop", "names": {"food": "Food", "medic": "Pharmacy", "clothes": "Clothes", "jewel": "Jeweller", "guns": "Gun shop", "firm": "Business", "bar": "Bar", "office": "Office", "depot": "Warehouse", "barber": "Barbershop", "store": "Shop in a mall"},
 			"cols": ["Money", "$", 0, 5000, "On the counter, every step"] },
 		"money/holdup": { "page": "money", "title": "Hold-ups", "about": "", "kind": "list", "live": "now",
 			"cols": {

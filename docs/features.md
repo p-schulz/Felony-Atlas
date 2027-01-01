@@ -127,6 +127,7 @@ Everything, sorted. The short version is in the [README](../README.md#the-short-
 
 - **Shop robberies.** Walk up with a gun. The money comes slowly, the police don't. One owner in four has a gun as well.
 - **Jewellers.** The till is the boring part. The showcases are glass, a bat is a bat, and what lay inside goes into your pockets. Then somebody has to buy it, and every trader pays something else.
+- **Malls.** Two floors, escalators, about twenty shops and a fountain, behind glass doors in the largest buildings of the city. In from one street, out into another. Rob something and the shutters come down, security loses its manners, and the police take the escalator.
 - **Banks, in stages.** Look around, find a crew, a car, a way in and a way out. The way out is the part people forget.
 - **Armoured vans.** They drive around with money. You see where this is going.
 - **Goods.** Buy cheap in one district, sell in another. Prices change daily. It's an MBA, but honest.
@@ -197,6 +198,7 @@ Everything, sorted. The short version is in the [README](../README.md#the-short-
 - **Achievements.** 57 of them. Each one unlocks a cheat, so crime does pay, eventually. [The list](achievements.md), if you like spoilers.
 - **Cheats.** 57 as well. Never wanted, super punch, a fire engine out of nowhere.
 - **A prologue in comic pages.** Who draws the map, what happens to streets that are not on it, and who rings the bell. Before the first day of a new world, or any time under Trailer.
+- **A console.** For developers, and for people who open settings called developer mode. 29 commands, [all of them here](../README.md#console).
 - **An opening film for every new world.** Your town from above, one of its streets, a ringing phone, you. Shot on location, because it is your town. Any key skips it, we know you.
 - **Photo mode and replay.** The last twelve seconds, from the angle where it looked intended.
 

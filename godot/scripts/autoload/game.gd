@@ -30,6 +30,7 @@ var damage := Damage.new()
 var shutter: Shutter
 var places: Places
 var garages: Garages
+var malls: Malls
 var towing := Towing.new()
 var race := Race.new()
 var route := Route.new()
@@ -134,7 +135,7 @@ func resize(k: float) -> void:
 	var f := k / size
 	if f == 1.0: return
 	size = k; fit_houses()
-	garages.clear()
+	garages.clear(); malls.clear()
 	if traffic: traffic.set_size(k)
 	var cars := {}
 	for i in parked.size(): cars[parked.at(i)] = true

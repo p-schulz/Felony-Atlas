@@ -68,7 +68,8 @@ func _draw() -> void:
 			for r: Rooms.Room in Game.indoors.house.rooms:
 				var e := PackedVector2Array()
 				for q in r.corners(): e.append(c + (Vector2(q.x - p.x, p.y - q.y) * s).rotated(turn))
-				if Array(e).all(func(q: Vector2) -> bool: return _in(q - c, 2.0)): draw_colored_polygon(e, Color("7d97b8"))
+				if Game.indoors.mall and absf(r.z - p.h) > 2.3: continue
+				for part in Geometry2D.intersect_polygons(e, _edge(2.0)): draw_colored_polygon(part, Color("7d97b8") if r.kind != "mall_hall" else Color("a9bfd8"))
 		else: for l in Game.below.lines if Game.below.on() else Game.tunnels.lines:
 			var tube := PackedVector2Array()
 			for q in l: tube.append(c + (Vector2(q.x - p.x, p.y - q.y) * s).rotated(turn))
@@ -98,6 +99,7 @@ func _draw() -> void:
 		dot.call(u.car.x, u.car.y, Color("8d939a") if u.leaving else (Color("ff3b3b") if blink else Color("3b6bff")), 3.4)
 		if u.officer: dot.call(u.officer.x, u.officer.y, Color("9fb3ff"), 2.0)
 	for u in k.others:
+		if Game.indoors.mall and u.side_of == "civil": continue      # half a hundred customers
 		var o: RefCounted = u.car if u.car else u.officer
 		dot.call(o.x, o.y, (Color("ffffff") if blink or not u.car else Color("ff4a3a")) if u.side_of == "medic" else Color("ff5ad0"), 3.0 if u.car or u.side_of != "medic" else 1.8)
 	if k.on:

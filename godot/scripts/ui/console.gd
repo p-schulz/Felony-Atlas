@@ -117,7 +117,7 @@ func enter(line: String) -> String:
 func _words(name_: String) -> Array:
 	match name_:
 		"help": return COMMANDS.keys()
-		"tp": return Places.KINDS.keys() + ["home", "car", "mission", "marker"]
+		"tp": return Places.KINDS.keys().filter(func(k: String) -> bool: return k != "store") + ["home", "car", "mission", "marker"]
 		"give": return Weapons.LIST.keys() + ["all"]
 		"cheat": return Feats.CHEATS.keys()
 		"car": return Game.VEHICLES.keys()

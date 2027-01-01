@@ -248,13 +248,13 @@ void emit_sites(Gen &g, Places &pl, const HeightFn &surface) {
 		Tags t;
 		t.set("fence_type", "site"); t.set("height", "2");
 		Pts pieces;
-		// Where a street runs through the site there is no fence on it.
+		// Where a street runs through the site there is no fence on it, nor over the stairs of a station.
 		if (g.o.scenery) {
 			Pts run;
 			auto flush = [&] { if (run.size() >= 2) emit_fence(g, pl, surface, run, t, id, gates); run.clear(); };
 			for (size_t i = 0; i + 1 < line.size(); i++) {
 				bool street = false;
-				for (int k = 0; k <= 5 && !street; k++) { Places::Hit hit; street = pl.carriageway(line[i].x + (line[i + 1].x - line[i].x) * k / 5, line[i].y + (line[i + 1].y - line[i].y) * k / 5, hit); }
+				for (int k = 0; k <= 5 && !street; k++) { Places::Hit hit; street = by_well(g, line[i].x + (line[i + 1].x - line[i].x) * k / 5, line[i].y + (line[i + 1].y - line[i].y) * k / 5, 0.4) || pl.carriageway(line[i].x + (line[i + 1].x - line[i].x) * k / 5, line[i].y + (line[i + 1].y - line[i].y) * k / 5, hit); }
 				if (street) { flush(); continue; }
 				if (run.empty()) run.push_back(line[i]);
 				run.push_back(line[i + 1]);

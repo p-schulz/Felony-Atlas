@@ -37,6 +37,7 @@ static func make(name: String, door: Vector2, yaw: float, salt: int) -> House:
 		if bad == 0: break
 	return best
 func _init(name: String, door: Vector2, yaw: float, salt: int) -> void:
+	if name == "": return           # a Mall makes its own
 	Rooms.open()
 	kind = name; data = Rooms.data.houses[name]; at = door; inward = yaw; k = Game.size
 	plan.unit = k; plan.size = k; plan.rng.seed = salt
@@ -195,12 +196,13 @@ func near(q: Vector2) -> Vector2i:
 			if e < d: d = e; best = n
 		if best.x >= 0: return best
 	return Vector2i(-1, -1)
-func path(a: Vector2, b: Vector2) -> PackedVector2Array:
+## The heights only matter where there is more than one floor (Mall).
+func path(a: Vector2, b: Vector2, _ha := NAN, _hb := NAN) -> PackedVector2Array:
 	var i := near(a)
 	var j := near(b)
 	return PackedVector2Array() if i.x < 0 or j.x < 0 else way.get_point_path(i, j)
 ## Nothing but floor between the two.
-func clear(a: Vector2, b: Vector2) -> bool:
+func clear(a: Vector2, b: Vector2, _ha := NAN, _hb := NAN) -> bool:
 	var n := ceili(a.distance_to(b) / 0.3)
 	for i in range(1, n): var q := a.lerp(b, float(i) / n); if not plan.rooms.inside(q.x, q.y, DEPTH, 0.1): return false
 	return true
@@ -214,6 +216,12 @@ func spot(room: int, rng: RandomNumberGenerator = null) -> Vector2:
 		var c := Vector2i(((q - way.offset) / way.cell_size).round())
 		if way.region.has_point(c) and not way.is_point_solid(c): return way.get_point_position(c)
 	return Vector2.INF
+func floor_at(_q: Vector2, _h: float) -> float: return DEPTH
+## Something stands there now that was not in the plan.
+func bar(q: Vector2, yaw: float, half: Vector2, _h: float) -> void:
+	for i in way.region.size.x: for j in way.region.size.y:
+		var o := (way.get_point_position(Vector2i(i, j)) - q).rotated(-yaw)
+		if absf(o.x) < half.x and absf(o.y) < half.y: way.set_point_solid(Vector2i(i, j))
 ## Where one is served: a counter, else a desk or the bed. {}: nowhere.
 func desk() -> Dictionary:
 	var best := INF
@@ -235,5 +243,5 @@ func posts() -> Array[Dictionary]:
 			var here := Vector2(q[0].x, q[0].y)
 			var s := here + Vector2(d.serve[0], d.serve[1]).rotated(q[1]) * k
 			var t: Vector2 = here + Vector2(d.staff[0], d.staff[1]).rotated(q[1]) * k if d.has("staff") else Vector2.INF
-			o.append({ "name": name, "at": here, "yaw": q[1], "serve": s, "staff": t, "desk": name.begins_with("desk"), "room": rooms.find_custom(func(r: Rooms.Room) -> bool: return Geometry2D.is_point_in_polygon(here, r.corners())) })
+			o.append({ "name": name, "at": here, "yaw": q[1], "serve": s, "staff": t, "desk": name.begins_with("desk"), "room": rooms.find_custom(func(r: Rooms.Room) -> bool: return absf(r.z - q[0].z) < 1.0 and Geometry2D.is_point_in_polygon(here, r.corners())) })
 	return o

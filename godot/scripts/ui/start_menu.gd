@@ -56,6 +56,7 @@ const TIPS: Array[String] = [
 	"Pressing the attack while running pushes. Standing still, it punches.",
 	"Bicycles fit where police cars do not.",
 	"The map shows shops, garages and people with work.",
+	"The glass doors of a mall lead to other streets. The police know that too, but later.",
 	"Boats lie at the shore of larger waters. You swim like a filing cabinet.",
 ]
 const KEYS := {
@@ -494,7 +495,7 @@ func _graphics_rows() -> Array[Dictionary]:
 		_choice("TEXTURES", "textures", [["fine", "FINE"], ["plain", "PLAIN"]], "FINE: RELIEF AND FULL SIZE, TAKES MORE GRAPHICS MEMORY")])
 	r.append(_switch("SKY", "sky", "CLOUDS, STARS, MOON AND LOW SUN IN THE TILTED VIEW. OFF: PLAIN HAZE"))
 	r.append(_switch("CLOUD SHADOWS", "cloud_shadows", "CLOUDS KEEP THE SUN OFF WHOLE STREETS AND MOVE ON"))
-	if plus: r.append_array([_choice("LAMPS", "lighting", [["full", "ALL REAL"], ["near", "NEAREST"]], "NEAREST: FASTER, LIGHT FURTHER AWAY IS PAINTED"), _switch("REFLECTIONS", "mirrors", "LAMPS AND SIGNS IN WET STREETS. DESKTOP ONLY"), _switch("SOFT CORNERS", "contact", "DARKER WHERE THINGS MEET. DESKTOP ONLY")])
+	if plus: r.append_array([_choice("LAMPS", "lighting", [["full", "ALL REAL"], ["near", "NEAREST"]], "NEAREST: FASTER, LIGHT FURTHER AWAY IS PAINTED"), _switch("SHADOWS INDOORS", "room_shadows", "WALLS, FURNITURE AND PEOPLE IN THE LIGHT OF THE LAMPS. NEEDS ALL LAMPS REAL. DESKTOP ONLY"), _switch("REFLECTIONS", "mirrors", "LAMPS AND SIGNS IN WET STREETS. DESKTOP ONLY"), _switch("SOFT CORNERS", "contact", "DARKER WHERE THINGS MEET. DESKTOP ONLY")])
 	r.append_array([_switch("GLOW", "glow", "BLOOM AND COLOUR GRADE"), _head("LOOK"), _choice("STYLE", "style", [["gritty", "GRITTY"], ["clean", "CLEAN"]], "GRITTY: DUST BY DAY, VIOLET NIGHTS. CLEAN: AS IT WAS"), _item("CONTRAST AND COLOUR", _go.bind("look"), "SUN AND SHADE, CONTRAST, SATURATION"),
 		_choice("LEAVES", "leaves", [["green", "GREEN TILL WINTER"], ["season", "BY SEASON"]], "BY SEASON: BLOSSOM, AUTUMN, BARE IN WINTER"), _switch("OUTLINES", "outline", "INK LINES AROUND CARS, PEOPLE AND THINGS. LOOKS LIKE A COMIC"),
 		_choice("INK LOOK", "inked", [["off", "OFF"], ["films", "BEFORE STORY PAGES"], ["moves", "WHAT MOVES"], ["always", "WHILE PLAYING TOO"]], "BLACK, TWO TONES AND RED, LIKE THE STORY PAGES. WHAT MOVES: CARS, PEOPLE, THINGS AND BLASTS IN A CITY AS IT IS. WHILE PLAYING TOO: YOU DRIVE THROUGH THE COMIC")])

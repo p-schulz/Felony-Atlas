@@ -51,6 +51,15 @@ bool of_station(const Net &net, const Way &w, const std::vector<V2> &tracks) {
 	return false;
 }
 
+/// In the stairs of a station or right before them.
+bool by_well(const Gen &g, double x, double y, double off) {
+	for (const auto &w : g.out.wells) {
+		const double dx = x - w.x, dy = y - w.y, c = std::cos(w.yaw), s = std::sin(w.yaw), l = dx * c + dy * s;
+		if (l > -1.4 - off && l < w.len + off && std::fabs(dy * c - dx * s) < w.wide / 2 + off) return true;
+	}
+	return false;
+}
+
 void emit_wells(Gen &g, Places &pl, const HeightFn &surface) {
 	const Net &net = g.net;
 	// Where tracks run below. No stairs into nowhere.

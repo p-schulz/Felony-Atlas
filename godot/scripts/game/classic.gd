@@ -194,6 +194,7 @@ func changed(what: int) -> void:
 ## Where the police go: to the player while they see them, then around the last place.
 func _lead(u: Unit) -> Vector2:
 	var p := Game.player
+	if Game.indoors.mall: return Game.indoors.front()
 	if known == Vector2.INF: known = Vector2(p.x, p.y)
 	if seen < 1.5: u.hunt = Vector2.INF; return Vector2(p.x, p.y) + (Vector2(p.vx, p.vy) * 0.4 if p.car else Vector2.ZERO)
 	var here := Vector2(u.officer.x, u.officer.y) if u.officer else Vector2(u.car.x, u.car.y)
@@ -316,8 +317,8 @@ func _step_officer(u: Unit, to: Vector2, dt: float, speed := 5.3) -> void:
 	var m := Game.map
 	var here := Vector2(o.x, o.y)
 	if o.h < Below.EDGE:
-		if Game.indoors.on() and not Game.indoors.house.clear(here, to):
-			if u.foot_path.is_empty() or _t - u.foot_path_at > 0.8: u.foot_path = Game.indoors.house.path(here, to); u.foot_path_at = _t
+		if Game.indoors.on() and not Game.indoors.house.clear(here, to, o.h, Game.player.h):
+			if u.foot_path.is_empty() or _t - u.foot_path_at > 0.8: u.foot_path = Game.indoors.house.path(here, to, o.h, Game.player.h); u.foot_path_at = _t
 			while u.foot_path.size() > 1 and here.distance_to(u.foot_path[0]) < 0.35: u.foot_path.remove_at(0)
 			if u.foot_path: to = u.foot_path[0]
 	elif not Game.tunnels.covered(o.x, o.y, o.h) and not m.nav_clear(o.x, o.y, to.x, to.y):
@@ -362,7 +363,7 @@ func _update_police(dt: float) -> void:
 				_step_officer(u, Vector2(c.x, c.y), dt)
 				if c.distance_to_point(o.x, o.y) < 1.0: u.officer = null
 			else:
-				_step_officer(u, Game.boats.landing if Game.boats.landing != Vector2.INF else known if seen > 1.5 and known != Vector2.INF else _nearest_on_box(o.x, o.y, p.car) if driving else Vector2(p.x, p.y), dt)
+				_step_officer(u, Vector2(p.x, p.y) if o.h < Below.EDGE and Game.indoors.mall else Game.boats.landing if Game.boats.landing != Vector2.INF else known if seen > 1.5 and known != Vector2.INF else _nearest_on_box(o.x, o.y, p.car) if driving else Vector2(p.x, p.y), dt)
 				if o.is_limp(): _run_car(u, dt, Intent.parked()); continue
 				var got := absf(o.h - p.h) < 1.5 and (p.car.distance_to_point(o.x, o.y) < 0.9 and p.speed() < 1.5 if driving else Vector2(o.x - p.x, o.y - p.y).length() < 1.0)
 				u.grab = u.grab + dt if got else 0.0
@@ -384,7 +385,7 @@ func _sees(x: float, y: float, h: float) -> bool:
 	var p := Game.player
 	if Game.tunnels.apart(x, y, h): return false
 	if Game.tunnels.on: return Game.map.sight(x, y, p.x, p.y, p.h + 1.3)
-	if Game.indoors.on(): return h < Below.EDGE and Game.indoors.house.clear(Vector2(x, y), Vector2(p.x, p.y))
+	if Game.indoors.on(): return h < Below.EDGE and Game.indoors.house.clear(Vector2(x, y), Vector2(p.x, p.y), h, p.h)
 	if Game.below.on(): return false
 	return Game.map.sight(x, y, p.x, p.y, p.h + 1.3) if Game.boats.at_sea() else Game.map.nav_clear(x, y, p.x, p.y)
 ## From heat 3 officers shoot, gang members always: `chance` falls with the distance.
@@ -427,7 +428,7 @@ func _update_others(dt: float) -> void:
 			u.awake = d < 20.0 and _sees(o.x, o.y, o.h) or fired < 0.2 and d < 40.0
 			if u.awake: u.cool = randf_range(0.4, 1.4)
 			continue
-		if d > 9.0 or not (Game.indoors.house.clear(Vector2(o.x, o.y), Vector2(p.x, p.y)) if Game.indoors.on() else Game.map.nav_clear(o.x, o.y, p.x, p.y)): _step_officer(u, Vector2(p.x, p.y), dt)
+		if d > 9.0 or not (Game.indoors.house.clear(Vector2(o.x, o.y), Vector2(p.x, p.y), o.h, p.h) if Game.indoors.on() else Game.map.nav_clear(o.x, o.y, p.x, p.y)): _step_officer(u, Vector2(p.x, p.y), dt)
 		else: o.state = 1; o.yaw = (Vector2(p.x, p.y) - Vector2(o.x, o.y)).angle(); o.place(o.x, o.y, o.h, o.yaw)
 		_shoot_back(u, dt)
 ## The player drives into someone who is not part of the traffic.

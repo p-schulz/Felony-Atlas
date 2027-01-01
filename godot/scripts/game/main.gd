@@ -82,6 +82,7 @@ func _ready() -> void:
 	Game.places = Places.new()
 	add_child(Game.places)
 	Game.garages = Garages.new(); add_child(Game.garages)
+	Game.malls = Malls.new(); add_child(Game.malls)
 	Game.witness = Witness.new()
 	add_child(Game.witness)
 	Game.marks = Marks.new()
@@ -833,7 +834,8 @@ func _setting_changed(key: String) -> void:
 		"event": celebrate(Seasons.chosen(str(world.package.manifest.get("country"))))
 		"classic": Game.classic.set_enabled(v)
 		"size": Game.resize(v / 100.0); view.view.set_size(Game.size)
-		"lighting": world.set_lights(v)
+		"lighting": world.set_lights(v); Game.indoors.paint(); Game.below.paint()
+		"room_shadows": Game.indoors.paint(); Game.below.paint()
 		"textures": world.mats.set_detail(); view.set_detail()
 		"leaves": world._key = ""
 		"traffic_radius":
@@ -1365,7 +1367,7 @@ func advance(dt: float, input: Intent) -> void:
 	if absf(Game.scanner.amount - _survey) > 0.001: _survey = Game.scanner.amount; _apply_screen()
 	Game.jobs.update(dt)
 	Game.places.update()
-	Game.garages.update(dt); Game.towing.update()
+	Game.garages.update(dt); Game.malls.update(dt); Game.towing.update()
 	Game.stunts.update(dt)
 	Game.finds.update(dt)
 	Game.cameras.update(dt)
@@ -1437,6 +1439,7 @@ func _draw_agents() -> void:
 	elif Game.tumble.active: peds.append(Game.tumble.ped)
 	elif Game.town.hidden(): pass
 	elif not k.frozen() and not (Cinema.on and film.alone): peds.append(p.ped)
+	if Game.indoors.mall: peds = peds.filter(func(q: PedBody) -> bool: return Game.indoors.shows(q.h))
 	view.view.set_rain(world.weather.rain)
 	if view.view.has_method("set_held"): view.view.set_held(_inked and Cinema.on)       # not in libraries built before 1.5
 	view.set_eye(get_viewport().get_camera_3d().global_position, world.air())

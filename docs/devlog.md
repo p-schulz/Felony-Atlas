@@ -106,6 +106,14 @@ For the technical version there is [progress.md](progress.md).
 97. [Nothing, but cloudy](#97-nothing-but-cloudy)
 98. [Show your teeth](#98-show-your-teeth)
 99. [The customer is holding a controller](#99-the-customer-is-holding-a-controller)
+100. [A city painted black](#100-a-city-painted-black)
+101. [Your street, as scenery](#101-your-street-as-scenery)
+102. [Towed](#102-towed)
+103. [Commands](#103-commands)
+104. [An alphabet of crime](#104-an-alphabet-of-crime)
+105. [Stairs to a wall](#105-stairs-to-a-wall)
+106. [Closed for stocktaking](#106-closed-for-stocktaking)
+107. [Everybody has a shadow](#107-everybody-has-a-shadow)
 
 ## 1. The port
 
@@ -1553,6 +1561,143 @@ If the question comes up while you are running, the button you are already press
 <table><tr>
 <td width="50%"><img src="devlog/ask-1.jpg" alt="With a keyboard."><br><sub>With a keyboard.</sub></td>
 <td width="50%"><img src="devlog/ask-2.jpg" alt="With a controller. Same rolls."><br><sub>With a controller. Same rolls.</sub></td>
+</tr></table>
+
+## 100. A city painted black
+
+*1 January*
+
+**First version:** there was an era called 1926. It felt like a museum with traffic.
+
+**Now:** there is Nocturne, which is what 1926 would have been with more money and less daylight. The same Stuttgart, painted black from the top down. Towers stand on the larger plots, with suns, fans and organ pipes on their heads. Twelve cars have bonnets that arrive well before the driver. Everybody owns a coat, and the men have shoulders to hang it on. Six in ten wear a hat, until they fall over.
+
+Searchlights look for something in the sky. They have not found it. The police helicopter has been replaced by an airship, which is slower, longer and a great deal more disappointed in you. It can be shot down. It takes its time about that, too.
+
+The first brightness was much too cheerful. It is now at ten per cent, at noon.
+
+It is an experiment and hides behind developer mode. The light does not: every film in the game has it now, because it turned out that the city looks better when it has given up.
+
+<table><tr>
+<td width="50%"><img src="devlog/noct-1.jpg" alt="Noon."><br><sub>Noon.</sub></td>
+<td width="50%"><img src="devlog/noct-2.jpg" alt="Somewhere in there is a pharmacy."><br><sub>Somewhere in there is a pharmacy.</sub></td>
+</tr></table>
+
+<table><tr>
+<td width="50%"><img src="devlog/noct-3.jpg" alt="The draft. Everybody has an alibi and a tailor."><br><sub>The draft. Everybody has an alibi and a tailor.</sub></td>
+<td width="50%"><img src="devlog/noct-4.jpg" alt="A taxi. Parking spaces were longer then."><br><sub>A taxi. Parking spaces were longer then.</sub></td>
+</tr></table>
+
+## 101. Your street, as scenery
+
+*1 January*
+
+**First version:** the comic pages showed a street. Somebody had drawn it, it was a good street, and it was in no particular city.
+
+**Now:** there is a trial in which the pages use yours. The game finds a lonely spot near you, tidies it, turns on a light in the phone booth, takes a picture and paints it over until it looks as if it took a week. Cars, people and signs of the game are asked to leave for this. It knows nine places: a street, an alley, a bridge, a tunnel, a roof and a few more where nobody meets for good reasons.
+
+It stays a trial, switched off, because the drawn ones are still better at being nowhere.
+
+What did stay is that people seen from head to toe are now the real figures from the game, in the jacket and haircut they have today. Close-ups are drawn. Nobody should have to be in 3D at that distance.
+
+The same week two strangers in the story trailer were both called Pavel, and one of them was a woman. Around them three people walked through a clothes shop, by way of its wall. All of them have been spoken to.
+
+<table><tr>
+<td width="50%"><img src="devlog/stage-1.jpg" alt="Drawn. It could be anywhere, and it is."><br><sub>Drawn. It could be anywhere, and it is.</sub></td>
+<td width="50%"><img src="devlog/stage-2.jpg" alt="Yours, painted over. That lamp post exists."><br><sub>Yours, painted over. That lamp post exists.</sub></td>
+</tr></table>
+
+## 102. Towed
+
+*1 January*
+
+**First version:** you parked a lorry across four lanes, walked away, and it stood there until the end of time. The traffic behind it did, too.
+
+**Now:** it is towed. Ten minutes, or two and a half if it blocks a lane. You get a note about a parking violation and no bill, which is how you can tell that this is a game.
+
+What you want to keep goes into the garage. Your safe house has one, next to the door, with a shutter that opens when you drive up. Inside, the car is repaired for nothing and kept. The shutter does not open while the police are behind you. It has principles, or a camera.
+
+The last car you used is now also remembered, with its dents.
+
+One safe house in the north of Stuttgart stood in a courtyard without any way in. It had been very safe. Every place in the game now has to prove that one can walk from it to a street.
+
+<table><tr>
+<td width="50%"><img src="devlog/tow-1.jpg" alt="Coming home. The stairs are for people without a car."><br><sub>Coming home. The stairs are for people without a car.</sub></td>
+<td width="50%"><img src="devlog/tow-2.jpg" alt="Home. A hole in the house shows the car. The neighbours see a wall."><br><sub>Home. A hole in the house shows the car. The neighbours see a wall.</sub></td>
+</tr></table>
+
+## 103. Commands
+
+*1 January*
+
+**First version:** the player could jump over a van from a standstill and climb the whole front of a house in office shoes. Nobody had asked for it, and everybody used it.
+
+**Now:** a jump gets you over a car, or onto it. It then drives off with you, until it gets too fast and continues alone. Three metres is the most anybody climbs: walls, fences, sheds. Whole houses are for developers.
+
+Developers also got a console. F7, a blinking line, 29 commands. `heat 5` if the evening is slow, `car bus` if it is raining, `tp mall` if you need shoes. It was written for testing. There is a list in the [README](../README.md#console), and we are sure it will only be used for testing.
+
+<table><tr>
+<td width="50%"><img src="devlog/con-1.jpg" alt="A van, please, and three stars. Not everything can be had."><br><sub>A van, please, and three stars. Not everything can be had.</sub></td>
+</tr></table>
+
+## 104. An alphabet of crime
+
+*1 January*
+
+**First version:** places on the map were circles with letters. G was a garage, W sold guns, H was your home, and S was a boat. There was a legend. Everybody loved the legend, in the sense that nobody could do without it.
+
+**Now:** a burger is a burger. A cocktail glass is a bar, a striped pole is a barber. Food goes by its sign, so the pizzeria and the ice cream parlour no longer look like the same F.
+
+There are fifty of them on one sheet, drawn for this game, all of them by a script that has never eaten a burger.
+
+<table><tr>
+<td width="50%"><img src="devlog/icons-1.jpg" alt="Before. S is for boat."><br><sub>Before. S is for boat.</sub></td>
+<td width="50%"><img src="devlog/icons-2.jpg" alt="Now. The legend got longer, and nobody needs it."><br><sub>Now. The legend got longer, and nobody needs it.</sub></td>
+</tr></table>
+
+## 105. Stairs to a wall
+
+*1 January*
+
+**First version:** the underground in Stuttgart had 39 entrances. 16 of them led down a flight of stairs to a dark wall, and that was it. In Stuttgart one does not notice this at once. It could have been the construction site.
+
+The reason was arithmetic. A staircase belonged to a station if its middle was near enough. Platforms are long, and the stairs are at their ends, which is the whole idea of a platform.
+
+**Now:** the distance counts from the platform, and all 39 lead somewhere. A script walked down every one of them. Two had been blocked by a fence and by a rack for bicycles. Those have been moved, on the same day. We mention it in case anybody from the city council is reading.
+
+## 106. Closed for stocktaking
+
+*1 January*
+
+**First version:** the question was whether the map knows what a shopping mall looks like from the inside. It does not. It knows where the wall is.
+
+**Now:** the malls are made up. They stand behind the walls of the largest buildings in the city: glass doors, brass, a name over them that no investor was asked about. Inside are two floors, escalators, a fountain, a large globe and about twenty shops, with one jeweller, upstairs, as far from the doors as possible.
+
+There are up to four doors, in different streets. In from one, out into another is the best thing about the building, and it is free. For everything else there is a procedure: the shutters come down after three seconds, three guards stop giving directions, and the police come in through the door nearest to their car and take the escalator. They keep to the right on it.
+
+At night it is closed. There is glass in the doors, and you have seen what this game does with glass. Nobody rings an alarm until a guard looks at you, so the trick is not to be looked at. It is a good trick if you can do it.
+
+The first clothes shops had put so many racks between the door and the till that nobody could pay. We checked with real shops and it is the same there.
+
+<table><tr>
+<td width="50%"><img src="devlog/mall-1.jpg" alt="An entrance. The building behind it is real and knows nothing."><br><sub>An entrance. The building behind it is real and knows nothing.</sub></td>
+<td width="50%"><img src="devlog/mall-2.jpg" alt="The hall. The benches are for whoever was brought along."><br><sub>The hall. The benches are for whoever was brought along.</sub></td>
+</tr></table>
+
+## 107. Everybody has a shadow
+
+*1 January*
+
+**First version:** rooms had lamps, and the lamps lit everything evenly, the floor below the tables included. Four of them did throw real shadows. You had to know where to look, and we had to look it up.
+
+**Now:** eight lamps around you do it properly. Walls, chairs, people. The other half of the work was taking light away: most of it had been painted on, and painted light shines under tables.
+
+None of it is calculated beforehand. That would be usual, but the rooms do not exist until you open the door. As long as nobody moves, a shadow costs nothing. In this game that is never for long.
+
+There is a switch for it, on the desktop. What it costs there has not been measured. We have a computer without a graphics card, and its opinion on graphics is always the same.
+
+<table><tr>
+<td width="50%"><img src="devlog/lamp-1.jpg" alt="Before. Light with no particular origin."><br><sub>Before. Light with no particular origin.</sub></td>
+<td width="50%"><img src="devlog/lamp-2.jpg" alt="Now. Everybody looks a little guiltier."><br><sub>Now. Everybody looks a little guiltier.</sub></td>
 </tr></table>
 
 ---
