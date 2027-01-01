@@ -511,7 +511,7 @@ func air() -> float:
 	if not is_nan(air_fixed): return air_fixed
 	var a := absf(lat)
 	var year := cos((doy - (201 if lat >= 0.0 else 18)) * TAU / 365.0)
-	var dull := clampf(maxf(weather.rain * 2.0, maxf(weather.fog, weather.snow * 2.0)), 0.0, 1.0)
+	var dull := clampf(maxf(weather.rain * 2.0, maxf(maxf(weather.fog, weather.cloud), weather.snow * 2.0)), 0.0, 1.0)
 	var t := 27.5 - 0.0072 * a * a + 0.195 * a * year + (5.0 - 3.5 * dull) * cos((hour - 15.0) * TAU / 24.0) - 3.0 * weather.rain
 	return minf(t, 3.0 - 5.0 * maxf(weather.snow, weather.cover)) if weather.snow > 0.05 or weather.cover > 0.2 else t
 func preset_hour(name: String) -> float: return Daylight.preset_hour(name, lat, doy)
@@ -554,12 +554,13 @@ func step(dt: float) -> void:
 	elif was - hour > 12.0: day += 1
 	elif hour - was > 12.0: day = maxi(1, day - 1)       # the clock was turned back
 	clock = fmod(clock + dt, 3600.0)
-	weather.step(dt, season_day(), clampf(light.sun_intensity / 2.0, 0.0, 1.0) if light else 0.5)
+	weather.step(dt, season_day(), smoothstep(0.0, 20.0, Daylight.sun_position(lat, hour, doy).y))
 	apply_lighting()
 	var rs := RenderingServer
 	rs.global_shader_parameter_set("wx_wet", weather.wet)
 	rs.global_shader_parameter_set("wx_rain", weather.rain)
-	rs.global_shader_parameter_set("wx_puddle", mats.puddle_level(weather.puddles))
+	rs.global_shader_parameter_set("wx_puddle", mats.puddle_level(minf(weather.puddles, Weather.FULL)))
+	rs.global_shader_parameter_set("wx_soak", weather.soak())
 	rs.global_shader_parameter_set("wx_snow", weather.cover)
 	rs.global_shader_parameter_set("wx_fall", weather.snow)
 	rs.global_shader_parameter_set("wx_time", clock)
@@ -589,11 +590,11 @@ func veil(yes: bool) -> void:
 ## How bare the trees are whatever the setting says: in winter, at Christmas, and when it snows.
 func winter() -> float:
 	var d := float(season_day())
-	return maxf(1.0 if weather.xmas else smoothstep(0.08, 0.35, weather.snow), maxf(1.0 - smoothstep(55.0, 70.0, d), smoothstep(328.0, 342.0, d)))
+	return maxf(1.0 if weather.xmas else maxf(smoothstep(0.08, 0.35, weather.snow), smoothstep(0.5, 0.9, weather.cover)), maxf(1.0 - smoothstep(55.0, 70.0, d), smoothstep(328.0, 342.0, d)))
 var inked := 0.0                   # how far the city has turned to ink, see Main._inks
 func apply_lighting() -> void:
 	var w := weather
-	var key := Era.now.id + season + ("%.2f" % inked if inked > 0.0 else "") + "%s|%s|%d|%d|%.3f|%.3f|%.3f|%.2f|%s|%s|%d|%s|%s" % [w.event, grit, roundi(hour * 240.0), doy, w.rain, w.fog, w.snow, w.cover, glow, semantic, Settings.get_value("shade"), below, under]
+	var key := Era.now.id + season + ("%.2f" % inked if inked > 0.0 else "") + "%s|%s|%d|%d|%.3f|%.3f|%.3f|%.3f|%.2f|%s|%s|%d|%s|%s" % [w.event, grit, roundi(hour * 240.0), doy, w.rain, w.fog, w.cloud, w.snow, w.cover, glow, semantic, Settings.get_value("shade"), below, under]
 	if key == _key: return
 	_key = key
 	RenderingServer.global_shader_parameter_set("wx_inked", inked if not semantic else 0.0)
@@ -601,7 +602,7 @@ func apply_lighting() -> void:
 	if plants: plants.set_season(season_day(), winter(), weather.event not in ["", "xmas"] or season != "", green)
 	if outskirts: outskirts.set_season(season_day(), winter(), season != "")
 	var high := Daylight.sun_position(lat, hour, doy)
-	light = Daylight.at(high, w.rain, w.fog, w.snow, w.cover, grit, Era.now)
+	light = Daylight.at(high, w.rain, w.fog, w.snow, w.cover, grit, Era.now, w.cloud)
 	var l := light
 	l.dark = maxf(l.dark, Era.now.number("gloom", 0.0))      # lamps burn at noon
 	night = l.dark
@@ -721,6 +722,7 @@ func set_shadows(on: bool) -> void:
 ## Ink lines around things. The tiles near the view are drawn once more for them.
 func set_outline(on: bool) -> void:
 	Materials.set_outline(on)
+	if plants: plants.set_outline()
 	for i: int in _nodes: _line_tile(i)
 ## The ink look for what moves only: everything else stays as it is.
 func set_moving_ink(on: bool) -> void:

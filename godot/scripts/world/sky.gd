@@ -31,7 +31,7 @@ static func moon_phase(doy: int) -> float: return fposmod((doy - 18) / 29.53, 1.
 
 ## At every change of the light. Returns how much the fog glows toward the sun.
 func light(l: Daylight, w: Weather, at: Vector2, doy: int, hour: float, haze: Color) -> float:
-	var oc := minf(1.0, maxf(w.rain, maxf(w.snow * 0.9, w.fog)))
+	var oc := minf(1.0, maxf(w.rain, maxf(w.snow * 0.9, maxf(w.fog, w.cloud))))
 	sun = Daylight.sun_vector(at.x, at.y)
 	var up := smoothstep(-3.0, 1.0, at.y)
 	low_sun = up * (1.0 - smoothstep(6.0, 22.0, at.y)) * (1.0 - oc)

@@ -187,7 +187,7 @@ func capture() -> Dictionary:
 		cars.append(o)
 	var at := Game.jobs.start if out else Game.indoors.surface() if Game.indoors.on() else Game.below.surface() if Game.below.on() else Game.lifts.foot() if Game.lifts.on() else Vector3(p.x, p.y, p.h)
 	return { "now": Game.now, "hour": Game.world.hour, "day": Game.world.day, "money": Game.money, "rng": Game.rng.state, "festival": w.event, "season": Game.world.season, "inbox": Game.inbox.capture(), "feast": Game.feast.capture(),
-		"weather": { "preset": w.preset, "state": w.state, "left": w.left, "rain": w.rain, "fog": w.fog, "snow": w.snow, "wet": w.wet, "puddles": w.puddles, "cover": w.cover, "rng": w.rng.state },
+		"weather": { "preset": w.preset, "state": w.state, "left": w.left, "rain": w.rain, "fog": w.fog, "cloud": w.cloud, "snow": w.snow, "wet": w.wet, "puddles": w.puddles, "cover": w.cover, "rng": w.rng.state },
 		"player": { "x": at.x, "y": at.y, "h": at.z, "yaw": p.yaw },
 		"classic": { "on": k.on, "heat": 0.0 if out else k.heat, "health": 100.0 if out else k.health, "armour": 0.0 if out else k.armour, "stats": k.stats.duplicate(), "record": k.record.capture(), "skills": k.skills.capture() },
 		"weapons": { "ammo": a.ammo.duplicate(), "current": a.current, "parts": a.parts.duplicate(true), "finds": a.finds.map(func(f: Dictionary) -> Array: return [f.id, f.n, f.x, f.y, f.h, f.once, f.gone, f.t]) },
@@ -231,6 +231,7 @@ func restore(s: Dictionary) -> void:
 	if s.get("festival", "xmas" if s.get("xmas", false) else "") == world.weather.event:
 		for q: String in s.weather: if q != "rng": world.weather.set(q, s.weather[q])
 		world.weather.rng.state = s.weather.rng
+		if not s.weather.has("cloud"): world.weather.cloud = Weather.STATES[world.weather.state].cloud
 	# The city as it was left.
 	for q in _origin: if s.gone.any(func(g: Vector2) -> bool: return absf(g.x - q[1]) < 0.02 and absf(g.y - q[2]) < 0.02): Game.parked.erase(q[0])
 	for i in range(Game.parked.size() - 1, -1, -1): if Game.parked.at(i).starter: Game.parked.erase(Game.parked.at(i))

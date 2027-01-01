@@ -306,7 +306,7 @@ func _build() -> void:
 				_choice("TIME OF DAY", "time", [["dawn", "DAWN"], ["day", "DAY"], ["dusk", "DUSK"], ["night", "NIGHT"]]),
 				_choice("LENGTH OF A DAY", "day_minutes", [[6, "6 MIN"], [12, "12 MIN"], [24, "24 MIN"], [48, "48 MIN"], [120, "2 H"], [240, "4 H"], [480, "8 H"], [1440, "24 H"], [0, "STOPPED"]], _pace()),
 				_switch("REAL TIME", "real_time", "THE CLOCK OF YOUR DEVICE. SHOPS KEEP THEIR HOURS, SO DO YOU"),
-				_choice("WEATHER", "weather", [["cycle", "CHANGING"], ["clear", "CLEAR"], ["fog", "FOG"], ["rain", "RAIN"], ["storm", "STORM"], ["snow", "SNOW"], ["blizzard", "BLIZZARD"]]),
+				_choice("WEATHER", "weather", Weather.CHOICES),
 				_choice("TRAFFIC", "traffic_radius", [[150, "150 M"], [250, "250 M"], [400, "400 M"], [600, "600 M"], [0, "ALL"]], "HOW FAR AROUND YOU THE CITY LIVES"),
 				_choice("CAMERA", "camera", [["above", "FROM ABOVE"], ["tilt", "TILTED"], ["follow", "TURNING"]], "TURNING: TILTED, WITH YOUR VIEW AHEAD ALWAYS UP"),
 				_slide("CAMERA ANGLE", "pitch", "OF THE TILTED CAMERA. LOWER: MORE HORIZON"),

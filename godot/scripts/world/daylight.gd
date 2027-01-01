@@ -87,7 +87,7 @@ static func _grey(c: Color, k: float, darker: float) -> Color:
 	var o := c.lerp(Color(l, l, l), k) * (1.0 - darker)
 	return Color(o.r, o.g, o.b)
 
-static func at(sun: Vector2, rain: float, fog_amount: float, snow: float, cover: float, grit := false, era: Era = null) -> Daylight:
+static func at(sun: Vector2, rain: float, fog_amount: float, snow: float, cover: float, grit := false, era: Era = null, cloud := 0.0) -> Daylight:
 	var o := Daylight.new()
 	var e := sun.y
 	var i := 0
@@ -113,7 +113,7 @@ static func at(sun: Vector2, rain: float, fog_amount: float, snow: float, cover:
 		o.dir = sun_vector(200.0, 52.0)
 		o.sun_intensity = 0.45 * (1.0 - smoothstep(-9.0, -2.5, e))
 		o.sun_color = _hex(a.sun)
-	var oc := minf(1.0, maxf(rain, maxf(snow * 0.85, fog_amount * 0.75)))
+	var oc := minf(1.0, maxf(rain, maxf(snow * 0.85, maxf(fog_amount * 0.75, cloud))))
 	if oc > 0.0:
 		o.sun_intensity *= 1.0 - 0.82 * oc
 		o.hemi_intensity *= 1.0 - 0.18 * oc
@@ -124,5 +124,6 @@ static func at(sun: Vector2, rain: float, fog_amount: float, snow: float, cover:
 	if cover > 0.0:
 		o.hemi_ground = o.hemi_ground.lerp(_hex("c9d3de"), 0.65 * cover)
 		o.hemi_intensity *= 1.0 + cover * (0.2 + 1.5 * o.night)
-	o.dark = minf(1.0, o.night + (1.0 - o.night) * 0.45 * oc)
+	# Clouds alone are no reason for lamps at noon.
+	o.dark = minf(1.0, o.night + (1.0 - o.night) * 0.45 * minf(1.0, maxf(rain, maxf(snow * 0.85, maxf(fog_amount * 0.75, cloud * 0.25)))))
 	return o

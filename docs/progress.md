@@ -1680,3 +1680,15 @@ Sofas, chairs and beds were made of boxes, like the shelves. Shelves still are. 
 - The drops were made a quarter thinner afterwards (`width`), for the look: most are thinner than a pixel anyway and get fainter instead, so it saves next to nothing.
 - Not worth it: a shorter range (the rain would end within the picture).
 - Test: `only=drops`.
+
+## Clouds, wet streets, rings on the water
+
+- **Three more kinds of weather**: overcast, overcast and wet, overcast and snowy. In the options, on the phone and on the weather key. Choosing one chooses the ground too: dry, wet or white. In the cycle the ground is what the weather before left behind.
+- **Clouds** (`Weather.cloud`) take the sun away, in rain and snow as well, which used to let a good part of it through. Lamps stay off at noon when it is only overcast.
+- **Only the sun dries and thaws**, the more the higher it stands. At night, under clouds and in fog the ground stays as it is. Rain still washes snow away. Trees stay bare while snow lies.
+- **Long rain.** Puddles grow up to 22 %, as before. After that they join to a thin sheet (`wx_soak`): nearly all of a road, about half of what lies beside it. It takes two and a half minutes in heavy rain, five and a half in rain.
+- **Asphalt stays asphalt.** The grain stands out of the sheet and breaks the light, only real puddles are smooth. Those are darker now and carry less of the sky.
+- **Rings** of drops on everything flat and wet, smaller and easier to see than before. Close to the view only.
+- Saved worlds from before know no clouds and take them from their weather. `STATES` gives the numbers sent to other players, so new kinds go to its end.
+- **Ink lines around trees** (`outline_plant.gdshader`), with OUTLINES on: the crown once more in black, a little larger and a metre further away. Within 130 m, thinner with the distance. Bare trees get none and are not drawn twice, firs and pines keep theirs. Shrubs and flowers have none. What a tree and its line share is in `plant.gdshaderinc`.
+- Test: `only=weather,plants`.

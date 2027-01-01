@@ -378,13 +378,25 @@ func t_weather() -> void:
 	var w := Weather.new()
 	w.set_preset("storm")
 	for i in 600: w.step(0.1, 172, 0.5)
-	ok(w.wet == 1.0 and w.puddles > 0.1 and w.puddles <= 0.22, "rain makes puddles", w.puddles)
+	ok(w.wet == 1.0 and w.puddles > 0.1 and w.soak() < 0.2, "rain makes puddles", w.puddles)
+	for i in 1500: w.step(0.1, 172, 0.5)
+	ok(w.soak() == 1.0, "long rain makes a sheet of them", w.puddles)
 	w.set_preset("clear")
 	for i in 6000: w.step(0.1, 172, 1.0)
 	ok(w.puddles == 0.0 and w.wet == 0.0, "the ground dries", [w.wet, w.puddles])
 	w.set_preset("blizzard")
 	for i in 700: w.step(0.1, 10, 0.0)
 	ok(w.cover > 0.95, "snow settles in about a minute", w.cover)
+	# Without the sun nothing dries and nothing thaws: not under clouds, not in fog, not at night.
+	for q: Array in [["overcast", 1.0], ["fog", 1.0], ["clear", 0.0]]:
+		w.set_preset(q[0]); w.wet = 0.8; w.puddles = 0.5; w.cover = 0.6
+		for i in 6000: w.step(0.1, 10, q[1])
+		ok([w.wet, w.puddles, w.cover] == [0.8, 0.5, 0.6], "the ground stays as it is: " + q[0], [w.wet, w.puddles, w.cover])
+	w.set_preset("wet"); w.step(0.1, 172, 1.0); ok(w.wet == 1.0 and w.soak() > 0.5 and w.cover == 0.0 and w.rain == 0.0 and w.label() == "overcast, wet", "clouds over wet streets", w.label())
+	w.set_preset("snowy"); w.step(0.1, 172, 1.0); ok(w.wet == 0.0 and w.cover == 1.0 and w.snow == 0.0 and w.label() == "overcast, snowy", "clouds over snow", w.label())
+	w.set_preset("overcast"); w.step(0.1, 172, 1.0); ok(w.wet + w.cover + w.puddles == 0.0 and w.label() == "overcast", "clouds over dry streets", w.label())
+	ok(Weather.CHOICES.all(func(c: Array) -> bool: return c[0] in Weather.ORDER) and Weather.CHOICES.size() == Weather.ORDER.size(), "all of them in the menus")
+	var noon := Vector2(180, 60); ok(Daylight.at(noon, 0, 0.12, 0, 0, true, null, 1.0).sun_intensity < 0.25 * Daylight.at(noon, 0, 0, 0, 0, true).sun_intensity and Daylight.at(noon, 0, 0.12, 0, 0, true, null, 1.0).dark < 0.15, "no sun under clouds, and no lamps at noon")
 	w.xmas = true; w.set_preset("cycle")
 	var rained := false
 	for i in 20000: w.step(0.1, 358, 0.5); rained = rained or w.state in ["rain", "storm"]
@@ -2525,6 +2537,14 @@ func t_plants() -> void:
 		if absf(box.end.y / s.y - 1.0) > 0.2 or box.size.x > s.x * 2.9 or tris[0] > 2200 or tris[1] > 450: ok(false, "kind %d" % k, [box, s, tris])
 		if k in [0, 6]: print("  plant %d: %d triangles, %d from afar" % [k, tris[0], tris[1]])
 	ok(OsmPlants.mesh(4, 1, false).get_aabb() == OsmPlants.mesh(4, 1, false).get_aabb(), "the same again")
+	# Ink around what has leaves.
+	var was := Materials.outline
+	var inked := func() -> Array: return g._trees.filter(func(o: MultiMeshInstance3D) -> bool: return o.material_overlay != null).map(func(o: MultiMeshInstance3D) -> int: return o.get_meta("kind"))
+	main.world.set_outline(true); g.set_season(172); var summer: Array = inked.call()
+	g.set_season(172, 1.0); var winter: Array = inked.call()
+	ok(summer.size() == g._trees.size() and summer.size() > 0 and winter.all(func(k: int) -> bool: return k in [Plants.SPRUCE, Plants.PINE]), "lines around trees with leaves, none around bare ones", [summer.size(), winter.size()])
+	g.set_season(172); main.world.set_outline(false); ok(inked.call().is_empty(), "none when switched off")
+	main.world.set_outline(was)
 	# The wires of trains and trams: held up nearly everywhere.
 	var w: Dictionary = main.world.overhead
 	var holds: int = w.arms + w.spans

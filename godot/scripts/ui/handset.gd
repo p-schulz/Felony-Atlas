@@ -286,7 +286,7 @@ func _quick() -> void:
 	elif Game.session: _text(tr("Not while others are here."))
 	_head(tr("WEATHER") + "  " + tr(Weather.STATES[w.weather.state].label))
 	var sky := func(id: String) -> void: w.weather.set_preset(id); w.apply_lighting(); _build()
-	_chips([["cycle", "CHANGING"], ["clear", "CLEAR"], ["fog", "FOG"], ["rain", "RAIN"], ["storm", "STORM"], ["snow", "SNOW"], ["blizzard", "BLIZZARD"]], w.weather.preset, sky, guest)
+	_chips(Weather.CHOICES, w.weather.preset, sky, guest)
 	_text(tr("For this city, from now on. What new ones start with is in the options."))
 func _cheats() -> void:
 	var f := Game.feats

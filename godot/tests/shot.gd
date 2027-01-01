@@ -84,6 +84,7 @@ func _ready() -> void:
 			Game.player.stand(q.x, q.y, h, -1.2); found = true; print("frame hidden at ", q, " h ", h, " top ", top); break
 		if not found: print("frame hidden: nowhere")
 	if a.has("wet"): main.world.weather.wet = 1.0; main.world.weather.puddles = 0.2
+	if a.has("soak"): main.world.weather.wet = 1.0; main.world.weather.puddles = float(a.soak)      # soak=1: it has rained for long
 	if a.has("cover"): main.world.weather.cover = 1.0
 	if a.has("turn") or a.has("intro"): await _strip(main, a); return
 	if a.has("guide"): await _guide(main, a.guide, float(a.get("yaw", "0")), int(a.get("nth", "0"))); return

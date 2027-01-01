@@ -94,7 +94,7 @@ static func shots() -> Array[Dictionary]:
 static func _sky(hour: float, rain := 0.0, wet := 0.0, snow := 0.0, cover := 0.0, fog := 0.0) -> void:
 	var w := Game.world
 	w.weather.set_preset("clear")
-	w.weather.rain = rain; w.weather.snow = snow; w.weather.fog = fog; w.weather.wet = wet; w.weather.cover = cover; w.weather.puddles = wet * 0.2
+	w.weather.rain = rain; w.weather.snow = snow; w.weather.fog = fog; w.weather.cloud = clampf(maxf(rain, snow), 0.0, 1.0); w.weather.wet = wet; w.weather.cover = cover; w.weather.puddles = wet * 0.2
 	w.set_hour(hour)
 ## The stage is cleared, the player stands somewhere, on foot.
 static func _clean(at: Vector2, yaw := 0.0) -> void:

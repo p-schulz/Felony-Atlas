@@ -4,6 +4,7 @@
 global uniform float wx_grit;              // 1: the gritty style, streets are damp, patched and littered
 global uniform float wx_wet;
 global uniform float wx_puddle;
+global uniform float wx_soak;              // 0 .. 1: after long rain the puddles join to a thin sheet of water
 global uniform float wx_rain;
 global uniform float wx_time;
 global uniform float wx_snow;
@@ -24,7 +25,7 @@ float wx_hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.545
 vec3 wx_ripple(vec2 p, float t) {
 	vec3 g = vec3(0.0);
 	for (int k = 0; k < 2; k++) {
-		vec2 q = p * (k == 0 ? 2.2 : 3.1) + float(k) * 17.3;
+		vec2 q = p * (k == 0 ? 2.7 : 4.1) + float(k) * 17.3;
 		vec2 id = floor(q), f = fract(q) - 0.5;
 		float h = wx_hash(id + float(k) * 5.1), beat = t * 0.9 + h, ph = fract(beat);
 		id += floor(beat) * 7.0;                          // the next drop falls somewhere else
@@ -160,7 +161,7 @@ vec2 wx_surface(inout vec3 albedo, inout float rough, inout float metal, inout v
 	float damp = wx_grit > 0.5 && track >= 0.0 && up > 0.9 ? 0.85 * smoothstep(0.50, 0.72, 0.6 * texture(wx_noise, p.yx / 27.0 + 0.15).r + 0.4 * texture(wx_noise, p / 6.1).r) : 0.0;
 	albedo *= 1.0 - 0.26 * damp * (1.0 - seep) * (1.0 - wx_wet);
 	damp *= seep;
-	if (k > 0.0 && wx_wet + wx_puddle + damp > 0.0005) {
+	if (k > 0.0 && wx_wet + wx_puddle + wx_soak + damp > 0.0005) {
 		float flat_k = smoothstep(0.9, 0.985, up);
 		float v = 0.7 * texture(wx_noise, p / 15.0).r + 0.3 * texture(wx_noise, vec2(p.x * 0.8 - p.y * 0.6, p.x * 0.6 + p.y * 0.8) / 5.5).r - bias;
 		float lev = wx_puddle * puddle, on = flat_k * step(0.0005, lev);
@@ -168,21 +169,38 @@ vec2 wx_surface(inout vec3 albedo, inout float rough, inout float metal, inout v
 		float rim = (1.0 - smoothstep(lev, lev + 0.09, v)) * on;
 		float w = clamp(max(max(wx_wet, damp), rim) * k, 0.0, 1.0);
 		// Deeper water hides more of the ground and turns murky.
-		albedo *= mix(1.0, 0.56, w) * mix(1.0, mix(0.72, 0.3, deep), pud);
+		albedo *= mix(1.0, 0.56, w) * mix(1.0, mix(0.52, 0.2, deep), pud);
 		albedo += vec3(0.010, 0.011, 0.009) * pud * deep;
 		rough = mix(mix(rough, 0.26 + 0.12 * v, w * 0.9), 0.045, pud);
+		// The sheet: nearly all of a road, about half of what lies beside it. Puddles stay deeper.
+		float sheet = 0.0;
+		if (wx_soak > 0.001 && puddle > 0.0) {
+			float top = mix(0.26, track > 0.5 ? 0.66 : 0.50, wx_soak);
+			sheet = (1.0 - smoothstep(top - 0.10, top, v)) * flat_k * min(1.0, wx_soak * 4.0) * min(puddle, 1.0);
+			// The grain of the asphalt stands out of it, and the light catches on it.
+			rough = mix(rough, 0.20, 0.9 * sheet); albedo *= 1.0 - 0.45 * sheet * (1.0 - pud);
+			n = normalize(vec3(n.x, n.y / (1.0 + 1.3 * sheet), n.z));
+			float grain = sheet * (1.0 - pud) * (1.0 - smoothstep(0.012, 0.045, px));
+			if (grain > 0.01) {
+				vec2 q = p / 0.9; float a = texture(wx_noise, q).r;
+				vec2 g = vec2(texture(wx_noise, q + vec2(0.008, 0.0)).r, texture(wx_noise, q + vec2(0.0, 0.008)).r) - a;
+				n = normalize(n - vec3(g.x, 0.0, g.y) * 2.2 * grain);
+				albedo *= 1.0 + (a - 0.5) * 0.9 * grain; rough = mix(rough, 0.34 - 0.24 * a, grain);
+			}
+		}
+		n = normalize(mix(n, vec3(0.0, 1.0, 0.0), 0.85 * pud));       // a puddle covers the grain
 		if (pud > 0.01 && px < 0.08) {                          // the wind on the water
 			vec2 q = p / 1.7 + vec2(0.05, 0.03) * wx_time;
 			float a = texture(wx_noise, q).r;
 			n = normalize(n + vec3(texture(wx_noise, q + vec2(0.012, 0.0)).r - a, 0.0, texture(wx_noise, q + vec2(0.0, 0.012)).r - a) * pud * (0.12 + 0.35 * wx_rain));
 		}
-		float rip = wx_rain * (0.9 * pud + 0.25 * w * flat_k);
+		float rip = sqrt(wx_rain) * (0.9 * max(pud, sheet) + 0.45 * w * flat_k * (1.0 - max(pud, sheet)));
 		if (rip > 0.01 && px < 0.12) {
 			vec3 g = wx_ripple(p, wx_time) * (1.0 - smoothstep(0.04, 0.12, px));
 			n = normalize(n + vec3(g.x, 0.0, g.y) * rip * 0.6);
-			albedo += vec3(0.4, 0.42, 0.45) * min(g.z, 1.0) * wx_rain * w * smoothstep(0.6, 0.95, up);
+			albedo += vec3(0.4, 0.42, 0.45) * min(g.z, 1.0) * sqrt(wx_rain) * w * smoothstep(0.6, 0.95, up);
 		}
-		res = vec2(pud, w);
+		res = vec2(max(pud * (1.0 - 0.45 * wx_soak), 0.34 * sheet), w);
 	}
 	if (wx_snow > 0.001 && snow > 0.0 && pos.y > -40.0) {      // none in the stations (Below.EDGE)
 		float v = 0.6 * texture(wx_noise, p * 0.09).r + 0.4 * texture(wx_noise, p * 0.41).r;
@@ -244,5 +262,5 @@ vec3 wx_reflect(vec2 pw, vec3 n, vec3 view_world, vec3 pos) {
 	vec3 sky = up < 0.5 ? mix(wx_sky_h, wx_sky_m, up * 2.0) : mix(wx_sky_m, wx_sky_z, up * 2.0 - 1.0);
 	sky += wx_glow * (0.55 + 0.45 * (1.0 - up)) * (0.6 + 0.4 * wx_hash(floor(pos.xz * 0.12)));
 	float f = 0.06 + 0.94 * pow(1.0 - clamp(dot(n, view_world), 0.0, 1.0), 5.0);
-	return sky * f * (0.75 * pw.x + 0.16 * pw.y);
+	return sky * f * (0.44 * pw.x + 0.16 * pw.y);
 }
