@@ -46,6 +46,7 @@ static func open(file: String, chosen: Dictionary, everywhere := false) -> Dicti
 	var state := { "was": Settings.values.duplicate(), "kept": Settings.volatile, "reach": w._reach, "ok": false }
 	Settings.volatile = true
 	Settings.values.merge(chosen, true)
+	if g.film.drawn: Settings.values.inked = "moves"
 	if everywhere: w.reach = 4000.0
 	seed(7)
 	await g.play(file, { "seed": 7, "film": true })

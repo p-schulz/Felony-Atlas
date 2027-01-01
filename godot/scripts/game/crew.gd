@@ -121,7 +121,7 @@ func _shoot(m: Mate, at: Vector2, h: float, _dt: float) -> bool:
 	var hit := randf() < clampf(0.75 - best * 0.02, 0.2, 0.7)
 	var end := to if hit else at + dir.rotated(randf_range(-0.1, 0.1)) * (best + 4.0)
 	var from := Vector3(at.x + dir.x * 0.6, at.y + dir.y * 0.6, h + 1.3)
-	Game.fx.flash(from.x, from.y, from.z); Game.fx.tracer(from, Vector3(end.x, end.y, h + 1.1))
+	Weapons.act(o, 5, 0.2); Game.fx.flash(from.x, from.y, from.z); Game.fx.tracer(from, Vector3(end.x, end.y, h + 1.1))
 	Game.sound.play("smg", at.x, at.y, h + 1.3, -7.0)
 	if hit:
 		if foe.officer: k.shot(foe, at.x, at.y, 0.5)

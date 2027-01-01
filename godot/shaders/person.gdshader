@@ -72,7 +72,7 @@ void fragment() {
 		bool bare = false;
 		int stuff = -1;                                                                      // which fabric
 		vec2 place = vec2(0.0); float round_m = 1.0;                                          // where on it: part of the way round, m along; how far round is
-		float throat = 0.0, stroke = -1.0;                                                   // of a face in ink: 0 drawn, 1 hinted at
+		float throat = 0.0, stroke = -1.0;                                                   // of a face in ink: 0 drawn, 1 hinted at, 2 teeth
 		float thread = 0.0, worn = floor(look_up(LOOKS + 8, v_row).z + 0.5);                 // 1 a quilted jacket, 2 gloves, 4 tights
 		// All sheets are looked up here, outside of branches, for their gradients.
 		vec3 q = p - vec3(0.03, 1.63, 0.0);                                                  // from the middle of the head
@@ -111,10 +111,14 @@ void fragment() {
 				albedo += glint * 0.8; gloss = mix(gloss, 0.15, white * (1.0 - shut)); shine = 0.5;
 			}
 			// The mouth, when it is open: dark, and teeth at the top.
-			float open = look_up(LOOKS + 12, v_row).x;
+			vec4 says = look_up(LOOKS + 12, v_row);
+			float grim = snarl(says), open = mix(says.x, 0.78, grim);
 			if (open > 0.02 && front > 0.5 && abs(q.z) < 0.0215) {
 				float gap = smoothstep(-0.0645, -0.0685, q.y + 0.0017 - 6.9 * q.z * q.z), in_ = smoothstep(0.10, 0.18, gap) * smoothstep(0.92, 0.84, gap) * smoothstep(0.0215, 0.0190, abs(q.z)) * smoothstep(0.02, 0.10, open);
 				vec3 deep = mix(vec3(0.055, 0.012, 0.012), vec3(0.34, 0.31, 0.26) * (1.0 - 0.5 * smoothstep(0.35, 0.5, abs(fract(q.z / 0.0068) - 0.5))), smoothstep(0.46, 0.40, gap) * smoothstep(0.017, 0.013, abs(q.z)));
+				// Of whoever attacks one sees both rows, closed.
+				float rows = smoothstep(0.07, 0.03, abs(gap - 0.52)), gaps = smoothstep(0.38, 0.5, abs(fract(q.z / 0.0062) - 0.5));
+				deep = mix(deep, vec3(0.74, 0.70, 0.60) * (1.0 - 0.75 * rows) * (1.0 - 0.55 * gaps) * (1.0 - 0.5 * smoothstep(0.012, 0.021, abs(q.z))), grim);
 				albedo = mix(albedo, deep, in_); gloss = mix(gloss, 0.35, in_);
 			}
 			// In ink a face is a draft in pencil, as the filter leaves nothing of the painted one: lids, brows, the foot of the
@@ -139,8 +143,15 @@ void fragment() {
 				if (wide < 0.009) hard = min(hard, stroke_(o, vec2(0.0, -0.0385), vec2(0.0095, -0.0345)) - max(0.0007, fine));
 				// The mouth: a line that is not quite straight, or a hole when it is open.
 				float bow = o.y + 0.0665 - (fract(h * 5.3) - 0.45) * 9.0 * q.z * q.z;
-				hard = min(hard, max(abs(bow) - max(0.0008, fine), o.x - 0.0235));
-				if (open > 0.02) faint = min(faint, max(abs(bow) - 0.015 * open * (1.0 - o.x * o.x / 0.0005), o.x - 0.022));
+				float teeth = 1.0;
+				if (grim > 0.5) {
+					// A box with corners, the teeth in it: a line between the rows, near by also some between the teeth.
+					float tall = max(0.0046, 1.7 * wide) * (1.0 - 8.0 * o.x), box = max(abs(bow) - tall, o.x - 0.0245);
+					teeth = box; hard = min(hard, abs(box) - 0.8 * fine);
+					if (wide < 0.0040) faint = min(faint, max(box, abs(bow) - 0.5 * fine));
+					if (wide < 0.0024) faint = min(faint, max(box, 0.0062 * (0.5 - abs(fract(q.z / 0.0062) - 0.5)) - 0.5 * fine));
+				} else hard = min(hard, max(abs(bow) - max(0.0008, fine), o.x - 0.0235));
+				if (open > 0.02 && grim <= 0.5) faint = min(faint, max(abs(bow) - 0.015 * open * (1.0 - o.x * o.x / 0.0005), o.x - 0.022));
 				if (wide < 0.0048) {
 					// The side of the nose, the shade under the lip, and what was there first: the middle, the height of the brows, the planes of the cheeks.
 					faint = min(faint, stroke_(q.zy, vec2(0.0075, 0.004), vec2(0.0105, -0.030)) - max(0.0006, fine));
@@ -149,8 +160,8 @@ void fragment() {
 					faint = min(faint, max(abs(o.y - 0.0310) - max(0.0004, fine * 0.9), o.x - 0.062));
 					faint = min(faint, min(stroke_(o, vec2(0.060, -0.012), vec2(0.047, -0.034)), stroke_(o, vec2(0.047, -0.034), vec2(0.041, -0.072))) - max(0.0004, fine * 0.9));
 				}
-				stroke = hard < 0.0 ? 0.0 : faint < 0.0 ? 1.0 : -1.0;
-				albedo = mix(albedo, skin.rgb * (stroke < 0.0 ? 1.1 : stroke > 0.5 ? 0.75 : 0.35), drawn);
+				stroke = hard < 0.0 ? 0.0 : faint < 0.0 ? 1.0 : teeth < 0.0 ? 2.0 : -1.0;
+				albedo = mix(albedo, stroke > 1.5 ? vec3(0.75, 0.72, 0.64) : skin.rgb * (stroke < 0.0 ? 1.1 : stroke > 0.5 ? 0.75 : 0.35), drawn);
 				gloss = mix(gloss, 0.9, drawn); shine = mix(shine, 0.1, drawn);
 				// Once it is all ink, that draws the lines: here they get the colour it knows them by (ink_sign).
 				if (drawn < 0.5 || max(step(0.999, wx_inked), wx_ink_moves) < 0.5) stroke = -1.0;
@@ -284,6 +295,6 @@ void fragment() {
 			neon += (c < 0.3 ? vec3(0.1, 0.8, 1.0) : c < 0.6 ? vec3(1.0, 0.1, 0.45) : c < 0.8 ? vec3(1.0, 0.45, 0.08) : vec3(0.45, 0.2, 1.0)) * min(line, 1.0) * (0.5 + 2.2 * lx_night);
 		}
 		EMISSION = to_output(albedo * sky * SKY_PART + neon);
-		if (stroke >= 0.0) { ALBEDO = vec3(0.0); SPECULAR = 0.0; EMISSION = to_output(stroke > 0.5 ? vec3(0.0, 0.25, 0.25) : vec3(0.25, 0.0, 0.25)); }
+		if (stroke >= 0.0) { ALBEDO = vec3(0.0); SPECULAR = 0.0; EMISSION = to_output(stroke > 1.5 ? vec3(0.0, 0.25, 0.125) : stroke > 0.5 ? vec3(0.0, 0.25, 0.25) : vec3(0.25, 0.0, 0.25)); }
 	}
 }

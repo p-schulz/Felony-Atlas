@@ -34,7 +34,8 @@ vec3 unseen(vec3 c) {
 	c = (-b + sqrt(max(b * b + 4.0 * a * (KB + y * KE), 0.0))) / (2.0 * a);
 	return max(c * inverse(RRT), 0.0) / (exposure * 1.8);
 }
-#define INK_TAP(s, p) seen(textureLod(s, p, 0.0).rgb)
+// By its own name, not the parameter: with glow the engine keeps the picture at a fraction of its brightness, and makes up for it only there.
+#define INK_TAP(s, p) seen(textureLod(screen, p, 0.0).rgb)
 #include "ink.gdshaderinc"
 void vertex() { POSITION = vec4(VERTEX.xz * 2.0, 0.5, 1.0); }
 void fragment() {

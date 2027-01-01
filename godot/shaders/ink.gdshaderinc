@@ -30,13 +30,13 @@ float ink_noise(vec2 p) {
 	f = f * f * (3.0 - 2.0 * f);
 	return mix(mix(ink_hash(i), ink_hash(i + vec2(1.0, 0.0)), f.x), mix(ink_hash(i + vec2(0.0, 1.0)), ink_hash(i + vec2(1.0)), f.x), f.y);
 }
-// The strokes of a face (person.gdshader) come in two colours nothing else has. x: a line, y: a faint one.
-vec2 ink_sign(vec3 c) {
+// The strokes of a face (person.gdshader) come in three colours nothing else has. x: a line, y: a faint one, z: teeth.
+vec3 ink_sign(vec3 c) {
 	vec2 low = vec2(min(c.r, c.b), min(c.g, c.b)), top = vec2(max(c.r, c.b), max(c.g, c.b)), other = vec2(c.g, c.r);
-	return step(vec2(0.22), low) * step(top, low * 1.22) * step(other, low * 0.22);
+	return vec3(step(vec2(0.22), low) * step(top, low * 1.22) * step(other, low * 0.22), step(0.16, c.g) * step(0.33 * c.g, c.b) * step(c.b, 0.78 * c.g) * step(c.r, 0.25 * c.g));
 }
 // Near one, in a mix with what is beside it.
-float ink_stain(vec3 c) { return step(0.10, max(c.r, c.b)) * max(step(c.g, 0.72 * min(c.r, c.b)) * step(0.5 * c.r, c.b), step(c.r, 0.72 * min(c.g, c.b)) * step(abs(c.g - c.b), 0.15 * c.g)); }
+float ink_stain(vec3 c) { return step(0.10, max(c.r, c.b)) * max(step(c.g, 0.72 * min(c.r, c.b)) * step(0.5 * c.r, c.b), step(c.r, 0.72 * min(c.g, c.b)) * max(step(abs(c.g - c.b), 0.15 * c.g), step(c.r, 0.4 * c.g) * step(0.3 * c.g, c.b))); }
 // Planes instead of grain: of the four corners around a pixel the calm ones count.
 vec3 ink_calm(sampler2D s, vec2 uv, vec2 px, out float stains) {
 	stains = 0.0; float hit = 0.0;
@@ -49,8 +49,8 @@ vec3 ink_calm(sampler2D s, vec2 uv, vec2 px, out float stains) {
 		vec4 k = vec4(ink_stain(a), ink_stain(b), ink_stain(d), ink_stain(e)), g = 1.0 - 0.98 * k;
 		vec3 m = (a * g.x + b * g.y + d * g.z + e * g.w) / dot(g, vec4(1.0));
 		float v = dot(abs(a - m) * g.x + abs(b - m) * g.y + abs(d - m) * g.z + abs(e - m) * g.w, vec3(1.0));
-		vec2 q = ink_sign(a) + ink_sign(b) + ink_sign(d) + ink_sign(e);
-		hit += q.x + q.y; k.x = dot(k, vec4(1.0)); stains += k.x;
+		vec3 q = ink_sign(a) + ink_sign(b) + ink_sign(d) + ink_sign(e);
+		hit += q.x + q.y + q.z; k.x = dot(k, vec4(1.0)); stains += k.x;
 		v = (0.02 + dot(g, vec4(1.0))) / (0.0004 + v * v * v); sum += m * v; all_ += v;
 	}
 	stains *= step(0.5, hit);        // violet clothes are violet
@@ -72,7 +72,7 @@ vec3 inked(sampler2D s, vec2 uv, vec2 pixel, float night_) {
 	vec2 shift = (vec2(ink_noise(at / 22.0 + jump), ink_noise(at / 22.0 + 40.0 - jump)) - 0.5) * 2.2 * ink_wobble;
 	float stains; vec3 c = ink_calm(s, uv + shift * px, px, stains);
 	if (stains > 0.5) c.b = min(c.b, c.g);                 // and what is left of them is no colour of the skin
-	vec2 sign_ = ink_sign(INK_TAP(s, uv));
+	vec3 sign_ = ink_sign(INK_TAP(s, uv));
 	float l = dot(c, INK_W), top = max(c.r, max(c.g, c.b)), low = min(c.r, min(c.g, c.b));
 	float red = step(0.001, ink_red) * smoothstep(0.42, 0.60, ink_red * (c.r - max(c.g, c.b) - 1.2 * max(c.g - c.b, 0.0)) / max(top, 0.04)) * smoothstep(0.10, 0.20, top);
 	red *= 1.0 - step(0.5, stains);
@@ -85,6 +85,8 @@ vec3 inked(sampler2D s, vec2 uv, vec2 pixel, float night_) {
 	k2 = mix(k2, k2 * vec3(1.30, 1.02, 0.66), warm); k3 = mix(k3, vec3(0.93, 0.76, 0.47), warm);
 	vec3 hue = c / max(l, 0.02); hue = clamp(mix(vec3(1.0), hue, ink_hue), 0.5, 1.6);
 	k1 *= mix(vec3(1.0), hue, 0.8); k2 *= hue;
+	// Where much is left of the colours, strong ones stay in the light as well: an orange jacket is no bare skin.
+	k3 *= mix(vec3(1.0), hue, smoothstep(0.35, 0.70, ink_hue) * smoothstep(0.35, 0.60, (top - low) / max(top, 0.04)));
 	k1 = mix(k1, ink_accent[0], red); k2 = mix(k2, ink_accent[1], red); k3 = mix(k3, ink_accent[2], red);
 	k0 = mix(k0, k1, 0.8 * ink_lift);
 	// What shares a tone and is not the same is still told apart: the lighter half of it goes a step toward the next.
@@ -106,6 +108,7 @@ vec3 inked(sampler2D s, vec2 uv, vec2 pixel, float night_) {
 	o3 = mix(o3, mix(k2, k3, 0.24 * h.z), t2); o3 = mix(o3, k3, t3);
 	// Nor does the edge of a face waver: it is a few pixels.
 	o3 = mix(o3, k0, mix(0.85, 0.60, smoothstep(0.12, 0.45, dot(o3, INK_W))) * sign_.x + 0.26 * sign_.y);          // pencil, not ink
+	o3 = mix(o3, ink_tint[2] * mix(1.0, 0.85, night_), sign_.z);
 	o3 = pow(max(o3, 0.0), vec3(1.0 / ink_brightness));
 	o3 = clamp((o3 - 0.42) * ink_contrast + 0.42, 0.0, 1.0);
 	return clamp(mix(vec3(dot(o3, INK_W)), o3, ink_saturation), 0.0, 1.0);

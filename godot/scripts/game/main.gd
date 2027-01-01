@@ -207,7 +207,7 @@ func _ready() -> void:
 	if Wire.from_start(): join_session.call_deferred(Wire.from_start())
 	elif ProjectSettings.get_setting("felony/steam_app", 0): steam()
 	for a in args:
-		if a in ["trailer", "story-trailer"]: _only_trailer.call_deferred(a == "story-trailer")
+		if a in ["trailer", "story-trailer"]: film.drawn = "ink" in args; _only_trailer.call_deferred(a == "story-trailer")
 		if a.begins_with("benchmark"): _only_benchmark.call_deferred(a.get_slice("=", 1) if "=" in a else "run", args)
 		if a.begins_with("map="): play.call_deferred(MapPackage.find(a.substr(4)))
 		if a.begins_with("place="): menu.get_place.call_deferred(a.substr(6).uri_decode())
@@ -866,7 +866,7 @@ func _inks(dt := 0.0) -> void:
 	turned = to if veil.off or Cinema.on and to > 0.0 and film.rising() else move_toward(turned, to, dt / TURN)
 	var k: float = 0.0 if world.semantic else 1.0 if look == "always" or menu.inking() and look != "moves" or turned >= 1.0 else ComicPages.held(turned * TURN) / TURN
 	if k != world.inked: _inked = k > 0.0; world.inked = k; world.apply_lighting(); _apply_screen()
-	var moves := look == "moves" and k < 1.0 and not world.semantic and not (Cinema.on and (film.title or film.homeward()))
+	var moves := look == "moves" and k < 1.0 and not world.semantic and not (Cinema.on and (film.title and not film.drawn or film.homeward()))
 	if moves != world.pen.visible: world.set_moving_ink(moves); Game.fx.loose.set_over(); _apply_screen()
 	if not _inked and not moves: return
 	# Nobody drew rings and arrows into the panels.
@@ -881,7 +881,7 @@ func _inks(dt := 0.0) -> void:
 		m.set_shader_parameter("ray_00", b * Vector3(-side, up, -1.0)); m.set_shader_parameter("ray_10", b * Vector3(side, up, -1.0))
 		m.set_shader_parameter("ray_01", b * Vector3(-side, -up, -1.0)); m.set_shader_parameter("ray_11", b * Vector3(side, -up, -1.0))
 		m.set_shader_parameter("eye", Vector3(fposmod(at.x, 1024.0), at.y - world.focus.y, fposmod(at.z, 1024.0)))
-		m.set_shader_parameter("ink_beat", floorf(fmod(Time.get_ticks_msec() / 1000.0, 600.0) * (8.0 if Settings.get_value("flashes") else 2.0)))
+		m.set_shader_parameter("ink_beat", floorf((film.time if Cinema.on and film.title else fmod(Time.get_ticks_msec() / 1000.0, 600.0)) * (8.0 if Settings.get_value("flashes") else 2.0)))
 	if moves:
 		# Where the engine's curve will take what is drawn (world.gd, apply_lighting).
 		var e := world.env

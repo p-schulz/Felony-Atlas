@@ -16,6 +16,7 @@ func _ready() -> void:
 	var trailer: bool = story or a.get("film", "intro") == "trailer"
 	Settings.values.merge(Showreel.CHOSEN if trailer else { "event": "none", "time": a.get("time", "day"), "weather": a.get("weather", "clear") }, true)
 	if trailer: main.world.reach = 4000.0
+	if a.has("ink"): Settings.values.inked = "moves"; main.film.drawn = true          # what moves, in ink
 	await main.world.load_map(MapPackage.find(a.get("map", "stuttgart")))
 	main.start({ "seed": int(a.get("seed", "7")), "film": true })
 	main.menu.visible = false

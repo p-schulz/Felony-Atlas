@@ -405,7 +405,7 @@ func _shoot_back(u: Unit, dt: float) -> void:
 	var dir := (Vector2(p.x, p.y) - at).normalized()
 	var hit := randf() < clampf(SHOOTS.near - d * SHOOTS.per_m - p.speed() * SHOOTS.per_speed, SHOOTS.least, SHOOTS.most)
 	var end := at + (dir if hit else dir.rotated(randf_range(-0.12, 0.12))) * (d if hit else d + 5.0)
-	Game.fx.flash(o.x + dir.x * 0.6, o.y + dir.y * 0.6, o.h + 1.3)
+	Game.fx.flash(o.x + dir.x * 0.6, o.y + dir.y * 0.6, o.h + 1.3); Weapons.act(o, 5, 0.2)
 	Game.fx.tracer(Vector3(o.x + dir.x * 0.6, o.y + dir.y * 0.6, o.h + 1.3), Vector3(end.x, end.y, p.h + 1.1))
 	Game.sound.play("shot", o.x, o.y, o.h + 1.3, -6.0, 1.1)
 	if not hit: return
