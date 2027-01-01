@@ -960,6 +960,13 @@ func _keys() -> Intent:
 	k.run = Input.is_action_pressed("run"); k.brake = Input.is_action_pressed("brake")
 	k.lift = float(k.brake) - float(k.run)
 	return k
+## Turn mode, with the key held: they keep looking where they look, and the keys walk ahead, back and to the sides.
+static func _sideways(k: Intent) -> Intent:
+	var p := Game.player
+	if p.mode != PlayerBody.FOOT or p.swim or not Input.is_action_pressed("strafe"): return k
+	k.move = Vector2(float(k.up) - float(k.down), float(k.left) - float(k.right)).normalized().rotated(p.yaw)
+	k.up = false; k.down = false; k.left = false; k.right = false
+	return k
 func _aim_keys(k: Intent) -> Intent:
 	var p := Game.player
 	if p.mode != PlayerBody.FOOT and not flying(): return k
@@ -1002,7 +1009,7 @@ func _read_input(dt: float) -> Intent:
 		var t := touch.read(p, dt)
 		if t: return t
 	var keys := _keys()
-	if Settings.get_value("controls") != "standard": return keys
+	if Settings.get_value("controls") != "standard": return _sideways(keys)
 	if not std: return _aim_keys(keys)
 	_update_aim()
 	k.aim = _aim

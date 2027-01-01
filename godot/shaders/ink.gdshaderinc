@@ -30,17 +30,30 @@ float ink_noise(vec2 p) {
 	f = f * f * (3.0 - 2.0 * f);
 	return mix(mix(ink_hash(i), ink_hash(i + vec2(1.0, 0.0)), f.x), mix(ink_hash(i + vec2(0.0, 1.0)), ink_hash(i + vec2(1.0)), f.x), f.y);
 }
+// The strokes of a face (person.gdshader) come in two colours nothing else has. x: a line, y: a faint one.
+vec2 ink_sign(vec3 c) {
+	vec2 low = vec2(min(c.r, c.b), min(c.g, c.b)), top = vec2(max(c.r, c.b), max(c.g, c.b)), other = vec2(c.g, c.r);
+	return step(vec2(0.22), low) * step(top, low * 1.22) * step(other, low * 0.22);
+}
+// Near one, in a mix with what is beside it.
+float ink_stain(vec3 c) { return step(0.10, max(c.r, c.b)) * max(step(c.g, 0.72 * min(c.r, c.b)) * step(0.5 * c.r, c.b), step(c.r, 0.72 * min(c.g, c.b)) * step(abs(c.g - c.b), 0.15 * c.g)); }
 // Planes instead of grain: of the four corners around a pixel the calm ones count.
-vec3 ink_calm(sampler2D s, vec2 uv, vec2 px) {
+vec3 ink_calm(sampler2D s, vec2 uv, vec2 px, out float stains) {
+	stains = 0.0; float hit = 0.0;
 	vec3 sum = vec3(0.0); float all_ = 0.0;
 	for (int i = 0; i < 4; i++) {
 		vec2 c = vec2(float(i & 1) * 2.0 - 1.0, float(i >> 1) * 2.0 - 1.0) * px;
 		vec3 a = INK_TAP(s, uv + c * vec2(0.4, 0.4)), b = INK_TAP(s, uv + c * vec2(2.2, 0.7)),
 			d = INK_TAP(s, uv + c * vec2(0.7, 2.2)), e = INK_TAP(s, uv + c * vec2(2.0, 2.0));
-		vec3 m = (a + b + d + e) * 0.25;
-		float v = dot(abs(a - m) + abs(b - m) + abs(d - m) + abs(e - m), vec3(1.0));
-		v = 1.0 / (0.0004 + v * v * v); sum += m * v; all_ += v;
+		// Lines of a face, and what they ran into, count for nothing as long as there is something beside them.
+		vec4 k = vec4(ink_stain(a), ink_stain(b), ink_stain(d), ink_stain(e)), g = 1.0 - 0.98 * k;
+		vec3 m = (a * g.x + b * g.y + d * g.z + e * g.w) / dot(g, vec4(1.0));
+		float v = dot(abs(a - m) * g.x + abs(b - m) * g.y + abs(d - m) * g.z + abs(e - m) * g.w, vec3(1.0));
+		vec2 q = ink_sign(a) + ink_sign(b) + ink_sign(d) + ink_sign(e);
+		hit += q.x + q.y; k.x = dot(k, vec4(1.0)); stains += k.x;
+		v = (0.02 + dot(g, vec4(1.0))) / (0.0004 + v * v * v); sum += m * v; all_ += v;
 	}
+	stains *= step(0.5, hit);        // violet clothes are violet
 	return sum / all_;
 }
 // Parallel strokes; full: how much of the paper they cover.
@@ -57,9 +70,12 @@ vec3 inked(sampler2D s, vec2 uv, vec2 pixel, float night_) {
 	float jump = fract(ink_beat * 0.6180) * 61.0;
 	float n = ink_noise(at / 34.0 + jump) * 0.6 + ink_noise(at / 13.0 - jump) * 0.4 - 0.5;
 	vec2 shift = (vec2(ink_noise(at / 22.0 + jump), ink_noise(at / 22.0 + 40.0 - jump)) - 0.5) * 2.2 * ink_wobble;
-	vec3 c = ink_calm(s, uv + shift * px, px);
+	float stains; vec3 c = ink_calm(s, uv + shift * px, px, stains);
+	if (stains > 0.5) c.b = min(c.b, c.g);                 // and what is left of them is no colour of the skin
+	vec2 sign_ = ink_sign(INK_TAP(s, uv));
 	float l = dot(c, INK_W), top = max(c.r, max(c.g, c.b)), low = min(c.r, min(c.g, c.b));
 	float red = step(0.001, ink_red) * smoothstep(0.42, 0.60, ink_red * (c.r - max(c.g, c.b) - 1.2 * max(c.g - c.b, 0.0)) / max(top, 0.04)) * smoothstep(0.10, 0.20, top);
+	red *= 1.0 - step(0.5, stains);
 	l = mix(l, top * 0.62, red) + n * 0.035 * ink_wobble;
 	// By night there is less light to share out.
 	float a = mix(0.17, 0.085, night_) * ink_dark, b = max(mix(0.40, 0.25, night_) * ink_mid, a + 0.03), d = max(mix(0.68, 0.60, night_) * ink_light, b + 0.03), w = clamp(fwidth(l) * 0.8, 0.008, 0.06);
@@ -88,6 +104,8 @@ vec3 inked(sampler2D s, vec2 uv, vec2 pixel, float night_) {
 	line *= 1.0 - smoothstep(250.0, 600.0, far);
 	vec3 o3 = mix(mix(k0, k1, 0.30 * h.x), mix(paper, k0, line), t1);
 	o3 = mix(o3, mix(k2, k3, 0.24 * h.z), t2); o3 = mix(o3, k3, t3);
+	// Nor does the edge of a face waver: it is a few pixels.
+	o3 = mix(o3, k0, mix(0.85, 0.60, smoothstep(0.12, 0.45, dot(o3, INK_W))) * sign_.x + 0.26 * sign_.y);          // pencil, not ink
 	o3 = pow(max(o3, 0.0), vec3(1.0 / ink_brightness));
 	o3 = clamp((o3 - 0.42) * ink_contrast + 0.42, 0.0, 1.0);
 	return clamp(mix(vec3(dot(o3, INK_W)), o3, ink_saturation), 0.0, 1.0);

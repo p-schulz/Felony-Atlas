@@ -3,8 +3,8 @@ class_name Gamepad
 ## stick or button is used and hands back when the mouse or keyboard is.
 ##
 ## On foot: the left stick walks where it points (a full push or L3 runs), the right stick aims,
-##   A jumps, X or RT fires. With a tilted camera the right stick turns and tilts that instead, and LT
-##   held looks where the camera does and walks sideways. LB or RB held opens the wheel of weapons. Driving: left stick steers, RT accelerates, LT or B brakes and
+##   A jumps, X or RT fires. With a tilted camera the right stick turns and tilts that instead. LT held
+##   walks sideways: they look where the camera does, and in turn mode or seen from above, where they looked already. LB or RB held opens the wheel of weapons. Driving: left stick steers, RT accelerates, LT or B brakes and
 ##   reverses, A is the handbrake, X fires the tank's gun, LB / RB or the right stick turn the
 ##   turret. Always: Y enters, leaves and answers, D-pad up / down zoom, right changes the camera, left
 ##   opens the city map, Select (View, Share) the scanner, Start opens the game menu (main.gd), B skips dialog on foot. In a vehicle R3 is the
@@ -24,6 +24,7 @@ var look := 0.0                    # ... to the right, -1 .. 1
 var tip := 0.0                     # ... and up, toward the horizon
 var _device := -1
 var _was := {}
+var _locked := NAN                 # where they look while LT is held
 var _pushed := -1                  # ms, when the right stick went down
 
 func device() -> int: return maxi(0, _device)
@@ -83,9 +84,7 @@ func read(p: PlayerBody) -> Intent:
 	if p.mode == PlayerBody.FOOT:
 		fire = _down(JOY_BUTTON_X) or gas > 0.5
 		k.run = mag > 0.85 or _down(JOY_BUTTON_LEFT_STICK)
-		if orbit and brk > 0.3: k.face = view_turn + PI / 2.0; k.snap = true; k.move = l.rotated(view_turn)
-		elif not orbit and r.length() > 0.35: k.face = r.angle() + view_turn; k.snap = true; k.move = l.rotated(view_turn)
-		elif mag > 0.0: k.face = l.angle() + view_turn; k.up = true
+		walk(k, p, l, r, brk)
 		return k
 	if p.car.type == "heli":
 		# Left stick flies where it points, right stick turns the nose, RT up, LT down.
@@ -105,3 +104,13 @@ func read(p: PlayerBody) -> Intent:
 	if r.length() > 0.35: aim = Vector2(p.x, p.y) + (Vector2(0, 1) if orbit else r).rotated(view_turn) * 30.0
 	else: turret = float(_down(JOY_BUTTON_LEFT_SHOULDER)) - float(_down(JOY_BUTTON_RIGHT_SHOULDER))
 	return k
+## Which way they go and look, by the two sticks and LT.
+func walk(k: Intent, p: PlayerBody, l: Vector2, r: Vector2, brk: float) -> void:
+	var side := brk > 0.3 and not p.swim
+	if not side: _locked = NAN
+	elif is_nan(_locked): _locked = p.yaw
+	if not orbit and r.length() > 0.35:
+		k.face = r.angle() + view_turn; k.snap = true; k.move = l.rotated(view_turn)
+		if side: _locked = k.face
+	elif side: k.face = _locked if not orbit or Settings.get_value("controls") != "standard" else view_turn + PI / 2.0; k.snap = true; k.move = l.rotated(view_turn)
+	elif l != Vector2.ZERO: k.face = l.angle() + view_turn; k.up = true

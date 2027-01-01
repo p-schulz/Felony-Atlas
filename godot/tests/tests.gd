@@ -28,7 +28,7 @@ func _ready() -> void:
 	main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	main.set_process(false)
-	for t: String in ["live"] if only == "live" else ["packages", "balance", "textures", "daylight", "weather", "measure", "rehearsal", "small", "bench", "start", "enter", "jobs", "combat", "medics", "bumps", "corners", "reel", "sandbox", "deeds", "town", "sites", "police", "search", "duty", "beat", "stream", "finds", "tank", "heli", "water", "poles", "props", "bikes", "places", "trade", "rules", "rails", "news", "app", "money", "extras", "streets", "power", "load", "below", "furniture", "indoors", "tunnels", "santa", "festive", "feasts", "gifts", "race", "feats", "plants", "fire", "fronts", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "ink", "pages", "scanner", "doubts", "again", "editor", "traffic", "input", "look", "choices", "signs", "works", "size", "ui", "film", "worlds", "sound", "maker", "boarding", "damage", "churches", "tracks", "outskirts", "clothes", "impact", "habits", "alarms", "horns", "drinks", "interface", "themes", "deco", "net", "company", "eras", "modes", "edges", "peek", "record", "skills", "rivals", "houses", "nights", "drops"]:
+	for t: String in ["live"] if only == "live" else ["packages", "balance", "textures", "daylight", "weather", "measure", "rehearsal", "small", "bench", "start", "enter", "jobs", "combat", "medics", "bumps", "corners", "reel", "sandbox", "deeds", "town", "sites", "police", "search", "duty", "beat", "stream", "finds", "tank", "heli", "water", "poles", "props", "bikes", "places", "trade", "rules", "rails", "news", "app", "money", "extras", "streets", "power", "load", "below", "furniture", "indoors", "tunnels", "santa", "festive", "feasts", "gifts", "race", "feats", "plants", "fire", "fronts", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "ink", "pages", "scanner", "doubts", "again", "editor", "traffic", "input", "strafe", "look", "choices", "signs", "works", "size", "ui", "film", "worlds", "sound", "maker", "boarding", "damage", "churches", "tracks", "outskirts", "clothes", "impact", "habits", "alarms", "horns", "drinks", "interface", "themes", "deco", "net", "company", "eras", "modes", "edges", "peek", "record", "skills", "rivals", "houses", "nights", "drops"]:
 		if only and t not in only.split(",") and t != "start": continue
 		var t0 := Time.get_ticks_msec()
 		var f := failed
@@ -2522,6 +2522,34 @@ func t_textures() -> void:
 	ok(bad.is_empty(), "every material finds its layers", bad)
 
 ## Every text has a German one, and vehicles bend as they should.
+## Turn mode: held, Ctrl or LT keep the view where it is, and they walk sideways.
+func t_strafe() -> void:
+	await fresh()
+	var p := Game.player
+	Settings.values.controls = "turn"
+	var way := func(keys: Array) -> Vector2:
+		for a: String in keys: Input.action_press(a)
+		var k: Intent = main._read_input(0.02)
+		for a: String in keys: Input.action_release(a)
+		if k.left or k.right or k.up or k.down or not is_nan(k.face): return Vector2.INF
+		return k.move.rotated(-p.yaw)
+	ok(way.call(["left"]) == Vector2.INF, "without it A turns")
+	ok(way.call(["strafe", "left"]).is_equal_approx(Vector2(0, 1)) and way.call(["strafe", "right"]).is_equal_approx(Vector2(0, -1)) and way.call(["strafe", "down"]).is_equal_approx(Vector2(-1, 0)), "to the sides and back")
+	var at := Vector2(p.x, p.y); var yaw := p.yaw
+	for i in 40:
+		Input.action_press("strafe"); Input.action_press("right")
+		p._walk(0.02, main._read_input(0.02), [] as Array[CarBody])
+	Input.action_release("strafe"); Input.action_release("right")
+	var went := (Vector2(p.x, p.y) - at).rotated(-yaw)
+	ok(p.yaw == yaw and went.y < -0.5 and absf(went.x) < 0.1, "it walks, and looks where it looked", went)
+	# A controller, seen from above: LT holds the view, without it the stick turns them.
+	var pad: Gamepad = Gamepad.new(); var k := Intent.new()
+	pad.walk(k, p, Vector2(0, 1), Vector2.ZERO, 1.0); var held := p.yaw; p.yaw += 0.5
+	k = Intent.new(); pad.walk(k, p, Vector2(1, 0), Vector2.ZERO, 1.0)
+	ok(k.face == held and k.snap and k.move == Vector2(1, 0) and not k.up, "LT", k.face)
+	k = Intent.new(); pad.walk(k, p, Vector2(1, 0), Vector2.ZERO, 0.0); ok(k.up and k.move == Vector2.ZERO and k.face == 0.0, "let go")
+	Settings.values.controls = "standard"
+
 func t_plants() -> void:
 	await fresh()
 	var g: Plants = main.world.plants

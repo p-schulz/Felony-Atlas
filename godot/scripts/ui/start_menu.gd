@@ -60,7 +60,7 @@ const TIPS: Array[String] = [
 ]
 const KEYS := {
 	"KEYBOARD": [["MOUSE", "AIM, FIRE"], ["1 - 0", "CHOOSE WEAPON"], ["WHEEL", "ZOOM"], ["ALT WHEEL", "CAMERA ANGLE"], ["ALT ENTER", "FULL SCREEN"], ["ESC", "THIS MENU"]],
-	"GAMEPAD": [["L STICK", "WALK, STEER"], ["R STICK", "TURN AND TILT THE CAMERA"], ["R STICK", "AIM, SEEN FROM ABOVE"], ["RT", "FIRE, THROTTLE"], ["LT", "AIM AHEAD, BRAKE"], ["START", "THIS MENU"]],
+	"GAMEPAD": [["L STICK", "WALK, STEER"], ["R STICK", "TURN AND TILT THE CAMERA"], ["R STICK", "AIM, SEEN FROM ABOVE"], ["RT", "FIRE, THROTTLE"], ["LT", "WALK SIDEWAYS, BRAKE"], ["START", "THIS MENU"]],
 	"TOUCH": [["LEFT", "STICK: WALK, STEER"], ["RIGHT", "DRAG: TURN AND TILT THE CAMERA"], ["ENTER", "ENTER, LEAVE, ANSWER"], ["FIRE", "FIRE"], ["ARMS", "NEXT WEAPON"], ["WORK", "TAXI, AMBULANCE ... : WORK"], ["JUMP", "JUMP, CLIMB A WALL"], ["3D", "TILTED, TURNING CAMERA"], ["MAP", "CITY MAP"], ["APP", "SCANNER"], ["+ -", "ZOOM"], ["MENU", "THIS MENU"]],
 }
 
@@ -323,7 +323,7 @@ func _build() -> void:
 				_switch("ROOMS BEHIND DOORS", "interiors", "SHOPS, OFFICES, WAREHOUSES. OFF: EVERYTHING IS SETTLED AT THE DOOR"),
 				_choice("SHOP NAMES", "names", [["invented", "INVENTED"], ["real", "AS ON THE MAP"]], tr("OF SHOPS, BANKS AND OTHER FIRMS. STREETS AND SIGHTS ARE ALWAYS REAL") + (tr(". FROM THE NEXT START") if Game.running else "")),
 				_return()]
-			if not Settings.touch: r.insert(9, _choice("CONTROLS", "controls", [["standard", "MOUSE"], ["turn", "TURN"]], "MOUSE: FACE THE CROSSHAIR. TURN: A AND D TURN, W AND S WALK"))
+			if not Settings.touch: r.insert(9, _choice("CONTROLS", "controls", [["standard", "MOUSE"], ["turn", "TURN"]], tr("MOUSE: FACE THE CROSSHAIR. TURN: A AND D TURN, W AND S WALK, %s HELD: SIDEWAYS") % Keys.label("strafe").to_upper()))
 			if not Game.running: for q in r: if q.label in ["CLASSIC MODE", "TIME OF DAY", "WEATHER"]: q.tip = "FOR NEW WORLDS. SAVED ONES KEEP THEIR OWN"
 			if Settings.get_value("real_time"): for q in r: if q.label in ["TIME OF DAY", "LENGTH OF A DAY"]: q.off = true; q.tip = "REAL TIME IS ON"
 		"graphics": r = _graphics_rows()
@@ -411,7 +411,7 @@ func _camera_rows() -> Array[Dictionary]:
 func _control_rows() -> Array[Dictionary]:
 	var tip := "A CONTROLLER NEEDS NO CHOICE. THIS IS FOR KEYBOARD AND MOUSE" if _device == "GAMEPAD" else "WITH THE TURNING CAMERA THE MOUSE TURNS THE VIEW AS WELL" if Settings.get_value("camera") == "follow" and Settings.get_value("controls") == "standard" else "THIS IS FOR WALKING. CARS ARE STEERED THE SAME WAY IN BOTH"
 	return [_cards("controls", [["standard", "MOUSE", "YOU LOOK AT THE CROSSHAIR. THE KEYS WALK UP, DOWN, LEFT AND RIGHT ON THE SCREEN, SO YOU CAN BACK OFF AND STILL AIM", "foot"],
-		["turn", "TURN", tr("%s AND %s TURN YOU, %s WALKS WHERE YOU LOOK. SHOTS GO THERE TOO. NO AIMING BY MOUSE") % [Signs.key("left"), Signs.key("right"), Signs.key("up")], "foot"]], tip), _keys_row(), _ready_row() if _asking else _return()]
+		["turn", "TURN", tr("%s AND %s TURN YOU, %s WALKS WHERE YOU LOOK. SHOTS GO THERE TOO. HOLD %s TO WALK SIDEWAYS. NO AIMING BY MOUSE") % [Signs.key("left"), Signs.key("right"), Signs.key("up"), Signs.key("strafe")], "foot"]], tip), _keys_row(), _ready_row() if _asking else _return()]
 ## The last game did not end properly: what to do with the report. Nothing leaves this computer by itself.
 var _report := ""
 func ask_crash() -> void: _report = BlackBox.last; _root("crash")

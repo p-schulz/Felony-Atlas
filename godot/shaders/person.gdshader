@@ -52,12 +52,17 @@ vec3 pattern(vec3 dye, vec2 p, float h, int top, inout float gloss) {
 	else if (h < 0.56) { vec2 q = abs(fract(p * vec2(10.0, 6.0)) - 0.5); dye = mix(dye * (1.0 - 0.35 * step(0.36, q.x)), other, 0.75 * max(step(0.45, q.x), step(0.45, q.y))); }      // tartan
 	return dye;
 }
+// How far p is from the line between two points.
+float stroke_(vec2 p, vec2 a, vec2 b) { vec2 d = b - a; return length(p - a - d * clamp(dot(p - a, d) / dot(d, d), 0.0, 1.0)); }
 void fragment() {
 	vec3 at = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	if (!IN_SHADOW_PASS && cut_away(at, FRAGCOORD.xy, 4.6)) discard;
 	if (lx_semantic > 0.5) { ALBEDO = vec3(0.0); SPECULAR = 0.0; EMISSION = to_output(COLOR.rgb); }
 	else {
 		vec4 shirt = look_up(LOOKS, v_row), legs = look_up(LOOKS + 1, v_row), skin = look_up(LOOKS + 2, v_row), hair = look_up(LOOKS + 3, v_row), shoe = look_up(LOOKS + 4, v_row), mood = look_up(LOOKS + 5, v_row), cut = look_up(LOOKS + 6, v_row), under = look_up(LOOKS + 13, v_row);
+		// Ink knows few tones: no skin is so dark there, by day or by night, that a face is lost in it.
+		float pen = max(wx_inked, wx_ink_moves);
+		skin.rgb *= mix(1.0, max(1.0, 0.11 / max(dot(skin.rgb, vec3(0.3, 0.59, 0.11)), 0.01)), pen);
 		vec3 p = v_rest, albedo = skin.rgb;
 		// The fine form: what tools/sculpt-people.py baked, here for its gradients.
 		vec3 form = texture(bumps, v_bump).xyz * 2.0 - 1.0, along = dFdx(VERTEX), over = dFdy(VERTEX);
@@ -67,7 +72,7 @@ void fragment() {
 		bool bare = false;
 		int stuff = -1;                                                                      // which fabric
 		vec2 place = vec2(0.0); float round_m = 1.0;                                          // where on it: part of the way round, m along; how far round is
-		float throat = 0.0;
+		float throat = 0.0, stroke = -1.0;                                                   // of a face in ink: 0 drawn, 1 hinted at
 		float thread = 0.0, worn = floor(look_up(LOOKS + 8, v_row).z + 0.5);                 // 1 a quilted jacket, 2 gloves, 4 tights
 		// All sheets are looked up here, outside of branches, for their gradients.
 		vec3 q = p - vec3(0.03, 1.63, 0.0);                                                  // from the middle of the head
@@ -111,6 +116,44 @@ void fragment() {
 				float gap = smoothstep(-0.0645, -0.0685, q.y + 0.0017 - 6.9 * q.z * q.z), in_ = smoothstep(0.10, 0.18, gap) * smoothstep(0.92, 0.84, gap) * smoothstep(0.0215, 0.0190, abs(q.z)) * smoothstep(0.02, 0.10, open);
 				vec3 deep = mix(vec3(0.055, 0.012, 0.012), vec3(0.34, 0.31, 0.26) * (1.0 - 0.5 * smoothstep(0.35, 0.5, abs(fract(q.z / 0.0068) - 0.5))), smoothstep(0.46, 0.40, gap) * smoothstep(0.017, 0.013, abs(q.z)));
 				albedo = mix(albedo, deep, in_); gloss = mix(gloss, 0.35, in_);
+			}
+			// In ink a face is a draft in pencil, as the filter leaves nothing of the painted one: lids, brows, the foot of the
+			// nose, a mouth, and close enough the lines one starts with. Thin, but never less than a pixel. Nearer still it
+			// keeps the face above.
+			float wide = max(length(vec2(dFdx(q.y), dFdy(q.y))), length(vec2(dFdx(q.z), dFdy(q.z))));
+			float drawn = pen * smoothstep(0.0009, 0.0016, wide) * front * (1.0 - throat);
+			if (drawn > 0.01) {
+				float fine = 0.6 * wide, mood_ = fract(h * 9.7) - 0.3, lids = smoothstep(0.3, 0.8, mood.z), slip = 0.0007 * sin(q.z * 310.0 + h * 40.0) + 0.0005 * sin(q.y * 270.0 + h * 90.0);
+				vec2 o = vec2(abs(q.z), q.y + slip), e = vec2(o.x - 0.031, o.y - 0.0045);
+				float hard = 1.0, faint = 1.0;
+				// The upper lid, long and nearly straight, with the iris half under it; the lower one only hinted at.
+				float lid = 0.0030 * (1.0 - e.x * e.x / 0.00026) + 0.10 * e.x - 0.0055 * lids;
+				hard = min(hard, max(abs(e.y - lid) - max(0.0009, fine), abs(e.x) - 0.0165));
+				if (lids < 0.5) hard = min(hard, max(length(e - vec2(mood.w * (q.z > 0.0 ? -1.0 : 1.0) * 0.004, 0.0002)) - max(0.0034, 0.8 * wide), e.y - lid));
+				if (wide < 0.006) {
+					faint = min(faint, max(abs(e.y + 0.0048 - 0.05 * e.x) - max(0.0006, fine), abs(e.x - 0.002) - 0.010));
+					// Brows with a corner in them, thick inside and thin outside.
+					float in_ = 0.0165 - 0.006 * mood_;
+					hard = min(hard, min(stroke_(o, vec2(0.012, in_), vec2(0.040, 0.0255)) - max(0.0018 - 0.03 * max(o.x - 0.012, 0.0), fine), stroke_(o, vec2(0.040, 0.0255), vec2(0.052, 0.0195)) - max(0.0007, fine)));
+				}
+				if (wide < 0.009) hard = min(hard, stroke_(o, vec2(0.0, -0.0385), vec2(0.0095, -0.0345)) - max(0.0007, fine));
+				// The mouth: a line that is not quite straight, or a hole when it is open.
+				float bow = o.y + 0.0665 - (fract(h * 5.3) - 0.45) * 9.0 * q.z * q.z;
+				hard = min(hard, max(abs(bow) - max(0.0008, fine), o.x - 0.0235));
+				if (open > 0.02) faint = min(faint, max(abs(bow) - 0.015 * open * (1.0 - o.x * o.x / 0.0005), o.x - 0.022));
+				if (wide < 0.0048) {
+					// The side of the nose, the shade under the lip, and what was there first: the middle, the height of the brows, the planes of the cheeks.
+					faint = min(faint, stroke_(q.zy, vec2(0.0075, 0.004), vec2(0.0105, -0.030)) - max(0.0006, fine));
+					faint = min(faint, stroke_(o, vec2(0.0, -0.0790), vec2(0.0065, -0.0785)) - max(0.0009, fine));
+					faint = min(faint, abs(q.z + slip) - max(0.0004, fine * 0.9));
+					faint = min(faint, max(abs(o.y - 0.0310) - max(0.0004, fine * 0.9), o.x - 0.062));
+					faint = min(faint, min(stroke_(o, vec2(0.060, -0.012), vec2(0.047, -0.034)), stroke_(o, vec2(0.047, -0.034), vec2(0.041, -0.072))) - max(0.0004, fine * 0.9));
+				}
+				stroke = hard < 0.0 ? 0.0 : faint < 0.0 ? 1.0 : -1.0;
+				albedo = mix(albedo, skin.rgb * (stroke < 0.0 ? 1.1 : stroke > 0.5 ? 0.75 : 0.35), drawn);
+				gloss = mix(gloss, 0.9, drawn); shine = mix(shine, 0.1, drawn);
+				// Once it is all ink, that draws the lines: here they get the colour it knows them by (ink_sign).
+				if (drawn < 0.5 || max(step(0.999, wx_inked), wx_ink_moves) < 0.5) stroke = -1.0;
 			}
 			// A turtleneck.
 			float roll = under.w > 1.5 ? smoothstep(-0.112, -0.114, q.y + 0.55 * max(q.x - 0.015, 0.0)) * step(q.x, 0.036) : 0.0;
@@ -235,11 +278,12 @@ void fragment() {
 		vec3 n = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz), sky = light_in(n, at) * open_;
 		// Light that goes under the skin comes out red around the edges.
 		if (bare && mood.x < 0.5) sky *= vec3(1.10, 0.99, 0.96);
-		SKY_LIGHT(sky); vec3 neon = vec3(0.0);
+		SKY_LIGHT(sky); vec3 neon = bare ? albedo * 0.26 * pen : vec3(0.0);
 		if (lx_neon > 0.0 && !bare && mood.y < 1.0 && fract(mood.y * 13.7) < lx_neon) {
 			float c = fract(mood.y * 57.3), line = v_part.x > 0.5 ? hump(reach - 0.30, 0.007) + hump(reach - 0.10, 0.005) : hump(p.y - 1.20, 0.009) + hump(abs(p.z) - 0.13, 0.006) * step(1.20, p.y) + hump(p.y - 0.18, 0.009);
-			neon = (c < 0.3 ? vec3(0.1, 0.8, 1.0) : c < 0.6 ? vec3(1.0, 0.1, 0.45) : c < 0.8 ? vec3(1.0, 0.45, 0.08) : vec3(0.45, 0.2, 1.0)) * min(line, 1.0) * (0.5 + 2.2 * lx_night);
+			neon += (c < 0.3 ? vec3(0.1, 0.8, 1.0) : c < 0.6 ? vec3(1.0, 0.1, 0.45) : c < 0.8 ? vec3(1.0, 0.45, 0.08) : vec3(0.45, 0.2, 1.0)) * min(line, 1.0) * (0.5 + 2.2 * lx_night);
 		}
 		EMISSION = to_output(albedo * sky * SKY_PART + neon);
+		if (stroke >= 0.0) { ALBEDO = vec3(0.0); SPECULAR = 0.0; EMISSION = to_output(stroke > 0.5 ? vec3(0.0, 0.25, 0.25) : vec3(0.25, 0.0, 0.25)); }
 	}
 }

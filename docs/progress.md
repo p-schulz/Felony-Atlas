@@ -1692,3 +1692,11 @@ Sofas, chairs and beds were made of boxes, like the shelves. Shelves still are. 
 - Saved worlds from before know no clouds and take them from their weather. `STATES` gives the numbers sent to other players, so new kinds go to its end.
 - **Ink lines around trees** (`outline_plant.gdshader`), with OUTLINES on: the crown once more in black, a little larger and a metre further away. Within 130 m, thinner with the distance. Bare trees get none and are not drawn twice, firs and pines keep theirs. Shrubs and flowers have none. What a tree and its line share is in `plant.gdshaderinc`.
 - Test: `only=weather,plants`.
+
+## Faces in ink, and walking sideways
+
+- **Faces in the ink look** (films, what moves, always) are a draft in pencil, drawn in `person.gdshader`, as the filter left nothing of the painted ones: lids, brows with a corner, the foot of the nose, a mouth. Within a few metres also the lines one starts with: the middle, the height of the brows, the planes of the cheeks. Thin, but never less than a pixel, so they get finer with the resolution. From afar lids and mouth are left, very close the painted face stays. Brows and mouth differ from person to person, eyes close, mouths open.
+- The ink has to know these lines, else it washes them out. They come in two colours nothing else in the city has, and `ink_sign` makes pencil of them, a dark one and a faint one. Skin in ink has a floor under its tone and its light, so that no face is lost in the black.
+- **Walking sideways in turn mode**: with Ctrl held (`strafe`, can be changed) they keep looking where they look, W, A, S and D walk ahead, left, back and right. Shift runs. Not while swimming.
+- **Controller**: LT held does the same, also in the view from above with the mouse mode chosen, where it did nothing before. In a tilted view with the mouse mode it looks where the camera does, as before.
+- Test: `only=strafe,ink`.
