@@ -130,7 +130,7 @@ What stays drawn: everything inside, things in close-up, and the prologue, becau
 
 Order: trial with three places and one page, then your verdict, then the rest.
 
-**State: every place outdoors is built: street, phone booth, tower, alley, bridge, houses, roof, headlights, tunnel** (`scripts/game/stills.gd`, `shaders/still.gdshader`); off by default, developer mode > Options > Graphics > Story backdrops. What it showed:
+**State: stays a trial, by your decision. Every place outdoors is built: street, phone booth, tower, alley, bridge, houses, roof, headlights, tunnel** (`scripts/game/stills.gd`, `shaders/still.gdshader`); off by default, developer mode > Options > Graphics > Story backdrops. What it showed:
 
 - Drawn people with their whole body looked glued on. Decided: **drawn people only in close-ups; whoever is seen whole is the 3D person**, in front of the city and of drawn places alike.
 - They stand on the ground. One formula takes the camera from the drawn place: its horizon, its floor, the size of its people.

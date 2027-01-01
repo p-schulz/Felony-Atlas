@@ -425,6 +425,13 @@ func t_packages() -> void:
 	m.store_string("not a zip"); m.close()
 	ok(not MapPackage.new().open("user://broken.fmap"), "a broken package is refused")
 	DirAccess.remove_absolute("user://broken.fmap")
+	# The large Stuttgart once shipped two days older than the small one.
+	var kinds := func(id: String) -> Array:
+		var p := MapPackage.new(); p.open(MapPackage.find(id))
+		return p.manifest.materials.filter(func(k: String) -> bool: return not k.begins_with("neon_"))
+	var large: Array = kinds.call("stuttgart")
+	var gone: Array = kinds.call("stuttgart-small").filter(func(k: String) -> bool: return k not in large)
+	ok(large.size() > 50 and gone.is_empty(), "both Stuttgarts come from the same generator", gone)
 func t_daylight() -> void:
 	var noon := Daylight.sun_position(48.8, 12.0, 172)
 	ok(absf(noon.x - 180.0) < 0.5 and absf(noon.y - 64.6) < 0.5, "midsummer noon", noon)

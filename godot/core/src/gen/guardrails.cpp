@@ -107,7 +107,7 @@ struct Guard {
 		const double z0 = hi + 0.55, top = pane ? hi + 1.5 : hi + H;
 		q.box(sheet, x, y, u, L - 0.1, 0.1, z0, top);
 		for (double z = z0 + 0.16; z < top - 0.05; z += 0.32) q.box(sheet, x, y, u, L - 0.14, 0.15, z, z + 0.14);
-		if (pane) { q.box("glass_dim", x, y, u, L - 0.1, 0.05, top, hi + H); q.box("steel", x, y, u, L - 0.1, 0.09, hi + H - 0.06, hi + H); }
+		if (pane) { q.box("glass_dark", x, y, u, L - 0.1, 0.05, top, hi + H); q.box("steel", x, y, u, L - 0.1, 0.09, hi + H - 0.06, hi + H); }
 		g.out.lines.push_back({ { float(a.x), float(a.y), float(b.x), float(b.y) }, 0.25, H });
 	}
 	// Somebody lives there, on the side the way points to.

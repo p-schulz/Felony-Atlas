@@ -1797,3 +1797,10 @@ Sofas, chairs and beds were made of boxes, like the shelves. Shelves still are. 
 - Before there is a world (prologue) and in the trailers they come from `assets/comic/s-*.webp`: four of these people, taken with `stills=`. The drawn ones are gone.
 - Look at it: `tests/shot.tscn` with `stills=<folder>`, or `turn=<folder> backdrops=city`.
 - Test: `only=ink`.
+
+## Noise barriers, and a stale Stuttgart
+
+- The panes in noise barriers had the lit glass of factory windows and glowed all night. Now they are dark glass (`guardrails.cpp`).
+- Musterstadt and the large Stuttgart are baked again; the other maps have no noise barriers.
+- The large Stuttgart had been shipping since 1.7.0 as it was on 30 December: an old file was copied over the new one. Rail tunnels, underground entrances and the building shapes are back. Test `packages` compares it with the small one.
+- Worlds a player has already generated keep the lit panes until they are generated anew.
