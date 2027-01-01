@@ -10,3 +10,25 @@ Set `DECO` to an empty folder and work in there; all files land in it.
 4. `python3 grade.py deco sky f-sky-0.png rust 0`, and so on
 5. `PB=.1 F=168 python3 street.py deco fly 1280 720 9`: the flight, picture by picture, for `ffmpeg` to `fly.mp4`
 6. `node clothes.mjs`, then `page.py`, which also wants two pictures of the game (`t-night-a.png`, `t-day-a.png`)
+
+## The flight over Manhattan
+
+Thirty seconds, backwards: from the Chrysler Building along 42nd Street, over Bryant Park and down 6th Avenue to the Empire State Building. `manhattan.py` needs only `street.py` and `manhattan.json.gz` beside it.
+
+```bash
+pip install bpy shapely numpy
+```
+
+```bash
+python3 tools/deco-city/manhattan.py
+```
+
+- Out come 720 pictures and, with `ffmpeg` installed, `tools/deco-city/manhattan/manhattan-1280x720.mp4`. Stopped halfway, it goes on where it was.
+- `bpy` wants the Python of its Blender: 3.13 for 5.3.
+- `--frame 120` renders one picture. `--size 1920x1080 --samples 16` is the large one. `--forward` turns the film round and uses the same pictures.
+- `--gpu METAL` on a Mac, `OPTIX` or `CUDA` with an Nvidia card. Not tried: the machine it was made on has none.
+- `--blend` saves `manhattan.blend` with the camera's way as keyframes, to go on by hand in Blender.
+- Colours, fog, sky and the height of the towers stand at the top of the script.
+- Memory: about 10 GB while it builds, 5 GB after.
+
+Map data © OpenStreetMap contributors, [ODbL](https://www.openstreetmap.org/copyright). Heights are stretched, ornament and horizon are invented.
