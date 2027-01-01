@@ -236,7 +236,7 @@ func hear(d: Dictionary) -> void:
 		OFFER:
 			if Game.jobs.state == "active" or on() or not Game.classic.on or Game.story.asking: _did(d.slot, NO); return
 			Game.story.ask(Lang.t("%s has work: %s") % [s.name_of(d.slot), Lang.t(d.title)], ["Count me in", "Not today"], func(i: int) -> void: _did(d.slot, YES if i == 0 else NO))
-			Game.story.asking.sub = Lang.t(d.text)
+			Game.story.asking.sub = Lang.t(d.text); Game.story.asking.leave = 1
 			_asking = Game.story.asking
 		OFF: _stop_asking()
 		RUN: if _by == d.slot or _by < 0: _show(d)

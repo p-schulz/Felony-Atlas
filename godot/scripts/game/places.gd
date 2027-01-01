@@ -317,6 +317,7 @@ func _ask(text: String, options: Array[Array], sub := "") -> void:
 	options.append([tr("Leave"), Callable()])
 	Game.story.ask(text, options.map(func(o: Array) -> String: return o[0]), func(i: int) -> void: if options[i][1].is_valid(): options[i][1].call())
 	if sub: Game.story.asking.sub = sub
+	Game.story.asking.leave = options.size() - 1
 	_open = Game.story.asking
 func _enter(q: Dictionary) -> void:
 	_at = q

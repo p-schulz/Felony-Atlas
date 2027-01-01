@@ -1,8 +1,8 @@
 class_name RingBox
 extends Control
 ## The question of someone who stands in front of you: up to six answers in a ring round it.
-## Click or tap one, press its number, or turn with the weapon keys or the right stick and
-## confirm with E. The same questions as ChoiceBox shows, those with `ring` set.
+## Click or tap one, press its number, or turn with the weapon keys, the right stick or
+## the D-pad and confirm with E, or A on a controller. The same questions as ChoiceBox shows, those with `ring` set.
 
 const OUT := 178.0
 const IN := 92.0
@@ -21,7 +21,7 @@ func _process(dt: float) -> void:
 	_k = minf(1.0, minf(all.x - (104.0 if Game.touch and all.y > all.x else 24.0), all.y - 24.0) / (2.0 * OUT))
 	size = Vector2.ONE * 2.0 * OUT * _k
 	position = (all - size) * Vector2(0.5, 0.46)
-	var stick := Vector2(Input.get_joy_axis(0, JOY_AXIS_RIGHT_X), Input.get_joy_axis(0, JOY_AXIS_RIGHT_Y))
+	var stick: Vector2 = Game.main.pad.right() if Game.pad_active else Vector2.ZERO
 	if stick.length() > 0.6: q.at = _part(stick)
 	queue_redraw()
 func _part(d: Vector2) -> int:
@@ -52,7 +52,7 @@ func _draw() -> void:
 		for s in 17: pts.append(Vector2.from_angle(mid + half - s * half / 8.0) * IN)
 		draw_colored_polygon(pts, Color(Look.RUST, 0.93) if on else Color(Look.SOOT, 0.8 * grown))
 		var at := Vector2.from_angle(mid) * (IN + OUT) / 2.0
-		_text(Look.head(), at + Vector2(0, -10), str(i + 1), Look.px(24, true), 60.0, 1, Look.ON if on else Look.AMBER)
+		_text(Look.head(), at + Vector2(0, -10), (Signs.plate(Keys.yes()) if on else "") if Game.pad_active else str(i + 1), Look.px(24, true), 60.0, 1, Look.ON if on else Look.AMBER)
 		_text(f, at + Vector2(0, 8), tr(_of.options[i]), Look.px(13), 78.0, 2, Look.ON if on else Look.BONE)
 	draw_arc(Vector2.ZERO, IN - 3.0, 0, TAU, 64, Look.RUST, 2.0, true)
 	var lines := tr(_of.text) + "\n" + tr(_of.get("sub", ""))

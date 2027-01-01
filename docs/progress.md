@@ -1705,3 +1705,13 @@ Sofas, chairs and beds were made of boxes, like the shelves. Shelves still are. 
 - **Muzzle smoke in ink** is small now. The wisp after a shot is a fifth opaque and grows to 1.7 m; in ink all smoke is solid, so it hid the street and whoever stood in it (`WISP` in `effects.gd`). Without ink it is as before.
 - **Trailers in ink**: `tools/record-trailer.sh 1920x1080 60 ink.mp4 city ink` (or `story ink`) draws what moves in ink. The trailers in the menu stay as they were.
 - Test: `only=strafe,teeth,ink`.
+
+## Questions, answered by controller
+
+- The boxes with choices (shops, safe houses, garages, the phone, trains, the next mission) now go by controller: **D-pad or left stick** to choose, **A** to take it, **B** to leave. A and B swap with the setting. Held, a direction goes on. The box names the buttons instead of the numbers while a controller is in use.
+- Before, LB and RB chose and Y took it, which nothing on the screen said. In a vehicle not even that, so the garage only ever sold the first thing on its list. LB, RB and Y still work.
+- **Nothing else happens meanwhile.** The D-pad does not zoom or open the map, A does not jump, B is not the brake, and the button that answered does nothing more until it is let go (`_spent`). Nobody walks while the stick chooses. The pedals of a standing vehicle still work.
+- **A question that comes by itself** is not answered by accident: what was held before counts for nothing, nor does a button within 0.3 s. Somebody who walks keeps walking until the stick was let go once. Somebody who drives answers with the D-pad and Y only, as A is the handbrake there.
+- `leave` in `Story.asking` says which answer changes nothing. Choices of the story have none, they have to be made. At the phone B hangs up.
+- **The ring at a stopped car** keeps the right stick, and takes the D-pad and A as well. It listened to the first controller only, now to the one in use.
+- `Gamepad.answer` decides, `Gamepad.ask` feeds it the real buttons. Test: `only=answers`. Not tested: a real controller.
