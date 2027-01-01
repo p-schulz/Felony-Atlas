@@ -311,6 +311,14 @@ lx_hour={
 "type": "float",
 "value": 0.0
 }
+lx_bay={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+lx_bay_to={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
 lx_cut={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)

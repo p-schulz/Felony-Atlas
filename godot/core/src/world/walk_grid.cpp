@@ -274,6 +274,7 @@ double WalkGrid::cell_h(int k, double ref, double climb) const {
 double WalkGrid::height(double x, double y, double ref, double climb) const {
 	if (ref < Below::EDGE) { const double r = rooms.height(x, y, ref, climb); return !std::isnan(r) ? r : below.wall(x, y) > 0 ? Below::DEPTH : NAN; }
 	if (rooms.pits) if (const double p = rooms.pit(x, y); !std::isnan(p)) return p;
+	if (!hollows.empty()) if (const Hollow *q = hollow(x, y, ref)) if (q->in(x, y) > -0.3 || cell_blocked_solid(idx(x, y), q->h)) return q->h;
 	const double fx = (x + half) / cell, fy = (y + half) / cell;
 	const double fi = std::floor(fx), fj = std::floor(fy), u = fx - fi, v = fy - fj;
 	// Stairs rise about 0.8 m per cell: between stair cells the surface is interpolated across
@@ -366,6 +367,17 @@ bool WalkGrid::stops(const Shape &s, double x, double y, double h, double clear)
 	if (std::isnan(g)) return true;
 	return std::isnan(s.h) ? h < g + POST_TOP : g + s.h > h + clear;
 }
+double WalkGrid::fence_top(double x, double y, double h, double rad) {
+	if (h < Below::EDGE || !std::isnan(bore(x, y, h))) return NAN;
+	double top = NAN;
+	for (int i : shapes_in(x - rad, y - rad, x + rad, y + rad)) {
+		const Shape &s = shp[i];
+		if (s.gone || s.soft || seg_dist(s.ax, s.ay, s.bx, s.by, x, y) >= s.r + rad || !stops(s, x, y, h, 0)) continue;
+		if (std::isnan(s.h)) return NAN;
+		if (const double t = foot(x, y) + s.h; std::isnan(top) || t > top) top = t;
+	}
+	return top;
+}
 bool WalkGrid::object_at(double x, double y, double h, double rad, double clear) {
 	const int k = idx(x, y);
 	if (!std::isnan(bore(x, y, h))) return false;                           // it stands up in the street
@@ -401,6 +413,7 @@ bool WalkGrid::blocked(double x, double y, double h, double head, double step, d
 }
 bool WalkGrid::cell_blocked(double x, double y, double h, double head, double step, bool over) const {
 	if (std::fabs(x) > half - 0.5 || std::fabs(y) > half - 0.5) return true;
+	if (!hollows.empty()) if (const Hollow *q = hollow(x, y, h)) return h + head > q->h + q->tall + 0.3;
 	const int k = idx(x, y);
 	if (has_bore && k >= 0) {                                  // under ground: free in a tunnel, else earth
 		if (const double b = bore(x, y, h); !std::isnan(b)) return h + head > b + BORE + 1.2;

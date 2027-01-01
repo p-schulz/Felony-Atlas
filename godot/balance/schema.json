@@ -155,7 +155,7 @@
 				"walk": ["Walk", "m/s", 0.5, 6, ""],
 				"run": ["Run", "m/s", 1, 15, ""],
 				"back": ["Backwards", "m/s", 0.2, 5, ""],
-				"jump": ["Jump", "m/s", 1, 25, "8.8 is 2.4 m high"],
+				"jump": ["Jump", "m/s", 1, 25, "7.5 is 1.75 m high, just over a car"],
 				"swim": ["Swim", "m/s", 0.2, 6, ""],
 				"crawl": ["Swim fast", "m/s", 0.3, 8, ""]
 			} },

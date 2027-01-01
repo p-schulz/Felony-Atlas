@@ -23,6 +23,7 @@ var photo := PhotoMode.new()
 var peek := Peek.new()
 var film := Cinema.new()
 var pages := ComicPages.new()
+var console := Console.new()
 var stills := Stills.new()
 var veil := Veil.new()
 var _tune := AudioStreamPlayer.new()
@@ -80,6 +81,7 @@ func _ready() -> void:
 	add_child(Game.helis)
 	Game.places = Places.new()
 	add_child(Game.places)
+	Game.garages = Garages.new(); add_child(Game.garages)
 	Game.witness = Witness.new()
 	add_child(Game.witness)
 	Game.marks = Marks.new()
@@ -159,6 +161,7 @@ func _ready() -> void:
 	add_child(_tune); _tune.bus = "Music" if AudioServer.get_bus_index("Music") >= 0 else "Master"
 	add_child(stills)
 	$Ui.add_child(pages); $Ui.move_child(pages, menu.get_index())
+	$Ui.add_child(console); $Ui.move_child(console, menu.get_index())
 	$Ui.add_child(veil)
 	$Ui.add_child(film); $Ui.move_child(film, menu.get_index())
 	film.over.connect(_film_over)
@@ -296,6 +299,7 @@ func to_title() -> void:
 	end_session()
 	Game.save.write()
 	Game.running = false; Game.mode = ""
+	console.close(); Engine.time_scale = 1.0
 	Game.boarding.clear(); Game.shutter.clear()
 	film.stop(); pages.stop(false)
 	Game.save = SaveGame.new()
@@ -392,7 +396,7 @@ func start(options := {}) -> void:
 	Game.mode = options.get("head", {}).get("mode", "")
 	var classic: bool = s.get_value("classic") or Game.mode in ["story", "learn"]
 	Game.sandbox.clear(); Game.sandbox.on = options.get("sandbox", false)
-	coasting.clear(); Game.fading.clear(); Game.helis.clear(); Game.boats.clear(); Game.crossings.clear(); Game.town.clear(); Game.lifts.clear()
+	coasting.clear(); Game.fading.clear(); Game.helis.clear(); Game.boats.clear(); Game.crossings.clear(); Game.town.clear(); Game.lifts.clear(); Game.garages.clear(); Game.towing = Towing.new()
 	if Game.classic: Game.witness.clear(); Game.marks.clear(); Game.cast.clear(); Game.scanner.clear(); Game.alarms.clear(); Game.blocks.clear(); Game.duty.clear(); Game.gifts.clear(); Game.feast.clear(); Game.habits.clear()
 	Game.indoors.clear(); Game.stunts.clear(); Game.finds.clear(); Game.cameras.clear(); Game.posters.clear(); Game.animals.clear(); Game.vans.clear(); Game.sights.clear(); Game.events.clear(); Game.crew.clear(); Game.trailers.clear(); Game.below.clear(); Game.tunnels.clear(); Game.magic.clear()
 	Game.holdup.clear(); Game.holdup = Holdup.new(); Game.trade = Trade.new()
@@ -435,7 +439,7 @@ func start(options := {}) -> void:
 	var best := INF
 	for i in range(0, nodes.size(), 3):
 		var d := mid.distance_squared_to(Vector2(nodes[i], nodes[i + 1]))
-		if d < best and Jobs.roomy(map, nodes[i], nodes[i + 1], nodes[i + 2]): best = d; at = Vector2(nodes[i], nodes[i + 1])
+		if d < best and Jobs.roomy(map, nodes[i], nodes[i + 1], nodes[i + 2]) and map.on_foot_to_street(nodes[i], nodes[i + 1], nodes[i + 2]): best = d; at = Vector2(nodes[i], nodes[i + 1])
 	var seed_: int = options.get("seed", 0)
 	if seed_: Game.rng.seed = seed_
 	else: Game.rng.randomize()
@@ -597,7 +601,7 @@ func _input(e: InputEvent) -> void:
 			_cross = clampf(_cross + e.relative.y / maxf(1.0, get_viewport().get_visible_rect().size.y), 0.08, 0.46)
 func _unhandled_input(e: InputEvent) -> void:
 	if e is InputEventKey and e.pressed and e.alt_pressed and e.physical_keycode == KEY_ENTER: _fullscreen(); return
-	if hud.chat.writing: return
+	if hud.chat.writing or console.writing: return
 	if Game.session and Game.running and not away() and not Cinema.on and e.is_action_pressed("chat"): hud.chat.open(); get_viewport().set_input_as_handled(); return
 	# Not every ui_cancel: B on a controller is the brake.
 	if e is InputEventKey and e.is_action_pressed("ui_cancel") or e is InputEventJoypadButton and e.pressed and e.button_index == JOY_BUTTON_START: _escape(); return
@@ -622,7 +626,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		elif digit >= 0 and digit <= 9: Game.weapons.select(Weapons.LIST.keys()[(digit + 9) % 10])
 ## What happens once when a key goes down; what is held is asked for elsewhere.
 func _by_key(e: InputEvent) -> bool:
-	for a: String in ["use", "fire", "classic", "shadows", "tilt", "follow", "semantic", "map", "app", "pause", "controls", "radius", "next_time", "hour_back", "hour_forward", "weather", "retro", "blood", "glow", "trees", "zoom_in", "zoom_out", "skip", "horn", "radio", "sound", "weapon_next", "duty", "photo", "perf", "profile", "scan"]:
+	for a: String in ["use", "fire", "classic", "shadows", "tilt", "follow", "semantic", "map", "app", "pause", "controls", "radius", "next_time", "hour_back", "hour_forward", "weather", "retro", "blood", "glow", "trees", "zoom_in", "zoom_out", "skip", "horn", "radio", "sound", "weapon_next", "duty", "photo", "perf", "profile", "scan", "console"]:
 		if e.is_action(a): _action(a); get_viewport().set_input_as_handled(); return true
 	if e.is_action("brake"): _action("jump"); return true
 	return false
@@ -640,6 +644,7 @@ func _escape() -> void:
 	elif city.visible: city.close()
 	elif paper.visible: paper.close()
 	elif photo.visible: photo.close()
+	elif console.writing: console.close()
 	elif Game.running:
 		Game.save.take_picture(get_viewport())
 		menu.open()
@@ -661,6 +666,12 @@ func _part_the_sea() -> void:
 		if c.solid_only or c.rail or c.type == "tank": continue
 		var side := signf(Vector2(c.x - p.x, c.y - p.y).cross(Vector2.from_angle(p.yaw)))
 		Game.crash.kick(c, Vector2.from_angle(p.yaw - side * 1.0) * 13.0, -side * 1.5)
+## For developers only.
+func open_console() -> void:
+	if not Game.running or Cinema.on: return
+	if not Settings.get_value("dev"): Bus.note.emit("The console is for developer mode: Options, Developers."); return
+	_aim_firing = false
+	console.open()
 func take_photos() -> void:
 	if not Game.running or menu.visible: return
 	hud.visible = false; touch.set_active(false); _aim_firing = false
@@ -740,6 +751,7 @@ func _action(a: String) -> void:
 		"photo": take_photos()
 		"perf": Settings.put("perf", { "off": "short", "short": "full", "full": "off" }[Settings.get_value("perf")])
 		"profile": record_profile()
+		"console": open_console()
 		"pause": Game.paused = not Game.paused; Bus.note.emit("Traffic paused" if Game.paused else "Traffic running")
 		"controls": Settings.put("controls", "turn" if Settings.get_value("controls") == "standard" else "standard")
 		"radius": Settings.put("traffic_radius", Settings.RADII[(Settings.RADII.find(Settings.get_value("traffic_radius")) + 1) % Settings.RADII.size()])
@@ -1232,7 +1244,7 @@ func _process(delta: float) -> void:
 		film.tick(minf(0.1, delta))
 		if Cinema.on: advance(minf(0.1, delta) * film.pace, film.keys); Prof.finish(); return
 	var t0 := Time.get_ticks_usec()
-	busy = busy or hud.chat.writing
+	busy = busy or hud.chat.writing or console.writing
 	hud.wheel.tick(delta, not busy and _arms_held(), pad.right() if pad.active else Vector2.ZERO)
 	if hud.wheel.open: hud.wheel.pull(touch.pulled); _aim_firing = false
 	touch.pulled = Vector2.ZERO
@@ -1353,6 +1365,7 @@ func advance(dt: float, input: Intent) -> void:
 	if absf(Game.scanner.amount - _survey) > 0.001: _survey = Game.scanner.amount; _apply_screen()
 	Game.jobs.update(dt)
 	Game.places.update()
+	Game.garages.update(dt); Game.towing.update()
 	Game.stunts.update(dt)
 	Game.finds.update(dt)
 	Game.cameras.update(dt)

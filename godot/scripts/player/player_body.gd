@@ -128,13 +128,17 @@ func jump() -> bool:
 	if climbs > 0.0: climbs = 0.0; _over = -1.0; air = true; vz = 0.0; fall_top = h; ped.aim = 0; Deed.play(ped, Deed.NONE); return true
 	if mode != FOOT or air or swim: return false
 	if self == Game.player and _wall(): return true
-	air = true; vz = JUMP * (1.9 if _cheats("jump") else 1.0); fall_top = h
+	air = true; vz = JUMP * sqrt(Game.size) * (2.2 if _cheats("jump") else 1.0); fall_top = h
 	return true
 
 ## A wall right ahead with a roof, a ledge or a container on top: up it goes, by pipes and sills.
-const REACH_UP := 21.0
+const REACH_UP := 3.05             # m: a fence, a wall, a shed, the roof of a van
+const FACADE := 21.0               # for developers: whole fronts of houses
+func _reach() -> float: return 200.0 if _cheats("spider") else FACADE if self == Game.player and Settings.get_value("dev") and Settings.get_value("climb_all") else REACH_UP
 func _wall() -> bool:
 	var dir := Vector2.from_angle(yaw if is_nan(_walk_dir) else _walk_dir)
+	if _over_fence(dir) or _onto_vehicle(dir): return true
+	var reach := _reach()
 	var hit := false
 	for d: float in [0.45, 0.7, 0.95, 1.25, 1.6, 2.0]:
 		var q := Vector2(x, y) + dir * d
@@ -142,12 +146,54 @@ func _wall() -> bool:
 			if d > 1.0: return false
 			hit = map.blocked(q.x, q.y, h, 1.9 * Game.size, 0.8, 0.1)
 			if not hit: continue
-		var g := map.height(q.x, q.y, h + REACH_UP, REACH_UP)
-		if is_nan(g) or g < h + 1.0 or g > h + (REACH_UP if not _cheats("spider") else 200.0): continue
+		var g := map.height(q.x, q.y, h + maxf(FACADE, reach), FACADE)
+		if is_nan(g) or g < h + 1.0 or g > h + reach: continue
 		if map.blocked(q.x, q.y, g, 1.9 * Game.size, 0.8, 0.2) or map.blocked(x, y, h + 0.5, g - h, 0.8, 0.05): continue
 		climbs = g; _top = q; v = 0.0; yaw = dir.angle(); _over = -1.0
 		return true
 	return false
+## A fence or a garden wall: up, and down on the other side.
+func _over_fence(dir: Vector2) -> bool:
+	if not map.has_method("fence_top"): return false
+	for d: float in [0.35, 0.6, 0.85]:
+		var top := map.fence_top(x + dir.x * d, y + dir.y * d, h, 0.1)
+		if is_nan(top): continue
+		if top > h + REACH_UP or top < h + 0.5: return false
+		for over: float in [0.5, 0.8, 1.1, 1.5, 2.0]:
+			var q := Vector2(x, y) + dir * (d + over)
+			var g := map.height(q.x, q.y, top, 0.6)
+			if is_nan(g) or map.blocked(q.x, q.y, top, 1.9 * Game.size, 0.1, 0.25) or map.blocked(q.x, q.y, g, 1.9 * Game.size, 0.8, 0.25): continue
+			climbs = top; _top = q; v = 0.0; yaw = dir.angle(); _over = -1.0
+			return true
+		return false
+	return false
+## Onto the bonnet, the roof, the lorry. Who comes running jumps, as long as that is high enough.
+func _onto_vehicle(dir: Vector2) -> bool:
+	var near := Game.boxes_near(x, y, 9.0, null)
+	for d: float in [0.5, 0.8, 1.1]:
+		var q := Vector2(x, y) + dir * d
+		for o in near:
+			var top := deck(o, q.x, q.y)
+			if is_nan(top) or top < h + 0.4 or top > h + REACH_UP or absf(o.v) > 1.0: continue
+			if absf(v) > 2.6 and top - h < 1.6 * Game.size: return false
+			q += dir * 0.35
+			var on := deck(o, q.x, q.y)
+			if is_nan(on) or map.blocked(q.x, q.y, on, 1.9 * Game.size, 0.8, 0.2): return false
+			climbs = maxf(top, on); _top = q; v = 0.0; yaw = dir.angle(); _over = -1.0
+			return true
+	return false
+## How high one stands on a vehicle at that point; NAN: beside it, or nothing to stand on.
+const FLAT := ["bus", "truck", "caravan", "trailer"]
+static func deck(o: CarBody, px: float, py: float) -> float:
+	if o.solid_only or o.W < 1.2 * Game.size or o.type in ["heli", "speedboat", "rowboat"]: return NAN
+	var e := Vector2(px - o.x, py - o.y).rotated(-o.yaw)
+	if absf(e.x) > o.L / 2.0 or absf(e.y) > o.W / 2.0: return NAN
+	var a := e.x / o.L
+	if o.type in FLAT: return o.h + o.H
+	# The bonnet, and the boot of a car.
+	if o.type == "van": return o.h + o.H * (0.6 if a > 0.34 else 1.0)
+	if o.type == "car": return o.h + o.H * (0.66 if a > 0.2 else 0.72 if a < -0.38 else 1.0)
+	return o.h + o.H
 ## The last metre: over the edge, a hand and one foot first, after a clip that moves ahead and up evenly.
 var _over := -1.0                  # how far that is, 0 .. 1; below 0: not there yet
 var _under := Vector3.ZERO
@@ -225,10 +271,20 @@ func _walk(dt: float, keys: Intent, others: Array[CarBody]) -> void:
 	elif _can_stand(x + dx, y): x += dx
 	elif _can_stand(x, y + dy): y += dy
 	else: v = 0.0
-	# Vehicles push the walker out of the way.
+	# Vehicles push the walker out of the way, or carry them.
+	var floor_ := -INF
 	for o in others:
-		if absf(o.x - x) > 12.0 or absf(o.y - y) > 12.0 or absf(o.h - h) > 2.0: continue
-		if h > o.h + o.H - 0.05: continue           # jumping over it
+		if absf(o.x - x) > 12.0 or absf(o.y - y) > 12.0 or o.h > h + 2.0 or o.h + o.H < h - 2.0: continue
+		if h > o.h + o.H - 0.05 or h > o.h + 0.4:
+			var top := deck(o, x, y)
+			if not is_nan(top) and h > top - (0.35 if air else 0.6):
+				floor_ = maxf(floor_, top)
+				# Along with it, if it is not too fast to keep one's feet.
+				if not air and absf(o.v) < 9.0:
+					var to := Vector2(x, y) + Vector2.from_angle(o.yaw) * o.v * dt
+					if not map.blocked(to.x, to.y, h, 1.9 * Game.size, 0.8, 0.2): x = to.x; y = to.y
+				continue
+			if h > o.h + o.H - 0.05: continue       # jumping over it
 		var p := CarBody.push_apart(x, y, yaw, RADIUS * 2 * Game.size, RADIUS * 2 * Game.size, o)
 		if p.is_empty(): continue
 		if o.v > 3.0: impacts.append({ "ref": null if o.solid_only else o, "speed": o.v, "foot": true, "pole": false })
@@ -240,7 +296,7 @@ func _walk(dt: float, keys: Intent, others: Array[CarBody]) -> void:
 		elif _cheats("water"): h = map.water_level()
 		else: _plunge(1.0); return
 	elif not air:
-		var g := surface(x, y, h, CLIMB)
+		var g := maxf(floor_, surface(x, y, h, CLIMB))
 		if g < h - 0.7: air = true; vz = 0.0; fall_top = h
 		else: h = g
 	if air:
@@ -252,6 +308,7 @@ func _walk(dt: float, keys: Intent, others: Array[CarBody]) -> void:
 		# Look down from where this step started: a fast fall crosses a roof within one step.
 		var g := map.height(x, y, maxf(h0, h), 0.6)
 		if open: g = map.water_level()
+		if floor_ > -INF and (is_nan(g) or floor_ > g): g = floor_
 		# No ground at all: by the border they stay where they were, elsewhere it is a long way down.
 		if is_nan(g): g = h0 if maxf(absf(x), absf(y)) > Game.world.half - BORDER - 4.0 else fall_top - 60.0
 		if vz <= 0.0 and h <= g: 

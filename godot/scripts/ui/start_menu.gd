@@ -519,6 +519,9 @@ func _dev_rows() -> Array[Dictionary]:
 		r.append(_own("PICTURE", VIEWS[at][1], "WHAT THE GRAPHICS CARD IS BUSY WITH. NOT KEPT", func(by: int) -> void: v.debug_draw = VIEWS[posmod(at + by, VIEWS.size())][0]))
 	if not OS.has_feature("mobile"): r.append(_item("OPEN THE FOLDER", func() -> void: OS.shell_show_in_file_manager(ProjectSettings.globalize_path("user://")), "BENCHMARKS AND PROFILES ARE IN THERE"))
 	r.append(_item("REPORT A PROBLEM", _problem, "WRITES DOWN WHAT THE GAME IS DOING. YOU DECIDE WHO GETS IT"))
+	if Settings.get_value("dev"):
+		r.append_array([_head("TESTING"), _switch("CLIMB HOUSES", "climb_all", "UP TO 21 M OF FRONT. OTHERWISE 3 M: WALLS, FENCES, SHEDS"),
+			_item("CONSOLE", func() -> void: if Game.running: visible = false; Game.main.open_console(), "COMMANDS. ALSO F7. HELP LISTS THEM" if Game.running else "WHILE YOU PLAY", not Game.running)])
 	if Settings.get_value("dev"): r.append(_item("COMIC PICTURE", _go.bind("inks"), "COLOURS, GRAIN AND PACE OF THE STORY PAGES, WITH ONE OF THEM TO LOOK AT. ALSO F6 WHILE YOU READ"))
 	if Settings.get_value("dev"): r.append(_item("PAINT", _go.bind("paint"), "WALLS, WINDOWS AND DISTANCE IN NOCTURNE AND IN DARK FILMS. IN NOCTURNE ALSO ON F6"))
 	r.append(_head("THIS MACHINE"))

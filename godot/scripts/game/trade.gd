@@ -165,5 +165,7 @@ func _complete() -> void:
 # ---------- kept ----------
 func capture() -> Dictionary: return { "firms": firms.duplicate(true), "wants": wants.duplicate(true), "lists": lists }
 func restore(s: Dictionary) -> void:
-	for id: String in s.get("firms", {}): if Game.places.find(id): firms[id] = s.firms[id]
+	for id: String in s.get("firms", {}):
+		var now := Game.places.instead(id, s.firms.keys() + firms.keys())
+		if now: firms[now] = s.firms[id]
 	wants.assign(s.get("wants", [])); lists = s.get("lists", 0)

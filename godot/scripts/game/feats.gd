@@ -171,8 +171,9 @@ func credit() -> void:
 	var k := Game.classic.stats
 	for q: Array in [["job", Game.jobs.done], ["arrest", k.arrests], ["hospital", k.knockouts], ["wrecks", k.wrecks], ["people", k.knockdowns], ["mission", Game.story.told()]]: _reach(q[0], q[1])
 ## Switches a cheat, or uses it. False: not now.
-func use(cheat: String) -> bool:
-	if not usable(cheat): return false
+## anyway: from the console, earned or not.
+func use(cheat: String, anyway := false) -> bool:
+	if not usable(cheat) and not anyway: return false
 	var p := Game.player
 	var k := Game.classic
 	match cheat:

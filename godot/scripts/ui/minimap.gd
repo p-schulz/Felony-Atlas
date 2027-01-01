@@ -11,7 +11,7 @@ var _all := PackedVector2Array()   # its outline
 var _box := false                  # with corners
 var _half := Vector2.ZERO
 
-func _init() -> void: _paper.show_behind_parent = true; _paper.mouse_filter = MOUSE_FILTER_IGNORE; _paper.draw.connect(_draw_paper); add_child(_paper)
+func _init() -> void: MapIcons.ready(self); _paper.show_behind_parent = true; _paper.mouse_filter = MOUSE_FILTER_IGNORE; _paper.draw.connect(_draw_paper); add_child(_paper)
 func _in(d: Vector2, rim := 0.0) -> bool: return absf(d.x) < _half.x - rim and absf(d.y) < _half.y - rim if _box else d.length() < _half.x - rim
 func _hold(d: Vector2, rim: float) -> Vector2: return d.clamp(-_half + Vector2(rim, rim), _half - Vector2(rim, rim)) if _box else d.limit_length(_half.x - rim)
 func _edge(rim: float) -> PackedVector2Array:
@@ -39,18 +39,22 @@ func _draw_paper() -> void:
 		for q in poly: uv.append((q - area.position) / area.size)
 		for i in poly.size(): poly[i] = c + (poly[i] - c).rotated(turn)
 		_paper.draw_colored_polygon(poly, Color.WHITE, uv, Game.world.minimap)
+var _first := {}
+var _places: Array[Dictionary] = [] # the important ones first
 var turn := 0.0                    # of the camera, counter-clockwise
 
 func _process(_dt: float) -> void: if visible: queue_redraw()
-func _pin(d: Vector2, col: Color, r: float, square: bool) -> void:
-	d = _hold(d.rotated(turn), 8.0)
-	var c := size / 2
-	if square:
-		draw_rect(Rect2(c + d - Vector2(r, r), Vector2(2 * r, 2 * r)), col)
-		draw_rect(Rect2(c + d - Vector2(r, r), Vector2(2 * r, 2 * r)), Color.BLACK, false, 1.5)
-	else:
-		draw_circle(c + d, r + 1.2, Color.BLACK)
-		draw_circle(c + d, r, col)
+func _pin(d: Vector2, col: Color, r: float) -> void:
+	d = size / 2.0 + _hold(d.rotated(turn), 8.0)
+	draw_circle(d, r + 1.2, Color.BLACK)
+	draw_circle(d, r, col)
+## As long as nothing more important is drawn there already; at the edge those that are always shown.
+var _busy: Array[Vector2] = []
+func _icon(d: Vector2, icon: String, px: float, tint := Color.WHITE, always := false) -> void:
+	d = _hold(d.rotated(turn), px * 0.5)
+	if not always and _busy.any(func(q: Vector2) -> bool: return q.distance_squared_to(d) < px * px * 0.55): return
+	_busy.append(d)
+	MapIcons.draw(self, icon, size / 2.0 + d, px, tint)
 func _draw() -> void:
 	var p := Game.player
 	if p == null or Game.world.minimap == null: return
@@ -71,7 +75,7 @@ func _draw() -> void:
 			for part in Geometry2D.intersect_polyline_with_polygon(tube, _edge(3.0)): draw_polyline(part, Color("7d97b8"), 5.0)
 	for d in Game.below.doors:
 		var at := (Vector2(d.x - p.x, p.y - d.y) * s).rotated(turn)
-		if _in(at, 5.0): draw_rect(Rect2(c + at - Vector2(3, 3), Vector2(6, 6)), Color("0f9a4d") if Game.below.on() else Color("2f7de0"))
+		if _in(at, 7.0): MapIcons.draw(self, "metro", c + at, 13.0)
 	var goal := Game.route.goal()
 	if goal and Game.route.path.size() > 1:
 		var way := PackedVector2Array()
@@ -98,7 +102,7 @@ func _draw() -> void:
 		dot.call(o.x, o.y, (Color("ffffff") if blink or not u.car else Color("ff4a3a")) if u.side_of == "medic" else Color("ff5ad0"), 3.0 if u.car or u.side_of != "medic" else 1.8)
 	if k.on:
 		for f in Game.weapons.finds: if f.gone <= 0.0: dot.call(f.x, f.y, Color("6fe08a") if Weapons.EXTRAS.has(f.id) else Color("ffb040"), 2.0)
-	if k.on and k.tank and p.car != k.tank and not (k.tank_hint > 0.0 and not blink): _pin(Vector2(k.tank.x - p.x, p.y - k.tank.y) * s, Color("9bb06a"), 6.5 if k.tank_hint > 0.0 else 5.0, true)
+	if k.on and k.tank and p.car != k.tank and not (k.tank_hint > 0.0 and not blink): _icon(Vector2(k.tank.x - p.x, p.y - k.tank.y) * s, "tank", 21.0 if k.tank_hint > 0.0 else 17.0, Color.WHITE, true)
 	if Game.feast.left() > 0: for f in Game.feast.dots(): dot.call(f.x, f.y, Game.hex(Seasons.LIST[Game.feast.event].color), 3.0)
 	var hunter := Game.helis.hunter
 	if hunter:
@@ -107,22 +111,25 @@ func _draw() -> void:
 	for v in Game.parked.of(["speedboat", "rowboat", "heli"]):
 		if Boats.is_boat(v.type) and not v.wreck:
 			var d := (Vector2(v.x - p.x, p.y - v.y) * s).rotated(turn)
-			if _in(d, 7.0):
-				draw_colored_polygon([c + d + Vector2(-6, -1), c + d + Vector2(6, -1), c + d + Vector2(3.5, 4), c + d + Vector2(-3.5, 4)], Color("bfe6ff"))
-				draw_colored_polygon([c + d + Vector2(-1, -2), c + d + Vector2(-1, -7), c + d + Vector2(4, -2)], Color("bfe6ff"))
+			if _in(d, 8.0): MapIcons.draw(self, "boat", c + d, 16.0)
 		if v.type == "heli" and not v.wreck:
 			var d := Vector2(v.x - p.x, p.y - v.y) * s
-			if _in(d.rotated(turn), 8.0): _heli(c + d.rotated(turn), Color("7fe0d0"))
-	for q in Game.places.list:
-		var mine := Game.places.owned.has(q.id)
+			if _in(d.rotated(turn), 8.0): MapIcons.draw(self, "heli", c + d.rotated(turn), 18.0)
+	if _places.size() != Game.places.list.size() or _places and not is_same(_first, Game.places.list[0]):
+		_first = Game.places.list[0] if Game.places.list else {}
+		_places = Game.places.list.duplicate()
+		_places.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return MapIcons.RANK.find(a.kind) < MapIcons.RANK.find(b.kind))
+	_busy.clear()
+	for q in _places:
+		var mine: bool = Game.places.owned.has(q.id)
 		var d := Vector2(q.x - p.x, p.y - q.y) * s
-		if mine or _in(d.rotated(turn), 8.0): _pin(d, Game.hex(Places.KINDS[q.kind].color), 4.5 if mine or q.kind in ["garage", "race"] else 2.8, q.kind in ["garage", "race", "house"])
+		if mine or _in(d.rotated(turn), 8.0): _icon(d, MapIcons.of(q), 21.0 if mine else 16.0 if q.kind in CityMap.SMALL else 19.0, Color.WHITE, mine)
 	var j := Game.jobs
-	_pin(Vector2(j.booth_at.x - p.x, p.y - j.booth_at.y) * s, Color("ffd040") if j.state == "ringing" and blink else Color("2f7d6d"), 4.5, true)
+	_icon(Vector2(j.booth_at.x - p.x, p.y - j.booth_at.y) * s, "phone", 20.0 if j.state == "ringing" and blink else 15.0, Color.WHITE if j.state == "ringing" else Color(0.62, 0.72, 0.7), true)
 	var t := j.target()
-	if t and not t.booth and not t.has("hidden"): _pin(Vector2(t.x - p.x, p.y - t.y) * s, Game.hex(t.color), 6.0, false)
-	if Game.route.marker != Vector2.INF: _pin(Vector2(Game.route.marker.x - p.x, p.y - Game.route.marker.y) * s, CityMap.MARK, 5.0, false)
-	if Game.session: for q: Others.Peer in Game.session.others.shown(): _pin(Vector2(q.x - p.x, p.y - q.y) * s, Game.hex(Others.color(q.slot)), 4.5, false)
+	if t and not t.booth and not t.has("hidden"): _icon(Vector2(t.x - p.x, p.y - t.y) * s, "goal", 22.0, Game.hex(t.color), true)
+	if Game.route.marker != Vector2.INF: _pin(Vector2(Game.route.marker.x - p.x, p.y - Game.route.marker.y) * s, CityMap.MARK, 5.0)
+	if Game.session: for q: Others.Peer in Game.session.others.shown(): _pin(Vector2(q.x - p.x, p.y - q.y) * s, Game.hex(Others.color(q.slot)), 4.5)
 	var arrow := PackedVector2Array()
 	for q: Vector2 in [Vector2(10, 0), Vector2(-6, 6), Vector2(-3, 0), Vector2(-6, -6)]: arrow.append(c + q.rotated(turn - p.yaw))
 	draw_colored_polygon(arrow, Color("ff7a1a"))

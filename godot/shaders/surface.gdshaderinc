@@ -342,6 +342,7 @@ void fragment() {
 	// Ground opens only where it is a bridge or a hill, not where it rises a little.
 	float low = v_pos.w > 0.8 && (kind == GROUND || kind == LOOSE || kind == PLAIN || kind >= SLABS) ? 1.6 : 0.1;
 	if (!IN_SHADOW_PASS && (cut_away(v_pos.xyz, FRAGCOORD.xy, covered ? 3.4 : 2.6) || peek_away(v_pos.xyz, FRAGCOORD.xy, low))) discard;
+	if (bay_away(v_pos.xyz, 0.15)) discard;
 #endif
 	vec3 n = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz), pos = v_pos.xyz, face = n;
 	vec2 uv = UV, uv2;

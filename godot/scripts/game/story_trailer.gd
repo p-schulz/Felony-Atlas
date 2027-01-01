@@ -103,14 +103,17 @@ static func _names() -> Dictionary:
 		"begin": func() -> void:
 			_stage(at, a); _day(116, 11.5); _empty(at, 40.0, true)
 			var left := _dir(a + PI / 2.0)
+			# The shop on the right does not stand along the view: 0.22 is the way its front runs. Up to 14 m nobody
+			# may be further right than 2.5 m at the player, and no more than the middle there.
 			for i in 6:
-				var q: Vector2 = at + _dir(a) * [6.0, 8.0, 10.5, 12.0, 15.5, 18.0][i] + left * [-2.9, 1.9, -2.4, 0.9, -1.1, -4.6][i]
-				var u := _extra(q, a + PI if i % 3 != 2 else a, [0x2f6d8c, 0x9c3b2e, 0x5b7a3a, 0xc9a13a, 0x57467a, 0xcdb78b][i], 30060 + i * 37)
+				var q: Vector2 = at + _dir(a) * [5.0, 8.0, 2.2, 12.0, 15.5, 18.0][i] + left * [-0.82, 1.9, -1.75, 0.9, 2.2, 1.6][i]
+				var way: float = a + [0.22, 0.0, 0.22, 0.0, 0.22, 0.22][i]
+				var u := _extra(q, way + PI if i % 3 != 2 else way, [0x2f6d8c, 0x9c3b2e, 0x5b7a3a, 0xc9a13a, 0x57467a, 0xcdb78b][i], 30060 + i * 37)
 				folk.append(u.officer); _team.append(u),
 		"each": func(dt: float, t: float) -> void:
 			_empty(at, 40.0)
 			Game.scanner.shown = t > N
-			for i in folk.size(): _step(folk[i], 0.9 if i % 3 != 2 else 0.8, dt),
+			for i in folk.size(): _step(folk[i], [1.05, 0.9, 0.8][i % 3], dt),
 		"eye": func(k: float, _t: float) -> Array:
 			var q := at + _dir(a) * lerpf(-2.3, -1.7, k) + _dir(a - PI / 2.0) * 1.05
 			return [_v3(q, Game.player.h + 1.75), _v3(at + _dir(a) * 10.0, Game.player.h + 1.35), 46.0],

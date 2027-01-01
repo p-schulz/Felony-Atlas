@@ -175,17 +175,22 @@ func capture() -> Dictionary:
 	var cars: Array[Dictionary] = []
 	for i in Game.parked.size():
 		var c := Game.parked.at(i)
-		if same.has(c): continue
+		if same.has(c) or Game.garages.holds(c): continue
 		var o := _pack(c)
+		if Game.towing.left.has(c): o.left = Game.towing.age(c)
+		if c == Game.towing.last: o.last = true
 		if c == k.tank: o.tank = true
 		cars.append(o)
 	if Game.trailers.on: cars.append(_pack(Game.trailers.on))
 	if p.car and not p.rides:
 		var o := _pack(p.car)
 		if p.car == k.tank: o.tank = true
+		o.last = true
+		var q := Game.garages.outside(o.x, o.y, o.h, 5.0)
+		o.x = q.x; o.y = q.y
 		if not out: o.mine = true
 		cars.append(o)
-	var at := Game.jobs.start if out else Game.indoors.surface() if Game.indoors.on() else Game.below.surface() if Game.below.on() else Game.lifts.foot() if Game.lifts.on() else Vector3(p.x, p.y, p.h)
+	var at := Game.jobs.start if out else Game.indoors.surface() if Game.indoors.on() else Game.below.surface() if Game.below.on() else Game.lifts.foot() if Game.lifts.on() else Game.garages.outside(p.x, p.y, p.h)
 	return { "now": Game.now, "hour": Game.world.hour, "day": Game.world.day, "money": Game.money, "rng": Game.rng.state, "festival": w.event, "season": Game.world.season, "inbox": Game.inbox.capture(), "feast": Game.feast.capture(),
 		"weather": { "preset": w.preset, "state": w.state, "left": w.left, "rain": w.rain, "fog": w.fog, "cloud": w.cloud, "snow": w.snow, "wet": w.wet, "puddles": w.puddles, "cover": w.cover, "rng": w.rng.state },
 		"player": { "x": at.x, "y": at.y, "h": at.z, "yaw": p.yaw },
@@ -249,6 +254,8 @@ func restore(s: Dictionary) -> void:
 		if c.burn > 0.0: k.burning.append(c)
 		if o.get("mine", false): c.lights_off = false; p.enter(c)
 		else: Game.parked.add(c)
+		if o.has("left"): Game.towing.left[c] = Game.now - o.left
+		if o.get("last", false): Game.towing.last = c
 	Game.places.restore(s.get("places", {}))
 	Game.race.best.merge(s.get("races", {}), true)
 	Game.duty.best.merge(s.get("duty", {}), true)
