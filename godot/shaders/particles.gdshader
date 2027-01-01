@@ -40,6 +40,7 @@ void vertex() {
 			p.y = max(p.y, p0.y - par.z + 0.05);
 		}
 		float size = mix(sz.x, sz.y, kind == RING || kind == FOAM || kind == SHOCK ? 1.0 - pow(1.0 - k, 3.0) : 1.0 - (1.0 - k) * (1.0 - k));
+		if (drawn && kind == SMOKE && par.w < 0.0) size *= 0.38;      // the wisp at a muzzle: solid in ink, so small
 		vec3 right = INV_VIEW_MATRIX[0].xyz, up = INV_VIEW_MATRIX[1].xyz, eye = normalize(CAMERA_POSITION_WORLD - p);
 		vec2 c = VERTEX.xy * size;
 		float lift = size * (kind == FLASH || kind == SHOCK ? 2.5 : 0.7);        // not cut off by the ground it lights
@@ -116,7 +117,7 @@ void fragment() {
 		// A round, lumpy body, bright on top.
 		vec3 m = normalize((INV_VIEW_MATRIX * vec4(v_at + n * 0.5, 0.75, 0.0)).xyz);
 		c = COLOR.rgb * (hemisphere(m) * 1.1 + lx_sky * 1.3 * max(0.0, dot(m, normalize(vec3(-0.4, 0.8, 0.3))))) * (0.75 + 0.9 * n);
-		add = burning(0.25 + 0.6 * body - 0.35 * k) * v_what.w * exp(-v_t * 3.2) * smoothstep(0.15, 0.8, body);
+		add = burning(0.25 + 0.6 * body - 0.35 * k) * max(v_what.w, 0.0) * exp(-v_t * 3.2) * smoothstep(0.15, 0.8, body);
 	} else if (kind == FIRE) {
 		// Licking tongues: a finer noise that runs upward eats into the edge.
 		float lick = texture(noise, q * 0.95 + vec2(seed * 9.0, seed * 2.0 - v_t * 0.5)).r - 0.5;

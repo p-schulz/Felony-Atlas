@@ -54,6 +54,7 @@ func _add(mesh: Mesh, mat: ShaderMaterial, at: Vector3, life: float, fn: Callabl
 	return o
 const SOOT := Color(0.02, 0.019, 0.018)
 const ASH := Color(0.13, 0.115, 0.1)
+const WISP := -1.0  # as heat of smoke: thin, so the ink look, where all smoke is solid, draws it small
 const STEAM := Color(0.55, 0.55, 0.56)
 const DUST := Color(0.3, 0.26, 0.2)
 static func _with(c: Color, a: float) -> Color: return Color(c.r, c.g, c.b, a)
@@ -205,7 +206,7 @@ func tracer(from: Vector3, to: Vector3) -> void:
 	o.look_at_from_position((a + b) / 2.0, b, Vector3.UP if absf((b - a).normalized().y) < 0.99 else Vector3.RIGHT)
 func flash(x: float, y: float, h: float, size := 0.35) -> void:
 	if Settings.get_value("flashes"): particles.add(Particles.FLASH, Vector3(x, y, h), Vector3.ZERO, Vector2(1.3, 1.9) * size, 0.05, Color(1.15, 0.8, 0.4, 0.75))
-	particles.add(Particles.SMOKE, Vector3(x, y, h), Vector3(0, 0, 0.3), Vector2(0.6, 2.4) * size, 0.7, _with(STEAM, 0.2), 1.5, 0.4)
+	particles.add(Particles.SMOKE, Vector3(x, y, h), Vector3(0, 0, 0.3), Vector2(0.6, 2.4) * size, 0.7, _with(STEAM, 0.2), 1.5, 0.4, 100.0, WISP)
 ## A glowing slug the caller moves and frees.
 func shell() -> MeshInstance3D:
 	var o := _add(_ball, additive(Color("ffd080")), Vector3.ZERO, 0.0, Callable())

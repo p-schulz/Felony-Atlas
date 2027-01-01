@@ -1702,5 +1702,6 @@ Sofas, chairs and beds were made of boxes, like the shelves. Shelves still are. 
 - **Bared teeth**: whoever shoots, punches, kicks, swings or throws something shows them, the player included, in every look, and for 0.4 s after a shot or a punch. The sign is the brow of the pose (`snarl` in `person.gdshaderinc`), so the C++ core stays as it is. In ink the teeth have a third colour for `ink_sign`.
 - Police, gangs, the crew and passers-by who hit back now move when they do it (`Weapons.act`): recoil, left and right punches. Before, they shot and hit standing still.
 - **Ink on what moves, in Compatibility with glow** (Android, and the recordings made here): people and vehicles were nearly black. With glow on the engine keeps the picture at a fraction of its brightness and makes up for it only where a shader reads the screen texture by its own name, not as a parameter.
+- **Muzzle smoke in ink** is small now. The wisp after a shot is a fifth opaque and grows to 1.7 m; in ink all smoke is solid, so it hid the street and whoever stood in it (`WISP` in `effects.gd`). Without ink it is as before.
 - **Trailers in ink**: `tools/record-trailer.sh 1920x1080 60 ink.mp4 city ink` (or `story ink`) draws what moves in ink. The trailers in the menu stay as they were.
 - Test: `only=strafe,teeth,ink`.
