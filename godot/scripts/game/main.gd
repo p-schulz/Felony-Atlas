@@ -758,6 +758,9 @@ func _action(a: String) -> void:
 			if Game.story.asking: Game.story.move(by)
 			elif Game.sandbox.on: Game.sandbox.next(by)
 			elif Game.classic.on: hud.wheel.press(by, _arms_held())
+		"ask_next", "ask_prev": if Game.story.asking: Game.story.move(1 if a == "ask_next" else -1); Game.sound.ui("click", -18.0)
+		"ask_take": if Game.story.asking: use()
+		"ask_leave": Game.story.leave()
 		"shadows", "retro", "blood", "glow", "sound": _toggle(a)
 		"trees": world.set_trees_visible(not world.trees_visible())
 		"zoom_in": _zoom(1.0 / 1.2)
@@ -987,6 +990,7 @@ func _read_input(dt: float) -> Intent:
 	var k := Game.classic
 	pad.view_turn = cam_turn; pad.orbit = tilt; touch.view_turn = cam_turn
 	var from_pad := pad.read(p)
+	from_pad = pad.ask(Game.story.asking, p, from_pad, dt)
 	if from_pad and Game.touch: _disable_touch()          # until the screen is touched again
 	Game.pad_active = pad.active
 	for a in pad.pressed: _action(a)

@@ -102,6 +102,10 @@ For the technical version there is [progress.md](progress.md).
 93. [The way down is the way down](#93-the-way-down-is-the-way-down)
 94. [Reading the map](#94-reading-the-map)
 95. [No place like it](#95-no-place-like-it)
+96. [Rain that was not there](#96-rain-that-was-not-there)
+97. [Nothing, but cloudy](#97-nothing-but-cloudy)
+98. [Show your teeth](#98-show-your-teeth)
+99. [The customer is holding a controller](#99-the-customer-is-holding-a-controller)
 
 ## 1. The port
 
@@ -1489,6 +1493,66 @@ The tutorial and the sandbox still save themselves. Nobody in there has anything
 <table><tr>
 <td width="50%"><img src="devlog/home-1.jpg" alt="One star, no save. It would be waiting in the kitchen."><br><sub>One star, no save. It would be waiting in the kitchen.</sub></td>
 <td width="50%"><img src="devlog/home-2.jpg" alt="47 minutes. The menu is only passing it on."><br><sub>47 minutes. The menu is only passing it on.</sub></td>
+</tr></table>
+
+## 96. Rain that was not there
+
+*31 December*
+
+**First version:** the rain looked good and cost a fortune. So we looked at where the money went.
+
+It went to rain that did not exist. Half of the drops only show in the light of a lamp. The others hide, by moving out of the picture. They moved their heads and forgot their tails, which left each one stretched across the screen, 500 pixels long and perfectly invisible. In a storm that was five screens of nothing, painted with care, in every frame.
+
+**Now:** they take their tails along. A storm takes a tenth of the time it did, on a computer without a graphics card, which is the only one that was asked. The rain looks the same. We checked, and that is the whole point of the two pictures.
+
+<table><tr>
+<td width="50%"><img src="devlog/sliver-1.jpg" alt="Before."><br><sub>Before.</sub></td>
+<td width="50%"><img src="devlog/sliver-2.jpg" alt="After. You are not missing anything."><br><sub>After. You are not missing anything.</sub></td>
+</tr></table>
+
+## 97. Nothing, but cloudy
+
+*1 January*
+
+**First version:** the weather was either sunny or an event. It rained, and a minute later the sun was out and the street was dry, as in an advert for streets.
+
+**Now:** it can also just be overcast. Overcast and dry, overcast and wet, overcast with old snow. Only the sun dries the road, so without one it stays wet, which will surprise nobody who has lived in Germany.
+
+If it rains for long enough the puddles join hands and the whole road shines. The first attempt shone so much that it was a lake with lane markings. The asphalt has since been let back in. Trees got a black outline, but only while they have leaves. In winter they have suffered enough.
+
+<table><tr>
+<td width="50%"><img src="devlog/cloud-1.jpg" alt="Overcast. The default, in most of the world."><br><sub>Overcast. The default, in most of the world.</sub></td>
+<td width="50%"><img src="devlog/cloud-2.jpg" alt="Overcast, wet. Nobody has seen the sun, and the road can tell."><br><sub>Overcast, wet. Nobody has seen the sun, and the road can tell.</sub></td>
+</tr></table>
+
+## 98. Show your teeth
+
+*1 January*
+
+**First version:** the ink look drew everything beautifully except faces. It took one look at them and left them out. A city of people with no features, shooting at each other without an opinion.
+
+**Now:** they have faces, in pencil, as if the artist meant to come back later. The first ones were too thorough and looked like a police sketch of everybody. These are thinner.
+
+Whoever shoots or punches bares their teeth. The player too. The teeth were turquoise for a while, for technical reasons, and nobody involved wants to talk about it. It also came out that the police had been shooting without moving a muscle. They have recoil now, and it seems to have surprised them.
+
+<table><tr>
+<td width="50%"><img src="devlog/teeth-1.jpg" alt="At rest."><br><sub>At rest.</sub></td>
+<td width="50%"><img src="devlog/teeth-2.jpg" alt="At work."><br><sub>At work.</sub></td>
+</tr></table>
+
+## 99. The customer is holding a controller
+
+*1 January*
+
+**First version:** every shop asked what you wanted and numbered the answers, one to five. A controller has no numbers. It did work, with the shoulder buttons and Y, and the game kept this to itself. In a car it did not work at all, so the garage sold everybody the first thing on its list. Business was good.
+
+**Now:** up, down, A. B leaves. The box says so, in the buttons of whatever you are holding. Meanwhile A does not make you jump in the bakery, and the D-pad does not zoom out to show you how alone you are in there.
+
+If the question comes up while you are running, the button you are already pressing is not an answer. People have bought things that way.
+
+<table><tr>
+<td width="50%"><img src="devlog/ask-1.jpg" alt="With a keyboard."><br><sub>With a keyboard.</sub></td>
+<td width="50%"><img src="devlog/ask-2.jpg" alt="With a controller. Same rolls."><br><sub>With a controller. Same rolls.</sub></td>
 </tr></table>
 
 ---

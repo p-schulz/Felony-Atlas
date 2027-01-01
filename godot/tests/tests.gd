@@ -28,7 +28,7 @@ func _ready() -> void:
 	main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	main.set_process(false)
-	for t: String in ["live"] if only == "live" else ["packages", "balance", "textures", "daylight", "weather", "measure", "rehearsal", "small", "bench", "start", "enter", "jobs", "combat", "medics", "bumps", "corners", "reel", "sandbox", "deeds", "town", "sites", "police", "search", "duty", "beat", "stream", "finds", "tank", "heli", "water", "poles", "props", "bikes", "places", "trade", "rules", "rails", "news", "app", "money", "extras", "streets", "power", "load", "below", "furniture", "indoors", "tunnels", "santa", "festive", "feasts", "gifts", "race", "feats", "plants", "fire", "fronts", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "ink", "pages", "scanner", "doubts", "again", "editor", "traffic", "input", "strafe", "teeth", "look", "choices", "signs", "works", "size", "ui", "film", "worlds", "sound", "maker", "boarding", "damage", "churches", "tracks", "outskirts", "clothes", "impact", "habits", "alarms", "horns", "drinks", "interface", "themes", "deco", "net", "company", "eras", "modes", "edges", "peek", "record", "skills", "rivals", "houses", "nights", "drops"]:
+	for t: String in ["live"] if only == "live" else ["packages", "balance", "textures", "daylight", "weather", "measure", "rehearsal", "small", "bench", "start", "enter", "jobs", "combat", "medics", "bumps", "corners", "reel", "sandbox", "deeds", "town", "sites", "police", "search", "duty", "beat", "stream", "finds", "tank", "heli", "water", "poles", "props", "bikes", "places", "trade", "rules", "rails", "news", "app", "money", "extras", "streets", "power", "load", "below", "furniture", "indoors", "tunnels", "santa", "festive", "feasts", "gifts", "race", "feats", "plants", "fire", "fronts", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "ink", "pages", "scanner", "doubts", "again", "editor", "traffic", "input", "strafe", "answers", "teeth", "look", "choices", "signs", "works", "size", "ui", "film", "worlds", "sound", "maker", "boarding", "damage", "churches", "tracks", "outskirts", "clothes", "impact", "habits", "alarms", "horns", "drinks", "interface", "themes", "deco", "net", "company", "eras", "modes", "edges", "peek", "record", "skills", "rivals", "houses", "nights", "drops"]:
 		if only and t not in only.split(",") and t != "start": continue
 		var t0 := Time.get_ticks_msec()
 		var f := failed
@@ -2522,6 +2522,36 @@ func t_textures() -> void:
 	ok(bad.is_empty(), "every material finds its layers", bad)
 
 ## Every text has a German one, and vehicles bend as they should.
+## Questions by controller: D-pad and stick, A takes, B leaves, and nothing else happens by it.
+func t_answers() -> void:
+	await fresh()
+	var pad := Gamepad.new(); var s := Game.story; var got := [-1]
+	var none: Array[String] = []
+	var frame := func(held: Array, stick := Vector2.ZERO, free := true, others := none, dt := 0.02) -> Array[String]:
+		var d := {}
+		for b: int in held: d[b] = true
+		var r: Array[String] = pad.answer(s.asking, d, stick, free, others, dt)
+		for w in r: if w.begins_with("ask_"): main._action(w)
+		return r
+	var open := func() -> void:
+		got[0] = -1; var o: Array[Array] = []
+		for i in 3: o.append([str(i), func() -> void: got[0] = i])
+		Game.places._ask("Shop", o); frame.call([]); pad._since -= 1000
+	open.call(); frame.call([JOY_BUTTON_DPAD_DOWN]); frame.call([JOY_BUTTON_DPAD_DOWN]); ok(s.asking.at == 1, "the D-pad steps once", s.asking.at)
+	frame.call([]); frame.call([], Vector2(0, 1)); ok(s.asking.at == 2, "so does the stick")
+	frame.call([], Vector2(0, 1), true, none, 0.5); ok(s.asking.at == 3, "held it goes on")
+	frame.call([]); frame.call([JOY_BUTTON_DPAD_UP]); frame.call([]); frame.call([Keys.yes()])
+	ok(got[0] == 2 and s.asking.is_empty(), "A takes it", got)
+	open.call(); frame.call([Keys.no()]); ok(got[0] == -1 and s.asking.is_empty(), "B leaves", got)
+	open.call(); var left: Array[String] = frame.call([JOY_BUTTON_DPAD_UP], Vector2.ZERO, true, ["zoom_in", "jump", "app"] as Array[String])
+	ok(left == (["ask_prev", "app"] as Array[String]), "no zoom, no jump", left)
+	frame.call([]); frame.call([Keys.yes()], Vector2.ZERO, false); ok(not s.asking.is_empty(), "the handbrake is no answer")
+	frame.call([JOY_BUTTON_Y], Vector2.ZERO, false, ["use"] as Array[String]); ok(s.asking.is_empty(), "Y is, at the wheel too")
+	Game.places._ask("Shop", [["a", Callable()]] as Array[Array]); frame.call([Keys.yes()], Vector2(0, 1)); frame.call([Keys.yes()], Vector2(0, 1))
+	ok(s.asking.at == 0, "what was held before it came is none")
+	s.ask("Which?", ["a", "b"], func(_i: int) -> void: pass); frame.call([]); pad._since -= 1000; frame.call([Keys.no()]); ok(not s.asking.is_empty(), "a choice of the story has to be made"); s.asking = {}
+	# The right stick in the ring, as before; the buttons turn it as well.
+	Settings.values.swap_ab = true; open.call(); frame.call([JOY_BUTTON_B]); ok(got[0] == 0, "swapped"); Settings.values.swap_ab = false
 ## Turn mode: held, Ctrl or LT keep the view where it is, and they walk sideways.
 func t_teeth() -> void:
 	await fresh()

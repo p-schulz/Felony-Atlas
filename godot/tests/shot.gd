@@ -106,6 +106,14 @@ func _ready() -> void:
 		print(q.id, " ", q.word)
 		if a.place == "race": Game.race.start(q, 100)
 	# heli[=height]: in the first helicopter, at that height above its roof.
+	# ask=pad: a shop's questions, with a controller in use. ask=ring: in a ring. ask=keys: without a controller.
+	if a.has("ask"):
+		main.pad.active = a.ask != "keys"; Game.pad_active = main.pad.active
+		Game.places._at = { "x": Game.player.x, "y": Game.player.y }
+		Game.places._ask("Bakery", [["Snack", Callable()], ["Meal", Callable()], ["Newspaper", Callable()]] as Array[Array], "Health 62 %")
+		Game.story.asking.at = 1
+		if a.ask == "ring": Game.story.asking.ring = true
+		main.hud._banner.modulate.a = 0.0; main.set_process(false)
 	if a.has("heli") or a.has("pad"):
 		var q: Dictionary = Game.helis.pads[int(a.get("pad", "0"))]
 		Game.player.stand(q.x + 3.0, q.y - 4.0, q.h, 1.0)

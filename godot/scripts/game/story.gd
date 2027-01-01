@@ -24,7 +24,7 @@ var done := {}                     # missions and flags
 var noes := {}                     # when the eraser was left at its question: once per mission told
 var tidied := 0                    # streets erased
 var rep := {}
-var asking := {}                   # { text, options: [String], pick: Callable, phone, at }
+var asking := {}                   # { text, options: [String], pick: Callable, phone, at, leave: which answer changes nothing }
 var _foes: Array[Classic.Unit] = []
 var _drop := Vector3.ZERO          # where something was left to pick up
 var _tail := 0.0
@@ -178,6 +178,10 @@ func choose(i: int) -> void:
 	asking = {}
 	Game.sound.ui("click", -8.0)
 	f.call(i)
+## The answer that changes nothing (`leave`), or at the phone: hang up. Not every question has one.
+func leave() -> void:
+	if asking.get("leave", -1) >= 0: choose(asking.leave)
+	elif asking.get("phone", false): asking = {}; Game.sound.ui("click", -8.0)
 func move(by: int) -> void: asking.at = posmod(asking.at + by, asking.options.size())
 
 # ---------- missions ----------
@@ -233,7 +237,7 @@ func _offer_again(dt: float) -> void:
 	var names: Array = ["From the last checkpoint", "From the beginning", "Leave it"] if list.size() > 1 else ["Try again", "Leave it"]
 	ask(tr("Again? %s") % tr(first.job.title), names, func(i: int) -> void:
 		if i < list.size(): Game.shutter.through(retry.bind(list.slice(0, list.size() - i))))
-	asking.sub = _again.why
+	asking.sub = _again.why; asking.leave = names.size() - 1
 	_offered = Game.now; _offer_of = asking; _again = {}
 ## list: the points up to the one to go on from.
 func retry(list: Array) -> void:
@@ -716,6 +720,7 @@ func _offer() -> void:
 	if m.is_empty() or asking or Game.classic.level() > 0 or not Game.classic.on: return
 	ask(tr("Next: %s") % tr(m.title) if m.has("lesson") else tr(character(m.giver)[0]) + ": " + tr(m.title), ["Go on", "Later. The phone knows where I am."], func(i: int) -> void:
 		if i == 0: start(m, true))
+	asking.leave = 1
 	_offered = Game.now; _offer_of = asking
 var _offered := 0.0
 var _offer_of := {}
