@@ -3437,6 +3437,7 @@ func t_scanner() -> void:
 		ok(Game.traffic.force_signals(s._junctions[0], s._junctions[1], 40.0, 2, 1.0) and not Game.traffic.force_signals(1e5, 1e5, 40.0, 2, 1.0), "only where there are lights")
 	var one := s.profile(4711)
 	ok(one == s.profile(4711) and one.score > 0 and one.score < 100, "everybody has one life", one)
+	ok(range(300).all(func(i: int) -> bool: return Scanner.FIRST.find(s.profile(i * 37).name.get_slice(" ", 0)) % 2 == (0 if Scanner.woman(i * 37) else 1)), "and a name that goes with the body")
 	s.cells = Scanner.CELLS
 	k.heat = 3.0; s.erase_street(); ok(s.holes.is_empty(), "are you sure?"); s.erase_street()
 	ok(s.holes.size() == 1 and s.unseen() and s.around(pt(p) + Vector2(300, 0), pt(p)).distance_to(pt(p)) > Scanner.HOLE, "the street is gone, patrols stop at its edge")
@@ -4294,6 +4295,9 @@ func t_film() -> void:
 			var o := u.officer
 			folk[o.id] = true
 			if Game.map.blocked(o.x, o.y, o.h, 1.7, 0.3, 0.2): inside[o.id] = [snappedf(o.x, 0.1), snappedf(o.y, 0.1)]
+	var names := {}
+	for i in 4: names[Game.scanner.profile(30060 + i * 37).name.get_slice(" ", 0)] = true          # those with a tag
+	ok(names.size() == 4, "four people, four first names", names.keys())
 	ok(folk.size() == 6 and inside.is_empty(), "nobody walks through a wall", [folk.size(), inside])
 ## What was done in a world is still done after leaving and coming back.
 func t_worlds() -> void:

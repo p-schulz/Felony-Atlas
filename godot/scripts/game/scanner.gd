@@ -16,6 +16,7 @@ const ASKS := 3.0                  # s the eraser waits for its answer; none is 
 const FROM := { "view": "return_to_sender", "signals": "three_lights", "eyes": "legend", "cars": "legend", "gates": "house_call", "lamps": "house_call", "eraser": "safe_house" }
 const COLORS := { "signals": 0x8ef0a0, "gate": 0xffc23a, "lamp": 0xffe0a0, "eye": 0x7fd8ff, "radar": 0x7fd8ff, "police": 0xff5a4a, "alarm": 0xd07aff, "person": 0xe9e2d0, "box": 0xff7a1a }
 const COST := { "eye": 0, "person": 0, "box": 0 }
+## Women and men by turns: `profile` counts on it.
 const FIRST: Array[String] = ["Anna", "Jonas", "Leyla", "Pavel", "Greta", "Omar", "Ines", "Tom", "Mina", "Karl", "Rosalie", "Hakan", "Lotte", "Igor", "Nora", "Felix", "Aylin", "Bruno", "Clara", "Emre", "Frieda", "Gustav", "Hanna", "Ivo", "Jule", "Kofi", "Luise", "Milan", "Olga", "Rafael"]
 const JOBS: Array[String] = ["Accountant", "Baker", "Teacher", "Tax inspector", "Nurse", "Plumber", "Dentist", "Student", "Retired", "Tram driver", "Estate agent", "Beekeeper", "Locksmith", "Lawyer", "Dog groomer", "Unemployed", "Influencer", "Gravedigger", "Piano tuner", "Insurance clerk", "Cook", "Consultant", "Parking warden", "Vet"]
 const DETAILS: Array[String] = ["Reads the terms and conditions", "Has three umbrellas, none of them their own", "Votes by coin", "Returns bottles that are not theirs", "Writes reviews of benches", "Has never been late. Is late", "Orders for two, eats alone", "Pretends to have read it",
@@ -132,12 +133,14 @@ func _choose() -> void:
 		if s < best: best = s; target = q
 
 # ---------- people ----------
-## The same one has the same life every time.
+## Is the body with this number a woman's? As `woman` in core/src/traffic/agents.h has it.
+static func woman(id: int) -> bool: return id >= 0 and (((id + 7) * 2654435761) & 0xffffffff) >> 16 & 1 == 1
+## The same one has the same life every time, and a name that goes with what one sees.
 func profile(id: int) -> Dictionary:
 	var n := absi(hash([id, "atlas"]))
 	var own: Dictionary = _step().get("profiles", {})
 	if own.has(id): return own[id]
-	return { "name": "%s %s" % [FIRST[n % FIRST.size()], Marks.SURNAMES[n / 31 % Marks.SURNAMES.size()]], "job": JOBS[n / 977 % JOBS.size()], "detail": DETAILS[n / 7919 % DETAILS.size()], "score": 3 + n / 104729 % 95 }
+	return { "name": "%s %s" % [FIRST[n % (FIRST.size() / 2) * 2 + (0 if woman(id) else 1)], Marks.SURNAMES[n / 31 % Marks.SURNAMES.size()]], "job": JOBS[n / 977 % JOBS.size()], "detail": DETAILS[n / 7919 % DETAILS.size()], "score": 3 + n / 104729 % 95 }
 func _read() -> void:
 	_people.clear()
 	var o := from()
