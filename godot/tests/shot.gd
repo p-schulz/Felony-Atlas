@@ -660,6 +660,10 @@ func _ready() -> void:
 	if a.has("perf"):
 		Settings.put("perf", a.perf)
 		for i in 45: Prof.start(); main.advance(0.03, Intent.new()); Prof.finish(); await get_tree().process_frame
+	if a.has("con"):             # con=places;car_van: typed into the console, _ for a blank
+		Settings.values.dev = true; main.open_console()
+		for l: String in str(a.con).split(";", false): main.console.enter(l.replace("_", " "))
+		main.hud.visible = true; await get_tree().process_frame
 	await _save(a.get("out", "/tmp/shot.png"))
 
 var _row: Array[PedBody] = []

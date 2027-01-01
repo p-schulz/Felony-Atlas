@@ -9,6 +9,7 @@ Top-down sandbox. Real cities. Poor judgement.</p>
 <a href="#multiplayer-test-phase">Multiplayer</a> ·
 <a href="#the-story">Story</a> ·
 <a href="#controls">Controls</a> ·
+<a href="#console">Console</a> ·
 <a href="#play-it">Play it</a> ·
 <a href="docs/devlog.md">Devlog</a> ·
 <a href="docs/pitch.md">Pitch</a> ·
@@ -70,6 +71,12 @@ it. The streets, houses, trams and trees are the real ones. It starts in Stuttga
 <b>Rooms behind doors</b><br>Shops, offices, banks, a police station. You can walk in now. They would prefer you didn't.</td>
 </tr>
 <tr>
+<td><img src="docs/images/mall.jpg" alt="The hall of a shopping mall from above: a globe, escalators, benches and shops with glass fronts"><br>
+<b>Shopping malls</b><br>Two floors, about twenty shops, doors in several streets. In from one, out into another. The guards have noticed the pattern.</td>
+<td><img src="docs/images/garage.jpg" alt="A red car in the garage of a safe house, seen through a hole in the front of the building"><br>
+<b>A garage of your own</b><br>Next to every safe house that has room for one. Repairs are free in there. What you leave in the street is towed.</td>
+</tr>
+<tr>
 <td><img src="docs/images/festival.jpg" alt="A street closed for a festival, with striped stalls, from above"><br>
 <b>Street festivals</b><br>The street is closed, the traffic isn't happy. Markets, demonstrations and roadworks do the same without the music.</td>
 <td><img src="docs/images/caravan.jpg" alt="A red car with a caravan"><br>
@@ -121,14 +128,14 @@ it. The streets, houses, trams and trees are the real ones. It starts in Stuttga
 
 | | |
 |---|---|
-| **The city** | Any town on OpenStreetMap, up to 4 × 4 km. Real streets, shops and opening hours. Ground floors you can walk into, roofs you can climb or take the lift to, industry, ports, airports, Autobahn. Worlds are saved, including what you did to them. |
+| **The city** | Any town on OpenStreetMap, up to 4 × 4 km. Real streets, shops and opening hours. Ground floors and shopping malls you can walk into, roofs you can climb or take the lift to, industry, ports, airports, Autobahn. Worlds are saved, including what you did to them. |
 | **Weather and time** | Rain, fog, storm, snow with tracks in it. Day, night, seasons, and people who dress for them. |
-| **Vehicles** | Cars, lorries, buses, motorcycles, bicycles, e-scooters, boats, helicopters, trailers, trams, trains and one tank. They dent, shed parts, burn and explode. |
-| **On foot** | Climbing, swimming (briefly), fist fights, ragdolls. A test site for the ragdolls. |
+| **Vehicles** | A garage that keeps them, a tow truck that does not. Cars, lorries, buses, motorcycles, bicycles, e-scooters, boats, helicopters, trailers, trams, trains and one tank. They dent, shed parts, burn and explode. |
+| **On foot** | Climbing up to three metres, standing on other people's cars, swimming (briefly), fist fights, ragdolls. A test site for the ragdolls. |
 | **Below** | The real road tunnels, underground stations and trains. |
 | **Weapons** | Twelve, from fists to rocket launcher. Fire spreads. |
 | **Police** | Five levels of heat, a memory, roadblocks, a helicopter, cameras. Or join them and make a career of it. |
-| **Crime** | Robberies, jewellers, bank jobs in stages, armoured vans, smuggling, contracts. |
+| **Crime** | Robberies, jewellers, malls by day and by night, bank jobs in stages, armoured vans, smuggling, contracts. |
 | **Honest work** | Taxi, ambulance, fire engine, businesses, property. It pays worse. |
 | **Story** | 60 missions in six acts, two endings, told on comic pages under a blood-red sky, five factions with districts and grudges. A tutorial town, endless side jobs and a mission editor. |
 | **Hacking** | A scanner that sees the city as its own map does: everybody's name, job and likelihood of a felony. Lights, barriers, lamps, cameras and engines do what you say. Streets can be deleted. |
@@ -180,6 +187,69 @@ the phone stops ringing. This is considered realistic.
 
 **Gamepad:** left stick walks and steers, right stick turns and tilts the camera (from above it aims), RT fires or accelerates, LT
 walks sideways or brakes, Y gets you into cars, pushing the right stick is the horn or, held, the survey view. In menus and shops A selects and B goes back; Controls > Gamepad swaps them, for people raised by Nintendo. Works on Android handhelds as well, in theory: tell us how it went. The full list is in the game under Controls, where nobody will look.
+
+## Console
+
+For testing. That is what we wrote down as the reason.
+
+<p align="center"><img src="docs/images/console.jpg" alt="The console over the city: kinds of places, a van ordered, heat set to three" width="100%"></p>
+
+It needs developer mode: `OPTIONS` > `GRAPHICS` > `TOOLS` > `DEVELOPER MODE`. Then **F7** opens it, or `CONSOLE` in the same place. Tab completes a word,
+up and down bring back earlier lines, F7 or Escape closes it. The city goes on meanwhile, so perhaps not in the middle of the road.
+
+`<this>` has to be there, `[this]` may be. `help <command>` lists what fits behind a command.
+
+| Getting around | |
+|---|---|
+| `tp <x> <y>` | Takes you there, with your car. |
+| `tp <kind of place>` | To the nearest one: `garage`, `guns`, `food`, `bar`, `medic`, `clothes`, `barber`, `jewel`, `mall`, `bank`, `house`, `firm`, `office`, `depot`, `station`, `clinic`, `trader`, `buyer`, `fuel`, `wash`, `race`, `stop`, `rank`. |
+| `tp home` `car` `mission` `marker` | To your safe house, the last car you used, the next step of the mission, your marker on the map. |
+| `pos` | Where you are, also into the clipboard. Useful for reports: paste it into the issue. |
+| `places` | All kinds of places, how many, and how far the nearest is. |
+| `up [m]` | Lifts you up, 30 m if you say nothing. What happens next is physics. |
+
+| You | |
+|---|---|
+| `money <dollars>` | More of it. With a minus, less. |
+| `health [0-100]` | Health, armour and breath. 0 does what you think. |
+| `god` | Nothing hurts you, on or off. |
+| `climb` | Climbing whole fronts of houses, on or off. |
+| `give <weapon> [rounds]` | `bat`, `pistol`, `smg`, `shotgun`, `rifle`, `molotov`, `grenade`, `rocket`, `flame`, `crowbar`, `wrench`, `gift`, `firework`. |
+| `give all` | For the indecisive. |
+| `heat <0-5>` | How much the police want you. |
+| `cheat [name]` | Any cheat, earned or not. Without a name: the list. |
+| `own [all]` | The nearest safe house is yours, or all of them. This is not how it works in Stuttgart. |
+
+| Vehicles | |
+|---|---|
+| `car [type]` | One next to you: `car`, `van`, `bus`, `truck`, `motorcycle`, `bicycle`, `scooter`, `trailer`, `caravan`, `tank`, `heli`. |
+| `fix` | Repairs the one you sit in. |
+| `tow` | Tows away everything you left somewhere. |
+
+| The city | |
+|---|---|
+| `time <hour>` | The clock, such as `21.5` or `21:30`. |
+| `speed <percent>` | How fast everything runs, 5 to 400. |
+| `weather <name>` | `clear`, `overcast`, `wet`, `snowy`, `fog`, `rain`, `storm`, `snow`, `blizzard`, or `cycle` for whatever comes. |
+| `season <name>` | `spring`, `summer`, `autumn`, `winter`. |
+
+| The story | |
+|---|---|
+| `missions` | All of them, and which are done. Spoilers, obviously. |
+| `mission <id>` | Starts it, without the phone. |
+| `skip` | The current step counts as done. |
+| `fail` | Gives the current job up. |
+| `save` | Saves the world, also far from home. |
+
+| The rest | |
+|---|---|
+| `help [command]` | All of this, in the game, where it is also up to date. |
+| `set <setting> [value]` | Any setting of the game. Without a value: what it is. |
+| `perf` | The profiler. |
+| `clear`, `close` | Empties the console, closes it. |
+
+In story mode `god` and `cheat` stay locked until the story has been told once. With others in the city only `help`, `pos`, `places`, `perf`, `clear` and `close` work,
+because the others were not asked.
 
 ## Play it
 

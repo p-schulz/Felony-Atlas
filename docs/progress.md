@@ -1869,3 +1869,7 @@ Sofas, chairs and beds were made of boxes, like the shelves. Shelves still are. 
 - Real time and not baked: rooms are put together when somebody enters, so there is nothing to bake from. The engine keeps a shadow map until something moves in it, and a light now stays at its lamp as long as it is among the nearest. That is most of what baked light would have saved.
 - The reflections of wet streets are off below ground. They drew speckled streaks over tiled floors.
 - Not measured on a real graphics card.
+
+## The legend of the city map
+
+- It ran off the bottom of a 720 pixel screen. Its rows now move together until all of it fits. Shops inside malls are not listed, since they are on no map.

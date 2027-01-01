@@ -198,6 +198,7 @@ Everything, sorted. The short version is in the [README](../README.md#the-short-
 - **Achievements.** 57 of them. Each one unlocks a cheat, so crime does pay, eventually. [The list](achievements.md), if you like spoilers.
 - **Cheats.** 57 as well. Never wanted, super punch, a fire engine out of nowhere.
 - **A prologue in comic pages.** Who draws the map, what happens to streets that are not on it, and who rings the bell. Before the first day of a new world, or any time under Trailer.
+- **A console.** For developers, and for people who open settings called developer mode. 29 commands, [all of them here](../README.md#console).
 - **An opening film for every new world.** Your town from above, one of its streets, a ringing phone, you. Shot on location, because it is your town. Any key skips it, we know you.
 - **Photo mode and replay.** The last twelve seconds, from the angle where it looked intended.
 

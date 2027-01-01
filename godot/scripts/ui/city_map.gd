@@ -321,19 +321,21 @@ func _letter(f: Font, c: Vector2, t: String, px: int) -> void:
 	draw_string(f, c + Vector2(-f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x / 2, px * 0.36), t, HORIZONTAL_ALIGNMENT_LEFT, -1, px, Color("101214"))
 func _legend(f: Font, m: Vector4) -> void:
 	if size.x < 700.0 or size.y < 420.0: return
-	var deep := (Places.KINDS.size() + 4 + (Game.turf.legend().size() if Game.turf else 0)) * 21.0
-	if Look.boxed: _box(Rect2(8.0 + m.x, 68.0 + m.y - 8.0 + 4.0, 172.0, deep + 4.0), Look.EDGE)
 	var rows: Array[Array] = []
-	for id: String in Places.KINDS: rows.append([id, Color.WHITE, tr(Places.KINDS[id].name)])
+	for id: String in Places.KINDS: if id != "store": rows.append([id, Color.WHITE, tr(Places.KINDS[id].name)])      # shops in a mall are on no map
 	rows.append(["heli", Color.WHITE, tr("Helicopter")]); rows.append(["boat", Color.WHITE, tr("Boat")]); rows.append(["taxi", Color.WHITE, tr("Taxi")])
 	rows.append(["cctv", Color.WHITE, tr("Camera in view")])
 	if Game.turf: for q: Array in Game.turf.legend(): rows.append(["", q[0], q[1]])
+	# All of it on any screen: closer together, and smaller where that is not enough.
+	var step := minf(21.0, (size.y - 84.0 - m.y - m.w) / rows.size())
+	var px := clampi(roundi(step * 0.72), 9, 13)
+	if Look.boxed: _box(Rect2(8.0 + m.x, 64.0 + m.y, 172.0, step * rows.size() + 4.0), Look.EDGE)
 	var y := 74.0 + m.y
 	for q in rows:
-		if q[0]: MapIcons.draw(self, q[0], Vector2(26 + m.x, y), 21.0)
-		else: draw_rect(Rect2(18 + m.x, y - 7, 16, 14), Color(q[1], 0.75))
-		_text(f, Vector2(42 + m.x, y + 5), q[2], 13)
-		y += 21.0
+		if q[0]: MapIcons.draw(self, q[0], Vector2(26 + m.x, y), step)
+		else: draw_rect(Rect2(18 + m.x, y - step / 3.0, 16, step * 0.67), Color(q[1], 0.75))
+		_text(f, Vector2(42 + m.x, y + px * 0.38), q[2], px)
+		y += step
 func _buttons(f: Font, s: Vector2, m: Vector4) -> void:
 	_knobs = { "close": Rect2(s.x - 60 - m.z, 12 + m.y, 48, 44) }
 	var y := 66.0 + m.y
