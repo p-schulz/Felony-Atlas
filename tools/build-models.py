@@ -135,6 +135,7 @@ def body(name, level=0):
     return m
 
 
+# What is to be seen from outside goes from the middle outwards (or, along the axle, from +z to -z).
 def lathe(prof, n=18): return grid([[(r * np.cos(a), r * np.sin(a), z) for r, z in prof] for a in np.linspace(0, 2 * np.pi, n + 1)])
 def wheel(spokes):
     """Diameter 1, width 1, the outside towards +z."""
@@ -148,7 +149,7 @@ def wheel(spokes):
     add(lathe([(.0, -.30), (.35, -.30)], 14), HOLE)
     if spokes:
         add(lathe([(.325, -.25), (.318, .27), (.345, .425), (.357, .415)], n), RIM, 50)
-        add(lathe([(.30, -.02), (.30, .06), (.13, .06), (.12, .16)], 16), DISC, 30)
+        add(lathe([(.12, .16), (.13, .06), (.30, .06), (.30, -.02)], 16), DISC, 30)
         s, c = np.sin(.55), np.cos(.55); add([t @ np.array([[c, s, 0], [-s, c, 0], [0, 0, 1]]) for t in slab(.2, .315, -.09, .09, -.06, .15)], DISC, 30)      # the calliper
         for i in range(5):                                    # five pairs, each spoke with a ridge along it
             a = i * 2 * np.pi / 5
@@ -156,10 +157,10 @@ def wheel(spokes):
                 def at(r, w, z, turn=0.): b = a + e * turn; return np.array((r * np.cos(b) - w * np.sin(b), r * np.sin(b) + w * np.cos(b), z))
                 rows = [[at(r, -w, z - .16, k), at(r, -w * .8, z - .015, k), at(r, 0, z, k), at(r, w * .8, z - .015, k), at(r, w, z - .16, k)] for r, w, z, k in ((.07, .034, .385, .36), (.18, .024, .40, .17), (.27, .023, .385, .16), (.328, .034, .345, .17))]
                 add(grid(rows), RIM, 35)
-        add(lathe([(.105, .20), (.10, .375), (.055, .395), (0, .415)], 10), RIM, 35)
+        add(lathe([(0, .415), (.055, .395), (.10, .375), (.105, .20)], 10), RIM, 35)
         for i in range(5): a = (i + .5) * 2 * np.pi / 5; add(lathe_at(.076 * np.cos(a), .076 * np.sin(a), .392, .012), HOLE)
     else:
-        add(lathe([(.357, .415), (.345, .425), (.318, .25), (.285, .19), (.19, .235), (.155, .225), (.125, .345), (.10, .38), (0, .395)], n), RIM, 50)
+        add(lathe([(0, .395), (.10, .38), (.125, .345), (.155, .225), (.19, .235), (.285, .19), (.318, .25), (.345, .425), (.357, .415)], n), RIM, 50)
         for i in range(10):
             a = i * np.pi / 5; x, y = .235 * np.cos(a), .235 * np.sin(a); q = np.linspace(0, 2 * np.pi, 9)
             ring = [(x + .026 * np.cos(b) * np.cos(a) - .034 * np.sin(b) * np.sin(a), y + .026 * np.cos(b) * np.sin(a) + .034 * np.sin(b) * np.cos(a), .222 + .012 * (1 - np.cos(b) * .6)) for b in q]
@@ -185,7 +186,7 @@ def wheel_far(spokes, level):
             at = lambda r, w, z: (r * c - w * s, r * s + w * c, z)
             add(grid([[at(0, -.055, .42), at(0, .055, .42)], [at(.345, -.055, .35), at(.345, .055, .35)]]), RIM)
     else:
-        add(lathe([(.345, .40), (.27, .20), (.12, .30), (0, .38)] if level == 1 else [(.345, .40), (.24, .22), (0, .36)], n), RIM)
+        add(lathe([(0, .38), (.12, .30), (.27, .20), (.345, .40)] if level == 1 else [(0, .36), (.24, .22), (.345, .40)], n), RIM)
     return m
 def hoop_far(level):
     m = glb.Mesh()

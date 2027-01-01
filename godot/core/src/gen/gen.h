@@ -89,6 +89,18 @@ struct Objects {
 	std::vector<RoofPath> stairs, roof_links;
 };
 
+// What a house of Nocturne gets on top (deco.cpp): steps of a tower, from and to what height above the street, and a style.
+struct DecoPlan {
+	struct Step { Pts ring; double z0, z1; };
+	const Footprint *fp = nullptr;
+	int style = 0, f = -1;
+	double H = 0, block = 0, top = 0, base = 0;
+	bool parapet = false;
+	V2 u;
+	Pts outer;
+	std::string wall;
+	std::vector<Step> steps;
+};
 struct Gen {
 	MeshSet ms;
 	Net &net;
@@ -110,6 +122,8 @@ struct Gen {
 	std::function<bool(const Pt &, const Footprint *)> old_town_other;       // is p in a house other than this?
 	std::unordered_set<const Footprint *> walled;       // houses with walls that stand on the ground
 	std::shared_ptr<class Masonry> masonry;
+	std::deque<struct DecoPlan> deco;           // deco.cpp; empty in a city of today
+	std::shared_ptr<SegmentGrid<char>> main_roads;
 	struct OpenWall { Pt a, b; double deep; };
 	std::vector<OpenWall> open_walls;           // arcades and passages: no door there, but `deep` further in
 	std::vector<Tri> plaza;                     // triangles of pedestrian squares
@@ -379,10 +393,13 @@ struct LiftAsk {
 bool plan_lift(Gen &g, const struct FlatRoof &r, const LiftAsk &ask, bool site);      // a mast with a cabin, up a wall to the roof
 bool plan_cradle(Gen &g, const struct FlatRoof &r, const LiftAsk &ask);              // a platform on ropes from the roof
 void emit_billboards(Gen &g, const HeightFn &ground_at);
+struct Front;                                   // kit.h
 struct Block { const Pts *outer; double top; const Footprint *fp; bool raised; };       // a house as others see it
 std::vector<Block> blocks_of(const Gen &g);
 bool stairs_at(const Gen &g, const Pt &p);
 void emit_era(Gen &g, const HeightFn &ground_at);  // era.cpp
+bool plan_deco(Gen &g, const Footprint &fp, const Pts &outer, double area, double height, DecoPlan &P);      // deco.cpp; false: it stays as it is
+void emit_deco(Gen &g, const HeightFn &ground_at, const std::function<bool(const Footprint *, const Front &, double s, double z, double out)> &open);
 
 // ---------- traffic graph (traffic/graph.js, traffic/rail.js) ----------
 // Arclength of the unmarked crossing at one end of a road edge; false: none there.

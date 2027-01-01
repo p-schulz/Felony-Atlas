@@ -1,10 +1,13 @@
 class_name Helis
 extends Node3D
 ## Helicopters: those that stand on flat roofs one can walk to, the one of the police from heat 4
-## on, and those that fall out of the sky. PlayerBody._fly flies the player's.
+## on, and those that fall out of the sky. PlayerBody._fly flies the player's. In times that have one
+## (eras/*.json, "airship") an airship does the work of the police helicopter: it is always there, circles
+## over the city and comes down when it is called.
 
 const COLORS: Array[int] = [0xb3202a, 0x1f4f8c, 0xe0a21a, 0x2f6b45, 0xd9d9d4, 0xc8541e]
 const POLICE := 0x1d3a72
+const SHIP := 8                    # CarBody.service of an airship
 const ROOM := 5.2                  # m of flat roof around the middle of a pad
 const HIGH := 5.0                  # m above the street at least
 static var SEEN: float = Balance.num("police/helicopter/sees")  # m from which the police see the player
@@ -23,9 +26,14 @@ class Hunter:
 	var leaving := false
 	var cool := 3.0
 	var burst := 0
+	# An airship only:
+	var push := Vector2.ZERO       # away from the towers around
+	var low := 0.0                 # m, what is under the hull
+	var look := 0.0                # s until it looks round again
 
 var pads: Array[Dictionary] = []   # { x, y, h, yaw }
 var hunter: Hunter
+var ship: Hunter                   # the airship on its rounds; while it hunts it is the hunter
 var falling: Array[Dictionary] = []# { car, v, vz, spin }
 var _views := {}                   # CarBody -> HeliModel
 var _marks: Array[Node3D] = []
@@ -55,7 +63,7 @@ func clear() -> void:
 	for c: CarBody in _views: _views[c].queue_free()
 	for m in _marks: m.queue_free()
 	_views.clear(); _marks.clear(); pads.clear(); falling.clear()
-	hunter = null; _next_at = 0.0
+	hunter = null; ship = null; _next_at = 0.0
 
 # ---------- roofs ----------
 ## Is there room to land around a point at this height?
@@ -191,7 +199,10 @@ static func top(x: float, y: float) -> float:
 static func open_sky() -> bool:
 	var p := Game.player
 	return top(p.x, p.y) < p.h + 2.5
+static func is_ship(c: CarBody) -> bool: return c != null and c.type == "heli" and c.service == SHIP
+static func by_ship() -> bool: return Era.now.data.has("airship")
 func _send() -> void:
+	if by_ship(): _call(); return
 	var p := Game.player
 	var u := Hunter.new()
 	var a := Game.rng.randf() * TAU
@@ -202,11 +213,73 @@ func _send() -> void:
 	u.side = 1.0 if Game.rng.randf() < 0.5 else -1.0; u.a = a
 	hunter = u
 	Bus.say("scanner", "Air support is on the way. Keep the suspect in sight.")
+## Where it starts its rounds, or where a film wants it: [place, height, heading].
+func launch(at: Vector2, h: float, yaw: float) -> void:
+	var u := Hunter.new()
+	u.car = Game.new_car("heli", at.x, at.y, h, yaw, POLICE, -7900 - _id); _id += 1
+	u.car.service = SHIP; u.car.police = true; u.car.hp = Classic.HP.heli
+	u.car.L = float(Era.now.data.airship.get("long", AirshipModel.LENGTH)) * Game.size; u.car.W = 8.0 * Game.size; u.car.H = 10.0 * Game.size
+	u.v = Vector2.from_angle(yaw) * 6.0; u.a = (at - Vector2(Game.player.x, Game.player.y)).angle(); u.light = Vector3(at.x, at.y, 0.0)
+	u.low = top(at.x, at.y)
+	ship = u
+func _call() -> void:
+	var p := Game.player
+	if ship == null: launch(Vector2(p.x, p.y) + Vector2.from_angle(Game.rng.randf() * TAU) * 150.0, p.h + 95.0, 0.0)
+	hunter = ship; ship = null
+	hunter.leaving = false; hunter.last = Vector2(p.x, p.y); hunter.cool = 3.0
+	Bus.say("scanner", "Air support is on the way. Keep the suspect in sight.")
+## Slow and heavy. On its rounds it circles high up; on the hunt it hangs beyond the player as the camera sees it,
+## so that it is in the picture and not in front of it. It goes round towers, and over what it cannot go round.
+func _sail(u: Hunter, dt: float, hunts: bool) -> void:
+	var c := u.car
+	var p := Game.player
+	var d: Dictionary = Era.now.data.airship
+	var here := Vector2(c.x, c.y)
+	var me := Vector2(p.x, p.y)
+	var k := Game.size
+	var goal: Vector2
+	var high: float
+	u.a += u.side * dt * (0.35 if hunts else 0.035)
+	if hunts:
+		var cam := get_viewport().get_camera_3d()
+		var way := me - Vector2(cam.position.x, -cam.position.z) if cam else Vector2.ZERO
+		if way.length() < 4.0: way = here - me
+		goal = u.last + way.normalized().rotated(0.45 * sin(u.a)) * (44.0 if u.saw else 15.0) * k
+		if u.saw and p.mode == PlayerBody.CAR: goal += Vector2(p.vx, p.vy) * 1.2
+		high = maxf(p.h, 0.0) + 20.0 * k
+	else:
+		var lim := maxf(60.0, Game.world.half - 40.0)
+		goal = (me + Vector2.from_angle(u.a) * float(d.get("round", 170))).clampf(-lim, lim)
+		high = float(d.get("high", 95))
+	u.look -= dt
+	if u.look <= 0.0:
+		u.look = 0.2
+		u.push = Vector2.ZERO; u.low = -INF
+		for i in 12: for r: float in [13.0, 24.0, 38.0]:
+			var e := Vector2.from_angle(i * TAU / 12.0)
+			var q := here + u.v * 0.8 + e * r * k
+			if top(q.x, q.y) > c.h - 4.0: u.push -= e * (1.0 - r / 50.0); break
+		for i in range(-3, 4):
+			var q := here + Vector2.from_angle(c.yaw) * i * 5.5 * k
+			for s: float in [0.0, 1.5]: u.low = maxf(u.low, top(q.x + u.v.x * s, q.y + u.v.y * s))
+	var fast: float = FAST * float(d.get("fast", 0.75)) if hunts else 7.0
+	var want := (((goal - here) * 0.3).limit_length(fast) + u.push * fast * 0.6).limit_length(fast)
+	u.v = u.v.move_toward(want, (6.0 if hunts else 2.0) * dt)
+	u.vz = move_toward(u.vz, clampf((maxf(high, u.low + 6.0 * k) - c.h) * 0.5, -8.0, 9.0), 5.0 * dt)
+	var to := u.v.angle() if u.v.length() > 2.5 else c.yaw
+	var turn := clampf(angle_difference(c.yaw, to), -1.0, 1.0) * (0.45 if hunts else 0.25)
+	c.place(here.x + u.v.x * dt, here.y + u.v.y * dt, maxf(c.h + u.vz * dt, top(c.x, c.y) + 2.0), c.yaw + turn * dt, 0.0)
+	c.pitch = lerpf(c.pitch, clampf(u.vz * 0.022, -0.16, 0.16), minf(1.0, dt)); c.roll = lerpf(c.roll, -turn * 0.2, minf(1.0, dt))
+	c.v = u.v.length()
 func _hunt(dt: float) -> void:
+	if by_ship() and hunter == null:
+		var p := Game.player
+		if ship == null and Game.now >= _next_at: launch((Vector2(p.x, p.y) + Vector2.from_angle(_id * 2.4) * 240.0).clampf(-Game.world.half, Game.world.half), 130.0, _id * 2.4 + PI)
+		elif ship: _sail(ship, dt, false)
 	var k := Game.classic
 	var p := Game.player
 	if hunter == null:
-		if k.on and not k.frozen() and k.quota() >= 4 and Game.now >= _next_at: _send()
+		if k.on and not k.frozen() and k.quota() >= 4 and Game.now >= _next_at and (ship or not by_ship()): _send()
 		return
 	var u := hunter
 	var c := u.car
@@ -217,6 +290,12 @@ func _hunt(dt: float) -> void:
 	var d := here.distance_to(me)
 	u.saw = not u.leaving and d < SEEN and open_sky()
 	if u.saw: u.last = me
+	if is_ship(c):
+		_sail(u, dt, not u.leaving)
+		if c.burn > 0.0 or c.wreck: _shot_down(); return
+		if u.leaving and c.h > top(p.x, p.y) + 60.0: hunter = null; ship = u; _next_at = Game.now + 10.0; return
+		_shoot(u, dt, d)
+		return
 	# Circles over the player and leads a moving one; out of sight it searches where they were.
 	u.a += u.side * dt * 0.35
 	var goal := u.last + Vector2.from_angle(u.a) * (7.0 if u.saw else 22.0)
@@ -255,7 +334,7 @@ func _shoot(u: Hunter, dt: float, d: float) -> void:
 	var k := Game.classic
 	var p := Game.player
 	u.cool -= dt
-	if u.cool > 0.0 or not u.saw or k.level() < 5 or d > 45.0 or Game.tumble.active: return
+	if u.cool > 0.0 or not u.saw or k.level() < 5 or d > (55.0 if is_ship(u.car) else 45.0) or Game.tumble.active: return
 	if u.burst <= 0: u.burst = 5
 	u.burst -= 1
 	u.cool = 0.12 if u.burst else randf_range(2.2, 3.6)
@@ -285,6 +364,7 @@ func drop(c: CarBody, v := Vector2.ZERO, vz := 0.0) -> void:
 func _fall(dt: float) -> void:
 	for f: Dictionary in falling.duplicate():
 		var c: CarBody = f.car
+		if is_ship(c) and c.L > 20.0 * Game.size: _sink(f, dt); continue
 		f.vz = maxf(-34.0, f.vz - 9.8 * dt)
 		f.v *= exp(-0.35 * dt)
 		f.spin = move_toward(f.spin, 6.0 * f.way, 5.0 * dt)
@@ -302,6 +382,28 @@ func _fall(dt: float) -> void:
 		if absf(f.vz) < 4.0 and c.burn <= 0.0 and not c.wreck: c.pitch = 0.0; c.roll = 0.0; Game.parked.add(c)
 		elif c.wreck: Game.parked.add(c); Game.sound.play("crash_3", c.x, c.y, c.h, 2.0)
 		else: Game.parked.add(c); Game.classic.burning.erase(c); Game.classic._wreck(c)
+## An airship does not fall, it burns and settles. Down arrive the cabin and a few rings.
+func _sink(f: Dictionary, dt: float) -> void:
+	var c: CarBody = f.car
+	var k := c.L / AirshipModel.LENGTH
+	f.vz = move_toward(f.vz, -9.0, 3.5 * dt); f.v *= exp(-0.5 * dt)
+	f.spin = move_toward(f.spin, 0.25 * f.way, 0.2 * dt)
+	var to: Vector2 = Vector2(c.x, c.y) + f.v * dt
+	var g := top_below(to.x, to.y, c.h)
+	c.place(to.x, to.y, maxf(c.h + f.vz * dt, g), wrapf(c.yaw + f.spin * dt, -PI, PI), lerpf(c.pitch, -0.3, minf(1.0, dt * 0.35)))
+	c.roll = lerpf(c.roll, 0.15 * f.way, minf(1.0, dt * 0.3))
+	for x: float in [-11.0, -4.0, 4.0, 11.0]:
+		var at := Vector2(c.x, c.y) + Vector2.from_angle(c.yaw) * x * k
+		Game.fx.fire(at.x, at.y, c.h + (AirshipModel.AXIS + 2.0) * k + x * k * sin(c.pitch), 2.2 * k, 1.3, dt)
+	if c.h > g + 0.01: return
+	for x: float in [-9.0, 9.0]: var at := Vector2(c.x, c.y) + Vector2.from_angle(c.yaw) * x * k; Game.fx.explosion(at.x, at.y, c.h + 3.0, 1.3)
+	c.L = AirshipModel.WRECK.x * k; c.W = AirshipModel.WRECK.y * k; c.H = AirshipModel.WRECK.z * k
+	falling.erase(f)
+	if g < 0.6 and Game.map.wet(c.x, c.y): Game.fx.splash(c.x, c.y, 7.0, f.v)
+	c.pitch = 0.05; c.roll = 0.1 * f.way; c.v = 0.0
+	Game.parked.add(c)
+	if c.wreck: Game.sound.play("crash_3", c.x, c.y, c.h, 2.0)
+	else: Game.classic.burning.erase(c); Game.classic._wreck(c)
 ## The highest ground that is not above h.
 static func top_below(x: float, y: float, h: float) -> float:
 	var g := Game.map.height(x, y, h, 0.8)
@@ -322,11 +424,11 @@ func draw(dt: float) -> void:
 	for c in Game.parked.of(["heli"]): now[c] = 0.0
 	for c: CarBody in Game.fading: if c.type == "heli": now[c] = 0.0
 	for f in falling: now[f.car] = 0.5
-	if hunter: now[hunter.car] = 1.0
+	for u: Hunter in [hunter, ship]: if u: now[u.car] = 1.0
 	if p.car and p.car.type == "heli": now[p.car] = p.spool
 	for c: CarBody in _views.keys(): if not now.has(c): _views[c].queue_free(); _views.erase(c)
 	for c: CarBody in now:
-		if not _views.has(c): _views[c] = SleighModel.new() if Magic.is_sleigh(c) else HeliModel.new(); _views[c].spool = now[c]; add_child(_views[c])
+		if not _views.has(c): _views[c] = SleighModel.new() if Magic.is_sleigh(c) else AirshipModel.new() if is_ship(c) else HeliModel.new(); _views[c].spool = now[c]; add_child(_views[c])
 		var v: Node3D = _views[c]
 		v.spool = now[c] if c == p.car else move_toward(v.spool, now[c], dt * 0.25)
 		v.show_at(c, dt)
@@ -335,22 +437,24 @@ func _lights(dt: float) -> void:
 	var p := Game.player
 	var night := Game.world.night
 	var dark := night > 0.15 and not Game.world.semantic
-	_spot.visible = dark and hunter != null and not hunter.leaving
-	_beam.visible = _spot.visible
-	if _spot.visible:
-		var u := hunter
+	var u := hunter if hunter and not hunter.leaving else ship
+	if u and is_ship(u.car): dark = not Game.world.semantic; night = maxf(night, Era.now.number("gloom", 0.0))
+	_beam.visible = dark and u != null and (_views.has(u.car) or u == hunter)
+	_spot.visible = _beam.visible and u == hunter       # from high up there is nothing left of it down here
+	if _beam.visible:
 		var c := u.car
 		# It follows the player a little late, and sweeps when it has lost them.
 		var t := Time.get_ticks_msec() * 0.001
-		var to := Vector3(p.x, p.y, p.h) if u.saw else Vector3(u.last.x + sin(t * 0.9) * 13.0, u.last.y + cos(t * 0.6) * 13.0, 0.0)
-		if not u.saw: to.z = top_below(to.x, to.y, c.h)
+		if u == ship: u.last = Vector2(c.x, c.y) + Vector2.from_angle(c.yaw) * 45.0
+		var to := Vector3(p.x, p.y, p.h) if u.saw and u == hunter else Vector3(u.last.x + sin(t * 0.9) * 13.0, u.last.y + cos(t * 0.6) * 13.0, 0.0)
+		if not u.saw or u == ship: to.z = top_below(to.x, to.y, c.h)
 		u.light = u.light.lerp(to, minf(1.0, dt * (3.5 if u.saw else 1.5)))
-		var from := _views[c].to_global(HeliModel.LAMP) as Vector3 if _views.has(c) else World.to_godot(c.x, c.y, c.h)
+		var from := _views[c].to_global(AirshipModel.LAMP if is_ship(c) else HeliModel.LAMP) as Vector3 if _views.has(c) else World.to_godot(c.x, c.y, c.h)
 		var at := World.to_godot(u.light.x, u.light.y, u.light.z)
 		if from.distance_to(at) < 1.0: return
 		var up := Vector3.UP if absf((at - from).normalized().y) < 0.98 else Vector3.RIGHT
 		_spot.look_at_from_position(from, at, up)
-		_spot.light_energy = 32.0 * night / PI
+		_spot.light_energy = (60.0 if is_ship(c) else 32.0) * night / PI
 		_spot.shadow_enabled = Game.world.lights.shadows and Game.world.lights.full
 		var l := from.distance_to(at)
 		_beam.look_at_from_position(from, at, up)
@@ -369,3 +473,7 @@ func _lights(dt: float) -> void:
 		_shade.position = World.to_godot(p.x, p.y, g + 0.05); _shade.rotation.y = p.yaw
 		_shade.scale = Vector3(p.car.L * s, 1, p.car.W * 1.8 * s)
 		_shade_mat.set_shader_parameter("strength", 0.6 / s)
+## The hunt is over at once. An airship stays and goes back to its rounds.
+func call_off() -> void:
+	if hunter and is_ship(hunter.car): ship = hunter; ship.saw = false
+	hunter = null

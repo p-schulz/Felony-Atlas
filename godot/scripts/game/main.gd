@@ -23,6 +23,7 @@ var photo := PhotoMode.new()
 var peek := Peek.new()
 var film := Cinema.new()
 var pages := ComicPages.new()
+var stills := Stills.new()
 var veil := Veil.new()
 var _tune := AudioStreamPlayer.new()
 var _rhythm := 0.0
@@ -156,6 +157,7 @@ func _ready() -> void:
 	$Ui.add_child(photo); $Ui.move_child(photo, menu.get_index())
 	photo.closed.connect(_city_closed)
 	add_child(_tune); _tune.bus = "Music" if AudioServer.get_bus_index("Music") >= 0 else "Master"
+	add_child(stills)
 	$Ui.add_child(pages); $Ui.move_child(pages, menu.get_index())
 	$Ui.add_child(veil)
 	$Ui.add_child(film); $Ui.move_child(film, menu.get_index())
@@ -445,7 +447,7 @@ func start(options := {}) -> void:
 	Game.traffic = OsmTraffic.new()
 	var stands := PackedFloat64Array()
 	for q: Dictionary in world.objects.get("parked", []): stands.append_array([q.x, q.y, q.yaw, q.L, q.W])
-	var ok := Game.traffic.setup(map, { "seed": seed_ if seed_ else 1, "vehicle_density": Rhythm.cars(), "ped_density": Rhythm.people(), "jaywalk": true, "jams": true, "warmup": 20.0, "motorcycles": 0.07, "scooters": 0.09, "bicycles": 0.0 if Game.sandbox.on or guest else 5.0, "parked": stands, "focus_x": state.player.x if state.has("player") else at.x, "focus_y": state.player.y if state.has("player") else at.y, "focus_r": float(s.get_value("traffic_radius")), "size": Game.size })
+	var ok := Game.traffic.setup(map, { "colours": Era.now.car_colours(), "seed": seed_ if seed_ else 1, "vehicle_density": Rhythm.cars(), "ped_density": Rhythm.people(), "jaywalk": true, "jams": true, "warmup": 20.0, "motorcycles": 0.07, "scooters": 0.09, "bicycles": 0.0 if Game.sandbox.on or guest else 5.0, "parked": stands, "focus_x": state.player.x if state.has("player") else at.x, "focus_y": state.player.y if state.has("player") else at.y, "focus_r": float(s.get_value("traffic_radius")), "size": Game.size })
 	if not ok: Game.traffic = null
 	view.view.build_signals(map)
 	Game.player = PlayerBody.new(map, at.x, at.y, PI / 2)
@@ -457,7 +459,7 @@ func start(options := {}) -> void:
 	var nav := PackedFloat64Array()
 	var id := -1000
 	for q: Dictionary in world.objects.get("parked", []):
-		var c := Game.new_car(q.type, q.x, q.y, q.h, q.yaw, int(q.color), id)
+		var c := Game.new_car(q.type, q.x, q.y, q.h, q.yaw, Era.now.car_colour(int(q.color)), id)
 		id -= 1
 		c.L = q.L * Game.size; c.W = q.W * Game.size; c.H = q.H * Game.size
 		c.lights_off = true; c.curb = true; c.loose = true
@@ -487,6 +489,7 @@ func start(options := {}) -> void:
 	Game.crossings.setup()
 	Game.town.setup()
 	Game.lifts.setup()
+	world.beams.set_up(Vector2(at.x, at.y), map, world.half)
 	Game.finds.setup()
 	Game.cameras.setup()
 	Game.scanner.setup()
@@ -599,7 +602,7 @@ func _unhandled_input(e: InputEvent) -> void:
 	# Not every ui_cancel: B on a controller is the brake.
 	if e is InputEventKey and e.is_action_pressed("ui_cancel") or e is InputEventJoypadButton and e.pressed and e.button_index == JOY_BUTTON_START: _escape(); return
 	if not Game.running: return
-	if e is InputEventKey and e.keycode == KEY_F6 and e.pressed and not e.echo and not Cinema.on and (menu.inking() or not away()): menu.over_city(); return
+	if e is InputEventKey and e.keycode == KEY_F6 and e.pressed and not e.echo and not Cinema.on and (menu.inking() or menu.painting() or not away()): menu.over_city(); return
 	if e is InputEventMouseButton and e.pressed:
 		match e.button_index:
 			MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN:
@@ -803,6 +806,7 @@ func _setting_changed(key: String) -> void:
 		"ink": world.set_ink(v / 100.0)
 		"brightness", "contrast", "saturation": _apply_screen()
 		_ when key in Settings.INKED: _apply_screen()
+		_ when key in Settings.PAINTED: world.apply_lighting()
 		"view": world.reach = 0.0; world._key = ""; world.apply_lighting(); world.set_ranges()
 		"objects", "detail": world.set_ranges()
 		"shade": world.apply_lighting()
@@ -845,7 +849,7 @@ func _rays() -> void:
 		(screen.material as ShaderMaterial).set_shader_parameter("sun_at", at)
 	if k != _shine: _shine = k; (screen.material as ShaderMaterial).set_shader_parameter("rays", k)
 var _shine := 0.0
-## The ink look (Settings "inked", shaders/ink.gdshaderinc): black, two tones and red. On all the time, or in films only;
+## The ink look (Settings "inked", shaders/ink.gdshaderinc): black, two tones and red. On all the time, before the story pages, or in films (Settings "films");
 ## the trailers show the city as it is. "moves": while playing only what moves is drawn in ink, films are ink as a whole.
 var _inked := false
 ## It turns to ink and back again, in the steps of the comic: before a page (paged, ComicPages), and with a film.
@@ -862,11 +866,20 @@ const ACCENTS := {
 	"petrol": [Vector3(0.03, 0.24, 0.27), Vector3(0.07, 0.55, 0.58), Vector3(0.42, 0.82, 0.78)], "violet": [Vector3(0.24, 0.08, 0.36), Vector3(0.52, 0.20, 0.72), Vector3(0.80, 0.52, 0.92)],
 	"none": [Vector3(0.40, 0.05, 0.05), Vector3(0.784, 0.094, 0.078), Vector3(0.95, 0.36, 0.20)] }
 const TURN := 1.3                  # s
+## Films in any city have the light of Nocturne: black houses, a sky like rust (Settings "films", World.dusk). It comes and goes
+## like the ink. Trailers only with film.dark.
+var _dim := 0.0
+func _dusks(dt: float) -> void:
+	var to := 1.0 if menu.painting() or Settings.get_value("films") == "dark" and Cinema.on and (not film.title or film.dark) and not film.homeward() else 0.0
+	_dim = to if veil.off or Cinema.on and to > 0.0 and film.rising() else move_toward(_dim, to, dt / TURN)
+	var k := snappedf(smoothstep(0.0, 1.0, _dim), 0.05)
+	if k != world.dusk: world.dusk = k; world.apply_lighting()
 func _inks(dt := 0.0) -> void:
 	var look: String = Settings.get_value("inked")
-	var to := 1.0 if paged or look in ["films", "moves"] and Cinema.on and not film.title and not film.homeward() else 0.0
+	var to := 1.0 if paged or Settings.get_value("films") == "ink" and Cinema.on and not film.title and not film.homeward() else 0.0
 	# A film that comes out of the dark is ink from its first picture on.
 	turned = to if veil.off or Cinema.on and to > 0.0 and film.rising() else move_toward(turned, to, dt / TURN)
+	_dusks(dt)
 	var k: float = 0.0 if world.semantic else 1.0 if look == "always" or menu.inking() and look != "moves" or turned >= 1.0 else ComicPages.held(turned * TURN) / TURN
 	if k != world.inked: _inked = k > 0.0; world.inked = k; world.apply_lighting(); _apply_screen()
 	var moves := look == "moves" and k < 1.0 and not world.semantic and not (Cinema.on and (film.title and not film.drawn or film.homeward()))

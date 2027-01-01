@@ -4,6 +4,7 @@ shader_type spatial;
 render_mode diffuse_lambert;
 #include "light.gdshaderinc"
 #include "weather.gdshaderinc"
+#include "paint.gdshaderinc"
 uniform vec3 class_colour = vec3(0.06);
 uniform vec4 you = vec4(0.0);      // the player (w: how wide what is above them opens)
 const int PLAIN = 0, BARS = 1, GLASS = 2, SLATS = 3, FAN = 4, CLOTH = 5, PLANTS = 6, BOARDS = 7, METAL = 8, LAMP = 9;
@@ -55,6 +56,13 @@ void fragment() {
 		wx_surface(albedo, rough, metal, n, v_pos, n.y, 0.4, 0.0, 0.0, 0.8, -1.0, 0.0);
 		ALBEDO = to_output(albedo); ROUGHNESS = rough;
 		vec3 view = normalize((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz), r = reflect(-view, n);
-		SKY_LIGHT(hemisphere(n)); EMISSION = to_output(lit * vec3(1.0, 0.05, 0.02) + albedo * hemisphere(n) * SKY_PART + sky * mix(wx_sky_h, wx_sky_m, clamp(r.y * 1.5, 0.0, 1.0)) * (0.12 + 0.5 * pow(1.0 - clamp(dot(n, view), 0.0, 1.0), 4.0)));
+		vec3 coat = albedo * hemisphere(n) * SKY_PART, above = hemisphere(n);
+		if (wx_paint.w > 0.5) {
+			// What hangs on a painted wall is painted too; which house it is nobody tells us here.
+			float kept = v_stuff == CLOTH || v_stuff == LAMP ? 0.5 : 0.0;
+			coat = mix(pt_plane(floor(v_pos.x / 40.0) + floor(v_pos.z / 40.0), n, 14.0, 0.5) * (0.5 + 1.2 * dot(albedo, vec3(0.333))), coat, kept); above *= kept; sky *= 0.2;
+			ALBEDO = to_output(albedo * mix(0.3, 1.0, kept));
+		}
+		SKY_LIGHT(above); EMISSION = to_output(lit * vec3(1.0, 0.05, 0.02) + coat + sky * mix(wx_sky_h, wx_sky_m, clamp(r.y * 1.5, 0.0, 1.0)) * (0.12 + 0.5 * pow(1.0 - clamp(dot(n, view), 0.0, 1.0), 4.0)));
 	}
 }

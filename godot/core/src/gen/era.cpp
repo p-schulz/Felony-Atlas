@@ -46,6 +46,10 @@ void emit_era(Gen &g, const HeightFn &ground_at) {
 		return nullptr;
 	};
 	const double rim = o.half - 6;
+	if (!g.deco.empty()) emit_deco(g, ground_at, [&](const Footprint *own, const Front &w, double s, double z, double out) {
+		const Pt p = w.at(s, out);
+		return std::fabs(p.x) < rim && std::fabs(p.y) < rim && !hit(p, own, z) && !stairs_at(g, w.at(s, 0.4)) && !stairs_at(g, w.at(s, 1.2));
+	});
 	SegmentGrid<char> spans(30);                // the bridges there are
 	for (const Block &b : blocks) {
 		const Pts &ring = *b.outer;

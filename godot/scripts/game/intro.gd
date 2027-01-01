@@ -6,8 +6,9 @@ extends RefCounted
 const SONG := "res://assets/radio/nightdrive/song_1.ogg"
 
 static func shots() -> Array[Dictionary]:
-	var out: Array[Dictionary] = [_roofs()]
-	var s := _street()
+	var s := _between() if Era.now.data.has("skyline") else {}
+	var out: Array[Dictionary] = [s if s else _roofs()]
+	s = _street()
 	if s: out.append(s)
 	s = _tower()
 	if s: out.append(s)
@@ -16,6 +17,65 @@ static func shots() -> Array[Dictionary]:
 	out.append({ "secs": 2.6, "home": true })
 	return out
 
+## Where there are towers: between them, banking, towards the place where it all starts. The airship passes ahead.
+static func _between() -> Dictionary:
+	var at := _here()
+	var way := flight(Vector2(at.x, at.y), at.z)
+	if way.is_empty(): return {}
+	var from: Vector3 = way.from
+	var to: Vector3 = way.to
+	var u := (to - from).normalized()
+	var side := Vector3(-u.y, u.x, 0.0) * float(way.side)
+	return { "secs": 9.0, "far": 330.0, "fade": [2.8, 0.0], "near": Vector2(at.x, at.y),
+		"begin": func() -> void:
+			if not Helis.by_ship() or Game.helis.hunter: return
+			var q := to + u * 95.0 - side * 46.0
+			var high := to.z + 16.0
+			for i in range(-3, 11): for w: float in [-8.0, 0.0, 8.0]: high = maxf(high, Helis.top(q.x + side.x * i * 9.0 + u.x * w, q.y + side.y * i * 9.0 + u.y * w) + 8.0)
+			Game.helis.launch(Vector2(q.x, q.y), high, Vector2(side.x, side.y).angle()),
+		"eye": func(k: float, _t: float) -> Array:
+			var e := lerpf(k, smoothstep(0.0, 1.0, k), 0.5)
+			var q := from.lerp(to, e) + side * 2.5 * sin(e * PI)
+			return [q, q + u * 60.0 + side * lerpf(-9.0, 7.0, e) + Vector3(0, 0, lerpf(5.0, -5.0, e)), 62.0, way.side * lerpf(0.30, -0.12, smoothstep(0.05, 0.95, k))],
+		"words": [[2.4, 2.8, "line", _t("The streets are real.")], [5.9, 2.8, "line", _t("The year is missing.")]] }
+const LONG := 210.0                # m, such a flight
+const STEP := 7.0
+## The way past most towers on both sides with room for the camera: { from, to, side } or nothing.
+static func flight(at: Vector2, street: float) -> Dictionary:
+	var n := int(LONG / STEP) + 1
+	var best := {}
+	var score := 5.0
+	var lim: float = Game.world.half - 15.0
+	for i in 16:
+		var u := Vector2.from_angle(i * TAU / 16.0)
+		var v := Vector2(-u.y, u.x)
+		for off: float in [-70.0, -42.0, -20.0, 0.0, 20.0, 42.0, 70.0]:
+			# Ends a little before the start.
+			var a := at + v * off - u * (LONG + 15.0)
+			if absf(a.x) > lim or absf(a.y) > lim: continue
+			var mid := PackedFloat32Array()
+			var flank := PackedFloat32Array()
+			for j in n:
+				var q := a + u * j * STEP
+				mid.append(maxf(Helis.top(q.x, q.y), maxf(Helis.top(q.x + v.x * 6.0, q.y + v.y * 6.0), Helis.top(q.x - v.x * 6.0, q.y - v.y * 6.0))))
+				for w: float in [-26.0, -14.0, 14.0, 26.0]: flank.append(Helis.top(q.x + v.x * w, q.y + v.y * w))
+			for up: float in [34.0, 48.0, 64.0, 82.0]:
+				var z := street + up
+				var free := true
+				for h in mid: if h > z - 5.0: free = false; break
+				if not free: continue
+				var l := 0; var r := 0
+				for j in flank.size():
+					if flank[j] < z + 6.0: continue
+					if j % 4 < 2: r += 1
+					else: l += 1
+				var s := minf(l, r) * 1.5 + maxf(l, r) * 0.6 - up * 0.02
+				if s <= score: continue
+				var b := a + u * LONG
+				var from := Vector3(a.x, a.y, z); var to := Vector3(b.x, b.y, z)
+				if not Cinema.clear(from, to) or not [-5.0, 5.0].all(func(w: float) -> bool: var o := Vector3(v.x, v.y, 0.0) * w; return Cinema.clear(from + o, to + o)): continue
+				score = s; best = { "from": from, "to": to, "side": 1.0 if l >= r else -1.0, "score": s }
+	return best
 static func _here() -> Vector3: return Vector3(Game.player.x, Game.player.y, Game.player.h)
 ## Down over the roofs towards the place where it all starts.
 static func _roofs() -> Dictionary:

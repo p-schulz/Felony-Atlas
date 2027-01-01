@@ -75,6 +75,7 @@ struct SimOptions {
 	double bicycles = 0;                        // cyclists per km of road side
 	bool jams = false;                          // jams spread and drivers avoid them
 	bool barriers = false;                      // half barriers at level crossings, and trains that do not brake for the road
+	std::vector<uint32_t> colours;              // ten, in place of CAR_COLOURS
 	double size = 1;                            // of road vehicles and people; what runs on rails keeps its own
 };
 

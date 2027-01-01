@@ -321,14 +321,91 @@ func t_eras() -> void:
 	var now := await maker.make_city(c)
 	maker.era = "2089"
 	var then := await maker.make_city(c)
+	maker.era = "nocturne"
+	var dark := await maker.make_city(c)
 	maker.era = Era.TODAY
+	var n := MapPackage.new()
+	ok(n.open(dark) and "era_wall" in n.manifest.materials, "towers in the painted city", [dark, maker.error])
+	var lamps: int = n.json("objects.json").lamps.size(); n.close()
 	var p := MapPackage.new()
 	var q := MapPackage.new()
 	ok(p.open(now) and q.open(then) and not p.manifest.has("era") and q.manifest.era == "2089" and now != then, "a package for each time", [now, then, maker.error])
 	ok("era_cyan" in q.manifest.materials and not p.manifest.materials.any(func(n: String) -> bool: return n.begins_with("era_")), "light strips then, none today")
+	ok(lamps > p.json("objects.json").lamps.size(), "more street lamps in the painted one", lamps)
 	p.close(); q.close()
 	await main.play(then, { "seed": 5 })
 	ok(Era.now.id == "2089" and mats.era == "2089" and main.world.night >= 0.25 and Game.running, "played there")
+	# The painted one: its surfaces, its settings on F6, and what they do.
+	var built := Era.now
+	Era.now = Era.of("nocturne"); main.world.apply_lighting()
+	for k: String in Era.now.surfaces(): if not mats.table.has(k): ok(false, "a surface nobody knows", k)
+	ok(Era.now.paint().size() > 5 and built.paint().is_empty() and Era.new().paint().is_empty(), "one city is painted, the others are built")
+	for k: String in Settings.PAINTED: ok(Settings.RANGES[k][0] <= Settings.PAINTED[k] and Settings.RANGES[k][1] >= Settings.PAINTED[k], "within its range: " + k)
+	var f6 := InputEventKey.new(); f6.keycode = KEY_F6; f6.pressed = true
+	menu.visible = false
+	main._unhandled_input(f6)
+	ok(menu.painting() and not main._inked, "F6 there: the paint")
+	var haze: Color = main.world.env.fog_light_color
+	Settings.put("paint_far", 100)
+	ok(main.world.env.fog_light_color.r > haze.r, "more of the sky in the distance")
+	ok(mats.surface.solid.get_shader_parameter("deco") == null, "no painted walls in memory elsewhere")
+	mats.set_era(Era.now)
+	ok(mats.surface.solid.get_shader_parameter("deco") is TextureLayered and mats.surface.solid.get_shader_parameter("deco").get_layers() == 8, "six walls, their tops and their feet")
+	mats.set_era(built)
+	var signs := ShopSigns.new(mats)
+	signs.build([{ "x": 0.0, "y": 0.0, "h": 0.0, "nx": 1.0, "ny": 0.0, "word": "CAFE" }], [])
+	ok(signs.list[0].style == ShopSigns.NEON_BOARD and signs.list[0].board.get_luminance() < 0.05, "black boxes with tubes for signs")
+	signs.free()
+	# Its vehicles stand in the pools of today's, and go again.
+	var cars: TrafficView = main.view
+	var sedan: MultiMesh = cars.get_node("body_sedan").multimesh
+	var today := sedan.mesh
+	cars.set_country("DE")
+	ok(sedan.mesh != today and cars._deco, "long bonnets in Nocturne")
+	ok(cars._todays.size() > 40 and cars._todays.keys().all(func(m: MultiMesh) -> bool: return m.mesh and m.mesh != cars._todays[m]), "near and far", cars._todays.size())
+	ok(Era.now.car_colours().size() == Game.CAR_COLORS.size() and Era.now.car_colour(Game.CAR_COLORS[0]) == 0x151518, "ten colours, black above all")
+	# The city goes on beyond its border, and an airship does the work of the helicopter.
+	var far: Outskirts = main.world.outskirts
+	far.build(Game.map, main.world.half)
+	var rows: Array = far.get_children().filter(func(o: Node) -> bool: return o is Skyline)
+	ok(rows.size() == 1 and rows[0].count > 200 and rows[0].get_child_count() == Skyline.KINDS.size(), "towers on the horizon", rows[0].count if rows else 0)
+	var hs := Game.helis
+	var k := Game.classic
+	var me := Game.player
+	hs.clear(); k.set_enabled(true); k.heat = 0.0
+	run(3.0)
+	ok(hs.ship != null and hs.hunter == null and Helis.is_ship(hs.ship.car) and hs.ship.car.h > me.h + 40.0, "an airship on its rounds")
+	var it: CarBody = hs.ship.car if hs.ship else null
+	Game.feats.active.skin = true
+	run(60.0, null, func() -> bool: k.heat = 4.5; k.police.clear(); k.health = 100.0; return hs.hunter != null and hs.hunter.saw and it.h < me.h + 50.0)
+	ok(hs.hunter != null and hs.hunter.car == it and hs.hunter.saw, "the same one comes at heat 4", [it.h - me.h, Vector2(it.x - me.x, it.y - me.y).length()])
+	var through := 0
+	for i in 20: run(0.5, null, func() -> bool: k.heat = 4.5; k.police.clear(); return false); through += int(Helis.top(it.x, it.y) > it.h)
+	ok(through == 0 and it.h > me.h + 15.0, "over the roofs, not through them", through)
+	k.heat = 0.0
+	run(40.0, null, func() -> bool: return hs.hunter == null)
+	ok(hs.ship != null and hs.ship.car == it, "and goes back to its rounds")
+	run(30.0, null, func() -> bool: k.heat = 4.5; k.police.clear(); return hs.hunter != null)
+	if hs.hunter:
+		k.damage(it, 1e4, "shot")
+		run(45.0, null, func() -> bool: return it.wreck and hs.falling.is_empty())
+		ok(it.wreck and hs.falling.is_empty() and it.L < 12.0 and hs.ship == null, "shot down it burns and only the cabin is left", [it.wreck, it.L, it.h])
+	Game.feats.restore(); k.heat = 0.0; hs.clear()
+	ok(not Intro._between().is_empty() or Intro.flight(Vector2(me.x, me.y), me.h).is_empty(), "a flight between towers, where there are any")
+	Era.now = built; cars.set_country("DE"); far.build(Game.map, main.world.half)
+	ok(far.get_children().all(func(o: Node) -> bool: return not o is Skyline or o.is_queued_for_deletion()) and not Helis.by_ship(), "none of it elsewhere")
+	ok(sedan.mesh == today and not cars._deco and built.car_colour(0x123456) == 0x123456, "today's elsewhere")
+	Era.now = Era.of("nocturne")
+	menu._reset_paint(); ok(Settings.painted() == Settings.PAINTED.values(), "and all as it was")
+	main._unhandled_input(f6); ok(not menu.visible, "F6 again: back to the game")
+	var beams: Searchlights = main.world.beams
+	beams.set_up(Vector2(Game.player.x, Game.player.y), Game.map, main.world.half); beams.step(0.1, 1.0, 0.0)
+	var way := beams._heads[0].basis.y if beams.count else Vector3.ZERO
+	beams.step(4.0, 1.0, 0.0)
+	ok(beams.count >= 3 and beams.strength > 0.5 and way.y > 0.5 and beams._heads[0].basis.y.distance_to(way) > 0.02, "searchlights round the start, slowly on the move", beams.count)
+	beams.step(0.0, 0.0, 0.0); ok(not beams.visible, "off by day")
+	Era.now = built; main.world.apply_lighting()
+	beams.set_up(Vector2.ZERO, Game.map, main.world.half); ok(beams.count == 0, "none in any other time")
 	main.advance(0.1, none)
 	var id := SaveGame.create("Neon", { "id": then.get_file().get_basename(), "title": "K", "half": 150.0, "era": "2089" })
 	ok(SaveGame.read(id)[0].get("era") == "2089" and not SaveGame.read(SaveGame.create("Now", { "id": "test-town", "title": "T", "half": 150.0, "era": "" }))[0].has("era"), "a world remembers its time")
@@ -338,7 +415,7 @@ func t_eras() -> void:
 	ok(not Game.running and menu._note != "", "and is not opened without developer mode")
 	await main.world.load_map(MapPackage.find("test-town"))
 	ok(Era.now.id == Era.TODAY and mats.era == Era.TODAY, "back to today")
-	for f: String in [now, then]: if f: DirAccess.remove_absolute(f)
+	for f: String in [now, then, dark]: if f: DirAccess.remove_absolute(f)
 	menu._new_world(); menu.visible = false
 func t_packages() -> void:
 	var l := MapPackage.list()
@@ -348,6 +425,13 @@ func t_packages() -> void:
 	m.store_string("not a zip"); m.close()
 	ok(not MapPackage.new().open("user://broken.fmap"), "a broken package is refused")
 	DirAccess.remove_absolute("user://broken.fmap")
+	# The large Stuttgart once shipped two days older than the small one.
+	var kinds := func(id: String) -> Array:
+		var p := MapPackage.new(); p.open(MapPackage.find(id))
+		return p.manifest.materials.filter(func(k: String) -> bool: return not k.begins_with("neon_"))
+	var large: Array = kinds.call("stuttgart")
+	var gone: Array = kinds.call("stuttgart-small").filter(func(k: String) -> bool: return k not in large)
+	ok(large.size() > 50 and gone.is_empty(), "both Stuttgarts come from the same generator", gone)
 func t_daylight() -> void:
 	var noon := Daylight.sun_position(48.8, 12.0, 172)
 	ok(absf(noon.x - 180.0) < 0.5 and absf(noon.y - 64.6) < 0.5, "midsummer noon", noon)
@@ -2989,6 +3073,43 @@ func t_deco() -> void:
 func t_ink() -> void:
 	await fresh()
 	main.veil.off = false
+	# Pictures of this city for the story pages: the camera stands where the drawn figure has its feet on the street.
+	var seen := []
+	for place: String in Stills.PLACES:
+		var sp := Stills.spot(place)
+		if sp.is_empty() or place == "tower": continue
+		seen.append(place)
+		var g: Array = ComicPages.GROUND[place]
+		var side: float = (g[0] - 800.0) / 1000.0 * 2.0 * tan(deg_to_rad(sp.fov) / 2.0) * sp.far
+		var b: Transform3D = sp.at
+		var flat := Vector3(-b.basis.z.x, 0, -b.basis.z.z).normalized()
+		var foot: Vector3 = b.affine_inverse() * (b.origin + flat * sp.far + b.basis.x * side - Vector3(0, Stills.PLACES[place].eye * Game.size, 0))
+		var y: float = 500.0 - foot.y / -foot.z / tan(deg_to_rad(sp.fov) / 2.0) * 500.0
+		ok(absf(y - g[1]) < 25.0, "feet on the ground: " + place, [y, g[1]])
+	ok("street" in seen and seen.size() >= 3, "the city has most of them", seen)
+	var held: Dictionary = main.world._nodes
+	main.world._nodes = {}
+	ok(main.world._boxes.is_empty() or Stills.spot("street").is_empty(), "no picture of a city that is not loaded")
+	main.world._nodes = held
+	ok(not Stills.spot("booth").is_empty() and Stills.spot("cellar").is_empty() and not Stills.wanted(), "only places of the city, and only when asked for")
+	# Whoever stands in a panel is the 3D person: two turn to each other, and the pages' names find the story's people.
+	var two: Dictionary = Game.main.pages._drawn({ "in": "street", "far": ["self", "dex"], "nar": "x" }, 0)
+	ok(two.stand.size() == 2 and two.stand[0].turn > 0.0 and two.stand[1].turn < 0.0 and two.stand[1].who == "dex", "two who talk look at each other", two.stand)
+	ok(Stills._body("dex").id == 30036 and Stills._body("self").id == -1 and Stills._body("mira").id == 30034, "dex is the runner")
+	# Films have the light of Nocturne in any city, unless one wants ink or the city as it is.
+	var reel: Array[Dictionary] = [{ "secs": 9.0, "eye": func(_k: float, _t: float) -> Array: return [Vector3(0, 0, 20), Vector3(9, 9, 0)] }]
+	var w: World = main.world
+	ok(Settings.get_value("films") == "dark" and w.dusk == 0.0 and w.gloom == 0.0, "a city as it is while one plays")
+	var noon := w.light.sky[2]
+	main.film.play(reel); await run(0.5)
+	ok(w.dusk > 0.0 and w.dusk < 1.0, "a film makes it dark", w.dusk)
+	await run(1.5); ok(w.dusk == 1.0 and w.gloom > 0.3 and w.light.sky[2] != noon and w.inked == 0.0, "black houses under a sky like rust")
+	main.film.title = true; await run(2.0); ok(w.dusk == 0.0, "not in a trailer")
+	main.film.dark = true; await run(2.0); ok(w.dusk == 1.0, "unless it is asked for")
+	main.film.title = false; main.film.dark = false; main.film.stop(); await run(2.0)
+	ok(w.dusk == 0.0 and w.gloom == 0.0 and absf(w.light.sky[2].g - noon.g) < 0.02, "and light again after it", [w.dusk, w.gloom, w.light.sky[2], noon])      # the clock goes on meanwhile
+	Settings.put("films", "city"); main.film.play(reel); await run(2.0); ok(w.dusk == 0.0 and w.inked == 0.0, "or never dark at all")
+	main.film.stop(); Settings.put("films", "ink")
 	Settings.put("inked", "always"); await run(0.1)
 	ok(main._inked and main.world.inked == 1.0 and main.screen.visible, "the city is drawn in ink")
 	Settings.put("inked", "films"); await run(0.1)
@@ -3034,6 +3155,7 @@ func t_ink() -> void:
 	ok(main.world.inked == 0.0 and pen.visible, "and after it only what moves again")
 	Settings.put("inked", "films"); await run(0.1)
 	ok(not pen.visible and not main.world.mats.marking, "gone when switched off")
+	Settings.put("films", "dark")
 	# One name in two places once took the outlines away.
 	var names := {}
 	for l in FileAccess.get_file_as_string("res://project.godot").get_slice("[shader_globals]", 1).split("\n"): if l.ends_with("={"): ok(not names.has(l), "a shader's global has one meaning", l); names[l] = 1

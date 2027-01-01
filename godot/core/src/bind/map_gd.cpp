@@ -766,6 +766,8 @@ OsmMap::Tile OsmMap::decode(const PackedByteArray &glb) const {
 					uint8_t *c = C + (v0 + k) * 4;
 					const uint32_t f = p.feat[k];
 					c[3] = uint8_t(((f + 1) * 2654435761u) >> 24);
+					// In a painted city the rest by six says which kind of wall it has (painting() in surface.gdshaderinc).
+					if (deco && f < d.features.size() && d.features[f].deco >= 0) c[3] = uint8_t(c[3] % 42 * 6 + d.features[f].deco);
 					if (!facade) continue;
 					if (f < d.features.size() && !std::isnan(d.features[f].under)) c[2] |= RAISED;
 					if (shops.count(f)) c[2] |= SHOP;
@@ -1178,6 +1180,7 @@ void OsmMap::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("begin", "half"), &OsmMap::begin);
 	ClassDB::bind_method(D_METHOD("set_materials", "materials", "groups"), &OsmMap::set_materials);
 	ClassDB::bind_method(D_METHOD("set_features", "json"), &OsmMap::set_features);
+	ClassDB::bind_method(D_METHOD("set_deco", "on"), &OsmMap::set_deco);
 	ClassDB::bind_method(D_METHOD("begin_tiles", "count"), &OsmMap::begin_tiles);
 	ClassDB::bind_method(D_METHOD("load_tile", "index", "glb"), &OsmMap::load_tile);
 	ClassDB::bind_method(D_METHOD("drop_tile", "index"), &OsmMap::drop_tile);

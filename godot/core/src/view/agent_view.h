@@ -59,6 +59,10 @@ public:
 	V3 shade;
 	double slack = 0;
 	double air = 18;                            // degrees C: what people put on when they come into view (dress)
+	// How people of another time dress (eras/*.json, "people": dress): 0 as today, 1 Nocturne. Towards the centre of the
+	// city, `reach` metres wide, and in the evening they have more to put on.
+	int dress_as = 0;
+	double reach = 400, evening = 0;
 	V3 grip[2];                                 // the player's right fist and where it points, from the feet
 	const WalkGrid *ground = nullptr;           // what feet stand on; none: it is level
 	bool crew = true;                           // somebody sits at the wheel of what comes next
@@ -97,7 +101,10 @@ private:
 	struct Posture { double x, y, t, since = 9; int key = -1; bool slow = false; Skeleton shown, from; double vx = 0, vy = 0, ax = 0, ay = 0, yaw = 0, rate = 0, land = 0, lift[2] = { 0, 0 }, tilt[2][2] = {}, drop = 0; bool air = false; uint32_t seen = 0; };
 	std::unordered_map<const Body *, Motion> motions;
 	std::unordered_map<const Person *, Posture> postures;
-	struct Felt { double air; uint32_t seen; };
+	struct Felt { double air; uint32_t seen; double rich = -1, late = 0; };
+	struct Hat { V3 at, v; double turn, tip, t; bool rest; uint32_t seen; };
+	std::unordered_map<int, Hat> hats;          // that have come off: they lie where they fell
+	bool down = false;                          // who comes next hangs in no pose of their own (limp)
 	std::unordered_map<int, Felt> felt;         // per person: nobody changes in front of us
 	uint32_t frame = 0;
 	const Motion &follow(const Body &v, double x, double y, double yaw, double base);

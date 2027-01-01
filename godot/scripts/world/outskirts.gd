@@ -29,6 +29,7 @@ var _dry: Array[PackedFloat32Array] = []
 var _town: Array[PackedFloat32Array] = []
 var _road: Array[PackedByteArray] = []
 var _level := 0.0
+var _rise := 1.0                   # how hilly: a city that goes on lies lower
 var _noise := FastNoiseLite.new()
 var _woods := FastNoiseLite.new()
 var _job := -1
@@ -51,6 +52,9 @@ func build(map: OsmMap, extent: float) -> void:
 	clear()
 	half = extent
 	_measure(map)
+	_rise = float(Era.now.data.get("skyline", {}).get("hills", 1.0))
+	for m: ShaderMaterial in [_ground, _things]: m.shader = _shader("outskirts" if m == _ground else "outskirts_things", Era.now.data.has("skyline"))
+	if Era.now.data.has("skyline"): var far := Skyline.new(); add_child(far); far.raise(self, half)
 	if OS.has_feature("threads"): _job = WorkerThreadPool.add_task(_make, false, "outskirts")
 	else: _make()
 
@@ -59,8 +63,15 @@ func step(at: Vector2, sees: float) -> void:
 	if _job >= 0 and WorkerThreadPool.is_task_completed(_job): WorkerThreadPool.wait_for_task_completion(_job); _job = -1
 	if _job < 0 and not _made.is_empty(): _show()
 	var near := half - maxf(absf(at.x), absf(at.y)) < sees
-	for c: Node3D in get_children(): c.visible = near
+	for c: Node3D in get_children(): c.visible = near or c is Skyline      # no haze before those
 func is_ready() -> bool: return _job < 0 and _made.is_empty() and get_child_count() > 0
+## A shader that writes FOG gets none of the usual one: where the land sinks into the dark it has to be another shader.
+static var _dusk := {}
+static func _shader(file: String, dusk: bool) -> Shader:
+	var s: Shader = load("res://shaders/%s.gdshader" % file)
+	if not dusk: return s
+	if not _dusk.has(file): var d := Shader.new(); d.code = s.code.replace("shader_type spatial;", "shader_type spatial;\n#define DUSK").replace("#include \"", "#include \"res://shaders/"); _dusk[file] = d
+	return _dusk[file]
 func set_season(doy: int, winter := 0.0, always := false) -> void:
 	var d := float(doy)
 	var on: bool = always or Settings.get_value("leaves") == "season"
@@ -163,7 +174,7 @@ func _shape(raw: float, even: float, dry: float, town: float, d: float, p: Vecto
 	var bank := smoothstep(0.0, 90.0, dry)
 	var h := lerpf(raw, even, smoothstep(0.0, 120.0, d) * bank)
 	var up := clampf(0.5 + _noise.get_noise_2d(p.x, p.y) * 1.1, 0.0, 1.0)
-	h += (smoothstep(50.0, 1100.0, d) * HILLS * (0.15 + 0.85 * up) * lerpf(1.0, 0.6, here) + smoothstep(10.0, 90.0, d) * (up - 0.4) * 7.0) * bank
+	h += (smoothstep(50.0, 1100.0, d) * HILLS * _rise * (0.15 + 0.85 * up) * lerpf(1.0, 0.6, here) + smoothstep(10.0, 90.0, d) * (up - 0.4) * 7.0) * bank
 	var wood := smoothstep(0.08, 0.2, _woods.get_noise_2d(p.x, p.y) + 0.22 * smoothstep(300.0, 1300.0, d)) * smoothstep(20.0, 50.0, d) * (1.0 - smoothstep(0.1, 0.4, here)) * smoothstep(10.0, 40.0, dry)
 	return Vector4(h, here, wood, 0.0)
 ## Anywhere outside.
@@ -289,10 +300,10 @@ func _show() -> void:
 		_add(m, _ground)
 	for key: Array in _made.things:
 		var list: Array = _made.things[key]
-		if key[0] is String and key[0] == "house": _many(_mesh("house"), list, _things); continue
+		if key[0] is String and key[0] == "house": _put(_many(_mesh("house"), list, _things)); continue
 		if key[0] is String:
-			_many(_mesh(key[0]), list, _things).visibility_range_end = PLAIN
-			_many(_mesh(key[0] + "@1"), list, _things).visibility_range_begin = PLAIN
+			_put(_many(_mesh(key[0]), list, _things)).visibility_range_end = PLAIN
+			_put(_many(_mesh(key[0] + "@1"), list, _things)).visibility_range_begin = PLAIN
 			continue
 		# The trees of the town become plain ones of the same size.
 		var s := OsmPlants.size(key[0])
@@ -301,9 +312,10 @@ func _show() -> void:
 		for i in range(0, list.size(), 2):
 			var t: Transform3D = list[i]
 			plain.append(Transform3D(t.basis.scaled_local(Vector3(s.x * 2.2, s.y, s.x * 2.2)), t.origin)); plain.append(Color(list[i + 1].r, fposmod(list[i + 1].r * 7.3, 1.0), 0.0, 0.0))
-		_many(OsmPlants.mesh(key[0], 0, true), list, _plants.material).visibility_range_end = PLAIN
-		_many(_mesh("fir@1" if fir else "tree@1"), plain, _things).visibility_range_begin = PLAIN
+		_put(_many(OsmPlants.mesh(key[0], 0, true), list, _plants.material)).visibility_range_end = PLAIN
+		_put(_many(_mesh("fir@1" if fir else "tree@1"), plain, _things)).visibility_range_begin = PLAIN
 	_made = {}
+func _put(o: MultiMeshInstance3D) -> MultiMeshInstance3D: add_child(o); return o
 ## list: Transform3D, Color of each.
 func _many(mesh: Mesh, list: Array, mat: Material) -> MultiMeshInstance3D:
 	var mm := MultiMesh.new()
@@ -315,7 +327,6 @@ func _many(mesh: Mesh, list: Array, mat: Material) -> MultiMeshInstance3D:
 	var o := MultiMeshInstance3D.new()
 	o.multimesh = mm; o.material_override = mat
 	o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(o)
 	return o
 func _add(m: Mesh, mat: Material) -> void:
 	var o := MeshInstance3D.new()

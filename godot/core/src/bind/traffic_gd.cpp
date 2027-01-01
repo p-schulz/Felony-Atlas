@@ -19,6 +19,7 @@ bool OsmTraffic::setup(const Ref<OsmMap> &m, const Dictionary &op) {
 	o.warmup = op.get("warmup", 20.0);
 	o.focus_x = op.get("focus_x", 0.0); o.focus_y = op.get("focus_y", 0.0); o.focus_r = op.get("focus_r", 0.0);
 	o.size = op.get("size", 1.0);
+	for (int c : PackedInt32Array(op.get("colours", PackedInt32Array()))) o.colours.push_back(uint32_t(c));
 	o.motorcycles = op.get("motorcycles", 0.0); o.scooters = op.get("scooters", 0.0);
 	o.bicycles = op.get("bicycles", 0.0);
 	o.jams = op.get("jams", false);
@@ -470,6 +471,7 @@ Vector3 OsmAgentView::replay(double back) {
 	upload_people();
 	return a.at.lerp(b.at, real_t(k));
 }
+void OsmAgentView::set_fleet(int n) { fleet = n; }
 void OsmAgentView::set_livery(const PackedInt32Array &a) {
 	if (a.size() != 18) return;
 	v.painted = a[0] != 0; v.tone_police = a[1]; v.tone_others = a[2];
@@ -490,6 +492,7 @@ void OsmAgentView::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("set_cast", "numbers"), &OsmAgentView::set_cast);
 	ClassDB::bind_static_method("OsmAgentView", D_METHOD("people_row"), &OsmAgentView::people_row);
 	ClassDB::bind_method(D_METHOD("set_livery", "numbers"), &OsmAgentView::set_livery);
+	ClassDB::bind_method(D_METHOD("set_fleet", "which"), &OsmAgentView::set_fleet);
 	ClassDB::bind_static_method("OsmAgentView", D_METHOD("pool_names"), &OsmAgentView::pool_names);
 	ClassDB::bind_method(D_METHOD("attach", "pool", "multimesh"), &OsmAgentView::attach);
 	ClassDB::bind_method(D_METHOD("set_cull", "x", "y", "r"), &OsmAgentView::set_cull);
@@ -497,6 +500,7 @@ void OsmAgentView::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("set_people", "texture"), &OsmAgentView::set_people);
 	ClassDB::bind_method(D_METHOD("set_eye", "at", "fine"), &OsmAgentView::set_eye);
 	ClassDB::bind_method(D_METHOD("set_frustum", "planes", "shade", "slack"), &OsmAgentView::set_frustum);
+	ClassDB::bind_method(D_METHOD("set_dress", "of", "reach", "evening"), &OsmAgentView::set_dress);
 	ClassDB::bind_method(D_METHOD("set_air", "celsius"), &OsmAgentView::set_air);
 	ClassDB::bind_method(D_METHOD("grip"), &OsmAgentView::grip);
 	ClassDB::bind_method(D_METHOD("set_rain", "rain"), &OsmAgentView::set_rain);

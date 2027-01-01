@@ -108,6 +108,7 @@ public:
 	// shadow of 1 m falls (axes of the engine); slack: m around the picture that are drawn as well.
 	void set_frustum(const godot::TypedArray<godot::Plane> &planes, const godot::Vector3 &shade, double slack);
 	void set_air(double celsius) { v.air = celsius; }
+	void set_dress(int of, double reach, double evening) { v.dress_as = of; v.reach = reach; v.evening = evening; }
 	// The player's right fist and where what it holds points to, from their feet, in the axes of the engine.
 	godot::Array grip() const { godot::Array a; for (const V3 &q : v.grip) a.push_back(godot::Vector3(float(q.x), float(q.z), float(-q.y))); return a; }
 	void set_rain(double k) { v.rain = k; }
@@ -119,6 +120,8 @@ public:
 	void set_steady(bool on) { v.steady = on; }      // sirens shine, they do not flash
 	void set_jacket(int64_t rgb) { v.jacket = rgb; }
 	void set_hover(double m, const godot::Color &light) { v.hover = m; v.under[0] = light.r; v.under[1] = light.g; v.under[2] = light.b; }
+	// 0 the vehicles of today, 1 those of Nocturne: the meshes in the pools have to go with it (traffic_view.gd).
+	void set_fleet(int n);
 	// 1 or 0: vehicles painted for the country; lamps of the police, of the others (0 red and blue, 1 blue,
 	// 2 red); then jacket, trousers, cap, band, badge of police, medics, fire fighters.
 	void set_livery(const godot::PackedInt32Array &a);

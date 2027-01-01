@@ -134,7 +134,10 @@ def body(s, net_of=None):
     """net_of: rows and columns, for the distance. Nobody sees dents move there."""
     """(corners, normals, texture coordinates, 1 for the underside) of a body, and how far it is from the fine one in mm: mean, 99 of 100."""
     goal, longest = GOAL.get(s.name, CAR)
-    fine = Fine(*net(s)); P, T, *kind = coarse(s, *net_of) if net_of else shorten(*thin(fine.P, fine.T, goal / 2), fine, longest)
+    if hasattr(s, "net"):      # a shape with a net of its own (deco.py); net_of: how many triangles
+        goal, longest = (net_of, 99.) if net_of else (s.goal, s.longest)
+        fine = Fine(*s.net()); P, T, *kind = shorten(*thin(fine.P, fine.T, goal / 2), fine, longest)
+    else: fine = Fine(*net(s)); P, T, *kind = coarse(s, *net_of) if net_of else shorten(*thin(fine.P, fine.T, goal / 2), fine, longest)
     face = lambda P, T: unit(np.cross(P[T[:, 1]] - P[T[:, 0]], P[T[:, 2]] - P[T[:, 0]]))
     F = face(P, T); kind = kind[0] if kind else np.array([fine.kind[fine.at(P[t].mean(0), f)[0]] for t, f in zip(T, F)])
     # What each point sees, for the views.

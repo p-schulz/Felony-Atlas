@@ -87,6 +87,12 @@ static func _grey(c: Color, k: float, darker: float) -> Color:
 	var o := c.lerp(Color(l, l, l), k) * (1.0 - darker)
 	return Color(o.r, o.g, o.b)
 
+## Some way towards another light under the same sun.
+func toward(o: Daylight, k: float) -> Daylight:
+	for c: String in ["sun_color", "hemi_sky", "hemi_ground", "fog"]: set(c, (get(c) as Color).lerp(o.get(c), k))
+	for c: String in ["sun_intensity", "hemi_intensity", "exposure", "night", "dark"]: set(c, lerpf(get(c), o.get(c), k))
+	for i in 3: sky[i] = sky[i].lerp(o.sky[i], k)
+	return self
 static func at(sun: Vector2, rain: float, fog_amount: float, snow: float, cover: float, grit := false, era: Era = null, cloud := 0.0) -> Daylight:
 	var o := Daylight.new()
 	var e := sun.y

@@ -73,6 +73,7 @@ texture sheets in two sizes plus `surfaces.json`, which says what each material 
 ```bash
 python3 tools/paint-textures.py
 python3 tools/paint-leaves.py            # the twigs of the trees
+python3 tools/paint-deco.py              # the walls of Nocturne
 ```
 
 Vehicles, clothes, signs, props and decals come from the painters of the web edition. This needs Node 22 and Playwright
@@ -87,6 +88,7 @@ measures changed. To use a model of your own, replace the mesh of the same name 
 
 ```bash
 python3 tools/build-models.py
+python3 tools/build-deco-cars.py   # the vehicles of Nocturne (tools/models/deco.py, deco_sheets.py), about two minutes
 python3 tools/paint-people.py      # faces and clothes
 python3 tools/build-liveries.py    # police, ambulances, fire engines by country
 ```

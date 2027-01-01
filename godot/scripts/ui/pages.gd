@@ -150,14 +150,18 @@ class Frame extends Control:
 		if spec.has("city"): return
 		var g := ground()
 		var bolt := flash()
-		put(self, page.pic(spec.pic), g * span(Rect2(0, 0, 1600, 1000)), Color(0.34, 0.3, 0.36) if spec.has("dark") else Color.WHITE)
-		if ComicPages.NEON.has(spec.place) and not spec.has("dark") and not spec.has("title"):
+		var still: Texture2D = Game.main.stills.of(spec.place) if spec.get("still", false) else null
+		put(self, still if still else page.pic(spec.pic), g * span(Rect2(0, 0, 1600, 1000)), Color(0.34, 0.3, 0.36) if spec.has("dark") else Color.WHITE)
+		if not still and ComicPages.NEON.has(spec.place) and not spec.has("dark") and not spec.has("title"):
 			var lamp: Array = ComicPages.NEON[spec.place]
 			var on := 1.0
 			if Settings.get_value("flashes"): var s: float = ComicPages.held(age); on = 0.25 if sin(s * 2.1) + sin(s * 5.3 + 1.0) > 1.45 or fmod(s, 6.0) < 0.12 else 0.92 + 0.08 * sin(s * 31.0)
 			put(self, page.pic("n-bar"), g * span(Rect2(lamp[0], lamp[1], lamp[2], lamp[3])), Color(1, 1, 1, on))
 		if bolt > 0.02 and not spec.figs.is_empty(): _red(bolt * 0.45)
-		for f: Dictionary in spec.stand: put(self, page.pic(f.pic), g * span(Rect2(f.x - f.h * 0.217, f.y - f.h * 1.067, f.h * 0.433, f.h * 1.1)))
+		for f: Dictionary in spec.stand:
+			put(self, ComicPages.dusk(), g * span(Rect2(f.x - f.h * 0.34, f.y - f.h * 0.06, f.h * 0.68, f.h * 0.12)))
+			var man: Texture2D = Game.main.stills.person(f.who, f.turn)
+			put(self, man if man else page.pic(f.pic), g * span(Rect2(f.x - f.h * 0.385, f.y - f.h * 1.067, f.h * 0.77, f.h * 1.1)))
 		for f: Dictionary in spec.figs:
 			var m := figure(f) * span(Rect2(0, 0, 1000, 1200))
 			put(self, page.pic(f.pic), m)
@@ -217,6 +221,7 @@ func open(lines: Array, how: Dictionary, then := Callable(), dark := true) -> vo
 	_city = dark and from_city(how)
 	_pages = _write(lines, how)
 	if _pages.is_empty(): if then.is_valid(): then.call(); return
+	_shoot(how.part == "prologue")
 	_then = then; mouse_filter = MOUSE_FILTER_STOP
 	visible = true; set_process(true); set_process_input(true)
 	_stage = READ; modulate.a = 1.0
@@ -236,6 +241,23 @@ func open(lines: Array, how: Dictionary, then := Callable(), dark := true) -> vo
 			var file := _file(n)
 			if not _loading.has(file): _loading[file] = null; ResourceLoader.load_threaded_request(file)
 	_turn(0)
+## Pictures of this city and of its people (Stills): a few frames, in which nothing here moves. The prologue is told before
+## there is a city; its people are baked.
+func _shoot(prologue := false) -> void:
+	var places := []
+	var people := []
+	for q in _pages: for p: Dictionary in q.panels:
+		p.still = p.still and not prologue and Stills.wanted()
+		if p.still: places.append(p.place)
+		for f: Dictionary in p.stand: if not [f.who, f.turn] in people: people.append([f.who, f.turn])
+	if not prologue and Stills.able(): Game.main.stills.take(places, people)
+## The shadow somebody stands in.
+static var _dusk: GradientTexture2D
+static func dusk() -> Texture2D:
+	if not _dusk:
+		_dusk = GradientTexture2D.new(); _dusk.fill = GradientTexture2D.FILL_RADIAL; _dusk.fill_from = Vector2(0.5, 0.5); _dusk.fill_to = Vector2(1.0, 0.5)
+		_dusk.gradient = Gradient.new(); _dusk.gradient.offsets = [0.0, 0.5, 1.0]; _dusk.gradient.colors = [Color(0.02, 0.015, 0.04, 0.75), Color(0.02, 0.015, 0.04, 0.45), Color(0.02, 0.015, 0.04, 0.0)]
+	return _dusk
 static func _file(n: String) -> String: return "res://assets/comic/%s.webp" % n
 ## Waiting for a picture lets Godot draw what is due, and that asks for pictures itself: those come with the next frame (null),
 ## because the loader does not survive being asked while it is asked.
@@ -400,6 +422,7 @@ func _show() -> void:
 	Game.sound.ui("title" if f.spec.torn and _shown == 1 else "click", -16.0)
 func _draw() -> void: draw_rect(Rect2(Vector2.ZERO, size), INK)
 func _process(dt: float) -> void:
+	if Game.main.stills.busy: return
 	var menu: StartMenu = Game.main.menu
 	_pace(not menu.visible or menu._page == "inks")
 	_tint()
@@ -415,6 +438,7 @@ func _process(dt: float) -> void:
 	for b: Dictionary in _pages[_at].boxes: if b.t >= 0.0: b.t += dt
 	_over.queue_redraw()
 func _input(e: InputEvent) -> void:
+	if Game.main.stills.busy: return
 	var menu: StartMenu = Game.main.menu
 	if e is InputEventKey and e.keycode == KEY_F6 and Settings.get_value("dev"):
 		if e.pressed and not e.echo and not _stage in [SINK, END, TURN, LAND, BACK]:
@@ -585,6 +609,7 @@ func _thought(how: Dictionary, i: int) -> bool:
 func _panel(place: String, more: Dictionary) -> Dictionary:
 	var thing := place.begins_with("t-")
 	var p := { "place": place, "pic": place if thing else "p-" + place, "figs": [], "stand": [], "nar": [], "say": [], "wet": place in WET, "flash": place in WET, "mid": Vector2(800, 500), "wide": 1180.0, "tilt": 0.0, "over": false, "torn": false, "i": 0 }
+	p.still = not thing and Settings.get_value("backdrops") == "city"
 	p.merge(more, true)
 	return p
 ## Small and dark, somewhere in the place.
@@ -593,7 +618,9 @@ func _crowd(p: Dictionary, who: Array) -> void:
 	var g: Array = GROUND[p.place]
 	for i in who.size():
 		var x: float = g[0] + (i - (who.size() - 1) / 2.0) * g[2] * 0.62
-		p.stand.append({ "pic": "s-" + FAR.get(who[i], "man"), "x": x, "y": g[1] + (i % 2) * 8.0, "h": g[2] * (0.93 if FAR.get(who[i], "") == "slim" else 1.0) })
+		# Two talk to each other, one alone looks past us.
+		var turn := 0.35 if who.size() == 1 else signf((who.size() - 1) / 2.0 - i) * 0.6
+		p.stand.append({ "who": str(who[i]), "turn": turn, "pic": "s-" + FAR.get(who[i], "man"), "x": x, "y": g[1] + (i % 2) * 8.0, "h": g[2] * (0.93 if FAR.get(who[i], "") == "slim" else 1.0) })
 	p.tall = float(g[2]); p.mid = Vector2(g[0], g[1] - g[2] * 0.72)
 func _page(panels: Array, torn: bool, nth: int) -> Dictionary:
 	var out := { "panels": panels, "boxes": [], "torn": torn, "nth": nth }

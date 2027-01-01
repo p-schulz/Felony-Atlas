@@ -54,6 +54,8 @@ void embody(inout vec3 p, inout vec3 n, vec4 bones, vec2 uv, int row, out float 
 	}
 	// The roll of a turtleneck.
 	if (b.w == 2 && look_up(LOOKS + 13, row).w > 1.5) p += n * 0.0050 * smoothstep(-0.104, -0.112, p.y - 1.63 + 0.55 * max(p.x - 0.045, 0.0));
+	// Skirts and tails of another time are longer, and swing wider for it.
+	if (b.w == 1) { float more = look_up(LOOKS + 12, row).w, below = max(0.95 - p.y, 0.0); p.y -= more * below; p.xz *= 1.0 + 0.5 * more * below; }
 	if (b.w < 2) {
 		// Build: fat, woman, how much narrower the shoulders are, muscles; how thick the clothes are.
 		vec4 s = look_up(LOOKS + 7, row), c = look_up(LOOKS + 8, row), k = look_up(LOOKS + 6, row);

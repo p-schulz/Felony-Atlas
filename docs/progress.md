@@ -1715,3 +1715,92 @@ Sofas, chairs and beds were made of boxes, like the shelves. Shelves still are. 
 - `leave` in `Story.asking` says which answer changes nothing. Choices of the story have none, they have to be made. At the phone B hangs up.
 - **The ring at a stopped car** keeps the right stick, and takes the D-pad and A as well. It listened to the first controller only, now to the one in use.
 - `Gamepad.answer` decides, `Gamepad.ask` feeds it the real buttons. Test: `only=answers`. Not tested: a real controller.
+
+## Nocturne, stage 1: the paint
+
+- A second era, `eras/nocturne.json`, in the place of 1926. Plan and pictures: [deco-plan.md](deco-plan.md). Behind developer mode like 2089. No C++ was touched.
+- **Painted, not built** (`shaders/paint.gdshaderinc`, key `paint`): a wall has one of two tones, whichever way it looks, and gives off its colour itself. Towards the light it is blue, mauve or steel by the number of the house, pale at the foot and dark towards the sky, with ribs and a line along corners and eaves. Away from it: nearly black. Lamps and headlights still fall on it.
+- **Windows**: of the facade's picture only its glass is used, as two slots per bay, so sills and balconies still fit. Lit in clusters, three times as many on the dark side. Shop windows stay as they were.
+- **Sky**: three colours in long strokes. No stars, no sun, no clouds with an edge. What is far takes on some of it and stays darker.
+- **Settings**: F6 while playing there, or Options > Graphics > Tools > Paint. Brightness (10 %, really dark), saturation, window light, sky in the distance. The exposure of the hour is taken out, so 10 % is 10 % at noon and at night. F6 elsewhere still opens the ink look.
+- A third of the houses grow, as in 2089. Steps, towers and roofs are stage 2. Nocturne cities made now will not have them and have to be made again then.
+- For any other city the paint is one comparison per pixel. Frame rate in Nocturne not measured on a real graphics card.
+- Test: `only=eras`.
+
+## Nocturne, stage 2: towers, clothes, searchlights
+
+- **Needs new libraries on every system.** With old ones the towers, clothes and falling hats are missing and the rest works. Nocturne cities have to be made again. Any other city stays as it is, to the last bit.
+- **Towers** (`core/src/gen/deco.cpp`, key `towers`: share of the large plots, `towers_to`: m): one to three steps on top of the block, in the centre or within 48 m of a main road. Six kinds: steps, sun, blade, barrel, organ, fans, each with its own crown and mast. Ribs follow the bays of the windows. Blocks get a ledge, a zigzag or steps along the eaves and one portal per street front. Left alone: churches, whatever is historic or has a name, parts of buildings, small houses.
+- Triangles in the picture: at most 2 % more than before.
+- **Clothes** (`core/src/view/agent_view.cpp`, key `people.dress`): felt hat, coat and tie; cap, braces and bib; porter; gown and stole; coat with a fur lapel; long skirt; bell hat and a small tilted one; cross belt for the police. Men are about a quarter broader. Six in ten wear a hat. It comes off when they fall, tumbles and stays on the ground.
+- People stand out from the paint (`pt_figure` in `shaders/paint.gdshaderinc`): their cloth gives off a little of its colour and an edge runs round them. Without it they were black on black.
+- **Searchlights** (`scripts/world/searchlights.gd`, key `searchlights`: how many, which colour): seven round the start, on flat roofs or squares, with beams of 620 m that wander slowly. By day they are weaker, in rain and fog stronger. They light nothing and cast no shadow: one cone each. Nothing blinks, so the switch for flashing lights does not touch them.
+- Pictures of clothes: `tests/shot.gd` with `dress=nocturne scene=people`.
+- Test: `only=eras`.
+
+## Nocturne, stage 3: facades, signs, lamps, kiosks
+
+- **Needs new libraries** (the same rebuild as stage 2) **and Nocturne cities made again.** With old libraries the walls are there but do not match their crowns; lamps and stands are today's. Any other city stays as it is.
+- **Six walls** (`tools/paint-deco.py`, `assets/textures/deco.webp`, eight sheets of 12 x 12 m): flutes with folded panels; window pairs below stepped heads and a zigzag every fourth storey; panes with a gleam each; ribbons with three lines of speed; round-headed halls lit blue, four storeys high; lancets with a chevron across the front. The top storeys get suns, portholes or a row of lancets, the ground floor shop windows with a fanlight and a gold line.
+- **The pattern is fitted to the wall** (`deco_at` in `shaders/surface.gdshaderinc`): no chevron, sun or arch is cut at a corner. One house has one kind all round, and the crown that belongs to it: the library puts the kind into the number of the house (`set_deco`).
+- The sheet says what is where, not in which colour: how far forward, glass, gold. Colours come from the paint, so its settings work on all of it. It is loaded in Nocturne only; one more texture, 11 MB at most in memory.
+- **Signs** (key `signs`): black boxes with stepped tubes, red, now and then peach or amber. Most shops with enough wall above them have letters down the front, up to 11 m.
+- **Lamps** (generator key `twin_lamps`: m between two): two lanterns on a pole with edges, every 24 m. **Kiosks** (`kiosks`): food stands become black drums with a lit ring and a stepped roof, in the same places.
+- Balconies, sills, air conditioners and satellite dishes are off there.
+- Triangles in the test views: at most 3 % more than stage 2. The limit of the plan is 15 %. Frame rate on a real graphics card not measured.
+- Test: `only=eras`.
+
+## Nocturne, stage 4: vehicles
+
+- **Needs new libraries** (the same rebuild as stages 2 and 3). Worlds need not be made again. With old libraries Nocturne has the cars of today. Every other era keeps today's.
+- **Twelve bodies** (`tools/build-deco-cars.py`; shapes in `tools/models/deco.py`, paint in `deco_sheets.py`): saloon, short saloon, coupe, taxi, police, van (also the ambulance), bus, lorry in two parts, tram with a front and a middle, motorcycle. Long bonnet, narrow upright grille, free-standing wings, three lines of chrome, white-walled tyres. Each is modelled from round lumps, melted into one skin and reduced.
+- Police: black below, bone above, one red lamp, a spotlight at the pillar. Taxi: amber, black roof, lit sign, chequers. Bus and tram have lamps on inside.
+- **They stand in the pools of today's vehicles**: `TrafficView._set_fleet` swaps meshes and sheets when a world with `"cars": {"fleet": "deco"}` starts (`eras/nocturne.json`) and swaps them back later. Nothing of it is in memory elsewhere. Doors, bonnets, dents, torn-off parts, fire and mud work as before, with their own measures (`shapes.cpp`, `doors.gdshaderinc`, global `lx_fleet`).
+- `colours`: ten colours in place of those of traffic and parked cars. Half are black.
+- Handling, size for collisions and traffic are unchanged.
+- Found on the way, **in every era**: the rims of steel wheels were modelled inside out and so invisible: black discs on vans and everything else with steel wheels. The same went for the brake disc and the hub behind the spokes of alloy wheels. Steel wheels now have a dish and holes. Repaired in `tools/build-models.py` and `wheel.gdshader`.
+- Triangles: a car has about 4,000 near by, 560, 230 and 110 further away. Four views of a street and a square: 0.5 % fewer than with today's vehicles. Frame rate on a real graphics card not measured.
+- Test: `only=eras`.
+
+## Nocturne, stage 6: skyline, airship, opening flight
+
+- **No new libraries, no new worlds.** All of it is GDScript and shaders. With old libraries it is there, too.
+- **The city goes on** (`scripts/world/skyline.gd`, `shaders/skyline.gdshader`; `eras/nocturne.json`, key `skyline`): up to 620 black towers in eight shapes, 210 to 1,500 m beyond the border, on the land of `Outskirts`, clear of its streets and rivers. Each row is a shade paler than the one in front. A few windows are lit; from afar they become larger and fewer, so that they do not flicker. Half as many with light graphics. No haze in front of them.
+- The land beyond the border is flatter there (`hills`) and sinks into the dark (`DUSK` in `outskirts.gdshader`), a shader of its own because one that writes `FOG` gets none of the usual fog.
+- **An airship in place of the police helicopter** (`helis.gd`, `airship_model.gd`; key `airship`): 34 m long, cabin with lit windows, searchlight by day, too. It circles 95 m up. At heat 4 that same one comes down, hangs 20 m above the street on the far side of the player as the camera sees it, and goes back when it is over. It goes round towers, and over what it cannot go round. Sees as far as the helicopter and shoots like it at heat 5, but is slower.
+- Shot down it burns from the back to both ends, settles, and leaves the cabin and a few rings. The next one comes after the usual time.
+- Seen straight from above it is outside the picture: its light and the map show where it is.
+- **Opening film**: in such a city it begins with a banked flight between towers in place of the look over the roofs (`Intro._between`). The way is searched, 24 ms in Stuttgart; where there are no towers the usual shot is taken. Films can bank: fourth value of `eye`.
+- Its engine is the sound of the tank, slowed down. No new sound files.
+- Triangles: 1.7 to 3 % more. Frame rate on a real graphics card not measured.
+- Test: `only=eras`.
+
+## Films in the light of Nocturne
+
+- **Every film in the game**, in any city and era: black walls with a trace of their own drawing, lit edges, warm windows in groups, a sky like rust, dull lawns (`World.dusk`, `Main._dusks`, `wx_paint.z` in `surface.gdshaderinc`). Houses keep their shape and their own windows. Light and colours come from `eras/nocturne.json`, so there is one place to change them.
+- It comes and goes in 1.3 s; a film that begins in the dark has it from the first picture. Before the camera is back at the player the city is as it was.
+- **Options > Graphics > Films**: dark city (default), ink (as it was until now), the city as it is. The ink look for playing and before the story pages is a setting of its own as before.
+- Developers: the page "Paint" shows this light in any city and its sliders count for films, too.
+- Trailers stay as they are; `tests/film.tscn` takes `dark`. Nothing was rendered again.
+- Below the horizon a painted sky is dark: where a tile is not loaded yet, there was a hole of orange light.
+- Test: `only=ink`.
+
+## Your city on the story pages (trial)
+
+- Street, phone booth, tower, alley, bridge, houses, roof, headlights and road tunnel of the running city behind the people of a comic page, in place of the drawn ones (`Stills`). Off by default: developer mode, Options > Graphics > Story backdrops.
+- The camera is worked out from the drawn place (`ComicPages.GROUND`), so that the same figures stand on the real street. The spot is searched within 150 m of the player, up to 150 ms here, and only where the tiles are loaded (`World.drawn`); where there is none, the drawn place stays, and it is looked for again 70 m further on.
+- Brought along for the picture (`Stills._dress`): the light in the booth, a lamp in the alley, a car at full beam, a tunnel in which most lamps are out. All gone again afterwards.
+- While a picture is taken the screen shows its last frame and the game waits. No people, cars, markers or signs of the game on it.
+- `shaders/still.gdshader` paints it over: small things melt into flat areas with sharp edges, few tones.
+- Kept in memory for this city, with or without snow. Not on disk yet.
+- **Whoever is seen whole is the 3D person**, always, also in front of the drawn places: as they look now (jacket, haircut, season), with the lines and the face of the ink look, lit warm from the front and red from behind, cut out (`Stills._people`). Two turn to each other. Close-ups stay drawn.
+- Before there is a world (prologue) and in the trailers they come from `assets/comic/s-*.webp`: four of these people, taken with `stills=`. The drawn ones are gone.
+- Look at it: `tests/shot.tscn` with `stills=<folder>`, or `turn=<folder> backdrops=city`.
+- Test: `only=ink`.
+
+## Noise barriers, and a stale Stuttgart
+
+- The panes in noise barriers had the lit glass of factory windows and glowed all night. Now they are dark glass (`guardrails.cpp`).
+- Musterstadt and the large Stuttgart are baked again; the other maps have no noise barriers.
+- The large Stuttgart had been shipping since 1.7.0 as it was on 30 December: an old file was copied over the new one. Rail tunnels, underground entrances and the building shapes are back. Test `packages` compares it with the small one.
+- Worlds a player has already generated keep the lit panes until they are generated anew.

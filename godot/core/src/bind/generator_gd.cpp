@@ -17,7 +17,8 @@ MapSpec spec_of(const Dictionary &d) {
 	m.has_buildings = bool(d.get("has_buildings", false));
 	m.smooth_segment = d.get("smooth", -1.0);
 	m.era = string_of(d.get("era", ""));
-	m.raise = d.get("raise", 0.0); m.raise_by = d.get("raise_by", 0.0); m.pipes = d.get("pipes", 0.0); m.screens = d.get("screens", 0.0); m.strips = d.get("strips", 0.0); m.skyways = d.get("skyways", 0.0);
+	m.twin_lamps = d.get("twin_lamps", 0.0); m.kiosks = d.get("kiosks", 0.0);
+	m.towers = d.get("towers", 0.0); m.towers_to = d.get("towers_to", 200.0); m.raise = d.get("raise", 0.0); m.raise_by = d.get("raise_by", 0.0); m.pipes = d.get("pipes", 0.0); m.screens = d.get("screens", 0.0); m.strips = d.get("strips", 0.0); m.skyways = d.get("skyways", 0.0);
 	m.more_stairs = d.get("more_stairs", -1);
 	m.earthworks = d.get("earthworks", -1);
 	m.ridged_roofs = d.get("ridged_roofs", -1);

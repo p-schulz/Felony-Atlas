@@ -83,20 +83,43 @@ func _ready() -> void:
 
 ## TEXTURES in the options: the sheets of the vehicles at full or half size.
 func set_detail() -> void:
-	_body.set_shader_parameter("skin", Materials.sheet("bodies"))
-	_body.set_shader_parameter("mask", Materials.sheet("bodies_mask"))
+	var sheet := "deco_bodies" if _deco else "bodies"
+	_body.set_shader_parameter("skin", Materials.sheet(sheet))
+	_body.set_shader_parameter("mask", Materials.sheet(sheet + "_mask"))
 	var fine: bool = Settings.get_value("textures") == "fine"
 	_body.set_shader_parameter("fine", fine)
-	_body.set_shader_parameter("relief", load(Materials.DIR + "bodies_relief.webp") if fine else null)
+	_body.set_shader_parameter("relief", load(Materials.DIR + sheet + "_relief.webp") if fine else null)
 	if _look: for m: ShaderMaterial in [_body, _boxes]: m.set_shader_parameter("livery", Materials.sheet("livery_" + _look))
 static func _people(n: String) -> Texture2D: return load(Materials.DIR + n + ".webp")
 ## Police, ambulances and fire engines as in this country.
 func set_country(code: String) -> void:
 	if view.has_method("set_hover"): view.set_hover(Era.now.cars().get("hover", 0.0), Color(Era.now.cars().get("glow", "58d8ff")).srgb_to_linear() * 1.3)
+	_set_fleet(Era.now.cars().get("fleet", "") == "deco")
 	if not view.has_method("set_livery"): return      # a library from before
 	_look = Livery.of(code)
 	view.set_livery(Livery.numbers(_look))
 	set_detail()
+
+## The vehicles of Nocturne stand in the same pools as those of today (tools/build-deco-cars.py). They are read when a
+## world needs them, and today's stay where they are for the next one.
+var _deco := false
+var _todays := {}                  # multimesh -> its mesh
+func _set_fleet(deco: bool) -> void:
+	if not view.has_method("set_fleet"): return      # an older library: cars of today in every era
+	view.set_fleet(1 if deco else 0)
+	RenderingServer.global_shader_parameter_set("lx_fleet", 1 if deco else 0)
+	if deco == _deco: return
+	_deco = deco
+	for mm: MultiMesh in _todays: mm.mesh = _todays[mm]
+	_todays.clear()
+	if deco:
+		var file: Node = load("res://assets/models/vehicles_deco.glb").instantiate()
+		for q: MeshInstance3D in file.find_children("*", "MeshInstance3D"):
+			var pool := "alloy" + str(q.name).trim_prefix("wheel") if str(q.name).begins_with("wheel") else "body_" + str(q.name)
+			for n: String in [pool, "cast_" + pool]:
+				var o := get_node_or_null(NodePath(n)) as MultiMeshInstance3D
+				if o: _todays[o.multimesh] = o.multimesh.mesh; o.multimesh.mesh = q.mesh
+		file.free()
 
 ## A mesh of which there is none at the moment still costs a draw call: after OsmAgentView.update().
 var _drawn: Array[MultiMeshInstance3D] = []
@@ -179,6 +202,8 @@ func _light(pool: String, mesh: Mesh, tex: String, tint: Color, strength: float,
 func set_eye(at: Vector3, air: float) -> void:
 	if view.has_method("set_eye"): view.set_eye(at, (5.0 if OS.has_feature("mobile") else 11.0) * Settings.detail_scale())
 	if view.has_method("set_air"): view.set_air(air)
+	# Another time has its own clothes: better ones in the middle of the city, and in the evening.
+	if view.has_method("set_dress"): view.set_dress(int(Era.now.data.get("people", {}).get("dress", 0)), Game.world.half * 0.7, clampf((fposmod(Game.world.hour - 4.0, 24.0) - 13.5) / 3.0, 0.0, 1.0))
 ## Only what is in the picture is drawn, and what throws a shadow into it. sun: where its light goes, or zero.
 func set_frustum(cam: Camera3D, sun: Vector3) -> void:
 	if not view.has_method("set_frustum"): return

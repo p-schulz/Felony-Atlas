@@ -3,6 +3,7 @@ shader_type spatial;
 render_mode diffuse_lambert;
 #include "light.gdshaderinc"
 #include "weather.gdshaderinc"
+#include "paint.gdshaderinc"
 varying vec3 v_pos;
 varying vec3 v_n;
 const float BLOCK = 60.0;
@@ -58,4 +59,7 @@ void fragment() {
 	ALBEDO = to_output(albedo);
 	ROUGHNESS = rough; SPECULAR = 0.3;
 	SKY_LIGHT(hemisphere(n)); EMISSION = to_output(albedo * hemisphere(n) * SKY_PART + wx_reflect(pw, n, normalize((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz), v_pos));
+#ifdef DUSK
+	FOG = pt_dusk(wx_sky_h, length(VERTEX));
+#endif
 }

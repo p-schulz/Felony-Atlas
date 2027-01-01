@@ -18,7 +18,7 @@ func _ready() -> void:
 	if a.has("theme"): Settings.values.theme = a.theme; Look.wear(a.theme)
 	if a.has("people"): Settings.values.size = int(a.people)
 	if a.has("outline"): Settings.values.outline = true
-	Settings.values.scenes = a.get("scenes", Settings.values.scenes); Settings.values.inked = a.get("inked", "off")
+	Settings.values.scenes = a.get("scenes", Settings.values.scenes); Settings.values.inked = a.get("inked", "off"); Settings.values.films = a.get("films", "dark")
 	for q in str(a.get("set", "")).split(",", false):          # set=ink_dark:60,ink_tint:cold
 		Settings.values[q.get_slice(":", 0)] = int(q.get_slice(":", 1)) if q.get_slice(":", 1).is_valid_int() else q.get_slice(":", 1)
 	if a.has("set"): Settings._see(); Lang.apply(Settings.values.language)
@@ -87,6 +87,7 @@ func _ready() -> void:
 	if a.has("soak"): main.world.weather.wet = 1.0; main.world.weather.puddles = float(a.soak)      # soak=1: it has rained for long
 	if a.has("cover"): main.world.weather.cover = 1.0
 	if a.has("turn") or a.has("intro"): await _strip(main, a); return
+	if a.has("stills"): await _stills(main, a); return
 	if a.has("guide"): await _guide(main, a.guide, float(a.get("yaw", "0")), int(a.get("nth", "0"))); return
 	if a.has("drunk"): Game.tipsy.drink(4); Game.tipsy.amount = 1.0
 	if a.has("car"): main.use(); main.use()
@@ -155,6 +156,7 @@ func _ready() -> void:
 		if stage == "fire": Game.classic.aim = Vector2(Game.duty.fires[0].x, Game.duty.fires[0].y)
 	if a.has("noland"): main.world.outskirts.clear()      # the world ends at the edge of the map
 	if a.has("air"): main.world.air_fixed = float(a.air)      # air=-5: degrees C
+	if a.has("dress"): Era.now = Era.new(); Era.now.data = { "people": Era.of(a.dress).data.people }      # dress=nocturne: the clothes of an era, in a city and light of today
 	if stage == "people":        # a row of them: ids=1,2,3 pose=walk|run|stand|sit|aim.. strip (one person, eight phases) face=degrees
 		var ids := str(a.get("ids", "1,2,3,4,5,6,7,8")).split(",")
 		for i in (8 if a.has("strip") else ids.size()):
@@ -516,6 +518,7 @@ func _ready() -> void:
 		var c := str(a.cam).split_floats(",")
 		main.camera.fov = c[6] if c.size() > 6 else 50.0; main.camera.projection = Camera3D.PROJECTION_PERSPECTIVE; main.camera.near = 0.3; main.camera.far = 3000.0
 		main.camera.look_at_from_position(World.to_godot(c[0], c[1], c[2]), World.to_godot(c[3], c[4], c[5]))
+		if stage == "people": main.set_process(false); main._draw_agents()      # as near as it looks
 	if a.has("clean"): get_tree().set_group("tags", "visible", false); Game.fx.booth.halo.visible = false
 	if a.has("logo"): _logo(float(a.logo))          # the banner of the README: logo=height of the letters
 	if a.has("raw"): main.screen.visible = false; var b: Transform3D = main.camera.global_transform; print("frame camera ", [b.basis.x, b.basis.y, b.basis.z, b.origin, main.camera.fov, main.world.night, Game.player.h])
@@ -681,6 +684,43 @@ func _guide(main: Node, out: String, yaw: float, nth: int) -> void:
 		img.resize(640, 480, Image.INTERPOLATE_LANCZOS); img.save_webp("%s/%s.webp" % [out, mode], true, 0.85)
 	get_tree().quit()
 ## turn=<folder> mission=legend part=in|at|out act=1: the city becomes a page and comes back, picture by picture.
+## stills=<folder>: pictures of this city for the story pages, as the camera sees them and as they are laid under a panel.
+func _stills(main: Node, a: Dictionary) -> void:
+	Settings.values.backdrops = "city"
+	var until := Time.get_ticks_msec() + 6000
+	while Time.get_ticks_msec() < until or Time.get_ticks_msec() < until + 20000 and range(8).any(func(i: int) -> bool: var w := Stills._me() + Vector2.from_angle(i * TAU / 8.0) * 130.0; return not main.world.drawn(w.x, w.y)): main.world.follow(0.05); await get_tree().process_frame          # the tiles around a new place
+	for i in 20: main.advance(0.05, Intent.new())
+	for p: String in Stills.PLACES:
+		if p == "dawn" or a.has("places") and not p in a.places.split(","): continue
+		var t := Time.get_ticks_usec(); var s := Stills.spot(p); var t1 := Time.get_ticks_usec()
+		await main.stills.take([p])
+		if s.is_empty(): print("frame still   lanes near ", Stills._near(9999).size(), " of ", Game.jobs.lanes().size(), " player ", Stills._me(), " tiles ", main.world.tiles_here(), " drawn here ", main.world.drawn(Stills._me().x, Stills._me().y))
+		print("frame still ", p, " spot ", (t1 - t) / 1000, " ms, all ", (Time.get_ticks_usec() - t) / 1000, " ms ", s.get("eye", "none"))
+		if not main.stills.of(p): continue
+		main.stills._lens.get_texture().get_image().save_png("%s/%s-0.png" % [a.stills, p]); main.stills.of(p).get_image().save_png("%s/%s-1.png" % [a.stills, p])
+	if a.has("only"): get_tree().quit(); return
+	# The people who stand in the panels; those of the prologue are baked from these: assets/comic/s-*.webp.
+	var all := [["self", 0.35], ["krall", 0.35], ["courier", 0.35], ["mira", 0.35], ["viktor", 0.6], ["ama", -0.6], ["dex", 0.35], ["harms", -0.6]]
+	var t0 := Time.get_ticks_usec()
+	await main.stills.take([], all)
+	print("frame still people ", (Time.get_ticks_usec() - t0) / 1000, " ms")
+	for q: Array in all:
+		var t2: Texture2D = main.stills.person(q[0], q[1])
+		if t2: t2.get_image().save_png("%s/man-%s.png" % [a.stills, q[0]])
+	# The same page twice.
+	for w: String in ["drawn", "city"]:
+		Settings.values.backdrops = w
+		var g: ComicPages = main.pages
+		g.put_up([{ "in": "street", "far": ["self", "viktor"], "nar": "Half past eleven. He is late. They are always late." }, { "in": "booth", "far": ["self"], "nar": "The phone rings." },
+			{ "in": "street", "face": "krall-hard", "say": ["krall", "You are standing on my street."] }, { "in": "tower", "far": ["self"], "nar": "Somebody up there keeps the map." }], false)
+		g._shoot()
+		while main.stills.busy: await get_tree().process_frame
+		g.at(20.0, [0.0, 0.0, 0.0, 0.0], 20.0)
+		for i in 30: await RenderingServer.frame_post_draw
+		g.at(21.0, [0.0, 0.0, 0.0, 0.0], 21.0)
+		for i in 3: await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png("%s/page-%s.png" % [a.stills, w]); g.put_down()
+	get_tree().quit()
 ## intro=<folder>: the shots of the opening film, two pictures of each. Both with inked=films.
 func _strip(main: Node, a: Dictionary) -> void:
 	var g: ComicPages = main.pages
@@ -705,10 +745,11 @@ func _strip(main: Node, a: Dictionary) -> void:
 	var m: Dictionary = Story.data.missions.filter(func(q: Dictionary) -> bool: return q.id == a.get("mission", "legend"))[0]
 	var how := { "part": a.get("part", "in"), "mission": m, "n": 0, "cast": ["mira"] }
 	if a.has("act"): how.act = int(a.act)
+	if a.has("backdrops"): Settings.values.backdrops = a.backdrops
 	main.show_pages(Game.story._lines(m.intro, { "x": 0.0, "y": 0.0 }), how, Callable())
 	g.set_process(false)
 	await snap.call("before")
-	while not g._here(): await get_tree().process_frame
+	while main.stills.busy or not g._here(): await get_tree().process_frame
 	for q: Array in [["ink", 6], ["ink", 5], ["ink", 5], ["full", 6], ["fly", 6], ["fly", 3], ["page", 24], ["page", 90]]:
 		for i in q[1]: g._process(0.05)
 		await snap.call(q[0])

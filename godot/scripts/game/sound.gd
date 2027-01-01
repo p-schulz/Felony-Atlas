@@ -276,7 +276,7 @@ func _assign(p: PlayerBody) -> void:
 	for c in Game.classic.police:
 		if c.car.siren: want.append([_dist(p, c.car) - 200.0, _siren(), c.car])
 		want.append([_dist(p, c.car) - 10.0, "engine_car", c.car])
-	if Game.helis.hunter: want.append([_dist(p, Game.helis.hunter.car) - 260.0, "rotor", Game.helis.hunter.car])
+	if Game.helis.hunter: want.append([_dist(p, Game.helis.hunter.car) - 260.0, "engine_tank" if Helis.is_ship(Game.helis.hunter.car) else "rotor", Game.helis.hunter.car])
 	for m in Game.medics.teams + Game.brigade.teams: if m.van.car.siren and m.phase == "drive": want.append([_dist(p, m.van.car) - 150.0, _siren(), m.van.car])
 	for c in Game.classic.burning + Game.classic.smoking: if c != p.car: want.append([_dist(p, c) - 40.0, "fire", c])
 	_around.clear()
@@ -318,6 +318,7 @@ func _vehicles(p: PlayerBody) -> void:
 			"tram": db = _db(0.12 + minf(0.6, c.v / 14.0)); pitch = 0.5 + c.v / 12.0
 			"fire": db = -3.0
 			"rotor": db = 3.0
+			"engine_tank": if Helis.is_ship(c): db = -2.0; pitch = 0.55 + c.v * 0.012
 			_: db = 1.0                # sirens
 		# Coming closer sounds higher, leaving lower.
 		var d := Vector2(p.x - c.x, p.y - c.y)
@@ -326,7 +327,7 @@ func _vehicles(p: PlayerBody) -> void:
 			pitch *= Acoustics.shift(near)
 		v.db += clampf(db - v.db, -2.5, 2.5)       # no clicks when a voice changes hands
 		v.node.position = World.to_godot(c.x, c.y, c.h + 0.8 + Acoustics.lift())
-		v.node.unit_size = 22.0 if v.name.begins_with("siren") or v.name == "rotor" else 9.0
+		v.node.unit_size = 22.0 if v.name.begins_with("siren") or v.name == "rotor" or Helis.is_ship(v.car) else 9.0
 		_loop(v.node, _streams.get(v.name), v.db, pitch)
 ## Drivers held up by the player lose patience.
 func _impatient(p: PlayerBody, dt: float) -> void:

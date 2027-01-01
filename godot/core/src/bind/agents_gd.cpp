@@ -21,8 +21,8 @@ PackedFloat64Array CarBody::panel(int i) const {
 	PackedFloat64Array a;
 	const int m = b->type == VType::Car ? car_model(*b) : b->type == VType::Van ? 5 : b->type == VType::Truck ? 7 : -1;
 	Panel p;
-	if (m < 0 || !panel_of(b->police ? 5 : b->ambulance ? 10 : MODELS[m].layer, i, p)) return a;
-	const double k = b->W / MODELS[m].W;
+	if (m < 0 || !panel_of(b->police ? 5 : b->ambulance ? 10 : model_of(m).layer, i, p)) return a;
+	const double k = b->W / model_of(m).W;
 	a.push_back((m == 7 ? b->L / 2 - 1.15 * k : 0) + k * p.mid[0]); a.push_back(-k * p.mid[2]); a.push_back(k * p.mid[1]);
 	return a;
 }
@@ -38,8 +38,8 @@ PackedFloat64Array CarBody::way_in() const {
 		default: break;
 	}
 	if (m < 0) { for (double v : { 0.0, 0.0, 0.0, b->H * 0.4, 0.0, 0.0, 0.0 }) a.push_back(v); return a; }
-	const VehicleModel &M = MODELS[m];
-	const DoorShape &D = DOORS[M.layer];
+	const VehicleModel &M = model_of(m);
+	const DoorShape &D = door_of(M.layer);
 	const double k = b->W / M.W, off = m == 7 ? b->L / 2 - 1.15 * k : 0, kx = (m == 7 ? k : b->L / M.L) * (m == 8 && b->lights_off ? -1 : 1);
 	const bool leaves = D.half > 0;
 	for (double v : { off + kx * (leaves ? D.x0 : (D.x0 + D.x1) / 2), off + kx * D.seat[0], k * D.seat[2], k * D.seat[1], k * D.y0, leaves ? 2.0 : 1.0, leaves ? off + kx * D.x1 : 0.0 }) a.push_back(v);

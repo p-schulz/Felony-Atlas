@@ -4,7 +4,7 @@ class_name Materials
 
 const DIR := "res://assets/textures/"
 ## Drawn by the shader (surface.gdshaderinc, PANEL): which kind of wall.
-const MASONRY := { "church_stone": 1, "church_stone_grey": 1, "church_plaster": 2, "church_trim": 2, "church_brick": 3, "church_slate": 4, "church_glass": 5, "church_door": 6, "church_copper": 7, "concrete_smooth": 8, "concrete_foot": 9, "wall_plain": 2 }
+const MASONRY := { "church_stone": 1, "church_stone_grey": 1, "church_plaster": 2, "church_trim": 2, "church_brick": 3, "church_slate": 4, "church_glass": 5, "church_door": 6, "church_copper": 7, "concrete_smooth": 8, "concrete_foot": 9, "wall_plain": 2, "era_wall": 2, "era_trim": 2 }
 ## The colours a house can have, as "facade_stone@07": the same list as in core/src/gen/walls.cpp.
 const PALETTE := ["1c1b1b", "521f14", "34507e", "3b3939", "8a3a32", "5f5e5f", "7d5043", "3f7a5a", "947171", "a9644f", "7d807d", "a83a30", "cf6d50", "a78f74",
 	"c58b72", "a3a49f", "93a9c4", "c0ae91", "7fb39c", "e3ab55", "e6a896", "c2c2bc", "ded0b0", "d7dad7", "dccb72", "f3ebd3", "f0e3ac", "f4f4f0"]
@@ -34,6 +34,7 @@ const MORE := {
 	"roof_pan": ["roof_red", [1, 1, 1]], "roof_slate": ["roof_red", [1, 1, 1], 0.6], "roof_metal": ["roof_red", [1, 1, 1], 0.5, 0.25], "roof_grass": ["roof_flat", [1, 1, 1]],
 	"roof_glass": ["shelter_glass", [0.09, 0.15, 0.18], 0.1, 0.35, 0.0, 0.05, [1.0, 0.8, 0.55]],
 	# Of other times (core/src/gen/era.cpp).
+	"era_wall": ["soot", [0.16, 0.16, 0.2], 0.8], "era_trim": ["soot", [0.9, 0.88, 0.9], 0.8], "era_deep": ["pole_metal", [0.012, 0.01, 0.018], 0.6, 0.0], "era_lit": ["shelter_glass", [0.14, 0.09, 0.06], 0.3, 0.0, 0.6, 0.9, [1.0, 0.56, 0.3]],
 	"era_cyan": ["shelter_glass", [0.03, 0.1, 0.12], 0.3, 0.0, 0.45, 0.75, [0.02, 0.62, 1.0]], "era_pink": ["shelter_glass", [0.12, 0.03, 0.08], 0.3, 0.0, 0.45, 0.75, [1.0, 0.03, 0.36]],
 	"era_amber": ["shelter_glass", [0.12, 0.07, 0.02], 0.3, 0.0, 0.45, 0.75, [1.0, 0.3, 0.02]], "era_violet": ["shelter_glass", [0.06, 0.03, 0.12], 0.3, 0.0, 0.45, 0.75, [0.36, 0.08, 1.0]],
 	"era_pipe": ["pole_metal", [0.15, 0.13, 0.12], 0.55, 0.5], "era_pipe_2": ["pole_metal", [0.2, 0.09, 0.045], 0.75, 0.3], "era_deck": ["pole_metal", [0.075, 0.08, 0.095], 0.45, 0.5], "era_glass": ["shelter_glass", [0.02, 0.04, 0.055], 0.15, 0.5, 0.02, 0.45, [0.3, 0.75, 1.0]]
@@ -219,6 +220,9 @@ var era := Era.TODAY
 func set_era(e: Era) -> void:
 	if e.id == era: return
 	era = e.id
+	# The walls of a painted city are a sheet of their own, in memory only as long as it is there.
+	var walls: TextureLayered = load(DIR + "deco.webp") if e.paint() else null
+	for p: String in surface: surface[p].set_shader_parameter("deco", walls)
 	_looks.update(looks_of(e))
 func looks_of(e: Era) -> Image:
 	if e.id == Era.TODAY: return _today

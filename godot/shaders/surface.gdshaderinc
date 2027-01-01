@@ -7,11 +7,13 @@
 #include "light.gdshaderinc"
 #include "weather.gdshaderinc"
 #include "rooms.gdshaderinc"
+#include "paint.gdshaderinc"
 
 uniform sampler2D looks : filter_nearest, repeat_disable;
 uniform sampler2D classes : filter_nearest, repeat_disable;
 uniform sampler2DArray fine : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2DArray mid : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2DArray deco : filter_linear_mipmap_anisotropic, repeat_enable;      // the walls of a painted city (tools/paint-deco.py)
 uniform sampler2D signs : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform float relief = 1.0;
 uniform float cushion = 0.0;            // m of snow on pitched roofs (0: a map whose roofs have no edge)
@@ -250,6 +252,89 @@ void stairs(inout vec3 albedo, inout float rough, vec2 q, vec3 tex) {
 	albedo = mix(albedo, vec3(0.62, 0.6, 0.55), 0.8 * edge);
 }
 
+// A wall of a painted city, from the sheets of tools/paint-deco.py: which of them and where on it, in sheets. The pattern is
+// fitted to the wall, so that no arch and no chevron is cut: at: m along and up, many: bays and storeys (0: not known).
+// step_: how much the sheet moves for a metre, piece: which window that is. Returns the sheet.
+float deco_at(int style, vec2 at, ivec2 c, vec2 many, bool shop, float seed, out vec2 uv, out vec2 step_, out ivec2 piece) {
+	float layer = float(style);
+	vec2 q = at / 3.0;                                     // bays, storeys
+	int top = many.y > 0.5 ? int(many.y + 0.5) - 1 - c.y : 99;
+	bool suns = style == 1 && many.y > 4.5 && many.x > 2.5 && top < 2, wide = suns || style == 5 && c.y > 0 && !(many.y > 3.5 && top == 0);
+	// What goes over four bays is fitted to the wall; the rest comes again with every bay.
+	float n = many.x, k = wide && n > 0.5 ? (n < 2.5 ? 2.0 : 4.0 * max(1.0, floor(n / 4.0 + 0.5))) / n : 1.0;
+	float from = wide && n > 0.5 && n < 2.5 ? 1.0 : 0.0, x = q.x * k + from, y = q.y, ky = 1.0;
+	piece = ivec2(int(floor(x)), c.y);
+	if (c.y < 1) {                                          // the ground floor
+		layer = 7.0; y = fract(clamp(q.y, 0.0, 0.999)) + (shop ? (pt_hash(seed + 3.0) < 0.5 ? 0.0 : 1.0) : style == 1 || style == 5 ? 3.0 : pt_hash(seed + 9.0) < 0.5 ? 2.0 : 3.0);
+	} else {
+		float left = many.y - 1.0, up = y - 1.0;
+		if (suns) { layer = 6.0; y = 1.0 - float(top) + fract(y); piece = ivec2(int(floor(x / 4.0)), 900); }
+		else if (style == 3 && many.y > 2.5 && top == 0) { layer = 6.0; y = 2.0 + fract(y); }
+		else if ((style == 0 || style == 5) && many.y > 3.5 && top == 0) { layer = 6.0; y = 3.0 + fract(y); piece = ivec2(int(floor(x / 2.0)), 901); }
+		else if (style >= 4) {                                // windows higher than a storey
+			if (many.y > 3.5 && style == 5) left -= 1.0;
+			if (many.y > 0.5) ky = (left < 1.5 ? 2.0 : 4.0 * max(1.0, floor(left / 4.0 + 0.5))) / max(left, 1.0);
+			y = up * ky; piece.y = int(floor(y / (style == 4 ? 4.0 : 2.0))) + 40;
+			if (style == 5) piece.x = int(floor(x * 2.0));
+		} else y = up;
+	}
+	uv = vec2(x, -y) / 4.0; step_ = vec2(k, -ky) / 12.0;
+	return layer;
+}
+// The wall as in a painting (paint.gdshaderinc): one of six kinds by the number of the house, two tones, windows lit in
+// clusters, three times as many on the dark side. Behind the glass of shops is a room. Returns what the wall gives off.
+vec3 painting(int kind, inout vec3 albedo, inout float glass, vec3 face, vec3 pos, vec2 at, vec4 slope, ivec3 cell, float high, bool shop, bool plain, float v, vec2 whole) {
+	float seed = v_misc.z * 255.0, grain = texture(wx_noise, vec2(pos.x + pos.z, pos.y) / 23.0).r, tone = dot(albedo, vec3(0.3, 0.59, 0.11));
+	float px = max(length(slope.xy), length(slope.zw));
+	if (kind == ROOF || kind == TILES) {
+		vec3 c = pt_plane(seed, face, 12.0, grain) * (0.75 + 0.5 * clamp(tone * 6.0, 0.0, 1.0));
+		albedo *= 0.35;
+		return c;
+	}
+	float up = kind == FACADE ? high : max(v, 0.0), lit = pt_lit(face);
+	vec3 c = pt_plane(seed, face, up, grain);
+	albedo = vec3(0.10, 0.095, 0.13) * (0.7 + 0.6 * grain);
+	if (kind != FACADE) return c * (0.7 + 0.6 * smoothstep(0.02, 0.30, tone) + 0.7 * smoothstep(0.58, 0.75, tone)) * (1.0 - 0.7 * glass);
+	if (wx_paint.z > 0.5) {
+		albedo *= 0.35;                              // a low sun does not paint them red
+		// A city of any other time, for the length of a film: black walls with a trace of their own drawing, their own windows.
+		float line = 0.05 + 1.2 * px, edge = whole.x > 0.0 ? max(step(at.x, line), step(whole.x - line, at.x)) : 0.0;
+		if (whole.y > 0.0) edge = max(edge, step(whole.y - line, high));
+		vec3 w = c * (0.28 + 0.34 * smoothstep(0.02, 0.45, tone)) + wx_paint_line * 0.05 * smoothstep(0.10, 0.55, tone);
+		w = mix(w, wx_paint_line, edge * mix(0.35, 0.7, lit) * (1.0 - smoothstep(0.3, 1.0, px)));
+		return mix(w, vec3(0.0009, 0.0009, 0.003) + c * 0.10 * lit, glass);
+	}
+	int style = int(seed + 0.5) % 6;
+	vec2 uv, k; ivec2 piece;
+	vec2 many = floor(whole / 3.0 / lx_size + 0.5) * step(0.5, whole);
+	if (whole.x > 0.5) many.x = max(many.x, 1.0);
+	if (whole.y > 0.5) many.y = max(many.y, 1.0);
+	float layer = deco_at(style, vec2(at.x, at.y * (whole.y > 0.5 ? many.y * 3.0 / whole.y : 1.0 / lx_size)), cell.xy, many, shop, seed, uv, k, piece);
+	vec3 t = plain ? vec3(0.5, 0.0, 0.0) : textureGrad(deco, vec3(uv, layer), slope.xy * k, slope.zw * k).rgb;
+	float gold = t.b * (1.0 - t.g), own = t.b * t.g;
+	glass = t.g;
+	// Recesses, the wall, pale trims; on the dark side only the trims are there, faintly.
+	vec3 w = mix(c * 0.16, c, smoothstep(0.0, 0.5, t.r));
+	w = mix(w, mix(c * 1.25, wx_paint_line, mix(0.26, 0.34, lit)), smoothstep(0.52, 1.0, t.r));
+	w += wx_paint_line * 0.035 * (1.0 - lit) * smoothstep(0.35, 0.65, t.r);
+	w = mix(w, vec3(1.0, 0.50, 0.16) * dot(wx_paint_line, vec3(0.5)), gold * mix(0.45, 0.9, lit));
+	// Every edge towards the light is a line: both corners and the eaves, where the wall says how large it is.
+	float line = 0.05 + 1.2 * px, edge = 0.0;
+	if (whole.x > 0.0) edge = max(step(at.x, line), step(max(1.0, round(whole.x / 3.0 / lx_size)) * 3.0 - line, at.x));
+	if (whole.y > 0.0) edge = max(edge, step(whole.y - line, high));
+	w = mix(w, wx_paint_line, edge * mix(0.35, 0.7, lit) * (1.0 - smoothstep(0.3, 1.0, px)));
+	if (shop) return w * (1.0 - glass);
+	ivec3 window = ivec3(piece, cell.z);
+	vec3 group = dice2(ivec3(stretch(window, 4, 91), (window.y + 4096 + (cell.z & 3)) / (layer == 4.0 ? 1 : layer == 5.0 ? 2 : 4), cell.z), 92), one = dice2(window, 93);
+	float share = mix(0.34, 0.11, lit) * (style == 4 ? 1.7 : style == 2 ? 0.7 : 1.0), dark = smoothstep(0.1, 0.6, lx_night);
+	float on = step(group.x, share * dark) * step(one.x, 0.74) * step(0.5, high);
+	on = mix(on, step(one.y, 0.7) * dark, step(0.5, own));
+	// A dark pane: nearly black, with a gleam where the sheet has one.
+	w = mix(w, mix(vec3(0.0009, 0.0009, 0.003), c * 0.16, lit) + wx_paint_line * t.r * mix(0.05, 0.13, lit), glass);
+	vec3 lamp = wx_paint_pane * (style == 4 && own < 0.5 && layer < 5.5 ? vec3(0.13, 0.44, 1.60) : vec3(1.0));
+	return mix(w, lamp * (0.75 + 0.35 * one.y), glass * on);
+}
+
 void fragment() {
 	int kind = int(v_kind.x + 0.5);
 	bool prop = kind == PROP, covered = int(v_misc.w + 0.5) >= 8;
@@ -258,11 +343,11 @@ void fragment() {
 	float low = v_pos.w > 0.8 && (kind == GROUND || kind == LOOSE || kind == PLAIN || kind >= SLABS) ? 1.6 : 0.1;
 	if (!IN_SHADOW_PASS && (cut_away(v_pos.xyz, FRAGCOORD.xy, covered ? 3.4 : 2.6) || peek_away(v_pos.xyz, FRAGCOORD.xy, low))) discard;
 #endif
-	vec3 n = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz), pos = v_pos.xyz;
+	vec3 n = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz), pos = v_pos.xyz, face = n;
 	vec2 uv = UV, uv2;
 	float layer = v_mode.y, layer2 = -1.0;
 	vec2 wall_at = vec2(0.0), wall_dx = vec2(0.0), wall_dy = vec2(0.0);       // m along and up the ground floor
-	ivec3 cell = ivec3(0); vec2 bay = vec2(0.0); bool shop = false; float high = 9.0;
+	ivec3 cell = ivec3(0); vec2 bay = vec2(0.0); bool shop = false; float high = 9.0; vec2 whole = vec2(0.0);
 	if (kind == TILES) {
 		// Rows across the slope, whichever way the roof faces.
 		vec2 d = length(n.xz) > 0.02 ? normalize(n.xz) : vec2(0.0, 1.0);
@@ -285,6 +370,7 @@ void fragment() {
 		// The wall says how many of them it has (in steps of 64); smaller people get more, lower ones.
 		vec2 many = floor((vec2(uv.x, -uv.y) + 0.5) / 64.0), fit = vec2(1.0 / lx_size);
 		if (many.x > 0.5) fit.x = max(1.0, round(many.x / lx_size)) / many.x;
+		whole = many * 3.0;
 		if (many.y > 0.5) fit.y = max(1.0, round(many.y / lx_size)) / many.y;
 		vec2 q = vec2(uv.x - 64.0 * many.x, max(-uv.y - 64.0 * many.y - 0.1, 0.004)) * fit, c = floor(q), f = q - c;
 		wall_at = vec2(q.x * 3.0, max(-uv.y - 64.0 * many.y - 0.1, 0.0) * 3.0); wall_dx = dx * 3.0 * vec2(fit.x, -1.0); wall_dy = dy * 3.0 * vec2(fit.x, -1.0);
@@ -505,13 +591,22 @@ void fragment() {
 		float along = (abs(n.y) < 0.5 ? UV.x : UV.y) * max(v_kind.z, 0.01), pool = 0.5 + 0.5 * cos(6.28318 * (along / 10.0 - 0.5));
 		vec3 lamps = lx_lamp * (n.y < -0.5 ? 0.35 : 0.55 + 0.6 * pool * pool);
 		vec3 above = covered ? lamps : hemisphere(n);
+		bool painted = wx_paint.w > 0.0 && !covered && (kind == FACADE || kind == PANEL && v_kind.y < 7.5 || kind == ROOF || kind == TILES);
+		vec3 coat = vec3(0.0);
+		// In a dark film no lawn is green.
+		if (wx_paint.z > 0.5 && !painted) albedo *= mix(vec3(1.0), vec3(0.55, 0.30, 0.50), wx_paint.w * smoothstep(0.01, 0.05, albedo.g - max(albedo.r, albedo.b)));
+		// Snow lies on the paint as it is.
+		float white = painted && wx_snow > 0.02 ? smoothstep(0.30, 0.55, dot(albedo, vec3(0.3, 0.59, 0.11))) * min(wx_snow * 4.0, 1.0) * smoothstep(0.2, 0.4, face.y) : 0.0;
+		vec3 under_snow = albedo;
+		if (painted) { coat = painting(kind, albedo, glass, face, pos, wall_at, vec4(wall_dx, wall_dy), cell, high, shop, (int(v_misc.w + 0.5) & 4) != 0, UV.y, whole) * (1.0 - white); albedo = mix(albedo, under_snow, white); if (wx_paint.z > 0.5) { albedo = mix(under_snow, albedo, wx_paint.w); coat *= wx_paint.w; white = mix(1.0, white, wx_paint.w); } ALBEDO = to_output(albedo); above *= white; }
 		SKY_LIGHT(above);
 		vec3 glow = albedo * (1.0 - metal) * above * SKY_PART + wx_reflect(pw, n, view, pos);
+		glow += coat;
 		if (glass > 0.0 || kind == WATER) {
 			vec3 r = reflect(-view, n);
-			glow += mix(wx_sky_h, wx_sky_m, clamp(r.y * 1.5, 0.0, 1.0)) * (0.05 + 0.6 * pow(1.0 - clamp(dot(n, view), 0.0, 1.0), 4.0)) * (kind == WATER ? 0.8 : glass) * smoothstep(-0.25, 0.15, r.y);
+			glow += mix(wx_sky_h, wx_sky_m, clamp(r.y * 1.5, 0.0, 1.0)) * (0.05 + 0.6 * pow(1.0 - clamp(dot(n, view), 0.0, 1.0), 4.0)) * (kind == WATER ? 0.8 : painted ? 0.25 * glass : glass) * smoothstep(-0.25, 0.15, r.y);
 		}
-		if (v_mode.z > 0.5) {
+		if (v_mode.z > 0.5 && !(painted && wx_paint.z < 0.5 && kind == FACADE && !shop)) {
 			vec3 g = v_glow.rgb;
 			if (v_mode.z < 1.5) g *= t.rgb;
 			else if (v_mode.z < 2.5) {
@@ -520,6 +615,8 @@ void fragment() {
 					vec3 side = normalize(vec3(-n.z, 0.0, n.x));
 					if (dot(dFdx(pos), side) * dFdx(UV.x) + dot(dFdy(pos), side) * dFdy(UV.x) < 0.0) side = -side;
 					g = v_glow.r * glass * (0.4 + 2.4 * t.rgb) * room(cell, bay, int(v_mode.w + 0.5), shop, vec3(-dot(view, side), -view.y, max(dot(view, n), 0.05)));
+					// In a dark film: fewer, in groups, and all of them warm.
+					if (wx_paint.z > 0.5 && painted) g *= mix(vec3(1.0), (shop ? 1.0 : step(dice2(ivec3(stretch(cell, 3, 91), cell.y / 2, cell.z), 92).x, 0.42)) * vec3(1.35, 0.90, 0.48), wx_paint.w);
 				} else g = vec3(0.0);
 			}
 			else if (kind == PANEL && v_kind.y > 4.5) g *= albedo * 1.6 * (0.75 + 0.5 * hash1(v_misc.z * 255.0 + 1.0));
