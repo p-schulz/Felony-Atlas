@@ -167,6 +167,7 @@ func load_map(file: String, at := Vector2.ZERO) -> bool:
 	map.begin(half)
 	map.set_materials(mats.table, mats.groups)
 	map.set_features(package.bytes("features.json"))
+	if map.has_method("set_deco"): map.set_deco(not Era.now.paint().is_empty())      # an older library: walls that do not match their crowns
 	var tiles: Array = m.tiles
 	map.begin_tiles(tiles.size())
 	for t: Dictionary in tiles: _boxes.append(Rect2(t.min[0], t.min[2], t.max[0] - t.min[0], t.max[2] - t.min[2]))
@@ -467,11 +468,12 @@ func _build_lamps() -> void:
 	if n:
 		_lamp_pool = _pool(n, Color(0.46, 0.31, 0.15), 3, 0.05)
 		_lamp_halo = _pool(n, Color(1.9, 1.45, 0.9), 6, 0.0)
+		var twin := Era.now.generator().has("twin_lamps")      # their lanterns hang below the arms
 		for i in n:
 			var p := to_godot(_lamps[i * 4], _lamps[i * 4 + 1], _lamps[i * 4 + 2])
 			var tall := _lamps[i * 4 + 3]
 			_lamp_pool.multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3(3.6 * tall, 1, 3.6 * tall)), p + Vector3(0, 0.06, 0)))
-			_lamp_halo.multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3(1.7, 1, 1.7)), p + Vector3(0, tall + 0.1, 0)))
+			_lamp_halo.multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3(1.7, 1, 1.7)), p + Vector3(0, tall + (-0.3 if twin else 0.1), 0)))
 			_lamp_pool.multimesh.set_instance_color(i, _lamp_tint(i))
 			_lamp_halo.multimesh.set_instance_color(i, _lamp_tint(i))
 	var neon: Array = objects.get("neon", [])
@@ -575,7 +577,8 @@ func step(dt: float) -> void:
 	if outskirts: outskirts.visible = not semantic and not below; outskirts.step(Vector2(focus.x, -focus.z), INF if env.fog_density < 1.0 else env.fog_depth_end + 60.0)      # thin haze hides nothing, however far
 	if road_boards: road_boards.step(dt, focus)
 	if light: works.step(dt, night, Vector3(light.hemi_sky.r, light.hemi_sky.g, light.hemi_sky.b) * light.hemi_intensity * 0.3 + Vector3.ONE * light.sun_intensity * 0.22 + Vector3.ONE * 0.05)
-	if fronts and map: fronts.step(dt, map, _nodes, func(i: int) -> float: return _far_to(i, Vector2(focus.x, -focus.z)))
+	# Balconies, sills and satellite dishes belong to other walls than the painted ones.
+	if fronts and map and Era.now.paint().is_empty(): fronts.step(dt, map, _nodes, func(i: int) -> float: return _far_to(i, Vector2(focus.x, -focus.z)))
 	if herbs and map: herbs.step(dt, map, _nodes, func(i: int) -> float: return _far_to(i, Vector2(focus.x, -focus.z)))
 	if festive.is_inside_tree(): festive.step(dt, self)
 	if _lamp_pool: (_lamp_pool.material_override as ShaderMaterial).set_shader_parameter("strength", minf(1.0, night * 0.95 * (1.0 + 0.7 * weather.wet)))
@@ -689,7 +692,7 @@ func _paint(coat: Dictionary) -> void:
 	var bright: float = Settings.get_value("paint_brightness") / 100.0
 	var full: float = Settings.get_value("paint_saturation") / 100.0
 	var way := Vector2.from_angle(deg_to_rad(coat.get("way", 0.0)))
-	rs.global_shader_parameter_set("wx_paint", Vector4(bright * coat.get("strength", 1.0) * even, full, coat.get("ribs", 1.5), 1.0))
+	rs.global_shader_parameter_set("wx_paint", Vector4(bright * coat.get("strength", 1.0) * even, full, 0.0, 1.0))
 	rs.global_shader_parameter_set("wx_paint_way", Vector4(way.x, way.y, coat.get("roofs", 0.3), coat.get("climb", 70.0)))
 	var tone := func(key: String, k: float) -> Vector3:
 		var c := Color(coat[key]).srgb_to_linear()

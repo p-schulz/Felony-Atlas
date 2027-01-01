@@ -2,6 +2,7 @@
 #include "loose.h"
 
 namespace osmcore {
+namespace gen { int deco_style(double way); }      // gen/deco.cpp
 
 void MapData::set_features(const Json &j) {
 	features.assign(j["kind"].size(), {});
@@ -16,6 +17,9 @@ void MapData::set_features(const Json &j) {
 	}
 	const auto &K = j["kind"].numbers();
 	for (size_t i = 0; i < K.size() && i < features.size(); i++) if (K[i] >= 0 && size_t(K[i]) < prop.size()) { features[i].prop = prop[size_t(K[i])]; features[i].home = home[size_t(K[i])]; features[i].green = green[size_t(K[i])]; }
+	// Buildings only, with the same dice as their crowns.
+	const auto &W = j["way"].numbers();
+	for (size_t i = 0; i < K.size() && i < features.size() && i < W.size(); i++) if (K[i] >= 0 && size_t(K[i]) < j["kinds"].size() && j["kinds"].items[size_t(K[i])].str.compare(0, 8, "building") == 0) features[i].deco = int8_t(gen::deco_style(W[i]));
 	for (double i : j["passage"].numbers()) if (size_t(i) < features.size()) features[size_t(i)].passage = true;
 	for (double i : j["listed"].numbers()) if (size_t(i) < features.size()) features[size_t(i)].listed = true;
 }

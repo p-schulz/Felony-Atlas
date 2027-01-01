@@ -1,6 +1,6 @@
 // A city that is painted, not built (eras/*.json, "paint"): a wall has one of two tones, whichever way it
 // looks, and gives off its colour itself. Lamps and headlights still fall on it. Off for any other city.
-global uniform vec4 wx_paint;      // brightness, saturation, how wide the ribs are (m), on
+global uniform vec4 wx_paint;      // brightness, saturation, -, on
 global uniform vec4 wx_paint_way;  // x, z: where the light side looks; how much of a roof shows; how high the colour climbs (m)
 global uniform vec3 wx_paint_dark; // the other side
 global uniform vec3 wx_paint_line; // edges towards the light

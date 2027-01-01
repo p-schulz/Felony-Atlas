@@ -58,6 +58,7 @@ var _slots: Array[int] = []        # which sign is painted where, -1 none
 var _fonts := {}
 var _icons: Texture2D
 var _wait := 0.0
+var _own := {}                    # how they look in another time (eras/<id>.json, signs)
 var _size := 1.0
 
 func _init(mats: Materials) -> void:
@@ -100,6 +101,7 @@ static func _shifted(b: BoxMesh) -> ArrayMesh:
 
 ## signs: OsmMap.signs(), shops: what places.json knows about them.
 func build(signs: Array, shops: Array, map: OsmMap = null) -> void:
+	_own = Era.now.data.get("signs", {})
 	pool = null; _lit.clear()
 	for l in _lamps: l.visible = false
 	list.clear(); _cells.clear(); _slots.fill(-1); _wait = 0.0
@@ -122,6 +124,7 @@ func build(signs: Array, shops: Array, map: OsmMap = null) -> void:
 		it.board = Color(board[0]); it.ink = board[1]
 		it.style = int(k[4][(dice >> 9) % k[4].length()]) % 3
 		it.neon = NEON[(dice >> 13) % NEON.size()]
+		if _own: _other_time(it, dice)
 		# Every firm has another way of writing its name.
 		it.text = it.name if it.name else tr(k[1])
 		it.under = tr(k[1]) if it.name and it.name.to_lower().find(tr(k[1]).to_lower()) < 0 and (dice >> 17) % 3 else ""
@@ -145,6 +148,13 @@ func build(signs: Array, shops: Array, map: OsmMap = null) -> void:
 				if absf(d.dot(Vector2(it.nx, it.ny))) < 0.6: it.W = clampf(minf(it.W, d.length() - 0.15), 0.8, it.W)
 	if map: _grow(map)
 	_place()
+## Another time: all of them black boxes with tubes in few colours.
+func _other_time(it: Dictionary, dice: int) -> void:
+	var inks: Array = _own.inks
+	var fonts: PackedStringArray = str(_own.fonts).split(" ")
+	it.board = Color(_own.board); it.neon = Color(inks[(dice >> 13) % inks.size()])
+	it.ink = 3 if it.neon.g < 0.4 else 0
+	it.font = fonts[dice % fonts.size()]; it.style = NEON_BOARD
 ## More of them, where the house is high enough: down the front, over the door, on the roof.
 func _grow(map: OsmMap) -> void:
 	var more: Array[Dictionary] = []
@@ -154,11 +164,12 @@ func _grow(map: OsmMap) -> void:
 		while up < 34.0 and map.shot_blocked(it.x - it.nx * 0.9, it.y - it.ny * 0.9, it.h + 4.4 + up): up += 1.0
 		var at := { "x": it.x, "y": it.y, "h": it.h, "nx": it.nx, "ny": it.ny, "word": it.word, "slot": -1, "icon": it.icon, "line": it.line, "under": "", "side": it.side, "board": it.board, "ink": it.ink, "neon": NEON[(dice >> 3) % NEON.size()], "font": it.font, "of": it }
 		if it.word in CANOPY and it.W > 2.4 and (dice >> 8) % 4 and not map.shot_blocked(it.x + it.nx * 1.3, it.y + it.ny * 1.3, it.h + 3.6): it.style = OVER_DOOR
-		if it.word in TALL and up >= 4.0 and (dice >> 12) % 100 < 62:
+		if _own: at.neon = it.neon
+		if (it.word in TALL or _own) and up >= 4.0 and (dice >> 12) % 100 < int(_own.get("down", 62)):
 			var t: String = tr(it.line).to_upper()
 			if t.length() > 8 or " " in t: t = str(it.word)
 			var q := at.duplicate()
-			q.text = t; q.style = DOWN; q.H = clampf(t.length() * 0.74 + 0.5, 2.6, minf(up - 0.6, 7.0)); q.W = q.H / 5.2; q.icon = it.icon
+			q.text = t; q.style = DOWN; q.H = clampf(t.length() * (1.1 if _own else 0.74) + 0.5, 2.6, minf(up - 0.6, 11.0 if _own else 7.0)); q.W = q.H / 5.2; q.icon = it.icon
 			more.append(q)
 		if it.word in ROOF and up >= 6.0 and up < 34.0 and (dice >> 20) % 100 < 45:
 			var q := at.duplicate()
@@ -311,14 +322,26 @@ func _paint() -> void:
 		_sign(it, W, SLOT.y)
 	_painter.draw_set_transform(Vector2.ZERO)
 
+## A frame with stepped corners, as tubes: every corner goes in twice.
+func _steps(r: Rect2, s: float, ink: Color) -> void:
+	var p := PackedVector2Array()
+	for q: Array in [[r.position, Vector2(1, 1)], [Vector2(r.end.x, r.position.y), Vector2(-1, 1)], [r.end, Vector2(-1, -1)], [Vector2(r.position.x, r.end.y), Vector2(1, -1)]]:
+		var l: Array[Vector2] = [Vector2(0, 2), Vector2(1, 2), Vector2(1, 1), Vector2(2, 1), Vector2(2, 0)]
+		if q[1].x * q[1].y < 0.0: l.reverse()
+		for v in l: p.append(q[0] + v * s * q[1])
+	p.append(p[0])
+	for k: Array in [[11.0, 0.14], [7.0, 0.28]]: _painter.draw_polyline(p, Color(ink, k[1]), k[0])
+	_painter.draw_polyline(p, ink.lightened(0.25), 3.0)
 ## Letters one below the other in a frame of tubes.
 func _down(it: Dictionary, W: float, H: float) -> void:
 	var c := _painter
 	var ink: Color = it.neon
 	c.draw_rect(Rect2(0, 0, W, H), Color("100e16"))
-	for r in 3: c.draw_rect(Rect2(9 - r * 2, 9 - r * 2, W - 18 + r * 4, H - 18 + r * 4), Color(ink, 0.26 - 0.07 * r), false, 4.0 + 4.0 * r)
-	c.draw_rect(Rect2(9, 9, W - 18, H - 18), ink.lightened(0.4), false, 4.0)
-	var f: FontFile = _fonts.tall
+	if _own: _steps(Rect2(9, 9, W - 18, H - 18), 9.0, ink)
+	else:
+		for r in 3: c.draw_rect(Rect2(9 - r * 2, 9 - r * 2, W - 18 + r * 4, H - 18 + r * 4), Color(ink, 0.26 - 0.07 * r), false, 4.0 + 4.0 * r)
+		c.draw_rect(Rect2(9, 9, W - 18, H - 18), ink.lightened(0.4), false, 4.0)
+	var f: FontFile = _fonts.round if _own else _fonts.tall
 	var step: float = (H - 50.0) / str(it.text).length()
 	var size := int(minf(step * 1.12, W * 1.05))
 	for i in str(it.text).length():
@@ -340,13 +363,15 @@ func _sign(it: Dictionary, W: float, H: float) -> void:
 		return
 	var neon: bool = it.style == 2
 	var board: Color = it.board
-	if neon: board = board.darkened(0.55) if board.get_luminance() < 0.3 else Color("17151c")
+	if _own: pass
+	elif neon: board = board.darkened(0.55) if board.get_luminance() < 0.3 else Color("17151c")
 	var ink: Color = it.neon if neon else INKS[it.ink]
 	c.draw_rect(Rect2(0, 0, W, H), board)
 	# Light falls from above; below it the board is darker.
 	c.draw_polygon([Vector2(0, 0), Vector2(W, 0), Vector2(W, H), Vector2(0, H)], [board.lightened(0.16), board.lightened(0.1), board.darkened(0.16), board.darkened(0.1)])
 	var kind := hash(it.text) & 3
-	if neon:
+	if _own: _steps(Rect2(8, 8, W - 16, H - 16), 7.0, ink)
+	elif neon:
 		for r in 3: c.draw_rect(Rect2(8 - r * 2, 8 - r * 2, W - 16 + r * 4, H - 16 + r * 4), Color(ink, 0.28 - 0.08 * r), false, 3.0 + 4.0 * r)
 		c.draw_rect(Rect2(8, 8, W - 16, H - 16), ink.lightened(0.35), false, 2.5)
 	elif kind == 0: c.draw_rect(Rect2(7, 7, W - 14, H - 14), ink, false, 3.0); c.draw_rect(Rect2(13, 13, W - 26, H - 26), Color(ink, 0.6), false, 1.5)

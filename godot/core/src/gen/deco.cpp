@@ -233,13 +233,15 @@ double short_side(const Pts &r, V2 &u) {
 }
 } // namespace
 
+int deco_style(double way) { return int(dice(way * 3 + 1) * 6) % 6; }
+
 bool plan_deco(Gen &g, const Footprint &fp, const Pts &outer, double area, double height, DecoPlan &P) {
 	const Options &o = g.o;
 	const Tags &t = *fp.tags;
 	if (fp.part || t["historic"] || t["name"] || t["heritage"] || listed(t) || area < 90 || height < 7.5) return false;
 	const double id = double(fp.osm.id);
 	P = DecoPlan(); P.fp = &fp;
-	P.style = int(dice(id * 3 + 1) * 6) % 6;
+	P.style = deco_style(id);
 	if (area < 300 || !fp.holes.empty() || dice(id * 7 + 3) >= o.towers) return true;
 	Pt c;
 	for (const Pt &q : outer) { c.x += q.x / double(outer.size()); c.y += q.y / double(outer.size()); }

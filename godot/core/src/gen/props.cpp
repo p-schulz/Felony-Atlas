@@ -218,6 +218,28 @@ Item stand(Stream &r) {
 		m.panel("signage", neon_key(word, colour), at(b, n, 0.865), n, 2.2, h + 2.25, h + 2.75);
 	}, {}, colour };
 }
+// The same in Nocturne: a black drum in steps with ribs, a lit ring below the roof, papers under the counter.
+Item kiosk(Stream &r) {
+	const char *word = pick(r, STAND_WORDS);
+	const int colour = r.below(3) ? 6 : 4;        // red, now and then amber
+	return { "food_stand", 2.9, 3.1, [=](Maker &m, C2 c, V2 u, V2 n, double h) {
+		const C2 b = at(c, n, -0.15);
+		m.cyl("prop", "era_trim", b, 1.28, h - 0.05, h + 0.18, 8);
+		m.cyl("prop", "era_deep", b, 1.18, h + 0.18, h + 2.12, 8);
+		for (int k = 0; k < 8; k++) {
+			const double a = (k / 8.0) * PI * 2, x = fd::cos(a), y = fd::sin(a);
+			if (x * n.x + y * n.y > 0.72) continue;
+			m.box("prop", "era_trim", { b.x + x * 1.19, b.y + y * 1.19 }, { -y, x }, 0.14, 0.1, h + 0.18, h + 2.12);
+		}
+		m.box("prop", "era_trim", at(b, n, 1.05), u, 1.5, 0.5, h + 0.92, h + 1.0);
+		m.panel("prop", "era_lit", at(b, n, 1.19), n, 1.05, h + 1.06, h + 1.95);
+		m.cyl("prop", "era_lit", b, 1.22, h + 2.12, h + 2.24, 8);
+		for (int k = 0; k < 3; k++) { const double R = 1.45 - 0.38 * k; m.cyl("prop", k == 1 ? "era_trim" : "era_deep", b, R, h + 2.24 + 0.2 * k, h + 2.44 + 0.2 * k, 8); }
+		m.cyl("prop", "era_trim", b, 0.1, h + 2.84, h + 3.5, 6, 0.02);
+		m.box("signage", "sign_back", at(b, n, 1.3), u, 1.9, 0.1, h + 2.26, h + 2.76);
+		m.panel("signage", neon_key(word, colour), at(b, n, 1.355), n, 1.8, h + 2.29, h + 2.73);
+	}, {}, colour };
+}
 // A lit poster case on two sides.
 Item city_light() {
 	return { "city_light", 1.5, 0.5, [](Maker &m, C2 c, V2 u, V2 n, double h) {
@@ -552,7 +574,7 @@ struct Props {
 		if (n == "bike_rack") return bike_rack(r, g.o.parked_vehicles);
 		if (n == "picnic") return picnic();
 		if (n == "vending") return vending(r);
-		if (n == "stand") return stand(r);
+		if (n == "stand") return g.o.kiosks > 0 ? kiosk(r) : stand(r);
 		return cart(r);
 	}
 	// clear: distance to keep from ways, negative for the default.

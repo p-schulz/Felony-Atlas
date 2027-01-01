@@ -220,6 +220,9 @@ var era := Era.TODAY
 func set_era(e: Era) -> void:
 	if e.id == era: return
 	era = e.id
+	# The walls of a painted city are a sheet of their own, in memory only as long as it is there.
+	var walls: TextureLayered = load(DIR + "deco.webp") if e.paint() else null
+	for p: String in surface: surface[p].set_shader_parameter("deco", walls)
 	_looks.update(looks_of(e))
 func looks_of(e: Era) -> Image:
 	if e.id == Era.TODAY: return _today

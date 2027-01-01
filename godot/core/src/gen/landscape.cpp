@@ -218,6 +218,22 @@ double furniture(Gen &g, std::string_view kind, double px, double py, double h, 
 	const double ux = fd::cos(yaw), uy = fd::sin(yaw);
 	if (kind == "street_lamp") {
 		const double H = parse_length(t["height"]).value_or(6), ax = px + tw.x * 1.3, ay = py + tw.y * 1.3;
+		if (g.o.twin_lamps > 0) {
+			// Nocturne: a stepped foot, a pole with edges, an arm to either side, a lantern below each end.
+			const V2 al{ -tw.y, tw.x };
+			for (int k = 0; k < 3; k++) box("pole", k == 1 ? "era_trim" : "era_deep", px, py, tw.x, tw.y, 0.5 - 0.12 * k, 0.5 - 0.12 * k, h - 0.1 + (k ? 0.2 + 0.25 * k : 0), h + 0.35 + 0.25 * k);
+			cyl("pole", "era_deep", px, py, 0.085, h + 0.85, h + H + 0.1, 6);
+			box("pole", "era_deep", px, py, tw.x, tw.y, 1.7, 0.07, h + H - 0.02, h + H + 0.07);
+			box("pole", "era_trim", px, py, tw.x, tw.y, 0.9, 0.09, h + H + 0.07, h + H + 0.13);
+			box("pole", "era_deep", px, py, tw.x, tw.y, 0.34, 0.09, h + H + 0.13, h + H + 0.42);
+			box("pole", "era_trim", px, py, tw.x, tw.y, 0.11, 0.11, h + H + 0.13, h + H + 0.72);
+			for (double s : { -0.72, 0.72 }) {
+				const double lx = px + tw.x * s, ly = py + tw.y * s;
+				cyl("street_light", "era_lit", lx, ly, 0.15, h + H - 0.52, h + H - 0.10, 6);
+				box("pole", "era_deep", lx, ly, al.x, al.y, 0.36, 0.36, h + H - 0.10, h + H - 0.02); box("pole", "era_deep", lx, ly, al.x, al.y, 0.2, 0.2, h + H - 0.60, h + H - 0.52);
+			}
+			return 0.25;
+		}
 		if (g.o.scenery) {
 			// A foot, a pole that gets thinner and bends over the street, a flat head.
 			MeshBuf &buf = ms.get("pole", "pole_metal");
@@ -719,7 +735,8 @@ void emit_landscape(Gen &g, const HeightFn &surface) {
 			else if (r > 0) out.points.insert(out.points.end(), { x, y, r });
 			if (std::string_view(kind) == "street_lamp") {
 				const double H = parse_length(t["height"]).value_or(6);
-				out.lamps.insert(out.lamps.end(), { x + to_way.x * 1.3, y + to_way.y * 1.3, h, H });
+				const double arm = o.twin_lamps > 0 ? 0.05 : 1.3;
+				out.lamps.insert(out.lamps.end(), { x + to_way.x * arm, y + to_way.y * arm, h, H });
 				out.knock.push_back({ x, y, h, H, "lamp", f, int(out.lamps.size() / 4) - 1 });
 			}
 		}
@@ -742,14 +759,14 @@ void emit_landscape(Gen &g, const HeightFn &surface) {
 				if (total < 16) continue;
 				const Str cls(p.cls);
 				const bool wide = p.travel >= 7 || cls.starts("trunk") || cls.starts("primary") || cls.starts("secondary"), both = walk(p.left) && walk(p.right);
-				const double H = wide ? 8 : 6, step = wide ? 32 : 26;
+				const double H = wide ? 8 : 6, step = o.twin_lamps > 0 ? o.twin_lamps : wide ? 32 : 26, arm = o.twin_lamps > 0 ? 0.05 : 1.3;
 				int k = 0;
 				for (double sl = 9 + hash2(double(e.way_ids[0]), 5) * 8; sl < total - 9; sl += step, k++) for (int sd : { 1, -1 }) {
 					if (!walk(sd > 0 ? p.left : p.right)) continue;
 					if (!wide && both && (k % 2 == 0) != (sd > 0)) continue;
 					const AlongPt c = along(e.tp.P, e.tp.cum, sl + (wide && sd < 0 ? step / 2 : 0), sd * ((sd > 0 ? p.hwL : p.hwR) + 0.7));
 					if (std::fabs(c.x) > half - 2 || std::fabs(c.y) > half - 2) continue;
-					if (near(lamps, c.x, c.y, wide ? 16 : 13) || near(keep, c.x, c.y, 5) || near(objs, c.x, c.y, 0.8) || pl.in_building(c.x, c.y, 0.8) || pl.carriageway(c.x, c.y, hit) || (o.rail_tunnels && over_pit(g, c.x, c.y))) continue;
+					if (near(lamps, c.x, c.y, o.twin_lamps > 0 ? step * 0.45 : wide ? 16 : 13) || near(keep, c.x, c.y, 5) || near(objs, c.x, c.y, 0.8) || pl.in_building(c.x, c.y, 0.8) || pl.carriageway(c.x, c.y, hit) || (o.rail_tunnels && over_pit(g, c.x, c.y))) continue;
 					const V2 to_way{ sd * c.ty, -sd * c.tx };
 					const double h = surface(c.x, c.y);
 					const int f = g.feat("furniture", "street_lamp", e.way_ids[0]);
@@ -758,7 +775,7 @@ void emit_landscape(Gen &g, const HeightFn &surface) {
 					Barrier row;
 					furniture(g, "street_lamp", c.x, c.y, h, fd::atan2(c.ty, c.tx), to_way, t, f, 0, row);
 					out.points.insert(out.points.end(), { c.x, c.y, 0.2 });
-					out.lamps.insert(out.lamps.end(), { c.x + to_way.x * 1.3, c.y + to_way.y * 1.3, h, H });
+					out.lamps.insert(out.lamps.end(), { c.x + to_way.x * arm, c.y + to_way.y * arm, h, H });
 					out.knock.push_back({ c.x, c.y, h, H, "lamp", f, int(out.lamps.size() / 4) - 1 });
 					lamps.put(c.x, c.y, { c.x, c.y, 0 }); objs.put(c.x, c.y, { c.x, c.y, 0.2 });
 				}

@@ -1737,3 +1737,15 @@ Sofas, chairs and beds were made of boxes, like the shelves. Shelves still are. 
 - **Searchlights** (`scripts/world/searchlights.gd`, key `searchlights`: how many, which colour): seven round the start, on flat roofs or squares, with beams of 620 m that wander slowly. By day they are weaker, in rain and fog stronger. They light nothing and cast no shadow: one cone each. Nothing blinks, so the switch for flashing lights does not touch them.
 - Pictures of clothes: `tests/shot.gd` with `dress=nocturne scene=people`.
 - Test: `only=eras`.
+
+## Nocturne, stage 3: facades, signs, lamps, kiosks
+
+- **Needs new libraries** (the same rebuild as stage 2) **and Nocturne cities made again.** With old libraries the walls are there but do not match their crowns; lamps and stands are today's. Any other city stays as it is.
+- **Six walls** (`tools/paint-deco.py`, `assets/textures/deco.webp`, eight sheets of 12 x 12 m): flutes with folded panels; window pairs below stepped heads and a zigzag every fourth storey; panes with a gleam each; ribbons with three lines of speed; round-headed halls lit blue, four storeys high; lancets with a chevron across the front. The top storeys get suns, portholes or a row of lancets, the ground floor shop windows with a fanlight and a gold line.
+- **The pattern is fitted to the wall** (`deco_at` in `shaders/surface.gdshaderinc`): no chevron, sun or arch is cut at a corner. One house has one kind all round, and the crown that belongs to it: the library puts the kind into the number of the house (`set_deco`).
+- The sheet says what is where, not in which colour: how far forward, glass, gold. Colours come from the paint, so its settings work on all of it. It is loaded in Nocturne only; one more texture, 11 MB at most in memory.
+- **Signs** (key `signs`): black boxes with stepped tubes, red, now and then peach or amber. Most shops with enough wall above them have letters down the front, up to 11 m.
+- **Lamps** (generator key `twin_lamps`: m between two): two lanterns on a pole with edges, every 24 m. **Kiosks** (`kiosks`): food stands become black drums with a lit ring and a stepped roof, in the same places.
+- Balconies, sills, air conditioners and satellite dishes are off there.
+- Triangles in the test views: at most 3 % more than stage 2. The limit of the plan is 15 %. Frame rate on a real graphics card not measured.
+- Test: `only=eras`.
