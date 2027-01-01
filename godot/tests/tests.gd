@@ -2049,10 +2049,21 @@ func t_below() -> void:
 	ok(u._begun and not u._stood, "the stations are not put up all at once")
 	for n in 20000: if not u._stood: u._build(0.0)
 	ok(u._stood and u._root.get_child_count() > 100, "but bit by bit", u._root.get_child_count())
+	# No stairs without an end: every hole in the pavement takes whoever walks into it below.
+	p = Game.player
+	var shut := []
+	for w: Dictionary in Game.world.city.wells:
+		var v := Vector2.from_angle(w.yaw)
+		var k := Intent.new(); k.move = v
+		p.stand(w.x - v.x * 1.2, w.y - v.y * 1.2, w.h, w.yaw)
+		for n in 160:
+			p.update(0.03, k, []); u.update(0.03)
+			if u.on(): break
+		if not u.on(): shut.append([roundi(w.x), roundi(w.y)])
+	ok(Game.world.city.wells.size() > 10 and shut.is_empty(), "all its stairs lead down", shut)
 	var view: TrafficView = main.view
 	ok(view.get_children().all(func(o: GeometryInstance3D) -> bool: return o.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF or o.material_override.next_pass == null), "no ink lines in the shadows")
 	u.dive()
-	p = Game.player
 	ok(u.on() and not Game.map.blocked(p.x, p.y, p.h), "down by cheat", p.h)
 	# From the upper level one walks to a platform by the stairs.
 	var st: Dictionary = u.metro.stations.filter(func(o: Dictionary) -> bool: return o.platforms.size() > 0)[0]

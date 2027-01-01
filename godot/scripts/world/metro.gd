@@ -60,7 +60,8 @@ func design(below: Array, wells: Array, gates: Array) -> bool:
 		var most := 3
 		for k: int in beside: if beside[k] > most: most = beside[k]; p.layer = k
 	_lay_tracks(rails)
-	if pads.is_empty(): pads = _invent(rails, wells, gates)
+	# Stairs far from every mapped platform (it may lie outside the map) get a small station of their own.
+	pads += _invent(rails, wells.filter(func(q: Dictionary) -> bool: return not pads.any(func(p: Dictionary) -> bool: return _far(Vector2(q.x, q.y), p.poly) < REACH)), gates if pads.is_empty() else [])
 	if pads.is_empty(): return false
 	_gather(pads)
 	if stations.is_empty(): return false
@@ -318,6 +319,8 @@ func _along_platform(l: PackedVector3Array, p: Dictionary, z: float) -> PackedVe
 			var d: Vector2 = q - p.at
 			if absf(d.dot(p.dir)) < p.len / 2.0 + 9.0 and absf(d.dot(p.dir.orthogonal())) < p.half + 9.0 and _near(q, p.poly) < 5.2 and (o.is_empty() or o[-1].distance_to(q) > 0.5): o.append(q)
 	return o
+## m from a platform, 0 on it.
+static func _far(q: Vector2, poly: PackedVector2Array) -> float: return 0.0 if Geometry2D.is_point_in_polygon(q, poly) else _near(q, poly)
 static func _near(q: Vector2, poly: PackedVector2Array) -> float:
 	var d := INF
 	for i in poly.size(): d = minf(d, Geometry2D.get_closest_point_to_segment(q, poly[i], poly[(i + 1) % poly.size()]).distance_to(q))
@@ -340,12 +343,14 @@ func _ways_in(wells: Array, gates: Array) -> void:
 		if ins.any(func(o: Dictionary) -> bool: return Vector2(o.x - g.x, o.y - g.y).length() < 16.0): continue
 		ins.append({ "x": g.x, "y": g.y, "h": 0.0, "name": g.get("name", ""), "well": null })
 	# Every station gets one first, then the rest go where they are nearest.
-	var pick := func(e: Dictionary, bare: bool) -> Dictionary:
+	var pick := func(e: Dictionary, bare: bool, far := REACH) -> Dictionary:
 		var best := {}
-		var far := REACH
 		for s in stations:
 			if bare and s.has("doors"): continue
-			var d: float = Vector2(e.x, e.y).distance_to(s.at) + (40.0 if e.name and s.name and e.name != s.name else 0.0)
+			# From its platforms: they are long, and the stairs are often at their far end.
+			var d := INF
+			for p: Dictionary in s.platforms: d = minf(d, _far(Vector2(e.x, e.y), p.poly))
+			d += minf(20.0, Vector2(e.x, e.y).distance_to(s.at) * 0.05) + (40.0 if e.name and s.name and e.name != s.name else 0.0)
 			if d < far: far = d; best = s
 		return best
 	ins.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return (a.well != null) and b.well == null)
@@ -356,6 +361,10 @@ func _ways_in(wells: Array, gates: Array) -> void:
 			ins.erase(e)
 			if e.well and _passage(e, s): s.doors = s.get("doors", 0) + 1
 			elif _hatch(e, s): s.doors = s.get("doors", 0) + 1
+	# The hole in the street is there: no stairs without an end, however far it is.
+	for e: Dictionary in ins: if e.well:
+		var s: Dictionary = pick.call(e, false, INF)
+		_hatch(e, s); s.doors = s.get("doors", 0) + 1
 	for s in stations: plan.furnish(s.room)
 ## A door that is used with the button: no room for stairs.
 func _hatch(e: Dictionary, s: Dictionary) -> bool:
@@ -364,11 +373,11 @@ func _hatch(e: Dictionary, s: Dictionary) -> bool:
 	if e.well == null and doors.any(func(o: Dictionary) -> bool: return Vector2(o.x, o.y).distance_to(at) < 14.0): return false
 	var r: Rooms.Room = s.room
 	var n := int(s.get("hatches", 0))
-	if n > (3 if e.well == null else 7): return false
+	if e.well == null and n > 3: return false
 	s.hatches = n + 1
 	@warning_ignore("integer_division")
-	var q := r.point((r.long / 2.0 - 1.0 - 2.5 * (n / 4)) * (1 if n % 2 == 0 else -1), 2.6 if n % 4 < 2 else -2.6)
-	doors.append({ "x": e.x, "y": e.y, "h": e.h, "bx": q.x, "by": q.y, "bh": s.z + UP, "yaw": r.yaw, "name": e.name if e.name else s.name, "well": e.well, "cut": e.well != null })
+	var q := r.point((r.long / 2.0 - 1.0 - fmod(2.5 * (n / 4), maxf(2.5, r.long / 2.0 - 1.0))) * (1 if n % 2 == 0 else -1), 2.6 if n % 4 < 2 else -2.6)
+	doors.append({ "x": e.x, "y": e.y, "h": e.h, "bx": q.x, "by": q.y, "bh": s.z + UP, "yaw": e.well.yaw if e.well else r.yaw, "name": e.name if e.name else s.name, "well": e.well, "cut": e.well != null })
 	r.keep.append([q, r.yaw, 1.0, 1.0])
 	return true
 func _free(a: Vector2, b: Vector2, storey: int, wide: float) -> bool:

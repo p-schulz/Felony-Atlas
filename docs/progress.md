@@ -1841,3 +1841,11 @@ Sofas, chairs and beds were made of boxes, like the shelves. Shelves still are. 
 
 - Places and things on the city map and the small map are pictures instead of letters and dots: burger, martini glass, barber pole, petrol pump. Food, bars and businesses go by their sign: pizza, coffee, ice cream, beer, dice, washing machine.
 - One sheet, drawn for this game by `tools/make-map-icons.py` (`assets/icons/map.svg`, `MapIcons`). On the small map the important ones are drawn first, and the others only where there is room.
+
+## Underground: no stairs without an end
+
+- In the large Stuttgart 16 of 39 stairs in the pavement ended at a dark wall, in the small one 13 of 21. An entrance was only joined to a station whose middle was within 130 m, and platforms are long.
+- Now the distance counts from the platforms. Stairs far from any mapped platform, because it lies outside the map, get a small station on their tracks. What is still left leads to the nearest station.
+- A stair without room for a passage of its own kept the heading of the station instead of its own, and the step underground never came.
+- Two stairs were blocked by a building site fence and by a bicycle rack. The generator keeps fences, barriers and street furniture out of them (`by_well`); this needs the new library, and worlds made before keep theirs. There the button works along the whole flight.
+- Test: `only=below` walks down every one.

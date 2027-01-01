@@ -187,6 +187,7 @@ bool over_pit(const Gen &g, double x, double y);
 void add_open_cut(Gen &g, const Pts &quad, double floor);          // a hole in all that lies on the ground there
 void clean_streets(Gen &g);                    // pavements.cpp: where streets, pavements and crossings meet
 void emit_wells(Gen &g, struct Places &pl, const HeightFn &surface);  // wells.cpp
+bool by_well(const Gen &g, double x, double y, double off);
 
 // ---------- earthworks.cpp ----------
 std::shared_ptr<Mounds> add_mounds(Gen &g);

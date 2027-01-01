@@ -652,7 +652,7 @@ void emit_landscape(Gen &g, const HeightFn &surface) {
 			const Pts D = densify_line(piece, 1);
 			std::vector<uint8_t> in;
 			bool any = false;
-			for (const Pt &d : D) { in.push_back(pl.carriageway(d.x, d.y, hit) || by_ramp(d)); any |= in.back() != 0; }
+			for (const Pt &d : D) { in.push_back(pl.carriageway(d.x, d.y, hit) || by_ramp(d) || by_well(g, d.x, d.y, 0.4)); any |= in.back() != 0; }
 			if (!any) { lines.push_back(piece); continue; }
 			Pts cur;
 			for (size_t i = 0; i <= D.size(); i++) {
@@ -711,6 +711,7 @@ void emit_landscape(Gen &g, const HeightFn &surface) {
 			} else if (!pl.to_curb(x, y)) continue;
 			if (more && pl.in_building(x, y, 0.15)) continue;
 			if (o.rail_tunnels && over_pit(g, x, y)) continue;
+			if (by_well(g, x, y, Str(kind).in({ "bicycle_parking", "shelter" }) ? 3.5 : 0.4)) continue;
 			Tags one;
 			if (more && Str(more) == "recycling") {
 				// Often every container is a point of its own: then each is one, and they keep apart.

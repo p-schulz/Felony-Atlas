@@ -237,7 +237,11 @@ func near() -> Dictionary:
 	for d in doors:
 		if metro:
 			# Stairs are walked; the button is for whoever finds something standing in the way.
-			if d.well and not down and (absf(d.h - p.h) > 1.5 or Vector2(d.x - p.x, d.y - p.y).length() > 1.3): continue
+			if d.well and not down:
+				var q := (Vector2(p.x, p.y) - Vector2(d.x, d.y)).rotated(-float(d.yaw))
+				var in_it: bool = q.x > 0.0 and q.x < float(d.well.len) and absf(q.y) < float(d.well.wide) / 2.0 and p.h < d.h + 0.5
+				if in_it or absf(d.h - p.h) < 1.5 and q.length() < 1.3: return d
+				continue
 			if (Vector2(d.bx - p.x, d.by - p.y).length() < REACH and absf(d.bh - p.h) < 1.5) if down else (Vector2(d.x - p.x, d.y - p.y).length() < REACH and absf(d.h - p.h) < 1.5): return d
 		elif Vector2(d.bx - p.x, d.by - p.y).length() < REACH and (down or absf(d.h - p.h) < 1.5): return d
 	return {}
