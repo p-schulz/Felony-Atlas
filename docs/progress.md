@@ -1774,3 +1774,13 @@ Sofas, chairs and beds were made of boxes, like the shelves. Shelves still are. 
 - Its engine is the sound of the tank, slowed down. No new sound files.
 - Triangles: 1.7 to 3 % more. Frame rate on a real graphics card not measured.
 - Test: `only=eras`.
+
+## Films in the light of Nocturne
+
+- **Every film in the game**, in any city and era: black walls with a trace of their own drawing, lit edges, warm windows in groups, a sky like rust, dull lawns (`World.dusk`, `Main._dusks`, `wx_paint.z` in `surface.gdshaderinc`). Houses keep their shape and their own windows. Light and colours come from `eras/nocturne.json`, so there is one place to change them.
+- It comes and goes in 1.3 s; a film that begins in the dark has it from the first picture. Before the camera is back at the player the city is as it was.
+- **Options > Graphics > Films**: dark city (default), ink (as it was until now), the city as it is. The ink look for playing and before the story pages is a setting of its own as before.
+- Developers: the page "Paint" shows this light in any city and its sliders count for films, too.
+- Trailers stay as they are; `tests/film.tscn` takes `dark`. Nothing was rendered again.
+- Below the horizon a painted sky is dark: where a tile is not loaded yet, there was a hole of orange light.
+- Test: `only=ink`.

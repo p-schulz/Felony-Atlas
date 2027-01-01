@@ -847,7 +847,7 @@ func _rays() -> void:
 		(screen.material as ShaderMaterial).set_shader_parameter("sun_at", at)
 	if k != _shine: _shine = k; (screen.material as ShaderMaterial).set_shader_parameter("rays", k)
 var _shine := 0.0
-## The ink look (Settings "inked", shaders/ink.gdshaderinc): black, two tones and red. On all the time, or in films only;
+## The ink look (Settings "inked", shaders/ink.gdshaderinc): black, two tones and red. On all the time, before the story pages, or in films (Settings "films");
 ## the trailers show the city as it is. "moves": while playing only what moves is drawn in ink, films are ink as a whole.
 var _inked := false
 ## It turns to ink and back again, in the steps of the comic: before a page (paged, ComicPages), and with a film.
@@ -864,11 +864,20 @@ const ACCENTS := {
 	"petrol": [Vector3(0.03, 0.24, 0.27), Vector3(0.07, 0.55, 0.58), Vector3(0.42, 0.82, 0.78)], "violet": [Vector3(0.24, 0.08, 0.36), Vector3(0.52, 0.20, 0.72), Vector3(0.80, 0.52, 0.92)],
 	"none": [Vector3(0.40, 0.05, 0.05), Vector3(0.784, 0.094, 0.078), Vector3(0.95, 0.36, 0.20)] }
 const TURN := 1.3                  # s
+## Films in any city have the light of Nocturne: black houses, a sky like rust (Settings "films", World.dusk). It comes and goes
+## like the ink. Trailers only with film.dark.
+var _dim := 0.0
+func _dusks(dt: float) -> void:
+	var to := 1.0 if menu.painting() or Settings.get_value("films") == "dark" and Cinema.on and (not film.title or film.dark) and not film.homeward() else 0.0
+	_dim = to if veil.off or Cinema.on and to > 0.0 and film.rising() else move_toward(_dim, to, dt / TURN)
+	var k := snappedf(smoothstep(0.0, 1.0, _dim), 0.05)
+	if k != world.dusk: world.dusk = k; world.apply_lighting()
 func _inks(dt := 0.0) -> void:
 	var look: String = Settings.get_value("inked")
-	var to := 1.0 if paged or look in ["films", "moves"] and Cinema.on and not film.title and not film.homeward() else 0.0
+	var to := 1.0 if paged or Settings.get_value("films") == "ink" and Cinema.on and not film.title and not film.homeward() else 0.0
 	# A film that comes out of the dark is ink from its first picture on.
 	turned = to if veil.off or Cinema.on and to > 0.0 and film.rising() else move_toward(turned, to, dt / TURN)
+	_dusks(dt)
 	var k: float = 0.0 if world.semantic else 1.0 if look == "always" or menu.inking() and look != "moves" or turned >= 1.0 else ComicPages.held(turned * TURN) / TURN
 	if k != world.inked: _inked = k > 0.0; world.inked = k; world.apply_lighting(); _apply_screen()
 	var moves := look == "moves" and k < 1.0 and not world.semantic and not (Cinema.on and (film.title and not film.drawn or film.homeward()))

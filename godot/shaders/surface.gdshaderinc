@@ -295,6 +295,15 @@ vec3 painting(int kind, inout vec3 albedo, inout float glass, vec3 face, vec3 po
 	vec3 c = pt_plane(seed, face, up, grain);
 	albedo = vec3(0.10, 0.095, 0.13) * (0.7 + 0.6 * grain);
 	if (kind != FACADE) return c * (0.7 + 0.6 * smoothstep(0.02, 0.30, tone) + 0.7 * smoothstep(0.58, 0.75, tone)) * (1.0 - 0.7 * glass);
+	if (wx_paint.z > 0.5) {
+		albedo *= 0.35;                              // a low sun does not paint them red
+		// A city of any other time, for the length of a film: black walls with a trace of their own drawing, their own windows.
+		float line = 0.05 + 1.2 * px, edge = whole.x > 0.0 ? max(step(at.x, line), step(whole.x - line, at.x)) : 0.0;
+		if (whole.y > 0.0) edge = max(edge, step(whole.y - line, high));
+		vec3 w = c * (0.28 + 0.34 * smoothstep(0.02, 0.45, tone)) + wx_paint_line * 0.05 * smoothstep(0.10, 0.55, tone);
+		w = mix(w, wx_paint_line, edge * mix(0.35, 0.7, lit) * (1.0 - smoothstep(0.3, 1.0, px)));
+		return mix(w, vec3(0.0009, 0.0009, 0.003) + c * 0.10 * lit, glass);
+	}
 	int style = int(seed + 0.5) % 6;
 	vec2 uv, k; ivec2 piece;
 	vec2 many = floor(whole / 3.0 / lx_size + 0.5) * step(0.5, whole);
@@ -582,12 +591,14 @@ void fragment() {
 		float along = (abs(n.y) < 0.5 ? UV.x : UV.y) * max(v_kind.z, 0.01), pool = 0.5 + 0.5 * cos(6.28318 * (along / 10.0 - 0.5));
 		vec3 lamps = lx_lamp * (n.y < -0.5 ? 0.35 : 0.55 + 0.6 * pool * pool);
 		vec3 above = covered ? lamps : hemisphere(n);
-		bool painted = wx_paint.w > 0.5 && !covered && (kind == FACADE || kind == PANEL && v_kind.y < 7.5 || kind == ROOF || kind == TILES);
+		bool painted = wx_paint.w > 0.0 && !covered && (kind == FACADE || kind == PANEL && v_kind.y < 7.5 || kind == ROOF || kind == TILES);
 		vec3 coat = vec3(0.0);
+		// In a dark film no lawn is green.
+		if (wx_paint.z > 0.5 && !painted) albedo *= mix(vec3(1.0), vec3(0.55, 0.30, 0.50), wx_paint.w * smoothstep(0.01, 0.05, albedo.g - max(albedo.r, albedo.b)));
 		// Snow lies on the paint as it is.
 		float white = painted && wx_snow > 0.02 ? smoothstep(0.30, 0.55, dot(albedo, vec3(0.3, 0.59, 0.11))) * min(wx_snow * 4.0, 1.0) * smoothstep(0.2, 0.4, face.y) : 0.0;
 		vec3 under_snow = albedo;
-		if (painted) { coat = painting(kind, albedo, glass, face, pos, wall_at, vec4(wall_dx, wall_dy), cell, high, shop, (int(v_misc.w + 0.5) & 4) != 0, UV.y, whole) * (1.0 - white); albedo = mix(albedo, under_snow, white); ALBEDO = to_output(albedo); above *= white; }
+		if (painted) { coat = painting(kind, albedo, glass, face, pos, wall_at, vec4(wall_dx, wall_dy), cell, high, shop, (int(v_misc.w + 0.5) & 4) != 0, UV.y, whole) * (1.0 - white); albedo = mix(albedo, under_snow, white); if (wx_paint.z > 0.5) { albedo = mix(under_snow, albedo, wx_paint.w); coat *= wx_paint.w; white = mix(1.0, white, wx_paint.w); } ALBEDO = to_output(albedo); above *= white; }
 		SKY_LIGHT(above);
 		vec3 glow = albedo * (1.0 - metal) * above * SKY_PART + wx_reflect(pw, n, view, pos);
 		glow += coat;
@@ -595,7 +606,7 @@ void fragment() {
 			vec3 r = reflect(-view, n);
 			glow += mix(wx_sky_h, wx_sky_m, clamp(r.y * 1.5, 0.0, 1.0)) * (0.05 + 0.6 * pow(1.0 - clamp(dot(n, view), 0.0, 1.0), 4.0)) * (kind == WATER ? 0.8 : painted ? 0.25 * glass : glass) * smoothstep(-0.25, 0.15, r.y);
 		}
-		if (v_mode.z > 0.5 && !(painted && kind == FACADE && !shop)) {
+		if (v_mode.z > 0.5 && !(painted && wx_paint.z < 0.5 && kind == FACADE && !shop)) {
 			vec3 g = v_glow.rgb;
 			if (v_mode.z < 1.5) g *= t.rgb;
 			else if (v_mode.z < 2.5) {
@@ -604,6 +615,8 @@ void fragment() {
 					vec3 side = normalize(vec3(-n.z, 0.0, n.x));
 					if (dot(dFdx(pos), side) * dFdx(UV.x) + dot(dFdy(pos), side) * dFdy(UV.x) < 0.0) side = -side;
 					g = v_glow.r * glass * (0.4 + 2.4 * t.rgb) * room(cell, bay, int(v_mode.w + 0.5), shop, vec3(-dot(view, side), -view.y, max(dot(view, n), 0.05)));
+					// In a dark film: fewer, in groups, and all of them warm.
+					if (wx_paint.z > 0.5 && painted) g *= mix(vec3(1.0), (shop ? 1.0 : step(dice2(ivec3(stretch(cell, 3, 91), cell.y / 2, cell.z), 92).x, 0.42)) * vec3(1.35, 0.90, 0.48), wx_paint.w);
 				} else g = vec3(0.0);
 			}
 			else if (kind == PANEL && v_kind.y > 4.5) g *= albedo * 1.6 * (0.75 + 0.5 * hash1(v_misc.z * 255.0 + 1.0));

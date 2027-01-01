@@ -84,6 +84,7 @@ Each is built, shown in pictures and committed by itself. All of it stays behind
 | **4. Vehicles**, built | six bodies, then bus, tram, lorry and motorcycle; police and taxi | a little | 70 % |
 | **5. People**, C++ part built | broad shoulders for men; hats, gown, coats, cloth; who wears what where; the cast | yes | 65 % |
 | **6. Sky and horizon**, built | a ring of silhouettes beyond the map; searchlights round the start; an airship in place of the police helicopter; the tilted flight between the towers as an opening film | no | 70 % |
+| **7. Your city on the story pages** | pictures of the generated world as backgrounds for the comic panels, see below | no | 65 % |
 
 Stages 2 to 5 need new libraries. They are best built in one go, so that the Mac has to do it once.
 
@@ -104,6 +105,30 @@ Stages 2 to 5 need new libraries. They are best built in one go, so that the Mac
 - Trains, bicycles, e-scooters, boats and trailers are today's. So are the helicopters on the roofs: somebody may want to fly.
 - The airship does not only come when called. It circles over the city all the time and comes down at heat 4. Slower than the helicopter: 20 m/s instead of 27.
 - The land beyond the map is flatter and sinks into the dark. In the haze of the rest it would have glowed orange below the towers.
+
+**Films in any city** have the light of this one since stage 6: black walls with the windows they were built with, a sky like rust (Options > Graphics > Films; `World.dusk`). Ink and the city as it is can still be chosen.
+
+### Stage 7: your city on the story pages
+
+Today every panel has one of the drawn places behind it, the same ones in every world. The first picture of a page is already the running city, turned to ink. This stage does that for the other panels, as stills.
+
+1. **Find the spot.** Each place of the pages (street, yard, bridge, station, bank, harbour, roofs ...) gets a rule that looks for it in the loaded map: the target of the mission if the line is about it, otherwise the nearest that fits. `Intro` already does this for streets, towers and the phone booth.
+2. **Set up the camera.** One recipe per place: height, lens, which way the light falls, how much sky. The horizon and the ground lie where they lie in the drawn picture, so that the drawn figures stand on the street and not in it.
+3. **Take the picture.** Black houses and rust first, then the ink of the pages on top: palette, hatching, grain. No people, no cars, no markers, no signs with arrows. 1600 x 1000, one picture per frame, while the screen is dark or the city is turning to ink. A viewport of its own with the same world; what is global in the shaders (light, ink) is switched for that one frame only.
+4. **Keep it.** In the folder of the saved world, by place, time of day, weather and season. Thrown away when the look changes. About 150 kB each, no more than 40 per world.
+5. **Lay it under the panel.** `ComicPages.pic` asks for the picture of the world first and takes the drawn one if there is none. Figures, rain, smoke, balloons and movement stay as they are.
+6. **Choose.** Options: story backgrounds *drawn*, *your city*, *mixed* (the default: outside your city, inside drawn). In the cutscene editor a key that takes the picture the camera sees and puts it into the panel, for missions made by hand.
+
+What stays drawn: everything inside, things in close-up, and the prologue, because there is no world yet when it is told.
+
+| Risk | Answer |
+|---|---|
+| The spot is not loaded: large cities come in tiles | only look within what is loaded; take pictures ahead of time when the player passes something that a coming mission needs |
+| A wall in front of the lens, a bare field | test rays and the share of sky before the picture, three tries, then the drawn one |
+| Photo and drawing do not match | the trial: three pages side by side, drawn and taken. **If the figures look glued on, this stage ends there** and the pictures are used for establishing shots only |
+| A stutter at the first page | one picture per frame, aim: under 30 ms each on a phone; otherwise phones keep the drawn ones |
+
+Order: trial with three places and one page, then your verdict, then the rest.
 
 **Gate after stage 2**: if the city does not read as another game by then, hats will not save it.
 

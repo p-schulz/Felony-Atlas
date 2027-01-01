@@ -497,8 +497,9 @@ func _graphics_rows() -> Array[Dictionary]:
 	if plus: r.append_array([_choice("LAMPS", "lighting", [["full", "ALL REAL"], ["near", "NEAREST"]], "NEAREST: FASTER, LIGHT FURTHER AWAY IS PAINTED"), _switch("REFLECTIONS", "mirrors", "LAMPS AND SIGNS IN WET STREETS. DESKTOP ONLY"), _switch("SOFT CORNERS", "contact", "DARKER WHERE THINGS MEET. DESKTOP ONLY")])
 	r.append_array([_switch("GLOW", "glow", "BLOOM AND COLOUR GRADE"), _head("LOOK"), _choice("STYLE", "style", [["gritty", "GRITTY"], ["clean", "CLEAN"]], "GRITTY: DUST BY DAY, VIOLET NIGHTS. CLEAN: AS IT WAS"), _item("CONTRAST AND COLOUR", _go.bind("look"), "SUN AND SHADE, CONTRAST, SATURATION"),
 		_choice("LEAVES", "leaves", [["green", "GREEN TILL WINTER"], ["season", "BY SEASON"]], "BY SEASON: BLOSSOM, AUTUMN, BARE IN WINTER"), _switch("OUTLINES", "outline", "INK LINES AROUND CARS, PEOPLE AND THINGS. LOOKS LIKE A COMIC"),
-		_choice("INK LOOK", "inked", [["off", "OFF"], ["films", "IN FILMS"], ["moves", "WHAT MOVES"], ["always", "WHILE PLAYING TOO"]], "BLACK, TWO TONES AND RED, LIKE THE STORY PAGES. WHAT MOVES: CARS, PEOPLE, THINGS AND BLASTS IN A CITY AS IT IS. WHILE PLAYING TOO: YOU DRIVE THROUGH THE COMIC")])
+		_choice("INK LOOK", "inked", [["off", "OFF"], ["films", "BEFORE STORY PAGES"], ["moves", "WHAT MOVES"], ["always", "WHILE PLAYING TOO"]], "BLACK, TWO TONES AND RED, LIKE THE STORY PAGES. WHAT MOVES: CARS, PEOPLE, THINGS AND BLASTS IN A CITY AS IT IS. WHILE PLAYING TOO: YOU DRIVE THROUGH THE COMIC")])
 	if Settings.get_value("inked") != "off": r.append(_item("ADJUST THE INK LOOK", _go.bind("tusche"), "TONES, SHADE AND COLOURS, WITH THE CITY TO LOOK AT. ALSO F6 WHILE YOU PLAY"))
+	r.append(_choice("FILMS", "films", [["dark", "DARK CITY"], ["ink", "INK"], ["city", "CITY AS IT IS"]], "SCENES, TALKS AND THE OPENING FILM. DARK CITY: BLACK HOUSES, LIT WINDOWS, A SKY LIKE RUST"))
 	if Settings.get_value("outline"): r.append(_slide("THICKNESS OF OUTLINES", "ink", "100 %: AS IT WAS. MORE: A FATTER PEN"))
 	r.append_array([_switch("PIXELS", "retro", "THE WHOLE GAME LIKE THIS MENU"), _head("DEVELOPERS"), _item("TOOLS", _go.bind("dev"), "PROFILER, RECORDINGS, WHAT COSTS WHAT"), _return()])
 	return r
@@ -518,7 +519,7 @@ func _dev_rows() -> Array[Dictionary]:
 	if not OS.has_feature("mobile"): r.append(_item("OPEN THE FOLDER", func() -> void: OS.shell_show_in_file_manager(ProjectSettings.globalize_path("user://")), "BENCHMARKS AND PROFILES ARE IN THERE"))
 	r.append(_item("REPORT A PROBLEM", _problem, "WRITES DOWN WHAT THE GAME IS DOING. YOU DECIDE WHO GETS IT"))
 	if Settings.get_value("dev"): r.append(_item("COMIC PICTURE", _go.bind("inks"), "COLOURS, GRAIN AND PACE OF THE STORY PAGES, WITH ONE OF THEM TO LOOK AT. ALSO F6 WHILE YOU READ"))
-	if Settings.get_value("dev"): r.append(_item("PAINT", _go.bind("paint"), "WALLS, WINDOWS AND DISTANCE IN NOCTURNE. ALSO F6 WHILE YOU PLAY THERE"))
+	if Settings.get_value("dev"): r.append(_item("PAINT", _go.bind("paint"), "WALLS, WINDOWS AND DISTANCE IN NOCTURNE AND IN DARK FILMS. IN NOCTURNE ALSO ON F6"))
 	r.append(_head("THIS MACHINE"))
 	r.append_array(_machine()); r.append(_return())
 	return r

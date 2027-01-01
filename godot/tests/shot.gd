@@ -18,7 +18,7 @@ func _ready() -> void:
 	if a.has("theme"): Settings.values.theme = a.theme; Look.wear(a.theme)
 	if a.has("people"): Settings.values.size = int(a.people)
 	if a.has("outline"): Settings.values.outline = true
-	Settings.values.scenes = a.get("scenes", Settings.values.scenes); Settings.values.inked = a.get("inked", "off")
+	Settings.values.scenes = a.get("scenes", Settings.values.scenes); Settings.values.inked = a.get("inked", "off"); Settings.values.films = a.get("films", "dark")
 	for q in str(a.get("set", "")).split(",", false):          # set=ink_dark:60,ink_tint:cold
 		Settings.values[q.get_slice(":", 0)] = int(q.get_slice(":", 1)) if q.get_slice(":", 1).is_valid_int() else q.get_slice(":", 1)
 	if a.has("set"): Settings._see(); Lang.apply(Settings.values.language)

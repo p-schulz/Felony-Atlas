@@ -88,7 +88,7 @@ void fragment() {
 	}
 	c = mix(c, low, 1.0 - smoothstep(0.015, mix(0.17, 0.55, murk), up));
 	c = mix(c, low, murk * 0.55);
-	if (wx_paint.w > 0.5) {
+	if (wx_paint.w > 0.0) {
 		// Painted: three colours in long strokes across it, no star, no sun, no cloud with an edge.
 		float around = atan(d.z, d.x);
 		vec2 p = vec2(cos(around), sin(around)) * 1.6;
@@ -96,7 +96,9 @@ void fragment() {
 		float h = clamp(up + 0.16 * (band - 0.5) + 0.03 * (fine - 0.5), 0.0, 1.0);
 		vec3 q = mix(wx_sky_h, wx_sky_m, smoothstep(0.0, 0.17, h));
 		q = mix(q, wx_sky_z, smoothstep(0.14, 0.46, h)) * (0.88 + 0.24 * fine);
-		c = mix(q, low, 0.6 * murk);
+		q = mix(q, low, 0.6 * murk * (1.0 - 0.7 * wx_paint.z));
+		q *= mix(1.0, 0.08, smoothstep(-0.005, -0.04, d.y));          // below the horizon: land that is not there yet, and it is dark
+		c = mix(c, q, wx_paint.w);
 	}
 	if (wx_inked > 0.0) {
 		// The sky of the comic: black above, red below, long clouds across it. The moon stays.

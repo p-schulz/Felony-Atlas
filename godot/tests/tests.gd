@@ -3066,6 +3066,20 @@ func t_deco() -> void:
 func t_ink() -> void:
 	await fresh()
 	main.veil.off = false
+	# Films have the light of Nocturne in any city, unless one wants ink or the city as it is.
+	var reel: Array[Dictionary] = [{ "secs": 9.0, "eye": func(_k: float, _t: float) -> Array: return [Vector3(0, 0, 20), Vector3(9, 9, 0)] }]
+	var w: World = main.world
+	ok(Settings.get_value("films") == "dark" and w.dusk == 0.0 and w.gloom == 0.0, "a city as it is while one plays")
+	var noon := w.light.sky[2]
+	main.film.play(reel); await run(0.5)
+	ok(w.dusk > 0.0 and w.dusk < 1.0, "a film makes it dark", w.dusk)
+	await run(1.5); ok(w.dusk == 1.0 and w.gloom > 0.3 and w.light.sky[2] != noon and w.inked == 0.0, "black houses under a sky like rust")
+	main.film.title = true; await run(2.0); ok(w.dusk == 0.0, "not in a trailer")
+	main.film.dark = true; await run(2.0); ok(w.dusk == 1.0, "unless it is asked for")
+	main.film.title = false; main.film.dark = false; main.film.stop(); await run(2.0)
+	ok(w.dusk == 0.0 and w.gloom == 0.0 and absf(w.light.sky[2].g - noon.g) < 0.02, "and light again after it", [w.dusk, w.gloom, w.light.sky[2], noon])      # the clock goes on meanwhile
+	Settings.put("films", "city"); main.film.play(reel); await run(2.0); ok(w.dusk == 0.0 and w.inked == 0.0, "or never dark at all")
+	main.film.stop(); Settings.put("films", "ink")
 	Settings.put("inked", "always"); await run(0.1)
 	ok(main._inked and main.world.inked == 1.0 and main.screen.visible, "the city is drawn in ink")
 	Settings.put("inked", "films"); await run(0.1)
@@ -3111,6 +3125,7 @@ func t_ink() -> void:
 	ok(main.world.inked == 0.0 and pen.visible, "and after it only what moves again")
 	Settings.put("inked", "films"); await run(0.1)
 	ok(not pen.visible and not main.world.mats.marking, "gone when switched off")
+	Settings.put("films", "dark")
 	# One name in two places once took the outlines away.
 	var names := {}
 	for l in FileAccess.get_file_as_string("res://project.godot").get_slice("[shader_globals]", 1).split("\n"): if l.ends_with("={"): ok(not names.has(l), "a shader's global has one meaning", l); names[l] = 1

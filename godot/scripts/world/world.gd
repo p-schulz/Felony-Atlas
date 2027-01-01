@@ -573,7 +573,7 @@ func step(dt: float) -> void:
 	if _mirror.visible: (_mirror.material_override as ShaderMaterial).set_shader_parameter("strength", 1.0 if weather.wet > 0.05 else 0.7)
 	if shops: shops.night = 0.0 if semantic or below else night; shops.step(dt, focus)
 	works.visible = not semantic and not below
-	if beams.count: beams.step(dt, maxf(night, Era.now.number("gloom", 0.0)), maxf(weather.fog, weather.rain)); beams.visible = beams.visible and not semantic and not below
+	if beams.count: beams.step(dt, maxf(night, gloom), maxf(weather.fog, weather.rain)); beams.visible = beams.visible and not semantic and not below
 	if outskirts: outskirts.visible = not semantic and not below; outskirts.step(Vector2(focus.x, -focus.z), INF if env.fog_density < 1.0 else env.fog_depth_end + 60.0)      # thin haze hides nothing, however far
 	if road_boards: road_boards.step(dt, focus)
 	if light: works.step(dt, night, Vector3(light.hemi_sky.r, light.hemi_sky.g, light.hemi_sky.b) * light.hemi_intensity * 0.3 + Vector3.ONE * light.sun_intensity * 0.22 + Vector3.ONE * 0.05)
@@ -598,9 +598,16 @@ func winter() -> float:
 	var d := float(season_day())
 	return maxf(1.0 if weather.xmas else maxf(smoothstep(0.08, 0.35, weather.snow), smoothstep(0.5, 0.9, weather.cover)), maxf(1.0 - smoothstep(55.0, 70.0, d), smoothstep(328.0, 342.0, d)))
 var inked := 0.0                   # how far the city has turned to ink, see Main._inks
+## How far the city has the light and the black houses of Nocturne, whatever its own time is: for films, see Main._dusks.
+var dusk := 0.0
+const DUSK := "nocturne"
 func apply_lighting() -> void:
 	var w := weather
-	var key := Era.now.id + (str(Settings.painted()) if Era.now.paint() else "") + season + ("%.2f" % inked if inked > 0.0 else "") + "%s|%s|%d|%d|%.3f|%.3f|%.3f|%.3f|%.2f|%s|%s|%d|%s|%s" % [w.event, grit, roundi(hour * 240.0), doy, w.rain, w.fog, w.cloud, w.snow, w.cover, glow, semantic, Settings.get_value("shade"), below, under]
+	var coat := Era.now.paint()
+	var film: Era = Era.of(DUSK) if dusk > 0.0 and not coat and not semantic else null
+	var on := dusk if film else 1.0 if coat else 0.0
+	if film: coat = film.paint()
+	var key := Era.now.id + (str(Settings.painted()) + str(on) if coat else "") + season + ("%.2f" % inked if inked > 0.0 else "") + "%s|%s|%d|%d|%.3f|%.3f|%.3f|%.3f|%.2f|%s|%s|%d|%s|%s" % [w.event, grit, roundi(hour * 240.0), doy, w.rain, w.fog, w.cloud, w.snow, w.cover, glow, semantic, Settings.get_value("shade"), below, under]
 	if key == _key: return
 	_key = key
 	RenderingServer.global_shader_parameter_set("wx_inked", inked if not semantic else 0.0)
@@ -609,15 +616,16 @@ func apply_lighting() -> void:
 	if outskirts: outskirts.set_season(season_day(), winter(), season != "")
 	var high := Daylight.sun_position(lat, hour, doy)
 	light = Daylight.at(high, w.rain, w.fog, w.snow, w.cover, grit, Era.now, w.cloud)
+	if film: light.toward(Daylight.at(high, w.rain * 0.3, w.fog * 0.5, w.snow * 0.3, w.cover, grit, film, w.cloud * 0.3), on)      # rain does not wash the rust out of the sky
 	var l := light
-	l.dark = maxf(l.dark, Era.now.number("gloom", 0.0))      # lamps burn at noon
+	gloom = lerpf(Era.now.number("gloom", 0.0), film.number("gloom", 0.0), on) if film else Era.now.number("gloom", 0.0)
+	l.dark = maxf(l.dark, gloom)      # lamps burn at noon
 	night = l.dark
 	# The city fades into the red of the sky, not into haze.
 	if inked > 0.0: l.fog = l.fog.lerp(Color(0.30, 0.026, 0.022) * lerpf(1.15, 1.0, night), inked)
 	# A painted city is no mist either: what is far takes on the sky and stays darker than it.
-	var coat := Era.now.paint()
 	var far_off: float = Settings.get_value("paint_far") / 50.0 if coat else 1.0
-	if coat and inked < 1.0: l.fog = l.fog.lerp(l.sky[2] * minf(0.30 * far_off, 1.0), 1.0 - inked)
+	if coat and inked < 1.0: l.fog = l.fog.lerp(l.sky[2] * minf((0.10 if film else 0.30) * far_off, 1.0), (1.0 - inked) * on)
 	sun.light_color = l.sun_color.linear_to_srgb()
 	# Shade: less light from the sky and a little more from the sun, by day.
 	var shade := lerpf(Settings.get_value("shade") / 100.0, 1.0, night)
@@ -650,9 +658,9 @@ func apply_lighting() -> void:
 	env.fog_light_color = l.fog.linear_to_srgb()
 	# Dust and smoke in the air, thin near the player.
 	env.fog_density = 1.0
-	var thin := clear_air * Era.now.number("air", 1.0)
+	var thin := clear_air * (lerpf(Era.now.number("air", 1.0), film.number("air", 1.0), on) if film else Era.now.number("air", 1.0))
 	if grit and amt < 0.25: env.fog_depth_begin = 45.0 * thin; env.fog_depth_end = minf(far, 520.0 * thin); env.fog_density = lerpf(0.75, 1.0, amt * 4.0)
-	if coat: env.fog_density = minf(1.0, env.fog_density * (0.35 + 0.65 * far_off))
+	if coat: env.fog_density = minf(1.0, env.fog_density * lerpf(1.0, 0.35 + 0.65 * far_off, on))
 	env.background_color = Color.BLACK if semantic else l.fog.linear_to_srgb()
 	if sky == null: sky = SkyDome.new(); add_child(sky)
 	sky.off = semantic or below or under or not Settings.get_value("sky")
@@ -661,7 +669,7 @@ func apply_lighting() -> void:
 	env.tonemap_mode = Environment.TONE_MAPPER_LINEAR if semantic else Environment.TONE_MAPPER_ACES
 	if grit: l.exposure *= 1.0 - 0.32 * w.cover * (1.0 - night)
 	env.tonemap_exposure = 1.0 if semantic else l.exposure / 0.6 / 1.8 * (1.18 - 0.18 * night if glow and not retro else 1.0)
-	_paint(coat)
+	_paint(coat, on, film != null)
 	env.glow_enabled = glow and not semantic and not retro
 	env.glow_strength = 0.9
 	env.ssao_enabled = contact and not semantic and not compat
@@ -685,14 +693,15 @@ func apply_lighting() -> void:
 	lighting_changed.emit()
 
 ## Colours of a painted city. They are what one sees, so the exposure of the hour is taken out again.
-func _paint(coat: Dictionary) -> void:
+var gloom := 0.0                    # how dark it is at noon already
+func _paint(coat: Dictionary, on: float, as_built: bool) -> void:
 	var rs := RenderingServer
 	if coat.is_empty() or semantic: rs.global_shader_parameter_set("wx_paint", Vector4.ZERO); return
 	var even := 1.0 / maxf(0.2, env.tonemap_exposure)
 	var bright: float = Settings.get_value("paint_brightness") / 100.0
 	var full: float = Settings.get_value("paint_saturation") / 100.0
 	var way := Vector2.from_angle(deg_to_rad(coat.get("way", 0.0)))
-	rs.global_shader_parameter_set("wx_paint", Vector4(bright * coat.get("strength", 1.0) * even, full, 0.0, 1.0))
+	rs.global_shader_parameter_set("wx_paint", Vector4(bright * coat.get("strength", 1.0) * even, full, float(as_built), on))
 	rs.global_shader_parameter_set("wx_paint_way", Vector4(way.x, way.y, coat.get("roofs", 0.3), coat.get("climb", 70.0)))
 	var tone := func(key: String, k: float) -> Vector3:
 		var c := Color(coat[key]).srgb_to_linear()
