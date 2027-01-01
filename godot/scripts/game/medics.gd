@@ -52,7 +52,8 @@ func send(d: Dictionary) -> bool:
 	m.victim = d; m.van = _drives(c)
 	teams.append(m)
 	return true
-## A place on a street out of sight with a way to `goal`, on the side of their house; {}: none.
+## A place on a street out of sight with a way to `goal`, on the side of their house; {}: none. If at all possible
+## nothing stands there and the lane leads the right way: many streets are too narrow to turn round in.
 func _from(goal: Vector2, house: String) -> Dictionary:
 	var p := Game.player
 	var at := goal
@@ -64,10 +65,19 @@ func _from(goal: Vector2, house: String) -> Dictionary:
 	# From the side of the hospital, but not the long way round.
 	if home and at.distance_to(Vector2(home.x, home.y)) > 60.0: at = at.lerp(Vector2(home.x, home.y), minf(0.5, 110.0 / at.distance_to(Vector2(home.x, home.y))))
 	from.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return at.distance_squared_to(Vector2(a.x, a.y)) < at.distance_squared_to(Vector2(b.x, b.y)))
-	for i in mini(6, from.size()):
-		var q := from[randi() % mini(12, from.size())]
-		if not Game.map.nav_path(q.x, q.y, goal.x, goal.y).is_empty(): return q
-	return {}
+	var some := from.slice(0, 16)
+	some.shuffle()
+	var spare := {}
+	for q: Dictionary in some:
+		var here := Vector2(q.x, q.y)
+		if Game.boxes_near(q.x, q.y, 14.0, null).any(func(c: CarBody) -> bool: return absf(c.h - q.h) < 2.0 and c.distance_to_point(q.x, q.y) < 4.0): continue
+		var way := Game.map.nav_path(q.x, q.y, goal.x, goal.y)
+		if way.is_empty(): continue
+		var first := goal
+		for v in way: if here.distance_to(v) > 9.0: first = v; break
+		if absf(angle_difference(q.yaw, (first - here).angle())) < 0.9: return q
+		if spare.is_empty(): spare = q
+	return spare
 func _drives(c: CarBody) -> Classic.Unit:
 	var u := Classic.Unit.new()
 	u.car = c; u.side_of = "medic"

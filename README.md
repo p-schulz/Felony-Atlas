@@ -114,7 +114,7 @@ it. The streets, houses, trams and trees are the real ones. It starts in Stuttga
 <td><img src="docs/images/fire.jpg" alt="A meadow with flowering bushes on fire next to a paved path"><br>
 <b>Parks, briefly</b><br>Bushes, ferns and flowers, all of them flammable. So is the lawn. So are most things.</td>
 <td><img src="docs/images/brigade.jpg" alt="A fire engine and its crew spray water at burning grass"><br>
-<b>The fire brigade</b><br>Comes about half the time, with three people and hoses. Nobody asks who started it.</td>
+<b>The fire brigade</b><br>Comes to most fires and to one exploded car in four, with three people and hoses. Nobody asks who started it.</td>
 </tr>
 <tr>
 <td><img src="docs/images/torch.jpg" alt="People on fire run past the player with their arms in the air"><br>

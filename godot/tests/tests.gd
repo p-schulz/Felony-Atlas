@@ -21,7 +21,7 @@ func _ready() -> void:
 	for w in SaveGame.list(): SaveGame.remove(w.id)
 	var only := ""
 	for a in OS.get_cmdline_user_args(): if a.begins_with("only="): only = a.substr(5)
-	Brigade.odds = 0.0
+	Brigade.odds = 0.0; Brigade.blasts = 0.0
 	Medics.chance = 0.0            # they come when a test calls them
 	Settings.values.merge({ "intro": "none", "event": "none", "time": "day", "weather": "clear", "classic": true, "blood": true, "controls": "standard", "camera": "above", "traffic_radius": 150, "language": "en" }, true)
 	Lang.apply("en")
@@ -3931,6 +3931,32 @@ func t_fire() -> void:
 		if o.teams.is_empty(): break
 	ok(crew == 3 and seen.has("fight") and b.spots.is_empty(), "three of them put it out", [crew, seen.keys(), b.spots.size()])
 	ok(o.teams.is_empty() and (engine.wreck or not Game.parked.has(engine)) and team.hoses.is_empty(), "and drive home", [team.phase, team.t])
+	# A call waits while an engine is still cleaning up, and is not lost.
+	b.clear(); o._call = {}; o.quiet_until = Game.now + 8.0; Brigade.odds = 1.0; light.call()
+	for i in 400:
+		if b.spots.size() < 3: b.clear(); light.call()
+		run(0.1)
+		if o.teams: break
+	ok(not o.teams.is_empty() and Game.now >= o.quiet_until, "they come to the next fire, too")
+	Brigade.odds = 0.0; k.others.clear(); Game.brigade = Brigade.new(); o = Game.brigade; b.clear()
+	# A car blows up.
+	Brigade.blasts = 1.0
+	var l := Game.jobs.near_lane(p.x, p.y, 200.0)
+	var boom := Game.new_car("car", l.x, l.y, l.h, l.yaw, 0xffffff, -92)
+	Game.parked.add(boom)
+	p.stand(p.x, p.y, p.h, 0.0); k.health = 100.0
+	k._wreck(boom); o.quiet_until = 0.0
+	var came := false
+	var still := 0.0
+	for i in 900:
+		still = boom.smoke; run(0.1); k.health = 100.0
+		if o.teams and o.teams[0].phase == "fight": came = true; break
+	ok(came and still > 8.0, "and to a car that blew up, while it still burns", [came, still, o.teams.size()])
+	for i in 40:
+		if boom.smoke <= 8.0: break
+		run(1.0)
+	ok(boom.smoke <= 8.0, "which they put out", boom.smoke)
+	Brigade.blasts = 0.0; k.others.clear(); Game.brigade = Brigade.new()
 	b.clear()
 	await main.world.load_map("res://maps/test-town.fmap")
 func t_fronts() -> void:

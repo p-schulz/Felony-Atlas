@@ -557,6 +557,7 @@ func _wreck(c: CarBody) -> void:
 			if u.officer: knockdown(u.officer, c.x, c.y, true)
 	c.curb = false; c.loose = c.type != "heli"; c.smoke = WRECK_BURNS
 	smoking.append(c)
+	Game.brigade.blown(c)
 	if Game.session: Game.session.shared.touched(c)
 	stats.wrecks += 1; Game.feats.note("wrecks")
 	Game.fx.explosion(c.x, c.y, c.h, 1.6 if c.type == "tank" else 1.0)
