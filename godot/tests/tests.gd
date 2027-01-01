@@ -4283,6 +4283,18 @@ func t_film() -> void:
 		f.tick(0.1)
 		if f._sheet.visible: for p in f._sheet._frames: if f._sheet.pic(p.spec.pic): drawn += 1
 	ok(drawn > 100 and not f._sheet.visible and not get_viewport().disable_3d, "people are drawn", drawn)
+	# Nobody in front of the scanner walks through a shop.
+	await main.world.load_map("res://maps/stuttgart-small.fmap"); main.start({ "seed": 5, "film": true }); main.menu.visible = false
+	f.play([l[2], l[l.size() - 4]])
+	var inside := {}
+	var folk := {}
+	while Cinema.on:
+		f.tick(0.1)
+		for u in StoryTrailer._team:
+			var o := u.officer
+			folk[o.id] = true
+			if Game.map.blocked(o.x, o.y, o.h, 1.7, 0.3, 0.2): inside[o.id] = [snappedf(o.x, 0.1), snappedf(o.y, 0.1)]
+	ok(folk.size() == 6 and inside.is_empty(), "nobody walks through a wall", [folk.size(), inside])
 ## What was done in a world is still done after leaving and coming back.
 func t_worlds() -> void:
 	var m: StartMenu = main.menu

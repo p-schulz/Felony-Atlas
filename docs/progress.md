@@ -1804,3 +1804,4 @@ Sofas, chairs and beds were made of boxes, like the shelves. Shelves still are. 
 - Musterstadt and the large Stuttgart are baked again; the other maps have no noise barriers.
 - The large Stuttgart had been shipping since 1.7.0 as it was on 30 December: an old file was copied over the new one. Rail tunnels, underground entrances and the building shapes are back. Test `packages` compares it with the small one.
 - Worlds a player has already generated keep the lit panes until they are generated anew.
+- Story trailer, first scene with the scanner: three of the six walkers went through the clothes shop on the right. They keep to the pavement now, along its front. Test `film` checks every step of both scenes there.
