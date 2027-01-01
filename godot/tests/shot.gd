@@ -573,7 +573,7 @@ func _ready() -> void:
 	# fire=secs: a fire 6 m north of the player that long ago; brigade: with the fire brigade at work.
 	if a.has("fire"):
 		var p2 := Game.player
-		Medics.chance = 0.0; Brigade.odds = 0.0
+		Medics.chance = 0.0; Brigade.odds = 0.0; Brigade.blasts = 0.0
 		for i in 12: Game.blaze.catch_fire(p2.x + randf_range(-3, 3), p2.y + randf_range(4, 9), p2.h, true)
 		RenderingServer.render_loop_enabled = false
 		if a.has("brigade"): print("engine: ", Game.brigade.call_out())

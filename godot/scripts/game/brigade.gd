@@ -1,12 +1,15 @@
 class_name Brigade
 extends Medics
-## The fire brigade. When something has been burning for a while an engine may come (odds), once per
-## fire. Three people get out, run hoses from it, put out what burns, and drive home. The way there and
+## The fire brigade. When something has been burning for a while an engine usually comes (odds), and after one
+## in four vehicles that blow up (blasts). Three people get out, run hoses from it, put out what burns, and drive home. The way there and
 ## back is that of the paramedics; everyone can be hit, and the engine can be stolen in the meantime.
 
-static var odds := 0.55
-const NOTICE := 7.0                # seconds of fire until somebody has called
-const PAUSE := 60.0                # after an arrival, for the next one
+static var odds := 0.9
+static var blasts := 0.28          # .. of the vehicles that blow up: one in ten gets stuck on the way, so one in four comes
+const NOTICE := 5.0                # seconds of fire until somebody has called
+const AGAIN := 25.0                # .. and until somebody else does, where nobody has
+const PAUSE := 20.0                # after an arrival, for the next one
+const PATIENCE := 40.0             # so long a call waits for an engine or for a street it can come from
 const REACH := 9.0                 # m from a hose to the fire
 const COAT := 0x2a2c33             # core/src/view/agent_view.cpp gives this one a helmet
 const ROOM := 13.5                 # the engine stops that far from the fire
@@ -18,23 +21,48 @@ class Hoses extends Medics.Team:
 	var hoses: Array[MeshInstance3D] = []
 	var laid := 0.0
 	var hiss := 0.0
+	var lost := 0.0                # seconds on the way without coming any nearer
+	var tries := 0
 
-var _asked := false                # this fire had its roll of the dice
+var _since := 0.0                  # seconds that something has been burning
+var _ask := NOTICE                 # when somebody calls next
+var _call := {}                    # somebody has: { t: how long it waits, c: the wreck, or null }
+var _try := 0.0
 
 func update(dt: float) -> void:
 	var b := Game.blaze
-	if b.since <= 0.0: _asked = false
-	elif b.since > NOTICE and not _asked:
-		_asked = true
-		if randf() < odds and Game.now >= quiet_until and teams.is_empty(): call_out()
+	_since = _since + dt if b.spots.size() > 1 else 0.0
+	if _since <= 0.0: _ask = NOTICE
+	elif _since > _ask:
+		_ask = _since + AGAIN
+		if _call.is_empty() and randf() < odds: _call = { "t": 0.0, "c": null }
+	if _call: _send(dt)
 	for m: Hoses in teams.duplicate():
 		if m.phase in ["drive", "fight"]: _toll(m); _work(m, dt)
 		else: _step(m, dt)
 		if m not in teams or m.phase not in ["fight"]: for o in m.hoses: o.queue_free()
 		if m not in teams or m.phase not in ["fight"]: m.hoses.clear()
-## An engine to the fire nearest to the player. False: there is no fire, or no way.
-func call_out() -> bool:
-	var near := _nearest(Vector2(Game.player.x, Game.player.y))
+## A vehicle blew up.
+func blown(c: CarBody) -> void:
+	if _call.is_empty() and randf() < blasts: _call = { "t": -NOTICE, "c": c }
+## A call stands until an engine is free and there is a street for it to come from.
+func _send(dt: float) -> void:
+	var c: CarBody = _call.c
+	_call.t += dt
+	if c: _hold(c)
+	if _call.t < 0.0: return
+	# Whoever does this for a living just now wants no help, and one engine at a time will do.
+	if _call.t > PATIENCE or Game.duty.kind == "fire" or (c not in Game.classic.smoking if c else _since <= 0.0) or teams.any(func(m: Hoses) -> bool: return m.phase in ["drive", "fight"]): _call = {}; return
+	_try -= dt
+	if _try > 0.0 or Game.now < quiet_until: return
+	_try = 2.0
+	if call_out(Vector3(c.x, c.y, c.h) if c else Vector3.INF): _call = {}
+## A wreck burns until they are there.
+func _hold(c: CarBody) -> void:
+	if c.wreck and c in Game.classic.smoking: c.smoke = maxf(c.smoke, 16.0)
+## An engine to this fire, or to the one nearest to the player. False: there is no fire, or no way.
+func call_out(near := Vector3.INF) -> bool:
+	if near == Vector3.INF: near = _nearest(Vector2(Game.player.x, Game.player.y))
 	if near == Vector3.INF: return false
 	var at := Vector2(near.x, near.y)
 	var q := _from(at, "")
@@ -64,12 +92,23 @@ func _work(m: Hoses, dt: float) -> void:
 		var q := _nearest(m.at)
 		if q == Vector3.INF: _to(m, "leave"); return      # out before they got there
 		m.at = Vector2(q.x, q.y)
+		for w: CarBody in k.smoking: if m.at.distance_to(Vector2(w.x, w.y)) < 2.0: _hold(w)
 		var d := here.distance_to(m.at)
 		m.van.to = m.at; m.van.pace = clampf((d - ROOM + 2.0) * 0.6, 1.5, 16.0)
 		k._run_car(m.van, dt, k._drive(m.van, dt) if d > ROOM and m.close < 7.0 and m.held < HELD else Intent.parked())
 		if d < 34.0: m.close += dt
-		if d < m.best - 2.0: m.best = d; m.held = 0.0
-		elif d < RUN: m.held += dt
+		if d < m.best - 2.0: m.best = d; m.held = 0.0; m.lost = 0.0
+		else:
+			m.lost += dt
+			if d < RUN: m.held += dt
+		# Stuck out of sight: another one comes another way.
+		if m.lost > 10.0 and d > 40.0 and m.tries < 3 and here.distance_to(Vector2(Game.player.x, Game.player.y)) > 60.0:
+			m.tries += 1; m.lost = 0.0
+			var s := _from(m.at, "")
+			if s:
+				k.others.erase(m.van); c.place(s.x, s.y, s.h, s.yaw); m.van = _drives(c)
+				m.best = INF; m.held = 0.0; m.close = 0.0; m.t = 0.0
+				return
 		if (d < ROOM + 1.0 or m.close > 7.0 or m.held >= HELD) and m.van.driver.speed() < 1.0: _get_out(m)
 		elif m.t > GIVE_UP + 10.0: _to(m, "leave")
 		return

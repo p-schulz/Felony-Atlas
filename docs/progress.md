@@ -1873,3 +1873,12 @@ Sofas, chairs and beds were made of boxes, like the shelves. Shelves still are. 
 ## The legend of the city map
 
 - It ran off the bottom of a 720 pixel screen. Its rows now move together until all of it fits. Shops inside malls are not listed, since they are on no map.
+
+## The fire brigade arrives
+
+- It used to have one throw of the dice per fire (55 %), lost for good if an engine was still out. And four engines in ten never arrived: they started on a lane that led the wrong way, in streets too narrow for a lorry to turn round.
+- Now nine in ten fires are called in after 5 s, and again every 25 s while nobody has. A call waits up to 40 s for an engine.
+- **One in four vehicles that blow up** brings an engine. The wreck burns until they are there; before, it was often out first and they drove home.
+- Engines and ambulances start on a free lane that leads towards the place. An engine that gets no nearer for 10 s, out of sight, starts again from elsewhere, three times at most.
+- Measured in the small Stuttgart, from call to hoses: 34 of 38 arrived, half of them within 22 s. Before: 19 of 31.
+- No engine comes while the player is the fire brigade. Test: `only=fire`.

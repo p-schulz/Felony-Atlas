@@ -263,7 +263,7 @@ In testing, therefore hidden until developer mode is on. Through Steam, on Windo
 - **Hydrants.** Drive over one and it does exactly what films promised. It also puts out your car, if you park well.
 - **Bushes, ferns, wild flowers.** In parks, meadows and woods. Please do not drive through them. You will drive through them.
 - **Fire that spreads.** Grass, bushes, trees, cars, house fronts. One Molotov is now a landscaping decision. Rain helps.
-- **A fire brigade.** Shows up about half the time. With helmets, hoses and no questions.
+- **A fire brigade.** Comes to most fires, and to one in four cars that blow up. With helmets, hoses and no questions.
 - **People catch fire.** They scream, run five seconds in no useful direction and fall over well done. Stop, drop and roll is not implemented.
 - **Shop signs.** The kebab place around the corner has its sign, under a name nobody can sue us for. Prefer the real ones? There is a switch. The adverts are for companies that legally do not exist.
 - **Three cameras.** Straight down, tilted, or tilted and turning with you (F). Right stick, a finger or Page Up / Down sets the angle, down to nearly level. You can see yourself between tall houses now. So can the police.
