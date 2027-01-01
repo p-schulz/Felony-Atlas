@@ -357,6 +357,10 @@ func _stream(dt: float) -> void:
 		else: map.load_tile(i, package.bytes_from_thread(file)); _show_tile(i); break
 	_next = 0.25 if threads else 0.05
 func tiles_here() -> int: return _nodes.size()
+## Is the city drawn at (x, y)? Where there is no tile at all, nothing is missing.
+func drawn(x: float, y: float) -> bool:
+	for i in _boxes.size(): if _boxes[i].has_point(Vector2(x, -y)) and not _nodes.has(i): return false
+	return true
 
 # ---------- wheel tracks around the player ----------
 const TRACK := 512.0               # m to each side

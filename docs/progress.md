@@ -1787,8 +1787,9 @@ Sofas, chairs and beds were made of boxes, like the shelves. Shelves still are. 
 
 ## Your city on the story pages (trial)
 
-- Street, phone booth and tower of the running city behind the people of a comic page, in place of the drawn ones (`Stills`). Off by default: developer mode, Options > Graphics > Story backdrops.
-- The camera is worked out from the drawn place (`ComicPages.GROUND`), so that the same figures stand on the real street. The spot is searched within 150 m of the player, 15 to 75 ms here; where there is none, the drawn place stays.
+- Street, phone booth, tower, alley, bridge, houses, roof, headlights and road tunnel of the running city behind the people of a comic page, in place of the drawn ones (`Stills`). Off by default: developer mode, Options > Graphics > Story backdrops.
+- The camera is worked out from the drawn place (`ComicPages.GROUND`), so that the same figures stand on the real street. The spot is searched within 150 m of the player, up to 150 ms here, and only where the tiles are loaded (`World.drawn`); where there is none, the drawn place stays, and it is looked for again 70 m further on.
+- Brought along for the picture (`Stills._dress`): the light in the booth, a lamp in the alley, a car at full beam, a tunnel in which most lamps are out. All gone again afterwards.
 - While a picture is taken the screen shows its last frame and the game waits. No people, cars, markers or signs of the game on it.
 - `shaders/still.gdshader` paints it over: small things melt into flat areas with sharp edges, few tones.
 - Kept in memory for this city, with or without snow. Not on disk yet.

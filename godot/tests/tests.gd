@@ -3067,9 +3067,11 @@ func t_ink() -> void:
 	await fresh()
 	main.veil.off = false
 	# Pictures of this city for the story pages: the camera stands where the drawn figure has its feet on the street.
-	for place: String in ["street", "booth"]:
+	var seen := []
+	for place: String in Stills.PLACES:
 		var sp := Stills.spot(place)
-		if sp.is_empty(): continue
+		if sp.is_empty() or place == "tower": continue
+		seen.append(place)
 		var g: Array = ComicPages.GROUND[place]
 		var side: float = (g[0] - 800.0) / 1000.0 * 2.0 * tan(deg_to_rad(sp.fov) / 2.0) * sp.far
 		var b: Transform3D = sp.at
@@ -3077,6 +3079,11 @@ func t_ink() -> void:
 		var foot: Vector3 = b.affine_inverse() * (b.origin + flat * sp.far + b.basis.x * side - Vector3(0, Stills.PLACES[place].eye * Game.size, 0))
 		var y: float = 500.0 - foot.y / -foot.z / tan(deg_to_rad(sp.fov) / 2.0) * 500.0
 		ok(absf(y - g[1]) < 25.0, "feet on the ground: " + place, [y, g[1]])
+	ok("street" in seen and seen.size() >= 3, "the city has most of them", seen)
+	var held: Dictionary = main.world._nodes
+	main.world._nodes = {}
+	ok(main.world._boxes.is_empty() or Stills.spot("street").is_empty(), "no picture of a city that is not loaded")
+	main.world._nodes = held
 	ok(not Stills.spot("booth").is_empty() and Stills.spot("cellar").is_empty() and not Stills.wanted(), "only places of the city, and only when asked for")
 	# Whoever stands in a panel is the 3D person: two turn to each other, and the pages' names find the story's people.
 	var two: Dictionary = Game.main.pages._drawn({ "in": "street", "far": ["self", "dex"], "nar": "x" }, 0)

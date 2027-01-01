@@ -687,14 +687,18 @@ func _guide(main: Node, out: String, yaw: float, nth: int) -> void:
 ## stills=<folder>: pictures of this city for the story pages, as the camera sees them and as they are laid under a panel.
 func _stills(main: Node, a: Dictionary) -> void:
 	Settings.values.backdrops = "city"
+	var until := Time.get_ticks_msec() + 6000
+	while Time.get_ticks_msec() < until or Time.get_ticks_msec() < until + 20000 and range(8).any(func(i: int) -> bool: var w := Stills._me() + Vector2.from_angle(i * TAU / 8.0) * 130.0; return not main.world.drawn(w.x, w.y)): main.world.follow(0.05); await get_tree().process_frame          # the tiles around a new place
 	for i in 20: main.advance(0.05, Intent.new())
 	for p: String in Stills.PLACES:
-		if p == "dawn": continue
+		if p == "dawn" or a.has("places") and not p in a.places.split(","): continue
 		var t := Time.get_ticks_usec(); var s := Stills.spot(p); var t1 := Time.get_ticks_usec()
 		await main.stills.take([p])
+		if s.is_empty(): print("frame still   lanes near ", Stills._near(9999).size(), " of ", Game.jobs.lanes().size(), " player ", Stills._me(), " tiles ", main.world.tiles_here(), " drawn here ", main.world.drawn(Stills._me().x, Stills._me().y))
 		print("frame still ", p, " spot ", (t1 - t) / 1000, " ms, all ", (Time.get_ticks_usec() - t) / 1000, " ms ", s.get("eye", "none"))
 		if not main.stills.of(p): continue
 		main.stills._lens.get_texture().get_image().save_png("%s/%s-0.png" % [a.stills, p]); main.stills.of(p).get_image().save_png("%s/%s-1.png" % [a.stills, p])
+	if a.has("only"): get_tree().quit(); return
 	# The people who stand in the panels; those of the prologue are baked from these: assets/comic/s-*.webp.
 	var all := [["self", 0.35], ["krall", 0.35], ["courier", 0.35], ["mira", 0.35], ["viktor", 0.6], ["ama", -0.6], ["dex", 0.35], ["harms", -0.6]]
 	var t0 := Time.get_ticks_usec()
