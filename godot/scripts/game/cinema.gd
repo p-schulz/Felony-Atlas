@@ -3,7 +3,7 @@ extends Control
 ## Films shot in the running game: a list of shots, black bars, a few words. The city lives on
 ## meanwhile; only the camera, the clock and whoever has a part are moved from here.
 ##
-## A shot: { secs, eye: func(k, t) -> [from, to, (fov)], begin: func(), each: func(dt, t), pace, near,
+## A shot: { secs, eye: func(k, t) -> [from, to, (fov), (roll)], begin: func(), each: func(dt, t), pace, near,
 ## far, lamp: light from beside the camera, or from lamp_at: func(t), words: [[from, secs, how, text, (small text)]], fade: [in, out], shake, home }. Places are in
 ## the map's frame (x, y, height); k runs from 0 to 1, t in seconds. home: back to the player's camera.
 ## song: seconds, to go on elsewhere in the song; [file, seconds] for another one; "" for silence. survey: true, the city as the
@@ -146,6 +146,7 @@ func frame(dt: float) -> void:
 	var shake: float = s.get("shake", 0.0)
 	if shake: from += Vector3(sin(t * 37.0) + sin(t * 23.0), sin(t * 41.0), cos(t * 31.0)) * shake * 0.02
 	cam.look_at_from_position(from, to, Vector3.UP)
+	if q.size() > 3: cam.rotate_object_local(Vector3.BACK, q[3])      # banking
 	cam.fov = q[2] if q.size() > 2 else 42.0
 	_now_fov = cam.fov
 	if _lamp.visible: _lamp.light_energy = s.lamp; _lamp.position = godot(s.lamp_at.call(t)) if s.has("lamp_at") else from + cam.basis.y * 1.6 - cam.basis.x * 1.2

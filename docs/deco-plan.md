@@ -83,7 +83,7 @@ Each is built, shown in pictures and committed by itself. All of it stays behind
 | **3. Facades**, built | six sets of pictures for walls and windows, shop fronts, vertical signs, twin lamps, kiosks | a little, was planned without | 75 % |
 | **4. Vehicles**, built | six bodies, then bus, tram, lorry and motorcycle; police and taxi | a little | 70 % |
 | **5. People**, C++ part built | broad shoulders for men; hats, gown, coats, cloth; who wears what where; the cast | yes | 65 % |
-| **6. Sky and horizon** | a ring of silhouettes beyond the map; searchlights round the start, **built**; an airship in place of the police helicopter; the tilted flight between the towers as an opening film | no | 70 % |
+| **6. Sky and horizon**, built | a ring of silhouettes beyond the map; searchlights round the start; an airship in place of the police helicopter; the tilted flight between the towers as an opening film | no | 70 % |
 
 Stages 2 to 5 need new libraries. They are best built in one go, so that the Mac has to do it once.
 
@@ -101,7 +101,9 @@ Stages 2 to 5 need new libraries. They are best built in one go, so that the Mac
 - The coupe has the proportions of a long car, not 5.5 m. Lanes, parking spaces and traffic count on 4.6 m.
 - No side car: the police of this game has no motorcycles. The motorcycle has the closed wings.
 - Black paint is a little less black than in the draft and its edges catch some light. Real black on a black street was a hole with hubcaps.
-- Trains, bicycles, e-scooters, boats, trailers and the helicopter are today's.
+- Trains, bicycles, e-scooters, boats and trailers are today's. So are the helicopters on the roofs: somebody may want to fly.
+- The airship does not only come when called. It circles over the city all the time and comes down at heat 4. Slower than the helicopter: 20 m/s instead of 27.
+- The land beyond the map is flatter and sinks into the dark. In the haze of the rest it would have glowed orange below the towers.
 
 **Gate after stage 2**: if the city does not read as another game by then, hats will not save it.
 

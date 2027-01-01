@@ -165,7 +165,7 @@ func fire_allowed() -> bool: return running and classic != null and not classic.
 const SCOOTER_COLORS: Array[int] = [0x9be022, 0x19c7c1, 0xff5a1f]      # as scooter_colour() in core/src/traffic/agents.h
 ## What a particular vehicle is called.
 static func car_name(c: CarBody) -> String:
-	if c.police: return "police helicopter" if c.type == "heli" else "police car"
+	if c.police: return "police airship" if Helis.is_ship(c) else "police helicopter" if c.type == "heli" else "police car"
 	return "ambulance" if c.ambulance else "taxi" if c.service == 1 else "fire engine" if c.service == 2 else "sleigh" if c.service == Magic.SLEIGH else type_name(c.type)
 static func type_name(type: String) -> String: return "e-scooter" if type == "scooter" else "helicopter" if type == "heli" else "rowing boat" if type == "rowboat" else type
 ## The e-scooter of someone who was knocked off it. Cleared away out of sight if nobody takes it.

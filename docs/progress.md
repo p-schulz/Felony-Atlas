@@ -1761,3 +1761,16 @@ Sofas, chairs and beds were made of boxes, like the shelves. Shelves still are. 
 - Found on the way, **in every era**: the rims of steel wheels were modelled inside out and so invisible: black discs on vans and everything else with steel wheels. The same went for the brake disc and the hub behind the spokes of alloy wheels. Steel wheels now have a dish and holes. Repaired in `tools/build-models.py` and `wheel.gdshader`.
 - Triangles: a car has about 4,000 near by, 560, 230 and 110 further away. Four views of a street and a square: 0.5 % fewer than with today's vehicles. Frame rate on a real graphics card not measured.
 - Test: `only=eras`.
+
+## Nocturne, stage 6: skyline, airship, opening flight
+
+- **No new libraries, no new worlds.** All of it is GDScript and shaders. With old libraries it is there, too.
+- **The city goes on** (`scripts/world/skyline.gd`, `shaders/skyline.gdshader`; `eras/nocturne.json`, key `skyline`): up to 620 black towers in eight shapes, 210 to 1,500 m beyond the border, on the land of `Outskirts`, clear of its streets and rivers. Each row is a shade paler than the one in front. A few windows are lit; from afar they become larger and fewer, so that they do not flicker. Half as many with light graphics. No haze in front of them.
+- The land beyond the border is flatter there (`hills`) and sinks into the dark (`DUSK` in `outskirts.gdshader`), a shader of its own because one that writes `FOG` gets none of the usual fog.
+- **An airship in place of the police helicopter** (`helis.gd`, `airship_model.gd`; key `airship`): 34 m long, cabin with lit windows, searchlight by day, too. It circles 95 m up. At heat 4 that same one comes down, hangs 20 m above the street on the far side of the player as the camera sees it, and goes back when it is over. It goes round towers, and over what it cannot go round. Sees as far as the helicopter and shoots like it at heat 5, but is slower.
+- Shot down it burns from the back to both ends, settles, and leaves the cabin and a few rings. The next one comes after the usual time.
+- Seen straight from above it is outside the picture: its light and the map show where it is.
+- **Opening film**: in such a city it begins with a banked flight between towers in place of the look over the roofs (`Intro._between`). The way is searched, 24 ms in Stuttgart; where there are no towers the usual shot is taken. Films can bank: fourth value of `eye`.
+- Its engine is the sound of the tank, slowed down. No new sound files.
+- Triangles: 1.7 to 3 % more. Frame rate on a real graphics card not measured.
+- Test: `only=eras`.

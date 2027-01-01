@@ -126,7 +126,7 @@ func set_enabled(value: bool) -> bool:
 				{ "who": "tipster", "text": "Nobody's watching it. Follow the green arrow. You didn't hear it from me." }], false)
 	else:
 		tank_hint = 0.0; heat = 0.0; health = 100.0; armour = 0.0
-		police.clear(); Game.helis.hunter = null
+		police.clear(); Game.helis.call_off()
 		if tank and p.car != tank: Game.parked.erase(tank); tank = null
 	return true
 

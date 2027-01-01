@@ -56,4 +56,7 @@ void fragment() {
 		glow = wx_paint_pane * min(l * 2.2, 1.0) * mix(1.0, 0.35, pt_lit(n)); above = vec3(0.0); ALBEDO = to_output(albedo * 0.3);
 	}
 	SKY_LIGHT(above); EMISSION = to_output(coat + glow + wx_reflect(pw, n, normalize((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz), v_pos));
+#ifdef DUSK
+	FOG = pt_dusk(wx_sky_h, length(VERTEX));
+#endif
 }

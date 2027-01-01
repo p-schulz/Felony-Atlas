@@ -364,7 +364,36 @@ func t_eras() -> void:
 	ok(sedan.mesh != today and cars._deco, "long bonnets in Nocturne")
 	ok(cars._todays.size() > 40 and cars._todays.keys().all(func(m: MultiMesh) -> bool: return m.mesh and m.mesh != cars._todays[m]), "near and far", cars._todays.size())
 	ok(Era.now.car_colours().size() == Game.CAR_COLORS.size() and Era.now.car_colour(Game.CAR_COLORS[0]) == 0x151518, "ten colours, black above all")
-	Era.now = built; cars.set_country("DE")
+	# The city goes on beyond its border, and an airship does the work of the helicopter.
+	var far: Outskirts = main.world.outskirts
+	far.build(Game.map, main.world.half)
+	var rows: Array = far.get_children().filter(func(o: Node) -> bool: return o is Skyline)
+	ok(rows.size() == 1 and rows[0].count > 200 and rows[0].get_child_count() == Skyline.KINDS.size(), "towers on the horizon", rows[0].count if rows else 0)
+	var hs := Game.helis
+	var k := Game.classic
+	var me := Game.player
+	hs.clear(); k.set_enabled(true); k.heat = 0.0
+	run(3.0)
+	ok(hs.ship != null and hs.hunter == null and Helis.is_ship(hs.ship.car) and hs.ship.car.h > me.h + 40.0, "an airship on its rounds")
+	var it: CarBody = hs.ship.car if hs.ship else null
+	Game.feats.active.skin = true
+	run(60.0, null, func() -> bool: k.heat = 4.5; k.police.clear(); k.health = 100.0; return hs.hunter != null and hs.hunter.saw and it.h < me.h + 50.0)
+	ok(hs.hunter != null and hs.hunter.car == it and hs.hunter.saw, "the same one comes at heat 4", [it.h - me.h, Vector2(it.x - me.x, it.y - me.y).length()])
+	var through := 0
+	for i in 20: run(0.5, null, func() -> bool: k.heat = 4.5; k.police.clear(); return false); through += int(Helis.top(it.x, it.y) > it.h)
+	ok(through == 0 and it.h > me.h + 15.0, "over the roofs, not through them", through)
+	k.heat = 0.0
+	run(40.0, null, func() -> bool: return hs.hunter == null)
+	ok(hs.ship != null and hs.ship.car == it, "and goes back to its rounds")
+	run(30.0, null, func() -> bool: k.heat = 4.5; k.police.clear(); return hs.hunter != null)
+	if hs.hunter:
+		k.damage(it, 1e4, "shot")
+		run(45.0, null, func() -> bool: return it.wreck and hs.falling.is_empty())
+		ok(it.wreck and hs.falling.is_empty() and it.L < 12.0 and hs.ship == null, "shot down it burns and only the cabin is left", [it.wreck, it.L, it.h])
+	Game.feats.restore(); k.heat = 0.0; hs.clear()
+	ok(not Intro._between().is_empty() or Intro.flight(Vector2(me.x, me.y), me.h).is_empty(), "a flight between towers, where there are any")
+	Era.now = built; cars.set_country("DE"); far.build(Game.map, main.world.half)
+	ok(far.get_children().all(func(o: Node) -> bool: return not o is Skyline or o.is_queued_for_deletion()) and not Helis.by_ship(), "none of it elsewhere")
 	ok(sedan.mesh == today and not cars._deco and built.car_colour(0x123456) == 0x123456, "today's elsewhere")
 	Era.now = Era.of("nocturne")
 	menu._reset_paint(); ok(Settings.painted() == Settings.PAINTED.values(), "and all as it was")

@@ -33,6 +33,8 @@
 	"cars": {"fleet": "deco", "colours": ["151518", "151518", "4a4d55", "151518", "22376e", "7c191d", "b8a47a", "1a5a44", "543a22", "151518"]},
 	"people": {"dress": 1},
 	"signs": {"board": "0b0912", "inks": ["ff2a1c", "ff2a1c", "ff2a1c", "ffc7a0", "ffb648"], "fonts": "round round tall", "down": 85},
+	"skyline": {"count": 620, "from": 210, "to": 1500, "hills": 0.3},
+	"airship": {"long": 34, "fast": 0.75, "round": 170, "high": 95},
 	"searchlights": {"count": 7, "colour": "ffdcae"},
 	"lamps": ["ffc070", "ffb058", "ffd090"],
 	"paint": {"way": 160, "strength": 1.7, "climb": 70, "roofs": 0.3, "dark": "05040b", "line": "8a84c0", "pane": "ffc7a0", "glow": 1.1}

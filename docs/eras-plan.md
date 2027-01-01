@@ -101,7 +101,7 @@ Two layers, because they cost differently:
 | 0, **built** | Era files, `Era` class, id in world, save and menu, material swap, generator options, tests. "Today" must look the same as before. | small | nothing new, on purpose |
 | 1, **built** | **2089, first half**: light, haze, rain, signs and screens, raised storeys, pipes, skybridges, hover cars, clothes with light | medium | the first picture to show |
 | 2 | 2089, second half: air lanes, drones for the police, advertising ships, interiors, weapons' looks | medium | |
-| 3, **begun** | **Nocturne**, in six stages of its own: [deco-plan.md](deco-plan.md) | medium | paint, towers, facades, vehicles, clothes and searchlights are built |
+| 3, **begun** | **Nocturne**, in six stages of its own: [deco-plan.md](deco-plan.md) | medium | paint, towers, facades, vehicles, clothes, searchlights, skyline and airship are built |
 | 4 | **1890**: horse with gaits, carriage, cart, horse bus, horse tram, smoke from every chimney, gas lamps, the hats | large | the largest one |
 | 5 | Words and roles for the story's data, side jobs per era, own missions, achievements | small, per era | |
 

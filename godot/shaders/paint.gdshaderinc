@@ -19,6 +19,8 @@ vec3 pt_colour(float seed, float t) {
 	float l = dot(c, vec3(0.3, 0.59, 0.11));
 	return max(mix(vec3(l), c, wx_paint.y), vec3(0.0)) * wx_paint.x;
 }
+// The land beyond the map sinks into the dark there and not into glowing haze: for FOG.
+vec4 pt_dusk(vec3 sky, float d) { return vec4(mix(wx_paint_dark, sky * vec3(0.20, 0.16, 0.26), smoothstep(200.0, 1400.0, d) * 0.6), 0.45 + 0.5 * smoothstep(120.0, 700.0, d)); }
 // 1: towards the light. A hard step, and how squarely.
 float pt_lit(vec3 n) { return smoothstep(0.10, 0.14, dot(n.xz, wx_paint_way.xy)); }
 // A plane of that house with no drawing on it: sills, balconies, parapets.
