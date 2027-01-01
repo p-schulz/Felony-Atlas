@@ -145,6 +145,7 @@ class Room:
 	var z := 0.0
 	var poly := PackedVector2Array()   # where it is not the whole rectangle
 	var keep: Array = []               # [middle, yaw, half length, half width] nothing stands there
+	var glass := false                 # its front is glass: nothing hangs or leans there
 	func dir() -> Vector2: return Vector2.from_angle(yaw)
 	func point(l: float, w: float) -> Vector2: return at + dir() * l + dir().orthogonal() * -w
 	func corners(grow := 0.0) -> PackedVector2Array:
@@ -258,7 +259,7 @@ class Plan:
 		if p.get("along", "") == "walls":
 			# The long sides first, then the ends. Their backs to the wall.
 			for side in 4:
-				if p.has("sides") and side not in p.sides.map(func(q: float) -> int: return int(q)): continue
+				if p.has("sides") and side not in p.sides.map(func(q: float) -> int: return int(q)) or r.glass and side == 3: continue
 				var end := side >= 2
 				var len_ := r.wide if end else r.long
 				var sgn := 1.0 if side % 2 == 0 else -1.0
@@ -333,7 +334,7 @@ class Plan:
 		var m := ArrayMesh.new()
 		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, p.arrays)
 		var o := MeshInstance3D.new()
-		o.mesh = m; o.material_override = mat; o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		o.mesh = m; o.material_override = mat; o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		o.set_meta("storey", p.storey)
 		return o
 	func _group(q: Dictionary, mat: ShaderMaterial) -> MultiMeshInstance3D:
@@ -356,34 +357,55 @@ class Plan:
 
 ## The lamps next to the player as lights of the engine.
 class Lights extends Node3D:
+	const CAST := 8                # lamps next to the player that throw shadows
+	const FAR := 26.0              # m
 	var _spots: Array[SpotLight3D] = []
 	var _wait := 0.0
+	## Shadows of walls, furniture and people. The engine keeps a shadow map until something moves in it,
+	## so lamps over a room where all stands still cost nothing more.
+	static func cast() -> bool: return Game.world.lights.full and Settings.get_value("room_shadows")
+	## How much of the painted light stays. It has no shadows, and would fill those of the others.
+	static func painted() -> float: return 0.42 if cast() else 1.0
 	func step(dt: float, lamps: PackedFloat64Array, tint: Color, energy := 2.2) -> void:
 		var full: bool = Game.world.lights.full
+		var deep := cast()
 		if _spots.size() != (12 if full else 4):
 			for l in _spots: l.queue_free()
 			_spots.clear()
 			for i in 12 if full else 4:
 				var l := SpotLight3D.new()
 				l.spot_angle = 68.0; l.spot_angle_attenuation = 0.6; l.spot_attenuation = 0.8; l.rotation.x = -PI / 2
-				l.shadow_enabled = full and i < 4; l.shadow_bias = 0.05; l.shadow_blur = 0.8; l.light_specular = 0.7
+				l.shadow_bias = 0.08; l.shadow_normal_bias = 2.0; l.shadow_blur = 1.2; l.light_specular = 0.7; l.visible = false
 				_spots.append(l); add_child(l)
 		_wait -= dt
 		if _wait > 0.0: return
-		_wait = 0.12
+		_wait = 0.12 if not deep else 0.05
 		var p := Game.player
 		var best: Array[Vector2] = []
 		for i in range(0, lamps.size(), 4):
 			var h := lamps[i + 2] - p.h
 			if h < 0.5 or h > 5.5: continue
 			var d := Vector2(lamps[i] - p.x, lamps[i + 1] - p.y).length_squared()
-			if d < 700.0: best.append(Vector2(d, i))
+			if d < FAR * FAR: best.append(Vector2(d, i))
 		best.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.x < b.x)
-		for j in _spots.size():
-			var l := _spots[j]
-			l.visible = j < best.size()
-			if not l.visible: continue
-			var i := int(best[j].y)
-			l.position = World.to_godot(lamps[i], lamps[i + 1], lamps[i + 2] - 0.12)
-			l.spot_range = 7.5; l.light_color = tint; l.light_energy = energy * lamps[i + 3]
+		# A light stays at its lamp as long as that is among the nearest: what does not move is not drawn again.
+		var want := {}
+		for j in mini(best.size(), _spots.size()): want[int(best[j].y)] = sqrt(best[j].x)
+		var idle: Array[SpotLight3D] = []
+		var kept := {}
+		for l in _spots:
+			var i: int = l.get_meta("lamp", -1)
+			if l.visible and want.has(i) and l.position.is_equal_approx(World.to_godot(lamps[i], lamps[i + 1], lamps[i + 2] - 0.12)): kept[i] = l
+			else: idle.append(l)
+		var edge := sqrt(best[_spots.size()].x) if best.size() > _spots.size() else FAR
+		var dark := sqrt(best[CAST].x) if best.size() > CAST else FAR
+		for i: int in want:
+			var l: SpotLight3D = kept[i] if kept.has(i) else idle.pop_back()
+			if not kept.has(i): l.position = World.to_godot(lamps[i], lamps[i + 1], lamps[i + 2] - 0.12); l.set_meta("lamp", i)
+			l.visible = true
+			l.spot_range = 7.5; l.light_color = tint
+			l.light_energy = energy * lamps[i + 3] * (2.1 * clampf((edge - want[i]) / 3.0, 0.0, 1.0) if deep else 1.0)
+			l.shadow_opacity = clampf((dark - want[i]) / 3.0, 0.0, 1.0)      # fades in, does not pop
+			l.shadow_enabled = deep and l.shadow_opacity > 0.0
+		for l in idle: l.visible = false
 	func off() -> void: for l in _spots: l.visible = false

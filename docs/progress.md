@@ -1849,3 +1849,23 @@ Sofas, chairs and beds were made of boxes, like the shelves. Shelves still are. 
 - A stair without room for a passage of its own kept the heading of the station instead of its own, and the step underground never came.
 - Two stairs were blocked by a building site fence and by a bicycle rack. The generator keeps fences, barriers and street furniture out of them (`by_well`); this needs the new library, and worlds made before keep theirs. There the button works along the whole flight.
 - Test: `only=below` walks down every one.
+
+## Malls
+
+- Up to three made-up shopping malls per city (`Malls`), behind the walls of its largest buildings: one in the small Stuttgart, two in the large one, one in Musterstadt. Found at the start of a world in 0.1 to 0.3 s, always the same ones. Real malls are not looked for: the map has their outlines at best, and no plan of the inside.
+- Two to four entrances on different sides of the same building: black stone, brass, a canopy with the name, panes that slide. Walking on into the glass is enough, the button works too. Whoever goes in by one can come out by another.
+- Inside (`Mall`, a `House` with two floors) is a layer of its own like stations and shops, and the city is not drawn meanwhile. A hall of 58 m with a void, a globe, a fountain, two pairs of escalators and 21 to 23 shops with glass fronts. It is built when somebody enters, 0.25 to 0.35 s, behind the cut to black.
+- New kinds of rooms: furniture, electronics, shoes, books, games. Groceries, pharmacies, cafes, clothes, the barber and a jeweller are those of the streets, and so are their counters, prices and tills.
+- People on both floors walk over the escalators and keep to the right side of them. From below nothing of the upper floor is drawn. The rail can be jumped; the floor below is 4.6 m away.
+- **Robbery**: till or showcase starts the alarm. After 3 s shutters close all shops but the one the player is in, security (three, armed) stops being polite, and the police come in by the door next to their car and up the escalators, four at most. Afterwards the mall is shut for a while.
+- **At night** it is closed. One can break in: no customers, little light, three guards. The alarm waits until one of them looks.
+- With Options > interiors off the doors stay shut. Missions do not use malls yet.
+- No new library needed. Test: `only=malls`. Pictures: `tests/shot.tscn` with `scene=mall spot=u,v,floor`. Console: `tp mall`.
+
+## Shadows indoors
+
+- Options > Graphics > **Shadows indoors** (`room_shadows`), desktop only, on by default, needs Lamps: all real. Shops, offices, malls and stations.
+- There were four lamps with shadows before, but walls threw none and the painted light filled the rest. Now the eight lamps next to the player throw them, of walls, furniture and people, and 58 % of the painted light makes room for real light.
+- Real time and not baked: rooms are put together when somebody enters, so there is nothing to bake from. The engine keeps a shadow map until something moves in it, and a light now stays at its lamp as long as it is among the nearest. That is most of what baked light would have saved.
+- The reflections of wet streets are off below ground. They drew speckled streaks over tiled floors.
+- Not measured on a real graphics card.

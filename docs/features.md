@@ -127,6 +127,7 @@ Everything, sorted. The short version is in the [README](../README.md#the-short-
 
 - **Shop robberies.** Walk up with a gun. The money comes slowly, the police don't. One owner in four has a gun as well.
 - **Jewellers.** The till is the boring part. The showcases are glass, a bat is a bat, and what lay inside goes into your pockets. Then somebody has to buy it, and every trader pays something else.
+- **Malls.** Two floors, escalators, about twenty shops and a fountain, behind glass doors in the largest buildings of the city. In from one street, out into another. Rob something and the shutters come down, security loses its manners, and the police take the escalator.
 - **Banks, in stages.** Look around, find a crew, a car, a way in and a way out. The way out is the part people forget.
 - **Armoured vans.** They drive around with money. You see where this is going.
 - **Goods.** Buy cheap in one district, sell in another. Prices change daily. It's an MBA, but honest.

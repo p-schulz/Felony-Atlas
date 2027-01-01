@@ -82,7 +82,8 @@
 		"bar": 45,
 		"office": 55,
 		"depot": 80,
-		"barber": 25
+		"barber": 25,
+		"store": 45
 	},
 	"holdup": {
 		"every": 1.0,

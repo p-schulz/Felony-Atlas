@@ -28,7 +28,7 @@ func _ready() -> void:
 	main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	main.set_process(false)
-	for t: String in ["live"] if only == "live" else ["packages", "balance", "textures", "daylight", "weather", "measure", "rehearsal", "small", "bench", "start", "enter", "jobs", "combat", "medics", "bumps", "corners", "reel", "sandbox", "deeds", "town", "sites", "police", "search", "duty", "beat", "stream", "finds", "tank", "heli", "water", "poles", "props", "bikes", "places", "trade", "rules", "rails", "news", "app", "money", "extras", "streets", "power", "load", "below", "furniture", "indoors", "tunnels", "santa", "festive", "feasts", "gifts", "race", "feats", "plants", "fire", "fronts", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "ink", "pages", "scanner", "doubts", "again", "editor", "traffic", "input", "strafe", "answers", "teeth", "look", "choices", "signs", "works", "size", "ui", "film", "worlds", "sound", "maker", "boarding", "damage", "churches", "tracks", "outskirts", "clothes", "impact", "habits", "alarms", "horns", "drinks", "interface", "themes", "deco", "net", "company", "eras", "modes", "edges", "peek", "record", "skills", "rivals", "houses", "nights", "drops", "garages", "obstacles", "console"]:
+	for t: String in ["live"] if only == "live" else ["packages", "balance", "textures", "daylight", "weather", "measure", "rehearsal", "small", "bench", "start", "enter", "jobs", "combat", "medics", "bumps", "corners", "reel", "sandbox", "deeds", "town", "sites", "police", "search", "duty", "beat", "stream", "finds", "tank", "heli", "water", "poles", "props", "bikes", "places", "trade", "rules", "rails", "news", "app", "money", "extras", "streets", "power", "load", "below", "furniture", "indoors", "tunnels", "santa", "festive", "feasts", "gifts", "race", "feats", "plants", "fire", "fronts", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "ink", "pages", "scanner", "doubts", "again", "editor", "traffic", "input", "strafe", "answers", "teeth", "look", "choices", "signs", "works", "size", "ui", "film", "worlds", "sound", "maker", "boarding", "damage", "churches", "tracks", "outskirts", "clothes", "impact", "habits", "alarms", "horns", "drinks", "interface", "themes", "deco", "net", "company", "eras", "modes", "edges", "peek", "record", "skills", "rivals", "houses", "nights", "drops", "garages", "malls", "obstacles", "console"]:
 		if only and t not in only.split(",") and t != "start": continue
 		var t0 := Time.get_ticks_msec()
 		var f := failed
@@ -2441,6 +2441,7 @@ func t_furniture() -> void:
 	var used := {}
 	var put := {}
 	for k: Dictionary in Rooms.data.kinds.values(): for q: Dictionary in k.get("put", []): for n: String in (q.prop if q.prop is Array else [q.prop]): put[n] = true
+	put.planter = true                # halls of malls
 	var wrong := []
 	for n: String in put: if not Rooms.data.props.has(n): wrong.append(n)
 	for n: String in Rooms.data.props:
@@ -2639,9 +2640,10 @@ func t_obstacles() -> void:
 			break
 	ok(tried > 2 and over == tried, "over the fence", [over, tried])
 	# Every place on the map has a picture, and the sheet holds them all.
-	ok(Places.KINDS.keys().all(func(id: String) -> bool: return id in MapIcons.NAMES) and MapIcons.SIGNS.values().all(func(t: String) -> bool: return t in MapIcons.NAMES), "pictures for all places")
+	var shown := Places.KINDS.keys().filter(func(id: String) -> bool: return id != "store")      # a shop in a mall is on no map
+	ok(shown.all(func(id: String) -> bool: return id in MapIcons.NAMES) and MapIcons.SIGNS.values().all(func(t: String) -> bool: return t in MapIcons.NAMES), "pictures for all places")
 	ok(MapIcons.SHEET.get_width() == MapIcons.CELL * 8 and MapIcons.SHEET.get_height() == MapIcons.CELL * ceili(MapIcons.NAMES.size() / 8.0), "the sheet", MapIcons.SHEET.get_size())
-	ok(Places.KINDS.keys().all(func(id: String) -> bool: return id in MapIcons.RANK), "and a rank")
+	ok(shown.all(func(id: String) -> bool: return id in MapIcons.RANK), "and a rank")
 	# Whole houses only for developers.
 	ok(is_equal_approx(p._reach(), 3.05), "three metres")
 	Settings.values.dev = true; Settings.values.climb_all = true
@@ -2674,6 +2676,90 @@ func t_console() -> void:
 	for k: String in ["help", "help tp", "places", "pos", "missions", "health", "heat", "own", "set", "cheat", "give", "season", "climb", "climb", "god", "god", "speed 50", "speed 100", "up 5", "fix", "skip", "fail", "tp home", "tp mission", "tp car", "tp marker"]: ok(c.enter(k) != "", "answers " + k)
 	c.enter("close"); ok(not c.writing, "closed")
 	Settings.values.dev = false
+func t_malls() -> void:
+	await main.world.load_map("res://maps/stuttgart-small.fmap")
+	main.start({ "seed": 5 }); main.menu.visible = false
+	var p := Game.player
+	var u := Game.indoors
+	var k := Game.classic
+	Settings.values.interiors = true
+	Game.world.hour = 12.0
+	var q := Game.places.nearest("mall")
+	ok(not q.is_empty(), "a mall in the city")
+	if q.is_empty(): return
+	var gates := Malls.doors(q)
+	ok(gates.size() > 1 and gates.all(func(g: Dictionary) -> bool: return not Game.map.blocked(g.x, g.y, g.h) and Game.map.on_foot_to_street(g.x, g.y, g.h)), "with more than one entrance", gates.size())
+	# However the dice fall.
+	var bad := []
+	for salt in 5:
+		var h := Mall.build(Vector2.ZERO, salt * 0.9, salt, 2 + salt % 3)
+		var from := h.point(1.2, 0.0)
+		for s in h.shops: if s.desk.is_empty() or h.path(from, s.desk.serve, h.low, s.z).is_empty(): bad.append([salt, s.word, s.up, s.wide])
+		for e in h.exits.slice(1): if h.path(from, e.at, h.low, h.low).is_empty(): bad.append([salt, "exit"])
+		if not h.shops.any(func(s: Dictionary) -> bool: return s.kind == "jewel"): bad.append([salt, "no jeweller"])
+	ok(bad.is_empty(), "every shop and every exit can be reached", bad)
+	p.stand(gates[0].x, gates[0].y, gates[0].h, 0.0); run(0.1)
+	ok(u.enter(gates[0]) and u.mall and p.h < Below.EDGE and not Game.world._tiles.visible and not Game.map.blocked(p.x, p.y, p.h), "in, and the city is gone", p.h)
+	var m := u.mall
+	for i in 200: u.update(0.05)
+	var off := u._folk.filter(func(g: Dictionary) -> bool: var o: PedBody = g.unit.officer; return absf(o.h - m.low) > 0.1 and absf(o.h - Mall.UP) > 0.1 and absf(m.local(Vector2(o.x, o.y)).y) > 1.3)
+	ok(u._folk.size() > 20 and off.is_empty(), "people on both floors", [u._folk.size(), off.size()])
+	# A meal, on whichever floor it is.
+	var one: Dictionary = m.shops.filter(func(s: Dictionary) -> bool: return s.kind == "food")[0]
+	Game.money = 500; k.health = 40.0
+	p.stand(one.desk.serve.x, one.desk.serve.y, one.z, 0.0); u.update(0.05)
+	ok(u.shop.id == one.q.id and u.near() == "desk" and u.use() and _pick_option("Meal") and k.health == 100.0, "served in one of its shops", k.health)
+	# The jeweller upstairs.
+	var gold: Dictionary = m.shops.filter(func(s: Dictionary) -> bool: return s.kind == "jewel")[0]
+	p.stand(gold.desk.serve.x, gold.desk.serve.y, gold.z, 0.0); u.update(0.05)
+	ok(Game.marks.cases.size() >= 4 and absf(Game.marks.cases[0].h - Mall.UP) < 0.1, "with showcases", Game.marks.cases.size())
+	k.heat = 0.0; Game.marks.strike(Game.marks.cases[0], 999.0)
+	ok(u._rang and k.heat > 2.0, "the alarm", k.heat)
+	for i in 80: u.update(0.05)
+	ok(Game.map.blocked(m.point(one.u, one.side * 7.12).x, m.point(one.u, one.side * 7.12).y, one.z) and not Game.map.blocked(m.point(gold.u, gold.side * 7.12).x, m.point(gold.u, gold.side * 7.12).y, gold.z), "shutters on all shops but this one")
+	ok(u._angry.size() == 3 and u._guards.is_empty(), "security is no longer polite")
+	# The police come in by the door next to their car, and up the escalator.
+	for g in u._angry: k.others.erase(g)
+	u._angry.clear()
+	var car := k.police_car(gates[1].x, gates[1].y, gates[1].h, 0.0)
+	k.heat = 1.0; u._police(3.0)
+	ok(car.officer != null and absf(car.officer.h - m.low) < 0.1, "police inside")
+	if car.officer:
+		for i in 900:
+			k._step_officer(car, pt(p), 0.05); k._t += 0.05
+			if absf(car.officer.h - p.h) < 0.1 and Vector2(car.officer.x, car.officer.y).distance_to(pt(p)) < 1.0: break
+		ok(absf(car.officer.h - p.h) < 0.1 and Vector2(car.officer.x, car.officer.y).distance_to(pt(p)) < 1.0, "upstairs, and next to the player", m.local(Vector2(car.officer.x, car.officer.y)))
+	# Out by another door.
+	var last: Dictionary = m.exits[-1]
+	p.stand(last.at.x, last.at.y, m.low, 0.0); u.update(0.05)
+	ok(u.near() == "door", "the way out")
+	u._pick_gate(); u.leave()
+	ok(not u.on() and Vector2(p.x - gates[-1].x, p.y - gates[-1].y).length() < 0.1 and p.h > -5.0 and Game.world._tiles.visible, "out in another street")
+	ok(car.officer == null and k.others.filter(func(v: Classic.Unit) -> bool: return v.officer and v.officer.h < Below.EDGE).is_empty() and Game.marks.cases.is_empty(), "nobody is left below")
+	k.police.clear(); k.heat = 0.0
+	# Lamps that throw shadows stay at their place while nobody goes anywhere.
+	var all_real: bool = Game.world.lights.full
+	Game.world.lights.full = true; Settings.values.room_shadows = true
+	u.enter(gates[0]); u.update(0.2)
+	var lit := u._lights._spots.filter(func(l: SpotLight3D) -> bool: return l.visible and l.shadow_enabled)
+	var spots := lit.map(func(l: SpotLight3D) -> Vector3: return l.position)
+	p.x += 0.3; u.update(0.2)
+	ok(lit.size() in range(3, 9) and lit.map(func(l: SpotLight3D) -> Vector3: return l.position).filter(func(v: Vector3) -> bool: return v in spots).size() >= lit.size() - 1, "lamps with shadows", lit.size())
+	Settings.values.room_shadows = false; u.update(0.2)
+	ok(not u._lights._spots.any(func(l: SpotLight3D) -> bool: return l.shadow_enabled), "and without")
+	Settings.values.room_shadows = true; Game.world.lights.full = all_real; u.leave()
+	# At night.
+	Game.world.hour = 2.0
+	ok(not Game.places.is_open(q), "shut at night")
+	ok(Game.holdup.closed(gates[1]) and Game.holdup.closed(gold.q), "and for a while after a robbery")
+	u.enter(gates[0])
+	ok(u._folk.size() == 3 and m != u.mall, "only security", u._folk.size())
+	for i in 3: u.update(0.05)
+	if not u._rang:               # one may have stood at the door
+		var eye: PedBody = u._guards[0].officer
+		p.stand(eye.x + 0.1, eye.y, eye.h, 0.0); u.update(0.05)
+	ok(u._rang, "until one of them looks")
+	u.leave()
 func t_garages() -> void:
 	await main.world.load_map("res://maps/stuttgart-small.fmap")
 	var head := { "id": "garage-1", "name": "G", "map": "stuttgart-small", "place": "S", "half": 600.0, "seed": 5, "secs": 0.0, "day": 1, "money": 0, "missions": 0, "played": 0.0, "format": 1, "mode": "story", "created": 0.0, "picture": PackedByteArray() }

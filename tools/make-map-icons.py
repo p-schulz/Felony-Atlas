@@ -94,6 +94,7 @@ ICONS = {
     "phone": p("M13 8 L24 8 L28 21 L21 27 Q26 38 37 43 L43 36 L56 40 V51 Q55 57 47 56 Q11 51 8 17 Q7 9 13 8 Z", Y),
     "goal": p("M32 59 Q11 36 11 25 Q11 6 32 6 Q53 6 53 25 Q53 36 32 59 Z", "#ffffff") + c(32, 25, 8, K, 0),
     "cctv": l("M14 54 V41 L26 36", K, 7) + '<g transform="rotate(15 32 26)">' + r(9, 15, 37, 18, W, 4.5, 3) + r(46, 18, 8, 12, D, 4) + c(18, 24, 2.800, R, 0) + "</g>",
+    "mall": p("M8 24 H56 L52 56 H12 Z", "#ffc46a") + l("M22 31 V19 Q22 9 32 9 Q42 9 42 19 V31", K, 9) + l("M22 30 V19 Q22 9 32 9 Q42 9 42 19 V30", W, 3.5) + l("M21 41 Q32 51 43 41", K, 4),
 }
 
 names = re.search(r"const NAMES := \[(.*?)\]", (ROOT / "scripts/ui/map_icons.gd").read_text(), re.S)

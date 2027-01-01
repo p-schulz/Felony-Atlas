@@ -573,7 +573,7 @@ func step(dt: float) -> void:
 	rs.global_shader_parameter_set("wx_fall", weather.snow)
 	rs.global_shader_parameter_set("wx_time", clock)
 	_update_drops(dt)
-	_mirror.visible = mirrors and not semantic and not compat and (grit or weather.wet > 0.05)
+	_mirror.visible = mirrors and not below and not semantic and not compat and (grit or weather.wet > 0.05)
 	if _mirror.visible: (_mirror.material_override as ShaderMaterial).set_shader_parameter("strength", 1.0 if weather.wet > 0.05 else 0.7)
 	if shops: shops.night = 0.0 if semantic or below else night; shops.step(dt, focus)
 	works.visible = not semantic and not below

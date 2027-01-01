@@ -374,6 +374,20 @@ func _ready() -> void:
 		if a.has("broken"): for w: Marks.Ware in Game.marks.cases.slice(0, 3): Game.marks.strike(w, 99.0)
 		if a.has("mid"): var q := Game.indoors.house.spot(int(a.mid)); p.stand(q.x, q.y, House.DEPTH, 0.0)
 		if a.has("serve"): p.stand(Game.indoors._desk.serve.x, Game.indoors._desk.serve.y, House.DEPTH, Game.indoors._desk.yaw + PI)      # at the counter
+	if stage == "mall":          # spot=u,v,floor[,gate] in the hall; rob: the shutters are down. Without spot: in front of it
+		Game.world.hour = float(a.get("hour", "12"))
+		var q := Game.places.nearest("mall")
+		if a.has("gate"): q = Malls.doors(q)[int(a.gate)]
+		if a.has("spot"):
+			Game.indoors.enter(q)
+			var e := str(a.spot).split_floats(",")
+			var at := Game.indoors.mall.point(e[0], e[1])
+			p.stand(at.x, at.y, Game.indoors.mall.z_of(int(e[2])), Game.indoors.mall.inward)
+			if a.has("rob"): Game.indoors.alarm()
+			for i in int(a.get("for", "60")): Game.indoors.update(0.05); Game.classic.update(0.05)
+		else:
+			var o := Vector2.from_angle(q.yaw) * float(a.get("off", "3"))
+			p.stand(q.x + o.x, q.y + o.y, q.h, q.yaw + PI)
 	if stage == "houses":        # can every room be reached
 		Rooms.open()
 		for name: String in Rooms.data.houses:

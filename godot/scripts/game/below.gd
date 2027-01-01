@@ -177,6 +177,9 @@ func _foot(at: Vector2) -> Vector3:
 	if not is_nan(s.z) and Game.map.nav_free(s.x, s.y) and not Game.map.blocked(s.x, s.y, s.z, 1.9, 0.8, 0.9): return s
 	var q := Game.atlas.door(at.x, at.y)
 	return Vector3.INF if q.is_empty() or Vector2(q.x, q.y).distance_to(at) > 30.0 else Vector3(q.x, q.y, q.h)
+## The light that is part of the walls.
+func paint() -> void:
+	if _mat: _mat.set_shader_parameter("lamp", Vector3(0.95, 1.08, 0.98) * Rooms.Lights.painted())
 ## Stations are put up a little per frame, from the first minute on; at once when somebody goes down before that.
 func _build(ms := INF) -> void:
 	if metro:
@@ -186,7 +189,7 @@ func _build(ms := INF) -> void:
 			if _task >= 0: WorkerThreadPool.wait_for_task_completion(_task); _task = -1
 			metro.plan.rooms.give(Game.map, 1)
 			_mat = Rooms.material()
-			_mat.set_shader_parameter("lamp", Vector3(0.95, 1.08, 0.98)); _mat.set_shader_parameter("dim", Vector3(0.05, 0.06, 0.06))
+			paint(); _mat.set_shader_parameter("dim", Vector3(0.05, 0.06, 0.06))
 			if ms < INF: return
 		if not metro.plan.stand(_root, _mat, ms): return
 		_stood = true

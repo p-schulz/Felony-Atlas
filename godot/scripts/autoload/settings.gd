@@ -61,6 +61,7 @@ var values := {
 	"classic": true,
 	"shadows": not light,
 	"traffic_shadows": false,                       # false: of all vehicles only the player's casts one
+	"room_shadows": not light,                      # lamps indoors throw real ones; Forward+ with all lamps real
 	"brightness": LOOK.brightness,
 	"contrast": LOOK.contrast,                                # percent, of the finished picture
 	"saturation": LOOK.saturation,

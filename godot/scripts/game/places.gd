@@ -30,7 +30,11 @@ const KINDS := {
 	# Last, so that all the others stay where they were: the bars nobody can buy.
 	"bar": { "name": "Bar", "color": 0xe08a4a, "n": [0, 30], "gap": 25.0, "signs": ["PUB", "BAR", "CLUB"] },
 	"barber": { "name": "Barbershop", "color": 0xff9ec4, "n": [1, 16], "gap": 40.0, "signs": ["HAIR"], "wall": true },
+	# Its entrances come from Malls.settle(); the shops in there are none of this list.
+	"mall": { "name": "Mall", "color": 0xffc46a, "n": [0, 0], "gap": 1.0, "signs": [] },
+	"store": { "name": "Shop", "color": 0xa8c8ff, "n": [0, 0], "gap": 1.0, "signs": [] },
 }
+const WARES := { "BOOKS": "Crime is at the back, next to travel.", "ELECTRO": "The salesman explains a television. For eleven minutes.", "PHONES": "All of them are faster than the one you have.", "HOME": "Nothing here fits under a jacket.", "GAMES": "High score: ATL. Nobody knows who that is." }
 const FIRMS: Array[String] = ["firm", "office", "depot"]           # what one can buy to earn from it
 const TIMED: Array[String] = ["food", "medic", "clothes", "jewel", "bar", "barber"]   # keep hours; gun shops do not
 ## By sign: name, price, how many glasses it counts for. Other places that serve food have beer, shops do not.
@@ -109,6 +113,7 @@ func setup() -> void:
 		var rest: Array[Dictionary] = []
 		for q: Dictionary in shuffled(Game.jobs.lanes() if drive else Game.jobs._every, kind): rest.append({ "x": q.x, "y": q.y, "h": q.h, "yaw": q.get("yaw", 0.0), "word": "" })
 		for gap: float in [k.gap, k.gap / 3.0, 12.0]: _take(kind, rest, k.n[0], gap)
+	Malls.settle(self)
 ## Points (anything with x and y) in an order that is neither the map's nor chance: the dice of each are thrown once.
 static func shuffled(from: Array, salt: Variant) -> Array:
 	var dice := PackedInt64Array()
@@ -298,7 +303,7 @@ func _sign(q: Dictionary) -> Node3D:
 	glow.material_override = Materials.shader("glow", { "map": Materials.texture("glow_spot"), "tint": Vector3(c.r, c.g, c.b), "strength": 0.45 })
 	glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var l := Label3D.new()
-	l.text = tr(k.name); l.modulate = c.lightened(0.35); l.outline_modulate = Color(0, 0, 0, 0.85)
+	l.text = tr(k.name) if q.kind != "mall" else ""; l.modulate = c.lightened(0.35); l.outline_modulate = Color(0, 0, 0, 0.85)
 	l.font = Comic.face(); l.font_size = 64; l.outline_size = 22; l.pixel_size = 0.018
 	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED; l.no_depth_test = true; l.render_priority = 6; l.outline_render_priority = 5
 	l.position = Vector3(0, 2.6, 0)
@@ -365,6 +370,8 @@ func counter(q: Dictionary) -> void:
 		"rank": Game.town.rank(q)
 		"wash": Game.town.counter(q)
 		"buyer": Game.trade.buyer(q)
+		"store": _ask(title(q), (_paper() if q.word == "BOOKS" else []) + _robbery(q), tr(WARES.get(q.word, "Everything must go. Not like that.")))
+		"mall": Bus.note.emit(tr("Closed."))
 ## One more answer for those with a gun in the hand.
 func _robbery(q: Dictionary) -> Array[Array]:
 	var o: Array[Array] = []
@@ -375,8 +382,8 @@ func _paper() -> Array[Array]:
 	return [[tr("Newspaper") + " · " + price(PRICES.newspaper), func() -> void: if pay(PRICES.newspaper): Game.main.read_paper()]]
 func _shut(q: Dictionary) -> void:
 	var o: Array[Array] = []
-	if q.kind == "jewel":
-		if Game.classic.on: o.append([tr("Break in"), func() -> void: Game.indoors.go_in(q, func() -> void: Game.sound.play("glass", q.x, q.y, q.h + 1.0, 0.0); Game.indoors.alarm())])
+	if q.kind in ["jewel", "mall"]:
+		if Game.classic.on: o.append([tr("Break in"), func() -> void: Game.indoors.go_in(q, func() -> void: Game.sound.play("glass", Game.player.x, Game.player.y, Game.player.h + 1.0, 0.0); Game.indoors.broke_in())])
 	elif Game.classic.on and (Game.jobs.state != "active" or Game.story.wants("rob")): o.append([tr("Break in"), func() -> void: Game.holdup.start(q, true)])
 	var when := Atlas.opens(q.hours)
 	_ask(title(q), o, tr("Opens %s.") % when if when else tr("It does not look as if this will open again."))

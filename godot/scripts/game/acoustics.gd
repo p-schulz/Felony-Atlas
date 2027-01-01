@@ -14,7 +14,7 @@ const ROOMS := {
 	"room": [0.22, 0.7, 0.1, 0.008],
 	"hall": [0.62, 0.45, 0.22, 0.025],
 }
-const HALLS := ["market", "bank", "depot", "works"]      # kinds of House with a high ceiling
+const HALLS := ["market", "bank", "depot", "works", "mall"]      # kinds of House with a high ceiling
 const OPEN := 20500.0              # Hz: a filter that lets everything through
 const WALL := 650.0
 const WATER := 420.0
