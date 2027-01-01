@@ -4,6 +4,7 @@ shader_type spatial;
 render_mode diffuse_lambert;
 #include "light.gdshaderinc"
 #include "weather.gdshaderinc"
+#include "paint.gdshaderinc"
 uniform vec2 season = vec2(0.0);           // autumn, bare
 varying flat vec4 v_own;
 varying float v_kind;
@@ -48,5 +49,11 @@ void fragment() {
 	vec2 pw = wx_surface(albedo, rough, metal, n, v_pos, n.y, 0.7, 0.0, 0.0, snow, -1.0, 0.0);
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 	ALBEDO = to_output(albedo); ROUGHNESS = rough; SPECULAR = 0.25;
-	SKY_LIGHT(hemisphere(n)); EMISSION = to_output(albedo * hemisphere(n) * SKY_PART + glow + wx_reflect(pw, n, normalize((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz), v_pos));
+	vec3 above = hemisphere(n), coat = albedo * above * SKY_PART;
+	if (wx_paint.w > 0.5 && (v_kind > 0.75 || v_kind < 0.25)) {
+		float l = dot(glow, vec3(0.333));
+		coat = pt_plane(floor(v_own.x * 97.0), n, v_m.y, b) * (v_kind < 0.25 ? 0.6 + 1.1 * dot(albedo, vec3(0.333)) : 1.0);
+		glow = wx_paint_pane * min(l * 2.2, 1.0) * mix(1.0, 0.35, pt_lit(n)); above = vec3(0.0); ALBEDO = to_output(albedo * 0.3);
+	}
+	SKY_LIGHT(above); EMISSION = to_output(coat + glow + wx_reflect(pw, n, normalize((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz), v_pos));
 }

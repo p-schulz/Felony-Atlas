@@ -1,0 +1,35 @@
+{
+	"id": "nocturne",
+	"name": "NOCTURNE",
+	"about": "BLACK TOWERS, A SKY LIKE RUST, NO YEAR",
+	"generator": {"raise": 0.35, "raise_by": 60},
+	"surfaces": {
+		"facade_residential": {"tint": [0.34, 0.3, 0.44], "lit": [1.0, 0.62, 0.26]},
+		"facade_brick": {"tint": [0.4, 0.3, 0.42], "lit": [1.0, 0.6, 0.24]},
+		"facade_brick_dark": {"tint": [0.42, 0.4, 0.56], "lit": [1.0, 0.66, 0.3]},
+		"facade_concrete": {"tint": [0.3, 0.29, 0.48], "lit": [1.0, 0.68, 0.32], "night": 1.4},
+		"facade_commercial": {"tint": [0.2, 0.2, 0.36], "rough": 0.4, "lit": [1.0, 0.66, 0.3], "night": 1.3},
+		"facade_industrial": {"tint": [0.36, 0.33, 0.44]},
+		"roof_flat": {"tint": [0.16, 0.15, 0.2]},
+		"roof_red": {"tint": [0.18, 0.14, 0.2]},
+		"roof_tiles": {"tint": [0.16, 0.15, 0.22]},
+		"parapet": {"tint": [0.3, 0.28, 0.42]},
+		"grass": {"tint": [0.3, 0.32, 0.34]},
+		"ground": {"tint": [0.4, 0.38, 0.44]}
+	},
+	"light": {
+		"-14": {"sky": ["0c080f", "341a14", "6b341a"], "hs": "6a6478", "hg": "2e2832", "fog": "150c12", "hi": 2.3},
+		"-7": {"sky": ["0c080f", "341a14", "6b341a"], "hs": "6a6478", "hg": "2e2832", "fog": "150c12", "hi": 2.3},
+		"-2": {"sky": ["0c080f", "341a14", "6b341a"], "hs": "6a6478", "hg": "2e2832", "fog": "150c12", "hi": 2.3},
+		"2": {"sky": ["0c080f", "341a14", "6b341a"], "hs": "6a6478", "hg": "2e2832", "fog": "2c1a20", "hi": 2.3},
+		"8": {"sky": ["120d16", "42231c", "844424"], "hs": "6a6478", "hg": "2e2832", "fog": "2c1a20", "hi": 2.3, "sun": "e8b8a8", "sun_i": 0.55},
+		"20": {"sky": ["120d16", "42231c", "844424"], "hs": "6a6478", "hg": "2e2832", "fog": "2c1a20", "hi": 2.3, "sun": "e8b8a8", "sun_i": 0.55},
+		"45": {"sky": ["120d16", "42231c", "844424"], "hs": "6a6478", "hg": "2e2832", "fog": "2c1a20", "hi": 2.3, "sun": "e8b8a8", "sun_i": 0.55}
+	},
+	"air": 1.5,
+	"gloom": 0.45,
+	"damp": 0.35,
+	"weather": {"clear": 0.3, "overcast": 2.0, "fog": 1.8, "rain": 2.2, "storm": 1.6},
+	"lamps": ["ffc070", "ffb058", "ffd090"],
+	"paint": {"way": 160, "strength": 1.7, "ribs": 1.5, "climb": 70, "roofs": 0.3, "dark": "05040b", "line": "8a84c0", "pane": "ffc7a0", "glow": 1.1}
+}

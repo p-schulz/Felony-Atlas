@@ -1,6 +1,8 @@
 # Plan: dark deco as an era
 
-Status: **a draft in pictures, nothing of it is in the game.** The pictures: [deco-city.html](deco-city.html) (opens without a network). Percentages are the odds that it looks right without a second attempt.
+Status: **stage 1 is in the game**, behind developer mode: New world > Era > Nocturne. The rest is a draft in pictures: [deco-city.html](deco-city.html) (opens without a network). Percentages are the odds that it looks right without a second attempt.
+
+![Stuttgart in Nocturne at noon, as the game draws it after stage 1](images/nocturne.jpg)
 
 The real streets as a city of the night: black masses, a sky like rust, small warm windows, needles and fins on the roofs, long bonnets, hats. It continues what the comic pages, the theme Noir and the ink look already tell. It is not the twenties and not a museum.
 
@@ -53,13 +55,15 @@ One family, black above all: long bonnet, narrow upright grille, wings that stan
 
 ### What people wear
 
+**Men have broad shoulders**, in every outfit: about a quarter wider than today, waist and hips as they are. Women keep theirs.
+
 Eight outfits: trench coat and felt hat; chalk stripe and two-tone shoes; evening gown and long gloves; police tunic with a cross belt; shoulder suit and tilted hat; cap and bib; fur collar and cloche; uniform with chevrons. Who wears what follows district and hour: bibs at works, gowns in the evening near bars, suits by day near offices. Six in ten wear a hat, and it falls off in a ragdoll. Everyone in the story keeps face and colours and gets a cut of the time.
 
 ## 3. What is there, what is missing
 
 | There | Missing |
 |---|---|
-| Era files: surfaces, light, weather, lamps, generator. A trial with **data alone** gives the sky, black walls and lit windows in the running game (last picture of the draft) | keys `paint`, `facades`, `roofs`, `vehicles`, `people` |
+| Era files: surfaces, light, weather, lamps, generator. A trial with **data alone** gives the sky, black walls and lit windows in the running game (last picture of the draft) | keys `facades`, `roofs`, `vehicles`, `people` |
 | Houses that grow, bridges, blocks with their fronts (`core/src/gen/era.cpp`) | steps back, crowns, ornament. The draft's functions take the same input (a wall: start, direction, outside, length) and can be carried over one by one |
 | Facade pictures with a relief, painted by `tools/paint-textures.py` | six new sets |
 | Bodies from `tools/models/shapes.py`, thinned out by `refine.py` | six bodies. Those of the draft have 60,000 faces each and are patterns only |
@@ -74,11 +78,11 @@ Each is built, shown in pictures and committed by itself. All of it stays behind
 
 | Stage | What | C++ | Odds |
 |---|---|---|---|
-| **1. Paint** | `eras/nocturne.json`; two tones, height gradient and sky colour in the surface shader; sky without stars, in bands. **Sliders in developer mode, beside those of the comic picture (F6): paint brightness, default 0.1, so really dark; paint saturation, default 1; window light; how much sky the distance takes on** | no | 85 % |
+| **1. Paint**, built | `eras/nocturne.json`; two tones, height gradient and sky colour in the surface shader; sky without stars, in bands. **Sliders in developer mode, beside those of the comic picture (F6): paint brightness, default 0.1, so really dark; paint saturation, default 1; window light; how much sky the distance takes on** | no | 85 % |
 | **2. Roofs and steps** | slim towers on blocks, six crowns, masts, portals, free rib ends, friezes | yes | 75 % |
 | **3. Facades** | six sets of pictures for walls and windows, shop fronts, vertical signs, twin lamps, kiosks | no | 75 % |
 | **4. Vehicles** | six bodies, then bus, tram, lorry and motorcycle; police and taxi | a little | 70 % |
-| **5. People** | hats, gown, coats, cloth; who wears what where; the cast | yes | 65 % |
+| **5. People** | broad shoulders for men; hats, gown, coats, cloth; who wears what where; the cast | yes | 65 % |
 | **6. Sky and horizon** | a ring of silhouettes beyond the map; an airship with a searchlight in place of the police helicopter; the tilted flight between the towers as an opening film | no | 70 % |
 
 Stages 2 and 5 need new libraries. Both C++ parts are best done in one go, so that the Mac has to build them once.
@@ -93,10 +97,10 @@ Stages 2 and 5 need new libraries. Both C++ parts are best done in one go, so th
 | Towers hide the player from above | the cut-away and the circle exist. Towers stand back from the eaves, which helps |
 | Real buildings disappear: a church, a station | everything with `historic`, a church or a name on the map keeps its shape and only gets the paint |
 | Looks like somebody else's city | own kit, own cars, no caped figures, no emblem in the sky. Checked before every picture that goes public |
-| The plan for 1926 wants the same things | see below |
 
 ## 6. To decide
 
-1. Does Nocturne take the place of **1926** in [eras-plan.md](eras-plan.md)? Recommended: yes. Hats, bodies and lamps would otherwise be built twice, and this one fits the story.
-2. Towers everywhere, or only in the centre? Recommended: centre and main roads. A village with forty needles is a joke that works once.
-3. Later the default look of the story? Recommended: decide after stage 3.
+**Decided:** Nocturne takes the place of 1926 in [eras-plan.md](eras-plan.md).
+
+1. Towers everywhere, or only in the centre? Recommended: centre and main roads. A village with forty needles is a joke that works once.
+2. Later the default look of the story? Recommended: decide after stage 3.

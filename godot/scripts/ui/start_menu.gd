@@ -190,7 +190,7 @@ func _slide(label: String, key: String, tip := "") -> Dictionary:
 	var at: int = Settings.get_value(key)
 	var span: Array = Settings.RANGES[key]
 	var to := func(v: int) -> void: Settings.put(key, clampi(v, span[0], span[1]))
-	var by_ := 5 if key == "pitch" or key.begins_with("ink_") else 10
+	var by_ := 2 if key == "paint_brightness" else 5 if key == "pitch" or key.begins_with("ink_") else 10
 	return { "k": "value", "label": label, "value": ("%d°" if key == "pitch" else "%d %%") % at, "tip": tip, "off": false, "gauge": float(at - span[0]) / (span[1] - span[0]),
 		"step": func(by: int) -> void: to.call(at + by * by_), "set": func(t: float) -> void: to.call(roundi(lerpf(span[0], span[1], t) / float(by_)) * by_) }
 func _reset_look() -> void:
@@ -335,6 +335,7 @@ func _build() -> void:
 		"bench": r = _bench_rows()
 		"inks": r = _ink_rows()
 		"tusche": r = _tusche_rows()
+		"paint": r = _paint_rows()
 		"sandbox": r = _sandbox_rows()
 		"sound": r = [_choice("VOLUME", "volume", [[0, "0"], [25, "25"], [50, "50"], [80, "80"], [100, "100"]]), _switch("SOUND", "sound", "ALL OF IT"), _switch("CAR RADIO", "radio"), _switch("MENU MUSIC", "music"), _switch("CHASE MUSIC", "chase", "FROM TWO STARS ON, LOUDER WITH EACH. NOT WHILE THE CAR RADIO PLAYS"),
 			_head("SOUND EFFECTS"), _switch("ALL EFFECTS", "effects", "OFF: ONLY RADIO, MUSIC AND THE MENU"), _switch("ECHO", "echo", "IN TUNNELS, STATIONS AND LARGE ROOMS"), _switch("MUFFLED SOUND", "muffle", "THE STREET FROM INDOORS, EVERYTHING UNDER WATER"),
@@ -517,6 +518,7 @@ func _dev_rows() -> Array[Dictionary]:
 	if not OS.has_feature("mobile"): r.append(_item("OPEN THE FOLDER", func() -> void: OS.shell_show_in_file_manager(ProjectSettings.globalize_path("user://")), "BENCHMARKS AND PROFILES ARE IN THERE"))
 	r.append(_item("REPORT A PROBLEM", _problem, "WRITES DOWN WHAT THE GAME IS DOING. YOU DECIDE WHO GETS IT"))
 	if Settings.get_value("dev"): r.append(_item("COMIC PICTURE", _go.bind("inks"), "COLOURS, GRAIN AND PACE OF THE STORY PAGES, WITH ONE OF THEM TO LOOK AT. ALSO F6 WHILE YOU READ"))
+	if Settings.get_value("dev"): r.append(_item("PAINT", _go.bind("paint"), "WALLS, WINDOWS AND DISTANCE IN NOCTURNE. ALSO F6 WHILE YOU PLAY THERE"))
 	r.append(_head("THIS MACHINE"))
 	r.append_array(_machine()); r.append(_return())
 	return r
@@ -544,10 +546,22 @@ func _tusche_rows() -> Array[Dictionary]:
 func _reset_inks() -> void:
 	for k: String in Settings.INKED: Settings.put(k, Settings.INKED[k])
 	_build()
-## F6 while one plays: these settings beside the city; again: back to it.
+## A painted city (Era.paint), with the city to look at.
+func painting() -> bool: return visible and _page == "paint" and Game.running
+func _paint_rows() -> Array[Dictionary]:
+	var r: Array[Dictionary] = [_slide("BRIGHTNESS", "paint_brightness", "OF LIT WALLS AND ROOFS. 10 %: REALLY DARK"), _slide("SATURATION", "paint_saturation", "0 %: GREY WALLS"),
+		_slide("WINDOW LIGHT", "paint_windows"), _slide("SKY IN THE DISTANCE", "paint_far", "HOW MUCH OF ITS COLOUR FAR HOUSES TAKE ON"),
+		_item("AS IT WAS", func() -> void: _reset_paint(), "BACK TO THE DEFAULTS")]
+	if Game.running: r.append(_item("ADJUST THE INK LOOK", _go.bind("tusche"), "TONES, SHADE AND COLOURS, WITH THE CITY TO LOOK AT"))
+	r.append(_return())
+	return r
+func _reset_paint() -> void:
+	for k: String in Settings.PAINTED: Settings.put(k, Settings.PAINTED[k])
+	_build()
+## F6 while one plays: these settings beside the city; again: back to it. In a painted one, its paint.
 func over_city() -> void:
-	if inking(): leave_page() if _before else _resume(); return
-	over_page("tusche")
+	if inking() or painting(): leave_page() if _before else _resume(); return
+	over_page("paint" if Era.now.paint() and Settings.get_value("dev") else "tusche")
 func _reset_comic() -> void:
 	for k: String in Settings.COMIC: Settings.put(k, Settings.COMIC[k])
 	_build()
@@ -826,7 +840,7 @@ func _reading() -> bool: return _page in ["status", "stats", "credits"] or _page
 func _title() -> String:
 	var of: Array = ["themes", "cams"] if _device == "TOUCH" else ["themes", "cams", "ctl"]
 	var no := "  %d/%d" % [of.find(_page) + 2, of.size() + 1] if _asking and _page in of else ""
-	return tr({ "cams": "CAMERA", "themes": "THEME", "ctl": "CONTROLS", "worlds": "WORLDS", "films": "TRAILER", "world": "WORLD", "modes": "NEW GAME", "create": "NEW WORLD", "city": "SELECT CITY", "new": "NEW CITY", "options": "OPTIONS", "game": "GAME", "feasts": "FESTIVALS", "party": "MULTIPLAYER", "mate": "PLAYER", "works": "JOBS TOGETHER", "graphics": "GRAPHICS", "dev": "TOOLS", "inks": "COMIC PICTURE", "tusche": "INK LOOK", "bench": "RESULT", "sandbox": "TEST SITE", "sound": "SOUND", "first": "BEFORE YOU START", "ease": "SEEING AND READING", "look": "LOOK", "status": "STATUS", "stats": "STATISTICS", "hard": "DIFFICULTY", "feats": "ACHIEVEMENTS", "cheats": "CHEATS", "keys": "CONTROLS", "credits": "CREDITS", "crash": "REPORT", "ask": "SURE?", "load": "PLEASE WAIT", "missions": "MISSIONS", "mission": "MISSION", "step": "STEP" }.get(_page, "")) + no
+	return tr({ "cams": "CAMERA", "themes": "THEME", "ctl": "CONTROLS", "worlds": "WORLDS", "films": "TRAILER", "world": "WORLD", "modes": "NEW GAME", "create": "NEW WORLD", "city": "SELECT CITY", "new": "NEW CITY", "options": "OPTIONS", "game": "GAME", "feasts": "FESTIVALS", "party": "MULTIPLAYER", "mate": "PLAYER", "works": "JOBS TOGETHER", "graphics": "GRAPHICS", "dev": "TOOLS", "inks": "COMIC PICTURE", "tusche": "INK LOOK", "paint": "PAINT", "bench": "RESULT", "sandbox": "TEST SITE", "sound": "SOUND", "first": "BEFORE YOU START", "ease": "SEEING AND READING", "look": "LOOK", "status": "STATUS", "stats": "STATISTICS", "hard": "DIFFICULTY", "feats": "ACHIEVEMENTS", "cheats": "CHEATS", "keys": "CONTROLS", "credits": "CREDITS", "crash": "REPORT", "ask": "SURE?", "load": "PLEASE WAIT", "missions": "MISSIONS", "mission": "MISSION", "step": "STEP" }.get(_page, "")) + no
 
 # ---------- moving around ----------
 signal leave
@@ -858,7 +872,7 @@ func _go_back() -> void:
 var _ink := ColorRect.new()
 func _wipe(way: float) -> void:
 	# The game or a comic page has to stay visible behind these.
-	if not visible or not Comic.enabled() or not Settings.get_value("flashes") or _page in ["look", "inks", "tusche"]: return
+	if not visible or not Comic.enabled() or not Settings.get_value("flashes") or _page in ["look", "inks", "tusche", "paint"]: return
 	_ink.material.set_shader_parameter("way", way); _ink.material.set_shader_parameter("seed", randf() * 50.0)
 	_wiped = 0.0; _ink.visible = true
 var _wiped := 1.0
@@ -1203,7 +1217,7 @@ func _place_rows() -> void:
 	elif _page == "look":          # low, so that the game shows above it
 		var w := minf(_w - 24.0, 320.0)
 		_view = Rect2((_w - w) / 2 + 6.0, maxf(36.0, _h - 40.0 - tall), w - 12.0, minf(tall, _h - 76.0))
-	elif _page in ["inks", "tusche"]:          # at the edge, so that the page shows beside it
+	elif _page in ["inks", "tusche"] or _page == "paint" and Game.running:          # at the edge, so that the page shows beside it
 		var w := minf(_w - 24.0, 216.0)
 		_view = Rect2(_w - w - 6.0, maxf(36.0, _h * 0.55), w - 12.0, _h * 0.45 - 40.0) if _upright() else Rect2(_w - w - 6.0, 36.0, w - 12.0, minf(tall, _h - 76.0))
 	elif _page == "load": _view = Rect2(_w - _margin() - 110.0, _h - 26.0 - tall, 110.0, tall)
@@ -1243,7 +1257,7 @@ func _process(dt: float) -> void:
 		_wiped += dt / WIPE; _ink.visible = _wiped < 1.0
 		_ink.material.set_shader_parameter("k", _wiped); _ink.material.set_shader_parameter("shape", size)
 	_show_leaf()
-	_back.visible = not (_page in ["look", "tusche"] and Game.running or _page == "inks"); _tube.visible = _back.visible and Look.kind == "street"
+	_back.visible = not (_page in ["look", "tusche", "paint"] and Game.running or _page == "inks"); _tube.visible = _back.visible and Look.kind == "street"
 	var m: ShaderMaterial = _back.material
 	m.set_shader_parameter("t", _t); m.set_shader_parameter("paused", Game.running); m.set_shader_parameter("deep", 0.0 if _page == "main" else 1.0)
 	var deep := _page != "main"

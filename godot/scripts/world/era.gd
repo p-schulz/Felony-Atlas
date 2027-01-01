@@ -39,6 +39,8 @@ func about() -> String: return data.get("about", "")
 func generator() -> Dictionary: return data.get("generator", {})
 func surfaces() -> Dictionary: return data.get("surfaces", {})
 func cars() -> Dictionary: return data.get("cars", {})
+## A city that is painted: colours and measures for shaders/paint.gdshaderinc. Empty: it is built.
+func paint() -> Dictionary: return data.get("paint", {})
 func number(k: String, usual: float) -> float: return data.get(k, usual)
 ## Colours of the street lamps, or none for the usual one.
 func lamps() -> Array: return data.get("lamps", []).map(func(c: String) -> Color: return Color(c))

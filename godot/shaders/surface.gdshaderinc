@@ -7,6 +7,7 @@
 #include "light.gdshaderinc"
 #include "weather.gdshaderinc"
 #include "rooms.gdshaderinc"
+#include "paint.gdshaderinc"
 
 uniform sampler2D looks : filter_nearest, repeat_disable;
 uniform sampler2D classes : filter_nearest, repeat_disable;
@@ -250,6 +251,39 @@ void stairs(inout vec3 albedo, inout float rough, vec2 q, vec3 tex) {
 	albedo = mix(albedo, vec3(0.62, 0.6, 0.55), 0.8 * edge);
 }
 
+// The wall as in a painting (paint.gdshaderinc). Of the picture there is left where its glass is: in every bay two slots
+// of it, lit in clusters, three times as many on the dark side. Shops stay as they are. Returns what the wall gives off.
+vec3 painting(int kind, inout vec3 albedo, inout float glass, vec3 face, vec3 pos, vec2 at, ivec3 cell, vec2 bay, float high, bool shop, float px, float v, vec2 whole) {
+	float seed = v_misc.z * 255.0, grain = texture(wx_noise, vec2(pos.x + pos.z, pos.y) / 23.0).r, tone = dot(albedo, vec3(0.3, 0.59, 0.11));
+	if (kind == ROOF || kind == TILES) {
+		vec3 c = pt_plane(seed, face, 12.0, grain) * (0.75 + 0.5 * clamp(tone * 6.0, 0.0, 1.0));
+		albedo *= 0.35;
+		return c;
+	}
+	float up = kind == FACADE ? high : max(v, 0.0), lit = pt_lit(face);
+	vec3 c = pt_plane(seed, face, up, grain);
+	albedo = vec3(0.10, 0.095, 0.13) * (0.7 + 0.6 * grain);
+	if (kind != FACADE) return c * (0.7 + 0.6 * smoothstep(0.02, 0.30, tone)) * (1.0 - 0.7 * glass);
+	// Ribs, as far as they can be told apart.
+	float wide = wx_paint.z * (0.8 + 0.7 * pt_hash(seed + 5.0)), f = fract(at.x / wide), w = px / wide;
+	float rib = (1.0 - smoothstep(0.46 - w, 0.46 + w, f)) * smoothstep(0.0, w + 0.001, f);
+	c *= 1.0 - mix(rib, 0.46, smoothstep(0.3, 0.9, w)) * mix(0.3, 0.5, lit);
+	if (high < 3.0 * lx_size) c *= 1.0 - 0.45 * step(0.5, fract(high / 0.6)) * (1.0 - smoothstep(0.1, 0.4, px));       // the foot, in courses
+	// Every edge towards the light is a line: both corners and the eaves, where the wall says how large it is.
+	float line = 0.05 + 1.2 * px, edge = 0.0;
+	if (whole.x > 0.0) edge = max(step(at.x, line), step(max(1.0, round(whole.x / 3.0 / lx_size)) * 3.0 - line, at.x));
+	if (whole.y > 0.0) edge = max(edge, step(whole.y - line, high));
+	c = mix(c, wx_paint_line, edge * mix(0.35, 0.7, lit) * (1.0 - smoothstep(0.3, 1.0, px)));
+	if (shop) return c * (1.0 - glass);
+	float x = abs(bay.x - 0.5), e = px / 3.0 + 0.002;
+	float slot = smoothstep(0.035 - e, 0.035 + e, x) * (1.0 - smoothstep(0.23 - e, 0.23 + e, x));
+	glass *= slot;
+	vec3 group = dice2(ivec3(stretch(cell, 4, 91), (cell.y + 4096 + (cell.z & 3)) / 4, cell.z), 92), one = dice2(cell, 93);
+	float on = step(group.x, mix(0.34, 0.11, lit) * smoothstep(0.1, 0.6, lx_night)) * step(one.x, 0.74) * step(0.5, high);
+	c = mix(c, mix(vec3(0.0009, 0.0009, 0.003), c * 0.16, lit), glass);
+	return mix(c, wx_paint_pane * (0.75 + 0.35 * one.y) * (0.8 + 0.3 * bay.y), glass * on);
+}
+
 void fragment() {
 	int kind = int(v_kind.x + 0.5);
 	bool prop = kind == PROP, covered = int(v_misc.w + 0.5) >= 8;
@@ -258,11 +292,11 @@ void fragment() {
 	float low = v_pos.w > 0.8 && (kind == GROUND || kind == LOOSE || kind == PLAIN || kind >= SLABS) ? 1.6 : 0.1;
 	if (!IN_SHADOW_PASS && (cut_away(v_pos.xyz, FRAGCOORD.xy, covered ? 3.4 : 2.6) || peek_away(v_pos.xyz, FRAGCOORD.xy, low))) discard;
 #endif
-	vec3 n = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz), pos = v_pos.xyz;
+	vec3 n = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz), pos = v_pos.xyz, face = n;
 	vec2 uv = UV, uv2;
 	float layer = v_mode.y, layer2 = -1.0;
 	vec2 wall_at = vec2(0.0), wall_dx = vec2(0.0), wall_dy = vec2(0.0);       // m along and up the ground floor
-	ivec3 cell = ivec3(0); vec2 bay = vec2(0.0); bool shop = false; float high = 9.0;
+	ivec3 cell = ivec3(0); vec2 bay = vec2(0.0); bool shop = false; float high = 9.0; vec2 whole = vec2(0.0);
 	if (kind == TILES) {
 		// Rows across the slope, whichever way the roof faces.
 		vec2 d = length(n.xz) > 0.02 ? normalize(n.xz) : vec2(0.0, 1.0);
@@ -285,6 +319,7 @@ void fragment() {
 		// The wall says how many of them it has (in steps of 64); smaller people get more, lower ones.
 		vec2 many = floor((vec2(uv.x, -uv.y) + 0.5) / 64.0), fit = vec2(1.0 / lx_size);
 		if (many.x > 0.5) fit.x = max(1.0, round(many.x / lx_size)) / many.x;
+		whole = many * 3.0;
 		if (many.y > 0.5) fit.y = max(1.0, round(many.y / lx_size)) / many.y;
 		vec2 q = vec2(uv.x - 64.0 * many.x, max(-uv.y - 64.0 * many.y - 0.1, 0.004)) * fit, c = floor(q), f = q - c;
 		wall_at = vec2(q.x * 3.0, max(-uv.y - 64.0 * many.y - 0.1, 0.0) * 3.0); wall_dx = dx * 3.0 * vec2(fit.x, -1.0); wall_dy = dy * 3.0 * vec2(fit.x, -1.0);
@@ -505,13 +540,20 @@ void fragment() {
 		float along = (abs(n.y) < 0.5 ? UV.x : UV.y) * max(v_kind.z, 0.01), pool = 0.5 + 0.5 * cos(6.28318 * (along / 10.0 - 0.5));
 		vec3 lamps = lx_lamp * (n.y < -0.5 ? 0.35 : 0.55 + 0.6 * pool * pool);
 		vec3 above = covered ? lamps : hemisphere(n);
+		bool painted = wx_paint.w > 0.5 && !covered && (kind == FACADE || kind == PANEL && v_kind.y < 7.5 || kind == ROOF || kind == TILES);
+		vec3 coat = vec3(0.0);
+		// Snow lies on the paint as it is.
+		float white = painted && wx_snow > 0.02 ? smoothstep(0.30, 0.55, dot(albedo, vec3(0.3, 0.59, 0.11))) * min(wx_snow * 4.0, 1.0) * smoothstep(0.2, 0.4, face.y) : 0.0;
+		vec3 under_snow = albedo;
+		if (painted) { coat = painting(kind, albedo, glass, face, pos, wall_at, cell, bay, high, shop, max(length(wall_dx), length(wall_dy)), UV.y, whole) * (1.0 - white); albedo = mix(albedo, under_snow, white); ALBEDO = to_output(albedo); above *= white; }
 		SKY_LIGHT(above);
 		vec3 glow = albedo * (1.0 - metal) * above * SKY_PART + wx_reflect(pw, n, view, pos);
+		glow += coat;
 		if (glass > 0.0 || kind == WATER) {
 			vec3 r = reflect(-view, n);
-			glow += mix(wx_sky_h, wx_sky_m, clamp(r.y * 1.5, 0.0, 1.0)) * (0.05 + 0.6 * pow(1.0 - clamp(dot(n, view), 0.0, 1.0), 4.0)) * (kind == WATER ? 0.8 : glass) * smoothstep(-0.25, 0.15, r.y);
+			glow += mix(wx_sky_h, wx_sky_m, clamp(r.y * 1.5, 0.0, 1.0)) * (0.05 + 0.6 * pow(1.0 - clamp(dot(n, view), 0.0, 1.0), 4.0)) * (kind == WATER ? 0.8 : painted ? 0.25 * glass : glass) * smoothstep(-0.25, 0.15, r.y);
 		}
-		if (v_mode.z > 0.5) {
+		if (v_mode.z > 0.5 && !(painted && kind == FACADE && !shop)) {
 			vec3 g = v_glow.rgb;
 			if (v_mode.z < 1.5) g *= t.rgb;
 			else if (v_mode.z < 2.5) {

@@ -594,7 +594,7 @@ func winter() -> float:
 var inked := 0.0                   # how far the city has turned to ink, see Main._inks
 func apply_lighting() -> void:
 	var w := weather
-	var key := Era.now.id + season + ("%.2f" % inked if inked > 0.0 else "") + "%s|%s|%d|%d|%.3f|%.3f|%.3f|%.3f|%.2f|%s|%s|%d|%s|%s" % [w.event, grit, roundi(hour * 240.0), doy, w.rain, w.fog, w.cloud, w.snow, w.cover, glow, semantic, Settings.get_value("shade"), below, under]
+	var key := Era.now.id + (str(Settings.painted()) if Era.now.paint() else "") + season + ("%.2f" % inked if inked > 0.0 else "") + "%s|%s|%d|%d|%.3f|%.3f|%.3f|%.3f|%.2f|%s|%s|%d|%s|%s" % [w.event, grit, roundi(hour * 240.0), doy, w.rain, w.fog, w.cloud, w.snow, w.cover, glow, semantic, Settings.get_value("shade"), below, under]
 	if key == _key: return
 	_key = key
 	RenderingServer.global_shader_parameter_set("wx_inked", inked if not semantic else 0.0)
@@ -608,6 +608,10 @@ func apply_lighting() -> void:
 	night = l.dark
 	# The city fades into the red of the sky, not into haze.
 	if inked > 0.0: l.fog = l.fog.lerp(Color(0.30, 0.026, 0.022) * lerpf(1.15, 1.0, night), inked)
+	# A painted city is no mist either: what is far takes on the sky and stays darker than it.
+	var coat := Era.now.paint()
+	var far_off: float = Settings.get_value("paint_far") / 50.0 if coat else 1.0
+	if coat and inked < 1.0: l.fog = l.fog.lerp(l.sky[2] * minf(0.30 * far_off, 1.0), 1.0 - inked)
 	sun.light_color = l.sun_color.linear_to_srgb()
 	# Shade: less light from the sky and a little more from the sun, by day.
 	var shade := lerpf(Settings.get_value("shade") / 100.0, 1.0, night)
@@ -642,6 +646,7 @@ func apply_lighting() -> void:
 	env.fog_density = 1.0
 	var thin := clear_air * Era.now.number("air", 1.0)
 	if grit and amt < 0.25: env.fog_depth_begin = 45.0 * thin; env.fog_depth_end = minf(far, 520.0 * thin); env.fog_density = lerpf(0.75, 1.0, amt * 4.0)
+	if coat: env.fog_density = minf(1.0, env.fog_density * (0.35 + 0.65 * far_off))
 	env.background_color = Color.BLACK if semantic else l.fog.linear_to_srgb()
 	if sky == null: sky = SkyDome.new(); add_child(sky)
 	sky.off = semantic or below or under or not Settings.get_value("sky")
@@ -650,6 +655,7 @@ func apply_lighting() -> void:
 	env.tonemap_mode = Environment.TONE_MAPPER_LINEAR if semantic else Environment.TONE_MAPPER_ACES
 	if grit: l.exposure *= 1.0 - 0.32 * w.cover * (1.0 - night)
 	env.tonemap_exposure = 1.0 if semantic else l.exposure / 0.6 / 1.8 * (1.18 - 0.18 * night if glow and not retro else 1.0)
+	_paint(coat)
 	env.glow_enabled = glow and not semantic and not retro
 	env.glow_strength = 0.9
 	env.ssao_enabled = contact and not semantic and not compat
@@ -671,6 +677,25 @@ func apply_lighting() -> void:
 		rs.global_shader_parameter_set("lx_sky", Vector3(1.9, 1.95, 1.75) if inside else Vector3(0.62, 0.55, 0.42)); rs.global_shader_parameter_set("lx_ground", Vector3(0.5, 0.52, 0.48) if inside else Vector3(0.16, 0.14, 0.12))
 	rs.global_shader_parameter_set("lx_lamp", Vector3(0.62, 0.52, 0.36) * (0.7 + 0.3 * night) / maxf(0.2, env.tonemap_exposure))
 	lighting_changed.emit()
+
+## Colours of a painted city. They are what one sees, so the exposure of the hour is taken out again.
+func _paint(coat: Dictionary) -> void:
+	var rs := RenderingServer
+	if coat.is_empty() or semantic: rs.global_shader_parameter_set("wx_paint", Vector4.ZERO); return
+	var even := 1.0 / maxf(0.2, env.tonemap_exposure)
+	var bright: float = Settings.get_value("paint_brightness") / 100.0
+	var full: float = Settings.get_value("paint_saturation") / 100.0
+	var way := Vector2.from_angle(deg_to_rad(coat.get("way", 0.0)))
+	rs.global_shader_parameter_set("wx_paint", Vector4(bright * coat.get("strength", 1.0) * even, full, coat.get("ribs", 1.5), 1.0))
+	rs.global_shader_parameter_set("wx_paint_way", Vector4(way.x, way.y, coat.get("roofs", 0.3), coat.get("climb", 70.0)))
+	var tone := func(key: String, k: float) -> Vector3:
+		var c := Color(coat[key]).srgb_to_linear()
+		var g := c.r * 0.3 + c.g * 0.59 + c.b * 0.11
+		return Vector3(maxf(0.0, lerpf(g, c.r, full)), maxf(0.0, lerpf(g, c.g, full)), maxf(0.0, lerpf(g, c.b, full))) * k * even
+	rs.global_shader_parameter_set("wx_paint_dark", tone.call("dark", 0.5 + 5.0 * bright))
+	rs.global_shader_parameter_set("wx_paint_line", tone.call("line", 0.06 + 0.94 * bright))
+	var c := Color(coat.pane).srgb_to_linear()
+	rs.global_shader_parameter_set("wx_paint_pane", Vector3(c.r, c.g, c.b) * coat.get("glow", 1.0) * even * Settings.get_value("paint_windows") / 100.0)
 
 ## How far rain and snow have come, summed up frame by frame: with speed times clock every change of the
 ## speed would move all of them at once.

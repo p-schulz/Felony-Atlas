@@ -599,7 +599,7 @@ func _unhandled_input(e: InputEvent) -> void:
 	# Not every ui_cancel: B on a controller is the brake.
 	if e is InputEventKey and e.is_action_pressed("ui_cancel") or e is InputEventJoypadButton and e.pressed and e.button_index == JOY_BUTTON_START: _escape(); return
 	if not Game.running: return
-	if e is InputEventKey and e.keycode == KEY_F6 and e.pressed and not e.echo and not Cinema.on and (menu.inking() or not away()): menu.over_city(); return
+	if e is InputEventKey and e.keycode == KEY_F6 and e.pressed and not e.echo and not Cinema.on and (menu.inking() or menu.painting() or not away()): menu.over_city(); return
 	if e is InputEventMouseButton and e.pressed:
 		match e.button_index:
 			MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN:
@@ -803,6 +803,7 @@ func _setting_changed(key: String) -> void:
 		"ink": world.set_ink(v / 100.0)
 		"brightness", "contrast", "saturation": _apply_screen()
 		_ when key in Settings.INKED: _apply_screen()
+		_ when key in Settings.PAINTED: world.apply_lighting()
 		"view": world.reach = 0.0; world._key = ""; world.apply_lighting(); world.set_ranges()
 		"objects", "detail": world.set_ranges()
 		"shade": world.apply_lighting()

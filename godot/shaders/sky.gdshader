@@ -6,6 +6,7 @@ render_mode unshaded, cull_front, depth_draw_never, shadows_disabled, fog_disabl
 global uniform vec3 wx_sky_z;
 global uniform vec3 wx_sky_m;
 global uniform vec3 wx_sky_h;
+global uniform vec4 wx_paint;
 uniform vec3 haze;                 // linear, the fog
 uniform vec3 sun_dir;
 uniform vec3 sun_tint;             // linear x energy
@@ -87,6 +88,16 @@ void fragment() {
 	}
 	c = mix(c, low, 1.0 - smoothstep(0.015, mix(0.17, 0.55, murk), up));
 	c = mix(c, low, murk * 0.55);
+	if (wx_paint.w > 0.5) {
+		// Painted: three colours in long strokes across it, no star, no sun, no cloud with an edge.
+		float around = atan(d.z, d.x);
+		vec2 p = vec2(cos(around), sin(around)) * 1.6;
+		float band = fbm(vec2(p.x + p.y * 0.6, up * 13.0 + p.y * 0.9) + drift * 0.3, octaves), fine = fbm(vec2(p.x * 2.5 - p.y, up * 46.0), 3);
+		float h = clamp(up + 0.16 * (band - 0.5) + 0.03 * (fine - 0.5), 0.0, 1.0);
+		vec3 q = mix(wx_sky_h, wx_sky_m, smoothstep(0.0, 0.17, h));
+		q = mix(q, wx_sky_z, smoothstep(0.14, 0.46, h)) * (0.88 + 0.24 * fine);
+		c = mix(q, low, 0.6 * murk);
+	}
 	if (wx_inked > 0.0) {
 		// The sky of the comic: black above, red below, long clouds across it. The moon stays.
 		vec2 p = vec2(d.x + d.z, d.z - d.x) / (d.y + 0.12) * vec2(0.35, 1.1) + drift;

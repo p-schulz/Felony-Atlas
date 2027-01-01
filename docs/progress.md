@@ -1715,3 +1715,14 @@ Sofas, chairs and beds were made of boxes, like the shelves. Shelves still are. 
 - `leave` in `Story.asking` says which answer changes nothing. Choices of the story have none, they have to be made. At the phone B hangs up.
 - **The ring at a stopped car** keeps the right stick, and takes the D-pad and A as well. It listened to the first controller only, now to the one in use.
 - `Gamepad.answer` decides, `Gamepad.ask` feeds it the real buttons. Test: `only=answers`. Not tested: a real controller.
+
+## Nocturne, stage 1: the paint
+
+- A second era, `eras/nocturne.json`, in the place of 1926. Plan and pictures: [deco-plan.md](deco-plan.md). Behind developer mode like 2089. No C++ was touched.
+- **Painted, not built** (`shaders/paint.gdshaderinc`, key `paint`): a wall has one of two tones, whichever way it looks, and gives off its colour itself. Towards the light it is blue, mauve or steel by the number of the house, pale at the foot and dark towards the sky, with ribs and a line along corners and eaves. Away from it: nearly black. Lamps and headlights still fall on it.
+- **Windows**: of the facade's picture only its glass is used, as two slots per bay, so sills and balconies still fit. Lit in clusters, three times as many on the dark side. Shop windows stay as they were.
+- **Sky**: three colours in long strokes. No stars, no sun, no clouds with an edge. What is far takes on some of it and stays darker.
+- **Settings**: F6 while playing there, or Options > Graphics > Tools > Paint. Brightness (10 %, really dark), saturation, window light, sky in the distance. The exposure of the hour is taken out, so 10 % is 10 % at noon and at night. F6 elsewhere still opens the ink look.
+- A third of the houses grow, as in 2089. Steps, towers and roofs are stage 2. Nocturne cities made now will not have them and have to be made again then.
+- For any other city the paint is one comparison per pixel. Frame rate in Nocturne not measured on a real graphics card.
+- Test: `only=eras`.

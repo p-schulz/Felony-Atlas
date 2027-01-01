@@ -329,6 +329,22 @@ func t_eras() -> void:
 	p.close(); q.close()
 	await main.play(then, { "seed": 5 })
 	ok(Era.now.id == "2089" and mats.era == "2089" and main.world.night >= 0.25 and Game.running, "played there")
+	# The painted one: its surfaces, its settings on F6, and what they do.
+	var built := Era.now
+	Era.now = Era.of("nocturne"); main.world.apply_lighting()
+	for k: String in Era.now.surfaces(): if not mats.table.has(k): ok(false, "a surface nobody knows", k)
+	ok(Era.now.paint().size() > 5 and built.paint().is_empty() and Era.new().paint().is_empty(), "one city is painted, the others are built")
+	for k: String in Settings.PAINTED: ok(Settings.RANGES[k][0] <= Settings.PAINTED[k] and Settings.RANGES[k][1] >= Settings.PAINTED[k], "within its range: " + k)
+	var f6 := InputEventKey.new(); f6.keycode = KEY_F6; f6.pressed = true
+	menu.visible = false
+	main._unhandled_input(f6)
+	ok(menu.painting() and not main._inked, "F6 there: the paint")
+	var haze: Color = main.world.env.fog_light_color
+	Settings.put("paint_far", 100)
+	ok(main.world.env.fog_light_color.r > haze.r, "more of the sky in the distance")
+	menu._reset_paint(); ok(Settings.painted() == Settings.PAINTED.values(), "and all as it was")
+	main._unhandled_input(f6); ok(not menu.visible, "F6 again: back to the game")
+	Era.now = built; main.world.apply_lighting()
 	main.advance(0.1, none)
 	var id := SaveGame.create("Neon", { "id": then.get_file().get_basename(), "title": "K", "half": 150.0, "era": "2089" })
 	ok(SaveGame.read(id)[0].get("era") == "2089" and not SaveGame.read(SaveGame.create("Now", { "id": "test-town", "title": "T", "half": 150.0, "era": "" }))[0].has("era"), "a world remembers its time")

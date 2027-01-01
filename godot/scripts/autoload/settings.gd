@@ -12,8 +12,10 @@ const COMIC := { "comic_brightness": 100, "comic_contrast": 100, "comic_saturati
 ## The ink look (Options > Graphics > Ink look, or F6); percent of what is built in, and which inks.
 const INKED := { "ink_brightness": 100, "ink_contrast": 100, "ink_saturation": 100, "ink_dark": 100, "ink_mid": 100, "ink_light": 100, "ink_half": 100, "ink_lift": 15, "ink_ground": 100,
 	"ink_tint": "pages", "ink_accent": "red", "ink_red": 100, "ink_hue": 100, "ink_hatch": 100, "ink_wobble": 100 }
+## A painted city (Era.paint): developer mode, Tools > Paint, or F6 while one plays there.
+const PAINTED := { "paint_brightness": 10, "paint_saturation": 100, "paint_windows": 100, "paint_far": 50 }
 const LOOK := { "shade": 170, "brightness": 100, "contrast": 100, "saturation": 100 }
-const RANGES := { "ink_brightness": [60, 180], "ink_contrast": [50, 160], "ink_saturation": [0, 200], "ink_mid": [50, 160], "ink_light": [60, 145], "ink_half": [0, 200], "ink_lift": [0, 100], "ink_ground": [0, 200], "ink_red": [0, 160], "ink_dark": [0, 200], "ink_hatch": [0, 160], "ink_wobble": [0, 300], "ink_hue": [0, 200],
+const RANGES := { "paint_brightness": [0, 100], "paint_saturation": [0, 200], "paint_windows": [0, 200], "paint_far": [0, 100], "ink_brightness": [60, 180], "ink_contrast": [50, 160], "ink_saturation": [0, 200], "ink_mid": [50, 160], "ink_light": [60, 145], "ink_half": [0, 200], "ink_lift": [0, 100], "ink_ground": [0, 200], "ink_red": [0, 160], "ink_dark": [0, 200], "ink_hatch": [0, 160], "ink_wobble": [0, 300], "ink_hue": [0, 200],
 	"brightness": [60, 180], "contrast": [50, 160], "saturation": [0, 200], "shade": [50, 300], "pitch": [10, 85], "peek_size": [50, 250], "eyes_much": [20, 150], "hard_damage": [10, 200], "hard_police": [30, 200], "hard_time": [50, 300], "ink": [30, 200],
 	"comic_brightness": [60, 180], "comic_contrast": [50, 160], "comic_saturation": [0, 200], "comic_warmth": [-100, 100], "comic_vignette": [0, 100], "comic_grain": [0, 300], "comic_rain": [20, 300] }   # sliders, in steps of 10 (pitch: 5)
 
@@ -111,7 +113,7 @@ var volatile := false
 var fresh := true
 
 func _init() -> void:
-	values.merge(COMIC); values.merge(INKED)
+	values.merge(COMIC); values.merge(INKED); values.merge(PAINTED)
 	var born := values.duplicate()
 	var cfg := ConfigFile.new()
 	if cfg.load(PATH) == OK:
@@ -136,6 +138,7 @@ func _init() -> void:
 	if not values.camera in ["above", "tilt", "follow"]: values.camera = "above"
 	if not values.theme in Look.ORDER: values.theme = "street"
 	if not values.language in ["auto", "en", "de"]: values.language = "auto"
+func painted() -> Array: return PAINTED.keys().map(get_value)
 static func _ints(d: Dictionary) -> Dictionary:
 	var out := {}
 	for k: Variant in d: if (k is String or k is int) and d[k] is int: out[k] = d[k]
