@@ -339,6 +339,10 @@ lx_slant={
 "type": "vec2",
 "value": Vector2(0, 0)
 }
+lx_fleet={
+"type": "int",
+"value": 0
+}
 lx_neon={
 "type": "float",
 "value": 0.0

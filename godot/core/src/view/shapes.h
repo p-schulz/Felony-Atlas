@@ -19,17 +19,21 @@ struct VehiclePart {
 };
 
 struct VehicleModel { const char *name; int layer; float L, W, front, back, wheel; };
-extern const VehicleModel MODELS[];
+// Which vehicles drive here: 0 those of today, 1 those of Nocturne (tools/build-deco-cars.py). The same pools of meshes
+// hold other bodies then, so every table of measures has a second half.
+extern int fleet;
+const VehicleModel &model_of(int i);
 // The front door of a body, by layer, in its own metres (x forward, y up): from x0 to x1, y0 to y1; above the belt
 // its front edge leans back with the windscreen. leaves: two that slide apart, round x0 and x1, half: their half
 // width. shaders/body.gdshader has the same numbers. seat: where the driver sits, half way across.
 struct DoorShape { float x0, x1, y0, y1, belt, rake; float seat[3]; float half; };
-extern const DoorShape DOORS[15];
+const DoorShape &door_of(int layer);
 // What can come off: 0 bonnet, 1, 2 doors, 3 boot or tailgate, 4, 5 bumpers. Where it is, and where it hangs.
 struct Panel { float mid[3], hinge[3]; bool gate; };
 bool panel_of(int layer, int i, Panel &p);
 const int MODEL_COUNT = 13;
-// Which body a car has: the police a saloon, the others by their number.
+// Which body a car has: the police a saloon, the others by their number. What Nocturne keeps in the pools of other names:
+enum { D_TAXI = 2, D_LOAD = 3, D_TRAM_MIDDLE = 9, D_BIKE = 10, D_POLICE = 12 };
 int car_model(const Body &v);
 void vehicle_shape(const Body &v, std::vector<VehiclePart> &out);
 

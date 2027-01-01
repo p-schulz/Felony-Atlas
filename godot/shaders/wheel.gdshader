@@ -1,4 +1,4 @@
-// Wheels of vehicles.glb: UV2.x 0 rubber, 1 rim, 2 what is dark behind it, 3 the brake. CUSTOM.x: the finish of the rim.
+// Wheels of vehicles.glb: UV2.x 0 rubber, 1 rim, 2 what is dark behind it, 3 the brake, 4 a white wall. CUSTOM.x: the finish of the rim.
 shader_type spatial;
 render_mode diffuse_lambert;
 stencil_mode write, compare_always, 1;      // it moves: ink_things.gdshader
@@ -22,7 +22,14 @@ void fragment() {
 			// Rubber: grooves across the tread, a scuffed wall.
 			float q = length(v_at.xy), turn = atan(v_at.y, v_at.x) / TAU, groove = step(0.488, q) * max(step(0.72, fract(turn * 44.0 + abs(v_at.z) * 1.5)), step(abs(abs(v_at.z) - 0.12), 0.025));
 			albedo = mix(vec3(0.022, 0.022, 0.024), vec3(0.006), groove) + 0.012 * step(abs(q - 0.44), 0.006);
-		} else if (v_at.w < 1.5) { albedo = v_rim; metal = 0.35; r = 0.35; }
+		} else if (v_at.w < 1.5) {
+			// A dish of steel: darker where it is deep, with holes round it. Spokes lie further out than that.
+			float q = length(v_at.xy), turn = atan(v_at.y, v_at.x) / TAU;
+			albedo = v_rim * (q < 0.33 ? mix(0.42, 1.0, smoothstep(0.18, 0.36, v_at.z)) : 1.0);
+			if (v_at.z < 0.26 && length(vec2(q - 0.238, (fract(turn * 10.0) - 0.5) * 0.15)) < 0.024) albedo = vec3(0.01);
+			metal = 0.35; r = 0.35;
+		}
+		else if (v_at.w > 3.5) { albedo = vec3(0.42, 0.39, 0.33); r = 0.7; }      // a white wall
 		else if (v_at.w < 2.5) albedo = vec3(0.012);
 		else { float q = length(v_at.xy); albedo = q < 0.302 && v_at.z < 0.09 ? vec3(0.16, 0.155, 0.15) * (0.85 + 0.3 * step(0.5, fract(q * 90.0))) : vec3(0.05); metal = 0.3; r = 0.5; }
 		albedo *= COLOR.rgb;

@@ -53,7 +53,12 @@ const auto NONE = VehiclePart::NoSlot, BODY = VehiclePart::BodyColour, CARGO = V
 // ragdoll.cpp.
 void two_wheeler(const Body &v, Builder &b) {
 	const auto HOOP = VehiclePart::Hoop;
-	if (v.type == VType::Motorcycle) {
+	if (v.type == VType::Motorcycle && fleet) {
+		// Closed wings: one skin from the lamp to the tail.
+		for (double x : { -0.72, 0.72 }) { b.box(VehiclePart::Alloy, NONE, x, 0.32, 0, 0.64, 0.64, 0.14); b.out.back().role = VehiclePart::Rolls; }
+		b.box(VehiclePart::Model, BODY, 0, 0, 0, v.L / 2.15, 1, 1); b.out.back().model = D_BIKE;
+		b.box(DARK, NONE, 0.38, 1.04, 0, 0.05, 0.05, 0.74);
+	} else if (v.type == VType::Motorcycle) {
 		for (double x : { -0.72, 0.72 }) {
 			b.box(HOOP, NONE, x, 0.32, 0, 0.64, 0.64, x < 0 ? 0.62 : 0.5); b.out.back().role = VehiclePart::Rolls;
 			b.box(DARK, NONE, x, 0.32, 0, 0.24, 0.24, 0.05);
@@ -119,9 +124,13 @@ void rail(const Body &v, Builder &b) {
 	const double r = tram ? 0.34 : 0.46, floor = tram ? 0.38 : 1.05;
 	const std::string d = "plain_dark", p = "plain";
 	if (tram) {
-		if (lead || last) {
+		if (fleet) {
+			const int i = lead || last ? 8 : D_TRAM_MIDDLE; const VehicleModel &M = model_of(i);
+			b.box(VehiclePart::Model, BODY, 0, 0, 0, (lead || !last ? 1 : -1) * L / M.L, H / 3.2, (lead || !last ? 1 : -1) * W / M.W);
+			b.out.back().model = i;
+		} else if (lead || last) {
 			// The first car has a rounded front; the last one is the same turned round.
-			const VehicleModel &M = MODELS[8];
+			const VehicleModel &M = model_of(8);
 			const double f = lead ? 1 : -1;
 			b.box(VehiclePart::Model, BODY, 0, 0, 0, f * L / M.L, H / 3.4, f * W / M.W);
 			b.out.back().model = 8;
@@ -129,7 +138,7 @@ void rail(const Body &v, Builder &b) {
 			b.box(PAINT, BODY, 0, (floor + H - 0.25) / 2, 0, L, H - 0.25 - floor, W, "tram_side", "tram_end", "tram_end", p);
 			b.box(PAINT, CARGO, 0, H - 0.12, 0, L * 0.94, 0.24, W * 0.84, p, p, p, "tram_roof");
 		}
-		b.box(DARK, NONE, 0.1 * L, H + 0.05, 0, L * 0.3, 0.2, W * 0.5, d, d, d, "track_top");
+		if (!fleet) b.box(DARK, NONE, 0.1 * L, H + 0.05, 0, L * 0.3, 0.2, W * 0.5, d, d, d, "track_top");
 		if (lead) b.box(DARK, NONE, -0.15 * L, H + 0.3, 0, 1.6, 0.12, 0.5);
 	} else if (v.type == VType::Loco) {
 		b.box(PAINT, BODY, 0, (floor + H - 0.2) / 2, 0, L, H - 0.2 - floor, W, "loco_side", "loco_front", "loco_front", p);
@@ -165,46 +174,61 @@ void rail(const Body &v, Builder &b) {
 
 } // namespace
 
-const VehicleModel MODELS[] = {
+static const VehicleModel MODELS[2][MODEL_COUNT] = { {
 #include "models.inc"
-};
-const DoorShape DOORS[15] = {
+}, {
+#include "models_deco.inc"
+} };
+int fleet = 0;
+const VehicleModel &model_of(int i) { return MODELS[fleet][i]; }
+static const DoorShape DOORS[2][15] = { {
 	{ -0.01f, 0.98f, 0.30f, 1.35f, 0.93f, 1.45f, { -0.16f, 0.60f, 0.36f }, 0 }, { 0.02f, 1.04f, 0.30f, 1.37f, 0.93f, 1.5f, { -0.16f, 0.60f, 0.36f }, 0 }, { -0.01f, 0.98f, 0.30f, 1.37f, 0.93f, 1.45f, { -0.16f, 0.60f, 0.36f }, 0 },
 	{ -0.01f, 1.00f, 0.52f, 1.56f, 1.12f, 1.35f, { -0.10f, 0.74f, 0.37f }, 0 }, { -0.66f, 0.86f, 0.28f, 1.20f, 0.90f, 1.9f, { -0.16f, 0.60f, 0.36f }, 0 }, { -0.01f, 0.98f, 0.30f, 1.35f, 0.93f, 1.45f, { -0.16f, 0.60f, 0.36f }, 0 },
 	{ 0.01f, 1.02f, 0.42f, 1.92f, 3, 0, { 0.62f, 0.98f, 0.42f }, 0 }, { 4.95f, -0.20f, 0.40f, 2.62f, 3, 0, { 4.6f, 0.9f, 0.6f }, 0.6f }, { -0.35f, 0.95f, 1.12f, 2.62f, 3, 0, { 0.05f, 1.45f, 0.62f }, 0 },
 	{ 1.10f, -2.90f, 0.42f, 2.60f, 3, 0, { 1.1f, 0.9f, 0.0f }, 0.65f }, { 0.01f, 1.02f, 0.42f, 1.92f, 3, 0, { 0.62f, 0.98f, 0.42f }, 0 }, { 0, 0.92f, 0.34f, 1.36f, 0.95f, 1.3f, { -0.16f, 0.60f, 0.36f }, 0 },
 	{ 0, 0.92f, 0.34f, 1.36f, 0.95f, 1.3f, { -0.16f, 0.60f, 0.36f }, 0 }, { -0.62f, 0.62f, 0.32f, 1.22f, 0.90f, 1.6f, { -0.32f, 0.50f, 0.36f }, 0 }, { -0.60f, 1.00f, 0.34f, 1.35f, 0.93f, 1.4f, { -0.16f, 0.60f, 0.36f }, 0 },
-};
+}, {      // Nocturne: saloon, short saloon, taxi, load of a lorry, coupe; police, van, bus, cab, tram; ambulance, tram between two others, motorcycle
+	{ -0.16f, 0.54f, 0.60f, 1.40f, 1.04f, 0.6f, { -0.28f, 0.66f, 0.33f }, 0 }, { -0.41f, 0.58f, 0.60f, 1.38f, 1.04f, 0.6f, { -0.24f, 0.66f, 0.33f }, 0 }, { -0.17f, 0.59f, 0.60f, 1.49f, 1.04f, 0.6f, { -0.24f, 0.68f, 0.33f }, 0 },
+	{ 0, 0, 0, 0, 3, 0, { 0, 0, 0 }, 0 }, { -1.02f, -0.03f, 0.60f, 1.27f, 1.04f, 0.9f, { -0.84f, 0.58f, 0.32f }, 0 }, { -0.11f, 0.61f, 0.60f, 1.44f, 1.04f, 0.6f, { -0.24f, 0.66f, 0.33f }, 0 },
+	{ -0.34f, 0.99f, 0.62f, 1.68f, 1.10f, 0.5f, { 0.14f, 0.74f, 0.36f }, 0 }, { 4.85f, -0.20f, 0.42f, 2.60f, 3, 0, { 4.5f, 0.9f, 0.6f }, 0.6f }, { -0.37f, 0.93f, 1.20f, 2.60f, 3, 0, { 0.05f, 1.45f, 0.62f }, 0 },
+	{ 1.10f, -2.90f, 0.42f, 2.60f, 3, 0, { 1.1f, 0.9f, 0.0f }, 0.6f }, { -0.34f, 0.99f, 0.62f, 1.68f, 1.10f, 0.5f, { 0.14f, 0.74f, 0.36f }, 0 }, { 1.10f, -2.90f, 0.42f, 2.60f, 3, 0, { 1.1f, 0.9f, 0.0f }, 0.6f },
+	{ 0, 0, 0, 0, 3, 0, { 0, 0, 0 }, 0 }, { 0, 0, 0, 0, 3, 0, { 0, 0, 0 }, 0 }, { 0, 0, 0, 0, 3, 0, { 0, 0, 0 }, 0 },
+} };
+const DoorShape &door_of(int layer) { return DOORS[fleet][layer]; }
 // The same numbers as in shaders/doors.gdshaderinc: LID (bonnet: x from, to, height at both ends), BOOT (as LID, or for
 // a tailgate: hinge x, y, where the slope ends, from what height), BUMPER (front x, rear x, up to what height).
-static const float LID[15][4] = { { 1.18f, 2.1f, 0.83f, 0.69f }, { 1.24f, 2.1f, 0.83f, 0.69f }, { 1.17f, 2.1f, 0.83f, 0.69f }, { 1.2f, 2.1f, 0.97f, 0.83f }, { 1.08f, 2.05f, 0.78f, 0.61f }, { 1.18f, 2.1f, 0.83f, 0.69f },
-	{ 2.05f, 2.5f, 0.95f, 0.84f }, { 99, 99, 0, 0 }, { 99, 99, 0, 0 }, { 99, 99, 0, 0 }, { 2.05f, 2.5f, 0.95f, 0.84f }, { 1.07f, 2.23f, 0.885f, 0.83f }, { 1.07f, 2.23f, 0.885f, 0.83f }, { 0.75f, 2.23f, 0.83f, 0.78f }, { 1.14f, 2.23f, 0.865f, 0.8f } };
-static const float BOOT[15][4] = { { -2.2f, -1.63f, 0.86f, 0.91f }, { -1.72f, 1.36f, 1.0f, 0.62f }, { -1.98f, 1.36f, 1.05f, 0.62f }, { -1.96f, 1.54f, 1.17f, 0.7f }, { -2.2f, -1.9f, 0.86f, 0.87f }, { -2.2f, -1.63f, 0.86f, 0.91f },
-	{ -2.5f, 2.0f, 1.9f, 0.5f }, { 99, 99, 0, 0 }, { 99, 99, 0, 0 }, { 99, 99, 0, 0 }, { -2.5f, 2.0f, 1.9f, 0.5f }, { -2.2f, -1.38f, 0.88f, 0.91f }, { -2.1f, 1.38f, 1.02f, 0.62f }, { -2.2f, -1.68f, 0.825f, 0.875f }, { -1.62f, 1.36f, 0.99f, 0.62f } };
+static const float LID[2][15][4] = { { { 1.18f, 2.1f, 0.83f, 0.69f }, { 1.24f, 2.1f, 0.83f, 0.69f }, { 1.17f, 2.1f, 0.83f, 0.69f }, { 1.2f, 2.1f, 0.97f, 0.83f }, { 1.08f, 2.05f, 0.78f, 0.61f }, { 1.18f, 2.1f, 0.83f, 0.69f },
+	{ 2.05f, 2.5f, 0.95f, 0.84f }, { 99, 99, 0, 0 }, { 99, 99, 0, 0 }, { 99, 99, 0, 0 }, { 2.05f, 2.5f, 0.95f, 0.84f }, { 1.07f, 2.23f, 0.885f, 0.83f }, { 1.07f, 2.23f, 0.885f, 0.83f }, { 0.75f, 2.23f, 0.83f, 0.78f }, { 1.14f, 2.23f, 0.865f, 0.8f } }, {
+	{ 0.70f, 1.98f, 0.92f, 0.92f }, { 0.74f, 1.98f, 0.92f, 0.92f }, { 0.74f, 1.98f, 0.92f, 0.92f }, { 99, 99, 0, 0 }, { 0.14f, 2.0f, 0.92f, 0.92f }, { 0.76f, 1.98f, 0.92f, 0.92f }, { 1.14f, 2.3f, 0.97f, 0.97f }, { 99, 99, 0, 0 }, { 99, 99, 0, 0 }, { 99, 99, 0, 0 }, { 1.14f, 2.3f, 0.97f, 0.97f }, { 99, 99, 0, 0 }, { 99, 99, 0, 0 }, { 99, 99, 0, 0 }, { 99, 99, 0, 0 } } };
+static const float BOOT[2][15][4] = { { { -2.2f, -1.63f, 0.86f, 0.91f }, { -1.72f, 1.36f, 1.0f, 0.62f }, { -1.98f, 1.36f, 1.05f, 0.62f }, { -1.96f, 1.54f, 1.17f, 0.7f }, { -2.2f, -1.9f, 0.86f, 0.87f }, { -2.2f, -1.63f, 0.86f, 0.91f },
+	{ -2.5f, 2.0f, 1.9f, 0.5f }, { 99, 99, 0, 0 }, { 99, 99, 0, 0 }, { 99, 99, 0, 0 }, { -2.5f, 2.0f, 1.9f, 0.5f }, { -2.2f, -1.38f, 0.88f, 0.91f }, { -2.1f, 1.38f, 1.02f, 0.62f }, { -2.2f, -1.68f, 0.825f, 0.875f }, { -1.62f, 1.36f, 0.99f, 0.62f } }, {
+	{ -2.3f, -1.68f, 0.92f, 0.94f }, { -2.3f, -1.66f, 0.92f, 0.94f }, { -2.3f, -1.80f, 0.92f, 0.94f }, { 99, 99, 0, 0 }, { -2.3f, -1.70f, 0.92f, 0.94f }, { -2.3f, -1.66f, 0.92f, 0.94f }, { -2.42f, 1.88f, 1.5f, 0.6f }, { 99, 99, 0, 0 }, { 99, 99, 0, 0 }, { 99, 99, 0, 0 }, { -2.42f, 1.88f, 1.5f, 0.6f }, { 99, 99, 0, 0 }, { 99, 99, 0, 0 }, { 99, 99, 0, 0 }, { 99, 99, 0, 0 } } };
 bool panel_of(int l, int i, Panel &p) {
-	if (i < 0 || i > 5 || l < 0 || l > 14 || l == 7 || l == 9) return false;
+	if (i < 0 || i > 5 || l < 0 || l > 14 || l == 7 || l == 9 || (fleet && (l == 3 || l > 10))) return false;
 	const bool van = l == 6 || l == 10;
-	p.gate = l == 1 || l == 2 || l == 3 || l == 12 || l == 14 || van;
+	p.gate = van || (!fleet && (l == 1 || l == 2 || l == 3 || l == 12 || l == 14));
 	auto set = [&](float x, float y, float z, float hx, float hy, float hz) { const float m[3] = { x, y, z }, h[3] = { hx, hy, hz }; for (int k = 0; k < 3; k++) { p.mid[k] = m[k]; p.hinge[k] = h[k]; } return true; };
 	if (i == 1 || i == 2) {
-		const DoorShape &D = DOORS[l];
-		const float z = (i == 2 ? 1.f : -1.f) * (l == 8 ? 1.25f : van ? 1.f : 0.9f) * 0.95f;
+		const DoorShape &D = door_of(l);
+		const float z = (i == 2 ? 1.f : -1.f) * (l == 8 ? 1.25f : van ? 1.f : 0.9f) * (fleet && l != 8 ? 0.82f : 0.95f);
 		return set((D.x0 + D.x1) / 2, (D.y0 + D.y1) / 2, z, D.x1, D.y0, z);
 	}
 	if (l == 8) return false;
-	if (i == 0) return set((LID[l][0] + LID[l][1]) / 2, (LID[l][2] + LID[l][3]) / 2 + 0.06f, 0, LID[l][0], LID[l][2] + 0.08f, 0);
+	if (i == 0) return set((LID[fleet][l][0] + LID[fleet][l][1]) / 2, (LID[fleet][l][2] + LID[fleet][l][3]) / 2 + 0.06f, 0, LID[fleet][l][0], LID[fleet][l][2] + 0.08f, 0);
 	if (i == 3) {
-		const float *b = BOOT[l], back = van ? -2.6f : -2.2f;
+		const float *b = BOOT[fleet][l], back = van ? -2.6f : -2.2f;
 		return p.gate ? set((b[0] + back) / 2, (b[1] + b[3]) / 2, 0, b[0], b[1], 0) : set((b[0] + b[1]) / 2, b[2] + 0.06f, 0, b[1], b[3] + 0.05f, 0);
 	}
 	return set((i == 4 ? 1.f : -1.f) * (van ? 2.5f : 2.15f), l == 3 ? 0.52f : 0.42f, 0, (i == 4 ? 1.f : -1.f) * (van ? 2.5f : 2.15f), 0.45f, 0.75f);
 }
 int car_model(const Body &v) {
-	if (v.police) return 0;
+	if (v.police) return fleet ? int(D_POLICE) : 0;
+	if (fleet && v.service == 1) return D_TAXI;
 	static const int KINDS[] = { 0, 1, 9, 2, 3, 12, 0, 4, 10, 1, 11, 2, 9, 3, 12, 1, 9, 11, 0, 10 };       // saloon, hatchback, estate, SUV, coupe; from 9 on the old ones
 	uint32_t h = uint32_t(v.id) * 2654435761u;
 	h = (h ^ (h >> 15)) * 2246822519u;
-	return KINDS[(h ^ (h >> 13)) % 20];
+	h = (h ^ (h >> 13)) % 20;
+	return fleet ? (h < 10 ? 0 : h < 15 ? 1 : 4) : KINDS[h];
 }
 
 void vehicle_shape(const Body &v, std::vector<VehiclePart> &out) {
@@ -215,9 +239,9 @@ void vehicle_shape(const Body &v, std::vector<VehiclePart> &out) {
 	const double L = v.L, W = v.W, H = v.H;
 	const VType t = v.type;
 	const std::string d = "plain_dark", bu = "bumper";
-	double front = 0, back = 0, r = 0.5, track = W / 2 - 0.14, wide = 0.22;
+	double front = 0, back = 0, more = 1.1, r = 0.5, track = W / 2 - 0.14, wide = 0.22;
 	auto model = [&](int i, double x, double len) {
-		const VehicleModel &M = MODELS[i];
+		const VehicleModel &M = model_of(i);
 		const double k = len / M.L;
 		b.box(VehiclePart::Model, BODY, x, 0, 0, k, 1, W / M.W);
 		out.back().model = i;
@@ -229,6 +253,12 @@ void vehicle_shape(const Body &v, std::vector<VehiclePart> &out) {
 	else {
 		model(7, L / 2 - 1.15, 2.3);
 		wide = 0.3; track = W / 2 - 0.2; back = -L / 2 + 1.5;
+		if (fleet) {
+			// One long round body behind the cab, its wings over both axles.
+			const double k = (L - 2.5) / model_of(D_LOAD).L;
+			b.box(VehiclePart::Model, CARGO, -L / 2 + 3 * k, 0, 0, k, 1, W / 2.5); out.back().model = D_LOAD;
+			back = -L / 2 + 1.5 * k; more = 1.1 * k;
+		} else {
 		b.box(PAINT, CARGO, -1.25, (0.98 + H) / 2, 0, L - 2.6, H - 0.98, W, "cargo_side", "cargo_back", "cargo_back", "cargo_roof");
 		b.box(DARK, NONE, -0.4, 0.8, 0, L - 1.2, 0.26, W * 0.42, d, d, d, d);                                  // frame
 		b.box(DARK, NONE, -L / 2 + 0.05, 0.62, 0, 0.12, 0.14, W * 0.94, d, bu, bu, d);
@@ -237,29 +267,33 @@ void vehicle_shape(const Body &v, std::vector<VehiclePart> &out) {
 			b.box(DARK, NONE, 0.1, 0.62, s * (W / 2 - 0.12), L - 6.1, 0.36, 0.05, d, d, d, d);                    // side guards
 			b.box(TAIL, NONE, -L / 2 - 0.02, 0.66, s * (W / 2 - 0.3), 0.03, 0.1, 0.34);
 		}
+		}
 	}
 	// Police: a light bar on the roof (the livery is in the texture).
-	if (v.police) {
+	if (fleet) {          // one red lamp, a lit sign
+		auto lamp = [&](double x, double y, double k) { b.box(HEAD, VehiclePart::SirenL, x, y, 0, 0.17 * k, 0.24 * k, 0.17 * k); };
+		if (v.police) lamp(-0.13 * L / 4.6, 1.66, 1); else if (v.ambulance) lamp(0.1, 1.86, 1.1); else if (v.service == 2) lamp(L / 2 - 1.55, 3.06, 1.3);
+		if (v.service == 1) b.box(HEAD, VehiclePart::Sign, -0.22 * L / 4.6, 1.69, 0, 0.13, 0.17, 0.62);
+	} else if (v.police) {
 		b.box(HEAD, VehiclePart::SirenL, -0.08 * L, H + 0.07, -0.3, 0.32, 0.14, 0.56);
 		b.box(HEAD, VehiclePart::SirenR, -0.08 * L, H + 0.07, 0.3, 0.32, 0.14, 0.56);
 	}
-	if (v.ambulance) for (double x : { 0.24 * L, -0.42 * L }) {
+	if (v.ambulance && !fleet) for (double x : { 0.24 * L, -0.42 * L }) {
 		b.box(HEAD, VehiclePart::SirenL, x, H + 0.05, -0.42, 0.26, 0.17, 0.6);
 		b.box(HEAD, VehiclePart::SirenR, x, H + 0.05, 0.42, 0.26, 0.17, 0.6);
 	}
-	if (v.service == 1) b.box(HEAD, VehiclePart::Sign, -0.04 * L, H + 0.14, 0, 0.24, 0.24, 0.62);
+	if (v.service == 1 && !fleet) b.box(HEAD, VehiclePart::Sign, -0.04 * L, H + 0.14, 0, 0.24, 0.24, 0.62);
 	if (v.service == 2) {
 		// A ladder over the cargo box, lamps on the cab.
-		b.box(HEAD, VehiclePart::SirenL, L / 2 - 1.3, 2.75, -0.5, 0.3, 0.2, 0.7);
-		b.box(HEAD, VehiclePart::SirenR, L / 2 - 1.3, 2.75, 0.5, 0.3, 0.2, 0.7);
+		if (!fleet) for (int s : { -1, 1 }) b.box(HEAD, s < 0 ? VehiclePart::SirenL : VehiclePart::SirenR, L / 2 - 1.3, 2.75, s * 0.5, 0.3, 0.2, 0.7);
 		for (int s : { -1, 1 }) b.box(DARK, NONE, -0.6, H + 0.2, s * 0.38, L - 1.6, 0.12, 0.08, bu, bu, bu, bu);
 		for (int i = 0; i < 9; i++) b.box(DARK, NONE, -L / 2 + 0.6 + i * (L - 2.0) / 9, H + 0.2, 0, 0.07, 0.07, 0.76, bu, bu, bu, bu);
 	}
-	const auto rim = t == VType::Car && (v.police || car_model(v) < 9) ? VehiclePart::Alloy : WHEEL;
+	const auto rim = fleet || (t == VType::Car && (v.police || car_model(v) < 9)) ? VehiclePart::Alloy : WHEEL;
 	for (int s : { -1, 1 }) {
 		b.box(rim, NONE, front, r, s * track, 2 * r, 2 * r, wide); out.back().role = VehiclePart::Steers;
 		b.box(rim, NONE, back, r, s * track, 2 * r, 2 * r, wide * (t == VType::Bus || t == VType::Truck ? 1.5 : 1)); out.back().role = VehiclePart::Rolls;
-		if (t == VType::Truck) { b.box(rim, NONE, back + 1.1, r, s * track, 2 * r, 2 * r, wide * 1.5); out.back().role = VehiclePart::Rolls; }
+		if (t == VType::Truck) { b.box(rim, NONE, back + more, r, s * track, 2 * r, 2 * r, wide * 1.5); out.back().role = VehiclePart::Rolls; }
 	}
 }
 

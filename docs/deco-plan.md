@@ -81,11 +81,11 @@ Each is built, shown in pictures and committed by itself. All of it stays behind
 | **1. Paint**, built | `eras/nocturne.json`; two tones, height gradient and sky colour in the surface shader; sky without stars, in bands. **Sliders in developer mode, beside those of the comic picture (F6): paint brightness, default 0.1, so really dark; paint saturation, default 1; window light; how much sky the distance takes on** | no | 85 % |
 | **2. Roofs and steps**, built | slim towers on blocks, six crowns, masts, portals, free rib ends, friezes | yes | 75 % |
 | **3. Facades**, built | six sets of pictures for walls and windows, shop fronts, vertical signs, twin lamps, kiosks | a little, was planned without | 75 % |
-| **4. Vehicles** | six bodies, then bus, tram, lorry and motorcycle; police and taxi | a little | 70 % |
+| **4. Vehicles**, built | six bodies, then bus, tram, lorry and motorcycle; police and taxi | a little | 70 % |
 | **5. People**, C++ part built | broad shoulders for men; hats, gown, coats, cloth; who wears what where; the cast | yes | 65 % |
 | **6. Sky and horizon** | a ring of silhouettes beyond the map; searchlights round the start, **built**; an airship in place of the police helicopter; the tilted flight between the towers as an opening film | no | 70 % |
 
-Stages 2, 3 and 5 need new libraries. They are best built in one go, so that the Mac has to do it once.
+Stages 2 to 5 need new libraries. They are best built in one go, so that the Mac has to do it once.
 
 **What came out differently**
 
@@ -98,6 +98,10 @@ Stages 2, 3 and 5 need new libraries. They are best built in one go, so that the
 - Stage 3 did need C++: only the library knows which crown a house has, so it also says which walls. Lamps and kiosks are built by the generator, so they fall over, burn and get outlines like all others. With old libraries the walls are there but do not match their crowns, and lamps and stands are today's.
 - The walls are a sheet of their own (`tools/paint-deco.py`) and no relief in the sheets of today: in memory only in Nocturne.
 - Balconies, sills and satellite dishes are left out there. They belong to other windows.
+- The coupe has the proportions of a long car, not 5.5 m. Lanes, parking spaces and traffic count on 4.6 m.
+- No side car: the police of this game has no motorcycles. The motorcycle has the closed wings.
+- Black paint is a little less black than in the draft and its edges catch some light. Real black on a black street was a hole with hubcaps.
+- Trains, bicycles, e-scooters, boats, trailers and the helicopter are today's.
 
 **Gate after stage 2**: if the city does not read as another game by then, hats will not save it.
 

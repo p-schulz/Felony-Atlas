@@ -88,6 +88,7 @@ measures changed. To use a model of your own, replace the mesh of the same name 
 
 ```bash
 python3 tools/build-models.py
+python3 tools/build-deco-cars.py   # the vehicles of Nocturne (tools/models/deco.py, deco_sheets.py), about two minutes
 python3 tools/paint-people.py      # faces and clothes
 python3 tools/build-liveries.py    # police, ambulances, fire engines by country
 ```

@@ -205,7 +205,7 @@ void AgentView::inside(const Body &v, const DoorShape &D, const Mat34 &frame, in
 	if (D.half > 0) {
 		// A lit room to stand in.
 		auto wall = [&](const float *c, float x, float y, float z, float sx, float sy, float sz) { push(P_PAINT, mul(frame, box_at(x, y, z, sx, sy, sz)), c, 25, BARE); };
-		const float end = (v.type == VType::Bus ? 5.35f : 4.4f);        // the nose is round
+		const float end = fleet ? (v.type == VType::Bus ? 5.25f : 4.1f) : (v.type == VType::Bus ? 5.35f : 4.4f);        // the nose is round
 		for (float x : { D.x0, D.x1 }) {
 			const float a = std::max(-end, x - D.half - 0.42f), b = std::min(end, x + D.half + 0.42f), m = (a + b) / 2;
 			wall(floor, m, D.y0 - 0.02f, 0, b - a, 0.05f, 2.2f); wall(light, m, 1.5f, -s * 1.02f, b - a, 2.2f, 0.05f);
@@ -245,6 +245,14 @@ void AgentView::bay(const Body &v, const DoorShape &D, int layer, int i, const M
 		const float s = i == 4 ? 1.f : -1.f, x = q.mid[0] - s * (0.14f + crush);
 		box(oil, x, q.mid[1], 0, 0.08f, 0.13f, 1.4f); box(black, x - s * 0.12f, q.mid[1] + 0.02f, 0, 0.06f, 0.32f, 1.5f);
 	}
+}
+// The paint of Nocturne. Cars come in its colours (era "cars"); what is painted for its work is done here.
+static uint32_t deco_coat(const Body &v) {
+	static const uint32_t DARK[4] = { 0x1a1a1e, 0x701a1d, 0x22376e, 0x1a5a44 };
+	if (v.service == 1) return 0xc9801c;
+	if (v.service == 2) return 0x7a1414;
+	if (v.type == VType::Tram) return DARK[1];
+	return v.type == VType::Bus || v.type == VType::Truck ? DARK[(uint32_t(v.id) * 2654435761u >> 13) % 4] : v.color;
 }
 void AgentView::vehicle(const Body &body, double alpha) {
 	casting = casters == 1 && &body == own;
@@ -316,8 +324,8 @@ void AgentView::vehicle(const Body &body, double alpha) {
 		sprung = mul(base, mul(box_at(0, up, 0, 1, 1, 1), mul(Mat34{ { 1, 0, 0, 0, 0, c, -s, 0, 0, s, c, 0 } }, rot_z(0, 0, 0, d, 1, 1, 1))));
 		sprung = mul(sprung, box_at(0, -up, 0, 1, 1, 1));
 	}
-	const bool duty = painted && (v.police || v.ambulance || v.service == 2);
-	const int tone = v.police ? tone_police : tone_others;
+	const bool duty = painted && !fleet && (v.police || v.ambulance || v.service == 2);
+	const int tone = fleet ? int(Red) : v.police ? tone_police : tone_others;
 	const bool blind[2] = { (v.dents & 3) > 1, (v.dents >> 2 & 3) > 1 };              // headlamps, left and right
 	const bool flash = v.hazard && !v.wreck, lamps_on = flash || (night > 0.3 && !v.lights_off && !v.wreck);
 	const float tail = v.wreck ? 0.f : v.brake || flash ? 1.f : lamps_on ? 0.45f : 0.f, head = lamps_on ? 1.f : 0.f, blink = flash ? 1.5f : !v.wreck && m.blinks && std::fmod(time * 1.5, 1.0) < 0.5 ? float(m.blinks) : 0.f;
@@ -327,7 +335,7 @@ void AgentView::vehicle(const Body &body, double alpha) {
 	for (const VehiclePart &p : parts) {
 		if (v.only && p.model < 0) continue;
 		if (p.model >= 0) {
-			const VehicleModel &M = MODELS[p.model];
+			const VehicleModel &M = model_of(p.model);
 			// A last tram car is the first one turned round: its lamps are red.
 			// A quarter more: there is a driver, body.gdshader shows them behind the glass.
 			const bool manned = !v.wreck && !v.rail && (crew || &v == own || v.siren || std::fabs(v.v) > 0.3 || v.rider);
@@ -335,7 +343,7 @@ void AgentView::vehicle(const Body &body, double alpha) {
 			// turned on its hinge. The code for that rides on the indicator, in fours: 10-30, 40-60 leaves so far apart on
 			// the left, right; 64 and a bit per panel that is missing; 128 only this panel. The dents and the broken glass
 			// ride on the lamps and the layer. shaders/doors.gdshaderinc takes all that apart again.
-			const DoorShape &D = DOORS[M.layer];
+			const DoorShape &D = door_of(M.layer);
 			const bool ajar = std::fabs(v.door) > 0.01 && !v.wreck;
 			const int hand = !ajar ? 0 : (v.door > 0) != (p.sz < 0) ? 0 : 1;      // the tram that is turned round has its left on the right
 			const float way = std::min(1.f, float(std::fabs(v.door)));
@@ -348,7 +356,7 @@ void AgentView::vehicle(const Body &body, double alpha) {
 			float cells[4] = { (lean && !(glass & 8) ? 0.125f : 0.f) + (v.police ? 5.f : v.ambulance ? 10.f : float(M.layer)) + (duty ? 16.f : 0.f) + (manned && !v.only ? 0.25f : 0.f) + 32.f * (glass & 15),
 				lamp_t + 2.f * ((dents >> 8 & 255) | (glass >> 4 & 1) << 8), (v.rail && p.sx < 0 ? -1.f : head) + 4.f * (dents & 255), blink };
 			const int layer = v.police ? 5 : v.ambulance ? 10 : M.layer;
-			const Rgb coat = semantic ? sem : hex(v.type == VType::Truck && v.service != 2 ? 0xd0d0d0 : v.color);
+			const Rgb coat = semantic ? sem : fleet ? hex(deco_coat(v)) : hex(v.type == VType::Truck && v.service != 2 ? 0xd0d0d0 : v.color);
 			const Mat34 there = box_at(p.x, p.y, p.z, p.sx, p.sy, p.sz), whole = mul(sprung, there);
 			const Pool body_pool = Pool(P_BODY + p.model);
 			// The lining of a panel, on the side that looks in.
@@ -381,7 +389,7 @@ void AgentView::vehicle(const Body &body, double alpha) {
 			if (lean) {
 				static const uint32_t TONES[] = { 0xe0b08c, 0xc98f68, 0x8a5a3c, 0xd9a684, 0x5a3a28 };
 				const Rgb skin = hex(TONES[(uint32_t(v.id) * 2246822519u >> 9) % 5]);
-				const float side = -0.90f * (layer == 3 ? 1.02f : 1.f), sill = D.belt + 0.045f, x = std::max(D.seat[0] + 0.02f, D.x0 + 0.12f), tap = 0.012f * std::max(0.f, std::sin(float(time) * 9.f + v.id));
+				const float side = fleet ? -0.69f : -0.90f * (layer == 3 ? 1.02f : 1.f), sill = D.belt + 0.045f, x = std::max(D.seat[0] + 0.02f, D.x0 + 0.12f), tap = 0.012f * std::max(0.f, std::sin(float(time) * 9.f + v.id));
 				push(P_BALL, mul(whole, mul(box_at(x + 0.02f, sill + 0.02f, side + 0.09f, 1, 1, 1), box_at(0, 0, 0, 0.10f, 0.10f, 0.30f))), skin.c);
 				push(P_BALL, mul(whole, rot_z(x + 0.16f, sill + 0.005f, side - 0.045f, -0.10f, 0.33f, 0.082f, 0.082f)), skin.c);
 				push(P_BALL, mul(whole, rot_z(x + 0.34f, sill - 0.02f + tap, side - 0.05f, -0.25f, 0.13f, 0.04f, 0.09f)), skin.c);
@@ -433,7 +441,7 @@ void AgentView::vehicle(const Body &body, double alpha) {
 			const double a = -m.spin / (p.sy / 2), side = p.z < 0 ? PI : 0;
 			const Mat34 w = mul(mul(mul(box_at(p.x, p.y, p.z, 1, 1, 1), pose(0, 0, 0, p.role == VehiclePart::Steers ? m.steer : 0, 0, 1)), rot_z(0, 0, 0, float(std::fmod(a, 2 * PI)), 1, 1, 1)), mul(pose(0, 0, 0, side, 0, 1), box_at(0, 0, 0, p.sx, p.sy, p.sz)));
 			const uint32_t h = uint32_t(v.id + 7) * 2654435761u;
-			const float rim[4] = { p.mat == VehiclePart::Alloy ? float((h >> 9) % 4) : 0.f, 0, 0, 0 };
+			const float rim[4] = { p.mat != VehiclePart::Alloy ? 0.f : fleet ? 3.f : float((h >> 9) % 4), 0, 0, 0 };
 			push(POOL[p.mat], mul(base, w), semantic ? sem.c : v.wreck ? hex(0x303030).c : white.c, 1, rim);
 			continue;
 		}
@@ -456,6 +464,7 @@ void AgentView::vehicle(const Body &body, double alpha) {
 			const bool left = p.slot == VehiclePart::SirenL, on = v.siren && (steady || phase == left);
 			c = tone == Red || (tone == RedBlue && !left) ? hex(on ? 0xff3030 : 0x3a1010) : hex(on ? 0x3060ff : 0x10183a);
 		}
+		else if (p.slot == VehiclePart::Sign && fleet) c = hex(night > 0.3 && !v.lights_off ? 0xffe4a8 : 0xcdbb92);
 		else if (p.slot == VehiclePart::Sign) c = hex(night > 0.3 && !v.lights_off ? 0xffd040 : 0xf2c81e);
 		else if (pool == P_TAIL) c = hex(v.brake ? (night > 0.3 ? 0xff5040 : 0xff1a10) : night > 0.3 && !v.lights_off ? 0xc8140c : 0x5a0f0c);
 		else if (pool == P_HEAD) c = hex(0xfff4d6);
@@ -494,9 +503,11 @@ void AgentView::vehicle(const Body &body, double alpha) {
 		if (little) { light(P_GLARE, L / 2, 0.9f, 0, 0.7f, 0.7f, 1.6f, 1.5f, 1.3f); light(P_GLARE, -L / 2, 0.5f, 0, 0.5f, 0.5f, 1.4f, 0.1f, 0.05f); }
 		else for (int sd : { -1, 1 }) {
 			if (slim && sd < 0) continue;
-			if (!blind[sd > 0]) light(P_GLARE, L / 2 + 0.25f, 0.75f, sd * hw, 1.5f, 1.5f, 2.2f, 2.0f, 1.6f);
-			if (v.brake) light(P_GLARE, -L / 2 - 0.1f, 0.85f, sd * hw, 0.8f, 0.8f, 2.6f, 0.18f, 0.08f);
-			else light(P_GLARE, -L / 2 - 0.1f, 0.85f, sd * hw, 0.8f, 0.8f, 1.2f, 0.08f, 0.04f);
+			if (fleet && v.L > 9.5) { if (sd > 0) light(P_GLARE, L / 2 + 0.25f, 1.02f, 0, 1.9f, 1.9f, 2.4f, 2.1f, 1.6f); }      // one lamp in the middle
+			else if (!blind[sd > 0]) light(P_GLARE, L / 2 + 0.25f, 0.75f, sd * hw, 1.5f, 1.5f, 2.2f, 2.0f, 1.6f);
+			const float low = fleet && v.type == VType::Car ? 0.64f : 0.85f;
+			if (v.brake) light(P_GLARE, -L / 2 - 0.1f, low, sd * hw, 0.8f, 0.8f, 2.6f, 0.18f, 0.08f);
+			else light(P_GLARE, -L / 2 - 0.1f, low, sd * hw, 0.8f, 0.8f, 1.2f, 0.08f, 0.04f);
 		}
 		l.glow = mul(floor, box_at(-L / 2 - 1.1f, 0.06f, 0, 3.4f, 1, W * 1.6f));
 		const float g[2][3] = { { 0.36f, 0.025f, 0.015f }, { 0.9f, 0.06f, 0.03f } };
@@ -513,7 +524,7 @@ void AgentView::vehicle(const Body &body, double alpha) {
 		std::copy(c[blue], c[blue] + 3, l.siren_rgb);
 		put(l.wailing, real(blue ? L_BLUE : L_RED, 0, body.H + 0.7, 17));
 		if (blue) light(P_GLARE, 0, H + 0.15f, phase ? -0.35f : 0.35f, 2.2f, 2.2f, 0.6f, 0.9f, 3);
-		else light(P_GLARE, 0, H + 0.15f, phase ? -0.35f : 0.35f, 2.2f, 2.2f, 3, 0.3f, 0.3f);
+		else light(P_GLARE, 0, H + 0.15f, fleet ? 0.f : phase ? -0.35f : 0.35f, 2.2f, 2.2f, 3, 0.3f, 0.3f);
 	}
 	if (l.head || l.wail) lit.push_back(l);
 }

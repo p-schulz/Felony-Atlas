@@ -1,6 +1,6 @@
 # Plan: eras
 
-Status: **stage 0, the first half of 2089 and the paint, towers, facades and clothes of Nocturne are built, as an experiment.** Everything else is a plan. Sizes marked *est.* are estimates.
+Status: **stage 0, the first half of 2089 and the paint, towers, facades, vehicles and clothes of Nocturne are built, as an experiment.** Everything else is a plan. Sizes marked *est.* are estimates.
 
 **To see it:** Options > Graphics > Tools > Developer mode on. Then New world > Era > 2089 or Nocturne, choose a city, create. Developer mode is off in a fresh game and nothing of this shows without it; a world of another era is not opened either. "Today" is the same as before, down to the bytes of a generated city (a test and a comparison of two cities say so).
 
@@ -38,7 +38,7 @@ Hats of 1890 follow standing: the richer the district, the taller. They fall off
 | Buildings are built from few materials: six facades, chosen in one function (`facade_for` in `buildings.cpp`). | Good. That function is where an era decides. |
 | Materials are a table read at load time (`materials.gd`). | Good. Textures, colours and roughness can be swapped without touching meshes. |
 | Festivals already change light, trees, decoration and clothes by a name (`Seasons`, `Festive`, `Costume`). | Good. The pattern for eras. They are independent: Christmas in 1890 is allowed, and will be asked for. |
-| Vehicles: 13 sculpted bodies built by a script (`tools/build-models.py`), wheels as separate parts. | Good for Nocturne. For hover cars the wheels are left out and a glow comes in. |
+| Vehicles: 13 sculpted bodies built by a script (`tools/build-models.py`), wheels as separate parts. | Nocturne has twelve of its own (`tools/build-deco-cars.py`). For hover cars the wheels are left out and a glow comes in. |
 | Neon signs, wet reflections, light shafts, haze and rain exist. | Good. Half of 2089 is switching on what is there. |
 | Horses do not exist. Animals are small, stand alone and pull nothing. | New work: a skeleton with four legs, gaits, harness. Trailers (`trailers.gd`) already know how to be pulled. |
 | Traffic in C++ knows lanes and types (`VType`), one level per road. | Hovering low changes nothing. Traffic in the air needs a second level: copies of main roads at 18 m, for looks only. |
@@ -101,7 +101,7 @@ Two layers, because they cost differently:
 | 0, **built** | Era files, `Era` class, id in world, save and menu, material swap, generator options, tests. "Today" must look the same as before. | small | nothing new, on purpose |
 | 1, **built** | **2089, first half**: light, haze, rain, signs and screens, raised storeys, pipes, skybridges, hover cars, clothes with light | medium | the first picture to show |
 | 2 | 2089, second half: air lanes, drones for the police, advertising ships, interiors, weapons' looks | medium | |
-| 3, **begun** | **Nocturne**, in six stages of its own: [deco-plan.md](deco-plan.md) | medium | paint, towers, facades, clothes and searchlights are built |
+| 3, **begun** | **Nocturne**, in six stages of its own: [deco-plan.md](deco-plan.md) | medium | paint, towers, facades, vehicles, clothes and searchlights are built |
 | 4 | **1890**: horse with gaits, carriage, cart, horse bus, horse tram, smoke from every chimney, gas lamps, the hats | large | the largest one |
 | 5 | Words and roles for the story's data, side jobs per era, own missions, achievements | small, per era | |
 

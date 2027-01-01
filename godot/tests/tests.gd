@@ -356,6 +356,17 @@ func t_eras() -> void:
 	signs.build([{ "x": 0.0, "y": 0.0, "h": 0.0, "nx": 1.0, "ny": 0.0, "word": "CAFE" }], [])
 	ok(signs.list[0].style == ShopSigns.NEON_BOARD and signs.list[0].board.get_luminance() < 0.05, "black boxes with tubes for signs")
 	signs.free()
+	# Its vehicles stand in the pools of today's, and go again.
+	var cars: TrafficView = main.view
+	var sedan: MultiMesh = cars.get_node("body_sedan").multimesh
+	var today := sedan.mesh
+	cars.set_country("DE")
+	ok(sedan.mesh != today and cars._deco, "long bonnets in Nocturne")
+	ok(cars._todays.size() > 40 and cars._todays.keys().all(func(m: MultiMesh) -> bool: return m.mesh and m.mesh != cars._todays[m]), "near and far", cars._todays.size())
+	ok(Era.now.car_colours().size() == Game.CAR_COLORS.size() and Era.now.car_colour(Game.CAR_COLORS[0]) == 0x151518, "ten colours, black above all")
+	Era.now = built; cars.set_country("DE")
+	ok(sedan.mesh == today and not cars._deco and built.car_colour(0x123456) == 0x123456, "today's elsewhere")
+	Era.now = Era.of("nocturne")
 	menu._reset_paint(); ok(Settings.painted() == Settings.PAINTED.values(), "and all as it was")
 	main._unhandled_input(f6); ok(not menu.visible, "F6 again: back to the game")
 	var beams: Searchlights = main.world.beams

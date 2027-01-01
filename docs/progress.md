@@ -1749,3 +1749,15 @@ Sofas, chairs and beds were made of boxes, like the shelves. Shelves still are. 
 - Balconies, sills, air conditioners and satellite dishes are off there.
 - Triangles in the test views: at most 3 % more than stage 2. The limit of the plan is 15 %. Frame rate on a real graphics card not measured.
 - Test: `only=eras`.
+
+## Nocturne, stage 4: vehicles
+
+- **Needs new libraries** (the same rebuild as stages 2 and 3). Worlds need not be made again. With old libraries Nocturne has the cars of today. Every other era keeps today's.
+- **Twelve bodies** (`tools/build-deco-cars.py`; shapes in `tools/models/deco.py`, paint in `deco_sheets.py`): saloon, short saloon, coupe, taxi, police, van (also the ambulance), bus, lorry in two parts, tram with a front and a middle, motorcycle. Long bonnet, narrow upright grille, free-standing wings, three lines of chrome, white-walled tyres. Each is modelled from round lumps, melted into one skin and reduced.
+- Police: black below, bone above, one red lamp, a spotlight at the pillar. Taxi: amber, black roof, lit sign, chequers. Bus and tram have lamps on inside.
+- **They stand in the pools of today's vehicles**: `TrafficView._set_fleet` swaps meshes and sheets when a world with `"cars": {"fleet": "deco"}` starts (`eras/nocturne.json`) and swaps them back later. Nothing of it is in memory elsewhere. Doors, bonnets, dents, torn-off parts, fire and mud work as before, with their own measures (`shapes.cpp`, `doors.gdshaderinc`, global `lx_fleet`).
+- `colours`: ten colours in place of those of traffic and parked cars. Half are black.
+- Handling, size for collisions and traffic are unchanged.
+- Found on the way, **in every era**: the rims of steel wheels were modelled inside out and so invisible: black discs on vans and everything else with steel wheels. The same went for the brake disc and the hub behind the spokes of alloy wheels. Steel wheels now have a dish and holes. Repaired in `tools/build-models.py` and `wheel.gdshader`.
+- Triangles: a car has about 4,000 near by, 560, 230 and 110 further away. Four views of a street and a square: 0.5 % fewer than with today's vehicles. Frame rate on a real graphics card not measured.
+- Test: `only=eras`.

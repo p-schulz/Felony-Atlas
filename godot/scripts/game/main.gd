@@ -445,7 +445,7 @@ func start(options := {}) -> void:
 	Game.traffic = OsmTraffic.new()
 	var stands := PackedFloat64Array()
 	for q: Dictionary in world.objects.get("parked", []): stands.append_array([q.x, q.y, q.yaw, q.L, q.W])
-	var ok := Game.traffic.setup(map, { "seed": seed_ if seed_ else 1, "vehicle_density": Rhythm.cars(), "ped_density": Rhythm.people(), "jaywalk": true, "jams": true, "warmup": 20.0, "motorcycles": 0.07, "scooters": 0.09, "bicycles": 0.0 if Game.sandbox.on or guest else 5.0, "parked": stands, "focus_x": state.player.x if state.has("player") else at.x, "focus_y": state.player.y if state.has("player") else at.y, "focus_r": float(s.get_value("traffic_radius")), "size": Game.size })
+	var ok := Game.traffic.setup(map, { "colours": Era.now.car_colours(), "seed": seed_ if seed_ else 1, "vehicle_density": Rhythm.cars(), "ped_density": Rhythm.people(), "jaywalk": true, "jams": true, "warmup": 20.0, "motorcycles": 0.07, "scooters": 0.09, "bicycles": 0.0 if Game.sandbox.on or guest else 5.0, "parked": stands, "focus_x": state.player.x if state.has("player") else at.x, "focus_y": state.player.y if state.has("player") else at.y, "focus_r": float(s.get_value("traffic_radius")), "size": Game.size })
 	if not ok: Game.traffic = null
 	view.view.build_signals(map)
 	Game.player = PlayerBody.new(map, at.x, at.y, PI / 2)
@@ -457,7 +457,7 @@ func start(options := {}) -> void:
 	var nav := PackedFloat64Array()
 	var id := -1000
 	for q: Dictionary in world.objects.get("parked", []):
-		var c := Game.new_car(q.type, q.x, q.y, q.h, q.yaw, int(q.color), id)
+		var c := Game.new_car(q.type, q.x, q.y, q.h, q.yaw, Era.now.car_colour(int(q.color)), id)
 		id -= 1
 		c.L = q.L * Game.size; c.W = q.W * Game.size; c.H = q.H * Game.size
 		c.lights_off = true; c.curb = true; c.loose = true

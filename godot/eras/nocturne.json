@@ -30,6 +30,7 @@
 	"gloom": 0.45,
 	"damp": 0.35,
 	"weather": {"clear": 0.3, "overcast": 2.0, "fog": 1.8, "rain": 2.2, "storm": 1.6},
+	"cars": {"fleet": "deco", "colours": ["151518", "151518", "4a4d55", "151518", "22376e", "7c191d", "b8a47a", "1a5a44", "543a22", "151518"]},
 	"people": {"dress": 1},
 	"signs": {"board": "0b0912", "inks": ["ff2a1c", "ff2a1c", "ff2a1c", "ffc7a0", "ffb648"], "fonts": "round round tall", "down": 85},
 	"searchlights": {"count": 7, "colour": "ffdcae"},

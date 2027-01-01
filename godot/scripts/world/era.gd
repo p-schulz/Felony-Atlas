@@ -39,6 +39,14 @@ func about() -> String: return data.get("about", "")
 func generator() -> Dictionary: return data.get("generator", {})
 func surfaces() -> Dictionary: return data.get("surfaces", {})
 func cars() -> Dictionary: return data.get("cars", {})
+## Ten colours in place of Game.CAR_COLORS, or none.
+func car_colours() -> PackedInt32Array:
+	var a := PackedInt32Array()
+	for c: String in cars().get("colours", []): a.append(c.hex_to_int())
+	return a
+func car_colour(c: int) -> int:
+	var i := Game.CAR_COLORS.find(c)
+	return car_colours()[i] if i >= 0 and cars().has("colours") else c
 ## A city that is painted: colours and measures for shaders/paint.gdshaderinc. Empty: it is built.
 func paint() -> Dictionary: return data.get("paint", {})
 func number(k: String, usual: float) -> float: return data.get(k, usual)

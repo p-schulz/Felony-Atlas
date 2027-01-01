@@ -120,6 +120,8 @@ public:
 	void set_steady(bool on) { v.steady = on; }      // sirens shine, they do not flash
 	void set_jacket(int64_t rgb) { v.jacket = rgb; }
 	void set_hover(double m, const godot::Color &light) { v.hover = m; v.under[0] = light.r; v.under[1] = light.g; v.under[2] = light.b; }
+	// 0 the vehicles of today, 1 those of Nocturne: the meshes in the pools have to go with it (traffic_view.gd).
+	void set_fleet(int n);
 	// 1 or 0: vehicles painted for the country; lamps of the police, of the others (0 red and blue, 1 blue,
 	// 2 red); then jacket, trousers, cap, band, badge of police, medics, fire fighters.
 	void set_livery(const godot::PackedInt32Array &a);
