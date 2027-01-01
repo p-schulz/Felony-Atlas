@@ -1,0 +1,102 @@
+# Plan: dark deco as an era
+
+Status: **a draft in pictures, nothing of it is in the game.** The pictures: [deco-city.html](deco-city.html) (opens without a network). Percentages are the odds that it looks right without a second attempt.
+
+The real streets as a city of the night: black masses, a sky like rust, small warm windows, needles and fins on the roofs, long bonnets, hats. It continues what the comic pages, the theme Noir and the ink look already tell. It is not the twenties and not a museum.
+
+Films and series everybody thinks of are a mood, not a source: no names, emblems, figures, vehicles or buildings from them. Everything in the draft is drawn for this game, on the footprints of Stuttgart.
+
+## 1. Two decisions that save the most work
+
+**No year.** Working title **Nocturne**. Hats and running boards beside telephones, taxis, cameras and computers. So the story can be played in it: its texts speak of cars 75 times and of phones all the time, and every other era would need them rewritten. It also avoids dressing a German city for 1939 and pretending not to notice.
+
+**Painted, not built of stone.** Every wall has one of two tones: turned to the light, a colour that fades with the height; turned away, nearly black. Ribs, panes and friezes are drawn on it with hard edges. No mist that glows: what is far away takes on the colour of the sky and stays darker than it. This is cheaper than what the game does today, as walls need neither roughness nor reflections.
+
+## 2. What it looks like
+
+| | Rule |
+|---|---|
+| **Colours** | walls violet, mauve or steel, at a tenth of their strength; shade `#02020a`; sky `#0e080f` to `#74240d`; windows peach `#ffc7a0`; halls blue `#7bb0fa`; signs red `#e01a10`. Gold only as a line |
+| **Massing** | a block as wide as the plot, a slim tower on it, two or three steps back. One in two large plots gets one; the rest keeps its height and gets a parapet. 48 to 200 m |
+| **Windows** | small, in pairs or threes, lit in clusters, three times as many on the dark side. Never evenly spread |
+| **Roofs** | never flat on a tower. They decide the silhouette, so each is readable as a black shape |
+| **Ground** | dark asphalt with long reflections, pavement in violet grey, twin lamps every 24 m |
+
+### The kit of facades
+
+Six systems. A house gets one by its number, for good. Each has its windows, its frieze and its usual roof, and works on any wall of any length, as the draft does on the real map.
+
+| | Wall | Windows | Roof |
+|---|---|---|---|
+| **Flutes** | ribs from foot to sky, ends standing free above the eaves | three slots, folded panels between the storeys | steps full of pointed lights, a mast |
+| **Sun** | a zigzag frieze every fourth storey | pairs below stepped heads | half suns of glass on all four sides |
+| **Glass** | a grid of panes, each with its own gleam | the pane itself | a fin like a knife |
+| **Streamline** | round corners, three lines of speed per storey, a triple fin | ribbons, portholes at the top | ribbed barrel, a mast with rings |
+| **Halls** | bundles of ribs, stepped sills | round heads, three storeys high, blue | pipes of an organ, lit |
+| **Fold** | great chevrons across the whole front | slots with pointed heads | shields with slits of light, one above the other |
+
+For all: portals whose frames step back four times, a sun over the door, bronze leaves, two torches; shop windows with a fanlight and a gold line.
+
+### On the road
+
+One family, black above all: long bonnet, narrow upright grille, wings that stand free, white-walled tyres, three lines of chrome.
+
+| In the game | In the draft |
+|---|---|
+| saloon, hatchback, estate | saloon and short saloon |
+| coupe | long coupe, 5.5 m |
+| police | black below, bone above, a red lamp, a spotlight at the pillar |
+| taxi | amber, black roof, a lit sign |
+| van, lorry | panel van with a round back |
+| bus, tram | to be drawn: streamlined, a single lamp, ribs along the side |
+| motorcycle | to be drawn: closed wings, side car for the police |
+
+### What people wear
+
+Eight outfits: trench coat and felt hat; chalk stripe and two-tone shoes; evening gown and long gloves; police tunic with a cross belt; shoulder suit and tilted hat; cap and bib; fur collar and cloche; uniform with chevrons. Who wears what follows district and hour: bibs at works, gowns in the evening near bars, suits by day near offices. Six in ten wear a hat, and it falls off in a ragdoll. Everyone in the story keeps face and colours and gets a cut of the time.
+
+## 3. What is there, what is missing
+
+| There | Missing |
+|---|---|
+| Era files: surfaces, light, weather, lamps, generator. A trial with **data alone** gives the sky, black walls and lit windows in the running game (last picture of the draft) | keys `paint`, `facades`, `roofs`, `vehicles`, `people` |
+| Houses that grow, bridges, blocks with their fronts (`core/src/gen/era.cpp`) | steps back, crowns, ornament. The draft's functions take the same input (a wall: start, direction, outside, length) and can be carried over one by one |
+| Facade pictures with a relief, painted by `tools/paint-textures.py` | six new sets |
+| Bodies from `tools/models/shapes.py`, thinned out by `refine.py` | six bodies. Those of the draft have 60,000 faces each and are patterns only |
+| Coat, skirt, felt, flat and peaked hat as parts of people | gown and long skirt, cloche, tilted hat, fur collar, broad shoulders, striped cloth |
+| Ink look, outlines | a check that both still work on walls that are painted already |
+
+**Budget**: a tower of the draft has about 1,800 faces. In the game only what changes the silhouette becomes geometry (rib ends, crowns, portals, friezes deeper than 0.3 m); the rest goes into the facade picture. Aim: no more than 15 % more triangles than today's city, and no slower. Measured with the built-in benchmark, before and after.
+
+## 4. Stages
+
+Each is built, shown in pictures and committed by itself. All of it stays behind developer mode.
+
+| Stage | What | C++ | Odds |
+|---|---|---|---|
+| **1. Paint** | `eras/nocturne.json`; two tones, height gradient and sky colour in the surface shader; sky without stars, in bands. **Sliders in developer mode, beside those of the comic picture (F6): paint brightness, default 0.1, so really dark; paint saturation, default 1; window light; how much sky the distance takes on** | no | 85 % |
+| **2. Roofs and steps** | slim towers on blocks, six crowns, masts, portals, free rib ends, friezes | yes | 75 % |
+| **3. Facades** | six sets of pictures for walls and windows, shop fronts, vertical signs, twin lamps, kiosks | no | 75 % |
+| **4. Vehicles** | six bodies, then bus, tram, lorry and motorcycle; police and taxi | a little | 70 % |
+| **5. People** | hats, gown, coats, cloth; who wears what where; the cast | yes | 65 % |
+| **6. Sky and horizon** | a ring of silhouettes beyond the map; an airship with a searchlight in place of the police helicopter; the tilted flight between the towers as an opening film | no | 70 % |
+
+Stages 2 and 5 need new libraries. Both C++ parts are best done in one go, so that the Mac has to build them once.
+
+**Gate after stage 2**: if the city does not read as another game by then, hats will not save it.
+
+## 5. Risks
+
+| Risk | Answer |
+|---|---|
+| So dark that nobody sees the kerb | the light of the player's car and lamps works on paint too; map, markers and people keep their own brightness; the slider. Play testing decides |
+| Towers hide the player from above | the cut-away and the circle exist. Towers stand back from the eaves, which helps |
+| Real buildings disappear: a church, a station | everything with `historic`, a church or a name on the map keeps its shape and only gets the paint |
+| Looks like somebody else's city | own kit, own cars, no caped figures, no emblem in the sky. Checked before every picture that goes public |
+| The plan for 1926 wants the same things | see below |
+
+## 6. To decide
+
+1. Does Nocturne take the place of **1926** in [eras-plan.md](eras-plan.md)? Recommended: yes. Hats, bodies and lamps would otherwise be built twice, and this one fits the story.
+2. Towers everywhere, or only in the centre? Recommended: centre and main roads. A village with forty needles is a joke that works once.
+3. Later the default look of the story? Recommended: decide after stage 3.

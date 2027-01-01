@@ -120,6 +120,8 @@ Stages 0 and 1 are the test. If the second era does not feel like another game a
 
 **Decided:** 1.0 ships with today's city. Eras are in it, behind developer mode, until one of them is worth being shown.
 
+A fifth look, a city of the night without a year, is drafted in [deco-plan.md](deco-plan.md). It may take the place of 1926.
+
 ## 7. To decide
 
 1. After playing 2089: does it feel like another game? If not, stop here.
