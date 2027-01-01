@@ -1,6 +1,6 @@
 # Plan: dark deco as an era
 
-Status: **stages 1 to 3, the people and the searchlights are in the game**, behind developer mode: New world > Era > Nocturne. The rest is a draft in pictures: [deco-city.html](deco-city.html) (opens without a network). Percentages are the odds that it looks right without a second attempt.
+Status: **stages 1 to 4, 6 and 7 (as a trial), the people and the searchlights are in the game**, behind developer mode: New world > Era > Nocturne. The rest is a draft in pictures: [deco-city.html](deco-city.html) (opens without a network). Percentages are the odds that it looks right without a second attempt.
 
 ![Stuttgart in Nocturne at night, as the game draws it after stage 3: towers, facades, signs and searchlights](images/nocturne.jpg)
 
