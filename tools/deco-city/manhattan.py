@@ -1,7 +1,7 @@
-"""The flight over Manhattan: 30 s from the Chrysler Building backwards to the Empire State Building, in Blender.
+"""The flight over Manhattan: two minutes backwards from Lexington Avenue, round the Chrysler Building, to the Flatiron Building, in Blender.
 
     pip install bpy shapely numpy          once, with the Python that the bpy package asks for (5.3: Python 3.13)
-    python3 manhattan.py                   everything: 720 pictures, then manhattan.mp4 (this needs ffmpeg)
+    python3 manhattan.py                   everything: 2880 pictures, then manhattan.mp4 (this needs ffmpeg)
     python3 manhattan.py --frame 120       one picture
     python3 manhattan.py --blend           no pictures, but manhattan.blend with the camera's way, to open in Blender
     python3 manhattan.py --help            size, samples, direction, graphics card
@@ -17,13 +17,14 @@ TALLER=.6          # so much is added to everything above 25 m: 300 m become 465
 FOG=(250.,1900.)   # m: where the black fog begins and where nothing is left
 FOOT=(.02,.52)     # the sky is black up to here and whole from there on (sine of the angle above the horizon)
 SKY=[(.36,(.002,0,.001)),(.46,(.045,.0005,.001)),(.56,(.30,.0025,.002)),(.68,(.80,.012,.004))]      # noise -> colour
-SECS,FPS=30,24
+SECS,FPS=120,24; PIECE=15     # s; every piece of the way builds only the houses that it sees
 ap=argparse.ArgumentParser(description='The flight over Manhattan'); ar=ap.add_argument
 ar('--out',default=os.path.join(HERE,'manhattan'),help='folder for everything that comes out (default: manhattan, next to this script)')
 ar('--size',default='1280x720'); ar('--samples',type=int,default=12,help='per pixel; 16 and more for 1080p')
-ar('--forward',action='store_true',help='from the Empire State Building to the Chrysler Building; uses the same pictures')
-ar('--frame',type=int,help='only this one, counted from the Empire State Building, 0 to %d'%(SECS*FPS-1))
-ar('--part',default='1/1',help='2/3: the second of three processes that share the work. 5 GB of memory each, twice that while it builds')
+ar('--forward',action='store_true',help='from the Flatiron Building to Lexington Avenue; uses the same pictures')
+ar('--frame',type=int,help='only this one, counted from the Flatiron Building, 0 to %d'%(SECS*FPS-1))
+ar('--jobs',type=int,default=2,help='processes side by side, 3 GB of memory for each')
+ar('--piece',type=int,help='only these %d s of the way, 0 to %d; that is how the work is shared'%(PIECE,SECS//PIECE-1))
 ar('--gpu',choices=['METAL','OPTIX','CUDA','HIP','ONEAPI'],help='render on the graphics card: METAL on a Mac')
 ar('--blend',action='store_true',help='save a Blender file in place of pictures'); ar('--film',action='store_true',help='only join the pictures that are there')
 AR=ap.parse_args(); OUT=os.path.abspath(AR.out); PICS=os.path.join(OUT,'frames-'+AR.size); os.makedirs(PICS,exist_ok=True); F=SECS*FPS
@@ -36,6 +37,17 @@ def film():
     to=os.path.join(OUT,'manhattan%s-%s.mp4'%('-forward' if AR.forward else '',AR.size))
     subprocess.run(['ffmpeg','-y','-loglevel','error','-f','concat','-i',ls,'-vf','settb=1/%d,setpts=N,vignette=PI/5,noise=alls=5:allf=t,fade=in:0:16,fade=out:%d:18,format=yuv420p'%(FPS,F-18),'-r',str(FPS),'-c:v','libx264','-crf','20','-preset','slow','-movflags','+faststart',to],check=True); print(to)
 if AR.film: film(); sys.exit()
+if AR.frame is None and AR.piece is None and not AR.blend:      # share the work out, last piece first
+    todo=[k for k in range(SECS//PIECE) if any(not os.path.exists(pic(i)) for i in range(k*PIECE*FPS,(k+1)*PIECE*FPS))]; run=[]; bad=0
+    while todo or run:
+        while todo and len(run)<AR.jobs:
+            k=todo.pop(); print('piece',k); sys.stdout.flush(); log=open(os.path.join(OUT,'piece-%d.log'%k),'w')
+            run.append((k,subprocess.Popen([sys.executable,os.path.abspath(__file__),*sys.argv[1:],'--piece',str(k)],stdout=log,stderr=subprocess.STDOUT)))
+        time.sleep(1)
+        for r in run[:]:
+            if r[1].poll() is not None:
+                run.remove(r); print('piece',r[0],'done' if not r[1].returncode else 'broke off: see piece-%d.log'%r[0],round((time.time()-T0)/60,1),'min'); sys.stdout.flush(); bad+=r[1].returncode!=0
+    film(); sys.exit(bad>0)
 W_,H_=AR.size.split('x'); sys.argv=['x','deco','fly',W_,H_,str(AR.samples)]; os.environ.update(PB=str(FACADE),DECO=OUT); PAINT=EDGES
 # shapes, ornament and paint are those of the other flight
 src=open(os.path.join(HERE,'street.py'),encoding='utf8').read().replace("json.load(open(S+'st.json'))","json.load(gzip.open(os.path.join(HERE,'manhattan.json.gz')))")
@@ -45,23 +57,32 @@ src=src.replace('min(200,45+155*','min(330,80+250*')
 up=lambda z: z+TALLER*max(0,z-25)       # taller than they are: what stands 300 m high gets 465
 cut=lambda a,b: src[src.index(a) if a else 0:src.index(b)]
 exec(cut(None,"axis=Vector(to)-Vector(eye); axis.z=0; axis.normalize(); KEY="))      # shapes and ornament
-# ---- the way: 6th Avenue, a bend over the park, 42nd Street
+# ---- the way: Broadway from 20th Street, 6th Avenue, a bend over the park, 42nd Street, round the Chrysler Building, Lexington Avenue
 X=np.array; way=lambda n:X([q for r in D['r'] if r['n'] in n for q in r['p']])
-def fit(p): c=p.mean(0); u=np.linalg.svd(p-c)[2][0]; return c,u
-near=lambda p,c,r: p[np.hypot(*(p-X(c)).T)<r]
-c1,u1=fit(near(way(['6th Avenue']),(-350,-120),520)); c2,u2=fit(near(way(['West 42nd Street','East 42nd Street']),(150,100),420))
-u1=u1*np.sign(u1[1]); u2=u2*np.sign(u2[0]); k=np.linalg.solve(np.stack([u1,-u2],1),c2-c1); C=c1+u1*k[0]
-RAD=172.; ang=math.acos(u1@u2); tl=RAD*math.tan(ang/2); A0=C-u1*1040; A1=C-u1*tl; B0=C+u2*tl; B1=C+u2*600; rn=X((u1[1],-u1[0])); O=A1+rn*RAD
-pts=[A0+(A1-A0)*i/200 for i in range(200)]+[O-rn*RAD*math.cos(a)+u1*RAD*math.sin(a) for a in np.linspace(0,ang,80)]+[B0+(B1-B0)*i/100 for i in range(1,131)]
-LINE=G.LineString(pts[:280]+[B1]); FAR=G.LineString(pts)
-def curve(keys,sig=.05):       # straight between the keys, then rounded off
-    t=np.linspace(-.3,1.3,1601); y=np.interp(t,*zip(*keys)); g=np.exp(-.5*(np.arange(-250,251)*.001/sig)**2); y=np.convolve(np.pad(y,250,'edge'),g/g.sum(),'valid'); return lambda q: float(np.interp(q,t,y))
-s_=curve([(0,0),(.47,.50),(.66,.67),(1,1)],.07); s0,s1=s_(0),s_(1)
-z_=curve([(0,185),(.24,118),(.42,122),(.56,150),(.72,138),(1,222)]); roll=curve([(0,20),(.2,-16),(.36,8),(.54,-27),(.76,14),(1,-5)]); pitch=curve([(0,22),(.14,9),(.3,6),(.5,5),(.66,4),(1,20)]); yaw_=curve([(0,-30),(.10,-22),(.26,0),(.42,-4),(.53,-15),(.66,0),(1,0)]); sway=curve([(0,0),(.2,-4),(.4,0),(.72,0),(.85,-4),(1,3)])
+def fit(n,c,r):                # a straight line through a street
+    p=way(n); p=p[np.hypot(*(p-X(c)).T)<r]; m=p.mean(0); return m,np.linalg.svd(p-m)[2][0]
+def cross(a,b): k=np.linalg.solve(np.stack([a[1],-b[1]],1),b[0]-a[0]); return a[0]+a[1]*k[0]
+ST=[fit(['Broadway'],(-540,-950),330),fit(['6th Avenue'],(-350,-120),520),fit(['West 42nd Street','East 42nd Street'],(300,20),420),fit(['Lexington Avenue'],(780,250),520)]
+ST=[(c,u*np.sign(u[1] if i!=2 else u[0])) for i,(c,u) in enumerate(ST)]; u1,u2=ST[1][1],ST[2][1]
+CO=[cross(a,b) for a,b in zip(ST,ST[1:])]; A0=CO[0]-ST[0][1]*1190; B1=CO[2]+ST[3][1]*930; FA=B1+ST[3][1]*260
+pts=[A0]; at_=[]
+for c,r,(_,u),(_,w) in zip(CO,(600.,172.,105.),ST,ST[1:]):       # corners, rounded off
+    ang=math.acos(u@w); tl=r*math.tan(ang/2); sg=np.sign(u[1]*w[0]-u[0]*w[1]); n=X((u[1],-u[0]))*sg; a=c-u*tl; o=a+n*r; at_.append(G.LineString(pts+[a]).length); pts+=[o-n*r*math.cos(x)+u*r*math.sin(x) for x in np.linspace(0,ang,80)]
+S1,S2,S3=at_; LINE=G.LineString(pts+[B1]); FAR=G.LineString(pts+[FA]); LEN=LINE.length
+def curve(keys,sig=70.):       # over metres of the way; straight between the keys, then rounded off
+    t=np.arange(-600,LEN+600,2.); y=np.interp(t,*zip(*keys)); g=np.exp(-.5*(np.arange(-280,282,2)/sig)**2); y=np.convolve(np.pad(y,140,'edge'),g/g.sum(),'valid'); return lambda q: float(np.interp(q,t,y))
+v_=curve([(0,.55),(180,1),(S2-120,1),(S2+120,.8),(S2+380,1),(S3-120,.8),(S3+80,.6),(S3+330,1),(LEN-200,1),(LEN,.5)])        # speed
+ss=np.linspace(0,LEN,4001); tt=np.concatenate([[0],np.cumsum(np.diff(ss)/[v_(x) for x in (ss[1:]+ss[:-1])/2])]); tt/=tt[-1]
+z_=curve([(0,215),(330,175),(700,132),(S1+60,128),(S2,142),(S2+130,158),(S2+450,138),(S3-330,150),(S3-60,212),(S3+160,226),(S3+500,178),(LEN,232)])
+roll=curve([(0,16),(300,-10),(620,13),(S1,-12),(S1+330,9),(S2+130,-26),(S2+400,11),(S2+640,-9),(S3+80,23),(S3+380,-13),(S3+680,10),(LEN,-6)])
+pitch=curve([(0,17),(420,12),(800,7),(S1+200,6),(S2+120,5),(S2+400,4),(S3-420,14),(S3-130,13),(S3+120,8),(S3+500,11),(LEN,15)])
+yaw_=curve([(0,-10),(500,-14),(820,-8),(S1+150,0),(S2-60,-3),(S2+110,-15),(S2+330,0),(S3-60,-4),(S3+60,9),(S3+300,0),(LEN,4)])
+sway=curve([(0,0),(400,2),(800,3),(S1+200,-2),(S2,0),(S2+400,-3),(S3-200,2),(S3,0),(LEN-400,-3),(LEN,0)])
 def pose(q):
-    s=(s_(q)-s0)/(s1-s0)*LINE.length; at=lambda s:X(FAR.interpolate(s).coords[0]); p=at(s); a=at(s+55+10*q)-at(max(0,s-8)); n=at(s+4)-at(s); n/=np.hypot(*n)
-    p=p+X((n[1],-n[0]))*sway(q); y=math.atan2(a[1],a[0])+math.radians(yaw_(q)); e=math.radians(pitch(q)); return Vector((*p,z_(q))),Vector((math.cos(y)*math.cos(e),math.sin(y)*math.cos(e),math.sin(e))),math.radians(roll(q))
-SEE=[(pose(i/60)) for i in range(61)]; EY=X([p[0][:] for p in SEE]); DR=X([p[1][:2] for p in SEE]); DR/=np.hypot(*DR.T)[:,None]
+    s=float(np.interp(q,tt,ss)); at=lambda s:X(FAR.interpolate(s).coords[0]); p=at(s); a=at(s+62)-at(max(0,s-8)); n=at(s+4)-at(s); n/=np.hypot(*n)
+    p=p+X((n[1],-n[0]))*sway(s); y=math.atan2(a[1],a[0])+math.radians(yaw_(s)); e=math.radians(pitch(s)); return Vector((*p,z_(s))),Vector((math.cos(y)*math.cos(e),math.sin(y)*math.cos(e),math.sin(e))),math.radians(roll(s))
+P0,P1=(0,1) if AR.blend else (max(0,AR.frame-2)/(F-1),min(F-1,AR.frame+2)/(F-1)) if AR.frame is not None else (AR.piece*PIECE*FPS/(F-1),min(1,(AR.piece+1)*PIECE*FPS/(F-1)))
+SEE=[pose(P0+(P1-P0)*i/90) for i in range(91)]; EY=X([p[0][:] for p in SEE]); DR=X([p[1][:2] for p in SEE]); DR/=np.hypot(*DR.T)[:,None]
 def seen(x,y,r=40):            # ever in the picture?
     v=X((x,y))-EY[:,:2]; d=np.hypot(*v.T); return bool(((d<r+60)|((v*DR).sum(1)>d*.55-r)).any())
 def faces_us(w):
@@ -71,6 +92,18 @@ _crown=crown
 def crown(kind,q,z,t): _crown(kind,scale(q,min(1,13/math.sqrt(q.area))) if kind=='organ' else q,z,t)      # pipes as wide as a bus are no ornament
 K=-u1*.8+u2*.6; KEY=tuple(K/np.hypot(*K))+(0.,); axis=Vector(KEY); road=unary_union([G.LineString(r['p']) for r in D['r'] if not r['t']])
 E=LINE.interpolate(LINE.length/2); NEARBY=LINE.buffer(420)
+BOX={}
+def flush(least=0):            # lists of points are heavy: into plain arrays with them
+    for k,(v,f,u) in M.items():
+        if len(f)<=least: continue
+        b=BOX.setdefault(k,[[],[],[],[],[]]); b[0].append(np.array(v,np.float32).ravel()); n=np.array([len(q) for q in f],np.int32); b[1].append(n); b[2].append(np.array(u,np.float32).ravel())
+        if k=='wall': e=np.array([EX[i] for i in range(len(f))],np.float32).repeat(n,axis=0); b[3].append(e[:,:2].ravel()); b[4].append(e[:,2:].ravel()); EX.clear()
+        v.clear(); f.clear(); u.clear()
+def mesh(k):
+    v,n,u,h,l=[np.concatenate(x) if x else None for x in BOX.pop(k)]; me=bpy.data.meshes.new(k); c=len(v)//3; me.vertices.add(c); me.vertices.foreach_set('co',v); me.loops.add(c); me.loops.foreach_set('vertex_index',np.arange(c,dtype=np.int32)); me.polygons.add(len(n)); me.polygons.foreach_set('loop_start',np.concatenate([[0],np.cumsum(n)[:-1]]).astype(np.int32))
+    for a,x in(('UVMap',u),('HS',h),('LT',l)):
+        if x is not None: me.uv_layers.new(name=a).data.foreach_set('uv',x)
+    me.update(calc_edges=True); me.materials.append(ms[k]); o=bpy.data.objects.new(k,me); sc.collection.objects.link(o)
 # ---- houses. Who has parts in the map is built of them, the others step back by themselves, up to their real height
 num=lambda s:float(re.match(r'[\d.]+',str(s).replace(',','.'))[0]) if s and re.match(r'[\d.]+',str(s)) else None
 def poly(b):
@@ -119,12 +152,15 @@ def own(b,p,h,R,d):
         x=inset(q,1.2+math.sqrt(q.area)*R.uniform(.05,.10)); q=x if not x.is_empty and x.area>90 else q
         z1=zb+(h-zb)*((j+1)/n)**.8; block(q,z,z1); dress(ringof(q),z,z1,sty); z=z1
     if R.random()<.8: crown(crw,q if q.area<700 else scale(q,26/math.sqrt(q.area)),z,obb(q)[1])
-hs_=[]; taken=[]; kinds=[0,0,0]
+hs_=[]; taken=[]; kinds=[0,0]; ALL=[]
 for b in D['b']:
     try: p=poly(b)
     except Exception: continue
-    if p.is_empty or p.area<25: continue
-    c=p.centroid; d=LINE.distance(p); R=random.Random(b['id']*7+3)
+    if not p.is_empty and p.area>=25: ALL.append((b,p))
+STR=__import__('shapely').STRtree; near_=STR([p for _,p in ALL]); kept=set()
+for n_,(b,p) in enumerate(ALL):
+    if any(j in kept and ALL[j][1].intersection(p).area>.3*min(p.area,ALL[j][1].area) for j in near_.query(p)): continue      # mapped twice
+    kept.add(n_); c=p.centroid; d=LINE.distance(p); R=random.Random(b['id']*7+3)
     if not seen(c.x,c.y,math.sqrt(p.area)): continue
     ps=[]
     for i in tree.query(p):
@@ -132,21 +168,15 @@ for b in D['b']:
         if q.intersection(p).area>.6*q.area: ps.append((q,up(num(t.get('min_height')) or (num(t.get('building:min_level')) or 0)*3.6),up(tall(t) or 0),t))
     ps=[x for x in ps if x[2]>x[1]+.5]; h=up(tall(b['t']) or 0) or max([x[2] for x in ps],default=17)
     if d>1100 and h<70: continue
-    if any(t.intersection(p).area>.3*min(p.area,t.area) for t in taken if t.distance(p)<.1): continue
     taken.append(p); hs_.append(h); NEAR[0]=d<(230 if h<120 else 420)
     chr_='Chrysler Building'==b['t'].get('name')
     if chr_: ps=[(x[0],x[1],min(x[2],up(200)),{}) for x in ps if x[1]<up(195)]; chrysler(p,obb(p)[1])
     if ps and unary_union([x[0] for x in ps]).area>.55*p.area: tower(b,p,ps,R,d); kinds[0]+=1
     else: own(b,p,h,R,d); kinds[1]+=1
-    NEAR[0]=False
-R=random.Random(11)            # and what lies beyond the map
-for i in range(900):
-    a=R.uniform(0,math.tau); d=R.uniform(0,1900); x,y=E.x+(1500+d)*math.cos(a),E.y+(1500+d)*math.sin(a)
-    if not seen(x,y): continue
-    import shapely.affinity as AF; w=R.uniform(20,46); q=AF.rotate(G.box(x-w/2,y-w*.35,x+w/2,y+w*.35),math.degrees(math.atan2(u1[1],u1[0]))+R.choice((0,90))); deco(None,q,20,road,random.Random(i*13+1),False); kinds[2]+=1
-print('houses',kinds,'faces',sum(len(m[1]) for m in M.values()),'s',round(time.time()-T0)); sys.stdout.flush()
+    NEAR[0]=False; flush(30000)
+flush(); print('houses',kinds,'faces',sum(len(n) for b in BOX.values() for n in b[1]),'s',round(time.time()-T0)); sys.stdout.flush()
 tr=__import__('shapely').STRtree(taken); bad={}
-for i in range(0,F,3):         # does anything stand in the way?
+for i in range(int(P0*(F-1)),int(P1*(F-1))+1,3):         # does anything stand in the way?
     e=pose(i/(F-1))[0]; g=G.Point(e.x,e.y)
     for j in tr.query(g.buffer(9)):
         if hs_[j]>e.z-5 and taken[j].distance(g)<9: bad.setdefault((round(hs_[j]),),[]).append((i,round(taken[j].distance(g),1)))
@@ -161,10 +191,10 @@ for q in (pav.geoms if pav.geom_type=='MultiPolygon' else [pav]):
     for ring in [q.exterior]+list(q.interiors):
         c=list(ring.coords)
         for a,b in zip(c,c[1:]): face('kerb',[(a[0],a[1],0),(b[0],b[1],0),(b[0],b[1],.16),(a[0],a[1],.16)])
-ms_src=cut("def nodes(m):","if view not in('high','sky') and mode=='deco':"); exec(ms_src)
-import gc; M.clear(); EX.clear(); [globals().pop(k,None) for k in('D','parts','tree','A1','A2','v','f','u','e','hs','lt','tr','solid')]; gc.collect()
-try: import ctypes; ctypes.CDLL('libc.so.6').malloc_trim(0)
-except Exception: pass
+flush(); exec(cut("def nodes(m):","for k,(v,f,u) in M.items():"))       # the paint
+for k in list(BOX): mesh(k)
+for k in('D','parts','tree','ALL','near_','tr'): globals().pop(k,None)
+__import__('gc').collect()
 # ---- the red sky: nearly black to burning, in streaks
 w=bpy.data.worlds.new('w'); sc.world=w; w.use_nodes=True; nt=w.node_tree; bg=nt.nodes['Background']; A=nt.nodes.new; lk=nt.links.new
 tc=A('ShaderNodeTexCoord'); mp=A('ShaderNodeMapping'); mp.inputs['Scale'].default_value=(1.3,1.3,5); no=A('ShaderNodeTexNoise'); no.inputs['Scale'].default_value=2.4; no.inputs['Detail'].default_value=7; no.inputs['Roughness'].default_value=.56; cr=A('ShaderNodeValToRGB'); e=cr.color_ramp.elements
@@ -183,6 +213,7 @@ for m in bpy.data.materials:
 cam=bpy.data.cameras.new('c'); cam.angle=math.radians(72); cam.clip_end=6000; cam.clip_start=.5; co=bpy.data.objects.new('c',cam); sc.collection.objects.link(co); sc.camera=co
 sc.render.engine='CYCLES'; cy=sc.cycles; cy.samples=N; cy.use_adaptive_sampling=False; cy.use_denoising=False; cy.max_bounces=0; cy.pixel_filter_type='BLACKMAN_HARRIS'
 sc.render.resolution_x=W; sc.render.resolution_y=H; sc.view_settings.view_transform='Standard'; sc.render.image_settings.file_format='PNG'; sc.render.image_settings.color_depth='8'; sc.render.use_persistent_data=True
+if AR.piece is not None and not AR.gpu and AR.jobs>1: sc.render.threads_mode='FIXED'; sc.render.threads=max(1,(os.cpu_count() or 4)//AR.jobs)
 if AR.gpu:
     pr=bpy.context.preferences.addons['cycles'].preferences; pr.compute_device_type=AR.gpu; pr.get_devices(); sc.cycles.device='GPU'
     for x in pr.devices: x.use=x.type==AR.gpu
@@ -199,8 +230,6 @@ if AR.blend:
     sc.render.fps=FPS; sc.frame_start=1; sc.frame_end=F
     for k in range(F): place(k if AR.forward else F-1-k); co.keyframe_insert('location',frame=k+1); co.keyframe_insert('rotation_quaternion',frame=k+1)
     sc.frame_set(1); sc.render.filepath='//frames/'; to=os.path.join(OUT,'manhattan.blend'); bpy.ops.wm.save_as_mainfile(filepath=to,compress=True); print(to); sys.exit()
-a,b=map(int,AR.part.split('/'))
-for i in [AR.frame] if AR.frame is not None else range(F-a,-1,-b):
+for i in [AR.frame] if AR.frame is not None else range(min(F,(AR.piece+1)*PIECE*FPS)-1,AR.piece*PIECE*FPS-1,-1):
     if AR.frame is None and os.path.exists(pic(i)): continue
     t=time.time(); place(i); sc.render.filepath=pic(i); bpy.ops.render.render(write_still=True); print('picture',i,round(time.time()-t,1),'s'); sys.stdout.flush()
-if AR.frame is None: film()

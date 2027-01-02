@@ -13,7 +13,7 @@ Set `DECO` to an empty folder and work in there; all files land in it.
 
 ## The flight over Manhattan
 
-Thirty seconds, backwards: from the Chrysler Building along 42nd Street, over Bryant Park and down 6th Avenue to the Empire State Building. `manhattan.py` needs only `street.py` and `manhattan.json.gz` beside it.
+Two minutes, backwards: from 54th Street down Lexington Avenue, round the Chrysler Building, along 42nd Street, over Bryant Park, down 6th Avenue and Broadway to the Flatiron Building, with the Empire State Building ahead. `manhattan.py` needs only `street.py` and `manhattan.json.gz` beside it.
 
 ```bash
 pip install bpy shapely numpy
@@ -23,12 +23,13 @@ pip install bpy shapely numpy
 python3 tools/deco-city/manhattan.py
 ```
 
-- Out come 720 pictures and, with `ffmpeg` installed, `tools/deco-city/manhattan/manhattan-1280x720.mp4`. Stopped halfway, it goes on where it was.
+- Out come 2880 pictures and, with `ffmpeg` installed, `tools/deco-city/manhattan/manhattan-1280x720.mp4`. Stopped halfway, it goes on where it was.
 - `bpy` wants the Python of its Blender: 3.13 for 5.3.
 - `--frame 120` renders one picture. `--size 1920x1080 --samples 16` is the large one. `--forward` turns the film round and uses the same pictures.
 - `--gpu METAL` on a Mac, `OPTIX` or `CUDA` with an Nvidia card. Not tried: the machine it was made on has none.
 - `--blend` saves `manhattan.blend` with the camera's way as keyframes, to go on by hand in Blender.
 - Colours, fog, sky and the height of the towers stand at the top of the script.
-- Memory: about 10 GB while it builds, 5 GB after.
+- The way is cut into pieces of 15 s, and each builds only the houses it sees: 3 GB of memory for every one of `--jobs` (2). `--blend` needs the whole town at once; that was not measured, 10 GB at a guess.
+- Two hours on four slow processor cores in 720p. 4 GB of pictures.
 
-Map data © OpenStreetMap contributors, [ODbL](https://www.openstreetmap.org/copyright). Heights are stretched, ornament and horizon are invented.
+Map data © OpenStreetMap contributors, [ODbL](https://www.openstreetmap.org/copyright). Heights are stretched and the ornament is invented.
