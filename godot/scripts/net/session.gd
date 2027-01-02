@@ -57,7 +57,8 @@ func _init(w: Wire) -> void:
 	wire = w
 	wire.got.connect(_got); wire.parted.connect(_parted); wire.failed.connect(end)
 	wire.opened.connect(_opened); wire.entered.connect(_hail)
-func _hail() -> void: _tell(Packets.HELLO, { "protocol": Packets.PROTOCOL, "version": version() })
+static func _log(text: String) -> void: NetLog.note("game", text)
+func _hail() -> void: _log("says hello to the host, protocol %d, version %s" % [Packets.PROTOCOL, version()]); _tell(Packets.HELLO, { "protocol": Packets.PROTOCOL, "version": version() })
 ## With the balance values: who tuned theirs plays another game.
 static func version() -> String: return "%s+%04x" % [str(ProjectSettings.get_setting("application/config/version", "")).left(11), Balance.stamp()]
 func _exit_tree() -> void: if not _done: _done = true; wire.leave()
@@ -70,6 +71,7 @@ func open(most: int, only_invited: bool) -> void:
 	_number()
 	_take_stock()
 	shared.begin()
+	_log("hosts %s, protocol %d, version %s" % [Game.world.package.manifest.title, Packets.PROTOCOL, version()])
 	wire.open(clampi(most, 2, MOST), only_invited, { "city": str(Game.world.package.manifest.title), "protocol": str(Packets.PROTOCOL) })
 func _opened() -> void: said.emit(-1, Lang.t("The session is open. Your friends can join."), ALL)
 func join(lobby: int) -> void: wire.enter(lobby)
@@ -77,11 +79,13 @@ func join(lobby: int) -> void: wire.enter(lobby)
 func end(why := "") -> void:
 	if _done: return
 	_done = true
+	_log("over" + (": " + why.to_lower() if why else ""))
 	if Game.running: squad.alight(true); together.stop_all(); shared.finish()
 	wire.leave()
 	over.emit(why)
 ## The guest has loaded the city.
 func arrive() -> void:
+	_log("city loaded")
 	ready_ = true; _heard = 0.0
 	_number()
 	shared.rule = "open" if welcome.rule else "friendly"
@@ -118,7 +122,7 @@ func _process(dt: float) -> void:
 	if host:
 		for g: Guest in guests.values():
 			g.heard += dt; g.budget = minf(LOUD, g.budget + LOUD * dt)
-			if g.heard > (SILENT if g.here else LOADING): _parted(g.who)
+			if g.heard > (SILENT if g.here else LOADING): _log("slot %d was silent for %d s" % [g.slot, int(g.heard)]); _parted(g.who)
 	else:
 		_heard += dt
 		if _heard > (SILENT if ready_ or welcome.is_empty() else LOADING): end("THE CONNECTION TO THE HOST IS LOST"); return
@@ -165,9 +169,11 @@ func _got(who: int, bytes: PackedByteArray) -> void:
 	var g: Guest = guests.get(who)
 	if host:
 		if banned.has(who): return
-		if g: g.budget -= 1.0; if g.budget < 0.0: return
+		if g:
+			g.budget -= 1.0
+			if g.budget < 0.0: _odd(who, "sends too much"); return
 	var d := Packets.read(bytes)
-	if d.is_empty(): return
+	if d.is_empty(): _odd(who, "sent something that is no message, %d bytes, kind %d" % [bytes.size(), bytes[0] if bytes else 0]); return
 	if not host: _heard = 0.0; _from_host(d); return
 	if g == null:
 		if d.kind == Packets.HELLO: _hello(who, d)
@@ -175,13 +181,18 @@ func _got(who: int, bytes: PackedByteArray) -> void:
 	g.heard = 0.0
 	_from_guest(g, d)
 
+## What should not happen, once a second at most: whoever floods us should not flood the disk.
+var _odds := -9.0
+func _odd(who: int, what: String) -> void: if _time - _odds > 1.0: _odds = _time; _log("%s %s" % [NetLog.who(who), what])
 func _hello(who: int, d: Dictionary) -> void:
-	if d.protocol != Packets.PROTOCOL or d.version != version(): wire.send(who, Packets.write(Packets.NO, { "why": OLD })); return
+	_log("hello from %s, protocol %d, version %s" % [NetLog.who(who), d.protocol, d.version])
+	if d.protocol != Packets.PROTOCOL or d.version != version(): _log("sent away: we are protocol %d, version %s" % [Packets.PROTOCOL, version()]); wire.send(who, Packets.write(Packets.NO, { "why": OLD })); return
 	var free := range(1, MOST).filter(func(i: int) -> bool: return not guests.values().any(func(o: Guest) -> bool: return o.slot == i))
-	if free.is_empty(): wire.send(who, Packets.write(Packets.NO, { "why": FULL })); return
+	if free.is_empty(): _log("sent away: full"); wire.send(who, Packets.write(Packets.NO, { "why": FULL })); return
 	var g := Guest.new()
 	g.who = who; g.slot = free[0]
 	guests[who] = g
+	_log("%s gets slot %d" % [NetLog.who(who), g.slot])
 	others.drop(g.slot)
 	var q := others.peer(g.slot)
 	q.name = Packets.clean(Wire.name_of(who)).left(32)
@@ -197,6 +208,7 @@ func _from_guest(g: Guest, d: Dictionary) -> void:
 	match d.kind:
 		Packets.READY:
 			if g.here: return
+			_log("slot %d has loaded the city, %d changes sent" % [g.slot, changes.size()])
 			g.here = true; others.peer(g.slot).here = true
 			for n: int in changes: wire.send(g.who, changes[n])
 			wire.send(g.who, Packets.write(Packets.CLOCK, _clock()))
@@ -274,6 +286,7 @@ func _from_host(d: Dictionary) -> void:
 		Packets.WELCOME:
 			if welcome or d.slot < 1 or d.slot >= MOST: return
 			welcome = d; slot = d.slot
+			_log("welcome: slot %d, city %s, half %d m" % [d.slot, d.map, roundi(d.half)])
 			invited.emit(d)
 		Packets.ROSTER:
 			var now := {}
@@ -305,6 +318,7 @@ func _parted(who: int) -> void:
 	if not guests.has(who): return
 	var g: Guest = guests[who]
 	guests.erase(who)
+	_log("slot %d is gone" % g.slot)
 	# What they drove stays where it was.
 	var q := others.peer(g.slot)
 	if shared.kept.has(str(who)) and q.states: shared.kept[str(who)].merge({ "at": Vector3(q.x, q.y, q.h), "when": Time.get_unix_time_from_system() }, true)

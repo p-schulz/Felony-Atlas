@@ -268,6 +268,8 @@ func t_net() -> void:
 	Game.session.say("/kick player 2"); ok(Game.session.guests.is_empty() and Game.session.banned.has(2), "and the host sends them away")
 	Game.session._got(2, Packets.write(Packets.HELLO, { "protocol": Packets.PROTOCOL, "version": Session.version() })); ok(Game.session.guests.is_empty(), "for good")
 	main.end_session(); ok(Game.session == null and Game.running, "the city stays")
+	var told := "\n".join(NetLog.tail)
+	ok("player ..0002 gets slot 1" in told and "leaves lobby 77" in told and "Still here" not in told and "Player 2" not in told, "logged, without names and words", told.right(1500))
 	Wire.use(null); main.wire = null; main.menu.visible = false
 func _senseless(layout: Array) -> Dictionary:
 	var d := {}
@@ -2690,6 +2692,8 @@ func t_console() -> void:
 	ok(Vector2(p.x - g.x, p.y - g.y).length() < 12.0, "there", [p.x, p.y])
 	Game.money = 0; c.enter("money 500"); ok(Game.money == 500, "money")
 	c.enter("time 21:30"); ok(absf(Game.world.hour - 21.5) < 0.01, "late", Game.world.hour)
+	NetLog.note("http", "hello"); c._process(0.1); ok("hello" in c._said[-1], "the network in the console", c._said[-1])
+	c.enter("net off"); NetLog.note("http", "again"); c._process(0.1); ok("again" not in c._said[-1] and "again" in c.enter("net 1"), "only when asked"); c.enter("net on")
 	c.enter("weather rain"); ok(Game.world.weather.preset == "rain", "rain")
 	c.enter("weather clear")
 	var n := Game.parked.size()
@@ -3335,6 +3339,7 @@ func t_again() -> void:
 	# The report.
 	var home := OS.get_environment("HOME")
 	var text := BlackBox.compose({ "pid": 1, "doing": "x" }, "all well\nERROR: it broke\n   at: there (%s/a.gd:3)\nend" % home)
+	ok("secret" not in BlackBox.compose({}, "a\n" + NetLog.MARK + "secret\nb"), "the network stays out of it")
 	ok("ERRORS\nERROR: it broke\n   at: there" in text and "doing: x" in text and "pid" not in text and (home.length() < 4 or home not in text), "a report", text)
 
 ## The ink look: always, in films only, never.
@@ -5089,6 +5094,8 @@ func t_maker() -> void:
 	net.log.clear(); net.refuse = 1
 	var path := await m.make_online(place, 200, true)
 	ok(path != "", "map from the internet", m.error)
+	var told := FileAccess.get_file_as_string(NetLog.FILE)
+	ok("POST %s/a: 429" % base in told and "POST %s/b: 200" % base in told and "\n".join(NetLog.tail) in told.replace("\r", ""), "and the log says so", told.right(1500))
 	ok(net.log.size() > 2 and net.log[0].begins_with("/a data=") and net.log[1].begins_with("/b"), "the next server when one refuses", net.log.slice(0, 3))
 	if path:
 		ok(await main.world.load_map(path), "it loads")

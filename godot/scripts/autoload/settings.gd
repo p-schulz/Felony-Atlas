@@ -45,6 +45,7 @@ var values := {
 	"camera": "above",                              # or "tilt", "follow": tilted and turning with the player
 	"pitch": 55,                                    # degrees below the horizon that the tilted camera looks
 	"dev": false,                                   # developer mode: what is not finished can be reached
+	"net_live": true,                               # developers: what goes over the network, also in the console
 	"climb_all": false,                             # developers: up whole fronts of houses, not only walls and fences
 	"event": "auto",                                # the festival: by the calendar, "none", or one of Seasons.ORDER
 	"blood": false,

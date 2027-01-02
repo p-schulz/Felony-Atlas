@@ -51,7 +51,7 @@ static func previous_log() -> String:
 	var at := 0
 	for f in DirAccess.get_files_at(LOGS):
 		var t := FileAccess.get_modified_time(LOGS + f)
-		if f.get_extension() == "log" and f != this_log() and t > at: at = t; best = f
+		if f.get_extension() == "log" and f != this_log() and f.begins_with(this_log().get_basename()) and t > at: at = t; best = f
 	return _read(LOGS + best) if best else ""
 static func this_log() -> String: return str(ProjectSettings.get_setting("debug/file_logging/log_path", "")).get_file()
 
@@ -67,7 +67,8 @@ static func scrub(text: String) -> String:
 static func compose(s: Dictionary, log: String, title := "Did not end properly") -> String:
 	var out: Array[String] = ["FELONY ATLAS: %s" % title, ""]
 	for k: String in s: if k != "pid": out.append("%s: %s" % [k, s[k]])
-	var lines := log.split("\n")
+	# The network has its own file. Where somebody plays is no business of a report that becomes public.
+	var lines := PackedStringArray(Array(log.split("\n")).filter(func(l: String) -> bool: return not l.begins_with(NetLog.MARK)))
 	var bad: Array[String] = []
 	for i in lines.size():
 		if ("ERROR" in lines[i] or "handle_crash" in lines[i]) and lines[i] not in bad and bad.size() < 40:

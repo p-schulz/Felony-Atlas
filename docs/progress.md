@@ -2001,3 +2001,15 @@ Four more files beside `godot/regions/us.json`, and one more place in it. A city
   shader and cost one draw call per fountain. They stop when snow lies. One hears them from 26 m.
 - Fountains one drinks from stand where drinking fountains already stood.
 - **The question to OpenStreetMap has changed:** a map server needs `server/queries/5.txt`. Cities that are already built have to be built again.
+
+## Network log
+
+- **Where**: `user://logs/network.log` (the run before: `network-old.log`), the engine's output with `[net]` in front, and the console (F7). `net` shows the last lines and
+  the path of the file, `net off` keeps new ones from appearing by themselves. Code: `scripts/net/net_log.gd`.
+- **Map data**: every request with its address, the answer, size and seconds, or why there was none: name not found, cannot connect, TLS failed, no answer
+  in time, HTTP code with what the server said. Also which server is asked instead, and what was known from before and not asked at all.
+- **Steam**: start, relay network, lobby, who comes and goes, why a guest was sent away (protocol, version, full), messages that were not sent, connections that
+  failed, the end and its reason. Every ten seconds per connection: messages and bytes both ways, ping, quality, what waits. Ping and quality are GodotSteam's.
+- **Not in it**: chat, names, network addresses of players. Of Steam's numbers the last four digits.
+- The file says where one plays. The reports for GitHub therefore leave `[net]` lines out.
+- Test: `only=maker`, `only=net`, `only=console`. Over real Steam it has not run yet.

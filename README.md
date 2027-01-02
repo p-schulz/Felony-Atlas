@@ -247,9 +247,11 @@ up and down bring back earlier lines, F7 or Escape closes it. The city goes on m
 | `help [command]` | All of this, in the game, where it is also up to date. |
 | `set <setting> [value]` | Any setting of the game. Without a value: what it is. |
 | `perf` | The profiler. |
+| `net [lines]` | The network log: map servers, place names, Steam. 30 lines, or as many as you say, and where the file is. |
+| `net on`, `net off` | Whether new lines appear in the console by themselves. They do at first. |
 | `clear`, `close` | Empties the console, closes it. |
 
-In story mode `god` and `cheat` stay locked until the story has been told once. With others in the city only `help`, `pos`, `places`, `perf`, `clear` and `close` work,
+In story mode `god` and `cheat` stay locked until the story has been told once. With others in the city only `help`, `pos`, `places`, `perf`, `net`, `clear` and `close` work,
 because the others were not asked.
 
 ## Play it
