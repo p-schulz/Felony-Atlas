@@ -53,6 +53,7 @@ func build(map: OsmMap, extent: float) -> void:
 	half = extent
 	_measure(map)
 	_rise = float(Era.now.data.get("skyline", {}).get("hills", 1.0))
+	_things.set_shader_parameter("red_roofs", Region.now.get("red_roofs", 0.62))
 	for m: ShaderMaterial in [_ground, _things]: m.shader = _shader("outskirts" if m == _ground else "outskirts_things", Era.now.data.has("skyline"))
 	if Era.now.data.has("skyline"): var far := Skyline.new(); add_child(far); far.raise(self, half)
 	if OS.has_feature("threads"): _job = WorkerThreadPool.add_task(_make, false, "outskirts")

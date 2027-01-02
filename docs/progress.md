@@ -1913,3 +1913,19 @@ Sofas, chairs and beds were made of boxes, like the shelves. Shelves still are. 
 - **FIX ME** in the menu (`scripts/game/unstuck.gd`, `unstick` in the console): the nearest free spot of the street, with the vehicle if it has wheels. Asked again within 30 s it goes further. Not while arrested, falling or on a train. A hint appears after 6 s of trying without moving 0.8 m, once in 45 s.
 - **The loading screen talks** (`scripts/ui/waiting.gd`): about 37 lines on the work at hand.
 - Tests: `only=core,unstuck,maker`.
+
+## Building styles by country: North America
+
+- `regions/<id>.json`, one file per part of the world, read by `scripts/world/region.gd`. It names its countries, and may hold places with ways of their own (New York, San Francisco). A country without a file builds as ever. Other eras ignore regions.
+- **What the map says always wins.** The file fills what it leaves out: walls and colours, storeys, roofs. Houses are sorted into tower, office, block, row, house, shop and works (`region_kind()` in `core/src/gen/region.cpp`), by use, height, size and whether a neighbour touches them.
+- **Houses**: cornices with brackets, steps with rails up to the door, bay windows, porches, wooden water tanks on roofs over 15 m, more fire escapes and window coolers. Wooden houses with grey shingles in the suburbs, brick and brownstone in New York, painted wood with bays in San Francisco.
+- **Grounds**: loosely built quarters stand in lawn instead of pavement. Wires run on wooden poles along streets with small houses, not in New York.
+- **Signals** hang on an arm beyond the junction, in yellow housings. Each of them has a further field in `traffic.json`: `arm`.
+- **Markings**: green cycle lanes, a yellow line at the left edge of one-way roads. Double yellow in the middle was there already.
+- **Signs**: YIELD, DO NOT ENTER, ONE WAY on both faces at either end of one-way streets, no parking, diamonds for warnings and crossings, MAXIMUM in Canada. Painted by `tools/paint-signs.py` into the free rows of `signs.png`.
+- **Street names** at the corners, shortened as they are there (W 11th St). Green plates, white ones in San Francisco. `emit_name_signs()` places them, `road_boards.gd` paints the nearest.
+- Speed limits in Britain no longer come on American plates.
+- Houses mapped as outline and part at once are no longer dropped. In Wall Street the top of a tower hung in the air without its shaft. Applies to every country.
+- Yellow taxis. Roofs beyond the edge of the map are grey.
+- Not done: school buses, French signs in Quebec, painted kerbs.
+- **Needs new libraries on every system, and cities built again.** Test: `only=regions`.

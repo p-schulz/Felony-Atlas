@@ -1,0 +1,35 @@
+class_name Region
+## How a part of the world builds: regions/<id>.json. The walls, roofs and heights of houses the map says
+## nothing about, cornices, porches, water tanks (core/src/gen/region.cpp), and what the game adds when a city is
+## loaded: fire escapes, air conditioners, the colour of taxis. A file names its countries and may have places
+## with ways of their own. Where there is none, houses are as ever. Another time (Era) has no regions.
+
+const DIR := "res://regions/"
+const TAXI := 0xe9deb4
+
+static var now := {}               # of the city that is loaded
+static var _all: Array = []
+
+## { kinds, streets, taxi, fronts } for a place; empty: none. Places go over their country, kind by kind.
+static func of(country: Variant, lat: float, lon: float) -> Dictionary:
+	if _all.is_empty(): for f in DirAccess.get_files_at(DIR): if f.get_extension() == "json":
+		var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(DIR + f))
+		if d is Dictionary: d.id = f.get_basename(); _all.append(d)
+	for d: Dictionary in _all: if str(country) in d.countries:
+		var r := d.duplicate(true); r.erase("places")
+		for p: Dictionary in d.get("places", []):
+			if Vector2((lat - p.at[0]) * 110.574, (lon - p.at[1]) * 111.32 * cos(deg_to_rad(lat))).length() > p.km: continue
+			r.name = p.name
+			for k: String in p.get("kinds", {}): r.kinds[k] = r.kinds.get(k, {}).merged(p.kinds[k], true)
+			for k: String in ["streets", "fronts"]: r[k] = r.get(k, {}).merged(p.get(k, {}), true)
+			if p.has("taxi"): r.taxi = p.taxi
+			break
+		return r
+	return {}
+## What the generator wants to know, as text; "": nothing.
+static func generator(country: Variant, lat: float, lon: float) -> String:
+	var r := of(country, lat, lon)
+	if r.is_empty(): return ""
+	r.streets.taxi = taxi(r)
+	return JSON.stringify({ "kinds": r.kinds, "streets": r.streets })
+static func taxi(r := now) -> int: return r.taxi.hex_to_int() if r.has("taxi") else TAXI

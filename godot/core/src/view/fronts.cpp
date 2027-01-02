@@ -289,7 +289,7 @@ void Builder::wall(const Front &q) {
 		}
 	}
 	const Dice iron = dice(q.hash, 79, cz);
-	if (!q.shop && !q.raised && q.many_v && per == 0 && to >= 3 && wide >= 3 && (pic == BRICK_RED || pic == DARK_LOFT || pic == RES_PLAIN || pic == CONC_PANEL || pic == DARK_STRIP) && iron.u() < (q.home ? 0.18 : 0.45))
+	if ((!q.shop || f.escapes > 1) && !q.raised && q.many_v && per == 0 && to >= 3 && wide >= 3 && (pic == BRICK_RED || pic == DARK_LOFT || pic == RES_PLAIN || pic == CONC_PANEL || pic == DARK_STRIP) && iron.u() < (q.home ? 0.18 : 0.45) * f.escapes && (f.escapes <= 1 || to < 9))
 		escape(base, storey, 1 + int(iron.v() * (wide - 2)), to, iron.w() < 0.5 ? 0x33302e : 0x5a3a2c);
 	mirror = false; y_ = 0; x_ = 0;
 	const float W = w / sx, H = q.tall / sy;
@@ -384,7 +384,7 @@ void Builder::bay(const Front &q, int pic, int cx, int cy, int cz, int per, int 
 	}
 	// The painted air conditioner of plain houses, and others under the windows here and there.
 	if (pic == RES_PLAIN && n == 3 && !below && !(per && (cx % per + 1) % per == off % per && per < 3)) cooler(2.22f, 0.48f, 0.66f);
-	else if (!below && !q.listed && pic != STUCCO && pic != ASHLAR && pic != TIMBER && cy > 0 && k > 0 && w[0].y0 >= 0.7f && s.w() < (q.home == 2 ? 0.1 : q.home ? 0.06 : 0.04)) cooler((w[0].x0 + w[0].x1) / 2 - 0.36f, 0.12f, 0.72f);
+	else if (!below && !q.listed && pic != STUCCO && pic != ASHLAR && pic != TIMBER && cy > 0 && k > 0 && w[0].y0 >= 0.7f && s.w() < (q.home == 2 ? 0.1 : q.home ? 0.06 : 0.04) * f.coolers) cooler((w[0].x0 + w[0].x1) / 2 - 0.36f, 0.12f, 0.72f);
 	// Meters, and the pipe up to whoever pays.
 	if (cy == 0 && !shop && !q.raised && s.v() < 0.09) { bit(0.12f, 0.5f, 0.9f, 1.5f, 0, 0.16f, 0x8d918c, METAL); bit(0.28f, 0.33f, 1.5f, 3.6f, 0, 0.05f, 0x6b6f70, METAL, false); }
 	mirror = false;

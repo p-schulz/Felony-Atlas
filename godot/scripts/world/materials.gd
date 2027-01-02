@@ -15,6 +15,7 @@ const SHEETS := { "flat": 0, "fine": 1, "mid": 2, "atlas": 3 }
 
 ## Made from others: which, and a colour (linear), roughness, metal, light by day and at night.
 const MORE := {
+	"cycleway_green": ["cycleway", [0.14, 1.9, 1.05]],
 	"runway": ["road", [0.62, 0.64, 0.68]], "taxiway": ["road", [0.8, 0.8, 0.82]], "apron": ["road_industrial", [1.5, 1.5, 1.48]], "marking_rubber": ["marking_yellow", [0.012, 0.012, 0.013]],
 	"hall_white": ["pole_metal", [0.6, 0.6, 0.58], 0.55, 0.1], "hall_grey": ["pole_metal", [0.3, 0.32, 0.34], 0.5, 0.2], "hall_blue": ["pole_metal", [0.13, 0.22, 0.33], 0.5, 0.2],
 	"concrete": ["soot", [0.36, 0.35, 0.33], 0.9], "steel": ["pole_metal", [0.09, 0.1, 0.11]], "steel_light": ["pole_metal", [0.36, 0.38, 0.4], 0.45, 0.4], "steel_white": ["pole_metal", [0.68, 0.69, 0.69], 0.5, 0.1], "steel_blue": ["pole_metal", [0.1, 0.2, 0.3], 0.5, 0.3],

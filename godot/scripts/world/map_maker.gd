@@ -286,6 +286,7 @@ func _generate(o: Dictionary, osm: PackedByteArray, tiles := {}) -> String:
 	o.name = "%s-%d-%s" % [slug if slug else "map", 2 * o.half, ("%.3f,%.3f" % [o.lat, o.lon]).md5_text().left(5)]
 	o.smooth = SMOOTH
 	if era: o.name += "-" + era; o.era = era; o.merge(Era.of(era).generator())
+	else: o.region = Region.generator(o.get("country"), o.lat, o.lon)
 	var path: String = DIR + o.name + ".fmap"
 	_gen = ClassDB.instantiate("OsmGenerator")
 	_gen.begin(o, osm, tiles)

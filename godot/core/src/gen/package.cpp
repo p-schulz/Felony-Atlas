@@ -265,7 +265,7 @@ std::string traffic_json(const Gen &g, const Traffic &T) {
 		w.close('}');
 	}
 	w.close(']').key("heads").open('[');
-	for (const SignalHead &h : T.heads) w.open('{').kn("x", h.x).kn("y", h.y).kn("h", h.h).kn("yaw", h.yaw).kn("c", h.c).kn("g", h.g).kn("ped", h.ped).close('}');
+	for (const SignalHead &h : T.heads) w.open('{').kn("x", h.x).kn("y", h.y).kn("h", h.h).kn("yaw", h.yaw).kn("c", h.c).kn("g", h.g).kn("ped", h.ped).kn("arm", h.arm).close('}');
 	w.close(']').key("crosswalks").open('[');
 	for (const Crosswalk &c : T.crosswalks) {
 		w.open('{').kn("id", c.id).kt("kind", c.kind).kn("edge", c.edge).kn("sC", c.s).kn("w", c.w).kn("x", c.x).kn("y", c.y).kn("h", c.h).kn("latA", c.lat_a).kn("latB", c.lat_b).kn("len", c.lat_a + c.lat_b).key("ctl");

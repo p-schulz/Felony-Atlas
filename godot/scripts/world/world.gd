@@ -165,6 +165,8 @@ func load_map(file: String, at := Vector2.ZERO) -> bool:
 	RenderingServer.global_shader_parameter_set("lx_neon", Era.now.data.get("people", {}).get("neon", 0.0))
 	map = OsmMap.new()
 	map.begin(half)
+	Region.now = Region.of(m.get("country"), m.lat, m.get("lon", 0.0)) if Era.now.id == Era.TODAY else {}
+	if map.has_method("set_front_habits"): map.set_front_habits(Region.now.get("fronts", {}).get("escapes", 1.0), Region.now.get("fronts", {}).get("coolers", 1.0))
 	map.set_materials(mats.table, mats.groups)
 	map.set_features(package.bytes("features.json"))
 	if map.has_method("set_deco"): map.set_deco(not Era.now.paint().is_empty())      # an older library: walls that do not match their crowns

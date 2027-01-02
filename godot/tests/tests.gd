@@ -28,7 +28,7 @@ func _ready() -> void:
 	main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	main.set_process(false)
-	for t: String in ["live"] if only == "live" else ["packages", "balance", "textures", "daylight", "weather", "measure", "rehearsal", "small", "bench", "start", "enter", "jobs", "combat", "medics", "bumps", "corners", "reel", "sandbox", "deeds", "town", "sites", "police", "search", "duty", "beat", "stream", "finds", "tank", "heli", "water", "poles", "props", "bikes", "places", "trade", "rules", "rails", "news", "app", "money", "extras", "streets", "power", "load", "below", "furniture", "indoors", "tunnels", "santa", "festive", "feasts", "gifts", "race", "feats", "plants", "fire", "fronts", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "ink", "pages", "scanner", "doubts", "again", "editor", "traffic", "input", "strafe", "answers", "teeth", "look", "choices", "signs", "works", "size", "ui", "film", "worlds", "sound", "maker", "boarding", "damage", "churches", "tracks", "outskirts", "clothes", "impact", "habits", "alarms", "horns", "drinks", "interface", "themes", "deco", "net", "company", "eras", "modes", "edges", "peek", "record", "skills", "rivals", "houses", "core", "unstuck", "nights", "drops", "garages", "malls", "obstacles", "console"]:
+	for t: String in ["live"] if only == "live" else ["packages", "balance", "textures", "daylight", "weather", "measure", "rehearsal", "small", "bench", "start", "enter", "jobs", "combat", "medics", "bumps", "corners", "reel", "sandbox", "deeds", "town", "sites", "police", "search", "duty", "beat", "stream", "finds", "tank", "heli", "water", "poles", "props", "bikes", "places", "trade", "rules", "rails", "news", "app", "money", "extras", "streets", "power", "load", "below", "furniture", "indoors", "tunnels", "santa", "festive", "feasts", "gifts", "race", "feats", "plants", "fire", "fronts", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "ink", "pages", "scanner", "doubts", "again", "editor", "traffic", "input", "strafe", "answers", "teeth", "look", "choices", "signs", "works", "size", "ui", "film", "worlds", "sound", "maker", "boarding", "damage", "churches", "tracks", "outskirts", "clothes", "impact", "habits", "alarms", "horns", "drinks", "interface", "themes", "deco", "net", "company", "eras", "modes", "edges", "peek", "record", "skills", "rivals", "houses", "core", "regions", "unstuck", "nights", "drops", "garages", "malls", "obstacles", "console"]:
 		if only and t not in only.split(",") and t != "start": continue
 		var t0 := Time.get_ticks_msec()
 		var f := failed
@@ -4991,6 +4991,47 @@ func t_core() -> void:
 	for k: String in ["garage", "guns", "food", "medic", "clothes", "house", "station", "clinic", "office", "depot", "bank"]: ok(not Game.places.nearest(k).is_empty(), "somewhere to go: " + k)
 	DirAccess.remove_absolute(path)
 
+## The same crossing in Chicago and in Stuttgart (regions/*.json, gen/region.cpp).
+func t_regions() -> void:
+	ok(Region.of("de", 48.78, 9.18).is_empty() and Region.generator("de", 48.78, 9.18) == "", "no region: houses as ever")
+	ok(Region.of("us", 40.7, -74.0).kinds.block.tank > Region.of("us", 41.9, -87.6).kinds.block.tank, "New York has its own ways")
+	var table: Dictionary = main.world.mats.table
+	for f in DirAccess.get_files_at(Region.DIR): if f.get_extension() == "json":
+		var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Region.DIR + f))
+		for p: Dictionary in [d] + d.get("places", []):
+			for k: Dictionary in p.kinds.values(): for l: String in ["walls", "roofs", "trims"]: for m: String in k.get(l, {}): ok(table.has(m), "%s: %s" % [f, m])
+			if p.get("streets", {}).has("cycle"): ok(table.has(p.streets.cycle), f + ": cycle lanes")
+	var e: Array[Dictionary] = []
+	var at := func(la: float, lo: float, tags := {}) -> int: e.append({ "type": "node", "id": e.size() + 1, "lat": la, "lon": lo, "tags": tags }); return e.size()
+	var way := func(nodes: Array, tags: Dictionary) -> void: e.append({ "type": "way", "id": e.size() + 1, "nodes": nodes, "tags": tags })
+	var made := {}
+	for place: Array in [["us", 41.88, -87.9], ["de", 48.78, 9.18]]:
+		e.clear()
+		var la: float = place[1]
+		var lo: float = place[2]
+		var mid: int = at.call(la, lo, { "highway": "traffic_signals" })
+		way.call([at.call(la, lo - 0.002), mid, at.call(la, lo + 0.002)], { "highway": "residential", "name": "West Elm Street" })
+		way.call([at.call(la - 0.0015, lo), mid, at.call(la + 0.0015, lo)], { "highway": "residential", "name": "Ash Avenue" })
+		for i in 8:
+			var x := lo + (i - 3.5) * 0.0004
+			var q := [at.call(la + 0.00015, x - 0.00006), at.call(la + 0.00015, x + 0.00006), at.call(la + 0.00024, x + 0.00006), at.call(la + 0.00024, x - 0.00006)]
+			way.call(q + [q[0]], { "building": "house" })
+		var m := MapMaker.new()
+		add_child(m)
+		var path: String = await m._generate({ "lat": la, "lon": lo, "half": 130, "country": place[0], "title": "Crossing", "has_buildings": true }, JSON.stringify({ "elements": e }).to_utf8_buffer())
+		ok(path != "", "built in " + place[0], m.error)
+		m.queue_free()
+		if path == "": return
+		var p := MapPackage.new()
+		p.open(path)
+		var heads: Array = p.json("traffic.json").heads
+		made[place[0]] = [p.json("objects.json").get("boards", []).filter(func(b: Dictionary) -> bool: return str(b.text).begins_with("street")).size(), heads.filter(func(h: Dictionary) -> bool: return h.get("arm", 0.0) != 0.0).size(), p.text("features.json").contains("pole:utility"), heads.size()]
+		p.close(); DirAccess.remove_absolute(path)
+	ok(made.us[0] >= 4 and made.us[1] >= 3 and made.us[2], "names at the corner, signals beyond it, wires along it", made.us)
+	ok(made.de[0] == 0 and made.de[1] == 0 and not made.de[2] and made.de[3] > 0, "nothing of that in Stuttgart", made.de)
+	main.world.road_boards._country = "us"
+	ok(main.world.road_boards._short("West Elm Street") == "W Elm St", "short names", main.world.road_boards._short("West Elm Street"))
+
 func t_maker() -> void:
 	var net := FakeNet.new()
 	add_child(net)
@@ -4998,7 +5039,7 @@ func t_maker() -> void:
 	ProjectSettings.set_setting("felony/map_server", "")
 	MapMaker.nominatim = base + "/search"; MapMaker.overpass = [base + "/a", base + "/b"] as Array[String]; MapMaker.tile_host = base
 	MapMaker.kept = "user://test-cache/"
-	for f in DirAccess.get_files_at(MapMaker.kept): DirAccess.remove_absolute(MapMaker.kept + f)
+	for d: String in ["", "tiles/"]: for f in DirAccess.get_files_at(MapMaker.kept + d): DirAccess.remove_absolute(MapMaker.kept + d + f)
 	var menu: StartMenu = main.menu
 	var m := menu.maker
 	ok(MapMaker.parse_lat_lon(" 48.1, 11.5 ") == [48.1, 11.5] and MapMaker.parse_lat_lon("Main St 5").is_empty(), "coordinates")

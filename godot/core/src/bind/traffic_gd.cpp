@@ -19,6 +19,7 @@ bool OsmTraffic::setup(const Ref<OsmMap> &m, const Dictionary &op) {
 	o.warmup = op.get("warmup", 20.0);
 	o.focus_x = op.get("focus_x", 0.0); o.focus_y = op.get("focus_y", 0.0); o.focus_r = op.get("focus_r", 0.0);
 	o.size = op.get("size", 1.0);
+	o.taxi = uint32_t(int(op.get("taxi", 0xe9deb4)));
 	for (int c : PackedInt32Array(op.get("colours", PackedInt32Array()))) o.colours.push_back(uint32_t(c));
 	o.motorcycles = op.get("motorcycles", 0.0); o.scooters = op.get("scooters", 0.0);
 	o.bicycles = op.get("bicycles", 0.0);

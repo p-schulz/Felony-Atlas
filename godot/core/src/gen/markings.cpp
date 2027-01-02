@@ -97,7 +97,7 @@ void lane_markings(Gen &g, const Pts &P, const Frames &fr, const Profile &p, int
 		}
 		if (const double sh = s > 0 ? p.shoulderL : p.shoulderR; sh > 0) { line(white, offset_pts(P, fr, s * (tw / 2 + 0.1)), sh > 1 ? 0.3 : 0.2, 0, 0, MARK_DH, f, margin * 0.5); continue; }
 		if (!pk.on) {
-			if (c.edge_lines && tw >= 5.5 && !bus_edge(s * tw / 2)) line(white, offset_pts(P, fr, s * (tw / 2 - 0.3)), 0.15, 0, 0, MARK_DH, f, margin * 0.5);
+			if (c.edge_lines && tw >= 5.5 && !bus_edge(s * tw / 2)) line(st.us && p.oneway && (s > 0) == has_f ? center : white, offset_pts(P, fr, s * (tw / 2 - 0.3)), 0.15, 0, 0, MARK_DH, f, margin * 0.5);
 			continue;
 		}
 		if (pk.marked) line(white, offset_pts(P, fr, s * tw / 2), 0.12, 0, 0, MARK_DH, f, margin * 0.5);

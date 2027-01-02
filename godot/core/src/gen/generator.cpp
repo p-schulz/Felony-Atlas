@@ -1,6 +1,6 @@
 // The main pass (generator.js): junctions, streets, paths, crossings and squares become
 // meshes, then the other parts add rails, buildings, ground, landscape, signs and traffic.
-#include "gen.h"
+#include "region.h"
 
 namespace osmcore::gen {
 
@@ -430,7 +430,7 @@ struct Main {
 				ms.get("road", "road_shoulder").strip(A, B, f, [&](int m) { return Span(s * a[i + m], tA + cum[i + m]); }, [&](int m) { return Span(s * d[i + m], tA + cum[i + m]); });
 			}
 		}
-		const std::string cyc_mat = g.style.coloured_cycle ? "cycleway" : e.road_mat;
+		const std::string cyc_mat = g.region && !g.region->cycle.empty() ? g.region->cycle : g.style.coloured_cycle ? "cycleway" : e.road_mat;
 		if (cLw != 0 && !joined) ms.get("cycleway", cyc_mat).strip(Kl, Tl, f, uv(kL, 1), uv(tL, 1));
 		if (cRw != 0 && !joined) ms.get("cycleway", cyc_mat).strip(Tr, Kr, f, uv(tR, -1), uv(kR, -1));
 		if (p.tunnel) { ms.get("road", e.road_mat).strip(Ol, Kl, f, uv(bL, 1), uv(kL, 1)); ms.get("road", e.road_mat).strip(Kr, Or, f, uv(kR, -1), uv(bR, -1)); }
@@ -1026,6 +1026,7 @@ struct Main {
 		for (Graph *gr : { &road, &path, &net.rail }) for (Edge &e : gr->edges) { e.cum = cumulative(e.pts); e.L = e.cum.back(); }
 		{
 		const Str cc(o.country);
+		if (!o.region.empty()) g.region = region_style(o.region);
 		g.style.us = o.marking_style == "us" || (o.marking_style == "auto" && cc.in({ "us", "ca" }));
 		g.style.left_hand = o.driving_side == "left" || (o.driving_side == "auto" && left_hand_country(cc));
 		// Countries where cycle lanes are usually red or green, and bus lanes red.
@@ -1104,6 +1105,7 @@ struct Main {
 		if (o.buildings && o.roof_stairs) emit_roof_stairs(g, [&](double x, double y) { return jmax(top(x, y), G.sample(x, y)); }, [&](double x, double y) { return jmin(top(x, y), G.sample(x, y)); });
 		if (o.lifts && o.buildings) emit_lifts(g, [&](double x, double y) { return jmax(top(x, y), G.sample(x, y)); });
 		if (o.adverts && o.buildings) emit_billboards(g, [&](double x, double y) { return jmax(top(x, y), G.sample(x, y)); });
+		if (g.region && o.buildings) emit_region(g, [&](double x, double y) { return jmax(top(x, y), G.sample(x, y)); });
 		if (o.other_time() && o.buildings) emit_era(g, [&](double x, double y) { return jmax(top(x, y), G.sample(x, y)); });
 		if (stopped()) return true;
 		ParsedDistricts parsed;
@@ -1127,6 +1129,7 @@ struct Main {
 			break;
 		case 5:
 		if (o.signs) emit_signs(g, top);
+		if (o.signs && g.region && g.region->name_signs) emit_name_signs(g, top);
 		if (o.signs && o.road_boards) emit_road_boards(g, top);
 		if (o.furniture && o.guard_rails) { Places pl(g); emit_guard_rails(g, pl, top); }
 		carve_cuts(g);

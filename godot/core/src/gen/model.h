@@ -66,6 +66,7 @@ struct Options {
 	double twin_lamps = 0, kiosks = 0;
 	bool core_houses = true;                    // what story and jobs need is built where the map has too few houses (core_houses.cpp)
 	double raise = 0, raise_by = 0, pipes = 0, screens = 0, strips = 0, skyways = 0, towers = 0, towers_to = 200, bridges = 0;
+	std::string region;                         // JSON: how houses look here (region.cpp, regions/*.json)
 	bool other_time() const { return towers > 0 || twin_lamps > 0 || kiosks > 0 || raise > 0 || pipes > 0 || screens > 0 || strips > 0 || skyways > 0; }
 	void apply(const Json &settings);
 };

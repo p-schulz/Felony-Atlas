@@ -89,6 +89,8 @@ struct Objects {
 	std::vector<RoofPath> stairs, roof_links;
 };
 
+// A house that looks like its part of the world, kept until the ground is known. kind: RegionStyle::Kind.
+struct Regional { const Footprint *fp; int kind, f; double id, top, base; bool flat, cornice; Pts outer; std::string wall; std::vector<Spot> units; };
 // What a house of Nocturne gets on top (deco.cpp): steps of a tower, from and to what height above the street, and a style.
 struct DecoPlan {
 	struct Step { Pts ring; double z0, z1; };
@@ -126,6 +128,8 @@ struct Gen {
 	std::function<bool(const Pt &, const Footprint *)> old_town_other;       // is p in a house other than this?
 	std::unordered_set<const Footprint *> walled;       // houses with walls that stand on the ground
 	std::shared_ptr<class Masonry> masonry;
+	std::shared_ptr<struct RegionStyle> region; // region.h; null: houses as ever
+	std::vector<struct Regional> regional;
 	std::deque<struct DecoPlan> deco;           // deco.cpp; empty in a city of today
 	std::shared_ptr<SegmentGrid<char>> main_roads;
 	std::deque<struct Deck> decks;              // what runs above the ground; decks.cpp
@@ -402,6 +406,7 @@ struct Front;                                   // kit.h
 struct Block { const Pts *outer; double top; const Footprint *fp; bool raised; };       // a house as others see it
 std::vector<Block> blocks_of(const Gen &g);
 bool stairs_at(const Gen &g, const Pt &p);
+void emit_region(Gen &g, const HeightFn &ground_at);  // region.cpp
 void emit_era(Gen &g, const HeightFn &ground_at);  // era.cpp
 bool plan_deco(Gen &g, const Footprint &fp, const Pts &outer, double area, double height, DecoPlan &P);      // deco.cpp; false: it stays as it is
 void emit_deco(Gen &g, const HeightFn &ground_at, const std::function<bool(const Footprint *, const Front &, double s, double z, double out)> &open);
@@ -434,7 +439,7 @@ struct TrafficPath {
 };
 struct Phase { double d; std::vector<int> v, p; };
 struct Controller { int id; bool mid; double x, y; std::vector<Phase> phases; double cycle, offset; std::vector<int64_t> junctions; };
-struct SignalHead { double x, y, h, yaw; int c, g, ped; };
+struct SignalHead { double x, y, h, yaw; int c, g, ped; double arm = 0; };      // arm: m it reaches over the street, to the right of where it looks
 struct Crosswalk {
 	struct Path { int p; double s, q, hw; };
 	int id; std::string kind; int edge; double s, w, x, y, h, lat_a, lat_b; bool has_ctl = false; Signal ctl{ 0, 0 }; std::vector<Path> paths; bool has_node = false; int64_t node = 0; double tx, ty; int link = -1;

@@ -3,7 +3,7 @@
 // oneway streets, and pedestrian crossing signs at zebras.
 #include <cstring>
 
-#include "gen.h"
+#include "region.h"
 
 namespace osmcore::gen {
 namespace {
@@ -13,7 +13,11 @@ const Plate PLATE[] = {
 	{ "stop", Octagon, 0.75, 0.75 }, { "give_way", TriDown, 0.9, 0.78 }, { "speed", Circle, 0.6, 0.6 }, { "speedus", Rect, 0.6, 0.75 }, { "no_entry", Circle, 0.6, 0.6 }, { "prohibit", Circle, 0.6, 0.6 },
 	{ "no_parking", Circle, 0.6, 0.6 }, { "mandatory", Circle, 0.6, 0.6 }, { "crossing", Rect, 0.6, 0.6 }, { "priority", Diamond, 0.6, 0.6 }, { "warning", TriUp, 0.9, 0.78 }, { "one_way", Rect, 0.8, 0.4 },
 	{ "city_limit", Rect, 1.2, 0.6 }, { "info", Rect, 0.6, 0.6 },
+	// Those of a region carry its prefix (tools/paint-signs.py).
+	{ "us_give_way", TriDown, 0.9, 0.9 }, { "us_warning", Diamond, 0.9, 0.9 }, { "us_crossing", Diamond, 0.9, 0.9 }, { "us_no_entry", Rect, 0.75, 0.75 }, { "us_no_parking", Rect, 0.5, 0.5 }, { "us_prohibit", Rect, 0.6, 0.6 },
+	{ "us_mandatory", Rect, 0.6, 0.6 }, { "us_one_way", Rect, 0.9, 0.34 }, { "us_one_way_left", Rect, 0.9, 0.34 }, { "speedca", Rect, 0.6, 0.75 },
 };
+bool known(std::string_view t) { for (const Plate &p : PLATE) if (t == p.type) return true; return false; }
 const Plate &plate_of(std::string_view t) { for (const Plate &p : PLATE) if (t == p.type) return p; return PLATE[13]; }
 // Outline in the plate's own coordinates: right, up.
 std::vector<V2> outline(const Plate &p) {
@@ -127,7 +131,9 @@ void emit_signs(Gen &g, const HeightFn &surface) {
 	std::vector<Placed> placed;
 
 	// Post plus double-sided plate facing F (toward the traffic that reads it).
-	auto sign = [&](const std::string &type, double value, double x, double y, V2 F, int f, int slot = 0) {
+	const std::string own = g.region ? g.region->signs : "";
+	auto sign = [&](const std::string &kind, double value, double x, double y, V2 F, int f, int slot = 0) {      // slot -1: the back of the last one
+		const std::string type = !own.empty() && known(own + "_" + kind) ? own + "_" + kind : kind;
 		// Off any carriageway (a roadside next to a parallel road, or mapped loosely).
 		if (g.to_curb && !g.to_curb(x, y, 0.5)) return;
 		if (g.o.rail_tunnels && over_pit(g, x, y)) return;
@@ -135,7 +141,7 @@ void emit_signs(Gen &g, const HeightFn &surface) {
 		const Plate &P = plate_of(type);
 		const double base = surface(x, y);
 		const V2 R{ -F.y, F.x };
-		const double top = base + 2.3 + P.h / 2 - slot * (P.h + 0.08), cy = top - P.h / 2;
+		const double top = base + 2.3 + P.h / 2 - std::max(slot, 0) * (P.h + 0.08), cy = top - P.h / 2;
 		MeshBuf &front = g.ms.get("traffic_sign", "sign_" + type + (value >= 0 ? "_" + num_str(value) : "")), &back = g.ms.get("traffic_sign", "sign_back");
 		Pts a, b;
 		std::vector<Span> ua, ub;
@@ -156,7 +162,7 @@ void emit_signs(Gen &g, const HeightFn &surface) {
 			g.out.points.insert(g.out.points.end(), { x, y, 0.08 });
 			g.out.knock.push_back({ x, y, base, top - base, "sign", f });
 		}
-		placed.push_back({ type, x, y });
+		placed.push_back({ kind, x, y });
 	};
 	auto near = [&](std::string_view type, double x, double y, double r) { for (const Placed &p : placed) if (p.type == type && jhypot(p.x - x, p.y - y) < r) return true; return false; };
 
@@ -239,7 +245,7 @@ void emit_signs(Gen &g, const HeightFn &surface) {
 	auto edge_speed = [&](const Edge &e, bool to_end, bool at_start) { return speed_of(at_start == to_end ? e.segs.front() : e.segs.back(), to_end); };
 	auto post = [&](const Edge &e, double s, bool to_end, Speed v, int64_t way) {
 		const Spot2 r = roadside(e, s, to_end);
-		const char *type = v.mph || g.style.us ? "speedus" : "speed";
+		const char *type = g.region && !v.mph && g.o.country == "ca" ? "speedca" : g.style.us ? "speedus" : "speed";
 		if (!near(type, r.x, r.y, 15)) sign(type, v.v, r.x, r.y, r.F, g.feat("traffic_sign", type, way));
 	};
 	for (const Edge &e : road.edges) if (!e.prof.tunnel) for (bool to_end : { true, false }) {
@@ -292,6 +298,25 @@ void emit_signs(Gen &g, const HeightFn &surface) {
 		const int f = g.feat("traffic_sign", "no_entry", e.way_ids[0]);
 		// Wrong-way drivers would come out of the junction: the signs face them, on both sides.
 		for (bool other : { false, true }) { const Spot2 r = roadside(e, s, !to_end, other); if (!near("no_entry", r.x, r.y, 4)) sign("no_entry", -1, r.x, r.y, r.F, f); }
+	}
+	// ---------- one way, for those who would cross it: where the region has such signs ----------
+	if (known(own + "_one_way")) for (const Edge &e : road.edges) {
+		const Profile &p = e.prof;
+		if (p.tunnel || !p.oneway || !Str(p.cls).in({ "residential", "unclassified", "tertiary", "secondary", "primary" }) || e.way->tags["junction"]) continue;
+		const bool to_end = p.lanes_fwd > 0;
+		for (bool first : { true, false }) {
+			const bool at_start = first == to_end;
+			const End *end = end_of(e, at_start);
+			const Junction *K = road.junctions.find(at_start ? e.a : e.b);
+			if (!end || !K || K->ends.size() < 3 || e.L - end->trim < 12) continue;
+			const double s = at_start ? end->trim + 0.7 : e.L - end->trim - 0.7;
+			const Spot2 r = roadside(e, s, to_end, !first);
+			if (near("one_way", r.x, r.y, 6)) continue;
+			// It lies along the street; on either face the arrow shows where the traffic goes.
+			const V2 go{ -r.F.x, -r.F.y }, side{ -go.y, go.x };
+			const int f = g.feat("traffic_sign", "one_way", e.way_ids[0]);
+			sign("one_way", -1, r.x, r.y, { go.y, -go.x }, f); sign("one_way_left", -1, r.x, r.y, side, f, -1);
+		}
 	}
 	// ---------- pedestrian crossing signs at zebras ----------
 	std::vector<int64_t> zebras;

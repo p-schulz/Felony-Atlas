@@ -8,6 +8,7 @@ const COLS := 4
 const ROWS := 8
 const SLOT := Vector2(512, 256)
 const REACH := 260.0
+const STREETS := 60.0              # names of streets are small
 const BLUE := Color("1a66cc")
 const GREEN := Color("0a7a49")
 const YELLOW := Color("f7c600")
@@ -19,6 +20,7 @@ const LOOK := { "de": [BLUE, YELLOW, "Ausfahrt"], "at": [BLUE, BLUE, "Ausfahrt"]
 var list: Array[Dictionary] = []
 var _look: Array = LOOK.de
 var _country := "de"
+var _plate := Color("0b6b40")       # of street names: regions/*.json
 var _faces := MultiMeshInstance3D.new()
 var _sheet := SubViewport.new()
 var _painter := Control.new()
@@ -48,6 +50,7 @@ func _init(mats: Materials) -> void:
 func build(boards: Array, country: String) -> void:
 	list.clear(); _slots.fill(-1); _wait = 0.0
 	_country = country.to_lower(); _look = LOOK.get(_country, [BLUE, GREEN, "Exit"])
+	_plate = Color(str(Region.now.get("streets", {}).get("names", "0b6b40")))
 	for b: Dictionary in boards:
 		var it := { "x": b.x, "y": b.y, "h": b.h, "yaw": b.yaw, "w": b.w, "tall": b.tall, "slot": -1, "kind": "", "names": [], "off": [], "via": [], "ref": "", "number": "", "junction": "", "metres": 0, "arrow": "", "airport": false, "motorway": true }
 		var parts := str(b.text).split("|")
@@ -71,10 +74,12 @@ func build(boards: Array, country: String) -> void:
 		var it := list[i]
 		var out := Vector3(cos(it.yaw), 0, -sin(it.yaw))
 		mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP.cross(out) * it.w, Vector3.UP * it.tall, out), World.to_godot(it.x, it.y, it.h + it.tall / 2.0) + out * 0.02))
-		mm.set_instance_color(i, Color(_board(it).srgb_to_linear(), 1.0 if _board(it) == YELLOW else 0.0))
+		mm.set_instance_color(i, Color(_board(it).srgb_to_linear(), 1.0 if _dark(_board(it)) else 0.0))
 		_tell(i)
 func _tell(i: int) -> void: _faces.multimesh.set_instance_custom_data(i, Color(list[i].slot, i, 0, 0))
-func _board(it: Dictionary) -> Color: return _look[0] if it.motorway else _look[1]
+func _board(it: Dictionary) -> Color: return _plate if it.kind == "street" else _look[0] if it.motorway else _look[1]
+
+func _dark(board: Color) -> bool: return board == YELLOW or board.get_luminance() > 0.7      # dark letters on it
 
 func step(dt: float, focus: Vector3) -> void:
 	_wait -= dt
@@ -83,7 +88,7 @@ func step(dt: float, focus: Vector3) -> void:
 	var near: Array[Vector2] = []
 	for i in list.size():
 		var d := Vector2(list[i].x - focus.x, -list[i].y - focus.z).length()
-		if d < REACH: near.append(Vector2(d - (12.0 if list[i].slot >= 0 else 0.0), i))
+		if d < (STREETS if list[i].kind == "street" else REACH): near.append(Vector2(d - (12.0 if list[i].slot >= 0 else 0.0), i))
 	near.sort()
 	if near.size() > _slots.size(): near.resize(_slots.size())
 	var want := {}
@@ -162,6 +167,13 @@ func _plane(at: Vector2, r: float, ink: Color) -> void:
 	for i in p.size(): p[i] = at + p[i].rotated(-0.6) * r
 	_painter.draw_colored_polygon(p, ink)
 
+## As it stands on the signs over there: "West 11th Street" is "W 11th St".
+const SHORT := { "street": "St", "avenue": "Ave", "boulevard": "Blvd", "road": "Rd", "drive": "Dr", "lane": "Ln", "court": "Ct", "place": "Pl", "square": "Sq", "parkway": "Pkwy", "highway": "Hwy", "terrace": "Ter", "west": "W", "east": "E", "north": "N", "south": "S" }
+func _short(name: String) -> String:
+	if _country not in ["us", "ca"]: return name
+	var w := name.split(" ")
+	for i in w.size(): if w.size() > 1 and (i == w.size() - 1 or i == 0 and w.size() > 2) and SHORT.has(w[i].to_lower()): w[i] = SHORT[w[i].to_lower()]
+	return " ".join(w)
 func _distance(m: int) -> String:
 	if _country in ["us", "gb"]: return { 1000: "½ mile", 500: "¼ mile" }.get(m, "%d yd" % m) if _country == "us" else { 1000: "⅔ m", 500: "⅓ m" }.get(m, "%d yds" % m)
 	return "%d m" % m
@@ -169,7 +181,11 @@ func _distance(m: int) -> String:
 func _face(it: Dictionary, W: float, H: float) -> void:
 	var c := _painter
 	var board := _board(it)
-	var ink := Color("111111") if board == YELLOW else Color("f4f6f8")
+	var ink := Color("111111") if _dark(board) else Color("f4f6f8")
+	if it.kind == "street":
+		c.draw_rect(Rect2(0, 0, W, H), board)
+		_word(_short(it.names[0]), W / 2.0, H / 2.0, int(H * 0.72), W * 0.9, ink, true)
+		return
 	c.draw_rect(Rect2(0, 0, W, H), ink)
 	var e := minf(5.0, W * 0.05)
 	if it.kind == "beacon":

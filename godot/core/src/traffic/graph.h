@@ -46,7 +46,7 @@ struct Crosswalk {
 };
 struct Phase { double d; std::vector<int> v, p; };
 struct Controller { double offset = 0, cycle = 1; std::vector<Phase> phases; };
-struct SignalHead { double x, y, h, yaw; GroupRef ref; bool ped; bool down = false; };
+struct SignalHead { double x, y, h, yaw; GroupRef ref; bool ped; bool down = false; float arm = 0; };
 struct WalkLink { int a, b, cw; double len; std::vector<float> pts, cum; };
 struct SeatSpot { enum Kind : uint8_t { Bench, Picnic, Stop, OtherSeat } kind; double x, y, h, yaw; bool sit; };
 

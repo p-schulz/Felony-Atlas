@@ -1,6 +1,7 @@
 // Buildings: extruded footprints with roofs, doors, rooftop equipment and shop signs
 // (buildings.js, neon.js). Heights come from the tags, else from the kind of building.
 #include "kit.h"
+#include "region.h"
 
 namespace osmcore::gen {
 
@@ -603,6 +604,8 @@ struct House {
 	std::vector<Plane> planes;
 	int body = -1, rim = -1;                    // in the masonry
 	int deco = -1;                              // in g.deco
+	int kind = -1;                              // RegionStyle::Kind
+	int64_t whole_id = 0;
 	double plane_z(const Plane &pl, const Pt &q) const {
 		const double dx = q.x - box.cx, dy = q.y - box.cy, du = dx * box.u.x + dy * box.u.y, dv = dx * box.v.x + dy * box.v.y;
 		return across ? pl.a * dv + pl.b * -du + pl.c : pl.a * du + pl.b * dv + pl.c;
@@ -629,6 +632,35 @@ House shape_house(Gen &g, const Footprint &fp, const HeightFn &ground_at, const 
 		if (!holy->shape.empty()) spec.shape = holy->shape;
 		if (holy->roofH > 0) spec.roofH = holy->roofH;
 		if (holy->eave > 0) { spec.height = holy->eave; spec.includes_roof = false; }
+	}
+	if (g.region && !holy && !spec.canopy && !spec.sheet && !(*fp.tags)["historic"]) {
+		const Tags &t = *fp.tags;
+		const double area = std::fabs(polygon_area(fp.outer)), id = double(fp.osm.id);
+		const bool tall = t["height"] || t["building:levels"] || t["est_height"];
+		bool attached = false;
+		if (g.old_town_other && !fp.part) {
+			const bool ccw = polygon_area(fp.outer) >= 0;
+			for (size_t i = 0; i < fp.outer.size() && !attached; i++) {
+				const Pt &a = fp.outer[i], &b = fp.outer[(i + 1) % fp.outer.size()];
+				const double l = dist(a, b);
+				if (l < 4) continue;
+				const V2 n{ (b.y - a.y) / l * (ccw ? 1 : -1), -(b.x - a.x) / l * (ccw ? 1 : -1) };
+				attached = g.old_town_other(pt((a.x + b.x) / 2 + n.x * 0.9, (a.y + b.y) / 2 + n.y * 0.9), &fp);
+			}
+		}
+		H.kind = region_kind(spec.type, tall ? spec.levels.value_or(spec.height / LEVEL_H) : 0, area, attached, fp.part);
+		if (H.kind >= 0) {
+			const RegionStyle::Look &l = g.region->look[H.kind];
+			if (!tall && l.hi > 0) { const double lv = l.lo + std::floor(hash(id * 43 + 21) * (l.hi - l.lo + 1)); spec.height = lv * LEVEL_H + 0.5; spec.includes_roof = false; }
+			if (!t["roof:shape"] && !l.roof.empty() && !fp.part) {
+				const bool simple = fp.holes.empty() && fp.outer.size() <= 10 && area < 420;
+				const double r = hash(id * 47 + 23);
+				spec.shape = !simple || l.roof == "flat" ? "flat" : l.roof == "mixed" ? (r < 0.6 ? "gabled" : "hipped") : l.roof;
+				spec.tent = false;
+				if (!simple || l.roof == "flat") spec.roofH.reset();
+				else if (spec.includes_roof && tall) spec.height = jmax(3.2, spec.height - 1.2);
+			}
+		}
 	}
 	if (o.raise > 0 && !holy && !fp.part && !spec.canopy && !(spec.minH > 0) && !(*fp.tags)["historic"]) {
 		// Storeys on top, on every house that can carry them.
@@ -789,6 +821,12 @@ void emit_one(Gen &g, const House &H, const HeightFn &ground_at, const std::vect
 	if (spec.canopy || spec.minH > 0) { g.features[f].has_under = true; g.features[f].under = js_number(to_fixed(spec.canopy ? top - 0.3 : base, 2)); }
 	const bool tags = o.building_tags && !H.holy.role && !spec.raised;
 	std::string wall = H.holy.role ? H.holy.wall : facade_for(spec, fp, ridge.ok), over = spec.canopy && o.earthworks ? "canopy" : flat ? "roof_flat" : H.holy.role ? (H.holy.role == Tower ? H.holy.spire : H.holy.roof) : ridge.ok || (spec.tent && hash(double(fp.osm.id) * 3 + 8) < 0.6) ? "roof_red" : "roof_tiles";
+	if (H.kind >= 0 && !ridge.ok) {
+		const RegionStyle::Look &l = g.region->look[H.kind];
+		const double id = double(H.whole_id ? H.whole_id : fp.osm.id);
+		if (!l.walls.empty()) wall = region_pick(l.walls, hash(id * 61 + 29));
+		if (!flat && H.loft.empty() && !l.roofs.empty()) over = region_pick(l.roofs, hash3(double(fp.osm.id), 977, 3));
+	}
 	if (tags) {
 		wall = wall_of(g, *fp.tags, H.whole, spec.type, spec.levels.value_or((spec.height - spec.minH) / LEVEL_H), double(fp.osm.id), wall);
 		if (const std::string r = roof_of(*fp.tags, flat && H.loft.empty(), !H.loft.empty()); !r.empty() && !(spec.canopy && plain(r) == "roof_flat")) over = r;
@@ -914,6 +952,7 @@ void emit_one(Gen &g, const House &H, const HeightFn &ground_at, const std::vect
 	}
 	const bool tower = H.deco >= 0 && !g.deco[size_t(H.deco)].steps.empty();
 	const double parapet = flat && !saw && !H.holy.role && H.loft.empty() && o.decals && holes.empty() ? rooftop(g, fp, outer, top, top - gmin, walls, f, units, H.body, H.rim, tower) : 0;
+	if (H.kind >= 0 && !(spec.minH > 0) && !fp.part && H.loft.empty() && !saw && holes.empty()) g.regional.push_back({ &fp, H.kind, f, double(fp.osm.id), top, base, flat, parapet > 0, outer, wall, units });
 	if (H.deco >= 0) { DecoPlan &P = g.deco[size_t(H.deco)]; P.f = f; P.top = top; P.base = base; P.outer = outer; P.wall = wall; P.parapet = parapet > 0; }
 	if (StairPlaces *S = g.stairs.get()) {
 		if (flat && !tower && !saw && holes.empty() && !fp.part && !no_stairs(type) && top - gmin <= 40 && area >= 40 && (g.o.more_stairs || area >= 1000 || hash(double(fp.osm.id) * 13 + 5) < 0.75)) S->cand.push_back({ outer, top, parapet, &fp, f, units });
@@ -1004,7 +1043,9 @@ void emit_buildings(Gen &g, const HeightFn &ground_at) {
 		bool replaced = false;
 		Pts mapped;
 		double covered = 0;
-		if (!fp.part) for (size_t i = 0; i < parts.size(); i++) if (inside_ring(parts[i], fp.outer)) { replaced = true; mapped.push_back(parts[i]); covered += part_area[i]; }
+		// Some are outline and lowest part in one: those stay, or the upper parts hang in the air.
+		const Str also = (*fp.tags)["building:part"];
+		if (!fp.part && (!also || also == "no")) for (size_t i = 0; i < parts.size(); i++) if (inside_ring(parts[i], fp.outer)) { replaced = true; mapped.push_back(parts[i]); covered += part_area[i]; }
 		// Often only the towers of a church are mapped: the rest of it is there all the same.
 		if (replaced && covered < 0.6 * std::fabs(polygon_area(fp.outer)) && g.o.churches && g.o.joined_buildings && is_church(*fp.tags)) replaced = false;
 		if (g.o.works && work_kind(*fp.tags)) replaced = true;      // works.cpp and airport.cpp put it up
@@ -1043,7 +1084,7 @@ void emit_buildings(Gen &g, const HeightFn &ground_at) {
 		std::unordered_map<const Footprint *, const Tags *> whole;
 		Buckets<const Footprint *> outlines(25);
 		for (const Footprint &fp : net.footprints) if (!fp.part) outlines.add(bounds(fp.outer), &fp);
-		for (House &H : houses) if (H.fp->part) { const Pt c = middle(*H.fp); for (const Footprint *w : outlines.at(c.x, c.y)) if (inside_ring(c, w->outer)) { H.whole = w->tags; break; } }
+		for (House &H : houses) if (H.fp->part) { const Pt c = middle(*H.fp); for (const Footprint *w : outlines.at(c.x, c.y)) if (inside_ring(c, w->outer)) { H.whole = w->tags; H.whole_id = w->osm.id; break; } }
 		find_covered(g, covered);
 	}
 	if (g.o.joined_buildings) lay_masonry(g, houses);

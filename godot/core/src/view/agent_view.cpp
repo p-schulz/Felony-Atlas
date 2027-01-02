@@ -1153,15 +1153,24 @@ void AgentView::finish() {
 		if (l.wail) push(P_GLOW, l.siren, l.siren_rgb);
 	}
 }
+// Where the lights of an arm hang: share of it, height, from which length on.
+static const float SIG_AT[3][3] = { { 1, 5.15f, 0 }, { 0.5f, 5.15f, 5.5f }, { 0, 3.1f, 0 } };
 void AgentView::lamps(const TrafficSim &sim) {
 	level = 0;
 	const Rgb off = hex(0x1d1d1d), red = hex(0xff2a1a), amber = hex(0xffb000), green = hex(0x2bff6a), sem = hex(0xfaaa1e);
 	for (const SignalHead &h : sim.T.heads) {
-		if (h.down || !near(h.x, h.y, 2) || !seen(h.x, h.y, h.h, 3.5, 1)) continue;
+		if (h.down || !near(h.x, h.y, 2) || !seen(h.x, h.y, h.h, h.arm != 0 ? 11 : 3.5, 1)) continue;
 		const int st = sim.head_state(h);
 		const float x = float(h.x + std::cos(h.yaw) * 0.16), z = float(-(h.y + std::sin(h.yaw) * 0.16)), cy = float(h.h + (h.ped ? 2.45 : 3.1)), r = h.ped ? 0.17f : 0.2f;
 		auto lamp = [&](float o, bool on, const Rgb &c) { push(P_LAMP, box_at(x, cy + o, z, r, r, r), semantic ? sem.c : on ? c.c : off.c); };
-		if (h.ped) { lamp(0.15f, st == 0, red); lamp(-0.15f, st == 2, green); }
+		if (h.arm != 0) {                       // on an arm over the street: one at its end, one half way, one at the pole
+			for (const float (&p)[3] : SIG_AT) {
+				if (p[2] > std::fabs(h.arm)) continue;
+				const float a = h.arm * p[0], ax = x + std::sin(float(h.yaw)) * a, az = z + std::cos(float(h.yaw)) * a, ay = float(h.h) + p[1];
+				auto on = [&](float o, bool is, const Rgb &c) { push(P_LAMP, box_at(ax, ay + o, az, 0.22f, 0.22f, 0.22f), semantic ? sem.c : is ? c.c : off.c); };
+				on(0.28f, st == 0 || st == 1, red); on(0, st == 1 || st == 3, amber); on(-0.28f, st == 2, green);
+			}
+		} else if (h.ped) { lamp(0.15f, st == 0, red); lamp(-0.15f, st == 2, green); }
 		else { lamp(0.28f, st == 0 || st == 1, red); lamp(0, st == 1 || st == 3, amber); lamp(-0.28f, st == 2, green); }
 	}
 }
@@ -1169,8 +1178,16 @@ void AgentView::signals(const TrafficGraph &T) {
 	const float white[3] = { 1, 1, 1 };
 	casting = false;
 	for (const SignalHead &h : T.heads) {
-		if (h.down || !near(h.x, h.y, 2) || !seen(h.x, h.y, h.h, 3.6, 1)) continue;
+		if (h.down || !near(h.x, h.y, 2) || !seen(h.x, h.y, h.h, h.arm != 0 ? 11 : 3.6, 1)) continue;
 		level = level_at(h.x, h.y, h.h + 2);
+		if (h.arm != 0) {
+			const float yellow[3] = { 7.0f, 4.6f, 0.5f };
+			const Mat34 at = pose(h.x, h.y, h.h, h.yaw, 0, 1);
+			push(P_SIG_POLE, box_at(float(h.x), float(h.h), float(-h.y), 1.7f, 6.1f, 1.7f), white);
+			push(P_SIG_HEAD, mul(at, box_at(0, 5.75f, h.arm / 2, 0.11f, 0.11f, std::fabs(h.arm))), white);
+			for (const float (&p)[3] : SIG_AT) if (p[2] <= std::fabs(h.arm)) push(P_SIG_HEAD, mul(at, box_at(0, p[1], h.arm * p[0], 0.3f, 0.98f, 0.36f)), yellow);
+			continue;
+		}
 		push(P_SIG_POLE, box_at(float(h.x), float(h.h), float(-h.y), 1, h.ped ? 2.75f : 3.6f, 1), white);
 		push(P_SIG_HEAD, mul(pose(h.x, h.y, h.h + (h.ped ? 2.45 : 3.1), h.yaw, 0, 1), h.ped ? box_at(0, 0, 0, 0.24f, 0.62f, 0.32f) : box_at(0, 0, 0, 0.28f, 0.9f, 0.34f)), white);
 	}

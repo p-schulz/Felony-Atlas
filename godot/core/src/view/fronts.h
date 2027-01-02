@@ -28,6 +28,7 @@ struct Fronts {
 	std::vector<Door> doors;
 	// What is in the way of a balcony: walls, stairs, bridges, billboards. Half metres -> from, to.
 	std::unordered_map<int64_t, std::pair<float, float>> solid;
+	float escapes = 1, coolers = 1;        // how many more or fewer of them houses have in this country
 	void block(float x, float z, float lo, float hi);
 	bool free(float x, float z, float lo, float hi) const;
 };

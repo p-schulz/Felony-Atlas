@@ -455,7 +455,7 @@ func _taxi() -> CarBody:
 		var d := Vector2(c.x - p.x, c.y - p.y).length()
 		if c.service == 1 and (best == null or d < Vector2(best.x - p.x, best.y - p.y).length()): best = c
 		if c.service == 0 and c.curb and d > 40.0 and (spare == null or d < Vector2(spare.x - p.x, spare.y - p.y).length()): spare = c
-	if best == null and spare: best = spare; best.service = 1; best.color = 0xe9deb4
+	if best == null and spare: best = spare; best.service = 1; best.color = Region.taxi()
 	return best
 func _find_car(types: Array) -> CarBody:
 	var p := Game.player

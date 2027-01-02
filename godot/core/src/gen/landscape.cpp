@@ -1,4 +1,5 @@
 // Land cover, vegetation, barriers and street furniture (landscape.js).
+#include "region.h"
 #include "gen.h"
 
 namespace osmcore::gen {
@@ -527,7 +528,14 @@ void emit_landscape(Gen &g, const HeightFn &surface) {
 		if (c.area <= 1) continue;
 		const Look &k = *look(LANDUSE, c.cls);
 		const int f = g.feat("landuse", c.cls, c.osm);
-		drape(ms.get(k.group, k.mat), c.outer, c.holes, G, G.lift(k.z), f);
+		// Houses with gardens: what does not belong to them is lawn.
+		bool lawn = false;
+		if (g.region && g.region->lawns && Str(c.cls) == "residential") {
+			double built = 0;
+			for (const Footprint &b : g.net.footprints) if (!b.part && b.outer.size() > 2 && inside_ring(b.outer[0], c.outer)) built += std::fabs(polygon_area(b.outer));
+			lawn = built < 0.34 * c.area;
+		}
+		drape(lawn ? ms.get("landcover", "grass") : ms.get(k.group, k.mat), c.outer, c.holes, G, G.lift(k.z), f);
 	}
 	if (o.landcover) for (const Cover &c : g.covers) {
 		if (!(c.area > 1)) continue;
