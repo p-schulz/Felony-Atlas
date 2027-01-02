@@ -1,8 +1,8 @@
 class_name MapMaker
 extends Node
 ## Makes map packages in the game: any place from the internet, or a file of OpenStreetMap data.
-## The data comes from the game's own map server (docs/map-server.md) once one is named, before that from
-## the public ones, and from a cache when the place was asked for lately. OsmGenerator
+## The data comes from the game's own map server (docs/map-server.md), from the public ones when that
+## does not answer, and from a cache when the place was asked for lately. OsmGenerator
 ## (godot/core/src/gen) does the work on a thread. Results land in user://maps/ and are ordinary packages from then on.
 
 signal progress(text: String)
@@ -21,7 +21,10 @@ const FILES: Array[String] = ["osm", "xml", "json", "gz", "fmap"]
 ## Replaced by the tests.
 static var tile_host := ""         # instead of the one the generator names
 static var nominatim := "https://nominatim.openstreetmap.org/search"
+static var pictures := "https://tile.openstreetmap.org/%d/%d/%d.png"
 static var overpass: Array[String] = ["https://overpass-api.de/api/interpreter", "https://overpass.private.coffee/api/interpreter"]
+
+static var _well := {}              # server -> [whether it answered, until when that counts (ms)]
 
 var error := ""                    # why the last call gave nothing
 var busy := false
@@ -65,19 +68,19 @@ func search(q: String) -> Dictionary:
 	var had := _recall(key)
 	var known: Variant = JSON.parse_string(had.get_string_from_utf8()) if had else null
 	if known is Dictionary and known: return known
-	if server():
-		progress.emit("Searching")
-		var s := await _fetch("%s/v1/search?lang=%s&text=%s" % [server(), lang, q.strip_edges().uri_encode()], "", 30)
-		if not s.ok: error = Lang.t("The place search does not answer (%s).") % s.why; return {}
-		var d: Variant = JSON.parse_string(s.body.get_string_from_utf8())
-		if not d is Dictionary or not d.has("lat"): error = "No place of that name."; return {}
-		_remember(key, s.body)
-		return d
+	progress.emit("Searching")
+	var own := await up()
+	if own:
+		var s := await _fetch("%s/v1/search?lang=%s&text=%s" % [own, lang, q.strip_edges().uri_encode()], "", 30)
+		var d: Variant = JSON.parse_string(s.body.get_string_from_utf8()) if s.ok else null
+		if d is Dictionary:
+			if not d.has("lat"): error = "No place of that name."; return {}
+			_remember(key, s.body)
+			return d
 	# At most one question a second, as the service asks.
 	var wait := _asked + 1100 - Time.get_ticks_msec()
 	if wait > 0: await get_tree().create_timer(wait / 1000.0).timeout
 	_asked = Time.get_ticks_msec()
-	progress.emit("Searching")
 	var r := await _fetch(nominatim + "?format=jsonv2&limit=1&addressdetails=1&q=" + q.strip_edges().uri_encode(), "", 20, ["Accept-Language: " + lang])
 	if not r.ok: error = Lang.t("The place search does not answer (%s).") % r.why; return {}
 	var l: Variant = JSON.parse_string(r.body.get_string_from_utf8())
@@ -86,6 +89,47 @@ func search(q: String) -> Dictionary:
 	var r2 := { "lat": str(l[0].lat).to_float(), "lon": str(l[0].lon).to_float(), "title": str(l[0].display_name).get_slice(",", 0), "country": a.get("country_code") if a is Dictionary else null }
 	_remember(key, JSON.stringify(r2).to_utf8_buffer())
 	return r2
+
+## What lies at a point, as search() has it; its position for a name when nobody knows.
+func name_at(lat: float, lon: float) -> Dictionary:
+	var out := { "lat": lat, "lon": lon, "title": "%.4f, %.4f" % [lat, lon], "country": null }
+	var lang := OS.get_locale_language()
+	var key := "place-at-%s_%.3f_%.3f.json" % [lang, lat, lon]
+	var b := _recall(key)
+	if b.is_empty():
+		var own := await up()
+		var r := await _fetch("%s/v1/name?lang=%s&lat=%.5f&lon=%.5f" % [own, lang, lat, lon], "", 15) if own else { "ok": false }
+		if r.ok: b = r.body
+		else:
+			r = await _fetch(nominatim.trim_suffix("search") + "reverse?format=jsonv2&zoom=12&addressdetails=1&lat=%.5f&lon=%.5f" % [lat, lon], "", 15, ["Accept-Language: " + lang])
+			var l: Variant = JSON.parse_string(r.body.get_string_from_utf8()) if r.ok else null
+			if l is Dictionary and l.has("display_name"):
+				var a: Variant = l.get("address")
+				b = JSON.stringify({ "title": l.name if l.get("name") else str(l.display_name).get_slice(",", 0), "country": a.get("country_code") if a is Dictionary else null }).to_utf8_buffer()
+		if b: _remember(key, b)
+	var d: Variant = JSON.parse_string(b.get_string_from_utf8()) if b else null
+	if d is Dictionary and d.get("title"): out.title = d.title; out.country = d.get("country")
+	return out
+## A picture of the map (256 x 256, zoom, column, row) for choosing a place, or null. Only what somebody looks at, as its makers ask.
+func picture(z: int, x: int, y: int) -> Image:
+	var f := kept + "tiles/%d_%d_%d.png" % [z, x, y]
+	var img := Image.new()
+	if FileAccess.file_exists(f) and Time.get_unix_time_from_system() - FileAccess.get_modified_time(f) < KEEP_DAYS * 86400.0 and img.load_png_from_buffer(FileAccess.get_file_as_bytes(f)) == OK: return img
+	var own := await up()
+	for url: String in ([own + "/v1/tile/%d/%d/%d"] if own else []) + [pictures]:
+		var r := await _fetch(url % [z, x, y], "", 15)
+		if not r.ok or img.load_png_from_buffer(r.body) != OK: continue
+		DirAccess.make_dir_recursive_absolute(f.get_base_dir())
+		var o := FileAccess.open(f, FileAccess.WRITE)
+		if o: o.store_buffer(r.body); o.close()
+		return img
+	return null
+## The oldest pictures go when there are too many.
+static func tidy_pictures(most := 4000) -> void:
+	var l: Array[Array] = []
+	for n in DirAccess.get_files_at(kept + "tiles/"): l.append([FileAccess.get_modified_time(kept + "tiles/" + n), n])
+	l.sort()
+	for i in l.size() - most: DirAccess.remove_absolute(kept + "tiles/" + l[i][1])
 
 ## Downloads and builds the square around a place. Returns the package's path, or "".
 func make_online(place: Dictionary, half: int, terrain: bool) -> String:
@@ -102,13 +146,12 @@ func _online(place: Dictionary, half: int, terrain: bool) -> String:
 	var osm := _recall(key)
 	var had := not osm.is_empty()
 	var why := ""
-	if not had and server():
-		var host := server().get_slice("/", 2)
-		progress.emit(Lang.t("Asking %s") % host)
-		var r := await _fetch("%s/v1/map?lat=%.6f&lon=%.6f&half=%d&q=%d" % [server(), place.lat, place.lon, half, QUERY], "", 230)
+	var own := await up() if not had else ""
+	if own:
+		progress.emit(Lang.t("Asking %s") % own.get_slice("/", 2))
+		var r := await _fetch("%s/v1/map?lat=%.6f&lon=%.6f&half=%d&q=%d" % [own, place.lat, place.lon, half, QUERY], "", 230)
 		if _cancelled: return ""
 		if r.ok: osm = r.body
-		else: error = Lang.t("The map server does not answer (%s). The cities that came with the game need none.") % r.why; return ""
 	for url in overpass:
 		if osm: break
 		var host := url.get_slice("/", 2)
@@ -154,6 +197,16 @@ static func server() -> String:
 	if s == "": s = ProjectSettings.get_setting("felony/map_server", "")
 	if s and not "://" in s: s = "https://" + s
 	return s.trim_suffix("/")
+
+## The same if it answers, else "": then the public ones are asked. Nobody waits for a dead one longer than a few seconds, and that once in five minutes.
+func up() -> String:
+	var s := server()
+	if s == "": return ""
+	if not _well.has(s) or Time.get_ticks_msec() > _well[s][1]:
+		var r := await _fetch(s + "/v1/health", "", 5)
+		if _cancelled: return ""
+		_well[s] = [r.ok, Time.get_ticks_msec() + 300000]
+	return s if _well[s][0] else ""
 
 # ---------- what was asked before ----------
 static func _recall(name: String) -> PackedByteArray:

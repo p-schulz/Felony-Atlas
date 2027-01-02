@@ -36,7 +36,7 @@ window/vsync/vsync_mode=1
 
 [felony]
 
-map_server=""
+map_server="https://85.215.128.121/atlas"
 steam_app=0
 report_page="https://github.com/p-schulz/felony-atlas/issues/new"
 

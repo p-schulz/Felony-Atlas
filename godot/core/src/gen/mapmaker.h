@@ -24,6 +24,7 @@ struct MapSpec {
 	double twin_lamps = 0, kiosks = 0;
 	double raise = 0, raise_by = 0, pipes = 0, screens = 0, strips = 0, skyways = 0, towers = 0, towers_to = 200, bridges = 0;      // see Options
 	int rail_tunnels = -1;                      // likewise: 1 tracks go on underground, 0 they end at the portal
+	int core_houses = -1;                       // likewise: 1 a place with too few houses gets the ones the game needs
 	int road_tunnels = -1;                      // likewise: 1 roads go on underground, 0 they end at the portal
 };
 struct MapFile { std::string name, data; };

@@ -203,6 +203,7 @@ up and down bring back earlier lines, F7 or Escape closes it. The city goes on m
 |---|---|
 | `tp <x> <y>` | Takes you there, with your car. |
 | `tp <kind of place>` | To the nearest one: `garage`, `guns`, `food`, `bar`, `medic`, `clothes`, `barber`, `jewel`, `mall`, `bank`, `house`, `firm`, `office`, `depot`, `station`, `clinic`, `trader`, `buyer`, `fuel`, `wash`, `race`, `stop`, `rank`. |
+| `unstick` | To the nearest free spot of the street. The same as `FIX ME` in the menu. |
 | `tp home` `car` `mission` `marker` | To your safe house, the last car you used, the next step of the mission, your marker on the map. |
 | `pos` | Where you are, also into the clipboard. Useful for reports: paste it into the issue. |
 | `places` | All kinds of places, how many, and how far the nearest is. |

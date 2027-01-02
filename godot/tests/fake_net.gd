@@ -29,6 +29,8 @@ func _process(_dt: float) -> void:
 		log.append(path + " " + t.substr(at + 4).left(80))
 		var body := PackedByteArray()
 		if path.begins_with("/search"): body = '[{"lat":"48.137","lon":"11.575","display_name":"Testheim, Bayern","address":{"country_code":"de"}}]'.to_utf8_buffer() if "Testheim" in path else "[]".to_utf8_buffer()
+		elif path.begins_with("/reverse"): body = '{"name":"Testdorf","display_name":"Testdorf, Bayern","address":{"country_code":"de"}}'.to_utf8_buffer()
+		elif path.ends_with("/v1/health"): body = '{"ok":true}'.to_utf8_buffer()
 		elif path.ends_with(".png"): body = FileAccess.get_file_as_bytes("res://tests/elevation-tile.png")
 		else: body = FileAccess.get_file_as_bytes("res://tests/overpass-test-town.json")
 		var ok := refuse <= 0

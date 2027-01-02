@@ -5,11 +5,13 @@
 //
 //   GET /v1/map?lat=48.77&lon=9.18&half=500&q=1     Overpass JSON, gzipped; q: which queries/<q>.txt
 //   GET /v1/search?text=Tuebingen&lang=de           {"lat":..,"lon":..,"title":..,"country":..} or {}
+//   GET /v1/name?lat=48.77&lon=9.18&lang=de         the same for what lies there
+//   GET /v1/tile/15/17222/11268                     a map picture (PNG), for choosing a place
 //   GET /v1/health                                  counters
 //
-// Behind it: any number of Overpass and Nominatim servers, tried in order. Each may have "area"
+// Behind it: any number of Overpass, Nominatim and tile servers, tried in order. Each may have "area"
 // ([south, west, north, east]: it only knows that part of the world), "perDay" (requests; for
-// servers of others) and "gapMs" (pause between requests). See docs/map-server.md.
+// servers of others), "gapMs" (pause between requests) and "parallel" (so many at a time, usually 1). See docs/map-server.md.
 import { createServer } from 'node:http';
 import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync, mkdirSync } from 'node:fs';
@@ -21,7 +23,7 @@ import { fileURLToPath } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const file = process.argv[2] ?? join(here, 'config.json');
-const C = { port: 8790, host: '127.0.0.1', cache: './cache', cacheDays: 30, cacheGB: 20, behindProxy: false, mapsPerHour: 30, searchesPerHour: 120, contact: '', overpass: [], nominatim: [], ...JSON.parse(readFileSync(file, 'utf8')) };
+const C = { port: 8790, host: '127.0.0.1', cache: './cache', cacheDays: 30, cacheGB: 20, behindProxy: false, mapsPerHour: 30, searchesPerHour: 120, tilesPerHour: 4000, contact: '', overpass: [], nominatim: [], tiles: [], ...JSON.parse(readFileSync(file, 'utf8')) };
 const CACHE = resolve(dirname(file), C.cache);
 mkdirSync(CACHE, { recursive: true });
 const QUERIES = Object.fromEntries(readdirSync(join(here, 'queries')).filter(f => /^\d+\.txt$/.test(f)).map(f => [f.slice(0, -4), readFileSync(join(here, 'queries', f), 'utf8')]));
@@ -29,13 +31,14 @@ const SIZES = [300, 500, 1000, 1500, 2000];      // m, half the side of what is 
 const STEP = 0.002, MARGIN = 150;                 // degrees between the middles, and m around for what that is off
 const AGENT = 'felony-atlas-map-server' + (C.contact ? ` (${C.contact})` : '');
 const pack = promisify(gzip);
-const count = { since: new Date().toISOString(), maps: 0, searches: 0, cached: 0, stale: 0, fetched: 0, failed: 0, refused: 0 };
+const count = { since: new Date().toISOString(), maps: 0, searches: 0, tiles: 0, cached: 0, stale: 0, fetched: 0, failed: 0, refused: 0 };
 const log = s => console.log(new Date().toISOString(), s);
 class Refusal extends Error { constructor(code, text, wait) { super(text); this.code = code; this.wait = wait; } }
 
 // ---------- what others are asked ----------
-for (const u of [...C.overpass, ...C.nominatim]) Object.assign(u, { day: '', used: 0, last: 0, tail: Promise.resolve() });
-// One request at a time per server, with its pause, and never more a day than agreed.
+const OTHERS = [...C.overpass, ...C.nominatim, ...C.tiles];
+for (const u of OTHERS) Object.assign(u, { day: '', used: 0, last: 0, turn: 0, tails: Array(u.parallel ?? 1).fill(Promise.resolve()) });
+// One request at a time per server (or "parallel" of them), with its pause, and never more a day than agreed.
 function ask(u, url, options, seconds) {
   const run = async () => {
     const day = new Date().toISOString().slice(0, 10);
@@ -50,8 +53,8 @@ function ask(u, url, options, seconds) {
       return Buffer.from(await r.arrayBuffer());
     } finally { u.last = Date.now(); }
   };
-  const p = u.tail.then(run, run);
-  u.tail = p.catch(() => {});
+  const i = u.turn++ % u.tails.length, p = u.tails[i].then(run, run);
+  u.tails[i] = p.catch(() => {});
   return p;
 }
 async function firstOf(servers, what) {
@@ -73,7 +76,7 @@ async function kept(key, make) {
     try {
       const data = await pack(await make(), { level: 6 });
       await writeFile(f + '.part', data); await rename(f + '.part', f);
-      count.fetched++; prune().catch(e => log('! prune: ' + e.message));
+      count.fetched++; if (Date.now() - pruned > 6e5) { pruned = Date.now(); prune().catch(e => log('! prune: ' + e.message)); }
       return data;
     } catch (e) {
       count.failed++;
@@ -86,7 +89,8 @@ async function kept(key, make) {
   })());
   return pending.get(key);
 }
-const OURS = /^(map|place)-[\w.-]+\.gz$/;
+let pruned = 0;                                  // not with every tile: it looks at all that is kept
+const OURS = /^(map|place|tile)-[\w.-]+\.gz$/;
 async function prune() {
   const l = [];
   for (const n of await readdir(CACHE)) if (OURS.test(n)) { const s = await stat(join(CACHE, n)); l.push({ n, size: s.size, at: s.mtimeMs }); }
@@ -95,7 +99,7 @@ async function prune() {
   for (const q of l) { if (sum <= C.cacheGB * 1e9) break; await unlink(join(CACHE, q.n)); sum -= q.size; }
 }
 
-// ---------- the two questions ----------
+// ---------- the questions ----------
 // Everyone near the same place gets the same square: a middle on a grid, one of a few sizes.
 function square(lat, lon, half) {
   const a = Math.round(lat / STEP) * STEP, o = Math.round(lon / STEP) * STEP, size = SIZES.find(s => s >= half);
@@ -129,7 +133,27 @@ function search(p) {
     const r = l[0];
     // A server of one region finds nothing elsewhere: the next one may.
     if (!r && u !== C.nominatim.at(-1)) throw new Error('not known there');
-    return Buffer.from(JSON.stringify(r ? { lat: +r.lat, lon: +r.lon, title: String(r.display_name).split(',')[0], country: r.address?.country_code ?? null } : {}));
+    return found(r && { ...r, name: '' });
+  }));
+}
+
+const found = r => Buffer.from(JSON.stringify(r?.lat ? { lat: +r.lat, lon: +r.lon, title: String(r.name || r.display_name).split(',')[0], country: r.address?.country_code ?? null } : {}));
+// The quarter or village around a point (zoom 12: no street), for a place that was pointed at. Rounded to some 100 m.
+function name(p) {
+  const lat = Number(p.get('lat') ?? NaN), lon = Number(p.get('lon') ?? NaN), lang = /^[a-z]{2}$/.test(p.get('lang') ?? '') ? p.get('lang') : 'en';
+  if (!(Math.abs(lat) <= 85 && Math.abs(lon) <= 180)) throw new Refusal(400, 'lat and lon are needed');
+  const a = lat.toFixed(3), o = lon.toFixed(3);
+  return () => kept(`place-at-${lang}_${a}_${o}.gz`, () => firstOf(C.nominatim, async u =>
+    found(JSON.parse(await ask(u, `${u.url.replace(/search$/, 'reverse')}?format=jsonv2&zoom=12&addressdetails=1&accept-language=${lang}&lat=${a}&lon=${o}`, {}, 20)))));
+}
+// Pictures for the map one chooses a place on: only what somebody looks at, kept for cacheDays.
+function tile(way) {
+  const [z, x, y] = way.split('/').slice(1).map(Number);
+  if (z > 18 || x >= 2 ** z || y >= 2 ** z) throw new Refusal(404, 'no such tile');
+  return () => kept(`tile-${z}_${x}_${y}.gz`, () => firstOf(C.tiles, async u => {
+    const b = await ask(u, u.url.replace('{z}', z).replace('{x}', x).replace('{y}', y), {}, 15);
+    if (b.readUInt32BE(0) !== 0x89504e47) throw new Error('no PNG');
+    return b;
   }));
 }
 
@@ -149,15 +173,17 @@ const server = createServer(async (req, res) => {
   const send = (code, body, head = {}) => { res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'X-Content-Type-Options': 'nosniff', ...head }); res.end(req.method === 'HEAD' ? undefined : body); };
   try {
     if (req.method !== 'GET' && req.method !== 'HEAD') throw new Refusal(405, 'GET only');
-    const url = new URL(req.url, 'http://x'), way = url.pathname.match(/\/v1\/(map|search|health)$/)?.[1];
+    const url = new URL(req.url, 'http://x'), way = url.pathname.match(/\/v1\/(map|search|name|health|tile(?:\/\d{1,8}){3})(?:\.png)?$/)?.[1];
     // The last entry is the one our own proxy wrote; what stands before it anyone can claim.
     const ip = C.behindProxy && req.headers['x-forwarded-for']?.split(',').at(-1).trim() || req.socket.remoteAddress;
-    if (way === 'health') return send(200, JSON.stringify({ ok: true, queries: Object.keys(QUERIES), ...count, today: [...C.overpass, ...C.nominatim].map(u => ({ host: new URL(u.url).host, used: u.used, perDay: u.perDay ?? null })) }));
+    if (way === 'health') return send(200, JSON.stringify({ ok: true, queries: Object.keys(QUERIES), ...count, today: OTHERS.map(u => ({ host: new URL(u.url).host, used: u.used, perDay: u.perDay ?? null })) }));
     if (!way) throw new Refusal(404, 'nothing here');
-    const get = way === 'map' ? map(url.searchParams) : search(url.searchParams);
-    allow(way, ip, way === 'map' ? C.mapsPerHour : C.searchesPerHour);
-    count[way === 'map' ? 'maps' : 'searches']++;
+    const kind = way.startsWith('tile') ? 'tile' : way === 'map' ? 'map' : 'search';
+    const get = kind === 'tile' ? tile(way) : way === 'map' ? map(url.searchParams) : way === 'name' ? name(url.searchParams) : search(url.searchParams);
+    allow(kind, ip, { map: C.mapsPerHour, search: C.searchesPerHour, tile: C.tilesPerHour }[kind]);
+    count[{ map: 'maps', search: 'searches', tile: 'tiles' }[kind]]++;
     const data = await get();
+    if (kind === 'tile') return send(200, gunzipSync(data), { 'Content-Type': 'image/png', 'Cache-Control': `public, max-age=${Math.min(C.cacheDays, 7) * 86400}` });
     if (/\bgzip\b/.test(req.headers['accept-encoding'] ?? '')) send(200, data, { 'Content-Encoding': 'gzip', 'Content-Length': data.length, Vary: 'Accept-Encoding' });
     else send(200, gunzipSync(data), { Vary: 'Accept-Encoding' });
   } catch (e) {
@@ -166,6 +192,6 @@ const server = createServer(async (req, res) => {
   }
 });
 server.requestTimeout = 30000;
-if (!C.contact && [...C.overpass, ...C.nominatim].some(u => u.perDay)) log('! "contact" is empty: public servers want to know whom to write to');
+if (!C.contact && OTHERS.some(u => u.perDay)) log('! "contact" is empty: public servers want to know whom to write to');
 server.listen(C.port, C.host, () => log(`listening on ${C.host}:${C.port}, ${CACHE}`));
 for (const s of ['SIGINT', 'SIGTERM']) process.on(s, () => { server.close(() => process.exit(0)); setTimeout(() => process.exit(0), 3000).unref(); });

@@ -66,6 +66,7 @@ const KEYS := {
 }
 
 var maker := MapMaker.new()
+var picker := MapPicker.new()
 var _maps: Array[Dictionary] = []     # of the time that is chosen
 var _era := Era.TODAY              # for a new world; only in developer mode another than today
 var _era_map := ""                 # and the city there
@@ -78,6 +79,7 @@ var _note := ""
 var _note_color := RED
 var _share := 0.0
 var _busy_text := ""
+var _stage := ""                    # the same as it is called in the code: Waiting has something to say about it
 var _tip_at := 0.0
 var _question := {}                # { text, yes }
 var _half := 300
@@ -126,7 +128,7 @@ var _music := AudioStreamPlayer.new()
 func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	add_child(maker)
-	maker.progress.connect(func(t: String) -> void: _busy_text = t)
+	maker.progress.connect(func(t: String) -> void: _busy_text = tr(t); _stage = t)
 	_edits.append_array(_pool)
 	var parts: Array[Control] = [_back, _sheet, _logo]
 	parts.append_array(_edits); parts.append(_ink); parts.append(_tube)
@@ -150,9 +152,12 @@ func _ready() -> void:
 	_name.focus_exited.connect(_name_done)
 	_music.bus = "Master"; _music.volume_db = -14.0
 	add_child(_music)
+	add_child(picker)
+	picker.left.connect(func() -> void: picker.close())
+	picker.picked.connect(_picked)
 	refresh_maps(); refresh_worlds()
 	get_window().files_dropped.connect(func(f: PackedStringArray) -> void: if is_visible_in_tree() and not f.is_empty(): _open_file(f[0]))
-	visibility_changed.connect(func() -> void: if not visible: _leave_edit(); _scene = null; _where = "")
+	visibility_changed.connect(func() -> void: if not visible: _leave_edit(); picker.close(); _scene = null; _where = "")
 	resized.connect(_layout)
 	Settings.changed.connect(func(k: String) -> void: if k == "theme": _layout())
 	_layout.call_deferred()
@@ -217,7 +222,7 @@ func _build() -> void:
 		"main":
 			if Game.running:
 				var kept: bool = not Game.save.head.is_empty()
-				r = [_item("RESUME", _resume, "" if kept else "THIS CITY IS NOT KEPT"), _item("STATUS", _go.bind("status"), "MONEY, CALLS, WHO LIKES YOU"), _item("STATISTICS", _go.bind("stats"), "DISTANCES, MONEY AND CRIMES IN THIS WORLD"), _achievements(), _item("OPTIONS", _go.bind("options")), _item("CONTROLS", _go.bind("keys"))]
+				r = [_item("RESUME", _resume, "" if kept else "THIS CITY IS NOT KEPT"), _item("STATUS", _go.bind("status"), "MONEY, CALLS, WHO LIKES YOU"), _item("STATISTICS", _go.bind("stats"), "DISTANCES, MONEY AND CRIMES IN THIS WORLD"), _achievements(), _item("OPTIONS", _go.bind("options")), _item("CONTROLS", _go.bind("keys")), _item("FIX ME", _fix_me, "STUCK? THE NEAREST FREE SPOT ON THE STREET. DIGNITY NOT INCLUDED")]
 				r.insert(1, _item("PHOTO AND REPLAY", func() -> void: photo.emit(), "THE LAST 12 SECONDS, FROM ANY SIDE"))
 				if Game.news.paper: r.insert(1, _item("NEWSPAPER", func() -> void: read.emit(), "WHAT YOU DID, ACCORDING TO OTHERS"))
 				r.insert(-2, _feasts())
@@ -256,12 +261,13 @@ func _build() -> void:
 			_name.placeholder_text = str(m.get("title", "")).to_upper()
 			r = [_field("NAME", _name), _item(tr("CITY: %s") % m.get("title", tr("NONE")), _go.bind("city"), tr("%s. CHOOSE ANOTHER OR BUILD ONE") % _km(m.get("half", 0.0))), _field("SEED", _seed, "THE SAME SEED, THE SAME START. WORDS WORK TOO"),
 				_field("YOUR ADDRESS", _addr, "OPTIONAL: YOU START THERE, IN YOUR OWN SAFE HOUSE. LOOKED UP ON OPENSTREETMAP"),
+				_item("POINT AT IT ON THE MAP", func() -> void: picker.open(_map()), "THE SAME, WITHOUT TYPING", m.get("lat", 0.0) == 0.0 and m.get("lon", 0.0) == 0.0),
 				_own("MODE", MODES[_mode][1], MODES[_mode][2], func(_by: int) -> void: _mode = 3 - _mode),
 				_item("CREATE", _create, "TIME, WEATHER AND CLASSIC MODE START AS IN OPTIONS", m.is_empty()), _return()]
-			r[5].color = Look.GREEN
+			r[6].color = Look.GREEN
 			if Settings.get_value("dev"):
 				var e := Era.of(_era)
-				r.insert(5, _own("ERA", e.title(), "EXPERIMENTAL. %s" % tr(e.about()) if _era else "IN WHICH TIME THE CITY LIES. FOR GOOD", _step_era))
+				r.insert(6, _own("ERA", e.title(), "EXPERIMENTAL. %s" % tr(e.about()) if _era else "IN WHICH TIME THE CITY LIES. FOR GOOD", _step_era))
 		"city":
 			for m in _maps:
 				var q := _item(m.title, func() -> void: _choose(m.id); _go_back(), _km(m.half))
@@ -273,13 +279,13 @@ func _build() -> void:
 			r.append(_item("BUILD A NEW CITY", _go.bind("new"), "ANY PLACE ON OPENSTREETMAP")); r[-1].color = Look.GREEN
 			r.append(_return())
 		"new":
-			var sizes: Array[int] = []
-			for h: int in [150, 200, 300, 500, 1000, 1500, 2000]: if h <= MapMaker.max_half(): sizes.append(h)
-			r = [_field("PLACE", _place, "TYPE A NAME, THEN BUILD IT"),
+			var sizes := _sizes()
+			r = [_item("CHOOSE ON THE MAP", _point, "MOVE THE MAP UNDER THE FRAME. THE FRAME IS THE CITY"), _field("PLACE", _place, "TYPE A NAME, THEN BUILD IT"),
 				_own("SIZE", _km(_half), "LARGE AREAS TAKE MINUTES, ONCE", func(by: int) -> void: _half = sizes[posmod(sizes.find(_half) + by, sizes.size())]),
 				_own("HILLS", "ON" if _hills else "OFF", "REAL ELEVATION", func(_by: int) -> void: _hills = not _hills),
 				_item("BUILD IT", _get_place)]
-			r.append(field(0, "MAP SERVER", Settings.get_value("map_server"), func(t: String) -> void: Settings.put("map_server", t.strip_edges()), "LEAVE EMPTY UNLESS YOU RUN YOUR OWN"))
+			r[0].color = Look.GREEN
+			r.append(field(0, "MAP SERVER", Settings.get_value("map_server"), func(t: String) -> void: Settings.put("map_server", t.strip_edges()), "LEAVE EMPTY UNLESS YOU RUN YOUR OWN. IF IT IS SILENT, OPENSTREETMAP'S PUBLIC ONES ARE ASKED"))
 			_pool[0].placeholder_text = "AS PUBLISHED" if ProjectSettings.get_setting("felony/map_server", "") else "OPENSTREETMAP'S PUBLIC ONES"
 			r.append(_item("OPEN A FILE", _pick_file, ".OSM, OVERPASS JSON OR .FMAP. DROPPING IT HERE WORKS TOO"))
 			r.append(_return())
@@ -893,7 +899,9 @@ func open() -> void:
 	visible = true
 	_beep("menu_ok")
 ## Escape, B or Android's back button.
-func back() -> void: _go_back()
+func back() -> void:
+	if picker.visible: picker.close()
+	else: _go_back()
 func _resume() -> void: visible = false
 
 # ---------- worlds ----------
@@ -905,6 +913,10 @@ func refresh_worlds() -> void:
 func _look_of(w: Dictionary) -> Texture2D:
 	if not _looks.has(w.id): _looks[w.id] = SaveGame.picture(w)
 	return _looks[w.id]
+func _fix_me() -> void:
+	var why := Game.unstuck.fix()
+	if why: _say(why.to_upper())
+	else: _resume()
 func _step_era(by: int) -> void:
 	var l := Era.all().map(func(e: Era) -> String: return e.id)
 	_era = l[posmod(l.find(_era) + by, l.size())]; _era_map = ""
@@ -1025,7 +1037,7 @@ func _enter() -> void:
 	else: _rows[_sel].act.call()
 ## Ahead of the game's own keys, as this node is deeper in the tree.
 func _unhandled_input(e: InputEvent) -> void:
-	if not visible: return
+	if not visible or picker.visible: return
 	if _answer(e) if not e is InputEventMouse and not e is InputEventJoypadMotion else false: get_viewport().set_input_as_handled(); return
 	if e is InputEventKey and e.alt_pressed: return
 	if e is InputEventJoypadMotion:
@@ -1111,7 +1123,7 @@ func _gui_input(e: InputEvent) -> void:
 
 # ---------- making and loading maps ----------
 func _wait(text: String) -> void:
-	_busy_text = tr(text); _share = 0.0
+	_busy_text = tr(text); _stage = text.capitalize() if text == text.to_upper() else text; _share = 0.0
 	if _page != "load" or _scene == null:
 		if _scene == null: _scene = load("res://assets/loading/%s.webp" % SCENES[randi() % SCENES.size()])
 		_tip = TIPS[randi() % TIPS.size()]; _tip_at = _t
@@ -1127,6 +1139,21 @@ func _get_place() -> void:
 	var p := await maker.search(_place.text)
 	_wait("ASKING OPENSTREETMAP" if p else "")
 	_made(await maker.make_online(p, _half, _hills) if p else "")
+static func _sizes() -> Array[int]:
+	var l: Array[int] = []
+	l.assign([150, 200, 300, 500, 1000, 1500, 2000].filter(func(h: int) -> bool: return h <= MapMaker.max_half()))
+	return l
+func _point() -> void:
+	picker.sizes = _sizes(); picker.half = _half; picker.built = _maps
+	picker.open({}, _place.text.strip_edges())
+func _picked(p: Dictionary) -> void:
+	picker.close()
+	if not p.has("half"): _addr.text = "%.6f, %.6f" % [p.lat, p.lon]; _build(); return
+	_half = p.half; _place.text = p.title
+	if maker.busy: return
+	_wait("ASKING OPENSTREETMAP")
+	maker.era = _era
+	_made(await maker.make_online(p, _half, _hills))
 func _get_city(c: Dictionary) -> void:
 	if maker.busy: return
 	_wait.call_deferred("BUILDING")
@@ -1147,7 +1174,7 @@ func _made(path: String) -> void:
 	_choose(path.get_file().get_basename())
 	refresh_maps()
 	if once: play.emit(path); return
-	_root("create"); _trail = [["main", 0]]; _sel = 6 if Settings.get_value("dev") else 5
+	_root("create"); _trail = [["main", 0]]; _sel = 7 if Settings.get_value("dev") else 6
 	_say("THE CITY IS BUILT", GOLD)
 func _pick_file() -> void:
 	var d := FileDialog.new()
@@ -1163,7 +1190,7 @@ func refresh_maps() -> void:
 func progress(text: String, share: float) -> void:
 	if _where == "" and share > 0.0: _where = str(Game.world.package.manifest.title) if Game.world and Game.world.package else ""
 	if _page != "load": _wait(text)
-	_busy_text = tr(text); _share = share
+	_busy_text = tr(text); _stage = text; _share = share
 	_sheet.queue_redraw()
 func failed(text: String) -> void: _scene = null; _where = ""; refresh_worlds(); _root(); _say(text)
 ## Back at the title: no city is running.
@@ -1366,7 +1393,8 @@ func _draw_load() -> void:
 	if _t - _tip_at > 9.0: _tip_at = _t; _tip = TIPS[(TIPS.find(_tip) + 1 + randi() % (TIPS.size() - 1)) % TIPS.size()]
 	var lines := _wrap(tr(_tip), minf(_w - 2.0 * m, 330.0))
 	for i in mini(3, lines.size()): _tx(Vector2(m, top + 46.0 + i * 11.0), lines[i], Color(INK, 0.9 * clampf((_t - _tip_at) * 3.0, 0.0, 1.0)), 0.95)
-	_tx(Vector2(m, _h - 32.0), _cut(_busy_text, _w - 2.0 * m - (120.0 if _rows else 0.0)), DIM, 0.8)
+	_fit(Vector2(m, _h - 40.0), tr(Waiting.line(_stage, _t)), GOLD, _w - 2.0 * m - (120.0 if _rows and not _upright() else 0.0), 0.0)
+	_tx(Vector2(m, _h - 29.0), _cut(_busy_text, _w - 2.0 * m - (120.0 if _rows else 0.0)), DIM, 0.8)
 	var bar := Rect2(m, _h - 18.0, _w - 2.0 * m, 3.0)
 	_sheet.draw_rect(bar, Color(INK, 0.14))
 	# It fills up, or runs to and fro while nobody knows how long it takes.
