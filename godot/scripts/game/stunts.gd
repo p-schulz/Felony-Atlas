@@ -36,7 +36,7 @@ func setup() -> void:
 		for i in range(0, n, maxi(1, n / 900)):
 			var j := (i * 7919 + 13) % n
 			var q := Vector2(raw[j * 2], raw[j * 2 + 1])
-			if absf(q.x) < lim and absf(q.y) < lim: list.append(q)
+			if absf(q.x) < lim and absf(q.y) < lim and not Game.world.works.floodlit(q): list.append(q)
 	for room: Vector2 in [Vector2(34, 32), Vector2(22, 24)]:
 		for q in list:
 			if ramps.size() >= MOST or room.x < 30.0 and ramps.size() >= 3: return

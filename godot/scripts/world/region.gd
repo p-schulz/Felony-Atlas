@@ -34,5 +34,5 @@ static func generator(country: Variant, lat: float, lon: float) -> String:
 	var r := of(country, lat, lon)
 	if r.is_empty(): return ""
 	r.streets.taxi = taxi(r)
-	return JSON.stringify({ "kinds": r.kinds, "streets": r.streets })
+	return JSON.stringify({ "kinds": r.kinds, "streets": r.streets, "arena": r.get("arena") })
 static func taxi(r := now) -> int: return r.taxi.hex_to_int() if r.has("taxi") else TAXI

@@ -107,6 +107,13 @@ struct DecoPlan {
 struct Extent2 { double l, r; };
 struct BridgeKind { double depth, parapet, parapet_w, span; };
 struct Deck { enum What { Road, Path, Rail }; Pts P; std::vector<Extent2> ext, top; const BridgeKind *kind; int f; What what; bool structure; std::string paving; };
+struct Arena {                                  // a stadium, or a hall for games (arenas.cpp)
+	bool hall = false, diamond = false;         // diamond: baseball, seats right up to the field
+	OsmRef osm;
+	Pts ground, hull;                           // what belongs to it; round the pitch
+	std::vector<Footprint> parts;               // what the map draws of its stands
+	double H = 0;
+};
 struct Gen {
 	MeshSet ms;
 	Net &net;
@@ -132,6 +139,7 @@ struct Gen {
 	std::vector<struct Regional> regional;
 	std::deque<struct DecoPlan> deco;           // deco.cpp; empty in a city of today
 	std::shared_ptr<SegmentGrid<char>> main_roads;
+	std::vector<Arena> arenas;
 	std::deque<struct Deck> decks;              // what runs above the ground; decks.cpp
 	struct OpenWall { Pt a, b; double deep; };
 	std::vector<OpenWall> open_walls;           // arcades and passages: no door there, but `deep` further in
@@ -320,6 +328,8 @@ void emit_fence(Gen &g, Places &pl, const HeightFn &surface, const Pts &line, co
 void emit_jersey(Gen &g, Places &pl, const HeightFn &surface, const Pts &line);
 bool has_sport(const Cover &c);                 // draws its own lines
 void emit_scenery(Gen &g, Places &pl, const HeightFn &surface);
+void plan_arenas(Gen &g);                       // arenas.cpp: before the houses are built; then
+void emit_arenas(Gen &g, Places &pl, const HeightFn &surface);
 void billboard(Gen &g, double x, double y, V2 n, double W, double z0, int f, int at = 0);
 double cover_z(std::string_view cls);           // draw order of a land cover or land use class, 0 if none
 double use_z(std::string_view cls);

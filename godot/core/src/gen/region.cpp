@@ -43,6 +43,12 @@ std::shared_ptr<RegionStyle> region_style(const std::string &text) {
 		if (const std::vector<double> &s = q["storeys"].numbers(); s.size() == 2) { l.lo = int(s[0]); l.hi = int(s[1]); }
 		l.cornice = q["cornice"].number(); l.tank = q["tank"].number(); l.stoop = q["stoop"].number(); l.bay = q["bay"].number(); l.porch = q["porch"].number(); l.low_bay = q["low_bay"].number(); l.door = q["door"].number();
 	}
+	if (const Json &q = j["arena"]; q.type == Json::Object) {
+		ArenaStyle &a = r->arena;
+		a.known = true; a.roof = q["roof"].str; a.cover = q["cover"].str; a.trim = q["trim"].str;
+		a.walls = picks(q["walls"]); a.drum = picks(q["drum"]); a.stripes = int(q["stripes"].number());
+		a.clear = q["clear"].truthy(); a.masts = q["masts"].truthy(); a.ribs = q["ribs"].truthy(); a.lights = q["lights"].truthy();
+	}
 	const Json &s = j["streets"];
 	r->far_signals = s["far_signals"].truthy(); r->poles = s["poles"].number(); r->taxi = int(s["taxi"].number(0xe9deb4));
 	r->lawns = s["lawns"].truthy(); r->signs = s["signs"].str; r->cycle = s["cycle"].str; r->name_signs = s["names"].truthy(); r->name_walls = s["on_walls"].truthy(); r->beacons = s["beacons"].truthy();

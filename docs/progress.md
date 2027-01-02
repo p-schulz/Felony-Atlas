@@ -1954,3 +1954,20 @@ Four more files beside `godot/regions/us.json`, and one more place in it. A city
 - **How**: `region.h` knows two more roofs, `ridge` (along the street) and `attic` (Paris); big crooked houses in the South get low tiled slopes
   around a flat middle. What hangs on the walls is `Fronts::Habits` (`core/src/view/fronts.h`), from `fronts` in the file. Signs are looked up by
   a list of prefixes, `qc us` for instance. New ones come from `tools/paint-signs.py`.
+
+## Stadiums and arenas
+
+- **Before**: an outline with a few grey slabs in it, as the map has nothing more. `leisure=stadium` without a building was a meadow.
+- **Now** (`core/src/gen/arenas.cpp`, part of `works`): around the biggest pitch inside a stadium, rays go outwards. Where a ray meets what the map draws
+  as grandstand or stadium (or as a long plain building beside the pitch, or as a building all round it), there is a stand: front wall, rows that rise more steeply towards the back, stairs, a glass band between two tiers, seats
+  in two club colours, a façade with storeys, gates in closed rings. Depth and height come from the map. You can walk up the rows.
+- Roofs and parts that the map has over the real stands are dropped, or they would lie on top of ours. Without any stands on the map, small
+  terraces go beside the pitch where there is room.
+- **Countries** (`arena` in `regions/*.json`; Germany and everyone else: the default in `arenas.cpp`): Germany a roof all round on masts, glass at its
+  edge; England separate stands with posts in front and a deep coloured fascia; France a curved roof and fins; Italy and Spain open bowls with
+  a roof over one side; America open, brick, floodlight masts.
+- **Halls**: a stadium or sports hall of 2,400 m² and more without a pitch becomes a drum: glass and columns below, panels with fins, a band of light,
+  a shallow dome, a canopy and the name towards the street.
+- Scoreboards behind both ends, hoardings around the pitch, two lamps over the grass at night. The name is the map's with "Names: real", else an invented one.
+- **Pitches**: American football has yard lines and the fork, baseball a diamond. Before, American football was marked out for soccer.
+- **Not there**: spectators, and a game.

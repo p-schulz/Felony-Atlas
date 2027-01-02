@@ -11,6 +11,7 @@
 		"works": {"walls": {"facade_industrial": 2, "facade_masonry@04": 2, "facade_brick_dark": 1}}
 	},
 	"streets": {"lawns": true, "signs": "gb eu", "names": "f4f4ee", "rim": "16181a", "on_walls": true, "caps": true, "dash": [2, 4], "kerb": 2, "zigzag": true, "beacons": true, "yield": "double"},
+	"arena": {"roof": "gable", "walls": {"facade_masonry@04": 2, "wall_plain@21": 1}, "drum": {"hall_grey": 1.5, "hall_blue": 1}, "trim": "concrete", "cover": "roof_metal@15", "stripes": 0, "lights": true},
 	"taxi": "17181b",
 	"red_roofs": 0.3,
 	"fronts": {"escapes": 0.3, "coolers": 0.15},

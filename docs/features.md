@@ -186,6 +186,7 @@ Everything, sorted. The short version is in the [README](../README.md#the-short-
 - **Proper steps.** People walk and run after animated clips instead of a formula. The formula took 276 steps a minute, which is a sewing machine. Jump while running and you leap.
 - **Pedestrians on e-scooters.** On the pavement. At you.
 - **Houses like over there.** American cities get brownstones with front steps, bay windows, porches, water tanks, signals across the junction and street names at the corner. Paris gets zinc roofs and iron balconies, England brick terraces with bay windows, Italy shutters and washing lines, Spain a balcony at every window. Road markings, signs and street names follow suit, and Québec stops at ARRÊT. What the map says about a house still wins.
+- **Stadiums and arenas.** Stands grow around the real pitch, built as the country builds them: a roof all round in Germany, four separate stands in England, open brick bowls in America. Floodlights, scoreboards, club colours. You can walk up the rows. Nobody is playing.
 - **Local services.** Police, ambulances and fire engines look like the country you are in, down to the uniforms. You get arrested in the right colours.
 - **Horns and sirens.** Honk and people jump, stare or shake a fist, in that order. With a siren the traffic makes room. In Germany this is called a Rettungsgasse and is considered fiction.
 - **Drinks.** Bars, pubs, clubs, restaurants, cafés. Two minutes per glass in which the street moves. Yes, you can still drive. No, you cannot.

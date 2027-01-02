@@ -5019,6 +5019,13 @@ func t_regions() -> void:
 			var x := lo + (i - 3.5) * 0.0004
 			var q := [at.call(la + 0.00015, x - 0.00006), at.call(la + 0.00015, x + 0.00006), at.call(la + 0.00024, x + 0.00006), at.call(la + 0.00024, x - 0.00006)]
 			way.call(q + [q[0]], { "building": "house" })
+		var ring := func(x: float, y: float, w: float, h: float) -> Array:
+			var q := [[-w, -h], [w, -h], [w, h], [-w, h]].map(func(o: Array) -> int: return at.call(la + (y + o[1]) / 110574.0, lo + (x + o[0]) / (111320.0 * cos(deg_to_rad(la)))))
+			return q + [q[0]]
+		way.call(ring.call(65, -70, 55, 45), { "leisure": "stadium", "name": "Old Ground" })
+		way.call(ring.call(65, -70, 34, 22), { "leisure": "pitch", "sport": "soccer" })
+		for y in [-103, -37]: way.call(ring.call(65, y, 40, 9), { "building": "grandstand" })
+		way.call(ring.call(-65, -70, 35, 30), { "building": "stadium", "name": "Ice Palace" })
 		var m := MapMaker.new()
 		add_child(m)
 		var path: String = await m._generate({ "lat": la, "lon": lo, "half": 130, "country": place[0], "title": "Crossing", "has_buildings": true }, JSON.stringify({ "elements": e }).to_utf8_buffer())
@@ -5029,6 +5036,8 @@ func t_regions() -> void:
 		p.open(path)
 		var heads: Array = p.json("traffic.json").heads
 		made[place[0]] = [p.json("objects.json").get("boards", []).filter(func(b: Dictionary) -> bool: return str(b.text).begins_with("street")).size(), heads.filter(func(h: Dictionary) -> bool: return h.get("arm", 0.0) != 0.0).size(), p.text("features.json").contains("pole:utility"), heads.size(), p.json("objects.json").get("doors", []).size()]
+		var played: Array = p.json("objects.json").get("boards", []).map(func(b: Dictionary) -> String: return str(b.text).get_slice("|", 0))
+		ok(played.count("arena") == 2 and played.count("score") == 2, "a stadium and a hall in " + place[0], played)
 		p.close(); DirAccess.remove_absolute(path)
 	ok(made.us[0] >= 4 and made.us[1] >= 3 and made.us[2], "names at the corner, signals beyond it, wires along it", made.us)
 	ok(made.de[0] == 0 and made.de[1] == 0 and not made.de[2] and made.de[3] > 0, "nothing of that in Stuttgart", made.de)

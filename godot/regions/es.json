@@ -11,6 +11,7 @@
 		"works": {"walls": {"facade_industrial": 2, "facade_masonry@09": 1.5, "facade_residential@27": 1}}
 	},
 	"streets": {"signs": "es eu", "names": "24478c", "rim": "f0efe8", "on_walls": true, "dash": [2, 5.5], "kerb": 1, "park": "marking_blue", "slow": ""},
+	"arena": {"roof": "main", "walls": {"wall_plain@22": 1, "facade_masonry@09": 1, "wall_plain@27": 1}, "drum": {"wall_plain@22": 1, "hall_white": 1}, "trim": "concrete", "cover": "steel_white", "stripes": 2, "ribs": true, "lights": true},
 	"taxi": "f0f0ec",
 	"red_roofs": 0.8,
 	"fronts": {"escapes": 0, "coolers": 4.0, "balconettes": 0.7, "rails": 0.15, "shutters": 0.15, "washing": 0.12, "sunshades": 0.55},

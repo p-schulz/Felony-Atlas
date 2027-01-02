@@ -4,9 +4,19 @@
 #include "kit.h"
 
 namespace osmcore::gen {
-struct RegionStyle {
-	enum Kind { Tower, Office, Block, Row, House, Shop, Works, KINDS };     // names: see region.cpp
+// Stadiums (arenas.cpp; regions/*.json, "arena").
+struct ArenaStyle {
 	struct Pick { std::string what; double upto; };
+	bool known = false;
+	std::string roof, cover, trim;              // all, main: over the main stand, gable: on posts with a deep edge, shell: a curved one, none
+	std::vector<Pick> walls, drum;              // outside of stands; of halls
+	int stripes = 0;                            // seats: 0 blocks here and there in the second colour, 1 in rings, 2 block by block
+	bool clear = false, masts = false, ribs = false, lights = false;      // glass at the edge of the roof; masts that carry it; fins outside; floodlights at the corners
+};
+struct RegionStyle {
+	ArenaStyle arena;
+	enum Kind { Tower, Office, Block, Row, House, Shop, Works, KINDS };     // names: see region.cpp
+	using Pick = ArenaStyle::Pick;
 	struct Look {
 		std::vector<Pick> walls, roofs, trims, flats;      // flats: of roofs that are flat
 		// "flat", "gabled", "hipped", "mixed"; "ridge": along its street; "attic": steep behind every free wall, flat above

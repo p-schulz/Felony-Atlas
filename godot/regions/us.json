@@ -11,6 +11,7 @@
 		"works": {"walls": {"facade_industrial": 2, "facade_masonry@04": 2, "facade_brick_dark": 1}, "roof": "flat", "tank": 0.1}
 	},
 	"streets": {"far_signals": true, "poles": 0.7, "lawns": true, "signs": "us", "names": "0b6b40", "cycle": "cycleway_green"},
+	"arena": {"roof": "none", "walls": {"facade_masonry@04": 2, "wall_plain@17": 1, "wall_plain@21": 1}, "drum": {"hall_white": 1.5, "wall_plain@17": 1, "hall_grey": 1}, "trim": "concrete", "cover": "roof_metal@21", "stripes": 0, "lights": true},
 	"taxi": "f0ae10",
 	"red_roofs": 0.06,
 	"fronts": {"escapes": 1.3, "coolers": 2.5},

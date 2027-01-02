@@ -18,6 +18,7 @@ const LOOK := { "de": [BLUE, YELLOW, "Ausfahrt"], "at": [BLUE, BLUE, "Ausfahrt"]
 	"pl": [BLUE, GREEN, "Zjazd"], "cz": [GREEN, BLUE, "Exit"], "sk": [GREEN, BLUE, "Výjazd"], "hu": [BLUE, GREEN, "Kijárat"], "si": [GREEN, BLUE, "Izhod"], "hr": [GREEN, BLUE, "Izlaz"], "gr": [GREEN, BLUE, "Exit"], "dk": [BLUE, BLUE, "Afkørsel"], "se": [GREEN, BLUE, "Avfart"], "no": [BLUE, YELLOW, "Avkjøring"], "fi": [GREEN, BLUE, "Exit"], "tr": [GREEN, BLUE, "Çıkış"] }
 
 var list: Array[Dictionary] = []
+var places: Array = []              # places.json, list: what stadiums are called
 var _look: Array = LOOK.de
 var _country := "de"
 var _plate := Color("0b6b40")       # of street names, and their rim: regions/*.json
@@ -82,8 +83,13 @@ func build(boards: Array, country: String) -> void:
 		mm.set_instance_color(i, Color(_board(it).srgb_to_linear(), 1.0 if _dark(_board(it)) else 0.0))
 		_tell(i)
 func _tell(i: int) -> void: _faces.multimesh.set_instance_custom_data(i, Color(list[i].slot, i, 0, 0))
-func _board(it: Dictionary) -> Color: return _plate if it.kind == "street" else _look[0] if it.motorway else _look[1]
+func _board(it: Dictionary) -> Color: return Color("14161b") if it.kind in ["arena", "score"] else _plate if it.kind == "street" else _look[0] if it.motorway else _look[1]
 
+## As the map of the game calls it, or what a stadium may be called.
+func _arena(it: Dictionary) -> String:
+	for p: Dictionary in places: if p.get("kind") == "stadium" and p.get("name", "") and Vector2(p.x - it.x, p.y - it.y).length() < 260.0: return p.name
+	if it.names and it.names[0] and Settings.get_value("names") == "real": return it.names[0]
+	return Names.invented("stadium", _country, snappedf(it.x, 400.0), snappedf(it.y, 400.0))
 func _dark(board: Color) -> bool: return board == YELLOW or board.get_luminance() > 0.7      # dark letters on it
 
 func step(dt: float, focus: Vector3) -> void:
@@ -205,6 +211,20 @@ func _face(it: Dictionary, W: float, H: float) -> void:
 		for i: int in it.metres:
 			var y: float = top + gap * (i + 1)
 			c.draw_colored_polygon([Vector2(e, y + s * 13 - 7), Vector2(W - e, y - s * 13 - 7), Vector2(W - e, y - s * 13 + 7), Vector2(e, y + s * 13 + 7)], ink)
+		return
+	if it.kind == "arena":
+		c.draw_rect(Rect2(0, 0, W, H), Color("14161b"))
+		c.draw_rect(Rect2(0, H * 0.88, W, H * 0.05), Color("d8b13c"))
+		_word(_arena(it).to_upper(), W / 2.0, H * 0.45, int(H * 0.66), W * 0.94, Color("f6f3e6"), true)
+		return
+	if it.kind == "score":
+		c.draw_rect(Rect2(0, 0, W, H), Color("08090b"))
+		c.draw_rect(Rect2(W * 0.02, H * 0.04, W * 0.96, H * 0.92), Color("343840"), false, 6.0)
+		_word(tr("HOME"), W * 0.25, H * 0.2, int(H * 0.15), W * 0.4, Color("e8e8e0"), true)
+		_word(tr("GUESTS"), W * 0.75, H * 0.2, int(H * 0.15), W * 0.4, Color("e8e8e0"), true)
+		for k in mini(2, it.names.size()): _word(it.names[k], W * (0.25 + 0.5 * k), H * 0.54, int(H * 0.46), W * 0.4, Color("ffb020"), true)
+		_word(":", W * 0.5, H * 0.5, int(H * 0.4), W * 0.1, Color("ffb020"), true)
+		_word("%d'" % it.metres, W * 0.5, H * 0.87, int(H * 0.14), W * 0.3, Color("7fe08a"), true)
 		return
 	_round(Rect2(e, e, W - 2 * e, H - 2 * e), board, 14)
 	var right: bool = it.arrow != "left"

@@ -10,6 +10,7 @@
 		"shop": {"flats": {"roof_flat@21": 2, "roof_flat@15": 1}, "walls": {"facade_stucco@25": 2, "facade_residential@22": 2, "facade_modern@27": 1}, "roof": {"ridge": 1, "flat": 1}, "roofs": {"roof_slate@05": 1}, "storeys": [1, 3]}
 	},
 	"streets": {"signs": "fr", "names": "1d3f8a", "rim": "1f6b45", "on_walls": true, "dash": [3, 10], "slow": ""},
+	"arena": {"roof": "shell", "walls": {"wall_plain@22": 2, "wall_plain@21": 1}, "drum": {"hall_white": 1, "wall_plain@22": 1}, "trim": "concrete", "cover": "steel_white", "stripes": 2, "ribs": true},
 	"taxi": "1f2124",
 	"red_roofs": 0.35,
 	"fronts": {"escapes": 0, "coolers": 0.2, "galleries": 0.3, "rails": 0.9, "shutters": 0.55, "washing": 0.02},

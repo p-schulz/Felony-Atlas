@@ -11,12 +11,23 @@ const WIND := Vector2(0.8, 0.35)
 var _lights: ShaderMaterial
 var _plumes: ShaderMaterial
 var _movers: Array[Dictionary] = []
+var _floods: Array[OmniLight3D] = []        # over the pitches of stadiums (kind 8)
 var _t := 0.0
 
 func build(mats: Materials, objects: Dictionary) -> void:
 	for c in get_children(): c.queue_free()
-	_movers.clear(); _lights = null; _plumes = null
-	var l: Array = objects.get("work_lights", [])
+	_movers.clear(); _floods.clear(); _lights = null; _plumes = null
+	var l: Array = []
+	var all: Array = objects.get("work_lights", [])
+	for i in range(0, all.size(), 4):
+		if int(all[i + 3]) != 8: l.append_array(all.slice(i, i + 4)); continue
+		var o := OmniLight3D.new()
+		o.position = World.to_godot(all[i], all[i + 1], all[i + 2])
+		o.light_color = Color(0.93, 0.96, 1.0)
+		o.omni_range = 68.0; o.omni_attenuation = 0.7; o.light_specular = 0.2; o.light_volumetric_fog_energy = 0.0
+		o.distance_fade_enabled = true; o.distance_fade_begin = 320.0; o.distance_fade_length = 80.0
+		o.visible = false
+		add_child(o); _floods.append(o)
 	if l:
 		_lights = Materials.shader("beacon")
 		_lights.render_priority = 6
@@ -51,6 +62,8 @@ func build(mats: Materials, objects: Dictionary) -> void:
 		add_child(o)
 		_movers.append({ "o": o, "kind": k, "yaw": m.yaw, "at": m.x + m.y })
 
+## In a stadium: no place for a ramp.
+func floodlit(q: Vector2) -> bool: return _floods.any(func(o: OmniLight3D) -> bool: return Vector2(o.position.x, -o.position.z).distance_to(q) < 75.0)
 func _many(n: int, mat: ShaderMaterial) -> MultiMesh:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
@@ -69,6 +82,7 @@ func step(dt: float, night: float, light: Vector3) -> void:
 	_t = fmod(_t + dt, 3600.0)
 	if _lights: _lights.set_shader_parameter("night", night); _lights.set_shader_parameter("flicker", 1.0 if Settings.get_value("flashes") else 0.0)
 	if _plumes: _plumes.set_shader_parameter("light", light)
+	for o in _floods: o.visible = night > 0.05; o.light_energy = 9.0 * night
 	for m in _movers:
 		var o: Node3D = m.o
 		match m.kind:

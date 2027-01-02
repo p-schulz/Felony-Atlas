@@ -232,6 +232,7 @@ func load_map(file: String, at := Vector2.ZERO) -> bool:
 	if not festive.is_inside_tree(): add_child(festive)
 	works.build(mats, objects)
 	if road_boards == null: road_boards = RoadBoards.new(mats); add_child(road_boards)
+	road_boards.places = city.get("list", [])
 	road_boards.build(objects.get("boards", []), str(m.get("country")))
 	progress.emit("Lights and signs", 0.9)
 	await get_tree().process_frame

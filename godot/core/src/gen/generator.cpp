@@ -1097,6 +1097,7 @@ struct Main {
 		emit_decks(g, footing(0.3), [this]() -> PierGrid & { return obstacles(); });
 			break;
 		case 2:
+		if (o.works && o.buildings) plan_arenas(g);
 		// Generic buildings take their style from the land use.
 		if (o.landuse && !g.uses.empty()) for (Footprint &fp : net.footprints) {
 			const double n = double(fp.outer.size());
@@ -1140,7 +1141,7 @@ struct Main {
 			break;
 		case 4:
 		if (o.subways && o.ground) { Places pl(g); emit_wells(g, pl, top); }
-		if (o.works) { Places pl(g); emit_works(g, pl, top); emit_airport(g, pl, top); }
+		if (o.works) { Places pl(g); if (o.buildings) emit_arenas(g, pl, [&](double x, double y) { return jmax(top(x, y), g.ground.sample(x, y)); }); emit_works(g, pl, top); emit_airport(g, pl, top); }
 		if (o.sites) { Places pl(g); emit_sites(g, pl, top); }
 		if (stopped()) return true;
 		if (o.landcover || o.trees || o.furniture || o.landuse || o.props || o.parked_vehicles) emit_landscape(g, top);
