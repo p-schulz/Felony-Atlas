@@ -1,6 +1,7 @@
 // The main pass (generator.js): junctions, streets, paths, crossings and squares become
 // meshes, then the other parts add rails, buildings, ground, landscape, signs and traffic.
-#include "gen.h"
+#include "region.h"
+#include "../util/json.h"
 
 namespace osmcore::gen {
 
@@ -430,7 +431,7 @@ struct Main {
 				ms.get("road", "road_shoulder").strip(A, B, f, [&](int m) { return Span(s * a[i + m], tA + cum[i + m]); }, [&](int m) { return Span(s * d[i + m], tA + cum[i + m]); });
 			}
 		}
-		const std::string cyc_mat = g.style.coloured_cycle ? "cycleway" : e.road_mat;
+		const std::string cyc_mat = g.region && !g.region->cycle.empty() ? g.region->cycle : g.style.coloured_cycle ? "cycleway" : e.road_mat;
 		if (cLw != 0 && !joined) ms.get("cycleway", cyc_mat).strip(Kl, Tl, f, uv(kL, 1), uv(tL, 1));
 		if (cRw != 0 && !joined) ms.get("cycleway", cyc_mat).strip(Tr, Kr, f, uv(tR, -1), uv(kR, -1));
 		if (p.tunnel) { ms.get("road", e.road_mat).strip(Ol, Kl, f, uv(bL, 1), uv(kL, 1)); ms.get("road", e.road_mat).strip(Kr, Or, f, uv(kR, -1), uv(bR, -1)); }
@@ -552,7 +553,7 @@ struct Main {
 		for (const ControlLine &c : e.ctl.lines) {
 			const double s = c.s - tA;
 			if (s < jmax(m0, 0.3) || s > jmin(m1, cum[last] - 0.3)) continue;
-			control_line(g, P, cum, s, c.lo, c.hi, c.kind == "stop", f);
+			control_line(g, P, cum, s, c.lo, c.hi, c.kind == "stop", f, c.to_end ? 1 : -1);
 		}
 		for (const Arrow &a : e.ctl.arrows) {
 			const double s = a.s - tA;
@@ -578,8 +579,18 @@ struct Main {
 			if (jmin(s, far) < m0 + 1 || jmax(s, far) > m1 - 1) return;
 			for (const Lane &l : list) stencil(buf, e.tp.P, e.tp.cum, s, l.u, dir, word, lw, f);
 		};
-		for (size_t k = 1; k + 1 < e.pts.size(); k++) if (zebra.count(e.pts[k].id)) for (bool to_end : { true, false }) put("SLOW", e.cum[k] - e.tp.tA - (to_end ? 1 : -1) * 16, to_end, lanes(to_end));
-		for (const ControlLine &l : e.ctl.lines) if (l.src == "stop") put("STOP", l.s - e.tp.tA - (l.to_end ? 1 : -1) * 6.5, l.to_end, lanes(l.to_end));
+		for (size_t k = 1; k + 1 < e.pts.size(); k++) if (zebra.count(e.pts[k].id)) for (bool to_end : { true, false }) put(g.style.slow.c_str(), e.cum[k] - e.tp.tA - (to_end ? 1 : -1) * 16, to_end, lanes(to_end));
+		if (g.style.zigzag && !p.oneway && lw > 2.2) for (size_t k = 1; k + 1 < e.pts.size(); k++) if (zebra.count(e.pts[k].id)) for (int way : { 1, -1 }) for (double lat : { p.travel / 2 - 0.4, 0.0, -p.travel / 2 + 0.4 }) {
+			Pts z;
+			for (int i = 0; i <= 8; i++) {
+				const double s = e.cum[k] - e.tp.tA + way * (3.2 + i * 1.6);
+				if (s < m0 + 0.5 || s > m1 - 0.5) break;
+				const OnLine q = point_off(e.tp.P, e.tp.cum, s, lat + (i & 1 ? 0.14 : -0.14));
+				z.push_back(pt(q.x, q.y, q.h));
+			}
+			if (z.size() > 2) ribbon(buf, z, 0.1, MARK_DH, f);
+		}
+		for (const ControlLine &l : e.ctl.lines) if (l.src == "stop") put(g.style.stop.c_str(), l.s - e.tp.tA - (l.to_end ? 1 : -1) * 6.5, l.to_end, lanes(l.to_end));
 		for (bool to_end : { true, false }) {
 			const BusDir &b = to_end ? p.bus_fwd : p.bus_bwd;
 			const std::vector<Lane> all = lanes(to_end);
@@ -1026,7 +1037,17 @@ struct Main {
 		for (Graph *gr : { &road, &path, &net.rail }) for (Edge &e : gr->edges) { e.cum = cumulative(e.pts); e.L = e.cum.back(); }
 		{
 		const Str cc(o.country);
+		if (!o.region.empty()) g.region = region_style(o.region);
 		g.style.us = o.marking_style == "us" || (o.marking_style == "auto" && cc.in({ "us", "ca" }));
+		if (g.region) {
+			const Json s = Json::parse(o.region)["streets"];
+			if (const auto &d = s["dash"].numbers(); d.size() == 2) { g.style.dash = d[0]; g.style.gap = d[1]; }
+			g.style.kerb = int(s["kerb"].number()); g.style.zigzag = s["zigzag"].truthy();
+			if (!s["park"].str.empty()) g.style.park = s["park"].str;
+			if (s["slow"].type == Json::String) g.style.slow = s["slow"].str;
+			if (!s["stop"].str.empty()) g.style.stop = s["stop"].str;
+			g.style.yield = s["yield"].str == "double" ? Style::Double : s["yield"].str == "teeth" ? Style::Teeth : Style::Blocks;
+		}
 		g.style.left_hand = o.driving_side == "left" || (o.driving_side == "auto" && left_hand_country(cc));
 		// Countries where cycle lanes are usually red or green, and bus lanes red.
 		g.style.coloured_cycle = cc.in({ "nl", "dk", "be", "fr", "us", "ca", "gb", "ie", "es", "pt", "au", "nz" });
@@ -1036,6 +1057,12 @@ struct Main {
 		// Land use around each road decides its asphalt and sidewalk paving.
 		parse_areas(net, g.covers, g.uses);
 		if (o.works) airport_covers(net, g.covers);
+		if (o.sites) for (size_t i = 0; i < g.covers.size();) {         // a basin is not a pond
+			if (!(g.covers[i].cls == "water" && g.covers[i].osm.tags && is_fountain(*g.covers[i].osm.tags))) { i++; continue; }
+			g.fountains.push_back(std::move(g.covers[i])); g.covers.erase(g.covers.begin() + long(i));
+		}
+		// Nothing grows in them.
+		for (const Cover &b : g.fountains) for (Cover &c : g.covers) if (c.outer.size() > 2 && std::all_of(b.outer.begin(), b.outer.end(), [&](const Pt &q) { return in_area(c, q.x, q.y); })) c.holes.push_back(b.outer);
 		if (o.sites) for (Cover &c : g.covers) if (c.osm.tags && Str((*c.osm.tags)["landuse"]).in({ "construction", "brownfield", "landfill", "quarry" })) c.cls = "site";
 		if (o.sites) for (Cover &c : g.covers) if (c.osm.tags && c.cls == "water" && (*c.osm.tags)["leisure"] == "swimming_pool") c.cls = "pool";
 		if (o.sites) for (const Way &w : net.osm->ways) if (w.tags["tourism"].in({ "camp_site", "caravan_site" }) && !w.tags["landuse"] && !w.tags["leisure"] && w.nodes.size() > 3 && w.nodes.front() == w.nodes.back()) {
@@ -1076,6 +1103,7 @@ struct Main {
 		emit_decks(g, footing(0.3), [this]() -> PierGrid & { return obstacles(); });
 			break;
 		case 2:
+		if (o.works && o.buildings) plan_arenas(g);
 		// Generic buildings take their style from the land use.
 		if (o.landuse && !g.uses.empty()) for (Footprint &fp : net.footprints) {
 			const double n = double(fp.outer.size());
@@ -1104,6 +1132,7 @@ struct Main {
 		if (o.buildings && o.roof_stairs) emit_roof_stairs(g, [&](double x, double y) { return jmax(top(x, y), G.sample(x, y)); }, [&](double x, double y) { return jmin(top(x, y), G.sample(x, y)); });
 		if (o.lifts && o.buildings) emit_lifts(g, [&](double x, double y) { return jmax(top(x, y), G.sample(x, y)); });
 		if (o.adverts && o.buildings) emit_billboards(g, [&](double x, double y) { return jmax(top(x, y), G.sample(x, y)); });
+		if (g.region && o.buildings) emit_region(g, [&](double x, double y) { return jmax(top(x, y), G.sample(x, y)); });
 		if (o.other_time() && o.buildings) emit_era(g, [&](double x, double y) { return jmax(top(x, y), G.sample(x, y)); });
 		if (stopped()) return true;
 		ParsedDistricts parsed;
@@ -1118,8 +1147,8 @@ struct Main {
 			break;
 		case 4:
 		if (o.subways && o.ground) { Places pl(g); emit_wells(g, pl, top); }
-		if (o.works) { Places pl(g); emit_works(g, pl, top); emit_airport(g, pl, top); }
-		if (o.sites) { Places pl(g); emit_sites(g, pl, top); }
+		if (o.works) { Places pl(g); if (o.buildings) emit_arenas(g, pl, [&](double x, double y) { return jmax(top(x, y), g.ground.sample(x, y)); }); emit_works(g, pl, top); emit_airport(g, pl, top); }
+		if (o.sites) { Places pl(g); emit_sites(g, pl, top); emit_monuments(g, pl, [&](double x, double y) { return jmax(top(x, y), g.ground.sample(x, y)); }); }
 		if (stopped()) return true;
 		if (o.landcover || o.trees || o.furniture || o.landuse || o.props || o.parked_vehicles) emit_landscape(g, top);
 		g.out.neon.insert(g.out.neon.begin(), neon.begin(), neon.end());
@@ -1127,6 +1156,7 @@ struct Main {
 			break;
 		case 5:
 		if (o.signs) emit_signs(g, top);
+		if (o.signs && g.region && g.region->name_signs) emit_name_signs(g, top);
 		if (o.signs && o.road_boards) emit_road_boards(g, top);
 		if (o.furniture && o.guard_rails) { Places pl(g); emit_guard_rails(g, pl, top); }
 		carve_cuts(g);

@@ -24,6 +24,7 @@ const Kind KINDS[PLANT_KINDS] = {
 	{ 0.7, 0.8, 0, 0, 0, 0, 0, 0, 0, 0 },                   // fern
 	{ 0.6, 0.45, 0, 0, 0, 0, 0, 0, 0, 0 },                  // tall grass
 	{ 0.5, 0.4, 0, 0, 0, 0, 0, 0, 0, 0 },                   // wild flowers
+	{ 13, 2.3, 0.84, 0.9, 0.2, 0, 0, 0, 0, 0 },              // palm: a mast and a mop
 };
 struct Random { uint32_t s; double operator()() { s ^= s << 13; s ^= s >> 17; s ^= s << 5; return (s >> 8) / 16777216.0; } double in(double a, double b) { return a + (b - a) * (*this)(); } };
 
@@ -123,6 +124,34 @@ void herb(Builder &B, int kind, const Kind &k, Random &rnd, bool far) {
 	}
 }
 
+// Fronds of two halves that hang from the middle, the lowest old and along the trunk.
+void palm(Builder &B, const Kind &k, Random &rnd, bool far) {
+	const double lean = rnd.in(0.2, 0.9), turn = rnd() * 6.283, top = k.H * 0.9;
+	auto stem = [&](double t) { return V3{ std::cos(turn) * lean * t * t, std::sin(turn) * lean * t * t, top * t }; };
+	std::vector<Builder::Knot> trunk;
+	for (int i = 0; i <= 7; i++) { const double t = i / 7.0; trunk.push_back({ stem(t), k.trunk * (i == 0 ? 1.5 : i == 7 ? 1.15 : 1 - 0.35 * t) }); }
+	B.tube(trunk, far ? 5 : 8);
+	const V3 heart = stem(1);
+	const int n = far ? 13 : 30, parts = far ? 2 : 4, cell = 9;
+	const double u = (cell % 4) / 4.0, v = (cell / 4) / 3.0;
+	for (int i = 0; i < n; i++) {
+		const double q = (i + 0.5) / n, a = i * 2.399963 + rnd.in(-0.2, 0.2), rise = 1.25 - 2.3 * q + rnd.in(-0.12, 0.12), len = k.R * rnd.in(1.0, 1.25) * (q > 0.85 ? 0.75 : 1), w = k.R * (far ? 0.30 : 0.21), id = rnd();
+		const V3 out{ std::cos(a), std::sin(a), 0 }, side{ -out.y, out.x, 0 };
+		int before = -1;
+		for (int j = 0; j <= parts; j++) {
+			const double t = double(j) / parts, far_ = std::sin(std::min(1.0, t * 0.9) * 1.5708) * len * std::max(0.35, 1 - 0.3 * std::fabs(rise));
+			const V3 p = heart + out * (far_ + 0.08) + V3{ 0, 0, len * (rise * t * 0.75 - 0.72 * t * t) };
+			const double wide = w * (j == 0 ? 0.55 : j == parts ? 0.5 : 1.0), y = v + 0.330 - 0.326 * t, sag = wide * 0.55;
+			const V3 nrm = (V3{ 0, 0, 1 } + out * (0.9 * t - 0.2)).unit();
+			const int e = B.put(p - side * wide - V3{ 0, 0, sag }, (nrm - side * 0.5).unit(), u + 0.004, y, id, 0.45 + 0.5 * t, cell / 16.0);
+			B.put(p, nrm, u + 0.125, y, id, 0.45 + 0.5 * t, cell / 16.0);
+			B.put(p + side * wide - V3{ 0, 0, sag }, (nrm + side * 0.5).unit(), u + 0.246, y, id, 0.45 + 0.5 * t, cell / 16.0);
+			if (before >= 0) for (int s : { 0, 1 }) B.m.idx.insert(B.m.idx.end(), { before + s, before + s + 1, e + s + 1, before + s, e + s + 1, e + s });
+			before = e;
+		}
+	}
+}
+
 } // namespace
 
 void plant_size(int kind, double &H, double &R) { H = KINDS[kind].H; R = KINDS[kind].R; }
@@ -134,6 +163,7 @@ PlantMesh plant(int kind, int seed, bool far) {
 	Builder B;
 	B.H = k.H;
 	if (kind == SPRUCE) { spruce(B, k, rnd, far); return std::move(B.m); }
+	if (kind == PALM) { palm(B, k, rnd, far); return std::move(B.m); }
 	if (kind >= FERN) { herb(B, kind, k, rnd, far); return std::move(B.m); }
 	const bool bush = kind == SHRUB || kind == BLOOM;
 	static const int CELL[PLANT_KINDS] = { 0, 1, 2, 2, 3, 4, 5, 6, 7, 8 };

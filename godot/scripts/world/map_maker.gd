@@ -13,7 +13,7 @@ const KEEP_DAYS := 30
 const KEEP_MB := 200
 const CITIES := "res://cities/"      # map data that came with the game
 ## Which of server/queries/ the generator's question is. A new one gets the next number.
-const QUERY := 4
+const QUERY := 5
 ## Road segments longer than this many metres are bent into curves; 0 keeps them straight.
 const SMOOTH := 10.0
 const FILES: Array[String] = ["osm", "xml", "json", "gz", "fmap"]
@@ -286,6 +286,7 @@ func _generate(o: Dictionary, osm: PackedByteArray, tiles := {}) -> String:
 	o.name = "%s-%d-%s" % [slug if slug else "map", 2 * o.half, ("%.3f,%.3f" % [o.lat, o.lon]).md5_text().left(5)]
 	o.smooth = SMOOTH
 	if era: o.name += "-" + era; o.era = era; o.merge(Era.of(era).generator())
+	else: o.region = Region.generator(o.get("country"), o.lat, o.lon)
 	var path: String = DIR + o.name + ".fmap"
 	_gen = ClassDB.instantiate("OsmGenerator")
 	_gen.begin(o, osm, tiles)

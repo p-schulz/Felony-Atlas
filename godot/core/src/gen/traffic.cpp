@@ -1,7 +1,7 @@
 // Traffic graph from the generated network (traffic/graph.js): lanes, junction connectors
 // with conflict zones and priorities, signal controllers, crosswalks, the walking graph, and
 // the railway graph (traffic/rail.js).
-#include "gen.h"
+#include "region.h"
 
 namespace osmcore::gen {
 namespace {
@@ -467,10 +467,30 @@ struct Builder {
 				const V2 t = heading(L.pts[std::max(0, q.seg)], L.pts[std::min(int(L.pts.size()) - 1, q.seg + 1)]), side = lh ? V2{ -t.y, t.x } : V2{ t.y, -t.x };
 				const int outer = L.to_end != lh ? -1 : 1;
 				const double off = std::fabs((outer < 0 ? p.hwR : p.hwL) * outer - L.u) + 0.6;
-				out.heads.push_back({ q.x + side.x * off, q.y + side.y * off, q.h + hc, fd::atan2(-t.y, -t.x), sig->c, L.sig.g, 0 });
+				SignalHead hd{ q.x + side.x * off, q.y + side.y * off, q.h + hc, fd::atan2(-t.y, -t.x), sig->c, L.sig.g, 0 };
+				if (g.region && g.region->far_signals) beyond(hd, { q.x, q.y }, t, side, V2{ in.j->x, in.j->y }, off - 0.6);
+				out.heads.push_back(hd);
 			}
 		}
 		for (Path &P : all) if (!P.conn) P.vc = curve_speeds(P.pts, P.vmax);
+	}
+	// Traffic lights as in America: on the other side of the junction, on an arm over the lanes they are for.
+	std::unique_ptr<SegmentGrid<double>> lanes_;
+	void beyond(SignalHead &h, V2 stop, V2 t, V2 side, V2 middle, double lane) {
+		if (!lanes_) {
+			lanes_ = std::make_unique<SegmentGrid<double>>(30);
+			for (const Edge &e : g.net.road.edges) if (!e.prof.tunnel) for (size_t k = 0; k + 1 < e.pts.size(); k++) lanes_->insert(e.pts[k], e.pts[k + 1], jmax(e.prof.hwL, e.prof.hwR));
+		}
+		auto street = [&](double x, double y) { for (auto *it : lanes_->query(x, y, 25)) { const Near c = closest_on_segment(x, y, it->a, it->b); if (jhypot(c.x - x, c.y - y) < it->data + 0.45) return true; } return false; };
+		const double D = (middle.x - stop.x) * t.x + (middle.y - stop.y) * t.y;
+		if (D < 2 || D > 26) return;
+		for (double d = 2 * D; d < 2 * D + 7; d += 1.5) for (double off = lane + 0.6; off < lane + 6.5; off += 0.5) {
+			const double x = stop.x + t.x * d + side.x * off, y = stop.y + t.y * d + side.y * off;
+			if (street(x, y)) continue;
+			h.x = x; h.y = y;
+			h.arm = (lh ? -1 : 1) * jmin(9.0, off + 0.2);
+			return;
+		}
 	}
 	// Which of two connectors at the same junction yields (true: C yields to D).
 	bool yields(const Path &C, const Path &D) const {

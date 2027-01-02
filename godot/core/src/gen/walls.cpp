@@ -130,9 +130,10 @@ std::string wall_of(const Gen &g, const Tags &t, const Tags *whole, Str type, do
 		else if (is_listed && !works) base = render || !bricks ? "facade_stucco" : "facade_masonry";
 		else if (render) base = "facade_residential";
 	}
-	if (own < 0) return base.empty() ? usual : base;
+	const std::string bare = usual.substr(0, usual.find('@'));      // it may come with a colour of its own (region.cpp)
+	if (own < 0) return base.empty() || base == bare ? usual : base;
 	if (base.empty()) {
-		base = usual;
+		base = bare;
 		if (base == "facade_brick" || base == "facade_brick_dark") base = ruddy(own) && dice(id, 2) < 0.7 ? "facade_masonry" : "facade_residential";
 		else if (base == "facade_commercial") base = greyish(own) && dice(id, 2) < 0.5 ? "facade_metal" : dice(id, 2) < 0.8 ? "facade_modern" : "facade_stone";
 		else if (base.compare(0, 5, "hall_") == 0) base = "facade_industrial";

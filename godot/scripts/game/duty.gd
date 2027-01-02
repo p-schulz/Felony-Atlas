@@ -59,7 +59,7 @@ func setup() -> void:
 			if out.all(func(o: CarBody) -> bool: return Vector2(o.x - c.x, o.y - c.y).length() > 90.0): out.append(c)
 		for c in out: from.erase(c)
 		return out
-	for c: CarBody in some.call(cars, clampi(cars.size() / 12, 1, 4)): c.service = 1; c.color = 0xe9deb4
+	for c: CarBody in some.call(cars, clampi(cars.size() / 12, 1, 4)): c.service = 1; c.color = Region.taxi()
 	for c: CarBody in some.call(cars, clampi(cars.size() / 30, 1, 2)): c.police = true; c.color = 0xeef0f2; c.hp = Classic.POLICE_HP
 	for c: CarBody in some.call(vans, 1): c.ambulance = true; c.color = 0xf4f3ee
 	_engine()

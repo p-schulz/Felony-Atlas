@@ -28,6 +28,10 @@ struct Fronts {
 	std::vector<Door> doors;
 	// What is in the way of a balcony: walls, stairs, bridges, billboards. Half metres -> from, to.
 	std::unordered_map<int64_t, std::pair<float, float>> solid;
+	// What is usual in the country (regions/*.json, "fronts"): how many more or fewer fire escapes and coolers;
+	// then the share of houses with balconies along the whole second and last floor, with rails before the
+	// windows, with a small balcony at every window, with shutters, with washing out, with awnings on balconies.
+	struct Habits { float escapes = 1, coolers = 1, galleries = 0, rails = 0, balconettes = 0, shutters = 0, washing = 0, sunshades = 0; } habits;
 	void block(float x, float z, float lo, float hi);
 	bool free(float x, float z, float lo, float hi) const;
 };

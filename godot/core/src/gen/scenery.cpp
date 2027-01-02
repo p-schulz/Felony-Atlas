@@ -199,6 +199,7 @@ struct Pitch : Scene {
 	}
 };
 // The sports of a pitch as far as they leave a mark; false: nothing known.
+Pt centroid_of(const Pts &p) { Pt c; for (const Pt &q : p) { c.x += q.x / double(p.size()); c.y += q.y / double(p.size()); } return c; }
 bool pitch(Scene &s, const Cover &cover, const std::vector<const Barrier *> &fences) {
 	Gen &g = s.g;
 	const Str sport = cover.osm.tags ? (*cover.osm.tags)["sport"] : Str(), kind = cover.osm.tags ? (*cover.osm.tags)["leisure"] : Str();
@@ -214,6 +215,53 @@ bool pitch(Scene &s, const Cover &cover, const std::vector<const Barrier *> &fen
 	if (has("table_tennis")) {
 		const int n = int(std::clamp(std::floor(c.L / 6), 1., 4.));
 		for (int i = 0; i < n; i++) { const Pt q = p.at((i - (n - 1) / 2.0) * c.L / n, 0); if (in_area(cover, q.x, q.y)) p.ping_pong((i - (n - 1) / 2.0) * c.L / n, 0, c.u); }
+		return true;
+	}
+	if (has("baseball") || has("softball")) {       // a diamond in the corner that is nearest to a right angle and furthest out
+		const Pts &P = cover.outer;
+		const size_t n = P.size();
+		Pt home;
+		V2 way{ 1, 0 };
+		double best = -INF;
+		const Pts H = convex_hull(P);
+		// Where the map draws sand, home is there. The smallest: the mound; the largest may be the track along the fence.
+		const Cover *dirt = nullptr;
+		for (const Cover &o : g.covers) if (&o != &cover && o.outer.size() > 2 && o.osm.tags && (*o.osm.tags)["natural"] == "sand" && o.area > 8 && (!dirt || o.area < dirt->area)) { const Pt m = centroid_of(o.outer); if (point_in_ring(m.x, m.y, H)) dirt = &o; }
+		Pt there; if (dirt) there = centroid_of(dirt->outer);
+		for (size_t i = 0; i < H.size(); i++) {
+			// Corners may be rounded: what the sides five metres away say.
+			const Pt &b = H[i];
+			const Pt *l = nullptr, *r = nullptr;
+			for (size_t k = 1; k < H.size() && !r; k++) if (dist(H[(i + k) % H.size()], b) > 25) r = &H[(i + k) % H.size()];
+			for (size_t k = 1; k < H.size() && !l; k++) if (dist(H[(i + H.size() - k) % H.size()], b) > 25) l = &H[(i + H.size() - k) % H.size()];
+			if (!l || !r) continue;
+			const V2 s = norm(l->x - b.x, l->y - b.y), t = norm(r->x - b.x, r->y - b.y);
+			const double square = 1 - std::fabs(s.x * t.x + s.y * t.y), q = square * 100 + dist(b, pt(c.x, c.y)) * 0.6 - (dirt ? dist(b, there) * 4 : 0);
+			if (q > best) { best = q; way = norm(s.x + t.x, s.y + t.y); home = pt(b.x + way.x * 16, b.y + way.y * 16); }
+		}
+		if (best == -INF || n < 3) return false;
+		const double k = A > 6000 ? 1 : 0.67, B = 27.43 * k;
+		p.c = { home.x, home.y, way, { -way.y, way.x }, 2, 2, 1 };
+		auto spread = [&](const Pts &q, const char *m, double up) { MeshBuf &b = g.ms.get("landcover", m); Pts o; std::vector<Span> uv; for (const Pt &e : q) { Pt z = e; z.h = s.surface(e.x, e.y) + p.lift + 0.035 + up; o.push_back(z); uv.push_back({ e.x, e.y }); } b.face(o, pt(0, 0, 1), p.lines, &uv); };
+		auto fan = [&](double a, double b, double r, double from, double to, const char *m, double up) {       // in small pieces, as the ground is not flat
+			const int rings = std::max(1, int(r / 4));
+			for (int j = 0; j < rings; j++) for (int i = 0; i < 20; i++) {
+				const double w = from + (to - from) * i / 20, v = from + (to - from) * (i + 1) / 20, r0 = r * j / rings, r1 = r * (j + 1) / rings;
+				if (j) spread({ p.at(a + fd::cos(w) * r0, b + fd::sin(w) * r0), p.at(a + fd::cos(w) * r1, b + fd::sin(w) * r1), p.at(a + fd::cos(v) * r1, b + fd::sin(v) * r1), p.at(a + fd::cos(v) * r0, b + fd::sin(v) * r0) }, m, up);
+				else spread({ p.at(a, b), p.at(a + fd::cos(w) * r1, b + fd::sin(w) * r1), p.at(a + fd::cos(v) * r1, b + fd::sin(v) * r1) }, m, up);
+			}
+		};
+		const double D = B * 0.7071, e = PI / 4;
+		fan(0, 0, B * 1.42, -e, e, "sand", 0); fan(0, 0, 4 * k, 0, 2 * PI, "sand", 0.02);
+		for (int i = 0; i < 6; i++) for (int j = 0; j < 6; j++) {
+			auto in = [&](int a, int b) { const double u = a / 6. * D * 0.82, v = b / 6. * D * 0.82; return p.at(D * 0.18 + u + v, v - u); };
+			spread({ in(i, j), in(i + 1, j), in(i + 1, j + 1), in(i, j + 1) }, "pitch", 0.012);
+		}
+		fan(18.4 * k, 0, 2.7 * k, 0, 2 * PI, "sand", 0.02);
+		const double foul = jmax(40, c.L * 0.62);
+		for (int i : { -1, 1 }) for (int j = 0; j < 12; j++) { Pt a = p.at(foul * 0.7071 * j / 12, i * foul * 0.7071 * j / 12), b = p.at(foul * 0.7071 * (j + 1) / 12, i * foul * 0.7071 * (j + 1) / 12); const V2 t = norm(b.x - a.x, b.y - a.y); Pts q{ pt(a.x - t.y * 0.06, a.y + t.x * 0.06), pt(a.x + t.y * 0.06, a.y - t.x * 0.06), pt(b.x + t.y * 0.06, b.y - t.x * 0.06), pt(b.x - t.y * 0.06, b.y + t.x * 0.06) }; spread(q, "marking_white", 0.03); }
+		const Pt at[] = { p.at(0, 0), p.at(D, -D), p.at(2 * D, 0), p.at(D, D) };
+		for (const Pt &q : at) s.g.ms.get("landcover", "marking_white").face({ pt(q.x - way.x * 0.4, q.y - way.y * 0.4, q.h + p.lift + 0.08), pt(q.x + way.y * 0.4, q.y - way.x * 0.4, q.h + p.lift + 0.08), pt(q.x + way.x * 0.4, q.y + way.y * 0.4, q.h + p.lift + 0.08), pt(q.x - way.y * 0.4, q.y + way.x * 0.4, q.h + p.lift + 0.08) }, pt(0, 0, 1), p.lines);
 		return true;
 	}
 	if (c.fill < 0.8 || c.L > 135 || c.L < 9 || c.W < 6) return false;
@@ -232,6 +280,18 @@ bool pitch(Scene &s, const Cover &cover, const std::vector<const Barrier *> &fen
 			p.court_net(12.8 * k, 0.05, 1.0);
 		}
 		cage = true;
+	} else if (has("american_football") || has("canadian_football") || has("gridiron")) {
+		const double k = jmin(1, jmin(L / 109.7, W / 48.8)), a = 54.86 * k, b = 24.4 * k, z = a - 9.14 * k;
+		p.rect(-a, -b, a, b);
+		for (int i = -10; i <= 10; i++) p.line(z * i / 10, -b, z * i / 10, b, i % 10 ? 0.1 : 0.2);
+		for (int i = -49; i <= 49; i++) if (i % 5) for (double e : { -b + 0.3, -3.0 * k, 3.0 * k, b - 0.9 }) p.line(z * i / 50, e, z * i / 50, e + 0.6, 0.1);
+		for (int e : { -1, 1 }) {               // the fork
+			p.f = g.feat("furniture", "goal");
+			const Pt q = p.at(e * (a + 1.6), 0), m = p.at(e * (a + 0.2), 0, 3.05), l = p.at(e * (a + 0.2), -2.82, 3.05), r = p.at(e * (a + 0.2), 2.82, 3.05);
+			p.bar("furniture", "paint_yellow", q, up(q, 2.6), 0.2); p.bar("furniture", "paint_yellow", up(q, 2.6), m, 0.16); p.bar("furniture", "paint_yellow", l, r, 0.13);
+			for (const Pt *o : { &l, &r }) p.bar("furniture", "paint_yellow", *o, up(*o, 7), 0.1);
+			g.out.points.insert(g.out.points.end(), { q.x, q.y, 0.25 });
+		}
 	} else if (has("volleyball") || has("badminton")) {
 		const double k = jmin(1, jmin(L / 18, W / 9));
 		p.rect(-9 * k, -4.5 * k, 9 * k, 4.5 * k); p.court_net(9.6 * k, 1.4, 2.4);

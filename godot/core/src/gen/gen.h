@@ -75,6 +75,7 @@ struct Objects {
 	std::vector<double> work_lights, stacks;    // x, y, h, kind (works.cpp, Light); x, y, h, r, steam
 	std::vector<Mover> movers;
 	std::vector<Board> boards;
+	std::vector<double> statues, jets;          // monuments.cpp: x, y, h, yaw, who, scale, material; x, y, h, r, up, out, drop
 	struct Gate { double x, y, h, yaw, len; std::vector<int> nodes; };      // a barrier at a level crossing: its post, where the arm points
 	std::vector<Gate> gates;
 	struct Stand { double x, y, h, yaw; std::string kind; };
@@ -89,6 +90,8 @@ struct Objects {
 	std::vector<RoofPath> stairs, roof_links;
 };
 
+// A house that looks like its part of the world, kept until the ground is known. kind: RegionStyle::Kind.
+struct Regional { const Footprint *fp; int kind, f; double id, top, base; bool flat, cornice; Pts outer; std::string wall, roof; std::vector<Spot> units; double attic = 0; double slope = 0, half = 0; V2 along{ 1, 0 }; Pt mid; bool across = false; };      // attic: how high its steep roof is; of a ridge: m up per m, half the width below it, its course and middle, across the street
 // What a house of Nocturne gets on top (deco.cpp): steps of a tower, from and to what height above the street, and a style.
 struct DecoPlan {
 	struct Step { Pts ring; double z0, z1; };
@@ -105,6 +108,13 @@ struct DecoPlan {
 struct Extent2 { double l, r; };
 struct BridgeKind { double depth, parapet, parapet_w, span; };
 struct Deck { enum What { Road, Path, Rail }; Pts P; std::vector<Extent2> ext, top; const BridgeKind *kind; int f; What what; bool structure; std::string paving; };
+struct Arena {                                  // a stadium, or a hall for games (arenas.cpp)
+	bool hall = false, diamond = false;         // diamond: baseball, seats right up to the field
+	OsmRef osm;
+	Pts ground, hull;                           // what belongs to it; round the pitch
+	std::vector<Footprint> parts;               // what the map draws of its stands
+	double H = 0;
+};
 struct Gen {
 	MeshSet ms;
 	Net &net;
@@ -112,7 +122,8 @@ struct Gen {
 	Style style;
 	std::vector<Feature> features;
 	Objects out;
-	std::vector<Cover> covers, uses, urban;
+	std::vector<Cover> covers, uses, urban, fountains;
+	std::vector<Spot> monuments;                // where trees keep away (monuments.cpp)
 	std::deque<Pts> stair_footprints;           // a deque: Places keeps pointers into it while wells.cpp adds more
 	std::deque<Footprint> shells;               // houses the map does not have yet (sites.cpp)
 	std::deque<Pts> work_footprints;            // likewise, of what works.cpp and airport.cpp put up
@@ -126,8 +137,11 @@ struct Gen {
 	std::function<bool(const Pt &, const Footprint *)> old_town_other;       // is p in a house other than this?
 	std::unordered_set<const Footprint *> walled;       // houses with walls that stand on the ground
 	std::shared_ptr<class Masonry> masonry;
+	std::shared_ptr<struct RegionStyle> region; // region.h; null: houses as ever
+	std::vector<struct Regional> regional;
 	std::deque<struct DecoPlan> deco;           // deco.cpp; empty in a city of today
 	std::shared_ptr<SegmentGrid<char>> main_roads;
+	std::vector<Arena> arenas;
 	std::deque<struct Deck> decks;              // what runs above the ground; decks.cpp
 	struct OpenWall { Pt a, b; double deep; };
 	std::vector<OpenWall> open_walls;           // arcades and passages: no door there, but `deep` further in
@@ -152,7 +166,7 @@ bool lane_interval(const Profile &p, bool toward_end, bool left_hand, Span &iv);
 struct Zones { std::vector<Span> fwd, bwd; };
 void lane_markings(Gen &g, const Pts &P, const Frames &fr, const Profile &p, int f, const Zones &z);
 void parking_marks(Gen &g, const Pts &P, const Cum &cum, const Profile &p, int f, const std::vector<double> &bL, const std::vector<double> &bR);
-void control_line(Gen &g, const Pts &P, const Cum &cum, double s, double lo, double hi, bool stop, int f);
+void control_line(Gen &g, const Pts &P, const Cum &cum, double s, double lo, double hi, bool stop, int f, int dir = 1);
 std::vector<std::string> turn_kinds(std::string_view v);
 void turn_arrow(Gen &g, const Pts &P, const Cum &cum, double s0, int sign, double u, const std::vector<std::string> &kinds, int f);
 void crossing_marks(Gen &g, const Pts &P, const std::string &style, double width, int f);
@@ -316,6 +330,11 @@ void emit_fence(Gen &g, Places &pl, const HeightFn &surface, const Pts &line, co
 void emit_jersey(Gen &g, Places &pl, const HeightFn &surface, const Pts &line);
 bool has_sport(const Cover &c);                 // draws its own lines
 void emit_scenery(Gen &g, Places &pl, const HeightFn &surface);
+bool is_fountain(const Tags &t);                // monuments.cpp
+bool is_tap(const Tags &t);                     // one drinks from it
+void emit_monuments(Gen &g, Places &pl, const HeightFn &surface);
+void plan_arenas(Gen &g);                       // arenas.cpp: before the houses are built; then
+void emit_arenas(Gen &g, Places &pl, const HeightFn &surface);
 void billboard(Gen &g, double x, double y, V2 n, double W, double z0, int f, int at = 0);
 double cover_z(std::string_view cls);           // draw order of a land cover or land use class, 0 if none
 double use_z(std::string_view cls);
@@ -402,6 +421,7 @@ struct Front;                                   // kit.h
 struct Block { const Pts *outer; double top; const Footprint *fp; bool raised; };       // a house as others see it
 std::vector<Block> blocks_of(const Gen &g);
 bool stairs_at(const Gen &g, const Pt &p);
+void emit_region(Gen &g, const HeightFn &ground_at);  // region.cpp
 void emit_era(Gen &g, const HeightFn &ground_at);  // era.cpp
 bool plan_deco(Gen &g, const Footprint &fp, const Pts &outer, double area, double height, DecoPlan &P);      // deco.cpp; false: it stays as it is
 void emit_deco(Gen &g, const HeightFn &ground_at, const std::function<bool(const Footprint *, const Front &, double s, double z, double out)> &open);
@@ -434,7 +454,7 @@ struct TrafficPath {
 };
 struct Phase { double d; std::vector<int> v, p; };
 struct Controller { int id; bool mid; double x, y; std::vector<Phase> phases; double cycle, offset; std::vector<int64_t> junctions; };
-struct SignalHead { double x, y, h, yaw; int c, g, ped; };
+struct SignalHead { double x, y, h, yaw; int c, g, ped; double arm = 0; };      // arm: m it reaches over the street, to the right of where it looks
 struct Crosswalk {
 	struct Path { int p; double s, q, hw; };
 	int id; std::string kind; int edge; double s, w, x, y, h, lat_a, lat_b; bool has_ctl = false; Signal ctl{ 0, 0 }; std::vector<Path> paths; bool has_node = false; int64_t node = 0; double tx, ty; int link = -1;

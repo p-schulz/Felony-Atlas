@@ -17,6 +17,8 @@ class Jet:
 
 var list: Array[Jet] = []
 var _mist := 0.0
+var _hush := 0.0
+var _murmur := [Vector3.ZERO, 0.0]
 
 func burst(x: float, y: float, h: float) -> void:
 	if list.size() >= MOST: _end(list[0])
@@ -63,7 +65,11 @@ func update(dt: float) -> void:
 	if _mist <= 0.0 and Game.traffic:      # people walk around it
 		_mist = 1.5
 		for j in list: if j.t < LIFE: Game.traffic.scare(j.at.x, j.at.y, 3.0, 2.0)
-	Game.sound.flow(near.at if near else Vector3.ZERO, clampf((LIFE - near.t) / FADE, 0.0, 1.0) if near else 0.0)
+	if near: Game.sound.flow(near.at, clampf((LIFE - near.t) / FADE, 0.0, 1.0)); return
+	# Those that are meant to run.
+	_hush -= dt
+	if _hush <= 0.0: _hush = 0.25; _murmur = Game.world.monuments.murmur(me.x, me.y, Game.player.h)
+	Game.sound.flow(_murmur[0], _murmur[1])
 
 func _end(j: Jet) -> void: j.puddle.queue_free(); list.erase(j)
 func clear() -> void:

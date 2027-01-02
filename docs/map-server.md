@@ -227,7 +227,7 @@ Both databases for the whole world on a dedicated machine with fast SSDs. Look u
 
 | Route | Answer |
 |---|---|
-| `/v1/map?lat=&lon=&half=&q=4` | Overpass JSON, gzip. `half` in metres, up to 2000. `q`: which file in `queries/` |
+| `/v1/map?lat=&lon=&half=&q=5` | Overpass JSON, gzip. `half` in metres, up to 2000. `q`: which file in `queries/` |
 | `/v1/search?text=&lang=` | `{ lat, lon, title, country }`, or `{}` |
 | `/v1/name?lat=&lon=&lang=` | The same as the search, for a point: the town or quarter around it |
 | `/v1/tile/z/x/y` | PNG, 256 x 256, up to zoom 18 |

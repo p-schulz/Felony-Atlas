@@ -12,6 +12,7 @@ namespace osmcore {
 
 struct MapSpec {
 	double lat = 0, lon = 0, half = 300;
+	std::string region;                        // regions/*.json for this place
 	std::string country, name, title;           // country: ISO code in lower case, or empty
 	bool has_buildings = false;                 // asked for buildings, so none means "none here"
 	double smooth_segment = -1;                 // overrides the option of that name if >= 0

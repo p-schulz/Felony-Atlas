@@ -1,7 +1,7 @@
 // What stands around in a town and beside it (option sites; the web edition has none of it): café
 // terraces, taxi ranks, car washes; allotments with sheds, campsites, open-air pools.
 #include "../traffic/traffic_sim.h"
-#include "kit.h"
+#include "region.h"
 
 namespace osmcore::gen {
 namespace {
@@ -138,7 +138,7 @@ struct Town {
 				for (double e : { -2.95, 2.95 }) rect(m, c.x + u.x * e, c.y + u.y * e, u, 0.1, 2.3, h + 0.02 + MARK_DH, f);
 				if (k == 0 || r() < 0.85) {
 					const VehicleType &T = VEHICLE_TYPES[0];
-					g.out.parked.push_back({ c.x, c.y, h, fd::atan2(u.y * dir, u.x * dir), false, 4.6, T.W, T.H, 0xe9deb4, "taxi" });
+					g.out.parked.push_back({ c.x, c.y, h, fd::atan2(u.y * dir, u.x * dir), false, 4.6, T.W, T.H, g.region ? g.region->taxi : 0xe9deb4, "taxi" });
 				}
 				avoid.push_back({ c.x, c.y, 4 });
 			}

@@ -112,6 +112,16 @@ godot --headless --path godot --script res://tests/pack_people.gd -- "$PWD/peopl
 godot --headless --path godot --script res://tests/pack_lods.gd -- "$PWD/people-raw"
 ```
 
+Statues likewise, also with Blender's Python module:
+
+```bash
+python3 tools/build-statues.py statues-raw
+```
+
+```bash
+godot --headless --path godot --script res://tests/pack_statues.gd -- "$PWD/statues-raw"
+```
+
 Heads, hands and the folds of clothes come from Blender's Python module (needs Python 3.13, about four minutes; results are in the repository, so only
 after changing a shape). Then the four steps above again:
 

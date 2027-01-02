@@ -1,0 +1,157 @@
+{
+	"name": "North America",
+	"countries": ["us", "ca"],
+	"kinds": {
+		"tower": {"walls": {"facade_glass": 4, "facade_commercial": 2, "facade_stone@22": 1, "facade_concrete@21": 1, "facade_metal@05": 0.5, "facade_masonry@06": 0.5}, "roof": "flat"},
+		"office": {"walls": {"facade_masonry@04": 2, "facade_masonry@06": 1, "facade_stone@22": 1.5, "facade_commercial": 2, "facade_concrete@17": 1, "facade_stucco@22": 0.5}, "roof": "flat", "trims": {"wall_plain@22": 2, "wall_plain@07": 1, "wall_plain@05": 1}, "cornice": 0.5, "tank": 0.05},
+		"block": {"walls": {"facade_masonry@04": 3, "facade_masonry@06": 2, "facade_masonry@09": 1, "facade_masonry@17": 1.5, "facade_concrete@17": 1}, "roof": "flat", "trims": {"wall_plain@22": 2, "wall_plain@06": 1, "wall_plain@07": 1}, "storeys": [3, 5], "cornice": 0.6, "tank": 0.05},
+		"row": {"walls": {"facade_masonry@04": 3, "facade_masonry@06": 2, "facade_masonry@08": 1, "facade_wood@22": 1}, "roof": "flat", "trims": {"wall_plain@22": 2, "wall_plain@06": 1, "wall_plain@07": 1, "wall_plain@03": 1}, "storeys": [2, 3], "cornice": 0.8, "stoop": 0.5},
+		"house": {"walls": {"facade_wood@27": 3, "facade_wood@22": 2, "facade_wood@17": 2, "facade_wood@15": 1.5, "facade_wood@16": 1, "facade_wood@18": 0.6, "facade_wood@24": 0.6, "facade_masonry@04": 1.2}, "roof": "mixed", "roofs": {"roof_slate@05": 3, "roof_slate@03": 2, "roof_slate@15": 1, "roof_slate@10": 1.5}, "trims": {"wall_plain@27": 1}, "storeys": [1, 2], "porch": 0.65},
+		"shop": {"walls": {"facade_masonry@04": 2, "facade_masonry@17": 1, "facade_masonry@06": 1, "facade_stucco@22": 0.7, "facade_concrete@22": 0.7}, "roof": "flat", "trims": {"wall_plain@22": 1, "wall_plain@07": 1, "wall_plain@03": 1}, "storeys": [1, 2], "cornice": 0.5},
+		"works": {"walls": {"facade_industrial": 2, "facade_masonry@04": 2, "facade_brick_dark": 1}, "roof": "flat", "tank": 0.1}
+	},
+	"streets": {"far_signals": true, "poles": 0.7, "lawns": true, "signs": "us", "names": "0b6b40", "cycle": "cycleway_green"},
+	"arena": {"roof": "none", "walls": {"facade_masonry@04": 2, "wall_plain@17": 1, "wall_plain@21": 1}, "drum": {"hall_white": 1.5, "wall_plain@17": 1, "hall_grey": 1}, "trim": "concrete", "cover": "roof_metal@21", "stripes": 0, "lights": true},
+	"taxi": "f0ae10",
+	"red_roofs": 0.06,
+	"fronts": {"escapes": 1.3, "coolers": 2.5},
+	"places": [
+		{
+			"name": "Washington", "at": [38.905, -77.03], "km": 9,
+			"kinds": {
+				"tower": {"walls": {"facade_stone@22": 3, "facade_concrete@21": 2, "facade_glass": 2, "facade_commercial": 1}, "roof": "flat"},
+				"office": {"walls": {"facade_stone@22": 5, "facade_stone@27": 2, "facade_concrete@21": 2, "facade_glass": 1.5, "facade_masonry@04": 1}, "roof": "flat", "trims": {"wall_plain@22": 3, "wall_plain@27": 1}, "cornice": 0.8, "tank": 0},
+				"block": {"walls": {"facade_masonry@04": 3, "facade_masonry@17": 2, "facade_stone@22": 1.5, "facade_masonry@09": 1.5, "facade_masonry@01": 1}, "roof": "flat", "trims": {"wall_plain@22": 3, "wall_plain@27": 1}, "storeys": [4, 7], "cornice": 0.7, "tank": 0, "bay": 0.3},
+				"row": {"walls": {"facade_masonry@04": 4, "facade_masonry@01": 2, "facade_masonry@09": 1, "facade_masonry@16": 0.6, "facade_masonry@20": 0.6, "facade_masonry@25": 1.3, "facade_masonry@21": 0.5, "facade_masonry@15": 0.4}, "roof": "flat", "trims": {"wall_plain@22": 2, "wall_plain@03": 1, "wall_plain@27": 2, "wall_plain@07": 1}, "storeys": [3, 3], "cornice": 0.95, "stoop": 0.8, "bay": 0.65, "gables": {"none": 2, "plain": 1}, "turret": 0.55, "spires": {"roof_slate@05": 3, "roof_slate@09": 1, "roof_metal@18": 1, "roof_slate@01": 1}},
+				"house": {"walls": {"facade_masonry@04": 4, "facade_wood@27": 2, "facade_wood@22": 1, "facade_masonry@17": 1}, "roof": "mixed", "storeys": [2, 2], "porch": 0.6},
+				"shop": {"walls": {"facade_masonry@04": 3, "facade_stone@22": 1.5, "facade_masonry@25": 1}}
+			},
+			"streets": {"poles": 0.05},
+			"trees": {"street": {"oak": 4, "plane": 2, "linden": 2, "cherry": 2}, "park": {"cherry": 4, "oak": 3, "plane": 1}},
+			"taxi": "b3262b",
+			"fronts": {"escapes": 0.4}
+		},
+		{
+			"name": "Chicago", "at": [41.88, -87.66], "km": 20,
+			"kinds": {
+				"tower": {"walls": {"facade_glass": 5, "facade_metal@03": 3, "facade_commercial": 2, "facade_masonry@17": 1, "facade_stone@22": 1, "facade_metal@05": 1.5}, "roof": "flat"},
+				"office": {"walls": {"facade_masonry@04": 2, "facade_stone@22": 2.5, "facade_masonry@17": 1.5, "facade_glass": 1.5, "facade_masonry@01": 1, "facade_commercial": 1}, "roof": "flat", "trims": {"wall_plain@07": 1.5, "wall_plain@22": 2, "wall_plain@01": 1}, "cornice": 0.9, "tank": 0.5},
+				"block": {"walls": {"facade_masonry@09": 3, "facade_masonry@24": 2.5, "facade_masonry@17": 2, "facade_masonry@04": 3, "facade_masonry@01": 2, "facade_stone@15": 1}, "roof": "flat", "trims": {"wall_plain@22": 3, "wall_plain@15": 1, "wall_plain@07": 1}, "storeys": [3, 4], "cornice": 0.7, "tank": 0.15, "bay": 0.5, "turret": 0.25, "spires": {"roof_slate@05": 1, "roof_metal@18": 1}},
+				"row": {"walls": {"facade_stone@15": 3, "facade_stone@10": 1.5, "facade_masonry@04": 3, "facade_masonry@24": 2, "facade_masonry@09": 2, "facade_masonry@01": 1.5}, "roof": "flat", "trims": {"wall_plain@22": 2, "wall_plain@15": 2, "wall_plain@01": 1}, "storeys": [2, 3], "cornice": 0.95, "stoop": 0.9, "bay": 0.75, "turret": 0.2, "spires": {"roof_slate@05": 1, "roof_metal@18": 1}},
+				"house": {"walls": {"facade_masonry@09": 3, "facade_masonry@04": 2, "facade_masonry@24": 2, "facade_wood@22": 1.5, "facade_wood@27": 1, "facade_masonry@17": 1}, "roof": {"hipped": 3, "gabled": 2}, "roofs": {"roof_slate@05": 2, "roof_slate@03": 2, "roof_slate@06": 1}, "storeys": [1, 2], "stoop": 0.4, "porch": 0.5},
+				"shop": {"walls": {"facade_masonry@04": 3, "facade_masonry@17": 2, "facade_masonry@01": 1, "facade_stone@22": 1}, "roof": "flat", "cornice": 0.9}
+			},
+			"streets": {"poles": 0.15},
+			"fronts": {"escapes": 3.0, "coolers": 3.0}
+		},
+		{
+			"name": "Los Angeles", "at": [34.03, -118.3], "km": 48,
+			"kinds": {
+				"tower": {"walls": {"facade_glass": 5, "facade_concrete@21": 2, "facade_commercial": 2, "facade_stone@22": 1}},
+				"office": {"walls": {"facade_stucco@25": 2, "facade_glass": 2, "facade_concrete@21": 2, "facade_stucco@22": 2, "facade_stone@22": 1, "facade_stucco@20": 0.5}, "roof": "flat", "trims": {"wall_plain@22": 1, "wall_plain@18": 0.6}, "cornice": 0.35, "tank": 0},
+				"block": {"walls": {"facade_stucco@25": 3, "facade_stucco@27": 3, "facade_stucco@20": 1.5, "facade_stucco@22": 2, "facade_stucco@18": 1, "facade_stucco@24": 1, "facade_stucco@16": 0.6}, "roof": {"flat": 4, "hipped": 1}, "roofs": {"roof_pan@12": 3, "roof_pan@04": 1}, "trims": {"wall_plain@27": 2, "wall_plain@18": 1, "wall_plain@16": 1}, "storeys": [2, 3], "cornice": 0.15, "tank": 0},
+				"row": {"walls": {"facade_stucco@25": 3, "facade_stucco@27": 2, "facade_stucco@20": 1.5, "facade_stucco@22": 2, "facade_stucco@18": 1}, "roof": "flat", "trims": {"wall_plain@27": 1}, "storeys": [2, 2], "cornice": 0.1, "stoop": 0.05},
+				"house": {"walls": {"facade_stucco@25": 3, "facade_stucco@27": 3, "facade_stucco@22": 2, "facade_stucco@20": 1, "facade_wood@18": 1, "facade_wood@24": 1, "facade_wood@27": 1.4, "facade_stucco@12": 0.7}, "roof": {"hipped": 3, "gabled": 3, "flat": 1}, "roofs": {"roof_pan@12": 4, "roof_pan@04": 2, "roof_slate@06": 1, "roof_slate@13": 1}, "trims": {"wall_plain@27": 1}, "storeys": [1, 1], "pitch": 0.4, "porch": 0.55},
+				"shop": {"walls": {"facade_stucco@25": 3, "facade_stucco@27": 2, "facade_stucco@20": 1, "facade_stucco@22": 2, "facade_stucco@18": 0.7, "facade_stucco@16": 0.5}, "roof": "flat", "trims": {"wall_plain@27": 1, "wall_plain@18": 1, "wall_plain@04": 1}, "storeys": [1, 1], "cornice": 0.2},
+				"works": {"walls": {"facade_stucco@22": 2, "facade_concrete@21": 2, "facade_industrial": 2, "facade_masonry@04": 1}}
+			},
+			"streets": {"poles": 0.85},
+			"trees": {"street": {"palm": 7, "oak": 1, "cherry": 1}, "park": {"palm": 4, "oak": 2, "plane": 1}},
+			"taxi": "e4c93a",
+			"fronts": {"escapes": 0.8, "coolers": 4.0},
+			"red_roofs": 0.45
+		},
+		{
+			"name": "Boston", "at": [42.355, -71.07], "km": 9,
+			"kinds": {
+				"block": {"walls": {"facade_masonry@04": 5, "facade_masonry@01": 2, "facade_masonry@06": 2, "facade_stone@15": 1}, "roof": "flat", "trims": {"wall_plain@22": 2, "wall_plain@03": 1, "wall_plain@01": 1}, "storeys": [4, 5], "cornice": 0.8, "tank": 0.05, "bay": 0.5},
+				"row": {"walls": {"facade_masonry@04": 6, "facade_masonry@01": 2, "facade_stone@06": 1.5}, "roof": "flat", "trims": {"wall_plain@22": 2, "wall_plain@03": 2}, "storeys": [4, 4], "cornice": 0.9, "stoop": 0.8, "bay": 0.75, "turret": 0.1},
+				"house": {"walls": {"facade_wood@24": 1, "facade_wood@16": 1.5, "facade_wood@27": 2, "facade_wood@22": 2, "facade_wood@15": 1, "facade_wood@18": 1}, "roof": "flat", "trims": {"wall_plain@27": 1}, "storeys": [3, 3], "cornice": 0.9, "bay": 0.7, "porch": 0.7}
+			},
+			"fronts": {"escapes": 2.4}
+		},
+		{
+			"name": "Philadelphia", "at": [39.955, -75.16], "km": 12,
+			"kinds": {
+				"row": {"walls": {"facade_masonry@04": 6, "facade_masonry@11": 2, "facade_masonry@09": 1, "facade_stone@10": 0.7}, "roof": "flat", "trims": {"wall_plain@27": 3, "wall_plain@22": 1, "wall_plain@07": 1}, "storeys": [2, 3], "cornice": 0.95, "stoop": 0.85},
+				"block": {"walls": {"facade_masonry@04": 4, "facade_masonry@06": 2, "facade_stone@10": 1, "facade_masonry@17": 1}, "roof": "flat", "trims": {"wall_plain@27": 2, "wall_plain@22": 1}, "storeys": [3, 4], "cornice": 0.8}
+			}
+		},
+		{
+			"name": "New Orleans", "at": [29.955, -90.07], "km": 10,
+			"kinds": {
+				"block": {"walls": {"facade_stucco@25": 2, "facade_stucco@20": 1.5, "facade_stucco@24": 1.5, "facade_stucco@12": 1, "facade_stucco@18": 1, "facade_masonry@04": 2}, "roof": {"flat": 3, "ridge": 2}, "roofs": {"roof_slate@05": 1, "roof_pan@04": 1}, "trims": {"wall_plain@07": 1, "wall_plain@27": 2}, "storeys": [2, 3], "cornice": 0.5, "dormer": 0.5},
+				"row": {"walls": {"facade_stucco@20": 1.5, "facade_stucco@24": 1.5, "facade_stucco@12": 1.4, "facade_stucco@18": 1.2, "facade_stucco@16": 1.2, "facade_stucco@25": 2, "facade_masonry@04": 1.5}, "roof": {"ridge": 4, "flat": 1}, "roofs": {"roof_slate@05": 3, "roof_slate@03": 1}, "trims": {"wall_plain@07": 1.5, "wall_plain@27": 2}, "storeys": [2, 3], "cornice": 0.5, "stoop": 0.1, "dormer": 0.6},
+				"house": {"walls": {"facade_wood@27": 2, "facade_wood@24": 1.5, "facade_wood@16": 1.5, "facade_wood@18": 1.5, "facade_wood@20": 1.5, "facade_wood@12": 1}, "roof": {"gabled": 3, "hipped": 2}, "roofs": {"roof_slate@05": 1, "roof_slate@03": 1}, "storeys": [1, 1], "porch": 0.9, "boards": 1}
+			},
+			"trees": {"street": {"oak": 6, "palm": 2, "cherry": 1}},
+			"fronts": {"galleries": 0.9, "shutters": 0.8, "escapes": 0.3}
+		},
+		{
+			"name": "Miami", "at": [25.79, -80.18], "km": 22,
+			"kinds": {
+				"tower": {"walls": {"facade_glass": 3, "facade_stucco@27": 4, "facade_concrete@21": 1, "facade_concrete@25": 2}},
+				"block": {"walls": {"facade_stucco@27": 3, "facade_stucco@20": 2, "facade_stucco@24": 1.5, "facade_stucco@18": 1.5, "facade_stucco@16": 1.5, "facade_stucco@25": 2}, "roof": "flat", "trims": {"wall_plain@18": 1, "wall_plain@20": 1, "wall_plain@16": 1, "wall_plain@27": 2}, "storeys": [3, 4], "cornice": 0.1, "tank": 0},
+				"row": {"walls": {"facade_stucco@27": 2, "facade_stucco@20": 2, "facade_stucco@18": 1.5, "facade_stucco@24": 1.5, "facade_stucco@16": 1}, "roof": "flat", "trims": {"wall_plain@27": 1, "wall_plain@18": 1}, "storeys": [2, 3], "cornice": 0.1, "stoop": 0},
+				"house": {"walls": {"facade_stucco@27": 3, "facade_stucco@25": 2, "facade_stucco@20": 1, "facade_stucco@18": 1, "facade_stucco@24": 1}, "roof": "hipped", "roofs": {"roof_pan@12": 3, "roof_slate@15": 1, "roof_slate@22": 1}, "storeys": [1, 1], "pitch": 0.4, "porch": 0.2},
+				"shop": {"walls": {"facade_stucco@27": 2, "facade_stucco@20": 1, "facade_stucco@18": 1, "facade_stucco@25": 2}}
+			},
+			"trees": {"street": {"palm": 9, "oak": 1}, "park": {"palm": 5, "oak": 2}},
+			"fronts": {"coolers": 4.0, "escapes": 0.1, "balconettes": 0.2}
+		},
+		{
+			"name": "Seattle", "at": [47.61, -122.33], "km": 15,
+			"kinds": {
+				"house": {"walls": {"facade_wood@05": 1, "facade_wood@10": 2, "facade_wood@15": 2, "facade_wood@02": 0.8, "facade_wood@07": 0.8, "facade_wood@27": 2, "facade_wood@06": 1}, "roof": "gabled", "storeys": [2, 2], "pitch": 0.85, "porch": 0.8, "dormer": 0.4, "boards": 0.8}
+			},
+			"trees": {"street": {"oak": 2, "plane": 2, "cherry": 3}, "park": {"oak": 1, "birch": 2}}
+		},
+		{
+			"name": "Toronto", "at": [43.66, -79.39], "km": 16, "country": "ca",
+			"kinds": {
+				"tower": {"walls": {"facade_glass": 7, "facade_concrete@17": 2, "facade_concrete@21": 2}},
+				"row": {"walls": {"facade_masonry@04": 4, "facade_masonry@09": 2.5, "facade_masonry@24": 1, "facade_masonry@01": 1}, "roof": "ridge", "roofs": {"roof_slate@05": 3, "roof_slate@03": 2}, "trims": {"wall_plain@22": 2, "wall_plain@27": 1, "wall_plain@03": 1}, "storeys": [2, 3], "pitch": 1.05, "stoop": 0.4, "bay": 0, "low_bay": 0.5, "dormer": 0.3, "gables": {"plain": 4, "none": 1}},
+				"house": {"walls": {"facade_masonry@04": 4, "facade_masonry@09": 2, "facade_wood@27": 1}, "roof": {"gabled": 3, "hipped": 2}, "roofs": {"roof_slate@05": 2, "roof_slate@03": 2}, "storeys": [2, 2], "pitch": 1, "porch": 0.75, "gables": {"plain": 1, "none": 1}}
+			}
+		},
+		{
+			"name": "New York", "at": [40.73, -73.94], "km": 22,
+			"trees": {"street": {"plane": 5, "oak": 2, "linden": 2, "cherry": 1}},
+			"kinds": {
+				"office": {"walls": {"facade_stone@22": 3, "facade_masonry@17": 2, "facade_masonry@04": 1.5, "facade_masonry@06": 1, "facade_commercial": 1.5}, "cornice": 0.75, "tank": 0.45},
+				"block": {"walls": {"facade_masonry@04": 4, "facade_masonry@01": 2, "facade_masonry@06": 2, "facade_masonry@17": 1.5, "facade_masonry@09": 1}, "storeys": [5, 6], "cornice": 0.9, "tank": 0.5},
+				"row": {"walls": {"facade_masonry@04": 4, "facade_stone@06": 2.5, "facade_masonry@01": 1.5, "facade_stone@17": 1}, "storeys": [3, 5], "cornice": 0.95, "stoop": 0.85},
+				"shop": {"cornice": 0.7}
+			},
+			"streets": {"poles": 0.0},
+			"fronts": {"escapes": 4.0, "coolers": 4.0}
+		},
+		{
+			"name": "San Francisco", "at": [37.77, -122.43], "km": 12,
+			"trees": {"street": {"palm": 1.5, "plane": 3, "cherry": 3, "linden": 2}, "park": {"pine": 4, "palm": 1, "oak": 2}},
+			"kinds": {
+				"block": {"walls": {"facade_stucco@22": 2, "facade_stucco@25": 2, "facade_masonry@17": 1.5, "facade_wood@20": 1, "facade_wood@16": 1, "facade_stucco@18": 0.7, "facade_masonry@04": 1}, "storeys": [3, 5], "cornice": 0.9, "bay": 0.8, "trims": {"wall_plain@27": 3, "wall_plain@22": 1}, "tank": 0.0},
+				"row": {"walls": {"facade_wood@25": 2, "facade_wood@16": 1.5, "facade_wood@20": 1.2, "facade_wood@18": 1.2, "facade_wood@24": 1, "facade_wood@22": 1.5, "facade_wood@08": 0.7, "facade_stucco@22": 1.5, "facade_stucco@27": 1}, "storeys": [2, 3], "cornice": 0.95, "stoop": 0.6, "bay": 0.85, "trims": {"wall_plain@27": 3, "wall_plain@02": 0.5, "wall_plain@22": 1}},
+				"house": {"walls": {"facade_wood@25": 2, "facade_wood@16": 1.5, "facade_wood@20": 1.2, "facade_wood@18": 1.2, "facade_wood@22": 1.5, "facade_stucco@22": 1.5}, "storeys": [2, 3], "roof": "flat", "cornice": 0.9, "bay": 0.8, "porch": 0.0, "stoop": 0.6, "trims": {"wall_plain@27": 3, "wall_plain@22": 1}},
+				"shop": {"walls": {"facade_stucco@22": 2, "facade_masonry@04": 2, "facade_stucco@25": 1}},
+				"office": {"tank": 0.0}
+			},
+			"streets": {"names": "f3f3ee"},
+			"fronts": {"escapes": 1.8, "coolers": 0.5}
+		},
+		{
+			"name": "Québec", "country": "ca",
+			"area": [[45.0, -74.72], [45.21, -74.36], [45.3, -74.47], [45.57, -74.38], [45.62, -74.6], [45.58, -75.1], [45.525, -75.41], [45.475, -75.65], [45.445, -75.695], [45.4275, -75.7045], [45.4205, -75.722], [45.409, -75.757], [45.385, -75.85],
+				[45.45, -76.05], [45.52, -76.24], [45.45, -76.45], [45.6, -76.7], [45.84, -76.9], [45.84, -77.15], [46.18, -77.6], [46.2, -78.1], [46.3, -78.7], [46.72, -79.15], [47.55, -79.52], [51.5, -79.52], [55, -79.0], [62.8, -79], [62.8, -69], [60.3, -64.5],
+				[52.0, -64.0], [51.4, -57.1], [49.0, -58.5], [47.0, -61.3], [47.9, -64.6], [48.07, -66.3], [47.99, -66.9], [47.9, -67.5], [48.0, -68.1], [47.45, -68.35], [47.43, -69.05], [47.46, -69.22], [46.7, -70.0], [45.9, -70.25], [45.3, -70.85], [45.0, -71.5]],
+			"streets": {"signs": "qc us", "slow": "", "stop": "ARReT", "exit": "SORTIE", "names": "f3f3ee", "rim": "b3262b"}
+		},
+		{
+			"name": "Ottawa", "at": [45.42, -75.69], "km": 9, "country": "ca",
+			"kinds": {
+				"office": {"walls": {"facade_stone@17": 2, "facade_stone@13": 1.5, "facade_stone@22": 1, "facade_glass": 2, "facade_masonry@04": 1}, "roof": "ridge", "roofs": {"roof_metal@18": 4, "roof_slate@05": 1}, "trims": {"wall_plain@17": 1, "wall_plain@22": 1}, "pitch": 1.1, "dormer": 0.8, "turret": 0.5, "spires": {"roof_metal@18": 1}},
+				"row": {"walls": {"facade_masonry@04": 5, "facade_masonry@01": 1, "facade_stone@15": 1.5}, "roof": {"ridge": 2, "flat": 1}, "roofs": {"roof_slate@05": 1, "roof_metal@18": 1}, "trims": {"wall_plain@22": 1, "wall_plain@27": 1}, "storeys": [2, 3], "stoop": 0.4, "dormer": 0.6}
+			}
+		}
+	]
+}

@@ -1,0 +1,75 @@
+{
+	"name": "Germany",
+	"countries": ["de"],
+	"only": true,
+	"places": [
+		{
+			"name": "Berlin", "at": [52.515, 13.39], "km": 24,
+			"kinds": {
+				"tower": {"walls": {"facade_glass": 3, "facade_concrete@21": 3, "facade_commercial": 2, "facade_concrete@17": 1}},
+				"office": {"walls": {"facade_stone@22": 3, "facade_commercial": 2, "facade_stone@17": 1.5, "facade_glass": 1, "facade_concrete@21": 1.5, "facade_masonry@09": 0.6}, "roof": "flat", "trims": {"wall_plain@22": 2, "wall_plain@17": 1}, "cornice": 0.5},
+				"block": {"walls": {"facade_stucco@22": 3, "facade_stucco@17": 2, "facade_stucco@25": 2, "facade_stucco@26": 1, "facade_stucco@20": 0.8, "facade_stucco@15": 1, "facade_stucco@13": 1, "facade_stucco@14": 0.7, "facade_masonry@09": 0.5, "facade_concrete@21": 1}, "roof": "flat", "flats": {"roof_metal@05": 1, "roof_flat@09": 2, "roof_flat@05": 2}, "trims": {"wall_plain@22": 2, "wall_plain@25": 2, "wall_plain@21": 1, "wall_plain@17": 1}, "storeys": [5, 6], "cornice": 0.85, "gables": {"none": 4, "bell": 0.5, "plain": 0.4}, "turret": 0.55, "spires": {"roof_slate@05": 2, "roof_metal@18": 1.5, "roof_slate@09": 1, "dome:roof_metal@18": 1}},
+				"row": {"walls": {"facade_stucco@22": 3, "facade_stucco@17": 2, "facade_stucco@25": 2, "facade_stucco@26": 1.3, "facade_stucco@20": 1, "facade_stucco@15": 1, "facade_stucco@14": 0.7, "facade_masonry@09": 0.5}, "roof": "flat", "flats": {"roof_flat@09": 2, "roof_flat@05": 2}, "trims": {"wall_plain@22": 2, "wall_plain@25": 2, "wall_plain@21": 1}, "storeys": [5, 5], "cornice": 0.9, "turret": 0.5, "spires": {"roof_slate@05": 2, "roof_metal@18": 1.5, "dome:roof_metal@18": 1}},
+				"shop": {"walls": {"facade_stucco@22": 2, "facade_stone@22": 1, "facade_glass": 1, "facade_concrete@21": 1, "facade_stucco@17": 1}}
+			},
+			"trees": {"street": {"linden": 7, "plane": 2, "oak": 1}},
+			"fronts": {"galleries": 0.12, "rails": 0.1, "balconettes": 0.3, "coolers": 0.6},
+			"red_roofs": 0.35
+		},
+		{
+			"name": "Hamburg", "at": [53.56, 10.0], "km": 20,
+			"kinds": {
+				"tower": {"walls": {"facade_glass": 4, "facade_masonry@01": 1.5, "facade_metal@05": 1, "facade_commercial": 1}},
+				"office": {"walls": {"facade_masonry@01": 4, "facade_brick_dark": 3, "facade_masonry@04": 2, "facade_stone@22": 1, "facade_glass": 1.3}, "roof": "flat", "trims": {"wall_plain@07": 1.5, "wall_plain@21": 1, "wall_plain@01": 1}, "cornice": 0.5, "turret": 0.25, "spires": {"roof_metal@18": 1, "dome:roof_metal@18": 1}},
+				"block": {"walls": {"facade_masonry@01": 4, "facade_masonry@04": 2.5, "facade_brick_dark": 1.5, "facade_stucco@27": 2.5, "facade_stucco@25": 1.5, "facade_masonry@09": 0.7}, "roof": {"flat": 2, "ridge": 2}, "roofs": {"roof_metal@18": 1.6, "roof_slate@05": 2, "roof_pan@04": 2}, "trims": {"wall_plain@27": 2, "wall_plain@22": 1, "wall_plain@21": 1}, "storeys": [4, 6], "cornice": 0.6, "dormer": 0.7, "gables": {"none": 2.4, "bell": 0.8, "step": 0.8, "plain": 1}, "turret": 0.35, "spires": {"roof_metal@18": 2, "dome:roof_metal@18": 1, "roof_slate@05": 1}},
+				"row": {"walls": {"facade_stucco@27": 3, "facade_stucco@25": 1.5, "facade_masonry@01": 2.5, "facade_masonry@04": 2, "facade_stucco@16": 0.5, "facade_timber@01": 0.5}, "roof": {"front": 2, "ridge": 2, "flat": 1}, "roofs": {"roof_pan@04": 3, "roof_slate@05": 1.5, "roof_metal@18": 0.7}, "trims": {"wall_plain@27": 3, "wall_plain@21": 1}, "storeys": [3, 5], "pitch": 1.15, "cornice": 0.8, "dormer": 0.75, "gables": {"bell": 1.5, "step": 1, "plain": 1, "none": 1}, "turret": 0.3, "spires": {"roof_metal@18": 2, "roof_slate@05": 1}},
+				"house": {"walls": {"facade_masonry@01": 3, "facade_masonry@04": 2, "facade_stucco@27": 3, "facade_stucco@25": 1}, "roof": {"hipped": 2, "ridge": 2}, "roofs": {"roof_pan@04": 2, "roof_slate@05": 2, "roof_slate@03": 1}, "trims": {"wall_plain@27": 1}, "dormer": 0.5, "gables": {"none": 2, "plain": 1}},
+				"shop": {"walls": {"facade_masonry@01": 3, "facade_masonry@04": 2, "facade_stucco@27": 1, "facade_brick_dark": 1.5, "facade_glass": 1}},
+				"works": {"walls": {"facade_brick_dark": 3, "facade_masonry@01": 4, "facade_masonry@04": 2, "facade_industrial": 1}}
+			},
+			"fronts": {"balconettes": 0.12, "coolers": 0.6},
+			"trees": {"street": {"linden": 5, "oak": 4, "birch": 1}},
+			"red_roofs": 0.45
+		},
+		{
+			"name": "Frankfurt", "at": [50.115, 8.67], "km": 13,
+			"kinds": {
+				"tower": {"walls": {"facade_glass": 7, "facade_commercial": 1.5, "facade_metal@05": 1.5, "facade_metal@15": 1, "facade_stone@22": 0.5}, "roof": "flat"},
+				"office": {"walls": {"facade_glass": 3, "facade_commercial": 2, "facade_stone@22": 2.5, "facade_stone@08": 1, "facade_stone@04": 1, "facade_concrete@21": 1}, "roof": "flat", "trims": {"wall_plain@22": 1, "wall_plain@08": 1, "wall_plain@21": 1}, "cornice": 0.4},
+				"block": {"walls": {"facade_stucco@22": 2.5, "facade_stucco@25": 2, "facade_stone@08": 1, "facade_stucco@17": 1.5, "facade_stucco@20": 1, "facade_stucco@24": 0.8, "facade_concrete@21": 1.5}, "roof": {"attic": 3, "ridge": 2, "flat": 2}, "roofs": {"roof_slate@05": 3, "roof_slate@03": 2, "roof_pan@04": 1}, "trims": {"wall_plain@08": 2, "wall_plain@04": 1, "wall_plain@22": 2}, "storeys": [4, 5], "cornice": 0.5, "dormer": 0.7, "gables": {"none": 2, "step": 0.4, "plain": 1}, "turret": 0.3, "spires": {"roof_slate@05": 3, "dome:roof_metal@18": 1}},
+				"row": {"walls": {"facade_timber@25": 1.6, "facade_timber@22": 1, "facade_stucco@25": 2, "facade_stucco@20": 1.2, "facade_stucco@04": 0.7, "facade_stucco@22": 2, "facade_stone@08": 0.8, "facade_stucco@16": 0.5}, "roof": {"front": 2, "ridge": 2, "attic": 1}, "roofs": {"roof_slate@05": 4, "roof_slate@03": 2}, "trims": {"wall_plain@08": 2, "wall_plain@22": 2, "wall_plain@04": 1}, "storeys": [3, 4], "pitch": 1.35, "dormer": 0.8, "gables": {"plain": 2, "step": 0.8, "none": 1}},
+				"shop": {"walls": {"facade_stucco@22": 2, "facade_glass": 2, "facade_stone@08": 1, "facade_commercial": 1}}
+			},
+			"fronts": {"balconettes": 0.15},
+			"trees": {"street": {"plane": 6, "linden": 3}},
+			"red_roofs": 0.35
+		},
+		{
+			"name": "Munich", "at": [48.14, 11.57], "km": 15,
+			"kinds": {
+				"tower": {"walls": {"facade_glass": 3, "facade_concrete@21": 1, "facade_commercial": 2, "facade_stucco@22": 1}},
+				"office": {"walls": {"facade_stucco@25": 3, "facade_stucco@26": 2, "facade_stone@22": 2, "facade_stucco@22": 2, "facade_commercial": 1.5, "facade_stone@17": 1}, "roof": "ridge", "roofs": {"roof_pan@12": 3, "roof_pan@04": 3, "roof_metal@18": 1}, "trims": {"wall_plain@27": 2, "wall_plain@22": 1, "wall_plain@25": 1}, "cornice": 0.5, "dormer": 0.6, "gables": {"none": 3, "bell": 1}},
+				"block": {"walls": {"facade_stucco@26": 4, "facade_stucco@25": 3, "facade_stucco@19": 2.5, "facade_stucco@24": 1.5, "facade_stucco@20": 1.5, "facade_stucco@22": 1.5, "facade_stucco@18": 0.7, "facade_stucco@14": 0.8}, "roof": "ridge", "roofs": {"roof_pan@04": 4, "roof_pan@12": 3, "roof_pan@03": 0.6}, "trims": {"wall_plain@27": 3, "wall_plain@25": 1}, "storeys": [4, 5], "pitch": 0.85, "dormer": 0.85, "gables": {"none": 2.2, "bell": 1.6, "plain": 0.7}, "turret": 0.45, "spires": {"roof_metal@18": 2, "dome:roof_metal@18": 3}},
+				"row": {"walls": {"facade_stucco@26": 3, "facade_stucco@25": 3, "facade_stucco@19": 2.5, "facade_stucco@24": 1.5, "facade_stucco@20": 1.5, "facade_stucco@22": 1, "facade_stucco@18": 0.8, "facade_stucco@12": 0.5}, "roof": {"ridge": 4, "front": 1}, "roofs": {"roof_pan@04": 4, "roof_pan@12": 3}, "trims": {"wall_plain@27": 3, "wall_plain@25": 1}, "storeys": [4, 5], "pitch": 0.9, "dormer": 0.85, "gables": {"none": 2, "bell": 1.5, "plain": 0.7}, "turret": 0.35, "spires": {"dome:roof_metal@18": 3, "roof_metal@18": 1}},
+				"house": {"walls": {"facade_stucco@27": 3, "facade_stucco@25": 2, "facade_stucco@26": 2, "facade_wood@06": 0.5}, "roof": {"gabled": 2, "hipped": 1}, "roofs": {"roof_pan@04": 3, "roof_pan@12": 2, "roof_slate@06": 1}, "storeys": [2, 2], "pitch": 0.55, "dormer": 0.25},
+				"shop": {"walls": {"facade_stucco@25": 2, "facade_stucco@26": 2, "facade_stucco@22": 1, "facade_stone@22": 1}}
+			},
+			"fronts": {"shutters": 0.28, "rails": 0.05},
+			"trees": {"street": {"linden": 5, "oak": 1, "plane": 2, "birch": 1}},
+			"red_roofs": 0.85
+		},
+		{
+			"name": "Cologne", "at": [50.94, 6.96], "km": 13,
+			"kinds": {
+				"tower": {"walls": {"facade_glass": 3, "facade_concrete@21": 2, "facade_commercial": 2, "facade_stone@22": 1}},
+				"office": {"walls": {"facade_stone@22": 2, "facade_concrete@21": 2, "facade_commercial": 2, "facade_masonry@09": 1, "facade_masonry@08": 1, "facade_glass": 1}, "roof": "flat", "trims": {"wall_plain@22": 1, "wall_plain@21": 1}, "cornice": 0.3},
+				"block": {"walls": {"facade_residential@22": 2, "facade_residential@25": 2, "facade_residential@15": 1.5, "facade_stucco@22": 1.5, "facade_masonry@08": 1.2, "facade_masonry@09": 1, "facade_stucco@21": 1, "facade_stucco@24": 0.6}, "roof": {"ridge": 3, "flat": 2}, "roofs": {"roof_slate@05": 3, "roof_pan@03": 2, "roof_pan@04": 1}, "trims": {"wall_plain@21": 2, "wall_plain@27": 1}, "storeys": [4, 5], "dormer": 0.45, "gables": {"none": 5, "step": 0.4}},
+				"row": {"walls": {"facade_stucco@20": 1.6, "facade_stucco@19": 1.4, "facade_stucco@24": 1.4, "facade_stucco@16": 1.3, "facade_stucco@18": 1.1, "facade_stucco@12": 1.1, "facade_stucco@04": 0.8, "facade_stucco@27": 2, "facade_stucco@25": 1.5, "facade_masonry@08": 0.6}, "roof": {"front": 4, "ridge": 2}, "roofs": {"roof_slate@05": 4, "roof_slate@03": 2, "roof_pan@04": 1}, "trims": {"wall_plain@27": 3, "wall_plain@21": 1}, "storeys": [3, 5], "pitch": 1.5, "dormer": 0.5, "gables": {"plain": 2, "step": 2, "bell": 1, "none": 1}},
+				"shop": {"walls": {"facade_stucco@22": 2, "facade_residential@22": 1, "facade_concrete@21": 1, "facade_glass": 1, "facade_stucco@20": 1}}
+			},
+			"fronts": {"rails": 0.3},
+			"trees": {"street": {"plane": 6, "linden": 3}},
+			"red_roofs": 0.4
+		}
+	]
+}

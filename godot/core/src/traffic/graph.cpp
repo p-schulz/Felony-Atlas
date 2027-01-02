@@ -58,7 +58,7 @@ bool TrafficGraph::load(const Json &j) {
 		if (C.phases.empty()) return false;
 		ctrls.push_back(std::move(C));
 	}
-	for (const Json &h : j["heads"].items) heads.push_back({ h["x"].number(), h["y"].number(), h["h"].number(), h["yaw"].number(), group_ref(h), h["ped"].truthy() });
+	for (const Json &h : j["heads"].items) heads.push_back({ h["x"].number(), h["y"].number(), h["h"].number(), h["yaw"].number(), group_ref(h), h["ped"].truthy(), false, float(h["arm"].number()) });
 	const Json &G = j["ped"];
 	ped_nodes = G["nodes"].floats();
 	for (const Json &l : G["links"].items) {

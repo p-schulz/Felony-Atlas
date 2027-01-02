@@ -1,7 +1,7 @@
 // The smaller things of a street that OpenStreetMap knows and the web edition leaves out (option
 // street_objects): post boxes, machines, cabinets, containers, signposts, clocks ... Each is one
 // feature "furniture:<kind>", so that a vehicle can take it along (src/world/loose.cpp).
-#include "gen.h"
+#include "kit.h"
 
 namespace osmcore::gen {
 namespace {
@@ -61,7 +61,7 @@ const char *street_object_kind(const Tags &t) {
 		am == "vending_machine" ? (ve.starts("parking_tickets") ? "parking_meter" : ve.starts("public_transport") || ve == "tickets" ? "ticket_machine" : ve.starts("cigarettes") ? "cigarette_machine" :
 			ve.in({ "excrement_bags", "condoms", "stamps", "chewing_gums", "toys", "feminine_hygiene", "admission_tickets" }) ? "dispenser" : "vending_machine") :
 		am == "recycling" && t["recycling_type"] == "container" ? "recycling" : am == "grit_bin" ? "grit_bin" : am == "charging_station" ? "charging_station" : am == "clock" ? "clock" : am == "atm" ? "atm" :
-		am == "drinking_water" ? "drinking_water" : am == "telephone" ? "telephone" : am == "bicycle_repair_station" ? "repair_station" : am == "ticket_validator" ? "ticket_validator" :
+		am == "drinking_water" || is_tap(t) ? "drinking_water" : am == "telephone" ? "telephone" : am == "bicycle_repair_station" ? "repair_station" : am == "ticket_validator" ? "ticket_validator" :
 		t["emergency"] == "phone" ? "sos_phone" : mm == "street_cabinet" ? "street_cabinet" : mm == "flagpole" ? "flagpole" : ad == "poster_box" ? "city_light" : ad == "billboard" ? "billboard" :
 		in == "guidepost" ? "guidepost" : in == "map" || in == "board" ? "info_board" : t["barrier"] == "block" ? "block" : nullptr;
 	if (!kind) return nullptr;
@@ -78,6 +78,14 @@ double street_object(Gen &g, std::string_view kind, double x, double y, double h
 	const int dice = int(std::floor(hash2(id, 77) * 1000));
 	const Str cc = g.o.country, ve = t["vending"];
 	const auto wide = [&](double L, double W, double H) { const Pt a = m.spot(-L / 2, 0), b = m.spot(L / 2, 0); row = { { float(a.x), float(a.y), float(b.x), float(b.y) }, W, H }; return 0.0; };
+	if (kind == "post_box" && cc.in({ "gb", "ie" })) {       // a pillar
+		const Kit k{ g.ms, "furniture", f };
+		const char *red = cc == "ie" ? "paint_green" : "paint_red";
+		k.tube("paint_black", x, y, 0.29, 0.29, h - 0.05, h + 0.14, false, 12); k.tube(red, x, y, 0.26, 0.26, h + 0.14, h + 1.4, false, 12);
+		k.lathe(red, x, y, { { 0.26, h + 1.4 }, { 0.32, h + 1.44 }, { 0.32, h + 1.5 }, { 0.2, h + 1.6 }, { 0.03, h + 1.63 } }, 12);
+		m.box("paint_black", 0, 0.25, 0.3, 0.04, 1.2, 1.25); m.box("sign", 0, 0.25, 0.16, 0.04, 0.9, 1.08);
+		return 0.35;
+	}
 	if (kind == "post_box") {
 		// Yellow in most of the continent, blue in America, red elsewhere.
 		const bool yellow = t["colour"] ? t["colour"] == "yellow" : cc.in({ "", "de", "at", "ch", "li", "lu", "fr", "mc", "es", "se", "gr", "tr", "si", "hr", "sk", "cy" });
@@ -182,6 +190,19 @@ double street_object(Gen &g, std::string_view kind, double x, double y, double h
 		m.cyl("curb", 0, 0, 0.26, -0.05, 0.08, 10); m.cyl("ad_column", 0, 0, 0.13, 0.08, 0.8, 8); m.cyl("ad_column", 0, 0, 0.14, 0.8, 0.95, 10, 0.27);
 		m.cyl("pole_metal", 0, -0.1, 0.02, 0.95, 1.15, 6); m.box("pole_metal", 0, -0.05, 0.03, 0.13, 1.13, 1.16);
 		return 0.3;
+	}
+	if (kind == "telephone" && cc == "gb") {     // red iron, small panes, a low dome
+		for (int s : { -1, 1 }) for (int q : { -1, 1 }) m.box("paint_red", s * 0.41, q * 0.41, 0.1, 0.1, -0.05, 2.1);
+		m.box("paint_red", 0, 0, 0.92, 0.92, -0.05, 0.12); m.box("paint_red", 0, 0, 0.94, 0.94, 2.05, 2.34); m.box("paint_red", 0, 0, 0.8, 0.8, 2.34, 2.42); m.box("paint_red", 0, 0, 0.5, 0.5, 2.42, 2.47);
+		for (int s : { -1, 1 }) m.box("sign", 0, s * 0.47, 0.66, 0.02, 2.12, 2.26);
+		for (int s : { -1, 1 }) m.box("shelter_glass", s * 0.42, 0, 0.02, 0.74, 0.3, 2.05);
+		m.box("shelter_glass", 0, -0.42, 0.74, 0.02, 0.3, 2.05);
+		for (int s : { -1, 1 }) m.box("paint_red", s * 0.42, 0, 0.04, 0.74, 0.1, 0.3);
+		m.box("paint_red", 0, -0.42, 0.74, 0.04, 0.1, 0.3);
+		for (int i = 1; i < 6; i++) { const double z = 0.3 + i * 0.29; for (int s : { -1, 1 }) m.box("paint_red", s * 0.42, 0, 0.035, 0.74, z, z + 0.03); m.box("paint_red", 0, -0.42, 0.74, 0.035, z, z + 0.03); }
+		for (double a : { -0.2, 0.2 }) { for (int s : { -1, 1 }) m.box("paint_red", s * 0.42, a, 0.035, 0.03, 0.3, 2.05); m.box("paint_red", a, -0.42, 0.03, 0.035, 0.3, 2.05); }
+		m.box("cabinet", 0, -0.33, 0.44, 0.16, 0.95, 1.55); m.front(PHONE, 0, -0.24, 0.42, 0.97, 1.53);
+		return 0.7;
 	}
 	if (kind == "telephone") {
 		for (int s : { -1, 1 }) { m.box("shelter_glass", s * 0.46, 0, 0.03, 0.86, 0.12, 2.1); for (int q : { -1, 1 }) m.box("shelter_frame", s * 0.46, q * 0.46, 0.07, 0.07, -0.05, 2.15); }

@@ -1,4 +1,5 @@
 // Land cover, vegetation, barriers and street furniture (landscape.js).
+#include "region.h"
 #include "gen.h"
 
 namespace osmcore::gen {
@@ -477,6 +478,7 @@ Places::Places(Gen &g) : net(g.net) {
 	for (const Pts &p : g.stair_footprints) buildings.add(bounds(p), &p);
 	for (const Pts &p : g.work_footprints) buildings.add(bounds(p), &p);
 	for (const Cover &c : g.covers) if (c.area > 1 && Str(c.cls).in({ "water", "sea", "pool", "parking", "pitch", "playground", "sand", "apron", "taxiway", "runway" })) bare.push_back(&c);
+	for (const Cover &c : g.fountains) bare.push_back(&c);
 }
 bool Places::near_way(double x, double y, double extra) {
 	for (auto *it : ways.query(x, y, 30)) { const Near c = closest_on_segment(x, y, it->a, it->b); if (jhypot(c.x - x, c.y - y) < it->data.w + extra) return true; }
@@ -527,7 +529,14 @@ void emit_landscape(Gen &g, const HeightFn &surface) {
 		if (c.area <= 1) continue;
 		const Look &k = *look(LANDUSE, c.cls);
 		const int f = g.feat("landuse", c.cls, c.osm);
-		drape(ms.get(k.group, k.mat), c.outer, c.holes, G, G.lift(k.z), f);
+		// Houses with gardens: what does not belong to them is lawn.
+		bool lawn = false;
+		if (g.region && g.region->lawns && Str(c.cls) == "residential") {
+			double built = 0;
+			for (const Footprint &b : g.net.footprints) if (!b.part && b.outer.size() > 2 && inside_ring(b.outer[0], c.outer)) built += std::fabs(polygon_area(b.outer));
+			lawn = built < 0.34 * c.area;
+		}
+		drape(lawn ? ms.get("landcover", "grass") : ms.get(k.group, k.mat), c.outer, c.holes, G, G.lift(k.z), f);
 	}
 	if (o.landcover) for (const Cover &c : g.covers) {
 		if (!(c.area > 1)) continue;
@@ -553,6 +562,7 @@ void emit_landscape(Gen &g, const HeightFn &surface) {
 	auto add_tree = [&](double x, double y, double H, double R, bool conifer, int f, bool shrub = false) {
 		if (!shrub && !pl.to_curb(x, y, 0.9)) return;
 		if (o.rail_tunnels && over_pit(g, x, y)) return;
+		for (const Spot &s : g.monuments) if (jhypot(s.x - x, s.y - y) < s.r + 0.5) return;
 		if (std::fabs(x) > half || std::fabs(y) > half) return;
 		trees.push_back({ x, y, H, R, conifer, f, shrub });
 	};

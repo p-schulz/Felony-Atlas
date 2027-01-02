@@ -41,6 +41,8 @@ public:
 	bool set_features(const godot::PackedByteArray &json);
 	bool deco = false;                          // a painted city
 	void set_deco(bool on) { deco = on; }
+	Fronts::Habits front_habits;
+	void set_front_habits(const godot::Dictionary &d);  // region.gd
 	// The ground of the whole city is known from the start, the meshes come and go with the player.
 	// Loading: begin_tiles, load_json for the two tables, and the ground: unpack() of what pack() gave
 	// the last time, or a survey: begin_survey, then band by band of the city, north to south: survey

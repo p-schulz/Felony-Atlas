@@ -1913,3 +1913,91 @@ Sofas, chairs and beds were made of boxes, like the shelves. Shelves still are. 
 - **FIX ME** in the menu (`scripts/game/unstuck.gd`, `unstick` in the console): the nearest free spot of the street, with the vehicle if it has wheels. Asked again within 30 s it goes further. Not while arrested, falling or on a train. A hint appears after 6 s of trying without moving 0.8 m, once in 45 s.
 - **The loading screen talks** (`scripts/ui/waiting.gd`): about 37 lines on the work at hand.
 - Tests: `only=core,unstuck,maker`.
+
+## Building styles by country: North America
+
+- `regions/<id>.json`, one file per part of the world, read by `scripts/world/region.gd`. It names its countries, and may hold places with ways of their own (New York, San Francisco). A country without a file builds as ever. Other eras ignore regions.
+- **What the map says always wins.** The file fills what it leaves out: walls and colours, storeys, roofs. Houses are sorted into tower, office, block, row, house, shop and works (`region_kind()` in `core/src/gen/region.cpp`), by use, height, size and whether a neighbour touches them.
+- **Houses**: cornices with brackets, steps with rails up to the door, bay windows, porches, wooden water tanks on roofs over 15 m, more fire escapes and window coolers. Wooden houses with grey shingles in the suburbs, brick and brownstone in New York, painted wood with bays in San Francisco.
+- **Grounds**: loosely built quarters stand in lawn instead of pavement. Wires run on wooden poles along streets with small houses, not in New York.
+- **Signals** hang on an arm beyond the junction, in yellow housings. Each of them has a further field in `traffic.json`: `arm`.
+- **Markings**: green cycle lanes, a yellow line at the left edge of one-way roads. Double yellow in the middle was there already.
+- **Signs**: YIELD, DO NOT ENTER, ONE WAY on both faces at either end of one-way streets, no parking, diamonds for warnings and crossings, MAXIMUM in Canada. Painted by `tools/paint-signs.py` into the free rows of `signs.png`.
+- **Street names** at the corners, shortened as they are there (W 11th St). Green plates, white ones in San Francisco. `emit_name_signs()` places them, `road_boards.gd` paints the nearest.
+- Speed limits in Britain no longer come on American plates.
+- Houses mapped as outline and part at once are no longer dropped. In Wall Street the top of a tower hung in the air without its shaft. Applies to every country.
+- Yellow taxis. Roofs beyond the edge of the map are grey.
+- Not done: school buses, French signs in Quebec, painted kerbs.
+- **Needs new libraries on every system, and cities built again.** Test: `only=regions`.
+
+## Building styles by country: France, Britain, Italy, Spain, Québec
+
+Four more files beside `godot/regions/us.json`, and one more place in it. A city has to be built again to get them.
+
+- **France** (`fr.json`): rendered houses in cream and limestone, slate roofs, shutters, iron rails before the windows. Paris
+  goes its own way: five to six storeys, zinc roofs that rise steeply behind the free walls with a window every three metres,
+  rows of chimney pots between neighbours, and iron balconies along the whole second and last floor. The South has tiles and
+  more colour.
+- **Britain and Ireland** (`gb.json`): brick terraces under slate, chimneys, bay windows on the ground or through two floors,
+  grass before the houses. London is higher and built of stock brick and stucco, Scotland of sandstone. Ireland shares the houses, but not
+  the signs.
+- **Italy** (`it.json`): ochre, salmon and terracotta, shutters everywhere, low tiled roofs, washing on the line. Rome and Tuscany mix
+  their own colours.
+- **Spain** (`es.json`): a small balcony at every window, awnings over some, coolers over most. Barcelona is flat-topped and tall, the
+  South white.
+- **Streets**: GIVE WAY, double lines and zigzags in Britain, where orange globes stand at the zebras; sharks' teeth and SENSO UNICO in
+  Italy; the square one-way plate and the red frame of the town sign in France; yellow kerbs and blue parking bays in Spain. Street names hang on
+  the houses: blue enamel in France, capitals on white in Britain, marble in Italy. Where no house is near, they get a post. Post boxes and
+  telephone boxes in Britain are red and round, and red and square.
+- **Québec**: ARRÊT on the sign and on the asphalt, no words on the other signs, SORTIE on the motorway. The border is a polygon that follows the
+  Ottawa river closely enough to leave Ottawa in English.
+- **How**: `region.h` knows two more roofs, `ridge` (along the street) and `attic` (Paris); big crooked houses in the South get low tiled slopes
+  around a flat middle. What hangs on the walls is `Fronts::Habits` (`core/src/view/fronts.h`), from `fronts` in the file. Signs are looked up by
+  a list of prefixes, `qc us` for instance. New ones come from `tools/paint-signs.py`.
+
+## Stadiums and arenas
+
+- **Before**: an outline with a few grey slabs in it, as the map has nothing more. `leisure=stadium` without a building was a meadow.
+- **Now** (`core/src/gen/arenas.cpp`, part of `works`): around the biggest pitch inside a stadium, rays go outwards. Where a ray meets what the map draws
+  as grandstand or stadium (or as a long plain building beside the pitch, or as a building all round it), there is a stand: front wall, rows that rise more steeply towards the back, stairs, a glass band between two tiers, seats
+  in two club colours, a façade with storeys, gates in closed rings. Depth and height come from the map. The stairs run from the grass to the last row, in steps one
+  can walk; the seats begin behind a wall of 1.2 m. Behind the last row it goes down.
+- Roofs and parts that the map has over the real stands are dropped, or they would lie on top of ours. Without any stands on the map, small
+  terraces go beside the pitch where there is room.
+- **Countries** (`arena` in `regions/*.json`; Germany and everyone else: the default in `arenas.cpp`): Germany a roof all round on masts, glass at its
+  edge; England separate stands with posts in front and a deep coloured fascia; France a curved roof and fins; Italy and Spain open bowls with
+  a roof over one side; America open, brick, floodlight masts.
+- **Halls**: a stadium or sports hall of 2,400 m² and more without a pitch becomes a drum: glass and columns below, panels with fins, a band of light,
+  a shallow dome, a canopy and the name towards the street.
+- Scoreboards behind both ends, hoardings around the pitch, two lamps over the grass at night. The name is the map's with "Names: real", else an invented one.
+- **Pitches**: American football has yard lines and the fork, baseball a diamond. Before, American football was marked out for soccer.
+- **Not there**: spectators, and a game.
+
+## Building styles by city, and the North
+
+- **Places** in `regions/*.json` now carry the large cities, capitals first: Berlin, Hamburg, Frankfurt, Munich, Cologne; Edinburgh, Cardiff, Manchester,
+  Bath, Wales; Washington, Chicago, Los Angeles, Boston, Philadelphia, New Orleans, Miami, Seattle, Toronto, Ottawa; Lyon, Strasbourg, Lille,
+  Bordeaux; Milan, Venice, Naples; Bilbao, Valencia. London, Paris, New York, San Francisco, Rome, Barcelona and Madrid had theirs.
+- **Germany** (`de.json`) is marked `only`: outside those five cities houses build as they always did.
+- **The North** (`nordic.json`): Sweden, Norway, Denmark, Finland, Iceland. Stockholm in ochre and rust with low metal roofs, Gothenburg, Malmö, Copenhagen
+  and its brick, Oslo, Bergen's gables, Helsinki; timber houses in red, white and yellow with white corner boards elsewhere. Swedish signs are
+  yellow where others are white.
+- **New shapes** (`region.cpp`): gables to the street, plain, stepped or curved; dormers; corner turrets with a cone or a dome; corner boards.
+- **Trees**: a region may say which ones line its streets and fill its parks (`trees`). Palms are new, for Los Angeles, Miami, Barcelona, the South.
+- **Wales**: ARAF on the asphalt.
+
+## Fountains and statues
+
+- **Where**: only where OpenStreetMap has them: `amenity=fountain` as a point or an outline, statues, sculptures, busts, obelisks, columns, steles. In a district of
+  Rome or Paris that is a few dozen. What remembers the dead is left alone, as with the sights.
+- **Generic**: nobody in particular stands on the plinth. Thirteen figures: a statesman, a scholar, a winged victory, a guard, one who sits and thinks, a
+  bust, a rider, a lion, a fish, and four modern ones. The map decides where it knows something (`artwork_type`, `memorial`, `material`, `height`,
+  `direction`, a lion in the name), a number made from the id does the rest, so a statue is the same one tomorrow. Bronze, green bronze,
+  sandstone, marble, steel, red lacquer, and some gold.
+- **Made where**: plinths, steps, basins, bowls, obelisks and columns by the generator (`core/src/gen/monuments.cpp`); the figures are models from
+  `tools/build-statues.py`, packed by `tests/pack_statues.gd` into `assets/models/statues.res`, each with a simpler one for the distance
+  (`scripts/world/monuments.gd`).
+- **Water**: a basin follows the outline on the map, with a rim one can sit down on, if one could sit down. Jets and curtains are moved by their
+  shader and cost one draw call per fountain. They stop when snow lies. One hears them from 26 m.
+- Fountains one drinks from stand where drinking fountains already stood.
+- **The question to OpenStreetMap has changed:** a map server needs `server/queries/5.txt`. Cities that are already built have to be built again.

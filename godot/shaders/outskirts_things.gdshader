@@ -6,6 +6,7 @@ render_mode diffuse_lambert;
 #include "weather.gdshaderinc"
 #include "paint.gdshaderinc"
 uniform vec2 season = vec2(0.0);           // autumn, bare
+uniform float red_roofs = 0.62;            // share of them: regions/*.json
 varying flat vec4 v_own;
 varying float v_kind;
 varying vec3 v_pos;
@@ -26,7 +27,7 @@ void fragment() {
 	float rough = 0.9, metal = 0.0, snow = 1.0;
 	float b = texture(wx_noise, v_pos.xz * 0.16 + v_pos.y * 0.21).r;
 	if (v_kind > 0.75) {
-		albedo = v_own.x < 0.62 ? mix(vec3(0.230, 0.075, 0.042), vec3(0.310, 0.120, 0.062), v_own.y) : mix(vec3(0.085, 0.080, 0.080), vec3(0.150, 0.110, 0.085), v_own.y);
+		albedo = v_own.x < red_roofs ? mix(vec3(0.230, 0.075, 0.042), vec3(0.310, 0.120, 0.062), v_own.y) : mix(vec3(0.085, 0.080, 0.080), vec3(0.150, 0.110, 0.085), v_own.y);
 		float row = fract(v_m.y / 0.24), w = fwidth(v_m.y / 0.24);
 		albedo *= (0.75 + 0.45 * b) * (1.0 - 0.3 * step(row, 0.3) * (1.0 - smoothstep(0.3, 0.9, w)));
 	} else if (v_kind > 0.25) {
