@@ -35,17 +35,19 @@ const COMMANDS := {
 	"fail": ["", "Gives the current job up"],
 	"set": ["<setting> [value]", "Any setting of the game. Without a value: what it is"],
 	"perf": ["", "The profiler"],
+	"net": ["[lines] | on | off", "The network log. On: new lines appear here by themselves"],
 	"save": ["", "Saves the world, also far from a safe house"],
 	"clear": ["", "An empty console"],
 	"close": ["", "Closes it"],
 }
 ## With others in the city only what changes nothing there.
-const HARMLESS := ["help", "pos", "places", "perf", "clear", "close"]
+const HARMLESS := ["help", "pos", "places", "perf", "net", "clear", "close"]
 
 var writing := false
 var _said: Array[String] = []
 var _typed: Array[String] = []
 var _at := 0
+var _net := 0                      # lines of the network log seen so far
 var _edit := LineEdit.new()
 var _out := RichTextLabel.new()
 
@@ -93,6 +95,12 @@ func _lay() -> void:
 	_edit.position = Vector2(16.0 + m.x, tall - _edit.size.y)
 	_out.position = Vector2(20.0 + m.x, 12.0 + m.y); _out.size = Vector2(_edit.size.x - 8.0, _edit.position.y - _out.position.y - 8.0)
 	queue_redraw()
+func _process(_dt: float) -> void: if writing and _net != NetLog.count: _listen()
+## What came over the network since the last look.
+func _listen() -> void:
+	var n := mini(NetLog.count - _net, mini(50, NetLog.tail.size()))
+	_net = NetLog.count
+	if Settings.get_value("net_live") and n > 0: _say("\n".join(NetLog.tail.slice(-n)))
 func _draw() -> void: draw_rect(Rect2(0, 0, size.x, _edit.position.y + _edit.size.y + 10.0), Color(Look.SOOT, 0.88))
 func _say(t: String) -> void:
 	_said.append(t)
@@ -126,6 +134,7 @@ func _words(name_: String) -> Array:
 		"season": return World.SEASONS.keys()
 		"mission": return Story.data.missions.map(func(m: Dictionary) -> String: return m.id)
 		"set": return Settings.values.keys()
+		"net": return ["on", "off"]
 	return []
 func complete(line: String) -> String:
 	var w := line.split(" ")
@@ -320,6 +329,11 @@ func _c_set(w: PackedStringArray) -> String:
 		Settings.put(k, now)
 	return k + " = " + str(Settings.get_value(k))
 func _c_perf(_w: PackedStringArray) -> String: Game.main._action("perf"); return Settings.get_value("perf")
+func _c_net(w: PackedStringArray) -> String:
+	if w and w[0] in ["on", "off"]: Settings.put("net_live", w[0] == "on"); return _on(w[0] == "on")
+	var n := clampi(int(w[0]), 1, NetLog.KEEP) if w and w[0].is_valid_int() else 30
+	_net = NetLog.count
+	return "\n".join(NetLog.tail.slice(-n) + [NetLog.path()])
 func _c_save(_w: PackedStringArray) -> String: return tr("Done.") if Game.save.write(true) else tr(SaveGame.hindered())
 func _c_clear(_w: PackedStringArray) -> String: _said.clear(); _out.text = ""; return ""
 func _c_close(_w: PackedStringArray) -> String: close(); return ""

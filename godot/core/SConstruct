@@ -37,6 +37,9 @@ env.Append(CPPPATH=["src/"])
 # The simulation must give the same numbers everywhere: no fused multiply-add behind our back.
 if not env.get("is_msvc", False):
     env.Append(CCFLAGS=["-ffp-contract=off"])
+# Clang (macOS, Android, Zig) takes an int where a uint32_t belongs for an error, GCC only warns: then it is one here too.
+if env["platform"] == "linux" and not zig:
+    env.Append(CXXFLAGS=["-Werror=narrowing"])
 build = "build/%s%s" % (env["suffix"].strip("."), ".zig" if zig else "")
 env.VariantDir(build, "src", duplicate=False)
 sources = [f for d in ("util", "traffic", "world", "view", "gen", "bind") for f in Glob("%s/%s/*.cpp" % (build, d))]

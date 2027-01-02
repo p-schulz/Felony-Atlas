@@ -67,7 +67,7 @@ func search(q: String) -> Dictionary:
 	var key := "place-%s.json" % (lang + "|" + q.strip_edges().to_lower()).md5_text()
 	var had := _recall(key)
 	var known: Variant = JSON.parse_string(had.get_string_from_utf8()) if had else null
-	if known is Dictionary and known: return known
+	if known is Dictionary and known: NetLog.note("map", "place known from before: " + key); return known
 	progress.emit("Searching")
 	var own := await up()
 	if own:
@@ -146,6 +146,7 @@ func _online(place: Dictionary, half: int, terrain: bool) -> String:
 	var osm := _recall(key)
 	var had := not osm.is_empty()
 	var why := ""
+	NetLog.note("map", "city of %d x %d m around %.5f, %.5f%s" % [half * 2, half * 2, place.lat, place.lon, ": map data known from before, %s" % NetLog.size(osm.size()) if had else ""])
 	var own := await up() if not had else ""
 	if own:
 		progress.emit(Lang.t("Asking %s") % own.get_slice("/", 2))
@@ -163,8 +164,9 @@ func _online(place: Dictionary, half: int, terrain: bool) -> String:
 			var bad := RegEx.create_from_string("(?i)\"remark\".*(runtime error|timed out|out of memory)").search(tail) != null
 			if not bad and r.body.slice(0, 200).get_string_from_utf8().strip_edges().begins_with("{"): osm = r.body; break
 			r.why = "server overloaded"
+			NetLog.note("map", "%s: the answer is not whole, server overloaded" % host)
 		why = "%s: %s" % [host, r.why]
-	if osm.is_empty(): error = Lang.t("No map data (%s).") % why; return ""
+	if osm.is_empty(): NetLog.note("map", "nobody gave map data"); error = Lang.t("No map data (%s).") % why; return ""
 	if not had: _remember(key, osm)
 	var tiles := {}
 	if terrain:
@@ -206,6 +208,7 @@ func up() -> String:
 		var r := await _fetch(s + "/v1/health", "", 5)
 		if _cancelled: return ""
 		_well[s] = [r.ok, Time.get_ticks_msec() + 300000]
+		NetLog.note("map", "%s %s" % [s, "answers" if r.ok else "does not answer, the public servers are asked for five minutes"])
 	return s if _well[s][0] else ""
 
 # ---------- what was asked before ----------
@@ -323,6 +326,10 @@ static func _store(r: Dictionary, path: String) -> Dictionary:
 	if DirAccess.rename_absolute(part, path) != OK: return { "error": "The map cannot be saved" }
 	return {}
 
+## What went wrong, for the log.
+const RESULTS := { HTTPRequest.RESULT_CANT_CONNECT: "cannot connect", HTTPRequest.RESULT_CANT_RESOLVE: "name not found", HTTPRequest.RESULT_CONNECTION_ERROR: "connection broke",
+	HTTPRequest.RESULT_TLS_HANDSHAKE_ERROR: "TLS failed, the certificate perhaps", HTTPRequest.RESULT_NO_RESPONSE: "no response", HTTPRequest.RESULT_BODY_DECOMPRESS_FAILED: "cannot be unpacked",
+	HTTPRequest.RESULT_TIMEOUT: "no answer in time", HTTPRequest.RESULT_REDIRECT_LIMIT_REACHED: "redirected too often" }
 ## A GET, or a POST with a body: { ok, body, why }.
 func _fetch(url: String, body: String, timeout: float, headers: Array = []) -> Dictionary:
 	if _cancelled: return { "ok": false, "why": "cancelled" }
@@ -335,6 +342,9 @@ func _fetch(url: String, body: String, timeout: float, headers: Array = []) -> D
 	var h := PackedStringArray(headers)
 	h.append("User-Agent: FelonyAtlas/%s (Godot game)" % ProjectSettings.get_setting("application/config/version", "0"))
 	var out := { "ok": false, "why": "no connection", "body": PackedByteArray() }
+	var what := ("POST " if body else "GET ") + url
+	var since := Time.get_ticks_msec()
+	if timeout > 60.0: NetLog.note("http", "%s, waiting up to %d s" % [what, int(timeout)])      # a long silence should not look like none
 	if r.request(url, h, HTTPClient.METHOD_POST if body else HTTPClient.METHOD_GET, body) == OK:
 		var tick := Timer.new()
 		r.add_child(tick)
@@ -345,6 +355,10 @@ func _fetch(url: String, body: String, timeout: float, headers: Array = []) -> D
 		out.body = a[3]
 		if a[0] == HTTPRequest.RESULT_TIMEOUT: out.why = "no answer in time"
 		elif a[0] == HTTPRequest.RESULT_SUCCESS: out.why = "HTTP %d" % a[1]
+		var said: String = "%d, %s" % [a[1], NetLog.size(out.body.size())] if a[0] == HTTPRequest.RESULT_SUCCESS else "cancelled" if _cancelled else RESULTS.get(a[0], "failed, %d" % a[0])
+		if a[0] == HTTPRequest.RESULT_SUCCESS and a[1] != 200 and out.body: said += ", " + Packets.clean(out.body.slice(0, 300).get_string_from_utf8())
+		NetLog.note("http", "%s: %s in %.1f s" % [what, said, (Time.get_ticks_msec() - since) / 1000.0])
+	else: NetLog.note("http", what + ": not a usable address")
 	_requests.erase(r)
 	r.queue_free()
 	return out

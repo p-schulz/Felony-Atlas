@@ -54,6 +54,7 @@ func joinLobby(l: int) -> void: _lobby = l; _in = [1, id]; _raw(1, 1, 0, []); (f
 func leaveLobby(_l: int) -> void:
 	for w in _in: if w != id: _raw(w, 2, 0, [])
 	_lobby = 0; _in = []
+func getSessionConnectionInfo(_w: int, _c: bool, _s: bool) -> Dictionary: return { "state": 3, "ping": 12, "local_quality": 1.0, "remote_quality": 0.98, "pending_reliable": 0, "pending_unreliable": 0 }
 func acceptSessionWithUser(_w: int) -> void: pass
 func closeSessionWithUser(_w: int) -> void: pass
 func activateGameOverlayInviteDialog(_l: int) -> void: pass

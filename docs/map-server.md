@@ -184,6 +184,8 @@ curl -o tile.png https://85.215.128.121/atlas/v1/tile/13/4287/2813
 
 The game needs nothing: the address is in `godot/project.godot` already. NEW GAME > CITY > BUILD A NEW CITY > CHOOSE ON THE MAP, and `tiles` in `/v1/health` counts up. To try another server without a build: MAP SERVER on the same page.
 
+What the game asked and what came back is in `network.log`, in the folder `logs` of the game's user data, and on the console (F7, then `net`): every address, the answer, its size, the time, and the reason when there was none, such as a certificate nobody believes.
+
 ### 7. Later
 
 - **Update**: copy `map-server.mjs` and `queries/` again, then `sudo systemctl restart felony-map`. Do it before a version of the game that asks a new question (`MapMaker.QUERY`) comes out. The cache stays valid.
