@@ -28,6 +28,7 @@ python3 tools/deco-city/manhattan.py
 - `--frame 120` renders one picture. `--size 1920x1080 --samples 16` is the large one. `--forward` turns the film round and uses the same pictures.
 - `--gpu METAL` on a Mac, `OPTIX` or `CUDA` with an Nvidia card. Not tried: the machine it was made on has none.
 - `--blend` saves `manhattan.blend` with the camera's way as keyframes, to go on by hand in Blender.
+- Bridges between the towers, copper halls and decks on chains, and guardians on the corners of the steps. Where they stand does not depend on the piece that is rendered.
 - Colours, fog, sky and the height of the towers stand at the top of the script.
 - The way is cut into pieces of 15 s, and each builds only the houses it sees: 3 GB of memory for every one of `--jobs` (2). `--blend` needs the whole town at once; that was not measured, 10 GB at a guess.
 - Two hours on four slow processor cores in 720p. 4 GB of pictures.

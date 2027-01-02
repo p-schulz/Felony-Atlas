@@ -572,6 +572,7 @@ func step(dt: float) -> void:
 	rs.global_shader_parameter_set("wx_snow", weather.cover)
 	rs.global_shader_parameter_set("wx_fall", weather.snow)
 	rs.global_shader_parameter_set("wx_time", clock)
+	if deco_style(): _street = lerpf(_street, focus.y, minf(1.0, dt)); rs.global_shader_parameter_set("wx_deco", _deco + Vector4(0, 0, 0, _street))
 	_update_drops(dt)
 	_mirror.visible = mirrors and not below and not semantic and not compat and (grit or weather.wet > 0.05)
 	if _mirror.visible: (_mirror.material_override as ShaderMaterial).set_shader_parameter("strength", 1.0 if weather.wet > 0.05 else 0.7)
@@ -606,13 +607,21 @@ var inked := 0.0                   # how far the city has turned to ink, see Mai
 var dusk := 0.0
 var still := false                 # a picture for the story pages is being taken (Stills): dark, and with the plain surfaces of the ink look
 const DUSK := "nocturne"
+## Another hand that paints the city, on trial (developer mode, Tools > Paint): 0 none, 1 a plate in black and white, 2 gouache (Nocturne only).
+func deco_style() -> int:
+	if not Settings.get_value("dev") or still or semantic: return 0
+	var s := ["city", "plate", "gouache"].find(Settings.get_value("deco_style"))
+	return s if s < 2 or Era.now.paint() else 0
 func apply_lighting() -> void:
 	var w := weather
 	var coat := Era.now.paint()
-	var film: Era = Era.of(DUSK) if dusk > 0.0 and not coat and not semantic else null
-	var on := dusk if film else 1.0 if coat else 0.0
+	# A plate of any other city has the light of Nocturne on the walls and windows that city has.
+	var hand := deco_style()
+	var much := 1.0 if hand else dusk
+	var film: Era = Era.of(DUSK) if much > 0.0 and not coat and not semantic else null
+	var on := much if film else 1.0 if coat else 0.0
 	if film: coat = film.paint()
-	var key := Era.now.id + (str(Settings.painted()) + str(on) if coat else "") + season + ("still" if still else "") + ("%.2f" % inked if inked > 0.0 else "") + "%s|%s|%d|%d|%.3f|%.3f|%.3f|%.3f|%.2f|%s|%s|%d|%s|%s" % [w.event, grit, roundi(hour * 240.0), doy, w.rain, w.fog, w.cloud, w.snow, w.cover, glow, semantic, Settings.get_value("shade"), below, under]
+	var key := Era.now.id + (str(Settings.painted()) + str(on) + str(hand) if coat else "") + season + ("still" if still else "") + ("%.2f" % inked if inked > 0.0 else "") + "%s|%s|%d|%d|%.3f|%.3f|%.3f|%.3f|%.2f|%s|%s|%d|%s|%s" % [w.event, grit, roundi(hour * 240.0), doy, w.rain, w.fog, w.cloud, w.snow, w.cover, glow, semantic, Settings.get_value("shade"), below, under]
 	if key == _key: return
 	_key = key
 	RenderingServer.global_shader_parameter_set("wx_inked", 1.0 if still else inked if not semantic else 0.0)
@@ -633,6 +642,12 @@ func apply_lighting() -> void:
 	# A painted city is no mist either: what is far takes on the sky and stays darker than it.
 	var far_off: float = Settings.get_value("paint_far") / 50.0 if coat else 1.0
 	if coat and inked < 1.0: l.fog = l.fog.lerp(l.sky[2] * minf((0.10 if film else 0.30) * far_off, 1.0), (1.0 - inked) * on)
+	if hand:
+		# Above it nothing glows: black, and some grey or slate where the city ends.
+		var wash := func(c: Color, k: float) -> Color: var g := (c.r * 0.3 + c.g * 0.59 + c.b * 0.11) * k; return Color(g, g, g) if hand == 1 else Color(g * 0.75, g * 0.72, g * 1.15)
+		for i in 3: l.sky[i] = wash.call(l.sky[i], [0.35, 0.45, 0.60][i])
+		l.fog = wash.call(l.fog, 0.35)
+	lights.crisp = hand > 0
 	sun.light_color = l.sun_color.linear_to_srgb()
 	# Shade: less light from the sky and a little more from the sun, by day.
 	var shade := lerpf(Settings.get_value("shade") / 100.0, 1.0, night)
@@ -688,6 +703,7 @@ func apply_lighting() -> void:
 	var lit := night > 0.15 and not semantic
 	for o: Node3D in [_lamp_pool, _lamp_halo, _neon_pool]: if o: o.visible = lit
 	if _lamp_pool and lights.full: _lamp_pool.visible = false      # painted light, where there is no real one
+	if _lamp_pool: (_lamp_pool.material_override as ShaderMaterial).set_shader_parameter("crisp", hand > 0)
 	if _lamp_halo: (_lamp_halo.material_override as ShaderMaterial).set_shader_parameter("strength", minf(1.0, night))
 	# Without shadows the sun would shine through the street.
 	if under and not sun.shadow_enabled: sun.visible = false
@@ -701,21 +717,28 @@ func apply_lighting() -> void:
 
 ## Colours of a painted city. They are what one sees, so the exposure of the hour is taken out again.
 var gloom := 0.0                    # how dark it is at noon already
+var _deco := Vector4.ZERO
+var _street := 0.0                  # how high the street is where one plays: painted walls are lit from there
 func _paint(coat: Dictionary, on: float, as_built: bool) -> void:
 	var rs := RenderingServer
-	if coat.is_empty() or semantic: rs.global_shader_parameter_set("wx_paint", Vector4.ZERO); return
+	if coat.is_empty() or semantic: rs.global_shader_parameter_set("wx_paint", Vector4.ZERO); rs.global_shader_parameter_set("wx_deco", Vector4.ZERO); return
 	var even := 1.0 / maxf(0.2, env.tonemap_exposure)
 	var bright: float = Settings.get_value("paint_brightness") / 100.0
 	var full: float = Settings.get_value("paint_saturation") / 100.0
 	var way := Vector2.from_angle(deg_to_rad(coat.get("way", 0.0)))
 	rs.global_shader_parameter_set("wx_paint", Vector4(bright * coat.get("strength", 1.0) * even, full, (2.0 if still else 1.0) if as_built else -1.0 if still else 0.0, on))
 	rs.global_shader_parameter_set("wx_paint_way", Vector4(way.x, way.y, coat.get("roofs", 0.3), coat.get("climb", 70.0)))
+	var hand := deco_style()
+	_deco = Vector4(hand, even * (0.25 + 7.5 * bright), full, 0)
+	rs.global_shader_parameter_set("wx_deco", _deco + Vector4(0, 0, 0, _street))
 	var tone := func(key: String, k: float) -> Vector3:
 		var c := Color(coat[key]).srgb_to_linear()
 		var g := c.r * 0.3 + c.g * 0.59 + c.b * 0.11
 		return Vector3(maxf(0.0, lerpf(g, c.r, full)), maxf(0.0, lerpf(g, c.g, full)), maxf(0.0, lerpf(g, c.b, full))) * k * even
+	var edge: Vector3 = tone.call("line", 0.06 + 0.94 * bright)
+	if hand: edge = (Vector3(1.0, 0.99, 0.96) if hand == 1 else Vector3(1.0, 0.78, 0.46)) * (edge.x * 0.3 + edge.y * 0.59 + edge.z * 0.11) * (1.6 if hand == 1 else 1.1)
+	rs.global_shader_parameter_set("wx_paint_line", edge)
 	rs.global_shader_parameter_set("wx_paint_dark", tone.call("dark", 0.5 + 5.0 * bright))
-	rs.global_shader_parameter_set("wx_paint_line", tone.call("line", 0.06 + 0.94 * bright))
 	var c := Color(coat.pane).srgb_to_linear()
 	rs.global_shader_parameter_set("wx_paint_pane", Vector3(c.r, c.g, c.b) * coat.get("glow", 1.0) * even * Settings.get_value("paint_windows") / 100.0)
 

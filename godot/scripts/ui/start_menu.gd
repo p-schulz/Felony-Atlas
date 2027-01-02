@@ -555,7 +555,7 @@ func _reset_inks() -> void:
 ## A painted city (Era.paint), with the city to look at.
 func painting() -> bool: return visible and _page == "paint" and Game.running
 func _paint_rows() -> Array[Dictionary]:
-	var r: Array[Dictionary] = [_slide("BRIGHTNESS", "paint_brightness", "OF LIT WALLS AND ROOFS. 10 %: REALLY DARK"), _slide("SATURATION", "paint_saturation", "0 %: GREY WALLS"),
+	var r: Array[Dictionary] = [_choice("DRAWN AS", "deco_style", [["city", "PAINTED CITY"], ["plate", "BLACK AND WHITE PLATE"], ["gouache", "GOUACHE"]], "ON TRIAL. PLATE: INK AND AIRBRUSH, IN ANY ERA. GOUACHE: NOCTURNE ONLY, WALLS LIT FROM THE STREET, BLACK TOWARDS THE TOP"), _slide("BRIGHTNESS", "paint_brightness", "OF LIT WALLS AND ROOFS. 10 %: REALLY DARK"), _slide("SATURATION", "paint_saturation", "0 %: GREY WALLS"),
 		_slide("WINDOW LIGHT", "paint_windows"), _slide("SKY IN THE DISTANCE", "paint_far", "HOW MUCH OF ITS COLOUR FAR HOUSES TAKE ON"),
 		_item("AS IT WAS", func() -> void: _reset_paint(), "BACK TO THE DEFAULTS")]
 	if Game.running: r.append(_item("ADJUST THE INK LOOK", _go.bind("tusche"), "TONES, SHADE AND COLOURS, WITH THE CITY TO LOOK AT"))
@@ -567,7 +567,7 @@ func _reset_paint() -> void:
 ## F6 while one plays: these settings beside the city; again: back to it. In a painted one, its paint.
 func over_city() -> void:
 	if inking() or painting(): leave_page() if _before else _resume(); return
-	over_page("paint" if Era.now.paint() and Settings.get_value("dev") else "tusche")
+	over_page("paint" if Settings.get_value("dev") and (Era.now.paint() or Game.main.world.deco_style()) else "tusche")
 func _reset_comic() -> void:
 	for k: String in Settings.COMIC: Settings.put(k, Settings.COMIC[k])
 	_build()

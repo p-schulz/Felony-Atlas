@@ -2,7 +2,7 @@
 	"id": "nocturne",
 	"name": "NOCTURNE",
 	"about": "BLACK TOWERS, A SKY LIKE RUST, NO YEAR",
-	"generator": {"towers": 0.8, "towers_to": 200, "twin_lamps": 24, "kiosks": 1},
+	"generator": {"towers": 0.8, "towers_to": 200, "bridges": 0.5, "twin_lamps": 24, "kiosks": 1},
 	"surfaces": {
 		"facade_residential": {"tint": [0.34, 0.3, 0.44], "lit": [1.0, 0.62, 0.26]},
 		"facade_brick": {"tint": [0.4, 0.3, 0.42], "lit": [1.0, 0.6, 0.24]},

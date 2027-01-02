@@ -101,6 +101,10 @@ struct DecoPlan {
 	std::string wall;
 	std::vector<Step> steps;
 };
+// A way on a bridge or on its ramp, as it was built: extent to both sides and the height of its edges.
+struct Extent2 { double l, r; };
+struct BridgeKind { double depth, parapet, parapet_w, span; };
+struct Deck { enum What { Road, Path, Rail }; Pts P; std::vector<Extent2> ext, top; const BridgeKind *kind; int f; What what; bool structure; std::string paving; };
 struct Gen {
 	MeshSet ms;
 	Net &net;
@@ -124,6 +128,7 @@ struct Gen {
 	std::shared_ptr<class Masonry> masonry;
 	std::deque<struct DecoPlan> deco;           // deco.cpp; empty in a city of today
 	std::shared_ptr<SegmentGrid<char>> main_roads;
+	std::deque<struct Deck> decks;              // what runs above the ground; decks.cpp
 	struct OpenWall { Pt a, b; double deep; };
 	std::vector<OpenWall> open_walls;           // arcades and passages: no door there, but `deep` further in
 	std::vector<Tri> plaza;                     // triangles of pedestrian squares
@@ -164,15 +169,14 @@ void chevrons(MeshBuf &buf, const Pt &nose, V2 axis, double w, double len, const
 void expansion_joint(MeshBuf &buf, const Pts &P, const Cum &cum, double s, double left, double right, int f);
 
 // ---------- bridges.js, rail.js, ground.js ----------
-struct BridgeKind { double depth, parapet, parapet_w, span; };
 constexpr BridgeKind BRIDGE_ROAD{ 1.0, 1.0, 0.3, 30 }, BRIDGE_PATH{ 0.5, 1.1, 0.08, 20 }, BRIDGE_RAIL{ 1.2, 1.0, 0.3, 30 };
 inline bool is_deck(const Pt &q) { return q.bridge >= 0.999; }
 inline bool any_deck(const Pts &P) { for (const Pt &q : P) if (is_deck(q)) return true; return false; }
 using PierGrid = SegmentGrid<double>;
 PierGrid &pier_obstacles(Gen &g, std::unique_ptr<PierGrid> &grid);
-struct Extent2 { double l, r; };
 Extent2 zone_widths(const Profile &p);     // cycle track and sidewalk
-void bridge_structure(MeshSet &ms, const Pts &P, const Frames &fr, const std::vector<Extent2> &ext, const std::vector<Extent2> &top, const BridgeKind &c, int f, const HeightFn &ground, PierGrid &obstacles);
+void bridge_structure(MeshSet &ms, const Pts &P, const Frames &fr, const std::vector<Extent2> &ext, const std::vector<Extent2> &top, const BridgeKind &c, int f, const HeightFn &ground, PierGrid &obstacles, const std::vector<uint8_t> *open_l = nullptr, const std::vector<uint8_t> *open_r = nullptr);      // open: no parapet there
+void emit_decks(Gen &g, const HeightFn &ground, const std::function<PierGrid &()> &obstacles);       // decks.cpp
 void emit_rails(Gen &g, const HeightFn &surface, const HeightFn &ground_at, const std::function<PierGrid &()> &obstacles);
 constexpr double GROUND_DROP = 0.08, WALL_FOOT = 0.12;
 Ground add_ground(Gen &g, int f, const std::vector<Tri> &areas);

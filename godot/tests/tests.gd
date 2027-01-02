@@ -333,6 +333,19 @@ func t_eras() -> void:
 	ok("era_cyan" in q.manifest.materials and not p.manifest.materials.any(func(n: String) -> bool: return n.begins_with("era_")), "light strips then, none today")
 	ok(lamps > p.json("objects.json").lamps.size(), "more street lamps in the painted one", lamps)
 	p.close(); q.close()
+	# A bridge of four ways next to each other, two of them for cars and one for trams: no river shows between them.
+	var z: Dictionary = MapMaker.cities().filter(func(q: Dictionary) -> bool: return q.id == "zurich")[0].duplicate()
+	z.lon += 117.0 / (111320.0 * cos(deg_to_rad(z.lat))); z.lat += 489.0 / 110574.0; z.half = 70
+	await main.play(await maker.make_city(z), { "seed": 5 })
+	var holes := []
+	for x: int in [-5, 0, 5, 10]: for k in 90:
+		var y := -11.0 + k * 0.2 - x * 0.1
+		if Game.map.wet(x, y) != 2: holes.append([x, y])
+	ok(holes.is_empty(), "a wide bridge is one surface", holes.slice(0, 5))
+	ok(not "era_stone" in main.world.package.manifest.materials, "no pillars on it today")
+	maker.era = "nocturne"
+	ok(n.open(await maker.make_city(z)) and "era_stone" in n.manifest.materials, "arches, pillars and guardians in Nocturne"); n.close()
+	maker.era = Era.TODAY
 	await main.play(then, { "seed": 5 })
 	ok(Era.now.id == "2089" and mats.era == "2089" and main.world.night >= 0.25 and Game.running, "played there")
 	# The painted one: its surfaces, its settings on F6, and what they do.
@@ -340,7 +353,7 @@ func t_eras() -> void:
 	Era.now = Era.of("nocturne"); main.world.apply_lighting()
 	for k: String in Era.now.surfaces(): if not mats.table.has(k): ok(false, "a surface nobody knows", k)
 	ok(Era.now.paint().size() > 5 and built.paint().is_empty() and Era.new().paint().is_empty(), "one city is painted, the others are built")
-	for k: String in Settings.PAINTED: ok(Settings.RANGES[k][0] <= Settings.PAINTED[k] and Settings.RANGES[k][1] >= Settings.PAINTED[k], "within its range: " + k)
+	for k: String in Settings.PAINTED: if k != "deco_style": ok(Settings.RANGES[k][0] <= Settings.PAINTED[k] and Settings.RANGES[k][1] >= Settings.PAINTED[k], "within its range: " + k)
 	var f6 := InputEventKey.new(); f6.keycode = KEY_F6; f6.pressed = true
 	menu.visible = false
 	main._unhandled_input(f6)
@@ -348,6 +361,19 @@ func t_eras() -> void:
 	var haze: Color = main.world.env.fog_light_color
 	Settings.put("paint_far", 100)
 	ok(main.world.env.fog_light_color.r > haze.r, "more of the sky in the distance")
+	# Two more hands that paint it: in developer mode only.
+	var dev: bool = Settings.values.dev
+	Settings.values.dev = true
+	for i in 2:
+		Settings.put("deco_style", ["plate", "gouache"][i])
+		ok(main.world.deco_style() == i + 1 and main.world._deco.x == i + 1 and main.world.lights.crisp and main.screen.material.get_shader_parameter("plate") == i + 1, "drawn another way", i)
+	Era.now = built; ok(main.world.deco_style() == 0, "gouache nowhere else")
+	Settings.put("deco_style", "plate"); ok(main.world.deco_style() == 1 and main.world._deco.x == 1, "a plate of any city")
+	Era.now = Era.of("nocturne")
+	Settings.values.dev = false; main.world.apply_lighting()
+	ok(main.world.deco_style() == 0, "not without developer mode")
+	Settings.values.dev = true; Settings.put("deco_style", "city"); Settings.values.dev = dev
+	ok(main.world._deco.x == 0 and not main.world.lights.crisp, "and back")
 	ok(mats.surface.solid.get_shader_parameter("deco") == null, "no painted walls in memory elsewhere")
 	mats.set_era(Era.now)
 	ok(mats.surface.solid.get_shader_parameter("deco") is TextureLayered and mats.surface.solid.get_shader_parameter("deco").get_layers() == 8, "six walls, their tops and their feet")

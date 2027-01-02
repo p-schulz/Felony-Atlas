@@ -127,6 +127,9 @@ def tower(b,p,ps,R,d):
         elif NEAR[0] and z0>150:
             for v in windows_of(ringof(q)):
                 if v[3]>3: kk=max(1,round(v[3]/2.2)); [pl('glow',v,pointed((i+.5)*v[3]/kk,v[3]/kk*.5,z0+.4,z1-.3),.1) for i in range(kk)]
+    if NEAR[0]:
+        for q,z0,z1,t in sorted(ps,key=lambda x:-x[0].area)[:3]:
+            if 45<z1<top-15 and z1-z0>15 and q.area>300: guards(q,z1,R)
     q,z0,z1,t=max(ps,key=lambda x:x[2])
     if not spire and b['t'].get('name')!='Chrysler Building' and 60<q.area<2600 and z1>50: crown(crw,q if q.area<900 else scale(q,30/math.sqrt(q.area)),z1,obb(q)[1])
 def chrysler(p,t):             # seven arches, one behind the other, on all four sides, with slits of light like rays
@@ -140,6 +143,38 @@ def chrysler(p,t):             # seven arches, one behind the other, on all four
             for i in range(9 if k<5 else 5):
                 m=9 if k<5 else 5; a0,a1=math.pi*(i+.18)/m,math.pi*(i+.82)/m; pl('glow',v,[P(L*.27,a0+.03),P(L*.27,a1-.03),P(L*.455,(a0+a1)/2)],.2)
     zt=z+6*13+10; box('dark',(ce.x,ce.y),t,6,6,zt-4,zt+10,.5); box('trimL',(ce.x,ce.y),t,2.4,2.4,zt+10,up(319),.06)
+def beam(m,a,b,w):
+    a,b=Vector(a),Vector(b); d=(b-a).normalized(); s=d.cross(Vector((0,0,1))); s=s.normalized() if s.length>.05 else Vector((1,0,0)); t=s.cross(d); q=[(s*x+t*y)*w/2 for x,y in((1,1),(-1,1),(-1,-1),(1,-1))]
+    for i in range(4): face(m,[tuple(a+q[i]),tuple(a+q[i-1]),tuple(b+q[i-1]),tuple(b+q[i])])
+def loft(m,c,n,cuts,k=8,flute=0):        # a solid from cross sections: half width, half depth, forward, height
+    t=(-n[1],n[0]); rs=[]
+    for w,d,o,z in cuts:
+        rs.append([]); 
+        for i in range(k): a=math.tau*(i+.5)/k; r=1-flute if i%2 else 1; x,y=math.cos(a)*w*r,math.sin(a)*d*r+o; rs[-1].append((c[0]+t[0]*x+n[0]*y,c[1]+t[1]*x+n[1]*y,z))
+    for lo,hi in zip(rs,rs[1:]):
+        for i in range(k):
+            j=(i+1)%k; a=math.tau*(i+1)/k; face(m if n[0]*math.sin(a)*KEY[0]+n[1]*math.sin(a)*KEY[1]+(t[0]*KEY[0]+t[1]*KEY[1])*math.cos(a)>.1 or m!='stoneP' else 'deepD',[lo[i],lo[j],hi[j],hi[i]])
+    face(m,rs[-1])
+def guard(c,n,z,s):            # a guardian: pleated robe, wings in steps, a helmet with a crest, a lamp in both hands
+    t=(-n[1],n[0]); at=lambda x,y,h:(c[0]+(t[0]*x+n[0]*y)*s,c[1]+(t[1]*x+n[1]*y)*s,z+h*s); Q=lambda l:[(a*s,b*s,o*s,z+h*s) for a,b,o,h in l]
+    def slab(m,x0,x1,y0,y1,h0,h1):
+        p=[at(x,y,h) for h in(h0,h1) for x,y in((x0,y0),(x1,y0),(x1,y1),(x0,y1))]; face(m,p[4:]); [face(m,[p[i],p[(i+1)%4],p[4+(i+1)%4],p[4+i]]) for i in range(4)]
+    loft('stoneP',c,n,Q([(.19,.14,0,0),(.15,.11,0,.3),(.125,.09,0,.56)]),20,.14); loft('stoneP',c,n,Q([(.13,.09,0,.56),(.17,.11,.01,.68),(.235,.115,0,.78),(.215,.09,0,.815),(.07,.06,0,.845)]))
+    loft('stoneP',c,n,Q([(.045,.045,0,.84),(.042,.045,.01,.872),(.05,.062,.016,.885),(.068,.075,.012,.925),(.07,.078,.005,.95)])); loft('trimL',c,n,Q([(.082,.09,0,.945),(.085,.094,0,.965),(.07,.078,-.005,.995),(.035,.05,-.01,1.015)]))
+    slab('trimL',-.012,.012,-.1,.075,.96,1.045); slab('trimL',-.012,.012,-.12,.02,1.,1.085); slab('trimL',-.045,.045,.09,.145,0,.5)
+    for e in(-1,1):
+        beam('stoneP',at(e*.215,0,.785),at(e*.245,.04,.6),.085*s); beam('stoneP',at(e*.245,.03,.615),at(e*.05,.19,.6),.07*s)
+        for k in range(5): slab('trimD' if k%2 else 'stoneP',e*(.14+.05*k),e*(.192+.05*k),-.16+.012*k,-.085,.22+.1*k,1-.0275*k*k-.02*k)
+    slab('glow',-.04,.04,.16,.24,.575,.66); slab('trimL',-.055,.055,.145,.255,.66,.69)
+def guards(q,z,R,s=5.5):       # one at each sharp corner of a step, on a plinth
+    c=ringof(q.simplify(1)); k=0
+    for i,p in enumerate(c):
+        a,b=c[i-1],c[(i+1)%len(c)]; u,v=[X((p[0]-o[0],p[1]-o[1])) for o in(a,b)]; U,V=np.hypot(*u),np.hypot(*v)
+        if min(U,V)<7 or k>3: continue
+        u/=U; v/=V; n=u+v; l=np.hypot(*n)
+        if not .9<l<1.75 or (v[0]*u[1]-v[1]*u[0])>0: continue
+        n/=l; o=(p[0]-n[0]*2.4,p[1]-n[1]*2.4); k+=1
+        if seen(*o,10): box('stoneP',o,tuple(n),2.9,2.9,z,z+1.6); box('trimL',o,tuple(n),3.2,3.2,z+1.6,z+1.9); guard(o,tuple(n),z+1.9,s)
 def own(b,p,h,R,d):
     sty,crw=STYLES[R.randrange(6)]; CUR[:]=[h*1.05,R.random()+(2 if NEAR[0] else 0)]; zb=h if h<42 else min(40,h*R.uniform(.2,.4)); lo=8 if d<60 else 0
     block(p,0,zb); dress(ringof(p),lo,zb,sty); q=p; z=zb
@@ -151,8 +186,25 @@ def own(b,p,h,R,d):
     for j in range(n):
         x=inset(q,1.2+math.sqrt(q.area)*R.uniform(.05,.10)); q=x if not x.is_empty and x.area>90 else q
         z1=zb+(h-zb)*((j+1)/n)**.8; block(q,z,z1); dress(ringof(q),z,z1,sty); z=z1
+        if NEAR[0] and j<n-1 and z>45: guards(q,z,R)
     if R.random()<.8: crown(crw,q if q.area<700 else scale(q,26/math.sqrt(q.area)),z,obb(q)[1])
-hs_=[]; taken=[]; kinds=[0,0]; ALL=[]
+def built_of(b,p):             # its mapped parts and its height
+    ps=[]
+    for i in tree.query(p):
+        q,t=parts[i]
+        if q.intersection(p).area>.6*q.area: ps.append((q,up(num(t.get('min_height')) or (num(t.get('building:min_level')) or 0)*3.6),up(tall(t) or 0),t))
+    ps=[x for x in ps if x[2]>x[1]+.5]; return ps,up(tall(b['t']) or 0) or max([x[2] for x in ps],default=17)
+whole=lambda ps,p: bool(ps) and unary_union([x[0] for x in ps]).area>.55*p.area
+def steps_of(b,p,ps,h):        # what own() and tower() build, without building it
+    if whole(ps,p): return [x[:3] for x in ps]
+    R=random.Random(b['id']*7+3); R.randrange(6); R.random()
+    if h<42: return [(p,0,h)]
+    zb=min(40,h*R.uniform(.2,.4)); q=p; z=zb; l=[(p,0,zb)]; n=2 if h<90 else 3
+    for j in range(n):
+        x=inset(q,1.2+math.sqrt(q.area)*R.uniform(.05,.10)); q=x if not x.is_empty and x.area>90 else q
+        z1=zb+(h-zb)*((j+1)/n)**.8; l.append((q,z,z1)); z=z1
+    return l
+hs_=[]; taken=[]; kinds=[0,0]; ALL=[]; HIGH=[]; AT=[]
 for b in D['b']:
     try: p=poly(b)
     except Exception: continue
@@ -161,19 +213,89 @@ STR=__import__('shapely').STRtree; near_=STR([p for _,p in ALL]); kept=set()
 for n_,(b,p) in enumerate(ALL):
     if any(j in kept and ALL[j][1].intersection(p).area>.3*min(p.area,ALL[j][1].area) for j in near_.query(p)): continue      # mapped twice
     kept.add(n_); c=p.centroid; d=LINE.distance(p); R=random.Random(b['id']*7+3)
+    if d<700 or seen(c.x,c.y,math.sqrt(p.area)): ps,h=built_of(b,p)
+    if d<700: AT.append((p,h)); (HIGH.append((b,p,h,steps_of(b,p,ps,h))) if h>75 and b['t'].get('name')!='Chrysler Building' else None)
     if not seen(c.x,c.y,math.sqrt(p.area)): continue
-    ps=[]
-    for i in tree.query(p):
-        q,t=parts[i]
-        if q.intersection(p).area>.6*q.area: ps.append((q,up(num(t.get('min_height')) or (num(t.get('building:min_level')) or 0)*3.6),up(tall(t) or 0),t))
-    ps=[x for x in ps if x[2]>x[1]+.5]; h=up(tall(b['t']) or 0) or max([x[2] for x in ps],default=17)
     if d>1100 and h<70: continue
     taken.append(p); hs_.append(h); NEAR[0]=d<(230 if h<120 else 420)
     chr_='Chrysler Building'==b['t'].get('name')
     if chr_: ps=[(x[0],x[1],min(x[2],up(200)),{}) for x in ps if x[1]<up(195)]; chrysler(p,obb(p)[1])
-    if ps and unary_union([x[0] for x in ps]).area>.55*p.area: tower(b,p,ps,R,d); kinds[0]+=1
+    if whole(ps,p): tower(b,p,ps,R,d); kinds[0]+=1
     else: own(b,p,h,R,d); kinds[1]+=1
     NEAR[0]=False; flush(30000)
+# ---- bridges between the towers, high above the streets: closed ones of copper, open ones on chains. The same in every piece
+ms_={'verd':(.0045,.021,.016),'verdL':(.010,.044,.034),'stoneP':(.019,.016,.019)}
+def bridge(a,u,d,W,z,more,chains,R):
+    t=(-u[1],u[0]); q=lambda x,y:(a[0]+u[0]*y+t[0]*x,a[1]+u[1]*y+t[1]*x); L=d+2*more; c=q(0,d/2); up3=lambda p,h:(p[0],p[1],h)
+    if chains:
+        H=min(9.,max(5.,d*.17)); box('stoneP',c,u,L,W,z-1.1,z); box('trimL',c,u,L,W+.5,z-.4,z-.1); n=max(8,round(d/5.2)*2)
+        face('deepD',[up3(q(x*W/2,y),z-1.1) for x,y in((-1,-more),(1,-more),(1,d+more),(-1,d+more))])
+        for e in(-1,1):
+            x=e*W/2; K=lambda k:up3(q(x,d*k/n),z+1.8+H*(2*k/n-1)**2)
+            for k in range(n):
+                beam('trimL',K(k),K(k+1),.5); A,B=q(x,d*k/n),q(x,d*(k+1)/n); beam('stoneP',up3(A,z+1.15),up3(B,z+1.15),.32); beam('stoneP',up3(A,z+.25),up3(B,z+.25),.25)
+                for f in(.25,.5,.75): P=q(x,d*(k+f)/n); beam('stoneP',up3(P,z+.2),up3(P,z+1.1),.2)
+                if k: beam('trimL',up3(A,z),K(k),.17)
+                if k and k%2==0: box('stoneP',A,u,.5,.5,z,z+1.5); box('glow',A,u,.55,.55,z+1.5,z+2.2); box('trimL',A,u,.8,.8,z+2.2,z+2.4)
+            for y,o in((.4,u),(d-.4,(-u[0],-u[1]))): P=q(x,y); box('stoneP',P,u,1.5,1.4,z-3.5,z+H+3); box('trimL',P,u,1.8,1.7,z+H+3,z+H+3.5); guard(P,o,z+H+3.5,4.2)
+        return
+    G_,LO,TO=1.8,7.6,9.4; n=max(3,round((d-1)/5.6))|1; bay=d/n
+    for (x,o) in((W/2,1),(-W/2,-1)):
+        p=q(x,-more) if o>0 else q(x,d+more); w=(p,(u[0]*o,u[1]*o),(t[0]*o,t[1]*o),L)
+        rc('deep',w,0,L,z,z+TO,0); rc('dark',w,0,L,z-G_,z,.2); br('verd',w,0,L,z-.15,z+.2,.5)
+        for k in range(int(L/2)+1): s=min(L-.1,.1+k*2); rc('verd',w,s-.07,s+.07,z-G_+.3,z-.15,.3)
+        for i in range(n+1): s=more+i*bay; br('verd',w,s-.45,s+.45,z+.2,z+TO+.9,.42); rc('verdL',w,s-.13,s+.13,z+.6,z+TO+.5,.5)
+        for i in range(n):
+            s=more+i*bay; rm=(bay-1.1)/3
+            for k in range(3):
+                x0,x1=s+.55+k*rm+.12,s+.55+(k+1)*rm-.12
+                for h in(z+.8,z+4.1): rc('glow' if R.random()<.74 else 'dark',w,x0,x1,h,h+2.6,.08); rc('dark',w,(x0+x1)/2-.05,(x0+x1)/2+.05,h,h+2.6,.12)
+                if k: rc('verd',w,x0-.2,x0-.04,z+.5,z+6.9,.25)
+            br('verd',w,s+.45,s+bay-.45,z+6.8,z+LO,.3); rc('verd',w,s+.45,s+bay-.45,z+3.5,z+4,.16)
+            for k in range(4): m=s+.45+(bay-.9)*(k+.5)/4; rc('glow' if R.random()<.5 else 'dark',w,m-.42,m+.42,z+LO+.35,z+TO-.3,.08); pl('verdL',w,[(m-.3,z+7.2),(m,z+6.95),(m+.3,z+7.2),(m,z+7.45)],.36)
+        m,hf=more+d/2,bay/2-.1; br('verd',w,m-hf,m+hf,z+6.8,z+8.9,.55); br('verd',w,m-hf*.7,m+hf*.7,z+8.9,z+TO+.5,.5); br('verdL',w,m-hf*.36,m+hf*.36,z+TO+.5,z+TO+1,.5); fan(w,m,z+7.1,min(1.6,hf*.8),9,.62,'glow')
+        r=min(4.2,d*.16)
+        for e in(0,1):
+            f=lambda k:(lambda s_,z_:((L-s_) if e else s_,z_))(more+r*(1-math.sin(math.pi/2*k)),z-G_-r*(1-math.cos(math.pi/2*k))); x0=L-more if e else more
+            for k in range(8): A,B=f(k/8),f((k+1)/8); pl('verd',w,[(x0,A[1]),A,B,(x0,B[1])],.3); pl('verdL',w,[A,B,(B[0]+(-.3 if e else .3)*-1,B[1]),(A[0]+(-.3 if e else .3)*-1,A[1])],.36)
+    face('roof',[up3(q(x*W/2,y),z+TO) for x,y in((-1,-more),(1,-more),(1,d+more),(-1,d+more))]); face('deepD',[up3(q(x*W/2,y),z-G_+.6) for x,y in((-1,-more),(1,-more),(1,d+more),(-1,d+more))])
+    for k in range(1,int(d/3.4)): y=d*k/int(d/3.4); beam('verd',up3(q(W/2,y),z-G_+.3),up3(q(-W/2,y),z-G_+.3),.45)
+import shapely; HT=STR([x[1] for x in HIGH]); AAT=STR([x[0] for x in AT]); RT=STR([G.LineString(r['p']) for r in D['r'] if not r['t']]); CAM=[pose(i/480)[0] for i in range(481)]; want=[]
+def face_to(w,p): return [w[0][k]+w[1][k]*min(max((p[0]-w[0][0])*w[1][0]+(p[1]-w[0][1])*w[1][1],4),w[3]-4) for k in(0,1)]
+mid_=lambda w:[w[0][k]+w[1][k]*w[3]/2 for k in(0,1)]
+def search():
+    for i,(b,p,h,st) in enumerate(HIGH):
+        for j in HT.query(p,predicate='dwithin',distance=60):
+            if j<=i: continue
+            b2,p2,h2,st2=HIGH[j]; R=random.Random(b['id']*31+b2['id']); top=min(h,h2)-14
+            if top<52: continue
+            for _ in range(4):
+                z=R.uniform(max(50,top*.35),min(top,290)); got=[[q for q,z0,z1 in s_ if z0<z-5 and z1>z+11 and q.area>90] for s_ in(st,st2)]
+                if not got[0] or not got[1]: continue
+                A,B=[max(g,key=lambda q:q.area) for g in got]; best=None
+                for w in fronts(ringof(A)):
+                    if w[3]<8: continue
+                    for v in fronts(ringof(B)):
+                        if v[3]<8 or w[2][0]*v[2][0]+w[2][1]*v[2][1]>-.6: continue
+                        e=face_to(v,mid_(w)); a=face_to(w,e); d=math.dist(a,e)
+                        if not 11<d<66: continue
+                        u=((e[0]-a[0])/d,(e[1]-a[1])/d); c=min(u[0]*w[2][0]+u[1]*w[2][1],-u[0]*v[2][0]-u[1]*v[2][1])
+                        if c>.8 and (best is None or c-d*.004>best[0]): best=(c-d*.004,a,u,d,c,e)
+                if not best: continue
+                _,a,u,d,c,e=best; W=6.5; more=1.2+math.sqrt(1-min(1,c*c))/c*W/2; ln_=G.LineString([a,e])
+                if not len(RT.query(ln_,predicate='intersects')) and z<120: continue
+                if any(AT[k][1]>z-7 and AT[k][0] is not p and AT[k][0] is not p2 for k in AAT.query(ln_.buffer(W/2+1),predicate='intersects')): continue
+                if any(-16<o.z-z<26 and ln_.distance(G.Point(o.x,o.y))<20 for o in CAM): continue
+                want.append((z*(.6+.8*R.random())/(1+LINE.distance(ln_)/260),i,j,a,u,d,W,z,more,R.random()<.45)); break
+search(); done_=[]; cnt={}
+def build():
+    for w_ in sorted(want,key=lambda x:-x[0]):
+        _,i,j,a,u,d,W,z,more,ch=w_; m=(a[0]+u[0]*d/2,a[1]+u[1]*d/2)
+        if cnt.get(i,0)>1 or cnt.get(j,0)>1 or any(math.dist(m,o[0])<(85 if abs(z-o[1])<50 else 45) for o in done_): continue
+        cnt[i]=cnt.get(i,0)+1; cnt[j]=cnt.get(j,0)+1; done_.append((m,z))
+        if seen(*m): bridge(a,u,d,W,z,more,ch,random.Random(round(m[0]*7+m[1]))); flush(30000)
+build(); print('bridges',len(done_),'of',len(want),[(round(m[0]),round(m[1]),round(z)) for m,z in done_[:12]])
+if os.environ.get('LIST'): __import__('json').dump([[round(float(x),1) for x in(*m,z)] for m,z in done_],open(os.environ['LIST'],'w'))
 flush(); print('houses',kinds,'faces',sum(len(n) for b in BOX.values() for n in b[1]),'s',round(time.time()-T0)); sys.stdout.flush()
 tr=__import__('shapely').STRtree(taken); bad={}
 for i in range(int(P0*(F-1)),int(P1*(F-1))+1,3):         # does anything stand in the way?
@@ -192,6 +314,7 @@ for q in (pav.geoms if pav.geom_type=='MultiPolygon' else [pav]):
         c=list(ring.coords)
         for a,b in zip(c,c[1:]): face('kerb',[(a[0],a[1],0),(b[0],b[1],0),(b[0],b[1],.16),(a[0],a[1],.16)])
 flush(); exec(cut("def nodes(m):","for k,(v,f,u) in M.items():"))       # the paint
+for k,c in ms_.items(): ms[k]=flat(k,c)
 for k in list(BOX): mesh(k)
 for k in('D','parts','tree','ALL','near_','tr'): globals().pop(k,None)
 __import__('gc').collect()

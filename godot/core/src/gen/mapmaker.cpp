@@ -94,7 +94,7 @@ struct MapJob::Work {
 		o.lat = m.lat; o.lon = m.lon; o.half = m.half; o.country = m.country;
 		if (m.smooth_segment >= 0) o.smooth_segment = m.smooth_segment;
 		o.twin_lamps = m.twin_lamps; o.kiosks = m.kiosks;
-		o.raise = m.raise; o.raise_by = m.raise_by; o.pipes = m.pipes; o.screens = m.screens; o.strips = m.strips; o.skyways = m.skyways; o.towers = m.towers; o.towers_to = m.towers_to;
+		o.raise = m.raise; o.raise_by = m.raise_by; o.pipes = m.pipes; o.screens = m.screens; o.strips = m.strips; o.skyways = m.skyways; o.towers = m.towers; o.bridges = m.bridges; o.towers_to = m.towers_to;
 		if (m.more_stairs >= 0) o.more_stairs = m.more_stairs > 0;
 		if (m.earthworks >= 0) o.earthworks = m.earthworks > 0;
 		if (m.ridged_roofs >= 0) o.ridged_roofs = m.ridged_roofs > 0;

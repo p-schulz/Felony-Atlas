@@ -227,6 +227,10 @@ wx_paint_pane={
 "type": "vec3",
 "value": Vector3(0, 0, 0)
 }
+wx_deco={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
 wx_ink_ground={
 "type": "float",
 "value": 1.0
