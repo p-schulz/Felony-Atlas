@@ -153,10 +153,19 @@ struct Builder {
 	// ---------- with a pitch ----------
 	std::vector<Ray> R;
 	double low = 1.2;
+	Pts feet;                                   // of the stairs: no hoarding before them
+	static constexpr double TIER = 2.5;         // m, the boxes between two tiers
 	// How high the seats are d behind the front one.
 	double rake(double d, double D, double k) const {
 		const double mid = D > 24 ? std::floor(D * 0.45) : 1e9;
-		return low + k * (0.36 * d + 0.0062 * d * d) + (d > mid ? 2.5 : 0);
+		// Steeper and steeper, but no row higher than one can step.
+		const double e = jmin(d, 17);
+		return low + k * (0.36 * e + 0.0062 * e * e + 0.571 * (d - e)) + (d > mid ? TIER : 0);
+	}
+	// The stairs begin to gain on the seats well before the upper tier.
+	double stair(double d, double D, double k) const {
+		const double mid = D > 24 ? std::floor(D * 0.45) : 1e9, n = jmin(mid, 15);
+		return rake(d, D, k) + (d <= mid && d > mid - n ? TIER * (d - mid + n) / (n + 1) : 0);
 	}
 	void rays(const Arena &a) {
 		const size_t n = a.hull.size();
@@ -268,11 +277,18 @@ struct Builder {
 				face(s, bare, A(0, base - 0.5), B(0, base - 0.5), B(0, base + low), A(0, base + low), inward);
 				const int block = int(along / 13);
 				const bool stairs = std::fmod(along, 13) < (w0 + w1) * 0.25 && w0 > 1.5;
+				if (stairs) feet.push_back(pt((a0.x + b0.x) / 2, (a0.y + b0.y) / 2));
+				if (stairs) {                       // up to them from the grass
+					const double q = 0.8 / D, h = base + low * 0.5;
+					face(s, bare, A(-q, h), B(-q, h), B(0, h), A(0, h), up1); face(s, bare, A(-q, base - 0.5), B(-q, base - 0.5), B(-q, h), A(-q, h), inward);
+					face(s, bare, A(-q, base - 0.5), A(0, base - 0.5), A(0, h), A(-q, h), pt(a0.x - b0.x, a0.y - b0.y, 0)); face(s, bare, B(-q, base - 0.5), B(0, base - 0.5), B(0, h), B(-q, h), pt(b0.x - a0.x, b0.y - a0.y, 0));
+				}
 				for (int i = 0; i < rows; i++) {
-					const double d = i * ROW, e = i + 1 == rows ? D : d + ROW, t0 = d / D, t1 = e / D, z = base + rake(d, D, k), zn = i + 1 == rows ? top : base + rake(e, D, k);
+					const double d = i * ROW, e = i + 1 == rows ? D : d + ROW, t0 = d / D, t1 = e / D, z = base + (stairs ? stair(d, D, k) : rake(d, D, k)), zn = i + 1 == rows ? top : base + (stairs ? stair(e, D, k) : rake(e, D, k)), seat0 = base + rake(d, D, k);
+					if (z > seat0 + 0.01) { face(s, bare, A(t0, seat0), A(t1, seat0), A(t1, z), A(t0, z), pt(a0.x - b0.x, a0.y - b0.y, 0)); face(s, bare, B(t0, seat0), B(t1, seat0), B(t1, z), B(t0, z), pt(b0.x - a0.x, b0.y - a0.y, 0)); }
 					const std::string &seat = (S.stripes == 1 ? (i / 4) % 2 : S.stripes == 2 ? block % 2 : hash3(block, i / 9, id) < 0.14) ? two : one;
 					face(s, D - e < walk || stairs ? bare : seat, A(t0, z), B(t0, z), B(t1, z), A(t1, z), up1);
-					const bool box = d <= mid && e > mid;
+					const bool box = d <= mid && e > mid && !stairs;
 					if (box) { face(s, "glass_dim", A(t1, z + 0.9), B(t1, z + 0.9), B(t1, zn - 0.5), A(t1, zn - 0.5), inward); face(s, bare, A(t1, z), B(t1, z), B(t1, z + 0.9), A(t1, z + 0.9), inward); face(s, two, A(t1, zn - 0.5), B(t1, zn - 0.5), B(t1, zn), A(t1, zn), inward); }
 					else face(s, stairs ? bare : seat, A(t1, z), B(t1, z), B(t1, zn), A(t1, zn), inward);
 				}
@@ -360,7 +376,7 @@ struct Builder {
 			for (int j = 0; j < n; j++, i++) {
 				const Pt m = pt(p.x + (r.x - p.x) * (j + 0.5) / n, p.y + (r.y - p.y) * (j + 0.5) / n);
 				const double W = L / n, h = surface(m.x, m.y);
-				if (!inside(m) || i % 23 > 20) continue;
+				if (!inside(m) || i % 23 > 20 || std::any_of(feet.begin(), feet.end(), [&](const Pt &q) { return dist(q, m) < 3.2; })) continue;
 				g.ms.get("signage", "shelter_frame").box(corners(m.x, m.y, { -a.n.y, a.n.x }, W - 0.04, 0.1), h, h + W / 2 + 0.06, f);
 				poster(g.ms, "signage", "ad_board", m.x - a.n.x * 0.06, m.y - a.n.y * 0.06, { -a.n.x, -a.n.y }, W - 0.1, h + 0.05, h + 0.02 + W / 2, f, (i / 3) % 16);
 			}
@@ -412,7 +428,7 @@ struct Builder {
 			const bool round = S.roof == "main" && (r.closed || r.i.size() > 50);
 			V2 side;
 			if (round) { const HouseBox b = house_box(a.hull); side = b.A >= b.B ? b.v : b.u; if (hash2(id, 9) < 0.5) side = { -side.x, -side.y }; }
-			if (a.H > 6 && i == main) k = std::clamp((a.H - (roofed ? 5 : 1)) / rake(D, D, 1), 0.65, 1.45);
+			if (a.H > 6 && i == main) k = std::clamp((a.H - (roofed ? 5 : 1)) / rake(D, D, 1), 0.65, 1.12);
 			if (r.closed || r.i.size() > 50) {       // gates in the long sides, near the corners
 				for (int c = 0; c < 4; c++) {
 					size_t best = 0;

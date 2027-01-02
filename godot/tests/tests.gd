@@ -5024,7 +5024,7 @@ func t_regions() -> void:
 			return q + [q[0]]
 		way.call(ring.call(65, -70, 55, 45), { "leisure": "stadium", "name": "Old Ground" })
 		way.call(ring.call(65, -70, 34, 22), { "leisure": "pitch", "sport": "soccer" })
-		for y in [-103, -37]: way.call(ring.call(65, y, 40, 9), { "building": "grandstand" })
+		way.call(ring.call(65, -37, 40, 9), { "building": "grandstand" }); way.call(ring.call(65, -112, 40, 16), { "building": "grandstand" })
 		way.call(ring.call(-65, -70, 35, 30), { "building": "stadium", "name": "Ice Palace" })
 		var m := MapMaker.new()
 		add_child(m)
@@ -5038,7 +5038,23 @@ func t_regions() -> void:
 		made[place[0]] = [p.json("objects.json").get("boards", []).filter(func(b: Dictionary) -> bool: return str(b.text).begins_with("street")).size(), heads.filter(func(h: Dictionary) -> bool: return h.get("arm", 0.0) != 0.0).size(), p.text("features.json").contains("pole:utility"), heads.size(), p.json("objects.json").get("doors", []).size()]
 		var played: Array = p.json("objects.json").get("boards", []).map(func(b: Dictionary) -> String: return str(b.text).get_slice("|", 0))
 		ok(played.count("arena") == 2 and played.count("score") == 2, "a stadium and a hall in " + place[0], played)
-		p.close(); DirAccess.remove_absolute(path)
+		p.close()
+		if place[0] == "us":
+			# From the grass to the last row of the upper tier, on foot.
+			await main.world.load_map(path)
+			while main.world._state.has(0): await get_tree().process_frame
+			var b := Game.player
+			var old := b.map
+			b.map = main.world.map
+			var top := 0.0
+			for x in range(30, 100):
+				b.stand(x, -89.0, main.world.map.height(x, -89.0, 0.0, 9.0), 0.0)
+				var start := b.h
+				while b.y > -130.0 and b._can_stand(b.x, b.y - 0.25): b.y -= 0.25; b.h = b.surface(b.x, b.y, b.h, PlayerBody.CLIMB); top = maxf(top, b.h - start)
+			ok(top > 15.0, "the stairs lead up to the last row", top)
+			b.map = old
+			await main.world.load_map("res://maps/test-town.fmap")
+		DirAccess.remove_absolute(path)
 	ok(made.us[0] >= 4 and made.us[1] >= 3 and made.us[2], "names at the corner, signals beyond it, wires along it", made.us)
 	ok(made.de[0] == 0 and made.de[1] == 0 and not made.de[2] and made.de[3] > 0, "nothing of that in Stuttgart", made.de)
 	ok(made.fr[0] >= 2 and made.gb[0] >= 3 and made.fr[1] == 0, "names on the houses in France and England", [made.fr, made.gb])

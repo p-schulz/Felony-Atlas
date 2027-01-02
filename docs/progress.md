@@ -1960,7 +1960,8 @@ Four more files beside `godot/regions/us.json`, and one more place in it. A city
 - **Before**: an outline with a few grey slabs in it, as the map has nothing more. `leisure=stadium` without a building was a meadow.
 - **Now** (`core/src/gen/arenas.cpp`, part of `works`): around the biggest pitch inside a stadium, rays go outwards. Where a ray meets what the map draws
   as grandstand or stadium (or as a long plain building beside the pitch, or as a building all round it), there is a stand: front wall, rows that rise more steeply towards the back, stairs, a glass band between two tiers, seats
-  in two club colours, a façade with storeys, gates in closed rings. Depth and height come from the map. You can walk up the rows.
+  in two club colours, a façade with storeys, gates in closed rings. Depth and height come from the map. The stairs run from the grass to the last row, in steps one
+  can walk; the seats begin behind a wall of 1.2 m. Behind the last row it goes down.
 - Roofs and parts that the map has over the real stands are dropped, or they would lie on top of ours. Without any stands on the map, small
   terraces go beside the pitch where there is room.
 - **Countries** (`arena` in `regions/*.json`; Germany and everyone else: the default in `arenas.cpp`): Germany a roof all round on masts, glass at its
