@@ -2017,4 +2017,4 @@ Four more files beside `godot/regions/us.json`, and one more place in it. A city
 ## Closed streets on slopes
 
 - A street closed for a market or a festival was closed in one direction only when it climbs more than 3 m: the opposite lane was compared with the height of the
-  beginning. Now with the height beside it (`close_block` in `core/src/traffic/traffic_sim.cpp`). Needs new libraries. Found by a test that failed one time in nine.
+  beginning. Now with the height beside it, and a street stays open where closing both directions would leave cars no way on (`close_block` in `core/src/traffic/traffic_sim.cpp`). Needs new libraries. Found by a test that failed one time in nine.

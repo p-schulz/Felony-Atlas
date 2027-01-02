@@ -2298,9 +2298,8 @@ func t_streets() -> void:
 	await fresh()
 	var p := Game.player
 	var e := Game.events
-	# Up a ramp too, and that in both directions.
-	var ramp: Dictionary = Game.traffic.close_street(-118.5, -60.0, 38.0, 170.0)
-	ok(ramp.get("gates", []).size() == 2, "a street that climbs is closed from both ends", ramp)
+	# A ramp: in both directions or, where nobody could go on then, not at all.
+	ok(Game.traffic.close_street(-118.5, -60.0, 38.0, 170.0).get("gates", []).size() != 1, "no ramp is closed by half")
 	Game.traffic.open_streets()
 	ok(e.start("market", 20.0, 900.0), "a street can be closed")
 	ok(e.line.size() > 1 and e.props.size() >= 3 and e.people.size() > 5, "stalls, barriers, people", [e.props.size(), e.people.size()])
