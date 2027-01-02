@@ -206,17 +206,27 @@ An Overpass and a Nominatim database for, say, Baden-Württemberg, on the same m
 
 Map pictures of your own need a tile server beside it, such as [overv/openstreetmap-tile-server](https://hub.docker.com/r/overv/openstreetmap-tile-server); its address goes first into `tiles`. They are the least urgent part: a few dozen per new city.
 
-Then put them first in `config.json`, with the box they know (south, west, north, east). Whatever lies outside goes to the next one:
+Then put them first in `config.json`, with what they know as `area`. Whatever lies outside goes to the next one. `area` is a box (`[47.5, 7.5, 49.8, 10.5]`: south, west,
+north, east) or a `.poly` file beside `config.json`. Countries are no boxes: one around Germany, Austria and Switzerland has Strasbourg and Prague in it. Geofabrik has the borders
+of each of its extracts, for these three countries:
+
+```bash
+sudo curl -o /opt/felony-map/dach.poly https://download.geofabrik.de/europe/dach.poly
+```
+
 
 ```json
 "overpass": [
-  { "url": "http://127.0.0.1:12345/api/interpreter", "area": [47.5, 7.5, 49.8, 10.5], "gapMs": 0 },
+  { "url": "http://127.0.0.1:12345/api/interpreter", "area": "dach.poly", "gapMs": 0 },
   { "url": "https://overpass-api.de/api/interpreter", "perDay": 100 }
 ],
 "nominatim": [
   { "url": "https://nominatim.openstreetmap.org/search", "perDay": 1000, "gapMs": 1100 }
 ]
 ```
+
+With more countries in the database: fetch the `.poly` file that belongs to the new extract, change `area`, restart the service. The cache stays, except when the server ran without `area` before:
+then empty cities may be in it, and it has to go (see Later).
 
 A regional Nominatim does not know that a place is outside its region, it finds nothing or the wrong village. Keep the public one until stage 3, or sell only the region.
 

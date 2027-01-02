@@ -10,7 +10,8 @@
 //   GET /v1/health                                  counters
 //
 // Behind it: any number of Overpass, Nominatim and tile servers, tried in order. Each may have "area"
-// ([south, west, north, east]: it only knows that part of the world), "perDay" (requests; for
+// (what it knows of the world: [south, west, north, east], or a .poly file beside config.json, such as
+// Geofabrik has one for each of its extracts), "perDay" (requests; for
 // servers of others), "gapMs" (pause between requests) and "parallel" (so many at a time, usually 1). See docs/map-server.md.
 import { createServer } from 'node:http';
 import { createHash } from 'node:crypto';
@@ -38,6 +39,34 @@ class Refusal extends Error { constructor(code, text, wait) { super(text); this.
 // ---------- what others are asked ----------
 const OTHERS = [...C.overpass, ...C.nominatim, ...C.tiles];
 for (const u of OTHERS) Object.assign(u, { day: '', used: 0, last: 0, turn: 0, tails: Array(u.parallel ?? 1).fill(Promise.resolve()) });
+// The borders of an extract: rings of [lon, lat]; those that begin with "!" are holes.
+function readPoly(name) {
+  const rings = [];
+  let ring = null;
+  for (const l of readFileSync(resolve(dirname(file), name), 'utf8').split('\n').slice(1).map(l => l.trim())) {
+    if (!l) continue;
+    if (l === 'END') { if (!ring) break; rings.push(ring); ring = null; }
+    else if (!ring) ring = [];
+    else { const p = l.split(/\s+/).map(Number); if (p.length !== 2 || !p.every(Number.isFinite)) throw new Error(`${name}: not a .poly file`); ring.push(p); }
+  }
+  if (!rings.length) throw new Error(`${name}: no borders in it`);
+  return rings;
+}
+// Even-odd over all rings: a hole takes itself out.
+function inside(rings, lat, lon) {
+  let yes = false;
+  for (const r of rings) for (let i = 0, j = r.length - 1; i < r.length; j = i++)
+    if (r[i][1] > lat !== r[j][1] > lat && lon < (r[j][0] - r[i][0]) * (lat - r[i][1]) / (r[j][1] - r[i][1]) + r[i][0]) yes = !yes;
+  return yes;
+}
+for (const u of OTHERS) if (typeof u.area === 'string') u.rings = readPoly(u.area);
+// Does it know all of the box? Borders are looked at in 5 x 5 points: a square of city is small.
+function knows(u, [s, w, n, e]) {
+  if (!u.area) return true;
+  if (!u.rings) return s >= u.area[0] && w >= u.area[1] && n <= u.area[2] && e <= u.area[3];
+  for (let i = 0; i < 5; i++) for (let k = 0; k < 5; k++) if (!inside(u.rings, s + (n - s) * i / 4, w + (e - w) * k / 4)) return false;
+  return true;
+}
 // One request at a time per server (or "parallel" of them), with its pause, and never more a day than agreed.
 function ask(u, url, options, seconds) {
   const run = async () => {
@@ -114,13 +143,15 @@ function map(p) {
   if (!(Math.abs(lat) <= 85 && Math.abs(lon) <= 180 && half > 0 && half <= SIZES.at(-1))) throw new Refusal(400, 'lat, lon and half (m, up to 2000) are needed');
   if (!Object.hasOwn(QUERIES, q)) throw new Refusal(400, 'this server is older than the game');
   const { key, box, wide } = square(lat, lon, half);
-  const knows = u => !u.area || box[0] >= u.area[0] && box[1] >= u.area[1] && box[2] <= u.area[2] && box[3] <= u.area[3];
-  return () => kept(`map-${q}-${key}.gz`, () => firstOf(C.overpass.filter(knows), async u => {
+  const able = C.overpass.filter(u => knows(u, box));
+  return () => kept(`map-${q}-${key}.gz`, () => firstOf(able, async u => {
     const t = Date.now();
     const b = await ask(u, u.url, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'data=' + encodeURIComponent(QUERIES[q].replaceAll('{bbox}', list(box)).replaceAll('{wide}', list(wide))) }, 200);
     // Overpass reports a failure at the end of an answer that looks fine.
     if (b.subarray(0, 200).toString().trimStart()[0] !== '{' || /"remark".*(runtime error|timed out|out of memory)/i.test(b.subarray(-2000).toString())) throw new Error('server overloaded');
-    log(`map ${key}: ${(b.length / 1e6).toFixed(1)} MB in ${((Date.now() - t) / 1000).toFixed(1)} s`);
+    // A database of one region says "nothing" of every other place. The next one may know better.
+    if (u !== able.at(-1) && !/"type":\s*"way"/.test(b)) throw new Error(`knows nothing of ${key}`);
+    log(`map ${key}: ${new URL(u.url).host}, ${(b.length / 1e6).toFixed(1)} MB in ${((Date.now() - t) / 1000).toFixed(1)} s`);
     return b;
   }));
 }
