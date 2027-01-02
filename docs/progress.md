@@ -2013,3 +2013,8 @@ Four more files beside `godot/regions/us.json`, and one more place in it. A city
 - **Not in it**: chat, names, network addresses of players. Of Steam's numbers the last four digits.
 - The file says where one plays. The reports for GitHub therefore leave `[net]` lines out.
 - Test: `only=maker`, `only=net`, `only=console`. Over real Steam it has not run yet.
+
+## Closed streets on slopes
+
+- A street closed for a market or a festival was closed in one direction only when it climbs more than 3 m: the opposite lane was compared with the height of the
+  beginning. Now with the height beside it (`close_block` in `core/src/traffic/traffic_sim.cpp`). Needs new libraries. Found by a test that failed one time in nine.

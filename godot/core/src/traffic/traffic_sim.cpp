@@ -517,12 +517,16 @@ void TrafficSim::update_jams() {
 std::vector<int> TrafficSim::close_block(double x, double y, double least, double most) {
 	int mid = -1;
 	double best = 3;
-	auto off = [&](const Path &L, double px, double py) {
+	// How far a point is from a lane; z: how high the lane is there.
+	auto off = [&](const Path &L, double px, double py, double *z = nullptr) {
 		double b = INF;
 		for (size_t i = 0; i + 5 < L.pts.size(); i += 3) {
 			const double ax = L.pts[i], ay = L.pts[i + 1], dx = L.pts[i + 3] - ax, dy = L.pts[i + 4] - ay, l2 = dx * dx + dy * dy;
 			const double k = l2 > 0 ? std::min(1.0, std::max(0.0, ((px - ax) * dx + (py - ay) * dy) / l2)) : 0;
-			b = std::min(b, jhypot(ax + dx * k - px, ay + dy * k - py));
+			const double d = jhypot(ax + dx * k - px, ay + dy * k - py);
+			if (d >= b) continue;
+			b = d;
+			if (z) *z = L.pts[i + 2] + (L.pts[i + 5] - L.pts[i + 2]) * k;
 		}
 		return b;
 	};
@@ -539,7 +543,8 @@ std::vector<int> TrafficSim::close_block(double x, double y, double least, doubl
 		if (L.id == mid || L.kind != Path::Lane || L.pts.size() < 6) continue;
 		const size_t e = L.pts.size() - 3, h = L.pts.size() / 6 * 3;
 		if (std::fabs(L.pts[h] - M.pts[0]) > most + 20 || std::fabs(L.pts[h + 1] - M.pts[1]) > most + 20) continue;
-		if (off(M, L.pts[h], L.pts[h + 1]) < 8 && off(M, L.pts[0], L.pts[1]) < 9 && off(M, L.pts[e], L.pts[e + 1]) < 9 && std::fabs(L.pts[h + 2] - M.pts[2]) < 3) out.push_back(L.id);
+		double z = 0;      // beside it, not at its beginning: streets climb
+		if (off(M, L.pts[h], L.pts[h + 1], &z) < 8 && off(M, L.pts[0], L.pts[1]) < 9 && off(M, L.pts[e], L.pts[e + 1]) < 9 && std::fabs(L.pts[h + 2] - z) < 3) out.push_back(L.id);
 	}
 	std::vector<char> now = shut;
 	for (int id : out) { now[id] = 1; if (P[id].bus || P[id].rank > 6) return {}; }
