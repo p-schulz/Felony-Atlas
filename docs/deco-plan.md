@@ -90,6 +90,7 @@ Stages 2 to 5 need new libraries. They are best built in one go, so that the Mac
 
 **What came out differently**
 
+- Added later, on request: bridges between towers, arched road bridges, guardians and pillars, and two more ways to draw it all, a black and white plate and gouache ([progress](progress.md)).
 - Towers stand on four in five of the blocks that are large enough, in the centre and along main roads.
 - Ribs run the whole height of a step instead of starting half way up: ends in mid-wall looked cut off.
 - Ornaments are not solid. Volumes are.

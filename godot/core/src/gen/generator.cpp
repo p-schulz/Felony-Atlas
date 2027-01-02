@@ -524,12 +524,12 @@ struct Main {
 				if (!(i1 == last && (L ? endB.contR : endB.contL))) buf.cap(curb[m], outer[m], cT[m].h, curb[m].h, oT[m].h, bot[m], { E.tx, E.ty }, fs);
 			}
 		}
-		if (o.bridge_structures && any_deck(P)) {
+		if (o.bridge_structures && !p.tunnel && some(P, lifted)) {
 			const Extent2 z = zone_widths(p);
 			std::vector<Extent2> ext, top;
 			for (int i = 0; i < n; i++) ext.push_back({ bL[i] + (bL[i] >= p.hwL - 1e-6 ? z.l : 0), bR[i] + (bR[i] >= p.hwR - 1e-6 ? z.r : 0) });
 			for (int i = 0; i < n; i++) top.push_back({ P[i].h + (ext[i].l > bL[i] ? hc : 0), P[i].h + (ext[i].r > bR[i] ? hc : 0) });
-			bridge_structure(ms, P, fr, ext, top, BRIDGE_ROAD, f, footing(0.3), obstacles());
+			g.decks.push_back({ P, ext, top, &BRIDGE_ROAD, f, Deck::Road, any_deck(P), e.sw_mat });
 		}
 
 		// Markings inside the full-width window. Controls are always derived (the traffic
@@ -899,10 +899,10 @@ struct Main {
 			T.on = true; T.P = raised(P); T.fr = fr; T.cum = cum; T.tA = tA; T.tB = tB;
 			if (!(raise_at.count(e.a) && endA.solved)) buf.cap(Lb[0], Rb[0], Lt[0].h, bot[0], Rt[0].h, bot[0], { -fr[0].tx, -fr[0].ty }, f);
 			if (!(raise_at.count(e.b) && endB.solved)) buf.cap(Lb[last], Rb[last], Lt[last].h, bot[last], Rt[last].h, bot[last], { fr[last].tx, fr[last].ty }, f);
-			if (o.bridge_structures && any_deck(P)) {
+			if (o.bridge_structures && p.cls != "steps" && some(P, lifted)) {
 				std::vector<Extent2> ext, top;
 				for (size_t i = 0; i < P.size(); i++) { ext.push_back({ G.bL[i], G.bR[i] }); top.push_back({ Lt[i].h, Rt[i].h }); }
-				bridge_structure(ms, P, fr, ext, top, BRIDGE_PATH, f, footing(0.3), obstacles());
+				g.decks.push_back({ P, ext, top, &BRIDGE_PATH, f, Deck::Path, any_deck(P), p.material });
 			}
 		}
 		for (auto &[id, j] : path.junctions) {
@@ -1073,6 +1073,7 @@ struct Main {
 		// Area heights follow the graded network nearby, far from it the terrain.
 		surface = surface_lookup({ &road, &path }, net.terrain);
 		if (!net.rail.edges.empty()) emit_rails(g, surface_lookup({ &road }, net.terrain, true), footing(0.3), [this]() -> PierGrid & { return obstacles(); });
+		emit_decks(g, footing(0.3), [this]() -> PierGrid & { return obstacles(); });
 			break;
 		case 2:
 		// Generic buildings take their style from the land use.

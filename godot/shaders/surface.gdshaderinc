@@ -292,7 +292,20 @@ vec3 painting(int kind, inout vec3 albedo, inout float glass, vec3 face, vec3 po
 		return c;
 	}
 	float up = kind == FACADE ? high : max(v, 0.0), lit = pt_lit(face);
+	if (wx_deco.x > 0.5 && kind != FACADE) up = dc_up(pos.y) * wx_paint_way.w;
 	vec3 c = pt_plane(seed, face, up, grain);
+	bool deco_ = wx_deco.x > 0.5;
+	vec2 stage = vec2(0.0, 1.0);
+	if (deco_ && kind == FACADE) {
+		// From the street to the eaves, whatever the height; each pier a little rounder than it is built.
+		float t = up / clamp(whole.y > 0.5 ? whole.y * 1.15 : 30.0, 14.0, wx_paint_way.w * 1.3), pier = fract(at.x / (6.0 * lx_size));
+		stage = dc_stage(seed, at, whole, px);
+		t = max(t * 0.85, dc_up(pos.y) * 0.9);
+		vec3 foot = pt_colour(seed, 0.0) * exp(-2.0 * dc_up(pos.y));
+		c = pt_colour(seed, clamp(t + (grain - 0.5) * 0.12, 0.0, 1.0)) * mix(0.62, 1.12, smoothstep(0.0, 0.8, pier) * (1.0 - smoothstep(0.86, 1.0, pier))) * stage.y;
+		c = c * 0.72 + foot * stage.x * 1.15;
+		c *= mix(wx_deco.x < 1.5 ? 0.10 : 0.16, clamp(0.45 * dot(face.xz, wx_paint_way.xy) + 0.6, 0.0, 1.0), lit);
+	}
 	albedo = vec3(0.10, 0.095, 0.13) * (0.7 + 0.6 * grain);
 	if (kind != FACADE) return c * (0.7 + 0.6 * smoothstep(0.02, 0.30, tone) + 0.7 * smoothstep(0.58, 0.75, tone)) * (1.0 - 0.7 * glass);
 	if (wx_paint.z > 0.5) {
@@ -300,7 +313,7 @@ vec3 painting(int kind, inout vec3 albedo, inout float glass, vec3 face, vec3 po
 		// A city of any other time, for the length of a film: black walls with a trace of their own drawing, their own windows.
 		float line = 0.05 + 1.2 * px, edge = whole.x > 0.0 ? max(step(at.x, line), step(whole.x - line, at.x)) : 0.0;
 		if (whole.y > 0.0) edge = max(edge, step(whole.y - line, high));
-		vec3 w = c * (0.28 + 0.34 * smoothstep(0.02, 0.45, tone)) + wx_paint_line * 0.05 * smoothstep(0.10, 0.55, tone);
+		vec3 w = c * (0.28 + 0.34 * smoothstep(0.02, 0.45, tone)) * (deco_ ? 1.0 + 1.4 * smoothstep(0.02, 0.35, tone) : 1.0) + wx_paint_line * 0.05 * smoothstep(0.10, 0.55, tone);
 		w = mix(w, wx_paint_line, edge * mix(0.35, 0.7, lit) * (1.0 - smoothstep(0.3, 1.0, px)));
 		return mix(w, vec3(0.0009, 0.0009, 0.003) + c * 0.10 * lit, glass);
 	}
@@ -318,6 +331,7 @@ vec3 painting(int kind, inout vec3 albedo, inout float glass, vec3 face, vec3 po
 	w = mix(w, mix(c * 1.25, wx_paint_line, mix(0.26, 0.34, lit)), smoothstep(0.52, 1.0, t.r));
 	w += wx_paint_line * 0.035 * (1.0 - lit) * smoothstep(0.35, 0.65, t.r);
 	w = mix(w, vec3(1.0, 0.50, 0.16) * dot(wx_paint_line, vec3(0.5)), gold * mix(0.45, 0.9, lit));
+	if (deco_) w = mix(w, wx_deco.y * (wx_deco.x < 1.5 ? vec3(0.42) : vec3(0.44, 0.27, 0.10)) * mix(0.10, 1.0, lit) * mix(0.2, 1.0, exp(-up / 26.0)) * stage.y, gold * 0.8);
 	// Every edge towards the light is a line: both corners and the eaves, where the wall says how large it is.
 	float line = 0.05 + 1.2 * px, edge = 0.0;
 	if (whole.x > 0.0) edge = max(step(at.x, line), step(max(1.0, round(whole.x / 3.0 / lx_size)) * 3.0 - line, at.x));
@@ -332,6 +346,12 @@ vec3 painting(int kind, inout vec3 albedo, inout float glass, vec3 face, vec3 po
 	// A dark pane: nearly black, with a gleam where the sheet has one.
 	w = mix(w, mix(vec3(0.0009, 0.0009, 0.003), c * 0.16, lit) + wx_paint_line * t.r * mix(0.05, 0.13, lit), glass);
 	vec3 lamp = wx_paint_pane * (style == 4 && own < 0.5 && layer < 5.5 ? vec3(0.13, 0.44, 1.60) : vec3(1.0));
+	if (deco_) {
+		// A pane of milk glass: bright in the middle, and every one of a house the same colour.
+		vec2 q = abs(fract(at / (3.0 * lx_size)) - 0.5) * 2.0;
+		float h = pt_hash(seed + 12.0);
+		lamp = wx_deco.y * (wx_deco.x < 1.5 ? vec3(1.0) : h < 0.45 ? vec3(1.0, 0.86, 0.34) : h < 0.8 ? vec3(0.62, 0.80, 1.05) : vec3(0.62, 0.95, 0.66)) * mix(1.0, 0.45, smoothstep(0.25, 1.0, max(q.x, q.y)));
+	}
 	return mix(w, lamp * (0.75 + 0.35 * one.y), glass * on);
 }
 
@@ -594,6 +614,21 @@ void fragment() {
 		vec3 above = covered ? lamps : hemisphere(n);
 		bool painted = wx_paint.w > 0.0 && !covered && (kind == FACADE || kind == PANEL && v_kind.y < 7.5 || kind == ROOF || kind == TILES);
 		vec3 coat = vec3(0.0);
+		if (wx_deco.x > 0.5 && !painted && !covered) {
+			bool ground = kind == GROUND || kind == LOOSE || kind >= SLABS;
+			if (ground && v_pos.w > 0.8) {
+				// Streets are two flat washes; what shows on them is the light.
+				bool road = kind == SLABS || kind == SMOOTH || v_more.x > 2.5 && v_more.x < 4.5;
+				float l = dot(albedo, vec3(0.3, 0.59, 0.11));
+				albedo = mix(albedo, (wx_deco.x < 1.5 ? vec3(1.0) : vec3(0.62, 0.72, 1.15)) * (road ? 0.035 : paved ? 0.24 : 0.05), 0.72 * (1.0 - smoothstep(0.35, 0.5, l)));
+				above *= 0.55;
+			} else if (kind == PLAIN || kind == PROP) {
+				// Stone, copper, posts: two tones, and light from the street on what looks down.
+				float lit = pt_lit(face), u = dc_up(pos.y), foot = 0.4 * exp(-2.6 * u) + 0.6 * exp(-9.0 * u);
+				coat = wx_deco.y * albedo * (face.y < -0.5 ? 0.75 : mix(0.035, mix(0.04, 0.45, foot), lit)) * (wx_deco.x < 1.5 ? vec3(0.8) : vec3(1.0, 0.84, 0.62));
+				above *= 0.25;
+			} else if (kind == WATER) { albedo *= 0.15; above *= 0.3; }
+		}
 		// In a dark film no lawn is green.
 		if (wx_paint.z > 0.5 && !painted) albedo *= mix(vec3(1.0), vec3(0.55, 0.30, 0.50), wx_paint.w * smoothstep(0.01, 0.05, albedo.g - max(albedo.r, albedo.b)));
 		// Snow lies on the paint as it is.

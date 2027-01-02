@@ -16,6 +16,8 @@ const AFAR := 2                    # layer of what is too far from the camera fo
 var full := false
 var shadows := false
 var painted: MultiMesh = null     # the light on the ground of all lamps, where not all are real
+var crisp := false:                # a round of light with an edge, for the painted styles of Nocturne
+	set(v): if v != crisp: crisp = v; for l in _lamps: _shape(l)
 var _real := PackedInt32Array()   # near: which are
 var _all := PackedFloat32Array()  # x, y, h, H per lamp
 var _dead := {}
@@ -71,8 +73,9 @@ func _beam(i: int) -> Color:
 ## Clean: a bright spot below the lamp. Gritty: a wide even pool with an edge.
 func _shape(l: SpotLight3D) -> void:
 	l.light_color = _tint(_lamps.find(l))
-	l.spot_angle = 66.0 if _grit else 69.0
-	l.spot_angle_attenuation = 0.42 if _grit else 0.7
+	if crisp: l.light_color = l.light_color.lerp(Color("e8eeff"), 0.75)
+	l.spot_angle = 52.0 if crisp else 66.0 if _grit else 69.0
+	l.spot_angle_attenuation = 0.10 if crisp else 0.42 if _grit else 0.7
 	l.spot_attenuation = 0.35 if _grit else 0.9
 func _power(tall: float) -> float: return (0.21 * pow(tall, 1.55) if _grit else 0.55 * tall * tall) * _night / PI   # as bright on the ground whatever the height
 ## Light that shows in the air: air 0 .. 1.

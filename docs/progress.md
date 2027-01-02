@@ -1882,3 +1882,22 @@ Sofas, chairs and beds were made of boxes, like the shelves. Shelves still are. 
 - Engines and ambulances start on a free lane that leads towards the place. An engine that gets no nearer for 10 s, out of sight, starts again from elsewhere, three times at most.
 - Measured in the small Stuttgart, from call to hoses: 34 of 38 arrived, half of them within 22 s. Before: 19 of 31.
 - No engine comes while the player is the fire brigade. Test: `only=fire`.
+
+## Bridges
+
+- **Gaps in wide bridges are closed, in every era.** The map has each carriageway, tram track and footpath of a bridge as its own line, and each got its own slab with air in between. Neighbours up to 7.5 m apart on the same level now share one deck (`core/src/gen/decks.cpp`); railings stand only at the outside.
+- **Nocturne: road bridges become through arches** of pale stone, with hangers, ties across the road, half suns, and a fluted pylon at each corner. Guardians only on bridges wider than 11 m.
+- **Nocturne: bridges between towers**, 18 m and more above the street: closed halls of green copper, or open decks on chains. Not more than two per house, none through another house. Generator option `bridges` (0 to 1) in `eras/nocturne.json`.
+- **Nocturne: guardians and pillars on towers**: two pillars beside the gate, a figure above it and two on the roof. Own design: wings in steps, a crested helmet, a lamp in both hands.
+- Nothing of it has collision beyond the decks themselves. Nobody walks on the high ones.
+- **Needs new libraries on every system, and worlds made again.** Old worlds keep the bridges they have.
+
+## Two more ways to draw the city (on trial)
+
+- Developer mode > Tools > Paint > **Drawn as**, also on F6 in Nocturne: *black and white plate* or *gouache*.
+- **Plate**: black masses, airbrushed grey, white windows. Works **in every era**: outside Nocturne the houses keep their own facades and windows and get the light of the dark films. F6 opens the paint there too while it is on.
+- **Gouache**: ochre, brick, plum and sea green at the foot, black at the top. Nocturne only.
+- Both light a wall from the street and not from the sky: brightness falls with height, a half round of light stands where a lamp could be, and two houses in three carry the hard edge of a shadow that no building throws. Street lamps get a smaller cone with a sharp rim. What looks down is lit, what looks away from the light is nearly black.
+- No extra pass: it is done in the surfaces (`dc_colour`, `dc_stage` in `shaders/paint.gdshaderinc`) and in the picture's last step (`plate` in `shaders/screen.gdshader`). Frame rate on a real graphics card not measured.
+- Brightness, saturation and window light from the same page still apply. The sliders for brightness and saturation in Options > Graphics come on top.
+- Signals are grey in the plate. Red and green differ by place only.

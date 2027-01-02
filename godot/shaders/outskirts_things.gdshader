@@ -53,6 +53,7 @@ void fragment() {
 	if (wx_paint.w > 0.5 && (v_kind > 0.75 || v_kind < 0.25)) {
 		float l = dot(glow, vec3(0.333));
 		coat = pt_plane(floor(v_own.x * 97.0), n, v_m.y, b) * (v_kind < 0.25 ? 0.6 + 1.1 * dot(albedo, vec3(0.333)) : 1.0);
+		if (wx_deco.x > 0.5) coat *= 0.22;
 		glow = wx_paint_pane * min(l * 2.2, 1.0) * mix(1.0, 0.35, pt_lit(n)); above = vec3(0.0); ALBEDO = to_output(albedo * 0.3);
 	}
 	SKY_LIGHT(above); EMISSION = to_output(coat + glow + wx_reflect(pw, n, normalize((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz), v_pos));

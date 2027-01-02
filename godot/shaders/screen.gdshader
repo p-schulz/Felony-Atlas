@@ -18,6 +18,7 @@ uniform float drain = 0.0;     // low health: the colour goes, red last
 uniform float drunk = 0.0;     // everything twice, and nothing keeps still
 uniform float sway = 1.0;      // 0: only twice, for those who switched the shaking off
 uniform float survey = 0.0;    // the city as the Atlas sees it: outlines, and what is in them does not matter
+uniform float plate = 0.0;      // the other two hands of Nocturne (World.deco_style): 1 black and white, 2 gouache
 uniform float brightness = 1.0; // lifts the dark more than the light
 #include "ink.gdshaderinc"
 const float LEVELS = 14.0;
@@ -93,6 +94,17 @@ void fragment() {
 		s += vec3(1.0, 0.72, 0.42) * sum * 0.045 * rays * (1.0 - s);
 	}
 	if (retro < 0.5) s = tone(s);
+	if (plate > 0.5) {
+		// Board and airbrush: the spray shows as specks wherever it is neither black nor white, and it stays where it is.
+		vec2 q = floor(px / max(1.0, ink_px));
+		float l = dot(s, vec3(0.30, 0.59, 0.11)), spray = fract(sin(dot(q, vec2(12.9898, 78.233))) * 43758.5453) - 0.5, board = ink_noise(q / 2.6) - 0.5;
+		if (plate < 1.5) {
+			l = max(l, 0.85 * max(s.r, max(s.g, s.b)) - 0.05);                 // a red light is a light
+			l = smoothstep(0.02, 0.72, l);
+			l += (spray * 0.26 + board * 0.12) * sqrt(max(l * (1.0 - l), 0.0));
+			s = vec3(clamp(l, 0.0, 1.0)) * vec3(0.975, 0.97, 0.95) + vec3(0.012, 0.012, 0.014);
+		} else s = max(s * (1.0 + (spray * 0.20 + board * 0.20) * (1.0 - smoothstep(0.45, 0.9, l))) + vec3(0.010, 0.007, 0.016), 0.0);
+	}
 	s = mix(mix(s, pen, turned), vec3(0.027, 0.024, 0.039), wet);
 	if (drain > 0.0) {
 		float l = dot(s, vec3(0.2126, 0.7152, 0.0722)), red = clamp((s.r - max(s.g, s.b)) * 3.0, 0.0, 1.0);

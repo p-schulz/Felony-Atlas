@@ -819,7 +819,7 @@ func _setting_changed(key: String) -> void:
 		"ink": world.set_ink(v / 100.0)
 		"brightness", "contrast", "saturation": _apply_screen()
 		_ when key in Settings.INKED: _apply_screen()
-		_ when key in Settings.PAINTED: world.apply_lighting()
+		_ when key in Settings.PAINTED: world.apply_lighting(); _apply_screen()
 		"view": world.reach = 0.0; world._key = ""; world.apply_lighting(); world.set_ranges()
 		"objects", "detail": world.set_ranges()
 		"shade": world.apply_lighting()
@@ -935,9 +935,9 @@ func _dip(m: ShaderMaterial) -> void:
 	m.set_shader_parameter("ink_px", maxf(1.0, get_window().size.y / 800.0))
 	m.set_shader_parameter("night", world.night)
 func _apply_screen() -> void:
-	screen.visible = not world.semantic and (world.glow or world.retro or Settings.get_value("contrast") != 100 or Settings.get_value("brightness") != 100 or Settings.get_value("saturation") != 100 or _drained > 0.0 or _survey > 0.0 or _drunk > 0.0 or _inked)
+	screen.visible = not world.semantic and (world.glow or world.retro or Settings.get_value("contrast") != 100 or Settings.get_value("brightness") != 100 or Settings.get_value("saturation") != 100 or _drained > 0.0 or _survey > 0.0 or _drunk > 0.0 or _inked or world.deco_style() > 0)
 	var m: ShaderMaterial = screen.material
-	m.set_shader_parameter("ink", world.inked)
+	m.set_shader_parameter("ink", world.inked); m.set_shader_parameter("plate", float(world.deco_style()))
 	for q in pens(): _dip(q)
 	# Glow, which lifts everything, comes after this one; and beside a city in all its colours black cars and people are holes.
 	var pen: ShaderMaterial = world.pen.material_override

@@ -19,6 +19,7 @@ void fragment() {
 	float seed = floor(v_own.x * 97.0), lit = pt_lit(v_n);
 	// Each row a shade paler than the one before it, as with cut paper. The palest is still darker than the sky.
 	vec3 c = mix(wx_paint_dark, pt_colour(seed, clamp(v_m.y / 150.0, 0.0, 1.0)) * 0.5, 0.25 + 0.75 * lit);
+	if (wx_deco.x > 0.5) c *= 0.3;
 	c = mix(c, wx_sky_h * vec3(0.26, 0.22, 0.34), 0.10 + 0.42 * v_own.y);
 	if (v_crown < 0.5 && abs(v_on.y) < 0.5) {
 		// Windows twice as large whenever they would be smaller than a pixel: as bright from afar, and they do not flicker.

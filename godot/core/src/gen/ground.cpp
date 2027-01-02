@@ -154,7 +154,7 @@ PierGrid &pier_obstacles(Gen &g, std::unique_ptr<PierGrid> &grid) {
 }
 // Underside, parapets and piers along the bridge spans of an edge. ext: lateral extent per
 // vertex, top: surface height at the deck edges.
-void bridge_structure(MeshSet &ms, const Pts &P, const Frames &fr, const std::vector<Extent2> &ext, const std::vector<Extent2> &top, const BridgeKind &c, int f, const HeightFn &ground, PierGrid &obstacles) {
+void bridge_structure(MeshSet &ms, const Pts &P, const Frames &fr, const std::vector<Extent2> &ext, const std::vector<Extent2> &top, const BridgeKind &c, int f, const HeightFn &ground, PierGrid &obstacles, const std::vector<uint8_t> *open_l, const std::vector<uint8_t> *open_r) {
 	MeshBuf &deck = ms.get("bridge");
 	const int n = int(P.size());
 	for (int i0 = 0; i0 < n; i0++) {
@@ -181,14 +181,24 @@ void bridge_structure(MeshSet &ms, const Pts &P, const Frames &fr, const std::ve
 				in[k] = s * (s > 0 ? ext[first + k].l : ext[first + k].r) - s * c.parapet_w;
 			}
 			const Pts inner = offset_pts(Pi, Fi, in);
-			auto at = [&](const Pts &a) { Pts q; for (int k = 0; k < m; k++) q.push_back(pt(a[k].x, a[k].y, ph[k])); return q; };
-			deck.wall(inner, ph, tops, -s, f);
-			deck.wall(edge, ph, tops, s, f);
-			if (s > 0) deck.strip(at(edge), at(inner), f, uv(edge), uv(inner));
-			else deck.strip(at(inner), at(edge), f, uv(inner), uv(edge));
-			for (int k : { 0, last }) {
-				const double sg = k ? 1 : -1;
-				deck.face({ pt(edge[k].x, edge[k].y, tops[k]), pt(inner[k].x, inner[k].y, tops[k]), pt(inner[k].x, inner[k].y, ph[k]), pt(edge[k].x, edge[k].y, ph[k]) }, pt(sg * Fi[k].tx, sg * Fi[k].ty, 0), f);
+			// Where the deck of another way goes on there is none.
+			const std::vector<uint8_t> *open = s > 0 ? open_l : open_r;
+			for (int a = 0, b; a < last; a = b) {
+				b = a + 1;
+				if (open && (*open)[first + a]) continue;
+				while (b < last && !(open && (*open)[first + b])) b++;
+				auto part = [&](const auto &v) { return std::decay_t<decltype(v)>(v.begin() + a, v.begin() + b + 1); };
+				const Pts in_ = part(inner), out_ = part(edge);
+				const std::vector<double> hi = part(ph), lo = part(tops);
+				auto at = [&](const Pts &q) { Pts r; for (size_t k = 0; k < q.size(); k++) r.push_back(pt(q[k].x, q[k].y, hi[k])); return r; };
+				deck.wall(in_, hi, lo, -s, f);
+				deck.wall(out_, hi, lo, s, f);
+				if (s > 0) deck.strip(at(out_), at(in_), f, uv(out_), uv(in_));
+				else deck.strip(at(in_), at(out_), f, uv(in_), uv(out_));
+				for (int k : { a, b }) {
+					const double sg = k == b ? 1 : -1;
+					deck.face({ pt(edge[k].x, edge[k].y, tops[k]), pt(inner[k].x, inner[k].y, tops[k]), pt(inner[k].x, inner[k].y, ph[k]), pt(edge[k].x, edge[k].y, ph[k]) }, pt(sg * Fi[k].tx, sg * Fi[k].ty, 0), f);
+				}
 			}
 		}
 		// Piers at regular spacing, moved off any way that passes below.
@@ -312,7 +322,7 @@ void emit_rails(Gen &g, const HeightFn &surface, const HeightFn &ground_at, cons
 			if (g.o.bridge_structures) {
 				std::vector<Extent2> ext(P.size(), { bot, bot }), tops;
 				for (const Pt &q : P) tops.push_back({ q.h, q.h });
-				bridge_structure(ms, P, fr, ext, tops, BRIDGE_RAIL, f, ground_at, obstacles());
+				g.decks.push_back({ P, ext, tops, &BRIDGE_RAIL, f, Deck::Rail, true, "" });
 			}
 		}
 		const double base = p.bed ? BALLAST_H : 0, len = cP.back();
