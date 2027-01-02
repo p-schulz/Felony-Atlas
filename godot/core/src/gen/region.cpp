@@ -42,6 +42,7 @@ std::shared_ptr<RegionStyle> region_style(const std::string &text) {
 		if (const Json &s = q["roof"]; !s.str.empty()) l.roof = { { s.str, 1 } }; else l.roof = picks(s);
 		if (const std::vector<double> &s = q["storeys"].numbers(); s.size() == 2) { l.lo = int(s[0]); l.hi = int(s[1]); }
 		l.cornice = q["cornice"].number(); l.tank = q["tank"].number(); l.stoop = q["stoop"].number(); l.bay = q["bay"].number(); l.porch = q["porch"].number(); l.low_bay = q["low_bay"].number(); l.door = q["door"].number();
+		l.dormer = q["dormer"].number(); l.turret = q["turret"].number(); l.boards = q["boards"].number(); l.gables = picks(q["gables"]); l.spires = picks(q["spires"]);
 	}
 	if (const Json &q = j["arena"]; q.type == Json::Object) {
 		ArenaStyle &a = r->arena;
@@ -236,6 +237,145 @@ void attic(Site &S, const dark::Mason &M, const Regional &R, const char *trim) {
 			for (double q = s - wide / 2 + 0.25; q < s + wide / 2 - 0.15; q += 0.42) { const Pt p = w.at(q, -0.35); k.tube("wall_plain@09", p.x, p.y, 0.14, 0.11, z1 + 0.12, z1 + 0.62 + 0.2 * (int(q * 7) % 3 == 0), true, 6); }
 		}
 	}
+}
+// The colour of a wall without its windows.
+std::string plain_wall(const std::string &wall, const std::string &other) { const size_t at = wall.rfind('@'); return at == std::string::npos ? wall == "facade_brick_dark" ? "wall_plain@01" : other : "wall_plain" + wall.substr(at); }
+// What stands above the edge of a gable: steps, or the sweep of a bell. x: 1 at the eaves, 0 in the middle; m above the roof there.
+double crest_at(bool bell, double x, double half, double slope) {
+	const double roof = (1 - x) * half * slope, all = half * slope;
+	if (!bell) { const int n = std::max(3, int(mround(half / 0.8))); return (std::floor((1 - x) * n * 0.9999) + 1) / n * all + 0.3 - roof; }
+	double h = x > 0.94 ? 0.5 : x > 0.5 ? all * (0.1 + 0.62 * (1 - fd::sin(PI / 2 * (x - 0.5) / 0.44))) : x > 0.3 ? all * 0.78 : all * 0.78 + 0.1 + all * 0.34 * std::sqrt(jmax(0, 1 - x * x / 0.09));
+	return jmax(0.18, h - roof);
+}
+void crest(const dark::Mason &M, const std::string &mat, const char *cap, const Front &w, double mid, double half, double slope, double top, bool bell) {
+	const double d0 = -0.36, d1 = 0.07;
+	const int n = bell ? 26 : std::max(3, int(mround(half / 0.8)));
+	MeshBuf &b = M.solid(mat.c_str()), &c = M.solid(cap);
+	auto at = [&](double s, double d, double z) { const Pt p = w.at(s, d); return pt(p.x, p.y, z); };
+	for (int side : { -1, 1 }) for (int i = 0; i < n; i++) {
+		const double x0 = 1 - double(i) / n, x1 = 1 - double(i + 1) / n, e = 1e-4;          // from the eaves to the middle
+		const double s0 = mid + side * x0 * half, s1 = mid + side * x1 * half, r0 = top + (1 - x0) * half * slope, r1 = top + (1 - x1) * half * slope;
+		const double h0 = r0 + crest_at(bell, x0 - e, half, slope), h1 = bell ? r1 + crest_at(bell, x1 + e, half, slope) : h0;
+		if (s0 < -0.05 || s0 > w.L + 0.05) continue;
+		const Pt n0 = pt(w.n.x, w.n.y, 0), n1 = pt(-w.n.x, -w.n.y, 0);
+		b.face({ at(s0, d1, r0 - 0.35), at(s1, d1, r1 - 0.35), at(s1, d1, h1), at(s0, d1, h0) }, n0, M.f);
+		b.face({ at(s0, d0, r0 - 0.35), at(s1, d0, r1 - 0.35), at(s1, d0, h1), at(s0, d0, h0) }, n1, M.f);
+		c.face({ at(s0, d0 - 0.05, h0), at(s1, d0 - 0.05, h1), at(s1, d1 + 0.06, h1), at(s0, d1 + 0.06, h0) }, pt(0, 0, 1), M.f);
+		c.face({ at(s0, d1 + 0.06, h0 - 0.12), at(s1, d1 + 0.06, h1 - 0.12), at(s1, d1 + 0.06, h1), at(s0, d1 + 0.06, h0) }, n0, M.f);
+		const double before = i == 0 ? r0 - 0.35 : bell ? r0 + crest_at(bell, x0 + e, half, slope) : r0 - 0.05;       // where it leaps
+		if (h0 - before > 0.05) b.face({ at(s0, d0, before), at(s0, d1, before), at(s0, d1, h0), at(s0, d0, h0) }, pt(w.t.x * side, w.t.y * side, 0), M.f);
+	}
+	if (bell) { const Pt p = w.at(mid, -0.15); const double z = top + half * slope + crest_at(true, 0, half, slope); M.solid(cap).box({ w.at(mid - 0.16, -0.31), w.at(mid + 0.16, -0.31), w.at(mid + 0.16, 0.01), w.at(mid - 0.16, 0.01) }, z, z + 0.3, M.f); Kit{ M.g.ms, "building", M.f }.tube(cap, p.x, p.y, 0.1, 0.02, z + 0.3, z + 0.75, true, 6); }
+}
+// A gable on the wall below the eaves, with a roof of its own that runs into the big one (or, on a flat roof, ends behind it). Half its width, 0: none.
+double wall_gable(const dark::Mason &M, const Regional &R, const Front &w, const std::string &kind, double &mid) {
+	const double half = jmin(w.L * (w.L < 8 ? 0.42 : 0.27), 3.6), slope = R.slope > 0 ? 1.1 : 1.0;
+	if (half < 1.5) return 0;
+	mid = w.L < 11 || roll(R.id, 24) < 0.5 ? w.L / 2 : w.L * (roll(R.id, 25) < 0.5 ? 0.3 : 0.7);
+	double up = half * slope;
+	if (R.slope > 0) up = jmin(up, R.slope * R.half * 0.96);
+	const double k = up / half, top = R.top, back = R.slope > 0 ? up / R.slope : jmin(3.2, half * 1.4);
+	auto at = [&](double s, double d, double z) { const Pt p = w.at(s, d); return pt(p.x, p.y, z); };
+	const std::vector<Span> uv{ { mid - half, top - R.base }, { mid + half, top - R.base }, { mid, top + up - R.base } };
+	M.solid(R.wall.c_str()).face({ at(mid - half, 0.03, top), at(mid + half, 0.03, top), at(mid, 0.03, top + up) }, pt(w.n.x, w.n.y, 0), M.f, &uv);
+	MeshBuf &roof = M.solid(R.flat ? "roof_slate@05" : R.roof.c_str());
+	for (int side : { -1, 1 }) {
+		const Pt n = pt(w.t.x * side * k, w.t.y * side * k, 1);
+		const Pt e = at(mid + side * half, 0.03, top), r = at(mid, 0.03, top + up), q = at(mid, -back, top + up);
+		if (R.slope > 0) roof.face({ e, r, q }, n, M.f); else roof.face({ e, r, q, at(mid + side * half, -back, top) }, n, M.f);
+	}
+	if (!(R.slope > 0)) M.solid(plain_wall(R.wall, "wall_plain@21").c_str()).face({ at(mid - half, -back, top), at(mid + half, -back, top), at(mid, -back, top + up) }, pt(-w.n.x, -w.n.y, 0), M.f);
+	M.flat("glass_dim", w, { { mid - 0.42, top + up * 0.22 }, { mid + 0.42, top + up * 0.22 }, { mid + 0.42, top + up * 0.22 + jmin(1.3, up * 0.42) }, { mid - 0.42, top + up * 0.22 + jmin(1.3, up * 0.42) } }, 0.05);
+	if (kind != "plain") crest(M, plain_wall(R.wall, "wall_plain@21"), "wall_plain@21", w, mid, half, k, top, kind == "bell");
+	else for (int side : { -1, 1 }) {          // a board along the edge
+		MeshBuf &t = M.solid("wall_plain@27");
+		t.face({ at(mid + side * (half + 0.12), 0.12, top - 0.16), at(mid, 0.12, top + up - 0.05), at(mid, 0.12, top + up + 0.12), at(mid + side * (half + 0.12), 0.12, top + 0.02) }, pt(w.n.x, w.n.y, 0), M.f);
+		roof.face({ at(mid + side * (half + 0.12), 0.14, top + 0.02), at(mid, 0.14, top + up + 0.12), at(mid, -0.3, top + up + 0.12), at(mid + side * (half + 0.12), -0.3, top + 0.02) }, pt(w.t.x * side * k, w.t.y * side * k, 1), M.f);
+	}
+	return half;
+}
+// Windows that stand in the slope above an eave, each with a little roof.
+void dormers(Site &S, const dark::Mason &M, const Regional &R, const Front &w, double no0, double no1) {
+	const double W = 0.58, in = 0.75, h = jmin(1.5, R.slope * R.half * 0.55), z0 = R.top + R.slope * in, back = in + jmin(h / R.slope + 0.1, R.half - in);
+	const int n = int((w.L - 1.6) / 3.1);
+	if (n < 1 || h < 0.9 || R.slope < 0.5) return;
+	const std::string side = plain_wall(R.wall, "wall_plain@21");
+	const char *frame = "wall_plain@27";
+	const bool pointed = roll(R.id, 26) < 0.55;
+	MeshBuf &roof = M.solid(R.roof.c_str());
+	auto at = [&](double s, double d, double z) { const Pt p = w.at(s, d); return pt(p.x, p.y, z); };
+	for (int k = 0; k < n; k++) {
+		const double s = w.L * (k + 0.5) / n, z1 = z0 + h;
+		if ((s + W + 0.3 > no0 && s - W - 0.3 < no1) || S.house(w.at(s, -in), R.fp, z0 + 0.4)) continue;
+		M.bar(side.c_str(), w, s - W - 0.12, s + W + 0.12, -back, -in, z0 - 0.35, z1);
+		M.flat("glass_dim", w, { { s - W, z0 + 0.12 }, { s + W, z0 + 0.12 }, { s + W, z1 - 0.12 }, { s - W, z1 - 0.12 } }, -in + 0.02);
+		M.bar(frame, w, s - 0.03, s + 0.03, -in, -in + 0.05, z0 + 0.1, z1 - 0.1);
+		for (double e : { -W - 0.05, W - 0.02 }) M.bar(frame, w, s + e, s + e + 0.07, -in, -in + 0.05, z0 + 0.06, z1 - 0.06);
+		for (double e : { z0 + 0.05, z1 - 0.13 }) M.bar(frame, w, s - W, s + W, -in, -in + 0.05, e, e + 0.08);
+		const double O = W + 0.26, up = pointed ? 0.62 : 0.14, far = -jmin(back + up / R.slope, R.half);
+		if (pointed) {
+			M.solid(side.c_str()).face({ at(s - O, -in, z1), at(s + O, -in, z1), at(s, -in, z1 + up) }, pt(w.n.x, w.n.y, 0), M.f);
+			for (int q : { -1, 1 }) roof.face({ at(s + q * O, -in + 0.15, z1 - 0.02), at(s, -in + 0.15, z1 + up), at(s, far, z1 + up), at(s + q * O, far, z1 - 0.02) }, pt(w.t.x * q * up, w.t.y * q * up, O), M.f);
+		} else M.bar(R.roof.c_str(), w, s - O, s + O, far, -in + 0.18, z1, z1 + up);
+	}
+}
+// A turret at the corner of two streets, from the first floor to above the roof.
+bool turret(Site &S, const dark::Mason &M, const Regional &R, const Front &a, const Front &b, const std::string &trim, std::string spire) {
+	const double turn = a.t.x * b.t.y - a.t.y * b.t.x, one = storey_line(R.f, R.top - R.base, 1);
+	if (turn < 0.5 || a.L < 3.5 || b.L < 3.5 || dist(a.b, b.a) > 4 || std::isnan(one)) return false;
+	const double r = 1.35 + 0.45 * roll(R.id, 27), z0 = R.base + one + 0.1, lift = R.flat ? 1.5 : 1.9, z1 = R.top + lift;
+	const V2 o = norm(a.n.x + b.n.x, a.n.y + b.n.y);
+	const Pt c = pt((a.b.x + b.a.x) / 2 - o.x * r * 0.35, (a.b.y + b.a.y) / 2 - o.y * r * 0.35);
+	for (int i = 0; i < 9; i++) {
+		const double w = std::atan2(o.y, o.x) + (i - 4) * 0.35;
+		const Pt p = pt(c.x + fd::cos(w) * (r + 0.5), c.y + fd::sin(w) * (r + 0.5));
+		if (std::fabs(p.x) > S.rim || std::fabs(p.y) > S.rim || S.house(p, R.fp, z0) || S.ground_at(p.x, p.y) > z0 - 2.3) return false;
+	}
+	const Kit k{ S.g.ms, "building", R.f };
+	const std::string wall = plain_wall(R.wall, "wall_plain@21");
+	const double first = std::atan2(o.y, o.x) + PI / 8;
+	auto ring = [&](double q) { Pts l; for (int i = 0; i < 8; i++) l.push_back(pt(c.x + fd::cos(first + i * PI / 4) * q, c.y + fd::sin(first + i * PI / 4) * q)); return l; };
+	auto cone = [&](const char *m, double r0, double r1, double lo, double hi) {
+		const Pts u = ring(r0), v = ring(r1);
+		for (int i = 0; i < 8; i++) { const int j = (i + 1) % 8; const Pt &p = u[size_t(i)], &q = u[size_t(j)], &s = v[size_t(j)], &t = v[size_t(i)]; k.m(m).face({ at_h(p, lo), at_h(q, lo), at_h(s, hi), at_h(t, hi) }, pt((p.x + q.x) / 2 - c.x, (p.y + q.y) / 2 - c.y, (r0 - r1) * r / jmax(0.05, hi - lo)), R.f); }
+	};
+	cone(trim.c_str(), 0.35, r + 0.1, z0 - 1.5, z0 - 0.25);           // what carries it
+	prism(k.m(trim.c_str()), ring(r + 0.12), z0 - 0.25, z0, R.f);
+	cone(wall.c_str(), r, r, z0, z1);
+	const Pts p = ring(r + 0.015);
+	double lo = z0;
+	for (int s = 1; s < 12 && lo < z1 - 1; s++) {
+		double hi = R.base + storey_line(R.f, R.top - R.base, s + 1);
+		if (std::isnan(hi) || hi > R.top - 0.5) hi = lo < R.top - 1.6 ? R.top : z1;
+		const double sill = lo + jmin(0.75, (hi - lo) * 0.28), head = hi - 0.45;
+		if (head - sill > 0.5) for (int i = 0; i < 8; i++) {
+			const Pt &u = p[size_t(i)], &v = p[size_t(i + 1) % 8];
+			const Pt m = pt((u.x + v.x) / 2, (u.y + v.y) / 2);
+			if ((m.x - c.x) * o.x + (m.y - c.y) * o.y < (hi > R.top + 0.1 ? -9 : 0.05)) continue;
+			const V2 t = norm(v.x - u.x, v.y - u.y), n{ t.y, -t.x };
+			const double g = dist(u, v) * 0.31;
+			k.m("glass_dim").face({ pt(m.x - t.x * g, m.y - t.y * g, sill), pt(m.x + t.x * g, m.y + t.y * g, sill), pt(m.x + t.x * g, m.y + t.y * g, head), pt(m.x - t.x * g, m.y - t.y * g, head) }, pt(n.x, n.y, 0), R.f);
+			k.box("wall_plain@27", m.x, m.y, t, 0.05, 0.05, sill, head);
+			k.box(trim.c_str(), m.x, m.y, t, g * 2 + 0.2, 0.14, sill - 0.1, sill); k.box(trim.c_str(), m.x, m.y, t, g * 2 + 0.2, 0.12, head, head + 0.12);
+		}
+		prism(k.m(trim.c_str()), ring(r + 0.09), hi - 0.14, hi + 0.04, R.f);
+		lo = hi;
+	}
+	prism(k.m(trim.c_str()), ring(r + 0.28), z1, z1 + 0.16, R.f);
+	const bool dome = spire.rfind("dome:", 0) == 0;
+	if (dome) spire = spire.substr(5);
+	double tip = z1 + 0.16;
+	if (dome) {
+		const double R0 = r + 0.16;
+		for (int i = 0; i < 6; i++) cone(spire.c_str(), R0 * fd::cos(PI / 2 * i / 6) + 0.1, R0 * fd::cos(PI / 2 * (i + 1) / 6) + 0.1, tip + R0 * fd::sin(PI / 2 * i / 6), tip + R0 * fd::sin(PI / 2 * (i + 1) / 6));
+		tip += R0;
+		cone(spire.c_str(), 0.3, 0.26, tip - 0.05, tip + 0.6); cone(spire.c_str(), 0.42, 0.04, tip + 0.6, tip + 1.3); tip += 1.3;
+	} else {
+		const double H = r * (1.9 + 1.1 * roll(R.id, 28));
+		cone(spire.c_str(), r + 0.24, r * 0.72, tip, tip + H * 0.22); cone(spire.c_str(), r * 0.72, 0.03, tip + H * 0.22, tip + H); tip += H;
+	}
+	k.rod("steel", at_h(c, tip - 0.15), at_h(c, tip + 0.9), 0.04, 4);
+	return true;
 }
 // Boards to sit on, posts, a roof, and the door in the middle.
 bool porch(Site &S, const Regional &R, const Front &w, const char *trim, const char *roof) {
@@ -495,6 +635,31 @@ void emit_region(Gen &g, const HeightFn &ground_at) {
 		}
 		std::sort(front.begin(), front.end());
 		const bool trims = R.flat && R.cornice && height > 5 && roll(R.id, 11) < l.cornice;
+		double no0 = INF, no1 = -INF;           // where a gable stands, no dormers
+		size_t gabled = walls.size();
+		if (!l.gables.empty() && height > 5 && R.attic <= 0) {
+			const std::string &kind = region_pick(l.gables, roll(R.id, 22));
+			if (R.across) {                     // its own gable, at the street and at the back
+				if (kind == "step" || kind == "bell") for (const Front &w : walls) if (std::fabs(w.n.x * R.along.x + w.n.y * R.along.y) > 0.94 && w.L > R.half * 1.5)
+					crest(M, plain_wall(R.wall, "wall_plain@21"), "wall_plain@21", w, (R.mid.x - w.a.x) * w.t.x + (R.mid.y - w.a.y) * w.t.y, R.half, R.slope, R.top, kind == "bell");
+			} else if (kind != "none" && !kind.empty() && !front.empty() && (R.slope > 0.45 || (R.flat && !R.cornice))) {
+				const Front &w = walls[front[0].second];
+				double mid = 0;
+				if (R.flat || std::fabs(w.t.x * R.along.x + w.t.y * R.along.y) > 0.96) if (const double half = wall_gable(M, R, w, kind, mid); half > 0) { no0 = mid - half; no1 = mid + half; gabled = front[0].second; }
+			}
+		}
+		if (!R.across && R.slope > 0.45 && !R.flat && roll(R.id, 23) < l.dormer) for (size_t i = 0; i < walls.size(); i++)
+			if (std::fabs(walls[i].t.x * R.along.x + walls[i].t.y * R.along.y) > 0.96) dormers(S, M, R, walls[i], i == gabled ? no0 : INF, i == gabled ? no1 : -INF);
+		if (roll(R.id, 29) < l.turret && height > 8 && height < 32) for (const auto &[d, i] : front) {
+			size_t j = (i + 1) % walls.size();       // a cut corner is still one
+			for (int n = 0; n < 3 && walls[j].L < 2.6; n++) j = (j + 1) % walls.size();
+			if (std::none_of(front.begin(), front.end(), [&](const auto &q) { return q.second == j; })) continue;
+			if (turret(S, M, R, walls[i], walls[j], trim, l.spires.empty() ? "roof_slate@05" : region_pick(l.spires, roll(R.id, 30)))) break;
+		}
+		if (roll(R.id, 34) < l.boards && R.wall.rfind("facade_wood", 0) == 0 && height < 14) for (const Front &w : walls) if (w.L > 1.2) {
+			for (double s : { 0.0, w.L - 0.17 }) M.bar("wall_plain@27", w, s, s + 0.17, -0.02, 0.045, R.base, R.top);
+			if (!S.house(w.at(w.L / 2, 0.5), R.fp, R.top - 1)) M.bar("wall_plain@27", w, 0, w.L, -0.02, 0.06, R.top - 0.2, R.top);
+		}
 		if (trims) {
 			const double big = std::clamp(0.75 + height * 0.022, 0.8, 1.7);
 			for (const auto &[d, i] : front) {

@@ -1,0 +1,124 @@
+{
+	"name": "The North",
+	"countries": ["se", "no", "dk", "fi", "is"],
+	"kinds": {
+		"tower": {"walls": {"facade_glass": 3, "facade_concrete@21": 2, "facade_commercial": 2, "facade_metal@05": 1, "facade_concrete@17": 1}, "roof": "flat"},
+		"office": {"walls": {"facade_stone@22": 1.5, "facade_stucco@19": 1.5, "facade_stucco@25": 1.5, "facade_commercial": 1.5, "facade_masonry@09": 1, "facade_glass": 1, "facade_concrete@21": 1}, "roof": "flat", "flats": {"roof_metal@03": 2, "roof_flat@05": 2}, "trims": {"wall_plain@22": 2, "wall_plain@27": 1}, "cornice": 0.5},
+		"block": {"walls": {"facade_stucco@19": 3, "facade_stucco@26": 2.5, "facade_stucco@24": 1.5, "facade_stucco@14": 1.4, "facade_stucco@12": 0.8, "facade_stucco@25": 1.5, "facade_stucco@20": 1, "facade_masonry@09": 1}, "roof": "ridge", "roofs": {"roof_metal@03": 3, "roof_metal@01": 2, "roof_metal@18": 1.2, "roof_metal@15": 1}, "trims": {"wall_plain@22": 2, "wall_plain@27": 2}, "storeys": [4, 5], "pitch": 0.6, "dormer": 0.6, "gables": {"none": 3, "plain": 0.5, "bell": 0.7}, "turret": 0.35, "spires": {"roof_metal@18": 2, "roof_metal@03": 1, "dome:roof_metal@18": 1}},
+		"row": {"walls": {"facade_stucco@19": 2.5, "facade_stucco@26": 2, "facade_stucco@12": 1, "facade_stucco@14": 1.3, "facade_wood@04": 2, "facade_wood@19": 1, "facade_wood@27": 1}, "roof": "ridge", "roofs": {"roof_metal@03": 2, "roof_metal@01": 2, "roof_pan@04": 2}, "trims": {"wall_plain@27": 1}, "storeys": [2, 3], "pitch": 0.75, "dormer": 0.5, "gables": {"none": 3, "plain": 1}, "boards": 0.9},
+		"house": {"walls": {"facade_wood@04": 5, "facade_wood@19": 1.6, "facade_wood@27": 1.5, "facade_wood@24": 1, "facade_wood@16": 0.6}, "roof": {"gabled": 4, "mixed": 1}, "roofs": {"roof_pan@04": 4, "roof_metal@03": 1.5, "roof_slate@03": 1.5, "roof_pan@03": 1}, "trims": {"wall_plain@27": 1}, "storeys": [1, 2], "pitch": 0.85, "porch": 0.35, "dormer": 0.25, "gables": {"none": 2, "plain": 1}, "boards": 1},
+		"shop": {"walls": {"facade_stucco@19": 1, "facade_stucco@25": 1, "facade_wood@04": 1, "facade_concrete@21": 1, "facade_masonry@09": 1.5, "facade_wood@27": 1}, "roof": "flat", "trims": {"wall_plain@27": 1, "wall_plain@22": 1}, "storeys": [1, 2], "boards": 0.8},
+		"works": {"walls": {"facade_wood@04": 2, "facade_masonry@04": 1.5, "facade_industrial": 2, "facade_brick_dark": 1}, "roof": "flat"}
+	},
+	"streets": {"signs": "eu", "names": "1d3f8a", "rim": "f0efe8", "on_walls": true, "dash": [3, 9], "slow": "", "yield": "teeth"},
+	"arena": {"roof": "main", "walls": {"wall_plain@21": 2, "facade_masonry@04": 1, "wall_plain@27": 1}, "drum": {"hall_grey": 2, "hall_white": 1, "wall_plain@04": 1}, "trim": "steel_white", "cover": "roof_metal@05", "stripes": 1, "lights": true},
+	"trees": {"street": {"linden": 5, "birch": 3, "oak": 1}, "park": {"birch": 4, "oak": 2, "linden": 2}},
+	"red_roofs": 0.5,
+	"fronts": {"escapes": 0, "coolers": 0.3},
+	"places": [
+		{
+			"name": "Stockholm", "at": [59.33, 18.06], "km": 16, "country": "se",
+			"kinds": {
+				"office": {"walls": {"facade_stone@22": 2, "facade_stucco@19": 2, "facade_stone@17": 1.5, "facade_glass": 1.5, "facade_stucco@12": 1, "facade_stucco@25": 1}, "roof": "ridge", "roofs": {"roof_metal@18": 2, "roof_metal@03": 2, "roof_metal@01": 1}, "trims": {"wall_plain@22": 2, "wall_plain@27": 1}, "pitch": 0.55, "cornice": 0.6, "dormer": 0.5, "turret": 0.4, "spires": {"roof_metal@18": 3, "dome:roof_metal@18": 2}},
+				"block": {"walls": {"facade_stucco@19": 4, "facade_stucco@12": 2.5, "facade_stucco@26": 2.5, "facade_stucco@14": 2, "facade_stucco@24": 1.5, "facade_stucco@04": 0.8, "facade_stucco@25": 1.2}, "roof": "ridge", "roofs": {"roof_metal@03": 3, "roof_metal@18": 1.6, "roof_metal@01": 2.5}, "trims": {"wall_plain@22": 2, "wall_plain@27": 2, "wall_plain@17": 1}, "storeys": [5, 6], "pitch": 0.6, "dormer": 0.75, "gables": {"none": 2.4, "bell": 1.2, "step": 0.3}, "turret": 0.5, "spires": {"roof_metal@18": 3, "dome:roof_metal@18": 2, "roof_metal@03": 1}},
+				"row": {"walls": {"facade_stucco@19": 3.5, "facade_stucco@12": 3, "facade_stucco@26": 2, "facade_stucco@14": 2, "facade_stucco@04": 1.3, "facade_stucco@20": 1}, "roof": {"ridge": 3, "front": 2}, "roofs": {"roof_pan@04": 2, "roof_metal@01": 2, "roof_metal@03": 2}, "trims": {"wall_plain@22": 2, "wall_plain@17": 1}, "storeys": [4, 5], "pitch": 0.9, "dormer": 0.65, "gables": {"none": 1.5, "bell": 2, "step": 1, "plain": 1}}
+			},
+			"taxi": "e4c93a",
+			"streets": {"signs": "se eu", "names": "1d3f8a", "rim": "f0efe8", "dash": [3, 9], "yield": "teeth"}
+		},
+		{
+			"name": "Gothenburg", "at": [57.705, 11.965], "km": 13, "country": "se",
+			"kinds": {
+				"block": {"walls": {"facade_masonry@09": 3, "facade_masonry@24": 2, "facade_stucco@26": 2, "facade_stucco@25": 1.5, "facade_stucco@19": 1, "facade_masonry@04": 1}, "roof": "ridge", "roofs": {"roof_metal@18": 2, "roof_metal@03": 2, "roof_pan@04": 2}, "trims": {"wall_plain@22": 2, "wall_plain@27": 1}, "storeys": [4, 5], "pitch": 0.65, "dormer": 0.6, "gables": {"none": 2, "bell": 1, "step": 0.6}, "turret": 0.45, "spires": {"roof_metal@18": 3, "dome:roof_metal@18": 1}},
+				"row": {"walls": {"facade_wood@25": 3, "facade_wood@24": 2, "facade_wood@19": 1.5, "facade_wood@16": 1, "facade_masonry@09": 2}, "roof": "ridge", "roofs": {"roof_pan@04": 3, "roof_metal@03": 1}, "trims": {"wall_plain@27": 1}, "storeys": [3, 3], "pitch": 0.7, "dormer": 0.6, "boards": 1}
+			},
+			"streets": {"signs": "se eu", "names": "1d3f8a", "rim": "f0efe8", "dash": [3, 9], "yield": "teeth"}
+		},
+		{
+			"name": "Malmö", "at": [55.6, 13.0], "km": 9, "country": "se",
+			"kinds": {
+				"block": {"walls": {"facade_masonry@04": 3, "facade_masonry@09": 2.5, "facade_stucco@26": 1.5, "facade_stucco@25": 1.5, "facade_masonry@24": 1}, "roof": "ridge", "roofs": {"roof_pan@04": 4, "roof_metal@18": 1, "roof_slate@05": 1}, "trims": {"wall_plain@22": 1, "wall_plain@27": 2}, "storeys": [4, 5], "pitch": 0.9, "dormer": 0.7, "gables": {"none": 2, "step": 1.6, "bell": 0.7}, "turret": 0.35, "spires": {"roof_metal@18": 3}},
+				"row": {"walls": {"facade_timber@22": 1, "facade_masonry@04": 2, "facade_stucco@24": 1.5, "facade_stucco@25": 1.5, "facade_stucco@12": 1, "facade_stucco@16": 0.6}, "roof": "ridge", "roofs": {"roof_pan@04": 5, "roof_pan@12": 2}, "trims": {"wall_plain@27": 1}, "storeys": [2, 3], "pitch": 1, "dormer": 0.6, "gables": {"none": 2, "step": 1.5, "plain": 0.6}}
+			},
+			"streets": {"signs": "se eu", "names": "1d3f8a", "rim": "f0efe8", "dash": [3, 9], "yield": "teeth"}
+		},
+		{
+			"name": "Sweden",
+			"country": "se",
+			"streets": {"signs": "se eu", "names": "1d3f8a", "rim": "f0efe8", "dash": [3, 9], "yield": "teeth"},
+			"taxi": "e4c93a"
+		},
+		{
+			"name": "Copenhagen", "at": [55.68, 12.57], "km": 14, "country": "dk",
+			"kinds": {
+				"office": {"walls": {"facade_masonry@04": 2, "facade_masonry@09": 2, "facade_stone@22": 1.5, "facade_stucco@24": 1, "facade_glass": 1.5, "facade_stucco@25": 1}, "roof": "ridge", "roofs": {"roof_metal@18": 2, "roof_pan@04": 3, "roof_slate@05": 2}, "trims": {"wall_plain@22": 2, "wall_plain@27": 1}, "pitch": 0.8, "cornice": 0.5, "dormer": 0.5, "turret": 0.35, "spires": {"roof_metal@18": 4}},
+				"block": {"walls": {"facade_masonry@04": 3, "facade_masonry@09": 2, "facade_stucco@24": 2, "facade_stucco@26": 2, "facade_stucco@25": 1.5, "facade_stucco@12": 1, "facade_stucco@20": 0.8, "facade_masonry@01": 1}, "roof": "ridge", "roofs": {"roof_pan@04": 5, "roof_slate@05": 2, "roof_metal@18": 1}, "trims": {"wall_plain@27": 2, "wall_plain@22": 2}, "storeys": [5, 5], "pitch": 1, "dormer": 1, "gables": {"none": 3, "step": 1, "plain": 1, "bell": 0.5}, "turret": 0.45, "spires": {"roof_metal@18": 4, "dome:roof_metal@18": 1}},
+				"row": {"walls": {"facade_stucco@19": 2, "facade_stucco@12": 1.6, "facade_stucco@04": 1.6, "facade_stucco@16": 1.6, "facade_stucco@24": 1.6, "facade_stucco@27": 1.8, "facade_stucco@20": 1, "facade_masonry@04": 1.6, "facade_timber@04": 0.5, "facade_stucco@02": 0.5}, "roof": {"ridge": 4, "front": 1.6}, "roofs": {"roof_pan@04": 5, "roof_pan@12": 2, "roof_slate@05": 1}, "trims": {"wall_plain@27": 3, "wall_plain@22": 1}, "storeys": [3, 5], "pitch": 1.05, "dormer": 0.95, "gables": {"none": 2, "step": 1, "plain": 1.4, "bell": 0.4}}
+			},
+			"fronts": {"escapes": 0, "coolers": 0.2},
+			"red_roofs": 0.8
+		},
+		{
+			"name": "Denmark",
+			"country": "dk",
+			"kinds": {
+				"block": {"walls": {"facade_masonry@04": 4, "facade_masonry@09": 3, "facade_stucco@26": 1, "facade_stucco@25": 1.5}, "roof": "ridge", "roofs": {"roof_pan@04": 5, "roof_pan@03": 1, "roof_slate@05": 1}, "trims": {"wall_plain@27": 1}, "storeys": [3, 4], "pitch": 0.95, "dormer": 0.6, "gables": {"none": 3, "step": 1, "plain": 1}},
+				"row": {"walls": {"facade_masonry@04": 3, "facade_stucco@24": 2, "facade_stucco@27": 2, "facade_stucco@12": 1.2, "facade_timber@19": 0.7, "facade_timber@22": 0.5, "facade_masonry@09": 1}, "roof": "ridge", "roofs": {"roof_pan@04": 6, "roof_pan@03": 1}, "trims": {"wall_plain@27": 1}, "storeys": [1, 2], "pitch": 1.05, "dormer": 0.5, "gables": {"none": 3, "step": 0.7, "plain": 1}},
+				"house": {"walls": {"facade_masonry@04": 4, "facade_masonry@09": 3, "facade_stucco@27": 2, "facade_stucco@24": 1}, "roof": {"gabled": 3, "hipped": 2}, "roofs": {"roof_pan@04": 5, "roof_slate@05": 1.5, "roof_pan@03": 1}, "storeys": [1, 2], "pitch": 1, "porch": 0.05, "dormer": 0.3, "boards": 0},
+				"shop": {"walls": {"facade_masonry@04": 2, "facade_masonry@09": 2, "facade_stucco@27": 1, "facade_concrete@21": 1}},
+				"works": {"walls": {"facade_masonry@04": 3, "facade_industrial": 2, "facade_brick_dark": 1}}
+			},
+			"trees": {"street": {"linden": 6, "plane": 2, "cherry": 1}, "park": {"oak": 4, "linden": 3, "birch": 1}},
+			"red_roofs": 0.8
+		},
+		{
+			"name": "Oslo", "at": [59.92, 10.75], "km": 13, "country": "no",
+			"kinds": {
+				"block": {"walls": {"facade_stucco@26": 2.5, "facade_stucco@19": 2, "facade_stucco@20": 1.4, "facade_stucco@12": 1.2, "facade_stucco@16": 1, "facade_stucco@22": 1.5, "facade_masonry@04": 2, "facade_stucco@24": 1, "facade_concrete@21": 0.8}, "roof": "flat", "flats": {"roof_metal@03": 2, "roof_flat@05": 1}, "trims": {"wall_plain@27": 2, "wall_plain@22": 2}, "storeys": [4, 5], "cornice": 0.85, "turret": 0.75, "spires": {"roof_slate@05": 3, "roof_metal@18": 2, "dome:roof_metal@18": 1}},
+				"row": {"walls": {"facade_wood@27": 3, "facade_wood@19": 2, "facade_wood@04": 1.5, "facade_wood@24": 1, "facade_stucco@26": 1, "facade_stucco@12": 1}, "roof": "ridge", "roofs": {"roof_pan@04": 2, "roof_slate@05": 3}, "trims": {"wall_plain@27": 1}, "storeys": [2, 4], "pitch": 0.9, "dormer": 0.6, "gables": {"none": 2, "plain": 1}, "boards": 1}
+			}
+		},
+		{
+			"name": "Bergen", "at": [60.393, 5.324], "km": 8, "country": "no",
+			"kinds": {
+				"block": {"walls": {"facade_stucco@22": 1, "facade_stucco@26": 1, "facade_wood@27": 2, "facade_stucco@25": 1, "facade_stucco@12": 1, "facade_stone@15": 1}, "roof": "ridge", "roofs": {"roof_slate@05": 3, "roof_pan@04": 2}, "trims": {"wall_plain@27": 1}, "storeys": [3, 5], "pitch": 0.9, "dormer": 0.6, "gables": {"none": 2, "plain": 1.5}, "boards": 1},
+				"row": {"walls": {"facade_wood@04": 3, "facade_wood@19": 3, "facade_wood@27": 3, "facade_wood@12": 2, "facade_wood@01": 1.5, "facade_wood@24": 1}, "roof": {"front": 4, "ridge": 2}, "roofs": {"roof_pan@04": 3, "roof_slate@05": 2}, "trims": {"wall_plain@27": 1}, "storeys": [2, 3], "pitch": 1.15, "dormer": 0.4, "gables": {"plain": 1}, "boards": 1}
+			}
+		},
+		{
+			"name": "Norway",
+			"country": "no",
+			"kinds": {
+				"house": {"walls": {"facade_wood@27": 4, "facade_wood@04": 2.5, "facade_wood@19": 2, "facade_wood@24": 1.2, "facade_wood@16": 1, "facade_wood@18": 0.7, "facade_wood@05": 0.7}, "roof": {"gabled": 4, "mixed": 1}, "roofs": {"roof_slate@05": 3, "roof_pan@04": 2, "roof_slate@03": 2, "roof_slate@15": 1}, "pitch": 0.9, "porch": 0.35},
+				"row": {"walls": {"facade_wood@27": 4, "facade_wood@19": 2, "facade_wood@04": 2, "facade_wood@16": 1, "facade_wood@24": 1}, "roof": "ridge", "roofs": {"roof_slate@05": 3, "roof_pan@04": 2}, "storeys": [2, 3], "pitch": 0.95},
+				"block": {"walls": {"facade_wood@27": 1, "facade_stucco@26": 2, "facade_stucco@22": 2, "facade_concrete@21": 1.5, "facade_stucco@19": 1, "facade_masonry@04": 1}, "roof": "ridge", "roofs": {"roof_slate@05": 3, "roof_pan@04": 1, "roof_metal@03": 1}, "storeys": [3, 4]}
+			}
+		},
+		{
+			"name": "Helsinki", "at": [60.17, 24.94], "km": 14, "country": "fi",
+			"kinds": {
+				"office": {"walls": {"facade_stone@15": 2, "facade_stone@08": 1.5, "facade_stone@22": 2, "facade_stucco@24": 1.5, "facade_glass": 1.5, "facade_stucco@25": 1}, "roof": "ridge", "roofs": {"roof_metal@18": 2.5, "roof_metal@03": 2}, "trims": {"wall_plain@27": 2, "wall_plain@22": 1}, "pitch": 0.5, "cornice": 0.5, "dormer": 0.3, "turret": 0.45, "spires": {"roof_metal@18": 3, "roof_slate@05": 1}},
+				"block": {"walls": {"facade_stucco@24": 3, "facade_stucco@26": 3, "facade_stucco@25": 2.5, "facade_stucco@14": 1.3, "facade_stucco@18": 1, "facade_stucco@20": 1, "facade_stone@15": 1.3, "facade_stucco@22": 1.5}, "roof": "ridge", "roofs": {"roof_metal@18": 2, "roof_metal@03": 3, "roof_metal@15": 1.5, "roof_metal@01": 1}, "trims": {"wall_plain@27": 3, "wall_plain@22": 1}, "storeys": [5, 6], "pitch": 0.5, "bay": 0.0, "dormer": 0.35, "gables": {"none": 2, "bell": 1.5, "plain": 0.6}, "turret": 0.65, "spires": {"roof_metal@18": 3, "roof_metal@03": 1, "dome:roof_metal@18": 1}},
+				"row": {"walls": {"facade_stucco@24": 3, "facade_stucco@26": 2, "facade_wood@24": 2, "facade_wood@16": 1, "facade_wood@18": 1, "facade_stucco@25": 1.5}, "roof": "ridge", "roofs": {"roof_metal@03": 2, "roof_metal@18": 1, "roof_metal@01": 1}, "trims": {"wall_plain@27": 1}, "storeys": [2, 4], "pitch": 0.55, "boards": 1}
+			}
+		},
+		{
+			"name": "Finland",
+			"country": "fi",
+			"kinds": {
+				"block": {"walls": {"facade_stucco@25": 2, "facade_stucco@26": 2, "facade_stucco@24": 1.5, "facade_masonry@09": 1, "facade_concrete@21": 2, "facade_stucco@14": 1}, "roof": "ridge", "roofs": {"roof_metal@03": 3, "roof_metal@18": 1, "roof_metal@15": 2}, "storeys": [3, 5], "pitch": 0.5, "dormer": 0.1},
+				"house": {"walls": {"facade_wood@04": 3, "facade_wood@24": 3, "facade_wood@27": 2, "facade_wood@18": 1, "facade_wood@16": 1, "facade_stucco@27": 1, "facade_wood@19": 1}, "roof": "gabled", "roofs": {"roof_metal@03": 3, "roof_metal@01": 2, "roof_pan@03": 1, "roof_slate@03": 1}, "pitch": 0.7}
+			},
+			"streets": {"signs": "se eu", "dash": [3, 9], "yield": "teeth"}
+		},
+		{
+			"name": "Iceland",
+			"country": "is",
+			"kinds": {
+				"block": {"walls": {"facade_concrete@21": 1, "facade_stucco@27": 2, "facade_stucco@22": 2, "facade_stucco@15": 1, "facade_stucco@16": 1}, "roof": "ridge", "roofs": {"roof_metal@01": 2, "roof_metal@18": 1, "roof_metal@05": 2, "roof_metal@02": 1}},
+				"row": {"walls": {"facade_metal@27": 2, "facade_metal@04": 1.5, "facade_metal@16": 1.5, "facade_metal@24": 1, "facade_metal@18": 1, "facade_stucco@27": 2, "facade_wood@27": 1}, "roof": "ridge", "roofs": {"roof_metal@11": 2, "roof_metal@18": 1.5, "roof_metal@02": 1, "roof_metal@05": 2}, "storeys": [2, 3], "pitch": 0.9, "boards": 1},
+				"house": {"walls": {"facade_metal@27": 3, "facade_metal@04": 1, "facade_metal@16": 1, "facade_metal@24": 1, "facade_stucco@27": 3, "facade_metal@18": 1}, "roof": "gabled", "roofs": {"roof_metal@11": 3, "roof_metal@18": 2, "roof_metal@02": 1.2, "roof_metal@05": 2}, "storeys": [1, 2], "pitch": 0.85, "boards": 1}
+			}
+		}
+	]
+}

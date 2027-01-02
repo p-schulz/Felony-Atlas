@@ -187,6 +187,8 @@ std::string objects_json(const Gen &g, const std::vector<std::vector<float>> &po
 	// Only where there are any: without them the file is that of the web edition, byte for byte.
 	if (!O.work_lights.empty()) w.key("work_lights").floats(O.work_lights);
 	if (!O.stacks.empty()) w.key("stacks").floats(O.stacks);
+	if (!O.statues.empty()) w.key("statues").floats(O.statues);
+	if (!O.jets.empty()) w.key("jets").floats(O.jets);
 	if (!O.movers.empty()) {
 		w.key("movers").open('[');
 		for (const Mover &m : O.movers) w.open('{').kt("kind", m.kind).kn("x", m.x).kn("y", m.y).kn("h", m.h).kn("yaw", m.yaw).kn("r", m.r).close('}');

@@ -2984,7 +2984,7 @@ func t_plants() -> void:
 	var n := 0
 	for o: MultiMeshInstance3D in g.get_children(): n += o.multimesh.instance_count
 	ok(n >= main.world.objects.trees.size() / 7 * 2 and n > 0, "a tree at every place", [n / 2, main.world.objects.trees.size() / 7])
-	for k in 13:
+	for k in 14:
 		var m := OsmPlants.mesh(k, 0, false)
 		var far := OsmPlants.mesh(k, 0, true)
 		var box := m.get_aabb()
@@ -4997,18 +4997,19 @@ func t_regions() -> void:
 	ok(Region.of("us", 40.7, -74.0).kinds.block.tank > Region.of("us", 41.9, -87.6).kinds.block.tank, "New York has its own ways")
 	ok(Region.of("ca", 45.4285, -75.7135).name == "Québec" and Region.of("ca", 45.52, -73.58).name == "Québec" and Region.of("ca", 46.81, -71.21).name == "Québec", "French signs in Gatineau, Montréal and Québec")
 	ok(Region.of("ca", 45.4236, -75.7009).name != "Québec" and Region.of("ca", 43.65, -79.38).name != "Québec" and Region.of("us", 44.48, -73.21).name != "Québec", "none in Ottawa, Toronto and Burlington")
-	ok(Region.of("gb", 55.95, -3.19).name == "Scotland" and Region.of("gb", 54.97, -1.61).name != "Scotland" and Region.of("es", 37.39, -5.99).name == "The white South", "Edinburgh, Newcastle, Seville")
+	ok(Region.of("gb", 55.95, -3.19).name == "Edinburgh" and Region.of("gb", 57.48, -4.22).name == "Scotland" and Region.of("gb", 54.97, -1.61).name != "Scotland" and Region.of("es", 37.39, -5.99).name == "The white South", "Edinburgh, Inverness, Newcastle, Seville")
+	ok(Region.of("de", 52.52, 13.41).name == "Berlin" and Region.of("de", 53.55, 10.0).name == "Hamburg" and Region.of("se", 59.33, 18.07).name == "Stockholm" and Region.of("se", 63.83, 20.26).name == "Sweden" and Region.of("no", 69.65, 18.96).name == "Norway", "capitals, and the North")
 	var table: Dictionary = main.world.mats.table
 	for f in DirAccess.get_files_at(Region.DIR): if f.get_extension() == "json":
 		var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Region.DIR + f))
 		for p: Dictionary in [d] + d.get("places", []):
-			for k: Dictionary in p.get("kinds", {}).values(): for l: String in ["walls", "roofs", "trims", "flats"]: for m: String in k.get(l, {}): ok(table.has(m), "%s: %s" % [f, m])
+			for k: Dictionary in p.get("kinds", {}).values(): for l: String in ["walls", "roofs", "trims", "flats", "spires"]: for m: String in k.get(l, {}): ok(table.has(m.trim_prefix("dome:")), "%s: %s" % [f, m])
 			if p.get("streets", {}).has("cycle"): ok(table.has(p.streets.cycle), f + ": cycle lanes")
 	var e: Array[Dictionary] = []
 	var at := func(la: float, lo: float, tags := {}) -> int: e.append({ "type": "node", "id": e.size() + 1, "lat": la, "lon": lo, "tags": tags }); return e.size()
 	var way := func(nodes: Array, tags: Dictionary) -> void: e.append({ "type": "way", "id": e.size() + 1, "nodes": nodes, "tags": tags })
 	var made := {}
-	for place: Array in [["us", 41.88, -87.9], ["de", 48.78, 9.18], ["fr", 47.32, 5.04], ["gb", 51.448, -0.993]]:
+	for place: Array in [["us", 41.5, -81.7], ["de", 48.78, 9.18], ["fr", 47.32, 5.04], ["gb", 51.448, -0.993]]:
 		e.clear()
 		var la: float = place[1]
 		var lo: float = place[2]
@@ -5026,6 +5027,9 @@ func t_regions() -> void:
 		way.call(ring.call(65, -70, 34, 22), { "leisure": "pitch", "sport": "soccer" })
 		way.call(ring.call(65, -37, 40, 9), { "building": "grandstand" }); way.call(ring.call(65, -112, 40, 16), { "building": "grandstand" })
 		way.call(ring.call(-65, -70, 35, 30), { "building": "stadium", "name": "Ice Palace" })
+		var spot := func(x: float, tags: Dictionary) -> int: return at.call(la + 60.0 / 110574.0, lo + x / (111320.0 * cos(deg_to_rad(la))), tags)
+		spot.call(-60, { "tourism": "artwork", "artwork_type": "statue", "name": "Old Mayor" }); spot.call(20, { "amenity": "fountain" }); spot.call(60, { "man_made": "obelisk" }); spot.call(90, { "historic": "memorial", "memorial": "statue", "name": "Den Opfern" })
+		way.call(ring.call(-20, 60, 7, 6), { "amenity": "fountain", "natural": "water" })
 		var m := MapMaker.new()
 		add_child(m)
 		var path: String = await m._generate({ "lat": la, "lon": lo, "half": 130, "country": place[0], "title": "Crossing", "has_buildings": true }, JSON.stringify({ "elements": e }).to_utf8_buffer())
@@ -5035,6 +5039,11 @@ func t_regions() -> void:
 		var p := MapPackage.new()
 		p.open(path)
 		var heads: Array = p.json("traffic.json").heads
+		var things: Dictionary = p.json("objects.json")
+		var near := func(l: Array, x: float) -> int: return range(0, l.size(), 7).filter(func(i: int) -> bool: return Vector2(l[i] - x, l[i + 1] - 60.0).length() < 9.0).size()
+		var who: Array = things.get("statues", [])
+		ok(near.call(who, -60.0) == 1 and near.call(who, 90.0) == 0, "a statue where the map has one, none of the dead")
+		ok(near.call(things.get("jets", []), -20.0) > 0 and near.call(things.get("jets", []), 20.0) > 0, "fountains run")
 		made[place[0]] = [p.json("objects.json").get("boards", []).filter(func(b: Dictionary) -> bool: return str(b.text).begins_with("street")).size(), heads.filter(func(h: Dictionary) -> bool: return h.get("arm", 0.0) != 0.0).size(), p.text("features.json").contains("pole:utility"), heads.size(), p.json("objects.json").get("doors", []).size()]
 		var played: Array = p.json("objects.json").get("boards", []).map(func(b: Dictionary) -> String: return str(b.text).get_slice("|", 0))
 		ok(played.count("arena") == 2 and played.count("score") == 2, "a stadium and a hall in " + place[0], played)
@@ -5096,7 +5105,7 @@ func t_maker() -> void:
 	# A map server of one's own is asked first, the public ones when it fails.
 	Settings.values.map_server = base + "/"; MapMaker._well.clear()
 	path = await m.make_online(place, 300, false)
-	ok(path != "" and net.log.size() == 2 and net.log[0].begins_with("/v1/health") and net.log[1].begins_with("/v1/map?lat=48.137000&lon=11.575000&half=300&q=4"), "the game's own map server", net.log)
+	ok(path != "" and net.log.size() == 2 and net.log[0].begins_with("/v1/health") and net.log[1].begins_with(("/v1/map?lat=48.137000&lon=11.575000&half=300&q=%d" % MapMaker.QUERY)), "the game's own map server", net.log)
 	if path: DirAccess.remove_absolute(path)
 	net.log.clear(); net.refuse = 1
 	path = await m.make_online(place, 500, false)

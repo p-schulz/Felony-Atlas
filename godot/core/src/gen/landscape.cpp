@@ -478,6 +478,7 @@ Places::Places(Gen &g) : net(g.net) {
 	for (const Pts &p : g.stair_footprints) buildings.add(bounds(p), &p);
 	for (const Pts &p : g.work_footprints) buildings.add(bounds(p), &p);
 	for (const Cover &c : g.covers) if (c.area > 1 && Str(c.cls).in({ "water", "sea", "pool", "parking", "pitch", "playground", "sand", "apron", "taxiway", "runway" })) bare.push_back(&c);
+	for (const Cover &c : g.fountains) bare.push_back(&c);
 }
 bool Places::near_way(double x, double y, double extra) {
 	for (auto *it : ways.query(x, y, 30)) { const Near c = closest_on_segment(x, y, it->a, it->b); if (jhypot(c.x - x, c.y - y) < it->data.w + extra) return true; }
@@ -561,6 +562,7 @@ void emit_landscape(Gen &g, const HeightFn &surface) {
 	auto add_tree = [&](double x, double y, double H, double R, bool conifer, int f, bool shrub = false) {
 		if (!shrub && !pl.to_curb(x, y, 0.9)) return;
 		if (o.rail_tunnels && over_pit(g, x, y)) return;
+		for (const Spot &s : g.monuments) if (jhypot(s.x - x, s.y - y) < s.r + 0.5) return;
 		if (std::fabs(x) > half || std::fabs(y) > half) return;
 		trees.push_back({ x, y, H, R, conifer, f, shrub });
 	};

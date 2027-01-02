@@ -1057,6 +1057,12 @@ struct Main {
 		// Land use around each road decides its asphalt and sidewalk paving.
 		parse_areas(net, g.covers, g.uses);
 		if (o.works) airport_covers(net, g.covers);
+		if (o.sites) for (size_t i = 0; i < g.covers.size();) {         // a basin is not a pond
+			if (!(g.covers[i].cls == "water" && g.covers[i].osm.tags && is_fountain(*g.covers[i].osm.tags))) { i++; continue; }
+			g.fountains.push_back(std::move(g.covers[i])); g.covers.erase(g.covers.begin() + long(i));
+		}
+		// Nothing grows in them.
+		for (const Cover &b : g.fountains) for (Cover &c : g.covers) if (c.outer.size() > 2 && std::all_of(b.outer.begin(), b.outer.end(), [&](const Pt &q) { return in_area(c, q.x, q.y); })) c.holes.push_back(b.outer);
 		if (o.sites) for (Cover &c : g.covers) if (c.osm.tags && Str((*c.osm.tags)["landuse"]).in({ "construction", "brownfield", "landfill", "quarry" })) c.cls = "site";
 		if (o.sites) for (Cover &c : g.covers) if (c.osm.tags && c.cls == "water" && (*c.osm.tags)["leisure"] == "swimming_pool") c.cls = "pool";
 		if (o.sites) for (const Way &w : net.osm->ways) if (w.tags["tourism"].in({ "camp_site", "caravan_site" }) && !w.tags["landuse"] && !w.tags["leisure"] && w.nodes.size() > 3 && w.nodes.front() == w.nodes.back()) {
@@ -1142,7 +1148,7 @@ struct Main {
 		case 4:
 		if (o.subways && o.ground) { Places pl(g); emit_wells(g, pl, top); }
 		if (o.works) { Places pl(g); if (o.buildings) emit_arenas(g, pl, [&](double x, double y) { return jmax(top(x, y), g.ground.sample(x, y)); }); emit_works(g, pl, top); emit_airport(g, pl, top); }
-		if (o.sites) { Places pl(g); emit_sites(g, pl, top); }
+		if (o.sites) { Places pl(g); emit_sites(g, pl, top); emit_monuments(g, pl, [&](double x, double y) { return jmax(top(x, y), g.ground.sample(x, y)); }); }
 		if (stopped()) return true;
 		if (o.landcover || o.trees || o.furniture || o.landuse || o.props || o.parked_vehicles) emit_landscape(g, top);
 		g.out.neon.insert(g.out.neon.begin(), neon.begin(), neon.end());

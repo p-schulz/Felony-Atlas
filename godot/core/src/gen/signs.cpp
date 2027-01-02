@@ -19,6 +19,7 @@ const Plate PLATE[] = {
 	{ "qc_stop", Octagon, 0.75, 0.75 }, { "qc_give_way", TriDown, 0.9, 0.9 }, { "qc_no_entry", Rect, 0.75, 0.75 }, { "qc_one_way", Rect, 0.9, 0.34 }, { "qc_one_way_left", Rect, 0.9, 0.34 },
 	{ "gb_give_way", TriDown, 0.9, 0.78 }, { "gb_one_way", Rect, 0.45, 0.67 }, { "fr_one_way", Rect, 0.6, 0.6 }, { "fr_city_limit", Rect, 1.2, 0.6 }, { "eu_city_limit", Rect, 1.2, 0.6 },
 	{ "it_one_way", Rect, 1.0, 0.375 }, { "it_one_way_left", Rect, 1.0, 0.375 }, { "es_one_way", Rect, 0.9, 0.34 }, { "es_one_way_left", Rect, 0.9, 0.34 },
+	{ "se_prohibit", Circle, 0.6, 0.6 }, { "se_no_entry", Circle, 0.6, 0.6 }, { "se_warning", TriUp, 0.9, 0.78 }, { "se_give_way", TriDown, 0.9, 0.78 }, { "se_speed", Circle, 0.6, 0.6 },
 };
 bool known(std::string_view t) { for (const Plate &p : PLATE) if (t == p.type) return true; return false; }
 const Plate &plate_of(std::string_view t) { for (const Plate &p : PLATE) if (t == p.type) return p; return PLATE[13]; }

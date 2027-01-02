@@ -61,7 +61,7 @@ const char *street_object_kind(const Tags &t) {
 		am == "vending_machine" ? (ve.starts("parking_tickets") ? "parking_meter" : ve.starts("public_transport") || ve == "tickets" ? "ticket_machine" : ve.starts("cigarettes") ? "cigarette_machine" :
 			ve.in({ "excrement_bags", "condoms", "stamps", "chewing_gums", "toys", "feminine_hygiene", "admission_tickets" }) ? "dispenser" : "vending_machine") :
 		am == "recycling" && t["recycling_type"] == "container" ? "recycling" : am == "grit_bin" ? "grit_bin" : am == "charging_station" ? "charging_station" : am == "clock" ? "clock" : am == "atm" ? "atm" :
-		am == "drinking_water" ? "drinking_water" : am == "telephone" ? "telephone" : am == "bicycle_repair_station" ? "repair_station" : am == "ticket_validator" ? "ticket_validator" :
+		am == "drinking_water" || is_tap(t) ? "drinking_water" : am == "telephone" ? "telephone" : am == "bicycle_repair_station" ? "repair_station" : am == "ticket_validator" ? "ticket_validator" :
 		t["emergency"] == "phone" ? "sos_phone" : mm == "street_cabinet" ? "street_cabinet" : mm == "flagpole" ? "flagpole" : ad == "poster_box" ? "city_light" : ad == "billboard" ? "billboard" :
 		in == "guidepost" ? "guidepost" : in == "map" || in == "board" ? "info_board" : t["barrier"] == "block" ? "block" : nullptr;
 	if (!kind) return nullptr;

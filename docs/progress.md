@@ -1972,3 +1972,32 @@ Four more files beside `godot/regions/us.json`, and one more place in it. A city
 - Scoreboards behind both ends, hoardings around the pitch, two lamps over the grass at night. The name is the map's with "Names: real", else an invented one.
 - **Pitches**: American football has yard lines and the fork, baseball a diamond. Before, American football was marked out for soccer.
 - **Not there**: spectators, and a game.
+
+## Building styles by city, and the North
+
+- **Places** in `regions/*.json` now carry the large cities, capitals first: Berlin, Hamburg, Frankfurt, Munich, Cologne; Edinburgh, Cardiff, Manchester,
+  Bath, Wales; Washington, Chicago, Los Angeles, Boston, Philadelphia, New Orleans, Miami, Seattle, Toronto, Ottawa; Lyon, Strasbourg, Lille,
+  Bordeaux; Milan, Venice, Naples; Bilbao, Valencia. London, Paris, New York, San Francisco, Rome, Barcelona and Madrid had theirs.
+- **Germany** (`de.json`) is marked `only`: outside those five cities houses build as they always did.
+- **The North** (`nordic.json`): Sweden, Norway, Denmark, Finland, Iceland. Stockholm in ochre and rust with low metal roofs, Gothenburg, Malmö, Copenhagen
+  and its brick, Oslo, Bergen's gables, Helsinki; timber houses in red, white and yellow with white corner boards elsewhere. Swedish signs are
+  yellow where others are white.
+- **New shapes** (`region.cpp`): gables to the street, plain, stepped or curved; dormers; corner turrets with a cone or a dome; corner boards.
+- **Trees**: a region may say which ones line its streets and fill its parks (`trees`). Palms are new, for Los Angeles, Miami, Barcelona, the South.
+- **Wales**: ARAF on the asphalt.
+
+## Fountains and statues
+
+- **Where**: only where OpenStreetMap has them: `amenity=fountain` as a point or an outline, statues, sculptures, busts, obelisks, columns, steles. In a district of
+  Rome or Paris that is a few dozen. What remembers the dead is left alone, as with the sights.
+- **Generic**: nobody in particular stands on the plinth. Thirteen figures: a statesman, a scholar, a winged victory, a guard, one who sits and thinks, a
+  bust, a rider, a lion, a fish, and four modern ones. The map decides where it knows something (`artwork_type`, `memorial`, `material`, `height`,
+  `direction`, a lion in the name), a number made from the id does the rest, so a statue is the same one tomorrow. Bronze, green bronze,
+  sandstone, marble, steel, red lacquer, and some gold.
+- **Made where**: plinths, steps, basins, bowls, obelisks and columns by the generator (`core/src/gen/monuments.cpp`); the figures are models from
+  `tools/build-statues.py`, packed by `tests/pack_statues.gd` into `assets/models/statues.res`, each with a simpler one for the distance
+  (`scripts/world/monuments.gd`).
+- **Water**: a basin follows the outline on the map, with a rim one can sit down on, if one could sit down. Jets and curtains are moved by their
+  shader and cost one draw call per fountain. They stop when snow lies. One hears them from 26 m.
+- Fountains one drinks from stand where drinking fountains already stood.
+- **The question to OpenStreetMap has changed:** a map server needs `server/queries/5.txt`. Cities that are already built have to be built again.

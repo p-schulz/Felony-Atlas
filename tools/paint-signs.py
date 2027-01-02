@@ -8,6 +8,7 @@ FONT = "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf"
 K = 4                                           # painted larger, then shrunk
 RED, WHITE, BLACK, YELLOW, LIME = "#b9141c", "#ffffff", "#111111", "#f7b800", "#c6e02a"
 TOP = 1836
+ROW = 1730
 
 def text(d, s, x, y, size): d.text((x * K, y * K), s, font=ImageFont.truetype(FONT, int(size * K)), fill=text.ink, anchor="mm")
 text.ink = BLACK
@@ -83,11 +84,22 @@ x += 12
 for f, w, h in [(fr_one_way, 64, 64), (gb_one_way, 43, 64), (fr_city_limit, 128, 64), (eu_city_limit, 128, 64), (qc_give_way, 64, 64), (qc_no_entry, 64, 64)] + [(f, 128, 48) for f in [qc_one_way, qc_one_way_left, it_one_way, it_one_way_left, es_one_way, es_one_way_left]]:
     CELLS.append(("sign_" + f.__name__, f, x, TOP + 140, w, h)); x += w + 12
 assert x < 2048
+SUN = "#f5c400"
+def disc(v=None):
+    def paint(d): d.rectangle([0, 0, 128 * K, 128 * K], fill=RED); d.ellipse([19 * K, 19 * K, 109 * K, 109 * K], fill=SUN); text.ink = BLACK; text(d, str(v or ""), 64, 64, 52 if v and v < 100 else 40)
+    return paint
+def se_prohibit(d): disc()(d)
+def se_no_entry(d): d.rectangle([0, 0, 128 * K, 128 * K], fill=RED); d.rectangle([20 * K, 51 * K, 108 * K, 77 * K], fill=SUN)
+def se_warning(d): poly(d, [(0, 128), (128, 128), (64, 0)], RED); poly(d, [(19, 117), (109, 117), (64, 27)], SUN); d.rounded_rectangle([59 * K, 56 * K, 69 * K, 92 * K], radius=5 * K, fill=BLACK); d.ellipse([58 * K, 97 * K, 70 * K, 109 * K], fill=BLACK)
+def se_give_way(d): poly(d, [(0, 0), (128, 0), (64, 128)], RED); poly(d, [(22, 13), (106, 13), (64, 97)], SUN)
 CELLS += [("sign_qc_stop", qc_stop, 1784, TOP, 128, 128), ("sign_gb_give_way", gb_give_way, 1917, TOP, 126, 128)]
 PAINT = {"sign_gb_one_way": (86, 128), "sign_fr_one_way": (128, 128), "sign_fr_city_limit": (256, 128), "sign_eu_city_limit": (256, 128), "sign_qc_give_way": (128, 128), "sign_qc_no_entry": (128, 128), "sign_gb_give_way": (128, 128)}
 
+x, y = 752, ROW                                   # beside the last neon signs, not as large
+for name, f in [("sign_se_prohibit", se_prohibit), ("sign_se_no_entry", se_no_entry), ("sign_se_warning", se_warning), ("sign_se_give_way", se_give_way)] + [("sign_se_speed_%d" % v, disc(v)) for v in range(20, 130, 10)]:
+    CELLS.append((name, f, x, y, 78, 78)); PAINT[name] = (128, 128); x += 86
 sheet = Image.open(os.path.join(T, "signs.png")).convert("RGB")
-sheet.paste((0, 0, 0), (0, TOP - 6, 2048, 2048))
+sheet.paste((0, 0, 0), (0, TOP - 6, 2048, 2048)); sheet.paste((0, 0, 0), (744, ROW - 6, 2048, ROW + 90))
 path = os.path.join(T, "materials.json")
 data = json.load(open(path)); mats = data["materials"]
 for name, paint, x, y, w, h in CELLS:

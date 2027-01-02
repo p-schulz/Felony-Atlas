@@ -75,6 +75,7 @@ struct Objects {
 	std::vector<double> work_lights, stacks;    // x, y, h, kind (works.cpp, Light); x, y, h, r, steam
 	std::vector<Mover> movers;
 	std::vector<Board> boards;
+	std::vector<double> statues, jets;          // monuments.cpp: x, y, h, yaw, who, scale, material; x, y, h, r, up, out, drop
 	struct Gate { double x, y, h, yaw, len; std::vector<int> nodes; };      // a barrier at a level crossing: its post, where the arm points
 	std::vector<Gate> gates;
 	struct Stand { double x, y, h, yaw; std::string kind; };
@@ -90,7 +91,7 @@ struct Objects {
 };
 
 // A house that looks like its part of the world, kept until the ground is known. kind: RegionStyle::Kind.
-struct Regional { const Footprint *fp; int kind, f; double id, top, base; bool flat, cornice; Pts outer; std::string wall, roof; std::vector<Spot> units; double attic = 0; };      // attic: how high its steep roof is
+struct Regional { const Footprint *fp; int kind, f; double id, top, base; bool flat, cornice; Pts outer; std::string wall, roof; std::vector<Spot> units; double attic = 0; double slope = 0, half = 0; V2 along{ 1, 0 }; Pt mid; bool across = false; };      // attic: how high its steep roof is; of a ridge: m up per m, half the width below it, its course and middle, across the street
 // What a house of Nocturne gets on top (deco.cpp): steps of a tower, from and to what height above the street, and a style.
 struct DecoPlan {
 	struct Step { Pts ring; double z0, z1; };
@@ -121,7 +122,8 @@ struct Gen {
 	Style style;
 	std::vector<Feature> features;
 	Objects out;
-	std::vector<Cover> covers, uses, urban;
+	std::vector<Cover> covers, uses, urban, fountains;
+	std::vector<Spot> monuments;                // where trees keep away (monuments.cpp)
 	std::deque<Pts> stair_footprints;           // a deque: Places keeps pointers into it while wells.cpp adds more
 	std::deque<Footprint> shells;               // houses the map does not have yet (sites.cpp)
 	std::deque<Pts> work_footprints;            // likewise, of what works.cpp and airport.cpp put up
@@ -328,6 +330,9 @@ void emit_fence(Gen &g, Places &pl, const HeightFn &surface, const Pts &line, co
 void emit_jersey(Gen &g, Places &pl, const HeightFn &surface, const Pts &line);
 bool has_sport(const Cover &c);                 // draws its own lines
 void emit_scenery(Gen &g, Places &pl, const HeightFn &surface);
+bool is_fountain(const Tags &t);                // monuments.cpp
+bool is_tap(const Tags &t);                     // one drinks from it
+void emit_monuments(Gen &g, Places &pl, const HeightFn &surface);
 void plan_arenas(Gen &g);                       // arenas.cpp: before the houses are built; then
 void emit_arenas(Gen &g, Places &pl, const HeightFn &surface);
 void billboard(Gen &g, double x, double y, V2 n, double W, double z0, int f, int at = 0);

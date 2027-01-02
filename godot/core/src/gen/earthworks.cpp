@@ -114,6 +114,7 @@ std::shared_ptr<Mounds> add_mounds(Gen &g) {
 	for (const Footprint &f : net.footprints) keep(f.outer, 0.8);
 	for (const Area &a : net.areas) keep(a.pts, 0.3);
 	for (const Cover &c : g.covers) if (Str(c.cls).in({ "water", "sea", "pitch", "playground", "parking" })) keep(c.outer, 0.3);
+	for (const Cover &c : g.fountains) keep(c.outer, 0.6);
 	// What is drawn lies on top, up to a cell around it: junctions are wider than the ways that meet there.
 	for (const MeshBuf &mesh : g.ms.all) {
 		const MeshBuf *m = &mesh;

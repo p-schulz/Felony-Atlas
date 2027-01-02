@@ -65,6 +65,7 @@ var plants: Plants
 var shops: ShopSigns
 var road_boards: RoadBoards        # motorway signs
 var works := Works.new()            # what turns, blinks and smokes
+var monuments := Monuments.new()    # statues, and the water of fountains
 var fronts: Fronts
 var herbs: Undergrowth
 var festive := Festive.new()          # what is put up for Christmas
@@ -231,6 +232,8 @@ func load_map(file: String, at := Vector2.ZERO) -> bool:
 	if not works.is_inside_tree(): add_child(works)
 	if not festive.is_inside_tree(): add_child(festive)
 	works.build(mats, objects)
+	if not monuments.is_inside_tree(): add_child(monuments)
+	monuments.build(mats, objects)
 	if road_boards == null: road_boards = RoadBoards.new(mats); add_child(road_boards)
 	road_boards.places = city.get("list", [])
 	road_boards.build(objects.get("boards", []), str(m.get("country")))
@@ -581,6 +584,8 @@ func step(dt: float) -> void:
 	if _mirror.visible: (_mirror.material_override as ShaderMaterial).set_shader_parameter("strength", 1.0 if weather.wet > 0.05 else 0.7)
 	if shops: shops.night = 0.0 if semantic or below else night; shops.step(dt, focus)
 	works.visible = not semantic and not below
+	monuments.visible = not below
+	monuments.step(dt, weather.cover > 0.25)
 	if beams.count: beams.step(dt, maxf(night, gloom), maxf(weather.fog, weather.rain)); beams.visible = beams.visible and not semantic and not below
 	if outskirts: outskirts.visible = not semantic and not below; outskirts.step(Vector2(focus.x, -focus.z), INF if env.fog_density < 1.0 else env.fog_depth_end + 60.0)      # thin haze hides nothing, however far
 	if road_boards: road_boards.step(dt, focus)
@@ -597,7 +602,7 @@ var _veiled := {}
 func veil(yes: bool) -> void:
 	if yes != _veiled.is_empty(): return
 	if yes:
-		for o: Node3D in [_tiles, plants, shops, fronts, herbs, works, road_boards, outskirts, festive]: if o: _veiled[o] = o.visible; o.visible = false
+		for o: Node3D in [_tiles, plants, shops, fronts, herbs, works, monuments, road_boards, outskirts, festive]: if o: _veiled[o] = o.visible; o.visible = false
 	else:
 		for o: Node3D in _veiled: if is_instance_valid(o): o.visible = _veiled[o]
 		_veiled.clear()

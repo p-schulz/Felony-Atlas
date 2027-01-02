@@ -609,7 +609,7 @@ struct House {
 	int kind = -1;                              // RegionStyle::Kind
 	int lot = 0;                                // old_roof()
 	double pitch = 0;
-	bool attic = false;
+	bool attic = false, turned = false;         // turned: its ridge runs across the street
 	int64_t whole_id = 0;
 	double plane_z(const Plane &pl, const Pt &q) const {
 		const double dx = q.x - box.cx, dy = q.y - box.cy, du = dx * box.u.x + dy * box.u.y, dv = dx * box.v.x + dy * box.v.y;
@@ -662,12 +662,12 @@ House shape_house(Gen &g, const Footprint &fp, const HeightFn &ground_at, const 
 				const double r = hash(id * 47 + 23);
 				const std::string &want = region_pick(l.roof, hash(id * 53 + 7));
 				H.attic = want == "attic" && fp.holes.empty() && (spec.height > 8 || l.lo > 2);
-				H.lot = want == "ridge" ? 1 : -1;
+				H.lot = want == "ridge" ? 1 : want == "front" ? 2 : -1;
 				H.pitch = l.pitch;
-				spec.shape = H.attic ? "mansard" : !simple || want == "flat" || want == "attic" ? "flat" : want == "mixed" ? (r < 0.6 ? "gabled" : "hipped") : want == "ridge" ? "hipped" : want;
+				spec.shape = H.attic ? "mansard" : !simple || want == "flat" || want == "attic" ? "flat" : want == "mixed" ? (r < 0.6 ? "gabled" : "hipped") : want == "ridge" ? "hipped" : want == "front" ? "gabled" : want;
 				spec.tent = false;
 				if (spec.shape == "flat" || H.attic) spec.roofH.reset();
-				else if (spec.includes_roof && tall && want != "ridge") spec.height = jmax(3.2, spec.height - 1.2);
+				else if (spec.includes_roof && tall && H.lot < 0) spec.height = jmax(3.2, spec.height - 1.2);
 			}
 		}
 	}
@@ -711,7 +711,12 @@ House shape_house(Gen &g, const Footprint &fp, const HeightFn &ground_at, const 
 	for (const Pt &q : outer) { const double h = ground_at(q.x, q.y); H.gmin = jmin(H.gmin, h); H.gmax = jmax(H.gmax, h); }
 	if (spec.canopy && o.earthworks) if (const double need = track_clearance(g.net, outer) + 0.3; need > H.gmax + spec.height) spec.height = need - H.gmax;
 	H.base = spec.minH > 0 ? H.gmax + spec.minH : H.gmin - 0.3;
-	const Ridge &ridge = H.ridge = holy || spec.raised || spec.deco || barrel || loft_shape(spec.shape) ? Ridge() : old_roof(g, fp, outer, spec, H.area, H.lot);
+	H.ridge = holy || spec.raised || spec.deco || barrel || loft_shape(spec.shape) ? Ridge() : old_roof(g, fp, outer, spec, H.area, H.lot);
+	if (H.lot == 2 && H.ridge.ok) {             // narrow ones turn their gable to the street
+		const OBB q = box_along(outer, { -H.ridge.box.u.y, H.ridge.box.u.x });
+		if (q.ok && q.B < 6.5 && q.A > q.B * 0.7) { H.ridge.box = q; H.ridge.hip[0] = H.ridge.hip[1] = false; H.turned = true; }
+	}
+	const Ridge &ridge = H.ridge;
 	OBB &box = H.box = ridge.ok ? ridge.box : holy && holy->eave > 0 && holy->role != Tower ? box_along(outer, holy->u) : obb(outer);
 	H.across = !ridge.ok && (*fp.tags)["roof:orientation"] == "across";
 	if (V2 d; o.building_tags && !ridge.ok && !(holy && holy->eave > 0) && box.ok) {
@@ -975,7 +980,7 @@ void emit_one(Gen &g, const House &H, const HeightFn &ground_at, const std::vect
 	}
 	const bool tower = H.deco >= 0 && !g.deco[size_t(H.deco)].steps.empty();
 	const double parapet = flat && !saw && !H.holy.role && H.loft.empty() && o.decals && holes.empty() ? rooftop(g, fp, outer, top, top - gmin, walls, f, units, H.body, H.rim, tower) : 0;
-	if (H.kind >= 0 && !(spec.minH > 0) && !fp.part && H.loft.empty() && !saw && holes.empty()) g.regional.push_back({ &fp, H.kind, f, double(fp.osm.id), top, base, flat, parapet > 0, outer, wall, over, units, H.attic ? roofH : 0 });
+	if (H.kind >= 0 && !(spec.minH > 0) && !fp.part && H.loft.empty() && !saw && holes.empty()) g.regional.push_back({ &fp, H.kind, f, double(fp.osm.id), top, base, flat, parapet > 0, outer, wall, over, units, H.attic ? roofH : 0, ridge.ok && !H.attic ? roofH / jmax(0.5, box.B) : 0, box.B, box.u, pt(box.cx, box.cy), H.turned });
 	if (H.deco >= 0) { DecoPlan &P = g.deco[size_t(H.deco)]; P.f = f; P.top = top; P.base = base; P.outer = outer; P.wall = wall; P.parapet = parapet > 0; }
 	if (StairPlaces *S = g.stairs.get()) {
 		if (flat && !tower && !saw && holes.empty() && !fp.part && !no_stairs(type) && top - gmin <= 40 && area >= 40 && (g.o.more_stairs || area >= 1000 || hash(double(fp.osm.id) * 13 + 5) < 0.75)) S->cand.push_back({ outer, top, parapet, &fp, f, units });

@@ -443,6 +443,8 @@ void OsmMap::find_busy() {
 	const auto &T = json_objects["trees"].numbers();
 	for (size_t i = 0; i + 6 < T.size(); i += 7) put(T[i], T[i + 1]);
 	for (const Json &k : json_objects["knock"].items) put(k["x"].number(), k["y"].number());
+	const std::vector<double> &o = json_objects["points"].numbers();        // the larger ones cover more than a metre: statues, basins
+	for (size_t i = 0; i + 2 < o.size(); i += 3) for (double r = 0.7; r < o[i + 2]; r += 0.7) for (int a = 0; a < 16; a++) put(o[i] + r * std::cos(a * 0.3927), o[i + 1] + r * std::sin(a * 0.3927));
 	for (const Json &s : json_objects["stairs"].items) { const auto &p = s["path"].items; for (size_t i = 0; i + 1 < p.size(); i++) line(p[i]["x"].number(), p[i]["y"].number(), p[i + 1]["x"].number(), p[i + 1]["y"].number()); }
 	for (const SeatSpot &s : d.graph.seats) put(s.x, s.y);
 	for (const WalkLink &w : d.graph.ped_links) for (size_t i = 0; i + 5 < w.pts.size(); i += 3) line(w.pts[i], w.pts[i + 1], w.pts[i + 3], w.pts[i + 4]);

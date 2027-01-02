@@ -4,7 +4,9 @@ extends Node3D
 ## (OsmPlants makes the meshes, shaders/plant.gdshader their look), drawn as instances per block of
 ## the city, with a simpler mesh from afar.
 
-enum { LINDEN, PLANE, BIRCH, POPLAR, OAK, CHERRY, SPRUCE, PINE, SHRUB, BLOOM, FERN, TUFT, WILD }
+enum { LINDEN, PLANE, BIRCH, POPLAR, OAK, CHERRY, SPRUCE, PINE, SHRUB, BLOOM, FERN, TUFT, WILD, PALM }
+const NAMES := ["linden", "plane", "birch", "poplar", "oak", "cherry", "spruce", "pine"]     # in regions/*.json, "trees"; and "palm"
+const GREEN := [SPRUCE, PINE, PALM]                # all year
 const BLOCK := 96.0                # m
 const SHAPES := 3                  # different trees of a kind
 const NEAR := 130.0                # m from the camera to the middle of a block
@@ -27,6 +29,16 @@ static func _hash(a: float, b: float) -> float: return fposmod(sin(a * 127.1 + b
 ## What grows there. A street has mostly one kind, a park a mix; the map knows needles, height and width.
 static func kind_at(x: float, y: float, tall: float, r: float, conifer: bool, street: bool) -> int:
 	var h := _hash(roundf(x * 10.0), roundf(y * 10.0))
+	if not conifer:                # what a city is known for: a street has one of them
+		var own: Dictionary = Region.now.get("trees", {})
+		var l: Dictionary = own.get("street" if street else "park", {})
+		if not l.is_empty():
+			var dice := _hash(floorf(x / 85.0) + 11.0, floorf(y / 85.0) + 4.0) if street and h > 0.1 else fposmod(h * 9.7, 1.0)
+			var sum := 0.0
+			for w: float in l.values(): sum += w
+			for k: String in l:
+				dice -= l[k] / sum
+				if dice < 0.0: return PALM if k == "palm" else NAMES.find(k)
 	if conifer: return PINE if _hash(floorf(x / 60.0), floorf(y / 60.0) + 3.0) < 0.3 and h < 0.85 or h < 0.08 else SPRUCE
 	if r / tall < 0.17 and tall > 9.0: return POPLAR
 	var q := h if not street or h < 0.12 else _hash(floorf(x / 85.0) + 11.0, floorf(y / 85.0))
@@ -42,6 +54,7 @@ func build(trees: Array, shrubs: PackedFloat32Array, planters := PackedFloat32Ar
 	var blocks := {}               # Vector4i(block x, y, kind, shape) -> [Transform3D, number, ...]
 	for i in range(0, trees.size(), 7):
 		var kind := kind_at(trees[i], trees[i + 1], trees[i + 3], trees[i + 4], trees[i + 5] != 0, trees[i + 6] != 0)
+		if kind == PALM: trees[i + 3] = 7.5 + 9.0 * _hash(floorf(trees[i] / 85.0), floorf(trees[i + 1] / 85.0) + 9.0) + 2.0 * _hash(trees[i], trees[i + 1]); trees[i + 4] = 1.9 + 0.7 * _hash(trees[i + 1], trees[i])
 		var key := _add(blocks, trees[i], trees[i + 1], trees[i + 2], trees[i + 3], trees[i + 4], kind)
 		var c := Vector2i(floori(trees[i] / 8.0), floori(trees[i + 1] / 8.0))
 		if not _where.has(c): _where[c] = []
@@ -120,13 +133,13 @@ func plant(blocks: Dictionary) -> void:
 			o.material_override = material
 			o.position = at
 			_ranges.append([o, far])
-			if far == 0 and key.z < SHRUB: o.set_meta("kind", key.z); _trees.append(o)
+			if far == 0 and (key.z < SHRUB or key.z == PALM): o.set_meta("kind", key.z); _trees.append(o)
 			add_child(o); _drawn[key].append(o.multimesh)
 var _trees: Array[MultiMeshInstance3D] = []     # with all their leaves
 ## Not around bare trees: those are not drawn a second time at all.
 func set_outline() -> void:
 	for o in _trees:
-		var green: bool = _season.w < 0.7 or o.get_meta("kind") in [SPRUCE, PINE]
+		var green: bool = _season.w < 0.7 or o.get_meta("kind") in GREEN
 		o.material_overlay = _line if Materials.outline and green else null
 ## DRAW DISTANCE and LEVEL OF DETAIL in the options. reach: m to which there are streets.
 var _ranges: Array[Array] = []     # [node, 0 all leaves, 1 simpler, 2 a planter]

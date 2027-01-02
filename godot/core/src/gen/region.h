@@ -19,12 +19,14 @@ struct RegionStyle {
 	using Pick = ArenaStyle::Pick;
 	struct Look {
 		std::vector<Pick> walls, roofs, trims, flats;      // flats: of roofs that are flat
-		// "flat", "gabled", "hipped", "mixed"; "ridge": along its street; "attic": steep behind every free wall, flat above
+		// "flat", "gabled", "hipped", "mixed"; "ridge": along its street; "front": across it, the gable looks at the street; "attic": steep behind every free wall, flat above
 		// (Paris); none: as it comes.
 		std::vector<Pick> roof;
 		double pitch = 0;                       // how high a sloping roof is, by half the depth of the house; 0: as ever
 		int lo = 0, hi = 0;                     // storeys where the map has none
 		double cornice = 0, tank = 0, stoop = 0, bay = 0, low_bay = 0, porch = 0, door = 0;        // the share of houses with such
+		double dormer = 0, turret = 0, boards = 0;          // windows in the roof; a small tower at the corner of two streets; white boards at the corners of wooden walls
+		std::vector<Pick> gables, spires;       // gables above the front: "plain", "step", "bell", "none"; roofs of turrets: material, with "dome:" before it a dome
 	};
 	Look look[KINDS];
 	bool far_signals = false;                   // traffic lights hang beyond the junction
