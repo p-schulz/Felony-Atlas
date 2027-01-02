@@ -1,36 +1,79 @@
 # The map server
 
-The game asks one address for places and map data. Behind it can be a small cache on a shared machine today and a planet database on
-a dedicated one later. Moving means changing one address.
+The game asks one address for places, map data and the pictures of the map one chooses a place on. Behind it can be a small cache on a
+shared machine today and a planet database on a dedicated one later. Moving means changing one address.
 
 ```
-game ──► map-server.mjs ──► its cache
-                       └──► Overpass, Nominatim (public, later your own)
+game ──► https://85.215.128.121/atlas ──► map-server.mjs ──► its cache
+  │              (main)                                 └──► Overpass, Nominatim, tiles (public, later your own)
+  └────► the public ones directly (fallback)
 ```
 
-Without a server the game asks the public ones itself. That is fine for development and not for a released game: they are run by volunteers.
+| | Main | Fallback, in this order |
+|---|---|---|
+| Map data | `85.215.128.121` | `overpass-api.de`, `overpass.private.coffee` |
+| Place search, names | `85.215.128.121` | `nominatim.openstreetmap.org` |
+| Map pictures | `85.215.128.121` | `tile.openstreetmap.org` |
+
+The game asks `/v1/health` first and waits 5 seconds at most. No answer: the fallback takes over for five minutes, then it tries again. A single refused request goes to the fallback as well.
+So the game works before the server does, and while it is down. The fallback is run by volunteers: fine for an outage, not for a release.
+
+The main address is `map_server` in `godot/project.godot`. The fallback stands in `godot/scripts/world/map_maker.gd` (`overpass`, `nominatim`, `pictures`).
 
 ## Stage 1: a cache beside what already runs
 
-Needs Node 20 or newer, some 100 MB of memory and the disk space you give it. No packages, no database.
+For `85.215.128.121`, Debian or Ubuntu. A Caddy already answers there on ports 80 and 443, so the map server moves in behind it. Needs Node 20 or newer, some 100 MB of memory and the disk space you give it. No packages, no database.
+
+### 1. Node
+
+```bash
+node --version
+```
+
+Older than 20, or not there: take it from [nodesource](https://github.com/nodesource/distributions) or your distribution.
+
+### 2. The files
+
+On your own computer, in the repository:
+
+```bash
+scp -r server root@85.215.128.121:/tmp/felony-map
+```
+
+Then on the server:
 
 ```bash
 sudo useradd --system --home /opt/felony-map --create-home felonymap
 ```
 
 ```bash
-sudo cp -r server/map-server.mjs server/queries /opt/felony-map/
+sudo cp -r /tmp/felony-map/map-server.mjs /tmp/felony-map/queries /opt/felony-map/
 ```
 
 ```bash
-sudo cp server/config.example.json /opt/felony-map/config.json
+sudo cp -n /tmp/felony-map/config.example.json /opt/felony-map/config.json
 ```
 
 ```bash
 sudo chown -R felonymap: /opt/felony-map
 ```
 
-In `config.json`: put an address into `contact` (it goes into the User-Agent, public servers want to know whom to write to). The port listens on this machine only.
+### 3. The settings
+
+```bash
+sudo nano /opt/felony-map/config.json
+```
+
+Put a web or e-mail address into `contact`. It goes into the User-Agent, and the public servers insist on one: without it they may block you. The rest can stay:
+
+| Setting | Means |
+|---|---|
+| `port`, `host` | `8790` on this machine only. Caddy talks to it, nobody else |
+| `cacheDays`, `cacheGB` | How long and how much is kept. Not below 7 days: the tile servers ask for that |
+| `mapsPerHour`, `searchesPerHour`, `tilesPerHour` | Per player address |
+| `perDay` | Of each public server, for all players together. Used up: the game asks the fallback itself |
+
+### 4. The service
 
 `/etc/systemd/system/felony-map.service`:
 
@@ -38,11 +81,12 @@ In `config.json`: put an address into `contact` (it goes into the User-Agent, pu
 [Unit]
 Description=Felony Atlas map server
 After=network-online.target
+Wants=network-online.target
 
 [Service]
 User=felonymap
 WorkingDirectory=/opt/felony-map
-ExecStart=/usr/bin/node map-server.mjs config.json
+ExecStart=/usr/bin/env node map-server.mjs config.json
 Restart=on-failure
 MemoryMax=1G
 ProtectSystem=strict
@@ -54,10 +98,67 @@ WantedBy=multi-user.target
 ```
 
 ```bash
+sudo systemctl daemon-reload
+```
+
+```bash
 sudo systemctl enable --now felony-map
 ```
 
-Then a path or a subdomain in the web server that is there already. A subdomain moves more easily later. nginx, in a `server` block with a certificate:
+```bash
+curl http://127.0.0.1:8790/v1/health
+```
+
+That has to work before you go on.
+
+### 5. Caddy, with a certificate for the bare address
+
+Let's Encrypt gives out certificates for IP addresses, if one asks for the profile `shortlived` (six days, renewed by Caddy). That needs Caddy 2.10.2 or newer and ports 80 and 443 open to the world:
+
+```bash
+caddy version
+```
+
+In the `Caddyfile`, beside what is there. If it already has a block for this address, put only the `handle_path` part into it, before the other routes:
+
+```
+85.215.128.121 {
+	tls {
+		issuer acme {
+			profile shortlived
+		}
+	}
+	handle_path /atlas/* {
+		reverse_proxy 127.0.0.1:8790 {
+			transport http {
+				response_header_timeout 240s
+			}
+		}
+	}
+	handle {
+		respond 404
+	}
+}
+```
+
+```bash
+sudo caddy validate --config /etc/caddy/Caddyfile
+```
+
+```bash
+sudo systemctl reload caddy
+```
+
+Tried: a current Caddy takes this block, the routes work through it, and the game accepts a certificate for an IP address. **Not tried: whether Let's Encrypt gives out the certificate for this address**, since that only works on the server itself.
+
+If it does not work:
+
+- **Caddy runs in a container.** Then `127.0.0.1` is the container. Use `host.docker.internal:8790`, add `extra_hosts: ["host.docker.internal:host-gateway"]` to the Caddy service, and set `"host": "172.17.0.1"` (the address of `docker0`) in `config.json`. Keep port 8790 closed in the firewall.
+- **"no certificate available", or `curl` fails and the game does not.** Programs send no name along when they ask for an address. Add `default_sni 85.215.128.121` to the global options at the top of the `Caddyfile`.
+- **The certificate is not issued.** `journalctl -u caddy` says why. Mostly port 80 is closed, or Caddy is too old.
+- **A domain is less trouble** in the long run: it survives a move to another machine, and versions of the game that are out there keep working. A subdomain with an A record to `85.215.128.121`, the same block under that name without the `tls` part, and the new address in `project.godot`. Do that before the game is sold.
+
+nginx instead, in a `server` block with a certificate:
 
 ```nginx
 location /atlas/ {
@@ -67,28 +168,27 @@ location /atlas/ {
 }
 ```
 
-Caddy:
-
-```
-handle_path /atlas/* {
-    reverse_proxy 127.0.0.1:8790
-}
-```
-
-Check it:
+### 6. Check it from outside
 
 ```bash
-curl https://maps.example.org/atlas/v1/health
+curl https://85.215.128.121/atlas/v1/health
 ```
 
-Put the address into the game, `godot/project.godot`:
-
-```ini
-[felony]
-map_server="https://maps.example.org/atlas"
+```bash
+curl "https://85.215.128.121/atlas/v1/search?text=Karlsruhe&lang=de"
 ```
 
-To try it without a build: NEW CITY > MAP SERVER in the menu.
+```bash
+curl -o tile.png https://85.215.128.121/atlas/v1/tile/13/4287/2813
+```
+
+The game needs nothing: the address is in `godot/project.godot` already. NEW GAME > CITY > BUILD A NEW CITY > CHOOSE ON THE MAP, and `tiles` in `/v1/health` counts up. To try another server without a build: MAP SERVER on the same page.
+
+### 7. Later
+
+- **Update**: copy `map-server.mjs` and `queries/` again, then `sudo systemctl restart felony-map`. Do it before a version of the game that asks a new question (`MapMaker.QUERY`) comes out. The cache stays valid.
+- **Look**: `journalctl -u felony-map -f`, and `/v1/health` for how much of the daily share is used.
+- **Empty the cache**: stop the service, delete `/opt/felony-map/cache`, start it.
 
 What stage 1 cannot do: it still asks public servers for every place nobody asked for before. `perDay` limits that. Enough for testers, not for a release.
 
@@ -101,6 +201,8 @@ An Overpass and a Nominatim database for, say, Baden-Württemberg, on the same m
 - Overpass: `OVERPASS_MODE=init`, `OVERPASS_PLANET_URL` with the extract, `OVERPASS_DIFF_URL` with its updates.
 - Nominatim: `PBF_URL` with the extract, `REPLICATION_URL` with its updates.
 - Publish both ports on `127.0.0.1` only.
+
+Map pictures of your own need a tile server beside it, such as [overv/openstreetmap-tile-server](https://hub.docker.com/r/overv/openstreetmap-tile-server); its address goes first into `tiles`. They are the least urgent part: a few dozen per new city.
 
 Then put them first in `config.json`, with the box they know (south, west, north, east). Whatever lies outside goes to the next one:
 
@@ -127,6 +229,8 @@ Both databases for the whole world on a dedicated machine with fast SSDs. Look u
 |---|---|
 | `/v1/map?lat=&lon=&half=&q=4` | Overpass JSON, gzip. `half` in metres, up to 2000. `q`: which file in `queries/` |
 | `/v1/search?text=&lang=` | `{ lat, lon, title, country }`, or `{}` |
+| `/v1/name?lat=&lon=&lang=` | The same as the search, for a point: the town or quarter around it |
+| `/v1/tile/z/x/y` | PNG, 256 x 256, up to zoom 18 |
 | `/v1/health` | that it lives |
 
 Positions are rounded to a grid, so neighbours share an answer. Old answers are used when nobody else answers.
@@ -134,4 +238,5 @@ Positions are rounded to a grid, so neighbours share an answer. Old answers are 
 ## Licence and privacy
 
 - The data is © OpenStreetMap contributors, [ODbL](https://www.openstreetmap.org/copyright). The game says so on the title screen and under CREDITS; the map packages are derived databases, so whoever gets one may have it under the ODbL.
-- The server keeps IP addresses in memory to count requests, and writes none to its log. The web server in front of it does log them unless told not to. A place search can be somebody's home address: say in the privacy policy that searches go to this server, and to OpenStreetMap's while stage 1 or 2 lasts.
+- The server keeps IP addresses in memory to count requests, and writes none to its log. The web server in front of it does log them unless told not to. A place search can be somebody's home address: say in the privacy policy that searches go to this server, and to OpenStreetMap's while stage 1 or 2 lasts or when this server does not answer.
+- The [tile policy](https://operations.osmfoundation.org/policies/tiles/) allows pictures for what somebody is looking at, with a cache of 7 days or more, a User-Agent with a contact, and the credit on the map. No fetching in advance. The game and the server keep to that; do not "warm up" the cache with a script.

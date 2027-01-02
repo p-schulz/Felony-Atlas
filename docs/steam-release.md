@@ -22,7 +22,7 @@ What stands between version 1.0.0 as it is today and a paid release. Ordered by 
 | | What | Why it blocks | Who |
 |---|---|---|---|
 | ☐ | **Sound, music, voices** | Everything you hear is still synthesised. It sounds like it. | You and your colleagues, see [audio-plan.md](audio-plan.md) |
-| ☐ | **Map server** | `map_server` in `godot/project.godot` is empty, so new towns come from the public OpenStreetMap servers. Those are run by volunteers and not meant for a sold game. | Set it up: [map-server.md](map-server.md). Then enter the address |
+| ☐ | **Map server** | `map_server` in `godot/project.godot` has an address, `85.215.128.121`. Until something answers there, new towns come from the public OpenStreetMap servers. Those are run by volunteers and not meant for a sold game. | Set it up: [map-server.md](map-server.md). Better with a domain before the release |
 | ☐ | **The free copies** | Complete builds of 1.0.0 are on GitHub, in public, without a licence file. Selling what lies next to it for free is a hard pitch. | Decide, [see below](#the-github-question) |
 | ☐ | **Steam build** | The builds on GitHub contain no Steam. The app ID is 0. | [Chapter 7](#7-build-and-upload) |
 | ☐ | **Signed macOS app** | Steam wants it notarised by Apple. That takes a paid Apple Developer account. Today the app is only signed ad hoc. | Sort it out, or release macOS later |
@@ -154,7 +154,7 @@ Before each upload, look:
 - ☐ the Steam library lies beside the program (`steam_api64.dll`, `libsteam_api.so`)
 - ☐ no `steam_appid.txt` in it, that is a crutch for development
 - ☐ developer mode is off by default
-- ☐ `map_server` has an address
+- ☐ the address in `map_server` answers: `/v1/health`
 
 ### Sign it for the Mac
 

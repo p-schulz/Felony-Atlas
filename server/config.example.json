@@ -7,6 +7,7 @@
   "behindProxy": true,
   "mapsPerHour": 30,
   "searchesPerHour": 120,
+  "tilesPerHour": 4000,
   "contact": "",
   "overpass": [
     { "url": "https://overpass-api.de/api/interpreter", "perDay": 100 },
@@ -14,5 +15,8 @@
   ],
   "nominatim": [
     { "url": "https://nominatim.openstreetmap.org/search", "perDay": 1000, "gapMs": 1100 }
+  ],
+  "tiles": [
+    { "url": "https://tile.openstreetmap.org/{z}/{x}/{y}.png", "perDay": 5000, "parallel": 2 }
   ]
 }

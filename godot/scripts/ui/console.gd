@@ -11,6 +11,7 @@ const COMMANDS := {
 	"help": ["[command]", "What there is, or how one of them is used"],
 	"pos": ["", "Where you are, also into the clipboard"],
 	"tp": ["<x> <y> | <kind of place> | home | car | mission | marker", "Takes you there, with your vehicle"],
+	"unstick": ["", "FIX ME from the menu: the nearest free spot"],
 	"places": ["", "Kinds of places, how many, and how far the nearest is"],
 	"up": ["[m]", "Lifts you up, 30 m if you say nothing"],
 	"money": ["<dollars>", "More of it, or less"],
@@ -186,6 +187,9 @@ func _c_tp(w: PackedStringArray) -> String:
 	if not Places.KINDS.has(w[0]): return _usage("tp")
 	var q := Game.places.nearest(w[0])
 	return _go(Vector2(q.x, q.y), q.h) if q else tr("There is none.")
+func _c_unstick(_w: PackedStringArray) -> String:
+	var why := Game.unstuck.fix()
+	return why if why else _c_pos([])
 func _c_places(_w: PackedStringArray) -> String:
 	var t: Array[String] = []
 	for k: String in Places.KINDS:

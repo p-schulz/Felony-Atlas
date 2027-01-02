@@ -41,6 +41,7 @@ var alarms := Alarms.new()       # of parked cars
 var scanner: Scanner               # the survey view, and what it can switch
 var blocks: Blocks
 var duty: Duty
+var unstuck := Unstuck.new()     # FIX ME, and the hint that there is such a thing
 var tipsy := Tipsy.new()           # what the player had to drink
 var habits: Habits               # what passers-by do besides walking
 var impact: Impact                 # how a blow feels, a child of the Hud

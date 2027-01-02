@@ -573,7 +573,7 @@ It takes as long as it takes: no frame is dropped. The result is `build/trailer.
 ## Map data of our own, invented shops, keys, sizes, lights, graphics
 
 - **Map server** (`server/map-server.mjs`, Node, no packages; set-up in `docs/map-server.md`): the game knows one address (`felony/map_server` in `project.godot`, or the field on the page NEW CITY).
-  The server asks Overpass and Nominatim, public or its own, and keeps the answers. With an address set, the game never asks the public servers itself; without one it does, as before.
+  The server asks Overpass and Nominatim, public or its own, and keeps the answers. Since 1.13 the public servers are the fallback when it does not answer (see *A place on the map*).
   The question lives in `server/queries/<n>.txt`; `t_maker` compares it with what the generator wants. Changed the query in C++? New file, new number in `MapMaker.QUERY`; old games keep theirs.
 - The third public server (maps.mail.ru) is no longer asked.
 - **Kept answers**: `user://cache/`, 30 days, 200 MB. The same place twice costs one request.
@@ -1901,3 +1901,15 @@ Sofas, chairs and beds were made of boxes, like the shelves. Shelves still are. 
 - No extra pass: it is done in the surfaces (`dc_colour`, `dc_stage` in `shaders/paint.gdshaderinc`) and in the picture's last step (`plate` in `shaders/screen.gdshader`). Frame rate on a real graphics card not measured.
 - Brightness, saturation and window light from the same page still apply. The sliders for brightness and saturation in Options > Graphics come on top.
 - Signals are grey in the plate. Red and green differ by place only.
+
+## A place on the map, and a way out
+
+- **Map server**: `85.215.128.121` is the main one, the public servers are the fallback. `/v1/health` with 5 s patience decides, and that counts for five minutes (`MapMaker.up()`). New routes: `/v1/name`, `/v1/tile`. Set-up: `docs/map-server.md`. Nothing answers under `/atlas` there yet, so right now everything takes the fallback.
+- **Choose on the map** (NEW CITY, `scripts/ui/map_picker.gd`): the map moves under a frame as large as the city will be, 300 m to 4 x 4 km. Mouse, fingers, keys, controller. Cities there already are drawn as squares. Streets are dark, as they should be (`map_paper.gdshader`).
+- **Point at it on the map** (NEW WORLD, below YOUR ADDRESS): a pin in the chosen city. There is your start and your safe house.
+- Pictures are fetched only for what is on the screen and kept for 30 days (`user://cache/tiles/`, 4000 at most). That is what OpenStreetMap asks for.
+- **Missing houses are built** (`core/src/gen/core_houses.cpp`, generator option `core_houses`): where fewer than 24 houses stand at a pavement, the missing ones of these are put on free ground beside a street, nearest to the middle first: hotel, garage, pub, restaurant, pawnbroker, pharmacy, police, hospital, warehouse, office, clothes, bank, kiosk, hairdresser, jeweller.
+  They go into the map data, so walls, signs and rooms come by themselves. Not on water, pitches, car parks, graves, slopes over 2.5 m or other houses. **Needs new libraries on every system, and a city built again.**
+- **FIX ME** in the menu (`scripts/game/unstuck.gd`, `unstick` in the console): the nearest free spot of the street, with the vehicle if it has wheels. Asked again within 30 s it goes further. Not while arrested, falling or on a train. A hint appears after 6 s of trying without moving 0.8 m, once in 45 s.
+- **The loading screen talks** (`scripts/ui/waiting.gd`): about 37 lines on the work at hand.
+- Tests: `only=core,unstuck,maker`.

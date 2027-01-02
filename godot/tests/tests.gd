@@ -28,7 +28,7 @@ func _ready() -> void:
 	main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	main.set_process(false)
-	for t: String in ["live"] if only == "live" else ["packages", "balance", "textures", "daylight", "weather", "measure", "rehearsal", "small", "bench", "start", "enter", "jobs", "combat", "medics", "bumps", "corners", "reel", "sandbox", "deeds", "town", "sites", "police", "search", "duty", "beat", "stream", "finds", "tank", "heli", "water", "poles", "props", "bikes", "places", "trade", "rules", "rails", "news", "app", "money", "extras", "streets", "power", "load", "below", "furniture", "indoors", "tunnels", "santa", "festive", "feasts", "gifts", "race", "feats", "plants", "fire", "fronts", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "ink", "pages", "scanner", "doubts", "again", "editor", "traffic", "input", "strafe", "answers", "teeth", "look", "choices", "signs", "works", "size", "ui", "film", "worlds", "sound", "maker", "boarding", "damage", "churches", "tracks", "outskirts", "clothes", "impact", "habits", "alarms", "horns", "drinks", "interface", "themes", "deco", "net", "company", "eras", "modes", "edges", "peek", "record", "skills", "rivals", "houses", "nights", "drops", "garages", "malls", "obstacles", "console"]:
+	for t: String in ["live"] if only == "live" else ["packages", "balance", "textures", "daylight", "weather", "measure", "rehearsal", "small", "bench", "start", "enter", "jobs", "combat", "medics", "bumps", "corners", "reel", "sandbox", "deeds", "town", "sites", "police", "search", "duty", "beat", "stream", "finds", "tank", "heli", "water", "poles", "props", "bikes", "places", "trade", "rules", "rails", "news", "app", "money", "extras", "streets", "power", "load", "below", "furniture", "indoors", "tunnels", "santa", "festive", "feasts", "gifts", "race", "feats", "plants", "fire", "fronts", "german", "bail", "weapons", "crash", "ram", "rampage", "story", "ink", "pages", "scanner", "doubts", "again", "editor", "traffic", "input", "strafe", "answers", "teeth", "look", "choices", "signs", "works", "size", "ui", "film", "worlds", "sound", "maker", "boarding", "damage", "churches", "tracks", "outskirts", "clothes", "impact", "habits", "alarms", "horns", "drinks", "interface", "themes", "deco", "net", "company", "eras", "modes", "edges", "peek", "record", "skills", "rivals", "houses", "core", "unstuck", "nights", "drops", "garages", "malls", "obstacles", "console"]:
 		if only and t not in only.split(",") and t != "start": continue
 		var t0 := Time.get_ticks_msec()
 		var f := failed
@@ -3137,6 +3137,7 @@ func t_german() -> void:
 	for t: String in Tour.MEDALS: want[t] = 1
 	for q: Dictionary in Weapons.PARTS.values() + Skills.LIST.values() + Tuning.PARTS.values(): for t: Variant in q.values(): if t is String: want[t] = 1
 	for q: Array in Console.COMMANDS.values(): want[q[1]] = 1
+	for t: String in Waiting.all() + Waiting.STAGES.keys().filter(func(k: String) -> bool: return k not in ["Elevation", "Downloading", "Asking"]): want[t] = 1
 	for q: String in Handset.TITLES.values() + Handset.ABLE.values() + ["Select", "SPRING", "SUMMER", "AUTUMN", "WINTER"]: want[q] = 1
 	for q: Dictionary in d.missions: want[q.brief] = 1
 	for q: String in Story.ODDITIES + ["Plus-minus one. I have never been so proud."]: want[q] = 1
@@ -4907,6 +4908,34 @@ func t_marks() -> void:
 	ok(back.steps.size() == 4 and back.steps[1].way == "any" and back.steps[2].what == "crates" and not back.steps[2].inside, "the editor has them", back.steps)
 	a.clear(); k.others.clear(); k.heat = 0.0; Game.player.stand(at.x, at.y, at.z, 0.0)
 ## What the map says about a house is what it looks like: a street with one house per tag (building_tags of the generator).
+## Who does not get on is told of FIX ME, and it puts them on the street, also with a car.
+func t_unstuck() -> void:
+	await fresh()
+	var p := Game.player
+	var u := Game.unstuck
+	var told: Array[String] = []
+	var hear := func(t: String) -> void: told.append(t)
+	Bus.note.connect(hear)
+	var go := Intent.new(); go.up = true
+	u._quiet = 0.0
+	for i in 40: u.update(0.1, go); p.x += 0.2
+	for i in 50: u.update(0.1, go)
+	ok(told.is_empty(), "on the way, or not long enough", told)
+	for i in 30: u.update(0.1, go)
+	ok(told.size() == 1 and "FIX ME" in told[0], "six seconds on the spot", told)
+	for i in 100: u.update(0.1, go)
+	ok(told.size() == 1, "said once")
+	u._quiet = 0.0; u._tried = 0.0
+	for i in 100: u.update(0.1, none)
+	ok(told.size() == 1, "who stands still is not stuck")
+	var at := pt(p)
+	ok(u.fix() == "" and Jobs.roomy(Game.map, p.x, p.y, p.h) and pt(p).distance_to(at) > 1.5, "a free spot", pt(p).distance_to(at))
+	at = pt(p); u.fix()
+	ok(pt(p).distance_to(at) > 15.0, "asked again at once: further away", pt(p).distance_to(at))
+	var c: CarBody = main.spawn_car_near(); p.enter(c); Game.now += 60.0
+	ok(u.fix() == "" and p.car == c and Game.map.near_lane(p.x, p.y, 2.0, false) >= 0 and not Crash.stuck(c, c.x, c.y, c.yaw), "with the car, on a lane")
+	Bus.note.disconnect(hear)
+
 func t_houses() -> void:
 	var m := MapMaker.new()
 	add_child(m)
@@ -4934,10 +4963,39 @@ func t_houses() -> void:
 		ok(w.map.blocked(q[0].x, q[0].y, 0.1) != q[1], "%s: %s" % [q[2], "free" if q[1] else "solid"])
 	DirAccess.remove_absolute(path)
 
+## Streets without a single house: what story and jobs need is built beside them (core_houses.cpp).
+func t_core() -> void:
+	var e: Array[Dictionary] = []
+	var id := 1
+	for q: Array in [[[-0.0019, 0.0], [0.0, 0.0002], [0.0019, 0.0]], [[0.0, -0.0026], [0.0, 0.0002], [0.0001, 0.0026]]]:
+		var n: Array = q.map(func(c: Array) -> int: return 2 if c[0] == 0.0 and c[1] == 0.0002 else 100 + id * 10 + q.find(c))
+		for i in 3: e.append({ "type": "node", "id": n[i], "lat": 48.5 + q[i][0], "lon": 9.0 + q[i][1] })
+		e.append({ "type": "way", "id": id, "nodes": n, "tags": { "highway": "residential", "name": "Street %d" % id } }); id += 1
+	for c: Array in [[0.0003, 0.0003], [0.0003, 0.0009], [0.0008, 0.0009], [0.0008, 0.0003]]: e.append({ "type": "node", "id": 500 + e.size(), "lat": 48.5 + c[0], "lon": 9.0 + c[1] })
+	var l := e.slice(-4).map(func(o: Dictionary) -> int: return o.id)
+	e.append({ "type": "way", "id": 9, "nodes": l + [l[0]], "tags": { "natural": "water" } })
+	var m := MapMaker.new()
+	add_child(m)
+	var path: String = await m._generate({ "lat": 48.5, "lon": 9.0, "half": 200, "country": "de", "title": "Nowhere", "has_buildings": true }, JSON.stringify({ "elements": e }).to_utf8_buffer())
+	ok(path != "", "a crossing in the fields", m.error)
+	m.queue_free()
+	if path == "": return
+	await main.world.load_map(path)
+	main.start({ "seed": 3 }); main.menu.visible = false
+	var words := {}
+	for s: Dictionary in Game.map.signs(): words[s.word] = true
+	for w: String in ["HOTEL", "GARAGE", "PUB", "FOOD", "PAWN", "+", "FASHION", "BANK", "HAIR", "GOLD"]: ok(words.has(w), "a house for " + w, words.keys())
+	ok(Game.atlas.of("police").size() == 1 and Game.atlas.of("hospital").size() == 1, "police and hospital")
+	var rooms := Game.places.list.filter(func(q: Dictionary) -> bool: return Indoors.kind_of(q) != "")
+	ok(rooms.size() >= 8, "doors with rooms behind them", rooms.map(func(q: Dictionary) -> String: return q.kind))
+	for k: String in ["garage", "guns", "food", "medic", "clothes", "house", "station", "clinic", "office", "depot", "bank"]: ok(not Game.places.nearest(k).is_empty(), "somewhere to go: " + k)
+	DirAccess.remove_absolute(path)
+
 func t_maker() -> void:
 	var net := FakeNet.new()
 	add_child(net)
 	var base := "http://127.0.0.1:%d" % net.port
+	ProjectSettings.set_setting("felony/map_server", "")
 	MapMaker.nominatim = base + "/search"; MapMaker.overpass = [base + "/a", base + "/b"] as Array[String]; MapMaker.tile_host = base
 	MapMaker.kept = "user://test-cache/"
 	for f in DirAccess.get_files_at(MapMaker.kept): DirAccess.remove_absolute(MapMaker.kept + f)
@@ -4965,14 +5023,35 @@ func t_maker() -> void:
 	path = await m.make_online(place, 200, false)
 	ok(path != "" and net.log.is_empty(), "asked once, kept", net.log)
 	if path: DirAccess.remove_absolute(path)
-	# A map server of one's own: nobody else is asked, also when it fails.
-	Settings.values.map_server = base + "/"
+	# A map server of one's own is asked first, the public ones when it fails.
+	Settings.values.map_server = base + "/"; MapMaker._well.clear()
 	path = await m.make_online(place, 300, false)
-	ok(path != "" and net.log.size() == 1 and net.log[0].begins_with("/v1/map?lat=48.137000&lon=11.575000&half=300&q=4"), "the game's own map server", net.log)
+	ok(path != "" and net.log.size() == 2 and net.log[0].begins_with("/v1/health") and net.log[1].begins_with("/v1/map?lat=48.137000&lon=11.575000&half=300&q=4"), "the game's own map server", net.log)
 	if path: DirAccess.remove_absolute(path)
-	net.log.clear(); net.refuse = 9
-	ok(await m.make_online(place, 500, false) == "" and net.log.size() == 1 and m.error != "", "no falling back on the public ones", net.log)
-	net.refuse = 0; Settings.values.map_server = ""
+	net.log.clear(); net.refuse = 1
+	path = await m.make_online(place, 500, false)
+	ok(path != "" and net.log.size() == 2 and net.log[0].begins_with("/v1/map") and net.log[1].begins_with("/a data="), "it refuses: a public one", net.log)
+	if path: DirAccess.remove_absolute(path)
+	MapMaker.pictures = base + "/pic/%d/%d/%d.png"; MapMaker._well.clear(); net.log.clear(); net.refuse = 1
+	ok(await m.picture(15, 17, 11) != null and net.log.size() == 2 and net.log[1].begins_with("/pic/15/17/11"), "it is down: nobody waits for it", net.log)
+	net.log.clear()
+	ok(await m.picture(15, 17, 11) != null and net.log.is_empty(), "a picture is fetched once", net.log)
+	var spot := await m.name_at(48.2, 11.6)
+	ok(spot.title == "Testdorf" and spot.country == "de" and spot.lat == 48.2, "what a point is called", spot)
+	# The frame on the map: what is chosen is what lies in the middle.
+	var k := menu.picker
+	menu.visible = true; k.sizes = StartMenu._sizes(); k.half = 300; k.built = []
+	k.open(); k._go(48.137, 11.575); k._fit_zoom(300.0)
+	ok(absf(k.lat() - 48.137) < 1e-6 and absf(k.lon() - 11.575) < 1e-6, "there and back", [k.lat(), k.lon()])
+	var px: float = 600.0 * k._scale_at(k.lat())
+	ok(px > k.size.y * 0.4 and px < k.size.y, "the frame fits", [px, k.size])
+	var before := k._on_screen(48.14, 11.58)
+	k._zoom_by(1.0, before); ok(k._on_screen(48.14, 11.58).distance_to(before) < 1.0, "what is under the cursor stays there")
+	k._size_by(1); ok(k.half == 500, "larger")
+	k.close(); k.open({ "lat": 48.137, "lon": 11.575, "half": 300.0, "title": "Testheim" })
+	ok(k._inside(), "a pin in the city"); k._go(48.2, 11.575); ok(not k._inside(), "and one outside"); k.close()
+	menu.visible = false
+	net.refuse = 0; Settings.values.map_server = ""; MapMaker._well.clear()
 	# What that server asks for is what the generator would.
 	var plan: Dictionary = ClassDB.instantiate("OsmGenerator").plan({ "lat": 48.0, "lon": 11.0, "half": 300.0, "country": null, "title": "" })
 	var form := FileAccess.get_file_as_string(ProjectSettings.globalize_path("res://").path_join("../server/queries/%d.txt" % MapMaker.QUERY))

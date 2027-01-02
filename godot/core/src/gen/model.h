@@ -64,6 +64,7 @@ struct Options {
 	// towers: of large plots with a slim tower, up to towers_to metres; the other houses get flat roofs (deco.cpp).
 	// twin_lamps: street lamps with two arms, one every so many metres; kiosks: food stands as stepped kiosks.
 	double twin_lamps = 0, kiosks = 0;
+	bool core_houses = true;                    // what story and jobs need is built where the map has too few houses (core_houses.cpp)
 	double raise = 0, raise_by = 0, pipes = 0, screens = 0, strips = 0, skyways = 0, towers = 0, towers_to = 200, bridges = 0;
 	bool other_time() const { return towers > 0 || twin_lamps > 0 || kiosks > 0 || raise > 0 || pipes > 0 || screens > 0 || strips > 0 || skyways > 0; }
 	void apply(const Json &settings);
@@ -207,6 +208,7 @@ bool of_station(const Net &net, const Way &w, const std::vector<V2> &tracks);
 Rings assemble_rings(const std::vector<std::vector<int64_t>> &ways, const std::function<Pts(const std::vector<int64_t> &)> &points);
 std::vector<std::vector<int64_t>> assemble_ids(const std::vector<std::vector<int64_t>> &ways);
 void build_network(const Osm &osm, const Options &o, const HeightGrid *terrain, Net &net);
+int add_core_houses(const Net &net, Osm &osm);                     // core_houses.cpp
 
 // ---------- meshes (meshbuf.js) ----------
 class MeshBuf {

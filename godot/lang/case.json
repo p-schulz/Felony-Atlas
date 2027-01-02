@@ -1,6 +1,23 @@
 {
 "de": {
 "*": {
+"HILF MIR HIER RAUS": "Hilf mir hier raus",
+"FESTGEFAHREN? AUF DEN NÄCHSTEN FREIEN FLECK DER STRASSE. WÜRDE NICHT INBEGRIFFEN": "Festgefahren? Auf den nächsten freien Fleck der Straße. Würde nicht inbegriffen",
+"AUF DER KARTE WÄHLEN": "Auf der Karte wählen",
+"SCHIEB DIE KARTE UNTER DEN RAHMEN. DER RAHMEN IST DIE STADT": "Schieb die Karte unter den Rahmen. Der Rahmen ist die Stadt",
+"AUF DER KARTE ZEIGEN": "Auf der Karte zeigen",
+"DASSELBE, OHNE ZU TIPPEN": "Dasselbe, ohne zu tippen",
+"LEER LASSEN, AUSSER DU BETREIBST EINEN EIGENEN. SCHWEIGT ER, WERDEN DIE ÖFFENTLICHEN VON OPENSTREETMAP GEFRAGT": "Leer lassen, außer du betreibst einen eigenen. Schweigt er, werden die öffentlichen von OpenStreetMap gefragt",
+"WIE HEISST ES HIER?": "Wie heißt es hier?",
+"SUCHEN": "Suchen",
+"MINUTEN, EINMALIG": "Minuten, einmalig",
+"EINEN MOMENT": "Einen Moment",
+"HIER BAUEN": "Hier bauen",
+"HIER ANFANGEN": "Hier anfangen",
+"KEINE KARTENBILDER. RAHMEN UND SUCHE GEHEN TROTZDEM": "Keine Kartenbilder. Rahmen und Suche gehen trotzdem",
+"ZIEHEN: BEWEGEN     ZWEI FINGER: ZOOM": "Ziehen: bewegen     Zwei Finger: Zoom",
+"STICK: BEWEGEN     LT RT: ZOOM     LB RB: GRÖSSE": "Stick: bewegen     LT RT: Zoom     LB RB: Größe",
+"ZIEHEN: BEWEGEN     RAD: ZOOM     Q E: GRÖSSE": "Ziehen: bewegen     Rad: Zoom     Q E: Größe",
 "HÄUSER HOCHKLETTERN": "Häuser hochklettern",
 "SCHATTEN IN RÄUMEN": "Schatten in Räumen",
 "WÄNDE, MÖBEL UND LEUTE IM LICHT DER LAMPEN. BRAUCHT LAMPEN: ALLE ECHT. NUR AUF DEM DESKTOP": "Wände, Möbel und Leute im Licht der Lampen. Braucht Lampen: alle echt. Nur auf dem Desktop",

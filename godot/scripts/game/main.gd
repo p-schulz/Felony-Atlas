@@ -1295,6 +1295,7 @@ func advance(dt: float, input: Intent) -> void:
 	var steps := ceili(dt / 0.02)
 	if Game.tumble.active or Game.boarding.active or Game.lifts.on(): pass
 	else: for i in steps: p.update(dt / steps, input, near)
+	Game.unstuck.update(dt, input)
 	if p.held >= 0.5 and world.clock > _told: _told = world.clock + 45.0; Bus.note.emit("The map ends here. The rest is scenery.")
 	Game.tumble.update(dt)
 	Game.boarding.update(dt)

@@ -116,6 +116,7 @@ struct MapJob::Work {
 		if (m.building_tags >= 0) o.building_tags = m.building_tags > 0;
 		if (m.highways >= 0) o.highways = m.highways > 0;
 		if (m.turn_lanes >= 0) o.turn_lanes = m.turn_lanes > 0;
+		if (m.core_houses >= 0) o.core_houses = m.core_houses > 0;
 		if (m.rail_tunnels >= 0) o.rail_tunnels = m.rail_tunnels > 0;
 		if (m.road_tunnels >= 0) o.road_tunnels = m.road_tunnels > 0;
 		if (tile && !terrain) terrain = load_terrain(Projection(m.lat, m.lon), m.half, tile, grid);
@@ -135,6 +136,8 @@ bool MapJob::step() {
 	if (at == 0) error = w->load();
 	else if (at == 1) {
 		build_network(w->osm, w->o, w->terrain ? &w->grid : nullptr, w->net);
+		// Once more, with pavements for them. Only places with few houses come here, so it is quick.
+		if (w->o.core_houses && w->o.buildings && w->osm.has_buildings && add_core_houses(w->net, w->osm)) { w->net = Net(); build_network(w->osm, w->o, w->terrain ? &w->grid : nullptr, w->net); }
 		w->g.reset(new Gen(w->net, w->o));
 		w->g->traffic = &w->traffic;
 	} else if (at < 9) w->g->step(at - 2);

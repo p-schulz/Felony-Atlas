@@ -27,6 +27,8 @@ Everything, sorted. The short version is in the [README](../README.md#the-short-
 - **Junctions.** Mappers draw a big crossing as four small ones. The generator now notices that it is one crossing. The drivers still don't.
 - **Pavements.** They stop at the road, reach the crossing and have lowered kerbs. Roundabouts are round. We had to write code for that.
 - **Your address.** Type it in, start there. The commute is gone at last.
+- **Pick it on a map.** Drag the map under a frame, choose a size, build. What is in the frame is what you get, including your old school.
+- **Too empty? We add a pub.** And a garage, a hospital, a police station and a pawnbroker. A village with one barn still gets the whole story.
 - **Up to 4 × 4 kilometres of it.** On a PC. The streets load around you as you go, so there is no loading screen to rob you of the moment.
 - **The world does not end at the edge.** Hills, fields and suburbs go on behind it, with lights on at night. You can't go there. It's the countryside, you'd be back in ten minutes.
 - **Worlds are saved.** The lamp post you flattened on Tuesday is still flat on Friday. In story mode only if you went home in between: the game is saved in your safe house, not on missions and not with the police outside.
@@ -198,7 +200,8 @@ Everything, sorted. The short version is in the [README](../README.md#the-short-
 - **Achievements.** 57 of them. Each one unlocks a cheat, so crime does pay, eventually. [The list](achievements.md), if you like spoilers.
 - **Cheats.** 57 as well. Never wanted, super punch, a fire engine out of nowhere.
 - **A prologue in comic pages.** Who draws the map, what happens to streets that are not on it, and who rings the bell. Before the first day of a new world, or any time under Trailer.
-- **A console.** For developers, and for people who open settings called developer mode. 29 commands, [all of them here](../README.md#console).
+- **FIX ME.** A button for when you and a wall have become close. Puts you back on the street. Dignity not included.
+- **A console.** For developers, and for people who open settings called developer mode. 30 commands, [all of them here](../README.md#console).
 - **An opening film for every new world.** Your town from above, one of its streets, a ringing phone, you. Shot on location, because it is your town. Any key skips it, we know you.
 - **Photo mode and replay.** The last twelve seconds, from the angle where it looked intended.
 
