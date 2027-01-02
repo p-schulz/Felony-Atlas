@@ -1,6 +1,7 @@
 // The main pass (generator.js): junctions, streets, paths, crossings and squares become
 // meshes, then the other parts add rails, buildings, ground, landscape, signs and traffic.
 #include "region.h"
+#include "../util/json.h"
 
 namespace osmcore::gen {
 
@@ -552,7 +553,7 @@ struct Main {
 		for (const ControlLine &c : e.ctl.lines) {
 			const double s = c.s - tA;
 			if (s < jmax(m0, 0.3) || s > jmin(m1, cum[last] - 0.3)) continue;
-			control_line(g, P, cum, s, c.lo, c.hi, c.kind == "stop", f);
+			control_line(g, P, cum, s, c.lo, c.hi, c.kind == "stop", f, c.to_end ? 1 : -1);
 		}
 		for (const Arrow &a : e.ctl.arrows) {
 			const double s = a.s - tA;
@@ -578,8 +579,18 @@ struct Main {
 			if (jmin(s, far) < m0 + 1 || jmax(s, far) > m1 - 1) return;
 			for (const Lane &l : list) stencil(buf, e.tp.P, e.tp.cum, s, l.u, dir, word, lw, f);
 		};
-		for (size_t k = 1; k + 1 < e.pts.size(); k++) if (zebra.count(e.pts[k].id)) for (bool to_end : { true, false }) put("SLOW", e.cum[k] - e.tp.tA - (to_end ? 1 : -1) * 16, to_end, lanes(to_end));
-		for (const ControlLine &l : e.ctl.lines) if (l.src == "stop") put("STOP", l.s - e.tp.tA - (l.to_end ? 1 : -1) * 6.5, l.to_end, lanes(l.to_end));
+		for (size_t k = 1; k + 1 < e.pts.size(); k++) if (zebra.count(e.pts[k].id)) for (bool to_end : { true, false }) put(g.style.slow.c_str(), e.cum[k] - e.tp.tA - (to_end ? 1 : -1) * 16, to_end, lanes(to_end));
+		if (g.style.zigzag && !p.oneway && lw > 2.2) for (size_t k = 1; k + 1 < e.pts.size(); k++) if (zebra.count(e.pts[k].id)) for (int way : { 1, -1 }) for (double lat : { p.travel / 2 - 0.4, 0.0, -p.travel / 2 + 0.4 }) {
+			Pts z;
+			for (int i = 0; i <= 8; i++) {
+				const double s = e.cum[k] - e.tp.tA + way * (3.2 + i * 1.6);
+				if (s < m0 + 0.5 || s > m1 - 0.5) break;
+				const OnLine q = point_off(e.tp.P, e.tp.cum, s, lat + (i & 1 ? 0.14 : -0.14));
+				z.push_back(pt(q.x, q.y, q.h));
+			}
+			if (z.size() > 2) ribbon(buf, z, 0.1, MARK_DH, f);
+		}
+		for (const ControlLine &l : e.ctl.lines) if (l.src == "stop") put(g.style.stop.c_str(), l.s - e.tp.tA - (l.to_end ? 1 : -1) * 6.5, l.to_end, lanes(l.to_end));
 		for (bool to_end : { true, false }) {
 			const BusDir &b = to_end ? p.bus_fwd : p.bus_bwd;
 			const std::vector<Lane> all = lanes(to_end);
@@ -1028,6 +1039,15 @@ struct Main {
 		const Str cc(o.country);
 		if (!o.region.empty()) g.region = region_style(o.region);
 		g.style.us = o.marking_style == "us" || (o.marking_style == "auto" && cc.in({ "us", "ca" }));
+		if (g.region) {
+			const Json s = Json::parse(o.region)["streets"];
+			if (const auto &d = s["dash"].numbers(); d.size() == 2) { g.style.dash = d[0]; g.style.gap = d[1]; }
+			g.style.kerb = int(s["kerb"].number()); g.style.zigzag = s["zigzag"].truthy();
+			if (!s["park"].str.empty()) g.style.park = s["park"].str;
+			if (s["slow"].type == Json::String) g.style.slow = s["slow"].str;
+			if (!s["stop"].str.empty()) g.style.stop = s["stop"].str;
+			g.style.yield = s["yield"].str == "double" ? Style::Double : s["yield"].str == "teeth" ? Style::Teeth : Style::Blocks;
+		}
 		g.style.left_hand = o.driving_side == "left" || (o.driving_side == "auto" && left_hand_country(cc));
 		// Countries where cycle lanes are usually red or green, and bus lanes red.
 		g.style.coloured_cycle = cc.in({ "nl", "dk", "be", "fr", "us", "ca", "gb", "ie", "es", "pt", "au", "nz" });

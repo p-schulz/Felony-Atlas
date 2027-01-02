@@ -1929,3 +1929,28 @@ Sofas, chairs and beds were made of boxes, like the shelves. Shelves still are. 
 - Yellow taxis. Roofs beyond the edge of the map are grey.
 - Not done: school buses, French signs in Quebec, painted kerbs.
 - **Needs new libraries on every system, and cities built again.** Test: `only=regions`.
+
+## Building styles by country: France, Britain, Italy, Spain, Québec
+
+Four more files beside `godot/regions/us.json`, and one more place in it. A city has to be built again to get them.
+
+- **France** (`fr.json`): rendered houses in cream and limestone, slate roofs, shutters, iron rails before the windows. Paris
+  goes its own way: five to six storeys, zinc roofs that rise steeply behind the free walls with a window every three metres,
+  rows of chimney pots between neighbours, and iron balconies along the whole second and last floor. The South has tiles and
+  more colour.
+- **Britain and Ireland** (`gb.json`): brick terraces under slate, chimneys, bay windows on the ground or through two floors,
+  grass before the houses. London is higher and built of stock brick and stucco, Scotland of sandstone. Ireland shares the houses, but not
+  the signs.
+- **Italy** (`it.json`): ochre, salmon and terracotta, shutters everywhere, low tiled roofs, washing on the line. Rome and Tuscany mix
+  their own colours.
+- **Spain** (`es.json`): a small balcony at every window, awnings over some, coolers over most. Barcelona is flat-topped and tall, the
+  South white.
+- **Streets**: GIVE WAY, double lines and zigzags in Britain, where orange globes stand at the zebras; sharks' teeth and SENSO UNICO in
+  Italy; the square one-way plate and the red frame of the town sign in France; yellow kerbs and blue parking bays in Spain. Street names hang on
+  the houses: blue enamel in France, capitals on white in Britain, marble in Italy. Where no house is near, they get a post. Post boxes and
+  telephone boxes in Britain are red and round, and red and square.
+- **Québec**: ARRÊT on the sign and on the asphalt, no words on the other signs, SORTIE on the motorway. The border is a polygon that follows the
+  Ottawa river closely enough to leave Ottawa in English.
+- **How**: `region.h` knows two more roofs, `ridge` (along the street) and `attic` (Paris); big crooked houses in the South get low tiled slopes
+  around a flat middle. What hangs on the walls is `Fronts::Habits` (`core/src/view/fronts.h`), from `fronts` in the file. Signs are looked up by
+  a list of prefixes, `qc us` for instance. New ones come from `tools/paint-signs.py`.

@@ -710,7 +710,7 @@ OsmMap::Tile OsmMap::decode(const PackedByteArray &glb) const {
 		T.greens.sort();
 	}
 	T.fronts = std::make_shared<Fronts>();
-	T.fronts->escapes = front_escapes; T.fronts->coolers = front_coolers;
+	T.fronts->habits = front_habits;
 	// Doors belong to the part of the town whose wall they are in.
 	if (const std::vector<double> &D = json_objects["doors"].numbers(); D.size() >= 7) {
 		std::vector<char> done(D.size() / 7);
@@ -1215,6 +1215,12 @@ Ref<Image> OsmMap::tracks(int side, double cx, double cy, double half) const {
 	return Image::create_from_data(side, side, false, Image::FORMAT_RG8, b);
 }
 
+void OsmMap::set_front_habits(const Dictionary &d) {
+	front_habits = Fronts::Habits();
+	for (auto [name, to] : { std::pair("escapes", &front_habits.escapes), std::pair("coolers", &front_habits.coolers), std::pair("galleries", &front_habits.galleries), std::pair("rails", &front_habits.rails),
+			std::pair("balconettes", &front_habits.balconettes), std::pair("shutters", &front_habits.shutters), std::pair("washing", &front_habits.washing), std::pair("sunshades", &front_habits.sunshades) })
+		if (d.has(name)) *to = float(double(d[name]));
+}
 void OsmMap::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("collect_areas"), &OsmMap::collect_areas);
 	ClassDB::bind_method(D_METHOD("take_areas"), &OsmMap::take_areas);
@@ -1229,7 +1235,7 @@ void OsmMap::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("set_materials", "materials", "groups"), &OsmMap::set_materials);
 	ClassDB::bind_method(D_METHOD("set_features", "json"), &OsmMap::set_features);
 	ClassDB::bind_method(D_METHOD("set_deco", "on"), &OsmMap::set_deco);
-	ClassDB::bind_method(D_METHOD("set_front_habits", "escapes", "coolers"), &OsmMap::set_front_habits);
+	ClassDB::bind_method(D_METHOD("set_front_habits", "habits"), &OsmMap::set_front_habits);
 	ClassDB::bind_method(D_METHOD("begin_tiles", "count"), &OsmMap::begin_tiles);
 	ClassDB::bind_method(D_METHOD("load_tile", "index", "glb"), &OsmMap::load_tile);
 	ClassDB::bind_method(D_METHOD("drop_tile", "index"), &OsmMap::drop_tile);

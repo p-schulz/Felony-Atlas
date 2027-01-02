@@ -90,7 +90,7 @@ struct Objects {
 };
 
 // A house that looks like its part of the world, kept until the ground is known. kind: RegionStyle::Kind.
-struct Regional { const Footprint *fp; int kind, f; double id, top, base; bool flat, cornice; Pts outer; std::string wall; std::vector<Spot> units; };
+struct Regional { const Footprint *fp; int kind, f; double id, top, base; bool flat, cornice; Pts outer; std::string wall, roof; std::vector<Spot> units; double attic = 0; };      // attic: how high its steep roof is
 // What a house of Nocturne gets on top (deco.cpp): steps of a tower, from and to what height above the street, and a style.
 struct DecoPlan {
 	struct Step { Pts ring; double z0, z1; };
@@ -156,7 +156,7 @@ bool lane_interval(const Profile &p, bool toward_end, bool left_hand, Span &iv);
 struct Zones { std::vector<Span> fwd, bwd; };
 void lane_markings(Gen &g, const Pts &P, const Frames &fr, const Profile &p, int f, const Zones &z);
 void parking_marks(Gen &g, const Pts &P, const Cum &cum, const Profile &p, int f, const std::vector<double> &bL, const std::vector<double> &bR);
-void control_line(Gen &g, const Pts &P, const Cum &cum, double s, double lo, double hi, bool stop, int f);
+void control_line(Gen &g, const Pts &P, const Cum &cum, double s, double lo, double hi, bool stop, int f, int dir = 1);
 std::vector<std::string> turn_kinds(std::string_view v);
 void turn_arrow(Gen &g, const Pts &P, const Cum &cum, double s0, int sign, double u, const std::vector<std::string> &kinds, int f);
 void crossing_marks(Gen &g, const Pts &P, const std::string &style, double width, int f);

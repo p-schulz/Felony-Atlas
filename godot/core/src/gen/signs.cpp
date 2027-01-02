@@ -16,6 +16,9 @@ const Plate PLATE[] = {
 	// Those of a region carry its prefix (tools/paint-signs.py).
 	{ "us_give_way", TriDown, 0.9, 0.9 }, { "us_warning", Diamond, 0.9, 0.9 }, { "us_crossing", Diamond, 0.9, 0.9 }, { "us_no_entry", Rect, 0.75, 0.75 }, { "us_no_parking", Rect, 0.5, 0.5 }, { "us_prohibit", Rect, 0.6, 0.6 },
 	{ "us_mandatory", Rect, 0.6, 0.6 }, { "us_one_way", Rect, 0.9, 0.34 }, { "us_one_way_left", Rect, 0.9, 0.34 }, { "speedca", Rect, 0.6, 0.75 },
+	{ "qc_stop", Octagon, 0.75, 0.75 }, { "qc_give_way", TriDown, 0.9, 0.9 }, { "qc_no_entry", Rect, 0.75, 0.75 }, { "qc_one_way", Rect, 0.9, 0.34 }, { "qc_one_way_left", Rect, 0.9, 0.34 },
+	{ "gb_give_way", TriDown, 0.9, 0.78 }, { "gb_one_way", Rect, 0.45, 0.67 }, { "fr_one_way", Rect, 0.6, 0.6 }, { "fr_city_limit", Rect, 1.2, 0.6 }, { "eu_city_limit", Rect, 1.2, 0.6 },
+	{ "it_one_way", Rect, 1.0, 0.375 }, { "it_one_way_left", Rect, 1.0, 0.375 }, { "es_one_way", Rect, 0.9, 0.34 }, { "es_one_way_left", Rect, 0.9, 0.34 },
 };
 bool known(std::string_view t) { for (const Plate &p : PLATE) if (t == p.type) return true; return false; }
 const Plate &plate_of(std::string_view t) { for (const Plate &p : PLATE) if (t == p.type) return p; return PLATE[13]; }
@@ -131,9 +134,10 @@ void emit_signs(Gen &g, const HeightFn &surface) {
 	std::vector<Placed> placed;
 
 	// Post plus double-sided plate facing F (toward the traffic that reads it).
-	const std::string own = g.region ? g.region->signs : "";
+	const std::string signs = g.region ? g.region->signs : "";
+	auto own = [&](const std::string &kind) { for (auto p : split(signs, ' ')) if (const std::string t = std::string(p) + "_" + kind; known(t)) return t; return kind; };
 	auto sign = [&](const std::string &kind, double value, double x, double y, V2 F, int f, int slot = 0) {      // slot -1: the back of the last one
-		const std::string type = !own.empty() && known(own + "_" + kind) ? own + "_" + kind : kind;
+		const std::string type = own(kind);
 		// Off any carriageway (a roadside next to a parallel road, or mapped loosely).
 		if (g.to_curb && !g.to_curb(x, y, 0.5)) return;
 		if (g.o.rail_tunnels && over_pit(g, x, y)) return;
@@ -300,7 +304,7 @@ void emit_signs(Gen &g, const HeightFn &surface) {
 		for (bool other : { false, true }) { const Spot2 r = roadside(e, s, !to_end, other); if (!near("no_entry", r.x, r.y, 4)) sign("no_entry", -1, r.x, r.y, r.F, f); }
 	}
 	// ---------- one way, for those who would cross it: where the region has such signs ----------
-	if (known(own + "_one_way")) for (const Edge &e : road.edges) {
+	if (own("one_way") != "one_way") for (const Edge &e : road.edges) {
 		const Profile &p = e.prof;
 		if (p.tunnel || !p.oneway || !Str(p.cls).in({ "residential", "unclassified", "tertiary", "secondary", "primary" }) || e.way->tags["junction"]) continue;
 		const bool to_end = p.lanes_fwd > 0;
@@ -309,6 +313,12 @@ void emit_signs(Gen &g, const HeightFn &surface) {
 			const End *end = end_of(e, at_start);
 			const Junction *K = road.junctions.find(at_start ? e.a : e.b);
 			if (!end || !K || K->ends.size() < 3 || e.L - end->trim < 12) continue;
+			if (own("one_way_left") == "one_way_left") {       // a plate for those who turn into it
+				if (!first) continue;
+				const Spot2 r = roadside(e, at_start ? end->trim + 1.5 : e.L - end->trim - 1.5, to_end);
+				if (!near("one_way", r.x, r.y, 6)) sign("one_way", -1, r.x, r.y, r.F, g.feat("traffic_sign", "one_way", e.way_ids[0]));
+				continue;
+			}
 			const double s = at_start ? end->trim + 0.7 : e.L - end->trim - 0.7;
 			const Spot2 r = roadside(e, s, to_end, !first);
 			if (near("one_way", r.x, r.y, 6)) continue;
@@ -329,7 +339,17 @@ void emit_signs(Gen &g, const HeightFn &surface) {
 		const int f = g.feat("traffic_sign", "crossing", e.way_ids[0]);
 		for (bool to_end : { true, false }) {
 			if (!lanes(e, to_end)) continue;
-			const Spot2 r = roadside(e, e.cum[it->second.k] + (to_end ? -2.2 : 2.2), to_end);
+			Spot2 r = roadside(e, e.cum[it->second.k] + (to_end ? -2.2 : 2.2), to_end);
+			if (g.region && g.region->beacons) {
+				if (near("crossing", r.x, r.y, 4) || (g.to_curb && !g.to_curb(r.x, r.y, 0.4)) || jmax(std::fabs(r.x), std::fabs(r.y)) > half - 1) continue;
+				const Kit k{ g.ms, "pole", f };
+				const double z = surface(r.x, r.y);
+				for (int i = 0; i < 8; i++) k.tube(i & 1 ? "paint_white" : "paint_black", r.x, r.y, 0.05, 0.05, z + (i ? i * 0.32 : -0.1), z + (i + 1) * 0.32, i == 7, 8);
+				k.lathe("beacon", r.x, r.y, { { 0.06, z + 2.56 }, { 0.15, z + 2.64 }, { 0.19, z + 2.76 }, { 0.15, z + 2.88 }, { 0.02, z + 2.95 } }, 10);
+				placed.push_back({ "crossing", r.x, r.y }); g.out.points.insert(g.out.points.end(), { r.x, r.y, 0.1 });
+				g.out.knock.push_back({ r.x, r.y, z, 2.95, "sign", f });
+				continue;
+			}
 			if (!near("crossing", r.x, r.y, 6)) sign("crossing", -1, r.x, r.y, r.F, f);
 		}
 	}

@@ -1,0 +1,45 @@
+{
+	"name": "Britain and Ireland",
+	"countries": ["gb", "ie"],
+	"kinds": {
+		"tower": {"walls": {"facade_glass": 3, "facade_concrete@21": 1.5, "facade_concrete@17": 1, "facade_commercial": 1}, "roof": "flat"},
+		"office": {"walls": {"facade_masonry@17": 2, "facade_stone@23": 1.5, "facade_masonry@04": 1.5, "facade_glass": 1, "facade_commercial": 1}, "roof": "flat", "trims": {"wall_plain@23": 1, "wall_plain@22": 1}, "cornice": 0.5},
+		"block": {"walls": {"facade_masonry@17": 2, "facade_masonry@13": 2, "facade_masonry@04": 2, "facade_masonry@09": 1, "facade_stucco@27": 0.5}, "roof": {"flat": 2, "ridge": 1.5}, "roofs": {"roof_slate@05": 3, "roof_slate@03": 1}, "trims": {"wall_plain@27": 1, "wall_plain@22": 1}, "storeys": [3, 4], "cornice": 0.35, "stoop": 0.1, "pitch": 0.7},
+		"row": {"walls": {"facade_masonry@04": 3, "facade_masonry@09": 2, "facade_masonry@13": 1.5, "facade_masonry@17": 1, "facade_residential@27": 0.5}, "roof": "ridge", "roofs": {"roof_slate@05": 4, "roof_slate@03": 2, "roof_slate@06": 1}, "trims": {"wall_plain@27": 1}, "storeys": [2, 2], "pitch": 0.8, "low_bay": 0.65, "door": 1.0},
+		"house": {"walls": {"facade_masonry@04": 2, "facade_masonry@09": 2, "facade_residential@27": 1.2, "facade_residential@25": 1, "facade_masonry@13": 1}, "roof": {"ridge": 2, "hipped": 1.5}, "roofs": {"roof_slate@05": 2, "roof_slate@06": 2, "roof_slate@03": 1, "roof_pan@09": 0.8}, "trims": {"wall_plain@27": 1}, "storeys": [2, 2], "pitch": 0.8, "low_bay": 0.8, "door": 1.0},
+		"shop": {"walls": {"facade_masonry@04": 2, "facade_masonry@17": 1, "facade_residential@27": 1}, "roof": {"ridge": 2, "flat": 1}, "roofs": {"roof_slate@05": 1}, "storeys": [2, 3], "pitch": 0.8},
+		"works": {"walls": {"facade_industrial": 2, "facade_masonry@04": 2, "facade_brick_dark": 1}}
+	},
+	"streets": {"lawns": true, "signs": "gb eu", "names": "f4f4ee", "rim": "16181a", "on_walls": true, "caps": true, "dash": [2, 4], "kerb": 2, "zigzag": true, "beacons": true, "yield": "double"},
+	"taxi": "17181b",
+	"red_roofs": 0.3,
+	"fronts": {"escapes": 0.3, "coolers": 0.15},
+	"places": [
+		{
+			"name": "Ireland", "country": "ie",
+			"kinds": {"row": {"walls": {"facade_masonry@04": 2, "facade_residential@27": 1, "facade_residential@24": 0.6, "facade_residential@16": 0.6, "facade_residential@20": 0.5, "facade_residential@15": 1}}},
+			"streets": {"signs": "eu", "names": "17603c", "rim": "f4f4ee", "beacons": true}
+		},
+		{
+			"name": "London", "at": [51.505, -0.12], "km": 14,
+			"kinds": {
+				"office": {"walls": {"facade_stone@23": 3, "facade_masonry@17": 1.5, "facade_masonry@04": 1, "facade_glass": 1, "facade_stucco@25": 1}, "cornice": 0.7},
+				"block": {"walls": {"facade_masonry@17": 3, "facade_masonry@13": 2, "facade_stucco@27": 1.5, "facade_masonry@04": 1.5}, "storeys": [4, 5], "cornice": 0.6, "stoop": 0.25},
+				"row": {"walls": {"facade_masonry@17": 4, "facade_masonry@13": 2, "facade_stucco@27": 1.5, "facade_masonry@06": 0.7}, "roof": {"ridge": 2, "flat": 1}, "storeys": [3, 4], "cornice": 0.6, "stoop": 0.35, "low_bay": 0.35},
+				"shop": {"walls": {"facade_masonry@17": 2, "facade_stucco@27": 1, "facade_masonry@04": 1}, "storeys": [3, 4]}
+			},
+			"red_roofs": 0.1
+		},
+		{
+			"name": "Scotland", "area": [[55.0, -3.05], [55.4, -2.3], [55.81, -2.03], [56.0, -1.5], [61.5, 0.5], [61.5, -9], [55.2, -9], [54.5, -5.0], [54.8, -3.6]],
+			"kinds": {
+				"block": {"walls": {"facade_stone@17": 3, "facade_stone@13": 2, "facade_stone@14": 1.5, "facade_stone@15": 1}, "roof": {"ridge": 3, "flat": 1}, "storeys": [4, 5], "cornice": 0.3, "bay": 0.2},
+				"row": {"walls": {"facade_stone@17": 3, "facade_stone@13": 2, "facade_stone@15": 1.5, "facade_residential@27": 0.7}},
+				"house": {"walls": {"facade_residential@27": 2, "facade_stone@17": 1.5, "facade_residential@21": 1.5}},
+				"shop": {"walls": {"facade_stone@17": 2, "facade_stone@13": 1}},
+				"office": {"walls": {"facade_stone@17": 3, "facade_stone@15": 1, "facade_glass": 1}}
+			},
+			"red_roofs": 0.1
+		}
+	]
+}

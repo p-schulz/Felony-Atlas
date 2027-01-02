@@ -20,7 +20,9 @@ const LOOK := { "de": [BLUE, YELLOW, "Ausfahrt"], "at": [BLUE, BLUE, "Ausfahrt"]
 var list: Array[Dictionary] = []
 var _look: Array = LOOK.de
 var _country := "de"
-var _plate := Color("0b6b40")       # of street names: regions/*.json
+var _plate := Color("0b6b40")       # of street names, and their rim: regions/*.json
+var _rim: Variant
+var _caps := false
 var _faces := MultiMeshInstance3D.new()
 var _sheet := SubViewport.new()
 var _painter := Control.new()
@@ -50,7 +52,10 @@ func _init(mats: Materials) -> void:
 func build(boards: Array, country: String) -> void:
 	list.clear(); _slots.fill(-1); _wait = 0.0
 	_country = country.to_lower(); _look = LOOK.get(_country, [BLUE, GREEN, "Exit"])
-	_plate = Color(str(Region.now.get("streets", {}).get("names", "0b6b40")))
+	var s: Dictionary = Region.now.get("streets", {})
+	_plate = Color(str(s.get("names", "0b6b40"))); _rim = Color(str(s.rim)) if s.has("rim") else null
+	_caps = s.get("caps", false)
+	if s.has("exit"): _look = [_look[0], _look[1], s.exit]
 	for b: Dictionary in boards:
 		var it := { "x": b.x, "y": b.y, "h": b.h, "yaw": b.yaw, "w": b.w, "tall": b.tall, "slot": -1, "kind": "", "names": [], "off": [], "via": [], "ref": "", "number": "", "junction": "", "metres": 0, "arrow": "", "airport": false, "motorway": true }
 		var parts := str(b.text).split("|")
@@ -120,7 +125,7 @@ func _paint() -> void:
 func _wide(s: String, size: int) -> float: return _font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
 ## y: the middle of the line. Squeezed if it does not fit. Returns its width.
 func _word(s: String, x: float, y: float, size: int, room: float, ink: Color, centred := false) -> float:
-	while size > 18 and _wide(s, size) > room: size -= 2
+	while size > 10 and _wide(s, size) > room: size -= 2
 	var w := _wide(s, size)
 	_painter.draw_string(_font, Vector2(x - (w / 2.0 if centred else 0.0), y + size * 0.36), s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, ink)
 	return w
@@ -184,7 +189,10 @@ func _face(it: Dictionary, W: float, H: float) -> void:
 	var ink := Color("111111") if _dark(board) else Color("f4f6f8")
 	if it.kind == "street":
 		c.draw_rect(Rect2(0, 0, W, H), board)
-		_word(_short(it.names[0]), W / 2.0, H / 2.0, int(H * 0.72), W * 0.9, ink, true)
+		if _rim != null:
+			c.draw_rect(Rect2(0, 0, W, H), _rim); var e := minf(H * 0.09, 3.5)
+			c.draw_rect(Rect2(e, e, W - 2 * e, H - 2 * e), board)
+		_word(_short(it.names[0]).to_upper() if _caps else _short(it.names[0]), W / 2.0, H / 2.0, int(H * (0.72 if _rim == null else 0.56)), W * 0.9, ink, true)
 		return
 	c.draw_rect(Rect2(0, 0, W, H), ink)
 	var e := minf(5.0, W * 0.05)

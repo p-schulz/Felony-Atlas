@@ -38,14 +38,30 @@ std::shared_ptr<RegionStyle> region_style(const std::string &text) {
 	for (int k = 0; k < RegionStyle::KINDS; k++) {
 		const Json &q = j["kinds"][NAMES[k]];
 		RegionStyle::Look &l = r->look[k];
-		l.walls = picks(q["walls"]); l.roofs = picks(q["roofs"]); l.trims = picks(q["trims"]); l.roof = q["roof"].str;
+		l.walls = picks(q["walls"]); l.roofs = picks(q["roofs"]); l.trims = picks(q["trims"]); l.flats = picks(q["flats"]); l.pitch = q["pitch"].number();
+		if (const Json &s = q["roof"]; !s.str.empty()) l.roof = { { s.str, 1 } }; else l.roof = picks(s);
 		if (const std::vector<double> &s = q["storeys"].numbers(); s.size() == 2) { l.lo = int(s[0]); l.hi = int(s[1]); }
-		l.cornice = q["cornice"].number(); l.tank = q["tank"].number(); l.stoop = q["stoop"].number(); l.bay = q["bay"].number(); l.porch = q["porch"].number();
+		l.cornice = q["cornice"].number(); l.tank = q["tank"].number(); l.stoop = q["stoop"].number(); l.bay = q["bay"].number(); l.porch = q["porch"].number(); l.low_bay = q["low_bay"].number(); l.door = q["door"].number();
 	}
 	const Json &s = j["streets"];
 	r->far_signals = s["far_signals"].truthy(); r->poles = s["poles"].number(); r->taxi = int(s["taxi"].number(0xe9deb4));
-	r->lawns = s["lawns"].truthy(); r->signs = s["signs"].str; r->cycle = s["cycle"].str; r->name_signs = s["names"].truthy();
+	r->lawns = s["lawns"].truthy(); r->signs = s["signs"].str; r->cycle = s["cycle"].str; r->name_signs = s["names"].truthy(); r->name_walls = s["on_walls"].truthy(); r->beacons = s["beacons"].truthy();
 	return r;
+}
+std::vector<size_t> attic_walls(const Gen &g, const Footprint &fp, const Pts &outer, double back) {
+	std::vector<size_t> l;
+	for (size_t i = 0; i < outer.size(); i++) {
+		const Pt &a = outer[i], &b = outer[(i + 1) % outer.size()];
+		const double L = jhypot(b.x - a.x, b.y - a.y);
+		if (L < 1.5) continue;
+		const V2 t{ (b.x - a.x) / L, (b.y - a.y) / L }, n{ t.y, -t.x };
+		bool ok = true;
+		double deep = 0;
+		for (const Pt &q : outer) { const double d = -((q.x - a.x) * n.x + (q.y - a.y) * n.y); ok = ok && d > -0.3; deep = jmax(deep, d); }
+		if (g.old_town_other) for (double k : { 0.2, 0.5, 0.8 }) ok = ok && !g.old_town_other(pt(a.x + (b.x - a.x) * k + n.x * 0.9, a.y + (b.y - a.y) * k + n.y * 0.9), &fp);
+		if (ok && deep > 2.2 * back) l.push_back(i);
+	}
+	return l;
 }
 int region_kind(Str t, double storeys, double area, bool attached, bool part) {
 	using R = RegionStyle;
@@ -145,6 +161,75 @@ void bay(const dark::Mason &M, const char *trim, const Regional &R, const Front 
 	slab(0.1, z0 - 0.28, z0 + 0.06);
 	slab(0.12, R.top - 0.25, R.top + 0.12); slab(0.3, R.top + 0.12, R.top + 0.32);
 	for (int k = 2; k < 12; k++) { const double z = storey_line(M.f, R.top - R.base, k); if (std::isnan(z)) break; slab(0.07, R.base + z - 0.12, R.base + z + 0.03); }
+}
+// A bay on the ground, one or two storeys high, with a little lead on top: every second street in England.
+bool low_bay(Site &S, const dark::Mason &M, const char *trim, const Regional &R, const Front &w, double s, int storeys) {
+	const double a = 0.75, b = 1.2, d = 0.75, tall = R.top - R.base;
+	double top = storey_line(R.f, tall, storeys), z;
+	if (std::isnan(top)) top = storeys == 1 && tall < 6 ? tall - 0.35 : NAN;
+	if (std::isnan(top) || !S.room(R.fp, w, s - b, s + b, d + 0.3, z)) return false;
+	top += R.base - 0.1;
+	if (top - z < 2) return false;
+	const Pts ring{ w.at(s - b), w.at(s - a, d), w.at(s + a, d), w.at(s + b) };
+	const Kit solid{ S.g.ms, "building", R.f };
+	auto slab = [&](const char *m, double grow, double lo, double hi) {
+		prism(solid.m(m), { w.at(s - b - grow, -0.1), w.at(s - b - grow, 0.02), w.at(s - a - grow, d + grow), w.at(s + a + grow, d + grow), w.at(s + b + grow, 0.02), w.at(s + b + grow, -0.1) }, lo, hi, R.f);
+	};
+	for (int k = 0; k < storeys; k++) {
+		const double lo = k ? R.base + storey_line(R.f, tall, k) : z - 0.4, hi = k + 1 == storeys ? top : R.base + storey_line(R.f, tall, k + 1), sill = (k ? lo : z) + 0.85, head = hi - 0.4;
+		slab(R.wall.c_str(), 0, lo, sill - 0.08); slab(trim, 0.05, sill - 0.08, sill); slab(trim, 0.03, head, hi);
+		for (int i = 0; i < 3; i++) {           // the panes, with posts between
+			const Pt &p = ring[size_t(i)], &q = ring[size_t(i) + 1];
+			const V2 t = norm(q.x - p.x, q.y - p.y), n{ t.y, -t.x };
+			solid.m("glass_dim").face({ pt(p.x, p.y, sill), pt(q.x, q.y, sill), pt(q.x, q.y, head), pt(p.x, p.y, head) }, pt(n.x, n.y, 0), R.f);
+			for (const Pt &o : { p, q }) solid.box(trim, o.x - n.x * 0.03, o.y - n.y * 0.03, t, 0.13, 0.13, sill, head);
+			const Pt m = pt((p.x + q.x) / 2, (p.y + q.y) / 2);
+			if (i == 1) solid.box(trim, m.x, m.y, t, 0.07, 0.08, sill, head);
+			solid.box(trim, m.x, m.y, t, dist(p, q), 0.07, sill + (head - sill) * 0.62, sill + (head - sill) * 0.62 + 0.06);
+		}
+	}
+	slab("wall_plain@05", 0.12, top, top + 0.1); slab("wall_plain@05", -0.08, top + 0.1, top + 0.24);
+	return true;
+}
+// The steep roof of Paris: a window over every other, and at the walls to the neighbours the rows of chimneys.
+void attic(Site &S, const dark::Mason &M, const Regional &R, const char *trim) {
+	const std::vector<size_t> free = attic_walls(S.g, *R.fp, R.outer);
+	const double top = R.top, H = R.attic;
+	const int look = int(roll(R.id, 61) * 3);
+	for (size_t i = 0; i < R.outer.size(); i++) {
+		const Pt &a = R.outer[i], &b = R.outer[(i + 1) % R.outer.size()];
+		const double L = dist(a, b);
+		if (L < 1.7) continue;
+		const V2 t{ (b.x - a.x) / L, (b.y - a.y) / L };
+		const Front w{ a, b, t, { t.y, -t.x }, L };
+		if (std::find(free.begin(), free.end(), i) != free.end()) {
+			const int n = std::max(1, int(mround(L / 3)));
+			// Where the wall goes straight on there is no corner to keep clear of.
+			auto on = [&](size_t j) { const Pt &p = R.outer[j], &q = R.outer[(j + 1) % R.outer.size()]; const V2 u = norm(q.x - p.x, q.y - p.y); return u.x * t.x + u.y * t.y > 0.97 && std::find(free.begin(), free.end(), j) != free.end(); };
+			const double c0 = on((i + R.outer.size() - 1) % R.outer.size()) ? 0.1 : ATTIC + 0.1, c1 = on((i + 1) % R.outer.size()) ? 0.1 : ATTIC + 0.1;
+			for (int k = 0; k < n; k++) {
+				const double s = L * (k + 0.5) / n, W = 0.62, z0 = top + 0.3, z1 = top + 1.95;
+				if (s < c0 + W || s > L - c1 - W || S.house(w.at(s, -0.2), R.fp, top + 0.5)) continue;
+				M.bar(trim, w, s - W - 0.13, s + W + 0.13, -ATTIC, -0.2, z0 - 0.3, z1 + 0.14);
+				M.bar(trim, w, s - W - 0.22, s + W + 0.22, -ATTIC, -0.1, z1 + 0.14, z1 + 0.26);
+				M.flat("glass_dim", w, { { s - W, z0 }, { s + W, z0 }, { s + W, z1 }, { s - W, z1 } }, -0.185);
+				M.bar("paint_white", w, s - 0.035, s + 0.035, -0.2, -0.15, z0, z1);
+				for (double e : { -W, W - 0.06 }) M.bar("paint_white", w, s + e, s + e + 0.06, -0.2, -0.15, z0, z1);
+				M.bar("paint_white", w, s - W, s + W, -0.2, -0.15, z0 + 1.1, z0 + 1.15);
+				if (look == 1 || (look == 2 && k % 2)) { M.flat(trim, w, { { s - W - 0.22, z1 + 0.26 }, { s + W + 0.22, z1 + 0.26 }, { s, z1 + 0.62 } }, -0.12, true); }
+				else if (look == 2) { dark::Shape r; for (int q = 0; q <= 8; q++) r.push_back({ s + (W + 0.15) * fd::cos(PI * q / 8), z1 + 0.26 + 0.36 * fd::sin(PI * q / 8) }); M.flat(trim, w, r, -0.12, true); }
+			}
+		} else if (L > 5 && roll(R.id, 62 + double(i)) < 0.75) {
+			const double wide = std::clamp(L * 0.3, 1.8, 4.5), s = std::clamp(L * (0.3 + 0.4 * roll(R.id, 80 + double(i))), wide / 2 + 1.4, L - wide / 2 - 1.4), z1 = top + H + 1.3 + roll(R.id, 90 + double(i));
+			if (L < wide + 3) continue;
+			const Kit k{ S.g.ms, "building", R.f };
+			const Pt c = w.at(s, -0.35);
+			if (S.house(c, R.fp, top + H)) continue;
+			k.box(roll(R.id, 63) < 0.2 ? "chimney" : roll(R.id, 63) < 0.6 ? "wall_plain@13" : "wall_plain@17", c.x, c.y, t, wide, 0.5, top, z1);
+			k.box("parapet", c.x, c.y, t, wide + 0.14, 0.64, z1, z1 + 0.12);
+			for (double q = s - wide / 2 + 0.25; q < s + wide / 2 - 0.15; q += 0.42) { const Pt p = w.at(q, -0.35); k.tube("wall_plain@09", p.x, p.y, 0.14, 0.11, z1 + 0.12, z1 + 0.62 + 0.2 * (int(q * 7) % 3 == 0), true, 6); }
+		}
+	}
 }
 // Boards to sit on, posts, a roof, and the door in the middle.
 bool porch(Site &S, const Regional &R, const Front &w, const char *trim, const char *roof) {
@@ -273,6 +358,46 @@ void wires(Site &S, double share) {
 // its street and to be read from both sides.
 void emit_name_signs(Gen &g, const HeightFn &surface) {
 	const double rim = g.o.half - 3;
+	// The walls they can be screwed to.
+	struct Wall { Front w; const Footprint *fp; int f; };
+	std::deque<Wall> walls;
+	SegmentGrid<const Wall *> near{ 20 };
+	if (g.region->name_walls) for (const Regional &R : g.regional) if (R.top - R.base > 4.4) for (const Front &w : dark::fronts(R.outer)) if (w.L > 2.2) { walls.push_back({ w, R.fp, R.f }); near.insert(w.a, w.b, &walls.back()); }
+	SegmentGrid<char> shops{ 20 };
+	for (const ShopSign &q : g.out.shops) shops.insert(pt(q.x - 0.1, q.y), pt(q.x + 0.1, q.y), 0);
+	const std::vector<Block> blocks = walls.empty() ? std::vector<Block>() : blocks_of(g);
+	Buckets<const Block *> houses{ 20 };
+	for (const Block &b : blocks) houses.add(bounds(*b.outer), &b);
+	auto plate = [&](const Pt &p, V2 out, double z, const std::string &name) {
+		size_t n = 0;
+		for (const char c : name) n += (c & 0xC0) != 0x80;
+		std::string t = name;
+		for (char &c : t) if (c == '|') c = '/';
+		g.out.boards.push_back({ p.x, p.y, z, fd::atan2(out.y, out.x), std::clamp(0.24 + 0.075 * double(n), 0.6, 1.6), 0.36, "street||n:" + t });
+	};
+	auto on_walls = [&](double x, double y, V2 d, const std::string &name) {
+		int done = 0;
+		for (int side : { 1, -1 }) {            // on either side of this street the house at the corner
+			double best = INF;
+			Pt at;
+			V2 out;
+			for (auto *it : near.query(pt(x, y), 34)) {
+				const Front &w = it->data->w;
+				if (std::fabs(w.n.x * d.x + w.n.y * d.y) > 0.3) continue;
+				const double q = (w.a.x - x) * d.x + (w.a.y - y) * d.y, r = (w.b.x - x) * d.x + (w.b.y - y) * d.y, off = (w.a.x - x) * -d.y + (w.a.y - y) * d.x;
+				if (off * side < 2 || off * side > 17 || (w.n.x * -d.y + w.n.y * d.x) * side > -0.9) continue;      // it looks at the street
+				const double s = q < r ? 1.1 : w.L - 1.1, along = jmin(q, r) + 1.1;
+				if (along < 1 || along > 30 || along + std::fabs(off) >= best) continue;
+				const Pt p = w.at(s), o = w.at(s, 0.6);
+				bool ok = std::fabs(p.x) < rim && std::fabs(p.y) < rim && shops.query(p, 1.7).empty();
+				for (const Block *b : houses.at(o.x, o.y)) ok = ok && !(b->fp != it->data->fp && inside_ring(o, *b->outer));
+				if (ok) { best = along + std::fabs(off); at = w.at(s, 0.06); out = w.n; }
+			}
+			if (best == INF) continue;
+			plate(at, out, surface(at.x + out.x * 0.5, at.y + out.y * 0.5) + 3.15, name); done++;
+		}
+		return done;
+	};
 	std::vector<Pt> done;
 	for (const auto &[id, J] : g.net.road.junctions) {
 		if (J.ends.size() < 3) continue;
@@ -287,6 +412,12 @@ void emit_name_signs(Gen &g, const HeightFn &surface) {
 			arms.push_back({ fd::atan2(d.y, d.x), d, std::string(seg.way->tags["name"]) });
 		}
 		std::sort(arms.begin(), arms.end(), [](const Arm &p, const Arm &q) { return p.a < q.a; });
+		if (!walls.empty()) {
+			bool any = false;
+			std::vector<std::string> told;
+			for (const Arm &a : arms) if (!a.name.empty() && std::count(told.begin(), told.end(), a.name) < 2 && on_walls(J.x, J.y, a.d, a.name)) { any = true; told.push_back(a.name); }
+			if (any) continue;
+		}
 		int posts = 0;
 		for (size_t i = 0; i < arms.size() && posts < 2; i++) {
 			const Arm &a = arms[i], &b = arms[(i + 1) % arms.size()];
@@ -342,6 +473,7 @@ void emit_region(Gen &g, const HeightFn &ground_at) {
 		const std::string trim = l.trims.empty() ? "wall_plain@23" : region_pick(l.trims, roll(R.id, 5));
 		std::vector<Front> walls = dark::fronts(R.outer);
 		const double height = R.top - R.base;
+		if (R.attic > 0) attic(S, M, R, l.trims.empty() ? "wall_plain@21" : trim.c_str());
 		// The walls towards a street; the first is the one the door is in.
 		std::vector<std::pair<double, size_t>> front;
 		for (size_t i = 0; i < walls.size(); i++) {
@@ -371,12 +503,24 @@ void emit_region(Gen &g, const HeightFn &ground_at) {
 		bool shop = false;
 		for (const ShopSign &q : g.out.shops) { const Near c = closest_on_segment(q.x, q.y, w.a, w.b); if (jhypot(c.x - q.x, c.y - q.y) < 1.5) { shop = true; break; } }
 		const bool left = roll(R.id, 13) < 0.5;
+		bool entered = false;                   // it has a door by now
 		const double side = w.L < 5 ? w.L / 2 : left ? jmin(1.7, w.L * 0.25) : w.L - jmin(1.7, w.L * 0.25);
 		if (!shop && roll(R.id, 14) < l.stoop) {
 			const std::string mat = roll(R.id, 15) < 0.6 ? "wall_plain@06" : "wall_plain@13";
-			for (double s = side, k = 0; s > 1 && s < w.L - 1 && k < 6; k++, s += (left ? 1 : -1) * 7.0) stoop(S, R, w, s, mat.c_str());
+			for (double s = side, k = 0; s > 1 && s < w.L - 1 && k < 6; k++, s += (left ? 1 : -1) * 7.0) entered |= stoop(S, R, w, s, mat.c_str());
 		}
-		if (R.kind == RegionStyle::House && roll(R.id, 16) < l.porch) porch(S, R, w, trim.c_str(), l.roofs.empty() ? "roof_slate@05" : region_pick(l.roofs, roll(R.id, 3)).c_str());
+		if (R.kind == RegionStyle::House && roll(R.id, 16) < l.porch) entered |= porch(S, R, w, trim.c_str(), l.roofs.empty() ? "roof_slate@05" : region_pick(l.roofs, roll(R.id, 3)).c_str());
+		if (!shop && !entered && !g.features[size_t(R.f)].listed && roll(R.id, 18) < l.door) {
+			bool mapped = false;
+			for (size_t k = 0; k + 6 < g.out.doors.size(); k += 7) { const Near c = closest_on_segment(g.out.doors[k], g.out.doors[k + 1], w.a, w.b); if (jhypot(c.x - g.out.doors[k], c.y - g.out.doors[k + 1]) < 1) { mapped = true; break; } }
+			const Pt q = w.at(side, 0.5);
+			if (!mapped && S.open(R.fp, w, side, ground_at(q.x, q.y) + 0.5, 0.5)) { const Pt p = w.at(side); g.out.doors.insert(g.out.doors.end(), { p.x, p.y, ground_at(q.x, q.y), w.n.x, w.n.y, 0, 0.95 }); }
+		}
+		if (!shop && w.L > 4.2 && height > 4 && roll(R.id, 19) < l.low_bay) {
+			const int n = R.kind == RegionStyle::House && w.L > 9 ? 2 : 1, tall = roll(R.id, 20) < 0.55 && height > 6.4 ? 2 : 1;
+			const char *frame = roll(R.id, 21) < 0.8 ? "wall_plain@27" : "wall_plain@22";
+			for (int k = 0; k < n; k++) low_bay(S, M, frame, R, w, n == 2 ? (k ? w.L - 2.2 : 2.2) : left ? w.L - jmin(1.9, w.L * 0.34) : jmin(1.9, w.L * 0.34), tall);
+		}
 		if (roll(R.id, 17) < l.bay && height > 5.5 && R.flat) for (const auto &[d, i] : front) {
 			const Front &v = walls[i];
 			const double z1 = storey_line(R.f, R.top - R.base, 1);

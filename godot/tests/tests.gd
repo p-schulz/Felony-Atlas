@@ -4995,17 +4995,20 @@ func t_core() -> void:
 func t_regions() -> void:
 	ok(Region.of("de", 48.78, 9.18).is_empty() and Region.generator("de", 48.78, 9.18) == "", "no region: houses as ever")
 	ok(Region.of("us", 40.7, -74.0).kinds.block.tank > Region.of("us", 41.9, -87.6).kinds.block.tank, "New York has its own ways")
+	ok(Region.of("ca", 45.4285, -75.7135).name == "Québec" and Region.of("ca", 45.52, -73.58).name == "Québec" and Region.of("ca", 46.81, -71.21).name == "Québec", "French signs in Gatineau, Montréal and Québec")
+	ok(Region.of("ca", 45.4236, -75.7009).name != "Québec" and Region.of("ca", 43.65, -79.38).name != "Québec" and Region.of("us", 44.48, -73.21).name != "Québec", "none in Ottawa, Toronto and Burlington")
+	ok(Region.of("gb", 55.95, -3.19).name == "Scotland" and Region.of("gb", 54.97, -1.61).name != "Scotland" and Region.of("es", 37.39, -5.99).name == "The white South", "Edinburgh, Newcastle, Seville")
 	var table: Dictionary = main.world.mats.table
 	for f in DirAccess.get_files_at(Region.DIR): if f.get_extension() == "json":
 		var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Region.DIR + f))
 		for p: Dictionary in [d] + d.get("places", []):
-			for k: Dictionary in p.kinds.values(): for l: String in ["walls", "roofs", "trims"]: for m: String in k.get(l, {}): ok(table.has(m), "%s: %s" % [f, m])
+			for k: Dictionary in p.get("kinds", {}).values(): for l: String in ["walls", "roofs", "trims", "flats"]: for m: String in k.get(l, {}): ok(table.has(m), "%s: %s" % [f, m])
 			if p.get("streets", {}).has("cycle"): ok(table.has(p.streets.cycle), f + ": cycle lanes")
 	var e: Array[Dictionary] = []
 	var at := func(la: float, lo: float, tags := {}) -> int: e.append({ "type": "node", "id": e.size() + 1, "lat": la, "lon": lo, "tags": tags }); return e.size()
 	var way := func(nodes: Array, tags: Dictionary) -> void: e.append({ "type": "way", "id": e.size() + 1, "nodes": nodes, "tags": tags })
 	var made := {}
-	for place: Array in [["us", 41.88, -87.9], ["de", 48.78, 9.18]]:
+	for place: Array in [["us", 41.88, -87.9], ["de", 48.78, 9.18], ["fr", 47.32, 5.04], ["gb", 51.448, -0.993]]:
 		e.clear()
 		var la: float = place[1]
 		var lo: float = place[2]
@@ -5025,10 +5028,11 @@ func t_regions() -> void:
 		var p := MapPackage.new()
 		p.open(path)
 		var heads: Array = p.json("traffic.json").heads
-		made[place[0]] = [p.json("objects.json").get("boards", []).filter(func(b: Dictionary) -> bool: return str(b.text).begins_with("street")).size(), heads.filter(func(h: Dictionary) -> bool: return h.get("arm", 0.0) != 0.0).size(), p.text("features.json").contains("pole:utility"), heads.size()]
+		made[place[0]] = [p.json("objects.json").get("boards", []).filter(func(b: Dictionary) -> bool: return str(b.text).begins_with("street")).size(), heads.filter(func(h: Dictionary) -> bool: return h.get("arm", 0.0) != 0.0).size(), p.text("features.json").contains("pole:utility"), heads.size(), p.json("objects.json").get("doors", []).size()]
 		p.close(); DirAccess.remove_absolute(path)
 	ok(made.us[0] >= 4 and made.us[1] >= 3 and made.us[2], "names at the corner, signals beyond it, wires along it", made.us)
 	ok(made.de[0] == 0 and made.de[1] == 0 and not made.de[2] and made.de[3] > 0, "nothing of that in Stuttgart", made.de)
+	ok(made.fr[0] >= 2 and made.gb[0] >= 3 and made.fr[1] == 0, "names on the houses in France and England", [made.fr, made.gb])
 	main.world.road_boards._country = "us"
 	ok(main.world.road_boards._short("West Elm Street") == "W Elm St", "short names", main.world.road_boards._short("West Elm Street"))
 

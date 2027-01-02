@@ -225,11 +225,12 @@ OBB fall_box(const Pts &outer, V2 d) {
 	if (q.ok) for (const V2 &w : { q.u, q.v, V2{ -q.u.x, -q.u.y }, V2{ -q.v.x, -q.v.y } }) if (w.x * d.x + w.y * d.y > 0.94) v = w;
 	return box_along(outer, { v.y, -v.x });
 }
-Ridge old_roof(const Gen &g, const Footprint &fp, const Pts &outer, const Spec &spec, double area) {
+// lot: 0 drawn by lot, 1 it has one if it can, -1 it has none.
+Ridge old_roof(const Gen &g, const Footprint &fp, const Pts &outer, const Spec &spec, double area, int lot = 0) {
 	Ridge R;
 	const OldTown *T = g.old_town.get();
 	const Tags &t = *fp.tags;
-	if (!T || fp.part || !fp.holes.empty() || spec.canopy || spec.minH > 0 || spec.tent) return R;
+	if (lot < 0 || !T || fp.part || !fp.holes.empty() || spec.canopy || spec.minH > 0 || spec.tent) return R;
 	if (!Str(g.o.country).in({ "", "de", "at", "ch", "li", "lu", "be", "nl", "dk", "fr", "mc", "it", "sm", "cz", "sk", "pl", "hu", "si", "hr", "ba", "rs", "ro", "bg", "es", "pt", "se", "no", "fi", "ee", "lv", "lt", "gb", "ie" })) return R;
 	const bool mapped = bool(t["roof:shape"]);
 	const Str type(spec.type), mat = t["roof:material"], col = t["roof:colour"];
@@ -243,9 +244,10 @@ Ridge old_roof(const Gen &g, const Footprint &fp, const Pts &outer, const Spec &
 		const Str b = t["building"];
 		const bool home = type.in({ "yes", "apartments", "residential", "house", "detached", "semidetached_house", "terrace", "hotel" });
 		const bool mixed = b.in({ "yes", "retail", "commercial" }) && type.in({ "commercial", "retail", "public" });      // shops below, flats above
-		if (!(home || mixed) || area < 60 || area > 650 || spec.levels.value_or(4) > 6 || spec.height > 24) return R;
+		if (lot > 0 ? area < 30 || area > 900 : !(home || mixed) || area < 60 || area > 650 || spec.levels.value_or(4) > (lot > 0 ? 7 : 6) || spec.height > 24) return R;
 		if (tags) { if (year_of(t) > 1950) return R; }
 		else if (const auto year = num(t["start_date"])) if (*year > 1950) return R;
+		if (lot > 0 && type.in({ "supermarket", "industrial", "warehouse", "garage", "garages", "shed" })) return R;
 		share = home ? 0.8 : 0.5;
 	}
 	// The front: a wall of its own towards its street, by address where there is one.
@@ -294,7 +296,7 @@ Ridge old_roof(const Gen &g, const Footprint &fp, const Pts &outer, const Spec &
 		u = fall_box(outer, d).u; front = true;
 	}
 	if (!party) share -= 0.25;                  // rows of them more often than single ones
-	if (!mapped && hash(id * 19 + 11) >= share) return R;
+	if (!mapped && !lot && hash(id * 19 + 11) >= share) return R;
 	OBB box = obb(outer);
 	if (!box.ok) return R;
 	if (front) {
@@ -605,6 +607,9 @@ struct House {
 	int body = -1, rim = -1;                    // in the masonry
 	int deco = -1;                              // in g.deco
 	int kind = -1;                              // RegionStyle::Kind
+	int lot = 0;                                // old_roof()
+	double pitch = 0;
+	bool attic = false;
 	int64_t whole_id = 0;
 	double plane_z(const Plane &pl, const Pt &q) const {
 		const double dx = q.x - box.cx, dy = q.y - box.cy, du = dx * box.u.x + dy * box.u.y, dv = dx * box.v.x + dy * box.v.y;
@@ -633,7 +638,7 @@ House shape_house(Gen &g, const Footprint &fp, const HeightFn &ground_at, const 
 		if (holy->roofH > 0) spec.roofH = holy->roofH;
 		if (holy->eave > 0) { spec.height = holy->eave; spec.includes_roof = false; }
 	}
-	if (g.region && !holy && !spec.canopy && !spec.sheet && !(*fp.tags)["historic"]) {
+	if (g.region && !holy && !spec.canopy && !spec.sheet && (!(*fp.tags)["historic"] || Str((*fp.tags)["historic"]).in({ "yes", "building", "house", "palace", "palazzo", "residential", "heritage", "mansion", "manor" }))) {
 		const Tags &t = *fp.tags;
 		const double area = std::fabs(polygon_area(fp.outer)), id = double(fp.osm.id);
 		const bool tall = t["height"] || t["building:levels"] || t["est_height"];
@@ -655,10 +660,14 @@ House shape_house(Gen &g, const Footprint &fp, const HeightFn &ground_at, const 
 			if (!t["roof:shape"] && !l.roof.empty() && !fp.part) {
 				const bool simple = fp.holes.empty() && fp.outer.size() <= 10 && area < 420;
 				const double r = hash(id * 47 + 23);
-				spec.shape = !simple || l.roof == "flat" ? "flat" : l.roof == "mixed" ? (r < 0.6 ? "gabled" : "hipped") : l.roof;
+				const std::string &want = region_pick(l.roof, hash(id * 53 + 7));
+				H.attic = want == "attic" && fp.holes.empty() && (spec.height > 8 || l.lo > 2);
+				H.lot = want == "ridge" ? 1 : -1;
+				H.pitch = l.pitch;
+				spec.shape = H.attic ? "mansard" : !simple || want == "flat" || want == "attic" ? "flat" : want == "mixed" ? (r < 0.6 ? "gabled" : "hipped") : want == "ridge" ? "hipped" : want;
 				spec.tent = false;
-				if (!simple || l.roof == "flat") spec.roofH.reset();
-				else if (spec.includes_roof && tall) spec.height = jmax(3.2, spec.height - 1.2);
+				if (spec.shape == "flat" || H.attic) spec.roofH.reset();
+				else if (spec.includes_roof && tall && want != "ridge") spec.height = jmax(3.2, spec.height - 1.2);
 			}
 		}
 	}
@@ -702,7 +711,7 @@ House shape_house(Gen &g, const Footprint &fp, const HeightFn &ground_at, const 
 	for (const Pt &q : outer) { const double h = ground_at(q.x, q.y); H.gmin = jmin(H.gmin, h); H.gmax = jmax(H.gmax, h); }
 	if (spec.canopy && o.earthworks) if (const double need = track_clearance(g.net, outer) + 0.3; need > H.gmax + spec.height) spec.height = need - H.gmax;
 	H.base = spec.minH > 0 ? H.gmax + spec.minH : H.gmin - 0.3;
-	const Ridge &ridge = H.ridge = holy || spec.raised || spec.deco || barrel || loft_shape(spec.shape) ? Ridge() : old_roof(g, fp, outer, spec, H.area);
+	const Ridge &ridge = H.ridge = holy || spec.raised || spec.deco || barrel || loft_shape(spec.shape) ? Ridge() : old_roof(g, fp, outer, spec, H.area, H.lot);
 	OBB &box = H.box = ridge.ok ? ridge.box : holy && holy->eave > 0 && holy->role != Tower ? box_along(outer, holy->u) : obb(outer);
 	H.across = !ridge.ok && (*fp.tags)["roof:orientation"] == "across";
 	if (V2 d; o.building_tags && !ridge.ok && !(holy && holy->eave > 0) && box.ok) {
@@ -720,10 +729,23 @@ House shape_house(Gen &g, const Footprint &fp, const HeightFn &ground_at, const 
 	} else if (box.ok) planes = roof_planes(spec.shape, box, H.across);
 	if (!planes.empty()) {
 		const double B = H.across ? box.A : box.B;
-		H.roofH = spec.roofH.value_or(jmin(8, ridge.ok ? B * 0.85 : spec.shape == "skillion" ? 2 * B * 0.21 : rs == "mansard" || rs == "gambrel" || rs == "round" ? B * 0.8 : B * 0.7));
+		H.roofH = spec.roofH.value_or(jmin(8, H.pitch > 0 && rs != "skillion" ? B * H.pitch : ridge.ok ? B * 0.85 : spec.shape == "skillion" ? 2 * B * 0.21 : rs == "mansard" || rs == "gambrel" || rs == "round" ? B * 0.8 : B * 0.7));
 		if (H.roofH < 0.3) planes.clear();
 	}
-	if (g.o.churches && !ridge.ok && box.ok && H.holes.empty()) {
+	const bool low = !ridge.ok && H.lot > 0 && spec.shape == "flat" && H.pitch > 0 && H.pitch < 0.5 && H.holes.empty() && !spec.raised && !spec.deco;
+	if ((H.attic || low) && !ridge.ok && box.ok) {
+		const double back = low ? EAVES : ATTIC;
+		planes = { { 0, 0, 1 } };
+		for (size_t i : attic_walls(g, fp, outer, back)) {
+			const Pt &a = outer[i], &b = outer[(i + 1) % outer.size()];
+			const double l = dist(a, b);
+			const V2 n{ -(b.y - a.y) / l, (b.x - a.x) / l };
+			planes.push_back({ (n.x * box.u.x + n.y * box.u.y) / back, (n.x * box.v.x + n.y * box.v.y) / back, ((box.cx - a.x) * n.x + (box.cy - a.y) * n.y) / back });
+		}
+		H.roofH = low ? back * H.pitch : 2.9; H.across = false;
+		if (planes.size() < 2) { planes.clear(); H.attic = false; spec.shape = "flat"; } else H.steep = box.B / back;
+	}
+	if (g.o.churches && !ridge.ok && !H.attic && !low && box.ok && H.holes.empty()) {
 		const Str mapped = (*fp.tags)["roof:shape"];
 		bool convex = true;
 		for (size_t i = 0; i < outer.size() && convex; i++) { const Pt &a = outer[i], &b = outer[(i + 1) % outer.size()], &c = outer[(i + 2) % outer.size()]; convex = (b.x - a.x) * (c.y - b.y) - (b.y - a.y) * (c.x - b.x) > -0.02; }
@@ -821,11 +843,12 @@ void emit_one(Gen &g, const House &H, const HeightFn &ground_at, const std::vect
 	if (spec.canopy || spec.minH > 0) { g.features[f].has_under = true; g.features[f].under = js_number(to_fixed(spec.canopy ? top - 0.3 : base, 2)); }
 	const bool tags = o.building_tags && !H.holy.role && !spec.raised;
 	std::string wall = H.holy.role ? H.holy.wall : facade_for(spec, fp, ridge.ok), over = spec.canopy && o.earthworks ? "canopy" : flat ? "roof_flat" : H.holy.role ? (H.holy.role == Tower ? H.holy.spire : H.holy.roof) : ridge.ok || (spec.tent && hash(double(fp.osm.id) * 3 + 8) < 0.6) ? "roof_red" : "roof_tiles";
-	if (H.kind >= 0 && !ridge.ok) {
+	if (H.kind >= 0 && (!ridge.ok || H.lot > 0)) {
 		const RegionStyle::Look &l = g.region->look[H.kind];
 		const double id = double(H.whole_id ? H.whole_id : fp.osm.id);
 		if (!l.walls.empty()) wall = region_pick(l.walls, hash(id * 61 + 29));
 		if (!flat && H.loft.empty() && !l.roofs.empty()) over = region_pick(l.roofs, hash3(double(fp.osm.id), 977, 3));
+		if (flat && H.loft.empty() && !l.flats.empty()) over = region_pick(l.flats, hash3(double(fp.osm.id), 977, 3));
 	}
 	if (tags) {
 		wall = wall_of(g, *fp.tags, H.whole, spec.type, spec.levels.value_or((spec.height - spec.minH) / LEVEL_H), double(fp.osm.id), wall);
@@ -952,7 +975,7 @@ void emit_one(Gen &g, const House &H, const HeightFn &ground_at, const std::vect
 	}
 	const bool tower = H.deco >= 0 && !g.deco[size_t(H.deco)].steps.empty();
 	const double parapet = flat && !saw && !H.holy.role && H.loft.empty() && o.decals && holes.empty() ? rooftop(g, fp, outer, top, top - gmin, walls, f, units, H.body, H.rim, tower) : 0;
-	if (H.kind >= 0 && !(spec.minH > 0) && !fp.part && H.loft.empty() && !saw && holes.empty()) g.regional.push_back({ &fp, H.kind, f, double(fp.osm.id), top, base, flat, parapet > 0, outer, wall, units });
+	if (H.kind >= 0 && !(spec.minH > 0) && !fp.part && H.loft.empty() && !saw && holes.empty()) g.regional.push_back({ &fp, H.kind, f, double(fp.osm.id), top, base, flat, parapet > 0, outer, wall, over, units, H.attic ? roofH : 0 });
 	if (H.deco >= 0) { DecoPlan &P = g.deco[size_t(H.deco)]; P.f = f; P.top = top; P.base = base; P.outer = outer; P.wall = wall; P.parapet = parapet > 0; }
 	if (StairPlaces *S = g.stairs.get()) {
 		if (flat && !tower && !saw && holes.empty() && !fp.part && !no_stairs(type) && top - gmin <= 40 && area >= 40 && (g.o.more_stairs || area >= 1000 || hash(double(fp.osm.id) * 13 + 5) < 0.75)) S->cand.push_back({ outer, top, parapet, &fp, f, units });

@@ -1,0 +1,39 @@
+{
+	"name": "France",
+	"countries": ["fr", "mc"],
+	"kinds": {
+		"tower": {"walls": {"facade_concrete@22": 2, "facade_concrete@21": 2, "facade_glass": 1.5, "facade_modern@27": 1}, "roof": "flat"},
+		"office": {"flats": {"roof_flat@21": 2, "roof_flat@15": 1}, "walls": {"facade_stucco@25": 2, "facade_stone@22": 2, "facade_modern@27": 1, "facade_commercial": 1}, "roof": {"attic": 2, "flat": 1}, "roofs": {"roof_slate@05": 2, "roof_metal@21": 1}, "trims": {"wall_plain@22": 2, "wall_plain@21": 1}},
+		"block": {"flats": {"roof_flat@21": 2, "roof_flat@15": 1}, "walls": {"facade_stucco@25": 3, "facade_stucco@22": 2, "facade_stone@22": 1.5, "facade_stucco@17": 1, "facade_modern@27": 0.5}, "roof": {"attic": 2, "ridge": 2, "flat": 0.6}, "roofs": {"roof_slate@05": 3, "roof_slate@03": 1, "roof_metal@21": 1}, "trims": {"wall_plain@22": 2, "wall_plain@21": 1}, "storeys": [3, 5], "pitch": 0.75},
+		"row": {"flats": {"roof_flat@21": 2, "roof_flat@15": 1}, "walls": {"facade_stucco@25": 2, "facade_stucco@22": 2, "facade_residential@17": 1.5, "facade_stone@17": 1, "facade_residential@26": 0.7, "facade_timber@25": 0.4}, "roof": {"ridge": 5, "attic": 0.8}, "roofs": {"roof_slate@05": 3, "roof_slate@06": 1.5, "roof_slate@03": 1}, "trims": {"wall_plain@22": 1}, "storeys": [2, 4], "pitch": 0.85, "door": 0.9},
+		"house": {"walls": {"facade_residential@25": 3, "facade_residential@22": 2, "facade_stucco@27": 1, "facade_residential@26": 0.7, "facade_stone@17": 0.7}, "roof": {"ridge": 3, "hipped": 1}, "roofs": {"roof_slate@05": 2, "roof_slate@06": 2, "roof_pan@09": 1}, "storeys": [1, 2], "pitch": 0.75, "door": 0.9},
+		"shop": {"flats": {"roof_flat@21": 2, "roof_flat@15": 1}, "walls": {"facade_stucco@25": 2, "facade_residential@22": 2, "facade_modern@27": 1}, "roof": {"ridge": 1, "flat": 1}, "roofs": {"roof_slate@05": 1}, "storeys": [1, 3]}
+	},
+	"streets": {"signs": "fr", "names": "1d3f8a", "rim": "1f6b45", "on_walls": true, "dash": [3, 10], "slow": ""},
+	"taxi": "1f2124",
+	"red_roofs": 0.35,
+	"fronts": {"escapes": 0, "coolers": 0.2, "galleries": 0.3, "rails": 0.9, "shutters": 0.55, "washing": 0.02},
+	"places": [
+		{
+			"name": "Paris", "at": [48.862, 2.342], "km": 11,
+			"kinds": {
+				"office": {"walls": {"facade_stone@22": 3, "facade_stucco@22": 3, "facade_stucco@25": 1, "facade_glass": 0.5}, "roof": {"attic": 5, "flat": 1}, "roofs": {"roof_metal@16": 2, "roof_metal@21": 1, "roof_slate@05": 1}, "storeys": [5, 6]},
+				"block": {"walls": {"facade_stucco@22": 4, "facade_stucco@25": 2, "facade_stone@22": 2, "facade_stucco@17": 1}, "roof": {"attic": 8, "flat": 0.6}, "roofs": {"roof_metal@16": 3, "roof_metal@21": 1.5, "roof_slate@05": 1}, "storeys": [5, 6]},
+				"row": {"walls": {"facade_stucco@22": 3, "facade_stucco@25": 2, "facade_stone@22": 1, "facade_masonry@04": 0.3}, "roof": {"attic": 5, "ridge": 1}, "roofs": {"roof_metal@16": 2, "roof_metal@21": 1, "roof_slate@05": 1}, "storeys": [4, 6]},
+				"shop": {"walls": {"facade_stucco@22": 3, "facade_stucco@25": 2}, "roof": {"attic": 2, "flat": 1}, "roofs": {"roof_metal@21": 1}, "storeys": [3, 5]}
+			},
+			"red_roofs": 0.05,
+			"fronts": {"galleries": 0.85, "rails": 1.0, "shutters": 0.08}
+		},
+		{
+			"name": "The South", "area": [[43.0, 3.0], [44.35, 3.9], [44.6, 4.9], [44.2, 6.0], [43.9, 7.7], [42.9, 7.7], [42.8, 5.0]],
+			"kinds": {
+				"block": {"walls": {"facade_stucco@19": 1.5, "facade_stucco@20": 1.2, "facade_stucco@22": 2, "facade_stucco@26": 1.5, "facade_stucco@14": 0.8}, "roof": {"ridge": 4, "flat": 1}, "roofs": {"roof_pan@12": 2, "roof_pan@14": 1, "roof_pan@09": 1}, "pitch": 0.38, "storeys": [4, 6]},
+				"row": {"walls": {"facade_residential@19": 1.5, "facade_residential@20": 1, "facade_stucco@22": 2, "facade_residential@26": 1.5, "facade_stone@17": 1}, "roof": "ridge", "roofs": {"roof_pan@12": 2, "roof_pan@14": 1, "roof_pan@09": 1}, "pitch": 0.38, "storeys": [2, 4]},
+				"house": {"walls": {"facade_residential@22": 2, "facade_residential@19": 1, "facade_residential@20": 1, "facade_residential@25": 1}, "roof": {"ridge": 1, "hipped": 1}, "roofs": {"roof_pan@12": 2, "roof_pan@14": 1}, "pitch": 0.38}
+			},
+			"red_roofs": 0.85,
+			"fronts": {"galleries": 0.05, "rails": 0.5, "shutters": 0.9, "washing": 0.1, "coolers": 1.0}
+		}
+	]
+}

@@ -275,6 +275,14 @@ private:
 };
 
 struct Feature { std::string kind, cls; int64_t way = 0; bool has_under = false, passage = false, listed = false; double under = 0; };
-struct Style { bool us = false, left_hand = false, coloured_cycle = false, red_bus = false; };
+struct Style {
+	bool us = false, left_hand = false, coloured_cycle = false, red_bus = false;
+	// Those of a region (regions/*.json, "streets"); as ever without one.
+	double dash = 0, gap = 0;                   // of the line in the middle
+	int kerb = 0;                               // yellow lines at the edge where nobody may park
+	bool zigzag = false;                        // before and after zebras
+	std::string park = "marking_white", slow = "SLOW", stop = "STOP";      // lines of parking bays; the words before zebras and stop lines
+	enum { Blocks, Double, Teeth } yield = Blocks;
+};
 
 } // namespace osmcore::gen

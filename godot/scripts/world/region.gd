@@ -18,11 +18,14 @@ static func of(country: Variant, lat: float, lon: float) -> Dictionary:
 	for d: Dictionary in _all: if str(country) in d.countries:
 		var r := d.duplicate(true); r.erase("places")
 		for p: Dictionary in d.get("places", []):
-			if Vector2((lat - p.at[0]) * 110.574, (lon - p.at[1]) * 111.32 * cos(deg_to_rad(lat))).length() > p.km: continue
+			if p.get("country", country) != country: continue
+			if p.has("area"):
+				if not Geometry2D.is_point_in_polygon(Vector2(lon, lat), PackedVector2Array(p.area.map(func(q: Array) -> Vector2: return Vector2(q[1], q[0])))): continue
+			elif p.has("at") and Vector2((lat - p.at[0]) * 110.574, (lon - p.at[1]) * 111.32 * cos(deg_to_rad(lat))).length() > p.km: continue
 			r.name = p.name
 			for k: String in p.get("kinds", {}): r.kinds[k] = r.kinds.get(k, {}).merged(p.kinds[k], true)
 			for k: String in ["streets", "fronts"]: r[k] = r.get(k, {}).merged(p.get(k, {}), true)
-			if p.has("taxi"): r.taxi = p.taxi
+			for k: String in ["taxi", "red_roofs"]: if p.has(k): r[k] = p[k]
 			break
 		return r
 	return {}

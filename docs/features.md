@@ -185,7 +185,7 @@ Everything, sorted. The short version is in the [README](../README.md#the-short-
 - **Things to do with hands.** People talk in turns, fold their arms, sit down like people, lean on bars and dance in them. You roll off falls and reload when nobody is looking.
 - **Proper steps.** People walk and run after animated clips instead of a formula. The formula took 276 steps a minute, which is a sewing machine. Jump while running and you leap.
 - **Pedestrians on e-scooters.** On the pavement. At you.
-- **Houses like over there.** American cities get brownstones with front steps, bay windows, porches, water tanks, signals across the junction and street names at the corner. What the map says about a house still wins. Other countries follow.
+- **Houses like over there.** American cities get brownstones with front steps, bay windows, porches, water tanks, signals across the junction and street names at the corner. Paris gets zinc roofs and iron balconies, England brick terraces with bay windows, Italy shutters and washing lines, Spain a balcony at every window. Road markings, signs and street names follow suit, and Québec stops at ARRÊT. What the map says about a house still wins.
 - **Local services.** Police, ambulances and fire engines look like the country you are in, down to the uniforms. You get arrested in the right colours.
 - **Horns and sirens.** Honk and people jump, stare or shake a fist, in that order. With a siren the traffic makes room. In Germany this is called a Rettungsgasse and is considered fiction.
 - **Drinks.** Bars, pubs, clubs, restaurants, cafés. Two minutes per glass in which the street moves. Yes, you can still drive. No, you cannot.

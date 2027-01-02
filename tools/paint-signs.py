@@ -47,6 +47,31 @@ def maximum(v):
     def paint(d): d.rectangle([0, 0, 102 * K, 128 * K], fill=WHITE); box(d, 3, 3, 99, 125, None, BLACK, 3); text.ink = BLACK; text(d, "MAXIMUM", 51, 24, 16.5); text(d, str(v), 51, 74, 54 if v < 100 else 46)
     return paint
 
+def qc_stop(d):
+    poly(d, [(64 + 69 * __import__("math").cos(a), 64 + 69 * __import__("math").sin(a)) for a in [(k + .5) * 0.785398 for k in range(8)]], RED); text.ink = WHITE; text(d, "ARR\u00caT", 64, 65, 33)
+def qc_give_way(d): poly(d, [(0, 0), (128, 0), (64, 128)], RED); poly(d, [(25, 15), (103, 15), (64, 93)], WHITE)
+def qc_no_entry(d): d.rectangle([0, 0, 128 * K, 128 * K], fill=WHITE); d.ellipse([7 * K, 7 * K, 121 * K, 121 * K], fill=RED); d.rectangle([21 * K, 53 * K, 107 * K, 75 * K], fill=WHITE)
+def arrow(d, left, back, say="", ink=BLACK, rim=None):
+    f = (lambda x: 128 - x) if left else (lambda x: x)
+    d.rectangle([0, 0, 128 * K, 48 * K], fill=back)
+    if rim: d.rectangle([2 * K, 2 * K, 126 * K, 46 * K], outline=rim, width=2 * K)
+    poly(d, [(f(x), y) for x, y in ([(8, 13), (88, 13), (88, 4), (121, 24), (88, 44), (88, 35), (8, 35)] if say else [(12, 19), (86, 19), (86, 6), (118, 24), (86, 42), (86, 29), (12, 29)])], WHITE)
+    text.ink = ink
+    if say: text(d, say, f(52), 24, 11.5)
+BLUE = "#1f5aa6"
+def qc_one_way(d): arrow(d, False, BLACK)
+def qc_one_way_left(d): arrow(d, True, BLACK)
+def it_one_way(d): arrow(d, False, BLUE, "SENSO UNICO")
+def it_one_way_left(d): arrow(d, True, BLUE, "SENSO UNICO")
+def es_one_way(d): arrow(d, False, BLUE, rim=WHITE)
+def es_one_way_left(d): arrow(d, True, BLUE, rim=WHITE)
+def gb_give_way(d): poly(d, [(0, 0), (128, 0), (64, 128)], RED); poly(d, [(24, 14), (104, 14), (64, 94)], WHITE); text.ink = BLACK; text(d, "GIVE", 64, 27, 17); text(d, "WAY", 64, 45, 17)
+def fr_one_way(d): d.rectangle([0, 0, 128 * K, 128 * K], fill=BLUE); box(d, 4, 4, 124, 124, None, WHITE, 4); d.rectangle([55 * K, 50 * K, 73 * K, 108 * K], fill=WHITE); poly(d, [(64, 18), (94, 58), (34, 58)], WHITE)
+def gb_one_way(d): d.rectangle([0, 0, 86 * K, 128 * K], fill=BLUE); box(d, 3, 3, 83, 125, None, WHITE, 3); d.rectangle([34 * K, 46 * K, 52 * K, 114 * K], fill=WHITE); poly(d, [(43, 14), (71, 52), (15, 52)], WHITE)
+def town(d, line): d.rectangle([0, 0, 256 * K, 128 * K], fill=WHITE); box(d, 4, 4, 252, 124, None, line, 9 if line == RED else 4); d.rectangle([50 * K, 54 * K, 206 * K, 70 * K], fill=BLACK)
+def fr_city_limit(d): town(d, RED)
+def eu_city_limit(d): town(d, BLACK)
+
 CELLS, x = [], 8
 for f in [us_give_way, us_warning, us_crossing, us_no_entry, us_no_parking, us_prohibit, us_mandatory]: CELLS.append(("sign_" + f.__name__, f, x, TOP, 128, 128)); x += 140
 for v in [30, 40, 50, 60, 70, 80, 90]: CELLS.append(("sign_speedca_%d" % v, maximum(v), x, TOP, 102, 128)); x += 114
@@ -54,12 +79,19 @@ x = 8
 for f in [us_one_way, us_one_way_left]: CELLS.append(("sign_" + f.__name__, f, x, TOP + 140, 128, 48)); x += 140
 for v in [20, 100, 110]: CELLS.append(("sign_speedca_%d" % v, maximum(v), x, TOP + 140, 51, 64)); x += 63
 
+x += 12
+for f, w, h in [(fr_one_way, 64, 64), (gb_one_way, 43, 64), (fr_city_limit, 128, 64), (eu_city_limit, 128, 64), (qc_give_way, 64, 64), (qc_no_entry, 64, 64)] + [(f, 128, 48) for f in [qc_one_way, qc_one_way_left, it_one_way, it_one_way_left, es_one_way, es_one_way_left]]:
+    CELLS.append(("sign_" + f.__name__, f, x, TOP + 140, w, h)); x += w + 12
+assert x < 2048
+CELLS += [("sign_qc_stop", qc_stop, 1784, TOP, 128, 128), ("sign_gb_give_way", gb_give_way, 1917, TOP, 126, 128)]
+PAINT = {"sign_gb_one_way": (86, 128), "sign_fr_one_way": (128, 128), "sign_fr_city_limit": (256, 128), "sign_eu_city_limit": (256, 128), "sign_qc_give_way": (128, 128), "sign_qc_no_entry": (128, 128), "sign_gb_give_way": (128, 128)}
+
 sheet = Image.open(os.path.join(T, "signs.png")).convert("RGB")
 sheet.paste((0, 0, 0), (0, TOP - 6, 2048, 2048))
 path = os.path.join(T, "materials.json")
 data = json.load(open(path)); mats = data["materials"]
 for name, paint, x, y, w, h in CELLS:
-    W, H = (102, 128) if "speedca" in name else (w, h)
+    W, H = (102, 128) if "speedca" in name else PAINT.get(name, (w, h))
     pic = Image.new("RGB", (W * K, H * K), "#9aa0a5")
     paint(ImageDraw.Draw(pic))
     pic = pic.resize((w, h), Image.LANCZOS)

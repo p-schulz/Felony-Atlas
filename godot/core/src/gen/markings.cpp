@@ -65,7 +65,7 @@ static std::vector<Span> bus_intervals(const Profile &p, bool left_hand) {
 void lane_markings(Gen &g, const Pts &P, const Frames &fr, const Profile &p, int f, const Zones &z) {
 	const RoadClass &c = *road_class(p.cls);
 	const Style &st = g.style;
-	const double tw = p.travel, margin = 1.0, lw = tw / p.lanes, dash = st.us ? 3 : c.dash, gap = st.us ? 9 : c.gap;
+	const double tw = p.travel, margin = 1.0, lw = tw / p.lanes, dash = st.us ? 3 : st.dash > 0 && p.urban != "rural" ? st.dash : c.dash, gap = st.us ? 9 : st.dash > 0 && p.urban != "rural" ? st.gap : c.gap;
 	const int n = p.lanes;
 	MeshBuf &white = g.ms.get("marking", "marking_white");
 	MeshBuf &center = st.us ? g.ms.get("marking", "marking_yellow") : white;
@@ -96,15 +96,19 @@ void lane_markings(Gen &g, const Pts &P, const Frames &fr, const Profile &p, int
 			continue;
 		}
 		if (const double sh = s > 0 ? p.shoulderL : p.shoulderR; sh > 0) { line(white, offset_pts(P, fr, s * (tw / 2 + 0.1)), sh > 1 ? 0.3 : 0.2, 0, 0, MARK_DH, f, margin * 0.5); continue; }
+		if (!pk.on && st.kerb > 0 && p.urban != "rural" && Str(p.cls).in({ "primary", "secondary", "tertiary", "unclassified", "primary_link", "secondary_link" }) && !bus_edge(s * tw / 2)) {
+			for (int k = 0; k < st.kerb; k++) line(g.ms.get("marking", "marking_yellow"), offset_pts(P, fr, s * (tw / 2 - 0.22 - 0.2 * k)), 0.1, 0, 0, MARK_DH, f, margin * 0.5);
+			continue;
+		}
 		if (!pk.on) {
 			if (c.edge_lines && tw >= 5.5 && !bus_edge(s * tw / 2)) line(st.us && p.oneway && (s > 0) == has_f ? center : white, offset_pts(P, fr, s * (tw / 2 - 0.3)), 0.15, 0, 0, MARK_DH, f, margin * 0.5);
 			continue;
 		}
-		if (pk.marked) line(white, offset_pts(P, fr, s * tw / 2), 0.12, 0, 0, MARK_DH, f, margin * 0.5);
+		if (pk.marked) line(g.ms.get("marking", st.park), offset_pts(P, fr, s * tw / 2), 0.12, 0, 0, MARK_DH, f, margin * 0.5);
 	}
 }
 void parking_marks(Gen &g, const Pts &P, const Cum &cum, const Profile &p, int f, const std::vector<double> &bL, const std::vector<double> &bR) {
-	MeshBuf &buf = g.ms.get("marking", "marking_white");
+	MeshBuf &buf = g.ms.get("marking", g.style.park);
 	const double L = cum.back();
 	for (int s : { 1, -1 }) {
 		const Park &pk = s > 0 ? p.parkL : p.parkR;
@@ -121,10 +125,20 @@ void parking_marks(Gen &g, const Pts &P, const Cum &cum, const Profile &p, int f
 		}
 	}
 }
-void control_line(Gen &g, const Pts &P, const Cum &cum, double s, double lo, double hi, bool stop, int f) {
+void control_line(Gen &g, const Pts &P, const Cum &cum, double s, double lo, double hi, bool stop, int f, int dir) {
 	MeshBuf &buf = g.ms.get("marking", "marking_white");
 	const Pts seg = across(P, cum, s, lo + 0.15, hi - 0.15);
 	if (stop) ribbon(buf, seg, 0.5, MARK_DH, f);
+	else if (g.style.yield == Style::Double) for (double d : { 0.0, -0.45 }) { if (s + d * dir > 0.2) line(buf, across(P, cum, s + d * dir, lo + 0.15, hi - 0.15), 0.2, 0.6, 0.3, MARK_DH, f, 0); }
+	else if (g.style.yield == Style::Teeth) {       // they bite whoever comes
+		const double w = hi - lo - 0.3;
+		const int n = std::max(1, int(w / 0.75));
+		for (int i = 0; i < n; i++) {
+			const double m = lo + 0.15 + w * (i + 0.5) / n;
+			const Pts foot = across(P, cum, s + dir * 0.35, m - 0.25, m + 0.25), tip = across(P, cum, s - dir * 0.35, m, m + 0.1);
+			buf.polygon({ up(foot[0], MARK_DH), up(foot[1], MARK_DH), up(tip[0], MARK_DH) }, f);
+		}
+	}
 	else line(buf, seg, 0.4, 0.5, 0.25, MARK_DH, f, 0);
 }
 std::vector<std::string> turn_kinds(std::string_view v) {
@@ -215,7 +229,8 @@ const uint8_t *glyph(char c) {
 	static const char KNOWN[] = "ACDEFRGH";
 	if (c >= '0' && c <= '9') return REST[c - '0'];
 	if (const char *p = std::strchr(KNOWN, c); p && c) return REST[10 + (p - KNOWN)];
-	switch (c) { case 'S': return S; case 'T': return T; case 'O': return O; case 'P': return P; case 'L': return L; case 'W': return W; case 'B': return B; case 'U': return U; }
+	static const uint8_t HAT[] = { 4, 10, 31, 16, 30, 16, 31 };            // e: an E with a circumflex
+	switch (c) { case 'e': return HAT; case 'S': return S; case 'T': return T; case 'O': return O; case 'P': return P; case 'L': return L; case 'W': return W; case 'B': return B; case 'U': return U; }
 	return nullptr;
 }
 void stencil(MeshBuf &buf, const Pts &P, const Cum &cum, double s0, double u, int dir, const char *word, double lane_w, int f, double length) {
